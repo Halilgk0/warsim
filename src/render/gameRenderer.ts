@@ -8,6 +8,7 @@ import { fireVehicle } from './fireVehicles';
 import { Traffic } from './traffic';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
 import { detectProbabilityAt } from '../sim/structures/radar';
+import { RADAR_REF_SIZE } from '../sim/structures/radarSets';
 import { RUNWAY_HALF, corridorMargin } from '../sim/structures/airbase';
 import { turretWorldPos } from '../sim/ai/gunner';
 import { groundLevel, loadMap, terrainEdits, terrainMap } from '../sim/terrain';
@@ -706,8 +707,8 @@ export class GameRenderer {
         this.scene.add(ring);
       }
       ring.visible = this.rings;
-      if (v && s.fire && v.fireLevel !== s.fire.level) {
-        // İtfaiye merkezi seviye atladı: yeni seviyenin modeli
+      if (v && ((s.fire && v.fireLevel !== s.fire.level) || (s.radar && v.radarSet !== s.radar.set))) {
+        // İtfaiye merkezi seviye atladı ya da radar başka sisteme çevrildi: yeni modeli
         this.structGroup.remove(v.group);
         this.structViews.delete(s.id);
         v = undefined;
@@ -1191,7 +1192,7 @@ export class GameRenderer {
       v.label.classList.toggle('sel', ac.id === this.selectedAircraftId);
       v.label.classList.toggle('down', ac.status === 'falling');
       const c = ac.team !== this.playerTeam ? intel.contacts.get(ac.id) : undefined;
-      v.label.classList.toggle('radar', !!c && settings.map.contacts && w.time - c.lastRadar < 8);
+      v.label.classList.toggle('radar', !!c && settings.map.contacts && intel.radarFresh(c, w.time));
     }
     // Süslerin sönük işaretleri (decor.ts)
     this.decor.updateLabels(this.camera, r, settings.map.labels, this.rig.distance);
@@ -1376,7 +1377,7 @@ export class GameRenderer {
     }
     // Tüm bilinen radarlar (düşmanınki de): alçak uçuş rotasını planlamak için kör bölgeler görülsün
     const radars = w.structures.filter((s) => s.radar && s.active);
-    const key = radars.map((s) => `${s.id}:${s.radar!.level}`).join(',') + `|${settings.radarAgl}|${terrainEdits.version}`;
+    const key = radars.map((s) => `${s.id}:${s.radar!.set}:${s.radar!.job ? 1 : 0}`).join(',') + `|${settings.radarAgl}|${terrainEdits.version}`;
     if (key !== this.coverageKey) {
       this.coverageKey = key;
       if (this.coverage) {
@@ -1387,7 +1388,8 @@ export class GameRenderer {
       const cells: { x: number; z: number; y: number; p: number; size: number; team: number }[] = [];
       for (const s of radars) {
         const r = s.radar!;
-        const R = r.range * 1.1;
+        if (r.job) continue;
+        const R = r.def.rangeBomber * Math.sqrt(7 / RADAR_REF_SIZE) * 1.1;
         const size = (2 * R) / N;
         for (let j = 0; j < N; j++) {
           for (let i = 0; i < N; i++) {

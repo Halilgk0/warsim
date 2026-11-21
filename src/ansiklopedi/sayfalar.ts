@@ -9,8 +9,10 @@ import { TECH, TECH_BY_ID, aircraftNode } from '../sim/tech';
 import { TECH_EN } from '../sim/techEn';
 import { SOCIAL } from '../ui/social';
 import { ARTICLES, type Article, type Tx } from './makaleler';
-import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } from './liste';
+import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA, RADAR_ENCYCLOPEDIA } from './liste';
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
+import { RADAR_ARTICLES, type RadarArticle } from './makale/radarlar';
+import { RADAR_REF_SIZE, RADAR_SETS, flatRange, type RadarSetDef } from '../sim/structures/radarSets';
 // Silah tablosu saf veri dosyasından: airDefense.ts araziyi de yükler (Node'da harita üretilir), ansiklopediye gerekmez
 import { AA_CLASS_ORDER, AA_WEAPONS, flightTime, practicalPerMin, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
 import { LEGAL_PATHS, type LegalKind } from '../yasal/liste';
@@ -23,6 +25,8 @@ const SITE = 'https://warsimbox.com';
 const PUBLISHED = '2026-10-30';
 /** Hava savunması bölümünün ilk yayın günü. */
 const AA_PUBLISHED = '2026-11-06';
+/** Radar sayfalarının ilk yayın günü. */
+const RADAR_PUBLISHED = '2026-11-21';
 const IMG = '/ansiklopedi/gorsel';
 const CSS = '/ansiklopedi/stil.css';
 
@@ -487,12 +491,12 @@ function gunCard(g: GunEntry, l: Lang): string {
 
 const gunOrigin = (w: AAWeaponDef, l: Lang) => (l === 'en' ? ORIGIN_EN[w.origin] ?? w.origin : w.origin);
 
-function gunListPage(l: Lang, list: GunEntry[]): { path: string; html: string } {
+function gunListPage(l: Lang, list: GunEntry[], radars: RadarEntry[]): { path: string; html: string } {
   const path = aaListPath(l);
   const title = T(l, 'Uçaksavar topları: İkinci Dünya Savaşı hava savunması | WarSimBox', 'Anti-aircraft guns: Second World War air defence | WarSimBox');
   const desc = T(l,
-    'Flak 88, Bofors 40 mm, Oerlikon 20 mm, Flakvierling ve dahası: İkinci Dünya Savaşı uçaksavar toplarının tarihçesi ve gerçek teknik verileri.',
-    'The Flak 88, Bofors 40 mm, Oerlikon 20 mm, Flakvierling and more: the history and real specifications of Second World War anti-aircraft guns.');
+    'Flak 88, Bofors 40 mm, Oerlikon 20 mm, Freya, Chain Home ve dahası: İkinci Dünya Savaşı uçaksavar toplarının ve radarlarının tarihçesi ve gerçek teknik verileri.',
+    'The Flak 88, Bofors 40 mm, Oerlikon 20 mm, Freya, Chain Home and more: the history and real specifications of Second World War anti-aircraft guns and radars.');
   const groups = AA_CLASS_ORDER.map((c) => {
     // Grubun içinde yıla göre (sıralama çubuğunun varsayılanı da bu)
     const items = list.filter((g) => g.w.cls === c).sort((a, b) => a.w.year - b.w.year || a.w.rank - b.w.rank);
@@ -507,18 +511,30 @@ ${items.map((g) => gunCard(g, l)).join('\n')}
   }).join('\n');
   const body = `<section class="intro">
   ${sectNav(l, 'aa')}
-  <h1>${T(l, 'Hava savunması: uçaksavar topları', 'Air defence: anti-aircraft guns')}</h1>
+  <h1>${T(l, 'Hava savunması: uçaksavar topları ve radarlar', 'Air defence: anti-aircraft guns and radars')}</h1>
   <p>${T(l,
     'WarSimBox’taki uçaksavar silahlarının tarihçesi ve gerçek verileri: Amerikan .50 kalibre makineliden Alman 88’liğine ve flak kulelerinin 12,8 cm’lik toplarına kadar. Oyunda her silah bu verilerden kurulan atış modeliyle ateş eder: mermi havada yavaşlar, izli mermi kendini imha eder, ağır topun zaman tapalı mermisi hedefe saniyeler sonra varır.',
     'The history and real data of the anti-aircraft weapons in WarSimBox, from the American .50 calibre machine gun to the German 88 and the 12.8 cm guns of the flak towers. In the game every weapon fires with a ballistic model built from these figures: shells slow down in the air, tracers self-destruct, and a heavy gun’s time-fuzed shell reaches its target seconds later.')}</p>
 </section>
-${tools(l, T(l, 'Top', 'guns'), [['year', T(l, 'Yıl', 'Year')], ['name', T(l, 'Ad', 'Name')], ['bore', T(l, 'Kalibre', 'Calibre')]])}
-${groups}`;
+${tools(l, T(l, 'Top ve radar', 'guns and radars'), [['year', T(l, 'Yıl', 'Year')], ['name', T(l, 'Ad', 'Name')], ['bore', T(l, 'Kalibre', 'Calibre')]])}
+${groups}
+<section class="aa-group">
+  <h2>${T(l, 'Radarlar', 'Radars')}</h2>
+  <p>${T(l,
+    'Erken ihbar radarları gelen akını daha kıyıdayken görür; yer kontrollü önleme radarları avcıyı gözle görmeden hedefe yönlendirir. Dalga boyu ve antenin yüksekliği alçaktan gelen uçağın ne kadar yakına girebileceğini belirler.',
+    'Early-warning radars see a raid while it is still over the coast, and ground-controlled interception radars vector fighters onto targets they cannot see. The wavelength and the height of the antenna decide how close a low-flying aircraft can come before it is spotted.')}</p>
+  <div class="cards">
+${radars.map((r) => radarCard(r, l)).join('\n')}
+  </div>
+</section>`;
   const ld = [{
     '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, inLanguage: l, url: `${SITE}${path}`,
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: list.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: gunName(g, l), url: `${SITE}${gunPath(l, g.slug)}` })),
+      itemListElement: [
+        ...list.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: gunName(g, l), url: `${SITE}${gunPath(l, g.slug)}` })),
+        ...radars.map((r, i) => ({ '@type': 'ListItem', position: list.length + i + 1, name: radarName(r, l), url: `${SITE}${radarPath(l, r.slug)}` })),
+      ],
     },
   }];
   return { path, html: page({ lang: l, path, alt: aaListPath(l === 'en' ? 'tr' : 'en'), title, desc, image: `${IMG}/gun-aa88-og.jpg`, body, ld }) };
@@ -612,18 +628,141 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
   };
 }
 
+// ---------------------------------------------------------------- radarlar
+
+interface RadarEntry {
+  d: RadarSetDef;
+  art: RadarArticle;
+  slug: string;
+}
+
+const radarPath = (l: Lang, slug: string) => `${aaListPath(l)}${slug}/`;
+const radarName = (r: RadarEntry, l: Lang) => tx(r.art.name, l);
+const radarOrigin = (d: RadarSetDef, l: Lang) => (l === 'en' ? ORIGIN_EN[d.origin] ?? d.origin : d.origin);
+/** Düz arazide orta bombardıman uçağını gördüğü en uzak mesafe (m), 6 km ve 300 m yükseklikte. */
+const radarReach = (d: RadarSetDef, alt: number) => flatRange(d, RADAR_REF_SIZE, alt);
+
+/** Makalesi ve adresi olan radarlar, oyundaki sırayla. */
+function radarEntries(): RadarEntry[] {
+  return RADAR_ARTICLES.filter((a) => RADAR_ENCYCLOPEDIA[a.id] && RADAR_SETS[a.id]).map((art) => ({ art, d: RADAR_SETS[art.id], slug: RADAR_ENCYCLOPEDIA[art.id] }));
+}
+
+function radarCard(r: RadarEntry, l: Lang): string {
+  const n = radarName(r, l);
+  const reach = Math.round(radarReach(r.d, 6000) / 1000);
+  return `<a class="card" href="${radarPath(l, r.slug)}" data-year="${r.d.year}" data-name="${esc(n)}" data-bore="${reach}" data-k="${esc(`${r.d.short} ${reach} km`)}">
+  <span class="card-img"><img src="${IMG}/radar-${r.d.id}-kart.webp" alt="${esc(n)}" width="1200" height="750" loading="lazy"></span>
+  <span class="card-text">
+    <span class="meta">${r.d.year} · ${esc(radarOrigin(r.d, l))} · ${num(l, reach)} km</span>
+    <h3>${esc(n)}</h3>
+    <span class="sum">${esc(tx(r.art.summary, l))}</span>
+  </span>
+</a>`;
+}
+
+/** Oyunda nasıl açılır: radar ağacındaki araştırma ve önkoşulları. */
+function radarUnlock(d: RadarSetDef, l: Lang): string {
+  const techName = (id: string) => (l === 'en' ? TECH_EN[id]?.[0] ?? TECH_BY_ID[id]?.name ?? id : TECH_BY_ID[id]?.name ?? id);
+  const pre = TECH_BY_ID[d.requires]?.requires ?? [];
+  const list = (ids: string[]) => {
+    const n = ids.map((id) => `<b>${esc(techName(id))}</b>`);
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} ${T(l, 've', 'and')} ${n.at(-1)}` : n[0];
+  };
+  const where = T(l, 'Bir radar istasyonunun panelinden kurulur; kurulum sırasında radar susar.', 'It is installed from a radar station’s panel, and the radar is off while it is being fitted.');
+  return `${T(l,
+    `Hava savunması ağacının ihbar ve komuta şeridinde ${list([d.requires])} araştırılınca açılır${pre.length ? `; bunun için önce ${list(pre)} gerekir` : ''}.`,
+    `Unlocked in the warning and control lane of the air defence tree by researching ${list([d.requires])}${pre.length ? `, which first needs ${list(pre)}` : ''}.`)} ${where}`;
+}
+
+function radarPage(l: Lang, r: RadarEntry, prev: RadarEntry | undefined, next: RadarEntry | undefined, today: string): { path: string; html: string } {
+  const d = r.d;
+  const a = r.art;
+  const n = radarName(r, l);
+  const path = radarPath(l, r.slug);
+  const noun = T(l, 'radarı', 'radar');
+  const title = T(l, `${n} ${noun}: tarihçe ve teknik veriler | WarSimBox`, `The ${n} ${noun}: history and specifications | WarSimBox`);
+  const desc = snippet(tx(a.lead, l));
+  const high = Math.round(radarReach(d, 6000) / 1000);
+  const low = Math.round(radarReach(d, 300) / 1000);
+  const stats: [string, string][] = [
+    [T(l, 'Menzil (6 km’de)', 'Range (at 6 km)'), `${num(l, high)}&nbsp;km`],
+    [T(l, 'Menzil (300 m’de)', 'Range (at 300 m)'), `${num(l, low)}&nbsp;km`],
+    [T(l, 'Tarama', 'Sweep'), d.rotates ? T(l, `${d.period} sn’de bir tur`, `a turn every ${d.period} s`) : T(l, `sabit, önde ${d.sector}°`, `fixed, ${d.sector}° ahead`)],
+    [T(l, 'Yükseklik', 'Height finding'), d.height ? T(l, 'ölçer', 'yes') : T(l, 'ölçemez', 'no')],
+  ];
+  const nav = (x: RadarEntry | undefined, cls: string, label: string) => x
+    ? `<a class="${cls}" href="${radarPath(l, x.slug)}"><small>${label}</small><b>${esc(radarName(x, l))}</b><span>${x.d.year}</span></a>`
+    : '<span></span>';
+  const body = `<nav class="crumb"><a href="${listPath(l)}">${T(l, 'Ansiklopedi', 'Encyclopedia')}</a> › <a href="${aaListPath(l)}">${T(l, 'Hava savunması', 'Air defence')}</a> › <span>${esc(n)}</span></nav>
+<header class="hero">
+  <div class="hero-img"><img src="${IMG}/radar-${d.id}-kart.webp" alt="${esc(T(l, `${n}, oyundaki modeli`, `${n}, the in-game model`))}" width="1200" height="750"></div>
+  <div class="hero-text">
+    <div class="chips"><span>${d.year}</span><span>${esc(radarOrigin(d, l))}</span><span>${T(l, 'Radar', 'Radar')}</span><span>${num(l, high)} km</span></div>
+    <h1>${esc(n)}</h1>
+    <p class="lead">${esc(tx(a.lead, l))}</p>
+  </div>
+</header>
+<div class="layout">
+  <aside class="facts">
+    <h2>${T(l, 'Künye', 'At a glance')}</h2>
+    <dl>${a.facts.map((f) => `<div><dt>${esc(tx(f.k, l))}</dt><dd>${esc(tx(f.v, l))}</dd></div>`).join('')}</dl>
+  </aside>
+  <article class="text">
+    ${a.sections.map((x) => `<section>
+      <h2>${esc(tx(x.h, l))}</h2>
+      ${x.p.map((q) => `<p>${esc(tx(q, l))}</p>`).join('\n      ')}
+    </section>`).join('\n    ')}
+    <section class="ingame">
+      <h2>${T(l, 'WarSimBox’ta', 'In WarSimBox')}</h2>
+      ${a.inGame.map((q) => `<p>${esc(tx(q, l))}</p>`).join('\n      ')}
+      <p>${radarUnlock(d, l)}</p>
+      <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      <p class="small">${T(l,
+        'Menziller oyunun kapsama modelinden: orta bombardıman uçağına karşı, düz arazide. Alçakta menzil kısalır, çünkü yerden yansıyan dalga doğrudan dalgayı söndürür; tepeye kurulan radar alçaktaki uçağı daha uzaktan görür.',
+        'The ranges come from the game’s coverage model: against a medium bomber over flat ground. Low down the range shrinks, because the wave reflected from the ground cancels the direct one; a radar on a hilltop sees low aircraft from farther away.')}</p>
+      <a class="play big" href="/" data-play="${l}">${T(l, 'Oyunda kur', 'Deploy it in WarSimBox')}</a>
+    </section>
+  </article>
+</div>
+<nav class="pager">${nav(prev, 'prev', T(l, '‹ Önceki', '‹ Previous'))}${nav(next, 'next', T(l, 'Sonraki ›', 'Next ›'))}</nav>`;
+  const crumbs = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: T(l, 'Ansiklopedi', 'Encyclopedia'), item: `${SITE}${listPath(l)}` },
+      { '@type': 'ListItem', position: 2, name: T(l, 'Hava savunması', 'Air defence'), item: `${SITE}${aaListPath(l)}` },
+      { '@type': 'ListItem', position: 3, name: n, item: `${SITE}${path}` },
+    ],
+  };
+  const article = {
+    '@context': 'https://schema.org', '@type': 'Article',
+    headline: T(l, `${n} radarı: tarihçe ve teknik veriler`, `The ${n} radar: history and specifications`),
+    description: desc, inLanguage: l, url: `${SITE}${path}`, image: [`${SITE}${IMG}/radar-${d.id}-og.jpg`, `${SITE}${IMG}/radar-${d.id}-kart.webp`],
+    about: { '@type': 'Thing', name: n },
+    datePublished: RADAR_PUBLISHED,
+    dateModified: today,
+    author: { '@type': 'Organization', name: 'WarSimBox', url: SITE },
+    publisher: { '@type': 'Organization', name: 'WarSimBox', url: SITE, logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png` } },
+  };
+  return {
+    path,
+    html: page({ lang: l, path, alt: radarPath(l === 'en' ? 'tr' : 'en', r.slug), title, desc, image: `${IMG}/radar-${d.id}-og.jpg`, body, ld: [article, crumbs] }),
+  };
+}
+
 // ---------------------------------------------------------------- dışa
 
 /** Bütün ansiklopedi sayfaları: adres (/ile biten) ve HTML. today: derleme günü (YYYY-AA-GG). */
 export function encyclopediaPages(today: string): { path: string; html: string }[] {
   const list = entries();
   const guns = gunEntries();
+  const radars = radarEntries();
   const out: { path: string; html: string }[] = [];
   for (const l of ['tr', 'en'] as Lang[]) {
     out.push(listPage(l, list));
     list.forEach((e, i) => out.push(aircraftPage(l, e, list[i - 1], list[i + 1], today)));
-    out.push(gunListPage(l, guns));
+    out.push(gunListPage(l, guns, radars));
     guns.forEach((g, i) => out.push(gunPage(l, g, guns[i - 1], guns[i + 1], today)));
+    radars.forEach((r, i) => out.push(radarPage(l, r, radars[i - 1], radars[i + 1], today)));
   }
   return out;
 }
@@ -649,6 +788,7 @@ export function sitemap(today: string): string {
   const pairs: [string, string][] = [
     [ENC_TR, ENC_EN], ...entries().map((e): [string, string] => [pagePath('tr', e.slug), pagePath('en', e.slug)]),
     [ENC_AA_TR, ENC_AA_EN], ...gunEntries().map((g): [string, string] => [gunPath('tr', g.slug), gunPath('en', g.slug)]),
+    ...radarEntries().map((r): [string, string] => [radarPath('tr', r.slug), radarPath('en', r.slug)]),
   ];
   const url = (loc: string, tr: string, en: string) => `  <url>
     <loc>${SITE}${loc}</loc>

@@ -260,6 +260,66 @@ export const NEWS_TR: NewsItem[] = [
     ],
   },
   {
+    id: 'radarlar',
+    date: '2026-11-21',
+    title: 'Radarlar gerçek sistemler oldu',
+    summary: 'Radar istasyonu artık altı gerçek sistemden birini taşıyor: Freya, Chain Home, SCR-270, AMES Type 7, Wassermann ve MEW. Her birinin kendi menzili, tarama süresi, isabeti ve alçak kapsaması var; istasyonu araştırdığın başka bir sisteme çevirebiliyorsun.',
+    cover: img('radar-kapak.webp'),
+    images: [
+      { src: img('radar-chainhome.webp'), caption: 'Chain Home: üç 110 m’lik çelik verici kulesi ve iki ahşap alıcı kulesi. Dönmez, önündeki yelpazeyi izler.' },
+      { src: img('radar-panel.webp'), caption: 'İstasyon paneli: kurulu sistemin değerleri ve araştırılmış öteki sistemler.' },
+      { src: img('radar-pano.webp'), caption: 'Araştırma panosunun ihbar şeridinde altı radar.' },
+    ],
+    sections: [
+      {
+        heading: 'Altı gerçek radar',
+        text: [
+          'Radar istasyonunun eskiden iki adsız seviyesi vardı. Artık istasyon gerçek bir sistem taşıyor ve her sistemin belgelenen verileri oyunda karşılığını buluyor.',
+        ],
+        bullets: [
+          'FuMG 80 Freya (Almanya, 1939): Aralık 1939’da Wilhelmshaven’a gelen akını 113 km’den gördü. Oyunda ilk radar; yükseklik ölçemez.',
+          'Chain Home (İngiltere, 1938): dünyanın ilk erken ihbar ağı. Dönmez, önündeki ~100°’lik yelpazeyi 164 km’ye kadar izler; yüksekliği kabaca ölçer.',
+          'SCR-270 (ABD, 1940): Pearl Harbor’a gelen dalgayı gören radar. Yükseği çok uzaktan görür, dakikada bir döner, isabeti kabadır.',
+          'AMES Type 7 (İngiltere, 1941): yer kontrollü önleme radarı. Dakikada 6 tur, yüksekliği 500 m isabetle ölçer.',
+          'FuMG 402 Wassermann (Almanya, 1942): dört Freya dizisi dönen bir direkte. Uzun menzilli ve isabetli; yüksek anteniyle alçak uçağı Freya’dan çok daha uzaktan görür.',
+          'AN/CPS-1 MEW (ABD, 1944): mikrodalga radar. En uzağı görür, dakikada 10 tur atar, ufka çok yakın tarar.',
+        ],
+      },
+      {
+        heading: 'Alçak uçan uçak neden geç görülür?',
+        bullets: [
+          'Yerden yansıyan dalga doğrudan dalgayı söndürür: radar ufkuna yakın uçan uçak ancak yakına gelince görünür. Bu kör bölge dalga boyu büyüdükçe ve anten alçaldıkça büyür.',
+          'Uzun dalgalı Chain Home alçak uçağı neredeyse hiç göremez; mikrodalga MEW ufka kadar görür. Wassermann’ın 22 m’lik direği onu Freya’dan üstün yapar.',
+          'İstasyonu tepeye kurarsan radarın ufku alçalır: alçaktan gelen uçağı daha uzaktan görürsün. Tepelerin arkası yine kördür.',
+        ],
+      },
+      {
+        heading: 'Temaslar artık hatalı',
+        bullets: [
+          'Radar hedefin yerini kendi isabetiyle bildirir: SCR-270’in teması kilometrelerce kayabilir, Wassermann’ınki birkaç yüz metre.',
+          'Yükseklik ölçemeyen radarın teması yüksekliği bilmez. Yer kontrollü önlemede avcılar bilinen son ya da varsayılan irtifaya gider; Type 7 ya da Wassermann varsa doğru irtifaya.',
+          'Dönen radar hedefi yalnız hüzmesi üstünden geçerken görür. Ekranda dönen anten, simülasyondaki hüzmenin ta kendisidir.',
+        ],
+      },
+      {
+        heading: 'Sistemi değiştirmek',
+        bullets: [
+          'Haritada bir radar istasyonuna dokun, panelinden araştırdığın başka bir sisteme çevir. Bedel ve süre sisteme göre; kurulum sürerken radar susar.',
+          'Yeni kurulan istasyon araştırılmış en iyi dönen sistemle gelir. Chain Home dönmediği için kendiliğinden seçilmez: onu kurarken istasyonu tehdidin geleceği yöne çevir.',
+          'Eski kayıtlar taşınır: 1. seviye radarlar Freya, 2. seviye radarlar Wassermann olur.',
+        ],
+      },
+      {
+        heading: 'Modeller ve ansiklopedi',
+        bullets: [
+          'Altı sistemin modeli dönem çizimlerinden ve fotoğraflarından kuruldu, sonra Blender’da dokulandı (Orta ve Yüksek kalitede).',
+          'Her radarın ansiklopedide kendi sayfası var: tarihçesi, künyesi ve oyundaki davranışı.',
+          'Binaların yüzeyi de elden geçti: tuğla sıraları, beton kalıp izleri ve oluklu sac artık kabartmalı, pencereler duvarın içinde duruyor ve sac çatılar güneşi yakalıyor.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'katki-puani',
     date: '2026-11-24',
     title: 'Hata bildir, öneri gönder: katkı puanı ve rütbe kazan',

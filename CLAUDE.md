@@ -257,6 +257,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         olanlar: halka nişangâhlar, kalkanlar, veri alıcı kadranları, M2'nin su kabı, mevzide hazır mermi (pirinç kovan; mermi
         boyası belirsiz olduğu için koyu çelik). Top başına 600–1.750 üçgen.
       Yenileme planı `docs/PLAN.md` "Hava savunması yenileniyor".
+    - Radarlar gerçek sistemler (2026-11-21, `radarSets.ts` saf veri, `radar.ts`; plan `docs/PLAN.md` "Radarlar gerçek sistemler
+      oluyor"): Freya, Chain Home, SCR-270, AMES Type 7, Wassermann, MEW. Sistem kimlikleri kayda yazılır, değişmez; araştırma
+      kimlikleri `radar_ew1` (Freya, istasyonu açar) ve `radar_ew2` (Wassermann) eskisi gibi. Eski kayıtta `level` 1 → Freya, 2 → Wassermann.
+      - Alçak kapsama lob fiziğiyle: θp = λ/(4h); hedefin radar ufku üstündeki açısı küçükse menzil kısalır; tepedeki radarın etkin
+        anten yüksekliği büyür. Dönen anten hedefi hüzme üstünden geçerken görür (`angle`, çizimle aynı); Chain Home sabit, önünde ~100°.
+      - Temas sistemin isabetiyle saptırılır; yükseklik ölçemeyen radarın teması son bilinen ya da varsayılan yüksekliği taşır
+        (`intel.ts`). Radar izinin tazeliği tarama süresine göre (`intel.radarFresh`); sabit saniye eşiği yazma.
+      - İstasyon panelden başka sisteme çevrilir (ücretli, süreli, radar susar: `world.startRadarJob`). Yeni istasyon araştırılmış en
+        iyi dönen sistemle kurulur. Botlar yalnız Freya ve Wassermann'ı araştırır; araştırılınca çevirir.
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:
@@ -441,6 +450,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Yüksek kalitede, inşaat bitince (kırpma yalnız yapı malzemesinde); Düşükte kodla kurulan model. Malzeme
       `arch.ts` `archBakedMaterial`: yapının hasar değerini paylaşır (`setArchDamage`). Top modeli değişince `top_al.mjs` →
       `top.py` → `dokular.mjs`, sonra ansiklopedi ve üretim görselleri.
+  - Radar modelleri `radarModels.ts` (çizim ve fotoğraftan; kaynaklar dosyanın başında): taban ve dönen baş ayrı, baş yerel +Z'ye
+    bakar (`rotation.y = heading − angle`). Zemin (sığınak, jeneratör, çit) `structures.ts` `radarGrounds`. Sistem değişince görünüm
+    yeniden kurulur. Blender dokuları `radarSkins.ts` + `bakedSkins.ts`, `public/radar` (1024 doku): `radar_al.mjs` → `top.py` →
+    `MAX=1024 dokular.mjs`.
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam
@@ -816,6 +829,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `gorseller.mjs gun-<silah>`. Sayılar silah tablosundan: `sim/structures/aaWeapons.ts` (saf veri; `airDefense.ts` onu aynen
     dışa aktarır). Ansiklopedi `airDefense.ts`'i içe aktarmasın: arazi modülü Node'da yüklenirken harita üretilir.
     Yeni top eklenince makalesi, adresi ve görseli de eklenir.
+  - Radarlar da aynı bölümde (`makale/radarlar.ts`, adresler `liste.ts` `RADAR_ENCYCLOPEDIA`, görseller `gorseller.mjs
+    radar-<sistem>`): liste sayfasının sonunda kendi grubu, sayfa düzeni toplarınkiyle aynı. Menzil sayıları
+    `radarSets.ts` `flatRange` ile hesaplanır, tabloya yazılmaz. Yeni radar eklenince makalesi, adresi ve görseli de eklenir.
 
 ## Araçlar ve klasörler
 

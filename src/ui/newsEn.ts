@@ -230,6 +230,63 @@ export const NEWS_EN: Record<string, NewsText> = {
       },
     ],
   },
+  radarlar: {
+    title: 'Radars are now real systems',
+    summary: 'A radar station now carries one of six real systems: Freya, Chain Home, SCR-270, AMES Type 7, Wassermann and MEW. Each has its own range, sweep time, accuracy and low-level coverage, and you can switch a station to any system you have researched.',
+    captions: [
+      'Chain Home: three 110 m steel transmitter towers and two wooden receiver towers. It does not rotate; it watches the fan in front of it.',
+      'The station panel: the figures of the fitted system and the other systems you have researched.',
+      'The six radars in the warning lane of the research board.',
+    ],
+    sections: [
+      {
+        heading: 'Six real radars',
+        text: [
+          'The radar station used to have two unnamed levels. Now it carries a real system, and each system’s documented figures have their counterpart in the game.',
+        ],
+        bullets: [
+          'FuMG 80 Freya (Germany, 1939): in December 1939 it saw a raid on Wilhelmshaven from 113 km. The first radar in the game; it cannot measure height.',
+          'Chain Home (Britain, 1938): the world’s first early-warning network. It does not rotate and watches the ~100° fan in front of it out to 164 km, measuring height roughly.',
+          'SCR-270 (USA, 1940): the radar that saw the raid coming at Pearl Harbor. It sees high targets from very far away, turns once a minute, and its accuracy is coarse.',
+          'AMES Type 7 (Britain, 1941): the ground-controlled interception radar. Six turns a minute, and it measures height to 500 m.',
+          'FuMG 402 Wassermann (Germany, 1942): four Freya arrays on a rotating mast. Long-ranged and accurate, and its tall antenna sees low flyers from much farther than Freya.',
+          'AN/CPS-1 MEW (USA, 1944): a microwave radar. It sees farthest, turns 10 times a minute and scans very close to the horizon.',
+        ],
+      },
+      {
+        heading: 'Why low flyers are seen late',
+        bullets: [
+          'The wave reflected from the ground cancels the direct one, so an aircraft near the radar horizon shows up only once it is close. This blind zone grows with the wavelength and shrinks with the height of the antenna.',
+          'Long-wave Chain Home can barely see a low flyer at all, while the microwave MEW sees out to the horizon. Wassermann’s 22 m mast is what puts it ahead of Freya.',
+          'Build a station on a hilltop and its horizon drops: you see low aircraft from farther away. Behind hills it is still blind.',
+        ],
+      },
+      {
+        heading: 'Contacts are no longer exact',
+        bullets: [
+          'A radar reports a target’s position with its own accuracy: an SCR-270 contact can be kilometres off, a Wassermann one a few hundred metres.',
+          'A radar that cannot measure height gives a contact without one. Ground-controlled interception then sends fighters to the last known or an assumed altitude; with a Type 7 or a Wassermann, to the right one.',
+          'A rotating radar sees a target only while its beam sweeps past. The antenna turning on screen is that beam.',
+        ],
+      },
+      {
+        heading: 'Changing the system',
+        bullets: [
+          'Tap a radar station on the map and switch it to another system you have researched. The price and the time depend on the system, and the radar is off while it is being fitted.',
+          'A new station comes with the best rotating system you have researched. Chain Home does not rotate, so it is never chosen automatically: when you fit it, turn the station to face where the threat will come from.',
+          'Old saves carry over: level 1 radars become Freya, level 2 radars become Wassermann.',
+        ],
+      },
+      {
+        heading: 'Models and the encyclopedia',
+        bullets: [
+          'The six systems were built from period drawings and photographs, then textured in Blender (on Medium and High quality).',
+          'Each radar has its own encyclopedia page: its history, its specifications and how it behaves in the game.',
+          'Building surfaces were reworked too: brick courses, concrete formwork marks and corrugated iron now stand in relief, windows sit inside the wall, and metal roofs catch the sun.',
+        ],
+      },
+    ],
+  },
   'katki-puani': {
     title: 'Report bugs, send suggestions: earn contribution points and ranks',
     summary: 'The feedback window is new. Choose whether your message is a bug report or a suggestion and ask for it to be reviewed. Verified bug reports and accepted suggestions earn you contribution points, and your points take you up through the ranks.',

@@ -559,7 +559,7 @@ export class Brain {
     let best: Vector3 | null = null;
     let bestD = Infinity;
     for (const c of team.intel.contacts.values()) {
-      if (world.time - c.lastRadar > 12) continue;
+      if (!team.intel.radarFresh(c, world.time)) continue;
       team.intel.estimate(c, world.time, _p);
       const dc = Math.hypot(_p.x - center.x, _p.z - center.z);
       if (dc > radius) continue;

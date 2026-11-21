@@ -196,6 +196,22 @@ const WINDOWS = /* glsl */ `
   }
 `;
 
+/**
+ * Desen ekseni (2026-11-21): yüzeyde c'nin arttığı dünya yönü, ekran türevlerinden. Derz ve oluk kabartması bununla döner:
+ * parçanın nesne ekseni döndürülmüş yapıda dünyaya göre bilinmiyor.
+ */
+const AXIS = /* glsl */ `
+  vec3 aAxis( float c ) {
+    vec3 g = dFdx( vAPw ) * dFdx( c ) + dFdy( vAPw ) * dFdy( c );
+    float l = length( g );
+    return l > 1e-7 ? g / l : vec3( 0.0 );
+  }
+  /** Derz kabartması: hücre içi konum f (0..1) için kenara doğru yuvarlanan yüzün eğimi (−1 alt kenar, +1 üst kenar). */
+  float aEdgeTilt( float f, float w ) {
+    return ( 1.0 - smoothstep( 0.0, w, 1.0 - f ) ) - ( 1.0 - smoothstep( w * 0.35, w * 1.35, f ) );
+  }
+`;
+
 /** Yüzey rengi: diffuseColor.rgb (köşe rengi) üstüne malzeme; geceleyin yanan pencere ışığı aEmit'e. */
 const COLOR = /* glsl */ `
   vec3 aEmit = vec3( 0.0 );
@@ -211,6 +227,8 @@ const COLOR = /* glsl */ `
     vec2 uv = side ? vec2( xFace ? vPL.z : vPL.x, vPL.y ) : vPL.xz;
     float faceW = xFace ? vPS.z : vPS.x;
     float faceH = vPS.y;
+    // Derz ve oluk kabartması yalnız geniş yüzde: ince kenar şeritlerinde (kemer duvarının kenarı) tarak gibi çizgileniyordu
+    bool broad = ( side ? min( faceW, faceH ) : min( vPS.x, vPS.z ) ) > 0.5;
     vec4 win = vec4( 0.0 );
     // Ev pencerelerinin ölçüleri (aralık, en, boy, ilk alt kenar; kat yüksekliği, kenar payı): denizlik ve perde için
     vec4 wq = vec4( 0.0 );
@@ -236,6 +254,12 @@ const COLOR = /* glsl */ `
       far *= 1.0 - 0.05 * aLine( uv.y, 0.077 * 4.0, 0.03 ) * aFade( vec2( uv.y ), 0.3 );
       c = mix( far, mix( base * tone, vec3( 0.55, 0.52, 0.48 ), mortar * 0.75 ), f );
       c *= 0.94 + 0.08 * aNoise( vAP * 0.35 ) + 0.05 * ( aNoise( vAP * 1.7 ) - 0.5 );
+      // Kabartma: tuğla kenarları yuvarlanır, harç içeride kalır; tuğla başına hafif eğim (güneşte sıralar seçilir)
+      if ( side && broad && f > 0.01 ) {
+        float fbk = aFade( bq * vec2( 0.23, 0.077 ), 0.05 );
+        aBump.y += ( aEdgeTilt( bf.y, 0.2 ) * 0.34 + ( aHash2( floor( bq ) + 11.0 ) - 0.5 ) * 0.12 ) * fbk;
+        aBump += aAxis( uv.x ) * ( aEdgeTilt( bf.x, 0.08 ) * 0.25 + ( aHash2( floor( bq ) + 23.0 ) - 0.5 ) * 0.08 ) * fbk;
+      }
       if ( s == 2 && side ) win = aWindows( uv, faceW, faceH, 4.2, 2.6, min( 3.6, faceH * 0.35 ), min( 2.2, faceH * 0.22 ), max( 5.0, faceH * 0.45 ), 2.0 );
     } else if ( s == 3 || s == 4 || s == 22 ) {
       // Sıva: hafif leke ve dalga, dipte toprak sıçraması
@@ -250,6 +274,15 @@ const COLOR = /* glsl */ `
       c *= 1.0 - 0.06 * aLine( uv.y, 0.6, 0.012 ) * f;
       float fm = aFade( uv, 0.25 );
       if ( fm > 0.01 ) c *= 1.0 + ( aNoise( vAP * 4.0 ) - 0.5 ) * 0.12 * fm;
+      // Kabartma: kalıp tahtası birleşiminde ince sırt, tahtalar arasında hafif kademe; yakında oyuklu yüzey
+      if ( side && broad && f > 0.01 ) {
+        float fb = fract( uv.y / 0.6 );
+        aBump.y += ( aEdgeTilt( fb, 0.06 ) * -0.35 + ( aHash2( vec2( floor( uv.y / 0.6 ), 5.0 ) ) - 0.5 ) * 0.08 ) * f;
+      }
+      if ( fm > 0.01 ) {
+        vec3 q = vAP * 3.0;
+        aBump += ( vec3( aNoise( q ), aNoise( q + 4.1 ), aNoise( q + 8.3 ) ) - 0.5 ) * 0.22 * fm;
+      }
       float streak = aNoise( vec3( uv.x * 2.2, vAP.y * 0.08, 3.0 ) );
       if ( side ) c *= 1.0 - 0.12 * smoothstep( 0.55, 0.9, streak ) * smoothstep( faceH - 3.0, faceH, vPL.y + streak * 2.0 );
       if ( s == 6 && side ) win = aWindows( uv, faceW, faceH, 1.6, 1.42, 1.9, 1.0, 3.4, 0.8 );
@@ -258,7 +291,11 @@ const COLOR = /* glsl */ `
       // daha parlak), vida sıraları ve altlarından inen pas akıntıları, dipte toprak sıçraması
       float cc = abs( n.z ) > 0.7 ? vPL.x : vPL.z;
       float f = aFade( vec2( cc ), 0.15 );
-      c = base * ( 1.0 + 0.09 * cos( 6.2832 * cc / 0.15 ) * f );
+      c = base * ( 1.0 + 0.05 * cos( 6.2832 * cc / 0.15 ) * f );
+      // Kabartma: oluk yüzü dalga boyunca döner (güneş yönüne göre oluklar açık-koyu çizgilenir)
+      // Kırpışmasın: oluk 4 pikselden inceyse söner (renk dalgası daha uzağa kadar sürer)
+      float fb = aFade( vec2( cc ), 0.075 );
+      if ( fb > 0.01 && broad ) aBump += aAxis( cc ) * sin( 6.2832 * cc / 0.15 ) * 0.4 * fb;
       c *= 1.0 - 0.1 * aLine( vPL.y, 2.4, 0.015 ) * f;
       float fs = aFade( vec2( cc, vPL.y ), 0.9 );
       vec2 sheet = floor( vec2( cc / 0.9, vPL.y / 2.4 ) );
@@ -470,6 +507,11 @@ const COLOR = /* glsl */ `
       float mortar = max( 1.0 - smoothstep( 0.0, 0.08, bf.y ), 1.0 - smoothstep( 0.0, 0.04, min( bf.x, 1.0 - bf.x ) ) );
       c = mix( base, mix( base * ( 0.86 + 0.26 * aHash2( floor( bq ) ) ), vec3( 0.6, 0.57, 0.52 ), mortar * 0.7 ), f );
       c *= 0.94 + 0.08 * aNoise( vAP * 0.35 );
+      if ( side && broad && f > 0.01 ) {
+        float fbk = aFade( bq * vec2( 0.23, 0.077 ), 0.05 );
+        aBump.y += ( aEdgeTilt( bf.y, 0.2 ) * 0.34 + ( aHash2( floor( bq ) + 11.0 ) - 0.5 ) * 0.12 ) * fbk;
+        aBump += aAxis( uv.x ) * ( aEdgeTilt( bf.x, 0.08 ) * 0.25 + ( aHash2( floor( bq ) + 23.0 ) - 0.5 ) * 0.08 ) * fbk;
+      }
       if ( side ) {
         c = aPlinth( c, uv );
         win = aWindows( uv, faceW, faceH, 2.6, 1.05, 1.4, 1.0, 2.9, 0.9 );
@@ -511,6 +553,10 @@ const COLOR = /* glsl */ `
       float joint = max( 1.0 - smoothstep( 0.0, 0.05, min( bf.y, 1.0 - bf.y ) ), 1.0 - smoothstep( 0.0, 0.02, min( bf.x, 1.0 - bf.x ) ) );
       c = base * mix( 1.0, ( 0.93 + 0.1 * aHash2( floor( bq ) ) ) * ( 1.0 - 0.18 * joint ), f );
       c *= 0.94 + 0.09 * aNoise( vAP * 0.3 );
+      if ( side && broad && f > 0.01 ) {
+        aBump.y += ( aEdgeTilt( bf.y, 0.12 ) * 0.4 + ( aHash2( floor( bq ) + 7.0 ) - 0.5 ) * 0.1 ) * f;
+        aBump += aAxis( uv.x ) * aEdgeTilt( bf.x, 0.05 ) * 0.3 * f;
+      }
       if ( side ) {
         if ( vPL.y < 4.4 ) c *= 1.0 - 0.3 * aLine( vPL.y, 0.55, 0.05 ) * aFade( vec2( vPL.y ), 0.55 );
         float streak = aNoise( vec3( uv.x * 1.6, vAP.y * 0.06, 9.0 ) );
@@ -554,7 +600,13 @@ const COLOR = /* glsl */ `
       if ( side ) {
         vec3 light = base * 1.12 + 0.04;
         float fy = vPL.y - 4.2;
-        if ( fy > -0.4 ) c = mix( c, light, aLine( fy + 0.1, 3.2, 0.1 ) );
+        if ( fy > -0.4 ) {
+          float cl = aLine( fy + 0.1, 3.2, 0.1 );
+          c = mix( c, light, cl );
+          // Silme çıkıntısı: üst yarısı yukarı (güneşi yakalar), alt yarısı aşağı bakar (gölgede)
+          float dy = ( fract( ( fy + 0.1 ) / 3.2 + 0.5 ) - 0.5 ) * 3.2;
+          aBump.y += sign( dy ) * 0.85 * cl * aFade( vec2( fy ), 0.4 );
+        }
         else c *= 0.9;
         win = aWindows( uv, faceW, faceH, 2.3, 1.15, 1.7, 4.9, 3.2, 0.8 );
         wq = vec4( 2.3, 1.15, 1.7, 4.9 );
@@ -567,6 +619,14 @@ const COLOR = /* glsl */ `
     vec3 wl = vec3( 0.0, 0.0, -1.0 );
     if ( wallSurf && side && s != 5 && s != 6 ) {
       c = aWeather( c, uv, faceW, faceH );
+      // Sıvalı duvarlarda geniş dalga: el işi sıva güneşte hafif dalgalı görünür
+      if ( s == 3 || s == 4 || s == 22 || s == 25 || s == 29 || s == 27 ) {
+        float fp = aFade( uv, 1.2 );
+        if ( fp > 0.01 ) {
+          vec3 q = vAP * 0.9;
+          aBump += ( vec3( aNoise( q ), aNoise( q + 3.7 ), aNoise( q + 7.9 ) ) - 0.5 ) * 0.14 * fp;
+        }
+      }
       // Yakında: sıva ve tuğla pürüzü (ışıkla oynar), ince çatlaklar
       float fr = aFade( uv, 0.22 );
       if ( fr > 0.01 ) {
@@ -605,6 +665,7 @@ const COLOR = /* glsl */ `
 
     // Pencereler: çerçeve beyaz-gri, cam göğü yansıtır; gece bir kısmı yanar
     if ( win.x > 0.0 || win.y > 0.0 ) {
+      vec3 wallC = c;
       // Çerçeve: sanayi pencerelerinde, testere dişi çatıda ve cam cephede koyu çelik; evde beyaz boyalı ahşap
       vec3 frameCol = s == 2 || s == 10 || s == 11 || s == 6 ? vec3( 0.06, 0.065, 0.07 ) : vec3( 0.72, 0.7, 0.66 );
       c = mix( c, frameCol, win.y );
@@ -630,6 +691,24 @@ const COLOR = /* glsl */ `
         // Gece ışığı: pencerelerin bir kısmı sıcak sarı (karartma: seyrek)
         float lit = step( 0.72, aHash( vec3( win.z, floor( vAP.x / 50.0 ), floor( vAP.z / 50.0 ) ) ) ) * glassOk;
         aEmit = vec3( 1.0, 0.72, 0.4 ) * 0.9 * lit * archNight * archLit * win.x;
+      }
+      // Pervaz (2026-11-21): cam duvarın içinde; açıklığın üstü (lento altı) hep gölgede, yan yüzlerden biri güneşe göre
+      // aydınlık, öbürü karanlık. Yalnız ölçüsü bilinen ev pencerelerinde; uzakta söner
+      if ( wl.z >= 0.0 && wq.x > 0.0 ) {
+        float fr2 = aFade( uv, 0.35 );
+        if ( fr2 > 0.01 ) {
+          float hx = wq.y * 0.5;
+          float hy = wq.z * 0.5;
+          float aa2 = max( fwidth( uv.x ), 0.01 );
+          float inside = ( 1.0 - smoothstep( hx - aa2, hx + aa2, abs( wl.x ) ) ) * ( 1.0 - smoothstep( hy - aa2, hy + aa2, abs( wl.y ) ) );
+          float jamb = ( 1.0 - smoothstep( 0.11 - aa2, 0.11 + aa2, hx - abs( wl.x ) ) ) * inside;
+          float soffit = ( 1.0 - smoothstep( 0.12 - aa2, 0.12 + aa2, hy - wl.y ) ) * inside;
+          vec3 t = aAxis( uv.x );
+          float sunSide = dot( atmoSunDir, t ) * ( wl.x < 0.0 ? 1.0 : -1.0 );
+          vec3 rc = wallC * mix( 0.5, 1.05, smoothstep( -0.15, 0.25, sunSide ) * smoothstep( 0.0, 0.1, atmoSunDir.y ) );
+          c = mix( c, rc, jamb * fr2 );
+          c = mix( c, wallC * 0.42, soffit * fr2 );
+        }
       }
     }
     // Yıpranma (2026-11-17; üçgen maliyeti yok): yere değen duvarın dibinde nem ve sıçrama kiri (1,4 m'ye doğru söner),
@@ -665,6 +744,16 @@ const COLOR = /* glsl */ `
       float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
       c = mix( vec3( lum ), c, 0.86 );
     }
+    // Güneş parlaması (2026-11-21): Lambert ışığı yansıtmaz; sac ve boyalı metal güneşi parlak bir leke olarak yakalar,
+    // kiremit ve keçe az. Gece ve hasarda yok
+    float gl = s == 7 || s == 21 ? 0.3 : s == 17 ? 0.18 : s == 8 ? 0.06 : s == 9 || s == 10 ? 0.05 : 0.0;
+    if ( gl > 0.0 && win.x < 0.5 && atmoSunDir.y > 0.0 ) {
+      float gp = s == 7 || s == 21 ? 30.0 : s == 17 ? 24.0 : 10.0;
+      vec3 wn = normalize( normalize( vAWN ) * ( gl_FrontFacing ? 1.0 : -1.0 ) + aBump * 0.35 );
+      vec3 h = normalize( normalize( cameraPosition - vAPw ) + atmoSunDir );
+      float sp = pow( max( dot( wn, h ), 0.0 ), gp ) * max( dot( wn, atmoSunDir ), 0.0 );
+      aEmit += atmoSunColor * sp * gl * ( 1.0 - archDamage ) * smoothstep( 0.0, 0.12, atmoSunDir.y );
+    }
     diffuseColor.rgb = aBurn( c );
   }
 `;
@@ -693,7 +782,7 @@ export function archMaterial(): THREE.MeshLambertMaterial {
           vAWN = ( modelMatrix * vec4( objectNormal, 0.0 ) ).xyz;
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;`)
+      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\n${AXIS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );');

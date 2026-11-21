@@ -305,12 +305,21 @@ export const TECH: TechNode[] = [
     desc: 'Yer gözcüleri ve telefon hattı: yapılarınızın çevresinde görülen uçaklar daha uzaktan ve kesin bildirilir.', effect: 'Gözcü menzili +%50' },
   { id: 'radio', name: 'Telsiz ağı', kind: 'radar', era: 1, tier: 1, time: 70, requires: [],
     desc: 'Görülen düşman uçakları tüm kollarla paylaşılır.', effect: 'Temas paylaşımı' },
-  { id: 'radar_ew1', name: 'Erken ihbar radarı I', kind: 'radar', era: 1, tier: 2, time: 180, requires: ['hd_rangefinder'],
-    desc: 'Radar istasyonu kurulabilir: 80 km menzil. Alçak irtifada (≈350 m altı) kör, tepelerin arkasını göremez.', effect: 'Radar istasyonu' },
+  // Radar sistemleri (radarSets.ts): istasyon bir sistem taşır, araştırılan başka sisteme panelden çevrilir. radar_ew1 istasyonu açar.
+  { id: 'radar_ew1', name: 'FuMG 80 Freya', kind: 'radar', era: 1, tier: 2, time: 180, requires: ['hd_rangefinder'],
+    desc: 'Radar istasyonu kurulabilir. Alman erken ihbar radarı Freya: 120 km menzil, yükseklik ölçemez; alçak anteni yüzünden alçak uçağı ancak yakından görür. Tepelerin arkası kördür.', effect: 'Radar istasyonu' },
+  { id: 'radar_ch', name: 'Chain Home', kind: 'radar', era: 1, tier: 3, time: 160, requires: ['radar_ew1'],
+    desc: 'Britanya’nın 110 m kuleli erken ihbar radarı: dönmez, önündeki ~100°’lik yelpazeyi 190 km’ye kadar görür, yüksekliği kabaca ölçer. Alçak uçan uçak altından geçer; istasyonu tehdidin geleceği yöne çevirerek kur.', effect: 'İstasyona kurulabilir' },
+  { id: 'radar_270', name: 'SCR-270', kind: 'radar', era: 2, tier: 3, time: 170, requires: ['radar_ew1', 'radio'],
+    desc: 'ABD Ordusunun uzun menzilli radarı: yüksekteki bombardıman uçağını ~160 km’den görür. Dakikada bir döner, isabeti kaba (6 km, 2°), yükseklik ölçemez.', effect: 'İstasyona kurulabilir' },
+  { id: 'radar_t7', name: 'AMES Type 7', kind: 'radar', era: 2, tier: 4, time: 200, requires: ['gci', 'radar_ch'],
+    desc: 'Yer kontrollü önleme radarı: dakikada 6 tur, yüksekliği 500 m isabetle ölçer. Avcılar hedefe doğru irtifada yönlendirilir; menzili ~140 km.', effect: 'İstasyona kurulabilir' },
   { id: 'gci', name: 'Yer kontrollü önleme', kind: 'radar', era: 2, tier: 3, time: 120, requires: ['radar_ew1', 'radio'],
     desc: 'Radar temasları avcılara iletilir; önleme ve devriye kolları gözle görmeden hedefe yönlendirilir.', effect: 'GCI' },
-  { id: 'radar_ew2', name: 'Erken ihbar radarı II', kind: 'radar', era: 2, tier: 3, time: 200, requires: ['radar_ew1'],
-    desc: '120 km menzil, alçak irtifa kör bölgesi ≈120 m’ye iner.', effect: 'Radarlar seviye II' },
+  { id: 'radar_ew2', name: 'FuMG 402 Wassermann', kind: 'radar', era: 2, tier: 3, time: 200, requires: ['radar_ew1'],
+    desc: 'Dört Freya dizisi 40 m’lik dönen direkte: ~200 km menzil, yüksek anteniyle alçak uçağı Freya’dan çok daha uzaktan görür. Menzil, kerteriz ve yüksekliği isabetle ölçer.', effect: 'İstasyona kurulabilir' },
+  { id: 'radar_mew', name: 'AN/CPS-1 MEW', kind: 'radar', era: 3, tier: 5, time: 260, requires: ['radar_270', 'radar_t7'],
+    desc: 'Mikrodalga erken ihbar radarı: 320 km menzil, dakikada 10 tur, dar hüzme. Ufka çok yakın tarar, alçak uçan uçağı da görür; yükseklik ölçemez.', effect: 'İstasyona kurulabilir' },
 ];
 
 // Zorluk: yukarıdaki süreler taban değerdir. Gerçek süre dönemle (modifikasyon, hava savunma, radar) ya da

@@ -21,6 +21,9 @@ import { groundStructure } from './ground';
 import { bodyInfo, buildScaffold } from './construction';
 import { parkedParts, requestSkin, skinStamp } from './models';
 import { bakedGun, gunSkinStamp, requestGunSkin } from './gunSkins';
+import { radarRig, type RadarRig } from './radarModels';
+import { radarParts, radarSkinStamp, requestRadarSkin } from './radarSkins';
+import type { RadarSetId } from '../sim/structures/radarSets';
 import { autoParts } from './vehicleParts';
 import { aircraftTractor, ambulance, refueller, starterTrolley } from './airfieldVehicles';
 import { fireVehicle } from './fireVehicles';
@@ -1286,40 +1289,6 @@ function airfieldLights(l: LampSet): void {
   for (const [x, y, z] of [[-330, 3.2, 706.5], [-405, 3.4, 734.4], [-300, 5.2, 752.6], [-671, 3.4, 662]]) l.lamp(x, y, z, LAMP.warm, 0.25, 1.0);
 }
 
-/**
- * Freya erken uyarı radarı (dönen kısım, kabin tabanı y = 0): döner tabla, çelik kabin (kapı, pencereler, çatı
- * saçağı), kabinin üstünde 7 m genişlikte anten çerçevesi (iki direk, yatay kirişler, çapraz destekler), arkada tel
- * örgü yansıtıcı, önde iki dipol dizisi (altta alıcı, üstte verici) ve dipolleri besleyen dikey hatlar.
- */
-function freya(cb: B): void {
-  const S = COL.steelLight;
-  A(cb, CYL, 3.3, 0.35, 3.3, 0, 0, 0, COL.steel, SURF.metal);
-  A(cb, BOX, 5.2, 2.7, 3.8, 0, 0.35, 0, 0x5f665c, SURF.metal);
-  A(cb, BOX, 5.5, 0.15, 4.1, 0, 3.05, 0, COL.steel, SURF.metal);
-  A(cb, BOX, 0.9, 1.9, 0.08, 1.5, 0.35, 1.92, 0x3a3d38, SURF.metal);
-  for (const x of [-1.7, -0.5]) A(cb, BOX, 0.8, 0.5, 0.08, x, 1.9, 1.92, 0x262c32, SURF.metal);
-  A(cb, BOX, 0.5, 0.35, 0.5, -1.8, 3.2, -1.2, 0x4a4e46, SURF.metal);
-  const W = 3.5;
-  const Y0 = 3.2;
-  const YM = 6.9;
-  const Y1 = 10.6;
-  for (const s of [-1, 1]) A(cb, BOX, 0.2, Y1 - Y0, 0.2, s * W, Y0, 0, S, SURF.metal);
-  for (const y of [Y0 + 0.08, YM, Y1 - 0.08]) A(cb, BOXC, 2 * W + 0.2, 0.16, 0.16, 0, y, 0, S, SURF.metal);
-  for (const [y0, y1] of [[Y0, YM], [YM, Y1]]) {
-    beam(cb, -W, y0, -0.2, W, y1, -0.2, 0.08, S);
-    beam(cb, W, y0, -0.2, -W, y1, -0.2, 0.08, S);
-  }
-  for (let x = -W + 0.45; x < W; x += 0.55) A(cb, BOXC, 0.035, Y1 - Y0 - 0.3, 0.035, x, (Y0 + Y1) / 2, -0.3, COL.steel, SURF.metal);
-  for (let y = Y0 + 0.4; y < Y1; y += 0.6) A(cb, BOXC, 2 * W, 0.03, 0.03, 0, y, -0.3, COL.steel, SURF.metal);
-  for (const [ya, yb] of [[Y0 + 0.4, YM - 0.3], [YM + 0.3, Y1 - 0.4]]) {
-    for (let c = 0; c < 6; c++) {
-      const x = -W + 0.6 + c * ((2 * W - 1.2) / 5);
-      A(cb, BOXC, 0.05, yb - ya, 0.05, x, (ya + yb) / 2, 0.3, S, SURF.metal);
-      for (let r = 0; r < 3; r++) A(cb, BOXC, 0.95, 0.06, 0.06, x, ya + 0.3 + (r * (yb - ya - 0.6)) / 2, 0.42, 0xc4c8c6, SURF.metal);
-    }
-  }
-}
-
 /** Elips çevre çiti: 2 m'lik direkler ve aralarında ince tel bant (rx, rz yarı eksenler). */
 function fenceRing(b: B, rx: number, rz: number): void {
   const n = Math.max(24, Math.round((Math.PI * (rx + rz)) / 12));
@@ -1778,8 +1747,9 @@ export class StructureView {
   private radarDish: THREE.Object3D | null = null;
   private rangefinder: THREE.Object3D | null = null;
   private antenna: THREE.Object3D | null = null;
-  private tower: THREE.Object3D | null = null;
-  private towerLevel = 0;
+  /** Radarın sistem modeli (taban ve dönen baş); Blender dokusu yüklenince yeniden kurulur. */
+  private rigGroup = new THREE.Group();
+  private rigSig = -1;
   private craterGroup = new THREE.Group();
   private craterCount = -1;
   private parkedGroup = new THREE.Group();
@@ -1797,6 +1767,8 @@ export class StructureView {
   private built = false;
   /** İtfaiye merkezinin çizildiği seviye (seviye atlayınca görünüm yeniden kurulur: gameRenderer syncStructures). */
   readonly fireLevel: number;
+  /** Radar istasyonunun çizildiği sistem (çevrilince görünüm yeniden kurulur). */
+  readonly radarSet: RadarSetId | null;
 
   /** Kurulduğu yer ve yön (placeKeyOf). */
   readonly placeKey: string;
@@ -1804,6 +1776,7 @@ export class StructureView {
   constructor(readonly s: Structure) {
     this.placeKey = placeKeyOf(s);
     this.fireLevel = s.fire?.level ?? 0;
+    this.radarSet = s.radar?.set ?? null;
     const rng = mulberry32(s.id * 977);
     const city = s.def.category !== 'military';
     this.group.position.copy(s.pos);
@@ -1843,18 +1816,12 @@ export class StructureView {
         break;
       }
       case 'radar': {
-        // Freya tipi radar: beton döner taban üstünde dönen kabin ve kabinin taşıdığı anten çerçevesi; jeneratör,
-        // telsiz kulübesi, yakıt tankı, çit
-        A(b, CYL, 4.6, 0.5, 4.6, 0, 0, 0, MIL.concrete, SURF.concrete);
-        A(b, CYL, 3.6, 0.12, 3.6, 0, 0.5, 0, MIL.steel, SURF.metal);
-        const cab = new THREE.Group();
-        cab.position.y = 0.6;
-        const cb = new ArchBatch();
-        freya(cb);
-        cb.build(cab, this.mat);
-        g.add(cab);
-        this.antenna = cab;
-        this.radarGrounds(b, rng);
+        // Sistemin kendi modeli (radarModels.ts): taban yapının ağına, dönen anten ayrı grupta
+        const rig = radarRig(this.radarSet ?? 'freya');
+        this.radarGrounds(b, rng, rig);
+        if (rig.grounds) rig.grounds.build(g, this.mat);
+        this.rigGroup.add(this.radarParts(rig, false));
+        g.add(this.rigGroup);
         break;
       }
       case 'factory':
@@ -2055,15 +2022,25 @@ export class StructureView {
    * tankı, telsiz kulübesi ve gergili anten direği, baraka, helâ, kapı ve bekçi kulübesi, çakıl yol, kamuflaj ağı altında
    * telsiz kamyonu, varil yığını, makineli tüfek mevzisi, elektrik hattı, iki sıra dikenli tel (güneyde kapı).
    */
-  private radarGrounds(b: B, rng: () => number): void {
+  /** Radarın taban ve dönen başı (radarSkins.ts radarParts); dönen baş `antenna`. */
+  private radarParts(rig: RadarRig, baked: boolean): THREE.Group {
+    const p = radarParts(this.radarSet ?? 'freya', rig, this.mat, baked);
+    this.antenna = p.head;
+    return p.group;
+  }
+
+  private radarGrounds(b: B, rng: () => number, rig: RadarRig): void {
     worn(b, 0, 0, 13, 3);
     for (const [x, z, r, sd] of [[-6, -27, 10, 5], [22, -14, 8, 7], [-22, -19, 7, 9], [22, 26, 11, 11], [-18, 22, 9, 13], [0, 44, 7, 15]] as const) worn(b, x, z, r, sd);
-    A(b, SANDBAG, 8.5, 2.6, 8.5, 0, 0.3, 0, MIL.sand, SURF.sandbag);
-    A(b, SANDBAG, 8.3, 2.2, 8.3, 0, 0.72, 0, MIL.sand2, SURF.sandbag);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.25) continue;
-      A(b, CYL, 0.1, 1.2, 0.1, Math.cos(a) * 7.6, 0, Math.sin(a) * 7.6, MIL.timberDark, SURF.wood);
+    if (rig.pit) {
+      // Yerde dönen kabinin çevresinde kum torbası set ve kütük kaplama
+      A(b, SANDBAG, 8.5, 2.6, 8.5, 0, 0.3, 0, MIL.sand, SURF.sandbag);
+      A(b, SANDBAG, 8.3, 2.2, 8.3, 0, 0.72, 0, MIL.sand2, SURF.sandbag);
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.25) continue;
+        A(b, CYL, 0.1, 1.2, 0.1, Math.cos(a) * 7.6, 0, Math.sin(a) * 7.6, MIL.timberDark, SURF.wood);
+      }
     }
     // Harekât sığınağı: yarı gömülü beton, çimli toprak örtü, merdivenli giriş, havalandırma boruları, telsiz anteni
     A(b, BOX, 12, 0.08, 9, -6, 0, -27, MIL.spoil, SURF.earth);
@@ -2121,8 +2098,8 @@ export class StructureView {
     // Elektrik hattı: jeneratörden antene
     phoneLine(b, [[24, -9], [14, -6], [6, -3]], 5.5);
     // İki sıra dikenli tel, güneyde (yol) kapı
-    wireRing(b, 48, [Math.PI / 2, 0.06]);
-    wireRing(b, 51.5, [Math.PI / 2, 0.06]);
+    wireRing(b, rig.fenceR, [Math.PI / 2, 0.06]);
+    wireRing(b, rig.fenceR + 3.5, [Math.PI / 2, 0.06]);
   }
 
   private buildFactory(b: B, rng: () => number): void {
@@ -2359,84 +2336,20 @@ export class StructureView {
       }
     }
     if (s.aa) this.syncAA(s.aa, simDt);
-    if (s.radar && this.antenna) {
-      // Görüntüdeki dönüş simülasyonun 5 sn'lik taramasından ayrı: büyük antenler yavaş döner (Freya ~28 sn'de,
-      // kuledeki anten ~18 sn'de bir tur); 5 sn'de dönen kabin göze garip geliyordu
-      if (s.active) this.antenna.rotation.y += (simDt * Math.PI * 2) / 28;
-      if (s.radar.level !== this.towerLevel) this.syncRadarTower(s.radar.level);
-      if (this.tower && s.active) this.tower.rotation.y += (simDt * Math.PI * 2) / 18;
+    if (s.radar && this.radarSet) {
+      // Blender dokulu model ayrıntılı kalitede ve inşaat bitince (inşaat kırpması yapı malzemesinde); yüklenince yeniden kurulur
+      const baked = quality().models > 0 && s.build >= 1 && requestRadarSkin(this.radarSet);
+      const sig = baked ? radarSkinStamp() : -1;
+      if (sig !== this.rigSig) {
+        this.rigSig = sig;
+        this.rigGroup.clear();
+        this.rigGroup.add(this.radarParts(radarRig(this.radarSet), baked));
+      }
+      // Anten simülasyonun hüzme yönüne bakar (radar.ts `angle`, pusula): grup π − yön döndürülü, baş yerel +Z'ye bakar
+      if (this.antenna && s.active) this.antenna.rotation.y = s.heading - s.radar.angle;
     }
     if (s.airbase) this.syncAirbase();
     if (this.radarDish && s.active) this.radarDish.rotation.y += simDt * 2;
-  }
-
-  /**
-   * Radar II: yukarı daralan kafes kule (dört ayak, her yüzde X çaprazlar, kat kirişleri, merdiven, tepede
-   * korkuluklu platform, beton ayak temelleri) ve tepede dönen uzun menzil anteni (dipol dizileri, arkada yansıtıcı).
-   */
-  private syncRadarTower(level: number): void {
-    this.towerLevel = level;
-    if (level < 2 || this.tower) return;
-    const H = 46;
-    const B0 = 4.2;
-    const B1 = 1.7;
-    const N = 6;
-    const cx = -26;
-    const cz = -4;
-    const S = COL.steelLight;
-    const b = new ArchBatch();
-    const hw = (y: number) => B0 + ((B1 - B0) * y) / H;
-    const corner = (k: number, y: number): [number, number, number] => {
-      const [sx, sz] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k % 4];
-      return [cx + sx * hw(y), y, cz + sz * hw(y)];
-    };
-    for (let k = 0; k < 4; k++) {
-      beam(b, ...corner(k, 0), ...corner(k, H), 0.45, S);
-      const [x, , z] = corner(k, 0);
-      A(b, BOX, 1.6, 0.8, 1.6, x, 0, z, COL.concrete, SURF.concrete);
-    }
-    for (let i = 0; i < N; i++) {
-      const y0 = (i * H) / N;
-      const y1 = ((i + 1) * H) / N;
-      for (let k = 0; k < 4; k++) {
-        beam(b, ...corner(k, y1), ...corner(k + 1, y1), 0.22, S);
-        beam(b, ...corner(k, y0), ...corner(k + 1, y1), 0.16, S);
-        beam(b, ...corner(k + 1, y0), ...corner(k, y1), 0.16, S);
-      }
-    }
-    // Merdiven (bir yüzün ortasında) ve tepe platformu, korkuluk
-    beam(b, cx - 0.3, 0, cz - B0, cx - 0.3, H, cz - B1, 0.06, S);
-    beam(b, cx + 0.3, 0, cz - B0, cx + 0.3, H, cz - B1, 0.06, S);
-    A(b, BOX, 2 * B1 + 1.6, 0.3, 2 * B1 + 1.6, cx, H, cz, COL.steel, SURF.metal);
-    for (const s of [-1, 1]) {
-      A(b, BOX, 2 * B1 + 1.6, 0.06, 0.06, cx, H + 1.1, cz + s * (B1 + 0.8), S, SURF.metal);
-      A(b, BOX, 0.06, 0.06, 2 * B1 + 1.6, cx + s * (B1 + 0.8), H + 1.1, cz, S, SURF.metal);
-    }
-    b.build(this.group, this.mat);
-    // Dönen anten: mil, 6,4 m × 16 m çerçeve, arkada yansıtıcı ızgara, önde 6 sıra × 4 sütun dipol
-    const t = new THREE.Group();
-    t.position.set(cx, 0, cz);
-    const tb = new ArchBatch();
-    const A0 = H + 0.3;
-    A(tb, CYL, 0.45, 1.6, 0.45, 0, A0, 0, COL.steel, SURF.metal);
-    const AW = 3.2;
-    const AY0 = A0 + 1.6;
-    const AY1 = AY0 + 16;
-    for (const s of [-1, 1]) A(tb, BOX, 0.22, AY1 - AY0, 0.22, s * AW, AY0, 0, S, SURF.metal);
-    for (let y = AY0; y <= AY1 + 0.01; y += 4) A(tb, BOXC, 2 * AW + 0.2, 0.16, 0.16, 0, y, 0, S, SURF.metal);
-    for (let y = AY0; y < AY1 - 0.01; y += 4) {
-      beam(tb, -AW, y, -0.2, AW, y + 4, -0.2, 0.08, S);
-      beam(tb, AW, y, -0.2, -AW, y + 4, -0.2, 0.08, S);
-    }
-    for (let x = -AW + 0.4; x < AW; x += 0.5) A(tb, BOXC, 0.035, AY1 - AY0, 0.035, x, (AY0 + AY1) / 2, -0.3, COL.steel, SURF.metal);
-    for (let r = 0; r < 6; r++) {
-      const y = AY0 + 1.3 + (r * (AY1 - AY0 - 2.6)) / 5;
-      for (let c = 0; c < 4; c++) A(tb, BOXC, 1.2, 0.07, 0.07, -AW + 0.9 + (c * (2 * AW - 1.8)) / 3, y, 0.45, 0xc4c8c6, SURF.metal);
-      A(tb, BOXC, 2 * AW - 1.0, 0.05, 0.05, 0, y, 0.3, S, SURF.metal);
-    }
-    tb.build(t, this.mat);
-    this.group.add(t);
-    this.tower = t;
   }
 
   /** i. topun namlu ucu dünyada (dönüş, yükseliş ve geri tepme dahil; namlu alevi buradan). Top yoksa null. */

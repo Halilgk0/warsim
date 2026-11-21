@@ -1,6 +1,7 @@
 import { type Quaternion, Vector3 } from 'three';
 import { QUEUE_MAX } from './structures/factory';
 import { AA_WEAPONS, type AAWeaponId } from './structures/airDefense';
+import { defaultRadarSet } from './structures/radar';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
@@ -630,6 +631,17 @@ export class World {
     return aa.start(key, research);
   }
 
+  /** Radar istasyonunu başka sisteme çevir (ücretli; bu sırada radar susar). */
+  startRadarJob(s: Structure, key: string): boolean {
+    const r = s.radar;
+    if (!r || !s.active) return false;
+    const research = this.teams[s.team].research;
+    const opt = r.options(research).find((o) => o.key === key);
+    if (!opt || !opt.enabled) return false;
+    if (!this.pay(s.team, opt.cost, `${s.name}: ${opt.label}`, 'facility')) return false;
+    return r.start(key, research);
+  }
+
   // ------------------------------------------------------------------ pazar
 
   /** Uluslararası pazar: tarafsız ülkelerin uçak teklifleri (oyuncu alır ve satar). */
@@ -1006,6 +1018,7 @@ export class World {
     flattenStructure(kind, x, z, h, elev);
     const s = new Structure(team, kind, name, new Vector3(x, elev, z), h, built);
     s.richness = rich;
+    if (s.radar && this.teams[team]) s.radar.set = defaultRadarSet(this.teams[team].research);
     this.structures.push(s);
     if (kind === 'townhall') this.addRoad(team, ...World.townRoad(x, z, h));
     return s;

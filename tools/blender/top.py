@@ -6,6 +6,7 @@
 #   - ortam gölgesi (Cycles AO): yalnız parçanın kendi içinde (taban, dönen kısım, beşik+namlu ayrı pişer; oyunda birbirine
 #     göre döndükleri için başkasının gölgesi yanlış yere düşerdi), taban ve dönen kısımda yer düzlemi de gölge verir.
 #   blender --background --factory-startup --python tools/blender/top.py -- <top.json> <çıktı klasörü>
+# Radarlar da aynı yoldan (radar_al.mjs): parçalar base (sabit) ve head (dönen anten), namlu ucu yok.
 # Çıktı: <top>.glb (Draco; düğümler base, yaw, pitch, recoil: kendi grup ekseninde), <top>_albedo.png (sRGB),
 # <top>_normal.png (teğet uzayı; three.js türev teğetine ve glTF'nin ters v'sine göre G çevrik), <top>_aos.png (R ortam gölgesi).
 # Oyun ekseni (m): x, y yukarı, z namlu yönü. Blender (X, Y, Z) = (x, -z, y).
@@ -21,14 +22,14 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 # Malzeme sınıfları (köşe rengi ve yüzey türünden): 1 boya, 2 koyu çelik, 3 pirinç, 4 ahşap, 5 kanvas, 6 beton, 7 kadran
-DARK = {0x3C3E41, 0x2A2B2C, 0x3A3D3F, 0x2E3133, 0x1C1D1E, 0x3C3E36}
+DARK = {0x3C3E41, 0x2A2B2C, 0x3A3D3F, 0x2E3133, 0x1C1D1E, 0x3C3E36, 0x34373A, 0x2E2E2C, 0x232323, 0x2C343A}
 BRASS = {0xB58A3C, 0x8A7A44}
 
 
 def cls_of(hexc, surf):
     if surf == 18:
         return 4
-    if surf == 23:
+    if surf in (23, 9):
         return 5
     if surf == 5:
         return 6
@@ -181,7 +182,7 @@ def attr_fn(name, socket):
     return f
 
 
-PART_ID = {'base': 1, 'yaw': 2, 'pitch': 3, 'recoil': 4}
+PART_ID = {'base': 1, 'yaw': 2, 'pitch': 3, 'recoil': 4, 'head': 2}
 
 
 def id_fn(o, nt, em):
@@ -233,7 +234,7 @@ edge = np.clip((1 - NT[..., 2]) / 0.12, 0, 1)
 bpy.ops.mesh.primitive_plane_add(size=SIZE * 6, location=(0, 0, 0))
 ground = bpy.context.active_object
 ground.name = 'yer'
-GROUPS = [(['base'], True), (['yaw'], True), (['pitch', 'recoil'], False)]
+GROUPS = [(['base'], True), (['yaw', 'head'], True), (['pitch', 'recoil'], False)]
 
 
 def bake_ao(dist, samples):
@@ -352,13 +353,14 @@ col = mix(col, lin_hex(0x3A3226) * (0.8 + 0.4 * n2)[..., None], 0.5 * cav)
 dust = np.clip(1 - y / 0.45, 0, 1) ** 1.5 * (0.5 + 0.5 * n2) * (pid <= 2)
 col = mix(col, lin_hex(0x7A6D55), 0.3 * dust * ~wood)
 col *= (0.8 + 0.2 * AO)[..., None]
-# Namlu ağzında is (ateşten kararır): ucun 0,7 m'si
-tip = np.array(data['tip'], np.float64)
-rec = next((p for p in data['parts'] if p['name'] == 'recoil'), None) or next(p for p in data['parts'] if p['name'] == 'pitch')
-tw = tip + np.array(rec['offset'])
-dtip = np.sqrt((x - tw[0]) ** 2 + (y - tw[1]) ** 2 + (z - tw[2]) ** 2)
-soot = np.clip(1 - dtip / (0.35 + SIZE * 0.05), 0, 1) ** 1.5 * (pid >= 3) * (0.7 + 0.3 * n2)
-col = mix(col, lin_hex(0x17150F), 0.8 * soot)
+# Namlu ağzında is (ateşten kararır): ucun 0,7 m'si (radarda namlu yok)
+if data.get('tip'):
+    tip = np.array(data['tip'], np.float64)
+    rec = next((p for p in data['parts'] if p['name'] == 'recoil'), None) or next(p for p in data['parts'] if p['name'] == 'pitch')
+    tw = tip + np.array(rec['offset'])
+    dtip = np.sqrt((x - tw[0]) ** 2 + (y - tw[1]) ** 2 + (z - tw[2]) ** 2)
+    soot = np.clip(1 - dtip / (0.35 + SIZE * 0.05), 0, 1) ** 1.5 * (pid >= 3) * (0.7 + 0.3 * n2)
+    col = mix(col, lin_hex(0x17150F), 0.8 * soot)
 # Boş alan ortalama renkte: uzakta (küçük mip) ada kenarı siyaha karışmasın
 col = np.where(cover[..., None], np.clip(col, 0, 1), np.clip(col, 0, 1)[cover].mean(0))
 

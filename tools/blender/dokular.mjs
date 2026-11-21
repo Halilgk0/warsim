@@ -4,6 +4,7 @@
 //   ortam gölgesi ve parlaklık yumuşak değişir). Boy kaynağınki (en çok 2048; uçaklar 2048, küçük toplar 1024). Kaynak
 //   klasördeki dosyalardan hedef klasöre yazar.
 //   node tools/blender/dokular.mjs <kaynak klasör> <hedef klasör> tür tür ...
+//   MAX=1024 ile en çok 1024 (radarlar: ince kafes çubuklarında 2048'in ayrıntısı seçilmiyor, dosya dörtte bir)
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
@@ -14,7 +15,7 @@ const [src, dst, ...kinds] = process.argv.slice(2);
 let total = 0;
 for (const k of kinds) {
   const albedo = existsSync(join(src, `${k}_albedo.jpg`)) ? `${k}_albedo.jpg` : `${k}_albedo.png`;
-  const size = Math.min(2048, (await sharp(join(src, albedo)).metadata()).width);
+  const size = Math.min(Number(process.env.MAX ?? 2048), (await sharp(join(src, albedo)).metadata()).width);
   const jobs = [
     [albedo, `${k}_albedo.webp`, size, { quality: 82 }],
     [`${k}_normal.png`, `${k}_normal.webp`, size, { nearLossless: true, quality: 60 }],

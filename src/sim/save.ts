@@ -10,6 +10,7 @@ import { World, type LogEntry } from './world';
 import { Structure, STRUCTURE_DEFS, flattenStructure, type StructureKind } from './structures/structure';
 import { reserveAirframeIds, type Airframe, type BaseUpgrade } from './structures/airbase';
 import { AA_WEAPONS, type AASensorId, type AAWeaponId } from './structures/airDefense';
+import { RADAR_SETS, type RadarSetId } from './structures/radarSets';
 import type { GunItem } from './structures/factory';
 import { Commander, type CommanderOptions, type CommanderState } from './commander';
 import type { LedgerEntry, MarketOffer, MoneyCat } from './economy';
@@ -96,7 +97,8 @@ interface StructureSave {
     hits?: number;
     kills?: number;
   };
-  radar?: { level: 1 | 2 };
+  /** Radar sistemi (2026-11-21; eskiden yalnız `level`: 1 Freya, 2 Wassermann) ve süren çevirme. */
+  radar?: { level?: 1 | 2; set?: RadarSetId; job?: { set: RadarSetId; label: string; left: number; total: number } | null };
   /** İtfaiye merkezi: seviye ve süren yükseltme (ekipler kayıtta merkeze dönmüş sayılır). */
   fire?: { level: 1 | 2 | 3; job: { left: number; total: number } | null; repaired: number };
   factory?: { queue: { specId: string; progress: number; paid: number; noMaint?: boolean }[]; repeat: boolean; guns?: GunItem[]; /** Teslim üssü (2026-11-20; yoksa bağlı üs ya da en yakın). */ to?: number | null };
@@ -197,7 +199,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
         hits: s.aa.hits, kills: s.aa.kills,
       };
     }
-    if (s.radar) o.radar = { level: s.radar.level };
+    if (s.radar) o.radar = { set: s.radar.set, job: s.radar.job ? { ...s.radar.job } : null };
     if (s.fire) o.fire = { level: s.fire.level, job: s.fire.job ? { ...s.fire.job } : null, repaired: s.fire.repaired };
     if (s.factory) o.factory = { queue: s.factory.queue.map((q) => ({ ...q })), repeat: s.factory.repeat, guns: s.factory.gunQueue.map((q) => ({ ...q })), to: s.factory.deliverTo };
     return o;
@@ -329,7 +331,12 @@ export function deserializeWorld(d: SaveData): World {
       aa.hits = o.aa.hits ?? 0;
       aa.kills = o.aa.kills ?? 0;
     }
-    if (s.radar && o.radar) s.radar.level = o.radar.level;
+    if (s.radar && o.radar) {
+      const set = o.radar.set ?? (o.radar.level === 2 ? 'wassermann' : 'freya');
+      s.radar.set = RADAR_SETS[set] ? set : 'freya';
+      const job = o.radar.job;
+      s.radar.job = job && RADAR_SETS[job.set] ? { ...job } : null;
+    }
     if (s.fire && o.fire) {
       s.fire.level = o.fire.level;
       s.fire.job = o.fire.job ? { ...o.fire.job } : null;

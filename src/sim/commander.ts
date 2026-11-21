@@ -9,6 +9,8 @@ import type { LaunchGroup } from './world';
 import { flakTarget } from './ai/strike';
 import { TECH_BY_ID, type Research } from './tech';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponId } from './structures/airDefense';
+import { defaultRadarSet } from './structures/radar';
+import { RADAR_SETS } from './structures/radarSets';
 import { mulberry32, rand } from '../core/math';
 import { groundLevel } from './terrain';
 import { BASE_UPGRADE_COST, MAINT_CREW, aircraftPrice, researchCost } from './economy';
@@ -683,6 +685,15 @@ export class Commander {
       if (!waiting && s.airbase && !s.airbase.job) {
         for (const k of ['revetments', 'workshop', 'hangars'] as const) {
           if (!s.airbase.upgrades.has(k) && this.spare(world) >= BASE_UPGRADE_COST[k] && world.startBaseUpgrade(s.airbase, k)) break;
+        }
+      }
+      if (s.radar && !s.radar.job) {
+        // Araştırılan daha iyi radara çevir (eskiden araştırmayla bedava yükseliyordu); parası savunma fonundan
+        const want = defaultRadarSet(research);
+        const cost = RADAR_SETS[want].cost;
+        const spare = waiting ? 0 : Math.max(0, this.spare(world));
+        if (RADAR_SETS[want].rank > s.radar.def.rank && cost <= spare + this.defenseFund && world.startRadarJob(s, `set:${want}`)) {
+          this.defenseFund = Math.max(0, this.defenseFund - Math.max(0, cost - spare));
         }
       }
       if (!s.aa || s.aa.job) continue;
