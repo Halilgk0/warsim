@@ -470,13 +470,8 @@ export class Game {
     this.autosaveClock = 0;
     this.setTimeScale(1);
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
-    // Erken erişim haritası (Kanyonlar): her girişte teşekkür ve "yapım aşamasında" uyarısı (yükleme bitince)
-    this.earlyNoticeDue = scenarioId === 'kampanya' && !!mapById(terrainMap.id).earlyAccess;
   }
 
-  private earlyNoticeDue = false;
-
-  /** Erken erişim haritasına girişte: teşekkür, yapım aşaması uyarısı, geri bildirim çağrısı. */
   /** Geri bildirim teşekkürü ve katkı puanının ne işe yaradığı; destekçi seviyelerinin yeni puan çarpanı (shared.ts contribMul). */
   private showFeedbackNotice(): void {
     markThanksShown(FEEDBACK_NOTICE);
@@ -502,23 +497,6 @@ export class Game {
         { label: L('Tamam', 'OK'), run: () => {} },
         { label: L('Geri bildirim yaz', 'Send feedback'), primary: true, run: () => this.feedback.open() },
       ],
-    );
-  }
-
-  private showEarlyNotice(): void {
-    this.modals.openNotice(
-      L('Kanyonlar: erken erişim', 'Canyons: early access'),
-      `<p>${L(
-        'Erken erişimi açtığın için çok teşekkür ederiz! Desteğin WarSimBox’ın daha hızlı gelişmesini sağlıyor.',
-        'Thank you so much for unlocking early access! Your support helps WarSimBox grow faster.',
-      )}</p><p>${L(
-        'Bu harita henüz yapım aşamasında: ani kare hızı düşüşleri, görüntü hataları ve başka hatalar görebilirsin. Bunlar şimdilik normal; harita bitene kadar sık sık güncellenecek.',
-        'This map is still in development: you may see sudden frame rate drops, visual glitches and other bugs. That is normal for now; the map will be updated often until it is finished.',
-      )}</p><p>${L(
-        'Gözüne bir şey çarparsa Menü → Geri bildirim’den yazarsan çok yardımcı olur.',
-        'If something catches your eye, writing to us from Menu → Feedback helps a lot.',
-      )}</p>`,
-      [{ label: L('Uçalım', 'Let’s fly'), primary: true, run: () => {} }],
     );
   }
 
@@ -1569,10 +1547,6 @@ export class Game {
     if (currentAccount()) this.stats.update(real, this.world, this.playerTeam, visible);
     else this.stats.guest(real, this.world, visible);
     if (this.thanksDue && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.showThanks();
-    if (this.earlyNoticeDue && !this.windowOpen && !this.tutorial.busy && $('loading').classList.contains('hidden')) {
-      this.earlyNoticeDue = false;
-      this.showEarlyNotice();
-    }
     // Takılma: yalnız harekâtta (senaryolar test ve kayıt içindir), oyunun önünde pencere yokken, sekme görünürken ve 4× dışında
     // sayılır (4×'te yavaş kare simülasyondan gelir, grafikten değil)
     const slow = this.perf.update(raw, this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4);

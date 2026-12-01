@@ -110,6 +110,13 @@ export class PillarView {
   private readonly debris: { mats: THREE.Matrix4[]; geo: number[] }[];
   private readonly debrisMesh: THREE.InstancedMesh[] = [];
   private readonly debrisMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  /**
+   * Gölge düşüren görünmez kopya (2026-12-01): her sütun, sade uzak ağıyla (~300 üçgen) yalnız gölge haritasına çizilir; görünür
+   * modeller gölge düşürmez. Eskiden gölge çizimine 117 sütun ayrıntılı modelleriyle (çerçeve dışındakiler de) giriyordu: telefon
+   * benzetiminde Yüksek'te sütunlara yakın kare 6 → 14 ms (tools: scratchpad kanyon_tel.cjs). Gölge yalnız Yüksek'te.
+   */
+  private readonly shadowMesh: THREE.InstancedMesh[] = [];
+  private readonly shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
   constructor(list: readonly Pillar[]) {
     this.list = list;
@@ -157,7 +164,7 @@ export class PillarView {
       const m = new THREE.InstancedMesh(g, this.debrisMat, Math.max(1, cap));
       m.count = 0;
       m.frustumCulled = false;
-      m.castShadow = true;
+      m.castShadow = false;
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3);
       for (let i = 0; i < Math.max(1, cap); i++) m.setColorAt(i, tint[i % tint.length]);
       this.debrisMesh.push(m);
@@ -168,9 +175,22 @@ export class PillarView {
       const m = new THREE.InstancedMesh(lodGeometry(i), this.farMat, Math.max(1, count));
       m.count = 0;
       m.frustumCulled = false;
-      m.castShadow = true;
+      m.castShadow = false;
       this.far.push(m);
       this.group.add(m);
+      // Gölge kopyası: bütün sütunlar sabit, sade ağla
+      const sh = new THREE.InstancedMesh(m.geometry, this.shadowMat, Math.max(1, count));
+      let k = 0;
+      list.forEach((p, j) => {
+        if (p.shape === i) sh.setMatrixAt(k++, this.mats[j]);
+      });
+      sh.count = k;
+      sh.frustumCulled = false;
+      sh.castShadow = true;
+      sh.renderOrder = -1;
+      sh.visible = false;
+      this.shadowMesh.push(sh);
+      this.group.add(sh);
     }
   }
 
@@ -178,6 +198,8 @@ export class PillarView {
   setQuality(level: number): void {
     if (level === this.level) return;
     this.level = level;
+    // Güneş gölgesi yalnız Yüksek'te (shadows.ts): gölge kopyası ancak orada çizilir
+    for (const m of this.shadowMesh) m.visible = level === 2;
     const size = level === 2 ? '' : level === 1 ? '_1k' : '_512';
     void this.loadTextures(size, level > 0).then((t) => {
       if (this.disposed || this.level !== level || !t) return;
@@ -226,7 +248,7 @@ export class PillarView {
           const m = new THREE.InstancedMesh(geo, this.nearMat, Math.max(1, count));
           m.count = 0;
           m.frustumCulled = false;
-          m.castShadow = true;
+          m.castShadow = false;
           this.near.push(m);
           this.group.add(m);
         }
@@ -282,6 +304,8 @@ export class PillarView {
     }
     this.farMat.dispose();
     this.nearMat.dispose();
+    for (const m of this.shadowMesh) m.dispose();
+    this.shadowMat.dispose();
     for (const m of this.debrisMesh) m.dispose();
     this.debrisMat.dispose();
   }

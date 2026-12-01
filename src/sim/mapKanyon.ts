@@ -131,8 +131,10 @@ function buildPillars(k: number): Pillar[] {
       const cx = (i + 0.5) * PILLAR_CELL;
       const cz = (j + 0.5) * PILLAR_CELL;
       const region = monumentRaw(cx / k, cz / k);
-      if (hash2(i, j, 1) > 0.06 + region * 0.5) continue;
-      const n = hash2(i, j, 2) < 0.4 ? 3 : 1;
+      // Sütun sıklığı (2026-12-01, kullanıcı isteğiyle artırıldı; eskiden 0,06 + 0,5 bölge ve %40 üçlü): erken erişimde eski
+      // kayıtlarda yeni bir sütun bir yapının üstüne denk gelebilir
+      if (hash2(i, j, 1) > 0.1 + region * 0.65) continue;
+      const n = hash2(i, j, 2) < 0.55 ? 3 : 1;
       for (let q = 0; q < n; q++) {
         const x = (i + 0.2 + hash2(i, j, 3 + q) * 0.6) * PILLAR_CELL;
         const z = (j + 0.2 + hash2(i, j, 7 + q) * 0.6) * PILLAR_CELL;
@@ -334,11 +336,16 @@ export function kanyonBase(x: number, z: number, k = 1): number {
     depth = Math.max(depth, butte * band);
   }
 
-  // Dip ~30–70 m; nehir yatağı (yarı genişlik ~300 m, gölde birkaç km) deniz seviyesinin altında
+  // Dip ~30–70 m; nehir yatağı (yarı genişlik ~300 m, gölde birkaç km) deniz seviyesinin altında. Taban nehre doğru ~1,5 km'lik
+  // yumuşak eğimle suyun birkaç metre üstüne iner, yatak sığ ve kıyısı yatık (2026-12-01, kullanıcı: "nehir kötü görünüyor"):
+  // eskiden 30–70 m'lik taban 160 m içinde suya iniyordu, ~100 m'lik ızgarada dik kıyı üçgenleri su rengiyle diş diş çiziliyordu
   const floorH = 30 + (1 - smoothstep(-HALF, HALF, wx)) * 40;
-  let h = floorH + (plateau - floorH) * depth;
   const riverHalf = 320 + lake * 5200;
   const rd = off / riverHalf;
-  h -= (1 - smoothstep(0.6, 1.1, rd)) * (floorH + 18 + lake * 30) * (1 - smoothstep(0.35, 0.6, depth));
+  const bank = 1 - smoothstep(0.9, 5.5, rd);
+  const floorLocal = floorH + (4 - floorH) * bank;
+  // Nehir kıyısında kanyon derinlik payı da söner (yoksa taban suya inse de kıyı ~40 m dik kalıyordu)
+  let h = floorLocal + (plateau - floorLocal) * depth * (1 - bank * 0.92);
+  h -= (1 - smoothstep(0.5, 1.25, rd)) * (10 + lake * 30) * (1 - smoothstep(0.35, 0.6, depth));
   return h;
 }

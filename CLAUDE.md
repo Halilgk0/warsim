@@ -264,7 +264,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `tools/sim/harita_bak`. Haritanın ötesi deniz değil, kaba çöl halkası (`render/terrain.ts` `desertOuter`: ~14 bin üçgen + kenar perdesi;
     iç kenarı kenar profilinin altında, kanyon ağzında boşluk kalmasın). Görünmez duvar (bütün haritalar): kameranın baktığı nokta
     harita içinde (`camera.ts` `apply`), haritadan çıkan uçağın dışa yönü içe çevrilir (`pilot.ts`; kenarı en çok ~1 km aşar,
-    `tools/sim/harita_kenari`). Yapılacak: sim denemeleri (başlangıç yeri, alçak uçuş, iniş, radar gölgesi), telefon ölçümü.
+    `tools/sim/harita_kenari`). Yapılacak: sim denemeleri (başlangıç yeri, alçak uçuş, iniş, radar gölgesi).
+    - Bitkiler (2026-12-01, `render/desertFlora.ts`, Blender `tools/blender/bitki.py` → `public/bitki/bitki.glb`): Orta/Yüksek'te
+      Sonora türleri (saguaro, palo verde, kreozot, brittlebush, cholla…) ve platoda ardıç-pinyon-adaçayı (`sonoranShare`), öbekler
+      `floraPatch`; tam / seyrek / sade kopya, uzaklık Ayarlar → "Bitki uzaklığı" (`FLORA_DIST`). Sütunlar 206 (eski kayıtlarda da).
+    - Nehir: taban nehre ~1,5 km'lik eğimle iner (`mapKanyon.ts`); su derinliği işaretli (`terrain.ts` `water = -h`: kıyı üçgenin
+      içinden geçer, merdiven yok). Çölde su altı köşeler de çöl rengi (genel kıyı rengi kıyıya mavi şerit sızdırıyordu); nehrin rengi
+      gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay 0,35 m (bütün haritalar).
+    - Erken erişim girişindeki "yapım aşamasında" uyarısı kaldırıldı (2026-12-02, kullanıcı).
+  - **Yapraklı ağaçlar ve ladin** (2026-12-02, `render/leafTrees.ts`; `bitki.py ... agac` → `public/bitki/agac.glb`): bütün haritalarda
+    Orta/Yüksek'te yakın halkanın ağaçları Blender modeli (meşe, ıhlamur, karaağaç; çöl dışında iğne yapraklılar ladin). Konumlar ve
+    renk `scenery.ts` `gatherNear`'dan; uzak kopyalar seyreltmeyle değil ayrı kurulur (kalın kollar + yaprak kitlesi: seyreltme
+    yaprakları yok edip kuru dal bırakıyordu). Ötesinde ve Düşük'te `props.ts` basit ağaçları. Telefon ölçümü (4×, orman): Orta
+    8–12 ms, Yüksek 10–15 ms; üçgen +0,3/+1 M.
   - **Rastgele başlangıç yerleri** (2026-11-10, `startSites.ts`): harekâtta ana üsler haritanın sabit yerlerinde değil,
     yüklü haritada uygun rastgele noktalarda (karada, pist sığar, koridor açık, şehir ve kenardan uzak; arazi değişmez).
     Her tarafın en yakın rakibi sabit yerlerdeki ortalamanın 0,6–1,5 katı, ortalama ±%15. Harita `startZones` verirse

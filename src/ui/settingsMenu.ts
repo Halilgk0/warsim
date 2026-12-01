@@ -4,7 +4,7 @@
 // Takılma önerisiyle açılınca (perfWatch.ts) önerilen seçenek işaretli. Ayarların kendisi settings.ts.
 
 import {
-  INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, settings,
+  FLORA_DIST, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, settings, type FloraDist,
   type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
 } from './settings';
 import type { LogCategory } from '../sim/world';
@@ -35,6 +35,7 @@ const RES_SUB: Record<Resolution, string> = { auto: L('kareye göre', 'adapts'),
 const ICONS: Record<string, string> = {
   quality: '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5"/>',
   resolution: '<path d="M4 4h16v16H4z"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
+  flora: '<path d="M12 21v-8"/><path d="M12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/><path d="M12 15c0-3-2.2-5-5-5 0 3 2.2 5 5 5z"/><path d="M8 21h8"/>',
   dayCycle: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   clouds: '<path d="M7 18h10.5a3.8 3.8 0 0 0 .4-7.6A6 6 0 0 0 6.4 11.6 3.2 3.2 0 0 0 7 18z"/>',
   shadows: '<path d="M7 4h5v14H7z"/><path d="M3 20h18"/><path d="M12 18l8 2"/><path d="M16 4l2-2"/>',
@@ -108,6 +109,9 @@ function graphics(): string {
       q.shadows ? L('Yakından bakınca binalar ve park eden uçaklar gölge düşürür', 'Up close, buildings and parked aircraft cast shadows') : L('Yalnız Yüksek kalitede', 'High quality only'), 'shadows', !q.shadows),
     head(L('Sahne', 'Scene')),
     mapRow('scenery'),
+    seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name })), L('Bitki uzaklığı', 'Plant distance'),
+      q.models ? L('Ayrıntılı ağaç, çalı ve kaktüslerin ne kadar uzaktan görüneceği. Uzak arttıkça telefon zorlanır.', 'How far away detailed trees, shrubs and cacti appear. Further costs more on phones.')
+        : L('Düşük kalitede yok', 'Not on Low quality'), 'flora'),
     mapRow('effects'),
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
@@ -190,11 +194,12 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
     settings.graphics.quality = v as GraphicsQuality;
     return true;
   } else if (set === 'resolution') settings.graphics.resolution = v as Resolution;
+  else if (set === 'floraDist') settings.graphics.floraDist = v as FloraDist;
   else if (set === 'dayCycle') settings.graphics.dayCycle = on;
   else if (set === 'clouds') settings.graphics.clouds = on;
   else if (set === 'shadows') settings.graphics.shadows = on;
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);
-  return set === 'radarAgl' || set === 'resolution';
+  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist';
 }

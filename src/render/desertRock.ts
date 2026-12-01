@@ -21,7 +21,7 @@ export const NOISE_GLSL = /* glsl */ `
 
 export const DESERT_GLSL = /* glsl */ `
   /** Formasyon rengi: katman sırasından sözde rastgele, yedi soluk ton (doğrusal uzayda). */
-  vec3 dRockPal( float i ) {
+  vec3 dRockPal0( float i ) {
     float h = fract( sin( i * 12.9898 + 4.1 ) * 43758.5453 );
     if ( h < 0.15 ) return vec3( 0.30, 0.095, 0.050 );
     if ( h < 0.31 ) return vec3( 0.40, 0.15, 0.075 );
@@ -30,6 +30,10 @@ export const DESERT_GLSL = /* glsl */ `
     if ( h < 0.71 ) return vec3( 0.42, 0.25, 0.18 );
     if ( h < 0.85 ) return vec3( 0.24, 0.10, 0.055 );
     return vec3( 0.46, 0.35, 0.26 );
+  }
+  /** Tonlar ortak kızıl-kahveye %35 yaklaştırılır (2026-12-01, kullanıcı: yamaç renkleri daha iyi karışsın; gri-mavi bant sırıtıyordu). */
+  vec3 dRockPal( float i ) {
+    return mix( dRockPal0( i ), vec3( 0.42, 0.23, 0.13 ), 0.35 );
   }
   /**
    * Kaya: wp dünya konumu, lp 8.192 m'ye indirgenmiş xz, lfw pikselin yerdeki izi (m). Formasyon sınırları yatay değil,
@@ -45,7 +49,11 @@ export const DESERT_GLSL = /* glsl */ `
     float edge = 0.55 + 0.4 * fract( sin( i * 7.31 ) * 9137.1 );
     vec3 a = dRockPal( i );
     vec3 b = dRockPal( i + 1.0 );
-    vec3 c = mix( a, b, smoothstep( edge, min( edge + 0.18, 1.0 ), t ) );
+    // Geçiş geniş ve bükülmüş: sınır katmanın yarısına yayılır, yatay gürültüyle dalgalanır (keskin şerit kalmasın)
+    float soft = ( tNoise( lp + 13.0, 120.0 ) - 0.5 ) * 0.3;
+    vec3 c = mix( a, b, smoothstep( edge - 0.3 + soft, min( edge + 0.3 + soft, 1.0 ), t ) );
+    // Alt katmana da hafif sızma (üç katman arası yumuşak)
+    c = mix( c, dRockPal( i - 1.0 ), ( 1.0 - smoothstep( 0.0, 0.22, t ) ) * 0.35 );
     // İnce katmanlanma (yakında): 3–9 m'lik açık koyu çizgiler
     float near = 1.0 - smoothstep( 0.8, 6.0, lfw );
     float lam = sin( y * 0.9 + tNoise( lp, 520.0 ) * 5.0 ) * 0.5 + sin( y * 2.3 ) * 0.25;

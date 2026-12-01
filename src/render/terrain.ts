@@ -44,7 +44,12 @@ const DESERT_FLAT: [number, number, number] = [196, 160, 118];
 /** Anıt vadisi havzasının tabanı: sönük pas-somon kum (yalnız havzada; plato devetüyü kalır). */
 const MONUMENT_SAND: [number, number, number] = [186, 124, 88];
 const DESERT_HIGH: [number, number, number] = [182, 166, 132];
-const DESERT_FLOOR: [number, number, number] = [192, 128, 92];
+const DESERT_FLOOR: [number, number, number] = [190, 140, 104];
+/**
+ * Nehir kıyısı: koyu, sıcak ıslak kum (2026-12-01: kıyı kızıl bantla düzlükten sert ayrışıyordu). Zeytin-gri ton gök ışığında
+ * mavimsi okunuyordu (kullanıcı: "nehrin yanındaki topraklar mavileşiyor").
+ */
+const RIVERBANK: [number, number, number] = [158, 112, 80];
 const JUNIPER: [number, number, number] = [92, 100, 66];
 const RIPARIAN: [number, number, number] = [84, 116, 60];
 let desertFor = -1;
@@ -57,7 +62,8 @@ let desert = false;
 function desertColor(h: number, _k: number, x: number, z: number, out: number[]): void {
   const a = h < 200 ? DESERT_FLOOR : DESERT_FLAT;
   const b = h < 200 ? DESERT_FLAT : DESERT_HIGH;
-  const t = h < 200 ? smoothstep(60, 200, h) : smoothstep(900, 1250, h);
+  // Taban kızılından düzlüğe geniş geçiş (eskiden 60–200 m: kıyıyı suya indirince kızıl bant keskin kalıyordu)
+  const t = h < 200 ? smoothstep(15, 260, h) : smoothstep(900, 1250, h);
   // Geniş ölçekte ton oynaması (tek renk düzlük olmasın)
   const v = 0.94 + 0.06 * Math.sin(x / 7300 + Math.sin(z / 5100) * 1.7) * Math.sin(z / 6100 - 0.8);
   // Anıt vadisi havzası: tabanı pas-somon kum; geçiş havzanın kenar yamacında
@@ -65,6 +71,11 @@ function desertColor(h: number, _k: number, x: number, z: number, out: number[])
   out[0] = (a[0] + (b[0] - a[0]) * t + (MONUMENT_SAND[0] - a[0] - (b[0] - a[0]) * t) * m) * v;
   out[1] = (a[1] + (b[1] - a[1]) * t + (MONUMENT_SAND[1] - a[1] - (b[1] - a[1]) * t) * m) * v;
   out[2] = (a[2] + (b[2] - a[2]) * t + (MONUMENT_SAND[2] - a[2] - (b[2] - a[2]) * t) * m) * v;
+  // Suyun kıyısı: ilk ~12 m yükseklikte kademeli ıslak kıyı tonu
+  const wet = (1 - smoothstep(1, 8, h)) * 0.45;
+  out[0] += (RIVERBANK[0] * v - out[0]) * wet;
+  out[1] += (RIVERBANK[1] * v - out[1]) * wet;
+  out[2] += (RIVERBANK[2] * v - out[2]) * wet;
 }
 
 const FOREST: [number, number, number] = [72, 106, 56];
@@ -115,8 +126,10 @@ function desertOcc(i: number, j: number): number {
 
 function colorAt(h: number, out: number[], k = -1, x = 0, z = 0, clear: readonly Circle[] = NO_CLEAR): void {
   isDesert();
-  if (desert && h > 2) {
-    desertColor(h, k, x, z, out);
+  // Çölde su altı da çöl rengi: genel kıyı renkleri (gri-mavi deniz kumu) kıyı üçgeninin kara kısmına sızıp nehir boyunca
+  // mavimsi şerit çiziyordu (2026-12-01, kullanıcı: "nehrin yanındaki topraklar mavileşiyor")
+  if (desert) {
+    desertColor(Math.max(h, 2), k, x, z, out);
     let r = out[0];
     let g = out[1];
     let b = out[2];
@@ -453,7 +466,9 @@ const WATER_PARS = /* glsl */ `
 
 const WATER_FS = /* glsl */ `
   if ( vWater > 0.0 ) {
-    float wm = smoothstep( 0.0, 1.5, vWater );
+    // Kıyıda su ile karanın karıştığı pay dar (0,35 m derinlik): 1,5 m'de seyrek ızgaralı kanyon nehrinde karaya 15–40 m'lik
+    // mavimsi şerit taşıyordu (2026-12-01, kullanıcı: "nehrin yanındaki topraklar mavileşiyor")
+    float wm = smoothstep( 0.0, 0.35, vWater );
     vec3 toP = vCloudW - cameraPosition;
     float wd = length( toP );
     vec3 V = toP / max( wd, 1e-3 );
@@ -485,7 +500,11 @@ const WATER_FS = /* glsl */ `
     float fres = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
     // Işık katsayısı (güneş + gök, bulut gölgesi dahil): köpük ve su gövdesi aynı ışıkta
     vec3 lightK = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.02 ) );
-    vec3 wcol = mix( outgoingLight * 0.82, atmoSky( normalize( R ) ), fres );
+    // Su gövdesi: genelde dibin rengi (köşe rengi, deniz kumu). Çölde köşe rengi kara gibi çöl rengidir (kıyıya mavi sızmasın):
+    // nehrin kendi rengi burada, sığda kumlu dip görünür, derinde yeşilimsi mavi (2026-12-01)
+    vec3 body = outgoingLight * 0.82;
+    if ( terrDesert > 0.5 ) body = mix( outgoingLight * 0.75, vec3( 0.075, 0.2, 0.19 ) * lightK, smoothstep( 0.4, 4.5, vWater ) );
+    vec3 wcol = mix( body, atmoSky( normalize( R ) ), fres );
     #if NUM_DIR_LIGHTS > 0
       vec3 Lw = normalize( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );
       // Uzakta pürüzlü (geniş, soluk parıltı), yakında dalga eğimleriyle keskin pırıltı
@@ -495,7 +514,7 @@ const WATER_FS = /* glsl */ `
       wcol += directionalLights[ 0 ].color * spec * smoothstep( -0.02, 0.06, Lw.y );
     #endif
     // Kıyı köpüğü: sığlıkta, kıyıya doğru yürüyen dalga bantlarıyla
-    float foam = smoothstep( 0.1, 0.5, vWater ) * ( 1.0 - smoothstep( 1.0, 3.2, vWater ) );
+    float foam = smoothstep( 0.05, 0.3, vWater ) * ( 1.0 - smoothstep( 0.8, 2.6, vWater ) );
     foam *= 0.5 + 0.5 * sin( dot( wp, vec2( 17.0, 29.0 ) ) * 0.00306796 - waterTime * 1.1 );
     wcol = mix( wcol, lightK * 0.85, foam * 0.75 * waterQ );
     outgoingLight = mix( outgoingLight, wcol, wm );
@@ -943,7 +962,9 @@ export class TerrainView {
       pos[o * 3] = -HALF + i * TERRAIN_CELL - cx;
       pos[o * 3 + 1] = Math.max(h, 0) - drop;
       pos[o * 3 + 2] = -HALF + j * TERRAIN_CELL - cz;
-      water[o] = Math.max(0, -h);
+      // İşaretli derinlik (karada eksi): kıyı çizgisi üçgenlerin içinden gerçek yerinden geçer. Karada 0'a kırpılınca su sınırı ızgaranın
+      // üçgen kenarlarını merdiven gibi izliyordu (dar kanyon nehrinde testere dişi; 2026-12-01). Gölgelendirici yalnız > 0'ı su sayar
+      water[o] = -h;
       // Çölde tarla yok: ilk bileşen arazinin kapalılığı (gölgelendiricide kanyon içi koyulaşır)
       land[o * 2] = isDesert() ? desertOcc(i, j) : fieldGrid[k] / 255;
       // Çölde ikinci bileşen taş sütun kaidesinin payı (gölgelendiricide şeyl rengi)

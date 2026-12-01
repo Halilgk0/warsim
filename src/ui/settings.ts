@@ -123,12 +123,20 @@ export interface Settings {
   /** İz mermisi kalınlık çarpanı. */
   tracerScale: number;
   /** Grafik kalitesi ve çözünürlük. */
-  graphics: { quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean };
+  graphics: { quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
 }
 
 const KEY = 'warsim.settings.v2';
+
+/** Ayrıntılı bitkilerin (Kanyonlar, Orta ve Yüksek) görünmeye başladığı uzaklık: yarıçap çarpanı (2026-12-01). */
+export type FloraDist = 'near' | 'far' | 'vfar';
+export const FLORA_DIST: Record<FloraDist, { mul: number; name: string }> = {
+  near: { mul: 1, name: L('Yakın', 'Near') },
+  far: { mul: 2, name: L('Uzak', 'Far') },
+  vfar: { mul: 3.5, name: L('Çok uzak', 'Very far') },
+};
 
 function defaults(): Settings {
   const map = Object.fromEntries(MAP_LAYERS.map((l) => [l.id, true])) as Record<MapLayer, boolean>;
@@ -143,7 +151,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; güçlü cihazda oyuncu Yüksek'e alır
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far' },
     game: { autoFast: true },
   };
 }
@@ -167,6 +175,7 @@ function load(): Settings {
         dayCycle: typeof s.graphics?.dayCycle === 'boolean' ? s.graphics.dayCycle : d.graphics.dayCycle,
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
         shadows: typeof s.graphics?.shadows === 'boolean' ? s.graphics.shadows : d.graphics.shadows,
+        floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
       },
       game: { autoFast: typeof s.game?.autoFast === 'boolean' ? s.game.autoFast : d.game.autoFast },
     };

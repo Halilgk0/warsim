@@ -9,6 +9,8 @@ import { mapById } from '../sim/maps';
 import { monumentShare } from '../sim/mapKanyon';
 import { pillarList } from '../sim/pillars';
 import { PillarView } from './pillars';
+import { DesertFlora, floraPatch, sonoranShare } from './desertFlora';
+import { LeafTrees, type LeafTree } from './leafTrees';
 import { chunkCells } from './terrain';
 import { clamp, mulberry32, smoothstep } from '../core/math';
 import { cleared, clearingsVersion, fieldGrid, forestGrid, sampleGrid, sampleSmooth, slopeGrid, urbanGrid } from './landcover';
@@ -251,6 +253,17 @@ export class Scenery {
   })();
   private readonly treeB = broadleafGeo(0xffffff);
   private readonly treeC = coniferGeo(0xffffff);
+  /** Çöl bitkileri (desertFlora.ts): Orta ve Yüksek'te yakın ağaç halkasının içini Blender modelleriyle çizer. */
+  private readonly flora = new DesertFlora();
+  /** Yapraklı ağaçlar (leafTrees.ts): bütün haritalarda, Orta ve Yüksek'te yakın halkanın içini Blender modelleriyle çizer. */
+  private readonly leaf = new LeafTrees();
+  private leafWas = false;
+  private readonly plantRoot = new THREE.Group();
+  /** Ağaç modellerinin birim boyu (örnek ölçeği y ile çarpılınca metre). */
+  private readonly treeH = [this.treeB, this.treeC].map((g) => {
+    g.computeBoundingBox();
+    return g.boundingBox!.max.y;
+  });
   private readonly treeFar = [broadleafFarGeo(0xffffff), coniferFarGeo(0xffffff)];
   /** Kaya biçimleri: yuvarlak, yassı, sivri (props.ts rockGeos). */
   private readonly rocks = rockGeos();
@@ -266,6 +279,7 @@ export class Scenery {
   private readonly near: THREE.InstancedMesh[];
   private readonly nearCenter = new THREE.Vector3(0, -1e9, 0);
   private nearDirty = true;
+  private floraWas = false;
   /** Kalite basamağının uzaklıkları (m). */
   private q = { near: 1300, thin: 2500, fade: [5500, 8500] as [number, number], settle: 10000 };
   private readonly chunks: Chunk[] = [];
@@ -313,6 +327,9 @@ export class Scenery {
       freeze(m);
       return m;
     });
+    // Bitki katmanları yalnız yakın görünüşte (uzakta basit ağaçlar hepsini çizer; eski örnekler çift çizilmesin)
+    this.plantRoot.add(this.flora.group, this.leaf.group);
+    this.group.add(this.plantRoot);
     scene.add(this.group, this.pillarRoot);
     this.rebuild();
   }
@@ -366,6 +383,12 @@ export class Scenery {
     this.treeU.treeNear.value.copy(cam);
     const R2 = this.q.near * this.q.near;
     const counts = [0, 0];
+    const flora = this.desert && this.flora.active;
+    const FR2 = flora ? (this.flora.treeRadius + NEAR_MOVE) ** 2 : -1;
+    const floraList: { conifer: boolean; x: number; z: number; yaw: number; height: number }[] = [];
+    const leaf = this.leaf.active;
+    const LR2 = leaf ? (this.leaf.treeRadius + NEAR_MOVE) ** 2 : -1;
+    const leafList: LeafTree[] = [];
     for (let cj = 0; cj < NC; cj++) {
       for (let ci = 0; ci < NC; ci++) {
         const ch = this.chunks[cj * NC + ci];
@@ -386,6 +409,30 @@ export class Scenery {
             const dy = m[k * 16 + 13] - cam.y;
             const dz = m[k * 16 + 14] - cam.z;
             if (dx * dx + dy * dy + dz * dz >= R2 || counts[s] >= NEAR_CAP) continue;
+            if (flora && dx * dx + dz * dz < FR2) {
+              // Örnek dönüşümü: konum, y ekseninde dönüş, ölçek (sx, sy, sz). Adaçayı basık (sy/sx ≈ 0,58), nehir boyu kavağı değil
+              const sx = Math.hypot(m[k * 16], m[k * 16 + 1], m[k * 16 + 2]);
+              const sy = m[k * 16 + 5];
+              const conifer = s === 1;
+              if (conifer || sy / sx < 0.65) {
+                floraList.push({
+                  conifer, x: m[k * 16 + 12], z: m[k * 16 + 14], yaw: Math.atan2(m[k * 16 + 8], m[k * 16]),
+                  height: conifer ? sy * this.treeH[1] : sy * this.treeH[0] * 0.62,
+                });
+                continue;
+              }
+            }
+            if (leaf && dx * dx + dz * dz < LR2) {
+              const sy = m[k * 16 + 5];
+              // Adaçayı ve tavşan otu (basık, çöl) yapraklı ağaç değil; çölün iğne yapraklıları (ardıç, pinyon) desertFlora'da
+              if (s === 0 ? sy / Math.hypot(m[k * 16], m[k * 16 + 1], m[k * 16 + 2]) >= 0.65 : !this.desert) {
+                leafList.push({
+                  x: m[k * 16 + 12], z: m[k * 16 + 14], yaw: Math.atan2(m[k * 16 + 8], m[k * 16]), height: sy * this.treeH[s], conifer: s === 1,
+                  r: c[k * 3], g: c[k * 3 + 1], b: c[k * 3 + 2],
+                });
+                continue;
+              }
+            }
             const o = counts[s]++;
             for (let e = 0; e < 16; e++) md[o * 16 + e] = m[k * 16 + e];
             cd[o * 3] = c[k * 3];
@@ -400,6 +447,8 @@ export class Scenery {
       m.instanceMatrix.needsUpdate = true;
       m.instanceColor!.needsUpdate = true;
     });
+    if (flora) this.flora.setTrees(floraList);
+    if (leaf) this.leaf.setTrees(leafList);
   }
 
   /** Grafik kalitesi: ağaç ve yerleşim uzaklıkları (yakın ağaç halkası yeniden toplanır). */
@@ -407,6 +456,8 @@ export class Scenery {
     this.q = { near, thin, fade, settle };
     this.pillarLevel = pillars;
     this.pillars?.setQuality(pillars);
+    this.flora.setLevel(this.desert ? pillars : 0);
+    this.leaf.setLevel(pillars);
     this.treeU.treeParams.value.set(near, thin);
     this.treeU.treeFade.value.set(fade[0], fade[1]);
     this.nearDirty = true;
@@ -417,6 +468,8 @@ export class Scenery {
     if (this.mapVersion === terrainMap.version) return;
     this.mapVersion = terrainMap.version;
     this.desert = mapById(terrainMap.id).biome === 'desert';
+    this.flora.setLevel(this.desert ? this.pillarLevel : 0);
+    this.leaf.setLevel(this.pillarLevel);
     // Taş sütunlar (Kanyonlar): harita başına bir kez, kaya malzemesiyle
     if (this.pillars) {
       this.pillarRoot.remove(this.pillars.group);
@@ -519,6 +572,20 @@ export class Scenery {
       }
     }
     this.gatherNear(cam, show);
+    // Bitki katmanı modelleri yüklenince yakın halka bir kez yeniden toplanır (konumlar ona geçsin)
+    if (this.desert && this.flora.active !== this.floraWas) {
+      this.floraWas = this.flora.active;
+      this.nearDirty = true;
+    }
+    if (this.leaf.active !== this.leafWas) {
+      this.leafWas = this.leaf.active;
+      this.nearDirty = true;
+    }
+    this.plantRoot.visible = show;
+    if (show) {
+      this.flora.update(cam);
+      this.leaf.update(cam);
+    }
     // Yerleşimler (çiftlikler): uzakta piksel altı; ayrıntılar yalnız yakında
     this.settle.visible = camDist < 20000;
     const detail = camDist < 9000;
@@ -562,7 +629,9 @@ export class Scenery {
           let sage = false;
           if (this.desert) {
             const basin = monumentShare(px, pz, MAP_SCALE) > 0.5;
-            const bush = basin ? 0.16 : 0.025 + 0.07 * smoothstep(-0.2, 0.45, fbmGrove(px / 700, pz / 700));
+            // Öbek öbek (floraPatch, yumuşak geçiş): sık öbekte havzada ~0,4, platoda ~0,25; arada seyrek
+            const patch = floraPatch(px, pz);
+            const bush = (basin ? 0.12 : 0.035 + 0.06 * smoothstep(-0.2, 0.45, fbmGrove(px / 700, pz / 700))) * (0.7 + 2.0 * patch);
             if (forest <= 0.06 || basin) {
               if (r < bush) sage = true;
               else if (basin || r > bush + p) continue;
@@ -577,19 +646,21 @@ export class Scenery {
           if (sage) {
             if (sampleGrid(slopeGrid, px, pz) > 0.25) continue;
             // Taç yere otursun: gövde (ağaç modelinin alt %40'ı) toprağa gömülür
-            const sz = 2.5 + rng() * 3;
+            const sz = 1.6 + rng() * 1.7;
             tb.push(px, groundLevel(px, pz) - sz * 0.45, pz, sz * 1.3, sz * 0.75, sz * 1.3, rng() * 6.28, TREES_SAGE[Math.floor(rng() * TREES_SAGE.length)]);
             // Öbek: yanına bir iki küçük çalı
-            for (let q = Math.floor(rng() * 3); q > 0; q--) {
+            for (let q = Math.floor(rng() * (2 + 3 * floraPatch(px, pz))); q > 0; q--) {
               const qx = px + (rng() - 0.5) * 14;
               const qz = pz + (rng() - 0.5) * 14;
-              const qs = 1.8 + rng() * 2.2;
+              const qs = 1.1 + rng() * 1.3;
               tb.push(qx, groundLevel(qx, qz) - qs * 0.45, qz, qs * 1.3, qs * 0.75, qs * 1.3, rng() * 6.28, TREES_SAGE[Math.floor(rng() * TREES_SAGE.length)]);
             }
             continue;
           }
+          // Çölde ardıç-pinyon yalnız platoların ardıç bölgesinde (Sonora düzlüğünde saguaro ve palo verde: desertFlora.ts)
+          if (this.desert && h > 110 && rng() < sonoranShare(px, pz)) continue;
           const conifer = this.desert ? h > 110 : rng() < 0.1 + 0.8 * smoothstep(500, 1250, h);
-          const size = ((conifer ? 17 : 15) + rng() * 10) * (this.desert && conifer ? 0.6 : 1);
+          const size = ((conifer ? 17 : 15) + rng() * 10) * (this.desert && conifer ? 0.42 : 1);
           const y = groundLevel(px, pz) - 0.8;
           if (conifer) tc.push(px, y, pz, size * (this.desert ? 1.05 : 0.75), size, size * (this.desert ? 1.05 : 0.75), rng() * 6.28, (this.desert ? TREES_D : TREES_C)[Math.floor(rng() * 3)]);
           else tb.push(px, y, pz, size * 1.1, size * (0.85 + rng() * 0.3), size * 1.1, rng() * 6.28, TREES_B[Math.floor(rng() * TREES_B.length)]);
