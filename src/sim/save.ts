@@ -86,6 +86,8 @@ interface StructureSave {
     weapons: AAWeaponId[];
     /** Takılmakta olan yuvalara kalan süre (eski kayıtlarda yok). */
     installs?: number[];
+    /** Çukur numaraları (2026-12-01; yoksa sırayla). */
+    pits?: number[];
     sensors: AASensorId[];
     job: { key: string; label: string; left: number; total: number } | null;
     crew: number;
@@ -185,7 +187,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     }
     if (s.aa) {
       o.aa = {
-        level: s.aa.level, weapons: s.aa.mounts.map((m) => m.weapon), installs: s.aa.mounts.map((m) => m.install), sensors: [...s.aa.sensors],
+        level: s.aa.level, weapons: s.aa.mounts.map((m) => m.weapon), installs: s.aa.mounts.map((m) => m.install), pits: s.aa.mounts.map((m) => m.pit), sensors: [...s.aa.sensors],
         job: s.aa.job ? { ...s.aa.job } : null, crew: s.aa.crew, shotsFired: s.aa.shotsFired,
         hits: s.aa.hits, kills: s.aa.kills,
       };
@@ -308,7 +310,7 @@ export function deserializeWorld(d: SaveData): World {
       aa.level = o.aa.level;
       aa.mounts.length = 0;
       o.aa.weapons.forEach((wpn, i) => {
-        aa.addMount(wpn);
+        aa.addMount(wpn, o.aa?.pits?.[i]);
         const left = o.aa?.installs?.[i] ?? 0;
         aa.mounts[i].install = left;
         aa.mounts[i].installTotal = left > 0 ? AA_WEAPONS[wpn].installTime : 0;

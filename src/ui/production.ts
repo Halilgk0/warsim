@@ -222,7 +222,7 @@ export function pitBody(game: Game, s: Structure, slot: number): string {
   const w = game.world;
   const aa = s.aa!;
   const stock = w.teams[s.team].gunStock;
-  const m = aa.mounts[slot];
+  const m = aa.mountAt(slot);
   const stats = (g: AAWeaponDef) => `<div class="prd-ics">${info(ICON.range, `${nf1.format(g.range / 1000)} km`, L('Menzil', 'Range'))}${info(ICON.ceiling, `${nf1.format(g.ceiling / 1000)} km`, L('Etkili tavan', 'Effective ceiling'))}${info(ICON.rate, `~${nf.format(practicalPerMin(g))}/${L('dk', 'min')}`, L('Pratik atış', 'Practical rate of fire'))}<button class="link prd-more" data-act="aa-info" data-w="${g.id}">${L('İncele', 'Inspect')}</button></div>`;
   const current = m
     ? `<div class="prd-row pit-now">${cell('pit-img', 'prd-thumb', thumbImg('gun', m.weapon))}

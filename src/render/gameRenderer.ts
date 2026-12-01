@@ -768,7 +768,7 @@ export class GameRenderer {
           if (w.time - m.lastFire < simDt + 1e-4 && simDt > 0) {
             // Alev modeldeki namlu ucundan (yükseliş açısı dahil); model yoksa yuvanın önünden
             const wd = AA_WEAPONS[m.weapon];
-            const [ox, oz] = AASite.mountOffset(i);
+            const [ox, oz] = AASite.mountOffset(m.pit);
             if (!v.muzzleWorld(i, _v)) {
               const reach = m.weapon === 'aa128' ? 8 : wd.medium ? 5 : 3;
               _v.set(s.pos.x + ox + Math.sin(m.yaw) * reach, s.pos.y + 3, s.pos.z + oz - Math.cos(m.yaw) * reach);
@@ -948,10 +948,12 @@ export class GameRenderer {
       if (!v.skinReady && requestSkin(ac.spec.model)) this.remodel(v);
       v.visible = this.isVisible(ac);
       // Uzak görünümde simge modelin yerini alır (üst üste binmesin)
-      const iconified = this.rig.iconMode && settings.map.icons && ac.status === 'flying' && !ac.onGround;
+      // Karar uçağın kameraya kendi uzaklığından (yüksekteki uçak yerdeki hedef noktadan yakın)
+      const need = this.rig.sizeNeedAt(this.camera.position.distanceTo(ac.pos));
+      const iconified = need > 14 && settings.map.icons && ac.status === 'flying' && !ac.onGround;
       v.root.visible = v.visible && !iconified;
-      // Yerdeyken gerçek ölçek (pistte devasa görünmesin)
-      const scale = ac.onGround ? Math.min(ms, 2) : ms;
+      // Yerdeyken gerçek ölçek (pistte devasa görünmesin); kameraya yakın yüksek uçak gereğinden büyümesin
+      const scale = ac.onGround ? Math.min(ms, 2) : Math.min(ms, Math.max(1, Math.min(6, need)));
       if (ac.prevValid && ac.status === 'flying') {
         v.ip.lerpVectors(ac.prevPos, ac.pos, this.alpha);
         v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
@@ -1087,15 +1089,17 @@ export class GameRenderer {
 
   /** Uzak görünüm: her uçak için ekran boyutu sabit, takım renginde yön oku. */
   private syncIcons(w: World): void {
-    const on = this.rig.iconMode && settings.map.icons;
+    const on = settings.map.icons;
     this.icons.visible = on;
     if (!on) return;
-    const ppm = this.rig.pixelsPerMeter;
-    const size = 9 / ppm;
     let n = 0;
     for (const ac of w.aircraft) {
       if (ac.status !== 'flying' || ac.onGround || n >= MAX_AC) continue;
       if (!this.isVisible(ac)) continue;
+      // Yalnız kendi uzaklığında model birkaç piksele inen uçak simge olur (modelin yerine; aynı eşik)
+      const need = this.rig.sizeNeedAt(this.camera.position.distanceTo(ac.pos));
+      if (need <= 14) continue;
+      const size = (9 * 11 * need) / 16;
       const h = Math.atan2(ac.fwd.x, ac.fwd.z);
       _q.setFromAxisAngle(_up, h);
       const sel = ac.id === this.selectedAircraftId;

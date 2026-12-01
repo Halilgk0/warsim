@@ -2463,7 +2463,7 @@ export class StructureView {
       const pits = new ArchBatch();
       for (let i = 0; i < aa.maxMounts; i++) {
         const [ox, oz] = AASite.mountOffset(i);
-        const weapon = aa.mounts[i]?.weapon;
+        const weapon = aa.mountAt(i)?.weapon;
         const bore = weapon ? AA_WEAPONS[weapon].bore : 0;
         const pitR = bore >= 100 ? 7.5 : bore >= 75 ? 6.5 : bore >= 30 ? 5.2 : 4.2;
         gunPit(pits, aa.level, pitR, ox, oz);
@@ -2476,7 +2476,7 @@ export class StructureView {
       pits.build(this.mountGroup, this.mat);
       aa.mounts.forEach((m, i) => {
         const gun = aaGun(m.weapon, this.mat, baked);
-        const [ox, oz] = AASite.mountOffset(i);
+        const [ox, oz] = AASite.mountOffset(m.pit);
         gun.position.set(ox, 0, oz);
         gun.name = `gun${i}`;
         this.mountGroup.add(gun);

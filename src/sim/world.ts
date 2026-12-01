@@ -595,8 +595,8 @@ export class World {
   installGun(s: Structure, slot: number, gun: AAWeaponId): boolean {
     const aa = s.aa;
     const stock = this.teams[s.team].gunStock;
-    if (!aa || !s.active || (stock[gun] ?? 0) <= 0 || slot < 0 || slot >= aa.maxMounts || slot > aa.mounts.length) return false;
-    if (aa.mounts[slot]?.weapon === gun) return false;
+    if (!aa || !s.active || (stock[gun] ?? 0) <= 0 || slot < 0 || slot >= aa.maxMounts) return false;
+    if (aa.mountAt(slot)?.weapon === gun) return false;
     stock[gun] = (stock[gun] ?? 0) - 1;
     const old = aa.placeGun(slot, gun);
     if (old) stock[old] = (stock[old] ?? 0) + 1;

@@ -75,6 +75,16 @@ export class CameraRig {
    * Uçak modeli büyütmesi: yakında gerçek boyut, uzaklaştıkça en fazla 6 kat (orantı bozulmasın).
    * Daha uzakta uçaklar simgeyle gösterilir.
    */
+  /**
+   * Kameradan `dist` metre uzaktaki bir şeyin büyütme ihtiyacı (modelScale ve iconMode'un o uzaklıktaki karşılığı). Yüksekte
+   * uçan uçak kameraya yerdeki hedef noktadan çok daha yakın: karar ona göre verilir (2026-12-01, oyuncu bildirimi: 14 km'deki
+   * jet bombardıman, görmek için uzaklaşınca hep ok oluyordu).
+   */
+  sizeNeedAt(dist: number): number {
+    const ppm = this.dom.clientHeight / (2 * Math.max(1, dist) * Math.tan((this.camera.fov * DEG) / 2));
+    return 16 / (11 * ppm);
+  }
+
   get modelScale(): number {
     return clamp(16 / (11 * this.pixelsPerMeter), 1, 6);
   }

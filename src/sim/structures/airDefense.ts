@@ -88,6 +88,8 @@ export interface AAMount {
   yaw: number;
   pitch: number;
   lastFire: number;
+  /** Çukur numarası (0'dan): oyuncu topu istediği boş çukura koyabilir (2026-12-01); listedeki sıra değil. */
+  pit: number;
 }
 
 export interface UpgradeOption {
@@ -152,9 +154,9 @@ export class AASite {
   /** Yuvaya depodaki topu tak: eski top varsa geri verilir, yenisi takma süresi boyunca ateş edemez. */
   placeGun(slot: number, w: AAWeaponId): AAWeaponId | null {
     const time = AA_WEAPONS[w].installTime;
-    const m = this.mounts[slot];
+    const m = this.mountAt(slot);
     if (!m) {
-      this.addMount(w);
+      this.addMount(w, slot);
       const n = this.mounts[this.mounts.length - 1];
       n.install = time;
       n.installTotal = time;
@@ -169,9 +171,17 @@ export class AASite {
     return old;
   }
 
-  addMount(w: AAWeaponId): void {
+  /** Çukurdaki top (yoksa undefined). */
+  mountAt(pit: number): AAMount | undefined {
+    return this.mounts.find((m) => m.pit === pit);
+  }
+
+  /** Top ekle: verilen çukura, verilmezse ilk boş çukura. */
+  addMount(w: AAWeaponId, pit?: number): void {
     if (this.mounts.length >= 8) return;
-    this.mounts.push({ weapon: w, cooldown: Math.random(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 });
+    let p = pit ?? 0;
+    if (pit === undefined) while (this.mounts.some((m) => m.pit === p)) p++;
+    this.mounts.push({ pit: p, weapon: w, cooldown: Math.random(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 });
   }
 
   /** Silah çukurunun batarya merkezine göre yeri (m): komuta mevzisi çevresinde altıgen düzen. */
@@ -314,7 +324,7 @@ export class AASite {
       if (i >= effective || this.isOffline(i) || this.installing(i)) continue;
       const m = this.mounts[i];
       const w = AA_WEAPONS[m.weapon];
-      const [ox, oz] = AASite.mountOffset(i);
+      const [ox, oz] = AASite.mountOffset(m.pit);
       _gun.set(s.pos.x + ox, s.pos.y + 2.5, s.pos.z + oz);
       m.cooldown = Math.max(m.cooldown - dt, -0.05);
       m.retarget -= dt;

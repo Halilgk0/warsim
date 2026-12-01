@@ -413,7 +413,7 @@ export class LeftPanel {
     // Silah yuvaları: dokununca seçim penceresi açılır
     let pits = '';
     for (let i = 0; i < aa.maxMounts; i++) {
-      const m = aa.mounts[i];
+      const m = aa.mountAt(i);
       if (!m) {
         pits += `<button class="gun-pit empty" data-act="pit" data-i="${i}"><span class="slot">${i + 1}</span><span class="pit-t"><b>${L('Boş yuva', 'Empty pit')}</b><small>${L('Top takmak için dokun', 'Tap to fit a gun')}</small></span><span class="pit-go">›</span></button>`;
         continue;

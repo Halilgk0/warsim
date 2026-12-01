@@ -206,6 +206,9 @@ export class Modals {
   }
 
   close(): void {
+    // Satış onayı pencere kapanınca düşer, adetler 1'e döner (yeniden açılınca tek dokunuş satmasın)
+    sellArm.spec = '';
+    sellQty.clear();
     this.isOpen = false;
     this.kind = null;
     this.settingsHint = null;
@@ -436,7 +439,10 @@ export class Modals {
         // Üretim menüsünden satış: iki dokunuş (ilki "Onayla"ya çevirir); seçilen adet kadar hazır uçak gider, her biri için
         // maliyetin üçte biri döner
         const id = b.dataset.id!;
-        if (sellArm.spec === id && performance.now() - sellArm.at < 4000) {
+        // Onay ilk dokunuştan en az 0,6 sn sonra: telefonda hızlı çift dokunuş ya da titreyen parmak satmasın
+        const since = performance.now() - sellArm.at;
+        if (sellArm.spec === id && since < 600) return;
+        if (sellArm.spec === id && since < 4000) {
           sellArm.spec = '';
           const want = Math.max(1, Math.min(readyCount(g, g.playerTeam, id), sellQty.get(id) ?? 1));
           let sold = 0;
