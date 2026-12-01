@@ -111,6 +111,11 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
   }
   const bombs = ac.bombCount;
   const dive = ac.spec.dive ?? { diveAngle: 55, releaseAlt: 800 };
+  // Seyir hızı dalış sınırına (Vne) çok yakın jet dalışa yavaş girer: seyirde Vne'nin %90'ında uçan MiG-15 dalışta hemen sınıra
+  // varıp açıyı 7–14°'ye yassıltıyor, yüksek hızda ağırlaşan kanatçıklarıyla düzelemiyor, bombası ~250 m kısa düşüyordu
+  // (2026-12-01, tools/sim/jet_yer). Payı olan jetler (F-84G, F-86, Vampire, Me 262: %78–87) kendi hızıyla girer; yavaşlayınca
+  // F-84G ve Vampire ıskalıyordu.
+  const slowEntry = ac.spec.engine.kind === 'jet' && !ac.spec.diveBrakes && ac.spec.cruiseSpeed > ac.spec.vne * 0.88;
   const cruiseAlt = p?.altitude ?? ac.spec.cruiseAlt;
   if (!gt || bombs <= 0) {
     if (st.phase !== 'rally') st.phase = 'rally';
@@ -142,7 +147,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
     case 'ingress': {
       headingWithAlt(cmd.dir, ac, dx, dz, cruiseAlt);
       avoidAA(ac, world, cmd.dir, tp, null, AVOID_FINAL);
-      cmd.speed = ac.spec.cruiseSpeed;
+      cmd.speed = slowEntry ? Math.min(ac.spec.cruiseSpeed, ac.spec.vMax * 0.55) : ac.spec.cruiseSpeed;
       cmd.maxG = 2.5;
       cmd.turnGain = 1.2;
       brain.status = `${L('Hedefe intikal', 'Heading to target')}: ${gt!.name} (${(dh / 1000).toFixed(1)} km)`;

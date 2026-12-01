@@ -84,10 +84,42 @@ export function bombRunLeader(ac: Aircraft, brain: Brain, world: World, cmd: Fly
   }
 }
 
-/** Kol bırakınca her uçak serisini atar. */
-export function stickDrop(ac: Aircraft, brain: Brain, t: number): void {
+/** Liderin gerisinde bu kadar (m, liderin yönünde) kalan kol uçağı liderin işaretini beklemez, kendi nişanıyla bırakır. */
+const STRAGGLE = 600;
+
+/**
+ * Kol uçağının liderin gerisinde kaldığı mesafe (m) ve kendi bombasının nişan noktasına kalan yolu (m; seri yarısı dahil,
+ * ≤ 0: bırakma noktasında ya da geçti).
+ */
+export function straggle(ac: Aircraft, world: World): { lag: number; toGo: number } | null {
+  const fl = ac.flight;
+  const lead = fl?.leader();
+  const gt = fl?.plan.targetStructureId != null ? world.structureById(fl.plan.targetStructureId) : undefined;
+  if (!fl || !lead || lead === ac || !gt) return null;
+  const lx = lead.fwd.x;
+  const lz = lead.fwd.z;
+  const ll = Math.hypot(lx, lz) || 1;
+  const lag = ((lead.pos.x - ac.pos.x) * lx + (lead.pos.z - ac.pos.z) * lz) / ll;
+  _aim.copy(gt.pos).add(fl.bomb.aimOffset);
+  predictImpact(ac, gt.pos.y, _i);
+  const fx = ac.fwd.x;
+  const fz = ac.fwd.z;
+  const fl2 = Math.hypot(fx, fz) || 1;
+  const along = ((_aim.x - _i.x) * fx + (_aim.z - _i.z) * fz) / fl2;
+  return { lag, toGo: along - (ac.bombCount * STICK_INTERVAL * ac.speed) / 2 };
+}
+
+/**
+ * Kol bırakınca her uçak serisini atar. Liderin gerisinde kalmış uçak (yüklü He 111 6 km'de kolun gerisine düşüyordu) liderle
+ * aynı anda bırakırsa bombası kaldığı mesafe kadar kısa düşüyordu: 6 km'den 2,3 km (2026-12-01, tools/sim/yatay_kosu). O
+ * uçak düz uçmayı sürdürür, kendi bırakma noktasına gelince (en geç 2 dk sonra) bırakır. Nişan hatası kolun ortak hatasıdır.
+ */
+export function stickDrop(ac: Aircraft, brain: Brain, world: World): void {
+  const t = world.time;
   const fl = ac.flight;
   if (!fl || !fl.bomb.released || ac.bombCount <= 0) return;
+  const st = straggle(ac, world);
+  if (st && st.lag > STRAGGLE && st.toGo > 0 && t - fl.bomb.releaseTime < 120) return;
   if (t - brain.attack.lastBomb >= STICK_INTERVAL) {
     brain.releaseBomb = true;
     brain.attack.lastBomb = t;

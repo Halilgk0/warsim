@@ -35,6 +35,8 @@ for (let r = 0; r < RUNS; r++) {
   let prevYaw: number | null = null;
   let prevRate = 0;
   const seen = new Set<unknown>();
+  let iz = false;
+  const born = new Map<unknown, Vector3>();
   for (let i = 0; i < 60 * 60 * 15; i++) {
     w.step(1 / 60);
     w.events.length = 0;
@@ -51,9 +53,23 @@ for (let r = 0; r < RUNS; r++) {
       prevYaw = yaw;
       maxBank = Math.max(maxBank, Math.abs(Math.atan2(L.upv.x * L.fwd.z - L.upv.z * L.fwd.x, L.upv.y)) * 57.3);
     }
+    if (process.env.IZ && L && fl.bomb.started && !fl.bomb.released && i % 120 === 0) {
+      const v = L.velocity(new Vector3());
+      console.log(`  koşu: irtifa ${Math.round(L.pos.y - g)} m, hız ${Math.round(L.speed)} m/sn, burun y ${L.fwd.y.toFixed(3)}, dikey hız ${v.y.toFixed(1)}, hedefe ${Math.round(Math.hypot(s.pos.x - L.pos.x, s.pos.z - L.pos.z))} m | ${L.brain.status}`);
+    }
+    if (process.env.IZ && L && fl.bomb.released && !iz) {
+      iz = true;
+      const v = L.velocity(new Vector3());
+      console.log(`  BIRAKMA: irtifa ${Math.round(L.pos.y - g)} m, hız ${Math.round(L.speed)} m/sn, burun y ${L.fwd.y.toFixed(3)}, dikey hız ${v.y.toFixed(1)}, hedefe ${Math.round(Math.hypot(s.pos.x - L.pos.x, s.pos.z - L.pos.z))} m`);
+    }
     for (const b of w.bombs) {
+      if (process.env.IZ && !born.has(b)) {
+        born.set(b, b.pos.clone());
+        if (born.size <= 3) console.log(`  bomba doğdu: t ${w.time.toFixed(1)} irtifa ${Math.round(b.pos.y - g)} hız (${b.vel.x.toFixed(1)}, ${b.vel.y.toFixed(1)}, ${b.vel.z.toFixed(1)}) hedefe ${Math.round(Math.hypot(s.pos.x - b.pos.x, s.pos.z - b.pos.z))} m`);
+      }
       if (seen.has(b)) continue;
       if (b.pos.y - groundLevel(b.pos.x, b.pos.z) < 15) {
+        if (process.env.IZ && seen.size < 3) { const o = born.get(b); console.log(`  bomba düştü: t ${w.time.toFixed(1)} yatay yol ${o ? Math.round(Math.hypot(b.pos.x - o.x, b.pos.z - o.z)) : '?'} m, hız (${b.vel.x.toFixed(1)}, ${b.vel.y.toFixed(1)}, ${b.vel.z.toFixed(1)}), hedefe ${Math.round(Math.hypot(s.pos.x - b.pos.x, s.pos.z - b.pos.z))} m`); }
         seen.add(b);
         dSum += Math.hypot(b.pos.x - s.pos.x, b.pos.z - s.pos.z);
         dN++;

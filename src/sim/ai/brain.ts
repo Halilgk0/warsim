@@ -12,7 +12,7 @@ import { enginesDead, isCrippled } from '../aircraft/damage';
 import { combatCommand, coverCommand } from './combat';
 import { diveBombCommand } from './strike';
 import { attackCommand } from './attack';
-import { bombRunLeader, stickDrop } from './levelBomb';
+import { bombRunLeader, stickDrop, straggle } from './levelBomb';
 import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
@@ -527,11 +527,18 @@ export class Brain {
         this.status = L(`Eskort: ${esc!.name} kolu`, `Escort: ${esc!.name} flight`);
         break;
       }
-      case 'levelBomb':
+      case 'levelBomb': {
+        // Bombası duran, liderin gerisinde kalmış kol uçağı kendi bırakma noktasına düz uçar (levelBomb.ts stickDrop)
+        const st = !isLeader && fl.bomb.released && ac.bombCount > 0 ? straggle(ac, world) : null;
         if (isLeader) bombRunLeader(ac, this, world, cmd);
-        else this.follow(ac, fl, leader, cmd, world, dt);
-        stickDrop(ac, this, world.time);
+        else if (st && st.lag > 600 && st.toGo > 0 && world.time - fl.bomb.releaseTime < 120) {
+          headingWithAlt(cmd.dir, ac, ac.fwd.x, ac.fwd.z, fl.plan.altitude);
+          cmd.speed = ac.spec.cruiseSpeed;
+          this.status = L('Bombardıman koşusu: kendi nişanıyla', 'Bomb run: on its own sight');
+        } else this.follow(ac, fl, leader, cmd, world, dt);
+        stickDrop(ac, this, world);
         break;
+      }
       case 'diveBomb':
         diveBombCommand(ac, this, world, dt, cmd);
         break;
