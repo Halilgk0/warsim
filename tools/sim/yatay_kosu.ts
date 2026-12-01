@@ -14,6 +14,8 @@ const RUNS = Number(process.argv[5] ?? 3);
 let swings = 0;
 let maxBank = 0;
 let dSum = 0;
+let along = 0;
+let cross = 0;
 let dN = 0;
 let dmg = 0;
 for (let r = 0; r < RUNS; r++) {
@@ -55,11 +57,14 @@ for (let r = 0; r < RUNS; r++) {
         seen.add(b);
         dSum += Math.hypot(b.pos.x - s.pos.x, b.pos.z - s.pos.z);
         dN++;
+        // + hedefin ötesi (uçuş yönünde), yanal sapma mutlak
+        along += (b.pos.x - s.pos.x) * -off.x + (b.pos.z - s.pos.z) * -off.z;
+        cross += Math.abs((b.pos.x - s.pos.x) * off.z - (b.pos.z - s.pos.z) * off.x);
       }
     }
     if (fl.bomb.released && i % 600 === 0 && w.bombs.length === 0 && seen.size > 0) break;
   }
   dmg += (hp0 - Math.max(0, s.hp)) / s.maxHp;
 }
-console.log(`${SPEC} ×${N} ${ALT} m: koşuda yön salınımı ${(swings / RUNS).toFixed(1)}/koşu, en büyük yatış ${Math.round(maxBank)}°, bomba hedefe ort. ${dN ? Math.round(dSum / dN) : '-'} m, hasar %${Math.round((100 * dmg) / RUNS)}`);
+console.log(`${SPEC} ×${N} ${ALT} m: koşuda yön salınımı ${(swings / RUNS).toFixed(1)}/koşu, en büyük yatış ${Math.round(maxBank)}°, bomba hedefe ort. ${dN ? Math.round(dSum / dN) : '-'} m (ileri ${dN ? Math.round(along / dN) : '-'}, yanal ${dN ? Math.round(cross / dN) : '-'}), hasar %${Math.round((100 * dmg) / RUNS)}`);
 process.exit(0);

@@ -103,6 +103,8 @@ export interface CommanderState {
   /** Büyük akın: sıradakinin zamanı, toplanma başladıysa başlangıcı (eski kayıtlarda yok). */
   massAt?: number;
   massStart?: number | null;
+  /** Şehrin ulaştığı en büyük konut kapasitesi (yıkılınca bu boyuta kadar yeniden kurulur). */
+  peakHousing?: number;
 }
 
 /**
@@ -240,6 +242,7 @@ export class Commander {
   private focusId: number | null = null;
   private massAt = MASS_FIRST;
   private massStart: number | null = null;
+  private peakHousing = 0;
 
   constructor(
     readonly team: number,
@@ -253,7 +256,7 @@ export class Commander {
     return {
       defenseFund: this.defenseFund, timer: this.timer, raidTimer: this.raidTimer, capCooldown: this.capCooldown, homeSeed: this.homeSeed, investFund: this.investFund, ferryTimer: this.ferryTimer,
       forceFund: this.forceFund, foe: this.foe, stage: this.stage, stageRaids: this.stageRaids, stageStart: this.stageStart, focusId: this.focusId,
-      massAt: this.massAt, massStart: this.massStart,
+      massAt: this.massAt, massStart: this.massStart, peakHousing: this.peakHousing,
     };
   }
 
@@ -273,6 +276,7 @@ export class Commander {
     this.focusId = st.focusId ?? null;
     this.massAt = st.massAt ?? MASS_FIRST;
     this.massStart = st.massStart ?? null;
+    this.peakHousing = st.peakHousing ?? 0;
   }
 
   update(world: World, dt: number): void {
@@ -837,6 +841,15 @@ export class Commander {
   private ensureHousing(world: World): void {
     if (!world.personnelEnabled || world.time < this.housingRetry) return;
     const p = world.teams[this.team].personnel;
+    // Yıkıntılar 5 dk sonra kaldırılır: yeni ev yıkıntının üstüne kurulmasın (2026-12-01, oyuncu bildirimi: yeniden kurulan bina
+    // yıkıntının içinde kalıyor, tıklanamıyordu)
+    let cleared = 0;
+    for (const s of [...world.structures]) {
+      if (cleared >= 3) break;
+      if (s.team !== this.team || !s.destroyed || s.def.category !== 'city' || world.time - s.lastHit < 300) continue;
+      if (world.demolishStructure(s)) cleared++;
+    }
+    this.peakHousing = Math.max(this.peakHousing, p.capacity);
     // Uçuş mürettebatı + her uçağın bakımcısı (fabrika bandındakiler dahil) + itfaiye kadrosu
     let need = p.staff;
     for (const b of world.airbasesOf(this.team)) for (const af of b.inventory) need += SPECS[af.specId].crew + (af.noMaint ? 0 : MAINT_CREW);
@@ -846,12 +859,18 @@ export class Commander {
     const pending = world.structures
       .filter((s) => s.team === this.team && s.build < 1 && !s.destroyed && s.def.category === 'city')
       .reduce((a, s) => a + (s.def.population ?? 0), 0);
-    const target = Math.min(need + 4, 180);
+    // Şehir yıkılınca filo küçülmüş olsa da en büyük boyutuna kadar yeniden kurulur (2026-12-01, oyuncu bildirimi: "şehri
+    // yıkınca bot yalnız yollarını kuruyor"); eskiden yalnız mürettebat ihtiyacı kadar ev vardı
+    const target = Math.min(Math.max(need + 4, this.peakHousing), 180);
     if (p.capacity + pending >= target) return;
     const base = world.airbasesOf(this.team)[0];
     if (!base) return;
     // Ev boyu karışık (kasaba tek tip görünmesin); büyük açıkta apartman
-    const kind = target - p.capacity - pending >= 16 ? 'apartment' : (['house', 'midhouse', 'house', 'smallhouse'] as const)[this.homeSeed % 4];
+    let kind: 'apartment' | 'house' | 'midhouse' | 'smallhouse' = target - p.capacity - pending >= 16 ? 'apartment' : (['house', 'midhouse', 'house', 'smallhouse'] as const)[this.homeSeed % 4];
+    // Para yetmiyorsa beklenir: eskiden arsa bulunamadı sanılıp sokak açılıyor, yıkılan şehri kurmak isteyen bot bütün parasını
+    // yola harcıyordu (2026-12-01, oyuncu bildirimi; tools/sim/bot_sehir: 40 dk'da 67 yol, 0 ev). Apartmana yetmezse ev.
+    if (kind === 'apartment' && !world.canAfford(this.team, world.structureCost(this.team, kind))) kind = 'house';
+    if (!world.canAfford(this.team, world.structureCost(this.team, kind))) return;
     if (!world.roadRules) {
       const spot = world.findSpot(this.team, kind, base.s.pos.x, base.s.pos.z, 2300, 6500, this.homeSeed++);
       if (spot) world.placeStructure(this.team, kind, spot.x, spot.z, 0);

@@ -43,10 +43,12 @@ export function flakTarget(world: World, team: number, center: Vector3, radius =
 }
 
 const _pv = new Vector3();
-export function predictImpact(ac: Aircraft, groundY: number, out: Vector3): Vector3 {
-  // Bomba uçağın gerçek hız vektörüyle düşer (world.ts), burnun yönüyle değil: dalışta burnu bastıran (eksi G) jette yol burundan
-  // sığ kalıyor, bomba hedefin ~185 m ötesine düşüyordu (2026-12-01, oyuncu bildirimi; tools/sim/jet_yer 'ileri')
-  const v = ac.velocity(_pv);
+export function predictImpact(ac: Aircraft, groundY: number, out: Vector3, trueVel = false): Vector3 {
+  // trueVel: bomba uçağın gerçek hız vektörüyle düşer (world.ts), burnun yönüyle değil. Pikede burnu bastıran (eksi G) jette yol
+  // burundan sığ kalıyor, bomba hedefin ~185 m ötesine düşüyordu (2026-12-01, oyuncu bildirimi; tools/sim/jet_yer 'ileri').
+  // Yatay bombardıman ve taarruz burun yönüyle kalır: yatayda gerçek hızla Lancaster'ın hasarı %67'den %38'e düştü
+  // (bırakma anı onunla ayarlı; tools/sim/yatay_kosu).
+  const v = trueVel ? ac.velocity(_pv) : _pv.copy(ac.fwd).multiplyScalar(ac.speed);
   const vx = v.x;
   const vy = v.y;
   const vz = v.z;
@@ -157,7 +159,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       break;
     }
     case 'dive': {
-      predictImpact(ac, tp.y, st.impact);
+      predictImpact(ac, tp.y, st.impact, true);
       _err.set(tp.x - st.impact.x, 0, tp.z - st.impact.z);
       const miss = _err.length();
       // Gerekli dalış açısı: şu anki hız ve irtifada bomba (sürüklemesiz balistik) tam hedefe düşsün.

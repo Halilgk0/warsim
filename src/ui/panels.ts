@@ -52,8 +52,14 @@ export class LeftPanel {
     if (!force && html === this.lastKey) return;
     this.lastKey = html;
     const scroll = this.el.scrollTop;
+    // İç kaydırmalı listeler (hangar) de yerinde kalsın: bakım sayacı her saniye paneli yeniden çiziyor, liste başa dönüyordu
+    // (2026-12-01, oyuncu bildirimi)
+    const inner = [...this.el.querySelectorAll<HTMLElement>('.aflist')].map((e) => e.scrollTop);
     this.el.innerHTML = html;
     this.el.scrollTop = scroll;
+    this.el.querySelectorAll<HTMLElement>('.aflist').forEach((e, i) => {
+      if (inner[i]) e.scrollTop = inner[i];
+    });
   }
 
   private build(): string {
