@@ -48,7 +48,7 @@ export function emailKey(e: string): string {
 }
 
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-11-27';
+export const LEGAL_VERSION = '2026-12-01';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla
@@ -106,8 +106,14 @@ export function supportTier(cents: number): 0 | 1 | 2 | 3 {
   return cents >= SUPPORT_TIERS[2] ? 3 : cents >= SUPPORT_TIERS[1] ? 2 : cents >= SUPPORT_TIERS[0] ? 1 : 0;
 }
 
-/** Hesabın günlük geri bildirim hakkı: 3, destekçi seviyesi başına +1 (1.: 4, 2.: 5, 3.: 6). */
-export const feedbackPerDay = (cents: number): number => 3 + supportTier(cents);
+/** Hesabın günlük geri bildirim hakkı: herkese 3 (2026-12-01'e kadar destekçi seviyesi başına +1'di). */
+export const FEEDBACK_PER_DAY = 3;
+
+/**
+ * Katkı puanı çarpanı (2026-12-01): destekçi seviyesi kararla kazanılan puanı artırır: 1.: +%50, 2.: +%100, 3.: +%150. Karar
+ * anındaki seviye geçerlidir (önceki puanlar geriye dönük değişmez).
+ */
+export const contribMul = (cents: number): number => 1 + 0.5 * supportTier(cents);
 
 /** Hesabın kayıt yeri sayısı. */
 export function slotsFor(cents: number): number {

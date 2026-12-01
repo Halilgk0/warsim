@@ -470,7 +470,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sonucu). 13 rütbe (`badges.ts` `rankSvg`, kalkan biçimi; destekçi rozetleri yuvarlak): Profil'de rozet, ilerleme çubuğu
     (sıradaki rütbenin adı ve rozeti gizli) ve mesajların durumu; skor tablolarında adın yanında. Puan artınca ana menüde kısa
     bildirim (`game.ts` `noteContrib`, `warsim.katki.<ad anahtarı>`). Bekleyenler: `node tools/admin.mjs geri-bildirim`.
-    Hesap başına günde 3 geri bildirim, destekçi basamağı başına +1 (`shared.ts` `feedbackPerDay`; 1 $: 4, 5 $: 5, 15 $: 6).
+    Hesap başına günde 3 geri bildirim (`shared.ts` `FEEDBACK_PER_DAY`). Destekçi seviyesi kararla kazanılan puanı artırır (2026-12-01,
+    `contribMul`: 1.: +%50, 2.: +%100, 3.: +%150; karar anındaki seviye, önceki puanlar değişmez).
     Onay sayfası mesajın şu anki durumunu, tarihlerini ve yalnız geçerli düğmeleri gösterir (`validLinks`); aynı karar ikinci kez
     uygulanmaz (409). Her yönetici e-postasında ve onay sayfasında "Tüm geri bildirimler" (`/api/feedback/list`, imza `listToken`;
     bekleyenler önce). Kararla isteğe bağlı not (`feedback.note`, migration 0012, en çok 500 karakter; boş not öncekini silmez):

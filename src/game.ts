@@ -33,6 +33,9 @@ import type { SiteDef } from './sim/mapData';
 export interface StartLayout { key: string; sites: SiteDef[] }
 import { StatsTracker } from './net/stats';
 import { THANKS_PLAY_SEC } from './ui/thanks';
+
+/** Geri bildirim teşekkürü ve katkı puanı bildirisinin hesaptaki izi (2026-12-01; bir kez gösterilir). */
+const FEEDBACK_NOTICE = 'bildiri-geri-bildirim-1';
 import { AdBox } from './ui/ads';
 import { MainMenu } from './ui/mainMenu';
 import { PauseMenu } from './ui/pauseMenu';
@@ -474,6 +477,34 @@ export class Game {
   private earlyNoticeDue = false;
 
   /** Erken erişim haritasına girişte: teşekkür, yapım aşaması uyarısı, geri bildirim çağrısı. */
+  /** Geri bildirim teşekkürü ve katkı puanının ne işe yaradığı; destekçi seviyelerinin yeni puan çarpanı (shared.ts contribMul). */
+  private showFeedbackNotice(): void {
+    markThanksShown(FEEDBACK_NOTICE);
+    this.modals.openNotice(
+      L('Geri bildirimleriniz için teşekkürler', 'Thank you for your feedback'),
+      `<p>${L(
+        'Son günlerde gönderdiğiniz hata raporları ve öneriler oyunu her gün biraz daha iyi yapıyor. Hepsini tek tek okuyoruz. Gelen her mesajı dikkate alıyoruz ve yapılacaklar listemize ekliyoruz.',
+        'The bug reports and ideas you’ve sent lately make the game a little better every day. We read every single one. We take every message into account and add it to our to-do list.',
+      )}</p><p>${L(
+        'Yazmaya devam edin: Menü → Geri bildirim. Her doğrulanan hata ve kabul edilen öneri size katkı puanı kazandırır.',
+        'Keep writing to us: Menu → Feedback. Every confirmed bug and accepted idea earns you contribution points.',
+      )}</p><h3>${L('Katkı puanı ne işe yarar?', 'What are contribution points for?')}</h3><ul><li>${L(
+        'Doğrulanan hata 50, kabul edilen öneri 30 puan; öneri oyuna girince +20 puan daha.',
+        'A confirmed bug is worth 50 points, an accepted idea 30; when the idea makes it into the game, another 20.',
+      )}</li><li>${L(
+        'Puan topladıkça 13 rütbe boyunca yükselirsin. Rütbe rozetin Profil’inde ve skor tablosunda adının yanında görünür.',
+        'As you collect points you climb through 13 ranks. Your rank badge shows in your Profile and next to your name on the leaderboard.',
+      )}</li><li>${L(
+        '<b>Yeni:</b> destekçi seviyeleri artık kazandığın puanı artırıyor: 1. seviye +%50, 2. seviye +%100, 3. seviye +%150. Herkes günde 3 geri bildirim gönderebilir.',
+        '<b>New:</b> supporter levels now boost the points you earn: level 1 +50%, level 2 +100%, level 3 +150%. Everyone can send 3 feedback messages a day.',
+      )}</li></ul>`,
+      [
+        { label: L('Tamam', 'OK'), run: () => {} },
+        { label: L('Geri bildirim yaz', 'Send feedback'), primary: true, run: () => this.feedback.open() },
+      ],
+    );
+  }
+
   private showEarlyNotice(): void {
     this.modals.openNotice(
       L('Kanyonlar: erken erişim', 'Canyons: early access'),
@@ -1529,6 +1560,9 @@ export class Game {
       this.tutorial.update();
       // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
       if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
+      // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
+      if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
+        && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
       return;
     }
     const visible = document.visibilityState === 'visible';

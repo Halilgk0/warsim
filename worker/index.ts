@@ -24,7 +24,7 @@
 //   (order.paid, order.refunded, order.updated) siparişi yazar, hesabın toplamı iadeler düşülerek yeniden hesaplanır. Rozet ve
 //   kayıt yeri sayısı toplamdan çıkar (shared.ts supportTier, slotsFor).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, SUPPORT_MAX, keepFor, SUPPORT_MIN, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, feedbackPerDay, levelCost } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, SUPPORT_MAX, keepFor, SUPPORT_MIN, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, levelCost } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -93,7 +93,7 @@ const DAY_MS = 86400000;
 const LIMIT_ADDRESS = { max: 6, ms: DAY_MS };
 const LIMIT_IP = { max: 20, ms: 60 * 60 * 1000 };
 const LIMIT_ALL = { max: 400, ms: DAY_MS };
-/** Geri bildirim sınırları: hesap (günde shared.ts feedbackPerDay) ve misafir (IP) başına, toplam. Kodlarla birlikte Gmail'in
+/** Geri bildirim sınırları: hesap (günde shared.ts FEEDBACK_PER_DAY) ve misafir (IP) başına, toplam. Kodlarla birlikte Gmail'in
  * günlük sınırının altında kalır. */
 const LIMIT_FB_GUEST = { max: 5, ms: 60 * 60 * 1000 };
 const LIMIT_FB_ALL = { max: 50, ms: DAY_MS };
@@ -257,7 +257,7 @@ async function sendFeedback(req: Request, env: Env): Promise<Response> {
   if (!mailReady(env)) return fail(503, 'mail_off');
   const now = Date.now();
   const who = a
-    ? { key: `fb:hesap:${a.id}`, max: feedbackPerDay(a.support_cents ?? 0), ms: DAY_MS }
+    ? { key: `fb:hesap:${a.id}`, max: FEEDBACK_PER_DAY, ms: DAY_MS }
     : { key: `fb:ip:${await sha256(clientIp(req))}`, ...LIMIT_FB_GUEST };
   if (await limited(env, [who, { key: 'fb:all', ...LIMIT_FB_ALL }], now)) return fail(429, 'feedback_limit');
   // İnceleme: yalnız türü seçilmiş, hesapla yazılmış mesaj
@@ -302,7 +302,7 @@ async function reviewLinks(env: Env, id: number, kind: FeedbackKind): Promise<{ 
   return Promise.all(acts.map(async (act) => ({ act, url: `${site}/api/feedback/review?id=${id}&a=${act}&t=${await reviewToken(env, id, act)}` })));
 }
 
-interface FeedbackRow { id: number; account_id: number; kind: FeedbackKind; message: string; status: FeedbackStatus; points: number; created: number; updated: number; note: string | null; name: string | null; email: string | null; lang: string | null }
+interface FeedbackRow { id: number; account_id: number; kind: FeedbackKind; message: string; status: FeedbackStatus; points: number; created: number; updated: number; note: string | null; name: string | null; email: string | null; lang: string | null; cents?: number | null }
 
 /** Yöneticinin notunun en büyük uzunluğu (oyuncunun e-postasına ve Profil'ine gider). */
 const NOTE_MAX = 500;
@@ -319,10 +319,12 @@ async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Respons
   if (!env.ADMIN_KEY || !Number.isInteger(id) || !FEEDBACK_ACTS.includes(act) || !same(url.searchParams.get('t') ?? '', await reviewToken(env, id, act))) {
     return page(400, reviewPage({ state: 'bad' }));
   }
-  const f = await env.DB.prepare('SELECT f.*, a.name AS name, a.email AS email, a.lang AS lang FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id WHERE f.id = ?')
+  const f = await env.DB.prepare('SELECT f.*, a.name AS name, a.email AS email, a.lang AS lang, a.support_cents AS cents FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id WHERE f.id = ?')
     .bind(id).first<FeedbackRow>();
   if (!f) return page(404, reviewPage({ state: 'gone' }));
-  const step = feedbackStep(f.kind, f.status, act);
+  const raw = feedbackStep(f.kind, f.status, act);
+  // Destekçi seviyesi puanı artırır (shared.ts contribMul; karar anındaki seviye)
+  const step = raw ? { ...raw, add: Math.round(raw.add * contribMul(f.cents ?? 0)) } : null;
   const list = await feedbackListUrl(env);
   if (req.method !== 'POST') return page(200, reviewPage({ state: step ? 'ask' : 'stale', f, act, add: step?.add ?? 0, links: await validLinks(env, f), list }));
   if (!step) return page(409, reviewPage({ state: 'stale', f, act, add: 0, links: await validLinks(env, f), list }));

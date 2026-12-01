@@ -369,9 +369,9 @@ const supportTr: LegalText = {
 <h2>Ne alıyorsun</h2>
 <p>WarSimBox hesabına bağlı dijital içerik, üç seviye:</p>
 <ul>
-<li><b>1. seviye:</b> profil rozeti, günde 1 fazladan geri bildirim hakkı ve tanıtım aralarını beklemeden kapatma.</li>
-<li><b>2. seviye:</b> 2. seviye rozeti, 1 fazladan kayıt yeri, günde 2 fazladan geri bildirim hakkı; tanıtım araları 30 yerine 45 dakikada bir ve beklemeden kapatılır.</li>
-<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, günde 3 fazladan geri bildirim hakkı, erken erişim ve tanıtım arası yok.</li>
+<li><b>1. seviye:</b> profil rozeti, geri bildirimlerden kazanılan katkı puanına %50 ek ve tanıtım aralarını beklemeden kapatma.</li>
+<li><b>2. seviye:</b> 2. seviye rozeti, 1 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %100 ek; tanıtım araları 30 yerine 45 dakikada bir ve beklemeden kapatılır.</li>
+<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %150 ek, erken erişim ve tanıtım arası yok.</li>
 </ul>
 <p>Erken erişim, yapım aşamasındaki harita ve özellikleri herkese açılmadan önce oynayabilmendir. Bu içerik tamamlanmamıştır: değişebilir, hata içerebilir, kayıtları sonraki sürümlerde açılmayabilir; tamamlanınca herkese açılabilir. Erken erişim belirli bir içeriğin ne zaman ya da hangi biçimde geleceğine dair bir taahhüt değildir.</p>
 <p>Tanıtım araları, oyunun kendi içeriğini (destekçi paketi, yeni haritalar, ansiklopedi, geri bildirim) tanıtan kısa pencerelerdir; dışarıdan reklam gösterilmez. Sıklıkları ve biçimleri değişebilir; seviyelerin tanıtım arasıyla ilgili ayrıcalığı, tanıtım aralarının kendisi kaldırılırsa geçerliliğini yitirir.</p>
@@ -412,9 +412,9 @@ const supportEn: LegalText = {
 <h2>What you get</h2>
 <p>Digital content tied to your WarSimBox account, in three levels:</p>
 <ul>
-<li><b>Level 1:</b> a profile badge, 1 extra feedback message per day and skipping promo breaks right away.</li>
-<li><b>Level 2:</b> the level 2 badge, 1 extra save slot, 2 extra feedback messages per day; promo breaks every 45 minutes instead of 30, skippable right away.</li>
-<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 3 extra feedback messages per day, early access and no promo breaks.</li>
+<li><b>Level 1:</b> a profile badge, 50% more contribution points from feedback and skipping promo breaks right away.</li>
+<li><b>Level 2:</b> the level 2 badge, 1 extra save slot, 100% more contribution points from feedback; promo breaks every 45 minutes instead of 30, skippable right away.</li>
+<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 150% more contribution points from feedback, early access and no promo breaks.</li>
 </ul>
 <p>Early access means you can play maps and features in development before they open to everyone. This content is unfinished: it may change, contain bugs, and its saves may not open in later versions; when finished it may open to everyone. Early access is no commitment about when or in what form any particular content arrives.</p>
 <p>Promo breaks are short windows that present the game’s own content (the supporter pack, new maps, the encyclopedia, feedback); no third-party ads are shown. Their frequency and form may change; if promo breaks are removed altogether, the related perk of each level no longer applies.</p>

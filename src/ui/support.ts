@@ -8,7 +8,7 @@
 import type { Game } from '../game';
 import { L, LANG } from '../i18n';
 import { api, OLD_SITE } from '../net/api';
-import { EARLY_ACCESS_TIER, LEVEL_PRICES, extraSlots, feedbackPerDay, levelCost, slotsFor, supportTier } from '../net/shared';
+import { EARLY_ACCESS_TIER, LEVEL_PRICES, extraSlots, levelCost, slotsFor, supportTier } from '../net/shared';
 import { currentAccount, refreshSession } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { legalUrl } from '../yasal/liste';
@@ -109,7 +109,7 @@ export class SupportBox {
     const table = `<table class="sp-cmp"><thead><tr><th class="sp-what"></th>${head}</tr></thead><tbody>
       ${row(L('Özel rozet', 'Special badge'), (t) => (tier >= t ? `<b>${badgeName(t)}</b>` : yes))}
       ${row(L('Kayıt yeri', 'Save slots'), (t) => `<b>${slotsFor(LEVEL_PRICES[t - 1])}</b>${extraSlots(t) ? ` <small>(+${extraSlots(t)})</small>` : ''}`)}
-      ${row(L('Günlük geri bildirim', 'Feedback per day'), (t) => `<b>${feedbackPerDay(LEVEL_PRICES[t - 1])}</b>`)}
+      ${row(L('Geri bildirimden katkı puanı', 'Contribution points from feedback'), (t) => `<b>${L(`+%${50 * t}`, `+${50 * t}%`)}</b>`)}
       ${row(L('Tanıtım arası', 'Promo breaks'), (t) => (t >= 3 ? `<b>${L('Yok', 'None')}</b>` : t === 2 ? `<b>${L('45 dk', '45 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>` : `<b>${L('30 dk', '30 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>`))}
       ${row(L('Erken erişim: yapım aşamasındaki harita ve özellikler', 'Early access: maps and features in development'), (t) => (t >= EARLY_ACCESS_TIER ? yes : no))}
     </tbody></table>`;
