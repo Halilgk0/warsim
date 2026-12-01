@@ -8,7 +8,7 @@ import type { Structure } from '../sim/structures/structure';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftNode } from '../sim/tech';
-import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney } from '../sim/economy';
+import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
 import { QUEUE_MAX } from '../sim/structures/factory';
 import { settings } from './settings';
 import { bar, esc, fmtDur, nf } from './dom';
@@ -100,14 +100,20 @@ export function readyCount(game: Game, team: number, specId: string): number {
  * Satış satırı (2026-11-27): −, adet kutusu (yazılabilir), +, "Sat · +kr" düğmesi; iki dokunuşla onay. Yalnız hangarda hazır
  * uçak varsa. Geri dönen para üretim maliyetinin üçte biri (hasar ve yıpranma fark etmez).
  */
-function sellControls(game: Game, team: number, sp: AircraftSpec): string {
-  const ready = readyCount(game, team, sp.id);
-  if (!ready) return '';
-  const n = Math.max(1, Math.min(ready, sellQty.get(sp.id) ?? 1));
-  const armed = sellArm.spec === sp.id && performance.now() - sellArm.at < 4000;
-  return `<div class="prd-qty"><button class="mini" data-act="sell-qty" data-id="${sp.id}" data-d="-1" title="${L('Azalt', 'Fewer')}">−</button><input class="prd-num" type="number" inputmode="numeric" min="1" max="${ready}" value="${n}" data-act="sell-n" data-id="${sp.id}" aria-label="${L('Satılacak adet', 'Number to sell')}"><button class="mini" data-act="sell-qty" data-id="${sp.id}" data-d="1" title="${L('Artır', 'More')}">+</button></div>
-    <button class="mini prd-sellb${armed ? ' armed' : ''}" data-act="fab-sell" data-id="${sp.id}" title="${L('Hangarda hazır uçakları satar ya da parçalar: her biri için üretim maliyetinin üçte biri döner', 'Sells or scraps ready aircraft from your hangars: a third of the build cost comes back for each')}">${armed ? L('Onayla', 'Confirm') : L('Sat', 'Sell')} · +${fmtMoney(disposeRefund(sp) * n)}</button>`;
+function sellControls(id: string, avail: number, each: number, kind: SellKind, title: string): string {
+  if (!avail) return '';
+  const key = sellKey(kind, id);
+  const n = Math.max(1, Math.min(avail, sellQty.get(key) ?? 1));
+  const armed = sellArm.spec === key && performance.now() - sellArm.at < 4000;
+  const at = `data-id="${id}" data-kind="${kind}"`;
+  return `<div class="prd-qty"><button class="mini" data-act="sell-qty" ${at} data-d="-1" title="${L('Azalt', 'Fewer')}">−</button><input class="prd-num" type="number" inputmode="numeric" min="1" max="${avail}" value="${n}" data-act="sell-n" ${at} aria-label="${L('Satılacak adet', 'Number to sell')}"><button class="mini" data-act="sell-qty" ${at} data-d="1" title="${L('Artır', 'More')}">+</button></div>
+    <button class="mini prd-sellb${armed ? ' armed' : ''}" data-act="fab-sell" ${at} title="${title}">${armed ? L('Onayla', 'Confirm') : L('Sat', 'Sell')} · +${fmtMoney(each * n)}</button>`;
 }
+
+/** Satış türü: uçak (hangarda hazır) ya da top (depoda). */
+export type SellKind = 'ac' | 'gun';
+/** Satış adedi ve onay anahtarı (uçak ve top kimlikleri ayrı tutulur). */
+export const sellKey = (kind: SellKind, id: string): string => (kind === 'gun' ? `gun:${id}` : id);
 
 function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
   const w = game.world;
@@ -140,7 +146,7 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del', sp.id))}
     ${cell(`${key}-bar`, 'prd-prog', progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * sp.buildTime) / factor : 0, !first && queued > 0))}
     <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(sp.id, 'fab-add', price, team.money, w.economyEnabled, QUEUE_MAX - f.queue.length, w.crewFree(s.team)))}
-    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(game, s.team, sp))}</div>
+    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(sp.id, readyCount(game, s.team, sp.id), disposeRefund(sp), 'ac', L('Hangarda hazır uçakları satar ya da parçalar: her biri için üretim maliyetinin üçte biri döner', 'Sells or scraps ready aircraft from your hangars: a third of the build cost comes back for each')))}</div>
   </div>`;
 }
 
@@ -173,7 +179,8 @@ function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
     ${cell(`${key}-svc`, 'prd-n', counter(L('Serviste', 'In service'), inPits, L(`depoda ${stock}`, `${stock} in stock`)))}
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del-gun', g.id))}
     ${cell(`${key}-bar`, 'prd-prog', progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * gunBuildTime(g)) / factor : 0, !first && queued > 0))}
-    ${cell(`${key}-act`, 'prd-act', buildControls(g.id, 'fab-add-gun', g.cost, team.money, w.economyEnabled, QUEUE_MAX - f.gunQueue.length))}
+    <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(g.id, 'fab-add-gun', g.cost, team.money, w.economyEnabled, QUEUE_MAX - f.gunQueue.length))}
+    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(g.id, stock, gunRefund(g.cost), 'gun', L('Depodaki topları satar: her biri için üretim bedelinin üçte biri döner (bataryaya takılı olanlar satılmaz)', 'Sells guns from stock: a third of the build cost comes back for each (guns fitted to batteries are not sold)')))}</div>
   </div>`;
 }
 

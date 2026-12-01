@@ -61,7 +61,8 @@ export class Hud {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-open]');
       if (!b) return;
       const what = b.dataset.open!;
-      if (what === 'hangar') game.hangar.toggle();
+      if (what === 'hud') game.toggleHud();
+      else if (what === 'hangar') game.hangar.toggle();
       else if (what === 'fullscreen') toggleFullscreen();
       else if (what === 'sound') sound.toggleMute();
       else if (what === 'home') game.goHome();
@@ -72,6 +73,13 @@ export class Hud {
       else game.modals.open(what as 'research' | 'settings' | 'market');
     });
     this.researchChip.addEventListener('click', () => game.modals.open('research'));
+    // Seyir kipinde köşedeki göster düğmesi: dokunuş oyuna (kamera, seçim) geçmesin, yoksa telefonda tıklama oluşmuyor
+    const show = document.getElementById('hud-show');
+    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) show?.addEventListener(ev, (e) => e.stopPropagation());
+    show?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      game.toggleHud(true);
+    });
     this.renderSoundButton();
     onSettingsChange(() => this.renderSoundButton());
     document.querySelector('.fs-btn')?.classList.toggle('hidden', !fullscreenSupported());

@@ -10,7 +10,7 @@ import { TECH_BY_ID } from '../sim/tech';
 import type { AAWeaponId } from '../sim/structures/airDefense';
 import { townBody, townTitle } from './town';
 import { marketBody, marketTitle, sellCandidate } from './market';
-import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, readyCount, sellArm, sellQty } from './production';
+import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, readyCount, sellArm, sellKey, sellQty } from './production';
 import { $, esc } from './dom';
 import { L } from '../i18n';
 import { thanksBody, thanksTitle } from './thanks';
@@ -82,7 +82,7 @@ export class Modals {
       const el = e.target as HTMLInputElement;
       if (el.dataset.act !== 'sell-n') return;
       const v = Math.floor(Number(el.value));
-      if (v >= 1) sellQty.set(el.dataset.id!, v);
+      if (v >= 1) sellQty.set(sellKey(el.dataset.kind === 'gun' ? 'gun' : 'ac', el.dataset.id!), v);
       sellArm.spec = '';
     });
     this.el.addEventListener('scroll', () => (this.lastScroll = performance.now()), true);
@@ -428,8 +428,10 @@ export class Modals {
       }
       case 'sell-qty': {
         const id = b.dataset.id!;
-        const max = readyCount(g, g.playerTeam, id);
-        sellQty.set(id, Math.max(1, Math.min(max, (sellQty.get(id) ?? 1) + Number(b.dataset.d))));
+        const gun = b.dataset.kind === 'gun';
+        const key = sellKey(gun ? 'gun' : 'ac', id);
+        const max = gun ? g.world.teams[g.playerTeam].gunStock[id as AAWeaponId] ?? 0 : readyCount(g, g.playerTeam, id);
+        sellQty.set(key, Math.max(1, Math.min(max, (sellQty.get(key) ?? 1) + Number(b.dataset.d))));
         sellArm.spec = '';
         this.next = 0;
         this.update();
@@ -438,19 +440,24 @@ export class Modals {
       case 'fab-sell': {
         // Üretim menüsünden satış: iki dokunuş (ilki "Onayla"ya çevirir); seçilen adet kadar hazır uçak gider, her biri için
         // maliyetin üçte biri döner
+        // (depodaki toplar da aynı satırla: data-kind="gun")
         const id = b.dataset.id!;
+        const gun = b.dataset.kind === 'gun';
+        const key = sellKey(gun ? 'gun' : 'ac', id);
         // Onay ilk dokunuştan en az 0,6 sn sonra: telefonda hızlı çift dokunuş ya da titreyen parmak satmasın
         const since = performance.now() - sellArm.at;
-        if (sellArm.spec === id && since < 600) return;
-        if (sellArm.spec === id && since < 4000) {
+        if (sellArm.spec === key && since < 600) return;
+        if (sellArm.spec === key && since < 4000) {
           sellArm.spec = '';
-          const want = Math.max(1, Math.min(readyCount(g, g.playerTeam, id), sellQty.get(id) ?? 1));
+          const avail = gun ? g.world.teams[g.playerTeam].gunStock[id as AAWeaponId] ?? 0 : readyCount(g, g.playerTeam, id);
+          const want = Math.max(1, Math.min(avail, sellQty.get(key) ?? 1));
           let sold = 0;
-          while (sold < want && g.world.disposeAircraft(g.playerTeam, id)) sold++;
-          sellQty.set(id, 1);
-          if (sold) g.toast(L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
+          if (gun) while (sold < want && g.world.disposeGun(g.playerTeam, id as AAWeaponId)) sold++;
+          else while (sold < want && g.world.disposeAircraft(g.playerTeam, id)) sold++;
+          sellQty.set(key, 1);
+          if (sold) g.toast(gun ? L(`${sold} top satıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} sold.`) : L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
         } else {
-          sellArm.spec = id;
+          sellArm.spec = key;
           sellArm.at = performance.now();
         }
         this.next = 0;

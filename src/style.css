@@ -120,6 +120,17 @@ input[type='checkbox'] { accent-color: var(--accent); }
   pointer-events: none;
 }
 #topbar > * { pointer-events: auto; }
+/* Seyir kipi (game.ts toggleHud): oyun arayüzü gizli, köşede yalnız "göster" düğmesi */
+body.hud-off #topbar, body.hud-off #left, body.hud-off #right, body.hud-off .side-toggle, body.hud-off #hint,
+body.hud-off #buildbar, body.hud-off #planner { display: none !important; }
+.hud-show { display: none; }
+body.hud-off .hud-show {
+  display: grid; place-items: center; position: absolute; z-index: 30; left: calc(10px * var(--ui)); bottom: calc(10px * var(--ui));
+  width: max(32px, calc(36px * var(--ui))); height: max(32px, calc(36px * var(--ui))); padding: 0; border: 0;
+  border-radius: 50%; background: rgba(20, 26, 23, 0.35); color: rgba(255, 255, 255, 0.75); cursor: pointer;
+}
+body.hud-off .hud-show:hover { background: rgba(20, 26, 23, 0.7); color: #fff; }
+.hud-show svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); fill: none; stroke: currentColor; stroke-width: 1.8; }
 .brand {
   background: var(--panel);
   padding: calc(10px * var(--ui)) calc(16px * var(--ui));
@@ -653,7 +664,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .modal-body { padding: calc(4px * var(--ui)) calc(22px * var(--ui)) calc(22px * var(--ui)); overflow: auto; }
 .close { width: calc(36px * var(--ui)); height: calc(36px * var(--ui)); padding: 0; font-size: calc(15px * var(--ui)); flex: none; }
 /* Ses: üst çubuktaki hoparlör düğmesi */
-.snd-btn svg, .home-btn svg { width: calc(17px * var(--ui)); height: calc(17px * var(--ui)); display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.snd-btn svg, .home-btn svg, .hud-btn svg { width: calc(17px * var(--ui)); height: calc(17px * var(--ui)); display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .snd-btn svg .spk { fill: currentColor; stroke-width: 1.2; }
 .snd-btn.muted { color: #a8473c; }
 .rcur { font-size: calc(13px * var(--ui)); padding: calc(10px * var(--ui)) calc(12px * var(--ui)); background: var(--accent-soft); border-radius: calc(12px * var(--ui)); margin-bottom: calc(8px * var(--ui)); }

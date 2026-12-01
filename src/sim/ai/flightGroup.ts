@@ -515,6 +515,8 @@ export class FlightGroup {
     // Paketteki dost kollar da korunur (eskort avcılarıyla uğraşan kol, bombardımana giden kolu kollar)
     const pkg = this.packageId ? world.flights.filter((f) => f !== this && f.packageId === this.packageId && f.phase !== 'done') : [];
     const protect = [...alive, ...escortees, ...pkg.flatMap((f) => f.alive)];
+    const strike = p.type === 'attack' || p.type === 'diveBomb';
+    const carrying = alive.some((m) => m.bombCount > 0 || m.rocketCount > 0);
 
     const candidates: Aircraft[] = [];
     for (const c of this.contacts.values()) {
@@ -544,13 +546,17 @@ export class FlightGroup {
             ok = threatening || (escortees.length > 0 && distToAny(e, escortees) < 4500);
             break;
           default:
-            ok = threatening;
+            // Taarruz ve pike: yükü (bomba, roket) duran kol düşman uçağını hedef seçmez, yer hedefine gider; saldırıya uğrayan
+            // uçak yalnız savunma manevrası yapar (Brain.threat). Yükünü atınca dövüşebilir. Hedef üssün kalkan avcıları kola
+            // yönelince eskiden hepsi bombasıyla dalaşa giriyordu: 4 P-51D / alarmdaki 4 Spitfire IX'te 48 bombadan 0'ı atıldı
+            // (2026-12-01, oyuncu bildirimi; tools/sim/taarruz_avci)
+            ok = threatening && !(strike && carrying);
         }
       }
       // Kovalanan düşman bölgeden çıkıyor diye yarıda bırakılmaz: avcılarımızdan biri 2,5 km içinde onunla dövüşüyorsa
       // aday kalır (eskortta korunan kol 7 km içindeyken). Devriye bölgesinin dışına dönüp kaçan düşmanı bırakıp
       // bölgedeki uzak düşmana gidiyordu
-      if (!ok && offensivePhase && p.roe !== 'avoid' && p.roe !== 'defensive' &&
+      if (!ok && offensivePhase && p.roe !== 'avoid' && p.roe !== 'defensive' && !(strike && carrying) &&
         alive.some((m) => m.brain.target === e && m.pos.distanceTo(e.pos) < COMMIT_RANGE) &&
         (p.type !== 'escort' || escortees.length === 0 || distToAny(e, escortees) < 7000)) ok = true;
       if (ok) candidates.push(e);

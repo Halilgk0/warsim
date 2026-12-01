@@ -26,7 +26,7 @@ import { TeamIntel } from './intel';
 import { Commander, alertScramble } from './commander';
 import type { MaintGift } from './campaign';
 import {
-  BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney,
+  BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
   oreRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
@@ -710,6 +710,19 @@ export class World {
     base.removeAirframe(af);
     this.earn(team, disposeRefund(spec), `${L('Satış', 'Sale')}: ${spec.abbr}`, 'refund');
     this.log(L(`${base.s.name}: ${spec.name} satıldı`, `${base.s.name}: ${spec.name} sold`), team, 'build');
+    return true;
+  }
+
+  /**
+   * Depodaki bir uçaksavar topunu sat (2026-12-01, oyuncu önerisi: "30 M2 Browning depoda boşta duruyor"). Yalnız depodaki
+   * toplar: bataryaya takılı olanlara dokunulmaz. Üretim bedelinin üçte biri döner.
+   */
+  disposeGun(team: number, gun: AAWeaponId): boolean {
+    const stock = this.teams[team].gunStock;
+    if ((stock[gun] ?? 0) <= 0) return false;
+    stock[gun] = (stock[gun] ?? 0) - 1;
+    const w = AA_WEAPONS[gun];
+    this.earn(team, gunRefund(w.cost), `${L('Satış', 'Sale')}: ${w.short}`, 'refund');
     return true;
   }
 

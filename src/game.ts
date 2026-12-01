@@ -322,6 +322,7 @@ export class Game {
   showMainMenu(notice = ''): void {
     this.buildBackdrop();
     this.mode = 'menu';
+    document.body.classList.remove('hud-off');
     $('app').classList.add('menu-mode');
     this.pause.close(false);
     this.end.close(false);
@@ -455,6 +456,7 @@ export class Game {
     this.attachWorld(w, scenarioId);
     this.renderer.viewMinPx = 3;
     this.mode = 'play';
+    document.body.classList.remove('hud-off');
     $('app').classList.remove('menu-mode');
     this.menu.close();
     this.pause.close(false);
@@ -1199,6 +1201,7 @@ export class Game {
         case 'KeyF': this.toggleFollow(); break;
         case 'KeyG': this.goHome(); break;
         case 'KeyH': this.hangar.toggle(); break;
+        case 'KeyI': this.toggleHud(); break;
         case 'KeyB': this.build.toggle(); break;
         case 'KeyU': this.modals.toggleFactory(); break;
         case 'KeyT': this.modals.open('research'); break;
@@ -1228,8 +1231,19 @@ export class Game {
   }
 
   /** Oyunda Esc ve geri tuşu: en üstteki pencere ya da adım kapanır; boştaysa duraklatma menüsü açılır. */
+  /**
+   * Seyir kipi (2026-12-01, oyuncu önerisi): oyun arayüzü (üst çubuk, paneller, ipucu, inşa çubuğu) gizlenir, yalnız sahne ve
+   * etiketler kalır. I tuşu, üst çubuktaki göz düğmesi; gizliyken köşedeki küçük düğme, Esc ya da geri tuşu geri getirir.
+   * Kayda ve ayarlara yazılmaz.
+   */
+  toggleHud(show?: boolean): void {
+    const off = show === undefined ? !document.body.classList.contains('hud-off') : !show;
+    document.body.classList.toggle('hud-off', off);
+  }
+
   private escapeInPlay(): void {
-    if (this.hangar.isOpen) this.hangar.close();
+    if (document.body.classList.contains('hud-off')) this.toggleHud(true);
+    else if (this.hangar.isOpen) this.hangar.close();
     else if (this.modals.isOpen) this.modals.close();
     else if (this.interaction.mode !== 'none') this.cancelStep();
     else if (this.planner.isOpen) this.planner.escape();

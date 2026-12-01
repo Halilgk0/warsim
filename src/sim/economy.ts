@@ -159,6 +159,11 @@ export function disposeRefund(s: AircraftSpec): number {
   return Math.round(aircraftPrice(s) / 3);
 }
 
+/** Depodaki uçaksavar topunu satınca dönen para (2026-12-01): üretim bedelinin üçte biri, uçaklarla aynı. */
+export function gunRefund(cost: number): number {
+  return Math.round(cost / 3);
+}
+
 // ---------------------------------------------------------------- maden
 
 /**
