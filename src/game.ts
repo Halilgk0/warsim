@@ -415,6 +415,12 @@ export class Game {
     } else this.focusHome();
     this.warmUp(L('Kayıt açılıyor…', 'Opening the save…'));
     this.toast(`${L('Kayıt yüklendi', 'Save loaded')} · ${mapById(d.mapId).name} · ${L('oyun', 'game')} ${fmtTime(w.playTime)}`);
+    // Kayıt havadaki kolları saklamaz: kayıt anında havadaki uçaklar üslerine dönmüş, hazır bekliyor
+    const back = d.returned?.[this.playerTeam] ?? 0;
+    if (back > 0) {
+      this.toast(L(`Kayıt anında havada olan ${back} uçağın üssüne döndü ve hazır (kayıt havadaki görevleri saklamaz).`,
+        `${back} aircraft that were in the air when you saved are back at their base and ready (saves don't keep missions in the air).`));
+    }
     // Bakım personeli kuralından önceki kayıt: kural ve bedava konut bir kez söylenir (sonraki kayıtta maintRule var)
     const gift = w.maintGift;
     w.maintGift = null;

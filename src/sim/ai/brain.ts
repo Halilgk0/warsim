@@ -405,7 +405,11 @@ export class Brain {
       cmd.minAlt = p.agl * 0.6;
     } else headingWithAlt(cmd.dir, ac, dx, dz, p.altitude);
     avoidAA(ac, world, cmd.dir, world.planTargetPos(p), wp);
-    flakWeave(ac, world, cmd.dir);
+    // Yatay bombardıman hedefe 25 km kala zikzakı bırakır: bomba koşusu düz ve oturmuş başlasın (2026-12-01, oyuncu bildirimi:
+    // "B-29'lar sağa sola savruluyor, bombalar ıskalıyor"; gerçekte de koşuda kaçamak yapılmazdı)
+    const tp = world.planTargetPos(p);
+    const nearRun = p.type === 'levelBomb' && tp && Math.hypot(tp.x - ac.pos.x, tp.z - ac.pos.z) < 25000;
+    if (!nearRun) flakWeave(ac, world, cmd.dir);
     cmd.speed = this.flightSpeed(ac, fl, world);
     cmd.maxG = 2.5;
     const km = (Math.hypot(dx, dz) / 1000).toFixed(1);

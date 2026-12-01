@@ -15,6 +15,7 @@ import { DEG, G, angleBetween, gauss } from '../../core/math';
 import { headingWithAlt, orbitDir } from './nav';
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { groundLevel } from '../terrain';
+import { sigma } from '../atmosphere';
 import { habitOf } from './habit';
 import { L } from '../../i18n';
 
@@ -41,10 +42,14 @@ export function flakTarget(world: World, team: number, center: Vector3, radius =
   return best;
 }
 
+const _pv = new Vector3();
 export function predictImpact(ac: Aircraft, groundY: number, out: Vector3): Vector3 {
-  const vx = ac.fwd.x * ac.speed;
-  const vy = ac.fwd.y * ac.speed;
-  const vz = ac.fwd.z * ac.speed;
+  // Bomba uçağın gerçek hız vektörüyle düşer (world.ts), burnun yönüyle değil: dalışta burnu bastıran (eksi G) jette yol burundan
+  // sığ kalıyor, bomba hedefin ~185 m ötesine düşüyordu (2026-12-01, oyuncu bildirimi; tools/sim/jet_yer 'ileri')
+  const v = ac.velocity(_pv);
+  const vx = v.x;
+  const vy = v.y;
+  const vz = v.z;
   const h = Math.max(ac.pos.y - groundY, 0);
   const t = (vy + Math.sqrt(vy * vy + 2 * G * h)) / G;
   return out.set(ac.pos.x + vx * t, groundY, ac.pos.z + vz * t);
@@ -203,7 +208,12 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       const steep = ac.fwd.y < -0.6 || dive.diveAngle < 60;
       // Bırakma toleransı hedefin büyüklüğüne göre (fabrika ~60 m, batarya 25 m)
       const tol = Math.max(25, (gt?.def.radius ?? 0) * 0.3);
-      if (h <= dive.releaseAlt && ((miss < tol && steep) || h <= dive.releaseAlt * 0.7)) {
+      // Jet hız sınırına (Vne'nin %90'ı) varınca pilot burnu kaldırıyor; F-86 bırakma irtifasına (900 m) inmeden çekilişe girip
+      // bombayı %70 irtifada zorla, hedefin ~190 m ötesine bırakıyordu (2026-12-01, oyuncu bildirimi). Sınıra yaklaşan jet, sapma
+      // zaten küçükse bırakma irtifasının 1,4 katında bırakır.
+      const ias = ac.speed * Math.sqrt(sigma(Math.max(ac.pos.y, 0)));
+      const relAlt = ac.spec.engine.kind === 'jet' && ias > ac.spec.vne * 0.86 ? dive.releaseAlt * 1.4 : dive.releaseAlt;
+      if (h <= relAlt && ((miss < tol && steep) || h <= dive.releaseAlt * 0.7)) {
         brain.releaseBomb = true;
         brain.releaseAll = true;
         st.phase = 'pullout';

@@ -128,6 +128,8 @@ export interface SaveData {
   roadRules?: boolean;
   /** Bakım personeli kuralıyla kaydedildi (2026-11-13). Yoksa eski kayıt: o anki uçaklar ve siparişler bakımcı istemez. */
   maintRule?: boolean;
+  /** Kayıt anında havada olup üssüne dönmüş sayılan uçaklar, taraf başına (yükleyince oyuncuya söylenir). */
+  returned?: Record<number, number>;
   commanders: { team: number; opts: CommanderOptions; state: CommanderState }[];
   market: { offers: MarketOffer[]; nextRefresh: number; nextId: number };
   nameCounters: [string, number][];
@@ -160,6 +162,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     money: t.money, ledger: t.ledger.map((e) => ({ ...e })), earned: t.earned, spent: t.spent, kills: t.kills, peakFleet: t.peakFleet,
     eliminated: t.eliminated, lastStand: t.lastStand, flow: { ...t.flow },
   }));
+  const returned: Record<number, number> = {};
   const structures: StructureSave[] = w.structures.map((s) => {
     const o: StructureSave = {
       id: s.id, team: s.team, kind: s.kind, name: s.name, pos: [s.pos.x, s.pos.y, s.pos.z], heading: s.heading,
@@ -171,10 +174,12 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
       o.airbase = {
         inventory: ab.inventory.map((af) => {
           const c = { ...af };
-          // Havadaki ya da kalkış sırasındaki uçak üssüne dönmüş, bakımda sayılır
+          // Havadaki ya da kalkış sırasındaki uçak üssüne dönmüş, hemen hazır sayılır (2026-12-01, oyuncu bildirimi: yükleyince
+          // bütün filo 2 dk bakımda görünüyor, duraklatılmış oyunda hiç hazır olmuyordu; oyuncu "uçaklar kayboldu" sandı)
           if (c.status === 'airborne') {
-            c.status = 'servicing';
-            c.readyAt = w.time + 120;
+            c.status = 'ready';
+            c.readyAt = w.time;
+            returned[s.team] = (returned[s.team] ?? 0) + 1;
           }
           c.aircraftId = null;
           return c;
@@ -216,6 +221,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     roads: w.roads.map((r) => [r.id, r.team, r.ax, r.az, r.bx, r.bz]),
     roadRules: w.roadRules,
     maintRule: true,
+    returned,
     commanders: w.commanders.map((c) => ({ team: c.team, opts: { ...c.opts }, state: c.saveState() })),
     market: { offers: w.market.offers.map((o) => ({ ...o })), nextRefresh: w.market.nextRefresh, nextId: w.market.nextId },
     nameCounters: [...w.nameCounters],
