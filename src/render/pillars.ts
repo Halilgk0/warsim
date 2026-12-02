@@ -92,6 +92,37 @@ interface Tex {
   normal: THREE.Texture | null;
 }
 
+/**
+ * Video kayıt kipi: yalnız görüntüden uzak sütun (sim ve arazide yok; ufkun boş kalan yerine). Sütunun sade modeli ve kaya
+ * malzemesiyle; tabanı y = 0, boy 1, yarıçap 1 (ölçek çağırandan).
+ */
+let decorMat: THREE.Material | null = null;
+export function decorPillar(shape: number): THREE.Mesh {
+  decorMat ??= rockMaterial(false);
+  const m = new THREE.Mesh(lodGeometry(shape % PILLAR_SHAPES.length), decorMat);
+  m.castShadow = false;
+  return m;
+}
+
+/** Video kayıt kipi: çizilmeyecek sütunlar (yalnız görüntü; arazi ve sim aynı). Oyunda hep boş. */
+export const pillarHide = {
+  set: new Set<Pillar>(),
+  /** Yalnız görüntüde kaydırılan sütunlar (x, z metre). */
+  shift: new Map<Pillar, [number, number]>(),
+  version: 0,
+};
+
+const _shifted = new THREE.Matrix4();
+/** Sütunun çizim matrisi (kayıt kipinde kaydırılmışsa kopyası). */
+function matOf(p: Pillar, m: THREE.Matrix4): THREE.Matrix4 {
+  const d = pillarHide.shift.get(p);
+  if (!d) return m;
+  _shifted.copy(m);
+  _shifted.elements[12] += d[0];
+  _shifted.elements[14] += d[1];
+  return _shifted;
+}
+
 export class PillarView {
   readonly group = new THREE.Group();
   private readonly list: readonly Pillar[];
@@ -261,17 +292,32 @@ export class PillarView {
   }
 
   /** Örnek listeleri: kameraya yakın sütunlar ayrıntılı modelle (yüklendiyse ve kalite izin veriyorsa). */
+  private hideVersion = 0;
+
   update(cam: THREE.Vector3): void {
+    if (this.hideVersion !== pillarHide.version) {
+      this.hideVersion = pillarHide.version;
+      this.at.set(Infinity, 0, 0);
+      this.shadowMesh.forEach((sh, i) => {
+        let k = 0;
+        this.list.forEach((p, j) => {
+          if (p.shape === i && !pillarHide.set.has(p)) sh.setMatrixAt(k++, matOf(p, this.mats[j]));
+        });
+        sh.count = k;
+        sh.instanceMatrix.needsUpdate = true;
+      });
+    }
     if (Math.hypot(cam.x - this.at.x, cam.z - this.at.z) < REFRESH && Math.abs(cam.y - this.at.y) < REFRESH) return;
     this.at.copy(cam);
     const nearR = this.nearGeos && this.level > 0 ? NEAR[this.level] : 0;
     const nf = new Array(PILLAR_SHAPES.length).fill(0);
     const nn = new Array(PILLAR_SHAPES.length).fill(0);
     this.list.forEach((p, k) => {
+      if (pillarHide.set.has(p)) return;
       const d = Math.hypot(p.x - cam.x, p.z - cam.z, (p.base + p.tall * 0.5 - cam.y) * 0.5) - p.r;
       const s = p.shape;
-      if (d < nearR) this.near[s].setMatrixAt(nn[s]++, this.mats[k]);
-      else this.far[s].setMatrixAt(nf[s]++, this.mats[k]);
+      if (d < nearR) this.near[s].setMatrixAt(nn[s]++, matOf(p, this.mats[k]));
+      else this.far[s].setMatrixAt(nf[s]++, matOf(p, this.mats[k]));
     });
     this.far.forEach((m, s) => {
       m.count = nf[s];

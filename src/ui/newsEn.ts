@@ -15,6 +15,55 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'agaclar-kanyon': {
+    title: 'New trees and a big step for the Canyons',
+    summary: 'Trees on every map have been rebuilt: oak, linden, elm and spruce with real branches and leaves. The Canyons get saguaros, palo verdes and desert shrubs; rock pillars nearly doubled, and the river and slopes were redone.',
+    captions: [
+      'A wooded hillside on the Mainland: broadleaf trees, spruces and their shadows.',
+      'Up close: trunk, limbs and clusters of leaves at the branch tips.',
+      'The Sonoran flats in the Canyons: saguaro, creosote, brittlebush and palo verde, with their shadows.',
+      'The river at the bottom of the canyon: soft banks, green-blue water and trees along the shore.',
+    ],
+    sections: [
+      {
+        heading: 'New trees (all maps)',
+        text: [
+          'The old trees were a few simple shapes stuck together. The new ones are built like real trees: the trunk flares at the roots and splits into limbs and branches, leaves sit in clusters at the branch tips, and you can see branches between them.',
+        ],
+        bullets: [
+          'Four kinds: a wide-spreading oak, a single-trunk linden, a dome-shaped elm and a spruce with layers of drooping branches.',
+          'On Medium and High quality. On Low the trees stay as they were, so phone performance is unchanged.',
+          'Trees, cacti and shrubs now cast sun shadows (High quality, with Sun shadows on).',
+          'Settings → Graphics → Plant distance: choose how far away detailed trees and plants appear (Near, Far, Very far). The levels are now further apart, and the setting also decides how far away shadows show: Near for weaker phones, Very far for strong computers.',
+        ],
+      },
+      {
+        heading: 'Canyons',
+        bullets: [
+          'Sonoran Desert plants: giant saguaro cacti, green-barked palo verde trees, creosote, yellow-flowered brittlebush, teddy bear cholla, prickly pear and yucca. Juniper, piñon pine and sagebrush on the high plateaus.',
+          'Plants grow in patches and are now much denser: saguaro forests on the Sonoran flats, juniper and piñon woodland on the plateaus and basins. Scrub shows from afar too.',
+          'Rock pillars went up from 117 to 206.',
+          'The river was redone: soft banks, green-blue water and a strip of trees along the shore. The jagged spikes and the bluish strip are gone.',
+          'Rock layers on the canyon slopes blend into each other more softly.',
+          'The "in development" notice when entering the map has been removed.',
+        ],
+      },
+      {
+        heading: 'Early access and supporter levels',
+        text: [
+          'The Canyons are still in early access: campaigns are open to level 3 supporters for now and will open to everyone when the map is finished. Anyone can pick the map in the main menu and look around in the background.',
+          'Early access isn’t only for the Canyons. New maps and features from now on will come to early access first, and we will keep adding new perks to the supporter levels.',
+        ],
+        bullets: [
+          'Level 1 ($3): bronze badge, +50% contribution points from feedback, skip promo breaks right away.',
+          'Level 2 ($7): silver badge, +1 save slot, +100% contribution points, promo break every 45 minutes.',
+          'Level 3 ($10): gold badge, +2 save slots, +150% contribution points, no promo breaks and early access: play the Canyons and upcoming features before everyone else.',
+          'A one-time payment, not a subscription. Levels add up: moving up, you pay only the difference.',
+          'From the Supporter pack button in the main menu or from your Profile.',
+        ],
+      },
+    ],
+  },
   'ucak-satisi': {
     title: 'You can sell your aircraft',
     summary: 'Aircraft you no longer need can now be sold or scrapped from the Production menu. A third of the build cost goes back to your treasury for each one.',

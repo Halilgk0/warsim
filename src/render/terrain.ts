@@ -42,7 +42,8 @@ function toLinear(c: number): number {
 /** Çöl haritası (Kanyonlar) zemin tonları; kaya katmanları gölgelendiricide (desertRock.ts). */
 const DESERT_FLAT: [number, number, number] = [196, 160, 118];
 /** Anıt vadisi havzasının tabanı: sönük pas-somon kum (yalnız havzada; plato devetüyü kalır). */
-const MONUMENT_SAND: [number, number, number] = [186, 124, 88];
+/** Havza kumu (2026-12-02: biraz daha az doygun; tek düze doygun turuncu plastik görünüyordu). */
+const MONUMENT_SAND: [number, number, number] = [182, 130, 98];
 const DESERT_HIGH: [number, number, number] = [182, 166, 132];
 const DESERT_FLOOR: [number, number, number] = [190, 140, 104];
 /**

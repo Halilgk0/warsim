@@ -11,6 +11,7 @@ import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { groundLevel } from '../sim/terrain';
 import { FLORA_DIST, settings } from '../ui/settings';
+import { ShadowProxies, plantShadow } from './plantShadow';
 
 const KINDS = ['mese', 'ihlamur', 'karaagac', 'ladin'] as const;
 type Kind = (typeof KINDS)[number];
@@ -19,7 +20,8 @@ type Kind = (typeof KINDS)[number];
 const FULL_R = [0, 60, 90];
 const LOD_R = [0, 160, 240];
 const TREE_R = [0, 300, 400];
-const CAP = 8192;
+/** Katman başına örnek sınırı: tam model az, sade kopya çok (Çok uzak ayarında binlerce ağaç). */
+const TIER_CAP = [1024, 4096, 16384];
 /** scenery.ts'in yapraklı ağaç renklerinin ortalaması: örnek rengi buna bölünür (ton farkı kalır, model rengi korunur). */
 const REF = new THREE.Color(0x5e8c44);
 const REF_C = new THREE.Color(0x3f6a46);
@@ -73,6 +75,9 @@ export class LeafTrees {
   private readonly at = new THREE.Vector3(Infinity, 0, 0);
   private dirty = true;
   private lastMul = 0;
+  private lastShadowR = 0;
+  /** Gölge vekilleri (plantShadow.ts). */
+  private readonly shadow = new ShadowProxies();
   private readonly mat = ((): THREE.MeshLambertMaterial => {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     m.onBeforeCompile = (shader) => {
@@ -85,6 +90,7 @@ export class LeafTrees {
 
   constructor() {
     this.group.name = 'leafTrees';
+    this.group.add(this.shadow.group);
   }
 
   /** Modeller yüklendi ve kalite izin veriyor mu (scenery.ts yakın yapraklı ağaçları buraya verir). */
@@ -126,12 +132,13 @@ export class LeafTrees {
           if (!f || !l || !fa) continue;
           f.computeBoundingBox();
           this.heights.set(k, Math.max(0.05, f.boundingBox!.max.y));
-          for (const [map, geo] of [[this.full, f], [this.lod, l], [this.far, fa]] as const) {
-            const m = new THREE.InstancedMesh(geo, this.mat, CAP);
+          this.shadow.add(k, fa);
+          for (const [ti, [map, geo]] of ([[this.full, f], [this.lod, l], [this.far, fa]] as const).entries()) {
+            const m = new THREE.InstancedMesh(geo, this.mat, TIER_CAP[ti]);
             m.count = 0;
             m.frustumCulled = false;
             m.castShadow = false;
-            m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+            m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TIER_CAP[ti] * 3), 3);
             map.set(k, m);
             this.group.add(m);
           }
@@ -166,30 +173,44 @@ export class LeafTrees {
       this.lastMul = mul;
       this.dirty = true;
     }
+    const sr = plantShadow.radius;
+    if (Math.abs(sr - this.lastShadowR) > Math.max(20, this.lastShadowR * 0.1)) {
+      this.lastShadowR = sr;
+      this.dirty = true;
+    }
     if (!this.dirty && Math.hypot(cam.x - this.at.x, cam.z - this.at.z, cam.y - this.at.y) < 8) return;
     this.dirty = false;
     this.at.copy(cam);
     const counts = new Map<THREE.InstancedMesh, number>();
-    const fullR = FULL_R[this.level] * Math.sqrt(mul);
+    this.shadow.begin();
+    // Tam model en çok ~1,6 kat uzağa (Çok uzak ayarında yüzlerce 20 bin üçgenlik ağaç olmasın)
+    const fullR = FULL_R[this.level] * Math.sqrt(Math.min(mul, 2.5));
     const lodR = LOD_R[this.level] * Math.sqrt(mul);
     for (const t of this.trees) {
       const d = Math.hypot(t.x - cam.x, t.y - cam.y, t.z - cam.z);
       const mesh = (d < fullR ? this.full : d < lodR ? this.lod : this.far).get(t.kind);
       if (!mesh) continue;
       const c = counts.get(mesh) ?? 0;
-      if (c >= CAP) continue;
+      if (c >= mesh.instanceMatrix.count) continue;
       _p.set(t.x, t.y, t.z);
       _q.setFromAxisAngle(UP, t.yaw);
       _s.setScalar(t.scale);
       mesh.setMatrixAt(c, _m.compose(_p, _q, _s));
       mesh.setColorAt(c, t.color);
       counts.set(mesh, c + 1);
+      if (d < this.lastShadowR) this.shadow.put(t.kind, _m);
     }
     for (const m of [...this.full.values(), ...this.lod.values(), ...this.far.values()]) {
       m.count = counts.get(m) ?? 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+    this.shadow.end();
+  }
+
+  /** Gölge vekilleri yalnız gölge haritası yeniden çizilecek karede görünür (gameRenderer.ts). */
+  setShadowDraw(on: boolean): void {
+    this.shadow.group.visible = on && this.lastShadowR > 0;
   }
 
   dispose(): void {
@@ -198,5 +219,6 @@ export class LeafTrees {
       m.dispose();
     }
     this.mat.dispose();
+    this.shadow.dispose();
   }
 }

@@ -63,7 +63,24 @@ export function clearingsVersion(): number {
 }
 
 /** Bu nokta bir yapı tabanında mı (ağaç/kaya konmaz). */
+/**
+ * Video kayıt kipi: hava üssünün bitki açıklığı daire yerine pist dikdörtgeni (u: pist boyunca, v: sağa; oyunda null). 1,5 km'lik
+ * daire üssün yanındaki kamerayı bitkisiz bırakıyordu.
+ */
+export const clearHook = {
+  rect: null as null | { cx: number; cz: number; dx: number; dz: number; u0: number; u1: number; v0: number; v1: number },
+  airbaseR: 1500,
+};
+
 export function cleared(x: number, z: number, pad = 0): boolean {
+  const q = clearHook.rect;
+  if (q) {
+    const rx = x - q.cx;
+    const rz = z - q.cz;
+    const u = rx * q.dx + rz * q.dz;
+    const v = -rx * q.dz + rz * q.dx;
+    if (u > q.u0 - pad && u < q.u1 + pad && v > q.v0 - pad && v < q.v1 + pad) return true;
+  }
   for (const c of dynamicClear) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true;
   for (const c of STATIC_CLEAR) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true;
   for (const c of decorClear) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true;

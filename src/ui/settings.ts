@@ -132,10 +132,14 @@ const KEY = 'warsim.settings.v2';
 
 /** Ayrıntılı bitkilerin (Kanyonlar, Orta ve Yüksek) görünmeye başladığı uzaklık: yarıçap çarpanı (2026-12-01). */
 export type FloraDist = 'near' | 'far' | 'vfar';
-export const FLORA_DIST: Record<FloraDist, { mul: number; name: string }> = {
-  near: { mul: 1, name: L('Yakın', 'Near') },
-  far: { mul: 2, name: L('Uzak', 'Far') },
-  vfar: { mul: 3.5, name: L('Çok uzak', 'Very far') },
+/**
+ * mul: bitki halkalarının çarpanı; shadow: gölgenin görüneceği uzaklık çarpanı (shadows.ts reach; bitki gölgesi de buna uyar).
+ * 2026-12-02 (kullanıcı): seviyeler arası açıldı (eskiden 1 / 2 / 3,5), Çok uzak gerçekten uzak (6×), ayar gölgeyi de belirler.
+ */
+export const FLORA_DIST: Record<FloraDist, { mul: number; shadow: number; name: string }> = {
+  near: { mul: 0.6, shadow: 0.65, name: L('Yakın', 'Near') },
+  far: { mul: 1.8, shadow: 1, name: L('Uzak', 'Far') },
+  vfar: { mul: 6, shadow: 1.8, name: L('Çok uzak', 'Very far') },
 };
 
 function defaults(): Settings {

@@ -268,6 +268,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Bitkiler (2026-12-01, `render/desertFlora.ts`, Blender `tools/blender/bitki.py` → `public/bitki/bitki.glb`): Orta/Yüksek'te
       Sonora türleri (saguaro, palo verde, kreozot, brittlebush, cholla…) ve platoda ardıç-pinyon-adaçayı (`sonoranShare`), öbekler
       `floraPatch`; tam / seyrek / sade kopya, uzaklık Ayarlar → "Bitki uzaklığı" (`FLORA_DIST`). Sütunlar 206 (eski kayıtlarda da).
+      Doluluk (2026-12-02, kullanıcı: "Anakara dolu, Kanyonlar boş"): halkalar `rings` ile (yakında ince hücre, ötesinde 2× hücre ve 4×
+      olasılık), uzun bitki katmanı platoda da ardıç/pinyon (ardıç ormanının dışında), çölde 4 ek çalı geçişi (`scenery.ts`, yalnız sık
+      katman), uzak çalılar zemin dokusunda düzensiz benekler (`desertRock.ts` `dDesert`, kameradan 110–220 m'den sonra; üçgen yok).
+      Sonora düzlüğünde küçük bitki ~1,8 kat sık, görünen çalılar ağırlıkta; nehir kıyısında (suyun 6–18 m üstü) kavak şeridi (`scenery.ts`
+      `riparian`, yapraklı ağaç). Küçük bitki boyunun 140 katından (öbek otu 60, yucca/dikenli armut 100: sade kopyaları iyi seyrelmiyor) uzakta çizilmez (`CUT`).
+      `FLORA_DIST` 0,6 / 1,8 / 6 (`shadow`: gölgenin açıldığı kamera uzaklığı çarpanı 0,65 / 1 / 1,8, `shadows.ts` `reach`).
+      Bitki gölgesi (`plantShadow.ts`, yalnız Yüksek + Güneş gölgesi): sade kopyadan vekil (renk ve derinlik yazmaz, yalnız gölge haritasının
+      yenilendiği karede görünür); yapraklı ağaçlar da. Yakın halka bitki uzaklığıyla büyür (`scenery.ts` `ringRadius`). Ölçüm (4×, telefon benzetimi; `dokum.cjs` tür başına üçgen): en ağır yer Orta 2,4 M, Yüksek 3,3 M, kare ≤ 10 ms.
     - Nehir: taban nehre ~1,5 km'lik eğimle iner (`mapKanyon.ts`); su derinliği işaretli (`terrain.ts` `water = -h`: kıyı üçgenin
       içinden geçer, merdiven yok). Çölde su altı köşeler de çöl rengi (genel kıyı rengi kıyıya mavi şerit sızdırıyordu); nehrin rengi
       gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay 0,35 m (bütün haritalar).

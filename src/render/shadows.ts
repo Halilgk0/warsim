@@ -15,6 +15,11 @@ import * as THREE from 'three';
  */
 export class ShadowRig {
   private on = false;
+  /**
+   * Gölgenin görüneceği uzaklık çarpanı (Ayarlar → Bitki uzaklığı: Yakın 0,65, Uzak 1, Çok uzak 1,8; 2026-12-02). Gölgenin açıldığı
+   * kamera uzaklığı ve en geniş gölge alanı bununla büyür.
+   */
+  reach = 1;
   /** Gölge şu an çiziliyor (açık ve kamera yeterince yakın). */
   private active = false;
   private readonly center = new THREE.Vector3();
@@ -55,6 +60,11 @@ export class ShadowRig {
     return this.on;
   }
 
+  /** Gölge şu an çiziliyor mu (bitki gölgesi vekilleri buna bakar). */
+  get drawing(): boolean {
+    return this.active;
+  }
+
   /**
    * Her kare (atmosfer güncellendikten sonra): ışığı gölge alanının ortasına taşır (yön aynı kalır), gerekirse gölge
    * haritasını yeniden çizdirir. roots: gölge düşüren ve alan nesnelerin kökleri (bayrakları yeniden çizimde konur).
@@ -64,7 +74,7 @@ export class ShadowRig {
     // Görünür taraf: hedeften kameranın bakış yönünde biraz ileri
     this.fwd.subVectors(target, camera.position).setY(0);
     if (this.fwd.lengthSq() > 1e-6) this.fwd.normalize();
-    const half = Math.min(1700, Math.max(110, distance * 1.0));
+    const half = Math.min(1700 * Math.max(1, this.reach * 0.9), Math.max(110, distance * 1.0));
     this.center.copy(target).addScaledVector(this.fwd, half * 0.35);
     // Işık uzayında kaydırmayı doku hücresine oturt: yeniden çizimde gölge kenarları kıpırdamasın
     const texel = (2 * half) / ShadowRig.MAP;
@@ -78,14 +88,14 @@ export class ShadowRig {
     this.sun.target.position.copy(this.center);
     this.sun.target.updateMatrixWorld();
     // Uzakta kapalı (eşikte titremesin diye açılış ve kapanış uzaklığı ayrı); kapanmadan önce söner
-    const want = this.on && distance < (this.active ? NEAR_OFF : NEAR_ON);
+    const want = this.on && distance < (this.active ? NEAR_OFF : NEAR_ON) * this.reach;
     if (want !== this.active) {
       this.active = want;
       this.sun.castShadow = want;
       this.drawnHalf = 0;
     }
     if (!want) return;
-    s.intensity = 0.82 * (1 - smooth(1700, NEAR_OFF, distance));
+    s.intensity = 0.82 * (1 - smooth(1700 * this.reach, NEAR_OFF * this.reach, distance));
     this.age += dt;
     const moved = Math.hypot(this.center.x - this.drawnAt.x, this.center.z - this.drawnAt.z) > half * 0.04;
     const zoomed = Math.abs(half - this.drawnHalf) > this.drawnHalf * 0.06;

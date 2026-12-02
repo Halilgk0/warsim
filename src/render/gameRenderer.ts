@@ -23,7 +23,7 @@ import { Scenery } from './scenery';
 import { DecorLayer } from './decor';
 import { FarmLayer } from './farms';
 import { bombGeometry } from './munitions';
-import { computeLandcover, setClearings } from './landcover';
+import { clearHook, computeLandcover, setClearings } from './landcover';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
 import { Atmosphere, FIXED_HOUR, WIND, dayHour } from './atmosphere';
@@ -32,7 +32,8 @@ import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
 import { archU } from './arch';
 import { updateLamps } from './lamps';
-import { onSettingsChange, quality, settings } from '../ui/settings';
+import { FLORA_DIST, onSettingsChange, quality, settings } from '../ui/settings';
+import { plantShadow } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
 
@@ -537,7 +538,13 @@ export class GameRenderer {
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (!draw) return;
+    const reach = FLORA_DIST[settings.graphics.floraDist]?.shadow ?? 1;
+    this.shadows.reach = reach;
     this.shadows.update(this.rig.target, this.camera, this.rig.distance, this.atmosphere.lightDir, realDt, [this.structGroup, this.farms.group, this.decor.group]);
+    // Bitki gölgesi (plantShadow.ts): gölge alanını kaplayacak kadar (kamera uzaklığıyla büyür), en çok ayarın izin verdiği kadar;
+    // vekiller yalnız gölge haritasının yeniden çizildiği karede görünür
+    plantShadow.radius = this.shadows.drawing ? Math.min(this.rig.distance * 2.3 + 300, 2000 * reach) : 0;
+    this.scenery.setShadowDraw(this.renderer.shadowMap.needsUpdate && this.shadows.drawing);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -558,7 +565,7 @@ export class GameRenderer {
     if (key === this.clearKey) return;
     this.clearKey = key;
     const list = w.structures.filter((s) => !s.destroyed).map((s) => ({
-      x: s.pos.x, z: s.pos.z, r: s.kind === 'airbase' ? 1500 : Math.hypot(s.def.halfW, s.def.halfL) + 25,
+      x: s.pos.x, z: s.pos.z, r: s.kind === 'airbase' ? clearHook.airbaseR : Math.hypot(s.def.halfW, s.def.halfL) + 25,
     }));
     // Yollar: şerit boyunca küçük daireler (yolda ağaç kalmasın)
     for (const r of w.roads) {

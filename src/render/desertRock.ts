@@ -112,9 +112,35 @@ export const DESERT_GLSL = /* glsl */ `
     vec3 rock = dRock( wp, lp, lfw );
     rock *= 1.0 - dVarnish( wp, lp, lfw ) * smoothstep( 0.35, 0.7, slope );
     vec3 g = dGround( base, lp, lfw );
+    // Uzak çalılar zemin dokusunda (2026-12-02, kullanıcı: "Anakara dolu, Kanyonlar boş"): 1–2 m'lik bitki 200 m'den sonra
+    // nokta bile olmuyordu. 4 m'lik hücrelerde öbek öbek koyu zeytin benekler; yakında (≈150 m) gerçek bitkiler kalır, piksel
+    // hücreden büyüyünce ortalama örtü tonu (kıpırtı yok). Üçgen maliyeti yok
+    float vegOn = smoothstep( 110.0, 220.0, distance( wp, cameraPosition ) );
+    if ( vegOn > 0.0 ) {
+      vec2 gp = lp * 0.25;
+      vec2 cell = floor( gp );
+      vec2 f = gp - cell;
+      float dens = 0.15 + 0.6 * smoothstep( 0.3, 0.78, tNoise( lp + 31.0, 12.0 ) * 0.65 + tNoise( lp + 7.0, 47.0 ) * 0.35 );
+      vec2 cc = 0.25 + 0.5 * vec2( tHash( cell + 3.1 ), tHash( cell + 7.7 ) );
+      float rr = 0.2 + 0.2 * tHash( cell + 1.3 );
+      float aa = max( lfw * 0.25, 1e-3 );
+      // Düzensiz öbek: iki iç içe leke, eksenleri hücreye göre basık (yuvarlak puantiye gibi durmasın)
+      vec2 sq = vec2( 1.0, 0.7 + 0.6 * tHash( cell + 9.1 ) );
+      vec2 c2 = cc + ( vec2( tHash( cell + 4.2 ), tHash( cell + 8.4 ) ) - 0.5 ) * rr * 1.4;
+      float d1 = length( ( f - cc ) * sq ) / rr;
+      float d2 = length( ( f - c2 ) * sq.yx ) / ( rr * 0.7 );
+      float blob = 1.0 - smoothstep( 1.0 - aa / rr, 1.0 + aa / rr, min( d1, d2 ) );
+      float dotv = step( tHash( cell ), dens ) * blob;
+      // Piksel hücrenin ~dörtte birini geçince ortalama örtü tonu (orta mesafede tek tek benek seçilmesin)
+      float veg = mix( dotv, dens * 0.2, smoothstep( 0.06, 0.25, aa ) ) * vegOn;
+      vec3 shrub = mix( vec3( 0.15, 0.16, 0.08 ), vec3( 0.25, 0.26, 0.14 ), tHash( cell + 5.5 ) );
+      g = mix( g, shrub, veg * 0.9 );
+    }
     // Moloz: kayanın açık tonuyla toprak arası, çakıl benekli
     vec3 talus = mix( g, rock * 1.18, 0.55 ) * ( 0.9 + 0.2 * tNoise( lp, 2600.0 ) );
     vec3 c = mix( g, talus, talusK );
-    return mix( c, rock, rockK );
+    // Hafif doygunluk azaltma: tek düze doygun turuncu "plastik" görünüyordu (2026-12-02, kullanıcı: az değiştir)
+    vec3 o = mix( c, rock, rockK );
+    return mix( vec3( dot( o, vec3( 0.299, 0.587, 0.114 ) ) ), o, 0.86 );
   }
 `;

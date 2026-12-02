@@ -110,7 +110,7 @@ function graphics(): string {
     head(L('Sahne', 'Scene')),
     mapRow('scenery'),
     seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name })), L('Bitki uzaklığı', 'Plant distance'),
-      q.models ? L('Ayrıntılı ağaç, çalı ve kaktüslerin ne kadar uzaktan görüneceği. Uzak arttıkça telefon zorlanır.', 'How far away detailed trees, shrubs and cacti appear. Further costs more on phones.')
+      q.models ? L('Ayrıntılı ağaç, çalı ve kaktüslerin ve gölgelerin ne kadar uzaktan görüneceği. Çok uzak güçlü bilgisayarlar için.', 'How far away detailed trees, shrubs, cacti and shadows appear. Very far is for strong computers.')
         : L('Düşük kalitede yok', 'Not on Low quality'), 'flora'),
     mapRow('effects'),
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,

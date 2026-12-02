@@ -271,6 +271,8 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 export class Atmosphere {
+  /** Gök ışığı çarpanı (video kayıt kipi: karşı ışıkta gölgede kalan yüzler aydınlansın; oyunda hep 1). */
+  fill = 1;
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
   readonly fog: THREE.Fog;
@@ -346,7 +348,7 @@ export class Atmosphere {
     (this.scene.background as THREE.Color).copy(shared.atmoHorizon.value);
     mix(this.hemi.color, a.hs, b.hs);
     mix(this.hemi.groundColor, a.hg, b.hg);
-    this.hemi.intensity = a.hi + (b.hi - a.hi) * t;
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill;
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);
     if (this.moonDir.lengthSq() < 1e-6) this.moonDir.set(0, 0, 1);

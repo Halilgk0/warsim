@@ -34,6 +34,58 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'agaclar-kanyon',
+    date: '2026-12-02',
+    title: 'Yeni ağaçlar ve Kanyonlar’da büyük adım',
+    summary: 'Bütün haritalarda ağaçlar yeniden yapıldı: dallı, yapraklı meşe, ıhlamur, karaağaç ve ladin. Kanyonlar’a saguaro, palo verde ve çöl çalıları geldi; kaya sütunları neredeyse iki katına çıktı, nehir ve yamaçlar yenilendi.',
+    cover: img('agac-kanyon-kapak.webp'),
+    images: [
+      { src: img('agac-orman.webp'), caption: 'Anakara’da yamaç ormanı: yapraklı ağaçlar, ladinler ve gölgeleri.' },
+      { src: img('agac-orman-yakin.webp'), caption: 'Yakından: gövde, kollar ve dal uçlarında yaprak öbekleri.' },
+      { src: img('kanyon-saguaro.webp'), caption: 'Kanyonlar’da Sonora düzlüğü: saguaro, kreozot, brittlebush ve palo verde, gölgeleriyle.' },
+      { src: img('kanyon-nehir-yeni.webp'), caption: 'Kanyonun dibindeki nehir: yumuşak kıyılar, yeşilimsi mavi su, kıyı boyunca ağaçlar.' },
+    ],
+    sections: [
+      {
+        heading: 'Yeni ağaçlar (bütün haritalar)',
+        text: [
+          'Eski ağaçlar birkaç basit şeklin birleşimiydi. Yenileri gerçek ağaçlar gibi kuruldu: gövde kökte genişler, kollara ve dallara ayrılır, yapraklar dal uçlarında öbek öbek durur ve aralarından dallar görünür.',
+        ],
+        bullets: [
+          'Dört tür: geniş yayılan meşe, tek gövdeli ıhlamur, kubbe biçimli karaağaç ve kat kat sarkık dallı ladin.',
+          'Orta ve Yüksek kalitede. Düşük kalitede ağaçlar eskisi gibi kalır, telefonun hızı değişmez.',
+          'Ağaçlar, kaktüsler ve çalılar artık güneş gölgesi düşürüyor (Yüksek kalite, Güneş gölgesi açıkken).',
+          'Ayarlar → Grafik → Bitki uzaklığı: ayrıntılı ağaç ve bitkilerin ne kadar uzaktan görüneceğini seçersin (Yakın, Uzak, Çok uzak). Seviyeler arasındaki fark büyüdü ve ayar gölgelerin ne kadar uzaktan görüneceğini de belirliyor: zayıf telefonda Yakın, güçlü bilgisayarda Çok uzak.',
+        ],
+      },
+      {
+        heading: 'Kanyonlar',
+        bullets: [
+          'Sonora çölü bitkileri: dev saguaro kaktüsleri, yeşil kabuklu palo verde ağaçları, kreozot, sarı çiçekli brittlebush, oyuncak ayı cholla, dikenli armut ve yucca. Yüksek platolarda ardıç, pinyon çamı ve adaçayı.',
+          'Bitkiler öbek öbek ve artık çok daha sık: Sonora düzlüklerinde saguaro ormanları, platolarda ve havzalarda ardıç ve pinyon ağaçlıkları. Uzaktan bakınca da çalılıklar görünüyor.',
+          'Kaya sütunları 117’den 206’ya çıktı.',
+          'Nehir yeniden yapıldı: kıyılar yumuşak, su yeşilimsi mavi, kıyı boyunca ağaç şeridi. Diş diş çıkıntılar ve mavimsi şerit gitti.',
+          'Kanyon yamaçlarındaki kaya katmanları birbirine daha yumuşak geçiyor.',
+          'Haritaya girerken çıkan "yapım aşamasında" uyarısı kaldırıldı.',
+        ],
+      },
+      {
+        heading: 'Erken erişim ve destekçi seviyeleri',
+        text: [
+          'Kanyonlar hâlâ erken erişimde: harekât şimdilik 3. seviye destekçilere açık, harita tamamlanınca herkese açılacak. Ana menüde herkes haritayı seçip arka planda inceleyebilir.',
+          'Erken erişim yalnız Kanyonlar için değil. Bundan sonraki yeni haritalar ve özellikler de önce erken erişime gelecek; destekçi seviyelerine ileride yeni ayrıcalıklar eklemeye devam edeceğiz.',
+        ],
+        bullets: [
+          '1. seviye (3 $): bronz rozet, geri bildirimden +%50 katkı puanı, tanıtım aralarını hemen kapatma.',
+          '2. seviye (7 $): gümüş rozet, +1 kayıt yeri, +%100 katkı puanı, tanıtım arası 45 dakikada bir.',
+          '3. seviye (10 $): altın rozet, +2 kayıt yeri, +%150 katkı puanı, tanıtım arası yok ve erken erişim: Kanyonlar’ı ve gelecek yenilikleri herkesten önce oynarsın.',
+          'Tek seferlik ödeme, abonelik değil. Seviyeler birikir: üst seviyeye geçerken yalnız aradaki fark ödenir.',
+          'Ana menüdeki Destekçi paketi düğmesinden ya da Profil’den.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'ucak-satisi',
     date: '2026-11-27',
     title: 'Uçaklarını satabilirsin',

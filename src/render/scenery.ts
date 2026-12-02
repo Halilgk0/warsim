@@ -334,6 +334,12 @@ export class Scenery {
     this.rebuild();
   }
 
+  /** Bitki gölgesi vekilleri bu karede gölge haritasına girsin mi (plantShadow.ts). */
+  setShadowDraw(on: boolean): void {
+    this.flora.setShadowDraw(on);
+    this.leaf.setShadowDraw(on);
+  }
+
   /** Gün döngüsü: gök ışığı (şimdilik yalnız saklanır; ışıksız harita çizgisi kalmadı). */
   setLight(k: number): void {
     this.light = k;
@@ -369,6 +375,18 @@ export class Scenery {
    * kayınca ya da parçalar değişince). Basit taç gölgelendiricisi aynı merkez ve yarıçapla bunları atar: her ağaç
    * bir kez çizilir.
    */
+  /**
+   * Yakın halka (m): kaliteye bağlı yakın ağaç uzaklığı, bitki katmanları daha uzağa çiziyorsa onların uzaklığı (2026-12-02: Çok uzak
+   * ayarında yapraklı ağaçlar 1,3 km'lik kalite sınırında kesiliyordu). Basit taç gölgelendiricisi bu halkanın içini atar.
+   */
+  private ringRadius(): number {
+    const flora = this.desert && this.flora.active ? this.flora.treeRadius + NEAR_MOVE : 0;
+    const leaf = this.leaf.active ? this.leaf.treeRadius + NEAR_MOVE : 0;
+    return Math.max(this.q.near, flora, leaf);
+  }
+
+  private ringWas = 0;
+
   private gatherNear(cam: THREE.Vector3, show: boolean): void {
     if (!show) {
       for (const m of this.near) m.count = 0;
@@ -381,7 +399,10 @@ export class Scenery {
     this.nearDirty = false;
     this.nearCenter.copy(cam);
     this.treeU.treeNear.value.copy(cam);
-    const R2 = this.q.near * this.q.near;
+    const ring = this.ringRadius();
+    this.ringWas = ring;
+    this.treeU.treeParams.value.x = ring;
+    const R2 = ring * ring;
     const counts = [0, 0];
     const flora = this.desert && this.flora.active;
     const FR2 = flora ? (this.flora.treeRadius + NEAR_MOVE) ** 2 : -1;
@@ -395,9 +416,9 @@ export class Scenery {
         if (!ch.group || !ch.group.visible) continue;
         const x0 = -HALF + ci * CHUNK;
         const z0 = -HALF + cj * CHUNK;
-        if (rectDist(cam.x, cam.z, x0, z0, CHUNK) > this.q.near) continue;
+        if (rectDist(cam.x, cam.z, x0, z0, CHUNK) > ring) continue;
         for (const t of ch.trees) {
-          if (rectDist(cam.x, cam.z, t.x0, t.z0, t.size) > this.q.near) continue;
+          if (rectDist(cam.x, cam.z, t.x0, t.z0, t.size) > ring) continue;
           const s = t.species;
           const dst = this.near[s];
           const md = dst.instanceMatrix.array as Float32Array;
@@ -577,6 +598,7 @@ export class Scenery {
       this.floraWas = this.flora.active;
       this.nearDirty = true;
     }
+    if (Math.abs(this.ringRadius() - this.ringWas) > 1) this.nearDirty = true;
     if (this.leaf.active !== this.leafWas) {
       this.leafWas = this.leaf.active;
       this.nearDirty = true;
@@ -609,9 +631,13 @@ export class Scenery {
     // 4 geçiş: her geçiş 84 m ızgara, kaydırmalı → ilk geçiş tek başına düzgün seyrek bir orman
     const step = 84;
     const far = { b: 0, c: 0 };
-    for (let pass = 0; pass < 4; pass++) {
-      const ox = (pass & 1) * step * 0.5;
-      const oz = (pass >> 1) * step * 0.5;
+    // Çölde 4 ek geçiş yalnız çalı (2026-12-02, kullanıcı: "Kanyonlar boş"): çalı 1,5–3 m, ormanın ızgarasıyla seyrek kalıyordu.
+    // Ek geçişler sık katmanda (ince taç yarıçapı ötesinde çizilmez): uzak görünüşün yükü artmaz
+    const passes = this.desert ? 8 : 4;
+    for (let pass = 0; pass < passes; pass++) {
+      const q = pass >= 4 ? 0.25 : 0;
+      const ox = ((pass & 1) * 0.5 + q) * step;
+      const oz = (((pass >> 1) & 1) * 0.5 + q) * step;
       for (let z = z0 + oz; z < z0 + CHUNK; z += step) {
         for (let x = x0 + ox; x < x0 + CHUNK; x += step) {
           const px = x + (rng() - 0.5) * step * 0.5;
@@ -625,19 +651,29 @@ export class Scenery {
           if (forest > 0.06) p = Math.min(1, forest * 1.15);
           else if (sampleGrid(fieldGrid, px, pz) > 0.3) p = 0.005 + smoothstep(-0.35, 0.45, fbmGrove(px / 900, pz / 900)) * 0.04;
           else p = this.desert ? 0.004 : 0.012;
+          // Çöl nehri kıyısı (suyun 6–18 m üstündeki alçak taban): kavak şeridi (2026-12-02, kullanıcı: nehir boyunda yalnız iki ağaç
+          // vardı; kıyı ağaçları orman ızgarasının denk geldiği yerdeydi). Yapraklı ağaç olarak çizilir (yakında leafTrees.ts)
+          // Kıyı bandı 5–26 m, bütün geçişlerde sık (2026-12-02, kullanıcı: "nehir boyunda daha çok ağaç")
+          const riparian = this.desert && (() => {
+            const hh = terrainHeight(px, pz);
+            return hh >= 5 && hh < 26 && sampleGrid(slopeGrid, px, pz) < 0.35;
+          })();
+          if (riparian) p = Math.max(p, 0.85);
           // Çöl: havzada sık, platoda öbek öbek çalılar (ardıçların arasında da)
           let sage = false;
-          if (this.desert) {
+          if (this.desert && !riparian) {
             const basin = monumentShare(px, pz, MAP_SCALE) > 0.5;
             // Öbek öbek (floraPatch, yumuşak geçiş): sık öbekte havzada ~0,4, platoda ~0,25; arada seyrek
             const patch = floraPatch(px, pz);
-            const bush = (basin ? 0.12 : 0.035 + 0.06 * smoothstep(-0.2, 0.45, fbmGrove(px / 700, pz / 700))) * (0.7 + 2.0 * patch);
+            // 2026-12-02: ~1,6 kat sık (kullanıcı: "Kanyonlar boş görünüyor"); uzakta 20 üçgenlik basit taç, ucuz
+            const bush = (basin ? 0.19 : 0.06 + 0.095 * smoothstep(-0.2, 0.45, fbmGrove(px / 700, pz / 700))) * (0.7 + 2.2 * patch);
             if (forest <= 0.06 || basin) {
               if (r < bush) sage = true;
               else if (basin || r > bush + p) continue;
             } else if (r > p && r < p + bush * 0.5) sage = true;
             else if (r > p) continue;
           } else if (r > p) continue;
+          if (pass >= 4 && !sage && !riparian) continue;
           const h = terrainHeight(px, pz);
           if (h < 6 || cleared(px, pz, 60) || this.keptOut(px, pz) || sampleGrid(urbanGrid, px, pz) > 0.05) continue;
           // Açık arazinin ağaçları ağaç sınırının (≈1,7 km) üstüne ve uçurumlara çıkmaz
