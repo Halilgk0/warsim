@@ -32,7 +32,7 @@ const privacyTr: LegalText = {
   <li><b>E-postanı doğrularken:</b> doğrulama kodunun özeti (kod 10 dakika geçerlidir) ve gönderim sınırları için e-posta adresinin ve IP adresinin özetleri. Bunlar kısa süre sonra silinir.</li>
   <li><b>Hesabınla oynarsan:</b> buluta yüklenen oyun kayıtların, skorların (düşürme, zafer, kazanç gibi), harekât istatistiklerin, oynama süren, öğretici ve skor tablosu tercihlerin ve okuduğun haberler.</li>
   <li><b>Geri bildirim gönderirsen:</b> mesajın ve türü (hata raporu ya da öneri), hesabının adı, e-posta adresin ve dil seçimin. Hata raporunda "Teknik bilgileri ekle" kutusunu işaretli bırakırsan oyunun teknik durumu da eklenir: kare hızı, ekran kartının adı, tarayıcının ve işletim sisteminin adı ve sürümü, ekran boyu, işlemci çekirdeği sayısı, grafik ayarları, oyunun süresi ve dünyadaki uçak, yapı ve yol sayıları. Geri bildirim için e-postalı hesap gerekir. Bunlar ${OWNER.email} kutusuna e-posta olarak gelir ve orada saklanır. İncelenmesini istersen mesajın, türü ve inceleme sonucu (durumu ve kazandığın katkı puanı) hesabınla birlikte veritabanında da saklanır ve sonuç sana e-postayla bildirilir. Katkı puanından gelen rütbe rozetin Profil’inde ve skor tablosunda adının yanında görünür.</li>
-  <li><b>Destekçi paketi alırsan:</b> hesabında destekçi seviyen (rozetin), toplam ödeme tutarın (iadeler düşülmüş) ve ödeme sayın; her ödeme için Polar’ın bize bildirdiği sipariş numarası, tutar (vergi öncesi), iade edilen tutar, para birimi, sipariş durumu, ödeme tarihi ve o andaki toplam oynama süren (iade kuralı için). Kart bilgilerin, fatura adın ve adresin, ödemede yazdığın e-posta adresi doğrudan Polar’a girilir; bize gelmez.</li>
+  <li><b>Destekçi paketi alırsan:</b> hesabında destekçi seviyen (rozetin), aboneliğin (Polar’daki abonelik ve müşteri numarası, seviyesi, durumu, başlangıcı, dönem sonu, iptal edilip edilmediği, bittiği an), tek seferlik eski paketin toplam ödeme tutarı (iadeler düşülmüş) ve ödeme sayın; her ödeme için Polar’ın bize bildirdiği sipariş numarası, tutar (vergi öncesi), iade edilen tutar, para birimi, sipariş durumu, ödeme tarihi ve o andaki toplam oynama süren (iade kuralı için). Kart bilgilerin, fatura adın ve adresin, ödemede yazdığın e-posta adresi doğrudan Polar’a girilir; bize gelmez.</li>
   <li><b>Siteye giren herkes için:</b> sayfanın sunulabilmesi için IP adresin ve tarayıcı bilgilerin barındırma ve yazı tipi hizmetlerince (aşağıda) işlenir.</li>
 </ul>
 <p>Reklam ya da izleme çerezi ve analitik aracı kullanmıyoruz.</p>
@@ -45,7 +45,7 @@ const privacyTr: LegalText = {
   <li>Hesabın sahibini doğrulamak; şifreni ve kurtarma kodunu kaybettiğinde yardımcı olmak.</li>
   <li>Hesabınla ilgili önemli konularda (güvenlik, hizmet değişikliği) sana ulaşmak.</li>
   <li>Hesap sayısı ve oynama süresi gibi toplu bilgilerle oyunu geliştirmek.</li>
-  <li>Destekçi paketini hesabına teslim etmek (rozet ve fazladan kayıt yeri) ve iade isteklerini değerlendirmek (satın alma anındaki toplam oynama süren kaydedilir: ödemeden sonra 2,5 saat ve üstü oynandıysa iade yapılmaz).</li>
+  <li>Destekçi paketini hesabına teslim etmek (rozet ve fazladan kayıt yeri) ve iade koşullarını denetlemek (her ödeme anındaki toplam oynama süren kaydedilir: aboneliklerde ödemeden sonra 2 saat, eski tek seferlik pakette 2,5 saat ve üstü oynandıysa iade yapılmaz).</li>
 </ul>
 
 <h2>E-posta adresin</h2>
@@ -67,7 +67,7 @@ const privacyTr: LegalText = {
 <p>Oturumun, ayarların, dil seçimin ve kayıtlarının bir kopyası tarayıcında (localStorage ve IndexedDB) durur. Bunlar oyunun çalışması için gereklidir ve tarayıcı verilerini temizlediğinde silinir. Destekçi rozetin ve kayıt yeri sayın da hesabının bu kopyasında durur. Tanıtım aralarının ne zaman gösterileceğini belirleyen sayaç (oynama süresi ve son tanıtım arasından beri geçen süre) da yalnız tarayıcında tutulur, bize gönderilmez. Tanıtım araları için reklam ağı kullanılmaz ve hiçbir veri paylaşılmaz.</p>
 
 <h2>Ne kadar saklıyoruz</h2>
-<p>Hesap ve oyun verilerin, hesabın açık kaldığı sürece saklanır. Her hesapta 2 oyun kaydı yeri vardır; destekçi paketiyle 3 ya da 4 olur. 25 Kasım 2026’dan önce açılmış hesaplarda üçüncü kayıt silinmez: yüklenebilir ama üstüne yazılamaz, silinince bu yer kalkar. Yeni kayıt, seçilen yerdeki eski kaydın yerini alır. Kayıt sayın tutabileceğin sayıyı aşarsa (yer sayısı azaldığında ya da bir ödeme iade edildiğinde) oyunda uyarı gösterilir; kural değişikliğinin yayınlandığı ya da iadenin yapıldığı günden 7 gün sonra hâlâ fazlaysa en eski kayıtların silinir; bunun için oyuna girmen beklenmez. Destekçi paketi sipariş kayıtların hesabınla birlikte saklanır ve hesabınla birlikte silinir; Polar’ın tuttuğu satış kayıtları Polar’ın kurallarına tabidir. Hesabını Profil’den kendin silebilirsin (şifren sorulur). Şifreni kaybettiysen bize yaz; başvurunu en geç 30 gün içinde sonuçlandırırız. Yasal olarak saklanması gereken veriler bunun dışındadır. Hesabın, kayıtların, skorların ve oturumların veritabanından birlikte silinir. Silinen veriler veritabanı yedeklerinde en çok 30 gün daha kalabilir; bu sürenin sonunda kendiliğinden yok olur. Oturumlar 90 gün sonra kapanır ve silinir. Sunucunun teknik kayıtları en çok 7 gün tutulur; Cloudflare’in kendi ağ kayıtları kendi kurallarına tabidir. İncelenmesini istediğin geri bildirimler ve katkı puanın hesabınla birlikte saklanır ve hesabınla birlikte silinir. Geri bildirimlerin e-posta kopyaları kutumuzda durur, hesabını silmek onları silmez: silinmesini istiyorsan bize hesabının adını belirt.</p>
+<p>Hesap ve oyun verilerin, hesabın açık kaldığı sürece saklanır. Her hesapta 2 oyun kaydı yeri vardır; destekçi paketiyle 3 ya da 4 olur. 25 Kasım 2026’dan önce açılmış hesaplarda üçüncü kayıt, aboneliği biten hesapta fazladan yerlerdeki kayıtlar silinmez: yüklenebilir ama üstüne yazılamaz, silinince bu yer kalkar. Yeni kayıt, seçilen yerdeki eski kaydın yerini alır. Kayıt sayın tutabileceğin sayıyı aşarsa (yer sayısı azaldığında ya da bir ödeme iade edildiğinde) oyunda uyarı gösterilir; kural değişikliğinin yayınlandığı ya da iadenin yapıldığı günden 7 gün sonra hâlâ fazlaysa en eski kayıtların silinir; bunun için oyuna girmen beklenmez. Destekçi paketi sipariş kayıtların hesabınla birlikte saklanır ve hesabınla birlikte silinir; Polar’ın tuttuğu satış kayıtları Polar’ın kurallarına tabidir. Hesabını Profil’den kendin silebilirsin (şifren sorulur). Şifreni kaybettiysen bize yaz; başvurunu en geç 30 gün içinde sonuçlandırırız. Yasal olarak saklanması gereken veriler bunun dışındadır. Hesabın, kayıtların, skorların ve oturumların veritabanından birlikte silinir. Silinen veriler veritabanı yedeklerinde en çok 30 gün daha kalabilir; bu sürenin sonunda kendiliğinden yok olur. Oturumlar 90 gün sonra kapanır ve silinir. Sunucunun teknik kayıtları en çok 7 gün tutulur; Cloudflare’in kendi ağ kayıtları kendi kurallarına tabidir. İncelenmesini istediğin geri bildirimler ve katkı puanın hesabınla birlikte saklanır ve hesabınla birlikte silinir. Geri bildirimlerin e-posta kopyaları kutumuzda durur, hesabını silmek onları silmez: silinmesini istiyorsan bize hesabının adını belirt.</p>
 
 <h2>Güvenlik</h2>
 <p>Bağlantı HTTPS ile şifrelenir; şifre, kurtarma kodu ve oturum belirteçleri yalnız özet olarak saklanır. E-posta adresin sana yazabilmemiz için okunabilir biçimde saklanır. Hiçbir sistem tam güvenli değildir; başka yerde kullandığın bir şifreyi burada kullanma.</p>
@@ -96,7 +96,7 @@ const privacyEn: LegalText = {
   <li><b>While verifying your email:</b> a hash of the verification code (valid for 10 minutes) and, for sending limits, hashes of your email and IP addresses. These are deleted shortly afterwards.</li>
   <li><b>If you play with an account:</b> saves uploaded to the cloud, your scores (such as kills, wins and earnings), campaign statistics, play time, tutorial and leaderboard preferences and the news items you have read.</li>
   <li><b>If you send feedback:</b> your message and its type (bug report or suggestion), your account name, email address and language. If you leave the "Attach technical details" box ticked on a bug report, the game's technical state is attached too: frame rate, graphics card name, browser and operating system name and version, screen size, number of processor cores, graphics settings, game length and the number of aircraft, buildings and roads in the world. Feedback needs an account with an email. These arrive as email in the ${OWNER.email} mailbox and are kept there. If you ask for a review, your message, its type and the outcome of the review (its status and the contribution points you earned) are also kept in the database with your account, and the outcome is sent to you by email. The rank badge from your contribution points appears in your Profile and next to your name on the leaderboard.</li>
-  <li><b>If you buy a supporter pack:</b> on your account, your supporter level (your badge), your total paid (minus refunds) and your number of payments; for each payment, the order number, amount (before tax), refunded amount, currency, order status, payment date and your total play time at that moment (for the refund rule), as reported to us by Polar. Your card details, billing name and address and the email you enter at checkout go straight to Polar; they never reach us.</li>
+  <li><b>If you buy a supporter pack:</b> on your account, your supporter level (your badge), your subscription (its subscription and customer numbers at Polar, level, status, start, end of the current period, whether it is cancelled, when it ended), your total paid for the earlier one-time pack (minus refunds) and your number of payments; for each payment, the order number, amount (before tax), refunded amount, currency, order status, payment date and your total play time at that moment (for the refund rule), as reported to us by Polar. Your card details, billing name and address and the email you enter at checkout go straight to Polar; they never reach us.</li>
   <li><b>For every visitor:</b> to serve the page, your IP address and browser details are processed by the hosting and font services listed below.</li>
 </ul>
 <p>We use no advertising or tracking cookies and no analytics tools.</p>
@@ -109,7 +109,7 @@ const privacyEn: LegalText = {
   <li>To verify who owns an account and help if you lose your password and recovery code.</li>
   <li>To contact you about important account matters (security, service changes).</li>
   <li>To improve the game with aggregate figures such as account numbers and play time.</li>
-  <li>To deliver the supporter pack to your account (badge and extra save slots) and to assess refund requests (your total play time at purchase is recorded: no refund is given if you have played 2.5 hours or more since paying).</li>
+  <li>To deliver the supporter pack to your account (badge and extra save slots) and to check the refund conditions (your total play time at each payment is recorded: no refund is given if you have played 2 hours or more since paying for a subscription, or 2.5 hours or more for the earlier one-time pack).</li>
 </ul>
 
 <h2>Your email address</h2>
@@ -131,7 +131,7 @@ const privacyEn: LegalText = {
 <p>Your session, settings, language and a copy of your saves are kept in your browser (localStorage and IndexedDB). The game needs them to work, and they are deleted when you clear your browser data. Your supporter badge and save slot count are also kept in this copy of your account. The counter that decides when promo breaks are shown (play time and time since the last promo break) is also kept only in your browser and never sent to us. No ad network is used for promo breaks and no data is shared.</p>
 
 <h2>How long we keep it</h2>
-<p>Account and game data are kept for as long as your account exists. Each account has 2 game save slots, or 3 or 4 with the supporter pack; a new save replaces the old one in the slot you choose. Accounts created before 25 November 2026 keep a third save: it can be loaded but not overwritten, and the slot goes away once it is deleted. If you have more saves than you can keep (when the number of slots goes down or a payment is refunded), the game shows a notice; if you still have too many 7 days after the rule change was published or the refund was made, your oldest saves are deleted, whether or not you have logged in. Your supporter pack order records are kept with your account and deleted with it; the sales records kept by Polar follow Polar’s own rules. You can delete your account yourself in your Profile (your password is required). If you have lost your password, write to us and we conclude your request within 30 days at the latest. Data the law requires us to keep is excepted. Your account, saves, scores and sessions are deleted from the database together. Deleted data may remain in database backups for up to 30 more days, after which it disappears automatically. Sessions end and are deleted after 90 days. The server’s technical logs are kept for up to 7 days; Cloudflare’s own network logs follow its own rules. Feedback you asked to have reviewed and your contribution points are kept with your account and deleted with it. Email copies of your feedback stay in our mailbox and deleting your account does not delete them: to have them deleted, tell us your account name.</p>
+<p>Account and game data are kept for as long as your account exists. Each account has 2 game save slots, or 3 or 4 with the supporter pack; a new save replaces the old one in the slot you choose. Accounts created before 25 November 2026 keep a third save, and when a subscription ends the saves in its extra slots are kept: they can be loaded but not overwritten, and the slot goes away once the save is deleted. If you have more saves than you can keep (when the number of slots goes down or a payment is refunded), the game shows a notice; if you still have too many 7 days after the rule change was published or the refund was made, your oldest saves are deleted, whether or not you have logged in. Your supporter pack order records are kept with your account and deleted with it; the sales records kept by Polar follow Polar’s own rules. You can delete your account yourself in your Profile (your password is required). If you have lost your password, write to us and we conclude your request within 30 days at the latest. Data the law requires us to keep is excepted. Your account, saves, scores and sessions are deleted from the database together. Deleted data may remain in database backups for up to 30 more days, after which it disappears automatically. Sessions end and are deleted after 90 days. The server’s technical logs are kept for up to 7 days; Cloudflare’s own network logs follow its own rules. Feedback you asked to have reviewed and your contribution points are kept with your account and deleted with it. Email copies of your feedback stay in our mailbox and deleting your account does not delete them: to have them deleted, tell us your account name.</p>
 
 <h2>Security</h2>
 <p>Connections are encrypted with HTTPS; passwords, recovery codes and session tokens are stored only as hashes. Your email address is stored in readable form so that we can write to you. No system is fully secure, so do not reuse a password from elsewhere.</p>
@@ -354,9 +354,10 @@ const deletionEn: LegalText = {
 `,
 };
 
-// Destekçi paketi koşulları (2026-11-21, avukat onaylı; 2026-11-25'te sabit fiyatlı üç seviye ve erken erişim eklendi): satıcı
-// Polar; ne alındığı, teslim, iade (7 gün ve ödemeden sonra 2,5 saatten az oynama), hesap silinince ne olduğu. Polar'daki ürün
-// açıklaması ve oyundaki paket penceresi buraya bağlanır.
+// Destekçi paketi koşulları (2026-11-21, avukat onaylı; 2026-11-25'te sabit fiyatlı üç seviye ve erken erişim eklendi;
+// 2026-12-02'de aylık abonelik, iptalde iade kuralı, kurucu destekçiler ve özel sandbox modu (yakında); avukat onaylı): satıcı Polar; ne alındığı, abonelik (yenilenme,
+// iptal, seviye değiştirme, bitince ne olduğu), teslim, iade (iptalde: son ödemeden beri 7 gün ve 2 saatten az oynama), hesap silinince ne
+// olduğu. Polar'daki ürün açıklamaları ve oyundaki paket penceresi buraya bağlanır.
 const supportTr: LegalText = {
   title: 'Destekçi Paketi Koşulları',
   desc: 'WarSimBox destekçi paketi: ne alırsın, kim satar, nasıl teslim edilir ve iade.',
@@ -364,33 +365,47 @@ const supportTr: LegalText = {
 <p class="legal-date">Yürürlük tarihi: ${date('tr')}</p>
 
 <h2>Teşekkürler</h2>
-<p>Destekçi paketi WarSimBox’ın gelişmesine katkı olur. Katkın için teşekkür ederiz; aldığın seviyeyle hesabına sana özel bir rozet ve seviyesine göre ayrıcalıklar eklenir.</p>
+<p>Destekçi paketi WarSimBox’ın gelişmesine katkı olur. Katkın için teşekkür ederiz; aboneliğin sürdükçe hesabına sana özel bir rozet ve seviyesine göre ayrıcalıklar eklenir.</p>
 
 <h2>Ne alıyorsun</h2>
-<p>WarSimBox hesabına bağlı dijital içerik, üç seviye:</p>
+<p>WarSimBox hesabına bağlı, aboneliğin sürdüğü sürece geçerli dijital içerik, üç seviye:</p>
 <ul>
 <li><b>1. seviye:</b> profil rozeti, geri bildirimlerden kazanılan katkı puanına %50 ek ve tanıtım aralarını beklemeden kapatma.</li>
 <li><b>2. seviye:</b> 2. seviye rozeti, 1 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %100 ek; tanıtım araları 30 yerine 45 dakikada bir ve beklemeden kapatılır.</li>
-<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %150 ek, erken erişim ve tanıtım arası yok.</li>
+<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %150 ek, erken erişim, tanıtım arası yok ve özel sandbox modu (yakında).</li>
 </ul>
 <p>Erken erişim, yapım aşamasındaki harita ve özellikleri herkese açılmadan önce oynayabilmendir. Bu içerik tamamlanmamıştır: değişebilir, hata içerebilir, kayıtları sonraki sürümlerde açılmayabilir; tamamlanınca herkese açılabilir. Erken erişim belirli bir içeriğin ne zaman ya da hangi biçimde geleceğine dair bir taahhüt değildir.</p>
+<p>Özel sandbox modu henüz oyunda yoktur; eklendiğinde 3. seviyeye dahil olacaktır. Ne zaman ve hangi biçimde geleceğine dair bir taahhüt değildir.</p>
 <p>Tanıtım araları, oyunun kendi içeriğini (destekçi paketi, yeni haritalar, ansiklopedi, geri bildirim) tanıtan kısa pencerelerdir; dışarıdan reklam gösterilmez. Sıklıkları ve biçimleri değişebilir; seviyelerin tanıtım arasıyla ilgili ayrıcalığı, tanıtım aralarının kendisi kaldırılırsa geçerliliğini yitirir.</p>
 <p>Rozet, kayıt yeri ve diğer ayrıcalıklar yalnız bu hesapta geçerlidir, başka hesaba aktarılamaz, paraya çevrilemez.</p>
 
-<h2>Fiyat</h2>
-<p>Seviyeler tek seferlik ödemedir, abonelik değildir: 1. seviye 3 $, 2. seviye 7 $, 3. seviye 10 $. Seviyeler birikir: üst seviyeye geçerken yalnız aradaki fark ödenir (ör. 1. seviyeden 3. seviyeye 7 $). Ülkene göre vergi eklenebilir; son tutar ödeme sayfasında görünür.</p>
+<h2>Fiyat ve abonelik</h2>
+<p>Seviyeler aylık aboneliktir: 1. seviye ayda 3 $, 2. seviye ayda 7 $, 3. seviye ayda 10 $. Ülkene göre vergi eklenebilir; son tutar ödeme sayfasında görünür.</p>
+<ul>
+<li><b>Yenilenme:</b> Abonelik ödeme gününden başlar, bir ay sürer ve iptal etmedikçe her ay aynı kartla kendiliğinden yenilenir. Yenilenme günü oyunda destekçi penceresinde ve Profil’de görünür.</li>
+<li><b>İptal:</b> Aboneliğini istediğin zaman destekçi penceresindeki “Aboneliği iptal et” ile iptal edebilirsin. İptal ettiğinde iade koşulları (aşağıda “İade”) sağlanıyorsa son ödemen iade edilir ve abonelik hemen biter. Sağlanmıyorsa iade yapılmaz: bir daha ücret alınmaz, abonelik ödenmiş dönemin sonuna kadar sürer ve biter. Aboneliği Polar’ın müşteri sayfasından (“Aboneliği yönet”) iptal edersen de dönem sonuna kadar sürer; dönem bitmeden iptali oradan geri alabilirsin.</li>
+<li><b>Seviye değiştirme:</b> Başka seviyeye geçersen (yükseltme ya da düşürme) yeni seviyenin aylık ücretini ödersin; yeni abonelik ödeme gününden başlar ve bir ay sürer. Önceki abonelik o an biter: kalan günleri yeni aboneliğe aktarılmaz ve iade edilmez. Seviyeler birikmez.</li>
+<li><b>Ödeme alınamazsa:</b> Yenileme ödemesi alınamazsa Polar birkaç kez yeniden dener; bu sırada seviyen en çok 2 gün daha sürer. Ödeme alınamazsa abonelik biter.</li>
+</ul>
+
+<h2>Abonelik bitince</h2>
+<p>Abonelik bittiğinde (iptal edip dönem sonu geldiğinde, ödeme alınamadığında, seviye değiştirdiğinde önceki abonelik için) o seviyenin rozeti ve ayrıcalıkları kalkar. Fazladan kayıt yerlerindeki oyun kayıtların silinmez: “eski yer” olarak kalır, yüklenebilir ama üstüne kaydedilemez; o kayıttan açtığın oyunu başka bir yere kaydedebilirsin. Eski yerdeki kaydı silersen o yer kalkar. Erken erişim içeriğinin kayıtları erken erişim bitince açılamaz.</p>
+
+<h2>Kurucu destekçiler</h2>
+<p>Destekçi paketini aylık aboneliğe geçişten önce tek seferlik ödemeyle alanlar kurucu destekçidir: aldıkları seviye ve ayrıcalıkları hesaplarında kalıcıdır, rozetlerinde kurucu destekçi işareti bulunur. Kurucu destekçi daha üst bir seviyeye aylık abonelikle geçebilir; abonelik bitince kurucu seviyesine döner. Tek seferlik ödemelerin iadesi bu koşulların önceki sürümündeki kurallara tabidir.</p>
 
 <h2>Satıcı ve ödeme</h2>
 <p>Satıcı Polar’dır (polar.sh, “merchant of record”). Ödeme Polar’ın sayfasında yapılır; Polar’ın alıcı koşulları geçerlidir. Kart bilgilerin bize gelmez.</p>
 
 <h2>Teslim</h2>
-<p>İçerik ödemeden hemen sonra hesabına kendiliğinden eklenir. Birkaç dakika içinde gelmezse ${OWNER.email} adresine yaz.</p>
+<p>İçerik ödemeden hemen sonra hesabına kendiliğinden eklenir ve abonelik sürdükçe kalır. Birkaç dakika içinde gelmezse ${OWNER.email} adresine yaz.</p>
 
 <h2>İade</h2>
-<p>Ödemeden sonraki 7 gün içinde, sipariş numarasıyla ${OWNER.email} adresine yazarak iade isteyebilirsin. Ödemeden sonra toplam 2,5 saat ya da daha fazla oynadıysan iade kabul edilmez: paketin sağladığı kayıt yerleri o süre içinde kullanılmış sayılır. Oynama süresi hesabının harekâtlarda geçen gerçek süresidir ve satın alma anından itibaren sunucumuzda ölçülür. İade edilen ya da bankadan itiraz edilen ödemenin sağladığı seviye (rozet, kayıt yeri ve diğer ayrıcalıklar) geri alınır. Kayıt sayın yer sayını aşarsa 7 gün içinde fazlasını silmen istenir; silmezsen en eski kayıtların silinir.</p>
+<p>Aboneliği iptal ettiğinde son ödemenin (ilk ödeme ya da son aylık yenileme) üstünden 7 gün geçmemişse <b>ve</b> o ödemeden beri toplam 2 saatten az oynadıysan, o ödeme kendiliğinden iade edilir ve abonelik hemen biter. 7 gün geçmişse ya da 2 saat ve üstü oynadıysan iade yapılmaz: paketin sağladıkları o süre içinde kullanılmış sayılır; abonelik ödenmiş dönemin sonuna kadar sürer ve biter. Oynama süresi hesabının harekâtlarda geçen gerçek süresidir ve ödeme anından itibaren sunucumuzda ölçülür. Seviye değiştirdiğinde biten önceki aboneliğin ödemesi iade edilmez. Aboneliği oyunun dışından iptal ettiysen ve iade koşulları sağlanıyorsa, sipariş numarasıyla ${OWNER.email} adresine yazarak iade isteyebilirsin.</p>
+<p>Bir ödeme iade edilir ya da bankadan itiraz edilirse abonelik o an biter ve bir daha ücret alınmaz; seviyenin sağladıkları (rozet, kayıt yeri ve diğer ayrıcalıklar) geri alınır. Fazladan yerlerdeki kayıtların silinmez, eski yer olarak kalır.</p>
 
 <h2>Hesabın silinirse</h2>
-<p>Seviye ve sağladığı her şey hesapla birlikte silinir ve geri getirilemez.</p>
+<p>Hesabını silersen süren aboneliğin aynı anda iptal edilir, bir daha ücret alınmaz; ödenmiş dönemin kalan günleri iade edilmez. Seviye ve sağladığı her şey hesapla birlikte silinir ve geri getirilemez.</p>
 
 <h2>Oyun değişirse</h2>
 <p>Oyun geliştikçe rozetlerin görünüşü değişebilir. Oyun kapanırsa içerik de kullanılamaz hâle gelir.</p>
@@ -407,33 +422,47 @@ const supportEn: LegalText = {
 <p class="legal-date">Effective date: ${date('en')}. This is a translation; the Turkish text prevails.</p>
 
 <h2>Thank you</h2>
-<p>The supporter pack helps WarSimBox grow. Thank you for your contribution; the level you get adds a special badge and perks by level to your account.</p>
+<p>The supporter pack helps WarSimBox grow. Thank you for your contribution; while your subscription runs, your account gets a special badge and perks by level.</p>
 
 <h2>What you get</h2>
-<p>Digital content tied to your WarSimBox account, in three levels:</p>
+<p>Digital content tied to your WarSimBox account and valid while your subscription runs, in three levels:</p>
 <ul>
 <li><b>Level 1:</b> a profile badge, 50% more contribution points from feedback and skipping promo breaks right away.</li>
 <li><b>Level 2:</b> the level 2 badge, 1 extra save slot, 100% more contribution points from feedback; promo breaks every 45 minutes instead of 30, skippable right away.</li>
-<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 150% more contribution points from feedback, early access and no promo breaks.</li>
+<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 150% more contribution points from feedback, early access, no promo breaks and private sandbox mode (upcoming).</li>
 </ul>
 <p>Early access means you can play maps and features in development before they open to everyone. This content is unfinished: it may change, contain bugs, and its saves may not open in later versions; when finished it may open to everyone. Early access is no commitment about when or in what form any particular content arrives.</p>
+<p>Private sandbox mode is not in the game yet; when it is added, it will be part of level 3. This is no commitment about when or in what form it arrives.</p>
 <p>Promo breaks are short windows that present the game’s own content (the supporter pack, new maps, the encyclopedia, feedback); no third-party ads are shown. Their frequency and form may change; if promo breaks are removed altogether, the related perk of each level no longer applies.</p>
 <p>The badge, save slots and other perks are valid only on this account; they cannot be transferred to another account or exchanged for money.</p>
 
-<h2>Price</h2>
-<p>Levels are one-time payments, not a subscription: level 1 is $3, level 2 is $7, level 3 is $10. Levels add up: moving up, you pay only the difference (e.g. $7 from level 1 to level 3). Tax may be added depending on your country; the final amount is shown on the payment page.</p>
+<h2>Price and subscription</h2>
+<p>Levels are monthly subscriptions: level 1 is $3 a month, level 2 is $7 a month, level 3 is $10 a month. Tax may be added depending on your country; the final amount is shown on the payment page.</p>
+<ul>
+<li><b>Renewal:</b> The subscription starts on the day you pay, runs for a month and renews automatically every month with the same card unless you cancel. The renewal date is shown in the supporter window and in your Profile.</li>
+<li><b>Cancelling:</b> You can cancel any time with “Cancel subscription” in the supporter window. If the refund conditions (see “Refunds” below) are met when you cancel, your last payment is refunded and the subscription ends right away. If they are not, there is no refund: you are not charged again, and the subscription runs to the end of the period you paid for and then ends. If you cancel on Polar’s customer page (“Manage subscription”), the subscription also runs to the end of the period; you can undo the cancellation there before the period ends.</li>
+<li><b>Changing level:</b> If you move to another level (up or down), you pay the new level’s monthly price; the new subscription starts on the day you pay and runs for a month. The previous subscription ends at that moment: its remaining days do not carry over and are not refunded. Levels do not add up.</li>
+<li><b>If a payment fails:</b> If a renewal payment fails, Polar retries it a few times; meanwhile your level lasts up to 2 more days. If the payment still fails, the subscription ends.</li>
+</ul>
+
+<h2>When the subscription ends</h2>
+<p>When the subscription ends (at the end of a cancelled period, when a payment fails, or for the previous subscription when you change level), that level’s badge and perks go. The game saves in your extra save slots are not deleted: they stay as “old slots” that you can load but not overwrite; you can save a game you open from one of them in another slot. Deleting the save in an old slot removes that slot. Saves of early access content cannot be opened once early access ends.</p>
+
+<h2>Founding supporters</h2>
+<p>Those who bought the supporter pack with a one-time payment before the switch to monthly subscriptions are founding supporters: the level and perks they bought stay on their account for good, and their badge carries the founding supporter mark. A founding supporter can move to a higher level with a monthly subscription and returns to their founding level when it ends. Refunds of one-time payments follow the rules of the previous version of these terms.</p>
 
 <h2>Seller and payment</h2>
 <p>The seller is Polar (polar.sh, the “merchant of record”). You pay on Polar’s page and Polar’s buyer terms apply. Your card details never reach us.</p>
 
 <h2>Delivery</h2>
-<p>The content is added to your account automatically right after payment. If it has not arrived within a few minutes, write to ${OWNER.email}.</p>
+<p>The content is added to your account automatically right after payment and stays while the subscription runs. If it has not arrived within a few minutes, write to ${OWNER.email}.</p>
 
 <h2>Refunds</h2>
-<p>You can request a refund within 7 days of payment by writing to ${OWNER.email} with your order number. No refund is given if you have played 2.5 hours or more in total since paying: the save slots the pack provides count as used by then. Play time is the real time your account spends in campaigns and is measured on our server from the moment of purchase. If a payment is refunded or disputed through your bank, the level it provided (badge, save slots and other perks) is removed. If you then have more saves than slots, you are asked to delete the extra ones within 7 days; otherwise your oldest saves are deleted.</p>
+<p>When you cancel the subscription, if no more than 7 days have passed since your last payment (the first payment or the latest monthly renewal) <b>and</b> you have played less than 2 hours in total since that payment, that payment is refunded automatically and the subscription ends right away. If 7 days have passed or you have played 2 hours or more, no refund is given: what the pack provides counts as used by then, and the subscription runs to the end of the period you paid for and then ends. Play time is the real time your account spends in campaigns and is measured on our server from the moment of payment. When you change level, the payment for the previous subscription is not refunded. If you cancelled outside the game and the refund conditions are met, you can request a refund by writing to ${OWNER.email} with your order number.</p>
+<p>If a payment is refunded or disputed through your bank, the subscription ends at that moment and you are not charged again; what the level provided (badge, save slots and other perks) is removed. The saves in your extra slots are not deleted; they stay as old slots.</p>
 
 <h2>If your account is deleted</h2>
-<p>The level and everything it provides are deleted with the account and cannot be restored.</p>
+<p>If you delete your account, your running subscription is cancelled at the same moment and you are not charged again; the remaining days of the paid period are not refunded. The level and everything it provides are deleted with the account and cannot be restored.</p>
 
 <h2>If the game changes</h2>
 <p>As the game develops, the look of the badges may change. If the game shuts down, the content can no longer be used.</p>

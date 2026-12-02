@@ -24,8 +24,8 @@ import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift } from './sim/campaign';
 import { deserializeWorld, serializeWorld } from './sim/save';
-import { type SaveKind, currentAccount, listSaves, readSave, refreshSession, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
-import { autoSlotFor } from './saveSlots';
+import { type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
+import { autoSlotFor, isOldSlot } from './saveSlots';
 import { rollStartSites } from './sim/startSites';
 import type { SiteDef } from './sim/mapData';
 
@@ -51,9 +51,9 @@ import { sound } from './audio/sound';
 import { BattleSound } from './audio/battle';
 import { AlertSound } from './audio/alerts';
 import { Vector3 } from 'three';
-import { L, count } from './i18n';
-import { SAVE_SLOTS_BASE, contribRank, earlyAccess, keepFor } from './net/shared';
-import { rankName } from './ui/badges';
+import { L, LOCALE, count } from './i18n';
+import { SAVE_SLOTS_BASE, contribRank, earlyAccess, slotsFor } from './net/shared';
+import { badgeSvg, rankName } from './ui/badges';
 import { overText } from './ui/savesList';
 import { SUPPORT_ON, SupportBox } from './ui/support';
 import { Tutorial } from './ui/tutorial';
@@ -93,6 +93,22 @@ function hashId(s: string): string {
 /** Tarayıcı geçmişinde geri tuşunun nöbetçi kaydındayız (`Game.bindBackButton`). */
 function onSentinel(): boolean {
   return !!(history.state as { wsb?: number } | null)?.wsb;
+}
+
+/** Tarayıcı deposu (gizli sekmede ya da kapalıysa sessizce boş). */
+function storeGet(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function storeSet(k: string, v: string): void {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* depo kapalı */
+  }
 }
 
 export class Game {
@@ -382,7 +398,7 @@ export class Game {
       if (d.v !== 2 || !d.mapId) throw new Error(L('bu kayıt eski bir harita sürümüne ait; yeni haritalarda açılamaz', 'this save belongs to an old map version and cannot be opened on the new maps'));
       // Yapım aşamasındaki haritanın kaydı yalnız erken erişimle açılır (seviye iade edildiyse)
       // Geliştirme sunucusunda (npm run dev) erken erişim kilidi yok: yerelde deneme için; derlemede bu yol yoktur
-      if (mapById(d.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(currentAccount()?.support ?? 0)) {
+      if (mapById(d.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(accountTier())) {
         this.showEarlyAccess(mapById(d.mapId).name);
         return;
       }
@@ -605,10 +621,102 @@ export class Game {
   }
 
   /**
+   * Destekçi bildirimleri (2026-12-02; ana menüde başka pencere yokken, bir kez): aboneliği biten hesaba neyin kalktığı (dönem
+   * sonu başına bir kez, warsim.abonelik.<ad>), kurucu destekçiye seviyesinin kalıcı olduğu (warsim.kurucu.<ad>).
+   */
+  private supportDue: 'ended' | 'founder' | null = null;
+
+  private checkSupportNotice(): void {
+    const acc = currentAccount();
+    this.supportDue = null;
+    if (!acc) return;
+    const sub = acc.sub;
+    if (sub && sub.until > 0 && sub.until <= Date.now() && accountTier(acc) < sub.level && storeGet(`warsim.abonelik.${acc.key}`) !== String(sub.until)) this.supportDue = 'ended';
+    else if (founderTier(acc) > 0 && !storeGet(`warsim.kurucu.${acc.key}`)) this.supportDue = 'founder';
+  }
+
+  private showSupportNotice(): void {
+    const kind = this.supportDue;
+    this.supportDue = null;
+    const acc = currentAccount();
+    if (!acc || !kind) return;
+    const f = founderTier(acc);
+    if (kind === 'founder') {
+      storeSet(`warsim.kurucu.${acc.key}`, '1');
+      this.modals.openNotice(
+        L('Kurucu destekçi', 'Founding supporter'),
+        `<div class="sp-got">${badgeSvg(f, '4.5em', true)}<p>${L(
+          `Destekçi paketi artık aylık abonelik. Sen paketi bu değişiklikten önce aldığın için <b>${f}. seviyen kalıcı olarak sende</b>; rozetinde kurucu destekçi yıldızı var.`,
+          `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your badge carries the founding supporter star.`,
+        )}</p></div>
+        <p>${L(
+          'Yeni düzende seviyeler ayda 3 $, 7 $ ve 10 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
+          'Under the new plan, levels are $3, $7 and $10 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
+        )}</p>
+        ${f < 3 ? `<p>${L('Daha üst seviyelere aylık abonelikle geçebilirsin.', 'You can move to a higher level with a monthly subscription.')}</p>` : ''}
+        <p>${L('Oyunu ilk destekleyenlerden olduğun için teşekkür ederiz!', 'Thank you for being one of the first to support the game!')}</p>`,
+        [{ label: L('Devam et', 'Continue'), primary: true, run: () => {} }],
+      );
+      return;
+    }
+    const sub = acc.sub!;
+    storeSet(`warsim.abonelik.${acc.key}`, String(sub.until));
+    const t = accountTier(acc);
+    const lost: string[] = [];
+    if (t === 0) lost.push(L('profilindeki ve skor tablosundaki rozet', 'the badge in your profile and on the leaderboard'));
+    const old = slotsFor(sub.level) > slotsFor(t);
+    if (old) lost.push(L(`fazladan kayıt yerleri (kayıt yerin artık ${slotsFor(t)})`, `the extra save slots (you now have ${slotsFor(t)})`));
+    lost.push(L('geri bildirimden kazanılan katkı puanı eki', 'the bonus on contribution points from feedback'));
+    lost.push(L('tanıtım arası ayrıcalığı', 'the promo break perk'));
+    if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim (Kanyonlar haritası)', 'early access (the Canyonlands map)'));
+    const day = new Date(sub.until).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+    this.modals.openNotice(
+      L('Destekçi aboneliğin sona erdi', 'Your supporter subscription has ended'),
+      `<p>${L(`<b>${sub.level}. seviye</b> aboneliğin ${day} tarihinde sona erdi. Bu seviyenin getirdikleri kalktı:`, `Your <b>level ${sub.level}</b> subscription ended on ${day}. Its perks are gone:`)}</p>
+      <ul>${lost.map((x) => `<li>${x}</li>`).join('')}</ul>
+      ${old ? `<p>${L('Fazladan yerlerdeki kayıtların <b>silinmez</b>: "eski yer" olarak kalır, yüklenir ama üstüne kaydedilmez. Oradan açtığın oyunun son hâlini başka bir yere kaydedebilirsin.', 'The saves in your extra slots are <b>not deleted</b>: they stay as "old slots" that you can load but not overwrite. You can save the latest state of a game you open from there in another slot.')}</p>` : ''}
+      ${f ? `<p>${L(`Kurucu destekçi seviyen (${f}. seviye) sende kalır.`, `Your founding supporter level (level ${f}) stays yours.`)}</p>` : ''}
+      <p>${L('Desteğin için teşekkür ederiz!', 'Thank you for your support!')}</p>`,
+      SUPPORT_ON
+        ? [
+          { label: L('Yeniden abone ol', 'Subscribe again'), primary: true, run: () => this.support.open(sub.level) },
+          { label: L('Kapat', 'Close'), run: () => {} },
+        ]
+        : [{ label: L('Kapat', 'Close'), primary: true, run: () => {} }],
+    );
+  }
+
+  /**
+   * Eski yerdeki kayda girerken (2026-12-02): yer, kayıt yeri sayısının dışında (abonelik bitti ya da eski hesap düzeni); kayıt
+   * yüklenir ama üstüne kaydedilmez. Oyunun son hâlinin nereye yazılacağı söylenir. Eski yer değilse hemen girer.
+   */
+  openSaveFrom(list: SaveMeta[], m: SaveMeta | undefined, go: () => void): void {
+    const n = saveSlotCount();
+    if (!m || !isOldSlot(m, n)) {
+      go();
+      return;
+    }
+    const auto = autoSlotFor(list, m.playerName, n, saveKeepCount());
+    this.modals.openNotice(
+      L('Eski kayıt yeri', 'Old save slot'),
+      `<p>${L(`Bu kayıt <b>${m.slot}. yerde</b>. Bu yer artık kayıt yerlerinin dışında (${n} kayıt yerin var): kayıt açılır ama <b>üstüne kaydedilmez</b>.`,
+        `This save is in <b>slot ${m.slot}</b>, which is now outside your save slots (you have ${n}): the save opens, but it <b>is not overwritten</b>.`)}</p>
+      <p>${auto !== null
+        ? L(`Oyunun son hâli otomatik kayıtla <b>${auto}. yere</b> yazılır; Menü → Kaydet'ten başka bir yere de kaydedebilirsin.`, `The latest state of the game is autosaved to <b>slot ${auto}</b>; you can also save to another slot with Menu → Save.`)
+        : L('Boş kayıt yeri yok: bu oyun otomatik kaydedilmez. İlerlemeni korumak için Menü → Kaydet\'ten bir yerin üstüne yaz ya da Kayıtlar\'dan birini sil.', 'There is no free save slot, so this game will not autosave. To keep your progress, overwrite a slot with Menu → Save or delete one in Saves.')}</p>`,
+      [
+        { label: L('Oyuna gir', 'Enter the game'), primary: true, run: go },
+        { label: L('Vazgeç', 'Cancel'), run: () => {} },
+      ],
+    );
+  }
+
+  /**
    * Kayıt yerlerinden önceki fazla kayıtlar: sunucu silme tarihini verdiyse (savesCleanupBy) uyarı her girişte (oyun açılınca
    * ve hesaba girince) gösterilir, ana menüde başka pencere yokken.
    */
   async checkSaveCleanup(): Promise<void> {
+    this.checkSupportNotice();
     const acc = currentAccount();
     if (!acc) return;
     const list = await listSaves(acc.key).catch(() => null);
@@ -620,8 +728,7 @@ export class Game {
     const c = this.cleanupDue!;
     this.cleanupDue = null;
     const n = saveSlotCount();
-    const acc = currentAccount();
-    const keep = acc ? keepFor(acc.created, acc.support ?? 0) : n;
+    const keep = saveKeepCount();
     if (c.count <= keep) return;
     const k = c.count - keep;
     this.modals.openNotice(
@@ -645,7 +752,7 @@ export class Game {
     if (!acc || this.mode !== 'play') return false;
     try {
       if (kind === 'auto') {
-        const s = autoSlotFor(await listSaves(acc.key), this.world.playerName, saveSlotCount());
+        const s = autoSlotFor(await listSaves(acc.key), this.world.playerName, saveSlotCount(), saveKeepCount());
         if (s === null) {
           if (!this.autoNoSlotTold) this.toast(L('Otomatik kayıt alınamadı: boş kayıt yeri yok. Menü → Kayıtlar\'dan birini silebilirsin.', 'Could not autosave: no free save slot. You can delete one in Menu → Saves.'), true);
           this.autoNoSlotTold = true;
@@ -1538,6 +1645,9 @@ export class Game {
       this.tutorial.update();
       // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
       if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
+      // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
+      if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+        && $('loading').classList.contains('hidden')) this.showSupportNotice();
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();

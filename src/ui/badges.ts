@@ -1,5 +1,6 @@
-// Destekçi rozetleri (2026-11-21): hesabın toplam destekçi paketi ödemesinden (shared.ts supportTier). Profil'de ve skor
-// tablosunda yalnız en yükseği görünür. Görünüm oyunun low-poly üslubunda: yüzeyler düz tonlu üçgen ve dörtgen yüzeylerden,
+// Destekçi rozetleri (2026-11-21): hesabın etkin destekçi seviyesinden (2026-12-02'den beri aylık abonelik ya da kalıcı kurucu
+// seviyesi; shared.ts tierOf). Kurucu destekçinin rozetinde küçük altın yıldız (founderStar). Profil'de ve skor tablosunda
+// yalnız en yükseği görünür. Görünüm oyunun low-poly üslubunda: yüzeyler düz tonlu üçgen ve dörtgen yüzeylerden,
 // her rozet kendi metalinde (ışık sol üstten).
 //   1 (1 $+): el sıkışma, sözleşme gibi; bronz.
 //   2 (5 $+): yan yana bir çift kanat; gri (gümüş).
@@ -123,12 +124,34 @@ export function badgeName(tier: number): string {
   return NAMES[tier]?.() ?? '';
 }
 
-/** Rozet SVG'si (tier 1–3; 0 ise boş). size: CSS boyu (ör. "1.2em"). */
-export function badgeSvg(tier: number, size = '1.2em'): string {
+/**
+ * Kurucu destekçi yıldızı (2026-12-02): abonelikten önce tek seferlik ödeyenlerin rozetinin sağ üstünde küçük altın yıldız
+ * (low-poly: açık sol yüzler, gölgeli sağ yüzler, koyu kenar).
+ */
+function founderStar(): string {
+  const cx = 53;
+  const cy = 11;
+  const tips: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? 4.2 : 10;
+    tips.push(pt(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+  }
+  const faces = tips.map((p, i) => poly(`${pt(cx, cy)} ${p} ${tips[(i + 1) % 10]}`, i < 5 ? GOLD[0] : GOLD[1])).join('');
+  return `<polygon points="${tips.join(' ')}" fill="${GOLD[3]}" stroke="${GOLD[3]}" stroke-width="3" stroke-linejoin="round"/>${faces}`;
+}
+
+/** Rozetin ipucu adı: kurucu destekçide başında "Kurucu destekçi". */
+export function badgeTitle(tier: number, founder = false): string {
+  return founder ? `${L('Kurucu destekçi', 'Founding supporter')} · ${badgeName(tier)}` : badgeName(tier);
+}
+
+/** Rozet SVG'si (tier 1–3; 0 ise boş). size: CSS boyu (ör. "1.2em"); founder: kurucu destekçi yıldızı. */
+export function badgeSvg(tier: number, size = '1.2em', founder = false): string {
   const art = tier === 1 ? handshake(BRONZE) : tier === 2 ? wings(SILVER) : tier === 3 ? helmet(GOLD) : '';
   if (!art) return '';
-  const name = badgeName(tier);
-  return `<svg class="sbadge b${tier}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${art}</svg>`;
+  const name = badgeTitle(tier, founder);
+  return `<svg class="sbadge b${tier}${founder ? ' founder' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${art}${founder ? founderStar() : ''}</svg>`;
 }
 
 // ---------------------------------------------------------------- katkı rütbeleri (2026-11-24)

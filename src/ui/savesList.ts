@@ -1,11 +1,11 @@
 // Kayıt listesi (ana menü ve duraklatma menüsünde ortak): hesabın kayıt yerleri (2; destekçi paketiyle 3 ya da 4); yükle,
 // sil (onaylı). Duraklatma menüsünde ayrıca "Buraya kaydet" / "Üstüne yaz" (onaylı; yalnız yer sayısının içinde). Kayıt sayısı
 // tutulabilecek sayıyı aşınca (iade, eski fazla kayıtlar) uyarı ve silinme tarihi; o yerler "fazla" işaretli. 2026-11-25'ten
-// önce açılmış hesabın üçüncü kaydı "eski yer": silinmez, yüklenir, üstüne yazılamaz (shared.ts keepFor).
+// önce açılmış hesabın üçüncü kaydı ve aboneliği biten hesabın fazladan yerlerindeki kayıtlar "eski yer": silinmez, yüklenir,
+// üstüne yazılamaz (shared.ts keepFor).
 // Kayıt yerlerinden önceki fazla kayıtlar ayrı bölümde.
 
-import { type SaveMeta, currentAccount, deleteSave, listSaves, saveSlotCount, savesCleanupBy } from '../persist';
-import { keepFor } from '../net/shared';
+import { type SaveMeta, deleteSave, listSaves, saveKeepCount, saveSlotCount, savesCleanupBy } from '../persist';
 import { canFill, legacySaves, slotsOf } from '../saveSlots';
 import { fmtMoney } from '../sim/economy';
 import { mapById } from '../sim/maps';
@@ -81,7 +81,7 @@ export class SavesPanel {
     }
     if (this.saveTo && slot !== null && slot <= n) {
       if (!m) {
-        if (canFill(this.list, n, slot)) acts += `<button class="mini sv-put" data-sv="put" data-slot="${slot}" ${dis}>${L('Buraya kaydet', 'Save here')}</button>`;
+        if (canFill(this.list, n, slot, saveKeepCount())) acts += `<button class="mini sv-put" data-sv="put" data-slot="${slot}" ${dis}>${L('Buraya kaydet', 'Save here')}</button>`;
       }
       else if (this.confirmSlot === slot) {
         acts += `<span class="sv-confirm">${L('Üstüne yazılsın mı?', 'Overwrite it?')} <button class="mini danger" data-sv="put-yes" data-slot="${slot}">${L('Üstüne yaz', 'Overwrite')}</button><button class="mini" data-sv="put-no">${L('Vazgeç', 'Cancel')}</button></span>`;
@@ -90,8 +90,7 @@ export class SavesPanel {
     const head = slot !== null ? `<span class="sv-slot">${slot}</span>` : `<span class="sv-ic">${m?.kind === 'auto' ? '⟳' : '◆'}</span>`;
     // Yer sayısının dışındaki dolu yer: eski hesabın tutulabilecek sayısı içindeyse "eski yer" (yalnız yüklenir), değilse silinmeyi bekler
     const extra = slot !== null && slot > n;
-    const acc = currentAccount();
-    const old = extra && this.list.length <= (acc ? keepFor(acc.created, acc.support ?? 0) : n);
+    const old = extra && this.list.length <= saveKeepCount();
     const tag = old
       ? ` <span class="sv-extra sv-old" title="${L('Eski kayıt yeri: yüklenebilir, üstüne yazılamaz. Silersen bu yer kalkar.', 'Old save slot: you can load it but not overwrite it. Deleting it removes the slot.')}">${L('eski yer', 'old slot')}</span>`
       : ` <span class="sv-extra" title="${L('Kayıt yeri sayının dışında: kayıt sayın inmezse silinir', 'Outside your slot count: deleted unless your save count goes down')}">${L('fazla', 'extra')}</span>`;
@@ -112,8 +111,7 @@ export class SavesPanel {
     const count = slots.filter(Boolean).length + legacy.length;
     const full = count >= n;
     let out = '';
-    const acc = currentAccount();
-    const keep = acc ? keepFor(acc.created, acc.support ?? 0) : n;
+    const keep = saveKeepCount();
     if (by && count > keep) out += `<div class="sv-warn">${overText(n, count, by, keep)}</div>`;
     if (this.saveTo && full) {
       out += `<div class="sv-warn">${L(

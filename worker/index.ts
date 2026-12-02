@@ -19,12 +19,12 @@
 //   gittiği news_seen listesinde "mail:<haber>" olarak durur; oyuncu bu önekle yazamaz, istemciye dönmez, hesapla silinir.
 // - Yönetici: ADMIN_KEY gizli değişkeniyle hesap bilgisi (kimlik doğrulama soruları için), kurtarma kodu sıfırlama ve
 //   hesap silme.
-// - Destekçi paketi (2026-11-21): oyuncu tutarı seçer, sunucu Polar'da ödeme oturumu açar (hesap kimliği siparişin
-//   metadata'sında), ödeme Polar'ın sayfasında yapılır; kart bilgisi buraya gelmez. Polar'ın imzalı sipariş bildirimi
-//   (order.paid, order.refunded, order.updated) siparişi yazar, hesabın toplamı iadeler düşülerek yeniden hesaplanır. Rozet ve
-//   kayıt yeri sayısı toplamdan çıkar (shared.ts supportTier, slotsFor).
+// - Destekçi paketi (2026-11-21): oyuncu seviyeyi seçer, sunucu Polar'da ödeme oturumu açar (hesap kimliği metadata'da),
+//   ödeme Polar'ın sayfasında yapılır; kart bilgisi buraya gelmez. 2026-12-02'den beri aylık abonelik: Polar'ın imzalı
+//   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
+//   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, SUPPORT_MAX, keepFor, SUPPORT_MIN, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, levelCost } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -41,6 +41,12 @@ interface Env extends MailEnv {
   POLAR_TOKEN?: string;
   POLAR_WEBHOOK_SECRET?: string;
   POLAR_PRODUCT_ID?: string;
+  /**
+   * Aylık abonelik ürünleri (2026-12-02): 1., 2. ve 3. seviyenin Polar ürün kimlikleri, virgülle ayrılmış. Belirteç (POLAR_TOKEN)
+   * şu izinleri ister: checkouts:write, subscriptions:write (seviye değişince eski aboneliği bitirmek), customer_sessions:write
+   * (Aboneliği yönet sayfası).
+   */
+  POLAR_SUB_PRODUCTS?: string;
   POLAR_API?: string;
   /** Ödeme bitince dönülen site (yerelde http://localhost:5173). */
   SITE_URL?: string;
@@ -73,6 +79,12 @@ interface AccountRow {
   support_cents?: number;
   support_tier?: number;
   support_count?: number;
+  /** Geçerli abonelik (migration 0013): seviye, geçerli olduğu son an, dönem sonu, yenilenecek mi; şimdiye kadarki en yüksek seviye. */
+  sub_level?: number;
+  sub_until?: number;
+  sub_end?: number;
+  sub_renews?: number;
+  support_peak?: number;
   /** Katkı puanı (migration 0011): incelenen geri bildirimlerin toplamı. */
   contrib?: number;
 }
@@ -180,8 +192,24 @@ function newsSeenList(a: AccountRow): string[] {
 /** Hesabın sahibine dönen bilgi (tarayıcıda saklanır; skor tablosuna gitmez). */
 const publicAccount = (a: AccountRow) => {
   const cents = a.support_cents ?? 0;
-  return { name: a.name, key: a.name_key, created: a.created, lastLogin: a.last_login, noTutorial: !!a.no_tutorial, hasEmail: !!a.email, lang: a.lang, newsSeen: newsSeenList(a), support: cents, supportCount: a.support_count ?? 0, badge: supportTier(cents), slots: slotsFor(cents), contrib: a.contrib ?? 0 };
+  const tier = accountTier(a);
+  const sub = a.sub_level ? { level: a.sub_level, until: a.sub_until ?? 0, end: a.sub_end ?? 0, renews: !!a.sub_renews } : undefined;
+  return {
+    name: a.name, key: a.name_key, created: a.created, lastLogin: a.last_login, noTutorial: !!a.no_tutorial, hasEmail: !!a.email, lang: a.lang, newsSeen: newsSeenList(a),
+    support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), sub, peak: supportPeak(a), badge: tier, slots: slotsFor(tier), contrib: a.contrib ?? 0,
+  };
 };
+
+/** Hesabın etkin destekçi seviyesi (kurucu seviyesi ya da süresi dolmamış abonelik; shared.ts tierOf). */
+function accountTier(a: Pick<AccountRow, 'support_cents' | 'sub_level' | 'sub_until'>, now = Date.now()): Tier {
+  return tierOf(supportTier(a.support_cents ?? 0), a.sub_level ?? 0, a.sub_until ?? 0, now);
+}
+
+/** Şimdiye kadarki en yüksek seviye (kayıt tutma; migration 0013'ten önce yazılmamışsa kurucu seviyesi). */
+const supportPeak = (a: Pick<AccountRow, 'support_cents' | 'support_peak'>): number => Math.max(a.support_peak ?? 0, supportTier(a.support_cents ?? 0));
+
+/** Hesabın tutabileceği kayıt sayısı (abonelik bitince fazladan yerlerdeki kayıtlar silinmez). */
+const accountKeep = (a: AccountRow): number => keepFor(a.created, accountTier(a), supportPeak(a));
 
 /** Geçerli dil kodu ya da yok. */
 const langCode = (v: unknown): 'tr' | 'en' | null => (v === 'tr' || v === 'en' ? v : null);
@@ -302,7 +330,7 @@ async function reviewLinks(env: Env, id: number, kind: FeedbackKind): Promise<{ 
   return Promise.all(acts.map(async (act) => ({ act, url: `${site}/api/feedback/review?id=${id}&a=${act}&t=${await reviewToken(env, id, act)}` })));
 }
 
-interface FeedbackRow { id: number; account_id: number; kind: FeedbackKind; message: string; status: FeedbackStatus; points: number; created: number; updated: number; note: string | null; name: string | null; email: string | null; lang: string | null; cents?: number | null }
+interface FeedbackRow { id: number; account_id: number; kind: FeedbackKind; message: string; status: FeedbackStatus; points: number; created: number; updated: number; note: string | null; name: string | null; email: string | null; lang: string | null; cents?: number | null; sub_level?: number | null; sub_until?: number | null }
 
 /** Yöneticinin notunun en büyük uzunluğu (oyuncunun e-postasına ve Profil'ine gider). */
 const NOTE_MAX = 500;
@@ -319,12 +347,12 @@ async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Respons
   if (!env.ADMIN_KEY || !Number.isInteger(id) || !FEEDBACK_ACTS.includes(act) || !same(url.searchParams.get('t') ?? '', await reviewToken(env, id, act))) {
     return page(400, reviewPage({ state: 'bad' }));
   }
-  const f = await env.DB.prepare('SELECT f.*, a.name AS name, a.email AS email, a.lang AS lang, a.support_cents AS cents FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id WHERE f.id = ?')
+  const f = await env.DB.prepare('SELECT f.*, a.name AS name, a.email AS email, a.lang AS lang, a.support_cents AS cents, a.sub_level AS sub_level, a.sub_until AS sub_until FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id WHERE f.id = ?')
     .bind(id).first<FeedbackRow>();
   if (!f) return page(404, reviewPage({ state: 'gone' }));
   const raw = feedbackStep(f.kind, f.status, act);
   // Destekçi seviyesi puanı artırır (shared.ts contribMul; karar anındaki seviye)
-  const step = raw ? { ...raw, add: Math.round(raw.add * contribMul(f.cents ?? 0)) } : null;
+  const step = raw ? { ...raw, add: Math.round(raw.add * contribMul(accountTier({ support_cents: f.cents ?? 0, sub_level: f.sub_level ?? 0, sub_until: f.sub_until ?? 0 }))) } : null;
   const list = await feedbackListUrl(env);
   if (req.method !== 'POST') return page(200, reviewPage({ state: step ? 'ask' : 'stale', f, act, add: step?.add ?? 0, links: await validLinks(env, f), list }));
   if (!step) return page(409, reviewPage({ state: 'stale', f, act, add: 0, links: await validLinks(env, f), list }));
@@ -435,8 +463,11 @@ async function emailTaken(env: Env, email: string, accountId = 0): Promise<boole
 
 /** Hesabı ve ona bağlı bütün verileri siler. Hesaba bağlı yeni tablo eklenirse buraya da eklenmeli. */
 async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number; saves: number; campaigns: number; stats: number }> {
+  // Süren destekçi aboneliği Polar'da bitirilir: silinen hesap için bir daha ücret alınmasın
+  const live = await env.DB.prepare("SELECT id FROM support_subs WHERE account_id = ? AND ended IS NULL AND status IN ('active', 'trialing', 'past_due')").bind(a.id).all<{ id: string }>();
+  for (const r of live.results) await revokeSub(env, r.id);
   const done = await env.DB.batch([
-    ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'feedback'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
+    ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
     env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(a.email ?? ''),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
   ]);
@@ -658,11 +689,11 @@ async function trimSaves(env: Env, accountId: number, rows: SaveRow[], keep: num
  * kuralın yayın tarihi, iadede ilk bildirim) SAVE_CLEANUP_DAYS sonra en yeni kayıtlar tutulabilecek sayı kadar kalır.
  */
 async function cleanupExpiredSaves(env: Env, now: number): Promise<void> {
-  const { results } = await env.DB.prepare('SELECT id, created, support_cents FROM accounts WHERE saves_warned IS NOT NULL AND saves_warned <= ? LIMIT 10')
-    .bind(now - SAVE_CLEANUP_DAYS * DAY_MS).all<{ id: number; created: number; support_cents: number | null }>();
+  const { results } = await env.DB.prepare('SELECT * FROM accounts WHERE saves_warned IS NOT NULL AND saves_warned <= ? LIMIT 10')
+    .bind(now - SAVE_CLEANUP_DAYS * DAY_MS).all<AccountRow>();
   for (const a of results) {
     const saves = await env.DB.prepare('SELECT id, created FROM saves WHERE account_id = ?').bind(a.id).all<{ id: string; created: number }>();
-    await trimSaves(env, a.id, saves.results.map((r) => ({ ...r, meta: {} })), keepFor(a.created, a.support_cents ?? 0));
+    await trimSaves(env, a.id, saves.results.map((r) => ({ ...r, meta: {} })), accountKeep(a));
     await env.DB.prepare('UPDATE accounts SET saves_warned = NULL WHERE id = ?').bind(a.id).run();
   }
 }
@@ -675,9 +706,10 @@ async function cleanupExpiredSaves(env: Env, now: number): Promise<void> {
  */
 async function listSaves(env: Env, a: AccountRow): Promise<Response> {
   const now = Date.now();
-  const n = slotsFor(a.support_cents ?? 0);
-  // Tutulabilecek kayıt: yer sayısı; 2026-11-25'ten önce açılmış hesapta en az 3 (üçüncüsü yer dışında, yalnız yüklenir)
-  const keep = keepFor(a.created, a.support_cents ?? 0);
+  const n = slotsFor(accountTier(a, now));
+  // Tutulabilecek kayıt: yer sayısı; 2026-11-25'ten önce açılmış hesapta en az 3, aboneliği biten hesapta en yüksek seviyesinin
+  // yer sayısı (yer sayısının dışındakiler "eski yer": yalnız yüklenir)
+  const keep = accountKeep(a);
   const { results } = await env.DB.prepare('SELECT id, created, meta FROM saves WHERE account_id = ?').bind(a.id).all<{ id: string; created: number; meta: string }>();
   let rows: SaveRow[] = results.map((r) => ({ id: r.id, created: r.created, meta: JSON.parse(r.meta) as Record<string, unknown> }));
   let cleanupBy: number | null = null;
@@ -712,15 +744,17 @@ async function putSave(req: Request, env: Env, a: AccountRow, id: string): Promi
   const created = typeof b.meta.created === 'number' ? b.meta.created : Date.now();
   const slot = validSlot(b.meta.slot) ? b.meta.slot : null;
   // Yer sayısının dışındaki yere yazılmaz (2026-11-24): eski hesabın üçüncü kaydı yalnız yüklenir ve silinir
-  if (slot !== null && slot > slotsFor(a.support_cents ?? 0)) return fail(409, 'no_slot');
+  const n = slotsFor(accountTier(a));
+  if (slot !== null && slot > n) return fail(409, 'no_slot');
   if (!owner && slot !== null) {
-    // Dolu yerin üstüne yazmak her zaman olur; boş yere yeni kayıt ancak kayıt sayısı yer sayısının altındaysa
-    const n = slotsFor(a.support_cents ?? 0);
+    // Dolu yerin üstüne yazmak her zaman olur; boş yere yeni kayıt ancak kayıt sayısı tutulabilecek sayının altındaysa (eski
+    // yerlerdeki kayıtlar boş yerleri kapatmasın)
+    const keep = accountKeep(a);
     const [taken, count] = await env.DB.batch<{ n: number }>([
       env.DB.prepare("SELECT COUNT(*) AS n FROM saves WHERE account_id = ? AND json_extract(meta, '$.slot') = ?").bind(a.id, slot),
       env.DB.prepare('SELECT COUNT(*) AS n FROM saves WHERE account_id = ?').bind(a.id),
     ]);
-    if (!taken.results[0]?.n && (slot > n || (count.results[0]?.n ?? 0) >= n)) return fail(409, 'no_slot');
+    if (!taken.results[0]?.n && (slot > n || (count.results[0]?.n ?? 0) >= keep)) return fail(409, 'no_slot');
   }
   if (!owner && kind === 'manual' && slot === null) {
     // Yersiz elle kayıt: yalnız kayıt yerlerinden önceki istemciler (eski sınır)
@@ -807,20 +841,21 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
   const period = url.searchParams.get('period') === 'week' ? isoWeek(Date.now()) : 'all';
   // Sütun adı yalnız beyaz listeden (METRICS): sorguya kullanıcı girdisi girmez
   const { results } = await env.DB.prepare(
-    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS cents, a.contrib AS contrib FROM stats s JOIN accounts a ON a.id = s.account_id
+    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib FROM stats s JOIN accounts a ON a.id = s.account_id
      WHERE s.period = ? AND s.${metric} > 0 AND a.score_public = 1 ORDER BY s.${metric} DESC, a.name_key ASC LIMIT 200`,
-  ).bind(period).all<{ name: string; value: number; cents: number; contrib: number }>();
-  // Tutar tabloya gitmez, yalnız rozetin basamağı
-  const badge = (cents: number | undefined) => supportTier(cents ?? 0) || undefined;
-  const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, badge: badge(r.cents), contrib: r.contrib || undefined }));
+  ).bind(period).all<{ name: string; value: number; support_cents: number; sub_level: number; sub_until: number; contrib: number }>();
+  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye) ve kurucu destekçi işareti
+  const now = Date.now();
+  const badge = (r: Pick<AccountRow, 'support_cents' | 'sub_level' | 'sub_until'>) => ({ badge: accountTier(r, now) || undefined, founder: supportTier(r.support_cents ?? 0) > 0 || undefined });
+  const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, ...badge(r), contrib: r.contrib || undefined }));
   let me: LeaderRow | null = null;
   if (a) {
     const mine = await env.DB.prepare(`SELECT ${metric} AS value FROM stats WHERE account_id = ? AND period = ?`).bind(a.id, period).first<{ value: number }>();
     if (mine && mine.value > 0) {
       if (a.score_public) {
         const above = await env.DB.prepare(`SELECT COUNT(*) AS n FROM stats s JOIN accounts b ON b.id = s.account_id WHERE s.period = ? AND b.score_public = 1 AND s.${metric} > ?`).bind(period, mine.value).first<{ n: number }>();
-        me = { rank: (above?.n ?? 0) + 1, name: a.name, value: mine.value, badge: badge(a.support_cents), contrib: a.contrib || undefined };
-      } else me = { rank: 0, name: a.name, value: mine.value, hidden: true, badge: badge(a.support_cents), contrib: a.contrib || undefined };
+        me = { rank: (above?.n ?? 0) + 1, name: a.name, value: mine.value, ...badge(a), contrib: a.contrib || undefined };
+      } else me = { rank: 0, name: a.name, value: mine.value, hidden: true, ...badge(a), contrib: a.contrib || undefined };
     }
   }
   return json({ metric, period, rows, me });
@@ -829,28 +864,119 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
 // ---------------------------------------------------------------- destekçi paketi (Polar)
 
 const POLAR_API = 'https://api.polar.sh/v1';
-/** Ödeme oturumu açma sınırı: hesap başına (Polar'a gereksiz istek gitmesin). */
+/** Ödeme oturumu ve abonelik sayfası açma sınırı: hesap başına (Polar'a gereksiz istek gitmesin). */
 const LIMIT_SUPPORT = { max: 20, ms: 60 * 60 * 1000 };
 /** Bildirimin zaman damgası en çok bu kadar eski ya da ileri olabilir (yeniden oynatma). */
 const WEBHOOK_TOLERANCE_S = 300;
 /** Sayılan sipariş durumları (iade edilen kısım tutardan düşülür). */
 const PAID_STATES = ['paid', 'partially_refunded', 'refunded'];
+/** Polar abonelik durumları: dönem sonuna kadar geçerli; ödemesi gecikmiş (Polar yeniden dener). */
+const SUB_LIVE = ['active', 'trialing'];
+const SUB_LATE = 'past_due';
+
+/** Polar API isteği (belirteç POLAR_TOKEN). */
+async function polar(env: Env, method: string, path: string, payload?: unknown): Promise<{ status: number; out: Record<string, unknown> | null }> {
+  const res = await fetch(`${env.POLAR_API ?? POLAR_API}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${env.POLAR_TOKEN}`, ...(payload ? { 'content-type': 'application/json' } : {}) },
+    body: payload ? JSON.stringify(payload) : undefined,
+  }).catch((e: unknown) => {
+    console.error(e);
+    return null;
+  });
+  const out = res ? await res.json().catch(() => null) as Record<string, unknown> | null : null;
+  return { status: res?.status ?? 0, out };
+}
+
+/** Aylık ürünlerin kimlikleri (1., 2., 3. seviye; POLAR_SUB_PRODUCTS). */
+const subProducts = (env: Env): string[] => (env.POLAR_SUB_PRODUCTS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+/** Ürünün seviyesi (aylık ürünlerden biri değilse 0). */
+function levelOfProduct(env: Env, id: unknown): number {
+  const i = subProducts(env).indexOf(String(id));
+  return i >= 0 ? i + 1 : 0;
+}
+
+interface SubRow {
+  id: string; account_id: number; level: number; status: string; period_end: number | null; cancel_at_end: number; started: number;
+  ended: number | null; until: number; activated: number; refunded: number; customer_id: string | null; modified: number;
+}
+
+/** Hesabın geçerli aboneliği: en son başlayanı (ödemesi hiç alınmamış oturumlar sayılmaz). */
+async function currentSub(env: Env, accountId: number): Promise<SubRow | null> {
+  return env.DB.prepare(
+    "SELECT * FROM support_subs WHERE account_id = ? AND status NOT IN ('incomplete', 'incomplete_expired') ORDER BY started DESC, id DESC LIMIT 1",
+  ).bind(accountId).first<SubRow>();
+}
 
 /**
- * Ödeme oturumu: oyuncunun seçtiği seviye (1–3) için tutar sunucuda hesaplanır (seviyenin fiyatı − şimdiye kadarki toplam;
- * shared.ts levelCost), Polar'da oturum açılır, ödeme sayfasının adresi döner. Hesap kimliği siparişin metadata'sına yazılır
- * (Polar bunu bildirimde geri yollar); e-posta ve başka hesap bilgisi gönderilmez. Eski sürümün serbest tutarı (amount) kabul
- * edilmez (2026-11-25'ten beri sabit fiyat).
+ * Hesabın abonelik sütunları support_subs'tan: geçerli aboneliğin seviyesi, geçerli olduğu son an, dönem sonu, yenilenecek mi;
+ * şimdiye kadarki en yüksek seviye (iade edilmemiş; kurucu seviyesi dahil). Kurucu seviyesi (support_tier) önce yazılmış olmalı.
+ */
+async function recomputeSupport(env: Env, accountId: number): Promise<void> {
+  const cur = await currentSub(env, accountId);
+  const peak = await env.DB.prepare('SELECT MAX(level) AS p FROM support_subs WHERE account_id = ? AND activated = 1 AND refunded = 0')
+    .bind(accountId).first<{ p: number | null }>();
+  const renews = !!cur && SUB_LIVE.includes(cur.status) && !cur.cancel_at_end && cur.ended === null && !cur.refunded;
+  await env.DB.prepare('UPDATE accounts SET sub_level = ?, sub_until = ?, sub_end = ?, sub_renews = ?, support_peak = MAX(support_tier, ?) WHERE id = ?')
+    .bind(cur?.level ?? 0, cur?.until ?? 0, cur?.period_end ?? 0, renews ? 1 : 0, peak?.p ?? 0, accountId).run();
+}
+
+/**
+ * Aboneliği Polar'da hemen bitirir (seviye değişince eskisi, iade, hesap silme): ücret bir daha alınmaz. Başarılıysa (ya da
+ * Polar'da zaten bitmiş ya da yoksa) satır bitmiş işaretlenir; olmazsa zamanlı görev yeniden dener (revokeStaleSubs).
+ */
+async function revokeSub(env: Env, id: string): Promise<boolean> {
+  if (!env.POLAR_TOKEN) return false;
+  const r = await polar(env, 'DELETE', `/subscriptions/${encodeURIComponent(id)}`);
+  if (r.status !== 200 && r.status !== 403 && r.status !== 404) {
+    console.error('polar revoke', id, r.status, JSON.stringify(r.out).slice(0, 300));
+    return false;
+  }
+  const now = Date.now();
+  await env.DB.prepare('UPDATE support_subs SET ended = COALESCE(ended, ?1), until = MIN(until, ?1), updated = ?1 WHERE id = ?2').bind(now, id).run();
+  return true;
+}
+
+/**
+ * Seviye değişince (2026-12-02 kullanıcı kararı: birikme yok) yeni abonelik etkin olunca hesabın öteki süren abonelikleri hemen
+ * biter; kalan günleri aktarılmaz.
+ */
+async function revokeOlder(env: Env, accountId: number): Promise<void> {
+  const cur = await currentSub(env, accountId);
+  if (!cur || !SUB_LIVE.includes(cur.status) || cur.ended !== null) return;
+  const { results } = await env.DB.prepare(
+    "SELECT id FROM support_subs WHERE account_id = ? AND id != ? AND ended IS NULL AND status IN ('active', 'trialing', 'past_due')",
+  ).bind(accountId, cur.id).all<{ id: string }>();
+  for (const r of results) await revokeSub(env, r.id);
+  if (results.length) await recomputeSupport(env, accountId);
+}
+
+/** Zamanlı görev: bildirim sırasında bitirilemeyen eski abonelikler (Polar'a ulaşılamadı) yeniden denenir. */
+async function revokeStaleSubs(env: Env): Promise<void> {
+  if (!env.POLAR_TOKEN) return;
+  const { results } = await env.DB.prepare(
+    `SELECT o.id AS id, o.account_id AS account_id FROM support_subs o WHERE o.ended IS NULL AND o.status IN ('active', 'trialing', 'past_due')
+       AND EXISTS (SELECT 1 FROM support_subs n WHERE n.account_id = o.account_id AND n.id != o.id AND n.started > o.started
+         AND n.activated = 1 AND n.ended IS NULL AND n.status IN ('active', 'trialing')) LIMIT 3`,
+  ).all<{ id: string; account_id: number }>();
+  for (const r of results) if (await revokeSub(env, r.id)) await recomputeSupport(env, r.account_id);
+}
+
+/**
+ * Ödeme oturumu (2026-12-02'den beri aylık abonelik): oyuncunun seçtiği seviyenin (1–3) aylık ürünü için Polar'da oturum açılır,
+ * ödeme sayfasının adresi döner. Hesap kimliği ve seviye metadata'ya yazılır (Polar aboneliğe ve siparişe kopyalar); e-posta ve
+ * başka hesap bilgisi gönderilmez. Kurucu seviyesi ve altı ile süren aboneliğin kendi seviyesi satın alınmaz (yenilemesi ve
+ * iptali Aboneliği yönet sayfasında). Başka seviye seçilirse ödemeyle yeni abonelik başlar, eskisi biter (revokeOlder).
  */
 async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<Response> {
-  if (!env.POLAR_TOKEN || !env.POLAR_PRODUCT_ID) return fail(503, 'support_off');
+  const products = subProducts(env);
+  if (!env.POLAR_TOKEN || products.length !== 3) return fail(503, 'support_off');
   const b = await body<{ level?: number; lang?: string }>(req);
   const level = Number(b?.level);
-  if (!Number.isInteger(level) || level < 1 || level > 3) return fail(400, 'bad_amount');
-  const amount = levelCost(a.support_cents ?? 0, level);
-  if (!amount) return fail(409, 'have_level');
-  if (amount < SUPPORT_MIN || amount > SUPPORT_MAX) return fail(400, 'bad_amount');
-  if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], Date.now())) return fail(429, 'support_limit');
+  if (!Number.isInteger(level) || level < 1 || level > 3) return fail(400, 'bad_level');
+  const now = Date.now();
+  if (level <= supportTier(a.support_cents ?? 0) || ((a.sub_until ?? 0) > now && a.sub_level === level)) return fail(409, 'have_level');
+  if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], now)) return fail(429, 'support_limit');
   const site = (env.SITE_URL ?? 'https://warsimbox.com').replace(/\/$/, '');
   const l = langCode(b?.lang) === 'en' ? 'en' : 'tr';
   const ip = clientIp(req);
@@ -858,30 +984,102 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
   // listelenmiş olmalı
   const origin = req.headers.get('origin') ?? '';
   const embed = origin === new URL(site).origin || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : new URL(site).origin;
-  const res = await fetch(`${env.POLAR_API ?? POLAR_API}/checkouts/`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.POLAR_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      products: [env.POLAR_PRODUCT_ID],
-      amount,
-      currency: 'usd',
-      metadata: { account: a.id },
-      embed_origin: embed,
-      success_url: `${site}/destek/?durum=tamam&l=${l}`,
-      return_url: `${site}/destek/?durum=geri&l=${l}`,
-      // Vergi ve para birimi için alıcının ülkesi (Polar'ın önerisi: Worker'da CF-Connecting-IP)
-      ...(ip !== 'yerel' ? { customer_ip_address: ip } : {}),
-    }),
-  }).catch((e: unknown) => {
-    console.error(e);
-    return null;
+  const r = await polar(env, 'POST', '/checkouts/', {
+    products: [products[level - 1]],
+    metadata: { account: a.id, level },
+    embed_origin: embed,
+    success_url: `${site}/destek/?durum=tamam&l=${l}`,
+    return_url: `${site}/destek/?durum=geri&l=${l}`,
+    // Vergi ve para birimi için alıcının ülkesi (Polar'ın önerisi: Worker'da CF-Connecting-IP)
+    ...(ip !== 'yerel' ? { customer_ip_address: ip } : {}),
   });
-  const out = res ? await res.json().catch(() => null) as { url?: string } | null : null;
-  if (!res?.ok || typeof out?.url !== 'string') {
-    console.error('polar checkout', res?.status, JSON.stringify(out).slice(0, 500));
+  if (r.status < 200 || r.status >= 300 || typeof r.out?.url !== 'string') {
+    console.error('polar checkout', r.status, JSON.stringify(r.out).slice(0, 500));
     return fail(502, 'support_failed');
   }
-  return json({ url: out.url });
+  return json({ url: r.out.url });
+}
+
+/** Aboneliği yönet: Polar'ın müşteri sayfası (iptal, iptali geri alma, kart, faturalar); kısa ömürlü oturum adresi. */
+async function supportPortal(env: Env, a: AccountRow): Promise<Response> {
+  if (!env.POLAR_TOKEN) return fail(503, 'support_off');
+  const row = await env.DB.prepare('SELECT customer_id FROM support_subs WHERE account_id = ? AND customer_id IS NOT NULL ORDER BY started DESC LIMIT 1')
+    .bind(a.id).first<{ customer_id: string }>();
+  if (!row) return fail(404, 'no_sub');
+  if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], Date.now())) return fail(429, 'support_limit');
+  const site = (env.SITE_URL ?? 'https://warsimbox.com').replace(/\/$/, '');
+  const r = await polar(env, 'POST', '/customer-sessions/', { customer_id: row.customer_id, return_url: `${site}/` });
+  const url = r.out?.customer_portal_url;
+  if (r.status < 200 || r.status >= 300 || typeof url !== 'string') {
+    console.error('polar portal', r.status, JSON.stringify(r.out).slice(0, 300));
+    return fail(502, 'support_failed');
+  }
+  return json({ url });
+}
+
+/**
+ * Aboneliği iptal (2026-12-02 kullanıcı kararı): son ödeme REFUND_DAYS gün içindeyse VE o ödemeden beri REFUND_PLAY_SEC'ten
+ * az oynandıysa ödeme iade edilir ve abonelik hemen biter; değilse iade yok, abonelik dönem sonunda biter (yenilenmez).
+ * confirm olmadan yalnız ne olacağını söyler (oyuncuya onaydan önce gösterilir). Oynama süresi stats'tan (play_sec; ödeme
+ * bildirimindeki değer play_sec_at).
+ */
+async function supportCancel(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  if (!env.POLAR_TOKEN) return fail(503, 'support_off');
+  const b = await body<{ confirm?: boolean }>(req);
+  const now = Date.now();
+  const cur = await currentSub(env, a.id);
+  if (!cur || cur.ended !== null || cur.refunded || cur.until <= now || !(SUB_LIVE.includes(cur.status) || cur.status === SUB_LATE)) return fail(404, 'no_sub');
+  const order = await env.DB.prepare(
+    "SELECT id, net_cents, refunded_cents, created, play_sec_at FROM support_orders WHERE sub_id = ? AND status IN ('paid', 'partially_refunded') ORDER BY created DESC LIMIT 1",
+  ).bind(cur.id).first<{ id: string; net_cents: number; refunded_cents: number; created: number; play_sec_at: number | null }>();
+  const stats = await env.DB.prepare("SELECT play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id).first<{ play_sec: number }>();
+  const played = order ? Math.max(0, (stats?.play_sec ?? 0) - (order.play_sec_at ?? 0)) : 0;
+  const late = !order || now - order.created >= REFUND_DAYS * DAY_MS;
+  const long = played >= REFUND_PLAY_SEC;
+  // Ödemesiz dönem (%100 indirim): iade edilecek tutar yok
+  const free = !!order && order.net_cents - order.refunded_cents <= 0;
+  const refund = !!order && !free && !late && !long;
+  const info = {
+    refund, amount: order ? order.net_cents - order.refunded_cents : 0, paidAt: order?.created ?? null, playedMin: Math.floor(played / 60),
+    why: refund ? null : !order ? 'no_order' : free ? 'free' : late ? 'days' : 'play', level: cur.level,
+    // İadesiz iptalde seviyenin süreceği son an (ödemesi gecikmişte payıyla)
+    until: SUB_LIVE.includes(cur.status) && cur.period_end ? cur.period_end : cur.until, canceled: !!cur.cancel_at_end,
+  };
+  if (!b?.confirm) return json(info);
+  if (!refund && cur.cancel_at_end) return json({ ...info, done: true });
+  if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], now)) return fail(429, 'support_limit');
+  if (refund && order) {
+    // İade tutarı vergisiz (Polar vergiyi orantılı kendisi iade eder): siparişin güncel hâlinden
+    const o = await polar(env, 'GET', `/orders/${encodeURIComponent(order.id)}`);
+    const left = cents(o.out?.net_amount) - cents(o.out?.refunded_amount);
+    if (o.status !== 200 || left <= 0) {
+      console.error('polar order', order.id, o.status, JSON.stringify(o.out).slice(0, 300));
+      if (o.status !== 200) return fail(502, 'support_failed');
+    } else {
+      const r = await polar(env, 'POST', '/refunds/', { order_id: order.id, reason: 'customer_request', amount: left, comment: 'Oyun içi iptal: iade koşulları uygun' });
+      // 403 RefundedAlready: zaten iade edilmiş
+      if (r.status !== 201 && r.status !== 200 && r.status !== 403) {
+        console.error('polar refund', order.id, r.status, JSON.stringify(r.out).slice(0, 300));
+        return fail(502, 'support_failed');
+      }
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE support_orders SET refunded_cents = net_cents, status = 'refunded', updated = ? WHERE id = ?").bind(now, order.id),
+      env.DB.prepare('UPDATE support_subs SET refunded = 1, until = MIN(until, ?1), ended = COALESCE(ended, ?1), updated = ?1 WHERE id = ?2').bind(now, cur.id),
+    ]);
+    await revokeSub(env, cur.id);
+  } else {
+    const r = await polar(env, 'PATCH', `/subscriptions/${encodeURIComponent(cur.id)}`, { cancel_at_period_end: true });
+    // 403 AlreadyCanceledSubscription: zaten iptal edilmiş
+    if (r.status !== 200 && r.status !== 403) {
+      console.error('polar cancel', cur.id, r.status, JSON.stringify(r.out).slice(0, 300));
+      return fail(502, 'support_failed');
+    }
+    // Etkin abonelikte pay kalkar (yenilenmeyecek); ödemesi gecikmiş abonelik payıyla biter
+    await env.DB.prepare('UPDATE support_subs SET cancel_at_end = 1, until = ?, updated = ? WHERE id = ?').bind(info.until, now, cur.id).run();
+  }
+  await recomputeSupport(env, a.id);
+  return json({ ...info, done: true });
 }
 
 /**
@@ -922,37 +1120,124 @@ interface PolarOrder {
   refunded_tax_amount?: unknown;
   currency?: unknown;
   product_id?: unknown;
+  subscription_id?: unknown;
+  metadata?: Record<string, unknown> | null;
+}
+
+interface PolarSub {
+  id?: unknown;
+  status?: unknown;
+  product_id?: unknown;
+  customer_id?: unknown;
+  current_period_end?: unknown;
+  cancel_at_period_end?: unknown;
+  started_at?: unknown;
+  created_at?: unknown;
+  modified_at?: unknown;
+  ended_at?: unknown;
   metadata?: Record<string, unknown> | null;
 }
 
 const cents = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
+/** ISO zamanı → ms (yoksa null). */
+function isoMs(v: unknown): number | null {
+  if (typeof v !== 'string') return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
+/** Bildirimdeki hesap kimliği (metadata.account) geçerli ve hesap duruyorsa onu döndürür. */
+async function liveAccount(env: Env, v: unknown): Promise<number> {
+  const id = Number(v);
+  if (!Number.isInteger(id) || id <= 0) return 0;
+  return (await env.DB.prepare('SELECT 1 FROM accounts WHERE id = ?').bind(id).first()) ? id : 0;
+}
 
 /**
- * Polar'ın sipariş bildirimi: sipariş yazılır (aynı bildirim yeniden gelirse üstüne), iade edilen kısım hiç azalmaz (bildirimler
- * sırasız gelebilir), hesabın toplamı yeniden hesaplanır. Başka ürünün, hesabı silinmiş ya da kimliksiz siparişi yok sayılır.
+ * Polar'ın bildirimi (Standard Webhooks imzalı): abonelik (subscription.*) ya da sipariş (order.paid, order.refunded,
+ * order.updated). Başka ürünün, hesabı silinmiş ya da kimliksiz olanı yok sayılır.
  */
 async function supportWebhook(req: Request, env: Env): Promise<Response> {
   if (!env.POLAR_WEBHOOK_SECRET) return fail(503, 'support_off');
   const raw = await req.text();
   if (!(await webhookSigned(env.POLAR_WEBHOOK_SECRET, req.headers, raw))) return fail(403, 'bad_signature');
-  let ev: { type?: unknown; data?: PolarOrder };
+  let ev: { type?: unknown; data?: unknown };
   try {
     ev = JSON.parse(raw) as typeof ev;
   } catch {
     return fail(400, 'bad_body');
   }
-  const o = ev.data;
-  if (!['order.paid', 'order.refunded', 'order.updated'].includes(String(ev.type)) || !o || typeof o.id !== 'string') return json({ ok: true, skip: 'type' });
-  if (env.POLAR_PRODUCT_ID && o.product_id !== env.POLAR_PRODUCT_ID) return json({ ok: true, skip: 'product' });
+  const type = String(ev.type);
+  if (type.startsWith('subscription.') && ev.data && typeof ev.data === 'object') return json(await subscriptionEvent(env, ev.data as PolarSub));
+  if (['order.paid', 'order.refunded', 'order.updated'].includes(type) && ev.data && typeof ev.data === 'object') return json(await orderEvent(env, ev.data as PolarOrder));
+  return json({ ok: true, skip: 'type' });
+}
+
+/**
+ * Abonelik bildirimi (2026-12-02): satır yazılır (Polar'daki değişiklik zamanı eskiyse yok sayılır: bildirimler sırasız gelebilir),
+ * seviyenin geçerli olduğu son an hesaplanır, hesabın sütunları yenilenir. Etkin abonelik geldiyse hesabın öteki abonelikleri biter.
+ * Geçerlilik: etkin abonelik dönem sonuna kadar (yenilenecekse yenileme bildirimi gecikirse diye SUB_GRACE_MS fazla), ödemesi
+ * gecikmiş abonelik dönem sonundan SUB_PAST_DUE_MS sonrasına kadar, biten abonelik bittiği ana kadar.
+ */
+async function subscriptionEvent(env: Env, s: PolarSub): Promise<Record<string, unknown>> {
+  if (typeof s.id !== 'string') return { ok: true, skip: 'sub' };
+  const level = levelOfProduct(env, s.product_id);
+  if (!level) return { ok: true, skip: 'product' };
+  const old = await env.DB.prepare('SELECT * FROM support_subs WHERE id = ?').bind(s.id).first<SubRow>();
+  const accountId = (await liveAccount(env, s.metadata?.account)) || (old ? await liveAccount(env, old.account_id) : 0);
+  if (!accountId) return { ok: true, skip: 'account' };
+  const now = Date.now();
+  const modified = isoMs(s.modified_at) ?? isoMs(s.created_at) ?? now;
+  if (old && old.modified > modified) return { ok: true, skip: 'stale' };
+  const status = String(s.status ?? '');
+  const periodEnd = isoMs(s.current_period_end);
+  const cancelAtEnd = s.cancel_at_period_end === true;
+  const ended = isoMs(s.ended_at) ?? old?.ended ?? null;
+  const started = isoMs(s.started_at) ?? old?.started ?? isoMs(s.created_at) ?? now;
+  let until = 0;
+  if (ended !== null) until = ended;
+  else if (SUB_LIVE.includes(status) && periodEnd) until = periodEnd + (cancelAtEnd ? 0 : SUB_GRACE_MS);
+  else if (status === SUB_LATE && periodEnd) until = periodEnd + SUB_PAST_DUE_MS;
+  // İade edilen abonelik iade anında bitti
+  if (old?.refunded) until = Math.min(until, old.until);
+  const activated = old?.activated || SUB_LIVE.includes(status) || status === SUB_LATE ? 1 : 0;
+  const customer = typeof s.customer_id === 'string' ? s.customer_id : old?.customer_id ?? null;
+  await env.DB.prepare(
+    `INSERT INTO support_subs (id, account_id, level, status, period_end, cancel_at_end, started, ended, until, activated, refunded, customer_id, modified, updated)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET level = excluded.level, status = excluded.status, period_end = excluded.period_end,
+       cancel_at_end = excluded.cancel_at_end, started = excluded.started, ended = excluded.ended, until = excluded.until,
+       activated = MAX(activated, excluded.activated), customer_id = excluded.customer_id, modified = excluded.modified, updated = excluded.updated`,
+  ).bind(s.id, accountId, level, status, periodEnd, cancelAtEnd ? 1 : 0, started, ended, until, activated, customer, modified, now).run();
+  await recomputeSupport(env, accountId);
+  if (SUB_LIVE.includes(status) && ended === null) await revokeOlder(env, accountId);
+  return { ok: true };
+}
+
+/**
+ * Sipariş bildirimi: sipariş yazılır (aynı bildirim yeniden gelirse üstüne), iade edilen kısım hiç azalmaz (bildirimler sırasız
+ * gelebilir). Tek seferlik eski paketin siparişleri kurucu seviyesini verir (toplam iadeler düşülerek yeniden hesaplanır);
+ * aylık ödemeler yalnız kayıt içindir (iade kuralı için ödeme anındaki oynama süresi). Aylık ödemesi tam iade edilen abonelik
+ * o an biter ve Polar'da da sona erdirilir.
+ */
+async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unknown>> {
+  if (typeof o.id !== 'string') return { ok: true, skip: 'order' };
+  const oneTime = !!env.POLAR_PRODUCT_ID && o.product_id === env.POLAR_PRODUCT_ID;
+  const monthly = !!levelOfProduct(env, o.product_id);
+  if (!oneTime && !monthly) return { ok: true, skip: 'product' };
   const status = String(o.status ?? '');
-  if (!PAID_STATES.includes(status)) return json({ ok: true, skip: 'status' });
-  const accountId = Number(o.metadata?.account);
-  if (!Number.isInteger(accountId) || accountId <= 0) return json({ ok: true, skip: 'account' });
-  if (!(await env.DB.prepare('SELECT 1 FROM accounts WHERE id = ?').bind(accountId).first())) return json({ ok: true, skip: 'gone' });
+  if (!PAID_STATES.includes(status)) return { ok: true, skip: 'status' };
+  const subId = monthly && typeof o.subscription_id === 'string' ? o.subscription_id : null;
+  let accountId = await liveAccount(env, o.metadata?.account);
+  if (!accountId && subId) {
+    const row = await env.DB.prepare('SELECT account_id FROM support_subs WHERE id = ?').bind(subId).first<{ account_id: number }>();
+    accountId = row ? await liveAccount(env, row.account_id) : 0;
+  }
+  if (!accountId) return { ok: true, skip: 'account' };
   const currency = String(o.currency ?? '').toLowerCase();
   if (currency !== 'usd') console.error('polar order currency', o.id, currency);
-  // Basamak oyuncunun ödediği tutardan (vergi dahil): Türkiye'de KDV fiyatın içinde, vergi öncesi tutar (net_amount) 1 $'lık
-  // ödemede 0,83 $ kalıyordu ve rozet gelmiyordu. İade de vergisiyle birlikte düşülür. (Sütun adı net_cents eski.)
+  // Tutar oyuncunun ödediğinden (vergi dahil): Türkiye'de KDV fiyatın içinde, vergi öncesi tutar (net_amount) 1 $'lık ödemede
+  // 0,83 $ kalıyordu. İade de vergisiyle birlikte düşülür. (Sütun adı net_cents eski.)
   const paid = o.total_amount !== undefined ? cents(o.total_amount) : cents(o.net_amount);
   const refunded = cents(o.refunded_amount) + (o.total_amount !== undefined ? cents(o.refunded_tax_amount) : 0);
   const now = Date.now();
@@ -960,26 +1245,31 @@ async function supportWebhook(req: Request, env: Env): Promise<Response> {
     env.DB.prepare(
       // play_sec_at: ilk bildirimdeki toplam oynama süresi (iade kuralı: ödemeden sonra 2,5 saat ve üstü oynandıysa iade yok);
       // sonraki bildirimler değiştirmez
-      `INSERT INTO support_orders (id, account_id, net_cents, refunded_cents, currency, status, created, updated, play_sec_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT play_sec FROM stats WHERE account_id = ?2 AND period = 'all'), 0))
+      `INSERT INTO support_orders (id, account_id, net_cents, refunded_cents, currency, status, created, updated, play_sec_at, sub_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT play_sec FROM stats WHERE account_id = ?2 AND period = 'all'), 0), ?)
        ON CONFLICT (id) DO UPDATE SET net_cents = excluded.net_cents, refunded_cents = MAX(refunded_cents, excluded.refunded_cents),
          status = excluded.status, updated = excluded.updated`,
-    ).bind(o.id, accountId, paid, refunded, currency, status, now, now),
-    // Basamaklar dolar üzerinden: başka para birimindeki sipariş sayılmaz (oturum hep USD açılır). Toplam tutar ve sayılan
+    ).bind(o.id, accountId, paid, refunded, currency, status, now, now, subId),
+    // Kurucu seviyesi yalnız tek seferlik siparişlerden, dolar üzerinden (oturum hep USD açılırdı): toplam tutar ve sayılan
     // ödeme sayısı (iadesi tam yapılmamış ödemeler)
     env.DB.prepare(
       `UPDATE accounts SET
          support_cents = (SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)), 0) FROM support_orders
-           WHERE account_id = ?1 AND currency = 'usd' AND status IN ('paid', 'partially_refunded', 'refunded')),
+           WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded', 'refunded')),
          support_count = (SELECT COUNT(*) FROM support_orders
-           WHERE account_id = ?1 AND currency = 'usd' AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
+           WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
        WHERE id = ?1`,
     ).bind(accountId),
   ]);
-  // Seviye (rozet) toplamdan: eşikler tek yerde (shared.ts supportTier)
+  // Kurucu seviyesi toplamdan: eşikler tek yerde (shared.ts supportTier)
   const total = await env.DB.prepare('SELECT support_cents AS c FROM accounts WHERE id = ?').bind(accountId).first<{ c: number }>();
   await env.DB.prepare('UPDATE accounts SET support_tier = ? WHERE id = ?').bind(supportTier(total?.c ?? 0), accountId).run();
-  return json({ ok: true });
+  if (subId && paid > 0 && refunded >= paid) {
+    await env.DB.prepare('UPDATE support_subs SET refunded = 1, until = MIN(until, ?1), ended = COALESCE(ended, ?1), updated = ?1 WHERE id = ?2').bind(now, subId).run();
+    await revokeSub(env, subId);
+  }
+  await recomputeSupport(env, accountId);
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- yönetici
@@ -998,13 +1288,17 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
     const saves = await env.DB.prepare('SELECT meta FROM saves WHERE account_id = ? ORDER BY created DESC LIMIT 5').bind(a.id).all<{ meta: string }>();
     const stats = await env.DB.prepare("SELECT * FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id).first<{ play_sec?: number }>();
     // Destekçi paketi siparişleri ve iade kuralı için ödemeden sonra oynanan süre
-    const orders = await env.DB.prepare('SELECT id, net_cents, refunded_cents, currency, status, created, play_sec_at FROM support_orders WHERE account_id = ? ORDER BY created DESC')
-      .bind(a.id).all<{ id: string; net_cents: number; refunded_cents: number; currency: string; status: string; created: number; play_sec_at: number | null }>();
+    const orders = await env.DB.prepare('SELECT id, net_cents, refunded_cents, currency, status, created, play_sec_at, sub_id FROM support_orders WHERE account_id = ? ORDER BY created DESC')
+      .bind(a.id).all<{ id: string; net_cents: number; refunded_cents: number; currency: string; status: string; created: number; play_sec_at: number | null; sub_id: string | null }>();
+    const subs = await env.DB.prepare('SELECT * FROM support_subs WHERE account_id = ? ORDER BY started DESC').bind(a.id).all<SubRow>();
+    const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
     return json({
       name: a.name, email: a.email, lang: a.lang, legalVersion: a.legal_version, newsOpt: !!a.news_opt,
       created: new Date(a.created).toISOString(), lastLogin: new Date(a.last_login).toISOString(), stats,
-      support: { cents: a.support_cents ?? 0, tier: a.support_tier ?? 0, count: a.support_count ?? 0, orders: orders.results.map((o) => ({
-        id: o.id, usd: o.net_cents / 100, refundedUsd: o.refunded_cents / 100, currency: o.currency, status: o.status,
+      support: { tier: accountTier(a), founderCents: a.support_cents ?? 0, founderTier: a.support_tier ?? 0, peak: supportPeak(a), count: a.support_count ?? 0,
+        subs: subs.results.map((r) => ({ id: r.id, level: r.level, status: r.status, started: iso(r.started), periodEnd: iso(r.period_end), until: iso(r.until), cancelAtEnd: !!r.cancel_at_end, ended: iso(r.ended), refunded: !!r.refunded })),
+        orders: orders.results.map((o) => ({
+        id: o.id, monthly: !!o.sub_id, usd: o.net_cents / 100, refundedUsd: o.refunded_cents / 100, currency: o.currency, status: o.status,
         paidAt: new Date(o.created).toISOString(), daysSince: Math.floor((Date.now() - o.created) / DAY_MS),
         playedSinceMin: o.play_sec_at === null ? null : Math.round(((stats?.play_sec ?? 0) - o.play_sec_at) / 60),
       })) },
@@ -1054,6 +1348,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (m === 'POST' && path === '/stats') return reportStats(req, env, a);
   if (m === 'POST' && path === '/support/checkout') return supportCheckout(req, env, a);
+  if (m === 'POST' && path === '/support/portal') return supportPortal(env, a);
+  if (m === 'POST' && path === '/support/cancel') return supportCancel(req, env, a);
   return fail(404, 'not_found');
 }
 
@@ -1173,5 +1469,7 @@ export default {
     ctx.waitUntil(sendNextNewsMail(env, Date.now()).then(() => sendNextThanksMail(env, Date.now())));
     // Fazla kayıt temizliği e-postadan bağımsız (e-posta hatası onu durdurmasın)
     ctx.waitUntil(cleanupExpiredSaves(env, Date.now()).catch((e: unknown) => console.error('kayıt temizliği', e)));
+    // Seviye değişince bitirilemeyen eski abonelikler (Polar'a ulaşılamadı) yeniden denenir
+    ctx.waitUntil(revokeStaleSubs(env).catch((e: unknown) => console.error('abonelik', e)));
   },
 } satisfies ExportedHandler<Env>;

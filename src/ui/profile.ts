@@ -3,9 +3,9 @@
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
 // paketi düğmesi (Google Play uygulamasında yok).
 
-import { type Profile, changePassword, deleteAccount, fetchProfile, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
+import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, founderTier, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
-import { CONTRIB_RANKS, METRICS, PASS_MAX, PASS_MIN, type FeedbackStatus, type Metric, cleanEmail, contribRank, validEmail } from '../net/shared';
+import { CONTRIB_RANKS, METRICS, PASS_MAX, PASS_MIN, type FeedbackStatus, type Metric, cleanEmail, contribRank, slotsFor, validEmail } from '../net/shared';
 import { $, esc, focusField } from './dom';
 import { HINT, LABEL, fmtValue } from './leaderboard';
 import { codeInput, codeSentText, consentBoxes, emailInput } from './loginBox';
@@ -319,17 +319,28 @@ export class ProfileBox {
     }
   }
 
-  /** Destekçi satırı: rozet ve kayıt yeri; paket düğmesi (Play uygulamasında yok, rozet yine görünür). */
+  /**
+   * Destekçi satırı: rozet, kurucu seviyesi ya da aboneliğin durumu (yenilenme ya da bitiş günü), kayıt yeri; paket düğmesi
+   * (abonelik yönetimi pencerede; Play uygulamasında yok, rozet yine görünür).
+   */
   private supportRow(p: Profile): string {
     const a = p.account;
     const btn = SUPPORT_ON && !p.offline ? `<button type="button" class="link" data-pf="support">${L('Destekçi paketi', 'Supporter pack')}</button>` : '';
-    if (!a.badge) return btn ? `<div class="pf-sup">${btn}</div>` : '';
-    const n = a.supportCount ?? 0;
-    const usd = `${((a.support ?? 0) / 100).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: 2 })} $`;
-    return `<div class="pf-sup">${badgeSvg(a.badge, '2.2em')}<span><b>${badgeName(a.badge)}</b><span class="muted small">${L(
-      `Destekçi · ${n} ödeme, toplam ${usd} · ${a.slots ?? 3} kayıt yeri`,
-      `Supporter · ${n} ${n === 1 ? 'payment' : 'payments'}, ${usd} in total · ${a.slots ?? 3} save slots`,
-    )}</span></span>${btn}</div>`;
+    const tier = accountTier(a);
+    const f = founderTier(a);
+    const sub = a.sub;
+    if (!tier && !sub) return btn ? `<div class="pf-sup">${btn}</div>` : '';
+    const day = (t: number) => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+    const parts: string[] = [];
+    if (f) parts.push(L(`Kurucu destekçi · ${f}. seviye kalıcı`, `Founding supporter · level ${f} for good`));
+    if (sub && sub.until > Date.now()) {
+      parts.push(sub.renews
+        ? L(`${sub.level}. seviye abonelik · ${day(sub.end)} tarihinde yenilenir`, `Level ${sub.level} subscription · renews on ${day(sub.end)}`)
+        : L(`${sub.level}. seviye abonelik · ${day(sub.until)} tarihinde biter`, `Level ${sub.level} subscription · ends on ${day(sub.until)}`));
+    } else if (sub) parts.push(L(`Abonelik ${day(sub.until)} tarihinde bitti`, `Subscription ended on ${day(sub.until)}`));
+    parts.push(L(`${slotsFor(tier)} kayıt yeri`, `${slotsFor(tier)} save slots`));
+    const badge = tier ? badgeSvg(tier, '2.2em', f > 0) : '';
+    return `<div class="pf-sup">${badge}<span><b>${tier ? badgeName(tier) : L('Destekçi', 'Supporter')}</b><span class="muted small">${parts.join(' · ')}</span></span>${btn}</div>`;
   }
 
   /**
@@ -411,7 +422,7 @@ export class ProfileBox {
         </form>`
       : '';
     this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
-      <div class="pf-who"><b>${esc(a.name)}${a.badge ? ` ${badgeSvg(a.badge, '1.3em')}` : ''}${contribRank(a.contrib ?? 0) ? ` ${rankSvg(contribRank(a.contrib ?? 0), '1.3em', a.contrib)}` : ''}</b><span class="muted small">${L('Hesap açılışı', 'Joined')} ${dateFmt.format(a.created)}${p.offline ? '' : ` · ${L('bulutta', 'in the cloud')} ${p.saves} ${L('kayıt', p.saves === 1 ? 'save' : 'saves')}`} · ${L('Dil', 'Language')}: ${LANG === 'en' ? 'English' : 'Türkçe'}</span></div>
+      <div class="pf-who"><b>${esc(a.name)}${accountTier(a) ? ` ${badgeSvg(accountTier(a), '1.3em', founderTier(a) > 0)}` : ''}${contribRank(a.contrib ?? 0) ? ` ${rankSvg(contribRank(a.contrib ?? 0), '1.3em', a.contrib)}` : ''}</b><span class="muted small">${L('Hesap açılışı', 'Joined')} ${dateFmt.format(a.created)}${p.offline ? '' : ` · ${L('bulutta', 'in the cloud')} ${p.saves} ${L('kayıt', p.saves === 1 ? 'save' : 'saves')}`} · ${L('Dil', 'Language')}: ${LANG === 'en' ? 'English' : 'Türkçe'}</span></div>
       ${p.offline ? '' : `<div class="pf-email"><span class="small ${p.email ? '' : 'muted'}">${p.email ? esc(p.email) : L('E-posta eklenmemiş', 'No email added')}</span>
         <button type="button" class="link" data-pf="mail">${this.mailOpen ? L('Vazgeç', 'Cancel') : p.email ? L('Düzenle', 'Edit') : L('Ekle', 'Add')}</button></div>`}
       ${mail}

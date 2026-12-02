@@ -11,9 +11,9 @@ import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
 import { mapPreview } from './mapPreview';
 import { earlyAccess } from '../net/shared';
-import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveSlotCount } from '../persist';
+import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, founderTier } from '../persist';
 import { SavesPanel } from './savesList';
-import { autoSlotFor } from '../saveSlots';
+import { autoSlotFor, isOldSlot } from '../saveSlots';
 import { NEWS, newsCard, syncNewsMarks } from './news';
 import { enterFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen';
 import { $, esc, focusField } from './dom';
@@ -108,7 +108,9 @@ export class MainMenu {
         enterFullscreen();
         void this.game.loadSave(id);
       };
-      if (m && this.noAutoSlot(m.playerName)) this.warnNoAutoSlot(m.playerName, L('Otomatik kayıtsız devam et', 'Continue without autosave'), go);
+      // Eski yerdeki kayıt (yüklenir, üstüne kaydedilmez): ayrı uyarı, oyunun son hâlinin nereye yazılacağını da söyler
+      if (m && isOldSlot(m, saveSlotCount())) this.game.openSaveFrom(this.saves.list, m, go);
+      else if (m && this.noAutoSlot(m.playerName)) this.warnNoAutoSlot(m.playerName, L('Otomatik kayıtsız devam et', 'Continue without autosave'), go);
       else go();
     }, () => this.render());
     this.board = new LeaderboardPanel(() => this.render());
@@ -201,7 +203,7 @@ export class MainMenu {
   /** Seçili harita yapım aşamasında ve hesapta erken erişim yok. */
   private locked(): boolean {
     // Geliştirme sunucusunda (npm run dev) kilit yok: yerelde deneme için; derlemede bu yol yoktur
-    return !!mapById(this.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(currentAccount()?.support ?? 0);
+    return !!mapById(this.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(accountTier());
   }
 
   /** Komutan adı geçerli mi; değilse hata yazılır ve alana odaklanılır. */
@@ -242,7 +244,7 @@ export class MainMenu {
 
   /** Hesapta bu adlı oyunun otomatik kaydı için yer yok mu (liste henüz gelmediyse sorulmaz; oyunda ayrıca bakılır). */
   private noAutoSlot(playerName: string): boolean {
-    return !!currentAccount() && !this.saves.loading && autoSlotFor(this.saves.list, playerName, saveSlotCount()) === null;
+    return !!currentAccount() && !this.saves.loading && autoSlotFor(this.saves.list, playerName, saveSlotCount(), saveKeepCount()) === null;
   }
 
   private warnNoAutoSlot(playerName: string, goLabel: string, go: () => void): void {
@@ -449,11 +451,11 @@ export class MainMenu {
     // Ansiklopedi gerçek bağlantı (arama motorları düğmeyi değil bağlantıyı izler)
     // Destekçi paketi (Google Play uygulamasında yok): rozeti olana kendi rozeti, olmayana madalya simgesi; telefonda yalnız simge
     const sup = SUPPORT_ON
-      ? `<button class="mm-login tut-btn sp-btn" data-mm="support" title="${L('Destekçi paketi', 'Supporter pack')}" aria-label="${L('Destekçi paketi', 'Supporter pack')}">${acc?.badge ? badgeSvg(acc.badge, '1.25em') : SUPPORT_ICON}<span>${L('Destekçi paketi', 'Supporter pack')}</span></button>`
+      ? `<button class="mm-login tut-btn sp-btn" data-mm="support" title="${L('Destekçi paketi', 'Supporter pack')}" aria-label="${L('Destekçi paketi', 'Supporter pack')}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : SUPPORT_ICON}<span>${L('Destekçi paketi', 'Supporter pack')}</span></button>`
       : '';
     const newsBtn = `${lang}${sup}<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a><button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
     const top = acc
-      ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${acc.badge ? badgeSvg(acc.badge, '1.3em') : '<i></i>'}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
+      ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', founderTier(acc) > 0) : '<i></i>'}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
     const foes = TEAM_SITES.slice(1, this.enemies + 1)
       .map((t) => `<span class="mm-foe"><i style="background:${t.color}"></i>${t.name}</span>`).join('');

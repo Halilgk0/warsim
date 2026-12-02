@@ -620,16 +620,32 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     USD sayılır. İade kuralı: ödemeden sonra 7 gün içinde ve toplam 2,5 saatten az oynandıysa; sipariş ilk yazılınca hesabın
     toplam oynama süresi `play_sec_at`'e girer (migration 0010), `tools/admin.mjs` bilgi çıktısı `support.orders[].playedSinceMin`
     verir. Ödeme oyunun üstünde Polar'ın gömülü sayfasında (`support.ts` `embed`, iframe + `POLAR_CHECKOUT` mesajları; oturum
-    `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). 2026-11-25'ten beri sabit fiyatlı üç seviye
-    (`shared.ts` `LEVEL_PRICES`, `levelCost`): 1. seviye 3 $ (el sıkışma, bronz), 2. seviye 7 $ (kanatlar, gri, +1 yer), 3. seviye
-    10 $ (altın kask, +2 yer, erken erişim: `earlyAccess`). Seviye toplamdan (`supportTier`), birikir: üste geçerken fark ödenir; tutarı
-    sunucu seviyeden hesaplar (`supportCheckout` `level`; eski serbest tutar reddedilir). 1. seviyenin eşiği 1 $ (eski düzende 1 $
-    ödeyenler düşmesin). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle
-    güncellenir. Rozetler `ui/badges.ts` (sınıf `sbadge`; `.badge` panel etiketidir). Ödemeden önce pencerede
+    `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). Üç seviye (`shared.ts` `LEVEL_PRICES`):
+    1. seviye 3 $ (el sıkışma, bronz), 2. seviye 7 $ (kanatlar, gri, +1 yer), 3. seviye 10 $ (altın kask, +2 yer, erken erişim:
+    `earlyAccess`). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
+    - **Aylık abonelik** (2026-12-02; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
+      sırayla 1–3; jetonun kapsamları `checkouts:write`, `subscriptions:write`, `customer_sessions:write`). Bildirimler
+      `subscription.*` → `support_subs` (eskimiş bildirim `modified` ile atlanır), hesapta `sub_level`, `sub_until` (dönem sonu + 12 sa
+      pay; iptal edilmişse tam dönem sonu; ödeme alınamazsa + 2 gün), `sub_end`, `sub_renews`. Etkin seviye `tierOf` = kurucu seviyesi ile
+      süresi dolmamış aboneliğin büyüğü (sunucu `accountTier`, istemci `persist.ts` `accountTier`; süre istemcide de denetlenir).
+      Birikme yok: başka seviyeye geçmek yeni abonelik açar, yeni abonelik başlayınca eskisi iptal edilir (`revokeOlder`; başarısızsa
+      zamanlı görev `revokeStaleSubs` yeniden dener), kalan günler aktarılmaz. "Aboneliği yönet" Polar müşteri portalını açar
+      (`/api/support/portal`; kart, fatura, iptali geri alma). Aylık siparişin tam iadesi aboneliği bitirir.
+      İptal oyunda "Aboneliği iptal et" (`/api/support/cancel`; önce `confirm`suz ön izleme, sonra onay): son ödemenin üstünden
+      `REFUND_DAYS` (7) gün geçmemiş VE o ödemeden beri `REFUND_PLAY_SEC` (2 sa; `stats.play_sec` − `support_orders.play_sec_at`)
+      az oynanmışsa Polar'da iade (`/refunds/`, tutar vergisiz `net_amount − refunded_amount`, siparişten okunur) ve abonelik hemen
+      biter; değilse iade yok, `cancel_at_period_end` (dönem sonunda biter). Seviye değişiminde biten eskiye iade yok. Jetona
+      `refunds:write` ve `orders:read` de gerekir. Kurucuların tek seferlik iadeleri eski kuralla (2,5 sa) elle. Hesap silinince abonelik iptal edilir (`eraseAccount`).
+    - **Kurucu destekçi**: abonelikten önce tek seferlik ödeyenler (`support_orders.sub_id IS NULL`, `supportTier` toplamdan; 1. seviye
+      eşiği 1 $). Seviyesi kalıcı, rozetinde altın yıldız (`badges.ts` `founderStar`), oyunda bir kez bildirim (`warsim.kurucu.<ad>`).
+      Kurucu kendi seviyesine ya da altına abone olamaz (`have_level`).
+    - **Abonelik bitince**: ayrıcalıklar kalkar, kayıtlar silinmez. `accounts.support_peak` (iadesiz en yüksek seviye) `keepFor`'a girer:
+      fazladan yerler "eski yer" olur (yüklenir, üstüne yazılmaz; `saveSlots.ts` `isOldSlot`, otomatik kayıt oraya gitmez). Eski yerden
+      oyuna girerken uyarı (`game.ts` `openSaveFrom`), abonelik bitince bir kez bildirim (`warsim.abonelik.<ad>`, `checkSupportNotice`). Rozetler `ui/badges.ts` (sınıf `sbadge`; `.badge` panel etiketidir). Ödemeden önce pencerede
     rozetler kilitli "Özel rozet". Skor tablosuna yalnız basamak gider, tutar gitmez. Ödeme penceresi kapanınca oyun hesabı
     yeniler, rozet gelince teşekkür penceresi açar (yeni sekmede ödenirse `public/destek/`'e dönülür). Google Play uygulamasında
     (`platform.ts` `IN_PLAY_APP`) ve eski adreste düğmeler yok (Play kuralı). Sırlar Cloudflare'de: `POLAR_TOKEN`,
-    `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_ID`; deneme için `POLAR_API` sandbox adresi ve `SITE_URL`. Yerel denemede
+    `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_ID` (eski tek seferlik ürün; iadeleri için), `POLAR_SUB_PRODUCTS`; deneme için `POLAR_API` sandbox adresi ve `SITE_URL`. Yerel denemede
     `wrangler dev --var POLAR_WEBHOOK_SECRET:...` ve imzalı sahte bildirim.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

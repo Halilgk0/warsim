@@ -11,8 +11,7 @@
 // Pencere açıkken simülasyon durur (game.ts tick), ama hiçbir şey kapanmaz ya da sıfırlanmaz: planlayıcı, açık pencereler, seçim
 // ve seçilen oyun hızı olduğu gibi kalır; reklam yalnız üstte bir katmandır. Tuşlar, dokunuşlar ve geri tuşu reklamda kalır.
 
-import { currentAccount } from '../persist';
-import { supportTier } from '../net/shared';
+import { accountTier } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { badgeName, badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
@@ -64,7 +63,7 @@ function load(): State {
 
 /** Destekçi seviyesi (misafir 0). */
 function tier(): number {
-  return supportTier(currentAccount()?.support ?? 0);
+  return accountTier();
 }
 
 export class AdBox {

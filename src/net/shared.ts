@@ -48,7 +48,7 @@ export function emailKey(e: string): string {
 }
 
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-12-01';
+export const LEGAL_VERSION = '2026-12-02';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla
@@ -66,43 +66,62 @@ export const SAVE_CLEANUP_DAYS = 7;
 export const SAVE_SLOTS_OLD = 3;
 export const SAVE_SLOTS2_AT = Date.UTC(2026, 10, 25);
 
-/** Hesabın tutabileceği kayıt sayısı (fazlası temizlenir): yer sayısı, eski hesapta en az SAVE_SLOTS_OLD. */
-export function keepFor(created: number, cents: number): number {
-  const n = slotsFor(cents);
+/**
+ * Hesabın tutabileceği kayıt sayısı (fazlası temizlenir): yer sayısı, eski hesapta en az SAVE_SLOTS_OLD. Abonelik bitince
+ * fazladan yerlerdeki kayıtlar silinmez (2026-12-02): şimdiye kadarki en yüksek seviyenin (peak, iade edilmemiş) yer sayısı
+ * kadar tutulur; yer sayısının dışındakiler "eski yer" olur (yüklenir, üstüne yazılmaz).
+ */
+export function keepFor(created: number, tier: number, peak = tier): number {
+  const n = Math.max(slotsFor(tier), slotsFor(peak));
   return created < SAVE_SLOTS2_AT ? Math.max(n, SAVE_SLOTS_OLD) : n;
 }
 /** Yer numarası geçerli mi (1..n; n verilmezse en büyük yer sayısı). */
 export const validSlot = (s: unknown, n = SAVE_SLOTS_MAX): s is number => typeof s === 'number' && Number.isInteger(s) && s >= 1 && s <= n;
 
 /**
- * Destekçi paketi (2026-11-21; 2026-11-25'ten beri sabit fiyatlı üç seviye): ödeme Polar'ın sayfasında (satıcı Polar); kart
- * bilgisi oyuna ve sunucuya gelmez. Seviye hesabın toplam ödemesinden (iade düşülür), birikir: üst seviyeye geçerken yalnız
- * fark ödenir. 1. seviye 3 $ (el sıkışma rozeti), 2. seviye 7 $ (kanatlar, +1 kayıt yeri), 3. seviye 10 $ (altın kask, +2 kayıt
- * yeri, erken erişim). 1. seviyenin eşiği 1 $: eski serbest tutarlı düzende 1 $ ödeyenlerin rozeti düşmesin (yeni ödemede en
- * az 3 $). Tutarlar sent.
+ * Destekçi paketi (2026-11-21): ödeme Polar'ın sayfasında (satıcı Polar); kart bilgisi oyuna ve sunucuya gelmez. Üç seviye:
+ * 1. seviye 3 $ (el sıkışma rozeti), 2. seviye 7 $ (kanatlar, +1 kayıt yeri), 3. seviye 10 $ (altın kask, +2 kayıt yeri, erken
+ * erişim). Tutarlar sent.
+ *
+ * 2026-12-02'den beri (kullanıcı kararı) seviyeler AYLIK ABONELİK: her ay kendiliğinden yenilenir, oyuncu iptal ederse dönem
+ * sonuna kadar sürer. Birikme yok: başka seviyeye geçince (yükseltme ya da düşürme) yeni abonelik o gün başlar ve 1 ay sürer,
+ * eskisi hemen biter, kalan günleri aktarılmaz. Bundan önce tek seferlik ödeyenler KURUCU DESTEKÇİ: o seviye kalıcı
+ * (supportTier, yalnız tek seferlik siparişlerin toplamından; 1. seviyenin eşiği 1 $: eski serbest tutarlı düzende 1 $
+ * ödeyenler). Hesabın etkin seviyesi ikisinin büyüğü (tierOf).
  */
-export const SUPPORT_MIN = 100;
-export const SUPPORT_MAX = 5000;
 export const SUPPORT_TIERS = [100, 700, 1000] as const;
-/** Seviyelerin fiyatı (sent; toplam): 3, 7, 10 $. */
+/** Seviyelerin aylık fiyatı (sent): 3, 7, 10 $. Polar'daki aylık ürünlerin fiyatı bunlarla aynı olmalı. */
 export const LEVEL_PRICES = [300, 700, 1000] as const;
 /** Erken erişim (yapım aşamasındaki harita ve özellikler) bu seviyeden. */
 export const EARLY_ACCESS_TIER = 3;
+/** Yenilenen aboneliğin ödeme bildirimi gecikirse seviye dönem sonundan sonra bu kadar daha sürer (ms). */
+export const SUB_GRACE_MS = 12 * 3600 * 1000;
+/** Yenileme ödemesi alınamayan (past_due; Polar 21 güne kadar yeniden dener) abonelik dönem sonundan sonra bu kadar sürer (ms). */
+export const SUB_PAST_DUE_MS = 2 * 86400 * 1000;
+/**
+ * Abonelik iadesi (2026-12-02 kullanıcı kararı): oyuncu aboneliği oyunda iptal edince son ödeme iade edilir, ancak o ödemenin
+ * üstünden REFUND_DAYS gün geçmemiş VE o ödemeden beri toplam REFUND_PLAY_SEC'ten az oynanmışsa (biri aşılırsa iade yok, abonelik
+ * dönem sonuna kadar sürüp biter). Seviye değiştirince biten eski aboneliğe iade yok. Kurucuların tek seferlik ödemeleri eski
+ * kuralla (2,5 saat), elle.
+ */
+export const REFUND_DAYS = 7;
+export const REFUND_PLAY_SEC = 2 * 3600;
 
-/** Bu seviyeye geçmek için ödenecek tutar (sent; toplamdan fark). Zaten varsa 0. */
-export function levelCost(cents: number, level: number): number {
-  const price = LEVEL_PRICES[level - 1];
-  if (price === undefined || supportTier(cents) >= level) return 0;
-  return Math.max(price - cents, SUPPORT_MIN);
+export type Tier = 0 | 1 | 2 | 3;
+const clampTier = (t: number): Tier => (t >= 3 ? 3 : t >= 2 ? 2 : t >= 1 ? 1 : 0);
+
+/** Hesabın etkin seviyesi: kurucu seviyesi ile süresi dolmamış aboneliğin seviyesinin büyüğü. */
+export function tierOf(founder: number, subLevel: number, subUntil: number, now = Date.now()): Tier {
+  return clampTier(Math.max(founder, subUntil > now ? subLevel : 0));
 }
 
-/** Hesap erken erişimde mi (3. seviye). */
-export const earlyAccess = (cents: number): boolean => supportTier(cents) >= EARLY_ACCESS_TIER;
+/** Seviye erken erişimde mi (3. seviye). */
+export const earlyAccess = (tier: number): boolean => tier >= EARLY_ACCESS_TIER;
 /** Fazla kayıt yeri: basamak 2'de 1, 3'te 2. */
 const EXTRA_SLOTS = [0, 0, 1, 2] as const;
 
-/** Toplam ödemenin basamağı: 0 (yok), 1, 2, 3. */
-export function supportTier(cents: number): 0 | 1 | 2 | 3 {
+/** Tek seferlik ödemelerin (kurucu destekçi) toplamının basamağı: 0 (yok), 1, 2, 3. */
+export function supportTier(cents: number): Tier {
   return cents >= SUPPORT_TIERS[2] ? 3 : cents >= SUPPORT_TIERS[1] ? 2 : cents >= SUPPORT_TIERS[0] ? 1 : 0;
 }
 
@@ -113,11 +132,11 @@ export const FEEDBACK_PER_DAY = 3;
  * Katkı puanı çarpanı (2026-12-01): destekçi seviyesi kararla kazanılan puanı artırır: 1.: +%50, 2.: +%100, 3.: +%150. Karar
  * anındaki seviye geçerlidir (önceki puanlar geriye dönük değişmez).
  */
-export const contribMul = (cents: number): number => 1 + 0.5 * supportTier(cents);
+export const contribMul = (tier: number): number => 1 + 0.5 * clampTier(tier);
 
-/** Hesabın kayıt yeri sayısı. */
-export function slotsFor(cents: number): number {
-  return SAVE_SLOTS_BASE + EXTRA_SLOTS[supportTier(cents)];
+/** Seviyenin kayıt yeri sayısı. */
+export function slotsFor(tier: number): number {
+  return SAVE_SLOTS_BASE + EXTRA_SLOTS[clampTier(tier)];
 }
 
 /** Basamağın kazandırdığı fazla kayıt yeri. */
@@ -208,6 +227,8 @@ export interface LeaderRow {
   hidden?: boolean;
   /** Destekçi rozeti (1–3; yoksa yok). */
   badge?: number;
+  /** Kurucu destekçi (2026-12-02'den önce tek seferlik ödeyen). */
+  founder?: boolean;
   /** Katkı puanı (yoksa yok): rütbe rozeti bundan. */
   contrib?: number;
 }

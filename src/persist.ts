@@ -8,7 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, SAVE_SLOTS_BASE, cleanName, nameKey, nameProblem, type FeedbackKind, type FeedbackStatus } from './net/shared';
+import { NAME_MAX, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type Tier } from './net/shared';
 import { dropAccountStats } from './net/statsOutbox';
 
 export { NAME_MAX, cleanName, nameKey };
@@ -33,9 +33,16 @@ export interface Account {
   lang?: 'tr' | 'en' | null;
   /** Okunan haberlerin kimlikleri (okunmamış işareti). */
   newsSeen?: string[];
-  /** Destekçi paketi toplamı (sent, iadeler düşülmüş), sayılan ödeme sayısı, rozetin basamağı (0–3) ve kayıt yeri sayısı. */
+  /** Tek seferlik eski destekçi paketi toplamı (sent, iadeler düşülmüş) ve sayılan ödeme sayısı (kurucu destekçi). */
   support?: number;
   supportCount?: number;
+  /** Kurucu destekçi seviyesi (0–3; 2026-12-02'den önce tek seferlik ödeme, kalıcı). Eski sunucu yanıtında yok. */
+  founder?: number;
+  /** Aylık abonelik (2026-12-02): seviye, geçerli olduğu son an, dönem sonu (ms), yenilenecek mi. Hiç olmadıysa yok. */
+  sub?: { level: number; until: number; end: number; renews: boolean };
+  /** Şimdiye kadarki en yüksek seviye (abonelik bitince fazladan yerlerdeki kayıtlar tutulur). */
+  peak?: number;
+  /** Etkin seviye (rozet, 0–3) ve kayıt yeri sayısı: sunucunun son yanıtındaki hâli (accountTier güncelini hesaplar). */
   badge?: number;
   slots?: number;
   /** Katkı puanı: incelenen geri bildirimlerden (rütbe rozeti). */
@@ -486,9 +493,32 @@ export function savesCleanupBy(): number | null {
   return cleanupBy;
 }
 
-/** Hesabın kayıt yeri sayısı (hesabın son bilinen hâli; kayıt listesi ve oturum yenilenince güncellenir). */
+/**
+ * Hesabın etkin destekçi seviyesi (0–3): kurucu seviyesi ile süresi dolmamış aboneliğin büyüğü (shared.ts tierOf). Abonelik
+ * oyun açıkken biterse sunucuya sormadan da düşer. Eski sunucu yanıtında (founder yok) sunucunun rozeti.
+ */
+export function accountTier(acc: Account | null = currentAccount(), now = Date.now()): Tier {
+  if (!acc) return 0;
+  if (acc.founder === undefined) return tierOf(acc.badge ?? 0, 0, 0);
+  return tierOf(acc.founder, acc.sub?.level ?? 0, acc.sub?.until ?? 0, now);
+}
+
+/** Kurucu destekçi seviyesi (0: değil). */
+export const founderTier = (acc: Account | null = currentAccount()): number => acc?.founder ?? 0;
+
+/** Hesabın kayıt yeri sayısı (etkin seviyeden; giriş yoksa temel sayı). */
 export function saveSlotCount(): number {
-  return currentAccount()?.slots ?? SAVE_SLOTS_BASE;
+  const acc = currentAccount();
+  if (!acc) return SAVE_SLOTS_BASE;
+  return acc.founder === undefined ? acc.slots ?? SAVE_SLOTS_BASE : slotsFor(accountTier(acc));
+}
+
+/** Hesabın tutabileceği kayıt sayısı: yer sayısının dışındaki kayıtlar bu sayıya kadar "eski yer" (shared.ts keepFor). */
+export function saveKeepCount(): number {
+  const acc = currentAccount();
+  if (!acc) return SAVE_SLOTS_BASE;
+  const tier = accountTier(acc);
+  return keepFor(acc.created, tier, Math.max(acc.peak ?? 0, tier));
 }
 
 /** Hesabın kayıtları, en yenisi önce: bulut + bu cihazda bekleyenler. Bağlantı yoksa yalnız bu cihazdakiler. */
