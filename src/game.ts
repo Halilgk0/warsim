@@ -378,7 +378,7 @@ export class Game {
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number }): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }): void {
     this.withMap(mapId, size, () => {
       const w = new World();
       const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;

@@ -1914,14 +1914,23 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
   width: min(calc(560px * var(--ui)), 100%); max-height: calc(var(--vh100) - 20px); overflow-y: auto; padding: calc(14px * var(--ui)) calc(16px * var(--ui));
   background: rgba(30, 34, 36, 0.97); border-radius: calc(16px * var(--ui)) calc(4px * var(--ui)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.4);
 }
-.mm-sbhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: calc(8px * var(--ui)); }
-.mm-sbhead h3 { margin: 0; font-size: calc(16px * var(--ui)); }
-.mm-sbcard .seg.mm-mode { margin-bottom: calc(10px * var(--ui)); }
-.mm-sbcard .seg.mm-mode button { padding: 0 calc(16px * var(--ui)); min-height: max(32px, calc(36px * var(--ui))); }
-.mm-sbcols { display: grid; grid-template-columns: 1fr auto; gap: calc(14px * var(--ui)); align-items: start; }
-.mm-sbcard .mm-map { width: calc(190px * var(--ui)); height: calc(190px * var(--ui)); display: block; }
-.mm-sbfoot { display: flex; justify-content: flex-end; gap: calc(8px * var(--ui)); margin-top: calc(10px * var(--ui)); }
-.mm-sbfoot button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(16px * var(--ui)); }
+.mm-sbhead { display: flex; align-items: center; gap: calc(12px * var(--ui)); margin-bottom: calc(10px * var(--ui)); }
+.mm-sbhead h3 { margin: 0; font-size: calc(16px * var(--ui)); flex: 1; }
+.mm-sbcard .seg.mm-mode { flex: none; margin: 0; }
+.mm-sbcard .seg.mm-mode button { padding: 0 calc(16px * var(--ui)); min-height: max(32px, calc(34px * var(--ui))); }
+.mm-sbcard p { margin: calc(6px * var(--ui)) 0 0; }
+.mm-sbcard .mm-label { margin: calc(8px * var(--ui)) 0 calc(5px * var(--ui)); }
+.mm-sbcard .mm-label:first-child { margin-top: 0; }
+.mm-sbcols { display: grid; grid-template-columns: 1fr auto; gap: calc(16px * var(--ui)); align-items: start; }
+.mm-sbcard .mm-sb { margin-bottom: calc(6px * var(--ui)); }
+.mm-sbcard .mm-sb input { flex: 1; width: auto; min-height: max(32px, calc(32px * var(--ui))); padding-top: 0; padding-bottom: 0; background: rgba(0, 0, 0, 0.28); border-color: var(--line); color: var(--ink); }
+.mm-sbchips { display: flex; flex-wrap: wrap; gap: calc(5px * var(--ui)); }
+.mm-sbchips button { min-height: max(32px, calc(30px * var(--ui))); padding: 0 calc(10px * var(--ui)); font-size: calc(12px * var(--ui)); }
+.mm-sbright { width: calc(150px * var(--ui)); }
+.mm-sbright p { font-size: calc(11px * var(--ui)); }
+.mm-sbcard .mm-map { width: calc(150px * var(--ui)); height: calc(150px * var(--ui)); display: block; }
+.mm-sbfoot { display: flex; justify-content: flex-end; gap: calc(8px * var(--ui)); margin-top: calc(8px * var(--ui)); }
+.mm-sbfoot button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(18px * var(--ui)); }
 .kb .mm-sbpop { align-items: flex-start; overflow-y: auto; padding-bottom: 100vh; }
 .kb .mm-sbcard { max-height: none; }
 .pm-col { display: flex; flex-direction: column; gap: calc(6px * var(--ui)); margin: calc(10px * var(--ui)) 0; }
@@ -2666,7 +2675,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 /* Ana menü koyu (2026-12-03, kullanıcı isteği): oyun içi sol ve sağ panellerle aynı koyu, yarı saydam gri (.panel.slate; çelik temanın
    sadesi). Değişkenler menünün içindeki her parçaya (sekmeler, kayıtlar, skorlar, harita kartları) kendiliğinden geçer; burada
    yalnız sabit açık renk yazan parçalar karşılanır. Çelikten tek iz: kartın üst kenarında ince, soluk ikaz şeridi. */
-#mainmenu {
+#mainmenu, #pausemenu, .tut-prompt {
   --ink: #eef1ef; --muted: #a2aca7; --chip: rgba(255, 255, 255, 0.08); --chip-hover: rgba(255, 255, 255, 0.14);
   --accent: #6fa68a; --accent-ink: #d3eee0; --accent-soft: rgba(111, 166, 138, 0.22);
   --line: rgba(255, 255, 255, 0.1); --warn: #e0b46a; --red: #e58a76;
@@ -2692,13 +2701,28 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 #mainmenu .mm-brand { color: #f4f6f5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 #mainmenu .mm-label { color: #b9c3be; }
 #mainmenu .mm-news .mm-label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); color: #e4e9e6; }
-#mainmenu button.primary { color: #fff; }
-#mainmenu button.primary:hover { background: #7cb497; }
+:is(#mainmenu, #pausemenu, .tut-prompt) button.primary { color: #fff; }
+:is(#mainmenu, #pausemenu, .tut-prompt) button.primary:hover { background: #7cb497; }
 #mainmenu .mm-row input { background: rgba(0, 0, 0, 0.28); border-color: var(--line); color: var(--ink); }
 #mainmenu .mm-row input::placeholder { color: #87918c; }
 #mainmenu :is(.mm-err, .login-err) { color: #f1b3a5; }
 #mainmenu .mm-acc button.mini { background: var(--slate); color: #cfd6d2; box-shadow: var(--slate-edge); }
 #mainmenu .mm-acc button.mini:hover { background: rgba(48, 54, 56, 0.9); color: #fff; }
+/* Duraklatma menüsü ve öğretici sorusu (2026-12-03, kullanıcı isteği): ana menünün koyu, yarı saydam görünümü, üstte ikaz şeridi */
+#pausemenu.pm { background: radial-gradient(ellipse at 50% 45%, rgba(18, 21, 22, 0.35), rgba(18, 21, 22, 0.62)); backdrop-filter: blur(3px); }
+.tut-prompt { background: rgba(18, 21, 22, 0.5); }
+:is(#pausemenu .pm-card, .tut-prompt .tut-card) {
+  position: relative; background: rgba(32, 36, 38, 0.96); color: var(--ink); scrollbar-color: #5c6561 transparent;
+  box-shadow: var(--slate-edge), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.35);
+}
+:is(#pausemenu .pm-card, .tut-prompt .tut-card)::before {
+  content: ''; position: absolute; top: 0; left: calc(26px * var(--ui)); right: calc(26px * var(--ui)); height: calc(3px * var(--ui));
+  background: repeating-linear-gradient(-45deg, rgba(224, 180, 106, 0.55) 0 calc(6px * var(--ui)), rgba(20, 22, 23, 0.55) calc(6px * var(--ui)) calc(12px * var(--ui)));
+  border-radius: 0 0 calc(2px * var(--ui)) calc(2px * var(--ui));
+}
+#pausemenu .pm-save input { background: rgba(0, 0, 0, 0.28); border-color: var(--line); color: var(--ink); }
+#pausemenu .pm-guest { background: rgba(224, 180, 106, 0.14); color: #ecc98a; }
+#pausemenu .mm-note { background: rgba(111, 166, 138, 0.18); color: var(--ink); }
 /* Hesabı açık oyuncunun komutan adı (yazı alanının yerinde) */
 .mm-cmdname {
   flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: calc(8px * var(--ui)); font-size: calc(15px * var(--ui));
@@ -2712,13 +2736,13 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 #mainmenu .mm-early { color: #3d2a08; }
 #mainmenu .soc { background: rgba(255, 255, 255, 0.1); }
 /* Kayıtlar ve skorlar (aynı listeler oyunun açık pencerelerinde açık renkte kalır) */
-#mainmenu :is(.sv-row, .lb-row) { background: var(--chip); border-color: transparent; }
-#mainmenu .sv-row.empty { background: transparent; border-color: var(--line); }
-#mainmenu .sv-row.sv-over { background: rgba(224, 180, 106, 0.12); border-color: rgba(224, 180, 106, 0.45); }
-#mainmenu :is(.sv-warn, .sv-extra, .sv-pending) { background: rgba(224, 180, 106, 0.16); color: #ecc98a; }
-#mainmenu .sv-confirm { color: #f1b3a5; }
-#mainmenu button.danger { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
-#mainmenu button.danger:hover { background: rgba(229, 138, 118, 0.3); }
+:is(#mainmenu, #pausemenu) :is(.sv-row, .lb-row) { background: var(--chip); border-color: transparent; }
+:is(#mainmenu, #pausemenu) .sv-row.empty { background: transparent; border-color: var(--line); }
+:is(#mainmenu, #pausemenu) .sv-row.sv-over { background: rgba(224, 180, 106, 0.12); border-color: rgba(224, 180, 106, 0.45); }
+:is(#mainmenu, #pausemenu) :is(.sv-warn, .sv-extra, .sv-pending) { background: rgba(224, 180, 106, 0.16); color: #ecc98a; }
+:is(#mainmenu, #pausemenu) .sv-confirm { color: #f1b3a5; }
+:is(#mainmenu, #pausemenu) button.danger { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
+:is(#mainmenu, #pausemenu) button.danger:hover { background: rgba(229, 138, 118, 0.3); }
 #mainmenu .lb-row.top1 .lb-rank { color: #e3c36a; }
 #mainmenu .lb-row.top2 .lb-rank { color: #c4cbd3; }
 #mainmenu .lb-row.top3 .lb-rank { color: #d99a6c; }

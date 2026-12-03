@@ -11,6 +11,7 @@ import { mapKey, terrainMap } from '../sim/terrain';
 import { buildStartSitePool, rollStartSites, startSitesReady } from '../sim/startSites';
 import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
+import type { Sandbox } from '../sim/world';
 import { mapPreview } from './mapPreview';
 import { earlyAccess } from '../net/shared';
 import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, founderTier } from '../persist';
@@ -88,6 +89,11 @@ function siteMap(mapId: string, sites: SiteDef[] | null, size: number, pick = fa
   return `<div class="mm-map${pick ? ' pick' : ''}"${tip}><img src="${mapPreview(def, 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
 }
 
+/** Basic sandbox modu: hazır başlangıç paraları ve anında bitebilecek işler. */
+const SB_MONEY = [100000, 500000, 1000000, 10000000];
+const SB_FAST: [keyof Sandbox, string, string][] = [['build', 'İnşaat', 'Build'], ['research', 'Araştırma', 'Research'], ['produce', 'Üretim', 'Production']];
+const fmtKr = (v: number): string => v.toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR');
+
 export class MainMenu {
   isOpen = false;
   private el = $('mainmenu');
@@ -109,6 +115,8 @@ export class MainMenu {
   private sbAt: { x: number; z: number } | null = null;
   /** Sandbox ayar penceresi açık mı ("Oyuna başla"nın altındaki düğmeden). */
   private sbOpen = false;
+  /** Harekât başında anında bitecek işler (oyunda duraklatma menüsünden de değişir). */
+  private sbFast: Sandbox = { build: false, research: false, produce: false };
   private slicing = false;
   readonly saves: SavesPanel;
   readonly board: LeaderboardPanel;
@@ -316,7 +324,7 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney } : undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined);
     this.layout = null;
     started?.();
     return true;
@@ -381,38 +389,47 @@ export class MainMenu {
 
   /** Erken erişim: "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. */
   private sandboxBtn(): string {
+    const fast = SB_FAST.filter(([k]) => this.sbFast[k]).map(([, tr, en]) => lower(L(tr, en)));
     const state = this.sandbox
-      ? `${L('Açık', 'On')} · ${this.sbMoney.toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR')} kr${this.sbAt ? ` · ${L('üs yeri seçildi', 'base position set')}` : ''}`
-      : L('Kapalı · başlangıç parası, üs yeri, anında inşaat', 'Off · starting money, base position, instant build');
+      ? [L('Açık', 'On'), `${fmtKr(this.sbMoney)} kr`, this.sbAt ? L('üs yeri seçildi', 'base position set') : '', fast.length ? `${L('anında', 'instant')}: ${fast.join(', ')}` : ''].filter(Boolean).join(' · ')
+      : L('Kapalı · başlangıç parası, üs yeri, süreler', 'Off · starting money, base position, timers');
     return `<button class="mm-erken mm-sbbtn${this.sandbox ? ' on' : ''}" data-mm="sbopen"><span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${state}</small></span><i aria-hidden="true">⚙</i></button>`;
   }
 
-  /** Basic sandbox modu penceresi: aç/kapa, başlangıç parası, haritaya dokunarak üs yeri; altta Oyuna başla. */
+  /**
+   * Basic sandbox modu penceresi: aç/kapa; açıkken solda başlangıç parası (hazır tutarlar) ve anında bitecek işler, sağda üs
+   * yeri haritası; altta Oyuna başla.
+   */
   private sandboxPop(): string {
     const seg = `<div class="seg mm-mode"><button class="${this.sandbox ? '' : 'active'}" data-mm="sbmode" data-v="0">${L('Kapalı', 'Off')}</button><button class="${this.sandbox ? 'active' : ''}" data-mm="sbmode" data-v="1">${L('Açık', 'On')}</button></div>`;
-    const body = this.sandbox ? `<div class="mm-sbcols"><div>${seg}${this.sandboxHtml()}</div>${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, true)}</div>`
-      : `${seg}<p class="muted small">${L(
-        'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın. Oyunda Menü’den inşaat, araştırma ve üretim sürelerini kaldırabilirsin. Yalnız seni etkiler; botlar normal oynar.',
-        'When on, you start the campaign with the money you choose, at the place you pick on the map. In game, the Menu can switch off build, research and production times. It only affects you; bots play normally.',
-      )}</p>`;
-    return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">
-      <div class="mm-sbhead"><h3>${L('Basic sandbox modu', 'Basic sandbox mode')}</h3><button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}">×</button></div>
-      ${body}
-      <div class="mm-sbfoot"><button data-mm="sbclose">${L('Tamam', 'Done')}</button><button class="primary" data-mm="start">${L('Oyuna başla', 'Start game')}</button></div>
+    const foot = `<div class="mm-sbfoot"><button data-mm="sbclose">${L('Tamam', 'Done')}</button><button class="primary" data-mm="start">${L('Oyuna başla', 'Start game')}</button></div>`;
+    const head = `<div class="mm-sbhead"><h3>${L('Basic sandbox modu', 'Basic sandbox mode')}</h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}">×</button></div>`;
+    if (!this.sandbox) {
+      return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">${head}
+        <p class="muted small">${L(
+          'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın; inşaat, araştırma ve üretim anında bitebilir. Yalnız seni etkiler, botlar normal oynar.',
+          'When on, you start the campaign with the money you choose at the place you pick on the map; build, research and production can finish instantly. It only affects you; bots play normally.',
+        )}</p>${foot}</div></div>`;
+    }
+    const presets = SB_MONEY.map((v) => `<button class="${v === this.sbMoney ? 'active' : ''}" data-mm="sbmoney" data-v="${v}">${fmtKr(v)}</button>`).join('');
+    const toggles = SB_FAST.map(([k, tr, en]) => `<button class="${this.sbFast[k] ? 'on' : ''}" data-mm="sbfast" data-v="${k}" aria-pressed="${this.sbFast[k]}">${L(tr, en)}<small>${this.sbFast[k] ? L('anında', 'instant') : L('normal', 'normal')}</small></button>`).join('');
+    return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">${head}
+      <div class="mm-sbcols">
+        <div class="mm-sbleft">
+          <label class="mm-label" for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
+          <div class="mm-sb"><input id="mm-sbmoney" name="sbmoney" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${this.sbMoney}"><span>kr</span></div>
+          <div class="mm-sbchips">${presets}</div>
+          <div class="mm-label">${L('Süreler', 'Timers')}</div>
+          <div class="pm-sb-row">${toggles}</div>
+          <p class="muted small">${L('Oyunda Menü’den de değiştirirsin. Botlar normal oynar.', 'You can change these in game from the Menu too. Bots play normally.')}</p>
+        </div>
+        <div class="mm-sbright">
+          <div class="mm-label">${L('Üs yeri', 'Base position')}</div>
+          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, true)}
+          <p class="muted small">${this.sbAt ? L('Seçildi; değiştirmek için yeniden dokun.', 'Set; tap again to move it.') : L('Haritaya dokun (yoksa rastgele).', 'Tap the map (random otherwise).')}</p>
+        </div>
+      </div>${foot}
     </div></div>`;
-  }
-
-  /** Sandbox açıkken ayarlar: başlangıç parası ve üs yeri ipucu. */
-  private sandboxHtml(): string {
-    return `
-      <div class="mm-sb">
-        <label for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
-        <input id="mm-sbmoney" name="sbmoney" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${this.sbMoney}"><span>kr</span>
-      </div>
-      <p class="muted small mm-sbtip">${this.sbAt
-        ? L('Üssün haritada seçtiğin yere en yakın uygun yerde başlar. Başka yer için yeniden dokun.', 'Your base starts at the suitable spot nearest to where you tapped. Tap again to move it.')
-        : L('Üssünün yerini seçmek için haritaya dokun.', 'Tap the map to choose where your base starts.')}
-        ${L('İnşaat, araştırma ve üretim sürelerini oyunda Menü’den kaldırırsın. Botlar normal oynar.', 'You can switch off build, research and production times in game from the Menu. Bots play normally.')}</p>`;
   }
 
   /** "En yakın düşman üssü" satırı ve "Yeni yerler" düğmesi. */
@@ -487,6 +504,16 @@ export class MainMenu {
         this.sbOpen = false;
         this.render();
         return;
+      case 'sbmoney':
+        this.sbMoney = Number(b.dataset.v);
+        this.render();
+        return;
+      case 'sbfast': {
+        const k = b.dataset.v as keyof Sandbox;
+        this.sbFast[k] = !this.sbFast[k];
+        this.render();
+        return;
+      }
       case 'sbmode':
         this.sandbox = b.dataset.v === '1';
         this.layout = null;

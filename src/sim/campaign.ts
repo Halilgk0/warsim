@@ -118,7 +118,7 @@ export interface CampaignOptions {
    */
   sites?: SiteDef[];
   /** Basic sandbox mode (erken erişim): oyuncunun başlangıç parası; süre anahtarları oyunda (duraklatma menüsü). */
-  sandbox?: { money: number };
+  sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean };
 }
 
 /** Başlangıç madeni: aday yerler arasından ortalama verime en yakın olanı (her taraf eşit şansla başlasın). */
@@ -172,7 +172,7 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
     t.money = START_MONEY;
     if (i === 0 && o.sandbox) {
       t.money = o.sandbox.money;
-      t.sandbox = { build: false, research: false, produce: false };
+      t.sandbox = { build: !!o.sandbox.build, research: !!o.sandbox.research, produce: !!o.sandbox.produce };
     }
     const base = w.addStructure(i, 'airbase', L(`${ts.name} ana üs`, `${ts.name} main base`), site.x, site.z, site.heading).airbase!;
     startingFactory(w, base);
