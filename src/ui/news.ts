@@ -123,7 +123,22 @@ export class NewsView {
 
   private list(): string {
     return `<div class="news-head"><h2>${L('Haberler', 'News')}</h2>${socialLinks(true)}<button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
-      <div class="news-list">${NEWS.map((n) => newsCard(n, `data-nw="open" data-id="${n.id}"`)).join('')}</div>`;
+      <div class="news-list">${NEWS.map((n) => this.row(n)).join('')}</div>`;
+  }
+
+  /**
+   * Listede bir haber (2026-12-03, kullanıcı isteği): ansiklopedinin uçak kartı gibi metal levha; solda kapak, sağda tarih,
+   * başlık ve kısa özet. Ana menüdeki büyük kutu newsCard'dır.
+   */
+  private row(n: NewsItem): string {
+    return `<button class="news-row" data-nw="open" data-id="${n.id}">
+      <span class="news-row-img"><img src="${n.cover}" alt="" width="1280" height="720" loading="lazy"></span>
+      <span class="news-row-text">
+        <span class="news-row-meta">${fmtDate(n.date)}${isUnread(n) ? `<i>${L('Yeni', 'New')}</i>` : ''}</span>
+        <b>${esc(n.title)}</b>
+        <span class="news-row-sum">${esc(n.summary)}</span>
+      </span>
+    </button>`;
   }
 
   private article(n: NewsItem): string {

@@ -1,5 +1,7 @@
 // Ana menü: arkada saydam harita (yapay zekâ ülkeleri kendi aralarında oynar), ortada komutan adı, başlat, harita ve
 // düşman sayısı; sağ üstte giriş. Giriş yapanlar kayıtlarını buradan açar. Harita seçilince arka plan o haritaya geçer.
+// Hesabı açık oyuncunun komutanı hesabın adıdır, ad alanı yalnız misafire (2026-12-03). Görünüm oyun içi panellerin koyu
+// yarı saydam teması (style.css "Ana menü koyu").
 
 import type { Game } from '../game';
 import { MAX_ENEMIES } from '../sim/campaign';
@@ -206,8 +208,17 @@ export class MainMenu {
     return !!mapById(this.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(accountTier());
   }
 
-  /** Komutan adı geçerli mi; değilse hata yazılır ve alana odaklanılır. */
+  /**
+   * Komutanın adı: hesabı açık oyuncuda hesabın adı (2026-12-03 kullanıcı kararı: ad alanı yalnız misafire), misafirde
+   * yazılan ad.
+   */
+  private commander(): string {
+    return currentAccount()?.name ?? cleanName(this.name);
+  }
+
+  /** Komutan adı geçerli mi; değilse hata yazılır ve alana odaklanılır. Hesabı açık oyuncuda hep geçerli (hesabın adı). */
   validName(): boolean {
+    if (currentAccount()) return true;
     const err = nameError(this.name);
     if (!err) return true;
     this.error = `${L('Komutan adı', 'Commander name')}: ${lower(err)}`;
@@ -228,7 +239,7 @@ export class MainMenu {
       this.game.showEarlyAccess(mapById(this.mapId).name);
       return false;
     }
-    const name = cleanName(this.name);
+    const name = this.commander();
     if (!force && this.noAutoSlot(name)) {
       this.warnNoAutoSlot(name, L('Otomatik kayıtsız başla', 'Start without autosave'), () => this.launch(true, started));
       return false;
@@ -494,12 +505,19 @@ export class MainMenu {
         ? `<div class="mm-saves">${this.board.html()}</div>`
         : `<div class="mm-body">
         <div class="mm-s-name">
-        <label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
+        ${acc
+          // Hesabı açık oyuncuda komutan hesabın adıdır: yazı alanı yok
+          ? `<div class="mm-label">${L('Komutan', 'Commander')}</div>
+        <div class="mm-row">
+          <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : ''}<b>${esc(acc.name)}</b></span>
+          <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
+        </div>`
+          : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
         </div>
-        ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}
+        ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>
         <div class="mm-s-map">

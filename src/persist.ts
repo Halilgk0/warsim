@@ -8,7 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type Tier } from './net/shared';
+import { NAME_MAX, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier } from './net/shared';
 import { dropAccountStats } from './net/statsOutbox';
 
 export { NAME_MAX, cleanName, nameKey };
@@ -181,6 +181,9 @@ export interface Profile {
   offline?: boolean;
   /** İnceleme istenen geri bildirimler (en yeni 20; metnin başı). */
   feedback?: FeedbackItem[];
+  /** Harita başına skorlar (2026-12-03; haritası bilinen harekâtlardan) ve sayılan bütün harekâtlar. Eski sunucu göndermez. */
+  maps?: MapStats[];
+  campaigns?: number;
 }
 
 export interface FeedbackItem {

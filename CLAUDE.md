@@ -70,6 +70,7 @@ npm run sim:hits     # isabet/düşürme istatistikleri
 npm run sim:ceiling  # servis tavanı ayarı: specs.ts CEILINGS üslerini bulur ve denetler
 npm run sim:flak     # uçaksavar karnesi: mermi ve düşürme; silah verisi değişince öncesini ve sonrasını karşılaştır
 npm run db:local     # yerel D1 veritabanı (tablolar)
+node tools/yerel_hesap.mjs   # yerel deneme hesabı: "Deneme Pilot" / deneme123, skorlu (yalnız yerel D1)
 npm run serve        # yerel Cloudflare sunucusu: dist/ + /api (http://localhost:8787; önce npm run build)
 npm run deploy       # Cloudflare'e elle yayın (normalde GitHub bağlantısıyla kendiliğinden)
 ```
@@ -498,6 +499,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
 - **`src/ui/`:** DOM arayüzü: HUD, paneller, planlayıcı, araştırma, pazar, inşa, ana menü, haberler, geri bildirim
   (`feedback.ts`; sunucudan warsimbox@gmail.com'a e-posta, e-postalı hesap gerekir, ad hesaptan; `worker/index.ts` `sendFeedback`), hesap penceresi (`loginBox.ts`), skor tablosu (`leaderboard.ts`, ana menüde Skorlar sekmesi; ilk 5, "Tüm oyuncuları göster" ile kaydırmalı liste (sunucu ilk 200), oyuncunun kendi satırı sırasına göre renkli), profil
   (`profile.ts`: ad etiketi ya da Menü → Profil; skorlar, sıra, şifre değiştirme).
+  - Hesap pencereleri (2026-12-03) koyu (`style.css` `.login` değişkenleri: giriş, hesap açma, kod, kurtarma kodu, e-posta sorusu,
+    profil). Giriş, hesap açma ve şifremi unuttum geniş kartta (`.lg-card`): solda hesabın kazandırdıkları, sağda form; alan adları
+    görünür (`.lg-field`), yer tutucu yalnız biçim ipucu. Geliştirmede yerel API kapalıysa ileti `npm run serve`'i söyler (`api.ts` `dev_api`).
+  - Profil (2026-12-03): ana menü kartı genişliğinde, koyu (`.profile`); üstte baş harf, ad ve rozetler; skorlar altı kutucukta
+    (harekât, düşürme, zafer, kazanç, hava kuvveti, süre); altta hesap ve katkı yan yana. Skor sekmeleri Toplam ve her harita
+    (`scoreBox`): Toplam skor tablosunun değerleri (sıra, bu hafta); harita sekmeleri sunucunun `campaigns` tablosundan (`map`
+    sütunu, migration 0014; istemci `StatsReport.map` gönderir, harekâtın ilk bildirilen haritası kalır), sıra yok. Bir dakikadan
+    kısa harekât sayılmaz. Skor tablosu harita bilmez (kullanıcı: şimdilik aynı kalsın). Deneme: scratchpad `profil_dene.cjs`
+    (sahte `/api/profile`). Geçmiş harekâtlar `tools/harita_doldur.mjs` ile doldurulur (canlıda migration 0014'ten sonra bir kez): buluttaki kaydın gzip verisinin
+    başından harekât kimliği ve harita; 19 Ekim 2026'dan (haritalar) önce biten harekât anakara. Kaydı silinmiş sonraki harekât boş kalır.
   - **Katkı puanı** (2026-11-24; kurallar `shared.ts` `feedbackStep`, `CONTRIB_RANKS`): geri bildirimde tür seçilir (hata raporu /
     öneri), "Gönder"de "İncelensin mi?" sorulur. İncelenen mesaj `feedback` tablosuna yazılır (migration 0011), yöneticinin
     e-postasında imzalı karar düğmeleri (`reviewLinks`; imza ADMIN_KEY ile mesaj ve işlem başına): düğme `/api/feedback/review`
@@ -600,6 +611,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
     arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça
     eklerken `style.css` sonundaki `.panel.slate` karşılığını da ekle. Deneme: scratchpad `panel_dene.cjs`.
+  - Ana menü de aynı koyu görünümde (2026-12-03, `style.css` "Ana menü koyu": değişkenler `#mainmenu`'de, kartın üst kenarında ince
+    soluk ikaz şeridi; kayıt ve skor listeleri yalnız menüde koyu). Hesabı açık oyuncuda komutan adı alanı yok, komutan hesabın adı
+    (`mainMenu.ts` `commander`); ad alanı yalnız misafire. Geri bildirim penceresi de aynı koyu görünümde (`.fb`). Haberler listesi
+    ikişerli, ansiklopedinin uçak kartı gibi metal levhalar (`news.ts` `row`, `.news-row`: solda kapak, sağda tarih, başlık, iki
+    satır özet; liste açıkken pencere en çok 860 px). Ana menüdeki büyük haber kutusu `newsCard` olarak kaldı. Deneme: scratchpad `menu_koyu.cjs`, `pencere_koyu.cjs` (sahte oturumla).
   - `production.ts`: üretim menüsü (fabrika; uçak ve top satırları) ve yuva penceresi (bataryada top takma). Uçak satırında Üret'in altında satış satırı (2026-11-27, haber `ucak-satisi`): −, yazılabilir adet kutusu (`sellQty`, hazır sayısına kırpılır), +, "Sat · +kr" ve iki dokunuşla onay (`sellArm`); her satışta hangarda hazır bir uçak gider (o türden en çok hazır uçağı olan üsten, en yıpranmışı; `world.disposeAircraft`), üretim maliyetinin üçte biri döner (`economy.ts` `disposeRefund`, hasar ve yıpranma fark etmez), bakım personeli kendiliğinden boşa çıkar. Pencere açıkken yalnız `data-cell` hücreleri güncellenir; tam çizim düğmeyi kaçırıyordu. Resimler hazır dosya (`public/uretim`; araştırma dosyası ve `plan/` altındaki siluetler de): telefon bu pencereler için model kurmaz, liste metni kısa kalır. Yeni uçak ya da top eklenince, model değişince `npm run uretim:gorsel [ac-<uçak> gun-<top>]`.
   - `tutorial.ts`: öğretici. "Oyuna başla"da sorar; "Bir daha sorma" hesapta ya da misafirde tarayıcıda saklanır.
     Oyunun içinden konu listesi (2026-11-13, `openTopics`): üst çubuktaki düğmelerin en solundaki Öğretici (telefonda yalnız

@@ -14,6 +14,7 @@ import { type PendingSummary, pendingSummary } from '../net/statsOutbox';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg } from './badges';
 import { SUPPORT_ON } from './support';
+import { MAPS } from '../sim/maps';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
 function pendingText(p: PendingSummary): string {
@@ -51,6 +52,8 @@ export class ProfileBox {
   private mailCode: { email: string; news: boolean } | null = null;
   private delOpen = false;
   private busy = false;
+  /** Skorlarda seçili sekme: 'all' ya da harita kimliği. */
+  private scoreTab = 'all';
 
   /**
    * onDeleted: hesap silinince (ana menüye dönülür, ileti gösterilir). onScoresChanged: skor görünürlüğü değişince.
@@ -66,6 +69,12 @@ export class ProfileBox {
       const act = t.closest<HTMLElement>('[data-pf]')?.dataset.pf;
       if (act === 'close') this.close();
       else if (act === 'support') this.onSupport();
+      else if (act === 'tab') {
+        // Yalnız skor bölümü yeniden çizilir: açık formlarda yazılanlar silinmesin
+        this.scoreTab = t.closest<HTMLElement>('[data-v]')?.dataset.v ?? 'all';
+        const box = this.el.querySelector<HTMLElement>('.pf-scores');
+        if (box && this.profile) box.innerHTML = this.scoreBox(this.profile);
+      }
       else if (act === 'pw') {
         this.pwOpen = !this.pwOpen;
         this.mailOpen = false;
@@ -117,6 +126,7 @@ export class ProfileBox {
     this.mailOpen = false;
     this.mailCode = null;
     this.delOpen = false;
+    this.scoreTab = 'all';
     this.pwMsg = '';
     this.pwErr = '';
     this.mailErr = '';
@@ -367,6 +377,46 @@ export class ProfileBox {
     return `<div class="pf-contrib"><div class="pf-sup">${head}</div>${progress}${list}</div>`;
   }
 
+  /**
+   * Skorlar (2026-12-03): sekmeler (Toplam ve her harita) ve altı kutucuk. Toplam skor tablosunun değerleridir (sıra ve bu hafta);
+   * harita sekmeleri haritası bilinen harekâtların toplamı (sunucu campaigns tablosu; sıra yok, skor tablosu değişmedi).
+   */
+  private scoreBox(p: Profile): string {
+    const tab = this.scoreTab;
+    const tabs = [{ id: 'all', name: L('Toplam', 'Total') }, ...MAPS.map((m) => ({ id: m.id, name: m.name }))]
+      .map((t) => `<button type="button" class="${t.id === tab ? 'on' : ''}" data-pf="tab" data-v="${t.id}" aria-pressed="${t.id === tab}">${esc(t.name)}</button>`).join('');
+    const tile = (label: string, value: string, side: string, sub: string, hint = '') => `<div class="pf-tile"${hint ? ` title="${esc(hint)}"` : ''}>
+        <span class="pf-tl">${label}${side}</span><b>${value}</b><span class="pf-tw">${sub || '&nbsp;'}</span></div>`;
+    const winRate = (wins: number, n: number) => (n > 0 ? L(`Zafer oranı %${Math.round((wins / n) * 100)}`, `Win rate ${Math.round((wins / n) * 100)}%`) : '');
+    const camps = (n: number | undefined, wins: number) => tile(L('Harekât', 'Campaigns'), n === undefined ? '–' : String(n), '',
+      n ? winRate(wins, n) : '', L('Bir dakikadan uzun oynanan harekâtlar', 'Campaigns played for more than a minute'));
+    let tiles: string;
+    let note = '';
+    if (tab === 'all') {
+      tiles = camps(p.campaigns, p.all?.wins ?? 0) + METRICS.map((m) => tile(
+        LABEL[m](), fmtValue(m, p.all?.[m] ?? 0), `<span class="pf-rank" data-m="${m}">${this.rankText(p, m)}</span>`,
+        `${L('Bu hafta', 'This week')} ${fmtValue(m, p.week?.[m] ?? 0)}`, HINT[m](),
+      )).join('');
+    } else {
+      const s = p.maps?.find((x) => x.map === tab) ?? { campaigns: 0, kills: 0, wins: 0, earned: 0, peak: 0, play_sec: 0 };
+      const share = (m: Metric) => {
+        const all = p.all?.[m] ?? 0;
+        // Filo toplanmaz (en büyüğü); yüzdeye ek gelmesin diye "Toplam içinde" (%14'ü, %16'sı…)
+        if (m === 'peak') return '';
+        return all > 0 && s[m] > 0 ? L(`Toplam içinde %${Math.round((s[m] / all) * 100)}`, `${Math.round((s[m] / all) * 100)}% of total`) : '';
+      };
+      tiles = camps(s.campaigns, s.wins) + METRICS.map((m) => tile(LABEL[m](), fmtValue(m, s[m]), '', share(m), HINT[m]())).join('');
+      if (!s.campaigns) {
+        note = `<p class="muted small pf-mapnote">${L(
+          'Bu haritada sayılmış harekâtın yok. Harita skorları 3 Aralık 2026\'dan beri tutuluyor; eski bir kayda devam edersen o harekât da bütünüyle sayılır.',
+          'No counted campaigns on this map yet. Map scores are kept since 3 December 2026; if you continue an older save, that whole campaign counts too.',
+        )}</p>`;
+      }
+    }
+    return `<div class="pf-shead"><h3 class="pf-h">${L('Skorların', 'Your scores')}</h3><div class="pf-tabs" role="group">${tabs}</div></div>
+      <div class="pf-tiles">${tiles}</div>${note}`;
+  }
+
   private render(): void {
     const p = this.profile;
     const head = `<div class="login-head"><b>${L('Profil', 'Profile')}</b><button type="button" class="icon" data-pf="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>`;
@@ -377,11 +427,6 @@ export class ProfileBox {
     }
     const a = p.account;
     const pending = pendingSummary(a.key);
-    const rows = METRICS.map((m) => {
-      const all = p.all?.[m] ?? 0;
-      const week = p.week?.[m] ?? 0;
-      return `<tr title="${esc(HINT[m]())}"><th>${LABEL[m]()}</th><td>${fmtValue(m, all)}</td><td class="pf-rank" data-m="${m}">${this.rankText(p, m)}</td><td>${fmtValue(m, week)}</td></tr>`;
-    }).join('');
     const pw = this.pwOpen
       ? `<form class="pf-pw" novalidate>
           <input type="text" name="user" autocomplete="username" value="${esc(a.name)}" hidden>
@@ -421,31 +466,50 @@ export class ProfileBox {
           <button type="submit" class="danger wide">${L('Hesabımı kalıcı olarak sil', 'Delete my account permanently')}</button>
         </form>`
       : '';
+    const tier = accountTier(a);
+    const rank = contribRank(a.contrib ?? 0);
+    const initial = esc([...a.name.trim()][0]?.toLocaleUpperCase(LOCALE) ?? '?');
+    const facts = [
+      `${L('Hesap açılışı', 'Joined')} ${dateFmt.format(a.created)}`,
+      p.offline ? '' : `${L('Bulutta', 'In the cloud')} ${p.saves} ${L('kayıt', p.saves === 1 ? 'save' : 'saves')}`,
+      `${L('Dil', 'Language')}: ${LANG === 'en' ? 'English' : 'Türkçe'}`,
+    ].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+    const scores = `<section class="pf-sec">
+        <div class="pf-scores">${this.scoreBox(p)}</div>
+        ${p.all || pending ? '' : `<p class="muted small">${L('Henüz skorun yok: hesabınla bir harekât oyna, skorların burada görünür.', 'No scores yet: play a campaign with your account and your scores appear here.')}</p>`}
+        ${p.offline ? `<p class="muted small pf-offline">${L('İnternet yok: skorlar son bağlandığın andaki hâli.', 'No internet: these scores are from your last connection.')}</p>` : ''}
+        ${pending ? `<p class="small pf-pending">${L(
+          `Henüz gönderilmedi (yalnız bu cihazda): ${pendingText(pending)}. İnternete bağlanınca skorlarına ve tabloya eklenir.`,
+          `Not sent yet (on this device only): ${pendingText(pending)}. Added to your scores and the leaderboard when you are back online.`,
+        )}</p>` : ''}
+        <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}<small class="muted">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</small></span></label>
+        <div class="login-err hidden pf-public-err"></div>
+      </section>`;
+    const account = `<section class="pf-sec">
+        <h3 class="pf-h">${L('Hesap', 'Account')}</h3>
+        ${p.offline ? '' : `<div class="pf-line pf-email"><span class="pf-k">${L('E-posta', 'Email')}</span><span class="small ${p.email ? '' : 'muted'}"${p.email ? ` title="${esc(p.email)}"` : ''}>${p.email ? esc(p.email) : L('Eklenmemiş', 'Not added')}</span>
+          <button type="button" class="mini" data-pf="mail">${this.mailOpen ? L('Vazgeç', 'Cancel') : p.email ? L('Düzenle', 'Edit') : L('Ekle', 'Add')}</button></div>`}
+        ${mail}
+        ${this.supportRow(p)}
+        ${this.pwMsg ? `<div class="mm-note">${esc(this.pwMsg)}</div>` : ''}
+        <div class="pf-acts">
+          <button type="button" class="mini${this.pwOpen ? ' on' : ''}" data-pf="pw">${this.pwOpen ? L('Vazgeç', 'Cancel') : L('Şifre değiştir', 'Change password')}</button>
+          <button type="button" class="mini pf-delbtn${this.delOpen ? ' on' : ''}" data-pf="del">${this.delOpen ? L('Vazgeç', 'Cancel') : L('Hesabımı sil', 'Delete my account')}</button>
+        </div>
+        ${pw}
+        ${del}
+      </section>`;
+    const contrib = this.contribRow(p);
     this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
-      <div class="pf-who"><b>${esc(a.name)}${accountTier(a) ? ` ${badgeSvg(accountTier(a), '1.3em', founderTier(a) > 0)}` : ''}${contribRank(a.contrib ?? 0) ? ` ${rankSvg(contribRank(a.contrib ?? 0), '1.3em', a.contrib)}` : ''}</b><span class="muted small">${L('Hesap açılışı', 'Joined')} ${dateFmt.format(a.created)}${p.offline ? '' : ` · ${L('bulutta', 'in the cloud')} ${p.saves} ${L('kayıt', p.saves === 1 ? 'save' : 'saves')}`} · ${L('Dil', 'Language')}: ${LANG === 'en' ? 'English' : 'Türkçe'}</span></div>
-      ${p.offline ? '' : `<div class="pf-email"><span class="small ${p.email ? '' : 'muted'}">${p.email ? esc(p.email) : L('E-posta eklenmemiş', 'No email added')}</span>
-        <button type="button" class="link" data-pf="mail">${this.mailOpen ? L('Vazgeç', 'Cancel') : p.email ? L('Düzenle', 'Edit') : L('Ekle', 'Add')}</button></div>`}
-      ${mail}
-      ${this.supportRow(p)}
-      ${this.contribRow(p)}
-      <table class="pf-stats">
-        <thead><tr><th></th><th>${L('Tüm zamanlar', 'All time')}</th><th>${L('Sıra', 'Rank')}</th><th>${L('Bu hafta', 'This week')}</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      ${p.all || pending ? '' : `<p class="muted small">${L('Henüz skorun yok: hesabınla bir harekât oyna, skorların burada görünür.', 'No scores yet: play a campaign with your account and your scores appear here.')}</p>`}
-      ${p.offline ? `<p class="muted small pf-offline">${L('İnternet yok: tablodaki skorlar son bağlandığın andaki hâli.', 'No internet: the scores above are from your last connection.')}</p>` : ''}
-      ${pending ? `<p class="small pf-pending">${L(
-        `Henüz gönderilmedi (yalnız bu cihazda): ${pendingText(pending)}. İnternete bağlanınca skorlarına ve tabloya eklenir.`,
-        `Not sent yet (on this device only): ${pendingText(pending)}. Added to your scores and the leaderboard when you are back online.`,
-      )}</p>` : ''}
-      <label class="login-check"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}</span></label>
-      <p class="muted small pf-public-hint">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</p>
-      <div class="login-err hidden pf-public-err"></div>
-      ${this.pwMsg ? `<div class="mm-note">${esc(this.pwMsg)}</div>` : ''}
-      <button type="button" class="${this.pwOpen ? '' : 'link'} pf-pw-toggle" data-pf="pw">${this.pwOpen ? L('Vazgeç', 'Cancel') : L('Şifre değiştir', 'Change password')}</button>
-      ${pw}
-      <button type="button" class="${this.delOpen ? '' : 'link'} pf-pw-toggle" data-pf="del">${this.delOpen ? L('Vazgeç', 'Cancel') : L('Hesabımı sil', 'Delete my account')}</button>
-      ${del}
+      <div class="pf-hero">
+        <span class="pf-av" aria-hidden="true">${initial}</span>
+        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', founderTier(a) > 0) : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
+      </div>
+      ${scores}
+      <div class="pf-cols${contrib ? '' : ' one'}">
+        ${account}
+        ${contrib ? `<section class="pf-sec"><h3 class="pf-h">${L('Katkı', 'Contribution')}</h3>${contrib}</section>` : ''}
+      </div>
     </div>`;
     // Yeniden çizilince odak pencerede kalsın (klavye, ekran okuyucu)
     if (!this.pwOpen && !this.mailOpen && !this.delOpen) this.el.querySelector<HTMLButtonElement>('[data-pf="close"]')?.focus();

@@ -83,7 +83,7 @@ export class StatsTracker {
     const playSec = Math.floor(this.pending);
     const report: StatsReport = {
       campaign: w.campaignId, kills: t.kills, earned: Math.round(t.earned), peak: t.peakFleet,
-      won: w.winner === team, gameTime: w.time, playSec,
+      won: w.winner === team, gameTime: w.time, playSec, map: w.mapId,
     };
     // Önce cihaza: bağlantı yoksa ya da sayfa kapanıyorsa kaybolmasın
     queueReport(acc, report, playSec);

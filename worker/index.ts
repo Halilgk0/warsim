@@ -604,22 +604,31 @@ async function setEmail(req: Request, env: Env, a: AccountRow): Promise<Response
   return json({ account: publicAccount(a), email, news });
 }
 
-/** Profil: hesap bilgisi, skorlar (tüm zamanlar + bu hafta), her ölçütte tüm zamanlar sırası (gizli hesaplar sayılmaz), kayıt sayısı. */
+/**
+ * Profil: hesap bilgisi, skorlar (tüm zamanlar + bu hafta), her ölçütte tüm zamanlar sırası (gizli hesaplar sayılmaz), kayıt sayısı;
+ * harita başına skorlar ve harekât sayısı (campaigns tablosundan; skor tablosu bunları kullanmaz). Bir dakikadan kısa oynanan
+ * harekât sayılmaz (açılıp hemen kapatılanlar).
+ */
 async function profile(env: Env, a: AccountRow): Promise<Response> {
   const week = isoWeek(Date.now());
   const ranks = METRICS.map((m) => `(SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} > s.${m}) + 1 AS ${m}`).join(', ');
-  const [all, wk, rank, saves, fb] = await env.DB.batch([
+  const [all, wk, rank, saves, fb, maps, camps] = await env.DB.batch([
     env.DB.prepare("SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id),
     env.DB.prepare('SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = ?').bind(a.id, week),
     env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ? AND s.period = 'all'`).bind(a.id),
     env.DB.prepare('SELECT COUNT(*) AS n FROM saves WHERE account_id = ?').bind(a.id),
     env.DB.prepare('SELECT id, kind, substr(message, 1, 160) AS text, status, points, created, updated, note FROM feedback WHERE account_id = ? ORDER BY created DESC LIMIT 20').bind(a.id),
+    env.DB.prepare(
+      `SELECT map, COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
+       FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 GROUP BY map`,
+    ).bind(a.id),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60').bind(a.id),
   ]);
   return json({
     account: publicAccount(a), all: all.results[0] ?? null, week: wk.results[0] ?? null, ranks: rank.results[0] ?? null,
     saves: (saves.results[0] as { n: number } | undefined)?.n ?? 0,
     email: a.email, news: !!a.news_opt, accepted: !!a.legal_version, scorePublic: !!a.score_public,
-    feedback: fb.results,
+    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0,
   });
 }
 
@@ -820,11 +829,13 @@ async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Respo
   const dPlay = Math.min(Math.round(num(r.playSec, 12 * 3600)), prev ? Math.ceil(since + 60) : Math.ceil(Math.max(900, gameTime + 60)));
   const peak = Math.min(Math.round(num(r.peak, 400)), p.peak + Math.ceil(20 + dGame / 5));
   const won = r.won === true && gameTime >= 300 && !p.won ? 1 : 0;
+  // Harekâtın haritası (Profil'in harita skorları): ilk bildirilen kalır; eski istemci göndermez
+  const map = typeof r.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(r.map) ? r.map : null;
   await env.DB.prepare(
-    `INSERT INTO campaigns (account_id, campaign, kills, earned, peak, won, game_time, play_sec, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO campaigns (account_id, campaign, kills, earned, peak, won, game_time, play_sec, updated, map) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account_id, campaign) DO UPDATE SET kills = kills + ?, earned = earned + ?, peak = MAX(peak, ?), won = MAX(won, ?),
-       game_time = game_time + ?, play_sec = play_sec + ?, updated = ?`,
-  ).bind(a.id, r.campaign, dKills, dEarned, peak, won, dGame, dPlay, now, dKills, dEarned, peak, won, dGame, dPlay, now).run();
+       game_time = game_time + ?, play_sec = play_sec + ?, updated = ?, map = COALESCE(map, ?)`,
+  ).bind(a.id, r.campaign, dKills, dEarned, peak, won, dGame, dPlay, now, map, dKills, dEarned, peak, won, dGame, dPlay, now, map).run();
   const add = env.DB.prepare(
     `INSERT INTO stats (account_id, period, kills, wins, earned, peak, play_sec) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account_id, period) DO UPDATE SET kills = kills + ?, wins = wins + ?, earned = earned + ?, peak = MAX(peak, ?), play_sec = play_sec + ?`,

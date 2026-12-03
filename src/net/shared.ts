@@ -217,6 +217,19 @@ export interface StatsReport {
   gameTime: number;
   /** Son bildirimden bu yana gerçek zamanda oynanan süre (s; artış). */
   playSec: number;
+  /** Harekâtın haritası (maps.ts kimliği; 2026-12-03'ten önceki sürümler göndermez). Profil'in harita skorları için. */
+  map?: string;
+}
+
+/** Profil: bir haritada oynanan harekâtların toplamı (sunucu campaigns tablosundan; filo en büyüğü). */
+export interface MapStats {
+  map: string;
+  campaigns: number;
+  kills: number;
+  wins: number;
+  earned: number;
+  peak: number;
+  play_sec: number;
 }
 
 export interface LeaderRow {

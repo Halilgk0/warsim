@@ -66,6 +66,7 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
     case 'offline': return L('Sunucuya ulaşılamadı; bağlantını kontrol et', 'Could not reach the server; check your connection');
+    case 'dev_api': return L('Yerel API sunucusu yanıt vermiyor: ikinci bir terminalde npm run serve çalıştır', 'The local API server is not responding: run npm run serve in a second terminal');
     default: return L('Sunucuda bir sorun oldu; biraz sonra tekrar dene', 'Something went wrong on the server; try again later');
   }
 }
@@ -130,7 +131,9 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
   try {
     data = (await res.json()) as Record<string, unknown>;
   } catch {
-    // Sunucu yok (ör. yalnız dosya sunan bir adres): yanıt JSON değil
+    // Sunucu yok (ör. yalnız dosya sunan bir adres): yanıt JSON değil. Geliştirmede Vite'ın vekili yerel API sunucusuna
+    // (npm run serve, 8787) ulaşamayınca JSON'suz 500 döner: ne yapılacağı söylensin
+    if (import.meta.env.DEV && res.status >= 500) throw new ApiError('dev_api', res.status);
     throw new ApiError(res.ok || res.status === 404 ? 'offline' : 'server', res.status);
   }
   if (!res.ok) throw new ApiError(String(data.error ?? 'server'), res.status, data);

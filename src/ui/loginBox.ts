@@ -346,34 +346,43 @@ export class LoginBox {
         </form>`;
       return;
     }
-    const title = m === 'login' ? L('Giriş yap', 'Log in') : m === 'register' ? L('Hesap aç', 'Create account') : L('Şifremi unuttum', 'Forgot password');
-    const tabs = m === 'recover' ? '' : `<div class="seg login-tabs">
-        <button type="button" class="${m === 'login' ? 'active' : ''}" data-lg="login">${L('Giriş yap', 'Log in')}</button>
-        <button type="button" class="${m === 'register' ? 'active' : ''}" data-lg="register">${L('Hesap aç', 'Create account')}</button></div>`;
-    const info = m === 'register'
-      ? L('Kayıtların bulutta saklanır: başka telefondan ya da bilgisayardan da devam edersin ve skor tablosunda yer alırsın.',
-        'Your saves are kept in the cloud: continue on another phone or computer, and appear on the leaderboard.')
-      : m === 'recover'
-        ? L('Hesap açarken verilen kurtarma koduyla yeni şifre belirle. Kodu da kaybettiysen warsimbox@gmail.com adresine ya da sosyal medya hesaplarımızdan bize yaz.',
-          'Set a new password with the recovery code you got when creating the account. If you lost the code too, write to warsimbox@gmail.com or to our social media.')
-        : '';
+    // Giriş, hesap açma, şifremi unuttum (2026-12-03, kullanıcı isteği): profille aynı koyu ve geniş kart; solda hesabın kazandırdıkları
+    // (şifre yenilemede ne yapılacağı), sağda form. Alanların üstünde görünür ad, yer tutucu yalnız biçim ipucu.
+    const title = m === 'recover' ? L('Şifremi unuttum', 'Forgot password') : L('WarSimBox hesabı', 'WarSimBox account');
+    const tabs = m === 'recover' ? '' : `<div class="seg login-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${m === 'login'}" class="${m === 'login' ? 'active' : ''}" data-lg="login">${L('Giriş yap', 'Log in')}</button>
+        <button type="button" role="tab" aria-selected="${m === 'register'}" class="${m === 'register' ? 'active' : ''}" data-lg="register">${L('Hesap aç', 'Create account')}</button></div>`;
+    const perk = (icon: string, head: string, text: string) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${head}</b>${text}</span></li>`;
+    const side = m === 'recover'
+      ? `<p>${L('Hesap açarken verilen kurtarma koduyla yeni şifre belirle.', 'Set a new password with the recovery code you got when creating the account.')}</p>
+        <p class="muted">${L('Kodu da kaybettiysen warsimbox@gmail.com adresine ya da sosyal medya hesaplarımızdan bize yaz.', 'If you lost the code too, write to warsimbox@gmail.com or to our social media.')}</p>`
+      : `<b class="lg-side-h">${L('Hesabınla', 'With an account')}</b><ul>
+        ${perk('<path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z"/>', L('Bulutta kayıtlar', 'Saves in the cloud'), L('Başka telefondan ya da bilgisayardan devam et.', 'Continue on another phone or computer.'))}
+        ${perk('<path d="M5 20V10M12 20V4M19 20v-7"/>', L('Skorlar', 'Scores'), L('Skor tablosu ve haritalara göre profilindeki skorlar.', 'The leaderboard and your profile scores by map.'))}
+        ${perk('<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>', L('Katkı puanı', 'Contribution points'), L('Hata raporu ve önerilerle rütbe kazan.', 'Earn ranks with bug reports and ideas.'))}
+      </ul>`;
     const newPass = m !== 'login';
+    const field = (label: string, input: string) => `<label class="lg-field"><span>${label}</span>${input}</label>`;
     this.el.innerHTML = `
-      <form class="login-card" role="dialog" aria-modal="true" novalidate>
+      <form class="login-card lg-card" role="dialog" aria-modal="true" novalidate>
         <div class="login-head"><b>${title}</b><button type="button" class="icon" data-lg="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
-        ${tabs}
-        ${this.note ? `<div class="mm-note">${esc(this.note)}</div>` : ''}
-        ${info ? `<p class="muted small">${info}</p>` : ''}
-        <input name="acc" maxlength="${NAME_MAX}" autocomplete="username" spellcheck="false" placeholder="${L('Kullanıcı adı', 'User name')}" value="${esc(name)}">
-        ${m === 'register' ? emailInput(this.emailValue) : ''}
-        ${m === 'recover' ? `<input name="code" maxlength="20" autocomplete="off" spellcheck="false" placeholder="${L('Kurtarma kodu (ABCD-EFGH-JKLM)', 'Recovery code (ABCD-EFGH-JKLM)')}">` : ''}
-        <input name="pass" type="password" maxlength="${PASS_MAX}" autocomplete="${newPass ? 'new-password' : 'current-password'}" placeholder="${newPass ? L('Yeni şifre (en az 6 karakter)', 'New password (at least 6 characters)') : L('Şifre', 'Password')}">
-        ${newPass ? `<input name="pass2" type="password" maxlength="${PASS_MAX}" autocomplete="new-password" placeholder="${L('Şifre (tekrar)', 'Password (again)')}">` : ''}
-        ${m === 'register' ? consentBoxes(true) : ''}
-        ${this.error ? `<div class="login-err">${esc(this.error)}</div>` : ''}
-        <button type="submit" class="primary wide" ${this.busy ? 'disabled' : ''}>${this.busy ? L('Bekle…', 'Please wait…') : m === 'login' ? L('Giriş', 'Log in') : m === 'register' ? L('Kod gönder', 'Send code') : L('Şifreyi yenile', 'Reset password')}</button>
-        ${m === 'login' ? `<button type="button" class="link" data-lg="recover">${L('Şifremi unuttum', 'Forgot password')}</button>` : ''}
-        ${m === 'recover' ? `<button type="button" class="link" data-lg="login">‹ ${L('Girişe dön', 'Back to log in')}</button>` : ''}
+        <div class="lg-body">
+          <aside class="lg-side">${side}</aside>
+          <div class="lg-main">
+            ${tabs}
+            ${this.note ? `<div class="mm-note">${esc(this.note)}</div>` : ''}
+            ${field(L('Kullanıcı adı', 'User name'), `<input name="acc" maxlength="${NAME_MAX}" autocomplete="username" spellcheck="false" value="${esc(name)}">`)}
+            ${m === 'register' ? field(L('E-posta', 'Email'), emailInput(this.emailValue)) : ''}
+            ${m === 'recover' ? field(L('Kurtarma kodu', 'Recovery code'), `<input name="code" maxlength="20" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKLM">`) : ''}
+            ${field(newPass ? L('Yeni şifre', 'New password') : L('Şifre', 'Password'), `<input name="pass" type="password" maxlength="${PASS_MAX}" autocomplete="${newPass ? 'new-password' : 'current-password'}"${newPass ? ` placeholder="${L('En az 6 karakter', 'At least 6 characters')}"` : ''}>`)}
+            ${newPass ? field(L('Şifre (tekrar)', 'Password (again)'), `<input name="pass2" type="password" maxlength="${PASS_MAX}" autocomplete="new-password">`) : ''}
+            ${m === 'register' ? consentBoxes(true) : ''}
+            ${this.error ? `<div class="login-err">${esc(this.error)}</div>` : ''}
+            <button type="submit" class="primary wide" ${this.busy ? 'disabled' : ''}>${this.busy ? L('Bekle…', 'Please wait…') : m === 'login' ? L('Giriş yap', 'Log in') : m === 'register' ? L('Kod gönder', 'Send code') : L('Şifreyi yenile', 'Reset password')}</button>
+            ${m === 'login' ? `<button type="button" class="link" data-lg="recover">${L('Şifremi unuttum', 'Forgot password')}</button>` : ''}
+            ${m === 'recover' ? `<button type="button" class="link" data-lg="login">‹ ${L('Girişe dön', 'Back to log in')}</button>` : ''}
+          </div>
+        </div>
       </form>`;
   }
 }
