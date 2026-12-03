@@ -2636,7 +2636,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 /* Ana menü koyu (2026-12-03, kullanıcı isteği): oyun içi sol ve sağ panellerle aynı koyu, yarı saydam gri (.panel.slate; çelik temanın
    sadesi). Değişkenler menünün içindeki her parçaya (sekmeler, kayıtlar, skorlar, harita kartları) kendiliğinden geçer; burada
    yalnız sabit açık renk yazan parçalar karşılanır. Çelikten tek iz: kartın üst kenarında ince, soluk ikaz şeridi. */
-#mainmenu {
+#mainmenu, #pausemenu, .tut-prompt {
   --ink: #eef1ef; --muted: #a2aca7; --chip: rgba(255, 255, 255, 0.08); --chip-hover: rgba(255, 255, 255, 0.14);
   --accent: #6fa68a; --accent-ink: #d3eee0; --accent-soft: rgba(111, 166, 138, 0.22);
   --line: rgba(255, 255, 255, 0.1); --warn: #e0b46a; --red: #e58a76;
@@ -2662,13 +2662,28 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 #mainmenu .mm-brand { color: #f4f6f5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 #mainmenu .mm-label { color: #b9c3be; }
 #mainmenu .mm-news .mm-label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); color: #e4e9e6; }
-#mainmenu button.primary { color: #fff; }
-#mainmenu button.primary:hover { background: #7cb497; }
+:is(#mainmenu, #pausemenu, .tut-prompt) button.primary { color: #fff; }
+:is(#mainmenu, #pausemenu, .tut-prompt) button.primary:hover { background: #7cb497; }
 #mainmenu .mm-row input { background: rgba(0, 0, 0, 0.28); border-color: var(--line); color: var(--ink); }
 #mainmenu .mm-row input::placeholder { color: #87918c; }
 #mainmenu :is(.mm-err, .login-err) { color: #f1b3a5; }
 #mainmenu .mm-acc button.mini { background: var(--slate); color: #cfd6d2; box-shadow: var(--slate-edge); }
 #mainmenu .mm-acc button.mini:hover { background: rgba(48, 54, 56, 0.9); color: #fff; }
+/* Duraklatma menüsü ve öğretici sorusu (2026-12-03, kullanıcı isteği): ana menünün koyu, yarı saydam görünümü, üstte ikaz şeridi */
+#pausemenu.pm { background: radial-gradient(ellipse at 50% 45%, rgba(18, 21, 22, 0.35), rgba(18, 21, 22, 0.62)); backdrop-filter: blur(3px); }
+.tut-prompt { background: rgba(18, 21, 22, 0.5); }
+:is(#pausemenu .pm-card, .tut-prompt .tut-card) {
+  position: relative; background: rgba(32, 36, 38, 0.96); color: var(--ink); scrollbar-color: #5c6561 transparent;
+  box-shadow: var(--slate-edge), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.35);
+}
+:is(#pausemenu .pm-card, .tut-prompt .tut-card)::before {
+  content: ''; position: absolute; top: 0; left: calc(26px * var(--ui)); right: calc(26px * var(--ui)); height: calc(3px * var(--ui));
+  background: repeating-linear-gradient(-45deg, rgba(224, 180, 106, 0.55) 0 calc(6px * var(--ui)), rgba(20, 22, 23, 0.55) calc(6px * var(--ui)) calc(12px * var(--ui)));
+  border-radius: 0 0 calc(2px * var(--ui)) calc(2px * var(--ui));
+}
+#pausemenu .pm-save input { background: rgba(0, 0, 0, 0.28); border-color: var(--line); color: var(--ink); }
+#pausemenu .pm-guest { background: rgba(224, 180, 106, 0.14); color: #ecc98a; }
+#pausemenu .mm-note { background: rgba(111, 166, 138, 0.18); color: var(--ink); }
 /* Hesabı açık oyuncunun komutan adı (yazı alanının yerinde) */
 .mm-cmdname {
   flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: calc(8px * var(--ui)); font-size: calc(15px * var(--ui));
@@ -2682,13 +2697,13 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 #mainmenu .mm-early { color: #3d2a08; }
 #mainmenu .soc { background: rgba(255, 255, 255, 0.1); }
 /* Kayıtlar ve skorlar (aynı listeler oyunun açık pencerelerinde açık renkte kalır) */
-#mainmenu :is(.sv-row, .lb-row) { background: var(--chip); border-color: transparent; }
-#mainmenu .sv-row.empty { background: transparent; border-color: var(--line); }
-#mainmenu .sv-row.sv-over { background: rgba(224, 180, 106, 0.12); border-color: rgba(224, 180, 106, 0.45); }
-#mainmenu :is(.sv-warn, .sv-extra, .sv-pending) { background: rgba(224, 180, 106, 0.16); color: #ecc98a; }
-#mainmenu .sv-confirm { color: #f1b3a5; }
-#mainmenu button.danger { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
-#mainmenu button.danger:hover { background: rgba(229, 138, 118, 0.3); }
+:is(#mainmenu, #pausemenu) :is(.sv-row, .lb-row) { background: var(--chip); border-color: transparent; }
+:is(#mainmenu, #pausemenu) .sv-row.empty { background: transparent; border-color: var(--line); }
+:is(#mainmenu, #pausemenu) .sv-row.sv-over { background: rgba(224, 180, 106, 0.12); border-color: rgba(224, 180, 106, 0.45); }
+:is(#mainmenu, #pausemenu) :is(.sv-warn, .sv-extra, .sv-pending) { background: rgba(224, 180, 106, 0.16); color: #ecc98a; }
+:is(#mainmenu, #pausemenu) .sv-confirm { color: #f1b3a5; }
+:is(#mainmenu, #pausemenu) button.danger { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
+:is(#mainmenu, #pausemenu) button.danger:hover { background: rgba(229, 138, 118, 0.3); }
 #mainmenu .lb-row.top1 .lb-rank { color: #e3c36a; }
 #mainmenu .lb-row.top2 .lb-rank { color: #c4cbd3; }
 #mainmenu .lb-row.top3 .lb-rank { color: #d99a6c; }
