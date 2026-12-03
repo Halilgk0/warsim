@@ -157,8 +157,9 @@ export class SupportBox {
       ${row(L('Kayıt yeri', 'Save slots'), (t) => `<b>${slotsFor(t)}</b>${extraSlots(t) ? ` <small>(+${extraSlots(t)})</small>` : ''}`)}
       ${row(L('Geri bildirimden katkı puanı', 'Contribution points from feedback'), (t) => `<b>${L(`+%${50 * t}`, `+${50 * t}%`)}</b>`)}
       ${row(L('Tanıtım arası', 'Promo breaks'), (t) => (t >= 3 ? `<b>${L('Yok', 'None')}</b>` : t === 2 ? `<b>${L('45 dk', '45 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>` : `<b>${L('30 dk', '30 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>`))}
-      ${row(L('Erken erişim: yapım aşamasındaki harita ve özellikler', 'Early access: maps and features in development'), (t) => (t >= EARLY_ACCESS_TIER ? yes : no))}
-      ${row(L('Özel sandbox modu', 'Private sandbox mode'), (t) => (t >= 3 ? `<span class="sp-soon">${L('Yakında', 'Upcoming')}</span>` : no))}
+      ${row(L('Erken erişim sunucusu: yapım aşamasındaki harita ve özellikler', 'Early access server: maps and features in development'), (t) => (t >= EARLY_ACCESS_TIER ? yes : no))}
+      ${row('Basic sandbox mode',
+        (t) => (t >= EARLY_ACCESS_TIER ? `<span class="sp-now">${L('Erken erişimde', 'In early access')}</span>` : t === 2 ? `<span class="sp-soon">${L('Yakında', 'Upcoming')}</span>` : no))}
     </tbody></table>`;
     // Durum: kurucu seviyesi, süren aboneliğin yenilenme ya da bitiş günü (Aboneliği yönet), biten abonelik
     const lines: string[] = [];
@@ -465,7 +466,7 @@ export class SupportBox {
       L('Teşekkürler!', 'Thank you!'),
       `${t !== t0 ? `<div class="sp-got">${badgeSvg(t, '4.5em', founderTier(acc) > 0)}<p>${L(`<b>${badgeName(t)}</b> rozetin hesabına eklendi. Profilinde ve skor tablosunda görünür.`, `Your <b>${badgeName(t)}</b> badge has been added to your account. It shows in your profile and on the leaderboard.`)}</p></div>` : ''}
       ${s !== s0 ? `<p>${L(`Kayıt yerin artık <b>${s}</b>.`, `You now have <b>${s}</b> save slots.`)}</p>` : ''}
-      ${earlyAccess(t) && !earlyAccess(t0) ? `<p>${L('<b>Erken erişim</b> açıldı: yapım aşamasındaki haritalar ve özellikler artık sende.', '<b>Early access</b> is unlocked: maps and features in development are now yours.')}</p>` : ''}
+      ${earlyAccess(t) && !earlyAccess(t0) ? `<p>${L('<b>Erken erişim sunucusu</b> açıldı: yapım aşamasındaki haritalar ve özellikler artık sende. Ana menüde "Oyuna başla"nın altından girersin.', '<b>Early access server</b> is unlocked: maps and features in development are now yours. Enter it below Start game in the main menu.')}</p>` : ''}
       ${sub ? `<p>${L(`<b>${sub.level}. seviye</b> aboneliğin başladı; ${day(sub.end)} tarihinde kendiliğinden yenilenir. Oyunun gelişmesine katkın için teşekkür ederiz.`, `Your <b>level ${sub.level}</b> subscription has started; it renews on ${day(sub.end)}. Thank you for helping the game grow.`)}</p>` : ''}`,
       [{ label: L('Devam et', 'Continue'), primary: true, run: () => {} }],
     );
