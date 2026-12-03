@@ -8,6 +8,7 @@ import { mapById } from '../sim/maps';
 import { SCENARIOS } from '../sim/scenarios';
 import { $, esc, fmtTime } from './dom';
 import { L } from '../i18n';
+import type { Sandbox } from '../sim/world';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -149,7 +150,24 @@ export class PauseMenu {
       case 'exit-now':
         g.exitToMenu();
         return;
+      case 'sb': {
+        // Basic sandbox mode: süre anahtarı (yalnız oyuncu; kayda yazılır)
+        const sb = g.world.teams[g.playerTeam]?.sandbox;
+        const k = b.dataset.v as keyof Sandbox;
+        if (sb && k in sb) sb[k] = !sb[k];
+        this.render();
+        return;
+      }
     }
+  }
+
+  /** Basic sandbox mode (erken erişim): inşaat, araştırma ve üretim sürelerini kaldıran anahtarlar. */
+  private sandboxHtml(sb: Sandbox | undefined): string {
+    if (!sb) return '';
+    const sw = (k: keyof Sandbox, label: string) =>
+      `<button class="${sb[k] ? 'on' : ''}" data-pm="sb" data-v="${k}" aria-pressed="${sb[k]}">${label}<small>${sb[k] ? L('anında', 'instant') : L('normal', 'normal')}</small></button>`;
+    return `<div class="pm-sb"><div class="pm-sb-head">Basic sandbox <span class="muted small">${L('Süreleri kaldır (yalnız sen)', 'Skip times (only you)')}</span></div>
+      <div class="pm-sb-row">${sw('build', L('İnşaat', 'Build'))}${sw('research', L('Araştırma', 'Research'))}${sw('produce', L('Üretim', 'Production'))}</div></div>`;
   }
 
   render(): void {
@@ -205,6 +223,7 @@ export class PauseMenu {
         </div>
         ${saveBlock}
         <p class="muted small pm-last">${last}${auto}</p>
+        ${this.sandboxHtml(w.teams[g.playerTeam]?.sandbox)}
         <div class="pm-col">
           ${acc ? `<button data-pm="saves">${L('Kayıtlar', 'Saves')}</button><button data-pm="profile">${L('Profil ve skorlar', 'Profile and scores')}</button>` : ''}
           <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>

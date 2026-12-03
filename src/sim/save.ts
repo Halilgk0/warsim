@@ -6,7 +6,7 @@
 // Arazi düzleştirmeleri yapılardan yeniden üretilir.
 
 import { Vector3 } from 'three';
-import { World, type LogEntry } from './world';
+import { World, type LogEntry, type Sandbox } from './world';
 import { Structure, STRUCTURE_DEFS, flattenStructure, type StructureKind } from './structures/structure';
 import { reserveAirframeIds, type Airframe, type BaseUpgrade } from './structures/airbase';
 import { AA_WEAPONS, type AASensorId, type AAWeaponId } from './structures/airDefense';
@@ -55,6 +55,8 @@ interface TeamSave {
   lastStand?: number | null;
   /** Kalem kalem gelir ve gider (2026-11-12 öncesi kayıtlarda yok). */
   flow?: Partial<Record<MoneyCat, number>>;
+  /** Basic sandbox mode (erken erişim). */
+  sandbox?: Sandbox;
 }
 
 interface StructureSave {
@@ -162,7 +164,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     },
     people: t.personnel.people, capacity: t.personnel.capacity, recruit: t.personnel.recruit,
     money: t.money, ledger: t.ledger.map((e) => ({ ...e })), earned: t.earned, spent: t.spent, kills: t.kills, peakFleet: t.peakFleet,
-    eliminated: t.eliminated, lastStand: t.lastStand, flow: { ...t.flow },
+    eliminated: t.eliminated, lastStand: t.lastStand, flow: { ...t.flow }, sandbox: t.sandbox ? { ...t.sandbox } : undefined,
   }));
   const returned: Record<number, number> = {};
   const structures: StructureSave[] = w.structures.map((s) => {
@@ -283,6 +285,7 @@ export function deserializeWorld(d: SaveData): World {
     t.eliminated = ts.eliminated ?? false;
     t.lastStand = ts.lastStand ?? null;
     t.flow = ts.flow ? { ...ts.flow } : {};
+    if (ts.sandbox) t.sandbox = { ...ts.sandbox };
   }
   let maxAirframe = 0;
   for (const o of d.structures) {

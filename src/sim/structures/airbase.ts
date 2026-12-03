@@ -411,7 +411,7 @@ export class Airbase {
   update(world: World, dt: number): void {
     const t = world.time;
     if (this.job && this.s.active) {
-      this.job.left -= dt;
+      this.job.left -= world.instant(this.s.team, 'build') ? this.job.left : dt;
       if (this.job.left <= 0) {
         this.upgrades.add(this.job.key);
         world.log(L(`${this.s.name}: ${BASE_UPGRADES[this.job.key].name} tamamlandı`, `${this.s.name}: ${BASE_UPGRADES[this.job.key].name} complete`), this.s.team, 'build');

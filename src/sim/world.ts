@@ -102,7 +102,12 @@ export interface Team {
   houseAcc: number;
   /** Kalem kalem toplam gelir ve gider (belediye ekranı). Eski kayıtlarda boş başlar. */
   flow: Partial<Record<MoneyCat, number>>;
+  /** Basic sandbox mode (erken erişim, 2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
+  sandbox?: Sandbox;
 }
+
+/** Basic sandbox mode anahtarları: inşaat (yapı ve yükseltme), araştırma, üretim (uçak ve top) anında biter. */
+export interface Sandbox { build: boolean; research: boolean; produce: boolean }
 
 /** Birbirinin yanına (yalnız taban payıyla) kurulabilen yapılar. */
 const SIDE_BY_SIDE: ReadonlySet<StructureKind> = new Set<StructureKind>(['mine', 'aa', 'radar']);
@@ -2017,7 +2022,7 @@ export class World {
     this.time += dt;
 
     for (const t of this.teams) {
-      for (const id of t.research.update(dt)) {
+      for (const id of t.research.update(dt, !!t.sandbox?.research)) {
         const node = TECH_BY_ID[id];
         const name = node.specId ? SPECS[node.specId]?.name ?? node.name : node.name;
         this.log(`${L('Araştırma tamamlandı', 'Research complete')}: ${name}${node.kind === 'aircraft' ? L(' (üretime hazır)', ' (ready for production)') : ''}`, t.id, 'research');
@@ -2132,7 +2137,16 @@ export class World {
     if (ac.pos.y <= groundLevel(ac.pos.x, ac.pos.z)) this.crash(ac, null);
   }
 
+  /** Bu tarafın sandbox anahtarı açık mı (basic sandbox mode). */
+  instant(team: number, k: keyof Sandbox): boolean {
+    return !!this.teams[team]?.sandbox?.[k];
+  }
+
   private updateStructure(s: Structure, dt: number): void {
+    if (s.build < 1 && !s.destroyed && this.instant(s.team, 'build')) {
+      s.build = 1;
+      this.log(L(`${s.name} tamamlandı`, `${s.name} completed`), s.team, 'build');
+    }
     if (s.build < 1 && !s.destroyed) {
       const busy = this.structures.filter((o) => o.team === s.team && o.build < 1 && !o.destroyed && o.def.category === s.def.category);
       if (busy.indexOf(s) < (s.def.category === 'city' ? 4 : s.def.category === 'economy' ? 2 : 3)) {

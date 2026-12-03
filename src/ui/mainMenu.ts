@@ -71,7 +71,7 @@ function meanNearestKm(mapId: string, enemies: number, size: number): number {
  * Küçük harita: seçili haritanın önizlemesi üstünde tarafların ana üs yerleri (atılan rastgele diziliş; size: dizilişin
  * atıldığı büyüklük). Diziliş yoksa yalnız harita.
  */
-function siteMap(mapId: string, sites: SiteDef[] | null, size: number): string {
+function siteMap(mapId: string, sites: SiteDef[] | null, size: number, pick = false): string {
   const S = 150;
   // Yerler her büyüklükte aynı oranda: taban ölçekte çizilir
   const k = (S / MAP_BASE) * (MAP_BASE / size);
@@ -84,7 +84,8 @@ function siteMap(mapId: string, sites: SiteDef[] | null, size: number): string {
     return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === 0 ? 7 : 5.5}" fill="${t.color}" stroke="#fff" stroke-width="2"/>
       ${i === 0 ? `<text x="${x.toFixed(1)}" y="${(y + (y > S / 2 ? -11 : 18)).toFixed(1)}" text-anchor="middle">${L('Sen', 'You')}</text>` : ''}</g>`;
   }).join('');
-  return `<div class="mm-map"><img src="${mapPreview(def, 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
+  const tip = pick ? ` title="${L('Üssünün yerini seçmek için dokun', 'Tap to choose where your base starts')}"` : '';
+  return `<div class="mm-map${pick ? ' pick' : ''}"${tip}><img src="${mapPreview(def, 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
 }
 
 export class MainMenu {
@@ -98,7 +99,14 @@ export class MainMenu {
   private error = '';
   private notice = '';
   /** Önizlemedeki rastgele başlangıç dizilişi (oyun başlarken aynısı kullanılır). */
-  private layout: (StartLayout & { enemies: number }) | null = null;
+  private layout: (StartLayout & { enemies: number; at: { x: number; z: number } | null }) | null = null;
+  /**
+   * Basic sandbox mode (yalnız erken erişim, 2026-12-03 kullanıcı isteği): başlangıç parası ve haritaya dokunarak seçilen
+   * ana üs yeri; inşaat, araştırma ve üretim sürelerini kaldıran anahtarlar oyunda (duraklatma menüsü). Yalnız oyuncuyu etkiler.
+   */
+  private sandbox = false;
+  private sbMoney = 100000;
+  private sbAt: { x: number; z: number } | null = null;
   private slicing = false;
   readonly saves: SavesPanel;
   readonly board: LeaderboardPanel;
@@ -121,6 +129,11 @@ export class MainMenu {
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
+      if (t.name === 'sbmoney') {
+        const v = Math.round(Number(t.value));
+        if (Number.isFinite(v)) this.sbMoney = Math.min(Math.max(v, 0), 100_000_000);
+        return;
+      }
       if (t.name === 'cmd') {
         this.name = t.value;
         if (this.error) {
@@ -296,7 +309,7 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney } : undefined);
     this.layout = null;
     started?.();
     return true;
@@ -330,13 +343,18 @@ export class MainMenu {
    * Gösterilen başlangıç dizilişi (rastgele ana üs yerleri). Seçili harita bu büyüklükte yüklü değilse null (oyun
    * başlarken atılır). Uygun nokta havuzu henüz kurulmadıysa dilimler hâlinde kurulur, bitince önizleme yenilenir.
    */
+  private sandboxOn(): boolean {
+    return EARLY && this.sandbox;
+  }
+
   private currentLayout(): (StartLayout & { enemies: number }) | null {
     const key = mapKey(this.mapId, this.size);
     if (terrainMap.key !== key) return null;
-    if (this.layout?.key === key && this.layout.enemies === this.enemies) return this.layout;
+    const at = this.sandboxOn() ? this.sbAt : null;
+    if (this.layout?.key === key && this.layout.enemies === this.enemies && this.layout.at === at) return this.layout;
     if (startSitesReady()) {
-      const sites = rollStartSites(this.enemies + 1);
-      this.layout = sites ? { key, enemies: this.enemies, sites } : null;
+      const sites = rollStartSites(this.enemies + 1, Math.random, at ?? undefined);
+      this.layout = sites ? { key, enemies: this.enemies, sites, at } : null;
       return this.layout;
     }
     if (!this.slicing) {
@@ -354,6 +372,21 @@ export class MainMenu {
     return null;
   }
 
+  /** Erken erişim: harekât modu (normal / basic sandbox) ve sandbox ayarları. */
+  private sandboxHtml(): string {
+    const seg = `<div class="seg mm-mode"><button class="${this.sandbox ? '' : 'active'}" data-mm="sbmode" data-v="0">Normal</button><button class="${this.sandbox ? 'active' : ''}" data-mm="sbmode" data-v="1">Basic sandbox</button></div>`;
+    if (!this.sandbox) return `<div class="mm-label">${L('Mod', 'Mode')}</div>${seg}`;
+    return `<div class="mm-label">${L('Mod', 'Mode')}</div>${seg}
+      <div class="mm-sb">
+        <label for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
+        <input id="mm-sbmoney" name="sbmoney" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${this.sbMoney}"><span>kr</span>
+      </div>
+      <p class="muted small mm-sbtip">${this.sbAt
+        ? L('Üssün haritada seçtiğin yere en yakın uygun yerde başlar. Başka yer için yeniden dokun.', 'Your base starts at the suitable spot nearest to where you tapped. Tap again to move it.')
+        : L('Üssünün yerini seçmek için haritaya dokun.', 'Tap the map to choose where your base starts.')}
+        ${L('İnşaat, araştırma ve üretim sürelerini oyunda Menü’den kaldırırsın. Botlar normal oynar.', 'You can switch off build, research and production times in game from the Menu. Bots play normally.')}</p>`;
+  }
+
   /** "En yakın düşman üssü" satırı ve "Yeni yerler" düğmesi. */
   private nearHtml(): string {
     const lay = this.currentLayout();
@@ -368,7 +401,7 @@ export class MainMenu {
   refreshLayout(): void {
     if (!this.isOpen) return;
     const map = this.el.querySelector('.mm-map');
-    if (map) map.outerHTML = siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size);
+    if (map) map.outerHTML = siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, this.sandboxOn());
     const near = this.el.querySelector('.mm-near');
     if (near) near.outerHTML = this.nearHtml();
   }
@@ -406,9 +439,22 @@ export class MainMenu {
     const acc = currentAccount();
     if (this.saves.handle(t, acc?.key ?? null)) return;
     if (this.board.handle(t)) return;
+    const pick = t.closest<HTMLElement>('.mm-map.pick');
+    if (pick && e instanceof MouseEvent) {
+      // Önizleme haritası bu büyüklüğün tamamını gösterir (merkez 0,0)
+      const r = pick.getBoundingClientRect();
+      this.sbAt = { x: ((e.clientX - r.left) / r.width - 0.5) * this.size, z: ((e.clientY - r.top) / r.height - 0.5) * this.size };
+      this.render();
+      return;
+    }
     const b = t.closest<HTMLElement>('[data-mm]');
     if (!b) return;
     switch (b.dataset.mm) {
+      case 'sbmode':
+        this.sandbox = b.dataset.v === '1';
+        this.layout = null;
+        this.render();
+        return;
       case 'start':
         this.start();
         return;
@@ -436,6 +482,7 @@ export class MainMenu {
       case 'map':
         if (b.dataset.v === this.mapId) return;
         this.mapId = b.dataset.v!;
+        this.sbAt = null;
         this.render();
         // Arka plan da seçilen haritaya geçer
         this.game.previewMap(this.mapId, this.size);
@@ -451,6 +498,7 @@ export class MainMenu {
           /* yalnız bu oturum */
         }
         this.layout = null;
+        this.sbAt = null;
         this.render();
         this.game.previewMap(this.mapId, this.size);
         return;
@@ -599,9 +647,10 @@ export class MainMenu {
             <div class="mm-label">${L('Düşman sayısı', 'Enemies')}</div>
             <div class="seg">${enemyBtns}</div>
             <div class="mm-foes">${foes}</div>
+            ${EARLY ? this.sandboxHtml() : ''}
             <p class="muted small">${L('Herkes herkese karşı. Her ülke ana hava üssü, uçak fabrikası, 1 maden ocağı ve 4 evle başlar.', 'Free for all. Every country starts with a main airbase, an aircraft factory, 1 mine and 4 houses.')}</p>
           </div>
-          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size)}
+          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, this.sandboxOn())}
         </div>
         <div class="mm-foot"><p>${EARLY ? `${L('Erken erişim: kayıtlar ana oyundan ayrı, skorlar sayılmaz.', 'Early access: saves are separate from the main game, scores are not counted.')} ` : ''}${acc
           ? L(`Oyun <b>${esc(acc.name)}</b> hesabına kaydedilir; her 5 dakikada otomatik kayıt alınır.`, `The game is saved to the <b>${esc(acc.name)}</b> account and autosaved every 5 minutes.`)

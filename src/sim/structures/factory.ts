@@ -56,7 +56,7 @@ export class Factory {
     const item = this.gunQueue[0];
     if (!item) return;
     const w = AA_WEAPONS[item.gun];
-    item.progress += (dt / gunBuildTime(w)) * (0.4 + 0.6 * (s.hp / s.maxHp));
+    item.progress += world.instant(s.team, 'produce') ? 1 : (dt / gunBuildTime(w)) * (0.4 + 0.6 * (s.hp / s.maxHp));
     if (item.progress < 1) return;
     this.gunQueue.shift();
     const stock = world.teams[s.team].gunStock;
@@ -77,7 +77,7 @@ export class Factory {
     const item = this.queue[0];
     const spec = SPECS[item.specId];
     // Hasarlı fabrika yavaş üretir
-    item.progress += (dt / spec.buildTime) * (0.4 + 0.6 * (s.hp / s.maxHp));
+    item.progress += world.instant(s.team, 'produce') ? 1 : (dt / spec.buildTime) * (0.4 + 0.6 * (s.hp / s.maxHp));
     if (item.progress < 1) return;
     const base = this.target(world, s);
     if (!base) {

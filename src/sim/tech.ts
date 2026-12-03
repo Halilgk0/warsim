@@ -508,7 +508,8 @@ export class Research {
   }
 
   /** Tamamlanan araştırmaların kimlikleri. */
-  update(dt: number): string[] {
+  /** instant: basic sandbox mode, sıradaki araştırma anında biter. */
+  update(dt: number, instant = false): string[] {
     const out: string[] = [];
     for (const k of SLOT_ORDER) {
       const sl = this.slots[k];
@@ -519,7 +520,7 @@ export class Research {
       const t = TECH_BY_ID[sl.current.id];
       const drain = Math.min(this.points, BOOST * dt);
       this.points -= drain;
-      sl.current.progress += (dt + drain) / Math.max(t.time, 1);
+      sl.current.progress += instant ? 1 : (dt + drain) / Math.max(t.time, 1);
       if (sl.current.progress >= 1) {
         this.done.add(t.id);
         this.version++;

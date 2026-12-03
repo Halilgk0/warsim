@@ -117,7 +117,7 @@ export class RadarSite {
     if (!s.active) return;
     if (this.job) {
       // Çevirme sırasında radar susar
-      this.job.left -= dt;
+      this.job.left -= world.instant(s.team, 'build') ? this.job.left : dt;
       if (this.job.left <= 0) {
         const job = this.job;
         this.job = null;

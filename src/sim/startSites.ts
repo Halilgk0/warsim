@@ -83,6 +83,10 @@ function spots(rng: () => number): Spot[] {
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
+function nearestSpot(all: Spot[], p: { x: number; z: number }): Spot {
+  return all.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a));
+}
+
 /** Her tarafın en yakın rakibine uzaklığı. */
 function nearest(list: { x: number; z: number }[]): number[] {
   return list.map((a, i) => Math.min(...list.filter((_, j) => j !== i).map((b) => dist(a, b))));
@@ -97,17 +101,21 @@ export function referenceSpacing(teams: number): number {
 
 /**
  * Yüklü haritada teams tarafın (oyuncu + düşmanlar) rastgele ana üs yerleri, oyuncu ilk. Uygun diziliş bulunamazsa null:
- * çağıran haritanın sabit yerlerini kullanır.
+ * çağıran haritanın sabit yerlerini kullanır. at: oyuncunun seçtiği yer (basic sandbox mode); oyuncu ona en yakın uygun
+ * noktaya oturur, düşmanlar ona göre atılır (oyuncu uzak bir köşedeyse en yakın düşman sınırı aranmaz).
  */
-export function rollStartSites(teams: number, rng: () => number = Math.random): SiteDef[] | null {
+export function rollStartSites(teams: number, rng: () => number = Math.random, at?: { x: number; z: number }): SiteDef[] | null {
   const all = spots(rng);
   if (all.length < teams) return null;
+  const first = at ? nearestSpot(all, at) : null;
   const ref = referenceSpacing(teams);
   const lo = ref * NEAR_MIN;
-  const hi = ref * NEAR_MAX;
+  let hi = ref * NEAR_MAX;
   let best: { list: Spot[]; err: number } | null = null;
   for (let attempt = 0; attempt < 400; attempt++) {
-    const list: Spot[] = [all[Math.floor(rng() * all.length)]];
+    // Seçilen yerin çevresinde uygun diziliş yoksa ikinci yarıda üst sınır kalkar
+    if (first && attempt === 200 && !best) hi = Infinity;
+    const list: Spot[] = [first ?? all[Math.floor(rng() * all.length)]];
     while (list.length < teams) {
       // Herkesten en az lo uzakta, en yakınına en çok hi uzaklıkta (kimse tek başına uzakta kalmasın)
       const cand = all.filter((p) => {

@@ -24,6 +24,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     tr: 'Araştırma ağacında ülke yolları: her uçak kendi ülkesinin bir önceki uçağından açılır.',
     en: 'National paths in the research tree: each aircraft unlocks from the previous aircraft of its own country.',
   },
+  {
+    id: 'sandbox',
+    tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası ve haritada üs yeri; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
+    en: 'Basic sandbox mode: starting money and your base position in New campaign; in game, the Menu switches off build, research and production times.',
+  },
 ];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */

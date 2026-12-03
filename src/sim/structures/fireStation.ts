@@ -116,7 +116,7 @@ export class FireStation {
 
   update(world: World, s: Structure, dt: number): void {
     if (this.job && s.active) {
-      this.job.left -= dt;
+      this.job.left -= world.instant(s.team, 'build') ? this.job.left : dt;
       if (this.job.left <= 0) {
         this.job = null;
         if (this.level < 3) this.level = (this.level + 1) as 2 | 3;

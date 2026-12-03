@@ -1895,6 +1895,17 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
 .pm-card { width: min(calc(470px * var(--ui)), calc(100vw - calc(32px * var(--ui)))); max-height: calc(var(--vh100) - calc(60px * var(--ui))); overflow: auto; background: var(--panel); border-radius: calc(20px * var(--ui)); box-shadow: var(--shadow); padding: calc(20px * var(--ui)) calc(22px * var(--ui)); }
 .pm-card h2 { margin: 0 0 calc(4px * var(--ui)); font-size: calc(20px * var(--ui)); }
 .pm-head { display: flex; align-items: center; gap: calc(8px * var(--ui)); }
+/* Basic sandbox mode (erken erişim): duraklatma menüsünde süre anahtarları, ana menüde mod ve başlangıç parası */
+.pm-sb { margin: calc(8px * var(--ui)) 0; }
+.pm-sb-head { font-weight: 800; font-size: calc(13px * var(--ui)); margin-bottom: calc(6px * var(--ui)); display: flex; gap: calc(8px * var(--ui)); align-items: baseline; }
+.pm-sb-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(6px * var(--ui)); }
+.pm-sb-row button { min-height: max(32px, calc(40px * var(--ui))); font-size: calc(13px * var(--ui)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1px * var(--ui)); padding: calc(4px * var(--ui)); }
+.pm-sb-row button small { font-size: calc(10px * var(--ui)); opacity: 0.7; }
+.pm-sb-row button.on { background: #5f9b62; color: #fff; }
+.mm-enemy .seg.mm-mode button { width: auto; padding: 0 calc(12px * var(--ui)); }
+.mm-sb { display: flex; align-items: center; gap: calc(8px * var(--ui)); margin-bottom: calc(6px * var(--ui)); font-size: calc(13px * var(--ui)); font-weight: 700; }
+.mm-sb input { width: calc(120px * var(--ui)); min-height: max(32px, calc(34px * var(--ui))); font-size: calc(14px * var(--ui)); }
+.mm-map.pick { cursor: crosshair; box-shadow: 0 0 0 2px #e0b04a; }
 .pm-col { display: flex; flex-direction: column; gap: calc(6px * var(--ui)); margin: calc(10px * var(--ui)) 0; }
 .pm-col button { padding: calc(10px * var(--ui)); font-size: calc(14px * var(--ui)); }
 .pm-col button.big { padding: calc(13px * var(--ui)); font-size: calc(15px * var(--ui)); display: flex; justify-content: center; align-items: center; gap: calc(8px * var(--ui)); }
@@ -2012,6 +2023,8 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
   .mm-foot p { grid-area: foot; margin-top: calc(5px * var(--ui)); }
   .mm-foot .social { grid-area: social; align-self: end; justify-self: start; margin-top: calc(8px * var(--ui)); }
   .mm-sep, .mm-map, .mm-enemy p { display: none; }
+  /* Basic sandbox mode (erken erişim): üs yeri haritaya dokunarak seçilir, telefonda da görünür */
+  .mm-map.pick, .mm-enemy p.mm-sbtip { display: block; }
   .mm-maps { grid-template-columns: 1fr; margin-bottom: 0; }
   .mm-size { margin: calc(8px * var(--ui)) 0 0; }
   /* Girişlide sekmeler de var: 360 px yükseklikte kart kaydırmasın */
