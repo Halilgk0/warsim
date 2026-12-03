@@ -1906,6 +1906,24 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
 .mm-sb { display: flex; align-items: center; gap: calc(8px * var(--ui)); margin-bottom: calc(6px * var(--ui)); font-size: calc(13px * var(--ui)); font-weight: 700; }
 .mm-sb input { width: calc(120px * var(--ui)); min-height: max(32px, calc(34px * var(--ui))); font-size: calc(14px * var(--ui)); }
 .mm-map.pick { cursor: crosshair; box-shadow: 0 0 0 2px #e0b04a; }
+.mm-sbbtn.on { border-color: rgba(159, 224, 163, 0.5); }
+.mm-sbbtn.on small { color: #b9dfbb; }
+.mm-sbbtn i { font-style: normal; }
+.mm-sbpop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: calc(10px * var(--ui)); background: rgba(12, 14, 15, 0.55); }
+.mm-sbcard {
+  width: min(calc(560px * var(--ui)), 100%); max-height: calc(var(--vh100) - 20px); overflow-y: auto; padding: calc(14px * var(--ui)) calc(16px * var(--ui));
+  background: rgba(30, 34, 36, 0.97); border-radius: calc(16px * var(--ui)) calc(4px * var(--ui)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.4);
+}
+.mm-sbhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: calc(8px * var(--ui)); }
+.mm-sbhead h3 { margin: 0; font-size: calc(16px * var(--ui)); }
+.mm-sbcard .seg.mm-mode { margin-bottom: calc(10px * var(--ui)); }
+.mm-sbcard .seg.mm-mode button { padding: 0 calc(16px * var(--ui)); min-height: max(32px, calc(36px * var(--ui))); }
+.mm-sbcols { display: grid; grid-template-columns: 1fr auto; gap: calc(14px * var(--ui)); align-items: start; }
+.mm-sbcard .mm-map { width: calc(190px * var(--ui)); height: calc(190px * var(--ui)); display: block; }
+.mm-sbfoot { display: flex; justify-content: flex-end; gap: calc(8px * var(--ui)); margin-top: calc(10px * var(--ui)); }
+.mm-sbfoot button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(16px * var(--ui)); }
+.kb .mm-sbpop { align-items: flex-start; overflow-y: auto; padding-bottom: 100vh; }
+.kb .mm-sbcard { max-height: none; }
 .pm-col { display: flex; flex-direction: column; gap: calc(6px * var(--ui)); margin: calc(10px * var(--ui)) 0; }
 .pm-col button { padding: calc(10px * var(--ui)); font-size: calc(14px * var(--ui)); }
 .pm-col button.big { padding: calc(13px * var(--ui)); font-size: calc(15px * var(--ui)); display: flex; justify-content: center; align-items: center; gap: calc(8px * var(--ui)); }

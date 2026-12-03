@@ -704,7 +704,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   `npm run dev:erken` (5174). `node tools/yerel_hesap.mjs "Uc Seviye" deneme123` sonra `sub_level=3` ile 3. seviye deneme hesabı.
   Erken dalında şu an (2026-12-03; karşılama penceresi listesi edition.ts EARLY_FEATURES): gerçek radarlar ve araştırma ağacında
   ülke yolları (tech.ts nationPaths: her uçak kendi ülkesinin önceki uçağından açılır; şeritler aynı); basic sandbox mode
-  (Yeni harekât'ta mod seçimi, `mainMenu.ts` `sandboxHtml`: başlangıç parası, önizleme haritasına dokunulan yere en yakın uygun
+  ("Oyuna başla"nın altındaki düğme ve açılır pencere, `mainMenu.ts` `sandboxBtn` / `sandboxPop`: başlangıç parası, önizleme haritasına dokunulan yere en yakın uygun
   havuz noktası `rollStartSites(…, at)`; oyunda duraklatma menüsünde inşaat, araştırma ve üretim anahtarları `Team.sandbox`,
   `world.instant`; yalnız oyuncu tarafı, kayda yazılır).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.

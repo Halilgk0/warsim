@@ -107,6 +107,8 @@ export class MainMenu {
   private sandbox = false;
   private sbMoney = 100000;
   private sbAt: { x: number; z: number } | null = null;
+  /** Sandbox ayar penceresi açık mı ("Oyuna başla"nın altındaki düğmeden). */
+  private sbOpen = false;
   private slicing = false;
   readonly saves: SavesPanel;
   readonly board: LeaderboardPanel;
@@ -144,6 +146,11 @@ export class MainMenu {
     });
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
+      if (e.key === 'Escape' && this.sbOpen) {
+        e.stopPropagation();
+        this.sbOpen = false;
+        this.render();
+      }
     });
   }
 
@@ -372,11 +379,32 @@ export class MainMenu {
     return null;
   }
 
-  /** Erken erişim: harekât modu (normal / basic sandbox) ve sandbox ayarları. */
+  /** Erken erişim: "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. */
+  private sandboxBtn(): string {
+    const state = this.sandbox
+      ? `${L('Açık', 'On')} · ${this.sbMoney.toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR')} kr${this.sbAt ? ` · ${L('üs yeri seçildi', 'base position set')}` : ''}`
+      : L('Kapalı · başlangıç parası, üs yeri, anında inşaat', 'Off · starting money, base position, instant build');
+    return `<button class="mm-erken mm-sbbtn${this.sandbox ? ' on' : ''}" data-mm="sbopen"><span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${state}</small></span><i aria-hidden="true">⚙</i></button>`;
+  }
+
+  /** Basic sandbox modu penceresi: aç/kapa, başlangıç parası, haritaya dokunarak üs yeri; altta Oyuna başla. */
+  private sandboxPop(): string {
+    const seg = `<div class="seg mm-mode"><button class="${this.sandbox ? '' : 'active'}" data-mm="sbmode" data-v="0">${L('Kapalı', 'Off')}</button><button class="${this.sandbox ? 'active' : ''}" data-mm="sbmode" data-v="1">${L('Açık', 'On')}</button></div>`;
+    const body = this.sandbox ? `<div class="mm-sbcols"><div>${seg}${this.sandboxHtml()}</div>${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, true)}</div>`
+      : `${seg}<p class="muted small">${L(
+        'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın. Oyunda Menü’den inşaat, araştırma ve üretim sürelerini kaldırabilirsin. Yalnız seni etkiler; botlar normal oynar.',
+        'When on, you start the campaign with the money you choose, at the place you pick on the map. In game, the Menu can switch off build, research and production times. It only affects you; bots play normally.',
+      )}</p>`;
+    return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">
+      <div class="mm-sbhead"><h3>${L('Basic sandbox modu', 'Basic sandbox mode')}</h3><button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}">×</button></div>
+      ${body}
+      <div class="mm-sbfoot"><button data-mm="sbclose">${L('Tamam', 'Done')}</button><button class="primary" data-mm="start">${L('Oyuna başla', 'Start game')}</button></div>
+    </div></div>`;
+  }
+
+  /** Sandbox açıkken ayarlar: başlangıç parası ve üs yeri ipucu. */
   private sandboxHtml(): string {
-    const seg = `<div class="seg mm-mode"><button class="${this.sandbox ? '' : 'active'}" data-mm="sbmode" data-v="0">Normal</button><button class="${this.sandbox ? 'active' : ''}" data-mm="sbmode" data-v="1">Basic sandbox</button></div>`;
-    if (!this.sandbox) return `<div class="mm-label">${L('Mod', 'Mode')}</div>${seg}`;
-    return `<div class="mm-label">${L('Mod', 'Mode')}</div>${seg}
+    return `
       <div class="mm-sb">
         <label for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
         <input id="mm-sbmoney" name="sbmoney" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${this.sbMoney}"><span>kr</span>
@@ -400,8 +428,7 @@ export class MainMenu {
   /** Yalnız harita önizlemesi ve uzaklık satırı yenilenir (yazılan komutan adı ve odak bozulmasın). */
   refreshLayout(): void {
     if (!this.isOpen) return;
-    const map = this.el.querySelector('.mm-map');
-    if (map) map.outerHTML = siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, this.sandboxOn());
+    for (const map of this.el.querySelectorAll('.mm-map')) map.outerHTML = siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, map.classList.contains('pick'));
     const near = this.el.querySelector('.mm-near');
     if (near) near.outerHTML = this.nearHtml();
   }
@@ -450,12 +477,27 @@ export class MainMenu {
     const b = t.closest<HTMLElement>('[data-mm]');
     if (!b) return;
     switch (b.dataset.mm) {
+      case 'sbopen':
+        this.sbOpen = true;
+        this.render();
+        return;
+      case 'sbclose':
+        // Arka plan da sbclose taşır: yalnız doğrudan ona (ya da kapat düğmelerine) dokunulunca
+        if (b.classList.contains('mm-sbpop') && t !== b) return;
+        this.sbOpen = false;
+        this.render();
+        return;
       case 'sbmode':
         this.sandbox = b.dataset.v === '1';
         this.layout = null;
         this.render();
         return;
       case 'start':
+        // Sandbox penceresinden: önce pencere kapanır (öğretici sorusu ya da kayıt yeri uyarısı arkasında kalmasın)
+        if (this.sbOpen) {
+          this.sbOpen = false;
+          this.render();
+        }
         this.start();
         return;
       case 'tutorial':
@@ -625,12 +667,12 @@ export class MainMenu {
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${earlyBtn}`
+        </div>${earlyBtn}${EARLY && !this.gated() ? this.sandboxBtn() : ''}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${earlyBtn}
+        </div>${earlyBtn}${EARLY && !this.gated() ? this.sandboxBtn() : ''}
         ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>
@@ -647,10 +689,9 @@ export class MainMenu {
             <div class="mm-label">${L('Düşman sayısı', 'Enemies')}</div>
             <div class="seg">${enemyBtns}</div>
             <div class="mm-foes">${foes}</div>
-            ${EARLY ? this.sandboxHtml() : ''}
             <p class="muted small">${L('Herkes herkese karşı. Her ülke ana hava üssü, uçak fabrikası, 1 maden ocağı ve 4 evle başlar.', 'Free for all. Every country starts with a main airbase, an aircraft factory, 1 mine and 4 houses.')}</p>
           </div>
-          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, this.sandboxOn())}
+          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size)}
         </div>
         <div class="mm-foot"><p>${EARLY ? `${L('Erken erişim: kayıtlar ana oyundan ayrı, skorlar sayılmaz.', 'Early access: saves are separate from the main game, scores are not counted.')} ` : ''}${acc
           ? L(`Oyun <b>${esc(acc.name)}</b> hesabına kaydedilir; her 5 dakikada otomatik kayıt alınır.`, `The game is saved to the <b>${esc(acc.name)}</b> account and autosaved every 5 minutes.`)
@@ -670,7 +711,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>`;
+      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}`;
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);
   }
