@@ -1132,6 +1132,8 @@ label.st-row.rec { box-shadow: inset calc(3px * var(--ui)) 0 0 #d9ab5f, inset 0 
 .thanks-soc svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); fill: currentColor; }
 /* Destekçi rozeti (badges.ts): kendi renkleri; düğme simgelerinin çizgisi rozete geçmesin */
 svg.sbadge { stroke: none; flex: none; vertical-align: -0.25em; }
+/* Kurucu destekçi rozeti seviye rozetinin hemen yanında (badges.ts founderSvg) */
+svg.sbadge + svg.fbadge { margin-left: calc(3px * var(--ui)); }
 /* Destekçi paketi penceresi (support.ts): bildirim penceresi gibi ana menü ve profilin üstünde */
 .modal-card.support { width: min(calc(560px * var(--ui)), 95vw); }
 .modal-card.support .modal-body { font-size: calc(13.5px * var(--ui)); line-height: 1.5; color: #d3ddd7; }

@@ -53,7 +53,7 @@ import { AlertSound } from './audio/alerts';
 import { Vector3 } from 'three';
 import { L, LOCALE, count } from './i18n';
 import { SAVE_SLOTS_BASE, contribRank, earlyAccess, slotsFor } from './net/shared';
-import { badgeSvg, rankName } from './ui/badges';
+import { founderSvg, rankName } from './ui/badges';
 import { overText } from './ui/savesList';
 import { SUPPORT_ON, SupportBox } from './ui/support';
 import { Tutorial } from './ui/tutorial';
@@ -645,9 +645,9 @@ export class Game {
       storeSet(`warsim.kurucu.${acc.key}`, '1');
       this.modals.openNotice(
         L('Kurucu destekçi', 'Founding supporter'),
-        `<div class="sp-got">${badgeSvg(f, '4.5em', true)}<p>${L(
-          `Destekçi paketi artık aylık abonelik. Sen paketi bu değişiklikten önce aldığın için <b>${f}. seviyen kalıcı olarak sende</b>; rozetinde kurucu destekçi yıldızı var.`,
-          `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your badge carries the founding supporter star.`,
+        `<div class="sp-got">${founderSvg('4.5em')}<p>${L(
+          `Destekçi paketi artık aylık abonelik. Sen paketi bu değişiklikten önce aldığın için <b>${f}. seviyen kalıcı olarak sende</b>; hesabına seviye rozetinin yanında ayrı bir <b>kurucu destekçi rozeti</b> eklendi.`,
+          `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your account now has a separate <b>founding supporter badge</b> next to your level badge.`,
         )}</p></div>
         <p>${L(
           'Yeni düzende seviyeler ayda 3 $, 7 $ ve 10 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',

@@ -637,7 +637,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       biter; değilse iade yok, `cancel_at_period_end` (dönem sonunda biter). Seviye değişiminde biten eskiye iade yok. Jetona
       `refunds:write` ve `orders:read` de gerekir. Kurucuların tek seferlik iadeleri eski kuralla (2,5 sa) elle. Hesap silinince abonelik iptal edilir (`eraseAccount`).
     - **Kurucu destekçi**: abonelikten önce tek seferlik ödeyenler (`support_orders.sub_id IS NULL`, `supportTier` toplamdan; 1. seviye
-      eşiği 1 $). Seviyesi kalıcı, rozetinde altın yıldız (`badges.ts` `founderStar`), oyunda bir kez bildirim (`warsim.kurucu.<ad>`).
+      eşiği 1 $). Seviyesi kalıcı, seviye rozetinin yanında ayrı kurucu destekçi rozeti (`badges.ts` `founderSvg`: kurdeleli madalyon, altın yıldız), oyunda bir kez bildirim (`warsim.kurucu.<ad>`).
       Kurucu kendi seviyesine ya da altına abone olamaz (`have_level`).
     - **Abonelik bitince**: ayrıcalıklar kalkar, kayıtlar silinmez. `accounts.support_peak` (iadesiz en yüksek seviye) `keepFor`'a girer:
       fazladan yerler "eski yer" olur (yüklenir, üstüne yazılmaz; `saveSlots.ts` `isOldSlot`, otomatik kayıt oraya gitmez). Eski yerden

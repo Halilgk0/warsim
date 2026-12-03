@@ -1,5 +1,5 @@
 // Destekçi rozetleri (2026-11-21): hesabın etkin destekçi seviyesinden (2026-12-02'den beri aylık abonelik ya da kalıcı kurucu
-// seviyesi; shared.ts tierOf). Kurucu destekçinin rozetinde küçük altın yıldız (founderStar). Profil'de ve skor tablosunda
+// seviyesi; shared.ts tierOf). Kurucu destekçiye seviye rozetinin yanında ayrı bir rozet (founderSvg). Profil'de ve skor tablosunda
 // yalnız en yükseği görünür. Görünüm oyunun low-poly üslubunda: yüzeyler düz tonlu üçgen ve dörtgen yüzeylerden,
 // her rozet kendi metalinde (ışık sol üstten).
 //   1 (1 $+): el sıkışma, sözleşme gibi; bronz.
@@ -124,34 +124,72 @@ export function badgeName(tier: number): string {
   return NAMES[tier]?.() ?? '';
 }
 
+/** Yüzün tonu (0 açık … 3 koyu): dışa bakan yönü (dx, dy) sol üstteki ışığa ne kadar dönükse o kadar açık. */
+function litTone(dx: number, dy: number): number {
+  const d = (dx * -0.6 + dy * -0.8) / (Math.hypot(dx, dy) || 1);
+  return d > 0.45 ? 0 : d > -0.1 ? 1 : d > -0.6 ? 2 : 3;
+}
+
 /**
- * Kurucu destekçi yıldızı (2026-12-02): abonelikten önce tek seferlik ödeyenlerin rozetinin sağ üstünde küçük altın yıldız
- * (low-poly: açık sol yüzler, gölgeli sağ yüzler, koyu kenar).
+ * Kurucu destekçi rozeti (2026-12-02): abonelikten önce tek seferlik ödeyenlere, seviye rozetinin yanında ayrı rozet.
+ * Yeşil kurdeleli madalyon: altın kenar, koyu yeşil zemin, ortada faset altın yıldız (yüzler ışığa göre tonlu).
  */
-function founderStar(): string {
-  const cx = 53;
-  const cy = 11;
-  const tips: string[] = [];
+function founderArt(): string {
+  const cx = 32;
+  const cy = 27;
+  const G: Tone = ['#5f9479', '#3f6b55', '#2c4e3e', '#1d3529'];
+  const out: string[] = [
+    // Kurdele kuyrukları (madalyonun arkasında)
+    poly('21,36 31,42 25,62 20.5,57 15,61', G[1]),
+    poly('21,36 26,39 20.5,57 15,61', G[0]),
+    poly('43,36 33,42 39,62 43.5,57 49,61', G[2]),
+    poly('43,36 38,39 43.5,57 49,61', G[1]),
+  ];
+  // Madalyon: 12 köşeli altın kenar, içinde yeşil zemin
+  const ring = (r: number, k: number) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 6 + Math.PI / 12;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  for (let k = 0; k < 12; k++) {
+    const [o1, o2, i1, i2] = [ring(25, k), ring(25, k + 1), ring(19.5, k), ring(19.5, k + 1)];
+    const t = litTone((o1[0] + o2[0]) / 2 - cx, (o1[1] + o2[1]) / 2 - cy);
+    out.push(poly([o1, o2, i2, i1].map(([x, y]) => pt(x, y)).join(' '), GOLD[t]));
+    // Zemin: ışığa dönük yüzü koyu (çukur), karşısı açık
+    out.push(poly([[cx, cy], i1, i2].map(([x, y]) => pt(x, y)).join(' '), G[3 - Math.min(2, t)]));
+  }
+  // Yıldız: her kol iki yüz (sırt çizgisi), ışığa göre tonlu
+  const tips: [number, number][] = [];
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const r = i % 2 ? 4.2 : 10;
-    tips.push(pt(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+    const r = i % 2 ? 6.6 : 16;
+    tips.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
   }
-  const faces = tips.map((p, i) => poly(`${pt(cx, cy)} ${p} ${tips[(i + 1) % 10]}`, i < 5 ? GOLD[0] : GOLD[1])).join('');
-  return `<polygon points="${tips.join(' ')}" fill="${GOLD[3]}" stroke="${GOLD[3]}" stroke-width="3" stroke-linejoin="round"/>${faces}`;
+  out.push(`<polygon points="${tips.map(([x, y]) => pt(x, y)).join(' ')}" fill="${GOLD[3]}" stroke="${GOLD[3]}" stroke-width="2" stroke-linejoin="round"/>`);
+  for (let i = 0; i < 10; i++) {
+    const [a, b] = [tips[i], tips[(i + 1) % 10]];
+    out.push(poly(`${pt(cx, cy)} ${pt(a[0], a[1])} ${pt(b[0], b[1])}`, GOLD[litTone((a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy)]));
+  }
+  return out.join('');
 }
 
-/** Rozetin ipucu adı: kurucu destekçide başında "Kurucu destekçi". */
-export function badgeTitle(tier: number, founder = false): string {
-  return founder ? `${L('Kurucu destekçi', 'Founding supporter')} · ${badgeName(tier)}` : badgeName(tier);
+/** Kurucu destekçi rozetinin adı. */
+export const founderName = (): string => L('Kurucu destekçi', 'Founding supporter');
+
+/** Kurucu destekçi rozeti SVG'si (seviye rozetinden ayrı). */
+export function founderSvg(size = '1.2em'): string {
+  const name = founderName();
+  return `<svg class="sbadge fbadge" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${founderArt()}</svg>`;
 }
 
-/** Rozet SVG'si (tier 1–3; 0 ise boş). size: CSS boyu (ör. "1.2em"); founder: kurucu destekçi yıldızı. */
+/**
+ * Rozet SVG'si (tier 1–3; 0 ise boş). size: CSS boyu (ör. "1.2em"); founder: yanına ayrı kurucu destekçi rozeti de gelir
+ * (ikisi kardeş öğe: kapsayıcı flex ise aralarına kendi boşluğunu koyar).
+ */
 export function badgeSvg(tier: number, size = '1.2em', founder = false): string {
   const art = tier === 1 ? handshake(BRONZE) : tier === 2 ? wings(SILVER) : tier === 3 ? helmet(GOLD) : '';
-  if (!art) return '';
-  const name = badgeTitle(tier, founder);
-  return `<svg class="sbadge b${tier}${founder ? ' founder' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${art}${founder ? founderStar() : ''}</svg>`;
+  if (!art) return founder ? founderSvg(size) : '';
+  const name = badgeName(tier);
+  return `<svg class="sbadge b${tier}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${art}</svg>${founder ? founderSvg(size) : ''}`;
 }
 
 // ---------------------------------------------------------------- katkı rütbeleri (2026-11-24)
