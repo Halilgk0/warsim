@@ -24,7 +24,7 @@ import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
 import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
-import { EARLY, EARLY_URL, MAIN_URL } from '../edition';
+import { EARLY, EARLY_FEATURES, EARLY_URL, MAIN_URL } from '../edition';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg } from './badges';
@@ -416,7 +416,11 @@ export class MainMenu {
         if (!this.game.tutorial.busy && !this.gated()) this.game.tutorial.openTopics();
         return;
       case 'early':
-        void this.openEarly(b as HTMLButtonElement);
+        if (earlyAccess(accountTier())) void this.openEarly(b as HTMLButtonElement);
+        else this.earlyLocked();
+        return;
+      case 'welcome':
+        this.earlyWelcome(true);
         return;
       case 'main':
         this.game.leavePage(() => location.assign(MAIN_URL));
@@ -556,8 +560,9 @@ export class MainMenu {
         `Accounts now have passwords. Set a password for <b>${esc(legacy)}</b> to keep your saves.`,
       )}</span><button class="primary mini" data-mm="claim">${L('Şifre belirle', 'Set password')}</button></div>`
       : '';
-    // Erken erişim sunucusuna geçiş: yalnız 3. seviye hesapta, ana oyunda; "Oyuna başla"nın altında, yeni sekmede açılır
-    const earlyBtn = !EARLY && acc && earlyAccess(accountTier(acc)) && !OLD_SITE
+    // Erken erişim sunucusuna geçiş (ana oyunda, herkese; 2026-12-03 kullanıcı kararı): "Oyuna başla"nın altında. 3. seviyede yeni
+    // sekmede açılır, öbürlerine kısa bilgi ve seviye yükseltme (earlyLocked)
+    const earlyBtn = !EARLY && !OLD_SITE
       ? `<button class="mm-erken" data-mm="early" title="${L('Yeni sekmede açılır', 'Opens in a new tab')}"><span><b>${L('Erken erişim sunucusu', 'Early access server')}</b><small>${L('Yapım aşamasındaki özellikler · kayıtlar ayrı', 'Features in development · separate saves')}</small></span><i aria-hidden="true">↗</i></button>`
       : '';
     const body = this.tab === 'saves' && acc
@@ -577,7 +582,7 @@ export class MainMenu {
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>
+        </div>${earlyBtn}
         ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>
@@ -605,7 +610,7 @@ export class MainMenu {
         </div>`;
     this.el.innerHTML = `
       <div class="mm-veil"></div>
-      <div class="mm-top"><h1 class="mm-brand">WarSimBox${EARLY ? ` <span class="mm-ea">${L('Erken erişim', 'Early access')}</span>` : ''}</h1>${top}</div>
+      <div class="mm-top"><h1 class="mm-brand">WarSimBox${EARLY ? ` <button class="mm-ea" data-mm="welcome" title="${L('Erken erişim hakkında', 'About early access')}">${L('Erken erişim', 'Early access')}</button>` : ''}</h1>${top}</div>
       <div class="mm-news">
         <div class="mm-label">${L('Haberler', 'News')}</div>
         ${newsCard(NEWS[0], `data-mm="news" title="${L('Bütün haberler', 'All news')}"`, true)}
@@ -618,5 +623,60 @@ export class MainMenu {
         ${body}`}
       </div>`;
     syncNewsMarks();
+    if (EARLY && !this.gated()) this.earlyWelcome(false);
+  }
+
+  /** Ana oyunda 3. seviyesi olmayan oyuncu erken erişim satırına dokundu: ne olduğu ve seviye yükseltme (paket açıksa). */
+  private earlyLocked(): void {
+    const buy = SUPPORT_ON;
+    this.game.modals.openNotice(L('Erken erişim sunucusu', 'Early access server'), `<p>${L(
+      'Erken erişim sunucusunda yapım aşamasındaki haritaları ve özellikleri herkesten önce oynarsın. Sunucu <b>3. seviye</b> destekçilere açık.',
+      'On the early access server you play maps and features in development before everyone else. The server is open to <b>level 3</b> supporters.',
+    )}</p>`, buy
+      ? [
+        { label: L('Seviyeni yükselt', 'Upgrade your level'), primary: true, run: () => this.game.support.open(3) },
+        { label: L('Tamam', 'OK'), run: () => undefined },
+      ]
+      : [{ label: L('Tamam', 'OK'), primary: true, run: () => undefined }]);
+  }
+
+  /**
+   * Erken erişime hoş geldin (erken sitede, 3. seviye hesapta): teşekkür, kısa uyarılar ve şu an erken erişimde olanlar
+   * (edition.ts EARLY_FEATURES). Hesap başına bir kez; listeye yeni madde gelince yeniden, yenisi işaretli. Başlıktaki etiket
+   * (force) her zaman açar. Başka pencere açıksa beklenir (sonraki çizimde).
+   */
+  private earlyWelcome(force: boolean): void {
+    const acc = currentAccount();
+    if (!acc || (!force && (this.game.modals.isOpen || this.game.tutorial.busy))) return;
+    const key = `warsim.erkenHosgeldin.${acc.key}`;
+    let seen: string[] | null = null;
+    try {
+      const raw = localStorage.getItem(key);
+      seen = raw ? (JSON.parse(raw) as string[]) : null;
+    } catch {
+      seen = null;
+    }
+    const fresh = EARLY_FEATURES.filter((f) => !seen?.includes(f.id));
+    if (!force && seen && !fresh.length) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(EARLY_FEATURES.map((f) => f.id)));
+    } catch {
+      /* yazılamıyor: bu oturumda bir kez */
+    }
+    const isNew = (id: string) => seen !== null && fresh.some((f) => f.id === id);
+    const list = EARLY_FEATURES.length
+      ? `<div class="mm-label">${L('Şu an erken erişimde', 'In early access now')}</div><ul class="ea-list">${EARLY_FEATURES.map((f) => `<li>${isNew(f.id) ? `<i class="ea-new">${L('Yeni', 'New')}</i> ` : ''}${esc(L(f.tr, f.en))}</li>`).join('')}</ul>`
+      : '';
+    this.game.modals.openNotice(L(`Erken erişime hoş geldin, ${acc.name}`, `Welcome to early access, ${acc.name}`), `<p>${L(
+      '3. seviye desteğin için teşekkür ederiz. WarSimBox’ı geliştirmeye devam edebilmemizin en büyük sebebi senin gibi destekçiler.',
+      'Thank you for your level 3 support. Supporters like you are the main reason we can keep developing WarSimBox.',
+    )}</p><p>${L('Burada yapım aşamasındaki haritaları ve özellikleri herkesten önce oynarsın. Bilmen gerekenler:', 'Here you play maps and features in development before everyone else. Good to know:')}</p><ul>
+      <li>${L('Özellikler bitmemiş olabilir: hata, takılma ya da dengesizlik görebilirsin.', 'Features may be unfinished: you may see bugs, stutters or balance issues.')}</li>
+      <li>${L('Kayıtların ana oyundan ayrı tutulur; burada oynanan harekâtlar skora sayılmaz.', 'Your saves are kept apart from the main game; campaigns played here do not count towards the scores.')}</li>
+      <li>${L('Bir yenilik değişebilir ya da geri alınabilir; erken erişim kayıtları yeni sürümde açılmayabilir.', 'A feature may change or be removed; early access saves may not open in a newer version.')}</li>
+    </ul>${list}<p>${L('Gördüğün hatayı Geri bildirim’den yaz. Erken erişimde bulduğun hata da katkı puanı kazandırır.', 'Report any bug you find with Feedback. Bugs found in early access earn contribution points too.')}</p>`, [
+      { label: L('Başla', 'Start'), primary: true, run: () => undefined },
+      { label: L('Geri bildirim yaz', 'Write feedback'), run: () => this.game.feedback.open() },
+    ]);
   }
 }

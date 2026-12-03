@@ -4,9 +4,16 @@
 // girer. Ana menüde 3. seviye hesapta "Erken erişim" düğmesi yeni sekmede buraya oturumla (#oturum=…) geçer.
 // Erken erişime özel bir yenilik kodda `if (EARLY)` ile açılır; git'te `erken` dalında durur, bitince main'e geçer.
 
-export const EARLY = import.meta.env.VITE_EDITION === 'erken';
+// import.meta.env Node'da (başsız sim) yok: ?. ile ana sürüm sayılır
+export const EARLY = import.meta.env?.VITE_EDITION === 'erken';
 
 /** Erken erişim sunucusunun adresi (geliştirmede npm run dev:erken). */
-export const EARLY_URL = import.meta.env.DEV ? 'http://localhost:5174/' : 'https://erken.warsimbox.com/';
+export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'https://erken.warsimbox.com/';
+/**
+ * Şu an erken erişimde olan yenilikler: karşılama penceresinde listelenir (mainMenu.ts `earlyWelcome`). Yeni madde eklenince
+ * pencere oyuncuya bir kez daha açılır, yeni madde işaretli. Yenilik ana oyuna geçince buradan silinir. Kimlik değişmez.
+ */
+export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [];
+
 /** Ana oyunun adresi (erken erişimden dönüş). */
-export const MAIN_URL = import.meta.env.DEV ? 'http://localhost:5173/' : 'https://warsimbox.com/';
+export const MAIN_URL = import.meta.env?.DEV ? 'http://localhost:5173/' : 'https://warsimbox.com/';
