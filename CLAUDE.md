@@ -702,6 +702,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   Erken sitede 3. seviyesiz hesaba ve misafire kapı (`mainMenu.ts` `gated`). Erken erişime özel yenilik `if (EARLY)` ile ve git'te
   `erken` dalında; altyapı main'de. Yerel: `npm run serve` + `npm run serve:erken` (8788; önce `build:erken`), `npm run dev` +
   `npm run dev:erken` (5174). `node tools/yerel_hesap.mjs "Uc Seviye" deneme123` sonra `sub_level=3` ile 3. seviye deneme hesabı.
+  Erken dalında şu an (2026-12-03; karşılama penceresi listesi edition.ts EARLY_FEATURES): gerçek radarlar ve araştırma ağacında
+  ülke yolları (tech.ts nationPaths: her uçak kendi ülkesinin önceki uçağından açılır; şeritler aynı).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

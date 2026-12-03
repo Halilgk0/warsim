@@ -13,7 +13,18 @@ export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'http
  * Şu an erken erişimde olan yenilikler: karşılama penceresinde listelenir (mainMenu.ts `earlyWelcome`). Yeni madde eklenince
  * pencere oyuncuya bir kez daha açılır, yeni madde işaretli. Yenilik ana oyuna geçince buradan silinir. Kimlik değişmez.
  */
-export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [];
+export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
+  {
+    id: 'radarlar',
+    tr: 'Gerçek radarlar: Freya, Chain Home, SCR-270, Type 7, Wassermann ve MEW; her birinin kendi menzili, alçak kapsaması ve isabeti var.',
+    en: 'Real radars: Freya, Chain Home, SCR-270, Type 7, Wassermann and MEW, each with its own range, low-level coverage and accuracy.',
+  },
+  {
+    id: 'ulke-yollari',
+    tr: 'Araştırma ağacında ülke yolları: her uçak kendi ülkesinin bir önceki uçağından açılır.',
+    en: 'National paths in the research tree: each aircraft unlocks from the previous aircraft of its own country.',
+  },
+];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */
 export const MAIN_URL = import.meta.env?.DEV ? 'http://localhost:5173/' : 'https://warsimbox.com/';

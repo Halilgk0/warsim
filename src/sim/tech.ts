@@ -12,7 +12,8 @@
 // araştırmayı en fazla iki kat hızlandırır.
 
 import { computeMods, type ModEffects } from './mods';
-import type { AircraftSpec } from './aircraft/specs';
+import { SPECS, type AircraftSpec } from './aircraft/specs';
+import { EARLY } from '../edition';
 import { EN, L } from '../i18n';
 import { TECH_EN } from './techEn';
 
@@ -330,6 +331,27 @@ for (const t of TECH) {
   if (t.kind === 'aircraft') t.time = Math.round(t.time * (2 + 0.6 * (t.rank ?? 1)));
   else t.time = Math.round(t.time * ([0, 3, 4, 5, 5][t.era] ?? 4));
 }
+
+/**
+ * Erken erişim (2026-12-03, kullanıcı isteği): uçak yolları ülkelere göre. Ağaç ve şeritler aynı; her uçağın uçak önkoşulu kendi
+ * ülkesinin uçağıdır: aynı şeritteki bir önceki (yıl, sonra sıra), yoksa aynı türün (avcı ya da saldırı uçağı), o da yoksa ülkenin daha eski herhangi bir uçağı, o da yoksa yalnız
+ * teknoloji önkoşulu (ülkenin ilk uçağı). Teknoloji önkoşulları (motor, kanat, jet) ve başlangıç uçakları aynı kalır.
+ */
+function nationPaths(list: TechNode[]): void {
+  const acs = list.filter((t) => t.kind === 'aircraft' && !t.future && t.specId && SPECS[t.specId]);
+  const when = (t: TechNode) => SPECS[t.specId!].year + (t.rank ?? 0) / 100;
+  const fighter = (t: TechNode) => t.line === 'hafif' || t.line === 'enerji' || t.line === 'agir';
+  const latest = (arr: TechNode[]) => arr.reduce<TechNode | undefined>((a, b) => (!a || when(b) > when(a) ? b : a), undefined);
+  for (const t of acs) {
+    if (t.starting) continue;
+    const origin = SPECS[t.specId!].origin;
+    const older = acs.filter((o) => o !== t && SPECS[o.specId!].origin === origin && when(o) < when(t));
+    const prev = latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? latest(older);
+    const tech = t.requires.filter((id) => !id.startsWith('ac_'));
+    t.requires = prev ? [prev.id, ...tech] : tech;
+  }
+}
+if (EARLY) nationPaths(TECH);
 
 export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map((t) => [t.id, t]));
 
