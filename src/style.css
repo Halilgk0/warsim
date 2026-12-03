@@ -2698,6 +2698,35 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 #mainmenu .lb-row.me.r45 { background: linear-gradient(90deg, rgba(100, 150, 224, 0.3), rgba(100, 150, 224, 0.07)); border-color: rgba(155, 183, 224, 0.55); }
 #mainmenu .lb-row.me.rx { background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05)); border-color: rgba(255, 255, 255, 0.3); }
 
+/* Erken erişim sunucusu (2026-12-03, edition.ts): ana oyunda 3. seviye hesapta "Oyuna başla"nın altında geçiş satırı (yapım
+   aşaması: ikaz sarısı; yeşil dolgu yalnız asıl eylemde); erken erişim sitesinde başlıkta etiket ve kapı. */
+.mm-erken {
+  display: flex; align-items: center; gap: calc(10px * var(--ui)); width: 100%; margin-top: calc(8px * var(--ui));
+  min-height: max(32px, calc(40px * var(--ui))); padding: calc(7px * var(--ui)) calc(12px * var(--ui)); text-align: left;
+  border-radius: calc(12px * var(--ui)); border: 1px solid rgba(224, 180, 106, 0.4); color: #ecc98a;
+  background:
+    repeating-linear-gradient(-45deg, rgba(224, 180, 106, 0.5) 0 calc(5px * var(--ui)), rgba(20, 22, 23, 0.5) calc(5px * var(--ui)) calc(10px * var(--ui))) left / calc(5px * var(--ui)) 100% no-repeat,
+    rgba(224, 180, 106, 0.1);
+  padding-left: calc(16px * var(--ui));
+}
+.mm-erken:hover { background-color: rgba(224, 180, 106, 0.18); }
+.mm-erken span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(1px * var(--ui)); }
+.mm-erken b { font-size: calc(13px * var(--ui)); color: #f1d9a6; }
+.mm-erken small { font-size: calc(11px * var(--ui)); color: #c9b48a; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-erken i { font-style: normal; font-size: calc(16px * var(--ui)); }
+.mm-erken:disabled { opacity: 0.6; }
+.mm-ea {
+  display: inline-block; vertical-align: middle; white-space: nowrap; margin-left: calc(6px * var(--ui)); padding: calc(2px * var(--ui)) calc(8px * var(--ui));
+  font-size: calc(11px * var(--ui)); font-weight: 800; letter-spacing: 0; text-shadow: none; color: #2a1d06;
+  background: #e0b46a; border-radius: calc(4px * var(--ui));
+}
+.mm-gate { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); padding: calc(6px * var(--ui)) calc(4px * var(--ui)); }
+.mm-gate p { margin: 0; line-height: 1.45; }
+.mm-gate ul { margin: 0; padding-left: calc(18px * var(--ui)); color: var(--muted); line-height: 1.5; font-size: calc(13px * var(--ui)); }
+.mm-gate-who { color: #ecc98a; }
+.mm-gate-acts { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ui)); margin-top: calc(4px * var(--ui)); }
+.mm-gate-acts button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(16px * var(--ui)); }
+
 /* Haberler listesi (2026-12-03, kullanıcı isteği): ikişerli, ansiklopedinin uçak kartları gibi metal levhalar (ansiklopedi/stil.css
    `.card`): solda kapak, sağda altın tarih satırı, başlık, iki satır özet. Liste açıkken pencere geniş. */
 .news-sheet:has(> .news-list) { width: min(calc(860px * var(--ui)), 100%); }

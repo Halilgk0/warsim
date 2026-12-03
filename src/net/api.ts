@@ -3,6 +3,7 @@
 // bir iletiyle başarısız olur; misafir oyun etkilenmez.
 
 import { L } from '../i18n';
+import { EARLY } from '../edition';
 import { CLIENT_HASH_ITER, clientSalt, nameKey } from './shared';
 
 /** Eski adres (Vercel). Orada sunucu yok: hesaplar warsimbox.com'daki sunucuya gider, menü yeni adresi duyurur. */
@@ -65,6 +66,7 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'no_sub': return L('Hesabında yönetilecek bir abonelik yok', 'There is no subscription to manage on your account');
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
+    case 'need_tier': return L('Erken erişim 3. seviye destekçilere açık', 'Early access is open to level 3 supporters');
     case 'offline': return L('Sunucuya ulaşılamadı; bağlantını kontrol et', 'Could not reach the server; check your connection');
     case 'dev_api': return L('Yerel API sunucusu yanıt vermiyor: ikinci bir terminalde npm run serve çalıştır', 'The local API server is not responding: run npm run serve in a second terminal');
     default: return L('Sunucuda bir sorun oldu; biraz sonra tekrar dene', 'Something went wrong on the server; try again later');
@@ -98,6 +100,19 @@ export function storeAuth(t: string | null, account: unknown = null): void {
     /* depolama kapalı: yalnız bu oturum */
   }
 }
+
+/**
+ * Erken erişime geçiş (edition.ts): ana oyun yeni sekmede adresin sonuna #oturum=<belirteç> koyar (adres parçası sunucuya
+ * gitmez). Belirteç saklanır, adres çubuğundan ve geçmişten hemen silinir; hesabın bilgisi açılışta /me ile gelir.
+ */
+function takeHandoff(): void {
+  if (!EARLY || typeof location === 'undefined') return;
+  const m = /^#oturum=([0-9a-f]{64})$/.exec(location.hash);
+  if (!m) return;
+  storeAuth(m[1], null);
+  history.replaceState(history.state, '', location.pathname + location.search);
+}
+takeHandoff();
 
 export function storedAccount<T>(): T | null {
   try {

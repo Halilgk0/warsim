@@ -1,0 +1,23 @@
+// Erken erişim sunucusu (2026-12-03, erken.warsimbox.com; src/edition.ts): ana oyunla aynı worker kodu ve aynı veritabanı,
+// EDITION=erken ile. Kayıtlar saves_erken tablosunda, yalnız 3. seviye; skor sayılmaz; zamanlı görev yok (e-postalar ana
+// sunucudan). Cloudflare'de ayrı Worker: `erken` dalından derlenir (Workers Builds: derleme `npm run build:erken`, yayın
+// `npx wrangler deploy -c wrangler.erken.jsonc`). Sırlar (MAIL_PASSWORD, ADMIN_KEY) bu Worker'a ayrıca girilir.
+// Yerel: npm run build:erken, npm run serve:erken (http://localhost:8788; yerel veritabanı ana sunucuyla ortak).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "warsimbox-erken",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-10-01",
+  "assets": { "directory": "./dist-erken", "binding": "ASSETS" },
+  "vars": { "MAIL_FROM": "warsimbox@gmail.com", "EDITION": "erken" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "warsimbox",
+      "database_id": "9a5c64cc-d52a-4e49-a166-f935f0350872",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [{ "pattern": "erken.warsimbox.com", "custom_domain": true }],
+  "observability": { "enabled": true }
+}

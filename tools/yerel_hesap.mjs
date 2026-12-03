@@ -1,5 +1,5 @@
 // Yerel deneme hesabı (yalnız yerel D1; canlı veritabanına dokunmaz): bilinen şifreyle giriş yapılabilen, skorlu, harita skorlu,
-// katkı puanlı bir hesap kurar. Aynı adla yeniden çalıştırılınca hesap ve verileri silinip baştan kurulur.
+// katkı puanlı bir hesap kurar (e-posta addan: denemepilot@example.com). Aynı adla yeniden çalıştırılınca hesap ve verileri silinip baştan kurulur.
 //   node tools/yerel_hesap.mjs                      "Deneme Pilot" / deneme123
 //   node tools/yerel_hesap.mjs "Ad" şifre
 // Sonra: npm run build && npm run serve (http://localhost:8787) ya da npm run dev + npm run serve (http://localhost:5173), Giriş yap.
@@ -21,6 +21,7 @@ const key = name.replace(/[Iİı]/g, 'i').toLowerCase();
 const sha = (t) => createHash('sha256').update(t).digest('hex');
 const client = pbkdf2Sync(pass, `warsimbox:v1:${key}`, 150000, 32, 'sha256').toString('hex');
 const salt = randomBytes(16).toString('hex');
+const mail = `${key.replace(/[^a-z0-9]/g, '') || 'deneme'}@example.com`;
 const q = (s) => (s === null ? 'NULL' : `'${String(s).replace(/'/g, "''")}'`);
 
 function isoWeek(t) {
@@ -47,11 +48,11 @@ const camps = [
 const sum = (i) => camps.reduce((s, c) => s + c[i], 0);
 const all = { kills: sum(2), wins: sum(3), earned: sum(4), peak: Math.max(...camps.map((c) => c[5])), play_sec: sum(6) };
 const sql = [
-  ...['sessions', 'saves', 'campaigns', 'stats', 'feedback', 'support_orders', 'support_subs'].map((t) => `DELETE FROM ${t} WHERE account_id = ${id};`),
+  ...['sessions', 'saves', 'saves_erken', 'campaigns', 'stats', 'feedback', 'support_orders', 'support_subs'].map((t) => `DELETE FROM ${t} WHERE account_id = ${id};`),
   `DELETE FROM accounts WHERE name_key = ${q(key)};`,
   `INSERT INTO accounts (name, name_key, pass_salt, pass_hash, recovery_hash, created, last_login, email, email_key, legal_version, legal_at, news_opt, lang, contrib)
    VALUES (${q(name)}, ${q(key)}, ${q(salt)}, ${q(sha(`${salt}:${client}`))}, ${q(sha(randomBytes(16).toString('hex')))}, ${now - 50 * 864e5}, ${now},
-     'deneme@example.com', 'deneme@example.com', 'yerel', ${now}, 0, 'tr', 130);`,
+     ${q(mail)}, ${q(mail)}, 'yerel', ${now}, 0, 'tr', 130);`,
   ...camps.map(([c, map, kills, won, earned, peak, play]) => `INSERT INTO campaigns (account_id, campaign, kills, earned, peak, won, game_time, play_sec, updated, map)
    VALUES (${id}, ${q(c)}, ${kills}, ${earned}, ${peak}, ${won}, ${play * 2}, ${play}, ${now}, ${q(map)});`),
   `INSERT INTO stats (account_id, period, kills, wins, earned, peak, play_sec) VALUES (${id}, 'all', ${all.kills}, ${all.wins}, ${all.earned}, ${all.peak}, ${all.play_sec});`,

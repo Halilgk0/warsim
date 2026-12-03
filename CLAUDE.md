@@ -680,6 +680,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`platform.ts` `IN_PLAY_APP`) ve eski adreste düğmeler yok (Play kuralı). Sırlar Cloudflare'de: `POLAR_TOKEN`,
     `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_ID` (eski tek seferlik ürün; iadeleri için), `POLAR_SUB_PRODUCTS`; deneme için `POLAR_API` sandbox adresi ve `SITE_URL`. Yerel denemede
     `wrangler dev --var POLAR_WEBHOOK_SECRET:...` ve imzalı sahte bildirim.
+- **Erken erişim sunucusu** (2026-12-03, `src/edition.ts`; erken.warsimbox.com): aynı oyunun ayrı derlemesi (`npm run build:erken`,
+  `vite --mode erken`, `.env.erken`, çıktı `dist-erken/`) ve ayrı Worker'ı (`wrangler.erken.jsonc`, `EDITION=erken`, aynı D1). Hesaplar
+  ve oturumlar ortak; kayıtlar `saves_erken` (migration 0015), yalnız 3. seviye (`need_tier`); skorda yalnız oynama süresi sayılır
+  (iade kuralı süreye bakar; harekât satırı `erken:` önekli, Profil'in harekât sayısına girmez); zamanlı görev ve Polar bildirimi yok;
+  destekçi paketi gizli; arama motorlarına kapalı. Ana menüde 3. seviye hesapta "Oyuna başla"nın altında geçiş satırı: sunucu yeni
+  oturum açar (`/session/fork`), yeni sekme `#oturum=<belirteç>` ile açılır, belirteç saklanıp adresten silinir (`api.ts` `takeHandoff`).
+  Erken sitede 3. seviyesiz hesaba ve misafire kapı (`mainMenu.ts` `gated`). Erken erişime özel yenilik `if (EARLY)` ile ve git'te
+  `erken` dalında; altyapı main'de. Yerel: `npm run serve` + `npm run serve:erken` (8788; önce `build:erken`), `npm run dev` +
+  `npm run dev:erken` (5174). `node tools/yerel_hesap.mjs "Uc Seviye" deneme123` sonra `sub_level=3` ile 3. seviye deneme hesabı.
+  Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız

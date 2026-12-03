@@ -13,6 +13,7 @@ import { api, OLD_SITE } from '../net/api';
 import { EARLY_ACCESS_TIER, LEVEL_PRICES, REFUND_DAYS, REFUND_PLAY_SEC, earlyAccess, extraSlots, slotsFor } from '../net/shared';
 import { type Account, accountTier, currentAccount, founderTier, refreshSession } from '../persist';
 import { IN_PLAY_APP } from '../platform';
+import { EARLY } from '../edition';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg } from './badges';
 import { esc } from './dom';
@@ -38,8 +39,8 @@ function supportTest(): boolean {
   }
 }
 
-/** Destekçi paketi bu sürümde gösterilir mi. */
-export const SUPPORT_ON = (PAYMENTS_LIVE || supportTest()) && !IN_PLAY_APP && !OLD_SITE;
+/** Destekçi paketi bu sürümde gösterilir mi (erken erişimde yok: oraya yalnız 3. seviye girer, ödeme ana oyunda). */
+export const SUPPORT_ON = (PAYMENTS_LIVE || supportTest()) && !IN_PLAY_APP && !OLD_SITE && !EARLY;
 
 /** Polar'ın ödeme sayfası adresleri (gömülü pencerenin mesajları yalnız buradan kabul edilir). */
 const POLAR_ORIGINS = ['https://polar.sh', 'https://sandbox.polar.sh'];

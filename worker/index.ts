@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -50,7 +50,18 @@ interface Env extends MailEnv {
   POLAR_API?: string;
   /** Ödeme bitince dönülen site (yerelde http://localhost:5173). */
   SITE_URL?: string;
+  /**
+   * Sürüm (2026-12-03): "erken" erken erişim sunucusudur (erken.warsimbox.com, wrangler.erken.jsonc). Hesaplar ve oturumlar
+   * ortak; kayıtlar ayrı tabloda (saves_erken), yalnız 3. seviye; skor sayılmaz; zamanlı görev ve Polar bildirimi yok.
+   */
+  EDITION?: string;
 }
+
+const isEarly = (env: Env): boolean => env.EDITION === 'erken';
+/** Kayıt tablosu: erken erişimin kayıtları ana oyunun kayıtlarına karışmaz. */
+const saveTable = (env: Env): string => (isEarly(env) ? 'saves_erken' : 'saves');
+/** Erken erişim sunucusuna giriş seviyesi (shared.ts EARLY_ACCESS_TIER). */
+const canEarly = (a: AccountRow): boolean => accountTier(a) >= EARLY_ACCESS_TIER;
 
 interface AccountRow {
   id: number;
@@ -467,12 +478,13 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   const live = await env.DB.prepare("SELECT id FROM support_subs WHERE account_id = ? AND ended IS NULL AND status IN ('active', 'trialing', 'past_due')").bind(a.id).all<{ id: string }>();
   for (const r of live.results) await revokeSub(env, r.id);
   const done = await env.DB.batch([
-    ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
+    // saves_erken: erken erişim sunucusunun kayıtları (migration 0015)
+    ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback', 'saves_erken'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
     env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(a.email ?? ''),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id),
   ]);
   const [sessions, saves, campaigns, stats] = done.map((r) => r.meta.changes);
-  return { sessions, saves, campaigns, stats };
+  return { sessions, saves: saves + (done[7]?.meta.changes ?? 0), campaigns, stats };
 }
 
 /** Oyuncu kendi hesabını siler: şifre gerekir. */
@@ -557,6 +569,15 @@ async function logout(req: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
+/**
+ * Erken erişim sunucusuna geçiş (2026-12-03): aynı hesaba yeni bir oturum açılır, oyun onu yeni sekmede erken erişimin adresine
+ * (#oturum=…) verir. Ayrı oturum: birinde çıkış yapmak öbürünü kapatmaz. Yalnız 3. seviye.
+ */
+async function forkSession(env: Env, a: AccountRow): Promise<Response> {
+  if (!canEarly(a)) return fail(403, 'need_tier');
+  return json({ token: await openSession(env, a.id) });
+}
+
 async function updateMe(req: Request, env: Env, a: AccountRow): Promise<Response> {
   const b = await body<{ noTutorial?: boolean; lang?: string; newsSeen?: string; scorePublic?: boolean }>(req);
   const seen = b?.newsSeen;
@@ -616,13 +637,13 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
     env.DB.prepare("SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id),
     env.DB.prepare('SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = ?').bind(a.id, week),
     env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ? AND s.period = 'all'`).bind(a.id),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM saves WHERE account_id = ?').bind(a.id),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${saveTable(env)} WHERE account_id = ?`).bind(a.id),
     env.DB.prepare('SELECT id, kind, substr(message, 1, 160) AS text, status, points, created, updated, note FROM feedback WHERE account_id = ? ORDER BY created DESC LIMIT 20').bind(a.id),
     env.DB.prepare(
       `SELECT map, COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
        FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 GROUP BY map`,
     ).bind(a.id),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60').bind(a.id),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%'").bind(a.id),
   ]);
   return json({
     account: publicAccount(a), all: all.results[0] ?? null, week: wk.results[0] ?? null, ranks: rank.results[0] ?? null,
@@ -680,7 +701,7 @@ async function placeSaves(env: Env, a: AccountRow, rows: SaveRow[], n: number): 
     if (slot === undefined) break;
     free.delete(slot);
     r.meta = { ...r.meta, slot };
-    ups.push(env.DB.prepare('UPDATE saves SET meta = ? WHERE id = ? AND account_id = ?').bind(JSON.stringify(r.meta), r.id, a.id));
+    ups.push(env.DB.prepare(`UPDATE ${saveTable(env)} SET meta = ? WHERE id = ? AND account_id = ?`).bind(JSON.stringify(r.meta), r.id, a.id));
   }
   if (ups.length) await env.DB.batch(ups);
 }
@@ -689,7 +710,7 @@ async function placeSaves(env: Env, a: AccountRow, rows: SaveRow[], n: number): 
 async function trimSaves(env: Env, accountId: number, rows: SaveRow[], keep: number): Promise<SaveRow[]> {
   const kept = new Set([...rows].sort((x, y) => y.created - x.created).slice(0, keep).map((r) => r.id));
   const gone = rows.filter((r) => !kept.has(r.id));
-  if (gone.length) await env.DB.batch(gone.map((r) => env.DB.prepare('DELETE FROM saves WHERE id = ? AND account_id = ?').bind(r.id, accountId)));
+  if (gone.length) await env.DB.batch(gone.map((r) => env.DB.prepare(`DELETE FROM ${saveTable(env)} WHERE id = ? AND account_id = ?`).bind(r.id, accountId)));
   return rows.filter((r) => kept.has(r.id));
 }
 
@@ -719,9 +740,15 @@ async function listSaves(env: Env, a: AccountRow): Promise<Response> {
   // Tutulabilecek kayıt: yer sayısı; 2026-11-25'ten önce açılmış hesapta en az 3, aboneliği biten hesapta en yüksek seviyesinin
   // yer sayısı (yer sayısının dışındakiler "eski yer": yalnız yüklenir)
   const keep = accountKeep(a);
-  const { results } = await env.DB.prepare('SELECT id, created, meta FROM saves WHERE account_id = ?').bind(a.id).all<{ id: string; created: number; meta: string }>();
+  const { results } = await env.DB.prepare(`SELECT id, created, meta FROM ${saveTable(env)} WHERE account_id = ?`).bind(a.id).all<{ id: string; created: number; meta: string }>();
   let rows: SaveRow[] = results.map((r) => ({ id: r.id, created: r.created, meta: JSON.parse(r.meta) as Record<string, unknown> }));
   let cleanupBy: number | null = null;
+  // Erken erişimde fazla kayıt temizliği yok (accounts.saves_warned ana oyunun kayıtlarına ait); yalnız 3. seviye girer
+  if (isEarly(env)) {
+    if (rows.length <= n) await placeSaves(env, a, rows, n);
+    rows.sort((x, y) => y.created - x.created);
+    return json({ saves: rows.map((r) => r.meta), cleanupBy, slots: n });
+  }
   if (rows.length > keep) {
     const warned = a.saves_warned ?? now;
     if (a.saves_warned == null) await env.DB.prepare('UPDATE accounts SET saves_warned = ? WHERE id = ?').bind(now, a.id).run();
@@ -747,7 +774,7 @@ async function putSave(req: Request, env: Env, a: AccountRow, id: string): Promi
     return fail(400, 'bad_save');
   }
   if (data.length > SAVE_MAX_BYTES) return fail(413, 'too_big');
-  const owner = await env.DB.prepare('SELECT account_id FROM saves WHERE id = ?').bind(id).first<{ account_id: number }>();
+  const owner = await env.DB.prepare(`SELECT account_id FROM ${saveTable(env)} WHERE id = ?`).bind(id).first<{ account_id: number }>();
   if (owner && owner.account_id !== a.id) return fail(403, 'forbidden');
   const kind = b.meta.kind === 'auto' ? 'auto' : 'manual';
   const created = typeof b.meta.created === 'number' ? b.meta.created : Date.now();
@@ -760,23 +787,23 @@ async function putSave(req: Request, env: Env, a: AccountRow, id: string): Promi
     // yerlerdeki kayıtlar boş yerleri kapatmasın)
     const keep = accountKeep(a);
     const [taken, count] = await env.DB.batch<{ n: number }>([
-      env.DB.prepare("SELECT COUNT(*) AS n FROM saves WHERE account_id = ? AND json_extract(meta, '$.slot') = ?").bind(a.id, slot),
-      env.DB.prepare('SELECT COUNT(*) AS n FROM saves WHERE account_id = ?').bind(a.id),
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM ${saveTable(env)} WHERE account_id = ? AND json_extract(meta, '$.slot') = ?`).bind(a.id, slot),
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM ${saveTable(env)} WHERE account_id = ?`).bind(a.id),
     ]);
     if (!taken.results[0]?.n && (slot > n || (count.results[0]?.n ?? 0) >= keep)) return fail(409, 'no_slot');
   }
   if (!owner && kind === 'manual' && slot === null) {
     // Yersiz elle kayıt: yalnız kayıt yerlerinden önceki istemciler (eski sınır)
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM saves WHERE account_id = ? AND kind = 'manual'").bind(a.id).first<{ n: number }>();
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${saveTable(env)} WHERE account_id = ? AND kind = 'manual'`).bind(a.id).first<{ n: number }>();
     if ((n?.n ?? 0) >= MANUAL_MAX) return fail(409, 'too_many');
   }
   const meta = JSON.stringify({ ...b.meta, id, account: a.name_key, kind, ...(slot ? { slot } : {}) });
-  const put = env.DB.prepare('INSERT OR REPLACE INTO saves (id, account_id, kind, created, meta, data) VALUES (?, ?, ?, ?, ?, ?)')
+  const put = env.DB.prepare(`INSERT OR REPLACE INTO ${saveTable(env)} (id, account_id, kind, created, meta, data) VALUES (?, ?, ?, ?, ?, ?)`)
     .bind(id, a.id, kind, created, meta, data);
   if (slot !== null) {
     // Kayıt yeri: o yerdeki önceki kayıt (elle ya da otomatik) yerini bırakır
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM saves WHERE account_id = ? AND id != ? AND json_extract(meta, '$.slot') = ?").bind(a.id, id, slot),
+      env.DB.prepare(`DELETE FROM ${saveTable(env)} WHERE account_id = ? AND id != ? AND json_extract(meta, '$.slot') = ?`).bind(a.id, id, slot),
       put,
     ]);
     return json({ ok: true, meta: JSON.parse(meta) });
@@ -785,20 +812,20 @@ async function putSave(req: Request, env: Env, a: AccountRow, id: string): Promi
   if (kind === 'auto') {
     // Otomatik kayıtlardan en yeni AUTO_KEEP tanesi kalır
     await env.DB.prepare(
-      "DELETE FROM saves WHERE account_id = ? AND kind = 'auto' AND id NOT IN (SELECT id FROM saves WHERE account_id = ? AND kind = 'auto' ORDER BY created DESC LIMIT ?)",
+      `DELETE FROM ${saveTable(env)} WHERE account_id = ? AND kind = 'auto' AND id NOT IN (SELECT id FROM ${saveTable(env)} WHERE account_id = ? AND kind = 'auto' ORDER BY created DESC LIMIT ?)`,
     ).bind(a.id, a.id, AUTO_KEEP).run();
   }
   return json({ ok: true, meta: JSON.parse(meta) });
 }
 
 async function getSave(env: Env, a: AccountRow, id: string): Promise<Response> {
-  const row = await env.DB.prepare('SELECT meta, data FROM saves WHERE id = ? AND account_id = ?').bind(id, a.id).first<{ meta: string; data: ArrayBuffer }>();
+  const row = await env.DB.prepare(`SELECT meta, data FROM ${saveTable(env)} WHERE id = ? AND account_id = ?`).bind(id, a.id).first<{ meta: string; data: ArrayBuffer }>();
   if (!row) return fail(404, 'no_save');
   return json({ meta: JSON.parse(row.meta), data: bytesToB64(new Uint8Array(row.data)) });
 }
 
 async function deleteSave(env: Env, a: AccountRow, id: string): Promise<Response> {
-  await env.DB.prepare('DELETE FROM saves WHERE id = ? AND account_id = ?').bind(id, a.id).run();
+  await env.DB.prepare(`DELETE FROM ${saveTable(env)} WHERE id = ? AND account_id = ?`).bind(id, a.id).run();
   return json({ ok: true });
 }
 
@@ -814,28 +841,32 @@ const num = (v: unknown, max: number): number => (typeof v === 'number' && Numbe
 async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Response> {
   const r = await body<StatsReport>(req);
   if (!r || typeof r.campaign !== 'string' || !/^[\w:.-]{6,80}$/.test(r.campaign)) return fail(400, 'bad_stats');
+  // Erken erişim (2026-12-03): yalnız oynama süresi sayılır (iade kuralı ve teşekkür süreyle işler); düşürme, kazanç, filo ve
+  // zafer skora girmez. Harekât satırı "erken:" önekiyle ayrı tutulur (süre kırpması için), Profil'in harekât sayısına girmez.
+  const early = isEarly(env);
+  const campaign = early ? `erken:${r.campaign}` : r.campaign;
   const now = Date.now();
-  const prev = await env.DB.prepare('SELECT * FROM campaigns WHERE account_id = ? AND campaign = ?').bind(a.id, r.campaign)
+  const prev = await env.DB.prepare('SELECT * FROM campaigns WHERE account_id = ? AND campaign = ?').bind(a.id, campaign)
     .first<{ kills: number; earned: number; peak: number; won: number; game_time: number; play_sec: number; updated: number }>();
   const p = prev ?? { kills: 0, earned: 0, peak: 0, won: 0, game_time: 0, play_sec: 0, updated: 0 };
   const since = prev ? Math.max(0, (now - p.updated) / 1000) : Infinity;
   const gameTime = num(r.gameTime, 1e8);
   const dGame = Math.min(Math.max(0, gameTime - p.game_time), prev ? since * 32 + 120 : gameTime);
-  const dKills = Math.min(Math.max(0, Math.round(num(r.kills, 1e6)) - p.kills), Math.ceil(5 + dGame / 10));
-  const dEarned = Math.min(Math.max(0, Math.round(num(r.earned, 1e12)) - p.earned), Math.ceil(20000 + dGame * 400));
+  const dKills = early ? 0 : Math.min(Math.max(0, Math.round(num(r.kills, 1e6)) - p.kills), Math.ceil(5 + dGame / 10));
+  const dEarned = early ? 0 : Math.min(Math.max(0, Math.round(num(r.earned, 1e12)) - p.earned), Math.ceil(20000 + dGame * 400));
   // Oynama süresi artış olarak gelir (eski kayıt yüklenince sayaç geri gitmesin); son bildirimden bu yana geçen süreyi aşamaz.
   // İnternetsiz oynanan harekât (2026-11-19) bağlantı gelince tek bildirimle birkaç saati getirebilir: tek bildirimde en çok 12
   // saat; ilk kez bildirilen harekâtta oyun saatinin ilerlediği kadar (oyun hızı en az 1×, oynama oyun saatini aşamaz)
   const dPlay = Math.min(Math.round(num(r.playSec, 12 * 3600)), prev ? Math.ceil(since + 60) : Math.ceil(Math.max(900, gameTime + 60)));
-  const peak = Math.min(Math.round(num(r.peak, 400)), p.peak + Math.ceil(20 + dGame / 5));
-  const won = r.won === true && gameTime >= 300 && !p.won ? 1 : 0;
+  const peak = early ? 0 : Math.min(Math.round(num(r.peak, 400)), p.peak + Math.ceil(20 + dGame / 5));
+  const won = !early && r.won === true && gameTime >= 300 && !p.won ? 1 : 0;
   // Harekâtın haritası (Profil'in harita skorları): ilk bildirilen kalır; eski istemci göndermez
-  const map = typeof r.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(r.map) ? r.map : null;
+  const map = !early && typeof r.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(r.map) ? r.map : null;
   await env.DB.prepare(
     `INSERT INTO campaigns (account_id, campaign, kills, earned, peak, won, game_time, play_sec, updated, map) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account_id, campaign) DO UPDATE SET kills = kills + ?, earned = earned + ?, peak = MAX(peak, ?), won = MAX(won, ?),
        game_time = game_time + ?, play_sec = play_sec + ?, updated = ?, map = COALESCE(map, ?)`,
-  ).bind(a.id, r.campaign, dKills, dEarned, peak, won, dGame, dPlay, now, map, dKills, dEarned, peak, won, dGame, dPlay, now, map).run();
+  ).bind(a.id, campaign, dKills, dEarned, peak, won, dGame, dPlay, now, map, dKills, dEarned, peak, won, dGame, dPlay, now, map).run();
   const add = env.DB.prepare(
     `INSERT INTO stats (account_id, period, kills, wins, earned, peak, play_sec) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account_id, period) DO UPDATE SET kills = kills + ?, wins = wins + ?, earned = earned + ?, peak = MAX(peak, ?), play_sec = play_sec + ?`,
@@ -1341,7 +1372,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/logout') return logout(req, env);
   if (path === '/admin/feedback') return adminFeedback(req, env);
   if (path === '/admin') return admin(req, env, url);
-  if (m === 'POST' && path === '/support/webhook') return supportWebhook(req, env);
+  // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
+  if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));
   const a = await authed(req, env);
   if (!a) return fail(401, 'no_session');
@@ -1349,14 +1381,18 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'GET' && path === '/profile') return profile(env, a);
   if (m === 'POST' && path === '/password') return changePassword(req, env, a);
   if (m === 'POST' && path === '/email') return setEmail(req, env, a);
-  if (m === 'GET' && path === '/saves') return listSaves(env, a);
+  if (m === 'POST' && path === '/session/fork') return forkSession(env, a);
   const save = /^\/saves\/([\w:.-]{1,120})$/.exec(path);
+  // Erken erişim kayıtları yalnız 3. seviyeye (abonelik bitince kayıtlar silinmez, yeniden abone olunca döner)
+  if ((path === '/saves' || save) && isEarly(env) && !canEarly(a)) return fail(403, 'need_tier');
+  if (m === 'GET' && path === '/saves') return listSaves(env, a);
   if (save) {
     const id = decodeURIComponent(save[1]);
     if (m === 'PUT') return putSave(req, env, a, id);
     if (m === 'GET') return getSave(env, a, id);
     if (m === 'DELETE') return deleteSave(env, a, id);
   }
+  // Erken erişimde yalnız oynama süresi sayılır (reportStats)
   if (m === 'POST' && path === '/stats') return reportStats(req, env, a);
   if (m === 'POST' && path === '/support/checkout') return supportCheckout(req, env, a);
   if (m === 'POST' && path === '/support/portal') return supportPortal(env, a);
@@ -1477,6 +1513,8 @@ export default {
     return res;
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Zamanlı görevler yalnız ana sunucuda (erken erişimde tetik tanımlı değil; yine de e-postalar iki kez gitmesin)
+    if (isEarly(env)) return;
     ctx.waitUntil(sendNextNewsMail(env, Date.now()).then(() => sendNextThanksMail(env, Date.now())));
     // Fazla kayıt temizliği e-postadan bağımsız (e-posta hatası onu durdurmasın)
     ctx.waitUntil(cleanupExpiredSaves(env, Date.now()).catch((e: unknown) => console.error('kayıt temizliği', e)));

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:erken": "vite --mode erken",
     "build": "tsc --noEmit && tsc -p worker --noEmit && vite build",
+    "build:erken": "tsc --noEmit && tsc -p worker --noEmit && vite build --mode erken",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p worker --noEmit",
     "sim:bench": "esbuild tools/sim/bench.ts --bundle --platform=node --format=esm --outfile=tools/sim/.out/bench.mjs --log-level=error && node tools/sim/.out/bench.mjs",
@@ -15,7 +17,9 @@
     "uretim:gorsel": "node tools/uretim/gorseller.mjs",
     "db:local": "wrangler d1 migrations apply warsimbox --local",
     "serve": "wrangler dev",
-    "deploy": "npm run build && wrangler d1 migrations apply warsimbox --remote && wrangler deploy"
+    "serve:erken": "wrangler dev -c wrangler.erken.jsonc --port 8788",
+    "deploy": "npm run build && wrangler d1 migrations apply warsimbox --remote && wrangler deploy",
+    "deploy:erken": "npm run build:erken && wrangler deploy -c wrangler.erken.jsonc"
   },
   "dependencies": {
     "three": "^0.172.0"

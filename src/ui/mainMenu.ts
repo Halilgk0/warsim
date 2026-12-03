@@ -23,7 +23,8 @@ import { LANG, L, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
-import { NEW_SITE, OLD_SITE } from '../net/api';
+import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
+import { EARLY, EARLY_URL, MAIN_URL } from '../edition';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg } from './badges';
@@ -103,6 +104,7 @@ export class MainMenu {
   readonly board: LeaderboardPanel;
 
   constructor(private readonly game: Game) {
+    if (EARLY) document.title = `WarSimBox · ${L('Erken erişim', 'Early access')}`;
     // Oyuna girerken tam ekran (tıklama anında istenmeli)
     this.saves = new SavesPanel((id) => {
       const m = this.saves.list.find((x) => x.id === id);
@@ -193,13 +195,60 @@ export class MainMenu {
 
   /** "Oyuna başla": ad geçerliyse öğretici sorulur (sorulmayacaksa oyun hemen başlar). */
   private start(): void {
-    if (this.game.tutorial.busy || !this.validName()) return;
+    if (this.game.tutorial.busy || this.gated() || !this.validName()) return;
     // Kilitli haritada öğretici sorulmaz: önce erken erişim penceresi
     if (this.locked()) {
       this.game.showEarlyAccess(mapById(this.mapId).name);
       return;
     }
     if (!this.game.tutorial.ask()) this.launch();
+  }
+
+  /** Erken erişim sunucusu ve hesapta 3. seviye yok (misafir de): menü yalnız kapıyı gösterir. */
+  private gated(): boolean {
+    return EARLY && !earlyAccess(accountTier());
+  }
+
+  /**
+   * Erken erişim sunucusuna geç (3. seviye, ana oyun): sunucu aynı hesaba yeni bir oturum açar, erken erişim yeni sekmede o
+   * oturumla açılır (#oturum=…; edition.ts). Sekme dokunuşun içinde açılır (açılır pencere engeli), adresi oturum gelince verilir.
+   */
+  private async openEarly(btn: HTMLButtonElement): Promise<void> {
+    const tab = window.open('', '_blank');
+    btn.disabled = true;
+    try {
+      const r = await api<{ token: string }>('POST', '/session/fork');
+      const url = `${EARLY_URL}#oturum=${r.token}`;
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else this.game.leavePage(() => location.assign(url));
+    } catch (e) {
+      tab?.close();
+      this.notice = e instanceof ApiError ? e.message : L('Erken erişim açılamadı; biraz sonra tekrar dene', 'Could not open early access; try again later');
+      this.render();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /** Erken erişimin kapısı: ne olduğu, kime açık; misafire giriş, 3. seviyesi olmayana ana oyuna dönüş. */
+  private gateHtml(acc: Account | null): string {
+    const action = acc
+      ? `<p class="mm-gate-who">${L(`<b>${esc(acc.name)}</b> hesabında 3. seviye destekçi paketi yok. Paketi ana oyunda Destekçi paketi düğmesinden alabilirsin.`, `The <b>${esc(acc.name)}</b> account has no level 3 supporter pack. You can get it in the main game with the Supporter pack button.`)}</p>`
+      : authToken()
+        ? `<p class="mm-gate-who">${L('Hesabın denetleniyor…', 'Checking your account…')}</p>`
+        : `<button class="primary" data-mm="login">${L('Giriş yap', 'Log in')}</button>`;
+    return `<div class="mm-gate">
+      <div class="mm-label">${L('Erken erişim sunucusu', 'Early access server')}</div>
+      <p>${L('Burada yapım aşamasındaki haritalar ve özellikler oynanır. Sunucu 3. seviye destekçilere açık.', 'Maps and features still in development are played here. The server is open to level 3 supporters.')}</p>
+      <ul>
+        <li>${L('Kayıtların ana oyundaki kayıtlarından ayrı tutulur.', 'Your saves are kept apart from your main game saves.')}</li>
+        <li>${L('Burada oynanan harekâtlar skor tablosuna sayılmaz.', 'Campaigns played here do not count towards the scores.')}</li>
+        <li>${L('Özellikler bitmemiş olabilir; hata görürsen geri bildirimle yaz.', 'Features may be unfinished; if you see a bug, send feedback.')}</li>
+      </ul>
+      <div class="mm-gate-acts">${action}<button data-mm="main">${L('Ana oyuna dön', 'Back to the main game')}</button></div>
+    </div>`;
   }
 
   /** Seçili harita yapım aşamasında ve hesapta erken erişim yok. */
@@ -364,7 +413,13 @@ export class MainMenu {
         this.start();
         return;
       case 'tutorial':
-        if (!this.game.tutorial.busy) this.game.tutorial.openTopics();
+        if (!this.game.tutorial.busy && !this.gated()) this.game.tutorial.openTopics();
+        return;
+      case 'early':
+        void this.openEarly(b as HTMLButtonElement);
+        return;
+      case 'main':
+        this.game.leavePage(() => location.assign(MAIN_URL));
         return;
       case 'enemies':
         this.enemies = Number(b.dataset.v);
@@ -464,7 +519,9 @@ export class MainMenu {
     const sup = SUPPORT_ON
       ? `<button class="mm-login tut-btn sp-btn" data-mm="support" title="${L('Destekçi paketi', 'Supporter pack')}" aria-label="${L('Destekçi paketi', 'Supporter pack')}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : SUPPORT_ICON}<span>${L('Destekçi paketi', 'Supporter pack')}</span></button>`
       : '';
-    const newsBtn = `${lang}${sup}<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a><button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
+    // Erken erişimde ana oyuna dönüş düğmesi; ansiklopedi bağlantısı yalnız ana sitede (telefonda üst çubuk sığsın)
+    const back = EARLY ? `<button class="mm-login" data-mm="main">${L('Ana oyun', 'Main game')}</button>` : '';
+    const newsBtn = `${lang}${back}${sup}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', founderTier(acc) > 0) : '<i></i>'}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
@@ -499,6 +556,10 @@ export class MainMenu {
         `Accounts now have passwords. Set a password for <b>${esc(legacy)}</b> to keep your saves.`,
       )}</span><button class="primary mini" data-mm="claim">${L('Şifre belirle', 'Set password')}</button></div>`
       : '';
+    // Erken erişim sunucusuna geçiş: yalnız 3. seviye hesapta, ana oyunda; "Oyuna başla"nın altında, yeni sekmede açılır
+    const earlyBtn = !EARLY && acc && earlyAccess(accountTier(acc)) && !OLD_SITE
+      ? `<button class="mm-erken" data-mm="early" title="${L('Yeni sekmede açılır', 'Opens in a new tab')}"><span><b>${L('Erken erişim sunucusu', 'Early access server')}</b><small>${L('Yapım aşamasındaki özellikler · kayıtlar ayrı', 'Features in development · separate saves')}</small></span><i aria-hidden="true">↗</i></button>`
+      : '';
     const body = this.tab === 'saves' && acc
       ? `<div class="mm-saves">${this.saves.html()}</div>`
       : this.tab === 'scores'
@@ -511,7 +572,7 @@ export class MainMenu {
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>`
+        </div>${earlyBtn}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
@@ -537,14 +598,14 @@ export class MainMenu {
           </div>
           ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size)}
         </div>
-        <div class="mm-foot"><p>${acc
+        <div class="mm-foot"><p>${EARLY ? `${L('Erken erişim: kayıtlar ana oyundan ayrı, skorlar sayılmaz.', 'Early access: saves are separate from the main game, scores are not counted.')} ` : ''}${acc
           ? L(`Oyun <b>${esc(acc.name)}</b> hesabına kaydedilir; her 5 dakikada otomatik kayıt alınır.`, `The game is saved to the <b>${esc(acc.name)}</b> account and autosaved every 5 minutes.`)
           : L('Misafir olarak oynuyorsun: oyun kapanınca ilerleme silinir. Kaydetmek için sağ üstten <b>giriş yap</b>.', 'You are playing as a guest: progress is lost when the game closes. To save, <b>log in</b> at the top right.')}
           <span class="mm-legal"><a href="${legalUrl('privacy', LANG === 'en')}" target="_blank" rel="noopener">${L('Gizlilik', 'Privacy')}</a> · <a href="${legalUrl('kvkk', LANG === 'en')}" target="_blank" rel="noopener">KVKK</a></span></p>${socialLinks()}</div>
         </div>`;
     this.el.innerHTML = `
       <div class="mm-veil"></div>
-      <div class="mm-top"><h1 class="mm-brand">WarSimBox</h1>${top}</div>
+      <div class="mm-top"><h1 class="mm-brand">WarSimBox${EARLY ? ` <span class="mm-ea">${L('Erken erişim', 'Early access')}</span>` : ''}</h1>${top}</div>
       <div class="mm-news">
         <div class="mm-label">${L('Haberler', 'News')}</div>
         ${newsCard(NEWS[0], `data-mm="news" title="${L('Bütün haberler', 'All news')}"`, true)}
@@ -553,8 +614,8 @@ export class MainMenu {
       <div class="mm-card">
         ${this.notice ? `<div class="mm-note">${esc(this.notice)}</div>` : ''}
         ${claim}
-        ${tabs}
-        ${body}
+        ${this.gated() ? this.gateHtml(acc) : `${tabs}
+        ${body}`}
       </div>`;
     syncNewsMarks();
   }
