@@ -2720,6 +2720,11 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   font-size: calc(11px * var(--ui)); font-weight: 800; letter-spacing: 0; text-shadow: none; color: #2a1d06;
   background: #e0b46a; border-radius: calc(4px * var(--ui));
 }
+button.mm-ea { border: 0; cursor: pointer; font-family: inherit; line-height: 1.3; min-height: 0; box-shadow: none; }
+button.mm-ea:hover { background: #ecc47f; }
+/* Karşılama penceresinde erken erişimdeki yenilikler; yeni madde işaretli */
+.ea-list { margin: calc(4px * var(--ui)) 0 calc(8px * var(--ui)); padding-left: calc(18px * var(--ui)); line-height: 1.5; }
+.ea-new { font-style: normal; font-size: calc(10px * var(--ui)); font-weight: 800; color: #2a1d06; background: #e0b46a; border-radius: calc(3px * var(--ui)); padding: 0 calc(5px * var(--ui)); }
 .mm-gate { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); padding: calc(6px * var(--ui)) calc(4px * var(--ui)); }
 .mm-gate p { margin: 0; line-height: 1.45; }
 .mm-gate ul { margin: 0; padding-left: calc(18px * var(--ui)); color: var(--muted); line-height: 1.5; font-size: calc(13px * var(--ui)); }
