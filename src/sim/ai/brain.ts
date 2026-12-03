@@ -16,7 +16,7 @@ import { bombRunLeader, stickDrop, straggle } from './levelBomb';
 import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
-import { headingWithAlt, orbitDir, terrainFollow } from './nav';
+import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
 import { speedFor } from './missions';
 import type { FlightContact, FlightGroup } from './flightGroup';
@@ -314,7 +314,7 @@ export class Brain {
       this.status = `${this.detachReason ? this.detachReason[0].toUpperCase() + this.detachReason.slice(1) : L('Dönüş', 'Returning')}: ${L('nişancı menzilinden çıkıyor', 'leaving gunner range')}`;
       return;
     }
-    headingWithAlt(cmd.dir, ac, dx, dz, Math.max(base.s.pos.y + 900, Math.min(ac.pos.y, 2500)));
+    routeTo(cmd.dir, ac, dx, dz, Math.max(base.s.pos.y + 900, Math.min(ac.pos.y, 2500)));
     avoidAA(ac, world, cmd.dir, null, base.s.pos);
     flakWeave(ac, world, cmd.dir);
     cmd.speed = ac.spec.cruiseSpeed;
@@ -403,7 +403,7 @@ export class Brain {
     if (p.lowLevel) {
       terrainFollow(cmd.dir, ac, dx, dz, p.agl);
       cmd.minAlt = p.agl * 0.6;
-    } else headingWithAlt(cmd.dir, ac, dx, dz, p.altitude);
+    } else routeTo(cmd.dir, ac, dx, dz, p.altitude);
     avoidAA(ac, world, cmd.dir, world.planTargetPos(p), wp);
     // Yatay bombardıman hedefe 25 km kala zikzakı bırakır: bomba koşusu düz ve oturmuş başlasın (2026-12-01, oyuncu bildirimi:
     // "B-29'lar sağa sola savruluyor, bombalar ıskalıyor"; gerçekte de koşuda kaçamak yapılmazdı)
@@ -443,7 +443,7 @@ export class Brain {
         const stack = base.holdAltitude(base.landingQueue.length + fl.members.length - 1);
         alt = Math.min(alt, Math.max(base.s.pos.y + 1200, stack + Math.max(0, Math.hypot(dx, dz) - 7000) * 0.1));
       }
-      headingWithAlt(cmd.dir, ac, dx, dz, alt);
+      routeTo(cmd.dir, ac, dx, dz, alt);
     }
     avoidAA(ac, world, cmd.dir, null, base.s.pos);
     flakWeave(ac, world, cmd.dir);

@@ -12,7 +12,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Structure } from '../structures/structure';
 import { DEG, G, angleBetween, gauss } from '../../core/math';
-import { headingWithAlt, orbitDir } from './nav';
+import { headingWithAlt, orbitDir, routeTo } from './nav';
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { groundLevel } from '../terrain';
 import { sigma } from '../atmosphere';
@@ -145,7 +145,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
 
   switch (st.phase) {
     case 'ingress': {
-      headingWithAlt(cmd.dir, ac, dx, dz, cruiseAlt);
+      routeTo(cmd.dir, ac, dx, dz, cruiseAlt);
       avoidAA(ac, world, cmd.dir, tp, null, AVOID_FINAL);
       cmd.speed = slowEntry ? Math.min(ac.spec.cruiseSpeed, ac.spec.vMax * 0.55) : ac.spec.cruiseSpeed;
       cmd.maxG = 2.5;

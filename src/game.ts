@@ -668,7 +668,7 @@ export class Game {
     if (old) lost.push(L(`fazladan kayıt yerleri (kayıt yerin artık ${slotsFor(t)})`, `the extra save slots (you now have ${slotsFor(t)})`));
     lost.push(L('geri bildirimden kazanılan katkı puanı eki', 'the bonus on contribution points from feedback'));
     lost.push(L('tanıtım arası ayrıcalığı', 'the promo break perk'));
-    if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim (Kanyonlar haritası)', 'early access (the Canyonlands map)'));
+    if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim', 'early access'));
     const day = new Date(sub.until).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
     this.modals.openNotice(
       L('Destekçi aboneliğin sona erdi', 'Your supporter subscription has ended'),

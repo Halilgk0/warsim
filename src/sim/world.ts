@@ -19,7 +19,7 @@ import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flatt
 import {
   GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, type Road,
 } from './roads';
-import { BASE_UPGRADES, bestRunwayHeading, newAirframe, runwayScore, type Airbase, type Airframe, type BaseUpgrade, type TakeoffRequest } from './structures/airbase';
+import { BASE_UPGRADES, bestRunwayHeading, newAirframe, pillarsBlockBase, runwayScore, type Airbase, type Airframe, type BaseUpgrade, type TakeoffRequest } from './structures/airbase';
 import { FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, FIRE_UPGRADE_TIME, fireCrewFor, stationReaches } from './structures/fireStation';
 import { Research, TECH_BY_ID } from './tech';
 import { TeamIntel } from './intel';
@@ -1173,6 +1173,9 @@ export class World {
     if (stats.max - stats.min > def.maxRelief) return fail(L(`Arazi çok engebeli (${Math.round(stats.max - stats.min)} m fark)`, `Ground too uneven (${Math.round(stats.max - stats.min)} m difference)`));
     if (kind === 'airbase' && runwayScore(x, z, elevation, headingRad) < -40) {
       return fail(L('Bu pist yönünde iniş/kalkış koridoru dağlarla kapalı (R ile döndür)', 'Mountains block the approach corridor for this runway heading (rotate with R)'));
+    }
+    if (kind === 'airbase' && pillarsBlockBase(x, z, elevation, headingRad, 1500)) {
+      return fail(L('Kaya sütunları pistin dibinde ya da iniş/kalkış koridorunda (R ile döndür)', 'Rock towers stand next to the runway or in its approach corridor (rotate with R)'));
     }
     const city = def.category === 'city';
     const myR = kind === 'airbase' ? 1400 : def.radius * 1.6 + 60;

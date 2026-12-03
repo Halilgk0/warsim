@@ -15,6 +15,44 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'kanyon-herkese': {
+    title: 'The Canyons are now open to everyone',
+    summary: 'The third map is out of early access: anyone can pick the Canyons for a new campaign. Bases are no longer founded at the foot of rock towers, and aircraft fly around the towers and start climbing over ridges in time.',
+    captions: [
+      'The river at the bottom of the canyon at sunset.',
+      'Two rock towers in the monument valley, with the sun setting behind them.',
+      'From the air: the river and side canyons cutting through the plateaus.',
+      'Two B-57Bs fly low past the rock towers.',
+    ],
+    sections: [
+      {
+        heading: 'Open to everyone',
+        text: [
+          'The Canyons are no longer in early access. Just pick Canyonlands as the map when you start a new campaign; no supporter level needed.',
+          'Thanks to everyone who played the map in early access and sent bug reports and ideas.',
+        ],
+      },
+      {
+        heading: 'Bases and rock towers',
+        bullets: [
+          'At the start of a campaign, main bases are no longer founded at the foot of a rock tower or where a tower stands in the runway’s approach or departure path.',
+          'The same rule applies when you build your own base: the game warns you if a tower stands next to the runway or in its approach path. Rotate the runway with R and try another direction.',
+          'Bots found their bases by the same rule.',
+        ],
+      },
+      {
+        heading: 'Aircraft see obstacles better',
+        text: [
+          'Aircraft now take their own climb performance into account for the terrain and towers ahead. A heavily loaded bomber and a light fighter each decide by how well they can climb over the ridge or tower in front of them.',
+        ],
+        bullets: [
+          'They fly around a tower they can’t clear, and start climbing over ridges in time.',
+          'In low-level attacks, the number of aircraft hitting the rocks dropped to about a quarter, both in the Canyons and on the Mainland.',
+          'Crashes haven’t disappeared entirely. The odd pilot error adds to the game’s realism; it will become rarer later with experience and modifications.',
+        ],
+      },
+    ],
+  },
   'agaclar-kanyon': {
     title: 'New trees and a big step for the Canyons',
     summary: 'Trees on every map have been rebuilt: oak, linden, elm and spruce with real branches and leaves. The Canyons get saguaros, palo verdes and desert shrubs; rock pillars nearly doubled, and the river and slopes were redone.',

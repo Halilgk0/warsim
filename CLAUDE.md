@@ -108,6 +108,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (`tools/sim/bot_akin`): en büyük akın 3–4 → 8–12 saldırı uçağı (eskortla 15'e kadar), takım başına bombardıman siparişi ~0 → ~8,
       yıkılan yapı (ortanca) ~3 → ~25, elenen taraf 0–1 → 0–2.
     - Bot dengesi (`commander.ts`) en az 240 dakikalık harekâtla denenir; görev kayıpları dönüş dahil ve kaynağına göre ölçülür. Kısa ölçüm iki kez yanılttı.
+    - Tırmanış gücüne göre engel (2026-12-03, `nav.ts` `needAlong`, `avoidAround`): arazi takibi (`terrainFollow`) ve intikal/dönüş
+      (`routeTo`: `brain.ts` intikal ve `navHome`, taarruz yaklaşması, pike girişi, bombardıman dönüşü) uçağın o anki tırmanış eğimiyle
+      (`flightModel.ts` `climbGradient`, %70'i) 7 km'ye dek bakar: her uzaklıkta "zemin − oraya dek tırmanılabilecek" en büyüğü şimdi
+      gereken irtifadır. Aşılamayan engelin (kaya sütunu, sütuna 300 m yan payla; dik yamaç) yanından geçilir; 57°'den çok sapan
+      dolaşmada engelin üstüne de tırmanılır (yoksa sütunlarla çevrili hedefin çevresinde dönüp duruyordu). Varış noktasının 1,5 km
+      ötesi sayılmaz. İniş paterni, bekleme çemberi ve bomba koşusu eski kuralda (`headingWithAlt` `ahead` yok). Alçak kollarda 10'ar
+      uçuş × 4 (`tools/sim/harita_alcak`): kendi kazası Kanyonlar 37 → 9 (Ju 87 8 → 0), Anakara 31 → 8; hedefe varan 100/100. Normal
+      irtifa ve bot harekâtı aynı, sim ~%4 yavaş. Kalan ara sıra kazalar kasıtlı bırakıldı (kullanıcı: pilot hatası doğallık katar,
+      ileride tecrübe ve modifikasyonla azalacak). Not: alçak uçuş oyunda yalnız taarruzda (`planner.ts`); ölçümdeki alçak yatay
+      bombardıman ve pike yalnız zor sınav.
     - İniş `ops.ts`: her denemenin tarzı `LandingStyle` (yaklaşma uzunluğu, hız, teker koyma, fren), uçak kimliği ve deneme
       sayısından türer; ortak `Math.random` akışına dokunmaz. Pas geçen uçak (`missed`) sırasını bırakır, pistin yanından döner.
       Pas geçme ve iniş tuzakları (2026-11-18; deneme scratchpad `kontrol/pas.ts`, `kontrol/inis.ts`, eski kodla yan yana):
@@ -248,8 +258,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Yenileme planı `docs/PLAN.md` "Hava savunması yenileniyor".
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
-  - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; erken erişim: `MapDef.earlyAccess`, yalnız 3. seviye destekçi harekât başlatır ya da kaydını
-    açar, ötekiler ana menüde önizler, başlatınca `game.showEarlyAccess` penceresi seviye yükseltmeye götürür): basamaklı platolar
+  - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:
+    `MapDef.earlyAccess` verilen haritada yalnız 3. seviye destekçi harekât başlatır ya da kaydını açar, ötekiler ana menüde önizler,
+    başlatınca `game.showEarlyAccess` penceresi seviye yükseltmeye götürür): basamaklı platolar
     (820–1.300 m), kıvrılan derin ana kanyon (nehir, doğuda göl), yan kanyon labirenti, anıt vadisi havzaları (`monumentShare`: ~240 m
     alçak, kızıl kumlu, sık kaya). Kayalar (`sim/pillars.ts`): kaide yükseklik haritasında (`pedestalAt`), dik kaya ayrı model
     (`render/pillars.ts`; sim zemine katar: `groundLevel`, `footprintStats`). 2026-11-27'den beri Blender'da oyulmuş 9 çeşit
@@ -264,7 +275,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `tools/sim/harita_bak`. Haritanın ötesi deniz değil, kaba çöl halkası (`render/terrain.ts` `desertOuter`: ~14 bin üçgen + kenar perdesi;
     iç kenarı kenar profilinin altında, kanyon ağzında boşluk kalmasın). Görünmez duvar (bütün haritalar): kameranın baktığı nokta
     harita içinde (`camera.ts` `apply`), haritadan çıkan uçağın dışa yönü içe çevrilir (`pilot.ts`; kenarı en çok ~1 km aşar,
-    `tools/sim/harita_kenari`). Yapılacak: sim denemeleri (başlangıç yeri, alçak uçuş, iniş, radar gölgesi).
+    `tools/sim/harita_kenari`). Sim denemeleri (2026-12-03): ana üs yerlerinin %13–18'inin iniş-kalkış koridorunda sütun vardı (biri
+    pistin 722 m yanında; `tools/sim/us_sutun`). Yer havuzu ve oyuncunun/botun üs yerleşimi `airbase.ts` `pillarsBlockBase` ile bunu
+    almaz: üssün çevresinde (havuzda 3 km, yerleşimde 1,5 km) pistten 30 m yüksek sütun yok; pistin iki ucunda eksenden 900 m, 10 km'ye
+    dek sütun pist sonundan %4 çizgisinin 120 m altında. `bestRunwayHeading` sütunlu koridoru yalnız başka çare yoksa seçer. Havuz yine
+    ~110 farklı yer. Alçak uçuş ve sütun: yukarıda "Tırmanış gücüne göre engel". Bot harekâtında (`tools/sim/harita_harekat`, 180 dk × 3
+    tohum) Kanyonlar Anakara'ya denk; iniş kazaları aynı. Radar gölgesi denenmedi.
     - Bitkiler (2026-12-01, `render/desertFlora.ts`, Blender `tools/blender/bitki.py` → `public/bitki/bitki.glb`): Orta/Yüksek'te
       Sonora türleri (saguaro, palo verde, kreozot, brittlebush, cholla…) ve platoda ardıç-pinyon-adaçayı (`sonoranShare`), öbekler
       `floraPatch`; tam / seyrek / sade kopya, uzaklık Ayarlar → "Bitki uzaklığı" (`FLORA_DIST`). Sütunlar 206 (eski kayıtlarda da).
@@ -291,7 +307,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (Takımadalar: altı büyük ada) her taraf ayrı bölgede. Ana menü dizilişi önizlemede gösterir ("Yeni yerler"), oyun
     aynısıyla başlar (`game.newCampaign` `layout`). Uygun nokta havuzu harita başına bir kez, menüde dilimlerle kurulur.
     Ana menü arka planı, senaryolar ve ölçümler sabit yerlerde kalır. Haritanın sabit yerleri (`sites`) araziyi de
-    biçimlendirir (ova, yol); değiştirmek eski kayıtları bozar.
+    biçimlendirir (ova, yol); değiştirmek eski kayıtları bozar. Kaya sütunlu haritada sütunu pistin yanında ya da
+    koridorunda olan yer alınmaz (`pillarsBlockBase`, 2026-12-03). Kayıt pist yönünü kendisi saklar: kural eski kayıtları değiştirmez.
   - **Harita büyüklüğü:**
     - Seçenekler: Küçük 150, Orta 200 (varsayılan), Büyük 300 km.
     - Haritalar 300 km için çizildi (`MAP_BASE`). Küçükte büyük şekiller ve yerler ölçeklenir; yerel ayrıntı, pist ve
@@ -513,11 +530,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
   - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): destekçi paketi, geri bildirim
-    (katkı puanı, rütbe), Kanyonlar erken erişimi, ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
+    (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
     (2. seviye 45 dk; 3. seviye hiç). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).
     İlk 1 saat, öğretici, senaryo ve kayıt kipi reklamsız; Google Play uygulamasında (`IN_PLAY_APP`) yalnız satın almaya yönlendirmeyenler
-    (geri bildirim, ansiklopedi). Açıkken simülasyon durur (`game.ts`
+    (geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte

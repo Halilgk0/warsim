@@ -1,5 +1,5 @@
 // Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: destekçi paketi, geri bildirim
-// (katkı puanı ve rütbe), Kanyonlar erken erişimi, ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
+// (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
 // Ne zaman: maça girişte (harekât başlatılınca ya da kaydı açılınca), maçtan ana menüye çıkışta ve oyunda gerçek oynama süresiyle
@@ -13,7 +13,7 @@
 
 import { accountTier } from '../persist';
 import { IN_PLAY_APP } from '../platform';
-import { badgeName, badgeSvg, rankSvg } from './badges';
+import { badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { SPECS } from '../sim/aircraft/specs';
 import { EN, L } from '../i18n';
@@ -23,7 +23,7 @@ const KINDS = [
   { id: 'teaser', buy: false },
   { id: 'support', buy: true },
   { id: 'feedback', buy: false },
-  { id: 'canyon', buy: true },
+  { id: 'canyon', buy: false },
   { id: 'encyclopedia', buy: false },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'];
@@ -216,7 +216,7 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
-    if (kind === 'canyon') return { html: this.canyon(), label: buy, run: () => this.hooks.support() };
+    if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
     if (kind === 'teaser') return { html: this.teaser(), label: L('Merakla bekliyorum', 'Can’t wait'), run: () => {} };
     // Ansiklopedi: görselde rastgele bir uçak, düğme ansiklopedinin ana sayfası
@@ -284,20 +284,20 @@ export class AdBox {
       </div>`;
   }
 
-  /** Kanyonlar haritasının tanıtımı (erken erişim: 3. seviye). */
+  /** Kanyonlar haritasının tanıtımı (2026-12-03 herkese açıldı; satın almaya yönlendirmez). */
   private canyon(): string {
-    const img = `${import.meta.env.BASE_URL}news/kanyon-kapak-p51.webp`;
-    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Erken erişim', 'Early access')}</span></div>
+    const img = `${import.meta.env.BASE_URL}news/kanyon-acik-kol.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yeni harita', 'New map')}</span></div>
       <div class="ad-text">
-        <h2>${L('Yeni harita: Kanyonlar', 'New map: Canyons')}</h2>
+        <h2>${L('Yeni harita: Kanyonlar', 'New map: Canyonlands')}</h2>
         <p class="ad-lead">${L(
           'Anıt vadisi kayaları, kıvrılan derin kanyonlar, nehir ve göl. Kanyonun dibinde alçaktan uçup radarın altından girin.',
           'Monument valley buttes, winding deep canyons, a river and a lake. Fly low along the canyon floor and slip under the radar.',
         )}</p>
-        <p>${L(
-          `${badgeSvg(3)} <b>${badgeName(3)}</b> destekçiler bu haritada şimdiden oynuyor; herkese açılmadan önce ilk onlar uçuyor.`,
-          `${badgeSvg(3)} <b>${badgeName(3)}</b> supporters are already playing it; they fly it first, before everyone else.`,
-        )}</p>
+        <ul class="ad-list">
+          <li>${L('Artık herkese açık: yeni harekâtta harita olarak Kanyonlar’ı seç', 'Now open to everyone: pick Canyonlands as the map for a new campaign')}</li>
+          <li>${L('Üsler kaya sütunlarından uzakta kurulur, uçaklar sütunların yanından geçer', 'Bases are founded clear of the rock towers, and aircraft fly around them')}</li>
+        </ul>
       </div>`;
   }
 
@@ -314,7 +314,7 @@ export class AdBox {
         )}</p>
         <ul class="ad-list">
           <li>${L('Reklamlar azalır ya da tamamen kalkar', 'Fewer ads, or none at all')}</li>
-          <li>${L('Kanyonlar haritası ve yeni haritalar seni önce bekler', 'The Canyons map and new maps open to you first')}</li>
+          <li>${L('Yeni haritalar seni önce bekler', 'New maps open to you first')}</li>
           <li>${L('Yeni uçaklar ve özellikler daha hızlı gelir', 'New aircraft and features arrive faster')}</li>
         </ul>
         <p class="ad-thanks">${L('Oynadığın için teşekkürler.', 'Thank you for playing.')}</p>

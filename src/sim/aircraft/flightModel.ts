@@ -61,6 +61,22 @@ export function sustainedG(ac: Aircraft): number {
   return sustainableLoad(s, v, h, ac.mass, T, cd0Mul, s.nMax);
 }
 
+const CLIMB_POWER = { throttle: 1, spool: 1, wep: false, afterburner: false };
+
+/**
+ * Şu anki hız, irtifa, ağırlık, dış yük ve hasarla tam güçte (acil güçsüz) hız kaybetmeden sürdürülebilen tırmanış
+ * eğimi (sin γ = (T − D) / W). Arazi takibi engeli bununla aşabilir mi diye bakar: yüklü He 111 alçakta ~%3–4.
+ */
+export function climbGradient(ac: Aircraft): number {
+  const s = ac.spec;
+  const v = Math.max(ac.speed, 20);
+  const h = Math.max(ac.pos.y, 0);
+  const fx = damageEffects(ac.damage);
+  const T = thrustAt(s, v, h, CLIMB_POWER, ac.mods, fx.thrustMul);
+  const D = dragAt(s, v, h, 1, ac.mass, (1 + storesDrag(ac)) * fx.dragMul);
+  return (T - D) / (ac.mass * G);
+}
+
 /** Kalkışta tekerleklerin yerden kesildiği hız. */
 export function rotateSpeed(ac: Aircraft): number {
   return stallSpeed(ac) * 1.15;

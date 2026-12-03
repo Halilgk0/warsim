@@ -9,7 +9,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Structure } from '../structures/structure';
 import { DEG, angleBetween, clamp } from '../../core/math';
-import { headingWithAlt, orbitDir, terrainFollow } from './nav';
+import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { flakTarget, holdPoint, mayStartAttack, predictImpact, rally } from './strike';
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { attackYawOf } from './habit';
@@ -108,7 +108,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
   switch (st.phase) {
     case 'approach': {
       if (low) terrainFollow(cmd.dir, ac, dx, dz, agl);
-      else headingWithAlt(cmd.dir, ac, dx, dz, p?.altitude ?? 1200);
+      else routeTo(cmd.dir, ac, dx, dz, p?.altitude ?? 1200);
       // Hedefe giderken yoldaki (hedefin dibinde olmayan) bataryaları dolan
       // Son yaklaşma: evre 320 sn'de biter; sıkı halkada dakikalarca dolanmasın (AVOID_FINAL)
       avoidAA(ac, world, cmd.dir, tp, null, AVOID_FINAL);

@@ -7,6 +7,8 @@ import type { FlightGroup } from '../ai/flightGroup';
 import { SPECS, type Loadout } from '../aircraft/specs';
 import type { BeltId } from '../aircraft/ammo';
 import { footprintStats, groundLevel, terrainEdits } from '../terrain';
+import { pillarList } from '../pillars';
+import { PILLAR_HM_TOP } from '../pillarShapes';
 import { L } from '../../i18n';
 
 export type AirframeStatus = 'ready' | 'servicing' | 'airborne';
@@ -129,14 +131,43 @@ export function runwayScore(cx: number, cz: number, elev: number, heading: numbe
   return Math.min(land, dep + 100);
 }
 
+/**
+ * Kaya sütunları (Kanyonlar, 2026-12-03): üssün çevresinde (ring m) ve pistin iki ucundaki iniş-kalkış koridorlarında
+ * (eksenden 900 m, 10 km'ye dek) yüksek sütun var mı. Koridor denetimleri yalnız eksen çizgisini örnekliyor; sütun ince
+ * olduğu için ekseni ıskalayıp paterne, pas geçme dönüşüne ya da yavaş tırmanan ağır uçağın yoluna düşüyordu.
+ * Koridorda izin verilen tepe pist sonundan %4 eğimli çizginin 120 m altı; çevrede pistten 30 m yüksek kaya yok.
+ */
+export function pillarsBlockBase(cx: number, cz: number, elev: number, heading: number, ring = 3000): boolean {
+  const ps = pillarList();
+  if (!ps.length) return false;
+  const fx = Math.sin(heading);
+  const fz = -Math.cos(heading);
+  for (const p of ps) {
+    const e = p.r * Math.max(p.ax, 1 / p.ax);
+    const dx = p.x - cx;
+    const dz = p.z - cz;
+    const d = Math.hypot(dx, dz) - e;
+    if (d > 10000) continue;
+    const top = p.base + p.tall * PILLAR_HM_TOP - elev;
+    if (top < 30) continue;
+    if (d < ring) return true;
+    if (Math.abs(dx * fz - dz * fx) - e > 900) continue;
+    const beyond = Math.max(0, Math.abs(dx * fx + dz * fz) - e - RUNWAY_HALF);
+    if (top > beyond * 0.04 - 90) return true;
+  }
+  return false;
+}
+
 /** Tercih edilen yön uygunsa onu, değilse koridorları en iyi açan yönü seçer. */
 export function bestRunwayHeading(cx: number, cz: number, elev: number, preferred: number): number {
-  if (runwayScore(cx, cz, elev, preferred) >= 0) return preferred;
+  // Koridorunda kaya sütunu olan yön ancak başka çare yoksa (yalnız koridor: çevredeki sütun yönle değişmez)
+  const score = (h: number) => runwayScore(cx, cz, elev, h) - (pillarsBlockBase(cx, cz, elev, h, 0) ? 400 : 0);
+  if (score(preferred) >= 0) return preferred;
   let best = preferred;
   let bestScore = -Infinity;
   for (let d = 0; d < 180; d += 10) {
     const h = (d * Math.PI) / 180;
-    const sc = runwayScore(cx, cz, elev, h);
+    const sc = score(h);
     if (sc > bestScore) {
       bestScore = sc;
       best = h;

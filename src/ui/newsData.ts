@@ -34,6 +34,47 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'kanyon-herkese',
+    date: '2026-12-03',
+    title: 'Kanyonlar artık herkese açık',
+    summary: 'Üçüncü harita erken erişimden çıktı: yeni harekâtta herkes Kanyonlar’ı seçebilir. Üsler artık kaya sütunlarının dibinde kurulmuyor, uçaklar sütunların yanından geçiyor ve sırtlara vaktinde tırmanıyor.',
+    cover: img('kanyon-acik-kapak.webp'),
+    images: [
+      { src: img('kanyon-acik-nehir.webp'), caption: 'Güneş batarken kanyonun dibindeki nehir.' },
+      { src: img('kanyon-acik-sutun.webp'), caption: 'Anıt vadisinde iki kaya sütunu ve arkalarından batan güneş.' },
+      { src: img('kanyon-acik-hava.webp'), caption: 'Havadan: platoları kesen nehir ve yan kanyonlar.' },
+      { src: img('kanyon-acik-kol.webp'), caption: 'İki B-57B, alçaktan kaya sütunlarının yanından geçiyor.' },
+    ],
+    sections: [
+      {
+        heading: 'Herkese açık',
+        text: [
+          'Kanyonlar artık erken erişimde değil. Yeni harekâtı başlatırken harita olarak Kanyonlar’ı seçmen yeterli; destekçi seviyesi gerekmiyor.',
+          'Haritayı erken erişimde oynayıp hata bildiren ve öneri yazan herkese teşekkürler.',
+        ],
+      },
+      {
+        heading: 'Üsler ve kaya sütunları',
+        bullets: [
+          'Harekâtın başında ana üsler artık kaya sütunlarının dibine, pistin iniş ya da kalkış yoluna sütun düşecek yerlere kurulmuyor.',
+          'Kendi üssünü kurarken de aynı kural geçerli: sütun pistin dibindeyse ya da iniş-kalkış yolundaysa oyun uyarır. Pisti R ile çevirip başka bir yön deneyebilirsin.',
+          'Botlar da üslerini bu kurala göre kuruyor.',
+        ],
+      },
+      {
+        heading: 'Uçaklar engelleri daha iyi görüyor',
+        text: [
+          'Uçaklar önlerindeki arazi ve sütunlar için artık kendi tırmanma güçlerini hesaba katıyor. Ağır yüklü bir bombardıman uçağı da hafif bir avcı da önündeki sırta ya da sütuna ne kadar tırmanabileceğine göre karar veriyor.',
+        ],
+        bullets: [
+          'Aşamayacağı bir sütunun yanından dolaşıyor, sırtlara ise vaktinde tırmanmaya başlıyor.',
+          'Alçaktan taarruzda kayalara çarpan uçak sayısı hem Kanyonlar’da hem Anakara’da yaklaşık dörtte birine indi.',
+          'Kazalar tamamen bitmedi. Arada bir yapılan pilot hataları oyunun doğallığına katkı veriyor; ileride tecrübe ve modifikasyonlarla azalacak.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'agaclar-kanyon',
     date: '2026-12-02',
     title: 'Yeni ağaçlar ve Kanyonlar’da büyük adım',

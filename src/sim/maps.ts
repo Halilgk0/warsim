@@ -36,7 +36,7 @@ export interface MapDef {
   preview?: (x: number, z: number) => number;
   /**
    * Yapım aşamasında (erken erişim): ana menüde seçilip önizlenir, harekât yalnız 3. seviye destekçiyle başlar (shared.ts
-   * earlyAccess; mainMenu.ts launch, game.ts loadSave). 2026-11-25 kullanıcı kararı.
+   * earlyAccess; mainMenu.ts launch, game.ts loadSave). 2026-11-25 kullanıcı kararı; Kanyonlar 2026-12-03'te herkese açıldı.
    */
   earlyAccess?: boolean;
   /** Düzleştirme öncesi doğal yükseklik (m). k: harita büyüklüğü / 300 km (x, z gerçek konum). */
@@ -239,7 +239,6 @@ const KANYON: MapDef = {
   biome: 'desert',
   pillars: kanyonPillars,
   preview: (x, z) => kanyonBase(x, z, 1),
-  earlyAccess: true,
   natural: kanyon,
 };
 

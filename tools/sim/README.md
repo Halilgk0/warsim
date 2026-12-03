@@ -11,7 +11,11 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |
 | `ucaksavar_daire` | `[koşu] [uçak] [görev]`: hedefini 5–7 km öteden ağır toplar koruyan kol hedefe varıyor mu, toplam dönüş (daire çizen binlerce derece) |
+| `ucaksavar_halka` | `[koşu] [uçak] [görev] [yarıçap m] [batarya]`: üssü saran ağır uçaksavar halkası; kol halkayı geçip vuruyor mu, dönüş, kayıp (IZ=1: dakika dakika evre ve dolanma) |
 | `jet_dalas` | `[koşu] [A] [B]`: 4'e 4 dalaşta evre payı, en yakın düşmana uzaklık, arkada ve ateşte geçen süre (jetleri pervaneliyle karşılaştır) |
 | `jet_bombaci` | `[koşu] [jet] [bombardıman] [adet]`: 4 jetin eskortsuz bombardıman koluna saldırısı |
+| `harita_alcak` | `[harita] [uçak] [görev] [koşu] [alçak 1\|0] [km]`: iki rastgele kara noktası arasında kol; kendi kazası (sütun), hedefe varan. `AYRINTI=1` kaza anları, `TAKIP=<koşu>` liderin yarım dakikalık izi |
+| `harita_harekat` | `[harita] [dakika] [bot] [tohum] [km]`: rastgele başlangıç yerli botlu harekât; kayıplar nedenine göre, sütuna çarpanlar, yapılar |
+| `us_sutun` | `[harita] [km] [diziliş]`: başlangıç yeri havuzu; pistin çevresinde ve koridorunda kaya sütunu olan yer var mı |
 
 `npm run sim:bench`, `sim:hits`, `sim:flak`, `sim:ceiling` ayrı betiklerdir (package.json).

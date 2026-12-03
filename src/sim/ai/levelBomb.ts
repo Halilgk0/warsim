@@ -10,7 +10,7 @@ import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import { clamp, gauss } from '../../core/math';
-import { headingWithAlt } from './nav';
+import { headingWithAlt, routeTo } from './nav';
 import { predictImpact } from './strike';
 import { flakWeave } from './aaEvade';
 import { L } from '../../i18n';
@@ -44,7 +44,7 @@ export function bombRunLeader(ac: Aircraft, brain: Brain, world: World, cmd: Fly
     if (t - fl.bomb.releaseTime < 10) headingWithAlt(cmd.dir, ac, fx, fz, p.altitude);
     else {
       const home = world.airbaseById(fl.returnBaseId)?.s.pos ?? ac.pos;
-      headingWithAlt(cmd.dir, ac, home.x - ac.pos.x, home.z - ac.pos.z, p.altitude);
+      routeTo(cmd.dir, ac, home.x - ac.pos.x, home.z - ac.pos.z, p.altitude);
       // Bombalar atıldı: hedef bölgesinin flakından zikzakla çık
       flakWeave(ac, world, cmd.dir);
     }

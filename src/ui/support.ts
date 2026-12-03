@@ -464,7 +464,7 @@ export class SupportBox {
       L('Teşekkürler!', 'Thank you!'),
       `${t !== t0 ? `<div class="sp-got">${badgeSvg(t, '4.5em', founderTier(acc) > 0)}<p>${L(`<b>${badgeName(t)}</b> rozetin hesabına eklendi. Profilinde ve skor tablosunda görünür.`, `Your <b>${badgeName(t)}</b> badge has been added to your account. It shows in your profile and on the leaderboard.`)}</p></div>` : ''}
       ${s !== s0 ? `<p>${L(`Kayıt yerin artık <b>${s}</b>.`, `You now have <b>${s}</b> save slots.`)}</p>` : ''}
-      ${earlyAccess(t) && !earlyAccess(t0) ? `<p>${L('<b>Erken erişim</b> açıldı: yapım aşamasındaki haritalar ve özellikler artık sende (ana menüde Kanyonlar haritası).', '<b>Early access</b> is unlocked: maps and features in development are now yours (the Canyonlands map in the main menu).')}</p>` : ''}
+      ${earlyAccess(t) && !earlyAccess(t0) ? `<p>${L('<b>Erken erişim</b> açıldı: yapım aşamasındaki haritalar ve özellikler artık sende.', '<b>Early access</b> is unlocked: maps and features in development are now yours.')}</p>` : ''}
       ${sub ? `<p>${L(`<b>${sub.level}. seviye</b> aboneliğin başladı; ${day(sub.end)} tarihinde kendiliğinden yenilenir. Oyunun gelişmesine katkın için teşekkür ederiz.`, `Your <b>level ${sub.level}</b> subscription has started; it renews on ${day(sub.end)}. Thank you for helping the game grow.`)}</p>` : ''}`,
       [{ label: L('Devam et', 'Continue'), primary: true, run: () => {} }],
     );

@@ -7,7 +7,7 @@
 import { CITIES, MAP_HALF, MAP_ID, MAP_SCALE, MAP_SIZE, TEAM_SITES, type SiteDef } from './mapData';
 import { mapById } from './maps';
 import { footprintStats, terrainMap } from './terrain';
-import { bestRunwayHeading, runwayScore } from './structures/airbase';
+import { bestRunwayHeading, pillarsBlockBase, runwayScore } from './structures/airbase';
 import { STRUCTURE_DEFS } from './structures/structure';
 
 /** zone: haritanın başlangıç bölgesi (Takımadalar'da ada; bölgesiz haritada -1). */
@@ -50,6 +50,7 @@ function suitable(x: number, z: number, rng: () => number): Spot | null {
   const st = footprintStats(x, z, def.halfW, def.halfL, heading);
   if (st.outside || st.water > 0.02 || st.max - st.min > def.maxRelief * 0.9) return null;
   if (runwayScore(x, z, Math.max(st.mean, 6), heading) < -20) return null;
+  if (pillarsBlockBase(x, z, Math.max(st.mean, 6), heading)) return null;
   return { x, z, heading, zone };
 }
 
