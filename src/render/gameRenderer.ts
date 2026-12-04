@@ -135,6 +135,9 @@ export interface Ghost {
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+/** Yapı etiketleri: bu karede görünen üs ve fabrika etiketleri (çakışma denetimi). */
+const _bases: { lbl: HTMLDivElement; x: number; y: number; w: number; h: number }[] = [];
+const _facs: { lbl: HTMLDivElement; x: number; y: number; w: number; h: number }[] = [];
 const _acVel = new THREE.Vector3();
 const _aaDir = new THREE.Vector3();
 const _aaGround = new THREE.Vector3();
@@ -219,6 +222,8 @@ export class GameRenderer {
    */
   viewMinPx = 3;
   private structLabels = new Map<number, HTMLDivElement>();
+  /** Yapı etiketinin ölçülen boyutu (CSS px), yazısı değişince yenilenir: üs ve fabrika etiketinin çakışması için. */
+  private labelSize = new Map<number, [number, number]>();
   private structGroup = new THREE.Group();
   private bombViews = new Map<number, THREE.Mesh>();
   private effects = new Effects();
@@ -449,6 +454,7 @@ export class GameRenderer {
     this.fireViews.clear();
     for (const l of this.structLabels.values()) l.remove();
     this.structLabels.clear();
+    this.labelSize.clear();
     this.structGroup.clear();
     this.effects.clear();
     this.contrails.clear();
@@ -735,6 +741,7 @@ export class GameRenderer {
         this.structRings.delete(id);
         this.structLabels.get(id)?.remove();
         this.structLabels.delete(id);
+        this.labelSize.delete(id);
       }
     }
     if (missing.length) {
@@ -1219,12 +1226,35 @@ export class GameRenderer {
         continue;
       }
       lbl.style.display = '';
-      lbl.style.transform = `translate(${(((_v.x + 1) / 2) * r.width).toFixed(1)}px, ${(((1 - _v.y) / 2) * r.height).toFixed(1)}px) translate(-50%, -50%)`;
+      const x = ((_v.x + 1) / 2) * r.width;
+      const y = ((1 - _v.y) / 2) * r.height;
+      lbl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       const pct = s.build < 1 ? L(` · inşaat %${Math.round(s.build * 100)}`, ` · building ${Math.round(s.build * 100)}%`) : s.destroyed ? L(' · yıkık', ' · destroyed') : '';
       const txt = named ? `${STRUCT_GLYPH[s.kind]} ${s.name}${pct}` : STRUCT_GLYPH[s.kind];
-      if (lbl.textContent !== txt) lbl.textContent = txt;
-      lbl.classList.toggle('sel', id === this.selectedStructureId);
+      const sel = id === this.selectedStructureId;
+      if (lbl.textContent !== txt || lbl.classList.contains('sel') !== sel) {
+        lbl.textContent = txt;
+        lbl.classList.toggle('sel', sel);
+        // Boyut yalnız yazı değişince ölçülür (her karede ölçmek düzeni yeniden hesaplatır)
+        this.labelSize.set(id, [lbl.offsetWidth, lbl.offsetHeight]);
+      }
+      if (s.kind === 'airbase' || s.kind === 'factory') {
+        const [lw, lh] = this.labelSize.get(id) ?? [0, 0];
+        (s.kind === 'airbase' ? _bases : _facs).push({ lbl, x, y, w: lw, h: lh });
+      }
     }
+    // Fabrika üssün yanında: uzaktan iki etiket üst üste biner, fabrikanınki görünmez (oyuncu bildirimi #51, telefonda). Çakışan
+    // fabrika etiketi üssünkünün altına iner.
+    for (const f of _facs) {
+      for (const b of _bases) {
+        if (Math.abs(f.x - b.x) * 2 < f.w + b.w && Math.abs(f.y - b.y) < (f.h + b.h) / 2) {
+          f.y = b.y + (f.h + b.h) / 2 + 1;
+          f.lbl.style.transform = `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) translate(-50%, -50%)`;
+        }
+      }
+    }
+    _bases.length = 0;
+    _facs.length = 0;
   }
 
   // --- Katmanlar -----------------------------------------------------------------

@@ -595,7 +595,9 @@ export class FlightGroup {
       this.assigned.set(m.id, e.id);
       counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
     };
-    const shooters = alive.filter((m) => m.spec.role === 'fighter' && m.armed && !(p.doctrine === 'cover' && this.wingLeaderOf(m)));
+    // Kapak doktrinindeki kanat adamı liderini kollar; oyuncunun emri onu da hedefe gönderir (eskiden emir yok sayılıyordu)
+    const coverWing = (m: Aircraft) => p.doctrine === 'cover' && !!this.wingLeaderOf(m);
+    const shooters = alive.filter((m) => m.spec.role === 'fighter' && m.armed && (!coverWing(m) || ordered.has(m)));
     // 1. Oyuncunun emri
     for (const [m, e] of ordered) if (shooters.includes(m)) give(m, e);
     // 2. Bağlılık (2026-11-18): yakın dövüşteki avcı hedefini düşürmeden bırakmaz. Eskiden her saniye baştan seçiliyor,
@@ -655,6 +657,10 @@ export class FlightGroup {
       }
       if (best) give(m, best);
     }
+    // Kanat adamını kendiliğinden serbest bırakmak denendi (2026-12-04, oyuncu bildirimi #54: "kanat adamları dövüşte
+    // ayrılmıyor"): kimsenin almadığı düşmana, ya da yalnız bir dosta saldırana gitmesi. İkisi de dal-vur avcılarının
+    // karnesini 8–13 puan düşürdü, aralıktaki eşleşme 11 → 9 (sim:bench 4'e 4, 192 koşu): ikili uçuş onların asıl gücü.
+    // Kapak doktrini kaldı; kanat adamı oyuncunun emriyle ayrılır
   }
 }
 

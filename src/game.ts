@@ -181,7 +181,8 @@ export class Game {
   selectedAircraftId: number | null = null;
   selectedStructureId: number | null = null;
   interaction: Interaction = { mode: 'none' };
-  private lastScale = 1;
+  /** Son seçilen hız (0 dışı): duraklatmadan dönerken kullanılır. */
+  lastScale = 1;
   private acc = 0;
   /** Pencere açıkken seyrek çizim: bu kare çizilecek mi, çizilmeyen karelerin süresi (kamera sonraki çizimde yetişir). */
   private drawTurn = true;

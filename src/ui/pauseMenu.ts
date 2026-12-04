@@ -42,7 +42,9 @@ export class PauseMenu {
   open(): void {
     if (this.game.mode !== 'play' || this.isOpen) return;
     this.isOpen = true;
-    this.resumeScale = this.game.timeScale;
+    // "Devam et" oyunu her zaman yürütür: oyun zaten duraklatılmışken açılan menü eskiden 0'ı saklıyordu, Devam et oyunu
+    // durmuş bırakıyor, Esc menüyü yeniden açıyordu (2026-12-04, oyuncu bildirimi #56: "duraklatınca bir daha devam etmiyor")
+    this.resumeScale = this.game.timeScale || this.game.lastScale;
     this.game.setTimeScale(0);
     this.view = 'main';
     this.msg = '';

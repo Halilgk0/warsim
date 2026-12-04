@@ -223,7 +223,7 @@ export class Brain {
     const ready = world.time >= this.engageAt;
     if (threatened) {
       combatCommand(ac, this, world, dt, cmd);
-    } else if (ready && isFighter && armed && fl && fl.engaged && !this.detached && fl.plan.doctrine === 'cover' && fl.wingLeaderOf(ac)) {
+    } else if (ready && isFighter && armed && fl && fl.engaged && !this.detached && fl.plan.doctrine === 'cover' && fl.wingLeaderOf(ac) && !fl.assigned.has(ac.id)) {
       coverCommand(ac, this, fl.wingLeaderOf(ac)!, world, dt, cmd);
     } else if (ready && isFighter && armed && this.target && !this.detached) {
       combatCommand(ac, this, world, dt, cmd);
@@ -436,10 +436,15 @@ export class Brain {
       terrainFollow(cmd.dir, ac, dx, dz, p.agl);
       cmd.minAlt = p.agl * 0.6;
     } else {
-      let alt = Math.max(base.s.pos.y + 1200, Math.min(p.altitude, 3500));
+      const bomber = ac.spec.role === 'bomber';
+      // Dönüş irtifası en çok 3.500 m. Bombardıman ise bulunduğu irtifada (görev irtifasına dek) kalır, yalnız aşağıdaki süzülmeyle
+      // alçalır: hedefin üstünden hemen 3.500 m'ye inip düşman uçaksavarının içine dalıyordu (2026-12-04, oyuncu bildirimi #54). Şimdiki
+      // irtifayla sınırlı: alçalan kol yeniden tırmanmaz.
+      const top = bomber ? Math.min(p.altitude, Math.max(ac.pos.y, 3500)) : Math.min(p.altitude, 3500);
+      let alt = Math.max(base.s.pos.y + 1200, top);
       // Bombardıman dönüşte erkenden, ~6° ile alçalır: iniş kolu üsse 7 km kala başlar, kol bekleme irtifasına orada varmalı. Kol
       // bekleme yığınının üstüne iner (sıradakiler kendi katlarına alçalır, tırmanmaz)
-      if (ac.spec.role === 'bomber') {
+      if (bomber) {
         const stack = base.holdAltitude(base.landingQueue.length + fl.members.length - 1);
         alt = Math.min(alt, Math.max(base.s.pos.y + 1200, stack + Math.max(0, Math.hypot(dx, dz) - 7000) * 0.1));
       }

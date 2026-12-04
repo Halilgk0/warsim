@@ -140,6 +140,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         yaklaşma noktasının üstündeki her 8 m için 1 sn uzar (`airbase.ts`): yüksekten alçalan lider iznini kaybedip sıranın sonuna
         düşüyor, katına yeniden tırmanıyordu. `tools/sim/bombaci_donus`: yeniden tırmanma (Lancaster, Canberra, B-17 kolları) 8/12/1 → 0;
         yüksekten ve yakından dönen kolun inişi 2–4 dk uzadı (9° denendi, taşma geri geldi). Avcı inişleri aynı.
+        Dönüş irtifası (2026-12-04, oyuncu bildirimi #54): bombardıman görev irtifasında (en çok o anki irtifasında) kalır, yalnız
+        üsse yaklaşırken süzülür; eskiden hedefin üstünde 3.500 m'ye inip düşman uçaksavarına giriyordu. B-17 6 km'den 90 km: 60 km'de
+        3.432 → 5.930 m, 20 km'den sonrası aynı; `bombaci_donus` inişleri aynı (Lancaster yeniden tırmanma 6 → 1).
       Sonuç: zorla pas geçirilen 14 türün neredeyse hepsi iniyor (Lancaster 0/6 → 6/6); tek motorlu He 111 ve B-25, hasarlı Ju 88 0/6 → 6/6.
     - Avcı hedef dağıtımı (2026-11-18, `flightGroup.ts` `assignTargets`), sırayla:
       1. Oyuncunun emri (`brain.order`).
@@ -155,6 +158,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Oyuncu emri: seçili avcının panelinde "Hedef ver" (`game.beginAirOrder`, etkileşim `pickAir`, sonra düşmana dokunuş
       `orderTarget`); "Emri kaldır". Hedef düşünce, kol dönüşe geçince, uçak kopunca ya da mühimmat bitince kalkar. Kayda
       yazılmaz. İşlem düğmeleri bilgi panelinde durum satırının hemen altında (telefonda kaydırmadan erişilir).
+      Kapak doktrinindeki kanat adamı da emre uyar (2026-12-04; eskiden emir yok sayılıyor, lideri korumaya devam ediyordu).
+      Kanat adamını emirsiz serbest bırakmak iki biçimde denendi, ikisi de dal-vur avcılarının karnesini 8–13 puan düşürdü
+      (aralıkta 11 → 9 eşleşme, `sim:bench` 192 koşu); kapak doktrini kaldı.
     - Pilot alışkanlıkları (`habit.ts`, uçak kimliğinden; ortak `Math.random`'a dokunmaz): formasyon istasyonu yavaşça
       salınır (savaş kutusunda az), kanat adamı liderin dönüşüne kendi gecikmesiyle uyar (`brain.follow`, `holdFormation`
       `fwd`), çatışmanın başında kendi tepki süresiyle formasyondan kopar (`engageAt`; dövüşün içindeki hedef
