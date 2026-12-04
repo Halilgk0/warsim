@@ -15,6 +15,46 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'play-test': {
+    title: 'WarSimBox is coming to Google Play: we need testers',
+    summary: 'The game’s Android app is in a closed test on Google Play. Before it can open to everyone, at least 12 people need to test it for 14 days. If you have an Android phone, join in and be among the first to install it.',
+    cover: img('play-test-kapak-en.webp'),
+    files: ['play-test-gorev-en.webp'],
+    captions: ['In the app the game opens full screen, with no address bar.'],
+    sections: [
+      {
+        heading: 'How do I join?',
+        bullets: [
+          '1. With the Google account you use in the Play Store on your phone, join the test group: https://groups.google.com/g/warsimbox-testers',
+          '2. Then tap “Become a tester” on the test page: https://play.google.com/apps/testing/com.warsimbox.app',
+          '3. Install WarSimBox from Google Play with the link on the same page, and open it once.',
+          'After you join the group, it may take a few minutes for the test page to recognise you.',
+        ],
+        links: [
+          { text: 'Join the test group', href: 'https://groups.google.com/g/warsimbox-testers' },
+          { text: 'Become a tester and install the app', href: 'https://play.google.com/apps/testing/com.warsimbox.app' },
+        ],
+      },
+      {
+        heading: 'Why does it matter?',
+        text: [
+          'Google asks new developers to run a closed test with at least 12 people for 14 days before an app can open to everyone. If the test runs without a break, WarSimBox opens to everyone on Google Play.',
+        ],
+        bullets: [
+          'Just keep the app installed for 14 days; playing it now and then is even better.',
+          'If you see a bug or something odd, tell us with the Feedback button in the game.',
+        ],
+      },
+      {
+        heading: 'What’s in the app?',
+        bullets: [
+          'The same game as the website: log in with your account and your saves and scores are the same on both.',
+          'It opens full screen with no address bar, from the icon on your phone’s home screen.',
+          'Nothing changes on iPhone or computers: the game stays playable at warsimbox.com.',
+        ],
+      },
+    ],
+  },
   'kanyon-herkese': {
     title: 'The Canyons are now open to everyone',
     summary: 'The third map is out of early access: anyone can pick the Canyons for a new campaign. Bases are no longer founded at the foot of rock towers, and aircraft fly around the towers and start climbing over ridges in time.',
