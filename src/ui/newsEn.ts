@@ -18,7 +18,7 @@ export const NEWS_EN: Record<string, NewsText> = {
   'play-test': {
     title: 'WarSimBox is coming to Google Play: we need testers',
     summary: 'The game’s Android app is in a closed test on Google Play. Before it can open to everyone, at least 12 people need to test it for 14 days. If you have an Android phone, join in and be among the first to install it.',
-    cover: img('play-test-kapak-en.webp'),
+    cover: 'play-test-kapak-en.webp',
     files: ['play-test-gorev-en.webp'],
     captions: ['In the app the game opens full screen, with no address bar.'],
     sections: [
