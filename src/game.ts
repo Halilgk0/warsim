@@ -651,8 +651,8 @@ export class Game {
           `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your account now has a separate <b>founding supporter badge</b> next to your level badge.`,
         )}</p></div>
         <p>${L(
-          'Yeni düzende seviyeler ayda 3 $, 7 $ ve 10 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
-          'Under the new plan, levels are $3, $7 and $10 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
+          'Yeni düzende seviyeler ayda 3 $, 5 $ ve 6 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
+          'Under the new plan, levels are $3, $5 and $6 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
         )}</p>
         ${f < 3 ? `<p>${L('Daha üst seviyelere aylık abonelikle geçebilirsin.', 'You can move to a higher level with a monthly subscription.')}</p>` : ''}
         <p>${L('Oyunu ilk destekleyenlerden olduğun için teşekkür ederiz!', 'Thank you for being one of the first to support the game!')}</p>`,
