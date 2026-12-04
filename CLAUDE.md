@@ -754,6 +754,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (şifresi `sifre.txt`; ekrana, repoya ve günlüğe yazma). Site, `public/.well-known/assetlinks.json` ile uygulamayı tanır:
   yükleme anahtarının ve Play'in uygulama imzalama anahtarının SHA-256'sı orada olmalı, yoksa uygulama adres çubuğuyla açılır.
   Yeni paket yalnız kabuk ayarı (ad, simge, renk, yön) değişince gerekir; `versionCode` her yüklemede artar.
+  - 2026-12-04: iç testte sürüm 3 (1.0.2). Başlangıç adresi `/?kaynak=play` (`platform.ts` bundan da tanır). `uret.cjs`'te
+    `enableSiteSettingsShortcut: true` kalmalı: androidbrowserhelper 2.7 her açılışta o etkinliği açıp kapatıyor, `false` iken
+    etkinlik pakete girmiyor ve uygulama açılışta çöküyordu (sürüm 2). assetlinks'te Play'in imza anahtarı da var (Play'den kurulan
+    paketten `apksigner verify --print-certs` ile okundu). Telefon USB'yle bağlıysa hata kaydı `android_sdk/platform-tools/adb logcat`.
+    Play uygulamasında satın almaya götüren her şey gizli; erken erişim satırı yalnız 3. seviyeye görünür (`mainMenu.ts`).
 - **Açılış ve harita yükleme:**
   - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-7.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.

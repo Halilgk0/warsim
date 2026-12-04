@@ -3,6 +3,7 @@
       "target": {
         "namespace": "android_app",
         "package_name": "com.warsimbox.app",
-        "sha256_cert_fingerprints": ["93:83:99:51:10:F4:79:A6:A9:2D:B2:16:44:5C:E6:5F:5A:34:30:E6:30:86:D9:E7:D1:06:60:89:C3:B5:54:67"]
+        "sha256_cert_fingerprints": ["93:83:99:51:10:F4:79:A6:A9:2D:B2:16:44:5C:E6:5F:5A:34:30:E6:30:86:D9:E7:D1:06:60:89:C3:B5:54:67",
+          "28:79:45:A4:A3:47:4D:05:C1:21:B5:7C:2B:9A:DD:52:C8:B5:23:EC:15:C2:13:4E:21:71:3B:68:90:82:2B:06"]
       }
     }]

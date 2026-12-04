@@ -25,6 +25,7 @@ import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
 import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, MAIN_URL } from '../edition';
+import { IN_PLAY_APP } from '../platform';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg } from './badges';
@@ -561,8 +562,9 @@ export class MainMenu {
       )}</span><button class="primary mini" data-mm="claim">${L('Şifre belirle', 'Set password')}</button></div>`
       : '';
     // Erken erişim sunucusuna geçiş (ana oyunda, herkese; 2026-12-03 kullanıcı kararı): "Oyuna başla"nın altında. 3. seviyede yeni
-    // sekmede açılır, öbürlerine kısa bilgi ve seviye yükseltme (earlyLocked)
-    const earlyBtn = !EARLY && !OLD_SITE
+    // sekmede açılır, öbürlerine kısa bilgi ve seviye yükseltme (earlyLocked). Google Play uygulamasında yalnız 3. seviyeye (Play
+    // kuralı: uygulama dışı ödemeye yönlendiren tanıtım yok)
+    const earlyBtn = !EARLY && !OLD_SITE && (!IN_PLAY_APP || earlyAccess(accountTier()))
       ? `<button class="mm-erken" data-mm="early" title="${L('Yeni sekmede açılır', 'Opens in a new tab')}"><span><b>${L('Erken erişim sunucusu', 'Early access server')}</b><small>${L('Yapım aşamasındaki özellikler · kayıtlar ayrı', 'Features in development · separate saves')}</small></span><i aria-hidden="true">↗</i></button>`
       : '';
     const body = this.tab === 'saves' && acc
