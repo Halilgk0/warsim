@@ -366,6 +366,72 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'd4y3',
+    summary: t(
+      '“Kuyruklu yıldız”: avcı kadar hızlı, küçük ve temiz hatlı pike bombardıman uçağı.',
+      'The “Comet”: a small, clean dive bomber as fast as a fighter.',
+    ),
+    lead: t(
+      'Yokosuka D4Y Suisei (“kuyruklu yıldız”), Japon donanmasının D3A’nın yerine geçen gemi pike bombardıman uçağıydı; Müttefikler ona “Judy” kod adını verdi. Bombasını gövdesinin içinde taşıyan küçük ve çok temiz bir uçaktı; savaşın en hızlı pike bombardıman uçaklarından biri oldu. Ama zırhı ve depo koruması yoktu, hizmete girdiğinde de Japon uçak gemilerinin çoğu artık kaybedilmişti.',
+      'The Yokosuka D4Y Suisei (“comet”) was the Japanese Navy’s carrier dive bomber that replaced the D3A; the Allies gave it the code name “Judy”. It was a small and very clean aircraft that carried its bomb inside the fuselage, and it became one of the fastest dive bombers of the war. But it had no armour and no tank protection, and by the time it entered service most of Japan’s carriers had already been lost.',
+    ),
+    facts: [
+      { k: K.first, v: t('Aralık 1940 (prototip)', 'December 1940 (prototype)') },
+      { k: K.service, v: t('1942 (keşif uçağı olarak); D4Y3 1944', '1942 (as a reconnaissance aircraft); the D4Y3 in 1944') },
+      { k: K.designer, v: t('Masao Yamana (Yokosuka Donanma Hava Teknik Cephaneliği)', 'Masao Yamana (Yokosuka Naval Air Technical Arsenal)') },
+      { k: K.maker, v: t('Aichi; ayrıca Hiro Donanma Cephaneliği', 'Aichi; also the Hiro Naval Arsenal') },
+      { k: K.built, v: t('Yaklaşık 2.000 (bütün sürümler)', 'About 2,000 (all variants)') },
+      { k: K.engine, v: t('Mitsubishi Kinsei 62, 14 silindirli çift sıralı yıldız, 1.560 bg', 'Mitsubishi Kinsei 62, 14-cylinder twin-row radial, 1,560 hp') },
+      { k: K.speed, v: t('Yaklaşık 575 km/sa, 6.050 m’de', 'About 575 km/h at 6,050 m') },
+      { k: K.guns, v: t('Motor kaputunda 2 × 7,7 mm Tip 97, arkada 1 × 13 mm Tip 2; gövde içinde 500 kg bomba', '2 × 7.7 mm Type 97 above the engine, 1 × 13 mm Type 2 in the rear cockpit; a 500 kg bomb inside the fuselage') },
+      { k: K.crew, v: t('2 (pilot ve arka nişancı)', '2 (pilot and rear gunner)') },
+      { k: K.size, v: t('11,50 m / 10,22 m', '11.50 m / 10.22 m') },
+    ],
+    sections: [
+      {
+        h: t('Küçük ve hızlı', 'Small and fast'),
+        p: [
+          t(
+            'Donanma 1938’de D3A’nın yerine, avcılar kadar hızlı bir gemi pike bombardıman uçağı istedi. Yokosuka’daki ekip uçağı olabildiğince küçük tuttu: kanat o kadar kısaydı ki uçak gemisi asansörlerine katlanmadan sığıyordu. Bomba gövdenin içindeki bölmeye alındı, iniş takımı toplanır yapıldı. İlk sürümlerin motoru, Alman DB 601’in lisansla üretilen sıra motoru Aichi Atsuta’ydı.',
+            'In 1938 the Navy asked for a carrier dive bomber as fast as the fighters to replace the D3A. The team at Yokosuka kept the aircraft as small as possible: the wing was so short that it fitted the carriers’ lifts without folding. The bomb went into a bay inside the fuselage and the undercarriage retracted. The first versions were powered by the Aichi Atsuta, a licence-built version of the German DB 601 inline engine.',
+          ),
+          t(
+            'Prototip Aralık 1940’ta uçtu. Dalış denemelerinde kanat titreşimi görülünce uçak önce keşif uçağı olarak hizmete alındı; hızı sayesinde bu işte çok başarılı oldu. Kanadı güçlendirilen pike bombardıman sürümü 1943’te kabul edildi.',
+            'The prototype flew in December 1940. When wing flutter appeared in diving trials, the aircraft was first put into service as a reconnaissance aircraft; its speed made it very successful in that role. The dive-bomber version, with a strengthened wing, was accepted in 1943.',
+          ),
+        ],
+      },
+      {
+        h: t('Yıldız motorlu D4Y3', 'The radial-engined D4Y3'),
+        p: [
+          t(
+            'Atsuta motoru cephede güvenilmez ve bakımı zor çıktı. 1944’te gelen D4Y3’te onun yerini Mitsubishi’nin Kinsei 62 yıldız motoru aldı: ince gövdenin önüne geniş bir kaporta oturtuldu, hız neredeyse aynı kaldı, güvenilirlik arttı.',
+            'The Atsuta engine proved unreliable at the front and hard to maintain. In the D4Y3, which arrived in 1944, it was replaced by Mitsubishi’s Kinsei 62 radial: a wide cowling was fitted to the front of the slim fuselage, speed stayed almost the same and reliability improved.',
+          ),
+          t(
+            'Suisei, Haziran 1944’teki Filipin Denizi Muharebesi’nde büyük sayılarla savaşa girdi ve ağır kayıp verdi. 24 Ekim 1944’te Leyte Körfezi açıklarında tek bir D4Y, bombasıyla hafif uçak gemisi USS Princeton’ı batırdı.',
+            'The Suisei went into battle in large numbers at the Battle of the Philippine Sea in June 1944 and suffered heavy losses. On 24 October 1944, off Leyte Gulf, a single D4Y sank the light carrier USS Princeton with its bomb.',
+          ),
+        ],
+      },
+      {
+        h: t('Son görevler', 'The last missions'),
+        p: [
+          t(
+            'Uçak gemileri kaybedildikçe Suisei kara üslerinden uçtu. Bir sürümü gece avcısına çevrildi; tek kişilik D4Y4 ise kamikaze saldırıları için yapıldı. 15 Ağustos 1945’te, teslim bildirisinden sonra Koramiral Matome Ugaki son kamikaze uçuşuna bir D4Y ile çıktı.',
+            'As the carriers were lost the Suisei flew from land bases. One version was converted into a night fighter, and the single-seat D4Y4 was built for kamikaze attacks. On 15 August 1945, after the surrender broadcast, Vice Admiral Matome Ugaki took off on the last kamikaze flight in a D4Y.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda pike bombardıman uçağıdır: hava frenleriyle yaklaşık 65 derece dalar ve bombasını yaklaşık 650 m’de bırakır. Gövde içindeki bölmede 500 kg’lık bir bomba, kanat altında iki 60 kg’lık bomba taşır. Pike bombardıman uçakları arasında çok hızlıdır ve iyi tırmanır. Kendini iki 7,7 mm makineli ve arka nişancının 13 mm tüfeğiyle savunur. Zırhı ve depo koruması yoktur: birkaç isabet yeter.',
+        'In the game it is a dive bomber: with its dive brakes open it dives at about 65 degrees and releases at about 650 m. It carries a 500 kg bomb in the bay inside the fuselage and two 60 kg bombs under the wings. Among dive bombers it is very fast and climbs well. It defends itself with two 7.7 mm machine guns and the rear gunner’s 13 mm gun. It has no armour and no tank protection, so a few hits are enough.',
+      ),
+    ],
+  },
+  {
     id: 'ki84',
     summary: t(
       'Japon ordusunun savaştaki en iyi avcısı: hızlı, çevik ve iyi silahlı; onu yarı yolda bırakan motoru ve işçiliğiydi.',

@@ -100,7 +100,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       bombaları `stores.ts`'te `jp` ailesi: `jp60`, `jp250`, `jp800`; A6M2 ile aynı basamakta, ikisi de Japon yolunun başı),
       Mitsubishi G4M2 “Betty” (`g4m2`, model `g4m`; çizim G4M2'dir: sırtta 20 mm'lik taret, dört palalı pervane; kokpit serası
       `jetCanopy` geniş satırlarla, gövde üstü kokpitte alçak ve koyu; motor gücü belgelenen tırmanışa göre kısıldı; 800 kg'lık bomba
-      gövde altı askıda, ağır bomba araştırmasıyla). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      gövde altı askıda, ağır bomba araştırmasıyla), Yokosuka D4Y3 Suisei (`d4y3`, model `d4y`; çizim aynı gövdeli D4Y4'tür, RATO roketleri ve
+      dış bombası alınmadı; ikinci mürettebat `canopySink.push(... crew: true)` ile kapaktan sonra; bomba `jp500` bölmede). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

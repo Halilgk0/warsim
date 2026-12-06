@@ -375,6 +375,7 @@ const GT: Record<string, GunType> = {
   mg792: { name: '7,92 mm MG 17', caliber: 'small', rpm: 1100, dmg: 0.62, mv: 755, disp: 0.019, range: 600 },
   t97: { name: L('7,7 mm Tip 97', '7.7 mm Type 97'), caliber: 'small', rpm: 900, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
   t99: { name: L('20 mm Tip 99', '20 mm Type 99'), caliber: 'cannon', rpm: 500, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
+  t2: { name: L('13 mm Tip 2', '13 mm Type 2'), caliber: 'heavy', rpm: 900, dmg: 1.2, mv: 750, disp: 0.02, range: 600 },
   t92: { name: L('7,7 mm Tip 92', '7.7 mm Type 92'), caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
   mg15: { name: '7,92 mm MG 15', caliber: 'small', rpm: 1000, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg81: { name: '7,92 mm MG 81', caliber: 'small', rpm: 1500, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
@@ -870,6 +871,21 @@ const DEFS: AircraftDef[] = [
     ],
     dive: { diveAngle: 75, releaseAlt: 650 },
     buildTime: 140, cruiseAlt: 4000, vmaxKmh: 410, vmaxAlt: 4100,
+  },
+  {
+    // D4Y3 Model 33 (Suisei): Kinsei 62 kalkışta 1.560 bg, 5.800 m'de 1.190 bg; kanat alanı 23,6 m², boş 2.501 kg, yüklü ~3.750 kg;
+    // 6.050 m'de 575 km/sa, 3.000 m'ye 4 dk 35 sn, tavan 10.500 m. Bomba gövde içindeki bölmede (500 kg). Zırh ve depo koruması yok.
+    id: 'd4y3', name: 'Yokosuka D4Y3 Suisei', abbr: 'D4Y3', origin: 'Japonya', year: 1944,
+    generation: 'P2', role: 'diveBomber', model: 'd4y',
+    description: 'Avcı kadar hızlı gemi pike bombardıman uçağı. 500 kg’lık bombasını gövde içinde taşır, toplanır takımı ve küçük kanadıyla çok temizdir; zırhı ve depo koruması yoktur.',
+    hp: 160, armor: 0.05, crew: 2, engine: radial('Mitsubishi Kinsei 62', 887, 5800, { propEff: 0.72, sl: 1.12 }),
+    massEmpty: 2800, fuelKg: 700, wingArea: 23.6, span: 11.5, clMax: 1.45, oswald: 0.8, mcrit: 0.66, vneKmh: 740, nMax: 7,
+    roll: [75, 320, 320], tactic: 'turn', tailDragger: true, diveBrakes: true, gOnset: 4.5,
+    guns: [gun('t97', 2, 400, 'cowl')],
+    turrets: [turret('Arka nişancı', [0, 0.7, -3.0], 180, 60, [-10, 55], gun('t2', 1, 300))],
+    loadouts: [bombs('b500', '1 × 500 kg', BOMBS.b500, 1, 0), bombs('mix', '1 × 500 kg + 2 × 60 kg', BOMBS.b500, 1, 0.03)],
+    dive: { diveAngle: 65, releaseAlt: 650 },
+    buildTime: 140, cruiseAlt: 5000, vmaxKmh: 575, vmaxAlt: 6050,
   },
   {
     id: 'sb2c', name: 'Curtiss SB2C-4 Helldiver', abbr: 'SB2C-4', origin: 'ABD', year: 1944,
@@ -1507,7 +1523,7 @@ const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
-  typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
+  typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, g4m2: 19.97, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,

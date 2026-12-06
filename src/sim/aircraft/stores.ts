@@ -44,6 +44,7 @@ export const storeName = terms([
   ['Avcı-bombardıman', 'Fighter-bomber'],
   ['top gondolu', 'gun pod'],
   ['burun topu', 'hub cannon'],
+  ['Tip 2 ', 'Type 2 '],
   ['Tip 97 ', 'Type 97 '],
   ['Tip 99 ', 'Type 99 '],
   [' bombası', ' bomb'],
@@ -166,6 +167,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // Japon donanma bombaları
   bomb('jp60', 'Tip 97 No. 6 bombası (60 kg)', 'No. 6', BOMBS.b60, JP),
   bomb('jp250', 'Tip 99 No. 25 bombası (250 kg)', 'No. 25', BOMBS.b250, JP),
+  bomb('jp500', 'Tip 2 No. 50 bombası (500 kg)', 'No. 50', BOMBS.b500, JP),
   bomb('jp800', 'Tip 99 No. 80 bombası (800 kg)', 'No. 80', BOMBS.b800, JP, ['w_heavybomb']),
   // Roketler
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
@@ -485,6 +487,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'mix', name: '1 × SC 500 + 2 × SC 250', place: [P('c', 'sc500'), P('w', 'sc250')] },
       { id: 'b250', name: '3 × SC 250', place: [P('c', 'sc250'), P('w', 'sc250')] },
       { id: 'b1000', name: '1 × SC 1000', place: [P('c', 'sc1000')] },
+    ],
+  },
+  d4y3: {
+    maxLoad: 620, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 1, 500, ['bomb']), W(60, ['bomb'], 1, { at: 0.5 })],
+    presets: [
+      { id: 'b500', name: '1 × No. 50', place: [P('b', 'jp500')] },
+      { id: 'mix', name: '1 × No. 50 + 2 × No. 6', place: [P('b', 'jp500'), P('w', 'jp60')] },
+      { id: 'b250', name: '1 × No. 25', place: [P('b', 'jp250')] },
     ],
   },
   sb2c: {
