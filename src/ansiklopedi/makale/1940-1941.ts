@@ -123,6 +123,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'yak1',
+    summary: t(
+      'Yakovlev’in ilk avcısı: ahşap kanatlı, hafif ve çevik; savaşın ilk yıllarında Sovyet avcı birliklerinin en iyisi.',
+      'Yakovlev’s first fighter: light and nimble with a wooden wing, the best of the Soviet fighter units in the early war years.',
+    ),
+    lead: t(
+      'Yakovlev Yak-1, Aleksandr Yakovlev’in tasarım bürosunun ilk avcı uçağıydı ve savaş boyunca on binlerce uçağa ulaşan Yak ailesinin başlangıcı oldu. Kıt alüminyum yerine ahşap ve çelik boru kullanılarak yapılmıştı; ucuz, hafif ve kolay üretiliyordu. 1941 yazında birliklere yeni yeni ulaşırken savaşa girdi ve Stalingrad’dan Kursk’a kadar Sovyet cephesinin her yerinde uçtu.',
+      'The Yakovlev Yak-1 was the first fighter from Aleksandr Yakovlev’s design bureau and the start of the Yak family, which grew to tens of thousands of aircraft during the war. It was built from wood and steel tube instead of scarce aluminium, so it was cheap, light and easy to produce. It went to war in the summer of 1941 while it was still reaching the units, and flew everywhere on the Soviet front from Stalingrad to Kursk.',
+    ),
+    facts: [
+      { k: K.first, v: t('13 Ocak 1940 (I-26 prototipi)', '13 January 1940 (I-26 prototype)') },
+      { k: K.service, v: t('1941', '1941') },
+      { k: K.maker, v: t('Yakovlev tasarım bürosu', 'Yakovlev design bureau') },
+      { k: K.built, v: t('Yaklaşık 8.700 (Yak-1B dahil)', 'About 8,700 (including the Yak-1B)') },
+      { k: K.engine, v: t('Klimov M-105PF, 12 silindirli V sıra motor, kalkışta yaklaşık 1.180 bg', 'Klimov M-105PF, 12-cylinder V inline, about 1,180 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 580 km/sa, 5.000 m civarında', 'About 580 km/h at around 5,000 m') },
+      { k: K.guns, v: t('Pervane göbeğinden ateş eden 1 × 20 mm ShVAK top, burunda 2 × 7,62 mm ShKAS makineli', '1 × 20 mm ShVAK cannon firing through the propeller hub, 2 × 7.62 mm ShKAS machine guns in the nose') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10,0 m / 8,48 m', '10.0 m / 8.48 m') },
+    ],
+    sections: [
+      {
+        h: t('Spor uçaklarından avcıya', 'From sports aircraft to fighter'),
+        p: [
+          t(
+            'Yakovlev’in bürosu o güne dek hafif spor ve eğitim uçakları yapmıştı. 1939’da Sovyet hükümeti birkaç büroya aynı anda yeni bir avcı ısmarladı; Yakovlev’in I-26 tasarımı Klimov M-105 sıra motorunun çevresine kuruldu. Prototip 13 Ocak 1940’ta uçtu; Nisan’da ilk prototip düştü ve deneme pilotu Yuliyan Piontkovski öldü.',
+            'Until then Yakovlev’s bureau had built light sports and training aircraft. In 1939 the Soviet government ordered a new fighter from several bureaus at once; Yakovlev’s I-26 design was built around the Klimov M-105 inline engine. The prototype flew on 13 January 1940; in April the first prototype crashed, killing test pilot Yulian Piontkovsky.',
+          ),
+          t(
+            'Uçak Yak-1 adıyla üretime girdi. Kanadı tümüyle ahşaptı, gövde iskeleti kaynaklı çelik borudandı; arka gövde kumaşla kaplıydı. Pervane göbeğinden ateş eden 20 mm top, motorun silindir sıraları arasından geçiyordu. İlk seri uçakların işçiliği zayıftı, ama tasarım sağlamdı ve sürekli iyileştirildi.',
+            'The aircraft went into production as the Yak-1. Its wing was all wood and the fuselage frame was welded steel tube, with fabric covering the rear fuselage. The 20 mm cannon firing through the propeller hub passed between the engine’s cylinder banks. Workmanship on the first production aircraft was poor, but the design was sound and kept improving.',
+          ),
+        ],
+      },
+      {
+        h: t('Cephede', 'At the front'),
+        p: [
+          t(
+            'Haziran 1941’de Almanya saldırdığında birliklerde yalnız birkaç yüz Yak-1 vardı. Fabrikalar doğuya taşınırken bile üretim sürdü. Bf 109 F’ye karşı biraz yavaştı ve daha az tırmanıyordu, ama dönüşte ondan iyiydi; alçak ve orta irtifada, deneyimli bir pilotun elinde tehlikeli bir rakipti.',
+            'When Germany attacked in June 1941, only a few hundred Yak-1s were with the units. Production went on even as the factories were moved east. Against the Bf 109 F it was a little slower and climbed less well, but it turned better; at low and medium altitude, in the hands of an experienced pilot, it was a dangerous opponent.',
+          ),
+          t(
+            'Kadın pilotlardan kurulu 586. Avcı Alayı Yak-1 uçtu; Stalingrad üzerinde ün kazanan Lidiya Litvyak da bu alaydan çıktı. Fransız Normandie-Niemen birliği de 1943’te Sovyet cephesine Yak-1 ile başladı. Arkadan görüşü kısıtlayan gövde sırtı, Yak-1B sürümünde damla biçimli kapakla açıldı.',
+            'The 586th Fighter Regiment, made up of women pilots, flew the Yak-1; Lydia Litvyak, who became famous over Stalingrad, came from this regiment. The French Normandie-Niemen unit also began on the Soviet front with the Yak-1 in 1943. The fuselage spine that limited the view to the rear was cut down for a teardrop canopy on the Yak-1B.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda dönüş avcısıdır: hafiftir ve iyi döner, ama Bf 109 F’den biraz yavaştır ve daha az tırmanır. Göbekten ateş eden 20 mm top ve burunda iki 7,62 mm ShKAS taşır. Zırhı azdır ve arka gövdesi yüzünden geriyi iyi göremez. Kanat altına iki FAB-100 bombası ya da altı RS-82 roketi takılabilir.',
+        'In the game it is a turn fighter: it is light and turns well, but it is a little slower than the Bf 109 F and climbs less well. It carries a 20 mm cannon firing through the hub and two 7.62 mm ShKAS in the nose. It has little armour and its rear fuselage limits the view behind. Two FAB-100 bombs or six RS-82 rockets can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'b5n2',
     summary: t(
       'Donanmanın gemi taarruz uçağı: Pearl Harbor’da ve büyük uçak gemisi muharebelerinde torpido ve bomba taşıdı.',

@@ -1162,6 +1162,19 @@ const DEFS: AircraftDef[] = [
     buildTime: 240, cruiseAlt: 4000, vmaxKmh: 540, vmaxAlt: 5000,
   },
   {
+    // Yak-1 (M-105PF'li, 1942): boş 2.394 kg, yüklü ~2.850 kg; kanat alanı 17,15 m²; ~5.000 m'de yaklaşık 580 km/sa; tavan 10.000 m.
+    // Ahşap kanat, kumaş kaplı çelik boru arka gövde; arka cam yüzünden geri görüş kısıtlı. Göbekten ShVAK, burunda iki ShKAS.
+    id: 'yak1', name: 'Yakovlev Yak-1', abbr: 'Yak-1', origin: 'Sovyetler Birliği', year: 1941,
+    generation: 'P1', role: 'fighter', model: 'yak1',
+    description: 'Sovyet hava kuvvetlerinin savaşın ilk yıllarındaki en iyi avcısı: hafif, iyi döner, sağlamdır. Göbekten ateş eden 20 mm top ve burunda iki hızlı ShKAS taşır; hız ve tırmanışta Bf 109’un gerisindedir.',
+    hp: 115, armor: 0.1, crew: 1, engine: inline('Klimov M-105PF', 790, 4600, { propEff: 0.78, sl: 1.12 }),
+    massEmpty: 2560, fuelKg: 290, wingArea: 17.15, span: 10.0, clMax: 1.48, oswald: 0.85, mcrit: 0.72, vneKmh: 650, nMax: 8,
+    roll: [100, 330, 330], tactic: 'turn', tailDragger: true, rearView: 0.5,
+    guns: [gun('shvak', 1, 120, 'hub'), gun('mg762', 2, 375, 'cowl')],
+    loadouts: [STD],
+    buildTime: 115, cruiseAlt: 3500, vmaxKmh: 580, vmaxAlt: 4950,
+  },
+  {
     id: 'yak3', name: 'Yakovlev Yak-3', abbr: 'Yak-3', origin: 'Sovyetler Birliği', year: 1944,
     generation: 'P2', role: 'fighter', model: 'yak3',
     description: 'Savaşın en hafif ve en çevik avcılarından: alçak ve orta irtifada Bf 109 G ile Fw 190’ı geride bırakır. Tek 20 mm top ve iki 12,7 mm; menzili kısa.',
@@ -1554,7 +1567,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1570,7 +1583,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.36], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

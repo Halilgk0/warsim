@@ -329,6 +329,13 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   // ---------------------------------------------------------- çeşitlilik (yeni uçaklar)
+  yak1: {
+    maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.4 }), R(3, { at: 0.6 })],
+    presets: [
+      { id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] },
+      { id: 'rk', name: '6 × RS-82 roket', place: [P('r', 'rs82', 3)] },
+    ],
+  },
   i16: {
     maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.42 }), R(3, { at: 0.62 })],
     presets: [

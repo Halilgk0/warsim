@@ -69,6 +69,7 @@ STYLES = {
     'il2m3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
     'pe2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=2.0, feather=0.14, walk_both=True),
     'il10': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.3, cell=1.8, feather=0.14),
+    'yak1': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.4, wood_aft=-1.85, wood_wing=True, cell=1.6, feather=0.14, fabric=('ail', 'elev', 'rud')),
     'yak3': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.4, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
     'la7': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=1.1, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
     # ABD ordusu: zeytin yeşili üst, nötr gri alt, püskürtme ayrım
