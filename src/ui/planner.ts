@@ -228,6 +228,49 @@ export class Planner {
     this.render();
   }
 
+  /** Oyuncunun kalkış yapılabilecek üsleri (planlayıcı başlığındaki seçim; oyuncu bildirimi #48). */
+  private ownBases(): Airbase[] {
+    return this.game.world.airbasesOf(this.game.playerTeam).filter((b) => b.usable || b === this.st?.base);
+  }
+
+  /**
+   * Kalkış üssünü değiştir (oyuncu bildirimi #48, 2026-12-06: hedefe saldırırken planlayıcı hep en yakın üsten açılıyordu).
+   * Görev ve hedef kalır; uçaklar ve eskort o üsse ait olduğu için boşalır; yaklaşma kırılması eski üsse göre çizildiği için
+   * düz yola döner. Transferde varış üssü yeni kalkış üssüyse seçim kalkar.
+   */
+  private switchBase(id: number): void {
+    const st = this.st;
+    const base = this.game.world.airbaseById(id);
+    if (!st || !base || base === st.base) return;
+    st.base = base;
+    st.force = [];
+    st.escort = [];
+    st.bendEdit = false;
+    st.plan.waypoints = [];
+    if (st.plan.targetBaseId === base.s.id) st.plan.targetBaseId = null;
+    // Saldırı görevinde bu üste o görevin uçağı yoksa görev, planlayıcı hedefle açılırken olduğu gibi üssün uçaklarına göre seçilir
+    let type = st.type;
+    if ((type === 'levelBomb' || type === 'diveBomb' || type === 'attack') && !this.eligible(type).length) {
+      const has = (role: AircraftSpec['role']) => base.inventory.some((a) => a.status === 'ready' && SPECS[a.specId].role === role);
+      type = has('bomber') ? 'levelBomb' : has('diveBomber') ? 'diveBomb' : 'attack';
+    }
+    this.setType(type);
+  }
+
+  /** Başlıktaki üs: birden çok üs varsa seçim (hazır uçak ve varsa hedefe uzaklıkla), yoksa yalnız adı. */
+  private baseHtml(): string {
+    const st = this.st!;
+    const bases = this.ownBases();
+    if (bases.length < 2) return esc(st.base.s.name);
+    const tp = st.type === 'ferry' ? null : this.targetPos();
+    const opts = bases.map((b) => {
+      const ready = b.inventory.filter((a) => a.status === 'ready').length;
+      const km = tp ? ` · ${Math.round(Math.hypot(b.s.pos.x - tp.x, b.s.pos.z - tp.z) / 1000)} km` : '';
+      return `<option value="${b.s.id}"${b === st.base ? ' selected' : ''}>${esc(b.s.name)} · ${L(`${ready} hazır`, `${ready} ready`)}${km}</option>`;
+    }).join('');
+    return `<select class="pl-base" data-act="base" title="${L('Kalkış üssü', 'Departure base')}" aria-label="${L('Kalkış üssü', 'Departure base')}">${opts}</select>`;
+  }
+
   close(): void {
     this.isOpen = false;
     this.el.classList.add('hidden');
@@ -1931,7 +1974,9 @@ export class Planner {
     const crew = this.game.world.crewFree(st.base.s.team);
     this.el.innerHTML = `
       <div class="panel-head pl-head">
-        <div><div class="info-title">${L('Görev planı', 'Mission plan')}</div><div class="muted small">${esc(st.base.s.name)} · ${L(`${ready} hazır uçak`, `${ready} aircraft ready`)}${Number.isFinite(crew) ? L(` · ${crew} kişi boşta`, ` · ${crew} crew free`) : ''}</div></div>
+        <div><div class="info-title">${L('Görev planı', 'Mission plan')}</div><div class="muted small pl-sub">${this.ownBases().length > 1
+          ? `${this.baseHtml()}${Number.isFinite(crew) ? `<span>${L(`${crew} kişi boşta`, `${crew} crew free`)}</span>` : ''}`
+          : `${esc(st.base.s.name)} · ${L(`${ready} hazır uçak`, `${ready} aircraft ready`)}${Number.isFinite(crew) ? L(` · ${crew} kişi boşta`, ` · ${crew} crew free`) : ''}`}</div></div>
         <div class="pl-head-b"><button class="pl-histb" data-act="hist" title="${L('Önceki görevlerden birini yeniden planla', 'Plan one of your earlier missions again')}">⟲ ${L('Geçmiş', 'History')}</button>
         <button class="icon" data-act="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
       </div>
@@ -2294,6 +2339,13 @@ export class Planner {
       }
       case 'tflight': p.targetFlightId = val ? Number(val) : null; break;
       case 'tbase': p.targetBaseId = val ? Number(val) : null; break;
+      case 'base':
+        // Kalkış üssü (#48): seçim bitince (change) bir kez
+        if (!live) {
+          this.switchBase(Number(val));
+          this.render();
+        }
+        return;
       default: return;
     }
     if (live && el instanceof HTMLInputElement && el.type === 'range') {
