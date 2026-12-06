@@ -2205,6 +2205,9 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .panel.slate .pl-head { justify-content: space-between; align-items: flex-start; }
 .panel.slate .pl-head .info-title { font-size: calc(16px * var(--ui)); }
 .panel.slate .pl-head .muted { margin: 0; }
+/* Kalkış üssü seçimi (oyuncu bildirimi #48) */
+.panel.slate .pl-head .pl-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(4px * var(--ui)); }
+.panel.slate .pl-base { max-width: 100%; min-height: max(32px, calc(30px * var(--ui))); margin: calc(3px * var(--ui)) 0; font-size: calc(12px * var(--ui)); font-weight: 700; }
 .panel.slate .pl-head button.icon { width: max(32px, calc(30px * var(--ui))); height: max(32px, calc(30px * var(--ui))); }
 .panel.slate .psec { border-top-color: var(--line); padding-bottom: calc(10px * var(--ui)); }
 .panel.slate .psec h3 { color: #c9d2ce; font-size: calc(12.5px * var(--ui)); margin: calc(8px * var(--ui)) 0 calc(6px * var(--ui)); }
@@ -2307,6 +2310,14 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .panel.slate .mrow.sel { background: var(--accent-soft); }
 .side-toggle { background: rgba(34, 38, 40, 0.88); color: #cfd6d2; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .side-toggle:hover { background: rgba(48, 54, 56, 0.9); color: #fff; }
+/* Dokunma hedefleri (oyuncu bildirimi #50, 2026-12-06): yan panellerin düğmeleri telefonda en az 32 px. Eskiden işlem düğmeleri
+   (Takip et, Kolu geri çağır) 27 px, görev satırındaki Takip / Geri çağır ~20 px, panel kulpu 18 px genişliğinde, bölüm başlıkları 15 px'ti. */
+.panel.slate .btn-row button, .panel.slate button:is(.wide, .opt), .panel.slate .mr-act button.mini {
+  min-height: max(32px, calc(30px * var(--ui))); padding-top: 0; padding-bottom: 0;
+}
+.panel.slate .mr-act button.mini { padding-left: calc(12px * var(--ui)); padding-right: calc(12px * var(--ui)); }
+.side-toggle { width: max(32px, calc(22px * var(--ui))); }
+.rsec-h { min-height: max(30px, calc(28px * var(--ui))); margin: 0 !important; }
 .panel.slate .note { background: rgba(224, 180, 106, 0.14); color: #ecc98a; }
 .panel.slate .rich.r0 { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
 .panel.slate .rich.r1 { background: rgba(224, 180, 106, 0.2); color: #ecc98a; }
