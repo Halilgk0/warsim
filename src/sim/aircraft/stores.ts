@@ -124,6 +124,7 @@ export const BOMBS: Record<string, BombDef> = {
   b250: { name: '250 kg', mass: 250, blastRadius: 40, damage: 95 },
   lb1000: { name: '1000 lb (454 kg)', mass: 454, blastRadius: 52, damage: 150 },
   b500: { name: '500 kg', mass: 500, blastRadius: 55, damage: 160 },
+  b800: { name: '800 kg', mass: 800, blastRadius: 68, damage: 240 },
   b1000: { name: '1000 kg', mass: 1000, blastRadius: 75, damage: 290 },
 };
 
@@ -165,6 +166,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // Japon donanma bombaları
   bomb('jp60', 'Tip 97 No. 6 bombası (60 kg)', 'No. 6', BOMBS.b60, JP),
   bomb('jp250', 'Tip 99 No. 25 bombası (250 kg)', 'No. 25', BOMBS.b250, JP),
+  bomb('jp800', 'Tip 99 No. 80 bombası (800 kg)', 'No. 80', BOMBS.b800, JP, ['w_heavybomb']),
   // Roketler
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
@@ -527,6 +529,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'lb500x6', name: '6 × 500 lb', place: [P('b', 'lb500', 2)] },
       { id: 'lb1000x3', name: '3 × 1000 lb', place: [P('b', 'lb1000')] },
       { id: 'rk', name: '6 × 500 lb + 8 × HVAR', place: [P('b', 'lb500', 2), P('r', 'hvar', 4)] },
+    ],
+  },
+  g4m2: {
+    maxLoad: 1000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 6, 250, ['bomb']), hp('c', 'Gövde altı', 'center', 1, 1, 800, ['bomb'])],
+    presets: [
+      { id: 'jp250x4', name: '4 × No. 25', place: [P('b', 'jp250', 2)] },
+      { id: 'jp60x12', name: '12 × No. 6', place: [P('b', 'jp60', 6)] },
+      { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
     ],
   },
   b17g: {

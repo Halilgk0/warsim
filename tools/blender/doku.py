@@ -71,6 +71,7 @@ STYLES = {
     'la7': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=1.1, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
     # ABD ordusu: zeytin yeşili üst, nötr gri alt, püskürtme ayrım
     'p40': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.25, soft_demarc=True, cowl=0.25, fabric=('elev', 'rud')),
+    'g4m': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.35, ndemarc=-0.4, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     'b25': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),
     # ABD çıplak metal: zeytin yeşili parlama önleyici (P-47 burnun üstü, A-26 ve B-17 kokpit önü, P-38 gövde burnu)
     'p47': dict(scheme='metal', demarc=-2, cowl=0.9, spec=0.55, antiglare=(-0.53, 2.4)),

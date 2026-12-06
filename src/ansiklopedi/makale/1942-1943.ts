@@ -169,6 +169,76 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'g4m2',
+    summary: t(
+      'Donanmanın uzun menzilli bombardıman uçağı: Prince of Wales’i batırdı, ama korumasız depoları yüzünden kolay yandı.',
+      'The Navy’s long-range bomber: it sank the Prince of Wales, but its unprotected tanks made it burn easily.',
+    ),
+    lead: t(
+      'Mitsubishi G4M (Donanma Tip 1 Kara Taarruz Uçağı), Japon donanmasının savaş boyunca kullandığı kara üslü ana bombardıman ve torpido uçağıydı; Müttefikler ona “Betty” kod adını verdi. Çift motorlu bir uçak için olağanüstü bir menzili vardı. Bu menzil, kanatlardaki büyük ve korumasız yakıt depolarıyla sağlanmıştı; uçak birkaç isabetle tutuşabiliyordu.',
+      'The Mitsubishi G4M (Navy Type 1 Attack Bomber) was the Japanese Navy’s main land-based bomber and torpedo aircraft throughout the war; the Allies gave it the code name “Betty”. For a twin-engined aircraft it had an extraordinary range. That range came from large, unprotected fuel tanks in the wings, and a few hits could set the aircraft on fire.',
+    ),
+    facts: [
+      { k: K.first, v: t('23 Ekim 1939 (prototip); G4M2 1942 sonu', '23 October 1939 (prototype); the G4M2 in late 1942') },
+      { k: K.service, v: t('1941; G4M2 1943', '1941; the G4M2 in 1943') },
+      { k: K.designer, v: t('Kiro Honjo', 'Kiro Honjo') },
+      { k: K.maker, v: t('Mitsubishi', 'Mitsubishi') },
+      { k: K.built, v: t('Yaklaşık 2.400 (bütün sürümler)', 'About 2,400 (all variants)') },
+      { k: K.engine, v: t('2 × Mitsubishi Kasei 21, 14 silindirli çift sıralı yıldız, 1.800 bg', '2 × Mitsubishi Kasei 21, 14-cylinder twin-row radial, 1,800 hp') },
+      { k: K.speed, v: t('Yaklaşık 437 km/sa, 4.600 m’de', 'About 437 km/h at 4,600 m') },
+      { k: K.guns, v: t('Sırt taretinde ve kuyrukta 20 mm Tip 99 top, burunda ve yanlarda 7,7 mm Tip 92; 1.000 kg’a kadar bomba ya da bir 800 kg’lık torpido', '20 mm Type 99 cannon in the dorsal turret and the tail, 7.7 mm Type 92 guns in the nose and at the sides; up to 1,000 kg of bombs or one 800 kg torpedo') },
+      { k: K.crew, v: t('7', '7') },
+      { k: K.size, v: t('24,89 m / 19,97 m', '24.89 m / 19.97 m') },
+    ],
+    sections: [
+      {
+        h: t('Menzil her şeyin önünde', 'Range before everything'),
+        p: [
+          t(
+            'Donanma 1937’de G3M’in yerine, iki motorla çok daha uzun menzilli ve daha hızlı bir bombardıman uçağı istedi. Kiro Honjo’nun ekibi dört motor önerdi, ama donanma iki motorda diretti. İstenen menzile ulaşmanın tek yolu, kanatları büyük yakıt depolarına çevirmek ve zırhtan, depo korumasından vazgeçmekti.',
+            'In 1937 the Navy asked for a bomber to replace the G3M, with far more range and speed on two engines. Kiro Honjo’s team proposed four engines, but the Navy insisted on two. The only way to reach the required range was to turn the wings into large fuel tanks and to give up armour and tank protection.',
+          ),
+          t(
+            'Ortaya puro biçimli kalın gövdesiyle tanınan bir uçak çıktı; prototip Ekim 1939’da uçtu ve G4M 1941’de hizmete girdi. Mürettebat gövdenin biçiminden ötürü ona “puro” diyordu; kolay tutuşması yüzünden başka adlar da taktılar.',
+            'The result was an aircraft known for its fat, cigar-shaped fuselage; the prototype flew in October 1939 and the G4M entered service in 1941. Its crews called it the “cigar” for the shape of the fuselage; because it caught fire so easily it earned other names too.',
+          ),
+        ],
+      },
+      {
+        h: t('Prince of Wales ve Repulse', 'Prince of Wales and Repulse'),
+        p: [
+          t(
+            '10 Aralık 1941’de Çinhindi’ndeki üslerden kalkan G4M ve G3M’ler, Malaya açıklarında İngiliz zırhlısı Prince of Wales ile muharebe kruvazörü Repulse’ı torpido ve bombalarla batırdı. Açık denizde seyreden ve kendini savunan ana muharebe gemileri ilk kez yalnız uçaklarla batırılmıştı.',
+            'On 10 December 1941 G4Ms and G3Ms flying from bases in Indochina sank the British battleship Prince of Wales and the battlecruiser Repulse off Malaya with torpedoes and bombs. It was the first time capital ships under way at sea and defending themselves had been sunk by aircraft alone.',
+          ),
+          t(
+            'Savaşın ilk aylarında G4M’ler Filipinler’den Avustralya’nın kuzeyine kadar geniş bir alanda hedefleri bombaladı. Ama 1942’den sonra, Guadalcanal ve Solomon Adaları üzerinde avcılarla ve yoğun uçaksavar ateşiyle karşılaşınca kayıplar hızla arttı. 18 Nisan 1943’te Amiral Isoroku Yamamoto, bindiği G4M’in Bougainville üzerinde P-38’lerce düşürülmesiyle öldü.',
+            'In the first months of the war G4Ms bombed targets over a vast area, from the Philippines to northern Australia. But from 1942, over Guadalcanal and the Solomon Islands, they met fighters and heavy anti-aircraft fire and losses rose quickly. On 18 April 1943 Admiral Isoroku Yamamoto was killed when the G4M carrying him was shot down by P-38s over Bougainville.',
+          ),
+        ],
+      },
+      {
+        h: t('G4M2 ve savaşın sonu', 'The G4M2 and the end of the war'),
+        p: [
+          t(
+            'G4M2 daha güçlü Kasei 21 motorları, dört palalı pervaneler, yeni bir kanat, daha çok yakıt ve sırtında 20 mm’lik güçle dönen bir taret getirdi; 1943’te hizmete girdi. Depo koruması ancak son sürüm G4M3’te, menzilden vazgeçilerek sağlandı.',
+            'The G4M2 brought more powerful Kasei 21 engines, four-bladed propellers, a new wing, more fuel and a power-operated dorsal turret with a 20 mm cannon; it entered service in 1943. Tank protection came only with the final G4M3, at the cost of range.',
+          ),
+          t(
+            '1945’te bazı G4M2’ler gövdelerinin altında roket motorlu Ohka intihar uçağını taşıdı. Ağustos 1945’te, beyaza boyanmış ve yeşil haç işaretli iki G4M Japon teslim heyetini Ie Shima’ya götürdü.',
+            'In 1945 some G4M2s carried the rocket-powered Ohka suicide aircraft under the fuselage. In August 1945 two G4Ms, painted white with green crosses, flew the Japanese surrender delegation to Ie Shima.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: bomba bölmesinde dört 250 kg’lık ya da on iki 60 kg’lık bomba, ağır bomba araştırmasıyla tek bir 800 kg’lık bomba taşır. Yakıtı çok uzun süre yeter. Kendini sırt taretindeki ve kuyruktaki 20 mm toplarla, burundaki ve yanlardaki 7,7 mm tüfeklerle savunur. Ama zırhı yok denecek kadar azdır ve dayanıksızdır: avcılara karşı refakat ister.',
+        'In the game it is a level bomber: its bomb bay holds four 250 kg or twelve 60 kg bombs, or a single 800 kg bomb once heavy bombs are researched. Its fuel lasts a very long time. It defends itself with 20 mm cannon in the dorsal turret and the tail and 7.7 mm guns in the nose and at the sides. But it has almost no armour and is fragile, so it needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki61',
     summary: t(
       'Japonya’nın sıra motorlu tek avcısı: Müttefikler onu önce bir Alman ya da İtalyan uçağı sandı.',

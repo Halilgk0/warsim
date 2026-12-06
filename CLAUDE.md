@@ -97,7 +97,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kiti; boyası `doku.py` `blotch`: çıplak metal üstüne benek), Ki-84-Ia Hayate (`ki84`; Homare'nin deniz seviyesi gücü
       cephedeki gibi düşük alındı, yoksa 5 km'ye 4 dakikada tırmanıyordu), Aichi D3A1 “Val” (`d3a1`, model `d3a`; pike bombardıman:
       sabit takım ve teker tulumları modelin parçası, `landingGear` boş döner; kanat altı pike frenleri `airbrakeL/R` eklemi; Japon
-      bombaları `stores.ts`'te `jp` ailesi: `jp60`, `jp250`; A6M2 ile aynı basamakta, ikisi de Japon yolunun başı). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      bombaları `stores.ts`'te `jp` ailesi: `jp60`, `jp250`, `jp800`; A6M2 ile aynı basamakta, ikisi de Japon yolunun başı),
+      Mitsubishi G4M2 “Betty” (`g4m2`, model `g4m`; çizim G4M2'dir: sırtta 20 mm'lik taret, dört palalı pervane; kokpit serası
+      `jetCanopy` geniş satırlarla, gövde üstü kokpitte alçak ve koyu; motor gücü belgelenen tırmanışa göre kısıldı; 800 kg'lık bomba
+      gövde altı askıda, ağır bomba araştırmasıyla). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

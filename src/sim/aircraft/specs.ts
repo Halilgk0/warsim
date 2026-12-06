@@ -374,6 +374,7 @@ const GT: Record<string, GunType> = {
   mg77: { name: '7,7 mm Browning', caliber: 'small', rpm: 1150, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
   mg792: { name: '7,92 mm MG 17', caliber: 'small', rpm: 1100, dmg: 0.62, mv: 755, disp: 0.019, range: 600 },
   t97: { name: L('7,7 mm Tip 97', '7.7 mm Type 97'), caliber: 'small', rpm: 900, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
+  t99: { name: L('20 mm Tip 99', '20 mm Type 99'), caliber: 'cannon', rpm: 500, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
   t92: { name: L('7,7 mm Tip 92', '7.7 mm Type 92'), caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
   mg15: { name: '7,92 mm MG 15', caliber: 'small', rpm: 1000, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg81: { name: '7,92 mm MG 81', caliber: 'small', rpm: 1500, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
@@ -949,6 +950,27 @@ const DEFS: AircraftDef[] = [
     buildTime: 300, cruiseAlt: 4500, vmaxKmh: 438, vmaxAlt: 3900,
   },
   {
+    // G4M2 Model 22 (Tip 1 kara taarruz uçağı): 2 × Kasei 21, kalkışta 1.800 bg, 4.800 m'de 1.410 bg; kanat alanı 78,125 m², boş 8.160 kg,
+    // yüklü 12.500 kg; 4.600 m'de 437 km/sa, 8.000 m'ye 30 dk 24 sn, tavan 8.950 m, azami menzil ~6.000 km. Büyük kanat depoları
+    // korumasızdır (tek isabetle tutuşmasıyla ünlü); zırh yok denecek kadar az.
+    id: 'g4m2', name: 'Mitsubishi G4M2 “Betty”', abbr: 'G4M2', origin: 'Japonya', year: 1943,
+    generation: 'P2', role: 'bomber', model: 'g4m',
+    description: 'Çift motorlu donanma bombardıman uçağı. Sırtta ve kuyrukta 20 mm top, burunda ve yanlarda tüfekler taşır; menzili çok uzundur ama zırhı ve depo koruması yoktur: dayanıksızdır.',
+    hp: 420, armor: 0.03, crew: 7, engine: radial('2 × Mitsubishi Kasei 21', 1051, 4800, { count: 2, propEff: 0.68, sl: 1.05 }),
+    massEmpty: 9100, fuelKg: 2600, wingArea: 78.125, span: 24.89, clMax: 1.4, oswald: 0.8, mcrit: 0.58, vneKmh: 520, nMax: 4,
+    roll: [28, 300, 300], tactic: 'turn', tailDragger: true, gOnset: 2.5, visualRange: 5500,
+    guns: [],
+    turrets: [
+      turret('Burun', [0, 0.26, 6.45], 0, 35, [-35, 25], gun('t92', 1, 500)),
+      turret('Sırt', [0, 1.75, -2.4], 0, 180, [3, 85], gun('t99', 1, 240), true),
+      turret('Sol yan', [0.97, 0.12, -5.15], -90, 55, [-35, 35], gun('t92', 1, 500)),
+      turret('Sağ yan', [-0.97, 0.12, -5.15], 90, 55, [-35, 35], gun('t92', 1, 500)),
+      turret('Kuyruk', [0, 0.04, -13.2], 180, 40, [-35, 35], gun('t99', 1, 240)),
+    ],
+    loadouts: [bombs('jp250x4', '4 × 250 kg', BOMBS.b250, 4, 0), bombs('jp800', '1 × 800 kg', BOMBS.b800, 1, 0, 'w_heavybomb')],
+    buildTime: 280, cruiseAlt: 4500, vmaxKmh: 437, vmaxAlt: 4600,
+  },
+  {
     id: 'b17g', name: 'Boeing B-17G Flying Fortress', abbr: 'B-17G', origin: 'ABD', year: 1943,
     generation: 'P2', role: 'bomber', model: 'b17',
     description: 'Dört motorlu ağır bombardıman: “uçan kale”. On üç 12,7 mm makineli ve turbo süperşarjlı motorlarla yüksekten, kutu formasyonunda gelir. Çok dayanıklı.',
@@ -1486,7 +1508,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, g4m2: 19.97, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

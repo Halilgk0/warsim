@@ -52,6 +52,7 @@ export const DESC_EN: Record<string, string> = {
   i16: 'One of the first modern monoplane fighters, with a barrel fuselage and stubby wings. It rolls and turns very quickly but is unstable and slower than newer fighters. Four ShKAS fire very fast.',
   a6m2: 'An extremely light naval fighter with very long range and astonishing agility at low speed. No armour or self-sealing tanks: a few hits are enough. The ailerons stiffen at high speed.',
   ki43: 'The Army’s light, extremely agile fighter: at low speed it out-turns even the Zero, and it climbs quickly. Its only guns are two 12.7 mm machine guns; it has no armour or self-sealing tanks, it is slow, and its speed limit in a dive is low.',
+  g4m2: 'A twin-engined naval bomber. It carries 20 mm cannon in a dorsal turret and in the tail, and machine guns in the nose and at the sides; its range is very long, but it has no armour and no tank protection, so it is fragile.',
   ki61: 'Japan’s only fighter with an inline engine: it dives fast, it is sturdy, and it has pilot armour and self-sealing tanks. It does not turn as tightly as other Japanese fighters. Standard armament is four 12.7 mm machine guns; two 20 mm cannon can be fitted in the wings.',
   ki84: 'The Army’s best fighter of the war: both fast and agile, with a good climb and armour. It carries two 20 mm cannon in the wings and two 12.7 mm machine guns in the nose.',
   blenheim: 'A light bomber thought fast when the war began: only 450 kg of bombs and weak defence. Cheap and quick to build; very fragile against fighters.',
