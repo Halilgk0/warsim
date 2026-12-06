@@ -83,18 +83,27 @@ export const validSlot = (s: unknown, n = SAVE_SLOTS_MAX): s is number => typeof
  * 1. seviye 3 $ (el sıkışma rozeti), 2. seviye 7 $ (kanatlar, +1 kayıt yeri), 3. seviye 10 $ (altın kask, +2 kayıt yeri, erken
  * erişim). Tutarlar sent.
  *
- * 2026-12-02'den beri (kullanıcı kararı) seviyeler AYLIK ABONELİK: her ay kendiliğinden yenilenir, oyuncu iptal ederse dönem
- * sonuna kadar sürer. Birikme yok: başka seviyeye geçince (yükseltme ya da düşürme) yeni abonelik o gün başlar ve 1 ay sürer,
- * eskisi hemen biter, kalan günleri aktarılmaz. Bundan önce tek seferlik ödeyenler KURUCU DESTEKÇİ: o seviye kalıcı
- * (supportTier, yalnız tek seferlik siparişlerin toplamından; 1. seviyenin eşiği 1 $: eski serbest tutarlı düzende 1 $
- * ödeyenler). Hesabın etkin seviyesi ikisinin büyüğü (tierOf).
+ * 2026-12-02'den 2026-12-06'ya dek seviyeler aylık abonelikti; 2026-12-06'dan beri (kullanıcı kararı) yine TEK SEFERLİK ve
+ * kalıcı: seviye hesabın tek seferlik ödemelerinin toplamından (supportTier; iade düşülür), birikir, üst seviyeye geçerken
+ * yalnız fark ödenir (levelCost). 1. seviyenin eşiği 1 $: eski serbest tutarlı düzende 1 $ ödeyenler. Abonelik kodu (tierOf'un
+ * abonelik kısmı, sub_* sütunları) duruyor ama yeni abonelik açılmaz. KURUCU DESTEKÇİ rozeti yalnız abonelikten önce
+ * (FOUNDER_UNTIL) tek seferlik ödeyenlere.
  */
 export const SUPPORT_TIERS = [100, 700, 1000] as const;
-/**
- * Seviyelerin aylık fiyatı (sent): 3, 5, 6 $ (2026-12-04 kullanıcı kararı; önce 3, 7, 10 $). Polar'daki aylık ürünlerin fiyatı
- * bunlarla aynı olmalı. Kurucu eşikleri (SUPPORT_TIERS) eski tek seferlik ödemelerindir, değişmez.
- */
-export const LEVEL_PRICES = [300, 500, 600] as const;
+/** Seviyelerin fiyatı (sent; tek seferlik, toplam): 3, 7, 10 $ (2026-12-06 kullanıcı kararı). */
+export const LEVEL_PRICES = [300, 700, 1000] as const;
+/** Tek ödemenin en az ve en çok tutarı (sent; Polar'daki serbest fiyatlı ürünün sınırlarıyla uyumlu olmalı). */
+export const SUPPORT_MIN = 100;
+export const SUPPORT_MAX = 5000;
+/** Bu andan önceki tek seferlik ödemeler kurucu destekçi rozeti verir (abonelik 2026-12-02 akşamı başladı; arada tek seferlik satış yoktu). */
+export const FOUNDER_UNTIL = Date.UTC(2026, 11, 3);
+
+/** Bu seviyeye geçmek için ödenecek tutar (sent; toplamdan fark). Zaten varsa 0. */
+export function levelCost(cents: number, level: number): number {
+  const price = LEVEL_PRICES[level - 1];
+  if (price === undefined || supportTier(cents) >= level) return 0;
+  return Math.max(price - cents, SUPPORT_MIN);
+}
 /** Erken erişim (yapım aşamasındaki harita ve özellikler) bu seviyeden. */
 export const EARLY_ACCESS_TIER = 3;
 /** Yenilenen aboneliğin ödeme bildirimi gecikirse seviye dönem sonundan sonra bu kadar daha sürer (ms). */

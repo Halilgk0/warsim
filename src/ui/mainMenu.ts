@@ -14,7 +14,7 @@ import type { SiteDef } from '../sim/mapData';
 import type { Sandbox } from '../sim/world';
 import { mapPreview } from './mapPreview';
 import { earlyAccess } from '../net/shared';
-import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, founderTier } from '../persist';
+import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, isFounder } from '../persist';
 import { SavesPanel } from './savesList';
 import { autoSlotFor, isOldSlot } from '../saveSlots';
 import { NEWS, newsCard, syncNewsMarks } from './news';
@@ -639,13 +639,13 @@ export class MainMenu {
     // Ansiklopedi gerçek bağlantı (arama motorları düğmeyi değil bağlantıyı izler)
     // Destekçi paketi (Google Play uygulamasında yok): rozeti olana kendi rozeti, olmayana madalya simgesi; telefonda yalnız simge
     const sup = SUPPORT_ON
-      ? `<button class="mm-login tut-btn sp-btn" data-mm="support" title="${L('Destekçi paketi', 'Supporter pack')}" aria-label="${L('Destekçi paketi', 'Supporter pack')}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : SUPPORT_ICON}<span>${L('Destekçi paketi', 'Supporter pack')}</span></button>`
+      ? `<button class="mm-login tut-btn sp-btn" data-mm="support" title="${L('Destekçi paketi', 'Supporter pack')}" aria-label="${L('Destekçi paketi', 'Supporter pack')}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : SUPPORT_ICON}<span>${L('Destekçi paketi', 'Supporter pack')}</span></button>`
       : '';
     // Erken erişimde ana oyuna dönüş düğmesi; ansiklopedi bağlantısı yalnız ana sitede (telefonda üst çubuk sığsın)
     const back = EARLY ? `<button class="mm-login" data-mm="main">${L('Ana oyun', 'Main game')}</button>` : '';
     const newsBtn = `${lang}${back}${sup}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
     const top = acc
-      ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', founderTier(acc) > 0) : '<i></i>'}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
+      ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : '<i></i>'}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
     const foes = TEAM_SITES.slice(1, this.enemies + 1)
       .map((t) => `<span class="mm-foe"><i style="background:${t.color}"></i>${t.name}</span>`).join('');
@@ -694,7 +694,7 @@ export class MainMenu {
           // Hesabı açık oyuncuda komutan hesabın adıdır: yazı alanı yok
           ? `<div class="mm-label">${L('Komutan', 'Commander')}</div>
         <div class="mm-row">
-          <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', founderTier(acc) > 0) : ''}<b>${esc(acc.name)}</b></span>
+          <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
         </div>${earlyBtn}${EARLY && !this.gated() ? this.sandboxBtn() : ''}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
