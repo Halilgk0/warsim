@@ -3,7 +3,7 @@
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
 // paketi düğmesi (Google Play uygulamasında yok).
 
-import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, founderTier, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
+import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
 import { CONTRIB_RANKS, METRICS, PASS_MAX, PASS_MIN, type FeedbackStatus, type Metric, cleanEmail, contribRank, slotsFor, validEmail } from '../net/shared';
 import { $, esc, focusField } from './dom';
@@ -330,26 +330,20 @@ export class ProfileBox {
   }
 
   /**
-   * Destekçi satırı: rozet, kurucu seviyesi ya da aboneliğin durumu (yenilenme ya da bitiş günü), kayıt yeri; paket düğmesi
-   * (abonelik yönetimi pencerede; Play uygulamasında yok, rozet yine görünür).
+   * Destekçi satırı: rozet, kalıcı seviye (tek seferlik), kurucu destekçi, kayıt yeri; paket düğmesi (Play uygulamasında yok,
+   * rozet yine görünür).
    */
   private supportRow(p: Profile): string {
     const a = p.account;
     const btn = SUPPORT_ON && !p.offline ? `<button type="button" class="link" data-pf="support">${L('Destekçi paketi', 'Supporter pack')}</button>` : '';
     const tier = accountTier(a);
-    const f = founderTier(a);
-    const sub = a.sub;
-    if (!tier && !sub) return btn ? `<div class="pf-sup">${btn}</div>` : '';
-    const day = (t: number) => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+    const founder = isFounder(a);
+    if (!tier) return btn ? `<div class="pf-sup">${btn}</div>` : '';
     const parts: string[] = [];
-    if (f) parts.push(L(`Kurucu destekçi · ${f}. seviye kalıcı`, `Founding supporter · level ${f} for good`));
-    if (sub && sub.until > Date.now()) {
-      parts.push(sub.renews
-        ? L(`${sub.level}. seviye abonelik · ${day(sub.end)} tarihinde yenilenir`, `Level ${sub.level} subscription · renews on ${day(sub.end)}`)
-        : L(`${sub.level}. seviye abonelik · ${day(sub.until)} tarihinde biter`, `Level ${sub.level} subscription · ends on ${day(sub.until)}`));
-    } else if (sub) parts.push(L(`Abonelik ${day(sub.until)} tarihinde bitti`, `Subscription ended on ${day(sub.until)}`));
+    if (founder) parts.push(L('Kurucu destekçi', 'Founding supporter'));
+    parts.push(L(`${tier}. seviye kalıcı`, `Level ${tier} for good`));
     parts.push(L(`${slotsFor(tier)} kayıt yeri`, `${slotsFor(tier)} save slots`));
-    const badge = tier ? badgeSvg(tier, '2.2em', f > 0) : '';
+    const badge = badgeSvg(tier, '2.2em', founder);
     return `<div class="pf-sup">${badge}<span><b>${tier ? badgeName(tier) : L('Destekçi', 'Supporter')}</b><span class="muted small">${parts.join(' · ')}</span></span>${btn}</div>`;
   }
 
@@ -503,7 +497,7 @@ export class ProfileBox {
     this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
       <div class="pf-hero">
         <span class="pf-av" aria-hidden="true">${initial}</span>
-        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', founderTier(a) > 0) : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
+        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
       </div>
       ${scores}
       <div class="pf-cols${contrib ? '' : ' one'}">

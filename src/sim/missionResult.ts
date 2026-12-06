@@ -122,10 +122,10 @@ export function evaluateMission(world: World, fl: FlightGroup): { outcome: Missi
       const frac = st.targetDamage / s.maxHp;
       const destroyed = s.destroyed && st.targetDamage > 0;
       if (destroyed || frac >= need) {
-        return res('success', destroyed ? `${s.name} imha edildi` : `${s.name}: %${Math.round(frac * 100)} hasar verildi`, missionReward(world, p, st, 0, destroyed));
+        return res('success', destroyed ? L(`${s.name} imha edildi`, `${s.name} destroyed`) : L(`${s.name}: %${Math.round(frac * 100)} hasar verildi`, `${s.name}: ${Math.round(frac * 100)}% damage dealt`), missionReward(world, p, st, 0, destroyed));
       }
       if (!st.reachedAction) return res('fail', wiped ? L('kol hedefe varmadan imha edildi', 'the flight was wiped out before reaching the target') : L('hedefe ulaşılamadı', 'could not reach the target'));
-      return res('fail', `hedefe yeterli hasar verilemedi (%${Math.round(frac * 100)}, gereken %${Math.round(need * 100)})`);
+      return res('fail', L(`hedefe yeterli hasar verilemedi (%${Math.round(frac * 100)}, gereken %${Math.round(need * 100)})`, `not enough damage to the target (${Math.round(frac * 100)}%, ${Math.round(need * 100)}% needed)`));
     }
     case 'intercept': {
       const tf = st.targetFlightId !== null ? world.flightById(st.targetFlightId) : undefined;
@@ -133,7 +133,7 @@ export function evaluateMission(world: World, fl: FlightGroup): { outcome: Missi
       // Hedef kol saldırısını yapamadan döndüyse de önleme amacına ulaşmıştır
       if (st.kills > 0 && tf && !tf.stats.struck && tf.phase !== 'action') return res('success', L('hedef kol saldırısını yapamadan döndü', 'the target flight turned back before attacking'), missionReward(world, p, st));
       if (st.kills === 0 && st.losses === 0) return res('fail', L('hedef önlenemedi (temas kurulamadı)', 'target not intercepted (no contact)'));
-      return res('fail', 'hedef kola zarar verilemedi');
+      return res('fail', L('hedef kola zarar verilemedi', 'no damage done to the target flight'));
     }
     case 'escort': {
       const ef = fl.escortOf;

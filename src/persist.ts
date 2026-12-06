@@ -33,11 +33,13 @@ export interface Account {
   lang?: 'tr' | 'en' | null;
   /** Okunan haberlerin kimlikleri (okunmamış işareti). */
   newsSeen?: string[];
-  /** Tek seferlik eski destekçi paketi toplamı (sent, iadeler düşülmüş) ve sayılan ödeme sayısı (kurucu destekçi). */
+  /** Tek seferlik destekçi paketi toplamı (sent, iadeler düşülmüş) ve sayılan ödeme sayısı. */
   support?: number;
   supportCount?: number;
-  /** Kurucu destekçi seviyesi (0–3; 2026-12-02'den önce tek seferlik ödeme, kalıcı). Eski sunucu yanıtında yok. */
+  /** Kalıcı seviye (0–3): tek seferlik ödemelerin toplamından (shared.ts supportTier). Eski sunucu yanıtında yok. */
   founder?: number;
+  /** Kurucu destekçi rozeti: abonelikten önce (2026-12-02) tek seferlik ödedi. Eski sunucu yanıtında yok (o zaman founder > 0). */
+  pioneer?: boolean;
   /** Aylık abonelik (2026-12-02): seviye, geçerli olduğu son an, dönem sonu (ms), yenilenecek mi. Hiç olmadıysa yok. */
   sub?: { level: number; until: number; end: number; renews: boolean };
   /** Şimdiye kadarki en yüksek seviye (abonelik bitince fazladan yerlerdeki kayıtlar tutulur). */
@@ -506,8 +508,11 @@ export function accountTier(acc: Account | null = currentAccount(), now = Date.n
   return tierOf(acc.founder, acc.sub?.level ?? 0, acc.sub?.until ?? 0, now);
 }
 
-/** Kurucu destekçi seviyesi (0: değil). */
+/** Kalıcı seviye: tek seferlik ödemelerin toplamından (0: yok). */
 export const founderTier = (acc: Account | null = currentAccount()): number => acc?.founder ?? 0;
+
+/** Kurucu destekçi rozeti (abonelikten önce ödeyenler); eski sunucu yanıtında kalıcı seviyesi olan herkes (o zaman hepsi öyleydi). */
+export const isFounder = (acc: Account | null = currentAccount()): boolean => acc?.pioneer ?? (acc?.founder ?? 0) > 0;
 
 /** Hesabın kayıt yeri sayısı (etkin seviyeden; giriş yoksa temel sayı). */
 export function saveSlotCount(): number {

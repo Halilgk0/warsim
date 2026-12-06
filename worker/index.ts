@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -207,7 +207,7 @@ const publicAccount = (a: AccountRow) => {
   const sub = a.sub_level ? { level: a.sub_level, until: a.sub_until ?? 0, end: a.sub_end ?? 0, renews: !!a.sub_renews } : undefined;
   return {
     name: a.name, key: a.name_key, created: a.created, lastLogin: a.last_login, noTutorial: !!a.no_tutorial, hasEmail: !!a.email, lang: a.lang, newsSeen: newsSeenList(a),
-    support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), sub, peak: supportPeak(a), badge: tier, slots: slotsFor(tier), contrib: a.contrib ?? 0,
+    support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), pioneer: (a.support_tier ?? 0) > 0, sub, peak: supportPeak(a), badge: tier, slots: slotsFor(tier), contrib: a.contrib ?? 0,
   };
 };
 
@@ -883,12 +883,12 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
   const period = url.searchParams.get('period') === 'week' ? isoWeek(Date.now()) : 'all';
   // Sütun adı yalnız beyaz listeden (METRICS): sorguya kullanıcı girdisi girmez
   const { results } = await env.DB.prepare(
-    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib FROM stats s JOIN accounts a ON a.id = s.account_id
+    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.support_tier AS support_tier, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib FROM stats s JOIN accounts a ON a.id = s.account_id
      WHERE s.period = ? AND s.${metric} > 0 AND a.score_public = 1 ORDER BY s.${metric} DESC, a.name_key ASC LIMIT 200`,
-  ).bind(period).all<{ name: string; value: number; support_cents: number; sub_level: number; sub_until: number; contrib: number }>();
-  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye) ve kurucu destekçi işareti
+  ).bind(period).all<{ name: string; value: number; support_cents: number; support_tier: number; sub_level: number; sub_until: number; contrib: number }>();
+  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye) ve kurucu destekçi işareti (abonelikten önceki ödeme: support_tier)
   const now = Date.now();
-  const badge = (r: Pick<AccountRow, 'support_cents' | 'sub_level' | 'sub_until'>) => ({ badge: accountTier(r, now) || undefined, founder: supportTier(r.support_cents ?? 0) > 0 || undefined });
+  const badge = (r: Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until'>) => ({ badge: accountTier(r, now) || undefined, founder: (r.support_tier ?? 0) > 0 || undefined });
   const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, ...badge(r), contrib: r.contrib || undefined }));
   let me: LeaderRow | null = null;
   if (a) {
@@ -952,15 +952,16 @@ async function currentSub(env: Env, accountId: number): Promise<SubRow | null> {
 
 /**
  * Hesabın abonelik sütunları support_subs'tan: geçerli aboneliğin seviyesi, geçerli olduğu son an, dönem sonu, yenilenecek mi;
- * şimdiye kadarki en yüksek seviye (iade edilmemiş; kurucu seviyesi dahil). Kurucu seviyesi (support_tier) önce yazılmış olmalı.
+ * şimdiye kadarki en yüksek seviye (iade edilmemiş; tek seferlik ödemelerin kalıcı seviyesi dahil). support_cents önce yazılmış olmalı.
  */
 async function recomputeSupport(env: Env, accountId: number): Promise<void> {
   const cur = await currentSub(env, accountId);
+  const paid = await env.DB.prepare('SELECT support_cents AS c FROM accounts WHERE id = ?').bind(accountId).first<{ c: number }>();
   const peak = await env.DB.prepare('SELECT MAX(level) AS p FROM support_subs WHERE account_id = ? AND activated = 1 AND refunded = 0')
     .bind(accountId).first<{ p: number | null }>();
   const renews = !!cur && SUB_LIVE.includes(cur.status) && !cur.cancel_at_end && cur.ended === null && !cur.refunded;
-  await env.DB.prepare('UPDATE accounts SET sub_level = ?, sub_until = ?, sub_end = ?, sub_renews = ?, support_peak = MAX(support_tier, ?) WHERE id = ?')
-    .bind(cur?.level ?? 0, cur?.until ?? 0, cur?.period_end ?? 0, renews ? 1 : 0, peak?.p ?? 0, accountId).run();
+  await env.DB.prepare('UPDATE accounts SET sub_level = ?, sub_until = ?, sub_end = ?, sub_renews = ?, support_peak = MAX(?, ?) WHERE id = ?')
+    .bind(cur?.level ?? 0, cur?.until ?? 0, cur?.period_end ?? 0, renews ? 1 : 0, supportTier(paid?.c ?? 0), peak?.p ?? 0, accountId).run();
 }
 
 /**
@@ -1011,13 +1012,16 @@ async function revokeStaleSubs(env: Env): Promise<void> {
  * iptali Aboneliği yönet sayfasında). Başka seviye seçilirse ödemeyle yeni abonelik başlar, eskisi biter (revokeOlder).
  */
 async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<Response> {
-  const products = subProducts(env);
-  if (!env.POLAR_TOKEN || products.length !== 3) return fail(503, 'support_off');
+  // 2026-12-06'dan beri tek seferlik (kullanıcı kararı): serbest fiyatlı tek ürün (POLAR_PRODUCT_ID), tutar seviyenin fiyatından
+  // hesabın tek seferlik toplamı düşülerek (shared.ts levelCost). Seviye ödeme bildirimiyle toplamdan gelir.
+  if (!env.POLAR_TOKEN || !env.POLAR_PRODUCT_ID) return fail(503, 'support_off');
   const b = await body<{ level?: number; lang?: string }>(req);
   const level = Number(b?.level);
   if (!Number.isInteger(level) || level < 1 || level > 3) return fail(400, 'bad_level');
+  const amount = levelCost(a.support_cents ?? 0, level);
+  if (!amount) return fail(409, 'have_level');
+  if (amount < SUPPORT_MIN || amount > SUPPORT_MAX) return fail(400, 'bad_amount');
   const now = Date.now();
-  if (level <= supportTier(a.support_cents ?? 0) || ((a.sub_until ?? 0) > now && a.sub_level === level)) return fail(409, 'have_level');
   if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], now)) return fail(429, 'support_limit');
   const site = (env.SITE_URL ?? 'https://warsimbox.com').replace(/\/$/, '');
   const l = langCode(b?.lang) === 'en' ? 'en' : 'tr';
@@ -1027,7 +1031,9 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
   const origin = req.headers.get('origin') ?? '';
   const embed = origin === new URL(site).origin || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : new URL(site).origin;
   const r = await polar(env, 'POST', '/checkouts/', {
-    products: [products[level - 1]],
+    products: [env.POLAR_PRODUCT_ID],
+    amount,
+    currency: 'usd',
     metadata: { account: a.id, level },
     embed_origin: embed,
     success_url: `${site}/destek/?durum=tamam&l=${l}`,
@@ -1258,7 +1264,8 @@ async function subscriptionEvent(env: Env, s: PolarSub): Promise<Record<string, 
 
 /**
  * Sipariş bildirimi: sipariş yazılır (aynı bildirim yeniden gelirse üstüne), iade edilen kısım hiç azalmaz (bildirimler sırasız
- * gelebilir). Tek seferlik eski paketin siparişleri kurucu seviyesini verir (toplam iadeler düşülerek yeniden hesaplanır);
+ * gelebilir). Tek seferlik siparişler kalıcı seviyeyi verir (toplam iadeler düşülerek yeniden hesaplanır; abonelikten önce
+ * olanlar ayrıca kurucu destekçi rozetini);
  * aylık ödemeler yalnız kayıt içindir (iade kuralı için ödeme anındaki oynama süresi). Aylık ödemesi tam iade edilen abonelik
  * o an biter ve Polar'da da sona erdirilir.
  */
@@ -1303,9 +1310,13 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
        WHERE id = ?1`,
     ).bind(accountId),
   ]);
-  // Kurucu seviyesi toplamdan: eşikler tek yerde (shared.ts supportTier)
-  const total = await env.DB.prepare('SELECT support_cents AS c FROM accounts WHERE id = ?').bind(accountId).first<{ c: number }>();
-  await env.DB.prepare('UPDATE accounts SET support_tier = ? WHERE id = ?').bind(supportTier(total?.c ?? 0), accountId).run();
+  // Kurucu destekçi (rozet): yalnız abonelikten önceki (FOUNDER_UNTIL) tek seferlik ödemelerden; kalıcı seviye ise bütün tek
+  // seferlik ödemelerin toplamından (support_cents). Eşikler tek yerde (shared.ts supportTier)
+  const early = await env.DB.prepare(
+    `SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)), 0) AS c FROM support_orders
+     WHERE account_id = ? AND sub_id IS NULL AND currency = 'usd' AND created < ? AND status IN ('paid', 'partially_refunded', 'refunded')`,
+  ).bind(accountId, FOUNDER_UNTIL).first<{ c: number }>();
+  await env.DB.prepare('UPDATE accounts SET support_tier = ? WHERE id = ?').bind(supportTier(early?.c ?? 0), accountId).run();
   if (subId && paid > 0 && refunded >= paid) {
     await env.DB.prepare('UPDATE support_subs SET refunded = 1, until = MIN(until, ?1), ended = COALESCE(ended, ?1), updated = ?1 WHERE id = ?2').bind(now, subId).run();
     await revokeSub(env, subId);

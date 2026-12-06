@@ -24,7 +24,7 @@ import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift } from './sim/campaign';
 import { deserializeWorld, serializeWorld } from './sim/save';
-import { type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
+import { type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
 import { autoSlotFor, isOldSlot } from './saveSlots';
 import { rollStartSites } from './sim/startSites';
 import type { SiteDef } from './sim/mapData';
@@ -680,7 +680,7 @@ export class Game {
     if (!acc) return;
     const sub = acc.sub;
     if (sub && sub.until > 0 && sub.until <= Date.now() && accountTier(acc) < sub.level && storeGet(`warsim.abonelik.${acc.key}`) !== String(sub.until)) this.supportDue = 'ended';
-    else if (founderTier(acc) > 0 && !storeGet(`warsim.kurucu.${acc.key}`)) this.supportDue = 'founder';
+    else if (isFounder(acc) && !storeGet(`warsim.kurucu.${acc.key}`)) this.supportDue = 'founder';
   }
 
   private showSupportNotice(): void {
@@ -694,14 +694,10 @@ export class Game {
       this.modals.openNotice(
         L('Kurucu destekçi', 'Founding supporter'),
         `<div class="sp-got">${founderSvg('4.5em')}<p>${L(
-          `Destekçi paketi artık aylık abonelik. Sen paketi bu değişiklikten önce aldığın için <b>${f}. seviyen kalıcı olarak sende</b>; hesabına seviye rozetinin yanında ayrı bir <b>kurucu destekçi rozeti</b> eklendi.`,
-          `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your account now has a separate <b>founding supporter badge</b> next to your level badge.`,
+          `Destekçi paketini ilk alanlardan olduğun için hesabına seviye rozetinin yanında ayrı bir <b>kurucu destekçi rozeti</b> eklendi. <b>${f}. seviyen kalıcı olarak sende.</b>`,
+          `You were one of the first to get the supporter pack, so your account now has a separate <b>founding supporter badge</b> next to your level badge. <b>Your level ${f} is yours for good.</b>`,
         )}</p></div>
-        <p>${L(
-          'Yeni düzende seviyeler ayda 3 $, 5 $ ve 6 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
-          'Under the new plan, levels are $3, $5 and $6 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
-        )}</p>
-        ${f < 3 ? `<p>${L('Daha üst seviyelere aylık abonelikle geçebilirsin.', 'You can move to a higher level with a monthly subscription.')}</p>` : ''}
+        ${f < 3 ? `<p>${L('Üst seviyeye geçerken yalnız fark ödenir.', 'Moving up a level, you pay only the difference.')}</p>` : ''}
         <p>${L('Oyunu ilk destekleyenlerden olduğun için teşekkür ederiz!', 'Thank you for being one of the first to support the game!')}</p>`,
         [{ label: L('Devam et', 'Continue'), primary: true, run: () => {} }],
       );
@@ -719,15 +715,15 @@ export class Game {
     if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim sunucusu', 'early access server'));
     const day = new Date(sub.until).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
     this.modals.openNotice(
-      L('Destekçi aboneliğin sona erdi', 'Your supporter subscription has ended'),
-      `<p>${L(`<b>${sub.level}. seviye</b> aboneliğin ${day} tarihinde sona erdi. Bu seviyenin getirdikleri kalktı:`, `Your <b>level ${sub.level}</b> subscription ended on ${day}. Its perks are gone:`)}</p>
+      L('Destekçi seviyenin süresi doldu', 'Your supporter level has expired'),
+      `<p>${L(`<b>${sub.level}. seviyenin</b> süresi ${day} tarihinde doldu. Bu seviyenin getirdikleri kalktı:`, `Your <b>level ${sub.level}</b> expired on ${day}. Its perks are gone:`)}</p>
       <ul>${lost.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${old ? `<p>${L('Fazladan yerlerdeki kayıtların <b>silinmez</b>: "eski yer" olarak kalır, yüklenir ama üstüne kaydedilmez. Oradan açtığın oyunun son hâlini başka bir yere kaydedebilirsin.', 'The saves in your extra slots are <b>not deleted</b>: they stay as "old slots" that you can load but not overwrite. You can save the latest state of a game you open from there in another slot.')}</p>` : ''}
-      ${f ? `<p>${L(`Kurucu destekçi seviyen (${f}. seviye) sende kalır.`, `Your founding supporter level (level ${f}) stays yours.`)}</p>` : ''}
+      ${f ? `<p>${L(`Kalıcı destekçi seviyen (${f}. seviye) sende kalır.`, `Your permanent supporter level (level ${f}) stays yours.`)}</p>` : ''}
       <p>${L('Desteğin için teşekkür ederiz!', 'Thank you for your support!')}</p>`,
       SUPPORT_ON
         ? [
-          { label: L('Yeniden abone ol', 'Subscribe again'), primary: true, run: () => this.support.open(sub.level) },
+          { label: L('Destekçi paketi', 'Supporter pack'), primary: true, run: () => this.support.open(sub.level) },
           { label: L('Kapat', 'Close'), run: () => {} },
         ]
         : [{ label: L('Kapat', 'Close'), primary: true, run: () => {} }],

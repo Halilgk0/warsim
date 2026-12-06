@@ -62,8 +62,8 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'support_off': return L('Destekçi paketi şu an alınamıyor; biraz sonra tekrar dene', 'The supporter pack is not available right now; try again later');
     case 'bad_amount':
     case 'bad_level': return L('Geçersiz seviye; sayfayı yenileyip tekrar dene', 'Invalid level; reload the page and try again');
-    case 'have_level': return L('Bu seviye zaten sende; aboneliğini Aboneliği yönet’ten değiştirebilirsin', 'You already have this level; you can change your subscription in Manage subscription');
-    case 'no_sub': return L('Hesabında yönetilecek bir abonelik yok', 'There is no subscription to manage on your account');
+    case 'have_level': return L('Bu seviye zaten sende', 'You already have this level');
+    case 'no_sub': return L('Hesabında yönetilecek bir ödeme yok', 'There is no payment to manage on your account');
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
     case 'need_tier': return L('Erken erişim 3. seviye destekçilere açık', 'Early access is open to level 3 supporters');

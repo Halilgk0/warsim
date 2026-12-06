@@ -660,9 +660,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     toplam oynama süresi `play_sec_at`'e girer (migration 0010), `tools/admin.mjs` bilgi çıktısı `support.orders[].playedSinceMin`
     verir. Ödeme oyunun üstünde Polar'ın gömülü sayfasında (`support.ts` `embed`, iframe + `POLAR_CHECKOUT` mesajları; oturum
     `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). Üç seviye (`shared.ts` `LEVEL_PRICES`):
-    1. seviye 3 $ (el sıkışma, bronz), 2. seviye 5 $ (kanatlar, gri, +1 yer), 3. seviye 6 $ (altın kask, +2 yer, erken erişim:
-    `earlyAccess`); 2026-12-04'e dek 3 / 7 / 10 $. Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
-    - **Aylık abonelik** (2026-12-02; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
+    1. seviye 3 $ (el sıkışma, bronz), 2. seviye 7 $ (kanatlar, gri, +1 yer), 3. seviye 10 $ (altın kask, +2 yer, erken erişim:
+    `earlyAccess`); tek seferlik, toplamdan (2026-12-04 – 06 arası aylık 3 / 5 / 6 $ idi). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
+    - **Yine tek seferlik** (2026-12-06, kullanıcı kararı): 3 / 7 / 10 $, toplam ödeme seviyeyi belirler, yükseltmede fark ödenir
+      (`shared.ts` `LEVEL_PRICES`, `levelCost`; worker `supportCheckout` serbest fiyatlı tek ürün `POLAR_PRODUCT_ID`, `amount`). Kalıcı seviye
+      `support_cents`'ten; `support_tier` sütunu artık yalnız kurucu rozeti (`FOUNDER_UNTIL`'den önceki tek seferlik siparişler; istemcide
+      `pioneer` / `isFounder`). Aşağıdaki abonelik kodu (sub_* sütunları, bildirimler, iptal ve portal uçları) duruyor ama arayüzde abonelik
+      yok, yeni abonelik açılmaz. Destekçi Paketi Koşulları eski tek seferlik metne döndü (kurucu ve sandbox satırlarıyla).
+    - Eski: **Aylık abonelik** (2026-12-02 – 12-06; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
       sırayla 1–3; jetonun kapsamları `checkouts:write`, `subscriptions:write`, `customer_sessions:write`). Bildirimler
       `subscription.*` → `support_subs` (eskimiş bildirim `modified` ile atlanır), hesapta `sub_level`, `sub_until` (dönem sonu + 12 sa
       pay; iptal edilmişse tam dönem sonu; ödeme alınamazsa + 2 gün), `sub_end`, `sub_renews`. Etkin seviye `tierOf` = kurucu seviyesi ile
