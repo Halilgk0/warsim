@@ -1003,6 +1003,20 @@ const DEFS: AircraftDef[] = [
     buildTime: 105, cruiseAlt: 4000, vmaxKmh: 495, vmaxAlt: 4000,
   },
   {
+    // Ki-61-I Otsu (Tip 3 avcı, 1. model B): Ha-40 (DB 601A lisansı) kalkışta 1.175 bg, 4.200 m'de 1.100 bg; normal ağırlık
+    // 2.950 kg, kanat alanı 20 m²; 4.860 m'de 592 km/sa, 5.000 m'ye 5 dk 31 sn, tavan 11.600 m. Hei: kanat silahlarının yerine
+    // Almanya'dan gelen iki MG 151/20 (silah kiti).
+    id: 'ki61', name: 'Kawasaki Ki-61-I Hien', abbr: 'Ki-61-I', origin: 'Japonya', year: 1943,
+    generation: 'P2', role: 'fighter', model: 'ki61',
+    description: 'Japonya’nın sıra motorlu tek avcısı: hızlı dalar, sağlamdır, pilot zırhı ve sızdırmaz deposu vardır. Öteki Japon avcıları kadar sıkı dönmez. Standart silahı dört 12,7 mm makineli; kanada iki 20 mm top takılabilir.',
+    hp: 120, armor: 0.12, crew: 1, engine: inline('Kawasaki Ha-40', 810, 4200, { propEff: 0.78, sl: 1.07 }),
+    massEmpty: 2550, fuelKg: 400, wingArea: 20.0, span: 12.0, clMax: 1.4, oswald: 0.78, mcrit: 0.72, vneKmh: 850, nMax: 7.5,
+    roll: [95, 320, 300], tactic: 'energy', tailDragger: true,
+    guns: [gun('ho103', 2, 250, 'cowl'), gun('ho103', 2, 250, 'wing', 2.25)],
+    loadouts: [STD, { id: 'hei', name: 'Kanatta 2 × 20 mm MG 151/20 (Hei)', replaceGuns: [gun('mg151', 2, 120, 'wing', 2.25), gun('ho103', 2, 250, 'cowl')], drag: 0, requires: 'w_20mm' }],
+    buildTime: 125, cruiseAlt: 5000, vmaxKmh: 592, vmaxAlt: 4860,
+  },
+  {
     id: 'blenheim', name: 'Bristol Blenheim Mk IV', abbr: 'Blenheim IV', origin: 'Birleşik Krallık', year: 1939,
     generation: 'P1', role: 'bomber', model: 'blenheim',
     description: 'Savaşın başında hızlı sayılan hafif bombardıman: yalnızca 450 kg bomba, zayıf savunma. Ucuz ve çabuk üretilir; avcılara karşı çok kırılgan.',
@@ -1438,7 +1452,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ju87b: 11.0, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1454,7 +1468,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki61: [11600, 1.22], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

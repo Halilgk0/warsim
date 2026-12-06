@@ -169,6 +169,72 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'ki61',
+    summary: t(
+      'Japonya’nın sıra motorlu tek avcısı: Müttefikler onu önce bir Alman ya da İtalyan uçağı sandı.',
+      'Japan’s only inline-engined fighter: the Allies first took it for a German or Italian aircraft.',
+    ),
+    lead: t(
+      'Kawasaki Ki-61 Hien (“uçan kırlangıç”), İkinci Dünya Savaşı’nda seri üretilen sıvı soğutmalı sıra motorlu tek Japon avcısıdır; Müttefikler ona “Tony” kod adını verdi. Öteki Japon avcılarının tersine hızlı dalabiliyor, pilot zırhı ve sızdırmaz depo taşıyordu. En büyük derdi, lisansla üretilen motorunun güvenilmezliğiydi.',
+      'The Kawasaki Ki-61 Hien (“flying swallow”) was the only Japanese fighter with a liquid-cooled inline engine to be mass-produced in the Second World War; the Allies gave it the code name “Tony”. Unlike other Japanese fighters it could dive fast and carried pilot armour and self-sealing tanks. Its greatest trouble was the unreliability of its licence-built engine.',
+    ),
+    facts: [
+      { k: K.first, v: t('Aralık 1941 (prototip)', 'December 1941 (prototype)') },
+      { k: K.service, v: t('1943', '1943') },
+      { k: K.designer, v: t('Takeo Doi, Shin Owada', 'Takeo Doi, Shin Owada') },
+      { k: K.maker, v: t('Kawasaki', 'Kawasaki') },
+      { k: K.built, v: t('Yaklaşık 3.000 (bütün sürümler)', 'About 3,000 (all variants)') },
+      { k: K.engine, v: t('Kawasaki Ha-40 (Daimler-Benz DB 601A lisansı), ters V12, yaklaşık 1.175 bg', 'Kawasaki Ha-40 (licence-built Daimler-Benz DB 601A), inverted V12, about 1,175 hp') },
+      { k: K.speed, v: t('Yaklaşık 592 km/sa, 4.860 m’de', 'About 592 km/h at 4,860 m') },
+      { k: K.guns, v: t('4 × 12,7 mm Ho-103 makineli (ikisi burunda, ikisi kanatta; Ki-61-I Otsu); Hei’de kanatta 2 × 20 mm MG 151/20', '4 × 12.7 mm Ho-103 machine guns (two in the nose, two in the wings; Ki-61-I Otsu); 2 × 20 mm MG 151/20 in the wings of the Hei') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('12,0 m / 8,75 m', '12.0 m / 8.75 m') },
+    ],
+    sections: [
+      {
+        h: t('Alman motoru, Japon gövdesi', 'A German engine in a Japanese airframe'),
+        p: [
+          t(
+            'Kawasaki, Alman Daimler-Benz DB 601A motorunun lisansını almış ve onu Ha-40 adıyla üretiyordu. Takeo Doi ile Shin Owada bu motorun çevresine ince gövdeli, uzun ve dar kanatlı bir avcı tasarladı; prototip Aralık 1941’de uçtu. Ordu’nun o günkü hafif avcılarından farklı olarak hız, dalış ve korunma öne alınmıştı: pilotun arkasında zırh, depolarda sızdırmaz kaplama vardı.',
+            'Kawasaki had acquired the licence for the German Daimler-Benz DB 601A engine and built it as the Ha-40. Around it Takeo Doi and Shin Owada designed a fighter with a slim fuselage and a long, narrow wing; the prototype flew in December 1941. Unlike the Army’s light fighters of the day it put speed, diving and protection first: there was armour behind the pilot and self-sealing lining in the tanks.',
+          ),
+          t(
+            'Müttefik pilotlar onu ilk gördüklerinde bir Alman avcısı ya da İtalyan Macchi’sinin kopyası sandılar; “Tony” kod adı buradan gelir. Tasarım ise bütünüyle Japon’du.',
+            'When Allied pilots first saw it they took it for a German fighter or a copy of the Italian Macchi; hence the code name “Tony”. The design, however, was entirely Japanese.',
+          ),
+        ],
+      },
+      {
+        h: t('Yeni Gine’de', 'Over New Guinea'),
+        p: [
+          t(
+            'Hien 1943’te Yeni Gine’de savaşa girdi. Müttefik avcıları Japon uçaklarından dalarak kaçmaya alışmıştı; Hien onları dalışta izleyebiliyordu. Ama cephedeki sıcak, nem ve yetersiz bakım koşullarında Ha-40 sık sık arıza yaptı; yedek parça ve usta eksikliği yüzünden birçok uçak yerde kaldı.',
+            'The Hien went into action over New Guinea in 1943. Allied fighters were used to escaping Japanese aircraft by diving; the Hien could follow them down. But in the heat, humidity and poor maintenance conditions of the front the Ha-40 broke down often, and for want of spares and skilled mechanics many aircraft stayed on the ground.',
+          ),
+          t(
+            'İlk sürümlerin dört makineli tüfeği sağlam Amerikan uçaklarına karşı zayıftı. Almanya’dan denizaltıyla getirilen 20 mm MG 151/20 topları 388 uçağın kanadına takıldı (Ki-61-I Hei); sonraki sürümde burna Japon yapımı 20 mm toplar yerleştirildi.',
+            'The four machine guns of the first versions were weak against sturdy American aircraft. German 20 mm MG 151/20 cannon, brought by submarine, were fitted in the wings of 388 aircraft (Ki-61-I Hei); the next version carried Japanese-made 20 mm cannon in the nose.',
+          ),
+        ],
+      },
+      {
+        h: t('Anavatan savunması ve Ki-100', 'Home defence and the Ki-100'),
+        p: [
+          t(
+            'Savaşın son yılında Hien’ler Japonya üzerinde B-29’lara karşı uçtu; yüksek irtifada yetişebilen az sayıdaki Japon avcısından biriydi. Daha güçlü motorlu Ki-61-II’nin motoru ise bir türlü yetişmedi: motorsuz kalan gövdelere yıldız motor takılınca ortaya savaşın en iyi Japon avcılarından Ki-100 çıktı.',
+            'In the last year of the war Hiens flew against B-29s over Japan, among the few Japanese fighters that could reach them at high altitude. The engine for the more powerful Ki-61-II never arrived in numbers: when the engineless airframes were fitted with a radial engine, the result was the Ki-100, one of the best Japanese fighters of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda bir enerji avcısıdır: Japon avcıları içinde en hızlı dalan odur, pilot zırhı ve sızdırmaz deposu sayesinde isabete daha dayanıklıdır. Buna karşılık Sıfır ya da Hayabusa kadar sıkı dönmez. Standart silahı dört 12,7 mm makinelidir; 20 mm kanat topu araştırılınca kanada iki MG 151/20 takılabilir. Kanat altına iki atılabilir yakıt tankı alır.',
+        'In the game it is an energy fighter: it dives fastest of the Japanese fighters, and its pilot armour and self-sealing tanks make it more resistant to hits. In return it does not turn as tightly as the Zero or the Hayabusa. Standard armament is four 12.7 mm machine guns; once the 20 mm wing cannon is researched, two MG 151/20 can be fitted in the wings. It carries two drop tanks under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'fw190a5',
     summary: t(
       '“Würger”: yıldız motorlu, sağlam, çok çabuk yuvarlanan ve ağır silahlı Alman avcısı.',

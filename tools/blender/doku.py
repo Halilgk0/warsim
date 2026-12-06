@@ -30,6 +30,7 @@ data = data['parts'] if isinstance(data, dict) else data
 #   fabric: kumaş kaplı kumanda yüzeyleri (ail, elev, rud, flap); spec: boya parlaklığı; walk_both: iki kanat kökünde basma yeri
 #   le: hücum kenarı şeridi (le_span: açıklık oranı aralığı, yoksa dış kanat 0,42–0,86; le_w: veter oranı, yoksa 0,07); band: gövde bandı
 #   (band_w: yarı genişlik, m); antiglare: (z0, z1, renk), antiglare_ny: yüzey normalinin y eşiği (yoksa 0,35; büyüdükçe şerit daralır)
+#   blotch: (renk, sıklık 0..1): boyanın üstüne benek (üst yüzler ve yanlar)
 STYLES = {
     # I-16 tip 24 (1939–41): üst ve gövde yanları AII yeşil, altı açık mavi; ahşap (kontrplak) gövde, kumaş kumanda yüzeyleri
     'i16': dict(scheme='plain', top=0x4D5E35, under=0x93B2C4, demarc=-0.3, cowl=0.3, wood=True, fabric=('ail', 'elev', 'rud', 'flap'), spec=0.26),
@@ -39,6 +40,10 @@ STYLES = {
     # kanat hücum kenarının iç yarısında sarı tanıma şeridi, kuyruğun önünde beyaz muharebe bandı, göbek kırmızımsı kahve
     'ki43': dict(scheme='plain', top=0x3F4A33, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.87, fabric=('ail', 'elev', 'rud'), spec=0.3,
                  antiglare=(-0.08, 1.66, 0x1E2228), antiglare_ny=0.78, le=0xD8A23A, le_span=(0.13, 0.5), le_w=0.04, band=0xE6E6DE, band_w=0.1, spinner=0x6B3A2C),
+    # Ki-61-I (Yeni Gine 1943): çıplak metal üstüne sık koyu yeşil benek, altı çıplak metal; burnun üstünde siyah parlama önleyici,
+    # kanat hücum kenarının iç yarısında sarı tanıma şeridi; kumaş kaplı kumanda yüzeyleri
+    'ki61': dict(scheme='metal', demarc=-2, spec=0.5, blotch=(0x3A4630, 1.0), fabric=('ail', 'elev', 'rud'),
+                 antiglare=(-0.05, 2.17, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     # Blenheim IV (1940, Bomber Command): üst Dark Earth / Dark Green, altı Night; gövdede ayrım alçakta
     'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=-0.45, fabric=('ail', 'elev', 'rud'), walk_both=True),
     # RAF 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbek ve gövde bandı, sarı hücum kenarı
@@ -1143,6 +1148,11 @@ if RK not in LEGACY:
         cx_, cy_, cz_ = np.floor(x2 / 0.85).astype(np.int64), np.floor((y2 + 3) / 0.55).astype(np.int64), np.floor((z2 + 30) / 0.6).astype(np.int64)
         pv, pw = hash3(cx_, cy_, cz_), hash3(cx_ + 7, cy_ + 3, cz_ + 11)
         col = col * (1 + 0.1 * (pv - 0.5))[..., None] * (1 + 0.05 * (pw - 0.5)[..., None] * np.array([1, 0, -1], np.float32))
+    if ST.get('blotch'):
+        # Çıplak metal üstüne sık boya benekleri (Japon ordusunun sahada boyadığı "madara"): üst yüzler ve yanlar, alt yüz temiz
+        bc, bd = ST['blotch']
+        mm = np.clip((fbm(x2 * 2.6, y2 * 2.6, z2 * 2.6, 3) - (0.6 - 0.14 * bd)) / 0.045, 0, 1) * upper * 0.94
+        col = col * (1 - mm[..., None]) + lin(bc) * mm[..., None]
     if ST.get('antiglare'):
         # Parlama önleyici (zeytin yeşili): burnun üstü, ön camın önünde
         a0, a1 = ST['antiglare'][:2]

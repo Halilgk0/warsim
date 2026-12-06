@@ -22,6 +22,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   spitfire9: 'supermarine-spitfire-mk-ix',
   lancaster: 'avro-lancaster',
   bf109g: 'messerschmitt-bf-109-g-6',
+  ki61: 'kawasaki-ki-61-i-hien',
   fw190a5: 'focke-wulf-fw-190-a-5',
   il2m3: 'ilyushin-il-2m3',
   typhoon: 'hawker-typhoon',
