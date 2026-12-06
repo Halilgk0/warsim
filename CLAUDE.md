@@ -140,6 +140,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         yaklaşma noktasının üstündeki her 8 m için 1 sn uzar (`airbase.ts`): yüksekten alçalan lider iznini kaybedip sıranın sonuna
         düşüyor, katına yeniden tırmanıyordu. `tools/sim/bombaci_donus`: yeniden tırmanma (Lancaster, Canberra, B-17 kolları) 8/12/1 → 0;
         yüksekten ve yakından dönen kolun inişi 2–4 dk uzadı (9° denendi, taşma geri geldi). Avcı inişleri aynı.
+        Dönüş irtifası (2026-12-04, oyuncu bildirimi #54): bombardıman görev irtifasında (en çok o anki irtifasında) kalır, yalnız
+        üsse yaklaşırken süzülür; eskiden hedefin üstünde 3.500 m'ye inip düşman uçaksavarına giriyordu. B-17 6 km'den 90 km: 60 km'de
+        3.432 → 5.930 m, 20 km'den sonrası aynı; `bombaci_donus` inişleri aynı (Lancaster yeniden tırmanma 6 → 1).
       Sonuç: zorla pas geçirilen 14 türün neredeyse hepsi iniyor (Lancaster 0/6 → 6/6); tek motorlu He 111 ve B-25, hasarlı Ju 88 0/6 → 6/6.
     - Avcı hedef dağıtımı (2026-11-18, `flightGroup.ts` `assignTargets`), sırayla:
       1. Oyuncunun emri (`brain.order`).
@@ -155,6 +158,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Oyuncu emri: seçili avcının panelinde "Hedef ver" (`game.beginAirOrder`, etkileşim `pickAir`, sonra düşmana dokunuş
       `orderTarget`); "Emri kaldır". Hedef düşünce, kol dönüşe geçince, uçak kopunca ya da mühimmat bitince kalkar. Kayda
       yazılmaz. İşlem düğmeleri bilgi panelinde durum satırının hemen altında (telefonda kaydırmadan erişilir).
+      Kapak doktrinindeki kanat adamı da emre uyar (2026-12-04; eskiden emir yok sayılıyor, lideri korumaya devam ediyordu).
+      Kanat adamını emirsiz serbest bırakmak iki biçimde denendi, ikisi de dal-vur avcılarının karnesini 8–13 puan düşürdü
+      (aralıkta 11 → 9 eşleşme, `sim:bench` 192 koşu); kapak doktrini kaldı.
     - Pilot alışkanlıkları (`habit.ts`, uçak kimliğinden; ortak `Math.random`'a dokunmaz): formasyon istasyonu yavaşça
       salınır (savaş kutusunda az), kanat adamı liderin dönüşüne kendi gecikmesiyle uyar (`brain.follow`, `holdFormation`
       `fwd`), çatışmanın başında kendi tepki süresiyle formasyondan kopar (`engageAt`; dövüşün içindeki hedef
@@ -667,8 +673,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     toplam oynama süresi `play_sec_at`'e girer (migration 0010), `tools/admin.mjs` bilgi çıktısı `support.orders[].playedSinceMin`
     verir. Ödeme oyunun üstünde Polar'ın gömülü sayfasında (`support.ts` `embed`, iframe + `POLAR_CHECKOUT` mesajları; oturum
     `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). Üç seviye (`shared.ts` `LEVEL_PRICES`):
-    1. seviye 3 $ (el sıkışma, bronz), 2. seviye 7 $ (kanatlar, gri, +1 yer), 3. seviye 10 $ (altın kask, +2 yer, erken erişim:
-    `earlyAccess`). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
+    1. seviye 3 $ (el sıkışma, bronz), 2. seviye 5 $ (kanatlar, gri, +1 yer), 3. seviye 6 $ (altın kask, +2 yer, erken erişim:
+    `earlyAccess`); 2026-12-04'e dek 3 / 7 / 10 $. Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
     - **Aylık abonelik** (2026-12-02; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
       sırayla 1–3; jetonun kapsamları `checkouts:write`, `subscriptions:write`, `customer_sessions:write`). Bildirimler
       `subscription.*` → `support_subs` (eskimiş bildirim `modified` ile atlanır), hesapta `sub_level`, `sub_until` (dönem sonu + 12 sa
@@ -772,6 +778,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (şifresi `sifre.txt`; ekrana, repoya ve günlüğe yazma). Site, `public/.well-known/assetlinks.json` ile uygulamayı tanır:
   yükleme anahtarının ve Play'in uygulama imzalama anahtarının SHA-256'sı orada olmalı, yoksa uygulama adres çubuğuyla açılır.
   Yeni paket yalnız kabuk ayarı (ad, simge, renk, yön) değişince gerekir; `versionCode` her yüklemede artar.
+  - 2026-12-04: iç testte sürüm 3 (1.0.2). Başlangıç adresi `/?kaynak=play` (`platform.ts` bundan da tanır). `uret.cjs`'te
+    `enableSiteSettingsShortcut: true` kalmalı: androidbrowserhelper 2.7 her açılışta o etkinliği açıp kapatıyor, `false` iken
+    etkinlik pakete girmiyor ve uygulama açılışta çöküyordu (sürüm 2). assetlinks'te Play'in imza anahtarı da var (Play'den kurulan
+    paketten `apksigner verify --print-certs` ile okundu). Telefon USB'yle bağlıysa hata kaydı `android_sdk/platform-tools/adb logcat`.
+    Play uygulamasında satın almaya götüren her şey gizli; erken erişim satırı yalnız 3. seviyeye görünür (`mainMenu.ts`).
 - **Açılış ve harita yükleme:**
   - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-7.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.

@@ -90,8 +90,11 @@ export const validSlot = (s: unknown, n = SAVE_SLOTS_MAX): s is number => typeof
  * ödeyenler). Hesabın etkin seviyesi ikisinin büyüğü (tierOf).
  */
 export const SUPPORT_TIERS = [100, 700, 1000] as const;
-/** Seviyelerin aylık fiyatı (sent): 3, 7, 10 $. Polar'daki aylık ürünlerin fiyatı bunlarla aynı olmalı. */
-export const LEVEL_PRICES = [300, 700, 1000] as const;
+/**
+ * Seviyelerin aylık fiyatı (sent): 3, 5, 6 $ (2026-12-04 kullanıcı kararı; önce 3, 7, 10 $). Polar'daki aylık ürünlerin fiyatı
+ * bunlarla aynı olmalı. Kurucu eşikleri (SUPPORT_TIERS) eski tek seferlik ödemelerindir, değişmez.
+ */
+export const LEVEL_PRICES = [300, 500, 600] as const;
 /** Erken erişim (yapım aşamasındaki harita ve özellikler) bu seviyeden. */
 export const EARLY_ACCESS_TIER = 3;
 /** Yenilenen aboneliğin ödeme bildirimi gecikirse seviye dönem sonundan sonra bu kadar daha sürer (ms). */

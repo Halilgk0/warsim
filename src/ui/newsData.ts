@@ -34,6 +34,49 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'play-test',
+    date: '2026-12-04',
+    title: 'WarSimBox Google Play’e geliyor: test kullanıcısı arıyoruz',
+    summary: 'Oyunun Android uygulaması Google Play’de kapalı testte. Herkese açılabilmesi için en az 12 kişinin 14 gün boyunca test etmesi gerekiyor. Android telefonun varsa katıl, uygulamayı ilk kuranlardan ol.',
+    cover: img('play-test-kapak.webp'),
+    images: [
+      { src: img('play-test-gorev.webp'), caption: 'Uygulamada oyun tam ekran açılır: adres çubuğu yok.' },
+    ],
+    sections: [
+      {
+        heading: 'Nasıl katılırım?',
+        bullets: [
+          '1. Telefonundaki Play Store’da açık olan Google hesabıyla test grubuna katıl: https://groups.google.com/g/warsimbox-testers',
+          '2. Sonra test sayfasında “Test kullanıcısı ol”a bas: https://play.google.com/apps/testing/com.warsimbox.app',
+          '3. Aynı sayfadaki bağlantıdan WarSimBox’ı Google Play’den kur ve bir kez aç.',
+          'Gruba katıldıktan sonra test sayfasının seni tanıması birkaç dakika sürebilir.',
+        ],
+        links: [
+          { text: 'Test grubuna katıl', href: 'https://groups.google.com/g/warsimbox-testers' },
+          { text: 'Test kullanıcısı ol ve uygulamayı kur', href: 'https://play.google.com/apps/testing/com.warsimbox.app' },
+        ],
+      },
+      {
+        heading: 'Neden önemli?',
+        text: [
+          'Google, yeni geliştiricilerin uygulamasını herkese açmadan önce en az 12 kişilik ve 14 gün süren bir kapalı test istiyor. Test kesintisiz biterse WarSimBox Google Play’de herkese açılır.',
+        ],
+        bullets: [
+          'Uygulamayı 14 gün boyunca silmemen yeterli; arada bir oynarsan daha da iyi.',
+          'Hata ya da garip bir şey görürsen oyundaki Geri bildirim düğmesiyle yaz.',
+        ],
+      },
+      {
+        heading: 'Uygulamada ne var?',
+        bullets: [
+          'Siteyle aynı oyun: hesabınla girince kayıtların ve skorların iki tarafta da aynı.',
+          'Tam ekran açılır, adres çubuğu yok; telefonun ana ekranındaki simgeden başlar.',
+          'iPhone ve bilgisayarda bir şey değişmiyor: oyun warsimbox.com’da oynanmaya devam ediyor.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'kanyon-herkese',
     date: '2026-12-03',
     title: 'Kanyonlar artık herkese açık',

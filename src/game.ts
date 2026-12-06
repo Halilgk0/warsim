@@ -36,6 +36,14 @@ import { THANKS_PLAY_SEC } from './ui/thanks';
 
 /** Geri bildirim teşekkürü ve katkı puanı bildirisinin hesaptaki izi (2026-12-01; bir kez gösterilir). */
 const FEEDBACK_NOTICE = 'bildiri-geri-bildirim-1';
+/** Google Play kapalı test çağrısı (2026-12): hesapta haber izi, misafirde bu tarayıcıda; bir kez gösterilir. */
+const PLAY_TEST_NOTICE = 'bildiri-play-test';
+const PLAY_TEST_GUEST = 'warsim.playtest';
+const PLAY_TEST_GROUP = 'https://groups.google.com/g/warsimbox-testers';
+const PLAY_TEST_OPTIN = 'https://play.google.com/apps/testing/com.warsimbox.app';
+import { IN_PLAY_APP } from './platform';
+import { EARLY } from './edition';
+import { OLD_SITE } from './net/api';
 import { AdBox } from './ui/ads';
 import { MainMenu } from './ui/mainMenu';
 import { PauseMenu } from './ui/pauseMenu';
@@ -181,7 +189,8 @@ export class Game {
   selectedAircraftId: number | null = null;
   selectedStructureId: number | null = null;
   interaction: Interaction = { mode: 'none' };
-  private lastScale = 1;
+  /** Son seçilen hız (0 dışı): duraklatmadan dönerken kullanılır. */
+  lastScale = 1;
   private acc = 0;
   /** Pencere açıkken seyrek çizim: bu kare çizilecek mi, çizilmeyen karelerin süresi (kamera sonraki çizimde yetişir). */
   private drawTurn = true;
@@ -488,6 +497,45 @@ export class Game {
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
   }
 
+  /**
+   * Google Play kapalı test çağrısı gösterilsin mi: Play uygulamasında (zaten test kullanıcısı), erken erişim ve eski sitede, iPhone ve
+   * iPad'de hiç; ötekilerde bir kez (hesapta haber izi, misafirde bu tarayıcıda).
+   */
+  private playTestDue(): boolean {
+    if (IN_PLAY_APP || EARLY || OLD_SITE) return false;
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;
+    return currentAccount() ? !thanksShown(PLAY_TEST_NOTICE) : !storeGet(PLAY_TEST_GUEST);
+  }
+
+  private showPlayTestNotice(): void {
+    if (currentAccount()) markThanksShown(PLAY_TEST_NOTICE);
+    else storeSet(PLAY_TEST_GUEST, '1');
+    const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+    this.modals.openNotice(
+      L('WarSimBox Google Play’e geliyor', 'WarSimBox is coming to Google Play'),
+      `<p>${L(
+        'Oyunun Android uygulaması Google Play’de kapalı testte. Herkese açılabilmesi için en az 12 kişinin <b>14 gün</b> boyunca test etmesi gerekiyor. Android telefonun varsa bize yardım et:',
+        'The game’s Android app is in a closed test on Google Play. Before it can open to everyone, at least 12 people need to test it for <b>14 days</b>. If you have an Android phone, please help us:',
+      )}</p><ol><li>${L(
+        `Telefonundaki Play Store’da açık olan Google hesabıyla ${link(PLAY_TEST_GROUP, 'test grubuna katıl')}.`,
+        `With the Google account you use in the Play Store on your phone, ${link(PLAY_TEST_GROUP, 'join the test group')}.`,
+      )}</li><li>${L(
+        `${link(PLAY_TEST_OPTIN, 'Test sayfasında')} “Test kullanıcısı ol”a bas.`,
+        `Tap “Become a tester” on the ${link(PLAY_TEST_OPTIN, 'test page')}.`,
+      )}</li><li>${L(
+        'WarSimBox’ı Google Play’den kur, bir kez aç ve 14 gün silme.',
+        'Install WarSimBox from Google Play, open it once and keep it for 14 days.',
+      )}</li></ol><p>${L(
+        'Uygulama siteyle aynı oyun: hesabınla girince kayıtların ikisinde de aynı. Adımlar Haberler’de de duruyor.',
+        'The app is the same game as the website: log in and your saves are the same on both. The steps are in News too.',
+      )}</p>`,
+      [
+        { label: L('Kapat', 'Close'), run: () => {} },
+        { label: L('Test grubuna katıl', 'Join the test group'), primary: true, run: () => { window.open(PLAY_TEST_GROUP, '_blank', 'noopener'); } },
+      ],
+    );
+  }
+
   /** Geri bildirim teşekkürü ve katkı puanının ne işe yaradığı; destekçi seviyelerinin yeni puan çarpanı (shared.ts contribMul). */
   private showFeedbackNotice(): void {
     markThanksShown(FEEDBACK_NOTICE);
@@ -650,8 +698,8 @@ export class Game {
           `The supporter pack is now a monthly subscription. You got the pack before this change, so <b>your level ${f} stays yours for good</b>, and your account now has a separate <b>founding supporter badge</b> next to your level badge.`,
         )}</p></div>
         <p>${L(
-          'Yeni düzende seviyeler ayda 3 $, 7 $ ve 10 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
-          'Under the new plan, levels are $3, $7 and $10 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
+          'Yeni düzende seviyeler ayda 3 $, 5 $ ve 6 $; abonelik her ay yenilenir ve oyunun içinden istediğin zaman iptal edilir. 3. seviyeye yakında özel sandbox modu da eklenecek.',
+          'Under the new plan, levels are $3, $5 and $6 a month; the subscription renews every month and you can cancel it in the game any time. Level 3 will soon also get a private sandbox mode.',
         )}</p>
         ${f < 3 ? `<p>${L('Daha üst seviyelere aylık abonelikle geçebilirsin.', 'You can move to a higher level with a monthly subscription.')}</p>` : ''}
         <p>${L('Oyunu ilk destekleyenlerden olduğun için teşekkür ederiz!', 'Thank you for being one of the first to support the game!')}</p>`,
@@ -668,7 +716,7 @@ export class Game {
     if (old) lost.push(L(`fazladan kayıt yerleri (kayıt yerin artık ${slotsFor(t)})`, `the extra save slots (you now have ${slotsFor(t)})`));
     lost.push(L('geri bildirimden kazanılan katkı puanı eki', 'the bonus on contribution points from feedback'));
     lost.push(L('tanıtım arası ayrıcalığı', 'the promo break perk'));
-    if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim', 'early access'));
+    if (earlyAccess(sub.level) && !earlyAccess(t)) lost.push(L('erken erişim sunucusu', 'early access server'));
     const day = new Date(sub.until).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
     this.modals.openNotice(
       L('Destekçi aboneliğin sona erdi', 'Your supporter subscription has ended'),
@@ -1651,6 +1699,9 @@ export class Game {
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
+      // Google Play kapalı test çağrısı: öteki bildirimler ve pencereler kapanınca, bir kez
+      else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+        && !this.feedback.isOpen && !this.news.isOpen && $('loading').classList.contains('hidden') && this.playTestDue()) this.showPlayTestNotice();
       return;
     }
     const visible = document.visibilityState === 'visible';

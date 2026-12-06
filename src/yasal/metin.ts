@@ -380,7 +380,7 @@ const supportTr: LegalText = {
 <p>Rozet, kayıt yeri ve diğer ayrıcalıklar yalnız bu hesapta geçerlidir, başka hesaba aktarılamaz, paraya çevrilemez.</p>
 
 <h2>Fiyat ve abonelik</h2>
-<p>Seviyeler aylık aboneliktir: 1. seviye ayda 3 $, 2. seviye ayda 7 $, 3. seviye ayda 10 $. Ülkene göre vergi eklenebilir; son tutar ödeme sayfasında görünür.</p>
+<p>Seviyeler aylık aboneliktir: 1. seviye ayda 3 $, 2. seviye ayda 5 $, 3. seviye ayda 6 $. Ülkene göre vergi eklenebilir; son tutar ödeme sayfasında görünür.</p>
 <ul>
 <li><b>Yenilenme:</b> Abonelik ödeme gününden başlar, bir ay sürer ve iptal etmedikçe her ay aynı kartla kendiliğinden yenilenir. Yenilenme günü oyunda destekçi penceresinde ve Profil’de görünür.</li>
 <li><b>İptal:</b> Aboneliğini istediğin zaman destekçi penceresindeki “Aboneliği iptal et” ile iptal edebilirsin. İptal ettiğinde iade koşulları (aşağıda “İade”) sağlanıyorsa son ödemen iade edilir ve abonelik hemen biter. Sağlanmıyorsa iade yapılmaz: bir daha ücret alınmaz, abonelik ödenmiş dönemin sonuna kadar sürer ve biter. Aboneliği Polar’ın müşteri sayfasından (“Aboneliği yönet”) iptal edersen de dönem sonuna kadar sürer; dönem bitmeden iptali oradan geri alabilirsin.</li>
@@ -437,7 +437,7 @@ const supportEn: LegalText = {
 <p>The badge, save slots and other perks are valid only on this account; they cannot be transferred to another account or exchanged for money.</p>
 
 <h2>Price and subscription</h2>
-<p>Levels are monthly subscriptions: level 1 is $3 a month, level 2 is $7 a month, level 3 is $10 a month. Tax may be added depending on your country; the final amount is shown on the payment page.</p>
+<p>Levels are monthly subscriptions: level 1 is $3 a month, level 2 is $5 a month, level 3 is $6 a month. Tax may be added depending on your country; the final amount is shown on the payment page.</p>
 <ul>
 <li><b>Renewal:</b> The subscription starts on the day you pay, runs for a month and renews automatically every month with the same card unless you cancel. The renewal date is shown in the supporter window and in your Profile.</li>
 <li><b>Cancelling:</b> You can cancel any time with “Cancel subscription” in the supporter window. If the refund conditions (see “Refunds” below) are met when you cancel, your last payment is refunded and the subscription ends right away. If they are not, there is no refund: you are not charged again, and the subscription runs to the end of the period you paid for and then ends. If you cancel on Polar’s customer page (“Manage subscription”), the subscription also runs to the end of the period; you can undo the cancellation there before the period ends.</li>
