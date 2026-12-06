@@ -123,6 +123,72 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'd3a1',
+    summary: t(
+      'Pearl Harbor’ın pike bombardıman uçağı: sabit tekerlekli, eliptik kanatlı ve çok isabetli.',
+      'The dive bomber of Pearl Harbor: fixed wheels, an elliptical wing and great accuracy.',
+    ),
+    lead: t(
+      'Aichi D3A (Donanma Tip 99 Gemi Bombardıman Uçağı), savaşın ilk yıllarında Japon uçak gemilerinin pike bombardıman uçağıydı; Müttefikler ona “Val” kod adını verdi. Sabit iniş takımıyla eski görünürdü, ama dalışı çok isabetliydi ve bombasını bıraktıktan sonra şaşırtıcı ölçüde çevikti. Pearl Harbor’dan Hint Okyanusu’na ve Mercan Denizi’ne, savaşın ilk yılındaki bütün büyük uçak gemisi harekâtlarında yer aldı.',
+      'The Aichi D3A (Navy Type 99 Carrier Bomber) was the dive bomber of Japan’s aircraft carriers in the early years of the war; the Allies gave it the code name “Val”. Its fixed undercarriage made it look dated, but its dive was very accurate and, once its bomb was gone, it was surprisingly agile. It took part in every major carrier operation of the war’s first year, from Pearl Harbor to the Indian Ocean and the Coral Sea.',
+    ),
+    facts: [
+      { k: K.first, v: t('Ocak 1938 (prototip)', 'January 1938 (prototype)') },
+      { k: K.service, v: t('1940', '1940') },
+      { k: K.designer, v: t('Tokuichiro Goake', 'Tokuichiro Goake') },
+      { k: K.maker, v: t('Aichi; sonraki sürümü Showa da üretti', 'Aichi; the later variant also built by Showa') },
+      { k: K.built, v: t('Yaklaşık 1.500 (bütün sürümler)', 'About 1,500 (all variants)') },
+      { k: K.engine, v: t('Mitsubishi Kinsei 43, 14 silindirli çift sıralı yıldız, 1.000 bg', 'Mitsubishi Kinsei 43, 14-cylinder twin-row radial, 1,000 hp') },
+      { k: K.speed, v: t('Yaklaşık 389 km/sa, 3.000 m’de', 'About 389 km/h at 3,000 m') },
+      { k: K.guns, v: t('Motor kaputunda 2 × 7,7 mm Tip 97, arkada 1 × 7,7 mm Tip 92; gövde altında 250 kg, kanat altında 2 × 60 kg bomba', '2 × 7.7 mm Type 97 above the engine, 1 × 7.7 mm Type 92 in the rear cockpit; a 250 kg bomb under the fuselage and 2 × 60 kg under the wings') },
+      { k: K.crew, v: t('2 (pilot ve arka nişancı)', '2 (pilot and rear gunner)') },
+      { k: K.size, v: t('14,37 m / 10,20 m', '14.37 m / 10.20 m') },
+    ],
+    sections: [
+      {
+        h: t('Sabit takım, eliptik kanat', 'Fixed gear, elliptical wing'),
+        p: [
+          t(
+            'Donanma 1936’da çift kanatlı D1A’nın yerini alacak tek kanatlı bir gemi pike bombardıman uçağı istedi. Aichi’nin tasarımı, şirketin yakından tanıdığı Heinkel uçaklarını andıran eliptik bir kanat taşıyordu. İniş takımı sabit bırakıldı: toplanır takımın getireceği hız kazancı, ağırlığına ve karmaşıklığına değmeyecek kadar küçük görüldü.',
+            'In 1936 the Navy asked for a monoplane carrier dive bomber to replace the D1A biplane. Aichi’s design had an elliptical wing recalling the Heinkel aircraft the company knew well. The undercarriage was left fixed: the speed a retractable gear would add was judged too small to be worth its weight and complexity.',
+          ),
+          t(
+            'Prototip Ocak 1938’de uçtu; gücü yetersizdi ve yön kararlılığı zayıftı. Daha güçlü Kinsei motoru, büyütülen kanat ve dikey kuyruğun önüne eklenen uzun sırt yüzgeciyle bu kusurlar giderildi. Kanatların altındaki pike frenleri dalışta hızı sınırlıyordu. Donanma uçağı Tip 99 Gemi Bombardıman Uçağı olarak kabul etti.',
+            'The prototype flew in January 1938; it was underpowered and directionally unstable. A more powerful Kinsei engine, a larger wing and a long dorsal fin ahead of the tail cured these faults. Dive brakes under the wings held the speed down in the dive. The Navy accepted the aircraft as the Type 99 Carrier Bomber.',
+          ),
+        ],
+      },
+      {
+        h: t('Pearl Harbor’dan Hint Okyanusu’na', 'From Pearl Harbor to the Indian Ocean'),
+        p: [
+          t(
+            '7 Aralık 1941’de Pearl Harbor’a saldıran iki dalganın ikisinde de D3A’lar vardı; hava meydanlarını ve limandaki gemileri bombaladılar. Nisan 1942’de Hint Okyanusu’nda çok deneyimli mürettebatlarıyla İngiliz ağır kruvazörleri Cornwall ile Dorsetshire’ı ve uçak gemisi Hermes’i batırdılar; bu saldırılarda bombaların büyük çoğunluğu hedefini buldu.',
+            'D3As flew in both waves of the attack on Pearl Harbor on 7 December 1941, bombing the airfields and the ships in the harbour. In the Indian Ocean in April 1942 their highly experienced crews sank the British heavy cruisers Cornwall and Dorsetshire and the aircraft carrier Hermes; in these attacks the great majority of the bombs found their targets.',
+          ),
+          t(
+            'Mercan Denizi, Midway ve Solomon Adaları çevresindeki uçak gemisi muharebelerinde de ana pike bombardıman uçağıydı. Ama bu muharebelerde kayıplar ağır oldu: zırhsız ve depoları korumasız D3A, avcılara ve yoğun uçaksavar ateşine karşı çok dayanıksızdı ve deneyimli mürettebatların yeri doldurulamadı.',
+            'It was also the main dive bomber in the carrier battles of the Coral Sea, Midway and the Solomon Islands. But losses in those battles were heavy: with no armour and unprotected tanks, the D3A was very vulnerable to fighters and heavy anti-aircraft fire, and its experienced crews could not be replaced.',
+          ),
+        ],
+      },
+      {
+        h: t('Son yıllar', 'The last years'),
+        p: [
+          t(
+            'Daha güçlü motorlu ve daha çok yakıt taşıyan D3A2, 1942’de hizmete girdi. 1943’ten sonra büyük uçak gemilerinde yerini çok daha hızlı Yokosuka D4Y Suisei’ye bıraktı; D3A küçük gemilerde ve kara üslerinde uçmayı sürdürdü. Savaşın son yılında birçoğu kamikaze saldırılarında kullanıldı.',
+            'The D3A2, with a more powerful engine and more fuel, entered service in 1942. From 1943 it gave way on the large carriers to the much faster Yokosuka D4Y Suisei; the D3A went on flying from smaller ships and land bases. In the last year of the war many were used in kamikaze attacks.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda pike bombardıman uçağıdır: kanat altındaki frenlerle yaklaşık 65 derece dalar ve bombasını yaklaşık 600 m’de bırakır. Gövde altında 250 kg’lık bir bomba, kanat altında iki 60 kg’lık bomba taşır. Hafiftir; bir bombardıman uçağına göre çok sıkı döner. Ama yavaştır, zırhı ve sızdırmaz deposu yoktur: birkaç isabet yeter. Kendini iki 7,7 mm makineli ve arka nişancının tek tüfeğiyle savunur; avcılara karşı refakat ister.',
+        'In the game it is a dive bomber: with its underwing brakes it dives at about 65 degrees and releases at about 600 m. It carries a 250 kg bomb under the fuselage and two 60 kg bombs under the wings. It is light; for a bomber it turns very tightly. But it is slow and has no armour and no self-sealing tanks, so a few hits are enough. It defends itself with two 7.7 mm machine guns and the rear gunner’s single gun, and needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki43',
     summary: t(
       'Ordunun “Hayabusa”sı: çok hafif, çok çevik, ama yalnız iki makineli tüfekli.',

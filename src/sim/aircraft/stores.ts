@@ -44,6 +44,8 @@ export const storeName = terms([
   ['Avcı-bombardıman', 'Fighter-bomber'],
   ['top gondolu', 'gun pod'],
   ['burun topu', 'hub cannon'],
+  ['Tip 97 ', 'Type 97 '],
+  ['Tip 99 ', 'Type 99 '],
   [' bombası', ' bomb'],
   [' roketi', ' rocket'],
   [' roket', ' rockets'],
@@ -61,7 +63,7 @@ export const storeName = terms([
 ]);
 
 export type StoreKind = 'bomb' | 'rocket' | 'tank' | 'gunpod';
-export type Family = 'de' | 'uk' | 'us' | 'su' | 'fr';
+export type Family = 'de' | 'uk' | 'us' | 'su' | 'fr' | 'jp';
 export type HardpointKind = 'center' | 'wing' | 'rail' | 'bay' | 'tip';
 
 export interface StoreDef {
@@ -115,6 +117,7 @@ export interface AircraftStores {
 export const BOMBS: Record<string, BombDef> = {
   b50: { name: '50 kg', mass: 50, blastRadius: 18, damage: 35 },
   lb100: { name: '100 lb (45 kg)', mass: 45, blastRadius: 17, damage: 32 },
+  b60: { name: '60 kg', mass: 60, blastRadius: 20, damage: 40 },
   b100: { name: '100 kg', mass: 100, blastRadius: 25, damage: 55 },
   lb250: { name: '250 lb (113 kg)', mass: 113, blastRadius: 26, damage: 60 },
   lb500: { name: '500 lb (227 kg)', mass: 227, blastRadius: 38, damage: 90 },
@@ -141,6 +144,7 @@ const tank = (id: string, name: string, fuel: number, empty: number, drag: numbe
 const DE: Family[] = ['de'];
 const SU: Family[] = ['su'];
 const LB: Family[] = ['uk', 'us', 'fr'];
+const JP: Family[] = ['jp'];
 
 export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // Alman SC serisi
@@ -158,6 +162,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   bomb('lb250', 'GP 250 lb (113 kg)', '250 lb', BOMBS.lb250, LB),
   bomb('lb500', 'GP 500 lb (227 kg)', '500 lb', BOMBS.lb500, LB),
   bomb('lb1000', 'GP 1000 lb (454 kg)', '1000 lb', BOMBS.lb1000, LB),
+  // Japon donanma bombaları
+  bomb('jp60', 'Tip 97 No. 6 bombası (60 kg)', 'No. 6', BOMBS.b60, JP),
+  bomb('jp250', 'Tip 99 No. 25 bombası (250 kg)', 'No. 25', BOMBS.b250, JP),
   // Roketler
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
@@ -190,6 +197,7 @@ export function familyOf(origin: string): Family {
   if (origin === 'Sovyetler Birliği') return 'su';
   if (origin === 'ABD') return 'us';
   if (origin === 'Fransa') return 'fr';
+  if (origin === 'Japonya') return 'jp';
   return 'uk';
 }
 
@@ -452,6 +460,13 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'b500', name: '1 × SC 500', place: [P('c', 'sc500')] },
       { id: 'mix', name: '1 × SC 250 + 4 × SC 50', place: [P('c', 'sc250'), P('w', 'sc50', 2)] },
       { id: 'b500mix', name: '1 × SC 500 + 4 × SC 50', place: [P('c', 'sc500'), P('w', 'sc50', 2)] },
+    ],
+  },
+  d3a1: {
+    maxLoad: 370, hardpoints: [hp('c', 'Gövde altı (dalış çatalı)', 'center', 1, 1, 250, ['bomb']), W(60, ['bomb'], 1, { at: 0.64 })],
+    presets: [
+      { id: 'b250', name: '1 × No. 25', place: [P('c', 'jp250')] },
+      { id: 'mix', name: '1 × No. 25 + 2 × No. 6', place: [P('c', 'jp250'), P('w', 'jp60')] },
     ],
   },
   sbd3: {

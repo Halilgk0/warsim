@@ -95,7 +95,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Ülke ağaçları için yeni uçaklar (2026-12-06'dan; plan `docs/YAPILACAKLAR.md`; kullanıcı kararı: yapıldıkça erken erişim
       sunucusuna gider, haber yazılmaz): Ki-43-I Hayabusa (`ki43`), Ki-61-I Hien (`ki61`; standart Otsu, Hei'nin MG 151/20'leri silah
       kiti; boyası `doku.py` `blotch`: çıplak metal üstüne benek), Ki-84-Ia Hayate (`ki84`; Homare'nin deniz seviyesi gücü
-      cephedeki gibi düşük alındı, yoksa 5 km'ye 4 dakikada tırmanıyordu). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      cephedeki gibi düşük alındı, yoksa 5 km'ye 4 dakikada tırmanıyordu), Aichi D3A1 “Val” (`d3a1`, model `d3a`; pike bombardıman:
+      sabit takım ve teker tulumları modelin parçası, `landingGear` boş döner; kanat altı pike frenleri `airbrakeL/R` eklemi; Japon
+      bombaları `stores.ts`'te `jp` ailesi: `jp60`, `jp250`; A6M2 ile aynı basamakta, ikisi de Japon yolunun başı). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.
@@ -104,7 +106,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `tools/denetim/ucak_bak.mjs` ikisini de yazar). Çizimden fazla satır almak sayıyı ikiye katlar (Ki-43 ilk hâliyle 45 bin /
         10 bin; gövde 32 → 14 kesit, kanat 17 → 11 satırla 28 bin / 6 bin, silüet aynı). Küçük süs parçaları (silindir başları,
         kaporta yarıkları, namlu ağızları) `DETAIL ? [...] : []` ile yalnız ayrıntılı modelde. Üç kalitede oyun içi görüntü:
-        `node tools/denetim/ucak_oyun.cjs <port> <uçak> <klasör>` (pistte, havada, uzakta).
+        `node tools/denetim/ucak_oyun.cjs <port> <uçak> <klasör>` (pistte, havada, uzakta). Hangar: `tools/denetim/hangar_bak.cjs <port> <uçak> <klasör>`;
+        pano: `tools/denetim/arastirma_bak.cjs <port> <klasör> arac ac_<uçak>` (düğüm ortalanır ve seçilir).
+      - Gövde arması (`markZ`): anten teli gövdenin üstünden geçiyorsa `markY` de ver (yükseklik üstten yoklanır, tel yakalanır ve
+        arma üst kenara kayar; Ki-61, Ki-84 ve D3A1'de böyle düzeltildi).
       - Üretim ve araştırma görselleri ağaçtan okur: yeni uçak için `VITE_EDITION=erken node tools/uretim/gorseller.mjs ac-<uçak>`.
       Yeni uçağın dokunduğu yerler: `specs.ts` (tanım, `LENGTHS`, `SPIN_PRONE`, `CEILINGS` + `sim:ceiling`), `specsEn.ts`,
       `stores.ts`, `tech.ts`, `flightModel.ts` (`TAIL_ANGLE`, `gearHeight`), `models.ts` (model, `landingGear`, `SKIN_KINDS`),

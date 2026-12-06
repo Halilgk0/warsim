@@ -40,6 +40,7 @@ export const DESC_EN: Record<string, string> = {
   typhoon: 'A fast attack aircraft with a Napier Sabre engine. Eight RP-3 rockets and four 20 mm cannon make it deadly down low; its thick wing compresses at high speed.',
   il10: 'The cleaner, faster successor of the Il-2. Armoured tub, retractable undercarriage and a powerful AM-42 engine.',
   ju87b: 'Inverted gull wing, fixed spatted wheels and dive brakes. It dives almost vertically with great accuracy; slow and helpless against fighters.',
+  d3a1: 'A carrier dive bomber with an elliptical wing and fixed, spatted wheels. Underwing brakes give a steep, accurate dive, and it is light and agile; it has no armour and no self-sealing tanks.',
   sbd3: 'Perforated dive flaps give a steady, accurate dive. Its retractable undercarriage is cleaner than the Stuka\'s; two 12.7 mm guns and twin rear machine guns.',
   ju87d: 'The strengthened Stuka: a 1000 kg bomb, 20 mm cannon in the wings and a twin MG 81Z in the back. Heavier but better armoured.',
   sb2c: 'A big, powerful and heavy dive bomber. 1000 lb in the internal bay, more bombs under the wings; two 20 mm cannon.',

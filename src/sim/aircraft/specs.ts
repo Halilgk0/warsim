@@ -373,6 +373,8 @@ interface GunType {
 const GT: Record<string, GunType> = {
   mg77: { name: '7,7 mm Browning', caliber: 'small', rpm: 1150, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
   mg792: { name: '7,92 mm MG 17', caliber: 'small', rpm: 1100, dmg: 0.62, mv: 755, disp: 0.019, range: 600 },
+  t97: { name: L('7,7 mm Tip 97', '7.7 mm Type 97'), caliber: 'small', rpm: 900, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
+  t92: { name: L('7,7 mm Tip 92', '7.7 mm Type 92'), caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
   mg15: { name: '7,92 mm MG 15', caliber: 'small', rpm: 1000, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg81: { name: '7,92 mm MG 81', caliber: 'small', rpm: 1500, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg762: { name: '7,62 mm ShKAS', caliber: 'small', rpm: 1800, dmg: 0.55, mv: 825, disp: 0.02, range: 600 },
@@ -821,6 +823,22 @@ const DEFS: AircraftDef[] = [
     loadouts: [bombs('b500', '1 × 500 kg', BOMBS.b500, 1, 0.05), bombs('b250', '2 × 250 kg', BOMBS.b250, 2, 0.07)],
     dive: { diveAngle: 75, releaseAlt: 650 },
     buildTime: 120, cruiseAlt: 4000, vmaxKmh: 390, vmaxAlt: 4000,
+  },
+  {
+    // D3A1 Model 11 (Tip 99 gemi bombardıman uçağı): Kinsei 43 kalkışta 1.000 bg, 2.800 m'de 990 bg; kanat alanı 34,9 m², boş 2.408 kg,
+    // 250 kg bombayla 3.650 kg; 3.000 m'de 389 km/sa, 3.000 m'ye 6 dk 27 sn, tavan 9.300 m. Zırh ve sızdırmaz depo yok; hafif ve
+    // çeviktir (bombasını bıraktıktan sonra avcı gibi dövüştüğü oldu). Dalış ~55–65°, pike freniyle hız ~440 km/sa'te tutulur.
+    id: 'd3a1', name: 'Aichi D3A1 “Val”', abbr: 'D3A1', origin: 'Japonya', year: 1940,
+    generation: 'P1', role: 'diveBomber', model: 'd3a',
+    description: 'Eliptik kanatlı, sabit tekerlekli gemi pike bombardıman uçağı. Kanat altındaki frenlerle dik ve isabetli dalar, hafif ve çeviktir; zırhı ve sızdırmaz deposu yoktur.',
+    hp: 150, armor: 0.02, crew: 2, engine: radial('Mitsubishi Kinsei 43', 738, 2800, { propEff: 0.8, sl: 1.01 }),
+    massEmpty: 2680, fuelKg: 720, wingArea: 34.9, span: 14.37, clMax: 1.45, oswald: 0.82, mcrit: 0.58, vneKmh: 560, nMax: 7,
+    roll: [70, 290, 280], tactic: 'turn', tailDragger: true, diveBrakes: true, gOnset: 4.5,
+    guns: [gun('t97', 2, 500, 'cowl')],
+    turrets: [turret('Arka nişancı', [0, 0.78, -2.25], 180, 60, [-10, 55], gun('t92', 1, 582))],
+    loadouts: [bombs('b250', '1 × 250 kg', BOMBS.b250, 1, 0.05), bombs('mix', '1 × 250 kg + 2 × 60 kg', BOMBS.b250, 1, 0.07)],
+    dive: { diveAngle: 65, releaseAlt: 600 },
+    buildTime: 120, cruiseAlt: 3500, vmaxKmh: 389, vmaxAlt: 3000,
   },
   {
     id: 'sbd3', name: 'Douglas SBD-3 Dauntless', abbr: 'SBD-3', origin: 'ABD', year: 1941,
@@ -1467,7 +1485,7 @@ const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
-  typhoon: 9.73, il10: 11.12, ju87b: 11.0, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
+  typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,

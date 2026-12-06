@@ -36,6 +36,8 @@ STYLES = {
     'i16': dict(scheme='plain', top=0x4D5E35, under=0x93B2C4, demarc=-0.3, cowl=0.3, wood=True, fabric=('ail', 'elev', 'rud', 'flap'), spec=0.26),
     # A6M2 Model 21: her yeri ameiro (parlak gri-yeşil), motor kaportası mavi-siyah; kumaş kaplı kumanda yüzeyleri
     'a6m': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.25, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
+    # D3A1 (Pearl Harbor dönemi): bütünüyle ameiro gri-yeşil, kaporta mavimsi siyah
+    'd3a': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.2, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
     # Ki-43-I (1942, 64. Sentai düzeni): üst ordu koyu yeşili, alt gri-yeşil; kaportanın üstünde mavi-siyah parlama önleyici,
     # kanat hücum kenarının iç yarısında sarı tanıma şeridi, kuyruğun önünde beyaz muharebe bandı, göbek kırmızımsı kahve
     'ki43': dict(scheme='plain', top=0x3F4A33, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.87, fabric=('ail', 'elev', 'rud'), spec=0.3,
