@@ -38,6 +38,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   sb2c: 'curtiss-sb2c-4-helldiver',
   yak3: 'yakovlev-yak-3',
   la7: 'lavochkin-la-7',
+  ki84: 'nakajima-ki-84-hayate',
   f6f5: 'grumman-f6f-5-hellcat',
   a26b: 'douglas-a-26b-invader',
   ar234: 'arado-ar-234-blitz',

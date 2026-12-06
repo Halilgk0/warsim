@@ -234,6 +234,7 @@ export const TECH: TechNode[] = [
   ...(EARLY ? [
     ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
     ac('ki61', 'enerji', 3, 190, ['m_v12']),
+    ac('ki84', 'enerji', 4, 220, ['m_radial2']),
   ] : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),

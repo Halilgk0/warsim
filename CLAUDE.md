@@ -94,7 +94,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       düşüşünü alır. Modeli temel sürümün `case`'ini paylaşır (`models.ts` `me262`), farkı bir bayrakla kurulur.
     - Ülke ağaçları için yeni uçaklar (2026-12-06'dan; plan `docs/YAPILACAKLAR.md`; kullanıcı kararı: yapıldıkça erken erişim
       sunucusuna gider, haber yazılmaz): Ki-43-I Hayabusa (`ki43`), Ki-61-I Hien (`ki61`; standart Otsu, Hei'nin MG 151/20'leri silah
-      kiti; boyası `doku.py` `blotch`: çıplak metal üstüne benek). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      kiti; boyası `doku.py` `blotch`: çıplak metal üstüne benek), Ki-84-Ia Hayate (`ki84`; Homare'nin deniz seviyesi gücü
+      cephedeki gibi düşük alındı, yoksa 5 km'ye 4 dakikada tırmanıyordu). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

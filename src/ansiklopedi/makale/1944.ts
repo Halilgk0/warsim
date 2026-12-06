@@ -366,6 +366,64 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'ki84',
+    summary: t(
+      'Japon ordusunun savaştaki en iyi avcısı: hızlı, çevik ve iyi silahlı; onu yarı yolda bırakan motoru ve işçiliğiydi.',
+      'The Japanese Army’s best fighter of the war: fast, agile and well armed; what let it down was its engine and workmanship.',
+    ),
+    lead: t(
+      'Nakajima Ki-84 Hayate (“bora”), Japon İmparatorluk Ordusu’nun savaşın son yılında çok sayıda kullandığı avcıdır; Müttefikler ona “Frank” kod adını verdi. Hayabusa’nın çevikliğini hız, zırh ve top ile birleştiriyordu. İyi çalışan bir Hayate en iyi Amerikan avcılarıyla boy ölçüşebiliyordu; ama motoru ve üretim kalitesi çoğu zaman buna izin vermedi.',
+      'The Nakajima Ki-84 Hayate (“gale”) was the fighter the Imperial Japanese Army used in large numbers in the last year of the war; the Allies gave it the code name “Frank”. It combined the Hayabusa’s agility with speed, armour and cannon. A Hayate in good order could match the best American fighters, but its engine and build quality often did not allow it.',
+    ),
+    facts: [
+      { k: K.first, v: t('Nisan 1943 (prototip)', 'April 1943 (prototype)') },
+      { k: K.service, v: t('1944', '1944') },
+      { k: K.designer, v: t('Yasushi Koyama', 'Yasushi Koyama') },
+      { k: K.maker, v: t('Nakajima', 'Nakajima') },
+      { k: K.built, v: t('Yaklaşık 3.500', 'About 3,500') },
+      { k: K.engine, v: t('Nakajima Ha-45 Homare, 18 silindirli çift sıralı yıldız, yaklaşık 1.900–1.990 bg', 'Nakajima Ha-45 Homare, 18-cylinder twin-row radial, about 1,900–1,990 hp') },
+      { k: K.speed, v: t('Yaklaşık 631 km/sa, 6.120 m’de', 'About 631 km/h at 6,120 m') },
+      { k: K.guns, v: t('Kanatlarda 2 × 20 mm Ho-5 top, motor kaputunda 2 × 12,7 mm Ho-103 makineli (Ki-84-Ia)', '2 × 20 mm Ho-5 cannon in the wings, 2 × 12.7 mm Ho-103 machine guns above the engine (Ki-84-Ia)') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,24 m / 9,92 m', '11.24 m / 9.92 m') },
+    ],
+    sections: [
+      {
+        h: t('Hayabusa’nın yerine', 'Replacing the Hayabusa'),
+        p: [
+          t(
+            'Ordu 1942’de Hayabusa’nın yerini alacak, ama onun eksiklerini taşımayacak bir avcı istedi: çevik kalacak, bunun yanında hızlı olacak, pilotunu zırhla, depolarını sızdırmaz kaplamayla koruyacak, top taşıyacaktı. Nakajima’da Yasushi Koyama’nın ekibi uçağı küçük çaplı ama çok güçlü 18 silindirli Homare motorunun çevresine kurdu; prototip Nisan 1943’te uçtu.',
+            'In 1942 the Army asked for a fighter to replace the Hayabusa without its shortcomings: it was to stay agile but also be fast, protect its pilot with armour and its tanks with self-sealing lining, and carry cannon. At Nakajima, Yasushi Koyama’s team built the aircraft around the Homare, a compact but very powerful 18-cylinder engine; the prototype flew in April 1943.',
+          ),
+        ],
+      },
+      {
+        h: t('Çin ve Filipinler', 'China and the Philippines'),
+        p: [
+          t(
+            'Hayate 1944 yazında Çin’de savaşa girdi, yıl sonunda Filipinler’deki büyük hava muharebelerinin baş Japon avcısı oldu. Alçak ve orta irtifada hızı, tırmanışı ve dönüşüyle Amerikan pilotlarını şaşırttı. Savaştan sonra ele geçirilen bir uçak, yüksek oktanlı Amerikan yakıtıyla denendiğinde yaklaşık 687 km/sa hıza ulaştı.',
+            'The Hayate went into action in China in the summer of 1944, and by the end of the year it was the main Japanese fighter in the great air battles over the Philippines. At low and medium altitude its speed, climb and turn surprised American pilots. A captured aircraft tested after the war on high-octane American fuel reached about 687 km/h.',
+          ),
+        ],
+      },
+      {
+        h: t('Motor ve işçilik', 'Engine and workmanship'),
+        p: [
+          t(
+            'Kâğıt üzerindeki bu başarım cephede çoğu zaman elde edilemedi. Homare hassas bir motordu; düşük oktanlı yakıt, kötüleşen malzeme ve deneyimsiz işçilikle gücünü veremiyor, sık arıza yapıyordu. İniş takımı bacakları da kötü ısıl işlem yüzünden kırılabiliyordu. Bombardıman altındaki fabrikalarda üretim kalitesi savaşın sonuna doğru daha da düştü.',
+            'This paper performance was often not achieved at the front. The Homare was a delicate engine; on low-octane fuel, with worsening materials and inexperienced labour, it failed to deliver its power and broke down often. The undercarriage legs, poorly heat-treated, could also snap. In factories under bombing, build quality fell further towards the end of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hem hızlı hem çevik bir enerji avcısıdır: iyi tırmanır, pilot zırhı ve sızdırmaz deposu vardır. Kanatta iki 20 mm top ve burunda iki 12,7 mm makineliyle Japon avcılarının en iyi silahlısıdır. Motoru deniz seviyesinde belgelenen kalkış gücünü vermez (cephedeki yakıt ve işçilik). Kanat altına iki atılabilir yakıt tankı alır.',
+        'In the game it is an energy fighter that is both fast and agile: it climbs well and has pilot armour and self-sealing tanks. With two 20 mm cannon in the wings and two 12.7 mm machine guns in the nose it is the best armed of the Japanese fighters. Its engine does not give its documented take-off power at sea level (front-line fuel and workmanship). It carries two drop tanks under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'f6f5',
     summary: t(
       'Pasifik’te en çok düşürme yapan Amerikan uçağı: sağlam, güçlü, pilotunu koruyan.',

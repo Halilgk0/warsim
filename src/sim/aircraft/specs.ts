@@ -382,6 +382,8 @@ const GT: Record<string, GunType> = {
   mg131: { name: '13 mm MG 131', caliber: 'heavy', rpm: 900, dmg: 1.3, mv: 750, disp: 0.017, range: 700 },
   // Ho-103 (Tip 1 makineli top): Browning'in 12,7 × 81 mm fişekli hafif türevi; 36 g'lık mermi, 780 m/sn, dakikada ~900 atış
   ho103: { name: '12,7 mm Ho-103', caliber: 'heavy', rpm: 900, dmg: 1.3, mv: 780, disp: 0.017, range: 650 },
+  // Ho-5: Ho-103'ün 20 × 94 mm'ye büyütülmüşü; hafif mermi (84 g), 750 m/sn, dakikada ~850 atış
+  ho5: { name: '20 mm Ho-5', caliber: 'cannon', rpm: 850, dmg: 4.3, mv: 750, disp: 0.017, range: 650 },
   ff: { name: '20 mm MG FF', caliber: 'cannon', rpm: 520, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
   // MG FF/M (1940'tan): ince cidarlı yüksek patlayıcılı "Minengeschoss" (MG 151/20'ninkiyle aynı mermi), daha hızlı
   ffm: { name: '20 mm MG FF/M', caliber: 'cannon', rpm: 540, dmg: 5.5, mv: 700, disp: 0.02, range: 600 },
@@ -1017,6 +1019,20 @@ const DEFS: AircraftDef[] = [
     buildTime: 125, cruiseAlt: 5000, vmaxKmh: 592, vmaxAlt: 4860,
   },
   {
+    // Ki-84-Ia (Tip 4 avcı): Ha-45-21 (Homare) kalkışta 1.990 bg, 6.100 m'de 1.620 bg; normal ağırlık 3.613 kg, kanat alanı 21 m²;
+    // 6.120 m'de 631 km/sa (Japon yakıtıyla), 5.000 m'ye 5 dk 54 sn, tavan 10.500 m. Pilot zırhı ve sızdırmaz depo var.
+    // Homare cephede düşük oktanlı yakıt ve işçilik yüzünden tam gücünü veremedi: deniz seviyesi gücü ~1.800 bg alındı (sl 1,1).
+    id: 'ki84', name: 'Nakajima Ki-84-Ia Hayate', abbr: 'Ki-84', origin: 'Japonya', year: 1944,
+    generation: 'P2', role: 'fighter', model: 'ki84',
+    description: 'Ordunun savaştaki en iyi avcısı: hem hızlı hem çevik, iyi tırmanır, zırhlıdır. Kanatta iki 20 mm top, burunda iki 12,7 mm makineli taşır.',
+    hp: 140, armor: 0.15, crew: 1, engine: radial('Nakajima Ha-45-21 Homare', 1208, 6100, { propEff: 0.68, sl: 1.1 }),
+    massEmpty: 3080, fuelKg: 530, wingArea: 21.0, span: 11.24, clMax: 1.48, oswald: 0.8, mcrit: 0.74, vneKmh: 800, nMax: 8,
+    roll: [110, 330, 320], tactic: 'energy', tailDragger: true, rearView: 0.6,
+    guns: [gun('ho5', 2, 150, 'wing', 2.0), gun('ho103', 2, 350, 'cowl')],
+    loadouts: [STD],
+    buildTime: 150, cruiseAlt: 6000, vmaxKmh: 631, vmaxAlt: 6120,
+  },
+  {
     id: 'blenheim', name: 'Bristol Blenheim Mk IV', abbr: 'Blenheim IV', origin: 'Birleşik Krallık', year: 1939,
     generation: 'P1', role: 'bomber', model: 'blenheim',
     description: 'Savaşın başında hızlı sayılan hafif bombardıman: yalnızca 450 kg bomba, zayıf savunma. Ucuz ve çabuk üretilir; avcılara karşı çok kırılgan.',
@@ -1452,7 +1468,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ju87b: 11.0, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1468,7 +1484,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki61: [11600, 1.22], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

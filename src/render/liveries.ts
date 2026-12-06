@@ -68,6 +68,8 @@ const AMEIRO = 0xb5b096;
 const IJA_GREEN = 0x3f4a33;
 const IJA_GREY = 0xa9ad9a;
 const IJA_RED_BROWN = 0x6b3a2c;
+/** Ordunun 1944 sonrası fabrika boyası: koyu zeytin (ohryoku nana go shoku). */
+const IJA_OLIVE = 0x4f4d36;
 /** Çıplak alüminyum: gümüş gri. Daha açığı güneşte beyaz boya gibi görünüyordu; parlaklığı yansıma ve parlama verir. */
 const ALUMINIUM = 0xadb3b8;
 
@@ -179,6 +181,8 @@ export const LIVERIES: Record<string, Livery> = {
   ki43: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: IJA_RED_BROWN, len: 0.47 } },
   // Ki-61-I: çıplak metal üstüne sık yeşil benek (sahada boyanırdı), altı çıplak metal
   ki61: two(IJA_GREEN, ALUMINIUM, ALUMINIUM, { camo: 'soft', finish: 'metal' }),
+  // Ki-84: 1944 fabrika boyası, üst koyu zeytin, alt gri-yeşil
+  ki84: { top: [IJA_OLIVE], under: IJA_GREY, finish: 'matte' },
   // Sonraki aşama: MiG-21 çıplak metal; F-4E Vietnam üç tonu; F-15A Compass Ghost; Rafale ve F-22A iki ton gri
   jetDelta: metal(),
   jetHeavy: { top: [FS30219, FS34102, FS34079], under: FS36622, finish: 'matte', camo: 'wavy' },

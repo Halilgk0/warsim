@@ -52,6 +52,7 @@ export const DESC_EN: Record<string, string> = {
   a6m2: 'An extremely light naval fighter with very long range and astonishing agility at low speed. No armour or self-sealing tanks: a few hits are enough. The ailerons stiffen at high speed.',
   ki43: 'The Army’s light, extremely agile fighter: at low speed it out-turns even the Zero, and it climbs quickly. Its only guns are two 12.7 mm machine guns; it has no armour or self-sealing tanks, it is slow, and its speed limit in a dive is low.',
   ki61: 'Japan’s only fighter with an inline engine: it dives fast, it is sturdy, and it has pilot armour and self-sealing tanks. It does not turn as tightly as other Japanese fighters. Standard armament is four 12.7 mm machine guns; two 20 mm cannon can be fitted in the wings.',
+  ki84: 'The Army’s best fighter of the war: both fast and agile, with a good climb and armour. It carries two 20 mm cannon in the wings and two 12.7 mm machine guns in the nose.',
   blenheim: 'A light bomber thought fast when the war began: only 450 kg of bombs and weak defence. Cheap and quick to build; very fragile against fighters.',
   p40e: 'A sturdy fighter, fast in a dive and well armed, but its Allison engine is weak up high. Six 12.7 mm guns; a fighter-bomber everywhere from North Africa to the Pacific.',
   pe2: 'A fast twin-engine dive bomber: it dives at 70° with air brakes and is as fast as a fighter. The Red Army\'s most produced bomber; weak defensive armament.',
