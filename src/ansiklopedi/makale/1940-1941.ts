@@ -123,6 +123,71 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'b5n2',
+    summary: t(
+      'Donanmanın gemi taarruz uçağı: Pearl Harbor’da ve büyük uçak gemisi muharebelerinde torpido ve bomba taşıdı.',
+      'The Navy’s carrier attack aircraft: it carried torpedoes and bombs at Pearl Harbor and in the great carrier battles.',
+    ),
+    lead: t(
+      'Nakajima B5N (Donanma Tip 97 Gemi Taarruz Uçağı), savaşın ilk yıllarında Japon uçak gemilerinin torpido ve yatay bombardıman uçağıydı; Müttefikler ona “Kate” kod adını verdi. Üç kişilik, tek motorlu bu uçak hizmete girdiğinde dünyanın en gelişmiş gemi torpido uçaklarından biriydi. Pearl Harbor’da ve 1942’nin uçak gemisi muharebelerinde Amerikan donanmasına en ağır kayıpları verenlerden oldu.',
+      'The Nakajima B5N (Navy Type 97 Carrier Attack Bomber) was the torpedo and level bomber of Japan’s aircraft carriers in the early years of the war; the Allies gave it the code name “Kate”. When it entered service this three-seat, single-engined aircraft was one of the most advanced carrier torpedo bombers in the world. At Pearl Harbor and in the carrier battles of 1942 it inflicted some of the heaviest losses on the American navy.',
+    ),
+    facts: [
+      { k: K.first, v: t('Ocak 1937 (prototip)', 'January 1937 (prototype)') },
+      { k: K.service, v: t('1937; B5N2 1939’dan', '1937; the B5N2 from 1939') },
+      { k: K.maker, v: t('Nakajima; ayrıca Aichi ve Hiro Donanma Cephaneliği', 'Nakajima; also Aichi and the Hiro Naval Arsenal') },
+      { k: K.built, v: t('1.149 (bütün sürümler)', '1,149 (all variants)') },
+      { k: K.engine, v: t('Nakajima Sakae 11, 14 silindirli çift sıralı yıldız, 1.000 bg', 'Nakajima Sakae 11, 14-cylinder twin-row radial, 1,000 hp') },
+      { k: K.speed, v: t('Yaklaşık 378 km/sa, 3.600 m’de', 'About 378 km/h at 3,600 m') },
+      { k: K.guns, v: t('Arkada 1 × 7,7 mm Tip 92; gövde altında bir 800 kg’lık torpido ya da 800 kg’a kadar bomba', '1 × 7.7 mm Type 92 in the rear cockpit; one 800 kg torpedo or up to 800 kg of bombs under the fuselage') },
+      { k: K.crew, v: t('3 (pilot, gözcü-bombacı, telsizci-nişancı)', '3 (pilot, observer-bomb aimer, radio operator-gunner)') },
+      { k: K.size, v: t('15,52 m / 10,30 m', '15.52 m / 10.30 m') },
+    ],
+    sections: [
+      {
+        h: t('Tek kanatlı gemi taarruz uçağı', 'A monoplane carrier attack aircraft'),
+        p: [
+          t(
+            'Donanma 1935’te çift kanatlı torpido uçaklarının yerine tek kanatlı bir gemi taarruz uçağı istedi. Nakajima’nın tasarımında iniş takımı toplanıyor, uzun kanat uçak gemisinde yer kaplamasın diye katlanıyordu. Prototip Ocak 1937’de uçtu ve uçak aynı yıl Tip 97 olarak kabul edildi.',
+            'In 1935 the Navy asked for a monoplane carrier attack aircraft to replace its biplane torpedo bombers. Nakajima’s design had a retractable undercarriage and a long wing that folded to save space on the carrier. The prototype flew in January 1937 and the aircraft was accepted the same year as the Type 97.',
+          ),
+          t(
+            'İlk sürüm B5N1 Çin’de kara hedeflerine karşı kullanıldı. Daha güçlü Sakae motorlu B5N2, 1939’dan sonra uçak gemilerindeki ana sürüm oldu. Uçak torpido taşıdığı gibi, gözcü-bombacının burnun altındaki pencereden nişan aldığı yatay bombardıman da yapabiliyordu.',
+            'The first version, the B5N1, was used against land targets in China. The B5N2, with the more powerful Sakae engine, became the main carrier version from 1939. Besides torpedoes it could carry out level bombing, with the observer-bomb aimer sighting through a window under the nose.',
+          ),
+        ],
+      },
+      {
+        h: t('Pearl Harbor ve uçak gemisi muharebeleri', 'Pearl Harbor and the carrier battles'),
+        p: [
+          t(
+            '7 Aralık 1941’de Pearl Harbor’a saldıran ilk dalgada B5N2’ler torpidolarla ve yüksekten bırakılan 800 kg’lık zırh delici bombalarla zırhlıları vurdu. Bu bombalardan biri USS Arizona’nın cephaneliğini infilak ettirdi.',
+            'On 7 December 1941, in the first wave of the attack on Pearl Harbor, B5N2s struck the battleships with torpedoes and with 800 kg armour-piercing bombs dropped from high altitude. One of these bombs detonated the magazine of USS Arizona.',
+          ),
+          t(
+            '1942’de B5N’lerin torpidoları Mercan Denizi’nde USS Lexington’ın, Midway’de USS Yorktown’ın ve Santa Cruz’da USS Hornet’in batmasında payı olan isabetler aldı. Ama yavaş ve zırhsız uçak, Amerikan avcılarına ve uçaksavarına karşı ağır kayıp verdi; deneyimli mürettebatların yeri doldurulamadı.',
+            'In 1942 B5N torpedoes scored hits that contributed to the loss of USS Lexington in the Coral Sea, USS Yorktown at Midway and USS Hornet at Santa Cruz. But the slow, unarmoured aircraft suffered heavy losses to American fighters and anti-aircraft fire, and its experienced crews could not be replaced.',
+          ),
+        ],
+      },
+      {
+        h: t('Son yıllar', 'The last years'),
+        p: [
+          t(
+            '1943’ten sonra uçak gemilerinde yerini daha hızlı Nakajima B6N Tenzan’a bıraktı. B5N’ler kara üslerinden denizaltı devriyesi ve eğitim için uçmayı sürdürdü, bir kısmına radar takıldı; savaşın son aylarında bazıları kamikaze saldırılarında kullanıldı.',
+            'From 1943 it gave way on the carriers to the faster Nakajima B6N Tenzan. B5Ns went on flying from land bases on anti-submarine patrol and in training, some fitted with radar; in the last months of the war some were used in kamikaze attacks.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: gövde altında iki 250 kg’lık ya da altı 60 kg’lık bomba, ağır bomba araştırmasıyla tek bir 800 kg’lık bomba taşır. Büyük kanadıyla bombardıman uçaklarına göre çok sıkı döner, ama yavaştır ve kendini arkadaki tek bir 7,7 mm tüfekle savunur. Zırhı ve depo koruması yoktur: avcılara karşı refakat ister.',
+        'In the game it is a level bomber: it carries two 250 kg or six 60 kg bombs under the fuselage, or a single 800 kg bomb once heavy bombs are researched. Its large wing lets it turn very tightly for a bomber, but it is slow and defends itself with a single 7.7 mm gun in the rear. It has no armour and no tank protection, so it needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'd3a1',
     summary: t(
       'Pearl Harbor’ın pike bombardıman uçağı: sabit tekerlekli, eliptik kanatlı ve çok isabetli.',

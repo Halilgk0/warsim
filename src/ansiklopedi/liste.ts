@@ -13,6 +13,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ju88a4: 'junkers-ju-88-a-4',
   a6m2: 'mitsubishi-a6m2-zero',
   d3a1: 'aichi-d3a1-val',
+  b5n2: 'nakajima-b5n2-kate',
   ki43: 'nakajima-ki-43-i-hayabusa',
   spitfire5: 'supermarine-spitfire-mk-vb',
   bf109f: 'messerschmitt-bf-109-f-4',

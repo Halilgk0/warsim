@@ -542,6 +542,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rk', name: '6 × 500 lb + 8 × HVAR', place: [P('b', 'lb500', 2), P('r', 'hvar', 4)] },
     ],
   },
+  b5n2: {
+    maxLoad: 800, hardpoints: [hp('c', 'Gövde altı', 'center', 1, 6, 800, ['bomb'])],
+    presets: [
+      { id: 'jp250x2', name: '2 × No. 25', place: [P('c', 'jp250', 2)] },
+      { id: 'jp60x6', name: '6 × No. 6', place: [P('c', 'jp60', 6)] },
+      { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
+    ],
+  },
   g4m2: {
     maxLoad: 1000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 6, 250, ['bomb']), hp('c', 'Gövde altı', 'center', 1, 1, 800, ['bomb'])],
     presets: [

@@ -103,7 +103,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       gövde altı askıda, ağır bomba araştırmasıyla), Yokosuka D4Y3 Suisei (`d4y3`, model `d4y`; çizim aynı gövdeli D4Y4'tür, RATO roketleri ve
       dış bombası alınmadı; ikinci mürettebat `canopySink.push(... crew: true)` ile kapaktan sonra; bomba `jp500` bölmede), Nakajima
       Ki-44-II Shoki (`ki44`; J2M'in çizimi olmadığı için önleme avcısı olarak; enerji şeridinde Ki-43 ile Ki-61 arasında; kök dolgusunda
-      flap dolgunun uzun veterinden başlarsa firar kenarından taşar, flap dolgunun dışından başlatıldı). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      flap dolgunun uzun veterinden başlarsa firar kenarından taşar, flap dolgunun dışından başlatıldı), Nakajima
+      B5N2 “Kate” (`b5n2`, model `b5n`; torpido oyunda yok, yatay bombardıman; bombardıman şeridi basamak 2: A6M2 ve D3A1 ile aynı yıl
+      ve basamakta, `nationPaths` eşitleri birbirine bağlamaz; tırmanış ve tavan belgedeki 800 kg yükle tutar). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.
