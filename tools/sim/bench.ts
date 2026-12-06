@@ -32,6 +32,8 @@ export const BENCH: [string, string, number, number, string, number?, number?][]
   ['mig15', 'f80c', 0.7, 0.9, 'Kore 1950: düz kanatlı jet geride kaldı'],
   ['f86f', 'mig15', 0.5, 0.65, 'Kore: alçak/orta irtifada F-86F biraz üstün'],
   ['me262', 'meteor3', 0.55, 0.75, 'Me 262 daha hızlı ve ağır silahlı'],
+  ['ki43', 'hurricane1', 0.5, 0.7, 'Malaya / Burma 1942: Hayabusa dönüşte üstün, silahı zayıf'],
+  ['ki43', 'p40e', 0.35, 0.55, 'Çin / Burma: P-40 dal-vur ile dengeyi kurdu'],
 ];
 
 /**

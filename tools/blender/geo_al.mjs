@@ -99,7 +99,7 @@ function modelMeta(k) {
 
 const meta = modelMeta(kind);
 const PORT = 5341;
-const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
+const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', ...(process.env.VITE_EDITION === 'erken' ? ['--mode', 'erken'] : [])], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => vite.stdout.on('data', (d) => String(d).includes('Local') && r()));
 const b = await chromium.launch({ channel: 'chrome', headless: true });
 try {

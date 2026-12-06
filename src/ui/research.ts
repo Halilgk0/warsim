@@ -20,6 +20,7 @@ import { RADAR_REF_SIZE, RADAR_SETS, RADAR_SET_ORDER, flatRange, type RadarSetDe
 import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
 import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
+import { EARLY } from '../edition';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
 /** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler (sonraki nesiller eklenecek). */
@@ -168,20 +169,28 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   for (const line of LINE_ORDER) {
     const list = nodes.filter((n) => n.line === line).map((t) => ({ t, sp: SPECS[t.specId!] })).filter((e) => e.sp)
       .sort((a, b) => a.sp.year - b.sp.year || (a.t.rank ?? 0) - (b.t.rank ?? 0));
-    const rowsEnd: number[] = [];
-    for (const e of list) {
-      const yr = stageOf(e.t) < stage ? Y0 : e.sp.year;
-      const x = LANE_HEAD + (yr - Y0) * PX + 6;
-      let row = rowsEnd.findIndex((end) => end <= x);
-      if (row < 0) {
-        row = rowsEnd.length;
-        rowsEnd.push(0);
+    // Erken erişim (ülke yolları): her ülkenin uçakları şeridin içinde kendi satırlarında durur, ülkeler ilk uçağının yılına göre
+    // alt alta. Ortak panoda bütün şerit tek havuzdu: başka ülkenin yol çizgisi araya giren kartın arkasından geçiyor (I-16 → Yak-3
+    // çizgisi Ki-43-I'in arkasından), ülkesinin bir önceki uçağına bağ görünmüyordu (2026-12-06).
+    const groups = EARLY ? [...new Set(list.map((e) => e.sp.origin))].map((o) => list.filter((e) => e.sp.origin === o)) : [list];
+    let rows = 0;
+    for (const group of groups) {
+      const rowsEnd: number[] = [];
+      for (const e of group) {
+        const yr = stageOf(e.t) < stage ? Y0 : e.sp.year;
+        const x = LANE_HEAD + (yr - Y0) * PX + 6;
+        let row = rowsEnd.findIndex((end) => end <= x);
+        if (row < 0) {
+          row = rowsEnd.length;
+          rowsEnd.push(0);
+        }
+        rowsEnd[row] = x + CW + 8;
+        placed.push({ t: e.t, sp: e.sp, x, y: y + 8 + (rows + row) * (CH + 8) });
       }
-      rowsEnd[row] = x + CW + 8;
-      placed.push({ t: e.t, sp: e.sp, x, y: y + 8 + row * (CH + 8) });
+      rows += rowsEnd.length;
     }
     if (!list.length && stage === 2) continue;
-    const h = Math.max(1, rowsEnd.length) * (CH + 8) + 12;
+    const h = Math.max(1, rows) * (CH + 8) + 12;
     lanes.push({ line, y, h });
     y += h;
   }
@@ -216,9 +225,9 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
       const x2 = p.x;
       const y2 = p.y + CH / 2;
       if (p.x - (q.x + CW) < 24) {
-        // Alt satırdaki halef: öncülün altından in, soldan gir
+        // Başka satırdaki yakın halef: öncülün altından in (halef üst satırdaysa üstünden çık), soldan gir
         const x1 = q.x + 18;
-        const y1 = q.y + CH;
+        const y1 = p.y < q.y ? q.y : q.y + CH;
         links += `<path d="M${x1},${y1} C${x1},${y2} ${x1},${y2} ${x2},${y2}" class="${cls}"/>`;
       } else {
         const x1 = q.x + CW;

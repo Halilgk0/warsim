@@ -92,6 +92,22 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       gerçekteki gibi deniz seviyesinde en hızlı olacakları biçimde seçildi.
     - Türev sürüm (Me 262 A-1a/U4, `me262u4`): kendi belgelenmiş tavanı yoksa tanımda `lapseOf` ile temel sürümün irtifa
       düşüşünü alır. Modeli temel sürümün `case`'ini paylaşır (`models.ts` `me262`), farkı bir bayrakla kurulur.
+    - Ülke ağaçları için yeni uçaklar (2026-12-06'dan; plan `docs/YAPILACAKLAR.md`; kullanıcı kararı: yapıldıkça erken erişim
+      sunucusuna gider, haber yazılmaz): ilk uçak Ki-43-I Hayabusa (`ki43`). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
+      tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
+      yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.
+      - Grafik ayarı: Düşük kalitede düşük ayrıntılı model (kodla boyalı), Orta ve Yüksek'te Blender dokusu ve uzakta seyrek kopya
+        kendiliğinden; yeni modelin üçgen sayısı ötekilerin aralığında kalmalı (ayrıntılı 26–44 bin, düşük 4–7 bin;
+        `tools/denetim/ucak_bak.mjs` ikisini de yazar). Çizimden fazla satır almak sayıyı ikiye katlar (Ki-43 ilk hâliyle 45 bin /
+        10 bin; gövde 32 → 14 kesit, kanat 17 → 11 satırla 28 bin / 6 bin, silüet aynı). Küçük süs parçaları (silindir başları,
+        kaporta yarıkları, namlu ağızları) `DETAIL ? [...] : []` ile yalnız ayrıntılı modelde. Üç kalitede oyun içi görüntü:
+        `node tools/denetim/ucak_oyun.cjs <port> <uçak> <klasör>` (pistte, havada, uzakta).
+      - Üretim ve araştırma görselleri ağaçtan okur: yeni uçak için `VITE_EDITION=erken node tools/uretim/gorseller.mjs ac-<uçak>`.
+      Yeni uçağın dokunduğu yerler: `specs.ts` (tanım, `LENGTHS`, `SPIN_PRONE`, `CEILINGS` + `sim:ceiling`), `specsEn.ts`,
+      `stores.ts`, `tech.ts`, `flightModel.ts` (`TAIL_ANGLE`, `gearHeight`), `models.ts` (model, `landingGear`, `SKIN_KINDS`),
+      `liveries.ts`, `tools/blender/doku.py` `STYLES`, ansiklopedi makalesi ve `liste.ts`, görseller (ansiklopedi, üretim, kart),
+      `tools/sim/bench.ts` (tarihî eşleşme satırı).
   - `ai/`: kol, dalaş, pike, taarruz, bombardıman, taret, pist operasyonları.
     - Uzaktan ateş topu (`GunSpec.standoff`; 50 mm MK 214 A): bombardıman kutusunun en yakın uçağına arkadan, nişancı
       menzili dışından ateş eder, menzile girmeden yana kırıp yeniden arkaya geçer (`combat.ts` `standoffAttack`). Sesi
@@ -128,6 +144,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         kalırsa paterne döner; flap ve takımla ağır uçak tırmanamıyordu. Tutunma hızına yakın uçak paternde burnunu hafif indirir.
       - İniş izni 300 sn'de düşer ama son yaklaşmada ve yerde düşmez (`airbase.ts`); sırasını yaklaşmada kaybeden pas geçer.
       - Motoru duran uçak (`weak`) paternde tırmanmaz, yaklaşma noktası kendi irtifasına göre yakına alınır, flap son yaklaşmada açılır.
+      - Düzleştirmede (`flare`) hız tutunma hızının %115'inin altına inince alçalma dikleşir (eğime +0,06'ya dek; 2026-12-06): kanat
+        yükü düşük, yavaş uçak (Ki-43-I, tutunma ~100 km/sa) gazı kapalı sığ süzülüşte hızını yitirip pistin üstünde düşüyordu
+        (32 inişte 6 → 1 kaza; Sıfır 2/24 → 0/32, Hurricane 1/24 → 0/32; bombardıman ve jet inişleri aynı).
       - Bekleme çemberinin yarıçapı uçağın hızında 2,2 g ile uçulabilir olmalı (`ops.ts` hold: en az v²/(g·√(n²−1))·1,5). Stil yarıçapı (1,4–2,3 km)
         pervaneli içindi: Canberra, Ar 234 ve Il-28 çemberi tutamayıp alçalmak yerine 11 km'ye tırmanıyor, yakıtı bitene dek dönüyordu
         (2026-11-21, oyuncu bildirimi). Yüksekten dönen jet bombardıman kolu ve 4'lü iniş: eski 0/16'ya yakın, yeni 16/16 (scratchpad `kontrol/inis.ts`, `canberra.ts`).
@@ -403,6 +422,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       karşılaştırılır): `JetHull` kesit listesinden gövde, kanopi ve kanal yapar; `jetCanopy`, `jetFin`, `jetGear`,
       `sideIntake`, `glassFrames`. Yeni uçak için önce Wikimedia Commons'ta "<uçak> 3-view" ara. Sim'deki `gearHeight`
       takımla uyuşmalı.
+    - Yeni modelin silüeti çizimin üstüne bindirilerek denetlenir (`tools/denetim/ucak_bak.mjs`: dik yan, üst, ön görünüş sabit
+      piksel/metreyle; 2026-12-06, Ki-43-I). Çizim SVG ise ince panel çizgileri atılıp yalnız dış hat taranabilir (ölçüler betikle
+      okunur, elle değil). Gövde üst hattı kokpitte eşiğe indirilmez: kapak camı gövdenin üstüne oturur, yanında boşluk kalmasın.
+    - Pitot borusu kendiliğinden kanat altına eklenir; yeri çizimde başkaysa modelde çizilir ve tanımda `ownPitot` verilir.
     - Pervaneliler de çizimden kurulur: gövde `JetHull`, kanat ve yatay kuyruk çizim satırlarından `planWing` (`WingRow`),
       düz menteşeli kuyruk `hingedFin`, ayrık flap `splitFlap` / `rowFlap`, pike freni `rowBrake`, kafesli kapak `jetCanopy`
       `rails`, camlı burun `noseGlass`, taret `turretDome`, alt renkli parça `underPaint`, takım `propGear`, `noseWheel`,
@@ -435,8 +458,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Tu-14 kuyruk tareti `taret0`: nişancının hedefine döner (`t.aim`), boştayken geriye bakar.
       - Ar 234 C kalkış roketleri `rato`: kalkışta yanar (30 sn), havada atılır, paraşütle rüzgârla düşer (`gameRenderer.ts`
         `rato`, `ratoDrops`); inince yeniden takılı görünür.
-    - **Blender dokuları** (2026-11-20; araçlar ve adımlar `tools/blender/README.md`): araştırma ağacındaki 51 uçağın oyun
-      geometrisi Blender'da UV açılıp dokulanır (boya, normal haritası: panel, perçin, vida; AO + parlaklık), MiG-15'in gövdesi
+    - **Blender dokuları** (2026-11-20; araçlar ve adımlar `tools/blender/README.md`): araştırma ağacındaki uçakların (51;
+      2026-12-06'da yerelde Ki-43-I ile 52) oyun geometrisi Blender'da UV açılıp dokulanır (boya, normal haritası: panel, perçin, vida; AO + parlaklık), MiG-15'in gövdesi
       Blender'da kurulur. Yalnız ayrıntılı modelde: Orta ve Yüksek kalite, hangar vitrini; Düşükte kodla boyanmış model.
       - Dosyalar `public/ucak` (`<tür>.glb` Draco, `_albedo/_normal/_aos.webp`; normal haritası kayıpsız), çözücü `public/draco`.
         Ham çıktılar `tools/blender/cikti` (git dışı). Service worker'a girmez (internetsizken kodla boyanmış model).
@@ -712,7 +735,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   ülke yolları (tech.ts nationPaths: her uçak kendi ülkesinin önceki uçağından açılır; şeritler aynı); basic sandbox mode
   ("Oyuna başla"nın altındaki düğme ve açılır pencere, `mainMenu.ts` `sandboxBtn` / `sandboxPop`: başlangıç parası, önizleme haritasına dokunulan yere en yakın uygun
   havuz noktası `rollStartSites(…, at)`; oyunda duraklatma menüsünde inşaat, araştırma ve üretim anahtarları `Team.sandbox`,
-  `world.instant`; yalnız oyuncu tarafı, kayda yazılır).
+  `world.instant`; yalnız oyuncu tarafı, kayda yazılır). 2026-12-06'dan ülke ağaçlarının yeni uçakları da (ilk: Ki-43-I; listeye
+  madde eklenmedi, kullanıcı duyuru istemedi) ve panoda ülke satırları (`research.ts` `layoutTimeline`: her şeritte ülkenin
+  uçakları kendi satırlarında; ortak panoda başka ülkenin yol çizgisi araya giren kartın arkasından geçiyordu). `EARLY` Node'da da
+  bilinir (`edition.ts`: `import.meta.env` yoksa ortam değişkeni `VITE_EDITION`; `vite.config.ts` erken kipte koyar): derlemede
+  ansiklopedi sayfaları ve site haritası erken ağaçla üretilir. Erken dalı ana dalla `git merge origin/main` ile güncellenir
+  (2026-12-06; çakışma yalnız `edition.ts` listesi ve `mainMenu.ts`).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

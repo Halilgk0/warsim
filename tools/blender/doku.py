@@ -28,11 +28,17 @@ data = data['parts'] if isinstance(data, dict) else data
 #   top / camo: renkler (hex); under: alt renk; demarc: gövdede üst rengin indiği normal y sınırı (alçak = -0,5)
 #   cowl: bu z'nin önü motor kaportası (Dzus vidaları; cowl_color ayrı renk); wood: ahşap gövde (perçin ve çerçeve yok)
 #   fabric: kumaş kaplı kumanda yüzeyleri (ail, elev, rud, flap); spec: boya parlaklığı; walk_both: iki kanat kökünde basma yeri
+#   le: hücum kenarı şeridi (le_span: açıklık oranı aralığı, yoksa dış kanat 0,42–0,86; le_w: veter oranı, yoksa 0,07); band: gövde bandı
+#   (band_w: yarı genişlik, m); antiglare: (z0, z1, renk), antiglare_ny: yüzey normalinin y eşiği (yoksa 0,35; büyüdükçe şerit daralır)
 STYLES = {
     # I-16 tip 24 (1939–41): üst ve gövde yanları AII yeşil, altı açık mavi; ahşap (kontrplak) gövde, kumaş kumanda yüzeyleri
     'i16': dict(scheme='plain', top=0x4D5E35, under=0x93B2C4, demarc=-0.3, cowl=0.3, wood=True, fabric=('ail', 'elev', 'rud', 'flap'), spec=0.26),
     # A6M2 Model 21: her yeri ameiro (parlak gri-yeşil), motor kaportası mavi-siyah; kumaş kaplı kumanda yüzeyleri
     'a6m': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.25, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
+    # Ki-43-I (1942, 64. Sentai düzeni): üst ordu koyu yeşili, alt gri-yeşil; kaportanın üstünde mavi-siyah parlama önleyici,
+    # kanat hücum kenarının iç yarısında sarı tanıma şeridi, kuyruğun önünde beyaz muharebe bandı, göbek kırmızımsı kahve
+    'ki43': dict(scheme='plain', top=0x3F4A33, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.87, fabric=('ail', 'elev', 'rud'), spec=0.3,
+                 antiglare=(-0.08, 1.66, 0x1E2228), antiglare_ny=0.78, le=0xD8A23A, le_span=(0.13, 0.5), le_w=0.04, band=0xE6E6DE, band_w=0.1, spinner=0x6B3A2C),
     # Blenheim IV (1940, Bomber Command): üst Dark Earth / Dark Green, altı Night; gövdede ayrım alçakta
     'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=-0.45, fabric=('ail', 'elev', 'rud'), walk_both=True),
     # RAF 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbek ve gövde bandı, sarı hücum kenarı
@@ -1140,16 +1146,17 @@ if RK not in LEGACY:
     if ST.get('antiglare'):
         # Parlama önleyici (zeytin yeşili): burnun üstü, ön camın önünde
         a0, a1 = ST['antiglare'][:2]
-        col = np.where((fus2 & (z2 > a0) & (z2 < a1) & (ny2 > 0.35))[..., None], lin(ST['antiglare'][2] if len(ST['antiglare']) > 2 else 0x4B4C35), col)
+        col = np.where((fus2 & (z2 > a0) & (z2 < a1) & (ny2 > ST.get('antiglare_ny', 0.35)))[..., None], lin(ST['antiglare'][2] if len(ST['antiglare']) > 2 else 0x4B4C35), col)
     if ST.get('band'):
         # RAF gövde bandı (18 inç, Sky), yatay kuyruğun önünde
         bz = float(TR[:, 2].max()) + 0.45
-        col = np.where((fus2 & (np.abs(z2 - bz) < 0.23))[..., None], lin(ST['band']), col)
+        col = np.where((fus2 & (np.abs(z2 - bz) < ST.get('band_w', 0.23)))[..., None], lin(ST['band']), col)
     if ST.get('le'):
         # Dış kanatta sarı hücum kenarı şeridi (RAF 1941 sonrası)
         sp_ = float(WR[-1, 0])
         xc2 = (np.interp(np.abs(x2), WR[:, 0], WR[:, 2]) - z2) / np.maximum(np.interp(np.abs(x2), WR[:, 0], WR[:, 3]), 0.3)
-        col = np.where((wg2 & (np.abs(x2) > 0.42 * sp_) & (np.abs(x2) < 0.86 * sp_) & (xc2 < 0.07))[..., None], lin(ST['le']), col)
+        le0, le1 = ST.get('le_span', (0.42, 0.86))
+        col = np.where((wg2 & (np.abs(x2) > le0 * sp_) & (np.abs(x2) < le1 * sp_) & (xc2 < ST.get('le_w', 0.07)))[..., None], lin(ST['le']), col)
     if ST.get('spinner') is not None:
         # Pervane göbeği: gövdenin en önünden ileri (tek motorlu) ya da nacellenin önü
         sm = fus2 & (z2 > Z1 + 0.02)

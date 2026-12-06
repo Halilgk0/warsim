@@ -64,6 +64,10 @@ const AMT12 = 0x4c565d;
 const AII_GREEN = 0x4d5e35;
 // Japonya
 const AMEIRO = 0xb5b096;
+/** Japon ordusu (IJA): koyu yeşil üst, gri-yeşil alt (hairyokushoku), pervane ve göbekte kırmızımsı kahve astar. */
+const IJA_GREEN = 0x3f4a33;
+const IJA_GREY = 0xa9ad9a;
+const IJA_RED_BROWN = 0x6b3a2c;
 /** Çıplak alüminyum: gümüş gri. Daha açığı güneşte beyaz boya gibi görünüyordu; parlaklığı yansıma ve parlama verir. */
 const ALUMINIUM = 0xadb3b8;
 
@@ -171,6 +175,8 @@ export const LIVERIES: Record<string, Livery> = {
   tu14: metal(),
   // Japon: erken Sıfır açık gri (ameiro), yarı parlak
   a6m: { top: [AMEIRO], under: AMEIRO, finish: 'gloss' },
+  // Ki-43-I: ordunun koyu yeşili, altı gri-yeşil; pervane göbeği kırmızımsı kahve
+  ki43: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: IJA_RED_BROWN, len: 0.47 } },
   // Sonraki aşama: MiG-21 çıplak metal; F-4E Vietnam üç tonu; F-15A Compass Ghost; Rafale ve F-22A iki ton gri
   jetDelta: metal(),
   jetHeavy: { top: [FS30219, FS34102, FS34079], under: FS36622, finish: 'matte', camo: 'wavy' },

@@ -89,7 +89,7 @@ export function approachSpeed(ac: Aircraft): number {
 
 /** Model merkezinin tekerleklere yüksekliği. */
 /** Kuyruk üstü yer açısı (derece): çizimde ana teker ile kuyruk tekerinin altından geçen doğru. Yoksa 11. */
-const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
+const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, ki43: 10.6, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
 
 /** Kuyruk tekerlekli uçağın yerde durduğu burun açısı (derece). */
 export function groundAngle(spec: AircraftSpec): number {
@@ -115,6 +115,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f8f') return 1.99;
   if (spec.id === 'i16') return 1.46;
   if (spec.id === 'a6m2') return 1.69;
+  // Ki-43-I çizimden: ana teker pervane ekseninin 1,90 m altında; 10,6° kuyruk üstü duruşta 1,78 (ikisinin ortası)
+  if (spec.id === 'ki43') return 1.84;
   if (spec.id === 'seafury') return 2.15;
   if (spec.id === 'il2') return 2.03;
   if (spec.id === 'il2m3') return 2.03;

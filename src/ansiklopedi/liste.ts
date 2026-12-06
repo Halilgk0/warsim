@@ -12,6 +12,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   blenheim: 'bristol-blenheim-mk-iv',
   ju88a4: 'junkers-ju-88-a-4',
   a6m2: 'mitsubishi-a6m2-zero',
+  ki43: 'nakajima-ki-43-i-hayabusa',
   spitfire5: 'supermarine-spitfire-mk-vb',
   bf109f: 'messerschmitt-bf-109-f-4',
   il2: 'ilyushin-il-2',

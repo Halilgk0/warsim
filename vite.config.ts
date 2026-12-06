@@ -12,6 +12,8 @@ import { serviceWorker } from './tools/sw/vite';
 // (npm run dev:erken, npm run serve:erken). Arama motorlarına kapalı: ana sitenin kopyası olarak çıkmasın.
 export default defineConfig(({ mode }) => {
   const early = mode === 'erken';
+  // Node tarafında yüklenen kod da (derlemede ansiklopedi sayfaları ve site haritası) sürümü bilsin: src/edition.ts
+  if (early) process.env.VITE_EDITION = 'erken';
   return {
     base: './',
     build: early ? { outDir: 'dist-erken' } : {},

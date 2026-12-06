@@ -123,6 +123,76 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'ki43',
+    summary: t(
+      'Ordunun “Hayabusa”sı: çok hafif, çok çevik, ama yalnız iki makineli tüfekli.',
+      'The Army’s “Hayabusa”: very light, very agile, but armed with only two machine guns.',
+    ),
+    lead: t(
+      'Nakajima Ki-43 Hayabusa (“gökdoğan”), Japon İmparatorluk Ordusu’nun savaş boyunca en çok kullandığı avcıdır; Müttefikler ona “Oscar” kod adını verdi. Son derece hafif ve çevikti; Müttefik pilotlar onu sık sık donanmanın Sıfır’ıyla karıştırdı. Zayıf silahı, zırhsızlığı ve sızdırmaz deposunun olmayışı ise baştan beri en büyük eksiğiydi.',
+      'The Nakajima Ki-43 Hayabusa (“peregrine falcon”) was the fighter the Imperial Japanese Army used most throughout the war; the Allies gave it the code name “Oscar”. It was extremely light and agile, and Allied pilots often mistook it for the navy’s Zero. Its weak armament, lack of armour and lack of self-sealing tanks were its greatest shortcomings from the start.',
+    ),
+    facts: [
+      { k: K.first, v: t('Ocak 1939 başı (prototip)', 'Early January 1939 (prototype)') },
+      { k: K.service, v: t('Ekim 1941', 'October 1941') },
+      { k: K.designer, v: t('Hideo Itokawa', 'Hideo Itokawa') },
+      { k: K.maker, v: t('Nakajima; sonraki sürümleri Tachikawa da üretti', 'Nakajima; later variants also built by Tachikawa') },
+      { k: K.built, v: t('5.919 (bütün sürümler); 716’sı Ki-43-I', '5,919 (all variants), of which 716 were Ki-43-I') },
+      { k: K.engine, v: t('Nakajima Ha-25 (Ordu Tip 99), 14 silindirli çift sıralı yıldız, yaklaşık 950 bg', 'Nakajima Ha-25 (Army Type 99), 14-cylinder twin-row radial, about 950 hp') },
+      { k: K.speed, v: t('Yaklaşık 495 km/sa, 4.000 m’de', 'About 495 km/h at 4,000 m') },
+      { k: K.guns, v: t('Motor kaputunda 2 × 12,7 mm Ho-103 makineli (Ki-43-I Hei); ilk üretimde 2 × 7,7 mm Tip 89', '2 × 12.7 mm Ho-103 machine guns above the engine (Ki-43-I Hei); 2 × 7.7 mm Type 89 on the first production aircraft') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,44 m / 8,83 m', '11.44 m / 8.83 m') },
+    ],
+    sections: [
+      {
+        h: t('Ki-27’nin yerine', 'Replacing the Ki-27'),
+        p: [
+          t(
+            'Ordu, 1937’de sabit iniş takımlı Ki-27’nin yerini alacak avcıyı yalnız Nakajima’dan istedi: daha hızlı ve daha uzun menzilli olacak, ama Ki-27 kadar çevik dönecekti. İniş takımı toplanan prototip Ocak 1939’da uçtu ve pilotları hayal kırıklığına uğrattı: ağırdı ve Ki-27 kadar iyi dönemiyordu.',
+            'In 1937 the Army asked Nakajima alone for a fighter to replace the fixed-undercarriage Ki-27: it was to be faster and longer-ranged, yet turn as nimbly as the Ki-27. The prototype, with a retractable undercarriage, flew in January 1939 and disappointed its pilots: it was heavy and could not turn as well as the Ki-27.',
+          ),
+          t(
+            'Nakajima uçağı hafifletti ve dönüşte açılan “kelebek” savaş flaplarını ekledi. Bu flaplarla Ki-43 çok sıkı dönebiliyordu; Ordu onu 1941’de Tip 1 Avcı olarak kabul etti ve ona Hayabusa adını verdi.',
+            'Nakajima lightened the aircraft and added “butterfly” combat flaps that were lowered in a turn. With them the Ki-43 could turn very tightly; the Army accepted it in 1941 as the Type 1 Fighter and gave it the name Hayabusa.',
+          ),
+        ],
+      },
+      {
+        h: t('Malaya ve Burma üzerinde', 'Over Malaya and Burma'),
+        p: [
+          t(
+            'Aralık 1941’de savaş Pasifik’e yayıldığında Hayabusa ile donatılmış yalnız iki alay vardı: 59. ve 64. Sentai. Malaya, Sumatra, Cava ve Burma üzerinde Buffalo ve Hurricane’lerle karşılaştılar; çevik Hayabusa dönüş dalaşında onlara üstün geldi. 64. Sentai’nin komutanı Tateo Kato, Mayıs 1942’de düşürülene kadar Japonya’nın en ünlü avcı pilotlarından biri oldu.',
+            'When the war spread to the Pacific in December 1941 only two regiments flew the Hayabusa: the 59th and 64th Sentai. Over Malaya, Sumatra, Java and Burma they met Buffaloes and Hurricanes, and the nimble Hayabusa had the better of them in turning fights. Tateo Kato, commander of the 64th Sentai, became one of Japan’s most famous fighter pilots before he was shot down in May 1942.',
+          ),
+          t(
+            'İlk uçaklarda kanat, sert dalış çıkışlarında zayıf kalıyordu; birkaç kazadan sonra güçlendirildi.',
+            'On the first aircraft the wing proved weak in hard dive pull-outs; after several accidents it was strengthened.',
+          ),
+        ],
+      },
+      {
+        h: t('Savaşın sonuna kadar', 'To the end of the war'),
+        p: [
+          t(
+            'Daha güçlü motorlu, üç palalı pervaneli Ki-43-II 1942’nin sonunda geldi; pilot zırhı ve depo koruması ancak bu sürümle eklendi. Silahı ise hiç değişmedi: iki 12,7 mm makineli, 1943’ten sonra karşısına çıkan sağlam Amerikan avcılarına ve bombardıman uçaklarına karşı yetersizdi. Hızı da yeni rakiplerinin çok gerisindeydi.',
+            'The Ki-43-II, with a more powerful engine and a three-bladed propeller, arrived at the end of 1942; pilot armour and tank protection came only with this version. The armament never changed: two 12.7 mm machine guns were not enough against the sturdy American fighters and bombers it faced from 1943. It was also far slower than its new opponents.',
+          ),
+          t(
+            'Yine de Ordu’nun en çok üretilen avcısı oldu ve yerine geçecek uçaklar yetişmediği için savaşın son gününe kadar cephede kaldı; son aylarda birçoğu kamikaze saldırılarında kullanıldı.',
+            'Even so it was the Army’s most-produced fighter, and because its replacements were slow to arrive it stayed at the front until the last day of the war; in the final months many were used in kamikaze attacks.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda çok hafif bir dönüş avcısıdır: alçak hızda Sıfır’dan bile sıkı döner ve çabuk tırmanır. Silahı zayıftır: pervanenin arasından ateş eden iki 12,7 mm makineli. Zırhı ve sızdırmaz deposu yoktur; birkaç isabet yeter. Yavaştır, dalışta hız sınırı düşüktür ve karbüratörlü motoru eksi G’de bir an kesilir. Kanat altına iki atılabilir yakıt tankı takılabilir.',
+        'In the game it is a very light turn fighter: at low speed it turns even tighter than the Zero, and it climbs quickly. Its armament is weak: two 12.7 mm machine guns firing through the propeller. It has no armour and no self-sealing tanks, so a few hits are enough. It is slow, its speed limit in a dive is low, and its carburetted engine cuts out for a moment under negative g. Two drop tanks can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'spitfire5',
     summary: t(
       'Bf 109 F’ye yanıt olarak çıkarılan, en çok üretilen Spitfire sürümü.',

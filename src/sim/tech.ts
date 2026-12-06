@@ -228,6 +228,12 @@ export const TECH: TechNode[] = [
   ac('i16', 'hafif', 1, 90, ['m_vp_prop']),
   ac('blenheim', 'bombardiman', 1, 90, ['m_vp_prop']),
   ac('a6m2', 'hafif', 2, 150, ['ac_i16', 'm_radial1']),
+  // Erken erişim: ülke ağaçları için eklenen uçaklar (2026-12-06'dan; plan docs/YAPILACAKLAR.md). Ana oyunda ağaçta yokturlar:
+  // hangarda, ansiklopedide ve pazarda görünmezler. Şerit ve basamak burada; panodaki yeri yılından, uçak önkoşulu ülke yolundan
+  // (nationPaths: ülkesinin bir önceki uçağı).
+  ...(EARLY ? [
+    ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
+  ] : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
   ac('yak3', 'hafif', 4, 200, ['ac_spitfire5']),
@@ -336,6 +342,8 @@ for (const t of TECH) {
  * Erken erişim (2026-12-03, kullanıcı isteği): uçak yolları ülkelere göre. Ağaç ve şeritler aynı; her uçağın uçak önkoşulu kendi
  * ülkesinin uçağıdır: aynı şeritteki bir önceki (yıl, sonra sıra), yoksa aynı türün (avcı ya da saldırı uçağı), o da yoksa ülkenin daha eski herhangi bir uçağı, o da yoksa yalnız
  * teknoloji önkoşulu (ülkenin ilk uçağı). Teknoloji önkoşulları (motor, kanat, jet) ve başlangıç uçakları aynı kalır.
+ * Sıra yıla göredir, panonun sütunları gibi: önkoşul hep soldan gelir (1940'ın A6M2'si → 1941'in Ki-43-I'i). Basamağa göre
+ * sıralamak denendi (2026-12-06): pano geriye bağlanıyor, Blenheim'ın önkoşulu da değişiyordu.
  */
 function nationPaths(list: TechNode[]): void {
   const acs = list.filter((t) => t.kind === 'aircraft' && !t.future && t.specId && SPECS[t.specId]);

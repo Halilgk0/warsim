@@ -329,7 +329,11 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       break;
     }
     case 'flare': {
-      cmd.dir.set(dx, -st.flareSink, dz);
+      // Gazı kapalı süzülürken tutunma hızına yaklaşan uçak burnunu biraz indirir, tekeri erken koyar: kanat yükü düşük, yavaş
+      // uçak (Ki-43-I, tutunma ~100 km/sa) sığ alçalmayla pistin üstünde hızını yitirip düşüyordu (32 inişte 6 kaza, 2026-12-06)
+      const vs = stallSpeed(ac, true);
+      const slow = clamp((vs * 1.15 - ac.speed) / (vs * 0.1), 0, 1);
+      cmd.dir.set(dx, -(st.flareSink + slow * 0.06), dz);
       cmd.throttle = 0;
       cmd.speed = null;
       cmd.maxG = 1.6;

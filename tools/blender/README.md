@@ -24,6 +24,8 @@ node tools/blender/dokular.mjs tools/blender/cikti public/ucak <model> ...
 node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.mjs ac-<uçak>
 ```
 
+- `doku.py`'ye `<geo.json>` ve `<çıktı klasörü>` tam yolla verilir: göreli yolda Blender resmi başka yere kaydeder, betik ilk
+  dosyada "dosya bulunamadı" ile durur (pişirme baştan gerekir).
 - `geo_al.mjs`: boyalı geometri (gövde `solid`, eklemler `j:<ad>`) ve `meta`: modelin `models.ts`'teki çizim satırları
   (WR kanat, TR yatay kuyruk, NR ve `podAt` nacelleler, gövde kesitleri, `hingedFin` kuyrukları, ön cam, pervane; jetlerde
   WingOpts, `jetFin`, NX/NY nacelle profili). Jet nacelle profili hava girişinin dudağını sarar: yalnız en öndeki noktadan
