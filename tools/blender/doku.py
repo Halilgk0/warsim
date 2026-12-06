@@ -44,6 +44,8 @@ STYLES = {
                  antiglare=(-0.08, 1.66, 0x1E2228), antiglare_ny=0.78, le=0xD8A23A, le_span=(0.13, 0.5), le_w=0.04, band=0xE6E6DE, band_w=0.1, spinner=0x6B3A2C),
     # Ki-61-I (Yeni Gine 1943): çıplak metal üstüne sık koyu yeşil benek, altı çıplak metal; burnun üstünde siyah parlama önleyici,
     # kanat hücum kenarının iç yarısında sarı tanıma şeridi; kumaş kaplı kumanda yüzeyleri
+    'ki44': dict(scheme='plain', top=0x3F4A33, under=0xB4B8B6, demarc=-0.3, soft_demarc=True, cowl=0.56, fabric=('ail', 'elev', 'rud'), spec=0.35,
+                 antiglare=(-0.74, 1.69, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.12, 0.5), le_w=0.04),
     'ki61': dict(scheme='metal', demarc=-2, spec=0.5, blotch=(0x3A4630, 1.0), fabric=('ail', 'elev', 'rud'),
                  antiglare=(-0.05, 2.17, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     # Ki-84 (1944 fabrika boyası): üst koyu zeytin, alt gri-yeşil; burnun üstünde siyah parlama önleyici, sarı hücum kenarı şeridi

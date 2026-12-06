@@ -1047,6 +1047,21 @@ const DEFS: AircraftDef[] = [
     buildTime: 120, cruiseAlt: 4500, vmaxKmh: 533, vmaxAlt: 4550,
   },
   {
+    // Ki-44-II Otsu (Tip 2 tek kişilik avcı, Shoki): Ha-109 kalkışta 1.520 bg, 5.200 m'de 1.260 bg; kanat alanı 15 m², normal
+    // ağırlık 2.764 kg; 5.200 m'de 605 km/sa, 5.000 m'ye 4 dk 17 sn, tavan 11.200 m. Önleme avcısı: küçük kanat, yüksek kanat
+    // yüklemesi; tırmanış ve dalış iyi, dönüş Ki-43'ten çok geniş. Pilot zırhı ve sızdırmaz depo var.
+    // clMax 1,5: dönüşte açılan kelebek savaş flapları (Ki-84 gibi). 1,4 ile P-40E'ye karşı %35, 1,5 ile %42 (96 koşu); 1,55 fark etmedi.
+    id: 'ki44', name: 'Nakajima Ki-44-II Shoki', abbr: 'Ki-44-II', origin: 'Japonya', year: 1942,
+    generation: 'P1', role: 'fighter', model: 'ki44',
+    description: 'Ordunun önleme avcısı: küçük kanatlı, güçlü motorlu; çok iyi tırmanır ve dalar, ama Japon avcılarına alışık pilotlar geniş dönüşünü sevmedi. Burunda ve kanatta ikişer 12,7 mm makineli taşır.',
+    hp: 115, armor: 0.12, crew: 1, engine: radial('Nakajima Ha-109', 940, 5200, { propEff: 0.8, sl: 1.15 }),
+    massEmpty: 2440, fuelKg: 330, wingArea: 15.0, span: 9.45, clMax: 1.5, oswald: 0.78, mcrit: 0.72, vneKmh: 850, nMax: 8,
+    roll: [100, 330, 320], tactic: 'energy', tailDragger: true, rearView: 0.6,
+    guns: [gun('ho103', 2, 250, 'cowl'), gun('ho103', 2, 250, 'wing', 1.83)],
+    loadouts: [STD],
+    buildTime: 125, cruiseAlt: 5000, vmaxKmh: 605, vmaxAlt: 5200,
+  },
+  {
     // Ki-43-I Hei (Tip 1 avcı, 1. model C): Ha-25 (Sakae'nin ordu sürümü) 950 bg kalkış, 3.400 m'de 970 bg; normal ağırlık
     // 2.048 kg, kanat alanı 22 m²; 4.000 m'de 495 km/sa, 5.000 m'ye 5 dk 30 sn, tavan 11.750 m. Zırh ve sızdırmaz depo yok;
     // ilk üretimde kanat dalış çıkışlarında zayıftı (hız ve G sınırı düşük).
@@ -1524,7 +1539,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki61: 8.75, ki84: 9.92, g4m2: 19.97, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1540,7 +1555,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.36], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

@@ -239,6 +239,67 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'ki44',
+    summary: t(
+      'Ordunun önleme avcısı: çeviklik yerine hız ve tırmanış için yapılmış küçük kanatlı Shoki.',
+      'The Army’s interceptor: the small-winged Shoki, built for speed and climb rather than agility.',
+    ),
+    lead: t(
+      'Nakajima Ki-44 Shoki, Japon İmparatorluk Ordusu’nun önleme avcısıydı; Müttefikler ona “Tojo” kod adını verdi. Japon avcılarının çevikliğe dayanan geleneğinden ayrılıyordu: küçük bir kanada büyük bir yıldız motor takılmış, hız ve tırmanış her şeyin önüne konmuştu. Çevik Ki-43’e alışmış pilotlar başta onu sevmedi; ama savaşın sonunda B-29’lara karşı Japonya’yı savunan avcılardan biri oldu.',
+      'The Nakajima Ki-44 Shoki was the Imperial Japanese Army’s interceptor; the Allies gave it the code name “Tojo”. It broke with the Japanese tradition of agile fighters: a large radial engine was fitted to a small wing, and speed and climb were put before everything else. Pilots used to the nimble Ki-43 disliked it at first, but by the end of the war it was one of the fighters defending Japan against the B-29s.',
+    ),
+    facts: [
+      { k: K.first, v: t('Ağustos 1940 (prototip)', 'August 1940 (prototype)') },
+      { k: K.service, v: t('1942; Ki-44-II 1943', '1942; the Ki-44-II in 1943') },
+      { k: K.maker, v: t('Nakajima', 'Nakajima') },
+      { k: K.built, v: t('1.225 (bütün sürümler)', '1,225 (all variants)') },
+      { k: K.engine, v: t('Nakajima Ha-109, 14 silindirli çift sıralı yıldız, yaklaşık 1.520 bg', 'Nakajima Ha-109, 14-cylinder twin-row radial, about 1,520 hp') },
+      { k: K.speed, v: t('Yaklaşık 605 km/sa, 5.200 m’de', 'About 605 km/h at 5,200 m') },
+      { k: K.guns, v: t('Ki-44-II Otsu: motor kaputunda 2, kanatlarda 2 olmak üzere 4 × 12,7 mm Ho-103 makineli', 'Ki-44-II Otsu: 4 × 12.7 mm Ho-103 machine guns, two above the engine and two in the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('9,45 m / 8,84 m', '9.45 m / 8.84 m') },
+    ],
+    sections: [
+      {
+        h: t('Önce hız', 'Speed first'),
+        p: [
+          t(
+            'Ordu, Ki-43 ile aynı dönemde Nakajima’dan ikinci bir avcı istedi: bu kez dönüşte değil, hızda ve tırmanışta üstün olacak bir önleme avcısı. Nakajima, bombardıman uçakları için yapılmış Ha-41 yıldız motorunu olabildiğince küçük bir gövdeye ve kısa bir kanada yerleştirdi. Prototip Ağustos 1940’ta uçtu.',
+            'At the same time as the Ki-43, the Army asked Nakajima for a second fighter: this time an interceptor that would excel not in turning but in speed and climb. Nakajima fitted the Ha-41 radial, built for bombers, into the smallest possible fuselage with a short wing. The prototype flew in August 1940.',
+          ),
+          t(
+            'Küçük kanadın getirdiği yüksek kanat yüklemesi, iniş hızını ve dönüş yarıçapını büyüttü. Ki-27 ve Ki-43’e alışmış pilotlar uçağı tehlikeli buldu; buna karşın hızı ve tırmanışı, dönemin bütün Japon avcılarından üstündü. Ki-43’teki gibi dönüşte açılan “kelebek” savaş flapları vardı.',
+            'The high wing loading that came with the small wing raised the landing speed and widened the turn. Pilots used to the Ki-27 and Ki-43 found the aircraft dangerous; yet its speed and climb were better than those of every other Japanese fighter of the time. Like the Ki-43, it had “butterfly” combat flaps that were lowered in a turn.',
+          ),
+        ],
+      },
+      {
+        h: t('Cephede', 'At the front'),
+        p: [
+          t(
+            'Ön üretim uçakları Aralık 1941’den sonra Malaya ve Burma’da küçük bir deneme biriminde savaşa girdi. Daha güçlü Ha-109 motorlu Ki-44-II, 1943’te ana üretim sürümü oldu ve Çin’de, Burma’da ve Sumatra’da kullanıldı. Ocak 1945’te Sumatra’daki Palembang petrol rafinerilerini İngiliz uçak gemilerinin saldırısına karşı savunan avcılar arasında Ki-44’ler de vardı.',
+            'Pre-production aircraft went into action in Malaya and Burma with a small trials unit after December 1941. The Ki-44-II, with the more powerful Ha-109 engine, became the main production version in 1943 and was used in China, Burma and Sumatra. In January 1945 Ki-44s were among the fighters defending the Palembang oil refineries on Sumatra against British carrier strikes.',
+          ),
+        ],
+      },
+      {
+        h: t('Japonya’nın savunması', 'Defending Japan'),
+        p: [
+          t(
+            '1944’ten sonra Ki-44 alaylarının çoğu Japonya’ya çekildi. Hızlı tırmanışı, yüksekten gelen B-29’lara yetişmek için en değerli özelliğiydi. Bazı sürümler bombardıman uçaklarına karşı ağır toplar taşıdı; bazı pilotlar da B-29’lara bindirerek saldırdı. Uçak, savaşın sonuna kadar bu görevde kaldı.',
+            'From 1944 most Ki-44 regiments were withdrawn to Japan. Its fast climb was its most valuable quality for reaching the B-29s that came in high. Some versions carried heavy cannon against the bombers, and some pilots attacked B-29s by ramming them. The aircraft stayed in this role until the end of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda dal-vur avcısıdır: hızlıdır, çok iyi tırmanır ve dalar; ama küçük kanadı yüzünden dönüşü geniştir, iniş hızı yüksektir. Biri motor kaputunda, biri kanatlarda olmak üzere iki çift 12,7 mm makineli taşır. Pilot zırhı ve sızdırmaz deposu vardır ama yakıtı azdır. Kanat altına iki atılabilir yakıt tankı takılabilir.',
+        'In the game it is a boom-and-zoom fighter: it is fast and climbs and dives very well, but its small wing gives it a wide turn and a high landing speed. It carries two pairs of 12.7 mm machine guns, one above the engine and one in the wings. It has pilot armour and self-sealing tanks, but little fuel. Two drop tanks can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'ki61',
     summary: t(
       'Japonya’nın sıra motorlu tek avcısı: Müttefikler onu önce bir Alman ya da İtalyan uçağı sandı.',

@@ -183,6 +183,7 @@ export const LIVERIES: Record<string, Livery> = {
   d3a: { top: [AMEIRO], under: AMEIRO, finish: 'gloss', nose: { color: 0x1e2228, len: 0.87 } },
   g4m: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
   d4y: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.75 } },
+  ki44: { top: [IJA_GREEN], under: ALUMINIUM, finish: 'matte' },
   ki43: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: IJA_RED_BROWN, len: 0.47 } },
   // Ki-61-I: çıplak metal üstüne sık yeşil benek (sahada boyanırdı), altı çıplak metal
   ki61: two(IJA_GREEN, ALUMINIUM, ALUMINIUM, { camo: 'soft', finish: 'metal' }),

@@ -233,6 +233,7 @@ export const TECH: TechNode[] = [
   // (nationPaths: ülkesinin bir önceki uçağı).
   ...(EARLY ? [
     ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
+    ac('ki44', 'enerji', 2, 150, ['m_radial1']),
     ac('ki61', 'enerji', 3, 190, ['m_v12']),
     ac('ki84', 'enerji', 4, 220, ['m_radial2']),
     // Basamak A6M2 ile aynı: ikisi de Japon yolunun başı (biri ötekinin önkoşulu olmaz)
