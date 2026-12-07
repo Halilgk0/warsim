@@ -36,6 +36,9 @@ STYLES = {
     'i16': dict(scheme='plain', top=0x4D5E35, under=0x93B2C4, demarc=-0.3, cowl=0.3, wood=True, fabric=('ail', 'elev', 'rud', 'flap'), spec=0.26),
     # A6M2 Model 21: her yeri ameiro (parlak gri-yeşil), motor kaportası mavi-siyah; kumaş kaplı kumanda yüzeyleri
     'a6m': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.25, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
+    # A6M5 Model 52: üstte donanma koyu yeşili, altı gri-yeşil; siyah kaporta, iç kanat hücum kenarında sarı tanıma şeridi
+    'a6m5': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=1.25, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3,
+                 le=0xD8A23A, le_span=(0.09, 0.6), le_w=0.04),
     # D3A1 (Pearl Harbor dönemi): bütünüyle ameiro gri-yeşil, kaporta mavimsi siyah
     'd3a': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.2, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
     # Ki-43-I (1942, 64. Sentai düzeni): üst ordu koyu yeşili, alt gri-yeşil; kaportanın üstünde mavi-siyah parlama önleyici,
@@ -145,6 +148,9 @@ _tan = lambda deg: math.tan(math.radians(deg))
 _fwZ = lambda d: (920.9 - d) / 85.4
 _p5Z = lambda d: (316.5 - d) / 74.5
 META_FIX = {
+    # A6M5: geo_al A6M2'nin kanat satırlarını (WR) okur; Model 52'nin kısaltılmış, yuvarlak uçlu kanadı (models.ts WR52 aynı satırlar)
+    'a6m5': dict(WR=[[0.45, -0.437, 0.973, 2.725, 0.44], [0.6, -0.42, 0.869, 2.518, 0.42], [2, -0.26, 0.787, 2.156, 0.33], [4, -0.033, 0.631, 1.627, 0.2], [5, 0.081, 0.548, 1.368, 0.13],
+                     [5.2, 0.104, 0.5, 1.3, 0.115], [5.35, 0.121, 0.4, 1.14, 0.095], [5.45, 0.133, 0.23, 0.83, 0.07], [5.52, 0.135, -0.12, 0.04, 0.012]]),
     # F-86F-40: geo_al temel kanadı (W) okur; uç 0,305 m uzun (models.ts sabre40 Object.assign ile aynı)
     'sabre40': dict(WR=[[0.72, -0.6, 2.44, 3.01, 0.32], [5.955, -0.6 + 5.235 * _tan(3), 2.44 - 4.354, 1.354, 0.32 * 0.45]]),
     # Ar 234 C: çift nacelle, iki BMW 003 yan yana (models.ts ar234c engine profili; dış motor 0,8 m dışarıda)

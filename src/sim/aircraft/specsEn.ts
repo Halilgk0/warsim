@@ -5,6 +5,7 @@ export const NAME_EN: Record<string, string> = {
   il2: 'Ilyushin Il-2 (single-seat)',
   il2m3: 'Ilyushin Il-2M3 (two-seat)',
   a6m2: 'Mitsubishi A6M2 Zero (Model 21)',
+  a6m5: 'Mitsubishi A6M5 Zero (Model 52)',
 };
 
 export const ORIGIN_EN: Record<string, string> = {
@@ -53,6 +54,7 @@ export const DESC_EN: Record<string, string> = {
   b17g: 'A four-engine heavy bomber: the "Flying Fortress". Thirteen 12.7 mm machine guns and turbo-supercharged engines; it comes in high, in box formation. Very tough.',
   canberra: 'One of the first jet bombers. No defensive guns: it flies above 12 km, higher and faster than piston fighters and flak can reach.',
   i16: 'One of the first modern monoplane fighters, with a barrel fuselage and stubby wings. It rolls and turns very quickly but is unstable and slower than newer fighters. Four ShKAS fire very fast.',
+  a6m5: 'The most-produced Zero: a stronger Sakae 21 engine, a shortened wing with rounded tips and thrust from its exhaust stacks. Faster than the A6M2, a better diver and quicker to roll at high speed, and still very agile at low speed. It still has no armour or self-sealing tanks, which left it vulnerable against the Hellcat and Corsair.',
   a6m2: 'An extremely light naval fighter with very long range and astonishing agility at low speed. No armour or self-sealing tanks: a few hits are enough. The ailerons stiffen at high speed.',
   ki43: 'The Army’s light, extremely agile fighter: at low speed it out-turns even the Zero, and it climbs quickly. Its only guns are two 12.7 mm machine guns; it has no armour or self-sealing tanks, it is slow, and its speed limit in a dive is low.',
   d4y3: 'A carrier dive bomber as fast as a fighter. It carries its 500 kg bomb inside the fuselage and, with a retractable undercarriage and a small wing, is very clean; it has no armour and no tank protection.',

@@ -182,6 +182,8 @@ export const LIVERIES: Record<string, Livery> = {
   tu14: metal(),
   // Japon: erken Sıfır açık gri (ameiro), yarı parlak
   a6m: { top: [AMEIRO], under: AMEIRO, finish: 'gloss' },
+  // A6M5: donanmanın 1943 boyası, üstte koyu yeşil, altı gri-yeşil; kaporta siyah
+  a6m5: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.82 } },
   // Ki-43-I: ordunun koyu yeşili, altı gri-yeşil; pervane göbeği kırmızımsı kahve
   d3a: { top: [AMEIRO], under: AMEIRO, finish: 'gloss', nose: { color: 0x1e2228, len: 0.87 } },
   g4m: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },

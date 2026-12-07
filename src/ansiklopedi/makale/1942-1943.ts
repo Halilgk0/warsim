@@ -361,6 +361,59 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'a6m5',
+    summary: t(
+      'Sıfır’ın en çok üretilen sürümü: daha hızlı, daha iyi dalan, ama hâlâ zırhsız.',
+      'The most-produced Zero: faster and a better diver, but still unarmoured.',
+    ),
+    lead: t(
+      'A6M5 Model 52, Mitsubishi A6M Sıfır’ın en çok üretilen sürümüdür. Kısaltılmış, ucu yuvarlak kanadı, daha güçlü Sakae 21 motoru ve egzoz itkisiyle A6M2’den belirgin şekilde hızlıydı, daha hızlı dalabiliyordu. Ama 1943’te karşısına çıkan Hellcat ve Corsair ondan hem hızlı hem de çok daha sağlamdı; Sıfır’ın eski üstünlüğü geri gelmedi.',
+      'The A6M5 Model 52 was the most-produced version of the Mitsubishi A6M Zero. With its shortened, round-tipped wing, the more powerful Sakae 21 engine and thrust from its exhausts, it was clearly faster than the A6M2 and could dive faster. But the Hellcat and Corsair it met in 1943 were both faster and far tougher; the Zero’s old superiority never returned.',
+    ),
+    facts: [
+      { k: K.first, v: t('1943', '1943') },
+      { k: K.service, v: t('Sonbahar 1943', 'Autumn 1943') },
+      { k: K.designer, v: t('Jiro Horikoshi', 'Jiro Horikoshi') },
+      { k: K.maker, v: t('Mitsubishi; lisansla Nakajima', 'Mitsubishi; under licence by Nakajima') },
+      { k: K.built, v: t('Sıfır’ın en çok üretilen sürümü (bütün Sıfırlar 10.000’i aşkın)', 'The most-produced Zero variant (more than 10,000 Zeros in all)') },
+      { k: K.engine, v: t('Nakajima Sakae 21, 14 silindirli çift sıralı yıldız, kalkışta 1.130 bg', 'Nakajima Sakae 21, 14-cylinder twin-row radial, 1,130 hp for take-off') },
+      { k: K.speed, v: t('565 km/sa, 6.000 m’de', '565 km/h at 6,000 m') },
+      { k: K.guns, v: t('Kanatlarda 2 × 20 mm Tip 99 Model 2 top (namlu başına 100 mermi), motor kaputunda 2 × 7,7 mm Tip 97 makineli (700’er mermi)', '2 × 20 mm Type 99 Model 2 cannon in the wings (100 rounds per gun), 2 × 7.7 mm Type 97 machine guns above the engine (700 rounds each)') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,0 m / 9,12 m', '11.0 m / 9.12 m') },
+    ],
+    sections: [
+      {
+        h: t('Bir kez daha Sıfır', 'The Zero once more'),
+        p: [
+          t(
+            'Sıfır’ın yerini alacak A7M Reppu’nun gecikmesi üzerine donanma eldeki avcıyı yeniden geliştirmek zorunda kaldı. Model 52’de kanat uçları kesilip yuvarlatıldı, açıklık 12 m’den 11 m’ye indi; kanat kaplaması kalınlaştırıldı ve dalış sınırı yükseldi. Sakae motorunun egzozu tek tek borulara ayrıldı; geriye bakan borular gazı itki olarak kullanıyordu.',
+            'With the A7M Reppu that was to replace the Zero delayed, the navy had to improve the fighter it already had once more. On the Model 52 the wingtips were cut back and rounded, reducing the span from 12 m to 11 m; the wing skin was thickened and the dive limit raised. The Sakae engine’s exhaust was split into individual stacks; pointing aft, they turned the exhaust gas into thrust.',
+          ),
+          t(
+            'Sonraki alt sürümlerde kayışla beslenen toplar, 13,2 mm makineliler, zırhlı ön cam ve yangın söndürücüler eklendi. Her ekleme uçağı ağırlaştırdı; Sıfır’ı efsane yapan hafifliği giderek azaldı.',
+            'Later sub-variants added belt-fed cannon, 13.2 mm machine guns, an armoured windscreen and fire extinguishers. Each addition made the aircraft heavier; the lightness that had made the Zero a legend steadily faded.',
+          ),
+        ],
+      },
+      {
+        h: t('Daha güçlü rakipler karşısında', 'Against stronger opponents'),
+        p: [
+          t(
+            'Haziran 1944’teki Filipin Denizi Muharebesi’nde, çoğu deneyimsiz pilotların uçurduğu Model 52’ler Amerikan Hellcat’leri karşısında ağır kayıplar verdi; Amerikan pilotları bu çarpışmayı “Büyük Mariana Hindi Avı” diye andı. Ekim 1944’ten sonra birçok Sıfır kamikaze saldırılarında kullanıldı.',
+            'At the Battle of the Philippine Sea in June 1944, Model 52s flown mostly by inexperienced pilots suffered heavy losses against American Hellcats; American pilots remembered the battle as the “Great Marianas Turkey Shoot”. From October 1944 many Zeros were used in kamikaze attacks.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda A6M2’nin daha hızlı ve daha güçlü sürümüdür: yaklaşık 565 km/sa ile ondan belirgin şekilde hızlıdır, yükseğe daha iyi tırmanır, daha hızlı dalabilir ve yüksek hızda daha çabuk yuvarlanır. Alçak hızda dönüşte hâlâ çok çeviktir; kanatlardaki 20 mm topların mermisi 100’e çıktı. Zırhı ve sızdırmaz deposu yoktur: Hellcat gibi ağır avcılarla dalış ve hız yarışına girmemeli, onları dönüşe çekmelidir.',
+        'In the game it is a faster, stronger version of the A6M2: at about 565 km/h it is clearly faster, climbs better at altitude, can dive faster and rolls more quickly at high speed. At low speed it is still very agile in the turn, and its 20 mm wing cannon now carry 100 rounds each. It has no armour and no self-sealing tanks: it should not race heavy fighters such as the Hellcat in a dive or at speed, but draw them into a turning fight.',
+      ),
+    ],
+  },
+  {
     id: 'ki61',
     summary: t(
       'Japonya’nın sıra motorlu tek avcısı: Müttefikler onu önce bir Alman ya da İtalyan uçağı sandı.',

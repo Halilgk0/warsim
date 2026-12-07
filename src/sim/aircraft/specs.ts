@@ -1198,6 +1198,22 @@ const DEFS: AircraftDef[] = [
     buildTime: 120, cruiseAlt: 4500, vmaxKmh: 533, vmaxAlt: 4550,
   },
   {
+    // A6M5 Sıfır Model 52 (Tip 0 Model 52, 1943): Sakae 21 (kalkışta 1.130 bg; 2.850 m'de 1.100, 6.000 m'de 980 bg) ve tek tek
+    // egzoz boruları (itki payı); kanat 11 m'ye kısaltılıp ucu yuvarlatıldı (21,3 m²), kaplama kalınlaştı (dalış sınırı 360 knot).
+    // Boş 1.876 kg, normal 2.607 kg; 6.000 m'de 565 km/sa, 6.000 m'ye 7 dk 1 sn, tavan 11.740 m. Yakıt gövdede 60 L, kanatta 520 L.
+    // Silah: kanatta 2 × 20 mm Tip 99 Model 2 (100'er, tambur), burunda 2 × 7,7 mm (700'er). Zırh ve sızdırmaz depo yok (1943 sonu
+    // üretiminde yalnız kanat depolarına söndürücü). Kaynak: Japonca Vikipedi 諸元 tablosu (五二型); tavan Francillon'dan.
+    id: 'a6m5', name: 'Mitsubishi A6M5 Sıfır (Model 52)', abbr: 'A6M5', origin: 'Japonya', year: 1943,
+    generation: 'P2', role: 'fighter', model: 'a6m5',
+    description: 'Sıfır’ın en çok üretilen sürümü: daha güçlü Sakae 21 motoru, kısaltılmış yuvarlak uçlu kanat ve egzoz itkisi. A6M2’den hızlıdır, daha iyi dalar ve yüksek hızda daha çabuk yuvarlanır; yavaş hızda hâlâ çok çeviktir. Zırhı ve sızdırmaz deposu yine yok: Hellcat ve Corsair karşısında savunmasız kaldı.',
+    hp: 100, armor: 0.03, crew: 1, engine: radial('Nakajima Sakae 21', 731, 6000, { propEff: 0.75, sl: 1.15, floatCarb: 1 }),
+    massEmpty: 2187, fuelKg: 420, wingArea: 21.3, span: 11.0, clMax: 1.46, oswald: 0.7, mcrit: 0.66, vneKmh: 667, nMax: 7,
+    roll: [95, 300, 260], tactic: 'turn', tailDragger: true, rearView: 0.6,
+    guns: [gun('t99_2', 2, 100, 'wing', 2.3), gun('t97', 2, 700, 'cowl')],
+    loadouts: [STD],
+    buildTime: 130, cruiseAlt: 5000, vmaxKmh: 565, vmaxAlt: 6000,
+  },
+  {
     // Ki-44-II Otsu (Tip 2 tek kişilik avcı, Shoki): Ha-109 kalkışta 1.520 bg, 5.200 m'de 1.260 bg; kanat alanı 15 m², normal
     // ağırlık 2.764 kg; 5.200 m'de 605 km/sa, 5.000 m'ye 4 dk 17 sn, tavan 11.200 m. Önleme avcısı: küçük kanat, yüksek kanat
     // yüklemesi; tırmanış ve dalış iyi, dönüş Ki-43'ten çok geniş. Pilot zırhı ve sızdırmaz depo var.
@@ -1708,7 +1724,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  */
 const SPIN_PRONE: Record<string, number> = {
   mig15: 2.4, i16: 1.8, fw190a5: 1.6, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
-  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
+  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
 
@@ -1718,7 +1734,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1734,7 +1750,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72],
   meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1027,7 +1027,7 @@ const SKIN_KINDS = new Set([
   'spitfire5', 'spitfire9', 'bf109f', 'bf109g', 'p47', 'il2', 'il2m3', 'typhoon', 'il10', 'sbd', 'ju87d', 'sb2c', 'ju88', 'b25', 'b17',
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
-  'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka',
+  'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -3511,10 +3511,29 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
-    case 'a6m': {
+    case 'a6m':
+    case 'a6m5': {
       // A6M2 Zero, üç görünüş çiziminden (96,5 piksel/m). İnce uzun gövde, uzun ve çok çerçeveli kapak, çok hafif yuvarlak uçlu geniş kanat. Eğik anten direği, kanatta 20 mm top, burunda iki tüfek. Takım içe, kuyruk tekeri sabit.
       const H = new JetHull([[2.07,0.487,0.418,-0.468,-0.06],[1.67,0.544,0.582,-0.652,-0.085],[1.2,0.558,0.599,-0.601,-0.049],[0.37,0.582,0.694,-0.601,-0.005],[-1.7,0.526,0.647,-0.497,0.029],[-2.12,0.498,0.601,-0.469,0.023],[-4.29,0.284,0.446,-0.325,0.03],[-5.54,0.124,0.257,-0.19,0.015],[-5.85,0.086,0.143,-0.155,-0.018],[-6.47,0.01,-0.083,-0.124,-0.105]] as JetSec[], 2.3, true, 2.05);
       const WR = [[0.45,-0.437,0.973,2.725,0.44],[0.6,-0.42,0.869,2.518,0.42],[2,-0.26,0.787,2.156,0.33],[4,-0.033,0.631,1.627,0.2],[5,0.081,0.548,1.368,0.13],[5.4,0.127,0.424,1.192,0.1],[5.75,0.167,0.217,0.778,0.05],[6,0.195,-0.146,0.031,0.012]] as WingRow[];
+      // A6M5 Model 52 (a6m5): aynı gövde; kanat uçları katlanır uçların yerinden kesilmiş, yuvarlatılmış (açıklık 12 → 11 m,
+      // alan 21,3 m²; doku.py META_FIX a6m5 aynı satırlar). Sakae 21'in tek tek egzoz boruları kaportanın arka kenarında, yanlarda
+      // dikey sıra hâlinde (A6M2'nin alttaki iki çıkışı yok); kanatta uzun namlulu 20 mm Tip 99 Model 2. Oranlar ve ayrıntılar
+      // belgelenmiş ölçülerle oyun ekran görüntülerinden (yandan, önden, üstten).
+      const M52 = key === 'a6m5';
+      const WR52 = [[0.45,-0.437,0.973,2.725,0.44],[0.6,-0.42,0.869,2.518,0.42],[2,-0.26,0.787,2.156,0.33],[4,-0.033,0.631,1.627,0.2],[5,0.081,0.548,1.368,0.13],[5.2,0.104,0.5,1.3,0.115],[5.35,0.121,0.4,1.14,0.095],[5.45,0.133,0.23,0.83,0.07],[5.52,0.135,-0.12,0.04,0.012]] as WingRow[];
+      const Wn = M52 ? WR52 : WR;
+      const tipX = M52 ? 5.52 : 6.02;
+      const tipY = M52 ? 0.135 : 0.195;
+      const tipZ = M52 ? -0.13 : -0.161;
+      const v3 = (p: V3) => new THREE.Vector3(...p);
+      // Egzoz boruları: kaportanın arka kenarından (z 1,24) kısa, kalın, gövdeye yatık; üstten 54°…142°
+      const stacks = M52 ? [1, -1].flatMap((sd) => [0.94, 1.33, 1.71, 2.09, 2.48].map((t) => {
+        const a = Math.PI / 2 - t;
+        const p0 = v3(H.pt(1.24, a, -0.01, sd));
+        const p1 = v3(H.pt(1.12, a, 0.03, sd));
+        return tag(rod(p0, p1, 0.038, 6), 'dark');
+      })) : [];
       const TR = [[0.08,0.124,-4.136,1.419,0.108],[0.3,0.124,-4.156,1.379,0.104],[1.2,0.124,-4.447,1.036,0.087],[1.9,0.124,-4.726,0.653,0.074],[2.2,0.124,-4.892,0.332,0.068],[2.33,0.124,-5.017,0.02,0.066]] as WingRow[];
       return {
         solids: [
@@ -3529,16 +3548,16 @@ function defineModel(key: string): ModelDef {
             return tag(new THREE.BoxGeometry(0.1, 0.1, 0.1).rotateZ(a).translate(Math.cos(a) * r, -0.025 + Math.sin(a) * r, 1.98), 'dark');
           }),
           spinnerRows([[2.6,0],[2.42,0.17],[2.2,0.25],[2.08,0.27]], 0),
-          ...stubRow(H, 2, 1.667, 0.22, -0.45, 0.05),
+          ...(M52 ? stacks : stubRow(H, 2, 1.667, 0.22, -0.45, 0.05)),
           tag(H.patch(1, 0.059, -1.804, Math.PI / 2 - 0.68, Math.PI / 2 + 0.68, 0.006), 'dark'),
           ...jetCanopy({ screen: [[0.393,0.179,0.694,0.42,0.597],[0.009,0.288,0.984,0.42,0.784]], glass: [[0.009,0.288,0.984,0.42,0.784],[-0.198,0.3,1.005,0.42,0.796],[-0.872,0.31,0.984,0.42,0.784],[-1.338,0.29,0.85,0.42,0.711],[-1.804,0.17,0.674,0.42,0.614]], aft: [[-1.764,0.156,0.664,0.42,0.614],[-1.944,0.102,0.644,0.42,0.614]], frames: [0.009,-0.198,-0.561,-0.872,-1.338], posts: [[0.161,0.654,0.393],[0.265,0.954,0.009]], pilot: { z: -0.664, len: 1.35, h: 0.36, y: 0.6, w: 0.3 }, p: 2.8, rails: [1.2] }),
           mastRod(0.725, -1.721, 1.503, -1.545, 0.012),
           tag(rod(new THREE.Vector3(0, 1.503, -1.545), new THREE.Vector3(0, 1.606, -5.597), 0.004, 3), 'dark'),
-          ...planWing(WR, { xh: 0.76, span: [3.1,5.5] }),
-          ...rowFlap(WR, 0.6, 3.05, 0.76),
+          ...planWing(Wn, { xh: 0.76, span: [3.1, M52 ? 5.2 : 5.5] }),
+          ...rowFlap(Wn, 0.6, 3.05, 0.76),
           
-          ...[1, -1].flatMap((s) => [[2.3,0.5]].map(([x, l]: number[]) => {
-            const q = rowAt(WR, x);
+          ...[1, -1].flatMap((s) => [[2.3, M52 ? 0.62 : 0.5]].map(([x, l]: number[]) => {
+            const q = rowAt(Wn, x);
             return tag(rod(new THREE.Vector3(s * x, q[1] + 0.01, q[2] - 0.06), new THREE.Vector3(s * x, q[1] + 0.01, q[2] + l), 0.02, 5), 'dark');
           })),
           
@@ -3549,12 +3568,12 @@ function defineModel(key: string): ModelDef {
         props: [{ z: 2.185, y: 0, r: 1.45, blades: 3 }],
         markZ: -2.9,
         markR: 0.32,
-        soot: [[0.53,-0.45,1.25,2]],
+        soot: M52 ? [[0.56, 0.12, 1.05, 2.2]] : [[0.53,-0.45,1.25,2]],
         ownMast: true,
         flushGuns: true,
         lights: [
-          { p: [6.02, 0.195, -0.161], kind: 'red' },
-          { p: [-6.02, 0.195, -0.161], kind: 'green' },
+          { p: [tipX, tipY, tipZ], kind: 'red' },
+          { p: [-tipX, tipY, tipZ], kind: 'green' },
           { p: [0, -0.104, -6.487], kind: 'white' },
         ],
       };
@@ -6560,7 +6579,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'i16') return propGear({
     top: [1.25, -0.55, 0.943], axle: [1.35, -1.315, 1.043], rw: 0.33, tw: 0.15, dx: 0.1, door: { pts: [[1.363, -0.62], [0.743, -0.62], [0.763, -1.18], [1.343, -1.18]] }, stays: [{ k: 0.45, to: [0.8, -0.6, 0.943] }] 
   });
-  if (kind === 'a6m') return propGear({
+  if (kind === 'a6m' || kind === 'a6m5') return propGear({
     top: [1.79, -0.58, 0.681], axle: [1.79, -1.482, 0.631], rw: 0.29, tw: 0.14, dx: 0.08, door: { pts: [[0.951, -0.65], [0.351, -0.65], [0.391, -1.3], [0.931, -1.3]] }, stays: [{ k: 0.45, to: [1.3, -0.65, 0.531] }] 
   });
   if (kind === 'ki43') return propGear({
