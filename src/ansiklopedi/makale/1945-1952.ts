@@ -259,6 +259,63 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'kikka',
+    summary: t(
+      'Japonya’nın ilk jet uçağı: savaşın bitmesinden bir hafta önce uçan küçük, çift motorlu taarruz uçağı.',
+      'Japan’s first jet aircraft: a small twin-engined attack aircraft that flew a week before the war ended.',
+    ),
+    lead: t(
+      'Nakajima Kikka (“portakal çiçeği”), Japon İmparatorluk Donanması için yapılan ilk jet uçağıdır. Görünüşü Me 262’ye benzer, ama ondan küçüktür ve iki zayıf Ne-20 motoruyla uçar. Gövdesinin altında tek bir bomba taşıyan bir taarruz uçağı olarak tasarlandı. İlk örnek 7 Ağustos 1945’te uçtu; savaş birkaç gün sonra bitti ve uçak hiç hizmete girmedi.',
+      'The Nakajima Kikka (“orange blossom”) was the first jet aircraft built for the Imperial Japanese Navy. It looks like the Me 262, but it is smaller and flies on two weak Ne-20 engines. It was designed as an attack aircraft carrying a single bomb under its fuselage. The first example flew on 7 August 1945; the war ended a few days later and the aircraft never entered service.',
+    ),
+    facts: [
+      { k: K.first, v: t('7 Ağustos 1945', '7 August 1945') },
+      { k: K.service, v: t('Hizmete girmedi', 'Never entered service') },
+      { k: K.designer, v: t('Kenichi Matsumura ve Kazuo Ohno (Nakajima)', 'Kenichi Matsumura and Kazuo Ohno (Nakajima)') },
+      { k: K.maker, v: t('Nakajima', 'Nakajima') },
+      { k: K.built, v: t('1 uçtu; savaş bittiğinde 20’yi aşkın uçak yapım aşamasındaydı', '1 flew; more than 20 were under construction when the war ended') },
+      { k: K.engine, v: t('2 × Ishikawajima Ne-20, eksenel akışlı turbojet, her biri 4,66 kN (475 kgf)', '2 × Ishikawajima Ne-20 axial-flow turbojets, 4.66 kN (475 kgf) each') },
+      { k: K.speed, v: t('696 km/sa (hesaplanan; denemelerde ulaşılmadı)', '696 km/h (estimated; not reached in testing)') },
+      { k: K.guns, v: t('İlk örnek silahsızdı; gövde altında 500 ya da 800 kg bomba. Avcı sürümüne burunda 2 × 30 mm Tip 5 top planlandı', 'The first example was unarmed; a 500 or 800 kg bomb under the fuselage. Two 30 mm Type 5 cannon in the nose were planned for a fighter version') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10 m / 9,25 m', '10 m / 9.25 m') },
+    ],
+    sections: [
+      {
+        h: t('Elde kalan birkaç belgeden bir motor', 'An engine from a handful of documents'),
+        p: [
+          t(
+            'Donanma 1944’te Nakajima’dan, Me 262’den esinlenen küçük, çift motorlu bir jet taarruz uçağı istedi. Uçak az malzemeyle yapılabilmeli, saklanabilmesi için kanatları katlanabilmeliydi. Kenichi Matsumura ve Kazuo Ohno’nun tasarımı bu yüzden basit tutuldu; ana iniş takımı Sıfır avcısından, burun tekerleği P1Y Ginga bombardıman uçağının kuyruk tekerleğinden alındı.',
+            'In 1944 the Navy asked Nakajima for a small twin-engined jet attack aircraft inspired by the Me 262. It had to be buildable from few materials, and its wings had to fold so that it could be hidden. Kenichi Matsumura and Kazuo Ohno therefore kept the design simple; the main undercarriage came from the Zero fighter, and the nose wheel from the tail wheel of the P1Y Ginga bomber.',
+          ),
+          t(
+            'Asıl güçlük motordu. Almanya’dan denizaltıyla gönderilen Jumo 004 ve BMW 003 çizimlerinin çoğu yolda kayboldu. Japon mühendisler BMW 003’ü elde kalan birkaç belge ve fotoğraftan yeniden tasarladı; ortaya çıkan Ne-20, Me 262’nin motorlarının yarısından biraz fazla itki veriyordu.',
+            'The real difficulty was the engine. Most of the Jumo 004 and BMW 003 drawings sent from Germany by submarine were lost on the way. Japanese engineers redesigned the BMW 003 from the few documents and photographs that did arrive; the resulting Ne-20 gave a little more than half the thrust of the Me 262’s engines.',
+          ),
+        ],
+      },
+      {
+        h: t('İki uçuş', 'Two flights'),
+        p: [
+          t(
+            'İlk Kikka, Binbaşı Susumu Takaoka’nın kumandasında 7 Ağustos 1945’te Kisarazu’dan kalktı ve yaklaşık 20 dakikalık uçuşu sorunsuz geçti. Dört gün sonraki ikinci denemede kalkışı kısaltmak için roket takıldı; kalkış yarıda kesildi ve uçak pistin sonundaki hendeğe girip hasar gördü. Onarılmadan savaş bitti.',
+            'The first Kikka took off from Kisarazu on 7 August 1945 with Lieutenant Commander Susumu Takaoka at the controls, and its flight of about 20 minutes went without trouble. On the second attempt four days later, rockets were fitted to shorten the take-off run; the take-off was abandoned and the aircraft ran into a ditch at the end of the runway and was damaged. The war ended before it could be repaired.',
+          ),
+          t(
+            'Savaştan sonra yarım kalmış Kikkalardan biri Amerika Birleşik Devletleri’ne götürüldü; bugün Ulusal Hava ve Uzay Müzesi’nin koleksiyonundadır.',
+            'After the war one of the unfinished Kikkas was taken to the United States; it is now in the collection of the National Air and Space Museum.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır hatta bir jet avcı-bombardımandır: gövdesinin altında 500 kg ya da ağır bomba askısıyla 800 kg bomba taşır, burnunda planlanan avcı sürümünün iki 30 mm topu vardır. Düz uçuşta hızlıdır (yaklaşık 690 km/sa), ama Ne-20 motorları zayıftır ve gaz koluna geç tepki verir: tırmanışı ve ivmesi son pervanelilerden geridir. Avcılarla dönüşe girmemeli, hızını korumalıdır.',
+        'In the game it is a jet fighter-bomber in the heavy line: it carries a 500 kg bomb under its fuselage, or 800 kg with the heavy bomb rack, and has in its nose the two 30 mm cannon planned for the fighter version. It is fast in level flight (about 690 km/h), but its Ne-20 engines are weak and slow to respond to the throttle: its climb and acceleration fall short of the last piston fighters. It should not turn with fighters and should keep its speed up.',
+      ),
+    ],
+  },
+  {
     id: 'he162',
     summary: t(
       '“Halk avcısı”: 90 günde tasarlanıp uçurulan, sırtında motoru olan küçük jet.',

@@ -69,6 +69,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   canberra: 'english-electric-canberra',
   f86f: 'north-american-f-86f-sabre',
   f86f40: 'north-american-f-86f-40-sabre-kyokko',
+  kikka: 'nakajima-kikka',
   ar234c3: 'arado-ar-234-c-3',
   tu14: 'tupolev-tu-14',
   b57b: 'martin-b-57b-canberra',

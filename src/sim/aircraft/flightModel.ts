@@ -166,6 +166,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f84g') return 1.62;
   if (spec.id === 'f80c') return 1.45;
   if (spec.id === 'me262' || spec.id === 'me262u4') return 1.88;
+  // Kikka: yan görüntülerde gövde ekseni yerden 1,48 m (burun tekeri 0,4 m)
+  if (spec.id === 'kikka') return 1.48;
   if (spec.id === 'meteor3') return 1.62;
   if (spec.id === 'vampire') return 1.2;
   if (spec.id === 'he162') return 1.13;

@@ -128,8 +128,11 @@ STYLES.update({
     'b57b': dict(scheme='raf', camo=(0x9B8565, 0x5E6A40, 0x3F4835), camo_w=(0.38, 0.34, 0.28), under=0x222325, demarc=-0.3, ndemarc=-0.25, cell=2.6, walk_both=True),
     # Tu-14: Deniz Havacılığında çıplak metal
     'tu14': dict(scheme='metal', demarc=-2, spec=0.55, walk_both=True),
+    # Kikka: donanma koyu yeşili üstte, gri-yeşil alt; nacellelerin altı açık, iç kanat hücum kenarında sarı tanıma şeridi
+    'kikka': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.5, ndemarc=0.05, soft_demarc=True, spec=0.3,
+                  le=0xD8A23A, le_span=(0.05, 0.7), le_w=0.05),
 })
-for _k in ('me262', 'he162', 'ar234', 'meteor', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14'):
+for _k in ('me262', 'he162', 'ar234', 'meteor', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka'):
     STYLES[_k]['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
 # F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici

@@ -396,6 +396,8 @@ const GT: Record<string, GunType> = {
   // Ho-3 (Tip 97 20 mm tanksavar tüfeğinden): ağır, yavaş atışlı top; 20 × 125 mm fişek, ~127 g mermi, 815 m/sn, dakikada ~400 atış,
   // 50 mermilik tambur (Ki-45 Kai Ko'nun karnında)
   ho3: { name: '20 mm Ho-3', caliber: 'cannon', rpm: 400, dmg: 5.5, mv: 815, disp: 0.018, range: 700 },
+  // Tip 5 (donanmanın 30 × 122 mm topu, 1945): ~345 g mermi, 750 m/sn, dakikada 400–500 atış
+  t5: { name: L('30 mm Tip 5', '30 mm Type 5'), caliber: 'cannon', rpm: 450, dmg: 15, mv: 750, disp: 0.018, range: 700 },
   // Tip 98 (MG 15'in ordu kopyası): arka nişancının 7,92 mm el tüfeği, 75 mermilik çift tambur
   t98: { name: L('7,92 mm Tip 98', '7.92 mm Type 98'), caliber: 'small', rpm: 1000, dmg: 0.62, mv: 750, disp: 0.02, range: 550 },
   ff: { name: '20 mm MG FF', caliber: 'cannon', rpm: 520, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
@@ -743,6 +745,23 @@ const DEFS: AircraftDef[] = [
     loadouts: [STD, bombs('fb', '2 × 250 kg', BOMBS.b250, 2, 0.07), tank(300)],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 170, cruiseAlt: 5000, vmaxKmh: 547, vmaxAlt: 7000,
+  },
+  {
+    // Nakajima Kikka (Mikesh, Kikka, Monogram Close-Up 19; Francillon s. 445; ja.wikipedia): iki Ishikawajima Ne-20 (475 kgf,
+    // 4,66 kN), boş 2.300 kg, yüklü 3.550 kg, 800 kg bombayla azami 4.312 kg; 10.000 m'de 696 km/sa, tavan 12.000 m, 10.000 m'ye
+    // 26 dk (Ne-20'li), bombayla 6.000 m'ye 12 dk. İç yakıt belgede yok: ağırlıklardan (azami − 800 kg bomba − boş − pilot)
+    // ~1.100 kg. Gövde altında yarı gömülü tek 500 ya da 800 kg bomba. Uçan ilk örnek silahsızdı; burundaki iki 30 mm Tip 5
+    // (namlu başına 50 mermi) planlanan avcı sürümünden. Ne-20 BMW 003'ün Japon kopyası: yavaş açılır.
+    id: 'kikka', name: 'Nakajima Kikka', abbr: 'Kikka', origin: 'Japonya', year: 1945,
+    generation: 'J1', role: 'fighter', model: 'kikka',
+    description: 'Japonya’nın ilk jet uçağı “Kikka” (portakal çiçeği): Me 262’den esinlenen küçük, çift motorlu taarruz uçağı. Gövde altında 500 ya da 800 kg bomba, burunda planlanan avcı sürümünün iki 30 mm topu. Ne-20 motorları zayıf ve yavaş açılır: hızlıdır ama tırmanışı ve ivmesi kıttır.',
+    hp: 140, armor: 0.08, crew: 1, engine: jet('2 × Ishikawajima Ne-20', 4.66, { count: 2, spool: 10, tsfc: 0.14 }),
+    massEmpty: 2300, fuelKg: 1100, wingArea: 13.2, span: 10.0, clMax: 1.3, mcrit: 0.74, cdWave: 0.08, machTuck: 0.45, vneKmh: 830, nMax: 7,
+    roll: [95, 420, 440], tactic: 'energy', tailDragger: false, rearView: 0.45,
+    guns: [gun('t5', 2, 50, 'nose')],
+    loadouts: [STD, bombs('b500', '1 × 500 kg', BOMBS.b500, 1, 0.04), bombs('jp800', '1 × 800 kg', BOMBS.b800, 1, 0.05, 'w_heavybomb')],
+    dive: { diveAngle: 35, releaseAlt: 900 },
+    buildTime: 200, cruiseAlt: 6000, vmaxKmh: 696, vmaxAlt: 10000,
   },
   {
     id: 'fw190a5', name: 'Focke-Wulf Fw 190 A-5', abbr: 'Fw 190 A', origin: 'Almanya', year: 1943,
@@ -1701,7 +1720,7 @@ const LENGTHS: Record<string, number> = {
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
-  he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
+  he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
 
 /**
@@ -1718,7 +1737,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72],
-  meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
+  meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };
 

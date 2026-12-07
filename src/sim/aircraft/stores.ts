@@ -299,6 +299,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     maxLoad: 600, hardpoints: [hp('c', 'Burun altı ETC', 'center', 2, 1, 250, ['bomb'])],
     presets: [{ id: 'fb', name: 'Sturmvogel: 2 × SC 250', place: [P('c', 'sc250')] }],
   },
+  // Kikka: gövde altında yarı gömülü tek bomba (500 kg; 800 kg ağır bomba askısıyla)
+  kikka: {
+    maxLoad: 800, hardpoints: [hp('c', 'Gövde altı', 'center', 1, 1, 500, ['bomb'], { heavyCap: 800 })],
+    presets: [
+      { id: 'b500', name: '1 × No. 50', place: [P('c', 'jp500')] },
+      { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
+    ],
+  },
   mig15: {
     maxLoad: 700, hardpoints: [W(480, ['bomb', 'tank'], 1, { at: 0.42 })],
     presets: [
