@@ -183,6 +183,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Ki-43-I: ordunun koyu yeşili, altı gri-yeşil; pervane göbeği kırmızımsı kahve
   d3a: { top: [AMEIRO], under: AMEIRO, finish: 'gloss', nose: { color: 0x1e2228, len: 0.87 } },
   g4m: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
+  // Ki-21-I (Çin, 1939–41): her yeri ordunun gri-yeşili (hairyokushoku)
+  ki21: { top: [IJA_GREY], under: IJA_GREY, finish: 'matte' },
   b5n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.95 } },
   d4y: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.75 } },
   ki44: { top: [IJA_GREEN], under: ALUMINIUM, finish: 'matte' },

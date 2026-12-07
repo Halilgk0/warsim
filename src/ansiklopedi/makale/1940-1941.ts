@@ -310,6 +310,70 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'ki21',
+    summary: t(
+      'Ordunun ilk modern ağır bombardıman uçağı: Çin’de ve Pasifik savaşının ilk aylarında Japon bombardıman filosunun bel kemiği.',
+      'The Army’s first modern heavy bomber: the backbone of the Japanese bomber force in China and in the first months of the Pacific War.',
+    ),
+    lead: t(
+      'Mitsubishi Ki-21 (Ordu Tip 97 Ağır Bombardıman Uçağı), Japon İmparatorluk Ordusu’nun çift motorlu, yedi kişiye kadar mürettebatlı bombardıman uçağıydı; Müttefikler ona “Sally” kod adını verdi. Ordunun ölçüsünde “ağır” sayılsa da gövdedeki bölmesi en çok 1.000 kg bomba alıyordu. Çin’de, Nomonhan’da ve 1941 sonunda Filipinler’den Burma’ya uzanan ilk saldırılarda kullanıldı; 1942’den sonra hızla eskidi, ama savaşın sonuna dek nakliye, eğitim ve özel görevlerde uçtu.',
+      'The Mitsubishi Ki-21 (Army Type 97 Heavy Bomber) was the Imperial Japanese Army’s twin-engined bomber with a crew of up to seven; the Allies gave it the code name “Sally”. Although “heavy” by the Army’s standards, its fuselage bay held at most 1,000 kg of bombs. It was used in China, at Nomonhan and in the first attacks at the end of 1941, from the Philippines to Burma; after 1942 it quickly became obsolete, but it flew in transport, training and special roles until the end of the war.',
+    ),
+    facts: [
+      { k: K.first, v: t('18 Aralık 1936 (prototip)', '18 December 1936 (prototype)') },
+      { k: K.maker, v: t('Mitsubishi; ayrıca Nakajima', 'Mitsubishi; also Nakajima') },
+      { k: K.built, v: t('2.064 (bütün sürümler)', '2,064 (all versions)') },
+      { k: K.engine, v: t('2 × Nakajima Ha-5 Kai, 14 silindirli çift sıralı yıldız, her biri 850 bg', '2 × Nakajima Ha-5 Kai, 14-cylinder twin-row radial, 850 hp each') },
+      { k: K.speed, v: t('432 km/sa, 4.000 m’de', '432 km/h at 4,000 m') },
+      { k: K.guns, v: t('6 × 7,7 mm Tip 89 (burun, sırt, karın, iki yan, kuyrukta uzaktan kumandalı); 1.000 kg bomba', '6 × 7.7 mm Type 89 (nose, dorsal, ventral, two beam, remotely controlled tail gun); 1,000 kg of bombs') },
+      { k: K.crew, v: t('5–7', '5–7') },
+      { k: K.size, v: t('22,50 m / 16,00 m', '22.50 m / 16.00 m') },
+    ],
+    sections: [
+      {
+        h: t('Ordunun yeni bombardıman uçağı', 'A new bomber for the Army'),
+        p: [
+          t(
+            'Ordu 1936’da en az dört kişilik, 400 km/sa hızlı, beş saat havada kalabilen ve 750 kg bomba taşıyan bir bombardıman uçağı istedi. Mitsubishi’nin tasarımı Nakajima Ki-19’u geride bıraktı ve Kasım 1937’de üretime alındı. İlk seri uçaklar Ağustos 1938’de birliklere girmeye başladı.',
+            'In 1936 the Army asked for a bomber with a crew of at least four, a top speed of 400 km/h, an endurance of five hours and a bomb load of 750 kg. Mitsubishi’s design beat the Nakajima Ki-19 and was ordered into production in November 1937. The first production aircraft began to enter service in August 1938.',
+          ),
+        ],
+      },
+      {
+        h: t('Çin ve Nomonhan', 'China and Nomonhan'),
+        p: [
+          t(
+            'Ki-21 1938 sonbaharından itibaren Çin’de, 60. Sentai ile refakatsiz, uzun menzilli saldırılarda kullanıldı; aynı görevlerde uçan İtalyan yapımı BR.20’lerden daha başarılı oldu. 61. Sentai’nin Ki-21’leri Haziran–Temmuz 1939’da Nomonhan’da Sovyet ve Moğol kuvvetlerine karşı yoğun biçimde uçtu.',
+            'From the autumn of 1938 the Ki-21 flew long-range, unescorted missions in China with the 60th Sentai; it proved more successful than the Italian-built BR.20s flying the same missions. The Ki-21s of the 61st Sentai were used heavily against Soviet and Mongolian forces at Nomonhan in June–July 1939.',
+          ),
+          t(
+            'İlk savaş kayıpları silahın azlığını ve sızdırmaz depo eksikliğini gösterdi. Ki-21-Ib’de tüfek sayısı beşe çıktı; kuyruğa uzaktan kumandalı bir tüfek kondu, yatay kuyruk ve flaplar büyüdü, depolar lastik levhalarla kısmen korundu. Ki-21-Ic altıncı tüfeği, arka bölmede 500 litrelik ek depoyu ve daha büyük ana tekerlekleri getirdi.',
+            'The first combat losses showed that it had too few guns and no self-sealing tanks. On the Ki-21-Ib the number of guns rose to five; a remotely controlled gun was fitted in the tail, the tailplane and flaps were enlarged, and the tanks were partly protected with rubber sheets. The Ki-21-Ic added a sixth gun, a 500-litre auxiliary tank in the rear bay and larger main wheels.',
+          ),
+        ],
+      },
+      {
+        h: t('Pasifik savaşı', 'The Pacific War'),
+        p: [
+          t(
+            '8 Aralık 1941’de Tayvan’dan kalkan Ki-21’ler Filipinler’i, Çinhindi’nden kalkanlar Malaya’daki meydanları bombaladı. Aralık 1941 ve 1942 başında Burma üstünde P-40’lara ve Hurricane’lere karşı ağır kayıplar verdi. 1942’de tasarımın hızla eskidiği anlaşıldı: 1.500 bg’lik Ha-101 motorlu Ki-21-II geldi, Ha-5 motorlu ilk sürümler eğitime ve ikinci hat görevlerine çekildi.',
+            'On 8 December 1941 Ki-21s from Taiwan bombed the Philippines, while those from Indochina attacked airfields in Malaya. Over Burma in December 1941 and early 1942 they suffered heavy losses to P-40s and Hurricanes. By 1942 it was clear that the design was quickly becoming obsolete: the Ki-21-II with 1,500 hp Ha-101 engines followed, and the early Ha-5-engined versions were moved to training and second-line duties.',
+          ),
+          t(
+            'Tayland 1940’ta dokuz Ki-21 satın aldı. Bir kısım Ki-21-I silahları sökülerek Dai Nippon Koku için MC-21 nakliye uçağına çevrildi. 24 Mayıs 1945 gecesi her birinde 14 komando taşıyan on iki Ki-21-II Okinawa’daki Yontan meydanına indirme yapmaya çalıştı; yalnız biri sağlam indi, ama komandolar 265.000 litre yakıtı ve dokuz uçağı yok etti.',
+            'Thailand bought nine Ki-21s in 1940. A number of Ki-21-Is were disarmed and converted into MC-21 transports for Dai Nippon Koku. On the night of 24 May 1945, twelve Ki-21-IIs, each carrying 14 commandos, tried to land on Yontan airfield on Okinawa; only one landed intact, but the commandos destroyed 70,000 US gallons of fuel and nine aircraft.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: gövdedeki bölmede on altı 50 kg’lık, sekiz 100 kg’lık ya da iki 250 kg’lık bomba taşır; ağır bomba araştırmasıyla dört 250 kg’lık bomba da alır. Burunda, sırtta, karında, iki yanda ve kuyrukta birer 7,7 mm tüfekle kendini savunur. Dönemine göre hızlı ve hafiftir, bir bombardıman uçağına göre sıkı döner; ama zırhı azdır ve tüfekleri küçük çaplıdır, avcılara karşı refakat ister.',
+        'In the game it is a level bomber: its fuselage bay carries sixteen 50 kg, eight 100 kg or two 250 kg bombs, and with the heavy-bomb research it can also take four 250 kg bombs. It defends itself with a 7.7 mm gun each in the nose, dorsal, ventral, two beam and tail positions. For its time it is fast and light and turns tightly for a bomber, but it has little armour and small-calibre guns, and it needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki51',
     summary: t(
       'Ordunun iki kişilik saldırı uçağı: sabit tekerlekli, zırhlı ve cephenin hemen gerisindeki bozuk pistlerden kalkabilen.',

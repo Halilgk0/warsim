@@ -1025,6 +1025,34 @@ const DEFS: AircraftDef[] = [
     buildTime: 150, cruiseAlt: 3000, vmaxKmh: 378, vmaxAlt: 3600,
   },
   {
+    // Ki-21-Ic (Tip 97 ağır bombardıman uçağı; Francillon): iki Nakajima Ha-5 Kai, kalkışta 950 bg; kanat alanı 69,6 m², boş 4.691 kg,
+    // yüklü ~7.500 kg; 4.000 m'de 432 km/sa, 5.000 m'ye 13 dk 55 sn, tavan 8.600 m. Normal bomba yükü 750 kg, en çok 1.000 kg (bölmede).
+    // Burunda, sırtta, karında ve iki yanda 7,7 mm el tüfeği, kuyrukta uzaktan kumandalı tüfek (Ic). Mürettebat zırhı hafif, depolar
+    // kısmen korumalı.
+    id: 'ki21', name: 'Mitsubishi Ki-21-Ic “Sally”', abbr: 'Ki-21', origin: 'Japonya', year: 1940,
+    generation: 'P1', role: 'bomber', model: 'ki21',
+    description: 'Ordunun çift motorlu ağır bombardıman uçağı. Gövdedeki bölmede 1 tona kadar bomba taşır; burunda, sırtta, karında ve yanlarda 7,7 mm tüfekler, kuyrukta uzaktan kumandalı bir tüfek vardır. Hızlı sayılır ama zırhı hafiftir.',
+    hp: 400, armor: 0.06, crew: 7, engine: radial('2 × Nakajima Ha-5 Kai', 672, 4000, { count: 2, propEff: 0.7, sl: 0.95 }),
+    massEmpty: 5450, fuelKg: 1300, wingArea: 69.6, span: 22.5, clMax: 1.4, oswald: 0.8, mcrit: 0.58, vneKmh: 500, nMax: 4,
+    roll: [26, 290, 290], tactic: 'turn', tailDragger: true, gOnset: 2.5, visualRange: 5500,
+    guns: [],
+    turrets: [
+      turret('Burun', [0, 0.05, 5.0], 0, 45, [-40, 30], gun('te4', 1, 500)),
+      turret('Sırt', [0, 1.55, -3.95], 180, 140, [5, 75], gun('te4', 1, 600)),
+      turret('Karın', [0, -0.62, -5.3], 180, 50, [-70, -3], gun('te4', 1, 500)),
+      turret('Sol yan', [0.74, 0.35, -5.85], -90, 50, [-30, 30], gun('te4', 1, 400)),
+      turret('Sağ yan', [-0.74, 0.35, -5.85], 90, 50, [-30, 30], gun('te4', 1, 400)),
+      turret('Kuyruk (uzaktan)', [0, 0.4, -10.95], 180, 25, [-15, 15], gun('te4', 1, 300)),
+    ],
+    loadouts: [
+      bombs('jpa50x16', '16 × 50 kg', BOMBS.b50, 16, 0),
+      bombs('jpa100x8', '8 × 100 kg', BOMBS.b100, 8, 0),
+      bombs('jpa250x2', '2 × 250 kg', BOMBS.b250, 2, 0),
+      bombs('jpa250x4', '4 × 250 kg', BOMBS.b250, 4, 0, 'w_heavybomb'),
+    ],
+    buildTime: 240, cruiseAlt: 4000, vmaxKmh: 432, vmaxAlt: 4000,
+  },
+  {
     id: 'b17g', name: 'Boeing B-17G Flying Fortress', abbr: 'B-17G', origin: 'ABD', year: 1943,
     generation: 'P2', role: 'bomber', model: 'b17',
     description: 'Dört motorlu ağır bombardıman: “uçan kale”. On üç 12,7 mm makineli ve turbo süperşarjlı motorlarla yüksekten, kutu formasyonunda gelir. Çok dayanıklı.',

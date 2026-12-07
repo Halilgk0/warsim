@@ -233,10 +233,12 @@ export const TECH: TechNode[] = [
   // (nationPaths: ülkesinin bir önceki uçağı).
   ...(EARLY ? [
     ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
+    // Japon saldırı uçaklarının başı (He 111 ve Blenheim ile aynı basamak): B5N2, D3A1 ve Ki-51 bunun ardından gelir; avcılar A6M2'den
+    ac('ki21', 'bombardiman', 1, 100, ['m_vp_prop']),
     ac('ki44', 'enerji', 2, 150, ['m_radial1']),
     ac('ki61', 'enerji', 3, 190, ['m_v12']),
     ac('ki84', 'enerji', 4, 220, ['m_radial2']),
-    // Basamak A6M2 ile aynı: ikisi de Japon yolunun başı (biri ötekinin önkoşulu olmaz)
+    // Basamak A6M2 ile aynı (aynı yıl ve basamak: biri ötekinin önkoşulu olmaz)
     ac('d3a1', 'pike', 2, 130, ['a_diveflap', 'm_radial1']),
     // Basamak A6M2 ve D3A1 ile aynı: aynı yıl ve basamaktaki uçak birbirinin önkoşulu olmaz (Sıfır B5N'e bağlanmasın)
     ac('b5n2', 'bombardiman', 2, 150, ['m_radial1']),
@@ -352,8 +354,9 @@ for (const t of TECH) {
 
 /**
  * Erken erişim (2026-12-03, kullanıcı isteği): uçak yolları ülkelere göre. Ağaç ve şeritler aynı; her uçağın uçak önkoşulu kendi
- * ülkesinin uçağıdır: aynı şeritteki bir önceki (yıl, sonra sıra), yoksa aynı türün (avcı ya da saldırı uçağı), o da yoksa ülkenin daha eski herhangi bir uçağı, o da yoksa yalnız
- * teknoloji önkoşulu (ülkenin ilk uçağı). Teknoloji önkoşulları (motor, kanat, jet) ve başlangıç uçakları aynı kalır.
+ * ülkesinin uçağıdır: aynı şeritteki bir önceki (yıl, sonra sıra), yoksa aynı türün (avcı ya da saldırı uçağı), o da yoksa (yalnız saldırı uçağında)
+ * ülkenin daha eski herhangi bir uçağı, o da yoksa yalnız teknoloji önkoşulu (ülkenin ilk uçağı). Avcı bombardıman uçağına bağlanmaz
+ * (2026-12-07: Ki-21 Japon ağacının tek başı olup A6M2'yi de arkasına alıyordu; Il-2 ← I-16 gibi saldırı uçağının avcıya bağlanması kalır). Teknoloji önkoşulları (motor, kanat, jet) ve başlangıç uçakları aynı kalır.
  * Sıra yıla göredir, panonun sütunları gibi: önkoşul hep soldan gelir (1940'ın A6M2'si → 1941'in Ki-43-I'i). Basamağa göre
  * sıralamak denendi (2026-12-06): pano geriye bağlanıyor, Blenheim'ın önkoşulu da değişiyordu.
  */
@@ -366,7 +369,7 @@ function nationPaths(list: TechNode[]): void {
     if (t.starting) continue;
     const origin = SPECS[t.specId!].origin;
     const older = acs.filter((o) => o !== t && SPECS[o.specId!].origin === origin && when(o) < when(t));
-    const prev = latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? latest(older);
+    const prev = latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? (fighter(t) ? undefined : latest(older));
     const tech = t.requires.filter((id) => !id.startsWith('ac_'));
     t.requires = prev ? [prev.id, ...tech] : tech;
   }

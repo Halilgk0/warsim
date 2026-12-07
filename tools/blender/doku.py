@@ -79,6 +79,8 @@ STYLES = {
     'p40': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.25, soft_demarc=True, cowl=0.25, fabric=('elev', 'rud')),
     'd4y': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=1.72, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3),
     'b5n': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=1.55, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
+    # Ki-21-Ic (Çin, 1940–41): her yeri ordu gri-yeşili (hairyokushoku); kumaş kaplı kumanda yüzeyleri
+    'ki21': dict(scheme='plain', top=0xA9AD9A, under=0xA9AD9A, demarc=-2, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     'g4m': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.35, ndemarc=-0.4, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     'b25': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),
     # ABD çıplak metal: zeytin yeşili parlama önleyici (P-47 burnun üstü, A-26 ve B-17 kokpit önü, P-38 gövde burnu)
