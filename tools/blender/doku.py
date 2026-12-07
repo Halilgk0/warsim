@@ -55,6 +55,9 @@ STYLES = {
     'ki61': dict(scheme='metal', demarc=-2, spec=0.5, blotch=(0x3A4630, 1.0), fabric=('ail', 'elev', 'rud'),
                  antiglare=(-0.05, 2.17, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     # Ki-84 (1944 fabrika boyası): üst koyu zeytin, alt gri-yeşil; burnun üstünde siyah parlama önleyici, sarı hücum kenarı şeridi
+    # J2M3 Raiden (Donanma): üst koyu yeşil, alt açık gri; kaporta mavi-siyah, kanat kökü hücum kenarında sarı tanıma şeridi
+    'j2m': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.35, soft_demarc=True, cowl=0.68, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3,
+                le=0xD8A23A, le_span=(0.12, 0.55), le_w=0.04),
     'n1k2': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.5, soft_demarc=True, cowl=0.8, fabric=('ail', 'elev', 'rud'), spec=0.3,
                  le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     'ki84': dict(scheme='plain', top=0x4F4D36, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.9, fabric=('ail', 'elev', 'rud'), spec=0.3,

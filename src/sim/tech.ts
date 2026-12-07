@@ -261,6 +261,8 @@ export const TECH: TechNode[] = [
     ac('a6m5', 'hafif', 3, 180, ['m_radial1']),
     // Ki-102b (1944): taarruz şeridinde Ki-51'in ardından (Mosquito ile aynı basamak)
     ac('ki102', 'taarruz', 4, 230, ['m_radial2']),
+    // J2M3 Raiden (1944): Donanmanın önleme avcısı, ağır şeritte Ki-45'in ardından (F6F-5 ve P-38J ile aynı basamak; Kikka'dan önce)
+    ac('j2m3', 'agir', 4, 220, ['m_radial2']),
   ] : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),

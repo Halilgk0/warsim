@@ -206,6 +206,8 @@ export const LIVERIES: Record<string, Livery> = {
   ki84: { top: [IJA_OLIVE], under: IJA_GREY, finish: 'matte' },
   // Ki-102b: geç dönem ordu boyası, üstü kahverengi (茶褐色), altı gri
   ki102: { top: [IJA_BROWN], under: IJA_GREY, finish: 'matte' },
+  // J2M3 Raiden: donanmanın koyu yeşili, altı gri; uzun kaporta mavi-siyah (doku.py cowl 0,68 ile aynı yer)
+  j2m: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 2.04 } },
   n1k2: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
   // Kikka: donanmanın standart boyası, üstte koyu yeşil, altı gri-yeşil
   kikka: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },

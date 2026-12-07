@@ -548,6 +548,64 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'j2m3',
+    summary: t(
+      'Donanmanın bombardıman önleme avcısı: Sıfır’ın tasarımcısının büyük motorlu, hızlı tırmanan uçağı.',
+      'The Navy’s bomber interceptor: a big-engined, fast-climbing fighter from the designer of the Zero.',
+    ),
+    lead: t(
+      'Mitsubishi J2M Raiden (“gök gürültüsü”), Japon İmparatorluk Donanması’nın kara üslerinden uçan önleme avcısıdır; Müttefikler ona “Jack” kod adını verdi. Sıfır’ı tasarlayan Jiro Horikoshi’nin ekibi, uçak gemisi avcısının tersine hızı ve tırmanışı öne alan bir uçak çizdi: bombardıman uçaklarında kullanılan büyük Kasei motoru, kısa ve geniş bir gövde, küçük bir kanat. En çok yapılan J2M3 (Model 21) kanatlarında dört 20 mm top taşıyordu ve savaşın son yılında Japonya’yı B-29’lara karşı savundu.',
+      'The Mitsubishi J2M Raiden (“thunderbolt”) was a land-based interceptor of the Imperial Japanese Navy; the Allies gave it the code name “Jack”. The team of Jiro Horikoshi, designer of the Zero, drew an aircraft that, unlike the carrier fighter, put speed and climb first: the large Kasei engine used in bombers, a short, wide fuselage and a small wing. The most-built J2M3 (Model 21) carried four 20 mm cannon in its wings and defended Japan against the B-29s in the last year of the war.',
+    ),
+    facts: [
+      { k: K.first, v: t('20 Mart 1942 (J2M1 prototipi)', '20 March 1942 (J2M1 prototype)') },
+      { k: K.service, v: t('Aralık 1943 (J2M2); J2M3 1944 başından', 'December 1943 (J2M2); J2M3 from early 1944') },
+      { k: K.designer, v: t('Jiro Horikoshi (Mitsubishi)', 'Jiro Horikoshi (Mitsubishi)') },
+      { k: K.maker, v: t('Mitsubishi (Nagoya); az sayıda Kōza’da', 'Mitsubishi (Nagoya); a few at Kōza') },
+      { k: K.built, v: t('Bütün sürümlerden 621', '621 of all versions') },
+      { k: K.engine, v: t('Mitsubishi Kasei 23a (MK4R-A), 14 silindirli çift sıralı yıldız, su-metanol püskürtmeli, kalkışta yaklaşık 1.800 bg', 'Mitsubishi Kasei 23a (MK4R-A), 14-cylinder twin-row radial with water-methanol injection, about 1,800 hp for take-off') },
+      { k: K.speed, v: t('587 km/sa, 5.300 m’de', '587 km/h at 5,300 m') },
+      { k: K.guns, v: t('Kanatlarda 2 × 20 mm Tip 99 Model 2 (içte) ve 2 × 20 mm Tip 99 Model 1 (dışta); 2 × 60 kg bomba', '2 × 20 mm Type 99 Model 2 (inboard) and 2 × 20 mm Type 99 Model 1 (outboard) in the wings; 2 × 60 kg bombs') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10,80 m / 9,70 m', '10.80 m / 9.70 m') },
+    ],
+    sections: [
+      {
+        h: t('Bombardıman avcısı', 'A bomber interceptor'),
+        p: [
+          t(
+            'Donanma 1939’da üslerini ve tesislerini bombardıman uçaklarına karşı koruyacak yeni bir avcı istedi; asıl istek hızlı tırmanmak ve yüksek hız yapmaktı, dönüş ikinci plandaydı. Horikoshi’nin ekibi en güçlü hazır motor olan Kasei’yi seçti. Bu kalın motoru akıcı bir burnun içine sığdırmak için motor geriye alındı, pervaneye uzatma miliyle bağlandı, önüne de dar ağızdan hava çeken bir soğutma fanı kondu. J2M1 prototipi 20 Mart 1942’de uçtu.',
+            'In 1939 the Navy asked for a new fighter to protect its bases and installations against bombers; what it wanted most was a fast climb and a high top speed, with turning in second place. Horikoshi’s team chose the most powerful engine at hand, the Kasei. To fit this bulky engine inside a streamlined nose, it was set back and connected to the propeller by an extension shaft, with a cooling fan in front drawing air through a narrow inlet. The J2M1 prototype flew on 20 March 1942.',
+          ),
+        ],
+      },
+      {
+        h: t('Uzun bir gelişim', 'A long development'),
+        p: [
+          t(
+            'Uçağın hizmete girmesi bir buçuk yıldan fazla sürdü. Motor soğutması ve ana iniş takımı sorun çıkardı; Kasei 23 ve dört palalı pervaneyle gelen J2M2’de ise uçak tehlikeli biçimde titredi. Bir deneme pilotu Haziran 1943’te bir deneme uçuşunda öldü; titreşimin kaynağı sonunda pervane palalarının yetersiz sertliği olarak bulundu. Pilotlar öne ve aşağıya görüşün kötülüğünden de yakınıyordu: J2M2’de kapak yükseltildi, burun kısaltıldı. J2M3’te gövdedeki makineliler kaldırıldı, kanattaki iki top dörde çıktı.',
+            'It took more than a year and a half for the aircraft to enter service. The engine cooling and the main undercarriage caused trouble, and the J2M2, with the Kasei 23 and a four-bladed propeller, vibrated dangerously. A test pilot was killed on a test flight in June 1943; the source of the vibration was eventually traced to propeller blades that were not stiff enough. Pilots also complained of poor forward and downward view: in the J2M2 the canopy was raised and the nose shortened. In the J2M3 the fuselage machine guns were removed and the two wing cannon became four.',
+          ),
+        ],
+      },
+      {
+        h: t('B-29’lara karşı', 'Against the B-29s'),
+        p: [
+          t(
+            'İlk Raiden’ler Aralık 1943’te birliklere ulaştı; uçak Haziran 1944’te Filipin Denizi Muharebesi sırasında Guam ve Saipan’dan çarpışmaya girdi. Asıl görevi ise anayurdu B-29’lara karşı savunmaktı: Atsugi’deki 302., Iwakuni’deki 332. ve Ōmura’daki 352. Hava Grupları onunla uçtu. Turbo kompresörü olmadığı için çok yüksekte zorlanıyordu; Amerikalılar Mart 1945’te gece bombardımanına geçince etkisi daha da azaldı. Savaştan sonra Amerikalıların Amerikan yakıtıyla denediği bir J2M3 5.100 m’de 671 km/sa yaptı. Bugün ABD’de, Kaliforniya’daki Planes of Fame müzesinde bir J2M3 sergileniyor.',
+            'The first Raidens reached units in December 1943, and the aircraft went into combat from Guam and Saipan during the Battle of the Philippine Sea in June 1944. Its main task, however, was defending the home islands against the B-29s: the 302nd Air Group at Atsugi, the 332nd at Iwakuni and the 352nd at Ōmura flew it. Without a turbocharger it struggled at very high altitude, and when the Americans switched to night bombing in March 1945 it became even less effective. After the war a J2M3 tested by the Americans on American fuel reached 671 km/h at 5,100 m. Today a J2M3 is on display at the Planes of Fame museum in California, USA.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda kanatlarında dört 20 mm top taşıyan bir önleme avcısıdır: içteki ikisi uzun namlulu Tip 99 Model 2, dıştaki ikisi Tip 99 Model 1. Çok hızlı tırmanır ve iyi dalar, ama kanat yüklemesi yüksek olduğu için Sıfır gibi dönemez; pilotları dalıp geçme saldırısı yapar. Kalın gövdesi yüzünden arkayı iyi göremez, arkadan gelen düşmanı geç fark eder. Kanat altına iki 60 kg bomba ya da gövde altına atılabilir yakıt tankı alır.',
+        'In the game it is an interceptor with four 20 mm cannon in its wings: the inner two are long-barrelled Type 99 Model 2s, the outer two Type 99 Model 1s. It climbs very fast and dives well, but its high wing loading keeps it from turning like the Zero; its pilots make diving slashing attacks. Its fat fuselage gives a poor view to the rear, so it notices enemies behind it late. It carries two 60 kg bombs under the wings or a drop tank under the fuselage.',
+      ),
+    ],
+  },
+  {
     id: 'f6f5',
     summary: t(
       'Pasifik’te en çok düşürme yapan Amerikan uçağı: sağlam, güçlü, pilotunu koruyan.',
