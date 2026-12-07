@@ -199,6 +199,7 @@ export const LIVERIES: Record<string, Livery> = {
   ki61: two(IJA_GREEN, ALUMINIUM, ALUMINIUM, { camo: 'soft', finish: 'metal' }),
   // Ki-84: 1944 fabrika boyası, üst koyu zeytin, alt gri-yeşil
   ki84: { top: [IJA_OLIVE], under: IJA_GREY, finish: 'matte' },
+  n1k2: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
   // Sonraki aşama: MiG-21 çıplak metal; F-4E Vietnam üç tonu; F-15A Compass Ghost; Rafale ve F-22A iki ton gri
   jetDelta: metal(),
   jetHeavy: { top: [FS30219, FS34102, FS34079], under: FS36622, finish: 'matte', camo: 'wavy' },

@@ -240,6 +240,8 @@ export const TECH: TechNode[] = [
     // Ordunun ağır avcısı: Bf 110 C ve P-40E ile aynı basamak (Japonya'nın ağır şeridinin başı)
     ac('ki45', 'agir', 2, 150, ['m_radial1']),
     ac('ki84', 'enerji', 4, 220, ['m_radial2']),
+    // Donanmanın Shiden-Kai'si: enerji şeridinde Ki-84 ile F-86F-40 arasında (1944'ün bir üst basamağı)
+    ac('n1k2', 'enerji', 5, 240, ['m_radial2']),
     // Basamak A6M2 ile aynı (aynı yıl ve basamak: biri ötekinin önkoşulu olmaz)
     ac('d3a1', 'pike', 2, 130, ['a_diveflap', 'm_radial1']),
     // Basamak A6M2 ve D3A1 ile aynı: aynı yıl ve basamaktaki uçak birbirinin önkoşulu olmaz (Sıfır B5N'e bağlanmasın)

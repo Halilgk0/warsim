@@ -375,6 +375,8 @@ const GT: Record<string, GunType> = {
   mg792: { name: '7,92 mm MG 17', caliber: 'small', rpm: 1100, dmg: 0.62, mv: 755, disp: 0.019, range: 600 },
   t97: { name: L('7,7 mm Tip 97', '7.7 mm Type 97'), caliber: 'small', rpm: 900, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
   t99: { name: L('20 mm Tip 99', '20 mm Type 99'), caliber: 'cannon', rpm: 500, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
+  // Tip 99 Model 2 (Oerlikon FF L türevi): aynı 20 mm mermi, uzun namlu ve 20 × 101 mm fişekle 750 m/sn; N1K2-J'de şeritli besleme (Mk 4)
+  t99_2: { name: L('20 mm Tip 99 Model 2', '20 mm Type 99 Model 2'), caliber: 'cannon', rpm: 490, dmg: 3.8, mv: 750, disp: 0.018, range: 650 },
   t2: { name: L('13 mm Tip 2', '13 mm Type 2'), caliber: 'heavy', rpm: 900, dmg: 1.2, mv: 750, disp: 0.02, range: 600 },
   t92: { name: L('7,7 mm Tip 92', '7.7 mm Type 92'), caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
   // Ordunun 7,7 mm'likleri: sabit Tip 89 (Vickers türevi) ve arka nişancının Te-4'ü
@@ -1208,6 +1210,21 @@ const DEFS: AircraftDef[] = [
     buildTime: 150, cruiseAlt: 6000, vmaxKmh: 631, vmaxAlt: 6120,
   },
   {
+    // Kawanishi N1K2-J Shiden-Kai (donanmanın kara üslü önleme avcısı): N1K1-J'nin alçak kanatlı, sadeleştirilmiş yeniden tasarımı.
+    // 5.600 m'de 594 km/sa, 6.000 m'ye 7 dk 22 sn, tavan 10.760 m; normal kalkış ağırlığı 4.000 kg, kanat 23,5 m². Homare 21 (NK9H)
+    // Ki-84'tekiyle aynı motor: cephedeki yakıtla tam gücünü veremedi, deniz seviyesi gücü düşük alındı (sl 1,1). Kanatta dört 20 mm
+    // top (içte 200, dışta 250 mermi; tek grupta ortalama 225); kendiliğinden açılan muharebe flapları sürekli dönüşe yardım eder (clMax). Zırhlı koltuk, sızdırmaz depo.
+    id: 'n1k2', name: 'Kawanishi N1K2-J Shiden-Kai', abbr: 'N1K2-J', origin: 'Japonya', year: 1944,
+    generation: 'P2', role: 'fighter', model: 'n1k2',
+    description: 'Donanmanın savaşın sonundaki en iyi avcısı: deniz uçağından türeyen Shiden\'in alçak kanatlı yeniden tasarımı. Kanatta dört 20 mm top taşır; kendiliğinden açılan muharebe flaplarıyla iyi döner.',
+    hp: 145, armor: 0.15, crew: 1, engine: radial('Nakajima NK9H Homare 21', 1215, 5600, { propEff: 0.68, sl: 1.1 }),
+    massEmpty: 3485, fuelKg: 515, wingArea: 23.5, span: 11.99, clMax: 1.58, oswald: 0.8, mcrit: 0.72, vneKmh: 790, nMax: 8,
+    roll: [95, 330, 320], tactic: 'energy', tailDragger: true, rearView: 0.6,
+    guns: [gun('t99_2', 4, 225, 'wing', 2.45)],
+    loadouts: [STD],
+    buildTime: 155, cruiseAlt: 6000, vmaxKmh: 594, vmaxAlt: 5600,
+  },
+  {
     id: 'blenheim', name: 'Bristol Blenheim Mk IV', abbr: 'Blenheim IV', origin: 'Birleşik Krallık', year: 1939,
     generation: 'P1', role: 'bomber', model: 'blenheim',
     description: 'Savaşın başında hızlı sayılan hafif bombardıman: yalnızca 450 kg bomba, zayıf savunma. Ucuz ve çabuk üretilir; avcılara karşı çok kırılgan.',
@@ -1656,7 +1673,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, ki45: 10.6, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1672,7 +1689,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

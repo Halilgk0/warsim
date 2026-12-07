@@ -89,7 +89,7 @@ export function approachSpeed(ac: Aircraft): number {
 
 /** Model merkezinin tekerleklere yüksekliği. */
 /** Kuyruk üstü yer açısı (derece): çizimde ana teker ile kuyruk tekerinin altından geçen doğru. Yoksa 11. */
-const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki45: 9.5, b5n2: 12.3, yak1: 12.5, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
+const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki45: 9.5, b5n2: 12.3, yak1: 12.5, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, n1k2: 11.2, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
 
 /** Kuyruk tekerlekli uçağın yerde durduğu burun açısı (derece). */
 export function groundAngle(spec: AircraftSpec): number {
@@ -122,6 +122,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'ki61') return 1.88;
   // Ki-84 çizimden: ana teker pervane ekseninin 1,90 m altında; 10,5° kuyruk üstü duruşta 1,78
   if (spec.id === 'ki84') return 1.84;
+  // N1K2-J: ana teker ekseni pervane ekseninin 1,72 m altında (lastik 0,33); düz 2,05, kuyruk üstü 1,91
+  if (spec.id === 'n1k2') return 1.98;
   if (spec.id === 'ki44') return 1.86;
   if (spec.id === 'seafury') return 2.15;
   if (spec.id === 'il2') return 2.03;

@@ -52,6 +52,8 @@ STYLES = {
     'ki61': dict(scheme='metal', demarc=-2, spec=0.5, blotch=(0x3A4630, 1.0), fabric=('ail', 'elev', 'rud'),
                  antiglare=(-0.05, 2.17, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     # Ki-84 (1944 fabrika boyası): üst koyu zeytin, alt gri-yeşil; burnun üstünde siyah parlama önleyici, sarı hücum kenarı şeridi
+    'n1k2': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.5, soft_demarc=True, cowl=0.8, fabric=('ail', 'elev', 'rud'), spec=0.3,
+                 le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     'ki84': dict(scheme='plain', top=0x4F4D36, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.9, fabric=('ail', 'elev', 'rud'), spec=0.3,
                  antiglare=(-0.65, 2.04, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.12, 0.5), le_w=0.04),
     # Blenheim IV (1940, Bomber Command): üst Dark Earth / Dark Green, altı Night; gövdede ayrım alçakta

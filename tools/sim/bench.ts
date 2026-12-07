@@ -38,6 +38,7 @@ export const BENCH: [string, string, number, number, string, number?, number?][]
   ['ki44', 'p40e', 0.45, 0.65, 'Çin 1943: Shoki hızlı tırmanır ve dalar; dönüş savaşında P-40 üstün'],
   ['ki61', 'p40e', 0.45, 0.65, 'Yeni Gine 1943: Hien, P-40 ile denk; dalışla kaçış artık işe yaramadı'],
   ['ki84', 'f6f5', 0.45, 0.65, 'Filipinler 1944: Hayate, Hellcat ile denk'],
+  ['n1k2', 'f6f5', 0.45, 0.65, 'Kyushu 1945: Shiden-Kai, Hellcat ile denk'],
   ['p40e', 'ki45', 0.6, 0.8, 'Çin / Yeni Gine 1943: çift motorlu Ki-45 tek motorlu avcıya karşı zor (Bf 110 gibi)'],
 ];
 

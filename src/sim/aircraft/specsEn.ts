@@ -62,6 +62,7 @@ export const DESC_EN: Record<string, string> = {
   yak1: 'The best Soviet fighter of the early war years: light, good in a turn and sturdy. It carries a 20 mm cannon firing through the propeller hub and two fast-firing ShKAS guns in the nose; it is slower and climbs less well than the Bf 109.',
   ki44: 'The Army’s interceptor: a small wing and a powerful engine. It climbs and dives very well, but pilots used to Japanese fighters disliked its wide turn. It carries two 12.7 mm machine guns in the nose and two in the wings.',
   ki61: 'Japan’s only fighter with an inline engine: it dives fast, it is sturdy, and it has pilot armour and self-sealing tanks. It does not turn as tightly as other Japanese fighters. Standard armament is four 12.7 mm machine guns; two 20 mm cannon can be fitted in the wings.',
+  n1k2: 'The Navy’s best fighter at the end of the war: a low-wing redesign of the floatplane-derived Shiden. It carries four 20 mm cannon in the wings and turns well thanks to its automatic combat flaps.',
   ki84: 'The Army’s best fighter of the war: both fast and agile, with a good climb and armour. It carries two 20 mm cannon in the wings and two 12.7 mm machine guns in the nose.',
   blenheim: 'A light bomber thought fast when the war began: only 450 kg of bombs and weak defence. Cheap and quick to build; very fragile against fighters.',
   p40e: 'A sturdy fighter, fast in a dive and well armed, but its Allison engine is weak up high. Six 12.7 mm guns; a fighter-bomber everywhere from North Africa to the Pacific.',

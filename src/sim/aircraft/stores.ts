@@ -358,6 +358,13 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rk', name: '6 × RS-82 roket', place: [P('r', 'rs82', 3)] },
     ],
   },
+  n1k2: {
+    maxLoad: 560, hardpoints: [C(400, ['tank']), W(250, ['bomb'], 1, { at: 0.4 })],
+    presets: [
+      { id: 'fb', name: '2 × No. 25', place: [P('w', 'jp250')] },
+      { id: 'tank', name: 'Gövde altı tank (400 L)', place: [P('c', 'tank300')] },
+    ],
+  },
   ki84: { maxLoad: 360, hardpoints: [W(180, ['tank'], 1, { at: 0.3 })], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },
   ki61: { maxLoad: 360, hardpoints: [W(180, ['tank'], 1, { at: 0.3 })], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },
   ki44: { maxLoad: 360, hardpoints: [W(180, ['tank'], 1, { at: 0.36 })], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },

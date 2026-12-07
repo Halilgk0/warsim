@@ -490,6 +490,64 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'n1k2',
+    summary: t(
+      'Donanmanın savaşın sonundaki en iyi avcısı: deniz uçağından türeyen Shiden’in alçak kanatlı, sadeleştirilmiş yeniden tasarımı.',
+      'The Navy’s best fighter at the end of the war: a simplified, low-wing redesign of the Shiden, itself derived from a floatplane.',
+    ),
+    lead: t(
+      'Kawanishi N1K2-J Shiden-Kai (“geliştirilmiş mor şimşek”), Japon İmparatorluk Donanması’nın kara üslerinden uçan önleme avcısıdır; Müttefikler ona “George” kod adını verdi. Ki-84 ile aynı Homare motorunu taşır, kanadında dört 20 mm top vardır. Kendiliğinden açılan muharebe flaplarıyla dönüşte de iyiydi; savaşın son aylarında Japonya üzerinde Amerikan avcılarıyla denk dövüşebilen az sayıdaki uçaktan biriydi.',
+      'The Kawanishi N1K2-J Shiden-Kai (“violet lightning, modified”) was a land-based interceptor of the Imperial Japanese Navy; the Allies gave it the code name “George”. It used the same Homare engine as the Ki-84 and carried four 20 mm cannon in its wings. Its automatic combat flaps also made it good in a turn; in the last months of the war it was one of the few aircraft that could fight American fighters on equal terms over Japan.',
+    ),
+    facts: [
+      { k: K.first, v: t('31 Aralık 1943', '31 December 1943') },
+      { k: K.service, v: t('1945', '1945') },
+      { k: K.designer, v: t('Shizuo Kikuhara', 'Shizuo Kikuhara') },
+      { k: K.maker, v: t('Kawanishi', 'Kawanishi') },
+      { k: K.built, v: t('Yaklaşık 420', 'About 420') },
+      { k: K.engine, v: t('Nakajima NK9H Homare 21, 18 silindirli çift sıralı yıldız, kalkışta yaklaşık 1.990 bg', 'Nakajima NK9H Homare 21, 18-cylinder twin-row radial, about 1,990 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 594 km/sa, 5.600 m’de', 'About 594 km/h at 5,600 m') },
+      { k: K.guns, v: t('Kanatlarda 4 × 20 mm Tip 99 Model 2 top; 2 × 250 kg bomba', '4 × 20 mm Type 99 Model 2 cannon in the wings; 2 × 250 kg bombs') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,99 m / 9,35 m', '11.99 m / 9.35 m') },
+    ],
+    sections: [
+      {
+        h: t('Deniz uçağından kara avcısına', 'From floatplane to land fighter'),
+        p: [
+          t(
+            'Kawanishi’nin N1K1 Kyōfū’su şamandıralı bir deniz avcısıydı. Şirket ondan kara üslü bir avcı, N1K1-J Shiden’i türetti; uçak hızlı ve güçlüydü ama orta kanadı yüzünden uzun, karmaşık ve sorunlu bir iniş takımı gerektiriyordu. N1K2-J’de kanat gövdenin altına indirildi: takım kısaldı ve sadeleşti, gövde uzadı, kuyruk yeniden çizildi, yapı daha az parçayla üretilebilir oldu. Yeni uçak 31 Aralık 1943’te uçtu.',
+            'Kawanishi’s N1K1 Kyōfū was a floatplane fighter. The company derived a land-based fighter from it, the N1K1-J Shiden; the aircraft was fast and powerful, but its mid-mounted wing called for a long, complex and troublesome undercarriage. In the N1K2-J the wing was moved to the bottom of the fuselage: the undercarriage became shorter and simpler, the fuselage was lengthened, the tail was redrawn and the structure could be built with fewer parts. The new aircraft flew on 31 December 1943.',
+          ),
+        ],
+      },
+      {
+        h: t('Muharebe flapları', 'Combat flaps'),
+        p: [
+          t(
+            'Shiden ailesinin flapları dönüşte kendiliğinden açılıyordu: cıvalı bir düzenek uçağın yüküne ve hızına göre flapları ayarlıyor, pilot elle uğraşmadan kanadın taşıması artıyordu. Ağır ve güçlü bir avcı olmasına karşın N1K2-J bu sayede sıkı dönebiliyordu. Homare motoru ise Ki-84’te olduğu gibi düşük oktanlı yakıtla ve savaş sonunun işçiliğiyle sık arıza yaptı.',
+            'The flaps of the Shiden family extended by themselves in a turn: a mercury-based device set the flaps according to the aircraft’s load and speed, so the wing gave more lift without any work from the pilot. Thanks to this the N1K2-J could turn tightly although it was a heavy and powerful fighter. The Homare engine, as in the Ki-84, broke down often on low-octane fuel and with late-war workmanship.',
+          ),
+        ],
+      },
+      {
+        h: t('343. Hava Grubu', 'The 343rd Air Group'),
+        p: [
+          t(
+            'Shiden-Kai’lerin en ünlüsü, 1945 başında Matsuyama’da deneyimli pilotlarla kurulan 343. Hava Grubu’nunkilerdi. Grup 19 Mart 1945’te Kure ve Matsuyama üzerinde Amerikan uçak gemisi uçaklarıyla büyük bir hava muharebesine girdi; iki tarafın kayıp iddiaları birbirini tutmaz. Üretim bombardıman ve malzeme kıtlığı yüzünden birkaç yüz uçakta kaldı. Bugün ABD’de üç, Japonya’da denizden çıkarılmış bir N1K2 sergileniyor.',
+            'The best-known Shiden-Kais were those of the 343rd Air Group, formed at Matsuyama in early 1945 with experienced pilots. On 19 March 1945 the group fought a large air battle with American carrier aircraft over Kure and Matsuyama; the two sides’ loss claims do not agree. Because of bombing and shortages of materials, production stopped at a few hundred aircraft. Today three N1K2s are on display in the United States and one, recovered from the sea, in Japan.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hızlı ve iyi silahlı bir enerji avcısıdır: kanatta dört 20 mm top taşır, pilot zırhı ve sızdırmaz deposu vardır. Muharebe flapları yüksek azami taşıma katsayısıyla modellenir. Ki-84’ten ağır ve biraz yavaştır. Motoru Ki-84’tekiyle aynıdır ve deniz seviyesinde belgelenen kalkış gücünü vermez. Kanat altına iki 250 kg bomba ya da gövde altına atılabilir yakıt tankı alır.',
+        'In the game it is a fast, well-armed energy fighter: it carries four 20 mm cannon in the wings and has pilot armour and self-sealing tanks. Its combat flaps are modelled as a high maximum lift coefficient. It is heavier and a little slower than the Ki-84. Its engine is the same as the Ki-84’s and does not give its documented take-off power at sea level. It carries two 250 kg bombs under the wings or a drop tank under the fuselage.',
+      ),
+    ],
+  },
+  {
     id: 'f6f5',
     summary: t(
       'Pasifik’te en çok düşürme yapan Amerikan uçağı: sağlam, güçlü, pilotunu koruyan.',
