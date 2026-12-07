@@ -391,6 +391,11 @@ const GT: Record<string, GunType> = {
   ho103: { name: '12,7 mm Ho-103', caliber: 'heavy', rpm: 900, dmg: 1.3, mv: 780, disp: 0.017, range: 650 },
   // Ho-5: Ho-103'ün 20 × 94 mm'ye büyütülmüşü; hafif mermi (84 g), 750 m/sn, dakikada ~850 atış
   ho5: { name: '20 mm Ho-5', caliber: 'cannon', rpm: 850, dmg: 4.3, mv: 750, disp: 0.017, range: 650 },
+  // Ho-3 (Tip 97 20 mm tanksavar tüfeğinden): ağır, yavaş atışlı top; 20 × 125 mm fişek, ~127 g mermi, 815 m/sn, dakikada ~400 atış,
+  // 50 mermilik tambur (Ki-45 Kai Ko'nun karnında)
+  ho3: { name: '20 mm Ho-3', caliber: 'cannon', rpm: 400, dmg: 5.5, mv: 815, disp: 0.018, range: 700 },
+  // Tip 98 (MG 15'in ordu kopyası): arka nişancının 7,92 mm el tüfeği, 75 mermilik çift tambur
+  t98: { name: L('7,92 mm Tip 98', '7.92 mm Type 98'), caliber: 'small', rpm: 1000, dmg: 0.62, mv: 750, disp: 0.02, range: 550 },
   ff: { name: '20 mm MG FF', caliber: 'cannon', rpm: 520, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
   // MG FF/M (1940'tan): ince cidarlı yüksek patlayıcılı "Minengeschoss" (MG 151/20'ninkiyle aynı mermi), daha hızlı
   ffm: { name: '20 mm MG FF/M', caliber: 'cannon', rpm: 540, dmg: 5.5, mv: 700, disp: 0.02, range: 600 },
@@ -718,6 +723,24 @@ const DEFS: AircraftDef[] = [
     loadouts: [STD, bombs('fb', 'Jabo: 2 × 250 kg', BOMBS.b250, 2, 0.07), tank(430)],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 170, cruiseAlt: 5000, vmaxKmh: 545, vmaxAlt: 6000,
+  },
+  {
+    // Ki-45 Kai Ko “Toryu” (Tip 2 iki motorlu avcı; Francillon ve Japonca kaynaklar): iki Mitsubishi Ha-102, kalkışta 1.080 bg,
+    // 2.800 m'de 1.055, 5.800 m'de 950 bg; açıklık 15,02 m, boy 10,6 m, alan 32,0 m²; boş ~4.000 kg, yüklü 5.276 kg; 7.000 m'de
+    // 547 km/sa, 5.000 m'ye 7 dk, tavan 10.000 m (kimi kaynakta 10.730). Burunda iki 12,7 mm Ho-103, karnın sağında 20 mm Ho-3
+    // (50 mermi), arkada 7,92 mm Tip 98 el tüfeği; iç kanat altında 2 × 250 kg bomba ya da iki tank. İç yakıt belgede bulunamadı:
+    // ~850 kg varsayıldı, kütle yüklü ağırlıktan. Şubat 1942'de kabul edildi, ~1.700 yapıldı.
+    id: 'ki45', name: 'Kawasaki Ki-45 Kai Ko “Toryu”', abbr: 'Ki-45', origin: 'Japonya', year: 1942,
+    generation: 'P1', role: 'fighter', model: 'ki45',
+    description: 'Ordunun çift motorlu ağır avcısı “Toryu” (ejderha öldüren). Burnunda iki 12,7 mm, karnında ağır mermili 20 mm top, arkada bir nişancı. Tek motorlu avcılarla dönüşe girmemeli; bombardıman uçaklarına ve dal-vur saldırısına uygun, kanat altında iki 250 kg bomba taşır.',
+    hp: 230, armor: 0.1, crew: 2, engine: radial('2 × Mitsubishi Ha-102', 708, 5800, { count: 2, propEff: 0.7, sl: 1.12 }),
+    massEmpty: 4420, fuelKg: 850, wingArea: 32.0, span: 15.02, clMax: 1.35, oswald: 0.75, mcrit: 0.63, vneKmh: 680, nMax: 6,
+    roll: [60, 320, 360], tactic: 'energy', tailDragger: true, gOnset: 4,
+    guns: [gun('ho103', 2, 200, 'nose'), gun('ho3', 1, 50, 'nose')],
+    turrets: [turret('Arka nişancı', [0, 0.95, -2.3], 180, 55, [-10, 55], gun('t98', 1, 450))],
+    loadouts: [STD, bombs('fb', '2 × 250 kg', BOMBS.b250, 2, 0.07), tank(300)],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 170, cruiseAlt: 5000, vmaxKmh: 547, vmaxAlt: 7000,
   },
   {
     id: 'fw190a5', name: 'Focke-Wulf Fw 190 A-5', abbr: 'Fw 190 A', origin: 'Almanya', year: 1943,
@@ -1633,7 +1656,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, ki45: 10.6, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1651,7 +1674,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
-  f8f: [11800, 1.46], f4u4: [12650, 1.19],
+  f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };

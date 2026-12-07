@@ -32,6 +32,7 @@ export const DESC_EN: Record<string, string> = {
   p51d: 'A laminar-flow wing, a two-stage Merlin and big internal fuel: it escorts bombers all the way to the target. The bubble canopy opens up the rear view. Very fast up high.',
   me262: 'The first operational jet fighter. Four 30 mm MK 108 tear bombers apart in a single pass. The Jumo 004 engines spool up very slowly; it is vulnerable when slow.',
   mig15: 'A light swept-wing interceptor with a tremendous climb. Its 37 mm and two 23 mm cannon were built for bombers; handling gets hard near the speed of sound.',
+  ki45: 'The Army’s twin-engined heavy fighter “Toryu” (dragon slayer). Two 12.7 mm guns in the nose, a hard-hitting 20 mm cannon in the belly and a gunner in the back. It should not turn with single-engined fighters; it suits bomber interception and diving attacks, and carries two 250 kg bombs under the wings.',
   bf110c: 'A twin-engine "Zerstörer". Heavy guns in the nose, a gunner in the back. It loses any turn fight with single-engine fighters; deadly in boom and zoom and against bombers.',
   fw190a5: 'A rugged radial-engine fighter with a wide undercarriage. The best roll rate of its time and four 20 mm cannon; power falls off at high altitude.',
   p47d: 'A huge turbo-supercharged radial and eight 12.7 mm machine guns. Very fast up high, impossible to catch in a dive and very tough; heavy down low. Carries bombs and rockets.',

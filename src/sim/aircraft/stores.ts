@@ -580,6 +580,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
     ],
   },
+  // Ki-45 Kai: iç kanat altında (gövde ile nasel arasında) iki askı; 250 kg bomba ya da 200 L tank
+  ki45: {
+    maxLoad: 500, hardpoints: [W(250, ['bomb', 'tank'], 1, { at: 0.13 })],
+    presets: [
+      { id: 'fb', name: '2 × 250 kg', place: [P('w', 'jpa250')] },
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+    ],
+  },
   ki21: {
     maxLoad: 1000,
     hardpoints: [hp('a', 'Bomba bölmesi (ön)', 'bay', 2, 4, 250, ['bomb']), hp('b', 'Bomba bölmesi (arka)', 'bay', 2, 4, 250, ['bomb'])],

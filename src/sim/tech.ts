@@ -237,6 +237,8 @@ export const TECH: TechNode[] = [
     ac('ki21', 'bombardiman', 1, 100, ['m_vp_prop']),
     ac('ki44', 'enerji', 2, 150, ['m_radial1']),
     ac('ki61', 'enerji', 3, 190, ['m_v12']),
+    // Ordunun ağır avcısı: Bf 110 C ve P-40E ile aynı basamak (Japonya'nın ağır şeridinin başı)
+    ac('ki45', 'agir', 2, 150, ['m_radial1']),
     ac('ki84', 'enerji', 4, 220, ['m_radial2']),
     // Basamak A6M2 ile aynı (aynı yıl ve basamak: biri ötekinin önkoşulu olmaz)
     ac('d3a1', 'pike', 2, 130, ['a_diveflap', 'm_radial1']),

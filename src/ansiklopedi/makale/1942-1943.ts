@@ -300,6 +300,67 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'ki45',
+    summary: t(
+      'Ordunun ilk çift motorlu avcısı “Toryu”: uzun menzilli eskort olarak doğdu, bombardıman avcısı ve gece avcısı olarak savaştı.',
+      'The Army’s first twin-engined fighter, the “Toryu”: born as a long-range escort, it fought as a bomber destroyer and night fighter.',
+    ),
+    lead: t(
+      'Kawasaki Ki-45 Toryu (“ejderha öldüren”), Japon İmparatorluk Ordusu’nun hizmete giren ilk çift motorlu avcısıdır; Müttefikler ona “Nick” kod adını verdi. Alman Bf 110 gibi, bombardıman uçaklarına uzak hedeflere eşlik edecek iki kişilik bir ağır avcı olarak istendi. Tek motorlu avcılarla dalaşta zorlandı; ama ağır silahları onu bombardıman uçaklarına ve gemilere karşı değerli kıldı.',
+      'The Kawasaki Ki-45 Toryu (“dragon slayer”) was the first twin-engined fighter to enter service with the Imperial Japanese Army; the Allies gave it the code name “Nick”. Like the German Bf 110, it was wanted as a two-seat heavy fighter to escort bombers to distant targets. It struggled in dogfights with single-engined fighters, but its heavy guns made it valuable against bombers and ships.',
+    ),
+    facts: [
+      { k: K.first, v: t('Ocak 1939 (prototip)', 'January 1939 (prototype)') },
+      { k: K.service, v: t('1942 (Ki-45 Kai)', '1942 (Ki-45 Kai)') },
+      { k: K.maker, v: t('Kawasaki', 'Kawasaki') },
+      { k: K.built, v: t('Yaklaşık 1.700 (bütün sürümler)', 'About 1,700 (all variants)') },
+      { k: K.engine, v: t('2 × Mitsubishi Ha-102, 14 silindirli çift sıralı yıldız, kalkışta 1.080 bg', '2 × Mitsubishi Ha-102, 14-cylinder twin-row radial, 1,080 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 547 km/sa, 7.000 m’de', 'About 547 km/h at 7,000 m') },
+      { k: K.guns, v: t('Ki-45 Kai Ko: burunda 2 × 12,7 mm Ho-103, karında 20 mm Ho-3 top, arkada 7,92 mm Tip 98 el tüfeği; kanat altında 2 × 250 kg bomba', 'Ki-45 Kai Ko: 2 × 12.7 mm Ho-103 in the nose, a 20 mm Ho-3 cannon in the belly and a 7.92 mm Type 98 flexible gun in the rear; 2 × 250 kg bombs under the wings') },
+      { k: K.crew, v: t('2', '2') },
+      { k: K.size, v: t('15,02 m / 10,6 m', '15.02 m / 10.6 m') },
+    ],
+    sections: [
+      {
+        h: t('Uzun bir doğum', 'A long birth'),
+        p: [
+          t(
+            'Ordu 1937’de, Avrupa’daki ağır avcı fikrinden etkilenerek, uzun menzilli iki kişilik çift motorlu bir avcı istedi. Kawasaki’nin ilk prototipi Ocak 1939’da uçtu, ama motorları güvenilmezdi ve uçak beklenen hıza ulaşamadı. Daha güçlü motorlarla yapılan denemeler de sorunları çözmedi.',
+            'In 1937, influenced by the heavy-fighter idea in Europe, the Army asked for a long-range, two-seat, twin-engined fighter. Kawasaki’s first prototype flew in January 1939, but its engines were unreliable and the aircraft fell short of the speed expected. Trials with more powerful engines did not solve the problems either.',
+          ),
+          t(
+            'Sonunda gövde ve kanat yeniden tasarlandı ve uçağa Mitsubishi’nin Ha-102 motorları takıldı. Ki-45 Kai (“geliştirilmiş”) adlı bu sürüm Şubat 1942’de “Tip 2 iki kişilik avcı” olarak kabul edildi. İlk üretim sürümü Kai Ko, burnundaki iki 12,7 mm makineliye ek olarak karnında ağır mermili bir 20 mm top taşıyordu; arkadaki telsizci-nişancı kuyruğu bir el tüfeğiyle korurdu.',
+            'In the end the fuselage and wing were redesigned and the aircraft was given Mitsubishi’s Ha-102 engines. This version, the Ki-45 Kai (“improved”), was accepted in February 1942 as the “Type 2 two-seat fighter”. The first production version, the Kai Ko, carried a 20 mm cannon with heavy shells in its belly in addition to the two 12.7 mm guns in its nose; the radio operator and gunner in the rear guarded the tail with a flexible gun.',
+          ),
+        ],
+      },
+      {
+        h: t('Cephede', 'At the front'),
+        p: [
+          t(
+            'Ki-45 Kai Çin’de, Burma’da ve Yeni Gine’de savaştı. Çevik tek motorlu Müttefik avcılarıyla dalaşa girdiğinde ağır kayıplar verdi; ama bombardıman uçaklarına karşı ağır silahları etkiliydi ve uçak konvoy korumasında, gemilere ve kara hedeflerine saldırıda da kullanıldı. Sonraki sürümler burunlarında ya da karınlarında 37 mm’lik bir top taşıdı.',
+            'The Ki-45 Kai fought in China, Burma and New Guinea. When it got into dogfights with nimble single-engined Allied fighters it suffered heavy losses, but its heavy guns were effective against bombers, and the aircraft was also used for convoy protection and for attacks on ships and ground targets. Later versions carried a 37 mm cannon in the nose or in the belly.',
+          ),
+        ],
+      },
+      {
+        h: t('Japonya’nın savunması', 'Defending Japan'),
+        p: [
+          t(
+            'B-29’lar 1944’te Japonya’ya saldırmaya başlayınca Ki-45’ler ana adaların savunmasına çekildi. Gece avcısı olarak kullanılan sürümlerde, Alman gece avcılarındaki gibi yukarıya doğru eğik ateş eden 20 mm toplar vardı. Bazı pilotlar B-29’lara bindirerek saldırdı. Bugün ayakta kalan tek Ki-45, bir gece avcısı, ABD’de Smithsonian Ulusal Hava ve Uzay Müzesi’ndedir.',
+            'When the B-29s began attacking Japan in 1944, the Ki-45s were withdrawn to defend the home islands. The versions used as night fighters had 20 mm cannon firing obliquely upwards, as in German night fighters. Some pilots attacked B-29s by ramming them. The only surviving Ki-45 today, a night fighter, is in the Smithsonian National Air and Space Museum in the United States.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Japonya’nın ağır avcısıdır: iki motoru ona iyi bir tırmanış ve yüksekte hız verir, ama tek motorlu avcılarla dönüş savaşına girerse kaybeder; dal-vur saldırısına uygundur. Burnundaki iki 12,7 mm makineli ve karnındaki 20 mm topla bombardıman uçaklarına karşı etkilidir; topun tamburunda yalnız 50 mermi vardır. Arkadaki nişancı kuyruğu korur. Kanat altına iki 250 kg bomba ya da iki atılabilir tank takılabilir.',
+        'In the game it is Japan’s heavy fighter: its two engines give it a good climb and speed at altitude, but it loses a turning fight with single-engined fighters; it suits diving attacks. With the two 12.7 mm guns in its nose and the 20 mm cannon in its belly it is effective against bombers, though the cannon’s drum holds only 50 rounds. The gunner in the rear guards the tail. Two 250 kg bombs or two drop tanks can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'ki61',
     summary: t(
       'Japonya’nın sıra motorlu tek avcısı: Müttefikler onu önce bir Alman ya da İtalyan uçağı sandı.',
