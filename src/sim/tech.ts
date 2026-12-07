@@ -240,6 +240,8 @@ export const TECH: TechNode[] = [
     ac('d3a1', 'pike', 2, 130, ['a_diveflap', 'm_radial1']),
     // Basamak A6M2 ve D3A1 ile aynı: aynı yıl ve basamaktaki uçak birbirinin önkoşulu olmaz (Sıfır B5N'e bağlanmasın)
     ac('b5n2', 'bombardiman', 2, 150, ['m_radial1']),
+    // Japon taarruz şeridinin başı; basamak A6M2, D3A1 ve B5N2 ile aynı (aynı yılın uçakları birbirine bağlanmasın)
+    ac('ki51', 'taarruz', 2, 130, ['m_radial1']),
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     ac('d4y3', 'pike', 4, 200, ['m_radial2']),

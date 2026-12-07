@@ -45,6 +45,8 @@ export const storeName = terms([
   ['top gondolu', 'gun pod'],
   ['burun topu', 'hub cannon'],
   ['Tip 2 ', 'Type 2 '],
+  ['Tip 92 ', 'Type 92 '],
+  ['Tip 94 ', 'Type 94 '],
   ['Tip 97 ', 'Type 97 '],
   ['Tip 99 ', 'Type 99 '],
   [' bombası', ' bomb'],
@@ -169,6 +171,10 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   bomb('jp250', 'Tip 99 No. 25 bombası (250 kg)', 'No. 25', BOMBS.b250, JP),
   bomb('jp500', 'Tip 2 No. 50 bombası (500 kg)', 'No. 50', BOMBS.b500, JP),
   bomb('jp800', 'Tip 99 No. 80 bombası (800 kg)', 'No. 80', BOMBS.b800, JP, ['w_heavybomb']),
+  // Japon ordu bombaları
+  bomb('jpa50', 'Tip 94 bombası (50 kg)', '50 kg', BOMBS.b50, JP),
+  bomb('jpa100', 'Tip 94 bombası (100 kg)', '100 kg', BOMBS.b100, JP),
+  bomb('jpa250', 'Tip 92 bombası (250 kg)', '250 kg', BOMBS.b250, JP),
   // Roketler
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
@@ -472,6 +478,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'b500', name: '1 × SC 500', place: [P('c', 'sc500')] },
       { id: 'mix', name: '1 × SC 250 + 4 × SC 50', place: [P('c', 'sc250'), P('w', 'sc50', 2)] },
       { id: 'b500mix', name: '1 × SC 500 + 4 × SC 50', place: [P('c', 'sc500'), P('w', 'sc50', 2)] },
+    ],
+  },
+  ki51: {
+    maxLoad: 250, hardpoints: [C(250, ['bomb']), W(100, ['bomb'], 2, { at: 0.3 })],
+    presets: [
+      { id: 'b50x4', name: '4 × 50 kg', place: [P('w', 'jpa50', 2)] },
+      { id: 'b100x2', name: '2 × 100 kg', place: [P('w', 'jpa100')] },
+      { id: 'b250', name: '1 × 250 kg', place: [P('c', 'jpa250')] },
     ],
   },
   d3a1: {

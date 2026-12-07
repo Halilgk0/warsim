@@ -187,6 +187,8 @@ export const LIVERIES: Record<string, Livery> = {
   d4y: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.75 } },
   ki44: { top: [IJA_GREEN], under: ALUMINIUM, finish: 'matte' },
   ki43: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: IJA_RED_BROWN, len: 0.47 } },
+  // Ki-51: ordunun koyu yeşili, altı gri-yeşil, kaporta koyu
+  ki51: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 1.02 } },
   // Ki-61-I: çıplak metal üstüne sık yeşil benek (sahada boyanırdı), altı çıplak metal
   ki61: two(IJA_GREEN, ALUMINIUM, ALUMINIUM, { camo: 'soft', finish: 'metal' }),
   // Ki-84: 1944 fabrika boyası, üst koyu zeytin, alt gri-yeşil

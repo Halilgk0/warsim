@@ -377,6 +377,9 @@ const GT: Record<string, GunType> = {
   t99: { name: L('20 mm Tip 99', '20 mm Type 99'), caliber: 'cannon', rpm: 500, dmg: 3.8, mv: 600, disp: 0.02, range: 550 },
   t2: { name: L('13 mm Tip 2', '13 mm Type 2'), caliber: 'heavy', rpm: 900, dmg: 1.2, mv: 750, disp: 0.02, range: 600 },
   t92: { name: L('7,7 mm Tip 92', '7.7 mm Type 92'), caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
+  // Ordunun 7,7 mm'likleri: sabit Tip 89 (Vickers türevi) ve arka nişancının Te-4'ü
+  t89: { name: L('7,7 mm Tip 89', '7.7 mm Type 89'), caliber: 'small', rpm: 900, dmg: 0.62, mv: 745, disp: 0.019, range: 600 },
+  te4: { name: '7,7 mm Te-4', caliber: 'small', rpm: 600, dmg: 0.62, mv: 745, disp: 0.022, range: 500 },
   mg15: { name: '7,92 mm MG 15', caliber: 'small', rpm: 1000, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg81: { name: '7,92 mm MG 81', caliber: 'small', rpm: 1500, dmg: 0.62, mv: 755, disp: 0.02, range: 550 },
   mg762: { name: '7,62 mm ShKAS', caliber: 'small', rpm: 1800, dmg: 0.55, mv: 825, disp: 0.02, range: 600 },
@@ -811,6 +814,26 @@ const DEFS: AircraftDef[] = [
       bombs('heavy', '2 × 250 kg', BOMBS.b250, 2, 0.06),
     ],
     buildTime: 160, cruiseAlt: 1200, vmaxKmh: 551, vmaxAlt: 2300,
+  },
+  {
+    // Ki-51 (Tip 99 saldırı uçağı; Francillon): Ha-26-II 950 bg; kanat alanı 24 m², boş 1.873 kg, normal 2.798 kg (200 kg bombayla), en çok
+    // 2.920 kg; 3.000 m'de 424 km/sa, 5.000 m'ye 9 dk 55 sn, tavan 8.270 m, menzil 1.060 km. Kanatta iki 7,7 mm Tip 89, arkada 7,7 mm Te-4.
+    // Motorun altı ve mürettebat zırh levhalı. Normal bomba yükü 200 kg, en çok 250 kg.
+    id: 'ki51', name: 'Mitsubishi Ki-51 “Sonia”', abbr: 'Ki-51', origin: 'Japonya', year: 1940,
+    generation: 'P1', role: 'attacker', model: 'ki51',
+    description: 'Ordunun iki kişilik saldırı uçağı: sabit tekerlekli, sağlam ve kısa pistten kalkabilen. Alçaktan bomba ve makineli tüfekle saldırır, sığ açıyla dalabilir; yavaştır, avcıya karşı arka nişancısına güvenir.',
+    hp: 160, armor: 0.25, crew: 2, engine: radial('Mitsubishi Ha-26-II', 708, 2800, { propEff: 0.7, sl: 0.99 }),
+    massEmpty: 2178, fuelKg: 420, wingArea: 24.02, span: 12.1, clMax: 1.45, oswald: 0.8, mcrit: 0.58, vneKmh: 600, nMax: 7,
+    roll: [70, 300, 290], tactic: 'turn', tailDragger: true, gOnset: 4.5,
+    guns: [gun('t89', 2, 500, 'wing', 2.0)],
+    turrets: [turret('Arka nişancı', [0, 0.85, -1.6], 180, 60, [-10, 50], gun('te4', 1, 600))],
+    loadouts: [
+      bombs('b50x4', '4 × 50 kg', BOMBS.b50, 4, 0.05),
+      bombs('b100x2', '2 × 100 kg', BOMBS.b100, 2, 0.05),
+      bombs('b250', '1 × 250 kg', BOMBS.b250, 1, 0.05),
+    ],
+    dive: { diveAngle: 50, releaseAlt: 700 },
+    buildTime: 110, cruiseAlt: 1500, vmaxKmh: 424, vmaxAlt: 3000,
   },
   // ============================================================ Pike bombardıman
   {
@@ -1566,7 +1589,7 @@ const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
-  typhoon: 9.73, il10: 11.12, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
+  typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,

@@ -310,6 +310,70 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'ki51',
+    summary: t(
+      'Ordunun iki kişilik saldırı uçağı: sabit tekerlekli, zırhlı ve cephenin hemen gerisindeki bozuk pistlerden kalkabilen.',
+      'The Army’s two-seat assault aircraft: fixed wheels, armour, and able to fly from rough strips just behind the front.',
+    ),
+    lead: t(
+      'Mitsubishi Ki-51 (Ordu Tip 99 Saldırı Uçağı), Japon İmparatorluk Ordusu’nun iki kişilik, tek motorlu yakın destek uçağıydı; Müttefikler ona “Sonia” kod adını verdi. Sabit iniş takımlı, sağlam ve alçakta çevik bu uçak, başka uçakların kullanamayacağı kadar bozuk pistlerden kalkabiliyordu. Çin’den Burma’ya, Yeni Gine’ye ve Filipinler’e, ordunun savaştığı her yerde kullanıldı; aynı uçak keşif uçağı olarak da uçtu.',
+      'The Mitsubishi Ki-51 (Army Type 99 Assault Plane) was the Imperial Japanese Army’s two-seat, single-engined close-support aircraft; the Allies gave it the code name “Sonia”. With a fixed undercarriage, it was sturdy, agile at low level and able to fly from strips too rough for many other aircraft. It was used wherever the Army fought, from China to Burma, New Guinea and the Philippines, and the same aircraft also flew as a reconnaissance plane.',
+    ),
+    facts: [
+      { k: K.first, v: t('1939 ortası (prototip)', 'Mid-1939 (prototype)') },
+      { k: K.maker, v: t('Mitsubishi; ayrıca Tachikawa Ordu Hava Cephaneliği', 'Mitsubishi; also the Tachikawa Army Air Arsenal') },
+      { k: K.built, v: t('Yaklaşık 2.385', 'About 2,385') },
+      { k: K.engine, v: t('Mitsubishi Ha-26-II, 14 silindirli çift sıralı yıldız, yaklaşık 940 bg', 'Mitsubishi Ha-26-II, 14-cylinder twin-row radial, about 940 hp') },
+      { k: K.speed, v: t('424 km/sa, 3.000 m’de', '424 km/h at 3,000 m') },
+      { k: K.guns, v: t('Kanatlarda 2 × 7,7 mm Tip 89 (sonraki uçaklarda 12,7 mm Ho-103), arkada 1 × 7,7 mm Te-4; 200 kg bomba', '2 × 7.7 mm Type 89 in the wings (12.7 mm Ho-103 on later aircraft), 1 × 7.7 mm Te-4 in the rear cockpit; 200 kg of bombs') },
+      { k: K.crew, v: t('2 (pilot ve arka nişancı)', '2 (pilot and rear gunner)') },
+      { k: K.size, v: t('12,10 m / 9,21 m', '12.10 m / 9.21 m') },
+    ],
+    sections: [
+      {
+        h: t('Ki-30’un küçük kardeşi', 'A smaller relative of the Ki-30'),
+        p: [
+          t(
+            'Ordunun saldırı uçağı üzerindeki çalışmalar 1937 sonunda başladı; uçak hafif bombardıman uçağı Ki-30’dan türetildi. Mitsubishi’nin tasarımı Ki-30’un daha küçük bir sürümüne benziyordu, ama kanat gövdenin altına indirildi; böylece sabit iniş takımı kısaldı. İlk iki prototip Haziran ve Ağustos 1939’da tamamlandı.',
+            'Work on the Army’s assault aircraft began at the end of 1937; it was derived from the Ki-30 light bomber. Mitsubishi’s design looked like a smaller Ki-30, but the wing was moved down to the bottom of the fuselage, which shortened the fixed undercarriage. The first two prototypes were completed in June and August 1939.',
+          ),
+          t(
+            'Deneme uçaklarından sonra motorun ve kabinin altına ince çelik zırh eklendi: dönemin Japon uçakları için alışılmadık bir korumaydı. Arka kabine fotoğraf makinesi takılabiliyordu; aynı uçak hem saldırı hem keşif için kullanıldı.',
+            'After the service-test aircraft, thin steel armour was added under the engine and the cockpit, unusual protection for a Japanese aircraft of the time. A camera could be fitted in the rear cockpit, and the same aircraft was used for both assault and reconnaissance.',
+          ),
+        ],
+      },
+      {
+        h: t('Ordunun yakın destek uçağı', 'The Army’s close-support aircraft'),
+        p: [
+          t(
+            'Ki-51 önce Çin’de, sonra Malaya’da, Burma’da, Endonezya’da, Yeni Gine’de ve Filipinler’de kara birliklerine yakın destek verdi. Kısa ve bozuk pistlerden kalkabildiği için cephenin hemen gerisindeki küçük meydanlardan uçabiliyordu. Sonraki uçaklarda kanattaki 7,7 mm’liklerin yerini 12,7 mm’likler aldı; bunun dışında uçak savaş boyunca pek değişmedi.',
+            'The Ki-51 gave close support to ground troops first in China, then in Malaya, Burma, Indonesia, New Guinea and the Philippines. Because it could use short, rough strips, it could fly from small airfields just behind the front. On later aircraft the 7.7 mm wing guns gave way to 12.7 mm guns; otherwise the aircraft changed little during the war.',
+          ),
+          t(
+            'Savaşın son aylarında kalan Ki-51’ler gövde altında 250 kg’lık bombayla kamikaze saldırılarında kullanıldı. 6 Ağustos 1945’te Bali açıklarında kaybolan Amerikan denizaltısı USS Bullhead’in, bir Ki-51’in bombalarıyla battığı düşünülür.',
+            'In the last months of the war the surviving Ki-51s were used in kamikaze attacks with a 250 kg bomb under the fuselage. The American submarine USS Bullhead, lost off Bali on 6 August 1945, is thought to have been sunk by the bombs of a Ki-51.',
+          ),
+        ],
+      },
+      {
+        h: t('Savaştan sonra', 'After the war'),
+        p: [
+          t(
+            'Ele geçirilen Ki-51’ler savaştan sonra da uçtu. Endonezya’nın bağımsızlık savaşında 29 Temmuz 1947’de bir Ki-51, iki eğitim uçağıyla birlikte Hollanda mevzilerini bombaladı. Çin’de komünistlerin ele geçirdiği Ki-51’lerin sonuncuları 1953’te hizmetten çekildi. Bugün ayakta kalan tek tam Ki-51, Endonezya’daki Dirgantara Mandala Müzesi’ndedir.',
+            'Captured Ki-51s went on flying after the war. In Indonesia’s war of independence, on 29 July 1947, a Ki-51 and two trainers bombed Dutch positions. In China the last of the Ki-51s captured by the Communists were retired in 1953. The only complete surviving Ki-51 is today in the Dirgantara Mandala Museum in Indonesia.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda iki kişilik taarruz uçağıdır: alçaktan kanatlarındaki iki 7,7 mm makineli ve bombalarla saldırır, pike freni olmadan yaklaşık 50 derecelik sığ bir dalışla da bomba bırakabilir. Kanat altında dört 50 kg’lık ya da iki 100 kg’lık, gövde altında tek bir 250 kg’lık bomba taşır. Hafif zırhı ve arka nişancısı vardır, ama Il-2 kadar dayanıklı değildir. Yavaştır; avcılara karşı refakat ister.',
+        'In the game it is a two-seat ground-attack aircraft: it attacks from low level with its two 7.7 mm wing guns and bombs, and without dive brakes it can also bomb from a shallow dive of about 50 degrees. It carries four 50 kg or two 100 kg bombs under the wings, or a single 250 kg bomb under the fuselage. It has light armour and a rear gunner, but it is not as tough as the Il-2. It is slow and needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki43',
     summary: t(
       'Ordunun “Hayabusa”sı: çok hafif, çok çevik, ama yalnız iki makineli tüfekli.',
