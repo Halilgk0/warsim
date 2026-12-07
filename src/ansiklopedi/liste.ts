@@ -31,6 +31,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ki67: 'mitsubishi-ki-67-hiryu',
   ki44: 'nakajima-ki-44-ii-shoki',
   ki45: 'kawasaki-ki-45-kai-toryu',
+  ki102: 'kawasaki-ki-102-randy',
   ki61: 'kawasaki-ki-61-i-hien',
   a6m5: 'mitsubishi-a6m5-zero',
   fw190a5: 'focke-wulf-fw-190-a-5',

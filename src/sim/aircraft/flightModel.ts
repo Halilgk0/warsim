@@ -89,7 +89,7 @@ export function approachSpeed(ac: Aircraft): number {
 
 /** Model merkezinin tekerleklere yüksekliği. */
 /** Kuyruk üstü yer açısı (derece): çizimde ana teker ile kuyruk tekerinin altından geçen doğru. Yoksa 11. */
-const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki67: 4.6, ki45: 9.5, b5n2: 12.3, yak1: 12.5, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, a6m5: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, n1k2: 11.2, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
+const TAIL_ANGLE: Record<string, number> = { lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki67: 4.6, ki45: 9.5, ki102: 8.5, b5n2: 12.3, yak1: 12.5, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, a6m5: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, n1k2: 11.2, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
 
 /** Kuyruk tekerlekli uçağın yerde durduğu burun açısı (derece). */
 export function groundAngle(spec: AircraftSpec): number {
@@ -141,6 +141,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'bf110c') return 2.37;
   // Ki-45: ana teker nasel ekseninin 1,65 m altında; 9,5° kuyruk üstü duruşta 1,51 (ikisinin ortası)
   if (spec.id === 'ki45') return 1.58;
+  if (spec.id === 'ki102') return 1.99;
   if (spec.id === 'mosquito') return 2.05;
   if (spec.id === 'p38j') return 1.87;
   if (spec.id === 'pe2') return 2.38;

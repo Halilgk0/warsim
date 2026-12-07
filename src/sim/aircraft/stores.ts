@@ -604,6 +604,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
     ],
   },
+  // Ki-102b: iç kanat altında (gövde ile nasel arasında) iki askı; 250 kg bomba, ikişer 50 kg ya da 200 L tank
+  ki102: {
+    maxLoad: 500, hardpoints: [W(250, ['bomb', 'tank'], 2, { at: 0.12 })],
+    presets: [
+      { id: 'b250x2', name: '2 × 250 kg', place: [P('w', 'jpa250')] },
+      { id: 'b50x4', name: '4 × 50 kg', place: [P('w', 'jpa50', 2)] },
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+    ],
+  },
   ki21: {
     maxLoad: 1000,
     hardpoints: [hp('a', 'Bomba bölmesi (ön)', 'bay', 2, 4, 250, ['bomb']), hp('b', 'Bomba bölmesi (arka)', 'bay', 2, 4, 250, ['bomb'])],

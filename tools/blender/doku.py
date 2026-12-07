@@ -89,6 +89,8 @@ STYLES = {
     'ki67': dict(scheme='plain', top=0x3F4A33, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), spec=0.3, walk_both=True, le=0xD8A23A, le_span=(0.06, 0.54), le_w=0.05),
     'ki21': dict(scheme='plain', top=0xA9AD9A, under=0xA9AD9A, demarc=-2, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     # Ki-45 Kai Ko (1942): çıplak metal, burnun ve kaportaların üstünde mavi-siyah parlama önleyici; kumaş kaplı kumanda yüzeyleri
+    # Ki-102b: geç dönem ordu boyası, üstü kahverengi (茶褐色), altı gri; iç kanatta sarı tanıma şeridi
+    'ki102': dict(scheme='plain', top=0x5C4632, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True, le=0xD8A23A, le_span=(0.06, 0.4), le_w=0.05),
     'ki45': dict(scheme='metal', demarc=-2, spec=0.5, fabric=('ail', 'elev', 'rud'), antiglare=(1.25, 2.7, 0x1E2228), antiglare_ny=0.8, walk_both=True),
     'g4m': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.35, ndemarc=-0.4, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     'b25': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),

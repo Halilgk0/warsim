@@ -397,6 +397,8 @@ const GT: Record<string, GunType> = {
   // 50 mermilik tambur (Ki-45 Kai Ko'nun karnında)
   ho3: { name: '20 mm Ho-3', caliber: 'cannon', rpm: 400, dmg: 5.5, mv: 815, disp: 0.018, range: 700 },
   // Tip 5 (donanmanın 30 × 122 mm topu, 1945): ~345 g mermi, 750 m/sn, dakikada 400–500 atış
+  // Ho-401 (ordunun 57 mm topu, Ki-102b'nin burnunda, 16 mermi): ~1,5 kg'lık mermi, ~500 m/sn, dakikada ~80 atış (yaklaşık değerler)
+  ho401: { name: '57 mm Ho-401', caliber: 'cannon', rpm: 80, dmg: 70, mv: 500, disp: 0.016, range: 900 },
   t5: { name: L('30 mm Tip 5', '30 mm Type 5'), caliber: 'cannon', rpm: 450, dmg: 15, mv: 750, disp: 0.018, range: 700 },
   // Tip 98 (MG 15'in ordu kopyası): arka nişancının 7,92 mm el tüfeği, 75 mermilik çift tambur
   t98: { name: L('7,92 mm Tip 98', '7.92 mm Type 98'), caliber: 'small', rpm: 1000, dmg: 0.62, mv: 750, disp: 0.02, range: 550 },
@@ -893,6 +895,27 @@ const DEFS: AircraftDef[] = [
     ],
     dive: { diveAngle: 50, releaseAlt: 700 },
     buildTime: 110, cruiseAlt: 1500, vmaxKmh: 424, vmaxAlt: 3000,
+  },
+  {
+    // Ki-102b “Otsu” (Ki-96 gövdesinden iki kişilik saldırı uçağı; Francillon, ja.wikipedia): iki Mitsubishi Ha-112-II, kalkışta 1.500 bg (ja: 1.400),
+    // 5.800 m'de 1.250 bg; açıklık 15,57 m, boy 11,45 m, alan 34 m²; boş 4.950 kg, yüklü 7.300 kg; 6.000 m'de 580 km/sa, 5.000 m'ye
+    // 6 dk 54 sn, tavan 10.000 m, menzil 2.000 km. Burunda 57 mm Ho-401 (16 mermi), karında iki 20 mm Ho-5 (200'er), arkada 12,7 mm
+    // Ho-103 (200). 4 × 50 ya da 2 × 250 kg bomba, ya da iki 200 L tank. İç yakıt belgede yok: ~1.200 kg varsayıldı, kütle yüklü
+    // ağırlıktan. İlk uçuş Mart 1944, üretim Temmuz 1944'ten; ~215 Otsu yapıldı, çoğu anayurt savunması için saklandı.
+    id: 'ki102', name: 'Kawasaki Ki-102b “Randy”', abbr: 'Ki-102', origin: 'Japonya', year: 1944,
+    generation: 'P2', role: 'attacker', model: 'ki102',
+    description: 'Ordunun çift motorlu saldırı uçağı. Burnunda tek atışta ağır hasar veren 57 mm top, karnında iki 20 mm top, arkada bir nişancı. Ki-45’ten hızlı ve güçlüdür; alçaktan yer hedeflerine ve bombardıman uçaklarına saldırır, kanat altında iki 250 kg bomba taşır. Tek motorlu avcılarla dönüşe girmemeli.',
+    hp: 260, armor: 0.15, crew: 2, engine: radial('2 × Mitsubishi Ha-112-II', 932, 5800, { count: 2, propEff: 0.725, sl: 1.15 }),
+    massEmpty: 6100, fuelKg: 1200, wingArea: 34.0, span: 15.57, clMax: 1.35, oswald: 0.75, mcrit: 0.64, vneKmh: 680, nMax: 6,
+    roll: [60, 320, 360], tactic: 'energy', tailDragger: true, gOnset: 4,
+    guns: [gun('ho401', 1, 16, 'nose'), gun('ho5', 2, 200, 'nose')],
+    turrets: [turret('Arka nişancı', [0, 0.65, -2.4], 180, 55, [-10, 55], gun('ho103', 1, 200))],
+    loadouts: [
+      bombs('b250x2', '2 × 250 kg', BOMBS.b250, 2, 0.07),
+      bombs('b50x4', '4 × 50 kg', BOMBS.b50, 4, 0.05),
+      tank(290),
+    ],
+    buildTime: 200, cruiseAlt: 3000, vmaxKmh: 580, vmaxAlt: 6000,
   },
   // ============================================================ Pike bombardıman
   {
@@ -1734,7 +1757,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1752,7 +1775,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
-  f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72],
+  f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };

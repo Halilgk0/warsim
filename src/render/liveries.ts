@@ -70,6 +70,7 @@ const IJA_GREY = 0xa9ad9a;
 const IJA_RED_BROWN = 0x6b3a2c;
 /** Ordunun 1944 sonrası fabrika boyası: koyu zeytin (ohryoku nana go shoku). */
 const IJA_OLIVE = 0x4f4d36;
+const IJA_BROWN = 0x5c4632;
 /** Japon donanması (IJN) 1943 sonrası: koyu yeşil üst (D1), gri alt (J3). */
 const IJN_GREEN = 0x2e4034;
 /** Çıplak alüminyum: gümüş gri. Daha açığı güneşte beyaz boya gibi görünüyordu; parlaklığı yansıma ve parlama verir. */
@@ -203,6 +204,8 @@ export const LIVERIES: Record<string, Livery> = {
   ki61: two(IJA_GREEN, ALUMINIUM, ALUMINIUM, { camo: 'soft', finish: 'metal' }),
   // Ki-84: 1944 fabrika boyası, üst koyu zeytin, alt gri-yeşil
   ki84: { top: [IJA_OLIVE], under: IJA_GREY, finish: 'matte' },
+  // Ki-102b: geç dönem ordu boyası, üstü kahverengi (茶褐色), altı gri
+  ki102: { top: [IJA_BROWN], under: IJA_GREY, finish: 'matte' },
   n1k2: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
   // Kikka: donanmanın standart boyası, üstte koyu yeşil, altı gri-yeşil
   kikka: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },

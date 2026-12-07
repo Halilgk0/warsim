@@ -259,6 +259,8 @@ export const TECH: TechNode[] = [
     ac('kikka', 'agir', 5, 240, ['j_axial']),
     // A6M5 Model 52 (1943): dönüş avcısı şeridinde Ki-43'ün ardından (Spitfire V ile aynı basamak; yol A6M2 → Ki-43 → A6M5)
     ac('a6m5', 'hafif', 3, 180, ['m_radial1']),
+    // Ki-102b (1944): taarruz şeridinde Ki-51'in ardından (Mosquito ile aynı basamak)
+    ac('ki102', 'taarruz', 4, 230, ['m_radial2']),
   ] : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),

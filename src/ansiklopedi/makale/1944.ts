@@ -703,6 +703,59 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'ki102',
+    summary: t(
+      'Ordunun burnunda 57 mm top taşıyan çift motorlu saldırı uçağı; çoğu anayurt savunması için saklandı.',
+      'The Army’s twin-engined attack aircraft with a 57 mm cannon in the nose; most were held back to defend the home islands.',
+    ),
+    lead: t(
+      'Kawasaki Ki-102, Japon İmparatorluk Ordusu’nun iki motorlu, iki kişilik saldırı uçağıdır; Müttefikler ona “Randy” kod adını verdi. Ki-45 Toryū’nun geliştirilmiş hâli Ki-96’nın gövdesinden türetildi. En çok yapılan Otsu (Ki-102b) sürümünün burnunda 57 mm Ho-401 top, karnında iki 20 mm Ho-5 top vardı. Ordu bu uçakların çoğunu beklenen Müttefik çıkarmasına karşı anayurt savunması için yedekte tuttu; yalnız bir kısmı çarpışmaya girdi.',
+      'The Kawasaki Ki-102 was a twin-engined, two-seat attack aircraft of the Imperial Japanese Army; the Allies gave it the code name “Randy”. It was derived from the airframe of the Ki-96, an improved Ki-45 Toryū. The most-built Otsu (Ki-102b) version carried a 57 mm Ho-401 cannon in the nose and two 20 mm Ho-5 cannon in the belly. The Army kept most of them in reserve to defend the home islands against the expected Allied invasion; only some saw combat.',
+    ),
+    facts: [
+      { k: K.first, v: t('Mart 1944 (ilk prototip)', 'March 1944 (first prototype)') },
+      { k: K.service, v: t('1944 (seri üretim Temmuz 1944’ten)', '1944 (series production from July 1944)') },
+      { k: K.designer, v: t('Takeo Doi’nin ekibi (Kawasaki)', 'Takeo Doi’s team (Kawasaki)') },
+      { k: K.maker, v: t('Kawasaki', 'Kawasaki') },
+      { k: K.built, v: t('Otsu sürümünden ~207–215 (kaynağa göre); bütün sürümlerle ~238', 'About 207–215 of the Otsu version (depending on the source); about 238 of all versions') },
+      { k: K.engine, v: t('2 × Mitsubishi Ha-112-II, 14 silindirli çift sıralı yıldız, kalkışta her biri 1.500 bg (kimi kaynakta 1.400)', '2 × Mitsubishi Ha-112-II, 14-cylinder twin-row radial, 1,500 hp each for take-off (1,400 in some sources)') },
+      { k: K.speed, v: t('580 km/sa, 6.000 m’de', '580 km/h at 6,000 m') },
+      { k: K.guns, v: t('Burunda 57 mm Ho-401 top (16 mermi), karında iki 20 mm Ho-5 top (200’er mermi), arkada 12,7 mm Ho-103 makineli (200 mermi); 2 × 250 kg ya da 4 × 50 kg bomba', '57 mm Ho-401 cannon in the nose (16 rounds), two 20 mm Ho-5 cannon in the belly (200 rounds each), a 12.7 mm Ho-103 machine gun in the rear (200 rounds); 2 × 250 kg or 4 × 50 kg bombs') },
+      { k: K.crew, v: t('2', '2') },
+      { k: K.size, v: t('15,57 m / 11,45 m', '15.57 m / 11.45 m') },
+    ],
+    sections: [
+      {
+        h: t('Ki-96’dan saldırı uçağına', 'From the Ki-96 to an attack aircraft'),
+        p: [
+          t(
+            'Nisan 1943’te Ordu, Ki-45’in geliştirilmiş hâli Ki-96’yı yapmakta olan Kawasaki’den bu uçağa dayanan iki kişilik bir saldırı uçağı istedi. Takeo Doi’nin yönettiği tasarım temelde Ki-96’nın gövdesini iki kişilik yapıyor, motor nasellerini inceltiyordu. Otsu’nun tasarımı Ocak 1944’te bitti, ilk prototip Mart 1944’te tamamlandı ve seri üretim Temmuz 1944’te Akashi fabrikasında başladı.',
+            'In April 1943 the Army asked Kawasaki, which was then building the Ki-96, an improved Ki-45, for a two-seat attack aircraft based on it. The design, led by Takeo Doi, essentially made the Ki-96 airframe a two-seater and slimmed its engine nacelles. The Otsu design was completed in January 1944, the first prototype was finished in March 1944 and series production began at the Akashi plant in July 1944.',
+          ),
+          t(
+            'Haziran 1943’te Ordu aynı gövdeden bir yüksek irtifa avcısı da istedi. Bu Kō (Ki-102a) sürümü egzoz türbinli motorlar ve 57 mm top yerine 37 mm top aldı; 25–26 tanesi Otsu’dan dönüştürüldü. Ki-102a, denemeleri sırasında B-29 önlemelerine katıldı ama türbin arızaları kullanılmasını kısıtladı.',
+            'In June 1943 the Army also asked for a high-altitude fighter from the same airframe. This Kō (Ki-102a) version received turbocharged engines and a 37 mm cannon in place of the 57 mm gun; 25–26 were converted from Otsu airframes. The Ki-102a took part in B-29 interceptions during its trials, but turbocharger faults limited its use.',
+          ),
+        ],
+      },
+      {
+        h: t('Anayurt için saklanan uçak', 'Kept back for the home islands'),
+        p: [
+          t(
+            'Ki-102b’lerin çoğu üst komutanlığın emriyle anayurtta beklenen son savaşa ayrıldı; yalnız bir kısmı çarpışmaya girdi, kimi kaynaklara göre Okinawa’da sınırlı görev yaptı. Uçağın çıkarma sırasında Ki-148 güdümlü füzesini taşıması da düşünülüyordu. 1945 yazında hava savunma avcısı olarak da kullanıldı.',
+            'Most Ki-102bs were set aside on higher orders for the expected final battle for the home islands; only some saw combat, and according to some sources it saw limited duty at Okinawa. It was also intended to carry the Ki-148 guided missile against the invasion. In the summer of 1945 it was also used as an air-defence fighter.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda taarruz hattındadır, Ki-51’in ardından gelir. Burnundaki 57 mm top yavaş ateş eder ve az mermisi vardır ama tek isabeti ağır hasar verir; karnındaki iki 20 mm top ve kanat altındaki iki 250 kg ya da dört 50 kg bomba yer hedeflerine karşıdır. Arkadaki nişancı 12,7 mm makineliyle onu korur. Ki-45’ten hızlıdır ve iyi tırmanır, ama tek motorlu avcılarla dönüşe girmemelidir.',
+        'In the game it is in the attack line, after the Ki-51. The 57 mm cannon in its nose fires slowly and carries few rounds, but a single hit does heavy damage; the two 20 mm cannon in the belly and two 250 kg or four 50 kg bombs under the wings are for ground targets. The rear gunner protects it with a 12.7 mm machine gun. It is faster than the Ki-45 and climbs well, but it should not turn with single-engined fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ar234',
     summary: t(
       'Dünyanın ilk jet bombardıman ve keşif uçağı: savunma silahı yok, hızı yeter.',
