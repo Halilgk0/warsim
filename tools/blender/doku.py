@@ -126,6 +126,8 @@ STYLES.update({
 for _k in ('me262', 'he162', 'ar234', 'meteor', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14'):
     STYLES[_k]['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
+# F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici
+STYLES['sabre40'] = STYLES['sabre']
 STYLES['fw190'] = dict(scheme='soft', camo=(0x4A5158, 0x6F7276), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.3, cowl=0.75,
                        fin_upper=0.0, mottle=(0x4A5158, 0x6F7276, 0x7A7B6C), spinner=0x3B4737)
 STYLES['p51d'] = dict(scheme='metal', demarc=-2, spec=0.55, cowl=-0.3, antiglare=(-0.32, 2.4))
@@ -134,6 +136,8 @@ _tan = lambda deg: math.tan(math.radians(deg))
 _fwZ = lambda d: (920.9 - d) / 85.4
 _p5Z = lambda d: (316.5 - d) / 74.5
 META_FIX = {
+    # F-86F-40: geo_al temel kanadı (W) okur; uç 0,305 m uzun (models.ts sabre40 Object.assign ile aynı)
+    'sabre40': dict(WR=[[0.72, -0.6, 2.44, 3.01, 0.32], [5.955, -0.6 + 5.235 * _tan(3), 2.44 - 4.354, 1.354, 0.32 * 0.45]]),
     # Ar 234 C: çift nacelle, iki BMW 003 yan yana (models.ts ar234c engine profili; dış motor 0,8 m dışarıda)
     'ar234c': dict(
         NR=[[z, r, r, -r, 0] for z, r in [[2.1, 0.37], [2.07, 0.41], [1.9, 0.43], [1.4, 0.44], [0.2, 0.44], [-0.7, 0.42], [-1.2, 0.35], [-1.52, 0.28], [-1.6, 0.27]]],

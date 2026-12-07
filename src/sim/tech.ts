@@ -247,6 +247,8 @@ export const TECH: TechNode[] = [
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     ac('d4y3', 'pike', 4, 200, ['m_radial2']),
+    // Japonya'nın ilk jet avcısı (1955'ten JASDF): F-86F ve MiG-15 ile aynı basamak, enerji şeridinde Ki-84'ün ardından
+    ac('f86f40', 'enerji', 6, 320, ['j_swept']),
   ] : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),

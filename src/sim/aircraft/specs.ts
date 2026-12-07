@@ -611,6 +611,21 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 260, cruiseAlt: 10000, vmaxKmh: 1107, vmaxAlt: 0,
   },
+  {
+    // F-86F-40 (Japon Hava Öz Savunma Kuvvetleri; Wikipedia F-86F-40-NA veri tablosu): J47-GE-27 26,3 kN, açıklık 11,91 m, alan
+    // 29,12 m²; deniz seviyesinde 1.106 km/sa, 35.000 ft'te 964; deniz seviyesinde 46 m/sn, 30.000 ft'e 5 dk 12 sn, tavan 15.100 m.
+    // Kütle F-86F ile aynı (o da bu tablodan). Yarıklar tutunma hızını düşürür (iniş hızı 6-3 kanatta 233 km/sa üstü, F-40'ta
+    // 200): clMax 6-3 kanadın 1,45'inden 1,7 (tutunma ~%10 yavaş). 180'i ABD'den, 300'ü Mitsubishi'de lisansla (1956–61).
+    id: 'f86f40', name: 'North American F-86F-40 Sabre “Kyokkō”', abbr: 'F-86F-40', origin: 'Japonya', year: 1955,
+    generation: 'J1', role: 'fighter', model: 'sabre40',
+    description: 'Japon Hava Öz Savunma Kuvvetleri’nin Sabre’ı; çoğu Mitsubishi’de lisansla yapıldı. F-40 kanadının uçları uzun, hücum kenarında yarıklar var: en yüksek hızı biraz düşer ama yavaşken ve yüksekte daha sıkı döner, daha yavaş iner. Burunda altı 12,7 mm makineli.',
+    hp: 175, armor: 0.1, crew: 1, engine: jet('General Electric J47-GE-27', 26.3, { spool: 5, tsfc: 0.1 }),
+    massEmpty: 5350, fuelKg: 1310, wingArea: 29.12, span: 11.91, clMax: 1.7, oswald: 0.75, mcrit: 0.9, mdd: 0.9, cdWave: 0.06, machTuck: 0.15, vneKmh: 1150, nMax: 8,
+    roll: [180, 480, 900], tactic: 'energy', tailDragger: false, rearView: 0.65, gOnset: 8,
+    guns: [gun('mg127', 6, 267, 'nose')], loadouts: [STD, tank(720), bombs('fb', '2 × 1000 lb', BOMBS.lb1000, 2, 0.08)],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 260, cruiseAlt: 10000, vmaxKmh: 1106, vmaxAlt: 0,
+  },
   // ============================================================ Avcı — enerji
   {
     id: 'bf109e', name: 'Messerschmitt Bf 109 E-4', abbr: 'Bf 109 E', origin: 'Almanya', year: 1939,
@@ -1609,13 +1624,13 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
 const SPIN_PRONE: Record<string, number> = {
   mig15: 2.4, i16: 1.8, fw190a5: 1.6, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
-  bf109g: 0.9, p47d: 0.8, f86f: 0.8, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
+  bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
 const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
-  hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, bf109e: 8.64, bf109f: 8.94,
+  hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
@@ -1638,7 +1653,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19],
   meteor3: [13400, 0.83], me262: [11450, 1.08], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
-  mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91],
+  mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {

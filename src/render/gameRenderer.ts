@@ -75,7 +75,7 @@ interface AircraftView {
    * bu yana süre; bombs: önceki karedeki bomba sayısı. rato: kalkış roketlerinin durumu (0 takılı, 1 yanıyor, 2 atıldı),
    * ratoT yanma süresi.
    */
-  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number };
+  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number };
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
   broken?: Set<WreckPart>;
   parts?: Partial<Record<WreckPart, THREE.Group>>;
@@ -840,6 +840,14 @@ export class GameRenderer {
     hinge(j.rudderR, s.rud);
     hinge(j.airbrakeL, -s.brake);
     hinge(j.airbrakeR, s.brake);
+    // Hücum kenarı yarıkları (F-86F-40): hava akımıyla kendiliğinden açılır. Yerde açık durur; uçuşta ~410 km/sa altında
+    // açılmaya başlar, ~290 km/sa altında tam açık; orta hızda sert dönüşte (hücum açısı büyüyünce) de açılır
+    if (j.slat0L) {
+      const slowOpen = clampN((115 - ac.speed) / 35, 0, 1);
+      const pull = fly ? clampN((c.nCmd - 2.5) / 2, 0, 1) * clampN((230 - ac.speed) / 60, 0, 1) : 0;
+      s.slat += ((ac.onGround ? 1 : Math.max(slowOpen, pull)) - s.slat) * (1 - Math.exp(-dt * 6));
+      for (const n of ['slat0L', 'slat0R', 'slat1L', 'slat1R']) hinge(j[n], s.slat * 0.2);
+    }
     // Parmak frenleri (B-57B iç kanadı) hava frenleriyle birlikte dikilir
     hinge(j.fingerL, -s.brake * 1.5);
     hinge(j.fingerR, s.brake * 1.5);
@@ -912,7 +920,7 @@ export class GameRenderer {
       trailColor: this.teamColors[ac.team] ?? this.teamColors[0],
       label, visible: true, fine: true, lod: false,
       skinReady: this.modelDetail ? requestSkin(ac.spec.model) : true,
-      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0 },
+      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0 },
     };
   }
 

@@ -24,6 +24,7 @@ export const DESC_EN: Record<string, string> = {
   spitfire5: 'A stronger Merlin 45 and two 20 mm Hispano cannon. Excellent at low and medium altitude; the single-stage supercharger runs out of breath up high.',
   spitfire9: 'A two-stage Merlin 66 and a four-blade propeller: a match for the Fw 190 at every altitude. Still a superb turner.',
   meteor3: 'The first British jet fighter. Straight wing, two centrifugal turbojets. Far faster than piston fighters but clumsy when slow; the throttle responds slowly.',
+  f86f40: 'The Japan Air Self-Defense Force’s Sabre, most of them licence-built by Mitsubishi. The F-40 wing has longer tips and leading-edge slats: top speed drops slightly, but it turns tighter when slow and at altitude, and lands slower. Six 12.7 mm machine guns in the nose.',
   f86f: 'A transonic fighter with a 35° swept wing. Hydraulic controls keep the roll crisp even at high speed; the radar-ranging gunsight hits from long range.',
   bf109e: 'A small, light fighter with leading-edge slats. Better than the Hurricane in the climb and dive; at high speed the controls go stone heavy. Two 20 mm MG FF.',
   bf109f: 'Rounded wingtips, a clean airframe and a hub cannon: the best balanced of the 109 family. Very strong in an energy fight.',

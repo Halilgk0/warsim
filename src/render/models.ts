@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, sabre: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -477,17 +477,34 @@ function hingeStrip(secs: Section[], thick: THREE.Vector3, xh: number): Geo {
  * kaldırır), önü sabit; ad null ise tam veter (kumanda yüzeyleri arası, uç). İki parça aynı profilden kesilir.
  * roundTip: uçta düz kapak yerine yuvarlanan parça, boyu katsayıyla (son f = 1 olmalı; 0 düz kapak).
  */
-function controlWing(w: WingOpts, xh: number, parts: [number, number, string | null][], roundTip = 0): Geo[] {
+/**
+ * Hücum kenarı yarıkları (slat): veterin önündeki `c` payı, açıklık aralıklarında (`at`, kanat payı 0..1) ayrı parça. Yarık
+ * kavisli rayında öne ve aşağı kayar: eklem ekseni yarığın arkasında ve kanadın altında (rayın yay merkezi), adları
+ * `slat<i>L/R` (gameRenderer.ts animateParts yavaş uçuşta ve yerde açar).
+ */
+interface Slats { c: number; at: [number, number][] }
+
+function controlWing(w: WingOpts, xh: number, parts: [number, number, string | null][], roundTip = 0, slat?: Slats): Geo[] {
   const up = new THREE.Vector3(0, 1, 0);
   const out: Geo[] = [];
+  // Ana yüzey: yarık önündeki açıklık aralıklarında hücum kenarı yarığın arkasından başlar
+  const main = (f0: number, f1: number, x1: number, s: number) => {
+    const cuts = [f0, ...(slat?.at.flat().filter((f) => f > f0 + 1e-6 && f < f1 - 1e-6) ?? []), f1].sort((a, b) => a - b);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const [a0, a1] = [cuts[i], cuts[i + 1]];
+      const lead = slat?.at.some(([u0, u1]) => a0 >= u0 - 1e-6 && a1 <= u1 + 1e-6) ? slat.c : 0;
+      out.push(airfoilPart([taperSec(w, a0, s), taperSec(w, a1, s)], up, lead, x1));
+    }
+  };
   for (const s of [1, -1]) {
     for (const [f0, f1, name] of parts) {
       const secs = [taperSec(w, f0, s), taperSec(w, f1, s)];
       if (!name) {
-        out.push(airfoilPart(secs, up, 0, 1));
+        main(f0, f1, 1, s);
         continue;
       }
-      out.push(airfoilPart(secs, up, 0, xh), hingeStrip(secs, up, xh));
+      main(f0, f1, xh, s);
+      out.push(hingeStrip(secs, up, xh));
       const a = chordPt(secs[0], up, xh + HINGE_GAP);
       const ax = chordPt(secs[1], up, xh + HINGE_GAP).sub(a).multiplyScalar(s);
       out.push(...joint(`${name}${s > 0 ? 'L' : 'R'}`, [a.x, a.y, a.z], [airfoilPart(secs, up, xh + HINGE_GAP, 1)], true, [ax.x, ax.y, ax.z]));
@@ -500,6 +517,14 @@ function controlWing(w: WingOpts, xh: number, parts: [number, number, string | n
       });
       out.push(airfoilPart([t, ...[[0.018, 0.96, 0.012, 0.86], [0.04, 0.86, 0.05, 0.66], [0.056, 0.68, 0.13, 0.44], [0.066, 0.4, 0.27, 0.22]].map(cap)], up, 0, 1));
     }
+    slat?.at.forEach(([u0, u1], i) => {
+      const secs = [taperSec(w, u0, s), taperSec(w, u1, s)];
+      const m = taperSec(w, (u0 + u1) / 2, s);
+      // Yay merkezi: hücum kenarının 0,1 veter arkasında, 0,4 veter altında; 0,2 rad açılınca yarık ~0,08 veter öne, ~0,03 aşağı
+      const pivot: V3 = [m.le.x, m.le.y - m.c * 0.4, m.le.z - m.c * 0.1];
+      const ax = secs[1].le.clone().sub(secs[0].le).multiplyScalar(s);
+      out.push(...joint(`slat${i}${s > 0 ? 'L' : 'R'}`, pivot, [airfoilPart(secs, up, 0, slat.c)], true, [ax.x, ax.y, ax.z]));
+    });
   }
   return out;
 }
@@ -1001,7 +1026,7 @@ const SKIN_KINDS = new Set([
   'hurricane', 'ju87b', 'bf109e', 'spitfire', 'bf110', 'he111', 'i16', 'a6m', 'blenheim',
   'spitfire5', 'spitfire9', 'bf109f', 'bf109g', 'p47', 'il2', 'il2m3', 'typhoon', 'il10', 'sbd', 'ju87d', 'sb2c', 'ju88', 'b25', 'b17',
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
-  'me262', 'me262u4', 'meteor', 'sabre', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
+  'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'yak1', 'ki51', 'ki21',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
@@ -2082,11 +2107,15 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
-    case 'sabre': {
+    case 'sabre':
+    case 'sabre40': {
       // F-86F, ölçüler üç görünüş çiziminden. Yumurta kesitli derin gövde, üst dudağında siyah radar kubbesi olan oval
       // burun girişi, burun yanlarında üçer silah ağzı, damla kanopi. 6-3 kanat (35° ok, 3° dihedral, açıklığın
       // ortasında küçük çit), 10° dihedralli yatay kuyruk, sırt yüzgeciyle kaynaşan dikey kuyruk. Egzoz gövde sonunda
       // biraz yukarıda; üstünde yatay kuyruğun kaportası uzanır. Hava frenleri arka gövdenin yanlarında.
+      // F-86F-40 (sabre40, Japonya'nın Sabre'ı): aynı gövde; kanat uçları 12 inç (0,305 m) uzun, hücum kenarı ve firar kenarı
+      // çizgisi uca dek sürer (açıklık 11,91 m, alan ~29 m²); çitin yerine iki parçalı hücum kenarı yarığı geri gelir.
+      const F40 = key === 'sabre40';
       const H = new JetHull([
         [4.85, 0.35, 0.09, -0.49, -0.2], [5.0, 0.37, 0.11, -0.51, -0.2], [5.08, 0.4, 0.14, -0.54, -0.2], [5.12, 0.45, 0.2, -0.575, -0.2],
         [5.1, 0.495, 0.28, -0.6, -0.2], [5.0, 0.54, 0.39, -0.635, -0.2], [4.82, 0.58, 0.52, -0.675, -0.2], [4.13, 0.645, 0.66, -0.75, -0.2],
@@ -2094,6 +2123,8 @@ function defineModel(key: string): ModelDef {
         [-1.94, 0.63, 0.82, -0.6, -0.06], [-3.53, 0.47, 0.72, -0.32, 0.12], [-4.79, 0.36, 0.6, -0.1, 0.25], [-5.3, 0.32, 0.56, 0, 0.28], [-5.39, 0.31, 0.55, 0.01, 0.28],
       ], 2.25);
       const W: WingOpts = { x0: 0.72, z: 2.44, root: 3.01, y: -0.6, tipX: 5.65, tip: 1.45, sweep: 4.1, dihedral: 3, t: 0.32 };
+      // F-40 ucu: hücum kenarının oku ve veterin incelmesi aynı oranla 0,305 m daha (doku.py META_FIX sabre40 aynı satırlar)
+      if (F40) Object.assign(W, { tipX: 5.955, tip: 1.354, sweep: 4.354 });
       const T: WingOpts = { x0: 0.25, z: -4.03, root: 1.37, y: 0.51, tipX: 2.36, tip: 0.71, sweep: 1.63, dihedral: 10, t: 0.13 };
       const tipY = W.y + (W.tipX - W.x0) * tanD(W.dihedral);
       const duct = new JetHull([[4.86, 0.34, 0.08, -0.48, -0.2], [4.2, 0.31, 0.04, -0.44, -0.2]], 2.1, false);
@@ -2122,8 +2153,10 @@ function defineModel(key: string): ModelDef {
             pilot: { z: 2.35, len: 1.7, h: 0.42, y: 0.86, w: 0.42 },
           }),
           // Kanat: flap açıklığın yarısına, sonra kanatçık; uç yuvarlak. Çit üst yüzde, hücum kenarından veterin ortasına
-          ...controlWing(W, 0.72, [[-0.1, 0.455, 'flap'], [0.455, 0.47, null], [0.47, 0.95, 'aileron'], [0.95, 1, null]], 1),
-          ...mirror(fenceX, (x) => wingFence(x, fenceSec)),
+          // F-40: flap ve kanatçık yerinde kalır (uzayan uç sabit), çit yok; yarıklar veterin önündeki %16, iki parça
+          ...(F40
+            ? controlWing(W, 0.72, [[-0.1, 0.428, 'flap'], [0.428, 0.443, null], [0.443, 0.894, 'aileron'], [0.894, 1, null]], 1, { c: 0.16, at: [[0.07, 0.48], [0.5, 0.96]] })
+            : [...controlWing(W, 0.72, [[-0.1, 0.455, 'flap'], [0.455, 0.47, null], [0.47, 0.95, 'aileron'], [0.95, 1, null]], 1), ...mirror(fenceX, (x) => wingFence(x, fenceSec))]),
           ...controlWing(T, 0.68, [[0, 0.96, 'elevator'], [0.96, 1, null]], 1),
           ...jetFin([[0.55, -3.02, 2.3], [0.85, -3.29, 2.11], [1.05, -3.46, 1.95], [1.4, -3.77, 1.75], [2.0, -4.31, 1.38], [2.55, -4.79, 1.04], [2.76, -4.96, 0.9], [2.86, -5.1, 0.72], [2.89, -5.28, 0.42]], 0.15, 0.7, 2, 5),
           // Sırt yüzgeci: gövdeden dikey kuyruğun hücum kenarına kavisle kalkar
@@ -2142,6 +2175,8 @@ function defineModel(key: string): ModelDef {
         ],
         props: [],
         markZ: -3.5,
+        // F-40 (hinomaru): düz dairenin üst kenarı gövdenin döndüğü yerde kesiliyordu; biraz aşağıda ve küçük
+        ...(F40 ? { markY: 0.3, markR: 0.4 } : {}),
         lights: [
           { p: [W.tipX + 0.06, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'red' },
           { p: [-W.tipX - 0.06, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'green' },
@@ -6146,7 +6181,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     stays: [{ k: 0.5, to: [0.66, -0.75, 0.3] }],
   });
   if (kind === 'mig15') return migGear(gearHeight(spec));
-  if (kind === 'sabre') return sabreGear(gearHeight(spec));
+  if (kind === 'sabre' || kind === 'sabre40') return sabreGear(gearHeight(spec));
   if (kind === 'f84') return thunderjetGear(gearHeight(spec));
   if (kind === 'p80') return shootingStarGear(gearHeight(spec));
   if (kind === 'me262' || kind === 'me262u4') return schwalbeGear(gearHeight(spec));

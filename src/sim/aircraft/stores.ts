@@ -250,6 +250,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
     ],
   },
+  // F-86F-40: F-86F'nin dört askısı
+  f86f40: {
+    maxLoad: 1600, hardpoints: [W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank450')] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
+    ],
+  },
   bf109e: {
     maxLoad: 300, hardpoints: [C(250, ['bomb', 'tank'], 4)],
     presets: [

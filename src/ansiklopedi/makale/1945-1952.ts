@@ -756,6 +756,62 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'f86f40',
+    summary: t(
+      'Japon Hava Öz Savunma Kuvvetleri’nin ilk jet avcısı: uzun uçlu, yarıklı F-40 kanatlı Sabre.',
+      'The first jet fighter of the Japan Air Self-Defense Force: the Sabre with the long-tipped, slatted F-40 wing.',
+    ),
+    lead: t(
+      'F-86F-40, Sabre’ın F sürümünün son üretim serisidir. Kanadın uçları uzatıldı ve hücum kenarına yarıklar (slat) geri geldi: uçak yavaşken ve yüksekte daha iyi döndü, daha yavaş indi. Japonya 1954’te kurulan Hava Öz Savunma Kuvvetleri için 480 F-86F aldı; bunların 300’ü Mitsubishi’de lisansla yapıldı. Japonlar ona “Kyokkō” (doğan güneşin ışığı) adını verdi; uçak 1982’ye dek hizmette kaldı.',
+      'The F-86F-40 was the last production series of the Sabre’s F model. The wingtips were extended and leading-edge slats returned: the aircraft turned better when slow and at altitude, and landed slower. Japan received 480 F-86Fs for the Air Self-Defense Force formed in 1954, 300 of them licence-built by Mitsubishi. The Japanese named it “Kyokkō” (the light of the rising sun), and it stayed in service until 1982.',
+    ),
+    facts: [
+      { k: K.first, v: t('1 Ekim 1947 (XP-86); Japonya’da yapılan ilk uçak 9 Ağustos 1956', '1 October 1947 (XP-86); the first aircraft built in Japan on 9 August 1956') },
+      { k: K.service, v: t('Japonya’da 1955–1982', 'In Japan 1955–1982') },
+      { k: K.maker, v: t('North American; Japonya’da lisansla Mitsubishi', 'North American; under licence in Japan by Mitsubishi') },
+      { k: K.built, v: t('Japonya’ya 480: 180’i ABD’den, 300’ü Mitsubishi’den', '480 for Japan: 180 from the United States, 300 from Mitsubishi') },
+      { k: K.engine, v: t('General Electric J47-GE-27, eksenel akışlı turbojet, 26,3 kN', 'General Electric J47-GE-27 axial-flow turbojet, 26.3 kN') },
+      { k: K.speed, v: t('1.106 km/sa, deniz seviyesinde', '1,106 km/h at sea level') },
+      { k: K.guns, v: t('Burnun yanlarında 6 × 12,7 mm M3 Browning; kanat altında bomba ve roket', '6 × .50 in M3 Browning beside the nose; bombs and rockets under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,91 m / 11,4 m', '11.91 m / 11.4 m') },
+    ],
+    sections: [
+      {
+        h: t('F-40 kanadı', 'The F-40 wing'),
+        p: [
+          t(
+            'Kore’de Sabre’ın yüksekte MiG-15’e karşı daha çevik olması için F sürümüne “6-3 kanadı” verildi: hücum kenarı kökte 6, uçta 3 inç uzatıldı ve yarıkların yerine bir sınır tabaka çiti kondu. Uçak hızlandı ve yüksekte daha iyi döndü, ama yavaşken tutunması sertleşti ve daha hızlı inmesi gerekti.',
+            'To make the Sabre more agile against the MiG-15 at altitude over Korea, the F model was given the “6-3 wing”: the leading edge was extended by 6 inches at the root and 3 at the tip, and a boundary-layer fence replaced the slats. The aircraft became faster and turned better high up, but it stalled more abruptly when slow and had to land faster.',
+          ),
+          t(
+            'F-40 serisinde yarıklar geliştirilmiş biçimde geri geldi ve her kanat ucu 12 inç uzatıldı; açıklık 11,91 m’ye çıktı. En yüksek hız biraz düştü, ama uçak hem yüksek hem düşük hızda daha çevik oldu ve iniş hızı yaklaşık 200 km/sa’e indi. ABD’nin 6-3 kanatlı uçaklarının birçoğu da sonradan bu kanada çevrildi.',
+            'On the F-40 series the slats came back in an improved form and each wingtip was extended by 12 inches, bringing the span to 11.91 m. Top speed dropped slightly, but the aircraft became more agile at both high and low speed, and its landing speed fell to about 200 km/h. Many of the American 6-3-winged aircraft were later converted to this wing as well.',
+          ),
+        ],
+      },
+      {
+        h: t('Japonya’nın ilk jet avcısı', 'Japan’s first jet fighter'),
+        p: [
+          t(
+            'Hava Öz Savunma Kuvvetleri 1955’ten başlayarak ABD’den 180 F-86F aldı. Mitsubishi 1956–1961 arasında 300 uçak daha yaptı; Japonya’da yapılan ilk uçak 9 Ağustos 1956’da uçtu. Toplam 480 uçak on avcı filosunu donattı.',
+            'From 1955 the Air Self-Defense Force received 180 F-86Fs from the United States. Mitsubishi built another 300 between 1956 and 1961; the first aircraft built in Japan flew on 9 August 1956. In all, the 480 aircraft equipped ten fighter squadrons.',
+          ),
+          t(
+            '1962’den sonra F-104J yerlerini almaya başlayınca bazı F-86F filoları roket ve bombayla kara birliklerini destekleyen filolara dönüştü; on sekiz uçak da RF-86F keşif uçağına çevrildi. Gösteri takımı Blue Impulse’un ilk uçağı da F-86F’ydi: takım 1964 Tokyo Olimpiyatları’nın açılışında gökyüzüne beş halkayı çizdi. Son F-86F’ler 1982’de hizmetten çekildi; elden çıkarılan yaklaşık elli uçak ABD Donanması’nda hedef uçağı oldu.',
+            'After 1962, when F-104Js began to replace them, some F-86F squadrons became support units that backed up ground forces with rockets and bombs, and eighteen aircraft were converted into RF-86F reconnaissance aircraft. The Blue Impulse display team’s first aircraft was also the F-86F: the team drew the five rings in the sky at the opening of the 1964 Tokyo Olympics. The last F-86Fs were retired in 1982; about fifty surplus aircraft became target drones for the US Navy.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Japonya’nın jet avcısıdır: gövdesi, motoru ve silahları F-86F’ninkiyle aynıdır, farkı kanattadır. Uzun uçlu, yarıklı kanadı sayesinde daha yavaş hızda tutunur ve F-86F’den daha sıkı döner; yarıklar yerde ve yavaş uçuşta öne açılır. Altı 12,7 mm makinelisi vardır; ek yakıt tankı ya da 2 × 1000 lb bomba taşıyabilir.',
+        'In the game it is Japan’s jet fighter: its fuselage, engine and guns are those of the F-86F, and the difference is in the wing. Thanks to its long-tipped, slatted wing it stalls at a lower speed and turns tighter than the F-86F; the slats move forward on the ground and in slow flight. It has six .50 in guns and can carry a drop tank or 2 × 1,000 lb bombs.',
+      ),
+    ],
+  },
+  {
     id: 'ar234c3',
     summary: t(
       'Blitz’in dört motorlu son sürümü: her kanadın altında yan yana iki BMW 003.',

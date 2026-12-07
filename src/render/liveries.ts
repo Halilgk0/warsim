@@ -153,6 +153,8 @@ export const LIVERIES: Record<string, Livery> = {
   b29: metal(),
   a26: metal(),
   sabre: metal(),
+  // JASDF F-86F: çıplak metal
+  sabre40: metal(),
   p80: metal(),
   f84: metal(),
   // B-57B: Güneydoğu Asya üç tonu (ten, iki yeşil), gece taarruzu için siyah alt

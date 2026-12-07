@@ -158,6 +158,8 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   Y0 = stage === 1 ? 1936 : 1942;
   Y1 = stage === 1 ? 1945 : 1953;
   const inStage = TECH.filter((t) => t.kind === 'aircraft' && !t.future && stageOf(t) === stage);
+  // Yıl ekseni aşamanın en geç uçağına dek uzar (F-86F-40 1955: kart çizelgenin sağından taşıyordu)
+  Y1 = Math.max(Y1, ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0));
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
   const prev = stage === 2
     ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => j.requires.includes(t.id)))
