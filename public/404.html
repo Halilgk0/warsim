@@ -12,7 +12,7 @@
   :root { --bg: #eef1ec; --paper: #fbf8f3; --ink: #45434f; --muted: #8b8797; --accent: #86b3a2; --accent-ink: #3f6d5d; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
-    background: var(--bg) url(/yukleme.jpg) center 62% / cover; font: 500 16px/1.5 Nunito, system-ui, sans-serif; color: var(--ink); }
+    background: var(--bg) url(/yukleme.jpg) center 40% / cover; font: 500 16px/1.5 Nunito, system-ui, sans-serif; color: var(--ink); }
   main { max-width: 440px; width: 100%; text-align: center; background: rgba(251, 248, 243, 0.92); border-radius: 18px;
     padding: 24px 22px; box-shadow: 0 6px 24px rgba(60, 50, 80, 0.18); }
   h1 { margin: 0 0 4px; font-size: 26px; font-weight: 800; }
@@ -38,7 +38,7 @@
 <script>
   // Arka plan görseli: açılış ekranındakilerden biri
   (function () {
-    var list = ['/acilis/1.webp', '/acilis/2.webp', '/acilis/3.webp', '/acilis/4.webp', '/acilis/5.webp', '/acilis/6.webp', '/acilis/7.webp'];
+    var list = ['/acilis/1.webp', '/acilis/2.webp', '/acilis/3.webp', '/acilis/4.webp', '/acilis/5.webp', '/acilis/6.webp', '/acilis/7.webp', '/acilis/8.webp'];
     document.body.style.backgroundImage = 'url(' + list[Math.floor(Math.random() * list.length)] + ')';
   })();
 </script>

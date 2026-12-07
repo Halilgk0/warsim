@@ -1940,12 +1940,7 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
 .odds-f li.dn b { color: #b8564a; }
 .odds-miss { font-size: calc(11px * var(--ui)); color: #9a6b3c; background: #fbf0e1; border-radius: calc(8px * var(--ui)); padding: calc(5px * var(--ui)) calc(8px * var(--ui)); margin-top: calc(6px * var(--ui)); line-height: 1.45; }
 .odds-hist { font-size: calc(11px * var(--ui)); color: var(--muted); margin-top: calc(6px * var(--ui)); }
-.loading { position: absolute; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: #e9eee9; }
-.loading > div { display: flex; flex-direction: column; align-items: center; gap: calc(10px * var(--ui)); background: var(--panel); border-radius: calc(18px * var(--ui)); padding: calc(22px * var(--ui)) calc(34px * var(--ui)); box-shadow: var(--shadow); }
-.loading b { font-size: calc(24px * var(--ui)); letter-spacing: 0.4px; }
-.loading span { font-size: calc(13px * var(--ui)); font-weight: 700; color: var(--muted); }
-.loading span::after { content: ''; display: block; margin: calc(10px * var(--ui)) auto 0; width: calc(120px * var(--ui)); height: calc(4px * var(--ui)); border-radius: calc(2px * var(--ui)); background: linear-gradient(90deg, var(--accent) 0 30%, var(--line) 30%); background-size: 200% 100%; animation: ld 1.1s linear infinite; }
-@keyframes ld { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+/* Yükleme ekranı (#loading): stili index.html başında (stil dosyası inmeden çizilir; ana menü gibi koyu kart) */
 
 @media (max-width: 560px) {
   .mm-enemy { grid-template-columns: 1fr; }
