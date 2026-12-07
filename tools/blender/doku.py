@@ -82,6 +82,8 @@ STYLES = {
     'd4y': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=1.72, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3),
     'b5n': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=1.55, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     # Ki-21-Ic (Çin, 1940–41): her yeri ordu gri-yeşili (hairyokushoku); kumaş kaplı kumanda yüzeyleri
+    # Ki-67-I (1944–45): ordunun koyu yeşili, altı gri-yeşil; iç kanadın hücum kenarında sarı tanıma şeridi
+    'ki67': dict(scheme='plain', top=0x3F4A33, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), spec=0.3, walk_both=True, le=0xD8A23A, le_span=(0.06, 0.54), le_w=0.05),
     'ki21': dict(scheme='plain', top=0xA9AD9A, under=0xA9AD9A, demarc=-2, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
     # Ki-45 Kai Ko (1942): çıplak metal, burnun ve kaportaların üstünde mavi-siyah parlama önleyici; kumaş kaplı kumanda yüzeyleri
     'ki45': dict(scheme='metal', demarc=-2, spec=0.5, fabric=('ail', 'elev', 'rud'), antiglare=(1.25, 2.7, 0x1E2228), antiglare_ny=0.8, walk_both=True),

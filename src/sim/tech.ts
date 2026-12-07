@@ -250,6 +250,8 @@ export const TECH: TechNode[] = [
     ac('ki51', 'taarruz', 2, 130, ['m_radial1']),
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
+    // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17G ve Lancaster ile aynı basamak)
+    ac('ki67', 'bombardiman', 4, 270, ['m_radial2']),
     ac('d4y3', 'pike', 4, 200, ['m_radial2']),
     // Japonya'nın ilk jet avcısı (1955'ten JASDF): F-86F ve MiG-15 ile aynı basamak, enerji şeridinde Ki-84'ün ardından
     ac('f86f40', 'enerji', 6, 320, ['j_swept']),

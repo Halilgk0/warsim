@@ -645,6 +645,64 @@ export const A1944: Article[] = [
     ],
   },
   {
+    id: 'ki67',
+    summary: t(
+      'Japon Ordusunun savaş sonundaki hızlı ağır bombardıman uçağı: çevik, zırhlı ve sızdırmaz depolu.',
+      'The Japanese Army’s fast heavy bomber of the late war: agile, armoured and fitted with self-sealing tanks.',
+    ),
+    lead: t(
+      'Mitsubishi Ki-67 Hiryū (“uçan ejderha”), Japon İmparatorluk Ordusu’nun Tip 4 ağır bombardıman uçağıdır; Müttefikler ona “Peggy” kod adını verdi. İki 1.900 bg’lik Ha-104 motoruyla kendinden önceki Japon bombardıman uçaklarından çok daha hızlıydı. Zırhı ve sızdırmaz depoları vardı, savunması da güçlüydü. Ekim 1944’te hizmete girdi; hem Ordu hem Donanma birlikleri onu bombardıman ve torpido uçağı olarak kullandı.',
+      'The Mitsubishi Ki-67 Hiryū (“flying dragon”) was the Imperial Japanese Army’s Type 4 heavy bomber; the Allies gave it the code name “Peggy”. With two 1,900 hp Ha-104 engines it was much faster than the Japanese bombers before it. It had armour and self-sealing tanks, and strong defensive armament. It entered service in October 1944; both Army and Navy units used it as a bomber and as a torpedo bomber.',
+    ),
+    facts: [
+      { k: K.first, v: t('27 Aralık 1942', '27 December 1942') },
+      { k: K.service, v: t('Ekim 1944', 'October 1944') },
+      { k: K.designer, v: t('Kyūnojō Ozawa’nın ekibi (Mitsubishi)', 'A team led by Kyūnojō Ozawa (Mitsubishi)') },
+      { k: K.maker, v: t('Mitsubishi (Kawasaki de üretti)', 'Mitsubishi (also built by Kawasaki)') },
+      { k: K.built, v: t('767 (kimi kaynaklara göre 698)', '767 (698 according to some sources)') },
+      { k: K.engine, v: t('2 × Mitsubishi Ha-104, 18 silindirli çift sıralı yıldız, kalkışta her biri 1.900 bg', '2 × Mitsubishi Ha-104, 18-cylinder twin-row radial, 1,900 hp each for take-off') },
+      { k: K.speed, v: t('537 km/sa, 6.090 m’de', '537 km/h at 6,090 m') },
+      { k: K.guns, v: t('Sırt taretinde 20 mm Ho-5 top; burunda, yanlarda ve kuyrukta 12,7 mm Ho-103 makineliler; bölmede 800 kg bomba ya da gövde altında bir torpido', '20 mm Ho-5 cannon in the dorsal turret; 12.7 mm Ho-103 machine guns in the nose, at the sides and in the tail; 800 kg of bombs in the bay or one torpedo under the fuselage') },
+      { k: K.crew, v: t('6–8', '6–8') },
+      { k: K.size, v: t('22,5 m / 18,7 m', '22.5 m / 18.7 m') },
+    ],
+    sections: [
+      {
+        h: t('Hızlı bir ağır bombardıman uçağı', 'A fast heavy bomber'),
+        p: [
+          t(
+            'Ordu, 1941’de Nakajima Ki-49’un yerine hızlı, iki motorlu bir ağır bombardıman uçağı istedi. Uçak, Mançurya–Sibirya sınırında Sovyetler Birliği’yle olası bir savaş için düşünülmüştü: iyi savunma silahları taşıyacak, ağır hasara dayanacaktı. Mitsubishi’de Kyūnojō Ozawa’nın ekibi tasarladı; ilk prototip 27 Aralık 1942’de uçtu. Ordu onu “ağır” bombardıman uçağı sayıyordu ama başlıca değerleri dönemin orta bombardıman uçaklarına denkti.',
+            'In 1941 the Army asked for a fast, twin-engined heavy bomber to replace the Nakajima Ki-49. It was meant for a possible war with the Soviet Union on the Manchuria–Siberia border: it was to carry good defensive armament and survive heavy battle damage. A team led by Kyūnojō Ozawa designed it at Mitsubishi; the first prototype flew on 27 December 1942. The Army counted it as a “heavy” bomber, but its main figures matched those of contemporary medium bombers.',
+          ),
+        ],
+      },
+      {
+        h: t('Çeviklik ve koruma', 'Agility and protection'),
+        p: [
+          t(
+            'Pike bombardımanı yapabilmesi ve alçaktan kaçabilmesi için çok çevik olması istendi; dalışta 644 km/sa’e kadar dayanıyordu. Depoları sızdırmazdı ve mürettebatı zırhla korunuyordu. Bunlar önceki Japon bombardıman uçaklarının çoğunda yoktu: Ki-21 ve G4M birkaç isabetle tutuşabiliyordu.',
+            'It was required to be highly manoeuvrable, so that it could dive-bomb and escape at low level; it could dive at up to 644 km/h. Its tanks were self-sealing and its crew was protected by armour. Most earlier Japanese bombers had neither: the Ki-21 and the G4M could catch fire after a few hits.',
+          ),
+        ],
+      },
+      {
+        h: t('Savaşta', 'In combat'),
+        p: [
+          t(
+            'Ki-67, ABD Üçüncü Filosu Formoza’ya ve Ryukyu Adaları’na saldırırken Ordu ve Donanma birlikleriyle ona karşı uçtu; gövdesinin altına bir torpido alabiliyordu. Ordudan Donanma’ya devredilen uçaklar torpido uçağı olarak kullanıldı. Ardından Okinawa’da, Çin’de, Fransız Hindiçini’sinde, Karafuto’da ve Saipan ile Tinian’daki B-29 üslerine karşı kullanıldı. Savaşın son aylarında özel saldırı (kamikaze) sürümleri yapıldı; burnunda 75 mm top taşıyan ağır avcı sürümü Ki-109 de az sayıda üretildi.',
+            'The Ki-67 flew with Army and Navy units against the US Third Fleet during its strikes on Formosa and the Ryukyu Islands; it could carry a torpedo under the fuselage. Aircraft transferred from the Army to the Navy were used as torpedo bombers. It was then used at Okinawa, in China, in French Indochina, on Karafuto and against the B-29 airfields on Saipan and Tinian. In the last months of the war special-attack (kamikaze) versions were built, and a small number of the Ki-109, a heavy fighter version with a 75 mm gun in the nose, were produced.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: bölmesinde sekiz 100 kg’lık ya da iki 250 kg’lık bomba, ağır bomba araştırmasıyla tek bir 800 kg’lık bomba taşır. Bombardıman uçaklarının hızlılarındandır, iyi tırmanır ve boyuna göre çabuk yatar. Sırt taretindeki 20 mm top ile burundaki, iki yandaki ve kuyruktaki 12,7 mm makineliler onu savunur; zırhı ve sızdırmaz depoları onu G4M2’den çok daha dayanıklı kılar. Bomba yükü ise küçüktür.',
+        'In the game it is a level bomber: its bay holds eight 100 kg or two 250 kg bombs, or a single 800 kg bomb once heavy bombs are researched. It is one of the faster bombers, climbs well and rolls quickly for its size. A 20 mm cannon in the dorsal turret and 12.7 mm machine guns in the nose, at both sides and in the tail defend it; its armour and self-sealing tanks make it much tougher than the G4M2. Its bomb load, however, is small.',
+      ),
+    ],
+  },
+  {
     id: 'ar234',
     summary: t(
       'Dünyanın ilk jet bombardıman ve keşif uçağı: savunma silahı yok, hızı yeter.',

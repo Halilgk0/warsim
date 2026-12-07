@@ -145,11 +145,18 @@ function structScale(span: number): number {
 const EARLY_SEALED = new Set(['he111', 'ju88a4']);
 
 /**
+ * Fabrikadan korumalı depoyla gelen Japon tipleri (tanımlarındaki kaynaklar): Ki-44, Ki-61, Ki-84, N1K2-J ve Ki-67.
+ * Sıfır, Ki-43, Ki-21, G4M ve öteki erken tiplerin depoları korumasızdı.
+ */
+const JAPAN_SEALED = new Set(['ki44', 'ki61', 'ki84', 'n1k2', 'ki67']);
+
+/**
  * Kendini kapatan yakıt deposu: 1941 ve sonrası tasarımlarda fabrikadan vardı (Japon uçakları hariç — Sıfır'ın
- * korumasız depoları birkaç isabetle tutuşurdu). Erken savaş uçaklarına araştırmayla gelir.
+ * korumasız depoları birkaç isabetle tutuşurdu; geç Japon tipleri `JAPAN_SEALED`). Erken savaş uçaklarına araştırmayla gelir.
  */
 export function hasSealedTanks(ac: Aircraft): boolean {
-  return ac.mods.selfSealing || EARLY_SEALED.has(ac.spec.id) || (ac.spec.year >= 1941 && ac.spec.origin !== 'Japonya');
+  return ac.mods.selfSealing || EARLY_SEALED.has(ac.spec.id) || JAPAN_SEALED.has(ac.spec.id)
+    || (ac.spec.year >= 1941 && ac.spec.origin !== 'Japonya');
 }
 
 /** 1 − e^(−x): küçük isabette küçük, büyük isabette 1'e yaklaşan ihtimal. */

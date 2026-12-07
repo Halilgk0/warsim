@@ -28,6 +28,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   lancaster: 'avro-lancaster',
   bf109g: 'messerschmitt-bf-109-g-6',
   g4m2: 'mitsubishi-g4m2-betty',
+  ki67: 'mitsubishi-ki-67-hiryu',
   ki44: 'nakajima-ki-44-ii-shoki',
   ki45: 'kawasaki-ki-45-kai-toryu',
   ki61: 'kawasaki-ki-61-i-hien',

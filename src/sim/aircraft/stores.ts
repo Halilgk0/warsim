@@ -605,6 +605,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jpa250x4', name: '4 × 250 kg', place: [P('a', 'jpa250'), P('b', 'jpa250')] },
     ],
   },
+  // Ki-67: bölmede 800 kg'a kadar; 800 kg'lık tek bomba ağır bomba araştırmasıyla
+  ki67: {
+    maxLoad: 800,
+    hardpoints: [hp('a', 'Bomba bölmesi', 'bay', 2, 4, 400, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 1, 1, 800, ['bomb'])],
+    presets: [
+      { id: 'jpa100x8', name: '8 × 100 kg', place: [P('a', 'jpa100', 4)] },
+      { id: 'jpa250x2', name: '2 × 250 kg', place: [P('a', 'jpa250')] },
+      { id: 'jp800', name: '1 × 800 kg', place: [P('c', 'jp800')] },
+    ],
+  },
   g4m2: {
     maxLoad: 1000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 6, 250, ['bomb']), hp('c', 'Gövde altı', 'center', 1, 1, 800, ['bomb'])],
     presets: [

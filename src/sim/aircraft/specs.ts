@@ -1050,6 +1050,32 @@ const DEFS: AircraftDef[] = [
     buildTime: 280, cruiseAlt: 4500, vmaxKmh: 437, vmaxAlt: 4600,
   },
   {
+    // Ki-67-I Hiryū (Tip 4 ağır bombardıman uçağı; Francillon): iki Mitsubishi Ha-104, kalkışta 1.400 kW (1.900 bg), 2.200 m'de 1.350,
+    // 6.100 m'de 1.200 kW; kanat alanı 65,85 m², boş 8.649 kg, yüklü 13.765 kg; 6.090 m'de 537 km/sa, 6.000 m'ye 14 dk 30 sn, tavan
+    // 9.470 m. Bölmede 800 kg bomba (torpido oyunda yok). Burunda ve yanlarda 12,7 mm Ho-103, sırt taretinde 20 mm Ho-5, kuyrukta
+    // çift 12,7 mm (geç üretim). Sızdırmaz depolar ve zırh; pike saldırısı ve alçaktan kaçış için çevik istenmişti.
+    id: 'ki67', name: 'Mitsubishi Ki-67-I Hiryū', abbr: 'Ki-67', origin: 'Japonya', year: 1944,
+    generation: 'P2', role: 'bomber', model: 'ki67',
+    description: 'Ordunun savaş sonundaki hızlı ağır bombardıman uçağı. Bölmede 800 kg’a kadar bomba taşır; sırt taretinde 20 mm top, burunda, yanlarda ve kuyrukta 12,7 mm makineliler vardır. Zırhı ve sızdırmaz depoları vardır; boyuna göre hızlı ve çeviktir.',
+    hp: 520, armor: 0.12, crew: 8, engine: radial('2 × Mitsubishi Ha-104', 1200, 6100, { count: 2, propEff: 0.71, sl: 1.17 }),
+    massEmpty: 10465, fuelKg: 2500, wingArea: 65.85, span: 22.5, clMax: 1.45, oswald: 0.8, mcrit: 0.6, vneKmh: 640, nMax: 4.5,
+    roll: [34, 300, 300], tactic: 'turn', tailDragger: true, gOnset: 2.8, visualRange: 5500,
+    guns: [],
+    turrets: [
+      turret('Burun', [0, -0.06, 5.6], 0, 40, [-40, 25], gun('ho103', 1, 500)),
+      turret('Sırt', [0, 1.1, -1.8], 0, 180, [3, 85], gun('ho5', 1, 250), true),
+      turret('Sol yan', [0.8, -0.15, -5.6], -90, 55, [-35, 35], gun('ho103', 1, 500)),
+      turret('Sağ yan', [-0.8, -0.15, -5.6], 90, 55, [-35, 35], gun('ho103', 1, 500)),
+      turret('Kuyruk', [0, 0, -12.6], 180, 40, [-35, 35], gun('ho103', 2, 500), true),
+    ],
+    loadouts: [
+      bombs('jpa100x8', '8 × 100 kg', BOMBS.b100, 8, 0),
+      bombs('jpa250x2', '2 × 250 kg', BOMBS.b250, 2, 0),
+      bombs('jp800', '1 × 800 kg', BOMBS.b800, 1, 0, 'w_heavybomb'),
+    ],
+    buildTime: 300, cruiseAlt: 5000, vmaxKmh: 537, vmaxAlt: 6090,
+  },
+  {
     // B5N2 Model 12 (Tip 97 gemi taarruz uçağı): Sakae 11 kalkışta 1.000 bg, 2.800 m'de 970 bg; kanat alanı 37,7 m², boş 2.279 kg,
     // yüklü 3.800 kg; 3.600 m'de 378 km/sa, 3.000 m'ye 7 dk 40 sn, tavan 8.260 m. Torpido ya da 800 kg bomba; oyunda torpido yok,
     // yatay bombardıman uçağı olarak. Zırh ve depo koruması yok.
@@ -1673,7 +1699,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

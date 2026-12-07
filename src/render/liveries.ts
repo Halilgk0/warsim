@@ -187,6 +187,8 @@ export const LIVERIES: Record<string, Livery> = {
   g4m: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte' },
   // Ki-21-I (Çin, 1939–41): her yeri ordunun gri-yeşili (hairyokushoku)
   ki21: { top: [IJA_GREY], under: IJA_GREY, finish: 'matte' },
+  // Ki-67-I (1944–45): ordunun koyu yeşili, altı gri-yeşil
+  ki67: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte' },
   // Ki-45 Kai Ko (1942): çıplak metal, burnun üstü yansıma önleyici koyu
   ki45: metal(),
   b5n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.95 } },
