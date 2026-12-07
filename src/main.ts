@@ -22,7 +22,8 @@ function fail(text: string): void {
   const el = document.getElementById('loading');
   if (!el) return;
   el.classList.remove('hidden');
-  el.innerHTML = `<div><b>WarSimBox</b><span style="max-width: 340px; text-align: center; line-height: 1.45">${text}</span></div>`;
+  // err: ilerleme çubuğu yok (index.html #loading)
+  el.innerHTML = `<div><b>WarSimBox</b><span class="err" style="max-width: 340px; text-align: center; line-height: 1.45">${text}</span></div>`;
 }
 
 /** Three.js WebGL 2 ister (eski ya da grafik hızlandırması kapalı tarayıcılarda yok). */

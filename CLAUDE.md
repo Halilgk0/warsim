@@ -832,11 +832,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     paketten `apksigner verify --print-certs` ile okundu). Telefon USB'yle bağlıysa hata kaydı `android_sdk/platform-tools/adb logcat`.
     Play uygulamasında satın almaya götüren her şey gizli; erken erişim satırı yalnız 3. seviyeye görünür (`mainMenu.ts`).
 - **Açılış ve harita yükleme:**
-  - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-7.webp`, 2400×1350,
+  - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-8.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.
-    Yeni görsel eklenince iki listeye de yaz. Görseller kayıt kipinin `a_*` sahnelerinden (`src/rec/klipTakes.ts`), yatay
-    3200×1800 çizilip küçültülür; uçak kartın üstünde, kadrajın üst yarısında kalmalı (ortada yükleme kartı durur).
-    `yukleme.jpg` yedek ve teşekkür e-postasının görseli, sıraya girmez.
+    Yeni görsel eklenince iki listeye de yaz. Görseller (2026-12-07) kayıt kipinin `yk_*` sahnelerinden (`src/rec/acilisTakes.ts`,
+    yerelde; Yüksek kalite, Blender dokulu): kamera uçağa bağlı, biraz altında; yatay 3200×1800 çizilip küçültülür. Uçak kadrajın
+    üst yarısında, ortadan yana kayık kalmalı (ortada yükleme kartı durur; görsel `object-position: center 40%`, 780×300'de de
+    uçak kartın üstünde görünsün). `yukleme.jpg` yedek ve teşekkür e-postasının görseli, sıraya girmez.
+  - Yükleme kartı ana menü gibi koyu (2026-12-07; stil yalnız `index.html` başındaki `#loading` kurallarında, stil dosyası inmeden
+    çizilir; `style.css`'te kural yok). Alt satır "Hava savaşı strateji oyunu" (dönem adı yazılmaz). Hata iletisinde ilerleme
+    çubuğu gizlenir (`main.ts` `fail`, `span.err`).
   - Sonra haritayı oyuncunun seçtiği büyüklükte yükler, böylece ilk harekât yeniden üretimsiz başlar. En son oyunu
     kurar.
   - Arazi ve arazi örtüsü işçilerde paralel üretilir (`render/mapLoad.ts`, `render/mapWorker.ts`). Saf hesaplar
