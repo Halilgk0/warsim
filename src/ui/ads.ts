@@ -1,5 +1,5 @@
 // Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: Japon uçakları (2026-12-08, erken
-// erişimde; görselde video, düğme destekçi paketi), gizli dosya, destekçi paketi, geri bildirim
+// erişimde; görselde video, düğme destekçi paketi), beş hangar (ülke seçimine merak; gizli dosyanın yerine), destekçi paketi, geri bildirim
 // (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
@@ -22,7 +22,7 @@ import { EN, L } from '../i18n';
 /** Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez). */
 const KINDS = [
   { id: 'japan', buy: true },
-  { id: 'teaser', buy: false },
+  { id: 'hangars', buy: false },
   { id: 'support', buy: true },
   { id: 'feedback', buy: false },
   { id: 'canyon', buy: false },
@@ -218,10 +218,10 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
+    if (kind === 'hangars') return { html: this.hangars(), label: L('Merakla bekliyorum', 'Can’t wait'), run: () => {} };
     if (kind === 'japan') return { html: this.japan(), label: L('Erken erişime katıl', 'Join early access'), run: () => this.hooks.support() };
     if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
-    if (kind === 'teaser') return { html: this.teaser(), label: L('Merakla bekliyorum', 'Can’t wait'), run: () => {} };
     // Ansiklopedi: görselde rastgele bir uçak, düğme ansiklopedinin ana sayfası
     const ids = Object.keys(ENCYCLOPEDIA).filter((k) => SPECS[k]);
     const id = ids[Math.floor(Math.random() * ids.length)];
@@ -270,19 +270,19 @@ export class AdBox {
       </div>`;
   }
 
-  /** Gizli dosya (2026-11-27): ülkelere ayrılacak araştırma ağacına üstü kapalı, şakacı bir merak reklamı. */
-  private teaser(): string {
-    const img = `${import.meta.env.BASE_URL}news/${EN ? 'gizli-dosya-en' : 'gizli-dosya'}.webp`;
-    return `<div class="ad-art" style="background-image:url('${img}');background-position:45% center"><span class="ad-tag">${L('Çok gizli', 'Top secret')}</span></div>
+  /** Beş hangar (2026-12-08): ülke seçimine üstü kapalı merak reklamı (gizli dosyanın yerine; ülke seçimi şimdilik erken erişimde).
+   *  Görsel Blender'da çizildi: gece, beş hangar, kapılarda beş hava kuvvetinin uçak işareti, biri aralık. */
+  private hangars(): string {
+    const img = `${import.meta.env.BASE_URL}news/bes-hangar.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yakında', 'Coming soon')}</span></div>
       <div class="ad-text">
-        <h2>${L('Gizli bir dosya bulundu', 'A secret file was found')}</h2>
+        <h2>${L('Hangi kapıyı açacaksın?', 'Which door will you open?')}</h2>
         <p class="ad-lead">${L(
-          'Araştırma dairesinin arşivinde, beş ismin hepsi karartılmış bir dosya bulduk. İçinde ne var bilmiyoruz; açmaya çalışan stajyer üç gündür ağlıyor.',
-          'In the research office archive we found a file with five names, all of them blacked out. We don’t know what’s inside; the intern who tried to open it has been crying for three days.',
+          'Beş hava kuvveti, beş hangar. Yakında harekâta hangisinin kapısından gireceğini sen seçeceksin.',
+          'Five air forces, five hangars. Soon you will choose whose door you walk through when a campaign begins.',
         )}</p>
         <ul class="ad-list">
-          <li>${L('Araştırma ağacı yakında eskisi gibi olmayacak.', 'The research tree won’t stay the way it is for long.')}</li>
-          <li>${L('Ve doğudan, çok doğudan birileri geliyor. 🌅', 'And someone is coming from the east. The far, far east. 🌅')}</li>
+          <li>${L('Erken erişimde kapılar çoktan aralandı.', 'In early access, the doors are already ajar.')}</li>
         </ul>
       </div>`;
   }
