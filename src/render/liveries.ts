@@ -135,6 +135,8 @@ export const LIVERIES: Record<string, Livery> = {
   bf109f: two(RLM74, RLM75, RLM76, { camo: 'soft', highSides: true }),
   bf109g: two(RLM74, RLM75, RLM76, { camo: 'soft', highSides: true }),
   fw190: two(RLM74, RLM75, RLM76, { camo: 'soft', highSides: true }),
+  // Fw 190 D-9 (1944–45): üstte RLM 81 / 82, altı ve yanlar RLM 76, yanlarda 81/82 benekleri
+  fw190d: two(RLM81, RLM82, RLM76, { camo: 'soft', highSides: true, mottle: 1 }),
   bf110: two(RLM71, RLM02, RLM65, { camo: 'splinter' }),
   ju87b: two(RLM70, RLM71, RLM65, { camo: 'splinter' }),
   ju87d: two(RLM70, RLM71, RLM65, { camo: 'splinter' }),

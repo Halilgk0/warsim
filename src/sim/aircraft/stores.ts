@@ -341,6 +341,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank220')] },
     ],
   },
+  // Fw 190 D-9: yalnız gövde altında ETC 504 (kanat askısı yok)
+  fw190d9: {
+    maxLoad: 500, hardpoints: [C(500, ['bomb', 'tank'])],
+    presets: [
+      { id: 'fb', name: 'Jabo: 1 × SC 500', place: [P('c', 'sc500')] },
+      { id: 'fb2', name: '1 × SC 250', place: [P('c', 'sc250')] },
+      { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank220')] },
+    ],
+  },
   p47d: {
     maxLoad: 1150, hardpoints: [C(454, ['bomb', 'tank']), W(227, ['bomb', 'tank'], 1, { heavyCap: 454, at: 0.36 }), R(5, { at: 0.62 })],
     presets: [

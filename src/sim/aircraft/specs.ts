@@ -1484,6 +1484,24 @@ const DEFS: AircraftDef[] = [
     buildTime: 95, cruiseAlt: 4000, vmaxKmh: 485, vmaxAlt: 4000,
   },
   {
+    // Fw 190 D-9 (1944): Jumo 213 A-1 (kalkış 1.750 PS, MW 50 ile ~2.100 PS); boy 10,20 m, açıklık 10,50 m, kanat 18,3 m²; boş ~3.490 kg,
+    // normal kalkış ~4.300 kg; 6.600 m'de 686 km/sa, deniz seviyesinde ~575 (MW 50); 6.000 m'ye 7,1 dk; tavan 12.000 m. Kanat köklerinde
+    // 2 × MG 151/20, kaportada 2 × MG 131 (cephane sayıları varsayım: 250 ve 475); ETC 504'te SC 500 ya da 300 l tank.
+    id: 'fw190d9', name: 'Focke-Wulf Fw 190 D-9', abbr: 'Fw 190 D', origin: 'Almanya', year: 1944,
+    generation: 'P2', role: 'fighter', model: 'fw190d',
+    description: 'Fw 190’ın Jumo 213 sıra motorlu geç savaş sürümü: uzun burun, önünde halka biçimli radyatör, uzatılmış arka gövde ve büyütülmüş dikey kuyruk. MW 50 su-metanol enjeksiyonuyla alçak ve orta irtifada Fw 190 A’dan belirgin hızlıdır, daha iyi tırmanır. Kanat köklerinde iki 20 mm MG 151, burnunda iki 13 mm MG 131 taşır.',
+    hp: 150, armor: 0.2, crew: 1, engine: inline('Junkers Jumo 213 A-1', 1150, 6600, { wep: 1.18, propEff: 0.76, sl: 1.12 }),
+    massEmpty: 3910, fuelKg: 390, wingArea: 18.3, span: 10.5, clMax: 1.65, oswald: 0.95, mcrit: 0.75, vneKmh: 850, nMax: 7,
+    roll: [150, 400, 460], tactic: 'energy', tailDragger: true, rearView: 0.6,
+    guns: [gun('mg151', 2, 250, 'root', 0.97), gun('mg131', 2, 475, 'cowl')],
+    loadouts: [
+      STD, bombs('fb', 'Jabo: 1 × 500 kg', BOMBS.b500, 1, 0.06),
+      bombs('fb2', '1 × 250 kg', BOMBS.b250, 1, 0.05), tank(220),
+    ],
+    dive: { diveAngle: 45, releaseAlt: 800 },
+    buildTime: 160, cruiseAlt: 6000, vmaxKmh: 686, vmaxAlt: 6600,
+  },
+  {
     // Yak-1 (M-105PF'li, 1942): boş 2.394 kg, yüklü ~2.850 kg; kanat alanı 17,15 m²; ~5.000 m'de yaklaşık 580 km/sa; tavan 10.000 m.
     // Ahşap kanat, kumaş kaplı çelik boru arka gövde; arka cam yüzünden geri görüş kısıtlı. Göbekten ShVAK, burunda iki ShKAS.
     id: 'yak1', name: 'Yakovlev Yak-1', abbr: 'Yak-1', origin: 'Sovyetler Birliği', year: 1941,
@@ -1878,7 +1896,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  * belirgin sarsıntıyla uyarır, Hellcat ve Sıfır uysaldı. Bf 109'un kanat ucu çıtaları tutunmayı yumuşatır.
  */
 const SPIN_PRONE: Record<string, number> = {
-  mig15: 2.4, i16: 1.8, fw190a5: 1.6, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
+  mig15: 2.4, i16: 1.8, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
@@ -1887,7 +1905,7 @@ const SPIN_PRONE: Record<string, number> = {
 const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
-  bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
+  bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
@@ -1905,7 +1923,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
-  fw190a5: [10600, 1.41], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

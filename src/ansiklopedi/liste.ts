@@ -40,6 +40,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ki61: 'kawasaki-ki-61-i-hien',
   a6m5: 'mitsubishi-a6m5-zero',
   fw190a5: 'focke-wulf-fw-190-a-5',
+  fw190d9: 'focke-wulf-fw-190-d-9',
   il2m3: 'ilyushin-il-2m3',
   typhoon: 'hawker-typhoon',
   ju87d: 'junkers-ju-87-d-5-stuka',

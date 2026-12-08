@@ -122,7 +122,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (Commons, CC BY 3.0), üç görünüşte bindirilerek denetlendi; kabarcık kapağın altında gövdeye inen metal ray `SILL`; boya savaş öncesi
       RLM 63/65; tırmanış belgelenen 12,8 yerine 10,8 m/sn (daha yükseği gerçek dışı pervane verimi ister); Almanya'nın dönüş avcısı
       şeridinin başı, I-16 ve Ki-43 ile aynı basamak; motoru zayıf: 4'e 4 dalaşta Hurricane I ve I-16'ya belirgin yeniliyor, enerji
-      taktiği daha kötü). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      taktiği daha kötü), Focke-Wulf Fw 190 D-9 (`fw190d9`, model `fw190d`; B. Huber'in üç görünüş çiziminden (Commons, CC BY-SA 3.0),
+      üç görünüşte bindirilerek denetlendi; halka radyatörlü uzun burun, sağda kompresör hava girişi, altı egzoz ve önündeki kalkan,
+      kanat ve takım A serisininki; boya geç savaş RLM 81/82, yanlarda benek; ağır avcı şeridinde Fw 190 A-5'in ardılı, `m_wep` ister;
+      6.600 m'de 686 km/sa, 6.000 m'ye 6,98 dk (belge 7 dk 6 sn), tavan 12.000 m; mermi sayıları varsayım; dört topu yerine iki top ve
+      iki 13 mm taşıdığı için 4'e 4 dalaşta A-5'ten biraz geride: P-51D'ye 108:67, P-47D'ye 61:40, La-7 ve Spitfire IX'a yenilir). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

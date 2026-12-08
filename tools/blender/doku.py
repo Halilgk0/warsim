@@ -159,6 +159,10 @@ STYLES['me262u4'] = STYLES['me262']
 STYLES['sabre40'] = STYLES['sabre']
 STYLES['fw190'] = dict(scheme='soft', camo=(0x4A5158, 0x6F7276), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.3, cowl=0.75,
                        fin_upper=0.0, mottle=(0x4A5158, 0x6F7276, 0x7A7B6C), spinner=0x3B4737)
+# Fw 190 D-9 (1944–45): üstte RLM 81 / 82 püskürtme, alt ve yanlar RLM 76, yanlarda ve dikey kuyrukta 81/82 benekleri; kaporta
+# z 0'ın önünde (Dzus vidaları), göbek siyah-yeşil (RLM 70)
+STYLES['fw190d'] = dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.3, cowl=0.0,
+                        fin_upper=0.0, mottle=(0x5C5644, 0x4B5B3C), spinner=0x2B3329, wear=0.3)
 STYLES['p51d'] = dict(scheme='metal', demarc=-2, spec=0.55, cowl=-0.3, antiglare=(-0.32, 2.4))
 # Satırları kodda hesaplanan modeller (geo_al okuyamaz): models.ts'teki aynı hesap (Z: çizim pikselinden metre, yAt: dihedral)
 _tan = lambda deg: math.tan(math.radians(deg))

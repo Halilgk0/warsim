@@ -862,4 +862,60 @@ export const A1944: Article[] = [
       ),
     ],
   },
+  {
+    id: 'fw190d9',
+    summary: t(
+      '“Dora”: Jumo 213 sıra motorlu, uzun burunlu Fw 190. Burnundaki halka radyatör onu yıldız motorlu gibi gösterir.',
+      'The “Dora”: the long-nosed Fw 190 with the Jumo 213 inline engine. The annular radiator in its nose makes it look radial-engined.',
+    ),
+    lead: t(
+      'Fw 190 A, BMW 801 motorunun kompresörü yüzünden 6–7 km’nin üstünde zayıf kalıyordu. Focke-Wulf bu sorunu motoru değiştirerek çözdü: D serisinde sıvı soğutmalı Junkers Jumo 213 kullanıldı. Motorun radyatörü burnun önünde halka biçiminde olduğundan uçak yine yıldız motorlu gibi görünüyordu, ama burnu belirgin biçimde uzamıştı. Asıl üretim sürümü D-9 1944 sonbaharında birliklere girdi.',
+      'The Fw 190 A was weak above 6–7 km because of the BMW 801’s supercharger. Focke-Wulf solved the problem by changing the engine: the D series used the liquid-cooled Junkers Jumo 213. Because the engine’s radiator was an annular ring at the front of the nose, the aircraft still looked radial-engined, but its nose was clearly longer. The main production version, the D-9, reached the units in the autumn of 1944.',
+    ),
+    facts: [
+      { k: K.service, v: t('Eylül 1944, III./JG 54', 'September 1944, III./JG 54') },
+      { k: K.designer, v: t('Kurt Tank', 'Kurt Tank') },
+      { k: K.maker, v: t('Focke-Wulf (ilk uçak Cottbus fabrikasında)', 'Focke-Wulf (the first aircraft at the Cottbus plant)') },
+      { k: K.engine, v: t('Junkers Jumo 213 A-1, ters V12, kalkışta 1.750 PS; MW 50 enjeksiyonuyla 2.100 PS', 'Junkers Jumo 213 A-1, inverted V12, 1,750 PS for take-off; 2,100 PS with MW 50 injection') },
+      { k: K.speed, v: t('Yaklaşık 685 km/sa, 6.600 m’de', 'About 685 km/h at 6,600 m') },
+      { k: K.guns, v: t('Kanat köklerinde 2 × 20 mm MG 151/20, motorun üstünde 2 × 13 mm MG 131; gövde altında SC 500 bomba ya da 300 litrelik tank', '2 × 20 mm MG 151/20 in the wing roots, 2 × 13 mm MG 131 above the engine; an SC 500 bomb or a 300-litre tank under the fuselage') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10,50 m / 10,20 m', '10.50 m / 10.20 m') },
+    ],
+    sections: [
+      {
+        h: t('Uzun burun', 'The long nose'),
+        p: [
+          t(
+            'Jumo 213 aslında bombardıman uçakları için yapılmış bir motordu ve BMW 801’den uzundu. Burun öne uzayınca ağırlık merkezi kaydı; dengeyi korumak için arka gövdeye bir parça eklendi ve dikey kuyruk büyütüldü. Böylece uçak A serisinden bir metreyi aşkın uzun oldu. Kanat ve iniş takımı A serisiyle aynı kaldı; kanattaki dış toplar kaldırıldı, silahlar kanat köklerindeki iki MG 151/20 ile motorun üstündeki iki MG 131’e indi.',
+            'The Jumo 213 had really been built for bombers and was longer than the BMW 801. With the nose moved forward the centre of gravity shifted; to restore the balance a section was added to the rear fuselage and the fin was enlarged. The aircraft ended up more than a metre longer than the A series. The wing and undercarriage stayed the same as on the A; the outer wing cannon were removed, leaving the two MG 151/20 in the wing roots and the two MG 131 above the engine.',
+          ),
+        ],
+      },
+      {
+        h: t('MW 50', 'MW 50'),
+        p: [
+          t(
+            'Motora su ve metanol karışımı püskürten MW 50 düzeneği kısa süreliğine gücü 1.750 PS’ten 2.100 PS’e çıkarıyordu. Ama ilk D-9’ların çoğunda yoktu: ekim sonunda III./JG 54’ün 68 uçağından yalnız birinde MW 50 takılıydı. Düzenek sonradan eklendi ve uçağın alçak ve orta irtifadaki üstünlüğünün kaynağı oldu.',
+            'The MW 50 system, which sprayed a water and methanol mixture into the engine, raised the power for a short time from 1,750 PS to 2,100 PS. But most early D-9s lacked it: at the end of October only one of III./JG 54’s 68 aircraft had MW 50 fitted. The system was added later and became the source of the aircraft’s advantage at low and medium altitude.',
+          ),
+        ],
+      },
+      {
+        h: t('Jet üslerinin bekçisi', 'Guarding the jet bases'),
+        p: [
+          t(
+            'Me 262 jet avcıları kalkış ve inişte yavaş ve savunmasızdı; Müttefik avcıları onları üslerinin üstünde bekliyordu. Nisan 1945’te Adolf Galland’ın isteğiyle JV 44’e bağlı bir koruma filosu kuruldu. Uzun burunlu Fw 190 D’lerle uçan bu filo jetlerden önce kalkıyor, ikişerli kollar hâlinde üssün üstünde dönüyor ve jetlerin kalkışını ve inişini koruyordu.',
+            'Me 262 jet fighters were slow and vulnerable during take-off and landing, and Allied fighters waited for them over their bases. In April 1945, at Adolf Galland’s request, a protection squadron was formed within JV 44. Flying long-nosed Fw 190 Ds, it took off before the jets, circled the airfield in pairs and covered the jets as they took off and landed.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır avcı şeridinde Fw 190 A-5’in ardından gelen bir enerji avcısıdır. MW 50 acil gücüyle alçak ve orta irtifada A-5’ten belirgin biçimde hızlıdır ve daha iyi tırmanır; yüksekte gücü A-5 kadar çabuk düşmez. A-5’in dört topu yerine iki 20 mm top ve iki 13 mm makineli taşır. Gövde altına bir bomba ya da atılabilir tank alır.',
+        'In the game it is an energy fighter that follows the Fw 190 A-5 in the heavy fighter lane. With MW 50 emergency power it is clearly faster than the A-5 at low and medium altitude and climbs better; high up its power does not fall off as quickly as the A-5’s. Instead of the A-5’s four cannon it carries two 20 mm cannon and two 13 mm machine guns. It takes one bomb or a drop tank under the fuselage.',
+      ),
+    ],
+  },
 ];
