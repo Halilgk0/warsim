@@ -179,6 +179,8 @@ export const LIVERIES: Record<string, Livery> = {
   yak1: two(AMT4, AMT6, AMT7, { camo: 'soft', skin: 'wood' }),
   // 1941: düz AII yeşili üst, açık mavi alt (oyuncunun gönderdiği görüntüdeki gibi)
   mig3: { top: [AII_GREEN], under: AMT7, finish: 'matte', skin: 'wood' },
+  // Il-4: AMT-4 yeşil üstünde AMT-6 siyah lekeler, altı AMT-7 açık mavi (1942 yaz boyası)
+  il4: two(AMT4, AMT6, AMT7, { camo: 'soft' }),
   // 1942 yaz boyası (AMT-4 yeşil, AMT-6 siyah lekeler, altı AMT-7)
   lagg3: two(AMT4, AMT6, AMT7, { camo: 'soft', skin: 'wood' }),
   yak3: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),

@@ -1559,6 +1559,26 @@ const DEFS: AircraftDef[] = [
     buildTime: 160, cruiseAlt: 6000, vmaxKmh: 686, vmaxAlt: 6600,
   },
   {
+    // Il-4 (DB-3F, 1942 serisi): boş ~5.800 kg, normal kalkış ~10.000 kg; kanat alanı 66,7 m², açıklık 21,44 m, boy 14,76 m. İki
+    // Tumanski M-88B (kalkışta 1.100 bg): 6.400 m'de 410 km/sa, deniz seviyesinde ~330; tavan 8.700 m. Bölmede 10 × FAB-100, dış
+    // askılarla en çok 2.500 kg. Burunda ShKAS (camlı burunda navigatör kullanır), sırt taretinde UBT, karın kapağında ShKAS.
+    // Pilot ve nişancılar zırhlı, depolar kendinden kapanır (1942'den).
+    id: 'il4', name: 'Ilyushin Il-4', abbr: 'Il-4', origin: 'Sovyetler Birliği', year: 1941,
+    generation: 'P1', role: 'bomber', model: 'il4',
+    description: 'DB-3 ailesinden uzun menzilli çift motorlu bombardıman uçağı; bu ailenin uçakları 1941 yazında Berlin’e gece saldırıları yaptı. Bölmesinde 1 ton, dış askılarla 2,5 tona kadar bomba taşır. Burnunda ve karnında birer ShKAS, sırt taretinde ağır bir UBT vardır; yavaştır, savunması hafiftir.',
+    hp: 420, armor: 0.08, crew: 4, engine: radial('2 × Tumanski M-88B', 750, 6400, { count: 2, propEff: 0.72, sl: 1.0 }),
+    massEmpty: 6200, fuelKg: 1800, wingArea: 66.7, span: 21.44, clMax: 1.4, oswald: 0.8, mcrit: 0.58, vneKmh: 500, nMax: 4,
+    roll: [26, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2.5, visualRange: 5500,
+    guns: [],
+    turrets: [
+      turret('Burun', [0, 0, 5.3], 0, 40, [-40, 25], gun('mg762', 1, 1000)),
+      turret('Sırt', [0, 0.95, -3.57], 180, 140, [5, 75], gun('ubt', 1, 400)),
+      turret('Karın', [0, -0.95, -3.2], 180, 40, [-60, -3], gun('mg762', 1, 750)),
+    ],
+    loadouts: [bombs('b100x10', '10 × FAB-100', BOMBS.b100, 10, 0)],
+    buildTime: 280, cruiseAlt: 4500, vmaxKmh: 410, vmaxAlt: 6400,
+  },
+  {
     // Yak-1 (M-105PF'li, 1942): boş 2.394 kg, yüklü ~2.850 kg; kanat alanı 17,15 m²; ~5.000 m'de yaklaşık 580 km/sa; tavan 10.000 m.
     // Ahşap kanat, kumaş kaplı çelik boru arka gövde; arka cam yüzünden geri görüş kısıtlı. Göbekten ShVAK, burunda iki ShKAS.
     id: 'yak1', name: 'Yakovlev Yak-1', abbr: 'Yak-1', origin: 'Sovyetler Birliği', year: 1941,
@@ -1992,7 +2012,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

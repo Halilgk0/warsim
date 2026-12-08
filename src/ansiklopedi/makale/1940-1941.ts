@@ -291,6 +291,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'il4',
+    summary: t(
+      'Uzun camlı burunlu, iki yıldız motorlu Sovyet bombardıman uçağı: savaş boyunca uzun menzilli gece bombardımanında ve torpido uçağı olarak kullanıldı.',
+      'A Soviet bomber with a long glazed nose and two radial engines: throughout the war it served as a long-range night bomber and as a torpedo bomber.',
+    ),
+    lead: t(
+      'Il-4, Sergey İlyuşin’in bürosunun DB-3 bombardıman uçağından geliştirildi. Önce DB-3F adıyla üretildi; Sovyet uçakları 1942’de tasarımcılarının adını alınca Il-4 oldu. Uzun, sivri bir burnu vardı: önde sık çerçeveli camların arkasında navigatör ve nişancı otururdu. Savaş boyunca hem uzun menzilli gece bombardımanında hem de deniz havacılığında torpido uçağı olarak kullanıldı.',
+      'The Il-4 was developed from the DB-3 bomber of Sergey Ilyushin’s bureau. It was first built as the DB-3F; when Soviet aircraft were named after their designers in 1942 it became the Il-4. It had a long, pointed nose: the navigator, who was also the gunner, sat behind its densely framed glazing. Throughout the war it served both as a long-range night bomber and as a torpedo bomber with naval aviation.',
+    ),
+    facts: [
+      { k: K.first, v: t('1939 (DB-3F prototipi)', '1939 (DB-3F prototype)') },
+      { k: K.service, v: t('1940 (DB-3F adıyla); 1942’den Il-4', '1940 (as the DB-3F); Il-4 from 1942') },
+      { k: K.designer, v: t('Sergey İlyuşin', 'Sergey Ilyushin') },
+      { k: K.built, v: t('5.000’i aşkın', 'More than 5,000') },
+      { k: K.engine, v: t('2 × Tumanski M-88B, 14 silindirli çift sıra yıldız motor', '2 × Tumansky M-88B, 14-cylinder twin-row radial') },
+      { k: K.speed, v: t('Yaklaşık 410 km/sa, 6.400 m’de', 'About 410 km/h at 6,400 m') },
+      { k: K.guns, v: t('Burunda ve karın kapağında 7,62 mm ShKAS, sırt taretinde 12,7 mm UBT; bölmede 1.000 kg, dış askılarla daha fazla bomba ya da torpido', '7.62 mm ShKAS in the nose and the ventral hatch, 12.7 mm UBT in the dorsal turret; 1,000 kg in the bay, more bombs or a torpedo on external racks') },
+      { k: K.crew, v: t('4', '4') },
+      { k: K.size, v: t('21,44 m / 14,76 m', '21.44 m / 14.76 m') },
+    ],
+    sections: [
+      {
+        h: t('DB-3’ten Il-4’e', 'From the DB-3 to the Il-4'),
+        p: [
+          t(
+            'İlyuşin’in DB-3’ü 1930’ların ortasında Sovyetler Birliği’nin uzun menzilli bombardıman uçağı oldu. 1939’da Vladimir Kokkinaki onun bir türeviyle, “Moskva” adlı uçakla Moskova’dan Kuzey Amerika’ya uçtu. Aynı yıl bürosu uçağı yeniden çizdi: daha uzun ve aerodinamik bir burun, daha güçlü M-88 motorları ve yeni bir yapı. DB-3F adıyla 1940’ta seriye girdi.',
+            'Ilyushin’s DB-3 became the Soviet Union’s long-range bomber in the mid-1930s. In 1939 Vladimir Kokkinaki flew a derivative of it, the aircraft named “Moskva”, from Moscow to North America. The same year the bureau redrew the aircraft: a longer, more streamlined nose, more powerful M-88 engines and a new structure. It entered production as the DB-3F in 1940.',
+          ),
+          t(
+            'Burun uçağın en belirgin yeridir. Ucundaki camlı bölmede navigatör hem nişan alır hem de ShKAS makinelisini kullanırdı; arkasındaki metal burunda küçük pencereler ve üstte bir kapak vardı. Pilot burnun hemen arkasında, tek kişilik kabarık bir kapağın altında otururdu. Sırttaki taret ve karın kapağı arka gövdedeki iki nişancınındı. Savaş yıllarında alüminyum kıt olduğu için bazı parçalar ahşaptan yapıldı.',
+            'The nose is the aircraft’s most distinctive feature. In the glazed compartment at its tip the navigator both aimed the bombs and manned the ShKAS machine gun; the metal nose behind it had small windows and a hatch on top. The pilot sat just behind the nose under a single, raised canopy. The dorsal turret and the ventral hatch belonged to the two gunners in the rear fuselage. Because aluminium was scarce during the war, some parts were made of wood.',
+          ),
+        ],
+      },
+      {
+        h: t('Berlin’e ve denize', 'To Berlin and to sea'),
+        p: [
+          t(
+            '1941 Ağustosu’nda Baltık Filosu’nun DB-3 bombardıman uçakları Estonya kıyısındaki Saaremaa adasından kalkıp Berlin’e gece saldırıları yaptı. Bombaların etkisi küçüktü ama saldırılar savaşın ilk aylarında büyük bir moral kaynağı oldu. Il-4 sonraki yıllarda uzun menzilli havacılığın asıl uçağı olarak düşman gerisindeki demiryollarını ve sanayiyi bombaladı, çoğunlukla geceleri.',
+            'In August 1941 DB-3 bombers of the Baltic Fleet took off from the island of Saaremaa off the Estonian coast and raided Berlin by night. The bombs did little damage, but the raids were a great boost to morale in the first months of the war. In the following years the Il-4, as the main aircraft of long-range aviation, bombed railways and industry behind enemy lines, mostly at night.',
+          ),
+          t(
+            'Deniz havacılığı onu torpido uçağı olarak da kullandı: Baltık’ta, Karadeniz’de ve Kuzey’de gemilere alçaktan saldırdı. Uçak yavaştı ve savunması hafifti; gündüz avcılara karşı ağır kayıplar verdi. Yine de menzili ve taşıdığı yük onu savaşın sonuna dek hizmette tuttu.',
+            'Naval aviation also used it as a torpedo bomber: in the Baltic, the Black Sea and the North it attacked ships from low level. The aircraft was slow and lightly defended; by day it suffered heavy losses to fighters. Even so, its range and payload kept it in service until the end of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: yavaştır ama menzili uzundur. Bölmesinde on FAB-100 taşır; orta kanadın altındaki iki askıya ve gövdenin altına FAB-500’e kadar bomba takılabilir. Burnunda ve karın kapağında birer 7,62 mm ShKAS, sırt taretinde 12,7 mm UBT vardır; savunması hafif olduğu için eskortla uçmalıdır.',
+        'In the game it is a level bomber: slow but with a long range. It carries ten FAB-100s in its bay; bombs up to the FAB-500 can be hung on the two racks under the centre section and under the fuselage. It has a 7.62 mm ShKAS each in the nose and the ventral hatch and a 12.7 mm UBT in the dorsal turret; with its light defence it should fly with an escort.',
+      ),
+    ],
+  },
+  {
     id: 'lagg3',
     summary: t(
       'Tümüyle ahşap Sovyet avcısı: sağlam ama ağır; gövdesinden La-5 ve La-7 doğdu.',

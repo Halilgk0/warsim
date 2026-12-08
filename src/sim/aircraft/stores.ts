@@ -377,6 +377,17 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rk', name: '6 × RS-82 roket', place: [P('r', 'rs82', 3)] },
     ],
   },
+  // Il-4: bölmede 10 × FAB-100; orta kanadın altındaki iki dış askı (DER-19) ve gövde altı FAB-500'e kadar (en çok 2.500 kg)
+  il4: {
+    maxLoad: 2500,
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 10, 100, ['bomb']), W(500, ['bomb'], 1, { at: 0.14 }), C(500, ['bomb'])],
+    presets: [
+      { id: 'b100x10', name: '10 × FAB-100', place: [P('b', 'fab100', 10)] },
+      { id: 'mix', name: '10 × FAB-100 + 2 × FAB-250 (dış)', place: [P('b', 'fab100', 10), P('w', 'fab250')] },
+      { id: 'b500x2', name: '2 × FAB-500 (dış)', place: [P('w', 'fab500')] },
+      { id: 'b500x3', name: '3 × FAB-500 (dış)', place: [P('w', 'fab500'), P('c', 'fab500')] },
+    ],
+  },
   lagg3: {
     maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.4 }), R(3, { at: 0.6 })],
     presets: [
