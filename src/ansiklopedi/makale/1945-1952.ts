@@ -418,6 +418,58 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'yak9p',
+    summary: t(
+      'Yak-9 ailesinin son ve en güçlü üyesi: VK-107A motorlu, tümüyle metal kanatlı, üç toplu.',
+      'The last and most powerful member of the Yak-9 family: VK-107A engine, all-metal wing, three cannons.',
+    ),
+    lead: t(
+      'Yak-9P, Aleksandr Yakovlev’in bürosunun Yak-9 ailesinden gelen son seri avcıdır. Yak-9U’nun güçlü VK-107A motorlu gövdesini tümüyle metal bir kanatla birleştirdi ve üç 20 mm B-20 topuyla silahlandı: biri pervane göbeğinden, ikisi kaportanın üstünden ateş eder. Sovyet hava kuvvetlerinde kısa sürede yerini jetlere bıraktı ama birçok müttefik ülkenin hava kuvvetlerinde yıllarca uçtu.',
+      'The Yak-9P is the last production fighter of the Yak-9 family from Aleksandr Yakovlev’s bureau. It combined the Yak-9U’s airframe with its powerful VK-107A engine and an all-metal wing, and was armed with three 20 mm B-20 cannons: one fires through the propeller hub, two over the cowling. In the Soviet air force it soon gave way to jets, but it flew for years in the air forces of several allied countries.',
+    ),
+    facts: [
+      { k: K.first, v: t('1942 (Yak-9)', '1942 (Yak-9)') },
+      { k: K.service, v: t('1946 (Yak-9P)', '1946 (Yak-9P)') },
+      { k: K.designer, v: t('Aleksandr Yakovlev', 'Aleksandr Yakovlev') },
+      { k: K.built, v: t('Yak-9 ailesi bütün sürümleriyle 16.000’i aşkın', 'More than 16,000 for the whole Yak-9 family') },
+      { k: K.engine, v: t('Klimov VK-107A, 12 silindirli V sıra motor, kalkışta 1.650 bg', 'Klimov VK-107A, 12-cylinder V inline, 1,650 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 650–670 km/sa, 5.000 m dolaylarında', 'About 650–670 km/h at around 5,000 m') },
+      { k: K.guns, v: t('3 × 20 mm B-20: göbekte bir, kaportada iki', '3 × 20 mm B-20: one in the hub, two in the cowling') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('9,74 m / 8,55 m', '9.74 m / 8.55 m') },
+    ],
+    sections: [
+      {
+        h: t('Yak-9 ailesi', 'The Yak-9 family'),
+        p: [
+          t(
+            'Yak-9, Yak-1’den ve onun iki kişilik eğitim sürümünden avcıya dönüştürülen Yak-7’den doğdu. Kanat kirişlerinde ahşap yerine metal kullanılınca kazanılan ağırlık daha çok yakıta ayrıldı; uçak 1942’nin sonunda Yak-9 adıyla birliklere girdi. Sonraki yıllarda uzun menzilli, ağır toplu ve bombardıman eskortu sürümleri yapıldı. Bütün sürümleriyle en çok üretilen Sovyet avcılarından biri oldu.',
+            'The Yak-9 grew out of the Yak-1 and the Yak-7, a two-seat trainer version of it turned into a fighter. When metal replaced wood in the wing spars, the weight saved went into more fuel; the aircraft reached the units as the Yak-9 at the end of 1942. Long-range, heavy-cannon and bomber-escort versions followed in the next years. Counting all its versions, it became one of the most-produced Soviet fighters.',
+          ),
+        ],
+      },
+      {
+        h: t('VK-107A ve Yak-9P', 'The VK-107A and the Yak-9P'),
+        p: [
+          t(
+            'Daha güçlü VK-107A motoruyla Yak-9U geldi: yağ soğutucuları burnun altından kanat köklerinin hücum kenarına alındı, radyatör teknesi geriye kaydı, kapağın arkasındaki sırta cam bir bitiş eklendi. Yak-9P bu gövdeyi tümüyle metal bir kanatla birleştirdi ve iki makineli yerine kaportaya iki 20 mm top kondu.',
+            'The Yak-9U came with the more powerful VK-107A engine: the oil coolers moved from under the nose to the leading edges of the wing roots, the radiator bath moved aft and a glazed fairing was added to the spine behind the canopy. The Yak-9P combined this airframe with an all-metal wing, and two 20 mm cannons replaced the machine guns in the cowling.',
+          ),
+          t(
+            'Uçak Polonya, Macaristan, Bulgaristan ve Arnavutluk gibi ülkelerin hava kuvvetlerine verildi. Kore Savaşı’nın başında Kuzey Kore’nin hava kuvvetlerinde de Yak-9’lar vardı.',
+            'The aircraft went to the air forces of countries such as Poland, Hungary, Bulgaria and Albania. At the start of the Korean War there were Yak-9s in the North Korean air force too.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda dönüş avcısıdır: alçak ve orta irtifada hızlıdır, iyi tırmanır ve iyi döner. Göbekte bir, kaportada iki 20 mm B-20 topu taşır; dış yük taşımaz.',
+        'In the game it is a turn fighter: fast at low and medium altitude, it climbs and turns well. It carries one 20 mm B-20 cannon in the hub and two in the cowling; it carries no external stores.',
+      ),
+    ],
+  },
+  {
     id: 'f80c',
     summary: t(
       'ABD’nin ilk hizmete giren jet avcısı; Kore’de avcı-bombardıman oldu.',

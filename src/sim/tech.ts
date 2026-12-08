@@ -255,6 +255,8 @@ export const TECH: TechNode[] = [
     ac('lagg3', 'enerji', 3, 160, ['m_v12']),
     // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak
     ac('il4', 'bombardiman', 2, 160, ['m_radial1']),
+    // Yak-9P (1946): dönüş avcısı şeridinde Yak-3'ün ardından (Sea Fury ve Vampire ile aynı basamak)
+    ac('yak9p', 'hafif', 5, 230, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     // Hs 129 B-2 (1942): Almanya'nın taarruz şeridinin başı; zırhlı küvetle (Il-2 gibi), Il-2M3 ile aynı basamak
     ac('hs129b2', 'taarruz', 3, 170, ['a_tub', 'm_radial1']),

@@ -416,6 +416,8 @@ const GT: Record<string, GunType> = {
   mg151: { name: '20 mm MG 151/20', caliber: 'cannon', rpm: 700, dmg: 6, mv: 790, disp: 0.016, range: 700 },
   hisp: { name: '20 mm Hispano', caliber: 'cannon', rpm: 600, dmg: 5.5, mv: 880, disp: 0.015, range: 750 },
   shvak: { name: '20 mm ShVAK', caliber: 'cannon', rpm: 750, dmg: 4.5, mv: 790, disp: 0.017, range: 700 },
+  // B-20 (Berezin): ShVAK'ın 20 × 99R fişeğini atan daha hafif top, dakikada ~800 atış (Yak-9P'de göbekte ve kaportada)
+  b20: { name: '20 mm B-20', caliber: 'cannon', rpm: 800, dmg: 4.5, mv: 790, disp: 0.017, range: 700 },
   vya: { name: '23 mm VYa', caliber: 'cannon', rpm: 600, dmg: 7.5, mv: 905, disp: 0.016, range: 750 },
   ns23: { name: '23 mm NS-23', caliber: 'cannon', rpm: 550, dmg: 7, mv: 690, disp: 0.017, range: 700 },
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
@@ -1620,6 +1622,20 @@ const DEFS: AircraftDef[] = [
     buildTime: 120, cruiseAlt: 3500, vmaxKmh: 575, vmaxAlt: 5000,
   },
   {
+    // Yak-9P (1946): Yak-9U'nun tümüyle metal kanatlı, üç toplu sürümü. Klimov VK-107A (kalkışta 1.650 bg, ~4.500 m'de ~1.500);
+    // kanat alanı 17,15 m², açıklık 9,74 m, boy 8,55 m; boş ~2.700 kg, yüklü ~3.300 kg; 5.000 m'de ~660 km/sa, deniz seviyesinde
+    // ~575; tavan ~10.600 m. Göbekte B-20M, kaportada iki B-20S. Mermi sayıları ve yakıt varsayım; boş ağırlık 2.950 kg (donanımla), belgelenen tırmanışa (5.000 m'ye ~4,5 dk) göre.
+    id: 'yak9p', name: 'Yakovlev Yak-9P', abbr: 'Yak-9P', origin: 'Sovyetler Birliği', year: 1946,
+    generation: 'P2', role: 'fighter', model: 'yak9',
+    description: 'Yak-9 ailesinin son ve en güçlü üyesi: VK-107A motoru ve tümüyle metal kanadıyla alçakta ve orta irtifada çok hızlıdır. Üç 20 mm topu vardır; göbekte bir, kaportada iki.',
+    hp: 140, armor: 0.15, crew: 1, engine: inline('Klimov VK-107A', 1100, 5000, { propEff: 0.74, sl: 1.1 }),
+    massEmpty: 2950, fuelKg: 320, wingArea: 17.15, span: 9.74, clMax: 1.45, oswald: 0.92, mcrit: 0.74, vneKmh: 750, nMax: 8,
+    roll: [110, 360, 380], tactic: 'turn', tailDragger: true, rearView: 0.6,
+    guns: [gun('b20', 1, 120, 'hub'), gun('b20', 2, 150, 'cowl')],
+    loadouts: [STD],
+    buildTime: 150, cruiseAlt: 4000, vmaxKmh: 660, vmaxAlt: 5000,
+  },
+  {
     id: 'yak3', name: 'Yakovlev Yak-3', abbr: 'Yak-3', origin: 'Sovyetler Birliği', year: 1944,
     generation: 'P2', role: 'fighter', model: 'yak3',
     description: 'Savaşın en hafif ve en çevik avcılarından: alçak ve orta irtifada Bf 109 G ile Fw 190’ı geride bırakır. Tek 20 mm top ve iki 12,7 mm; menzili kısa.',
@@ -2001,7 +2017,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  * belirgin sarsıntıyla uyarır, Hellcat ve Sıfır uysaldı. Bf 109'un kanat ucu çıtaları tutunmayı yumuşatır.
  */
 const SPIN_PRONE: Record<string, number> = {
-  mig15: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
+  mig15: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
@@ -2012,7 +2028,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, yak9p: 8.55, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -2029,7 +2045,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
-  mig3: [12000, 1.4], lagg3: [9700, 1.53], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
+  mig3: [12000, 1.4], lagg3: [9700, 1.53], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
