@@ -107,7 +107,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       B5N2 “Kate” (`b5n2`, model `b5n`; torpido oyunda yok, yatay bombardıman; bombardıman şeridi basamak 2: A6M2 ve D3A1 ile aynı yıl
       ve basamakta, `nationPaths` eşitleri birbirine bağlamaz; tırmanış ve tavan belgedeki 800 kg yükle tutar), Nakajima B6N2 Tenzan
       “Jill” (`b6n2`, model `b6n`; B5N2'nin ardından bombardıman şeridi basamak 3; geometri belgelenen ölçülerden, oyuncunun gönderdiği
-      başka oyun görüntüleri yalnız ayrıntı için; Kasei 25'in gücü 800 kg yükle 5.000 m'ye 10 dk 24 sn tırmanışa göre kısıldı). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      başka oyun görüntüleri yalnız ayrıntı için; Kasei 25'in gücü 800 kg yükle 5.000 m'ye 10 dk 24 sn tırmanışa göre kısıldı), Henschel
+      Hs 129 B-2 (`hs129b2`, model `hs129`; Almanya'nın taarruz şeridinin başı, Il-2 gibi `a_tub` ister; üç görünüş çiziminden, üçgen kesitli
+      gövde `JetHull` `pTop` 1,3 ile; nişangâh camın önünde dışarıda; ana takım geriye toplanır, menteşe tekerin naselde yarı görünür
+      kalacağı yerde; gövde altı ETC'ye R2 kitinin 30 mm MK 101 gondolu `pod101`; taarruz uçağı olduğu için `CEILINGS`'te yok). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

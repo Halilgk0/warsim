@@ -250,6 +250,8 @@ export const TECH: TechNode[] = [
     ac('ki51', 'taarruz', 2, 130, ['m_radial1']),
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
+    // Hs 129 B-2 (1942): Almanya'nın taarruz şeridinin başı; zırhlı küvetle (Il-2 gibi), Il-2M3 ile aynı basamak
+    ac('hs129b2', 'taarruz', 3, 170, ['a_tub', 'm_radial1']),
     // Donanmanın Tenzan'ı (1943): bombardıman şeridinde B5N2'nin ardılı, G4M2 ile aynı basamak (aynı yıl: birbirine bağlanmazlar)
     ac('b6n2', 'bombardiman', 3, 210, ['m_radial2']),
     // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17G ve Lancaster ile aynı basamak)

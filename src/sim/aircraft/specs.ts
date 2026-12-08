@@ -1151,6 +1151,24 @@ const DEFS: AircraftDef[] = [
     buildTime: 200, cruiseAlt: 4000, vmaxKmh: 482, vmaxAlt: 4900,
   },
   {
+    // Hs 129 B-2: iki Gnome-Rhône 14M-4/-5 (14 silindirli, kalkışta 700 PS / 515 kW; işgal altındaki Fransa'da üretilen motorlar),
+    // kanat alanı 29 m², boş 4.020 kg, azami 5.250 kg; 3.830 m'de 407 km/sa, ilk tırmanış ~8 m/sn, tavan 9.000 m. Pilot zırhlı
+    // küvette (taban 12 mm, yanlar 6 mm, ön cam 75 mm). Gövdede iki MG 151/20 (125'er mermi) ve iki MG 17 (500'er); R2 kitiyle
+    // karında 30 mm MK 101. Gövde altına bir SC 250 ya da dört SC 50, kanat altına iki SC 50.
+    id: 'hs129b2', name: 'Henschel Hs 129 B-2', abbr: 'Hs 129', origin: 'Almanya', year: 1942,
+    generation: 'P2', role: 'attacker', model: 'hs129',
+    description: 'Zırhlı küvette tek pilotlu, çift motorlu saldırı uçağı. Burnunda iki 20 mm top ve iki makineli tüfek; karnına 30 mm top gondolu ya da bomba alır. Kokpiti dar, motorları zayıftır: yavaş tırmanır, avcılardan kaçamaz.',
+    hp: 230, armor: 0.5, crew: 1, engine: radial('2 × Gnome-Rhône 14M-4/5', 480, 3800, { count: 2, propEff: 0.75, sl: 1.05 }),
+    massEmpty: 4020, fuelKg: 440, wingArea: 29.0, span: 14.2, clMax: 1.4, oswald: 0.75, mcrit: 0.6, vneKmh: 620, nMax: 6,
+    roll: [45, 260, 280], tactic: 'turn', tailDragger: true, gOnset: 4,
+    guns: [gun('mg151', 2, 125, 'nose'), gun('mg792', 2, 500, 'nose')],
+    loadouts: [
+      bombs('sc50x6', '6 × SC 50', BOMBS.b50, 6, 0.06),
+      bombs('sc250', '1 × SC 250', BOMBS.b250, 1, 0.04),
+    ],
+    buildTime: 160, cruiseAlt: 1500, vmaxKmh: 407, vmaxAlt: 3830,
+  },
+  {
     // Ki-21-Ic (Tip 97 ağır bombardıman uçağı; Francillon): iki Nakajima Ha-5 Kai, kalkışta 950 bg; kanat alanı 69,6 m², boş 4.691 kg,
     // yüklü ~7.500 kg; 4.000 m'de 432 km/sa, 5.000 m'ye 13 dk 55 sn, tavan 8.600 m. Normal bomba yükü 750 kg, en çok 1.000 kg (bölmede).
     // Burunda, sırtta, karında ve iki yanda 7,7 mm el tüfeği, kuyrukta uzaktan kumandalı tüfek (Ic). Mürettebat zırhı hafif, depolar
@@ -1791,7 +1809,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

@@ -74,6 +74,8 @@ STYLES = {
     'seafury': dict(scheme='plain', top=0x434B50, under=0xC4C8A4, demarc=0.05, cowl=0.5),
     # Alman bombardıman ve pike: RLM 70 / 71 kıymık, RLM 65 alt
     'ju87d': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.05, cowl=0.6, cell=1.7, walk_both=True, spats=(1.46, -2.02)),
+    # Hs 129 B-2 (Doğu Cephesi): kıymık desen, kuyruğun önünde sarı gövde bandı; burnun ucu ve kanat uçlarının altı sarı (aşağıda)
+    'hs129': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.1, ndemarc=-0.45, cell=1.8, walk_both=True, band=0xD8B43A, band_w=0.25),
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
     # Sovyet AMT püskürtme: Il-2 (arka gövde ahşap), Pe-2, Il-10; Yak-3 ve La-7 ahşap
     'il2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
@@ -1170,6 +1172,10 @@ if KIND in ('spitfire5', 'spitfire9'):
     col = np.where((fus2 & (z2 > zmax2 - 0.6))[..., None], lin(0xC4C8A4), col)
     col = np.where((fus2 & (np.abs(z2 + 4.0) < 0.23))[..., None], lin(0xC4C8A4), col)
     col = np.where((wing2 & (np.abs(x2) > 2.0) & (np.abs(x2) < 4.0) & (nz2 > 0.45))[..., None], lin(0xD8A23A), col)
+if KIND == 'hs129':
+    # Doğu Cephesi tanıma sarısı (RLM 04): kanat uçlarının altı ve burnun ucu (ön camın önüne kadar)
+    col = np.where((wing2 & (np.abs(x2) > 5.7) & (ny2 < -0.2))[..., None], lin(0xD8B43A), col)
+    col = np.where((fus2 & (z2 > 1.45) & (np.abs(x2) < 0.7))[..., None], lin(0xD8B43A), col)
 if RK not in LEGACY:
     if ST.get('sides') is not None:
         # Üç ton (ABD donanması 1943): üst renk sırtta, yanlar ve dikey kuyruk ara renk, altlar beyaz

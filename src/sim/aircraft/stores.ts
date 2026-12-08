@@ -186,6 +186,14 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   tank('tank450', 'Jet tankı (600 L)', 450, 45, 0.045, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
   // Top gondolu (askı başına bir top)
+  // MK 101 (Hs 129 B-2/R2): gövde altı gondolda 30 mm top, 30 mermilik şarjör; dakikada ~250 atış, ağır ve yavaş (yaklaşık değerler)
+  {
+    id: 'pod101', name: 'MK 101 top gondolu', short: '30 mm gondol', kind: 'gunpod', mass: 230, drag: 0.035, families: DE,
+    gun: {
+      name: '30 mm MK 101 (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
+      rate: 250 / 60, damage: 18, muzzleVel: 760, dispersion: 0.018, range: 750, ammo: 30,
+    },
+  },
   {
     id: 'pod151', name: 'MG 151/20 top gondolu', short: '20 mm gondol', kind: 'gunpod', mass: 135, drag: 0.03, families: DE,
     gun: {
@@ -601,6 +609,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jp250x2', name: '2 × No. 25', place: [P('c', 'jp250', 2)] },
       { id: 'jp60x6', name: '6 × No. 6', place: [P('c', 'jp60', 6)] },
       { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
+    ],
+  },
+  // Hs 129 B-2: gövde altında ETC (bir SC 250, dört SC 50 ya da R2 kitinin MK 101 gondolu), kanat altında birer SC 50
+  hs129b2: {
+    maxLoad: 450, hardpoints: [C(250, ['bomb', 'gunpod'], 4), W(50, ['bomb'], 1, { at: 0.38 })],
+    presets: [
+      { id: 'sc50x6', name: '6 × SC 50', place: [P('c', 'sc50', 4), P('w', 'sc50')] },
+      { id: 'sc250', name: '1 × SC 250 + 2 × SC 50', place: [P('c', 'sc250'), P('w', 'sc50')] },
+      { id: 'r2', name: 'MK 101 top gondolu (30 mm) + 2 × SC 50', place: [P('c', 'pod101'), P('w', 'sc50')] },
     ],
   },
   // B6N2: gövde altında tek askı (B5N gibi): 800 kg, 2 × 250 kg ya da 6 × 60 kg

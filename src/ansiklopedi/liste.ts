@@ -15,6 +15,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   d3a1: 'aichi-d3a1-val',
   b5n2: 'nakajima-b5n2-kate',
   b6n2: 'nakajima-b6n2-tenzan',
+  hs129b2: 'henschel-hs-129',
   ki51: 'mitsubishi-ki-51-sonia',
   ki21: 'mitsubishi-ki-21-sally',
   ki43: 'nakajima-ki-43-i-hayabusa',

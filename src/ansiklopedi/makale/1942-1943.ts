@@ -295,6 +295,58 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'hs129b2',
+    summary: t(
+      'Zırhlı burnunda tek pilot taşıyan çift motorlu saldırı uçağı: Doğu Cephesi’nde tanklara karşı kullanıldı, motorları ise hep sorun oldu.',
+      'A twin-engined attack aircraft with a single pilot in an armoured nose: it was used against tanks on the Eastern Front, but its engines were always a problem.',
+    ),
+    lead: t(
+      'Henschel Hs 129, Luftwaffe’nin yere yakın saldırı için özel olarak tasarlanmış ilk uçağıydı. Pilot, burnu oluşturan kaynaklı çelik zırhın içinde oturuyordu; iki motor kanatlarda, silahlar burnun yanlarındaydı. Ele geçirilen Fransız Gnome-Rhône motorlarıyla 1942’de cepheye çıkan B sürümü Doğu Cephesi’nde, Kuzey Afrika’da ve Romanya hava kuvvetlerinde kullanıldı.',
+      'The Henschel Hs 129 was the Luftwaffe’s first aircraft designed specifically for close-support attack. The pilot sat inside welded steel armour that formed the nose; the two engines were on the wings and the guns along the sides of the nose. The B version, which reached the front in 1942 with captured French Gnome-Rhône engines, served on the Eastern Front, in North Africa and with the Romanian air force.',
+    ),
+    facts: [
+      { k: K.first, v: t('Mayıs 1939 (prototip)', 'May 1939 (prototype)') },
+      { k: K.service, v: t('1942', '1942') },
+      { k: K.maker, v: t('Henschel', 'Henschel') },
+      { k: K.built, v: t('~870 (kaynaklar biraz farklı)', '~870 (sources differ slightly)') },
+      { k: K.engine, v: t('2 × Gnome-Rhône 14M, 14 silindirli çift sıralı yıldız, 700 PS', '2 × Gnome-Rhône 14M, 14-cylinder twin-row radial, 700 PS') },
+      { k: K.speed, v: t('407 km/sa, 3.830 m’de', '407 km/h at 3,830 m') },
+      { k: K.guns, v: t('2 × 20 mm MG 151/20, 2 × 7,92 mm MG 17; karında 30 mm top gondolu ya da bomba', '2 × 20 mm MG 151/20, 2 × 7.92 mm MG 17; a 30 mm gun pod or bombs under the belly') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('14,2 m / 9,75 m', '14.2 m / 9.75 m') },
+    ],
+    sections: [
+      {
+        h: t('Zırhlı burun', 'The armoured nose'),
+        p: [
+          t(
+            'Hava Bakanlığı 1937’de küçük, ağır zırhlı, iki motorlu bir saldırı uçağı istedi. Henschel’in tasarımında burnun ön bölümü pilotu saran kaynaklı çelik levhalardan yapıldı, ön cam kalın zırhlı camdı. Gövdenin kesiti üçgene yakındı ve kokpit o kadar dardı ki motor göstergelerinin bir kısmı motor nasellerinin iç yüzüne, nişangâh da camın önüne, burnun üstüne kondu.',
+            'In 1937 the Air Ministry asked for a small, heavily armoured, twin-engined attack aircraft. In Henschel’s design the front of the nose was built from welded steel plates that enclosed the pilot, and the windscreen was thick armoured glass. The fuselage was almost triangular in section, and the cockpit was so cramped that some engine instruments were moved to the inner faces of the engine nacelles and the gunsight was mounted outside, on top of the nose in front of the windscreen.',
+          ),
+          t(
+            'İlk sürüm Argus motorlarıyla çok güçsüz kaldı. B sürümünde Fransa’nın işgalinden sonra ele geçirilen Gnome-Rhône 14M yıldız motorları kullanıldı; uçak bu motorlarla ancak yeterli güce kavuştu, ama tozdan ve bakımsızlıktan çabuk etkilenen motorlar hizmeti boyunca arıza çıkardı.',
+            'The first version, with Argus engines, was badly underpowered. The B version used Gnome-Rhône 14M radials captured after the fall of France; with them the aircraft became just about adequately powered, but the engines suffered from dust and poor maintenance and gave trouble throughout its service.',
+          ),
+        ],
+      },
+      {
+        h: t('Tank avcısı', 'Tank hunter'),
+        p: [
+          t(
+            'Hs 129 B 1942’de Doğu Cephesi’ne çıktı. Burundaki iki 20 mm top ve iki makineli tüfeğe karnına takılan kitlerle daha ağır silahlar eklendi: önce 30 mm MK 101 topu, sonra 37 mm’lik ve en sonunda 75 mm’lik toplar. 30 mm top yeni Sovyet tanklarının zırhına karşı yetersiz kaldı. Uçak 1943 yazında Kursk’ta Sovyet tank birliklerine karşı kullanıldı; savaşın sonuna doğru üretim durdu.',
+            'The Hs 129 B reached the Eastern Front in 1942. To the two 20 mm cannon and two machine guns in the nose, kits under the belly added heavier weapons: first the 30 mm MK 101, later 37 mm and finally 75 mm guns. The 30 mm gun proved inadequate against the armour of the newer Soviet tanks. The aircraft was used against Soviet tank units at Kursk in the summer of 1943; production ended before the end of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda tek kişilik saldırı uçağıdır: burnunda iki 20 mm top ve iki 7,92 mm tüfek vardır, karnına altı SC 50, bir SC 250 ya da R2 kitinin 30 mm MK 101 top gondolu takılır, kanat altına birer SC 50. Pilot zırhlı küvettedir, yerden ateşe dayanıklıdır; ama motorları zayıftır, yavaş tırmanır ve avcılardan kaçamaz, refakat ister.',
+        'In the game it is a single-seat attack aircraft: two 20 mm cannon and two 7.92 mm machine guns in the nose, six SC 50s, one SC 250 or the R2 kit’s 30 mm MK 101 gun pod under the belly, and one SC 50 under each wing. The pilot sits in an armoured tub and stands up well to ground fire; but its engines are weak, it climbs slowly and cannot outrun fighters, so it needs an escort.',
+      ),
+    ],
+  },
+  {
     id: 'ki44',
     summary: t(
       'Ordunun önleme avcısı: çeviklik yerine hız ve tırmanış için yapılmış küçük kanatlı Shoki.',
