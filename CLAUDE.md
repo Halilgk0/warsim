@@ -133,7 +133,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       içteki içe, dıştaki dışa toplanır; boya RLM 70/71 kırık desen, altı 65; bombardıman şeridinde Do 217 E-2'nin ardılı, `m_v12` ister,
       erken sürümde Ar 234 B artık onun ardından gelir; 6.000 m'de 481 km/sa (belge 488), 6.000 m'ye 15 dk, tavan ~9.500 m; dörtlü inişte
       hasarsız, motoru duran ve pilotu yaralı 16/16; ince çerçeveler kırık çizgi boyunca tek parça boru (`tube`): çerçeve başına silindirle
-      model 87 bin üçgendi, şimdi 60 bin / 12 bin, Do 217 düzeyi; mermi sayıları ve motor gücünün irtifa eğrisi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      model 87 bin üçgendi, şimdi 60 bin / 12 bin, Do 217 düzeyi; mermi sayıları ve motor gücünün irtifa eğrisi varsayım), Messerschmitt
+      Me 410 A-1 Hornisse (`me410a1`, model `me410`; charner1963'ün üç görünüş çiziminden (Commons, CC0) ve Me 210/410 kanat planı
+      karşılaştırmasından (Commons, CC BY-SA 3.0), üç görünüşte bindirilerek denetlendi; kokpit ve nişancı kapağı tek uzun çerçeveli
+      kubbe, arkada nişancı; gövde yanlarında FDSL 131/1B barbetleri (dönen halka, MG 131 namlusu geriye, `Sol/Sağ barbet`), burunda iki
+      MG 151/20 ve iki MG 17; DB 603A naselinde çene yağ soğutucusu, dışta kompresör girişi, altı egzoz; kanat altında iki radyatör
+      tüneli; ana bacak arkaya toplanır, nasel altında uzun bacak kapakları (`kapakL/R`); burun altı bomba bölmesi (`bayL/R`, 2 × SC 500
+      ya da 12 × SC 50); dalış freni kaynakta doğrulanamadığı için yok; boya RLM 74/75 yumuşak geçişli, altı 76 (görsellerdeki yeşil
+      değil); taarruz şeridinde Hs 129 B-2'nin ardılı, `m_v12` ister; deniz seviyesinde 508 km/sa (belge 507), 6.700 m'de 624, 6.000 m'ye
+      10,9 dk (belge 10 dk 42 sn), tavan ~10.000 m; dörtlü inişte hasarsız, motoru duran ve pilotu yaralı 16/16; ince çerçeveler `polyTube`
+      (He 177'den modül düzeyine taşındı); kanat açısı 3,5°, boş ağırlık, yakıt ve mermi sayıları varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

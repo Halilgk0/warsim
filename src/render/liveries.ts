@@ -206,6 +206,7 @@ export const LIVERIES: Record<string, Livery> = {
   // Do 217 E-2: RLM 70/71 kıymık desen, altı RLM 65
   do217: two(RLM70, RLM71, RLM65, { camo: 'splinter' }),
   he177: two(RLM70, RLM71, RLM65, { camo: 'splinter' }),
+  me410: two(RLM74, RLM75, RLM76, { camo: 'soft', mottle: 1 }),
   // B6N2 Tenzan (1944): donanma koyu yeşili, altı gri-yeşil; uzun Kasei kaportası koyu
   b6n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 2.25 } },
   b5n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.95 } },

@@ -263,6 +263,8 @@ export const TECH: TechNode[] = [
     ac('he177a5', 'bombardiman', 4, 280, ['m_v12']),
     // Fw 190 D-9 (1944): ağır avcı şeridinde Fw 190 A-5'in ardılı (Jumo 213, MW 50); P-47D, P-38J ve F6F-5 ile aynı basamak
     ac('fw190d9', 'agir', 4, 230, ['m_wep']),
+    // Me 410 A-1 (1943): taarruz şeridinde Hs 129 B-2'nin ardılı (DB 603: Fw 190 D-9'un Jumo 213'ü gibi ters V12); Ki-102 ve Mosquito ile aynı basamak
+    ac('me410a1', 'taarruz', 4, 230, ['m_v12']),
     // Donanmanın Tenzan'ı (1943): bombardıman şeridinde B5N2'nin ardılı, G4M2 ile aynı basamak (aynı yıl: birbirine bağlanmazlar)
     ac('b6n2', 'bombardiman', 3, 210, ['m_radial2']),
     // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17G ve Lancaster ile aynı basamak)

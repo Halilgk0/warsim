@@ -471,6 +471,8 @@ const turretName = terms([
   ['Sırt taret', 'Top turret'],
   ['Ön karın', 'Front ventral'],
   ['Ön sırt', 'Front dorsal'],
+  ['Sağ barbet', 'Right barbette'],
+  ['Sol barbet', 'Left barbette'],
   ['Sağ yanak', 'Right cheek'],
   ['Sol yanak', 'Left cheek'],
   ['Sağ bel', 'Right waist'],
@@ -1177,6 +1179,32 @@ const DEFS: AircraftDef[] = [
       bombs('sc250', '1 × SC 250', BOMBS.b250, 1, 0.04),
     ],
     buildTime: 160, cruiseAlt: 1500, vmaxKmh: 407, vmaxAlt: 3830,
+  },
+  {
+    // Me 410 A-1 Hornisse (1943; Me 210'un DB 603'lü, uzatılmış gövdeli ve otomatik hücum kenarı yarıklı ardılı): iki DB 603A
+    // (ters V12, kalkışta 1.750 PS; 2.100 m'de 1.850 PS, 5.700 m'de 1.625 PS / 1.195 kW); açıklık 16,35 m, kanat alanı 36,2 m²,
+    // boy 12,48 m; boş 7.518 kg, yüklü 9.651 kg; deniz seviyesinde 507, 6.700 m'de 624 km/sa; 6.000 m'ye 10 dk 42 sn, tavan
+    // 10.000 m. Burunda iki MG 17 (1.000'er) ve iki MG 151/20 (350'şer); gövdenin iki yanında uzaktan kumandalı FDSL 131/1B
+    // barbetlerinde birer MG 131 (500'er; arka kokpitteki nişancı yönetir). 1.000 kg'a kadar bomba: burnun altındaki bölmede,
+    // kanat altında dört SC 50. Oyunda boş ağırlığa mürettebat, mermi ve yağ eklendi (7.900 kg); yakıt (yüklü ağırlıktan) ve
+    // bölme ile kanat altı arasındaki bomba dağılımı varsayım. Güç eğrisi ve pervane verimi deniz seviyesi hızına ve 6.000 m
+    // tırmanışına göre: kritik irtifa ram etkisiyle 6.300 m, deniz seviyesinde aynı güç (kalkış gücü fazlası yok sayıldı).
+    id: 'me410a1', name: 'Messerschmitt Me 410 A-1 Hornisse', abbr: 'Me 410', origin: 'Almanya', year: 1943,
+    generation: 'P2', role: 'attacker', model: 'me410',
+    description: 'İki kişilik hızlı bombardıman ve ağır avcı. Burnunda iki 20 mm top ve iki makineli tüfek, gövdenin iki yanında arka kokpitteki nişancının uzaktan yönettiği 13 mm barbetler vardır. Bölmesinde bir tona kadar bomba taşır; Hs 129’dan çok daha hızlıdır ama tek motorlu avcılarla dönüşe girmemelidir.',
+    hp: 290, armor: 0.15, crew: 2, engine: inline('2 × Daimler-Benz DB 603A', 1195, 6300, { count: 2, propEff: 0.67, sl: 1.0 }),
+    massEmpty: 7900, fuelKg: 1750, wingArea: 36.2, span: 16.35, clMax: 1.4, oswald: 0.78, mcrit: 0.64, vneKmh: 750, nMax: 6,
+    roll: [55, 320, 340], tactic: 'energy', tailDragger: true, gOnset: 4,
+    guns: [gun('mg151', 2, 350, 'nose'), gun('mg792', 2, 1000, 'nose')],
+    turrets: [
+      turret('Sol barbet', [0.62, 0.42, -3.2], 180, 45, [-20, 65], gun('mg131', 1, 500), true),
+      turret('Sağ barbet', [-0.62, 0.42, -3.2], 180, 45, [-20, 65], gun('mg131', 1, 500), true),
+    ],
+    loadouts: [
+      bombs('b500x2', '2 × SC 500', BOMBS.b500, 2, 0),
+      bombs('b50x12', '12 × SC 50', BOMBS.b50, 12, 0.03),
+    ],
+    buildTime: 230, cruiseAlt: 4000, vmaxKmh: 624, vmaxAlt: 6700,
   },
   {
     // Hs 123 A-1: BMW 132 Dc (9 silindirli yıldız, kalkışta 880 PS / 647 kW); kanat alanı 24,85 m², açıklık 10,5 m, boy 8,33 m;
@@ -1936,7 +1964,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

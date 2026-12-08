@@ -662,6 +662,19 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'r2', name: 'MK 101 top gondolu (30 mm) + 2 × SC 50', place: [P('c', 'pod101'), P('w', 'sc50')] },
     ],
   },
+  // Me 410 A-1: burnun altındaki bölmede 2 × SC 500 (ya da SC 250, ya da 8 × SC 50), dış kanatların altında ikişer SC 50
+  me410a1: {
+    maxLoad: 1200,
+    hardpoints: [
+      hp('b', 'Bomba bölmesi', 'bay', 2, 1, 500, ['bomb']), hp('k', 'Bomba bölmesi (küçük)', 'bay', 2, 4, 50, ['bomb']),
+      W(50, ['bomb'], 2, { at: 0.5 }),
+    ],
+    presets: [
+      { id: 'b500x2', name: '2 × SC 500', place: [P('b', 'sc500')] },
+      { id: 'b250x2', name: '2 × SC 250 + 4 × SC 50', place: [P('b', 'sc250'), P('w', 'sc50', 2)] },
+      { id: 'b50x12', name: '12 × SC 50', place: [P('k', 'sc50', 4), P('w', 'sc50', 2)] },
+    ],
+  },
   // Hs 123 A-1: gövde altında ETC (bir SC 250), alt kanatların altında ikişer SC 50; en çok 450 kg
   hs123a1: {
     maxLoad: 450, hardpoints: [C(250, ['bomb']), W(50, ['bomb'], 2, { at: 0.45 })],

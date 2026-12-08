@@ -412,6 +412,62 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'me410a1',
+    summary: t(
+      'Başarısız Me 210’dan doğan iki kişilik hızlı bombardıman ve ağır avcı: gövdesinin iki yanında uzaktan kumandalı makineli barbetler taşır.',
+      'The two-seat fast bomber and heavy fighter born from the failed Me 210: it carries remote-controlled machine-gun barbettes on both sides of its fuselage.',
+    ),
+    lead: t(
+      'Messerschmitt Me 410 Hornisse (eşek arısı), Bf 110’un yerini alması beklenen ama uçuşu kusurlu çıkan Me 210’un düzeltilmiş hâlidir. Daha güçlü DB 603 motorları, uzatılmış gövdesi ve otomatik hücum kenarı yarıklarıyla 1943’te hizmete girdi. Gece İngiltere’ye hızlı bombardıman akınları yaptı, gündüz Amerikan bombardıman kutularına saldırdı, sonunda keşif uçağı olarak kaldı.',
+      'The Messerschmitt Me 410 Hornisse (hornet) is the corrected form of the Me 210, which was meant to replace the Bf 110 but proved to have flawed handling. With more powerful DB 603 engines, a lengthened fuselage and automatic leading-edge slats it entered service in 1943. It flew fast night bombing raids over Britain, attacked American bomber boxes by day, and ended up as a reconnaissance aircraft.',
+    ),
+    facts: [
+      { k: K.first, v: t('1942 (prototip Me 410 V1)', '1942 (prototype Me 410 V1)') },
+      { k: K.service, v: t('1943 (ilk teslimatlar Ocak 1943)', '1943 (first deliveries January 1943)') },
+      { k: K.maker, v: t('Messerschmitt (Augsburg) ve Dornier (Münih)', 'Messerschmitt (Augsburg) and Dornier (Munich)') },
+      { k: K.built, v: t('Yaklaşık 1.160–1.190, bütün sürümler (kaynaklar ayrışır)', 'About 1,160–1,190, all variants (sources differ)') },
+      { k: K.engine, v: t('2 × Daimler-Benz DB 603A, ters V12, her biri 1.750 PS (kalkış)', '2 × Daimler-Benz DB 603A, inverted V12, 1,750 PS each (take-off)') },
+      { k: K.speed, v: t('624 km/sa (6.700 m)', '624 km/h (6,700 m)') },
+      { k: K.guns, v: t('Burunda 2 × 20 mm MG 151/20 ve 2 × 7,92 mm MG 17; gövdenin iki yanında uzaktan kumandalı FDSL 131/1B barbetlerinde birer 13 mm MG 131; 1.000 kg’a kadar bomba', '2 × 20 mm MG 151/20 and 2 × 7.92 mm MG 17 in the nose; one 13 mm MG 131 in each of the remote-controlled FDSL 131/1B barbettes on the fuselage sides; up to 1,000 kg of bombs') },
+      { k: K.crew, v: t('2', '2') },
+      { k: K.size, v: t('16,35 m / 12,48 m', '16.35 m / 12.48 m') },
+    ],
+    sections: [
+      {
+        h: t('Me 210’un düzeltilmesi', 'Fixing the Me 210'),
+        p: [
+          t(
+            'Me 210’un uçuş denemelerinde boyuna kararlılığı zayıf çıktı ve değişikliklere rağmen yetersiz bulundu; kaza oranı yüksekti. Üretimi 14 Nisan 1942’de durduruldu. Messerschmitt aynı uçağı daha güçlü Daimler-Benz DB 603A motorlarıyla yeniden kurdu, gövdeyi uzattı ve ilk Me 210’larda bulunup sonra kaldırılan otomatik hücum kenarı yarıklarını geri getirdi; dış kanadın planı da değişti. Yeni ada Me 410 dendi.',
+            'In flight testing the Me 210 showed poor longitudinal stability and, despite modifications, was judged unsatisfactory; its accident rate was high. Production was halted on 14 April 1942. Messerschmitt rebuilt the same aircraft with more powerful Daimler-Benz DB 603A engines, lengthened the fuselage and brought back the automatic leading-edge slats that the earliest Me 210s had had and later lost; the outer wing planform was also revised. The new aircraft was called the Me 410.',
+          ),
+          t(
+            'Pilot önde, nişancı arkada geriye bakarak oturur. Nişancı kendi silahını tutmaz: gövdenin iki yanındaki yuvarlak FDSL 131/1B barbetlerinde birer 13 mm MG 131 vardır ve nişancı onları arka kokpitten uzaktan yönetir. Burnun altındaki bölme bomba alır, kanatların altına dört 50 kg’lık bomba askısı eklendi.',
+            'The pilot sits in front and the gunner behind, facing aft. The gunner has no hand-held gun: each of the round FDSL 131/1B barbettes on the fuselage sides holds a 13 mm MG 131, aimed remotely from the rear cockpit. The bay under the nose takes bombs, and racks for four 50 kg bombs were added under the wings.',
+          ),
+        ],
+      },
+      {
+        h: t('Hızlı bombardımandan bombardıman avcısına', 'From fast bomber to bomber destroyer'),
+        p: [
+          t(
+            'Teslimatlar Ocak 1943’te başladı. İngiltere üzerinde ilk uçan birlik V./KG 2 oldu; ilk Me 410’unu 13–14 Temmuz 1943 gecesi bir Mosquito’ya kaybetti. Me 410’lar 1944’ün başındaki Londra bombardımanlarında önemli rol oynadı.',
+            'Deliveries began in January 1943. The first unit to fly over Britain was V./KG 2, which lost its first Me 410 to a Mosquito on the night of 13–14 July 1943. Me 410s played a prominent part in the bombing of London early in 1944.',
+          ),
+          t(
+            'ZG 26 ve ZG 76 ise onu gündüz Amerikan bombardıman kutularına karşı kullandı: refakatsiz bombardıman uçaklarına karşı 1943 boyunca kısmen başarılı oldu. Bazıları 50 mm BK 5 topuyla 900 m’den uzaktan ateş edebiliyordu, ama top sık tutukluk yapıyordu. 1944 ortasında Me 410’lar Reich savunmasından çekildi ve yalnız keşifte kaldı; üretim, ağır silahlı tek motorlu avcılar yeğlenerek 1944’te bitti.',
+            'ZG 26 and ZG 76, by contrast, used it by day against American bomber boxes, and it was moderately successful against unescorted bombers through 1943. Some carried the 50 mm BK 5 cannon and could fire from more than 900 m away, but the gun jammed often. In mid-1944 the Me 410s were withdrawn from the defence of the Reich and stayed on reconnaissance only; production ended in 1944 in favour of heavily armed single-engined fighters.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda iki kişilik saldırı uçağıdır: burnunda iki 20 mm top ve iki 7,92 mm tüfek, gövdenin iki yanında arka kokpitteki nişancının yönettiği birer 13 mm barbet vardır. Burnun altındaki bölmeye iki SC 500, iki SC 250 ya da sekiz SC 50, dış kanatların altına dört SC 50 alır. Hs 129’dan çok daha hızlıdır ve yüksekte de iyi uçar; ama ağırdır, tek motorlu avcılarla dönüşe girmemelidir.',
+        'In the game it is a two-seat attack aircraft: two 20 mm cannon and two 7.92 mm machine guns in the nose, and a 13 mm barbette on each side of the fuselage aimed by the gunner in the rear cockpit. The bay under the nose takes two SC 500s, two SC 250s or eight SC 50s, and four SC 50s go under the outer wings. It is far faster than the Hs 129 and flies well at altitude too, but it is heavy and should not turn with single-engined fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki44',
     summary: t(
       'Ordunun önleme avcısı: çeviklik yerine hız ve tırmanış için yapılmış küçük kanatlı Shoki.',

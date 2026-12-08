@@ -88,6 +88,10 @@ STYLES = {
     'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
     # He 177 A-5 (1943–44): RLM 70 / 71 kıymık, RLM 65 alt; büyük uçak: kıymık hücresi geniş, gövdede ayrım alçakta, hafif yıpranmış
     'he177': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.8, walk_both=True, wear=0.3),
+    # Me 410 A-1 (1943–44; RAF Müzesi'ndeki Me 410 A-1/U2 gibi): üstte RLM 74 / 75 püskürtme, alt ve yanlar RLM 76, yanlarda ve
+    # dikey kuyrukta 74/75 benekleri; gövdede ve naselde ayrım yüksekte, göbek siyah-yeşil (RLM 70), hafif yıpranmış
+    'me410': dict(scheme='soft', camo=(0x4A5158, 0x6F7276), under=0xB7C4CC, demarc=0.4, ndemarc=0.35, sy=0.0, feather=0.06, cell=1.5,
+                  fin_upper=0.0, mottle=(0x4A5158, 0x6F7276), spinner=0x2B3329, walk_both=True, wear=0.3),
     # Sovyet AMT püskürtme: Il-2 (arka gövde ahşap), Pe-2, Il-10; Yak-3 ve La-7 ahşap
     'il2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
     'il2m3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
