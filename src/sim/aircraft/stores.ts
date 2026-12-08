@@ -61,6 +61,7 @@ export const storeName = terms([
   ['(kanat)', '(wing)'],
   ['(alan)', '(area)'],
   ['(dış)', '(external)'],
+  ['(ağır)', '(heavy)'],
   ['5 inç', '5 in'],
   ['Standart', 'Standard'],
 ]);
@@ -593,6 +594,21 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'mix', name: '10 × SC 50 + 2 × SC 500', place: [P('b', 'sc50', 5), P('w', 'sc500')] },
       { id: 'b500x4', name: '2 × SC 500 + 2 × SC 250', place: [P('w', 'sc500'), P('o', 'sc250')] },
       { id: 'b1000', name: '2 × SC 1000', place: [P('w', 'sc1000')] },
+    ],
+  },
+  // Do 217 E-2: uzun bölmede 8 × SC 250 ya da 2 × SC 500 / SC 1000 (ağır bomba araştırmasıyla), kanat altında (motorla gövde
+  // arası) 2 × SC 500; toplam 4.000 kg
+  do217e2: {
+    maxLoad: 4000,
+    hardpoints: [
+      hp('a', 'Bomba bölmesi', 'bay', 2, 4, 250, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 1, 500, ['bomb'], { heavyCap: 1000 }),
+      W(500, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.2 }),
+    ],
+    presets: [
+      { id: 'b250x8', name: '8 × SC 250', place: [P('a', 'sc250', 4)] },
+      { id: 'b500x4', name: '2 × SC 500 + 2 × SC 500 (dış)', place: [P('c', 'sc500'), P('w', 'sc500')] },
+      { id: 'mix', name: '8 × SC 250 + 2 × SC 500 (dış)', place: [P('a', 'sc250', 4), P('w', 'sc500')] },
+      { id: 'b1000x2', name: '2 × SC 1000', place: [P('c', 'sc1000')] },
     ],
   },
   b25j: {

@@ -81,6 +81,8 @@ STYLES = {
     'hs123': dict(scheme='plain', top=0x3B4737, under=0x9FB4C4, demarc=-0.3, cowl=0.69, fabric=('ail', 'elev', 'rud'), fabric_aft=0.64,
                   spars=(0.22, 0.64), rib=0.28, spec=0.32, wear=0.45, walk_both=True, spats=(1.12, -1.62), pos_demarc=-0.45),
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
+    # Do 217 E-2 (1941–42, gündüz bombardımanı): RLM 70 / 71 kıymık, RLM 65 alt; gövdede ayrım alçakta, hafif yıpranmış
+    'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
     # Sovyet AMT püskürtme: Il-2 (arka gövde ahşap), Pe-2, Il-10; Yak-3 ve La-7 ahşap
     'il2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
     'il2m3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
@@ -1270,6 +1272,9 @@ col = np.where(fabric2[..., None], col * np.array([1.02, 1.0, 0.97], np.float32)
 # Boya dökülmesi: sol kanat kökünde basma yeri, hücum kenarları, kaporta dikişleri; altından alüminyum
 hi = fbm(x2 * 38, y2 * 38, z2 * 38, 3)
 walk = wing2 & ((y2 < YSPLIT) if META.get('WR2') else True) & (np.abs(x2) > WALK[0]) & (np.abs(x2) < WALK[1]) & (z2 > WALK[2]) & (z2 < WALK[3]) & (ny2 > 0.4) & ((x2 > 0) | (KIND in ('ju87b', 'he111')) | ST.get('walk_both', False))
+if ST.get('wear'):
+    # Yıpranmış boyada basma yeri dökülmesi öbek öbek: düzgün serpilmiş benekler tuz gibi duruyordu (Do 217, 2026-12-08)
+    walk = walk * np.clip((fbm(x2 * 2.2 + 7, y2 * 2.2, z2 * 2.2, 2) - 0.48) / 0.18, 0, 1)
 lead = np.clip((nz2 - 0.85) / 0.12, 0, 1) * (wing2 | fin2) * (fbm(x2 * 2, y2 * 2, z2 * 2, 2) > 0.55)
 chip_m = np.maximum.reduce([walk * 0.5, lead * 0.3, (cav2 > 0.3) * (z2 > -1.4) * (fus2 | nac2) * 0.3])
 chip = (hi > 0.8 - 0.12 * chip_m) * (chip_m > 0) * ~fabric2

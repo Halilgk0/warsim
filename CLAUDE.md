@@ -114,7 +114,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       alt kanat `WR2`, `geo_al.mjs` ve `doku.py` alt kanadı `WR2`'den tanır; `fabric_aft` kanadın kumaş kaplı arka kısmı; takım tulumları
       modelin parçası, `landingGear` boş; boya kullanıcı isteğiyle iki renk, RLM 70/65; ayrık flap yalnız alt kanatta, etkisi tanımda
       `flapCl`/`flapDrag`: genel flap çarpanı Cd0'ı 0,04 olan sabit takımlı uçakta 0,12'ye çıkarıp düzleştirmede düşürüyordu; taarruz
-      şeridinde Hs 129'un önünde). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      şeridinde Hs 129'un önünde), Dornier Do 217 E-2 (`do217e2`, model `do217`; NAN tanıma silüetinden, üç görünüşte çizimle
+      bindirilerek denetlendi; kuyruk dalış freni yok; burun kubbesinde yalnız ortadaki çerçeveli bölmeler camlı, çevresi sac
+      (`noseSkin`); burun altındaki sabit 15 mm MG 151/15 dar yaylı taret `Burun altı`; bombardıman şeridinde Ju 88 A-4'ün ardılı,
+      erken sürümde Ar 234 artık onun ardından gelir: bot Ar 234'e giderken Do 217'yi önkoşul olarak araştırır, üretimde daha yeni
+      bombardıman uçaklarını seçtiği için kullanmaz). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

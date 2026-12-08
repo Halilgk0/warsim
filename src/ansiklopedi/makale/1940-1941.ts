@@ -61,6 +61,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'do217e2',
+    summary: t(
+      'Do 17 ailesinin büyük ve güçlü son halkası: dört ton bomba taşıyan hızlı ağır bombardıman.',
+      'The big, powerful last member of the Do 17 family: a fast heavy bomber carrying four tonnes of bombs.',
+    ),
+    lead: t(
+      'Dornier Do 217, ince gövdeli Do 17 ve Do 215’in büyütülmüş ve güçlendirilmiş ardılıdır. Daha derin gövdesi uzun bir bomba bölmesine yer açtı, iki BMW 801 yıldız motoru ona dört tona varan yükle Alman bombardıman uçaklarının en hızlılarından biri olma gücü verdi. E serisi gemilere karşı, İngiltere’ye gece akınlarında ve sonra güdümlü bombalarla savaştı; J ve N sürümleri gece avcısı oldu.',
+      'The Dornier Do 217 is the enlarged, more powerful successor of the slender Do 17 and Do 215. Its deeper fuselage made room for a long bomb bay, and two BMW 801 radial engines let it carry up to four tonnes while staying among the fastest German bombers. The E series fought against shipping, in night raids on Britain and later with guided bombs; the J and N versions became night fighters.',
+    ),
+    facts: [
+      { k: K.first, v: t('1938 sonbaharı (prototip Do 217 V1; kaynaklar Ağustos ya da 4 Ekim verir)', 'Autumn 1938 (prototype Do 217 V1; sources give August or 4 October)') },
+      { k: K.service, v: t('Mart 1941 (II./KG 40, E serisi)', 'March 1941 (II./KG 40, E series)') },
+      { k: K.maker, v: t('Dornier-Werke', 'Dornier-Werke') },
+      { k: K.built, v: t('Yaklaşık 1.700–1.900, bütün sürümler (kaynaklar ayrışır)', 'About 1,700–1,900, all variants (sources differ)') },
+      { k: K.engine, v: t('2 × BMW 801 ML, 14 silindirli çift sıra yıldız, her biri 1.560 PS (kalkış)', '2 × BMW 801 ML, 14-cylinder two-row radial, 1,560 PS each (take-off)') },
+      { k: K.speed, v: t('Yaklaşık 515 km/sa', 'About 515 km/h') },
+      { k: K.guns, v: t('Burunda sabit 15 mm MG 151/15, elektrikli sırt taretinde ve karın basamağında birer 13 mm MG 131, burunda ve yan pencerelerde üç 7,92 mm MG 15; 4.000 kg’a dek bomba (1.500 kg’ı dışarıda)', 'A fixed 15 mm MG 151/15 in the nose, one 13 mm MG 131 each in the electric dorsal turret and the ventral step, three 7.92 mm MG 15 in the nose and side windows; up to 4,000 kg of bombs (1,500 kg of it external)') },
+      { k: K.crew, v: t('4', '4') },
+      { k: K.size, v: t('19,0 m / 17,3 m (kuyruk dalış freni olmadan)', '19.0 m / 17.3 m (without the tail dive brake)') },
+    ],
+    sections: [
+      {
+        h: t('Do 17’den büyük bir bombardıman', 'From the Do 17 to a heavy bomber'),
+        p: [
+          t(
+            'Do 217 ilk bakışta Do 17’ye benzer: omuz kanat, çift dikey kuyruk ve dört kişilik mürettebatı bir arada toplayan basamaklı, camlı burun. Ama gövdesi çok daha derin ve uzundur; bomba bölmesi kanadın önünden arkasına uzanır. Prototipler farklı motorlarla denendi; seri üretim E sürümü BMW 801 yıldız motorlarıyla geldi.',
+            'At first glance the Do 217 looks like the Do 17: a shoulder wing, twin fins and a stepped, glazed nose that keeps the crew of four together. But its fuselage is much deeper and longer, and the bomb bay runs from ahead of the wing to behind it. The prototypes were tried with several different engines; the production E version arrived with BMW 801 radials.',
+          ),
+          t(
+            'Luftwaffe, ağır uçağın dik dalışla da bomba atmasını istedi. Kuyruğun ucuna şemsiye gibi açılan bir dalış freni takıldı; ama fren sorunluydu ve birliklerde çoğunlukla söküldü. E-2 sürümü elektrikli DL 131 sırt taretini ve burnun altında pilotun ateşlediği 15 mm topu getirdi.',
+            'The Luftwaffe wanted the heavy aircraft to dive-bomb as well. A dive brake that opened like an umbrella was fitted to the tail cone; it gave trouble and was mostly removed in service. The E-2 introduced the electric DL 131 dorsal turret and a 15 mm gun under the nose fired by the pilot.',
+          ),
+        ],
+      },
+      {
+        h: t('Gemiler, gece akınları ve güdümlü bombalar', 'Ships, night raids and guided bombs'),
+        p: [
+          t(
+            'İlk Do 217’ler 1941 baharında KG 40’la Kuzey Denizi’nde gemilere karşı uçtu. 1942–43’te KG 2’nin Do 217’leri İngiltere’ye yapılan gece akınlarının yükünü taşıdı ve ağır kayıp verdi.',
+            'The first Do 217s flew against shipping over the North Sea with KG 40 in spring 1941. In 1942–43 the Do 217s of KG 2 carried much of the burden of the night raids on Britain, at heavy cost.',
+          ),
+          t(
+            'Daha sonra KG 100’ün Do 217’leri radyoyla güdümlenen Hs 293 süzülen bombasını ve Fritz X zırh delici bombasını taşıdı. 9 Eylül 1943’te Do 217 K-2’lerin attığı Fritz X’ler İtalyan zırhlısı Roma’yı batırdı.',
+            'Later the Do 217s of KG 100 carried the radio-guided Hs 293 glide bomb and the Fritz X armour-piercing bomb. On 9 September 1943, Fritz X bombs dropped by Do 217 K-2s sank the Italian battleship Roma.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır bombardıman uçağıdır ve yalnız yatay bombardıman yapar; kuyruk dalış freni takılı değildir. Uzun bölmesine sekiz SC 250 ya da (ağır bomba askısıyla) iki SC 1000, kanatlarının altına iki SC 500 alır; toplam yükü 4 tondur. Yüksekte He 111’den ve B-25’ten hızlıdır. Burnun altındaki 15 mm top yalnız ileri ateş eder; arkayı sırttaki elektrikli taret ile karın basamağındaki 13 mm’likler, yanları kabin pencerelerindeki MG 15’ler korur.',
+        'In the game it is a heavy bomber that only bombs in level flight; the tail dive brake is not fitted. Its long bay takes eight SC 250s or (with the heavy bomb rack) two SC 1000s, and two SC 500s go under the wings; the total load is 4 tonnes. At altitude it is faster than the He 111 and the B-25. The 15 mm gun under the nose only fires forward; the rear is covered by the 13 mm guns in the electric dorsal turret and the ventral step, the sides by the MG 15s in the cabin windows.',
+      ),
+    ],
+  },
+  {
     id: 'a6m2',
     summary: t(
       'Çok hafif, çok çevik, çok uzun menzilli: savaşın başında Pasifik’in hâkimi.',

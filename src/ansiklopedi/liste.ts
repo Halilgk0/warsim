@@ -11,6 +11,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   i16: 'polikarpov-i-16-tip-24',
   blenheim: 'bristol-blenheim-mk-iv',
   ju88a4: 'junkers-ju-88-a-4',
+  do217e2: 'dornier-do-217-e-2',
   a6m2: 'mitsubishi-a6m2-zero',
   d3a1: 'aichi-d3a1-val',
   b5n2: 'nakajima-b5n2-kate',
