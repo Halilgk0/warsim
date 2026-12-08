@@ -470,6 +470,58 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'su9',
+    summary: t(
+      'Suhoy bürosunun ilk jet avcısı: 1946’da uçan, Me 262’ye benzeyen ama düz kanatlı bir deneme uçağı. Seriye girmedi.',
+      'The Sukhoi bureau’s first jet fighter: a test aircraft that flew in 1946, resembling the Me 262 but with a straight wing. It never entered production.',
+    ),
+    lead: t(
+      'Su-9, Pavel Suhoy’un bürosunun tasarladığı ilk jet avcısıdır. Kanatların altına asılı iki turbojet motoruyla Alman Me 262’yi andırır, ama düz kanatlıdır ve ondan ayrı bir tasarımdır. Burnunda bir 37 mm ve iki 23 mm top taşır. 13 Kasım 1946’da uçtu ve devlet denemelerini geçti, fakat MiG-9 ile Yak-15 seçildiği için seri üretime alınmadı. Yalnız deneme uçağı olarak kaldı.',
+      'The Su-9 is the first jet fighter designed by Pavel Sukhoi’s bureau. With two turbojets hung under its wings it recalls the German Me 262, but it has a straight wing and is a design of its own. It carries one 37 mm and two 23 mm cannons in its nose. It flew on 13 November 1946 and passed its state trials, but it was not put into production because the MiG-9 and the Yak-15 were chosen. It remained a test aircraft.',
+    ),
+    facts: [
+      { k: K.first, v: t('13 Kasım 1946', '13 November 1946') },
+      { k: K.service, v: t('Hizmete girmedi (deneme uçağı)', 'Never entered service (test aircraft)') },
+      { k: K.designer, v: t('Pavel Suhoy', 'Pavel Sukhoi') },
+      { k: K.built, v: t('Yalnız deneme uçağı olarak yapıldı', 'Built only as a test aircraft') },
+      { k: K.engine, v: t('2 × RD-10 (Jumo 004B’nin Sovyet kopyası), eksenel akışlı turbojet, her biri yaklaşık 8,8 kN', '2 × RD-10 (a Soviet copy of the Jumo 004B) axial-flow turbojets, about 8.8 kN each') },
+      { k: K.speed, v: t('885 km/sa (yüksekte), deniz seviyesinde 847 km/sa', '885 km/h (at altitude), 847 km/h at sea level') },
+      { k: K.guns, v: t('1 × 37 mm N-37, 2 × 23 mm NS-23; burun altında 2 × 250 kg ya da 1 × 500 kg bomba (o zaman 37 mm top sökülür)', '1 × 37 mm N-37, 2 × 23 mm NS-23; two 250 kg or one 500 kg bomb under the nose (the 37 mm cannon is then removed)') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,2 m / 10,55 m', '11.2 m / 10.55 m') },
+    ],
+    sections: [
+      {
+        h: t('Me 262’nin izinde, kendi yolunda', 'Following the Me 262, in its own way'),
+        p: [
+          t(
+            'Büro 1944’te Sovyet turbojetleriyle uçacak çift motorlu bir avcı üzerinde çalışmaya başladı. Ele geçirilen Me 262’ler tasarımı büyük olasılıkla etkiledi, ama Su-9 bir kopya değildi: gövdesi oval kesitli tek parçaydı, kanadı düzdü, pilot kabarcık bir kapağın altında oturuyordu. Sovyet motorları zamanında hazır olmayınca uçak, Jumo 004B’nin Sovyet kopyası RD-10’larla tamamlandı.',
+            'In 1944 the bureau began work on a twin-engined fighter that was to fly on Soviet turbojets. Captured Me 262s very probably influenced the design, but the Su-9 was not a copy: its fuselage was a one-piece oval shell, its wing was straight, and the pilot sat under a bubble canopy. When the Soviet engines were not ready in time, the aircraft was completed with RD-10s, the Soviet copy of the Jumo 004B.',
+          ),
+          t(
+            'Su-9 birçok yeniliği bir arada taşıyordu: pilot için He 162’ninkinden kopya edilen fırlatma koltuğu, hidrolik destekli kumandalar, hava freni olarak da açılan dış flaplar, kısa pistler için kalkış roketleri ve frenleme paraşütü.',
+            'The Su-9 brought several novelties together: an ejection seat copied from that of the He 162, hydraulically boosted controls, outer flaps that also opened as air brakes, take-off rockets for short runways and a braking parachute.',
+          ),
+        ],
+      },
+      {
+        h: t('Denemeler', 'Trials'),
+        p: [
+          t(
+            'Deneme pilotları uçağı kolay uçurulur buldu, ama yüksek hızda kumandalar ağırdı ve yön kararlılığı yetersizdi; dikey kuyruk büyütüldü. Su-9, Ağustos 1947’de Tuşino hava gösterisinde halka gösterildi ve devlet denemelerini 1948 baharında tamamladı. Tek motorla da uysal uçuyordu; yine de daha hızlı bulunan MiG-9 ve Yak-15 seçildi ve program kapatıldı.',
+            'The test pilots found the aircraft easy to fly, but the controls were heavy at high speed and directional stability was lacking; the fin was enlarged. The Su-9 was shown to the public at the Tushino air display in August 1947 and completed its state trials in the spring of 1948. It handled docilely on one engine too; even so, the MiG-9 and Yak-15, judged faster, were chosen and the programme was closed.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ilk Sovyet jetidir: enerji şeridinde La-7 ile MiG-15 arasında yer alır. Yüksekte hızlıdır (5.000–6.000 m dolaylarında 885 km/sa), ama RD-10 motorları gaz koluna geç tepki verir; avcılarla dönüşe girmemeli, hızını korumalıdır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür. Bomba yüklenince 37 mm top sökülür.',
+        'In the game it is the first Soviet jet: it sits in the energy line between the La-7 and the MiG-15. It is fast at altitude (885 km/h around 5,000–6,000 m), but its RD-10 engines respond slowly to the throttle; it should not turn with fighters and should keep its speed up. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits. When bombs are loaded, the 37 mm cannon is removed.',
+      ),
+    ],
+  },
+  {
     id: 'f80c',
     summary: t(
       'ABD’nin ilk hizmete giren jet avcısı; Kore’de avcı-bombardıman oldu.',

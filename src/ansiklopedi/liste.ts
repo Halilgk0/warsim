@@ -85,6 +85,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   f86f40: 'north-american-f-86f-40-sabre-kyokko',
   kikka: 'nakajima-kikka',
   yak9p: 'yakovlev-yak-9p',
+  su9: 'sukhoi-su-9-1946',
   ar234c3: 'arado-ar-234-c-3',
   tu14: 'tupolev-tu-14',
   b57b: 'martin-b-57b-canberra',

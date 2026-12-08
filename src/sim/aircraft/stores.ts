@@ -20,6 +20,9 @@ export const storeName = terms([
   ['Gövde altı tank', 'Belly tank'],
   ['Gövde altı ETC', 'Centreline ETC'],
   ['Burun altı ETC', 'Under-nose ETC'],
+  ['Burun altı (tek)', 'Under-nose (single)'],
+  ['Burun altı', 'Under-nose'],
+  ['(N-37 sökülür)', '(N-37 removed)'],
   ['Gövde altı', 'Centreline'],
   ['Kanat altı', 'Underwing'],
   ['Roket rayları', 'Rocket rails'],
@@ -113,7 +116,8 @@ export interface AircraftStores {
   /** Azami dış yük (kg, yakıt tankları dahil). */
   maxLoad: number;
   hardpoints: Hardpoint[];
-  presets: { id: string; name: string; place: Placement[] }[];
+  /** keepGuns: bu yükte kalan ana silahlar (spec.guns sırası; ör. bombayla sökülen burun topu). */
+  presets: { id: string; name: string; place: Placement[]; keepGuns?: number[] }[];
 }
 
 // ---------------------------------------------------------------- mühimmat katalogu
@@ -307,6 +311,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   me262: {
     maxLoad: 600, hardpoints: [hp('c', 'Burun altı ETC', 'center', 2, 1, 250, ['bomb'])],
     presets: [{ id: 'fb', name: 'Sturmvogel: 2 × SC 250', place: [P('c', 'sc250')] }],
+  },
+  // Su-9: burun altında sökülebilir askı, 2 × FAB-250 ya da 1 × FAB-500; bombayla N-37 sökülür
+  su9: {
+    maxLoad: 500, hardpoints: [hp('c', 'Burun altı', 'center', 2, 1, 250, ['bomb']), hp('c5', 'Burun altı (tek)', 'center', 1, 1, 500, ['bomb'])],
+    presets: [
+      { id: 'fb', name: '2 × FAB-250 (N-37 sökülür)', place: [P('c', 'fab250')], keepGuns: [1] },
+      { id: 'fb500', name: '1 × FAB-500 (N-37 sökülür)', place: [P('c5', 'fab500')], keepGuns: [1] },
+    ],
   },
   // Kikka: gövde altında yarı gömülü tek bomba (500 kg; 800 kg ağır bomba askısıyla)
   kikka: {
@@ -993,7 +1005,7 @@ export function buildLoadouts(spec: AircraftSpec, kits: { id: string; name: stri
   const t = STORE_TABLE[spec.id];
   const out: Loadout[] = [makeLoadout(spec, 'std', 'Standart', [])];
   for (const k of kits) out.push(makeLoadout(spec, k.id, k.name, [], k.replaceGuns, k.requires));
-  for (const p of t?.presets ?? []) out.push(makeLoadout(spec, p.id, p.name, p.place));
+  for (const p of t?.presets ?? []) out.push(makeLoadout(spec, p.id, p.name, p.place, p.keepGuns?.map((i) => spec.guns[i])));
   return out;
 }
 

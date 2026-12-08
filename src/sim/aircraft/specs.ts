@@ -1636,6 +1636,24 @@ const DEFS: AircraftDef[] = [
     buildTime: 150, cruiseAlt: 4000, vmaxKmh: 660, vmaxAlt: 5000,
   },
   {
+    // Su-9 ("K" uçağı, 1946; Gordon, Early Soviet Jet Fighters s. 115–120; Shavrov): Suhoy'un ilk jet avcısı, yalnız deneme uçağı
+    // (kaynaklar bir ya da iki örnek der), seriye girmedi. 5.000 m'ye 4,2 dk (ru.wikipedia; oyunda 4,6). İki RD-10 (Jumo 004B kopyası, 8,8 kN); açıklık 11,2 m, boy 10,546 m, kanat alanı 20,2 m²; boş 4.060 kg,
+    // normal kalkış 5.890 kg, yakıt 1.350 kg (oyunun boş ağırlığı kalkış eksi yakıt); 885 km/sa (Gordon: 8.000 m'de; ru.wikipedia:
+    // 5.000 m'de, yerde 847; oyunda yerde 866, 5–6 km'de 885), tavan 12.800 m,
+    // menzil 1.200 km. Burunda N-37 (40 mermi) ve iki NS-23 (100'er). Hidrolik destekli kanatçıklar, fırlatma koltuğu.
+    // Burun altına 2 × FAB-250 ya da 1 × FAB-500 asılabilir; o zaman N-37 sökülür.
+    id: 'su9', name: 'Sukhoi Su-9 (1946)', abbr: 'Su-9', origin: 'Sovyetler Birliği', year: 1946,
+    generation: 'J1', role: 'fighter', model: 'su9',
+    description: 'Suhoy’un ilk jet avcısı: 1946’da uçan çift motorlu prototip; yalnız deneme uçağı olarak yapıldı, seriye girmedi. Me 262’ye benzer ama düz kanatlıdır. Burnunda bir 37 mm ve iki 23 mm top; RD-10 motorları yavaş açılır.',
+    hp: 165, armor: 0.14, crew: 1, engine: jet('2 × RD-10', 8.8, { count: 2, spool: 10, tsfc: 0.14 }),
+    massEmpty: 4540, fuelKg: 1350, wingArea: 20.2, span: 11.2, clMax: 1.3, mcrit: 0.72, mdd: 0.805, cdWave: 0.08, machTuck: 0.45, vneKmh: 940, nMax: 7,
+    roll: [85, 470, 460], tactic: 'energy', tailDragger: false, rearView: 0.65,
+    guns: [gun('n37', 1, 40, 'nose'), gun('ns23', 2, 100, 'nose')],
+    loadouts: [STD],
+    dive: { diveAngle: 35, releaseAlt: 900 },
+    buildTime: 220, cruiseAlt: 7000, vmaxKmh: 885, vmaxAlt: 5000,
+  },
+  {
     id: 'yak3', name: 'Yakovlev Yak-3', abbr: 'Yak-3', origin: 'Sovyetler Birliği', year: 1944,
     generation: 'P2', role: 'fighter', model: 'yak3',
     description: 'Savaşın en hafif ve en çevik avcılarından: alçak ve orta irtifada Bf 109 G ile Fw 190’ı geride bırakır. Tek 20 mm top ve iki 12,7 mm; menzili kısa.',
@@ -2017,7 +2035,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  * belirgin sarsıntıyla uyarır, Hellcat ve Sıfır uysaldı. Bf 109'un kanat ucu çıtaları tutunmayı yumuşatır.
  */
 const SPIN_PRONE: Record<string, number> = {
-  mig15: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
+  mig15: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
@@ -2028,7 +2046,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, yak9p: 8.55, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, yak9p: 8.55, su9: 10.546, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -2047,7 +2065,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
-  meteor3: [13400, 0.83], me262: [11450, 1.08], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
+  meteor3: [13400, 0.83], me262: [11450, 1.08], su9: [12800, 0.91], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };
 
