@@ -201,6 +201,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         hedefini geri çağrılınca sürdürmez. Spitfire IX / P-51D 4'e 4: emirden sonra dövüş 300 → 0 sn, üsten
         uzaklaşma +29 → +0,1 km, emirden sonra kayıp 0 (`tools/sim/geri_cagir`). Normal dalaş değişmedi (`sim:bench` üç tohumla,
         eski kodla birebir aynı).
+      - Oyuncunun alarm kolu (2026-12-08, oyuncu bildirimi #71: "avcıları düşman üssüne yolluyor"; `commander.ts` `alertScramble`):
+        tehdit uzaklığı alarmı açık üssün kendisinden ölçülür (eskiden herhangi bir yapımızdan: cephedeki radar düşman üssünün
+        üstündeki uçağı tehdit sayıyordu); düşman hava üssünün 12 km içindeki temasa, üssümüze 25 km'den yakın değilse kalkılmaz;
+        bombardımana erken kalkış payı en çok 15 km. Kovalama sınırı kalkılan üsten (`FlightGroup.leashFrom`): yarıçap + 10 km,
+        çatışmadaysa +10 km. Botların alarmı aynı. `tools/sim/alarm_kolu`: düşman üssünün üstündeki kollara eski 2–3 kalkış (biri
+        düşman üssüne dek uçtu) → 0; üsse gelen Ju 87'ye kalkış sürüyor.
       - Jetin yer hedefine saldırısı (2026-11-25, oyuncu bildirimi: "jetler yapılara çok isabetsiz"; `tools/sim/jet_yer [koşu] [uçak]
         [attack|diveBomb] [bomba|roket|yok]`): taarruz mesafeleri (pop-up, dalış, bırakma, ateş penceresi, çekiliş) pervaneli
         hızına göreydi; jette `k = vMax/190` (en çok 1,7) ile büyür, pervanelide 1 (değişmez). Jet dalışa yatarak girer
@@ -556,6 +562,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
+  - Kare hızı sınırı ve pil tasarrufu (2026-12-09, oyuncu isteği #64; `settings.ts` `FPS_CAPS`, `frameGap`, `setBatterySaver`):
+    Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
+    30 kare/sn, bulut ve gölge kapalı; öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
+    biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte
     birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`); kabul edilince ayarlar
     Grafik sekmesinde, önerilen seçenek işaretli açılır, oyuncu istediğini seçer. İlk 30 sn, pencere açıkken, sekme gizliyken,

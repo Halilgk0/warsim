@@ -16,7 +16,7 @@ import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
-import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
+import { MAP_LAYERS, QUALITY, frameGap, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode } from './sim/tech';
 import { SPECS } from './sim/aircraft/specs';
@@ -223,7 +223,7 @@ export class Game {
         kare: Math.round(this.fpsNow),
         gpu: this.renderer.gpu.name || 'bilinmiyor',
         yazilim: this.renderer.gpu.software,
-        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}`,
+        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}/${settings.graphics.fps}${settings.graphics.saverPrev ? '/pil' : ''}`,
         kip: this.mode,
         hiz: this.timeScale,
         oynanan_dk: Math.round(w.playTime / 60),
@@ -1542,8 +1542,9 @@ export class Game {
   /** Kare döngüsü: bir sonraki kare önce istenir, karedeki hata oyunu dondurmaz. */
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop);
-    // 90–144 Hz ekranlarda saniyede ~60 kare: iş ve ısınma yarıya iner (telefon ısınıp yavaşlamaz); 60 Hz'de fark yok
-    if (now - this.lastDraw < 10) return;
+    // Kare hızı sınırı (Ayarlar → Grafik): 60'ta 90–144 Hz ekranlarda saniyede ~60 kare (telefon ısınıp yavaşlamaz),
+    // 30'da 60 Hz ekranda her ikinci kare
+    if (now - this.lastDraw < frameGap()) return;
     this.lastDraw = now;
     if (this.mapLoading || this.warming) {
       // Harita yükleniyor (withMap) ya da sahne hazırlanıyor (warmUp): dünya ve çizim bekler; dönüşte uzun bir adım atılmasın

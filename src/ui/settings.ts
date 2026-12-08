@@ -96,6 +96,38 @@ export const QUALITY: Record<GraphicsQuality, QualityPreset> = {
   high: { name: L('Yüksek', 'High'), treeNear: 1300, treeThin: 2500, treeFade: [5500, 8500], settle: 10000, puffs: 5000, clouds: 1, water: true, models: 1, ground: 1, shadows: true },
 };
 
+/** Kare hızı sınırı (2026-12-09, oyuncu isteği #64): telefonda pil ve ısınma. '60' eski davranış (yüksek Hz ekranda ~60). */
+export type FpsCap = '30' | '60' | 'max';
+export const FPS_CAPS: { id: FpsCap; name: string; sub: string }[] = [
+  { id: '30', name: '30', sub: L('pil dostu', 'saves battery') },
+  { id: '60', name: '60', sub: L('akıcı', 'smooth') },
+  { id: 'max', name: L('Sınırsız', 'Unlimited'), sub: L('ekran kadar', 'screen rate') },
+];
+/** İki çizim arasındaki en kısa süre (ms); rAF zamanlamasının oynaması için birkaç ms pay. */
+export function frameGap(): number {
+  const f = settings.graphics.fps;
+  return f === '30' ? 30 : f === '60' ? 10 : 0;
+}
+
+/** Pil tasarrufu (#64): tek dokunuşla bu değerler; kapatınca önceki ayarlar döner. */
+type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows'>;
+const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false };
+export function setBatterySaver(on: boolean): void {
+  const g = settings.graphics;
+  if (on === !!g.saverPrev) return;
+  if (on) {
+    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows };
+    Object.assign(g, SAVER);
+  } else {
+    Object.assign(g, g.saverPrev);
+    g.saverPrev = null;
+  }
+}
+/** Pil tasarrufu açıkken oyuncu ayarlarından birini değiştirirse tasarruf biter (önceki ayarlar geri gelmez). */
+export function dropBatterySaver(): void {
+  settings.graphics.saverPrev = null;
+}
+
 export const RESOLUTIONS: { id: Resolution; name: string }[] = [
   { id: 'auto', name: L('Otomatik', 'Auto') },
   { id: '1', name: L('Tam', 'Full') },
@@ -123,7 +155,12 @@ export interface Settings {
   /** İz mermisi kalınlık çarpanı. */
   tracerScale: number;
   /** Grafik kalitesi ve çözünürlük. */
-  graphics: { quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist };
+  graphics: {
+    quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist;
+    fps: FpsCap;
+    /** Pil tasarrufu açıksa öncesindeki ayarlar; kapalıysa null. */
+    saverPrev: SaverKeys | null;
+  };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
 }
@@ -155,7 +192,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; güçlü cihazda oyuncu Yüksek'e alır
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far' },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', saverPrev: null },
     game: { autoFast: true },
   };
 }
@@ -180,6 +217,8 @@ function load(): Settings {
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
         shadows: typeof s.graphics?.shadows === 'boolean' ? s.graphics.shadows : d.graphics.shadows,
         floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
+        fps: FPS_CAPS.some((f) => f.id === s.graphics?.fps) ? s.graphics!.fps : d.graphics.fps,
+        saverPrev: s.graphics?.saverPrev && s.graphics.saverPrev.quality in QUALITY ? s.graphics.saverPrev : null,
       },
       game: { autoFast: typeof s.game?.autoFast === 'boolean' ? s.game.autoFast : d.game.autoFast },
     };
