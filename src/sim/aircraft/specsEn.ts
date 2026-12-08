@@ -6,6 +6,7 @@ export const NAME_EN: Record<string, string> = {
   il2m3: 'Ilyushin Il-2M3 (two-seat)',
   a6m2: 'Mitsubishi A6M2 Zero (Model 21)',
   a6m5: 'Mitsubishi A6M5 Zero (Model 52)',
+  mig15ddr: 'Mikoyan-Gurevich MiG-15bis (East Germany)',
 };
 
 export const ORIGIN_EN: Record<string, string> = {
@@ -84,6 +85,7 @@ export const DESC_EN: Record<string, string> = {
   blenheim: 'A light bomber thought fast when the war began: only 450 kg of bombs and weak defence. Cheap and quick to build; very fragile against fighters.',
   p40e: 'A sturdy fighter, fast in a dive and well armed, but its Allison engine is weak up high. Six 12.7 mm guns; a fighter-bomber everywhere from North Africa to the Pacific.',
   pe2: 'A fast twin-engine dive bomber: it dives at 70° with air brakes and is as fast as a fighter. The Red Army\'s most produced bomber; weak defensive armament.',
+  mig15ddr: 'The first jet fighter of the East German air force (LSK): the MiG-15bis supplied by the Soviet Union. Light, with a tremendous climb; its 37 mm and two 23 mm cannons were built for bombers, and handling gets hard near the speed of sound. It wears the black-red-gold rhombus without an emblem used from 1956 to 1959.',
   su9: 'Sukhoi’s first jet fighter: a twin-engined prototype that flew in 1946; it was built only as a test aircraft and never entered production. It resembles the Me 262 but has a straight wing. It carries one 37 mm and two 23 mm cannons in the nose; its RD-10 engines are slow to spool up.',
   yak9p: 'The last and most powerful member of the Yak-9 family: with its VK-107A engine and all-metal wing it is very fast at low and medium altitude. It has three 20 mm cannons, one in the hub and two in the cowling.',
   yak3: 'One of the lightest and most agile fighters of the war: it outflies the Bf 109 G and Fw 190 at low and medium altitude. One 20 mm cannon and two 12.7 mm; short range.',

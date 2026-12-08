@@ -98,7 +98,7 @@ export function groundAngle(spec: AircraftSpec): number {
 
 export function gearHeight(spec: AircraftSpec): number {
   // MiG-15 alçak durur (kısa takım; gövde ekseni yerden ~1,55 m)
-  if (spec.id === 'mig15') return 1.55;
+  if (spec.id === 'mig15' || spec.id === 'mig15ddr') return 1.55;
   // Hurricane çizimden: ana teker pervane ekseninin 2,15 m altında; 11° kuyruk üstü duruşta 1,97 (ikisinin ortası)
   if (spec.id === 'bf109e') return 1.61;
   if (spec.id === 'bf109f') return 1.61;

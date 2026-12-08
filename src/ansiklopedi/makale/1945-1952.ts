@@ -973,6 +973,59 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'mig15ddr',
+    summary: t(
+      'Doğu Almanya’nın ilk jet avcısı: Sovyetler Birliği’nin verdiği MiG-15bis, siyah-kırmızı-altın baklavayla.',
+      'East Germany’s first jet fighter: the MiG-15bis supplied by the Soviet Union, wearing a black-red-gold rhombus.',
+    ),
+    lead: t(
+      'Doğu Almanya’nın Ulusal Halk Ordusu 1956’da kuruldu; hava kuvvetleri (Luftstreitkräfte, LSK) aynı yıl altı avcı alayı oluşturdu. Bu alaylar 1956 sonbaharından başlayarak Sovyetler Birliği’nin verdiği MiG-15bis’lerle ve çoğu iki kişilik eğitim uçağı MiG-15UTI olmak üzere aynı ailenin uçaklarıyla donatıldı. Uçak Sovyet MiG-15bis’inin aynısıydı; onu ayıran, ilk yıllarda taşıdığı armasız siyah-kırmızı-altın baklavaydı.',
+      'East Germany’s National People’s Army was founded in 1956, and its air force (Luftstreitkräfte, LSK) formed six fighter regiments the same year. From the autumn of 1956 these regiments were equipped with MiG-15bis supplied by the Soviet Union and with other members of the family, most of them MiG-15UTI two-seat trainers. The aircraft was identical to the Soviet MiG-15bis; what set it apart was the plain black-red-gold rhombus it carried in its first years.',
+    ),
+    facts: [
+      { k: K.first, v: t('30 Aralık 1947 (MiG-15 prototipi)', '30 December 1947 (MiG-15 prototype)') },
+      { k: K.service, v: t('Doğu Almanya’da 1956 sonbaharından', 'In East Germany from autumn 1956') },
+      { k: K.designer, v: t('Artem Mikoyan ve Mihail Gureviç', 'Artem Mikoyan and Mikhail Gurevich') },
+      { k: K.maker, v: t('Sovyet fabrikaları; Sovyetler Birliği’nden verildi', 'Soviet factories; supplied by the Soviet Union') },
+      { k: K.built, v: t('Doğu Almanya’ya 57 MiG-15bis ve 120 MiG-15UTI', '57 MiG-15bis and 120 MiG-15UTI for East Germany') },
+      { k: K.engine, v: t('Klimov VK-1, santrifüj akışlı turbojet, 26,5 kN', 'Klimov VK-1 centrifugal-flow turbojet, 26.5 kN') },
+      { k: K.speed, v: t('Yaklaşık 1.060 km/sa, alçakta', 'About 1,060 km/h, at low level') },
+      { k: K.guns, v: t('Burnun altında 1 × 37 mm N-37 ve 2 × 23 mm NR-23', '1 × 37 mm N-37 and 2 × 23 mm NR-23 under the nose') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10,08 m / 10,1 m', '10.08 m / 10.1 m') },
+    ],
+    sections: [
+      {
+        h: t('Hava kuvvetlerinin ilk jetleri', 'The air force’s first jets'),
+        p: [
+          t(
+            'Doğu Almanya’da jet eğitimi orduyla birlikte başlamadı. 1953’te, ordudan önceki silahlı polisin hava kolu için Cottbus’a MiG-15’ler getirildi; ama aynı yazın karışıklıklarında uçuş eğitimi durduruldu ve uçaklar geri götürüldü. Jetler, 1 Mart 1956’da Ulusal Halk Ordusu’nun kurulmasından sonra geri döndü.',
+            'Jet training in East Germany did not begin with the army. In 1953 MiG-15s were brought to Cottbus for the air arm of the armed police that came before the army, but flight training was halted in the unrest of that summer and the aircraft were taken away. The jets returned after the National People’s Army was founded on 1 March 1956.',
+          ),
+          t(
+            'Alaylar uçakları 1956 sonbaharından başlayarak aldı. Pilotların çoğu jetle ilk kez tanıştığı için filonun büyük kısmı iki kişilik MiG-15UTI’lerdi: kaynaklar Doğu Almanya’ya 57 MiG-15bis ve 120 MiG-15UTI verildiğini söyler. Avcı alaylarında yerlerini zamanla MiG-17 ve MiG-21 aldı; eğitim uçakları çok daha uzun süre uçtu.',
+            'The regiments received their aircraft from the autumn of 1956. Since most pilots were meeting jets for the first time, the bulk of the fleet was two-seat MiG-15UTIs: sources say East Germany received 57 MiG-15bis and 120 MiG-15UTI. In the fighter regiments they were gradually replaced by the MiG-17 and the MiG-21; the trainers flew for much longer.',
+          ),
+        ],
+      },
+      {
+        h: t('Armasız baklava', 'The plain rhombus'),
+        p: [
+          t(
+            'Hava kuvvetlerinin uçakları Eylül 1956’dan başlayarak ulusal renklerde, siyah, kırmızı ve altın dikey şeritlere bölünmüş bir baklava taşıdı; ortasında henüz devlet arması yoktu. Arma 1959’da bayrağa eklenince uçakların baklavasının ortasına da kondu; yeni işaret 1960’ta uygulamaya girdi. Bu yüzden armasız baklava, ilk yılların MiG-15’lerini ayırt etmeye yarar.',
+            'From September 1956 the air force’s aircraft carried a rhombus in the national colours, divided into vertical black, red and gold stripes; it did not yet have the state emblem in the middle. When the emblem was added to the flag in 1959 it was also placed in the centre of the aircraft rhombus, and the new marking came into use in 1960. The plain rhombus therefore marks out the MiG-15s of the early years.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Almanya ağacının ok kanatlı jet avcısıdır: enerji şeridinde He 162’nin ardından gelir. Motoru, silahları ve uçuşu Sovyet MiG-15bis’iyle aynıdır: hafiftir, çok çabuk tırmanır, transonikte kumandası zorlaşır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür; ek yakıt tankı ya da 2 × FAB-250 taşıyabilir. Çıplak metal gövdesinde 1956–59’un armasız baklavası vardır.',
+        'In the game it is the German tree’s swept-wing jet fighter: it follows the He 162 in the energy line. Its engine, guns and flight are those of the Soviet MiG-15bis: it is light, climbs very fast and becomes hard to control near the speed of sound. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits; it can carry drop tanks or 2 × FAB-250. Its bare-metal airframe carries the plain rhombus of 1956–59.',
+      ),
+    ],
+  },
+  {
     id: 'ar234c3',
     summary: t(
       'Blitz’in dört motorlu son sürümü: her kanadın altında yan yana iki BMW 003.',

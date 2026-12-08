@@ -191,6 +191,8 @@ export const LIVERIES: Record<string, Livery> = {
   la7: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),
   i16: { top: [AII_GREEN], under: AMT7, finish: 'matte', skin: 'wood' },
   mig15: metal(),
+  // Doğu Almanya'nın MiG-15bis'i (1956–): çıplak metal
+  mig15ddr: metal(),
   il28: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
   tu14: metal(),
@@ -249,10 +251,13 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7 };
+
+/** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

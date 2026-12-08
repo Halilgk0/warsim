@@ -555,6 +555,8 @@ interface AircraftDef {
   playable?: boolean;
   /** Aynı motorlu temel sürüm: kendi belgelenmiş tavanı olmayan türevde irtifa düşüşü üssü onun CEILINGS satırından. */
   lapseOf?: string;
+  /** Dış yük ailesi kökeninden başkaysa (Doğu Almanya'nın MiG-15'i Sovyet bombası ve tankı taşır). */
+  family?: Family;
 }
 
 const inline =(name: string, kw: number, critAlt: number, o: Partial<EngineSpec> = {}): EngineSpec => ({
@@ -729,6 +731,20 @@ const DEFS: AircraftDef[] = [
     roll: [140, 450, 420], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8,
     guns: [gun('n37', 1, 40, 'nose'), gun('nr23', 2, 80, 'nose')], loadouts: [STD, tank(480)],
     buildTime: 250, cruiseAlt: 10000, vmaxKmh: 1060, vmaxAlt: 1000,
+  },
+  {
+    // Doğu Almanya'nın MiG-15bis'i (LSK der NVA): 1 Mart 1956'da kurulan hava kuvvetlerinin altı avcı alayı 1956 sonbaharından
+    // MiG-15bis ve çoğunlukla iki kişilik MiG-15UTI ile donatıldı; Sovyetler Birliği'nden 57 MiG-15bis ve 120 MiG-15UTI (en ve de
+    // wikipedia). Uçak Sovyet MiG-15bis'iyle aynı (veriler oradan, irtifa düşüşü de: lapseOf); farkı arma: Eylül 1956'dan 1959'a
+    // armasız siyah-kırmızı-altın baklava (FOTW; liveries.ts MODEL_NATION). Almanya ağacında, Sovyet bombaları ve tankları (family).
+    id: 'mig15ddr', name: 'Mikoyan-Gurevich MiG-15bis (Doğu Almanya)', abbr: 'MiG-15 DDR', origin: 'Almanya', year: 1956,
+    generation: 'J1', role: 'fighter', model: 'mig15ddr', family: 'su',
+    description: 'Doğu Alman Hava Kuvvetlerinin (LSK) ilk jet avcısı: Sovyetler Birliği’nin verdiği MiG-15bis. Hafif ve tırmanışı çok güçlü; 37 mm ve iki 23 mm top bombardıman uçaklarına karşı tasarlandı, transonikte kumandası zorlaşır. 1956–59 arasının armasız siyah-kırmızı-altın baklavasıyla.',
+    hp: 170, armor: 0.12, crew: 1, engine: jet('Klimov VK-1', 26.5, { spool: 5, tsfc: 0.11 }),
+    massEmpty: 3900, fuelKg: 1170, wingArea: 20.6, span: 10.08, clMax: 1.15, oswald: 0.75, mcrit: 0.86, mdd: 0.87, cdWave: 0.06, machTuck: 0.4, vneKmh: 1050, nMax: 8,
+    roll: [140, 450, 420], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8,
+    guns: [gun('n37', 1, 40, 'nose'), gun('nr23', 2, 80, 'nose')], loadouts: [STD, tank(480)],
+    buildTime: 250, cruiseAlt: 10000, vmaxKmh: 1060, vmaxAlt: 1000, lapseOf: 'mig15',
   },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
@@ -2035,7 +2051,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  * belirgin sarsıntıyla uyarır, Hellcat ve Sıfır uysaldı. Bf 109'un kanat ucu çıtaları tutunmayı yumuşatır.
  */
 const SPIN_PRONE: Record<string, number> = {
-  mig15: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
+  mig15: 2.4, mig15ddr: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
@@ -2044,7 +2060,7 @@ const SPIN_PRONE: Record<string, number> = {
 const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
-  bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
+  bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, yak9p: 8.55, su9: 10.546, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
@@ -2082,7 +2098,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
-    family: familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1,
+    family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1,
     vMax: 0, vMaxAlt: dd.vmaxAlt, vMaxSL: 0, vStall: 0, vDive: 0, nSustain: 0, thrust: 0, climbRate: 0, ceiling: 0,
     cruiseSpeed: 0, cruiseThrottle: 0, cruiseFlow: 0, fuelMinutes: 0, turnTime: 0, turnSpeed: 0,
     perf: { alt: [], vmax: [], climb: [] },

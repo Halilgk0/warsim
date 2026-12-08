@@ -335,6 +335,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
     ],
   },
+  // Doğu Almanya'nın MiG-15bis'i: Sovyet uçağıyla aynı askılar
+  mig15ddr: {
+    maxLoad: 700, hardpoints: [W(480, ['bomb', 'tank'], 1, { at: 0.42 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
+      { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
+    ],
+  },
   bf110c: {
     maxLoad: 1200, hardpoints: [hp('c', 'Gövde altı ETC', 'center', 2, 1, 500, ['bomb']), W(300, ['bomb', 'tank'], 2, { at: 0.45 })],
     presets: [

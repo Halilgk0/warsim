@@ -45,6 +45,8 @@ const MK = {
   SOV_RED: lin(0xb02a26),
   HINO_RED: lin(0xb4262a),
   FR_BLUE: lin(0x24408c),
+  DDR_RED: lin(0xcc2a22),
+  DDR_GOLD: lin(0xe8bc12),
 };
 
 const PARS = /* glsl */ `
@@ -151,6 +153,16 @@ const PARS = /* glsl */ `
       } else {
         SK_FILL( d - 1.0, ${MK.RAF_RED} ) SK_FILL( d - 0.66, ${MK.WHITE} ) SK_FILL( d - 0.33, ${MK.FR_BLUE} )
       }
+    } else if ( nat == 7 && abs( kind - 1.0 ) > 0.5 ) {
+      // Doğu Almanya (LSK, 1956–59): armasız siyah-kırmızı-altın baklava; ince siyah kenar, beyaz çizgi, şeritler arasında beyaz
+      // boşluk. Gövdede yok (kanat ve kuyruk); q.x bakanın sağına (siyah hep solda, çağıran ayarlar)
+      float ax = abs( q.x ) + abs( q.y );
+      float inner = ( ax - 0.82 ) * 0.7071;
+      SK_FILL( ( ax - 1.0 ) * 0.7071, ${MK.BLACK} )
+      SK_FILL( ( ax - 0.93 ) * 0.7071, ${MK.WHITE} )
+      SK_FILL( max( inner, q.x + 0.41 ), ${MK.BLACK} )
+      SK_FILL( max( inner, abs( q.x ) - 0.33 ), ${MK.DDR_RED} )
+      SK_FILL( max( inner, 0.41 - q.x ), ${MK.DDR_GOLD} )
     }
     return c;
   }
@@ -331,6 +343,12 @@ const COLOR = /* glsl */ `
       // Armanın "yukarısı" hep yukarı baksın (kuyruğun iki yüzünde de yıldız dik)
       if ( b.y < -0.3 ) b = -b;
       vec2 mq = vec2( dot( dd, t ), dot( dd, b ) ) / mp.w;
+      // Doğu Alman baklavası yönlü (siyah bakanın solunda): kanatta burun yukarıda üstten, kuyrukta yandan bakış
+      if ( int( skNat.x + 0.5 ) == 7 ) {
+        vec3 up = wingMark ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0, 1.0, 0.0 );
+        vec3 rt = normalize( cross( up, mn.xyz ) );
+        mq = vec2( dot( dd, rt ), dot( dd, normalize( cross( mn.xyz, rt ) ) ) ) / mp.w;
+      }
       float aa = max( fwidth( mq.x ), 0.002 ) * 1.2;
       vec4 ins = skInsignia( mq, mn.w, aa );
       c = mix( c, ins.rgb, ins.a );

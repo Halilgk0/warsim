@@ -259,6 +259,8 @@ export const TECH: TechNode[] = [
     ac('yak9p', 'hafif', 5, 230, ['m_v12']),
     // Su-9 (1946 prototipi): Sovyet enerji şeridinde La-7 ile MiG-15 arasında, ilk Sovyet jeti (Me 262 ile aynı basamak)
     ac('su9', 'enerji', 5, 270, ['j_axial']),
+    // Doğu Almanya'nın MiG-15bis'i (1956): Almanya'nın enerji şeridinde He 162'nin ardından, MiG-15 ve F-86F ile aynı basamak
+    ac('mig15ddr', 'enerji', 6, 320, ['j_swept', 'j_nene']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     // Hs 129 B-2 (1942): Almanya'nın taarruz şeridinin başı; zırhlı küvetle (Il-2 gibi), Il-2M3 ile aynı basamak
     ac('hs129b2', 'taarruz', 3, 170, ['a_tub', 'm_radial1']),

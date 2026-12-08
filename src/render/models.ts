@@ -10,7 +10,7 @@ import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import type { Hardpoint, StoreDef } from '../sim/aircraft/stores';
 import { gearHeight } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
-import { FALLBACK_LIVERY, LIVERIES, nationOf, type MarkSpot } from './liveries';
+import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
 
@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.5, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1084,6 +1084,7 @@ export function skinStamp(): number {
 
 /** Türün Blender modeli hazır mı (ya da hiç yok mu); değilse yüklemeyi başlatır. Hazır değilken kodla boyanmış model çizilir. */
 export function requestSkin(kind: string): boolean {
+  kind = skinOf(kind);
   if (kind === 'mig15' ? glbMig !== null : !SKIN_KINDS.has(kind) || glbSkin.has(kind)) return true;
   if (!skinLoads.has(kind)) skinLoads.set(kind, loadSkin(kind).catch((e) => console.warn('uçak modeli', kind, e)));
   return false;
@@ -1091,7 +1092,12 @@ export function requestSkin(kind: string): boolean {
 
 /** Türün Blender modeli yüklenene dek bekle (hangar vitrini, görsel araçları). */
 export async function ensureSkin(kind: string): Promise<void> {
-  if (!requestSkin(kind)) await skinLoads.get(kind);
+  if (!requestSkin(kind)) await skinLoads.get(skinOf(kind));
+}
+
+/** Blender modelini başka türle paylaşan model (Doğu Almanya'nın MiG-15'i: aynı glb, arması gölgelendiricide). */
+function skinOf(kind: string): string {
+  return kind === 'mig15ddr' ? 'mig15' : kind;
 }
 
 /** Bütün Blender modelleri (ansiklopedi ve üretim görselleri). */
@@ -1167,8 +1173,9 @@ async function loadSkin(kind: string): Promise<void> {
     glbSkin.set(kind, { geos, albedo, normal, aos });
   }
   // Bu türün önbellekteki modelleri yeniden kurulsun
-  for (const k of [...geoCache.keys()]) if (k.startsWith(`${kind}|`)) geoCache.delete(k);
-  for (const k of [...parkedCache.keys()]) if (k.startsWith(`${kind}|`)) parkedCache.delete(k);
+  const own = (k: string) => skinOf(k.split('|')[0]) === kind;
+  for (const k of [...geoCache.keys()]) if (own(k)) geoCache.delete(k);
+  for (const k of [...parkedCache.keys()]) if (own(k)) parkedCache.delete(k);
   skinVersion++;
 }
 
@@ -1215,7 +1222,7 @@ function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): TH
     m.customProgramCacheKey = () => `${key0()}-bakedc`;
     return m;
   }
-  if (kind !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
+  if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
   m.aoMap = glbMigTex.ao;
   m.aoMapIntensity = 1;
@@ -2707,7 +2714,9 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
-    case 'mig15': {
+    case 'mig15':
+    // Doğu Almanya'nın MiG-15bis'i (mig15ddr): aynı model, arması gölgelendiricide (liveries.ts MODEL_NATION)
+    case 'mig15ddr': {
       // Hareketli yüzeyler (eklem, menteşe ekseninde döner): kanadın firar kenarında içte flap, dışta kanatçık (%25
       // veter); yatay kuyrukta irtifa dümeni, dikey kuyrukta istikamet dümeni (%30). Hava frenleri ve katlanır iniş
       // takımı cached()'te (gövde yüzeyine göre). Işıklar: kanat uçlarında seyir lambaları (sol kırmızı, sağ yeşil),
@@ -8511,7 +8520,7 @@ function markSpots(probe: Probe, bb: THREE.Box3, fins: FinRec[], markZ?: number,
 
 /** Katlanır iniş takımı: ana bacaklar kanat altında, kuyruk ya da burun tekerleği. */
 /** İniş takımı katlanarak açılıp kapanan (eklemli) modeller; diğerlerinde takım görünür ya da gizli. */
-const FOLDING_GEAR = new Set(['mig15']);
+const FOLDING_GEAR = new Set(['mig15', 'mig15ddr']);
 
 /**
  * Hava frenleri (MiG-15): arka gövdenin iki yanında, gövde yüzeyine oturan dikdörtgen kapaklar; ön kenarından
@@ -8780,7 +8789,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     door: { pts: [[1.0, -0.82], [0.62, -0.82], [0.72, -1.5], [1.28, -1.5]] },
     stays: [{ k: 0.5, to: [0.66, -0.75, 0.3] }],
   });
-  if (kind === 'mig15') return migGear(gearHeight(spec));
+  if (kind === 'mig15' || kind === 'mig15ddr') return migGear(gearHeight(spec));
   if (kind === 'sabre' || kind === 'sabre40') return sabreGear(gearHeight(spec));
   if (kind === 'f84') return thunderjetGear(gearHeight(spec));
   if (kind === 'p80') return shootingStarGear(gearHeight(spec));
@@ -9066,12 +9075,12 @@ function cached(kind: string, detail: number): CachedModel {
   const extra = detail ? smallParts(probe, bb, spec, def, canopies, finRecs) : { dark: [], pilot: [], navRed: [], navGreen: [] };
   const info: SkinInfo = {
     livery: LIVERIES[kind] ?? FALLBACK_LIVERY, noseZ: bb.max.z, span: bb.max.x * 2, soot: ex.soot,
-    marks: markSpots(probe, bb, finRecs, def.markZ, def.markY, def.markR), nation: nationOf(spec?.origin),
+    marks: markSpots(probe, bb, finRecs, def.markZ, def.markY, def.markR), nation: MODEL_NATION[kind] ?? nationOf(spec?.origin),
   };
   // Katlanır takımın bacakları ve hava frenleri eklem olur
   const gearAll = landingGear(probe, bb, spec, kind);
   const gear = gearAll.filter((g) => !jointOf(g));
-  const extraJoints = [...gearAll.filter((g) => jointOf(g)), ...(kind === 'mig15' ? airbrakes() : [])];
+  const extraJoints = [...gearAll.filter((g) => jointOf(g)), ...(skinOf(kind) === 'mig15' ? airbrakes() : [])];
   const opt = (g?: Geo[]) => (g && g.length ? merge(g) : null);
   all.computeBoundingSphere();
   const dark = LOOK.dark[detail];

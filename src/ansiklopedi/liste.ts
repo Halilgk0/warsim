@@ -78,6 +78,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ad4: 'douglas-ad-4-skyraider',
   vampire: 'de-havilland-vampire',
   mig15: 'mikoyan-gurevich-mig-15',
+  mig15ddr: 'mikoyan-gurevich-mig-15bis-dogu-almanya',
   il28: 'ilyushin-il-28',
   f84g: 'republic-f-84g-thunderjet',
   canberra: 'english-electric-canberra',
