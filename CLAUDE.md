@@ -761,6 +761,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   bilinir (`edition.ts`: `import.meta.env` yoksa ortam değişkeni `VITE_EDITION`; `vite.config.ts` erken kipte koyar): derlemede
   ansiklopedi sayfaları ve site haritası erken ağaçla üretilir. Erken dalı ana dalla `git merge origin/main` ile güncellenir
   (2026-12-06; çakışma yalnız `edition.ts` listesi ve `mainMenu.ts`).
+  - **Ülke seçimi** (2026-12-08, kullanıcı isteği; `sim/nations.ts`, `ui/nationPick.ts`): "Oyuna başla" önce ülke kartlarını açar
+    (İngiltere, ABD, Almanya, SSCB, Japonya; kartta ad, ağaçtaki uçak sayısı, başlangıç filosu, arkada kartla aynı renkte elle çizilmiş
+    SVG simge yapı ve başlangıç avcısının silueti: `uretim/kart-<uçak>.webp` maske). Seçilen ülke `Team.nation` (kayda yazılır; son seçim
+    `warsim.ulke`, öğreticinin konu listesinden başlayan harekât onu alır). Oyuncu ülkesinin 4 avcısı + 2 saldırı uçağıyla başlar
+    (`NATIONS`: İngiltere'de pike uçağı yok, Blenheim), `applyNation` başka ülkelerin başlangıç uçaklarını kapatır. Araştırma panosu
+    (`research.ts` `shown`, boş şerit çizilmez, eksen ülkenin ilk yılından) ve fabrikanın üretim listesi (`production.ts`, yıl sırası)
+    yalnız o ülkenin uçakları; mühendislik, hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: botlar (karışık ağaç), pazar,
+    hangar vitrini, ana menü arka planı, senaryolar ve eski kayıtlar. Deneme scratchpad `ulke/dene.cjs` (kartlar, harekât, pano, üretim),
+    `ulke/ulke_kayit.ts` (kurulum ve kayıt), `ulke/ulke_agac.ts` (ülke ağaçlarını yazdırır).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

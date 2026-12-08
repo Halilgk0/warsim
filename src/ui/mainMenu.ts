@@ -31,6 +31,9 @@ import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg } from './badges';
 import { SUPPORT_ICON, SUPPORT_ON } from './support';
+import { nationPickHtml } from './nationPick';
+import { NATIONS, nationOf, type NationId } from '../sim/nations';
+import { originName } from '../sim/aircraft/specs';
 
 type Tab = 'new' | 'saves' | 'scores';
 
@@ -43,6 +46,19 @@ const TUT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-
 
 /** Seçilen harita büyüklüğü bu tarayıcıda hatırlanır. */
 const SIZE_KEY = 'warsim.mapSize';
+
+/** Son seçilen ülke (erken erişim): ülke penceresi onunla açılır, öğreticinin başlattığı harekât da onu alır. */
+const NATION_KEY = 'warsim.ulke';
+
+function savedNation(): NationId {
+  try {
+    const v = localStorage.getItem(NATION_KEY);
+    if (nationOf(v)) return v as NationId;
+  } catch {
+    /* yok say */
+  }
+  return NATIONS[0].id;
+}
 
 /** Oyuncunun seçtiği harita büyüklüğü (main.ts açılışta da bu büyüklükte yükler: ilk harekât beklemeden başlar). */
 export function savedSize(): number {
@@ -118,6 +134,12 @@ export class MainMenu {
   private sbOpen = false;
   /** Harekât başında anında bitecek işler (oyunda duraklatma menüsünden de değişir). */
   private sbFast: Sandbox = { build: false, research: false, produce: false };
+  /**
+   * Ülke seçimi (yalnız erken erişim, 2026-12-08 kullanıcı isteği): "Oyuna başla" önce ülke kartlarını açar; seçilen ülkenin
+   * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
+   */
+  private natOpen = false;
+  private nation: NationId = savedNation();
   private slicing = false;
   readonly saves: SavesPanel;
   readonly board: LeaderboardPanel;
@@ -155,10 +177,9 @@ export class MainMenu {
     });
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
-      if (e.key === 'Escape' && this.sbOpen) {
+      if (e.key === 'Escape' && (this.sbOpen || this.natOpen)) {
         e.stopPropagation();
-        this.sbOpen = false;
-        this.render();
+        this.back();
       }
     });
   }
@@ -230,7 +251,47 @@ export class MainMenu {
       this.game.showEarlyAccess(mapById(this.mapId).name);
       return;
     }
+    // Erken erişim: önce ülke kartları; ülke seçilince öğretici sorusu ya da oyun
+    if (EARLY) {
+      this.natOpen = true;
+      this.render();
+      return;
+    }
+    this.proceed();
+  }
+
+  /** Ülke seçildi (ya da ana oyunda doğrudan): öğretici sorulur, sorulmayacaksa oyun hemen başlar. */
+  private proceed(): void {
     if (!this.game.tutorial.ask()) this.launch();
+  }
+
+  /** Geri tuşu ve Esc: ana menünün üstündeki pencere (ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
+  back(): boolean {
+    if (!this.natOpen && !this.sbOpen) return false;
+    if (this.natOpen) this.natOpen = false;
+    else this.sbOpen = false;
+    this.render();
+    return true;
+  }
+
+  /** Ülke kartlarında seçim: pencere yeniden çizilmeden işaret ve düğme değişir (kartın geçişi kesilmesin). */
+  private pickNation(id: NationId): void {
+    const n = nationOf(id);
+    if (!n) return;
+    this.nation = id;
+    try {
+      localStorage.setItem(NATION_KEY, id);
+    } catch {
+      /* yalnız bu oturum */
+    }
+    for (const c of this.el.querySelectorAll<HTMLElement>('.np-c')) {
+      const on = c.dataset.v === id;
+      c.classList.toggle('sel', on);
+      c.setAttribute('aria-pressed', String(on));
+    }
+    const go = this.el.querySelector<HTMLElement>('[data-mm="natgo"]');
+    const name = originName(n.origin);
+    if (go) go.textContent = L(`${name} ile başla`, `Start as ${name}`);
   }
 
   /** Erken erişim sunucusu ve hesapta 3. seviye yok (misafir de): menü yalnız kapıyı gösterir. */
@@ -325,7 +386,7 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, EARLY ? this.nation : undefined);
     this.layout = null;
     started?.();
     return true;
@@ -527,6 +588,20 @@ export class MainMenu {
           this.render();
         }
         this.start();
+        return;
+      case 'nat':
+        this.pickNation(b.dataset.v as NationId);
+        return;
+      case 'natclose':
+        // Arka plan da natclose taşır: yalnız doğrudan ona (ya da kapat düğmelerine) dokunulunca
+        if (b.classList.contains('np-pop') && t !== b) return;
+        this.natOpen = false;
+        this.render();
+        return;
+      case 'natgo':
+        this.natOpen = false;
+        this.render();
+        this.proceed();
         return;
       case 'tutorial':
         if (!this.game.tutorial.busy && !this.gated()) this.game.tutorial.openTopics();
@@ -740,7 +815,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}`;
+      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${EARLY && this.natOpen && !this.gated() ? nationPickHtml(this.nation) : ''}`;
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);
   }

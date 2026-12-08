@@ -9,6 +9,7 @@ import { SPECS } from './aircraft/specs';
 import { STRUCTURE_DEFS, type StructureKind } from './structures/structure';
 import { MAP_ID, MAP_SIZE, TEAM_SITES, type SiteDef } from './mapData';
 import { newAirframe, type Airbase } from './structures/airbase';
+import { applyNation, nationOf, type NationId } from './nations';
 import { clamp } from '../core/math';
 import { L, count } from '../i18n';
 
@@ -119,6 +120,8 @@ export interface CampaignOptions {
   sites?: SiteDef[];
   /** Basic sandbox mode (erken erişim): oyuncunun başlangıç parası; süre anahtarları oyunda (duraklatma menüsü). */
   sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean };
+  /** Oyuncunun ülkesi (erken erişim, nations.ts): başlangıç uçakları, araştırma panosu ve üretim listesi ona göre. */
+  nation?: NationId;
 }
 
 /** Başlangıç madeni: aday yerler arasından ortalama verime en yakın olanı (her taraf eşit şansla başlasın). */
@@ -179,9 +182,16 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
     startingMine(w, base);
     // 4 ev (16 kişi): 6 uçağın bakımcısı (6) ve uçuş mürettebatı (4 avcı + 2 iki kişilik pike: 8), 2 kişi boşta
     foundTown(w, i, base, 4);
-    const fighter = i === 0 ? 'hurricane1' : i % 2 ? 'bf109e' : 'hurricane1';
+    // Ülke seçen oyuncu kendi ülkesinin avcısı ve saldırı uçağıyla başlar (İngiltere'de pike uçağı yok: Blenheim, 3 kişilik)
+    const nation = i === 0 ? nationOf(o.nation) : undefined;
+    if (nation) {
+      t.nation = nation.id;
+      applyNation(t.research, nation);
+    }
+    const fighter = nation?.fighter ?? (i === 0 ? 'hurricane1' : i % 2 ? 'bf109e' : 'hurricane1');
+    const strike = nation?.strike ?? 'ju87b';
     for (let k = 0; k < 4; k++) base.addAirframe(newAirframe(fighter, i));
-    for (let k = 0; k < 2; k++) base.addAirframe(newAirframe('ju87b', i));
+    for (let k = 0; k < 2; k++) base.addAirframe(newAirframe(strike, i));
     base.alert.specId = fighter;
     if (ai) {
       w.commanders.push(new Commander(i, { research: true, upgrades: true, production: true, cap: true, raids: true, firstRaid: 600 + i * 120 }));
@@ -190,8 +200,13 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
   if (o.demo) return;
   const foes = w.teams.slice(1).map((t) => t.name).join(', ');
   w.log(L(`Harekât başladı: ${n} düşman ülke (${foes}) — herkes herkese karşı.`, `Campaign started: ${count(n, 'enemy nation')} (${foes}) — free for all.`), null, 'info');
-  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, 1 maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi: 6'sı uçakların bakımcısı), 4 avcı ve 2 pike bombardıman. Hazine ${fmtMoney(START_MONEY)}.`,
-    `Start: main airbase, aircraft factory, 1 mine, a town hall with 4 houses on its street (16 people, 6 of them the aircraft's ground crew), 4 fighters and 2 dive bombers. Treasury ${fmtMoney(START_MONEY)}.`), 0, 'info');
+  const me = nationOf(o.nation);
+  const money = fmtMoney(w.teams[0].money);
+  const fleet = me
+    ? L(`4 ${SPECS[me.fighter].abbr} ve 2 ${SPECS[me.strike].abbr}`, `4 ${SPECS[me.fighter].abbr} and 2 ${SPECS[me.strike].abbr}`)
+    : L('4 avcı ve 2 pike bombardıman', '4 fighters and 2 dive bombers');
+  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, 1 maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi: 6'sı uçakların bakımcısı), ${fleet}. Hazine ${money}.`,
+    `Start: main airbase, aircraft factory, 1 mine, a town hall with 4 houses on its street (16 people, 6 of them the aircraft's ground crew), ${fleet}. Treasury ${money}.`), 0, 'info');
   w.log(L('Ana üssü seçip görev planla; İnşa, Araştırma ve Hazine üst çubukta (klavyede B, T, M). Duraklatma menüsü: ☰ Menü ya da Esc.',
     'Select the main base to plan a mission; Build, Research and Treasury are in the top bar (B, T, M on the keyboard). Pause menu: ☰ Menu or Esc.'), 0, 'info');
 }

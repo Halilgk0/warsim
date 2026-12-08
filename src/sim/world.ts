@@ -23,6 +23,7 @@ import {
 import { BASE_UPGRADES, bestRunwayHeading, newAirframe, pillarsBlockBase, runwayScore, type Airbase, type Airframe, type BaseUpgrade, type TakeoffRequest } from './structures/airbase';
 import { FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, FIRE_UPGRADE_TIME, fireCrewFor, stationReaches } from './structures/fireStation';
 import { Research, TECH_BY_ID } from './tech';
+import type { NationId } from './nations';
 import { TeamIntel } from './intel';
 import { Commander, alertScramble } from './commander';
 import type { MaintGift } from './campaign';
@@ -104,6 +105,11 @@ export interface Team {
   flow: Partial<Record<MoneyCat, number>>;
   /** Basic sandbox mode (erken erişim, 2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
   sandbox?: Sandbox;
+  /**
+   * Seçilen ülke (erken erişim, 2026-12-08; nations.ts): araştırma panosu ve üretim listesi yalnız onun uçaklarını gösterir.
+   * Yalnız oyuncu tarafında; botlar ve eski kayıtlar ülkesiz (bütün ağaç).
+   */
+  nation?: NationId;
 }
 
 /** Basic sandbox mode anahtarları: inşaat (yapı ve yükseltme), araştırma, üretim (uçak ve top) anında biter. */

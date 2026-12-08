@@ -17,6 +17,7 @@ import type { LedgerEntry, MarketOffer, MoneyCat } from './economy';
 import { foundTown, maintHousing } from './campaign';
 import type { MissionReport } from './missionResult';
 import { SLOT_ORDER, type Slot } from './tech';
+import type { NationId } from './nations';
 import { loadMap } from './terrain';
 import { loadHistory, loadStanding, saveHistory, saveStanding, type HistorySave, type StandingSave } from './standing';
 import { MAP_BASE } from './mapData';
@@ -57,6 +58,8 @@ interface TeamSave {
   flow?: Partial<Record<MoneyCat, number>>;
   /** Basic sandbox mode (erken erişim). */
   sandbox?: Sandbox;
+  /** Seçilen ülke (erken erişim, 2026-12-08; ülkesiz kayıtta yok). */
+  nation?: NationId;
 }
 
 interface StructureSave {
@@ -165,6 +168,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     people: t.personnel.people, capacity: t.personnel.capacity, recruit: t.personnel.recruit,
     money: t.money, ledger: t.ledger.map((e) => ({ ...e })), earned: t.earned, spent: t.spent, kills: t.kills, peakFleet: t.peakFleet,
     eliminated: t.eliminated, lastStand: t.lastStand, flow: { ...t.flow }, sandbox: t.sandbox ? { ...t.sandbox } : undefined,
+    nation: t.nation,
   }));
   const returned: Record<number, number> = {};
   const structures: StructureSave[] = w.structures.map((s) => {
@@ -286,6 +290,7 @@ export function deserializeWorld(d: SaveData): World {
     t.lastStand = ts.lastStand ?? null;
     t.flow = ts.flow ? { ...ts.flow } : {};
     if (ts.sandbox) t.sandbox = { ...ts.sandbox };
+    if (ts.nation) t.nation = ts.nation;
   }
   let maxAirframe = 0;
   for (const o of d.structures) {

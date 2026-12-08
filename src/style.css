@@ -1934,6 +1934,84 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
 .mm-sbfoot button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(18px * var(--ui)); }
 .kb .mm-sbpop { align-items: flex-start; overflow-y: auto; padding-bottom: 100vh; }
 .kb .mm-sbcard { max-height: none; }
+/* Ülke seçimi (erken erişim, 2026-12-08; nationPick.ts): beş kart yan yana. Kartın rengi --nc; arkadaki çizim ve uçak silueti aynı
+   tonun açığı, soluk. Üstüne gelince kart kalkar, çizim belirginleşir, uçak ileri süzülür. Seçili kartta açık zemin ve altta uçak izi. */
+.np-pop { position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: calc(10px * var(--ui)); background: rgba(12, 14, 15, 0.6); }
+.np-card {
+  display: flex; flex-direction: column; width: min(calc(960px * var(--ui)), 100%); height: min(calc(450px * var(--ui)), calc(var(--vh100) - 20px));
+  padding: calc(14px * var(--ui)) calc(16px * var(--ui)) calc(12px * var(--ui)); background: rgba(30, 34, 36, 0.97); border-radius: var(--wing);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.4); position: relative;
+}
+.np-card::before {
+  content: ''; position: absolute; top: 0; left: calc(26px * var(--ui)); right: calc(26px * var(--ui)); height: calc(3px * var(--ui));
+  background: repeating-linear-gradient(-45deg, rgba(224, 180, 106, 0.55) 0 calc(6px * var(--ui)), rgba(20, 22, 23, 0.55) calc(6px * var(--ui)) calc(12px * var(--ui)));
+}
+.np-head { display: flex; align-items: center; gap: calc(14px * var(--ui)); margin-bottom: calc(10px * var(--ui)); }
+.np-head h3 { margin: 0; font-size: calc(17px * var(--ui)); white-space: nowrap; }
+.np-head p { margin: 0; flex: 1; }
+.np-head .icon { margin-left: auto; flex: none; }
+.np-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(10px * var(--ui)); }
+.np-c {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0; text-align: left;
+  color: #f2f4f3; border-radius: var(--wing-s); cursor: pointer; isolation: isolate;
+  background: linear-gradient(172deg, color-mix(in srgb, var(--nc) 78%, #fff 14%) 0%, var(--nc) 46%, color-mix(in srgb, var(--nc) 62%, #000) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nc) 55%, #fff 30%), 0 calc(4px * var(--ui)) calc(12px * var(--ui)) rgba(0, 0, 0, 0.3);
+  transition: transform 0.22s cubic-bezier(.2, .7, .3, 1), box-shadow 0.22s, filter 0.22s;
+}
+.np-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; color: color-mix(in srgb, var(--nc) 45%, #fff 55%); transform-origin: 50% 100%; transition: transform 0.4s cubic-bezier(.2, .7, .3, 1), opacity 0.3s; opacity: 0.85; }
+.np-art .f { fill: currentColor; opacity: 0.16; }
+.np-art .s { fill: currentColor; opacity: 0.34; }
+.np-art .m { fill: currentColor; opacity: 0.26; }
+.np-art .n { fill: currentColor; opacity: 0.38; }
+.np-art .r { fill: currentColor; opacity: 0.2; }
+.np-art .w { fill: color-mix(in srgb, var(--nc) 55%, #000); opacity: 0.55; }
+.np-art .h { fill: color-mix(in srgb, var(--nc) 70%, #000); opacity: 0.6; }
+.np-pl {
+  position: absolute; z-index: -1; left: 8%; top: 9%; width: 62%; aspect-ratio: 320 / 140; transform: rotate(-4deg);
+  background: color-mix(in srgb, var(--nc) 40%, #fff 60%); opacity: 0.3; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  transition: transform 0.5s cubic-bezier(.2, .7, .3, 1), opacity 0.3s;
+}
+.np-tx {
+  display: flex; flex-direction: column; gap: calc(2px * var(--ui)); padding: calc(26px * var(--ui)) calc(11px * var(--ui)) calc(11px * var(--ui));
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--nc) 45%, rgba(0, 0, 0, 0.75)) 46%);
+}
+.np-tx b { font-size: calc(15px * var(--ui)); line-height: 1.15; }
+.np-tx small { font-size: calc(11.5px * var(--ui)); color: color-mix(in srgb, var(--nc) 25%, #fff 75%); }
+.np-st { display: block; margin-top: calc(5px * var(--ui)); font-size: calc(11px * var(--ui)); line-height: 1.3; color: #e6ebe8; }
+.np-st i { display: block; font-style: normal; font-size: calc(10px * var(--ui)); color: color-mix(in srgb, var(--nc) 30%, #fff 70%); opacity: 0.85; }
+.np-c::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(3px * var(--ui)); background: var(--trail); opacity: 0; transition: opacity 0.2s;
+}
+.np-c.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--nc) 25%, #fff 75%), 0 calc(6px * var(--ui)) calc(18px * var(--ui)) rgba(0, 0, 0, 0.4); filter: brightness(1.12); }
+.np-c.sel::after { opacity: 1; }
+.np-c.sel .np-art { opacity: 1; }
+.np-c.sel .np-pl { opacity: 0.42; }
+@media (hover: hover) {
+  .np-c:hover { transform: translateY(calc(-5px * var(--ui))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nc) 30%, #fff 70%), 0 calc(10px * var(--ui)) calc(24px * var(--ui)) rgba(0, 0, 0, 0.45), 0 0 calc(18px * var(--ui)) color-mix(in srgb, var(--nc) 60%, transparent); filter: brightness(1.1); }
+  .np-c:hover .np-art { transform: scale(1.05); opacity: 1; }
+  .np-c:hover .np-pl { transform: translate(14%, -10%) rotate(-7deg); opacity: 0.45; }
+}
+.np-c:active { transform: translateY(calc(-2px * var(--ui))) scale(0.985); }
+.np-c:focus-visible { outline: 2px solid #d3eee0; outline-offset: 2px; }
+.np-foot { display: flex; align-items: center; gap: calc(8px * var(--ui)); margin-top: calc(10px * var(--ui)); }
+.np-foot .muted { flex: 1; }
+.np-foot button { min-height: max(32px, calc(38px * var(--ui))); padding: 0 calc(18px * var(--ui)); }
+@media (prefers-reduced-motion: reduce) {
+  .np-c, .np-art, .np-pl { transition: none; }
+  .np-c:hover, .np-c:hover .np-art, .np-c:hover .np-pl { transform: none; }
+}
+/* Yatay telefon: başlık tek satır, açıklama gizli, kartlarda filo satırı kısa */
+@media (max-height: 460px) {
+  .np-card { padding: calc(9px * var(--ui)) calc(10px * var(--ui)) calc(8px * var(--ui)); }
+  .np-head { margin-bottom: calc(6px * var(--ui)); }
+  .np-head p { display: none; }
+  .np-row { gap: calc(7px * var(--ui)); }
+  .np-tx { padding: calc(18px * var(--ui)) calc(8px * var(--ui)) calc(8px * var(--ui)); }
+  .np-tx b { font-size: calc(13.5px * var(--ui)); }
+  .np-foot { margin-top: calc(7px * var(--ui)); }
+  .np-foot .muted { display: none; }
+  .np-foot { justify-content: flex-end; }
+}
 .pm-col { display: flex; flex-direction: column; gap: calc(6px * var(--ui)); margin: calc(10px * var(--ui)) 0; }
 .pm-col button { padding: calc(10px * var(--ui)); font-size: calc(14px * var(--ui)); }
 .pm-col button.big { padding: calc(13px * var(--ui)); font-size: calc(15px * var(--ui)); display: flex; justify-content: center; align-items: center; gap: calc(8px * var(--ui)); }

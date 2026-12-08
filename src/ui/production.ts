@@ -8,6 +8,7 @@ import type { Structure } from '../sim/structures/structure';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftNode } from '../sim/tech';
+import { inNation } from '../sim/nations';
 import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
 import { QUEUE_MAX } from '../sim/structures/factory';
 import { settings } from './settings';
@@ -198,10 +199,13 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
     ? `<div class="prd-dest"><span class="muted small">${L('Uçaklar şu üsse gider:', 'Aircraft go to:')}</span><div class="seg prd-pick">${bases.map((b) => `<button class="${chosen?.s.id === b.s.id ? 'active' : ''}" data-act="fab-dest" data-id="${b.s.id}">${esc(b.s.name)}</button>`).join('')}</div></div>`
     : '';
   const idle = s.active ? '' : `<p class="note warn">${L('Fabrika çalışmıyor: inşaat ya da onarım sürüyor.', 'The factory is not running: under construction or repair.')}</p>`;
+  // Ülke seçen oyuncu (erken erişim, nations.ts) yalnız kendi ülkesinin uçaklarını üretir
   const planes = SPEC_LIST.filter((sp) => {
     const n = aircraftNode(sp.id);
-    return sp.playable && !!n && !n.future;
+    return sp.playable && !!n && !n.future && inNation(team.nation, sp.id);
   });
+  // Ülke listesinde yıl sırası (tanım sırası ülkeler karışıkken şeritlere göreydi; ülke listesinde F-86F-40 en üste çıkıyordu)
+  if (team.nation) planes.sort((a, b) => a.year - b.year);
   const openFirst = <T,>(list: T[], open: (x: T) => boolean) => [...list.filter(open), ...list.filter((x) => !open(x))];
   const rows = tab === 'ucak'
     ? openFirst(planes, (sp) => team.research.hasAircraft(sp.id)).map((sp) => aircraftRow(game, s, sp)).join('')

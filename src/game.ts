@@ -23,6 +23,7 @@ import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift } from './sim/campaign';
+import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
 import { type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
 import { autoSlotFor, isOldSlot } from './saveSlots';
@@ -387,11 +388,11 @@ export class Game {
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }, nation?: NationId): void {
     this.withMap(mapId, size, () => {
       const w = new World();
       const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
-      setupCampaign(w, { enemies, playerName, sites, sandbox });
+      setupCampaign(w, { enemies, playerName, sites, sandbox, nation });
       w.campaignId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       this.enterPlay(w, 'kampanya');
       this.lastSave = null;
@@ -1489,6 +1490,8 @@ export class Game {
     else if (this.news.isOpen) this.news.close();
     else if (this.mode === 'menu') {
       if (this.modals.isOpen) this.modals.close();
+      // Ana menünün üstündeki ülke seçimi ve sandbox ayarları
+      else if (this.menu.back()) return true;
       // Ana menü öğreticisi yürürken geri tuşu bir şey yapmaz (öğreticinin kendi kapatma düğmesi var)
       else if (!this.tutorial.capturesKeys) return false;
     } else if (this.tutorial.capturesKeys || this.mode !== 'play') {

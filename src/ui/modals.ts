@@ -308,7 +308,7 @@ export class Modals {
   private research(): string {
     const g = this.game;
     const r = g.world.teams[g.playerTeam].research;
-    if (!this.sel || !TECH_BY_ID[this.sel]) this.sel = defaultSelection(r, this.tab, this.stage);
+    if (!this.sel || !TECH_BY_ID[this.sel]) this.sel = defaultSelection(r, this.tab, this.stage, g.world.teams[g.playerTeam].nation);
     return researchBody(r, this.tab, g.world, g.playerTeam, this.sel, this.stage);
   }
 

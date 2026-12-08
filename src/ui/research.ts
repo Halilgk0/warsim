@@ -21,6 +21,7 @@ import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
 import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
 import { EARLY } from '../edition';
+import { nationOf, type NationId } from '../sim/nations';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
 /** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler (sonraki nesiller eklenecek). */
@@ -99,8 +100,19 @@ export function costOf(t: TechNode): number {
   return researchCost(t, sp ? aircraftPrice(sp) : undefined);
 }
 
+/**
+ * Panonun ülkesi (erken erişim, 2026-12-08; nations.ts): ülke seçen oyuncu yalnız o ülkenin uçaklarını görür. researchBody her
+ * çizimde ayarlar; ülkesiz tarafta (eski kayıt) bütün ağaç.
+ */
+let boardOrigin: string | undefined;
+
+/** Uçak düğümü panonun ülkesinin mi (uçak olmayan düğümler hep görünür). */
+function shown(t: TechNode): boolean {
+  return !boardOrigin || t.kind !== 'aircraft' || (!!t.specId && SPECS[t.specId]?.origin === boardOrigin);
+}
+
 function unlocks(id: string): TechNode[] {
-  return TECH.filter((t) => t.kind === 'aircraft' && !t.future && t.requires.includes(id));
+  return TECH.filter((t) => t.kind === 'aircraft' && !t.future && t.requires.includes(id) && shown(t));
 }
 
 // ------------------------------------------------------------------ başlık
@@ -157,9 +169,11 @@ const ORIGIN_SHORT: Record<string, string> = {
 function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line: string; y: number; h: number }[]; width: number; height: number } {
   Y0 = stage === 1 ? 1936 : 1942;
   Y1 = stage === 1 ? 1945 : 1953;
-  const inStage = TECH.filter((t) => t.kind === 'aircraft' && !t.future && stageOf(t) === stage);
+  const inStage = TECH.filter((t) => t.kind === 'aircraft' && !t.future && stageOf(t) === stage && shown(t));
   // Yıl ekseni aşamanın en geç uçağına dek uzar (F-86F-40 1955: kart çizelgenin sağından taşıyordu)
   Y1 = Math.max(Y1, ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0));
+  // Ülke panosu ülkenin ilk uçağından bir yıl önce başlar (Japonya 1940, ABD 1941: soldaki yıllar boş kalıyordu)
+  if (boardOrigin && stage === 1 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 1);
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
   const prev = stage === 2
     ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => j.requires.includes(t.id)))
@@ -191,7 +205,8 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
       }
       rows += rowsEnd.length;
     }
-    if (!list.length && stage === 2) continue;
+    // Ülkenin bu aşamada uçağı olmayan şeridi çizilmez (İngiltere'nin pike, SSCB'nin ağır avcı şeridi)
+    if (!list.length && (stage === 2 || boardOrigin)) continue;
     const h = Math.max(1, rows) * (CH + 8) + 12;
     lanes.push({ line, y, h });
     y += h;
@@ -215,7 +230,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
     if (yr % 2 === 0) ticks += `<text x="${yx(yr) + 3}" y="30" class="yr">${yr}</text>`;
   }
   const laneSvg = lanes.map((l, i) =>
-    `<rect x="0" y="${l.y}" width="${width}" height="${l.h}" class="lane ${i % 2 ? 'odd' : ''}" fill="url(#rb-lane)"/>`).join('');
+    `<rect x="0" y="${l.y}" width="100%" height="${l.h}" class="lane ${i % 2 ? 'odd' : ''}" fill="url(#rb-lane)"/>`).join('');
   // Soy çizgileri: önceki uçak → bu uçak
   let links = '';
   for (const p of placed) {
@@ -254,8 +269,9 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
     const sp = SPECS[t.specId!];
     return sp ? `<div class="fut" title="${esc(sp.name)}"><img src="${planUrl('ac', sp.id, 'future')}" alt=""><small>${esc(sp.abbr)} · ${sp.year}</small></div>` : '';
   }).join('');
-  return `<div class="tl-scroll"><div class="tl" style="width:${width}px;height:${height}px">
-      <svg width="${width}" height="${height}">${LANE_DEFS}${laneSvg}${bands}${ticks}${links}</svg>
+  // Ülke panosu kutudan dar olabilir (ABD 1940–1945): şeritler kutunun sağına dek uzanır
+  return `<div class="tl-scroll"><div class="tl" style="width:max(100%, ${width}px);height:${height}px">
+      <svg width="100%" height="${height}">${LANE_DEFS}${laneSvg}${bands}${ticks}${links}</svg>
       ${laneLabels}${chips}
     </div></div>
     ${stage === 2 ? `<div class="fut-row"><span class="muted small">${L('Sonraki nesiller — radar ve füzeler:', 'Later generations — radar and missiles:')}</span>${future}</div>` : ''}`;
@@ -315,6 +331,8 @@ function upgradeBlock(r: Research, sp: AircraftSpec): string {
 
 function reqBlock(r: Research, t: TechNode): string {
   if (!t.requires.length || t.future) return '';
+  // Ülkenin başlangıçta verilen uçağı (önkoşulları araştırılmadan hizmette): önkoşul listesi yanıltır
+  if (r.done.has(t.id) && t.requires.some((id) => !r.done.has(id))) return '';
   return `<div class="sub">${L('Önkoşullar', 'Prerequisites')}</div><div class="ds-reqs">${t.requires.map((id) => {
     const q = TECH_BY_ID[id];
     if (!q) return '';
@@ -365,7 +383,7 @@ function modTable(r: Research, sel: string | null, stage: ResearchStage): string
 /** Aşamalar arası geçiş (sayfa altı). */
 function stageNav(r: Research, stage: ResearchStage, kind: 'aircraft' | 'mod'): string {
   return `<div class="stage-nav">${STAGES.map((s) => {
-    const nodes = TECH.filter((t) => t.kind === kind && !t.future && stageOf(t) === s.id);
+    const nodes = TECH.filter((t) => t.kind === kind && !t.future && stageOf(t) === s.id && shown(t));
     const done = nodes.filter((t) => r.done.has(t.id)).length;
     return `<button class="${s.id === stage ? 'active' : ''}" data-act="rstage" data-v="${s.id}">
       <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${s.years} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;
@@ -547,9 +565,10 @@ function defenseBoard(r: Research, sel: string | null): string {
 }
 
 /** Sekme için varsayılan seçim: sürmekte olan iş, yoksa ilk başlatılabilir düğüm. */
-export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchStage = 1): string | null {
+export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchStage = 1, nation?: NationId): string | null {
+  boardOrigin = nationOf(nation)?.origin;
   const kind = tab === 'arac' ? 'aircraft' : tab === 'mod' ? 'mod' : 'aa';
-  const inStage = (t: TechNode) => t.kind !== 'aircraft' && t.kind !== 'mod' ? true : stageOf(t) === stage;
+  const inStage = (t: TechNode) => (t.kind !== 'aircraft' && t.kind !== 'mod' ? true : stageOf(t) === stage) && shown(t);
   const cur = r.slots[tab === 'arac' ? 'vehicle' : tab === 'mod' ? 'tech' : 'defense'].current;
   if (cur && inStage(TECH_BY_ID[cur.id])) return cur.id;
   return TECH.find((t) => t.kind === kind && !t.future && inStage(t) && r.available(t))?.id
@@ -557,6 +576,7 @@ export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchS
 }
 
 export function researchBody(r: Research, tab: ResearchTab, w: World, team: number, sel: string | null, stage: ResearchStage = 1): string {
+  boardOrigin = nationOf(w.teams[team]?.nation)?.origin;
   const tabs = `<div class="rtabs">${RESEARCH_TABS.map((t) =>
     `<button class="${t.id === tab ? 'active' : ''}" data-act="rtab" data-tab="${t.id}"><b>${t.name}</b><small>${t.sub}</small></button>`).join('')}</div>`;
   let main = '';
