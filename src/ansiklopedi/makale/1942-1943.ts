@@ -239,6 +239,62 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'b6n2',
+    summary: t(
+      'B5N’in ardılı olan gemi taarruz uçağı: çok daha hızlıydı, ama savaşa Japon uçak gemilerinin gücünü yitirdiği dönemde girdi.',
+      'The carrier attack aircraft that succeeded the B5N: much faster, but it entered the war as Japan’s carrier force was losing its strength.',
+    ),
+    lead: t(
+      'Nakajima B6N Tenzan, Japon donanmasının B5N’in yerine geliştirdiği üç kişilik, tek motorlu gemi taarruz uçağıydı; Müttefikler ona “Jill” kod adını verdi. Torpido ya da 800 kg bomba taşıyordu. B5N’den çok daha hızlıydı, ama savaşa geç ve Japon uçak gemilerinin büyük kayıplar verdiği bir dönemde girdi; çoğu kara üslerinden uçtu.',
+      'The Nakajima B6N Tenzan was the three-seat, single-engined carrier attack aircraft the Japanese Navy developed to replace the B5N; the Allies gave it the code name “Jill”. It carried a torpedo or 800 kg of bombs. It was much faster than the B5N, but it entered the war late, at a time when Japan’s carriers had suffered heavy losses, and most of them flew from land bases.',
+    ),
+    facts: [
+      { k: K.first, v: t('14 Mart 1941 (B6N1 prototipi)', '14 March 1941 (B6N1 prototype)') },
+      { k: K.service, v: t('1943', '1943') },
+      { k: K.maker, v: t('Nakajima', 'Nakajima') },
+      { k: K.built, v: t('1.268 (bütün sürümler)', '1,268 (all variants)') },
+      { k: K.engine, v: t('Mitsubishi Kasei 25, 14 silindirli çift sıralı yıldız, 1.850 bg', 'Mitsubishi Kasei 25, 14-cylinder twin-row radial, 1,850 hp') },
+      { k: K.speed, v: t('482 km/sa, 4.900 m’de', '482 km/h at 4,900 m') },
+      { k: K.guns, v: t('Arka kokpitte ve karın tünelinde birer 7,7 mm Tip 92; bir 800 kg’lık torpido ya da 800 kg’a kadar bomba', 'One 7.7 mm Type 92 in the rear cockpit and one in a ventral tunnel; one 800 kg torpedo or up to 800 kg of bombs') },
+      { k: K.crew, v: t('3', '3') },
+      { k: K.size, v: t('14,89 m / 10,87 m', '14.89 m / 10.87 m') },
+    ],
+    sections: [
+      {
+        h: t('Asansöre sığan uçak', 'Built to fit the lift'),
+        p: [
+          t(
+            'Donanma 1939’da B5N’in yerine, aynı silah yükünü taşıyan ama daha hızlı ve daha uzun menzilli bir uçak istedi. Uçak gemilerinin asansörleri yüzünden boy 11 metreyi geçemezdi. B6N’in kendine özgü, öne doğru yatık dikey kuyruğu bu sınırdan doğdu; dış kanatlar da gemide yer kaplamasın diye katlanıyor, açıklık 14,9 metreden 6,3 metreye iniyordu.',
+            'In 1939 the Navy asked for a replacement for the B5N that would carry the same weapons but fly faster and farther. Because of the carriers’ lifts the aircraft could be no longer than 11 metres. That limit gave the B6N its distinctive forward-swept fin and rudder; the outer wings also folded to save space on board, reducing the span from 14.9 to 6.3 metres.',
+          ),
+          t(
+            'Prototip 14 Mart 1941’de uçtu. Nakajima’nın Mamoru motoru beklenen gücü veremedi ve denemelerde uçak motorun torku yüzünden sert yalpalıyordu; dikey kuyruk inceltilip sola doğru iki dereceden biraz fazla açıyla yerleştirildi.',
+            'The prototype flew on 14 March 1941. Nakajima’s Mamoru engine never delivered the power it promised, and in trials the aircraft rolled badly from engine torque; the fin was thinned and set at an angle of just over two degrees to the left.',
+          ),
+        ],
+      },
+      {
+        h: t('Kasei motoruyla B6N2', 'The Kasei-engined B6N2'),
+        p: [
+          t(
+            'Temmuz 1943’e dek 133 B6N1 yapıldıktan sonra üretim, Mitsubishi’nin Kasei 25 motoruna geçti: bu sürüm B6N2’dir ve Tenzan’ların büyük çoğunluğu onunla yapıldı. Kasei’nin gücü Mamoru’nunkine yakındı; uçak 480 km/sa’i aşan hızıyla B5N’den belirgin biçimde hızlıydı.',
+            'After 133 B6N1s had been built by July 1943, production switched to Mitsubishi’s Kasei 25 engine: this version is the B6N2, and most Tenzans were built with it. The Kasei’s power was close to the Mamoru’s, and at over 480 km/h the aircraft was clearly faster than the B5N.',
+          ),
+          t(
+            'Tenzan uçak gemilerinden ilk kez 19 Haziran 1944’te Filipin Denizi Muharebesi’nde savaştı. Bu muharebede Japon uçak gemisi kuvveti ağır kayıplar verdi; sonrasında B6N2’ler çoğunlukla kara üslerinden uçtu.',
+            'The Tenzan first fought from carriers on 19 June 1944, at the Battle of the Philippine Sea. The Japanese carrier force suffered heavy losses in that battle; afterwards B6N2s mostly flew from land bases.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda yatay bombardıman uçağıdır: gövde altında iki 250 kg’lık ya da altı 60 kg’lık bomba, ağır bomba araştırmasıyla tek bir 800 kg’lık bomba taşır. B5N’den çok daha hızlı tırmanır ve uçar. Kendini arkadaki ve karındaki birer 7,7 mm tüfekle savunur; zırhı ve depo koruması yok denecek kadar azdır, avcılara karşı refakat ister.',
+        'In the game it is a level bomber: under the fuselage it carries two 250 kg or six 60 kg bombs, or a single 800 kg bomb once heavy bombs are researched. It climbs and flies much faster than the B5N. It defends itself with one 7.7 mm gun at the rear and one in the belly; it has next to no armour or tank protection and needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'ki44',
     summary: t(
       'Ordunun önleme avcısı: çeviklik yerine hız ve tırmanış için yapılmış küçük kanatlı Shoki.',

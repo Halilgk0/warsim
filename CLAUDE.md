@@ -105,7 +105,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Ki-44-II Shoki (`ki44`; J2M'in çizimi olmadığı için önleme avcısı olarak; enerji şeridinde Ki-43 ile Ki-61 arasında; kök dolgusunda
       flap dolgunun uzun veterinden başlarsa firar kenarından taşar, flap dolgunun dışından başlatıldı), Nakajima
       B5N2 “Kate” (`b5n2`, model `b5n`; torpido oyunda yok, yatay bombardıman; bombardıman şeridi basamak 2: A6M2 ve D3A1 ile aynı yıl
-      ve basamakta, `nationPaths` eşitleri birbirine bağlamaz; tırmanış ve tavan belgedeki 800 kg yükle tutar). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      ve basamakta, `nationPaths` eşitleri birbirine bağlamaz; tırmanış ve tavan belgedeki 800 kg yükle tutar), Nakajima B6N2 Tenzan
+      “Jill” (`b6n2`, model `b6n`; B5N2'nin ardından bombardıman şeridi basamak 3; geometri belgelenen ölçülerden, oyuncunun gönderdiği
+      başka oyun görüntüleri yalnız ayrıntı için; Kasei 25'in gücü 800 kg yükle 5.000 m'ye 10 dk 24 sn tırmanışa göre kısıldı). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

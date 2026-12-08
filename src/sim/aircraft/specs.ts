@@ -1133,6 +1133,24 @@ const DEFS: AircraftDef[] = [
     buildTime: 150, cruiseAlt: 3000, vmaxKmh: 378, vmaxAlt: 3600,
   },
   {
+    // B6N2 Tenzan Model 12 (Francillon): Mitsubishi Kasei 25, kalkışta 1.850 bg (1.380 kW), 2.100 m'de 1.680 bg, 5.500 m'de 1.540 bg;
+    // kanat alanı 37,2 m², boş 3.010 kg, yüklü 5.200 kg; 4.900 m'de 482 km/sa, 5.000 m'ye 10 dk 24 sn, tavan 9.040 m. Arkada ve
+    // karın tünelinde birer 7,7 mm Tip 92. Torpido ya da 800 kg bomba; oyunda torpido yok, yatay bombardıman uçağı olarak.
+    id: 'b6n2', name: 'Nakajima B6N2 Tenzan “Jill”', abbr: 'B6N2', origin: 'Japonya', year: 1943,
+    generation: 'P2', role: 'bomber', model: 'b6n',
+    description: 'B5N’in yerine gelen üç kişilik gemi taarruz uçağı. Güçlü Kasei motoruyla B5N’den çok daha hızlıdır; 800 kg’a kadar bomba taşır, arkada ve karında birer tüfekle kendini savunur. Zırhı ve depo koruması yok denecek kadar azdır.',
+    hp: 190, armor: 0.02, crew: 3, engine: radial('Mitsubishi Kasei 25', 1180, 4800, { propEff: 0.65, sl: 1.09 }),
+    massEmpty: 3400, fuelKg: 1000, wingArea: 37.2, span: 14.89, clMax: 1.5, oswald: 0.8, mcrit: 0.6, vneKmh: 560, nMax: 5.5,
+    roll: [48, 250, 250], tactic: 'turn', tailDragger: true, gOnset: 3.5,
+    guns: [],
+    turrets: [
+      turret('Arka nişancı', [0, 0.8, -2.55], 180, 60, [-10, 55], gun('t92', 1, 582)),
+      turret('Karın', [0, -0.62, -3.3], 180, 35, [-60, -5], gun('t92', 1, 485)),
+    ],
+    loadouts: [bombs('jp250x2', '2 × 250 kg', BOMBS.b250, 2, 0.05), bombs('jp800', '1 × 800 kg', BOMBS.b800, 1, 0.06, 'w_heavybomb')],
+    buildTime: 200, cruiseAlt: 4000, vmaxKmh: 482, vmaxAlt: 4900,
+  },
+  {
     // Ki-21-Ic (Tip 97 ağır bombardıman uçağı; Francillon): iki Nakajima Ha-5 Kai, kalkışta 950 bg; kanat alanı 69,6 m², boş 4.691 kg,
     // yüklü ~7.500 kg; 4.000 m'de 432 km/sa, 5.000 m'ye 13 dk 55 sn, tavan 8.600 m. Normal bomba yükü 750 kg, en çok 1.000 kg (bölmede).
     // Burunda, sırtta, karında ve iki yanda 7,7 mm el tüfeği, kuyrukta uzaktan kumandalı tüfek (Ic). Mürettebat zırhı hafif, depolar
@@ -1773,7 +1791,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

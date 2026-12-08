@@ -250,6 +250,8 @@ export const TECH: TechNode[] = [
     ac('ki51', 'taarruz', 2, 130, ['m_radial1']),
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
+    // Donanmanın Tenzan'ı (1943): bombardıman şeridinde B5N2'nin ardılı, G4M2 ile aynı basamak (aynı yıl: birbirine bağlanmazlar)
+    ac('b6n2', 'bombardiman', 3, 210, ['m_radial2']),
     // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17G ve Lancaster ile aynı basamak)
     ac('ki67', 'bombardiman', 4, 270, ['m_radial2']),
     ac('d4y3', 'pike', 4, 200, ['m_radial2']),

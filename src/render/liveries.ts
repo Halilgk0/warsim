@@ -194,6 +194,8 @@ export const LIVERIES: Record<string, Livery> = {
   ki67: { top: [IJA_GREEN], under: IJA_GREY, finish: 'matte' },
   // Ki-45 Kai Ko (1942): çıplak metal, burnun üstü yansıma önleyici koyu
   ki45: metal(),
+  // B6N2 Tenzan (1944): donanma koyu yeşili, altı gri-yeşil; uzun Kasei kaportası koyu
+  b6n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 2.25 } },
   b5n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.95 } },
   d4y: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 0.75 } },
   ki44: { top: [IJA_GREEN], under: ALUMINIUM, finish: 'matte' },

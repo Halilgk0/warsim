@@ -603,6 +603,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
     ],
   },
+  // B6N2: gövde altında tek askı (B5N gibi): 800 kg, 2 × 250 kg ya da 6 × 60 kg
+  b6n2: {
+    maxLoad: 800, hardpoints: [hp('c', 'Gövde altı', 'center', 1, 6, 800, ['bomb'])],
+    presets: [
+      { id: 'jp250x2', name: '2 × No. 25', place: [P('c', 'jp250', 2)] },
+      { id: 'jp60x6', name: '6 × No. 6', place: [P('c', 'jp60', 6)] },
+      { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
+    ],
+  },
   // Ki-45 Kai: iç kanat altında (gövde ile nasel arasında) iki askı; 250 kg bomba ya da 200 L tank
   ki45: {
     maxLoad: 500, hardpoints: [W(250, ['bomb', 'tank'], 1, { at: 0.13 })],
