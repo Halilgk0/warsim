@@ -252,6 +252,8 @@ export const TECH: TechNode[] = [
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     // Hs 129 B-2 (1942): Almanya'nın taarruz şeridinin başı; zırhlı küvetle (Il-2 gibi), Il-2M3 ile aynı basamak
     ac('hs129b2', 'taarruz', 3, 170, ['a_tub', 'm_radial1']),
+    // He 112 B-1 (1938): Almanya'nın dönüş avcısı şeridinin başı (Bf 109 E enerji şeridinde); I-16 ve Ki-43 ile aynı basamak
+    ac('he112b1', 'hafif', 1, 95, ['m_vp_prop']),
     // Hs 123 A-1 (1936): Almanya'nın taarruz şeridinin başı, Hs 129'un önünde; I-16 ve Blenheim ile aynı basamak
     ac('hs123a1', 'taarruz', 1, 90, ['m_vp_prop']),
     // Do 217 E-2 (1941): Almanya'nın bombardıman şeridinde Ju 88 A-4'ün ardılı (BMW 801: Fw 190 A-5 gibi 2000 bg radyal), G4M2 ile aynı basamak

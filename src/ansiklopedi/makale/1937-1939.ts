@@ -655,4 +655,60 @@ export const A1937_1939: Article[] = [
       ),
     ],
   },
+  {
+    id: 'he112b1',
+    summary: t(
+      'Bf 109 ile yarışı kaybeden zarif Heinkel avcısı. Almanya’da az kullanıldı; asıl hizmetini Japonya, İspanya ve Romanya’da gördü.',
+      'The elegant Heinkel fighter that lost the contest to the Bf 109. Germany used it little; it saw its real service in Japan, Spain and Romania.',
+    ),
+    lead: t(
+      'Heinkel He 112, He 111’i de çizen ikiz kardeşler Siegfried ve Walter Günter’in tasarımıdır. Luftwaffe’nin yeni tek kanatlı avcısı için açılan yarışmada Bf 109’un ardından ikinci oldu. Heinkel uçağı geliştirmeyi sürdürdü: B serisi eliptik kanadı, kabarcık biçimli kapağı ve kanattaki iki 20 mm topuyla döneminin en iyi silahlanmış avcılarından biriydi. Ama Bf 109 seri üretime çoktan girmişti; He 112 dış satışa kaldı ve yalnız 98 tane yapıldı.',
+      'The Heinkel He 112 was designed by the twin brothers Siegfried and Walter Günter, who also drew the He 111. In the contest for the Luftwaffe’s new monoplane fighter it came second behind the Bf 109. Heinkel kept developing it: with its elliptical wing, bubble canopy and two 20 mm cannon in the wings, the B series was one of the best-armed fighters of its day. But the Bf 109 was already in series production; the He 112 was left to export, and only 98 were built.',
+    ),
+    facts: [
+      { k: t('İlk uçuş', 'First flight'), v: t('Eylül 1935 (He 112 V1; Jumo 210 hazır olmadığı için Rolls-Royce Kestrel V motorlu)', 'September 1935 (He 112 V1, with a Rolls-Royce Kestrel V because the Jumo 210 was not ready)') },
+      { k: t('Tasarımcı', 'Designers'), v: t('Siegfried ve Walter Günter', 'Siegfried and Walter Günter') },
+      { k: t('Üretici', 'Manufacturer'), v: t('Ernst Heinkel Flugzeugwerke', 'Ernst Heinkel Flugzeugwerke') },
+      { k: t('Üretim', 'Number built'), v: t('98; bunların 85’i B serisi', '98, of which 85 were B series') },
+      { k: t('Motor', 'Engine'), v: t('B-1: Junkers Jumo 210Ea, ters V12, 680 PS', 'B-1: Junkers Jumo 210Ea, inverted V12, 680 PS') },
+      { k: t('Azami hız', 'Top speed'), v: t('485 km/sa, 4.000 m’de; deniz seviyesinde 430 km/sa', '485 km/h at 4,000 m; 430 km/h at sea level') },
+      { k: t('Silahlar', 'Armament'), v: t('Kanatlarda 2 × 20 mm MG FF (60’ar mermi), kaporta yanlarında 2 × 7,92 mm MG 17 (500’er mermi)', '2 × 20 mm MG FF in the wings (60 rounds each), 2 × 7.92 mm MG 17 in the sides of the cowling (500 rounds each)') },
+      { k: t('Mürettebat', 'Crew'), v: t('1', '1') },
+      { k: t('Kanat açıklığı / uzunluk', 'Span / length'), v: t('9,1 m / 9,3 m', '9.1 m / 9.3 m') },
+    ],
+    sections: [
+      {
+        h: t('Yarışma', 'The contest'),
+        p: [
+          t(
+            'Yarışmaya Arado Ar 80, Focke-Wulf Fw 159, He 112 ve Bf 109 katıldı; denemeler Ekim 1935’te Rechlin’de başladı. İlk He 112 Bf 109’dan daha çok sürükleme yapıyor ve daha yavaş uçuyordu. Bf 109 daha az bileşik eğriyle çok daha kolay üretiliyordu. Kısa süre sonra Bf 109 kazanan seçildi.',
+            'The Arado Ar 80, Focke-Wulf Fw 159, He 112 and Bf 109 entered the contest; trials began at Rechlin in October 1935. The first He 112 had more drag than the Bf 109 and was slower. With fewer compound curves the Bf 109 was also much easier to build. Before long the Bf 109 was chosen as the winner.',
+          ),
+          t(
+            'Heinkel uçağı baştan elden geçirdi. B serisinde tek kirişli, tam eliptik yeni bir kanat ve üç parçalı kabarcık kapak vardı: ortadaki parça geriye, sabit arka parçanın üstüne kayıyordu. Kanadın ters martı kırımı korundu; ana takım bu kırımın en alçak yerinden dışa toplanıyordu ve bu geniş iz uçağı yerde kolay kullanılır yaptı. Nişan için yeni Revi 3B yansıtmalı nişangâh vardı.',
+            'Heinkel reworked the aircraft from end to end. The B series had a new single-spar, fully elliptical wing and a three-piece bubble canopy: the middle section slid back over the fixed rear section. The inverted gull bend of the wing was kept; the main undercarriage retracted outwards from the lowest point of the bend, and the resulting wide track gave the aircraft excellent ground handling. It was aimed with the new Revi 3B reflector gunsight.',
+          ),
+        ],
+      },
+      {
+        h: t('Dış satış', 'Export'),
+        p: [
+          t(
+            'Japon İmparatorluk Donanması 24 He 112 B ısmarladı ve 48 tane daha alma hakkı aldı; ilk dört uçak Aralık 1937’de gemiye yüklendi. Sudetler bunalımında Luftwaffe on iki uçağa el koydu; Japonya gecikenleri sonradan almadı. Avusturya’nın siparişi Anschluss yüzünden teslim edilmedi; Macaristan 36 uçak istedi ama yalnız üçünü aldı. İspanya 1938 başında on iki uçak aldı, sonra birkaç tane daha ısmarladı.',
+            'The Imperial Japanese Navy ordered 24 He 112 Bs with an option for 48 more; the first four were shipped in December 1937. During the Sudeten crisis the Luftwaffe took twelve of the aircraft, and Japan later refused the late ones. Austria’s order was never delivered because of the Anschluss; Hungary asked for 36 but received only three. Spain bought twelve in early 1938 and later ordered a few more.',
+          ),
+          t(
+            'En büyük kullanıcı Romanya oldu: 1939’da 30 uçak ısmarladı ve hepsini aynı yılın Eylül ayının sonuna dek teslim aldı. Romen He 112’leri 1941’de Sovyetler Birliği’ne karşı hem avcı hem yer saldırısı uçağı olarak savaştı, sonra eğitim uçağı oldu.',
+            'Romania became the largest user: it ordered 30 aircraft in 1939 and received them all by the end of September that year. Romanian He 112s fought against the Soviet Union in 1941 as both fighters and ground-attack aircraft, and later became trainers.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hafif avcıdır ve dönüş savaşı yapar: kanat yükü düşük olduğu için dar döner. Kanatlardaki iki 20 mm MG FF ve kaportadaki iki MG 17 kısa ama ağır bir atış verir; topların tamburunda yalnız 60’ar mermi vardır. Jumo 210 motoru güçsüzdür: Bf 109 E’den yavaştır ve ondan belirgin biçimde yavaş tırmanır, bu yüzden ona dalıp kaçan rakibe yetişemez.',
+        'In the game it is a light fighter that fights in the turn: its low wing loading lets it turn tightly. The two 20 mm MG FF in the wings and the two MG 17s in the cowling give a short but heavy burst; the cannon drums hold only 60 rounds each. The Jumo 210 engine is weak: it is slower than the Bf 109 E and climbs clearly more slowly, so it cannot catch an opponent that dives in and runs.',
+      ),
+    ],
+  },
 ];

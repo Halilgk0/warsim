@@ -118,7 +118,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       bindirilerek denetlendi; kuyruk dalış freni yok; burun kubbesinde yalnız ortadaki çerçeveli bölmeler camlı, çevresi sac
       (`noseSkin`); burun altındaki sabit 15 mm MG 151/15 dar yaylı taret `Burun altı`; bombardıman şeridinde Ju 88 A-4'ün ardılı,
       erken sürümde Ar 234 artık onun ardından gelir: bot Ar 234'e giderken Do 217'yi önkoşul olarak araştırır, üretimde daha yeni
-      bombardıman uçaklarını seçtiği için kullanmaz). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      bombardıman uçaklarını seçtiği için kullanmaz), Heinkel He 112 B-1 (`he112b1`, model `he112`; Heinkel üç görünüş çiziminden
+      (Commons, CC BY 3.0), üç görünüşte bindirilerek denetlendi; kabarcık kapağın altında gövdeye inen metal ray `SILL`; boya savaş öncesi
+      RLM 63/65; tırmanış belgelenen 12,8 yerine 10,8 m/sn (daha yükseği gerçek dışı pervane verimi ister); Almanya'nın dönüş avcısı
+      şeridinin başı, I-16 ve Ki-43 ile aynı basamak; motoru zayıf: 4'e 4 dalaşta Hurricane I ve I-16'ya belirgin yeniliyor, enerji
+      taktiği daha kötü). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

@@ -27,6 +27,7 @@ const PRU_BLUE = 0x5a7389;
 const RLM70 = 0x3b4737;
 const RLM71 = 0x505c42;
 const RLM02 = 0x7a7b6c;
+const RLM63 = 0x9c9d8a;
 const RLM65 = 0x9fb4c4;
 const RLM74 = 0x4a5158;
 const RLM75 = 0x6f7276;
@@ -197,6 +198,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Hs 129 B-2 (Doğu Cephesi, 1942–43): RLM 70/71 kırık desen, altı RLM 65; motor kaportalarının altı ve burnun altı sarı
   // Hs 123 A-1: iki renk, üstte RLM 70, altta RLM 65 (kıymık desen yok)
   hs123: { top: [RLM70], under: RLM65, finish: 'matte' },
+  // He 112 B: savaş öncesi açık gri (RLM 63) üst ve yanlar, RLM 65 alt (İspanya'daki B serisi gibi; kıymık desen yok)
+  he112: { top: [RLM63], under: RLM65, finish: 'matte' },
   hs129: two(RLM70, RLM71, RLM65, { camo: 'splinter', nose: { color: RLM04, len: 0.6 } }),
   // Do 217 E-2: RLM 70/71 kıymık desen, altı RLM 65
   do217: two(RLM70, RLM71, RLM65, { camo: 'splinter' }),

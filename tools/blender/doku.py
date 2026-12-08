@@ -80,6 +80,9 @@ STYLES = {
     # tozlukların yanları üst renk; yıpranmış servis boyası
     'hs123': dict(scheme='plain', top=0x3B4737, under=0x9FB4C4, demarc=-0.3, cowl=0.69, fabric=('ail', 'elev', 'rud'), fabric_aft=0.64,
                   spars=(0.22, 0.64), rib=0.28, spec=0.32, wear=0.45, walk_both=True, spats=(1.12, -1.62), pos_demarc=-0.45),
+    # He 112 B (1938, İspanya'daki B serisi gibi): üst ve yanlar savaş öncesi açık gri RLM 63, altı RLM 65; gövdede ayrım alçakta,
+    # kaporta kanadın hücum kenarına dek (Dzus vidaları); hafif yıpranmış
+    'he112': dict(scheme='plain', top=0x9C9D8A, under=0x9FB4C4, demarc=-0.4, cowl=0.75, spec=0.34, wear=0.25),
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
     # Do 217 E-2 (1941–42, gündüz bombardımanı): RLM 70 / 71 kıymık, RLM 65 alt; gövdede ayrım alçakta, hafif yıpranmış
     'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
