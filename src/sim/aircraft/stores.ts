@@ -620,6 +620,23 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'b1000x2', name: '2 × SC 1000', place: [P('c', 'sc1000')] },
     ],
   },
+  // He 177 A-5: uzun bölmede 12 × SC 250, 6 × SC 500 (ağır bomba araştırmasıyla SC 1000) ya da 48 × SC 50; kanat kökünün altında
+  // (motorla gövde arası) birer askı; toplam 6.000 kg
+  he177a5: {
+    maxLoad: 6000,
+    hardpoints: [
+      hp('a', 'Bomba bölmesi', 'bay', 4, 3, 250, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 3, 500, ['bomb'], { heavyCap: 1000 }),
+      hp('k', 'Bomba bölmesi (küçük)', 'bay', 4, 12, 50, ['bomb']),
+      W(1000, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.15 }),
+    ],
+    presets: [
+      { id: 'b250x12', name: '12 × SC 250', place: [P('a', 'sc250', 3)] },
+      { id: 'b500x6', name: '6 × SC 500', place: [P('c', 'sc500', 3)] },
+      { id: 'b50x48', name: '48 × SC 50 (alan)', place: [P('k', 'sc50', 12)] },
+      { id: 'mix', name: '4 × SC 500 + 2 × SC 1000 (dış)', place: [P('c', 'sc500', 2), P('w', 'sc1000')] },
+      { id: 'b1000x4', name: '4 × SC 1000', place: [P('c', 'sc1000', 2)] },
+    ],
+  },
   b25j: {
     maxLoad: 1900, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 3, 2, 454, ['bomb']), R(4, { at: 0.55 })],
     presets: [

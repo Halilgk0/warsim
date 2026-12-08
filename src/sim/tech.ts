@@ -258,6 +258,9 @@ export const TECH: TechNode[] = [
     ac('hs123a1', 'taarruz', 1, 90, ['m_vp_prop']),
     // Do 217 E-2 (1941): Almanya'nın bombardıman şeridinde Ju 88 A-4'ün ardılı (BMW 801: Fw 190 A-5 gibi 2000 bg radyal), G4M2 ile aynı basamak
     ac('do217e2', 'bombardiman', 3, 220, ['m_radial2']),
+    // He 177 A-5 (1943): bombardıman şeridinde Do 217 E-2'nin ardılı (DB 610: iki DB 605'in çifti), B-17G ve Ki-67 ile aynı basamak.
+    // Ülke yolunda Ar 234 B artık bunun ardından gelir
+    ac('he177a5', 'bombardiman', 4, 280, ['m_v12']),
     // Fw 190 D-9 (1944): ağır avcı şeridinde Fw 190 A-5'in ardılı (Jumo 213, MW 50); P-47D, P-38J ve F6F-5 ile aynı basamak
     ac('fw190d9', 'agir', 4, 230, ['m_wep']),
     // Donanmanın Tenzan'ı (1943): bombardıman şeridinde B5N2'nin ardılı, G4M2 ile aynı basamak (aynı yıl: birbirine bağlanmazlar)

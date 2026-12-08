@@ -126,7 +126,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       üç görünüşte bindirilerek denetlendi; halka radyatörlü uzun burun, sağda kompresör hava girişi, altı egzoz ve önündeki kalkan,
       kanat ve takım A serisininki; boya geç savaş RLM 81/82, yanlarda benek; ağır avcı şeridinde Fw 190 A-5'in ardılı, `m_wep` ister;
       6.600 m'de 686 km/sa, 6.000 m'ye 6,98 dk (belge 7 dk 6 sn), tavan 12.000 m; mermi sayıları varsayım; dört topu yerine iki top ve
-      iki 13 mm taşıdığı için 4'e 4 dalaşta A-5'ten biraz geride: P-51D'ye 108:67, P-47D'ye 61:40, La-7 ve Spitfire IX'a yenilir). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      iki 13 mm taşıdığı için 4'e 4 dalaşta A-5'ten biraz geride: P-51D'ye 108:67, P-47D'ye 61:40, La-7 ve Spitfire IX'a yenilir), Heinkel He 177 A-5 Greif (`he177a5`, model `he177`; Kaboldy'nin
+      He 177 A-1 üç görünüş çiziminden (Commons, CC BY-SA), A-3'ten beri bomba bölmesinin arkasına eklenen 1,6 m ile; üç görünüşte
+      bindirilerek denetlendi; camlı burun kubbesi sık çerçeveli, kokpit yanlarında ve tavanında çerçeveli paneller, Bola gondolu, sırtta
+      FDL 131Z ve camlı HDL 131, camlı kuyruk nişancısı; DB 610 naseli halka radyatörlü, dört palalı pervane; nasel başına iki ana bacak:
+      içteki içe, dıştaki dışa toplanır; boya RLM 70/71 kırık desen, altı 65; bombardıman şeridinde Do 217 E-2'nin ardılı, `m_v12` ister,
+      erken sürümde Ar 234 B artık onun ardından gelir; 6.000 m'de 481 km/sa (belge 488), 6.000 m'ye 15 dk, tavan ~9.500 m; dörtlü inişte
+      hasarsız, motoru duran ve pilotu yaralı 16/16; ince çerçeveler kırık çizgi boyunca tek parça boru (`tube`): çerçeve başına silindirle
+      model 87 bin üçgendi, şimdi 60 bin / 12 bin, Do 217 düzeyi; mermi sayıları ve motor gücünün irtifa eğrisi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

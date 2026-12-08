@@ -86,6 +86,8 @@ STYLES = {
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
     # Do 217 E-2 (1941–42, gündüz bombardımanı): RLM 70 / 71 kıymık, RLM 65 alt; gövdede ayrım alçakta, hafif yıpranmış
     'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
+    # He 177 A-5 (1943–44): RLM 70 / 71 kıymık, RLM 65 alt; büyük uçak: kıymık hücresi geniş, gövdede ayrım alçakta, hafif yıpranmış
+    'he177': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.8, walk_both=True, wear=0.3),
     # Sovyet AMT püskürtme: Il-2 (arka gövde ahşap), Pe-2, Il-10; Yak-3 ve La-7 ahşap
     'il2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
     'il2m3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),

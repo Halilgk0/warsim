@@ -295,6 +295,71 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'he177a5',
+    summary: t(
+      'Dört motorun gücünü iki pervaneye veren Alman ağır bombardıman uçağı: hızlıydı, uzun menzilliydi, ama motorlarıyla uzun süre uğraştırdı.',
+      'The German heavy bomber that put the power of four engines into two propellers: fast and long-ranged, but its engines gave years of trouble.',
+    ),
+    lead: t(
+      'Heinkel He 177 Greif, Luftwaffe’nin savaş boyunca hizmete soktuğu tek uzun menzilli ağır bombardıman uçağıdır. Her naselinde yan yana iki motor tek bir pervaneyi döndürür; böylece dört motorlu bir uçağın gücü iki motorlu bir uçağın sürtünmesiyle taşınacaktı. Bu çift motorlar uçuşta alev alma ünüyle tanındı ve uçağın hizmete girmesini yıllarca geciktirdi. A-5, gövdesi uzatılmış ve kanadı güçlendirilmiş ana üretim sürümüdür.',
+      'The Heinkel He 177 Greif was the only long-range heavy bomber the Luftwaffe put into service during the war. In each nacelle two engines side by side drive a single propeller, so that the power of a four-engined aircraft would be carried with the drag of a twin. These coupled engines became notorious for catching fire in flight and held back the aircraft’s service for years. The A-5, with its lengthened fuselage and strengthened wing, is the main production version.',
+    ),
+    facts: [
+      { k: K.first, v: t('Kasım 1939 (prototip He 177 V1)', 'November 1939 (prototype He 177 V1)') },
+      { k: K.service, v: t('1942', '1942') },
+      { k: K.maker, v: t('Ernst Heinkel Flugzeugwerke; lisansla Arado', 'Ernst Heinkel Flugzeugwerke; under licence by Arado') },
+      { k: K.built, v: t('Yaklaşık 1.100–1.170, bütün sürümler (kaynaklar ayrışır)', 'About 1,100–1,170, all variants (sources differ)') },
+      { k: K.engine, v: t('2 × Daimler-Benz DB 610, her biri iki DB 605’in tek pervaneyi döndüren çifti; her biri yaklaşık 2.950 PS (kalkış)', '2 × Daimler-Benz DB 610, each a coupled pair of DB 605s driving one propeller; about 2,950 PS each (take-off)') },
+      { k: K.speed, v: t('488 km/sa (6.000 m)', '488 km/h (6,000 m)') },
+      { k: K.guns, v: t('Burunda 7,92 mm MG 81; Bola gondolunun önünde 20 mm MG 151, arkasında 13 mm MG 131; sırtta önde uzaktan kumandalı taretle iki, arkada bir MG 131; kuyrukta 20 mm MG 151', 'A 7.92 mm MG 81 in the nose; a 20 mm MG 151 at the front of the Bola gondola and a 13 mm MG 131 at its rear; two MG 131s in a remote-controlled forward dorsal turret and one in the rear dorsal turret; a 20 mm MG 151 in the tail') },
+      { k: K.crew, v: t('6', '6') },
+      { k: K.size, v: t('31,44 m / 22,0 m', '31.44 m / 22.0 m') },
+    ],
+    sections: [
+      {
+        h: t('Dört motor, iki pervane', 'Four engines, two propellers'),
+        p: [
+          t(
+            'He 177’den büyük bir bombardıman uçağının orta açılı dalışla da bomba atması istendi. Dört ayrı nasel sürtünmeyi ve uçağın ağırlığını artıracağı için Heinkel her kanada iki motorlu tek bir nasel koydu: önce iki DB 601’den oluşan DB 606, sonra iki DB 605’ten oluşan DB 610. İki motor ortak bir dişli kutusuyla tek pervaneyi döndürür.',
+            'The He 177 was a large bomber that was also required to dive-bomb at moderate angles. Four separate nacelles would have added drag and weight, so Heinkel gave each wing a single nacelle holding two engines: first the DB 606, made of two DB 601s, then the DB 610, made of two DB 605s. The two engines drive one propeller through a common gearbox.',
+          ),
+          t(
+            'Sıkışık kaportalar uçuşta sık sık alev aldı ve uçağa “Reichsfeuerzeug” (Reich’ın çakmağı) lakabını kazandırdı. Egzoz düzeni, yakıt ve yağ sızıntıları, havalandırmanın ve bakım erişiminin yetersizliği sorunu büyüttü. Seri üretimde yapılan çok sayıda değişiklik ve DB 610 yangınları büyük ölçüde azalttı, ama ün uçağın üzerinde kaldı.',
+            'The cramped cowlings often caught fire in flight and earned the aircraft the nickname “Reichsfeuerzeug” (the Reich’s lighter). The exhaust layout, fuel and oil leaks, and poor ventilation and maintenance access made the problem worse. Many changes during production and the DB 610 greatly reduced the fires, but the reputation stayed with the aircraft.',
+          ),
+        ],
+      },
+      {
+        h: t('A-3’ten A-5’e', 'From the A-3 to the A-5'),
+        p: [
+          t(
+            'Erken uçaklar yönde kararsızdı ve bombayı isabetsiz atıyordu. A-3 ile kanadın arkasındaki gövde 1,6 m uzatıldı; sonraki bütün He 177’ler bu uzun gövdeyle üretildi. A-5 güçlendirilmiş kanat, kısaltılmış amortisör bacakları ve kanat altında dış askılar getirdi.',
+            'Early aircraft were unsteady in yaw and bombed inaccurately. The A-3 lengthened the fuselage behind the wing by 1.6 m, and every later He 177 was built with the longer fuselage. The A-5 brought a strengthened wing, shortened undercarriage oleo legs and external racks under the wings.',
+          ),
+          t(
+            'Savunma silahları da büyüdü: kokpitin arkasında uzaktan kumandalı, iki MG 131’li FDL 131Z sırt tareti; arka sırtta elle kullanılan bir MG 131 tareti; kuyrukta kabarık camlı nişancı yerinde çoğunlukla 20 mm MG 151. Burnun altındaki uzun Bola gondolunun önünde 20 mm top, arkasında 13 mm makineli vardır. Ana takım her naselde iki bacaktan oluşur: içteki içe, dıştaki dışa kanattaki yuvasına toplanır.',
+            'The defensive guns grew as well: the remote-controlled FDL 131Z dorsal turret with two MG 131s behind the cockpit, a manned MG 131 turret on the rear of the back, and in the tail, behind bulged glazing, usually a 20 mm MG 151. The long Bola gondola under the nose has a 20 mm cannon at its front and a 13 mm machine gun at its rear. Each nacelle has two main undercarriage legs: the inner one retracts inward, the outer one outward into its well in the wing.',
+          ),
+        ],
+      },
+      {
+        h: t('İngiltere, Akdeniz ve Doğu', 'Britain, the Mediterranean and the East'),
+        p: [
+          t(
+            'He 177’ler 1944’ün başında İngiltere’ye yapılan Steinbock gece akınlarına katıldı. KG 40’ın ve KG 100’ün uçakları radyoyla güdümlenen Hs 293 süzülen bombasını ve Fritz X’i taşıyarak Müttefik gemilerine saldırdı. Doğu Cephesi’nde de kullanıldı; 1944’ün ikinci yarısında yakıt sıkıntısı uçuşlarını büyük ölçüde durdurdu.',
+            'He 177s took part in the Steinbock night raids on Britain early in 1944. The aircraft of KG 40 and KG 100 attacked Allied shipping with the radio-guided Hs 293 glide bomb and the Fritz X. The type was also used on the Eastern Front; in the second half of 1944 the fuel shortage largely grounded it.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır bombardıman uçağıdır ve yalnız yatay bombardıman yapar. Uzun bölmesine on iki SC 250, altı SC 500 ya da kırk sekiz SC 50, ağır bomba askısıyla dört SC 1000 alır; kanat köklerinin altındaki iki askıyla toplam yükü 6 tondur. Yüksekte He 111’den ve B-17G’den hızlıdır ama büyük ve ağırdır, yavaş döner. Sırttaki uzaktan kumandalı çift 13 mm taret üst yarıküreyi, arka sırt tareti, Bola’nın arka makinelisi ve kuyruktaki 20 mm top arkayı korur; Bola’nın önündeki 20 mm top ve burundaki MG 81 öne ateş eder.',
+        'In the game it is a heavy bomber that only bombs in level flight. Its long bay takes twelve SC 250s, six SC 500s or forty-eight SC 50s, or four SC 1000s with the heavy bomb rack; with the two racks under the wing roots the total load is 6 tonnes. At altitude it is faster than the He 111 and the B-17G, but it is big and heavy and turns slowly. The remote-controlled twin 13 mm dorsal turret covers the upper hemisphere; the rear dorsal turret, the rear gun of the Bola and the 20 mm cannon in the tail cover the rear, and the 20 mm cannon at the front of the Bola and the nose MG 81 fire forward.',
+      ),
+    ],
+  },
+  {
     id: 'hs129b2',
     summary: t(
       'Zırhlı burnunda tek pilot taşıyan çift motorlu saldırı uçağı: Doğu Cephesi’nde tanklara karşı kullanıldı, motorları ise hep sorun oldu.',
