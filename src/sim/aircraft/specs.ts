@@ -300,6 +300,12 @@ export interface AircraftSpec {
   /** Arka görüş (0 kör … 1 tam). */
   rearView: number;
   diveBrakes: boolean;
+  /**
+   * Flap ve takım açıkken Clmax çarpanı (yoksa 1,42) ve Cd0 çarpanı (yoksa FLAP_DRAG). Küçük flaplı, sabit takımlı uçakta
+   * genel çarpan fazla gelir: takımın sürüklemesi zaten Cd0'da, flap kanadın küçük bir parçası (Hs 123).
+   */
+  flapCl?: number;
+  flapDrag?: number;
   tactic: Tactic;
   visualRange: number;
   /** Kuyruk tekerlekli (yerde burnu havada durur). */
@@ -526,6 +532,8 @@ interface AircraftDef {
   gOnset?: number;
   rearView?: number;
   diveBrakes?: boolean;
+  flapCl?: number;
+  flapDrag?: number;
   tactic: Tactic;
   visualRange?: number;
   tailDragger: boolean;
@@ -1169,6 +1177,30 @@ const DEFS: AircraftDef[] = [
     buildTime: 160, cruiseAlt: 1500, vmaxKmh: 407, vmaxAlt: 3830,
   },
   {
+    // Hs 123 A-1: BMW 132 Dc (9 silindirli yıldız, kalkışta 880 PS / 647 kW); kanat alanı 24,85 m², açıklık 10,5 m, boy 8,33 m;
+    // boş 1.500 kg, yüklü 2.215 kg; 1.200 m'de 341 km/sa, tırmanış ~15 m/sn (oyunda bombasız 12,5: daha yükseği için pervane
+    // verimi gerçekçi olmaz), tavan 9.000 m, menzil 860 km. Burunda iki MG 17; alt kanatların altına dört SC 50, gövde altına bir
+    // SC 250 (en çok 450 kg). Pike bombardıman uçağı olarak tasarlandı, Polonya ve Fransa'da yakın destekte kullanıldı. Yakıt
+    // (~340 l) ve mermi sayısı belgelenmedi, varsayım.
+    id: 'hs123a1', name: 'Henschel Hs 123 A-1', abbr: 'Hs 123', origin: 'Almanya', year: 1936,
+    generation: 'P1', role: 'attacker', model: 'hs123',
+    description: 'Tek kişilik çift kanatlı pike ve saldırı uçağı. Sağlam metal yapısı ve alçakta iyi manevrasıyla cephenin hemen arkasından kalkıp yakın destek verir; alt kanatlarının altında dört SC 50 ya da gövdesinin altında bir SC 250 taşır. Yavaştır, avcılara karşı yalnız iki makineli tüfeği vardır.',
+    hp: 170, armor: 0.08, crew: 1, engine: radial('BMW 132 Dc', 620, 1200, { propEff: 0.8, sl: 1.04 }),
+    massEmpty: 1700, fuelKg: 250, wingArea: 24.85, span: 10.5, clMax: 1.5, oswald: 0.8, mcrit: 0.55, vneKmh: 580, nMax: 7,
+    roll: [70, 290, 280], tactic: 'turn', tailDragger: true, gOnset: 4.5,
+    // Ayrık iniş flapı yalnız alt kanadın iç firar kenarında (de.wikipedia "Spreiz-Landeklappen", çizimde taralı şerit), takım
+    // sabit: genel flap çarpanı Cd0'ı 0,04'ten 0,12'ye çıkarıyor, uçak düzleştirmede pist başına düşüyordu (16 inişte 6 kaza).
+    // Küçük flap Clmax'ı ~%10 artırır, Cd0'a ~0,01 ekler: 16/16 iniş.
+    flapCl: 1.1, flapDrag: 1.3,
+    guns: [gun('mg792', 2, 500, 'cowl')],
+    loadouts: [
+      bombs('sc50x4', '4 × SC 50', BOMBS.b50, 4, 0.05),
+      bombs('sc250', '1 × SC 250', BOMBS.b250, 1, 0.04),
+    ],
+    dive: { diveAngle: 60, releaseAlt: 800 },
+    buildTime: 90, cruiseAlt: 1500, vmaxKmh: 341, vmaxAlt: 1200,
+  },
+  {
     // Ki-21-Ic (Tip 97 ağır bombardıman uçağı; Francillon): iki Nakajima Ha-5 Kai, kalkışta 950 bg; kanat alanı 69,6 m², boş 4.691 kg,
     // yüklü ~7.500 kg; 4.000 m'de 432 km/sa, 5.000 m'ye 13 dk 55 sn, tavan 8.600 m. Normal bomba yükü 750 kg, en çok 1.000 kg (bölmede).
     // Burunda, sırtta, karında ve iki yanda 7,7 mm el tüfeği, kuyrukta uzaktan kumandalı tüfek (Ic). Mürettebat zırhı hafif, depolar
@@ -1809,7 +1841,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, bf110c: 12.1, fw190a5: 8.95, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, yak1: 8.48, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
@@ -1842,7 +1874,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? 0.12, mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1,

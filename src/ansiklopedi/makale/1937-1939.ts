@@ -589,4 +589,70 @@ export const A1937_1939: Article[] = [
       ),
     ],
   },
+  {
+    id: 'hs123a1',
+    summary: t(
+      'Sağlam, tek kişilik çift kanatlı pike ve yakın destek uçağı. Cepheden çekilmesi gerektiği hâlde yıllarca savaştı.',
+      'A rugged single-seat biplane dive bomber and close-support aircraft that stayed at the front for years after it was meant to retire.',
+    ),
+    lead: t(
+      'Henschel Hs 123, Luftwaffe’nin Ju 87 hazır olana dek kullanacağı ara çözüm olarak çizilmiş, tek kişilik, metal yapılı bir çift kanatlıdır. Pike bombardıman uçağı olarak kısa ömürlü olacağı düşünülüyordu; ama İspanya’da, Polonya’da, Fransa’da ve Doğu Cephesi’nde cephenin hemen arkasındaki çayırlardan kalkıp kara birliklerine yakın destek verdi. Uçak 1944 ortasına dek, yedek parça ve uçak kalmayana kadar cephede kaldı.',
+      'The Henschel Hs 123 is a single-seat, all-metal biplane drawn as a stop-gap for the Luftwaffe until the Ju 87 was ready. It was expected to have a short life as a dive bomber; instead it gave close support to ground troops in Spain, Poland, France and on the Eastern Front, flying from meadows just behind the front. It stayed at the front until mid-1944, when there were no airframes or spare parts left.',
+    ),
+    facts: [
+      { k: t('İlk uçuş', 'First flight'), v: t('Nisan 1935 (Hs 123 V1); 8 Mayıs 1935’te Ernst Udet Johannisthal’da gösterdi', 'April 1935 (Hs 123 V1); demonstrated by Ernst Udet at Johannisthal on 8 May 1935') },
+      { k: t('Hizmete giriş', 'Entered service'), v: t('1936 sonbaharı', 'Autumn 1936') },
+      { k: t('Tasarımcı', 'Designer'), v: t('Friedrich Nicolaus', 'Friedrich Nicolaus') },
+      { k: t('Üretici', 'Manufacturer'), v: t('Henschel Flugzeug-Werke; bir kısmını AGO yaptı', 'Henschel Flugzeug-Werke; some were built by AGO') },
+      { k: t('Üretim', 'Number built'), v: t('Yaklaşık 250–265 (kaynaklar ayrışır)', 'About 250–265 (sources differ)') },
+      { k: t('Motor', 'Engine'), v: t('BMW 132 Dc, dokuz silindirli yıldız, 880 PS', 'BMW 132 Dc, nine-cylinder radial, 880 PS') },
+      { k: t('Azami hız', 'Top speed'), v: t('341 km/sa, 1.200 m’de', '341 km/h at 1,200 m') },
+      { k: t('Silahlar', 'Armament'), v: t('2 × 7,92 mm MG 17; en çok 450 kg bomba: alt kanatların altında dört SC 50, gövde altında bir SC 250', '2 × 7.92 mm MG 17; up to 450 kg of bombs: four SC 50 under the lower wings, one SC 250 under the fuselage') },
+      { k: t('Mürettebat', 'Crew'), v: t('1', '1') },
+      { k: t('Kanat açıklığı / uzunluk', 'Span / length'), v: t('10,5 m (alt kanat 8,0 m) / 8,33 m', '10.5 m (lower wing 8.0 m) / 8.33 m') },
+    ],
+    sections: [
+      {
+        h: t('Ara çözüm', 'A stop-gap'),
+        p: [
+          t(
+            'Luftwaffe dalışla bomba bırakan bir uçak istediğinde asıl çözüm tek kanatlı Ju 87 olacaktı, ama ondan önce hızla üretilecek bir ara uçak gerekiyordu. Henschel’in yanıtı, alt kanadı üst kanadından belirgin biçimde küçük, kanatları tel gerdirmesiz, tek I dikmeyle bağlı bir çift kanatlıydı. Gövde metal kabuktu; kumanda yüzeyleri ve kanatların arka kısmı kumaş kaplıydı. Alt kanadın iç firar kenarında küçük ayrık iniş flapları vardı.',
+            'When the Luftwaffe asked for an aircraft that could bomb in a dive, the real answer would be the monoplane Ju 87, but a stop-gap that could be built quickly was needed first. Henschel’s answer was a biplane whose lower wing was clearly smaller than the upper, with no bracing wires and a single I-strut on each side. The fuselage was a metal shell; the control surfaces and the rear of the wings were fabric-covered. Small split landing flaps sat on the inner trailing edge of the lower wing.',
+          ),
+          t(
+            'İlk üç prototipten ikisi hızlı dalışta kanat yapısı dayanmadığı için düştü. Dördüncü prototipte üst kanadı gövdeye bağlayan dikmeler güçlendirildi ve sorun çözüldü.',
+            'Two of the first three prototypes crashed when their wing structure failed in high-speed dives. The fourth prototype had stronger struts between the upper wing and the fuselage, which cured the problem.',
+          ),
+        ],
+      },
+      {
+        h: t('İspanya’dan Fransa’ya', 'From Spain to France'),
+        p: [
+          t(
+            '1937 başında beş Hs 123 İspanya’ya, Lejyon Kondor’a gönderildi. Küçük bomba yükü ve kısa menziliyle bombardıman uçağı olarak yetersiz kaldı, ama alçaktan kara birliklerine saldırınca çok etkiliydi; İspanyollar ona “Angelito” (küçük melek) dedi. İspanya’daki başarısı, ardılı olacak Hs 129’un istenmesine yol açtı.',
+            'In early 1937 five Hs 123s were sent to Spain with the Condor Legion. With its small bomb load and short range it fell short as a bomber, but it was very effective when it attacked ground troops from low level; the Spanish called it “Angelito” (little angel). Its success in Spain led to the request for its successor, the Hs 129.',
+          ),
+          t(
+            '1939’da Polonya’da ve 1940’ta Fransa’da yakın destek birliğiyle savaştı. Pilot motorun devrini değiştirerek kesik, sert sesini makineli tüfek ateşine benzetebiliyordu; alçaktan geçen Hs 123’ün sesi yerdeki askerleri korkuttu.',
+            'It fought with a close-support unit in Poland in 1939 and in France in 1940. By changing the revs, the pilot could make the engine’s harsh, staccato noise sound like bursts of gunfire; the sound of a low-flying Hs 123 frightened the troops below.',
+          ),
+        ],
+      },
+      {
+        h: t('Doğu Cephesi', 'The Eastern Front'),
+        p: [
+          t(
+            'Haziran 1941’de Sovyetler Birliği’ne saldırıda hâlâ cephedeydi. Çamurun, karın, yağmurun ve buzun daha gelişmiş uçakları sık sık yerde bıraktığı bu cephede iyi iş gördü: basit ve sağlam yapısıyla ileri tarla havaalanlarından uçabiliyor, ağır ateş altında aldığı hasarla dönebiliyordu. 1943 başında cephedeki komutan Wolfram von Richthofen üretimin yeniden başlatılıp başlatılamayacağını sordu; ama üretim kalıpları çoktan sökülmüştü. Kalan uçaklar 1944 ortasında Ju 87’lerle değiştirildi.',
+            'In June 1941 it was still at the front for the attack on the Soviet Union. It did well on a front where mud, snow, rain and ice took a heavy toll on more advanced aircraft: its simple, rugged structure let it fly from forward field airstrips and come home with damage taken under heavy fire. In early 1943 the front commander Wolfram von Richthofen asked whether production could be restarted, but the jigs had long since been taken apart. The last aircraft were replaced by Ju 87s in mid-1944.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda tek kişilik taarruz uçağıdır: alçaktan ya da pike freni olmadan yaklaşık 60 derecelik bir dalışla bomba bırakır. Alt kanatların altında dört SC 50, gövde altında bir SC 250 ya da ikisini birlikte taşır; motor kaportasının üstünde iki MG 17 vardır. Kanat yükü düşük olduğu için alçakta dar döner, ama yavaştır ve avcılara karşı refakat ister.',
+        'In the game it is a single-seat ground-attack aircraft: it bombs from low level, or without dive brakes from a dive of about 60 degrees. It carries four SC 50 under the lower wings, one SC 250 under the fuselage, or both; two MG 17 sit above the engine cowling. With its low wing loading it turns tightly at low level, but it is slow and needs an escort against fighters.',
+      ),
+    ],
+  },
 ];

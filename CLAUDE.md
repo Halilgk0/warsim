@@ -110,7 +110,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       başka oyun görüntüleri yalnız ayrıntı için; Kasei 25'in gücü 800 kg yükle 5.000 m'ye 10 dk 24 sn tırmanışa göre kısıldı), Henschel
       Hs 129 B-2 (`hs129b2`, model `hs129`; Almanya'nın taarruz şeridinin başı, Il-2 gibi `a_tub` ister; üç görünüş çiziminden, üçgen kesitli
       gövde `JetHull` `pTop` 1,3 ile; nişangâh camın önünde dışarıda; ana takım geriye toplanır, menteşe tekerin naselde yarı görünür
-      kalacağı yerde; gövde altı ETC'ye R2 kitinin 30 mm MK 101 gondolu `pod101`; taarruz uçağı olduğu için `CEILINGS`'te yok). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      kalacağı yerde; gövde altı ETC'ye R2 kitinin 30 mm MK 101 gondolu `pod101`; taarruz uçağı olduğu için `CEILINGS`'te yok), Henschel Hs 123 A-1 (`hs123a1`, model `hs123`; çift kanatlı: üst kanat `WR`,
+      alt kanat `WR2`, `geo_al.mjs` ve `doku.py` alt kanadı `WR2`'den tanır; `fabric_aft` kanadın kumaş kaplı arka kısmı; takım tulumları
+      modelin parçası, `landingGear` boş; boya kullanıcı isteğiyle iki renk, RLM 70/65; ayrık flap yalnız alt kanatta, etkisi tanımda
+      `flapCl`/`flapDrag`: genel flap çarpanı Cd0'ı 0,04 olan sabit takımlı uçakta 0,12'ye çıkarıp düzleştirmede düşürüyordu; taarruz
+      şeridinde Hs 129'un önünde). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

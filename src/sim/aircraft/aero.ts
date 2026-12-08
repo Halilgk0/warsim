@@ -53,7 +53,7 @@ export function waveCd(s: AircraftSpec, M: number): number {
 /** Mach'a bağlı azami kaldırma katsayısı (buffet). */
 export function clMaxAt(s: AircraftSpec, M: number, flaps: boolean): number {
   const buffet = 1 - 0.35 * smoothstep(s.mcrit - 0.12, s.mcrit + 0.15, M);
-  return s.clMax * (flaps ? 1.42 : 1) * buffet;
+  return s.clMax * (flaps ? s.flapCl ?? 1.42 : 1) * buffet;
 }
 
 /** Yüksek Mach'ta yunuslama kumandasının etkisi (Mach tuck): 1 = tam, 0 = kumanda kilitli. */
@@ -168,7 +168,7 @@ export function liftLimitG(s: AircraftSpec, v: number, h: number, mass: number, 
 
 /** 1G tutunma hızı (gerçek hız, m/s). */
 export function stallSpeedAt(s: AircraftSpec, h: number, mass: number, flaps: boolean): number {
-  return Math.sqrt((2 * mass * G) / (RHO0 * sigma(h) * s.wingArea * s.clMax * (flaps ? 1.42 : 1)));
+  return Math.sqrt((2 * mass * G) / (RHO0 * sigma(h) * s.wingArea * s.clMax * (flaps ? s.flapCl ?? 1.42 : 1)));
 }
 
 /** Gösterge hızına göre yuvarlanma hızı (rad/s): yavaşta kumanda etkisiz, çok hızlıda kanatçıklar ağırlaşır. */

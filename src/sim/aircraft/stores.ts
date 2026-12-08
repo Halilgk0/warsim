@@ -620,6 +620,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'r2', name: 'MK 101 top gondolu (30 mm) + 2 × SC 50', place: [P('c', 'pod101'), P('w', 'sc50')] },
     ],
   },
+  // Hs 123 A-1: gövde altında ETC (bir SC 250), alt kanatların altında ikişer SC 50; en çok 450 kg
+  hs123a1: {
+    maxLoad: 450, hardpoints: [C(250, ['bomb']), W(50, ['bomb'], 2, { at: 0.45 })],
+    presets: [
+      { id: 'sc50x4', name: '4 × SC 50', place: [P('w', 'sc50', 2)] },
+      { id: 'sc250', name: '1 × SC 250', place: [P('c', 'sc250')] },
+      { id: 'mix', name: '1 × SC 250 + 4 × SC 50', place: [P('c', 'sc250'), P('w', 'sc50', 2)] },
+    ],
+  },
   // B6N2: gövde altında tek askı (B5N gibi): 800 kg, 2 × 250 kg ya da 6 × 60 kg
   b6n2: {
     maxLoad: 800, hardpoints: [hp('c', 'Gövde altı', 'center', 1, 6, 800, ['bomb'])],

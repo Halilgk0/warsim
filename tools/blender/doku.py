@@ -76,6 +76,10 @@ STYLES = {
     'ju87d': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.05, cowl=0.6, cell=1.7, walk_both=True, spats=(1.46, -2.02)),
     # Hs 129 B-2 (Doğu Cephesi): kıymık desen, kuyruğun önünde sarı gövde bandı; burnun ucu ve kanat uçlarının altı sarı (aşağıda)
     'hs129': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.1, ndemarc=-0.45, cell=1.8, walk_both=True, band=0xD8B43A, band_w=0.25),
+    # Hs 123 A-1: iki renk, üstte RLM 70, altta RLM 65 (kıymık desen yok); kanatların arka kirişten sonrası, kumanda yüzeyleri kumaş;
+    # tozlukların yanları üst renk; yıpranmış servis boyası
+    'hs123': dict(scheme='plain', top=0x3B4737, under=0x9FB4C4, demarc=-0.3, cowl=0.69, fabric=('ail', 'elev', 'rud'), fabric_aft=0.64,
+                  spars=(0.22, 0.64), rib=0.28, spec=0.32, wear=0.45, walk_both=True, spats=(1.12, -1.62), pos_demarc=-0.45),
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
     # Sovyet AMT püskürtme: Il-2 (arka gövde ahşap), Pe-2, Il-10; Yak-3 ve La-7 ahşap
     'il2': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.3, wood_aft=-1.2, cell=1.9, feather=0.14),
@@ -405,6 +409,14 @@ else:
     zs_ = np.linspace(WR[0, 2] - WR[0, 3], WR[0, 2], 24)
     AXW = float(np.interp(zs_, HZ[:, 0], HZ[:, 1]).max()) + 0.03
     wing = solid & (ax > AXW) & (np.abs(y - wy_) < wt * 0.6 + 0.05) & (z < wle + 0.08) & (z > wle - wch - 0.1) & ~nac & ~tailplane
+    if META.get('WR2'):
+        # Çift kanatlı (Hs 123): alt kanat WR2'den. Kanat satırına bağlı her şey (kiriş, nervür, bakım kapağı, boya ayrımı) alt
+        # kanatta onun satırlarından; üst kanat gövdenin üstünden geçer, ortası da kanat sayılır
+        WR2 = np.array(META['WR2'], np.float64)
+        YSPLIT = (float(WR[:, 1].mean()) + float(WR2[:, 1].mean())) / 2
+        lw_ = y < YSPLIT
+        wy_, wle, wch, wt = (np.where(lw_, np.interp(ax, WR2[:, 0], WR2[:, i]), a_) for i, a_ in zip((1, 2, 3, 4), (wy_, wle, wch, wt)))
+        wing = solid & (lw_ & (ax > AXW) | ~lw_) & (np.abs(y - wy_) < wt * 0.6 + 0.05) & (z < wle + 0.08) & (z > wle - wch - 0.1) & ~nac & ~tailplane
     fus = solid & ~wing & ~tailplane & ~fin & ~nac
     fabric = np.zeros_like(solid)
     for p_ in ST.get('fabric', ()):
@@ -858,6 +870,12 @@ else:
     # (wood_wing) perçin yok, kiriş birleşimi hafif, kontrplak dalgası
     xc = (wle - z) / np.maximum(wch, 0.3)
     ww = ST.get('wood_wing', False)
+    fa_ = np.zeros_like(wing)
+    if ST.get('fabric_aft'):
+        # Kanadın arka kirişten sonrası kumaş kaplı (Hs 123): nervür bantları, perçin yok
+        fa_ = wing & (xc > ST['fabric_aft'])
+        fabric |= fa_
+        H += rib_tapes(ax, fa_, ST.get('rib', 0.3))
     for sp in ST.get('spars', (0.25, 0.62)):
         d = (xc - sp) * wch
         g = seam(d) * wing * (0.4 if ww else 1.0)
@@ -869,7 +887,7 @@ else:
         H += 0.0004 * (fbm(x * 5, y * 5, z * 5, 3) - 0.5) * wing
     else:
         rr_ = np.mod(ax - AXW, ST.get('rib', 0.36)) - ST.get('rib', 0.36) / 2
-        H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+        H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95) * ~fa_
     s_span = float(WR[-1, 0])
     for (u0, u1, v0, v1) in ((0.16, 0.28, 0.2, 0.5), (0.42, 0.55, 0.18, 0.45)):
         g = rect(u0 * s_span, u1 * s_span, v0, v1, ax, xc, wing & (ny < -0.3))
@@ -1095,12 +1113,23 @@ else:
     wg2 = down((wing | ail | flp).astype(np.float32)) > 0.5
     tp2 = down((tailplane | elev).astype(np.float32)) > 0.5
     wyd = np.interp(np.abs(x2), WR[:, 0], WR[:, 1])
+    if META.get('WR2'):
+        wyd = np.where(y2 < YSPLIT, np.interp(np.abs(x2), WR2[:, 0], WR2[:, 1]), wyd)
     dm, dmw = ST.get('demarc', -0.4), 0.1
     if ST.get('soft_demarc'):
         # Püskürtme ayrım çizgisi (ABD zeytin yeşili / nötr gri): kıvrık ve yumuşak
         dm, dmw = dm + 0.14 * (fbm(x2 * 1.4, y2 * 1.4, z2 * 1.4, 3) - 0.5), 0.2
     ndm = dm + (ST['ndemarc'] - ST.get('demarc', -0.4)) if 'ndemarc' in ST else dm
     upper = np.where(fus2, np.clip((ny2 - dm) / dmw, 0, 1), np.clip((ny2 + 0.05) / 0.08, 0, 1))
+    if ST.get('pos_demarc') is not None:
+        # Gövdede ayrım yükseklikten (normalden değil): silindir kapağı çıkıntılarının ve dikmelerin aşağı bakan yüzü alt renge
+        # boyanıyordu (Hs 123). Gövdenin yanından dışarıda kalan parçalar (I-dikme, kabin ve kuyruk dikmeleri) verilen yüksekliğin
+        # üstünde üst renkte; aşağıdakiler (takım) normal kuralında, tozluklar aşağıda kendi kuralında
+        hcy2 = np.interp(z2, HZ[:, 0], (HZ[:, 2] + HZ[:, 3]) / 2)
+        hh2 = np.maximum(np.interp(z2, HZ[:, 0], (HZ[:, 2] - HZ[:, 3]) / 2), 0.1)
+        inside = np.abs(x2) < np.interp(z2, HZ[:, 0], HZ[:, 1]) + 0.15
+        upper = np.where(fus2 & inside, np.clip(((y2 - hcy2) / hh2 - dm) / dmw, 0, 1), upper)
+        upper = np.where(fus2 & ~inside & (y2 > ST['pos_demarc']), 1.0, upper)
     # Nacelle: eksene göre yükseklikle (ndemarc yarıçapın kesri; dairesel kesitte normalin y'siyle aynı ölçü)
     upper = np.where(nac2, np.clip((down(nrel) - ndm) / 0.12, 0, 1), upper)
     upper = np.where(wg2, np.clip((y2 - wyd + 0.005) / 0.012, 0, 1), upper)
@@ -1112,6 +1141,8 @@ else:
         sp2 = down((solid & (np.abs(ax - sx_) < 0.4) & (y < -0.7) & (z > -1.1) & (z < 0.75)).astype(np.float32)) > 0.5
         upper = np.where(sp2, np.clip((y2 - sy0) / 0.06, 0, 1), upper)
     WALK = (AXW, AXW + 1.0, WR[0, 2] - WR[0, 3] * 0.75, WR[0, 2] - 0.15)
+    if META.get('WR2'):
+        WALK = (AXW, AXW + 0.9, WR2[0, 2] - WR2[0, 3] * 0.8, WR2[0, 2] - 0.1)
     OIL = (float(NR[:, 0].mean()), NCY) if NAC else (min(ST.get('cowl', Z1), Z1) - 0.5, float(HZ[:, 3].mean()) * 0.5)
     if ST.get('jet'):
         OIL = (-999.0, -999.0)  # jette motor yağı izi yok (egzoz isi gölgelendiriciden)
@@ -1238,11 +1269,33 @@ col = col * (1 - 0.35 * oil[..., None]) + 0.35 * oil[..., None] * lin(0x2A2418)
 col = np.where(fabric2[..., None], col * np.array([1.02, 1.0, 0.97], np.float32) * (0.98 + 0.04 * n1[..., None]), col)
 # Boya dökülmesi: sol kanat kökünde basma yeri, hücum kenarları, kaporta dikişleri; altından alüminyum
 hi = fbm(x2 * 38, y2 * 38, z2 * 38, 3)
-walk = wing2 & (np.abs(x2) > WALK[0]) & (np.abs(x2) < WALK[1]) & (z2 > WALK[2]) & (z2 < WALK[3]) & (ny2 > 0.4) & ((x2 > 0) | (KIND in ('ju87b', 'he111')) | ST.get('walk_both', False))
+walk = wing2 & ((y2 < YSPLIT) if META.get('WR2') else True) & (np.abs(x2) > WALK[0]) & (np.abs(x2) < WALK[1]) & (z2 > WALK[2]) & (z2 < WALK[3]) & (ny2 > 0.4) & ((x2 > 0) | (KIND in ('ju87b', 'he111')) | ST.get('walk_both', False))
 lead = np.clip((nz2 - 0.85) / 0.12, 0, 1) * (wing2 | fin2) * (fbm(x2 * 2, y2 * 2, z2 * 2, 2) > 0.55)
 chip_m = np.maximum.reduce([walk * 0.5, lead * 0.3, (cav2 > 0.3) * (z2 > -1.4) * (fus2 | nac2) * 0.3])
 chip = (hi > 0.8 - 0.12 * chip_m) * (chip_m > 0) * ~fabric2
 col = np.where(chip[..., None], ALU * 0.62, col)
+if ST.get('wear'):
+    # Yıpranmış servis boyası (wear: 0–1): levhalar ayrı solmuş, üst yüzde geniş solma lekeleri, panel dikişlerinde kir çizgisi;
+    # dikiş boyunca, hücum kenarında, nacelle ağzında ve basma yerinde dökülme (altından alüminyum). Tek tonlu koyu boya
+    # pürüzsüz ve plastik gibi duruyordu (Kikka, 2026-12-07)
+    wv = ST['wear']
+    pan = hash3(np.floor(x2 / 0.7).astype(np.int64) + 31, np.floor((y2 + 3) / 0.5).astype(np.int64), np.floor((z2 + 10) / 0.8).astype(np.int64))
+    col *= (1 + 0.32 * wv * (pan - 0.5) * ~fabric2)[..., None]
+    col *= (1 + 0.24 * wv * (fbm(x2 * 0.8 + 5, y2 * 0.8, z2 * 0.8, 3) - 0.5) * upper)[..., None]
+    # Dikişin iki yanı ovulmuş, açık (koyu boyada koyu çizgi kayboluyordu); ortası kirli, koyu
+    band = np.clip(cav2 * 1.6, 0, 1)
+    for _ in range(3):
+        band = (band + np.roll(band, 1, 0) + np.roll(band, -1, 0) + np.roll(band, 1, 1) + np.roll(band, -1, 1)) / 5
+    # Ovulma yer yer: düzenli açık ızgara kareli kâğıt gibi duruyordu
+    rub = np.clip(band * 5, 0, 1) * np.clip((fbm(x2 * 1.6 + 2, y2 * 1.6, z2 * 1.6, 3) - 0.38) / 0.25, 0, 1) * ~fabric2
+    col = col * (1 + 0.35 * wv * rub[..., None]) + 0.007 * wv * rub[..., None]
+    col *= (1 - 0.5 * wv * np.clip(cav2 * 1.6, 0, 1))[..., None]
+    hi2 = fbm(x2 * 22 + 3, y2 * 22, z2 * 22, 3)
+    lead2 = np.clip((nz2 - 0.72) / 0.2, 0, 1) * (wing2 | fin2 | nac2)
+    wm = np.maximum.reduce([np.clip(cav2 * 1.6, 0, 1) * 0.55, lead2, walk * 0.45]) * wv
+    wchip = (hi2 > 0.8 - 0.22 * wm) * (wm > 0.05) * ~fabric2 * cov2
+    col = np.where(wchip[..., None], ALU * 0.68, col)
+    chip = chip | wchip
 # Tozlukların altı çamurlu (yalnız Ju 87)
 if KIND == 'ju87b':
     mud = spat2 * np.clip((-1.5 - y2) / 0.35, 0, 1) * (0.5 + 0.5 * fbm(x2 * 9, y2 * 9, z2 * 9, 3))
@@ -1251,6 +1304,9 @@ col = np.where(cov2[..., None], col, UNDER)
 srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.clip(col, 0, 1), 1 / 2.4) - 0.055)
 save(f'{KIND}_albedo.jpg', np.clip(srgb, 0, 1), 'JPEG', srgb=True)
 spec = np.where(fabric2, 0.12, ST.get('spec', 0.3)) * (1 - 0.5 * dirt) + chip * 0.7 + oil * 0.25
+if ST.get('wear'):
+    # Parlaklık lekeli: cilalı ve tozlu yerler, levha başına farklı (düz parlaklık plastik gibi)
+    spec = spec * (0.6 + 0.8 * fbm(x2 * 2.5 + 11, y2 * 2.5, z2 * 2.5, 3)) * (0.85 + 0.3 * pan)
 del camo, n1, streak, hi
 
 # ---------------------------------------------------------------- ortam gölgesi (Cycles AO) + dikiş kiri; parlaklık G'de

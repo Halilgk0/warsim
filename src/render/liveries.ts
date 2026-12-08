@@ -195,6 +195,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Ki-45 Kai Ko (1942): çıplak metal, burnun üstü yansıma önleyici koyu
   ki45: metal(),
   // Hs 129 B-2 (Doğu Cephesi, 1942–43): RLM 70/71 kırık desen, altı RLM 65; motor kaportalarının altı ve burnun altı sarı
+  // Hs 123 A-1: iki renk, üstte RLM 70, altta RLM 65 (kıymık desen yok)
+  hs123: { top: [RLM70], under: RLM65, finish: 'matte' },
   hs129: two(RLM70, RLM71, RLM65, { camo: 'splinter', nose: { color: RLM04, len: 0.6 } }),
   // B6N2 Tenzan (1944): donanma koyu yeşili, altı gri-yeşil; uzun Kasei kaportası koyu
   b6n: { top: [IJN_GREEN], under: IJA_GREY, finish: 'matte', nose: { color: 0x1e2228, len: 2.25 } },

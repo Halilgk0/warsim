@@ -2,7 +2,7 @@
 // açılıp doku pişirilsin (tools/blender/doku.py). Geçici tarayıcı profili, vite geliştirme sunucusu.
 //   node tools/blender/geo_al.mjs hurricane <çıktı.json>
 // Çıktı { parts, meta }: meta, modelin models.ts'teki çizim satırları (doku.py'nin genel yolu bölgeleri bunlardan kurar):
-// WR kanat, TR yatay kuyruk, NR motor nacellesi ve nacX (pods: bütün nacelleler), hull gövde kesitleri, fins dikey kuyruklar, screenZ ön cam,
+// WR kanat (çift kanatlıda üst; WR2 alt), TR yatay kuyruk, NR motor nacellesi ve nacX (pods: bütün nacelleler), hull gövde kesitleri, fins dikey kuyruklar, screenZ ön cam,
 // propZ pervane. Satırı olmayan model (WingOpts ile kurulanlar) için meta eksik kalır; o uçak doku.py'de elle tanımlanır.
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -85,6 +85,8 @@ function modelMeta(k) {
   }
   return {
     WR: arr(/const WR = (\[\[[\s\S]*?\],?\s*\]) as WingRow/) ?? (W ? [...(Wi ? rowsOf(Wi) : []), ...rowsOf(W)].sort((a, b) => a[0] - b[0]) : undefined),
+    // Çift kanatlının alt kanadı (Hs 123)
+    WR2: arr(/const WR2 = (\[\[[\s\S]*?\],?\s*\]) as WingRow/),
     TR: arr(/const TR = (\[\[[\s\S]*?\],?\s*\]) as WingRow/) ?? (T ? rowsOf(T) : undefined),
     NR,
     nacX: pods[0]?.x,
