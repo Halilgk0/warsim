@@ -34,6 +34,7 @@ export const BENCH: [string, string, number, number, string, number?, number?][]
   ['me262', 'meteor3', 0.55, 0.75, 'Me 262 daha hızlı ve ağır silahlı'],
   ['ki43', 'hurricane1', 0.5, 0.7, 'Malaya / Burma 1942: Hayabusa dönüşte üstün, silahı zayıf'],
   ['ki43', 'p40e', 0.35, 0.55, 'Çin / Burma: P-40 dal-vur ile dengeyi kurdu'],
+  ['lagg3', 'bf109f', 0.15, 0.4, '1941: LaGG-3 Yak-1’in motoruyla ağır; Bf 109 F hız ve tırmanışta üstün'],
   ['mig3', 'bf109f', 0.05, 0.25, '1941: MiG-3 yüksekte hızlı, alçakta ağır ve geniş döner; 3–5 km’de Bf 109 F açık ara üstün'],
   ['yak1', 'bf109f', 0.3, 0.5, '1941–42: Bf 109 F hız ve tırmanışta üstün, Yak-1 dönüşte'],
   ['ki44', 'p40e', 0.45, 0.65, 'Çin 1943: Shoki hızlı tırmanır ve dalar; dönüş savaşında P-40 üstün'],

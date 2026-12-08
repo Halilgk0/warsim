@@ -99,6 +99,8 @@ STYLES = {
     'il10': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.3, cell=1.8, feather=0.14),
     'yak1': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.25, cowl=0.4, wood_aft=-1.85, wood_wing=True, cell=1.6, feather=0.14, fabric=('ail', 'elev', 'rud')),
     # MiG-3 (1941): düz AII yeşili üst, AMT-7 açık mavi alt; ahşap dış kanat ve arka gövde (kokpitin arkası)
+    # LaGG-3: 1942 yaz boyası; motor kaportası metal, kokpitten geriye gövde ve kanat ahşap (delta kontrplak)
+    'lagg3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cowl=-0.35, wood_aft=-0.45, wood_wing=True, cell=1.6, feather=0.14, fabric=('ail', 'elev', 'rud')),
     'mig3': dict(scheme='plain', top=0x56653A, under=0x93B2C4, demarc=-0.3, soft_demarc=True, cowl=-0.2, wood_aft=-2.0, wood_wing=True, fabric=('ail', 'elev', 'rud'), spec=0.28),
     'yak3': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.4, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
     'la7': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=1.1, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),

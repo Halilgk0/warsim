@@ -26,6 +26,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ki43: 'nakajima-ki-43-i-hayabusa',
   yak1: 'yakovlev-yak-1',
   mig3: 'mikoyan-gurevich-mig-3',
+  lagg3: 'lavochkin-gorbunov-gudkov-lagg-3',
   spitfire5: 'supermarine-spitfire-mk-vb',
   bf109f: 'messerschmitt-bf-109-f-4',
   il2: 'ilyushin-il-2',

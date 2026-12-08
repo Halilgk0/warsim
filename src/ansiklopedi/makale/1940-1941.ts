@@ -291,6 +291,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'lagg3',
+    summary: t(
+      'Tümüyle ahşap Sovyet avcısı: sağlam ama ağır; gövdesinden La-5 ve La-7 doğdu.',
+      'An all-wooden Soviet fighter: sturdy but heavy; the La-5 and La-7 grew out of its airframe.',
+    ),
+    lead: t(
+      'LaGG-3, adını üç tasarımcısından alır: Semyon Lavoçkin, Vladimir Gorbunov ve Mihail Gudkov. Metal kıt olduğu için gövdesi ve kanadı reçine emdirilmiş kontrplaktan yapıldı. 1941’de Yak-1 ve MiG-3 ile birlikte Sovyet birliklerine giren üç yeni avcıdan biriydi; motoru Yak-1’inkiyle aynıydı ama ondan ağırdı. Asıl mirası, gövdesine radyal motor takılarak doğan La-5 oldu.',
+      'The LaGG-3 takes its name from its three designers: Semyon Lavochkin, Vladimir Gorbunov and Mikhail Gudkov. Because metal was scarce, its fuselage and wing were made of resin-impregnated plywood. In 1941 it was one of the three new fighters, with the Yak-1 and the MiG-3, to reach the Soviet units; it had the same engine as the Yak-1 but was heavier. Its real legacy was the La-5, born when a radial engine was fitted to its airframe.',
+    ),
+    facts: [
+      { k: K.first, v: t('30 Mart 1940 (I-301 prototipi)', '30 March 1940 (I-301 prototype)') },
+      { k: K.service, v: t('1941', '1941') },
+      { k: K.maker, v: t('Lavoçkin, Gorbunov ve Gudkov; başta Gorki’deki 21 numaralı fabrika', 'Lavochkin, Gorbunov and Gudkov; above all Factory No. 21 in Gorky') },
+      { k: K.built, v: t('6.500’ü aşkın', 'More than 6,500') },
+      { k: K.engine, v: t('Klimov M-105P ya da M-105PF, 12 silindirli V sıra motor', 'Klimov M-105P or M-105PF, 12-cylinder V inline') },
+      { k: K.speed, v: t('Seriye göre yaklaşık 550–575 km/sa, 5.000 m dolaylarında', 'About 550–575 km/h depending on the series, at around 5,000 m') },
+      { k: K.guns, v: t('Göbekte 1 × 20 mm ShVAK top; burunda 12,7 mm UBS ve 7,62 mm ShKAS makineliler (sayısı seriye göre değişir)', '1 × 20 mm ShVAK cannon in the hub; 12.7 mm UBS and 7.62 mm ShKAS machine guns in the nose (the number varies with the series)') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('9,8 m / 8,81 m', '9.8 m / 8.81 m') },
+    ],
+    sections: [
+      {
+        h: t('Ahşaptan bir avcı', 'A fighter made of wood'),
+        p: [
+          t(
+            '1939’da Sovyet hükümeti aynı anda birkaç büroya yeni bir avcı ısmarladığında Lavoçkin, Gorbunov ve Gudkov’un I-301 tasarımı da yarışa girdi. Uçağın gövdesi ve kanadı “delta ağacı” denen malzemeden yapılıyordu: ince huş kaplamaları reçineyle emdirilip preste sertleştiriliyordu. Bu malzeme metal kadar kıt değildi ve yanmaya karşı da dayanıklıydı.',
+            'When in 1939 the Soviet government ordered a new fighter from several bureaus at once, the I-301 design of Lavochkin, Gorbunov and Gudkov entered the competition too. The fuselage and wing were made of a material called “delta wood”: thin birch veneers were impregnated with resin and hardened in a press. It was not as scarce as metal and it also resisted fire.',
+          ),
+          t(
+            'Ama malzeme ağırdı. Seri uçaklar prototipten daha ağır çıktı ve Yak-1 ile aynı motorla tırmanışta da dönüşte de geride kaldı. Kapağın arkasında kapakla aynı yükseklikte bir sırt uzanıyordu; radyatör kanadın altındaki karın teknesindeydi. Göbekten ateş eden 20 mm top ve burundaki makineliler güçlü bir silahlanma sayılırdı.',
+            'But the material was heavy. The production aircraft came out heavier than the prototype, and with the same engine as the Yak-1 they fell behind it both in the climb and in the turn. Behind the canopy a spine ran at canopy height; the radiator sat in the ventral bath under the wing. The 20 mm cannon firing through the hub and the machine guns in the nose counted as strong armament.',
+          ),
+        ],
+      },
+      {
+        h: t('Cephede ve La-5’e giden yol', 'At the front and the road to the La-5'),
+        p: [
+          t(
+            'LaGG-3 1941 ve 1942’nin zor aylarında cephede yoğun kullanıldı. Sağlamdı, isabet alınca kolay tutuşmuyordu ve dalışta iyi hızlanıyordu; ama ağırlığı ve kumandalarının sertliği yüzünden pilotlar ondan pek hoşlanmadı. Adının baş harflerini “cilalı, garantili tabut” diye okuyan acı bir şaka da bu yüzden yayıldı. Gorbunov’un hafifletme çalışmalarıyla sonraki seriler biraz daha hızlı ve çevik oldu.',
+            'The LaGG-3 was used heavily at the front in the hard months of 1941 and 1942. It was sturdy, did not catch fire easily when hit and picked up speed well in a dive; but because of its weight and stiff controls pilots did not much like it. That is why a bitter joke spread that read its initials as “varnished guaranteed coffin”. Gorbunov’s work to lighten it made the later series somewhat faster and more agile.',
+          ),
+          t(
+            '1942’de Lavoçkin’in bürosu aynı gövdeye Şvetsov ASh-82 radyal motorunu taktı. Ortaya çıkan La-5 çok daha güçlüydü ve LaGG-3’ün yerini aldı; ondan da La-7 doğdu. LaGG-3’ün üretimi 1944’te bitti.',
+            'In 1942 Lavochkin’s bureau fitted the Shvetsov ASh-82 radial engine to the same airframe. The resulting La-5 was far more powerful and took the LaGG-3’s place; the La-7 in turn grew out of it. LaGG-3 production ended in 1944.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda dönüş avcısıdır ama Yak-1’den ağırdır: aynı motorla daha yavaş tırmanır ve daha geniş döner, dalışta ise sağlamdır. Göbekte 20 mm ShVAK, burnunda bir 12,7 mm UBS ve iki 7,62 mm ShKAS taşır. Kanat altına iki FAB-100 bombası ya da altı RS-82 roketi takılabilir.',
+        'In the game it is a turn fighter but heavier than the Yak-1: with the same engine it climbs more slowly and turns wider, while it is sturdy in a dive. It carries a 20 mm ShVAK in the hub and one 12.7 mm UBS and two 7.62 mm ShKAS in the nose. Two FAB-100 bombs or six RS-82 rockets can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'b5n2',
     summary: t(
       'Donanmanın gemi taarruz uçağı: Pearl Harbor’da ve büyük uçak gemisi muharebelerinde torpido ve bomba taşıdı.',
