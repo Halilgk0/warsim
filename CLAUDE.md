@@ -615,6 +615,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Çift askının iki yanı ayrı yüklenir (2026-11-26): `Placement.side` (1 = sol kanat, modelde +x; −1 sağ; yoksa iki yan), adet
     `stores.ts` `pylonsOf` ile (sim, isabet tahmini, çizim `hardpointSlots` hep bundan). Hazır yük serbest kipe geçince iki yana bölünür
     (`splitSides`); "öbür yana da aynısı" düğmesi. Üstte başarı (devriyede en az yakıt) ve boş yüke göre farkı, bomba/roket, hız kaybı, menzil.
+  - Üst çubuk sığdırma (2026-12-08, oyuncu bildirimleri #66/#67: 1366 px ve altında, İngilizcede ve kasa büyüyünce Hangar, Araştırma,
+    Ayarlar ekran dışındaydı): `hud.ts` `fitTopbar` çubuğu ölçer, taşıyorsa `#topbar.fit1…fit5` adım adım sıkıştırır (Öğretici yalnız simge ve
+    günün saati gizli; hazine dökümü; araştırma kutusu; Ayarlar düğmesi; tam ekran düğmesi). Yine sığmazsa düğme grubu yana kaydırılır.
+    Yalnız ekran boyu, para ya da araştırma yazısının uzunluğu değişince yeniden ölçer. Üst çubuğa düğme eklemek bunu bozmaz; yeni öğe
+    gizlenebilecekse bir adım ekle. Ölçüm: scratchpad `ustcubuk/olc.cjs` (genişlik × dil × kasa).
   - Sol ve sağ oyun panelleri de aynı görünümde (`index.html` `.panel.slate`, kenar düğmeleri dahil); üst çubuk, ipucu satırı (`#hint`) ve
     inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
     arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça
@@ -625,6 +630,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     ikişerli, ansiklopedinin uçak kartı gibi metal levhalar (`news.ts` `row`, `.news-row`: solda kapak, sağda tarih, başlık, iki
     satır özet; liste açıkken pencere en çok 860 px). Ana menüdeki büyük haber kutusu `newsCard` olarak kaldı. Deneme: scratchpad `menu_koyu.cjs`, `pencere_koyu.cjs` (sahte oturumla).
   - `production.ts`: üretim menüsü (fabrika; uçak ve top satırları) ve yuva penceresi (bataryada top takma). Uçak satırında Üret'in altında satış satırı (2026-11-27, haber `ucak-satisi`): −, yazılabilir adet kutusu (`sellQty`, hazır sayısına kırpılır), +, "Sat · +kr" ve iki dokunuşla onay (`sellArm`); her satışta hangarda hazır bir uçak gider (o türden en çok hazır uçağı olan üsten, en yıpranmışı; `world.disposeAircraft`), üretim maliyetinin üçte biri döner (`economy.ts` `disposeRefund`, hasar ve yıpranma fark etmez), bakım personeli kendiliğinden boşa çıkar. Pencere açıkken yalnız `data-cell` hücreleri güncellenir; tam çizim düğmeyi kaçırıyordu. Resimler hazır dosya (`public/uretim`; araştırma dosyası ve `plan/` altındaki siluetler de): telefon bu pencereler için model kurmaz, liste metni kısa kalır. Yeni uçak ya da top eklenince, model değişince `npm run uretim:gorsel [ac-<uçak> gun-<top>]`.
+    Teslim bekleyen uçak (2026-12-08, oyuncu bildirimi #73): süresi dolan uçağı alacak, hangarında yer olan sağlam üs yoksa uçak bantta bekler
+    (`factory.ts` `stalled`: 'full' / 'nobase', kayda yazılmaz). Bekleme başlayınca günlüğe ve bir kez kırmızı bildirim (`game.ts` `watchFactories`);
+    satırda "hangarlar dolu", pencerenin üstünde neden ve çare (`hangarNote`); bantlardaki uçaklar sağlam üslerin boş yerini aşınca önceden uyarı.
+    Hangar sayısına havadaki uçaklar da girer (üs başına 24, Ek hangarlar ile 36). Eskiden uçak sessizce "0 sn kaldı"da bekliyordu.
   - `tutorial.ts`: öğretici. "Oyuna başla"da sorar; "Bir daha sorma" hesapta ya da misafirde tarayıcıda saklanır.
     Oyunun içinden konu listesi (2026-11-13, `openTopics`): üst çubuktaki düğmelerin en solundaki Öğretici (telefonda yalnız
     simge) ve duraklatma menüsü. `TOPICS` adımları konulara böler; ana maddeye basınca yalnız o konunun adımları bu harekâtın

@@ -28,6 +28,9 @@ export function skillName(skill: number): string {
   return L('Acemi', 'Rookie');
 }
 
+/** Üst çubuğun sıkışma adımları (Hud.fitTopbar). */
+const TOPBAR_FIT_STEPS = 5;
+
 const STAGE_NAMES: Record<string, string> = {
   hold: L('bekleme', 'holding'), toIaf: L('yaklaşma', 'approach'), final: L('son yaklaşma', 'final'),
   flare: L('düzleştirme', 'flare'), rollout: L('iniş koşusu', 'rollout'),
@@ -42,6 +45,9 @@ export class Hud {
   private timebar = $('timebar');
   private researchChip = $('research-chip');
   private moneyChip = $('money-chip');
+  private topbar = $('topbar');
+  private topActions = document.querySelector<HTMLElement>('#topbar .top-actions')!;
+  private fitKey = '';
   private missions = $('missions');
   private missionCount = $('mission-count');
   private throttle = 0;
@@ -193,6 +199,27 @@ export class Hud {
     this.renderHint();
     this.renderResearch();
     this.renderMoney();
+    this.fitTopbar();
+  }
+
+  /**
+   * Üst çubuk ekrana sığsın (2026-12-08, oyuncu bildirimleri #66/#67: dizüstünde, İngilizcede ve kasa büyüyünce Hangar,
+   * Araştırma ve Ayarlar ekran dışında kalıyordu; genişlik kuralları sonradan eklenen düğmeleri saymıyordu). Çubuk ölçülür,
+   * taşıyorsa adım adım sıkışır (style.css `#topbar.fitN`): 1 Öğretici yalnız simge, günün saati gizli; 2 hazine dökümü gizli;
+   * 3 araştırma kutusu gizli (Araştırma düğmesi aynı pencereyi açar); 4 Ayarlar gizli (Menü'de var); 5 tam ekran düğmesi gizli (masaüstünde F11). Yine sığmazsa düğme grubu
+   * yana kaydırılır. Yalnız genişlik, para ya da araştırma yazısının boyu değişince yeniden ölçülür.
+   */
+  private fitTopbar(): void {
+    const b = document.body.classList;
+    const key = `${innerWidth}x${innerHeight}|${b.contains('hud-off')}|${b.contains('menu-mode')}|${this.moneyChip.classList.contains('hidden')}|`
+      + `${this.moneyChip.textContent?.length ?? 0}|${Math.round((this.researchChip.textContent?.length ?? 0) / 6)}`;
+    if (key === this.fitKey) return;
+    this.fitKey = key;
+    const bar = this.topbar;
+    const acts = this.topActions;
+    const over = () => bar.scrollWidth > bar.clientWidth + 1 || acts.scrollWidth > acts.clientWidth + 1;
+    for (let i = 1; i <= TOPBAR_FIT_STEPS; i++) bar.classList.remove(`fit${i}`);
+    for (let i = 1; i <= TOPBAR_FIT_STEPS && over(); i++) bar.classList.add(`fit${i}`);
   }
 
   /** Hazine: kasa, son bir dakikanın geliri, maden ve ev geliri. */

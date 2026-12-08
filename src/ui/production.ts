@@ -9,7 +9,7 @@ import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftNode } from '../sim/tech';
 import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
-import { QUEUE_MAX } from '../sim/structures/factory';
+import { QUEUE_MAX, stallText } from '../sim/structures/factory';
 import { settings } from './settings';
 import { bar, esc, fmtDur, nf } from './dom';
 import { L, LOCALE } from '../i18n';
@@ -141,10 +141,14 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
   const first = f.queue[0]?.specId === sp.id ? f.queue[0] : null;
   const factor = 0.4 + 0.6 * (s.hp / s.maxHp);
   const price = aircraftPrice(sp);
+  // Süresi dolan ama teslim edilemeyen uçak: "0 sn kaldı" yerine bekleme (nedeni pencerenin üstünde)
+  const stuck = first && f.stalled
+    ? `<span class="prd-stall">${bar(100, 'var(--warn)', true)}</span><small class="bad">${f.stalled === 'full' ? L('hangarlar dolu', 'hangars full') : L('üs yok', 'no airbase')}</small>`
+    : null;
   return `<div class="${rowClass(!!first && s.active)} ac" data-rowkey="${key}">${head}
     ${cell(`${key}-svc`, 'prd-n', counter(L('Serviste', 'In service'), service))}
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del', sp.id))}
-    ${cell(`${key}-bar`, 'prd-prog', progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * sp.buildTime) / factor : 0, !first && queued > 0))}
+    ${cell(`${key}-bar`, 'prd-prog', stuck ?? progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * sp.buildTime) / factor : 0, !first && queued > 0))}
     <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(sp.id, 'fab-add', price, team.money, w.economyEnabled, QUEUE_MAX - f.queue.length, w.crewFree(s.team)))}
     ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(sp.id, readyCount(game, s.team, sp.id), disposeRefund(sp), 'ac', L('Hangarda hazır uçakları satar ya da parçalar: her biri için üretim maliyetinin üçte biri döner', 'Sells or scraps ready aircraft from your hangars: a third of the build cost comes back for each')))}</div>
   </div>`;
@@ -198,6 +202,8 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
     ? `<div class="prd-dest"><span class="muted small">${L('Uçaklar şu üsse gider:', 'Aircraft go to:')}</span><div class="seg prd-pick">${bases.map((b) => `<button class="${chosen?.s.id === b.s.id ? 'active' : ''}" data-act="fab-dest" data-id="${b.s.id}">${esc(b.s.name)}</button>`).join('')}</div></div>`
     : '';
   const idle = s.active ? '' : `<p class="note warn">${L('Fabrika çalışmıyor: inşaat ya da onarım sürüyor.', 'The factory is not running: under construction or repair.')}</p>`;
+  // Hangar yeri (2026-12-08, oyuncu bildirimi #73): teslim bekleyen uçağın nedeni; yer bantlardaki uçaklara yetmeyecekse önceden
+  const hangar = tab === 'ucak' ? hangarNote(game, s) : '';
   const planes = SPEC_LIST.filter((sp) => {
     const n = aircraftNode(sp.id);
     return sp.playable && !!n && !n.future;
@@ -218,10 +224,26 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
       ${pick}
       ${cell('prd-money', 'prd-money', `${w.economyEnabled ? `${L('Hazine', 'Treasury')} <b>${fmtMoney(team.money)}</b>` : ''}${w.personnelEnabled && tab === 'ucak' ? ` <span class="prd-pers" title="${L('Üretimde her uçak için 1 kişi ayrılır', 'One person is assigned per aircraft ordered')}">${ICON.person}<b class="${w.crewFree(s.team) < MAINT_CREW ? 'bad' : ''}">${w.crewFree(s.team)}</b> ${L('boşta', 'free')}</span>` : ''}`)}
     </div>
-    ${idle || dest ? `<div class="prd-sub">${idle}${dest}</div>` : ''}
+    ${idle || dest || hangar ? `<div class="prd-sub">${idle}${hangar}${dest}</div>` : ''}
     <div class="prd-list">${rows}</div>
     <div class="prd-foot"><span class="muted small">${note}</span>
       ${tab === 'ucak' ? `<label class="check"><input type="checkbox" data-act="fab-repeat" ${f.repeat ? 'checked' : ''}> ${L('Bitince tekrarla', 'Repeat when done')}</label>` : ''}</div>`;
+}
+
+/**
+ * Hangar uyarısı: bu fabrikanın biten uçağı teslim bekliyorsa nedeni ve çaresi; yoksa sağlam üslerdeki boş yer bütün fabrikaların
+ * bandındaki uçaklara yetmiyorsa önceden. Hangar sayısına havadaki uçaklar da girer.
+ */
+function hangarNote(game: Game, s: Structure): string {
+  const w = game.world;
+  const f = s.factory!;
+  if (f.stalled) return cell('prd-hangar', 'note warn', esc(stallText(f.stalled, SPEC_LIST.find((x) => x.id === f.queue[0]?.specId)?.name ?? '')));
+  if (!f.queue.length) return '';
+  const free = w.airbasesOf(s.team).reduce((a, b) => a + (b.s.active ? Math.max(0, b.freeSlots) : 0), 0);
+  const line = w.structures.reduce((a, x) => a + (x.team === s.team && x.factory && !x.destroyed ? x.factory.queue.length : 0), 0);
+  if (line <= free) return '';
+  return cell('prd-hangar', 'note warn', L(`Hangarlarda ${free} boş yer var, bantlarda ${line} uçak: yer açılmazsa fazlası teslim edilemez. Uçak sat, yeni üs kur ya da üsse "Ek hangarlar" yükseltmesini yap.`,
+    `There are ${free} free hangar places and ${line} aircraft on the lines: without more room the rest cannot be delivered. Sell aircraft, build a new base or give a base the "Extra hangars" upgrade.`));
 }
 
 /** Yuva penceresi: o an takılı top ve depodaki toplar. */

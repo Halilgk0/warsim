@@ -19,6 +19,7 @@ import { Layout } from './ui/layout';
 import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode } from './sim/tech';
+import { SPECS } from './sim/aircraft/specs';
 import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
@@ -844,6 +845,25 @@ export class Game {
       this.flightPhases.set(f.id, f.phase);
     }
     for (const id of this.flightPhases.keys()) if (!seen.has(id)) this.flightPhases.delete(id);
+    this.watchFactories();
+  }
+
+  /** Teslim bekleyen fabrikalar (bildirildi): yeni bekleme başlayınca bir kez kısa uyarı (2026-12-08, oyuncu bildirimi #73). */
+  private stalledFactories = new Set<number>();
+
+  private watchFactories(): void {
+    const now = new Set<number>();
+    for (const s of this.world.structures) {
+      const f = s.factory;
+      if (s.team !== this.playerTeam || !f?.stalled) continue;
+      now.add(s.id);
+      if (this.stalledFactories.has(s.id)) continue;
+      const name = SPECS[f.queue[0]?.specId]?.name ?? '';
+      this.toast(f.stalled === 'full'
+        ? L(`${s.name}: ${name} teslim edilemiyor, bütün hangarlar dolu`, `${s.name}: ${name} cannot be delivered, every hangar is full`)
+        : L(`${s.name}: ${name} teslim edilemiyor, sağlam hava üssü yok`, `${s.name}: ${name} cannot be delivered, no working airbase`), true);
+    }
+    this.stalledFactories = now;
   }
 
   toast(text: string, bad = false): void {

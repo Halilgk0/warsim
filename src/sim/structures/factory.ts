@@ -14,6 +14,15 @@ export interface ProductionItem {
   noMaint?: boolean;
 }
 
+/** Teslim edilemeyen uçağın nedeni ve çaresi (günlük, bildirim ve üretim penceresi). */
+export function stallText(why: 'full' | 'nobase', name: string): string {
+  return why === 'full'
+    ? L(`${name} bitti ama teslim edilemiyor: bütün hangarlar dolu. Uçak sat, yeni üs kur ya da üsse "Ek hangarlar" yükseltmesini yap.`,
+      `${name} is finished but cannot be delivered: every hangar is full. Sell aircraft, build a new base or give a base the "Extra hangars" upgrade.`)
+    : L(`${name} bitti ama teslim edilemiyor: sağlam hava üssü yok. Bir üs kur ya da onar.`,
+      `${name} is finished but cannot be delivered: there is no working airbase. Build or repair one.`);
+}
+
 /** Bantta en çok bu kadar sipariş (uçak ve top ayrı ayrı). */
 export const QUEUE_MAX = 30;
 
@@ -35,6 +44,11 @@ export class Factory {
   repeat = false;
   /** Oyuncunun seçtiği teslim üssü (yapı kimliği; null: bağlı olduğu üs, yoksa en yakın üs). */
   deliverTo: number | null = null;
+  /**
+   * Süresi dolan uçak teslim edilemiyor: 'full' bütün hangarlar dolu, 'nobase' sağlam üs yok (null: bekleyen yok). Kayda
+   * yazılmaz, her adımda yeniden bulunur. Eskiden uçak sessizce "0 sn kaldı"da bekliyordu (2026-12-08, oyuncu bildirimi #73).
+   */
+  stalled: 'full' | 'nobase' | null = null;
 
   /** Bitecek uçağın gideceği üs (hangarında yer olan); yoksa null. */
   target(world: World, s: Structure): Airbase | null {
@@ -71,19 +85,34 @@ export class Factory {
   }
 
   update(world: World, s: Structure, dt: number): void {
-    if (!s.active) return;
+    if (!s.active) {
+      this.stalled = null;
+      return;
+    }
     this.updateGuns(world, s, dt);
-    if (this.queue.length === 0) return;
+    if (this.queue.length === 0) {
+      this.stalled = null;
+      return;
+    }
     const item = this.queue[0];
     const spec = SPECS[item.specId];
     // Hasarlı fabrika yavaş üretir
     item.progress += (dt / spec.buildTime) * (0.4 + 0.6 * (s.hp / s.maxHp));
-    if (item.progress < 1) return;
+    if (item.progress < 1) {
+      this.stalled = null;
+      return;
+    }
     const base = this.target(world, s);
     if (!base) {
       item.progress = 1;
+      if (!this.stalled) {
+        // Bekleme başlayınca bir kez günlüğe (oyuncuya ayrıca kısa bildirim: game.ts watchFactories)
+        this.stalled = world.airbasesOf(s.team).some((b) => b.s.active) ? 'full' : 'nobase';
+        world.log(`${s.name}: ${stallText(this.stalled, spec.name)}`, s.team, 'build');
+      }
       return;
     }
+    this.stalled = null;
     this.queue.shift();
     const af = newAirframe(item.specId, s.team);
     if (item.noMaint) af.noMaint = true;
