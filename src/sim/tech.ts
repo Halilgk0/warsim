@@ -249,6 +249,8 @@ export const TECH: TechNode[] = [
     // Japon taarruz şeridinin başı; basamak A6M2, D3A1 ve B5N2 ile aynı (aynı yılın uçakları birbirine bağlanmasın)
     ac('ki51', 'taarruz', 2, 130, ['m_radial1']),
     ac('yak1', 'hafif', 2, 140, ['m_v12']),
+    // MiG-3 (1941): Sovyet enerji şeridinin başı (yüksek irtifa önleme avcısı), Yak-1 ile aynı basamak; La-7 bunun ardından
+    ac('mig3', 'enerji', 2, 140, ['m_v12']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
     // Hs 129 B-2 (1942): Almanya'nın taarruz şeridinin başı; zırhlı küvetle (Il-2 gibi), Il-2M3 ile aynı basamak
     ac('hs129b2', 'taarruz', 3, 170, ['a_tub', 'm_radial1']),

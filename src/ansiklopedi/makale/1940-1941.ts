@@ -235,6 +235,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'mig3',
+    summary: t(
+      'Yüksek irtifa için yapılmış Sovyet önleme avcısı: 7–8 km’de çok hızlı, alçakta ağır; 1941’de birliklerdeki en kalabalık yeni avcı.',
+      'A Soviet interceptor built for high altitude: very fast at 7–8 km, heavy down low; in 1941 the most numerous new fighter with the units.',
+    ),
+    lead: t(
+      'Mikoyan-Gurevich MiG-3, Artyom Mikoyan ile Mihail Gureviç’in kurduğu tasarım bürosunun ilk seri üretim avcısıydı ve MiG adının başlangıcı oldu. Uzun burnunun içinde yüksek irtifa için yapılmış büyük bir Mikulin motoru taşıyordu. Almanya’nın saldırdığı Haziran 1941’de Sovyet birliklerindeki yeni avcıların çoğu MiG-3’tü; ama savaş çoğunlukla alçakta geçti ve uçak asıl yerini Moskova’nın hava savunmasında buldu.',
+      'The Mikoyan-Gurevich MiG-3 was the first production fighter of the design bureau founded by Artem Mikoyan and Mikhail Gurevich, and the beginning of the MiG name. Its long nose held a large Mikulin engine built for high altitude. When Germany attacked in June 1941 most of the new fighters with the Soviet units were MiG-3s; but the fighting mostly took place low down, and the aircraft found its real place in the air defence of Moscow.',
+    ),
+    facts: [
+      { k: K.first, v: t('1940 (I-200 prototipi)', '1940 (I-200 prototype)') },
+      { k: K.service, v: t('1941', '1941') },
+      { k: K.maker, v: t('Mikoyan-Gureviç tasarım bürosu, Moskova 1 numaralı fabrika', 'Mikoyan-Gurevich design bureau, Factory No. 1 in Moscow') },
+      { k: K.built, v: t('3.000’i aşkın', 'More than 3,000') },
+      { k: K.engine, v: t('Mikulin AM-35A, 12 silindirli V sıra motor, kalkışta yaklaşık 1.350 bg', 'Mikulin AM-35A, 12-cylinder V inline, about 1,350 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 640 km/sa, 7.800 m’de; deniz seviyesinde yaklaşık 505 km/sa', 'About 640 km/h at 7,800 m; about 505 km/h at sea level') },
+      { k: K.guns, v: t('Burunda 1 × 12,7 mm Berezin BS ve 2 × 7,62 mm ShKAS makineli', '1 × 12.7 mm Berezin BS and 2 × 7.62 mm ShKAS machine guns in the nose') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10,2 m / 8,25 m', '10.2 m / 8.25 m') },
+    ],
+    sections: [
+      {
+        h: t('I-200’den MiG-3’e', 'From the I-200 to the MiG-3'),
+        p: [
+          t(
+            'Uçak, Polikarpov’un bürosunda başlayan I-200 tasarımından doğdu; projeyi Mikoyan ile Gureviç yönetti. Yüksek irtifada hızlı bir önleme avcısı isteniyordu; bu yüzden uçağın çevresine kurulduğu AM-35A, gücünü 6.000 m dolaylarında veriyordu. Prototip 1940 baharında uçtu ve ilk seri uçaklar MiG-1 adını aldı.',
+            'The aircraft grew out of the I-200 design begun in Polikarpov’s bureau; Mikoyan and Gurevich led the project. The requirement was an interceptor that was fast at high altitude, so the AM-35A it was built around gave its power at about 6,000 m. The prototype flew in the spring of 1940 and the first production aircraft were named MiG-1.',
+          ),
+          t(
+            'MiG-1’in menzili kısa, uçuşu da zordu. MiG-3’te ek bir yakıt deposu kondu, motor biraz öne alındı ve kapak arkası değiştirildi. Gövdenin ön kısmı çelik boru, arka gövde ve dış kanatlar ahşaptı. Kanadın hücum kenarında otomatik slatlar vardı, radyatör kokpitin altındaki karın teknesindeydi.',
+            'The MiG-1 had a short range and was hard to fly. The MiG-3 received an extra fuel tank, the engine was moved slightly forward and the rear of the canopy was changed. The forward fuselage was steel tube, the rear fuselage and outer wings were wood. The wing leading edge carried automatic slats, and the radiator sat in the ventral bath under the cockpit.',
+          ),
+        ],
+      },
+      {
+        h: t('Cephede ve Moskova üzerinde', 'At the front and over Moscow'),
+        p: [
+          t(
+            'Yüksek irtifada Bf 109’la boy ölçüşebiliyordu, ama Doğu Cephesi’nde dalaşlar çoğunlukla 4.000 m’nin altında geçiyordu. Orada MiG-3 ağırdı, kumandaları sertti ve sert dönüşte vrille girmeye yatkındı. Silahları da hafifti: bir 12,7 mm ve iki 7,62 mm. Sovyetlerin en başarılı aslarından Aleksandr Pokriškin savaşa MiG-3 ile başladı.',
+            'At high altitude it could match the Bf 109, but on the Eastern Front dogfights mostly took place below 4,000 m. Down there the MiG-3 was heavy, its controls were stiff and it was prone to spinning in a hard turn. Its armament was light too: one 12.7 mm and two 7.62 mm. Aleksandr Pokryshkin, one of the most successful Soviet aces, began the war in a MiG-3.',
+          ),
+          t(
+            '1941’in sonunda AM-35A’nın üretimi durduruldu: aynı fabrika Il-2 taarruz uçağının AM-38 motorunu yapacaktı. MiG-3’ün üretimi de bununla bitti. Kalan uçaklar uzun süre hava savunma birliklerinde, Moskova’yı yüksekten gelen keşif ve bombardıman uçaklarına karşı korudu.',
+            'At the end of 1941 production of the AM-35A was stopped: the same factory was to build the AM-38 engine of the Il-2 attack aircraft. That ended MiG-3 production too. The remaining aircraft served for a long time with the air defence units, guarding Moscow against reconnaissance aircraft and bombers coming in high.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda enerji avcısıdır: 7–8 km’de çok hızlıdır, alçakta ise ağırdır ve dönüşte Yak-1’in gerisinde kalır. Burnunda bir 12,7 mm BS ve iki 7,62 mm ShKAS taşır. Sert dönüşte vrille girmeye yatkındır. Kanat altına iki FAB-100 bombası ya da altı RS-82 roketi takılabilir.',
+        'In the game it is an energy fighter: very fast at 7–8 km, but heavy down low, and it turns worse than the Yak-1. It carries one 12.7 mm BS and two 7.62 mm ShKAS in the nose. It is prone to spinning in a hard turn. Two FAB-100 bombs or six RS-82 rockets can be carried under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'b5n2',
     summary: t(
       'Donanmanın gemi taarruz uçağı: Pearl Harbor’da ve büyük uçak gemisi muharebelerinde torpido ve bomba taşıdı.',
