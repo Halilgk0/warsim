@@ -546,7 +546,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Hata raporunda "Teknik bilgileri ekle" kutusu (varsayılan işaretli): kare hızı, ekran kartı, tarayıcı, ekran, grafik ayarları,
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
-  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): destekçi paketi, geri bildirim
+  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): Japon uçakları (2026-12-08; erken erişimde, görselde
+    kullanıcının videosu `public/news/japon-reklam.mp4`, sessiz döngü; düğme destekçi paketi), gizli dosya, destekçi paketi, geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
     (2. seviye 45 dk; 3. seviye hiç). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).

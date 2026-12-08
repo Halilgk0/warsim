@@ -2605,6 +2605,8 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   position: absolute; left: calc(10px * var(--ui)); top: calc(10px * var(--ui)); padding: calc(3px * var(--ui)) calc(9px * var(--ui));
   border-radius: var(--wing-s); background: rgba(20, 26, 23, 0.8); color: #ffd99a; font-size: calc(12px * var(--ui)); font-weight: 800;
 }
+/* Videolu tanıtım (Japon uçakları): dikey video kutuyu kırpılarak doldurur, uçaklar ortada kalır */
+.ad-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; display: block; }
 .ad-badges { position: absolute; left: calc(10px * var(--ui)); bottom: calc(10px * var(--ui)); display: flex; gap: calc(6px * var(--ui)); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .ad-text { padding: calc(16px * var(--ui)) calc(18px * var(--ui)) calc(6px * var(--ui)); overflow-y: auto; min-height: 0; }
 .ad-text h2 { margin: 0 0 calc(8px * var(--ui)); font-size: calc(19px * var(--ui)); line-height: 1.2; color: #ffffff; }

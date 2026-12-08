@@ -1,4 +1,5 @@
-// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: destekçi paketi, geri bildirim
+// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: Japon uçakları (2026-12-08, erken
+// erişimde; görselde video, düğme destekçi paketi), gizli dosya, destekçi paketi, geri bildirim
 // (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
@@ -20,6 +21,7 @@ import { EN, L } from '../i18n';
 
 /** Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez). */
 const KINDS = [
+  { id: 'japan', buy: true },
   { id: 'teaser', buy: false },
   { id: 'support', buy: true },
   { id: 'feedback', buy: false },
@@ -216,6 +218,7 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
+    if (kind === 'japan') return { html: this.japan(), label: L('Erken erişime katıl', 'Join early access'), run: () => this.hooks.support() };
     if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
     if (kind === 'teaser') return { html: this.teaser(), label: L('Merakla bekliyorum', 'Can’t wait'), run: () => {} };
@@ -281,6 +284,20 @@ export class AdBox {
           <li>${L('Araştırma ağacı yakında eskisi gibi olmayacak.', 'The research tree won’t stay the way it is for long.')}</li>
           <li>${L('Ve doğudan, çok doğudan birileri geliyor. 🌅', 'And someone is coming from the east. The far, far east. 🌅')}</li>
         </ul>
+      </div>`;
+  }
+
+  /** Japon uçakları (2026-12-08): erken erişimde. Görselde oyuncunun videosu (sessiz, döngü; dikey video kırpılarak doldurur). */
+  private japan(): string {
+    const base = `${import.meta.env.BASE_URL}news/japon-reklam`;
+    return `<div class="ad-art"><video class="ad-video" src="${base}.mp4" poster="${base}.jpg" autoplay muted loop playsinline preload="auto"></video><span class="ad-tag">${L('Erken erişim', 'Early access')}</span></div>
+      <div class="ad-text">
+        <h2>${L('Japon uçakları eklendi', 'Japanese aircraft added')}</h2>
+        <p class="ad-lead">${L(
+          'Hayabusa’dan Hayate’ye, Val’den Kikka jetine 19 yeni Japon uçağı şimdi erken erişimde.',
+          'From the Hayabusa to the Hayate, from the Val to the Kikka jet: 19 new Japanese aircraft, now in early access.',
+        )}</p>
+        <p>${L('Erken erişim 3. seviye destekçilere açık; herkese açılınca haber vereceğiz.', 'Early access is open to tier 3 supporters; we will let you know when they open to everyone.')}</p>
       </div>`;
   }
 
