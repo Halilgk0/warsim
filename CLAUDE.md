@@ -483,8 +483,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `rails`, camlı burun `noseGlass`, taret `turretDome`, alt renkli parça `underPaint`, takım `propGear`, `noseWheel`,
       `retractTailWheel`, `fixedTailWheel`. Sim'deki `turret` konumları modeldeki yerle uyuşmalı.
     - Camlı burun tek parça cam balon olmaz (2026-12-09, kullanıcı: "gerçekte neredeyse hiçbirinde yok"): `noseGlass(rows, [], [])`
-      yalnız camı çizer, üstüne `glazedNose` çerçeveleri ve metal kısımları koyar (He 111, Ju 88, B-25, B-29, Lancaster; G4M kendi
-      kodunda). Çerçeveler yüzeye yatan yassı şerit; metal ve pencere yamaları kenar boyuna göre bölünür ve camın 12–14 mm dışında
+      yalnız camı çizer, üstüne `glazedNose` çerçeveleri ve metal kısımları koyar (He 111, Ju 88, B-25, B-29, Lancaster; G4M'nin burnu
+      kendi kodunda). Sık çerçeveli kokpit serası da aynı yolla: `jetCanopy` `frames: []` ile camı çizer, `glazedNose` camın kesitleri
+      üstüne çizimdeki bölmeleri koyar (G4M `G4M_CAB`, `G4M_SCREEN`). Çerçeveler yüzeye yatan yassı şerit; metal ve pencere yamaları kenar boyuna göre bölünür ve camın 12–14 mm dışında
       durur (iri üçgenin ortası yüzeye sarkıp camı dışarı taşırıyordu). Küt kubbe burunda (B-29) çerçeve ve metal önden görünüşte
       verilir (`front`, `frontMetal`), kubbenin yan kenarına yakın çizgi `zLines` ile (önden izdüşüm orada kırılıyor). Cam ile gövdenin
       birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700, B-29 +3 bin; çerçeveler gövde

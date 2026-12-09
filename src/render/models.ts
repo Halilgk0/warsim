@@ -891,6 +891,9 @@ const HE111_NOSE: JetSec[] = [[8.04, 0.03, 0.081, -0.081, 0], [7.737, 0.45, 0.40
 
 /** G4M2 burnunun ucundaki cam kafes (çizimin burun satırları; arkası gövdenin ilk kesiti). */
 const G4M_TIP: JetSec[] = [[6.593, 0.028, 0.293, 0.224, 0.259], [6.531, 0.21, 0.417, 0.093, 0.255], [6.117, 0.468, 0.706, -0.203, 0.251]];
+/** G4M2 kokpit serasının cam kesitleri ve ön camı (sera çerçeveleri glazedNose ile bunların üstünde). */
+const G4M_CAB: JetSec[] = [[3.396, 0.74, 1.636, 0.8, 1.0], [2.397, 0.78, 1.705, 0.8, 1.0], [1.571, 0.785, 1.712, 0.8, 1.0], [0.75, 0.785, 1.7, 0.8, 1.0]];
+const G4M_SCREEN: JetSec[] = [[3.748, 0.5, 1.3, 0.8, 0.95], [3.396, 0.74, 1.636, 0.8, 1.0]];
 
 /** Camlı burun (bombardıman uçakları): cam yüzey ve çerçeveler; pilot verilirse kokpit de burada. */
 function noseGlass(rows: JetSec[], zs: number[], bands: number[], pilot?: { z: number; len: number; h: number; y: number; w: number }, p = 2.2): Geo[] {
@@ -4386,15 +4389,25 @@ function defineModel(key: string): ModelDef {
           // Kokpit içi (camdan koyu görünür)
           tag(H.patch(1, 3.55, 0.8, Math.PI / 2 - 0.95, Math.PI / 2 + 0.95, 0.006), 'dark'),
           ...jetCanopy({
-            screen: [[3.748, 0.5, 1.3, 0.8, 0.95], [3.396, 0.74, 1.636, 0.8, 1.0]],
-            glass: [[3.396, 0.74, 1.636, 0.8, 1.0], [2.397, 0.78, 1.705, 0.8, 1.0], [1.571, 0.785, 1.712, 0.8, 1.0], [0.75, 0.785, 1.7, 0.8, 1.0]],
+            screen: G4M_SCREEN,
+            glass: G4M_CAB,
             aft: [[0.8, 0.79, 1.69, 0.8, 1.0], [-0.2, 0.86, 1.6, 0.8, 0.9]],
-            frames: DETAIL ? [3.396, 2.9, 2.397, 1.98, 1.571, 1.16, 0.75] : [3.396, 2.397, 0.75],
+            frames: [],
             posts: [[0.48, 1.29, 3.748], [0.72, 1.6, 3.396]],
             pilot: { z: 2.85, len: 1.35, h: 0.4, y: 1.22, w: 0.75 },
             p: 3,
-            rails: DETAIL ? [1.2, 0.72, 0.3] : [1.2],
           }),
+          // Kokpit serası çizimdeki gibi sık çerçeveli (2026-12-09; önceden seyrek halkalı tek cam): yanda dört bölme, büyük
+          // camların üstünde ince şerit; çatıda omurganın iki yanında iki sıra cam, şeritle arasında kalın metal bant. Ön camda
+          // orta dikme ve iki yanda çapraz çerçeve
+          ...glazedNose(G4M_CAB, {
+            p: 3, w: 0.036, r: 0.032,
+            rings: [3.396, 3.017, 2.473, 1.915, 1.364, 0.8],
+            ribs: [0.03, 0.58, 1.37, Math.PI / 2], ribZ: [3.396, 0.75],
+            metal: [[3.396, 0.75, 0.88, 1.13]],
+            zLines: [[[3.39, 0.05], [3.03, 0.56]]],
+          }),
+          ...glazedNose(G4M_SCREEN, { p: 3.2, w: 0.02, r: 0.022, rings: [], ribs: [0.9, Math.PI / 2], ribZ: [3.748, 3.396] }),
           ...podAt(2.911, 0, 0),
           ...planWing(WR, { xh: 0.82, span: [7.609, 11.742] }),
           ...rowFlap(WR, 1.1, 7.4, 0.84),
