@@ -1997,6 +1997,26 @@ const DEFS: AircraftDef[] = [
     loadouts: [STD],
     buildTime: 250, cruiseAlt: 4500, vmaxKmh: 608, vmaxAlt: 4300,
   },
+  {
+    // de Havilland DH.103 Hornet F.3 (Wikipedia "de Havilland Hornet"; military.cz "Hornet"; BAE Systems Heritage "de Havilland
+    // DH.103 Hornet"; airpages "DH.103 Hornet"): iki Rolls-Royce Merlin 130/131 (karşılıklı döner; kalkışta 1.670 bg, irtifada
+    // en çok 2.030 bg, kimi kaynakta 2.070 bg), iki kademeli süperşarj; açıklık 13,72 m, boy 11,18 m, yükseklik 4,32 m, alan
+    // 33,54 m² (361 ft²); boş 5.842 kg, en çok 9.480 kg (20.900 lb, dış yüklerle); 6.700 m'de 760 km/sa (472 mph / 22.000 ft),
+    // tavan 11.430 m (37.500 ft), tırmanış 20 m/sn (4.000 ft/dk). Burnun altında 4 × 20 mm Hispano Mk V; F.3: kanat altında
+    // 2 × 1000 lb bomba ya da iki 200 galonluk tank, sekiz RP-3 roketi. Varsayımlar: iç yakıt 432 galon (~1.430 kg), normal kalkış
+    // ~7.680 kg (boş + pilot, cephane, yağ + iç yakıt), top başına 190 mermi, kritik irtifa 6.700 m (en hızlı olduğu irtifa),
+    // deniz seviyesi gücü oranı 0,96 (kalkış gücü 1.670 bg); yatış tepe hızı P-51D ve Spitfire XIV'ünki kadar (BAE: "yüksek yatış hızı").
+    id: 'hornet3', name: 'de Havilland Hornet F.3', abbr: 'Hornet', origin: 'Birleşik Krallık', year: 1947,
+    generation: 'P2', role: 'fighter', model: 'hornet',
+    description: 'Mosquito’nun ardından gelen tek kişilik, çift motorlu uzun menzilli avcı: en hızlı pervaneli avcılardan biri, 6.700 m’de 760 km/sa. Karşılıklı dönen Merlin’ler sayesinde kalkışta yana çekmez; çift motora göre çevik, ama tek motorlu avcılarla uzun dönüşe girmemeli. Burnunun altında dört 20 mm top; kanat altında iki 1000 lb bomba ya da sekiz RP-3 roketi taşır.',
+    hp: 220, armor: 0.12, crew: 1, engine: inline('2 × Rolls-Royce Merlin 130/131', 1300, 6700, { count: 2, twoStage: true, wep: 1.1, propEff: 0.83, sl: 0.96 }),
+    massEmpty: 6250, fuelKg: 1430, wingArea: 33.54, span: 13.72, clMax: 1.4, oswald: 0.8, mcrit: 0.74, vneKmh: 800, nMax: 7,
+    roll: [100, 400, 430], tactic: 'energy', tailDragger: true, rearView: 0.7,
+    guns: [gun('hisp', 4, 190, 'nose')],
+    loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 800 },
+    buildTime: 210, cruiseAlt: 6000, vmaxKmh: 760, vmaxAlt: 6700,
+  },
   // ============================================================ Son pervaneliler (jet dönemiyle aynı yıllar)
   {
     id: 'seafury', name: 'Hawker Sea Fury FB.11', abbr: 'Sea Fury', origin: 'Birleşik Krallık', year: 1947,
@@ -2340,7 +2360,7 @@ const LENGTHS: Record<string, number> = {
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, whirlwind1: 9.83, beaufighter6c: 12.6, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, tempest5: 10.26, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
-  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
+  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
 
@@ -2354,7 +2374,7 @@ const LENGTHS: Record<string, number> = {
  */
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37], tempest5: [11125, 1.33],
-  bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04], whirlwind1: [9200, 1.89], beaufighter6c: [8080, 1.92],
+  bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04], whirlwind1: [9200, 1.89], beaufighter6c: [8080, 1.92], hornet3: [11430, 1.75],
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],

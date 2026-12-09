@@ -418,6 +418,17 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
     ],
   },
+  // Hornet F.3: naselin dışında kanat altında birer askı (2 × 1000 lb bomba ya da iki tank), dış kanatta dörder RP-3 rayı
+  // (BAE Systems Heritage: sekiz roket; Wikipedia: kanat başına iki ila dört RP-3)
+  hornet3: {
+    maxLoad: 910, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.45 }), R(4, { at: 0.66 })],
+    presets: [
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank220')] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'fb500', name: '2 × 500 lb', place: [P('w', 'lb500')] },
+      { id: 'rk', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+    ],
+  },
   fw190a5: {
     maxLoad: 750, hardpoints: [C(500, ['bomb', 'tank'], 4), W(120, ['bomb'], 2, { at: 0.4 })],
     presets: [

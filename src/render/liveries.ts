@@ -134,6 +134,7 @@ export const LIVERIES: Record<string, Livery> = {
   meteor: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   // Meteor F.8: 1950–55 RAF avcıları yüksek hız gümüşü (sonra kamuflaj)
   meteor8: metal(),
+  hornet: metal(),
   mosquito: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { skin: 'wood' }),
   // Whirlwind: 1941 ağustosundan gündüz avcı boyası (Ocean Grey / Dark Green, altı Medium Sea Grey). Sky göbekler naselin
   // önünde, gövdenin burnundan (z 2,15) ileride: burun rengi yalnız göbekleri tutar (modelin önü göbek ucu, z 2,45)
@@ -285,7 +286,7 @@ export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, j
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
 // yok (Fleet Air Arm jetleri, 1950'ler).
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn' };
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

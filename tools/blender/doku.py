@@ -77,6 +77,10 @@ STYLES = {
     # Beaufighter Mk VIC (Akdeniz filoları): çöl boyası Dark Earth / Middle Stone, Azure Blue alt (yanların alt üçte biri);
     # kumaş kaplı irtifa ve yön dümenleri
     'beaufighter': dict(scheme='raf', camo=(0x66523A, 0xA98C5C), under=0x6F93B8, demarc=-0.35, fabric=('elev', 'rud'), walk_both=True),
+    # Hornet F.3 (Malaya, 1951–55): High Speed Silver boya her yerde; gövde ahşap monokok (perçinsiz, kontrplak dalgası: cowl
+    # gövdenin önünde, bütün gövde ahşap sayılır), kanadın üst yüzü ahşap, alt yüzü Redux ile yapıştırılmış alüminyum (perçin yok);
+    # metal motor kaportaları nacelle kuralıyla (Dzus vidaları)
+    'hornet': dict(scheme='plain', top=0xB0B4B6, under=0xB0B4B6, demarc=-2, spec=0.42, cowl=3.2, wood=True, wood_wing=True, walk_both=True),
     # Mosquito FB.VI: ahşap gövde ve kanat; Ocean Grey / Dark Green, Medium Sea Grey alt
     'mosquito': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, wood=True, wood_wing=True, fabric=('elev', 'rud'), walk_both=True),
     # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte)

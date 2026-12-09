@@ -474,6 +474,67 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'hornet3',
+    summary: t(
+      'Mosquito’nun yapım yöntemiyle kurulmuş tek kişilik, çift motorlu avcı: pervaneleri ters yönde dönen iki Merlin ve 760 km/sa.',
+      'A single-seat twin-engined fighter built the Mosquito way: two Merlins turning their propellers in opposite directions, and 760 km/h.',
+    ),
+    lead: t(
+      'de Havilland, DH.103 Hornet’i şirket girişimi olarak, başta Japonya’nın tek kişilik avcılarıyla çarpışacak uzun menzilli bir avcı olarak tasarladı. Prototip RR915 28 Temmuz 1944’te Hatfield’da, şirketin baş deneme pilotu Geoffrey de Havilland Jr.’ın elinde uçtu ve denemelerde yatay uçuşta 780 km/sa’e (485 mph) ulaştı. Savaş, Hornet filolara ulaşmadan bitti; uçak 1946’da RAF’ın 64. Filosu’yla hizmete girdi.',
+      'de Havilland designed the DH.103 Hornet as a private venture: a long-range fighter meant to take on other single-seat fighters, above all those flown by Japan. The prototype, RR915, flew at Hatfield on 28 July 1944 in the hands of the company’s chief test pilot, Geoffrey de Havilland Jr., and in trials reached 780 km/h (485 mph) in level flight. The war ended before the Hornet reached the squadrons; it entered service with No. 64 Squadron RAF in 1946.',
+    ),
+    facts: [
+      { k: K.first, v: t('28 Temmuz 1944 (RR915, Hatfield)', '28 July 1944 (RR915, Hatfield)') },
+      { k: K.service, v: t('1946 (RAF, 64. Filo)', '1946 (No. 64 Squadron RAF)') },
+      { k: K.maker, v: t('de Havilland', 'de Havilland') },
+      { k: K.built, v: t('Sea Hornet’lerle birlikte 383; bunların 132’si F.3', '383 including the Sea Hornets; 132 of them F.3s') },
+      { k: K.engine, v: t('2 × Rolls-Royce Merlin 130/131, her biri 2.070 hp; pervaneler ters yönde döner', '2 × Rolls-Royce Merlin 130/131, 2,070 hp each; the propellers turn in opposite directions') },
+      { k: K.speed, v: t('6.700 m’de 760 km/sa (22.000 ft’te 472 mph)', '760 km/h at 6,700 m (472 mph at 22,000 ft)') },
+      { k: K.guns, v: t('Burnun altında 4 × 20 mm Hispano V; kanat altında iki 1.000 lb bomba ya da sekiz RP-3 roketi', '4 × 20 mm Hispano V under the nose; two 1,000 lb bombs or eight RP-3 rockets under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('13,72 m / 11,18 m', '13.72 m / 11.18 m') },
+    ],
+    sections: [
+      {
+        h: t('Ahşap gövde, yapıştırılmış kanat', 'A wooden fuselage and a bonded wing'),
+        p: [
+          t(
+            'Gövde Mosquito’nunkiyle aynı yöntemle yapılmıştı: çapraz levhalar hâlinde döşenmiş iki kontrplak katmanının arasında balsa dolgu. Kanatta ise ahşap üst yapıya, yeni Redux yapıştırıcısıyla gerilmeli Alclad alt kaplamalar yapıştırıldı. Kanat profili Mustang’in ve Tempest’inkine benzer laminer akışlı bir profildi; kirişler 8 yerine 10 yük katsayısına göre yeniden tasarlandı. Yatay kuyruk tümüyle metaldi, dikey kuyruk ise arka gövdeyle tek parçaydı.',
+            'The fuselage was built exactly like the Mosquito’s: balsa sandwiched between plywood skins laid in diagonal panels. On the wing, stressed Alclad lower skins were bonded to the wooden upper structure with the new Redux adhesive. The wing used a laminar-flow section similar to those of the Mustang and the Tempest, and its spars were redesigned for a load factor of 10 instead of 8. The tailplane was all-metal, while the fin was integral with the rear fuselage.',
+          ),
+          t(
+            'Motorlar, yardımcı donanımı ön kesiti ve sürüklemeyi en aza indirecek biçimde yeniden yerleştirilmiş “ince” Merlin 130 ve 131’lerdi. Pervaneleri ters yönde dönüyordu; bu bir İngiliz tasarımı için alışılmadıktı ve iki pervanenin tork etkisini ortadan kaldırıyordu. Kanatçıklar kırpık kanat uçlarına yakın dek uzanıyor, çok iyi yatış denetimi sağlıyordu; uçak özellikle yüksek yatış hızıyla övüldü.',
+            'The engines were “slimline” Merlin 130s and 131s whose ancillaries had been repositioned to minimise frontal area and drag. The propellers turned in opposite directions, unusual for a British design, which did away with the torque of the two propellers. The ailerons ran out close to the clipped wingtips and gave excellent roll control; the aircraft was praised above all for its high rate of roll.',
+          ),
+        ],
+      },
+      {
+        h: t('F.3', 'The F.3'),
+        p: [
+          t(
+            '60 F.1’in ardından geliştirilmiş F.3 üretildi. İç yakıt 360 galondan (1.636 l) 432 galona (1.964 l) çıkarıldı, yatay kuyruk büyütüldü ve irtifa dümenlerinin denge boynuzları genişletildi; son F.1’lerden başlayarak dikey kuyruğun dibine bir sırt yüzgeci eklendi. F.3’ün kanadı dış yükler için güçlendirildi: kanat altına iki 200 galonluk tank, iki 1.000 lb bomba ya da sekiz RP-3 roketi takılabiliyordu. 132 F.3 yapıldı; Sea Hornet’lerle birlikte toplam 383 Hornet üretildi.',
+            'The 60 F.1s were followed by the improved F.3. Internal fuel went up from 360 gallons (1,636 l) to 432 gallons (1,964 l), the tailplane was enlarged and the elevator horn balances grew; from the late F.1s onwards a fillet was added at the base of the fin. The F.3’s wing was stressed for external stores: two 200-gallon drop tanks, two 1,000 lb bombs or eight RP-3 rockets could be carried under the wings. 132 F.3s were built; with the Sea Hornets, 383 Hornets were produced in all.',
+          ),
+        ],
+      },
+      {
+        h: t('Malaya', 'Malaya'),
+        p: [
+          t(
+            'Hornet Uzak Doğu’da, Malaya Olağanüstü Hali sırasında taarruz avcısı olarak çarpıştı; orada Bristol Beaufighter’ların ve Supermarine Spitfire’ların yerini aldı. RAF’ta harekâta katılan son Hornet sürümü F.3’tü. Vampire gibi menzili artan jet avcıları geldikçe Hornet çabuk eskidi, ama jetlerden uzun menzili sayesinde Malaya’da 1955’e dek uçtu; 1956’da hizmetten çekildi.',
+            'The Hornet saw combat in the Far East as a strike fighter during the Malayan Emergency, where it replaced Bristol Beaufighters and Supermarine Spitfires. The F.3 was the last Hornet variant to see operational RAF service. As longer-range jet fighters such as the Vampire evolved, the Hornet became obsolete fairly quickly, but its greater range than the jets kept it flying in Malaya until 1955; it was retired in 1956.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda pervanelilerin en hızlılarındandır: deniz seviyesinde 617 km/sa, 7.000 m dolayında 750 km/sa; 5.000 m’ye 4,3 dakikada çıkar. Çift motorlu, ağır bir avcıdır: sürekli dönüşte Spitfire XIV, Tempest V ve P-51D gibi tek motorlu avcıların gerisinde kalır; hızını ve tırmanışını kullanarak dalıp vurmalıdır. Dört 20 mm topu burnun altında olduğu için mermileri kanat silahlarınınki gibi bir yakınsama mesafesine bağlı değildir. Kanat altında iki tank, iki 1.000 lb bomba ya da sekiz RP-3 roketi taşıyabilir.',
+        'In the game it is among the fastest piston aircraft: 617 km/h at sea level and about 750 km/h around 7,000 m, reaching 5,000 m in 4.3 minutes. It is a heavy twin-engined fighter: in a sustained turn it trails single-engined fighters such as the Spitfire XIV, the Tempest V and the P-51D, so it should use its speed and climb to dive and strike. Its four 20 mm cannon sit under the nose, so their fire does not depend on a convergence distance the way wing guns do. It can carry two drop tanks, two 1,000 lb bombs or eight RP-3 rockets under the wings.',
+      ),
+    ],
+  },
+  {
     id: 'seafury',
     summary: t(
       'Pervaneli avcıların son ve en hızlılarından: Kore’de bir MiG-15 bile düşürdü.',

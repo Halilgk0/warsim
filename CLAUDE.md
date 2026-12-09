@@ -211,7 +211,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       varsayım): deniz seviyesinde 480 km/sa, 4.750 m'de ~530 (belge 536), 5.000 m'ye 8,4 dk (belge 4.570 m'ye 7,8 dk), tavan
       8.080 m (`CEILINGS` 1,92); sürekli dönüş 26,3 sn; 4'e 4 dalaşta Bf 110 C'ye 28–73 (Bf 110 hafif ve burun silahları toplu),
       Ki-45'e 25–27, Whirlwind'e 59–30; dörtlü inişte hasarsız 16/16, tek motorla 7/8 (bir pas geçme kazası); yük 2 × 250 lb ya
-      da 8 × RP-3; boş ağırlık, yakıt (~1.800 kg), topu başına 240 mermi ve yuvarlanma varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      da 8 × RP-3; boş ağırlık, yakıt (~1.800 kg), topu başına 240 mermi ve yuvarlanma varsayım), de Havilland Hornet F.3 (`hornet3`, model `hornet`; airpages'in F Mk.III üç görünüş çiziminden
+      (yalnız ölçü, 65,3 px/m; ön görünüşün düşey ölçeği bozuk, yan görünüş esas) ve fotoğraflardan; ince sivri burun, tek parça damla
+      kanopi, burun altında dört Hispano; ince Merlin 130/131 kaportaları, iki yanda altışar egzoz, kaportanın ardında kanat üstüne inen
+      sivri kaplama, iç kanadın hücum kenarında radyatör ağızları; iç kanat düz, dışı 3° dihedral; ana takım tek amortisörlü, geriye
+      nasele toplanır, açıkken bacağın çıktığı yerde iki küçük kapak (`kapakL/R`); göbekler etiketsiz `body` (gövde boyası); ayrıntılı
+      44,7 bin, düşük 8,5 bin üçgen (HIRES 1,2; `JetHull` `smooth` sayı da alır: gövde ve nasel tek Chaikin adımı, kanat ve kuyrukta
+      ara satırlar yok; 69,5 binden indi); boya High Speed Silver (doku.py `plain`, ahşap gövde `cowl` 3,2 + `wood`, kanat
+      `wood_wing`), işaret `ukd`; İngiliz ağır şeridinde 5. basamak (`m_2stage`), ülke yolu Mosquito → Hornet; 2 × Merlin 130/131
+      (kritik irtifa 6.700 m, `sl` 0,96, iki kademeli, `wep` 1,1): deniz seviyesinde 617 km/sa, 7.000 m'de 751 (belge 6.700 m'de 760),
+      tırmanış 20 m/sn, 5.000 m'ye 4,3 dk, tavan 11.420 m (`CEILINGS` 1,75); sürekli dönüş 23,6 sn; yatış 100°/sn (BAE: "yüksek
+      yatış hızı"); 4'e 4 dalaşta Bf 110 C'ye 43–11, P-51D'ye 52–35, Fw 190 D-9'a 53–52, Spitfire XIV'e 15–11, Tempest V'e 10–19,
+      P-38J'ye 26–57 (P-38J oyunda çok iyi döner: `clMax` 1,75, Oswald 0,95); dörtlü inişte hasarsız 8/8, tek motorla 8/8; yük iki
+      200 galonluk tank, 2 × 1.000 ya da 2 × 500 lb, 8 × RP-3; iç yakıt 432 galon (~1.430 kg), normal kalkış ~7.680 kg ve topu başına
+      190 mermi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.
