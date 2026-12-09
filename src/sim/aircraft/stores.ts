@@ -237,8 +237,9 @@ const P = (h: string, store: string, n = 1): Placement => ({ hp: h, store, n });
 
 export const STORE_TABLE: Record<string, AircraftStores> = {
   // ---------------------------------------------------------- avcılar
-  hurricane1: { maxLoad: 340, hardpoints: [W(170, ['tank'])], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },
-  spitfire1: { maxLoad: 180, hardpoints: [C(170, ['tank'])], presets: [{ id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank150')] }] },
+  // Hurricane I ve Spitfire I: 200 L'lik tank (172 kg, dolu) askıya sığar
+  hurricane1: { maxLoad: 350, hardpoints: [W(180, ['tank'])], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },
+  spitfire1: { maxLoad: 180, hardpoints: [C(180, ['tank'])], presets: [{ id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank150')] }] },
   spitfire5: {
     maxLoad: 480, hardpoints: [C(250, ['bomb', 'tank']), W(120, ['bomb'])],
     presets: [
@@ -381,8 +382,9 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
     ],
   },
+  // F-84G ve F-80C: Kore'nin olağan yükü iki 1000 lb bomba ve dolu uç tankları (2.128 kg); azami yük uç tanklarıyla
   f84g: {
-    maxLoad: 2000, hardpoints: [W(454, ['bomb'], 1, { at: 0.32 }), R(4, { at: 0.6 }), hp('t', 'Kanat ucu', 'tip', 2, 1, 620, ['tank'])],
+    maxLoad: 2200, hardpoints: [W(454, ['bomb'], 1, { at: 0.32 }), R(4, { at: 0.6 }), hp('t', 'Kanat ucu', 'tip', 2, 1, 620, ['tank'])],
     presets: [
       { id: 'tank', name: 'Kanat ucu tankları', place: [P('t', 'tip550')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
@@ -534,7 +536,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   f80c: {
-    maxLoad: 1900, hardpoints: [W(454, ['bomb'], 1, { at: 0.4 }), R(4, { at: 0.62 }), hp('t', 'Kanat ucu', 'tip', 2, 1, 620, ['tank'])],
+    maxLoad: 2200, hardpoints: [W(454, ['bomb'], 1, { at: 0.4 }), R(4, { at: 0.62 }), hp('t', 'Kanat ucu', 'tip', 2, 1, 620, ['tank'])],
     presets: [
       { id: 'tank', name: 'Kanat ucu tankları', place: [P('t', 'tip550')] },
       { id: 'fb', name: '2 × 1000 lb + uç tankları', place: [P('w', 'lb1000'), P('t', 'tip550')] },
@@ -850,8 +852,9 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fbrk', name: '2 × 500 lb + 8 × RP-3', place: [P('w', 'lb500'), P('r', 'rp3', 4)] },
     ],
   },
+  // F8F: kanat altında iki 1000 lb bomba (908 kg)
   f8f: {
-    maxLoad: 900, hardpoints: [C(454, ['bomb', 'tank']), W(454, ['bomb', 'tank'], 1, { at: 0.34 }), R(2, { at: 0.62 })],
+    maxLoad: 910, hardpoints: [C(454, ['bomb', 'tank']), W(454, ['bomb', 'tank'], 1, { at: 0.34 }), R(2, { at: 0.62 })],
     presets: [
       { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank300')] },
       { id: 'fb', name: '2 × 500 lb', place: [P('w', 'lb500')] },
@@ -884,7 +887,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   a26b: {
     maxLoad: 2800,
-    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 4, 908, ['bomb']), W(454, ['bomb'], 2, { at: 0.42 }), R(7, { at: 0.68 })],
+    // Kanat başına yedi HVAR (448 kg): roket rayının sınırı yüksek
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 4, 908, ['bomb']), W(454, ['bomb'], 2, { at: 0.42 }), R(7, { at: 0.68, cap: 450 })],
     presets: [
       { id: 'lb500x8', name: '8 × 500 lb', place: [P('b', 'lb500', 4)] },
       { id: 'mix', name: '8 × 500 lb + 14 × HVAR', place: [P('b', 'lb500', 4), P('r', 'hvar', 7)] },

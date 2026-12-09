@@ -64,6 +64,8 @@ function modelMeta(k) {
   let NR = arr(/const NR = (\[\[[\s\S]*?\],?\s*\]) as JetSec/);
   let pods = [...block.matchAll(/\.\.\.podAt\(([-\d.]+)(?:, ([-\d.]+), ([-\d.]+))?\)/g)].map((m) => ({ x: Number(m[1]), dy: Number(m[2] ?? 0), dz: Number(m[3] ?? 0) }));
   const NX = num(/const NX = ([-\d.]+)/);
+  // podAt yalnız yan işaretiyle (±1) çağrılıyorsa (Il-4, Tu-2, Ki-21…) yeri NX'tir
+  if (NX !== undefined && pods.length && pods.every((p) => Math.abs(p.x) === 1)) pods = [{ x: NX, dy: 0, dz: 0 }];
   if (!NR && NX !== undefined) {
     const NY = num(/const NY = ([-\d.]+)/) ?? 0;
     const prof = block.slice(block.indexOf('const nacelle')).match(/body\((\[\[[\s\S]*?\]\])/);

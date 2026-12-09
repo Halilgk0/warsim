@@ -646,7 +646,8 @@ const DEFS: AircraftDef[] = [
     // Kütle F-86F ile aynı (o da bu tablodan). Yarıklar tutunma hızını düşürür (iniş hızı 6-3 kanatta 233 km/sa üstü, F-40'ta
     // 200): clMax 6-3 kanadın 1,45'inden 1,7 (tutunma ~%10 yavaş). 180'i ABD'den, 300'ü Mitsubishi'de lisansla (1956–61).
     id: 'f86f40', name: 'North American F-86F-40 Sabre “Kyokkō”', abbr: 'F-86F-40', origin: 'Japonya', year: 1955,
-    generation: 'J1', role: 'fighter', model: 'sabre40',
+    // JASDF Sabre'ları ABD mühimmatı taşıdı (500 ve 1000 lb GP): askılar ABD bombalarını alır
+    generation: 'J1', role: 'fighter', model: 'sabre40', family: 'us',
     description: 'Japon Hava Öz Savunma Kuvvetleri’nin Sabre’ı; çoğu Mitsubishi’de lisansla yapıldı. F-40 kanadının uçları uzun, hücum kenarında yarıklar var: en yüksek hızı biraz düşer ama yavaşken ve yüksekte daha sıkı döner, daha yavaş iner. Burunda altı 12,7 mm makineli.',
     hp: 175, armor: 0.1, crew: 1, engine: jet('General Electric J47-GE-27', 26.3, { spool: 5, tsfc: 0.1 }),
     massEmpty: 5350, fuelKg: 1310, wingArea: 29.12, span: 11.91, clMax: 1.7, oswald: 0.75, mcrit: 0.9, mdd: 0.9, cdWave: 0.06, machTuck: 0.15, vneKmh: 1150, nMax: 8,

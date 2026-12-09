@@ -522,7 +522,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         (`matchWinding`: oyunun bazı dönel gövdeleri içe sarımlı, iki yüzlü çizim).
       - Model ya da boya değişince: `doku.py` → `sikistir.py` + `dokular.mjs`, sonra ansiklopedi ve üretim görselleri (araçlar
         Blender modelleriyle çizer).
-      - `geo_al.mjs` kaporta ölçülerini kaynaktan okur; okuyamadığı uçakta (`ar234c`, `tu14`) `doku.py` `META_FIX` verir. Üç renkli
+      - `geo_al.mjs` kaporta ölçülerini kaynaktan okur; okuyamadığı uçakta (`ar234c`, `tu14`) `doku.py` `META_FIX` verir. Nasel yeri
+        `podAt(x)` çağrısının sayısından; yalnız yan işaretiyle (`podAt(1)`, `podAt(-1)`) çağıran uçakta `NX`'ten (2026-12-09'a dek
+        1 m okunuyordu: Hs 129, Ki-21, Ki-45, Ki-67, Ki-102, Il-4 ve Tu-2'nin nasel boyası yanlış yerdeydi). Üç renkli
         kamuflaj (B-57B Güneydoğu Asya boyası): `STYLES`'ta `camo` üç renk ve `camo_w` payları.
   - Uçaksavar topları `structures.ts` `aaGun`; hangar vitrini aynı modeli `buildAAGun` ile alır (`ui/hangar.ts`, bilgiler `ui/hangarAA.ts`). Yapı
     malzemesi sis tanımı ister: başka sahnede kullanırken sahneye `fog` ver.
