@@ -1123,4 +1123,61 @@ export const A1942_1943: Article[] = [
       ),
     ],
   },
+  {
+    id: 'la5fn',
+    summary: t(
+      'LaGG-3’ün ahşap gövdesine yıldız motor takılarak doğan Sovyet avcısı: Kursk’tan sonra Alman avcılarıyla alçakta eşit dövüştü.',
+      'A Soviet fighter born when a radial engine was fitted to the LaGG-3’s wooden airframe: from Kursk on it fought the German fighters on equal terms down low.',
+    ),
+    lead: t(
+      'Lavoçkin La-5FN, ahşap LaGG-3 gövdesine Şvetsov’un güçlü yıldız motoru takılarak doğan La-5’in en gelişmiş seri sürümüdür. Adındaki “FN”, motorun zorlanmış ve doğrudan yakıt püskürtmeli ASh-82FN sürümünü anlatır. 1943 yazında Kursk’ta cepheye çıktı; alçak ve orta irtifada Bf 109 G ve Fw 190 ile eşit koşullarda dövüşebilen ilk Sovyet avcılarından biriydi.',
+      'The Lavochkin La-5FN was the most advanced production version of the La-5, the fighter born when Shvetsov’s powerful radial engine was fitted to the wooden LaGG-3 airframe. The “FN” in its name refers to the boosted, direct-injection ASh-82FN version of the engine. It reached the front at Kursk in the summer of 1943; it was one of the first Soviet fighters that could fight the Bf 109 G and the Fw 190 on equal terms at low and medium altitude.',
+    ),
+    facts: [
+      { k: K.first, v: t('1942 (La-5)', '1942 (La-5)') },
+      { k: K.service, v: t('1943 (La-5FN)', '1943 (La-5FN)') },
+      { k: K.designer, v: t('Semyon Lavoçkin', 'Semyon Lavochkin') },
+      { k: K.maker, v: t('Başta Gorki’deki 21 numaralı fabrika', 'Above all Factory No. 21 in Gorky') },
+      { k: K.built, v: t('La-5 ailesinin tamamı yaklaşık 9.900', 'About 9,900 for the whole La-5 family') },
+      { k: K.engine, v: t('Şvetsov ASh-82FN, 14 silindirli çift sıralı yıldız, doğrudan yakıt püskürtmeli, kalkışta yaklaşık 1.850 bg', 'Shvetsov ASh-82FN, 14-cylinder twin-row radial with direct fuel injection, about 1,850 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 650 km/sa, 6.000 m’nin biraz üstünde', 'About 650 km/h, a little above 6,000 m') },
+      { k: K.guns, v: t('Motor kaportasının üstünde 2 × 20 mm ShVAK top', '2 × 20 mm ShVAK cannon above the engine') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('9,8 m / 8,67 m', '9.8 m / 8.67 m') },
+    ],
+    sections: [
+      {
+        h: t('Ahşap gövdeye yıldız motor', 'A radial engine on a wooden airframe'),
+        p: [
+          t(
+            '1942’de LaGG-3’ün sıvı soğutmalı motoru yetersiz kalınca Lavoçkin’in bürosu aynı gövdeye çok daha geniş olan Şvetsov M-82 (sonra ASh-82) yıldız motorunu taktı. Geniş motor dar gövdeye yanlarına kaplama eklenerek oturtuldu. Ortaya çıkan La-5 hemen üretime girdi ve LaGG-3’ün yerini aldı.',
+            'In 1942, when the LaGG-3’s liquid-cooled engine proved too weak, Lavochkin’s bureau fitted the same airframe with the much wider Shvetsov M-82 (later ASh-82) radial. The wide engine was blended into the narrow fuselage with fairings along its sides. The resulting La-5 went straight into production and took the LaGG-3’s place.',
+          ),
+          t(
+            'Sonraki seriler arka gövdeyi alçalttı ve kapağın arkasına cam koydu; pilot arkasını görebiliyordu. 1943’te gelen ASh-82FN yakıtı doğrudan silindirlere püskürtüyordu: daha güçlüydü ve eksi G’de kesilmiyordu. Kaportanın tepesinde ön dudağa dek uzanan hava ağzı FN’i önceki La-5’lerden ayırır. Ahşap kanadın dış hücum kenarında otomatik slatlar vardır.',
+            'Later series lowered the rear fuselage and put glazing behind the canopy, so the pilot could see behind him. The ASh-82FN that arrived in 1943 injected fuel straight into the cylinders: it was more powerful and did not cut out under negative g. The air intake on top of the cowling, running forward to the front lip, sets the FN apart from earlier La-5s. The wooden wing has automatic slats on its outer leading edge.',
+          ),
+        ],
+      },
+      {
+        h: t('Kursk ve sonrası', 'Kursk and after'),
+        p: [
+          t(
+            'La-5FN 1943 yazında Kursk muharebesinde cepheye çıktı. Alçak ve orta irtifada hızı ve tırmanışı Alman avcılarına denkti; ahşap yapısı ağır olsa da isabete dayanıklıydı. Müttefiklerin en çok düşürme kaydeden pilotu Ivan Kozhedub ilk düşürmelerini Kursk’ta bir La-5 ile aldı.',
+            'The La-5FN reached the front at the Battle of Kursk in the summer of 1943. At low and medium altitude its speed and climb matched the German fighters; its wooden structure was heavy but stood up well to hits. Ivan Kozhedub, the highest-scoring Allied fighter pilot, scored his first victories at Kursk in an La-5.',
+          ),
+          t(
+            '1944’te Slovak Ulusal Ayaklanması sırasında 1. Çekoslovak Avcı Alayı da La-5FN uçurdu. Aynı yıl gövdenin aerodinamik olarak temizlenmiş ve hafifletilmiş sürümü La-7 birliklere girmeye başladı.',
+            'In 1944 the 1st Czechoslovak Fighter Regiment also flew the La-5FN during the Slovak National Uprising. The same year the La-7, an aerodynamically cleaned-up and lightened version of the airframe, began to reach the units.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda enerji avcısıdır: alçak ve orta irtifada hızlıdır ve çabuk tırmanır, La-7’den biraz yavaş ve ağırdır. Kaportasındaki iki 20 mm ShVAK ileriye yoğun ateş açar. Kanat altına iki FAB-100 bombası takılabilir.',
+        'In the game it is an energy fighter: it is fast and climbs quickly at low and medium altitude, a little slower and heavier than the La-7. The two 20 mm ShVAK in its cowling put out heavy fire forward. Two FAB-100 bombs can be carried under the wings.',
+      ),
+    ],
+  },
 ];

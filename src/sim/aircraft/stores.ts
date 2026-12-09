@@ -486,6 +486,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'b250', name: '2 × FAB-250 (dış)', place: [P('w', 'fab250')] },
     ],
   },
+  la5fn: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
   la7: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
   p38j: {
     maxLoad: 1800, hardpoints: [W(908, ['bomb', 'tank'], 1, { at: 0.3, heavyCap: 908 })],

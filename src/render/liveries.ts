@@ -190,6 +190,7 @@ export const LIVERIES: Record<string, Livery> = {
   su9: metal(),
   mig9: metal(),
   yak3: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),
+  la5fn: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood', nose: { color: 0xd8ae2e, len: 0.45 } }),
   la7: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),
   i16: { top: [AII_GREEN], under: AMT7, finish: 'matte', skin: 'wood' },
   mig15: metal(),

@@ -109,6 +109,9 @@ STYLES = {
     # Yak-9P: çıplak metal (tümüyle metal kanat); yükseklik ve yön dümenleri kumaş
     'yak9': dict(scheme='metal', demarc=-2, spec=0.55, fabric=('elev', 'rud')),
     'yak3': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.4, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
+    # La-5FN: AMT-11 / AMT-12 gri iki ton, altı AMT-7; burun halkası ve göbek alayın sarısı (nose_col: bu z'nin önü)
+    'la5fn': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=0.94, wood=True, wood_wing=True, cell=1.6, feather=0.14,
+                  fabric=('elev', 'rud'), nose_col=(1.7, 0xD8AE2E), spinner=0xD8AE2E),
     'la7': dict(scheme='soft', camo=(0x6F7F8A, 0x4C565D), under=0x93B2C4, demarc=-0.25, cowl=1.1, wood=True, wood_wing=True, cell=1.6, feather=0.14, fabric=('elev', 'rud')),
     # ABD ordusu: zeytin yeşili üst, nötr gri alt, püskürtme ayrım
     'p40': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.25, soft_demarc=True, cowl=0.25, fabric=('elev', 'rud')),
@@ -1282,6 +1285,9 @@ if RK not in LEGACY:
     if ST.get('cowl_color') is not None:
         # Ayrı renkli motor kaportası (göbek hariç: gövdenin en ön kesitine kadar)
         col = np.where((fus2 & (z2 > ST['cowl']) & (z2 < Z1 + 0.02))[..., None], lin(ST['cowl_color']), col)
+    if ST.get('nose_col') is not None:
+        # Kaportanın önünde renkli halka (alay işareti): z'si verilen yerden gövdenin en ön kesitine dek
+        col = np.where((fus2 & (z2 > ST['nose_col'][0]) & (z2 < Z1 + 0.02))[..., None], lin(ST['nose_col'][1]), col)
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]

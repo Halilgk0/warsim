@@ -258,6 +258,8 @@ export const TECH: TechNode[] = [
     ac('mig3', 'enerji', 2, 140, ['m_v12']),
     // LaGG-3 (1941): enerji şeridinde MiG-3 ile La-7 arasında (La-5 ve La-7 bu gövdeden doğdu)
     ac('lagg3', 'enerji', 3, 160, ['m_v12']),
+    // La-5FN (1943): enerji şeridinde LaGG-3 ile La-7 arasında (aynı gövde, yıldız motor; Bf 109 G ve Fw 190 A-5 ile aynı basamak)
+    ac('la5fn', 'enerji', 3, 180, ['m_radial2']),
     // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak; ülke yolunda Pe-2'nin ardından
     ac('il4', 'bombardiman', 2, 160, ['m_radial1']),
     // Pe-8 (1941): Sovyet bombardıman şeridinde Il-4'ün ardından dört motorlu ağır bombardıman (B-17G, Lancaster ve He 177 ile aynı basamak)
@@ -416,8 +418,10 @@ for (const t of TECH) {
  */
 // Ülke yolunda elle verilen öncüller (kullanıcı, 2026-12-09): kuralın seçtiğinin yerine geçer. Sovyet bombardıman yolu
 // Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
+// LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı; burada olması panoda soldan sağa dizilmeleri için (2026-12-09: La-5FN MiG-3'ün
+// satırına düşünce LaGG-3'ten gelen çizgi MiG-3'ün kartının arkasından geçiyor, MiG-3'ten çıkıyor gibi görünüyordu).
 export const PATH_PARENT: Record<string, string> = {
-  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9',
+  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn',
 };
 
 function nationPaths(list: TechNode[]): void {
