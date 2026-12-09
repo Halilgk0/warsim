@@ -1072,8 +1072,8 @@ export const A1945_1952: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda Almanya ağacının ok kanatlı jet avcısıdır: enerji şeridinde He 162’nin ardından gelir. Motoru, silahları ve uçuşu Sovyet MiG-15bis’iyle aynıdır: hafiftir, çok çabuk tırmanır, transonikte kumandası zorlaşır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür; ek yakıt tankı ya da 2 × FAB-250 taşıyabilir. Çıplak metal gövdesinde 1956–59’un armasız baklavası vardır.',
-        'In the game it is the German tree’s swept-wing jet fighter: it follows the He 162 in the energy line. Its engine, guns and flight are those of the Soviet MiG-15bis: it is light, climbs very fast and becomes hard to control near the speed of sound. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits; it can carry drop tanks or 2 × FAB-250. Its bare-metal airframe carries the plain rhombus of 1956–59.',
+        'Oyunda ok kanatlı bir jet avcısıdır. Motoru, silahları ve uçuşu Sovyet MiG-15bis’iyle aynıdır: hafiftir, çok çabuk tırmanır, transonikte kumandası zorlaşır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür; ek yakıt tankı ya da 2 × FAB-250 taşıyabilir. Çıplak metal gövdesinde 1956–59’un armasız baklavası vardır.',
+        'In the game it is a swept-wing jet fighter. Its engine, guns and flight are those of the Soviet MiG-15bis: it is light, climbs very fast and becomes hard to control near the speed of sound. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits; it can carry drop tanks or 2 × FAB-250. Its bare-metal airframe carries the plain rhombus of 1956–59.',
       ),
     ],
   },

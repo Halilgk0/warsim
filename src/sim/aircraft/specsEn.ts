@@ -44,6 +44,7 @@ export const DESC_EN: Record<string, string> = {
   f84g: 'A straight-wing jet fighter-bomber. Wingtip tanks give long range; it dives on ground targets with bombs and rockets.',
   il2: 'The "flying tank": engine and cockpit sit inside one armoured tub. It attacks low with rockets, cannon and bombs; its tail is unprotected.',
   il2m3: 'An improved Il-2 with a rear gunner and swept outer wings. 23 mm VYa cannon and a 12.7 mm gun for rear defence.',
+  tempest5: 'The Typhoon’s thin-winged successor: very fast at low and medium altitude with its Sabre engine, 700 km/h at 5,200 m, and four 20 mm cannon. Tempests shot down 638 V-1 flying bombs in the summer of 1944. Heavy but powerful; it turns slightly better than the Fw 190 and Bf 109.',
   typhoon: 'A fast attack aircraft with a Napier Sabre engine. Eight RP-3 rockets and four 20 mm cannon make it deadly down low; its thick wing compresses at high speed.',
   il10: 'The cleaner, faster successor of the Il-2. Armoured tub, retractable undercarriage and a powerful AM-42 engine.',
   ju87b: 'Inverted gull wing, fixed spatted wheels and dive brakes. It dives almost vertically with great accuracy; slow and helpless against fighters.',

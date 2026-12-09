@@ -53,6 +53,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   fw190d9: 'focke-wulf-fw-190-d-9',
   il2m3: 'ilyushin-il-2m3',
   typhoon: 'hawker-typhoon',
+  tempest5: 'hawker-tempest-mk-v',
   ju87d: 'junkers-ju-87-d-5-stuka',
   b25j: 'north-american-b-25j-mitchell',
   b17g: 'boeing-b-17g-flying-fortress',

@@ -316,6 +316,9 @@ export const TECH: TechNode[] = [
     ac('hurricane4', 'taarruz', 3, 160, ['pilot_armor']),
     // Spitfire F Mk XIV (1944): hafif şeritte Spitfire IX'un ardından 5. basamak (Yak-9P ile aynı), Griffon 65 iki kademeli
     ac('spitfire14', 'hafif', 5, 230, ['m_2stage']),
+    // Tempest Mk V (1944): İngiliz ağır şeridinde 5. basamak (F4U-4 ile aynı); yol Typhoon → Tempest V → Sea Fury (Hawker soyu,
+    // PATH_PARENT). İnce, laminer akışlı kanat
+    ac('tempest5', 'agir', 5, 240, ['a_laminar']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
@@ -434,7 +437,7 @@ for (const t of TECH) {
 // LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
-  ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_lancaster',
+  ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_lancaster', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5',
 };
 
 function nationPaths(list: TechNode[]): void {

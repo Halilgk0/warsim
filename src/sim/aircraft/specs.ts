@@ -941,6 +941,29 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 40, releaseAlt: 700 },
     buildTime: 160, cruiseAlt: 1500, vmaxKmh: 660, vmaxAlt: 5500,
   },
+  // Tempest Mk V Seri 2 (Wikipedia): Sabre IIB, deniz seviyesinde 2.420 hp (+11 lb, 5 dk); 5.180 m'de (17.000 ft) 700 km/sa,
+  // deniz seviyesinde 628; tırmanış 24 m/s, 6.100 m'ye 6 dk (savaş gücüyle); tavan 11.125 m; dört Hispano Mk V, top başına 200
+  // mermi; iki 45 galonluk tank ya da 2 × 500 / 1000 lb. Kalkış ağırlığı 5.171 kg, iç yakıt 160 galon ≈ 524 kg (boş ağırlık
+  // kalkış eksi yakıt). Kritik irtifa 5.100 m: sim hava girişinin dinamik basıncını (ram) saymaz, en hızlı irtifa belgelenen
+  // 5.180 m'ye gelsin diye yükseltildi. propEff deniz seviyesi tırmanışını tutturur (21,6 m/s). Oswald 0,70: AFDU karşılaştırma
+  // uçuşlarında dönüşte Spitfire ve Mustang III'ten geri, Fw 190 A'dan çok az, Bf 109 G'den biraz iyiydi; 0,82 ile güçlü motoru
+  // onu Spitfire IX'a yakın döndürüyordu (19,1 sn → 20,3 sn; Bf 109 G 20,6).
+  {
+    id: 'tempest5', name: 'Hawker Tempest Mk V', abbr: 'Tempest V', origin: 'Birleşik Krallık', year: 1944,
+    generation: 'P2', role: 'fighter', model: 'tempest',
+    description: 'Typhoon’un ince kanatlı ardılı: Sabre motoruyla alçak ve orta irtifada çok hızlı, 5.200 m’de 700 km/sa; dört 20 mm topu var. Tempest’ler 1944 yazında 638 V-1 uçan bombası düşürdü. Ağır ama güçlüdür; dönüşte Fw 190 ve Bf 109’dan biraz iyidir.',
+    hp: 175, armor: 0.2, crew: 1, engine: inline('Napier Sabre IIB', 1525, 5100, { propEff: 0.86, sl: 1.18 }),
+    massEmpty: 4647, fuelKg: 524, wingArea: 28.06, span: 12.5, clMax: 1.48, oswald: 0.7, mcrit: 0.77, vneKmh: 870, nMax: 7,
+    roll: [95, 420, 450], tactic: 'energy', tailDragger: true, rearView: 0.6,
+    guns: [gun('hisp', 4, 200, 'wing', 2.71)],
+    loadouts: [
+      STD, tank(300),
+      bombs('bombs', '2 × 500 lb', BOMBS.lb500, 2, 0.06),
+      bombs('heavy', '2 × 1000 lb', BOMBS.lb1000, 2, 0.08, 'w_heavybomb'),
+    ],
+    dive: { diveAngle: 40, releaseAlt: 700 },
+    buildTime: 160, cruiseAlt: 4000, vmaxKmh: 700, vmaxAlt: 5180,
+  },
   {
     id: 'il10', name: 'Ilyushin Il-10', abbr: 'Il-10', origin: 'Sovyetler Birliği', year: 1944,
     generation: 'P2', role: 'attacker', model: 'il10',
@@ -2230,7 +2253,7 @@ const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
   hurricane1: 9.58, seahurricane1c: 9.55, hurricane4: 9.83, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, spitfire14: 9.96, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
-  typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
+  typhoon: 9.73, tempest5: 10.26, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
@@ -2245,7 +2268,7 @@ const LENGTHS: Record<string, number> = {
  * ağırlıkla yapılır (karşılaştırılamaz).
  */
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
-  hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37],
+  hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37], tempest5: [11125, 1.33],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],

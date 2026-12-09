@@ -637,6 +637,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'heavy', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
     ],
   },
+  // Tempest V: kanat altında birer askı (iki 45 galonluk tank ya da 500 / 1000 lb bomba); roket savaş sonrası
+  tempest5: {
+    maxLoad: 1000, hardpoints: [W(227, ['bomb', 'tank'], 1, { heavyCap: 454, at: 0.35 })],
+    presets: [
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+      { id: 'bombs', name: '2 × 500 lb', place: [P('w', 'lb500')] },
+      { id: 'heavy', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+    ],
+  },
   // ---------------------------------------------------------- pike
   ju87b: {
     maxLoad: 700, hardpoints: [hp('c', 'Gövde altı (dalış çatalı)', 'center', 1, 1, 500, ['bomb']), W(120, ['bomb'], 2, { at: 0.5 })],

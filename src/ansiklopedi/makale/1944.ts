@@ -913,8 +913,8 @@ export const A1944: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda ağır avcı şeridinde Fw 190 A-5’in ardından gelen bir enerji avcısıdır. MW 50 acil gücüyle alçak ve orta irtifada A-5’ten belirgin biçimde hızlıdır ve daha iyi tırmanır; yüksekte gücü A-5 kadar çabuk düşmez. A-5’in dört topu yerine iki 20 mm top ve iki 13 mm makineli taşır. Gövde altına bir bomba ya da atılabilir tank alır.',
-        'In the game it is an energy fighter that follows the Fw 190 A-5 in the heavy fighter lane. With MW 50 emergency power it is clearly faster than the A-5 at low and medium altitude and climbs better; high up its power does not fall off as quickly as the A-5’s. Instead of the A-5’s four cannon it carries two 20 mm cannon and two 13 mm machine guns. It takes one bomb or a drop tank under the fuselage.',
+        'Oyunda bir enerji avcısıdır. MW 50 acil gücüyle alçak ve orta irtifada A-5’ten belirgin biçimde hızlıdır ve daha iyi tırmanır; yüksekte gücü A-5 kadar çabuk düşmez. A-5’in dört topu yerine iki 20 mm top ve iki 13 mm makineli taşır. Gövde altına bir bomba ya da atılabilir tank alır.',
+        'In the game it is an energy fighter. With MW 50 emergency power it is clearly faster than the A-5 at low and medium altitude and climbs better; high up its power does not fall off as quickly as the A-5’s. Instead of the A-5’s four cannon it carries two 20 mm cannon and two 13 mm machine guns. It takes one bomb or a drop tank under the fuselage.',
       ),
     ],
   },
@@ -1034,8 +1034,64 @@ export const A1944: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda hafif avcı şeridinde Spitfire IX’un ardından gelir. 9.000 m yakınında 710 km/sa’e ulaşır ve IX’tan çok daha hızlı tırmanır; fazla gücü sayesinde sürekli dönüşte de IX’tan iyidir. Kanatlarında iki 20 mm top ve dört 7,7 mm makineli vardır; gövde altına 500 lb bomba ya da yakıt tankı, kanat altına iki 250 lb bomba takılabilir.',
-        'In the game it follows the Spitfire IX in the light fighter lane. It reaches 710 km/h near 9,000 m and climbs far faster than the IX; with power to spare it also out-turns the IX in a sustained turn. Its wings carry two 20 mm cannon and four 7.7 mm machine guns; a 500 lb bomb or a drop tank fits under the fuselage and two 250 lb bombs under the wings.',
+        'Oyunda yüksekte de güçlü bir dönüş avcısıdır: 9.000 m yakınında 710 km/sa’e ulaşır ve IX’tan çok daha hızlı tırmanır; fazla gücü sayesinde sürekli dönüşte de IX’tan iyidir. Kanatlarında iki 20 mm top ve dört 7,7 mm makineli vardır; gövde altına 500 lb bomba ya da yakıt tankı, kanat altına iki 250 lb bomba takılabilir.',
+        'In the game it is a turn fighter that stays strong high up: it reaches 710 km/h near 9,000 m and climbs far faster than the IX; with power to spare it also out-turns the IX in a sustained turn. Its wings carry two 20 mm cannon and four 7.7 mm machine guns; a 500 lb bomb or a drop tank fits under the fuselage and two 250 lb bombs under the wings.',
+      ),
+    ],
+  },
+  {
+    id: 'tempest5',
+    summary: t(
+      'Typhoon’un ince kanatlı ardılı: alçak ve orta irtifada dönemin en hızlı pervaneli avcılarından, V-1 uçan bombalarına karşı da en başarılı avcılardan biri.',
+      'The Typhoon’s thin-winged successor: one of the fastest piston-engined fighters of its day at low and medium altitude, and one of the most successful fighters against the V-1 flying bomb.',
+    ),
+    lead: t(
+      'Hawker Typhoon güçlü bir avcıydı ama performansı yüksek irtifada beklenmedik biçimde düşüyordu. Sydney Camm’in ekibi ona daha ince, laminer akışlı bir kanat çizdi; yeni uçak başta Typhoon II adını taşıdı, sonra Tempest oldu. Farklı motorlu sürümler tasarlandı, ama Sabre IV motorunun bitmeyen sorunları yüzünden Mk I’den yalnız bir uçak yapıldı; Hawker, Typhoon’un Sabre II motorunu kullanan Mk V’i üretime aldı. Mk V prototipi HM595’i Philip Lucas 2 Eylül 1942’de uçurdu; Nisan 1944’te 3. Filo tamamen Tempest V’e geçmişti.',
+      'The Hawker Typhoon was a powerful fighter, but its performance fell away unexpectedly at high altitude. Sydney Camm’s team drew it a thinner, laminar-flow wing; the new aircraft was first called the Typhoon II and later became the Tempest. Versions with different engines were designed, but because of continual problems with the Sabre IV only one Mk I was built, and Hawker put the Mk V, with the Typhoon’s Sabre II engine, into production instead. Philip Lucas flew the Mk V prototype, HM595, on 2 September 1942; by April 1944 No. 3 Squadron was fully equipped with the Tempest V.',
+    ),
+    facts: [
+      { k: K.first, v: t('2 Eylül 1942 (Mk V prototipi HM595, pilot Philip Lucas)', '2 September 1942 (Mk V prototype HM595, flown by Philip Lucas)') },
+      { k: K.service, v: t('Nisan 1944, 3. Filo (ilk tam donanımlı filo)', 'April 1944, No. 3 Squadron (the first fully equipped squadron)') },
+      { k: K.maker, v: t('Hawker', 'Hawker') },
+      { k: K.built, v: t('801 (uzun namlulu toplu ilk 100’üne “Seri 1” denir)', '801 (the first 100, with long-barrelled cannon, are known as “Series 1”)') },
+      { k: K.engine, v: t('Napier Sabre IIB, 24 silindirli H, kovan supaplı; deniz seviyesinde 2.420 bg (5 dk); dört palalı de Havilland pervane (4,3 m)', 'Napier Sabre IIB, sleeve-valve H-24; 2,420 hp at sea level (5 min); four-blade de Havilland propeller (4.3 m)') },
+      { k: K.speed, v: t('5.180 m’de 700 km/sa; deniz seviyesinde 628 km/sa', '700 km/h at 5,180 m; 628 km/h at sea level') },
+      { k: K.guns, v: t('4 × 20 mm Hispano, top başına 200 mermi (Seri 1’de namlusu kanattan taşan Mk II, sonrakilerde kanadın içinde kalan kısa namlulu Mk V); kanat altında iki 500 ya da 1.000 lb bomba ya da iki yakıt tankı', '4 × 20 mm Hispano, 200 rounds per gun (on Series 1 the Mk II, whose barrels projected ahead of the wing; later the short-barrelled Mk V inside the wing); two 500 or 1,000 lb bombs or two drop tanks under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('12,50 m / 10,26 m', '12.50 m / 10.26 m') },
+    ],
+    sections: [
+      {
+        h: t('İnce kanat, uzun burun', 'A thin wing and a longer nose'),
+        p: [
+          t(
+            'Typhoon’un kanadı kökte %19,5, uçta %12 kalınlığındaydı; Tempest’inki kökte %14,5, uçta %10’du ve en kalın yeri veterin %37,5’ine kaydırıldı (Typhoon’da %30). Planı neredeyse eliptikti; açıklık ilk çizimdeki 43 ft’ten (13,1 m) 41 ft’e (12,5 m) kırpıldı. İnce kanatta Typhoon’un depolarına yer kalmadı: motorla kokpit arasına 53 cm’lik yeni bir bölme açılıp 345 litrelik bir depo kondu; kanattaki iki küçük depo ve son uçaklarda sol kanat kökündeki bir depoyla iç yakıt yaklaşık 736 litreye çıktı.',
+            'The Typhoon’s wing was 19.5 per cent thick at the root and 12 per cent at the tip; the Tempest’s was 14.5 per cent at the root and 10 per cent at the tip, with the thickest point moved back to 37.5 per cent of the chord (30 per cent on the Typhoon). The planform was nearly elliptical, and the span was clipped from the first design’s 43 ft (13.1 m) to 41 ft (12.5 m). The thin wing had no room for the Typhoon’s tanks: a new 53 cm bay was opened between the engine and the cockpit for a 345-litre tank, and with two small tanks in the wing and, on late aircraft, one in the port wing root, internal fuel came to about 736 litres.',
+          ),
+          t(
+            'Uzayan burun yön kararlılığını azalttı; bu yüzden dikey kuyruk neredeyse iki kat alana büyütüldü. Radyatör Typhoon’daki gibi motorun altında, çenede kaldı. Sonuç, Typhoon’dan belirgin biçimde hızlı bir avcıydı: 5.180 m’de 700 km/sa, deniz seviyesinde 628 km/sa.',
+            'The longer nose reduced directional stability, so the fin was enlarged to almost twice the area. The radiator stayed under the engine in the chin, as on the Typhoon. The result was a fighter clearly faster than the Typhoon: 700 km/h at 5,180 m and 628 km/h at sea level.',
+          ),
+        ],
+      },
+      {
+        h: t('V-1 avından Volkel’e', 'From V-1 hunting to Volkel'),
+        p: [
+          t(
+            '3. ve 486. (Yeni Zelanda) filolar 1944 baharında Newchurch’te, Roland Beamont komutasındaki 150. Kanat’ı kurdu. Haziranda V-1 uçan bombaları Londra’ya düşmeye başlayınca alçak irtifadaki hızları Tempest’leri bu işin başına geçirdi; ava 56. Filo da katıldı. Tempest’ler 638 V-1 düşürdü, Beamont tek başına otuzdan fazlasını.',
+            'In the spring of 1944 Nos. 3 and 486 (NZ) Squadrons formed No. 150 Wing at Newchurch under Roland Beamont. When V-1 flying bombs began falling on London in June, their speed at low altitude put the Tempests in the front line of the defence, and No. 56 Squadron joined the hunt. Tempests shot down 638 V-1s, Beamont alone more than thirty.',
+          ),
+          t(
+            '21 Eylül 1944’te Tempest filoları 2. Taktik Hava Kuvvetleri’ne geçti ve Ekim başından itibaren Hollanda’da Volkel’deki 122. Kanat’ta toplandı. 1944–45 kışında Hollanda ve Almanya üzerinde savaştılar; 1945’te Me 262 de dahil yeni Alman jetlerine karşı düşürmeler kazandılar.',
+            'On 21 September 1944 the Tempest squadrons moved to the 2nd Tactical Air Force, and from early October they were gathered in No. 122 Wing at Volkel in the Netherlands. Through the winter of 1944–45 they fought over the Netherlands and Germany, and in 1945 they scored kills against the new German jets, the Me 262 among them.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır ama güçlü bir enerji avcısıdır. Alçak ve orta irtifada çok hızlıdır: deniz seviyesinde 630, 5.200 m yakınında 700 km/sa. Güçlü motoru sayesinde iyi tırmanır; sürekli dönüşte Bf 109 G’den biraz, Fw 190’lardan açıkça iyidir ama Spitfire’ların gerisinde kalır. Kanatlarında dört 20 mm top vardır; kanat altına iki yakıt tankı, iki 500 lb ya da iki 1.000 lb bomba takılabilir.',
+        'In the game it is a heavy but powerful energy fighter. It is very fast at low and medium altitude: 630 km/h at sea level and 700 km/h near 5,200 m. Its powerful engine gives it a good climb; in a sustained turn it is slightly better than the Bf 109 G and clearly better than the Fw 190s, but falls behind the Spitfires. Its wings carry four 20 mm cannon; two drop tanks, two 500 lb or two 1,000 lb bombs fit under the wings.',
       ),
     ],
   },

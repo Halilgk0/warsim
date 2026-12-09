@@ -43,6 +43,7 @@ export const BENCH: [string, string, number, number, string, number?, number?][]
   ['n1k2', 'f6f5', 0.45, 0.65, 'Kyushu 1945: Shiden-Kai, Hellcat ile denk'],
   ['p40e', 'ki45', 0.6, 0.8, 'Çin / Yeni Gine 1943: çift motorlu Ki-45 tek motorlu avcıya karşı zor (Bf 110 gibi)'],
   ['a6m2', 'f4f4', 0.65, 0.85, 'Mercan Denizi, Midway, Guadalcanal 1942: eş irtifada dörde dört Sıfır üstün (döner, tırmanır); Wildcat başarısını taktikle (Thach örgüsü) ve irtifa üstünlüğüyle kazandı'],
+  ['tempest5', 'fw190d9', 0.55, 0.8, 'Hollanda ve Almanya 1945: Tempest V alçak ve orta irtifada daha hızlı, dönüşte biraz iyi (AFDU: Fw 190 A’dan çok az, Bf 109 G’den biraz); D-9 daha çabuk yuvarlanır'],
 ];
 
 /**

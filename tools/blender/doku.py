@@ -66,6 +66,10 @@ STYLES = {
     'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=-0.45, fabric=('ail', 'elev', 'rud'), walk_both=True),
     # RAF 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbek ve gövde bandı, sarı hücum kenarı
     'typhoon': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, cowl=0.4, fabric=('elev', 'rud'), band=0xC4C8A4, spinner=0xC4C8A4, le=0xD8A23A),
+    # Tempest V (1944): Typhoon'unkiyle aynı gündüz avcısı boyası; kaporta yakıt deposu bölmesinin önünden (motor 0,56 m önde);
+    # sarı hücum kenarı dış topun hemen dışından elips ucun kıvrımına dek
+    'tempest': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, cowl=0.95, fabric=('elev', 'rud'), band=0xC4C8A4, spinner=0xC4C8A4, le=0xD8A23A,
+                    le_span=(0.47, 0.97)),
     # Mosquito FB.VI: ahşap gövde ve kanat; Ocean Grey / Dark Green, Medium Sea Grey alt
     'mosquito': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, wood=True, wood_wing=True, fabric=('elev', 'rud'), walk_both=True),
     # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte)
@@ -226,6 +230,9 @@ META_FIX = {
                                                                              [5.3, -0.12, 1.29, 0.11], [5.52, -0.16, 1.0, 0.08], [5.62, -0.24, 0.62, 0.045], [5.66, -0.35, 0.25, 0.015]]],
         TR=[[x, 0.28, le, c, 0.13 * (1 - 0.4 * x / 2)] for x, le, c in [[0.1, -4.81, 1.22], [1.0, -5.09, 1.05], [1.7, -5.27, 0.76], [1.93, -5.36, 0.5], [2.0, -5.6, 0.2]]],
         fins=[dict(x=0, ymin=-0.25, ymax=1.64, zmax=_p5Z(690), zmin=_p5Z(820), t=0.12)]),
+    # Tempest V: geo_al dikey kuyruğun alt ucunu dümenden okur (gövdenin altına dek iniyor, y −0,43); kuyruk maskesi arka gövdenin orta
+    # şeridini kaplayıp Sky bandını üstte ve altta kesiyor, alt yüzü kamuflaja boyuyordu. Alt uç bant hizasında gövdenin üstüne (0,55)
+    'tempest': dict(fins=[dict(x=0, ymin=0.64, ymax=1.795, zmax=-3.95, zmin=-6.692, hz=-6.034, t=0.14)]),
 }
 if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}

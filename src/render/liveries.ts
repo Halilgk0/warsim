@@ -126,6 +126,7 @@ export const LIVERIES: Record<string, Livery> = {
   spitfire5: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   spitfire9: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   spitfire14: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
+  tempest: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   typhoon: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   meteor: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   mosquito: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { skin: 'wood' }),
