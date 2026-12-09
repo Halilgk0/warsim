@@ -166,9 +166,9 @@ const PARS = /* glsl */ `
       SK_FILL( max( inner, q.x + 0.41 ), ${MK.BLACK} )
       SK_FILL( max( inner, abs( q.x ) - 0.33 ), ${MK.DDR_RED} )
       SK_FILL( max( inner, 0.41 - q.x ), ${MK.DDR_GOLD} )
-    } else if ( nat == 8 ) {
+    } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {
       // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
-      // yok); kuyruk bayrağı eşit şeritli
+      // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok
       if ( kind > 1.5 ) {
         float box = max( abs( q.x ) - 0.75, abs( q.y ) - 1.0 );
         SK_FILL( box, ${MK.RAF_BLUE_D} )

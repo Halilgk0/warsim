@@ -170,7 +170,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       M 0,845'e çıkıyordu), deniz seviyesinde 46 m/sn, 6.000 m'ye 3,2 dk, tavan 13.100 m (`CEILINGS` 1,04, Oswald 0,7); deniz
       seviyesinde sürekli dönüş 19,6 sn (MiG-15 19,9, F-86F 21,4, F.3 21,2); 4'e 4 dalaşta MiG-15'e 5–27, F-86F'ye 15–21, Vampire'a
       21–25, F.3'e 52–10; dörtlü inişte hasarsız ve yaralı 16/16; yük karın tankı, 8 × RP-3 ya da 2 × 1.000 lb; boş ağırlık (pilot,
-      cephane ve yağla 5.200 kg) ve Oswald varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      cephane ve yağla 5.200 kg) ve Oswald varsayım), Supermarine Attacker FB.1 (`attacker`; Kaboldy'nin üç görünüş çiziminden
+      (Commons, CC BY-SA 3.0), yan ve üst görünüşte bindirilerek denetlendi; Spiteful'un laminer kanadı ve kökte gövde kaplaması (yan
+      görünüşteki kök merceği sadeleşti), girişte daralan gövde ve D ağızlı yan girişler (iç duvar koyu yama), kanatta dört Hispano
+      (hücum kenarının önünde kılıf ve namlu), uzun sırt yüzgeci, kuyruk tekeri çift tekerli, iniş kancası, burunda pitot direği; ana takım
+      içe (kapaklı); ayrıntılı 46 bin, düşük 6,4 bin üçgen; boya Extra Dark Sea Grey üst, Sky yanlar, alt ve dikey kuyruk, ayrım gövde
+      yanının üst üçte birinde (`doku.py` `demarc` 0,1; kodla boyamada `sides: SKY`, çizgi biraz yüksekte); filo işaretleri (kırmızı
+      burun, kuyruk kodu) yok; arma yeni ülke `ukn` (`MODEL_NATION`; `skin.ts` `nat == 9`: D tipi halkalar, kuyruk bayrağı yok: 1950'lerin
+      Fleet Air Arm jetleri); İngiliz ağır şeridinde Tempest V'in ardından 6. basamak (`j_nene`), ülke yolunda Spitfire XIV'ün ardından
+      (`PATH_PARENT`, Supermarine soyu); deniz seviyesinde 950 km/sa, 3.000 m'de 935, 6.000 m'de 905, 9.000 m'de 871 (belge 590 / 583 /
+      561 / 538 mph: 950 / 938 / 903 / 866), deniz seviyesinde 36 m/sn (belge 32,3), 6.000 m'ye 3,9 dk, tavan 13.700 m (`CEILINGS`
+      0,98); kuyruk tekerli jet: `TAIL_ANGLE` 8,6°, `gearHeight` 1,71; sürekli dönüş 21,2 sn (Meteor F.8 19,6; kanat yükü 264 kg/m²);
+      4'e 4 dalaşta Meteor F.8'e 43–38, F-80C'ye 42–33, Vampire'a 20–14, F-86F'ye 12–17, Sea Fury'ye 9–13, MiG-15'e 6–32; dörtlü
+      inişte 16/16 (motoru duran tek motorlu jetlerin hepsi gibi üsse varamıyor); yük: karın tankı (yeni `tank850`, 1.140 L), 8 × RP-3
+      (tankla da), 2 × 1.000 lb; boş ağırlık kalkış eksi yakıt, iç yakıt ~1.090 kg ve tank hacmi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

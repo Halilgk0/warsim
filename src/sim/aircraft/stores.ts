@@ -190,6 +190,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   tank('tank220', 'Orta tank (300 L)', 220, 28, 0.04, ['drop_tanks']),
   tank('tank300', 'Büyük tank (410 L)', 300, 36, 0.05, ['drop_tanks', 'f_bigtank']),
   tank('tank450', 'Jet tankı (600 L)', 450, 45, 0.045, ['drop_tanks', 'f_bigtank']),
+  // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
+  tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
   // Top gondolu (askı başına bir top)
   // MK 101 (Hs 129 B-2/R2): gövde altı gondolda 30 mm top, 30 mermilik şarjör; dakikada ~250 atış, ağır ve yavaş (yaklaşık değerler)
@@ -289,6 +291,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'Karın tankı', place: [P('c', 'tank450')] },
       { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
       { id: 'rp3t', name: '8 × RP-3 + karın tankı', place: [P('r', 'rp3', 4), P('c', 'tank450')] },
+      { id: 'heavy', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+    ],
+  },
+  // Attacker FB.1: büyük karın tankı (250 galon), kanat altında birer bomba askısı (2 × 1000 lb), dış kanatta dörder RP-3 rayı
+  attacker: {
+    maxLoad: 1250, hardpoints: [C(950, ['tank']), W(454, ['bomb'], 1, { at: 0.52 }), R(4, { at: 0.72 })],
+    presets: [
+      { id: 'tank', name: 'Karın tankı', place: [P('c', 'tank850')] },
+      { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+      { id: 'rp3t', name: '8 × RP-3 + karın tankı', place: [P('r', 'rp3', 4), P('c', 'tank850')] },
       { id: 'heavy', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
     ],
   },

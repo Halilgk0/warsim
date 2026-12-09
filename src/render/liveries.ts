@@ -136,6 +136,8 @@ export const LIVERIES: Record<string, Livery> = {
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),
   seafury: { top: [XD_SEA_GREY], under: SKY, finish: 'matte' },
+  // Attacker (Fleet Air Arm, 1951–54): Extra Dark Sea Grey üst, Sky yanlar ve alt
+  attacker: { top: [XD_SEA_GREY], sides: SKY, under: SKY, finish: 'matte' },
   // Vampire FB.5: 1950'lerin RAF avcı-bombardıman düzeni, Dark Green / Dark Sea Grey üstte, PRU Blue altta
   vampire: two(DARK_GREEN, DARK_SEA_GREY, PRU_BLUE),
   // Alman: erken dönem köşeli kıymık deseni, 1941 sonrası avcılarda yumuşak benekli griler
@@ -267,14 +269,15 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
-// Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı).
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd' };
+// Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
+// yok (Fleet Air Arm jetleri, 1950'ler).
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

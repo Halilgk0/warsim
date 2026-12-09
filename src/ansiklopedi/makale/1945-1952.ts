@@ -105,6 +105,59 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'attacker',
+    summary: t(
+      'Fleet Air Arm’da hizmete giren ilk jet avcısı: Spiteful’un laminer akışlı kanadı, tek Nene motoru ve hâlâ kuyruk tekeri.',
+      'The first jet fighter to enter service with the Fleet Air Arm: the Spiteful’s laminar-flow wing, a single Nene and still a tailwheel.',
+    ),
+    lead: t(
+      'Savaş sürerken Supermarine, en gelişmiş pervaneli avcısı Spiteful için tasarladığı laminer akışlı kanadı bir jet avcısında kullanmayı önerdi. Baş tasarımcı Joseph Smith’in Type 392’si, Spiteful’un kanadını ve kuyruk tekerli iniş takımını Rolls-Royce Nene motorlu yeni bir gövdeyle birleştiriyordu. Kara uçağı olarak yapılan ilk prototip TS409 27 Temmuz 1946’da Jeffrey Quill’in elinde uçtu; denizci prototip TS413 17 Haziran 1947’de Mike Lithgow’la havalandı. Attacker Ağustos 1951’de RNAS Ford’daki 800. Deniz Hava Filosu’yla hizmete girdi ve Fleet Air Arm’da hizmete giren ilk jet avcısı oldu.',
+      'While the war was still on, Supermarine proposed using the laminar-flow wing designed for its most advanced piston fighter, the Spiteful, on a jet fighter. Chief designer Joseph Smith’s Type 392 married the Spiteful’s wing and tailwheel undercarriage to a new fuselage built around a Rolls-Royce Nene. The first prototype, TS409, built as a land plane, was flown by Jeffrey Quill on 27 July 1946; the naval prototype, TS413, followed on 17 June 1947 with Mike Lithgow at the controls. The Attacker entered service in August 1951 with 800 Naval Air Squadron at RNAS Ford, the first jet fighter to enter service with the Fleet Air Arm.',
+    ),
+    facts: [
+      { k: K.first, v: t('27 Temmuz 1946 (kara prototipi TS409)', '27 July 1946 (the land-based prototype, TS409)') },
+      { k: K.service, v: t('Ağustos 1951 (800. Deniz Hava Filosu, RNAS Ford)', 'August 1951 (800 Naval Air Squadron, RNAS Ford)') },
+      { k: K.designer, v: t('Joseph Smith', 'Joseph Smith') },
+      { k: K.maker, v: t('Vickers-Supermarine', 'Vickers-Supermarine') },
+      { k: K.built, v: t('Üç prototipin dışında 182: 146’sı Fleet Air Arm’a, 36’sı Pakistan’a', '182 plus three prototypes: 146 for the Fleet Air Arm and 36 for Pakistan') },
+      { k: K.engine, v: t('Rolls-Royce Nene, santrifüj akışlı turbojet, 22 kN (5.000 lbf)', 'Rolls-Royce Nene centrifugal-flow turbojet, 22 kN (5,000 lbf)') },
+      { k: K.speed, v: t('Deniz seviyesinde 950 km/sa (590 mph); tavan 13.700 m', '950 km/h (590 mph) at sea level; ceiling 13,700 m') },
+      { k: K.guns, v: t('Kanatlarda 4 × 20 mm Hispano Mk V; kanat altında roket ya da iki 1.000 lb bomba', '4 × 20 mm Hispano Mk V in the wings; rockets or two 1,000 lb bombs under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,25 m / 11,43 m', '11.25 m / 11.43 m') },
+    ],
+    sections: [
+      {
+        h: t('Pervanelinin kanadı, jetin motoru', 'A piston fighter’s wing, a jet engine'),
+        p: [
+          t(
+            'Attacker’ın kanadı, Spiteful için tasarlanmış laminer akışlı kanattı ve ondan yalnız biraz büyütülmüştü. İniş takımı da Spiteful’dan geldi: burun tekeri yerine kuyruk tekeri. Bu düzen uçağı uçak gemisine indirmeyi epey zorlaştırıyordu. Denizci sürüm için karna büyük bir harici yakıt tankı, uzatılmış bir sırt yüzgeci ve katlanır kanat uçları eklendi.',
+            'The Attacker’s wing was the laminar-flow wing designed for the Spiteful, only slightly enlarged. The undercarriage came from the Spiteful too: a tailwheel rather than a nosewheel, a layout that made the aircraft considerably harder to land on a carrier. For the naval version a large external ventral fuel tank, an extended dorsal fin and folding wingtips were added.',
+          ),
+          t(
+            'Silahı dört 20 mm Hispano Mk V toptu: içtekilerde 167’şer, dıştakilerde 145’er mermi. FB.1, F.1’den çok az farklıydı; yere saldırı için kanat altında roket ya da bomba taşıyacak biçimde değiştirilmişti. Nene 102 motorlu FB.2’den South Marston’da 84 tane yapıldı; kanat altında sekiz askı noktası vardı.',
+            'It was armed with four 20 mm Hispano Mk V cannon, the inboard guns with 167 rounds each and the outboard ones with 145. The FB.1 differed little from the F.1; it had been modified to carry rockets or bombs under the wings for ground attack. The FB.2, powered by the Nene 102, was built at South Marston, 84 of them, with eight underwing hardpoints.',
+          ),
+        ],
+      },
+      {
+        h: t('Kısa bir cephe hizmeti', 'A short front-line career'),
+        p: [
+          t(
+            'Fleet Air Arm’daki hizmeti boyunca hiçbir sürümü çatışmaya girmedi. Hawker Sea Hawk ve de Havilland Sea Venom gibi daha yetenekli avcılar gelince 1954’te cephe filolarından çekildi; yedek (RNVR) filolarda 1957’nin başına dek uçtu. Pakistan Kraliyet Hava Kuvvetleri, denizci donanımı çıkarılmış ve Nene 4 motorlu kara sürümünden 36 tane aldı ve onları 1964’e dek kullandı.',
+            'None of its variants saw action in Fleet Air Arm service. As more capable fighters such as the Hawker Sea Hawk and the de Havilland Sea Venom arrived, it was taken out of front-line squadrons in 1954; it flew with the reserve (RNVR) squadrons until early 1957. The Royal Pakistan Air Force received 36 of a de-navalised, land-based version powered by the Nene 4 and used them until 1964.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda alçakta hızlı, yükseldikçe Mach sınırına takılan bir enerji avcısıdır: deniz seviyesinde 950 km/sa, 9.000 m’de 870 km/sa; 6.000 m’ye 4 dakikada çıkar. Kanat yükü yüksek olduğu için sürekli dönüşte Meteor F.8’in ve Vampire’ın gerisinde kalır; ok kanatlı MiG-15 ve F-86 her irtifada ondan hem daha hızlı hem daha iyi tırmanır. Kanatlarında dört 20 mm top vardır; karın tankıyla birlikte sekiz RP-3 roketi ya da tanksız iki 1.000 lb bomba taşıyabilir. Kuyruk tekerli bir jettir: yerde burnu havada durur.',
+        'In the game it is an energy fighter, fast low down and running into its Mach limit as it climbs: 950 km/h at sea level, 870 km/h at 9,000 m, and 4 minutes to 6,000 m. With its high wing loading it trails the Meteor F.8 and the Vampire in a sustained turn, and the swept-wing MiG-15 and F-86 are both faster and better climbers at every altitude. Its wings carry four 20 mm cannon; it can carry eight RP-3 rockets together with a ventral tank, or two 1,000 lb bombs without one. It is a tailwheel jet: on the ground it sits nose-up.',
+      ),
+    ],
+  },
+  {
     id: 'f8f',
     summary: t(
       'En küçük gövdeye en büyük motor: tırmanışta ilk jetlerle yarışan son Grumman pervanelisi.',
