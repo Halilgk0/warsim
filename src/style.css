@@ -755,6 +755,8 @@ body.hud-off .hud-show:hover { background: rgba(20, 26, 23, 0.7); color: #fff; }
 .cp.locked img { opacity: 0.35; }
 .cp.locked .cp-t b { color: #8e8a99; }
 .cp.sel { outline: 2px solid #34405c; outline-offset: 1px; }
+/* Yeni uçak (erken erişim, 2026-12-09 kullanıcı isteği): kartın sağ üst köşesinde çapraz sarı kuşak */
+.cp.fresh::after { content: ''; position: absolute; top: 6px; right: -17px; width: 50px; height: 6px; background: linear-gradient(#f3d873, #d6a531); transform: rotate(45deg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); pointer-events: none; }
 .fut-row { display: flex; align-items: center; gap: calc(10px * var(--ui)); margin-top: calc(8px * var(--ui)); flex-wrap: wrap; }
 .fut { display: flex; align-items: center; gap: calc(4px * var(--ui)); opacity: 0.7; }
 .fut img { width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); }
@@ -2265,7 +2267,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .mk-offer button.primary:hover { background: var(--chip-hover); }
 .mk-offer button.primary:disabled:hover { background: var(--accent-soft); }
 
-/* Hangar: üstte nesil sekmeleri, altta o neslin uçakları; liste taşmaz */
+/* Hangar: üstte ülke sekmeleri (uçaklar) ya da sınıf sekmeleri (hava savunma), altta seçilenin listesi; liste taşmaz */
 .gens { padding: calc(2px * var(--ui)) calc(22px * var(--ui)) calc(8px * var(--ui)); display: flex; flex-direction: column; gap: calc(6px * var(--ui)); }
 .gen-tabs { display: flex; gap: calc(4px * var(--ui)); }
 .gen-tabs button { flex: 1; display: flex; align-items: baseline; gap: calc(6px * var(--ui)); background: transparent; white-space: nowrap; padding: calc(6px * var(--ui)) calc(10px * var(--ui)); font-weight: 600; }
@@ -2277,6 +2279,22 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .gen-planes button { background: transparent; padding: calc(4px * var(--ui)) calc(8px * var(--ui)); font-size: calc(12px * var(--ui)); }
 .gen-planes button:hover { background: var(--chip); }
 .gen-planes button.locked { opacity: 0.55; }
+/* Ülkenin uçakları nesil satırlarında: solda nesil (dar ekranda yalnız kısaltma), sağda o neslin uçakları */
+.nat-planes { flex-direction: column; flex-wrap: nowrap; gap: 0; max-height: calc(132px * var(--ui)); }
+.gp-row { display: flex; align-items: flex-start; gap: calc(8px * var(--ui)); padding: calc(2px * var(--ui)) 0; border-top: 1px solid var(--line); }
+.gp-row:first-child { border-top: 0; }
+.gp-gen { flex: none; width: calc(128px * var(--ui)); display: flex; align-items: baseline; gap: calc(6px * var(--ui)); padding-top: calc(8px * var(--ui)); color: var(--muted); white-space: nowrap; }
+.gp-gen b { font-size: calc(12.5px * var(--ui)); font-weight: 800; color: var(--ink); }
+.gp-gen small { font-size: calc(10.5px * var(--ui)); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.gp-list { flex: 1; display: flex; flex-wrap: wrap; gap: calc(3px * var(--ui)) calc(4px * var(--ui)); }
+/* Telefonda (yer dar) nesiller tek akışta: satırlar açılır, nesil kısaltması uçakların arasında ayraç olur */
+@media (max-width: 900px) {
+  .nat-planes { flex-direction: row; flex-wrap: wrap; align-items: center; gap: calc(3px * var(--ui)) calc(4px * var(--ui)); max-height: calc(92px * var(--ui)); }
+  .gp-row, .gp-list { display: contents; }
+  .gp-gen { width: auto; padding: 0 calc(2px * var(--ui)) 0 calc(10px * var(--ui)); border-left: 1px solid var(--line); }
+  .gp-row:first-child .gp-gen { padding-left: 0; border-left: 0; }
+  .gp-gen small { display: none; }
+}
 .gen-tabs button.active, .gen-planes button.active { color: var(--accent-ink); background: var(--trail) left bottom / 100% calc(3px * var(--ui)) no-repeat, var(--accent-soft); opacity: 1; }
 
 /* Araştırma: üst sıra sakin */

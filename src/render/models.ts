@@ -1069,7 +1069,7 @@ const SKIN_KINDS = new Set([
   'spitfire5', 'spitfire9', 'bf109f', 'bf109g', 'p47', 'il2', 'il2m3', 'typhoon', 'il10', 'sbd', 'ju87d', 'sb2c', 'ju88', 'b25', 'b17',
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
-  'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'yak9', 'su9', 'pe8',
+  'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'yak9', 'su9', 'pe8', 'mig9',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -6852,6 +6852,82 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
+    case 'mig9': {
+      // MiG-9 (I-300, 1946), Commons'taki üç görünüş çiziminden (Mig-9.svg, Arz, kamu malı; yan ve üst görünüş) ve fotoğraflardan.
+      // Ölçek açıklıktan (10 m); boy 9,68 m (belgelenen 9,75). Burunda büyük oval giriş, ortasındaki ayırıcıda N-37; girişin alt
+      // köşelerinde iki NS-23 namlusu, arkalarında kabarcık kaplama. İki RD-20 (BMW 003A kopyası) gövdenin altında yan yana, lüleleri
+      // kanadın firar kenarı hizasında gövdenin altından çıkar; arkadaki kuyruk kirişinin altı çelik ısı kalkanı. Düz, orta kanat,
+      // kökünde gövde yanında kabarık kaplama; yatay kuyruk dikey kuyruğun ortasında. Kanopinin arkasında anten direği.
+      const H = new JetHull([[2.656,0.386,0.137,-0.465,-0.16],[2.647,0.391,0.146,-0.485,-0.16],[2.629,0.399,0.164,-0.513,-0.161],[2.588,0.412,0.19,-0.528,-0.163],[2.506,0.438,0.228,-0.54,-0.167],[2.369,0.476,0.283,-0.545,-0.173],[2.187,0.531,0.348,-0.562,-0.181],[1.959,0.581,0.415,-0.615,-0.192],[1.686,0.622,0.485,-0.659,-0.203],[1.421,0.652,0.542,-0.681,-0.21],[1.048,0.683,0.574,-0.7,-0.221],[0.638,0.701,0.61,-0.711,-0.233],[0.182,0.714,0.649,-0.715,-0.24],[-0.273,0.722,0.689,-0.715,-0.24],[-0.729,0.727,0.709,-0.71,-0.24],[-1.185,0.728,0.703,-0.701,-0.24],[-1.64,0.726,0.695,-0.681,-0.234],[-1.959,0.721,0.689,-0.655,-0.225],[-2.096,0.717,0.687,-0.629,-0.221],[-2.15,0.715,0.686,-0.551,-0.22],[-2.196,0.705,0.686,-0.49,-0.146],[-2.323,0.662,0.684,-0.479,0.06],[-2.506,0.579,0.681,-0.44,0.064],[-2.779,0.575,0.676,-0.366,0.07],[-3.144,0.558,0.669,-0.246,0.078],[-3.508,0.535,0.663,-0.13,0.086],[-3.918,0.496,0.658,-0.023,0.095],[-4.374,0.442,0.651,0.03,0.11],[-4.829,0.372,0.638,0.08,0.129],[-5.285,0.276,0.615,0.131,0.149],[-5.74,0.182,0.579,0.184,0.168],[-6.105,0.117,0.528,0.224,0.184],[-6.333,0.074,0.475,0.265,0.194],[-6.478,0.046,0.433,0.296,0.2]] as JetSec[], 2.5, true, 2.1);
+      const WR = [[0.6,0.09,-0.029,2.231,0.223],[0.774,0.09,-0.029,2.231,0.223],[0.897,0.095,-0.033,2.201,0.22],[1.08,0.103,-0.046,2.15,0.215],[1.33,0.114,-0.064,2.08,0.208],[1.718,0.131,-0.091,1.972,0.197],[1.968,0.142,-0.109,1.902,0.19],[2.264,0.155,-0.132,1.818,0.182],[2.697,0.174,-0.164,1.695,0.169],[3.084,0.191,-0.195,1.614,0.161],[3.435,0.206,-0.223,1.507,0.151],[3.768,0.22,-0.249,1.397,0.14],[4.082,0.234,-0.273,1.289,0.129],[4.314,0.244,-0.291,1.211,0.121],[4.551,0.255,-0.31,1.13,0.113],[4.651,0.259,-0.319,1.093,0.109],[4.738,0.263,-0.342,1.048,0.105],[4.815,0.266,-0.36,1.007,0.101],[4.875,0.269,-0.387,0.943,0.094],[4.925,0.271,-0.465,0.774,0.077],[4.952,0.272,-0.565,0.556,0.056],[4.961,0.273,-0.702,0.273,0.027]] as WingRow[];
+      const TR = [[0.02,1.011,-5.185,1.563,0.141],[0.27,1.011,-5.317,1.431,0.129],[0.78,1.011,-5.622,1.125,0.101],[1,1.011,-5.754,0.957,0.086],[1.26,1.011,-5.909,0.711,0.064],[1.45,1.011,-6.018,0.551,0.05],[1.6,1.011,-6.1,0.396,0.036],[1.7,1.011,-6.182,0.228,0.021],[1.745,1.011,-6.287,0.027,0.012]] as WingRow[];
+      const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      // Giriş: gövdenin ön kapağının önünde koyu ağız (dudak gövde boyasında kalır)
+      const lip = H.at(2.656);
+      const cy = (lip[2] + lip[3]) / 2;
+      const mouth = H.disc(2.656, 1, 14).translate(0, -cy, -2.656).scale(0.86, 0.84, 1).translate(0, cy, 2.66);
+      const NZ = -2.15;
+      const NY = -0.47;
+      const wq = rowAt(WR, 4.9);
+      return {
+        solids: [
+          H.geo(14, [true, true]),
+          tag(mouth, 'dark'),
+          // Ayırıcı ve N-37: namlu ayırıcının içinden uzun çıkar
+          new THREE.BoxGeometry(0.03, 0.5, 0.05).translate(0, -0.16, 2.645),
+          tag(rod(v(0, -0.114, 2.6), v(0, -0.114, 3.03), 0.045, 7), 'dark'),
+          tag(rod(v(0, -0.114, 3.03), v(0, -0.114, 3.28), 0.026, 6), 'dark'),
+          tag(rod(v(0, -0.114, 3.24), v(0, -0.114, 3.285), 0.033, 6), 'dark'),
+          // İki NS-23: girişin alt köşelerinde, arkalarında gövdenin alt yanına oturan kabarcık kaplama
+          ...[1, -1].flatMap((s) => [
+            tag(rod(v(s * 0.33, -0.5, 2.5), v(s * 0.33, -0.5, 2.97), 0.032, 6), 'dark'),
+            tag(rod(v(s * 0.33, -0.5, 2.97), v(s * 0.33, -0.5, 3.157), 0.02, 6), 'dark'),
+            new THREE.SphereGeometry(1, sg(10), sg(6)).scale(0.07, 0.065, 0.32).translate(s * 0.33, -0.49, 2.3),
+          ]),
+          // Kanat kökünde gövde yanındaki kabarık kaplama
+          ...[1, -1].map((s) => body([[0.16, 0.001], [0.1, 0.12], [-0.1, 0.2], [-0.5, 0.235], [-1.2, 0.22], [-1.8, 0.14], [-2.25, 0.001]], 10, { smooth: true }).scale(0.5, 1, 1).translate(s * 0.64, 0.16, 0)),
+          // Kokpit içi
+          tag(H.patch(1, 0.85, -0.45, Math.PI / 2 - 0.4, Math.PI / 2 + 0.4, 0.006), 'dark'),
+          ...jetCanopy({
+            screen: [[1.42, 0.25, 0.545, 0.47, 0.5], [1.15, 0.29, 0.72, 0.47, 0.55], [0.9, 0.32, 0.85, 0.47, 0.6]],
+            glass: [[0.9, 0.32, 0.85, 0.47, 0.6], [0.7, 0.33, 0.888, 0.48, 0.62], [0.49, 0.33, 0.902, 0.5, 0.64], [0.27, 0.32, 0.895, 0.5, 0.65], [0.09, 0.3, 0.872, 0.52, 0.66], [0.0, 0.29, 0.858, 0.53, 0.66]],
+            aft: [[0.0, 0.29, 0.858, 0.53, 0.66], [-0.27, 0.24, 0.793, 0.56, 0.66], [-0.41, 0.17, 0.754, 0.6, 0.67], [-0.53, 0.04, 0.715, 0.66, 0.69]],
+            frames: [0.88, 0.16],
+            posts: [[0.25, 0.53, 1.41], [0.31, 0.83, 0.92]],
+            pilot: { z: 0.3, len: 1.1, h: 0.36, y: 0.58, w: 0.3 },
+            p: 2.2,
+            screenP: 2.6,
+          }),
+          // Kanopinin arkasında anten direği, telden dikey kuyruğun tepesine
+          mastRod(0.85, -0.12, 0.97, -0.18, 0.01),
+          tag(rod(v(0, 0.97, -0.18), v(0, 1.94, -5.86), 0.004, 3), 'dark'),
+          // Lüleler: gövdenin altında yan yana, ortalarında ayarlı koni; arkada kirişin altında ısı kalkanı
+          ...[1, -1].flatMap((s) => [
+            tag(rod(v(s * 0.27, NY, NZ + 0.18), v(s * 0.27, NY, NZ - 0.04), 0.15, 12), 'dark'),
+            tag(new THREE.CircleGeometry(0.13, sg(12)).rotateY(Math.PI).translate(s * 0.27, NY, NZ - 0.045), 'dark'),
+            tag(body([[NZ + 0.02, 0.08], [NZ - 0.08, 0.06], [NZ - 0.14, 0.001]], 8, { x: s * 0.27, y: NY, smooth: true }), 'dark'),
+          ]),
+          tag(H.patch(1, -2.22, -3.5, -Math.PI / 2 - 0.3, -Math.PI / 2 + 0.3, 0.004), 'dark'),
+          ...planWing(WR, { xh: 0.75, span: [2.83, 4.73] }),
+          ...rowFlap(WR, 0.78, 2.78, 0.78),
+          // Pitot borusu sancak kanat ucunda
+          tag(rod(v(-4.9, wq[1] - 0.03, wq[2] - 0.05), v(-4.9, wq[1] - 0.03, wq[2] + 0.45), 0.012, 5), 'dark'),
+          ...planWing(TR, { xh: 0.68, span: [0.05, 1.745], name: 'elevator' }),
+          ...hingedFin(H, [[0.706,-3.872],[0.784,-4.159],[0.815,-4.337],[0.875,-4.574],[0.948,-4.752],[1.011,-4.829],[1.134,-4.975],[1.298,-5.162],[1.476,-5.362],[1.649,-5.558],[1.8,-5.731],[1.904,-5.845],[1.945,-5.891],[2.014,-5.964],[2.091,-6.068],[2.15,-6.196],[2.159,-6.264],[2.155,-6.333],[2.141,-6.401],[2.114,-6.478]], [[0.305,-6.515],[0.323,-6.615],[0.364,-6.729],[0.442,-6.856],[0.524,-6.929],[0.642,-6.979],[0.784,-7.011],[0.948,-7.025],[1.125,-7.016],[1.308,-6.984],[1.485,-6.934],[1.654,-6.866],[1.804,-6.784],[1.918,-6.706],[2.005,-6.629],[2.073,-6.551],[2.114,-6.478]], -6.469, 0.11, 0.04),
+          // Tek burun tekeri, gövdeye toplanır
+          ...noseWheel(-0.5, 1.8, -0.83, 1.86, 0.24, 0.12),
+        ],
+        props: [],
+        markZ: -4.4,
+        markR: 0.3,
+        emitters: [[0.27, NY, NZ - 0.1], [-0.27, NY, NZ - 0.1]],
+        lights: [
+          { p: [4.96, 0.273, -0.5], kind: 'red' },
+          { p: [-4.96, 0.273, -0.5], kind: 'green' },
+          { p: [0, 0.62, -6.99], kind: 'white' },
+        ],
+      };
+    }
     case 'su9': {
       // Su-9 (1946, "K" uçağı), Kaboldy'nin üç görünüş çiziminden (Commons, CC BY-SA 3.0) ve fotoğraflardan. Çizim boyca %4 kısa:
       // boyuna ve dikey ölçek belgelenen boydan (10,546 m), açıklık ölçeği açıklıktan (11,2 m). Oval kesitli tek parça gövde,
@@ -8764,6 +8840,12 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'su9') return propGear({
     top: [1.35, -0.15, -0.3], axle: [1.35, -1.316, -0.35], rw: 0.38, tw: 0.2, dx: 0.15,
     stays: [{ k: 0.35, to: [0.5, -0.45, -0.32] }],
+  });
+  // MiG-9: bacak kanat altında gövdeye yakın, tekerlek bacağın iç yanında; içe, kanat köküne toplanır.
+  if (kind === 'mig9') return propGear({
+    top: [1.3, 0.0, -0.78], axle: [1.3, -0.74, -0.84], rw: 0.33, tw: 0.16, dx: 0.12,
+    door: { pts: [[-0.6, -0.05], [-1.06, -0.05], [-1.06, -0.6], [-0.6, -0.6]] },
+    stays: [{ k: 0.4, to: [0.75, -0.1, -0.8] }],
   });
   // Pe-8: çatallı bacak iç naselin altında, tekerin iki yanında; geriye nasele toplanır (teker yarı gömülü kalır).
   if (kind === 'pe8') return propGear({ top: [3.4, -1.7, 1.3], axle: [3.4, -2.98, 0.923], rw: 0.83, tw: 0.42, dx: 0, back: true, stays: [{ k: 0.42, to: [3.4, -1.75, 0.15] }] });

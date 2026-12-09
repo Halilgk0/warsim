@@ -574,6 +574,7 @@ export class Game {
     this.renderer.setWorld(w);
     this.hangar.hasAircraft = (id) => !aircraftNode(id) || this.world.teams[this.playerTeam].research.hasAircraft(id);
     this.hangar.research = () => this.world.teams[this.playerTeam]?.research ?? null;
+    this.hangar.nation = () => this.world.teams[this.playerTeam]?.nation;
     this.planner.close();
     this.build.close();
     if (this.modals.isOpen) this.modals.close();

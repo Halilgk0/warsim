@@ -1,10 +1,11 @@
-// Hangar: nesil sekmeleri ve seçili neslin uçakları, dönen 3B model, gerçek veriler ve irtifaya göre hız/tırmanma grafiği.
+// Hangar: ülke sekmeleri ve seçili ülkenin uçakları (nesil satırlarında), dönen 3B model, gerçek veriler ve irtifaya göre hız/tırmanma grafiği.
 // Yalnız araştırma ağacında olan, uçurulabilen uçaklar listelenir. Hava savunma bölümü aynı pencerede: sınıf sekmeleri ve silahlar,
 // namlusu kalkıp inen ve gerçek ritmiyle ateş eden model (bilgiler hangarAA.ts).
 
 import * as THREE from 'three';
 import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, originName, type AircraftSpec } from '../sim/aircraft/specs';
-import { aircraftNode, TECH, TECH_BY_ID, type Research } from '../sim/tech';
+import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, type Research } from '../sim/tech';
+import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, requestSkin } from '../render/models';
 import { buildAAGun, recoilAt } from '../render/structures';
@@ -105,6 +106,10 @@ export class Hangar {
   hasAircraft: (id: string) => boolean = () => true;
   /** Oyuncunun araştırması (geliştirmelerin listesi için). */
   research: () => Research | null = () => null;
+  /** Oyuncunun ülkesi (erken erişim): hangar o ülkenin sekmesiyle açılır; öteki ülkelerin uçaklarına da bakılır. */
+  nation: () => NationId | undefined = () => undefined;
+  /** Son açılıştaki ülke: ülke değişince (yeni harekât) hangar o ülkenin ilk uçağıyla açılır. */
+  private lastNation: NationId | undefined | null = null;
   private mode: 'ac' | 'aa' = 'ac';
   private gunId: AAWeaponId = 'aa88';
   private readonly guns = new Map<AAWeaponId, THREE.Group>();
@@ -117,8 +122,19 @@ export class Hangar {
   private subEl!: HTMLElement;
 
   constructor() {
+    // Ülke sekmeleri (2026-12-09 kullanıcı isteği: hangi ülke seçilirse seçilsin bütün uçaklara bakılsın ama karışık durmasın).
+    // Ülkenin uçakları nesil satırlarında; satırda önce şerit sırası (hafif avcı → bombardıman), sonra yıl.
     const list = SPEC_LIST.filter(inTree);
-    const gens = GENERATIONS.filter((g) => list.some((s) => s.generation === g.id));
+    const origins = [...NATIONS.map((n) => n.origin), ...new Set(list.map((s) => s.origin))].filter((o, i, a) => a.indexOf(o) === i && list.some((s) => s.origin === o));
+    const lineRank = (s: AircraftSpec): number => {
+      const i = LINE_ORDER.indexOf(aircraftNode(s.id)?.line ?? 'hafif');
+      return i < 0 ? LINE_ORDER.length : i;
+    };
+    const natPlanes = (o: string): string => GENERATIONS.map((g) => {
+      const ps = list.filter((s) => s.origin === o && s.generation === g.id).sort((a, b) => lineRank(a) - lineRank(b) || a.year - b.year);
+      return ps.length ? `<div class="gp-row"><span class="gp-gen" title="${esc(`${g.name} · ${g.era}`)}"><b>${g.label}</b><small>${esc(g.name)}</small></span>`
+        + `<div class="gp-list">${ps.map((s) => `<button data-spec="${s.id}" title="${esc(s.name)}">${esc(s.abbr)}</button>`).join('')}</div></div>` : '';
+    }).join('');
     this.el.innerHTML = `
       <div class="modal-card hangar-card steel">
         <div class="modal-head">
@@ -135,9 +151,8 @@ export class Hangar {
             .map((id) => `<button data-gun="${id}">${esc(AA_WEAPONS[id].name)}</button>`).join('')}</div>`).join('')}
         </div>
         <div class="gens gens-ac">
-          <div class="gen-tabs">${gens.map((g) => `<button data-gen="${g.id}"><b>${g.label}</b> ${g.name}<small>${g.era}</small></button>`).join('')}</div>
-          ${gens.map((g) => `<div class="gen-planes" data-gen="${g.id}">${list.filter((s) => s.generation === g.id)
-            .map((s) => `<button data-spec="${s.id}" title="${esc(s.name)}">${esc(s.abbr)}</button>`).join('')}</div>`).join('')}
+          <div class="gen-tabs nat-tabs">${origins.map((o) => `<button data-nat="${esc(o)}"><b>${esc(originName(o))}</b><small>${list.filter((s) => s.origin === o).length}</small></button>`).join('')}</div>
+          ${origins.map((o) => `<div class="gen-planes nat-planes" data-nat="${esc(o)}">${natPlanes(o)}</div>`).join('')}
         </div>
         <div class="hangar-body">
           <div class="preview"><span class="aa-state hidden"></span></div>
@@ -160,8 +175,8 @@ export class Hangar {
       }
       const gun = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-gun]');
       if (gun) this.showGun(gun.dataset.gun as AAWeaponId);
-      const tab = (e.target as HTMLElement).closest<HTMLButtonElement>('.gen-tabs button[data-gen]');
-      if (tab) this.showGen(tab.dataset.gen!);
+      const tab = (e.target as HTMLElement).closest<HTMLButtonElement>('.gen-tabs button[data-nat]');
+      if (tab) this.showNat(tab.dataset.nat!);
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-spec]');
       if (b) {
         const s = SPEC_LIST.find((x) => x.id === b.dataset.spec);
@@ -225,7 +240,14 @@ export class Hangar {
       this.preview.appendChild(this.renderer.domElement);
     }
     this.resize();
-    const s = specId ? SPEC_LIST.find((x) => x.id === specId) : undefined;
+    let s = specId ? SPEC_LIST.find((x) => x.id === specId) : undefined;
+    const nat = this.nation();
+    if (nat !== this.lastNation) {
+      // Yeni harekât başka ülkeyle: hangar o ülkenin avcısıyla açılır
+      this.lastNation = nat;
+      const n = nationOf(nat);
+      if (!s && n) s = SPEC_LIST.find((x) => x.id === n.fighter);
+    }
     if (this.mode === 'aa') this.showGun(this.gunId);
     else this.show(s ?? this.spec);
     this.last = performance.now();
@@ -248,10 +270,10 @@ export class Hangar {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Nesil sekmesi: o neslin uçakları görünür; satır sayısı değişirse önizleme yeni boyuta uyar. */
-  private showGen(gen: string): void {
-    for (const t of this.el.querySelectorAll<HTMLElement>('.gen-tabs button[data-gen]')) t.classList.toggle('active', t.dataset.gen === gen);
-    for (const p of this.el.querySelectorAll<HTMLElement>('.gen-planes[data-gen]')) p.classList.toggle('hidden', p.dataset.gen !== gen);
+  /** Ülke sekmesi: o ülkenin uçakları görünür; satır sayısı değişirse önizleme yeni boyuta uyar. */
+  private showNat(origin: string): void {
+    for (const t of this.el.querySelectorAll<HTMLElement>('.gen-tabs button[data-nat]')) t.classList.toggle('active', t.dataset.nat === origin);
+    for (const p of this.el.querySelectorAll<HTMLElement>('.gen-planes[data-nat]')) p.classList.toggle('hidden', p.dataset.nat !== origin);
     this.resize();
   }
 
@@ -354,7 +376,7 @@ export class Hangar {
       b.classList.toggle('active', b.dataset.spec === spec.id);
       b.classList.toggle('locked', !this.hasAircraft(b.dataset.spec!));
     }
-    this.showGen(spec.generation);
+    this.showNat(spec.origin);
     const model = this.placeModel(spec);
     // Blender modeli henüz yüklenmediyse kodla boyanmış model görünür; yüklenince yalnız model değişir
     if (!requestSkin(spec.model)) void ensureSkin(spec.model).then(() => { if (this.spec === spec) this.placeModel(spec); });
@@ -373,7 +395,8 @@ export class Hangar {
       ? `${esc(e.name)} · ${nf1.format((e.kn ?? 0) * e.count)} kN${e.abKn ? L(` (art yakıcıyla ${nf1.format(e.abKn * e.count)} kN)`, ` (${nf1.format(e.abKn * e.count)} kN with afterburner)`) : ''} · ${L('gaz tepkisi', 'spool-up')} ~${e.spool} ${L('sn', 's')}`
       : `${esc(e.name)} · ${nf.format((e.kw ?? 0) * e.count)} kW (${nf.format(((e.kw ?? 0) * e.count) / 0.7355)} ${L('bg', 'hp')}) · ${L('kritik irtifa', 'critical altitude')} ${nf.format(e.critAlt)} m${e.wep > 1 ? ` · ${L('acil güç', 'WEP')} +${Math.round((e.wep - 1) * 100)}%` : ''}`;
     const node = aircraftNode(spec.id);
-    const research = !spec.playable ? L('sonraki aşama', 'later stage') : node?.starting ? L('başlangıçta açık', 'available from the start') : this.hasAircraft(spec.id) ? L('araştırıldı', 'researched') : `${L('araç ağacında', 'in the aircraft tree')}: ${node ? node.requires.map((q) => TECH_BY_ID[q]?.specId ? SPEC_LIST.find((x) => x.id === TECH_BY_ID[q].specId)?.abbr : TECH_BY_ID[q]?.name).join(', ') : '—'}`;
+    const own = nationOf(this.nation());
+    const research = !spec.playable ? L('sonraki aşama', 'later stage') : own && own.origin !== spec.origin ? L('başka ülkenin ağacında', 'in another nation’s tree') : node?.starting ? L('başlangıçta açık', 'available from the start') : this.hasAircraft(spec.id) ? L('araştırıldı', 'researched') : `${L('araç ağacında', 'in the aircraft tree')}: ${node ? node.requires.map((q) => TECH_BY_ID[q]?.specId ? SPEC_LIST.find((x) => x.id === TECH_BY_ID[q].specId)?.abbr : TECH_BY_ID[q]?.name).join(', ') : '—'}`;
     const rows: [string, string][] = [
       [L('Azami hız', 'Top speed'), L(`${nf.format(spec.vMax * 3.6)} km/sa · ${nf.format(spec.vMaxAlt)} m’de`, `${nf.format(spec.vMax * 3.6)} km/h at ${nf.format(spec.vMaxAlt)} m`)],
       [L('Deniz seviyesinde', 'At sea level'), `${nf.format(spec.vMaxSL * 3.6)} km/${KMH}`],

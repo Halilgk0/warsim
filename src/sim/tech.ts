@@ -48,6 +48,8 @@ export interface TechNode {
   future?: boolean;
   /** Araştırma panosu aşaması (yoksa nesilden: pervaneli 1, jet 2). */
   stage?: number;
+  /** Yeni eklenen uçak (erken erişim listesi): panoda kartın köşesinde sarı kuşak. */
+  fresh?: boolean;
 }
 
 export const ERA_NAMES: Record<Era, string> = {
@@ -97,6 +99,9 @@ const ac = (
   id: `ac_${specId}`, name: specId, kind: 'aircraft', era: rank <= 1 ? 1 : rank <= 4 ? 2 : rank <= 6 ? 3 : 4,
   line, rank, specId, tier: rank, time, requires, desc: '', ...o,
 });
+
+/** Erken erişimin uçakları ana oyunda yok: panoda "yeni" diye işaretlenir (kullanıcı, 2026-12-09). */
+const fresh = (list: TechNode[]): TechNode[] => list.map((t) => ({ ...t, fresh: true }));
 
 export const TECH: TechNode[] = [
   // ================================================================ Modifikasyonlar — 1. dönem
@@ -231,7 +236,7 @@ export const TECH: TechNode[] = [
   // Erken erişim: ülke ağaçları için eklenen uçaklar (2026-12-06'dan; plan docs/YAPILACAKLAR.md). Ana oyunda ağaçta yokturlar:
   // hangarda, ansiklopedide ve pazarda görünmezler. Şerit ve basamak burada; panodaki yeri yılından, uçak önkoşulu ülke yolundan
   // (nationPaths: ülkesinin bir önceki uçağı).
-  ...(EARLY ? [
+  ...(EARLY ? fresh([
     ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
     // Japon saldırı uçaklarının başı (He 111 ve Blenheim ile aynı basamak): B5N2, D3A1 ve Ki-51 bunun ardından gelir; avcılar A6M2'den
     ac('ki21', 'bombardiman', 1, 100, ['m_vp_prop']),
@@ -253,14 +258,16 @@ export const TECH: TechNode[] = [
     ac('mig3', 'enerji', 2, 140, ['m_v12']),
     // LaGG-3 (1941): enerji şeridinde MiG-3 ile La-7 arasında (La-5 ve La-7 bu gövdeden doğdu)
     ac('lagg3', 'enerji', 3, 160, ['m_v12']),
-    // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak
+    // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak; ülke yolunda Pe-2'nin ardından
     ac('il4', 'bombardiman', 2, 160, ['m_radial1']),
     // Pe-8 (1941): Sovyet bombardıman şeridinde Il-4'ün ardından dört motorlu ağır bombardıman (B-17G, Lancaster ve He 177 ile aynı basamak)
     ac('pe8', 'bombardiman', 4, 280, ['m_v12']),
     // Yak-9P (1946): dönüş avcısı şeridinde Yak-3'ün ardından (Sea Fury ve Vampire ile aynı basamak)
     ac('yak9p', 'hafif', 5, 230, ['m_v12']),
-    // Su-9 (1946 prototipi): Sovyet enerji şeridinde La-7 ile MiG-15 arasında, ilk Sovyet jeti (Me 262 ile aynı basamak)
+    // Su-9 (1946 prototipi): Sovyet enerji şeridinde La-7'nin ardından, ilk Sovyet jetlerinden (Me 262 ile aynı basamak); MiG-15'in öncülü değil
     ac('su9', 'enerji', 5, 270, ['j_axial']),
+    // MiG-9 (1946): Sovyet enerji şeridinde La-7'nin ardından, MiG-15'in öncülü (Su-9 ile aynı basamak)
+    ac('mig9', 'enerji', 5, 250, ['j_axial']),
     // Doğu Almanya'nın MiG-15bis'i (1956): Almanya'nın enerji şeridinde He 162'nin ardından, MiG-15 ve F-86F ile aynı basamak
     ac('mig15ddr', 'enerji', 6, 320, ['j_swept', 'j_nene']),
     ac('g4m2', 'bombardiman', 3, 230, ['m_radial2']),
@@ -294,7 +301,7 @@ export const TECH: TechNode[] = [
     ac('ki102', 'taarruz', 4, 230, ['m_radial2']),
     // J2M3 Raiden (1944): Donanmanın önleme avcısı, ağır şeritte Ki-45'in ardından (F6F-5 ve P-38J ile aynı basamak; Kikka'dan önce)
     ac('j2m3', 'agir', 4, 220, ['m_radial2']),
-  ] : []),
+  ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
   ac('yak3', 'hafif', 4, 200, ['ac_spitfire5']),
@@ -407,6 +414,12 @@ for (const t of TECH) {
  * Sıra yıla göredir, panonun sütunları gibi: önkoşul hep soldan gelir (1940'ın A6M2'si → 1941'in Ki-43-I'i). Basamağa göre
  * sıralamak denendi (2026-12-06): pano geriye bağlanıyor, Blenheim'ın önkoşulu da değişiyordu.
  */
+// Ülke yolunda elle verilen öncüller (kullanıcı, 2026-12-09): kuralın seçtiğinin yerine geçer. Sovyet bombardıman yolu
+// Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
+const PATH_PARENT: Record<string, string> = {
+  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9',
+};
+
 function nationPaths(list: TechNode[]): void {
   const acs = list.filter((t) => t.kind === 'aircraft' && !t.future && t.specId && SPECS[t.specId]);
   const when = (t: TechNode) => SPECS[t.specId!].year + (t.rank ?? 0) / 100;
@@ -416,7 +429,8 @@ function nationPaths(list: TechNode[]): void {
     if (t.starting) continue;
     const origin = SPECS[t.specId!].origin;
     const older = acs.filter((o) => o !== t && SPECS[o.specId!].origin === origin && when(o) < when(t));
-    const prev = latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? (fighter(t) ? undefined : latest(older));
+    const fixed = acs.find((o) => o.id === PATH_PARENT[t.id]);
+    const prev = fixed ?? latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? (fighter(t) ? undefined : latest(older));
     const tech = t.requires.filter((id) => !id.startsWith('ac_'));
     t.requires = prev ? [prev.id, ...tech] : tech;
   }

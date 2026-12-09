@@ -470,6 +470,58 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'mig9',
+    summary: t(
+      'Mikoyan ve Gureviç bürosunun ilk jet avcısı: 1946’da uçtu, iki motoru gövdenin altında yan yanaydı. 610 tane yapıldı.',
+      'The Mikoyan and Gurevich bureau’s first jet fighter: it flew in 1946 with its two engines side by side in the lower fuselage. 610 were built.',
+    ),
+    lead: t(
+      'MiG-9, Artyom Mikoyan ile Mihail Gureviç’in bürosunun tasarladığı ilk jet avcısıdır. İki turbojet motoru gövdenin altında yan yana durur, burundaki büyük girişten hava alır ve lüleleri kanadın arkasında gövdenin altından çıkar. Burnunda bir 37 mm ve iki 23 mm top taşır. 24 Nisan 1946’da, Yak-15 ile aynı gün uçtu; 1946–48 arasında 610 tane yapıldı ve Sovyet hava kuvvetlerinin ilk seri üretilen jet avcılarından oldu.',
+      'The MiG-9 is the first jet fighter designed by the bureau of Artem Mikoyan and Mikhail Gurevich. Its two turbojets sit side by side in the lower fuselage, breathe through the large intake in the nose and exhaust under the fuselage behind the wing. It carries one 37 mm and two 23 mm cannons in its nose. It flew on 24 April 1946, the same day as the Yak-15; 610 were built in 1946–48, and it became one of the Soviet air force’s first series-built jet fighters.',
+    ),
+    facts: [
+      { k: K.first, v: t('24 Nisan 1946', '24 April 1946') },
+      { k: K.service, v: t('1948', '1948') },
+      { k: K.designer, v: t('Artyom Mikoyan, Mihail Gureviç', 'Artem Mikoyan, Mikhail Gurevich') },
+      { k: K.built, v: t('610 (1946–48)', '610 (1946–48)') },
+      { k: K.engine, v: t('2 × RD-20 (BMW 003A’nın Sovyet kopyası), eksenel akışlı turbojet, her biri 7,8 kN', '2 × RD-20 (a Soviet copy of the BMW 003A) axial-flow turbojets, 7.8 kN each') },
+      { k: K.speed, v: t('910 km/sa (4.500 m’de), deniz seviyesinde 864 km/sa', '910 km/h (at 4,500 m), 864 km/h at sea level') },
+      { k: K.guns, v: t('1 × 37 mm N-37 (40 mermi), 2 × 23 mm NS-23 (80’er mermi)', '1 × 37 mm N-37 (40 rounds), 2 × 23 mm NS-23 (80 rounds each)') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('10 m / 9,75 m', '10 m / 9.75 m') },
+    ],
+    sections: [
+      {
+        h: t('Alman motorlarıyla', 'With German engines'),
+        p: [
+          t(
+            'Sovyet turbojetleri henüz hazır değildi; büro, ele geçirilen BMW 003 motorlarının çevresinde bir avcı tasarladı. Motorlar gövdenin altına yan yana yerleştirildi, böylece burun girişi kısa ve düz bir kanalla motorlara ulaşıyordu. Bunun bedeli kuyruk kirişinin altıydı: sıcak gaz oraya çarptığı için kirişin altı çelik bir ısı kalkanıyla kaplandı. Seri uçaklarda motorlar, BMW 003A’nın Sovyet kopyası RD-20’lerdi.',
+            'Soviet turbojets were not yet ready, so the bureau designed a fighter around captured BMW 003 engines. The engines were placed side by side in the lower fuselage, so the nose intake reached them through a short, straight duct. The price was paid under the tail boom: the hot exhaust struck it, so its underside was covered with a steel heat shield. In series aircraft the engines were RD-20s, the Soviet copy of the BMW 003A.',
+          ),
+          t(
+            'İlk örnek I-300 adıyla 24 Nisan 1946’da uçtu; aynı gün Yakovlev’in Yak-15’i de uçtu. Hangisinin önce kalkacağına yazı tura atılarak karar verildiği anlatılır ve önce MiG kalktı.',
+            'The first prototype flew as the I-300 on 24 April 1946; Yakovlev’s Yak-15 flew the same day. It is said that a coin toss decided which would take off first, and the MiG went first.',
+          ),
+        ],
+      },
+      {
+        h: t('Topların gazı', 'Gun gases'),
+        p: [
+          t(
+            'Silahlar giriş ağzının hemen yanındaydı: 37 mm top girişin ortasındaki ayırıcıda, iki 23 mm top girişin alt köşelerinde. Yüksekte ateş edilince topların gazı motorlara girip onları söndürebiliyordu. Namlular ve girişin çevresi defalarca değiştirildi, sorun tam çözülemedi. MiG-9 1948’de hizmete girdi, ama kısa süre sonra yerini MiG-15’e bıraktı; 1950’de birkaç yüzü Çin’e verildi.',
+            'The guns sat right beside the intake mouth: the 37 mm cannon in the splitter in the middle of the intake, the two 23 mm cannons at its lower corners. When they were fired at altitude, the gun gases could be swallowed by the engines and put them out. The barrels and the area around the intake were changed again and again, but the problem was never fully solved. The MiG-9 entered service in 1948 but soon gave way to the MiG-15; in 1950 several hundred were handed over to China.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Sovyetlerin ilk jetlerindendir. Orta irtifada hızlıdır (4.500 m’de 910 km/sa), ama RD-20 motorları gaz koluna geç tepki verir; avcılarla dönüşe girmemeli, hızını korumalıdır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür. Bomba taşımaz.',
+        'In the game it is one of the first Soviet jets. It is fast at medium altitude (910 km/h at 4,500 m), but its RD-20 engines respond slowly to the throttle; it should not turn with fighters and should keep its speed up. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits. It carries no bombs.',
+      ),
+    ],
+  },
+  {
     id: 'su9',
     summary: t(
       'Suhoy bürosunun ilk jet avcısı: 1946’da uçan, Me 262’ye benzeyen ama düz kanatlı bir deneme uçağı. Seriye girmedi.',
@@ -516,8 +568,8 @@ export const A1945_1952: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda ilk Sovyet jetidir: enerji şeridinde La-7 ile MiG-15 arasında yer alır. Yüksekte hızlıdır (5.000–6.000 m dolaylarında 885 km/sa), ama RD-10 motorları gaz koluna geç tepki verir; avcılarla dönüşe girmemeli, hızını korumalıdır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür. Bomba yüklenince 37 mm top sökülür.',
-        'In the game it is the first Soviet jet: it sits in the energy line between the La-7 and the MiG-15. It is fast at altitude (885 km/h around 5,000–6,000 m), but its RD-10 engines respond slowly to the throttle; it should not turn with fighters and should keep its speed up. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits. When bombs are loaded, the 37 mm cannon is removed.',
+        'Oyunda Sovyetlerin ilk jetlerindendir. Yüksekte hızlıdır (5.000–6.000 m dolaylarında 885 km/sa), ama RD-10 motorları gaz koluna geç tepki verir; avcılarla dönüşe girmemeli, hızını korumalıdır. Burnundaki 37 mm ve iki 23 mm topla bombardıman uçaklarını birkaç isabetle düşürür. Bomba yüklenince 37 mm top sökülür.',
+        'In the game it is one of the first Soviet jets. It is fast at altitude (885 km/h around 5,000–6,000 m), but its RD-10 engines respond slowly to the throttle; it should not turn with fighters and should keep its speed up. With the 37 mm and two 23 mm cannons in its nose it brings bombers down in a few hits. When bombs are loaded, the 37 mm cannon is removed.',
       ),
     ],
   },

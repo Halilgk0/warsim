@@ -258,7 +258,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
     const st = stateOf(r, p.t);
     const prog = st === 'active' ? `<i class="cp-bar" style="width:${(progressOf(r, p.t) * 100).toFixed(0)}%"></i>` : '';
     const old = stageOf(p.t) < stage;
-    return `<div class="cp ${st} ${p.t.id === sel ? 'sel' : ''} ${old ? 'prevstage' : ''}" style="left:${p.x}px;top:${p.y}px" data-act="rsel" data-id="${p.t.id}" title="${esc(p.sp.name)}">
+    return `<div class="cp ${st} ${p.t.id === sel ? 'sel' : ''} ${old ? 'prevstage' : ''} ${p.t.fresh ? 'fresh' : ''}" style="left:${p.x}px;top:${p.y}px" data-act="rsel" data-id="${p.t.id}" title="${esc(p.sp.name)}${p.t.fresh ? L(' · yeni', ' · new') : ''}">
       <img src="${planUrl('ac', p.sp.id, st)}" alt="">
       <div class="cp-t"><b>${esc(p.sp.abbr)}</b><small>${p.sp.year} · ${esc(ORIGIN_SHORT[p.sp.origin] ?? p.sp.origin)}</small></div>
       <span class="cp-st">${esc(stamp(r, p.t, st))}</span>${prog}

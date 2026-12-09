@@ -188,6 +188,7 @@ export const LIVERIES: Record<string, Livery> = {
   yak9: metal(),
   // Su-9: deneme uçağı, çıplak metal
   su9: metal(),
+  mig9: metal(),
   yak3: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),
   la7: two(AMT11, AMT12, AMT7, { camo: 'soft', skin: 'wood' }),
   i16: { top: [AII_GREEN], under: AMT7, finish: 'matte', skin: 'wood' },

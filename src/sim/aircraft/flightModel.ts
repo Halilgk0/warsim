@@ -118,6 +118,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'yak9p') return 1.56;
   // Su-9: düz duruşta ana tekerin altı model ekseninin 1,70 m altında (burun tekeri aynı hizada)
   if (spec.id === 'su9') return 1.7;
+  // MiG-9: düz duruşta tekerlerin altı model ekseninin 1,07 m altında (yükseklik 3,225 m, dikey kuyruğun tepesi eksenin 2,16 m üstünde)
+  if (spec.id === 'mig9') return 1.07;
   // He 112 B çizimden: ana teker pervane ekseninin 2,02 m altında; 11,9° kuyruk üstü duruşta 1,81 (ikisinin ortası)
   if (spec.id === 'he112b1') return 1.92;
   if (spec.id === 'la7') return 1.75;
