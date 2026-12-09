@@ -9,7 +9,7 @@
 
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import {
-  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID,
+  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, PATH_PARENT, TECH, TECH_BY_ID,
   type Era, type ModCategory, type Research, type Slot, type TechNode,
 } from '../sim/tech';
 import { modAppliesTo } from '../sim/mods';
@@ -194,7 +194,14 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
       const rowsEnd: number[] = [];
       for (const e of group) {
         const yr = stageOf(e.t) < stage ? Y0 : e.sp.year;
-        const x = LANE_HEAD + (yr - Y0) * PX + 6;
+        let x = LANE_HEAD + (yr - Y0) * PX + 6;
+        // Elle verilen ülke yolunda halef öncülünün altına değil sağına (kullanıcı, 2026-12-09: Pe-2 → Il-4 → Pe-8 üçü de 1941);
+        // öteki zincirler yıl sütununda kalır
+        const parent = PATH_PARENT[e.t.id];
+        if (EARLY && parent && stageOf(e.t) === stage) {
+          const q = placed.find((p) => p.t.id === parent && stageOf(p.t) === stage);
+          if (q) x = Math.max(x, q.x + CW + 24);
+        }
         let row = rowsEnd.findIndex((end) => end <= x);
         if (row < 0) {
           row = rowsEnd.length;
@@ -211,7 +218,8 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     lanes.push({ line, y, h });
     y += h;
   }
-  return { placed, lanes, width: LANE_HEAD + (Y1 - Y0 + 1) * PX + CW, height: y + 6 };
+  const right = Math.max(0, ...placed.map((p) => p.x + CW + 12));
+  return { placed, lanes, width: Math.max(LANE_HEAD + (Y1 - Y0 + 1) * PX + CW, right), height: y + 6 };
 }
 
 function timeline(r: Research, sel: string | null, stage: ResearchStage): string {

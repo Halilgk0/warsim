@@ -416,7 +416,7 @@ for (const t of TECH) {
  */
 // Ülke yolunda elle verilen öncüller (kullanıcı, 2026-12-09): kuralın seçtiğinin yerine geçer. Sovyet bombardıman yolu
 // Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
-const PATH_PARENT: Record<string, string> = {
+export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9',
 };
 
