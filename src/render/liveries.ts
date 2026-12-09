@@ -22,6 +22,8 @@ const NIGHT = 0x232427;
 const XD_SEA_GREY = 0x434b50;
 const SLATE_GREY = 0x5c6468;
 const DARK_SEA_GREY = 0x525c60;
+// Donanmanın ılıman deniz düzeni (Temperate Sea Scheme): Extra Dark Sea Grey ile Dark Slate Grey, altı Sky
+const DARK_SLATE_GREY = 0x4a5446;
 const PRU_BLUE = 0x5a7389;
 // Luftwaffe (RLM)
 const RLM70 = 0x3b4737;
@@ -118,6 +120,8 @@ const gloss = (c: number): Livery => ({ top: [c], under: c, finish: 'gloss' });
 export const LIVERIES: Record<string, Livery> = {
   // İngiliz: 1940 Dark Earth / Dark Green, 1941 sonrası Ocean Grey / Dark Green
   hurricane: two(DARK_EARTH, DARK_GREEN, SKY, { aft: { z: -1.5, skin: 'fabric' } }),
+  seahurricane: two(XD_SEA_GREY, DARK_SLATE_GREY, SKY, { aft: { z: -1.5, skin: 'fabric' } }),
+  hurricane4: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { aft: { z: -1.5, skin: 'fabric' } }),
   spitfire: two(DARK_EARTH, DARK_GREEN, SKY),
   spitfire5: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   spitfire9: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),

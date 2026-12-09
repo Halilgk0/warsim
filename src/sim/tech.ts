@@ -309,6 +309,11 @@ export const TECH: TechNode[] = [
     ac('f4f4', 'agir', 2, 150, ['m_radial1']),
     // A-20G Havoc (1943): ABD taarruz şeridinin başı, A-26B'nin öncülü; ülke yolunda B-25J'nin ardından (aynı R-2600 motoru)
     ac('a20g', 'taarruz', 4, 210, ['m_radial2']),
+    // Sea Hurricane Mk IC (1942): İngiliz ağır avcı şeridinin başı, dört 20 mm top; Hurricane I'in ardından
+    ac('seahurricane1c', 'agir', 2, 150, ['w_20mm']),
+    // Hurricane Mk IV (1943): İngiliz taarruz şeridinin başı (Il-2M3 ile aynı basamak); yol Hurricane I → Sea Hurricane IC →
+    // Hurricane IV → Typhoon (Hawker soyu; kural Typhoon'u Lancaster'a bağlıyordu)
+    ac('hurricane4', 'taarruz', 3, 160, ['pilot_armor']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
@@ -427,6 +432,7 @@ for (const t of TECH) {
 // LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
+  ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_lancaster',
 };
 
 function nationPaths(list: TechNode[]): void {

@@ -231,7 +231,7 @@ if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}
 LEGACY = ('hurricane', 'spitfire', 'bf109e', 'ju87b', 'bf110', 'he111')
 # Aynı gövdeyi paylaşan sürümler: bölgeler ve yüzey ayrıntısı temel modelden (RK), boya kendi dalından (KIND)
-BASE = {'spitfire5': 'spitfire', 'spitfire9': 'spitfire', 'bf109f': 'bf109e', 'bf109g': 'bf109e'}
+BASE = {'spitfire5': 'spitfire', 'spitfire9': 'spitfire', 'bf109f': 'bf109e', 'bf109g': 'bf109e', 'seahurricane': 'hurricane', 'hurricane4': 'hurricane'}
 RK = BASE.get(KIND, KIND)
 ST = STYLES.get(KIND, {})
 if RK not in LEGACY:
@@ -520,10 +520,11 @@ def rect(u0, u1, v0, v1, uu, vv, mask, w=0.0018):
 
 
 if RK == 'hurricane':
-    # Metal gövde (burun ve kokpit): kaporta panelleri, Dzus vidaları (halka), kokpit kapakları
+    # Metal gövde (burun ve kokpit): kaporta panelleri, Dzus vidaları (halka), kokpit kapakları (Mk IV'ün burnu 0,1 m uzun)
     th = np.arctan2(y + 0.2, x)
     arc = th * 0.5
     for zf in (2.45, 1.95, 1.6, 1.25, 0.62, 0.17, -0.14, -0.75, -1.45):
+        zf = zf + (0.1 if KIND == 'hurricane4' and zf > 1.0 else 0.0)
         d = z - zf
         m_ = fus & (z > -1.6)
         g = seam(d) * m_
@@ -1007,9 +1008,12 @@ CAMO3 = None
 if RK in ('hurricane', 'spitfire'):
     EARTH, GREEN, SKY = lin(0x66523A), lin(0x435038), lin(0xC4C8A4)
     UNDER = SKY
-    if KIND in ('spitfire5', 'spitfire9'):
+    if KIND in ('spitfire5', 'spitfire9', 'hurricane4'):
         # 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt (Sky bant ve göbek aşağıda)
         EARTH, GREEN, UNDER = lin(0x6C7276), lin(0x435038), lin(0x9DA3A6)
+    if KIND == 'seahurricane':
+        # Donanmanın ılıman deniz düzeni (1942): Extra Dark Sea Grey / Dark Slate Grey, altı Sky
+        EARTH, GREEN, UNDER = lin(0x434B50), lin(0x4A5446), lin(0xC4C8A4)
     # Kamuflaj: uçağın üstünde kayan 3B hücreler (her biri toprak ya da yeşil), sınırlar hafif kıvrık, 2–4 cm püskürtme geçişi
     seeds = np.stack([rng.uniform(-6, 6, 90), rng.uniform(-1.6, 2.2, 90), rng.uniform(-7, 4, 90)], -1)
     cls = (rng.random(90) < 0.5).astype(np.float32)
@@ -1026,8 +1030,8 @@ if RK in ('hurricane', 'spitfire'):
         upper = np.where(wing2, np.clip((y2 - yw + 0.005) / 0.012, 0, 1), upper)
         upper = np.where(tp2, np.clip((y2 - 0.14 + 0.004) / 0.008, 0, 1), upper)
     C0, C1 = EARTH, GREEN
-    WALK = (0.5, 1.5, -0.6, 0.8) if KIND == 'hurricane' else (0.47, 1.3, -0.5, 0.6)
-    OIL = (-0.2, -0.35) if KIND == 'hurricane' else (0.9, -0.5)
+    WALK = (0.5, 1.5, -0.6, 0.8) if RK == 'hurricane' else (0.47, 1.3, -0.5, 0.6)
+    OIL = (-0.2, -0.35) if RK == 'hurricane' else (0.9, -0.5)
 elif KIND == 'bf109e':
     # Bf 109 E (1940 yazı): kanat, yatay kuyruk ve gövde sırtında RLM 71 / 02 kıymık (keskin); gövde yanları ve dikey kuyruk
     # RLM 65, üstünde sahada püskürtülmüş 02 ve 71 benekleri (aşağı doğru seyrelir); altlar RLM 65; burun RLM 04 sarı
@@ -1241,6 +1245,10 @@ if KIND in ('spitfire5', 'spitfire9'):
     col = np.where((fus2 & (z2 > zmax2 - 0.6))[..., None], lin(0xC4C8A4), col)
     col = np.where((fus2 & (np.abs(z2 + 4.0) < 0.23))[..., None], lin(0xC4C8A4), col)
     col = np.where((wing2 & (np.abs(x2) > 2.0) & (np.abs(x2) < 4.0) & (nz2 > 0.45))[..., None], lin(0xD8A23A), col)
+if KIND == 'hurricane4':
+    # Sky gövde bandı (yatay kuyruğun önünde), dış kanatta sarı hücum kenarı (göbek kodda koyu)
+    col = np.where((fus2 & (np.abs(z2 + 4.0) < 0.23))[..., None], lin(0xC4C8A4), col)
+    col = np.where((wing2 & (np.abs(x2) > 2.9) & (np.abs(x2) < 5.85) & (nz2 > 0.45))[..., None], lin(0xD8A23A), col)
 if KIND == 'hs129':
     # Doğu Cephesi tanıma sarısı (RLM 04): kanat uçlarının altı ve burnun ucu (ön camın önüne kadar)
     col = np.where((wing2 & (np.abs(x2) > 5.7) & (ny2 < -0.2))[..., None], lin(0xD8B43A), col)

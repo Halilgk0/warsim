@@ -22,6 +22,8 @@ export const ORIGIN_EN: Record<string, string> = {
 
 export const DESC_EN: Record<string, string> = {
   hurricane1: 'The first modern British fighter: thick-winged, rugged and good in a turn. Eight machine guns fire long bursts; it is slower than the Bf 109.',
+  seahurricane1c: 'A four-cannon wing, an arrester hook and catapult spools on a Hurricane I fuselage: a naval fighter that guarded convoys. Its 20 mm cannon hit hard, but the heavier aircraft climbs slowly and is slower than the Bf 109.',
+  hurricane4: 'The last Hurricane: its single “universal” wing takes two 40 mm Vickers S anti-tank guns, eight RP-3 rockets or two bombs. Extra armour protects the engine, radiator and cockpit; it is slow and needs a fighter escort.',
   spitfire1: 'A light, elegant fighter whose elliptical wing turns superbly. The ailerons are light at low speed and stiffen at high speed. Eight machine guns.',
   spitfire5: 'A stronger Merlin 45 and two 20 mm Hispano cannon. Excellent at low and medium altitude; the single-stage supercharger runs out of breath up high.',
   spitfire9: 'A two-stage Merlin 66 and a four-blade propeller: a match for the Fw 190 at every altitude. Still a superb turner.',

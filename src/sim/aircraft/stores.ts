@@ -207,6 +207,15 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
       rate: 700 / 60, damage: 6, muzzleVel: 790, dispersion: 0.017, range: 700, ammo: 135,
     },
   },
+  // Vickers S (Hurricane IID ve IV; Vickers 40 mm Class S gun, wikipedia): kanat altında 40 mm tanksavar topu, 15 mermilik
+  // şarjör, dakikada ~100 atış, 1,4 kg zırh delici mermi 570 m/sn. Top 134–150 kg; kaporta ve cephaneyle ~190 kg (yaklaşık)
+  {
+    id: 'podvs', name: 'Vickers S top gondolu', short: '40 mm gondol', kind: 'gunpod', mass: 190, drag: 0.035, families: ['uk'],
+    gun: {
+      name: '40 mm Vickers S (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
+      rate: 100 / 60, damage: 22, muzzleVel: 570, dispersion: 0.015, range: 800, ammo: 15,
+    },
+  },
 ].map((s) => {
   const d = s as StoreDef;
   return [d.id, { ...d, name: storeName(d.name), short: storeName(d.short), gun: d.gun && { ...d.gun, name: storeName(d.gun.name) } }];
@@ -239,6 +248,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   // ---------------------------------------------------------- avcılar
   // Hurricane I ve Spitfire I: 200 L'lik tank (172 kg, dolu) askıya sığar
   hurricane1: { maxLoad: 350, hardpoints: [W(180, ['tank'])], presets: [{ id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] }] },
+  // Sea Hurricane IC: IIC kanadının askıları (iki 250 lb, sonra iki 500 lb bomba ya da iki 44 galonluk tank; historyofwar.org)
+  seahurricane1c: {
+    maxLoad: 460, hardpoints: [W(230, ['bomb', 'tank'], 1, { at: 0.36 })],
+    presets: [
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+      { id: 'fb', name: '2 × 250 lb', place: [P('w', 'lb250')] },
+    ],
+  },
   spitfire1: { maxLoad: 180, hardpoints: [C(180, ['tank'])], presets: [{ id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank150')] }] },
   spitfire5: {
     maxLoad: 480, hardpoints: [C(250, ['bomb', 'tank']), W(120, ['bomb'])],
@@ -593,6 +610,17 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   il2: ilTable(),
   il2m3: ilTable(),
   il10: ilTable(),
+  // Hurricane IV: "evrensel" kanat, tekerlerin dışında birer askı (bomba, tank ya da Vickers S), dış kanatta dörder RP-3 rayı.
+  // Roket ve bomba birlikte taşınmadı: azami yük (500 kg) ikisine birden yetmez.
+  hurricane4: {
+    maxLoad: 500, hardpoints: [W(250, ['bomb', 'tank', 'gunpod'], 1, { at: 0.36 }), R(4, { at: 0.56 })],
+    presets: [
+      { id: 'vs', name: '2 × 40 mm Vickers S', place: [P('w', 'podvs')] },
+      { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+      { id: 'bombs', name: '2 × 500 lb', place: [P('w', 'lb500')] },
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+    ],
+  },
   typhoon: {
     maxLoad: 1000, hardpoints: [W(227, ['bomb', 'tank'], 1, { heavyCap: 454, at: 0.4 }), R(4, { at: 0.62 })],
     presets: [

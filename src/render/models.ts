@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1345,6 +1345,7 @@ const SKIN_KINDS = new Set([
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
+  'seahurricane', 'hurricane4',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -2121,19 +2122,27 @@ interface ModelDef {
 function defineModel(key: string): ModelDef {
   switch (key) {
     // ================================================================ İngiliz avcıları
-    case 'hurricane': {
+    case 'hurricane':
+    case 'seahurricane':
+    case 'hurricane4': {
       // Hurricane Mk I, ölçüler üç görünüş çiziminden (114 piksel/m; y = 0 pervane ekseni, z = 0 kanat çeyrek veteri
       // yakını). Derin, kambur gövde: kokpitin gerisinde sırt yükselip kuyruğa iner. Kafesli sürgülü kapak. Kalın kök
       // kanat, gövdeye geniş kavisli köklerle bağlanır, orta kısmı düz, dış kısmı 3,5° yukarı. Karında büyük radyatör.
       // Her kanatta dört gömülü makineli tüfek. Flaplar ayrık, ana takım içe toplanır, kuyruk tekeri sabit. Arka gövde kumaş.
-      const H = new JetHull([
+      // Sea Hurricane Mk IC (SEA): Mk I gövdesi ve Merlin III, dört 20 mm Hispano'lu kanat (namlular hücum kenarından taşar),
+      // karında A biçimli iniş kancası. Mk IV (MK4): Merlin XX için 0,1 m uzun burun, zırhlı ve daha derin radyatör, evrensel
+      // kanatta iki 7,7 mm (40 mm toplar, roket ve bomba askıda).
+      const SEA = key === 'seahurricane';
+      const MK4 = key === 'hurricane4';
+      const NZ = MK4 ? 0.1 : 0;
+      const H = new JetHull(([
         [2.51, 0.33, 0.3, -0.3, 0], [2.32, 0.38, 0.35, -0.45, -0.04], [1.96, 0.42, 0.42, -0.65, -0.1], [1.61, 0.46, 0.44, -0.75, -0.15],
         [1.26, 0.5, 0.46, -0.82, -0.18], [0.91, 0.53, 0.48, -0.84, -0.2], [0.56, 0.535, 0.5, -0.86, -0.2], [0.17, 0.535, 0.52, -0.88, -0.2],
         [-0.14, 0.535, 0.5, -0.89, -0.2], [-1.1, 0.535, 0.5, -0.89, -0.2], [-1.32, 0.535, 0.72, -0.89, -0.2], [-1.54, 0.53, 0.75, -0.88, -0.2],
         [-1.89, 0.52, 0.69, -0.86, -0.18], [-2.25, 0.5, 0.6, -0.84, -0.18], [-2.6, 0.48, 0.53, -0.82, -0.17], [-2.95, 0.45, 0.46, -0.8, -0.17],
         [-3.3, 0.42, 0.39, -0.77, -0.17], [-3.65, 0.37, 0.32, -0.74, -0.18], [-4.0, 0.33, 0.26, -0.7, -0.19], [-4.35, 0.29, 0.22, -0.67, -0.2],
         [-4.7, 0.25, 0.2, -0.64, -0.21], [-5.05, 0.2, 0.2, -0.6, -0.2], [-5.4, 0.13, 0.18, -0.55, -0.19], [-5.77, 0.05, 0.14, -0.5, -0.18],
-      ], 2.35, true, 2.1);
+      ] as JetSec[]).map(([z, w, t, b, wy]) => [z > 1.0 ? z + NZ : z, w, t, b, wy] as JetSec), 2.35, true, 2.1);
       const W: WingOpts = { x0: 1.45, z: 1.02, root: 2.406, y: -0.6, tipX: 5.57, tip: 1.2, sweep: 0.395, dihedral: 3.5, t: 0.5, tTaper: 0.7 };
       const T: WingOpts = { x0: 0.1, z: -4.75, root: 1.25, y: 0.08, tipX: 1.27, tip: 0.94, sweep: 0.24, dihedral: 0, t: 0.13 };
       const up = new THREE.Vector3(0, 1, 0);
@@ -2146,16 +2155,18 @@ function defineModel(key: string): ModelDef {
       // Kanat hücum kenarı boyunca nokta (silah ağzı, iniş farı)
       const lePt = (x: number, s: number) => taperSec(W, tipF(x), s).le;
       const stack = (sd: number, z0: number, z1: number) => tag(body([[z0, 0.001], [z0 - 0.04, 0.05], [z1 + 0.03, 0.058], [z1, 0.04]], 6, { x: sd * (H.sideX((z0 + z1) / 2, 0.08) + 0.012), y: 0.08, sx: 1.1, sy: 0.9, smooth: true }), 'dark');
-      const rad = new JetHull([
+      // Mk IV: zırhlı radyatör 6 cm daha derin
+      const deep = (r: JetSec[]) => r.map(([z, w, t, b, wy]) => [z, w, t, b - (MK4 ? 0.06 : 0), wy - (MK4 ? 0.03 : 0)] as JetSec);
+      const rad = new JetHull(deep([
         [-0.1, 0.42, -0.78, -1.14, -0.95], [-0.17, 0.46, -0.78, -1.2, -0.97], [-0.6, 0.46, -0.78, -1.28, -0.98], [-1.0, 0.44, -0.78, -1.24, -0.96], [-1.28, 0.4, -0.78, -1.15, -0.92], [-1.42, 0.28, -0.78, -0.92, -0.85],
-      ], 3);
-      const radDuct = new JetHull([[-0.1, 0.39, -0.83, -1.1, -0.96], [-0.45, 0.37, -0.85, -1.05, -0.96]], 2.2, false);
+      ]), 3);
+      const radDuct = new JetHull(deep([[-0.1, 0.39, -0.83, -1.1, -0.96], [-0.45, 0.37, -0.85, -1.05, -0.96]]), 2.2, false);
       return {
         solids: [
           H.geo(14, [true, true]),
-          tag(body([[3.105, 0], [3.02, 0.1], [2.85, 0.2], [2.66, 0.265], [2.5, 0.305]], 10, { smooth: true }), 'dark'),
+          tag(body([[3.105, 0], [3.02, 0.1], [2.85, 0.2], [2.66, 0.265], [2.5, 0.305]], 10, { smooth: true }).translate(0, 0, NZ), 'dark'),
           // Üç blok egzoz
-          ...[1, -1].flatMap((sd) => [stack(sd, 2.23, 1.89), stack(sd, 1.88, 1.57), stack(sd, 1.55, 1.25)]),
+          ...[1, -1].flatMap((sd) => [stack(sd, 2.23 + NZ, 1.89 + NZ), stack(sd, 1.88 + NZ, 1.57 + NZ), stack(sd, 1.55 + NZ, 1.25 + NZ)]),
           // Kokpit: gövde üstü koyu tekne; kafesli kapak
           tag(H.patch(1, -0.08, -1.12, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, 0.006), 'dark'),
           ...jetCanopy({
@@ -2179,11 +2190,21 @@ function defineModel(key: string): ModelDef {
             // Ayrık flap: orta kanat ve dış kanatta ayrı parça
             ...splitFlap([rootSec(0.56, 1.02, -1.386, s), rootSec(1.45, 1.02, -1.386, s)], 'flapD', 0.76, s),
             ...splitFlap([taperSec(W, 0, s), taperSec(W, tipF(3.24), s)], 'flap', 0.76, s),
-            // Dört gömülü makineli tüfek ağzı
-            ...[1.96, 2.13, 2.3, 2.47].map((x) => {
+            // Dört gömülü makineli tüfek ağzı (Mk IV evrensel kanadında dıştaki bir tane; Sea Hurricane IC'de yok)
+            ...(SEA ? [] : MK4 ? [2.47] : [1.96, 2.13, 2.3, 2.47]).map((x) => {
               const q = lePt(x, s);
               return tag(new THREE.SphereGeometry(1, sg(4), sg(3)).scale(0.022, 0.022, 0.04).translate(q.x, q.y + 0.012, q.z - 0.004), 'dark');
             }),
+            // Sea Hurricane IC: kanat başına iki 20 mm Hispano; hücum kenarında boyalı kısa kaplama, önünde koyu namlu
+            ...(SEA ? [2.06, 2.62].flatMap((x) => {
+              const q = lePt(x, s);
+              const yb = q.y - 0.025;
+              return [
+                rod(new THREE.Vector3(q.x, yb, q.z - 0.12), new THREE.Vector3(q.x, yb, q.z + 0.17), 0.046, 8),
+                tag(rod(new THREE.Vector3(q.x, yb, q.z + 0.12), new THREE.Vector3(q.x, yb, q.z + 0.7), 0.021, 6), 'dark'),
+                tag(new THREE.CylinderGeometry(0.027, 0.027, 0.05, 6).rotateX(Math.PI / 2).translate(q.x, yb, q.z + 0.7), 'dark'),
+              ];
+            }) : []),
             // İniş farı camı
             (() => {
               const q = lePt(3.0, s);
@@ -2210,12 +2231,19 @@ function defineModel(key: string): ModelDef {
           underPaint(new JetHull([[-3.74, 0.015, -0.71, -0.75, -0.73], [-4.6, 0.07, -0.64, -0.8, -0.72], [-4.92, 0.06, -0.6, -0.82, -0.7], [-5.0, 0.02, -0.6, -0.76, -0.68]], 2.2, false).geo(8)),
           tag(rod(new THREE.Vector3(0, -0.62, -4.86), new THREE.Vector3(0, -0.88, -5.03), 0.026, 5), 'dark'),
           ...wheelParts(0.14, 0.085, 0, -0.88, -5.03).map((g) => tag(g, 'dark')),
+          // Sea Hurricane: karına yatık A biçimli iniş kancası, ucunda kanca
+          ...(SEA ? [
+            ...[1, -1].map((sd) => tag(rod(new THREE.Vector3(sd * 0.13, -0.835, -2.98), new THREE.Vector3(sd * 0.03, -0.715, -4.3), 0.018, 5), 'dark')),
+            tag(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.735, -4.38), 'dark'),
+            // Katapult makaraları: gövde yanında, kanat kökünün altında
+            ...[1, -1].map((sd) => tag(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 6).rotateZ(Math.PI / 2).translate(sd * 0.47, -0.74, -1.62), 'dark')),
+          ] : []),
         ],
-        props: [{ z: 2.68, r: 1.72, blades: 3 }],
+        props: [{ z: 2.68 + NZ, r: 1.72, blades: 3 }],
         markZ: -2.75,
         markR: 0.47,
         tank: mirror(2.2, (x) => tankAt(-1.0, 0.3, x, 0.72)),
-        soot: [[0.47, 0.08, 1.65, 2.8]],
+        soot: [[0.47, 0.08, 1.65 + NZ, 2.8 + NZ]],
         ownMast: true,
         flushGuns: true,
         lights: [
@@ -10125,7 +10153,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'b29') return propGear({
     top: [4.38, -0.85, 3.52], axle: [4.38, -2.2, 3.62], rw: 0.7, tw: 0.3, dx: 0, twin: 0.34, fore: true, stays: [{ k: 0.42, to: [4.38, -0.9, 2.12] }] 
   });
-  if (kind === 'hurricane') return hurricaneGear();
+  if (kind === 'hurricane' || kind === 'seahurricane' || kind === 'hurricane4') return hurricaneGear();
   if (kind === 'spitfire' || kind === 'spitfire5' || kind === 'spitfire9') return propGear({
     top: [0.62, -0.72, 0.8], axle: [0.87, -1.56, 1.05], rw: 0.33, tw: 0.16, dx: 0.1, out: true,
     door: { pts: [[1.0, -0.82], [0.62, -0.82], [0.72, -1.5], [1.28, -1.5]] },
@@ -11055,8 +11083,9 @@ export function buildStoreMeshes(
       rad = 0.07 + st.mass / 900;
       geo = unitRocket;
     } else {
-      len = 1.7;
-      rad = 0.16;
+      // Vickers S: uzun namlulu ince kaporta
+      len = st.id === 'podvs' ? 2.2 : 1.7;
+      rad = st.id === 'podvs' ? 0.13 : 0.16;
       geo = unitPod;
     }
     const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side);

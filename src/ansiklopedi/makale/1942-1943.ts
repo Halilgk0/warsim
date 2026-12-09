@@ -1301,4 +1301,110 @@ export const A1942_1943: Article[] = [
       ),
     ],
   },
+  {
+    id: 'seahurricane1c',
+    summary: t(
+      'Hurricane’in donanma sürümü: Hurricane I gövdesine dört toplu kanat, iniş kancası ve katapult makaraları takılmış deniz avcısı.',
+      'The naval Hurricane: a Hurricane I fitted with a four-cannon wing, an arrester hook and catapult spools.',
+    ),
+    lead: t(
+      'Sea Hurricane, Hurricane’in Kraliyet Donanması Hava Kolu (Fleet Air Arm) için uyarlanmış sürümüdür. Donanmanın 1941’de uçak gemilerinde yeterince modern avcısı yoktu; Hurricane I’ler katapult makaraları, iniş kancası ve donanma telsiziyle deniz avcısına çevrildi. Mk IC’de Hurricane I gövdesine Hurricane IIC’nin dört 20 mm Hispano toplu kanadı takıldı. Topları ağır vururdu, ama ek ağırlık uçağı yavaşlattı.',
+      'The Sea Hurricane was the Hurricane adapted for the Royal Navy’s Fleet Air Arm. In 1941 the Navy did not have enough modern fighters on its carriers, so Hurricane Is were turned into naval fighters with catapult spools, an arrester hook and a naval radio. The Mk IC put the Hurricane IIC’s wing with four 20 mm Hispano cannon on a Hurricane I fuselage. Its guns hit hard, but the extra weight made the aircraft slower.',
+    ),
+    facts: [
+      { k: K.service, v: t('Sea Hurricane 1941; IC’nin tarihi kaynaklara göre 1942 ya da 1943', 'Sea Hurricane 1941; sources date the IC to 1942 or 1943') },
+      { k: K.maker, v: t('Hawker (Hurricane I’lerden dönüştürüldü)', 'Hawker (converted from Hurricane Is)') },
+      { k: K.built, v: t('Sea Hurricane I: 50 yeni yapım ve 378 dönüşüm (Şubat 1943); kaçının IC olduğu kaynaklara göre değişir', 'Sea Hurricane I: 50 new-build and 378 conversions (February 1943); sources differ on how many were ICs') },
+      { k: K.engine, v: t('Rolls-Royce Merlin III, 12 silindirli V, 1.030 bg', 'Rolls-Royce Merlin III, V-12, 1,030 hp') },
+      { k: K.speed, v: t('Kaynaklar çelişir: IC için 5.300 m’de 444 km/sa verilir; aynı kaynak sekiz makinelili IB için 4.600 m’de 510 km/sa yazar', 'Sources disagree: 444 km/h at 5,300 m is given for the IC, while the same source gives 510 km/h at 4,600 m for the eight-gun IB') },
+      { k: K.guns, v: t('4 × 20 mm Hispano Mk II; kanat altında 2 × 250 lb ya da 2 × 500 lb bomba ya da 2 yakıt tankı', '4 × 20 mm Hispano Mk II; 2 × 250 lb or 2 × 500 lb bombs or 2 drop tanks under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('12,19 m / 9,55 m', '12.19 m / 9.55 m') },
+    ],
+    sections: [
+      {
+        h: t('Katapulttan uçak gemisine', 'From catapult to carrier'),
+        p: [
+          t(
+            'İlk Sea Hurricane’ler, Sea Hurricane IA’lar, katapultlu ticaret gemilerinden (CAM gemileri) fırlatılıyordu. Bu gemilerin uçuş güvertesi yoktu: pilot görevden sonra karaya ulaşamazsa paraşütle atlıyor ya da denize iniyor, gemi onu sudan alıyordu. Uçaklar “Hurricat” diye anıldı; çoğu cephe filolarından gelmiş yıpranmış Hurricane I’lerdi.',
+            'The first Sea Hurricanes, the Sea Hurricane IAs, were launched by catapult from merchant ships (CAM ships). These ships had no flight deck: if the pilot could not reach land after a sortie he bailed out or ditched, and the ship picked him up from the sea. The aircraft were known as “Hurricats”; most were worn-out Hurricane Is from front-line squadrons.',
+          ),
+          t(
+            'Sea Hurricane IB’ye iniş kancası eklendi; Temmuz 1941’den uçak gemilerinden, Ekim 1941’den uçuş güverteli ticaret gemilerinden (MAC gemileri) uçtu. Mk IC aynı donanımı Hurricane IIC’nin dört toplu kanadıyla birleştirdi. Makineli tüfeklerin yerini alan dört 20 mm top atış gücünü katladı, ama ağırlaşan uçağın hızı ve tırmanışı düştü.',
+            'The Sea Hurricane IB added an arrester hook; it flew from carriers from July 1941 and from merchant aircraft carriers (MAC ships) from October 1941. The Mk IC combined the same equipment with the Hurricane IIC’s four-cannon wing. The four 20 mm cannon that replaced the machine guns multiplied its firepower, but the heavier aircraft lost speed and climb.',
+          ),
+        ],
+      },
+      {
+        h: t('Malta ve Arktik konvoyları', 'Malta and Arctic convoys'),
+        p: [
+          t(
+            'Sea Hurricane’ler 1942’de konvoyların en çok zorlandığı iki yolda uçtu. Ağustos 1942’de Malta’ya erzak götüren Pedestal konvoyunu HMS Indomitable ve HMS Eagle’ın Sea Hurricane’leri korudu; Eagle bu harekâtta bir denizaltının torpidolarıyla battı. Teğmen Richard Cork’a Pedestal’da bir Sea Hurricane IC ile beş düşürme yazıldı. Eylül 1942’de Arktik’teki PQ 18 konvoyuna eşlik eden eskort uçak gemisi HMS Avenger da Sea Hurricane taşıyordu.',
+            'In 1942 Sea Hurricanes flew on the two routes where convoys had the hardest time. In August 1942 Sea Hurricanes from HMS Indomitable and HMS Eagle protected Operation Pedestal, the convoy carrying supplies to Malta; Eagle was sunk by a submarine’s torpedoes during the operation. Lieutenant Richard Cork was credited with five victories in a Sea Hurricane IC during Pedestal. In September 1942 the escort carrier HMS Avenger, which accompanied the Arctic convoy PQ 18, also carried Sea Hurricanes.',
+          ),
+          t(
+            'Mk IC’nin kaç tane yapıldığı ve ne kadar kullanıldığı tartışmalıdır: bazı kaynaklar onu 1942’de birkaç filoda gösterir, bazıları ise yalnız sekiz dönüşüm bilindiğini ve bunların 1943’te yapıldığını yazar. 1943’ten başlayarak uçak gemilerinde yerini Seafire’lar ve Amerikan yapımı Martlet’ler (Wildcat) aldı.',
+            'How many Mk ICs were built and how widely they were used is disputed: some sources place it with several squadrons in 1942, while others say only eight conversions are known, made in 1943. From 1943 Seafires and American-built Martlets (Wildcats) took its place on the carriers.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır avcıdır: kanatlarındaki dört 20 mm Hispano kısa bir seride bile ağır hasar verir. Hurricane I’den ağır ve yavaştır, yavaş tırmanır; dönüşü yine iyidir. Kanat altına iki 250 lb bomba ya da iki yakıt tankı takılabilir.',
+        'In the game it is a heavy fighter: the four 20 mm Hispanos in its wings do heavy damage even in a short burst. It is heavier and slower than the Hurricane I and climbs slowly, but it still turns well. Two 250 lb bombs or two drop tanks can be carried under the wings.',
+      ),
+    ],
+  },
+  {
+    id: 'hurricane4',
+    summary: t(
+      'Hurricane’in son büyük sürümü: “evrensel” kanadına 40 mm tanksavar topları, roket ya da bomba takılan zırhlı taarruz uçağı.',
+      'The last major Hurricane: an armoured attack aircraft whose “universal” wing took 40 mm anti-tank guns, rockets or bombs.',
+    ),
+    lead: t(
+      'Hawker Hurricane Mk IV, avcı olarak eskiyen Hurricane’i yer saldırısına uyarlayan son sürümdür. Kanadı tek bir düzene getirilmişti: aynı bağlantılara iki 250 ya da 500 lb bomba, iki 40 mm Vickers S topu, sekiz RP-3 roketi ya da yakıt tankları takılabiliyordu. Motorun, radyatörün ve pilotun çevresine fazladan zırh kondu. RAF 524 Mk IV kullandı; çoğu Akdeniz’de ve Uzak Doğu’da uçtu.',
+      'The Hawker Hurricane Mk IV adapted the Hurricane, by then outdated as a fighter, to ground attack. Its wing was standardised so that the same attachment points could take two 250 or 500 lb bombs, two 40 mm Vickers S guns, eight RP-3 rockets or drop tanks. Extra armour was added around the engine, radiator and pilot. The RAF used 524 Mk IVs; most flew in the Mediterranean and the Far East.',
+    ),
+    facts: [
+      { k: K.service, v: t('1943', '1943') },
+      { k: K.maker, v: t('Hawker', 'Hawker') },
+      { k: K.built, v: t('RAF’ın kullandığı 524', '524 used by the RAF') },
+      { k: K.engine, v: t('Rolls-Royce Merlin XX, 12 silindirli V, iki hızlı kompresör, 1.280 bg (bazı kaynaklar Merlin 24 ya da 27 yazar; RAF kayıtları Merlin XX gösterir)', 'Rolls-Royce Merlin XX, V-12 with a two-speed supercharger, 1,280 hp (some sources give the Merlin 24 or 27; RAF records show the Merlin XX)') },
+      { k: K.speed, v: t('Yüksüz yaklaşık 531 km/sa; sekiz roket ve zırhla 4.100 m’de 457 km/sa', 'About 531 km/h clean; 457 km/h at 4,100 m with eight rockets and armour') },
+      { k: K.guns, v: t('2 × 7,7 mm Browning; kanat altında 2 × 40 mm Vickers S (15’er mermi), 8 × RP-3 roketi, 2 × 250 ya da 500 lb bomba ya da 2 yakıt tankı', '2 × 7.7 mm Browning; under the wings 2 × 40 mm Vickers S (15 rounds each), 8 × RP-3 rockets, 2 × 250 or 500 lb bombs or 2 drop tanks') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('12,19 m / 9,83 m', '12.19 m / 9.83 m') },
+    ],
+    sections: [
+      {
+        h: t('Uçan tanksavar', 'The flying anti-tank gun'),
+        p: [
+          t(
+            'Hurricane’in tanksavar topu Mk IV’ten önce Mk IID’de kullanıldı. Kanatlarının altında birer 40 mm Vickers S topu taşıyan IID’ler 1942’de Kuzey Afrika’da Alman ve İtalyan tanklarına karşı uçtu; No. 6 Squadron “uçan konserve açacakları” lakabını bu görevlerden aldı. Vickers S’in şarjörü 15 mermilikti ve dakikada yaklaşık 100 atış yapıyordu: pilot tanka alçaktan, düz bir koşuyla yaklaşıp birkaç mermi atıyordu.',
+            'The Hurricane’s anti-tank gun went into action before the Mk IV, on the Mk IID. With a 40 mm Vickers S gun under each wing, IIDs flew against German and Italian tanks in North Africa in 1942, and No. 6 Squadron earned the nickname “the flying can openers” from these missions. The Vickers S had a 15-round magazine and fired about 100 rounds a minute: the pilot came in low on a straight run at the tank and fired a few rounds.',
+          ),
+          t(
+            'Mk IV bu silahı roketlerle ve bombalarla aynı kanatta birleştirdi. Kanat altındaki “evrensel” bağlantılar sayesinde filo uçağı göreve göre toplarla, roketlerle ya da bombalarla donatabiliyordu. Fazladan zırh (yaklaşık 160 kg) uçağı ağırlaştırdı ve yavaşlattı; sekiz roketle hızı belirgin biçimde düşüyordu.',
+            'The Mk IV combined this gun with rockets and bombs on the same wing. Thanks to the “universal” attachment points under the wing, a squadron could fit the aircraft with guns, rockets or bombs as the mission required. The extra armour (about 160 kg) made it heavier and slower, and with eight rockets its speed fell noticeably.',
+          ),
+        ],
+      },
+      {
+        h: t('Manş’tan Uzak Doğu’ya', 'From the Channel to the Far East'),
+        p: [
+          t(
+            'Mk IV 1943’te İngiltere’den kalkan taarruz filolarında kıyıdaki gemilere ve hedeflere saldırdı; 1944’ün başında bu görevleri Typhoon devraldı. Çoğu ise Akdeniz’de ve Uzak Doğu’da uçtu; buralarda 40 mm tanksavar topunu taşıyabilen tek RAF uçağıydı.',
+            'In 1943 the Mk IV served with attack squadrons flying from England against shipping and targets along the coast; early in 1944 the Typhoon took over these tasks. Most, however, flew in the Mediterranean and the Far East, where it was the only RAF aircraft that could carry the 40 mm anti-tank gun.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda taarruz uçağıdır. Hazır yüklerden iki 40 mm Vickers S topu, sekiz RP-3 roketi, iki 500 lb bomba ya da iki yakıt tankı seçilir; azami yükü küçüktür, sekiz roketle birlikte büyük bomba taşıyamaz. Vickers S’in yalnız 15 mermisi vardır, ağır mermiyi yavaş atar. Zırhı motoru ve pilotu korur, ama yavaştır ve tırmanışı zayıftır: avcılara karşı eskort ister.',
+        'In the game it is an attack aircraft. The preset loads are two 40 mm Vickers S guns, eight RP-3 rockets, two 500 lb bombs or two drop tanks; its maximum load is small, and it cannot carry large bombs together with eight rockets. The Vickers S has only 15 rounds and fires its heavy shells slowly. Its armour protects the engine and pilot, but it is slow and climbs poorly: it needs an escort against fighters.',
+      ),
+    ],
+  },
 ];
