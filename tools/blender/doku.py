@@ -998,6 +998,8 @@ def lin(h):
 ALU = lin(0x9EA2A4)
 spat2 = down(spat.astype(np.float32)) > 0.5
 nac2 = down(nac.astype(np.float32)) > 0.5
+# Üç tonlu desen yalnız genel yolda kurulur; özel boya yolları (Hurricane, Bf 109, He 111…) için yok
+CAMO3 = None
 if RK in ('hurricane', 'spitfire'):
     EARTH, GREEN, SKY = lin(0x66523A), lin(0x435038), lin(0xC4C8A4)
     UNDER = SKY

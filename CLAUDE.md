@@ -482,6 +482,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       düz menteşeli kuyruk `hingedFin`, ayrık flap `splitFlap` / `rowFlap`, pike freni `rowBrake`, kafesli kapak `jetCanopy`
       `rails`, camlı burun `noseGlass`, taret `turretDome`, alt renkli parça `underPaint`, takım `propGear`, `noseWheel`,
       `retractTailWheel`, `fixedTailWheel`. Sim'deki `turret` konumları modeldeki yerle uyuşmalı.
+    - Camlı burun tek parça cam balon olmaz (2026-12-09, kullanıcı: "gerçekte neredeyse hiçbirinde yok"): `noseGlass(rows, [], [])`
+      yalnız camı çizer, üstüne `glazedNose` çerçeveleri ve metal kısımları koyar (He 111, Ju 88, B-25, B-29, Lancaster; G4M kendi
+      kodunda). Çerçeveler yüzeye yatan yassı şerit; metal ve pencere yamaları kenar boyuna göre bölünür ve camın 12–14 mm dışında
+      durur (iri üçgenin ortası yüzeye sarkıp camı dışarı taşırıyordu). Küt kubbe burunda (B-29) çerçeve ve metal önden görünüşte
+      verilir (`front`, `frontMetal`), kubbenin yan kenarına yakın çizgi `zLines` ile (önden izdüşüm orada kırılıyor). Cam ile gövdenin
+      birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700, B-29 +3 bin; çerçeveler gövde
+      parçası olduğu için Blender dokusu yeniden pişirilir.
+    - Gövde arması (2026-12-09, `markSpots`): gövdenin yalnız gövde parçalarından kurulan ışın hedefinde (`bodyProbe`; anten teli, kuyruk
+      kökü sayılmaz) dikey ölçülen yüksekliğin ortasında, eksene en yakın dış yüzde (`Probe.hull`). `markY` verilirse yandan dış ışın
+      (P-38 kirişleri). Savaş sonrası Sovyet uçaklarında gövdede yıldız yok (`noFuselageMark`: MiG-9, MiG-15, Su-9, Il-28, Tu-14;
+      fotoğraflarda yalnız kuyrukta). Arma yeri değişen uçağın ansiklopedi, üretim ve kart görselleri yeniden üretilir (doku pişmez).
     - Ana takım `propGear`: bacak kapağının yalnız çokgeni verilir, yeri ve eğimi bacaktan hesaplanır (`gearDoorOn`, tekerin
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve
