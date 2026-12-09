@@ -1180,4 +1180,125 @@ export const A1942_1943: Article[] = [
       ),
     ],
   },
+  {
+    id: 'f4f4',
+    summary: t(
+      'Katlanır kanatlı, tıknaz Grumman deniz avcısı: Sıfır’a karşı yavaştı ama dayanıklıydı, 1942’de Pasifik’te hattı tuttu.',
+      'The stubby Grumman naval fighter with folding wings: slower than the Zero but tough, it held the line in the Pacific in 1942.',
+    ),
+    lead: t(
+      'Grumman F4F-4 Wildcat, ABD Donanması’nın ve Deniz Piyadeleri’nin 1942’deki asıl avcısıdır. Önceki F4F-3’e göre kanatları geriye katlanıyordu, böylece uçak gemisine daha çok uçak sığıyordu; dört yerine altı 12,7 mm makineli taşıyordu. Mercan Denizi’nde, Midway’de ve Guadalcanal’da Japon Sıfır’larına karşı savaştı. Sıfır’dan yavaş döner ve yavaş tırmanırdı, ama zırhı ve kendinden sızdırmaz depolarıyla ağır hasarı atlatabiliyordu.',
+      'The Grumman F4F-4 Wildcat was the main fighter of the US Navy and Marine Corps in 1942. Unlike the earlier F4F-3 its wings folded back, so more aircraft fitted on a carrier, and it carried six 12.7 mm guns instead of four. It fought the Japanese Zero at the Coral Sea, at Midway and over Guadalcanal. It turned and climbed more slowly than the Zero, but its armour and self-sealing tanks let it survive heavy damage.',
+    ),
+    facts: [
+      { k: K.first, v: t('Nisan 1941 (XF4F-4)', 'April 1941 (XF4F-4)') },
+      { k: K.service, v: t('1942 (F4F-4)', '1942 (F4F-4)') },
+      { k: K.maker, v: t('Grumman; General Motors (Eastern Aircraft) FM-1 adıyla da yaptı', 'Grumman; General Motors (Eastern Aircraft) also built it as the FM-1') },
+      { k: K.built, v: t('Grumman yaklaşık 1.170 F4F-4; Wildcat ailesinin tamamı yaklaşık 7.900', 'About 1,170 F4F-4s by Grumman; about 7,900 for the whole Wildcat family') },
+      { k: K.engine, v: t('Pratt & Whitney R-1830-86 Twin Wasp, 14 silindirli çift sıralı yıldız, iki kademeli kompresör, kalkışta 1.200 bg', 'Pratt & Whitney R-1830-86 Twin Wasp, 14-cylinder twin-row radial with a two-stage supercharger, 1,200 hp for take-off') },
+      { k: K.speed, v: t('Yaklaşık 512 km/sa, 5.900 m’de', 'About 512 km/h at 5,900 m') },
+      { k: K.guns, v: t('Kanatlarda 6 × 12,7 mm Browning, 240’ar mermi; kanat altında 2 × 100 lb bomba ya da 2 yakıt tankı', '6 × 12.7 mm Browning in the wings, 240 rounds each; 2 × 100 lb bombs or 2 drop tanks under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,58 m / 8,76 m', '11.58 m / 8.76 m') },
+    ],
+    sections: [
+      {
+        h: t('Katlanır kanat', 'The folding wing'),
+        p: [
+          t(
+            'F4F-4’ün en önemli yeniliği Grumman’ın “Sto-Wing” kanadıdır: kanatlar kökteki eğik bir menteşenin çevresinde dönerek gövdenin yanına, hücum kenarı aşağı bakacak biçimde arkaya katlanır. Leroy Grumman bu düzeni bir silgiye batırdığı iki ataşla denediği anlatılır. Katlanmış Wildcat’ler uçak gemisinde çok daha az yer kapladı ve gemi başına avcı sayısı arttı.',
+            'The F4F-4’s most important innovation was Grumman’s “Sto-Wing”: each wing turns about a skewed hinge at the root and folds back alongside the fuselage, leading edge down. Leroy Grumman is said to have worked the idea out with two paper clips stuck into an eraser. Folded Wildcats took up far less room on a carrier, so each ship could carry more fighters.',
+          ),
+          t(
+            'Kanada katlama düzeni ve üçüncü bir silah çifti eklenince uçak ağırlaştı; tırmanışı ve menzili F4F-3’ün gerisinde kaldı. Silah sayısı artarken toplam mermi azaldı: silah başına 240 mermiyle tetiğe yalnız yaklaşık 20 saniye basılabiliyordu. Bunu sevmeyen pilotlar oldu.',
+            'The folding gear and a third pair of guns made the aircraft heavier; its climb and range fell behind the F4F-3’s. While the number of guns went up, the total ammunition went down: with 240 rounds per gun the trigger could be held for only about 20 seconds. Not every pilot liked the change.',
+          ),
+          t(
+            'Ana takım Grumman’ın eski çift kanatlılarından gelen bir düzendir: bacaklar gövdenin yanındaki yuvalara toplanır ve pilot bunları kokpitte bir kolu yaklaşık 30 tur çevirerek indirip kaldırırdı. Takım dardı; uçak gemisine iniş zor ve dikkat isteyen bir işti.',
+            'The main gear came from Grumman’s earlier biplanes: the legs retracted into wells in the sides of the fuselage, and the pilot wound them up and down by turning a crank in the cockpit about 30 times. The track was narrow, and carrier landings took care.',
+          ),
+        ],
+      },
+      {
+        h: t('Sıfır’a karşı', 'Against the Zero'),
+        p: [
+          t(
+            'Japon A6M Sıfır Wildcat’ten hafifti, daha iyi döner ve daha çabuk tırmanırdı. Wildcat pilotları onunla dönüş savaşına girmemeyi öğrendi: dalıştan vurup uzaklaştılar ve birbirlerini korudular. John Thach’ın geliştirdiği “Thach örgüsü”nde iki uçak birbirinin arkasını kollayarak çapraz dönüşler yapıyordu; birinin peşine düşen Sıfır ötekinin önüne çıkıyordu. Bu taktik ilk kez Haziran 1942’de Midway’de kullanıldı.',
+            'The Japanese A6M Zero was lighter than the Wildcat, turned better and climbed faster. Wildcat pilots learned not to get into a turning fight with it: they hit from a dive, broke away and covered each other. In the “Thach Weave” devised by John Thach, two aircraft crossed back and forth to guard each other’s tails, so a Zero chasing one ended up in front of the other’s guns. It was first used at Midway in June 1942.',
+          ),
+          t(
+            'Guadalcanal’da Henderson Sahası’ndan uçan Deniz Piyadesi Wildcat’leri 1942 sonbaharında adaya saldıran Japon bombardıman uçaklarını ve eskortlarını karşıladı; Joe Foss burada 26 düşürme kaydetti. 1943’ten sonra Donanma’nın büyük uçak gemilerinde yerini F6F Hellcat aldı, ama General Motors’un yaptığı FM-1 ve daha hafif FM-2 küçük eskort gemilerinde savaşın sonuna dek uçtu.',
+            'At Guadalcanal, Marine Wildcats flying from Henderson Field met the Japanese bombers and their escorts that attacked the island in the autumn of 1942; Joe Foss scored 26 victories there. From 1943 the F6F Hellcat took its place on the Navy’s big carriers, but the FM-1 and the lighter FM-2 built by General Motors flew from small escort carriers to the end of the war.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır avcıdır: zırhlı ve sağlamdır, isabet alsa da uçmayı sürdürür, ama yavaş tırmanır ve hafif avcılar kadar iyi dönmez. Kanatlardaki altı 12,7 mm yoğun ateş açar; mermisi kısa sürede biter. Kanat altına iki 100 lb bomba ya da iki yakıt tankı takılabilir.',
+        'In the game it is a heavy fighter: it is armoured and tough and keeps flying after taking hits, but it climbs slowly and does not turn as well as the light fighters. The six 12.7 mm guns in its wings put out heavy fire, but the ammunition runs out quickly. Two 100 lb bombs or two drop tanks can be carried under the wings.',
+      ),
+    ],
+  },
+  {
+    id: 'a20g',
+    summary: t(
+      'Douglas’ın hızlı, çevik taarruz bombardıman uçağı: camsız burnundaki altı 12,7 mm ile Pasifik’te alçaktan saldırdı, binlercesi Sovyetler Birliği’nde savaştı.',
+      'Douglas’s fast, agile attack bomber: with six 12.7 mm guns in its solid nose it struck from low level in the Pacific, and thousands fought in the Soviet Union.',
+    ),
+    lead: t(
+      'Douglas A-20G Havoc, A-20 ailesinin en çok yapılan sürümüdür. Önceki sürümlerin bombacı oturduğu camlı burnu yerine camsız bir silah burnu vardı; alçaktan gelip hedefi makinelileriyle taradıktan sonra bombalarını bırakmak için yapılmıştı. Üç kişilik mürettebatıyla iki motorlu bir uçağa göre hafif ve çevikti; pilotlar onu avcı gibi uçurabildiklerini anlatır. ABD Ordu Hava Kuvvetleri onu en çok Yeni Gine’de, Japon gemilerine ve havaalanlarına karşı kullandı.',
+      'The Douglas A-20G Havoc was the most numerous version of the A-20 family. In place of the glazed nose where earlier versions carried a bombardier it had a solid gun nose; it was built to come in low, strafe the target with its machine guns and then drop its bombs. With a crew of three it was light and agile for a twin-engined aircraft, and pilots said they could fly it like a fighter. The US Army Air Forces used it above all in New Guinea, against Japanese ships and airfields.',
+    ),
+    facts: [
+      { k: K.first, v: t('26 Ekim 1938 (Model 7B ön örneği); A-20G Şubat 1943’ten teslim', '26 October 1938 (Model 7B prototype); A-20G delivered from February 1943') },
+      { k: K.service, v: t('1943 (A-20G)', '1943 (A-20G)') },
+      { k: K.maker, v: t('Douglas', 'Douglas') },
+      { k: K.built, v: t('2.850 A-20G; A-20 ve P-70 sürümleriyle toplam 7.478', '2,850 A-20Gs; 7,478 in all with the A-20 and P-70 versions') },
+      { k: K.engine, v: t('2 × Wright R-2600-23 Twin Cyclone, 14 silindirli çift sıralı yıldız, kalkışta 1.600’er bg', '2 × Wright R-2600-23 Twin Cyclone, 14-cylinder twin-row radials, 1,600 hp each for take-off') },
+      { k: K.speed, v: t('Yaklaşık 523 km/sa, 4.400 m’de', 'About 523 km/h at 4,400 m') },
+      { k: K.guns, v: t('Burunda 6 × 12,7 mm; sırt taretinde 2 × 12,7 mm; karın tünelinde 1 × 12,7 mm; en çok 1.800 kg bomba (bölmede ve kanat altında)', '6 × 12.7 mm in the nose; 2 × 12.7 mm in the dorsal turret; 1 × 12.7 mm in the ventral tunnel; up to 1,800 kg of bombs (in the bay and under the wings)') },
+      { k: K.crew, v: t('3', '3') },
+      { k: K.size, v: t('18,68 m / 14,63 m', '18.68 m / 14.63 m') },
+    ],
+    sections: [
+      {
+        h: t('Silah burnu ve taret', 'Gun nose and turret'),
+        p: [
+          t(
+            'A-20 savaşın başında Fransa ve Britanya için yapılan DB-7’den doğdu; ilk sürümlerin burnu camlıydı ve orada bir bombacı otururdu. 1942’de Yeni Gine’de savaşan birlikler bazı A-20’lerin burnuna sahada makineli yerleştirdi: alçaktan saldırıda bombacıya değil, öne ateş eden silahlara ihtiyaç vardı. A-20G fabrikadan doğrudan camsız silah burnuyla çıktı.',
+            'The A-20 grew out of the DB-7 built for France and Britain early in the war; the first versions had a glazed nose with a bombardier in it. In 1942 units fighting in New Guinea fitted machine guns into the noses of some A-20s in the field: for low-level attack they needed forward-firing guns rather than a bombardier. The A-20G left the factory with a solid gun nose.',
+          ),
+          t(
+            'İlk 250 A-20G’nin burnunda dört 20 mm top ve iki 12,7 mm vardı; toplar yeterince isabetli bulunmadı ve yerlerine makineliler kondu, burunda altı 12,7 mm oldu. 750 uçaktan sonra arkadaki elle kullanılan silahın yerine iki 12,7 mm’lik elektrikli bir sırt tareti geldi; bunun için gövde 15 cm genişletildi. Karındaki tünelden aşağıya ve arkaya ateş eden tek bir 12,7 mm kaldı.',
+            'The first 250 A-20Gs had four 20 mm cannon and two 12.7 mm guns in the nose; the cannon were not found accurate enough and machine guns replaced them, giving six 12.7 mm guns in the nose. After 750 aircraft, a powered dorsal turret with two 12.7 mm guns replaced the hand-held rear gun, and the fuselage was widened by 15 cm to take it. A single 12.7 mm gun still fired down and back through a tunnel in the belly.',
+          ),
+        ],
+      },
+      {
+        h: t('Pasifik’te alçaktan', 'Low level in the Pacific'),
+        p: [
+          t(
+            'Yeni Gine’deki A-20 birlikleri neredeyse hep alçaktan uçtu. Japon havaalanlarına ağaç tepelerinin hizasından girip park eden uçakları taradılar ve üstlerine küçük paraşütlü parçalanma bombaları bıraktılar; paraşüt bombayı yavaşlattığı için uçak patlamadan uzaklaşabiliyordu. Gemilere karşı bombayı suyun üstünde sektirerek gemi bordasına çarptırdılar. 1944’ün başında 312. ve 417. Bombardıman Grupları yeni A-20G’lerle Yeni Gine’ye geldi.',
+            'The A-20 units in New Guinea almost always flew low. They came in over Japanese airfields at treetop height, strafed the parked aircraft and dropped small parachute fragmentation bombs on them; the parachute slowed the bomb so the aircraft could get clear of the blast. Against ships they skipped their bombs across the water into the hull. Early in 1944 the 312th and 417th Bomb Groups arrived in New Guinea with new A-20Gs.',
+          ),
+        ],
+      },
+      {
+        h: t('Sovyetler Birliği’nde', 'In the Soviet Union'),
+        p: [
+          t(
+            'A-20’lerin en çok kullanıldığı ülke Sovyetler Birliği’ydi: Ödünç Verme ve Kiralama ile 3.000’i aşkın A-20 gönderildi. Sovyet hava kuvvetleri onları gündüz bombardıman ve keşif uçağı olarak kullandı; donanma havacılığı ise alçaktan torpido ve bomba saldırılarında. Sovyet birlikleri birçok uçağa kendi silahlarını ve taretlerini de taktı.',
+            'The country that used the most A-20s was the Soviet Union: more than 3,000 were sent under Lend-Lease. The Soviet air force flew them as day bombers and reconnaissance aircraft, and naval aviation used them for low-level torpedo and bomb attacks. Soviet units also fitted many with their own guns and turrets.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda taarruz uçağıdır: burnundaki altı 12,7 mm yer hedeflerini tarar, bomba bölmesinde dört 500 lb, kanat altında dört 500 lb daha taşıyabilir. Sırt tareti ve karın tüneli arkadan gelen avcılara ateş eder. İki motorlu olduğu halde hızlı ve çeviktir, ama bir avcı kadar dönemez.',
+        'In the game it is an attack aircraft: the six 12.7 mm guns in its nose strafe ground targets, and it can carry four 500 lb bombs in its bay and four more under the wings. The dorsal turret and the ventral tunnel gun fire at fighters coming from behind. For a twin-engined aircraft it is fast and agile, but it cannot turn like a fighter.',
+      ),
+    ],
+  },
 ];

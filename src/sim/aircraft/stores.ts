@@ -501,6 +501,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   la5fn: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
+  // F4F-4: kanat altında birer askı (100 lb bomba ya da 58 galonluk tank)
+  f4f4: {
+    maxLoad: 320, hardpoints: [W(160, ['bomb', 'tank'], 1, { at: 0.3 })],
+    presets: [
+      { id: 'fb', name: '2 × 100 lb', place: [P('w', 'lb100')] },
+      { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
+    ],
+  },
   la7: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
   p38j: {
     maxLoad: 1800, hardpoints: [W(908, ['bomb', 'tank'], 1, { at: 0.3, heavyCap: 908 })],
@@ -883,6 +891,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rk', name: '1 × 1000 lb + 12 × HVAR', place: [P('c', 'lb1000'), P('o', 'hvar', 6)] },
       { id: 'heavy', name: '6 × 1000 lb', place: [P('c', 'lb1000', 2), P('w', 'lb1000', 2)] },
       { id: 'mix', name: '4 × 500 lb + 8 × HVAR', place: [P('w', 'lb500', 2), P('o', 'hvar', 4)] },
+    ],
+  },
+  // A-20G: bölmede 2.000 lb (iki askı, ikişer 500 lb ya da dörder 250 lb), kanat altında iki yanda ikişer 500 lb
+  a20g: {
+    maxLoad: 1820,
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 4, 454, ['bomb']), W(454, ['bomb'], 2, { at: 0.38 })],
+    presets: [
+      { id: 'lb500x4', name: '4 × 500 lb', place: [P('b', 'lb500', 2)] },
+      { id: 'lb250x8', name: '8 × 250 lb', place: [P('b', 'lb250', 4)] },
+      { id: 'heavy', name: '4 × 500 lb + 4 × 500 lb (kanat)', place: [P('b', 'lb500', 2), P('w', 'lb500', 2)] },
     ],
   },
   a26b: {

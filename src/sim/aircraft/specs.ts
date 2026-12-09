@@ -1786,6 +1786,24 @@ const DEFS: AircraftDef[] = [
     buildTime: 230, cruiseAlt: 7000, vmaxKmh: 667, vmaxAlt: 7600,
   },
   {
+    // F4F-4 Wildcat (1942): Grumman'ın katlanır kanatlı (Sto-Wing) deniz avcısı. R-1830-86 çift sıra yıldız motor, iki kademeli iki
+    // hızlı kompresör (kalkışta 1.200 bg). Açıklık 11,58 m, boy 8,76 m, kanat alanı 24,15 m²; normal avcı ağırlığı 3.368 kg
+    // (7.426 lb), iç yakıt 110 gal (~300 kg). Deniz seviyesinde 443 km/sa, 5.900 m'de 512 km/sa; deniz seviyesinde 1.920 ft/dk,
+    // 6.100 m'ye 12,7 dk; tavan 10.600 m (Grumman raporu 1471C). Oyunda: 445 km/sa deniz seviyesinde, 511 km/sa 5.900 m'de, 9,6 m/s,
+    // 3.000 m'ye 5,5 dk, 6.100 m'ye 11,7 dk (motor gücü yüksekte ~1.050 bg; pervane verimi tırmanışa göre). Kanatta altı 12,7 mm, 240'ar mermi. Pilot zırhı ve kendinden
+    // sızdırmaz depolar. Yuvarlanma ve tutunma varsayım (F6F'e yakın, ağır kanatçıklar).
+    id: 'f4f4', name: 'Grumman F4F-4 Wildcat', abbr: 'F4F-4', origin: 'ABD', year: 1942,
+    generation: 'P2', role: 'fighter', model: 'f4f',
+    description: 'Tıknaz, çok sağlam Grumman deniz avcısı: Sıfır’dan yavaş döner ve yavaş tırmanır, ama zırhı ve kendinden sızdırmaz depolarıyla ağır hasarı atlatır. Katlanır kanadında altı 12,7 mm makineli vardır.',
+    hp: 190, armor: 0.26, crew: 1, engine: radial('Pratt & Whitney R-1830-86', 780, 5900, { twoStage: true, propEff: 0.64, sl: 1.15 }),
+    massEmpty: 3070, fuelKg: 300, wingArea: 24.15, span: 11.58, clMax: 1.55, oswald: 0.85, mcrit: 0.68, vneKmh: 740, nMax: 7.5,
+    roll: [85, 330, 380], tactic: 'energy', tailDragger: true, rearView: 0.45,
+    guns: [gun('mg127', 6, 240, 'wing', 2.15)],
+    loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 800 },
+    buildTime: 130, cruiseAlt: 4500, vmaxKmh: 512, vmaxAlt: 5900,
+  },
+  {
     id: 'f6f5', name: 'Grumman F6F-5 Hellcat', abbr: 'F6F-5', origin: 'ABD', year: 1944,
     generation: 'P2', role: 'fighter', model: 'f6f',
     description: 'Büyük kanatlı, çok sağlam deniz avcısı: Pasifik’te en çok düşürme yapan Amerikan uçağı. İyi döner, pilotunu korur; altı 12,7 mm, bomba ve roket taşır.',
@@ -1871,6 +1889,28 @@ const DEFS: AircraftDef[] = [
     loadouts: [STD],
     dive: { diveAngle: 65, releaseAlt: 700 },
     buildTime: 210, cruiseAlt: 3500, vmaxKmh: 518, vmaxAlt: 5500,
+  },
+  {
+    // A-20G Havoc (G-20 ve sonrası, 1943–44): Douglas'ın taarruz bombardıman uçağı; camsız silah burnunda altı 12,7 mm, elektrikli
+    // sırt taretinde iki 12,7 mm, karın tünelinde bir 12,7 mm. 2 × Wright R-2600-23 Twin Cyclone (kalkışta 1.600 bg). Açıklık 18,68 m,
+    // boy 14,63 m, kanat alanı 43,1 m²; boş 7.272 kg, yüklü 10.944 kg; iç yakıt 400 gal (~1.090 kg). 3.300 m'de 510 km/sa, 4.400 m'de
+    // 523 km/sa; 2.000 ft/dk, 3.000 m'ye 8 dk 48 sn (yüklü); tavan 7.200 m (Wikipedia, A-20G-20-DO). Bomba: bölmede 2.000 lb, kanat
+    // altında 4 × 500 lb (toplam 4.000 lb). Varsayım: zırh ve dayanıklılık A-26B'ye yakın (pilot zırhı, sızdırmaz depolar), yuvarlanma
+    // ve tutunma iki motorlu taarruz uçaklarından (pilotlar çevikliğini avcıya benzetir); burun silahı başına 350 mermi. Pervane
+    // verimi (0,6) tırmanış verisine göre ayarlandı (bombasız 8,4 m/sn); tavan öteki bombardıman uçaklarında olduğu gibi ayarlanmadı.
+    id: 'a20g', name: 'Douglas A-20G Havoc', abbr: 'A-20G', origin: 'ABD', year: 1943,
+    generation: 'P2', role: 'attacker', model: 'a20',
+    description: 'Hızlı ve çevik iki motorlu taarruz uçağı: camsız burnundaki altı 12,7 mm makineliyle alçaktan tarar, bölmesinde ve kanat altında bomba taşır; arkayı elektrikli sırt tareti ve karın tüneli korur.',
+    hp: 460, armor: 0.25, crew: 3, engine: radial('2 × Wright R-2600-23', 1100, 4300, { count: 2, propEff: 0.55, sl: 1.05 }),
+    massEmpty: 7272, fuelKg: 1090, wingArea: 43.1, span: 18.68, clMax: 1.45, oswald: 0.8, mcrit: 0.62, vneKmh: 640, nMax: 5,
+    roll: [55, 330, 330], tactic: 'turn', tailDragger: false, gOnset: 3,
+    guns: [gun('mg127', 6, 350, 'nose')],
+    turrets: [
+      turret('Sırt taret (çift)', [0, 0.95, -2.98], 0, 180, [3, 85], gun('mg127', 2, 400), true),
+      turret('Karın (geriye)', [0, -0.9, -3.6], 180, 35, [-60, -5], gun('mg127', 1, 400)),
+    ],
+    loadouts: [STD],
+    buildTime: 250, cruiseAlt: 3000, vmaxKmh: 523, vmaxAlt: 4400,
   },
   {
     id: 'a26b', name: 'Douglas A-26B Invader', abbr: 'A-26B', origin: 'ABD', year: 1944,
@@ -2134,7 +2174,7 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  */
 const SPIN_PRONE: Record<string, number> = {
   mig15: 2.4, mig15ddr: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
-  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
+  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, f6f5: 0.6, a6m2: 0.7, f4f4: 0.6, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
 
@@ -2145,7 +2185,7 @@ const LENGTHS: Record<string, number> = {
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
-  f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
+  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
 
@@ -2161,7 +2201,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
-  mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], seafury: [10900, 1.8],
+  mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],

@@ -305,6 +305,10 @@ export const TECH: TechNode[] = [
     ac('ki102', 'taarruz', 4, 230, ['m_radial2']),
     // J2M3 Raiden (1944): Donanmanın önleme avcısı, ağır şeritte Ki-45'in ardından (F6F-5 ve P-38J ile aynı basamak; Kikka'dan önce)
     ac('j2m3', 'agir', 4, 220, ['m_radial2']),
+    // F4F-4 Wildcat (1942): ABD'nin ağır avcı şeridinde P-40E ile F6F-5 arasında (Grumman'ın deniz avcıları)
+    ac('f4f4', 'agir', 2, 150, ['m_radial1']),
+    // A-20G Havoc (1943): ABD taarruz şeridinin başı, A-26B'nin öncülü; ülke yolunda B-25J'nin ardından (aynı R-2600 motoru)
+    ac('a20g', 'taarruz', 4, 210, ['m_radial2']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
@@ -422,7 +426,7 @@ for (const t of TECH) {
 // Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
 // LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
 export const PATH_PARENT: Record<string, string> = {
-  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8',
+  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
 };
 
 function nationPaths(list: TechNode[]): void {

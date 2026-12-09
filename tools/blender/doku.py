@@ -101,6 +101,10 @@ STYLES = {
     # MiG-3 (1941): düz AII yeşili üst, AMT-7 açık mavi alt; ahşap dış kanat ve arka gövde (kokpitin arkası)
     # Il-4: AMT-4 / AMT-6 yaz boyası, altı AMT-7; dümenler kumaş
     'il4': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=2.2, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
+    # F4F-4: 1942 donanma boyası, mavi gri üst ve açık gri alt, yumuşak geçiş; kanat köklerinde koyu basamak şeridi
+    'f4f': dict(scheme='plain', top=0x5C6F83, under=0xC7C9C4, demarc=-0.15, soft_demarc=True, cowl=0.95, fabric=('ail', 'elev', 'rud'), walk_both=True),
+    # A-20G: 1943 Ordu Hava Kuvvetleri boyası, zeytin yeşili üst ve nötr gri alt, yumuşak geçiş
+    'a20': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.35, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),
     # Pe-8: Il-4 ile aynı yaz boyası; büyük uçakta lekeler daha iri
     'tu2': dict(scheme='soft', camo=(0x4D5932, 0x7E5438, 0x6F7F8A), camo_w=(0.4, 0.3, 0.3), under=0x93B2C4, demarc=-0.3, ndemarc=-0.3, cell=2.4, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     'pe8': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=3.0, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
