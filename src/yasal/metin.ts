@@ -33,6 +33,7 @@ const privacyTr: LegalText = {
   <li><b>Hesabınla oynarsan:</b> buluta yüklenen oyun kayıtların, skorların (düşürme, zafer, kazanç gibi), harekât istatistiklerin, oynama süren, öğretici ve skor tablosu tercihlerin ve okuduğun haberler.</li>
   <li><b>Geri bildirim gönderirsen:</b> mesajın ve türü (hata raporu ya da öneri), hesabının adı, e-posta adresin ve dil seçimin. Hata raporunda "Teknik bilgileri ekle" kutusunu işaretli bırakırsan oyunun teknik durumu da eklenir: kare hızı, ekran kartının adı, tarayıcının ve işletim sisteminin adı ve sürümü, ekran boyu, işlemci çekirdeği sayısı, grafik ayarları, oyunun süresi ve dünyadaki uçak, yapı ve yol sayıları. Geri bildirim için e-postalı hesap gerekir. Bunlar ${OWNER.email} kutusuna e-posta olarak gelir ve orada saklanır. İncelenmesini istersen mesajın, türü ve inceleme sonucu (durumu ve kazandığın katkı puanı) hesabınla birlikte veritabanında da saklanır ve sonuç sana e-postayla bildirilir. Katkı puanından gelen rütbe rozetin Profil’inde ve skor tablosunda adının yanında görünür.</li>
   <li><b>Destekçi paketi alırsan:</b> hesabında destekçi seviyen (rozetin), toplam ödeme tutarın (iadeler düşülmüş) ve ödeme sayın; her ödeme için Polar’ın bize bildirdiği sipariş numarası, tutar (vergi öncesi), iade edilen tutar, para birimi, sipariş durumu, ödeme tarihi ve o andaki toplam oynama süren (iade kuralı için). Kart bilgilerin, fatura adın ve adresin, ödemede yazdığın e-posta adresi doğrudan Polar’a girilir; bize gelmez.</li>
+  <li><b>Google Play kapalı testine katıldıysan:</b> hesabındaki test pilotu işareti, nasıl konduğu (Play uygulamasından giriş ya da elle) ve tarihi, test pilotu indiriminin başladığı tarih; indirimli ödemede indirimin tutarı. Kapalı test sürerken hesabınla Play uygulamasından giriş yaptığında oyun bunu (uygulamadan açıldığını ve tarayıcının Android olduğunu) sunucuya bildirir ve hesabın işaretlenir.</li>
   <li><b>Siteye giren herkes için:</b> sayfanın sunulabilmesi için IP adresin ve tarayıcı bilgilerin barındırma ve yazı tipi hizmetlerince (aşağıda) işlenir.</li>
 </ul>
 <p>Reklam ya da izleme çerezi ve analitik aracı kullanmıyoruz.</p>
@@ -46,6 +47,7 @@ const privacyTr: LegalText = {
   <li>Hesabınla ilgili önemli konularda (güvenlik, hizmet değişikliği) sana ulaşmak.</li>
   <li>Hesap sayısı ve oynama süresi gibi toplu bilgilerle oyunu geliştirmek.</li>
   <li>Destekçi paketini hesabına teslim etmek (rozet ve fazladan kayıt yeri) ve iade isteklerini değerlendirmek (satın alma anındaki toplam oynama süren kaydedilir: ödemeden sonra 2,5 saat ve üstü oynandıysa iade yapılmaz).</li>
+  <li>Google Play kapalı testine katılanlara test pilotu rozeti ve süreli indirim vermek.</li>
 </ul>
 
 <h2>E-posta adresin</h2>
@@ -53,7 +55,7 @@ const privacyTr: LegalText = {
 <p>Yenilik ve duyuru e-postaları yalnız ayrı kutuyu işaretlediysen, hesabında seçili dilde gönderilir. Bu kutu hesap açmanın şartı değildir. İznini istediğin zaman Profil’den, e-postalardaki bağlantıyla ya da bize yazarak geri alabilirsin.</p>
 
 <h2>Herkese görünenler</h2>
-<p>Kullanıcı adın ve skorların, skor tablosunda bütün ziyaretçilere görünür. Bunu Profil’den kapatabilirsin; kapalıyken adın ve skorların tabloda görünmez. Kullanıcı adında gerçek adını ya da kişisel bilgilerini kullanmak zorunda değilsin. Destekçi paketi aldıysan rozetin profilinde ve skor tablosunda görünür; ödediğin tutar görünmez.</p>
+<p>Kullanıcı adın ve skorların, skor tablosunda bütün ziyaretçilere görünür. Bunu Profil’den kapatabilirsin; kapalıyken adın ve skorların tabloda görünmez. Kullanıcı adında gerçek adını ya da kişisel bilgilerini kullanmak zorunda değilsin. Destekçi paketi aldıysan rozetin profilinde ve skor tablosunda görünür; ödediğin tutar görünmez. Test pilotu rozetin de profilinde ve skor tablosunda görünür; indirimin görünmez.</p>
 
 <h2>Kimlerle paylaşıyoruz</h2>
 <ul>
@@ -97,6 +99,7 @@ const privacyEn: LegalText = {
   <li><b>If you play with an account:</b> saves uploaded to the cloud, your scores (such as kills, wins and earnings), campaign statistics, play time, tutorial and leaderboard preferences and the news items you have read.</li>
   <li><b>If you send feedback:</b> your message and its type (bug report or suggestion), your account name, email address and language. If you leave the "Attach technical details" box ticked on a bug report, the game's technical state is attached too: frame rate, graphics card name, browser and operating system name and version, screen size, number of processor cores, graphics settings, game length and the number of aircraft, buildings and roads in the world. Feedback needs an account with an email. These arrive as email in the ${OWNER.email} mailbox and are kept there. If you ask for a review, your message, its type and the outcome of the review (its status and the contribution points you earned) are also kept in the database with your account, and the outcome is sent to you by email. The rank badge from your contribution points appears in your Profile and next to your name on the leaderboard.</li>
   <li><b>If you buy a supporter pack:</b> on your account, your supporter level (your badge), your total paid (minus refunds) and your number of payments; for each payment, the order number, amount (before tax), refunded amount, currency, order status, payment date and your total play time at that moment (for the refund rule), as reported to us by Polar. Your card details, billing name and address and the email you enter at checkout go straight to Polar; they never reach us.</li>
+  <li><b>If you joined the Google Play closed test:</b> the test pilot mark on your account, how it was set (logging in from the Play app or by hand) and when, the date your test pilot discount started; for a discounted payment, the amount of the discount. While the closed test runs, when you log in with your account in the Play app, the game reports this to the server (that it was opened from the app and that the browser is Android) and your account is marked.</li>
   <li><b>For every visitor:</b> to serve the page, your IP address and browser details are processed by the hosting and font services listed below.</li>
 </ul>
 <p>We use no advertising or tracking cookies and no analytics tools.</p>
@@ -110,6 +113,7 @@ const privacyEn: LegalText = {
   <li>To contact you about important account matters (security, service changes).</li>
   <li>To improve the game with aggregate figures such as account numbers and play time.</li>
   <li>To deliver the supporter pack to your account (badge and extra save slots) and to assess refund requests (your total play time at purchase is recorded: no refund is given if you have played 2.5 hours or more since paying).</li>
+  <li>To give those who joined the Google Play closed test the test pilot badge and a time-limited discount.</li>
 </ul>
 
 <h2>Your email address</h2>
@@ -117,7 +121,7 @@ const privacyEn: LegalText = {
 <p>News and announcement emails are sent only if you ticked the separate box, in the language selected on your account. That box is not a condition of having an account. You can withdraw at any time in your Profile, through the link in the emails or by writing to us.</p>
 
 <h2>What is public</h2>
-<p>Your user name and scores are visible to every visitor on the leaderboard. You can turn this off in your Profile; while it is off, your name and scores do not appear there. Your user name does not have to be your real name or contain personal details. If you bought a supporter pack, your badge is shown in your profile and on the leaderboard; the amount you paid is not.</p>
+<p>Your user name and scores are visible to every visitor on the leaderboard. You can turn this off in your Profile; while it is off, your name and scores do not appear there. Your user name does not have to be your real name or contain personal details. If you bought a supporter pack, your badge is shown in your profile and on the leaderboard; the amount you paid is not. Your test pilot badge is also shown in your profile and on the leaderboard; your discount is not.</p>
 
 <h2>Who we share it with</h2>
 <ul>
@@ -166,6 +170,7 @@ const kvkkTr: LegalText = {
     <tr><td>Geri bildirimde yazılan ileti ve türü, hesabın adı, e-posta adresi ve dil seçimi; hata raporunda kullanıcı işaretli bıraktıysa oyunun teknik durumu (kare hızı, ekran kartı, tarayıcı ve işletim sistemi, ekran, grafik ayarları, oyunun büyüklüğü); incelenmesi istenirse inceleme sonucu ve katkı puanı</td><td>Görüşlerin değerlendirilmesi; incelenmesi istenen geri bildirimin sonucunun bildirilmesi ve katkı puanının verilmesi</td><td>Meşru menfaat (m. 5/2-f); inceleme istenirse sözleşmenin kurulması veya ifası (m. 5/2-c)</td></tr>
     <tr><td>E-posta adresi ve dil seçimi (yalnız izin verdiysen)</td><td>Yenilik ve duyuru e-postaları</td><td>Açık rıza (m. 5/1)</td></tr>
     <tr><td>Destekçi seviyesi, toplam ödeme tutarı, ödeme sayısı; her ödeme için sipariş numarası, tutar, iade tutarı, para birimi, durum, tarih ve o andaki toplam oynama süresi</td><td>Destekçi paketinin hesaba teslimi (rozet, kayıt yeri), iade isteklerinin değerlendirilmesi</td><td>Sözleşmenin kurulması ve ifası (m. 5/2-c); bir hakkın tesisi, kullanılması veya korunması (m. 5/2-e)</td></tr>
+    <tr><td>Test pilotu işareti, nasıl ve ne zaman konduğu, indirimin başladığı tarih, indirimli ödemede indirimin tutarı; işaret için Play uygulamasından açılış ve tarayıcının Android olduğu bilgisi</td><td>Google Play kapalı testine katılanlara rozet ve süreli indirim verilmesi</td><td>Sözleşmenin kurulması ve ifası (m. 5/2-c); meşru menfaat (m. 5/2-f)</td></tr>
   </tbody>
 </table></div>
 
@@ -217,6 +222,7 @@ const kvkkEn: LegalText = {
     <tr><td>Feedback message and its type, account name, email address and language; on a bug report, if the user leaves the box ticked, the game's technical state (frame rate, graphics card, browser and operating system, screen, graphics settings, game size); if a review is requested, its outcome and contribution points</td><td>Reviewing feedback; reporting the outcome of a requested review and awarding contribution points</td><td>Legitimate interest (5/2-f); where a review is requested, establishing or performing a contract (5/2-c)</td></tr>
     <tr><td>Email address and language (only if you gave permission)</td><td>News and announcement emails</td><td>Explicit consent (5/1)</td></tr>
     <tr><td>Supporter level, total paid, number of payments; for each payment the order number, amount, refunded amount, currency, status, date and total play time at that moment</td><td>Delivering the supporter pack to the account (badge, save slots), assessing refund requests</td><td>Formation and performance of a contract (5/2-c); establishing, exercising or protecting a right (5/2-e)</td></tr>
+    <tr><td>Test pilot mark, how and when it was set, the date the discount started, the discount amount of a discounted payment; for the mark, that the game was opened from the Play app and the browser is Android</td><td>Giving those who joined the Google Play closed test a badge and a time-limited discount</td><td>Formation and performance of a contract (5/2-c); legitimate interest (5/2-f)</td></tr>
   </tbody>
 </table></div>
 
@@ -357,7 +363,8 @@ const deletionEn: LegalText = {
 // Destekçi paketi koşulları (2026-11-21, avukat onaylı; 2026-11-25'te sabit fiyatlı üç seviye ve erken erişim eklendi;
 // 2026-12-02–06 arasında aylık abonelikti, 2026-12-06'da kullanıcı kararıyla yine tek seferlik: avukat onaylı tek seferlik metin geri
 // geldi, kurucu destekçiler ve sandbox satırı eklendi): satıcı Polar; ne alındığı, teslim, iade (7 gün ve ödemeden sonra 2,5 saatten
-// az oynama), hesap silinince ne olduğu. Polar'daki ürün açıklaması ve oyundaki paket penceresi buraya bağlanır.
+// az oynama), hesap silinince ne olduğu. Polar'daki ürün açıklaması ve oyundaki paket penceresi buraya bağlanır. 2026-12-09: test pilotu
+// indirimi maddesi (avukata sorulacak).
 const supportTr: LegalText = {
   title: 'Destekçi Paketi Koşulları',
   desc: 'WarSimBox destekçi paketi: ne alırsın, kim satar, nasıl teslim edilir ve iade.',
@@ -384,6 +391,9 @@ const supportTr: LegalText = {
 
 <h2>Kurucu destekçiler</h2>
 <p>Destekçi paketini 2 Aralık 2026’dan önce alanlar kurucu destekçidir: rozetlerinin yanında ayrı bir kurucu destekçi rozeti bulunur.</p>
+
+<h2>Test pilotu indirimi</h2>
+<p>Google Play kapalı testine katılan hesaplara (test pilotu rozeti olanlara) destekçi paketinde 14 gün boyunca %20 indirim uygulanır. Süre, rozet geldikten sonra hesapla oyuna ilk girişte başlar; kalan süre ödeme penceresinde görünür, süre bitince fiyatlar normale döner. İndirimle alınan seviye tam fiyatıyla sayılır: üst seviyeye geçerken yine yalnız aradaki fark ödenir (süre içindeyse o da indirimlidir). İndirim başka hesaba aktarılamaz ve paraya çevrilemez. İade kuralları aynıdır; iade edilen ödemenin indirimi de geri alınır.</p>
 
 <h2>Satıcı ve ödeme</h2>
 <p>Satıcı Polar’dır (polar.sh, “merchant of record”). Ödeme Polar’ın sayfasında yapılır; Polar’ın alıcı koşulları geçerlidir. Kart bilgilerin bize gelmez.</p>
@@ -431,6 +441,9 @@ const supportEn: LegalText = {
 
 <h2>Founding supporters</h2>
 <p>Those who bought the supporter pack before 2 December 2026 are founding supporters: they have a separate founding supporter badge next to their badge.</p>
+
+<h2>Test pilot discount</h2>
+<p>Accounts that joined the Google Play closed test (those with the test pilot badge) get 20% off the supporter pack for 14 days. The period starts the first time you enter the game with your account after the badge arrives; the time left is shown in the payment window, and prices return to normal when it ends. A level bought with the discount counts at its full price: moving up later, you still pay only the difference (also discounted while the period lasts). The discount cannot be transferred to another account or exchanged for money. The refund rules are the same; the discount on a refunded payment is removed as well.</p>
 
 <h2>Seller and payment</h2>
 <p>The seller is Polar (polar.sh, the “merchant of record”). You pay on Polar’s page and Polar’s buyer terms apply. Your card details never reach us.</p>

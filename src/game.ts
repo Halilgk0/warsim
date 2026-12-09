@@ -25,7 +25,7 @@ import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift } from './sim/campaign';
 import { deserializeWorld, serializeWorld } from './sim/save';
-import { type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown } from './persist';
+import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil } from './persist';
 import { autoSlotFor, isOldSlot } from './saveSlots';
 import { rollStartSites } from './sim/startSites';
 import type { SiteDef } from './sim/mapData';
@@ -62,9 +62,9 @@ import { AlertSound } from './audio/alerts';
 import { Vector3 } from 'three';
 import { L, LOCALE, count } from './i18n';
 import { SAVE_SLOTS_BASE, contribRank, earlyAccess, slotsFor } from './net/shared';
-import { founderSvg, rankName } from './ui/badges';
+import { founderSvg, rankName, testerSvg } from './ui/badges';
 import { overText } from './ui/savesList';
-import { SUPPORT_ON, SupportBox } from './ui/support';
+import { SUPPORT_ON, SupportBox, fmtLeft } from './ui/support';
 import { Tutorial } from './ui/tutorial';
 import { MAP_BASE, MAP_SCALE } from './sim/mapData';
 import { AutoFast } from './autoFast';
@@ -503,7 +503,7 @@ export class Game {
    * iPad'de hiç; ötekilerde bir kez (hesapta haber izi, misafirde bu tarayıcıda).
    */
   private playTestDue(): boolean {
-    if (IN_PLAY_APP || EARLY || OLD_SITE) return false;
+    if (IN_PLAY_APP || EARLY || OLD_SITE || currentAccount()?.tester) return false;
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;
     return currentAccount() ? !thanksShown(PLAY_TEST_NOTICE) : !storeGet(PLAY_TEST_GUEST);
   }
@@ -673,7 +673,7 @@ export class Game {
    * Destekçi bildirimleri (2026-12-02; ana menüde başka pencere yokken, bir kez): aboneliği biten hesaba neyin kalktığı (dönem
    * sonu başına bir kez, warsim.abonelik.<ad>), kurucu destekçiye seviyesinin kalıcı olduğu (warsim.kurucu.<ad>).
    */
-  private supportDue: 'ended' | 'founder' | null = null;
+  private supportDue: 'ended' | 'founder' | 'tester' | 'testerOff' | null = null;
 
   private checkSupportNotice(): void {
     const acc = currentAccount();
@@ -681,7 +681,42 @@ export class Game {
     if (!acc) return;
     const sub = acc.sub;
     if (sub && sub.until > 0 && sub.until <= Date.now() && accountTier(acc) < sub.level && storeGet(`warsim.abonelik.${acc.key}`) !== String(sub.until)) this.supportDue = 'ended';
+    else if (acc.tester && !storeGet(`warsim.testpilotu.${acc.key}`)) this.supportDue = 'tester';
+    // Rozet penceresi Play uygulamasında açıldıysa indirim orada anılmadı (Play kuralı): sitede ilk girişte ayrıca bir kez
+    else if (SUPPORT_ON && testerUntil(acc) && !storeGet(`warsim.testpilotu.indirim.${acc.key}`)) this.supportDue = 'testerOff';
     else if (isFounder(acc) && !storeGet(`warsim.kurucu.${acc.key}`)) this.supportDue = 'founder';
+  }
+
+  /**
+   * Test pilotu bildirimi (2026-12-09): rozet geldiğinde bir kez teşekkür; sitede (destekçi paketi görünürken) indirim de anılır,
+   * kalan süreyle. Play uygulamasında indirimden söz edilmez: uygulama içinden Play dışı ödemeye yönlendirmek yasak.
+   */
+  private showTesterNotice(acc: Account, badge: boolean): void {
+    const until = SUPPORT_ON ? testerUntil(acc) : 0;
+    storeSet(`warsim.testpilotu.${acc.key}`, '1');
+    if (until) storeSet(`warsim.testpilotu.indirim.${acc.key}`, '1');
+    const left = until ? fmtLeft(until - Date.now()) : '';
+    const deal = until
+      ? `<p>${L(
+        `Teşekkür olarak <b>destekçi paketinde %20 indirimin</b> var. İndirim <b>${left}</b> sonra biter; hesap yükseltme penceresinde indirimli fiyatı ve kalan süreyi görürsün.`,
+        `As a thank-you, you get <b>20% off the supporter pack</b>. The discount ends in <b>${left}</b>; the upgrade window shows the discounted price and the time left.`,
+      )}</p>`
+      : '';
+    this.modals.openNotice(
+      L('Test pilotu', 'Test pilot'),
+      `${badge ? `<div class="sp-got">${testerSvg('4.5em')}<p>${L(
+        'Google Play kapalı testine katıldığın için hesabına <b>Test pilotu</b> rozeti eklendi. Rozetin profilinde ve skor tablosunda adının yanında görünür.',
+        'You joined the Google Play closed test, so your account now has the <b>Test pilot</b> badge. It shows in your profile and next to your name on the leaderboard.',
+      )}</p></div>` : `<div class="sp-got">${testerSvg('4.5em')}<p>${L('Google Play kapalı testine katıldığın için teşekkür ederiz.', 'Thank you for joining the Google Play closed test.')}</p></div>`}
+      ${deal}
+      ${badge ? `<p>${L('Oyunun Android uygulamasının herkese açılmasına yardım ettiğin için teşekkür ederiz!', 'Thank you for helping the game’s Android app open to everyone!')}</p>` : ''}`,
+      until
+        ? [
+          { label: L('Kapat', 'Close'), run: () => {} },
+          { label: L('Destekçi paketi', 'Supporter pack'), primary: true, run: () => this.support.open() },
+        ]
+        : [{ label: L('Devam et', 'Continue'), primary: true, run: () => {} }],
+    );
   }
 
   private showSupportNotice(): void {
@@ -689,6 +724,10 @@ export class Game {
     this.supportDue = null;
     const acc = currentAccount();
     if (!acc || !kind) return;
+    if (kind === 'tester' || kind === 'testerOff') {
+      this.showTesterNotice(acc, kind === 'tester');
+      return;
+    }
     const f = founderTier(acc);
     if (kind === 'founder') {
       storeSet(`warsim.kurucu.${acc.key}`, '1');
@@ -761,6 +800,8 @@ export class Game {
    * ve hesaba girince) gösterilir, ana menüde başka pencere yokken.
    */
   async checkSaveCleanup(): Promise<void> {
+    // Test pilotu: Play uygulamasından giren hesap işaretlenir, işaretli hesabın indirimi bu girişte başlar (gerekiyorsa tek istek)
+    if ((await noteTester(IN_PLAY_APP)) && this.mode === 'menu') this.menu.render();
     this.checkSupportNotice();
     const acc = currentAccount();
     if (!acc) return;

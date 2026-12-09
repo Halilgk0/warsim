@@ -714,6 +714,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`platform.ts` `IN_PLAY_APP`) ve eski adreste düğmeler yok (Play kuralı). Sırlar Cloudflare'de: `POLAR_TOKEN`,
     `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_ID` (eski tek seferlik ürün; iadeleri için), `POLAR_SUB_PRODUCTS`; deneme için `POLAR_API` sandbox adresi ve `SITE_URL`. Yerel denemede
     `wrangler dev --var POLAR_WEBHOOK_SECRET:...` ve imzalı sahte bildirim.
+    - **Test pilotu** (2026-12-09, kullanıcı kararı; migration 0016): Google Play kapalı testine katılanlara "Test pilotu" rozeti
+      (`badges.ts` `testerSvg`: altıgen yama, damalı şerit, tırmanan jet; profil, skor tablosu, ana menüdeki ad) ve destekçi paketinde
+      14 gün %20 indirim. İşaret: kapalı test sürerken (`shared.ts` `PLAY_TEST_UNTIL`; süre uzarsa ileri al) Play uygulamasından giren
+      hesap (`persist.ts` `noteTester` → `/api/tester`, sunucu Android tarayıcı ister), kalanlar `tools/admin.mjs test-pilotu`
+      (liste `test-pilotlari`, kaldırma `test-pilotu-kaldir`). Rozet ve süre işaretten sonraki ilk girişte başlar (`accounts.tester_from`;
+      erken erişim sitesi başlatmaz). Kod yok: sunucu ödeme tutarını indirimli açar (`supportCheckout`, `testerPrice`), indirim payı
+      metadata `credit` → `support_orders.credit_cents`, seviye tam fiyatla sayılır (iade edilen oranda düşer). Yalnız işaretli hesapta:
+      destekçi penceresinde geri sayımlı şerit ve üstü çizili fiyatlar (`support.ts` `startClock`; süre bitince pencere ve ana menü
+      normale döner), ana menüdeki destekçi düğmesinde %20 işareti. Bir kez bildirim (`warsim.testpilotu.<ad>`); Play uygulamasında
+      indirim anılmaz (Play kuralı), sitede ilk girişte ayrıca indirim bildirimi (`warsim.testpilotu.indirim.<ad>`). Deneme: scratchpad
+      `pilot/sunucu_dene.mjs` (28 deneme, sahte Polar), `pilot/arayuz_dene.cjs`.
 - **Erken erişim sunucusu** (2026-12-03, `src/edition.ts`; erken.warsimbox.com): aynı oyunun ayrı derlemesi (`npm run build:erken`,
   `vite --mode erken`, `.env.erken`, çıktı `dist-erken/`) ve ayrı Worker'ı (`wrangler.erken.jsonc`, `EDITION=erken`, aynı D1). Hesaplar
   ve oturumlar ortak; kayıtlar `saves_erken` (migration 0015), yalnız 3. seviye (`need_tier`); skorda yalnız oynama süresi sayılır

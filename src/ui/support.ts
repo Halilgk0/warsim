@@ -10,12 +10,12 @@
 import type { Game } from '../game';
 import { L, LANG } from '../i18n';
 import { api, OLD_SITE } from '../net/api';
-import { EARLY_ACCESS_TIER, LEVEL_PRICES, earlyAccess, extraSlots, levelCost, slotsFor } from '../net/shared';
-import { accountTier, currentAccount, isFounder, refreshSession } from '../persist';
+import { EARLY_ACCESS_TIER, LEVEL_PRICES, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice } from '../net/shared';
+import { accountTier, currentAccount, isFounder, refreshSession, testerUntil } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { EARLY } from '../edition';
 import { legalUrl } from '../yasal/liste';
-import { badgeName, badgeSvg } from './badges';
+import { badgeName, badgeSvg, testerSvg } from './badges';
 import { esc } from './dom';
 
 /**
@@ -54,7 +54,29 @@ function supportKey(): string {
   return `${accountTier(acc)}:${acc?.support ?? 0}`;
 }
 
-const dollars = (cents: number) => `${(cents / 100).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: 2 })} $`;
+const dollars = (cents: number) => `${(cents / 100).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })} $`;
+
+/** Fiyat; test pilotu indirimi varsa tam fiyat üstü çizili, yanında ödenecek. */
+const priced = (cost: number, deal: boolean): string => {
+  const pay = deal ? testerPrice(cost) : cost;
+  return pay < cost ? `<s>${dollars(cost)}</s> ${dollars(pay)}` : dollars(cost);
+};
+
+/** Kalan süre: "13 gün 4 saat"; clock: geri sayım ("13 gün 04:12:33"). */
+export function fmtLeft(ms: number, clock = false): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (clock) {
+    const hms = [h, m, s % 60].map((v) => String(v).padStart(2, '0')).join(':');
+    return d ? L(`${d} gün ${hms}`, `${d}d ${hms}`) : hms;
+  }
+  const en = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (d) return L(`${d} gün ${h} saat`, `${en(d, 'day', 'days')} ${en(h, 'hour', 'hours')}`);
+  if (h) return L(`${h} saat ${m} dakika`, `${en(h, 'hour', 'hours')} ${m} min`);
+  return L(`${m} dakika`, `${m} min`);
+}
 
 /** Kilitli rozet: ödemeden önce rozetin yerinde durur. */
 const LOCK = `<svg class="sbadge sp-lock" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#26302c" stroke="#56635d" stroke-width="2"/>
@@ -113,6 +135,11 @@ export class SupportBox {
     const yes = '<span class="sp-yes" aria-label="✓">✓</span>';
     const no = '<span class="sp-no" aria-label="–">–</span>';
     if (this.level && !this.selectable(this.level)) this.level = 0;
+    // Test pilotu indirimi (2026-12-09): yalnız işaretli hesapta, süresi dolana dek. Fiyatlar üstü çizili, yanında indirimlisi; üstte
+    // geri sayım (bitince pencere normal fiyatlarla yeniden çizilir). Ödenecek tutarı sunucu da aynı kuralla hesaplar
+    const until = testerUntil(acc);
+    const deal = !!until && tier < 3;
+    if (deal) this.startClock(until);
     // Seviyeleri karşılaştıran tablo: sütun başına seviye, satır başına ne kazandırdığı. Sendeki seviyeler "Sende"; üstü seçilir
     // (fiyat: seviyenin tam fiyatı; düğmede ödenecek fark)
     const cols = [1, 2, 3];
@@ -122,8 +149,13 @@ export class SupportBox {
       const sel = !mine && this.level === t;
       return `<th class="${mine ? 'have' : ''}${sel ? ' sel' : ''}${t === EARLY_ACCESS_TIER ? ' top' : ''}"><button type="button" data-act="sp" data-v="lvl" data-l="${t}" ${mine ? 'disabled' : ''}>
         ${mine ? badgeSvg(t, '2.2em', isFounder(acc)) : LOCK}<span class="sp-lv">${L(`${t}. seviye`, `Level ${t}`)}</span>
-        <span class="sp-price">${dollars(LEVEL_PRICES[t - 1])}</span>${mine ? `<span class="sp-tag">${L('Sende', 'Yours')}</span>` : ''}</button></th>`;
+        <span class="sp-price">${priced(LEVEL_PRICES[t - 1], deal && !mine)}</span>${mine ? `<span class="sp-tag">${L('Sende', 'Yours')}</span>` : ''}</button></th>`;
     }).join('');
+    const banner = deal
+      ? `<div class="sp-deal">${testerSvg('2.1em')}<span class="sp-deal-t"><b>${L('Test pilotu indirimi: %20', 'Test pilot discount: 20% off')}</b>
+        <small>${L('Google Play testine katıldığın için teşekkürler', 'Thanks for joining the Google Play test')}</small></span>
+        <span class="sp-deal-c">${L('Bitmesine', 'Ends in')} <b class="sp-clock">${fmtLeft(until - Date.now(), true)}</b></span></div>`
+      : '';
     const row = (label: string, cell: (t: number) => string) =>
       `<tr><td class="sp-what">${label}</td>${cols.map((t) => `<td class="${have(t) ? 'have' : ''}${!have(t) && this.level === t ? ' sel' : ''}">${cell(t)}</td>`).join('')}</tr>`;
     const table = `<table class="sp-cmp"><thead><tr><th class="sp-what"></th>${head}</tr></thead><tbody>
@@ -158,14 +190,16 @@ export class SupportBox {
         <div class="btn-row"><button class="primary" data-act="sp" data-v="buy" ${this.busy ? 'disabled' : ''}>${this.busy
           ? L('Ödeme sayfası açılıyor…', 'Opening the payment page…')
           : tier
-            ? L(`${lv}. seviyeye yükselt · ${dollars(cost)}`, `Upgrade to level ${lv} · ${dollars(cost)}`)
-            : L(`${lv}. seviyeyi al · ${dollars(cost)}`, `Get level ${lv} · ${dollars(cost)}`)}</button></div>`;
+            ? L(`${lv}. seviyeye yükselt · ${priced(cost, deal)}`, `Upgrade to level ${lv} · ${priced(cost, deal)}`)
+            : L(`${lv}. seviyeyi al · ${priced(cost, deal)}`, `Get level ${lv} · ${priced(cost, deal)}`)}</button></div>
+        ${deal ? `<p class="sp-fine">${L('İndirimli ödemede seviye tam fiyatla sayılır: sonra üst seviyeye geçerken yine yalnız fark ödenir.', 'With the discount the level still counts at full price: moving up later, you again pay only the difference.')}</p>` : ''}`;
     }
     return `<div class="sp">
       <p class="sp-lead">${L(
         'Destekçi paketi WarSimBox’ın gelişmesine katkı olur; katkın için şimdiden teşekkür ederiz! Hesabına sana özel bir rozet ve seviyesine göre ayrıcalıklar eklenir; rozetin profilinde ve skor tablosunda görünür.',
         'The supporter pack helps WarSimBox grow, and we thank you for it! Your account gets a special badge and perks by level; your badge shows in your profile and on the leaderboard.',
       )}</p>
+      ${banner}
       ${table}
       ${now}
       ${action}
@@ -178,6 +212,24 @@ export class SupportBox {
 
   private waiting(): boolean {
     return !!this.pendingAt && Date.now() - this.pendingAt < WAIT_MS;
+  }
+
+  /** İndirimin geri sayımı: pencere açıkken saniyede bir yazı; süre dolunca pencere ve ana menü normal fiyatlarla yeniden çizilir. */
+  private clock = 0;
+
+  private startClock(until: number): void {
+    if (this.clock) return;
+    this.clock = window.setInterval(() => {
+      const el = document.querySelector<HTMLElement>('.sp-clock');
+      const left = until - Date.now();
+      if (!el || left <= 0) {
+        clearInterval(this.clock);
+        this.clock = 0;
+        if (el) this.refreshViews();
+        return;
+      }
+      el.textContent = fmtLeft(left, true);
+    }, 1000);
   }
 
   /** Pencerenin düğmesi (data-act="sp"). */

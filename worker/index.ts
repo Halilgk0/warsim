@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -98,6 +98,10 @@ interface AccountRow {
   support_peak?: number;
   /** Katkı puanı (migration 0011): incelenen geri bildirimlerin toplamı. */
   contrib?: number;
+  /** Test pilotu (migration 0016): işaretlendiği an (0: değil), nasıl ('play' / 'admin'), indirimin başladığı an. */
+  tester_at?: number;
+  tester_how?: string | null;
+  tester_from?: number | null;
 }
 
 const NEWS_SEEN_MAX = 200;
@@ -208,8 +212,13 @@ const publicAccount = (a: AccountRow) => {
   return {
     name: a.name, key: a.name_key, created: a.created, lastLogin: a.last_login, noTutorial: !!a.no_tutorial, hasEmail: !!a.email, lang: a.lang, newsSeen: newsSeenList(a),
     support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), pioneer: (a.support_tier ?? 0) > 0, sub, peak: supportPeak(a), badge: tier, slots: slotsFor(tier), contrib: a.contrib ?? 0,
+    // Test pilotu: yalnız işaretli hesaba (indirimin başladığı ve bittiği an; başlamadıysa from yok)
+    tester: a.tester_at ? { from: a.tester_from ?? null, until: testerEnds(a.tester_from) } : undefined,
   };
 };
+
+/** Test pilotu indirimi şu an geçerli mi (işaretli, başlamış, 14 günü dolmamış). */
+const testerOn = (a: AccountRow, now = Date.now()): boolean => !!a.tester_at && !!a.tester_from && now < testerEnds(a.tester_from);
 
 /** Hesabın etkin destekçi seviyesi (kurucu seviyesi ya da süresi dolmamış abonelik; shared.ts tierOf). */
 function accountTier(a: Pick<AccountRow, 'support_cents' | 'sub_level' | 'sub_until'>, now = Date.now()): Tier {
@@ -883,12 +892,15 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
   const period = url.searchParams.get('period') === 'week' ? isoWeek(Date.now()) : 'all';
   // Sütun adı yalnız beyaz listeden (METRICS): sorguya kullanıcı girdisi girmez
   const { results } = await env.DB.prepare(
-    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.support_tier AS support_tier, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib FROM stats s JOIN accounts a ON a.id = s.account_id
+    `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.support_tier AS support_tier, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib, a.tester_at AS tester_at FROM stats s JOIN accounts a ON a.id = s.account_id
      WHERE s.period = ? AND s.${metric} > 0 AND a.score_public = 1 ORDER BY s.${metric} DESC, a.name_key ASC LIMIT 200`,
-  ).bind(period).all<{ name: string; value: number; support_cents: number; support_tier: number; sub_level: number; sub_until: number; contrib: number }>();
-  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye) ve kurucu destekçi işareti (abonelikten önceki ödeme: support_tier)
+  ).bind(period).all<{ name: string; value: number; support_cents: number; support_tier: number; sub_level: number; sub_until: number; contrib: number; tester_at: number }>();
+  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye), kurucu destekçi işareti (abonelikten önceki ödeme: support_tier) ve
+  // test pilotu rozeti (indirim bilgisi gitmez)
   const now = Date.now();
-  const badge = (r: Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until'>) => ({ badge: accountTier(r, now) || undefined, founder: (r.support_tier ?? 0) > 0 || undefined });
+  const badge = (r: Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'tester_at'>) => ({
+    badge: accountTier(r, now) || undefined, founder: (r.support_tier ?? 0) > 0 || undefined, tester: (r.tester_at ?? 0) > 0 || undefined,
+  });
   const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, ...badge(r), contrib: r.contrib || undefined }));
   let me: LeaderRow | null = null;
   if (a) {
@@ -1018,10 +1030,14 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
   const b = await body<{ level?: number; lang?: string }>(req);
   const level = Number(b?.level);
   if (!Number.isInteger(level) || level < 1 || level > 3) return fail(400, 'bad_level');
-  const amount = levelCost(a.support_cents ?? 0, level);
-  if (!amount) return fail(409, 'have_level');
-  if (amount < SUPPORT_MIN || amount > SUPPORT_MAX) return fail(400, 'bad_amount');
+  const full = levelCost(a.support_cents ?? 0, level);
+  if (!full) return fail(409, 'have_level');
   const now = Date.now();
+  // Test pilotu indirimi (2026-12-09): tutar sunucuda indirimli açılır (kod yok); indirim payı (credit) siparişe yazılır, seviye tam
+  // fiyatla sayılır (orderEvent)
+  const amount = testerOn(a, now) ? testerPrice(full) : full;
+  const credit = full - amount;
+  if (amount < SUPPORT_MIN || amount > SUPPORT_MAX) return fail(400, 'bad_amount');
   if (await limited(env, [{ key: `sp:hesap:${a.id}`, ...LIMIT_SUPPORT }], now)) return fail(429, 'support_limit');
   const site = (env.SITE_URL ?? 'https://warsimbox.com').replace(/\/$/, '');
   const l = langCode(b?.lang) === 'en' ? 'en' : 'tr';
@@ -1034,7 +1050,7 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
     products: [env.POLAR_PRODUCT_ID],
     amount,
     currency: 'usd',
-    metadata: { account: a.id, level },
+    metadata: { account: a.id, level, ...(credit > 0 ? { credit } : {}) },
     embed_origin: embed,
     success_url: `${site}/destek/?durum=tamam&l=${l}`,
     return_url: `${site}/destek/?durum=geri&l=${l}`,
@@ -1045,7 +1061,26 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
     console.error('polar checkout', r.status, JSON.stringify(r.out).slice(0, 500));
     return fail(502, 'support_failed');
   }
-  return json({ url: r.out.url });
+  return json({ url: r.out.url, amount, credit });
+}
+
+/**
+ * Test pilotu (2026-12-09): oyun hesapla açılınca istemci gerekiyorsa çağırır (Play uygulamasında işaretsizken ya da işaretli
+ * ama indirimi başlamamışken). Play uygulamasından gelen işaretsiz hesap PLAY_TEST_UNTIL'e dek işaretlenir: kapalı testte
+ * uygulamayı yalnız testçiler kurabilir. İşaretli hesabın indirimi bu ilk girişte başlar (yönetici aracıyla işaretlenen de bir
+ * sonraki girişinde). Erken erişim sunucusu işaretlemez (Play uygulaması ana siteyi açar).
+ */
+async function noteTester(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ play?: boolean }>(req);
+  const now = Date.now();
+  let at = a.tester_at ?? 0;
+  if (!at && b?.play === true && !isEarly(env) && now < PLAY_TEST_UNTIL && /Android/.test(req.headers.get('user-agent') ?? '')) {
+    at = now;
+    await env.DB.prepare("UPDATE accounts SET tester_at = ?, tester_how = 'play' WHERE id = ? AND tester_at = 0").bind(now, a.id).run();
+  }
+  if (at && !a.tester_from && !isEarly(env)) await env.DB.prepare('UPDATE accounts SET tester_from = ? WHERE id = ? AND tester_from IS NULL').bind(now, a.id).run();
+  const fresh = at ? await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first<AccountRow>() : null;
+  return json({ account: publicAccount(fresh ?? a) });
 }
 
 /** Aboneliği yönet: Polar'ın müşteri sayfası (iptal, iptali geri alma, kart, faturalar); kısa ömürlü oturum adresi. */
@@ -1289,21 +1324,25 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
   // 0,83 $ kalıyordu. İade de vergisiyle birlikte düşülür. (Sütun adı net_cents eski.)
   const paid = o.total_amount !== undefined ? cents(o.total_amount) : cents(o.net_amount);
   const refunded = cents(o.refunded_amount) + (o.total_amount !== undefined ? cents(o.refunded_tax_amount) : 0);
+  // Test pilotu indiriminin payı (ödeme oturumunun metadata'sından; Polar siparişe kopyalar): seviye tam fiyatla sayılsın diye
+  // toplama eklenir. Ödenenin yarısından büyük olamaz (%20 indirimde payı ödenenin dörtte biri)
+  const credit = Math.min(cents(Number(o.metadata?.credit)), Math.round(paid / 2));
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare(
       // play_sec_at: ilk bildirimdeki toplam oynama süresi (iade kuralı: ödemeden sonra 2,5 saat ve üstü oynandıysa iade yok);
       // sonraki bildirimler değiştirmez
-      `INSERT INTO support_orders (id, account_id, net_cents, refunded_cents, currency, status, created, updated, play_sec_at, sub_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT play_sec FROM stats WHERE account_id = ?2 AND period = 'all'), 0), ?)
+      `INSERT INTO support_orders (id, account_id, net_cents, refunded_cents, currency, status, created, updated, play_sec_at, sub_id, credit_cents)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT play_sec FROM stats WHERE account_id = ?2 AND period = 'all'), 0), ?, ?)
        ON CONFLICT (id) DO UPDATE SET net_cents = excluded.net_cents, refunded_cents = MAX(refunded_cents, excluded.refunded_cents),
-         status = excluded.status, updated = excluded.updated`,
-    ).bind(o.id, accountId, paid, refunded, currency, status, now, now, subId),
+         status = excluded.status, updated = excluded.updated, credit_cents = excluded.credit_cents`,
+    ).bind(o.id, accountId, paid, refunded, currency, status, now, now, subId, credit),
     // Kurucu seviyesi yalnız tek seferlik siparişlerden, dolar üzerinden (oturum hep USD açılırdı): toplam tutar ve sayılan
-    // ödeme sayısı (iadesi tam yapılmamış ödemeler)
+    // ödeme sayısı (iadesi tam yapılmamış ödemeler). İndirim payı ödemenin iade edilmeyen oranında sayılır
     env.DB.prepare(
       `UPDATE accounts SET
-         support_cents = (SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)), 0) FROM support_orders
+         support_cents = (SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)
+             + CASE WHEN net_cents > 0 THEN credit_cents * MAX(0, net_cents - refunded_cents) / net_cents ELSE 0 END), 0) FROM support_orders
            WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded', 'refunded')),
          support_count = (SELECT COUNT(*) FROM support_orders
            WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
@@ -1327,6 +1366,35 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
 
 // ---------------------------------------------------------------- yönetici
 
+/**
+ * Test pilotları (2026-12-09; tools/admin.mjs): GET liste (Play Console'daki testçi listesiyle karşılaştırmak için e-postayla),
+ * POST ?name= elle işaretler (indirimi oyuncunun bir sonraki girişinde başlar), DELETE ?name= işareti kaldırır (rozet ve indirim
+ * gider; ödenmiş siparişin indirim payı kalır).
+ */
+async function adminTester(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
+  const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
+  if (req.method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT name, email, tester_at, tester_how, tester_from FROM accounts WHERE tester_at > 0 ORDER BY tester_at')
+      .all<{ name: string; email: string | null; tester_at: number; tester_how: string | null; tester_from: number | null }>();
+    return json({
+      autoUntil: iso(PLAY_TEST_UNTIL),
+      testers: results.map((r) => ({ name: r.name, email: r.email, how: r.tester_how, at: iso(r.tester_at), from: iso(r.tester_from), until: iso(testerEnds(r.tester_from)) })),
+    });
+  }
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE name_key = ?').bind(nameKey(url.searchParams.get('name') ?? '')).first<AccountRow>();
+  if (!a) return fail(404, 'no_account');
+  if (req.method === 'POST') {
+    if (!a.tester_at) await env.DB.prepare("UPDATE accounts SET tester_at = ?, tester_how = 'admin' WHERE id = ?").bind(Date.now(), a.id).run();
+    return json({ name: a.name, already: !!a.tester_at });
+  }
+  if (req.method === 'DELETE') {
+    await env.DB.prepare('UPDATE accounts SET tester_at = 0, tester_how = NULL, tester_from = NULL WHERE id = ?').bind(a.id).run();
+    return json({ name: a.name, was: !!a.tester_at });
+  }
+  return fail(405, 'method');
+}
+
 async function admin(req: Request, env: Env, url: URL): Promise<Response> {
   if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
   const name = url.searchParams.get('name') ?? '';
@@ -1348,6 +1416,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
     return json({
       name: a.name, email: a.email, lang: a.lang, legalVersion: a.legal_version, newsOpt: !!a.news_opt,
       created: new Date(a.created).toISOString(), lastLogin: new Date(a.last_login).toISOString(), stats,
+      tester: a.tester_at ? { how: a.tester_how, at: iso(a.tester_at), from: iso(a.tester_from ?? null), until: iso(testerEnds(a.tester_from)) } : null,
       support: { tier: accountTier(a), founderCents: a.support_cents ?? 0, founderTier: a.support_tier ?? 0, peak: supportPeak(a), count: a.support_count ?? 0,
         subs: subs.results.map((r) => ({ id: r.id, level: r.level, status: r.status, started: iso(r.started), periodEnd: iso(r.period_end), until: iso(r.until), cancelAtEnd: !!r.cancel_at_end, ended: iso(r.ended), refunded: !!r.refunded })),
         orders: orders.results.map((o) => ({
@@ -1382,6 +1451,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/recover') return recover(req, env);
   if (m === 'POST' && path === '/logout') return logout(req, env);
   if (path === '/admin/feedback') return adminFeedback(req, env);
+  if (path === '/admin/tester') return adminTester(req, env, url);
   if (path === '/admin') return admin(req, env, url);
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
@@ -1405,6 +1475,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   // Erken erişimde yalnız oynama süresi sayılır (reportStats)
   if (m === 'POST' && path === '/stats') return reportStats(req, env, a);
+  if (m === 'POST' && path === '/tester') return noteTester(req, env, a);
   if (m === 'POST' && path === '/support/checkout') return supportCheckout(req, env, a);
   if (m === 'POST' && path === '/support/portal') return supportPortal(env, a);
   if (m === 'POST' && path === '/support/cancel') return supportCancel(req, env, a);
