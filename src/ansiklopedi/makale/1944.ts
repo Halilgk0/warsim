@@ -918,4 +918,69 @@ export const A1944: Article[] = [
       ),
     ],
   },
+  {
+    id: 'tu2',
+    summary: t(
+      'Tupolev’in hızlı orta bombardıman uçağı: bir hapishane tasarım bürosunda doğdu, savaşın son yıllarında Sovyet bombardıman birliklerinin en iyi uçaklarından biri oldu.',
+      'Tupolev’s fast medium bomber: born in a prison design bureau, it became one of the best aircraft of the Soviet bomber units in the last years of the war.',
+    ),
+    lead: t(
+      'Tu-2, Andrey Tupolev’in ekibinin tutukluyken tasarladığı çift motorlu bir bombardıman uçağıdır. Hızlıydı, sağlamdı ve Pe-2’den daha ağır bomba taşırdı: navigatör camlı burunda nişan alır, kabinin arkasında geriye bakan UBT’yi kullanırdı. İlk uçaklar 1942’de cepheye çıktı; ASh-82FN motorlu ve üretimi kolaylaştırılmış Tu-2S 1944’ten sonra çok sayıda kullanıldı. Savaştan sonra da yıllarca hizmette kaldı.',
+      'The Tu-2 is a twin-engined bomber that Andrei Tupolev’s team designed while under arrest. It was fast and sturdy and carried heavier bombs than the Pe-2: the navigator aimed from the glazed nose and manned the rearward-facing UBT at the back of the cabin. The first aircraft reached the front in 1942; the Tu-2S, with ASh-82FN engines and simplified for production, was used in large numbers from 1944. It stayed in service for years after the war.',
+    ),
+    facts: [
+      { k: K.first, v: t('29 Ocak 1941 (“103” prototipi)', '29 January 1941 (“103” prototype)') },
+      { k: K.service, v: t('1942; Tu-2S 1944', '1942; Tu-2S in 1944') },
+      { k: K.designer, v: t('Andrey Tupolev', 'Andrei Tupolev') },
+      { k: K.built, v: t('2.000’i aşkın', 'More than 2,000') },
+      { k: K.engine, v: t('2 × Shvetsov ASh-82FN, 14 silindirli çift sıra yıldız motor', '2 × Shvetsov ASh-82FN, 14-cylinder twin-row radial') },
+      { k: K.speed, v: t('Yaklaşık 547 km/sa, 5.400 m’de', 'About 547 km/h at 5,400 m') },
+      { k: K.guns, v: t('Kanat köklerinde 2 × 20 mm ShVAK; navigatör, telsizci ve karın nişancısında birer 12,7 mm UBT; 3.000 kg’a kadar bomba (bölmede 1.500 kg)', '2 × 20 mm ShVAK in the wing roots; a 12.7 mm UBT each for the navigator, the radio operator and the ventral gunner; up to 3,000 kg of bombs (1,500 kg in the bay)') },
+      { k: K.crew, v: t('4', '4') },
+      { k: K.size, v: t('13,8 m / 18,86 m', '13.8 m / 18.86 m') },
+    ],
+    sections: [
+      {
+        h: t('Hapishanede tasarlanan bombardıman', 'A bomber designed in prison'),
+        p: [
+          t(
+            'Tupolev 1937’de tutuklandı ve NKVD’nin yönettiği, mahkûm mühendislerin çalıştığı bir tasarım bürosuna (TsKB-29) kondu. Ekibi orada “103” adıyla hızlı, çift motorlu, pike bombardımanına da uygun bir bombardıman uçağı tasarladı. İlk prototipler AM-37 sıra motorlarıyla uçtu; bu motorun üretimi durdurulunca seri uçaklara ASh-82 yıldız motorları takıldı. Tupolev 1941’de serbest bırakıldı.',
+            'Tupolev was arrested in 1937 and put into a design bureau run by the NKVD in which imprisoned engineers worked (TsKB-29). There his team designed the “103”, a fast twin-engined bomber that was also suited to dive bombing. The first prototypes flew with AM-37 inline engines; when production of that engine was stopped, production aircraft were fitted with ASh-82 radials. Tupolev was released in 1941.',
+          ),
+          t(
+            'Seri üretim 1942’de başladı, ama aynı yıl fabrika avcı uçağı yapmak için bu işi bıraktı. Cepheden gelen olumlu raporlar üzerine üretim 1943’te yeniden açıldı. Tu-2S’te daha güçlü ASh-82FN motorları vardı ve yapı, savaş yıllarının fabrikalarına göre kolaylaştırılmıştı.',
+            'Production began in 1942, but the same year the factory dropped the work to build fighters. After favourable reports from the front, production was restarted in 1943. The Tu-2S had the more powerful ASh-82FN engines, and its structure was simplified for the wartime factories.',
+          ),
+        ],
+      },
+      {
+        h: t('Basamaklı kabin ve uzun naseller', 'Stepped cabin and long nacelles'),
+        p: [
+          t(
+            'Pilot ve navigatör uzun bir kabini paylaşırdı: pilot önde oturur, arkasındaki navigatör geriye bakar ve kabinin arkasından çıkan UBT ile üst yarım küreyi korurdu; bomba atarken sık çerçeveli camlı buruna geçerdi. Kanadın arkasında telsizcinin sırttaki camlı kapağı, karında da basamaklı nişancı yeri vardı; ikisi de arkaya bakan birer UBT taşırdı. İleri ateş eden iki ShVAK topu kanat köklerindeydi.',
+            'The pilot and navigator shared a long cabin: the pilot sat in front, and the navigator, seated behind, faced aft and covered the upper hemisphere with the UBT at the back of the cabin; for bombing the navigator moved into the densely framed glazed nose. Behind the wing were the radio operator’s glazed dorsal hatch and the stepped ventral gunner’s position, each with a rearward-facing UBT. Two forward-firing ShVAK cannon sat in the wing roots.',
+          ),
+          t(
+            'Yıldız motorlar uzun nasellerdeydi: nasel kanadın üstünde kamburlaşır, firar kenarının arkasına uzanırdı; ana takım geriye, bu naselin içine toplanırdı. Yatay kuyruğun dihedralli uçlarında oval iki dikey kuyruk vardı.',
+            'The radials sat in long nacelles: each nacelle formed a hump over the wing and extended beyond the trailing edge, and the main gear retracted rearward into it. Two oval fins stood at the ends of the tailplane, which had dihedral.',
+          ),
+        ],
+      },
+      {
+        h: t('Savaştan sonra', 'After the war'),
+        p: [
+          t(
+            'Tu-2 savaştan sonra da Sovyet bombardıman birliklerinde kaldı; jet bombardıman uçakları gelene dek kullanıldı. Doğu Avrupa ülkelerine ve Çin’e de verildi; Çin’in Tu-2’leri Kore Savaşı’nda kullanıldı.',
+            'The Tu-2 remained with Soviet bomber units after the war and was used until jet bombers arrived. It was also supplied to Eastern European countries and to China; Chinese Tu-2s were used in the Korean War.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hızlı bir yatay bombardıman uçağıdır: Pe-8’den daha az bomba taşır ama çok daha hızlı tırmanır ve kaçar. Bölmesinde dokuz FAB-100, dört FAB-250 ya da üç FAB-500 taşır; orta kanadın altındaki iki askıya FAB-500, ağır bomba askısı araştırılınca FAB-1000 takılır. Kanat köklerinde ileri ateş eden iki 20 mm ShVAK, navigatörün, telsizcinin ve karın nişancısının elinde birer 12,7 mm UBT vardır.',
+        'In the game it is a fast level bomber: it carries fewer bombs than the Pe-8 but climbs and gets away much faster. Its bay takes nine FAB-100s, four FAB-250s or three FAB-500s; the two racks under the centre section take FAB-500s, or FAB-1000s once the heavy bomb rack is researched. It has two forward-firing 20 mm ShVAK cannon in the wing roots and a 12.7 mm UBT each for the navigator, the radio operator and the ventral gunner.',
+      ),
+    ],
+  },
 ];

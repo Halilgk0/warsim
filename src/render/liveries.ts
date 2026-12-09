@@ -182,6 +182,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Il-4: AMT-4 yeşil üstünde AMT-6 siyah lekeler, altı AMT-7 açık mavi (1942 yaz boyası)
   il4: two(AMT4, AMT6, AMT7, { camo: 'soft' }),
   pe8: two(AMT4, AMT6, AMT7, { camo: 'soft' }),
+  // Tu-2: üç tonlu (yeşil, kızıl kahve, gri), açık mavi alt
+  tu2: { top: [AMT4, 0x7e5438, AMT11], under: AMT7, finish: 'matte', camo: 'soft' },
   // 1942 yaz boyası (AMT-4 yeşil, AMT-6 siyah lekeler, altı AMT-7)
   lagg3: two(AMT4, AMT6, AMT7, { camo: 'soft', skin: 'wood' }),
   // Yak-9P: savaş sonrası çıplak metal

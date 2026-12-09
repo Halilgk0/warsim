@@ -30,6 +30,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   la5fn: 'lavochkin-la-5fn',
   il4: 'ilyushin-il-4',
   pe8: 'petlyakov-pe-8',
+  tu2: 'tupolev-tu-2',
   spitfire5: 'supermarine-spitfire-mk-vb',
   bf109f: 'messerschmitt-bf-109-f-4',
   il2: 'ilyushin-il-2',

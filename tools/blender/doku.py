@@ -102,6 +102,7 @@ STYLES = {
     # Il-4: AMT-4 / AMT-6 yaz boyası, altı AMT-7; dümenler kumaş
     'il4': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=2.2, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     # Pe-8: Il-4 ile aynı yaz boyası; büyük uçakta lekeler daha iri
+    'tu2': dict(scheme='soft', camo=(0x4D5932, 0x7E5438, 0x6F7F8A), camo_w=(0.4, 0.3, 0.3), under=0x93B2C4, demarc=-0.3, ndemarc=-0.3, cell=2.4, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     'pe8': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=3.0, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     # LaGG-3: 1942 yaz boyası; motor kaportası metal, kokpitten geriye gövde ve kanat ahşap (delta kontrplak)
     'lagg3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cowl=-0.35, wood_aft=-0.45, wood_wing=True, cell=1.6, feather=0.14, fabric=('ail', 'elev', 'rud')),
@@ -1131,8 +1132,8 @@ else:
         wx, wy, wz = x2, y2 * (1.0 if sch == 'splinter3d' else 0.0), z2
         sy_, feather = (1.0 if sch == 'splinter3d' else 0.0), 0.008
     elif sch == 'soft':
-        # Püskürtme (geç Luftwaffe 74/75, 81/82; Sovyet AMT): kıvrık sınırlı hücreler, geniş geçiş
-        C0, C1 = (lin(c) for c in ST['camo'])
+        # Püskürtme (geç Luftwaffe 74/75, 81/82; Sovyet AMT): kıvrık sınırlı hücreler, geniş geçiş (üç tonluda ilk ikisi, üçüncüsü CAMO3)
+        C0, C1 = (lin(c) for c in ST['camo'][:2])
         wx = x2 + 0.35 * (fbm(x2 * 0.6, y2 * 0.6, z2 * 0.6) - 0.5)
         wz = z2 + 0.35 * (fbm(x2 * 0.6 + 9, y2 * 0.6, z2 * 0.6) - 0.5)
         wy = y2

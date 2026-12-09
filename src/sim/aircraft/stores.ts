@@ -401,7 +401,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   // Pe-8: uzun bomba bölmesi, en çok 4.000 kg (FAB-1000'e kadar; FAB-1000 ağır bomba askısı ister)
   pe8: {
     maxLoad: 4000,
-    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 20, 1000, ['bomb'])],
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 20, 4000, ['bomb'])],
     presets: [
       { id: 'b100x20', name: '20 × FAB-100', place: [P('b', 'fab100', 20)] },
       { id: 'b250x8', name: '8 × FAB-250', place: [P('b', 'fab250', 8)] },
@@ -412,12 +412,24 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   // Il-4: bölmede 10 × FAB-100; orta kanadın altındaki iki dış askı (DER-19) ve gövde altı FAB-500'e kadar (en çok 2.500 kg)
   il4: {
     maxLoad: 2500,
-    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 10, 100, ['bomb']), W(500, ['bomb'], 1, { at: 0.14 }), C(500, ['bomb'])],
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 10, 1000, ['bomb']), W(500, ['bomb'], 1, { at: 0.14 }), C(500, ['bomb'])],
     presets: [
       { id: 'b100x10', name: '10 × FAB-100', place: [P('b', 'fab100', 10)] },
       { id: 'mix', name: '10 × FAB-100 + 2 × FAB-250 (dış)', place: [P('b', 'fab100', 10), P('w', 'fab250')] },
       { id: 'b500x2', name: '2 × FAB-500 (dış)', place: [P('w', 'fab500')] },
       { id: 'b500x3', name: '3 × FAB-500 (dış)', place: [P('w', 'fab500'), P('c', 'fab500')] },
+    ],
+  },
+  // Tu-2: bölmede 1.500 kg'a kadar (FAB-500'e kadar), orta kanadın altındaki iki dış askı FAB-1000'e kadar; en çok 3.000 kg
+  tu2: {
+    maxLoad: 3000,
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 9, 1500, ['bomb']), W(1000, ['bomb'], 1, { at: 0.13 })],
+    presets: [
+      { id: 'b100x9', name: '9 × FAB-100', place: [P('b', 'fab100', 9)] },
+      { id: 'b250x4', name: '4 × FAB-250', place: [P('b', 'fab250', 4)] },
+      { id: 'b500x3', name: '3 × FAB-500', place: [P('b', 'fab500', 3)] },
+      { id: 'heavy', name: '3 × FAB-500 + 2 × FAB-500 (dış)', place: [P('b', 'fab500', 3), P('w', 'fab500')] },
+      { id: 'b1000x2', name: '2 × FAB-1000 (dış)', place: [P('w', 'fab1000')] },
     ],
   },
   lagg3: {
@@ -442,7 +454,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   j2m3: {
-    maxLoad: 340, hardpoints: [C(230, ['tank']), W(60, ['bomb'], 1, { at: 0.42 })],
+    maxLoad: 340, hardpoints: [C(250, ['tank']), W(60, ['bomb'], 1, { at: 0.42 })],
     presets: [
       { id: 'fb', name: '2 × No. 6', place: [P('w', 'jp60')] },
       { id: 'tank', name: 'Gövde altı tank (300 L)', place: [P('c', 'tank220')] },
@@ -668,7 +680,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   do217e2: {
     maxLoad: 4000,
     hardpoints: [
-      hp('a', 'Bomba bölmesi', 'bay', 2, 4, 250, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 1, 500, ['bomb'], { heavyCap: 1000 }),
+      hp('a', 'Bomba bölmesi', 'bay', 2, 4, 1000, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 1, 500, ['bomb'], { heavyCap: 1000 }),
       W(500, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.2 }),
     ],
     presets: [
@@ -683,8 +695,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   he177a5: {
     maxLoad: 6000,
     hardpoints: [
-      hp('a', 'Bomba bölmesi', 'bay', 4, 3, 250, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 3, 500, ['bomb'], { heavyCap: 1000 }),
-      hp('k', 'Bomba bölmesi (küçük)', 'bay', 4, 12, 50, ['bomb']),
+      hp('a', 'Bomba bölmesi', 'bay', 4, 3, 750, ['bomb']), hp('c', 'Bomba bölmesi (ağır)', 'bay', 2, 3, 1500, ['bomb'], { heavyCap: 2000 }),
+      hp('k', 'Bomba bölmesi (küçük)', 'bay', 4, 12, 600, ['bomb']),
       W(1000, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.15 }),
     ],
     presets: [
@@ -724,8 +736,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   me410a1: {
     maxLoad: 1200,
     hardpoints: [
-      hp('b', 'Bomba bölmesi', 'bay', 2, 1, 500, ['bomb']), hp('k', 'Bomba bölmesi (küçük)', 'bay', 2, 4, 50, ['bomb']),
-      W(50, ['bomb'], 2, { at: 0.5 }),
+      hp('b', 'Bomba bölmesi', 'bay', 2, 1, 500, ['bomb']), hp('k', 'Bomba bölmesi (küçük)', 'bay', 2, 4, 200, ['bomb']),
+      W(100, ['bomb'], 2, { at: 0.5 }),
     ],
     presets: [
       { id: 'b500x2', name: '2 × SC 500', place: [P('b', 'sc500')] },
@@ -735,7 +747,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // Hs 123 A-1: gövde altında ETC (bir SC 250), alt kanatların altında ikişer SC 50; en çok 450 kg
   hs123a1: {
-    maxLoad: 450, hardpoints: [C(250, ['bomb']), W(50, ['bomb'], 2, { at: 0.45 })],
+    maxLoad: 450, hardpoints: [C(250, ['bomb']), W(100, ['bomb'], 2, { at: 0.45 })],
     presets: [
       { id: 'sc50x4', name: '4 × SC 50', place: [P('w', 'sc50', 2)] },
       { id: 'sc250', name: '1 × SC 250', place: [P('c', 'sc250')] },
@@ -789,7 +801,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   g4m2: {
-    maxLoad: 1000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 6, 250, ['bomb']), hp('c', 'Gövde altı', 'center', 1, 1, 800, ['bomb'])],
+    maxLoad: 1000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 2, 6, 500, ['bomb']), hp('c', 'Gövde altı', 'center', 1, 1, 800, ['bomb'])],
     presets: [
       { id: 'jp250x4', name: '4 × No. 25', place: [P('b', 'jp250', 2)] },
       { id: 'jp60x12', name: '12 × No. 6', place: [P('b', 'jp60', 6)] },
