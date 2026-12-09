@@ -9,7 +9,7 @@
 
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import {
-  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, PATH_PARENT, TECH, TECH_BY_ID,
+  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID,
   type Era, type ModCategory, type Research, type Slot, type TechNode,
 } from '../sim/tech';
 import { modAppliesTo } from '../sim/mods';
@@ -179,12 +179,30 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => j.requires.includes(t.id)))
     : [];
   const nodes = [...prev, ...inStage];
+  // Kartın yeri yıl sütunu. Erken erişimde (ülke yolları) ardıl öncülünün sağında durur, öncül başka şeritte olsa da
+  // (kullanıcı, 2026-12-09: "sıralı uçaklar alt alta değil soldan sağa"; B-25J → B-17G ikisi de 1943 ve aynı sütunda alt
+  // altaydı, Japon zincirleri de). Kart yıl sütunundan geri gitmez; zincir uzadıkça yılının sağına kayar.
+  const xOf = new Map<string, number>();
+  const withSpec = nodes.filter((t) => SPECS[t.specId!]);
+  for (let pass = 0; pass < 3; pass++) {
+    for (const t of withSpec) {
+      const old = stageOf(t) < stage;
+      let x = LANE_HEAD + ((old ? Y0 : SPECS[t.specId!].year) - Y0) * PX + 6;
+      if (EARLY && !old) {
+        for (const req of t.requires) {
+          const qx = xOf.get(req);
+          if (qx !== undefined && stageOf(TECH_BY_ID[req]) === stage) x = Math.max(x, qx + CW + 24);
+        }
+      }
+      xOf.set(t.id, x);
+    }
+  }
   const placed: Placed[] = [];
   const lanes: { line: string; y: number; h: number }[] = [];
   let y = 34;
   for (const line of LINE_ORDER) {
     const list = nodes.filter((n) => n.line === line).map((t) => ({ t, sp: SPECS[t.specId!] })).filter((e) => e.sp)
-      .sort((a, b) => a.sp.year - b.sp.year || (a.t.rank ?? 0) - (b.t.rank ?? 0));
+      .sort((a, b) => xOf.get(a.t.id)! - xOf.get(b.t.id)! || a.sp.year - b.sp.year || (a.t.rank ?? 0) - (b.t.rank ?? 0));
     // Erken erişim (ülke yolları): her ülkenin uçakları şeridin içinde kendi satırlarında durur, ülkeler ilk uçağının yılına göre
     // alt alta. Ortak panoda bütün şerit tek havuzdu: başka ülkenin yol çizgisi araya giren kartın arkasından geçiyor (I-16 → Yak-3
     // çizgisi Ki-43-I'in arkasından), ülkesinin bir önceki uçağına bağ görünmüyordu (2026-12-06).
@@ -193,15 +211,7 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     for (const group of groups) {
       const rowsEnd: number[] = [];
       for (const e of group) {
-        const yr = stageOf(e.t) < stage ? Y0 : e.sp.year;
-        let x = LANE_HEAD + (yr - Y0) * PX + 6;
-        // Elle verilen ülke yolunda halef öncülünün altına değil sağına (kullanıcı, 2026-12-09: Pe-2 → Il-4 → Pe-8 üçü de 1941);
-        // öteki zincirler yıl sütununda kalır
-        const parent = PATH_PARENT[e.t.id];
-        if (EARLY && parent && stageOf(e.t) === stage) {
-          const q = placed.find((p) => p.t.id === parent && stageOf(p.t) === stage);
-          if (q) x = Math.max(x, q.x + CW + 24);
-        }
+        const x = xOf.get(e.t.id)!;
         let row = rowsEnd.findIndex((end) => end <= x);
         if (row < 0) {
           row = rowsEnd.length;

@@ -420,8 +420,7 @@ for (const t of TECH) {
  */
 // Ülke yolunda elle verilen öncüller (kullanıcı, 2026-12-09): kuralın seçtiğinin yerine geçer. Sovyet bombardıman yolu
 // Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
-// LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı; burada olması panoda soldan sağa dizilmeleri için (2026-12-09: La-5FN MiG-3'ün
-// satırına düşünce LaGG-3'ten gelen çizgi MiG-3'ün kartının arkasından geçiyor, MiG-3'ten çıkıyor gibi görünüyordu).
+// LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8',
 };
@@ -431,10 +430,17 @@ function nationPaths(list: TechNode[]): void {
   const when = (t: TechNode) => SPECS[t.specId!].year + (t.rank ?? 0) / 100;
   const fighter = (t: TechNode) => t.line === 'hafif' || t.line === 'enerji' || t.line === 'agir';
   const latest = (arr: TechNode[]) => arr.reduce<TechNode | undefined>((a, b) => (!a || when(b) > when(a) ? b : a), undefined);
+  const jet = (t: TechNode) => SPECS[t.specId!].generation.startsWith('J');
+  for (const t of acs) {
+    // Ülke panosunda pervaneli pervaneliler sekmesinde (kullanıcı, 2026-12-09: F4U-4, F8F, B-29, AD-4, A-26B ve Sea Fury ilk
+    // jetlerin sekmesindeydi); ortak ağaçta elle verilen 2. aşama kalır
+    if (!jet(t)) t.stage = undefined;
+  }
   for (const t of acs) {
     if (t.starting) continue;
     const origin = SPECS[t.specId!].origin;
-    const older = acs.filter((o) => o !== t && SPECS[o.specId!].origin === origin && when(o) < when(t));
+    // Pervanelinin öncülü jet olmaz (Sea Fury Meteor'a bağlanıyordu)
+    const older = acs.filter((o) => o !== t && SPECS[o.specId!].origin === origin && when(o) < when(t) && (jet(t) || !jet(o)));
     const fixed = acs.find((o) => o.id === PATH_PARENT[t.id]);
     const prev = fixed ?? latest(older.filter((o) => o.line === t.line)) ?? latest(older.filter((o) => fighter(o) === fighter(t))) ?? (fighter(t) ? undefined : latest(older));
     const tech = t.requires.filter((id) => !id.startsWith('ac_'));

@@ -834,7 +834,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     ülke sekmeleri (`NATIONS` sırasıyla, uçak sayısıyla), ülkenin uçakları nesil satırlarında (şerit, sonra yıl sırası; telefonda tek akış,
     nesil kısaltması ayraç); hangar oyuncunun ülkesiyle açılır, başka ülkenin uçağında araştırma satırı "başka ülkenin ağacında".
     Ülke yolunda elle verilen öncüller `tech.ts` `PATH_PARENT` (Sovyet: Pe-2 → Il-4 → Pe-8; Su-9 ve MiG-9 La-7'nin ardından, MiG-15
-    MiG-9'un ardından). Erken erişimin yeni uçakları (`EARLY` bloğu, `fresh()`) panoda kartın sağ üst köşesinde sarı kuşakla görünür
+    MiG-9'un ardından). Ülke panosunda (2026-12-09, kullanıcı): pervaneli hep pervaneliler sekmesinde (ortak ağaçtaki `stage: 2`
+    ülke yollarında yok sayılır: F4U-4, F8F, B-29, AD-4, A-26B, Sea Fury), pervanelinin öncülü jet olmaz; ardıl, öncülü aynı sekmedeyse
+    onun sağında durur (`research.ts` `layoutTimeline` `xOf`; başka şeritteki öncül de sayılır), kart yıl sütunundan geri gitmez,
+    zincir uzadıkça yılının sağına kayar. Erken erişimin yeni uçakları (`EARLY` bloğu, `fresh()`) panoda kartın sağ üst köşesinde sarı kuşakla görünür
     (`TechNode.fresh`, `style.css` `.cp.fresh`). Deneme scratchpad `ulke/dene.cjs` (kartlar, harekât, pano, üretim),
     `ulke/ulke_kayit.ts` (kurulum ve kayıt), `ulke/ulke_agac.ts` (ülke ağaçlarını yazdırır).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
