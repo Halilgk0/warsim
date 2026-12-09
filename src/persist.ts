@@ -8,7 +8,8 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier } from './net/shared';
+import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier } from './net/shared';
+import { EARLY } from './edition';
 import { dropAccountStats } from './net/statsOutbox';
 
 export { NAME_MAX, cleanName, nameKey };
@@ -49,6 +50,8 @@ export interface Account {
   slots?: number;
   /** Katkı puanı: incelenen geri bildirimlerden (rütbe rozeti). */
   contrib?: number;
+  /** Test pilotu (Google Play kapalı testi; 2026-12-09): indirimin başladığı ve bittiği an (ms; başlamadıysa from null). */
+  tester?: { from: number | null; until: number };
 }
 
 export type SaveKind = 'manual' | 'auto';
@@ -126,6 +129,33 @@ export async function refreshSession(): Promise<void> {
       storeAuth(null);
     }
   }
+}
+
+/**
+ * Test pilotu (2026-12-09): hesapla oyuna girince, yalnız gerekiyorsa sunucuya bildirilir: Play uygulamasındaki işaretsiz hesap
+ * (kapalı test sürerken, shared.ts PLAY_TEST_UNTIL) ya da işaretli ama indirimi henüz başlamamış hesap (bu giriş başlatır). Erken
+ * erişim sitesi bildirmez (orada destekçi paketi yok, süre boşa başlamasın).
+ */
+export async function noteTester(play: boolean): Promise<boolean> {
+  const acc = currentAccount();
+  if (!acc || !authToken() || EARLY) return false;
+  if (acc.tester ? acc.tester.from : !(play && Date.now() < PLAY_TEST_UNTIL)) return false;
+  try {
+    const r = await api<{ account: Account }>('POST', '/tester', { play });
+    const changed = !!r.account.tester !== !!acc.tester || r.account.tester?.from !== acc.tester?.from;
+    session = r.account;
+    storeAuth(authToken(), r.account);
+    return changed;
+  } catch {
+    /* bağlantı yok: sonraki girişte */
+    return false;
+  }
+}
+
+/** Test pilotu indiriminin bittiği an (ms); indirim şu an yoksa 0. */
+export function testerUntil(acc: Account | null = currentAccount(), now = Date.now()): number {
+  const t = acc?.tester;
+  return t?.from && t.until > now ? t.until : 0;
 }
 
 interface AuthResult {

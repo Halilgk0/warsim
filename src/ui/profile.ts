@@ -12,7 +12,7 @@ import { codeInput, codeSentText, consentBoxes, emailInput } from './loginBox';
 import { L, LANG, LOCALE } from '../i18n';
 import { type PendingSummary, pendingSummary } from '../net/statsOutbox';
 import { legalUrl } from '../yasal/liste';
-import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg } from './badges';
+import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from './badges';
 import { SUPPORT_ON } from './support';
 import { MAPS } from '../sim/maps';
 
@@ -497,7 +497,7 @@ export class ProfileBox {
     this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
       <div class="pf-hero">
         <span class="pf-av" aria-hidden="true">${initial}</span>
-        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
+        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${a.tester ? testerSvg('1.3em') : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
       </div>
       ${scores}
       <div class="pf-cols${contrib ? '' : ' one'}">

@@ -181,6 +181,97 @@ export function founderSvg(size = '1.2em'): string {
   return `<svg class="sbadge fbadge" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${founderArt()}</svg>`;
 }
 
+/** Dışbükey çokgeni (saat yönünde) başka bir dışbükey çokgenin içine kırpar (Sutherland–Hodgman). */
+function clipTo(poly: [number, number][], hull: [number, number][]): [number, number][] {
+  let out = poly;
+  for (let i = 0; i < hull.length && out.length; i++) {
+    const [ax, ay] = hull[i];
+    const [bx, by] = hull[(i + 1) % hull.length];
+    const side = ([x, y]: [number, number]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    const next: [number, number][] = [];
+    for (let k = 0; k < out.length; k++) {
+      const p = out[k];
+      const q = out[(k + 1) % out.length];
+      const sp = side(p);
+      const sq = side(q);
+      if (sp >= 0) next.push(p);
+      if ((sp >= 0) !== (sq >= 0)) {
+        const t = sp / (sp - sq);
+        next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    out = next;
+  }
+  return out;
+}
+
+/**
+ * Test pilotu rozeti (2026-12-09): Google Play kapalı testine katılanlara. Altıgen uçuş testi yaması: gümüş kenar, lacivert zemin,
+ * altta test uçaklarının turuncu-beyaz damalı şeridi, ortada sağ üste tırmanan ok kanatlı jet ve izi (yüzler ışığa göre tonlu).
+ */
+function testerArt(): string {
+  const cx = 32;
+  const cy = 32;
+  const N: Tone = ['#4a6a96', '#34507a', '#253b5c', '#182840'];
+  const ORANGE = ['#ff9a4a', '#e2702a'];
+  const WHITE = ['#f6f3ea', '#d9d5ca'];
+  const hex = (r: number): [number, number][] => Array.from({ length: 6 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 3;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+  const outer = hex(30);
+  const inner = hex(24.5);
+  const out: string[] = [];
+  const P = (pts: [number, number][], fill: string) => poly(pts.map(([x, y]) => pt(x, y)).join(' '), fill);
+  for (let k = 0; k < 6; k++) {
+    const [o1, o2, i1, i2] = [outer[k], outer[(k + 1) % 6], inner[k], inner[(k + 1) % 6]];
+    const t = litTone((o1[0] + o2[0]) / 2 - cx, (o1[1] + o2[1]) / 2 - cy);
+    out.push(P([o1, o2, i2, i1], SILVER[t]));
+    // Zemin çukur: ışığa dönük yarısı koyu
+    out.push(P([[cx, cy], i1, i2], N[3 - Math.min(2, t)]));
+  }
+  // Damalı şerit (iki sıra), zeminin içine kırpılır
+  const s = 4.6;
+  for (let row = 0; row < 2; row++) {
+    for (let col = -1; col < 13; col++) {
+      const x = 6 + col * s;
+      const y = 40 + row * s;
+      const sq = clipTo([[x, y], [x + s, y], [x + s, y + s], [x, y + s]], inner);
+      if (sq.length >= 3) out.push(P(sq, (row + col) % 2 ? WHITE[row] : ORANGE[row]));
+    }
+  }
+  // İz: kuyruktan sol alta doğru incelen iki yüz
+  out.push(poly('23.5,35.5 26.5,38.5 12,49 10.5,47.5', 'rgba(246,243,234,0.55)'));
+  out.push(poly('26.5,38.5 28,40 13,50.5 12,49', 'rgba(246,243,234,0.3)'));
+  // Jet (yerel: burun -y, sol kanat -x); 45° döndürülüp burnu sağ üste bakar. Sol yarı ışıkta, sağ yarı gölgede
+  const c = Math.SQRT1_2;
+  const J = (pts: [number, number][], fill: string) => P(pts.map(([x, y]) => [33 + (x * c - y * c) * 1.12, 27 + (x * c + y * c) * 1.12] as [number, number]), fill);
+  const half = (sx: number, tones: [string, string, string]) => {
+    const m = (pts: [number, number][]) => pts.map(([x, y]) => [x * sx, y] as [number, number]);
+    return [
+      J(m([[0, -13], [1.7, -7.5], [1.9, 5.5], [1.2, 11], [0, 12]]), tones[0]),
+      J(m([[1.6, -3], [11.5, 4.2], [11.5, 6.6], [1.9, 4.2]]), tones[1]),
+      J(m([[1.4, 7.2], [5.8, 10.8], [5.8, 12.2], [1.1, 11]]), tones[2]),
+    ].join('');
+  };
+  out.push(half(-1, [SILVER[0], SILVER[0], SILVER[1]]));
+  out.push(half(1, [SILVER[1], SILVER[2], SILVER[2]]));
+  // Dikey kuyruk ve kanopi
+  out.push(J([[0, 4.5], [0.7, 12], [0, 13.5], [-0.7, 12]], SILVER[3]));
+  out.push(J([[0, -9.5], [1, -7], [0, -3.8], [-1, -7]], '#22303f'));
+  out.push(J([[0, -9.5], [-1, -7], [0, -6.2]], '#7f9fbf'));
+  return out.join('');
+}
+
+/** Test pilotu rozetinin adı. */
+export const testerName = (): string => L('Test pilotu', 'Test pilot');
+
+/** Test pilotu rozeti SVG'si (destekçi ve rütbe rozetlerinden ayrı). */
+export function testerSvg(size = '1.2em'): string {
+  const name = testerName();
+  return `<svg class="sbadge tbadge" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${name}"><title>${name}</title>${testerArt()}</svg>`;
+}
+
 /**
  * Rozet SVG'si (tier 1–3; 0 ise boş). size: CSS boyu (ör. "1.2em"); founder: yanına ayrı kurucu destekçi rozeti de gelir
  * (ikisi kardeş öğe: kapsayıcı flex ise aralarına kendi boşluğunu koyar).

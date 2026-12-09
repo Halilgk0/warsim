@@ -48,7 +48,7 @@ export function emailKey(e: string): string {
 }
 
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-12-02';
+export const LEGAL_VERSION = '2026-12-09';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla
@@ -104,6 +104,24 @@ export function levelCost(cents: number, level: number): number {
   if (price === undefined || supportTier(cents) >= level) return 0;
   return Math.max(price - cents, SUPPORT_MIN);
 }
+/**
+ * Test pilotu (2026-12-09, kullanıcı kararı): Google Play kapalı testine katılanlara "Test pilotu" rozeti ve destekçi paketinde
+ * TESTER_DAYS gün %20 indirim. Rozet ve süre oyuncunun hesapla oyuna bir sonraki girişinde başlar. İndirim kodu yok: sunucu ödeme
+ * tutarını indirimli açar (worker supportCheckout), seviye tam fiyatla sayılır (siparişin indirim payı credit_cents). Kapalı testte
+ * Play uygulamasını yalnız testçiler kurabildiği için uygulamadan giren hesap PLAY_TEST_UNTIL'e dek kendiliğinden işaretlenir
+ * (Play'de herkese açılmadan önce: kapalı test 2026-12-04'te başladı, 14 gün sürmeden üretime çıkılamaz); kalanlar yönetici
+ * aracıyla (tools/admin.mjs test-pilotu). Süre uzarsa bu tarih ileri alınır.
+ */
+export const PLAY_TEST_UNTIL = Date.UTC(2026, 11, 18, 21);
+export const TESTER_DAYS = 14;
+export const TESTER_OFF = 0.2;
+
+/** Testçi indiriminin bittiği an (ms; başlamadıysa 0). */
+export const testerEnds = (from: number | null | undefined): number => (from ? from + TESTER_DAYS * 86400000 : 0);
+
+/** İndirimli tutar (sent): seviyenin farkından %20 az, en az SUPPORT_MIN (o zaman indirim azalır ya da kalkar). */
+export const testerPrice = (cost: number): number => (cost ? Math.max(SUPPORT_MIN, Math.round(cost * (1 - TESTER_OFF))) : 0);
+
 /** Erken erişim (yapım aşamasındaki harita ve özellikler) bu seviyeden. */
 export const EARLY_ACCESS_TIER = 3;
 /** Yenilenen aboneliğin ödeme bildirimi gecikirse seviye dönem sonundan sonra bu kadar daha sürer (ms). */
@@ -254,6 +272,8 @@ export interface LeaderRow {
   badge?: number;
   /** Kurucu destekçi (2026-12-02'den önce tek seferlik ödeyen). */
   founder?: boolean;
+  /** Test pilotu (Google Play kapalı testine katıldı; 2026-12-09). */
+  tester?: boolean;
   /** Katkı puanı (yoksa yok): rütbe rozeti bundan. */
   contrib?: number;
 }

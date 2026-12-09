@@ -5,6 +5,9 @@
 //   node tools/admin.mjs sil "Oyuncu Adı"         silinecek hesabı gösterir, bir şey silmez
 //   node tools/admin.mjs sil "Oyuncu Adı" evet    hesabı, kayıtları, skorları ve oturumları siler; GERİ ALINAMAZ
 //   node tools/admin.mjs geri-bildirim            incelenmeyi ya da "yapıldı"yı bekleyen geri bildirimler, karar bağlantılarıyla
+//   node tools/admin.mjs test-pilotlari           test pilotu rozetli hesaplar (e-postayla: Play Console'daki testçi listesiyle karşılaştır)
+//   node tools/admin.mjs test-pilotu "Oyuncu Adı"        elle rozet ver (Play uygulamasından girmeyen testçi); indirim sonraki girişinde başlar
+//   node tools/admin.mjs test-pilotu-kaldir "Oyuncu Adı" rozeti ve indirimi kaldır (testçi olmadığı anlaşılan hesap)
 //
 // Ortam değişkenleri: WARSIM_ADMIN_KEY (Cloudflare'de worker'ın ADMIN_KEY sırrı; verilmezse ~/.warsimbox-admin-key
 // dosyasından okunur) ve WARSIM_API (varsayılan https://warsimbox.com/api; yerelde http://localhost:8787/api).
@@ -45,6 +48,34 @@ if (cmd === 'geri-bildirim' && KEY) {
     console.log(`  ${f.text.replace(/\s+/g, ' ')}`);
     for (const l of f.links) console.log(`  ${ACT[l.act]}: ${l.url}`);
   }
+  process.exit(0);
+}
+// Test pilotları (2026-12-09): Play uygulamasından giren hesaplar kapalı test sürerken kendiliğinden işaretlenir (shared.ts
+// PLAY_TEST_UNTIL); liste, elle verme ve kaldırma
+if (['test-pilotlari', 'test-pilotu', 'test-pilotu-kaldir'].includes(cmd) && KEY) {
+  const list = cmd === 'test-pilotlari';
+  if (!list && !name) {
+    console.log(`Kullanım: node tools/admin.mjs ${cmd} "Oyuncu Adı"`);
+    process.exit(1);
+  }
+  const method = list ? 'GET' : cmd === 'test-pilotu' ? 'POST' : 'DELETE';
+  const r = await fetch(`${API}/admin/tester${list ? '' : `?name=${encodeURIComponent(name)}`}`, { method, headers: { 'x-admin-key': KEY } });
+  const j = await r.json().catch(() => ({ error: `yanıt okunamadı (${r.status})` }));
+  if (!r.ok) {
+    console.log(j.error === 'no_account' ? 'Bu adla hesap yok.' : j.error === 'forbidden' ? 'Yönetici anahtarı yanlış.' : `Hata: ${j.error}`);
+    process.exit(1);
+  }
+  const day = (t) => (t ? t.slice(0, 16).replace('T', ' ') : '-');
+  if (list) {
+    console.log(`Play uygulamasından girenler ${day(j.autoUntil)} (UTC) tarihine dek kendiliğinden işaretlenir.\n`);
+    if (!j.testers.length) console.log('Henüz test pilotu yok.');
+    for (const t of j.testers) {
+      const how = t.how === 'play' ? 'Play uygulaması' : 'elle';
+      const deal = t.from ? `indirim ${day(t.from)} → ${day(t.until)}` : 'indirim henüz başlamadı (sonraki girişte)';
+      console.log(`${t.name} · ${t.email ?? 'e-postasız'} · ${how} · ${day(t.at)} · ${deal}`);
+    }
+  } else if (cmd === 'test-pilotu') console.log(j.already ? `${j.name} zaten test pilotu.` : `${j.name} test pilotu oldu: rozet ve 14 günlük indirim oyuna sonraki girişinde başlar.`);
+  else console.log(j.was ? `${j.name}: rozet ve indirim kaldırıldı.` : `${j.name} zaten test pilotu değildi.`);
   process.exit(0);
 }
 if (!KEY || !name || !['bilgi', 'sifirla', 'sil'].includes(cmd)) {
