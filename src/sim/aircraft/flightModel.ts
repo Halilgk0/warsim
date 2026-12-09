@@ -147,7 +147,9 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'meteor3') return 1.62;
   if (spec.id === 'vampire') return 1.2;
   if (spec.id === 'he162') return 1.13;
-  if (spec.id === 'ar234' || spec.id === 'ar234c3') return 1.45;
+  // Ar 234 B: yerde yükseklik 4,29 m, dikey kuyruğun tepesi model ekseninin 2,7 m üstünde
+  if (spec.id === 'ar234') return 1.6;
+  if (spec.id === 'ar234c3') return 1.45;
   if (spec.id === 'b57b') return 1.6;
   // Tu-14: çizimde gövde ekseni yerden 2,16 m (tekerlek 1150 mm)
   if (spec.id === 'tu14') return 2.16;
