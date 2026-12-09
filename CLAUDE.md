@@ -198,7 +198,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       9.200 m (`CEILINGS` 1,89; belgedeki 9.100 m'ye 20,5 dk tavanla çelişiyor, tavan esas); sürekli dönüş 24,8 sn (Bf 110 C 25,2,
       Bf 109 E 20,4, Hurricane I 18,0); 4'e 4 dalaşta Hurricane I'e 33–17, Bf 110 C'ye 31–55, Bf 109 E'ye 11–79 (Bf 110 C'nin karnesi
       21–45 ve 19–70: eşit hızda enerji taktiği, topu başına 60 mermi); dörtlü inişte hasarsız ve motoru duran 16/16, yaralı 8/8; yük
-      2 × 250 ya da 2 × 500 lb (1942 yazından); yakıt ~450 kg (138 galon), Vne ve yuvarlanma hızı varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      2 × 250 ya da 2 × 500 lb (1942 yazından); yakıt ~450 kg (138 galon), Vne ve yuvarlanma hızı varsayım), Bristol Beaufighter
+      Mk VIC (`beaufighter6c`, model `beaufighter`; Emoscopes'un üç görünüş çiziminden (Commons, CC BY-SA 3.0; yan görünüş Mk IF,
+      üst TF.X, düz burun VIF; yükseklikler yan görünüşten, görünüşler arası ~0,15 m kayma kanopi tepesiyle hizalandı) ve
+      fotoğraflardan; kısa küt burun, çerçeveli pilot kubbesi, sırtta gözcü kabarcığı ve Vickers K (`turrets`), burun altında dört
+      Hispano, kanatta altı .303 (sağda dört, solda iki); Hercules naselleri: egzoz toplama halkası, iki sıra yedişer silindir,
+      redüktör, tepede uzun (tropikal) karbüratör ağzı, soğutma kapakları, dış yanda alev söndürücülü egzoz borusu, hücum kenarında
+      yağ soğutucu ağzı; iç kanat düz, dışı 6,5° dihedral; yatay kuyruk 12° dihedral; ana takım tek bacak çatallı (`propGear` `dx: 0`),
+      kuyruk tekeri toplanır; ayrıntılı 56 bin, düşük 7,4 bin üçgen (HIRES 1,25); boya Çöl Hava Kuvvetleri düzeni: Dark Earth ve
+      Middle Stone üst, Azure Blue alt; yeni silah `vgo` (7,7 mm Vickers K); İngiliz ağır şeridinde Whirlwind'in ardından 3. basamak
+      (`m_radial2`), ülke yolu Blenheim → Beaufighter → Mosquito (`PATH_PARENT`); 2 × Hercules VI (kritik irtifa 4.750 m, `sl` 1,12
+      varsayım): deniz seviyesinde 480 km/sa, 4.750 m'de ~530 (belge 536), 5.000 m'ye 8,4 dk (belge 4.570 m'ye 7,8 dk), tavan
+      8.080 m (`CEILINGS` 1,92); sürekli dönüş 26,3 sn; 4'e 4 dalaşta Bf 110 C'ye 28–73 (Bf 110 hafif ve burun silahları toplu),
+      Ki-45'e 25–27, Whirlwind'e 59–30; dörtlü inişte hasarsız 16/16, tek motorla 7/8 (bir pas geçme kazası); yük 2 × 250 lb ya
+      da 8 × RP-3; boş ağırlık, yakıt (~1.800 kg), topu başına 240 mermi ve yuvarlanma varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

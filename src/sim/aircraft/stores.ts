@@ -409,6 +409,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb500', name: '2 × 500 lb', place: [P('w', 'lb500')] },
     ],
   },
+  // Beaufighter Mk VIC: naselin dışında, kanat altında birer bomba askısı (2 × 250 lb); 1943'ten dış kanatta dörder RP-3 rayı.
+  // Roket ve bomba birlikte taşınmadı
+  beaufighter6c: {
+    maxLoad: 300, hardpoints: [W(120, ['bomb'], 1, { at: 0.47 }), R(4, { at: 0.64 })],
+    presets: [
+      { id: 'fb', name: '2 × 250 lb', place: [P('w', 'lb250')] },
+      { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+    ],
+  },
   fw190a5: {
     maxLoad: 750, hardpoints: [C(500, ['bomb', 'tank'], 4), W(120, ['bomb'], 2, { at: 0.4 })],
     presets: [

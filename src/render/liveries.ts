@@ -25,6 +25,9 @@ const DARK_SEA_GREY = 0x525c60;
 // Donanmanın ılıman deniz düzeni (Temperate Sea Scheme): Extra Dark Sea Grey ile Dark Slate Grey, altı Sky
 const DARK_SLATE_GREY = 0x4a5446;
 const PRU_BLUE = 0x5a7389;
+// Çöl düzeni (Orta Doğu ve Akdeniz): Dark Earth ile Middle Stone, altı Azure Blue
+const MIDDLE_STONE = 0xa98c5c;
+const AZURE_BLUE = 0x6f93b8;
 // Luftwaffe (RLM)
 const RLM70 = 0x3b4737;
 const RLM71 = 0x505c42;
@@ -135,6 +138,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Whirlwind: 1941 ağustosundan gündüz avcı boyası (Ocean Grey / Dark Green, altı Medium Sea Grey). Sky göbekler naselin
   // önünde, gövdenin burnundan (z 2,15) ileride: burun rengi yalnız göbekleri tutar (modelin önü göbek ucu, z 2,45)
   whirlwind: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { nose: { color: SKY, len: 0.29 } }),
+  // Beaufighter Mk VIC: Akdeniz filolarının çöl boyası (Dark Earth / Middle Stone, altı Azure Blue)
+  beaufighter: two(DARK_EARTH, MIDDLE_STONE, AZURE_BLUE),
   blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),

@@ -328,6 +328,9 @@ export const TECH: TechNode[] = [
     // Whirlwind Mk I (1940): İngiliz ağır şeridinin ilk çift motorlu avcısı (Bf 110 C ile aynı basamak), burnunda dört 20 mm top;
     // ülke yolunda Hurricane I'in ardından (PATH_PARENT; kural Spitfire I'i seçiyordu)
     ac('whirlwind1', 'agir', 2, 150, ['w_20mm']),
+    // Beaufighter Mk VIC (1942): İngiliz ağır şeridinde 3. basamak (Do 217 E ile aynı); ülke yolunda Blenheim'ın ardından
+    // (Bristol soyu: Beaufort'un kanadı ve kuyruğu, PATH_PARENT). Hercules çift sıralı yıldız motorlar
+    ac('beaufighter6c', 'agir', 3, 190, ['m_radial2']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
@@ -446,7 +449,8 @@ for (const t of TECH) {
 // LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
-  ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_lancaster', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
+  ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
+  ac_beaufighter6c: 'ac_blenheim',
 };
 
 function nationPaths(list: TechNode[]): void {

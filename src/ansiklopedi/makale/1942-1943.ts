@@ -1407,4 +1407,70 @@ export const A1942_1943: Article[] = [
       ),
     ],
   },
+  {
+    id: 'beaufighter6c',
+    summary: t(
+      'Bristol’ün Beaufort bombardıman uçağından türettiği iki kişilik ağır avcı: dört 20 mm top ve altı makineli tüfekle gece avcısı, kıyı saldırı uçağı.',
+      'Bristol’s two-seat heavy fighter derived from the Beaufort bomber: with four 20 mm cannon and six machine guns, a night fighter and coastal strike aircraft.',
+    ),
+    lead: t(
+      'Bristol Beaufighter, Bristol’ün kendi girişimiyle Beaufort torpido bombardıman uçağının kanadı, kuyruğu ve iniş takımı üzerine kurduğu ağır avcıdır. İki Hercules yıldız motoru, kısa burnu ve dört 20 mm topuyla döneminin en ağır silahlı uçaklarından biriydi. Önce radarlı gece avcısı oldu; Mk VIC sürümüyle Kıyı Komutanlığı’nın gemi avcısına dönüştü. Avustralya’da yapılanlarla birlikte 5.928 Beaufighter üretildi.',
+      'The Bristol Beaufighter was a heavy fighter that Bristol built as a private venture on the wing, tail and landing gear of the Beaufort torpedo bomber. With two Hercules radial engines, a short nose and four 20 mm cannon, it was one of the most heavily armed aircraft of its day. It first became a radar-equipped night fighter; in its Mk VIC version it turned into Coastal Command’s ship hunter. Including those built in Australia, 5,928 Beaufighters were produced.',
+    ),
+    facts: [
+      { k: K.first, v: t('17 Temmuz 1939 (prototip R2052)', '17 July 1939 (prototype R2052)') },
+      { k: K.service, v: t('Temmuz 1940 (Mk IF); Mk VI 1942', 'July 1940 (Mk IF); Mk VI in 1942') },
+      { k: K.designer, v: t('Leslie Frise (Bristol)', 'Leslie Frise (Bristol)') },
+      { k: K.maker, v: t('Bristol Aeroplane Company; ayrıca Fairey, Rootes ve Avustralya’da Department of Aircraft Production', 'Bristol Aeroplane Company; also Fairey, Rootes and, in Australia, the Department of Aircraft Production') },
+      { k: K.built, v: t('Bütün sürümlerden 5.928', '5,928 of all versions') },
+      { k: K.engine, v: t('2 × Bristol Hercules VI ya da XVI, 14 silindirli zarf supaplı yıldız, her biri yaklaşık 1.650 bg', '2 × Bristol Hercules VI or XVI, 14-cylinder sleeve-valve radial, about 1,650 hp each') },
+      { k: K.speed, v: t('Yaklaşık 536 km/sa, 4.750 m’de', 'About 536 km/h at 4,750 m') },
+      { k: K.guns, v: t('Burnun altında 4 × 20 mm Hispano; kanatlarda 6 × 7,7 mm Browning; gözcüde 7,7 mm Vickers K; 2 × 250 lb bomba ya da 8 × RP-3 roketi', '4 × 20 mm Hispano under the nose; 6 × 7.7 mm Browning in the wings; a 7.7 mm Vickers K for the observer; 2 × 250 lb bombs or 8 × RP-3 rockets') },
+      { k: K.crew, v: t('2', '2') },
+      { k: K.size, v: t('17,63 m / 12,60 m', '17.63 m / 12.60 m') },
+    ],
+    sections: [
+      {
+        h: t('Beaufort’tan bir avcı', 'A fighter from the Beaufort'),
+        p: [
+          t(
+            '1938’de RAF’ın ağır silahlı, uzun menzilli bir avcıya ihtiyacı vardı ve Whirlwind’in üretimi gecikiyordu. Bristol, Leslie Frise’ın ekibiyle Beaufort’un kanadını, kuyruğunu ve takımını alıp üstüne daha ince bir gövde ve iki Hercules motoru koydu. Parçaların çoğu hazır olduğu için uçak hızla gelişti; Hava Bakanlığı daha prototip uçmadan, çizimden 300 uçak sipariş etti. R2052 17 Temmuz 1939’da uçtu.',
+            'In 1938 the RAF needed a heavily armed, long-range fighter, and the Whirlwind’s production was running late. Bristol, with Leslie Frise’s team, took the Beaufort’s wing, tail and landing gear and put a slimmer fuselage and two Hercules engines on them. Since most parts already existed, development was quick; the Air Ministry ordered 300 aircraft off the drawings before the prototype had flown. R2052 flew on 17 July 1939.',
+          ),
+          t(
+            'Pilot kısa burnun hemen arkasında, çerçeveli bir kubbenin altında oturuyordu; gözcü gövdenin ortasında, sırttaki pleksiglas kabarcığın altındaydı. Dört 20 mm Hispano burnun altındaydı. İlk uçaklarda topları 60 mermilik tamburlarla gözcü besliyordu; sonra bantlı besleme geldi.',
+            'The pilot sat just behind the short nose under a framed canopy; the observer sat amidships under a Perspex blister on the spine. The four 20 mm Hispanos were under the nose. On the first aircraft the observer fed the guns with 60-round drums; belt feed came later.',
+          ),
+        ],
+      },
+      {
+        h: t('Radarlı gece avcısı', 'The radar night fighter'),
+        p: [
+          t(
+            'Beaufighter IF, AI Mk IV radarını taşıyacak kadar büyük ve sığınaklı ilk RAF avcısıydı. 604. Filo’dan John Cunningham 19/20 Kasım 1940 gecesi radarlı Beaufighter’la bir Ju 88 düşürdü; bu, radarla bulunarak düşürülen ilk uçaklardan biriydi. 1941 baharında Beaufighter’lar Alman gece akınlarına karşı RAF’ın başlıca gece avcısıydı.',
+            'The Beaufighter IF was the first RAF fighter big and roomy enough to carry the AI Mk IV radar. On the night of 19/20 November 1940, John Cunningham of No. 604 Squadron shot down a Ju 88 with a radar-equipped Beaufighter, one of the first aircraft to be found and destroyed by radar. By the spring of 1941 the Beaufighter was the RAF’s main night fighter against the German night raids.',
+          ),
+        ],
+      },
+      {
+        h: t('Mk VI ve gemi avcıları', 'The Mk VI and the ship hunters'),
+        p: [
+          t(
+            'Mk VI 1942’de daha güçlü Hercules VI ya da XVI motorlarıyla geldi. Uçağın boyuna kararsızlığını gidermek için yatay kuyruğa 12° dihedral verildi. Gece avcısı Mk VIF, Kıyı Komutanlığı sürümü Mk VIC’ydi: VIC’ler topları, bombaları, torpidoları ve 1943’ten sekiz RP-3 roketiyle Norveç ve Hollanda kıyılarında konvoylara saldıran “strike wing”lerin uçağı oldu.',
+            'The Mk VI arrived in 1942 with the more powerful Hercules VI or XVI. To cure the aircraft’s longitudinal instability, the tailplane was given 12° of dihedral. The night fighter was the Mk VIF and the Coastal Command version the Mk VIC: with its cannon, bombs, torpedoes and, from 1943, eight RP-3 rockets, the VIC became the aircraft of the strike wings that attacked convoys off Norway and the Netherlands.',
+          ),
+          t(
+            'Akdeniz’de Beaufighter’lar gemilere, havaalanlarına ve Ju 52 ulaştırma kollarına saldırdı. Birmanya’da alçaktan sessizce gelip giden uçağa, Hercules’lerin zarf supaplarının sessizliği yüzünden Japonların “fısıldayan ölüm” dediği anlatılır.',
+            'In the Mediterranean, Beaufighters attacked shipping, airfields and Ju 52 transport formations. In Burma, the aircraft came and went quietly at low level, and the Japanese are said to have called it “Whispering Death” because of the quiet sleeve-valve Hercules engines.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda dört 20 mm top ve altı makineli tüfekle çok ağır vuran, sağlam bir ağır avcıdır; arkadaki gözcünün Vickers K’si arkadan yaklaşana ateş eder. Ağır ve kanat yükü yüksek olduğu için tek motorlu avcılarla dönüşe girmez, hızını kullanıp dalarak vurur; daha hafif Bf 110’a karşı da dönüşte zorlanır. Tırmanışı ve tavanı yükseklerde zayıflar. İki 250 lb bomba ya da sekiz RP-3 roketiyle yer hedeflerine gönderilebilir.',
+        'In the game it is a sturdy heavy fighter with a very heavy punch from four 20 mm cannon and six machine guns; the observer’s Vickers K fires at anything closing from behind. Heavy and highly wing-loaded, it does not turn with single-engined fighters but uses its speed to dive and strike; it also struggles in a turning fight with the lighter Bf 110. Its climb and ceiling fall away at altitude. It can be sent against ground targets with two 250 lb bombs or eight RP-3 rockets.',
+      ),
+    ],
+  },
 ];
