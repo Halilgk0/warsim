@@ -89,7 +89,7 @@ export function approachSpeed(ac: Aircraft): number {
 
 /** Model merkezinin tekerleklere yüksekliği. */
 /** Kuyruk üstü yer açısı (derece): çizimde ana teker ile kuyruk tekerinin altından geçen doğru. Yoksa 11. */
-const TAIL_ANGLE: Record<string, number> = { f4f4: 10.8, lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki67: 4.6, do217e2: 6, he177a5: 6.5, me410a1: 12.3, ki45: 9.5, ki102: 8.5, j2m3: 12, b5n2: 12.3, b6n2: 9.5, hs129b2: 10.1, hs123a1: 13.9, he112b1: 11.9, fw190d9: 12.2, yak1: 12.5, mig3: 14.4, lagg3: 13.7, la5fn: 12.6, il4: 12.4, pe8: 8.3, tu2: 12, yak9p: 11.9, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, a6m5: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, n1k2: 11.2, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, tempest5: 11.7, attacker: 8.6, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
+const TAIL_ANGLE: Record<string, number> = { f4f4: 10.8, lancaster: 9.7, b17g: 5.3, g4m2: 5.6, ki21: 8.7, ki67: 4.6, do217e2: 6, he177a5: 6.5, me410a1: 12.3, ki45: 9.5, whirlwind1: 11.5, ki102: 8.5, j2m3: 12, b5n2: 12.3, b6n2: 9.5, hs129b2: 10.1, hs123a1: 13.9, he112b1: 11.9, fw190d9: 12.2, yak1: 12.5, mig3: 14.4, lagg3: 13.7, la5fn: 12.6, il4: 12.4, pe8: 8.3, tu2: 12, yak9p: 11.9, ki51: 12.2, ju88a4: 12, he111: 9.4, blenheim: 13.4, pe2: 11.4, mosquito: 12.9, bf110c: 11.7, ad4: 13.8, sb2c: 13.3, sbd3: 11.4, d3a1: 11.7, d4y3: 10.9, ju87d: 12.6, ju87b: 12.6, il10: 9.8, il2m3: 10.6, il2: 10.6, seafury: 14.6, a6m2: 11.5, a6m5: 11.5, ki43: 10.6, ki61: 14, ki84: 10.5, n1k2: 11.2, ki44: 12.1, i16: 17.3, f8f: 13.3, f4u4: 12.7, f6f5: 11.6, p40e: 12.5, la7: 13.8, yak3: 10, p47d: 12.5, typhoon: 12.8, tempest5: 11.7, attacker: 8.6, fw190a5: 14.5, p51d: 12, bf109g: 14.5, bf109f: 14.5, bf109e: 14.5, };
 
 /** Kuyruk tekerlekli uçağın yerde durduğu burun açısı (derece). */
 export function groundAngle(spec: AircraftSpec): number {
@@ -201,6 +201,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'a26b') return 2.16;
   if (spec.id === 'b29') return 2.95;
   if (spec.id === 'hurricane1' || spec.id === 'seahurricane1c' || spec.id === 'hurricane4') return 2.06;
+  // Whirlwind çizimden: ana teker düz duruşta model ekseninin 2,18 m, 11,5° kuyruk üstü duruşta 1,89 m altında (ikisinin ortası)
+  if (spec.id === 'whirlwind1') return 2.03;
   // Spitfire: ana teker pervane ekseninin 1,89 m altında, 11° duruşta 1,65
   if (spec.id === 'spitfire1' || spec.id === 'spitfire5' || spec.id === 'spitfire9' || spec.id === 'spitfire14') return 1.77;
   // Çizimden: F-86 ve F-84 de kısa takımlı (karın yerden ~0,85 m)

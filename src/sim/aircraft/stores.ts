@@ -401,6 +401,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank220')] },
     ],
   },
+  // Whirlwind Mk I "Whirlibomber" (1942 yazı): nasellerin dışında, kanat altında birer bomba askısı (2 × 250 ya da 500 lb)
+  whirlwind1: {
+    maxLoad: 460, hardpoints: [W(230, ['bomb'], 1, { at: 0.42 })],
+    presets: [
+      { id: 'fb', name: '2 × 250 lb', place: [P('w', 'lb250')] },
+      { id: 'fb500', name: '2 × 500 lb', place: [P('w', 'lb500')] },
+    ],
+  },
   fw190a5: {
     maxLoad: 750, hardpoints: [C(500, ['bomb', 'tank'], 4), W(120, ['bomb'], 2, { at: 0.4 })],
     presets: [

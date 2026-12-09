@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, meteor8: 1.6, attacker: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, whirlwind: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, meteor8: 1.6, attacker: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1345,7 +1345,7 @@ const SKIN_KINDS = new Set([
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'meteor8', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
-  'seahurricane', 'hurricane4', 'spitfire14', 'attacker',
+  'seahurricane', 'hurricane4', 'spitfire14', 'attacker', 'whirlwind',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -2096,6 +2096,8 @@ interface ModelDef {
   markY?: number;
   /** Gövde armasının yarıçapı (m; yoksa gövde yüksekliğinden). */
   markR?: number;
+  /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
+  finMarkY?: number;
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
   noFuselageMark?: boolean;
   bombs?: Geo[];
@@ -8793,6 +8795,71 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
+    case 'whirlwind': {
+      // Westland Whirlwind Mk I, Greg Goebel'in üstten silüetinden (Commons, kamu malı; açıklık 13,72 m, boy 9,83 m) ve
+      // fotoğraflardan (L6845, L6844, P6997, P7048). İnce uzun gövde, burnunda kümelenmiş dört 20 mm Hispano (namlular burundan
+      // taşar), tek parça damla kanopi, önünde anten direği. Peregrine motorları kanadın önüne uzanan ince nasellerde, üç palalı
+      // pervane; egzoz naselin dış yanında uzun boru. Radyatörler orta kanadın hücum kenarında. Yatay kuyruk dikey kuyruğun
+      // ortasında, birleşim yerinde mermi biçimli kaporta; dümen gövdenin altına iner. Takım geriye nasellere, kuyruk tekeri toplanır.
+      const H = new JetHull([[2.15,0.07,0.1,-0.16,-0.03],[2.08,0.18,0.2,-0.3,-0.05],[1.98,0.25,0.27,-0.39,-0.06],[1.81,0.33,0.35,-0.5,-0.08],[1.57,0.39,0.42,-0.6,-0.1],[1.11,0.415,0.48,-0.68,-0.12],[0.64,0.42,0.52,-0.72,-0.12],[0.18,0.41,0.55,-0.75,-0.12],[-0.75,0.395,0.56,-0.74,-0.1],[-1.68,0.4,0.55,-0.7,-0.08],[-2.61,0.385,0.53,-0.63,-0.05],[-3.54,0.35,0.51,-0.56,-0.02],[-4.47,0.3,0.48,-0.48,0],[-5.4,0.23,0.45,-0.4,0.03],[-6.33,0.13,0.42,-0.3,0.06],[-7.0,0.08,0.38,-0.18,0.08],[-7.45,0.035,0.3,-0.04,0.12]] as JetSec[], 2.2, true, 2.1);
+      // Kanat: orta bölüm düz (naselin dışına dek), dışı 3,5° dihedralli; hücum kenarı dışta geriye kayar, firar kenarı düz
+      const WR = [[0.2,-0.4,0.8,2.03,0.345],[2.4,-0.4,0.8,2.02,0.287],[2.92,-0.371,0.8,2.0,0.27],[3.5,-0.336,0.75,1.88,0.24],[4.09,-0.3,0.7,1.72,0.21],[4.67,-0.264,0.65,1.56,0.172],[5.26,-0.228,0.61,1.36,0.139],[5.84,-0.193,0.56,1.17,0.11],[6.42,-0.157,0.53,1.0,0.08],[6.66,-0.142,0.51,0.9,0.064],[6.8,-0.134,0.45,0.66,0.045],[6.88,-0.129,0.33,0.3,0.02]] as WingRow[];
+      const TR = [[0.1,1.28,-6.0,1.24,0.13],[0.39,1.28,-6.0,1.22,0.125],[1.17,1.28,-6.08,1.05,0.105],[1.75,1.28,-6.16,0.9,0.09],[2.14,1.28,-6.22,0.77,0.08],[2.34,1.28,-6.28,0.58,0.07],[2.45,1.28,-6.37,0.25,0.05]] as WingRow[];
+      // Nasel: kaporta ağzından kanadın firar kenarının ardına; altı toplanan tekeri alır
+      const NR = [[2.05,0.43,-0.1,-0.96,-0.53],[1.75,0.48,-0.04,-1.08,-0.55],[1.25,0.5,0.0,-1.2,-0.58],[0.6,0.5,-0.02,-1.3,-0.62],[0.0,0.47,-0.07,-1.3,-0.65],[-0.6,0.42,-0.15,-1.2,-0.66],[-1.1,0.32,-0.26,-1.0,-0.63],[-1.45,0.18,-0.38,-0.8,-0.6],[-1.65,0.03,-0.52,-0.64,-0.58]] as JetSec[];
+      const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      const pod = new JetHull(NR, 2.2);
+      const podAt = (x: number): Geo[] => [1, -1].flatMap((s) => [
+        pod.geo(12, [false, true]).translate(s * x, 0, 0),
+        tag(pod.disc(2.05, 1, 12).translate(s * x, 0, 0), 'dark'),
+        // Göbek boyalı gövde parçası (koyu değil): dokuda ve kodla boyamada Sky (`liveries.ts` nose)
+        body([[2.45,0],[2.36,0.2],[2.22,0.34],[2.05,0.42]], 10, { x: s * x, y: -0.53, smooth: true }),
+        // Egzoz: naselin dış yanında, kaportadan kanadın firar kenarına uzanan boru; ucu açık
+        body([[1.85,0],[1.82,0.07],[1.74,0.1],[-1.1,0.1]], 8, { x: s * (x + 0.44), y: -0.84, smooth: true }),
+        tag(new THREE.CircleGeometry(0.085, sg(8)).rotateY(Math.PI).translate(s * (x + 0.44), -0.84, -1.105), 'dark'),
+      ]);
+      // Burun topları: üstte iki, altta iki (daha aralıklı); namlular burundan taşar
+      const guns = ([[0.085, 0.22, 2.75], [-0.085, 0.22, 2.75], [0.155, 0.04, 2.65], [-0.155, 0.04, 2.65]] as V3[]).flatMap(([x, y, tip]) => [
+        tag(rod(v(x, y, 1.9), v(x, y, tip), 0.02, 6), 'dark'),
+        tag(rod(v(x, y, 1.95), v(x, y, 2.2), 0.036, 6), 'dark'),
+        tag(rod(v(x, y, tip - 0.07), v(x, y, tip), 0.028, 6), 'dark'),
+      ]);
+      return {
+        solids: [
+          H.geo(14, [true, true]),
+          tag(H.patch(1, 0.44, -1.63, Math.PI / 2 - 0.6, Math.PI / 2 + 0.6, 0.006), 'dark'),
+          ...jetCanopy({ screen: [[0.48,0.24,0.53,0.3,0.5],[0.02,0.34,0.96,0.3,0.78]], glass: [[0.02,0.34,0.96,0.3,0.78],[-0.33,0.37,1.02,0.3,0.8],[-0.78,0.37,1.02,0.3,0.8],[-1.18,0.31,0.93,0.32,0.74],[-1.48,0.2,0.8,0.36,0.66],[-1.68,0.06,0.66,0.4,0.6]], aft: [[-1.66,0.06,0.65,0.4,0.6],[-1.78,0.02,0.6,0.42,0.58]], frames: [0.02], posts: [[0.24,0.53,0.48],[0.34,0.95,0.03]], pilot: { z: -0.63, len: 1.3, h: 0.36, y: 0.62, w: 0.3 } }),
+          ...guns,
+          ...podAt(1.9),
+          ...planWing(WR, { xh: 0.75, span: [4.4,6.55] }),
+          ...rowFlap(WR, 0.45, 1.38, 0.75, 'flapD'),
+          ...rowFlap(WR, 2.42, 4.35, 0.75),
+          // Radyatör ağızları: orta kanadın hücum kenarında, gövde ile nasel arasında
+          ...[1, -1].map((s) => tag(new THREE.BoxGeometry(0.85, 0.12, 0.03).translate(s * 0.92, -0.4, 0.785), 'dark')),
+          // Anten direği ön camın önünde, tel dikey kuyruğun tepesine
+          mastRod(0.495, 0.85, 1.02, 0.78, 0.014),
+          tag(rod(v(0, 1.02, 0.78), v(0, 2.16, -6.56), 0.006, 3), 'dark'),
+          tag(rod(v(0, 1.96, -6.63), v(0, 2.18, -6.55), 0.012, 4), 'dark'),
+          ...planWing(TR, { xh: 0.66, span: [0.18,2.35], name: 'elevator' }),
+          body([[-5.7,0],[-5.78,0.06],[-5.92,0.095],[-6.15,0.11],[-6.55,0.11],[-6.85,0.085],[-7.0,0.04],[-7.06,0]], 8, { y: 1.28, smooth: true }),
+          ...hingedFin(H, [[0.4,-5.45],[0.55,-5.62],[0.8,-5.78],[1.1,-5.9],[1.4,-6.0],[1.65,-6.1],[1.85,-6.25],[1.96,-6.45],[2.0,-6.7],[2.0,-6.85]], [[-0.28,-6.95],[-0.33,-7.15],[-0.32,-7.4],[-0.22,-7.6],[-0.02,-7.68],[0.5,-7.7],[1.1,-7.68],[1.5,-7.62],[1.75,-7.5],[1.92,-7.3],[2.0,-7.05]], -6.9, 0.15, 0.06),
+          ...retractTailWheel(-6.05, -0.58, 0.12, 0.08, -0.28, -5.85),
+        ],
+        props: [{ z: 2.2, x: 1.9, y: -0.53, r: 1.525, blades: 3 }, { z: 2.2, x: -1.9, y: -0.53, r: 1.525, blades: 3 }],
+        markZ: -2.3,
+        markR: 0.46,
+        finMarkY: 0.86,
+        soot: [[2.34, -0.84, -1.15, 1.2]],
+        ownMast: true,
+        flushGuns: true,
+        lights: [
+          { p: [6.87, -0.13, 0.15], kind: 'red' },
+          { p: [-6.87, -0.13, 0.15], kind: 'green' },
+          { p: [0, 0.7, -7.72], kind: 'white' },
+          { p: [3.9, -0.36, 0.6], kind: 'landing' },
+        ],
+      };
+    }
     case 'he162': {
       // He 162 A-2, ölçüler üç görünüş çiziminden. Küçük gövde, sivri burun ve burun borusu, altında iki top ağzı, tek
       // parça damla kanopi. Sırtta BMW 003: geniş dudaklı giriş kanopinin hemen üstünde, alt çizgisi düz, üstü arkaya
@@ -10072,7 +10139,7 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
   // Dikey kuyruk (tek, ortada): yarı yükseklikte, iki yüz; yön burna doğru (kuyruk bayrağı önden başlar)
   const f = fins.find((q) => Math.abs(q.x) < 0.3);
   if (f) {
-    const y = f.yRoot + (f.yTop - f.yRoot) * 0.5;
+    const y = def.finMarkY ?? f.yRoot + (f.yTop - f.yRoot) * 0.5;
     const hit = probe.across(3, y, f.zMid, -1);
     if (hit && Math.abs(hit.point.x) < 0.5) {
       const r = Math.min((f.yTop - f.yRoot) * 0.3, f.chordMid * 0.3);
@@ -10377,6 +10444,13 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     ...propGear({ top: [2.023, 0.05, 0.55], axle: [2.023, -1.22, 0.7], rw: 0.43, tw: 0.2, dx: 0, back: true, stays: [{ k: 0.4, to: [2.023, -0.3, -0.25] }] }),
     ...[1, -1].flatMap((sd) => joint(sd > 0 ? 'kapakL' : 'kapakR', [sd * (2.023 + 0.25), -0.495, 0],
       [-0.25, 0.25].map((d) => legFairing(sd * 2.023 + d, [[0.42, -0.49], [-0.95, -0.45], [-0.95, -0.6], [-0.8, -0.86], [0.42, -0.9]])), false, [0, 0, 1])),
+  ];
+  // Whirlwind: tek bacak naselin altında, teker bacağın altında (çatal); geriye nasele toplanır. Açıkken teker yuvasının iki
+  // kapağı nasel altında sarkar.
+  if (kind === 'whirlwind') return [
+    ...propGear({ top: [1.9, -0.75, 1.15], axle: [1.9, -1.8, 1.25], rw: 0.38, tw: 0.2, dx: 0, back: true, stays: [{ k: 0.42, to: [1.9, -0.8, 0.5] }] }),
+    ...[1, -1].flatMap((sd) => joint(sd > 0 ? 'kapakL' : 'kapakR', [sd * (1.9 + 0.3), -1.24, 0],
+      [-0.3, 0.3].map((d) => legFairing(sd * 1.9 + d, [[1.0, -1.24], [-0.6, -1.2], [-0.6, -1.45], [-0.45, -1.62], [1.0, -1.65]])), false, [0, 0, 1])),
   ];
   // Ki-102: bacak naselin altında, teker kaportanın arkasında; geriye nasele toplanır. Açıkken bölmenin iki kapağı nasel altında sarkar.
   if (kind === 'ki102') return [

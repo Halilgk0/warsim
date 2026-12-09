@@ -74,6 +74,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   a26b: 'douglas-a-26b-invader',
   a20g: 'douglas-a-20g-havoc',
   seahurricane1c: 'hawker-sea-hurricane-mk-ic',
+  whirlwind1: 'westland-whirlwind-mk1',
   hurricane4: 'hawker-hurricane-mk-iv',
   ar234: 'arado-ar-234-blitz',
   meteor3: 'gloster-meteor-f3',

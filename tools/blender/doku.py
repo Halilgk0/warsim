@@ -29,7 +29,7 @@ data = data['parts'] if isinstance(data, dict) else data
 #   cowl: bu z'nin önü motor kaportası (Dzus vidaları; cowl_color ayrı renk); wood: ahşap gövde (perçin ve çerçeve yok)
 #   fabric: kumaş kaplı kumanda yüzeyleri (ail, elev, rud, flap); spec: boya parlaklığı; walk_both: iki kanat kökünde basma yeri
 #   le: hücum kenarı şeridi (le_span: açıklık oranı aralığı, yoksa dış kanat 0,42–0,86; le_w: veter oranı, yoksa 0,07); band: gövde bandı
-#   (band_w: yarı genişlik, m); antiglare: (z0, z1, renk), antiglare_ny: yüzey normalinin y eşiği (yoksa 0,35; büyüdükçe şerit daralır)
+#   (band_w: yarı genişlik, m; band_z: bandın ortası, yoksa yatay kuyruğun 0,45 m önü); antiglare: (z0, z1, renk), antiglare_ny: yüzey normalinin y eşiği (yoksa 0,35; büyüdükçe şerit daralır)
 #   blotch: (renk, sıklık 0..1): boyanın üstüne benek (üst yüzler ve yanlar)
 STYLES = {
     # I-16 tip 24 (1939–41): üst ve gövde yanları AII yeşil, altı açık mavi; ahşap (kontrplak) gövde, kumaş kumanda yüzeyleri
@@ -70,6 +70,10 @@ STYLES = {
     # sarı hücum kenarı dış topun hemen dışından elips ucun kıvrımına dek
     'tempest': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, cowl=0.95, fabric=('elev', 'rud'), band=0xC4C8A4, spinner=0xC4C8A4, le=0xD8A23A,
                     le_span=(0.47, 0.97)),
+    # Whirlwind Mk I (1941 ağustosundan gündüz avcısı): Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbekler ve gövde
+    # bandı (dikey kuyruğun hemen önünde; yatay kuyruk yüksekte), dış kanatta sarı hücum kenarı
+    'whirlwind': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, band=0xC4C8A4, band_z=-5.05, spinner=0xC4C8A4,
+                      le=0xD8A23A, le_span=(0.38, 0.9), walk_both=True),
     # Mosquito FB.VI: ahşap gövde ve kanat; Ocean Grey / Dark Green, Medium Sea Grey alt
     'mosquito': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, wood=True, wood_wing=True, fabric=('elev', 'rud'), walk_both=True),
     # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte)
@@ -1303,7 +1307,7 @@ if RK not in LEGACY:
         col = np.where((fus2 & (z2 > a0) & (z2 < a1) & (ny2 > ST.get('antiglare_ny', 0.35)))[..., None], lin(ST['antiglare'][2] if len(ST['antiglare']) > 2 else 0x4B4C35), col)
     if ST.get('band'):
         # RAF gövde bandı (18 inç, Sky), yatay kuyruğun önünde
-        bz = float(TR[:, 2].max()) + 0.45
+        bz = ST.get('band_z', float(TR[:, 2].max()) + 0.45)
         col = np.where((fus2 & (np.abs(z2 - bz) < ST.get('band_w', 0.23)))[..., None], lin(ST['band']), col)
     if ST.get('le'):
         # Dış kanatta sarı hücum kenarı şeridi (RAF 1941 sonrası)

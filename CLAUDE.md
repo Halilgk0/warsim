@@ -183,7 +183,22 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       0,98); kuyruk tekerli jet: `TAIL_ANGLE` 8,6°, `gearHeight` 1,71; sürekli dönüş 21,2 sn (Meteor F.8 19,6; kanat yükü 264 kg/m²);
       4'e 4 dalaşta Meteor F.8'e 43–38, F-80C'ye 42–33, Vampire'a 20–14, F-86F'ye 12–17, Sea Fury'ye 9–13, MiG-15'e 6–32; dörtlü
       inişte 16/16 (motoru duran tek motorlu jetlerin hepsi gibi üsse varamıyor); yük: karın tankı (yeni `tank850`, 1.140 L), 8 × RP-3
-      (tankla da), 2 × 1.000 lb; boş ağırlık kalkış eksi yakıt, iç yakıt ~1.090 kg ve tank hacmi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      (tankla da), 2 × 1.000 lb; boş ağırlık kalkış eksi yakıt, iç yakıt ~1.090 kg ve tank hacmi varsayım), Westland Whirlwind Mk I
+      (`whirlwind1`, model `whirlwind`; Greg Goebel'in üst görünüş siluetinden (Commons, kamu malı) ve fotoğraflardan (L6845, IWM
+      E(MOS)1254, P7048), ölçüler oyuncunun üstten görselinden; ince uzun gövde, burunda kümelenmiş dört Hispano (namlular burundan
+      taşar), kanat kökünün hücum kenarında radyatör ağızları, iç ve dış Fowler flapları, damla kanopi, yatay kuyruk dikey kuyruğun
+      yarısından yüksekte ve kesişiminde mermi biçimli kaporta, egzoz borusu naselin dış alt yanından kanadın firar kenarına; ayrıntılı
+      47,7 bin, düşük 6,4 bin üçgen; boya 1941 ağustosundan gündüz avcı düzeni: Ocean Grey ve Dark Green üst, Medium Sea Grey alt, Sky
+      göbek ve gövde bandı, dış kanatta sarı hücum kenarı (görsellerdeki kanat üstü beyaz şeritler tarihsel değil, alınmadı); naselin
+      göbeği `spinnerRows` değil boyalı gövde parçası (koyu parça dokuya girmez; kodla boyamada `liveries.ts` `nose`, uzunluğu yalnız
+      göbekleri tutar); yatay kuyruk yüksek olduğu için kuyruk armasının yüksekliği tanımda (`finMarkY`, yeni: P7048'de arma yatay
+      kuyruğun altında) ve gövde bandının yeri `doku.py` `band_z` (yeni); İngiliz ağır şeridinde 2. basamak (`w_20mm`), ülke yolunda
+      Hurricane I'in ardından (`PATH_PARENT`); 2 × Peregrine I, kritik irtifa 4.400 m (varsayım; belge 3.000 m'de 885 hp, en hızlı
+      4.600 m'de): deniz seviyesinde 474 km/sa, 4.400 m'de 580 (belge 4.600 m'de 580), 4.600 m'ye 5,9 dk (belge 5 dk 54 sn), tavan
+      9.200 m (`CEILINGS` 1,89; belgedeki 9.100 m'ye 20,5 dk tavanla çelişiyor, tavan esas); sürekli dönüş 24,8 sn (Bf 110 C 25,2,
+      Bf 109 E 20,4, Hurricane I 18,0); 4'e 4 dalaşta Hurricane I'e 33–17, Bf 110 C'ye 31–55, Bf 109 E'ye 11–79 (Bf 110 C'nin karnesi
+      21–45 ve 19–70: eşit hızda enerji taktiği, topu başına 60 mermi); dörtlü inişte hasarsız ve motoru duran 16/16, yaralı 8/8; yük
+      2 × 250 ya da 2 × 500 lb (1942 yazından); yakıt ~450 kg (138 galon), Vne ve yuvarlanma hızı varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

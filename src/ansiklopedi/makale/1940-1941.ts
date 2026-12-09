@@ -849,6 +849,72 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'whirlwind1',
+    summary: t(
+      'RAF’ın ilk tek kişilik, çift motorlu, toplu avcısı: burnunda dört 20 mm topla döneminin en ağır silahlı avcısı.',
+      'The RAF’s first single-seat, twin-engined, cannon-armed fighter: with four 20 mm cannon in its nose, the most heavily armed fighter of its day.',
+    ),
+    lead: t(
+      'Westland Whirlwind, 1938’de ilk uçtuğunda dünyanın en hızlı savaş uçaklarından biriydi ve burnundaki dört 20 mm Hispano topuyla en ağır silahlı avcıydı. İnce gövdesi, iki Rolls-Royce Peregrine motoru ve dünyanın ilk tam damla kanopilerinden biriyle ileri bir tasarımdı. Ama Peregrine’in üretimi Merlin uğruna durunca uçak da yarıda kaldı: yalnız 114 Whirlwind yapıldı.',
+      'When it first flew in 1938, the Westland Whirlwind was one of the fastest combat aircraft in the world and, with four 20 mm Hispano cannon in its nose, the most heavily armed fighter. With its slim fuselage, two Rolls-Royce Peregrine engines and one of the world’s first full bubble canopies, it was an advanced design. But when the Peregrine was dropped in favour of the Merlin, the aircraft was cut short too: only 114 Whirlwinds were built.',
+    ),
+    facts: [
+      { k: K.first, v: t('11 Ekim 1938 (prototip L6844)', '11 October 1938 (prototype L6844)') },
+      { k: K.service, v: t('Haziran 1940; 263. Filo Aralık 1940’ta harekâta hazır', 'June 1940; No. 263 Squadron operational in December 1940') },
+      { k: K.designer, v: t('W. E. W. “Teddy” Petter (Westland)', 'W. E. W. “Teddy” Petter (Westland)') },
+      { k: K.maker, v: t('Westland Aircraft', 'Westland Aircraft') },
+      { k: K.built, v: t('114 (iki prototip ve 112 seri üretim)', '114 (two prototypes and 112 production aircraft)') },
+      { k: K.engine, v: t('2 × Rolls-Royce Peregrine I, V12, her biri 885 bg', '2 × Rolls-Royce Peregrine I, V12, 885 hp each') },
+      { k: K.speed, v: t('Yaklaşık 580 km/sa, 4.600 m’de', 'About 580 km/h at 4,600 m') },
+      { k: K.guns, v: t('Burunda 4 × 20 mm Hispano-Suiza HS.404 top; 1942 yazından iki 250 ya da 500 lb bomba', 'Four 20 mm Hispano-Suiza HS.404 cannon in the nose; from summer 1942, two 250 or 500 lb bombs') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('13,72 m / 9,83 m', '13.72 m / 9.83 m') },
+    ],
+    sections: [
+      {
+        h: t('Toplu bir avcı', 'A cannon fighter'),
+        p: [
+          t(
+            'Hava Bakanlığı 1935’te F.37/35 şartnamesiyle toplarla donatılmış bir avcı istedi. Westland’de yeni başa geçen W. E. W. “Teddy” Petter’in ekibi iki Peregrine motorlu, ince gövdeli, tek kişilik bir uçak tasarladı. Dört 20 mm top burunda toplandı: kanat silahları gibi belli bir uzaklıkta kesişecek biçimde ayarlanmaları gerekmedi.',
+            'In 1935 the Air Ministry asked for a cannon-armed fighter with specification F.37/35. At Westland, the team now led by W. E. W. “Teddy” Petter designed a slim, single-seat aircraft with two Peregrine engines. The four 20 mm cannon were grouped in the nose, so unlike wing guns they did not have to be set to converge at a chosen distance.',
+          ),
+          t(
+            'Radyatörler sürüklemeyi azaltmak için orta kanadın hücum kenarına gömüldü. Büyük Fowler flapları yüzünden ilk düşünülen çift dikey kuyruk bırakıldı, yatay kuyruk yükseğe alındı. Pilot, dünyanın ilk tam damla kanopilerinden birinin altında yüksekte oturuyordu. Prototip L6844 11 Ekim 1938’de uçtu.',
+            'The radiators were set into the leading edges of the wing centre section to reduce drag. Because of the large Fowler flaps the twin tail first planned was dropped and the tailplane was mounted high. The pilot sat high under one of the world’s first full bubble canopies. The prototype, L6844, flew on 11 October 1938.',
+          ),
+        ],
+      },
+      {
+        h: t('Motoru elinden alınan uçak', 'An aircraft that lost its engine'),
+        p: [
+          t(
+            'Rolls-Royce gücünü Merlin’e ve sorunlu Vulture’a vermek zorundaydı; Peregrine geri planda kaldı. Peregrine’ler Westland’e ancak Ocak 1940’ta ulaştı. Uçak bu motor için tasarlandığından, daha büyük bir motor almak kapsamlı bir yeniden tasarım demekti. Üretim Ocak 1942’de, iki prototipin yanında yalnız 112 uçakla bitti.',
+            'Rolls-Royce had to concentrate on the Merlin and the troubled Vulture, and the Peregrine was left behind. Peregrines did not reach Westland until January 1940. As the aircraft had been designed around this engine, taking a larger one would have meant an extensive redesign. Production ended in January 1942 with just 112 aircraft besides the two prototypes.',
+          ),
+        ],
+      },
+      {
+        h: t('“Whirlibomber”', 'The “Whirlibomber”'),
+        p: [
+          t(
+            'İlk iki seri uçak Haziran 1940’ta gece uçuşu denemeleri için 25. Filo’ya gitti. 263. Filo ilk Whirlwind’ini 6 Temmuz’da aldı ve 7 Aralık 1940’ta harekâta hazır sayıldı; ilk kesin düşürmesi 8 Şubat 1941’de bir Arado Ar 196 deniz uçağıydı. Eylül 1941’de ikinci Whirlwind birliği olarak 137. Filo kuruldu.',
+            'The first two production aircraft went to No. 25 Squadron in June 1940 for night-flying trials. No. 263 Squadron received its first Whirlwind on 6 July and was declared operational on 7 December 1940; its first confirmed kill, on 8 February 1941, was an Arado Ar 196 floatplane. No. 137 Squadron was formed in September 1941 as the second Whirlwind unit.',
+          ),
+          t(
+            'Peregrine’lerin gücü yükseklerde düşüyordu; alçak irtifada ise Bf 109’la baş edebiliyordu. Bu yüzden Whirlwind en çok Fransa üzerinde yer hedeflerine karşı kullanıldı. 1942 yazında iki filonun uçaklarına iki 250 ya da 500 lb bomba taşıyan askılar takıldı; “Whirlibomber” adını alan uçaklar Manş’ın öte yakasında alçaktan lokomotiflere, köprülere ve gemilere saldırdı. 263. Filo son Whirlwind görevini 29 Kasım 1943’te uçup Typhoon’a geçti; tip 1 Ocak 1944’te eskimiş sayıldı.',
+            'The Peregrines lost power at altitude, while at lower altitudes the Whirlwind could hold its own against the Bf 109. It was therefore used mostly against ground targets over France. In the summer of 1942 the aircraft of both squadrons were fitted with racks for two 250 or 500 lb bombs; as “Whirlibombers” they attacked locomotives, bridges and shipping at low level across the Channel. No. 263 Squadron flew its last Whirlwind mission on 29 November 1943 and converted to the Typhoon; the type was declared obsolete on 1 January 1944.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda burnundaki dört 20 mm topla çok ağır vuran bir avcıdır, ama her topun 60 mermisi yalnız birkaç saniyelik atışa yeter. Alçak ve orta irtifada hızlıdır; 4.500 m’nin üstünde Peregrine’lerin gücü düşer. Ağır ve kanat yükü yüksek olduğu için tek motorlu avcılarla dönüşe girmez, hızını kullanıp dalarak vurur. İki 250 ya da 500 lb bombayla yer hedeflerine de gönderilebilir.',
+        'In the game it is a fighter with a very heavy punch from the four 20 mm cannon in its nose, but each gun’s 60 rounds last only a few seconds of firing. It is fast at low and medium altitude; above 4,500 m the Peregrines lose power. Heavy and highly wing-loaded, it does not turn with single-engined fighters but uses its speed to dive and strike. It can also be sent against ground targets with two 250 or 500 lb bombs.',
+      ),
+    ],
+  },
+  {
     id: 'bf109f',
     summary: t(
       '“Friedrich”: yuvarlak kanat uçlu, burun toplu, 109 ailesinin en dengelisi.',

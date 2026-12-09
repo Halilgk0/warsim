@@ -132,6 +132,9 @@ export const LIVERIES: Record<string, Livery> = {
   // Meteor F.8: 1950–55 RAF avcıları yüksek hız gümüşü (sonra kamuflaj)
   meteor8: metal(),
   mosquito: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { skin: 'wood' }),
+  // Whirlwind: 1941 ağustosundan gündüz avcı boyası (Ocean Grey / Dark Green, altı Medium Sea Grey). Sky göbekler naselin
+  // önünde, gövdenin burnundan (z 2,15) ileride: burun rengi yalnız göbekleri tutar (modelin önü göbek ucu, z 2,45)
+  whirlwind: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { nose: { color: SKY, len: 0.29 } }),
   blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),
