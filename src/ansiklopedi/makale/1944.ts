@@ -983,4 +983,60 @@ export const A1944: Article[] = [
       ),
     ],
   },
+  {
+    id: 'spitfire14',
+    summary: t(
+      'Griffon motorlu Spitfire: iki kademeli kompresörü ve beş palalı pervanesiyle döneminin en hızlı tırmanan avcılarından.',
+      'The Griffon-engined Spitfire: with its two-stage supercharger and five-blade propeller, one of the fastest-climbing fighters of its day.',
+    ),
+    lead: t(
+      'Rolls-Royce Griffon, Merlin’den büyük ve güçlü bir V12 motordu; donanmanın alçak irtifada güçlü bir motor isteğiyle doğmuştu. İlk Griffon’lu Spitfire, Mk XII, tek kademeli kompresörü yüzünden yüksekte zayıftı. Rolls-Royce iki kademeli kompresörlü Griffon 61 serisini geliştirince Supermarine altı Mk VIII gövdesine bu motorun biraz değiştirilmiş sürümü Griffon 65’i taktı; Jeffrey Quill ilkini 20 Ocak 1943’te uçurdu. Sonuç Mk XIV oldu: Mk IX’tan belirgin biçimde hızlı, çok daha iyi tırmanan bir avcı. Aralık 1943’te 610. Filo’da hizmete girdi.',
+      'The Rolls-Royce Griffon was a bigger and more powerful V12 than the Merlin, born of the Navy’s wish for an engine with plenty of power at low altitude. The first Griffon Spitfire, the Mk XII, was weak high up because of its single-stage supercharger. When Rolls-Royce developed the two-stage Griffon 61 series, Supermarine fitted six Mk VIII airframes with a slightly modified version, the Griffon 65; Jeffrey Quill flew the first on 20 January 1943. The result was the Mk XIV: clearly faster than the Mk IX and a far better climber. It entered service with No. 610 Squadron in December 1943.',
+    ),
+    facts: [
+      { k: K.first, v: t('20 Ocak 1943 (Mk VIII’den dönüştürülen JF316, pilot Jeffrey Quill)', '20 January 1943 (JF316, converted from a Mk VIII, flown by Jeffrey Quill)') },
+      { k: K.service, v: t('Aralık 1943, 610. Filo', 'December 1943, No. 610 Squadron') },
+      { k: K.maker, v: t('Supermarine', 'Supermarine') },
+      { k: K.built, v: t('957 (430’dan fazlası keşif kameralı FR Mk XIV)', '957 (over 430 of them camera-equipped FR Mk XIVs)') },
+      { k: K.engine, v: t('Rolls-Royce Griffon 65, 12 silindirli V, iki kademeli kompresör, 2.050 bg; beş palalı Rotol pervane (3,18 m)', 'Rolls-Royce Griffon 65, V-12 with a two-stage supercharger, 2,050 hp; five-blade Rotol propeller (3.18 m)') },
+      { k: K.speed, v: t('8.990 m’de 710 km/sa; 1.680 m’de 629 km/sa', '710 km/h at 8,990 m; 629 km/h at 1,680 m') },
+      { k: K.guns, v: t('F Mk XIV: 2 × 20 mm Hispano Mk II (120’şer mermi) ve 4 × 7,7 mm Browning (350’şer); sonrakilerde 7,7 mm’ler yerine 2 × 12,7 mm; gövde altında 500 lb bomba ya da yakıt tankı', 'F Mk XIV: 2 × 20 mm Hispano Mk II (120 rounds each) and 4 × 7.7 mm Browning (350 each); later aircraft had 2 × 12.7 mm instead of the 7.7 mm guns; a 500 lb bomb or a drop tank under the fuselage') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,23 m / 9,96 m', '11.23 m / 9.96 m') },
+    ],
+    sections: [
+      {
+        h: t('Büyük motora büyük kuyruk', 'A big engine needs a big tail'),
+        p: [
+          t(
+            'Griffon 65, Mk XII’deki Griffon’dan uzundu ve 25 cm daha öne yerleştirildi. Pervane beş palalı, 3,18 m çaplı bir Rotol’du; egzozlar balık kuyruğu biçimli değil yuvarlak kesitliydi. Daha çok ısınan motor için kanat altındaki radyatörler büyüdü, kaportaları derinleşti. Motorun ağırlığını dengelemek için telsiz arka gövdeye taşındı; yeni VHF telsizi sayesinde anten direği kalktı, yerine sırtta daha geride kırbaç anten geldi.',
+            'The Griffon 65 was longer than the Griffon of the Mk XII and was mounted 25 cm further forward. The propeller was a five-blade Rotol 3.18 m across, and the exhaust stubs were of round section instead of the earlier fishtail shape. The radiators under the wings grew larger and their housings deeper to cool the hotter engine. To balance the engine’s weight the radio was moved back into the rear fuselage; thanks to the new VHF set the aerial mast was removed and replaced by a whip aerial further aft on the spine.',
+          ),
+          t(
+            'Quill’e göre Mk VIII’in kuyruğuyla uçan ilk dönüşümler aşırı güçlüydü, uçuş nitelikleri hizmete uygun değildi. Uzun burun ve büyük pervanenin hava akımı yön kararlılığını bozuyordu. Bu yüzden 0,69 m² daha geniş, daha yüksek bir dikey kuyruk ve çok daha büyük bir dümen çizildi. Yine de Griffon’un gücü kalkışta uçağı yana çekiyordu; Mk V’lerden gelen pilotların bir kısmı onu uçurması zor, azgın bir canavar olarak anlattı.',
+            'According to Quill, the first conversions, which flew with the Mk VIII’s tail, were over-powered and their handling was unacceptable for service. The long nose and the slipstream of the big propeller spoiled directional stability, so a taller fin 0.69 m² larger and a much bigger rudder were drawn up. Even so, the Griffon’s power pulled the aircraft sideways on take-off, and some pilots coming from Mk Vs described it as a hairy beast to fly.',
+          ),
+        ],
+      },
+      {
+        h: t('V-1 avından 2. Taktik Hava Kuvvetleri’ne', 'From V-1 hunting to the 2nd Tactical Air Force'),
+        p: [
+          t(
+            'Mk XIV’ün ilk sınavı V-1 uçan bombalarını avlamak oldu ve bu işte en başarılı Spitfire oldu. 1944 ortasında 150 oktan yakıt gelince motor basıncı +25 lb’ye çıkarıldı; alçak irtifada hız yaklaşık 48 km/sa artarak 600 m’de 644 km/sa’e ulaştı. Aralık 1944’te 2. Taktik Hava Kuvvetleri’nin kuzey Avrupa’daki asıl yüksek irtifa hava üstünlüğü avcısıydı, altı filo bu uçağı kullanıyordu.',
+            'The Mk XIV’s first test was hunting V-1 flying bombs, and it was the most successful Spitfire mark in that role. When 150-octane fuel arrived in mid-1944 the boost was raised to +25 lb, adding about 48 km/h at low level to reach 644 km/h at 600 m. By December 1944 it was the 2nd Tactical Air Force’s main high-altitude air superiority fighter in northern Europe, flown by six squadrons.',
+          ),
+          t(
+            'Uçağın asıl üstünlüğü tırmanışıydı: kanat komutanı Peter Brothers, yukarıdan daldıklarını sanan düşman pilotlarının, tam gazla neredeyse dikine kendilerine doğru tırmanan bir Mk XIV görünce şaşkına döndüğünü anlattı. Zayıf yanı menzildi; Griffon, Merlin’den çok daha fazla yakıt yakıyordu. 1944 sonundan itibaren arka gövdeye ek bir depo kondu.',
+            'Its real advantage was the climb: wing leader Peter Brothers recalled enemy pilots who thought they had bounced a Mk XIV from above being astonished to see it climbing almost vertically at them with the throttle wide open. Its weak point was range, since the Griffon burned much more fuel than the Merlin; from late 1944 an extra tank was fitted in the rear fuselage.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hafif avcı şeridinde Spitfire IX’un ardından gelir. 9.000 m yakınında 710 km/sa’e ulaşır ve IX’tan çok daha hızlı tırmanır; fazla gücü sayesinde sürekli dönüşte de IX’tan iyidir. Kanatlarında iki 20 mm top ve dört 7,7 mm makineli vardır; gövde altına 500 lb bomba ya da yakıt tankı, kanat altına iki 250 lb bomba takılabilir.',
+        'In the game it follows the Spitfire IX in the light fighter lane. It reaches 710 km/h near 9,000 m and climbs far faster than the IX; with power to spare it also out-turns the IX in a sustained turn. Its wings carry two 20 mm cannon and four 7.7 mm machine guns; a 500 lb bomb or a drop tank fits under the fuselage and two 250 lb bombs under the wings.',
+      ),
+    ],
+  },
 ];

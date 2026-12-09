@@ -314,6 +314,8 @@ export const TECH: TechNode[] = [
     // Hurricane Mk IV (1943): İngiliz taarruz şeridinin başı (Il-2M3 ile aynı basamak); yol Hurricane I → Sea Hurricane IC →
     // Hurricane IV → Typhoon (Hawker soyu; kural Typhoon'u Lancaster'a bağlıyordu)
     ac('hurricane4', 'taarruz', 3, 160, ['pilot_armor']),
+    // Spitfire F Mk XIV (1944): hafif şeritte Spitfire IX'un ardından 5. basamak (Yak-9P ile aynı), Griffon 65 iki kademeli
+    ac('spitfire14', 'hafif', 5, 230, ['m_2stage']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),

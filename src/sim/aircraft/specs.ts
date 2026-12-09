@@ -634,6 +634,22 @@ const DEFS: AircraftDef[] = [
     buildTime: 140, cruiseAlt: 6000, vmaxKmh: 650, vmaxAlt: 6400,
   },
   {
+    // Spitfire F Mk XIV (Wikipedia "Supermarine Spitfire (Griffon-powered variants)"; spitfireperformance.com Mk XIV testleri):
+    // Griffon 65, 2.050 bg, iki kademeli süperşarj; FS kademesinde 8.990 m'de 710 km/sa (441 mph, 29.500 ft), MS kademesinde
+    // 1.676 m'de 629 km/sa (391 mph, 5.500 ft); kalkış 7.923 lb (3.594 kg), yakıt 109,5 galon (~358 kg); tavan 43.500 ft
+    // (13.260 m); beş palalı Rotol pervane (3,18 m). F Mk XIV: 2 × 20 mm Hispano (120'şer) ve 4 × .303 (350'şer).
+    id: 'spitfire14', name: 'Supermarine Spitfire F Mk XIV', abbr: 'Spitfire XIV', origin: 'Birleşik Krallık', year: 1944,
+    generation: 'P2', role: 'fighter', model: 'spitfire14',
+    description: 'Spitfire’a Griffon motoru ve beş palalı pervane: 9.000 m’de 710 km/sa, IX’tan çok daha hızlı tırmanır, fazla gücüyle dönüşü de iyidir. V-1 avında en başarılı Spitfire.',
+    hp: 140, armor: 0.12, crew: 1, engine: inline('Rolls-Royce Griffon 65', 1320, 8600, { twoStage: true, wep: 1.1, propEff: 0.75, sl: 1.3 }),
+    massEmpty: 3236, fuelKg: 358, wingArea: 22.48, span: 11.23, clMax: 1.47, oswald: 0.71, mcrit: 0.82, vneKmh: 760, nMax: 7,
+    roll: [100, 340, 350], tactic: 'turn', tailDragger: true,
+    guns: [gun('hisp', 2, 120, 'wing', 1.9), gun('mg77', 4, 350, 'wing', 2.75)],
+    loadouts: [STD, tank(240), bombs('fb', 'Avcı-bombardıman: 1 × 500 lb', BOMBS.lb500, 1, 0.05)],
+    dive: { diveAngle: 50, releaseAlt: 800 },
+    buildTime: 150, cruiseAlt: 7000, vmaxKmh: 710, vmaxAlt: 9000,
+  },
+  {
     id: 'meteor3', name: 'Gloster Meteor F.3', abbr: 'Meteor F.3', origin: 'Birleşik Krallık', year: 1945,
     generation: 'J1', role: 'fighter', model: 'meteor',
     description: 'İlk İngiliz jet avcısı. Düz kanat, iki santrifüj turbojet. Pervanelilerden çok hızlı ama yavaşta hantal; gazı yavaş açılır.',
@@ -2205,14 +2221,14 @@ export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: Thrust
  */
 const SPIN_PRONE: Record<string, number> = {
   mig15: 2.4, mig15ddr: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
-  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, hurricane1: 0.6, seahurricane1c: 0.6, f6f5: 0.6, a6m2: 0.7, f4f4: 0.6, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
+  spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, spitfire14: 0.6, hurricane1: 0.6, seahurricane1c: 0.6, f6f5: 0.6, a6m2: 0.7, f4f4: 0.6, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, vampire: 0.8, f80c: 0.9,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
 const LENGTHS: Record<string, number> = {
   me262u4: 10.6,
-  hurricane1: 9.58, seahurricane1c: 9.55, hurricane4: 9.83, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
+  hurricane1: 9.58, seahurricane1c: 9.55, hurricane4: 9.83, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, spitfire14: 9.96, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
@@ -2229,7 +2245,7 @@ const LENGTHS: Record<string, number> = {
  * ağırlıkla yapılır (karşılaştırılamaz).
  */
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
-  hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09],
+  hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04],
   fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],

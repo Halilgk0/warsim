@@ -231,7 +231,7 @@ if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}
 LEGACY = ('hurricane', 'spitfire', 'bf109e', 'ju87b', 'bf110', 'he111')
 # Aynı gövdeyi paylaşan sürümler: bölgeler ve yüzey ayrıntısı temel modelden (RK), boya kendi dalından (KIND)
-BASE = {'spitfire5': 'spitfire', 'spitfire9': 'spitfire', 'bf109f': 'bf109e', 'bf109g': 'bf109e', 'seahurricane': 'hurricane', 'hurricane4': 'hurricane'}
+BASE = {'spitfire5': 'spitfire', 'spitfire9': 'spitfire', 'spitfire14': 'spitfire', 'bf109f': 'bf109e', 'bf109g': 'bf109e', 'seahurricane': 'hurricane', 'hurricane4': 'hurricane'}
 RK = BASE.get(KIND, KIND)
 ST = STYLES.get(KIND, {})
 if RK not in LEGACY:
@@ -597,7 +597,9 @@ elif RK == 'spitfire':
     # Spitfire: Merlin kaportası (yangın perdesinin önü, z > 0,99) panelleri ve vidaları; gövde çerçeveleri ve kirişleri perçinli
     th = np.arctan2(y + 0.25, x)
     arc = th * 0.45
-    for zf in (2.39, 1.95, 1.4, 0.99, 0.35, -0.25, -0.9, -1.45, -1.95, -2.45, -2.95, -3.45, -3.95, -4.45, -4.95, -5.45):
+    # Mk XIV'ün Griffon kaportası 0,74 m uzun: kaporta dikişleri yangın perdesinden göbeğe dek yeniden dağılır
+    cowl = (3.13, 2.6, 2.05, 1.5, 0.99) if KIND == 'spitfire14' else (2.39, 1.95, 1.4, 0.99)
+    for zf in cowl + (0.35, -0.25, -0.9, -1.45, -1.95, -2.45, -2.95, -3.45, -3.95, -4.45, -4.95, -5.45):
         d = z - zf
         g = seam(d) * fus
         H -= 0.0005 * g
@@ -1008,7 +1010,7 @@ CAMO3 = None
 if RK in ('hurricane', 'spitfire'):
     EARTH, GREEN, SKY = lin(0x66523A), lin(0x435038), lin(0xC4C8A4)
     UNDER = SKY
-    if KIND in ('spitfire5', 'spitfire9', 'hurricane4'):
+    if KIND in ('spitfire5', 'spitfire9', 'spitfire14', 'hurricane4'):
         # 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt (Sky bant ve göbek aşağıda)
         EARTH, GREEN, UNDER = lin(0x6C7276), lin(0x435038), lin(0x9DA3A6)
     if KIND == 'seahurricane':
@@ -1239,10 +1241,12 @@ if KIND in ('bf109f', 'bf109g'):
         mm = np.clip((fbm(x2 * 5.0 + 13 * i_, y2 * 5.0, z2 * 5.0, 3) - (0.7 + 0.02 * i_ - 0.16 * dens)) / 0.09, 0, 1) * (dens > 0.02) * 0.8
         col = col * (1 - mm[..., None]) + lin(mc) * mm[..., None]
     col = np.where((fus2 & (z2 >= 2.42 + (0.38 if KIND == 'bf109g' else 0.3)))[..., None], lin(0x3B4737), col)
-if KIND in ('spitfire5', 'spitfire9'):
+if KIND in ('spitfire5', 'spitfire9', 'spitfire14'):
     # Sky göbek ve gövde bandı (yatay kuyruğun önünde), dış kanatta sarı hücum kenarı
     zmax2 = float(z2[cov2].max())
-    col = np.where((fus2 & (z2 > zmax2 - 0.6))[..., None], lin(0xC4C8A4), col)
+    # (Göbek dokulu modelde değil: bu satır kaportanın önünü boyuyor; Mk XIV'te yok, Vb ve IX'ta eskisi gibi)
+    if KIND != 'spitfire14':
+        col = np.where((fus2 & (z2 > zmax2 - 0.6))[..., None], lin(0xC4C8A4), col)
     col = np.where((fus2 & (np.abs(z2 + 4.0) < 0.23))[..., None], lin(0xC4C8A4), col)
     col = np.where((wing2 & (np.abs(x2) > 2.0) & (np.abs(x2) < 4.0) & (nz2 > 0.45))[..., None], lin(0xD8A23A), col)
 if KIND == 'hurricane4':

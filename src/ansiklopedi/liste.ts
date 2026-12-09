@@ -39,6 +39,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   p40e: 'curtiss-p-40e-warhawk',
   pe2: 'petlyakov-pe-2',
   spitfire9: 'supermarine-spitfire-mk-ix',
+  spitfire14: 'supermarine-spitfire-f-mk-xiv',
   lancaster: 'avro-lancaster',
   bf109g: 'messerschmitt-bf-109-g-6',
   g4m2: 'mitsubishi-g4m2-betty',

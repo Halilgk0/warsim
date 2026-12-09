@@ -200,7 +200,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'b29') return 2.95;
   if (spec.id === 'hurricane1' || spec.id === 'seahurricane1c' || spec.id === 'hurricane4') return 2.06;
   // Spitfire: ana teker pervane ekseninin 1,89 m altında, 11° duruşta 1,65
-  if (spec.id === 'spitfire1' || spec.id === 'spitfire5' || spec.id === 'spitfire9') return 1.77;
+  if (spec.id === 'spitfire1' || spec.id === 'spitfire5' || spec.id === 'spitfire9' || spec.id === 'spitfire14') return 1.77;
   // Çizimden: F-86 ve F-84 de kısa takımlı (karın yerden ~0,85 m)
   if (spec.id === 'f86f' || spec.id === 'f86f40') return 1.72;
   if (spec.id === 'f84g') return 1.62;

@@ -273,6 +273,14 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb3', name: '1 × 500 lb + 2 × 250 lb', place: [P('c', 'lb500'), P('w', 'lb250')] },
     ],
   },
+  spitfire14: {
+    maxLoad: 480, hardpoints: [C(250, ['bomb', 'tank']), W(120, ['bomb'])],
+    presets: [
+      { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank220')] },
+      { id: 'fb', name: 'Avcı-bombardıman: 1 × 500 lb', place: [P('c', 'lb500')] },
+      { id: 'fb3', name: '1 × 500 lb + 2 × 250 lb', place: [P('c', 'lb500'), P('w', 'lb250')] },
+    ],
+  },
   meteor3: { maxLoad: 600, hardpoints: [C(500, ['tank'])], presets: [{ id: 'tank', name: 'Karın tankı', place: [P('c', 'tank450')] }] },
   f86f: {
     maxLoad: 1600, hardpoints: [W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 })],

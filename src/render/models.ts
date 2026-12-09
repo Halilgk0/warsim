@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1345,7 +1345,7 @@ const SKIN_KINDS = new Set([
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
-  'seahurricane', 'hurricane4',
+  'seahurricane', 'hurricane4', 'spitfire14',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -2256,21 +2256,28 @@ function defineModel(key: string): ModelDef {
     }
     case 'spitfire':
     case 'spitfire5':
-    case 'spitfire9': {
+    case 'spitfire9':
+    case 'spitfire14': {
       // Spitfire, Mk Vb üç görünüş çiziminden (eliptik kanat 174,5 piksel/m; gövde boyu gerçek 9,12 m'ye 182 piksel/m).
       // Sivri burun, dar gövde, kabarık kapak. Kanat 6° yukarı, ince ve eliptik; alt yüzde düzensiz soğutucular: Mk I ve
       // V'te sağda dikdörtgen radyatör, solda yuvarlak yağ soğutucu; Mk IX'da iki yanda dikdörtgen. Takım dışa toplanır,
       // kuyruk tekeri sabit. Mk IX'un burnu 35 cm uzun, pervanesi dört palalı.
+      // Mk XIV (ölçekli çizimi yok; Vb çiziminden belgelenen farklarla): Griffon 65 burnu 74 cm uzun (boy 9,96 m), beş palalı
+      // Rotol pervane ve uzun sivri göbek, yanlarda altışar egzoz, silindir sıralarının üstünde sığ kabarcıklar, göbeğin hemen
+      // ardından kanada dek uzanan karbüratör girişi, iki yanda daha büyük radyatör, büyütülmüş sivri dikey kuyruk ve geniş
+      // dümen, toplanan kuyruk tekeri; C kanadı: kanat başına bir 20 mm, iki .303 ve üstte top kabarcığı.
       const n9 = key === 'spitfire9';
+      const n14 = key === 'spitfire14';
       const v5 = key === 'spitfire5';
       const Z = (px: number) => (673 - px) / 182;
-      const nz = (z: number) => (n9 ? z + 0.35 : z);
+      const NZ = n9 ? 0.35 : n14 ? 0.74 : 0;
+      const nz = (z: number) => z + NZ;
       const H = new JetHull(([
         [240, 0.31, 0.32, -0.32, 0, 1], [272, 0.33, 0.325, -0.62, -0.12, 1], [331, 0.39, 0.33, -0.785, -0.18, 1], [412, 0.43, 0.345, -0.87, -0.25, 1],
         [493, 0.46, 0.355, -0.89, -0.27, 0.5], [576, 0.47, 0.37, -0.92, -0.28, 0], [718, 0.47, 0.4, -0.95, -0.3, 0], [855, 0.46, 0.43, -0.93, -0.28, 0],
         [900, 0.455, 0.45, -0.915, -0.27, 0], [917, 0.45, 0.57, -0.905, -0.26, 0], [985, 0.43, 0.56, -0.88, -0.25, 0], [1103, 0.38, 0.52, -0.82, -0.24, 0],
         [1206, 0.335, 0.487, -0.75, -0.2, 0], [1346, 0.26, 0.42, -0.665, -0.17, 0], [1471, 0.19, 0.35, -0.57, -0.13, 0], [1596, 0.09, 0.25, -0.46, -0.12, 0], [1690, 0.03, 0.13, -0.38, -0.12, 0],
-      ] as number[][]).map(([px, w, t, b, wy, k]) => [Z(px) + (n9 ? 0.35 * k : 0), w, t, b, wy] as JetSec), 2.35, true, 2.1);
+      ] as number[][]).map(([px, w, t, b, wy, k]) => [Z(px) + NZ * k, w, t, b, wy] as JetSec), 2.35, true, 2.1);
       // Kanat: [x, hücum kenarı (piksel), firar kenarı (piksel), kalınlık]
       const yAt = (x: number) => -0.7 + (x - 0.47) * tanD(6);
       const WR: WingRow[] = ([
@@ -2294,12 +2301,24 @@ function defineModel(key: string): ModelDef {
         const zf = r[2] - r[3] * 0.28;
         return [underPaint(body([[zf - 0.85, 0.05], [zf - 0.55, 0.17], [zf - 0.1, 0.17], [zf, 0.12]], 10, { x, y: r[1] - 0.2, smooth: true })), tag(body([[zf + 0.005, 0.001], [zf + 0.002, 0.1]], 10, { x, y: r[1] - 0.2 }), 'dark')];
       };
-      const ports = n9 ? [2.5] : v5 ? [2.65, 2.85, 3.05, 3.25] : [2.15, 2.45, 2.75, 3.0];
+      const ports = n14 ? [2.6, 2.85] : n9 ? [2.5] : v5 ? [2.65, 2.85, 3.05, 3.25] : [2.15, 2.45, 2.75, 3.0];
+      // Mk XIV'ün uzun karbüratör girişi (mutlak z; ağzı göbeğin 27 cm gerisinde, kuyruğu kanat kökünde gövdeye karışır)
+      const griffonIntake = () => {
+        const shell = new JetHull([[2.86, 0.11, -0.62, -0.86, -0.76], [2.6, 0.13, -0.7, -0.95, -0.83], [2.0, 0.14, -0.78, -1.0, -0.88], [1.2, 0.14, -0.8, -1.0, -0.9], [0.6, 0.12, -0.85, -0.98, -0.92], [0.2, 0.06, -0.88, -0.94, -0.91]], 2.4, true);
+        const duct = new JetHull([[2.86, 0.085, -0.66, -0.83, -0.75], [2.6, 0.09, -0.72, -0.91, -0.82]], 2.4, false);
+        return [underPaint(shell.geo(6, [false, true])), tag(duct.geo(6), 'dark'), tag(duct.disc(2.6, 1, 6), 'dark')];
+      };
       return {
         solids: [
           H.geo(14, [true, true]),
-          spinnerRows([[Z(127) + (n9 ? 0.35 : 0), 0], [nz(2.89), 0.17], [nz(2.69), 0.27], [nz(2.39), 0.325]]),
-          ...[1, -1].flatMap((sd) => [stack(sd, nz(2.04), nz(1.67)), stack(sd, nz(1.66), nz(1.33)), stack(sd, nz(1.32), nz(1.05))]),
+          spinnerRows(n14
+            ? [[nz(3.02), 0], [nz(2.92), 0.1], [nz(2.77), 0.19], [nz(2.6), 0.27], [nz(2.39), 0.325]]
+            : [[nz(3.0), 0], [nz(2.89), 0.17], [nz(2.69), 0.27], [nz(2.39), 0.325]]),
+          // Mk XIV'te altışar yuvarlak kesitli egzoz (Merlin'in balık kuyruğu ikilileri yerine)
+          ...(n14 ? stubRow(H, 6, nz(2.1), 0.17, 0.07, 0.045)
+            : [1, -1].flatMap((sd) => [stack(sd, nz(2.04), nz(1.67)), stack(sd, nz(1.66), nz(1.33)), stack(sd, nz(1.32), nz(1.05))])),
+          // Griffon: silindir sıralarının üstünde sığ kabarcıklar (kaportanın eğimini izler)
+          ...(n14 ? [1, -1].map((sd) => body([[0.82, 0.004], [0.72, 0.03], [0.6, 0.045], [-0.4, 0.05], [-0.65, 0.03], [-0.82, 0.004]], 6, { sy: 0.55 }).rotateX(0.04).translate(sd * 0.2, 0.3, nz(1.43))) : []),
           tag(H.patch(1, -0.68, -1.34, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, 0.006), 'dark'),
           // Kapağın gerisinde yan camlar
           ...[1, -1].map((sd) => tag(H.patch(sd, -1.4, -1.68, 0.72, 1.12, 0.005), 'dark')),
@@ -2312,7 +2331,8 @@ function defineModel(key: string): ModelDef {
             pilot: { z: -0.98, len: 1.3, h: 0.34, y: 0.33, w: 0.28 },
             p: 2.6,
           }),
-          mastRod(0.5, Z(1014), 1.22, Z(1012)),
+          // Mk XIV'te VHF telsizle direk kalktı, sırtta daha geride kırbaç anten
+          n14 ? mastRod(0.47, Z(1232), 1.0, Z(1238), 0.008) : mastRod(0.5, Z(1014), 1.22, Z(1012)),
           ...planWing(WR, { xh: 0.85, span: [2.8, 4.9] }),
           ...rowFlap(WR, 0.62, 2.7, 0.8),
           ...[1, -1].flatMap((s) => ports.map((x) => {
@@ -2320,36 +2340,49 @@ function defineModel(key: string): ModelDef {
             return tag(new THREE.SphereGeometry(1, sg(4), sg(3)).scale(0.02, 0.02, 0.035).translate(q.x, q.y + 0.01, q.z - 0.004), 'dark');
           })),
           // Mk Vb ve IX: kanatta 20 mm top ve dış gövdesi
-          ...(v5 || n9 ? [1, -1].flatMap((s) => {
+          ...(v5 || n9 || n14 ? [1, -1].flatMap((s) => {
             const q = lePt(2.07, s);
             return [tag(rod(new THREE.Vector3(q.x, q.y + 0.01, q.z - 0.1), new THREE.Vector3(q.x, q.y + 0.01, q.z + 0.82), 0.022, 6), 'dark'), body([[q.z + 0.3, 0.03], [q.z + 0.05, 0.06], [q.z - 0.4, 0.06]], 8, { x: q.x, y: q.y + 0.01, smooth: true })];
           }) : []),
-          // Radyatör ve yağ soğutucu (model +x sol kanat)
-          ...radiator(-1.25, 0.34, 1.25, 0.24),
-          ...(n9 ? radiator(1.25, 0.34, 1.25, 0.24) : round(1.25)),
+          // Mk XIV: C kanadının üstünde top kabarcığı
+          ...(n14 ? [1, -1].map((s) => {
+            const r = rowAt(WR, 2.2);
+            const z0 = r[2] - 0.32;
+            return body([[z0, 0.004], [z0 - 0.06, 0.035], [z0 - 0.14, 0.052], [z0 - 0.36, 0.055], [z0 - 0.5, 0.035], [z0 - 0.6, 0.004]], 6, { x: s * 2.2, y: r[1] + r[4] * 0.5, sy: 0.6 });
+          }) : []),
+          // Radyatör ve yağ soğutucu (model +x sol kanat); Mk XIV'te iki yanda daha derin ve uzun
+          ...(n14 ? [1, -1].flatMap((s) => radiator(s * 1.25, 0.39, 1.45, 0.27)) : radiator(-1.25, 0.34, 1.25, 0.24)),
+          ...(n9 ? radiator(1.25, 0.34, 1.25, 0.24) : n14 ? [] : round(1.25)),
           // Karbüratör girişi
-          underPaint(new THREE.BoxGeometry(0.22, 0.12, 0.42).translate(0, -0.93, nz(1.0))),
-          tag(new THREE.BoxGeometry(0.17, 0.07, 0.02).translate(0, -0.93, nz(1.0) + 0.21), 'dark'),
+          ...(n14 ? griffonIntake() : [
+            underPaint(new THREE.BoxGeometry(0.22, 0.12, 0.42).translate(0, -0.93, nz(1.0))),
+            tag(new THREE.BoxGeometry(0.17, 0.07, 0.02).translate(0, -0.93, nz(1.0) + 0.21), 'dark'),
+          ]),
           ...planWing(TR, { xh: 0.58, span: [0.26, 1.53], name: 'elevator' }),
-          ...hingedFin(H, 
+          // Mk XIV: daha yüksek, sivri dikey kuyruk ve geniş, sivri dümen
+          ...(n14 ? hingedFin(H,
+            [[0.1, Z(1428)], [0.35, Z(1496)], [0.6, Z(1546)], [0.9, Z(1586)], [1.15, Z(1617)], [1.33, Z(1647)], [1.45, Z(1675)]],
+            [[-0.38, Z(1722)], [-0.14, Z(1792)], [0.25, Z(1806)], [0.8, Z(1800)], [1.1, Z(1782)], [1.3, Z(1748)], [1.46, Z(1694)]],
+            Z(1681), 0.115, 0.04,
+          ) : hingedFin(H,
             [[0.1, Z(1440)], [0.35, Z(1515)], [0.55, Z(1573)], [0.8, Z(1600)], [1.09, Z(1636)], [1.24, Z(1676)]],
             [[-0.38, Z(1720)], [-0.14, Z(1780)], [0.25, Z(1787)], [0.8, Z(1765)], [1.09, Z(1730)], [1.26, Z(1695)]],
             Z(1681), 0.11, 0.04,
-          ),
-          ...fixedTailWheel(Z(1640), -0.55, 0.11, 0.07, -0.34, Z(1610)),
+          )),
+          ...(n14 ? retractTailWheel : fixedTailWheel)(Z(1640), -0.55, 0.11, 0.07, -0.34, Z(1610)),
         ],
-        props: [{ z: nz(2.6), r: 1.64, blades: n9 ? 4 : 3 }],
+        props: [{ z: nz(2.6), r: n14 ? 1.59 : 1.64, blades: n14 ? 5 : n9 ? 4 : 3 }],
         markZ: -2.75,
         markR: 0.4,
         tank: [tankAt(-1.18, 0.6, 0, 0.8)],
-        bombs: n9 ? [bombAt(0, -1.15, 0.5, 1.2)] : undefined,
-        soot: [[0.42, 0.07, nz(1.45), 2.6]],
+        bombs: n9 || n14 ? [bombAt(0, -1.15, 0.5, 1.2)] : undefined,
+        soot: [[0.42, 0.07, nz(n14 ? 1.3 : 1.45), 2.6]],
         ownMast: true,
         flushGuns: true,
         lights: [
           { p: [5.63, yAt(5.6), Z(640)], kind: 'red' },
           { p: [-5.63, yAt(5.6), Z(640)], kind: 'green' },
-          { p: [0, 0.3, Z(1790)], kind: 'white' },
+          { p: [0, 0.3, Z(n14 ? 1806 : 1790)], kind: 'white' },
           { p: [2.6, yAt(2.6) - 0.1, Z(500)], kind: 'landing' },
         ],
       };
@@ -10154,7 +10187,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     top: [4.38, -0.85, 3.52], axle: [4.38, -2.2, 3.62], rw: 0.7, tw: 0.3, dx: 0, twin: 0.34, fore: true, stays: [{ k: 0.42, to: [4.38, -0.9, 2.12] }] 
   });
   if (kind === 'hurricane' || kind === 'seahurricane' || kind === 'hurricane4') return hurricaneGear();
-  if (kind === 'spitfire' || kind === 'spitfire5' || kind === 'spitfire9') return propGear({
+  if (kind === 'spitfire' || kind === 'spitfire5' || kind === 'spitfire9' || kind === 'spitfire14') return propGear({
     top: [0.62, -0.72, 0.8], axle: [0.87, -1.56, 1.05], rw: 0.33, tw: 0.16, dx: 0.1, out: true,
     door: { pts: [[1.0, -0.82], [0.62, -0.82], [0.72, -1.5], [1.28, -1.5]] },
     stays: [{ k: 0.5, to: [0.66, -0.75, 0.3] }],
