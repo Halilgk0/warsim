@@ -77,6 +77,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   hurricane4: 'hawker-hurricane-mk-iv',
   ar234: 'arado-ar-234-blitz',
   meteor3: 'gloster-meteor-f3',
+  meteor8: 'gloster-meteor-f8',
   f8f: 'grumman-f8f-1-bearcat',
   f4u4: 'vought-f4u-4-corsair',
   b29: 'boeing-b-29-superfortress',

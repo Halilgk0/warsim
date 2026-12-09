@@ -282,6 +282,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   meteor3: { maxLoad: 600, hardpoints: [C(500, ['tank'])], presets: [{ id: 'tank', name: 'Karın tankı', place: [P('c', 'tank450')] }] },
+  // Meteor F.8: karın tankı; nasellerin dışında birer bomba askısı (2 × 1000 lb), dış kanatta dörder RP-3 rayı
+  meteor8: {
+    maxLoad: 1000, hardpoints: [C(500, ['tank']), W(454, ['bomb'], 1, { at: 0.62 }), R(4, { at: 0.78 })],
+    presets: [
+      { id: 'tank', name: 'Karın tankı', place: [P('c', 'tank450')] },
+      { id: 'rp3', name: '8 × RP-3 roket', place: [P('r', 'rp3', 4)] },
+      { id: 'rp3t', name: '8 × RP-3 + karın tankı', place: [P('r', 'rp3', 4), P('c', 'tank450')] },
+      { id: 'heavy', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+    ],
+  },
   f86f: {
     maxLoad: 1600, hardpoints: [W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 })],
     presets: [

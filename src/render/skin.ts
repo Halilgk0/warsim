@@ -38,6 +38,9 @@ const lin = (hex: number) => {
 const MK = {
   RAF_BLUE: lin(0x2b3a64),
   RAF_RED: lin(0xa8302c),
+  // 1947'den sonraki parlak rozet renkleri (D tipi)
+  RAF_BLUE_D: lin(0x22427f),
+  RAF_RED_D: lin(0xc42430),
   WHITE: lin(0xeeeee8),
   YELLOW: lin(0xd8b63c),
   BLACK: lin(0x1c1c1e),
@@ -163,6 +166,17 @@ const PARS = /* glsl */ `
       SK_FILL( max( inner, q.x + 0.41 ), ${MK.BLACK} )
       SK_FILL( max( inner, abs( q.x ) - 0.33 ), ${MK.DDR_RED} )
       SK_FILL( max( inner, 0.41 - q.x ), ${MK.DDR_GOLD} )
+    } else if ( nat == 8 ) {
+      // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
+      // yok); kuyruk bayrağı eşit şeritli
+      if ( kind > 1.5 ) {
+        float box = max( abs( q.x ) - 0.75, abs( q.y ) - 1.0 );
+        SK_FILL( box, ${MK.RAF_BLUE_D} )
+        SK_FILL( max( box, -q.x - 0.25 ), ${MK.WHITE} )
+        SK_FILL( max( box, -q.x + 0.25 ), ${MK.RAF_RED_D} )
+      } else {
+        SK_FILL( d - 1.0, ${MK.RAF_BLUE_D} ) SK_FILL( d - 0.667, ${MK.WHITE} ) SK_FILL( d - 0.333, ${MK.RAF_RED_D} )
+      }
     }
     return c;
   }

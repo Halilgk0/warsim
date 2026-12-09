@@ -156,7 +156,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dönüş 19,1 sn çıkıyor, 4'e 4'te D-9'u 80–7, P-51D'yi 83–4 yeniyordu; AFDU karşılaştırmalarına göre (dönüşte Fw 190 A'dan çok az,
       Bf 109 G'den biraz iyi, Mustang III ve Spitfire'dan geri) 0,70: 20,3 sn (Bf 109 G 20,6, Sea Fury 20,0), D-9'a 67–29, P-51D'ye
       65–25, Bf 109 G'ye 62–27, Spitfire XIV'e 11–29; `sim:bench`'te D-9 satırı (0,55–0,8); dörtlü inişte hasarsız ve yaralı 16/16;
-      yük iki tank, 2 × 500 ya da 1.000 lb; boş ağırlık ve yakıt varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      yük iki tank, 2 × 500 ya da 1.000 lb; boş ağırlık ve yakıt varsayım), Gloster Meteor F.8 (`meteor8`; Observer's Book of
+      Aircraft 1952'nin üç görünüş siluetinden (Commons, CC BY-SA 3.0; 57,6 px/m), yan ve üst görünüşte bindirilerek denetlendi;
+      F.3'ten 76 cm uzun gövde (boy 13,54 m, belge 13,59), G 42 kuyruğu (uzun, düz kenarlı; tepesi 2,53 m: duruş yüksekliği ~4,15 m,
+      belge 3,96), arkası metal kaplamalı şişirilmiş damla kanopi (çizimden 0,15 m geride: oyuncunun görselleriyle uzlaşma), F.4'ün
+      kesik kanadı (11,33 m) F.3 modelindekinden 0,15–0,2 m önde ve dışta daha az ok açılı (siluet ve fotoğraflardan; F.3'ün dayandığı
+      F.4 çizimiyle uyuşmuyor), Derwent 8'in büyük ağızlı naselleri (koyu kanal kanadın önünde biter, kanat ağızdan görünmesin),
+      burunda dört Hispano ağzı, burun tekeri 0,45 m önde (`meteorGear` `nz`); ayrıntılı 40 bin, düşük 5,8 bin üçgen; boya 1950–55
+      yüksek hız gümüşü; arma savaş sonrası D tipi (`liveries.ts` yeni ülke `ukd`, `MODEL_NATION`; `skin.ts` `nat == 8`: mavi, beyaz,
+      kırmızı eşit halkalar, kuyrukta eşit şeritler; Vampire ve Canberra hâlâ savaş armasında); İngiliz hafif şeridinde 6. basamak
+      (`j_nene`: Derwent 8 küçültülmüş bir Nene), ülke yolunda F.3'ün ardından (`PATH_PARENT`); deniz seviyesinde 965 km/sa (belge
+      3.050 m'de 965; simde orada 953, en hızlı yer deniz seviyesi), 9.000 m'de 892 (Mach sınırı: `mdd` 0,81, `cdWave` 0,14; 0,83'te
+      M 0,845'e çıkıyordu), deniz seviyesinde 46 m/sn, 6.000 m'ye 3,2 dk, tavan 13.100 m (`CEILINGS` 1,04, Oswald 0,7); deniz
+      seviyesinde sürekli dönüş 19,6 sn (MiG-15 19,9, F-86F 21,4, F.3 21,2); 4'e 4 dalaşta MiG-15'e 5–27, F-86F'ye 15–21, Vampire'a
+      21–25, F.3'e 52–10; dörtlü inişte hasarsız ve yaralı 16/16; yük karın tankı, 8 × RP-3 ya da 2 × 1.000 lb; boş ağırlık (pilot,
+      cephane ve yağla 5.200 kg) ve Oswald varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

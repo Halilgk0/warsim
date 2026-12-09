@@ -53,6 +53,58 @@ export const A1945_1952: Article[] = [
     ],
   },
   {
+    id: 'meteor8',
+    summary: t(
+      'Meteor’un en çok yapılan sürümü: uzatılmış gövde, yeni kuyruk, damla kanopi; 1950’lerin başında RAF Avcı Komutanlığı’nın bel kemiği.',
+      'The most-built Meteor: a stretched fuselage, a new tail and a teardrop canopy; the backbone of RAF Fighter Command in the early 1950s.',
+    ),
+    lead: t(
+      '1940’ların sonunda Meteor F.4 yeni tasarımların gerisinde kalmaya başlamıştı. Gloster onu daha güçlü Derwent 8 motorları, uzatılmış bir gövde, yeni bir kuyruk, fırlatma koltuğu ve görüşü açan bir damla kanopiyle yeniledi. Değişiklikler önce bir F.4’te denendi; asıl prototip VT150 ilk kez 12 Ekim 1948’de Moreton Valence’ta uçtu. RAF’a teslimatlar Ağustos 1949’da başladı. F.8, 1950–55 arasında Hunter ve Swift gelene dek RAF Avcı Komutanlığı’nın ana avcısıydı ve birçok ülkeye satıldı.',
+      'By the late 1940s the Meteor F.4 was falling behind newer designs. Gloster updated it with more powerful Derwent 8 engines, a stretched fuselage, a new tail, an ejection seat and a teardrop canopy with a much better view. The changes were first tried on a modified F.4; the true prototype, VT150, first flew at Moreton Valence on 12 October 1948, and deliveries to the RAF began in August 1949. From 1950 to 1955, until the Hunter and the Swift arrived, the F.8 was the main fighter of RAF Fighter Command, and it was sold to many countries.',
+    ),
+    facts: [
+      { k: K.first, v: t('12 Ekim 1948 (asıl prototip VT150)', '12 October 1948 (the true prototype, VT150)') },
+      { k: K.service, v: t('Ağustos 1949 (RAF’a ilk teslimatlar)', 'August 1949 (first deliveries to the RAF)') },
+      { k: K.maker, v: t('Gloster ve Armstrong Whitworth; Hollanda’da Fokker, Belçika’da Fairey lisansla', 'Gloster and Armstrong Whitworth; under licence by Fokker in the Netherlands and Fairey in Belgium') },
+      { k: K.built, v: t('Bütün Meteor’larla yaklaşık 3.900; en çok yapılan sürüm F.8', 'About 3,900 Meteors of all variants; the F.8 was the most-built') },
+      { k: K.engine, v: t('2 × Rolls-Royce Derwent 8, santrifüj akışlı turbojet, her biri 16 kN (3.600 lbf)', '2 × Rolls-Royce Derwent 8 centrifugal-flow turbojets, 16 kN (3,600 lbf) each') },
+      { k: K.speed, v: t('3.050 m’de 965 km/sa (600 mph); tavan 13.100 m', '965 km/h (600 mph) at 3,050 m; ceiling 13,100 m') },
+      { k: K.guns, v: t('Burunda 4 × 20 mm Hispano Mk V; kanat altında roket ya da iki 1.000 lb bomba', '4 × 20 mm Hispano Mk V in the nose; rockets or two 1,000 lb bombs under the wings') },
+      { k: K.crew, v: t('1', '1') },
+      { k: K.size, v: t('11,33 m / 13,59 m', '11.33 m / 13.59 m') },
+    ],
+    sections: [
+      {
+        h: t('Uzayan gövde, yeni kuyruk', 'A longer fuselage and a new tail'),
+        p: [
+          t(
+            'F.8’in gövdesi, ağırlık merkezini kaydırmak için 76 cm uzatıldı. Deneme uçuşlarında mermiler bitince uçağın kuyruk ağır kalıp yunuslama ekseninde kararsızlaştığı görüldü; Gloster sorunu, yarıda kalan tek motorlu G 42 (E.1/44) jet avcısının kuyruğunu Meteor’a takarak çözdü. Yeni kuyruk daha uzun ve düz kenarlıydı.',
+            'The F.8’s fuselage was stretched by 76 cm to shift the centre of gravity. Flight trials showed that once the ammunition was spent the aircraft became tail-heavy and unstable in pitch; Gloster cured it by fitting the tail of the abandoned single-engined G 42 (E.1/44) jet fighter. The new tail was taller and straighter-edged.',
+          ),
+          t(
+            'Derwent 8 motorları her biri 3.600 lbf (16 kN) itki veriyordu. Pilot artık bir Martin-Baker fırlatma koltuğunda oturuyordu ve “şişirilmiş” damla kanopi pilotun görüşünü çok iyileştirdi. Kanat, F.4’ten gelen kısa açıklıklı kanattı (11,33 m).',
+            'The Derwent 8 engines gave 3,600 lbf (16 kN) of thrust each. The pilot now sat on a Martin-Baker ejection seat, and the “blown” teardrop canopy greatly improved the pilot’s view. The wing was the clipped wing inherited from the F.4 (11.33 m).',
+          ),
+        ],
+      },
+      {
+        h: t('Kore’de 77. Filo', 'No. 77 Squadron in Korea'),
+        p: [
+          t(
+            'Kore Savaşı’nda Avustralya Kraliyet Hava Kuvvetleri’nin 77. Filosu, Nisan–Temmuz 1951’de Mustang’lerinden Meteor F.8’e geçti ve 29 Temmuz 1951’de Meteor’la harekâta başladı. Ok kanatlı MiG-15 daha hızlıydı, yüksekte açıkça üstündü; Meteor’lar hava muharebesinden çekilip çoğunlukla eskorta ve yerel hava savunmasına verildi, Ocak 1952’den itibaren de yere saldırıya kaydırıldı. RAF, Meteor’a roket takılmasına henüz izin vermemişti; filo izni ve donanımı kendisi hazırlayıp kanat altına sekiz 60 lb başlıklı roket taktı. Filonun pilotlarına kaynağa göre üç ile beş arasında MiG düşürmesi sayılır.',
+            'In the Korean War, No. 77 Squadron of the Royal Australian Air Force converted from its Mustangs to Meteor F.8s between April and July 1951 and began operations with the Meteor on 29 July 1951. The swept-wing MiG-15 was faster and clearly superior high up; the Meteors were taken out of air combat and given mainly escort and local air defence, and from January 1952 they were moved to ground attack. The RAF had not yet cleared the Meteor for rockets; the squadron cleared and fitted them itself, with eight rockets with 60 lb heads under the wings. Depending on the source, the squadron’s pilots are credited with between three and five MiGs.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda F.3’ten çok daha hızlı ve çok daha iyi tırmanan bir enerji avcısıdır: deniz seviyesinde 965 km/sa, 6.000 m’ye 3 dakikadan biraz fazla sürede çıkar. Yükseldikçe Mach sınırına takılır; 9.000 m’de hızı 890 km/sa’e iner. Alçakta sürekli dönüşte MiG-15’e denktir, ama MiG-15 yüksekte hem daha hızlı hem daha iyi tırmanır. Burnunda dört 20 mm top vardır; karın tankı, sekiz RP-3 roketi ya da iki 1.000 lb bomba taşıyabilir.',
+        'In the game it is an energy fighter far faster than the F.3 and a far better climber: 965 km/h at sea level and a little over 3 minutes to 6,000 m. As it climbs it runs into its Mach limit; at 9,000 m its speed falls to 890 km/h. At low level it matches the MiG-15 in a sustained turn, but up high the MiG-15 is both faster and the better climber. Its nose carries four 20 mm cannon; it can take a ventral tank, eight RP-3 rockets or two 1,000 lb bombs.',
+      ),
+    ],
+  },
+  {
     id: 'f8f',
     summary: t(
       'En küçük gövdeye en büyük motor: tırmanışta ilk jetlerle yarışan son Grumman pervanelisi.',

@@ -210,7 +210,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'me262' || spec.id === 'me262u4') return 1.88;
   // Kikka: yan görüntülerde gövde ekseni yerden 1,48 m (burun tekeri 0,4 m)
   if (spec.id === 'kikka') return 1.48;
-  if (spec.id === 'meteor3') return 1.62;
+  if (spec.id === 'meteor3' || spec.id === 'meteor8') return 1.62;
   if (spec.id === 'vampire') return 1.2;
   if (spec.id === 'he162') return 1.13;
   // Ar 234 B: yerde yükseklik 4,29 m, dikey kuyruğun tepesi model ekseninin 2,7 m üstünde

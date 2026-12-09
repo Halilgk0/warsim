@@ -21,7 +21,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, meteor8: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1343,7 +1343,7 @@ const SKIN_KINDS = new Set([
   'hurricane', 'ju87b', 'bf109e', 'spitfire', 'bf110', 'he111', 'i16', 'a6m', 'blenheim',
   'spitfire5', 'spitfire9', 'bf109f', 'bf109g', 'p47', 'il2', 'il2m3', 'typhoon', 'tempest', 'il10', 'sbd', 'ju87d', 'sb2c', 'ju88', 'b25', 'b17',
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
-  'me262', 'me262u4', 'meteor', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
+  'me262', 'me262u4', 'meteor', 'meteor8', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
   'seahurricane', 'hurricane4', 'spitfire14',
 ]);
@@ -1952,11 +1952,12 @@ function kikkaGear(gh: number): Geo[] {
 }
 
 /** Meteor takımı: iç kanattan iner (3,1 m iz), burun bacağı arkaya toplanır. */
-function meteorGear(gh: number): Geo[] {
+/** Meteor takımı; nz: burun bacağının öne kayması (F.8'in uzun burnu). */
+function meteorGear(gh: number, nz = 0): Geo[] {
   return jetGear({
     main: { x: 1.57, z: 0, top: -0.4, axle: -gh + 0.39, rw: 0.39, tw: 0.2, dx: 0.04, door: { dx: 0.11, top: -0.46, bot: -1.14, w: 0.52, r: 0.12 } },
-    nose: { topY: -0.5, topZ: 3.75, axle: -gh + 0.31, z: 3.97, rw: 0.31, tw: 0.15 },
-    belly: { x: 0.26, y: -0.58, z0: 3.7, z1: 2.6, h: 0.26 },
+    nose: { topY: -0.5, topZ: 3.75 + nz, axle: -gh + 0.31, z: 3.97 + nz, rw: 0.31, tw: 0.15 },
+    belly: { x: 0.26, y: -0.58, z0: 3.7 + nz, z1: 2.6 + nz, h: 0.26 },
   });
 }
 
@@ -2557,6 +2558,86 @@ function defineModel(key: string): ModelDef {
           { p: [W.tipX + 0.2, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'red' },
           { p: [-W.tipX - 0.2, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'green' },
           { p: [0, 0.9, -8.0], kind: 'white' },
+          { p: [1.2, -0.56, 0.9], kind: 'landing' },
+        ],
+      };
+    }
+    case 'meteor8': {
+      // Meteor F.8 (G.41K). Ölçüler 1952 Observer siluetinden (yandan ve alttan görünüş, 57,6 px/m) ve fotoğraflardan; kanat,
+      // nasel ve gövdenin ortası F.3 ile aynı (F.4 çiziminden). Kanattan önce 76 cm uzatılmış gövde: uzun, sivri burun, yanlarında
+      // dört 20 mm ağzı; kokpit F.3'ünkünden biraz önde. Damla kanopinin camlı ön kısmı, arkasında sırta inen metal kaplama.
+      // F.4 kanadı: açıklık 11,33 m, kesik küt uçlar. Derwent 8 nasellerinin ağzı geniş, ortasında ayırıcı yok. G 42'den gelen
+      // kuyruk: düz kenarlı, uzun dikey kuyruk; yatay kuyruk dikey kuyruğun ortasında, birleşimde mermi biçimli kaplama; dümen
+      // yatay kuyruğun altında da sürer, gövdenin ucunun arkasına iner.
+      const H = new JetHull([
+        [5.36, 0.01, -0.13, -0.2, -0.17], [5.24, 0.19, 0.0, -0.37, -0.19], [5.01, 0.3, 0.11, -0.48, -0.18], [4.8, 0.37, 0.2, -0.53, -0.16],
+        [4.6, 0.43, 0.29, -0.58, -0.14], [4.3, 0.5, 0.38, -0.62, -0.12], [3.97, 0.555, 0.46, -0.65, -0.1], [3.6, 0.6, 0.5, -0.67, -0.09],
+        [3.1, 0.63, 0.56, -0.69, -0.07], [2.31, 0.645, 0.64, -0.7, -0.04], [1.0, 0.65, 0.71, -0.73, -0.02], [-0.87, 0.61, 0.68, -0.61, 0.02],
+        [-2.92, 0.5, 0.66, -0.42, 0.08], [-5.54, 0.27, 0.63, -0.09, 0.24], [-6.5, 0.18, 0.6, 0.02, 0.3], [-7.3, 0.09, 0.55, 0.17, 0.36],
+        [-7.75, 0.02, 0.46, 0.34, 0.4],
+      ], 2.15);
+      // Kanat siluete ve üstten fotoğraflara göre F.3 modelinden 0,15–0,2 m önde; dış kanadın çeyrek veter çizgisi neredeyse dik
+      // (hücum kenarı ~9° geri, firar kenarı ~19° ileri)
+      const Wi: WingOpts = { x0: 0.4, z: 1.4, root: 3.4, y: -0.28, tipX: 2.5, tip: 3.25, sweep: 0.08, dihedral: 0, t: 0.42 };
+      const W: WingOpts = { x0: 2.97, z: 1.25, root: 2.96, y: -0.26, tipX: 5.55, tip: 1.66, sweep: 0.42, dihedral: 3.9, t: 0.35 };
+      const T: WingOpts = { x0: 0.06, z: -5.8, root: 1.6, y: 1.47, tipX: 2.15, tip: 0.7, sweep: 0.66, dihedral: 0, t: 0.12 };
+      const tipY = W.y + (W.tipX - W.x0) * tanD(W.dihedral);
+      const up = new THREE.Vector3(0, 1, 0);
+      const NX = 2.3;
+      const NY = -0.31;
+      const nacelle = (sd: number): Geo[] => {
+        const o = { x: sd * NX, y: NY };
+        return [
+          // Derwent 8: geniş ağız (iç yarıçap ~0,34 m), kalın yuvarlak dudak; içeride koyu kanal, kanadın hücum kenarının önünde
+          // kapanır (yoksa nasel içinden geçen kanat ağızdan görünüyor)
+          body([[1.62, 0.33], [2.06, 0.345], [2.22, 0.38], [2.27, 0.43], [2.22, 0.49], [1.92, 0.57], [0.86, 0.625], [0.21, 0.63], [-0.87, 0.565], [-2.32, 0.37], [-2.92, 0.26], [-3.02, 0.25]], 12, { ...o, smooth: true }),
+          tag(body([[1.45, 0.3], [1.64, 0.325]], 12, o), 'dark'),
+          tag(new THREE.CircleGeometry(0.3, sg(12)).translate(o.x, o.y, 1.45), 'dark'),
+          tag(body([[-3.01, 0.235], [-2.5, 0.2]], 12, o), 'dark'),
+          tag(new THREE.CircleGeometry(0.2, sg(12)).rotateY(Math.PI).translate(o.x, o.y, -2.5), 'dark'),
+          tag(new THREE.ConeGeometry(0.09, 0.26, sg(8)).rotateX(-Math.PI / 2).translate(o.x, o.y, -2.64), 'dark'),
+        ];
+      };
+      return {
+        solids: [
+          H.geo(13),
+          ...[1, -1].flatMap((sd) => [[-0.04, 4.32], [-0.34, 4.32]].map(([y, z]) => portAt(sd * H.sideX(z, y), y, z, 0.035, 0.27))),
+          tag(H.patch(1, 3.05, 2.0, Math.PI / 2 - 0.4, Math.PI / 2 + 0.4, 0.006), 'dark'),
+          ...jetCanopy({
+            screen: [[3.62, 0.17, 0.53, 0.3, 0.5], [3.0, 0.37, 0.96, 0.3, 0.66]],
+            glass: [[3.0, 0.37, 0.96, 0.3, 0.66], [2.78, 0.395, 1.02, 0.3, 0.68], [2.55, 0.405, 1.035, 0.3, 0.69], [2.3, 0.4, 1.02, 0.3, 0.7], [2.05, 0.38, 0.98, 0.3, 0.7]],
+            aft: [[2.07, 0.38, 0.98, 0.3, 0.7], [1.8, 0.33, 0.92, 0.35, 0.7], [1.55, 0.25, 0.85, 0.4, 0.7], [1.32, 0.14, 0.77, 0.45, 0.7], [1.15, 0.03, 0.72, 0.5, 0.7]],
+            frames: [3.0, 2.06],
+            posts: [[0.1, 0.55, 3.6], [0.27, 0.94, 3.02]],
+            pilot: { z: 2.45, len: 1.6, h: 0.34, y: 0.66, w: 0.36 },
+          }),
+          // İç kanat (nasele kadar, flaplı) ve dış kanat (kanatçık); uç küt, köşeleri yuvarlak
+          ...controlWing(Wi, 0.78, [[0, 0.62, 'flap'], [0.62, 1, null]]),
+          ...controlWing(W, 0.76, [[-0.2, 0, null], [0, 0.95, 'aileron'], [0.95, 1, null]], 1.2),
+          // Kökteki içbükey firar kaplaması
+          ...[1, -1].map((sd) => airfoilPart([
+            { le: new THREE.Vector3(sd * 0.35, -0.28, -1.8), c: 1.0, t: 0.13 },
+            { le: new THREE.Vector3(sd * 0.72, -0.28, -1.85), c: 0.42, t: 0.08 },
+            { le: new THREE.Vector3(sd * 1.25, -0.28, -1.9), c: 0.1, t: 0.03 },
+          ], up, 0, 1)),
+          ...nacelle(1),
+          ...nacelle(-1),
+          // Dalış frenleri: iç kanat üstünde, arka kenarından menteşeli, ön kenarı kalkar; altında koyu yuva
+          ...[1, -1].flatMap((sd) => [
+            tag(new THREE.BoxGeometry(0.74, 0.008, 0.17).translate(sd * 1.26, -0.178, -1.05), 'dark'),
+            ...joint(sd > 0 ? 'airbrakeL' : 'airbrakeR', [sd * 1.26, -0.17, -1.15], [new THREE.BoxGeometry(0.78, 0.014, 0.2).translate(sd * 1.26, -0.17, -1.05)], false, [sd, 0, 0]),
+          ]),
+          ...controlWing(T, 0.62, [[0, 0.96, 'elevator'], [0.96, 1, null]], 2.2),
+          // Dikey kuyruk: [y, hücum kenarı z] ve dümen [y, firar kenarı z], menteşe z −7,42 (geo_al tek satır okur)
+          ...hingedFin(H, [[0.52, -5.93], [0.67, -6.01], [0.9, -6.13], [1.29, -6.34], [1.68, -6.55], [2.08, -6.76], [2.3, -6.9], [2.43, -7.01], [2.5, -7.12], [2.53, -7.25]], [[0.4, -8.2], [0.75, -8.15], [1.15, -8.08], [1.5, -8.0], [1.95, -7.95], [2.25, -7.89], [2.4, -7.83], [2.48, -7.74], [2.53, -7.6]], -7.42, 0.15, 0.06),
+          body([[-5.92, 0.01], [-6.2, 0.07], [-7.7, 0.07], [-8.18, 0.01]], 8, { y: 1.47, sy: 0.8, smooth: true }),
+        ],
+        props: [],
+        markZ: -3.9,
+        lights: [
+          { p: [W.tipX + 0.15, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'red' },
+          { p: [-W.tipX - 0.15, tipY, W.z - W.sweep - W.tip * 0.45], kind: 'green' },
+          { p: [0, 0.75, -8.17], kind: 'white' },
           { p: [1.2, -0.56, 0.9], kind: 'landing' },
         ],
       };
@@ -10258,6 +10339,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'me262' || kind === 'me262u4') return schwalbeGear(gearHeight(spec));
   if (kind === 'kikka') return kikkaGear(gearHeight(spec));
   if (kind === 'meteor') return meteorGear(gearHeight(spec));
+  if (kind === 'meteor8') return meteorGear(gearHeight(spec), 0.45);
   if (kind === 'vampire') return vampireGear(gearHeight(spec));
   if (kind === 'he162') return salamanderGear(gearHeight(spec));
   if (kind === 'ar234') return blitzGear(gearHeight(spec));

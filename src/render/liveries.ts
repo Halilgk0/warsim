@@ -129,6 +129,8 @@ export const LIVERIES: Record<string, Livery> = {
   tempest: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   typhoon: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
   meteor: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY),
+  // Meteor F.8: 1950–55 RAF avcıları yüksek hız gümüşü (sonra kamuflaj)
+  meteor8: metal(),
   mosquito: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { skin: 'wood' }),
   blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
@@ -265,13 +267,14 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr' };
+// Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı).
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

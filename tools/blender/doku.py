@@ -159,6 +159,8 @@ STYLES.update({
     'he162': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.0, sy=0.0, feather=0.06, cell=1.2),
     'ar234': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.3, ndemarc=-0.1, sy=0.0, feather=0.06, cell=1.6, walk_both=True),
     # Meteor F.3: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky gövde bandı, sarı hücum kenarı
+    # Meteor F.8: yüksek hız gümüşü (1950–55), burunda parlama önleyici yok
+    'meteor8': dict(scheme='metal', demarc=-2, spec=0.5),
     'meteor': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, ndemarc=-0.1, band=0xC4C8A4, le=0xD8A23A, walk_both=True),
     # Vampire FB.5: Dark Green / Dark Sea Grey üst, PRU Blue alt
     'vampire': dict(scheme='raf', camo=(0x435038, 0x525C60), under=0x5A7389, demarc=0.0, ndemarc=0.0),
@@ -183,7 +185,7 @@ STYLES.update({
     'kikka': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.5, ndemarc=0.05, soft_demarc=True, spec=0.3,
                   le=0xD8A23A, le_span=(0.05, 0.7), le_w=0.05),
 })
-for _k in ('me262', 'he162', 'ar234', 'meteor', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka', 'su9', 'mig9'):
+for _k in ('me262', 'he162', 'ar234', 'meteor', 'meteor8', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka', 'su9', 'mig9'):
     STYLES[_k]['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
 # F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici
@@ -233,6 +235,8 @@ META_FIX = {
     # Tempest V: geo_al dikey kuyruğun alt ucunu dümenden okur (gövdenin altına dek iniyor, y −0,43); kuyruk maskesi arka gövdenin orta
     # şeridini kaplayıp Sky bandını üstte ve altta kesiyor, alt yüzü kamuflaja boyuyordu. Alt uç bant hizasında gövdenin üstüne (0,55)
     'tempest': dict(fins=[dict(x=0, ymin=0.64, ymax=1.795, zmax=-3.95, zmin=-6.692, hz=-6.034, t=0.14)]),
+    # Meteor F.8: dümen gövde ucunun arkasına iner (y 0,4); kuyruk maskesi sırttan (y 0,58) başlasın
+    'meteor8': dict(fins=[dict(x=0, ymin=0.58, ymax=2.53, zmax=-5.93, zmin=-8.2, hz=-7.42, t=0.15)]),
 }
 if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}
