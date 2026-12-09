@@ -101,6 +101,8 @@ STYLES = {
     # MiG-3 (1941): düz AII yeşili üst, AMT-7 açık mavi alt; ahşap dış kanat ve arka gövde (kokpitin arkası)
     # Il-4: AMT-4 / AMT-6 yaz boyası, altı AMT-7; dümenler kumaş
     'il4': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=2.2, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
+    # Pe-8: Il-4 ile aynı yaz boyası; büyük uçakta lekeler daha iri
+    'pe8': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=3.0, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     # LaGG-3: 1942 yaz boyası; motor kaportası metal, kokpitten geriye gövde ve kanat ahşap (delta kontrplak)
     'lagg3': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cowl=-0.35, wood_aft=-0.45, wood_wing=True, cell=1.6, feather=0.14, fabric=('ail', 'elev', 'rud')),
     'mig3': dict(scheme='plain', top=0x56653A, under=0x93B2C4, demarc=-0.3, soft_demarc=True, cowl=-0.2, wood_aft=-2.0, wood_wing=True, fabric=('ail', 'elev', 'rud'), spec=0.28),

@@ -347,6 +347,62 @@ export const A1940_1941: Article[] = [
     ],
   },
   {
+    id: 'pe8',
+    summary: t(
+      'Dört motorlu Sovyet ağır bombardıman uçağı: yalnız 93 tane yapıldı; 1941’de Berlin’e uçtu, 1942’de Molotov’u Britanya’ya ve ABD’ye götürdü.',
+      'A four-engined Soviet heavy bomber: only 93 were built; it flew to Berlin in 1941 and carried Molotov to Britain and the United States in 1942.',
+    ),
+    lead: t(
+      'Pe-8, savaş yıllarında Sovyetler Birliği’nin tek dört motorlu ağır bombardıman uçağıydı. Tupolev’in bürosunda Vladimir Petlyakov’un ekibi ANT-42 adıyla tasarladı, önce TB-7 adıyla üretildi; Petlyakov 1942’de bir uçak kazasında ölünce onun adını aldı. Gövdesi derin ve uzundu: burnunda çift makineli tüfekli cam bir taret, sırtında ve kuyruğunda 20 mm toplu taretler, iç motorların arkasında birer nişancı yeri vardı. Motor sıkıntısı ve fabrikaların başka işlere ayrılması yüzünden yalnız 93 tane yapıldı.',
+      'The Pe-8 was the Soviet Union’s only four-engined heavy bomber of the war years. Vladimir Petlyakov’s team at Tupolev’s bureau designed it as the ANT-42, and it was first built as the TB-7; when Petlyakov died in an air crash in 1942 it was named after him. Its fuselage was deep and long: a glazed turret with twin machine guns in the nose, 20 mm cannon turrets on the back and in the tail, and a gunner’s position behind each inboard engine. Because of engine troubles and factories being turned to other work, only 93 were built.',
+    ),
+    facts: [
+      { k: K.first, v: t('27 Aralık 1936 (ANT-42 prototipi)', '27 December 1936 (ANT-42 prototype)') },
+      { k: K.service, v: t('1940 (TB-7 adıyla); 1942’den Pe-8', '1940 (as the TB-7); Pe-8 from 1942') },
+      { k: K.designer, v: t('Vladimir Petlyakov (Tupolev bürosu)', 'Vladimir Petlyakov (Tupolev bureau)') },
+      { k: K.built, v: t('93', '93') },
+      { k: K.engine, v: t('4 × Mikulin AM-35A, 12 silindirli sıvı soğutmalı V motor (başka örneklerde dizel ya da yıldız motor)', '4 × Mikulin AM-35A, 12-cylinder liquid-cooled V engine (other examples had diesel or radial engines)') },
+      { k: K.speed, v: t('Yaklaşık 443 km/sa, 6.360 m’de', 'About 443 km/h at 6,360 m') },
+      { k: K.guns, v: t('Burun taretinde 2 × 7,62 mm ShKAS, sırt ve kuyruk taretlerinde birer 20 mm ShVAK, iç naselin arkalarında birer 12,7 mm UBT; 4.000 kg’a kadar bomba', '2 × 7.62 mm ShKAS in the nose turret, a 20 mm ShVAK each in the dorsal and tail turrets, a 12.7 mm UBT each at the back of the inboard nacelles; up to 4,000 kg of bombs') },
+      { k: K.crew, v: t('11', '11') },
+      { k: K.size, v: t('23,59 m / 39,13 m', '23.59 m / 39.13 m') },
+    ],
+    sections: [
+      {
+        h: t('Yüksekten uçan bombardıman uçağı', 'A bomber for high altitude'),
+        p: [
+          t(
+            'ANT-42, avcıların erişemeyeceği yükseklikte uçacak bir bombardıman uçağı olarak düşünüldü. İlk örneklerde gövdenin içinde beşinci bir motor vardı: dört motorun havasını sıkıştıran ortak bir kompresörü çeviriyordu. Bu düzen karmaşık çıktı; seri uçaklarda yerini motorların kendi kompresörleri aldı. Sorun hep motordu: denenen dizel motorlar arıza yaptı, AM-35A ise MiG-3 avcısına da gerekiyordu. Uçak bu yüzden farklı motorlarla küçük partiler hâlinde yapıldı.',
+            'The ANT-42 was conceived as a bomber that would fly higher than fighters could reach. The first examples had a fifth engine inside the fuselage: it drove a common compressor that pressurised the air for all four engines. The arrangement proved complicated, and production aircraft used the engines’ own superchargers instead. The engines were the constant problem: the diesels that were tried kept failing, and the AM-35A was also needed for the MiG-3 fighter. So the aircraft was built in small batches with different engines.',
+          ),
+          t(
+            'Savunma silahları uçağın her yanını kapsıyordu. Burunda çift ShKAS’lı döner cam taret, altında navigatörün sık çerçeveli camı vardı. Kanadın arkasında, sırttaki taret ve kuyruğun ucundaki cam kubbe 20 mm ShVAK topu taşıyordu. İç motor naselleri kanadın arkasına uzanır, ucundaki küçük camlı yerde bir nişancı alt ve arka yarım küreyi 12,7 mm UBT ile korurdu. Ana takım geriye, bu naselin içine toplanırdı.',
+            'Its defensive guns covered every side. In the nose was a rotating glazed turret with twin ShKAS, and below it the navigator’s densely framed glazing. Behind the wing, the dorsal turret and the glazed dome at the tip of the tail each carried a 20 mm ShVAK cannon. The inboard engine nacelles extended behind the wing, and from a small glazed position at their tip a gunner covered the lower and rear hemisphere with a 12.7 mm UBT. The main gear retracted rearward into these nacelles.',
+          ),
+        ],
+      },
+      {
+        h: t('Berlin ve Molotov’un uçuşu', 'Berlin and Molotov’s flight'),
+        p: [
+          t(
+            '1941 Ağustosu’nda TB-7’ler Leningrad yakınından kalkıp Berlin’e bir gece saldırısı yaptı. Saldırı kötü geçti: motor arızaları ve kayıplar yüzünden uçakların çoğu hedefe varamadı ya da geri dönemedi; tümen komutanı Mihail Vodopyanov’un uçağı da dönüşte yere indi. Pe-8’ler sonraki yıllarda uzun menzilli havacılıkta, çoğunlukla geceleri, düşman gerisindeki demiryollarını ve şehirleri bombaladı; 1943’te 5.000 kg’lık FAB-5000 bombasını da attılar.',
+            'In August 1941 TB-7s took off from near Leningrad and made a night raid on Berlin. The raid went badly: because of engine failures and losses, most aircraft either did not reach the target or did not return; the aircraft of the division commander, Mikhail Vodopyanov, also came down on the way back. In the following years Pe-8s of long-range aviation bombed railways and cities behind enemy lines, mostly at night; in 1943 they also dropped the 5,000 kg FAB-5000 bomb.',
+          ),
+          t(
+            'En ünlü uçuşu bir bombardıman görevi değildi. Mayıs 1942’de Endel Pusep’in kullandığı bir Pe-8, Dışişleri Halk Komiseri Vyaçeslav Molotov’u işgal altındaki Avrupa’nın üstünden Britanya’ya, oradan da ABD’ye götürüp geri getirdi. Uzun ve yüksek uçabilmesi, onu bu yolculuk için seçilen uçak yaptı.',
+            'Its most famous flight was not a bombing mission. In May 1942 a Pe-8 flown by Endel Pusep carried the People’s Commissar for Foreign Affairs, Vyacheslav Molotov, over occupied Europe to Britain, on to the United States and back. Its ability to fly far and high made it the aircraft chosen for the journey.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır yatay bombardıman uçağıdır: Il-4’ün 2,5 tonuna karşı 4 tona kadar bomba taşır, ama yavaştır, geç tırmanır ve dönüşte hantaldır. Bölmesinde yirmi FAB-100, sekiz FAB-250 ya da altı FAB-500 taşır; ağır bomba askısı araştırılınca dört FAB-1000 de alır. Burun taretinde çift ShKAS, sırtta ve kuyrukta 20 mm ShVAK, iç naselin arkasında birer 12,7 mm UBT vardır: arkadan ve alttan saldıran avcıya karşı güçlüdür.',
+        'In the game it is a heavy level bomber: it carries up to 4 tonnes of bombs against the Il-4’s 2.5, but it is slow, climbs slowly and is clumsy in a turn. Its bay takes twenty FAB-100s, eight FAB-250s or six FAB-500s; once the heavy bomb rack is researched it also carries four FAB-1000s. It has twin ShKAS in the nose turret, 20 mm ShVAK on the back and in the tail, and a 12.7 mm UBT behind each inboard nacelle: it is strong against fighters attacking from behind and below.',
+      ),
+    ],
+  },
+  {
     id: 'lagg3',
     summary: t(
       'Tümüyle ahşap Sovyet avcısı: sağlam ama ağır; gövdesinden La-5 ve La-7 doğdu.',

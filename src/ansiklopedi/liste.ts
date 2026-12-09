@@ -28,6 +28,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   mig3: 'mikoyan-gurevich-mig-3',
   lagg3: 'lavochkin-gorbunov-gudkov-lagg-3',
   il4: 'ilyushin-il-4',
+  pe8: 'petlyakov-pe-8',
   spitfire5: 'supermarine-spitfire-mk-vb',
   bf109f: 'messerschmitt-bf-109-f-4',
   il2: 'ilyushin-il-2',

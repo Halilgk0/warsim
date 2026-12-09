@@ -464,6 +464,8 @@ function turret(name: string, offset: [number, number, number], yaw: number, yaw
 /** Taret adları İngilizcede (uzun ifadeler önce). */
 const turretName = terms([
   ['Burun altı', 'Under-nose'],
+  ['Sağ nasel', 'Right nacelle'],
+  ['Sol nasel', 'Left nacelle'],
   ['Arka karın', 'Rear ventral'],
   ['Arka nişancı', 'Rear gunner'],
   ['Arka sırt', 'Rear dorsal'],
@@ -1597,6 +1599,33 @@ const DEFS: AircraftDef[] = [
     buildTime: 280, cruiseAlt: 4500, vmaxKmh: 410, vmaxAlt: 6400,
   },
   {
+    // Pe-8 (AM-35A'lı seri, 1941): açıklık 39,13 m, kanat alanı 188,66 m², boş 18.571 kg, normal kalkış 27.000 kg (en çok 35.000);
+    // dört Mikulin AM-35A (kalkışta 1.350 bg, 6.000 m'de 1.200 bg); 6.360 m'de 443 km/sa, tavan 9.300 m. Bomba normal 2.000, en çok
+    // 4.000 kg. Burun taretinde çift ShKAS, sırt ve kuyruk taretlerinde ShVAK, iç motor nasellerinin arkasında birer UBT; 11 kişi.
+    // (airpages.ru çizimi ve tablosu, en/ru.wikipedia; airpages'teki 553 km/sa dizgi hatası sayıldı.)
+    id: 'pe8', name: 'Petlyakov Pe-8', abbr: 'Pe-8', origin: 'Sovyetler Birliği', year: 1941,
+    generation: 'P1', role: 'bomber', model: 'pe8',
+    description: 'Petlyakov’un dört motorlu ağır bombardıman uçağı; az sayıda (93) yapıldı. Ağustos 1941’de Berlin’i bombaladı, 1942’de biri Molotov’u Britanya’ya ve Washington’a taşıdı. Bölmesinde 4 tona kadar bomba alır; burun taretinde çift ShKAS, sırt ve kuyruk taretlerinde 20 mm ShVAK, iç motor nasellerinin arkasında birer UBT vardır. Yüksekte uçmak için yapılmıştır ama yavaştır.',
+    hp: 900, armor: 0.15, crew: 11, engine: inline('4 × Mikulin AM-35A', 883, 6200, { count: 4, propEff: 0.72, sl: 1.06 }),
+    massEmpty: 19000, fuelKg: 5000, wingArea: 188.66, span: 39.13, clMax: 1.45, oswald: 0.78, mcrit: 0.58, vneKmh: 520, nMax: 3,
+    roll: [16, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
+    guns: [],
+    turrets: [
+      turret('Burun (çift)', [0, 0.17, 7.2], 0, 50, [-40, 40], gun('mg762', 2, 1000)),
+      turret('Sırt', [0, 1.3, -2.76], 180, 175, [3, 80], gun('shvak', 1, 200)),
+      turret('Kuyruk', [0, 0.2, -15.4], 180, 40, [-35, 35], gun('shvak', 1, 200)),
+      turret('Sol nasel', [3.4, -1.4, -2.6], 180, 35, [-40, 10], gun('ubt', 1, 400)),
+      turret('Sağ nasel', [-3.4, -1.4, -2.6], 180, 35, [-40, 10], gun('ubt', 1, 400)),
+    ],
+    loadouts: [
+      bombs('b100x20', '20 × FAB-100', BOMBS.b100, 20, 0),
+      bombs('b250x8', '8 × FAB-250', BOMBS.b250, 8, 0),
+      bombs('b500x6', '6 × FAB-500', BOMBS.b500, 6, 0),
+      bombs('b1000x4', '4 × FAB-1000', BOMBS.b1000, 4, 0, 'w_heavybomb'),
+    ],
+    buildTime: 440, cruiseAlt: 6000, vmaxKmh: 443, vmaxAlt: 6360,
+  },
+  {
     // Yak-1 (M-105PF'li, 1942): boş 2.394 kg, yüklü ~2.850 kg; kanat alanı 17,15 m²; ~5.000 m'de yaklaşık 580 km/sa; tavan 10.000 m.
     // Ahşap kanat, kumaş kaplı çelik boru arka gövde; arka cam yüzünden geri görüş kısıtlı. Göbekten ShVAK, burunda iki ShKAS.
     id: 'yak1', name: 'Yakovlev Yak-1', abbr: 'Yak-1', origin: 'Sovyetler Birliği', year: 1941,
@@ -2062,7 +2091,7 @@ const LENGTHS: Record<string, number> = {
   hurricane1: 9.58, spitfire1: 9.12, spitfire5: 9.12, spitfire9: 9.47, meteor3: 12.57, f86f: 11.4, f86f40: 11.4, bf109e: 8.64, bf109f: 8.94,
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
-  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, yak9p: 8.55, su9: 10.546, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
+  b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, il4: 14.76, pe8: 23.2, yak9p: 8.55, su9: 10.546, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, lancaster: 21.11, mosquito: 12.47, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };

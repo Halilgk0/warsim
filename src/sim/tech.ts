@@ -255,6 +255,8 @@ export const TECH: TechNode[] = [
     ac('lagg3', 'enerji', 3, 160, ['m_v12']),
     // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak
     ac('il4', 'bombardiman', 2, 160, ['m_radial1']),
+    // Pe-8 (1941): Sovyet bombardıman şeridinde Il-4'ün ardından dört motorlu ağır bombardıman (B-17G, Lancaster ve He 177 ile aynı basamak)
+    ac('pe8', 'bombardiman', 4, 280, ['m_v12']),
     // Yak-9P (1946): dönüş avcısı şeridinde Yak-3'ün ardından (Sea Fury ve Vampire ile aynı basamak)
     ac('yak9p', 'hafif', 5, 230, ['m_v12']),
     // Su-9 (1946 prototipi): Sovyet enerji şeridinde La-7 ile MiG-15 arasında, ilk Sovyet jeti (Me 262 ile aynı basamak)

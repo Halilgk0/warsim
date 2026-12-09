@@ -166,6 +166,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   bomb('fab100', 'FAB-100 (100 kg)', 'FAB-100', BOMBS.b100, SU),
   bomb('fab250', 'FAB-250 (250 kg)', 'FAB-250', BOMBS.b250, SU),
   bomb('fab500', 'FAB-500 (500 kg)', 'FAB-500', BOMBS.b500, SU),
+  bomb('fab1000', 'FAB-1000 (1000 kg)', 'FAB-1000', BOMBS.b1000, SU, ['w_heavybomb']),
   // İngiliz / Amerikan libre serisi
   bomb('lb100', 'AN-M30 (100 lb)', '100 lb', BOMBS.lb100, LB),
   bomb('lb250', 'GP 250 lb (113 kg)', '250 lb', BOMBS.lb250, LB),
@@ -395,6 +396,17 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     presets: [
       { id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] },
       { id: 'rk', name: '6 × RS-82 roket', place: [P('r', 'rs82', 3)] },
+    ],
+  },
+  // Pe-8: uzun bomba bölmesi, en çok 4.000 kg (FAB-1000'e kadar; FAB-1000 ağır bomba askısı ister)
+  pe8: {
+    maxLoad: 4000,
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 20, 1000, ['bomb'])],
+    presets: [
+      { id: 'b100x20', name: '20 × FAB-100', place: [P('b', 'fab100', 20)] },
+      { id: 'b250x8', name: '8 × FAB-250', place: [P('b', 'fab250', 8)] },
+      { id: 'b500x6', name: '6 × FAB-500', place: [P('b', 'fab500', 6)] },
+      { id: 'b1000x4', name: '4 × FAB-1000', place: [P('b', 'fab1000', 4)] },
     ],
   },
   // Il-4: bölmede 10 × FAB-100; orta kanadın altındaki iki dış askı (DER-19) ve gövde altı FAB-500'e kadar (en çok 2.500 kg)
