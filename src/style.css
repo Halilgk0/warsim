@@ -3347,30 +3347,8 @@ button.mm-ea:hover { background: #ecc47f; }
 .gb .close { background: var(--chip); color: var(--ink); min-width: 32px; min-height: 32px; }
 .gb-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(270px * var(--ui)), 30%); min-height: 0; }
 
-/* Sahne: yıldızlı gece göğü, ufukta soluk kutup ışığı; çizim tuvali saydam ve üstte */
-.gb-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, #4b6fa6 0%, #1d3561 40%, #0b1630 78%); }
-.gb-sky {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(1px 1px at 9% 14%, rgba(255, 255, 255, 0.8), transparent 60%),
-    radial-gradient(1px 1px at 27% 6%, rgba(255, 255, 255, 0.6), transparent 60%),
-    radial-gradient(1.5px 1.5px at 43% 19%, rgba(255, 255, 255, 0.75), transparent 60%),
-    radial-gradient(1px 1px at 58% 8%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1.5px 1.5px at 71% 24%, rgba(255, 255, 255, 0.7), transparent 60%),
-    radial-gradient(1px 1px at 88% 11%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(1px 1px at 18% 31%, rgba(255, 255, 255, 0.4), transparent 60%),
-    radial-gradient(1px 1px at 94% 33%, rgba(255, 255, 255, 0.4), transparent 60%);
-}
-.gb-sky::before {
-  content: ''; position: absolute; left: -10%; right: -10%; top: 4%; height: 46%;
-  background:
-    radial-gradient(ellipse 38% 46% at 30% 60%, rgba(90, 230, 170, 0.2), transparent 70%),
-    radial-gradient(ellipse 32% 40% at 62% 48%, rgba(120, 170, 255, 0.16), transparent 70%),
-    radial-gradient(ellipse 26% 36% at 82% 62%, rgba(190, 120, 255, 0.13), transparent 70%);
-  filter: blur(calc(6px * var(--ui)));
-  animation: gbAurora 14s ease-in-out infinite alternate;
-}
-@keyframes gbAurora { from { transform: translateX(-3%) skewX(-6deg); opacity: 0.75; } to { transform: translateX(3%) skewX(6deg); opacity: 1; } }
+/* Sahne: gök, ay ve kutup ışığı 3B sahnede (render/giftScene.ts); bu zemin yalnız ilk kare çizilene dek görünür */
+.gb-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: linear-gradient(#060d22, #11244f 62%, #3a5487); }
 .gb-stage canvas { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; }
 
 /* Basamak merdiveni: fişeğin dumanı hangi basamaktaysa o yanar */

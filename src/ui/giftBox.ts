@@ -4,7 +4,7 @@
 // mağaza, olasılıklar, garantiler ve koleksiyon. Sandık mağazadan alınır (kullanıcı: "sandığın yeri satın alma yeri olsun, şimdilik
 // ücretsiz, Polar'a ürün bağlamayalım; fiyatı herkese açarken ayarlarız"): skins.ts `buyCrates`, sayısı cihazda.
 //
-// Sahne: ladinlerin arasında karlı açıklık. Pencere açılınca bir sandık karda bekler; "Sandığı aç" (ya da sandığa dokunmak) yanındaki
+// Sahne: ladinlerin arasında, vadiye ve aylı göğe bakan karlı açıklık (çevresi render/giftScene.ts). Pencere açılınca bir sandık karda bekler; "Sandığı aç" (ya da sandığa dokunmak) yanındaki
 // işaret fişeğini yakar (sandık yoksa açıklık boştur, "Sandık al" ister): dumanı yaygının renginden başlar, sandığın basamağına kadar basamak basamak renk değiştirir (her basamakta
 // kıvılcım). Sonra dokununca fiyonk fırlar, kapak uçar, dört yan karın üstüne açılır; basamağın renginde ışık sütunu, konfeti
 // (destansı ve efsanevide havai fişek) ve içinden kazanılan görünümü giymiş uçağın maketi yükselir. Alınan her sandığı ülkenin
@@ -19,14 +19,16 @@ import { applyFestive, festiveTick } from '../render/festive';
 import { archU } from '../render/arch';
 import { lampU, updateLamps } from '../render/lamps';
 import {
-  CRATE, Confetti, PINE_MAT, Puffs, Sparks, buildBeam, buildCrate, buildDropZone, buildFlare, buildGroundGlow, buildParachute, pineGeo, setCrateOpen, softTexture,
+  CRATE, Confetti, Puffs, Sparks, buildBeam, buildCrate, buildDropZone, buildFlare, buildGroundGlow, buildParachute, setCrateOpen, softTexture,
   type CrateParts,
 } from '../render/giftCrate';
+import { GIFT_FOG, GIFT_HAZE, buildGiftScene, type GiftScene } from '../render/giftScene';
 import {
   CRATE_OFFERS, PITY, RARITIES, RARITY, SKINS, boxState, buyCrates, collection, equipSkin, equippedSkin, openBox, ownsSkin, resetBoxes, skinPlanes, skinsFor, unlockAllSkins,
   type BoxDrop, type Rarity,
 } from '../skins';
-import { GIFT_ICON, flakeTexture, snowFloor, stars } from './customize';
+import { GIFT_ICON, flakeTexture, stars } from './customize';
+import { settings } from './settings';
 import { esc } from './dom';
 import { L } from '../i18n';
 
@@ -41,6 +43,12 @@ const TAU = Math.PI * 2;
 /** Fişeğin dumanı bir basamak bu kadar sürer (sn). */
 const STEP = 0.85;
 const FESTIVE = [0xd8262e, 0xf2c14e, 0x2fa35c, 0xf4f1ea, 0x3d7bff];
+
+/** Kamera: sandık karda beklerken ve açılınca (maket yükselmiş, sonuç kartı altta). */
+const REST_POS = new THREE.Vector3(0, 2.15, 8.6);
+const REST_LOOK = new THREE.Vector3(0, 1.05, 0);
+const OPEN_POS = new THREE.Vector3(0.9, 3.2, 7.4);
+const OPEN_LOOK = new THREE.Vector3(0, 2.0, 0);
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -75,6 +83,7 @@ export class GiftBox {
   private puffs!: Puffs;
   private confetti!: Confetti;
   private snow!: THREE.Points;
+  private env!: GiftScene;
   private readonly flake = { speed: new Float32Array(FLAKES), phase: new Float32Array(FLAKES) };
   private plane: { model: AircraftModel; nation: NationId; root: THREE.Group } | null = null;
   private prize: { model: AircraftModel; root: THREE.Group; spec: AircraftSpec } | null = null;
@@ -123,11 +132,12 @@ export class GiftBox {
     this.el.classList.remove('hidden');
     this.el.innerHTML = this.html();
     if (!this.renderer) {
-      this.setup();
       const phone = Math.min(window.innerWidth, window.innerHeight) < 520;
+      const dpr = Math.min(window.devicePixelRatio, phone ? 1.5 : 2);
+      this.setup(dpr);
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setClearColor(0x000000, 0);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, phone ? 1.5 : 2));
+      this.renderer.setPixelRatio(dpr);
       this.bindPointer(this.renderer.domElement);
       // Açılışta görünecek her şey (ışık sütunu, paraşüt, fişek, parçacıklar) şimdiden derlenir: ilk açılışta takılmasın
       const hidden = [this.beam.root, this.chute.root, this.flare.root];
@@ -166,7 +176,6 @@ export class GiftBox {
       </div>
       <div class="gb-body">
         <div class="gb-stage">
-          <div class="gb-sky" aria-hidden="true"></div>
           <div class="gb-ladder hidden"></div>
           <div class="gb-tier hidden"></div>
           <div class="gb-result hidden"></div>
@@ -344,35 +353,23 @@ export class GiftBox {
 
   // ------------------------------------------------------------------ sahne
 
-  private setup(): void {
+  /** dpr: çizicinin piksel oranı (yıldızların boyu). */
+  private setup(dpr: number): void {
     const s = this.scene;
-    s.fog = new THREE.Fog(0x1c2c4c, 16, 46);
-    s.add(new THREE.HemisphereLight(0x8aa6e0, 0x1a2640, 1.15));
-    const moon = new THREE.DirectionalLight(0xc4d6ff, 0.9);
-    moon.position.set(-6, 9, -5);
-    const key = new THREE.DirectionalLight(0xffd2a0, 0.85);
+    s.fog = new THREE.Fog(GIFT_HAZE, GIFT_FOG[0], GIFT_FOG[1]);
+    // Ay ışığı sol arkadan (gökteki ayın yanından), gökten soğuk dolgu; sandığın önüne yumuşak sıcak ışık
+    s.add(new THREE.HemisphereLight(0x95b8e0, 0x2a3858, 1.35));
+    const moon = new THREE.DirectionalLight(0xc4dcff, 1.15);
+    moon.position.set(-5, 9, -7);
+    const key = new THREE.DirectionalLight(0xffe2c0, 0.6);
     key.position.set(5, 4, 7);
     s.add(moon, key);
     this.light = new THREE.PointLight(0xffffff, 0, 9, 1.6);
     this.light.position.set(0, 2.2, 0.6);
     s.add(this.light);
-
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: snowFloor(), color: 0xa9bcdf, transparent: true, depthWrite: false }));
-    floor.renderOrder = -2;
-    s.add(floor);
-    // Ladinler: arkada yarım halka (örnekli tek ağ)
-    const trees = new THREE.InstancedMesh(pineGeo(), PINE_MAT, 15);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    let k = 0;
-    for (let i = 0; i < 15; i++) {
-      const a = Math.PI * (1.08 + (i / 14) * 0.84) + Math.sin(i * 7.3) * 0.05;
-      const r = 10 + ((i * 37) % 7) * 1.3;
-      const sc = 0.9 + ((i * 53) % 10) / 14;
-      m.compose(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i), new THREE.Vector3(sc, sc, sc));
-      trees.setMatrixAt(k++, m);
-    }
-    s.add(trees);
+    // Çevre: gök, dağlar, karlı zemin, ladinler, yılbaşı ağacı, fener (render/giftScene.ts); Düşük kalitede hafif
+    this.env = buildGiftScene(dpr, settings.graphics.quality === 'low');
+    s.add(this.env.root);
 
     this.zone = buildDropZone();
     s.add(this.zone);
@@ -449,8 +446,8 @@ export class GiftBox {
     this.confetti.clear();
     this.fireworks = [];
     this.setBeam(0);
-    this.camPos.set(0, 2.3, 8.4);
-    this.camLook.set(0, 0.85, 0);
+    this.camPos.copy(REST_POS);
+    this.camLook.copy(REST_LOOK);
     this.renderActions();
     this.renderLadder();
     this.renderResult();
@@ -554,8 +551,8 @@ export class GiftBox {
     this.zone.visible = false;
     this.phase = 'idle';
     this.pt = 0;
-    this.camPos.set(0, 2.3, 8.4);
-    this.camLook.set(0, 0.85, 0);
+    this.camPos.copy(REST_POS);
+    this.camLook.copy(REST_LOOK);
     this.renderActions();
     this.renderLadder();
   }
@@ -734,6 +731,7 @@ export class GiftBox {
     this.puffs.update(dt);
     this.confetti.update(dt);
     this.stepSnow(dt, t);
+    this.env.update(t, dt);
     this.place(dt);
     festiveTick(t);
     const nightWas = archU.archNight.value;
@@ -950,9 +948,9 @@ export class GiftBox {
     this.stepFireworks(dt, rank, col);
     // Kamera yaklaşır
     const cu = easeInOut(clamp01(k / 1.6));
-    this.camPos.set(0.9 * cu, 2.3 + 0.9 * cu, 8.4 - 1.0 * cu);
+    this.camPos.lerpVectors(REST_POS, OPEN_POS, cu);
     // Maket kadrajın üst yarısında: alt köşelerde sonuç kartı ve düğme
-    this.camLook.set(0, 0.85 + 1.15 * cu, 0);
+    this.camLook.lerpVectors(REST_LOOK, OPEN_LOOK, cu);
     if (k > 1.55) {
       this.phase = 'reveal';
       this.pt = 0;

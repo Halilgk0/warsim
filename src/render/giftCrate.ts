@@ -1,8 +1,8 @@
 // Yılbaşı ikmal sandığının 3B parçaları (ui/giftBox.ts sahnesi; erken erişim, 2026-12-10). Hepsi kodla, köşe renkli low-poly:
 // ahşap sandık (yatay tahtalar, çerçeve, çapraz destek, köşe sacları, şablon yazı; dört yanı alt kenarından menteşeli, kapak ayrı,
-// üstünde kurdele ve fiyonk), şeker çubuğu çizgili paraşüt ve askıları, işaret fişeği, karlı ladinler, kıvılcım (toplamalı noktalar),
-// duman ve kar bulutu (yumuşak kartlar), konfeti (örnekli kâğıtlar), ışık sütunu ve yerde parıltı. Telefonda hafif kalsın diye
-// parçacık sayıları sabit havuzlarda.
+// üstünde kurdele ve fiyonk), şeker çubuğu çizgili paraşüt ve askıları, işaret fişeği, kıvılcım (toplamalı noktalar), duman ve kar
+// bulutu (yumuşak kartlar), konfeti (örnekli kâğıtlar), ışık sütunu ve yerde parıltı. Telefonda hafif kalsın diye parçacık sayıları
+// sabit havuzlarda. Çevre (gök, dağlar, kar, ladinler, süslü ağaç, fener) render/giftScene.ts.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -284,31 +284,6 @@ export function buildFlare(glowTex: THREE.Texture): { root: THREE.Group; glow: T
   root.rotation.z = -0.18;
   return { root, glow };
 }
-
-/** Karlı ladin: gövde ve üç kat; her katın üst yarısı karlı (köşe rengi). Birim yükseklik ~4 m. */
-export function pineGeo(): Geo {
-  const parts: Geo[] = [paint(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 6).translate(0, 0.45, 0), 0x5a3d26)];
-  const tiers = [[1.5, 1.6, 0.6], [1.15, 1.35, 1.55], [0.75, 1.15, 2.45]];
-  for (const [r, hh, y] of tiers) {
-    const c = new THREE.ConeGeometry(r, hh, 7, 2).translate(0, y + hh / 2, 0).toNonIndexed();
-    c.deleteAttribute('uv');
-    const p = c.getAttribute('position');
-    const col = new Float32Array(p.count * 3);
-    const snow = new THREE.Color(0xeef4fb);
-    const green = new THREE.Color(0x2f5a46);
-    for (let i = 0; i < p.count; i += 3) {
-      const yc = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3 - y;
-      const k = yc > hh * 0.42 ? snow : green;
-      for (let j = 0; j < 3; j++) col.set([k.r, k.g, k.b], (i + j) * 3);
-    }
-    c.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    c.computeVertexNormals();
-    parts.push(c);
-  }
-  return mergeGeometries(parts)!;
-}
-
-export const PINE_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 /** Yumuşak yuvarlak leke (kıvılcım, parıltı, duman). */
 export function softTexture(hard = 0.35): THREE.CanvasTexture {

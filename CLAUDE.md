@@ -1030,7 +1030,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     nadir %16 (Işık zinciri), destansı %7,5 (Yılbaşı süsleri), efsanevi %2,5 (Yılbaşı gecesi). Garanti (`PITY`): 6 sandıkta nadir ya da üstü,
     15'te destansı ya da üstü, 50'de efsanevi; sahip olunan görünüm çıkmaz; oyuncunun ülkesinin uçakları üç kat sık. Sandık mağazadan
     (`buyCrates`, `CRATE_OFFERS` 1 ve 5; sayısı `warsim.kutu` `stock`, cihazda; açınca biri gider). Pencere `ui/giftBox.ts` + sahne
-    `render/giftCrate.ts`: karlı açıklık, alınan sandığı ülkenin bombardıman uçağı ışık zinciriyle geçip paraşütle atar (iniş yeri işareti),
+    `render/giftCrate.ts` (sandık, paraşüt, efektler) ve `render/giftScene.ts` (çevre; 2026-12-10'da yenilendi, kullanıcı: "arkadaki ağaçlar
+    kötü duruyor"): vadiye bakan karlı açıklık, gökte ay ve kutup ışığı (tek gölgelendirici, opak çizimlerin sonunda), iki sıra dağ, katlı
+    ve karlı ladinler (beş çeşit, örnekli), ışık zincirli süslü ağaç, sıcak ışıklı fener; Düşük kalitede daha az ağaç, sis ve parıltı yok
+    (Orta ~73 bin, Düşük ~50 bin üçgen; deneme scratchpad `yilbasi/sahne.cjs`, `gpu.cjs`, `islem.cjs`). Alınan sandığı ülkenin bombardıman uçağı ışık zinciriyle geçip paraşütle atar (iniş yeri işareti),
     açınca işaret fişeğinin dumanı basamak basamak renk değiştirir, kapak uçar, yanlar açılır, basamak renginde ışık sütunu, konfeti, destansı
     ve efsanevide havai fişek, kazanılan görünümü giymiş maket yükselir (sürükleyerek çevrilir). Maket küçültülmüş olduğu için süs lambaları
     `lamps.ts` `lampU.lampScaled` ile modelin ölçeğine uyar (yalnız sandık sahnesinde; oyunda 0). Gölgelendiriciler ve dokular fişek
