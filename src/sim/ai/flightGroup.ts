@@ -86,6 +86,11 @@ export class FlightGroup {
   interceptFlightId: number | null = null;
   /** Savunma (alarm) kalkışı: hedef kendi yapılarımızdan bu kadar uzaklaşınca bırakılır (m); null = sınırsız. */
   leash: number | null = null;
+  /**
+   * Oyuncunun alarm kolu: kovalama sınırı kalktığı üsten ölçülür (yoksa en yakın yapımızdan). En yakın yapı çoğu zaman cepheye
+   * yakın bir maden ya da radardı, kol hedefi düşman üssüne kadar kovalıyordu (2026-12-08, oyuncu bildirimi #71).
+   */
+  leashFrom: Vector3 | null = null;
   /** Görev sonucu için toplanan sonuçlar. */
   readonly stats: MissionStats = newMissionStats();
   /** Eskortsa eşlik edilen kol (o önce bitse de sonucu okunur). */
@@ -390,9 +395,14 @@ export class FlightGroup {
    * (görev devriyeye döner; radar yeni temasa yönlendirebilir). Kendi savunma bölgesinin dışındaysa (kovalamaca düşman
    * tarafına uzadıysa) devriye yok. Bir kez. Devriyeye geçtiyse true.
    */
+  /** Kovalama sınırının ölçüldüğü uzaklık: alarm kolunda kalktığı üsten, yoksa en yakın yapımızdan. */
+  private leashDist(world: World, pos: Vector3): number {
+    return this.leashFrom ? Math.hypot(pos.x - this.leashFrom.x, pos.z - this.leashFrom.z) : world.distToTeam(this.team, pos);
+  }
+
   private loiter(world: World, prev: string): boolean {
     const lead = this.leader();
-    if (this.loitered || !lead || world.distToTeam(this.team, lead.pos) > (this.leash ?? LOITER_RANGE)) return false;
+    if (this.loitered || !lead || this.leashDist(world, lead.pos) > (this.leash ?? LOITER_RANGE)) return false;
     this.loitered = true;
     const p = this.plan;
     p.type = 'cap';
@@ -442,8 +452,8 @@ export class FlightGroup {
           // Kaçan hedefi düşman bölgesine kadar kovalama (alarm çifti eskortu 74 km öteye kadar izliyordu); dalaştaysa
           // bir süre daha
           const est = this.trackEstimate(t, _est);
-          const d = Math.min(world.distToTeam(this.team, est), world.distToTeam(this.team, leader.pos));
-          if (d > this.leash + (this.engaged ? 20000 : 0)) {
+          const d = Math.min(this.leashDist(world, est), this.leashDist(world, leader.pos));
+          if (d > this.leash + (this.engaged ? (this.leashFrom ? 10000 : 20000) : 0)) {
             this.setPhase('egress', world, L('hedef savunma bölgesinden çıktı', 'target left the defended zone'));
             break;
           }

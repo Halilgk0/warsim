@@ -569,7 +569,7 @@ export class Modals {
     if (!set) return;
     const k = el.dataset.k;
     const box = el instanceof HTMLInputElement && el.type === 'checkbox';
-    applySetting(set, k, box ? el.checked : el.value);
+    const redraw = applySetting(set, k, box ? el.checked : el.value);
     if (set === 'sound') {
       const id = k as SoundLevel;
       saveSettings();
@@ -580,5 +580,7 @@ export class Modals {
       return;
     }
     saveSettings();
+    // Pil tasarrufu ve bağımlı satırlar (kalite, gölge, bulut) seçicileri değiştirir
+    if (redraw && box) this.render();
   }
 }

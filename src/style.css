@@ -1327,6 +1327,9 @@ svg.sbadge + svg.tbadge { margin-left: calc(3px * var(--ui)); }
 .prd-prog small { font-size: calc(10px * var(--ui)); color: #a8bab0; white-space: nowrap; }
 .prd-prog .bar { background: rgba(255, 255, 255, 0.13); }
 .prd-prog .bar > i { background: #86c7a6 !important; }
+/* Teslim bekleyen uçak (hangarlar dolu ya da üs yok) */
+.prd-prog .prd-stall .bar > i { background: #e0a85a !important; }
+.prd-prog small.bad { color: #e2a08f; }
 .prd-idle { color: #748379; font-size: calc(11px * var(--ui)); text-align: center; }
 .prd-act { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: calc(12px * var(--ui)); min-width: calc(236px * var(--ui)); }
 .prd-act > button.mini { min-height: max(32px, calc(34px * var(--ui))); padding-top: 0; padding-bottom: 0; }
@@ -1388,6 +1391,19 @@ button.link { background: none; padding: 0; color: #5b6fa8; font-size: calc(11px
 @media (max-width: 1000px) {
   .top-actions [data-open="settings"] { display: none; }
 }
+/* Üst çubuk sığmazsa adım adım sıkışır (hud.ts fitTopbar ölçer; 2026-12-08, oyuncu bildirimleri #66/#67). Son çare: düğme grubu
+   daralır ve yana kaydırılır (telefondaki gibi). */
+#topbar .timebar { flex-shrink: 0; }
+#topbar .top-actions { min-width: 0; flex-shrink: 1; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
+#topbar .top-actions::-webkit-scrollbar { display: none; }
+#topbar .top-actions button { flex-shrink: 0; }
+#topbar.fit1 .tut-btn span, #topbar.fit1 .dayclock { display: none; }
+#topbar.fit2 .mc-sub .muted-ink { display: none; }
+#topbar.fit2 .money-chip { min-width: 0; }
+#topbar.fit3 .research-chip { display: none; }
+#topbar.fit4 .top-actions [data-open="settings"] { display: none; }
+#topbar.fit5 .top-actions .fs-btn { display: none; }
+#topbar.fit5 .clock { padding: 0 calc(6px * var(--ui)); }
 @media (max-width: 1100px) {
   .brand, .research-chip { display: none; }
   #left { width: calc(240px * var(--ui)); }
@@ -2780,6 +2796,8 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   position: absolute; left: calc(10px * var(--ui)); top: calc(10px * var(--ui)); padding: calc(3px * var(--ui)) calc(9px * var(--ui));
   border-radius: var(--wing-s); background: rgba(20, 26, 23, 0.8); color: #ffd99a; font-size: calc(12px * var(--ui)); font-weight: 800;
 }
+/* Videolu tanıtım (Japon uçakları): dikey video kutuyu kırpılarak doldurur, uçaklar ortada kalır */
+.ad-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; display: block; }
 .ad-badges { position: absolute; left: calc(10px * var(--ui)); bottom: calc(10px * var(--ui)); display: flex; gap: calc(6px * var(--ui)); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .ad-text { padding: calc(16px * var(--ui)) calc(18px * var(--ui)) calc(6px * var(--ui)); overflow-y: auto; min-height: 0; }
 .ad-text h2 { margin: 0 0 calc(8px * var(--ui)); font-size: calc(19px * var(--ui)); line-height: 1.2; color: #ffffff; }

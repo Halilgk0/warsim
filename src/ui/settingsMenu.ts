@@ -4,8 +4,8 @@
 // Takılma önerisiyle açılınca (perfWatch.ts) önerilen seçenek işaretli. Ayarların kendisi settings.ts.
 
 import {
-  FLORA_DIST, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, settings, type FloraDist,
-  type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
+  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, dropBatterySaver,
+  setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
 } from './settings';
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
@@ -35,6 +35,8 @@ const RES_SUB: Record<Resolution, string> = { auto: L('kareye göre', 'adapts'),
 /** Satır simgeleri (24 × 24, çizgi). */
 const ICONS: Record<string, string> = {
   quality: '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5"/>',
+  saver: '<path d="M3 8h15v8H3z"/><path d="M18 10.5h2.5v3H18"/><path d="M10.5 9.5l-2 3h3l-2 3"/>',
+  fps: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 3h4"/>',
   resolution: '<path d="M4 4h16v16H4z"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
   flora: '<path d="M12 21v-8"/><path d="M12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/><path d="M12 15c0-3-2.2-5-5-5 0 3 2.2 5 5 5z"/><path d="M8 21h8"/>',
   dayCycle: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
@@ -100,9 +102,14 @@ function graphics(): string {
   const q = QUALITY[g.quality];
   return [
     head(L('Görüntü', 'Image')),
+    sw('saver', null, !!g.saverPrev, L('Pil tasarrufu', 'Battery saver'),
+      L('Tek dokunuşla Düşük kalite, %75 çözünürlük, 30 kare/sn, bulut ve gölge yok. Kapatınca önceki ayarların döner.',
+        'One tap: Low quality, 75% resolution, 30 fps, no clouds or shadows. Turning it off brings your previous settings back.'), 'saver'),
     seg('quality', g.quality, (Object.keys(QUALITY) as GraphicsQuality[]).map((v) => ({ v, name: QUALITY[v].name, sub: QUALITY_SUB[v] })), L('Kalite', 'Quality'), QUALITY_DESC[g.quality], 'quality'),
     seg('resolution', g.resolution, RESOLUTIONS.map((r) => ({ v: r.id, name: r.name, sub: RES_SUB[r.id] })), L('Çözünürlük', 'Resolution'),
       L('Ekranın kaç pikselinin çizileceği. Otomatik: kare hızı düşünce görüntü biraz yumuşar.', 'How many of the screen’s pixels are drawn. Auto: the image softens slightly when the frame rate drops.'), 'resolution'),
+    seg('fps', g.fps, FPS_CAPS.map((f) => ({ v: f.id, name: f.name, sub: f.sub })), L('Kare hızı sınırı', 'Frame rate limit'),
+      L('Saniyede en çok kaç kare çizileceği. 30 telefonun pilini ve ısınmasını belirgin azaltır.', 'The most frames drawn per second. 30 noticeably cuts battery use and heat on phones.'), 'fps'),
     head(L('Gökyüzü ve ışık', 'Sky and light')),
     sw('dayCycle', null, g.dayCycle, L('Gün döngüsü', 'Day cycle'), L('Oyunda 48 dakikada bir gün; kapalıyken hep gündüz', 'One day every 48 minutes in game; always daytime when off'), 'dayCycle'),
     sw('clouds', null, g.clouds, L('Bulutlar', 'Clouds'),
@@ -194,17 +201,31 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'log') settings.log[k as LogCategory] = on;
   else if (set === 'radarAgl') settings.radarAgl = Number(v);
   else if (set === 'tracerScale') settings.tracerScale = Number(v);
-  else if (set === 'quality') {
+  else if (set === 'saver') {
+    setBatterySaver(on);
+    return true;
+  } else if (set === 'quality') {
+    dropBatterySaver();
     settings.graphics.quality = v as GraphicsQuality;
     return true;
-  } else if (set === 'resolution') settings.graphics.resolution = v as Resolution;
+  } else if (set === 'resolution') {
+    dropBatterySaver();
+    settings.graphics.resolution = v as Resolution;
+  } else if (set === 'fps') {
+    dropBatterySaver();
+    settings.graphics.fps = v as FpsCap;
+  }
   else if (set === 'floraDist') settings.graphics.floraDist = v as FloraDist;
   else if (set === 'dayCycle') settings.graphics.dayCycle = on;
-  else if (set === 'clouds') settings.graphics.clouds = on;
-  else if (set === 'shadows') settings.graphics.shadows = on;
-  else if (set === 'festive') settings.graphics.festive = on;
+  else if (set === 'clouds') {
+    dropBatterySaver();
+    settings.graphics.clouds = on;
+  } else if (set === 'shadows') {
+    dropBatterySaver();
+    settings.graphics.shadows = on;
+  } else if (set === 'festive') settings.graphics.festive = on;
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);
-  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist';
+  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows';
 }

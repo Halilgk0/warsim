@@ -1358,6 +1358,19 @@ function raidResponse(world: World, team: number, key: number, size: number, bom
 }
 
 const BOT_LEASH = 25000;
+/** Oyuncunun alarmı: düşman uçağı kendi üssünün bu kadar yakınındaysa (kalkış, iniş, bekleme) önlemeye kalkılmaz... */
+const ALERT_ENEMY_HOME = 12000;
+/** ...ama bizim üssümüze bundan yakınsa yine kalkılır (iki üs birbirine çok yakınsa). */
+const ALERT_HOME_NEAR = 25000;
+
+/** Temas bir düşman hava üssünün üstünde mi (ALERT_ENEMY_HOME içinde). */
+function overEnemyBase(world: World, team: number, pos: { x: number; z: number }): boolean {
+  for (const s of world.structures) {
+    if (s.team === team || !s.airbase || s.destroyed) continue;
+    if (Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) < ALERT_ENEMY_HOME) return true;
+  }
+  return false;
+}
 
 /** Hazır avcıların en çok bu kadarı kalkar; kalanı üsse yeni gelecek akın için. Tehdit üssün dibindeyse sınır yok. */
 const RESERVE_SHARE = 0.6;
@@ -1419,22 +1432,34 @@ export function alertScramble(world: World, team: number, alwaysOn: boolean, dt:
       let near = Infinity;
       let nx = 0;
       let nz = 0;
-      for (const s of world.structures) {
-        if (s.team !== team) continue;
-        const dd = Math.hypot(s.pos.x - c.pos.x, s.pos.z - c.pos.z);
-        if (dd < near) {
-          near = dd;
-          nx = s.pos.x;
-          nz = s.pos.z;
+      if (alwaysOn) {
+        for (const s of world.structures) {
+          if (s.team !== team) continue;
+          const dd = Math.hypot(s.pos.x - c.pos.x, s.pos.z - c.pos.z);
+          if (dd < near) {
+            near = dd;
+            nx = s.pos.x;
+            nz = s.pos.z;
+          }
         }
+      } else {
+        // Oyuncunun alarmı (2026-12-08, oyuncu bildirimi #71): uzaklık bu üsten ölçülür ("yakına düşman gelince bu üsten kalkar");
+        // eskiden haritadaki herhangi bir yapımızdan ölçülüyordu, cepheye yakın bir maden düşman üssünün üstündeki uçağı da
+        // tehdit sayıyordu. Kendi üssünün üstünde kalkan, inen ya da dönen düşmana (üssümüzün dibinde değilse) kalkılmaz.
+        near = Math.hypot(b.s.pos.x - c.pos.x, b.s.pos.z - c.pos.z);
+        nx = b.s.pos.x;
+        nz = b.s.pos.z;
+        if (near > ALERT_HOME_NEAR && overEnemyBase(world, team, c.pos)) continue;
       }
       let d = near;
       if (enemy.spec.role === 'fighter') d += 6000;
       else {
         // Bombardıman kolu: önleyici onun irtifasına çıkana kadar kolun yaklaşacağı mesafe kadar erken kalk (yüksekten
-        // gelen kolu yakından fark eden savunma ancak bombalamadan sonra yetişiyordu)
+        // gelen kolu yakından fark eden savunma ancak bombalamadan sonra yetişiyordu). Oyuncunun alarmında pay en çok 15 km:
+        // düşman üssünde tırmanan bombardıman uçağı payla 40 km'nin içine giriyordu
         const close = Math.max(0, (c.vel.x * (nx - c.pos.x) + c.vel.z * (nz - c.pos.z)) / Math.max(near, 1));
-        d -= 8000 + close * Math.min(timeToAltitude(spec, b.s.pos.y, c.pos.y), 600);
+        const lead = close * Math.min(timeToAltitude(spec, b.s.pos.y, c.pos.y), 600);
+        d -= 8000 + (alwaysOn ? lead : Math.min(lead, 15000));
       }
       if (d < bestD) {
         bestD = d;
@@ -1470,7 +1495,11 @@ export function alertScramble(world: World, team: number, alwaysOn: boolean, dt:
     const fl = world.launch(b, launchId, count, plan);
     // Savunma kalkışı: hedef savunma bölgesinden çıkınca bırakılır
     // Bot kolu kendi yapılarından BOT_LEASH'ten uzağa kovalamaz: dönen taarruz uçaklarının kaybının çoğu 10 km'den uzakta, avcıdandı
-    for (const f of fl) f.leash = alwaysOn ? BOT_LEASH : b.alert.radius + 15000;
+    // Oyuncunun kolu kalktığı üsten ölçer (yarıçap + 10 km; dalaştaysa +10 km daha): düşman üssüne kadar kovalamaz
+    for (const f of fl) {
+      f.leash = alwaysOn ? BOT_LEASH : b.alert.radius + 10000;
+      if (!alwaysOn) f.leashFrom = b.s.pos.clone();
+    }
     // Personel yetmezse istenenden az kalkar: günlükte kalkan sayı
     const went = fl.reduce((a, f) => a + f.expected, 0);
     if (went > 0) world.log(L(`${b.s.name}: alarm! ${went} × ${launchSpec.abbr} önlemeye kalkıyor (${target.callsign})`, `${b.s.name}: scramble! ${went} × ${launchSpec.abbr} taking off to intercept (${target.callsign})`), team, 'defense');

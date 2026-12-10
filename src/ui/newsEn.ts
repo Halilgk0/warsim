@@ -15,6 +15,55 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'japon-ucaklari': {
+    title: 'Japanese aircraft have arrived (early access)',
+    summary: '19 new Japanese aircraft join the game: fighters from the Hayabusa to the Hayate, the Val and Suisei dive bombers, the Betty and Hiryū bombers, and Japan’s first jet, the Kikka. For now they are in early access.',
+    captions: [
+      'An N1K2-J Shiden-Kai passing close by.',
+      'The Kikka, Japan’s first jet: two of them low over the river in the Canyons.',
+      'Two Ki-84 Hayates over a wooded slope.',
+    ],
+    sections: [
+      {
+        heading: 'In early access for now',
+        text: [
+          'The new Japanese aircraft are in early access: tier 3 supporters can fly them from the early access row in the main menu. We will let you know when they open to everyone.',
+        ],
+      },
+      {
+        heading: 'Fighters',
+        bullets: [
+          'Mitsubishi A6M5 Zero (Model 52): the most-produced Zero; faster than the A6M2 and a better diver.',
+          'Nakajima Ki-43-I Hayabusa: at low speed it out-turns even the Zero.',
+          'Nakajima Ki-44-II Shoki: an interceptor with a strong climb and dive.',
+          'Kawasaki Ki-61-I Hien: Japan’s only inline-engined fighter; sturdy and fast in a dive.',
+          'Nakajima Ki-84-Ia Hayate: fast and agile, the Army’s best fighter.',
+          'Kawanishi N1K2-J Shiden-Kai: four 20 mm cannon and automatic combat flaps.',
+          'Mitsubishi J2M3 Raiden: a bomber interceptor that climbs very fast.',
+          'Kawasaki Ki-45 Toryu: a twin-engined heavy fighter.',
+          'North American F-86F-40 Sabre “Kyokkō”: the Japan Air Self-Defense Force’s Sabre.',
+        ],
+      },
+      {
+        heading: 'Dive bombing and ground attack',
+        bullets: [
+          'Aichi D3A1 “Val” and Yokosuka D4Y3 Suisei: steep, accurate dives.',
+          'Mitsubishi Ki-51 “Sonia”: a sturdy attack aircraft that uses short strips.',
+          'Kawasaki Ki-102b: a 57 mm cannon in the nose.',
+          'Nakajima Kikka: Japan’s first jet, with a 500 or 800 kg bomb under the fuselage.',
+        ],
+      },
+      {
+        heading: 'Bombers',
+        bullets: [
+          'Mitsubishi G4M2 “Betty”: very long range, 20 mm cannon on top and in the tail.',
+          'Mitsubishi Ki-67-I Hiryū: the fast heavy bomber of the war’s final years.',
+          'Mitsubishi Ki-21-Ic “Sally”: the Army’s twin-engined heavy bomber.',
+          'Nakajima B5N2 “Kate” and B6N2 Tenzan: three-seat carrier attack aircraft.',
+        ],
+      },
+    ],
+  },
   'play-test': {
     title: 'WarSimBox is coming to Google Play: we need testers',
     summary: 'The game’s Android app is in a closed test on Google Play. Before it can open to everyone, at least 12 people need to test it for 14 days. If you have an Android phone, join in and be among the first to install it.',

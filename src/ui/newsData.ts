@@ -34,6 +34,58 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'japon-ucaklari',
+    date: '2026-12-08',
+    title: 'Japon uçakları geldi (erken erişim)',
+    summary: 'Oyuna 19 yeni Japon uçağı eklendi: Hayabusa’dan Hayate’ye avcılar, Val ve Suisei pike bombardıman uçakları, Betty ve Hiryū bombardıman uçakları ve Japonya’nın ilk jeti Kikka. Uçaklar şimdilik erken erişimde.',
+    cover: img('japon-kapak.webp'),
+    images: [
+      { src: img('japon-n1k2.webp'), caption: 'N1K2-J Shiden-Kai yakından geçiyor.' },
+      { src: img('japon-kikka.webp'), caption: 'Japonya’nın ilk jeti Kikka: iki uçak Kanyonlar’da nehrin üstünde alçaktan.' },
+      { src: img('japon-ki84.webp'), caption: 'İki Ki-84 Hayate ormanlık yamacın üstünde.' },
+    ],
+    sections: [
+      {
+        heading: 'Şimdilik erken erişimde',
+        text: [
+          'Yeni Japon uçakları şu anda erken erişimde: 3. seviye destekçiler ana menüdeki erken erişim satırından uçurabiliyor. Herkese açılınca haber vereceğiz.',
+        ],
+      },
+      {
+        heading: 'Avcılar',
+        bullets: [
+          'Mitsubishi A6M5 Sıfır (Model 52): en çok üretilen Sıfır; A6M2’den hızlı ve dalışta daha iyi.',
+          'Nakajima Ki-43-I Hayabusa: düşük hızda Sıfır’dan bile dar döner.',
+          'Nakajima Ki-44-II Shoki: tırmanışı ve dalışı güçlü önleme avcısı.',
+          'Kawasaki Ki-61-I Hien: Japonya’nın sıra motorlu tek avcısı; sağlam ve hızlı dalar.',
+          'Nakajima Ki-84-Ia Hayate: hem hızlı hem çevik, ordunun en iyi avcısı.',
+          'Kawanishi N1K2-J Shiden-Kai: dört 20 mm top ve otomatik muharebe flapları.',
+          'Mitsubishi J2M3 Raiden: bombardıman önleyicisi, çok hızlı tırmanır.',
+          'Kawasaki Ki-45 Toryu: çift motorlu ağır avcı.',
+          'North American F-86F-40 Sabre “Kyokkō”: Japon Hava Öz Savunma Kuvvetleri’nin Sabre’ı.',
+        ],
+      },
+      {
+        heading: 'Pike bombardımanı ve taarruz',
+        bullets: [
+          'Aichi D3A1 “Val” ve Yokosuka D4Y3 Suisei: dik ve isabetli dalış.',
+          'Mitsubishi Ki-51 “Sonia”: kısa pistlerden kalkan sağlam taarruz uçağı.',
+          'Kawasaki Ki-102b: burnunda 57 mm top.',
+          'Nakajima Kikka: Japonya’nın ilk jeti, gövde altında 500 ya da 800 kg bomba.',
+        ],
+      },
+      {
+        heading: 'Bombardıman',
+        bullets: [
+          'Mitsubishi G4M2 “Betty”: çok uzun menzil, sırtta ve kuyrukta 20 mm top.',
+          'Mitsubishi Ki-67-I Hiryū: savaşın sonundaki hızlı ağır bombardıman uçağı.',
+          'Mitsubishi Ki-21-Ic “Sally”: ordunun çift motorlu ağır bombardıman uçağı.',
+          'Nakajima B5N2 “Kate” ve B6N2 Tenzan: üç kişilik gemi taarruz uçakları.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'play-test',
     date: '2026-12-04',
     title: 'WarSimBox Google Play’e geliyor: test kullanıcısı arıyoruz',
