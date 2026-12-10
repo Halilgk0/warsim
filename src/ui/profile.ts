@@ -1,7 +1,7 @@
 // Profil penceresi (ana menüde ad etiketine ya da oyunda Menü → Profil'e dokununca): hesap bilgisi, hesabın dili, e-posta
 // (yeni adres kodla doğrulanır) ve yenilik izni, skorlar (tüm zamanlar, sıra, bu hafta), buluttaki kayıt sayısı, şifre
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
-// paketi düğmesi (Google Play uygulamasında yok).
+// paketi düğmesi (Google Play uygulamasında yok). Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi, en çok uçurulan uçaklar.
 
 import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
@@ -15,6 +15,10 @@ import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from './badges';
 import { SUPPORT_ON } from './support';
 import { MAPS } from '../sim/maps';
+import { NATIONS, type NationId } from '../sim/nations';
+import { SPECS, originName } from '../sim/aircraft/specs';
+import { NATION_COLOR } from './nationPick';
+import type { AircraftStats } from '../net/shared';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
 function pendingText(p: PendingSummary): string {
@@ -37,6 +41,43 @@ const STATUS: Record<FeedbackStatus, () => string> = {
   rejected: () => L('Uygun değil', 'Not accepted'),
   duplicate: () => L('Tekrar', 'Duplicate'),
 };
+
+/** Ülke satırındaki çubuğun açık ucu (koyu zeminde seçilsin): ülke kartının renginin açığı. */
+const NATION_LIGHT: Record<NationId, string> = { uk: '#86a6cc', us: '#a6b276', de: '#a9b1b8', su: '#d27e70', jp: '#9897d2' };
+
+/** Beş köşeli yıldız (24×24 kutunun ortasında; k iç yarıçap oranı). */
+function starPath(r: number, k: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (-90 + i * 36) * (Math.PI / 180);
+    const rr = i % 2 ? r * k : r;
+    pts.push(`${(12 + Math.cos(a) * rr).toFixed(2)},${(12 + Math.sin(a) * rr).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+/** Ülkenin küçük arması: uçaklardaki gövde armasının oranları ve renkleri (render/skin.ts). */
+function nationMark(id: NationId): string {
+  const c = (r: number, fill: string) => `<circle cx="12" cy="12" r="${r}" fill="${fill}"/>`;
+  const body: Record<NationId, string> = {
+    uk: c(11, '#d8b63c') + c(9.24, '#2b3a64') + c(6.16, '#eeeee8') + c(3.3, '#a8302c'),
+    us: c(11, '#223a6a') + `<path d="${starPath(10.5, 0.4)}" fill="#eeeee8"/>`,
+    de: '<path d="M8.6,1H15.4V8.6H23V15.4H15.4V23H8.6V15.4H1V8.6H8.6Z" fill="#eeeee8"/><path d="M10.24,2.54H13.76V10.24H21.46V13.76H13.76V21.46H10.24V13.76H2.54V10.24H10.24Z" fill="#1c1c1e"/>',
+    su: `<path d="${starPath(11.6, 0.42)}" fill="#eeeee8"/><path d="${starPath(9.3, 0.42)}" fill="#b02a26"/>`,
+    jp: c(11, '#eeeee8') + c(8.8, '#b4262a'),
+  };
+  return `<svg class="pf-nmk" viewBox="0 0 24 24" aria-hidden="true">${body[id]}</svg>`;
+}
+
+/** Uçağın resmi: planlayıcının kart görseli (public/uretim/kart-<uçak>.webp, 320×140, saydam). Dosyası yoksa gizlenir. */
+function kartImg(specId: string, cls: string): string {
+  return `<img class="${cls}" src="${import.meta.env.BASE_URL}uretim/kart-${specId}.webp" alt="" decoding="async" loading="lazy">`;
+}
+
+/** "312 kalkış · 87 düşürme". */
+function flownText(a: AircraftStats): string {
+  return `${L(`${a.sorties} kalkış`, `${a.sorties} ${a.sorties === 1 ? 'sortie' : 'sorties'}`)} · ${L(`${a.kills} düşürme`, `${a.kills} ${a.kills === 1 ? 'kill' : 'kills'}`)}`;
+}
 
 export class ProfileBox {
   isOpen = false;
@@ -116,6 +157,11 @@ export class ProfileBox {
       if (e.key === 'Escape') this.close();
       e.stopPropagation();
     });
+    // Kart görseli olmayan uçak (araştırma ağacı dışı): boş çerçeve kalmasın
+    this.el.addEventListener('error', (e) => {
+      const t = e.target as HTMLElement;
+      if (t instanceof HTMLImageElement && t.classList.contains('pf-kart')) t.remove();
+    }, true);
   }
 
   async open(): Promise<void> {
@@ -411,6 +457,61 @@ export class ProfileBox {
       <div class="pf-tiles">${tiles}</div>${note}`;
   }
 
+  /**
+   * Ülkeler ve uçaklar (2026-12-10, migration 0017): ülke başına oynama süresi (ülke seçimi erken erişimde; ülkesi bilinen, bir
+   * dakikadan uzun harekâtlar; erken erişim harekâtları da) ve en çok uçurulan uçaklar (oyuncunun kendi uçaklarının kalkış ve
+   * düşürme sayıları, bütün harekâtların toplamı; kalkışa göre). Eski sunucu göndermez: bölüm çizilmez.
+   */
+  private nationBox(p: Profile): string {
+    if (!p.nations && !p.aircraft) return '';
+    const played = (p.nations ?? []).filter((n) => n.play_sec > 0);
+    const total = played.reduce((s, n) => s + n.play_sec, 0);
+    let nations: string;
+    if (!total) {
+      nations = `<p class="muted small pf-nnote">${L(
+        'Ülke seçerek oynadığın harekâtlar burada görünür: hangi ülkeyle ne kadar oynadığın.',
+        'Campaigns you play with a chosen nation appear here: how long you have played each nation.',
+      )}</p>`;
+    } else {
+      // Oynanan ülkeler süreye göre, oynanmayanlar sönük ve sonda (merak uyandırsın)
+      const rows = NATIONS.map((n) => ({ n, s: played.find((x) => x.nation === n.id) }))
+        .sort((a, b) => (b.s?.play_sec ?? 0) - (a.s?.play_sec ?? 0));
+      nations = rows.map(({ n, s }) => {
+        const sec = s?.play_sec ?? 0;
+        const pct = Math.round((sec / total) * 100);
+        const sub = s
+          ? `${L(`%${pct}`, `${pct}%`)} · ${L(`${s.campaigns} harekât`, `${s.campaigns} ${s.campaigns === 1 ? 'campaign' : 'campaigns'}`)}`
+          : L('henüz oynanmadı', 'not played yet');
+        return `<div class="pf-nrow${s ? '' : ' off'}" style="--nc:${NATION_COLOR[n.id]};--nl:${NATION_LIGHT[n.id]}">${nationMark(n.id)}
+          <span class="pf-nmain"><span class="pf-nname">${esc(originName(n.origin))}</span><span class="pf-nbar"><i style="width:${sec ? Math.max(2, pct) : 0}%"></i></span></span>
+          <span class="pf-nval"><b>${sec ? fmtValue('play_sec', sec) : '–'}</b><small>${sub}</small></span></div>`;
+      }).join('');
+    }
+    const list = (p.aircraft ?? []).filter((a) => SPECS[a.spec] && a.sorties > 0);
+    let planes: string;
+    if (!list.length) {
+      planes = `<p class="muted small pf-nnote">${L(
+        'En çok uçurduğun uçaklar burada görünür: kalkış ve düşürme sayılarıyla.',
+        'Your most-flown aircraft appear here, with their sorties and kills.',
+      )}</p>`;
+    } else {
+      const [top, ...rest] = list;
+      const spec = SPECS[top.spec];
+      const more = rest.slice(0, 4).map((a, i) => `<li><span class="pf-acn">${i + 2}</span><span class="pf-acimg">${kartImg(a.spec, 'pf-kart sm')}</span>
+          <span class="pf-acname" title="${esc(SPECS[a.spec].name)}">${esc(SPECS[a.spec].abbr)}</span><span class="pf-acv">${flownText(a)}</span></li>`).join('');
+      planes = `<div class="pf-topac">${kartImg(top.spec, 'pf-kart')}
+          <span class="pf-tl">${L('En çok uçtuğun uçak', 'Your most-flown aircraft')}</span>
+          <b>${esc(spec.name)}</b>
+          <span class="pf-tw">${esc(originName(spec.origin))} · ${flownText(top)}</span></div>
+        ${more ? `<ol class="pf-acl">${more}</ol>` : ''}`;
+    }
+    return `<section class="pf-sec">
+        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
+        <div class="pf-na"><div class="pf-nations">${nations}</div><div class="pf-planes">${planes}</div></div>
+        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
+      </section>`;
+  }
+
   private render(): void {
     const p = this.profile;
     const head = `<div class="login-head"><b>${L('Profil', 'Profile')}</b><button type="button" class="icon" data-pf="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>`;
@@ -500,6 +601,7 @@ export class ProfileBox {
         <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${a.tester ? testerSvg('1.3em') : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
       </div>
       ${scores}
+      ${this.nationBox(p)}
       <div class="pf-cols${contrib ? '' : ' one'}">
         ${account}
         ${contrib ? `<section class="pf-sec"><h3 class="pf-h">${L('Katkı', 'Contribution')}</h3>${contrib}</section>` : ''}

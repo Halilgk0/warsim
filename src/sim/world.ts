@@ -85,6 +85,11 @@ export interface Team {
   /** Düşürülen düşman uçağı ve harekât boyunca en büyük filo (skor tablosu). */
   kills: number;
   peakFleet: number;
+  /**
+   * Uçak türü başına kalkış ve düşürme: kimlik → [kalkış, düşürme] (2026-12-10; Profil'in ülke ve uçak istatistiği, skor bildirimi
+   * harekâtın toplamlarını gönderir). Eski kayıtlarda boş başlar.
+   */
+  typeStats: Record<string, [number, number]>;
   /** Araştırmanın dokunmayacağı birikim (yapay zekâ maden ve asgari filo için para ayırırken). */
   reserve: number;
   /** Harekâttan elendi (hava üssü kalmadı). */
@@ -367,7 +372,7 @@ export class World {
       id: this.teams.length, name, color, research: new Research(initialTech), intel: new TeamIntel(), flightCounter: 0, ai,
       personnel: { people: 0, reserved: 0, capacity: 0, recruit: 0, staff: 0 },
       money: 0, ledger: [], earned: 0, spent: 0, reserve: 0, eliminated: false, repairAcc: 0, lastStand: null, incomeAcc: 0, incomeHist: [], mineAcc: 0, houseAcc: 0,
-      kills: 0, peakFleet: 0, gunStock: {}, flow: {},
+      kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, flow: {},
     };
     this.teams.push(t);
     // Araştırma başlarken ödenir; iptalde kısmi iade
@@ -1597,6 +1602,8 @@ export class World {
     ac.crew = req.crew ?? 0;
     af.aircraftId = ac.id;
     af.sorties++;
+    const ts = this.teams[base.s.team];
+    if (ts) (ts.typeStats[af.specId] ??= [0, 0])[0]++;
     ac.onGround = true;
     ac.groundHeading = base.takeoffHeading();
     ac.speed = 0;
@@ -1872,6 +1879,8 @@ export class World {
   /** Düşürmenin hanesi: saldırganın sayısı, kolunun görev istatistiği, savaş puanı ve ganimet. */
   private creditKill(target: Aircraft, attacker: Aircraft | null, team: number): void {
     if (attacker) attacker.kills++;
+    const at = attacker && attacker.team !== target.team ? this.teams[attacker.team] : undefined;
+    if (at) (at.typeStats[attacker!.spec.id] ??= [0, 0])[1]++;
     const af = attacker?.flight;
     if (af && attacker!.team !== target.team) {
       af.stats.kills++;

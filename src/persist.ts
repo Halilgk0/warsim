@@ -8,7 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier } from './net/shared';
+import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats } from './net/shared';
 import { EARLY } from './edition';
 import { dropAccountStats } from './net/statsOutbox';
 
@@ -216,6 +216,9 @@ export interface Profile {
   /** Harita başına skorlar (2026-12-03; haritası bilinen harekâtlardan) ve sayılan bütün harekâtlar. Eski sunucu göndermez. */
   maps?: MapStats[];
   campaigns?: number;
+  /** Ülke başına oynama (2026-12-10; ülkesi bilinen harekâtlar, en çok oynanan önce) ve en çok uçurulan uçaklar. Eski sunucu göndermez. */
+  nations?: NationStats[];
+  aircraft?: AircraftStats[];
 }
 
 export interface FeedbackItem {

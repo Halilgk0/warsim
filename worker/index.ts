@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -486,6 +486,8 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   // Süren destekçi aboneliği Polar'da bitirilir: silinen hesap için bir daha ücret alınmasın
   const live = await env.DB.prepare("SELECT id FROM support_subs WHERE account_id = ? AND ended IS NULL AND status IN ('active', 'trialing', 'past_due')").bind(a.id).all<{ id: string }>();
   for (const r of live.results) await revokeSub(env, r.id);
+  // Uçak istatistiği (migration 0017): ayrı, tablo yoksa (migration uygulanmadan) hesap silme yine sürer
+  await env.DB.prepare('DELETE FROM campaign_aircraft WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   const done = await env.DB.batch([
     // saves_erken: erken erişim sunucusunun kayıtları (migration 0015)
     ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback', 'saves_erken'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
@@ -654,11 +656,25 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
     ).bind(a.id),
     env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%'").bind(a.id),
   ]);
+  // Ülke ve uçak istatistiği (2026-12-10, migration 0017): ayrı sorgu, sütun ya da tablo yoksa boş döner. Ülke seçimi erken
+  // erişimde olduğu için erken harekâtlar da sayılır (skor tablosuna girmezler)
+  let nations: unknown[] | undefined;
+  let aircraft: unknown[] | undefined;
+  try {
+    const [n, ac] = await env.DB.batch([
+      env.DB.prepare('SELECT nation, COUNT(*) AS campaigns, SUM(play_sec) AS play_sec FROM campaigns WHERE account_id = ? AND nation IS NOT NULL AND play_sec >= 60 GROUP BY nation ORDER BY play_sec DESC').bind(a.id),
+      env.DB.prepare('SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8').bind(a.id),
+    ]);
+    nations = n.results;
+    aircraft = ac.results;
+  } catch {
+    /* migration 0017 uygulanmadı: alanlar gönderilmez, Profil bölümü çizmez */
+  }
   return json({
     account: publicAccount(a), all: all.results[0] ?? null, week: wk.results[0] ?? null, ranks: rank.results[0] ?? null,
     saves: (saves.results[0] as { n: number } | undefined)?.n ?? 0,
     email: a.email, news: !!a.news_opt, accepted: !!a.legal_version, scorePublic: !!a.score_public,
-    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0,
+    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0, nations, aircraft,
   });
 }
 
@@ -881,9 +897,37 @@ async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Respo
      ON CONFLICT (account_id, period) DO UPDATE SET kills = kills + ?, wins = wins + ?, earned = earned + ?, peak = MAX(peak, ?), play_sec = play_sec + ?`,
   );
   await env.DB.batch(['all', isoWeek(now)].map((period) => add.bind(a.id, period, dKills, won, dEarned, peak, dPlay, dKills, won, dEarned, peak, dPlay)));
+  // Profil'in ülke ve uçak istatistiği (2026-12-10, migration 0017): ayrı ve korumalı, sütun ya da tablo yoksa (migration
+  // uygulanmadan) skor bildirimi eskisi gibi işler
+  await noteNationAircraft(env, a.id, campaign, r, p.game_time + dGame, now).catch(() => undefined);
   // Hesabın toplam oynama süresi: istemci 6 saatte teşekkür penceresini açar
   const total = await env.DB.prepare("SELECT play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id).first<{ play_sec: number }>();
   return json({ ok: true, counted: { kills: dKills, earned: dEarned, peak, won: !!won, playSec: dPlay }, totalPlaySec: total?.play_sec ?? 0 });
+}
+
+/**
+ * Harekâtın ülkesi (ilk bildirilen kalır; ülke seçimi yalnız erken erişimde) ve oyuncunun uçak türlerinin kalkış ve düşürme sayıları.
+ * İstemci harekâtın toplamlarını gönderir, en büyükleri tutulur: bildirim iki kez gelse ya da eski kayıt yüklense de geri gitmez.
+ * Yalnız oyuncunun kendi Profil'inde görünür (skor tablosuna girmez); sayılar yine de harekâtın sayılan oyun süresine göre akla
+ * yatkın üst sınırla kırpılır (oyun saatinin 10 saniyesine bir kalkış ya da düşürme, artı 50).
+ */
+async function noteNationAircraft(env: Env, accountId: number, campaign: string, r: StatsReport, gameTime: number, now: number): Promise<void> {
+  const cap = Math.ceil(50 + gameTime / 10);
+  const nation = typeof r.nation === 'string' && (NATION_IDS as readonly string[]).includes(r.nation) ? r.nation : null;
+  const list = r.aircraft && typeof r.aircraft === 'object' && !Array.isArray(r.aircraft) ? Object.entries(r.aircraft) : [];
+  const rows = list
+    .filter(([k, v]) => /^[a-z0-9]{2,24}$/.test(k) && Array.isArray(v))
+    .slice(0, 120)
+    .map(([k, v]) => [k, Math.round(Math.min(num(v[0], 1e5), cap)), Math.round(Math.min(num(v[1], 1e5), cap))] as const)
+    .filter(([, s, k]) => s > 0 || k > 0);
+  const stmts: D1PreparedStatement[] = [];
+  if (nation) stmts.push(env.DB.prepare('UPDATE campaigns SET nation = COALESCE(nation, ?) WHERE account_id = ? AND campaign = ?').bind(nation, accountId, campaign));
+  const up = env.DB.prepare(
+    `INSERT INTO campaign_aircraft (account_id, campaign, spec, sorties, kills, updated) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (account_id, campaign, spec) DO UPDATE SET sorties = MAX(sorties, ?), kills = MAX(kills, ?), updated = ?`,
+  );
+  for (const [spec, s, k] of rows) stmts.push(up.bind(accountId, campaign, spec, s, k, now, s, k, now));
+  if (stmts.length) await env.DB.batch(stmts);
 }
 
 async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Response> {

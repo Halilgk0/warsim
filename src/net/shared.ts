@@ -249,6 +249,27 @@ export interface StatsReport {
   playSec: number;
   /** Harekâtın haritası (maps.ts kimliği; 2026-12-03'ten önceki sürümler göndermez). Profil'in harita skorları için. */
   map?: string;
+  /** Oyuncunun seçtiği ülke (NATION_IDS; ülkesiz harekât ve 2026-12-10'dan önceki sürümler göndermez). Profil'in ülke istatistiği. */
+  nation?: string;
+  /** Oyuncunun uçak türleri: kimlik → [kalkış, düşürme], harekâtın toplamları (2026-12-10). Profil'in uçak istatistiği. */
+  aircraft?: Record<string, [number, number]>;
+}
+
+/** Ülke kimlikleri (sim/nations.ts NationId ile aynı; sunucu bildirimdeki ülkeyi bununla süzer). */
+export const NATION_IDS = ['uk', 'us', 'de', 'su', 'jp'] as const;
+
+/** Profil: oyuncunun seçtiği bir ülkeyle oynanan harekâtlar (2026-12-10; sunucu campaigns.nation, bir dakikadan uzunlar). */
+export interface NationStats {
+  nation: string;
+  campaigns: number;
+  play_sec: number;
+}
+
+/** Profil: bir uçak türünün bütün harekâtlardaki kalkış ve düşürme sayısı (2026-12-10; sunucu campaign_aircraft). */
+export interface AircraftStats {
+  spec: string;
+  sorties: number;
+  kills: number;
 }
 
 /** Profil: bir haritada oynanan harekâtların toplamı (sunucu campaigns tablosundan; filo en büyüğü). */

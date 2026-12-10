@@ -3082,6 +3082,44 @@ button.mm-ea:hover { background: #ecc47f; }
 .login button.primary:hover { background: #7cb497; }
 .login button.danger { background: rgba(229, 138, 118, 0.2); color: #f6c8bd; }
 .login button.danger:hover { background: rgba(229, 138, 118, 0.3); }
+/* Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi çubukları, en çok uçurulan uçak kartı ve sıradakiler */
+.pf-na { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(250px * var(--ui))), 1fr)); gap: calc(10px * var(--ui)) calc(20px * var(--ui)); align-items: start; }
+.pf-nations, .pf-planes { display: flex; flex-direction: column; gap: calc(5px * var(--ui)); min-width: 0; }
+.pf-nrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(9px * var(--ui)); min-height: calc(32px * var(--ui)); }
+.pf-nrow.off { opacity: 0.42; }
+.pf-nmk { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.pf-nmain { display: flex; flex-direction: column; gap: calc(4px * var(--ui)); min-width: 0; }
+.pf-nname { font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-nbar { position: relative; height: calc(6px * var(--ui)); border-radius: calc(3px * var(--ui)); background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.pf-nbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: linear-gradient(90deg, var(--nc), var(--nl)); }
+.pf-nval { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
+.pf-nval b { font-size: calc(13px * var(--ui)); font-weight: 900; color: #f3f6f4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-nval small { font-size: calc(10.5px * var(--ui)); font-weight: 700; color: #8f9a95; white-space: nowrap; }
+.pf-nnote { margin: 0; }
+.pf-topac {
+  position: relative; display: flex; flex-direction: column; gap: calc(3px * var(--ui)); min-width: 0; min-height: calc(76px * var(--ui));
+  padding: calc(10px * var(--ui)) calc(150px * var(--ui)) calc(9px * var(--ui)) calc(11px * var(--ui)); overflow: hidden;
+  border-radius: calc(4px * var(--ui)); background: linear-gradient(90deg, rgba(36, 72, 58, 0.6), rgba(14, 26, 21, 0.6));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.pf-topac .pf-tl { justify-content: flex-start; color: #e0c27a; }
+.pf-topac > b {
+  font-size: calc(15px * var(--ui)); font-weight: 900; line-height: 1.2; color: #f3f6f4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pf-topac .pf-tw { white-space: normal; }
+.pf-topac .pf-kart {
+  position: absolute; right: calc(4px * var(--ui)); top: 50%; width: calc(146px * var(--ui)); height: auto; transform: translateY(-50%);
+  pointer-events: none; filter: drop-shadow(0 calc(3px * var(--ui)) calc(4px * var(--ui)) rgba(0, 0, 0, 0.5));
+}
+.pf-acl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pf-acl li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: calc(8px * var(--ui)); min-height: calc(30px * var(--ui)); border-bottom: 1px solid var(--line); }
+.pf-acl li:last-child { border-bottom: 0; }
+.pf-acn { min-width: calc(12px * var(--ui)); font-size: calc(11px * var(--ui)); font-weight: 900; color: #8f9a95; text-align: right; }
+.pf-acimg { display: block; width: calc(54px * var(--ui)); height: calc(24px * var(--ui)); }
+.pf-acimg .pf-kart { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pf-acname { font-size: calc(12px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-acv { font-size: calc(11px * var(--ui)); font-weight: 700; color: #8f9a95; white-space: nowrap; }
 @media (max-width: 1060px) {
   .profile .pf-card { width: min(calc(760px * var(--ui)), 100%); }
 }

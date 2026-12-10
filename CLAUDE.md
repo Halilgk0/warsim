@@ -713,6 +713,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kısa harekât sayılmaz. Skor tablosu harita bilmez (kullanıcı: şimdilik aynı kalsın). Deneme: scratchpad `profil_dene.cjs`
     (sahte `/api/profile`). Geçmiş harekâtlar `tools/harita_doldur.mjs` ile doldurulur (canlıda migration 0014'ten sonra bir kez): buluttaki kaydın gzip verisinin
     başından harekât kimliği ve harita; 19 Ekim 2026'dan (haritalar) önce biten harekât anakara. Kaydı silinmiş sonraki harekât boş kalır.
+  - Ülkeler ve uçaklar (2026-12-10, kullanıcı isteği; migration 0017): Profil'de skorların altında ülke başına oynama süresi (çubuk, yüzde,
+    harekât sayısı; oynanmayan ülkeler sönük ve sonda) ve en çok uçurulan uçak (kart görseli, kalkış ve düşürme) ile sıradaki dört uçak
+    (kısaltmayla). Sim `Team.typeStats` (tür → [kalkış, düşürme]; kalkış `spawnFromAirframe`'de, düşürme `creditKill`'de; kayda yazılır,
+    eski kayıtta boş başlar), skor bildirimi `nation` ve `aircraft` (harekâtın toplamları) gönderir, bekleyen bildirimler tür başına en
+    büyükle birleşir. Sunucu (`noteNationAircraft`) `campaigns.nation`'a ilk bildirilen ülkeyi, `campaign_aircraft`'a tür başına en
+    büyükleri yazar (sayılar harekâtın oyun süresine göre kırpılır). Migration uygulanmadan worker eskisi gibi çalışır, Profil bölümü
+    çizilmez. Ülke seçimi erken erişimde: erken harekâtları da sayılır. Deneme: scratchpad `profil/ulke_dene.cjs` (sahte API, ekran
+    boyları), `profil/sunucu_dene.mjs` (yerel `wrangler dev`, migration öncesi ve sonrası).
   - **Katkı puanı** (2026-11-24; kurallar `shared.ts` `feedbackStep`, `CONTRIB_RANKS`): geri bildirimde tür seçilir (hata raporu /
     öneri), "Gönder"de "İncelensin mi?" sorulur. İncelenen mesaj `feedback` tablosuna yazılır (migration 0011), yöneticinin
     e-postasında imzalı karar düğmeleri (`reviewLinks`; imza ADMIN_KEY ile mesaj ve işlem başına): düğme `/api/feedback/review`

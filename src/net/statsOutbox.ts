@@ -53,6 +53,18 @@ function of(b: Box, account: string): AccountBox {
   return (b[account] ??= { pending: {}, acked: {} });
 }
 
+/** Uçak türü sayıları: tür başına en büyükleri (eski kayıt yüklenip sayılar geri gittiyse de kaybolmasın). */
+function mergeAircraft(a: StatsReport['aircraft'], b: StatsReport['aircraft']): StatsReport['aircraft'] {
+  if (!a) return b;
+  if (!b) return a;
+  const out: Record<string, [number, number]> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const p = out[k];
+    out[k] = p ? [Math.max(p[0], v[0]), Math.max(p[1], v[1])] : v;
+  }
+  return out;
+}
+
 /** Gönderilemeyen bildirimi sakla (aynı harekâtın bekleyeniyle birleşir). */
 export function queueReport(account: string, report: StatsReport, playSec: number): void {
   const b = load();
@@ -66,6 +78,8 @@ export function queueReport(account: string, report: StatsReport, playSec: numbe
       peak: Math.max(prev.r.peak, report.peak),
       won: prev.r.won || report.won,
       gameTime: Math.max(prev.r.gameTime, report.gameTime),
+      nation: report.nation ?? prev.r.nation,
+      aircraft: mergeAircraft(prev.r.aircraft, report.aircraft),
     }
     : report;
   box.pending[report.campaign] = { r: { ...r, playSec: 0 }, play: (prev?.play ?? 0) + Math.max(0, playSec) };

@@ -52,6 +52,8 @@ interface TeamSave {
   spent: number;
   kills?: number;
   peakFleet?: number;
+  /** Uçak türü başına [kalkış, düşürme] (2026-12-10 öncesi kayıtlarda yok). */
+  typeStats?: Record<string, [number, number]>;
   eliminated?: boolean;
   lastStand?: number | null;
   /** Kalem kalem gelir ve gider (2026-11-12 öncesi kayıtlarda yok). */
@@ -167,6 +169,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     },
     people: t.personnel.people, capacity: t.personnel.capacity, recruit: t.personnel.recruit,
     money: t.money, ledger: t.ledger.map((e) => ({ ...e })), earned: t.earned, spent: t.spent, kills: t.kills, peakFleet: t.peakFleet,
+    typeStats: Object.fromEntries(Object.entries(t.typeStats).map(([k, v]) => [k, [v[0], v[1]] as [number, number]])),
     eliminated: t.eliminated, lastStand: t.lastStand, flow: { ...t.flow }, sandbox: t.sandbox ? { ...t.sandbox } : undefined,
     nation: t.nation,
   }));
@@ -286,6 +289,8 @@ export function deserializeWorld(d: SaveData): World {
     t.spent = ts.spent;
     t.kills = ts.kills ?? 0;
     t.peakFleet = ts.peakFleet ?? 0;
+    t.typeStats = {};
+    for (const [k, v] of Object.entries(ts.typeStats ?? {})) if (Array.isArray(v)) t.typeStats[k] = [Number(v[0]) || 0, Number(v[1]) || 0];
     t.eliminated = ts.eliminated ?? false;
     t.lastStand = ts.lastStand ?? null;
     t.flow = ts.flow ? { ...ts.flow } : {};

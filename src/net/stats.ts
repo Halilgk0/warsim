@@ -84,6 +84,8 @@ export class StatsTracker {
     const report: StatsReport = {
       campaign: w.campaignId, kills: t.kills, earned: Math.round(t.earned), peak: t.peakFleet,
       won: w.winner === team, gameTime: w.time, playSec, map: w.mapId,
+      ...(t.nation ? { nation: t.nation } : {}),
+      ...(Object.keys(t.typeStats).length ? { aircraft: Object.fromEntries(Object.entries(t.typeStats).map(([k, v]) => [k, [v[0], v[1]] as [number, number]])) } : {}),
     };
     // Önce cihaza: bağlantı yoksa ya da sayfa kapanıyorsa kaybolmasın
     queueReport(acc, report, playSec);

@@ -10,6 +10,8 @@ import { L } from '../i18n';
 
 /** Kart rengi (koyu menüde, ülkeyle anılan ton): Kraliyet Hava Kuvvetleri mavisi, zeytin, sahra grisi, tuğla kırmızısı, çivit. */
 const COLOR: Record<NationId, string> = { uk: '#33506e', us: '#56603a', de: '#50565c', su: '#76352c', jp: '#403f6c' };
+/** Profil'in ülke satırları da aynı renkle. */
+export { COLOR as NATION_COLOR };
 
 // Çizim katmanları: f uzak (soluk), m orta, n yakın (en koyu kontrast). Hepsi currentColor; saydamlık CSS'te.
 const g = (cls: string, d: string) => `<path class="${cls}" d="${d}"/>`;
