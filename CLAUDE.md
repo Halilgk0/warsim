@@ -958,6 +958,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Japon su-metanolü acil gücü olmayan Homare ve Kasei 23'e `ModEffects.wepAdd` ile (+%10; `aero.ts` `wepFactor`). Botlar ülkesiz:
     ortak ağaç, ortak etkiler. Hangarın geliştirme listesi oyuncunun ülkesinin uçaklarında ülke sürümünü gösterir. Deneme: scratchpad
     `muh/test.ts` (görünürlük, önkoşullar, sıra, uçak başına etki dökümü, eski kayıt, bot).
+  - **Özelleştirme ve yılbaşı görünümleri** (2026-12-10, kullanıcı isteği: ana menüde hangara benzemeyen özelleştirme yeri, her uçağa
+    yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
+    (`EARLY`). Görünümler `skins.ts`: Karlı sabah (yaygın: kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak
+    beyaz, kırmızı-yeşil), Yılbaşı süsleri (efsanevi; sim, toplar, yıldız, çelenk, sıcak ışıklar); `skinsFor` uçağın türüne göre iki
+    tanesini verir. Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); etkinlik hazırlığı olduğu için hepsi açık. Pencere
+    `ui/customize.ts` (ana menüde haberlerin altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz,
+    sürükle-döndür). Süsler `render/festive.ts`: yerleşim modelin kendi geometrisinden plan görünüşü ızgarasıyla ölçülür (`survey`;
+    tür ve ayrıntı başına bir kez, 5–17 ms; ışın yoklaması yalnız gövde yanında): kanat ve kuyruk hücum/firar kenarları (nasel ve
+    gövde örtüsünde zincir kesilir), dikey kuyruk (ortada ya da çift), cam ve taret dışındaki sırt, sim için kanat kökünün firar
+    kenarıyla kuyruk arasındaki en uzun açık gövde (P-38 gibi kirişlide kirişler). Ampuller örnekli tek ağ (`fg` cam/duy, örnek
+    başına evreli yanıp sönme `festU.festTime`), gece parıltısı `LampSet`. Oyunda yalnız oyuncunun takımındaki uçak görünümlerinde
+    (`gameRenderer.ts` `dress`; park eden örnekli uçaklarda yok), süslerin ağları `model.fine`'a girer (küçükken gizli), parçalanınca
+    kalkar. Ayarlar → Grafik → "Yılbaşı görünümleri" (`graphics.festive`). Oyunda ampuller kaba (5 dilim), önizlemede ince. Ölçüm ve
+    çekim: scratchpad `yilbasi/olc.cjs` (tür başına bulunan parçalar ve üçgen), `bak.cjs` (pencere ve görünümler), `oyun.cjs`
+    (senaryoda oyuncu/düşman, ayar aç-kapa).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

@@ -33,6 +33,9 @@ import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
 import { archU } from './arch';
 import { updateLamps } from './lamps';
+import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
+import { equippedSkin, skinVersion } from '../skins';
+import { EARLY } from '../edition';
 import { FLORA_DIST, onSettingsChange, quality, settings } from '../ui/settings';
 import { plantShadow } from './plantShadow';
 import { L } from '../i18n';
@@ -79,6 +82,9 @@ interface AircraftView {
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
   broken?: Set<WreckPart>;
   parts?: Partial<Record<WreckPart, THREE.Group>>;
+  /** Yılbaşı görünümü (erken erişim, oyuncunun uçağında; festive.ts) ve takılı görünümün kimliği ('' yok). */
+  fest?: FestiveView | null;
+  festKey?: string;
 }
 
 const _jq = new THREE.Vector3(0, 1, 0);
@@ -206,6 +212,8 @@ export class GameRenderer {
   private views = new Map<number, AircraftView>();
   /** Uçak modeli ayrıntısı (kalite ayarı: 0 low-poly, 1 yüksek çözünürlük). */
   private modelDetail = 1;
+  /** Yılbaşı görünümlerinin son durumu (seçim sürümü, ayar, oyuncu takımı): değişince uçaklar yeniden giydirilir. */
+  private festKey = '';
   /** Sinematik çekimde de kamera ile baktığı nokta arasındaki bulut açılsın (kayıt kipi, çekim seçeneği). */
   cinemaClearClouds = false;
   /** Yapı duman sütunlarının ömür çarpanı (kayıt kipi, çekim seçeneği; oyunda 1). */
@@ -514,6 +522,8 @@ export class GameRenderer {
     waterU.waterTime.value = w.time;
     archU.archNight.value = this.atmosphere.night;
     updateLamps(this.camera, this.renderer.domElement.clientHeight, w.time);
+    // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
+    if (EARLY) festiveTick(performance.now() / 1000);
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
       this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds,
@@ -941,6 +951,35 @@ export class GameRenderer {
     v.fine = true;
     v.lod = false;
     v.skinReady = true;
+    // Süsler eski modelle gitti: yenisine yeniden takılır
+    v.fest = null;
+    v.festKey = undefined;
+    this.dress(v);
+  }
+
+  /**
+   * Yılbaşı görünümü (erken erişim): oyuncunun uçağında Özelleştirme'de seçilen görünüm, ayar açıksa (skins.ts, festive.ts).
+   * Seçim ya da ayar değişince takılır ya da çıkarılır; parçalanan uçakta yok. Süslerin küçük parçaları uçak ekranda
+   * küçülünce gizlenir (model.fine); gece parıltısı (lambalar) uzaktan da görünür.
+   */
+  private dress(v: AircraftView): void {
+    const skin = EARLY && settings.graphics.festive && v.ac.team === this.playerTeam && !v.broken ? equippedSkin(v.ac.spec) : null;
+    const key = skin ? skin.id : '';
+    if (key === (v.festKey ?? '')) return;
+    if (v.fest) {
+      const gone = new Set<THREE.Object3D>(v.fest.fine);
+      v.model.fine = v.model.fine.filter((o) => !gone.has(o));
+      removeFestive(v.model, v.fest);
+      v.fest = null;
+    }
+    v.festKey = key;
+    if (!skin) return;
+    const f = applyFestive(v.model, v.ac.spec.model, skin, false, this.modelDetail);
+    for (const o of f.fine) {
+      o.visible = v.fine;
+      v.model.fine.push(o);
+    }
+    v.fest = f;
   }
 
   private removeView(v: AircraftView): void {
@@ -959,6 +998,12 @@ export class GameRenderer {
     const pxPerM = this.renderer.domElement.clientHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     const finePx = this.rig.director ? FINE_PX / 2 : FINE_PX;
     propU.discSpin.value += simDt * 1.7;
+    // Yılbaşı görünümleri: seçim, ayar ya da ayrıntı değişince bütün uçaklar yeniden giydirilir
+    const festKey = EARLY ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}` : '';
+    if (festKey !== this.festKey) {
+      this.festKey = festKey;
+      for (const v of this.views.values()) this.dress(v);
+    }
 
     this.contrails.begin();
     for (const ac of w.aircraft) {
@@ -966,6 +1011,7 @@ export class GameRenderer {
       if (!v) {
         v = this.createView(ac);
         this.views.set(ac.id, v);
+        if (EARLY) this.dress(v);
       }
       alive.add(ac.id);
       if (!v.skinReady && requestSkin(ac.spec.model)) this.remodel(v);
@@ -1670,6 +1716,14 @@ export class GameRenderer {
     if (v.broken?.has(lost)) return;
     const m = v.model;
     const fr = fractureModel(v.ac.spec.model, this.modelDetail);
+    // Yılbaşı süsleri parçalanan uçakta kalmaz (kar da: kırık parçalar kendi boyasıyla)
+    if (v.fest) {
+      const gone = new Set<THREE.Object3D>(v.fest.fine);
+      m.fine = m.fine.filter((o) => !gone.has(o));
+      removeFestive(m, v.fest);
+      v.fest = null;
+      v.festKey = '';
+    }
     if (!v.broken) {
       const base = new Set<THREE.Object3D>(m.base);
       for (const b of m.base) m.root.remove(b);

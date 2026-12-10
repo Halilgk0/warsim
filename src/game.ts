@@ -14,6 +14,7 @@ import { LeftPanel } from './ui/panels';
 import { Planner } from './ui/planner';
 import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
+import { CustomizeBox } from './ui/customize';
 import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
 import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
@@ -140,6 +141,8 @@ export class Game {
     feedback: () => this.feedback.open(),
   });
   readonly news = new NewsView();
+  /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
+  readonly customize = new CustomizeBox();
   readonly feedback = new FeedbackBox({
     login: () => this.login.open((a, created) => {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
@@ -1374,6 +1377,10 @@ export class Game {
         if (e.code === 'Escape') this.profile.close();
         return;
       }
+      if (this.customize.isOpen) {
+        if (e.code === 'Escape') this.customize.close();
+        return;
+      }
       if (this.mode === 'menu') return;
       // Öğretici açıkken kısayollar kapalı (yalnız gösterilen yere tıklanır)
       if (this.tutorial.capturesKeys) return;
@@ -1532,6 +1539,7 @@ export class Game {
     else if (this.login.isOpen) this.login.close();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
+    else if (this.customize.isOpen) this.customize.close();
     else if (this.mode === 'menu') {
       if (this.modals.isOpen) this.modals.close();
       // Ana menünün üstündeki ülke seçimi ve sandbox ayarları
@@ -1673,7 +1681,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen;
   }
 
   private tick(now: number): void {

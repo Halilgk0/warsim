@@ -32,6 +32,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     en: 'Nation-specific engineering: upgrades follow each country’s own engines and aircraft (Merlin, Daimler-Benz, Klimov, Homare…); an engine upgrade only improves aircraft with that engine. Two or three unique upgrades per country.',
   },
   {
+    id: 'yilbasi',
+    tr: 'Özelleştirme ve yılbaşı görünümleri: ana menüde her uçağa iki görünüm (karlı, ışık zincirli, süslü); ampuller gece yanıp söner, süsler kendi uçaklarında görünür. Nadirliği olan ilk etkinlik hazırlığı.',
+    en: 'Customisation and holiday looks: two looks per aircraft in the main menu (snowy, string lights, decorated); the bulbs twinkle at night and the decorations show on your own aircraft. First event preparation, with rarities.',
+  },
+  {
     id: 'sandbox',
     tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası ve haritada üs yeri; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
     en: 'Basic sandbox mode: starting money and your base position in New campaign; in game, the Menu switches off build, research and production times.',

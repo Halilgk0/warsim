@@ -123,7 +123,8 @@ export interface Settings {
   /** İz mermisi kalınlık çarpanı. */
   tracerScale: number;
   /** Grafik kalitesi ve çözünürlük. */
-  graphics: { quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist };
+  /** festive: oyuncunun uçaklarında yılbaşı görünümleri (erken erişim; skins.ts, render/festive.ts). */
+  graphics: { quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist; festive: boolean };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
 }
@@ -155,7 +156,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; güçlü cihazda oyuncu Yüksek'e alır
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far' },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', festive: true },
     game: { autoFast: true },
   };
 }
@@ -180,6 +181,7 @@ function load(): Settings {
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
         shadows: typeof s.graphics?.shadows === 'boolean' ? s.graphics.shadows : d.graphics.shadows,
         floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
+        festive: typeof s.graphics?.festive === 'boolean' ? s.graphics.festive : d.graphics.festive,
       },
       game: { autoFast: typeof s.game?.autoFast === 'boolean' ? s.game.autoFast : d.game.autoFast },
     };

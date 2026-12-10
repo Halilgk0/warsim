@@ -1485,6 +1485,12 @@ function matchWinding(g: Geo): void {
   idx.needsUpdate = true;
 }
 
+/** Uçağın boyası (festive.ts karlı görünümü bunu bulup kar örtüsü eklenmiş kopyasıyla değiştirir). */
+function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
+  m.userData.acSkin = true;
+  return m;
+}
+
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
@@ -11170,7 +11176,7 @@ function cached(kind: string, detail: number): CachedModel {
     ]),
     joints,
     disc: discGeo(def.props),
-    skin: bakedSkin(kind, detail, skinMaterial(info, detail)),
+    skin: markSkin(bakedSkin(kind, detail, skinMaterial(info, detail))),
     gear: opt(gear),
     props: def.props,
     emitters: def.emitters ? def.emitters.map((e) => new THREE.Vector3(...e)) : contrailEmitters(bb, spec, def.props),
@@ -11617,6 +11623,38 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
   const f = { parts, jointPart };
   fractureCache.set(key, f);
   return f;
+}
+
+/** Yılbaşı süslerinin yerleşimi için modelin biçimi (festive.ts), model ekseninde. */
+export interface ModelShape {
+  /** Gövde ve hareketli yüzeyler (pervane, iniş takımı ve kapakları, bomba bölmesi, taret ve frenler hariç). */
+  airframe: THREE.BufferGeometry[];
+  /** Cam (kabin, camlı burun, taret kubbeleri). */
+  glassGeos: THREE.BufferGeometry[];
+  bb: THREE.Box3;
+  props: { x: number; y: number; z: number; r: number }[];
+  /** (y, z)'de gövdenin sağ yan yüzünün x'i (eksene en yakın, x > 0,2; ışın yoklaması, az çağrılır). */
+  side(y: number, z: number): number | null;
+}
+
+/** detail: oyunda kullanılan ayrıntı (o model zaten kurulu: ayrıca kurulmaz). */
+export function modelShape(kind: string, detail = 0): ModelShape {
+  const c = cached(kind, detail);
+  const skip = /^(pervane|takim|kapak|bay|taret|rato|airbrake|finger)/;
+  const joints = c.joints.filter((j) => !skip.test(j.name));
+  const body = c.bodyProbe;
+  return {
+    airframe: [c.solid, ...joints.map((j) => j.solid)].filter((g): g is Geo => !!g),
+    glassGeos: [c.glass, ...joints.map((j) => j.glass)].filter((g): g is Geo => !!g),
+    bb: c.bb.clone(),
+    props: c.props.map((p) => ({ x: p.x ?? 0, y: p.y ?? 0, z: p.z, r: p.r })),
+    side: (y, z) => body.hull(y, z)?.point.x ?? null,
+  };
+}
+
+/** Görünüm (kar) için kaplama malzemesi mi: uçağın boyası (kodla ya da Blender dokusuyla). */
+export function isSkinMaterial(m: THREE.Material): boolean {
+  return !!m.userData.acSkin;
 }
 
 const parkedCache = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]>();
