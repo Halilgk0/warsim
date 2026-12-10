@@ -444,6 +444,17 @@ export class Tutorial {
     return false;
   }
 
+  /**
+   * Ana menünün ülke kartları seçimsiz kapandı (mainMenu.ts `closeNat`): harekâtı bekleyen öğretici (tur ya da konu) durur.
+   * Konu yoluyla gelindiyse öğretici henüz başlamamıştır, yapacak iş yok.
+   */
+  cancelLaunch(): void {
+    if (this.active && this.waitPlay && this.game.mode === 'menu') {
+      this.waitPlay = false;
+      this.stop();
+    }
+  }
+
   /** Öğretici ya da soru penceresi açık (ana menüde başlatma ve kısayollar beklesin). */
   get busy(): boolean {
     return this.active || !this.promptEl.classList.contains('hidden') || this.topicsOpen;

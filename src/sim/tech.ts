@@ -13,7 +13,6 @@
 
 import { computeMods, type ModEffects } from './mods';
 import { SPECS, type AircraftSpec } from './aircraft/specs';
-import { EARLY } from '../edition';
 import { EN, L } from '../i18n';
 import { TECH_EN } from './techEn';
 import { NATION_HIDE, NATION_NODES, NATION_REQ, NATION_TEXT, type NationNode } from './nationTech';
@@ -205,8 +204,8 @@ export const TECH: TechNode[] = [
     'Burun radarı mesafeyi ölçer, nişangâh ön nişanı tam verir (F-86’nın A-1CM’i). Yalnız jet avcılarına sığar; uçağı açmak için gerekmez, araştırılınca eklenir.', 'Jet avcısı nişan hatası −%28'),
   mod('j_tiptank', 'Kanat ucu yakıt tankları', 3, 'menzil', 90, ['f_bigtank'],
     'Jetler için kanat ucu tankları.', 'Jet dış tankları'),
-  // Erken erişim: ülkeye özel mühendislik (2026-12-10, nationTech.ts); yalnız o ülkeyi seçen tarafa görünür
-  ...(EARLY ? NATION_NODES.map(nationMod) : []),
+  // Ülkeye özel mühendislik (2026-12-10, nationTech.ts); yalnız o ülkeyi seçen tarafa görünür
+  ...NATION_NODES.map(nationMod),
 
   // ================================================================ Araç ağacı
   ac('hurricane1', 'hafif', 1, 0, [], { starting: true }),
@@ -249,10 +248,9 @@ export const TECH: TechNode[] = [
   ac('i16', 'hafif', 1, 90, ['m_vp_prop']),
   ac('blenheim', 'bombardiman', 1, 90, ['m_vp_prop']),
   ac('a6m2', 'hafif', 2, 150, ['ac_i16', 'm_radial1']),
-  // Erken erişim: ülke ağaçları için eklenen uçaklar (2026-12-06'dan; plan docs/YAPILACAKLAR.md). Ana oyunda ağaçta yokturlar:
-  // hangarda, ansiklopedide ve pazarda görünmezler. Şerit ve basamak burada; panodaki yeri yılından, uçak önkoşulu ülke yolundan
-  // (nationPaths: ülkesinin bir önceki uçağı).
-  ...(EARLY ? fresh([
+  // Ülke ağaçları için eklenen uçaklar (2026-12-06'dan). Ülkesiz (karışık) tarafın ağacında yokturlar (techVisible: fresh).
+  // Şerit ve basamak burada; panodaki yeri yılından, uçak önkoşulu ülke yolundan (nationPaths: ülkesinin bir önceki uçağı).
+  ...fresh([
     ac('ki43', 'hafif', 1, 100, ['m_vp_prop']),
     // Japon saldırı uçaklarının başı (He 111 ve Blenheim ile aynı basamak): B5N2, D3A1 ve Ki-51 bunun ardından gelir; avcılar A6M2'den
     ac('ki21', 'bombardiman', 1, 100, ['m_vp_prop']),
@@ -353,7 +351,7 @@ export const TECH: TechNode[] = [
     // Halifax B Mk III (1943): İngiliz bombardıman şeridinde 4. basamak (Lancaster ile aynı); ülke yolunda Blenheim'ın ardından,
     // Lancaster'ın yanında (PATH_PARENT; ikisi aynı kuşağın ağır bombardıman uçağı). Hercules çift sıralı yıldız motorlar
     ac('halifax3', 'bombardiman', 4, 280, ['m_radial2']),
-  ]) : []),
+  ]),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
   ac('yak3', 'hafif', 4, 200, ['ac_spitfire5']),
@@ -489,7 +487,7 @@ function nationPaths(list: TechNode[]): void {
     t.requires = prev ? [prev.id, ...tech] : tech;
   }
 }
-if (EARLY) nationPaths(TECH);
+nationPaths(TECH);
 
 export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map((t) => [t.id, t]));
 

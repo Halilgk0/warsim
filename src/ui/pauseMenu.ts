@@ -10,7 +10,6 @@ import { $, esc, fmtTime } from './dom';
 import { L } from '../i18n';
 import type { Sandbox } from '../sim/world';
 import { canSwitch } from '../sim/nationSwitch';
-import { EARLY } from '../edition';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -235,7 +234,7 @@ export class PauseMenu {
         ${this.sandboxHtml(w.teams[g.playerTeam]?.sandbox)}
         <div class="pm-col">
           ${acc ? `<button data-pm="saves">${L('Kayıtlar', 'Saves')}</button><button data-pm="profile">${L('Profil ve skorlar', 'Profile and scores')}</button>` : ''}
-          ${EARLY && g.scenarioId === 'kampanya' && canSwitch(w) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
+          ${g.scenarioId === 'kampanya' && canSwitch(w) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
           <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>
           ${tutorial ? `<button data-pm="tutorial">${L('Öğretici', 'Tutorial')}</button>` : ''}
           <button data-pm="feedback">${L('Geri bildirim gönder', 'Send feedback')}</button>

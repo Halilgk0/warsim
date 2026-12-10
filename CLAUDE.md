@@ -748,9 +748,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Hata raporunda "Teknik bilgileri ekle" kutusu (varsayılan işaretli): kare hızı, ekran kartı, tarayıcı, ekran, grafik ayarları,
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
-  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): Japon uçakları (2026-12-08; erken erişimde, görselde
-    kullanıcının videosu `public/news/japon-reklam.mp4`, sessiz döngü; düğme destekçi paketi), beş hangar (2026-12-08, ülke seçimine üstü kapalı merak; gizli dosyanın yerinde,
-    görsel Blender çizimi `public/news/bes-hangar.webp`), destekçi paketi, geri bildirim
+  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): Japon uçakları (2026-12-08; görselde
+    kullanıcının videosu `public/news/japon-reklam.mp4`, sessiz döngü; ülke seçimi herkese açılınca satın almaya yönlendirmez), beş hangar (2026-12-08; ülke
+    seçiminin tanıtımı: 49 yeni uçak, botların ülkesi, eski harekâtta geçiş; görsel Blender çizimi `public/news/bes-hangar.webp`), destekçi paketi, geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
     (2. seviye 45 dk; 3. seviye hiç). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).
@@ -938,10 +938,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   bilinir (`edition.ts`: `import.meta.env` yoksa ortam değişkeni `VITE_EDITION`; `vite.config.ts` erken kipte koyar): derlemede
   ansiklopedi sayfaları ve site haritası erken ağaçla üretilir. Erken dalı ana dalla `git merge origin/main` ile güncellenir
   (2026-12-06; çakışma yalnız `edition.ts` listesi ve `mainMenu.ts`).
+  - **Ülke ağaçları herkese** (2026-12-10, kullanıcı kararı; erken dalında hazır, main'e kullanıcı deyince): ülke seçimi, 49 yeni uçak,
+    ülke yolları, ülkeye özel mühendislik, botların ülkesi ve eski kayıtta ülke geçişi `EARLY`'ye bağlı değil (`tech.ts` `fresh`,
+    `NATION_NODES`, `nationPaths`; `mainMenu.ts` ülke kartları; `game.ts` geçiş sorusu; `pauseMenu.ts` "Ülke seç"). Erken'de kalanlar
+    `EARLY` ile: basic sandbox mode, özelleştirme ve yılbaşı görünümleri, ikmal sandığı. Ülkesiz taraf (eski kayıt "Karışık", ana menü
+    arka planı, senaryolar) canlı ağaçla aynı (aşağıda "Karışık ağaç"); pazar da (`world.ts` `updateMarket`: ülkesiz oyuncuya `fresh`
+    uçak gelmez). Ülkesiz bot harekâtı (`tools/sim/bot_ulke … -`, 3 tohum × 240 dk) canlı main ile bit bit aynı; tek fark bilerek
+    yapılan yavaş uçak iniş düzeltmesi (`ops.ts`, Ki-43 işi; geri alınınca aynı). Her yeni harekât ülke seçerek başlar: öğreticiden
+    (konu ya da baştan sona tur) doğrudan gelen başlatma da önce ülke kartlarını açar (`mainMenu.ts` `launch` `natPicked`/`natThen`;
+    kartlar kapatılırsa tur durur, `tutorial.ts` `cancelLaunch`). Kartlar Esc ile odak nerede olursa kapanır (`game.ts` keydown).
+    Yayında yapılacak: `edition.ts` `EARLY_FEATURES`'tan `ulke-yollari`, `ulke-muhendislik`, `bot-ulke` maddeleri silinir; haber.
+    Deneme: scratchpad `karisik/yayin.cjs` (ana sürüm kipi: kartlar, konu, tur, Esc, boylar), `karisik/reklam.cjs` (tanıtımlar).
   - **Ülke seçimi** (2026-12-08, kullanıcı isteği; `sim/nations.ts`, `ui/nationPick.ts`): "Oyuna başla" önce ülke kartlarını açar
     (İngiltere, ABD, Almanya, SSCB, Japonya; kartta ad, ağaçtaki uçak sayısı, başlangıç filosu, arkada kartla aynı renkte elle çizilmiş
     SVG simge yapı ve başlangıç avcısının silueti: `uretim/kart-<uçak>.webp` maske). Seçilen ülke `Team.nation` (kayda yazılır; son seçim
-    `warsim.ulke`, öğreticinin konu listesinden başlayan harekât onu alır). Oyuncu ülkesinin 4 avcısı + 2 saldırı uçağıyla başlar
+    `warsim.ulke`, kartlarda önceden seçili gelir). Oyuncu ülkesinin 4 avcısı + 2 saldırı uçağıyla başlar
     (`NATIONS`: İngiltere'de pike uçağı yok, Blenheim), `applyNation` başka ülkelerin başlangıç uçaklarını kapatır. Araştırma panosu
     (`research.ts` `shown`, boş şerit çizilmez, eksen ülkenin ilk yılından) ve fabrikanın üretim listesi (`production.ts`, yıl sırası)
     yalnız o ülkenin uçakları; mühendislik ülkeye özel (aşağıda), hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: pazar,

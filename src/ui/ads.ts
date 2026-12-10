@@ -21,7 +21,7 @@ import { EN, L } from '../i18n';
 
 /** Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez). */
 const KINDS = [
-  { id: 'japan', buy: true },
+  { id: 'japan', buy: false },
   { id: 'hangars', buy: false },
   { id: 'support', buy: true },
   { id: 'feedback', buy: false },
@@ -218,8 +218,8 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
-    if (kind === 'hangars') return { html: this.hangars(), label: L('Merakla bekliyorum', 'Can’t wait'), run: () => {} };
-    if (kind === 'japan') return { html: this.japan(), label: L('Erken erişime katıl', 'Join early access'), run: () => this.hooks.support() };
+    if (kind === 'hangars') return { html: this.hangars(), label: L('Sonraki harekâtta seç', 'Choose in your next campaign'), run: () => {} };
+    if (kind === 'japan') return { html: this.japan(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
     // Ansiklopedi: görselde rastgele bir uçak, düğme ansiklopedinin ana sayfası
@@ -270,34 +270,37 @@ export class AdBox {
       </div>`;
   }
 
-  /** Beş hangar (2026-12-08): ülke seçimine üstü kapalı merak reklamı (gizli dosyanın yerine; ülke seçimi şimdilik erken erişimde).
+  /** Beş hangar (2026-12-08; ülke seçimi herkese açılınca tanıtımı oldu): her harekât ülke seçerek başlar.
    *  Görsel Blender'da çizildi: gece, beş hangar, kapılarda beş hava kuvvetinin uçak işareti, biri aralık. */
   private hangars(): string {
     const img = `${import.meta.env.BASE_URL}news/bes-hangar.webp`;
-    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yakında', 'Coming soon')}</span></div>
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yeni', 'New')}</span></div>
       <div class="ad-text">
         <h2>${L('Hangi kapıyı açacaksın?', 'Which door will you open?')}</h2>
         <p class="ad-lead">${L(
-          'Beş hava kuvveti, beş hangar. Yakında harekâta hangisinin kapısından gireceğini sen seçeceksin.',
-          'Five air forces, five hangars. Soon you will choose whose door you walk through when a campaign begins.',
+          'Beş hava kuvveti, beş hangar. Artık her harekâta bir ülke seçerek başlıyorsun: kendi uçakları, kendi araştırma yolu ve mühendisliği.',
+          'Five air forces, five hangars. Every campaign now begins with a choice of nation: its own aircraft, its own research path and its own engineering.',
         )}</p>
         <ul class="ad-list">
-          <li>${L('Erken erişimde kapılar çoktan aralandı.', 'In early access, the doors are already ajar.')}</li>
+          <li>${L('49 yeni uçak: Japonya, İngiltere, SSCB, Almanya ve ABD', '49 new aircraft: Japan, Britain, the USSR, Germany and the USA')}</li>
+          <li>${L('Botlar da birer ülke seçer', 'The bots pick a nation too')}</li>
+          <li>${L('Eski harekâtlar bir kez sorar: bir ülkeye geç ya da karışık devam et', 'Older campaigns ask once: switch to a nation or carry on mixed')}</li>
         </ul>
       </div>`;
   }
 
-  /** Japon uçakları (2026-12-08): erken erişimde. Görselde oyuncunun videosu (sessiz, döngü; dikey video kırpılarak doldurur). */
+  /** Japon uçakları (2026-12-08 erken erişimde; ülke seçimiyle herkese açık, satın almaya yönlendirmez). Görselde oyuncunun videosu
+   *  (sessiz, döngü; dikey video kırpılarak doldurur). */
   private japan(): string {
     const base = `${import.meta.env.BASE_URL}news/japon-reklam`;
-    return `<div class="ad-art"><video class="ad-video" src="${base}.mp4" poster="${base}.jpg" autoplay muted loop playsinline preload="auto"></video><span class="ad-tag">${L('Erken erişim', 'Early access')}</span></div>
+    return `<div class="ad-art"><video class="ad-video" src="${base}.mp4" poster="${base}.jpg" autoplay muted loop playsinline preload="auto"></video><span class="ad-tag">${L('Yeni', 'New')}</span></div>
       <div class="ad-text">
-        <h2>${L('Japon uçakları eklendi', 'Japanese aircraft added')}</h2>
+        <h2>${L('Japon uçakları geldi', 'Japanese aircraft are here')}</h2>
         <p class="ad-lead">${L(
-          'Hayabusa’dan Hayate’ye, Val’den Kikka jetine 19 yeni Japon uçağı şimdi erken erişimde.',
-          'From the Hayabusa to the Hayate, from the Val to the Kikka jet: 19 new Japanese aircraft, now in early access.',
+          'Hayabusa’dan Hayate’ye, Val’den Kikka jetine 19 yeni Japon uçağı artık herkese açık.',
+          'From the Hayabusa to the Hayate, from the Val to the Kikka jet: 19 new Japanese aircraft, now open to everyone.',
         )}</p>
-        <p>${L('Erken erişim 3. seviye destekçilere açık; herkese açılınca haber vereceğiz.', 'Early access is open to tier 3 supporters; we will let you know when they open to everyone.')}</p>
+        <p>${L('Yeni harekâtta ülke olarak Japonya’yı seç.', 'Pick Japan as your nation in a new campaign.')}</p>
       </div>`;
   }
 

@@ -144,6 +144,10 @@ export class MainMenu {
    * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
    */
   private natOpen = false;
+  /** Ülke kartlarında "ile başla"ya basıldı: sıradaki başlatma sormadan geçer (harekât kurulunca sıfırlanır). */
+  private natPicked = false;
+  /** Öğreticiden (konu ya da tur) gelen başlatma: ülke seçilince sürer, kartlar kapatılırsa öğretici durur. */
+  private natThen: (() => void) | null = null;
   private nation: NationId = savedNation();
   private slicing = false;
   readonly saves: SavesPanel;
@@ -262,16 +266,13 @@ export class MainMenu {
       this.game.showEarlyAccess(mapById(this.mapId).name);
       return;
     }
-    // Erken erişim: önce ülke kartları; ülke seçilince öğretici sorusu ya da oyun
-    if (EARLY) {
-      this.natOpen = true;
-      this.render();
-      return;
-    }
-    this.proceed();
+    // Önce ülke kartları; ülke seçilince öğretici sorusu ya da oyun
+    this.natThen = null;
+    this.natOpen = true;
+    this.render();
   }
 
-  /** Ülke seçildi (ya da ana oyunda doğrudan): öğretici sorulur, sorulmayacaksa oyun hemen başlar. */
+  /** Ülke seçildi: öğretici sorulur, sorulmayacaksa oyun hemen başlar. */
   private proceed(): void {
     if (!this.game.tutorial.ask()) this.launch();
   }
@@ -279,10 +280,19 @@ export class MainMenu {
   /** Geri tuşu ve Esc: ana menünün üstündeki pencere (ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
   back(): boolean {
     if (!this.natOpen && !this.sbOpen) return false;
-    if (this.natOpen) this.natOpen = false;
+    if (this.natOpen) this.closeNat();
     else this.sbOpen = false;
     this.render();
     return true;
+  }
+
+  /** Ülke kartları seçimsiz kapandı: öğreticinin beklettiği başlatma da düşer. */
+  private closeNat(): void {
+    this.natOpen = false;
+    if (this.natThen) {
+      this.natThen = null;
+      this.game.tutorial.cancelLaunch();
+    }
   }
 
   /** Ülke kartlarında seçim: pencere yeniden çizilmeden işaret ve düğme değişir (kartın geçişi kesilmesin). */
@@ -389,6 +399,13 @@ export class MainMenu {
       this.game.showEarlyAccess(mapById(this.mapId).name);
       return false;
     }
+    // Her yeni harekât ülke seçerek başlar: öğreticiden doğrudan gelinirse önce ülke kartları (seçilince buradan sürer)
+    if (!this.natPicked) {
+      this.natThen = () => this.launch(force, started);
+      this.natOpen = true;
+      this.render();
+      return true;
+    }
     const name = this.commander();
     if (!force && this.noAutoSlot(name)) {
       this.warnNoAutoSlot(name, L('Otomatik kayıtsız başla', 'Start without autosave'), () => this.launch(true, started));
@@ -397,8 +414,9 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, EARLY ? this.nation : undefined, this.sandboxOn() ? this.sbBots.slice(0, this.enemies) : undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, this.nation, this.sandboxOn() ? this.sbBots.slice(0, this.enemies) : undefined);
     this.layout = null;
+    this.natPicked = false;
     started?.();
     return true;
   }
@@ -617,14 +635,19 @@ export class MainMenu {
       case 'natclose':
         // Arka plan da natclose taşır: yalnız doğrudan ona (ya da kapat düğmelerine) dokunulunca
         if (b.classList.contains('np-pop') && t !== b) return;
-        this.natOpen = false;
+        this.closeNat();
         this.render();
         return;
-      case 'natgo':
+      case 'natgo': {
+        const then = this.natThen;
+        this.natThen = null;
         this.natOpen = false;
+        this.natPicked = true;
         this.render();
-        this.proceed();
+        if (then) then();
+        else this.proceed();
         return;
+      }
       case 'tutorial':
         if (!this.game.tutorial.busy && !this.gated()) this.game.tutorial.openTopics();
         return;
@@ -860,7 +883,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${EARLY && this.natOpen && !this.gated() ? nationPickHtml(this.nation) : ''}`;
+      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation) : ''}`;
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);
   }

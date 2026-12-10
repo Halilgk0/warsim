@@ -470,7 +470,7 @@ export class Game {
     w.maintGift = null;
     if (gift) this.showMaintGift(gift);
     // Ülke seçiminden önce başlamış harekât: ülkeye geçiş bir kez sorulur ("Karışık devam et" denmişse sorulmaz)
-    if (EARLY && d.scenarioId === 'kampanya' && canSwitch(w) && !w.setup?.mixed) this.nationAskDue = true;
+    if (d.scenarioId === 'kampanya' && canSwitch(w) && !w.setup?.mixed) this.nationAskDue = true;
   }
 
   private showMaintGift(g: MaintGift): void {
@@ -1435,7 +1435,11 @@ export class Game {
         if (e.code === 'Escape') this.nationSwitch.close();
         return;
       }
-      if (this.mode === 'menu') return;
+      if (this.mode === 'menu') {
+        // Ülke kartları ve sandbox ayarları: odak menünün dışındayken de Esc kapatsın (içindeyken menünün kendi dinleyicisi)
+        if (e.code === 'Escape' && !this.modals.isOpen) this.menu.back();
+        return;
+      }
       // Öğretici açıkken kısayollar kapalı (yalnız gösterilen yere tıklanır)
       if (this.tutorial.capturesKeys) return;
       if (this.login.isOpen) {

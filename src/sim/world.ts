@@ -662,8 +662,11 @@ export class World {
     // Oyuncunun dönemine yakın uçaklar: açtığı en yeni uçağın yılı + 2'ye kadar
     let era = 1938;
     for (const s of SPEC_LIST) if (me.research.hasAircraft(s.id)) era = Math.max(era, s.year);
-    // Yalnız araştırma ağacındaki uçaklar: erken erişime ayrılmış uçak ana oyunun pazarına düşmesin
-    const pool = SPEC_LIST.filter((s) => s.playable && s.year <= era + 2 && !!TECH_BY_ID[`ac_${s.id}`]);
+    // Yalnız araştırma ağacındaki uçaklar; ülkesiz (karışık) tarafa ülke ağaçlarının yeni uçakları gelmez (pazar canlıdaki gibi)
+    const pool = SPEC_LIST.filter((s) => {
+      const n = TECH_BY_ID[`ac_${s.id}`];
+      return s.playable && s.year <= era + 2 && !!n && (!!me.nation || !n.fresh);
+    });
     while (m.offers.length < 5 && pool.length) {
       const spec = pool[Math.floor(Math.random() * pool.length)];
       if (m.offers.some((o) => o.specId === spec.id)) {
