@@ -107,6 +107,7 @@ export class Hud {
       else if (act === 'rtb' && ac?.flight) game.recallFlight(ac.flight);
       else if (act === 'order' && ac) game.beginAirOrder(ac.id);
       else if (act === 'unorder' && ac) game.clearOrder(ac);
+      else if (act === 'restrike' && ac?.flight) game.beginStrikeOrder(ac.flight.id);
       else if (act === 'route' && ac?.flight) game.renderer.routeFlightId = ac.flight.id;
     });
     this.missions.addEventListener('click', (e) => {
@@ -123,6 +124,7 @@ export class Hud {
       if (!fl) return;
       const act = t.closest<HTMLElement>('[data-mact]')?.dataset.mact;
       if (act === 'rtb') game.recallFlight(fl);
+      else if (act === 'restrike') game.beginStrikeOrder(fl.id);
       else if (act === 'follow') {
         game.selectFlight(fl);
         const lead = fl.leader() ?? fl.alive[0];
@@ -313,6 +315,8 @@ export class Hud {
     if (ac.brain.ops.mode === 'landing') missionTxt += ` · ${STAGE_NAMES[ac.brain.ops.stage]}`;
     const ordered = ac.brain.order !== null ? this.game.world.aircraftById(ac.brain.order) : undefined;
     if (own && ordered) missionTxt += ` · ${L('emir', 'order')}: ${ordered.callsign} ${ordered.spec.abbr}`;
+    const nextTarget = own && fl?.retargetTo != null ? this.game.world.structureById(fl.retargetTo) : undefined;
+    if (nextTarget) missionTxt += ` · ${L('yeni hedef', 'new target')}: ${nextTarget.name} (${L('dalış bitince', 'after the dive')})`;
     if (ac.onGround && ac.brain.ops.mode === 'takeoff') missionTxt += ` · ${L('kalkış', 'takeoff')}`;
     const pilot = `${skillName(ac.skill)}${d.pilot === 1 ? L(', yaralı', ', wounded') : ''}${ac.fatigue > 0.25 ? `, ${L('yorgun', 'fatigue')} ${pct(ac.fatigue)}` : ''}`;
     const following = this.game.renderer.rig.following;
@@ -325,6 +329,7 @@ export class Hud {
       <div class="btn-row">
         <button class="${following ? 'active' : ''}" data-act="follow">${following ? L('Takibi bırak', 'Stop following') : L('Takip et', 'Follow')}<span class="kbd"> (F)</span></button>
         ${own && fl && fl.phase !== 'landing' && fl.phase !== 'rtb' ? `<button data-act="rtb">${L('Kolu geri çağır', 'Recall flight')}</button>` : ''}
+        ${own && this.game.canRetarget(fl) ? `<button data-act="restrike" title="${L('Kol bulunduğu yerden seçtiğin düşman yapısına yönelir', 'The flight turns from where it is onto the enemy building you choose')}">${L('Hedef değiştir', 'Change target')}</button>` : ''}
         ${this.game.canOrder(ac)
     ? ordered
       ? `<button data-act="unorder" title="${L('Hedefini yeniden kol seçsin', 'Let the flight pick its target again')}">${L('Emri kaldır', 'Cancel order')}</button>`
@@ -379,7 +384,7 @@ export class Hud {
     const reports = w.missionReports.filter((r) => r.team === g.playerTeam).slice(-6).reverse();
     const standing = w.standing.filter((o) => o.team === g.playerTeam);
     const waiting = standing.filter((o) => o.waitSince !== null);
-    const key = flights.map((f) => `${f.id}:${f.phase}:${f.alive.length}:${f.engaged ? 1 : 0}:${Math.round(fuelOf(f) * 20)}`).join('|') + `#${selFl}#${reports[0]?.id ?? 0}#${standing.map((o) => `${o.id}:${o.runs}:${o.waitSince === null ? 1 : 0}`).join(',')}`;
+    const key = flights.map((f) => `${f.id}:${f.phase}:${f.alive.length}:${f.engaged ? 1 : 0}:${Math.round(fuelOf(f) * 20)}:${f.packageId}:${f.plan.targetStructureId ?? ''}:${g.canRetarget(f) ? 1 : 0}`).join('|') + `#${selFl}#${reports[0]?.id ?? 0}#${standing.map((o) => `${o.id}:${o.runs}:${o.waitSince === null ? 1 : 0}`).join(',')}`;
     this.missionCount.textContent = flights.length ? String(flights.length) : '';
     if (key === this.lastMissionKey) return;
     this.lastMissionKey = key;
@@ -418,7 +423,7 @@ export class Hud {
         <div class="mr-top"><span class="mi">${MISSION_ICONS[f.plan.type]}</span><b>${so ? '↻ ' : ''}${f.name}</b><span class="mr-n">${f.alive.length}/${f.expected} ${esc(lead?.spec.abbr ?? '')}</span><span class="ph ph-${f.phase}">${PHASE_NAMES[f.phase]}</span></div>
         <div class="mr-sub">${MISSION_NAMES[f.plan.type]}${f.plan.task && f.plan.task !== 'auto' ? ` (${TASK_NAMES[f.plan.task]})` : ''}${targetName(f) ? ` → ${esc(targetName(f))}` : ''}${f.alive.length ? ` · ${L('yakıt', 'fuel')} ${pct(fuel / 100)}` : ''}${f.engaged ? ` · <b class="bad">${L('çatışmada', 'engaged')}</b>` : ''}</div>
         ${f.alive.length ? `<div class="mr-fuel">${bar(fuel, fuel < 30 ? 'var(--red)' : fuel < 50 ? 'var(--warn)' : 'var(--accent)', true)}</div>` : ''}
-        <div class="mr-act"><button class="mini" data-mact="follow">${L('Takip', 'Follow')}</button>${recall ? `<button class="mini" data-mact="rtb">${L('Geri çağır', 'Recall')}</button>` : ''}${so ? `<button class="mini" data-unrep="${so.id}" title="${L('Bu kol iner, görev yeniden kalkmaz', 'This flight lands and the mission does not take off again')}">${L('Tekrarı durdur', 'Stop repeating')}</button>` : ''}</div>
+        <div class="mr-act"><button class="mini" data-mact="follow">${L('Takip', 'Follow')}</button>${recall ? `<button class="mini" data-mact="rtb">${L('Geri çağır', 'Recall')}</button>` : ''}${g.canRetarget(f) ? `<button class="mini" data-mact="restrike">${L('Hedef değiştir', 'Change target')}</button>` : ''}${so ? `<button class="mini" data-unrep="${so.id}" title="${L('Bu kol iner, görev yeniden kalkmaz', 'This flight lands and the mission does not take off again')}">${L('Tekrarı durdur', 'Stop repeating')}</button>` : ''}</div>
       </div>`;
     };
     // Paket kolları birlikte
@@ -479,6 +484,10 @@ export class Hud {
       const ac = this.game.world.aircraftById(it.acId);
       const who = ac ? `${ac.callsign}: ` : '';
       html = `<span>${esc(who)}${touch ? L('saldıracağı düşman uçağına dokun', 'tap the enemy aircraft to attack') : L('saldıracağı düşman uçağına tıkla · Sağ tık / Esc: iptal', 'click the enemy aircraft to attack · Right click / Esc: cancel')}</span>${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;
+    } else if (it.mode === 'pickStrike') {
+      const fl = this.game.world.flightById(it.flightId);
+      const who = fl ? L(`${fl.name} kolu: `, `${fl.name} flight: `) : '';
+      html = `<span>${esc(who)}${touch ? L('saldıracağı düşman yapısına dokun', 'tap the enemy building to attack') : L('saldıracağı düşman yapısına tıkla · Sağ tık / Esc: iptal', 'click the enemy building to attack · Right click / Esc: cancel')}</span>${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;
     } else if (it.mode === 'pickWaypoint') {
       html = `<span>${touch
         ? L('Ara nokta eklemek için haritaya dokun (birden çok eklenebilir)', 'Tap the map to add waypoints (you can add several)')

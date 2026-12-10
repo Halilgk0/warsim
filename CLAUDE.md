@@ -101,6 +101,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       savunma ve yatırım payı tehdide göre (`threat`: son 30 dk vurulduysa savunma ×1,6, 60 dk sakinse savunma ×0,6 ve
       yatırım ×1,3); ağır hasarlı maden varken yeni maden yok; itfaiyenin alanındaki maden, batarya ve radar yola bağlanır
       (`linkToRoads`). 240 dk ölçümünde maden 2 → 4, kazanç +%46, filo 15 → 18.
+    - Fabrikası yıkılan bot (2026-12-11, oyuncu bildirimleri #76/#81: "fabrikalarını bombaladım, iki saat sonra bile yenisini kuramadılar";
+      `commander.ts` `rebuildFactory`): son fabrikası yıkılan bot parayı yenisine ayırır (`reserve`); o arada konut, üretim, yatırım ve
+      savunma harcaması yok, yalnız hava üssü onarılır; devriye ve akınlar sürer. Yenisi üssün fabrika yerine kurulur (`placeBaseFactory`,
+      eskisinin yıkıntısı kalkar). Eskiden `nextInvest` yalnız fabrikası hiç olmayan üsse fabrika kuruyordu, bot bir daha uçak üretmiyordu.
+      6 tohum × 240 dk, 20. dakikada yıkım (`tools/sim/bot_fabrika`): yeni fabrika 60–67. dk, yıkımdan sonra sipariş 0 → 5–8. Kurban bot
+      artık 6/6 eleniyor (eskiden 0/6: uçaksız ama kimse uğraşmadığı için ayakta; yıkımsız kontrolde aynı yuva 3/6).
     - Büyük akın ve ağır bombardıman (2026-11-25, oyuncu bildirimi: "botlar kalabalık akın yapmıyor, ağır bombardımanı neredeyse hiç kullanmıyor"):
       45. dakikadan sonra küçük baskın yok; 20–30 dakikada bir saldırı uçakları birikir, 8–16 olunca (15 dk sonra en az 5) bütün üslerden
       aynı hedefe kalkar (`launchMass`: bombardıman, pike, taarruz ayrı paket; eskort bütün avcı tiplerinden, 2 avcı üste kalır).
@@ -161,6 +167,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Kapak doktrinindeki kanat adamı da emre uyar (2026-12-04; eskiden emir yok sayılıyor, lideri korumaya devam ediyordu).
       Kanat adamını emirsiz serbest bırakmak iki biçimde denendi, ikisi de dal-vur avcılarının karnesini 8–13 puan düşürdü
       (aralıkta 11 → 9 eşleşme, `sim:bench` 192 koşu); kapak doktrini kaldı.
+    - Saldırı koluna yeni hedef (2026-12-11, oyuncu bildirimi #68: "ilk uçaklar hedefi yıkınca kalanlar başka hedefe saldırabilsin"):
+      yatay bombardıman, pike ve taarruz kolunun bilgi panelinde ve Aktif görevler'de "Hedef değiştir" (`game.beginStrikeOrder`, etkileşim
+      `pickStrike`, sonra düşman yapısına dokunuş; `world.canRetargetStrike`, `retargetStrike`, `applyRetarget`). Kol bulunduğu yerden yeni
+      yaklaşma noktasına intikal eder (planın ara noktaları düşer, paketten ayrılır, eskortu onu korumayı sürdürür), mühimmatı kalanlar
+      saldırıya baştan girer, bitenler sırayı tutmaz; görev sonucu yeni hedefe göre. Yatay bombardımanda bombalar bırakılınca düğme yok.
+      Dalıştaki uçak varsa emir bekler (`FlightGroup.retargetTo`, `midPass`): öbürleri toplanma noktasında bekler, bırakma irtifasının 1,6
+      katından yüksekteki pike pilotu bombasını bırakmadan çıkar (`strike.ts`), taarruzda pop-up kesilir (`attack.ts`). Kayda yazılmaz.
+      `tools/sim/hedef_degistir` (4 uçak, uçaksavarsız; intikalde, hedef bölgesinde, dalışta, ilk hedef yıkılınca): yeni hedefe Il-2 %93–96,
+      P-47D %100, F-84G %80, Pe-2 %82, Ju 87 %40–50, He 111 %37–43 hasar; kayıp 0; emirsiz görev birebir aynı. Hedef ilk bombayla yıkılırsa
+      pike kolunun ikinci çifti zaten alçakta, bombasını yıkıntıya bırakır (çiftler 7 sn arayla dalıyor).
     - Pilot alışkanlıkları (`habit.ts`, uçak kimliğinden; ortak `Math.random`'a dokunmaz): formasyon istasyonu yavaşça
       salınır (savaş kutusunda az), kanat adamı liderin dönüşüne kendi gecikmesiyle uyar (`brain.follow`, `holdFormation`
       `fwd`), çatışmanın başında kendi tepki süresiyle formasyondan kopar (`engageAt`; dövüşün içindeki hedef
@@ -643,6 +659,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     günün saati gizli; hazine dökümü; araştırma kutusu; Ayarlar düğmesi; tam ekran düğmesi). Yine sığmazsa düğme grubu yana kaydırılır.
     Yalnız ekran boyu, para ya da araştırma yazısının uzunluğu değişince yeniden ölçer. Üst çubuğa düğme eklemek bunu bozmaz; yeni öğe
     gizlenebilecekse bir adım ekle. Ölçüm: scratchpad `ustcubuk/olc.cjs` (genişlik × dil × kasa).
+  - İnşa çubuğunun Şehir sekmesi genişliğe göre dizilir (2026-12-11, oyuncu bildirimi #77: sabit 8 sütun 1280 px'te çubuğa sığmıyor,
+    İngilizcede son kart dışarı taşıyordu; `style.css` `.bcards.city` auto-fit, telefonda yine 4 sütun). Deneme: scratchpad `gb/insa.cjs`.
   - Sol ve sağ oyun panelleri de aynı görünümde (`index.html` `.panel.slate`, kenar düğmeleri dahil); üst çubuk, ipucu satırı (`#hint`) ve
     inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
     arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça

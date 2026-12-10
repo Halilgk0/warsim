@@ -10,7 +10,7 @@ import { applyHit, hasSealedTanks, isCrippled } from './aircraft/damage';
 import type { BeltDef } from './aircraft/ammo';
 import { updateTurrets } from './ai/gunner';
 import { canTouchDown, touchDown } from './ai/ops';
-import { FlightGroup } from './ai/flightGroup';
+import { FlightGroup, midPass } from './ai/flightGroup';
 import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
@@ -1295,7 +1295,14 @@ export class World {
     if (!chk.ok) return null;
     const p = base.factoryPad();
     const s = this.placeStructure(base.s.team, 'factory', p.x, p.z, base.s.heading, base.s.id);
-    if (s) s.name = L(`${base.s.name} fabrikası`, `${base.s.name} factory`);
+    if (s) {
+      s.name = L(`${base.s.name} fabrikası`, `${base.s.name} factory`);
+      // Aynı yerdeki eski fabrikanın yıkıntısı kalkar (2026-12-11): yenisi yıkıntının içinden yükseliyordu
+      for (let i = this.structures.length - 1; i >= 0; i--) {
+        const o = this.structures[i];
+        if (o !== s && o.destroyed && o.kind === 'factory' && o.attachedTo === base.s.id) this.structures.splice(i, 1);
+      }
+    }
     return s;
   }
 
@@ -1519,6 +1526,90 @@ export class World {
     if (p.targetBaseId !== null) return this.structureById(p.targetBaseId)?.pos ?? null;
     if (p.targetFlightId !== null) return this.flightById(p.targetFlightId)?.leader()?.pos ?? null;
     return p.targetPos;
+  }
+
+  /**
+   * Saldırı koluna yeni hedef verilebilir mi (yatay bombardıman, pike, taarruz): kol havada ve görevde, formda mühimmatı kalan
+   * uçağı var (taarruzda makineli tüfek mermisi de sayılır).
+   */
+  canRetargetStrike(fl: FlightGroup): boolean {
+    const t = fl.plan.type;
+    if (t !== 'levelBomb' && t !== 'diveBomb' && t !== 'attack') return false;
+    if (fl.phase !== 'formup' && fl.phase !== 'enroute' && fl.phase !== 'action') return false;
+    // Yatay bombardımanda kol bombalarını birlikte bırakır: bırakıştan sonra yeni koşu yok
+    if (t === 'levelBomb' && fl.bomb.released) return false;
+    return fl.alive.some((m) => m.airborne && !m.brain.detached && (m.hasOrdnance || (t === 'attack' && m.guns.length > 0 && m.ammoFrac > 0.15)));
+  }
+
+  /**
+   * Saldırı koluna yeni hedef (2026-12-11, oyuncu bildirimi #68: "ilk uçaklar hedefi yıkınca kalanlar başka hedefe saldırabilsin"):
+   * kol bulunduğu yerden yeni yapıya yönelir. Yaklaşma yönü ve başlangıç noktası yeniden kurulur (planın ara noktaları eski hedefin
+   * yolu olduğu için düşer), mühimmatı kalan uçaklar saldırıya baştan girer, boşalanlar kolla birlikte toplanma noktasında bekler.
+   * Dalıştaki uçak varsa emir o uçaklar toparlanana dek bekler.
+   * Kol paketten ayrılır (paketin öndeki kolunu izleyip eski hedefe gitmesin); eskortu onu korumayı sürdürür. Toplanıyorsa toplanma
+   * sürer, intikalde ya da hedef bölgesindeyse yeni yolun başından intikale geçer.
+   */
+  retargetStrike(fl: FlightGroup, s: Structure): boolean {
+    if (!this.canRetargetStrike(fl) || s.team === fl.team || s.destroyed || !this.structures.includes(s) || !fl.leader()) return false;
+    // Dalıştaki ya da toparlanan uçak önce bu geçişini bitirir (alçakta yarıda kesilen dalıştan çıkış payı kalmıyor): emir
+    // bekler, FlightGroup.update kimse geçişte değilken uygular. Öbürleri o arada toplanma noktasında bekler: sıradaki dalışa
+    // girerlerse emir son bomba atılana dek bekliyor, sonra mühimmat kalmadığı için düşüyordu (Ju 87, Pe-2: tools/sim/hedef_degistir)
+    if (fl.alive.some(midPass)) {
+      fl.retargetTo = s.id;
+      for (const m of fl.alive) {
+        if (midPass(m)) continue;
+        m.brain.attack.phase = 'rally';
+        m.brain.attack.done = true;
+      }
+      this.log(L(`${fl.name} kolu: emir alındı, dalıştaki uçaklar toparlanınca ${s.name} hedefine yönelecek`, `${fl.name} flight: order received, turning onto ${s.name} once the diving aircraft pull out`), fl.team, 'ops');
+      return true;
+    }
+    this.applyRetarget(fl, s);
+    return true;
+  }
+
+  /** Yeni hedefi uygula (retargetStrike; bekleyen emir FlightGroup.update'ten). */
+  applyRetarget(fl: FlightGroup, s: Structure): void {
+    const lead = fl.leader();
+    fl.retargetTo = null;
+    if (!lead || s.destroyed || !this.structures.includes(s)) return;
+    const p = fl.plan;
+    p.targetStructureId = s.id;
+    p.targetPos = s.pos.clone();
+    p.waypoints = [];
+    fl.packageId = 0;
+    const rv = fl.rendezvous.clone();
+    const rvAlt = fl.rendezvousAlt;
+    this.prepareFlight(fl, lead.pos.clone());
+    fl.rendezvous.copy(rv);
+    fl.rendezvousAlt = rvAlt;
+    fl.bomb.started = false;
+    fl.bomb.released = false;
+    fl.bomb.releaseTime = -1;
+    fl.bomb.aimOffset.set(0, 0, 0);
+    // Görev sonucu yeni hedefe göre (eski hedefe verilen hasar yenisinin oranına katılmasın)
+    fl.stats.targetDamage = 0;
+    for (const m of fl.alive) {
+      const st = m.brain.attack;
+      // Mühimmatı bitmiş uçak saldırmış sayılır: dalış sırasını tutmasın (mayStartAttack sıradakini onu bekletiyordu, kol
+      // süre dolana dek yeni hedefin üstünde dönüyordu)
+      const armed = p.type === 'diveBomb' ? m.bombCount > 0 : m.hasOrdnance || (p.type === 'attack' && m.guns.length > 0 && m.ammoFrac > 0.15);
+      st.phase = armed ? 'wait' : 'rally';
+      st.started = !armed;
+      st.done = !armed;
+      st.passes = 0;
+      st.phaseTime = 0;
+      st.rocketsPass = 0;
+      st.bombsPass = 0;
+      st.targetId = null;
+      st.aimOffset.set(0, 0, 0);
+    }
+    if (fl.phase !== 'formup') {
+      // setPhase değil: "kol toplandı, intikal ediyor" günlüğü yanıltır
+      fl.phase = 'enroute';
+      fl.phaseStart = this.time;
+    }
+    this.log(L(`${fl.name} kolu yeni hedefe yöneliyor: ${s.name}`, `${fl.name} flight is turning onto a new target: ${s.name}`), fl.team, 'ops');
   }
 
   /** Rota, toplanma noktası ve yaklaşma yönü. */
