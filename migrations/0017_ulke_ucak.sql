@@ -15,3 +15,10 @@ CREATE TABLE campaign_aircraft (
   updated INTEGER NOT NULL,
   PRIMARY KEY (account_id, campaign, spec)
 );
+
+-- Hesap hangi sunucudan silinirse silinsin satırları da gider (canlı worker bu tabloyu bilmez; yasal metin hesabın bütün
+-- verisinin silindiğini söylüyor).
+CREATE TRIGGER campaign_aircraft_hesapla_sil AFTER DELETE ON accounts
+BEGIN
+  DELETE FROM campaign_aircraft WHERE account_id = OLD.id;
+END;
