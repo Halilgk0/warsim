@@ -12,6 +12,7 @@ import { setTechNation } from '../sim/tech';
 import { nationCardHtml } from './nationPick';
 import { esc } from './dom';
 import { L, count } from '../i18n';
+import { XM_LIGHTS } from './xmas';
 
 export class NationSwitch {
   isOpen = false;
@@ -110,7 +111,7 @@ export class NationSwitch {
         <button data-ns="cancel">${L('Vazgeç', 'Cancel')}</button><button class="primary" data-ns="confirm">${L('Onayla', 'Confirm')}</button>`
       : `<span class="muted small">${L('Hava savunması ve mühendislik araştırmaların olduğu gibi kalır.', 'Your air defence and engineering research stay as they are.')}</span>
         <button data-ns="mixed">${L('Karışık devam et', 'Carry on mixed')}</button><button class="primary" data-ns="go">${L(`${name} ile devam et`, `Carry on as ${name}`)}</button>`;
-    this.el.innerHTML = `<div class="np-card ns-card" role="dialog" aria-label="${L('Ülke seçimi geldi', 'Nations have arrived')}">
+    this.el.innerHTML = `<div class="np-card ns-card" role="dialog" aria-label="${L('Ülke seçimi geldi', 'Nations have arrived')}">${XM_LIGHTS}
       <div class="np-head"><h3>${L('Ülke seçimi geldi', 'Nations have arrived')}</h3>
         <button class="icon" data-ns="close" title="${L('Sonra karar ver', 'Decide later')}">×</button></div>
       <p class="ns-note"><span class="ns-long">${L(

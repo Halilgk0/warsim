@@ -15,6 +15,7 @@ import { aaDetails } from './hangarAA';
 import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
+import { XM_LIGHTS_HEAD } from './xmas';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
@@ -145,7 +146,7 @@ export class Hangar {
             <p class="muted hg-sub"></p>
           </div>
           <div class="seg hg-mode"><button data-mode="ac">${L('Uçaklar', 'Aircraft')}</button><button data-mode="aa">${L('Hava savunma', 'Air defence')}</button></div>
-          <button class="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>
+          <button class="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}
         </div>
         <div class="gens gens-aa hidden">
           <div class="gen-tabs">${AA_CLASS_ORDER.map((c) => `<button data-cls="${c}"><b>${AA_CLASS_NAMES[c].name}</b><small>${AA_CLASS_NAMES[c].sub}</small></button>`).join('')}</div>

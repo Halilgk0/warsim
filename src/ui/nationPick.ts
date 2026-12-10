@@ -7,6 +7,7 @@ import { SPECS, originName } from '../sim/aircraft/specs';
 import { NATIONS, nationTreeSize, type NationDef, type NationId } from '../sim/nations';
 import { esc } from './dom';
 import { L } from '../i18n';
+import { XM_LIGHTS } from './xmas';
 
 /** Kart rengi (koyu menüde, ülkeyle anılan ton): Kraliyet Hava Kuvvetleri mavisi, zeytin, sahra grisi, tuğla kırmızısı, çivit. */
 const COLOR: Record<NationId, string> = { uk: '#33506e', us: '#56603a', de: '#50565c', su: '#76352c', jp: '#403f6c' };
@@ -134,7 +135,7 @@ function card(n: NationDef, selected: boolean): string {
 /** Ülke seçimi penceresi (ana menünün üstünde). */
 export function nationPickHtml(selected: NationId): string {
   const sel = NATIONS.find((n) => n.id === selected) ?? NATIONS[0];
-  return `<div class="np-pop" data-mm="natclose"><div class="np-card" role="dialog" aria-label="${L('Ülkeni seç', 'Choose your nation')}">
+  return `<div class="np-pop" data-mm="natclose"><div class="np-card" role="dialog" aria-label="${L('Ülkeni seç', 'Choose your nation')}">${XM_LIGHTS}
     <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}</h3>
       <p class="muted small">${L('Başlangıç uçakların, araştırma ağacın, mühendislik geliştirmelerin ve fabrikandaki üretim listesi bu ülkenin olur. Hava savunması herkeste ortak.', 'Your starting aircraft, research tree, engineering upgrades and factory production list come from this nation. Air defence is shared by all.')}</p>
       <button class="icon" data-mm="natclose" title="${L('Kapat', 'Close')}">×</button></div>

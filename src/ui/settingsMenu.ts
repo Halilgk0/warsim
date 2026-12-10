@@ -11,6 +11,7 @@ import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
 import { EARLY } from '../edition';
+import { xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
 
@@ -65,6 +66,8 @@ const ICONS: Record<string, string> = {
   fogOfWar: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
   autoFast: '<path d="M3 6.5l8 5.5-8 5.5z"/><path d="M13 6.5l8 5.5-8 5.5z"/>',
   festive: '<path d="M12 2.8l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/><path d="M12 9.5L7 15.5h3l-4.5 5h13L14 15.5h3z"/>',
+  // Sarkan tel ve üç ampul (ui/xmas.ts)
+  xmasDecor: '<path d="M2.5 6c3 3.6 6.2 5.2 9.5 5.2S18.5 9.6 21.5 6"/><path d="M6.6 9.4v1.6M12 11.2v1.6M17.4 9.4v1.6"/><path d="M6.6 11c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2zM12 12.8c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2zM17.4 11c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2z"/>',
 };
 
 const icon = (id: string) => `<span class="st-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[id] ?? ''}</svg></span>`;
@@ -124,6 +127,10 @@ function graphics(): string {
     mapRow('effects'),
     EARLY ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
+    EARLY ? sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
+      xmasSeason()
+        ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
 }
@@ -224,6 +231,7 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
     dropBatterySaver();
     settings.graphics.shadows = on;
   } else if (set === 'festive') settings.graphics.festive = on;
+  else if (set === 'xmasDecor') settings.graphics.xmasDecor = on;
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);

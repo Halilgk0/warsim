@@ -35,6 +35,7 @@ import { SUPPORT_ICON, SUPPORT_ON } from './support';
 import { nationPickHtml } from './nationPick';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { originName } from '../sim/aircraft/specs';
+import { XM_LIGHTS, attachSnow } from './xmas';
 
 type Tab = 'new' | 'saves' | 'scores';
 
@@ -878,12 +879,14 @@ export class MainMenu {
           <button class="mm-cz mm-gb" data-mm="giftbox"><i class="mm-gb-ribbon" aria-hidden="true"></i><span>${GIFT_ICON}<b>${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}</b><em>${L('Ücretsiz', 'Free')}</em></span><small>${L('Mağaza: sandık al ve aç, içinden bir yılbaşı görünümü çıksın', 'Shop: get a crate and open it for a holiday look')}</small></button>` : ''}
       </div>
       <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>
-      <div class="mm-card">
+      <div class="mm-card">${XM_LIGHTS}
         ${this.notice ? `<div class="mm-note">${esc(this.notice)}</div>` : ''}
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
       </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation) : ''}`;
+    // Yılbaşı süsü (erken erişim): örtünün üstünde, kartların arkasında kar
+    attachSnow(this.el, this.el.querySelector('.mm-veil')?.nextSibling ?? null);
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);
   }

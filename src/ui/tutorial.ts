@@ -12,6 +12,7 @@ import { SPECS } from '../sim/aircraft/specs';
 import { currentAccount, setTutorialPromptOff, tutorialPromptOff } from '../persist';
 import { L, LOCALE as LANG_LOCALE } from '../i18n';
 import { $, esc } from './dom';
+import { XM_LIGHTS, XM_LIGHTS_HEAD } from './xmas';
 
 type Chapter = 'menu' | 'map' | 'mission' | 'grow' | 'war';
 const CHAPTERS: Chapter[] = ['menu', 'map', 'mission', 'grow', 'war'];
@@ -281,7 +282,7 @@ export class Tutorial {
       <div class="tt-head"><span class="tt-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .6 3-1.8 6-1.8 9-.6v13c-3-1.2-6-1.2-9 .6-3-1.8-6-1.8-9-.6z"/><path d="M12 6.1v13.1"/></svg></span><div><h2>${L('Öğretici', 'Tutorial')}</h2><p>${L(
         'Bir konu seç: o kısım bu harekâtın içinde gösterilir, sonra oyun kaldığı yerden sürer.',
         'Pick a topic: that part is shown inside this campaign, then the game carries on where it was.',
-      )}</p></div><button class="tt-x" data-tt="close" aria-label="${L('Kapat', 'Close')}">✕</button></div>
+      )}</p></div><button class="tt-x" data-tt="close" aria-label="${L('Kapat', 'Close')}">✕</button>${XM_LIGHTS_HEAD}</div>
       <div class="tt-prog"><span></span><i><b></b></i><button class="tt-full" data-tt="full" hidden>${L('Baştan sona tur (10 dk)', 'Full tour (10 min)')} ›</button></div>
       <label class="tt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/></svg><input type="search" name="tt-q" autocomplete="off" placeholder="${L('Ara: itfaiye, radar, kalkış…', 'Search: fire, radar, take-off…')}" aria-label="${L('Konularda ara', 'Search topics')}"></label>
       <div class="tt-list"></div>
@@ -470,7 +471,7 @@ export class Tutorial {
   /** "Oyuna başla": sorulacaksa pencere açılır (true), sorulmayacaksa false (oyun hemen başlar). */
   ask(): boolean {
     if (tutorialPromptOff()) return false;
-    this.promptEl.innerHTML = `<div class="tut-card" role="dialog" aria-modal="true">
+    this.promptEl.innerHTML = `<div class="tut-card" role="dialog" aria-modal="true">${XM_LIGHTS}
       <h2>${L('Öğretici', 'Tutorial')}</h2>
       <p>${L(
         'Oyunda yeni misin? Kısa bir öğretici, ilk görevini birlikte planlayarak temel şeyleri adım adım gösterir (yaklaşık 10 dakika; istediğin bölümü atlayabilirsin, sonra Öğretici düğmesinden istediğin konuya yeniden bakabilirsin).',

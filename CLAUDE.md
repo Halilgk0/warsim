@@ -762,6 +762,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı; öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
+  - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; erken erişim;
+    `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
+    Ayarlar → Grafik → "Yılbaşı süsleri" (`graphics.xmasDecor`, varsayılan açık; mevsim dışında satır kilitli) açıkken `<html>` `xmas`
+    sınıfını alır. İkaz şeritleri şeker çubuğu; kartların üst şeridinden (`XM_LIGHTS`) ve çelik başlık sacının altından
+    (`XM_LIGHTS_HEAD`) ışık zinciri (öğeler şablonlarda hep durur, sınıfsız gizli: ayar değişince yeniden çizim yok; yeni karta ya da
+    pencereye de aynı öğeyi koy); ana menüde ve duraklatmada kartların arkasında kar (`attachSnow`); "Oyuna başla" ve "Devam et"in
+    üstünde kar; logoda ve profildeki baş harfte Noel Baba şapkası. Pil tasarrufunda (`xmas-still`) ve "hareketi azalt"ta durgun.
+    Maliyet dersi: oyun her ekran tazelemesinde kare istediği için (30 kare/sn sınırında da, `loop`) Chrome birleştiricideki CSS
+    animasyonlarını da her karede ana iş parçacığında örnekler; maliyet animasyonlu öğe sayısıyla artar, kareleri `var()` içeren
+    animasyon ~4 kat pahalı. Tek tek 34 kar tanesi telefon benzetiminde karede ~4 ms ekliyordu; 11 öbek (taneler içinde durgun) ve
+    sabit karelerle ~0,5 ms. Yeni CSS animasyonunda da az öğe ve sabit kare. Deneme: scratchpad `xmas/ac_kapa.cjs` (aç/kapa, mevsim
+    sınırları, pil tasarrufu, hareketi azalt), `xmas/perf_xmas.cjs` (derlenmiş erken sürümde sınıf açılıp kapanarak), `xmas/tur.cjs`
+    (ekran görüntüleri).
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte
     birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`); kabul edilince ayarlar
     Grafik sekmesinde, önerilen seçenek işaretli açılır, oyuncu istediğini seçer. İlk 30 sn, pencere açıkken, sekme gizliyken,

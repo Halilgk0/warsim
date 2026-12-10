@@ -7,6 +7,7 @@ import { markNewsSeen, newsSeenByAccount } from '../persist';
 import { NEWS_EN } from './newsEn';
 import { type NewsItem, NEWS_TR, img } from './newsData';
 import { socialLinks } from './social';
+import { XM_LIGHTS_HEAD } from './xmas';
 
 export type { NewsItem, NewsSection } from './newsData';
 
@@ -122,7 +123,7 @@ export class NewsView {
   }
 
   private list(): string {
-    return `<div class="news-head"><h2>${L('Haberler', 'News')}</h2>${socialLinks(true)}<button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
+    return `<div class="news-head"><h2>${L('Haberler', 'News')}</h2>${socialLinks(true)}<button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
       <div class="news-list">${NEWS.map((n) => this.row(n)).join('')}</div>`;
   }
 
@@ -149,7 +150,7 @@ export class NewsView {
       ${s.links ? `<ul class="news-links">${s.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a></li>`).join('')}</ul>` : ''}
       ${s.video ? `<figure class="news-video"><video src="${s.video.src}" poster="${s.video.poster}" playsinline controls preload="metadata"></video><figcaption>${esc(s.video.caption)}</figcaption></figure>` : ''}`).join('');
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
-    return `<div class="news-head"><button class="news-back" data-nw="back">‹ ${L('Haberler', 'News')}</button><button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
+    return `<div class="news-head"><button class="news-back" data-nw="back">‹ ${L('Haberler', 'News')}</button><button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
       <article class="news-article">
         <img class="news-hero" src="${n.cover}" alt="">
         <div class="news-date">${fmtDate(n.date)}</div>

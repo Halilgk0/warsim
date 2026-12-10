@@ -10,6 +10,7 @@ import { $, esc, fmtTime } from './dom';
 import { L } from '../i18n';
 import type { Sandbox } from '../sim/world';
 import { canSwitch } from '../sim/nationSwitch';
+import { XM_LIGHTS, attachSnow } from './xmas';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -241,6 +242,8 @@ export class PauseMenu {
           <button data-pm="exit">${L('Ana menüye dön', 'Back to main menu')}</button>
         </div>`;
     }
-    this.el.innerHTML = `<div class="pm-card">${body}</div>`;
+    this.el.innerHTML = `<div class="pm-card">${XM_LIGHTS}${body}</div>`;
+    // Yılbaşı süsü (erken erişim): kartın arkasında kar
+    attachSnow(this.el, this.el.firstChild);
   }
 }

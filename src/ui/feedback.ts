@@ -11,6 +11,7 @@ import { $, esc, focusField } from './dom';
 import { L, LANG } from '../i18n';
 import { SUPPORT_ICON, SUPPORT_ON } from './support';
 import { diagText } from '../diag';
+import { XM_LIGHTS } from './xmas';
 
 /** Eski sürümde gönderilemeyen geri bildirimlerin deposu: artık kullanılmaz. */
 const OLD_OUTBOX_KEY = 'warsim.feedback.v1';
@@ -185,7 +186,7 @@ export class FeedbackBox {
          ${this.error ? `<div class="fb-err">${esc(this.error)}</div>` : ''}
          <div class="fb-actions"><button data-fb="close">${L('Vazgeç', 'Cancel')}</button><button class="primary" data-fb="send">${L('Gönder', 'Send')}</button></div>`;
     }
-    this.el.innerHTML = `<div class="fb-card">
+    this.el.innerHTML = `<div class="fb-card">${XM_LIGHTS}
       <div class="news-head"><h2>${L('Geri bildirim', 'Feedback')}</h2><button class="icon" data-fb="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
       ${body}
       ${sup}

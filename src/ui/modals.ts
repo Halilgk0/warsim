@@ -14,6 +14,7 @@ import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, re
 import { $, esc } from './dom';
 import { L } from '../i18n';
 import { thanksBody, thanksTitle } from './thanks';
+import { XM_LIGHTS_HEAD } from './xmas';
 
 export type ModalKind = 'research' | 'settings' | 'market' | 'town' | 'factory' | 'pit' | 'thanks' | 'notice' | 'support';
 
@@ -278,7 +279,7 @@ export class Modals {
     this.el.classList.toggle('over', this.kind === 'notice' || this.kind === 'support');
     this.el.innerHTML = `
       <div class="modal-card ${this.kind}${this.kind === 'factory' || this.kind === 'pit' || this.kind === 'research' || this.kind === 'thanks' || this.kind === 'notice' || this.kind === 'settings' || this.kind === 'support' ? ' steel' : ''}${this.kind === 'town' || this.kind === 'market' ? ' civic' : ''}">
-        <div class="modal-head"><h2>${title}</h2><button class="close" data-act="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
+        <div class="modal-head"><h2>${title}</h2><button class="close" data-act="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
         <div class="modal-body">${body}</div>
       </div>`;
     const mb = this.el.querySelector('.modal-body');

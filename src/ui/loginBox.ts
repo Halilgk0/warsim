@@ -8,6 +8,7 @@ import { EMAIL_MAX, PASS_MAX, PASS_MIN, validEmail } from '../net/shared';
 import { legalUrl } from '../yasal/liste';
 import { $, esc, focusField } from './dom';
 import { L, LANG } from '../i18n';
+import { XM_LIGHTS } from './xmas';
 
 type Mode = 'login' | 'register' | 'recover' | 'code' | 'email' | 'verify';
 
@@ -304,7 +305,7 @@ export class LoginBox {
     const m = this.mode;
     if (m === 'code') {
       this.el.innerHTML = `
-        <div class="login-card" role="dialog" aria-modal="true">
+        <div class="login-card" role="dialog" aria-modal="true">${XM_LIGHTS}
           <div class="login-head"><b>${L('Kurtarma kodun', 'Your recovery code')}</b></div>
           <p class="small">${L(
             'Bu kodu bir yere yaz ya da kopyala. Şifreni unutursan hesabına yalnız bu kodla girebilirsin. Kod bir daha gösterilmez.',
@@ -318,7 +319,7 @@ export class LoginBox {
     }
     if (m === 'verify') {
       this.el.innerHTML = `
-        <form class="login-card" role="dialog" aria-modal="true" novalidate>
+        <form class="login-card" role="dialog" aria-modal="true" novalidate>${XM_LIGHTS}
           <div class="login-head"><b>${L('E-postanı doğrula', 'Verify your email')}</b></div>
           <p class="small">${codeSentText(this.pending?.email ?? '')}</p>
           <div class="mm-note hidden"></div>
@@ -333,7 +334,7 @@ export class LoginBox {
     }
     if (m === 'email') {
       this.el.innerHTML = `
-        <form class="login-card" role="dialog" aria-modal="true" novalidate>
+        <form class="login-card" role="dialog" aria-modal="true" novalidate>${XM_LIGHTS}
           <div class="login-head"><b>${L('E-posta adresini ekle', 'Add your email address')}</b></div>
           <p class="muted small">${L(
             'Şifreni ve kurtarma kodunu kaybedersen hesabının sana ait olduğunu doğrulamamıza yardımcı olur; önemli konularda da sana ulaşabiliriz. Hesabına bir e-posta adresi bağlayana kadar bu pencere her girişte açılır.',
@@ -364,7 +365,7 @@ export class LoginBox {
     const newPass = m !== 'login';
     const field = (label: string, input: string) => `<label class="lg-field"><span>${label}</span>${input}</label>`;
     this.el.innerHTML = `
-      <form class="login-card lg-card" role="dialog" aria-modal="true" novalidate>
+      <form class="login-card lg-card" role="dialog" aria-modal="true" novalidate>${XM_LIGHTS}
         <div class="login-head"><b>${title}</b><button type="button" class="icon" data-lg="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
         <div class="lg-body">
           <aside class="lg-side">${side}</aside>

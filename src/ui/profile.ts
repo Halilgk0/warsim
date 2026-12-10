@@ -19,6 +19,7 @@ import { NATIONS, type NationId } from '../sim/nations';
 import { SPECS, originName } from '../sim/aircraft/specs';
 import { NATION_COLOR } from './nationPick';
 import type { AircraftStats } from '../net/shared';
+import { XM_LIGHTS } from './xmas';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
 function pendingText(p: PendingSummary): string {
@@ -516,7 +517,7 @@ export class ProfileBox {
     const p = this.profile;
     const head = `<div class="login-head"><b>${L('Profil', 'Profile')}</b><button type="button" class="icon" data-pf="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>`;
     if (!p) {
-      this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
+      this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${XM_LIGHTS}${head}
         ${this.error ? `<p class="login-err">${esc(this.error)}</p>` : `<p class="muted">${L('Yükleniyor…', 'Loading…')}</p>`}</div>`;
       return;
     }
@@ -595,7 +596,7 @@ export class ProfileBox {
         ${del}
       </section>`;
     const contrib = this.contribRow(p);
-    this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${head}
+    this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${XM_LIGHTS}${head}
       <div class="pf-hero">
         <span class="pf-av" aria-hidden="true">${initial}</span>
         <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${a.tester ? testerSvg('1.3em') : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>

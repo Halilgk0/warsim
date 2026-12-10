@@ -4,6 +4,7 @@ import { EN, L, LANG } from './i18n';
 import { loadMapParallel } from './render/mapLoad';
 import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
+import { initXmas } from './ui/xmas';
 
 // Sayfanın dili (büyük harfe çevirme: Türkçede i → İ, İngilizcede i → I) ve index.html'deki sabit metinler
 document.documentElement.lang = LANG;
@@ -16,6 +17,9 @@ if (EN) {
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
   document.documentElement.classList.add('ios');
 }
+
+// Yılbaşı süsleri (erken erişim, mevsiminde; ui/xmas.ts): menüler kurulmadan <html> sınıfı
+initXmas();
 
 /** Açılamadı: yükleme ekranında açıklama (yoksa oyuncu sonsuza dek "yükleniyor" görür). */
 function fail(text: string): void {

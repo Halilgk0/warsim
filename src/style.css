@@ -3515,3 +3515,99 @@ button.mm-ea:hover { background: #ecc47f; }
 @media (max-width: 700px) {
   .gb-testtag { display: none; }
 }
+
+/* Yılbaşı süsleri (2026-12-10, erken erişim; ui/xmas.ts): <html class="xmas"> iken. İkaz şeritleri şeker çubuğu (Özelleştirme
+   penceresindeki gibi); kartların üst şeridinden (.xm-lights) ve çelik başlık sacının altından (.xm-lights.hd) ışık zinciri sarkar,
+   ampullerin yarısı yavaşça söner (yalnız opaklık); ana menüde ve duraklatmada kartların arkasında kar yağar (.xm-snow); "Oyuna
+   başla" ve "Devam et"in üstünde kar; logoda ve profildeki baş harfte Noel Baba şapkası. Sınıf yokken hepsi gizli. Pil tasarrufunda ve hareketi azalt
+   açıksa kar yok, ampuller sönmez.
+   Maliyet: oyun her karede çizdiği için Chrome birleştiricideki animasyonları da her karede ana iş parçacığında örnekler; maliyet
+   animasyonlu öğe sayısıyla artar ve kareleri var() içeren animasyon ~4 kat pahalıdır. Bu yüzden zincir başına tek animasyon, kar
+   11 öbek ve kareler sabit değerli (yeni animasyon eklerken de böyle). */
+.xm-lights, .xm-snow { display: none; }
+html.xmas {
+  --candy: repeating-linear-gradient(-45deg, rgba(222, 58, 64, 0.9) 0 calc(6px * var(--ui)), rgba(246, 242, 234, 0.9) calc(6px * var(--ui)) calc(12px * var(--ui)));
+}
+html.xmas :is(.modal-card.steel, .news-sheet.steel, .tt-card) {
+  --hazard: repeating-linear-gradient(135deg, rgba(222, 58, 64, 0.85) 0 calc(7px * var(--ui)), rgba(246, 242, 234, 0.85) calc(7px * var(--ui)) calc(14px * var(--ui)));
+}
+html.xmas :is(#mainmenu .mm-card, #pausemenu .pm-card, .tut-prompt .tut-card, .np-card, .fb-card, .login .login-card)::before { background: var(--candy); }
+/* Işık zinciri: tel ve duylar öğenin kendisinde, ampuller iki takımda (::before 1. ve 3. kemer, hep yanar; ::after 2. ve 4. kemer,
+   söner). round: kemerler iki uçta da tam biter. */
+html.xmas .xm-lights {
+  display: block; position: absolute; z-index: 3; pointer-events: none;
+  top: calc(2px * var(--ui)); left: calc(26px * var(--ui)); right: calc(26px * var(--ui)); height: calc(21px * var(--ui));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 152 21' preserveAspectRatio='none'%3E%3Cpath d='M0 1.4Q19 9.4 38 1.4' fill='none' stroke='rgb(70,98,84)' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M38 1.4Q57 9.4 76 1.4' fill='none' stroke='rgb(70,98,84)' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M76 1.4Q95 9.4 114 1.4' fill='none' stroke='rgb(70,98,84)' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M114 1.4Q133 9.4 152 1.4' fill='none' stroke='rgb(70,98,84)' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='0' cy='1.4' r='1.2' fill='rgb(84,112,98)'/%3E%3Ccircle cx='38' cy='1.4' r='1.2' fill='rgb(84,112,98)'/%3E%3Ccircle cx='76' cy='1.4' r='1.2' fill='rgb(84,112,98)'/%3E%3Ccircle cx='114' cy='1.4' r='1.2' fill='rgb(84,112,98)'/%3E%3Ccircle cx='152' cy='1.4' r='1.2' fill='rgb(84,112,98)'/%3E%3Crect x='17.3' y='4.8' width='3.4' height='3.4' rx='0.9' fill='rgb(38,56,46)'/%3E%3Crect x='17.3' y='4.8' width='3.4' height='1' rx='0.5' fill='rgb(92,122,106)'/%3E%3Crect x='55.3' y='4.8' width='3.4' height='3.4' rx='0.9' fill='rgb(38,56,46)'/%3E%3Crect x='55.3' y='4.8' width='3.4' height='1' rx='0.5' fill='rgb(92,122,106)'/%3E%3Crect x='93.3' y='4.8' width='3.4' height='3.4' rx='0.9' fill='rgb(38,56,46)'/%3E%3Crect x='93.3' y='4.8' width='3.4' height='1' rx='0.5' fill='rgb(92,122,106)'/%3E%3Crect x='131.3' y='4.8' width='3.4' height='3.4' rx='0.9' fill='rgb(38,56,46)'/%3E%3Crect x='131.3' y='4.8' width='3.4' height='1' rx='0.5' fill='rgb(92,122,106)'/%3E%3C/svg%3E") left top / calc(152px * var(--ui)) 100% round no-repeat;
+}
+html.xmas .xm-lights::before, html.xmas .xm-lights::after {
+  content: ''; position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 152 21' preserveAspectRatio='none'%3E%3Ccircle cx='19' cy='11.8' r='7.8' fill='rgba(255,104,92,0.17)'/%3E%3Ccircle cx='19' cy='11.8' r='5.6' fill='rgba(255,104,92,0.26)'/%3E%3Cpath d='M15.5 9.5C15.5 7.7 22.5 7.7 22.5 9.5C22.5 13.2 20.3 17.6 19 17.6C17.7 17.6 15.5 13.2 15.5 9.5Z' fill='rgb(255,104,92)'/%3E%3Cellipse cx='19' cy='11.5' rx='1.7' ry='2.7' fill='rgb(255,202,198)'/%3E%3Cellipse cx='17.55' cy='9.8' rx='0.8' ry='1.35' fill='rgba(255,255,255,0.75)'/%3E%3Ccircle cx='95' cy='11.8' r='7.8' fill='rgba(118,226,150,0.17)'/%3E%3Ccircle cx='95' cy='11.8' r='5.6' fill='rgba(118,226,150,0.26)'/%3E%3Cpath d='M91.5 9.5C91.5 7.7 98.5 7.7 98.5 9.5C98.5 13.2 96.3 17.6 95 17.6C93.7 17.6 91.5 13.2 91.5 9.5Z' fill='rgb(118,226,150)'/%3E%3Cellipse cx='95' cy='11.5' rx='1.7' ry='2.7' fill='rgb(207,245,218)'/%3E%3Cellipse cx='93.55' cy='9.8' rx='0.8' ry='1.35' fill='rgba(255,255,255,0.75)'/%3E%3C/svg%3E") left top / calc(152px * var(--ui)) 100% round no-repeat;
+}
+html.xmas .xm-lights::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 152 21' preserveAspectRatio='none'%3E%3Ccircle cx='57' cy='11.8' r='7.8' fill='rgba(255,210,102,0.17)'/%3E%3Ccircle cx='57' cy='11.8' r='5.6' fill='rgba(255,210,102,0.26)'/%3E%3Cpath d='M53.5 9.5C53.5 7.7 60.5 7.7 60.5 9.5C60.5 13.2 58.3 17.6 57 17.6C55.7 17.6 53.5 13.2 53.5 9.5Z' fill='rgb(255,210,102)'/%3E%3Cellipse cx='57' cy='11.5' rx='1.7' ry='2.7' fill='rgb(255,239,201)'/%3E%3Cellipse cx='55.55' cy='9.8' rx='0.8' ry='1.35' fill='rgba(255,255,255,0.75)'/%3E%3Ccircle cx='133' cy='11.8' r='7.8' fill='rgba(112,190,255,0.17)'/%3E%3Ccircle cx='133' cy='11.8' r='5.6' fill='rgba(112,190,255,0.26)'/%3E%3Cpath d='M129.5 9.5C129.5 7.7 136.5 7.7 136.5 9.5C136.5 13.2 134.3 17.6 133 17.6C131.7 17.6 129.5 13.2 129.5 9.5Z' fill='rgb(112,190,255)'/%3E%3Cellipse cx='133' cy='11.5' rx='1.7' ry='2.7' fill='rgb(205,232,255)'/%3E%3Cellipse cx='131.55' cy='9.8' rx='0.8' ry='1.35' fill='rgba(255,255,255,0.75)'/%3E%3C/svg%3E"); animation: xmTwinkle 3.6s ease-in-out infinite; }
+@keyframes xmTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+html.xmas :is(.fb-card, .login .login-card) > .xm-lights { left: calc(22px * var(--ui)); right: calc(22px * var(--ui)); }
+/* Başlık sacının altından: başlık konumlanır. Tek ızgaralı çelik pencerelerde (üretim, araştırma, ayarlar) başlık display: contents:
+   zincir kartta, sacın satır yüksekliğinde (ızgara alanı soyut konumda Chrome'da kullanılmıyor) */
+html.xmas .modal-head { position: relative; }
+html.xmas .xm-lights.hd { top: calc(100% - 1px * var(--ui)); left: calc(6px * var(--ui)); right: calc(6px * var(--ui)); }
+html.xmas .modal-card.steel:is(.factory, .research, .settings) { position: relative; }
+html.xmas .modal-card.steel:is(.factory, .research, .settings) .xm-lights.hd { top: calc(max(40px, calc(46px * var(--ui))) - 1px * var(--ui)); }
+/* Zincire yer: kartların ve pencere gövdelerinin üst boşluğu biraz açılır */
+html.xmas #mainmenu .mm-card { padding-top: calc(28px * var(--ui)); }
+html.xmas #pausemenu .pm-card { padding-top: calc(28px * var(--ui)); }
+html.xmas .login .login-card { padding-top: calc(25px * var(--ui)); }
+html.xmas :is(.fb-card, .tut-prompt .tut-card) { padding-top: calc(25px * var(--ui)); }
+html.xmas .np-card { padding-top: calc(22px * var(--ui)); }
+html.xmas .modal-card.steel:not(.factory, .research, .settings) > .modal-body { padding-top: calc(16px * var(--ui)); }
+html.xmas .news-sheet.steel .news-head { margin-bottom: calc(20px * var(--ui)); }
+html.xmas .modal-card.settings .st-list { padding-top: calc(18px * var(--ui)); }
+html.xmas .modal-card.steel.research .modal-body > .rhead2 { margin-top: calc(19px * var(--ui)); }
+html.xmas .modal-card.factory .modal-body > .prd-sub { margin-top: calc(17px * var(--ui)); }
+html.xmas .modal-card.factory:not(:has(.prd-sub)) .prd-list { padding-top: calc(17px * var(--ui)); }
+html.xmas .hangar-card .gens { padding-top: calc(14px * var(--ui)); }
+html.xmas .tt-prog { margin-top: calc(22px * var(--ui)); }
+/* Kar: üç derinlikte öbekler (i.d0 uzak, d1 orta, d2 yakın; .l sola salınan). Öbek ekran yüksekliğinin %45'i boyunda, üstten
+   alta düşer ve salınır; taneler (b) içinde durgun, boyu --s. Süre ve gecikme öbekte (ui/xmas.ts). Düşüş vh ile: kareler değişkensiz
+   kalmalı (var(--vh100) olmaz); vh görünen yükseklikten küçük olmadığı için öbek ekranı hep baştan sona geçer. */
+html.xmas .xm-snow { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
+html.xmas .xm-snow > i { position: absolute; top: -45%; height: 45%; opacity: 0.42; animation: xmS0 30s linear infinite; }
+html.xmas .xm-snow > i > b {
+  position: absolute; width: calc(var(--s) * 1px * var(--ui)); height: calc(var(--s) * 1px * var(--ui));
+  border-radius: 50%; background: #fff; box-shadow: 0 0 calc(3px * var(--ui)) rgba(255, 255, 255, 0.55);
+}
+html.xmas .xm-snow > i.l { animation-name: xmS0l; }
+html.xmas .xm-snow > i.d1 { opacity: 0.62; animation-name: xmS1; }
+html.xmas .xm-snow > i.d1.l { animation-name: xmS1l; }
+html.xmas .xm-snow > i.d2 { opacity: 0.85; animation-name: xmS2; }
+html.xmas .xm-snow > i.d2.l { animation-name: xmS2l; }
+@keyframes xmS0 { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(5px, 18.13vh, 0); } 25% { transform: translate3d(7px, 36.25vh, 0); } 37.5% { transform: translate3d(5px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(-5px, 90.63vh, 0); } 75% { transform: translate3d(-7px, 108.75vh, 0); } 87.5% { transform: translate3d(-5px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+@keyframes xmS0l { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(-5px, 18.13vh, 0); } 25% { transform: translate3d(-7px, 36.25vh, 0); } 37.5% { transform: translate3d(-5px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(5px, 90.63vh, 0); } 75% { transform: translate3d(7px, 108.75vh, 0); } 87.5% { transform: translate3d(5px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+@keyframes xmS1 { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(9.2px, 18.13vh, 0); } 25% { transform: translate3d(13px, 36.25vh, 0); } 37.5% { transform: translate3d(9.2px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(-9.2px, 90.63vh, 0); } 75% { transform: translate3d(-13px, 108.75vh, 0); } 87.5% { transform: translate3d(-9.2px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+@keyframes xmS1l { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(-9.2px, 18.13vh, 0); } 25% { transform: translate3d(-13px, 36.25vh, 0); } 37.5% { transform: translate3d(-9.2px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(9.2px, 90.63vh, 0); } 75% { transform: translate3d(13px, 108.75vh, 0); } 87.5% { transform: translate3d(9.2px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+@keyframes xmS2 { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(13.5px, 18.13vh, 0); } 25% { transform: translate3d(19px, 36.25vh, 0); } 37.5% { transform: translate3d(13.5px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(-13.5px, 90.63vh, 0); } 75% { transform: translate3d(-19px, 108.75vh, 0); } 87.5% { transform: translate3d(-13.5px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+@keyframes xmS2l { 0% { transform: translate3d(0px, 0vh, 0); } 12.5% { transform: translate3d(-13.5px, 18.13vh, 0); } 25% { transform: translate3d(-19px, 36.25vh, 0); } 37.5% { transform: translate3d(-13.5px, 54.38vh, 0); } 50% { transform: translate3d(0px, 72.5vh, 0); } 62.5% { transform: translate3d(13.5px, 90.63vh, 0); } 75% { transform: translate3d(19px, 108.75vh, 0); } 87.5% { transform: translate3d(13.5px, 126.88vh, 0); } 100% { transform: translate3d(0px, 145vh, 0); } }
+/* Asıl eylem düğmelerinin üstünde kar: sol üst köşe yuvarlak (--wing-s 13 px), kar köşenin dışına taşmaz */
+html.xmas :is(#mainmenu .mm-start, #pausemenu [data-pm="resume"]) { position: relative; }
+html.xmas :is(#mainmenu .mm-start, #pausemenu [data-pm="resume"])::after {
+  content: ''; position: absolute; left: calc(9px * var(--ui)); right: calc(3px * var(--ui)); top: calc(-5px * var(--ui)); height: calc(14px * var(--ui)); pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 14' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='rgb(253,254,255)'/%3E%3Cstop offset='0.55' stop-color='rgb(242,247,253)'/%3E%3Cstop offset='1' stop-color='rgb(208,222,240)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 2.6C9 0.4 21 0.3 32 1.6C43 0.1 56 0 67 1.4C79 -0.1 92 0.3 103 1.7C114 0.2 127 0.1 137 1.4C143 0.8 147 1.5 150 2.6L150 7.4C143 8.5 136 7.5 130 8.3C126.4 8.8 125.6 12.6 122.2 12.6C118.8 12.6 119.2 8.7 113.6 8.2C104 7.5 96 9.1 86 8.1C78 7.4 70 8.6 62 8.3C57 8.1 56.2 11.8 52.8 11.8C49.4 11.8 50 8.4 44.6 8C34 7.3 24 8.9 14 7.9C8 7.3 4 8.2 0 7.4Z' transform='translate(0 1)' fill='rgb(140,166,198)' opacity='0.5'/%3E%3Cpath d='M0 2.6C9 0.4 21 0.3 32 1.6C43 0.1 56 0 67 1.4C79 -0.1 92 0.3 103 1.7C114 0.2 127 0.1 137 1.4C143 0.8 147 1.5 150 2.6L150 7.4C143 8.5 136 7.5 130 8.3C126.4 8.8 125.6 12.6 122.2 12.6C118.8 12.6 119.2 8.7 113.6 8.2C104 7.5 96 9.1 86 8.1C78 7.4 70 8.6 62 8.3C57 8.1 56.2 11.8 52.8 11.8C49.4 11.8 50 8.4 44.6 8C34 7.3 24 8.9 14 7.9C8 7.3 4 8.2 0 7.4Z' fill='url(%23g)'/%3E%3C/svg%3E") left top / calc(150px * var(--ui)) 100% repeat-x;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 calc(5px * var(--ui)), #000 calc(100% - 5px * var(--ui)), transparent);
+  mask: linear-gradient(90deg, transparent, #000 calc(5px * var(--ui)), #000 calc(100% - 5px * var(--ui)), transparent);
+  filter: drop-shadow(0 calc(1px * var(--ui)) calc(1px * var(--ui)) rgba(0, 0, 0, 0.25));
+}
+/* Noel Baba şapkası: ana menüde logonun, profilde baş harfin üstünde */
+html.xmas #mainmenu .mm-brand { position: relative; }
+html.xmas :is(#mainmenu .mm-brand, .pf-av)::after {
+  content: ''; position: absolute; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath d='M6.5 25C7.5 15.5 14 7 23.5 5.6C29.5 4.8 34.6 7.6 37 12.6C34.2 11.4 31.2 11.3 29 12.4C31.6 16 33.2 20.4 33.8 25Z' fill='rgb(210,44,52)'/%3E%3Cpath d='M23.5 5.6C29.5 4.8 34.6 7.6 37 12.6C34.2 11.4 31.2 11.3 29 12.4C31.6 16 33.2 20.4 33.8 25L27 25C27 18 25.5 11 23.5 5.6Z' fill='rgb(170,30,40)' opacity='0.55'/%3E%3Cpath d='M10.5 22C11.5 15 16 9.4 22 7.8' fill='none' stroke='rgb(244,108,108)' stroke-width='1.3' stroke-linecap='round' opacity='0.7'/%3E%3Crect x='3.2' y='22.6' width='33.6' height='7.6' rx='3.8' fill='rgb(206,214,226)'/%3E%3Crect x='3.2' y='22' width='33.6' height='7' rx='3.5' fill='rgb(248,248,246)'/%3E%3Ccircle cx='36.4' cy='14.6' r='3.9' fill='rgb(206,214,226)'/%3E%3Ccircle cx='36.1' cy='14.1' r='3.6' fill='rgb(250,250,248)'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+html.xmas #mainmenu .mm-brand::after { left: -0.16em; top: -0.5em; width: 0.98em; height: 0.82em; transform: rotate(-16deg); }
+html.xmas .pf-av { position: relative; }
+html.xmas .pf-av::after { right: -0.42em; top: -0.66em; width: 1.2em; height: 1.02em; transform: rotate(14deg); }
+/* Durgun: pil tasarrufunda (xmas-still) ve "hareketi azalt" açık cihazda kar yağmaz, ampuller sönmez */
+html.xmas.xmas-still .xm-snow { display: none; }
+html.xmas.xmas-still .xm-lights::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.xmas .xm-snow { display: none; }
+  html.xmas .xm-lights::after { animation: none; }
+}
