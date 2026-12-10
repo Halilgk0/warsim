@@ -212,6 +212,13 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
         world.log(L(`${ac.callsign} dalışı iptal etti, yeniden deneyecek`, `${ac.callsign} aborted the dive, will try again`), ac.team, 'strike');
         break;
       }
+      // Oyuncu kola yeni hedef verdi (world.retargetStrike): çekiliş payı olan pilot bombasını bırakmadan dalıştan çıkar, alçakta
+      // olan dalışını bitirir
+      if (fl?.retargetTo != null && h > dive.releaseAlt * 1.6) {
+        st.phase = 'pullout';
+        world.log(L(`${ac.callsign} dalıştan çıktı, yeni hedefe yönelecek`, `${ac.callsign} pulled out of the dive for the new target`), ac.team, 'strike');
+        break;
+      }
       const steep = ac.fwd.y < -0.6 || dive.diveAngle < 60;
       // Bırakma toleransı hedefin büyüklüğüne göre (fabrika ~60 m, batarya 25 m)
       const tol = Math.max(25, (gt?.def.radius ?? 0) * 0.3);

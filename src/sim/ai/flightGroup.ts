@@ -46,6 +46,12 @@ export function resetFlightIds(): void {
   nextId = 1;
 }
 
+/** Uçak saldırı geçişinin ortasında (dalışta, dalıştan çıkışta ya da taarruzun tırmanışında): yarıda kesilmez. */
+export function midPass(ac: Aircraft): boolean {
+  const st = ac.brain.attack;
+  return st.started && !st.done && (st.phase === 'dive' || st.phase === 'pullout' || st.phase === 'popup');
+}
+
 export class FlightGroup {
   readonly id = nextId++;
   readonly members: Aircraft[] = [];
@@ -99,6 +105,8 @@ export class FlightGroup {
   weave = { sign: 1 };
   /** Kolun herhangi bir üyesine son yakın flak patlaması (kol birlikte zikzak çizer). */
   flakTime = -1e9;
+  /** Oyuncunun bekleyen yeni hedef emri (yapı kimliği): dalıştaki uçaklar toparlanınca uygulanır (world.retargetStrike). */
+  retargetTo: number | null = null;
 
   constructor(
     readonly team: number,
@@ -299,6 +307,13 @@ export class FlightGroup {
           this.setPhase('egress', world, this.rtbReason);
         }
       }
+    }
+
+    // Oyuncunun bekleyen yeni hedef emri: geçişteki uçaklar toparlanınca (kol bu arada döndüyse ya da mühimmatı bittiyse düşer)
+    if (this.retargetTo !== null && !alive.some(midPass)) {
+      const s = world.structureById(this.retargetTo);
+      this.retargetTo = null;
+      if (s && world.canRetargetStrike(this)) world.applyRetarget(this, s);
     }
 
     switch (this.phase) {

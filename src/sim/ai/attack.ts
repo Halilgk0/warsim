@@ -124,6 +124,12 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       cmd.speed = null;
       cmd.maxG = 3.5;
       brain.status = L('Pop-up: hedef için tırmanış', 'Pop-up: climbing for the target');
+      // Oyuncu kola yeni hedef verdi (world.retargetStrike): dalışa geçmeden açılır
+      if (ac.flight?.retargetTo != null) {
+        st.phase = 'extend';
+        st.phaseTime = t;
+        break;
+      }
       const depression = Math.atan2(h, dh);
       if (depression > 20 * DEG || dh < 1800 * k) {
         st.phase = 'dive';

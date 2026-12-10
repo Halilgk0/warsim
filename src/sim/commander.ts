@@ -421,19 +421,22 @@ export class Commander {
     tm.reserve = this.opts.production ? this.budget(world, income, fleet) : 0;
     // Son hava üssü yıkıldı: bütün para yenisine (kurulamazsa taraf elenir)
     if (this.opts.production && this.rebuildBase(world)) return;
-    if (this.opts.production) {
+    // Son fabrika yıkıldı: para yenisine ayrılır, o arada yalnız hava üssü onarılır (son üssü düşen taraf elenir); devriye ve
+    // akınlar sürer
+    const saving = this.opts.production && this.rebuildFactory(world);
+    if (this.opts.production && !saving) {
       this.ensureHousing(world);
       this.produce(world, fleet);
       this.ensureInvest(world);
       this.upgradeFire(world);
-      this.autoRepair(world);
     }
+    if (this.opts.production) this.autoRepair(world, saving);
     if (this.opts.production && this.ferryTimer <= 0) {
       this.ferryTimer = 300;
       this.rebalance(world);
     }
-    if (this.opts.upgrades) this.upgradeDefenses(world);
-    if (this.opts.production) this.ensureDefenses(world);
+    if (this.opts.upgrades && !saving) this.upgradeDefenses(world);
+    if (this.opts.production && !saving) this.ensureDefenses(world);
     if (this.opts.cap && this.capCooldown <= 0) this.maintainCap(world);
     if (this.opts.raids && this.massStart === null && world.time >= this.massAt) this.massStart = world.time;
     if (this.opts.raids && this.massStart !== null) {
@@ -477,6 +480,27 @@ export class Commander {
     const anchors = world.structures.filter((s) => s.team === this.team && !s.destroyed);
     tm.reserve = 0;
     if (!this.placeAirbase(world, anchors, null, 2500, 14500)) tm.reserve = cost;
+    return true;
+  }
+
+  /**
+   * Son fabrika yıkıldı (2026-12-11, oyuncu bildirimleri #76, #81: "fabrikalarını hemen bombaladım, iki saat sonra bile yenisini
+   * kuramadılar"): yeni fabrika yatırım sırasında 90. dakikayı ve madenleri bekliyordu, yıkık yapı onarılmıyor; bot saatlerce uçak
+   * üretemiyordu. Artık son hava üssü gibi: para ayrılır, yetince çalışan ilk üssün fabrika yerine kurulur. Yer yoksa (fabrika
+   * yeri kapalı) eski sıra sürer, bot takılıp kalmaz. true: para biriktiriliyor (o tur başka harcama yapılmaz).
+   */
+  private rebuildFactory(world: World): boolean {
+    if (world.structures.some((s) => s.team === this.team && s.kind === 'factory' && !s.destroyed)) return false;
+    const base = world.airbasesOf(this.team).find((b) => b.s.active && world.checkBaseFactory(b, true).ok);
+    if (!base) return false;
+    const tm = world.teams[this.team];
+    const cost = world.structureCost(this.team, 'factory');
+    tm.reserve = cost;
+    if (!world.canAfford(this.team, cost)) return true;
+    tm.reserve = 0;
+    // Kurulamadıysa (denetimden geçtiği hâlde) bu tur olağan harcama: biriktirme kipinde takılıp kalmasın
+    if (!world.placeBaseFactory(base)) return false;
+    world.log(L(`${tm.name} komuta: yeni uçak fabrikası kuruluyor`, `${tm.name} command: building a new aircraft factory`), this.team, 'build');
     return true;
   }
 
@@ -594,9 +618,9 @@ export class Commander {
   }
 
   /** Hasarı %10'u geçen yapıları onar (onarım yavaş ve vurulunca bekler; bedeli adım adım ödenir). */
-  private autoRepair(world: World): void {
+  private autoRepair(world: World, basesOnly = false): void {
     for (const s of world.structures) {
-      if (s.team === this.team && !s.repairing && s.active && s.hp < s.maxHp * 0.9) world.setRepair(s, true);
+      if (s.team === this.team && !s.repairing && s.active && s.hp < s.maxHp * 0.9 && (!basesOnly || s.kind === 'airbase')) world.setRepair(s, true);
     }
   }
 

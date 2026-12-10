@@ -89,6 +89,8 @@ export type Interaction =
   | { mode: 'pickWaypoint' }
   /** Avcıya hava hedefi verme: sıradaki dokunuş düşman uçağını seçer. */
   | { mode: 'pickAir'; acId: number }
+  /** Saldırı koluna yeni hedef: sıradaki dokunuş düşman yapısını seçer. */
+  | { mode: 'pickStrike'; flightId: number }
   /** heading: oyuncunun R ile verdiği yön; face: kurulacak yön (yola dizilince yol belirler). px, pz: imlecin yerdeki yeri. */
   | { mode: 'build'; kind: StructureKind; heading: number; face: number; x: number; z: number; px: number; pz: number; ok: boolean; reason?: string; move?: number }
   /** Yol çizimi: önce başlangıç (mevcut yolun üstünde), sonra uç; kurulunca uçtan devam eder. ux, uz: ızgaranın doğrultusu. */
@@ -1086,6 +1088,17 @@ export class Game {
     this.world.log(L(`${ac.callsign}: emir kaldırıldı, hedefini kol seçecek`, `${ac.callsign}: order cancelled, the flight picks targets again`), ac.team, 'combat');
   }
 
+  /** Oyuncunun saldırı koluna (yatay bombardıman, pike, taarruz) yeni hedef verilebilir mi (world.canRetargetStrike). */
+  canRetarget(fl: FlightGroup | null | undefined): fl is FlightGroup {
+    return !!fl && fl.team === this.playerTeam && this.world.canRetargetStrike(fl);
+  }
+
+  /** Yeni hedef: oyuncu sıradaki dokunuşla düşman yapısını seçer (2026-12-11, oyuncu bildirimi #68). */
+  beginStrikeOrder(flightId: number): void {
+    this.planner.close();
+    this.interaction = { mode: 'pickStrike', flightId };
+  }
+
   toggleFollow(): void {
     const rig = this.renderer.rig;
     if (rig.following) rig.release();
@@ -1384,6 +1397,19 @@ export class Game {
         this.orderTarget(ac, hit.ac);
         this.cancelInteraction();
       } else this.toast(this.renderer.rig.lastTouch ? L('Düşman uçağına dokun', 'Tap an enemy aircraft') : L('Düşman uçağına tıkla', 'Click an enemy aircraft'));
+      return;
+    }
+    if (it.mode === 'pickStrike') {
+      const fl = this.world.flightById(it.flightId);
+      if (!this.canRetarget(fl)) {
+        this.cancelInteraction();
+        return;
+      }
+      const s = this.renderer.pickStructure(x, y, (s) => s.team !== this.playerTeam && !s.destroyed);
+      if (s && this.world.retargetStrike(fl, s)) {
+        this.toast(L(`${fl.name} kolu: yeni hedef ${s.name}`, `${fl.name} flight: new target ${s.name}`));
+        this.cancelInteraction();
+      } else this.toast(this.renderer.rig.lastTouch ? L('Düşman yapısına dokun', 'Tap an enemy building') : L('Düşman yapısına tıkla', 'Click an enemy building'));
       return;
     }
     const hit = this.renderer.pick(x, y);
