@@ -586,6 +586,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       verilir (`front`, `frontMetal`), kubbenin yan kenarına yakın çizgi `zLines` ile (önden izdüşüm orada kırılıyor). Cam ile gövdenin
       birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700, B-29 +3 bin; çerçeveler gövde
       parçası olduğu için Blender dokusu yeniden pişirilir.
+      2026-12-10: Blenheim IV (burnun üçte ikisi camdı; alt yarı metal, üstte çerçeveli şerit, önde iki pencere: `jetCanopy`
+      `frames: []` + iki `glazedNose`), Il-28 ve Tu-14 (eski `glassFrames`: dört çubuk, iki halka → sık kafes, metal uç). Halifax
+      ve B-17'nin burnu gerçekte tek parça pleksiglas koni, öyle kaldı.
     - Gövde arması (2026-12-09, `markSpots`): gövdenin yalnız gövde parçalarından kurulan ışın hedefinde (`bodyProbe`; anten teli, kuyruk
       kökü sayılmaz) dikey ölçülen yüksekliğin ortasında, eksene en yakın dış yüzde (`Probe.hull`). `markY` verilirse yandan dış ışın
       (P-38 kirişleri). Savaş sonrası Sovyet uçaklarında gövdede yıldız yok (`noFuselageMark`: MiG-9, MiG-15, Su-9, Il-28, Tu-14;

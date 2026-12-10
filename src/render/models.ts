@@ -889,6 +889,10 @@ const JU88_NOSE: JetSec[] = [[7.164, 0.03, 0.091, -0.272, -0.091], [6.783, 0.4, 
 /** He 111 H'nin burun kesitleri (cam kabuk ve çerçeveler aynı satırlardan). */
 const HE111_NOSE: JetSec[] = [[8.04, 0.03, 0.081, -0.081, 0], [7.737, 0.45, 0.403, -0.444, 0], [7.233, 0.7, 0.706, -0.766, 0], [6.527, 0.8, 0.907, -0.927, 0]];
 
+/** Blenheim IV burnunun ön camı ve cam kabuğu (çerçeveler ve metal glazedNose ile bunların üstünde). */
+const BLEN_SCREEN: JetSec[] = [[4.056, 0.18, 0.247, -0.206, 0], [3.747, 0.44, 0.494, -0.412, 0]];
+const BLEN_GLASS: JetSec[] = [[3.747, 0.44, 0.494, -0.412, 0], [3.13, 0.52, 0.679, -0.514, 0.103], [1.998, 0.5, 0.864, -0.206, 0.309]];
+
 /** G4M2 burnunun ucundaki cam kafes (çizimin burun satırları; arkası gövdenin ilk kesiti). */
 const G4M_TIP: JetSec[] = [[6.593, 0.028, 0.293, 0.224, 0.259], [6.531, 0.21, 0.417, 0.093, 0.255], [6.117, 0.468, 0.706, -0.203, 0.251]];
 /** G4M2 kokpit serasının cam kesitleri ve ön camı (sera çerçeveleri glazedNose ile bunların üstünde). */
@@ -7459,7 +7463,7 @@ function defineModel(key: string): ModelDef {
           tag(rod(v(0, 1.08, -2.0), v(0, 1.38, -4.06), 0.004, 3), 'dark'),
           ...planWing(TR, { xh: 0.5, span: [0.145, 1.595], name: 'elevator' }),
           ...hingedFin(H, [[0.506,-3.508],[0.543,-3.582],[0.617,-3.642],[0.887,-3.761],[1.157,-3.879],[1.275,-3.946],[1.376,-4.047],[1.413,-4.182],[1.41,-4.317]], [[-0.182,-4.503],[-0.159,-4.654],[-0.108,-4.823],[0.003,-4.941],[0.179,-4.991],[0.347,-4.985],[0.55,-4.951],[0.752,-4.89],[0.954,-4.789],[1.14,-4.654],[1.309,-4.503],[1.359,-4.452]], -4.4, 0.1, 0.035),
-          ...retractTailWheel(-4.219, -0.469, 0.138, 0.06, -0.33, -4.12),
+          ...retractTailWheel(-4.219, -0.469, 0.138, 0.06, -0.2, -4.12),
         ],
         props: [{ z: 2.68, y: 0, r: 1.45, blades: 3 }],
         markZ: -2.85,
@@ -7817,7 +7821,11 @@ function defineModel(key: string): ModelDef {
         solids: [
           H.geo(14, [true, true]),
           tag(H.patch(1, 3.386, 2.04, Math.PI / 2 - 0.9, Math.PI / 2 + 0.9, 0.006), 'dark'),
-          ...jetCanopy({ screen: [[4.056,0.18,0.247,-0.206,0],[3.747,0.44,0.494,-0.412,0]], glass: [[3.747,0.44,0.494,-0.412,0],[3.13,0.52,0.679,-0.514,0.103],[1.998,0.5,0.864,-0.206,0.309]], aft: [[2.04,0.48,0.844,-0.206,0.309],[1.484,0.3,0.905,0,0.412]], frames: [3.542,2.924,2.41], posts: [[0.1, 0.103, 3.994], [0.4, 0.453, 3.747]], pilot: { z: 2.821, len: 1.3, h: 0.34, y: 0.247, w: 0.3 }, p: 2.8, rails: [0.5, 1.15] }),
+          ...jetCanopy({ screen: BLEN_SCREEN, glass: BLEN_GLASS, aft: [[2.04,0.48,0.844,-0.206,0.309],[1.484,0.3,0.905,0,0.412]], frames: [], posts: [[0.05, -0.1, 3.3], [0.1, -0.05, 3.1]], pilot: { z: 2.821, len: 1.3, h: 0.34, y: 0.247, w: 0.3 }, p: 2.8 }),
+          // Burnun alt yarısı metal, camlar üstte çerçeveli şerit; önde iki yanda bomba nişancısının penceresi (2026-12-10,
+          // fotoğraflar: RAF Museum ve Kanada'daki Bolingbroke). Eskiden burnun üçte ikisi tek parça camdı.
+          ...glazedNose(BLEN_GLASS, { p: 2.8, rings: [3.747, 3.42, 3.1, 2.76, 2.41, 2.04], ribs: [0.05, 0.75, Math.PI / 2], ribZ: [3.747, 1.998], metal: [[3.76, 1.99, -Math.PI / 2, 0.05]] }),
+          ...glazedNose(BLEN_SCREEN, { p: 3.2, rings: [3.9], ribs: [0.05, 0.75, Math.PI / 2], ribZ: [4.056, 3.747], metal: [[4.06, 3.74, -Math.PI / 2, 0.05]], windows: [[4.02, 3.78, -0.8, -0.08]] }),
           ...podAt(2.3),
           ...planWing(WR, { xh: 0.76, span: [4.8,7.6] }),
           ...rowFlap(WR, 0.7, 4.7, 0.76),
@@ -9902,7 +9910,8 @@ function defineModel(key: string): ModelDef {
           tag(GL.geo(14), 'glass'),
           H.geo(15),
           tag(H.disc(9.95, 1, 14), 'dark'),
-          ...glassFrames(GL, [10.7, 10.55, 10.35, 10.12, 9.97], [9.97, 10.4]),
+          // Nişancı burnu sık çerçeveli küçük camlar, ucu metal (2026-12-10; eskiden dört ince çubuk ve iki halka)
+          ...glazedNose(FRONT, { rings: [10.68, 10.55, 10.4, 10.25, 10.1, 9.97], ribs: [-Math.PI / 2, -0.95, -0.4, 0.15, 0.7, Math.PI / 2], ribZ: [10.7, 9.95], metal: [[10.74, 10.68, -Math.PI / 2, Math.PI / 2]] }),
           // Burnun yanlarında nişancının küçük pencereleri (iki sıra, üçer)
           ...[1, -1].flatMap((sd) => [[9.75, 0.52], [9.5, 0.52], [9.25, 0.52], [9.75, 0.28], [9.5, 0.28], [9.25, 0.28]].map(([z, y]) =>
             tag(new THREE.BoxGeometry(0.02, 0.15, 0.19).translate(sd * (H.sideX(z, y) + 0.004), y, z), 'glass'))),
@@ -9987,7 +9996,8 @@ function defineModel(key: string): ModelDef {
           tag(GL.geo(14), 'glass'),
           H.geo(14),
           tag(H.disc(7.85, 1, 14), 'dark'),
-          ...glassFrames(GL, [8.96, 8.84, 8.6, 8.3, 7.87], [7.87, 8.4]),
+          // Nişancı burnu sık çerçeveli küçük camlar, ucu metal (2026-12-10; eskiden dört ince çubuk ve iki halka)
+          ...glazedNose(FRONT, { rings: [8.93, 8.78, 8.58, 8.36, 8.12, 7.88], ribs: [-Math.PI / 2, -0.95, -0.4, 0.15, 0.7, Math.PI / 2], ribZ: [8.95, 7.85], metal: [[9.0, 8.93, -Math.PI / 2, Math.PI / 2]] }),
           ...[1, -1].map((sd) => portAt(sd * H.sideX(7.5, -0.42), -0.42, 7.5, 0.035, 0.16)),
           // Karındaki radar kubbesi
           new THREE.SphereGeometry(1, sg(12), sg(7)).scale(0.56, 0.3, 1.0).translate(0, -0.84, 3.9),
