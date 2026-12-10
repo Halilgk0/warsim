@@ -5,7 +5,7 @@ import { onSettingsChange, saveSettings, settings, type SoundLevel } from './set
 import { applySetting, settingsBody, type SettingsTab } from './settingsMenu';
 import type { PerfHint } from '../perfWatch';
 import { sound } from '../audio/sound';
-import { defaultSelection, researchBody, stageOf, type ResearchStage, type ResearchTab } from './research';
+import { defaultSelection, onBoard, researchBody, stageOf, type ResearchStage, type ResearchTab } from './research';
 import { TECH_BY_ID } from '../sim/tech';
 import type { AAWeaponId } from '../sim/structures/airDefense';
 import { townBody, townTitle } from './town';
@@ -308,7 +308,9 @@ export class Modals {
   private research(): string {
     const g = this.game;
     const r = g.world.teams[g.playerTeam].research;
-    if (!this.sel || !TECH_BY_ID[this.sel]) this.sel = defaultSelection(r, this.tab, this.stage, g.world.teams[g.playerTeam].nation);
+    // Seçim panoda yoksa (ülkeye geçince yabancı uçak) varsayılana döner
+    const nation = g.world.teams[g.playerTeam].nation;
+    if (!this.sel || !onBoard(this.sel, nation)) this.sel = defaultSelection(r, this.tab, this.stage, nation);
     return researchBody(r, this.tab, g.world, g.playerTeam, this.sel, this.stage);
   }
 

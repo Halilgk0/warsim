@@ -9,7 +9,7 @@
 
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import {
-  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, setTechNation, techVisible,
+  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, setTechNation, stageIn, techVisible,
   type Era, type ModCategory, type Research, type Slot, type TechNode,
 } from '../sim/tech';
 import { modAppliesTo } from '../sim/mods';
@@ -19,7 +19,6 @@ import { AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponDef, practicalP
 import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
 import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
-import { EARLY } from '../edition';
 import { nationOf, type NationId } from '../sim/nations';
 import { NATION_COLOR } from './nationPick';
 
@@ -32,9 +31,9 @@ export const STAGES: { id: ResearchStage; name: string; years: string }[] = [
   { id: 2, name: L('İlk nesil jetler', 'First-generation jets'), years: '1944–1955' },
 ];
 
-/** Düğümün aşaması. */
+/** Düğümün aşaması (panonun ülkesinde; ülkesiz panoda ortak ağacınki). */
 export function stageOf(t: TechNode): ResearchStage {
-  if (t.kind === 'aircraft') return (t.stage as ResearchStage | undefined) ?? (t.specId && SPECS[t.specId]?.generation.startsWith('J') ? 2 : 1);
+  if (t.kind === 'aircraft') return (stageIn(t, boardNation) as ResearchStage | undefined) ?? (t.specId && SPECS[t.specId]?.generation.startsWith('J') ? 2 : 1);
   if (t.kind === 'mod') return t.era >= 3 ? 2 : 1;
   return 1;
 }
@@ -102,7 +101,8 @@ export function costOf(t: TechNode): number {
 
 /**
  * Panonun ülkesi (erken erişim, 2026-12-08; nations.ts): ülke seçen oyuncu yalnız o ülkenin uçaklarını görür. researchBody her
- * çizimde ayarlar; ülkesiz tarafta (eski kayıt) bütün ağaç.
+ * çizimde ayarlar; ülkesiz tarafta (karışık devam eden eski kayıt) ağaç ayrımından önceki ortak ağaç: ülke ağaçlarının yeni uçakları
+ * yok, önkoşullar ve aşamalar eskisi gibi (tech.ts `shared`), kartlar ülkeye göre gruplanmaz.
  */
 let boardOrigin: string | undefined;
 /** Panonun ülkesi: mühendislikte ülkeye özel ve gizlenen düğümler, önkoşul eşlemeleri (nationTech.ts). */
@@ -117,7 +117,14 @@ function setBoard(nation: NationId | undefined): void {
 /** Uçak düğümü panonun ülkesinin mi (uçak olmayan düğümler hep görünür). */
 function shown(t: TechNode): boolean {
   if (t.kind === 'mod') return techVisible(t, boardNation);
-  return !boardOrigin || t.kind !== 'aircraft' || (!!t.specId && SPECS[t.specId]?.origin === boardOrigin);
+  if (t.kind !== 'aircraft') return true;
+  if (!boardOrigin) return techVisible(t, boardNation);
+  return !!t.specId && SPECS[t.specId]?.origin === boardOrigin;
+}
+
+/** Düğümün panodaki önkoşulları (panonun ülkesinde). */
+function reqsOf(t: TechNode): string[] {
+  return requiresOf(t, boardNation);
 }
 
 function unlocks(id: string): TechNode[] {
@@ -185,7 +192,7 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
   if (boardOrigin && stage === 1 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 1);
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
   const prev = stage === 2
-    ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => j.requires.includes(t.id)))
+    ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => reqsOf(j).includes(t.id)))
     : [];
   const nodes = [...prev, ...inStage];
   // Kartın yeri yıl sütunu. Erken erişimde (ülke yolları) ardıl öncülünün sağında durur, öncül başka şeritte olsa da
@@ -197,8 +204,8 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     for (const t of withSpec) {
       const old = stageOf(t) < stage;
       let x = LANE_HEAD + ((old ? Y0 : SPECS[t.specId!].year) - Y0) * PX + 6;
-      if (EARLY && !old) {
-        for (const req of t.requires) {
+      if (boardNation && !old) {
+        for (const req of reqsOf(t)) {
           const qx = xOf.get(req);
           if (qx !== undefined && stageOf(TECH_BY_ID[req]) === stage) x = Math.max(x, qx + CW + 24);
         }
@@ -215,7 +222,7 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     // Erken erişim (ülke yolları): her ülkenin uçakları şeridin içinde kendi satırlarında durur, ülkeler ilk uçağının yılına göre
     // alt alta. Ortak panoda bütün şerit tek havuzdu: başka ülkenin yol çizgisi araya giren kartın arkasından geçiyor (I-16 → Yak-3
     // çizgisi Ki-43-I'in arkasından), ülkesinin bir önceki uçağına bağ görünmüyordu (2026-12-06).
-    const groups = EARLY ? [...new Set(list.map((e) => e.sp.origin))].map((o) => list.filter((e) => e.sp.origin === o)) : [list];
+    const groups = boardNation ? [...new Set(list.map((e) => e.sp.origin))].map((o) => list.filter((e) => e.sp.origin === o)) : [list];
     let rows = 0;
     for (const group of groups) {
       const rowsEnd: number[] = [];
@@ -261,7 +268,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
   // Soy çizgileri: önceki uçak → bu uçak
   let links = '';
   for (const p of placed) {
-    for (const req of p.t.requires) {
+    for (const req of reqsOf(p.t)) {
       const q = byId.get(req);
       if (!q) continue;
       const done = r.done.has(req);
@@ -317,7 +324,7 @@ function aircraftDossier(r: Research, t: TechNode, w: World): string {
   const sp = SPECS[t.specId!];
   if (!sp) return '';
   const st = stateOf(r, t);
-  const prevId = t.requires.find((id) => TECH_BY_ID[id]?.kind === 'aircraft');
+  const prevId = requiresOf(t, r.nation).find((id) => TECH_BY_ID[id]?.kind === 'aircraft');
   const prev = prevId ? SPECS[TECH_BY_ID[prevId].specId!] : undefined;
   const dv = prev ? (sp.vMax - prev.vMax) * 3.6 : null;
   const dc = prev ? sp.climbRate - prev.climbRate : null;
@@ -575,6 +582,14 @@ function defenseBoard(r: Research, sel: string | null): string {
 }
 
 /** Sekme için varsayılan seçim: sürmekte olan iş, yoksa ilk başlatılabilir düğüm. */
+/** Düğüm bu ülkenin panosunda görünüyor mu (seçim, ülke değişince ya da yabancı uçakta sıfırlanır). */
+export function onBoard(id: string, nation?: NationId): boolean {
+  const t = TECH_BY_ID[id];
+  if (!t) return false;
+  setBoard(nation);
+  return shown(t);
+}
+
 export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchStage = 1, nation?: NationId): string | null {
   setBoard(nation);
   const kind = tab === 'arac' ? 'aircraft' : tab === 'mod' ? 'mod' : 'aa';

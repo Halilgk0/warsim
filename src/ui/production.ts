@@ -7,7 +7,7 @@ import type { Game } from '../game';
 import type { Structure } from '../sim/structures/structure';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponDef, type AAWeaponId, gunBuildTime, practicalPerMin } from '../sim/structures/airDefense';
-import { aircraftNode } from '../sim/tech';
+import { aircraftNode, techVisible } from '../sim/tech';
 import { inNation } from '../sim/nations';
 import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
 import { QUEUE_MAX } from '../sim/structures/factory';
@@ -202,7 +202,8 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
   // Ülke seçen oyuncu (erken erişim, nations.ts) yalnız kendi ülkesinin uçaklarını üretir
   const planes = SPEC_LIST.filter((sp) => {
     const n = aircraftNode(sp.id);
-    return sp.playable && !!n && !n.future && inNation(team.nation, sp.id);
+    // Ülkesiz (karışık) tarafta ülke ağaçlarının yeni uçakları yok
+    return sp.playable && !!n && !n.future && techVisible(n, team.nation) && inNation(team.nation, sp.id);
   });
   // Ülke listesinde yıl sırası (tanım sırası ülkeler karışıkken şeritlere göreydi; ülke listesinde F-86F-40 en üste çıkıyordu)
   if (team.nation) planes.sort((a, b) => a.year - b.year);

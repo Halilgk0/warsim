@@ -21,8 +21,8 @@ import {
 } from './roads';
 import { BASE_UPGRADES, bestRunwayHeading, newAirframe, pillarsBlockBase, runwayScore, type Airbase, type Airframe, type BaseUpgrade, type TakeoffRequest } from './structures/airbase';
 import { FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, FIRE_UPGRADE_TIME, fireCrewFor, stationReaches } from './structures/fireStation';
-import { Research, TECH_BY_ID } from './tech';
-import type { NationId } from './nations';
+import { Research, TECH_BY_ID, techVisible } from './tech';
+import { inNation, type NationId } from './nations';
 import { TeamIntel } from './intel';
 import { Commander, alertScramble } from './commander';
 import type { MaintGift } from './campaign';
@@ -328,7 +328,8 @@ export class World {
   mapId = MAP_ID;
   /** Haritanın büyüklüğü (kenar, m). */
   mapSize = MAP_SIZE;
-  setup: { enemies: number } | null = null;
+  /** `mixed`: ülkesiz eski harekâtta oyuncu "Karışık devam et" dedi, ülkeye geçiş kayıt açılınca yeniden sorulmaz (nationSwitch.ts). */
+  setup: { enemies: number; mixed?: boolean } | null = null;
   /** Harekâtın kazananı (haritada son kalan taraf); sürüyorsa null. */
   winner: number | null = null;
   /** Harekâtın kimliği (skor tablosu: aynı harekât yeniden yüklenince istatistik iki kez sayılmasın); senaryoda boş. */
@@ -575,7 +576,7 @@ export class World {
   orderAircraft(s: Structure, specId: string): boolean {
     const f = s.factory;
     const spec = SPECS[specId];
-    if (!f || !spec || f.queue.length >= QUEUE_MAX) return false;
+    if (!f || !spec || f.queue.length >= QUEUE_MAX || !this.canProduce(s.team, specId)) return false;
     // Her uçak bir bakım personeli ister: boşta kimse yoksa sipariş alınmaz
     if (this.crewFree(s.team) < MAINT_CREW) return false;
     const price = aircraftPrice(spec);
@@ -773,12 +774,23 @@ export class World {
     const f = s.factory;
     const spec = SPECS[specId];
     if (!f || !spec) return L('Fabrika yok', 'No factory');
+    if (!this.canProduce(s.team, specId)) return L('Bu uçak artık ülkenin ağacında değil', 'This aircraft is no longer in your nation’s tree');
     if (f.queue.length >= QUEUE_MAX) return L('Bantta yer yok', 'The line is full');
     if (this.crewFree(s.team) < MAINT_CREW) {
       return L(`Bakım personeli yetmiyor: her uçak ${MAINT_CREW} kişi ister, boşta kimse yok (ev kur)`, `Not enough ground crew: each aircraft needs ${MAINT_CREW}, nobody is free (build houses)`);
     }
     if (!this.canAfford(s.team, aircraftPrice(spec))) return L('Para yetmiyor', 'Not enough money');
     return null;
+  }
+
+  /**
+   * Taraf bu uçağı üretebilir mi: ülkeli tarafta yalnız kendi ülkesinin uçağı (ülkeye geçen eski harekâtın yabancı uçakları uçar
+   * ama üretilmez; nationSwitch.ts), ülkesiz tarafta ülke ağaçlarının yeni uçakları değil.
+   */
+  canProduce(team: number, specId: string): boolean {
+    const t = this.teams[team];
+    const node = TECH_BY_ID[`ac_${specId}`];
+    return !!t && (!node || techVisible(node, t.nation)) && inNation(t.nation, specId);
   }
 
   /** İtfaiye kadrosunu yeniden say (kuruluş, yükseltme ve yıkımdan hemen sonra da çağrılır). */

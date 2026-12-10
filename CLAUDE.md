@@ -924,7 +924,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`NATIONS`: İngiltere'de pike uçağı yok, Blenheim), `applyNation` başka ülkelerin başlangıç uçaklarını kapatır. Araştırma panosu
     (`research.ts` `shown`, boş şerit çizilmez, eksen ülkenin ilk yılından) ve fabrikanın üretim listesi (`production.ts`, yıl sırası)
     yalnız o ülkenin uçakları; mühendislik ülkeye özel (aşağıda), hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: pazar,
-    ana menü arka planı, senaryolar ve eski kayıtlar. Hangarda (2026-12-09, kullanıcı isteği; `hangar.ts`) bütün ülkelerin uçaklarına bakılır:
+    ana menü arka planı, senaryolar ve ülke seçilmemiş eski kayıtlar (aşağıda "Eski kayıtta ülke geçişi"). Hangarda (2026-12-09, kullanıcı isteği; `hangar.ts`) bütün ülkelerin uçaklarına bakılır:
     ülke sekmeleri (`NATIONS` sırasıyla, uçak sayısıyla), ülkenin uçakları nesil satırlarında (şerit, sonra yıl sırası; telefonda tek akış,
     nesil kısaltması ayraç); hangar oyuncunun ülkesiyle açılır, başka ülkenin uçağında araştırma satırı "başka ülkenin ağacında".
     Ülke yolunda elle verilen öncüller `tech.ts` `PATH_PARENT` (Sovyet: Pe-2 → Il-4 → Pe-8; Su-9 ve MiG-9 La-7'nin ardından, MiG-15
@@ -967,6 +967,23 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Japon su-metanolü acil gücü olmayan Homare ve Kasei 23'e `ModEffects.wepAdd` ile (+%10; `aero.ts` `wepFactor`). Ülkeli bot kendi
     ülkesinin düğümleri ve etkileriyle; ülkesiz bot (ana menü arka planı, senaryolar, ülke seçilmeyen eski kayıt) ortak ağaç ve etkilerle. Hangarın geliştirme listesi oyuncunun ülkesinin uçaklarında ülke sürümünü gösterir. Deneme: scratchpad
     `muh/test.ts` (görünürlük, önkoşullar, sıra, uçak başına etki dökümü, eski kayıt, bot).
+  - **Karışık ağaç** (2026-12-10): ülkesiz takımın (eski kayıt, ana menü arka planı, senaryolar) ağacı canlı sürümün ortak ağacıyla
+    birebir aynıdır; ölçüt `EARLY` değil takımın ülkesi, yayında bayrak kalkınca da doğru kalır. `nationPaths` ortak önkoşulu ve basamağı
+    `TechNode.shared`'a saklar; `requiresOf(t)` ve `stageIn(t)` ülkesizde onu verir, `techVisible(t)` ülkesizde yeni uçakları (`fresh`)
+    gizler. Araştırma panosu, dosya, hangar ve üretim listesi bunlardan okur. Üretim kapısı `world.canProduce` (ağaçta görünmeyen ya da
+    başka ülkenin uçağı: `orderBlock` "Bu uçak artık ülkenin ağacında değil"; fabrikanın tekrar üretimi de durur). Karşılaştırma: scratchpad
+    `karisik/fark.cjs` (131 düğüm ve bütün geliştirme etkileri canlı main ile aynı).
+  - **Eski kayıtta ülke geçişi** (2026-12-10, kullanıcı kararı; `sim/nationSwitch.ts`, `ui/nationSwitch.ts`): ülke seçilmemiş harekât
+    kaydı açılınca bir kez beş ülke kartı ve "Karışık devam et" sorulur (`game.ts` `nationAskDue`; açıkken sim durur, otomatik kayıt
+    beklemez). Kartta "X / Y uçak hazır" ve filodaki yabancı uçak sayısı; en az yabancılı, sonra en çok hazır uçaklı ülke "Önerilen".
+    Seçim iki dokunuşla onaylanır, geri alınmaz. Araştırma karşılığı sınıf × pervane/jet basamağından (`classKey`: avcı, saldırı ve pike,
+    bombardıman; her biri pervaneli ve jet): eski ağaçta ulaşılan en yüksek basamağa kadar seçilen ülkenin uçakları açılır
+    (`equivalentPlanes`). Yabancı uçaklar uçar, onarılır, satılır ama üretilmez (`done`'dan çıkar, `canProduce`); fabrikadaki yabancı
+    uçak biter. Süren yabancı uçak araştırması tam iade edilir, sıradakiler atılır. Botlar da aynı kuralla ülke alır (`botNations`:
+    oyuncudan ve birbirinden farklı, rastgele). "Karışık devam et" eski ağacı aynen bırakır (`setup.mixed`, bir daha sorulmaz);
+    sonradan duraklatma menüsündeki "Ülke seç" ile geçilir (`canSwitch`: kampanya ve oyuncunun ülkesi yok). Geçişten sonra çıkışta kayıt
+    sorulur (`game.dirty`). Denemeler: scratchpad `karisik/gecis.ts` (beş ülke, başsız: ülkeler farklı, yabancı araştırma kalmaz, filo
+    aynı, iade, fabrika, kayıt gidiş-dönüş), `karisik/pencere.cjs` (844×390, 800×360, 780×300, 1366×768).
   - **Özelleştirme ve yılbaşı görünümleri** (2026-12-10, kullanıcı isteği: ana menüde hangara benzemeyen özelleştirme yeri, her uçağa
     yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
     (`EARLY`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,

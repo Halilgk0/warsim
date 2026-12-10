@@ -111,15 +111,24 @@ function fleet(n: NationDef): string {
   return `4 ${SPECS[n.fighter].abbr} · 2 ${SPECS[n.strike].abbr}`;
 }
 
-function card(n: NationDef, selected: boolean): string {
+/**
+ * Ülke kartı: `attr` düğmenin olay özniteliği (ana menüde data-mm="nat"), `info` adın altındaki satırlar (HTML), `tag` sol üstteki
+ * küçük işaret. Eski harekâtın ülkeye geçiş penceresi de (nationSwitch.ts) aynı kartı kullanır.
+ */
+export function nationCardHtml(n: NationDef, selected: boolean, attr: string, info: string, tag = ''): string {
   const name = originName(n.origin);
   const mask = `${import.meta.env.BASE_URL}uretim/kart-${n.fighter}.webp`;
-  return `<button class="np-c${selected ? ' sel' : ''}" data-mm="nat" data-v="${n.id}" aria-pressed="${selected}" style="--nc:${COLOR[n.id]}">
+  return `<button class="np-c${selected ? ' sel' : ''}" ${attr} data-v="${n.id}" aria-pressed="${selected}" style="--nc:${COLOR[n.id]}">
     <svg class="np-art" viewBox="0 0 200 248" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${ART[n.id]}</svg>
     <span class="np-pl" style="-webkit-mask-image:url(${mask});mask-image:url(${mask})" aria-hidden="true"></span>
-    <span class="np-tx"><b>${esc(name)}</b><small>${L(`${nationTreeSize(n)} uçak`, `${nationTreeSize(n)} aircraft`)}</small>
-      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleet(n))}</span></span>
+    ${tag ? `<span class="np-tag">${tag}</span>` : ''}
+    <span class="np-tx"><b>${esc(name)}</b>${info}</span>
   </button>`;
+}
+
+function card(n: NationDef, selected: boolean): string {
+  return nationCardHtml(n, selected, 'data-mm="nat"', `<small>${L(`${nationTreeSize(n)} uçak`, `${nationTreeSize(n)} aircraft`)}</small>
+      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleet(n))}</span>`);
 }
 
 /** Ülke seçimi penceresi (ana menünün üstünde). */

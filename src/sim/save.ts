@@ -121,7 +121,7 @@ export interface SaveData {
   playTime?: number;
   playerTeam: number;
   playerName: string;
-  setup: { enemies: number } | null;
+  setup: { enemies: number; mixed?: boolean } | null;
   /** Harekâtın kazananı (yoksa sürüyor). */
   winner?: number | null;
   /** Harekâtın kimliği (skor tablosu; eski kayıtlarda yok). */

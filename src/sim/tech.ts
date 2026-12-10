@@ -54,6 +54,11 @@ export interface TechNode {
   fresh?: boolean;
   /** Yalnız bu ülkeyi seçen tarafın mühendislik düğümü (erken erişim, nationTech.ts). */
   nation?: NationId;
+  /**
+   * Ortak ağaçtaki (ülke yollarından önceki) önkoşullar ve pano aşaması. Ülkesiz (karışık) harekât bunlarla oynar: eski kayıtlar
+   * ülke seçimine geçmeden eski ağaçla aynen sürer (2026-12-10). Yalnız ülke yollarının değiştirdiği uçak düğümlerinde var.
+   */
+  shared?: { requires: string[]; stage?: number };
 }
 
 export const ERA_NAMES: Record<Era, string> = {
@@ -468,6 +473,7 @@ function nationPaths(list: TechNode[]): void {
   const latest = (arr: TechNode[]) => arr.reduce<TechNode | undefined>((a, b) => (!a || when(b) > when(a) ? b : a), undefined);
   const jet = (t: TechNode) => SPECS[t.specId!].generation.startsWith('J');
   for (const t of acs) {
+    t.shared = { requires: t.requires, stage: t.stage };
     // Ülke panosunda pervaneli pervaneliler sekmesinde (kullanıcı, 2026-12-09: F4U-4, F8F, B-29, AD-4, A-26B ve Sea Fury ilk
     // jetlerin sekmesindeydi); ortak ağaçta elle verilen 2. aşama kalır
     if (!jet(t)) t.stage = undefined;
@@ -489,17 +495,27 @@ export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map(
 
 /**
  * Düğümün bu ülkedeki önkoşulları (erken erişim, nationTech.ts `NATION_REQ`): ülkede bazı uçaklar kendi motorunun düğümünden
- * açılır (MiG-3 Mikulin'den). Ülkesiz tarafta ortak önkoşullar.
+ * açılır (MiG-3 Mikulin'den). Ülkesiz (karışık) tarafta ortak ağacın önkoşulları (`shared`): ülke yollarından önceki ağaç.
  */
 export function requiresOf(t: TechNode, nation?: NationId): string[] {
-  const sw = nation ? NATION_REQ[nation]?.[t.id] : undefined;
+  if (!nation) return t.shared?.requires ?? t.requires;
+  const sw = NATION_REQ[nation]?.[t.id];
   return sw ? t.requires.map((id) => sw[id] ?? id) : t.requires;
 }
 
-/** Düğüm bu ülkede görünür ve araştırılabilir mi: ülkeye özel düğüm yalnız kendi ülkesinde, gizlenen ortak düğüm o ülkede yok. */
+/** Düğümün araştırma panosundaki aşaması bu ülkede (ülkesiz tarafta ortak ağacınki). */
+export function stageIn(t: TechNode, nation?: NationId): number | undefined {
+  return !nation && t.shared ? t.shared.stage : t.stage;
+}
+
+/**
+ * Düğüm bu ülkede görünür ve araştırılabilir mi: ülkeye özel düğüm yalnız kendi ülkesinde, gizlenen ortak düğüm o ülkede yok.
+ * Ülkesiz (karışık) tarafta ülke ağaçlarının yeni uçakları (`fresh`) yok: ağaç ayrımından önceki ortak ağaç.
+ */
 export function techVisible(t: TechNode, nation?: NationId): boolean {
   if (t.nation) return t.nation === nation;
-  return !nation || !NATION_HIDE[nation]?.includes(t.id);
+  if (!nation) return !t.fresh;
+  return !NATION_HIDE[nation]?.includes(t.id);
 }
 
 let textNation: NationId | undefined;

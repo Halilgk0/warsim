@@ -16,6 +16,8 @@ import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { CustomizeBox } from './ui/customize';
 import { GiftBox } from './ui/giftBox';
+import { NationSwitch } from './ui/nationSwitch';
+import { canSwitch } from './sim/nationSwitch';
 import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
 import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
@@ -146,6 +148,12 @@ export class Game {
   readonly customize = new CustomizeBox();
   /** Yılbaşı ikmal sandığı (erken erişim, ana menüden ve özelleştirmeden; ui/giftBox.ts). */
   readonly giftBox = new GiftBox();
+  /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
+  readonly nationSwitch = new NationSwitch(this);
+  /** Kayıt açıldı, ülkeye geçiş sorulacak (yükleme ekranı ve öteki pencereler kapanınca). */
+  private nationAskDue = false;
+  /** Kayıttan sonra oyun zamanı ilerlemeden değişen durum (ülkeye geçiş): çıkarken kaydetmesi sorulsun. */
+  private dirty = false;
   readonly feedback = new FeedbackBox({
     login: () => this.login.open((a, created) => {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
@@ -460,6 +468,8 @@ export class Game {
     const gift = w.maintGift;
     w.maintGift = null;
     if (gift) this.showMaintGift(gift);
+    // Ülke seçiminden önce başlamış harekât: ülkeye geçiş bir kez sorulur ("Karışık devam et" denmişse sorulmaz)
+    if (EARLY && d.scenarioId === 'kampanya' && canSwitch(w) && !w.setup?.mixed) this.nationAskDue = true;
   }
 
   private showMaintGift(g: MaintGift): void {
@@ -585,6 +595,9 @@ export class Game {
     this.hangar.nation = () => this.world.teams[this.playerTeam]?.nation;
     // Mühendislik düğümlerinin adları oyuncunun ülkesine göre (nationTech.ts)
     setTechNation(w.teams[w.playerTeam]?.nation);
+    this.nationAskDue = false;
+    this.dirty = false;
+    this.nationSwitch.close();
     this.planner.close();
     this.build.close();
     if (this.modals.isOpen) this.modals.close();
@@ -644,7 +657,14 @@ export class Game {
 
   /** Son kayıttan sonra oyun ilerledi mi. */
   unsavedProgress(): boolean {
-    return !this.lastSave || this.world.time - this.lastSave.gameTime > 2;
+    return this.dirty || !this.lastSave || this.world.time - this.lastSave.gameTime > 2;
+  }
+
+  /** Harekât ülkeye geçti (ui/nationSwitch.ts): arayüz yeni ülkeyle yeniden çizilir, çıkarken kaydetmesi sorulur. */
+  afterNationSwitch(): void {
+    this.dirty = true;
+    this.hud.onScenarioChanged();
+    this.left.render(true);
   }
 
   /** Sıradaki otomatik kayda kalan (gerçek saniye). */
@@ -865,6 +885,7 @@ export class Game {
       d.camera = { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
       const { cloud } = await writeSave(acc.key, title ?? this.defaultSaveTitle(), kind, d, slot);
       this.lastSave = { real: performance.now(), gameTime: this.world.time, kind };
+      this.dirty = false;
       this.autosaveClock = 0;
       // Kayıtla birlikte skor da bildirilir (misafirken oynanıp hesap açılınca alınan ilk kayıt dahil)
       this.stats.flush(this.world, this.playerTeam);
@@ -1390,6 +1411,10 @@ export class Game {
         if (e.code === 'Escape') this.customize.close();
         return;
       }
+      if (this.nationSwitch.isOpen) {
+        if (e.code === 'Escape') this.nationSwitch.close();
+        return;
+      }
       if (this.mode === 'menu') return;
       // Öğretici açıkken kısayollar kapalı (yalnız gösterilen yere tıklanır)
       if (this.tutorial.capturesKeys) return;
@@ -1463,7 +1488,8 @@ export class Game {
   }
 
   private escapeInPlay(): void {
-    if (document.body.classList.contains('hud-off')) this.toggleHud(true);
+    if (this.nationSwitch.isOpen) this.nationSwitch.close();
+    else if (document.body.classList.contains('hud-off')) this.toggleHud(true);
     else if (this.hangar.isOpen) this.hangar.close();
     else if (this.modals.isOpen) this.modals.close();
     else if (this.interaction.mode !== 'none') this.cancelStep();
@@ -1550,6 +1576,7 @@ export class Game {
     else if (this.news.isOpen) this.news.close();
     else if (this.giftBox.isOpen) this.giftBox.close();
     else if (this.customize.isOpen) this.customize.close();
+    else if (this.nationSwitch.isOpen) this.nationSwitch.close();
     else if (this.mode === 'menu') {
       if (this.modals.isOpen) this.modals.close();
       // Ana menünün üstündeki ülke seçimi ve sandbox ayarları
@@ -1691,7 +1718,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {
@@ -1700,7 +1727,8 @@ export class Game {
     this.last = now;
     // Oyunun bu karedeki hızı: seçilen hız, 1× seçiliyken boş yolda 2×
     // Tanıtım penceresi açıkken simülasyon durur; seçilen hız (timeScale) ve açık pencereler olduğu gibi kalır
-    const scale = this.ads.isOpen ? 0 : this.mode === 'play'
+    // Ülkeye geçiş penceresi de simülasyonu durdurur (karar verilirken oyun akmasın)
+    const scale = this.ads.isOpen || this.nationSwitch.isOpen ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
     {
@@ -1781,8 +1809,12 @@ export class Game {
       this.fpsN = 0;
     }
     if (this.gpuWarnDue && this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.warnSoftwareGpu();
+    if (this.nationAskDue && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && $('loading').classList.contains('hidden')) {
+      this.nationAskDue = false;
+      this.nationSwitch.open();
+    }
     // Otomatik kayıt: oyun akarken her 5 dakikada bir (giriş yapılmışsa)
-    if (!this.pause.isOpen && this.timeScale > 0) {
+    if (!this.pause.isOpen && !this.nationSwitch.isOpen && this.timeScale > 0) {
       this.autosaveClock += real;
       if (this.autosaveClock >= AUTOSAVE_SEC) {
         this.autosaveClock = 0;

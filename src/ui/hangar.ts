@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, originName, type AircraftSpec } from '../sim/aircraft/specs';
-import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, techVisible, type Research } from '../sim/tech';
+import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, techVisible, type Research } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, requestSkin } from '../render/models';
@@ -399,7 +399,8 @@ export class Hangar {
       : `${esc(e.name)} · ${nf.format((e.kw ?? 0) * e.count)} kW (${nf.format(((e.kw ?? 0) * e.count) / 0.7355)} ${L('bg', 'hp')}) · ${L('kritik irtifa', 'critical altitude')} ${nf.format(e.critAlt)} m${e.wep > 1 ? ` · ${L('acil güç', 'WEP')} +${Math.round((e.wep - 1) * 100)}%` : ''}`;
     const node = aircraftNode(spec.id);
     const own = nationOf(this.nation());
-    const research = !spec.playable ? L('sonraki aşama', 'later stage') : own && own.origin !== spec.origin ? L('başka ülkenin ağacında', 'in another nation’s tree') : node?.starting ? L('başlangıçta açık', 'available from the start') : this.hasAircraft(spec.id) ? L('araştırıldı', 'researched') : `${L('araç ağacında', 'in the aircraft tree')}: ${node ? node.requires.map((q) => TECH_BY_ID[q]?.specId ? SPEC_LIST.find((x) => x.id === TECH_BY_ID[q].specId)?.abbr : TECH_BY_ID[q]?.name).join(', ') : '—'}`;
+    // Karışık (ülkesiz) harekâtta ülke ağaçlarının yeni uçakları yok: yalnız ülke seçilen harekâtta araştırılır
+    const research = !spec.playable ? L('sonraki aşama', 'later stage') : own && own.origin !== spec.origin ? L('başka ülkenin ağacında', 'in another nation’s tree') : node && !techVisible(node, this.nation()) ? L('ülke seçilen harekâtta', 'in campaigns with a nation') : node?.starting ? L('başlangıçta açık', 'available from the start') : this.hasAircraft(spec.id) ? L('araştırıldı', 'researched') : `${L('araç ağacında', 'in the aircraft tree')}: ${node ? requiresOf(node, this.nation()).map((q) => TECH_BY_ID[q]?.specId ? SPEC_LIST.find((x) => x.id === TECH_BY_ID[q].specId)?.abbr : TECH_BY_ID[q]?.name).join(', ') : '—'}`;
     const rows: [string, string][] = [
       [L('Azami hız', 'Top speed'), L(`${nf.format(spec.vMax * 3.6)} km/sa · ${nf.format(spec.vMaxAlt)} m’de`, `${nf.format(spec.vMax * 3.6)} km/h at ${nf.format(spec.vMaxAlt)} m`)],
       [L('Deniz seviyesinde', 'At sea level'), `${nf.format(spec.vMaxSL * 3.6)} km/${KMH}`],

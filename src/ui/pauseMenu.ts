@@ -9,6 +9,8 @@ import { SCENARIOS } from '../sim/scenarios';
 import { $, esc, fmtTime } from './dom';
 import { L } from '../i18n';
 import type { Sandbox } from '../sim/world';
+import { canSwitch } from '../sim/nationSwitch';
+import { EARLY } from '../edition';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -129,6 +131,11 @@ export class PauseMenu {
       case 'feedback':
         g.feedback.open();
         return;
+      case 'nation':
+        // Ülke seçiminden önceki harekât: ülkeye geçiş penceresi (ui/nationSwitch.ts; açıkken oyun durur)
+        this.close();
+        g.nationSwitch.open();
+        return;
       case 'tutorial':
         // Konu listesi: istenen konu bu harekâtın içinde (2026-11-13; eskiden baştan başlardı)
         this.close(false);
@@ -228,6 +235,7 @@ export class PauseMenu {
         ${this.sandboxHtml(w.teams[g.playerTeam]?.sandbox)}
         <div class="pm-col">
           ${acc ? `<button data-pm="saves">${L('Kayıtlar', 'Saves')}</button><button data-pm="profile">${L('Profil ve skorlar', 'Profile and scores')}</button>` : ''}
+          ${EARLY && g.scenarioId === 'kampanya' && canSwitch(w) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
           <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>
           ${tutorial ? `<button data-pm="tutorial">${L('Öğretici', 'Tutorial')}</button>` : ''}
           <button data-pm="feedback">${L('Geri bildirim gönder', 'Send feedback')}</button>
