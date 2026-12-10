@@ -956,8 +956,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     seçilir, zinciri 12.000 kr'den (`NATION_REACH`) ucuz olan varsa yalnız onlar arasından; mühendislik ortak sıra + ülkenin kendi düğümleri.
     Üretimde ülkeli bot avcıyı hıza göre seçer (`bestUnlocked`; yıl Sea Hurricane'ı Spitfire'ın önüne koyuyordu). Ölçüm `tools/sim/bot_ulke`
     (240 dk × 5 tohum, 4 bot, ülkeler döner): ülkesiz botlarda 25 takımın 11'i elendi; ülkelilerde 5'i, kazanç ~271 bin → ~308 bin kr.
-    Alman botu en zayıfı (5 koşunun 3'ünde elendi, kazanç ~186 bin): Bf 109 F / Ju 87 D'de kalıyor, pahalı uçakları yüzünden filosu
-    küçük (en çok 11–14; ötekiler 15–27). Hep aynı yerde kalan ülke yok: ABD F6F-5, Sovyet MiG-3/Yak-3, İngiliz Spitfire V/IX, Japon Ki-44.
+    Hep aynı yerde kalan ülke yok: ABD F6F-5, Sovyet MiG-3/Yak-3, İngiliz Spitfire V/IX, Japon Ki-44.
+    Alman ve Japon botu düzeltmesi (2026-12-10, kullanıcı: "Alman botunun araştırma sırasını ayarla"): Alman botu 11. dakikada 9.850 kr'lik
+    Ju 87 D'yi araştırıp ilk yarım saatte araştırmaya 20 bin kr harcıyordu (ötekiler 7–11 bin); sonra Bf 109 F iki saat para bekledi,
+    araştırma beklerken üs tesisleri ve uçaksavar kurulmadı. Alman (He 111) ve Japon (Ki-21) botu ağır bombardımanla başladığı için
+    30. dakikadan sonra avcı eksiğini kapatmadan ona para biriktiriyordu (Japon filosu 6–8 uçakta kaldı). Kural: ülkeli bot ilk 30 dakikada
+    uçak araştırmaz (`NATION_RESEARCH_AT`), asgari avcı sayısı dolmadan ağır bombardıman almaz (`nextNeed` `heavy`); ülkesiz bot aynı.
+    10 tohum × 240 dk: Alman botu 6/10 → 3/10 elendi, kazancı 212 → 309 bin kr; bütün botlarda elenme 12/50 → 9/50, kazanç 300 → 318 bin.
+    Elenmenin çoğu başlangıç yerinden: aynı tohumda Alman botunun yerine konan İngiliz ya da Japon botu da eleniyor. Denenip alınmayanlar:
+    zincir bedeline uçak fiyatını katmak (kazanç 318 → 289 bin), ilk araştırmanın avcı olması, bombardımanı ilk avcı yükseltmesine
+    bağlamak (Alman botu hâlâ 5'te 3). Tanı betikleri (yerel, depoda değil): araştırma sırası ve para kalemleri dakika dakika.
   - **Ülkeye özel mühendislik** (2026-12-10, kullanıcı isteği: "gelişmiş motor geliştirmesi her uçağı güçlendirmesin, daha spesifik
     olsun; aşırı fazla olmasın"; `sim/nationTech.ts`): ortak mühendislik düğümleri kimliğiyle kalır (kayıt, uçak önkoşulu, botlar); ülke
     seçen oyuncuda o ülkenin gerçek geliştirmesinin adını, açıklamasını ve daralmış etkisini taşır (`VARIANTS`; metin `tech.ts`

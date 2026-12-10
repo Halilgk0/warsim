@@ -100,6 +100,13 @@ const VEHICLE_PRIORITY = [
  * ortak sıra, ardından ülkenin kendi düğümleri (gizli ortak düğümler zaten açılamaz). Ülkesiz bot eskisi gibi.
  */
 const NATION_REACH = 12000;
+/**
+ * Ülkeli bot ilk 30 dakikada uçak araştırmaz (2026-12-10). Alman botu 11. dakikada 9.850 kr'lik Ju 87 D'yi araştırıyordu: ilk yarım
+ * saatte araştırmaya 20 bin kr (ötekiler 7–11 bin), sonra Bf 109 F iki saat para bekledi, araştırma beklerken üs tesisleri ve
+ * uçaksavar kurulmadı. 10 tohum × 240 dk (tools/sim/bot_ulke): Alman botu 6/10 → 3/10 elendi, kazancı 212 → 309 bin kr (ötekiler
+ * 300–363 bin); bütün botlarda elenme 12/50 → 9/50. Bu sınır ve aşağıdaki avcı önceliği birlikte ölçüldü.
+ */
+const NATION_RESEARCH_AT = 1800;
 const NATION_TREE = new Map<NationId, { planes: TechNode[]; tech: string[] }>();
 function nationTree(nation: NationId): { planes: TechNode[]; tech: string[] } {
   let o = NATION_TREE.get(nation);
@@ -113,7 +120,10 @@ function nationTree(nation: NationId): { planes: TechNode[]; tech: string[] } {
   return o;
 }
 
-/** Düğümün ve araştırılmamış bütün önkoşullarının bedeli. */
+/**
+ * Düğümün ve araştırılmamış bütün önkoşullarının bedeli: uçakta fiyat payı sayılmaz (yalnız süreden gelen kısım). Gerçek bedel
+ * (fiyatla) denendi (2026-12-10): seçimler pahalı uçaklardan kaçtı, 10 tohumda kazanç 318 → 289 bin kr, elenme 9 → 10.
+ */
 function chainCost(id: string, r: Research, nation: NationId, seen: Set<string>): number {
   if (r.done.has(id) || seen.has(id)) return 0;
   seen.add(id);
@@ -397,7 +407,7 @@ export class Commander {
       if (!r.slots.vehicle.current && r.slots.vehicle.queue.length === 0) {
         // Hedefe yönelik: sıradaki uçak önkoşullarıyla birlikte sıraya girer (mühendislik hattı önce onları araştırır).
         // Yalnız açık olanlar seçilince uçak hattı çoğu zaman boş kalıyordu
-        const next = r.nation ? nextNationVehicle(r, r.nation) : VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
+        const next = r.nation ? (world.time < NATION_RESEARCH_AT ? undefined : nextNationVehicle(r, r.nation)) : VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
         if (next) r.enqueue(next);
       }
     }
@@ -655,7 +665,11 @@ export class Commander {
     // Ağır bombardıman: asgari filonun bir payı (büyük akınların omurgası); açılmamışsa atlanır
     const heavy = (): Need | null => {
       if (fleet.room <= 0 || fleet.bombers >= bomberWant(world.time)) return null;
-      const sp = bestUnlocked(world.teams[this.team].research, 'bomber', 1)[0];
+      const rs = world.teams[this.team].research;
+      // Ülkeli botta önce asgari avcı: Alman (He 111) ve Japon (Ki-21) botu ağır bombardımanla başlıyor; 30. dakikadan sonra
+      // avcı eksiğini kapatmadan ona para biriktiriyor, Japon filosu 6–8 uçakta kalıyordu (ülkesiz bot bombardımanı geç açar)
+      if (rs.nation && fleet.fighters < min.fighters) return null;
+      const sp = bestUnlocked(rs, 'bomber', 1)[0];
       return sp ? { kind: 'aircraft', specId: sp.id, price: aircraftPrice(sp) } : null;
     };
     const site = (kind: 'aa' | 'radar'): Need => ({ kind, price: world.structureCost(this.team, kind) });
