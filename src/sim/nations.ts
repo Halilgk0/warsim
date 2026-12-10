@@ -1,7 +1,10 @@
 // Ülke seçimi (erken erişim, 2026-12-08 kullanıcı isteği): oyuncu harekâtın başında bir ülke seçer. Başlangıç uçakları o
 // ülkenindir; araştırma panosunda ve fabrikanın üretim listesinde yalnız o ülkenin uçakları görünür. Hava savunma ve radar ortak
-// kalır; mühendislik 2026-12-10'dan beri ülkeye göre (nationTech.ts). Botlar şimdilik ülkesiz (karışık ağaç). Ülkesiz eski
-// kayıtlar eskisi gibi bütün ağacı görür.
+// kalır; mühendislik 2026-12-10'dan beri ülkeye göre (nationTech.ts). Ülkesiz eski kayıtlar eskisi gibi bütün ağacı görür.
+//
+// Botlar da ülke seçer (2026-12-10, kullanıcı isteği): oyuncu ülkeli başlayınca her bot bir ülke alır (`botNations`; önce
+// oyuncunun ve birbirlerinin ülkesinden farklı, ülke biterse yeniden). Sandbox'ta bot başına ülke elle seçilir. Ana menünün arka
+// planı ve başsız ölçümler (ülkesiz oyuncu) eskisi gibi ülkesiz; ölçüm tools/sim/bot_ulke.
 //
 // Başlangıç filosu her ülkede 4 avcı + 2 saldırı uçağı (eski düzen: 4 Hurricane I + 2 Ju 87 B). Ülkenin en eski avcısı ve en
 // eski iki kişilik saldırı uçağı; ülkenin ağacında böyle bir uçak yoksa (İngiltere'nin pike uçağı yok) en eski bombardıman.
@@ -54,4 +57,33 @@ export function applyNation(r: Research, n: NationDef): void {
   }
   for (const id of n.research) r.done.add(`ac_${id}`);
   r.setNation(n.id);
+}
+
+/**
+ * Botların ülkeleri: `picks[i]` verilmişse o (sandbox), yoksa rastgele; rastgeleler önce oyuncunun ve öteki botların ülkesinden
+ * farklı seçilir, beş ülke biterse yeniden karışır.
+ */
+export function botNations(player: NationId | undefined, n: number, picks: readonly (NationId | null | undefined)[] = [], rnd: () => number = Math.random): NationId[] {
+  const shuffled = (ids: NationId[]) => {
+    const a = ids.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const fixed = picks.slice(0, n).filter((p): p is NationId => !!nationOf(p));
+  const taken = new Set<NationId>([...(player ? [player] : []), ...fixed]);
+  let pool = shuffled(NATIONS.map((x) => x.id).filter((id) => !taken.has(id)));
+  const out: NationId[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = picks[i];
+    if (p && nationOf(p)) {
+      out.push(p);
+      continue;
+    }
+    if (!pool.length) pool = shuffled(NATIONS.map((x) => x.id));
+    out.push(pool.shift()!);
+  }
+  return out;
 }

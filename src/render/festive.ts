@@ -1,5 +1,5 @@
 // Yılbaşı görünümlerinin 3B süsleri (skins.ts): ışık zincirleri (yanıp sönen ampuller, gece parlar), sim, kanat altında toplar,
-// dikey kuyrukta yıldız, burunda çelenk, buz sarkıtları ve üst yüzeylerde kar. Yerleşim uçağın kendi geometrisinden ölçülür
+// dikey kuyrukta yıldız, burunda çelenk, buz sarkıtları, üst yüzeylerde kar ya da kırağı, gövdeye sarılı hediye kurdelesi. Yerleşim uçağın kendi geometrisinden ölçülür
 // (models.ts `modelShape`): kanat ve yatay kuyruğun hücum ve firar kenarları plan görünüşü ızgarasından (motor naseli ve gövde
 // kenarı örttüğü yerde zincir kesilir), dikey kuyruk, gövde sırtı ve gövde kesitleri ışın yoklamasıyla. Tür başına bir kez
 // ölçülür; geometri tür, görünüm ve ayrıntı başına bir kez kurulur, uçaklar paylaşır. Ampuller örnekli tek ağ (cam ve duy aynı
@@ -615,6 +615,7 @@ const MAT = {
   tinsel: new Map<number, THREE.Material>(),
   star: new THREE.MeshPhongMaterial({ color: 0xf2c64a, specular: 0xfff2c0, shininess: 80, emissive: 0x6a4a08, flatShading: true }),
   wreath: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+  ribbon: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 55, side: THREE.DoubleSide }),
 };
 
 function tinselMat(color: number): THREE.Material {
@@ -707,7 +708,8 @@ interface BulbAt { p: THREE.Vector3; dir: THREE.Vector3; color: number }
 interface DecoSet {
   meshes: { geo: Geo; mat: THREE.Material; instanced?: { m: THREE.Matrix4[]; c: THREE.Color[] } }[];
   lamps: { p: THREE.Vector3; color: number; r: number; px: number; blink: number; phase: number }[];
-  snow: boolean;
+  /** Kaplamanın karlı (kar) ya da kırağılı (kiragi) kopyası. */
+  snow: 'kar' | 'kiragi' | null;
 }
 
 const decoCache = new Map<string, DecoSet>();
@@ -723,7 +725,8 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
   const rand = rnd(seedOf(kind + skin.id));
   const bulbLen = Math.min(0.24, Math.max(0.075, span * 0.0085));
   const step = Math.min(0.65, Math.max(0.2, span / 42));
-  const set: DecoSet = { meshes: [], lamps: [], snow: skin.type === 'kar' };
+  const ty = skin.type;
+  const set: DecoSet = { meshes: [], lamps: [], snow: ty === 'kar' || ty === 'gece' ? 'kar' : ty === 'kiragi' ? 'kiragi' : null };
   const bulbs: BulbAt[] = [];
   const wires: THREE.Vector3[][] = [];
   let ci = 0;
@@ -742,12 +745,13 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     wires.push(base);
   };
   const forward = () => V(0, 0.18, 1);
-  const lights = skin.type === 'isik' || skin.type === 'sus';
+  // Yılbaşı gecesi (efsanevi) ışık zincirinin, karın ve süslerin hepsini taşır
+  const lights = ty === 'isik' || ty === 'sus' || ty === 'gece';
   if (lights) {
     // Kanat hücum kenarı (her iki yan)
     for (const l of both(sv.wingLE)) string(l, forward);
   }
-  if (skin.type === 'isik') {
+  if (ty === 'isik' || ty === 'gece') {
     for (const l of both(sv.tailLE)) string(l, forward, step * 0.85);
     for (const f of sv.fins) {
       const sides = f.x > 0.3 ? [1, -1] : [1];
@@ -779,7 +783,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     });
   }
 
-  if (skin.type === 'kar') {
+  if (ty === 'kar' || ty === 'gece') {
     // Buz sarkıtları: kanat ve yatay kuyruğun firar kenarından, öbek öbek
     const parts: Geo[] = [];
     const icicle = (p: THREE.Vector3, L: number) => {
@@ -799,7 +803,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     if (parts.length) set.meshes.push({ geo: mergeGeometries(parts)!, mat: MAT.ice });
   }
 
-  if (skin.type === 'sus') {
+  if (ty === 'sus' || ty === 'gece') {
     const k = Math.min(2.2, Math.max(0.8, span / 11));
     // Toplar: kanat altında, iplikle asılı
     const shiny: Geo[] = [];
@@ -868,7 +872,89 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     }
     if (shiny.length) set.meshes.push({ geo: mergeGeometries(shiny)!, mat: MAT.shiny });
   }
+
+  if (ty === 'kurdele' && skin.ribbon) {
+    const parts = ribbonParts(sv, skin.ribbon, fine, rand);
+    if (parts.length) set.meshes.push({ geo: mergeGeometries(parts)!, mat: MAT.ribbon });
+  }
   return set;
+}
+
+/** Noktalar boyunca şerit (her noktada genişlik yönü verilir): iki yüzlü malzemeyle çizilir. */
+function strip(pts: THREE.Vector3[], across: (i: number) => THREE.Vector3, width: (i: number) => number, color: number): Geo {
+  const pos: number[] = [];
+  const side = pts.map((p, i) => {
+    const d = across(i).clone().normalize().multiplyScalar(width(i) / 2);
+    return [p.clone().sub(d), p.clone().add(d)];
+  });
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = side[i];
+    const [c, e] = side[i + 1];
+    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, e.x, e.y, e.z, a.x, a.y, a.z, e.x, e.y, e.z, c.x, c.y, c.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return paint(g, color);
+}
+
+/**
+ * Hediye kurdelesi: gövdenin (çift kirişte iki kirişin) kanat gerisindeki kesitine sarılı saten bant, iki kenarında ince şerit,
+ * sırtta iki halkalı fiyonk ve düğüm, düğümden arkaya rüzgârda dalgalanan iki uç.
+ */
+function ribbonParts(sv: Survey, [main, edge]: [number, number], fine: boolean, rand: () => number): Geo[] {
+  const out: Geo[] = [];
+  for (const sec of sv.rear) {
+    if (sec.length < 3) continue;
+    const s = sec[Math.min(sec.length - 1, Math.round((sec.length - 1) * 0.3))];
+    const boom = s.xc > 0.3;
+    const size = Math.max(s.a, s.b);
+    const W = Math.min(0.75, Math.max(0.14, size * 0.42));
+    const off = Math.max(0.012, size * 0.025);
+    const n = fine ? 40 : 22;
+    for (const sideX of boom ? [1, -1] : [1]) {
+      const xc = s.xc * sideX;
+      const ring = (o: number) => Array.from({ length: n + 1 }, (_, i) => {
+        const th = (i / n) * Math.PI * 2;
+        return V(xc + Math.cos(th) * (s.a + o), s.yc + Math.sin(th) * (s.b + o), s.z);
+      });
+      const along = () => V(0, 0, 1);
+      // Bant ve iki kenarındaki şerit (bandın biraz dışında)
+      out.push(strip(ring(off), along, () => W, main));
+      for (const e of [1, -1]) {
+        const r = ring(off * 1.6).map((p) => p.add(V(0, 0, e * W * 0.4)));
+        out.push(strip(r, along, () => W * 0.11, edge));
+      }
+      // Fiyonk: sırtta iki halka (yassı, genişliği gövde boyunca) ve düğüm
+      const top = V(xc, s.yc + s.b + off * 2, s.z);
+      const R = W * 1.05;
+      const m = fine ? 22 : 12;
+      for (const sd of [1, -1]) {
+        const tilt = sd * 0.42;
+        const pts = Array.from({ length: m + 1 }, (_, i) => {
+          const ph = (i / m) * Math.PI * 2;
+          // Damla biçimi: düğümden çıkıp yana ve yukarı açılan halka
+          const x = (Math.sin(ph / 2) ** 2) * R * 1.35;
+          const y = Math.sin(ph) * R * 0.42;
+          return V(top.x + sd * (x * Math.cos(tilt) - y * Math.sin(tilt) * sd), top.y + R * 0.12 + x * Math.sin(Math.abs(tilt)) + y * Math.cos(tilt), top.z);
+        });
+        out.push(strip(pts, along, (i) => W * (0.75 + 0.2 * Math.sin((i / m) * Math.PI)), main));
+      }
+      const knot = new THREE.SphereGeometry(W * 0.22, fine ? 10 : 6, fine ? 8 : 4).scale(1, 0.8, 1.3).translate(top.x, top.y + R * 0.1, top.z);
+      out.push(paint(clean(knot), main));
+      // Uçlar: düğümden arkaya ve yana, dalgalı; genişlik yönü yataya yakın
+      const tail = W * (2.2 + rand() * 0.6);
+      for (const sd of [1, -1]) {
+        const k = fine ? 14 : 8;
+        const pts = Array.from({ length: k + 1 }, (_, i) => {
+          const t = i / k;
+          return V(top.x + sd * (W * 0.15 + t * W * 0.55), top.y + R * 0.05 - t * W * 0.35 + Math.sin(t * Math.PI * 2.2 + sd) * W * 0.12, top.z - t * tail);
+        });
+        out.push(strip(pts, () => V(1, sd * 0.35, 0), (i) => W * 0.62 * (i === k ? 0.35 : 1), main));
+      }
+    }
+  }
+  return out;
 }
 
 /** Sim: yıldız kesitli, boyunca burulan şerit (yüzeyleri ışığı kırar). */
@@ -957,11 +1043,11 @@ function wreathParts(p: THREE.Vector3, R: number, s: number, fine: boolean, rand
 
 // ------------------------------------------------------------------ kar örtüsü
 
-const snowCache = new WeakMap<THREE.Material, THREE.Material>();
+const snowCache = { kar: new WeakMap<THREE.Material, THREE.Material>(), kiragi: new WeakMap<THREE.Material, THREE.Material>() };
 
 /** Kaplamanın karlı kopyası: model ekseninde yukarı bakan yüzeyler bembeyaz, kenarı düzensiz (gürültüyle). */
-function snowMaterial(base: THREE.Material): THREE.Material {
-  let m = snowCache.get(base);
+function snowMaterial(base: THREE.Material, kind: 'kar' | 'kiragi'): THREE.Material {
+  let m = snowCache[kind].get(base);
   if (m) return m;
   m = base.clone();
   const b = base as THREE.Material & { defines?: Record<string, string> };
@@ -986,14 +1072,21 @@ function snowMaterial(base: THREE.Material): THREE.Material {
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
           float up = normalize( vSnowN ).y;
-          float nz = snowNoise( vSnowP * 2.3 ) * 0.65 + snowNoise( vSnowP * 7.1 ) * 0.35;
+          ${kind === 'kar' ? `float nz = snowNoise( vSnowP * 2.3 ) * 0.65 + snowNoise( vSnowP * 7.1 ) * 0.35;
           float snow = smoothstep( 0.28, 0.62, up + ( nz - 0.5 ) * 0.55 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.95, 0.99 ), snow * 0.92 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.95, 0.99 ), snow * 0.92 );`
+          // Kırağı: yanlara da iner, ince ve damarlı; kristal benekleri ışıkta parlar
+          : `float nz = snowNoise( vSnowP * 5.0 ) * 0.5 + snowNoise( vSnowP * 17.0 ) * 0.5;
+          float frost = smoothstep( -0.25, 0.55, up + ( nz - 0.5 ) * 0.7 );
+          float vein = smoothstep( 0.62, 0.8, snowNoise( vSnowP * 31.0 ) );
+          float glint = step( 0.965, snowHash( floor( vSnowP * 55.0 ) ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.91, 0.99 ), frost * ( 0.42 + 0.3 * vein ) );
+          diffuseColor.rgb += glint * frost * 0.35;`}
         }`);
   };
   const key = base.customProgramCacheKey.bind(base);
-  m.customProgramCacheKey = () => `${key()}-kar`;
-  snowCache.set(base, m);
+  m.customProgramCacheKey = () => `${key()}-${kind}`;
+  snowCache[kind].set(base, m);
   return m;
 }
 
@@ -1058,7 +1151,7 @@ export function applyFestive(model: AircraftModel, kind: string, skin: SkinDef, 
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || Array.isArray(mesh.material) || !isSkinMaterial(mesh.material)) return;
       mesh.userData.preSnow = mesh.material;
-      mesh.material = snowMaterial(mesh.material);
+      mesh.material = snowMaterial(mesh.material, d.snow!);
     });
   }
   return { group, fine: fineList, lamps };

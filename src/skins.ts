@@ -1,20 +1,24 @@
 // Yılbaşı görünümleri (erken erişim, 2026-12-10; kullanıcı isteği: ana menüde özelleştirme yeri, her uçağa yılbaşı görünümü,
-// 2–3 tür, nadirlik değeri, uçak başına en çok 2 görünüm, "bol bol oluştur"; ardından "sadece boya yapma": ışıklı ve ayrıntılı
-// 3B süsler). Üç tür, hepsi gerçek geometri taşır:
-//   - Karlı sabah (yaygın): üst yüzeylerde kar, kanat ve kuyruk firar kenarlarından buz sarkıtları.
+// nadirlik değeri, uçak başına en çok 2 görünüm, "bol bol oluştur"; ardından "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler).
+// Aynı gün yılbaşı ikmal sandığı geldi (ui/giftBox.ts): görünümler sandıktan çıkar, beş nadirlik basamağı ("2 olasılık olmasın"),
+// basit olan sık, ayrıntılı 3B olan seyrek:
+//   - Kırağı (yaygın): üst yüzeyler ve kenarlar ince buz kristalleriyle kaplı (yalnız kaplama, süs yok).
+//   - Hediye kurdelesi (sıradışı): gövdeye sarılmış saten kurdele, sırtta fiyonk, rüzgârda uçuşan iki uç.
+//   - Karlı sabah (sıradışı): üst yüzeylerde kar, kanat ve kuyruk firar kenarlarından buz sarkıtları.
 //   - Işık zinciri (nadir): kanatların, kuyruğun ve gövde sırtının boyunca yanıp sönen ampuller; gece uzaktan parlar.
-//   - Yılbaşı süsleri (efsanevi): gövdeye sarılmış sim, kanat altında toplar, dikey kuyrukta yıldız, burunda çelenk, hücum
-//     kenarında sıcak ışıklar.
-// Her uçağa kendine uyan iki görünüm (`skinsFor`): küçük avcıya ve jete kar ve ışık, büyük uçağa ışık ve süs, taarruz ve pike
-// uçağına kar ve süs; avcıların üçte birine ışık ve süs. Renkler uçağın kimliğinden. Seçilen görünüm cihazda saklanır
-// (`warsim.gorunum`); oyunda oyuncunun kendi uçaklarına uygulanır (render/festive.ts). Etkinlik hazırlığı: erken erişimde
-// bütün görünümler açık; nasıl kazanılacağı sonra.
+//   - Yılbaşı süsleri (destansı): gövdeye sarılmış sim, kanat altında toplar, kuyrukta yıldız, burunda çelenk, hücum kenarında ışık.
+//   - Yılbaşı gecesi (efsanevi): hepsi bir arada: kar ve buz sarkıtları, her kenarda renkli ışıklar, sim, toplar, çelenk, yıldız.
+// Her uçağa iki görünüm (`skinsFor`): biri alt basamaklardan (kırağı, kurdele ya da kar), biri üst basamaklardan (ışık, süs ya da
+// gece; jetlere yalnız ışık). Renkler uçağın kimliğinden. Seçilen görünüm cihazda saklanır (`warsim.gorunum`), sandıktan çıkanlar
+// (`warsim.gorunum.sahip`) ve sandık sayaçları (`warsim.kutu`) da; oyunda oyuncunun kendi uçaklarına uygulanır (render/festive.ts).
 
-import { SPEC_LIST, type AircraftSpec } from './sim/aircraft/specs';
+import { SPEC_LIST, SPECS, type AircraftSpec } from './sim/aircraft/specs';
+import { aircraftNode } from './sim/tech';
+import { nationOf, type NationId } from './sim/nations';
 import { L } from './i18n';
 
-export type SkinType = 'kar' | 'isik' | 'sus';
-export type Rarity = 'yaygin' | 'nadir' | 'efsanevi';
+export type SkinType = 'kiragi' | 'kurdele' | 'kar' | 'isik' | 'sus' | 'gece';
+export type Rarity = 'yaygin' | 'siradisi' | 'nadir' | 'destansi' | 'efsanevi';
 
 export interface SkinDef {
   id: string;
@@ -26,31 +30,59 @@ export interface SkinDef {
   desc: string;
   /** Ampul renkleri (sırayla dizilir). */
   bulbs: number[];
-  /** Süs topları ve sim (yalnız süslü türde). */
+  /** Süs topları ve sim (yalnız süslü türlerde). */
   balls: number[];
   tinsel: number;
+  /** Kurdele rengi ve kenar şeridi (yalnız kurdelede). */
+  ribbon?: [number, number];
 }
 
-export const RARITY: Record<Rarity, { name: string; rank: number }> = {
-  yaygin: { name: L('Yaygın', 'Common'), rank: 1 },
-  nadir: { name: L('Nadir', 'Rare'), rank: 2 },
-  efsanevi: { name: L('Efsanevi', 'Legendary'), rank: 3 },
+/** Basamaklar (sırayla); `odds` sandıkta o basamağın çıkma olasılığı, `color` sandığın işaret dumanı ve kartın rengi. */
+export const RARITY: Record<Rarity, { name: string; rank: number; odds: number; color: string }> = {
+  yaygin: { name: L('Yaygın', 'Common'), rank: 1, odds: 0.46, color: '#cfe0f2' },
+  siradisi: { name: L('Sıradışı', 'Uncommon'), rank: 2, odds: 0.28, color: '#63d68a' },
+  nadir: { name: L('Nadir', 'Rare'), rank: 3, odds: 0.16, color: '#4f8dff' },
+  destansi: { name: L('Destansı', 'Epic'), rank: 4, odds: 0.075, color: '#b46cff' },
+  efsanevi: { name: L('Efsanevi', 'Legendary'), rank: 5, odds: 0.025, color: '#ffc43d' },
 };
+export const RARITIES: readonly Rarity[] = ['yaygin', 'siradisi', 'nadir', 'destansi', 'efsanevi'];
 
 const MULTI = [0xff3b30, 0x2fd35c, 0x3d7bff, 0xffb020, 0xff4fc8];
 const WARM = [0xffd08a];
 const RED_GREEN = [0xff3326, 0x28d050];
 
+const KIRAGI_DESC = L('Ayazlı bir gecenin kırağısı: kanatların, gövdenin ve kuyruğun üstü ince buz kristalleriyle kaplı, ışıkta pırıl pırıl.',
+  'Hoarfrost after a bitter night: the tops of the wings, fuselage and tail are coated in fine ice crystals that sparkle in the light.');
+const KURDELE_DESC = L('Uçak hediye paketi gibi: gövdeye saten kurdele sarılmış, sırtında kocaman fiyonk, iki ucu rüzgârda uçuşuyor.',
+  'Wrapped like a present: a satin ribbon round the fuselage, a big bow on the spine and two loose ends fluttering in the wind.');
 const KAR_DESC = L('Gece kar yağmış: kanatların, gövdenin ve kuyruğun üstü bembeyaz, firar kenarlarından buz sarkıtları sarkıyor.',
   'It snowed overnight: the tops of the wings, fuselage and tail are white, and icicles hang from the trailing edges.');
 const ISIK_DESC = L('Kanatların ve kuyruğun hücum kenarı, dikey kuyruk ve gövde sırtı boyunca ampuller. Yanıp söner, gece uzaktan parlar.',
   'Bulbs along the leading edges of the wings and tail, up the fin and along the spine. They twinkle and glow from afar at night.');
 const SUS_DESC = L('Gövdeye sarılmış sim, kanat altında asılı toplar, dikey kuyrukta parlayan yıldız, burnun iki yanında çelenk ve hücum kenarında sıcak ışıklar.',
   'Tinsel wound round the fuselage, baubles hanging under the wings, a shining star on the fin, a wreath either side of the nose and warm lights along the leading edges.');
+const GECE_DESC = L('Hepsi bir arada: karla örtülü üst yüzeyler ve buz sarkıtları, her kenarda renkli ışık zinciri, sim, kanat altında toplar, burunda çelenk ve kuyrukta parlayan altın yıldız.',
+  'Everything at once: snow on every upper surface and icicles, coloured lights along every edge, tinsel, baubles under the wings, wreaths on the nose and a shining gold star on the fin.');
 
 export const SKINS: Record<string, SkinDef> = {
+  kiragi: {
+    id: 'kiragi', type: 'kiragi', rarity: 'yaygin', name: L('Kırağı', 'Hoarfrost'), variant: L('Buz kristalleri', 'Ice crystals'),
+    desc: KIRAGI_DESC, bulbs: [], balls: [], tinsel: 0,
+  },
+  'kurdele-kirmizi': {
+    id: 'kurdele-kirmizi', type: 'kurdele', rarity: 'siradisi', name: L('Hediye kurdelesi', 'Gift ribbon'), variant: L('Kırmızı', 'Red'),
+    desc: KURDELE_DESC, bulbs: [], balls: [], tinsel: 0, ribbon: [0xc8182a, 0xf2c94c],
+  },
+  'kurdele-altin': {
+    id: 'kurdele-altin', type: 'kurdele', rarity: 'siradisi', name: L('Hediye kurdelesi', 'Gift ribbon'), variant: L('Altın', 'Gold'),
+    desc: KURDELE_DESC, bulbs: [], balls: [], tinsel: 0, ribbon: [0xe0a82a, 0xfff1b8],
+  },
+  'kurdele-yesil': {
+    id: 'kurdele-yesil', type: 'kurdele', rarity: 'siradisi', name: L('Hediye kurdelesi', 'Gift ribbon'), variant: L('Yeşil ve kırmızı', 'Green and red'),
+    desc: KURDELE_DESC, bulbs: [], balls: [], tinsel: 0, ribbon: [0x1f7a3a, 0xd42a2a],
+  },
   kar: {
-    id: 'kar', type: 'kar', rarity: 'yaygin', name: L('Karlı sabah', 'Snowy morning'), variant: L('Kar ve buz', 'Snow and ice'),
+    id: 'kar', type: 'kar', rarity: 'siradisi', name: L('Karlı sabah', 'Snowy morning'), variant: L('Kar ve buz', 'Snow and ice'),
     desc: KAR_DESC, bulbs: [], balls: [], tinsel: 0,
   },
   'isik-renkli': {
@@ -66,12 +98,16 @@ export const SKINS: Record<string, SkinDef> = {
     desc: ISIK_DESC, bulbs: RED_GREEN, balls: [], tinsel: 0,
   },
   'sus-altin': {
-    id: 'sus-altin', type: 'sus', rarity: 'efsanevi', name: L('Yılbaşı süsleri', 'Christmas ornaments'), variant: L('Kırmızı ve altın', 'Red and gold'),
+    id: 'sus-altin', type: 'sus', rarity: 'destansi', name: L('Yılbaşı süsleri', 'Christmas ornaments'), variant: L('Kırmızı ve altın', 'Red and gold'),
     desc: SUS_DESC, bulbs: WARM, balls: [0xc8141e, 0xe0a82a, 0xc8141e, 0x1f7a3a], tinsel: 0xe2b23a,
   },
   'sus-gumus': {
-    id: 'sus-gumus', type: 'sus', rarity: 'efsanevi', name: L('Yılbaşı süsleri', 'Christmas ornaments'), variant: L('Gümüş ve mavi', 'Silver and blue'),
+    id: 'sus-gumus', type: 'sus', rarity: 'destansi', name: L('Yılbaşı süsleri', 'Christmas ornaments'), variant: L('Gümüş ve mavi', 'Silver and blue'),
     desc: SUS_DESC, bulbs: WARM, balls: [0x2a5bd7, 0xd6dbe4, 0x6a3fd0, 0xd6dbe4], tinsel: 0xd9dee6,
+  },
+  gece: {
+    id: 'gece', type: 'gece', rarity: 'efsanevi', name: L('Yılbaşı gecesi', 'New Year’s Eve'), variant: L('Yıldız tozu', 'Stardust'),
+    desc: GECE_DESC, bulbs: MULTI, balls: [0xc8141e, 0xe0a82a, 0x2a5bd7, 0xe0a82a, 0x1f7a3a], tinsel: 0xe2b23a,
   },
 };
 
@@ -85,19 +121,34 @@ function hash(s: string): number {
   return h;
 }
 
+const KURDELE = ['kurdele-kirmizi', 'kurdele-altin', 'kurdele-yesil'];
 const ISIK = ['isik-renkli', 'isik-sicak', 'isik-kirmizi'];
 const SUS = ['sus-altin', 'sus-gumus'];
 
-/** Uçağa uyan iki görünüm (yaygından efsaneviye). */
+/**
+ * Uçağa uyan iki görünüm (basitten ayrıntılıya): biri alt basamaklardan, biri üst basamaklardan. Jete yalnız ışık (süs topları ve
+ * yıldız ok kanatta ve ince kuyrukta yakışmıyor); büyük uçağa ve taarruz uçağına daha çok süs, avcıya daha çok ışık.
+ */
 export function skinsFor(spec: AircraftSpec): SkinDef[] {
   const h = hash(spec.id);
+  const low = [SKINS.kiragi, SKINS[KURDELE[(h >>> 6) % KURDELE.length]], SKINS.kar][(h >>> 2) % 3];
   const isik = SKINS[ISIK[h % ISIK.length]];
   const sus = SKINS[SUS[(h >>> 4) % SUS.length]];
-  const kar = SKINS.kar;
-  if (spec.engine.kind === 'jet') return [kar, isik];
-  if (spec.role === 'bomber' || spec.engine.count >= 2) return [isik, sus];
-  if (spec.role === 'attacker' || spec.role === 'diveBomber') return [kar, sus];
-  return (h >>> 8) % 3 === 0 ? [isik, sus] : [kar, isik];
+  const r = ((h >>> 10) % 100) / 100;
+  let high: SkinDef;
+  if (spec.engine.kind === 'jet') high = isik;
+  else if (spec.role === 'bomber' || spec.engine.count >= 2) high = r < 0.25 ? SKINS.gece : r < 0.75 ? sus : isik;
+  else if (spec.role === 'attacker' || spec.role === 'diveBomber') high = r < 0.22 ? SKINS.gece : r < 0.72 ? sus : isik;
+  else high = r < 0.2 ? SKINS.gece : r < 0.48 ? sus : isik;
+  return [low, high];
+}
+
+/** Araştırma ağacındaki uçurulabilen uçaklar (görünümlerin ve sandığın evreni). */
+export function skinPlanes(): AircraftSpec[] {
+  return SPEC_LIST.filter((s) => {
+    const node = aircraftNode(s.id);
+    return !!node && !node.future && s.playable;
+  });
 }
 
 /** Görünümün kaç uçakta bulunduğu (türüne göre; nadirlik değeri olarak kartta). */
@@ -105,36 +156,79 @@ export function skinCount(type: SkinType): number {
   return SPEC_LIST.filter((s) => s.playable && skinsFor(s).some((k) => k.type === type)).length;
 }
 
-const KEY = 'warsim.gorunum';
-let equipped: Record<string, string> = load();
-let version = 0;
+// ------------------------------------------------------------------ kayıt (cihazda)
 
-function load(): Record<string, string> {
+const KEY = 'warsim.gorunum';
+const OWN_KEY = 'warsim.gorunum.sahip';
+const BOX_KEY = 'warsim.kutu';
+
+function read<T>(key: string, fallback: T): T {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    const o = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-    return o && typeof o === 'object' ? o : {};
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    const o = raw ? (JSON.parse(raw) as T) : null;
+    return o && typeof o === 'object' ? o : fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-/** Uçağın seçili görünümü (yoksa ya da artık o uçağa ait değilse null). */
+function write(key: string, v: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* gizli sekme: oturum boyunca bellekte kalır */
+  }
+}
+
+let equipped: Record<string, string> = read(KEY, {});
+let owned = loadOwned();
+let version = 0;
+
+/**
+ * Sahip olunan görünümler ("uçak:görünüm"). Sandıktan önce erken erişimde bütün görünümler açıktı: ilk açılışta o sırada
+ * kuşanılmış olanlar sahiplenilir (oyuncunun seçtiği görünüm kaybolmasın).
+ */
+function loadOwned(): Set<string> {
+  const list = read<string[] | null>(OWN_KEY, null);
+  if (Array.isArray(list)) return new Set(list.filter((x) => typeof x === 'string'));
+  const s = new Set<string>();
+  for (const [spec, skin] of Object.entries(equipped)) {
+    const sp = SPECS[spec];
+    if (sp && skinsFor(sp).some((k) => k.id === skin)) s.add(`${spec}:${skin}`);
+  }
+  if (typeof localStorage !== 'undefined') write(OWN_KEY, [...s]);
+  return s;
+}
+
+function saveOwned(): void {
+  write(OWN_KEY, [...owned]);
+}
+
+export function ownsSkin(specId: string, skinId: string): boolean {
+  return owned.has(`${specId}:${skinId}`);
+}
+
+/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki). */
+export function collection(): { have: number; total: number } {
+  const planes = skinPlanes();
+  let have = 0;
+  for (const s of planes) for (const k of skinsFor(s)) if (owned.has(`${s.id}:${k.id}`)) have++;
+  return { have, total: planes.length * 2 };
+}
+
+/** Uçağın seçili görünümü (yoksa, artık o uçağa ait değilse ya da sahip olunmuyorsa null). */
 export function equippedSkin(spec: AircraftSpec): SkinDef | null {
   const id = equipped[spec.id];
-  if (!id) return null;
+  if (!id || !owned.has(`${spec.id}:${id}`)) return null;
   return skinsFor(spec).find((s) => s.id === id) ?? null;
 }
 
 export function equipSkin(specId: string, skinId: string | null): void {
+  if (skinId && !owned.has(`${specId}:${skinId}`)) return;
   if (skinId) equipped[specId] = skinId;
   else delete equipped[specId];
   version++;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(equipped));
-  } catch {
-    /* gizli sekme: oturum boyunca bellekte kalır */
-  }
+  write(KEY, equipped);
 }
 
 /** Seçimler her değiştiğinde artar (görünümler yeniden kurulur). */
@@ -142,13 +236,131 @@ export function skinVersion(): number {
   return version;
 }
 
-/** Görünümü seçili uçak sayısı. */
+/** Görünümü seçili uçak sayısı (sahip olunanlar). */
 export function equippedCount(): number {
-  return Object.keys(equipped).length;
+  return Object.entries(equipped).filter(([s, k]) => owned.has(`${s}:${k}`)).length;
 }
 
 /** Başka sekmede değişen seçimler (aynı tarayıcıda iki sekme). */
 export function reloadSkins(): void {
-  equipped = load();
+  equipped = read(KEY, {});
+  owned = loadOwned();
+  version++;
+}
+
+// ------------------------------------------------------------------ yılbaşı ikmal sandığı
+
+/**
+ * Sandık sayaçları: açılan sandık ve her güvencenin son karşılanışından beri açılan. Kurallar ("tamamen rastgele değil"):
+ *  - Basamak olasılıkla seçilir (`RARITY.odds`); ama `PITY` kadar sandıkta en az bir kez nadir, destansı ve efsanevi garanti.
+ *  - Sahip olunan görünüm bir daha çıkmaz; basamakta sahip olunmayan kalmadıysa önce bir alt, sonra bir üst basamak.
+ *  - Uçak seçiminde oyuncunun ülkesinin uçakları üç kat ağır (ana menüde seçili ülke).
+ * Sandık mağazadan alınır (`buyCrates`), açılınca biri harcanır. Erken erişim denemesinde ücretsiz ve cihazda tutulur; ödeme sistemine
+ * (Polar) bağlı değil (kullanıcı kararı 2026-12-10: fiyat herkese açılırken belirlenecek).
+ */
+export interface BoxState {
+  opened: number;
+  /** Basamağa göre son garantiden beri açılan sandık (nadir, destansı, efsanevi). */
+  since: { nadir: number; destansi: number; efsanevi: number };
+  /** Alınmış, henüz açılmamış sandık. */
+  stock: number;
+}
+
+/** Mağazadaki teklifler (adet). Fiyat yok: deneme süresince ücretsiz. */
+export const CRATE_OFFERS = [1, 5] as const;
+
+export const PITY = { nadir: 6, destansi: 15, efsanevi: 50 } as const;
+
+let box: BoxState = loadBox();
+
+function loadBox(): BoxState {
+  const b = read<Partial<BoxState>>(BOX_KEY, {});
+  const s = b.since ?? { nadir: 0, destansi: 0, efsanevi: 0 };
+  return {
+    opened: Number(b.opened) || 0,
+    since: { nadir: Number(s.nadir) || 0, destansi: Number(s.destansi) || 0, efsanevi: Number(s.efsanevi) || 0 },
+    stock: Math.max(0, Math.floor(Number(b.stock) || 0)),
+  };
+}
+
+/** Mağaza: sandık al (deneme: ücretsiz). */
+export function buyCrates(n: number): void {
+  box.stock += Math.max(0, Math.floor(n));
+  write(BOX_KEY, box);
+  version++;
+}
+
+export function boxState(): BoxState {
+  return box;
+}
+
+export interface BoxDrop {
+  spec: AircraftSpec;
+  skin: SkinDef;
+  /** Garanti mi yaptı (kartta "garanti" yazar). */
+  pity: boolean;
+}
+
+/** Bir sandık aç: bir sandık harcanır, sonuç sahiplenilir, sayaçlar ilerler. Sandık yoksa ya da her şey sendeyse null (hiçbiri değişmez). */
+export function openBox(nation?: NationId, rnd: () => number = Math.random): BoxDrop | null {
+  if (box.stock <= 0) return null;
+  const planes = skinPlanes();
+  const pool = new Map<Rarity, { spec: AircraftSpec; skin: SkinDef }[]>(RARITIES.map((r) => [r, []]));
+  for (const spec of planes) for (const skin of skinsFor(spec)) if (!owned.has(`${spec.id}:${skin.id}`)) pool.get(skin.rarity)!.push({ spec, skin });
+  if (![...pool.values()].some((l) => l.length)) return null;
+  // Basamak: garanti önce (en yükseği), yoksa olasılık
+  let tier: Rarity | null = null;
+  let pity = false;
+  for (const r of ['efsanevi', 'destansi', 'nadir'] as const) {
+    if (box.since[r] + 1 >= PITY[r]) {
+      // Garanti en az o basamak: o ve üstü arasında olasılıkla
+      const up = RARITIES.slice(RARITIES.indexOf(r));
+      const sum = up.reduce((a, x) => a + RARITY[x].odds, 0);
+      let k = rnd() * sum;
+      tier = up.find((x) => (k -= RARITY[x].odds) < 0) ?? r;
+      pity = true;
+      break;
+    }
+  }
+  if (!tier) {
+    let k = rnd();
+    tier = RARITIES.find((x) => (k -= RARITY[x].odds) < 0) ?? 'yaygin';
+  }
+  // Basamakta sahip olunmayan kalmadıysa en yakın basamak (önce aşağı)
+  const i0 = RARITIES.indexOf(tier);
+  const order = [i0, ...[1, 2, 3, 4].flatMap((d) => [i0 - d, i0 + d])].filter((i) => i >= 0 && i < RARITIES.length);
+  const at = order.map((i) => RARITIES[i]).find((r) => pool.get(r)!.length)!;
+  const list = pool.get(at)!;
+  const origin = nationOf(nation)?.origin;
+  const weight = (x: { spec: AircraftSpec }) => (origin && x.spec.origin === origin ? 3 : 1);
+  let k = rnd() * list.reduce((a, x) => a + weight(x), 0);
+  const pick = list.find((x) => (k -= weight(x)) < 0) ?? list[list.length - 1];
+  // Sayaçlar: çıkan basamak ve altındaki garantiler sıfırlanır
+  const rank = RARITY[at].rank;
+  box.opened++;
+  box.stock--;
+  for (const r of ['nadir', 'destansi', 'efsanevi'] as const) box.since[r] = rank >= RARITY[r].rank ? 0 : box.since[r] + 1;
+  write(BOX_KEY, box);
+  owned.add(`${pick.spec.id}:${pick.skin.id}`);
+  saveOwned();
+  version++;
+  return { spec: pick.spec, skin: pick.skin, pity };
+}
+
+/** Deneme (erken erişim): bütün görünümler, sayaçlar ve alınmış sandıklar sıfırlanır, kuşanılanlar çıkarılır. */
+export function resetBoxes(): void {
+  owned = new Set();
+  equipped = {};
+  box = { opened: 0, since: { nadir: 0, destansi: 0, efsanevi: 0 }, stock: 0 };
+  write(OWN_KEY, []);
+  write(KEY, equipped);
+  write(BOX_KEY, box);
+  version++;
+}
+
+/** Deneme (erken erişim): bütün görünümler sahiplenilir. */
+export function unlockAllSkins(): void {
+  for (const s of skinPlanes()) for (const k of skinsFor(s)) owned.add(`${s.id}:${k.id}`);
+  saveOwned();
   version++;
 }

@@ -5,11 +5,11 @@
 import type { World } from './world';
 import { Commander } from './commander';
 import { MAINT_CREW, START_MONEY, fmtMoney, oreRichness } from './economy';
-import { SPECS } from './aircraft/specs';
+import { SPECS, originName } from './aircraft/specs';
 import { STRUCTURE_DEFS, type StructureKind } from './structures/structure';
 import { MAP_ID, MAP_SIZE, TEAM_SITES, type SiteDef } from './mapData';
 import { newAirframe, type Airbase } from './structures/airbase';
-import { applyNation, nationOf, type NationId } from './nations';
+import { applyNation, botNations, nationOf, type NationId } from './nations';
 import { clamp } from '../core/math';
 import { L, count } from '../i18n';
 
@@ -122,6 +122,11 @@ export interface CampaignOptions {
   sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean };
   /** Oyuncunun ülkesi (erken erişim, nations.ts): başlangıç uçakları, araştırma panosu ve üretim listesi ona göre. */
   nation?: NationId;
+  /**
+   * Botların ülkeleri (sandbox; sırayla 1. bot, 2. bot…; boş olan rastgele). Oyuncu ülkeli başlarsa botlar da ülke alır
+   * (nations.ts `botNations`), ülkesiz oyuncuda (ana sürüm, ölçümler) botlar da ülkesiz.
+   */
+  bots?: (NationId | null)[];
 }
 
 /** Başlangıç madeni: aday yerler arasından ortalama verime en yakın olanı (her taraf eşit şansla başlasın). */
@@ -167,6 +172,7 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
   w.personnelEnabled = true;
   w.economyEnabled = true;
   w.roadRules = true;
+  const bots = nationOf(o.nation) ? botNations(o.nation, n, o.bots) : [];
   for (let i = 0; i <= n; i++) {
     const ts = TEAM_SITES[i];
     const site = o.sites?.[i] ?? ts.site;
@@ -182,8 +188,8 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
     startingMine(w, base);
     // 4 ev (16 kişi): 6 uçağın bakımcısı (6) ve uçuş mürettebatı (4 avcı + 2 iki kişilik pike: 8), 2 kişi boşta
     foundTown(w, i, base, 4);
-    // Ülke seçen oyuncu kendi ülkesinin avcısı ve saldırı uçağıyla başlar (İngiltere'de pike uçağı yok: Blenheim, 3 kişilik)
-    const nation = i === 0 ? nationOf(o.nation) : undefined;
+    // Ülke seçen oyuncu kendi ülkesinin avcısı ve saldırı uçağıyla başlar (İngiltere'de pike uçağı yok: Blenheim, 3 kişilik); botlar da
+    const nation = nationOf(i === 0 ? o.nation : bots[i - 1]);
     if (nation) {
       t.nation = nation.id;
       applyNation(t.research, nation);
@@ -198,7 +204,7 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
     }
   }
   if (o.demo) return;
-  const foes = w.teams.slice(1).map((t) => t.name).join(', ');
+  const foes = w.teams.slice(1).map((t) => (t.nation ? `${t.name} (${originName(nationOf(t.nation)!.origin)})` : t.name)).join(', ');
   w.log(L(`Harekât başladı: ${n} düşman ülke (${foes}) — herkes herkese karşı.`, `Campaign started: ${count(n, 'enemy nation')} (${foes}) — free for all.`), null, 'info');
   const me = nationOf(o.nation);
   const money = fmtMoney(w.teams[0].money);

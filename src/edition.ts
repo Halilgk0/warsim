@@ -41,6 +41,16 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası ve haritada üs yeri; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
     en: 'Basic sandbox mode: starting money and your base position in New campaign; in game, the Menu switches off build, research and production times.',
   },
+  {
+    id: 'bot-ulke',
+    tr: 'Botlar da ülke seçer: her bot başka bir ülkenin uçaklarıyla ve kendi araştırma yoluyla oynar. Basic sandbox modunda hangi botun hangi ülkeyle oynayacağını sen seçersin.',
+    en: 'Bots pick nations too: each bot flies another nation’s aircraft and follows its own research path. In Basic sandbox mode you choose which nation each bot plays.',
+  },
+  {
+    id: 'yilbasi-sandik',
+    tr: 'Yılbaşı ikmal sandığı: ana menüdeki mağazadan sandık al (deneme süresince ücretsiz); bombardıman uçağı sandığı paraşütle atar, içinden beş nadirlik basamağından bir görünüm çıkar. Garantiler var, aynı görünüm iki kez çıkmaz. Hangarda ve özelleştirmede uçak artık sürükleyerek çevrilir.',
+    en: 'New Year supply crate: get crates from the shop in the main menu (free during the test); a bomber drops each crate by parachute and it holds a look from one of five rarity tiers. Guarantees included, and no look comes twice. In the hangar and customisation you now turn the aircraft by dragging.',
+  },
 ];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */

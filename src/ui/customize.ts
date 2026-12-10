@@ -1,6 +1,7 @@
 // Özelleştirme (erken erişim, 2026-12-10): ana menüden açılan yılbaşı görünümleri penceresi. Hangara benzer ama aynısı değil:
 // gece mavisi sahne, kar yağar, uçak karlı zeminin üstünde süzülür; solda ülke sekmeleri ve uçaklar, sağda uçağın iki görünümü
-// ve standart boya (nadirlik, kaç uçakta bulunduğu). Karta dokunmak önizler, "Kuşan" seçer (skins.ts, cihazda saklanır).
+// ve standart boya (nadirlik, kaç uçakta bulunduğu). Karta dokunmak önizler, "Kuşan" seçer (skins.ts, cihazda saklanır). Görünümler
+// yılbaşı ikmal sandığından çıkar (ui/giftBox.ts): sahip olunmayan kilitli, önizlenir ama kuşanılmaz.
 // Önizlemede gece kipinde yapı ışıkları da yanar (archNight 1, yalnız bu pencerenin çiziminde). Sürükleyerek döner.
 
 import * as THREE from 'three';
@@ -11,7 +12,7 @@ import { buildAircraftModel, ensureSkin, requestSkin, type AircraftModel } from 
 import { applyFestive, festiveTick } from '../render/festive';
 import { archU } from '../render/arch';
 import { updateLamps } from '../render/lamps';
-import { RARITY, equipSkin, equippedCount, equippedSkin, skinCount, skinsFor, type SkinDef } from '../skins';
+import { RARITY, collection, equipSkin, equippedCount, equippedSkin, ownsSkin, skinCount, skinsFor, type SkinDef } from '../skins';
 import { saveSettings, settings } from './settings';
 import { esc } from './dom';
 import { L } from '../i18n';
@@ -22,7 +23,7 @@ const inTree = (s: AircraftSpec): boolean => {
 };
 
 /** Yumuşak beyaz nokta (kar tanesi). */
-function flakeTexture(): THREE.CanvasTexture {
+export function flakeTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 32;
   const x = c.getContext('2d')!;
@@ -38,7 +39,7 @@ function flakeTexture(): THREE.CanvasTexture {
 }
 
 /** Karlı zemin: ortası dolu, kenara doğru sönen, ince parıltılı. */
-function snowFloor(): THREE.CanvasTexture {
+export function snowFloor(): THREE.CanvasTexture {
   const S = 512;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -73,7 +74,7 @@ function snowFloor(): THREE.CanvasTexture {
 }
 
 /** Uçağın altında yumuşak gölge. */
-function blobTexture(): THREE.CanvasTexture {
+export function blobTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const x = c.getContext('2d')!;
@@ -85,15 +86,21 @@ function blobTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
+/** Hediye kutusu simgesi (ana menü ve sandık düğmeleri). */
+export const GIFT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="1"/><path d="M2.5 9h19V5.8h-19zM12 5.8v14.7"/><path d="M12 5.8C10.6 2.6 6.6 2.4 6.8 4.6 7 6.2 10 5.8 12 5.8c2-.1 5 .4 5.2-1.2.2-2.2-3.8-2-5.2 1.2"/></svg>';
+
 const FLAKES = 460;
 const TAU = Math.PI * 2;
 
-/** Görünüm kartı için kısa nadirlik simgesi (yaygın tek, nadir iki, efsanevi üç yıldız). */
-/** Nadirlik yıldızları: dolu ve sönük (☆ kimi yazı tiplerinde ★ gibi dolu çiziliyor). */
-const stars = (n: number) => '★'.repeat(n) + (n < 3 ? `<span class="cz-off">${'★'.repeat(3 - n)}</span>` : '');
+/** Nadirlik yıldızları (yaygın bir, efsanevi beş): dolu ve sönük (☆ kimi yazı tiplerinde ★ gibi dolu çiziliyor). */
+export const stars = (n: number) => '★'.repeat(n) + (n < 5 ? `<span class="cz-off">${'★'.repeat(5 - n)}</span>` : '');
 
 export class CustomizeBox {
   isOpen = false;
+  /** Yılbaşı ikmal sandığını açar (game.ts bağlar). */
+  onBox: (() => void) | null = null;
+  /** Ana menüde seçili ülke (sandık o ülkenin uçağıyla gelir). */
+  nation: NationId | undefined;
   private readonly el: HTMLElement;
   private renderer: THREE.WebGLRenderer | null = null;
   private readonly scene = new THREE.Scene();
@@ -118,7 +125,6 @@ export class CustomizeBox {
   private yaw = 0.6;
   private tilt = 0;
   private drag: { x: number; y: number; yaw: number; tilt: number } | null = null;
-  private idleAt = 0;
   private zoom = 1;
   private readonly list: AircraftSpec[];
   private readonly origins: string[];
@@ -168,11 +174,17 @@ export class CustomizeBox {
     }
   }
 
-  /** nation: ana menüde seçili ülke (pencere ilk açılışta o ülkenin sekmesiyle ve avcısıyla açılır). */
-  open(nation?: NationId): void {
+  /** nation: ana menüde seçili ülke (pencere ilk açılışta o ülkenin sekmesiyle ve avcısıyla açılır); focus: açılınca gösterilecek uçak. */
+  open(nation?: NationId, focus?: { spec: string; look: string }): void {
     this.isOpen = true;
     this.el.classList.remove('hidden');
-    const own = nationOf(nation);
+    if (nation) this.nation = nation;
+    const own = nationOf(nation ?? this.nation);
+    const fs = focus ? this.list.find((x) => x.id === focus.spec) : undefined;
+    if (fs) {
+      this.spec = fs;
+      this.origin = fs.origin;
+    }
     if (!this.origin) this.origin = own?.origin && this.origins.includes(own.origin) ? own.origin : this.origins[0];
     this.el.innerHTML = this.html();
     if (!this.renderer) {
@@ -186,6 +198,7 @@ export class CustomizeBox {
     this.resize();
     const first = this.spec && this.spec.origin === this.origin ? this.spec : (own ? SPEC_LIST.find((s) => s.id === own.fighter && s.origin === this.origin) : undefined) ?? this.list.find((s) => s.origin === this.origin)!;
     this.show(first);
+    if (fs && focus) this.setLook(focus.look);
     this.last = performance.now();
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.animate);
@@ -204,7 +217,7 @@ export class CustomizeBox {
     const tabs = this.origins.map((o) => `<button data-cz="nat" data-v="${esc(o)}"><b>${esc(originName(o))}</b></button>`).join('');
     return `<div class="cz-card" tabindex="-1">
       <div class="cz-head">
-        <div class="cz-title"><h2>${L('Özelleştirme', 'Customise')}</h2><p>${L('Yılbaşı görünümleri: her uçağa iki tane. Seçtiğin görünüm oyunda kendi uçaklarında görünür.', 'Holiday looks: two for every aircraft. The one you pick appears on your own aircraft in game.')}</p></div>
+        <div class="cz-title"><h2>${L('Özelleştirme', 'Customise')}</h2><p>${L('Yılbaşı görünümleri: her uçağa iki tane, yılbaşı ikmal sandığından çıkar. Kuşandığın görünüm oyunda kendi uçaklarında görünür.', 'Holiday looks: two for every aircraft, won from the New Year supply crate. The one you equip appears on your own aircraft in game.')}</p></div>
         <div class="cz-nats">${tabs}</div>
         <button class="close" data-cz="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>
       </div>
@@ -215,13 +228,14 @@ export class CustomizeBox {
           <div class="cz-tools">
             <button data-cz="night" title="${L('Gece ve gündüz', 'Night and day')}"></button>
           </div>
-          <span class="cz-hint">${L('Sürükleyerek döndür', 'Drag to rotate')}</span>
+          <span class="cz-hint">${L('↔ Sürükleyerek çevir', '↔ Drag to turn')}</span>
         </div>
         <div class="cz-side">
           <div class="cz-skins"></div>
           <div class="cz-foot">
             <label class="cz-show"><input type="checkbox" data-cz="show"${settings.graphics.festive ? ' checked' : ''}><span>${L('Oyunda göster', 'Show in game')}</span></label>
-            <p class="cz-note">${L('Etkinlik hazırlığı: erken erişimde bütün görünümler açık.', 'Event preview: in early access every look is unlocked.')} <span class="cz-count"></span></p>
+            <p class="cz-note"><span class="cz-coll"></span> <span class="cz-count"></span></p>
+            <button class="cz-boxbtn" data-cz="box">${GIFT_ICON}<span>${L('İkmal sandığı aç', 'Open a supply crate')}</span></button>
           </div>
         </div>
       </div>
@@ -257,10 +271,14 @@ export class CustomizeBox {
         this.setLook(b.dataset.v ?? '');
         return;
       case 'equip':
-        if (!this.spec) return;
+        if (!this.spec || (b.dataset.v && !ownsSkin(this.spec.id, b.dataset.v))) return;
         equipSkin(this.spec.id, b.dataset.v || null);
         this.setLook(b.dataset.v ?? '');
         this.renderList();
+        return;
+      case 'box':
+        this.close();
+        this.onBox?.();
         return;
       case 'night':
         this.night = !this.night;
@@ -311,15 +329,19 @@ export class CustomizeBox {
     const base = import.meta.env.BASE_URL;
     box.innerHTML = this.list.filter((s) => s.origin === this.origin).map((s) => {
       const eq = equippedSkin(s);
+      const have = skinsFor(s).filter((k) => ownsSkin(s.id, k.id)).length;
       return `<button class="cz-ac${s === this.spec ? ' active' : ''}" data-cz="ac" data-v="${s.id}">
         <img src="${base}uretim/kart-${s.id}.webp" alt="" decoding="async" loading="lazy" onerror="this.remove()">
-        <span><b>${esc(s.abbr)}</b><small>${esc(s.name)}</small></span>
+        <span><b>${esc(s.abbr)}</b><small>${esc(s.name)}</small></span>${have ? `<em class="cz-have">${have}/2</em>` : ''}
         ${eq ? `<i class="cz-dot r-${eq.rarity}" title="${esc(`${eq.name} · ${eq.variant}`)}"></i>` : ''}</button>`;
     }).join('');
     box.scrollTop = keep;
     const n = equippedCount();
     const c = this.el.querySelector('.cz-count');
     if (c) c.textContent = n ? L(`Kuşanılan: ${n} uçak.`, `Equipped: ${n} aircraft.`) : '';
+    const col = collection();
+    const cc = this.el.querySelector('.cz-coll');
+    if (cc) cc.textContent = L(`Koleksiyon: ${col.have} / ${col.total} görünüm.`, `Collection: ${col.have} / ${col.total} looks.`);
     if (this.spec) box.querySelector<HTMLElement>('.cz-ac.active')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -331,11 +353,12 @@ export class CustomizeBox {
     const card = (id: string, title: string, sub: string, desc: string, tag: string, cls: string) => {
       const on = this.look === id;
       const worn = eq === id;
-      return `<div class="cz-skin ${cls}${on ? ' active' : ''}" data-cz="look" data-v="${id}" role="button" tabindex="0">
+      const locked = !!id && !ownsSkin(spec.id, id);
+      return `<div class="cz-skin ${cls}${on ? ' active' : ''}${locked ? ' locked' : ''}" data-cz="look" data-v="${id}" role="button" tabindex="0">
         <div class="cz-sk-top">${tag}${on ? `<em class="cz-pv">${L('Önizleme', 'Preview')}</em>` : ''}</div>
         <b>${esc(title)}</b>${sub ? `<small class="cz-var">${esc(sub)}</small>` : ''}
         <p>${esc(desc)}</p>
-        ${worn ? `<span class="cz-worn">✓ ${L('Kuşanıldı', 'Equipped')}</span>` : `<button class="primary cz-equip" data-cz="equip" data-v="${id}">${L('Kuşan', 'Equip')}</button>`}
+        ${worn ? `<span class="cz-worn">✓ ${L('Kuşanıldı', 'Equipped')}</span>` : locked ? `<span class="cz-lock">🔒 ${L('İkmal sandığından çıkar', 'Comes from the supply crate')}</span>` : `<button class="primary cz-equip" data-cz="equip" data-v="${id}">${L('Kuşan', 'Equip')}</button>`}
       </div>`;
     };
     const tag = (s: SkinDef) => `<span class="cz-rar r-${s.rarity}"><i>${stars(RARITY[s.rarity].rank)}</i>${esc(RARITY[s.rarity].name)}</span>`
@@ -399,11 +422,9 @@ export class CustomizeBox {
       if (!this.drag) return;
       this.yaw = this.drag.yaw + (e.clientX - this.drag.x) * 0.011;
       this.tilt = Math.max(-0.35, Math.min(0.55, this.drag.tilt + (e.clientY - this.drag.y) * 0.006));
-      this.idleAt = performance.now();
     });
     const end = () => {
       this.drag = null;
-      this.idleAt = performance.now();
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
@@ -439,7 +460,6 @@ export class CustomizeBox {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     const t = (now - this.t0) / 1000;
-    if (!this.drag && now - this.idleAt > 2500) this.yaw += dt * 0.32;
     this.pivot.rotation.y = this.yaw;
     // Süzülme: hafif yatış ve iniş çıkış
     this.pivot.rotation.z = Math.sin(t * 0.55) * 0.07;

@@ -4,7 +4,7 @@
 //  - Ortak düğümler kimliğiyle kalır (kayıtlar, uçak önkoşulları, botlar). Ülke seçen oyuncuda o ülkenin gerçek geliştirmesinin
 //    adını ve açıklamasını taşır (tech.ts `setTechNation`), etkisi ülkenin ilgili motor ailesine ya da uçaklarına daralır: İngiliz
 //    "Merlin XX ve Griffon" yalnız Merlin ve Griffon'lu uçakları güçlendirir; Sabre'nin, Hercules'in kendi düğümü var.
-//  - Uçak başına toplam kazanç ortak sürüme yakın kalır (botlar ortak etkilerle uçar): sıra motor +%6 ve +600 m, yıldız motor
+//  - Uçak başına toplam kazanç ortak sürüme yakın kalır (ülkesiz botlar ortak etkilerle uçar): sıra motor +%6 ve +600 m, yıldız motor
 //    +%12, yakıtla alçakta +%14. Daralan yalnız hangi düğümün hangi uçağa yaradığı. Bir yıldız motor ailesini tek düğüm
 //    kapsıyorsa o düğüm +%12 verir (ortakta iki düğüm × %6). Gerçekte olmayan yerde kazanç yok: B4 yakıtlı Alman motorlarına C3
 //    yakıtı, Peregrine'e (üretimi durdu) güç düğümü.
@@ -16,7 +16,7 @@
 //  - Birkaç uçağın motor önkoşulu ülkede kendi motorunun düğümüne geçer (`NATION_REQ`: MiG-3 ve Pe-8 Mikulin'den açılır).
 //
 // Etkiler mods.ts alanlarıyla kurulur (yeni hasar ya da uçuş kuralı yok; yalnız `wepAdd`: acil gücü olmayan motora su-metanol).
-// Botlar ülkesiz kalır: ortak ağaç, ortak etkiler. Kaynaklar düğümlerin açıklamalarında anılan gerçek geliştirmeler.
+// Ülkeli bot (2026-12-10, nations.ts `botNations`) da kendi ülkesinin etkileriyle uçar; ülkesiz bot ortak ağaç ve etkilerle. Kaynaklar düğümlerin açıklamalarında anılan gerçek geliştirmeler.
 
 import type { AircraftSpec } from './aircraft/specs';
 import type { ModCategory, Era } from './tech';

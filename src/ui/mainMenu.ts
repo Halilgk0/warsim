@@ -20,6 +20,7 @@ import { autoSlotFor, isOldSlot } from '../saveSlots';
 import { NEWS, newsCard, syncNewsMarks } from './news';
 import { enterFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen';
 import { $, esc, focusField } from './dom';
+import { GIFT_ICON } from './customize';
 import { LANG, L, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
@@ -136,6 +137,8 @@ export class MainMenu {
   private sbOpen = false;
   /** Harekât başında anında bitecek işler (oyunda duraklatma menüsünden de değişir). */
   private sbFast: Sandbox = { build: false, research: false, produce: false };
+  /** Sandbox'ta botların ülkeleri (1. bot ilk; boş olan rastgele; campaign.ts `bots`). */
+  private sbBots: (NationId | null)[] = Array.from({ length: MAX_ENEMIES }, () => null);
   /**
    * Ülke seçimi (yalnız erken erişim, 2026-12-08 kullanıcı isteği): "Oyuna başla" önce ülke kartlarını açar; seçilen ülkenin
    * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
@@ -164,6 +167,12 @@ export class MainMenu {
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
+      if (t.name === 'sbbot') {
+        const i = Number(t.dataset.i);
+        if (i >= 0 && i < MAX_ENEMIES) this.sbBots[i] = nationOf(t.value)?.id ?? null;
+        this.render();
+        return;
+      }
       if (t.name === 'sbmoney') {
         const v = Math.round(Number(t.value));
         if (Number.isFinite(v)) this.sbMoney = Math.min(Math.max(v, 0), 100_000_000);
@@ -388,7 +397,7 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, EARLY ? this.nation : undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, EARLY ? this.nation : undefined, this.sandboxOn() ? this.sbBots.slice(0, this.enemies) : undefined);
     this.layout = null;
     started?.();
     return true;
@@ -455,8 +464,9 @@ export class MainMenu {
   private sandboxBtn(): string {
     const fast = SB_FAST.filter(([k]) => this.sbFast[k]).map(([, tr, en]) => lower(L(tr, en)));
     const state = this.sandbox
-      ? [L('Açık', 'On'), `${fmtKr(this.sbMoney)} kr`, this.sbAt ? L('üs yeri seçildi', 'base position set') : '', fast.length ? `${L('anında', 'instant')}: ${fast.join(', ')}` : ''].filter(Boolean).join(' · ')
-      : L('Kapalı · başlangıç parası, üs yeri, süreler', 'Off · starting money, base position, timers');
+      ? [L('Açık', 'On'), `${fmtKr(this.sbMoney)} kr`, this.sbAt ? L('üs yeri seçildi', 'base position set') : '', fast.length ? `${L('anında', 'instant')}: ${fast.join(', ')}` : '',
+        this.sbBots.slice(0, this.enemies).some(Boolean) ? L('bot ülkeleri seçildi', 'bot nations set') : ''].filter(Boolean).join(' · ')
+      : L('Kapalı · başlangıç parası, üs yeri, süreler, bot ülkeleri', 'Off · starting money, base position, timers, bot nations');
     return `<button class="mm-erken mm-sbbtn${this.sandbox ? ' on' : ''}" data-mm="sbopen"><span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${state}</small></span><i aria-hidden="true">⚙</i></button>`;
   }
 
@@ -471,8 +481,8 @@ export class MainMenu {
     if (!this.sandbox) {
       return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">${head}
         <p class="muted small">${L(
-          'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın; inşaat, araştırma ve üretim anında bitebilir. Yalnız seni etkiler, botlar normal oynar.',
-          'When on, you start the campaign with the money you choose at the place you pick on the map; build, research and production can finish instantly. It only affects you; bots play normally.',
+          'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın; inşaat, araştırma ve üretim anında bitebilir, hangi botun hangi ülkeyle oynayacağını da seçersin. Botlar normal oynar.',
+          'When on, you start the campaign with the money you choose at the place you pick on the map; build, research and production can finish instantly, and you choose which nation each bot plays. Bots play normally.',
         )}</p>${foot}</div></div>`;
     }
     const presets = SB_MONEY.map((v) => `<button class="${v === this.sbMoney ? 'active' : ''}" data-mm="sbmoney" data-v="${v}">${fmtKr(v)}</button>`).join('');
@@ -486,6 +496,8 @@ export class MainMenu {
           <div class="mm-label">${L('Süreler', 'Timers')}</div>
           <div class="pm-sb-row">${toggles}</div>
           <p class="muted small">${L('Oyunda Menü’den de değiştirirsin. Botlar normal oynar.', 'You can change these in game from the Menu too. Bots play normally.')}</p>
+          <div class="mm-label">${L('Botların ülkesi', 'Bot nations')}</div>
+          <div class="mm-sbbots">${this.botRows()}</div>
         </div>
         <div class="mm-sbright">
           <div class="mm-label">${L('Üs yeri', 'Base position')}</div>
@@ -494,6 +506,14 @@ export class MainMenu {
         </div>
       </div>${foot}
     </div></div>`;
+  }
+
+  /** Sandbox penceresinde bot başına ülke seçimi (renk, ad, seçim kutusu; "Rastgele" önce ve öteki botlardan farklı ülke alır). */
+  private botRows(): string {
+    const opts = (sel: NationId | null) => [`<option value=""${sel ? '' : ' selected'}>${L('Rastgele', 'Random')}</option>`,
+      ...NATIONS.map((n) => `<option value="${n.id}"${n.id === sel ? ' selected' : ''}>${esc(originName(n.origin))}</option>`)].join('');
+    return TEAM_SITES.slice(1, this.enemies + 1).map((t, i) => `<label class="mm-sbbot"><i style="background:${t.color}"></i><span>${esc(t.name)}</span>
+      <select name="sbbot" data-i="${i}" aria-label="${esc(L(`${t.name} botunun ülkesi`, `${t.name} bot's nation`))}">${opts(this.sbBots[i])}</select></label>`).join('');
   }
 
   /** "En yakın düşman üssü" satırı ve "Yeni yerler" düğmesi. */
@@ -683,6 +703,12 @@ export class MainMenu {
       case 'news':
         this.game.news.open();
         return;
+      case 'giftbox':
+        if (EARLY && !this.gated()) {
+          this.game.customize.nation = this.nation;
+          this.game.giftBox.open(this.nation);
+        }
+        return;
       case 'customize':
         if (EARLY && !this.gated()) this.game.customize.open(this.nation);
         return;
@@ -733,7 +759,8 @@ export class MainMenu {
     const back = EARLY ? `<button class="mm-login" data-mm="main">${L('Ana oyun', 'Main game')}</button>` : '';
     // Özelleştirme (erken erişim): geniş ekranda haber kutusunun altında kart, dar ekranda üst çubukta simge
     const custom = EARLY && !this.gated();
-    const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>` : '';
+    const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>`
+      + `<button class="mm-login tut-btn mm-cz-btn mm-gb-btn" data-mm="giftbox" title="${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}" aria-label="${L('İkmal sandığı', 'Supply crate')}">${GIFT_ICON}<span>${L('Sandık', 'Crate')}</span></button>` : '';
     const newsBtn = `${lang}${back}${sup}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
@@ -824,7 +851,8 @@ export class MainMenu {
       <div class="mm-news">
         <div class="mm-label">${L('Haberler', 'News')}</div>
         ${newsCard(NEWS[0], `data-mm="news" title="${L('Bütün haberler', 'All news')}"`, true)}
-        ${custom ? `<button class="mm-cz" data-mm="customize"><i class="mm-cz-lights" aria-hidden="true"></i><span>${CZ_ICON}<b>${L('Özelleştirme', 'Customise')}</b></span><small>${L('Yılbaşı görünümleri: ışıklar, süsler, kar', 'Holiday looks: lights, ornaments, snow')}</small></button>` : ''}
+        ${custom ? `<button class="mm-cz" data-mm="customize"><i class="mm-cz-lights" aria-hidden="true"></i><span>${CZ_ICON}<b>${L('Özelleştirme', 'Customise')}</b></span><small>${L('Yılbaşı görünümleri: ışıklar, süsler, kar', 'Holiday looks: lights, ornaments, snow')}</small></button>
+          <button class="mm-cz mm-gb" data-mm="giftbox"><i class="mm-gb-ribbon" aria-hidden="true"></i><span>${GIFT_ICON}<b>${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}</b><em>${L('Ücretsiz', 'Free')}</em></span><small>${L('Mağaza: sandık al ve aç, içinden bir yılbaşı görünümü çıksın', 'Shop: get a crate and open it for a holiday look')}</small></button>` : ''}
       </div>
       <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>
       <div class="mm-card">

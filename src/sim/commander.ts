@@ -7,7 +7,9 @@ import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs
 import { defaultPlan, type MissionPlan } from './ai/missions';
 import type { LaunchGroup } from './world';
 import { flakTarget } from './ai/strike';
-import { TECH_BY_ID, type Research } from './tech';
+import { TECH, TECH_BY_ID, requiresOf, techVisible, type Research, type TechNode } from './tech';
+import { NATION_NODES } from './nationTech';
+import { inNation, nationOf, type NationId } from './nations';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponId } from './structures/airDefense';
 import { defaultRadarSet } from './structures/radar';
 import { RADAR_SETS } from './structures/radarSets';
@@ -84,6 +86,81 @@ const VEHICLE_PRIORITY = [
   'ac_me262', 'ac_meteor3', 'ac_he162', 'ac_ar234', 'ac_f8f', 'ac_f4u4', 'ac_seafury', 'ac_ad4', 'ac_a26b', 'ac_b29', 'ac_vampire',
   'ac_f80c', 'ac_mig15', 'ac_f86f', 'ac_f84g', 'ac_il28', 'ac_canberra',
 ];
+
+/**
+ * Ülkeli bot (2026-12-10). Uçak araştırması sabit sırayla değil: üç sınıfın (avcı, saldırı ve pike, bombardıman) en iyi uçağının yılı
+ * karşılaştırılır (saldırıya +0,5, bombardımana +1 yıl pay), en geride kalan sınıf için ülke ağacında bedel başına en çok kazandıran
+ * yükseltme seçilir (avcıda azami hız, ötekilerde yıl; bedel kendisi ve araştırılmamış bütün önkoşulları, ülke yolu ve motor düğümleri
+ * dahil). Yalnız yıl ölçülünce İngiliz botu Spitfire yerine Sea Hurricane'a gidip orada kaldı. Ortak sıranın ülkeye süzülmüşü denendi:
+ * ABD botu ilk iş pahalı B-25J'ye gidip 240 dakika P-40E ile, Sovyet botu Pe-2'yi bekleyip I-16 ile kaldı (tools/sim/bot_ulke).
+ * Yakın ufuk: zinciri NATION_REACH'ten (12.000 kr) ucuz yükseltme varsa yalnız onlar arasından seçilir, yoksa en ucuzu. Ufuksuz
+ * kuralda Alman botu Bf 109 F'ten sonra 19 bin kr'lik Me 262 ve 21 bin kr'lik Ar 234 zincirine gidip harekâtın sonuna dek Bf 109 F ve
+ * Ju 87 D ile kaldı (10 koşunun 5'inde elendi).
+ * Sınıfında hiç uçağı olmayan ülke (İngiltere'de pike ya da taarruz yok) o sınıfı başlangıç avcısının yılından sayar. Mühendislikte
+ * ortak sıra, ardından ülkenin kendi düğümleri (gizli ortak düğümler zaten açılamaz). Ülkesiz bot eskisi gibi.
+ */
+const NATION_REACH = 12000;
+const NATION_TREE = new Map<NationId, { planes: TechNode[]; tech: string[] }>();
+function nationTree(nation: NationId): { planes: TechNode[]; tech: string[] } {
+  let o = NATION_TREE.get(nation);
+  if (!o) {
+    const planes = TECH.filter((t) => t.kind === 'aircraft' && t.id !== 'ac_me262u4' && !t.future && !!t.specId && SPECS[t.specId]?.playable
+      && inNation(nation, t.specId) && techVisible(t, nation));
+    const own = NATION_NODES.filter((x) => x.nation === nation).sort((a, b) => a.era - b.era).map((x) => x.id);
+    o = { planes, tech: [...TECH_PRIORITY, ...own] };
+    NATION_TREE.set(nation, o);
+  }
+  return o;
+}
+
+/** Düğümün ve araştırılmamış bütün önkoşullarının bedeli. */
+function chainCost(id: string, r: Research, nation: NationId, seen: Set<string>): number {
+  if (r.done.has(id) || seen.has(id)) return 0;
+  seen.add(id);
+  const t = TECH_BY_ID[id];
+  if (!t) return 0;
+  return researchCost(t) + requiresOf(t, nation).reduce((n, q) => n + chainCost(q, r, nation, seen), 0);
+}
+
+function nextNationVehicle(r: Research, nation: NationId): string | undefined {
+  const cls = (sp: AircraftSpec) => (sp.role === 'fighter' ? 0 : sp.role === 'bomber' ? 2 : 1);
+  // Avcıda ölçüt azami hız (yıl yanıltıyor: 1942'nin Sea Hurricane'ı Spitfire I'den yavaş), ötekilerde yıl
+  const metric = (sp: AircraftSpec, c: number) => (c === 0 ? sp.vMax : sp.year);
+  const start = SPECS[nationOf(nation)!.fighter].year;
+  const best: (AircraftSpec | null)[] = [null, null, null];
+  const open: TechNode[] = [];
+  for (const t of nationTree(nation).planes) {
+    const sp = SPECS[t.specId!];
+    const c = cls(sp);
+    if (r.done.has(t.id)) {
+      if (!best[c] || metric(sp, c) > metric(best[c]!, c)) best[c] = sp;
+    } else open.push(t);
+  }
+  if (!open.length) return undefined;
+  const PAD = [0, 0.5, 1];
+  const age = (c: number) => (best[c]?.year ?? start) + PAD[c];
+  for (const c of [0, 1, 2].sort((x, y) => age(x) - age(y))) {
+    const from = best[c] ? metric(best[c]!, c) : c === 0 ? 0 : start - 1;
+    const need = c === 0 ? from * 1.02 : from;
+    const cand = open.filter((t) => cls(SPECS[t.specId!]) === c && metric(SPECS[t.specId!], c) > need)
+      .map((t) => ({ t, cost: Math.max(1, chainCost(t.id, r, nation, new Set())) }));
+    if (!cand.length) continue;
+    const near = cand.filter((x) => x.cost <= NATION_REACH);
+    if (!near.length) return cand.sort((a, b) => a.cost - b.cost)[0].t.id;
+    // Bedel başına kazanç: ufuktaki iyi uçak, yolundaki ara uçaklarla birlikte seçilebilir
+    let pick = near[0];
+    let score = 0;
+    for (const x of near) {
+      const k = (metric(SPECS[x.t.specId!], c) - from) / x.cost;
+      if (k > score) {
+        score = k;
+        pick = x;
+      }
+    }
+    return pick.t.id;
+  }
+  return open.sort((x, y) => SPECS[x.specId!].year - SPECS[y.specId!].year)[0].id;
+}
 
 export interface CommanderState {
   /** Eski kayıtlarda yok. */
@@ -182,10 +259,14 @@ export interface CommanderOptions {
   firstRaid: number;
 }
 
-/** Açılmış uçaklar arasından role göre en yenileri (yıl, sonra hız). */
+/**
+ * Açılmış uçaklar arasından role göre en yenileri (yıl, sonra hız). Ülkeli botta avcılar hıza göre: ülke ağacında yeni ama yavaş yan
+ * dal uçakları var (İngiliz botu Spitfire varken 1942'nin Sea Hurricane'ını üretiyordu).
+ */
 export function bestUnlocked(research: Research, role: Role, n = 2): AircraftSpec[] {
+  const bySpeed = !!research.nation && role === 'fighter';
   return SPEC_LIST.filter((s) => s.role === role && s.playable && research.hasAircraft(s.id))
-    .sort((a, b) => b.year - a.year || b.vMax - a.vMax)
+    .sort((a, b) => (bySpeed ? b.vMax - a.vMax || b.year - a.year : b.year - a.year || b.vMax - a.vMax))
     .slice(0, n);
 }
 
@@ -294,7 +375,7 @@ export class Commander {
       // Uçak hattı para beklerken mühendislik hattına yeni iş verilmez: ucuz araştırmalar parayı hep önce kapıyor,
       // 6.200 kr'lik Spitfire'a hiç para birikmiyordu (90 dakikada hiçbir bot yeni uçağa geçemedi)
       if (!r.slots.tech.current && r.slots.tech.queue.length === 0 && !r.waiting.vehicle) {
-        const next = TECH_PRIORITY.find((id) => TECH_BY_ID[id] && r.slotOf(TECH_BY_ID[id]) === 'tech' && r.available(TECH_BY_ID[id]));
+        const next = (r.nation ? nationTree(r.nation).tech : TECH_PRIORITY).find((id) => TECH_BY_ID[id] && r.slotOf(TECH_BY_ID[id]) === 'tech' && r.available(TECH_BY_ID[id]));
         if (next) r.enqueue(next);
       }
       if (!r.slots.defense.current) {
@@ -316,7 +397,7 @@ export class Commander {
       if (!r.slots.vehicle.current && r.slots.vehicle.queue.length === 0) {
         // Hedefe yönelik: sıradaki uçak önkoşullarıyla birlikte sıraya girer (mühendislik hattı önce onları araştırır).
         // Yalnız açık olanlar seçilince uçak hattı çoğu zaman boş kalıyordu
-        const next = VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
+        const next = r.nation ? nextNationVehicle(r, r.nation) : VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
         if (next) r.enqueue(next);
       }
     }

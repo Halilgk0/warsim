@@ -15,6 +15,7 @@ import { Planner } from './ui/planner';
 import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { CustomizeBox } from './ui/customize';
+import { GiftBox } from './ui/giftBox';
 import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
 import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
@@ -143,6 +144,8 @@ export class Game {
   readonly news = new NewsView();
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
   readonly customize = new CustomizeBox();
+  /** Yılbaşı ikmal sandığı (erken erişim, ana menüden ve özelleştirmeden; ui/giftBox.ts). */
+  readonly giftBox = new GiftBox();
   readonly feedback = new FeedbackBox({
     login: () => this.login.open((a, created) => {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
@@ -212,6 +215,8 @@ export class Game {
   private errorShown = false;
 
   constructor() {
+    this.customize.onBox = () => this.giftBox.open(this.customize.nation);
+    this.giftBox.onCollection = (spec, look) => this.customize.open(this.customize.nation, { spec, look });
     this.renderer = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
     try {
       this.gpuWarnDue = this.renderer.gpu.software && !localStorage.getItem('warsim.gpuWarn');
@@ -391,11 +396,11 @@ export class Game {
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }, nation?: NationId): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }, nation?: NationId, bots?: (NationId | null)[]): void {
     this.withMap(mapId, size, () => {
       const w = new World();
       const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
-      setupCampaign(w, { enemies, playerName, sites, sandbox, nation });
+      setupCampaign(w, { enemies, playerName, sites, sandbox, nation, bots });
       w.campaignId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       this.enterPlay(w, 'kampanya');
       this.lastSave = null;
@@ -1377,6 +1382,10 @@ export class Game {
         if (e.code === 'Escape') this.profile.close();
         return;
       }
+      if (this.giftBox.isOpen) {
+        if (e.code === 'Escape') this.giftBox.close();
+        return;
+      }
       if (this.customize.isOpen) {
         if (e.code === 'Escape') this.customize.close();
         return;
@@ -1539,6 +1548,7 @@ export class Game {
     else if (this.login.isOpen) this.login.close();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
+    else if (this.giftBox.isOpen) this.giftBox.close();
     else if (this.customize.isOpen) this.customize.close();
     else if (this.mode === 'menu') {
       if (this.modals.isOpen) this.modals.close();
@@ -1681,7 +1691,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen;
   }
 
   private tick(now: number): void {

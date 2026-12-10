@@ -102,6 +102,8 @@ export class Hangar {
   private preview!: HTMLElement;
   private details!: HTMLElement;
   private last = 0;
+  /** Vitrin sürüklenerek döner (2026-12-10 kullanıcı isteği: kendiliğinden dönmesin, oyuncu sağa sola çevirsin). */
+  private drag: { x: number; yaw: number } | null = null;
   /** Araştırma durumu için (oyun bağlanınca). */
   hasAircraft: (id: string) => boolean = () => true;
   /** Oyuncunun araştırması (geliştirmelerin listesi için). */
@@ -155,7 +157,7 @@ export class Hangar {
           ${origins.map((o) => `<div class="gen-planes nat-planes" data-nat="${esc(o)}">${natPlanes(o)}</div>`).join('')}
         </div>
         <div class="hangar-body">
-          <div class="preview"><span class="aa-state hidden"></span></div>
+          <div class="preview"><span class="aa-state hidden"></span><span class="pv-hint">${L('↔ Sürükleyerek çevir', '↔ Drag to turn')}</span></div>
           <div class="details"></div>
         </div>
       </div>`;
@@ -238,6 +240,7 @@ export class Hangar {
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.preview.appendChild(this.renderer.domElement);
+      this.bindDrag(this.renderer.domElement);
     }
     this.resize();
     let s = specId ? SPEC_LIST.find((x) => x.id === specId) : undefined;
@@ -458,11 +461,30 @@ export class Hangar {
       <div class="chips">${chips}</div>`;
   }
 
+  /** Yatay sürükleme vitrini çevirir; dikey kaydırma sayfaya kalır (telefonda bilgiler kaydırılır). */
+  private bindDrag(cv: HTMLCanvasElement): void {
+    cv.style.touchAction = 'pan-y';
+    cv.style.cursor = 'grab';
+    cv.addEventListener('pointerdown', (e) => {
+      this.drag = { x: e.clientX, yaw: this.pivot.rotation.y };
+      cv.setPointerCapture(e.pointerId);
+      cv.style.cursor = 'grabbing';
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (this.drag) this.pivot.rotation.y = this.drag.yaw + (e.clientX - this.drag.x) * 0.011;
+    });
+    const end = () => {
+      this.drag = null;
+      cv.style.cursor = 'grab';
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+  }
+
   private animate = (now: number): void => {
     if (!this.isOpen || !this.renderer) return;
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
-    this.pivot.rotation.y += dt * (this.mode === 'aa' ? 0.3 : 0.45);
     if (this.mode === 'aa') this.animateGun(now, dt);
     else this.pivot.rotation.z = Math.sin(now / 1800) * 0.12;
     const props = (this.pivot.userData.props ?? []) as THREE.Object3D[];

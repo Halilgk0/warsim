@@ -10,6 +10,8 @@ import { archU } from './arch';
 export const lampU = {
   lampPx: { value: 0.002 },
   lampTime: { value: 0 },
+  /** 1: lamba boyu ve kameraya çekilme payı modelin ölçeğiyle küçülür (yılbaşı sandığının küçültülmüş maketi; oyunda 0, eskisi gibi). */
+  lampScaled: { value: 0 },
 };
 
 /** Kameradan ve ekran yüksekliğinden (CSS piksel) piksel ölçeği; dünya zamanı. */
@@ -48,7 +50,7 @@ const FOG_FADE = /* glsl */ `
 function lampShader(shader: Shader): void {
   Object.assign(shader.uniforms, lampU, archU);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec4 lampP;\nuniform float lampPx;\nuniform float lampTime;\nuniform float archNight;\nvarying vec3 vLamp;')
+    .replace('#include <common>', '#include <common>\nattribute vec4 lampP;\nuniform float lampPx;\nuniform float lampTime;\nuniform float lampScaled;\nuniform float archNight;\nvarying vec3 vLamp;')
     .replace(
       '#include <project_vertex>',
       /* glsl */ `
@@ -57,12 +59,13 @@ function lampShader(shader: Shader): void {
       vec4 hv = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
       float depth = max( - hv.z, 1.0 );
       float px = lampPx * depth;
-      float r = max( lampP.x, px * lampP.y );
+      float ms = mix( 1.0, length( modelViewMatrix[ 0 ].xyz ), lampScaled );
+      float r = max( lampP.x * ms, px * lampP.y );
       // Uzakta piksel sınırına dayanan lamba biraz söner (bir sürü lamba ekranı kaplamasın)
       // Dörtgen ±0,1: çekirdeğin 5 katına (r birimiyle ±5) büyür
-      vLamp = vec3( position.xy * 50.0, on * clamp( lampP.x / max( r, 1e-4 ) * 3.0 + 0.45, 0.45, 1.0 ) );
+      vLamp = vec3( position.xy * 50.0, on * clamp( lampP.x * ms / max( r, 1e-4 ) * 3.0 + 0.45, 0.45, 1.0 ) );
       // Yere yakın lamba yüzeyin içinde kalmasın: kameraya doğru az çekilir
-      hv.xyz *= max( depth - 1.5, 0.5 ) / depth;
+      hv.xyz *= max( depth - 1.5 * ms, 0.5 * ms ) / depth;
       vec4 mvPosition = vec4( hv.xyz + vec3( position.xy * r * 50.0, 0.0 ) * on, 1.0 );
       gl_Position = projectionMatrix * mvPosition;`,
     );

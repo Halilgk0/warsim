@@ -936,7 +936,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `warsim.ulke`, öğreticinin konu listesinden başlayan harekât onu alır). Oyuncu ülkesinin 4 avcısı + 2 saldırı uçağıyla başlar
     (`NATIONS`: İngiltere'de pike uçağı yok, Blenheim), `applyNation` başka ülkelerin başlangıç uçaklarını kapatır. Araştırma panosu
     (`research.ts` `shown`, boş şerit çizilmez, eksen ülkenin ilk yılından) ve fabrikanın üretim listesi (`production.ts`, yıl sırası)
-    yalnız o ülkenin uçakları; mühendislik ülkeye özel (aşağıda), hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: botlar (karışık ağaç), pazar,
+    yalnız o ülkenin uçakları; mühendislik ülkeye özel (aşağıda), hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: pazar,
     ana menü arka planı, senaryolar ve eski kayıtlar. Hangarda (2026-12-09, kullanıcı isteği; `hangar.ts`) bütün ülkelerin uçaklarına bakılır:
     ülke sekmeleri (`NATIONS` sırasıyla, uçak sayısıyla), ülkenin uçakları nesil satırlarında (şerit, sonra yıl sırası; telefonda tek akış,
     nesil kısaltması ayraç); hangar oyuncunun ülkesiyle açılır, başka ülkenin uçağında araştırma satırı "başka ülkenin ağacında".
@@ -947,6 +947,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     zincir uzadıkça yılının sağına kayar. Erken erişimin yeni uçakları (`EARLY` bloğu, `fresh()`) panoda kartın sağ üst köşesinde sarı kuşakla görünür
     (`TechNode.fresh`, `style.css` `.cp.fresh`). Deneme scratchpad `ulke/dene.cjs` (kartlar, harekât, pano, üretim),
     `ulke/ulke_kayit.ts` (kurulum ve kayıt), `ulke/ulke_agac.ts` (ülke ağaçlarını yazdırır).
+  - **Botların ülkesi** (2026-12-10, kullanıcı isteği: "botlar ülke seçsin; sandbox modunda hangi botun hangi ülkeyi seçeceğini
+    ayarlayabilelim"): oyuncu ülke seçince her bot da bir ülke alır (`nations.ts` `botNations`: oyuncudan ve birbirinden farklı,
+    beş ülke bitince yeniden). Basic sandbox penceresinde "Botların ülkesi" satırları (bot başına Rastgele ya da ülke; `mainMenu.ts`
+    `sbBots`, `CampaignOptions.bots`; seçilen ülke oyuncununkiyle aynı olabilir). Başlangıç günlüğü botun ülkesini yazar. Ülkeli botun
+    araştırması (`commander.ts` `nextNationVehicle`): üç sınıfın (avcı; saldırı ve pike; bombardıman) en iyi uçağının yılı karşılaştırılır,
+    en gerideki sınıfta ülke ağacından bedel başına en çok kazandıran yükseltme (avcıda azami hız, ötekilerde yıl; bedel önkoşul zinciriyle)
+    seçilir, zinciri 12.000 kr'den (`NATION_REACH`) ucuz olan varsa yalnız onlar arasından; mühendislik ortak sıra + ülkenin kendi düğümleri.
+    Üretimde ülkeli bot avcıyı hıza göre seçer (`bestUnlocked`; yıl Sea Hurricane'ı Spitfire'ın önüne koyuyordu). Ölçüm `tools/sim/bot_ulke`
+    (240 dk × 5 tohum, 4 bot, ülkeler döner): ülkesiz botlarda 25 takımın 11'i elendi; ülkelilerde 5'i, kazanç ~271 bin → ~308 bin kr.
+    Alman botu en zayıfı (5 koşunun 3'ünde elendi, kazanç ~186 bin): Bf 109 F / Ju 87 D'de kalıyor, pahalı uçakları yüzünden filosu
+    küçük (en çok 11–14; ötekiler 15–27). Hep aynı yerde kalan ülke yok: ABD F6F-5, Sovyet MiG-3/Yak-3, İngiliz Spitfire V/IX, Japon Ki-44.
   - **Ülkeye özel mühendislik** (2026-12-10, kullanıcı isteği: "gelişmiş motor geliştirmesi her uçağı güçlendirmesin, daha spesifik
     olsun; aşırı fazla olmasın"; `sim/nationTech.ts`): ortak mühendislik düğümleri kimliğiyle kalır (kayıt, uçak önkoşulu, botlar); ülke
     seçen oyuncuda o ülkenin gerçek geliştirmesinin adını, açıklamasını ve daralmış etkisini taşır (`VARIANTS`; metin `tech.ts`
@@ -958,16 +969,29 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Uçak başına toplam kazanç ortağa yakın (sıra motor +%6 ve +600 m, yıldız motor +%12, yakıtla alçakta +%14; yıldız motor ailesini
     tek düğüm kapsıyorsa o düğüm +%12). Gerçekte olmayan kazanç yok: Alman B4 motorlarına C3, Peregrine'e güç, Sovyet ve Japon
     pervanelilerine jiroskoplu nişangâh (yalnız jetler), Alman ve Sovyet pilotlarına G elbisesi, İngiliz jetlerine radar telemetresi.
-    Japon su-metanolü acil gücü olmayan Homare ve Kasei 23'e `ModEffects.wepAdd` ile (+%10; `aero.ts` `wepFactor`). Botlar ülkesiz:
-    ortak ağaç, ortak etkiler. Hangarın geliştirme listesi oyuncunun ülkesinin uçaklarında ülke sürümünü gösterir. Deneme: scratchpad
+    Japon su-metanolü acil gücü olmayan Homare ve Kasei 23'e `ModEffects.wepAdd` ile (+%10; `aero.ts` `wepFactor`). Ülkeli bot kendi
+    ülkesinin düğümleri ve etkileriyle; ülkesiz bot (ana menü arka planı, senaryolar, ülke seçilmeyen eski kayıt) ortak ağaç ve etkilerle. Hangarın geliştirme listesi oyuncunun ülkesinin uçaklarında ülke sürümünü gösterir. Deneme: scratchpad
     `muh/test.ts` (görünürlük, önkoşullar, sıra, uçak başına etki dökümü, eski kayıt, bot).
   - **Özelleştirme ve yılbaşı görünümleri** (2026-12-10, kullanıcı isteği: ana menüde hangara benzemeyen özelleştirme yeri, her uçağa
     yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
-    (`EARLY`). Görünümler `skins.ts`: Karlı sabah (yaygın: kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak
-    beyaz, kırmızı-yeşil), Yılbaşı süsleri (efsanevi; sim, toplar, yıldız, çelenk, sıcak ışıklar); `skinsFor` uçağın türüne göre iki
-    tanesini verir. Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); etkinlik hazırlığı olduğu için hepsi açık. Pencere
-    `ui/customize.ts` (ana menüde haberlerin altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz,
-    sürükle-döndür). Süsler `render/festive.ts`: yerleşim modelin kendi geometrisinden plan görünüşü ızgarasıyla ölçülür (`survey`;
+    (`EARLY`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,
+    üç renk), Karlı sabah (sıradışı; kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak beyaz, kırmızı), Yılbaşı süsleri
+    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir. Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); görünüm yalnız sahip olunduysa kuşanılır
+    (`warsim.gorunum.sahip`; sandıktan çıkar, kilitli kartta "İkmal sandığından çıkar"). Pencere `ui/customize.ts` (ana menüde haberlerin
+    altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Uçak kendiliğinden dönmez, sürükleyerek sağa sola
+    çevrilir (2026-12-10 kullanıcı isteği; hangarda da: `hangar.ts` `bindDrag`, dikey kaydırma sayfaya kalır).
+  - **Yılbaşı ikmal sandığı** (2026-12-10, kullanıcı isteği: skin sandığı gibi ama yaratıcı, açılışı 3B, "tamamen rastgele değil", basit
+    görünümler olası, ayrıntılılar nadir, ikiden çok basamak; "sandığın yeri satın alma yeri olsun, şimdilik ücretsiz, Polar'a ürün bağlamayalım,
+    fiyatı herkese açarken ayarlarız"). Beş basamak (`skins.ts` `RARITY`): yaygın %46 (Kırağı), sıradışı %28 (Hediye kurdelesi, Karlı sabah),
+    nadir %16 (Işık zinciri), destansı %7,5 (Yılbaşı süsleri), efsanevi %2,5 (Yılbaşı gecesi). Garanti (`PITY`): 6 sandıkta nadir ya da üstü,
+    15'te destansı ya da üstü, 50'de efsanevi; sahip olunan görünüm çıkmaz; oyuncunun ülkesinin uçakları üç kat sık. Sandık mağazadan
+    (`buyCrates`, `CRATE_OFFERS` 1 ve 5; sayısı `warsim.kutu` `stock`, cihazda; açınca biri gider). Pencere `ui/giftBox.ts` + sahne
+    `render/giftCrate.ts`: karlı açıklık, alınan sandığı ülkenin bombardıman uçağı ışık zinciriyle geçip paraşütle atar (iniş yeri işareti),
+    açınca işaret fişeğinin dumanı basamak basamak renk değiştirir, kapak uçar, yanlar açılır, basamak renginde ışık sütunu, konfeti, destansı
+    ve efsanevide havai fişek, kazanılan görünümü giymiş maket yükselir (sürükleyerek çevrilir). Maket küçültülmüş olduğu için süs lambaları
+    `lamps.ts` `lampU.lampScaled` ile modelin ölçeğine uyar (yalnız sandık sahnesinde; oyunda 0). Gölgelendiriciler ve dokular fişek
+    yanarken derlenir (`warm`): telefon benzetiminde efsanevi açılışın ilk karesi 646 → 4 ms; sahne kare başına 1–4 ms. Deneme düğmeleri
+    Sıfırla ve Hepsini aç. Denemeler: scratchpad `yilbasi/sandik.cjs`, `sandik_olc.cjs`, `dondur.cjs` (hangar, sandbox bot ülkeleri). Süsler `render/festive.ts`: yerleşim modelin kendi geometrisinden plan görünüşü ızgarasıyla ölçülür (`survey`;
     tür ve ayrıntı başına bir kez, 5–17 ms; ışın yoklaması yalnız gövde yanında): kanat ve kuyruk hücum/firar kenarları (nasel ve
     gövde örtüsünde zincir kesilir), dikey kuyruk (ortada ya da çift), cam ve taret dışındaki sırt, sim için kanat kökünün firar
     kenarıyla kuyruk arasındaki en uzun açık gövde (P-38 gibi kirişlide kirişler). Ampuller örnekli tek ağ (`fg` cam/duy, örnek
