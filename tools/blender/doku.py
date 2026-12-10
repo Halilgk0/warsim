@@ -85,6 +85,8 @@ STYLES = {
     'mosquito': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, wood=True, wood_wing=True, fabric=('elev', 'rud'), walk_both=True),
     # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte)
     'lancaster': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
+    # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night)
+    'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
     # Sea Fury FB.11: Extra Dark Sea Grey üst yarı, Sky yanların altı ve altlar
     'seafury': dict(scheme='plain', top=0x434B50, under=0xC4C8A4, demarc=0.05, cowl=0.5),
     # Alman bombardıman ve pike: RLM 70 / 71 kıymık, RLM 65 alt
@@ -253,6 +255,14 @@ META_FIX = {
     # Attacker: sırt yüzgeci dikey kuyruğun satırlarında (z −2,2'den); kuyruk maskesi (Sky) sırtı da alıyordu. Maske asıl kuyruktan
     # (hücum kenarı z −4,42, y 0,66 üstü); sırt yüzgecinin yanları gövde kuralıyla zaten Sky
     'attacker': dict(fins=[dict(x=0, ymin=0.66, ymax=2.04, zmax=-4.42, zmin=-5.73, hz=-5.14, t=0.14)]),
+    # Halifax: dikey kuyruklar ve naseller değişkenden (FIN/RUD, COWL + IN_TAIL; geo_al okuyamaz). Nasel satırları iç naselin (NY −0,12,
+    # dudak z 3,4); dış nasel 0,38 m yukarıda ve 0,6 m geride (kuyruğu kanadın firar kenarında biter, arkasında yüzey yok)
+    'halifax': dict(
+        fins=[dict(x=4.36, ymin=-0.153, ymax=3.408, zmax=-9.6, zmin=-11.7, hz=-10.55, t=0.2)],
+        NR=[[3.4, 0.62, 0.5, -0.74, -0.12], [3.35, 0.69, 0.57, -0.81, -0.12], [3.25, 0.7, 0.58, -0.82, -0.12], [2.15, 0.7, 0.58, -0.82, -0.12],
+            [1.95, 0.715, 0.595, -0.84, -0.12], [1.75, 0.7, 0.5, -0.9, -0.16], [0.8, 0.66, 0.34, -0.98, -0.22], [-0.4, 0.6, 0.24, -1.0, -0.25],
+            [-2.0, 0.48, 0.14, -0.94, -0.27], [-3.2, 0.3, 0.04, -0.76, -0.28], [-4.0, 0.06, -0.06, -0.44, -0.24]],
+        pods=[dict(x=3.73, dy=0, dz=0), dict(x=7.74, dy=0.38, dz=-0.6)], nacX=3.73),
 }
 if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}

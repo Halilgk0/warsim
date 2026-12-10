@@ -334,6 +334,9 @@ export const TECH: TechNode[] = [
     // Hornet F.3 (1947): İngiliz ağır şeridinde 5. basamak (Tempest V ile aynı); ülke yolunda Mosquito'nun ardından (de Havilland
     // soyu, PATH_PARENT). Merlin 130/131 iki kademeli süperşarjlı
     ac('hornet3', 'agir', 5, 250, ['m_2stage']),
+    // Halifax B Mk III (1943): İngiliz bombardıman şeridinde 4. basamak (Lancaster ile aynı); ülke yolunda Blenheim'ın ardından,
+    // Lancaster'ın yanında (PATH_PARENT; ikisi aynı kuşağın ağır bombardıman uçağı). Hercules çift sıralı yıldız motorlar
+    ac('halifax3', 'bombardiman', 4, 280, ['m_radial2']),
   ]) : []),
   ac('p40e', 'agir', 2, 140, ['m_v12']),
   ac('pe2', 'pike', 3, 170, ['ac_ju87b', 'a_diveflap', 'm_v12']),
@@ -453,7 +456,7 @@ for (const t of TECH) {
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
   ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
-  ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito',
+  ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito', ac_halifax3: 'ac_blenheim',
 };
 
 function nationPaths(list: TechNode[]): void {

@@ -1408,6 +1408,76 @@ export const A1942_1943: Article[] = [
     ],
   },
   {
+    id: 'halifax3',
+    summary: t(
+      'Handley Page’in dört motorlu ağır gece bombardıman uçağı: B Mk III’te Hercules yıldız motorları, pleksiglas burun ve dikdörtgen dikey kuyruklar.',
+      'Handley Page’s four-engine heavy night bomber: the B Mk III brought Hercules radials, a Perspex nose and rectangular fins.',
+    ),
+    lead: t(
+      'Handley Page Halifax, Lancaster’la birlikte RAF Bombardıman Komutanlığı’nın iki büyük dört motorlu bombardıman uçağından biridir. İlk sürümlerinin dümen sorunları ve zayıf başarımı uzun süre adını gölgeledi; Hercules yıldız motorlarıyla gelen B Mk III bunları giderdi ve en çok üretilen Halifax oldu. Bombardımanın yanında paraşütçü taşıdı, planör çekti ve 1961’e dek hizmette kaldı.',
+      'The Handley Page Halifax was, with the Lancaster, one of RAF Bomber Command’s two great four-engine bombers. The rudder troubles and weak performance of its early versions overshadowed it for a long time; the B Mk III, with Hercules radial engines, cured them and became the most numerous Halifax. Besides bombing it carried paratroops, towed gliders and stayed in service until 1961.',
+    ),
+    facts: [
+      { k: K.first, v: t('25 Ekim 1939 (prototip L7244)', '25 October 1939 (prototype L7244)') },
+      { k: K.service, v: t('13 Kasım 1940 (35. Filo); B Mk III Ağustos 1943’ten', '13 November 1940 (No. 35 Squadron); B Mk III from August 1943') },
+      { k: K.designer, v: t('George Volkert (Handley Page)', 'George Volkert (Handley Page)') },
+      { k: K.maker, v: t('Handley Page; English Electric, Fairey, Rootes ve London Aircraft Production Group', 'Handley Page; English Electric, Fairey, Rootes and the London Aircraft Production Group') },
+      { k: K.built, v: t('Bütün sürümlerden yaklaşık 6.170; B Mk III’ten 2.054', 'About 6,170 of all versions; 2,054 B Mk IIIs') },
+      { k: K.engine, v: t('4 × Bristol Hercules XVI, 14 silindirli zarf supaplı yıldız, her biri 1.600 bg’ı aşkın', '4 × Bristol Hercules XVI, 14-cylinder sleeve-valve radial, over 1,600 hp each') },
+      { k: K.speed, v: t('Yaklaşık 454 km/sa, 4.115 m’de', 'About 454 km/h at 4,115 m') },
+      { k: K.guns, v: t('Burunda 7,7 mm Vickers K; sırt ve kuyruk taretlerinde dörder 7,7 mm Browning; en çok 5.900 kg (13.000 lb) bomba', 'A 7.7 mm Vickers K in the nose; four .303 in Brownings each in the dorsal and tail turrets; up to 13,000 lb (5,900 kg) of bombs') },
+      { k: K.crew, v: t('7', '7') },
+      { k: K.size, v: t('31,60 m / 21,82 m', '31.60 m / 21.82 m') },
+    ],
+    sections: [
+      {
+        h: t('Handley Page’in ağır bombardıman uçağı', 'Handley Page’s heavy bomber'),
+        p: [
+          t(
+            'Halifax’ı Handley Page’in tasarımcısı George Volkert’in ekibi geliştirdi. Prototip L7244 25 Ekim 1939’da uçtu; uçak 13 Kasım 1940’ta Linton-on-Ouse’taki 35. Filo’yla hizmete girdi ve ilk harekâtını 10/11 Mart 1941 gecesi altı uçakla Le Havre’a yaptı.',
+            'The Halifax was developed by a team under Handley Page designer George Volkert. The prototype L7244 flew on 25 October 1939; the type entered service with No. 35 Squadron at Linton-on-Ouse on 13 November 1940 and flew its first operation, six aircraft against Le Havre, on the night of 10/11 March 1941.',
+          ),
+          t(
+            'Üretim tek bir şirkete sığmadı. English Electric, Fairey Aviation, Rootes ve London Aircraft Production Group’un firmaları, Handley Page’le birlikte “Halifax Grubu” olarak uçağı yaptı.',
+            'Production outgrew a single company. English Electric, Fairey Aviation, Rootes and the firms of the London Aircraft Production Group built the aircraft alongside Handley Page as the “Halifax Group”.',
+          ),
+        ],
+      },
+      {
+        h: t('Dümen sorunu ve B Mk III', 'The rudder problem and the B Mk III'),
+        p: [
+          t(
+            'İlk Halifax’ların dümenleri bazı manevralarda aşırı dengelenip kilitlenebiliyordu. Çare, yüzde 40 daha büyük dikdörtgen “D tipi” dikey kuyruklar oldu.',
+            'The rudders of the early Halifaxes could overbalance and lock in some manoeuvres. The cure was the rectangular “D-type” fins, 40 per cent larger.',
+          ),
+          t(
+            'Ağustos 1943’te görünen B Mk III’te Merlin’lerin yerine Bristol Hercules yıldız motorları geldi; Hercules Halifax’a hem aerodinamik hem güç bakımından daha iyi uydu. Mk III pleksiglas burnu ve de Havilland Hydromatic pervaneleri taşıyordu; sonraki uçaklarda kanat açıklığı yuvarlak uçlarla büyüdü. Mk III ile Halifax’ın başarımı sonunda Lancaster’ınkine yetişti, ama Lancaster daha çok bomba taşıyordu. 2.054 uçakla en çok üretilen Halifax sürümü oldu.',
+            'The B Mk III, which appeared in August 1943, replaced the Merlins with Bristol Hercules radials, which suited the Halifax better both aerodynamically and in power. The Mk III had the Perspex nose and de Havilland Hydromatic propellers; later aircraft gained a wider span with rounded wingtips. With the Mk III the Halifax’s performance finally matched the Lancaster’s, though the Lancaster carried a larger bomb load. With 2,054 built it was the most numerous Halifax variant.',
+          ),
+        ],
+      },
+      {
+        h: t('Bombardımanın ötesinde', 'Beyond bombing'),
+        p: [
+          t(
+            'Halifax’ın paraşütçü taşıyan ve planör çeken özel sürümleri yapıldı; uçak Kıyı Komutanlığı’nda ve Orta Doğu’da da kullanıldı, özel görev filoları işgal altındaki ülkelere ajan ve malzeme attı. Halifax’lar toplam 83.138 sorti uçtu ve bombardıman sortilerinde 224.207 uzun ton bomba attı; 1.833 uçak kayboldu. Arthur Harris Halifax’ı, kısmen daha küçük yükü yüzünden Lancaster’dan aşağı görüyordu; onu uçuran mürettebatın çoğu bu görüşte değildi.',
+            'Specialised Halifax versions carried paratroops and towed gliders; the aircraft also served with Coastal Command and in the Middle East, and special duties squadrons dropped agents and supplies into occupied countries. Halifaxes flew 83,138 sorties in all and dropped 224,207 long tons of bombs on bombing sorties; 1,833 aircraft went missing. Arthur Harris thought the Halifax inferior to the Lancaster, partly because of its smaller payload; many of the crews who flew it did not share that view.',
+          ),
+          t(
+            'Sivil yük sürümü Handley Page Halton havayollarında uçtu; Berlin ablukası sırasında 41 sivil Halifax yük uçağı kullanıldı. Mısır, Fransa ve Pakistan hava kuvvetleri de Halifax uçurdu; son Halifax bombardıman uçakları 1961’de Pakistan’da hizmetten çekildi.',
+            'The civil freighter version, the Handley Page Halton, entered airline service, and 41 civil Halifax freighters were used during the Berlin Blockade. The Egyptian, French and Pakistani air forces also flew the Halifax; the last Halifax bombers were retired in Pakistan in 1961.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır bombardıman uçağıdır: Lancaster kadar hızlıdır ve irtifaya daha çabuk tırmanır, ama daha az bomba taşır. Gövdedeki altı hücreye birer 1000 lb ya da ikişer 500 ya da 250 lb, kanat köklerindeki altı hücreye birer 500 lb bomba girer; hazır yükler 6 × 1000 lb + 6 × 500 lb, 18 × 500 lb ve 18 × 250 lb. Savunması burundaki tek Vickers K ile sırt ve kuyruktaki dörder tüfekli taretlerdir; altı korumasızdır, avcılara karşı eskort ister.',
+        'In the game it is a heavy bomber: as fast as the Lancaster and quicker to climb to altitude, but it carries fewer bombs. Each of the six fuselage cells takes one 1000 lb bomb or two 500 or 250 lb bombs, and each of the six wing-root cells one 500 lb bomb; the preset loads are 6 × 1000 lb + 6 × 500 lb, 18 × 500 lb and 18 × 250 lb. Its defence is the single Vickers K in the nose and the four-gun dorsal and tail turrets; the belly is unprotected, and it needs an escort against fighters.',
+      ),
+    ],
+  },
+  {
     id: 'beaufighter6c',
     summary: t(
       'Bristol’ün Beaufort bombardıman uçağından türettiği iki kişilik ağır avcı: dört 20 mm top ve altı makineli tüfekle gece avcısı, kıyı saldırı uçağı.',

@@ -2017,6 +2017,28 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 800 },
     buildTime: 210, cruiseAlt: 6000, vmaxKmh: 760, vmaxAlt: 6700,
   },
+  {
+    // Handley Page Halifax B Mk III (Wikipedia "Handley Page Halifax"; military.cz "Handley Page Halifax"): dört Bristol Hercules
+    // XVI (kalkışta 1.615 bg), açıklık 31,6 m (uzun, yuvarlak kanat uçlarıyla), boy 21,82 m, alan 118,45 m²; boş 17.345 kg, en çok
+    // 29.484 kg; 4.115 m'de 454 km/sa (282 mph / 13.500 ft), tavan 7.315 m. Burunda Vickers K, sırtta Boulton Paul A, kuyrukta
+    // Boulton Paul E taretleri (dörder .303 Browning). Bölme: gövdede altı hücre, iç kanatlarda üçer hücre (en büyük bomba 2.000 lb).
+    // Varsayımlar: iç yakıt 1.882 galon (~6.100 kg; Mk II'nin değeri), kritik irtifa 4.115 m (en hızlı olduğu irtifa) ve kalkış
+    // gücü oranı 1,1, taret mermileri Lancaster'ınki gibi, Vickers K'ya 400 mermi (dört şarjör).
+    id: 'halifax3', name: 'Handley Page Halifax B Mk III', abbr: 'Halifax III', origin: 'Birleşik Krallık', year: 1943,
+    generation: 'P2', role: 'bomber', model: 'halifax',
+    description: 'Handley Page’in dört motorlu ağır gece bombardıman uçağı. B Mk III’te Merlin’lerin yerine Hercules yıldız motorları geldi; dikdörtgen dikey kuyrukları, pleksiglas burnu ve uzun kanat uçlarıyla başarımı Lancaster’a yetişti, ama daha az bomba taşır: gövdede altı, kanat köklerinde altı bomba hücresi. Burnunda tek Vickers K, sırt ve kuyruk taretlerinde dörder 7,7 mm makineli; altı korumasız.',
+    hp: 900, armor: 0.15, crew: 7, engine: radial('4 × Bristol Hercules XVI', 1090, 4115, { count: 4, propEff: 0.7, sl: 1.1 }),
+    massEmpty: 17800, fuelKg: 6100, wingArea: 118.45, span: 31.6, clMax: 1.45, oswald: 0.8, mcrit: 0.58, vneKmh: 580, nMax: 3,
+    roll: [18, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
+    guns: [],
+    turrets: [
+      turret('Burun (Vickers K)', [0, -0.03, 8.62], 0, 45, [-45, 25], gun('vgo', 1, 400)),
+      turret('Sırt (Boulton Paul A, dörtlü)', [0, 1.95, -3.37], 180, 175, [3, 80], gun('mg77', 4, 1000), true),
+      turret('Kuyruk (Boulton Paul E, dörtlü)', [0, 1.3, -12.62], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
+    ],
+    loadouts: [bombs('gp', '6 × 1000 lb + 6 × 500 lb', BOMBS.lb1000, 6, 0)],
+    buildTime: 400, cruiseAlt: 6000, vmaxKmh: 454, vmaxAlt: 4115,
+  },
   // ============================================================ Son pervaneliler (jet dönemiyle aynı yıllar)
   {
     id: 'seafury', name: 'Hawker Sea Fury FB.11', abbr: 'Sea Fury', origin: 'Birleşik Krallık', year: 1947,
@@ -2360,7 +2382,7 @@ const LENGTHS: Record<string, number> = {
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, whirlwind1: 9.83, beaufighter6c: 12.6, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, tempest5: 10.26, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.66, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
-  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
+  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
 };
 

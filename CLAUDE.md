@@ -224,7 +224,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yatış hızı"); 4'e 4 dalaşta Bf 110 C'ye 43–11, P-51D'ye 52–35, Fw 190 D-9'a 53–52, Spitfire XIV'e 15–11, Tempest V'e 10–19,
       P-38J'ye 26–57 (P-38J oyunda çok iyi döner: `clMax` 1,75, Oswald 0,95); dörtlü inişte hasarsız 8/8, tek motorla 8/8; yük iki
       200 galonluk tank, 2 × 1.000 ya da 2 × 500 lb, 8 × RP-3; iç yakıt 432 galon (~1.430 kg), normal kalkış ~7.680 kg ve topu başına
-      190 mermi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
+      190 mermi varsayım), Handley Page Halifax B Mk III (`halifax3`, model `halifax`; Emoscopes'un üç görünüş çiziminden (Commons,
+      CC BY-SA 2.5; 262 px/m: yan görünüş Mk II Series IA'nın pleksiglas burnu ve D tipi kuyrukları, üst görünüş eski burunlu Mk II;
+      açıklık Mk III'ün uzun kanat uçlarıyla 31,6 m'ye tamamlandı) ve fotoğraflardan; düz yanlı derin gövde, kalıplanmış pleksiglas burun
+      (B-17'nin konisi gibi tek parça: tepede ve yanda birer çerçeve, tabanda halka, alt yanlarda oval pencere; ucunda Vickers K),
+      basamaklı kokpit, gözcü kubbesi, D/F halkası, alçak Boulton Paul A sırt (yuvası halka) ve E kuyruk taretleri (dörder tüfek), H2S
+      kubbesi; Hercules XVI kaportaları (egzoz toplama halkası, tepede karbüratör ağzı, dış yanda alev söndürücülü egzoz), iç naseller
+      firar kenarının ardına uzar; ana takım çatallı, geriye nasele toplanır, kuyruk tekeri sabit; ayrıntılı 54,5 bin, düşük 9 bin üçgen
+      (78 binden: gövde, nasel, hava ağzı ve H2S tek Chaikin adımı, göbek, Vickers yuvası, gözcü kubbesi ve D/F kaportası sade, kanat ve
+      kuyrukta doğrusal ara satırlar yok); doku.py `META_FIX` dikey kuyrukları ve naselleri verir (geo_al değişkenle verilen FIN/RUD ve
+      COWL satırlarını okuyamaz; yoksa Lancaster boyasının nasel ve kuyruk kuralları işlemez); boya Lancaster'ınki; İngiliz bombardıman
+      şeridinde 4. basamak (`m_radial2`), ülke yolunda Blenheim'ın ardından Lancaster'ın yanında (`PATH_PARENT`); 4 × Hercules XVI
+      (kritik irtifa 4.115 m, `sl` 1,1): 4.000 m'de 449 km/sa (belge 4.115 m'de 454), yüklü (28 t) deniz seviyesinde 5,3 m/sn, tavan
+      ~6.850 m (belge 7.315), yüksüz 5.000 m'ye 13,4 dk (Lancaster 18,9); bölme gövdede 6 hücre (birer 1.000 lb ya da ikişer 500/250 lb),
+      kanat köklerinde 6 hücre (birer 500 lb), oyunda 2.000 lb bomba yok; dörtlü inişte hasarsız 8/8, motorsuz 8/8; iç yakıt (Mk II'nin
+      1.882 galonu), taret mermileri ve Vickers K'ya 400 mermi varsayım). Ağaç düğümü `tech.ts`'te `...(EARLY ? [...] : [])`
       içinde: ana oyunda ağaçta yoktur (hangar, ansiklopedi sayfası ve pazar ağaca bakar; pazar havuzu `world.ts` `updateMarket`),
       tanımı ve modeli ise her sürümde durur (başsız ölçümler çalışsın). Botlar araştırmaz (`commander.ts` `VEHICLE_PRIORITY`'de
       yok): eklemek bot dengesini değiştirir. Panodaki yeri yılından ve şeridinden, önkoşulu ülke yolundan kendiliğinden gelir.

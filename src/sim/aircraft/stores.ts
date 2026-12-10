@@ -610,6 +610,17 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'area', name: '14 × 250 lb (alan)', place: [P('b', 'lb250', 14)] },
     ],
   },
+  // Halifax B Mk III: gövdedeki bölme altı hücreye, iç kanatlar üçer hücreye ayrılır (en büyük bomba 2.000 lb, en çok 13.000 lb).
+  // Oyunda 2.000 lb bomba yok: gövde hücresine bir 1000 lb ya da iki 500/250 lb, kanat hücresine bir 500 lb
+  halifax3: {
+    maxLoad: 5900,
+    hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 6, 2, 700, ['bomb']), hp('k', 'Kanat bomba bölmeleri', 'bay', 6, 1, 227, ['bomb'])],
+    presets: [
+      { id: 'gp', name: '6 × 1000 lb + 6 × 500 lb', place: [P('b', 'lb1000'), P('k', 'lb500')] },
+      { id: 'lb500x18', name: '18 × 500 lb', place: [P('b', 'lb500', 2), P('k', 'lb500')] },
+      { id: 'area', name: '18 × 250 lb (alan)', place: [P('b', 'lb250', 2), P('k', 'lb250')] },
+    ],
+  },
   mosquito: {
     maxLoad: 1100, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 2, 454, ['bomb']), W(227, ['bomb', 'tank'], 1, { at: 0.42 }), R(4, { at: 0.56 })],
     presets: [

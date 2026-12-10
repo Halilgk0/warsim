@@ -143,6 +143,8 @@ export const LIVERIES: Record<string, Livery> = {
   beaufighter: two(DARK_EARTH, MIDDLE_STONE, AZURE_BLUE),
   blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  // Halifax B Mk III: Bombardıman Komutanlığının gece düzeni, üstte Dark Earth / Dark Green, yanlar ve altlar Night
+  halifax: two(DARK_EARTH, DARK_GREEN, NIGHT),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),
   seafury: { top: [XD_SEA_GREY], under: SKY, finish: 'matte' },
   // Attacker (Fleet Air Arm, 1951–54): Extra Dark Sea Grey üst, Sky yanlar ve alt
