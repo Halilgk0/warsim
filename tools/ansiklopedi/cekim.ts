@@ -6,13 +6,10 @@
 //   kart liste kartı: burun sağda, 3/4 önden, alçak açı; kadraj dolu piksellere göre (uçak ortada, alanı doldurur), 1200×750 webp
 
 //   gun-<silah>-kart / -og  hava savunması: üretim listesindeki açıyla (namlu kalkık), kart 1200×750 webp, paylaşım 1200×630 jpg
-//   radar-<sistem>-kart / -og  radarlar: aynı ölçüler; anten kameraya dönük, yüksek direkli sistemlerde kadraj uzaktan
 
 import * as THREE from 'three';
 import { buildAircraftModel } from '../../src/render/models';
 import { buildAAGun } from '../../src/render/structures';
-import { buildRadarModel } from '../../src/render/radarSkins';
-import type { RadarSetId } from '../../src/sim/structures/radarSets';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import type { AAWeaponId } from '../../src/sim/structures/aaWeapons';
 
@@ -107,42 +104,6 @@ export function shotGun(id: AAWeaponId, view: 'kart' | 'og'): string {
   cam.lookAt(c);
   // Saydam zeminde ölç; paylaşım görselinde gök sonra eklenir ve top biraz daha küçük durur
   pixelFrame(r, scene, cam, view === 'og' ? 1.3 : 1.08);
-  if (view === 'og') scene.background = sky(w, h);
-  r.render(scene, cam);
-  const url = r.domElement.toDataURL(view === 'og' ? 'image/jpeg' : 'image/webp', view === 'og' ? 0.88 : 0.9);
-  r.dispose();
-  return url;
-}
-
-/** Radar sistemi: anteni kameraya hafif dönük; kadraj dolu piksellere göre, paylaşım görselinde arkada gök. */
-export function shotRadar(id: RadarSetId, view: 'kart' | 'og'): string {
-  const [w, h] = SIZE[view];
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setPixelRatio(1);
-  r.setSize(w, h, false);
-  r.setClearColor(0x000000, 0);
-  const scene = new THREE.Scene();
-  // Yapı malzemesi sis tanımı ister; bu yakınlıkta görünmez
-  scene.fog = new THREE.Fog(0xffffff, 1e6, 2e6);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4b4, 1.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(-3, 6, 4);
-  scene.add(sun);
-  const m = buildRadarModel(id);
-  // Anten kameraya hafif dönük dursun (dizinin yüzü görünsün)
-  if (m.head) m.head.rotation.y = 0.5;
-  m.group.rotation.y = 0.35;
-  scene.add(m.group);
-  m.group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(m.group);
-  const c = box.getCenter(new THREE.Vector3());
-  const rad = Math.max(box.getSize(new THREE.Vector3()).length() * 0.5, 1);
-  // İlk çizimde modelin tamamı kadraja girmeli: pixelFrame dolu pikselleri ölçer, kesilen parça ölçüye girmez
-  const cam = new THREE.PerspectiveCamera(30, w / h, 0.5, 20000);
-  const d = rad / Math.tan((15 * Math.PI) / 180) * 1.15;
-  cam.position.set(c.x + d * 0.32, c.y + d * 0.2, c.z + d * 0.93);
-  cam.lookAt(c);
-  pixelFrame(r, scene, cam, view === 'og' ? 1.25 : 1.06);
   if (view === 'og') scene.background = sky(w, h);
   r.render(scene, cam);
   const url = r.domElement.toDataURL(view === 'og' ? 'image/jpeg' : 'image/webp', view === 'og' ? 0.88 : 0.9);

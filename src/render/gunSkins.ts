@@ -4,23 +4,33 @@
 // recoil parçaları kendi grup ekseninde), _albedo/_normal/_aos.webp. Silah ilk kez çizilince yüklenir (uçaklar gibi).
 import type * as THREE from 'three';
 import type { AAWeaponId } from '../sim/structures/aaWeapons';
-import { BakedSkins } from './bakedSkins';
+import { archBakedMaterial } from './arch';
+import { bakedTexture, gltf } from './models';
 
-const GUNS = new BakedSkins<AAWeaponId>('top', 'top modeli');
+interface GunSkin {
+  geos: Map<string, THREE.BufferGeometry>;
+  maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture };
+}
+
+const skins = new Map<AAWeaponId, GunSkin>();
+const loads = new Map<AAWeaponId, Promise<void>>();
+let version = 0;
 
 /** Yüklenmiş top dokularının sürümü: artınca bataryalar toplarını yeniden kurar. */
 export function gunSkinStamp(): number {
-  return GUNS.stamp;
+  return version;
 }
 
 /** Topun Blender modeli hazır mı; değilse yüklemeyi başlatır (hazır olana dek kodla boyanmış model çizilir). */
 export function requestGunSkin(w: AAWeaponId): boolean {
-  return GUNS.request(w);
+  if (skins.has(w)) return true;
+  if (!loads.has(w)) loads.set(w, load(w).catch((e) => console.warn('top modeli', w, e)));
+  return false;
 }
 
 /** Topun Blender modeli yüklenene dek bekle (hangar vitrini, görsel araçları). */
-export function ensureGunSkin(w: AAWeaponId): Promise<void> {
-  return GUNS.ensure(w);
+export async function ensureGunSkin(w: AAWeaponId): Promise<void> {
+  if (!requestGunSkin(w)) await loads.get(w);
 }
 
 /** Bütün topların Blender modelleri (ansiklopedi ve üretim görselleri). */
@@ -29,7 +39,32 @@ export async function loadAllGunSkins(): Promise<void> {
   await Promise.all((Object.keys(AA_WEAPONS) as AAWeaponId[]).map(ensureGunSkin));
 }
 
+async function load(w: AAWeaponId): Promise<void> {
+  const loader = await gltf();
+  const [g, albedo, normal, ao] = await Promise.all([
+    loader.loadAsync(`${import.meta.env.BASE_URL}top/${w}.glb`),
+    bakedTexture(`top/${w}_albedo.webp`, true), bakedTexture(`top/${w}_normal.webp`, false), bakedTexture(`top/${w}_aos.webp`, false),
+  ]);
+  const geos = new Map<string, THREE.BufferGeometry>();
+  g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    geos.set((m.name || m.parent?.name || '').replace(/[^A-Za-z]/g, ''), m.geometry);
+  });
+  skins.set(w, { geos, maps: { albedo, normal, ao } });
+  version++;
+}
+
+/** Yapı malzemesi başına (hasar değeri yapıya özgü) top başına bir dokulu malzeme. */
+const mats = new WeakMap<THREE.Material, Map<AAWeaponId, THREE.Material>>();
+
 /** Yüklüyse topun dokulu parçaları ve yapının malzemesinden türeyen dokulu malzeme. */
 export function bakedGun(w: AAWeaponId, src: THREE.Material): { geos: Map<string, THREE.BufferGeometry>; mat: THREE.Material } | null {
-  return GUNS.baked(w, src);
+  const sk = skins.get(w);
+  if (!sk) return null;
+  let per = mats.get(src);
+  if (!per) mats.set(src, (per = new Map()));
+  let mat = per.get(w);
+  if (!mat) per.set(w, (mat = archBakedMaterial(src, sk.maps)));
+  return { geos: sk.geos, mat };
 }

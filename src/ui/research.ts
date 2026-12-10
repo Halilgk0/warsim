@@ -16,7 +16,6 @@ import { modAppliesTo } from '../sim/mods';
 import type { World } from '../sim/world';
 import { shotUrl } from './production';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponDef, practicalPerMin } from '../sim/structures/airDefense';
-import { RADAR_REF_SIZE, RADAR_SETS, RADAR_SET_ORDER, flatRange, type RadarSetDef } from '../sim/structures/radarSets';
 import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
 import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
@@ -433,10 +432,8 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
   const sites = t.kind === 'aa' ? w.structures.filter((s) => s.team === team && s.aa && !s.destroyed).length : 0;
   const where = t.kind === 'mod' ? `${esc(CAT_NAMES[t.cat!])} · ${esc(ERA_NAMES[t.era])}${t.nation ? ` · ${L('ülkeye özel', 'national')}` : ''}` : t.kind === 'aa' ? esc(AA_GROUP_NAMES[t.group!]) : L('İhbar ve komuta', 'Warning and control');
   const gun = gunOf(t);
-  const rs = radarOf(t);
-  const reach = rs ? flatRange(rs, RADAR_REF_SIZE, 6000) : 0;
   return `
-    <div class="ds-head">${gun ? `<img class="ds-gun" src="${planUrl('gun', gun.id, st)}" alt="">` : `<span class="ds-ic">${t.cat ? CAT_ICONS[t.cat] : t.kind === 'aa' ? '◎' : '◉'}</span>`}<div><h3>${esc(t.name)}</h3><div class="muted small">${gun ? `${esc(originName(gun.origin))} · ${gun.year} · ${esc(AA_CLASS_LABEL[gun.cls])}` : rs ? `${esc(originName(rs.origin))} · ${rs.year} · ${where}` : where}</div></div></div>
+    <div class="ds-head">${gun ? `<img class="ds-gun" src="${planUrl('gun', gun.id, st)}" alt="">` : `<span class="ds-ic">${t.cat ? CAT_ICONS[t.cat] : t.kind === 'aa' ? '◎' : '◉'}</span>`}<div><h3>${esc(t.name)}</h3><div class="muted small">${gun ? `${esc(originName(gun.origin))} · ${gun.year} · ${esc(AA_CLASS_LABEL[gun.cls])}` : where}</div></div></div>
     <div class="ds-stamp ${st}">${esc(stamp(r, t, st))}</div>
     ${st === 'active' ? bar(progressOf(r, t) * 100, 'var(--warn)') : ''}
     ${t.effect ? `<div class="ds-eff">${esc(t.effect)}</div>` : ''}
@@ -447,17 +444,7 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
       <span>${L('Pratik atış', 'Practical rate')}</span><span>~${nf.format(practicalPerMin(gun))} ${L('atış/dk', 'rounds/min')}</span>
       ${w.economyEnabled ? `<span>${L('Üretim', 'Production')}</span><span>${fmtMoney(gun.cost)}</span>` : ''}
     </div>` : ''}
-    ${rs ? `<div class="kv ds-kv">
-      <span>${L('Menzil', 'Range')}</span><span>${nf.format(Math.round(reach / 1000))} km ${L('(bombardıman, 6 km)', '(bomber, 6 km)')}</span>
-      <span>${L('Tarama', 'Sweep')}</span><span>${rs.rotates ? L(`${rs.period} sn’de bir tur`, `a turn every ${rs.period} s`) : L(`sabit, önde ${rs.sector}°`, `fixed, ${rs.sector}° ahead`)}</span>
-      <span>${L('Yükseklik', 'Height')}</span><span>${rs.height ? L('ölçer', 'measured') : L('ölçemez', 'not measured')}</span>
-      ${w.economyEnabled ? `<span>${L('Kurulum', 'Installation')}</span><span>${fmtMoney(rs.cost)}</span>` : ''}
-    </div>` : ''}
     ${t.kind === 'aa' && st === 'done' ? `<p class="note">${(gun ? L(`Artık fabrikada üretilebilir. Üretilen topu bataryanın yuvasına takarsın (${sites} batarya).`, `It can now be built at a factory. You then fit it into a battery's gun pit (${count(sites, 'battery', 'batteries')}).`) : L(`Araştırma yalnız kullanılabilir yapar: haritada bir bataryaya tıkla ve panelinden kur (${sites} batarya).`, `Research only makes it available: click a battery on the map and install it from its panel (${count(sites, 'battery', 'batteries')}).`))}</p>` : ''}
-    ${rs && st === 'done' ? `<p class="note">${L(
-      'Haritada bir radar istasyonuna dokun, panelinden bu sisteme çevir. Yeni istasyonlar araştırılmış en iyi dönen sistemle kurulur.',
-      'Tap a radar station on the map and switch it to this system from its panel. New stations are built with the best rotating system you have researched.',
-    )}</p>` : ''}
     ${un.length ? `<div class="sub">${L('Açtığı uçaklar', 'Unlocks aircraft')}</div><div class="ds-reqs">${un.map((u) =>
       `<button class="ds-req ${r.done.has(u.id) ? 'ok' : ''}" data-act="rsel" data-id="${u.id}"><img src="${planUrl('ac', u.specId!, stateOf(r, u))}" alt=""><span>${esc(shortName(u))}</span><small class="ds-soft">${SPECS[u.specId!]?.year ?? ''}</small></button>`).join('')}</div>` : ''}
     ${reqBlock(r, t)}
@@ -479,11 +466,6 @@ const DEF_LANES: { id: DefLane; name: string }[] = [
 ];
 
 const AA_CLASS_LABEL: Record<AAClass, string> = { hafif: L('Hafif top', 'Light gun'), orta: L('Orta top', 'Medium gun'), agir: L('Ağır top', 'Heavy gun') };
-
-/** Bu araştırmanın açtığı radar sistemi. */
-function radarOf(t: TechNode): RadarSetDef | undefined {
-  return RADAR_SET_ORDER.map((id) => RADAR_SETS[id]).find((d) => d.requires === t.id);
-}
 
 /** Bu araştırmanın açtığı top. */
 function gunOf(t: TechNode): AAWeaponDef | undefined {
@@ -577,8 +559,7 @@ function defenseBoard(r: Research, sel: string | null): string {
     const g = gunOf(t);
     const prog = st === 'active' ? `<i class="cp-bar" style="width:${(progressOf(r, t) * 100).toFixed(0)}%"></i>` : '';
     const img = g ? `<img src="${planUrl('gun', g.id, st)}" alt="">` : `<span class="cp-ic">${t.kind === 'radar' ? '◉' : t.group === 'tahkimat' ? '⛨' : '◎'}</span>`;
-    const rs = radarOf(t);
-    const sub = g ? `${g.year} · ${esc(ORIGIN_SHORT[g.origin] ?? originName(g.origin))}` : rs ? `${rs.year} · ${esc(ORIGIN_SHORT[rs.origin] ?? originName(rs.origin))}` : esc(t.effect ?? '');
+    const sub = g ? `${g.year} · ${esc(ORIGIN_SHORT[g.origin] ?? originName(g.origin))}` : esc(t.effect ?? '');
     return `<div class="cp def ${st} ${t.id === sel ? 'sel' : ''}" style="left:${p.x}px;top:${p.y}px" data-act="rsel" data-id="${t.id}" title="${esc(t.name)}">
       ${img}<div class="cp-t"><b>${esc(t.name)}</b><small>${sub}</small></div>
       <span class="cp-st">${st === 'active' ? pct(progressOf(r, t)) : esc(stamp(r, t, st))}</span>${prog}</div>`;

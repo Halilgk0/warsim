@@ -6,10 +6,9 @@ import type { Structure } from '../sim/structures/structure';
 import { KEEP_KINDS, MOVABLE_KINDS, STRUCTURE_DEFS, STRUCT_GLYPH } from '../sim/structures/structure';
 import { AA_WEAPONS, AA_SENSORS, type AASensorId, type AAWeaponId, type UpgradeOption } from '../sim/structures/airDefense';
 import { BASE_UPGRADES, type BaseUpgrade } from '../sim/structures/airbase';
-import { heightError } from '../sim/structures/radar';
-import { RADAR_SETS, RADAR_SET_ORDER, RADAR_REF_SIZE, flatRange, type RadarSetId } from '../sim/structures/radarSets';
+import { RADAR_LEVELS } from '../sim/structures/radar';
 import { FIRE_COST_RATE, FIRE_RADIUS, FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, fireCrewFor } from '../sim/structures/fireStation';
-import { SPECS, originName } from '../sim/aircraft/specs';
+import { SPECS } from '../sim/aircraft/specs';
 import { TECH_BY_ID, type Research } from '../sim/tech';
 import { PALETTE } from '../render/palette';
 import { aircraftThumb } from '../render/thumbs';
@@ -20,17 +19,6 @@ import { $, bar, esc, fmtDur, hpColor, nf, pct } from './dom';
 import { L, LOCALE, count, lower } from '../i18n';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-
-/** Radar sisteminin düz arazide orta bombardıman uçağını gördüğü en uzak mesafe: 6 km ve 300 m yükseklikte (m; önbellekli). */
-const reachMemo = new Map<RadarSetId, [number, number]>();
-function radarReach(id: RadarSetId): [number, number] {
-  let v = reachMemo.get(id);
-  if (!v) {
-    v = [flatRange(RADAR_SETS[id], RADAR_REF_SIZE, 6000), flatRange(RADAR_SETS[id], RADAR_REF_SIZE, 300)];
-    reachMemo.set(id, v);
-  }
-  return v;
-}
 const KIND_ICON: Record<string, string> = STRUCT_GLYPH;
 const SENSOR_ORDER: AASensorId[] = ['rangefinder', 'predictor', 'gunRadar', 'proximity'];
 
@@ -488,52 +476,23 @@ export class LeftPanel {
 
   private radar(s: Structure): string {
     const r = s.radar!;
-    const d = r.def;
-    const w = this.game.world;
-    const research = w.teams[s.team].research;
-    const opts = new Map(r.options(research).map((o) => [o.key, o]));
-    const econ = w.economyEnabled;
-    const [high, low] = radarReach(d.id);
-    const he = heightError(d, 100000);
-    const job = r.job
-      ? `<div class="job"><b>${esc(RADAR_SETS[r.job.set].name)}</b> ${L('kuruluyor', 'being installed')} — ${L(`${fmtDur(r.job.left)} kaldı; radar susuyor`, `${fmtDur(r.job.left)} left; the radar is off`)} ${bar((1 - r.job.left / r.job.total) * 100, 'var(--warn)')}</div>`
-      : '';
-    // Öteki sistemler: araştırılmışsa kurulur, önkoşulu tamamsa araştırılır; ötekiler gösterilmez
-    const rows = RADAR_SET_ORDER.filter((id) => id !== r.set).map((id) => {
-      const o = RADAR_SETS[id];
-      const t = TECH_BY_ID[o.requires];
-      const has = research.has(o.requires);
-      if (!has && !(t && research.available(t))) return '';
-      const opt = opts.get(`set:${id}`);
-      let act = this.researchButton(research, has ? null : o.requires);
-      if (has && opt) {
-        const ok = opt.enabled && this.afford(opt.cost);
-        const why = !opt.enabled ? opt.reason ?? '' : ok ? o.name : `${L('Para yetmiyor', 'Not enough money')} (${fmtMoney(opt.cost)})`;
-        act = `<button class="mini ${ok ? 'primary' : ''}" data-act="radar-set" data-key="${opt.key}" ${ok ? '' : 'disabled'} title="${esc(why)}">${L('Kur', 'Install')} · ${econ ? `${fmtMoney(opt.cost)} · ` : ''}${fmtDur(opt.time)}</button>`;
-      }
-      const [h2] = radarReach(id);
-      return `<div class="aarow ${has ? 'ok' : ''}"><span><b>${esc(o.name)}</b><small>${o.year} · ${esc(originName(o.origin))} · ${nf.format(Math.round(h2 / 1000))} km${o.height ? ` · ${L('yükseklik ölçer', 'height finding')}` : ''}${o.rotates ? '' : ` · ${L('sabit yelpaze', 'fixed fan')}`}</small></span><span class="aact">${act}</span></div>`;
-    }).join('');
+    const lv = RADAR_LEVELS[r.level];
+    const research = this.game.world.teams[s.team].research;
+    const next = r.level === 1 ? `<div class="aarow"><span><b>${esc(TECH_BY_ID.radar_ew2.name)}</b><small>${esc(TECH_BY_ID.radar_ew2.desc)}</small></span><span class="aact">${this.researchButton(research, 'radar_ew2')}</span></div>` : '';
     return `
       ${this.head(s)}
       <div class="kv">
-        <span>${L('Sistem', 'System')}</span><span><b>${esc(d.name)}</b> · ${d.year} · ${esc(originName(d.origin))}</span>
-        <span title="${esc(L('Orta bombardıman uçağı, düz arazide', 'A medium bomber over flat ground'))}">${L('Menzil', 'Range')}</span><span>${L(
-          `${nf.format(Math.round(high / 1000))} km (6 km’de), ${nf.format(Math.round(low / 1000))} km (300 m’de)`,
-          `${nf.format(Math.round(high / 1000))} km (at 6 km), ${nf.format(Math.round(low / 1000))} km (at 300 m)`,
-        )}</span>
-        <span>${L('Tarama', 'Sweep')}</span><span>${d.rotates ? L(`${d.period} sn’de bir tur`, `a turn every ${d.period} s`) : L(`sabit, önde ${d.sector}°`, `fixed, ${d.sector}° ahead`)}</span>
-        <span>${L('İsabet', 'Accuracy')}</span><span>±${nf1.format(d.rangeErr / 1000)} km, ±${nf1.format(d.bearingErr)}°</span>
-        <span>${L('Yükseklik', 'Height')}</span><span>${he === null ? L('ölçemez', 'not measured') : L(`±${nf.format(Math.round(he / 50) * 50)} m (100 km’de)`, `±${nf.format(Math.round(he / 50) * 50)} m (at 100 km)`)}</span>
-        <span>${L('Anten', 'Antenna')}</span><span>${nf.format(d.antennaHeight)} m · ${L(`denizden ${nf.format(s.pos.y + d.antennaHeight)} m`, `${nf.format(s.pos.y + d.antennaHeight)} m ASL`)}</span>
-        <span>${L('Son tur', 'Last sweep')}</span><span>${L(`${r.lastCount} temas`, count(r.lastCount, 'contact'))}</span>
+        <span>${L('Seviye', 'Level')}</span><span>${lv.name}</span>
+        <span>${L('Menzil', 'Range')}</span><span>${r.range / 1000} km ${L('(büyük uçakta daha uzak)', '(farther for large aircraft)')}</span>
+        <span>${L('Alçak kör bölge', 'Low blind zone')}</span><span>${L(`≈ ${r.minAgl} m altı`, `below ≈ ${r.minAgl} m`)}</span>
+        <span>${L('Anten', 'Antenna')}</span><span>${nf.format(s.pos.y + r.antennaHeight)} m · ${L(`${r.scanPeriod} sn tarama`, `${r.scanPeriod} s sweep`)}</span>
+        <span>${L('Son tarama', 'Last sweep')}</span><span>${L(`${r.lastCount} temas`, count(r.lastCount, 'contact'))}</span>
       </div>
-      ${job}
-      ${rows ? `<h3>${L('Başka sistem', 'Other systems')}</h3><div class="aatree">${rows}</div><p class="muted small">${L('Çevirme sırasında radar susar.', 'The radar is off while it is being changed.')}</p>` : ''}
+      ${next}
       <h3>${L('Kapsama haritası', 'Coverage map')}</h3>
       <p class="muted small">${L(
         'Seçilen yükseklikte uçan bir avcıyı radarın görme ihtimali. Tepelerin arkası ve vadiler boş kalır; alçaldıkça kapsama dağılır (yer yansıması ve dünya eğriliği).',
-        'The chance that the radar sees a fighter flying at the chosen height. Areas behind hills and valleys stay empty; lower down, coverage breaks up (ground reflection and the curvature of the earth).',
+        'The chance that the radar sees a fighter flying at the chosen height. Areas behind hills and valleys stay empty; lower down, coverage breaks up (ground clutter and the curvature of the earth).',
       )}</p>
       <label class="check"><input type="checkbox" data-act="cov" ${settings.map.radarCoverage ? 'checked' : ''}> ${L('Haritada göster', 'Show on map')}</label>
       <div class="form-row"><span class="muted small">${L('Yerden yükseklik', 'Height above ground')}</span>
@@ -636,9 +595,6 @@ export class LeftPanel {
       }
       case 'aa-up':
         if (s?.aa) g.world.startAAJob(s, b.dataset.key!);
-        break;
-      case 'radar-set':
-        if (s?.radar) g.world.startRadarJob(s, b.dataset.key!);
         break;
       case 'aa-info':
         g.hangar.openGun(b.dataset.w as AAWeaponId);

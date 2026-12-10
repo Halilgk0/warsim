@@ -462,44 +462,6 @@ Ayar yapılmadı: önlem alan oyuncunun kaybı üçte bire iniyor, kaybın büy�
 240 dakikada elenen bot 1/12 ve 1/16 (önce 0/16), ikisi de 227–238. dakikada, son üs yıkılınca. Kalanlar: filo ~8, batarya ~6, üs 2,0–2,3.
 Açık: 150 dakikada bataryalarda 8,8 cm yok, 240 dakikada nadir. Ölçümlerde sapma büyük.
 
-## Radarlar gerçek sistemler oluyor (2026-11-21 kararı)
-
-Kullanıcı kararı: radarlar toplar gibi gerçek sistemler; binalar ortak yüzeyden güzelleşir, göze batan parçalar Blender'da dokulanır.
-Eskiden iki adsız seviye vardı (80 km / 350 m kör, 120 km / 120 m kör).
-
-**Sistemler** (ilk grup; kaynak Wikipedia sayfaları, tahminler veride işaretli). Menzil orta bombardıman uçağına karşı.
-
-| Kimlik | Sistem | Yıl | Menzil | Dalga boyu, anten | Yükseklik | İsabet | Tarama |
-|---|---|---|---|---|---|---|---|
-| `freya` | FuMG 80 Freya | 1939 | 120 km | 2,4 m, ~6,5 m | yok | tahmin | dönen kabin |
-| `chainhome` | Chain Home (AMES Type 1) | 1938 | 190 km | ~12 m, 65 m kule | kaba | ~1 km, ±12° | sabit, ~100° yelpaze |
-| `scr270` | SCR-270 | 1940 | ~200 km | 2,83 m | yok | 6,4 km, 2° | 1 dev/dk |
-| `type7` | AMES Type 7 (GCI) | 1941 | 140 km | 1,5 m | 500 m | 1,5° | 6 dev/dk |
-| `wassermann` | FuMG 402 Wassermann | 1942 | ~200 km | 2,4 m, 40 m direk | ±0,75° | ±300 m, ±¼° | dönen direk |
-| `mew` | AN/CPS-1 MEW | 1944 | 320 km | 10 cm | yok | yüksek | 10 dev/dk |
-
-RUS-2s Pegmatit (SSCB, 4 m, 150 km) kaynak fotoğrafı bulunana dek çıkarıldı (kullanıcı kararı, 2026-11-21).
-
-**Alçak kapsama fiziği:** yer yansıması ilk lobu kaldırır; lob açısı θp = λ/(4h). Hedefin radar ufku üstündeki açısı θh;
-menzil çarpanı sin(π/2 · min(1, θh/θp)). Tepedeki radarın ufku alçalır, etkin yüksekliği büyür: alçaktakini daha iyi görür. Ölçek
-kaynak tablolarıyla tutturuldu (scratchpad `radar/kalibre.mjs`): SCR-270 tek bombardıman 305 m'de 32 km, 6.100 m'de 160 km;
-Wassermann 50 m'de 35 km, 6.000 m'de 190 km. Model, uzun dalgalı ve alçak antenli radarın alçak uçağı geç gördüğünü, mikrodalganın
-ufka kadar gördüğünü kendiliğinden verir.
-
-**Oyunda:**
-- Dönen radar hedefi hüzme üstünden geçerken görür (anten açısı ekrandakiyle aynı); sabit Chain Home yelpazesini sürekli okur.
-- Temasın konumu radarın isabetiyle saptırılır. Yükseklik ölçemeyen radarın teması bilinen son yükseklikle (yoksa varsayımla) gelir:
-  yer kontrollü önleme avcıyı yanlış irtifaya yollayabilir. Temas ömrü tarama süresine göre.
-- İstasyon tek sistem taşır; araştırılan başka sisteme çevirmek para ve süre ister, bu sırada radar susar. Eski kayıt: 1. seviye
-  Freya, 2. seviye Wassermann. Araştırma kimlikleri `radar_ew1` (Freya, istasyonu açar) ve `radar_ew2` (Wassermann) kalır.
-- Botlar eskisi gibi Freya ve Wassermann araştırır; yeni sistemleri araştırmaz (karar kullanıcıda).
-
-**Aşamalar:** (1) simülasyon, veri, araştırma, panel — yapıldı; (2) modeller ve Blender dokuları — yapıldı; (5) ansiklopedi
-sayfaları ve haber (`radarlar`) — yapıldı. Kalan: (3) bataryanın atış kontrol radarları gerçek sistemlere dönsün (Würzburg-D,
-GL Mk II, SCR-584, SON-2; şimdi tek bir genel "atış kontrol radarı" var), (4) seçili bina parçalarının Blender dokusu (su kulesi,
-maden kulesi, vinç, bacalar). Ortak bina yüzeyi 2026-11-21'de elden geçti: tuğla, taş, beton ve oluklu sacta kabartma, pencere
-pervazı, kat silmesi, sac ve kiremitte güneş parlaması (`arch.ts`; hepsi `aFade` ile yalnız yakında, orta mesafede ölçülen fark ~0).
-
 ## Uçaksavar ve uçaksavardan kaçınma
 
 - **Yerleşim:** batarya hava üssünün tel örgüsünün hemen dışına kurulabilir (pistin 120 m bir yanından 560 m öbür yanına

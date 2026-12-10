@@ -10,13 +10,12 @@ import { World, type LogEntry, type Sandbox } from './world';
 import { Structure, STRUCTURE_DEFS, flattenStructure, type StructureKind } from './structures/structure';
 import { reserveAirframeIds, type Airframe, type BaseUpgrade } from './structures/airbase';
 import { AA_WEAPONS, type AASensorId, type AAWeaponId } from './structures/airDefense';
-import { RADAR_SETS, type RadarSetId } from './structures/radarSets';
 import type { GunItem } from './structures/factory';
 import { Commander, type CommanderOptions, type CommanderState } from './commander';
 import type { LedgerEntry, MarketOffer, MoneyCat } from './economy';
 import { foundTown, maintHousing } from './campaign';
 import type { MissionReport } from './missionResult';
-import { SLOT_ORDER, type Slot } from './tech';
+import { SLOT_ORDER, TECH_BY_ID, type Slot } from './tech';
 import type { NationId } from './nations';
 import { loadMap } from './terrain';
 import { loadHistory, loadStanding, saveHistory, saveStanding, type HistorySave, type StandingSave } from './standing';
@@ -104,8 +103,8 @@ interface StructureSave {
     hits?: number;
     kills?: number;
   };
-  /** Radar sistemi (2026-11-21; eskiden yalnız `level`: 1 Freya, 2 Wassermann) ve süren çevirme. */
-  radar?: { level?: 1 | 2; set?: RadarSetId; job?: { set: RadarSetId; label: string; left: number; total: number } | null };
+  /** Radar seviyesi. Erken erişimin 11-21 – 12-10 arası kayıtlarında `level` yerine sistem (`set`) var: Freya 1, ötekiler 2. */
+  radar?: { level?: 1 | 2; set?: string };
   /** İtfaiye merkezi: seviye ve süren yükseltme (ekipler kayıtta merkeze dönmüş sayılır). */
   fire?: { level: 1 | 2 | 3; job: { left: number; total: number } | null; repaired: number };
   factory?: { queue: { specId: string; progress: number; paid: number; noMaint?: boolean }[]; repeat: boolean; guns?: GunItem[]; /** Teslim üssü (2026-11-20; yoksa bağlı üs ya da en yakın). */ to?: number | null };
@@ -208,7 +207,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
         hits: s.aa.hits, kills: s.aa.kills,
       };
     }
-    if (s.radar) o.radar = { set: s.radar.set, job: s.radar.job ? { ...s.radar.job } : null };
+    if (s.radar) o.radar = { level: s.radar.level };
     if (s.fire) o.fire = { level: s.fire.level, job: s.fire.job ? { ...s.fire.job } : null, repaired: s.fire.repaired };
     if (s.factory) o.factory = { queue: s.factory.queue.map((q) => ({ ...q })), repeat: s.factory.repeat, guns: s.factory.gunQueue.map((q) => ({ ...q })), to: s.factory.deliverTo };
     return o;
@@ -267,12 +266,16 @@ export function deserializeWorld(d: SaveData): World {
     const r = t.research;
     r.done.clear();
     for (const id of ts.research.done) r.done.add(id);
+    // Artık olmayan araştırma (erken erişimin radar sistemleri, 12-10'da kaldırıldı) sıradan düşer, sürüyorsa parası döner
+    let refund = 0;
     for (const k of SLOT_ORDER) {
       const sl = ts.research.slots[k];
       if (!sl) continue;
-      r.slots[k].current = sl.current ? { ...sl.current } : null;
+      const cur = sl.current && TECH_BY_ID[sl.current.id] ? sl.current : null;
+      if (sl.current && !cur) refund += sl.current.paid;
+      r.slots[k].current = cur ? { ...cur } : null;
       r.slots[k].queue.length = 0;
-      r.slots[k].queue.push(...sl.queue);
+      r.slots[k].queue.push(...sl.queue.filter((id) => TECH_BY_ID[id]));
     }
     r.moveOldDefenseJobs();
     r.points = ts.research.points;
@@ -282,7 +285,7 @@ export function deserializeWorld(d: SaveData): World {
     t.personnel.capacity = ts.capacity;
     t.personnel.recruit = ts.recruit;
     t.personnel.reserved = 0;
-    t.money = ts.money;
+    t.money = ts.money + refund;
     t.gunStock = ts.gunStock ? { ...ts.gunStock } : {};
     t.ledger.push(...ts.ledger);
     t.earned = ts.earned;
@@ -347,12 +350,7 @@ export function deserializeWorld(d: SaveData): World {
       aa.hits = o.aa.hits ?? 0;
       aa.kills = o.aa.kills ?? 0;
     }
-    if (s.radar && o.radar) {
-      const set = o.radar.set ?? (o.radar.level === 2 ? 'wassermann' : 'freya');
-      s.radar.set = RADAR_SETS[set] ? set : 'freya';
-      const job = o.radar.job;
-      s.radar.job = job && RADAR_SETS[job.set] ? { ...job } : null;
-    }
+    if (s.radar && o.radar) s.radar.level = o.radar.level ?? (o.radar.set && o.radar.set !== 'freya' ? 2 : 1);
     if (s.fire && o.fire) {
       s.fire.level = o.fire.level;
       s.fire.job = o.fire.job ? { ...o.fire.job } : null;

@@ -524,9 +524,8 @@ export class Planner {
     const w = this.game.world;
     const id = st.plan.targetAircraftId;
     if (id === null) return '';
-    const intel = w.teams[this.game.playerTeam].intel;
-    const c = intel.contacts.get(id);
-    if (c && intel.radarFresh(c, w.time)) return `<span class="tag ok">${L('Radar izinde', 'Radar track')}</span> ${L('Rota sürekli güncellenir.', 'The course updates continuously.')}`;
+    const c = w.teams[this.game.playerTeam].intel.contacts.get(id);
+    if (c && w.time - c.lastRadar < 10) return `<span class="tag ok">${L('Radar izinde', 'Radar track')}</span> ${L('Rota sürekli güncellenir.', 'The course updates continuously.')}`;
     if (c) return `<span class="tag ok">${L('Gözcü izinde', 'Observer track')}</span> ${L('Görüldükçe rota güncellenir.', 'The course updates whenever it is seen.')}`;
     const seen = w.flights.some((f) => f.team === this.game.playerTeam && f.contacts.has(id));
     if (seen) return `<span class="tag ok">${L('Kollarımız görüyor', 'Our flights can see it')}</span>`;

@@ -68,21 +68,5 @@ node tools/ansiklopedi/gorseller.mjs gun-<top>   ve   node tools/uretim/gorselle
   (yüzeyi 12 m²'den küçük toplarda 1024). Draco ile doğrudan dışa aktarır (seyrek kopya yok: top 600–2.300 üçgen).
 - Bir pişirme ~2 dk.
 
-## Radar dokuları (2026-11-21)
-
-Radar sistemlerinin modeli (`src/render/radarModels.ts`) toplarla aynı betikle dokulanır: `base` (yerde duran kısım) ve `head`
-(dönen anten) parçaları. Zemindeki ortak binalar (`rig.grounds`, sığınak, çit) dokulanmaz.
-
-```
-node tools/blender/radar_al.mjs [sistem ...]                              # → tools/blender/cikti/radar/<sistem>.json
-blender ... --python tools/blender/top.py -- tools/blender/cikti/radar/<sistem>.json tools/blender/cikti/radar/out
-copy tools/blender/cikti/radar/out/<sistem>.glb public/radar/
-MAX=1024 node tools/blender/dokular.mjs tools/blender/cikti/radar/out public/radar <sistem> ...
-```
-
-- Doku 1024: kafes çubuklarında 2048'in ayrıntısı seçilmiyor, dosya dörtte bir (sistem başına ~0,5 MB).
-- Çakışan iki yüz (ince levha) kullanma: ortam gölgesi pişirmesinde birbirini kapatıp kararır; levhaya kalınlık ver (MEW yansıtıcısı).
-- Bir pişirme ~1–1,5 dk.
-
 Eksen: oyunda x yan, y yukarı, z ileri (burun). Betiklerde `P(x, y, z)` Blender'a çevirir: (x, -z, y).
 Nesne adı `<yüzey ya da parça>-<ad>`: oyun yüzey türünü (`arch.ts` SURF) ya da parça türünü (body, glass, dark) addan alır.

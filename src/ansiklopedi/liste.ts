@@ -130,16 +130,6 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   aa105: '10-5-cm-flak-38',
 };
 
-/** Radarlar (hava savunması bölümünde): sistem kimliği (radarSets) → adres parçası. Makaleler makale/radarlar.ts'te. */
-export const RADAR_ENCYCLOPEDIA: Record<string, string> = {
-  freya: 'fumg-80-freya',
-  chainhome: 'chain-home',
-  scr270: 'scr-270',
-  type7: 'ames-type-7',
-  wassermann: 'fumg-402-wassermann',
-  mew: 'an-cps-1-mew',
-};
-
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';
 export const ENC_AA_EN = '/en/encyclopedia/air-defence/';
 
@@ -156,11 +146,5 @@ export function encUrl(en: boolean, id?: string): string {
 /** Hava savunması bölümü ya da bir silahın sayfası. */
 export function encAAUrl(en: boolean, id?: string): string {
   const slug = id ? AA_ENCYCLOPEDIA[id] : undefined;
-  return `${ORIGIN}${en ? ENC_AA_EN : ENC_AA_TR}${slug ? `${slug}/` : ''}`;
-}
-
-/** Bir radarın sayfası (hava savunması bölümünde). */
-export function encRadarUrl(en: boolean, id: string): string {
-  const slug = RADAR_ENCYCLOPEDIA[id];
   return `${ORIGIN}${en ? ENC_AA_EN : ENC_AA_TR}${slug ? `${slug}/` : ''}`;
 }

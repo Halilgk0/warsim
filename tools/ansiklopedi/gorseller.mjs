@@ -1,7 +1,7 @@
 // Ansiklopedi görsellerini oyunun modellerinden üretir: public/ansiklopedi/gorsel/<uçak>-34.webp, -yan.webp, -og.jpg.
 // Geçici tarayıcı profiliyle (kullanıcının Chrome profiline dokunmaz) vite geliştirme sunucusunda çizer.
 //   node tools/ansiklopedi/gorseller.mjs            liste.ts'teki bütün uçaklar
-//   node tools/ansiklopedi/gorseller.mjs spitfire1  yalnız bunlar (hava savunması: gun-aa88, radar-freya)
+//   node tools/ansiklopedi/gorseller.mjs spitfire1  yalnız bunlar (hava savunması: gun-aa88)
 //   node tools/ansiklopedi/gorseller.mjs --kart     yalnız bu görünüş (--34, --yan, --og, --kart; uçaklarla birlikte de olur)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -31,9 +31,6 @@ try {
     const m = await import('/src/render/models.ts');
     await m.loadAllSkins();
     await (await import('/src/render/gunSkins.ts')).loadAllGunSkins();
-    const RS = await import('/src/render/radarSkins.ts');
-    const RD = await import('/src/sim/structures/radarSets.ts');
-    await Promise.all(RD.RADAR_SET_ORDER.map((k) => RS.ensureRadarSkin(k)));
   });
   const named = args.filter((a) => !a.startsWith('--'));
   // Hava savunma silahları "gun-<kimlik>" adıyla (yalnız kart ve paylaşım görseli)
@@ -41,19 +38,16 @@ try {
     ? named
     : await p.evaluate(async () => {
       const m = await import('/src/ansiklopedi/liste.ts');
-      return [...Object.keys(m.ENCYCLOPEDIA), ...Object.keys(m.AA_ENCYCLOPEDIA).map((k) => `gun-${k}`), ...Object.keys(m.RADAR_ENCYCLOPEDIA).map((k) => `radar-${k}`)];
+      return [...Object.keys(m.ENCYCLOPEDIA), ...Object.keys(m.AA_ENCYCLOPEDIA).map((k) => `gun-${k}`)];
     });
   for (const id of ids) {
     const gun = id.startsWith('gun-');
-    const radar = id.startsWith('radar-');
-    const all = gun || radar ? ['kart', 'og'] : ['34', 'yan', 'og', 'kart'];
+    const all = gun ? ['kart', 'og'] : ['34', 'yan', 'og', 'kart'];
     for (const view of all.filter((v) => !views.length || views.includes(v))) {
-      const url = await p.evaluate(async ([i, v, kind]) => {
+      const url = await p.evaluate(async ([i, v, isGun]) => {
         const m = await import('/tools/ansiklopedi/cekim.ts');
-        if (kind === 'gun') return m.shotGun(i.slice(4), v);
-        if (kind === 'radar') return m.shotRadar(i.slice(6), v);
-        return m.shot(i, v);
-      }, [id, view, gun ? 'gun' : radar ? 'radar' : 'ac']);
+        return isGun ? m.shotGun(i.slice(4), v) : m.shot(i, v);
+      }, [id, view, gun]);
       const ext = view === 'og' ? 'jpg' : 'webp';
       writeFileSync(join(OUT, `${id}-${view}.${ext}`), Buffer.from(url.split(',')[1], 'base64'));
       console.log(`${id}-${view}.${ext}`);
