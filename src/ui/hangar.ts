@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, originName, type AircraftSpec } from '../sim/aircraft/specs';
-import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, type Research } from '../sim/tech';
+import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, techVisible, type Research } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, requestSkin } from '../render/models';
@@ -443,7 +443,11 @@ export class Hangar {
    */
   private upgrades(spec: AircraftSpec): string {
     const r = this.research();
-    const list = TECH.filter((t) => t.kind === 'mod' && !t.future && modAppliesTo(t.id, spec));
+    // Ülke seçen oyuncu (erken erişim): kendi ülkesinin uçağında ülkenin mühendisliği (nationTech.ts); başka ülkenin uçağı onun
+    // ağacında, liste gösterilmez
+    const nat = this.nation();
+    if (nat && nationOf(nat)?.origin !== spec.origin) return '';
+    const list = TECH.filter((t) => t.kind === 'mod' && !t.future && techVisible(t, nat) && modAppliesTo(t.id, spec, nat));
     if (!list.length) return '';
     const chips = list.map((t) => {
       const done = r?.has(t.id) ?? false;

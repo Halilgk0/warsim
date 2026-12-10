@@ -16,6 +16,8 @@ import { SPECS, type AircraftSpec } from './aircraft/specs';
 import { EARLY } from '../edition';
 import { EN, L } from '../i18n';
 import { TECH_EN } from './techEn';
+import { NATION_HIDE, NATION_NODES, NATION_REQ, NATION_TEXT, type NationNode } from './nationTech';
+import type { NationId } from './nations';
 
 export type TechKind = 'mod' | 'aircraft' | 'aa' | 'radar';
 export type ModCategory = 'motor' | 'govde' | 'silah' | 'nisan' | 'menzil';
@@ -50,6 +52,8 @@ export interface TechNode {
   stage?: number;
   /** Yeni eklenen uçak (erken erişim listesi): panoda kartın köşesinde sarı kuşak. */
   fresh?: boolean;
+  /** Yalnız bu ülkeyi seçen tarafın mühendislik düğümü (erken erişim, nationTech.ts). */
+  nation?: NationId;
 }
 
 export const ERA_NAMES: Record<Era, string> = {
@@ -98,6 +102,11 @@ const ac = (
 ): TechNode => ({
   id: `ac_${specId}`, name: specId, kind: 'aircraft', era: rank <= 1 ? 1 : rank <= 4 ? 2 : rank <= 6 ? 3 : 4,
   line, rank, specId, tier: rank, time, requires, desc: '', ...o,
+});
+
+/** Ülkeye özel mühendislik düğümü (nationTech.ts). */
+const nationMod = (n: NationNode): TechNode => ({
+  id: n.id, name: n.name, kind: 'mod', era: n.era, cat: n.cat, tier: n.era, time: n.time, requires: n.requires, desc: n.desc, effect: n.effect, nation: n.nation,
 });
 
 /** Erken erişimin uçakları ana oyunda yok: panoda "yeni" diye işaretlenir (kullanıcı, 2026-12-09). */
@@ -191,6 +200,8 @@ export const TECH: TechNode[] = [
     'Burun radarı mesafeyi ölçer, nişangâh ön nişanı tam verir (F-86’nın A-1CM’i). Yalnız jet avcılarına sığar; uçağı açmak için gerekmez, araştırılınca eklenir.', 'Jet avcısı nişan hatası −%28'),
   mod('j_tiptank', 'Kanat ucu yakıt tankları', 3, 'menzil', 90, ['f_bigtank'],
     'Jetler için kanat ucu tankları.', 'Jet dış tankları'),
+  // Erken erişim: ülkeye özel mühendislik (2026-12-10, nationTech.ts); yalnız o ülkeyi seçen tarafa görünür
+  ...(EARLY ? NATION_NODES.map(nationMod) : []),
 
   // ================================================================ Araç ağacı
   ac('hurricane1', 'hafif', 1, 0, [], { starting: true }),
@@ -485,6 +496,43 @@ if (EARLY) nationPaths(TECH);
 
 export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map((t) => [t.id, t]));
 
+/**
+ * Düğümün bu ülkedeki önkoşulları (erken erişim, nationTech.ts `NATION_REQ`): ülkede bazı uçaklar kendi motorunun düğümünden
+ * açılır (MiG-3 Mikulin'den). Ülkesiz tarafta ortak önkoşullar.
+ */
+export function requiresOf(t: TechNode, nation?: NationId): string[] {
+  const sw = nation ? NATION_REQ[nation]?.[t.id] : undefined;
+  return sw ? t.requires.map((id) => sw[id] ?? id) : t.requires;
+}
+
+/** Düğüm bu ülkede görünür ve araştırılabilir mi: ülkeye özel düğüm yalnız kendi ülkesinde, gizlenen ortak düğüm o ülkede yok. */
+export function techVisible(t: TechNode, nation?: NationId): boolean {
+  if (t.nation) return t.nation === nation;
+  return !nation || !NATION_HIDE[nation]?.includes(t.id);
+}
+
+let textNation: NationId | undefined;
+const GENERIC_TEXT = new Map<string, [string, string, string | undefined]>();
+
+/**
+ * Mühendislik düğümlerinin görünen metni oyuncunun ülkesine göre (nationTech.ts `NATION_TEXT`: İngiliz "Merlin XX", Alman
+ * "DB 601 ve 605"…). Ekranda tek oyuncu var: dünya bağlanınca (game.ts attachWorld) ve araştırma penceresi çizilirken çağrılır;
+ * ülkesiz oyunda ortak metin geri gelir. Botların araştırması metni kullanmaz.
+ */
+export function setTechNation(n: NationId | undefined): void {
+  if (n === textNation) return;
+  textNation = n;
+  for (const t of TECH) {
+    const v = n ? NATION_TEXT[n]?.[t.id] : undefined;
+    if (!v && !GENERIC_TEXT.has(t.id)) continue;
+    if (!GENERIC_TEXT.has(t.id)) GENERIC_TEXT.set(t.id, [t.name, t.desc, t.effect]);
+    const g = GENERIC_TEXT.get(t.id)!;
+    t.name = v?.[0] ?? g[0];
+    t.desc = v?.[1] ?? g[1];
+    t.effect = v?.[2] ?? g[2];
+  }
+}
+
 export function aircraftNode(specId: string): TechNode | undefined {
   return TECH_BY_ID[`ac_${specId}`];
 }
@@ -509,6 +557,8 @@ export class Research {
   totalPoints = 0;
   /** Her tamamlanan araştırmada artar (etki önbelleği için). */
   version = 0;
+  /** Tarafın ülkesi (erken erişim): mühendislik düğümlerinin etkisi, önkoşulları ve görünürlüğü ona göre (nationTech.ts). */
+  nation?: NationId;
   /** Araştırma başlarken ödeme: ödenen tutar ya da (para yetmezse) null. Yoksa ücretsiz. */
   payer: ((t: TechNode) => number | null) | null = null;
   refunder: ((amount: number) => void) | null = null;
@@ -535,7 +585,25 @@ export class Research {
   }
 
   available(t: TechNode): boolean {
-    return !t.future && !this.done.has(t.id) && t.requires.every((r) => this.done.has(r));
+    return !t.future && techVisible(t, this.nation) && !this.done.has(t.id) && requiresOf(t, this.nation).every((r) => this.done.has(r));
+  }
+
+  /**
+   * Tarafın ülkesini ver (yeni harekât ve kayıt yükleme). Sırada ülkede görünmeyen düğüm kalmaz; ülkede önkoşulu değişen sıradaki
+   * işin eksik önkoşulları sıraya girer (ülke mühendisliğinden önceki kayıtlar).
+   */
+  setNation(n: NationId | undefined): void {
+    this.nation = n;
+    this.version++;
+    for (const k of SLOT_ORDER) {
+      const sl = this.slots[k];
+      const keep = sl.queue.filter((id) => TECH_BY_ID[id] && techVisible(TECH_BY_ID[id], n));
+      sl.queue.splice(0, sl.queue.length, ...keep);
+      if (this.waiting[k] && !keep.includes(this.waiting[k]!)) this.waiting[k] = null;
+    }
+    for (const k of SLOT_ORDER) {
+      for (const id of [...this.slots[k].queue]) for (const r of requiresOf(TECH_BY_ID[id], n)) this.enqueue(r);
+    }
   }
 
   isActive(id: string): boolean {
@@ -549,8 +617,8 @@ export class Research {
   /** Araştırmayı başlat ya da kuyruğa ekle. Önkoşulları eksikse onları da kendi hatlarına koyar. */
   enqueue(id: string): void {
     const t = TECH_BY_ID[id];
-    if (!t || t.future || this.done.has(id) || this.isActive(id) || this.isQueued(id)) return;
-    for (const r of t.requires) this.enqueue(r);
+    if (!t || t.future || !techVisible(t, this.nation) || this.done.has(id) || this.isActive(id) || this.isQueued(id)) return;
+    for (const r of requiresOf(t, this.nation)) this.enqueue(r);
     this.slots[this.slotOf(t)].queue.push(id);
     this.startNext(this.slotOf(t));
   }
@@ -584,7 +652,7 @@ export class Research {
 
   get mods(): ModEffects {
     if (!this.modsCache || this.modsCache.version !== this.version) {
-      this.modsCache = { version: this.version, mods: computeMods(this.done) };
+      this.modsCache = { version: this.version, mods: computeMods(this.done, undefined, this.nation) };
     }
     return this.modsCache.mods;
   }
@@ -593,7 +661,7 @@ export class Research {
   modsFor(spec: AircraftSpec): ModEffects {
     const c = this.specMods.get(spec.id);
     if (c && c.version === this.version) return c.mods;
-    const mods = computeMods(this.done, spec);
+    const mods = computeMods(this.done, spec, this.nation);
     this.specMods.set(spec.id, { version: this.version, mods });
     return mods;
   }

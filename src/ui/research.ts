@@ -9,7 +9,7 @@
 
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import {
-  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID,
+  AA_GROUP_NAMES, CAT_ICONS, CAT_NAMES, ERA_NAMES, LINE_NAMES, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, setTechNation, techVisible,
   type Era, type ModCategory, type Research, type Slot, type TechNode,
 } from '../sim/tech';
 import { modAppliesTo } from '../sim/mods';
@@ -22,6 +22,7 @@ import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
 import { EARLY } from '../edition';
 import { nationOf, type NationId } from '../sim/nations';
+import { NATION_COLOR } from './nationPick';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
 /** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler (sonraki nesiller eklenecek). */
@@ -105,14 +106,23 @@ export function costOf(t: TechNode): number {
  * çizimde ayarlar; ülkesiz tarafta (eski kayıt) bütün ağaç.
  */
 let boardOrigin: string | undefined;
+/** Panonun ülkesi: mühendislikte ülkeye özel ve gizlenen düğümler, önkoşul eşlemeleri (nationTech.ts). */
+let boardNation: NationId | undefined;
+
+function setBoard(nation: NationId | undefined): void {
+  boardNation = nation;
+  boardOrigin = nationOf(nation)?.origin;
+  setTechNation(nation);
+}
 
 /** Uçak düğümü panonun ülkesinin mi (uçak olmayan düğümler hep görünür). */
 function shown(t: TechNode): boolean {
+  if (t.kind === 'mod') return techVisible(t, boardNation);
   return !boardOrigin || t.kind !== 'aircraft' || (!!t.specId && SPECS[t.specId]?.origin === boardOrigin);
 }
 
 function unlocks(id: string): TechNode[] {
-  return TECH.filter((t) => t.kind === 'aircraft' && !t.future && t.requires.includes(id) && shown(t));
+  return TECH.filter((t) => t.kind === 'aircraft' && !t.future && requiresOf(t, boardNation).includes(id) && shown(t));
 }
 
 // ------------------------------------------------------------------ başlık
@@ -336,7 +346,7 @@ function aircraftDossier(r: Research, t: TechNode, w: World): string {
 
 /** Uçağı açmak için gerekmeyen, araştırıldıkça değerlerine eklenen geliştirmeler. */
 function upgradeBlock(r: Research, sp: AircraftSpec): string {
-  const list = TECH.filter((q) => q.kind === 'mod' && !q.future && modAppliesTo(q.id, sp));
+  const list = TECH.filter((q) => q.kind === 'mod' && !q.future && techVisible(q, r.nation) && modAppliesTo(q.id, sp, r.nation));
   if (!list.length) return '';
   return `<div class="sub">${L('Geliştirmeler · açmak için gerekmez, araştırdıkça eklenir', 'Upgrades · not needed to unlock, added once researched')}</div><div class="ds-reqs">${list.map((q) => {
     const ok = r.done.has(q.id);
@@ -348,10 +358,11 @@ function upgradeBlock(r: Research, sp: AircraftSpec): string {
 }
 
 function reqBlock(r: Research, t: TechNode): string {
-  if (!t.requires.length || t.future) return '';
+  const reqs = requiresOf(t, r.nation);
+  if (!reqs.length || t.future) return '';
   // Ülkenin başlangıçta verilen uçağı (önkoşulları araştırılmadan hizmette): önkoşul listesi yanıltır
-  if (r.done.has(t.id) && t.requires.some((id) => !r.done.has(id))) return '';
-  return `<div class="sub">${L('Önkoşullar', 'Prerequisites')}</div><div class="ds-reqs">${t.requires.map((id) => {
+  if (r.done.has(t.id) && reqs.some((id) => !r.done.has(id))) return '';
+  return `<div class="sub">${L('Önkoşullar', 'Prerequisites')}</div><div class="ds-reqs">${reqs.map((id) => {
     const q = TECH_BY_ID[id];
     if (!q) return '';
     const ok = r.done.has(id);
@@ -369,7 +380,7 @@ function actionRow(r: Research, t: TechNode, st: NodeState, w: World, specId?: s
   let main = '';
   let note = '';
   if (st === 'avail' || st === 'locked') {
-    const missing = t.requires.filter((id) => !r.done.has(id)).length;
+    const missing = requiresOf(t, r.nation).filter((id) => !r.done.has(id)).length;
     main = `<button class="primary" data-act="tech" data-id="${t.id}">${st === 'avail' ? `${L('Araştır', 'Research')} · ${fmtDur(t.time)}${price}` : L(`Önkoşullarla sıraya al (${missing + 1} iş)`, `Queue with prerequisites (${count(missing + 1, 'job')})`)}</button>`;
     if (econ && cost > 0) {
       note = `<p class="muted small">${L('Maliyet başlarken ödenir', 'The cost is paid at the start')}${st === 'locked' ? L(' (önkoşullar da ayrıca ödenir)', ' (prerequisites are paid separately)') : ''}${L("; durdurursan kalan kısmın %80'i geri döner.", '; if you stop, 80% of the remaining part is refunded.')}</p>`;
@@ -390,7 +401,7 @@ function modTable(r: Research, sel: string | null, stage: ResearchStage): string
   const eras: Era[] = stage === 1 ? [1, 2] : [3];
   const head = `<div class="mt-h"></div>${eras.map((e) => `<div class="mt-h">${esc(ERA_NAMES[e])}</div>`).join('')}`;
   const rows = cats.map((c) => {
-    const cells = eras.map((e) => TECH.filter((t) => t.kind === 'mod' && t.era === e && t.cat === c));
+    const cells = eras.map((e) => TECH.filter((t) => t.kind === 'mod' && t.era === e && t.cat === c && shown(t)));
     if (cells.every((x) => !x.length)) return '';
     return `<div class="mt-cat"><span>${CAT_ICONS[c]}</span>${esc(CAT_NAMES[c])}</div>${cells.map((nodes) =>
       `<div class="mt-cell">${nodes.map((t) => itemRow(r, t, sel)).join('')}</div>`).join('')}`;
@@ -411,7 +422,7 @@ function stageNav(r: Research, stage: ResearchStage, kind: 'aircraft' | 'mod'): 
 function itemRow(r: Research, t: TechNode, sel: string | null, extra = ''): string {
   const st = stateOf(r, t);
   return `<div class="it ${st} ${t.id === sel ? 'sel' : ''}" data-act="rsel" data-id="${t.id}">
-    <i class="dot-st"></i><span class="it-n">${esc(t.name)}${extra}</span>${t.effect ? `<small>${esc(t.effect)}</small>` : ''}
+    <i class="dot-st"></i><span class="it-n">${t.nation ? `<i class="it-nat" style="--nc:${NATION_COLOR[t.nation]}" title="${L('Ülkeye özel', 'National')}"></i>` : ''}${esc(t.name)}${extra}</span>${t.effect ? `<small>${esc(t.effect)}</small>` : ''}
     ${st === 'active' ? `<i class="cp-bar" style="width:${(progressOf(r, t) * 100).toFixed(0)}%"></i>` : ''}
   </div>`;
 }
@@ -420,7 +431,7 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
   const st = stateOf(r, t);
   const un = unlocks(t.id);
   const sites = t.kind === 'aa' ? w.structures.filter((s) => s.team === team && s.aa && !s.destroyed).length : 0;
-  const where = t.kind === 'mod' ? `${esc(CAT_NAMES[t.cat!])} · ${esc(ERA_NAMES[t.era])}` : t.kind === 'aa' ? esc(AA_GROUP_NAMES[t.group!]) : L('İhbar ve komuta', 'Warning and control');
+  const where = t.kind === 'mod' ? `${esc(CAT_NAMES[t.cat!])} · ${esc(ERA_NAMES[t.era])}${t.nation ? ` · ${L('ülkeye özel', 'national')}` : ''}` : t.kind === 'aa' ? esc(AA_GROUP_NAMES[t.group!]) : L('İhbar ve komuta', 'Warning and control');
   const gun = gunOf(t);
   const rs = radarOf(t);
   const reach = rs ? flatRange(rs, RADAR_REF_SIZE, 6000) : 0;
@@ -584,7 +595,7 @@ function defenseBoard(r: Research, sel: string | null): string {
 
 /** Sekme için varsayılan seçim: sürmekte olan iş, yoksa ilk başlatılabilir düğüm. */
 export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchStage = 1, nation?: NationId): string | null {
-  boardOrigin = nationOf(nation)?.origin;
+  setBoard(nation);
   const kind = tab === 'arac' ? 'aircraft' : tab === 'mod' ? 'mod' : 'aa';
   const inStage = (t: TechNode) => (t.kind !== 'aircraft' && t.kind !== 'mod' ? true : stageOf(t) === stage) && shown(t);
   const cur = r.slots[tab === 'arac' ? 'vehicle' : tab === 'mod' ? 'tech' : 'defense'].current;
@@ -594,7 +605,7 @@ export function defaultSelection(r: Research, tab: ResearchTab, stage: ResearchS
 }
 
 export function researchBody(r: Research, tab: ResearchTab, w: World, team: number, sel: string | null, stage: ResearchStage = 1): string {
-  boardOrigin = nationOf(w.teams[team]?.nation)?.origin;
+  setBoard(w.teams[team]?.nation);
   const tabs = `<div class="rtabs">${RESEARCH_TABS.map((t) =>
     `<button class="${t.id === tab ? 'active' : ''}" data-act="rtab" data-tab="${t.id}"><b>${t.name}</b><small>${t.sub}</small></button>`).join('')}</div>`;
   let main = '';

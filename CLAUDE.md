@@ -933,7 +933,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `warsim.ulke`, öğreticinin konu listesinden başlayan harekât onu alır). Oyuncu ülkesinin 4 avcısı + 2 saldırı uçağıyla başlar
     (`NATIONS`: İngiltere'de pike uçağı yok, Blenheim), `applyNation` başka ülkelerin başlangıç uçaklarını kapatır. Araştırma panosu
     (`research.ts` `shown`, boş şerit çizilmez, eksen ülkenin ilk yılından) ve fabrikanın üretim listesi (`production.ts`, yıl sırası)
-    yalnız o ülkenin uçakları; mühendislik, hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: botlar (karışık ağaç), pazar,
+    yalnız o ülkenin uçakları; mühendislik ülkeye özel (aşağıda), hava savunma ve radar ortak. Şimdilik ülkesiz kalanlar: botlar (karışık ağaç), pazar,
     ana menü arka planı, senaryolar ve eski kayıtlar. Hangarda (2026-12-09, kullanıcı isteği; `hangar.ts`) bütün ülkelerin uçaklarına bakılır:
     ülke sekmeleri (`NATIONS` sırasıyla, uçak sayısıyla), ülkenin uçakları nesil satırlarında (şerit, sonra yıl sırası; telefonda tek akış,
     nesil kısaltması ayraç); hangar oyuncunun ülkesiyle açılır, başka ülkenin uçağında araştırma satırı "başka ülkenin ağacında".
@@ -944,6 +944,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     zincir uzadıkça yılının sağına kayar. Erken erişimin yeni uçakları (`EARLY` bloğu, `fresh()`) panoda kartın sağ üst köşesinde sarı kuşakla görünür
     (`TechNode.fresh`, `style.css` `.cp.fresh`). Deneme scratchpad `ulke/dene.cjs` (kartlar, harekât, pano, üretim),
     `ulke/ulke_kayit.ts` (kurulum ve kayıt), `ulke/ulke_agac.ts` (ülke ağaçlarını yazdırır).
+  - **Ülkeye özel mühendislik** (2026-12-10, kullanıcı isteği: "gelişmiş motor geliştirmesi her uçağı güçlendirmesin, daha spesifik
+    olsun; aşırı fazla olmasın"; `sim/nationTech.ts`): ortak mühendislik düğümleri kimliğiyle kalır (kayıt, uçak önkoşulu, botlar); ülke
+    seçen oyuncuda o ülkenin gerçek geliştirmesinin adını, açıklamasını ve daralmış etkisini taşır (`VARIANTS`; metin `tech.ts`
+    `setTechNation`, etki `mods.ts` `computeMods(done, spec, nation)`). Her ülkeye 2–3 kendi düğümü (`NATION_NODES`, `TechNode.nation`;
+    listede ülke renginde eğik işaret `.it-nat`): Sabre, Oboe, R-3350, APS-13, Jumo, GM-1, Mikulin, VK-107, Pokrışkin, Kinsei, Homare,
+    donanma eğitimi. Ülkeye yaramayan düğüm gizlenir (`NATION_HIDE`, `techVisible`); birkaç uçağın motor önkoşulu kendi motorunun
+    düğümüne geçer (`NATION_REQ`, `requiresOf`: Typhoon → Sabre, MiG-3 ve Pe-8 → Mikulin, Ki-84 ve N1K2 → Homare, D3A, Ki-45, Ki-51 →
+    Kinsei). `Research.setNation` (`applyNation` ve kayıt yükleme) görünmeyen sıradakileri atar, eksik önkoşulları sıraya ekler.
+    Uçak başına toplam kazanç ortağa yakın (sıra motor +%6 ve +600 m, yıldız motor +%12, yakıtla alçakta +%14; yıldız motor ailesini
+    tek düğüm kapsıyorsa o düğüm +%12). Gerçekte olmayan kazanç yok: Alman B4 motorlarına C3, Peregrine'e güç, Sovyet ve Japon
+    pervanelilerine jiroskoplu nişangâh (yalnız jetler), Alman ve Sovyet pilotlarına G elbisesi, İngiliz jetlerine radar telemetresi.
+    Japon su-metanolü acil gücü olmayan Homare ve Kasei 23'e `ModEffects.wepAdd` ile (+%10; `aero.ts` `wepFactor`). Botlar ülkesiz:
+    ortak ağaç, ortak etkiler. Hangarın geliştirme listesi oyuncunun ülkesinin uçaklarında ülke sürümünü gösterir. Deneme: scratchpad
+    `muh/test.ts` (görünürlük, önkoşullar, sıra, uçak başına etki dökümü, eski kayıt, bot).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).

@@ -127,7 +127,7 @@ export function nationPickHtml(selected: NationId): string {
   const sel = NATIONS.find((n) => n.id === selected) ?? NATIONS[0];
   return `<div class="np-pop" data-mm="natclose"><div class="np-card" role="dialog" aria-label="${L('Ülkeni seç', 'Choose your nation')}">
     <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}</h3>
-      <p class="muted small">${L('Başlangıç uçakların, araştırma ağacın ve fabrikandaki üretim listesi bu ülkenin olur. Mühendislik ve hava savunması herkeste ortak.', 'Your starting aircraft, research tree and factory production list come from this nation. Engineering and air defence are shared by all.')}</p>
+      <p class="muted small">${L('Başlangıç uçakların, araştırma ağacın, mühendislik geliştirmelerin ve fabrikandaki üretim listesi bu ülkenin olur. Hava savunması herkeste ortak.', 'Your starting aircraft, research tree, engineering upgrades and factory production list come from this nation. Air defence is shared by all.')}</p>
       <button class="icon" data-mm="natclose" title="${L('Kapat', 'Close')}">×</button></div>
     <div class="np-row">${NATIONS.map((n) => card(n, n.id === sel.id)).join('')}</div>
     <div class="np-foot"><span class="muted small">${L('Bazı ülkelerin ağacında henüz eksik uçaklar var.', 'Some nations are still missing aircraft in their trees.')}</span>

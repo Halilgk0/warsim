@@ -295,7 +295,10 @@ export function deserializeWorld(d: SaveData): World {
     t.lastStand = ts.lastStand ?? null;
     t.flow = ts.flow ? { ...ts.flow } : {};
     if (ts.sandbox) t.sandbox = { ...ts.sandbox };
-    if (ts.nation) t.nation = ts.nation;
+    if (ts.nation) {
+      t.nation = ts.nation;
+      t.research.setNation(ts.nation);
+    }
   }
   let maxAirframe = 0;
   for (const o of d.structures) {

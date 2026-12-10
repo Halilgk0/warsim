@@ -15,7 +15,7 @@ import type { AircraftSpec } from './specs';
 import { damageEffects } from './damage';
 import { groundLevel } from '../terrain';
 import { sigma, soundSpeed } from '../atmosphere';
-import { dragAt, fuelFlowAt, liftLimitG, pitchAuthority, rollRateAt, stallSpeedAt, sustainableLoad, thrustAt } from './aero';
+import { dragAt, fuelFlowAt, liftLimitG, pitchAuthority, rollRateAt, stallSpeedAt, sustainableLoad, thrustAt, wepFactor } from './aero';
 import { DEG, G, clamp, moveToward, rotateByAngularVelocity } from '../../core/math';
 
 /** Flap + iniş takımı açıkken parazit sürükleme çarpanı (takım ≈ +0,02, tam flap ≈ +0,03 Cd0). */
@@ -276,7 +276,7 @@ function updateEngine(ac: Aircraft, dt: number): void {
   } else {
     st.spool = moveToward(st.spool, ctl.throttle, dt / Math.max(e.spool, 0.2));
   }
-  const canWep = ac.mods.wep && e.wep > 1 && e.kind !== 'jet' && ac.wepTime < WEP_LIMIT;
+  const canWep = wepFactor(ac.spec, ac.mods) > 1 && e.kind !== 'jet' && ac.wepTime < WEP_LIMIT;
   st.wep = ctl.wep && canWep && ctl.throttle > 0.95;
   if (st.wep) ac.wepTime += dt;
   else ac.wepTime = Math.max(0, ac.wepTime - dt * 0.25);

@@ -27,6 +27,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     en: 'National paths in the research tree: each aircraft unlocks from the previous aircraft of its own country.',
   },
   {
+    id: 'ulke-muhendislik',
+    tr: 'Ülkeye özel mühendislik: geliştirmeler ülkenin kendi motorlarına ve uçaklarına göre (Merlin, Daimler-Benz, Klimov, Homare…); motor geliştirmesi yalnız o motoru taşıyan uçakları güçlendirir. Her ülkeye 2–3 kendine özgü geliştirme.',
+    en: 'Nation-specific engineering: upgrades follow each country’s own engines and aircraft (Merlin, Daimler-Benz, Klimov, Homare…); an engine upgrade only improves aircraft with that engine. Two or three unique upgrades per country.',
+  },
+  {
     id: 'sandbox',
     tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası ve haritada üs yeri; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
     en: 'Basic sandbox mode: starting money and your base position in New campaign; in game, the Menu switches off build, research and production times.',

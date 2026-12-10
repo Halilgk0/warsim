@@ -18,7 +18,7 @@ import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
 import { MAP_LAYERS, QUALITY, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
-import { aircraftNode } from './sim/tech';
+import { aircraftNode, setTechNation } from './sim/tech';
 import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
@@ -575,6 +575,8 @@ export class Game {
     this.hangar.hasAircraft = (id) => !aircraftNode(id) || this.world.teams[this.playerTeam].research.hasAircraft(id);
     this.hangar.research = () => this.world.teams[this.playerTeam]?.research ?? null;
     this.hangar.nation = () => this.world.teams[this.playerTeam]?.nation;
+    // Mühendislik düğümlerinin adları oyuncunun ülkesine göre (nationTech.ts)
+    setTechNation(w.teams[w.playerTeam]?.nation);
     this.planner.close();
     this.build.close();
     if (this.modals.isOpen) this.modals.close();

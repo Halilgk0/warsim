@@ -3,6 +3,8 @@
 // (motor, kanat); donanım geliştirmeleri araştırıldıkça uçağın değerlerine eklenir. Uçak kalkarken o anki etkileri alır.
 
 import type { AircraftSpec } from './aircraft/specs';
+import type { NationId } from './nations';
+import { NATION_FX, NATION_HIDE } from './nationTech';
 
 export interface ModEffects {
   /** Tüm pistonlu motorlar. */
@@ -15,6 +17,8 @@ export interface ModEffects {
   inlineCritAdd: number;
   /** Acil güç (su-metanol / WEP) kullanılabilir. */
   wep: boolean;
+  /** Kendi acil gücü olmayan motora (spec `wep` 1) ülke geliştirmesiyle gelen acil güç payı (Japon su-metanolü: 0,1). */
+  wepAdd: number;
   /** Pervane statik itki çarpanı (sabit devirli pervane). */
   staticThrustMul: number;
   jetThrustMul: number;
@@ -62,6 +66,7 @@ export const BASE_MODS: ModEffects = {
   lowAltBoost: 0,
   inlineCritAdd: 0,
   wep: false,
+  wepAdd: 0,
   staticThrustMul: 1,
   jetThrustMul: 1,
   hpMul: 1,
@@ -139,18 +144,28 @@ const EFFECTS: Record<string, { apply: Apply; applies?: Applies }> = {
   j_radarsight: { apply: (m) => { m.aimMul *= 0.72; m.fireRangeMul *= 1.15; }, applies: (s) => jet(s) && fighter(s) },
 };
 
-/** Araştırılmış modifikasyonların etkisi; uçak verilirse yalnız ona uygun olanlar. */
-export function computeMods(done: Iterable<string>, spec?: AircraftSpec): ModEffects {
+/**
+ * Düğümün etkisi: ülke seçen tarafta ülke sürümü (nationTech.ts; ülkede gizlenen düğümün etkisi yok), yoksa ortak etki. Başka
+ * ülkenin düğümünün ortak etkisi olmadığı için etkisizdir.
+ */
+function effectOf(id: string, nation?: NationId): { apply: Apply; applies?: Applies } | undefined {
+  if (!nation) return EFFECTS[id];
+  if (NATION_HIDE[nation]?.includes(id)) return undefined;
+  return NATION_FX[nation]?.[id] ?? EFFECTS[id];
+}
+
+/** Araştırılmış modifikasyonların etkisi; uçak verilirse yalnız ona uygun olanlar. nation: araştıran tarafın ülkesi. */
+export function computeMods(done: Iterable<string>, spec?: AircraftSpec, nation?: NationId): ModEffects {
   const m: ModEffects = { ...BASE_MODS };
   for (const id of done) {
-    const e = EFFECTS[id];
+    const e = effectOf(id, nation);
     if (e && (!spec || !e.applies || e.applies(spec))) e.apply(m);
   }
   return m;
 }
 
 /** Bu modifikasyonun bir etkisi var mı ve bu uçağa uygulanır mı (hangar listesi için). */
-export function modAppliesTo(id: string, spec: AircraftSpec): boolean {
-  const e = EFFECTS[id];
+export function modAppliesTo(id: string, spec: AircraftSpec, nation?: NationId): boolean {
+  const e = effectOf(id, nation);
   return !!e && (!e.applies || e.applies(spec));
 }

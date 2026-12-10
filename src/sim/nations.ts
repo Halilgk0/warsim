@@ -1,6 +1,7 @@
 // Ülke seçimi (erken erişim, 2026-12-08 kullanıcı isteği): oyuncu harekâtın başında bir ülke seçer. Başlangıç uçakları o
-// ülkenindir; araştırma panosunda ve fabrikanın üretim listesinde yalnız o ülkenin uçakları görünür. Mühendislik, hava savunma
-// ve radar ortak kalır. Botlar şimdilik ülkesiz (karışık ağaç). Ülkesiz eski kayıtlar eskisi gibi bütün ağacı görür.
+// ülkenindir; araştırma panosunda ve fabrikanın üretim listesinde yalnız o ülkenin uçakları görünür. Hava savunma ve radar ortak
+// kalır; mühendislik 2026-12-10'dan beri ülkeye göre (nationTech.ts). Botlar şimdilik ülkesiz (karışık ağaç). Ülkesiz eski
+// kayıtlar eskisi gibi bütün ağacı görür.
 //
 // Başlangıç filosu her ülkede 4 avcı + 2 saldırı uçağı (eski düzen: 4 Hurricane I + 2 Ju 87 B). Ülkenin en eski avcısı ve en
 // eski iki kişilik saldırı uçağı; ülkenin ağacında böyle bir uçak yoksa (İngiltere'nin pike uçağı yok) en eski bombardıman.
@@ -52,5 +53,5 @@ export function applyNation(r: Research, n: NationDef): void {
     if (t.kind === 'aircraft' && t.starting && t.specId && SPECS[t.specId]?.origin !== n.origin) r.done.delete(t.id);
   }
   for (const id of n.research) r.done.add(`ac_${id}`);
-  r.version++;
+  r.setNation(n.id);
 }

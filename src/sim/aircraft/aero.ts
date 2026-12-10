@@ -68,6 +68,15 @@ export function critAltitude(s: AircraftSpec, mods: ModEffects): number {
   return e.critAlt;
 }
 
+/**
+ * Acil güç çarpanı (1 = yok): motorun kendi acil gücü araştırmayla (m_wep) açılır; acil gücü olmayan motora ülke geliştirmesi
+ * pay ekleyebilir (Japon su-metanolü, mods.ts `wepAdd`).
+ */
+export function wepFactor(s: AircraftSpec, mods: ModEffects): number {
+  const e = s.engine;
+  return e.wep > 1 ? (mods.wep ? e.wep : 1) : 1 + mods.wepAdd;
+}
+
 /** Tek motorun bu irtifada vereceği azami güç (kW, askerî güç, acil güç hariç). */
 export function enginePowerKW(s: AircraftSpec, h: number, mods: ModEffects): number {
   const e = s.engine;
@@ -115,7 +124,7 @@ export function thrustAt(s: AircraftSpec, v: number, h: number, st: ThrustState,
     if (st.afterburner && e.abKn) T += (e.abKn - (e.kn ?? 0)) * 1000 * e.count * sg * (1 + 0.3 * M);
     return T * engineMul;
   }
-  const wep = st.wep && mods.wep && e.wep > 1 ? e.wep : 1;
+  const wep = st.wep ? wepFactor(s, mods) : 1;
   const P = enginePowerKW(s, h, mods) * 1000 * e.count * st.throttle * wep;
   const eta = e.propEff * (1 - 0.6 * smoothstep(0.6, 0.92, M));
   const v1 = PROP_V1 / mods.staticThrustMul;
@@ -187,7 +196,7 @@ export function fuelFlowAt(s: AircraftSpec, h: number, st: ThrustState, mods: Mo
     if (st.afterburner && e.abKn) f += (e.abKn - (e.kn ?? 0)) * 1000 * e.count * sg * e.tsfc * 2.6;
     return f / 3600;
   }
-  const wep = st.wep && mods.wep && e.wep > 1 ? e.wep : 1;
+  const wep = st.wep ? wepFactor(s, mods) : 1;
   const P = enginePowerKW(s, h, mods) * e.count * Math.max(st.throttle, 0.06) * wep;
   // Zengin karışım yüksek güçte daha çok yakar (kg/kWh)
   const sfc = 0.28 + 0.12 * st.throttle * st.throttle + (wep > 1 ? 0.06 : 0);
