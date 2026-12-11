@@ -11641,6 +11641,8 @@ export interface ModelShape {
   airframe: THREE.BufferGeometry[];
   /** Cam (kabin, camlı burun, taret kubbeleri). */
   glassGeos: THREE.BufferGeometry[];
+  /** Küçük parçalar (anten direği ve teli, namlular, pitot) ve pervaneler (göbek ve palalar, duruş açısında). */
+  details: THREE.BufferGeometry[];
   bb: THREE.Box3;
   props: { x: number; y: number; z: number; r: number }[];
   /** (y, z)'de gövdenin sağ yan yüzünün x'i (eksene en yakın, x > 0,2; ışın yoklaması, az çağrılır). */
@@ -11656,6 +11658,7 @@ export function modelShape(kind: string, detail = 0): ModelShape {
   return {
     airframe: [c.solid, ...joints.map((j) => j.solid)].filter((g): g is Geo => !!g),
     glassGeos: [c.glass, ...joints.map((j) => j.glass)].filter((g): g is Geo => !!g),
+    details: [c.detail, ...joints.map((j) => j.detail), ...c.joints.filter((j) => j.name.startsWith('pervane')).flatMap((j) => [j.solid, j.detail])].filter((g): g is Geo => !!g),
     bb: c.bb.clone(),
     props: c.props.map((p) => ({ x: p.x ?? 0, y: p.y ?? 0, z: p.z, r: p.r })),
     side: (y, z) => body.hull(y, z)?.point.x ?? null,

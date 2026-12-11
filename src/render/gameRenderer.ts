@@ -33,7 +33,9 @@ import { Clouds } from './clouds';
 import { archU } from './arch';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
+import { FestiveFx } from './festiveFx';
 import { equippedSkin, skinVersion } from '../skins';
+import { SPECS } from '../sim/aircraft/specs';
 import { EARLY } from '../edition';
 import { FLORA_DIST, onSettingsChange, quality, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
@@ -240,6 +242,8 @@ export class GameRenderer {
   private structGroup = new THREE.Group();
   private bombViews = new Map<number, THREE.Mesh>();
   private effects = new Effects();
+  /** Efsanevi yılbaşı görünümlerinin patlaması (erken erişim): havai fişek, paraşütlü hediyeler (festiveFx.ts). */
+  private festFx = new FestiveFx();
   private tracers = new Tracers();
   private rockets = new RocketViews();
   private debris = new Debris();
@@ -311,7 +315,7 @@ export class GameRenderer {
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.structGroup, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
-    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh);
+    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.festFx.group);
     // Ok biçimli simge: burun +Z, XZ düzleminde
     const arrow = new THREE.Shape();
     arrow.moveTo(0, 1);
@@ -400,6 +404,7 @@ export class GameRenderer {
     this.scenery.setQuality(q.treeNear, q.treeThin, q.treeFade, q.settle, q.models ? (q.ground ? 2 : 1) : 0);
     setRockDetail(q.models > 0);
     this.effects.setLimit(q.puffs);
+    this.festFx.setQuality(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     waterU.waterQ.value = q.water ? 1 : 0;
@@ -472,6 +477,7 @@ export class GameRenderer {
     this.labelSize.clear();
     this.structGroup.clear();
     this.effects.clear();
+    this.festFx.clear();
     this.contrails.clear();
     this.debris.clear();
     for (const d of this.ratoDrops) this.scene.remove(d.g);
@@ -567,6 +573,8 @@ export class GameRenderer {
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
+    if (settings.map.effects) this.festFx.update(simDt, this.camera, this.renderer.domElement.clientHeight, this.rig.modelScale);
+    else this.festFx.group.visible = false;
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (!draw) return;
@@ -1798,6 +1806,20 @@ export class GameRenderer {
     m.fine = m.fine.filter((o) => !gone.has(o));
   }
 
+  /**
+   * Oyuncunun efsanevi yılbaşı görünümlü uçağı patladı (erken erişim, ayar açık): olağan patlamanın içine "Yılbaşı gecesi"nde
+   * havai fişek, "Noel Baba'nın kızağı"nda paraşütlü hediyeler ve altın toz karışır. ground: yere çakıldı.
+   */
+  private festiveBoom(specId: string | undefined, team: number | undefined, pos: THREE.Vector3, vel: THREE.Vector3 | undefined, ground: boolean, vis: number): void {
+    if (!settings.graphics.festive || team !== this.playerTeam || !specId) return;
+    const spec = SPECS[specId];
+    const skin = spec ? equippedSkin(spec) : null;
+    // Uçak uzaktan büyütülerek çizilir (modelScale): fişekler de en az onun kadar büyür
+    const k = Math.max(vis, this.rig.modelScale);
+    if (skin?.type === 'gece') this.festFx.fireworks(pos, vel, ground, k, this.effects);
+    else if (skin?.type === 'kizak') this.festFx.presents(pos, vel, ground, k, this.effects, this.camera.position);
+  }
+
   private consumeEvents(w: World, vis: number): void {
     const fx = settings.map.effects;
     for (const e of w.events) {
@@ -1808,6 +1830,7 @@ export class GameRenderer {
           break;
         case 'airExplosion':
           this.effects.airExplosion(e.pos, Math.min(vis, 12), e.size, e.vel);
+          if (EARLY) this.festiveBoom(e.spec, e.team, e.pos, e.vel, false, vis);
           break;
         case 'debris':
           this.debris.spawn(e.pos, e.vel, e.count, e.size, e.burning);
@@ -1817,6 +1840,7 @@ export class GameRenderer {
           break;
         case 'crash':
           this.effects.crash(e.pos, vis);
+          if (EARLY) this.festiveBoom(e.spec, e.team, e.pos, undefined, true, vis);
           break;
         case 'flak':
           this.effects.flak(e.pos, vis, e.size);

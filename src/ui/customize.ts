@@ -1,8 +1,9 @@
 // Özelleştirme (erken erişim, 2026-12-10): ana menüden açılan yılbaşı görünümleri penceresi. Hangara benzer ama aynısı değil:
-// gece mavisi sahne, kar yağar, uçak karlı zeminin üstünde süzülür; solda ülke sekmeleri ve uçaklar, sağda uçağın iki görünümü
+// gece mavisi sahne, kar yağar, uçak karlı zeminin üstünde süzülür; solda ülke sekmeleri ve uçaklar, sağda uçağın iki ya da üç görünümü
 // ve standart boya (nadirlik, kaç uçakta bulunduğu). Karta dokunmak önizler, "Kuşan" seçer (skins.ts, cihazda saklanır). Görünümler
 // yılbaşı ikmal sandığından çıkar (ui/giftBox.ts): sahip olunmayan kilitli, önizlenir ama kuşanılmaz.
 // Önizlemede gece kipinde yapı ışıkları da yanar (archNight 1, yalnız bu pencerenin çiziminde). Sürükleyerek döner.
+// Süslerin ışıkları (ren geyiğinin kırmızı burnu, kızağın fenerleri) gerçek nokta ışık; anahtar ışık gölge düşürür (Düşük kalitede yok).
 
 import * as THREE from 'three';
 import { SPEC_LIST, originName, type AircraftSpec } from '../sim/aircraft/specs';
@@ -112,6 +113,13 @@ export class CustomizeBox {
   private snow!: THREE.Points;
   private readonly flake = { speed: new Float32Array(FLAKES), phase: new Float32Array(FLAKES) };
   private lights!: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight; rim: THREE.DirectionalLight };
+  /** Gölge alan zemin (anahtar ışığın gölgesi). */
+  private shade!: THREE.Mesh;
+  /**
+   * Süs ışıkları havuzu (kırmızı burun, fenerler): sayısı sabit, kullanılmayan söner; ışık sayısı değişse bütün gölgelendiriciler
+   * yeniden derlenirdi (uçak değiştirirken takılma).
+   */
+  private readonly glowLights: THREE.PointLight[] = [];
   private model: AircraftModel | null = null;
   private spec: AircraftSpec | null = null;
   /** Önizlenen görünüm ('' standart boya). */
@@ -153,14 +161,23 @@ export class CustomizeBox {
     key.position.set(3, 2.5, 4);
     const rim = new THREE.DirectionalLight(0xbfd2ff, 0.9);
     rim.position.set(-3, 5, -3);
+    // Gölge: boynuz, çan, kızak ve hediyeler gövdeye ve kara gölge düşürür (çerçeve modelin boyuna göre, placeModel)
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.03;
     this.lights = { hemi, key, rim };
     this.scene.add(hemi, key, rim, this.pivot);
+    for (let i = 0; i < 4; i++) this.glowLights.push(new THREE.PointLight(0xffffff, 0, 3, 1.6));
 
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: snowFloor(), transparent: true, depthWrite: false }));
     this.floor.renderOrder = -2;
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
     this.blob.renderOrder = -1;
-    this.scene.add(this.floor, this.blob);
+    this.shade = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x0b1630, opacity: 0.3, depthWrite: false }));
+    this.shade.receiveShadow = true;
+    this.shade.renderOrder = -1;
+    this.scene.add(this.floor, this.blob, this.shade);
 
     const pos = new Float32Array(FLAKES * 3);
     const g = new THREE.BufferGeometry();
@@ -192,6 +209,9 @@ export class CustomizeBox {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setClearColor(0x000000, 0);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      // Gölge yalnız Orta ve Yüksek kalitede (pencere ilk açılırken)
+      this.renderer.shadowMap.enabled = settings.graphics.quality !== 'low';
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.bindDrag(this.renderer.domElement);
     }
     this.el.querySelector('.cz-stage')!.prepend(this.renderer.domElement);
@@ -217,7 +237,7 @@ export class CustomizeBox {
     const tabs = this.origins.map((o) => `<button data-cz="nat" data-v="${esc(o)}"><b>${esc(originName(o))}</b></button>`).join('');
     return `<div class="cz-card" tabindex="-1">
       <div class="cz-head">
-        <div class="cz-title"><h2>${L('Özelleştirme', 'Customise')}</h2><p>${L('Yılbaşı görünümleri: her uçağa iki tane, yılbaşı ikmal sandığından çıkar. Kuşandığın görünüm oyunda kendi uçaklarında görünür.', 'Holiday looks: two for every aircraft, won from the New Year supply crate. The one you equip appears on your own aircraft in game.')}</p></div>
+        <div class="cz-title"><h2>${L('Özelleştirme', 'Customise')}</h2><p>${L('Yılbaşı görünümleri: her uçağa iki ya da üç tane, yılbaşı ikmal sandığından çıkar. Kuşandığın görünüm oyunda kendi uçaklarında görünür.', 'Holiday looks: two or three for every aircraft, won from the New Year supply crate. The one you equip appears on your own aircraft in game.')}</p></div>
         <div class="cz-nats">${tabs}</div>
         <button class="close" data-cz="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>
       </div>
@@ -332,7 +352,7 @@ export class CustomizeBox {
       const have = skinsFor(s).filter((k) => ownsSkin(s.id, k.id)).length;
       return `<button class="cz-ac${s === this.spec ? ' active' : ''}" data-cz="ac" data-v="${s.id}">
         <img src="${base}uretim/kart-${s.id}.webp" alt="" decoding="async" loading="lazy" onerror="this.remove()">
-        <span><b>${esc(s.abbr)}</b><small>${esc(s.name)}</small></span>${have ? `<em class="cz-have">${have}/2</em>` : ''}
+        <span><b>${esc(s.abbr)}</b><small>${esc(s.name)}</small></span>${have ? `<em class="cz-have">${have}/${skinsFor(s).length}</em>` : ''}
         ${eq ? `<i class="cz-dot r-${eq.rarity}" title="${esc(`${eq.name} · ${eq.variant}`)}"></i>` : ''}</button>`;
     }).join('');
     box.scrollTop = keep;
@@ -376,12 +396,43 @@ export class CustomizeBox {
     // Takım toplanmış (uçak karın üstünde süzülür)
     for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (model.joints[n]) model.joints[n].visible = false;
     const skin = skinsFor(spec).find((s) => s.id === this.look);
-    if (skin) applyFestive(model, spec.model, skin, true, 1);
+    const view = skin ? applyFestive(model, spec.model, skin, true, 1) : null;
+    // Uçak ve süsleri (saydam olmayan parçalar) kendine ve zemine gölge düşürür
+    model.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material) || m.material.transparent) return;
+      m.castShadow = true;
+      m.receiveShadow = true;
+    });
     this.pivot.add(model.root);
     this.model = model;
     const r = model.radius;
     this.radius = r;
     const fy = -r * 0.5;
+    // Süs ışıkları modelle döner; fazlası söner
+    const glow = view?.glow ?? [];
+    this.glowLights.forEach((l, i) => {
+      const g = glow[i];
+      l.userData.k = g ? g.k : 0;
+      if (g) {
+        l.color.setHex(g.color);
+        l.position.copy(g.p);
+      }
+      l.distance = Math.max(2.5, r * 0.45);
+      this.pivot.add(l);
+    });
+    this.applyGlow();
+    // Gölge çerçevesi modelin boyunda (ışık yönü aynı)
+    const key = this.lights.key;
+    key.position.set(3, 2.5, 4).normalize().multiplyScalar(r * 3);
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -r * 1.4;
+    sc.right = sc.top = r * 1.4;
+    sc.near = r * 0.5;
+    sc.far = r * 6;
+    sc.updateProjectionMatrix();
+    this.shade.scale.setScalar(r * 2.6);
+    this.shade.position.y = fy + r * 0.004;
     this.floor.scale.setScalar(r * 2.6);
     this.floor.position.y = fy;
     this.blob.scale.set(spec.span * 0.5, 1, model.length * 0.5);
@@ -410,6 +461,12 @@ export class CustomizeBox {
     this.el.querySelector('.cz-stage')?.classList.toggle('day', !n);
     const b = this.el.querySelector<HTMLElement>('[data-cz="night"]');
     if (b) b.innerHTML = n ? `☾ <span>${L('Gece', 'Night')}</span>` : `☀ <span>${L('Gündüz', 'Day')}</span>`;
+    this.applyGlow();
+  }
+
+  /** Süs ışıkları: gece çevresini aydınlatır (kırmızı burun gövdenin ucunu kızıla boyar), gündüz soluk. */
+  private applyGlow(): void {
+    for (const l of this.glowLights) l.intensity = (l.userData.k as number ?? 0) * (this.night ? 2.6 : 0.6);
   }
 
   private bindDrag(cv: HTMLCanvasElement): void {

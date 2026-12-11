@@ -219,7 +219,8 @@ export interface Parachute {
 }
 
 export type SimEvent =
-  | { kind: 'airExplosion'; pos: Vector3; size: number; vel?: Vector3 }
+  /** spec ve team: patlayan uçağın türü ve tarafı (yılbaşı görünümünün özel patlaması, render/festiveFx.ts). */
+  | { kind: 'airExplosion'; pos: Vector3; size: number; vel?: Vector3; spec?: string; team?: number }
   /**
    * Uçak parçalanması (çizim kendi modelini böler; 2026-11-21): havada infilakta bütün parçalar ayrılır, kanat koptuğunda
    * o kanat, gövde dağıldığında kuyruk. side: kopan kanat (+1 sol, −1 sağ; model ekseni +x sol kanat).
@@ -227,7 +228,7 @@ export type SimEvent =
   | { kind: 'breakup'; id: number; model: string; pos: Vector3; quat: Quaternion; vel: Vector3; mode: 'explode' | 'wing' | 'tail'; side: number; fire: boolean }
   | { kind: 'debris'; pos: Vector3; vel: Vector3; count: number; size: number; burning: boolean }
   | { kind: 'groundExplosion'; pos: Vector3; size: number }
-  | { kind: 'crash'; pos: Vector3 }
+  | { kind: 'crash'; pos: Vector3; spec?: string; team?: number }
   | { kind: 'flak'; pos: Vector3; size: number }
   | { kind: 'hit'; pos: Vector3 }
   | { kind: 'groundHit'; pos: Vector3; water: boolean }
@@ -2043,7 +2044,7 @@ export class World {
   private disintegrate(ac: Aircraft): void {
     ac.status = 'dead';
     ac.velocity(_v);
-    this.events.push({ kind: 'airExplosion', pos: ac.pos.clone(), size: ac.spec.size, vel: _v.clone() });
+    this.events.push({ kind: 'airExplosion', pos: ac.pos.clone(), size: ac.spec.size, vel: _v.clone(), spec: ac.spec.id, team: ac.team });
     this.breakup(ac, 'explode', 0);
     this.events.push({
       kind: 'debris', pos: ac.pos.clone(), vel: _v.clone().multiplyScalar(0.75), count: 2 + Math.round(ac.spec.size * 0.3),
@@ -2117,7 +2118,7 @@ export class World {
     }
     ac.status = 'dead';
     ac.pos.y = groundLevel(ac.pos.x, ac.pos.z);
-    this.events.push({ kind: 'crash', pos: ac.pos.clone() });
+    this.events.push({ kind: 'crash', pos: ac.pos.clone(), spec: ac.spec.id, team: ac.team });
   }
 
   // ------------------------------------------------------------------ adım

@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isSkinMaterial, modelShape, type AircraftModel, type ModelShape } from './models';
 import { linkAtmosphere } from './atmosphere';
-import { LampSet } from './lamps';
+import { FOG_FADE, LampSet } from './lamps';
+import { archU } from './arch';
+import { antlerGeo, bellGeo, bowGeo, clean, merge, mirrorX, paint, sleighGeo, SLEIGH, SLEIGH_PROBES } from './festiveGeo';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import type { SkinDef } from '../skins';
 
@@ -307,6 +309,16 @@ interface Survey {
   /** Burnun önündeki sınır: tek motorluda pervanenin gerisi (çelenk bunun önüne geçmez). */
   front: number;
   bb: THREE.Box3;
+  /** Eksen boyunca ilk cam (kabinin ön camı; yoksa null): ren geyiğinin boynuzları bunun önüne. */
+  glassFront: number | null;
+  /** Kanadın gövdeye girdiği yerde hücum ve firar kenarı (z). */
+  rootLE: number;
+  rootTE: number;
+  /** Tek dikey kuyruğun kökü (yoksa null) ve kuyruk yüzeylerinin en önü (z): kızak bunların önünde kalır. */
+  finRoot: number | null;
+  tailFront: number;
+  /** z'de eksen boyunca (|x| ≤ w) cam var mı. */
+  glassAt: (z: number, w: number) => boolean;
 }
 
 const surveys = new Map<string, Survey>();
@@ -555,7 +567,17 @@ function survey(kind: string, detail: number): Survey {
     }
   }
 
-  const s: Survey = { span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, nose: noseRing, front: nose, bb };
+  // Kabinin ön camı: burnun gerisinden ilk cam (ren geyiğinin boynuzları)
+  let glassFront: number | null = null;
+  for (let z = nose; z > bb.min.z + len * 0.25; z -= cell) if (glassAt(z, 0.3)) {
+    glassFront = z;
+    break;
+  }
+  const rootLE = rootSt ? g.zOf(rootSt.run.f) : bb.min.z + len * 0.7;
+  const s: Survey = {
+    span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, nose: noseRing, front: nose, bb,
+    glassFront, rootLE, rootTE, finRoot: fins.length && !twin ? fins[0].le[0].z : null, tailFront, glassAt,
+  };
   surveys.set(key, s);
   return s;
 }
@@ -679,6 +701,12 @@ class Slices {
 function slicesOf(kind: string, detail: number): Slices {
   const sh = modelShape(kind, detail);
   return new Slices([...sh.airframe, ...sh.glassGeos], sh.bb.min.z - 1, sh.bb.max.z + 1);
+}
+
+/** Küçük parçalar dahil (anten teli, namlu, pitot): yalnız değme yoklaması için (sırt çizgisi tel yüzünden şaşmasın). */
+function fullSlicesOf(kind: string, detail: number): Slices {
+  const sh = modelShape(kind, detail);
+  return new Slices([...sh.airframe, ...sh.glassGeos, ...sh.details], sh.bb.min.z - 1, sh.bb.max.z + 1);
 }
 
 /** Kesit zarfının açı sayısı (kurdele ve sim). */
@@ -1009,7 +1037,73 @@ const MAT = {
   star: new THREE.MeshPhongMaterial({ color: 0xf2c64a, specular: 0xfff2c0, shininess: 80, emissive: 0x6a4a08, flatShading: true }),
   wreath: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   ribbon: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 55, side: THREE.DoubleSide }),
+  /** Altın (çanlar, kızağın şeritleri, kayaklar): renkli yansıma metal gibi parlar. */
+  gold: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffe2a0, shininess: 120, emissive: 0x2a1c04, side: THREE.DoubleSide }),
+  /** Boynuz: mat, hafif ipeksi. */
+  antler: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x30281e, shininess: 18 }),
+  /** Kumaş (çuval, kadife minder, yaprak). */
+  matte: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  /** Cilalı kızıl ahşap ve hediye kağıdı. */
+  lacquer: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 70 }),
+  nose: noseMaterial(),
+  halo: haloMaterial(),
+  lantern: lanternMaterial(),
 };
+
+/** Ren geyiğinin kırmızı burnu: parlak cilalı kırmızı, kendinden ışıklı; yavaşça nefes alır gibi parlayıp söner. */
+function noseMaterial(): THREE.Material {
+  const m = new THREE.MeshPhongMaterial({ color: 0xc80c08, specular: 0xffd8d0, shininess: 90, emissive: 0xff2010 });
+  m.onBeforeCompile = (shader: Shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, festU);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float festTime;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.5 + 0.42 * ( 0.5 + 0.5 * sin( festTime * 2.4 ) );');
+  };
+  m.customProgramCacheKey = () => 'festNose';
+  return m;
+}
+
+/**
+ * Burnun çevresindeki kızıl hale: kenarı parlayan, ortası saydam küre (eklemeli). Gündüz soluk, akşam güçlü; burnun nefesiyle
+ * aynı evrede. Sisin içinde söner (eklemeli ışık sis rengini eklemez).
+ */
+function haloMaterial(): THREE.Material {
+  const m = new THREE.MeshBasicMaterial({ color: 0xff2a12, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = (shader: Shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, festU, archU);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHaloN;\nvarying vec3 vHaloV;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHaloN = normalize( normalMatrix * normal );\nvHaloV = normalize( - mvPosition.xyz );');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float festTime;\nuniform float archNight;\nvarying vec3 vHaloN;\nvarying vec3 vHaloV;')
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        float haloF = 1.0 - abs( dot( normalize( vHaloN ), normalize( vHaloV ) ) );
+        float haloK = pow( haloF, 1.4 ) * ( 0.3 + 0.7 * archNight ) * ( 0.72 + 0.28 * sin( festTime * 2.4 ) );
+        diffuseColor.rgb *= haloK * 1.6;`,
+      )
+      .replace('#include <fog_fragment>', FOG_FADE);
+  };
+  m.customProgramCacheKey = () => 'festHalo';
+  return m;
+}
+
+/** Fener camı: sıcak, kendinden ışıklı; mum alevi gibi hafifçe titrer. */
+function lanternMaterial(): THREE.Material {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffc46a, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader: Shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, festU);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float festTime;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.25 + 0.18 * sin( festTime * 11.0 ) * sin( festTime * 5.3 + 1.7 );');
+  };
+  m.customProgramCacheKey = () => 'festLantern';
+  return m;
+}
 
 function tinselMat(color: number): THREE.Material {
   let m = MAT.tinsel.get(color);
@@ -1057,26 +1151,6 @@ function starGeo(): Geo {
   return g;
 }
 
-/** Köşe rengini bütün geometriye yaz. */
-function paint(g: Geo, color: number | THREE.Color): Geo {
-  const c = color instanceof THREE.Color ? color : new THREE.Color(color);
-  const n = g.getAttribute('position').count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    a[i * 3] = c.r;
-    a[i * 3 + 1] = c.g;
-    a[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  return g;
-}
-
-function clean(g: Geo): Geo {
-  const n = g.index ? g.toNonIndexed() : g;
-  for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') n.deleteAttribute(k);
-  return n;
-}
-
 /** Kararlı sözde rastgele (tür ve sıra numarasından). */
 function rnd(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -1103,7 +1177,13 @@ interface DecoSet {
   lamps: { p: THREE.Vector3; color: number; r: number; px: number; blink: number; phase: number }[];
   /** Kaplamanın karlı (kar) ya da kırağılı (kiragi) kopyası. */
   snow: 'kar' | 'kiragi' | null;
+  /** Etrafını aydınlatan ışıklar (önizlemede gerçek nokta ışığı: kırmızı burun, fenerler); model ekseninde. */
+  glow: FestiveGlow[];
+  /** Ölçüm dökümü (deneme betikleri). */
+  info: Record<string, number>;
 }
+
+export interface FestiveGlow { p: THREE.Vector3; color: number; k: number }
 
 const decoCache = new Map<string, DecoSet>();
 
@@ -1133,7 +1213,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
   const bulbLen = Math.min(0.24, Math.max(0.075, span * 0.0085));
   const step = Math.min(0.65, Math.max(0.2, span / 42));
   const ty = skin.type;
-  const set: DecoSet = { meshes: [], lamps: [], snow: ty === 'kar' || ty === 'gece' ? 'kar' : ty === 'kiragi' ? 'kiragi' : null };
+  const set: DecoSet = { meshes: [], lamps: [], snow: ty === 'kar' || ty === 'gece' ? 'kar' : ty === 'kiragi' ? 'kiragi' : null, glow: [], info: {} };
   const bulbs: BulbAt[] = [];
   const wires: THREE.Vector3[][] = [];
   let ci = 0;
@@ -1152,8 +1232,8 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     wires.push(base);
   };
   const forward = () => V(0, 0.18, 1);
-  // Yılbaşı gecesi (efsanevi) ışık zincirinin, karın ve süslerin hepsini taşır
-  const lights = ty === 'isik' || ty === 'sus' || ty === 'gece';
+  // Yılbaşı gecesi (efsanevi) ışık zincirinin, karın ve süslerin hepsini taşır; kızakta hücum kenarında sıcak ışıklar
+  const lights = ty === 'isik' || ty === 'sus' || ty === 'gece' || ty === 'kizak';
   if (lights) {
     // Kanat hücum kenarı (her iki yan)
     for (const l of both(sv.wingLE)) string(l, forward);
@@ -1296,7 +1376,373 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     const parts = ribbonParts(sv, pr(), skin.ribbon, fine, rand);
     if (parts.length) set.meshes.push({ geo: mergeGeometries(parts)!, mat: MAT.ribbon });
   }
+  if (ty === 'geyik') reindeer(kind, detail, sv, pr(), fullSlicesOf(kind, detail), set, fine);
+  if (ty === 'kizak') {
+    const sh = modelShape(kind, detail);
+    const glass = sh.glassGeos.length ? new Slices(sh.glassGeos, sh.bb.min.z - 1, sh.bb.max.z + 1) : null;
+    sleigh(kind, sv, pr(), glass, fullSlicesOf(kind, detail), set, fine, skin, rand);
+  }
   return set;
+}
+
+// ------------------------------------------------------------------ ren geyiği
+
+/**
+ * Burnun ucu: önden geriye taranan kesitlerde eksene yakın ilk gövde (pervaneli uçakta pervane ekseninde, kesitler küçük parçalar
+ * dahil: pervane göbeği küçük parça sayılır). İnce çıkıntı (pitot borusu, namlu ağzı) sayılmaz: kesitin yarıçapı 5 cm'yi geçince
+ * gövde başlar. Burnu hava girişi olan jette (MiG-15, F-86) kesit içi boş halkadır: merkez girişin ortası.
+ */
+function noseTip(sl: Slices, sv: Survey, ay: number | null, w = 0.75, zStart = sv.bb.max.z): { z: number; y: number; r: number; hollow: boolean } | null {
+  const z0 = sv.bb.max.z - sv.len * 0.2;
+  for (let z = zStart + 0.04; z > z0; z -= 0.02) {
+    const c = sl.cut(z);
+    const near = (k: number) => Math.abs(c[k]) <= w && (ay === null || Math.abs(c[k + 1] - ay) <= w);
+    let n = 0;
+    let sy = 0;
+    for (let k = 0; k < c.length; k += 2) if (near(k)) {
+      n++;
+      sy += c[k + 1];
+    }
+    if (!n) continue;
+    const cy = ay ?? sy / n;
+    let rmax = 0;
+    let rmin = Infinity;
+    for (let k = 0; k < c.length; k += 2) if (near(k)) {
+      const r = Math.hypot(c[k], c[k + 1] - cy);
+      rmax = Math.max(rmax, r);
+      rmin = Math.min(rmin, r);
+    }
+    if (rmax < 0.05) continue;
+    return { z, y: cy, r: rmax, hollow: rmax > 0.15 && rmin > rmax * 0.55 };
+  }
+  return null;
+}
+
+/**
+ * Ren geyiği (destansı): burnun üstünde, kabinin ön camının önünde iki dallı boynuz; dal uçlarında kırmızı fiyonklu küçük altın
+ * çanlar; burnun ucunda yanıp sönen kırmızı top ve halesi (gece lambası uzaktan görünür). Boynuz yeri kesitlerle yoklanır: cama,
+ * gövdeye ve pervane düzlemine değmeyen, ön cama en yakın yer; sığmazsa boynuz küçülür. Deri koşum yok (kullanıcı kararı).
+ */
+function reindeer(kind: string, detail: number, sv: Survey, sl: Slices, full: Slices, set: DecoSet, fine: boolean): void {
+  const sh = modelShape(kind, detail);
+  const spec = specOf(kind);
+  const prop = spec?.engine.kind !== 'jet' ? sh.props.find((p) => Math.abs(p.x) < 0.3) : undefined;
+  // Pervane göbeği gövdenin kutusunun önünde olabilir (küçük parça): tarama pervane düzleminin 1,2 m önünden başlar
+  const tip = prop ? noseTip(full, sv, prop.y, 0.45, Math.max(sv.bb.max.z, prop.z + 1.2)) : noseTip(sl, sv, null);
+  if (!tip) return;
+  // Kırmızı burun (pervaneli uçakta pervane göbeğinin ucunda)
+  const noseR = Math.min(0.25, Math.max(0.16, sv.len * 0.022));
+  const R = tip.hollow ? Math.min(noseR, tip.r * 0.62) : noseR;
+  const nc = V(0, tip.y, tip.z + (tip.hollow ? R * 0.15 : R * 0.35));
+  set.meshes.push({ geo: tag('geyik-burun', clean(new THREE.SphereGeometry(R, fine ? 28 : 14, fine ? 20 : 10).translate(nc.x, nc.y, nc.z))), mat: MAT.nose });
+  set.meshes.push({ geo: clean(new THREE.SphereGeometry(R * 1.55, fine ? 20 : 12, fine ? 14 : 8).translate(nc.x, nc.y, nc.z)), mat: MAT.halo });
+  // Gece lambası: küçük çekirdek (lambanın beyaz ışıyan ortası burnu kaplamasın), kızıl halesi uzaktan görünür
+  set.lamps.push({ p: nc.clone().add(V(0, R * 0.2, R * 0.75)), color: 0xff2410, r: R * 0.32, px: 2.2, blink: 0, phase: 0 });
+  set.glow.push({ p: nc.clone().add(V(0, 0, R * 1.2)), color: 0xff2a14, k: 1 });
+  set.info.burunZ = Math.round(nc.z * 100) / 100;
+  set.info.burunR = Math.round(R * 100) / 100;
+  // Boynuzlar: kabinin ön camıyla burun arasında, ön cama yakın
+  const zw = sv.glassFront ?? tip.z - sv.len * 0.3;
+  const zFront = prop ? Math.min(prop.z - 0.3, tip.z - 0.3) : tip.z - 0.3;
+  let H = Math.min(1.3, Math.max(0.85, sv.len * 0.11));
+  for (let attempt = 0; attempt < 5; attempt++, H *= 0.88) {
+    // Kısa burunda son denemelerde geri yatan dal ön camın üstüne taşabilir (yine de cama değmez)
+    const strict = attempt < 3;
+    const ant = antlerGeo(H, fine);
+    const reach = Math.max(...ant.probe.map((q) => q.p.z + q.r));
+    const back = Math.min(...ant.probe.map((q) => q.p.z - q.r));
+    const zLo = zw + 0.08;
+    const zHi = zFront - reach;
+    if (zHi < zLo) continue;
+    const pref = zLo + (zHi - zLo) * 0.4;
+    const cands: number[] = [];
+    for (let z = zLo; z <= zHi + 1e-6; z += 0.04) cands.push(z);
+    cands.sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref));
+    for (const zb of cands) {
+      const yTop = sl.edgeY(0, zb, 0.05, true);
+      if (yTop === null) continue;
+      const c = sl.cut(zb);
+      let hw = 0;
+      for (let k = 0; k < c.length; k += 2) if (c[k + 1] > yTop - 0.3 && Math.abs(c[k]) < 1.2) hw = Math.max(hw, Math.abs(c[k]));
+      // Dip: sırtın iki yanında; ortası kabarık burunda (La-5FN'in hava girişi) daha dışta
+      let xb = 0;
+      let yb: number | null = null;
+      for (const xf of [0.5, 0.62, 0.75]) {
+        const x = Math.min(0.42, Math.max(0.1, hw * xf));
+        const y = sl.edgeY(x, zb, 0.03, true);
+        if (y === null || yTop - y > 0.3) continue;
+        // Dallar hiçbir yüzeye (gövde, cam, anten, namlu) değmesin; geri yatan dal ön camın üstüne taşmasın
+        if (strict && sv.glassAt(zb + back - 0.05, x + 0.6)) continue;
+        if (ant.probe.some((q) => full.near(x + q.p.x, y - 0.015 + q.p.y, zb + q.p.z, q.r))) continue;
+        xb = x;
+        yb = y;
+        break;
+      }
+      if (yb === null) continue;
+      const base = V(xb, yb - 0.015, zb);
+      const left = ant.geo.clone().translate(base.x, base.y, base.z);
+      const right = mirrorX(ant.geo).translate(-base.x, base.y, base.z);
+      set.meshes.push({ geo: tag('geyik-boynuz', merge([left, right])!), mat: MAT.antler });
+      // Çanlar: dal uçlarında, kırmızı fiyonkla
+      const hb = Math.min(0.11, Math.max(0.065, H * 0.17));
+      const gold: Geo[] = [];
+      const bows: Geo[] = [];
+      for (const s of [1, -1]) {
+        for (const hp of ant.hang) {
+          const top = V(s * (base.x + hp.x), base.y + hp.y, base.z + hp.z);
+          const drop = hb * 0.35;
+          const bc = top.clone().add(V(0, -drop - hb * 0.55, 0));
+          if (full.near(bc.x, bc.y, bc.z, hb * 0.7)) continue;
+          gold.push(tag('geyik-can', bellGeo(hb, fine).translate(top.x, top.y - drop, top.z)));
+          gold.push(paint(clean(new THREE.CylinderGeometry(hb * 0.025, hb * 0.025, drop, 3).translate(top.x, top.y - drop / 2, top.z)), 0xc9a03a));
+          bows.push(bowGeo(hb * 0.55, 0xc8141e, fine).rotateY(s * Math.PI / 2).translate(top.x + s * hb * 0.08, top.y + hb * 0.02, top.z));
+        }
+      }
+      if (gold.length) set.meshes.push({ geo: merge(gold)!, mat: MAT.gold });
+      if (bows.length) set.meshes.push({ geo: merge(bows)!, mat: MAT.lacquer });
+      set.info.boynuzZ = Math.round(zb * 100) / 100;
+      set.info.boynuzH = Math.round(H * 100) / 100;
+      set.info.can = gold.length / 2;
+      return;
+    }
+  }
+  set.info.boynuzYok = 1;
+}
+
+// ------------------------------------------------------------------ Noel Baba'nın kızağı
+
+/**
+ * Kızağın yeri: gövdenin sırtında, kanadın ortasına en yakın uygun aralık. Uygun değil: cam (kabin, astrodom, taret kubbesi; kızağın
+ * eninin 35 cm ötesine kadar), sırt taretinin ve sırttaki silahın dönüş alanı (namlu boyu ve payı: 2,5 m), dikey kuyruk ve kuyruk
+ * yüzeyleri, anten direği gibi sivri çıkıntılar, kayakların altında gövde kalmayan dar yer, kayak çizgisinden 28 cm'den çok sarkan
+ * eğri sırt. Sığmazsa kızak küçülür (en çok %40). Uçağın altına hiçbir şey konmaz: bomba bölmesi, alt taretler, iniş takımı ve
+ * park serbest kalır.
+ */
+function placeSleigh(spec: AircraftSpec | undefined, sv: Survey, sl: Slices, glass: Slices | null, full: Slices): { zc: number; y0: number; slope: number; k: number; c: number } | null {
+  const dz = 0.1;
+  const z0 = Math.max(sv.tailFront, sv.finRoot ?? -Infinity) + 0.35;
+  const z1 = sv.bb.max.z - 0.4;
+  const n = Math.floor((z1 - z0) / dz) + 1;
+  if (n < 20) return null;
+  const top = new Float32Array(n);
+  for (let i = 0; i < n; i++) top[i] = sl.edgeY(0, z0 + i * dz, 0.06, true) ?? NaN;
+  // Sırtın düzgün çizgisi: ±0,5 m ortanca (anten direği, kubbe sayılmaz)
+  const ref = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const w: number[] = [];
+    for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) if (!Number.isNaN(top[j])) w.push(top[j]);
+    w.sort((a, b) => a - b);
+    ref[i] = w.length ? w[w.length >> 1] : NaN;
+  }
+  const blocked = new Uint8Array(n);
+  const block = (za: number, zb: number, why = 1) => {
+    for (let i = Math.max(0, Math.ceil((za - z0) / dz)); i <= Math.min(n - 1, Math.floor((zb - z0) / dz)); i++) blocked[i] = blocked[i] || why;
+  };
+  for (let i = 0; i < n; i++) {
+    const z = z0 + i * dz;
+    if (Number.isNaN(top[i]) || Number.isNaN(ref[i])) blocked[i] = 1;
+    else if (top[i] - ref[i] > 0.1) block(z - 0.3, z + 0.3, 2);
+  }
+  // Sırttaki taretler ve silahlar. Dönen taret: namluların döndüğü daire (1,35 m) boş kalır. Dar açılı silah (B-17'nin telsizci
+  // silahı): yuvası ve baktığı yönde, en düşük ateş açısındaki çizgi kızağın tepesini (sırttan ~1,6 m) aşana dek.
+  for (const t of spec?.turrets ?? []) {
+    const [tx, ty, tz] = t.offset;
+    if (Math.abs(tx) > 1.2) continue;
+    const i = Math.round((tz - z0) / dz);
+    const yr = i >= 0 && i < n && !Number.isNaN(ref[i]) ? ref[i] : sv.bb.max.y;
+    if (ty < yr - 0.8) continue;
+    if (t.yawHalf >= 150) {
+      block(tz - 1.35, tz + 1.35, 3);
+      continue;
+    }
+    const reach = Math.min(4.5, Math.max(1.35, 1.6 / Math.tan((Math.max(5, t.pitchMin) * Math.PI) / 180)));
+    if (Math.cos((t.yaw * Math.PI) / 180) < 0) block(tz - reach, tz + 0.4, 3);
+    else block(tz - 0.4, tz + reach, 3);
+  }
+  // Camın eksenden en yakın üst noktası (|x|): kızağın eni bunun 35 cm içinde kalmalı
+  const gx = new Float32Array(n).fill(Infinity);
+  if (glass) {
+    for (let i = 0; i < n; i++) {
+      if (Number.isNaN(ref[i])) continue;
+      for (const d of [-0.05, 0.05]) {
+        const c = glass.cut(z0 + i * dz + d);
+        for (let k = 0; k < c.length; k += 2) if (c[k + 1] > ref[i] - 0.5) gx[i] = Math.min(gx[i], Math.abs(c[k]));
+      }
+    }
+  }
+  if (sleighDebug) Object.assign(sleighDebug, { z0, dz, top: [...top], ref: [...ref], blocked: [...blocked], gx: [...gx], finRoot: sv.finRoot, tailFront: sv.tailFront, rootLE: sv.rootLE, rootTE: sv.rootTE });
+  const pref = (sv.rootLE + sv.rootTE) / 2;
+  const k0 = Math.min(1.5, Math.max(0.95, sv.len / 19));
+  if (sleighDebug) {
+    const xr = SLEIGH.runnerX * k0;
+    sleighDebug.side = Array.from({ length: n }, (_, i) => {
+      const yl = sl.edgeY(xr, z0 + i * dz, 0.04, true);
+      const yr = sl.edgeY(-xr, z0 + i * dz, 0.04, true);
+      return yl === null || yr === null ? null : Math.round((Math.min(yl, yr) - ref[i]) * 100) / 100;
+    });
+  }
+  // Denenecek boylar: önce büyük kızak; dar aralıkta boyu biraz kısalır (c: boyuna sıkıştırma, en çok %24), en son küçülür
+  const tries: [number, number][] = [];
+  for (const f of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) for (const c of [1, 0.88, 0.76]) tries.push([f, c]);
+  tries.sort((a, b) => b[0] * (0.55 + 0.45 * b[1]) - a[0] * (0.55 + 0.45 * a[1]));
+  // Puan: boy, eksi kanadın ortasından uzaklık (uçak boyunun oranıyla); her boyda kanada en yakın uygun yer
+  let best: { zc: number; y0: number; slope: number; k: number; c: number } | null = null;
+  let bestScore = -Infinity;
+  const why: Record<string, number> = { blk: 0, kayak: 0, egri: 0, hacim: 0 };
+  const M = new THREE.Matrix4();
+  const q = new THREE.Vector3();
+  for (const [f, c] of tries) {
+    const size = f * (0.55 + 0.45 * c);
+    if (size <= bestScore) break;
+    const k = k0 * f;
+    const half = (SLEIGH.width / 2) * k;
+    const xr = SLEIGH.runnerX * k;
+    const zf = SLEIGH.front * k * c;
+    const zb = SLEIGH.back * k * c;
+    const cands: number[] = [];
+    for (let i = 0; i < n; i++) cands.push(z0 + i * dz);
+    cands.sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref));
+    for (const zc of cands) {
+      const ia = Math.floor((zc + zb - 0.15 - z0) / dz);
+      const ib = Math.ceil((zc + zf + 0.15 - z0) / dz);
+      if (ia < 0 || ib >= n) continue;
+      let ok = true;
+      for (let i = ia; i <= ib && ok; i++) if (blocked[i] || gx[i] < half + 0.35) ok = false;
+      if (!ok) {
+        why.blk++;
+        continue;
+      }
+      // Kızağın altı: taban (y = 0,34, eni boyunca) sırtın, kayaklar (y = 0,02) yanlardaki gövdenin üstünde kalır. Yuvarlak sırtta
+      // taban sırta oturur, kayaklar yanlarda kısa ayaklarla gövdeye iner; geniş sırtta kayaklar gövdeye basar. pts: kızağın
+      // dibinin olması gereken en düşük yer; side: kayakların altındaki gövde.
+      const pts: [number, number][] = [];
+      const side: [number, number][] = [];
+      const floorGap: [number, number][] = [];
+      for (let z = zc + zb; z <= zc + zf + 1e-6 && ok; z += 0.1) {
+        const i = Math.round((z - z0) / dz);
+        const u = (z - zc) / (k * c);
+        const yl = sl.edgeY(xr, z, 0.04, true);
+        const yr = sl.edgeY(-xr, z, 0.04, true);
+        if (yl === null || yr === null || yl < ref[i] - 1.1 || yr < ref[i] - 1.1) {
+          ok = false;
+          break;
+        }
+        const ys = Math.max(yl, yr);
+        let need = u <= 1.62 ? ys + 0.022 * k : -Infinity;
+        if (u >= -1.62 && u <= 1.1) {
+          need = Math.max(need, top[i] - 0.34 * k + 0.015);
+          floorGap.push([z - zc, top[i]]);
+        }
+        if (need > -Infinity) pts.push([z - zc, need]);
+        side.push([z - zc, ys]);
+      }
+      if (!ok || pts.length < 6) {
+        why.kayak++;
+        continue;
+      }
+      // Kızağın dip çizgisi: en küçük kareler, sonra en yüksek gereğe değecek kadar yukarı
+      let sx = 0;
+      let sy = 0;
+      let sxx = 0;
+      let sxy = 0;
+      for (const [x, y] of pts) {
+        sx += x;
+        sy += y;
+        sxx += x * x;
+        sxy += x * y;
+      }
+      const m = pts.length;
+      const slope = Math.max(-0.12, Math.min(0.12, (m * sxy - sx * sy) / Math.max(1e-9, m * sxx - sx * sx)));
+      let y0 = (sy - slope * sx) / m;
+      let lift = -Infinity;
+      for (const [x, y] of pts) lift = Math.max(lift, y - (y0 + slope * x));
+      y0 += lift;
+      // Ayaklar (kayaktan gövdeye) ve taban ile sırt arası çok açılmasın: kızak gövdeye oturmuş görünsün
+      let gap = 0;
+      for (const fz of [-1.25, -0.25, 0.75]) {
+        const x = fz * k * c;
+        let ys = -Infinity;
+        for (const [sx_, y] of side) if (Math.abs(sx_ - x) < 0.06) ys = Math.max(ys, y);
+        if (ys > -Infinity) gap = Math.max(gap, y0 + slope * x - ys);
+      }
+      let lift2 = 0;
+      for (const [x, y] of floorGap) lift2 = Math.max(lift2, y0 + slope * x + 0.34 * k - y);
+      if (gap > 0.3 * k || lift2 > 0.3 * k) {
+        why.egri++;
+        continue;
+      }
+      // Kızağın hacmi uçağın hiçbir yüzeyine (anten teli, namlu, taret kubbesi, kuyruk) değmesin
+      M.makeRotationX(-Math.atan(slope)).scale(V(k, k, k * c)).setPosition(0, y0, zc);
+      if (SLEIGH_PROBES.some(([px, py, pz, r]) => (q.set(px, py, pz).applyMatrix4(M), full.near(q.x, q.y, q.z, r * k)))) {
+        why.hacim++;
+        continue;
+      }
+      const score = size - (0.8 * Math.abs(zc - pref)) / sv.len;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { zc, y0, slope, k, c };
+      }
+      break;
+    }
+  }
+  if (sleighDebug) sleighDebug.why = why;
+  return best;
+}
+
+/** Deneme betikleri için: kızak yerleşiminin dökümü (sırt çizgisi, engeller). */
+let sleighDebug: Record<string, unknown> | null = null;
+
+export function festiveSleighDebug(kind: string, detail = 1): Record<string, unknown> {
+  sleighDebug = {};
+  try {
+    const sv = survey(kind, detail);
+    const sh = modelShape(kind, detail);
+    const glass = sh.glassGeos.length ? new Slices(sh.glassGeos, sh.bb.min.z - 1, sh.bb.max.z + 1) : null;
+    const at = placeSleigh(specOf(kind), sv, slicesOf(kind, detail), glass, fullSlicesOf(kind, detail));
+    return { ...sleighDebug, at };
+  } finally {
+    sleighDebug = null;
+  }
+}
+
+/**
+ * Noel Baba'nın kızağı (efsanevi, büyük bombardıman uçağı): sırtta kızak (festiveGeo.ts `sleighGeo`), kayakların altında gövdeye
+ * inen pirinç ayaklar, fenerlerde gece lambası; hücum kenarındaki sıcak ışıklar buildDeco'da.
+ */
+function sleigh(kind: string, sv: Survey, sl: Slices, glass: Slices | null, full: Slices, set: DecoSet, fine: boolean, skin: SkinDef, rand: () => number): void {
+  const at = placeSleigh(specOf(kind), sv, sl, glass, full);
+  if (!at) {
+    set.info.kizakYok = 1;
+    return;
+  }
+  const { zc, y0, slope, k, c } = at;
+  const sp = sleighGeo(fine, skin.balls, rand);
+  const M = new THREE.Matrix4().makeRotationX(-Math.atan(slope)).scale(V(k, k, k * c)).setPosition(0, y0, zc);
+  const tf = (list: Geo[]) => list.map((g) => g.applyMatrix4(M));
+  const gold = tf(sp.gold);
+  // Ayaklar: kayaktan gövdenin yüzüne (kayak çizgisi sırtın en yüksek yerine değer, başka yerde arada boşluk kalır)
+  for (const fz of sp.feet) {
+    for (const s of [1, -1]) {
+      const p = V(s * SLEIGH.runnerX, 0, fz).applyMatrix4(M);
+      const ys = sl.edgeY(p.x, p.z, 0.04, true);
+      if (ys === null) continue;
+      const h = p.y - ys + 0.05;
+      gold.push(paint(clean(new THREE.BoxGeometry(0.09 * k, h, 0.18 * k).translate(p.x, ys - 0.03 + h / 2, p.z)), 0xb08530));
+    }
+  }
+  set.meshes.push({ geo: tag('kizak-govde', merge(tf(sp.lacquer))!), mat: MAT.lacquer });
+  set.meshes.push({ geo: tag('kizak-altin', merge(gold)!), mat: MAT.gold });
+  set.meshes.push({ geo: tag('kizak-kumas', merge(tf(sp.matte))!), mat: MAT.matte });
+  set.meshes.push({ geo: merge(tf(sp.glass))!, mat: MAT.lantern });
+  for (const l of sp.lanterns) {
+    const p = l.applyMatrix4(M);
+    set.lamps.push({ p, color: 0xffb35a, r: 0.16 * k, px: 2.2, blink: 0, phase: 0 });
+    set.glow.push({ p, color: 0xffb060, k: 0.8 });
+  }
+  set.info.kizakZ = Math.round(zc * 100) / 100;
+  set.info.kizakK = Math.round(k * 100) / 100;
+  set.info.kizakBoy = Math.round(c * 100) / 100;
+  set.info.kizakEgim = Math.round(slope * 1000) / 1000;
 }
 
 /**
@@ -1592,6 +2038,8 @@ export interface FestiveView {
   fine: THREE.Object3D[];
   /** Gece parıltısı (lambalar; uzakta da görünür). */
   lamps: THREE.Group | null;
+  /** Çevresini aydınlatan ışıkların yeri (model ekseninde; önizleme gerçek ışık koyar, oyunda yalnız lamba). */
+  glow: FestiveGlow[];
 }
 
 /** Süs takımı kurulu mu (tür, görünüm, ampul ayrıntısı ve model ayrıntısı başına bir kez ölçülür ve kurulur). */
@@ -1648,7 +2096,7 @@ export function applyFestive(model: AircraftModel, kind: string, skin: SkinDef, 
       mesh.material = snowMaterial(mesh.material, d.snow!);
     });
   }
-  return { group, fine: fineList, lamps };
+  return { group, fine: fineList, lamps, glow: d.glow };
 }
 
 /** Görünümü modelden çıkar (kaplama eski hâline döner). */
@@ -1675,7 +2123,7 @@ export function festiveStats(kind: string, skin: SkinDef, detail = 1): Record<st
   return {
     kanatHK: sv.wingLE.length, kanatFK: sv.wingTE.length, kuyrukHK: sv.tailLE.length, dikey: sv.fins.length, sirt: sv.spine.length,
     asma: sv.hang.length, gövde: sv.rear.length, celenk: sv.nose ? 1 : 0, lamba: d.lamps.length, ucgen: Math.round(tris),
-    olcMs: Math.round((t1 - t0) * 10) / 10, kurMs: Math.round((t2 - t1) * 10) / 10,
+    olcMs: Math.round((t1 - t0) * 10) / 10, kurMs: Math.round((t2 - t1) * 10) / 10, ...d.info,
   };
 }
 

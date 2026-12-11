@@ -8,16 +8,23 @@
 //   - Işık zinciri (nadir): kanatların, kuyruğun ve gövde sırtının boyunca yanıp sönen ampuller; gece uzaktan parlar.
 //   - Yılbaşı süsleri (destansı): gövdeye sarılmış sim, kanat altında toplar, kuyrukta yıldız, burunda çelenk, hücum kenarında ışık.
 //   - Yılbaşı gecesi (efsanevi): hepsi bir arada: kar ve buz sarkıtları, her kenarda renkli ışıklar, sim, toplar, çelenk, yıldız.
+//     Bu görünümdeki uçak düşerken patlamasına havai fişekler karışır (render/festiveFx.ts).
 // Her uçağa iki görünüm (`skinsFor`): biri alt basamaklardan (kırağı, kurdele ya da kar), biri üst basamaklardan (ışık, süs ya da
 // gece; jetlere yalnız ışık). Renkler uçağın kimliğinden. Seçilen görünüm cihazda saklanır (`warsim.gorunum`), sandıktan çıkanlar
 // (`warsim.gorunum.sahip`) ve sandık sayaçları (`warsim.kutu`) da; oyunda oyuncunun kendi uçaklarına uygulanır (render/festive.ts).
+// Kimi uçağa üçüncü görünüm (2026-12-11, kullanıcı isteği):
+//   - Ren geyiği (destansı): burnun üstünde dallı boynuzlar, boynuzlarda küçük altın çanlar, yanıp sönen kırmızı burun (gece
+//     uzaktan parlar). Destansı ya da efsanevi görünümü hiç olmayan 24 avcı ve jet (`REINDEER`; deri koşum yok, kullanıcı kararı).
+//   - Noel Baba'nın kızağı (efsanevi): yalnız büyük bombardıman uçaklarında (kanat açıklığı 24 m ve üstü); sırtta kızıl-altın
+//     kızak, hediye çuvalı, fenerler, çanlar; hücum kenarında sıcak ışıklar. Uçağın altına bir şey konmaz (park, kalkış, bomba
+//     bölmesi, taretler serbest). Düşerken patlamasından hediyeler ve altın yıldız tozu saçılır.
 
 import { SPEC_LIST, SPECS, type AircraftSpec } from './sim/aircraft/specs';
 import { aircraftNode } from './sim/tech';
 import { nationOf, type NationId } from './sim/nations';
 import { L } from './i18n';
 
-export type SkinType = 'kiragi' | 'kurdele' | 'kar' | 'isik' | 'sus' | 'gece';
+export type SkinType = 'kiragi' | 'kurdele' | 'kar' | 'isik' | 'sus' | 'gece' | 'geyik' | 'kizak';
 export type Rarity = 'yaygin' | 'siradisi' | 'nadir' | 'destansi' | 'efsanevi';
 
 export interface SkinDef {
@@ -61,8 +68,12 @@ const ISIK_DESC = L('Kanatların ve kuyruğun hücum kenarı, dikey kuyruk ve g�
   'Bulbs along the leading edges of the wings and tail, up the fin and along the spine. They twinkle and glow from afar at night.');
 const SUS_DESC = L('Gövdeye sarılmış sim, kanat altında asılı toplar, dikey kuyrukta parlayan yıldız, burnun iki yanında çelenk ve hücum kenarında sıcak ışıklar.',
   'Tinsel wound round the fuselage, baubles hanging under the wings, a shining star on the fin, a wreath either side of the nose and warm lights along the leading edges.');
-const GECE_DESC = L('Hepsi bir arada: karla örtülü üst yüzeyler ve buz sarkıtları, her kenarda renkli ışık zinciri, sim, kanat altında toplar, burunda çelenk ve kuyrukta parlayan altın yıldız.',
-  'Everything at once: snow on every upper surface and icicles, coloured lights along every edge, tinsel, baubles under the wings, wreaths on the nose and a shining gold star on the fin.');
+const GECE_DESC = L('Hepsi bir arada: karla örtülü üst yüzeyler ve buz sarkıtları, her kenarda renkli ışık zinciri, sim, kanat altında toplar, burunda çelenk ve kuyrukta parlayan altın yıldız. Düşürülürse patlamasında havai fişekler açılır.',
+  'Everything at once: snow on every upper surface and icicles, coloured lights along every edge, tinsel, baubles under the wings, wreaths on the nose and a shining gold star on the fin. If it is shot down, fireworks burst out of the explosion.');
+const GEYIK_DESC = L('Uçak ren geyiğine dönmüş: burnunun üstünde dallı boynuzlar, boynuzlarda küçük altın çanlar ve yavaşça yanıp sönen kırmızı burun. Gece kırmızı burun uzaktan seçilir.',
+  'The aircraft turns reindeer: branching antlers on its nose with little gold bells hanging from them, and a softly pulsing red nose. At night the red nose can be seen from afar.');
+const KIZAK_DESC = L('Bombardıman uçağı Noel Baba\'nın kızağını taşıyor: sırtında kızıl-altın kızak, içinde ağzına kadar dolu hediye çuvalı, köşelerinde fenerler, kenarlarında çanlar, hücum kenarlarında sıcak ışıklar. Düşürülürse patlamasında altın bir Noel yıldızı açılır, hediyeler paraşütle süzülür.',
+  'The bomber carries Santa\'s sleigh on its back: a red and gold sleigh with a sack full of presents, lanterns at the corners, bells along the sides and warm lights on the leading edges. If it is shot down, a golden Christmas star bursts out of the explosion and presents float down on parachutes.');
 
 export const SKINS: Record<string, SkinDef> = {
   kiragi: {
@@ -109,7 +120,32 @@ export const SKINS: Record<string, SkinDef> = {
     id: 'gece', type: 'gece', rarity: 'efsanevi', name: L('Yılbaşı gecesi', 'New Year’s Eve'), variant: L('Yıldız tozu', 'Stardust'),
     desc: GECE_DESC, bulbs: MULTI, balls: [0xc8141e, 0xe0a82a, 0x2a5bd7, 0xe0a82a, 0x1f7a3a], tinsel: 0xe2b23a,
   },
+  geyik: {
+    id: 'geyik', type: 'geyik', rarity: 'destansi', name: L('Ren geyiği', 'Reindeer'), variant: L('Kırmızı burun', 'Red nose'),
+    desc: GEYIK_DESC, bulbs: [0xff2a1c], balls: [], tinsel: 0xe8b53c,
+  },
+  kizak: {
+    id: 'kizak', type: 'kizak', rarity: 'efsanevi', name: L('Noel Baba’nın kızağı', 'Santa’s sleigh'), variant: L('Hediye çuvalı', 'Sack of presents'),
+    desc: KIZAK_DESC, bulbs: WARM, balls: [0xc8141e, 0x1f7a3a, 0xe0a82a, 0x2a5bd7, 0xf4f1ea], tinsel: 0xe2b23a,
+  },
 };
+
+/**
+ * Ren geyiği görünümü verilen 24 avcı ve jet: destansı ya da efsanevi görünümü olmayanlar (üst görünümü ışık zinciri). Beaufighter
+ * (kokpitin önünde boynuza yer yok), DDR MiG-15, F-84G ve MiG-9 dışarıda; her ülkeden 3–6 uçak.
+ */
+const REINDEER = new Set([
+  'hurricane1', 'meteor3', 'meteor8', 'attacker', 'vampire',
+  'bf109e', 'fw190a5', 'me262', 'me262u4', 'he162',
+  'p51d', 'f6f5', 'f8f', 'f4u4', 'f80c', 'f86f',
+  'mig3', 'la5fn', 'yak3', 'su9', 'mig15',
+  'a6m5', 'f86f40', 'kikka',
+]);
+
+/** Noel Baba'nın kızağını taşıyabilecek büyük bombardıman uçağı (kanat açıklığı 24 m ve üstü). */
+export function sleighFits(spec: AircraftSpec): boolean {
+  return spec.role === 'bomber' && spec.span >= 24;
+}
 
 /** Kimlikten kararlı sayı (FNV-1a). */
 function hash(s: string): number {
@@ -126,10 +162,18 @@ const ISIK = ['isik-renkli', 'isik-sicak', 'isik-kirmizi'];
 const SUS = ['sus-altin', 'sus-gumus'];
 
 /**
- * Uçağa uyan iki görünüm (basitten ayrıntılıya): biri alt basamaklardan, biri üst basamaklardan. Jete yalnız ışık (süs topları ve
- * yıldız ok kanatta ve ince kuyrukta yakışmıyor); büyük uçağa ve taarruz uçağına daha çok süs, avcıya daha çok ışık.
+ * Uçağa uyan görünümler (basitten ayrıntılıya): biri alt basamaklardan, biri üst basamaklardan. Jete yalnız ışık (süs topları ve
+ * yıldız ok kanatta ve ince kuyrukta yakışmıyor); büyük uçağa ve taarruz uçağına daha çok süs, avcıya daha çok ışık. Kimine
+ * üçüncüsü: ren geyiği (`REINDEER`) ya da Noel Baba'nın kızağı (`sleighFits`).
  */
 export function skinsFor(spec: AircraftSpec): SkinDef[] {
+  const two = baseSkins(spec);
+  if (REINDEER.has(spec.id)) two.push(SKINS.geyik);
+  if (sleighFits(spec)) two.push(SKINS.kizak);
+  return two;
+}
+
+function baseSkins(spec: AircraftSpec): SkinDef[] {
   const h = hash(spec.id);
   const low = [SKINS.kiragi, SKINS[KURDELE[(h >>> 6) % KURDELE.length]], SKINS.kar][(h >>> 2) % 3];
   const isik = SKINS[ISIK[h % ISIK.length]];
@@ -208,12 +252,18 @@ export function ownsSkin(specId: string, skinId: string): boolean {
   return owned.has(`${specId}:${skinId}`);
 }
 
-/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki). */
+/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki, kiminde üç). */
 export function collection(): { have: number; total: number } {
   const planes = skinPlanes();
   let have = 0;
-  for (const s of planes) for (const k of skinsFor(s)) if (owned.has(`${s.id}:${k.id}`)) have++;
-  return { have, total: planes.length * 2 };
+  let total = 0;
+  for (const s of planes) {
+    for (const k of skinsFor(s)) {
+      total++;
+      if (owned.has(`${s.id}:${k.id}`)) have++;
+    }
+  }
+  return { have, total };
 }
 
 /** Uçağın seçili görünümü (yoksa, artık o uçağa ait değilse ya da sahip olunmuyorsa null). */

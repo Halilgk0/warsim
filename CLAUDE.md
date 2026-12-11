@@ -1114,10 +1114,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sorulur (`game.dirty`). Denemeler: scratchpad `karisik/gecis.ts` (beş ülke, başsız: ülkeler farklı, yabancı araştırma kalmaz, filo
     aynı, iade, fabrika, kayıt gidiş-dönüş), `karisik/pencere.cjs` (844×390, 800×360, 780×300, 1366×768).
   - **Özelleştirme ve yılbaşı görünümleri** (2026-12-10, kullanıcı isteği: ana menüde hangara benzemeyen özelleştirme yeri, her uçağa
-    yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
+    yılbaşı görünümü, nadirlik, uçak başına 2, kiminde 3; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
     (`EARLY`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,
     üç renk), Karlı sabah (sıradışı; kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak beyaz, kırmızı), Yılbaşı süsleri
-    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir. Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); görünüm yalnız sahip olunduysa kuşanılır
+    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir
+    (24 avcı ve jete ek Ren geyiği, büyük bombardımanlara ek Noel Baba'nın kızağı: aşağıda). Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); görünüm yalnız sahip olunduysa kuşanılır
     (`warsim.gorunum.sahip`; sandıktan çıkar, kilitli kartta "İkmal sandığından çıkar"). Pencere `ui/customize.ts` (ana menüde haberlerin
     altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Uçak kendiliğinden dönmez, sürükleyerek sağa sola
     çevrilir (2026-12-10 kullanıcı isteği; hangarda da: `hangar.ts` `bindDrag`, dikey kaydırma sayfaya kalır).
@@ -1128,10 +1129,33 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Sığmazsa çelenk yok (He 111, Hs 129, He 162). Ölçüm (104 uçak; köşe altı yönde de gövdeye çarpıyorsa içeride): içeride kalan süsü
     olan uçak çelenk 59, kurdele ucu 69, bant 47, sim 62 → 0–1. Süs kurulumu (tür başına bir kez) masaüstünde ortanca 15 → 20 ms.
     Denetim betiği `festivePieces` ile parçaları adıyla alır (scratchpad `yilbasi2/olc.cjs`).
+  - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; erken erişim). Ren geyiği (destansı, `geyik`): destansı ya da
+    efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
+    kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
+    görünüyordu). Boynuzlar ön camın önünde, burnun sırtında. Yoklama tam kesitlerle (`festive.ts` `fullSlicesOf`: gövde, cam ve
+    `ModelShape.details`: anten direği ve teli, namlu, pitot, pervane; eskiden bunlar görünmüyordu, kızak telin içinden geçiyordu).
+    Kızak (efsanevi, `kizak`): yalnız kanat açıklığı en az 24 m bombardımanlara (`sleighFits`: B-17G, Lancaster, Halifax, Pe-8, B-29,
+    He 177, G4M2). Yeri `placeSleigh`: sırtta, tareti tutmaz (tam dönen taret ±1,35 m; sınırlı açılı tarette namlunun en dik açısına göre
+    ileri ya da geri uzanan alan), cam ve anten teli dışında (`SLEIGH_PROBES` hacim yoklaması); sığana dek boyu (k) ve uzunluğu (c)
+    küçülür, kanat kökü ortasına yakın yer seçilir. Uçağın altına bir şey eklenmez (bomba kapakları, takım, park). B-17 taretler yüzünden
+    en küçük (k 0,68). Kırpma ölçümü (`yilbasi2/olc.cjs`, `SKINS=geyik,kizak`): gömülü yalnız boynuz dibi (10–16 cm, bilerek), jette
+    burun küresinin arkası, kızak ayakları (4–7 cm).
+    Özel patlama (`render/festiveFx.ts`, `gameRenderer.ts` `festiveBoom`): oyuncunun takımındaki uçak efsanevi görünümüyle düşünce
+    olağan patlamanın içine karışır; olaylar `airExplosion`/`crash` uçak kimliğini ve takımını taşır (`world.ts`). Yılbaşı gecesi: çekirdekte
+    çok renkli kıvılcım ve çatırtı, 4–6 fişek yükselip patlar (şakayık, halka, söğüt, çatırtı, iki renk); yerde enkazdan altın fıskiye ve
+    art arda fişek. Kızak: altın toz, kameraya dönük beş köşeli altın Noel yıldızı, paraşütlü hediyeler (havada saçılır, yerde enkazdan
+    fırlar, dumanın dışına). Kıvılcımlar ekran kartında (`Sparks`: 6.000'lik halka, yol kapalı biçimden), önceden çarpılmış alfa: gece
+    eklemeli gibi parlar, gündüz arka planı örter (`archNight`; eklemeli renk açık gökte beyaza kaçıyordu). Büyüklük kamera uzaklığıyla
+    (`sparkScale`: efekt ve model büyütmesinin büyüğü; yoksa 1 km'den büyütülen ateş topunun içinde kayboluyordu), hediyelerin çizimi ve
+    hareketi model büyütmesiyle. Ayar: "Yılbaşı görünümleri" ve harita efektleri; kalite sayıyı azaltır (`setQuality`). Önizlemede
+    (`customize.ts`) burun ve fenerler gerçek nokta ışık (4'lük sabit havuz: ışık sayısı değişince gölgelendiriciler yeniden derlenmesin),
+    anahtar ışık gölge düşürür (Düşük kalitede yok). Denemeler (scratchpad `yilbasi2/`): `patlama.cjs` (oyunda zorla patlatma; görünüm sayfa
+    açılmadan kayıttan verilir: betikten içe aktarılan `skins.ts` Vite'te ayrı modül kopyası olabiliyor), `oyun_dene_kis.cjs` (derlenmiş
+    sürüm), `sandik_yeni.cjs` (sandıktan kızak ve ren geyiği), `cek.cjs`, `kizak_dbg.cjs`.
   - **Yılbaşı ikmal sandığı** (2026-12-10, kullanıcı isteği: skin sandığı gibi ama yaratıcı, açılışı 3B, "tamamen rastgele değil", basit
     görünümler olası, ayrıntılılar nadir, ikiden çok basamak; "sandığın yeri satın alma yeri olsun, şimdilik ücretsiz, Polar'a ürün bağlamayalım,
     fiyatı herkese açarken ayarlarız"). Beş basamak (`skins.ts` `RARITY`): yaygın %46 (Kırağı), sıradışı %28 (Hediye kurdelesi, Karlı sabah),
-    nadir %16 (Işık zinciri), destansı %7,5 (Yılbaşı süsleri), efsanevi %2,5 (Yılbaşı gecesi). Garanti (`PITY`): 6 sandıkta nadir ya da üstü,
+    nadir %16 (Işık zinciri), destansı %7,5 (Yılbaşı süsleri, Ren geyiği), efsanevi %2,5 (Yılbaşı gecesi, Noel Baba'nın kızağı). Garanti (`PITY`): 6 sandıkta nadir ya da üstü,
     15'te destansı ya da üstü, 50'de efsanevi; sahip olunan görünüm çıkmaz; oyuncunun ülkesinin uçakları üç kat sık. Sandık mağazadan
     (`buyCrates`, `CRATE_OFFERS` 1 ve 5; sayısı `warsim.kutu` `stock`, cihazda; açınca biri gider). Pencere `ui/giftBox.ts` + sahne
     `render/giftCrate.ts` (sandık, paraşüt, efektler) ve `render/giftScene.ts` (çevre; 2026-12-10'da yenilendi, kullanıcı: "arkadaki ağaçlar
