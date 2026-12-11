@@ -809,6 +809,21 @@ function drape(g: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
 }
 
 /** Parçaları yüzey türü ve renkle birleştiren yığın: build() tek ağ ekler. */
+/**
+ * Kökün altındaki kendi geometrileri (userData.owned: ArchBatch.build ve LampSet.build her çağrıda yeni kurar) ve örnek
+ * tamponlarını bırakır; önbellekten gelen paylaşılan geometriye (park eden uçaklar, Blender dokulu toplar) dokunmaz.
+ * 2026-12-11, oyuncu bildirimi #83: kaldırılan yapı görünümü bırakılmıyordu; harekât her kapanıp açılınca üssün ve fabrikanın
+ * ağı (~30 MB) bellekte ve ekran kartında kalıyordu.
+ */
+export function disposeOwned(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (m.geometry.userData.owned) m.geometry.dispose();
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+  });
+}
+
 export class ArchBatch {
   private readonly parts: THREE.BufferGeometry[] = [];
   /** Parça başına köşe sayısı ve son konumdaki sınır kutusu (n, x0, y0, z0, x1, y1, z1): araziye oturtma için (ground.ts). */
@@ -910,7 +925,7 @@ export class ArchBatch {
     return this.parts.length === 0;
   }
 
-  /** Birleştirilmiş ağı gruba ekler (boşsa bir şey eklemez); ağı döndürür. */
+  /** Birleştirilmiş ağı gruba ekler (boşsa bir şey eklemez); ağı döndürür. Ağ çağırana aittir (disposeOwned). */
   build(into: THREE.Object3D, mat: THREE.Material): THREE.Mesh | null {
     if (!this.parts.length) return null;
     const m = mergeGeometries(this.parts);
@@ -921,6 +936,7 @@ export class ArchBatch {
     this.surfs.length = 0;
     if (!m) return null;
     m.computeBoundingSphere();
+    m.userData.owned = true;
     const mesh = new THREE.Mesh(m, mat);
     mesh.userData.parts = meta;
     mesh.userData.surfs = surfs;

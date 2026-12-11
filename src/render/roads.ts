@@ -56,10 +56,10 @@ function ribbon(o: Buf, ax: number, az: number, bx: number, bz: number, half: nu
   }
 }
 
-function toGeometry(o: Buf): THREE.BufferGeometry {
+function toGeometry(o: Buf, colorSize = 3): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
-  if (o.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+  if (o.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, colorSize));
   g.setIndex(o.idx);
   g.computeVertexNormals();
   g.computeBoundingSphere();
@@ -120,6 +120,92 @@ export class RoadGhost {
     else ribbon(o, g.ax, g.az, g.bx, g.bz, ROAD_VERGE, 0.7, null);
     this.mesh.geometry.dispose();
     this.mesh.geometry = toGeometry(o);
+  }
+}
+
+/** Vurgu kuşağının yolun dışına taşan payı (m): kamera uzaklığıyla büyür, ekranda birkaç piksel kalsın. */
+function markEdge(dist: number): number {
+  return Math.min(60, Math.max(1.5, dist * 0.012));
+}
+
+/** Kuşağın enine kesitindeki saydamlık: dış kenar (söner), yol kenarı, yolun ortası. */
+const MARK_A = [0, 0.95, 0.7, 0.95, 0];
+
+/**
+ * Bir parçanın vurgu kuşağı: yol genişliğinde dolu, edge kadar dışa doğru söner; uçlarda dışa bakan yarım daire.
+ * Enine beş köşe arazi yüksekliğini ayrı ayrı alır (geniş kuşak yamaçta gömülmesin). Renk dörtlü: yalnız saydamlık.
+ */
+function band(o: Buf, ax: number, az: number, bx: number, bz: number, edge: number, lift: number): void {
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  const dx = (bx - ax) / len;
+  const dz = (bz - az) / len;
+  const n = Math.max(1, Math.ceil(len / STEP));
+  const offs = [-(ROAD_HALF + edge), -ROAD_HALF, 0, ROAD_HALF, ROAD_HALF + edge];
+  const v = (x: number, z: number, a: number): number => {
+    o.pos.push(x, groundLevel(x, z) + lift, z);
+    o.col.push(1, 1, 1, a);
+    return o.pos.length / 3 - 1;
+  };
+  let prev: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const x = ax + (dx * len * i) / n;
+    const z = az + (dz * len * i) / n;
+    const row = offs.map((s, k) => v(x - dz * s, z + dx * s, MARK_A[k]));
+    if (i > 0) for (let k = 0; k < 4; k++) o.idx.push(prev[k], row[k], prev[k + 1], prev[k + 1], row[k], row[k + 1]);
+    prev = row;
+  }
+  // Uçlar: dışa bakan yarım daire (gövdenin üstüne binmesin, saydamlık iki kat koyulaşmasın)
+  for (const [cx, cz, ux, uz] of [[ax, az, -dx, -dz], [bx, bz, dx, dz]]) {
+    const m = v(cx, cz, MARK_A[2]);
+    const inner: number[] = [];
+    const outer: number[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const a = ((k - 3) / 6) * Math.PI;
+      const ex = ux * Math.cos(a) - uz * Math.sin(a);
+      const ez = uz * Math.cos(a) + ux * Math.sin(a);
+      inner.push(v(cx + ex * ROAD_HALF, cz + ez * ROAD_HALF, MARK_A[1]));
+      outer.push(v(cx + ex * (ROAD_HALF + edge), cz + ez * (ROAD_HALF + edge), 0));
+    }
+    for (let k = 0; k < 6; k++) o.idx.push(m, inner[k], inner[k + 1], inner[k], outer[k], inner[k + 1], inner[k + 1], outer[k], outer[k + 1]);
+  }
+}
+
+/**
+ * Yol çizerken oyuncunun kendi yolları (2026-12-11, oyuncu bildirimi #84): yeni yol yalnız bunlardan başlar; köy toprak yolları
+ * ve üssün yolları sayılmaz ama yol gibi görünür. Yolun üstü dolu, dışa doğru sönen, yavaşça parlayıp soluklaşan kuşak; payı
+ * kamera uzaklığıyla büyür (uzaktan da birkaç piksel). Pay %25'lik basamaklarla değişir: yakınlaşırken her karede kurulmaz.
+ */
+export class RoadMarks {
+  readonly mesh = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ color: 0xd8f6e4, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+  );
+  private key = '';
+
+  constructor() {
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 10;
+    this.mesh.visible = false;
+  }
+
+  /** team null: gizli. dist: kamera uzaklığı (m). t: gerçek saniye (parıltı). */
+  set(w: World | null, team: number | null, dist: number, t: number): void {
+    if (!w || team === null) {
+      this.mesh.visible = false;
+      return;
+    }
+    const step = Math.round(Math.log(markEdge(dist)) / Math.log(1.25));
+    const key = `${w.roadVersion}:${terrainEdits.version}:${w.roads.length}:${team}:${step}`;
+    if (key !== this.key) {
+      this.key = key;
+      const edge = Math.pow(1.25, step);
+      const o: Buf = { pos: [], col: [], idx: [] };
+      for (const r of w.roads) if (r.team === team) band(o, r.ax, r.az, r.bx, r.bz, edge, 0.6 + edge * 0.06);
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = toGeometry(o, 4);
+    }
+    this.mesh.visible = true;
+    (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.4 * (0.5 + 0.5 * Math.sin(t * 3.2));
   }
 }
 

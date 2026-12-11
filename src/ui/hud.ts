@@ -472,11 +472,15 @@ export class Hud {
     } else if (it.mode === 'road') {
       const grid = `<button data-hint="grid" class="${this.game.buildGrid ? 'on' : ''}" title="${L('Izgara: açıkken yol ızgara noktalarına oturur (X)', 'Grid: on, the road snaps to grid points (X)')}">▦ ${L('Izgara', 'Grid')}</button>`;
       const where = touch ? L('dokun', 'tap') : L('tıkla', 'click');
+      // Dokunmatikte başlangıç dokununca seçilir ("Başlat" düğmesi yok; 2026-12-11, oyuncu bildirimi #84)
       const msg = !it.start
-        ? (it.ok ? L(`Yol buradan başlar — ${touch ? '“Başlat”a dokun' : 'tıkla'}`, `The road starts here — ${touch ? 'tap “Start”' : 'click'}`) : it.reason ?? L(`Yolun başlayacağı yere ${where} (mevcut bir yolun üstü)`, `${touch ? 'Tap' : 'Click'} where the road starts (on an existing road)`))
+        ? (it.ok ? L('Yol buradan başlar — tıkla', 'The road starts here — click') : it.reason ?? (touch
+          ? L('Vurgulu yollarından birine dokun: yeni yol oradan başlar', 'Tap one of your highlighted roads: the new road starts there')
+          : L('Yolun başlayacağı yere tıkla (vurgulu yollarından birinin üstü)', 'Click where the road starts (on one of your highlighted roads)')))
         : it.ok ? `${Math.round(it.length)} m · ${fmtMoney(it.cost)}${touch ? '' : L(' — tıkla ve kur', ' — click to build')}`
           : it.length < 1 ? L(`Yolun biteceği yere ${where}`, `${touch ? 'Tap' : 'Click'} where the road ends`) : `${it.reason ?? ''}${it.length >= 1 ? ` (${Math.round(it.length)} m)` : ''}`;
-      html = `<span>${esc(msg)}${touch ? '' : L(' · X: ızgara · Sağ tık / Esc: geri', ' · X: grid · Right click / Esc: back')}</span>${grid}${btn('place', it.start ? L('✓ Yolu kur', '✓ Build road') : L('✓ Başlat', '✓ Start'), it.ok)}${btn('cancel', it.start ? L('↩ Baştan', '↩ Restart') : L('✕ Bitir', '✕ Done'))}`;
+      const place = it.start ? btn('place', L('✓ Yolu kur', '✓ Build road'), it.ok) : touch ? '' : btn('place', L('✓ Başlat', '✓ Start'), it.ok);
+      html = `<span>${esc(msg)}${touch ? '' : L(' · X: ızgara · Sağ tık / Esc: geri', ' · X: grid · Right click / Esc: back')}</span>${grid}${place}${btn('cancel', it.start ? L('↩ Baştan', '↩ Restart') : L('✕ Bitir', '✕ Done'))}`;
     } else if (it.mode === 'pickTarget') {
       const pick = this.game.planner.pickHint();
       html = `<span>${esc(touch ? pick.replace(/tıkla/g, 'dokun').replace(/\bclick/g, 'tap').replace(/\bClick/g, 'Tap') : pick)}${touch ? '' : L(' · Sağ tık / Esc: iptal', ' · Right click / Esc: cancel')}</span>${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;

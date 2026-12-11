@@ -14,7 +14,7 @@ import { quality } from '../ui/settings';
 import { buildCityModel, cityParts as P } from './cityModels';
 import { PALETTE } from './palette';
 import { mulberry32 } from '../core/math';
-import { ArchBatch, SURF, archMaterial, setArchDamage, type Surf } from './arch';
+import { ArchBatch, SURF, archMaterial, disposeOwned, setArchDamage, type Surf } from './arch';
 import { GABLE } from './props';
 import { LAMP, LampSet } from './lamps';
 import { groundStructure } from './ground';
@@ -1801,6 +1801,17 @@ export class StructureView {
   /** Kurulduğu yer ve yön (placeKeyOf). */
   readonly placeKey: string;
 
+  /**
+   * Görünüm kalkınca (dünya değişti, yapı taşındı ya da yıkıldı, itfaiye seviye atladı; gameRenderer): kendi ağları, örnek
+   * tamponları ve malzemesi bırakılır (oyuncu bildirimi #83).
+   */
+  dispose(): void {
+    disposeOwned(this.group);
+    if (this.scaffold) this.scaffold.geometry.dispose();
+    this.scaffold = null;
+    this.mat.dispose();
+  }
+
   constructor(readonly s: Structure) {
     this.placeKey = placeKeyOf(s);
     this.fireLevel = s.fire?.level ?? 0;
@@ -2455,6 +2466,8 @@ export class StructureView {
     const sig = aa.mounts.map((m) => m.weapon).join(',') + '|' + [...aa.sensors].join(',') + '|' + aa.level + '|' + (baked ? gunSkinStamp() : -1);
     if (sig !== this.mountSig) {
       this.mountSig = sig;
+      disposeOwned(this.mountGroup);
+      disposeOwned(this.sensorGroup);
       this.mountGroup.clear();
       this.sensorGroup.clear();
       this.radarDish = null;
@@ -2575,6 +2588,7 @@ export class StructureView {
     const ab = this.s.airbase!;
     if (ab.craters.length !== this.craterCount) {
       this.craterCount = ab.craters.length;
+      disposeOwned(this.craterGroup);
       this.craterGroup.clear();
       // Bomba çukurları: içi koyu toprak, çevresinde fışkırmış toprak halkası
       const cb = new ArchBatch();
@@ -2588,6 +2602,7 @@ export class StructureView {
     const usig = [...ab.upgrades].sort().join(',');
     if (usig !== this.upgradeSig) {
       this.upgradeSig = usig;
+      disposeOwned(this.upgradeGroup);
       this.upgradeGroup.clear();
       const ub = new ArchBatch();
       const ul = new LampSet();

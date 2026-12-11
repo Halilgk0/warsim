@@ -166,6 +166,8 @@ function geometry(isBig: boolean): THREE.BufferGeometry {
   const holder = new THREE.Group();
   const mesh = b.build(holder, new THREE.MeshBasicMaterial())!;
   const geo = mesh.geometry;
+  // Bütün araçların ortak ağı: üs ya da itfaiye görünümü atılınca bırakılmaz (arch.ts disposeOwned)
+  geo.userData.owned = false;
   if (isBig) big = geo;
   else small = geo;
   return geo;

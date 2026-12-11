@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BuildGrid, FootprintGhost, RangeRing, RoadGhost, RoadLayer, type GridFrame } from './roads';
+import { BuildGrid, FootprintGhost, RangeRing, RoadGhost, RoadLayer, RoadMarks, type GridFrame } from './roads';
 import type { World } from '../sim/world';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, STRUCT_GLYPH, type Structure, type StructureKind } from '../sim/structures/structure';
@@ -169,6 +169,8 @@ export class GameRenderer {
   /** Yol önizlemesi ve yerleşim ızgarası (inşa kipinde Game doldurur). */
   roadGhost: RoadPreview | null = null;
   gridFrame: GridFrame | null = null;
+  /** Yol çizerken vurgulanan yolların sahibi (yol kipinde Game verir; yoksa null). */
+  roadMarkTeam: number | null = null;
   playerTeam = 0;
   /** Yapıların takım halkaları (sinematik kayıtta kapalı). */
   rings = true;
@@ -250,6 +252,7 @@ export class GameRenderer {
   private ghostGroup = new THREE.Group();
   private roadLayer = new RoadLayer();
   private roadGhostView = new RoadGhost();
+  private roadMarks = new RoadMarks();
   private buildGrid = new BuildGrid();
   /** Yerleşim işareti (yapının tabanı; silüet yok), itfaiye kapsama halkası ve yoldaki itfaiye araçları. */
   private footprint = new FootprintGhost();
@@ -296,7 +299,7 @@ export class GameRenderer {
     this.decor = new DecorLayer(this.scene, this.labelLayer);
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.structGroup, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
-    this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
+    this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
     this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh);
     // Ok biçimli simge: burun +Z, XZ düzleminde
     const arrow = new THREE.Shape();
@@ -445,6 +448,7 @@ export class GameRenderer {
     this.views.clear();
     for (const m of this.bombViews.values()) this.scene.remove(m);
     this.bombViews.clear();
+    for (const v of this.structViews.values()) v.dispose();
     this.structViews.clear();
     for (const r of this.structRings.values()) this.scene.remove(r);
     this.structRings.clear();
@@ -697,6 +701,7 @@ export class GameRenderer {
       if (v && v.placeKey !== placeKeyOf(s)) {
         // Taşındı ya da döndürüldü: görünüm yeni yerinde yeniden kurulur, yeni yerin komşuları oturtulur
         this.structGroup.remove(v.group);
+        v.dispose();
         this.structViews.delete(s.id);
         v = undefined;
         this.regroundNear(s);
@@ -715,6 +720,7 @@ export class GameRenderer {
       if (v && s.fire && v.fireLevel !== s.fire.level) {
         // İtfaiye merkezi seviye atladı: yeni seviyenin modeli
         this.structGroup.remove(v.group);
+        v.dispose();
         this.structViews.delete(s.id);
         v = undefined;
       }
@@ -734,7 +740,10 @@ export class GameRenderer {
         if (alive.has(id)) continue;
         this.knownStructs.delete(id);
         const v = this.structViews.get(id);
-        if (v) this.structGroup.remove(v.group);
+        if (v) {
+          this.structGroup.remove(v.group);
+          v.dispose();
+        }
         this.structViews.delete(id);
         const r = this.structRings.get(id);
         if (r) this.scene.remove(r);
@@ -1353,6 +1362,7 @@ export class GameRenderer {
 
   private syncGhost(): void {
     this.roadGhostView.set(this.roadGhost);
+    this.roadMarks.set(this.world, this.roadMarkTeam, this.rig.distance, performance.now() / 1000);
     this.buildGrid.set(this.gridFrame);
     const g = this.ghost;
     // Yerleşim işareti: yalnız taban (hangi tasarımın geleceği görünmez; kurulunca belli olur)

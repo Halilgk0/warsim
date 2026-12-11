@@ -153,6 +153,7 @@ export class LampSet {
     if (this.lamps.length) {
       const n = this.lamps.length;
       const geo = LAMP_GEO.clone();
+      geo.userData.owned = true;
       const p = new Float32Array(n * 4);
       const mesh = new THREE.InstancedMesh(geo, lm, n);
       this.lamps.forEach((l, i) => {
