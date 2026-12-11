@@ -16,6 +16,13 @@ export class BuildBar {
   private el = $('buildbar');
   private next = 0;
   private tab: StructureCategory = 'military';
+  /**
+   * Son çizilen sekme, bilgi satırı ve kartlar: çubuk yarım saniyede bir yenilenir ama yalnız değişen kısım yeniden yazılır
+   * (2026-12-11: telefonda kartlar yana kayar; her yenilemede baştan yazılınca kaydırma başa dönüyor, kaydırma hareketi kesiliyordu).
+   */
+  private shownTab: StructureCategory | null = null;
+  private shownInfo = '';
+  private shownCards = '';
 
   constructor(private readonly game: Game) {
     this.el.addEventListener('click', (e) => {
@@ -36,6 +43,13 @@ export class BuildBar {
       }
       if (t.closest('[data-act="close"]')) this.close();
     });
+    // Kartlar tek sırada (#86): sığmıyorsa tekerlek yana kaydırır (masaüstü; dokunmatikte parmakla kayar)
+    this.el.addEventListener('wheel', (e) => {
+      const box = (e.target as HTMLElement).closest<HTMLElement>('.bcards');
+      if (!box || box.scrollWidth <= box.clientWidth + 1 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      box.scrollLeft += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
   }
 
   toggle(): void {
@@ -145,6 +159,24 @@ export class BuildBar {
         `Pick flat, dry ground in your territory (within 30 km of your structures); rotate with R. You can also build a factory next to a base from the base panel. At most 3 military builds at a time (now ${busy('military')}).`);
     // Yer seçerken kartlar dar ekranda gizlenir (harita görünsün; kontroller alt çubukta)
     this.el.classList.toggle('placing', !!active);
+    const box = this.el.querySelector<HTMLElement>('.bcards');
+    const infoEl = this.el.querySelector<HTMLElement>('.bhead .muted');
+    if (box && infoEl && this.shownTab === this.tab) {
+      if (info !== this.shownInfo) {
+        infoEl.innerHTML = info;
+        this.shownInfo = info;
+      }
+      if (cardsHtml !== this.shownCards) {
+        const left = box.scrollLeft;
+        box.innerHTML = cardsHtml;
+        box.scrollLeft = left;
+        this.shownCards = cardsHtml;
+      }
+      return;
+    }
+    this.shownTab = this.tab;
+    this.shownInfo = info;
+    this.shownCards = cardsHtml;
     this.el.innerHTML = `
       <div class="bhead">
         <div class="tabs slim">

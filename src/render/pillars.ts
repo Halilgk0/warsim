@@ -95,6 +95,11 @@ interface Tex {
   normal: THREE.Texture | null;
 }
 
+const disposeTex = (t: Tex): void => {
+  t.albedo.dispose();
+  t.normal?.dispose();
+};
+
 /**
  * Video kayıt kipi: yalnız görüntüden uzak sütun (sim ve arazide yok; ufkun boş kalan yerine). Sütunun sade modeli ve kaya
  * malzemesiyle; tabanı y = 0, boy 1, yarıçap 1 (ölçek çağırandan).
@@ -140,6 +145,8 @@ export class PillarView {
   private loading: Promise<void> | null = null;
   private readonly at = new THREE.Vector3(Infinity, 0, 0);
   private disposed = false;
+  /** Kullanılan dokular: kalite değişince ya da görünüm atılınca serbest bırakılır. */
+  private tex: Tex | null = null;
   /** Moloz: sütun başına blokların dönüşümleri ve biçimleri; çizim biçim başına örneklenmiş. */
   private readonly debris: { mats: THREE.Matrix4[]; geo: number[] }[];
   private readonly debrisMesh: THREE.InstancedMesh[] = [];
@@ -237,7 +244,14 @@ export class PillarView {
     for (const m of this.shadowMesh) m.visible = level === 2;
     const size = level === 2 ? '' : level === 1 ? '_1k' : '_512';
     void this.loadTextures(size, level > 0).then((t) => {
-      if (this.disposed || this.level !== level || !t) return;
+      if (!t) return;
+      // Geç gelen doku (harita ya da kalite bu arada değişti) kullanılmaz, ekran kartında kalmasın
+      if (this.disposed || this.level !== level) {
+        disposeTex(t);
+        return;
+      }
+      const old = this.tex;
+      this.tex = t;
       this.farMat.map = t.albedo;
       this.farMat.color.set(0xffffff);
       this.farMat.needsUpdate = true;
@@ -248,6 +262,7 @@ export class PillarView {
       this.nearMat.dispose();
       this.nearMat = nm;
       for (const m of this.near) m.material = nm;
+      if (old) disposeTex(old);
     });
     if (level > 0) void this.loadModels();
     this.at.set(Infinity, 0, 0);
@@ -356,7 +371,14 @@ export class PillarView {
     this.nearMat.dispose();
     for (const m of this.shadowMesh) m.dispose();
     this.shadowMat.dispose();
-    for (const m of this.debrisMesh) m.dispose();
+    for (const m of this.debrisMesh) {
+      m.geometry.dispose();
+      m.dispose();
+    }
     this.debrisMat.dispose();
+    // Dokular malzemeyle gitmez (2026-12-11, oyuncu bildirimi #83): harita her değiştiğinde Kanyonlar'ın atlası ekran kartında
+    // kalıyordu (Yüksek'te iki 2048'lik doku)
+    if (this.tex) disposeTex(this.tex);
+    this.tex = null;
   }
 }

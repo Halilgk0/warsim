@@ -49,6 +49,7 @@ export class Traffic {
       const b = new ArchBatch();
       autoParts(b, MODELS[i][0], MODELS[i][1], 0, 0, 0);
       g = b.build(new THREE.Group(), new THREE.MeshBasicMaterial())!.geometry;
+      g.userData.owned = false; // türün bütün araçlarında ortak (arch.ts disposeOwned)
       this.geos.set(i, g);
     }
     return g;

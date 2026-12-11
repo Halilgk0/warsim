@@ -5,7 +5,7 @@ import { World } from './sim/world';
 import { SCENARIOS } from './sim/scenarios';
 import type { Aircraft } from './sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from './sim/structures/structure';
-import { GRID, LOT_LINE, ROAD_MIN, lotAt, nearestRoad } from './sim/roads';
+import { GRID, LOT_LINE, ROAD_MIN, lotAt, nearestRoad, type RoadHit } from './sim/roads';
 import type { GridFrame } from './render/roads';
 import type { FlightGroup } from './sim/ai/flightGroup';
 import { GameRenderer } from './render/gameRenderer';
@@ -74,6 +74,7 @@ import { Tutorial } from './ui/tutorial';
 import { MAP_BASE, MAP_SCALE } from './sim/mapData';
 import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
+import { GlLost, takeResumeId } from './ui/glLost';
 
 const STEP = 1 / 60;
 /** En yüksek oyun hızı (düğmeler 1×, 2×, 4×). */
@@ -91,13 +92,18 @@ export type Interaction =
   | { mode: 'pickAir'; acId: number }
   /** Saldırı koluna yeni hedef: sıradaki dokunuş düşman yapısını seçer. */
   | { mode: 'pickStrike'; flightId: number }
-  /** heading: oyuncunun R ile verdiği yön; face: kurulacak yön (yola dizilince yol belirler). px, pz: imlecin yerdeki yeri. */
-  | { mode: 'build'; kind: StructureKind; heading: number; face: number; x: number; z: number; px: number; pz: number; ok: boolean; reason?: string; move?: number }
+  /**
+   * heading: oyuncunun R ile verdiği yön (şehir yapısı yolun yanındaysa yolun açısından sayılır: 0 ön cephe yola bakar);
+   * face: kurulacak yön. onRoad: yapı şu an bir yola göre yerleşiyor. px, pz: imlecin yerdeki yeri.
+   */
+  | { mode: 'build'; kind: StructureKind; heading: number; face: number; x: number; z: number; px: number; pz: number; ok: boolean; reason?: string; move?: number; onRoad?: boolean }
   /** Yol çizimi: önce başlangıç (mevcut yolun üstünde), sonra uç; kurulunca uçtan devam eder. ux, uz: ızgaranın doğrultusu. */
   | { mode: 'road'; start: { x: number; z: number; ux: number; uz: number } | null; x: number; z: number; ux: number; uz: number; px: number; pz: number; ok: boolean; reason?: string; cost: number; length: number; del?: boolean; hit?: number | null };
 
 /** Yerleşim ızgarası açık mı (tarayıcıda saklanır). */
 const GRID_KEY = 'warsim.grid';
+/** İnşada döndürme adımı (R, "Döndür"): 15°. */
+const ROT_STEP = Math.PI / 12;
 
 /** Kısa, sabit kimlik özeti (FNV-1a, onaltılık). */
 function hashId(s: string): string {
@@ -130,6 +136,12 @@ function storeSet(k: string, v: string): void {
 export class Game {
   world = new World();
   readonly renderer: GameRenderer;
+  /** Grafik bağlantısı kopunca (WebGL bağlamı) oyunu durduran ekran (ui/glLost.ts). */
+  readonly glLost: GlLost;
+  /** Oyuncu yeniden yüklemeyi seçti: sayfadan çıkarken "kaydedilmemiş ilerleme" sorusu sorulmaz. */
+  private reloading = false;
+  /** Açılış hazırlığı bitince yapılacak iş (yeniden yüklemeden sonra kayıttan sürmek). */
+  private afterWarm: (() => void) | null = null;
   readonly hud: Hud;
   readonly left: LeftPanel;
   readonly planner: Planner;
@@ -229,6 +241,7 @@ export class Game {
     this.customize.onBox = () => this.giftBox.open(this.customize.nation);
     this.giftBox.onCollection = (spec, look) => this.customize.open(this.customize.nation, { spec, look });
     this.renderer = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
+    this.glLost = new GlLost(this, this.renderer.renderer.domElement);
     try {
       this.gpuWarnDue = this.renderer.gpu.software && !localStorage.getItem('warsim.gpuWarn');
     } catch {
@@ -314,6 +327,9 @@ export class Game {
       if (this.mode === 'menu') this.menu.render();
     });
     requestAnimationFrame(this.loop);
+    // Grafik bağlantısı kopup kaydedilerek yeniden yüklendiyse harekât o kayıttan sürer (ui/glLost.ts)
+    const resume = takeResumeId();
+    if (resume) this.afterWarm = () => void this.loadSave(resume);
     this.warmUp();
   }
 
@@ -331,6 +347,9 @@ export class Game {
       .finally(() => {
         this.warming = false;
         if (!this.mapLoading) el.classList.add('hidden');
+        const next = this.afterWarm;
+        this.afterWarm = null;
+        next?.();
       });
   }
 
@@ -868,8 +887,13 @@ export class Game {
    * autoSlotFor). Otomatik kayıt için boş yer yoksa kaydedilmez, oyuncuya bir kez söylenir.
    */
   async saveNow(kind: SaveKind, title?: string, slot?: number): Promise<boolean> {
+    return (await this.writeNow(kind, title, slot)) !== null;
+  }
+
+  /** saveNow gibi; yazılan kaydın kimliğini verir (yazılamadıysa null). */
+  private async writeNow(kind: SaveKind, title?: string, slot?: number): Promise<string | null> {
     const acc = currentAccount();
-    if (!acc || this.mode !== 'play') return false;
+    if (!acc || this.mode !== 'play') return null;
     try {
       if (kind === 'auto') {
         const s = autoSlotFor(await listSaves(acc.key), this.world.playerName, saveSlotCount(), saveKeepCount());
@@ -877,16 +901,16 @@ export class Game {
           if (!this.autoNoSlotTold) this.toast(L('Otomatik kayıt alınamadı: boş kayıt yeri yok. Menü → Kayıtlar\'dan birini silebilirsin.', 'Could not autosave: no free save slot. You can delete one in Menu → Saves.'), true);
           this.autoNoSlotTold = true;
           this.autosaveClock = 0;
-          return false;
+          return null;
         }
         slot = s;
         this.autoNoSlotTold = false;
       }
-      if (slot === undefined) return false;
+      if (slot === undefined) return null;
       const d = serializeWorld(this.world, this.scenarioId);
       const rig = this.renderer.rig;
       d.camera = { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
-      const { cloud } = await writeSave(acc.key, title ?? this.defaultSaveTitle(), kind, d, slot);
+      const { cloud, meta } = await writeSave(acc.key, title ?? this.defaultSaveTitle(), kind, d, slot);
       this.lastSave = { real: performance.now(), gameTime: this.world.time, kind };
       this.dirty = false;
       this.autosaveClock = 0;
@@ -894,11 +918,32 @@ export class Game {
       this.stats.flush(this.world, this.playerTeam);
       if (!cloud) this.toast(L('Bu cihaza kaydedildi; bağlantı gelince buluta yüklenecek', 'Saved on this device; it will upload when you are online'));
       else this.toast(kind === 'auto' ? L('Otomatik kayıt alındı', 'Autosaved') : L('Oyun kaydedildi', 'Game saved'));
-      return true;
+      return meta.id;
     } catch (e) {
       this.toast(`${L('Kayıt başarısız', 'Save failed')}: ${(e as Error).message}`, true);
-      return false;
+      return null;
     }
+  }
+
+  /** Grafik bağlantısı ekranı: harekât hesaba kaydedilebilir mi. */
+  canSave(): boolean {
+    return !!currentAccount() && this.mode === 'play';
+  }
+
+  /** Grafik bağlantısı geri gelmedi: otomatik kayıt yerine kaydet, kimliğini ver (sayfa yeniden yüklenince o açılır). */
+  saveForReload(): Promise<string | null> {
+    return this.writeNow('auto', `${L('Otomatik', 'Auto')} · ${this.defaultSaveTitle()}`);
+  }
+
+  /** Sayfayı yeniden yükle (oyuncu seçti): kaydedilmemiş ilerleme sorusu sorulmaz. */
+  reloadPage(): void {
+    this.reloading = true;
+    this.leavePage(() => location.reload());
+  }
+
+  /** Grafik bağlantısı geri geldi (three.js her şeyi yeniden yükler): oyun kaldığı yerden akar. */
+  glRestored(): void {
+    this.toast(L('Grafik bağlantısı geri geldi', 'Graphics connection restored'));
   }
 
   /** Oyuncunun kollarının evresi: dönüşe geçen kol kısa bildirimle söylenir (neden panelde de yazar; 2026-11-21 oyuncu bildirimi). */
@@ -1165,8 +1210,20 @@ export class Game {
   beginMove(s: Structure): void {
     this.planner.close();
     this.renderer.roadGhost = null;
-    this.interaction = { mode: 'build', kind: s.kind, heading: s.heading, face: s.heading, x: s.pos.x, z: s.pos.z, px: s.pos.x, pz: s.pos.z, ok: false, move: s.id };
+    // Yolun yanındaki bina: yön yolun açısından sayılır (refreshBuild), 15°'lik adıma oturur; yolsuz yerdeki kendi yönüyle
+    const road = this.roadFor(s.kind, s.pos.x, s.pos.z);
+    const turn = Math.PI * 2;
+    const rel = road ? ((((s.heading - lotAt(road, road.s, road.side, 0).heading) % turn) + turn) % turn) : s.heading;
+    const heading = road ? (Math.round(rel / ROT_STEP) * ROT_STEP) % turn : s.heading;
+    this.interaction = { mode: 'build', kind: s.kind, heading, face: s.heading, x: s.pos.x, z: s.pos.z, px: s.pos.x, pz: s.pos.z, ok: false, move: s.id };
     this.refreshBuild();
+  }
+
+  /** Şehir yapısının (belediye hariç) dizileceği yol: noktaya yakın kendi yolu (yoksa null). */
+  private roadFor(kind: StructureKind, x: number, z: number): RoadHit | null {
+    const def = STRUCTURE_DEFS[kind];
+    if (def.category !== 'city' || kind === 'townhall') return null;
+    return nearestRoad(this.world.roads, this.playerTeam, x, z, LOT_LINE + 2 * Math.max(def.halfW, def.halfL) + 20);
   }
 
   /** Yol çizimine başla (İnşa → Şehir → Yol); del: yol kaldırma kipi (İnşa → Şehir → Yol kaldır). */
@@ -1189,7 +1246,10 @@ export class Game {
   /**
    * Yerleşimi imlecin yerine göre yeniden değerlendir. Izgara açıkken yapı ızgara noktalarına oturur; şehir yapıları
    * kendi yolunun yakınındaysa yolun kenarındaki arsaya dizilir ve ön cephesiyle yola döner (ızgara da yolun
-   * doğrultusuna döner). Izgara kapalıyken yapı imlecin durduğu yerde, oyuncunun verdiği yönle kalır.
+   * doğrultusuna döner). Izgara kapalıyken yapı imlecin durduğu yerde kalır.
+   * Yön (2026-12-11, oyuncu bildirimi #85: döndürülen ev yola hizalanmıyordu): yolun yanındaki şehir yapısında oyuncunun
+   * yönü yolun açısından sayılır. Izgarada 90°'lik adımlar (yan dönen yapı yola eniyle yaslanır), serbestte 15°'lik
+   * adımlar; böylece her yönde yola tam hizalanır. Yolsuz yerde ve askerî yapılarda yön eskisi gibi kuzeyden.
    */
   private refreshBuild(): void {
     const it = this.interaction;
@@ -1203,15 +1263,17 @@ export class Game {
     let z = it.pz;
     let face = it.heading;
     let frame: GridFrame | null = null;
+    const road = this.roadFor(it.kind, x, z);
+    it.onRoad = !!road;
+    if (road && !this.buildGrid) face = lotAt(road, road.s, road.side, 0).heading + it.heading;
     if (this.buildGrid) {
       const radius = Math.min(260, Math.max(120, Math.max(def.halfW, def.halfL) + 90));
-      const road = def.category === 'city' && it.kind !== 'townhall'
-        ? nearestRoad(this.world.roads, this.playerTeam, x, z, LOT_LINE + 2 * Math.max(def.halfW, def.halfL) + 20) : null;
       if (road) {
-        const lot = lotAt(road, Math.min(road.len, Math.round(road.s / GRID) * GRID), road.side, def.halfL);
+        const q = ((Math.round(it.heading / (Math.PI / 2)) % 4) + 4) % 4;
+        const lot = lotAt(road, Math.min(road.len, Math.round(road.s / GRID) * GRID), road.side, q % 2 ? def.halfW : def.halfL);
         x = lot.x;
         z = lot.z;
-        face = lot.heading;
+        face = lot.heading + q * (Math.PI / 2);
         // Arsa çizgisi (LOT_LINE) ızgara çizgisine denk gelsin: başlangıç yarım hücre yana
         frame = { x, z, ox: road.road.ax - road.dz * (GRID / 2), oz: road.road.az + road.dx * (GRID / 2), ux: road.dx, uz: road.dz, radius };
       } else {
@@ -1268,7 +1330,9 @@ export class Game {
         it.z = z;
         it.ok = false;
         it.reason = w.roads.some((r) => r.team === team)
-          ? L('Yolun başlayacağı yeri mevcut bir yolun üstünde seç', 'Pick the starting point on an existing road')
+          ? (this.renderer.rig.lastTouch
+            ? L('Vurgulu yollarından birine dokun: yeni yol oradan başlar', 'Tap one of your highlighted roads: the new road starts there')
+            : L('Yolun başlayacağı yeri vurgulu yollarından birinin üstünde seç', 'Pick the starting point on one of your highlighted roads'))
           : L('Önce belediye binası kur: yollar onun caddesinden başlar', 'Build a town hall first: roads start from its street');
       }
       it.cost = 0;
@@ -1300,11 +1364,19 @@ export class Game {
     this.renderer.gridFrame = this.buildGrid ? { x, z, ox: st.x, oz: st.z, ux: st.ux, uz: st.uz, radius: 150 } : null;
   }
 
-  /** İnşa: yapıyı 15° döndür (R). Taşırken tam tur: binanın ön cephesi ters yöne de dönebilsin. */
+  /**
+   * İnşa: yapıyı döndür (R). Yolun yanında ızgarada 90° (yapı yola hizalı kalır), öbür durumlarda 15°. Şehir yapıları ve
+   * taşıma tam tur: ön cephe her yöne dönebilsin (eskiden yeni şehir yapısı yarım turda kalıyor, kapı yolun öbür yanına
+   * dönemiyordu).
+   */
   rotateBuild(): void {
-    if (this.interaction.mode !== 'build') return;
-    const turn = this.interaction.move !== undefined ? 2 * Math.PI : Math.PI;
-    this.interaction.heading = (this.interaction.heading + Math.PI / 12) % turn;
+    const it = this.interaction;
+    if (it.mode !== 'build') return;
+    const quarter = !!it.onRoad && this.buildGrid;
+    const step = quarter ? Math.PI / 2 : ROT_STEP;
+    const turn = STRUCTURE_DEFS[it.kind].category === 'city' || it.move !== undefined ? 2 * Math.PI : Math.PI;
+    const base = Math.round(it.heading / step) * step;
+    it.heading = ((Math.round((base + step) / ROT_STEP) * ROT_STEP) % turn + turn) % turn;
     this.refreshBuild();
   }
 
@@ -1378,8 +1450,11 @@ export class Game {
     const it = this.interaction;
     if (it.mode === 'build' || it.mode === 'road') {
       this.handleHover(x, y);
-      // Dokunmatikte üzerine gelme yok: dokunuş hayaleti taşır, "Yerleştir" kurar
-      if (!this.renderer.rig.lastTouch) this.placeBuild();
+      // Dokunmatikte üzerine gelme yok: dokunuş hayaleti taşır, "Yerleştir" kurar. Yolun başlangıcı ise dokununca seçilir
+      // (2026-12-11, oyuncu bildirimi #84: kendi yoluna dokunan oyuncu "Başlat"ı görmeyip yolun kurulamadığını sanıyordu);
+      // para harcatan "Yolu kur" onayı kalır
+      const roadStart = it.mode === 'road' && !it.del && !it.start && it.ok;
+      if (!this.renderer.rig.lastTouch || roadStart) this.placeBuild();
       return;
     }
     if (it.mode === 'pickTarget' || it.mode === 'pickWaypoint') {
@@ -1655,7 +1730,7 @@ export class Game {
       void this.saveNow('auto', `${L('Otomatik', 'Auto')} · ${this.defaultSaveTitle()}`);
     });
     window.addEventListener('beforeunload', (e) => {
-      if (this.mode !== 'play' || !this.unsavedProgress()) return;
+      if (this.reloading || this.mode !== 'play' || !this.unsavedProgress()) return;
       e.preventDefault();
       e.returnValue = '';
     });
@@ -1779,7 +1854,8 @@ export class Game {
     // Oyunun bu karedeki hızı: seçilen hız, 1× seçiliyken boş yolda 2×
     // Tanıtım penceresi açıkken simülasyon durur; seçilen hız (timeScale) ve açık pencereler olduğu gibi kalır
     // Ülkeye geçiş penceresi de simülasyonu durdurur (karar verilirken oyun akmasın)
-    const scale = this.ads.isOpen || this.nationSwitch.isOpen ? 0 : this.mode === 'play'
+    // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
+    const scale = this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
     {
@@ -1825,6 +1901,9 @@ export class Game {
     } catch (e) {
       this.reportError(e);
     }
+    // Yol çizerken başlangıç seçilene dek oyuncunun yolları vurgulu (#84); sonra yalnız yeni yolun önizlemesi
+    const marks = this.mode === 'play' && this.interaction.mode === 'road' && !this.interaction.start && !this.interaction.del;
+    this.renderer.roadMarkTeam = marks ? this.playerTeam : null;
     if (this.mode === 'menu') {
       // Arka plan: harita yavaşça döner; oyun arayüzü gizli
       rig.yaw += real * 0.025;

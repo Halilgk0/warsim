@@ -560,12 +560,22 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       bütçeyle (en az bir); dünya bağlanınca ilk eşlemede görüştekilerin hepsi. Takım halkası (`structureRing`) ve etiket her
       yapıda baştan. Yeni ya da taşınan yapı komşularını yeniden oturtur (`regroundNear`). Video kaydında hepsi baştan kurulur.
       Eskiden ilk karede bütün yapılar kuruluyordu: menü ve harekât başı telefonda saniyelerce donuyordu.
+    - Kaldırılan görünüm bırakılır (2026-12-11, oyuncu bildirimi #83; `StructureView.dispose`): dünya değişince (harekâttan çıkış,
+      kayıt açma), yapı taşınınca ya da yıkılınca, itfaiye seviye atlayınca; çukur, tesis ve top yuvaları yeniden kurulurken de
+      (`arch.ts` `disposeOwned`). Kendi geometrisi `userData.owned` taşır (`ArchBatch.build`, `LampSet.build`); önbellekteki ortak ağ
+      (`fireVehicles.ts`, `traffic.ts`) `owned = false`. Görünüme önbellekten ortak geometri alan yeni parça eklenirse onu da böyle
+      işaretle. Eskiden her çıkış ve açılışta üssün ve fabrikanın ağı (~30 MB) bellekte ve ekran kartında kalıyordu: 6 turda sayfa
+      belleği 208 → 436 MB, şimdi ~265 MB'da sabit (scratchpad `gb/dongu_iz.cjs`: yüklenip bırakılmayan, sahnede olmayan
+      geometrileri sayar). Kanyonlar'ın kaya dokuları ve moloz ağları da harita değişince bırakılır (`pillars.ts`).
     - Yeni üs yapıları `|x| ≤ 400` içinde kalsın: simülasyonun üs alanı bu (dışına başka yapı kurulabiliyor). Üssün
       çizimi düzleşen alanın dışına taşarsa `flattenStructure`'ı da güncelle.
   - `roads.ts`: şehir yollarının şeridi (araziyi izler, arazi değişince yeniden oturur; yol boyunca ağaç temizlenir),
     yol önizlemesi ve yerleşim ızgarası (`BuildGrid`: 5 m, `sim/roads.ts` `GRID`). İnşa ederken ızgara açıkken yapı
     ızgarada gezer, şehir yapıları yola dizilip ön cephesiyle yola döner (`game.ts` `refreshBuild`); alt çubuktaki
-    Izgara düğmesi (X) serbest yerleşime geçirir (`warsim.grid`). Yerleştirirken model
+    Izgara düğmesi (X) serbest yerleşime geçirir (`warsim.grid`). Yola yakın şehir yapısının yönü yola göredir (2026-12-11, oyuncu
+    bildirimi #85; `game.ts` `roadFor`): ızgarada çeyrek, serbestte 15° döner, taşırken de. Yol çizerken başlangıç seçilene dek
+    oyuncunun yolları dışa doğru sönen kuşakla vurgulanır (`RoadMarks`; payı kamera uzaklığıyla büyür); dokunmatikte vurgulu yola
+    dokunmak yolu hemen başlatır, "Başlat" düğmesi yalnız masaüstünde (#84). Yerleştirirken model
     ya da silüet gösterilmez, yalnız süslü taban işareti (`FootprintGhost`; 2026-11-12 kararı: hangi tasarımın geleceği
     kurulunca belli olur). Çizici logaritmik derinlik kullanır: kendi
     gölgelendiricisi olan ağ derinlikte kaybolur, standart malzemeyi `onBeforeCompile` ile genişlet.
@@ -774,6 +784,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
+  - Grafik bağlantısı koptu (2026-12-11, oyuncu bildirimi #83: Chromebook, harekâttan çıkıp açınca harita beyaz; `ui/glLost.ts`):
+    WebGL bağlamı kopunca ekranı örten koyu pencere açılır, oyun durur (`game.ts` tick `scale` 0); bağlam geri gelince kalkar, kısa
+    bildirim. Sayfa görünürken 5 sn'de gelmezse yeniden yükleme: hesapla harekâttaysa "Kaydet ve yeniden yükle" (otomatik kayıt yerine;
+    kimliği `sessionStorage` `warsim.devam`, açılışta hazırlıktan sonra o kayıt açılır: `takeResumeId`), misafire yalnız "Yeniden
+    yükle". Deneme: scratchpad `gb/gl_dene.cjs` (`WEBGL_lose_context`, bütün `/api` 503 ve sahte belirteçle çevrimdışı hesap).
+  - İnşa çubuğu tek sıra (2026-12-11, oyuncu bildirimi #86): telefonda solda sekmeler, ortada yana kayan kartlar, sağda kapat (bilgi
+    satırı ve açıklamalar gizli); masaüstünde Şehir kartları tek sırada, sığmayanlar yana kayar (tekerlek de; `build.ts`). Çubuk
+    yarım saniyede bir yalnız değişen kısmı yazar (kaydırma yerinde kalır). Şehir sekmesi telefonda ekranın %55'i → %24–31'i,
+    1366×768'de 399 → 252 px. Deneme: scratchpad `gb/yol_tel.cjs` (telefon, dokunuşla), `gb/masa.cjs` (masaüstü).
   - Kare hızı sınırı ve pil tasarrufu (2026-12-09, oyuncu isteği #64; `settings.ts` `FPS_CAPS`, `frameGap`, `setBatterySaver`):
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı; öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf

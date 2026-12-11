@@ -1299,8 +1299,8 @@ export class Tutorial {
         id: 'bRoad', ch: 'grow', deep: true,
         target: () => visible('#buildbar .bcard[data-kind="road"]'),
         text: () => L(
-          `Yol: kartına ${tapThen()} mevcut bir yolun üstünden başla, bitiş noktasını seç (metresi 3 kr). Her sokak belediyenin caddesine bağlanır; itfaiye ekipleri de bu yollardan gider.`,
-          `Road: ${tap()} its card, start on an existing road and pick the end point (3 kr per metre). Every street joins the town hall's street; fire crews drive along these roads too.`,
+          `Yol: kartına ${tapThen()} vurgulanan yollarından birinin üstünden başla, bitiş noktasını seç ve "Yolu kur" (metresi 3 kr). Her sokak belediyenin caddesine bağlanır; itfaiye ekipleri de bu yollardan gider.`,
+          `Road: ${tap()} its card, start on one of your highlighted roads, pick the end point and "Build road" (3 kr per metre). Every street joins the town hall's street; fire crews drive along these roads too.`,
         ),
       },
       {
