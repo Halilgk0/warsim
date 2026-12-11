@@ -539,6 +539,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Flak bulutu bombardıman uçağı boyunda, 16–24 sn asılı kalır (eskiden 2–3 sn). Yere çakılan uçak 30–60 sn yanar
       (`burn`; alev ve rüzgârla yatan sütun; uzaktan bakışta büyür; suda yanmaz).
     - Kalıcılık kaliteye bağlı (`persist`: Yüksek 1, Orta 0,7, Düşük 0,4): parçacık sınırı yeni efektlere yer bıraksın.
+    - Yer patlaması (2026-12-11, kullanıcı: "patlamalar ve dumanlar toz bulutu gibi"; `groundExplosion(pos, size, vis, fuel)`): eskiden
+      parçacıkların ~%60'ı toz rengiydi, duman 5–8 sn'de kayboluyordu. Şimdi kısa ateş topu, koyu toprak dilleri (taç: her dil hız
+      yönünde uzayan üç topak, yerçekimiyle düşer; çölde kızıl toprak), kara-kahverengi duman sütunu (8–12 sn), soluk toz halkası,
+      Yüksek ve Orta'da asılı pus. Suda (`terrainHeight < 0`) beyaz su sütunu ve buğu (`waterBurst`). Uzaktan bakışta toprak ve duman
+      büyür (√vis × 0,85, en çok 3 kat). Çakılma yakıt ateşi ve kara duman; yangın dumanı yoğun kara, griye açılır; flak kara başlar
+      griye döner. Işıklı katmanda topağın alt yüzü koyu, doku lekeleri belirgin (`fxShader`; bulutlar etkilenmez).
+      Ekranı kaplama (48 bombalık akın, 26. sn, 900 m'den; scratchpad `efekt/olc.cjs`): Düşük 0,40 → 0,20 kat, Orta 0,39 → 0,48,
+      Yüksek 0,46 → 1,06. Çekimler `efekt/cek.cjs` (sabit yer, tohumlu, yaşa göre kare).
     - Enkaz kutu değil, bükük sac (`shardGeometry`, renkli). Görsel denetim scratchpad `hasar/cek.cjs` (tür başına çekim,
       `PORT`/`OUT` ile eski kodla), ölçüm `hasar/olc.mjs` (eski ve yeni derleme aynı koşuda).
   - **Uçak hasarı görselleri** (2026-11-21):

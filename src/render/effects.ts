@@ -20,11 +20,18 @@
 // - Flak bulutu 20 sn'ye kadar asılı kalır, yavaş genişler, rüzgârla kayar ("flak dolu gök").
 // - Düşen uçak yerde 30–60 sn yanar: dipte alev, rüzgârla yatan duman sütunu (`burns`).
 // - Kalıcılık kaliteye bağlı (`persist`): Düşükte bulutlar ve yangınlar kısa sürer, parçacık sınırı yeni efekte yer bıraksın.
+//
+// Patlama ve duman (2026-12-11, kullanıcı: "dumanlar, patlamalar toz bulutu gibi görünüyor"): yer patlamasının parçacıklarının
+// çoğu toz rengiydi, duman 5–8 sn'de kayboluyordu, toprak fışkırması yoktu. Şimdi kısa ateş topu, koyu toprak dilleri (taç),
+// kara-kahverengi duman sütunu, soluk toprak renkli toz halkası ve yarım dakika asılı kalan pus; suda beyaz su sütunu.
+// Duman topakları alttan koyu, üstten açık gölgelenir (hacim) ve dokunun lekeleri belirgin. Yer patlaması uzaktan bakışta
+// biraz büyür (strateji görünümünde birkaç piksellik leke kalıyordu). Çakılan uçağın yangını yoğun kara duman verir.
 
 import * as THREE from 'three';
 import type { Bullet, Parachute, Rocket } from '../sim/world';
 import { PALETTE } from './palette';
-import { groundLevel, terrainHeight } from '../sim/terrain';
+import { groundLevel, terrainHeight, terrainMap } from '../sim/terrain';
+import { mapById } from '../sim/maps';
 import { G, rand, smoothstep } from '../core/math';
 import { WIND, linkAtmosphere } from './atmosphere';
 import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
@@ -143,6 +150,7 @@ const _fp = new THREE.Vector3();
 const _bp = new THREE.Vector3();
 const _bv = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _dv = new THREE.Vector3();
 
 /**
  * Örnekli ağın yalnız kullanılan kısmını yükle (kare başına). Eskiden her karede bütün kapasite yükleniyordu
@@ -293,6 +301,16 @@ function fxShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexShad
   if (lit) {
     // Gök ışığının katı (gece kararır; sabit eklenince karanlıkta parlıyordu)
     fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 2.4;\n#include <aomap_fragment>');
+    // Duman hacmi (2026-12-11): dokunun lekeleri belirgin (doku bulutlarla ortak, koyuluk burada artar) ve topağın alt
+    // yüzü koyu, üstü açık (kendi gölgesi; göğe bakan yüz aydınlık). Köşe normalleri kare dönse de ekranda dışa bakar.
+    fs = fs
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= sampledDiffuseColor.r;')
+      .replace(
+        '#include <opaque_fragment>',
+        `float fxUp = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
+        outgoingLight *= mix( 0.55, 1.1, smoothstep( -0.75, 0.75, fxUp ) );
+        #include <opaque_fragment>`,
+      );
   } else {
     fs = fs.replace(
       '#include <premultiplied_alpha_fragment>',
@@ -616,11 +634,13 @@ export class Effects {
       }
       if (b.smoke <= 0) {
         b.smoke = rand(0.22, 0.32) / rate;
-        _bp.set(b.pos.x + rand(-2, 2), b.pos.y + 2.5, b.pos.z + rand(-2, 2));
+        _bp.set(b.pos.x + rand(-3, 3), b.pos.y + 2.5, b.pos.z + rand(-3, 3));
+        // Yakıt yangını: dipte yoğun kara duman, yükseldikçe koyu griye açılır; sönerken griye döner (2026-12-11; eskiden
+        // ince açık gri bir ipti)
         this.spawn(_bp, {
-          vel: _bv.set(rand(-1, 1), rand(7, 10) * (0.5 + 0.5 * k), rand(-1, 1)), size: rand(3, 4.5) * (0.6 + 0.4 * k) * g,
-          life: rand(14, 20) * rate, color: k > 0.5 ? PALETTE.smokeDark : PALETTE.smoke, tint: 0.1, grow: 3, rise: 2.5, drag: 0.25,
-          alpha: 0.5 + 0.35 * k, fadeIn: 0.03,
+          vel: _bv.set(rand(-1, 1), rand(7, 10) * (0.5 + 0.5 * k), rand(-1, 1)), size: rand(3.6, 5.5) * (0.6 + 0.4 * k) * g,
+          life: rand(14, 20) * rate, color: k > 0.5 ? 0x2b2725 : PALETTE.smokeDark, end: k > 0.5 ? 0x57524f : PALETTE.smoke,
+          cool: rand(8, 12), tint: 0.12, grow: 3, rise: 2.5, drag: 0.25, alpha: 0.55 + 0.3 * k, fadeIn: 0.03,
         });
       }
     }
@@ -675,7 +695,7 @@ export class Effects {
       this.spawn(_bp.copy(pos).addScaledVector(d, rand(0, 3) * k), {
         vel: d.multiplyScalar(rand(3, 10) * k + s).add(carry(rand(0.05, 0.7))),
         size: rand(2.2, 4) * k + rand(0.8, 1.6) * s, life: life * rand(0.8, 1.4),
-        color: 0x6e4a36, end: i % 3 ? PALETTE.smokeDark : PALETTE.smoke, cool: rand(1.5, 2.5), tint: 0.12, grow: 2.6, rise: 0.8,
+        color: 0x6e4a36, end: i % 3 ? 0x4a4543 : PALETTE.smokeDark, cool: rand(1.5, 2.5), tint: 0.12, grow: 2.6, rise: 0.8,
         drag: 1.4, alpha: 0.8, fadeIn: (i % 4 ? 0.03 : 0.005) / Math.max(this.persist, 0.4), fadeOut: 0.45,
       });
     }
@@ -687,59 +707,126 @@ export class Effects {
     }
   }
 
-  /** Yerde patlama: parlama, ateş topu, yere yayılan toz halkası, fışkırıp geri düşen toprak, yükselen duman. */
-  groundExplosion(pos: THREE.Vector3, size: number): void {
-    this.spawn(_p.copy(pos).setY(pos.y + size * 0.25), {
-      size: size * 0.5, life: 0.12, color: PALETTE.fire[0], bright: 1.6, glow: true, opaque: 0, soft: true, fadeIn: 0, fadeOut: 0.1,
+  /**
+   * Yerde patlama (2026-12-11; size: bombanın etki yarıçapı, m). Bomba toprağı ve dumanı fışkırtır:
+   * 1. Flaş ve kısa ateş topu (0,2–0,6 sn): beyaz çekirdekten turuncuya, kora. Kara duman ateşin içinden hemen çıkar.
+   * 2. Toprak dilleri (taç): koyu toprak dik ve yana fırlar, hız yönünde uzar, yerçekimiyle yavaşlayıp dağılır.
+   * 3. Kara-kahverengi duman sütunu: hızla yükselir, yavaşlayıp genişler, rüzgârla yatar, griye açılır (15–20 sn).
+   * 4. Yere yayılan toz halkası: soluk toprak renginde, kısa.
+   * 5. Pus: vurulan yerin üstünde yarım dakika kadar seyrek, griye dönen bulut.
+   * Suda ateş ve toprak yok (`waterBurst`). fuel: düşen uçak (büyük yakıt ateşi, kara duman, az toprak).
+   * vis: kamera uzaklığı büyütmesi (fxScale): toprak ve duman uzaktan bakışta biraz büyür (en çok 3 kat).
+   * Düşük ve Orta kalitede topak sayısı azalır, duman kısa sürer (`persist`).
+   */
+  groundExplosion(pos: THREE.Vector3, size: number, vis = 1, fuel = false): void {
+    const g = Math.min(Math.max(Math.sqrt(vis) * 0.85, 1), 3);
+    const q = this.persist;
+    const cnt = (k: number) => Math.max(1, Math.round(k * (q >= 1 ? 1 : q >= 0.7 ? 0.8 : 0.6)));
+    if (terrainHeight(pos.x, pos.z) < -0.5) {
+      this.waterBurst(pos, size, g, cnt);
+      return;
+    }
+    const desert = mapById(terrainMap.id).biome === 'desert';
+    const fb = Math.min(g, 2);
+    this.spawn(_p.copy(pos).setY(pos.y + size * 0.2), {
+      size: size * 0.55 * fb, life: 0.1, color: PALETTE.fire[0], bright: 1.8, glow: true, opaque: 0, soft: true, fadeIn: 0, fadeOut: 0.1,
     });
-    for (let i = 0; i < 16; i++) {
+    // Ateş topu: renkleri karışık küçük diller (düz turuncu bir top değil); yakıtta büyük, uzun ve yükselen
+    const balls = [PALETTE.fire[0], 0xffc46b, PALETTE.fire[1], 0xe0642a];
+    for (let i = 0, n = fuel ? 18 : 12; i < n; i++) {
       const v = randDir();
-      v.y = Math.abs(v.y) * 1.6 + 0.15;
-      this.spawn(pos, {
-        vel: v.multiplyScalar(rand(0.5, 1.5) * size), size: size * rand(0.14, 0.36),
-        life: rand(0.4, 0.9), color: PALETTE.fire[i % 3 ? 1 : 0], end: PALETTE.fire[2], bright: 1.5, tint: 0.25, glow: true,
-        grow: 1, drag: 3, fadeIn: 0.04, fadeOut: 0.25,
+      v.y = Math.abs(v.y) * 1.3 + 0.2;
+      this.spawn(_p.copy(pos).addScaledVector(v, size * 0.05), {
+        vel: v.multiplyScalar(rand(0.4, 1.1) * size * (fuel ? 0.5 : 1)), size: size * rand(0.12, 0.24) * (fuel ? 1.6 : 1) * fb,
+        life: fuel ? rand(0.8, 1.6) : rand(0.25, 0.6), color: balls[i % 4], end: PALETTE.fire[2], bright: 1.5, tint: 0.2, glow: true,
+        opaque: rand(0.6, 1), grow: fuel ? 1.6 : 1.2, drag: 3, rise: fuel ? 8 : 2, fadeIn: 0.03, fadeOut: 0.3,
       });
     }
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + rand(-0.2, 0.2);
-      this.spawn(_p.copy(pos).setY(pos.y + size * 0.08), {
-        vel: _v.set(Math.cos(a), 0.06, Math.sin(a)).multiplyScalar(rand(1.6, 2.5) * size), size: size * rand(0.16, 0.28),
-        life: rand(1.2, 2.4), color: PALETTE.dust, grow: 1.8, drag: 2.2, alpha: 0.75, fadeIn: 0.05,
+    // Toprak dilleri: her dil aynı doğrultuda üç topak (hızları farklı: fışkıran bir şerit); hız yönünde uzar
+    const earth = desert ? 0x6e4630 : 0x3d3229;
+    const earthEnd = desert ? 0x9c7a5e : 0x7a6e62;
+    for (let i = 0, n = cnt(fuel ? 6 : 11); i < n; i++) {
+      const a = rand(0, Math.PI * 2);
+      const tilt = rand(0.15, 0.8);
+      _dv.set(Math.cos(a) * tilt, 1, Math.sin(a) * tilt).normalize();
+      const sp = rand(1.4, 2.6) * Math.min(size, 55) * (fuel ? 0.6 : 1);
+      for (let j = 0; j < 3; j++) {
+        this.spawn(pos, {
+          vel: _v.copy(_dv).multiplyScalar(sp * (1 - j * 0.22)), size: size * rand(0.05, 0.085) * g * (1 + j * 0.3),
+          life: rand(1.5, 2.3), color: earth, end: earthEnd, tint: 0.12, grow: 1.4 + j * 0.6, drag: 1.1, rise: -G * 1.5,
+          alpha: 0.95 - j * 0.15, fadeIn: 0.01, fadeOut: 0.5, stretch: 2.4,
+        });
+      }
+    }
+    // Duman sütunu: kara-kahverengi, ateşin içinden çıkar, yükselip genişler, griye açılır
+    const life = Math.max(q, 0.7);
+    for (let i = 0, n = cnt(8); i < n; i++) {
+      const v = randDir().multiplyScalar(0.25);
+      v.y = rand(0.55, 1);
+      this.spawn(_p.copy(pos).setY(pos.y + size * 0.05), {
+        vel: v.multiplyScalar(size * rand(0.9, 1.3) * (fuel ? 0.6 : 1)), size: size * rand(0.14, 0.24) * g * (fuel ? 1.3 : 1),
+        life: rand(8, 12) * life, color: fuel ? 0x2a2624 : 0x3f352d, end: fuel ? 0x4a4643 : 0x6b645d, cool: rand(4, 7), tint: 0.12,
+        grow: 2.2, rise: fuel ? 3 : 1.5, drag: 1.2, alpha: 0.85, fadeIn: i % 3 ? 0.015 : 0.004, fadeOut: 0.35,
       });
     }
-    for (let i = 0; i < 9; i++) {
-      const v = _v.set(rand(-0.3, 0.3), 1, rand(-0.3, 0.3)).normalize();
-      this.spawn(pos, {
-        vel: v.multiplyScalar(rand(1.4, 2.8) * size), size: size * rand(0.08, 0.16),
-        life: rand(0.9, 1.5), color: i % 2 ? PALETTE.smokeDark : PALETTE.dust, grow: 1.1, drag: 1.4, rise: -size * 0.9,
-        alpha: 0.9, fadeIn: 0.02,
+    // Toz halkası: yere yayılır (soluk toprak rengi, koyu dumanın dibinde)
+    const surge = desert ? 0xb08c6c : 0x9a8b74;
+    for (let i = 0, n = cnt(12); i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25);
+      this.spawn(_p.copy(pos).setY(pos.y + size * 0.06), {
+        vel: _v.set(Math.cos(a), 0.05, Math.sin(a)).multiplyScalar(rand(1.5, 2.3) * size), size: size * rand(0.12, 0.2) * g,
+        life: rand(2, 3.5) * Math.max(q, 0.6), color: surge, end: 0xa8a197, tint: 0.12, grow: 2.2, drag: 2.4, rise: 0.4, alpha: 0.6,
+        fadeIn: 0.04, fadeOut: 0.3,
       });
     }
-    // Toz ve duman mantarı: geniş başlık hızla yükselir, arkasında ince gövde kalır; toprak rengiyle gri karışık
-    for (let i = 0; i < 7; i++) {
-      const v = randDir().multiplyScalar(0.3);
-      v.y = rand(0.75, 1.15);
-      this.spawn(pos, {
-        vel: v.multiplyScalar(size), size: size * rand(0.2, 0.32),
-        life: rand(5, 8), color: i % 3 ? PALETTE.dustSmoke : PALETTE.smoke, tint: 0.15, grow: 2, rise: 4,
-        drag: 1.1, alpha: 0.6, fadeIn: 0.06,
-      });
-    }
-    for (let i = 0; i < 8; i++) {
-      const v = randDir().multiplyScalar(0.12);
-      v.y = rand(0.12, 0.6);
-      this.spawn(pos, {
-        vel: v.multiplyScalar(size), size: size * rand(0.1, 0.18),
-        life: rand(4, 6), color: i % 2 ? PALETTE.dust : PALETTE.dustSmoke, tint: 0.15, grow: 2.2, rise: 2,
-        drag: 1.3, alpha: 0.55, fadeIn: 0.05,
+    // Pus: sütun dağılırken yavaşça belirir, rüzgârla kayar (yalnız Yüksek ve Orta: ekranı en çok dolduran parça)
+    for (let i = 0, n = q >= 1 ? 2 : q >= 0.7 ? 1 : 0; i < n; i++) {
+      _p.set(pos.x + rand(-0.4, 0.4) * size, pos.y + size * rand(0.4, 0.9), pos.z + rand(-0.4, 0.4) * size);
+      this.spawn(_p, {
+        vel: _v.set(rand(-2, 2), rand(1, 3), rand(-2, 2)), size: size * rand(0.26, 0.36) * g, life: rand(18, 26) * life,
+        color: fuel ? 0x45413e : 0x5f5850, end: 0x8f8b86, cool: 10, tint: 0.1, grow: 1.6, rise: 0.3, drag: 0.6, alpha: 0.4,
+        fadeIn: 0.12, fadeOut: 0.4,
       });
     }
   }
 
-  /** Uçak yere çakıldı: patlama, sonra enkaz yarım dakika ile bir dakika yanar. */
+  /** Suya düşen bomba: beyaz su sütunu (yerçekimiyle çöker), yana yayılan sıçrama halkası, sonra buğu. */
+  private waterBurst(pos: THREE.Vector3, size: number, g: number, cnt: (k: number) => number): void {
+    this.spawn(_p.copy(pos).setY(pos.y + size * 0.1), {
+      size: size * 0.3 * Math.min(g, 2), life: 0.08, color: PALETTE.fire[0], bright: 1.4, glow: true, opaque: 0, soft: true, fadeIn: 0,
+    });
+    for (let i = 0, n = cnt(12); i < n; i++) {
+      const a = rand(0, Math.PI * 2);
+      const tilt = rand(0, 0.35);
+      _dv.set(Math.cos(a) * tilt, 1, Math.sin(a) * tilt).normalize();
+      const sp = rand(1.6, 3) * Math.min(size, 55);
+      for (let j = 0; j < 2; j++) {
+        this.spawn(_p.copy(pos).setY(pos.y + 0.5), {
+          vel: _v.copy(_dv).multiplyScalar(sp * (1 - j * 0.3)), size: size * rand(0.06, 0.1) * g * (1 + j * 0.4),
+          life: rand(2, 3), color: PALETTE.splash, end: 0xdfe6e8, bright: 1.15, tint: 0.05, grow: 1.6 + j * 0.6, drag: 0.9, rise: -G * 1.4,
+          alpha: 0.9 - j * 0.2, fadeIn: 0.01, fadeOut: 0.5, stretch: 2.6,
+        });
+      }
+    }
+    for (let i = 0, n = cnt(12); i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25);
+      this.spawn(_p.copy(pos).setY(pos.y + size * 0.05), {
+        vel: _v.set(Math.cos(a), 0.12, Math.sin(a)).multiplyScalar(rand(1.8, 2.6) * size), size: size * rand(0.1, 0.16) * g,
+        life: rand(1.5, 2.5), color: 0xe8eef0, bright: 1.15, grow: 2, drag: 2.4, rise: -1, alpha: 0.65, fadeIn: 0.03, fadeOut: 0.35,
+      });
+    }
+    for (let i = 0, n = cnt(5); i < n; i++) {
+      _p.set(pos.x + rand(-0.3, 0.3) * size, pos.y + size * rand(0.3, 1.2), pos.z + rand(-0.3, 0.3) * size);
+      this.spawn(_p, {
+        vel: _v.set(rand(-1, 1), rand(0.5, 2), rand(-1, 1)), size: size * rand(0.25, 0.4) * g, life: rand(6, 10) * Math.max(this.persist, 0.5),
+        color: 0xdfe5e8, tint: 0.05, grow: 2.5, rise: 0.3, drag: 0.8, alpha: 0.35, fadeIn: 0.15, fadeOut: 0.4,
+      });
+    }
+  }
+
+  /** Uçak yere çakıldı: yakıt ateşi ve kara duman, sonra enkaz yarım dakika ile bir dakika yanar. */
   crash(pos: THREE.Vector3, vis: number): void {
-    this.groundExplosion(pos, 10 * Math.min(Math.max(vis, 2), 6));
+    this.groundExplosion(pos, 30, vis, true);
     this.burn(pos);
   }
 
@@ -765,10 +852,12 @@ export class Effects {
     }
     const life = (heavy ? rand(16, 24) : rand(6, 9)) * this.persist;
     // Ağır topun bulutu bir bombardıman uçağı boyunda (çapı ~8 m, ömür sonunda ~25 m)
-    for (let i = 0, n = heavy ? (this.persist >= 1 ? 4 : 3) : 2; i < n; i++) {
-      this.spawn(_bp.copy(pos).addScaledVector(randDir(), 1.8 * s), {
-        vel: randDir().multiplyScalar(rand(4, 9) * s), drag: 2.5, size: (heavy ? rand(3.6, 5) : rand(2.4, 3.4)) * s, life: life * rand(0.85, 1.15),
-        color: heavy ? PALETTE.flak : 0x8d8a8e, tint: 0.08, grow: heavy ? 2.2 : 1.6, alpha: 0.9, fadeIn: 0.004, fadeOut: 0.35,
+    // (2026-12-11) Birkaç küçük topaktan düzensiz biçim; kara başlar, rüzgârda incelirken griye açılır (eskiden düz kara leke)
+    for (let i = 0, n = heavy ? (this.persist >= 1 ? 5 : 3) : 2; i < n; i++) {
+      this.spawn(_bp.copy(pos).addScaledVector(randDir(), (heavy ? 2.2 : 1.6) * s * rand(0.3, 1)), {
+        vel: randDir().multiplyScalar(rand(3, 8) * s), drag: 2.5, size: (heavy ? rand(3, 4.2) : rand(2.4, 3.4)) * s, life: life * rand(0.85, 1.15),
+        color: heavy ? 0x2e2c30 : 0x8d8a8e, end: heavy ? 0x77747a : 0xa3a0a4, cool: life * 1.2, tint: 0.1, grow: heavy ? 2.4 : 1.6,
+        alpha: 0.9, fadeIn: 0.004, fadeOut: 0.3,
       });
     }
   }
@@ -843,7 +932,8 @@ export class Effects {
       vel: new THREE.Vector3(rand(-2, 2), rand(10, 14), rand(-2, 2)),
       // (uzun sütunda ömürler geniş dağılır: tepe düz bir uçla değil, düzensiz ve dağınık biter)
       size: rand(6, heavy ? 10 : 8) * (1 + (scale - 1) * 0.3), life: rand(18, 24) * scale * (scale > 1 ? rand(0.55, 1.35) : 1),
-      color: heavy ? PALETTE.smokeDark : PALETTE.smoke, tint: 0.1, grow: (heavy ? 3.2 : 2.6) * scale ** 1.3, rise: 2.5, drag: 0.25,
+      color: heavy ? 0x3a3634 : PALETTE.smoke, end: heavy ? PALETTE.smokeDark : undefined, cool: 8, tint: 0.1,
+      grow: (heavy ? 3.2 : 2.6) * scale ** 1.3, rise: 2.5, drag: 0.25,
       alpha: heavy ? 0.85 : 0.65, fadeIn: 0.02, fadeOut: scale > 1 ? 0.15 : undefined,
     });
     if (heavy) {

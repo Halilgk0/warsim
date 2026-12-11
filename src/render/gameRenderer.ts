@@ -1806,7 +1806,7 @@ export class GameRenderer {
           this.debris.spawn(e.pos, e.vel, e.count, e.size, e.burning);
           break;
         case 'groundExplosion':
-          this.effects.groundExplosion(e.pos, e.size);
+          this.effects.groundExplosion(e.pos, e.size, vis);
           break;
         case 'crash':
           this.effects.crash(e.pos, vis);
@@ -1825,7 +1825,7 @@ export class GameRenderer {
           break;
         case 'structureDestroyed': {
           const s = w.structureById(e.id);
-          if (s) this.effects.groundExplosion(s.pos, s.kind === 'airbase' ? 120 : 70);
+          if (s) this.effects.groundExplosion(s.pos, s.kind === 'airbase' ? 120 : 70, vis);
           break;
         }
       }
