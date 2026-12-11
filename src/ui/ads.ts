@@ -1,10 +1,10 @@
-// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: Japon uçakları (2026-12-08, erken
-// erişimde; görselde video, düğme destekçi paketi), beş hangar (ülke seçimine merak; gizli dosyanın yerine), destekçi paketi, geri bildirim
+// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: yılbaşı habercisi (radarda kanatsız
+// temas), destekçi paketi, soğuk hava dalgası (hava haritası), geri bildirim
 // (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
 // Ne zaman: maça girişte (harekât başlatılınca ya da kaydı açılınca), maçtan ana menüye çıkışta ve oyunda gerçek oynama süresiyle
-// 30 dakikada bir (2. seviye destekçide 45). 3. seviye destekçide hiç yok. İlk 1 saatlik oyunda (yeni oyuncu) yok. Google Play
+// 30 dakikada bir (2. seviye destekçide 45). 3. seviye destekçide ve erken erişim sunucusunda hiç yok. İlk 1 saatlik oyunda (yeni oyuncu) yok. Google Play
 // uygulamasında yalnız satın almaya yönlendirmeyenler (geri bildirim, ansiklopedi; Play kuralı: uygulamada başka ödeme yoluna
 // yönlendirilmez). Öğreticide, senaryolarda ve kayıt kipinde yok.
 // Süre kalıcı (`warsim.reklam`): oyunu kapatıp açınca sayaç kaldığı yerden sürer. Sayaç yalnız oyun akarken (harekâtta, hız > 0)
@@ -18,12 +18,17 @@ import { badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { SPECS } from '../sim/aircraft/specs';
 import { EN, L } from '../i18n';
+import { EARLY } from '../edition';
 
-/** Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez). */
+/**
+ * Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez).
+ * 2026-12-11 (kullanıcı kararı): Japon uçakları ve beş hangar tanıtımları kalktı, yerine yılbaşı habercisi (radar)
+ * ve soğuk hava dalgası (cold) geldi; ikisi arka arkaya gelmesin diye araya destekçi paketi girer.
+ */
 const KINDS = [
-  { id: 'japan', buy: false },
-  { id: 'hangars', buy: false },
+  { id: 'radar', buy: false },
   { id: 'support', buy: true },
+  { id: 'cold', buy: false },
   { id: 'feedback', buy: false },
   { id: 'canyon', buy: false },
   { id: 'encyclopedia', buy: false },
@@ -93,9 +98,12 @@ export class AdBox {
     return !!this.el;
   }
 
-  /** Bu oyuncuya reklam gösterilir mi (seviye, yeni oyuncu, Play uygulaması). */
+  /**
+   * Bu oyuncuya reklam gösterilir mi (seviye, yeni oyuncu). Erken erişim sunucusunda hiç yok (2026-12-11 kullanıcı kararı; oraya
+   * yalnız 3. seviye girer, ona zaten gösterilmez, ama seviye okunamasa da çıkmasın).
+   */
   private allowed(): boolean {
-    return tier() < 3 && this.state.total >= GRACE;
+    return !EARLY && tier() < 3 && this.state.total >= GRACE;
   }
 
   private interval(): number {
@@ -218,8 +226,8 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
-    if (kind === 'hangars') return { html: this.hangars(), label: L('Sonraki harekâtta seç', 'Choose in your next campaign'), run: () => {} };
-    if (kind === 'japan') return { html: this.japan(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
+    if (kind === 'radar') return { html: this.radar(), label: L('Takipteyim', 'I’m tracking it'), run: () => {} };
+    if (kind === 'cold') return { html: this.cold(), label: L('Atkımı aldım', 'Got my scarf'), run: () => {} };
     if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
     // Ansiklopedi: görselde rastgele bir uçak, düğme ansiklopedinin ana sayfası
@@ -265,42 +273,100 @@ export class AdBox {
         )}</p>
         <ul class="ad-list">
           <li>${L('Tarihçe, teknik bilgiler ve oyunda nasıl uçtuğu', 'History, specifications and how it flies in the game')}</li>
-          <li>${L('Uçaksavar topları ve radarlar da var', 'Anti-aircraft guns and radars too')}</li>
+          <li>${L('Uçaksavar topları da var', 'Anti-aircraft guns too')}</li>
         </ul>
       </div>`;
   }
 
-  /** Beş hangar (2026-12-08; ülke seçimi herkese açılınca tanıtımı oldu): her harekât ülke seçerek başlar.
-   *  Görsel Blender'da çizildi: gece, beş hangar, kapılarda beş hava kuvvetinin uçak işareti, biri aralık. */
-  private hangars(): string {
-    const img = `${import.meta.env.BASE_URL}news/bes-hangar.webp`;
-    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yeni', 'New')}</span></div>
+  /**
+   * Yılbaşı habercisi (2026-12-11, kullanıcı kararı; metinde tarih, saat ya da süre yok, kendiliğinden de kalkmaz): radarda kanatsız bir temas, arkasından soğuk hava dalgası
+   * (Noel Baba'nın kızağına adı anılmadan atıf). Görsel dosyasız: yeşil radar ekranı, 4 sn'de bir dönen tarama, 350° kerterizden
+   * merkeze süzülen temas (tarama üstünden geçince parlar, sonra fosfor gibi söner; style.css rd-glow), üstte soğuk cephe yankısı,
+   * hafif kar.
+   */
+  private radar(): string {
+    const f = (n: number) => n.toFixed(1);
+    const ticks = Array.from({ length: 36 }, (_, i) => {
+      const a = (i * Math.PI) / 18;
+      const r0 = i % 3 ? 92 : 86;
+      const s = Math.sin(a);
+      const c = -Math.cos(a);
+      return `<line x1="${f(s * r0)}" y1="${f(c * r0)}" x2="${f(s * 96)}" y2="${f(c * 96)}"/>`;
+    }).join('');
+    const flakes = Array.from({ length: 10 }, (_, i) =>
+      `<i style="left:${(i * 37 + 9) % 100}%;animation-duration:${f(5 + (i % 4) * 1.4)}s;animation-delay:-${f((i * 1.9) % 7)}s"></i>`).join('');
+    const scope = `<div class="rd-scope"><svg viewBox="-100 -100 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="rd-bg"><stop offset="0" stop-color="#14402a"/><stop offset="1" stop-color="#06120b"/></radialGradient>
+          <radialGradient id="rd-front"><stop offset="0" stop-color="#d4efff" stop-opacity="0.5"/><stop offset="1" stop-color="#d4efff" stop-opacity="0"/></radialGradient>
+          <clipPath id="rd-clip"><circle r="96"/></clipPath>
+        </defs>
+        <circle r="96" fill="url(#rd-bg)"/>
+        <g clip-path="url(#rd-clip)">
+          <ellipse cx="-6" cy="-88" rx="78" ry="17" fill="url(#rd-front)"/>
+          <ellipse cx="34" cy="-77" rx="34" ry="9" fill="url(#rd-front)"/>
+          <ellipse cx="-48" cy="-72" rx="28" ry="8" fill="url(#rd-front)"/>
+        </g>
+        <g class="rd-grid"><circle r="32"/><circle r="64"/><line x1="-96" x2="96"/><line y1="-96" y2="96"/>${ticks}</g>
+        <text class="rd-n" x="9" y="-78">${L('K', 'N')}</text>
+        <g transform="rotate(-10)"><g class="rd-blip">
+          <circle class="rd-ghost" cy="-12" r="1.3" opacity="0.2"/><circle class="rd-ghost" cy="-6" r="1.7" opacity="0.4"/>
+          <circle class="rd-halo" r="7"/><circle class="rd-dot" r="3"/><text x="5" y="2" transform="rotate(10 5 2)">?</text>
+        </g></g>
+        <circle r="96" fill="none" stroke="#4f9a6f" stroke-width="1.5"/>
+      </svg><div class="rd-sweep"></div></div>`;
+    const read = L('Kuzey radarı<br>Dış hava −18 °C', 'North radar<br>Outside −18 °C');
+    const art = `<div class="ad-art ad-radar">${scope}<div class="rd-snow">${flakes}</div>
+      <span class="ad-tag">${L('Kimliği belirsiz', 'Unidentified')}</span><span class="rd-read">${read}</span></div>`;
+    return `${art}
       <div class="ad-text">
-        <h2>${L('Hangi kapıyı açacaksın?', 'Which door will you open?')}</h2>
+        <h2>${L('Radarda kanatsız bir temas', 'A wingless contact on radar')}</h2>
         <p class="ad-lead">${L(
-          'Beş hava kuvveti, beş hangar. Artık her harekâta bir ülke seçerek başlıyorsun: kendi uçakları, kendi araştırma yolu ve mühendisliği.',
-          'Five air forces, five hangars. Every campaign now begins with a choice of nation: its own aircraft, its own research path and its own engineering.',
+          'Kuzey radar istasyonu az önce kanatsız, pervanesiz bir hava aracı yakaladı. Arkasından sert bir soğuk hava dalgası geliyor.',
+          'The northern radar station has just picked up an aircraft with no wings and no propeller. A hard cold front is moving in right behind it.',
         )}</p>
         <ul class="ad-list">
-          <li>${L('49 yeni uçak: Japonya, İngiltere, SSCB, Almanya ve ABD', '49 new aircraft: Japan, Britain, the USSR, Germany and the USA')}</li>
-          <li>${L('Botlar da birer ülke seçer', 'The bots pick a nation too')}</li>
-          <li>${L('Eski harekâtlar bir kez sorar: bir ülkeye geç ya da karışık devam et', 'Older campaigns ask once: switch to a nation or carry on mixed')}</li>
+          <li>${L('Hız: ölçülemiyor · İrtifa: çatıların hemen üstü', 'Speed: off the scale · Altitude: just above the rooftops')}</li>
+          <li>${L('Telsizde çan sesleri', 'Bells on the radio')}</li>
+          <li>${L('Yükü: sandık. Çok sayıda sandık.', 'Cargo: crates. A great many crates.')}</li>
         </ul>
       </div>`;
   }
 
-  /** Japon uçakları (2026-12-08 erken erişimde; ülke seçimiyle herkese açık, satın almaya yönlendirmez). Görselde oyuncunun videosu
-   *  (sessiz, döngü; dikey video kırpılarak doldurur). */
-  private japan(): string {
-    const base = `${import.meta.env.BASE_URL}news/japon-reklam`;
-    return `<div class="ad-art"><video class="ad-video" src="${base}.mp4" poster="${base}.jpg" autoplay muted loop playsinline preload="auto"></video><span class="ad-tag">${L('Yeni', 'New')}</span></div>
+  /**
+   * Soğuk hava dalgası (2026-12-11, kullanıcı kararı; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz): oyunun haritası
+   * (ana menünün Anakara görüntüsü) üstünde hava durumu haritası. Kuzeyden mavi üçgenli soğuk cephe 10 sn'de haritanın ortasına iner,
+   * arkasında kalan yer buz mavisine döner ve kar yağar; cephe geçince sıcaklık etiketleri eksiye döner (geçiş anı `--t`: cephe
+   * alt kenarı %4'ten %64'e doğrusal iner), köşeleri kırağı sarar. Oyunda ne olacağı söylenmez (yılbaşı etkinliği erken erişimde).
+   */
+  private cold(): string {
+    const img = `${import.meta.env.BASE_URL}ansiklopedi/arka.webp`;
+    const f = (n: number) => n.toFixed(1);
+    const flakes = Array.from({ length: 12 }, (_, i) =>
+      `<i style="left:${(i * 29 + 7) % 100}%;animation-duration:${f(4 + (i % 4) * 1.2)}s;animation-delay:-${f((i * 1.3) % 5)}s"></i>`).join('');
+    // Sıcaklık etiketi; cephe üstünden geçecekse (at) o anda eksiye döner
+    const temp = (top: number, left: number, warm: string, cold?: string) => {
+      const at = cold ? `;--t:${f(((top - 4) / 60) * 10)}s` : '';
+      return `<span class="cw-t${cold ? ' cw-x' : ''}" style="top:${top}%;left:${left}%${at}"><b class="cw-w">${warm}</b>${cold ? `<b class="cw-c">${cold}</b>` : ''}</span>`;
+    };
+    const art = `<div class="ad-art ad-cold" style="background-image:url('${img}')">
+        <div class="cw-mass"><div class="cw-snow">${flakes}</div><div class="cw-front"></div></div>
+        ${temp(24, 36, '+4°', '−11°')}${temp(46, 64, '+6°', '−18°')}${temp(78, 42, '+9°')}
+        <div class="cw-frost"></div>
+        <span class="ad-tag">${L('Hava durumu uyarısı', 'Weather warning')}</span>
+        <span class="cw-legend"><i></i>${L('Soğuk cephe', 'Cold front')}</span>
+      </div>`;
+    return `${art}
       <div class="ad-text">
-        <h2>${L('Japon uçakları geldi', 'Japanese aircraft are here')}</h2>
+        <h2>${L('Soğuk hava dalgası geliyor', 'A cold wave is coming')}</h2>
         <p class="ad-lead">${L(
-          'Hayabusa’dan Hayate’ye, Val’den Kikka jetine 19 yeni Japon uçağı artık herkese açık.',
-          'From the Hayabusa to the Hayate, from the Val to the Kikka jet: 19 new Japanese aircraft, now open to everyone.',
+          'Meteoroloji uyarıyor: kuzeyden sert bir soğuk hava dalgası iniyor. Termometreler sıfırın çok altını gösterecek.',
+          'The weather service warns: a hard cold wave is moving down from the north. Thermometers will fall far below zero.',
         )}</p>
-        <p>${L('Yeni harekâtta ülke olarak Japonya’yı seç.', 'Pick Japan as your nation in a new campaign.')}</p>
+        <ul class="ad-list">
+          <li>${L('Sıcaklık: −18 °C’ye kadar', 'Temperature: down to −18 °C')}</li>
+          <li>${L('Kuzeyden yoğun kar', 'Heavy snow from the north')}</li>
+        </ul>
       </div>`;
   }
 

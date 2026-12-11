@@ -2821,8 +2821,6 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   position: absolute; left: calc(10px * var(--ui)); top: calc(10px * var(--ui)); padding: calc(3px * var(--ui)) calc(9px * var(--ui));
   border-radius: var(--wing-s); background: rgba(20, 26, 23, 0.8); color: #ffd99a; font-size: calc(12px * var(--ui)); font-weight: 800;
 }
-/* Videolu tanıtım (Japon uçakları): dikey video kutuyu kırpılarak doldurur, uçaklar ortada kalır */
-.ad-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; display: block; }
 .ad-badges { position: absolute; left: calc(10px * var(--ui)); bottom: calc(10px * var(--ui)); display: flex; gap: calc(6px * var(--ui)); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .ad-text { padding: calc(16px * var(--ui)) calc(18px * var(--ui)) calc(6px * var(--ui)); overflow-y: auto; min-height: 0; }
 .ad-text h2 { margin: 0 0 calc(8px * var(--ui)); font-size: calc(19px * var(--ui)); line-height: 1.2; color: #ffffff; }
@@ -2838,6 +2836,93 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .ad-close:disabled, .ad-close:disabled:hover { opacity: 0.55; cursor: default; background: #2a3430; }
 .ad-bar { grid-column: 1 / -1; height: 3px; background: #26302b; }
 .ad-bar i { display: block; height: 100%; background: #7fc79a; transform-origin: left center; }
+/* Soğuk hava dalgası (ads.ts cold, 2026-12-11): oyunun haritası üstünde hava durumu haritası. Soğuk hava kütlesi (.cw-mass) 10 sn'de
+   doğrusal iner, alt kenarı %4'ten %64'e; kenarında mavi üçgenli cephe çizgisi (soğuk cephenin harita işareti, üçgenler gidiş yönünde).
+   Kar yalnız kütlenin içinde. Etiketler cephe geçince (--t) eksiye döner. Hareket yalnız transform ve opacity. */
+.ad-cold { container-type: size; overflow: hidden; background-color: #2f4a3a; background-size: cover; background-position: center 30%; }
+.ad-cold .ad-tag { color: #d4efff; }
+.cw-mass {
+  position: absolute; left: 0; right: 0; top: 0; height: 100%; transform: translateY(-96%); animation: cw-advance 10s linear forwards;
+  background: linear-gradient(to bottom, rgba(222, 238, 255, 0.62), rgba(196, 222, 255, 0.44));
+}
+@keyframes cw-advance { to { transform: translateY(-36%); } }
+.cw-front {
+  position: absolute; left: 0; right: 0; bottom: calc(-11px * var(--ui)); height: calc(14px * var(--ui)); filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.85));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 3H28' stroke='%232f6fe0' stroke-width='3'/%3E%3Cpath d='M8 3L20 3L14 13Z' fill='%232f6fe0'/%3E%3C/svg%3E") repeat-x left top / calc(28px * var(--ui)) calc(14px * var(--ui));
+}
+.cw-snow { position: absolute; inset: 0; overflow: hidden; }
+.cw-snow i { position: absolute; top: -2%; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); animation: cw-fall 5s linear infinite; }
+.cw-snow i:nth-child(3n) { width: 3px; height: 3px; opacity: 0.75; }
+@keyframes cw-fall { to { transform: translate(-14px, 102cqh); } }
+.cw-t { position: absolute; display: grid; transform: translate(-50%, -50%); font-size: calc(14px * var(--ui)); line-height: 1; }
+.cw-t b {
+  grid-area: 1 / 1; padding: calc(4px * var(--ui)) calc(8px * var(--ui)); border-radius: calc(10px * var(--ui)); text-align: center;
+  background: rgba(16, 22, 20, 0.78); font-weight: 800;
+}
+.cw-w { color: #ffc98a; }
+.cw-c { color: #cfe8ff; opacity: 0; }
+.cw-x .cw-w { animation: cw-out 0.5s ease forwards; animation-delay: var(--t); }
+.cw-x .cw-c { animation: cw-in 0.5s ease forwards; animation-delay: var(--t); }
+@keyframes cw-out { to { opacity: 0; } }
+@keyframes cw-in { to { opacity: 1; } }
+.cw-frost {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: cw-in 8s ease-in forwards;
+  background:
+    radial-gradient(70% 55% at 0% 0%, rgba(238, 246, 255, 0.6), rgba(238, 246, 255, 0) 70%),
+    radial-gradient(55% 45% at 100% 0%, rgba(238, 246, 255, 0.5), rgba(238, 246, 255, 0) 70%),
+    radial-gradient(45% 40% at 0% 100%, rgba(238, 246, 255, 0.35), rgba(238, 246, 255, 0) 70%);
+}
+.cw-legend {
+  position: absolute; right: calc(10px * var(--ui)); bottom: calc(9px * var(--ui)); display: flex; align-items: center; gap: calc(6px * var(--ui));
+  padding: calc(3px * var(--ui)) calc(8px * var(--ui)); border-radius: var(--wing-s); background: rgba(16, 22, 20, 0.78);
+  color: #d4efff; font-size: calc(11.5px * var(--ui)); font-weight: 700;
+}
+.cw-legend i {
+  width: calc(28px * var(--ui)); height: calc(10px * var(--ui));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 3H28' stroke='%232f6fe0' stroke-width='3'/%3E%3Cpath d='M8 3L20 3L14 13Z' fill='%232f6fe0'/%3E%3C/svg%3E") repeat-x left top / calc(14px * var(--ui)) calc(7px * var(--ui));
+}
+@media (prefers-reduced-motion: reduce) {
+  .cw-mass { animation: none; transform: translateY(-50%); }
+  .cw-snow, .cw-frost { display: none; }
+  .cw-x .cw-w { animation: none; opacity: 0; }
+  .cw-x .cw-c { animation: none; opacity: 1; }
+}
+/* Yılbaşı habercisi (ads.ts radar, 2026-12-11): dosyasız radar ekranı. Tarama 4 sn'de bir tur döner; 350° kerterizdeki temas taramanın
+   geçtiği anda (turun %97,2'si) parlar, sonra fosfor gibi söner ve 10 sn'de kuzeyden merkeze iner. Üstte soğuk cephe yankısı, hafif
+   kar. Hareket yalnız transform ve opacity (simülasyon reklamda durur; en çok 10 sn açık). */
+.ad-radar { container-type: size; overflow: hidden; background: radial-gradient(circle at 50% 46%, #0f2619, #040907 78%); }
+.ad-radar .ad-tag { color: #d4efff; }
+.rd-scope { position: absolute; left: 50%; top: 50%; width: min(86cqw, 76cqh); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.rd-scope svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rd-grid { fill: none; stroke: rgba(130, 230, 170, 0.3); stroke-width: 0.6; }
+.rd-n { fill: rgba(175, 240, 200, 0.85); font-size: 8px; font-weight: 800; text-anchor: middle; }
+.rd-dot { fill: #dcffe8; }
+.rd-halo { fill: rgba(140, 255, 185, 0.3); }
+.rd-ghost { fill: #a6ffc6; }
+.rd-blip { transform: translateY(-60px); animation: rd-in 10s linear forwards, rd-glow 4s linear infinite; }
+.rd-blip text { fill: #dcffe7; font-size: 8px; font-weight: 800; }
+@keyframes rd-in { from { transform: translateY(-90px); } to { transform: translateY(-40px); } }
+@keyframes rd-glow { 0% { opacity: 0.95; } 97% { opacity: 0.18; } 97.3% { opacity: 1; } 100% { opacity: 0.95; } }
+.rd-sweep {
+  position: absolute; inset: 2%; border-radius: 50%; mix-blend-mode: screen; animation: rd-spin 4s linear infinite;
+  /* İki uç da saydam: 360°'de sert duran geçiş, tarayıcıda taramanın karşısına ince parlak bir çizgi bırakıyordu (dikiş). Parlak kenar
+     357,5°'de, başlangıç 2° kaydırılmış: kenar yine kuzeyde (temasla eş zamanlı) */
+  background: conic-gradient(from 2deg, rgba(110, 255, 160, 0) 0deg 288deg, rgba(110, 255, 160, 0.05) 288deg, rgba(120, 255, 170, 0.4) 356deg, rgba(215, 255, 228, 0.9) 357.5deg, rgba(215, 255, 228, 0) 358.5deg);
+}
+@keyframes rd-spin { to { transform: rotate(1turn); } }
+.rd-snow { position: absolute; inset: 0; pointer-events: none; }
+/* Kar iri, yumuşak ve mavimsi: radardaki keskin yeşil temasla karışmasın */
+.rd-snow i { position: absolute; top: -4%; width: 5px; height: 5px; border-radius: 50%; background: rgba(214, 234, 255, 0.55); filter: blur(1px); animation: rd-fall 6s linear infinite; }
+.rd-snow i:nth-child(3n) { width: 4px; height: 4px; opacity: 0.7; }
+@keyframes rd-fall { to { transform: translate(-16px, 112cqh); } }
+.rd-read {
+  position: absolute; right: calc(10px * var(--ui)); bottom: calc(9px * var(--ui)); text-align: right;
+  font: 700 calc(11px * var(--ui)) / 1.35 ui-monospace, Consolas, monospace; color: rgba(175, 240, 200, 0.85);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-sweep, .rd-blip, .rd-snow i { animation: none; }
+  .rd-snow { display: none; }
+}
 @media (max-aspect-ratio: 1/1) {
   .ad-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
   .ad-art { grid-row: auto; min-height: calc(var(--vh100) * 0.28); }
