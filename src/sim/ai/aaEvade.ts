@@ -6,6 +6,10 @@
 //   varmak için menzile girmek zorunlu. Eskiden yalnız hedefin 4 km yakınındakiler sayılmıyordu; hedefini 5–8 km öteden
 //   ağır toplar koruyan pike ve taarruz kolları menzilin kenarında sonsuza dek daire çiziyordu (2026-11-21, oyuncu
 //   bildirimi; ölçüm tools/sim/ucaksavar_daire: Ju 87 ve Il-2 25 dakikada hedefe hiç varamıyordu).
+//   Yatay bombardımanda koşu çizgisini (IP → hedef) menziline alan batarya da dolanılmaz: koşu düz uçulur, o menzilden
+//   nasılsa geçilecek. Eskiden hedefi uçaksavar halkasıyla korunan kol IP'ye gelirken halkadan 40°'yi aşan sapıyor, IP'de
+//   koşu çizgisine 60–70° kırarak dönüyordu (2026-12-11, oyuncu bildirimi: "hedefe yaklaşınca savruluyor, yeniden
+//   konumlanıyor"; ölçüm tools/sim/yatay_bukum).
 //   Güvenlik: AVOID_MAX boyunca dolanan uçak (aradaki CLEAR_RESET'ten kısa serbest anlar sayacı sıfırlamaz) PRESS süresince
 //   dolanmayı bırakıp doğrudan gider.
 // - Flak altında zikzak: ağır flak mermisi ~10 sn uçar ve atış o anki rotaya göre kestirilir; kol 8 sn'de bir 14°
@@ -25,6 +29,15 @@ export const AVOID_FINAL = 60;
 /** Dolanma sayacını sıfırlayan kesintisiz serbest uçuş (sn). */
 const CLEAR_RESET = 60;
 
+/** Yatay uzaklık: (x, z) noktasından a–b doğru parçasına. */
+function segDist(x: number, z: number, a: Vector3, b: Vector3): number {
+  const ux = b.x - a.x;
+  const uz = b.z - a.z;
+  const l2 = ux * ux + uz * uz;
+  const t = l2 > 0 ? clamp(((x - a.x) * ux + (z - a.z) * uz) / l2, 0, 1) : 0;
+  return Math.hypot(x - a.x - ux * t, z - a.z - uz * t);
+}
+
 function rotateH(dir: Vector3, a: number): void {
   const c = Math.cos(a);
   const s = Math.sin(a);
@@ -35,9 +48,12 @@ function rotateH(dir: Vector3, a: number): void {
 
 /**
  * Rota üstündeki düşman bataryalarının menzilinden yana sap (en çok limit sn; sonra PRESS boyunca doğrudan). `keep`: görev hedefi (yakınındaki ya da onu menziline alan
- * bataryalar dolanılmaz); `dest`: bu bacağın varış noktası (rota noktası, dönüş üssü; onu menziline alan batarya da).
+ * bataryalar dolanılmaz); `dest`: bu bacağın varış noktası (rota noktası, dönüş üssü; onu menziline alan batarya da); `runFrom`:
+ * yatay bombardımanın IP'si (IP → `keep` koşu çizgisini menziline alan batarya da).
  */
-export function avoidAA(ac: Aircraft, world: World, dir: Vector3, keep: Vector3 | null, dest: Vector3 | null = null, limit = AVOID_MAX): boolean {
+export function avoidAA(
+  ac: Aircraft, world: World, dir: Vector3, keep: Vector3 | null, dest: Vector3 | null = null, limit = AVOID_MAX, runFrom: Vector3 | null = null,
+): boolean {
   const hl = Math.hypot(dir.x, dir.z);
   if (hl < 1e-3) return false;
   if (world.time < ac.aaPressUntil) return false;
@@ -52,6 +68,7 @@ export function avoidAA(ac: Aircraft, world: World, dir: Vector3, keep: Vector3 
     const R = env.range + 800;
     if (keep && Math.hypot(s.pos.x - keep.x, s.pos.z - keep.z) < Math.max(4000, R)) continue;
     if (dest && Math.hypot(s.pos.x - dest.x, s.pos.z - dest.z) < R) continue;
+    if (runFrom && keep && segDist(s.pos.x, s.pos.z, runFrom, keep) < R) continue;
     const rx = s.pos.x - ac.pos.x;
     const rz = s.pos.z - ac.pos.z;
     const along = rx * hx + rz * hz;

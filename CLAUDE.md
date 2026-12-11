@@ -378,6 +378,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         bataryalar bir an arkada kalıp sayacı sıfırlıyordu. Hedefe son yaklaşmada (taarruz, pike) sınır 60 sn (`AVOID_FINAL`; evre
         320 sn'de biter). Üssü saran 12 bataryalık halkada Il-2 0/3 → 3/3 (`tools/sim/ucaksavar_halka`). Süre dolan kolun dönüş
         nedeni "süre aşıldı".
+        Yatay bombardımanın koşu çizgisini (IP → hedef) menziline alan batarya da dolanılmaz (2026-12-11, oyuncu bildirimi: "hedefe
+        yaklaşınca savruluyor, yeniden konumlanıyor"; `avoidAA` `runFrom`): hedefi uçaksavar halkasıyla korunan kol IP'ye gelirken
+        40–60° sapıyor, IP'de koşuya 60–90° kırarak dönüyordu. `tools/sim/yatay_bukum` (halka, 3 uçak × 2 tohum × 6 koşu): IP'ye
+        gelirken sapma B-17 52° → 0°, Lancaster 43° → 22°, koşuda 86° → 5°, 38° → 4°; isabet ve hasar aynı, kayıp 2 → 5 / 216.
       - Geri çağırma (2026-11-24, `flightGroup.ts` `assignTargets`, `brain.ts`): oyuncunun "Üsse dön" emriyle (`stats.recalled`)
         dönen avcı kolu kimseyi hedef almaz, saldırana karşı yalnız savunma manevrası yapar. Eskiden kendisine saldıran düşman
         aday kalıyordu; dövüşen iki kol birbirini tehdit sayıp dövüşü bitirmiyordu. Kapak doktrinindeki kanat adamı liderin

@@ -13,6 +13,8 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |
 | `ucaksavar_daire` | `[koşu] [uçak] [görev]`: hedefini 5–7 km öteden ağır toplar koruyan kol hedefe varıyor mu, toplam dönüş (daire çizen binlerce derece) |
 | `ucaksavar_halka` | `[koşu] [uçak] [görev] [yarıçap m] [batarya]`: üssü saran ağır uçaksavar halkası; kol halkayı geçip vuruyor mu, dönüş, kayıp (IZ=1: dakika dakika evre ve dolanma) |
+| `yatay_bukum` | `[uçak] [adet] [irtifa m] [kırık °] [kırık km] [koşu] [yok\|halka]`: yatay bombardıman kolu hedefe 70 km'den; yaklaşma kırığı ve uçaksavar halkasıyla IP'ye gelirken ve koşuda sapma, bırakmada açı, bombaların hedefe uzaklığı, kayıp (TOHUM, IZ=1) |
+| `yatay_harekat` | `[dakika] [bot] [tohum]`: bot harekâtında her yatay bombardıman kolunun koşusu (sapma, dönme, bırakma, isabet; 25°'yi aşan sapmanın durum satırı) |
 | `jet_dalas` | `[koşu] [A] [B]`: 4'e 4 dalaşta evre payı, en yakın düşmana uzaklık, arkada ve ateşte geçen süre (jetleri pervaneliyle karşılaştır) |
 | `jet_bombaci` | `[koşu] [jet] [bombardıman] [adet]`: 4 jetin eskortsuz bombardıman koluna saldırısı |
 | `harita_alcak` | `[harita] [uçak] [görev] [koşu] [alçak 1\|0] [km]`: iki rastgele kara noktası arasında kol; kendi kazası (sütun), hedefe varan. `AYRINTI=1` kaza anları, `TAKIP=<koşu>` liderin yarım dakikalık izi |

@@ -404,7 +404,8 @@ export class Brain {
       terrainFollow(cmd.dir, ac, dx, dz, p.agl);
       cmd.minAlt = p.agl * 0.6;
     } else routeTo(cmd.dir, ac, dx, dz, p.altitude);
-    avoidAA(ac, world, cmd.dir, world.planTargetPos(p), wp);
+    // Yatay bombardımanda koşu çizgisini (son rota noktası IP → hedef) kapsayan bataryalar dolanılmaz (aaEvade.ts)
+    avoidAA(ac, world, cmd.dir, world.planTargetPos(p), wp, undefined, p.type === 'levelBomb' ? fl.route[fl.route.length - 1] ?? null : null);
     // Yatay bombardıman hedefe 25 km kala zikzakı bırakır: bomba koşusu düz ve oturmuş başlasın (2026-12-01, oyuncu bildirimi:
     // "B-29'lar sağa sola savruluyor, bombalar ıskalıyor"; gerçekte de koşuda kaçamak yapılmazdı)
     const tp = world.planTargetPos(p);
