@@ -567,6 +567,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       işaretle. Eskiden her çıkış ve açılışta üssün ve fabrikanın ağı (~30 MB) bellekte ve ekran kartında kalıyordu: 6 turda sayfa
       belleği 208 → 436 MB, şimdi ~265 MB'da sabit (scratchpad `gb/dongu_iz.cjs`: yüklenip bırakılmayan, sahnede olmayan
       geometrileri sayar). Kanyonlar'ın kaya dokuları ve moloz ağları da harita değişince bırakılır (`pillars.ts`).
+      Erken'de kış haritası açılıp kapanınca yeniden kurulan görünüm de bırakılır; yer personelinin kopyalarının iskeletleri
+      `CrewGroup.clear` ile gider (geometrisi ortak). Yılbaşı süsleri yapının kendi `ArchBatch`/`LampSet`'ine çizildiği için ayrıca iş yok.
     - Yeni üs yapıları `|x| ≤ 400` içinde kalsın: simülasyonun üs alanı bu (dışına başka yapı kurulabiliyor). Üssün
       çizimi düzleşen alanın dışına taşarsa `flattenStructure`'ı da güncelle.
   - `roads.ts`: şehir yollarının şeridi (araziyi izler, arazi değişince yeniden oturur; yol boyunca ağaç temizlenir),

@@ -1813,10 +1813,13 @@ export class StructureView {
   readonly winter: boolean;
 
   /**
-   * Görünüm kalkınca (dünya değişti, yapı taşındı ya da yıkıldı, itfaiye seviye atladı; gameRenderer): kendi ağları, örnek
-   * tamponları ve malzemesi bırakılır (oyuncu bildirimi #83).
+   * Görünüm kalkınca (dünya değişti, yapı taşındı ya da yıkıldı, itfaiye seviye atladı, kış haritası açılıp kapandı;
+   * gameRenderer): kendi ağları, örnek tamponları ve malzemesi bırakılır (oyuncu bildirimi #83). Yer personelinin her kopyasının
+   * kendi iskeleti (kemik dokusu) var; geometrisi ortak, bırakılmaz.
    */
   dispose(): void {
+    this.crew?.clear();
+    this.crew = null;
     disposeOwned(this.group);
     if (this.scaffold) this.scaffold.geometry.dispose();
     this.scaffold = null;

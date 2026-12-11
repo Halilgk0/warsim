@@ -727,6 +727,7 @@ export class GameRenderer {
         // Kış haritası açıldı ya da kapandı (erken erişim): süslü ya da süssüz yeniden kurulur. Yer aynı: komşular oturtulmaz
         // (taşınma yoluyla her yapı komşularını yeniden oturtuyordu: kasabada yüzlerce gereksiz iş, telefonda saniyelerce donma)
         this.structGroup.remove(v.group);
+        v.dispose();
         this.structViews.delete(s.id);
         v = undefined;
       }
