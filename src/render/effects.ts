@@ -35,6 +35,7 @@ import { mapById } from '../sim/maps';
 import { G, rand, smoothstep } from '../core/math';
 import { WIND, linkAtmosphere } from './atmosphere';
 import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
+import { GroundGlow, Scorch } from './scorch';
 
 interface Puff {
   pos: THREE.Vector3;
@@ -429,6 +430,10 @@ export class Effects {
   private burns: Burn[] = [];
   /** Uzun süren bulut ve yangınların süre katı (kaliteye bağlı: Yüksek 1, Orta 0,7, Düşük 0,4). */
   private persist = 1;
+  /** Krater ve yanık izleri (zeminde, dakikalarca kalır). */
+  readonly scorch = new Scorch();
+  /** Ateşin yeri aydınlatması (gece belirgin). */
+  readonly groundGlow = new GroundGlow();
 
   constructor(max = 5000) {
     const atlas = puffTexture();
@@ -443,7 +448,7 @@ export class Effects {
     // Saydamlar arasında: yoğuşma izinden sonra duman, en son ateş (dumanın içinden parlar)
     this.lit.mesh.renderOrder = 3;
     this.glow.mesh.renderOrder = 4;
-    this.mesh.add(this.lit.mesh, this.glow.mesh);
+    this.mesh.add(this.lit.mesh, this.glow.mesh, this.scorch.mesh, this.groundGlow.mesh);
   }
 
   /** Grafik kalitesi: aynı anda en çok kaç duman parçacığı (ateş ve parlamalar orantılı). */
@@ -451,12 +456,15 @@ export class Effects {
     this.lit.limit = Math.min(this.lit.max, n);
     this.glow.limit = Math.min(this.glow.max, Math.round(n * 0.32));
     this.persist = n >= 4000 ? 1 : n >= 2000 ? 0.7 : 0.4;
+    this.scorch.setQuality(this.persist);
   }
 
   clear(): void {
     this.lit.clear();
     this.glow.clear();
     this.burns.length = 0;
+    this.scorch.clear();
+    this.groundGlow.clear();
   }
 
   spawn(pos: THREE.Vector3, o: PuffOpts): void {
@@ -496,6 +504,8 @@ export class Effects {
     if (emit) this.updateBurns(dt, vis);
     this.lit.update(dt, cam);
     this.glow.update(dt, cam);
+    this.scorch.update(this.clock);
+    this.groundGlow.update(this.clock);
   }
 
   // --- Kesintisiz iz ----------------------------------------------------------
@@ -600,7 +610,9 @@ export class Effects {
   burn(pos: THREE.Vector3): void {
     if (terrainHeight(pos.x, pos.z) < 0) return;
     if (this.burns.length >= BURN_MAX) this.burns.shift();
-    this.burns.push({ pos: pos.clone(), age: 0, life: rand(30, 60) * Math.max(0.5, this.persist), fire: 0, smoke: 0 });
+    const life = rand(30, 60) * Math.max(0.5, this.persist);
+    this.burns.push({ pos: pos.clone(), age: 0, life, fire: 0, smoke: 0 });
+    this.groundGlow.add(pos, rand(28, 36), 'burn', this.clock, life);
   }
 
   /**
@@ -716,9 +728,10 @@ export class Effects {
    * 5. Pus: vurulan yerin üstünde yarım dakika kadar seyrek, griye dönen bulut.
    * Suda ateş ve toprak yok (`waterBurst`). fuel: düşen uçak (büyük yakıt ateşi, kara duman, az toprak).
    * vis: kamera uzaklığı büyütmesi (fxScale): toprak ve duman uzaktan bakışta biraz büyür (en çok 3 kat).
-   * Düşük ve Orta kalitede topak sayısı azalır, duman kısa sürer (`persist`).
+   * Düşük ve Orta kalitede topak sayısı azalır, duman kısa sürer (`persist`). mark: yerde krater (yakıtta is lekesi)
+   * bırakır (`scorch.ts`; yıkılan yapının patlamasında yok: yıkıntı modeli var).
    */
-  groundExplosion(pos: THREE.Vector3, size: number, vis = 1, fuel = false): void {
+  groundExplosion(pos: THREE.Vector3, size: number, vis = 1, fuel = false, mark = true): void {
     const g = Math.min(Math.max(Math.sqrt(vis) * 0.85, 1), 3);
     const q = this.persist;
     const cnt = (k: number) => Math.max(1, Math.round(k * (q >= 1 ? 1 : q >= 0.7 ? 0.8 : 0.6)));
@@ -726,6 +739,8 @@ export class Effects {
       this.waterBurst(pos, size, g, cnt);
       return;
     }
+    if (mark) this.scorch.add(pos, fuel ? rand(12, 16) : size * 0.55, fuel ? 'burn' : 'crater', this.clock);
+    this.groundGlow.add(pos, size * (fuel ? 2.2 : 1.5), 'flash', this.clock, 1.2);
     const desert = mapById(terrainMap.id).biome === 'desert';
     const fb = Math.min(g, 2);
     this.spawn(_p.copy(pos).setY(pos.y + size * 0.2), {
@@ -820,6 +835,33 @@ export class Effects {
       this.spawn(_p, {
         vel: _v.set(rand(-1, 1), rand(0.5, 2), rand(-1, 1)), size: size * rand(0.25, 0.4) * g, life: rand(6, 10) * Math.max(this.persist, 0.5),
         color: 0xdfe5e8, tint: 0.05, grow: 2.5, rise: 0.3, drag: 0.8, alpha: 0.35, fadeIn: 0.15, fadeOut: 0.4,
+      });
+    }
+  }
+
+  /**
+   * Yapı yıkıldı (2026-12-11; size: yapının yarıçapı, m): patlamanın üstüne çöken binanın tozu. Tuğla ve sıva tozu açık
+   * gri-bej, yere yayılan geniş halka ve yavaş kabaran bulut. Krater bırakmaz (yıkıntı modeli var).
+   */
+  collapse(pos: THREE.Vector3, size: number, vis: number): void {
+    this.groundExplosion(pos, size * 0.7, vis, false, false);
+    const g = Math.min(Math.max(Math.sqrt(vis) * 0.85, 1), 3);
+    const q = this.persist;
+    const n = Math.round(16 * (q >= 1 ? 1 : q >= 0.7 ? 0.8 : 0.6));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
+      this.spawn(_p.copy(pos).setY(pos.y + size * 0.1), {
+        vel: _v.set(Math.cos(a), 0.08, Math.sin(a)).multiplyScalar(rand(0.9, 1.5) * size), size: size * rand(0.14, 0.22) * g,
+        life: rand(6, 10) * Math.max(q, 0.6), color: 0xa39a8c, end: 0xb9b4ac, tint: 0.1, grow: 2.2, drag: 1.6, rise: 0.6, alpha: 0.7,
+        fadeIn: 0.03, fadeOut: 0.4,
+      });
+    }
+    for (let i = 0, m = Math.ceil(n / 3); i < m; i++) {
+      const v = randDir().multiplyScalar(0.3);
+      v.y = rand(0.3, 0.6);
+      this.spawn(_p.copy(pos).setY(pos.y + size * 0.15), {
+        vel: v.multiplyScalar(size), size: size * rand(0.2, 0.3) * g, life: rand(8, 12) * Math.max(q, 0.6), color: 0x8f877b, end: 0xaaa59d,
+        cool: 5, tint: 0.1, grow: 2.4, drag: 1.2, rise: 0.8, alpha: 0.6, fadeIn: 0.05, fadeOut: 0.4,
       });
     }
   }

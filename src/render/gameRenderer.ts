@@ -482,6 +482,13 @@ export class GameRenderer {
     this.world = world;
     this.playerTeam = world.playerTeam;
     this.lastTime = world.time;
+    // Krater izi hava üssünde pist ve apron betonunun üstünde (beton zeminden ~1,2 m yukarıda)
+    this.effects.scorch.lift = this.effects.groundGlow.lift = (x, z) => {
+      for (const st of world.structures) {
+        if (st.kind === 'airbase' && Math.abs(st.pos.x - x) < 1500 && Math.abs(st.pos.z - z) < 1500) return 1.3;
+      }
+      return 0.45;
+    };
   }
 
   /** Uçağın ekranda çizildiği (ara değerlenmiş) konum. */
@@ -1825,7 +1832,7 @@ export class GameRenderer {
           break;
         case 'structureDestroyed': {
           const s = w.structureById(e.id);
-          if (s) this.effects.groundExplosion(s.pos, s.kind === 'airbase' ? 120 : 70, vis);
+          if (s) this.effects.collapse(s.pos, s.kind === 'airbase' ? 120 : Math.min(Math.max(s.def.radius, 25), 70), vis);
           break;
         }
       }

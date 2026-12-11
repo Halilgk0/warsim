@@ -547,6 +547,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       griye döner. Işıklı katmanda topağın alt yüzü koyu, doku lekeleri belirgin (`fxShader`; bulutlar etkilenmez).
       Ekranı kaplama (48 bombalık akın, 26. sn, 900 m'den; scratchpad `efekt/olc.cjs`): Düşük 0,40 → 0,20 kat, Orta 0,39 → 0,48,
       Yüksek 0,46 → 1,06. Çekimler `efekt/cek.cjs` (sabit yer, tohumlu, yaşa göre kare).
+    - Krater, yanık izi ve ateş ışığı (2026-12-11, `scorch.ts`): bomba yerde krater bırakır (koyu çukur, toprak dudağı, ışınsal
+      saçılma; yarıçap etki yarıçapının 0,55'i), çakılan uçak is lekesi; suda ve dik yamaçta iz yok. Her iz araziye serilen 5×5
+      ızgara, hepsi tek ağda halka arabellek; ömrü dolan iz gölgelendiricide söner ve ekran dışına atılır. Sayı ve ömür kaliteye
+      bağlı (Yüksek 240 iz / 8 dk, Orta 140 / 5 dk, Düşük 70 / 3 dk; oyun saati). Logaritmik derinlikte polygonOffset işlemediği
+      için iz zeminden 0,45 m, hava üssünün 1,5 km'sinde 1,3 m yukarıda (pist ve apron betonunun üstü; `scorch.lift`, renderer
+      verir). `GroundGlow`: patlamada bir an, enkaz yangınında titreyerek zemini turuncu aydınlatan eklemeli ızgara; gece
+      belirgin, gündüz soluk (`archNight`); yalnız zemin. Yıkılan yapıda krater yok, çöken binanın açık gri tozu (`collapse`).
     - Enkaz kutu değil, bükük sac (`shardGeometry`, renkli). Görsel denetim scratchpad `hasar/cek.cjs` (tür başına çekim,
       `PORT`/`OUT` ile eski kodla), ölçüm `hasar/olc.mjs` (eski ve yeni derleme aynı koşuda).
   - **Uçak hasarı görselleri** (2026-11-21):

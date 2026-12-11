@@ -34,7 +34,7 @@ export const LAMP = {
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
 /** Sisin rengi yerine sönümü: eklemeli ışık sisin içinde kaybolur (sis rengini eklemez). */
-const FOG_FADE = /* glsl */ `
+export const FOG_FADE = /* glsl */ `
   #ifdef USE_FOG
     float fogDist = length( vFogRel );
     vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
