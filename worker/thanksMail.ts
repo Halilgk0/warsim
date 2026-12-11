@@ -42,7 +42,7 @@ export function thanksMail(name: string, playSec: number, en: boolean, unsub: st
       button: 'Open the game',
       why: 'You receive this email because your WarSimBox account has passed 6 hours of play.',
       leave: 'Unsubscribe from these emails',
-      tag: 'Second World War air strategy game',
+      tag: 'Air war strategy game',
     }
     : {
       subject: 'WarSimBox: Oynadığınız için teşekkürler',
@@ -54,7 +54,7 @@ export function thanksMail(name: string, playSec: number, en: boolean, unsub: st
       button: 'Oyunu aç',
       why: 'Bu e-postayı WarSimBox hesabınız toplam 6 saat oynamayı geçtiği için alıyorsunuz.',
       leave: 'Bu e-postalardan çık',
-      tag: 'İkinci Dünya Savaşı hava harbi strateji oyunu',
+      tag: 'Hava savaşı strateji oyunu',
     };
   const links = SOCIAL.map((s) => `<td style="padding:0 8px 8px 0;"><a href="${s.url}" style="display:inline-block;padding:9px 14px;border-radius:10px;background:#2c3733;border:1px solid #5d6a64;color:#e8ede9;font-size:14px;font-weight:800;text-decoration:none;">${s.name}</a></td>`).join('');
   return {

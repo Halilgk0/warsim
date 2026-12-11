@@ -86,7 +86,7 @@ export function newsMail(m: NewsMail, en: boolean, unsub: string): Mail {
     ? 'You receive this email because you allowed news emails in your WarSimBox account.'
     : 'Bu e-postayı WarSimBox hesabında yenilik e-postalarına izin verdiğin için alıyorsun.';
   const leave = en ? 'Unsubscribe from news emails' : 'Haber e-postalarından çık';
-  const tag = en ? 'Second World War air strategy game' : 'İkinci Dünya Savaşı hava harbi strateji oyunu';
+  const tag = en ? 'Air war strategy game' : 'Hava savaşı strateji oyunu';
   return {
     subject: t.subject,
     headers: [`List-Unsubscribe: <${unsub}>`, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'],

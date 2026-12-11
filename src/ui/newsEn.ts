@@ -15,6 +15,66 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'ulke-secimi': {
+    title: 'Five nations, five research trees',
+    summary:
+      'Every campaign now begins with a choice of nation: the United Kingdom, the USA, Germany, the Soviet Union or Japan. Each has its own aircraft, its own research path and its own engineering. 49 new aircraft join the game, and the Japanese aircraft are now open to everyone.',
+    files: ['ulke-secimi-en.webp', 'ulke-agac-en.webp', 'ulke-hangar-en.webp'],
+    captions: [
+      'Choosing a nation for a new campaign: each card shows how many aircraft are in the tree and the starting fleet.',
+      'Japan’s research tree: each aircraft unlocks from the previous aircraft of its own country. Cards with a yellow corner are new.',
+      'Nation tabs in the hangar: the Kawanishi N1K2-J Shiden-Kai.',
+    ],
+    sections: [
+      {
+        heading: 'Choose your nation',
+        text: [
+          'Your starting aircraft, research tree, engineering upgrades and factory production list all come from the nation you pick.',
+          'Press “Start game” for a new campaign and the five nation cards open. Air defence is shared by everyone.',
+        ],
+      },
+      {
+        heading: 'National paths and engineering',
+        bullets: [
+          'In the research tree, each aircraft unlocks from the previous aircraft of its own country.',
+          'Engineering upgrades follow each country’s own engines and aircraft: Merlin, Daimler-Benz, Klimov, Homare… An engine upgrade only improves aircraft with that engine.',
+          'Every nation has two or three upgrades of its own.',
+        ],
+      },
+      {
+        heading: 'Bots pick nations too',
+        text: ['Each bot flies another nation’s aircraft and follows its own research path.'],
+      },
+      {
+        heading: 'Starting fleets',
+        bullets: [
+          'United Kingdom: 22 aircraft; starts with 4 Hurricane I and 2 Blenheim IV',
+          'USA: 20 aircraft; starts with 4 P-40E and 2 SBD-3',
+          'Germany: 22 aircraft; starts with 4 Bf 109 E and 2 Ju 87 B',
+          'Soviet Union: 20 aircraft; starts with 4 I-16 and 2 Il-2',
+          'Japan: 20 aircraft; starts with 4 A6M2 Zero and 2 D3A1',
+        ],
+      },
+      {
+        heading: 'Your older campaigns',
+        text: [
+          'When you open a campaign that started before nations, you are asked once: switch to a nation, or carry on with the mixed tree as before. You can also pick a nation later from the pause menu.',
+          'Once you switch, that nation’s aircraft are unlocked up to the step you had reached in the old tree. Other nations’ aircraft in your hangars keep flying and can be repaired and sold, but no new ones are built. The bots switch to a nation too.',
+        ],
+      },
+      {
+        heading: '49 new aircraft',
+        bullets: [
+          'Japan (19): Ki-43 Hayabusa, Ki-44 Shoki, Ki-61 Hien, Ki-84 Hayate, A6M5 Zero, N1K2-J Shiden-Kai, J2M3 Raiden, Ki-45 Toryu, Ki-102, D3A1 Val, D4Y3 Suisei, B5N2 Kate, B6N2 Tenzan, Ki-51 Sonia, Ki-21 Sally, Ki-67 Hiryū, G4M2 Betty, Kikka, F-86F-40 Kyokkō',
+          'United Kingdom (10): Spitfire XIV, Tempest V, Hurricane IV, Sea Hurricane, Whirlwind, Beaufighter, Hornet, Meteor F.8, Attacker, Halifax',
+          'Soviet Union (10): Yak-1, Yak-9P, MiG-3, LaGG-3, La-5FN, Il-4, Tu-2, Pe-8, Su-9, MiG-9',
+          'Germany (8): He 112, Hs 123, Hs 129, Fw 190 D-9, Me 410, Do 217, He 177, East German MiG-15bis',
+          'USA (2): F4F Wildcat, A-20 Havoc',
+        ],
+      },
+      { text: ['Every new aircraft has its own page in the encyclopedia.'] },
+    ],
+  },
   'japon-ucaklari': {
     title: 'Japanese aircraft have arrived (early access)',
     summary: '19 new Japanese aircraft join the game: fighters from the Hayabusa to the Hayate, the Val and Suisei dive bombers, the Betty and Hiryū bombers, and Japan’s first jet, the Kikka. For now they are in early access.',

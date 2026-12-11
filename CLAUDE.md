@@ -776,12 +776,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Hata raporunda "Teknik bilgileri ekle" kutusu (varsayılan işaretli): kare hızı, ekran kartı, tarayıcı, ekran, grafik ayarları,
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
-  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`): Japon uçakları (2026-12-08; görselde
-    kullanıcının videosu `public/news/japon-reklam.mp4`, sessiz döngü; ülke seçimi herkese açılınca satın almaya yönlendirmez), beş hangar (2026-12-08; ülke
-    seçiminin tanıtımı: 49 yeni uçak, botların ülkesi, eski harekâtta geçiş; görsel Blender çizimi `public/news/bes-hangar.webp`), destekçi paketi, geri bildirim
+  - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`; Japon uçakları ve beş hangar tanıtımları
+    2026-12-11'de kalktı, kullanıcı kararı): yılbaşı habercisi (`radar`, 2026-12-11; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz: radarda kanatsız
+    temas ve soğuk hava dalgası, Noel Baba kızağına adı anılmadan atıf; görsel dosyasız radar ekranı, style.css `.ad-radar`), destekçi paketi, soğuk hava dalgası (`cold`, 2026-12-11; aynı kural; ana menünün harita
+    görüntüsü `ansiklopedi/arka.webp` üstünde kuzeyden inen soğuk cephe, eksiye dönen sıcaklıklar, style.css `.ad-cold`), geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
-    (2. seviye 45 dk; 3. seviye hiç). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).
+    (2. seviye 45 dk; 3. seviye hiç; erken erişim sunucusunda hiç yok, `allowed` `EARLY`, 2026-12-11 kullanıcı kararı). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).
     İlk 1 saat, öğretici, senaryo ve kayıt kipi reklamsız; Google Play uygulamasında (`IN_PLAY_APP`) yalnız satın almaya yönlendirmeyenler
     (geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
@@ -1014,7 +1015,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   bilinir (`edition.ts`: `import.meta.env` yoksa ortam değişkeni `VITE_EDITION`; `vite.config.ts` erken kipte koyar): derlemede
   ansiklopedi sayfaları ve site haritası erken ağaçla üretilir. Erken dalı ana dalla `git merge origin/main` ile güncellenir
   (2026-12-06; çakışma yalnız `edition.ts` listesi ve `mainMenu.ts`).
-  - **Ülke ağaçları herkese** (2026-12-10, kullanıcı kararı; erken dalında hazır, main'e kullanıcı deyince): ülke seçimi, 49 yeni uçak,
+  - **Ülke ağaçları herkese** (2026-12-10, kullanıcı kararı; 2026-12-11'de main'e birleşip yayınlandı, haber `ulke-secimi`; profildeki
+    "Ülkeler ve uçaklar" bölümü de onunla herkese açıldı): ülke seçimi, 49 yeni uçak,
     ülke yolları, ülkeye özel mühendislik, botların ülkesi ve eski kayıtta ülke geçişi `EARLY`'ye bağlı değil (`tech.ts` `fresh`,
     `NATION_NODES`, `nationPaths`; `mainMenu.ts` ülke kartları; `game.ts` geçiş sorusu; `pauseMenu.ts` "Ülke seç"). Erken'de kalanlar
     `EARLY` ile: basic sandbox mode, özelleştirme ve yılbaşı görünümleri, ikmal sandığı. Ülkesiz taraf (eski kayıt "Karışık", ana menü

@@ -21,7 +21,7 @@ export function codeMail(code: string, en: boolean): Mail {
       valid: 'The code is valid for <b>10 minutes</b>.',
       validText: 'The code is valid for 10 minutes.',
       ignore: 'If you did not request it, you can ignore this email; your address will not be added to any account.',
-      tag: 'Second World War air strategy game',
+      tag: 'Air war strategy game',
     }
     : {
       subject: `WarSimBox doğrulama kodun: ${code}`,
@@ -30,7 +30,7 @@ export function codeMail(code: string, en: boolean): Mail {
       valid: 'Kod <b>10 dakika</b> geçerli.',
       validText: 'Kod 10 dakika geçerli.',
       ignore: 'Bunu sen istemediysen bu e-postayı yok sayabilirsin; adresin hiçbir hesaba eklenmez.',
-      tag: 'İkinci Dünya Savaşı hava harbi strateji oyunu',
+      tag: 'Hava savaşı strateji oyunu',
     };
   return {
     subject: t.subject,

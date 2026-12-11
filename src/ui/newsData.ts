@@ -34,6 +34,68 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'ulke-secimi',
+    date: '2026-12-11',
+    title: 'Beş ülke, beş araştırma ağacı',
+    summary:
+      'Artık her harekât bir ülke seçerek başlıyor: Birleşik Krallık, ABD, Almanya, Sovyetler Birliği ya da Japonya. Her ülkenin kendi uçakları, kendi araştırma yolu ve mühendisliği var. Oyuna 49 yeni uçak geldi; Japon uçakları artık herkese açık.',
+    cover: img('bes-hangar.webp'),
+    images: [
+      { src: img('ulke-secimi.webp'), caption: 'Yeni harekâtta ülke seçimi: her kartta ağaçtaki uçak sayısı ve başlangıç filosu.' },
+      { src: img('ulke-agac.webp'), caption: 'Japonya’nın araştırma ağacı: her uçak kendi ülkesinin bir önceki uçağından açılır. Sarı köşeli kartlar yeni uçaklar.' },
+      { src: img('ulke-hangar.webp'), caption: 'Hangarda ülke sekmeleri: Kawanishi N1K2-J Shiden-Kai.' },
+    ],
+    sections: [
+      {
+        heading: 'Ülkeni seç',
+        text: [
+          'Başlangıç uçakların, araştırma ağacın, mühendislik geliştirmelerin ve fabrikandaki üretim listesi seçtiğin ülkenin olur.',
+          'Yeni harekâtta “Oyuna başla”ya basınca beş ülkenin kartı açılır. Hava savunması herkeste ortak.',
+        ],
+      },
+      {
+        heading: 'Ülke yolları ve mühendislik',
+        bullets: [
+          'Araştırma ağacında her uçak kendi ülkesinin bir önceki uçağından açılır.',
+          'Mühendislik geliştirmeleri ülkenin kendi motorlarına ve uçaklarına göre: Merlin, Daimler-Benz, Klimov, Homare… Motor geliştirmesi yalnız o motoru taşıyan uçakları güçlendirir.',
+          'Her ülkenin iki üç kendine özgü geliştirmesi var.',
+        ],
+      },
+      {
+        heading: 'Botlar da ülke seçer',
+        text: ['Her bot başka bir ülkenin uçaklarıyla ve kendi araştırma yoluyla oynar.'],
+      },
+      {
+        heading: 'Başlangıç filoları',
+        bullets: [
+          'Birleşik Krallık: 22 uçak; başlangıçta 4 Hurricane I ve 2 Blenheim IV',
+          'ABD: 20 uçak; başlangıçta 4 P-40E ve 2 SBD-3',
+          'Almanya: 22 uçak; başlangıçta 4 Bf 109 E ve 2 Ju 87 B',
+          'Sovyetler Birliği: 20 uçak; başlangıçta 4 I-16 ve 2 Il-2',
+          'Japonya: 20 uçak; başlangıçta 4 A6M2 Sıfır ve 2 D3A1',
+        ],
+      },
+      {
+        heading: 'Eski harekâtların',
+        text: [
+          'Ülke seçiminden önce başlamış bir harekâtı açınca bir kez sorulur: bir ülkeye geç ya da karışık ağaçla eskisi gibi devam et. Sonra da duraklatma menüsünden ülke seçebilirsin.',
+          'Ülkeye geçince eski ağaçta ulaştığın basamağa kadar o ülkenin uçakları açık olur. Hangardaki başka ülkelerin uçakları uçmaya, onarılmaya ve satılmaya devam eder ama yenisi üretilmez. Botlar da birer ülkeye geçer.',
+        ],
+      },
+      {
+        heading: '49 yeni uçak',
+        bullets: [
+          'Japonya (19): Ki-43 Hayabusa, Ki-44 Shoki, Ki-61 Hien, Ki-84 Hayate, A6M5 Sıfır, N1K2-J Shiden-Kai, J2M3 Raiden, Ki-45 Toryu, Ki-102, D3A1 Val, D4Y3 Suisei, B5N2 Kate, B6N2 Tenzan, Ki-51 Sonia, Ki-21 Sally, Ki-67 Hiryū, G4M2 Betty, Kikka, F-86F-40 Kyokkō',
+          'Birleşik Krallık (10): Spitfire XIV, Tempest V, Hurricane IV, Sea Hurricane, Whirlwind, Beaufighter, Hornet, Meteor F.8, Attacker, Halifax',
+          'Sovyetler Birliği (10): Yak-1, Yak-9P, MiG-3, LaGG-3, La-5FN, Il-4, Tu-2, Pe-8, Su-9, MiG-9',
+          'Almanya (8): He 112, Hs 123, Hs 129, Fw 190 D-9, Me 410, Do 217, He 177, Doğu Alman MiG-15bis',
+          'ABD (2): F4F Wildcat, A-20 Havoc',
+        ],
+      },
+      { text: ['Yeni uçakların hepsinin ansiklopedide sayfası var.'] },
+    ],
+  },
+  {
     id: 'japon-ucaklari',
     date: '2026-12-08',
     title: 'Japon uçakları geldi (erken erişim)',

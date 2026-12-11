@@ -134,7 +134,11 @@ class EngineVoice {
   private siren: LoopVoice | null = null;
   private readonly level: number;
   private readonly baseRate: number;
-  /** Yakın geçiş kaydı çalarken motor döngüsü kısılır. */
+  /**
+   * Yakın geçiş kaydı çalarken motor döngüsü kısılır: kayıt başlayınca (duckFrom) 1,5 sn'de, duckUntil'e dek. Eskiden geçiş
+   * planlanır planlanmaz kısılıyordu; kayıt 1-2 sn sonra başladığı için arada motor sesi kesiliyordu.
+   */
+  duckFrom = 0;
   duckUntil = 0;
 
   constructor(private readonly ctx: BaseAudioContext, readonly ac: Aircraft, smp: Sample, dest: AudioNode, reverb: AudioNode | null) {
@@ -157,7 +161,8 @@ class EngineVoice {
     // Hasarlı motor tekler (ara ara düşer)
     const worst = Math.max(...ac.damage.engines);
     const sputter = worst > 0.4 && Math.random() < worst * 0.15 ? 0.35 : 1;
-    const duck = this.ctx.currentTime < this.duckUntil ? 0.2 : 1;
+    const now = this.ctx.currentTime;
+    const duck = now < this.duckFrom || now >= this.duckUntil ? 1 : 1 - 0.8 * Math.min(1, (now - this.duckFrom) / 1.5);
     const boost = ac.engine.wep || ac.engine.afterburner ? 1.15 : 1;
     const lvl = dead ? 0 : this.level * (0.55 + 0.45 * spool) * boost * sputter * duck;
     const rpm = ac.spec.engine.kind === 'jet' ? 0.8 + 0.3 * spool : 0.9 + 0.16 * spool + (ac.engine.wep ? 0.03 : 0);
@@ -457,7 +462,10 @@ export class BattleSound {
       this.flybyEnds.push(end);
       this.flybys.set(ac.id, end + 4);
       const ev = this.engines.get(ac.id);
-      if (ev) ev.duckUntil = end - 0.5;
+      if (ev) {
+        ev.duckFrom = when;
+        ev.duckUntil = end - 0.5;
+      }
       if (this.flybyEnds.length >= MAX_FLYBYS) return;
     }
   }

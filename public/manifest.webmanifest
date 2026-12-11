@@ -1,7 +1,7 @@
 {
   "name": "WarSimBox",
   "short_name": "WarSimBox",
-  "description": "İkinci Dünya Savaşı hava harbi strateji oyunu",
+  "description": "Hava savaşı strateji oyunu",
   "lang": "tr",
   "start_url": ".",
   "display": "fullscreen",
