@@ -1,7 +1,8 @@
 // Yılbaşı görünümlerinin 3B süsleri (skins.ts): ışık zincirleri (yanıp sönen ampuller, gece parlar), sim, kanat altında toplar,
 // dikey kuyrukta yıldız, burunda çelenk, buz sarkıtları, üst yüzeylerde kar ya da kırağı, gövdeye sarılı hediye kurdelesi. Yerleşim uçağın kendi geometrisinden ölçülür
 // (models.ts `modelShape`): kanat ve yatay kuyruğun hücum ve firar kenarları plan görünüşü ızgarasından (motor naseli ve gövde
-// kenarı örttüğü yerde zincir kesilir), dikey kuyruk, gövde sırtı ve gövde kesitleri ışın yoklamasıyla. Tür başına bir kez
+// kenarı örttüğü yerde zincir kesilir), dikey kuyruk ve gövde sırtı ışın yoklamasıyla; kurdele, sim, toplar ve çelenk gövdenin z
+// kesitlerine oturur (`Slices`; süs gövdeye, kanada, nasele girmesin). Tür başına bir kez
 // ölçülür; geometri tür, görünüm ve ayrıntı başına bir kez kurulur, uçaklar paylaşır. Ampuller örnekli tek ağ (cam ve duy aynı
 // geometride), zincir, sim, toplar, yıldız ve çelenk birer birleşik ağ; gece parıltısı lamps.ts lambaları (akşam yanar).
 
@@ -303,6 +304,9 @@ interface Survey {
   rear: Section[][];
   /** Çelenk (sol yan, +x; aynalanır). */
   nose: { p: THREE.Vector3; r: number } | null;
+  /** Burnun önündeki sınır: tek motorluda pervanenin gerisi (çelenk bunun önüne geçmez). */
+  front: number;
+  bb: THREE.Box3;
 }
 
 const surveys = new Map<string, Survey>();
@@ -551,9 +555,398 @@ function survey(kind: string, detail: number): Survey {
     }
   }
 
-  const s: Survey = { span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, nose: noseRing };
+  const s: Survey = { span: half * 2, len, wingLE, wingTE, tailLE, tailTE, fins, spine, hang, rear, nose: noseRing, front: nose, bb };
   surveys.set(key, s);
   return s;
+}
+
+// ------------------------------------------------------------------ kesitler (süsler gövdeye oturur)
+
+/**
+ * Uçağın yüzeyleri (gövde, hareketli yüzeyler, cam) z dilimlerinde; bir z düzleminin yüzeylerle kesişimi (kesit) yalnız o
+ * dilimin üçgenlerinden çıkar. Kurdele ve sim kesitin dış zarfına sarılır, çelenk yeri, topların ve buz sarkıtlarının boşluğu
+ * kesitlerden bulunur. Işın yoklamasından çok daha hızlı (ışın her üçgeni dener). Süs kurulurken kurulur, sonra bırakılır.
+ */
+class Slices {
+  private readonly bins: Float32Array[] = [];
+  private readonly cuts = new Map<number, Float32Array>();
+  private readonly dz: number;
+  private readonly n: number;
+
+  constructor(geos: Geo[], private readonly z0: number, z1: number) {
+    this.dz = Math.max(0.15, (z1 - z0) / 64);
+    const n = (this.n = Math.ceil((z1 - z0) / this.dz) + 1);
+    // Önce dilim başına üçgen sayılır, sonra yazılır (telefonda da birkaç ms)
+    const src = geos.map((geo) => {
+      const pos = geo.getAttribute('position');
+      const p = pos instanceof THREE.BufferAttribute && pos.itemSize === 3 && !pos.normalized ? (pos.array as ArrayLike<number>) : null;
+      const idx = geo.index ? (geo.index.array as ArrayLike<number>) : null;
+      const cnt = idx ? idx.length : pos.count;
+      const read = p ?? Float32Array.from({ length: pos.count * 3 }, (_, i) => pos.getComponent(Math.floor(i / 3), i % 3));
+      return { p: read, idx, cnt };
+    });
+    const count = new Int32Array(n);
+    for (const { p, idx, cnt } of src) {
+      for (let t = 0; t + 2 < cnt; t += 3) {
+        const za = p[(idx ? idx[t] : t) * 3 + 2];
+        const zb = p[(idx ? idx[t + 1] : t + 1) * 3 + 2];
+        const zc = p[(idx ? idx[t + 2] : t + 2) * 3 + 2];
+        const i1 = this.bin(Math.max(za, zb, zc));
+        for (let i = this.bin(Math.min(za, zb, zc)); i <= i1; i++) count[i] += 9;
+      }
+    }
+    const fill = new Int32Array(n);
+    for (let i = 0; i < n; i++) this.bins.push(new Float32Array(count[i]));
+    for (const { p, idx, cnt } of src) {
+      for (let t = 0; t + 2 < cnt; t += 3) {
+        const a = (idx ? idx[t] : t) * 3;
+        const b = (idx ? idx[t + 1] : t + 1) * 3;
+        const c = (idx ? idx[t + 2] : t + 2) * 3;
+        const i1 = this.bin(Math.max(p[a + 2], p[b + 2], p[c + 2]));
+        for (let i = this.bin(Math.min(p[a + 2], p[b + 2], p[c + 2])); i <= i1; i++) {
+          const o = this.bins[i];
+          let f = fill[i];
+          o[f++] = p[a];
+          o[f++] = p[a + 1];
+          o[f++] = p[a + 2];
+          o[f++] = p[b];
+          o[f++] = p[b + 1];
+          o[f++] = p[b + 2];
+          o[f++] = p[c];
+          o[f++] = p[c + 1];
+          o[f++] = p[c + 2];
+          fill[i] = f;
+        }
+      }
+    }
+  }
+
+  private bin(z: number): number {
+    return Math.max(0, Math.min(this.n - 1, Math.floor((z - this.z0) / this.dz)));
+  }
+
+  /** z düzleminin yüzeylerle kesişimi: [x, y, x, y, …] (kesişim parçaları en çok 4 cm aralıkla bölünür; 1 cm'ye yuvarlanmış z). */
+  cut(zq: number): Float32Array {
+    const key = Math.round(zq * 100);
+    let c = this.cuts.get(key);
+    if (c) return c;
+    const z = key / 100;
+    const t = this.bins[this.bin(z)];
+    const out: number[] = [];
+    const e: number[] = [];
+    const edge = (p: number, q: number, sp: number, sq: number) => {
+      if (sp <= 0 === sq <= 0) return;
+      const f = sp / (sp - sq);
+      e.push(t[p] + (t[q] - t[p]) * f, t[p + 1] + (t[q + 1] - t[p + 1]) * f);
+    };
+    for (let k = 0; k < t.length; k += 9) {
+      const sa = t[k + 2] - z;
+      const sb = t[k + 5] - z;
+      const sc = t[k + 8] - z;
+      if ((sa > 0 && sb > 0 && sc > 0) || (sa < 0 && sb < 0 && sc < 0)) continue;
+      e.length = 0;
+      edge(k, k + 3, sa, sb);
+      edge(k + 3, k + 6, sb, sc);
+      edge(k + 6, k, sc, sa);
+      if (e.length < 4) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(e[2] - e[0], e[3] - e[1]) / 0.04));
+      for (let i = 0; i <= n; i++) out.push(e[0] + ((e[2] - e[0]) * i) / n, e[1] + ((e[3] - e[1]) * i) / n);
+    }
+    c = new Float32Array(out);
+    this.cuts.set(key, c);
+    return c;
+  }
+
+  /** (x, y, z) çevresinde r yarıçapında yüzey var mı (z, z ± r/2 kesitlerinde). */
+  near(x: number, y: number, z: number, r: number): boolean {
+    for (const dz of [0, r * 0.5, -r * 0.5]) {
+      const c = this.cut(z + dz);
+      const rr = r * r - dz * dz;
+      for (let k = 0; k < c.length; k += 2) if ((c[k] - x) ** 2 + (c[k + 1] - y) ** 2 < rr) return true;
+    }
+    return false;
+  }
+
+  /** (x, z)'de |x' − x| ≤ w içindeki en üst ya da en alt yüzey (yoksa null). */
+  edgeY(x: number, z: number, w: number, top: boolean): number | null {
+    const c = this.cut(z);
+    let y = top ? -Infinity : Infinity;
+    for (let k = 0; k < c.length; k += 2) if (Math.abs(c[k] - x) <= w) y = top ? Math.max(y, c[k + 1]) : Math.min(y, c[k + 1]);
+    return Number.isFinite(y) ? y : null;
+  }
+}
+
+function slicesOf(kind: string, detail: number): Slices {
+  const sh = modelShape(kind, detail);
+  return new Slices([...sh.airframe, ...sh.glassGeos], sh.bb.min.z - 1, sh.bb.max.z + 1);
+}
+
+/** Kesit zarfının açı sayısı (kurdele ve sim). */
+const NR = 48;
+
+function convexHull(p: [number, number][]): [number, number][] {
+  const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [];
+  const up: [number, number][] = [];
+  for (const q of s) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  for (let i = s.length - 1; i >= 0; i--) {
+    const q = s[i];
+    while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  lo.pop();
+  up.pop();
+  return lo.concat(up);
+}
+
+/** Merkezden (dx, dy) yönünde çokgenin kenarına uzaklık. */
+function radialOf(h: [number, number][], dx: number, dy: number): number {
+  let best = 0;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i];
+    const b = h[(i + 1) % h.length];
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = (a[0] * ey - a[1] * ex) / den;
+    const u = (a[0] * dy - a[1] * dx) / den;
+    if (u >= -1e-6 && u <= 1 + 1e-6 && t > best) best = t;
+  }
+  return best;
+}
+
+/** Elips kesitin merkezden uzaklığı (kesit boşsa). */
+function ellipseR(a: number, b: number): (th: number) => number {
+  return (th) => (a * b) / Math.max(1e-6, Math.hypot(b * Math.cos(th), a * Math.sin(th)));
+}
+
+/**
+ * z kesitinin (xc, yc) çevresindeki dış zarfı: NR açıda merkezden uzaklık. Kesitin merkeze maxR'den yakın noktalarının
+ * dışbükey örtüsü (uzaktaki kanat ucu sayılmaz): kurdele ve sim gerili bir şerit gibi girintilerin üstünden geçer. Eskiden kesit
+ * elips sayılıyordu: köşeli ya da altı şişkin gövdede şerit gövdenin içine giriyordu. Elipsin çok dışına taşan açı (kuyruk
+ * yüzeyinin ucu, anten) elipse göre kırpılır.
+ */
+function hullRing(sl: Slices, xc: number, yc: number, z: number, maxR: number, fb: (th: number) => number): Float32Array {
+  const c = sl.cut(z);
+  const pts: [number, number][] = [];
+  for (let k = 0; k < c.length; k += 2) {
+    const dx = c[k] - xc;
+    const dy = c[k + 1] - yc;
+    if (dx * dx + dy * dy <= maxR * maxR) pts.push([dx, dy]);
+  }
+  const hull = pts.length >= 3 ? convexHull(pts) : null;
+  const out = new Float32Array(NR);
+  for (let i = 0; i < NR; i++) {
+    const th = (i / NR) * Math.PI * 2;
+    const r = hull && hull.length >= 3 ? radialOf(hull, Math.cos(th), Math.sin(th)) : 0;
+    out[i] = r > 0.02 ? Math.min(r, fb(th) * 1.6 + 0.05) : fb(th);
+  }
+  return out;
+}
+
+function ringAt(r: Float32Array, th: number): number {
+  let f = (th / (Math.PI * 2)) * NR;
+  f = ((f % NR) + NR) % NR;
+  const i = Math.floor(f);
+  const t = f - i;
+  return r[i % NR] * (1 - t) + r[(i + 1) % NR] * t;
+}
+
+/** Çelengin yeri (+x yanı; öbür yan aynası): orta düzleminin merkezi, dışa bakan normali ve yarıçapı. */
+interface Wreath { c: THREE.Vector3; n: THREE.Vector3; r: number }
+
+const wreathCache = new Map<string, Wreath | null>();
+
+/** 3×3 doğrusal denklem (Gauss); tekilse null. */
+function solve3(m: number[][], v: number[]): number[] | null {
+  const a = m.map((row, i) => [...row, v[i]]);
+  for (let c = 0; c < 3; c++) {
+    let p = c;
+    for (let r = c + 1; r < 3; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+    if (Math.abs(a[p][c]) < 1e-9) return null;
+    [a[c], a[p]] = [a[p], a[c]];
+    for (let r = 0; r < 3; r++) {
+      if (r === c) continue;
+      const f = a[r][c] / a[c][c];
+      for (let k = c; k < 4; k++) a[r][k] -= f * a[c][k];
+    }
+  }
+  return [a[0][3] / a[0][0], a[1][3] / a[1][1], a[2][3] / a[2][2]];
+}
+
+/** Kesitte (x, y) noktası bir gövdenin içinde mi: dışa, yukarı ve aşağı doğru yüzey var. */
+function enclosed(c: Float32Array, x: number, y: number): boolean {
+  const band = 0.05;
+  let out = false;
+  let up = false;
+  let dn = false;
+  for (let k = 0; k < c.length; k += 2) {
+    const qx = c[k];
+    const qy = c[k + 1];
+    if (Math.abs(qy - y) < band && qx > x && qx < x + 3) out = true;
+    if (Math.abs(qx - x) < band) {
+      if (qy > y && qy < y + 2) up = true;
+      else if (qy < y && qy > y - 2) dn = true;
+    }
+  }
+  return out && up && dn;
+}
+
+/**
+ * Çelenk yeri: gövdenin yan yüzünde kanada, kanat köküne, motor naseline değmeyen, camı örtmeyen, gövdeye gömülmeyen yer. Burnun
+ * kesitlerinden yan yüzün haritası çıkar (her yükseklikte dıştaki yüzey; kanat ya da nasel o yükseklikte yanı dışa taşırır).
+ * Ölçülen yere en yakın, en büyük çelengin sığdığı yer seçilir; çelenk yan yüzün eğimine yatırılır (daralan burunda öne, içe yatık
+ * yanda yukarı) ve halkasının ya da fiyonğunun içinden başka yüzey geçmez. Hiçbir yerde sığmazsa çelenk yok. Eskiden yer
+ * denetlenmiyordu: alçak kanatlı uçakta çelengin alt yarısı kanat kökünün, daralan burunda arka yarısı gövdenin içinde kalıyordu.
+ */
+function placeWreath(sl: Slices, glass: Slices | null, sv: Survey): Wreath | null {
+  const n0 = sv.nose!;
+  const R0 = n0.r;
+  const x0 = n0.p.x + 0.5 + R0 * 1.5;
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  const c0 = sl.cut(n0.p.z);
+  for (let k = 0; k < c0.length; k += 2) {
+    if (Math.abs(c0[k]) > n0.p.x + 0.05) continue;
+    yMin = Math.min(yMin, c0[k + 1]);
+    yMax = Math.max(yMax, c0[k + 1]);
+  }
+  const H = yMax > yMin ? yMax - yMin : R0 * 3;
+  const cell = Math.max(0.04, R0 * 0.22);
+  const zLo = Math.max(sv.bb.min.z + sv.len * 0.4, n0.p.z - R0 * 3);
+  const yLo = n0.p.y - H * 0.6;
+  const nz = Math.floor((sv.front - zLo) / cell) + 1;
+  const ny = Math.floor((H * 1.2) / cell) + 1;
+  if (nz < 3 || ny < 3) return null;
+  // Yan yüz haritası: her hücrede dıştaki yüzeyin x'i (x0'ın ötesi sayılmaz); yüzeyi cam olan hücre boş
+  const side = new Float32Array(nz * ny).fill(NaN);
+  const cols: Float32Array[] = [];
+  const gcols: Float32Array[] = [];
+  for (let i = 0; i < nz; i++) {
+    const z = zLo + i * cell;
+    const c = sl.cut(z);
+    cols.push(c);
+    for (let k = 0; k < c.length; k += 2) {
+      const x = c[k];
+      if (x < 0.05 || x > x0) continue;
+      const j = Math.round((c[k + 1] - yLo) / cell);
+      if (j < 0 || j >= ny) continue;
+      const q = j * nz + i;
+      if (!(side[q] >= x)) side[q] = x;
+    }
+    const g = glass ? glass.cut(z) : new Float32Array(0);
+    gcols.push(g);
+    for (let k = 0; k < g.length; k += 2) {
+      const j = Math.round((g[k + 1] - yLo) / cell);
+      if (j < 0 || j >= ny) continue;
+      const q = j * nz + i;
+      if (g[k] > 0.05 && g[k] >= side[q] - 0.02) side[q] = -1;
+    }
+  }
+  /** Haritadan gövdenin yanı (çift doğrusal; boş ya da camlı hücrede null). */
+  const at = (y: number, z: number): number | null => {
+    const fi = (z - zLo) / cell;
+    const fj = (y - yLo) / cell;
+    if (fi < 0 || fj < 0 || fi > nz - 1 || fj > ny - 1) return null;
+    const i = Math.min(nz - 2, Math.floor(fi));
+    const j = Math.min(ny - 2, Math.floor(fj));
+    const ti = fi - i;
+    const tj = fj - j;
+    const k = j * nz + i;
+    const a = side[k];
+    const b = side[k + 1];
+    const c = side[k + nz];
+    const d = side[k + nz + 1];
+    if (!(a > 0 && b > 0 && c > 0 && d > 0)) return null;
+    return (a * (1 - ti) + b * ti) * (1 - tj) + (c * (1 - ti) + d * ti) * tj;
+  };
+  const cands: { y: number; z: number; k: number; cost: number }[] = [];
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nz; i++)
+      for (const k of [1, 0.86, 0.74, 0.62, 0.52]) {
+        const y = yLo + j * cell;
+        const z = zLo + i * cell;
+        cands.push({ y, z, k, cost: (1 - k) * 4 + (Math.abs(z - n0.p.z) / R0) * 0.35 + (Math.abs(y - n0.p.y) / H) * 4 });
+      }
+  cands.sort((p, q) => p.cost - q.cost);
+  const pts: [number, number, number][] = [];
+  for (const c of cands) {
+    const R = R0 * c.k;
+    const tube = R * 0.3;
+    const out = R + tube;
+    pts.length = 0;
+    const add = (py: number, pz: number) => {
+      const x = at(c.y + py, c.z + pz);
+      if (x === null) return false;
+      pts.push([py, pz, x]);
+      return true;
+    };
+    let ok = add(0, 0) && add(-1.42 * R, 0.25 * R) && add(-1.42 * R, -0.25 * R) && add(-1.7 * R, 0);
+    for (let i = 0; ok && i < 12; i++) {
+      const sn = Math.sin((i / 12) * Math.PI * 2);
+      const cs = Math.cos((i / 12) * Math.PI * 2);
+      ok = add(sn * out, cs * out) && add(sn * R, cs * R) && (i % 2 === 1 || add(sn * (R - tube), cs * (R - tube)));
+    }
+    if (!ok) continue;
+    // Yan yüzün düzlemi: x = a + gy·dy + gz·dz (en küçük kareler; eğim en çok ~40°)
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const rhs = [0, 0, 0];
+    for (const [py, pz, x] of pts) {
+      const row = [1, py, pz];
+      for (let i = 0; i < 3; i++) {
+        rhs[i] += row[i] * x;
+        for (let j = 0; j < 3; j++) M[i][j] += row[i] * row[j];
+      }
+    }
+    const fit = solve3(M, rhs);
+    if (!fit) continue;
+    const pa = fit[0];
+    const gy = Math.max(-0.85, Math.min(0.85, fit[1]));
+    const gz = Math.max(-0.85, Math.min(0.85, fit[2]));
+    const nl = Math.hypot(1, gy, gz);
+    let maxd = -Infinity;
+    for (const [py, pz, x] of pts) maxd = Math.max(maxd, (x - (pa + gy * py + gz * pz)) / nl);
+    // Düzlemden çok taşan yüzey: düz çelenk burada gövdeden kopuk durur
+    if (maxd > tube * 0.8 + 0.03) continue;
+    const n = V(1, -gy, -gz).divideScalar(nl);
+    const u = V(0, 1, 0).addScaledVector(n, -n.y).normalize();
+    const v = new THREE.Vector3().crossVectors(n, u);
+    // Halkanın ya da fiyonğun içinden geçen yüzey (kanat kökü, nasel, anten), altında kalan cam
+    const dLo = maxd + tube * 0.1 + 0.01;
+    const dHi = maxd + tube * 2.3 + 0.02;
+    const hit = (list: Float32Array[], glassy: boolean) => {
+      for (let i = 0; i < nz; i++) {
+        const z = zLo + i * cell;
+        if (Math.abs(z - c.z) > out * 1.2 + 0.05) continue;
+        const pz = z - c.z;
+        const cc = list[i];
+        for (let k = 0; k < cc.length; k += 2) {
+          if (cc[k] < 0) continue;
+          const py = cc[k + 1] - c.y;
+          const d = (cc[k] - (pa + gy * py + gz * pz)) / nl;
+          if (glassy ? d < maxd - 0.03 : d < dLo || d > dHi) continue;
+          // Düzlemdeki konum (merkezden): u yukarı, v ileri
+          const qx = cc[k] - pa;
+          const pu = qx * u.x + py * u.y + pz * u.z;
+          const pv = qx * v.x + py * v.y + pz * v.z;
+          const r = Math.hypot(pu, pv);
+          if (glassy ? r <= out : Math.abs(r - R) <= tube * 1.05 || (pu < -0.75 * R && pu > -1.78 * R && Math.abs(pv) < 0.6 * R)) return true;
+        }
+      }
+      return false;
+    };
+    if (hit(cols, false) || (glass && hit(gcols, true))) continue;
+    const ctr = V(pa, c.y, c.z).addScaledVector(n, maxd + tube * 1.1 + 0.015);
+    // Motor naselinin iç duvarı yan yüz sanılmasın (Ki-21): merkezin dışında, üstünde ve altında yüzey varsa çelenk bir gövdenin içinde
+    if (enclosed(sl.cut(ctr.z), ctr.x, ctr.y)) continue;
+    return { c: ctr, n, r: R };
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------ geometriler
@@ -714,6 +1107,17 @@ interface DecoSet {
 
 const decoCache = new Map<string, DecoSet>();
 
+/** Deneme betikleri için: kurulan süsleri parça adıyla topla (kırpma denetimi, `festivePieces`). */
+let collect: Map<string, Geo[]> | null = null;
+function tag(name: string, g: Geo): Geo {
+  if (collect) {
+    let l = collect.get(name);
+    if (!l) collect.set(name, (l = []));
+    l.push(g);
+  }
+  return g;
+}
+
 /** İki yana aynala (+x sol kanat). */
 function both(lines: THREE.Vector3[][]): THREE.Vector3[][] {
   return [...lines, ...lines.map((l) => l.map((p) => V(-p.x, p.y, p.z)))];
@@ -722,6 +1126,9 @@ function both(lines: THREE.Vector3[][]): THREE.Vector3[][] {
 function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): DecoSet {
   const sv = survey(kind, detail);
   const span = sv.span;
+  // Işın yoklaması yalnız gereken görünümde kurulur (kurdele, sim, çelenk, toplar)
+  let probe: Slices | null = null;
+  const pr = () => (probe ??= slicesOf(kind, detail));
   const rand = rnd(seedOf(kind + skin.id));
   const bulbLen = Math.min(0.24, Math.max(0.075, span * 0.0085));
   const step = Math.min(0.65, Math.max(0.2, span / 42));
@@ -773,6 +1180,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
       q.setFromUnitVectors(up, b.dir);
       m4.push(new THREE.Matrix4().compose(b.p, q, sc));
       cs.push(new THREE.Color(b.color));
+      if (collect) tag('ampul', bulbGeos[0].clone().applyMatrix4(m4[m4.length - 1]));
     }
     set.meshes.push({ geo: bulbGeos[fine ? 1 : 0], mat: MAT.bulb, instanced: { m: m4, c: cs } });
     const w = wireGeo(wires, bulbLen * 0.06, fine);
@@ -789,7 +1197,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
     const icicle = (p: THREE.Vector3, L: number) => {
       const r = L * 0.16;
       const c = new THREE.ConeGeometry(r, L, fine ? 6 : 4, 1).rotateX(Math.PI).translate(p.x, p.y - L / 2, p.z);
-      parts.push(clean(c));
+      parts.push(tag('buz', clean(c)));
     };
     const gap = Math.max(0.09, span / 110);
     for (const l of [...both(sv.wingTE), ...both(sv.tailTE)]) {
@@ -812,14 +1220,15 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
       for (const s of [1, -1]) {
         const r = Math.min(0.24, Math.max(0.07, h.chord * 0.075)) * (0.85 + rand() * 0.3);
         const thread = r * (1.2 + rand() * 1.6);
-        const top = V(h.p.x * s, h.p.y, h.p.z);
-        const c = V(top.x, top.y - thread - r * 1.05, top.z);
+        const at = hangAt(pr(), h.p.x * s, h.p.z, thread, r, span);
+        if (!at) continue;
+        const { top, c } = at;
         const ball = new THREE.SphereGeometry(r, fine ? 14 : 8, fine ? 10 : 6).translate(c.x, c.y, c.z);
-        shiny.push(paint(clean(ball), skin.balls[bi++ % skin.balls.length]));
+        shiny.push(tag('top', paint(clean(ball), skin.balls[bi++ % skin.balls.length])));
         const cap = new THREE.CylinderGeometry(r * 0.26, r * 0.3, r * 0.3, fine ? 8 : 5).translate(c.x, c.y + r * 1.02, c.z);
-        shiny.push(paint(clean(cap), 0xd9b25a));
+        shiny.push(tag('top', paint(clean(cap), 0xd9b25a)));
         const str = new THREE.CylinderGeometry(r * 0.03 + 0.004, r * 0.03 + 0.004, thread, 3).translate(top.x, top.y - thread / 2, top.z);
-        shiny.push(paint(clean(str), 0x9aa0a8));
+        shiny.push(tag('top-ip', paint(clean(str), 0x9aa0a8)));
       }
     }
     // Yıldız: dikey kuyruğun tepesinde (çift kuyrukta ikisinde de)
@@ -828,7 +1237,7 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
       const R = Math.min(0.85, Math.max(0.22, f.height * 0.3));
       for (const s of f.x > 0.3 ? [1, -1] : [1]) {
         const p = V(f.top.x * s, f.top.y + R * 1.15, f.top.z);
-        starParts.push(clean(starGeo().scale(R, R, R).translate(p.x, p.y, p.z)));
+        starParts.push(tag('yildiz', clean(starGeo().scale(R, R, R).translate(p.x, p.y, p.z))));
         starParts.push(clean(new THREE.CylinderGeometry(R * 0.05, R * 0.05, R * 0.5, 4).translate(p.x, f.top.y + R * 0.2, p.z)));
         set.lamps.push({ p, color: 0xffd36a, r: R * 0.45, px: 2.2, blink: 0, phase: 0 });
       }
@@ -840,12 +1249,15 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
       if (sec.length < 3) continue;
       const z0 = sec[0].z;
       const z1 = sec[sec.length - 1].z;
-      const at = (z: number) => {
+      // Her kesitin dış zarfı: sim gövdeye gömülmeden sarılır (eskiden kesit elips sayılıyordu)
+      const rings = sec.map((x) => hullRing(pr(), x.xc, x.yc, x.z, Math.max(x.a, x.b) * 1.7 + 0.15, ellipseR(x.a, x.b)));
+      const at = (z: number, th: number) => {
         const i = Math.max(0, sec.findIndex((s) => s.z <= z) - 1);
+        const j = Math.min(sec.length - 1, i + 1);
         const a = sec[i];
-        const b = sec[Math.min(sec.length - 1, i + 1)];
+        const b = sec[j];
         const t = a.z === b.z ? 0 : (a.z - z) / (a.z - b.z);
-        return { xc: a.xc + (b.xc - a.xc) * t, yc: a.yc + (b.yc - a.yc) * t, a: a.a + (b.a - a.a) * t, b: a.b + (b.b - a.b) * t };
+        return { xc: a.xc + (b.xc - a.xc) * t, yc: a.yc + (b.yc - a.yc) * t, r: ringAt(rings[i], th) * (1 - t) + ringAt(rings[j], th) * t };
       };
       const boom = sec[0].xc > 0.3;
       const kk = boom ? k * 0.75 : k;
@@ -857,27 +1269,51 @@ function buildDeco(kind: string, skin: SkinDef, fine: boolean, detail: number): 
         for (let i = 0; i <= n; i++) {
           const t = i / n;
           const z = z0 - (z0 - z1) * t;
-          const s = at(z);
           // Öbür kiriş aynası (sarmal ters yönde döner, iki yan simetrik)
           const th = t * turns * Math.PI * 2;
-          pts.push(V((s.xc + Math.cos(th) * (s.a + tr * 0.8)) * side, s.yc + Math.sin(th) * (s.b + tr * 0.8), z));
+          const s = at(z, th);
+          pts.push(V((s.xc + Math.cos(th) * (s.r + tr * 0.85)) * side, s.yc + Math.sin(th) * (s.r + tr * 0.85), z));
         }
-        tinsel.push(tinselGeo(pts, tr, fine));
+        tinsel.push(tag('sim', tinselGeo(pts, tr, fine)));
       }
     }
     if (tinsel.length) set.meshes.push({ geo: tinsel.length > 1 ? mergeGeometries(tinsel)! : tinsel[0], mat: tinselMat(skin.tinsel) });
     // Çelenk: burnun iki yanında, kurdeleli
-    if (sv.nose) {
-      for (const s of [1, -1]) shiny.push(...wreathParts(sv.nose.p, sv.nose.r, s, fine, rand));
+    const wk = `${kind}|${detail}`;
+    if (sv.nose && !wreathCache.has(wk)) {
+      const sh = modelShape(kind, detail);
+      const glass = sh.glassGeos.length ? new Slices(sh.glassGeos, sh.bb.min.z - 1, sh.bb.max.z + 1) : null;
+      wreathCache.set(wk, placeWreath(pr(), glass, sv));
+    }
+    const wr = sv.nose ? wreathCache.get(wk) : null;
+    if (wr) {
+      for (const s of [1, -1]) shiny.push(...wreathParts(wr, s, fine, rand).map((g) => tag('celenk', g)));
     }
     if (shiny.length) set.meshes.push({ geo: mergeGeometries(shiny)!, mat: MAT.shiny });
   }
 
   if (ty === 'kurdele' && skin.ribbon) {
-    const parts = ribbonParts(sv, skin.ribbon, fine, rand);
+    const parts = ribbonParts(sv, pr(), skin.ribbon, fine, rand);
     if (parts.length) set.meshes.push({ geo: mergeGeometries(parts)!, mat: MAT.ribbon });
   }
   return set;
+}
+
+/**
+ * Topun asılacağı yer: kanadın (altında nasel varsa onun) en alt yüzeyinden iplikle; top başka yüzeye değmez. Değerse açıklık
+ * boyunca biraz dışa ya da içe kayar, yer yoksa top yok (eskiden jetin ve ikiz motorlunun naseline gömülüyordu).
+ */
+function hangAt(sl: Slices, x: number, z: number, thread: number, r: number, span: number): { top: THREE.Vector3; c: THREE.Vector3 } | null {
+  const sx = Math.sign(x) || 1;
+  for (const d of [0, 0.03, -0.03, 0.06, -0.06, 0.1, -0.1]) {
+    const xx = x + sx * d * span * 0.5;
+    const y = sl.edgeY(xx, z, 0.03, false);
+    if (y === null) continue;
+    const top = V(xx, y, z);
+    const c = V(xx, y - thread - r * 1.05, z);
+    if (!sl.near(c.x, c.y, c.z, r * 1.1)) return { top, c };
+  }
+  return null;
 }
 
 /** Noktalar boyunca şerit (her noktada genişlik yönü verilir): iki yüzlü malzemeyle çizilir. */
@@ -900,10 +1336,12 @@ function strip(pts: THREE.Vector3[], across: (i: number) => THREE.Vector3, width
 
 /**
  * Hediye kurdelesi: gövdenin (çift kirişte iki kirişin) kanat gerisindeki kesitine sarılı saten bant, iki kenarında ince şerit,
- * sırtta iki halkalı fiyonk ve düğüm, düğümden arkaya rüzgârda dalgalanan iki uç.
+ * sırtta iki halkalı fiyonk ve düğüm, düğümden arkaya rüzgârda dalgalanan iki uç. Bant kesitin gerçek dış zarfına sarılır (bandın
+ * önü ve arkası kendi kesitinde: daralan gövdede koni gibi); fiyonk ve uçlar gövdenin üstünde kalır.
  */
-function ribbonParts(sv: Survey, [main, edge]: [number, number], fine: boolean, rand: () => number): Geo[] {
+function ribbonParts(sv: Survey, pr: Slices, [main, edge]: [number, number], fine: boolean, rand: () => number): Geo[] {
   const out: Geo[] = [];
+  const step = fine ? 1 : 2;
   for (const sec of sv.rear) {
     if (sec.length < 3) continue;
     const s = sec[Math.min(sec.length - 1, Math.round((sec.length - 1) * 0.3))];
@@ -911,48 +1349,101 @@ function ribbonParts(sv: Survey, [main, edge]: [number, number], fine: boolean, 
     const size = Math.max(s.a, s.b);
     const W = Math.min(0.75, Math.max(0.14, size * 0.42));
     const off = Math.max(0.012, size * 0.025);
-    const n = fine ? 40 : 22;
-    for (const sideX of boom ? [1, -1] : [1]) {
-      const xc = s.xc * sideX;
-      const ring = (o: number) => Array.from({ length: n + 1 }, (_, i) => {
-        const th = (i / n) * Math.PI * 2;
-        return V(xc + Math.cos(th) * (s.a + o), s.yc + Math.sin(th) * (s.b + o), s.z);
-      });
-      const along = () => V(0, 0, 1);
-      // Bant ve iki kenarındaki şerit (bandın biraz dışında)
-      out.push(strip(ring(off), along, () => W, main));
-      for (const e of [1, -1]) {
-        const r = ring(off * 1.6).map((p) => p.add(V(0, 0, e * W * 0.4)));
-        out.push(strip(r, along, () => W * 0.11, edge));
+    const zs = [s.z - W / 2, s.z, s.z + W / 2];
+    const rings = zs.map((z) => hullRing(pr, s.xc, s.yc, z, size * 1.7 + 0.15, ellipseR(s.a, s.b)));
+    /** i. açıda z'deki zarf (üç halka arasında doğrusal). */
+    const rad = (i: number, z: number) => {
+      const t = Math.min(2, Math.max(0, ((z - zs[0]) / (zs[2] - zs[0])) * 2));
+      const k = Math.min(1, Math.floor(t));
+      const f = t - k;
+      return rings[k][i % NR] * (1 - f) + rings[k + 1][i % NR] * f;
+    };
+    const radMax = (th: number) => Math.max(ringAt(rings[0], th), ringAt(rings[1], th), ringAt(rings[2], th));
+    const parts: Geo[] = [];
+    /** zl boyunca halkadan halkaya kuşak (zarfın o kadar dışında). */
+    const belt = (zl: number[], o: number, color: number): Geo => {
+      const pos: number[] = [];
+      const P = (i: number, z: number) => {
+        const th = (i / NR) * Math.PI * 2;
+        const r = rad(i, z) + o;
+        return [s.xc + Math.cos(th) * r, s.yc + Math.sin(th) * r, z];
+      };
+      for (let k = 0; k < zl.length - 1; k++) {
+        for (let i = 0; i < NR; i += step) {
+          const a = P(i, zl[k]);
+          const b = P(i + step, zl[k]);
+          const c = P(i, zl[k + 1]);
+          const d = P(i + step, zl[k + 1]);
+          pos.push(...a, ...b, ...d, ...a, ...d, ...c);
+        }
       }
-      // Fiyonk: sırtta iki halka (yassı, genişliği gövde boyunca) ve düğüm
-      const top = V(xc, s.yc + s.b + off * 2, s.z);
-      const R = W * 1.05;
-      const m = fine ? 22 : 12;
-      for (const sd of [1, -1]) {
-        const tilt = sd * 0.42;
-        const pts = Array.from({ length: m + 1 }, (_, i) => {
-          const ph = (i / m) * Math.PI * 2;
-          // Damla biçimi: düğümden çıkıp yana ve yukarı açılan halka
-          const x = (Math.sin(ph / 2) ** 2) * R * 1.35;
-          const y = Math.sin(ph) * R * 0.42;
-          return V(top.x + sd * (x * Math.cos(tilt) - y * Math.sin(tilt) * sd), top.y + R * 0.12 + x * Math.sin(Math.abs(tilt)) + y * Math.cos(tilt), top.z);
-        });
-        out.push(strip(pts, along, (i) => W * (0.75 + 0.2 * Math.sin((i / m) * Math.PI)), main));
-      }
-      const knot = new THREE.SphereGeometry(W * 0.22, fine ? 10 : 6, fine ? 8 : 4).scale(1, 0.8, 1.3).translate(top.x, top.y + R * 0.1, top.z);
-      out.push(paint(clean(knot), main));
-      // Uçlar: düğümden arkaya ve yana, dalgalı; genişlik yönü yataya yakın
-      const tail = W * (2.2 + rand() * 0.6);
-      for (const sd of [1, -1]) {
-        const k = fine ? 14 : 8;
-        const pts = Array.from({ length: k + 1 }, (_, i) => {
-          const t = i / k;
-          return V(top.x + sd * (W * 0.15 + t * W * 0.55), top.y + R * 0.05 - t * W * 0.35 + Math.sin(t * Math.PI * 2.2 + sd) * W * 0.12, top.z - t * tail);
-        });
-        out.push(strip(pts, () => V(1, sd * 0.35, 0), (i) => W * 0.62 * (i === k ? 0.35 : 1), main));
-      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      return paint(g, color);
+    };
+    // Bant ve iki kenarındaki şerit (bandın biraz dışında)
+    parts.push(tag('kurdele-bant', belt(zs, off, main)));
+    for (const e of [1, -1]) {
+      const zc = s.z + e * W * 0.4;
+      parts.push(tag('kurdele-bant', belt([zc - W * 0.055, zc + W * 0.055], off * 1.6, edge)));
     }
+    /** Nokta kesitin içine düşerse zarfın clear kadar dışına itilir. */
+    const lift = (p: THREE.Vector3, clear: number) => {
+      const dx = p.x - s.xc;
+      const dy = p.y - s.yc;
+      const rr = Math.hypot(dx, dy);
+      const need = radMax(Math.atan2(dy, dx)) + clear;
+      if (rr > 1e-6 && rr < need) {
+        p.x = s.xc + (dx / rr) * need;
+        p.y = s.yc + (dy / rr) * need;
+      }
+      return p;
+    };
+    // Fiyonk: sırtta iki halka (yassı, genişliği gövde boyunca) ve düğüm
+    const topR = Math.max(rings[0][NR / 4], rings[1][NR / 4], rings[2][NR / 4]);
+    const top = V(s.xc, s.yc + topR + off * 2, s.z);
+    const R = W * 1.05;
+    const m = fine ? 22 : 12;
+    const along = () => V(0, 0, 1);
+    for (const sd of [1, -1]) {
+      const tilt = sd * 0.42;
+      const pts = Array.from({ length: m + 1 }, (_, i) => {
+        const ph = (i / m) * Math.PI * 2;
+        // Damla biçimi: düğümden çıkıp yana ve yukarı açılan halka
+        const x = (Math.sin(ph / 2) ** 2) * R * 1.35;
+        const y = Math.sin(ph) * R * 0.42;
+        return lift(V(top.x + sd * (x * Math.cos(tilt) - y * Math.sin(tilt) * sd), top.y + R * 0.12 + x * Math.sin(Math.abs(tilt)) + y * Math.cos(tilt), top.z), off * 2);
+      });
+      parts.push(tag('kurdele-fiyonk', strip(pts, along, (i) => W * (0.75 + 0.2 * Math.sin((i / m) * Math.PI)), main)));
+    }
+    const knot = new THREE.SphereGeometry(W * 0.22, fine ? 10 : 6, fine ? 8 : 4).scale(1, 0.8, 1.3).translate(top.x, top.y + W * 0.17, top.z);
+    parts.push(tag('kurdele-fiyonk', paint(clean(knot), main)));
+    // Uçlar: düğümden arkaya ve yana, dalgalı; genişlik yönü yataya yakın. Şeridin iki kenarı da altındaki yüzeyin üstünde kalır
+    // (eskiden uçlar gövdenin yan yüzüne gömülüyordu).
+    const tail = W * (2.2 + rand() * 0.6);
+    for (const sd of [1, -1]) {
+      const k = fine ? 14 : 8;
+      const across = V(1, sd * 0.35, 0).normalize();
+      const pts = Array.from({ length: k + 1 }, (_, i) => {
+        const t = i / k;
+        const p = V(top.x + sd * (W * 0.15 + t * W * 0.55), top.y + R * 0.05 - t * W * 0.35 + Math.sin(t * Math.PI * 2.2 + sd) * W * 0.12, top.z - t * tail);
+        const half = W * 0.31 * (i === k ? 0.35 : 1);
+        let need = 0;
+        for (const e of [1, -1]) {
+          const ex = p.x + across.x * half * e;
+          const ey = p.y + across.y * half * e;
+          const h = pr.edgeY(ex, p.z, 0.03, true);
+          if (h !== null && h < top.y + size * 0.6) need = Math.max(need, h + off * 2 - ey);
+        }
+        if (need > 0) p.y += Math.min(need, size * 0.6);
+        return p;
+      });
+      parts.push(tag('kurdele-uc', strip(pts, () => across, (i) => W * 0.62 * (i === k ? 0.35 : 1), main)));
+    }
+    out.push(...parts);
+    // Öbür kiriş: aynası
+    if (boom) for (const g of parts) out.push(g.clone().scale(-1, 1, 1));
   }
   return out;
 }
@@ -995,8 +1486,9 @@ function tinselGeo(path: THREE.Vector3[], r: number, fine: boolean): Geo {
 }
 
 /** Çelenk: gür yapraklı halka, kırmızı fiyonk ve kırmızı meyveler; düzlemi gövdenin yan yüzü (s: +1 sol, −1 sağ). */
-function wreathParts(p: THREE.Vector3, R: number, s: number, fine: boolean, rand: () => number): Geo[] {
+function wreathParts(w: Wreath, s: number, fine: boolean, rand: () => number): Geo[] {
   const out: Geo[] = [];
+  const R = w.r;
   const tube = R * 0.3;
   const ring = new THREE.TorusGeometry(R, tube, fine ? 7 : 5, fine ? 30 : 16);
   // Gürlük: yüzey normali boyunca düzensiz kabarma, iki ton yeşil
@@ -1033,10 +1525,12 @@ function wreathParts(p: THREE.Vector3, R: number, s: number, fine: boolean, rand
     const rr = R + (rand() - 0.5) * tube * 0.8;
     out.push(paint(clean(new THREE.SphereGeometry(R * 0.07, 6, 4).translate(Math.cos(a) * rr, Math.sin(a) * rr, tube * 0.85)), 0xd0101a));
   }
-  // Halka düzlemi xy, normali +z: gövdenin yanına (normal ±x) çevir, yere oturt
-  const m = new THREE.Matrix4().makeRotationY((s * Math.PI) / 2);
-  const t = new THREE.Matrix4().makeTranslation(p.x * s + s * (tube * 0.9 + 0.02), p.y, p.z);
-  for (const g of out) g.applyMatrix4(m).applyMatrix4(t);
+  // Halka düzlemi xy, normali +z: gövdenin yan yüzüne (eğimiyle) çevir, yere oturt; öbür yan aynası (halkanın x'i arkaya bakar)
+  const n = V(w.n.x * s, w.n.y, w.n.z);
+  const u = V(0, 1, 0).addScaledVector(n, -n.y).normalize();
+  const v = new THREE.Vector3().crossVectors(n, u);
+  const m = new THREE.Matrix4().makeBasis(v.negate(), u, n).setPosition(w.c.x * s, w.c.y, w.c.z);
+  for (const g of out) g.applyMatrix4(m);
   // Yalnız köşe rengi olan parçalar (yeşil halka ve kırmızılar) aynı malzemeyle çizilir
   return out;
 }
@@ -1183,6 +1677,17 @@ export function festiveStats(kind: string, skin: SkinDef, detail = 1): Record<st
     asma: sv.hang.length, gövde: sv.rear.length, celenk: sv.nose ? 1 : 0, lamba: d.lamps.length, ucgen: Math.round(tris),
     olcMs: Math.round((t1 - t0) * 10) / 10, kurMs: Math.round((t2 - t1) * 10) / 10,
   };
+}
+
+/** Deneme betikleri için: süsler parça adıyla (önbelleğe girmez). */
+export function festivePieces(kind: string, skin: SkinDef, detail = 1): Record<string, Geo[]> {
+  collect = new Map();
+  try {
+    buildDeco(kind, skin, false, detail);
+    return Object.fromEntries(collect);
+  } finally {
+    collect = null;
+  }
 }
 
 /** Deneme betikleri için: ölçüm sonucu. */

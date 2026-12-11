@@ -1121,6 +1121,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`warsim.gorunum.sahip`; sandıktan çıkar, kilitli kartta "İkmal sandığından çıkar"). Pencere `ui/customize.ts` (ana menüde haberlerin
     altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Uçak kendiliğinden dönmez, sürükleyerek sağa sola
     çevrilir (2026-12-10 kullanıcı isteği; hangarda da: `hangar.ts` `bindDrag`, dikey kaydırma sayfaya kalır).
+    Süslerin oturması (2026-12-11, kullanıcı bildirimi: kuyruk kurdelesinin bir kısmı gövdenin içinde, burundaki çelenk kanada giriyor;
+    `festive.ts` "kesitler"): kurdele, sim ve toplar gövdenin z kesitlerinden (`Slices`: üçgenler z dilimlerinde) çıkan dış çizgiye oturur.
+    Çelenk burnun yan yüz haritasından en büyük sığan yere konur ve yan yüzün eğimine yatırılır (`placeWreath`): halkasından ya da fiyonğundan
+    yüzey geçmez (kanat kökü, nasel), camı örtmez, merkezi bir gövdenin içinde kalmaz (`enclosed`; Ki-21'de nasel iç duvarına konuyordu).
+    Sığmazsa çelenk yok (He 111, Hs 129, He 162). Ölçüm (104 uçak; köşe altı yönde de gövdeye çarpıyorsa içeride): içeride kalan süsü
+    olan uçak çelenk 59, kurdele ucu 69, bant 47, sim 62 → 0–1. Süs kurulumu (tür başına bir kez) masaüstünde ortanca 15 → 20 ms.
+    Denetim betiği `festivePieces` ile parçaları adıyla alır (scratchpad `yilbasi2/olc.cjs`).
   - **Yılbaşı ikmal sandığı** (2026-12-10, kullanıcı isteği: skin sandığı gibi ama yaratıcı, açılışı 3B, "tamamen rastgele değil", basit
     görünümler olası, ayrıntılılar nadir, ikiden çok basamak; "sandığın yeri satın alma yeri olsun, şimdilik ücretsiz, Polar'a ürün bağlamayalım,
     fiyatı herkese açarken ayarlarız"). Beş basamak (`skins.ts` `RARITY`): yaygın %46 (Kırağı), sıradışı %28 (Hediye kurdelesi, Karlı sabah),
