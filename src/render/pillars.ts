@@ -14,6 +14,7 @@ import { PILLAR_SHAPES } from '../sim/pillarShapes';
 import { NOISE_GLSL } from './desertRock';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { linkSnow } from './snow';
 import { bakedTexture, gltf } from './models';
 import { rockGeos } from './props';
 import { groundLevel } from '../sim/terrain';
@@ -77,6 +78,8 @@ function rockMaterial(detail: boolean): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
+    // Kış görünümü: sütunun tepesinde kar (snow.ts)
+    linkSnow(shader, 0.95);
     if (!detail) return;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${NOISE_GLSL}\n${DETAIL_FS}`)
@@ -187,6 +190,7 @@ export class PillarView {
     this.debrisMat.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
+      linkSnow(shader);
     };
     this.debrisMat.customProgramCacheKey = () => 'pillarDebris';
     const tint = [0x9c5434, 0x8a4a2e, 0xa8683f].map((h) => new THREE.Color(h));

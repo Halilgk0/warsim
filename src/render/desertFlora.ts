@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { gltf } from './models';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { linkSnow } from './snow';
 import { groundLevel, terrainHeight } from '../sim/terrain';
 import { MAP_SCALE } from '../sim/mapData';
 import { monumentShare } from '../sim/mapKanyon';
@@ -175,6 +176,7 @@ export class DesertFlora {
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
+      linkSnow(shader, 0.7);
     };
     m.customProgramCacheKey = () => 'desertFlora';
     return m;

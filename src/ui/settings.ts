@@ -155,7 +155,10 @@ export interface Settings {
   /** İz mermisi kalınlık çarpanı. */
   tracerScale: number;
   /** Grafik kalitesi ve çözünürlük. */
-  /** festive: oyuncunun uçaklarında yılbaşı görünümleri (erken erişim; skins.ts, render/festive.ts). xmasDecor: menülerde yılbaşı süsleri (ui/xmas.ts). */
+  /**
+   * festive: oyuncunun uçaklarında yılbaşı görünümleri (erken erişim; skins.ts, render/festive.ts). xmasDecor: menülerde yılbaşı süsleri
+   * (ui/xmas.ts). winter: haritada kar ve binalarda yılbaşı süsleri (erken erişim, mevsimde; render/snow.ts, render/winterDecor.ts).
+   */
   graphics: {
     quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist;
     fps: FpsCap;
@@ -163,6 +166,7 @@ export interface Settings {
     saverPrev: SaverKeys | null;
     festive: boolean;
     xmasDecor: boolean;
+    winter: boolean;
   };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
@@ -195,7 +199,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; güçlü cihazda oyuncu Yüksek'e alır
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', saverPrev: null, festive: true, xmasDecor: true },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', saverPrev: null, festive: true, xmasDecor: true, winter: true },
     game: { autoFast: true },
   };
 }
@@ -222,6 +226,7 @@ function load(): Settings {
         floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
         festive: typeof s.graphics?.festive === 'boolean' ? s.graphics.festive : d.graphics.festive,
         xmasDecor: typeof s.graphics?.xmasDecor === 'boolean' ? s.graphics.xmasDecor : d.graphics.xmasDecor,
+        winter: typeof s.graphics?.winter === 'boolean' ? s.graphics.winter : d.graphics.winter,
         fps: FPS_CAPS.some((f) => f.id === s.graphics?.fps) ? s.graphics!.fps : d.graphics.fps,
         saverPrev: s.graphics?.saverPrev && s.graphics.saverPrev.quality in QUALITY ? s.graphics.saverPrev : null,
       },

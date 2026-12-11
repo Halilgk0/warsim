@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { SNOW_PARS, snowU } from './snow';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
 export const SURF = {
@@ -665,6 +666,12 @@ const COLOR = /* glsl */ `
       float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
       c = mix( vec3( lum ), c, 0.86 );
     }
+    // Kış görünümü (snow.ts): çatıda, bahçede ve toprak sahada kar; pist, asfalt, delikli sac ve suda yok (temizlenmiş),
+    // kaldırım ve meydanda yarı yarıya, yaprakta serpinti (yeşil seçilsin), camda yok
+    if ( snowOn > 0.0 && s != 11 && s != 14 && s != 15 && s != 19 && s != 24 && win.x < 0.5 ) {
+      float snK = snowCover( vAPw, normalize( vAWN ) ) * ( s == 13 ? 0.5 : s == 30 ? 0.6 : 1.0 );
+      if ( snK > 0.0 ) c = mix( c, snowColor( vAPw ), snK );
+    }
     diffuseColor.rgb = aBurn( c );
   }
 `;
@@ -680,7 +687,7 @@ export function archMaterial(): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, archU, own);
+    Object.assign(shader.uniforms, archU, own, snowU);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -693,7 +700,7 @@ export function archMaterial(): THREE.MeshLambertMaterial {
           vAWN = ( modelMatrix * vec4( objectNormal, 0.0 ) ).xyz;
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;`)
+      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\n${SNOW_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );');

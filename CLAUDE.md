@@ -791,6 +791,30 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sabit karelerle ~0,5 ms. Yeni CSS animasyonunda da az öğe ve sabit kare. Deneme: scratchpad `xmas/ac_kapa.cjs` (aç/kapa, mevsim
     sınırları, pil tasarrufu, hareketi azalt), `xmas/perf_xmas.cjs` (derlenmiş erken sürümde sınıf açılıp kapanarak), `xmas/tur.cjs`
     (ekran görüntüleri).
+  - **Kış haritası** (2026-12-11, kullanıcı isteği: "belirli ve mantıklı yerler karla kaplı olsun", binaları süsle, üssün park yerinde
+    yer personeli; erken erişim): yılbaşı mevsiminde (`xmasSeason`) ve Ayarlar → Grafik → "Kış haritası" (`graphics.winter`, varsayılan
+    açık; mevsim dışında kilitli) açıkken (`ui/xmas.ts` `winterOn`). Açıp kapatmak canlı: kar her karede (`gameRenderer.ts`
+    `setSnowMap`), yapılar `StructureView.winter` bayrağıyla yeniden kurulur. Bayrak yer anahtarına (`placeKeyOf`) girmez: taşınma
+    yolu her yapının komşularını da yeniden oturtuyor, kasabada yüzlerce gereksiz işle telefonda saniyelerce donduruyordu.
+    - Kar (`render/snow.ts`; arazi `terrain.ts`, ağaç, bitki ve kayalar `linkSnow`, yapılar `arch.ts`): kar çizgisi harita başına
+      `SNOW_MAPS` (Anakara 560 m, kuzeyde 840, güneyde 300; Takımadalar 700 / 760 / 640; Kanyonlar 1.070 / 1.110 / 1.030 ve `patch`:
+      yalnız yüksek platolarda ve sütun tepelerinde yamalı serpinti). Haritalar güney yarımkürede: güney (+z) soğuk, kar çizgisi orada
+      alçak; güneye bakan yamaç (normal z > 0) daha karlı. Dik yamaçta kaya açıkta (normalin y'si gürültüyle eşiklenir). İnce gürültü
+      kameradan uzaklıkla söner (`snPx`; yoksa uzakta benek ve kıpırtı, tek katlı gürültü yamaçta kare kare yamalar çiziyordu). Pist,
+      asfalt, delikli sac ve su karsız (temizlenmiş), kaldırım yarı, yaprak %60 (yeşil seçilsin). Kar çizgileri yükseklik dağılımından
+      seçildi: `tools/sim/kar_yukseklik.ts`.
+    - Süsler (`render/winterDecor.ts`): şehir yapılarında (`FESTIVE_KINDS`) saçakta ve beşik çatının alın kenarlarında ampul dizisi
+      (gece `lamps.ts` `LampSet`, yarısı yanıp söner; Düşük'te yalnız gündüz taneleri), çoğunda kırmızı fiyonklu saçak çelengi, kapılarda
+      çelenk, ön bahçeli evlerin yarısında süslü göknar, belediye meydanında ve harekât kulesinin önünde büyük ağaç (kule balkonunda
+      çelenk ve ampul). Yerler model kurulurken toplanır (`cityModels.ts` `setFestiveSink`: `gableRoof`, `hipRoof`, `door`, `garden`);
+      yeni çatı, kapı ya da bahçe yardımcısı süsü kendiliğinden alır. Süs kendi tohumuyla: binanın biçimi süsle ve süssüz aynı. Ev başına
+      ~1.000–2.500 üçgen.
+    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py`, bölme düzeyi 1, ~3.900
+      üçgen): mevsimden bağımsız, erken erişimde Orta ve Yüksek kalitede. Apronda park eden ilk altı uçağın burnunda çalışan ve yanında
+      bekleyen birer teknisyen, apron boyunca yürüyen biri (`structures.ts` `placeCrew`). Model ilk park eden uçakta iner (açılışta değil;
+      internetsizken personelsiz); kameradan 3 km ötedeki üste gizli, animasyon durur. Animasyon simülasyon zamanıyla.
+    - Denemeler: scratchpad `kis/bak.cjs` (harita başına ekran görüntüsü; `force`: her yer karlı, saat: gece), `kis/personel.cjs`
+      (personel yakından), `kis/tel.cjs` (telefon benzetimi; aynı sayfada kış açık / kapalı ve personel A/B).
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte
     birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`); kabul edilince ayarlar
     Grafik sekmesinde, önerilen seçenek işaretli açılır, oyuncu istediğini seçer. İlk 30 sn, pencere açıkken, sekme gizliyken,

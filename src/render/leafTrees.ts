@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { gltf } from './models';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { linkSnow } from './snow';
 import { groundLevel } from '../sim/terrain';
 import { FLORA_DIST, settings } from '../ui/settings';
 import { ShadowProxies, plantShadow } from './plantShadow';
@@ -83,6 +84,7 @@ export class LeafTrees {
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
+      linkSnow(shader, 0.8);
     };
     m.customProgramCacheKey = () => 'leafTrees';
     return m;

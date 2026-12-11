@@ -679,7 +679,8 @@ function rocks(spots: [number, number, number, number][]): THREE.Mesh {
   const snow = new THREE.Color(0xeef3fa);
   const stone = new THREE.Color(0x5b6474);
   for (const [x, z, s, ry] of spots) {
-    const g = new THREE.DodecahedronGeometry(0.5, 0).toNonIndexed();
+    // Çokyüzlü geometri zaten indekssiz (toNonIndexed konsola uyarı yazıyordu)
+    const g = new THREE.DodecahedronGeometry(0.5, 0);
     g.deleteAttribute('uv');
     g.scale(s * (1.1 + r() * 0.3), s * (0.55 + r() * 0.2), s * (0.9 + r() * 0.3));
     g.rotateY(ry);

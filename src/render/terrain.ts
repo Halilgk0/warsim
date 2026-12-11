@@ -11,6 +11,7 @@ import { TERRAIN_CELL, TERRAIN_N, TERRAIN_W, heights, terrainEdits, terrainMap, 
 import { mapById } from '../sim/maps';
 import { kanyonBase, monumentShare, pedestalShare } from '../sim/mapKanyon';
 import { DESERT_GLSL } from './desertRock';
+import { SNOW_PARS, snowU } from './snow';
 import { PALETTE } from './palette';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
@@ -345,6 +346,7 @@ const LAND_PARS = /* glsl */ `
   uniform sampler2D terrRockTex;
   uniform sampler2D terrScreeTex;
   float tHash( vec2 c ) { return fract( sin( dot( c, vec2( 41.13, 289.71 ) ) ) * 43758.5453 ); }
+${SNOW_PARS}
   /**
    * Dönemli değer gürültüsü: konum 8.192 m'lik kareye indirgenir (hassasiyet), k: bu karede kaç hücre (tam sayı);
    * kafes de k'da sarar: kare sınırında dikiş olmaz.
@@ -440,6 +442,11 @@ const LAND_FS = /* glsl */ `
       }
     }
   }
+  // Kış görünümü (snow.ts): kar örtüsü (su dışında). Ormanda taçların arası seyrek ve gölgeli (taçlar ayrı çizilir)
+  if ( vWater < 0.5 && snowOn > 0.0 ) {
+    float snK = snowCover( vCloudW, normalize( vTN ) ) * ( 1.0 - 0.35 * vLand.y * ( 1.0 - terrDesert ) );
+    if ( snK > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, snowColor( vCloudW ), snK );
+  }
 `;
 
 /**
@@ -528,7 +535,7 @@ function terrainMaterial(flat: boolean): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, waterU);
+    Object.assign(shader.uniforms, waterU, snowU);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float skirt;\nvarying float vSkirt;\nattribute float water;\nvarying float vWater;\nattribute vec2 land;\nvarying vec2 vLand;\nvarying vec3 vTN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkirt = skirt;\nvWater = water;\nvLand = land;\nvTN = normal;');

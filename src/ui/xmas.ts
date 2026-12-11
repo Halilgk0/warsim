@@ -29,6 +29,23 @@ export function xmasOn(): boolean {
   return EARLY && settings.graphics.xmasDecor && xmasSeason();
 }
 
+let seasonAt = -1e9;
+let seasonNow = false;
+
+/**
+ * Kış haritası (karlı harita ve süslü binalar) şu an açık mı. Yapı görünümleri her karede sorar: mevsim dakikada bir
+ * yeniden hesaplanır (her çağrıda Date kurulmasın).
+ */
+export function winterOn(): boolean {
+  if (!EARLY || !settings.graphics.winter) return false;
+  const t = performance.now();
+  if (t - seasonAt > 60000) {
+    seasonAt = t;
+    seasonNow = xmasSeason();
+  }
+  return seasonNow;
+}
+
 /** Açılışta bir kez: sınıfı koyar, ayar değişince günceller. */
 export function initXmas(): void {
   if (!EARLY) return;

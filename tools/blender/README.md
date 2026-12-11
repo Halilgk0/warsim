@@ -10,6 +10,10 @@ planda çalışır (arayüz gerekmez):
 - `mig15.py`: MiG-15 gövdesi, kanat, kuyruk, kanopi; kumanda yüzeyleri eklem (glTF extras: joint, pivot, axis). Çıktı
   `mig15.glb` → `public/ucak/` (dokuları `mig15_normal.webp`, `mig15_ao.webp`). Oyunda `render/models.ts` `loadSkin('mig15')`.
   Boya, arma, takım, hava freni, lamba ve pilot oyunun kodundan.
+- `personel.py <çıktı klasörü> [bölme düzeyi=1]` (2026-12-11, erken erişim): hava üssünün yer personeli (teknisyen). İskelet
+  çizgisi + Skin değiştiricisi + Subdivision ile tek parça gövde, ayrı baş, kep, cepler; otomatik deri ağırlıkları, üç
+  animasyon (`yuru`, `calis`, `bekle`), renk ve ortam gölgesi köşe renginde. Çıktı `personel.glb` → `public/personel/`
+  (oyunda `render/groundCrew.ts`). Düzey 1 ~3.900 üçgen; düzey 2 ~9.500 (bir üste 13 figür telefonda ağır).
 
 ## Uçak dokuları (2026-11-19/20, yayında)
 

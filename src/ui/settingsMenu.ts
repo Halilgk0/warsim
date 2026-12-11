@@ -68,6 +68,8 @@ const ICONS: Record<string, string> = {
   festive: '<path d="M12 2.8l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/><path d="M12 9.5L7 15.5h3l-4.5 5h13L14 15.5h3z"/>',
   // Sarkan tel ve üç ampul (ui/xmas.ts)
   xmasDecor: '<path d="M2.5 6c3 3.6 6.2 5.2 9.5 5.2S18.5 9.6 21.5 6"/><path d="M6.6 9.4v1.6M12 11.2v1.6M17.4 9.4v1.6"/><path d="M6.6 11c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2zM12 12.8c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2zM17.4 11c-1.4 0-1.9 1.2-1.9 2.2 0 1.5 1.2 3 1.9 3s1.9-1.5 1.9-3c0-1-.5-2.2-1.9-2.2z"/>',
+  // Kar tanesi (kış haritası)
+  winter: '<path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.6 4.1L12 6.2l2.4-2.1M9.6 19.9l2.4-2.1 2.4 2.1M4.3 10.6l3.1-.6-1-3M19.7 13.4l-3.1.6 1 3M4.3 13.4l3.1.6-1 3M19.7 10.6l-3.1-.6 1-3"/>',
 };
 
 const icon = (id: string) => `<span class="st-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[id] ?? ''}</svg></span>`;
@@ -131,6 +133,10 @@ function graphics(): string {
       xmasSeason()
         ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
         : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
+    EARLY ? sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
+      xmasSeason()
+        ? L('Dağlarda, yaylalarda ve soğuk güneyde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada ve üste yılbaşı ağacı', 'Snow on mountains, uplands and the cold south; holiday lights and wreaths on houses, a Christmas tree in town and at the airbase')
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()) : '',
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
 }
@@ -232,6 +238,7 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
     settings.graphics.shadows = on;
   } else if (set === 'festive') settings.graphics.festive = on;
   else if (set === 'xmasDecor') settings.graphics.xmasDecor = on;
+  else if (set === 'winter') settings.graphics.winter = on;
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);

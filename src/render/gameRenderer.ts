@@ -36,6 +36,9 @@ import { applyFestive, festiveTick, removeFestive, type FestiveView } from './fe
 import { equippedSkin, skinVersion } from '../skins';
 import { EARLY } from '../edition';
 import { FLORA_DIST, onSettingsChange, quality, settings } from '../ui/settings';
+import { winterOn } from '../ui/xmas';
+import { crewCam } from './groundCrew';
+import { setSnowMap } from './snow';
 import { plantShadow } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
@@ -523,6 +526,8 @@ export class GameRenderer {
     updateLamps(this.camera, this.renderer.domElement.clientHeight, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (EARLY) festiveTick(performance.now() / 1000);
+    // Kış haritası (erken erişim, mevsimde): kar çizgisi yüklü haritaya göre (snow.ts)
+    if (EARLY) setSnowMap(terrainMap.id, winterOn());
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
       this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds,
@@ -692,11 +697,13 @@ export class GameRenderer {
     // kuruluyordu: ana menü ve harekât başı telefonda saniyelerce donuyordu, ekranda 1–2 piksellik yapılar için (2026-11-21).
     const cam = this.camera;
     cam.updateMatrixWorld();
+    crewCam.copy(cam.position);
     _frustum.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const pxPerM = this.renderer.domElement.clientHeight / (2 * Math.tan((cam.fov * Math.PI) / 360));
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];
+    const winter = EARLY && winterOn();
     for (const s of w.structures) {
       if (!this.knownStructs.has(s.id)) {
         this.knownStructs.add(s.id);
@@ -710,6 +717,13 @@ export class GameRenderer {
         this.structViews.delete(s.id);
         v = undefined;
         this.regroundNear(s);
+      }
+      if (v && v.winter !== winter) {
+        // Kış haritası açıldı ya da kapandı (erken erişim): süslü ya da süssüz yeniden kurulur. Yer aynı: komşular oturtulmaz
+        // (taşınma yoluyla her yapı komşularını yeniden oturtuyordu: kasabada yüzlerce gereksiz iş, telefonda saniyelerce donma)
+        this.structGroup.remove(v.group);
+        this.structViews.delete(s.id);
+        v = undefined;
       }
       if (ring && ring.userData.place !== placeKeyOf(s)) {
         this.scene.remove(ring);

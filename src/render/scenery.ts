@@ -25,6 +25,7 @@ import { broadleafFarGeo, broadleafGeo, coniferFarGeo, coniferGeo, freeze, rockG
 import { linkAtmosphere } from './atmosphere';
 import type { FarmSpot } from './farms';
 import { linkCloudShadow } from './clouds';
+import { linkSnow } from './snow';
 import { groundU } from './groundTex';
 
 type TreeShader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
@@ -87,6 +88,7 @@ export function shadedLambert(o: THREE.MeshLambertMaterialParameters, key: strin
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
+    linkSnow(shader);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -235,6 +237,7 @@ export class Scenery {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
       stony(shader);
+      linkSnow(shader);
     };
     m.customProgramCacheKey = () => 'rockStone';
     return m;
@@ -247,6 +250,7 @@ export class Scenery {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
       leafy(shader);
+      linkSnow(shader, 0.8);
     };
     m.customProgramCacheKey = () => 'treeNearLeaf';
     return m;
@@ -365,6 +369,7 @@ export class Scenery {
           keep *= 1.0 - smoothstep( treeFade.x, treeFade.y, tDist );
           transformed *= keep;`);
       leafy(shader);
+      linkSnow(shader, 0.8);
     };
     m.customProgramCacheKey = () => (dense ? 'treeDenseLeaf' : 'treeFarLeaf');
     return m;

@@ -177,7 +177,8 @@ export function rockGeos(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   for (let v = 0; v < 3; v++) {
     // On iki yüzlü (36 üçgen): binlerce kaya var, 80 üçgenlik yirmi yüzlü ekranı ~%10 ağırlaştırıyordu (2026-11-17 ölçümü)
-    const g = new THREE.DodecahedronGeometry(0.5, 0).toNonIndexed();
+    // Çokyüzlü geometri zaten indekssiz (toNonIndexed konsola uyarı yazıyordu)
+    const g = new THREE.DodecahedronGeometry(0.5, 0);
     const p = g.getAttribute('position');
     const sd = v * 13.7 + 1.3;
     for (let i = 0; i < p.count; i++) {

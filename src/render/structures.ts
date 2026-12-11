@@ -11,7 +11,9 @@ import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { quality } from '../ui/settings';
-import { buildCityModel, cityParts as P } from './cityModels';
+import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
+import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
+import { winterOn } from '../ui/xmas';
 import { PALETTE } from './palette';
 import { mulberry32 } from '../core/math';
 import { ArchBatch, SURF, archMaterial, setArchDamage, type Surf } from './arch';
@@ -24,6 +26,8 @@ import { bakedGun, gunSkinStamp, requestGunSkin } from './gunSkins';
 import { autoParts } from './vehicleParts';
 import { aircraftTractor, ambulance, refueller, starterTrolley } from './airfieldVehicles';
 import { fireVehicle } from './fireVehicles';
+import { CrewGroup, crewReady, crewStamp, requestCrew } from './groundCrew';
+import { EARLY } from '../edition';
 import type { AircraftSpec } from '../sim/aircraft/specs';
 
 /** İçe bakan kopya (üçgen sırası ve normaller ters): kabuğun içi kapıdan bakınca görünsün. */
@@ -1783,6 +1787,8 @@ export class StructureView {
   private craterGroup = new THREE.Group();
   private craterCount = -1;
   private parkedGroup = new THREE.Group();
+  /** Yer personeli (erken erişim, Orta ve Yüksek kalite; groundCrew.ts): park eden ilk uçakların yanında. */
+  private crew: CrewGroup | null = null;
   private parkedSig = '';
   /** Hava üssünün park yerleri (öncelik sırasıyla) ve tesis hangarlarınınkiler. */
   private bays: Bay[] = [];
@@ -1800,9 +1806,15 @@ export class StructureView {
 
   /** Kurulduğu yer ve yön (placeKeyOf). */
   readonly placeKey: string;
+  /**
+   * Kış haritası açıkken mi kuruldu (erken erişim; yılbaşı süsleri winterDecor.ts). Ayar değişince görünüm yeniden kurulur
+   * (gameRenderer syncStructures); yer değişmediği için komşular yeniden oturtulmaz.
+   */
+  readonly winter: boolean;
 
   constructor(readonly s: Structure) {
     this.placeKey = placeKeyOf(s);
+    this.winter = EARLY && winterOn();
     this.fireLevel = s.fire?.level ?? 0;
     const rng = mulberry32(s.id * 977);
     const city = s.def.category !== 'military';
@@ -1861,11 +1873,37 @@ export class StructureView {
         this.buildFactory(b, rng);
         break;
       default:
-        if (city) buildCityModel(s.kind, rng, b, this.fireLevel || 1);
+        if (city) {
+          // Yılbaşı süsleri (erken erişim, kış haritası): çatı ve kapı yardımcıları saçakları ve kapıları toplar
+          const fest: FestiveSink | null = this.winter && FESTIVE_KINDS.has(s.kind) ? festiveSink() : null;
+          setFestiveSink(fest);
+          try {
+            buildCityModel(s.kind, rng, b, this.fireLevel || 1);
+          } finally {
+            setFestiveSink(null);
+          }
+          if (fest) this.festive(b, fest);
+        }
         break;
     }
     b.build(g, this.mat);
     this.reground();
+  }
+
+  /**
+   * Yılbaşı süsleri (winterDecor.ts): saçak ampulleri, çoğu yapıda saçak çelengi, kapı çelenkleri, bahçeli evlerin
+   * yarısında süslü göknar, belediye meydanında büyük ağaç; gece ışıkları Orta ve Yüksek'te.
+   */
+  private festive(b: B, f: FestiveSink): void {
+    const r = mulberry32(this.s.id * 131 + 7);
+    const lamps = quality().models > 0 ? new LampSet() : null;
+    eaveLights(b, lamps, f, r);
+    if (this.s.kind === 'townhall' || r() < 0.75) garlands(b, f);
+    doorWreaths(b, f);
+    yardTree(b, lamps, f, 0.15, r);
+    // Belediye meydanı: çeşmeyle cadde arasında (iki modelde de boş; çeşme ve anıt z = 10, babalar z = 26)
+    if (this.s.kind === 'townhall') xmasTree(b, lamps, 0, 0.15, 19.5, 9.5, r);
+    lamps?.build(this.group);
   }
 
   private buildAirbase(b: B, rng: () => number): void {
@@ -1949,6 +1987,24 @@ export class StructureView {
       A(b, BOX, 1.2, 0.9, 0.08, -98.6, 1.4, z + 3.55, 0x2f3a40, SURF.curtain);
     }
     airfieldLights(lamps);
+    // Yılbaşı (erken erişim, kış haritası): harekât kulesinin önünde süslü ağaç, balkon korkuluğunda ve kontrol odasının
+    // saçağında ampul dizileri, balkonda çelenk
+    if (this.winter) {
+      const r = mulberry32(this.s.id * 131 + 11);
+      const nl = quality().models > 0 ? lamps : null;
+      xmasTree(b, nl, -309, 0, 712, 8, r);
+      const x = -330;
+      const z = 700;
+      const eaves: number[][] = [];
+      for (const [ax, az, bx, bz] of [[-8.75, 6.25, 8.75, 6.25], [8.75, 6.25, 8.75, -6.25], [8.75, -6.25, -8.75, -6.25], [-8.75, -6.25, -8.75, 6.25]]) {
+        eaves.push([x + ax, 8.86, z + az, x + bx, 8.86, z + bz]);
+      }
+      for (const [ax, az, bx, bz] of [[-5.2, 3.7, 5.2, 3.7], [5.2, 3.7, 5.2, -4.7], [5.2, -4.7, -5.2, -4.7], [-5.2, -4.7, -5.2, 3.7]]) {
+        eaves.push([x + ax, 11.0, z + az, x + bx, 11.0, z + bz]);
+      }
+      eaveLights(b, nl, { eaves, rakes: [], doors: [] }, r);
+      garlands(b, { eaves: eaves.slice(0, 4), rakes: [], doors: [] });
+    }
     lamps.build(g);
     g.add(this.craterGroup);
     g.add(this.parkedGroup);
@@ -2316,6 +2372,7 @@ export class StructureView {
   sync(simDt: number): void {
     const s = this.s;
     const mt = this.mat;
+    this.crew?.update(simDt, this.group.position);
     // İnşaat (2026-11-17): bina yerden yukarı yükselir (kırpma düzlemi; temel ve zemin baştan görünür), çevresinde
     // ahşap iskele, büyük yapıda vinç ve malzeme yığınları (construction.ts). Eskiden yarı saydam bina ve tel kafes kutu.
     if (s.build < 1) {
@@ -2620,11 +2677,48 @@ export class StructureView {
     const detail = quality().models;
     // Blender modeli istenir; yüklenince (skinStamp) uçaklar yeniden yerleşir
     if (detail) for (const a of parked) requestSkin(SPECS[a.specId].model);
-    const sig = `${detail}|${skinStamp()}|${usig}|${parked.map((a) => a.specId).sort().join(',')}`;
+    // Yer personeli (erken erişim): model ilk gerekince iner, inince park yerleri yeniden kurulur
+    const crewOn = EARLY && detail > 0;
+    if (crewOn) requestCrew();
+    const sig = `${detail}|${skinStamp()}|${crewOn ? crewStamp() : -1}|${usig}|${parked.map((a) => a.specId).sort().join(',')}`;
     if (sig !== this.parkedSig) {
       this.parkedSig = sig;
       this.placeParked(parked.map((a) => SPECS[a.specId]), detail);
     }
+  }
+
+  /**
+   * Yer personeli (erken erişim): park eden ilk altı uçağın burnunda biri çalışır (uçağa dönük; kanadın altına girmez),
+   * yanında biri bekler; apron boyunca, park çizgisinin 6 m önünde biri yürür. Uçak yoksa yalnız yürüyen.
+   */
+  private placeCrew(noses: { x: number; y: number; z: number; yaw: number }[], on: boolean): void {
+    if (!on) {
+      if (this.crew) {
+        this.crew.clear();
+        this.group.remove(this.crew.group);
+        this.crew = null;
+      }
+      return;
+    }
+    if (!this.crew) {
+      this.crew = new CrewGroup();
+      this.group.add(this.crew.group);
+    }
+    const c = this.crew;
+    c.clear();
+    noses.slice(0, 6).forEach((n, i) => {
+      // Burun yönü (sin yaw, cos yaw), yan (cos yaw, −sin yaw)
+      const fx = Math.sin(n.yaw);
+      const fz = Math.cos(n.yaw);
+      const lx = Math.cos(n.yaw);
+      const lz = -Math.sin(n.yaw);
+      c.add(n.x + fx * 0.8 + lx * 0.3, n.y, n.z + fz * 0.8 + lz * 0.3, Math.atan2(-fx, -fz), 'calis', i * 0.37);
+      c.add(n.x + fx * 2.8 - lx * 2.4, n.y, n.z + fz * 2.8 - lz * 2.4, Math.atan2(-fx + lx, -fz + lz), 'bekle', i * 0.21);
+    });
+    const a = APRON_BAYS[0];
+    const b = APRON_BAYS[APRON_BAYS.length - 1];
+    const off = (p: Bay) => new THREE.Vector3(p.x + Math.sin(p.yaw) * 6, p.y, p.z + Math.cos(p.yaw) * 6);
+    c.walker(off(a), off(b), 0.3);
   }
 
   /**
@@ -2656,7 +2750,13 @@ export class StructureView {
       else shelter(sp);
     });
     const byKind = new Map<string, THREE.Matrix4[]>();
+    // Park eden uçakların burun uçları (yer personeli için; park sırasıyla)
+    const noses: { x: number; y: number; z: number; yaw: number }[] = [];
     const put = (sp: AircraftSpec, bay: Bay, lat: number) => {
+      noses.push({
+        x: bay.x + Math.cos(bay.yaw) * lat + Math.sin(bay.yaw) * bay.out, y: bay.y,
+        z: bay.z - Math.sin(bay.yaw) * lat + Math.cos(bay.yaw) * bay.out, yaw: bay.yaw,
+      });
       const parts = parkedParts(sp.model, detail);
       const geo = parts[0].geo;
       if (!geo.boundingBox) geo.computeBoundingBox();
@@ -2681,6 +2781,7 @@ export class StructureView {
       }
     });
     apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0));
+    this.placeCrew(noses, EARLY && detail > 0 && crewReady());
     for (const [kind, ms] of byKind) {
       for (const p of parkedParts(kind, detail)) {
         const im = new THREE.InstancedMesh(p.geo, p.mat, ms.length);

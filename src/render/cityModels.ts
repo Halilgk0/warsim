@@ -9,6 +9,7 @@ import type { StructureKind } from '../sim/structures/structure';
 import { ARCH, BOX, CYL, DISC, GABLE, broadleafGeo, coniferGeo } from './props';
 import { SURF, type ArchBatch, type Surf } from './arch';
 import { autoParts } from './vehicleParts';
+import type { FestiveSink } from './winterDecor';
 
 const C = {
   // Sıva: beyaz, krem, aşı boyası, açık gri, soluk sarı, gül, soluk yeşil
@@ -59,6 +60,12 @@ const A = (b: ArchBatch, geo: THREE.BufferGeometry, sx: number, sy: number, sz: 
 
 /** Yüzeyin üstü (arsa ve yer döşemesi bunun üstünde). */
 const TOP = 0.15;
+
+/** Yılbaşı süsleri (winterDecor.ts): açıkken çatı ve kapı yardımcıları saçak çizgilerini ve kapıları buraya yazar. */
+let festive: FestiveSink | null = null;
+export function setFestiveSink(s: FestiveSink | null): void {
+  festive = s;
+}
 
 // ------------------------------------------------------------------ ortak parçalar
 
@@ -117,6 +124,26 @@ function gableRoof(b: ArchBatch, w: number, d: number, h: number, x: number, y: 
   const ex = len * cs + 0.05;
   const ey = h - len * sn;
   for (const s of [-1, 1]) A(b, BOX, 0.17, 0.13, L, x + s * ex * Math.cos(ry), y + ey - 0.04, z - s * ex * Math.sin(ry), ry, 0x55585c, SURF.metal);
+  // Yılbaşı süsü: iki saçak oluğunun hemen altı ve iki alın üçgeninin eğik kenarları (çatı penceresi gibi küçük çatı süssüz:
+  // arka yarısı ana çatının içinde kalıyor)
+  if (festive && L >= 3.5) {
+    const cr = Math.cos(ry);
+    const sr = Math.sin(ry);
+    const hx = (sr * L) / 2;
+    const hz = (cr * L) / 2;
+    for (const s of [-1, 1]) {
+      const cx = x + s * (ex + 0.04) * cr;
+      const cz = z - s * (ex + 0.04) * sr;
+      festive.eaves.push([cx - hx, y + ey - 0.06, cz - hz, cx + hx, y + ey - 0.06, cz + hz]);
+    }
+    for (const zs of [-1, 1]) {
+      const Z = zs * (L / 2 + 0.03);
+      for (const s of [-1, 1]) {
+        const X = s * (ex - 0.05);
+        festive.rakes.push([x + X * cr + Z * sr, y + ey + 0.1, z - X * sr + Z * cr, x + Z * sr, y + h + 0.1, z + Z * cr]);
+      }
+    }
+  }
 }
 
 /**
@@ -151,6 +178,17 @@ function hipRoof(b: ArchBatch, w: number, d: number, h: number, x: number, y: nu
   for (const s of [-1, 1]) {
     A(b, BOX, w + 2 * o + 0.3, 0.13, 0.17, x, y - 0.1, z + s * (d / 2 + o + 0.06), 0, 0x55585c, SURF.metal);
     A(b, BOX, 0.17, 0.13, d + 2 * o + 0.3, x + s * (w / 2 + o + 0.06), y - 0.1, z, 0, 0x55585c, SURF.metal);
+  }
+  if (festive) {
+    // Ampul dizisi dört saçak oluğunun altında
+    const X = w / 2 + o + 0.1;
+    const Z = d / 2 + o + 0.1;
+    const c = [[x - X, z - Z], [x + X, z - Z], [x + X, z + Z], [x - X, z + Z]];
+    for (let i = 0; i < 4; i++) {
+      const p = c[i];
+      const q = c[(i + 1) % 4];
+      festive.eaves.push([p[0], y - 0.12, p[1], q[0], y - 0.12, q[1]]);
+    }
   }
 }
 
@@ -203,6 +241,7 @@ function door(b: ArchBatch, rng: Rng, x: number, z: number, ry: number, w = 1.1,
   const sz = -Math.sin(ry) * (w / 2 + 0.55);
   A(b, BOX, 0.2, 0.32, 0.2, x + sx + dx * 0.12, h - 0.25, z + sz + dz * 0.12, ry, C.dark, SURF.metal);
   A(b, BOX, 0.08, 0.14, 0.08, x + Math.cos(ry) * (w / 2 - 0.16) + dx * 0.15, 1.0, z - Math.sin(ry) * (w / 2 - 0.16) + dz * 0.15, ry, 0xb8a060, SURF.metal);
+  festive?.doors.push([x + dx * 0.16, h * 0.68, z + dz * 0.16, ry, w]);
 }
 
 /** Tek pencere parçası (çatı penceresi gibi duvar dokusunun çizemediği yer): açık çerçeve ve cam. */
@@ -319,6 +358,7 @@ function garden(b: ArchBatch, rng: Rng, P: number, doorX: number, fz: number, ca
   }
   const k = P / 16;
   const e = P - 0.6;
+  if (festive) festive.yard = [doorX, fz, e];
   pad(b, P * 2 - 1, P * 2 - 1, C.grass, SURF.grass);
   flat(b, 1.3, e - fz, doorX, (fz + e) / 2, C.pave, SURF.paving);
   hedge(b, doorX - 1 + e, (-e + doorX - 1) / 2, e - 0.3, 0);
