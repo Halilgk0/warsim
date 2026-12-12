@@ -138,7 +138,7 @@ export function evaluateMission(world: World, fl: FlightGroup): { outcome: Missi
     case 'escort': {
       const ef = fl.escortOf;
       if (!ef) return res('none', L('eşlik edilecek kol yok', 'no flight to escort'));
-      const es = ef.stats;
+      const es = fl.escortStats ?? ef.stats;
       if (es.recalled && !es.struck) return res('none', L('eşlik edilen kol geri çağrıldı', 'the escorted flight was recalled'));
       const maxLoss = Math.floor(ef.expected / 2);
       if ((es.struck || es.reachedAction) && es.losses <= maxLoss) {

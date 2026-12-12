@@ -38,6 +38,11 @@ const COMMIT_RANGE = 2500;
 /** Önleme bitince bölgede devriye süresi (s) ve devriye için kendi bölgesine en çok uzaklık (m; tasma yoksa). */
 const LOITER_S = 180;
 const LOITER_RANGE = 30000;
+/**
+ * Dönüşten dövüşe çevrilen kolun ek yakıt yedeği (seyirle sn): dört uçak aynı anda en az yakıtla dönünce sonuncusu iniş sırasında
+ * beklerken yakıtsız kalıyordu.
+ */
+export const GUIDED_RESERVE = 150;
 
 let nextId = 1;
 
@@ -86,6 +91,11 @@ export class FlightGroup {
   formedUp = false;
   /** Önleme izi: hedefin bilinen son konumu ve hızı (radar, gözcü ya da kendi gözü). */
   readonly track = { pos: new Vector3(), vel: new Vector3(), time: -1e9, role: 'fighter' as string };
+  /**
+   * Dönüşten dövüşe çevrilen kol (beginIntercept): hedefi gören dost kollar yerini telsizle bildirir. Yoksa iz yalnız radar ve
+   * gözcüden geliyordu: kol, dostunun o sırada dövüştüğü düşmanın iki dakika önceki yerine gidip boşuna arıyordu.
+   */
+  guided = false;
   /** İz eskiyip tahmini konuma varıldığında aramaya başlanan zaman (-1: aramıyor). */
   searchStart = -1;
   /** Önlenen düşman kolu (hedef düşerse kolun diğer uçaklarına geçilir). */
@@ -97,10 +107,12 @@ export class FlightGroup {
    * yakın bir maden ya da radardı, kol hedefi düşman üssüne kadar kovalıyordu (2026-12-08, oyuncu bildirimi #71).
    */
   leashFrom: Vector3 | null = null;
-  /** Görev sonucu için toplanan sonuçlar. */
-  readonly stats: MissionStats = newMissionStats();
+  /** Görev sonucu için toplanan sonuçlar (dönüşteki kol yeni göreve çevrilince baştan; world.redirectFlight). */
+  stats: MissionStats = newMissionStats();
   /** Eskortsa eşlik edilen kol (o önce bitse de sonucu okunur). */
   escortOf: FlightGroup | null = null;
+  /** Eşlik edilen kol dönüşte başka göreve çevrildiyse koruduğumuz görevin sonuçları (world.redirectFlight). */
+  escortStats: MissionStats | null = null;
   /** Eskort zikzakının yönü (+1 sağa, -1 sola). */
   weave = { sign: 1 };
   /** Kolun herhangi bir üyesine son yakın flak patlaması (kol birlikte zikzak çizer). */
@@ -183,8 +195,8 @@ export class FlightGroup {
     const id = this.plan.targetAircraftId;
     const tgt = id !== null ? world.aircraftById(id) : undefined;
     if (!tgt || !tgt.airborne) return;
-    const own = this.contacts.get(tgt.id);
-    if (own && world.time - own.lastSeen < 2) {
+    const seen = (f: FlightGroup) => world.time - (f.contacts.get(tgt.id)?.lastSeen ?? -1e9) < 2;
+    if (seen(this) || (this.guided && world.flights.some((f) => f !== this && f.team === this.team && seen(f)))) {
       this.track.pos.copy(tgt.pos);
       tgt.velocity(this.track.vel);
       this.track.time = world.time;
@@ -204,7 +216,11 @@ export class FlightGroup {
    */
   trackEstimate(time: number, out: Vector3): Vector3 {
     const cap = this.track.role === 'fighter' ? 60 : 300;
-    return out.copy(this.track.pos).addScaledVector(this.track.vel, Math.min(time - this.track.time, cap));
+    out.copy(this.track.pos).addScaledVector(this.track.vel, Math.min(time - this.track.time, cap));
+    // Oyuncunun dönüşten çevirdiği kol düşmanı gördüğü irtifada arar: dalarken görülen hedefin bir dakika sonraki tahmini
+    // yere iniyor, kol da peşinden alçalıyordu
+    if (this.guided) out.y = this.track.pos.y;
+    return out;
   }
 
   /** Hedef düştü/indi: aynı kolun diğer uçaklarına ya da iz bölgesindeki bilinen düşmana geç. */
@@ -295,7 +311,7 @@ export class FlightGroup {
       // Yakıtı azalan uçak koldan ayrılıp tek başına döner; kolun kalanı görevde kalır (2026-11-21, oyuncu bildirimi: eskiden
       // tek uçağın yakıtı azalınca bütün kol dönüyordu, hasarsız kol "nedensiz" eve gidiyor görünüyordu). Formda kimse
       // kalmazsa kol döner.
-      for (const m of alive) if (!m.brain.detached && world.isBingo(m)) m.brain.detach(m, world, L('yakıt azaldı', 'low on fuel'));
+      for (const m of alive) if (!m.brain.detached && world.isBingo(m, this.guided ? GUIDED_RESERVE : 0)) m.brain.detach(m, world, L('yakıt azaldı', 'low on fuel'));
       if (alive.length > 0 && alive.every((m) => m.brain.detached)) {
         this.rtbReason = L('yakıt azaldı', 'low on fuel');
         this.setPhase('egress', world, this.rtbReason);
@@ -400,6 +416,50 @@ export class FlightGroup {
     }
   }
 
+  /**
+   * Dönüşteki kol yeni hava hedefine yönelir: önleme görevi bulunduğu yerden başlar (kimin gittiği, yakıt ve eski görevin sonucu
+   * world.redirectFlight'ta). setPhase değil: "görev bölgesinde" günlüğü yanıltır.
+   */
+  beginIntercept(world: World, e: Aircraft): void {
+    const p = this.plan;
+    const strike = p.type === 'attack' || p.type === 'diveBomb';
+    p.type = 'intercept';
+    p.targetAircraftId = e.id;
+    p.targetStructureId = p.targetFlightId = p.targetBaseId = null;
+    p.targetPos = null;
+    p.waypoints = [];
+    p.laps = undefined;
+    p.speed = 'max';
+    p.roe = 'free';
+    p.task = 'auto';
+    if (strike) {
+      p.lowLevel = false;
+      p.altitude = this.members[0].spec.cruiseAlt;
+      p.formation = 'finger4';
+    }
+    this.route = [];
+    this.routeIndex = 0;
+    this.packageId = 0;
+    this.escortOf = null;
+    // Kaçan düşman yakıt bitene dek kovalanmaz: dönüş üssüne uzaklığı emir anındakini 10 km aşarsa (dövüşteyse 20) bırakılır. Üsse
+    // doğru gelen hedefte sınır etkisizdir. Sınırsız hâlde dört Spitfire kaçan P-51D'leri 90 km kovalayıp dönüşte yakıtsız kalıyordu
+    const home = world.airbaseById(this.returnBaseId);
+    this.leashFrom = home ? home.s.pos.clone() : null;
+    this.leash = Math.max(LOITER_RANGE, this.leashDist(world, e.pos)) + 10000;
+    this.loitered = false;
+    this.guided = true;
+    this.searchStart = -1;
+    this.stationStart = -1;
+    this.retargetTo = null;
+    this.rtbReason = null;
+    this.stats.recalled = false;
+    this.stats.reachedAction = true;
+    this.phase = 'action';
+    this.phaseStart = this.actionStart = world.time;
+    this.assignTimer = 0;
+    this.initTrack(world);
+  }
+
   beginLanding(world: World, base: Airbase): void {
     this.setPhase('landing', world);
     for (const m of this.alive) if (m.airborne) m.brain.beginLanding(base);
@@ -469,7 +529,7 @@ export class FlightGroup {
           const est = this.trackEstimate(t, _est);
           const d = Math.min(this.leashDist(world, est), this.leashDist(world, leader.pos));
           if (d > this.leash + (this.engaged ? (this.leashFrom ? 10000 : 20000) : 0)) {
-            this.setPhase('egress', world, L('hedef savunma bölgesinden çıktı', 'target left the defended zone'));
+            this.setPhase('egress', world, this.guided ? L('düşman kaçtı', 'the enemy got away') : L('hedef savunma bölgesinden çıktı', 'target left the defended zone'));
             break;
           }
         }
@@ -528,7 +588,9 @@ export class FlightGroup {
     // manevrası (Brain.threat). Eskiden kendisine saldıran düşman aday kalıyordu: dövüşen iki kol birbirini "tehdit" sayıp
     // dövüşü bitirmiyordu, geri çağrılan Spitfire'lar Mustang'leri dakikalarca, üsten 30 km uzağa kovalıyordu (2026-11-24,
     // oyuncu bildirimi; tools/sim/geri_cagir). Yakıt ya da mühimmat bittiği için dönen kol ve eskort eskisi gibi kendini savunur.
-    if (!this.isFighterFlight() || this.stats.recalled) {
+    // Dönüşten dövüşe çevrilip işi biten kol da (guided) böyle döner: yakıtı zaten az, kovalaşırken 150 km uzakta yakıtsız kalıyordu
+    const ending = this.phase === 'egress' || this.phase === 'rtb' || this.phase === 'landing' || this.phase === 'done';
+    if (!this.isFighterFlight() || this.stats.recalled || (this.guided && ending)) {
       this.engaged = false;
       return;
     }
@@ -547,6 +609,7 @@ export class FlightGroup {
     for (const c of this.contacts.values()) {
       const e = world.aircraftById(c.id);
       if (!e || !e.airborne) continue;
+      if (this.guided && this.leash !== null && this.leashDist(world, e.pos) > this.leash + 10000) continue;
       const threatening = !!e.brain.target && protect.includes(e.brain.target) && distToAny(e, protect) < 2500;
       let ok = false;
       if (p.roe === 'avoid') ok = false;
@@ -589,7 +652,6 @@ export class FlightGroup {
     // Oyuncunun emri: hedef havadaysa kol angajmana girer, emirli avcı o hedefe gider. Kol dönüşe geçince (yakıt,
     // mühimmat, geri çağırma) ya da mühimmat azalınca emir kalkar
     const ordered = new Map<Aircraft, Aircraft>();
-    const ending = this.phase === 'egress' || this.phase === 'rtb' || this.phase === 'landing' || this.phase === 'done';
     for (const m of this.members) {
       const oid = m.brain.order;
       if (oid === null) continue;

@@ -334,6 +334,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Kapak doktrinindeki kanat adamı da emre uyar (2026-12-04; eskiden emir yok sayılıyor, lideri korumaya devam ediyordu).
       Kanat adamını emirsiz serbest bırakmak iki biçimde denendi, ikisi de dal-vur avcılarının karnesini 8–13 puan düşürdü
       (aralıkta 11 → 9 eşleşme, `sim:bench` 192 koşu); kapak doktrini kaldı.
+      Dönüşteki avcı kolu da (2026-12-12, oyuncu bildirimi #89): "Hedef ver" panelde ve Aktif görevler'de, bütün kolu dönüşten çevirir
+      (`game.returnOrder`, `world.redirectFlight`, `FlightGroup.beginIntercept`: plan bulunduğu yerden önlemeye döner, biten görevin ödülü
+      o an verilir). Uçak başına yakıt (gidiş, 75 sn dövüş, dönüş, `GUIDED_RESERVE` 150 sn) ve mermi denetlenir: yetmeyen kopup iner;
+      hiçbiri gidemiyorsa düğme soluk, dokununca neden (`redirectBlock`). Çevrilen kol (`guided`): hedefi dost kolların gördüğü yerden de
+      izler, kovalaması üsten ölçülür (en az 30 km ya da hedefin uzaklığı, + 10 km), geriye dönerken irtifasını korur (split-S ile 2,5 km
+      kaybediyordu), işi bitince dövüşe yeniden takılmaz. Emir verilmeyen kollar birebir aynı (tohumlu `sim:bench` ve 120 dk bot harekâtı).
+      `tools/sim/donus_emri`: 4 Bf 109 G – 4 P-51D dövüşüne 25 km'den dönen 4 Bf 109 G: düşman kaybı 1,4 → 3,6, dövüşen kolun kaybı
+      1,9 → 0,5, yakıtı biten yok. Planlayıcının en az yakıtıyla 30 km'de turunu bitiren Hurricane kolundan 30 km'deki hedefe hiçbiri
+      ya da yarısı gidebilir; kalkışta %10 fazla yakıtla hepsi 50 km'ye gidebilir.
     - Saldırı koluna yeni hedef (2026-12-11, oyuncu bildirimi #68: "ilk uçaklar hedefi yıkınca kalanlar başka hedefe saldırabilsin"):
       yatay bombardıman, pike ve taarruz kolunun bilgi panelinde ve Aktif görevler'de "Hedef değiştir" (`game.beginStrikeOrder`, etkileşim
       `pickStrike`, sonra düşman yapısına dokunuş; `world.canRetargetStrike`, `retargetStrike`, `applyRetarget`). Kol bulunduğu yerden yeni
