@@ -84,7 +84,7 @@ export class LeafTrees {
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
-      linkSnow(shader, 0.8);
+      linkSnow(shader, 0.92, true);
     };
     m.customProgramCacheKey = () => 'leafTrees';
     return m;

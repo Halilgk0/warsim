@@ -13,6 +13,9 @@ import { mulberry32 } from '../core/math';
 import { ArchBatch, archMaterial, setArchLit } from './arch';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
+import { addSnow } from './snowPile';
+import { EARLY } from '../edition';
+import { winterOn } from '../ui/xmas';
 import { BOX, CYL, GABLE } from './props';
 import { shadedLambert } from './scenery';
 import type { StructureKind } from '../sim/structures/structure';
@@ -58,6 +61,8 @@ export class FarmLayer {
   private readonly darkMat = archMaterial();
   private readonly farMat = shadedLambert({ flatShading: true }, 'farmFarCloud');
   private farms: Farm[] = [];
+  /** Yakın modeller kış haritası açıkken mi kuruldu (biriken kar, snowPile.ts). */
+  private winter = false;
   private version = -1;
   /** Uzak kutular: duvarlar (ahır, ev), çatılar (ahır, ev), silolar; çiftlik başına sabit sırada. */
   private far: { mesh: THREE.InstancedMesh; per: number; mats: THREE.Matrix4[] }[] = [];
@@ -72,6 +77,12 @@ export class FarmLayer {
     if (version !== this.version) {
       this.version = version;
       this.reset(spots);
+    }
+    const winter = EARLY && winterOn();
+    if (winter !== this.winter) {
+      // Kış haritası açıldı ya da kapandı: yakın modeller biriken karla ya da karsız yeniden kurulur
+      this.winter = winter;
+      for (const f of this.farms) this.dispose(f);
     }
     this.group.visible = enabled && camDist < 20000;
     if (!this.group.visible || !this.farms.length) return;
@@ -223,6 +234,7 @@ export class FarmLayer {
     }
     // Çiftliklerin yarısında gece pencereler yanar (modelin rastgele akışından ayrı)
     const lit = mulberry32(s.seed ^ 0x51ed27)() < 0.5;
+    if (this.winter) addSnow(b, { yaw: 0, y: y0, z: s.z, seed: s.seed % 997 });
     b.build(g, lit ? this.mat : this.darkMat);
     groundStructure(g, y0);
     g.updateMatrixWorld(true);

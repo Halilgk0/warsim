@@ -135,7 +135,7 @@ function graphics(): string {
         : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
     EARLY ? sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
       xmasSeason()
-        ? L('Dağlarda, yaylalarda ve soğuk güneyde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada ve üste yılbaşı ağacı', 'Snow on mountains, uplands and the cold south; holiday lights and wreaths on houses, a Christmas tree in town and at the airbase')
+        ? L('Haritanın her yerinde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada yılbaşı ağacı, hava üssünde küçük bir panayır', 'Snow across the whole map; holiday lights and wreaths on houses, a Christmas tree in town and a small fair at the airbase')
         : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()) : '',
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');

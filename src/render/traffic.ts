@@ -60,7 +60,7 @@ export class Traffic {
     for (const c of this.cars) this.group.remove(c.mesh);
     this.cars = [];
     this.graphs.clear();
-    this.material ??= archMaterial();
+    this.material ??= archMaterial(0.45);
     for (const t of w.teams) {
       const roads = w.roads.filter((r) => r.team === t.id);
       if (!roads.length || t.eliminated) continue;

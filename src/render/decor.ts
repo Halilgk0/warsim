@@ -19,6 +19,9 @@ import { ArchBatch, archMaterial, setArchDamage, setArchLit, SURF } from './arch
 import { LAMP, LampSet } from './lamps';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
+import { addSnow } from './snowPile';
+import { EARLY } from '../edition';
+import { winterOn } from '../ui/xmas';
 import { builtNear, clearingsVersion, forestGrid, sampleGrid, setDecorClearings, slopeGrid } from './landcover';
 import type { StructureKind } from '../sim/structures/structure';
 import { L } from '../i18n';
@@ -90,6 +93,8 @@ export class DecorLayer {
   /** Karartmadaki köyler ve ıssız tek evler: gece pencereleri yanmaz. */
   private readonly darkMat = archMaterial();
   private items: Item[] = [];
+  /** Modeller kış haritası açıkken mi kuruldu (biriken kar, snowPile.ts). */
+  private winter = false;
   private key = '';
   private clearVer = -1;
 
@@ -102,6 +107,12 @@ export class DecorLayer {
   /** Her kare: harekât değiştiyse yerleri yeniden seç; kurulmamışları dilimle kur; görünürlük. */
   sync(w: World, cam: THREE.Vector3, camDist: number, enabled: boolean): void {
     const bases = this.mainBases(w);
+    const winter = EARLY && winterOn();
+    if (winter !== this.winter) {
+      // Kış haritası açıldı ya da kapandı: modeller biriken karla ya da karsız yeniden kurulur (yerler aynı)
+      this.winter = winter;
+      for (const it of this.items) this.drop(it);
+    }
     const key = w.setup && bases.length ? `${w.mapId}:${w.mapSize}:${bases.map((b) => `${Math.round(b.x)},${Math.round(b.z)}`).join(';')}` : '';
     if (key !== this.key) {
       this.key = key;
@@ -186,13 +197,19 @@ export class DecorLayer {
   private clear(): void {
     for (const it of this.items) {
       it.label?.remove();
-      if (!it.group) continue;
-      this.group.remove(it.group);
-      it.group.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose();
-      });
+      this.drop(it);
     }
     this.items = [];
+  }
+
+  /** Süsün modelini bırak (yeniden kurulabilir). */
+  private drop(it: Item): void {
+    if (!it.group) return;
+    this.group.remove(it.group);
+    it.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose();
+    });
+    it.group = null;
   }
 
   /** Yerleri seç: önce büyükler (maden, köy), sonra tek evler. */
@@ -273,6 +290,11 @@ export class DecorLayer {
       case 'village':
         this.village(it, rng, b, ruin, lit ? lamps : null, y0);
         break;
+    }
+    if (this.winter) {
+      const o = { yaw: 0, y: y0, z: it.z, seed: it.seed % 997 };
+      addSnow(b, o);
+      addSnow(ruin, o);
     }
     // Aydınlık köy ve evde gece pencereler yanar, köyde sokak lambaları; ötekiler karartmada
     b.build(g, lit ? this.mat : this.darkMat);

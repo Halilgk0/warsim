@@ -176,7 +176,7 @@ export class DesertFlora {
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
-      linkSnow(shader, 0.7);
+      linkSnow(shader, 0.75);
     };
     m.customProgramCacheKey = () => 'desertFlora';
     return m;

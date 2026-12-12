@@ -27,6 +27,9 @@ import { autoParts } from './vehicleParts';
 import { aircraftTractor, ambulance, refueller, starterTrolley } from './airfieldVehicles';
 import { fireVehicle } from './fireVehicles';
 import { CrewGroup, crewReady, crewStamp, requestCrew } from './groundCrew';
+import { addSnow, type SnowOpt } from './snowPile';
+import { airbaseBanks, airbaseDecor, hangarDecor } from './airbaseWinter';
+import { WinterFair, FAIR_FAR, FAIR_X, FAIR_Z } from './winterFair';
 import { EARLY } from '../edition';
 import type { AircraftSpec } from '../sim/aircraft/specs';
 
@@ -856,7 +859,7 @@ let showcaseMat: THREE.Material | null = null;
 
 /** Hangar ve görseller için tek top (oyundaki modelin aynısı; Blender dokusu yüklüyse o, code: hep kodla kurulan). */
 export function buildAAGun(w: AAWeaponId, code = false): THREE.Group {
-  showcaseMat ??= archMaterial();
+  showcaseMat ??= archMaterial(0);
   return aaGun(w, showcaseMat, !code);
 }
 
@@ -1199,7 +1202,7 @@ function floodPole(b: B, l: LampSet, x: number, z: number, px: number, pz: numbe
  * kamyonlar, pusula ayar pisti, çevrede altıgen beton mevziler, apron projektörleri. Dönüş: park yerleri (öncelik
  * sırasıyla).
  */
-function airfieldExtras(b: B, l: LampSet): Bay[] {
+function airfieldExtras(b: B, l: LampSet, winter = false): Bay[] {
   const bays: Bay[] = [];
   // T2 hangarlar (kapıları güneye, apron ve taksi yoluna bağlantı)
   A(b, BOX, 233, 0.9, 69, -255.5, 0, 1210.5, COL.concreteDark, SURF.runway);
@@ -1208,10 +1211,17 @@ function airfieldExtras(b: B, l: LampSet): Bay[] {
   floodPole(b, l, -372, 1185, -312, 1208, 40, 0.9);
   // Çadır hangarlar: ağızları batıya (taksi yoluna), önleri ve tabanları delikli çelik plaka
   A(b, BOX, 112, 0.25, 116, 156, 0, 0, 0x6d7169, SURF.psp);
-  for (const z of [-40, 0, 40]) bays.push(tentHangar(new Frame(b, 195, z, Math.PI, l)));
+  for (const z of [-40, 0, 40]) {
+    bays.push(tentHangar(new Frame(b, 195, z, Math.PI, l)));
+    // Kışın çadırın kendi döşemesi: büyük plaka tek parça, içine de kar çizilirdi (üstü kapalı parça kar almaz)
+    if (winter) A(b, BOX, 29.6, 0.31, 23.6, 195, 0, z, 0x6d7169, SURF.psp);
+  }
   floodPole(b, l, 112, 62, 140, 0, 46, 0.25);
   // Doğu platformlarında kemer sığınaklar ve siperler, batıdakilerde siperler (ağızları taksi yoluna)
-  for (const z of [-900, -600, 600, 900]) bays.push(blister(new Frame(b, 142, z, Math.PI, l), 0.8));
+  for (const z of [-900, -600, 600, 900]) {
+    bays.push(blister(new Frame(b, 142, z, Math.PI, l), 0.8));
+    if (winter) A(b, BOX, 13.4, 0.86, 19.6, 142, 0, z, COL.concreteDark, SURF.concrete);
+  }
   for (const z of [-300, 300]) bays.push(pen(new Frame(b, 142, z, Math.PI, l), 0.8));
   for (const z of [-560, -700, 980, 1110]) bays.push(pen(new Frame(b, -202, z, 0, l), 0.8));
   // Apron projektörleri
@@ -1793,6 +1803,12 @@ export class StructureView {
   /** Hava üssünün park yerleri (öncelik sırasıyla) ve tesis hangarlarınınkiler. */
   private bays: Bay[] = [];
   private upgradeBays: Bay[] = [];
+  /** Duvar dibi karı için parçalardan bulunamayan gövdeler (snowPile.ts SnowOpt.bodies). */
+  private snowBodies: number[][] = [];
+  /** Kış panayırı (hava üssü, erken erişim; winterFair.ts): kamera ilk yaklaşınca kurulur (fairDue). Dünyadaki yeri fairPos. */
+  private fair: WinterFair | null = null;
+  private fairDue = false;
+  private readonly fairPos = new THREE.Vector3();
   private upgradeGroup = new THREE.Group();
   private upgradeSig = '';
   private scaffold: THREE.Mesh | null = null;
@@ -1900,8 +1916,18 @@ export class StructureView {
         }
         break;
     }
+    if (this.winter) addSnow(b, this.snowOpt());
     b.build(g, this.mat);
     this.reground();
+  }
+
+  /** Biriken kar (snowPile.ts): hangar ağızları açık; ince duvarlı hangarların (T2, çadır) gövdesi elle verilir. */
+  private snowOpt(bays: Bay[] = this.bays): SnowOpt {
+    const p = this.s.pos;
+    return {
+      yaw: this.group.rotation.y, x: p.x, y: p.y, z: p.z, seed: this.s.id % 997,
+      clear: bays.map((q) => [q.x, q.z, q.yaw, q.width / 2 + 2.5, 14]), bodies: this.snowBodies,
+    };
   }
 
   /**
@@ -1943,11 +1969,28 @@ export class StructureView {
     A(b, BOX, 205, 0.9, 640, -277.5, 0, 0, COL.concreteDark, SURF.runway);
     // Kemer çatılı hangarlar: kapılı uçları aprona bakar (kapı ağızları en önde gelen park yerleri)
     const bays: Bay[] = [];
-    for (let i = 0; i < 3; i++) bays.push(hangar(b, -410, -300 + i * 300, 18 + rng() * 3, lamps));
+    const fronts: number[][] = [];
+    for (let i = 0; i < 3; i++) {
+      const h = 18 + rng() * 3;
+      fronts.push([-380, -300 + i * 300, h]);
+      bays.push(hangar(b, -410, -300 + i * 300, h, lamps));
+    }
     airfieldGrounds(b);
-    airfieldCamp(b, rng);
-    bays.push(...airfieldExtras(b, lamps));
+    // Yaşam bölgesinin saçakları (kış süsleri) çatı yardımcılarından toplanır
+    const camp = festiveSink();
+    setFestiveSink(this.winter ? camp : null);
+    try {
+      airfieldCamp(b, rng);
+    } finally {
+      setFestiveSink(null);
+    }
+    bays.push(...airfieldExtras(b, lamps, this.winter));
     this.bays = bays;
+    // T2 hangarlar (46 × 34 m, boyuna z) ve çadır hangarlar (30 × 24 m): duvarları ince levha, gövdeleri elle
+    this.snowBodies = [
+      ...[-345, -280].map((x) => [x, 1268, 23.3, 17.4, Math.PI / 2, 8.6]),
+      ...[-40, 0, 40].map((z) => [195, z, 15, 12.2, 0, 4.2]),
+    ];
     // Harekât kulesi (watch office): balkon, cam kontrol odası, dış merdiven, sinyal direği, meteoroloji kafesi
     watchOffice(b, -330, 700);
     // İtfaiye (tuğla, kapılar) ve önünde iki itfaiye aracı, barakalar (ahşap, keçe beşik çatı), yakıt tankları,
@@ -2005,8 +2048,8 @@ export class StructureView {
     // saçağında ampul dizileri, balkonda çelenk
     if (this.winter) {
       const r = mulberry32(this.s.id * 131 + 11);
-      const nl = quality().models > 0 ? lamps : null;
-      xmasTree(b, nl, -309, 0, 712, 8, r);
+      // Gece ampulleri üssün kendi ışıklarıyla aynı ağda: Düşük kalitede de yanar (evlerinki yalnız Orta ve Yüksek'te)
+      xmasTree(b, lamps, -309, 0, 712, 8, r);
       const x = -330;
       const z = 700;
       const eaves: number[][] = [];
@@ -2016,8 +2059,14 @@ export class StructureView {
       for (const [ax, az, bx, bz] of [[-5.2, 3.7, 5.2, 3.7], [5.2, 3.7, 5.2, -4.7], [5.2, -4.7, -5.2, -4.7], [-5.2, -4.7, -5.2, 3.7]]) {
         eaves.push([x + ax, 11.0, z + az, x + bx, 11.0, z + bz]);
       }
-      eaveLights(b, nl, { eaves, rakes: [], doors: [] }, r);
+      eaveLights(b, lamps, { eaves, rakes: [], doors: [] }, r);
       garlands(b, { eaves: eaves.slice(0, 4), rakes: [], doors: [] });
+      // Hangar ve yapı süsleri, küreme setleri (airbaseWinter.ts), karargâhın yanında panayır (winterFair.ts)
+      airbaseDecor(b, lamps, r, fronts, camp);
+      airbaseBanks(b.raw, this.s.id % 499, quality().models === 0);
+      this.fairDue = true;
+      g.updateMatrixWorld(true);
+      g.localToWorld(this.fairPos.set(FAIR_X, 0, FAIR_Z));
     }
     lamps.build(g);
     g.add(this.craterGroup);
@@ -2382,10 +2431,22 @@ export class StructureView {
     groundStructure(this.group, this.s.pos.y);
   }
 
-  /** Her kare: inşaat, hasar, silah yönleri, radar dönüşü, krater ve park uçakları. */
-  sync(simDt: number): void {
+  /** Panayır yalnız yakından görünür: ilk yaklaşmada kurulur (uzaktan beliren üs onu beklemesin), uzaklaşınca gizlenir. */
+  private syncFair(simDt: number, d2: number): void {
+    const on = this.s.build >= 1 && this.s.hp > 0;
+    if (this.fairDue && on && d2 < FAIR_FAR * FAIR_FAR) {
+      this.fairDue = false;
+      this.fair = new WinterFair(this.mat, this.s.id, quality().models === 0);
+      this.group.add(this.fair.group);
+    }
+    this.fair?.update(simDt, d2, on);
+  }
+
+  /** Her kare: inşaat, hasar, silah yönleri, radar dönüşü, krater ve park uçakları. cam: kameranın yeri (panayır). */
+  sync(simDt: number, cam?: THREE.Vector3): void {
     const s = this.s;
     const mt = this.mat;
+    if (this.fairDue || this.fair) this.syncFair(simDt, cam ? cam.distanceToSquared(this.fairPos) : 0);
     this.crew?.update(simDt, this.group.position);
     // İnşaat (2026-11-17): bina yerden yukarı yükselir (kırpma düzlemi; temel ve zemin baştan görünür), çevresinde
     // ahşap iskele, büyük yapıda vinç ve malzeme yığınları (construction.ts). Eskiden yarı saydam bina ve tel kafes kutu.
@@ -2546,6 +2607,7 @@ export class StructureView {
           A(pits, BOX, 2.4, 0.06, len, ox / 2, 0, oz / 2, COL.earth, SURF.earth, Math.atan2(ox, oz));
         }
       }
+      if (this.winter) addSnow(pits, { ...this.snowOpt([]), bodies: [] });
       pits.build(this.mountGroup, this.mat);
       aa.mounts.forEach((m, i) => {
         const gun = aaGun(m.weapon, this.mat, baked);
@@ -2674,6 +2736,7 @@ export class StructureView {
       if (ab.upgrades.has('hangars')) {
         for (const z of [-620, 630]) {
           this.upgradeBays.push(hangar(ub, -410, z, 19, ul));
+          if (this.winter) hangarDecor(ub, ul, -380, z, 19);
           // Kapı önünde beton ve taksi yoluna bağlantı
           A(ub, BOX, 40, 0.8, 52, -360, 0, z, COL.concreteDark, SURF.runway);
           A(ub, BOX, 190, 0.75, 18, -245, 0, z, COL.asphalt, SURF.asphalt);
@@ -2686,6 +2749,7 @@ export class StructureView {
           A(ub, BOX, 3, 3.2, 34.6, p.x - 27.5, 0, p.z, COL.turf, SURF.grass);
         }
       }
+      if (this.winter) addSnow(ub, { ...this.snowOpt(this.upgradeBays), bodies: [] });
       ub.build(this.upgradeGroup, this.mat);
       ul.build(this.upgradeGroup);
     }

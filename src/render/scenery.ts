@@ -250,7 +250,7 @@ export class Scenery {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
       leafy(shader);
-      linkSnow(shader, 0.8);
+      linkSnow(shader, 0.92, true);
     };
     m.customProgramCacheKey = () => 'treeNearLeaf';
     return m;
@@ -369,7 +369,7 @@ export class Scenery {
           keep *= 1.0 - smoothstep( treeFade.x, treeFade.y, tDist );
           transformed *= keep;`);
       leafy(shader);
-      linkSnow(shader, 0.8);
+      linkSnow(shader, 0.92, true);
     };
     m.customProgramCacheKey = () => (dense ? 'treeDenseLeaf' : 'treeFarLeaf');
     return m;

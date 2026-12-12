@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
-import { SNOW_PARS, snowU } from './snow';
+import { SNOW_PARS, linkSnow, snowU } from './snow';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
 export const SURF = {
@@ -57,6 +57,10 @@ export const SURF = {
   leaf: 30,
   /** Çiçek öbeği: yeşil yaprak zemininde köşe rengindeki çiçek benekleri (düz renkli küp gibi durmaz). */
   flowers: 31,
+  /** Kar (snowPile.ts): çatı karı, duvar dibi yığını, küreme seti; köşe rengi tonu (beyaz temiz, gri yol kenarı). */
+  snow: 32,
+  /** Çiğnenmiş kar: panayır alanı, patika (ayak izleri, basılmış yer koyu). */
+  packed: 33,
 } as const;
 export type Surf = (typeof SURF)[keyof typeof SURF];
 
@@ -94,6 +98,7 @@ const PARS = /* glsl */ `
   uniform float archNight;
   uniform float archDamage;
   uniform float archLit;
+  uniform float archSnow;
   ${BURN}
   float aHash2( vec2 c ) { return fract( sin( dot( c, vec2( 41.13, 289.71 ) ) ) * 43758.5453 ); }
   /** Izgara derzi: c koordinatta sp aralıklı, w yarı kalınlıklı çizgi; piksel büyüyünce söner. */
@@ -197,6 +202,135 @@ const WINDOWS = /* glsl */ `
   }
 `;
 
+/**
+ * Yapıların karı (2026-12-12; snow.ts derinliğiyle). Her yüzeyde aynı değil:
+ * - pist: ortası kürenmiş, boyuna küreme izleri; kenara doğru dolar; yer yer rüzgârın süpürdüğü kar dilleri pisti keser;
+ * - taksi yolu: ortası açık, kenarları dolu; dar yolda iki tekerlek izi, arası ve kenarı karlı;
+ * - apron ve saha: kürenmiş şeritler ve kalan yamalar, kenarda dolu; delikli sacda seyrek;
+ * - kaldırım ve meydan: çiğnenmiş, yarı açık; çim ve toprak: dolu, ince yerde ot görünür;
+ * - çatı ve öbür yüzeyler: eğime göre (dik yüzde tutunmaz); taçta dik yüzde de;
+ * - duvar: yalnız dipte rüzgârın yapıştırdığı düzensiz şerit, yakında denizlik üstünde ince kar.
+ * Kalın kar, duvar dibi yığını ve küreme seti geometridir (snowPile.ts; yüzey 32).
+ */
+const ARCH_SNOW = /* glsl */ `
+      vec3 wn = normalize( vAWN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+      float d = snowDepth( vAPw, wn.z );
+      // Gürültü: 52 m ve 560 m'lik karolar (n1 13–4 m'lik dalga, n2 4–1 m, n3 1,3–0,8 m; big 140–35 m)
+      vec4 t1 = texture2D( snowTex, vAP.xz / 52.0 + vAP.y * 0.013 ) - 0.5;
+      vec4 t2 = texture2D( snowTex, vAP.zx / 560.0 + 0.31 ) - 0.5;
+      float n1 = t1.r;
+      float n2 = t1.g;
+      float n3 = t1.b;
+      float big = t2.r;
+      float sk = 0.0;
+      float tone = 0.68 + n1 * 0.45 + n2 * 0.25 + n3 * 0.15;
+      // Yaz yeşili solar (taç); iğne yapraklı (boyuna göre dar) yeşil ve koyu kalır
+      bool fir = s == 30 && max( vPS.x, vPS.z ) < vPS.y * 0.68;
+      if ( s == 30 && base.r <= base.g ) {
+        float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+        c = mix( c, lum * ( fir ? vec3( 0.62, 0.95, 0.66 ) : vec3( 1.0, 0.93, 0.8 ) ), fir ? 0.75 : 0.62 );
+      }
+      if ( s >= 32 ) {
+        // Kar parçasının kendisi: köşe rengi ton; çiğnenmiş karda ayak izleri ve basılmış koyu yerler
+        sk = 1.0;
+        if ( s == 33 ) {
+          vec4 t3 = texture2D( snowTex, vAP.xz / 14.0 ) - 0.5;
+          c = snowShade( 0.52 + n2 * 0.7 + t3.g * 0.6 ) * base;
+          c = mix( c, vec3( 0.36, 0.33, 0.29 ), smoothstep( 0.18, 0.5, n2 + n1 * 0.5 + t3.r * 0.3 ) * 0.4 );
+          c *= 1.0 - 0.14 * smoothstep( 0.1, 0.34, t3.b );
+        } else {
+          c = snowShade( tone + 0.16 * wn.y - 0.06 ) * base;
+          aBump += vec3( n2, 0.0, n1 ) * 0.3;
+        }
+      } else if ( s == 16 && wn.y > -0.4 ) {
+        // Kum torbası halkası: yuvarlak, kar yanlarından da sarkar
+        sk = smoothstep( -0.3, 0.12, wn.y + n1 * 0.3 + n2 * 0.3 );
+      } else if ( wn.y > 0.1 ) {
+        if ( s == 14 || s == 15 ) {
+          bool alongZ = vPS.z >= vPS.x;
+          float w = alongZ ? vPS.x : vPS.z;
+          float u = abs( ( alongZ ? vPL.x : vPL.z ) - w * 0.5 );
+          float v = alongZ ? vPL.z : vPL.x;
+          float uu = alongZ ? vPL.x : vPL.z;
+          // Küreme izi: yol boyunca uzayan çizgiler (1 m enli, ~130 m boylu)
+          float st = texture2D( snowTex, vec2( uu / 37.0, v / 390.0 ) ).a - 0.5;
+          if ( s == 15 && vPS.z > 500.0 && vPS.x < 80.0 ) {
+            // Küremenin açtığı şerit: eni (±19 m) ve ortası boyunca değişir; içinde ince kar, yer yer rüzgârın yürüttüğü dil
+            vec2 lw = texture2D( snowTex, vec2( v / 1500.0, 0.37 ) ).rg - 0.5;
+            float hw = 19.0 + 9.0 * lw.x;
+            float uc = abs( uu - w * 0.5 - 8.0 * lw.y );
+            float tongue = texture2D( snowTex, vec2( ( v + uu * 1.6 ) / 900.0, uu / 420.0 ) ).g - 0.5;
+            float a = mix( 0.3, 1.2, smoothstep( hw - 7.0, hw + 5.0, uc + n1 * 9.0 ) ) + 0.55 * smoothstep( 0.1, 0.34, tongue + n1 * 0.2 );
+            sk = smoothstep( 0.2, 0.85, a * ( 0.5 + 0.5 * d ) + st * 0.95 + n1 * 0.3 );
+          } else if ( s == 15 ) {
+            float ed = min( min( vPL.x, vPS.x - vPL.x ), min( vPL.z, vPS.z - vPL.z ) );
+            // Apron: boyuna üç geniş şerit kürenmiş (park sıralarının önü ve hangar önü, 72 m arayla), arada kar; kenarda dolu
+            float lane = 0.5 - 0.5 * cos( ( uu - 190.0 ) * 0.0873 + big * 3.0 );
+            float p = lane * 0.5 + 0.21 + big * 0.5 + t2.g * 0.3 + d * 0.22;
+            sk = smoothstep( 0.32, 0.85, p + st * 0.45 + n1 * 0.35 + n2 * 0.15 + 0.55 * ( 1.0 - smoothstep( 1.0, 12.0, ed + n1 * 8.0 ) ) );
+          } else if ( w > 30.0 || w < 10.0 && max( vPS.x, vPS.z ) > 2000.0 ) {
+            // Pist omzu (küremenin döküldüğü yer) ve geniş sahalar
+            sk = smoothstep( 0.24, 0.62, d * ( w > 30.0 ? 0.62 : 1.0 ) + n1 * 0.8 + n2 * 0.4 );
+          } else if ( w < 10.0 ) {
+            // Üs yolu: basılmış karda iki teker izi, yer yer asfalt görünür
+            float tr = mix( 0.45, 1.0 - smoothstep( 0.3, 1.0, abs( u - 1.35 ) + n2 * 0.6 ), aFade( vec2( uu ), 1.1 ) );
+            sk = smoothstep( 0.12, 0.66, d + n1 * 0.4 - tr * ( 0.5 + t2.g * 1.3 + n1 * 0.5 ) );
+            tone -= 0.16 * tr;
+          } else {
+            // Taksi yolu: ortası kürenmiş (eni ve yeri boyunca değişir), kenara doğru dolar; koyu asfaltta hep ince kar kalır
+            vec2 lw = texture2D( snowTex, vec2( v / 1100.0, 0.71 ) ).rg - 0.5;
+            float a = mix( 0.34, 1.2, smoothstep( w * 0.14, w * 0.4, abs( uu - w * 0.5 - 4.0 * lw.y ) - 5.0 * lw.x + n1 * 3.0 ) );
+            sk = max( smoothstep( 0.2, 0.86, a * ( 0.5 + 0.5 * d ) + st * 0.9 + n1 * 0.22 ), 0.3 + st * 0.5 + n2 * 0.3 );
+          }
+          tone -= 0.06;
+        } else if ( s == 13 || s == 24 ) {
+          // Kaldırım, meydan, delikli sac: basılmış kar, yer yer taş
+          sk = smoothstep( 0.2, 0.62, d * 0.62 + big * 0.3 + n1 * 0.75 + n2 * 0.4 );
+          tone -= 0.12 + 0.2 * smoothstep( 0.0, 0.3, n2 );
+        } else if ( s == 12 || s == 20 ) {
+          sk = smoothstep( 0.16, 0.5, d * 0.8 + n1 * 0.6 + n2 * 0.5 ) * smoothstep( 0.3, 0.6, wn.y );
+        } else if ( s == 30 ) {
+          // Taç: üstü kalın karlı, yan dalları yeşil kalır; yakında öbek öbek keskin, uzakta yumuşak
+          float cf = aFade( vAP.xz + vAP.y, 1.2 );
+          float wd = mix( 0.2, 0.08, cf );
+          sk = smoothstep( 0.6 - wd, 0.6 + wd, wn.y + n1 * 0.3 + n2 * 0.6 + n3 * 0.6 ) * 0.95;
+          // Göknar: her katın dal uçları karlı (dört kat, props.ts coniferGeo), üst katın altında kalan yer yeşil
+          if ( fir ) {
+            float q = fract( ( vPL.y / vPS.y - 0.15 ) / 0.188 );
+            sk = mix( 0.5, 1.0 - smoothstep( 0.4, 0.56, q + n2 * 0.9 + n3 * 1.3 ), cf ) * 0.95;
+          }
+        } else {
+          sk = smoothstep( 0.34, 0.7, wn.y + n1 * 0.3 + n2 * 0.15 ) * smoothstep( 0.2, 0.5, d + n1 * 0.45 + n2 * 0.2 );
+        }
+      } else if ( side && s != 30 && s != 31 ) {
+        float baseY = vAP.y - vPL.y;
+        if ( s == 12 && vPS.y > 0.5 && min( vPS.x, vPS.z ) < 1.0 ) {
+          // Çalı çit: kar üstünde kalın, kenarından 5–35 cm düzensiz sarkar
+          c = base * ( 1.0 + n2 * 0.5 + n3 * 0.5 );
+          float lip = 0.1 + n2 * 0.5 + n3 * 0.7;
+          sk = 1.0 - smoothstep( lip - 0.02, lip + 0.03, vPS.y - vPL.y );
+        } else if ( baseY < 0.7 && ( vPS.y < 0.32 && baseY + vPS.y < 0.75
+          || baseY + vPS.y < 1.35 && max( vPS.x, vPS.z ) > 3.0 && ( vPS.y < 0.5 || min( vPS.x, vPS.z ) > 1.0 ) ) ) {
+          // Yerdeki ince levhanın (pist, yol, arsa, bordür, tarh, kapı taşı) kenarı: karla dolu
+          sk = smoothstep( 0.0, 0.4, d + n1 * 0.6 + n2 * 0.3 );
+          // Karın kendi yüzü yukarı bakar: gölgedeki kenar koyu çizgi gibi durmasın
+          aBump += ( vec3( 0.0, 1.0, 0.0 ) - wn ) * sk;
+        } else if ( baseY < 0.7 && vPS.y > 1.2 ) {
+          // Duvar dibi: rüzgârın yapıştırdığı kar, 0,15–0,7 m, düzensiz
+          float h = ( 0.45 + 0.9 * n2 + 0.3 * n1 ) * clamp( d, 0.4, 1.1 );
+          sk = 1.0 - smoothstep( h * 0.55, h + 0.08, vPL.y + n3 * 0.2 );
+        }
+        if ( wl.z >= 0.0 ) {
+          // Denizlik üstünde kar (yakında)
+          float fs = aFade( uv, 0.12 );
+          float sx = 1.0 - smoothstep( wq.y * 0.5 + 0.05, wq.y * 0.5 + 0.15, abs( wl.x ) );
+          float sy = smoothstep( -wq.z * 0.5 - 0.13, -wq.z * 0.5 - 0.1, wl.y ) * ( 1.0 - smoothstep( -wq.z * 0.5 + 0.02, -wq.z * 0.5 + 0.1, wl.y + n2 * 0.1 ) );
+          sk = max( sk, sx * sy * fs * 0.95 );
+        }
+      }
+      if ( s < 32 && sk > 0.0 ) c = mix( c, snowShade( tone ), sk * ( s == 12 ? 1.0 : 0.96 ) * archSnow );
+`;
+
 /** Yüzey rengi: diffuseColor.rgb (köşe rengi) üstüne malzeme; geceleyin yanan pencere ışığı aEmit'e. */
 const COLOR = /* glsl */ `
   vec3 aEmit = vec3( 0.0 );
@@ -204,6 +338,8 @@ const COLOR = /* glsl */ `
   vec3 aBump = vec3( 0.0 );
   {
     int s = int( vSurf + 0.5 );
+    // Kodun kesri: üstü kapalı parça (hangar döşemesi, sundurma altı; snowPile.ts): kar almaz
+    bool roofed = vSurf - float( s ) > 0.12;
     vec3 n = normalize( vAN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
     vec3 base = diffuseColor.rgb;
     vec3 c = base;
@@ -655,7 +791,7 @@ const COLOR = /* glsl */ `
     }
     // Kenarlar (2026-11-17): kutu kenarı ışığı yakalar ve boyası aşınır (ince açık şerit), köşenin dibi koyulaşır; yalnız
     // yakında (piksel ölçüsüne göre söner). Kesin çizgili "oyuncak" kutu görünümünü kırar. Çim, su, ağaç ve camda yok
-    bool solid = s >= 1 && s != 12 && s != 19 && s != 30 && s != 31 && win.x < 0.5;
+    bool solid = s >= 1 && s != 12 && s != 19 && s < 30 && win.x < 0.5;
     if ( solid ) {
       vec3 ed = min( vPL, vPS - vPL );
       float eh = side ? min( ed.y, xFace ? ed.z : ed.x ) : min( ed.x, ed.z );
@@ -666,11 +802,9 @@ const COLOR = /* glsl */ `
       float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
       c = mix( vec3( lum ), c, 0.86 );
     }
-    // Kış görünümü (snow.ts): çatıda, bahçede ve toprak sahada kar; pist, asfalt, delikli sac ve suda yok (temizlenmiş),
-    // kaldırım ve meydanda yarı yarıya, yaprakta serpinti (yeşil seçilsin), camda yok
-    if ( snowOn > 0.0 && s != 11 && s != 14 && s != 15 && s != 19 && s != 24 && win.x < 0.5 ) {
-      float snK = snowCover( vAPw, normalize( vAWN ) ) * ( s == 13 ? 0.5 : s == 30 ? 0.6 : 1.0 );
-      if ( snK > 0.0 ) c = mix( c, snowColor( vAPw ), snK );
+    // Kış görünümü: yüzeye göre kar (aşağıdaki ARCH_SNOW)
+    if ( snowOn > 0.0 && archSnow > 0.0 && !roofed && s != 11 && s != 19 && win.x < 0.5 ) {
+      ${ARCH_SNOW}
     }
     diffuseColor.rgb = aBurn( c );
   }
@@ -678,11 +812,12 @@ const COLOR = /* glsl */ `
 
 /**
  * Yapı malzemesi (yapı başına bir tane: hasar ve inşaat saydamlığı yapıya özgü). Köşe rengi temel ton; yüzey türü,
- * parça içi konum ve parça boyu köşe özniteliklerinde (ArchBatch).
+ * parça içi konum ve parça boyu köşe özniteliklerinde (ArchBatch). snow: kış haritasında kar payı (gezen araçta az; hangar
+ * vitrininde 0: kapalı yer).
  */
-export function archMaterial(): THREE.MeshLambertMaterial {
+export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: false });
-  const own = { archDamage: { value: 0 }, archLit: { value: 1 } };
+  const own = { archDamage: { value: 0 }, archLit: { value: 1 }, archSnow: { value: snow } };
   m.userData.arch = own;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
@@ -716,8 +851,9 @@ export function archMaterial(): THREE.MeshLambertMaterial {
  */
 export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture }): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map: maps.albedo, normalMap: maps.normal, aoMap: maps.ao });
-  const own = src.userData.arch as { archDamage: THREE.IUniform<number>; archLit: THREE.IUniform<number> };
+  const own = src.userData.arch as { archDamage: THREE.IUniform<number>; archLit: THREE.IUniform<number>; archSnow: THREE.IUniform<number> };
   m.userData.arch = own;
+  const snow = own.archSnow.value > 0;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
@@ -728,8 +864,10 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = aBurn( diffuseColor.rgb );');
+    // Kış: top nöbette temizlenir, yalnız üst yüzlerde ince kar
+    if (snow) linkSnow(shader, 0.5);
   };
-  m.customProgramCacheKey = () => 'archBaked';
+  m.customProgramCacheKey = () => (snow ? 'archBaked' : 'archBakedDry');
   return m;
 }
 
@@ -761,18 +899,32 @@ const DRAPE_EDGE = 35;
 function drape(g: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
   const names = Object.keys(g.attributes);
   const src = names.map((nm) => g.getAttribute(nm) as THREE.BufferAttribute);
-  const pi = names.indexOf('position');
-  const ni = names.indexOf('normal');
-  const out: number[][] = names.map(() => []);
-  type V = number[][];
-  const vert = (i: number): V => src.map((a) => {
+  // Köşe: bütün öznitelikler art arda tek dizide (at: özniteliğin yeri)
+  const at: number[] = [];
+  let W = 0;
+  for (const a of src) {
+    at.push(W);
+    W += a.itemSize;
+  }
+  const pi = at[names.indexOf('position')];
+  const nm = names.indexOf('normal');
+  const ni = nm >= 0 ? at[nm] : -1;
+  const out: number[] = [];
+  type V = number[];
+  const vert = (i: number): V => {
     const r: number[] = [];
-    for (let k = 0; k < a.itemSize; k++) r.push((a.array as ArrayLike<number>)[i * a.itemSize + k]);
+    for (const a of src) for (let k = 0; k < a.itemSize; k++) r.push((a.array as ArrayLike<number>)[i * a.itemSize + k]);
     return r;
-  });
-  const mid = (a: V, b: V): V => a.map((arr, j) => arr.map((v, k) => (v + b[j][k]) / 2));
-  const emit = (v: V): void => v.forEach((arr, j) => out[j].push(...arr));
-  const hl = (a: V, b: V): number => Math.hypot(a[pi][0] - b[pi][0], a[pi][2] - b[pi][2]);
+  };
+  const mid = (a: V, b: V): V => {
+    const r: number[] = [];
+    for (let k = 0; k < W; k++) r.push((a[k] + b[k]) / 2);
+    return r;
+  };
+  const emit = (v: V): void => {
+    for (let k = 0; k < W; k++) out.push(v[k]);
+  };
+  const hl = (a: V, b: V): number => Math.hypot(a[pi] - b[pi], a[pi + 2] - b[pi + 2]);
   const split = (a: V, b: V, c: V, d: number): void => {
     const ab = hl(a, b);
     const bc = hl(b, c);
@@ -804,14 +956,20 @@ function drape(g: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
     const b = vert(i + 1);
     const c = vert(i + 2);
     // Yalnız üst yüz (normali yukarı): yan yüzler ince, alt yüz yukarıdan görünmez
-    if (ni >= 0 && a[ni][1] < 0.5) {
+    if (ni >= 0 && a[ni + 1] < 0.5) {
       emit(a);
       emit(b);
       emit(c);
     } else split(a, b, c, 0);
   }
   const res = new THREE.BufferGeometry();
-  names.forEach((nm, j) => res.setAttribute(nm, new THREE.Float32BufferAttribute(out[j], src[j].itemSize)));
+  const m = out.length / W;
+  src.forEach((a, j) => {
+    const q = a.itemSize;
+    const r = new Float32Array(m * q);
+    for (let i = 0; i < m; i++) for (let k = 0; k < q; k++) r[i * q + k] = out[i * W + at[j] + k];
+    res.setAttribute(names[j], new THREE.BufferAttribute(r, q));
+  });
   return res;
 }
 
@@ -831,12 +989,54 @@ export function disposeOwned(root: THREE.Object3D): void {
   });
 }
 
+/** Geometrinin indekssiz köşeleri. Ortak birim geometriler (BOX, CYL…) binlerce kez eklenir: add önbellekten okur. */
+interface Flat {
+  src: THREE.BufferAttribute;
+  ver: number;
+  pos: Float32Array;
+  nor: Float32Array;
+  col: Float32Array | null;
+}
+const flats = new WeakMap<THREE.BufferGeometry, Flat>();
+
+function flatten(geo: THREE.BufferGeometry): Flat {
+  let g = geo.index ? geo.toNonIndexed() : geo;
+  if (!g.getAttribute('normal')) {
+    if (g === geo) g = geo.clone();
+    g.computeVertexNormals();
+  }
+  const src = geo.getAttribute('position') as THREE.BufferAttribute;
+  const of = (nm: string) => g.getAttribute(nm)?.array as Float32Array | undefined;
+  return { src, ver: src.version, pos: of('position')!, nor: of('normal')!, col: of('color') ?? null };
+}
+
+/** Önbellekten (konum özniteliği değiştiyse yeniden). */
+function flatOf(geo: THREE.BufferGeometry): Flat {
+  const hit = flats.get(geo);
+  if (hit && hit.src === geo.getAttribute('position') && hit.ver === hit.src.version) return hit;
+  const f = flatten(geo);
+  flats.set(geo, f);
+  return f;
+}
+
+const _col = new THREE.Color();
+
+/** ArchBatch'in birleştirme öncesi parçaları: geometri, sınır kutusu (parça başına 7 sayı), yüzey türü, taban dikdörtgeni (5 sayı). */
+export interface RawParts {
+  parts: THREE.BufferGeometry[];
+  meta: number[];
+  surfs: number[];
+  rects: number[];
+}
+
 export class ArchBatch {
   private readonly parts: THREE.BufferGeometry[] = [];
   /** Parça başına köşe sayısı ve son konumdaki sınır kutusu (n, x0, y0, z0, x1, y1, z1): araziye oturtma için (ground.ts). */
   private readonly meta: number[] = [];
   /** Parça başına yüzey türü (inşaat iskelesi bina gövdesini bundan bulur: construction.ts). */
   private readonly surfs: number[] = [];
+  /** Parça başına döndürülmüş taban dikdörtgeni (cx, cz, yarı en, yarı boy, ry): duvar dibi karı buna dizilir (snowPile.ts). */
+  private readonly rects: number[] = [];
   /** Sonraki parçaların yerleşimi (setOrigin): Y dönüşü ve yatay kayma. Birkaç yapı tek ağa toplanır (süs köyleri). */
   private oyaw = 0;
   private ox = 0;
@@ -857,69 +1057,136 @@ export class ArchBatch {
    * Parça içi konum (pl) ve boy (ps) ölçekli, dönmemiş geometriden: desen parçaya oturur.
    */
   add(geo: THREE.BufferGeometry, sx: number, sy: number, sz: number, x: number, y: number, z: number, ry: number, color: number, surf: Surf): void {
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
-    g.scale(sx, sy, sz);
-    this.finish(g, color, surf, ry, x, y, z);
+    this.finish(flatOf(geo), sx, sy, sz, color, surf, ry, x, y, z);
   }
 
   /** Hazır (ölçülü) geometri: kendi sınır kutusuyla parça içi konum. color null: geometrinin köşe renkleri kalır. */
   push(geo: THREE.BufferGeometry, color: number | null, surf: Surf, ry = 0, x = 0, y = 0, z = 0): void {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    this.finish(g, color, surf, ry, x, y, z);
+    this.finish(flatten(geo), 1, 1, 1, color, surf, ry, x, y, z);
   }
 
-  private finish(g: THREE.BufferGeometry, color: number | null, surf: Surf, ry: number, x: number, y: number, z: number): void {
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
-    g.computeBoundingBox();
+  /**
+   * Parçayı kur: ölçek, Y dönüşü, kayma ve yığının yerleşimi tek geçişte (2026-12-12; eskiden her adım ayrı geometri
+   * işlemiydi ve üssün kurulum süresinin yarısı buradaydı). whole: ince geniş parça henüz bölünmedi.
+   */
+  private finish(f: Flat, sx: number, sy: number, sz: number, color: number | null, surf: Surf, ry: number, x: number, y: number, z: number, whole = true): void {
+    const P = f.pos;
+    const N = f.nor;
+    const m = P.length;
+    const n = m / 3;
+    // Ölçekli, dönmemiş sınır kutusu: desen parçanın kendi ekseninde
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let z0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let z1 = -Infinity;
+    const pl = new Float32Array(m);
+    for (let i = 0; i < m; i += 3) {
+      const a = P[i] * sx;
+      const b = P[i + 1] * sy;
+      const c = P[i + 2] * sz;
+      if (a < x0) x0 = a;
+      if (a > x1) x1 = a;
+      if (b < y0) y0 = b;
+      if (b > y1) y1 = b;
+      if (c < z0) z0 = c;
+      if (c > z1) z1 = c;
+      pl[i] = a;
+      pl[i + 1] = b;
+      pl[i + 2] = c;
+    }
+    // Normal ölçeğin tersiyle (sıfır ölçekte sıfır)
+    const ok = sx * sy * sz !== 0;
+    const ix = ok ? 1 / sx : 0;
+    const iy = ok ? 1 / sy : 0;
+    const iz = ok ? 1 / sz : 0;
+    const pn = new Float32Array(m);
+    for (let i = 0; i < m; i += 3) {
+      const a = N[i] * ix;
+      const b = N[i + 1] * iy;
+      const c = N[i + 2] * iz;
+      const l = Math.sqrt(a * a + b * b + c * c) || 1;
+      pn[i] = a / l;
+      pn[i + 1] = b / l;
+      pn[i + 2] = c / l;
+    }
     // Yere yatan geniş ince parça (asfalt, beton, arsa, toprak saha, pist): üst ve alt yüzü sık üçgenlere bölünür, araziye
     // oturtulurken (ground.ts) her köşe araziyi izler; eğimde ya da tümsekte ortası toprağa gömülmez (2026-11-13, üssün
     // eğimli kenarındaki park alanı). Gövdeler (bina, hangar) bölünmez, bütün olarak kayar.
+    if (whole && y1 - y0 < GROUND_THIN_H && Math.max(x1 - x0, z1 - z0) > DRAPE_MIN && y + y0 < GROUND_TOUCH) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pl, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(pn, 3));
+      if (color === null && f.col) g.setAttribute('color', new THREE.BufferAttribute(f.col, 3));
+      this.finish(flatten(drape(g, DRAPE_EDGE)), 1, 1, 1, color, surf, ry, x, y, z, false);
+      return;
+    }
+    const c = Math.cos(ry);
+    const s = Math.sin(ry);
+    const oc = Math.cos(this.oyaw);
+    const os = Math.sin(this.oyaw);
     {
-      const b0 = g.boundingBox!;
-      const h = b0.max.y - b0.min.y;
-      const wide = Math.max(b0.max.x - b0.min.x, b0.max.z - b0.min.z);
-      if (h < GROUND_THIN_H && wide > DRAPE_MIN && y + b0.min.y < GROUND_TOUCH) {
-        g = drape(g, DRAPE_EDGE);
-        g.computeBoundingBox();
-      }
+      const mx = (x0 + x1) / 2;
+      const mz = (z0 + z1) / 2;
+      const cx = x + mx * c + mz * s;
+      const cz = z - mx * s + mz * c;
+      this.rects.push(cx * oc + cz * os + this.ox, cz * oc - cx * os + this.oz, (x1 - x0) / 2, (z1 - z0) / 2, ry + this.oyaw);
     }
-    const bb = g.boundingBox!;
-    const p = g.getAttribute('position');
-    const n = p.count;
-    const pl = new Float32Array(n * 3);
-    const ps = new Float32Array(n * 3);
-    const sx = bb.max.x - bb.min.x;
-    const sy = bb.max.y - bb.min.y;
-    const sz = bb.max.z - bb.min.z;
-    for (let i = 0; i < n; i++) {
-      pl[i * 3] = p.getX(i) - bb.min.x;
-      pl[i * 3 + 1] = p.getY(i) - bb.min.y;
-      pl[i * 3 + 2] = p.getZ(i) - bb.min.z;
-      ps[i * 3] = sx;
-      ps[i * 3 + 1] = sy;
-      ps[i * 3 + 2] = sz;
+    // Son konum ve normal; parça içi konum köşeden ölçülür, boy her köşede aynı
+    const pos = new Float32Array(m);
+    const nor = new Float32Array(m);
+    const ps = new Float32Array(m);
+    const col = new Float32Array(m);
+    const own = color === null ? f.col : null;
+    _col.setHex(color ?? 0xffffff);
+    const { r, g: gr, b: bl } = _col;
+    const wx = x1 - x0;
+    const wy = y1 - y0;
+    const wz = z1 - z0;
+    let X0 = Infinity;
+    let Y0 = Infinity;
+    let Z0 = Infinity;
+    let X1 = -Infinity;
+    let Y1 = -Infinity;
+    let Z1 = -Infinity;
+    for (let i = 0; i < m; i += 3) {
+      const a = pl[i];
+      const d = pl[i + 2];
+      const u = a * c + d * s + x;
+      const w = d * c - a * s + z;
+      const X = u * oc + w * os + this.ox;
+      const Y = pl[i + 1] + y;
+      const Z = w * oc - u * os + this.oz;
+      pos[i] = X;
+      pos[i + 1] = Y;
+      pos[i + 2] = Z;
+      if (X < X0) X0 = X;
+      if (X > X1) X1 = X;
+      if (Y < Y0) Y0 = Y;
+      if (Y > Y1) Y1 = Y;
+      if (Z < Z0) Z0 = Z;
+      if (Z > Z1) Z1 = Z;
+      const nu = pn[i] * c + pn[i + 2] * s;
+      const nw = pn[i + 2] * c - pn[i] * s;
+      nor[i] = nu * oc + nw * os;
+      nor[i + 1] = pn[i + 1];
+      nor[i + 2] = nw * oc - nu * os;
+      pl[i] = a - x0;
+      pl[i + 1] -= y0;
+      pl[i + 2] = d - z0;
+      ps[i] = wx;
+      ps[i + 1] = wy;
+      ps[i + 2] = wz;
+      col[i] = own ? own[i] : r;
+      col[i + 1] = own ? own[i + 1] : gr;
+      col[i + 2] = own ? own[i + 2] : bl;
     }
-    // Desen ekseni döndürme öncesi normalden (parça kendi ekseninde)
-    const pn = new Float32Array((g.getAttribute('normal').array as Float32Array));
-    if (ry) g.rotateY(ry);
-    g.translate(x, y, z);
-    if (this.oyaw) g.rotateY(this.oyaw);
-    if (this.ox || this.oz) g.translate(this.ox, 0, this.oz);
-    g.computeBoundingBox();
-    const fb = g.boundingBox!;
-    this.meta.push(n, fb.min.x, fb.min.y, fb.min.z, fb.max.x, fb.max.y, fb.max.z);
+    this.meta.push(n, Math.fround(X0), Math.fround(Y0), Math.fround(Z0), Math.fround(X1), Math.fround(Y1), Math.fround(Z1));
     this.surfs.push(surf);
-    const own = g.getAttribute('color');
-    let col: Float32Array;
-    if (color === null && own) col = Float32Array.from(own.array as Float32Array);
-    else {
-      const c = new THREE.Color(color ?? 0xffffff);
-      col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    }
     const out = new THREE.BufferGeometry();
-    out.setAttribute('position', g.getAttribute('position'));
-    out.setAttribute('normal', g.getAttribute('normal'));
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     out.setAttribute('color', new THREE.BufferAttribute(col, 3));
     out.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
     out.setAttribute('pl', new THREE.BufferAttribute(pl, 3));
@@ -932,6 +1199,11 @@ export class ArchBatch {
     return this.parts.length === 0;
   }
 
+  /** Henüz birleştirilmemiş parçalar (kar geometrisi bunlara bakar ve kendi parçalarını ekler: snowPile.ts). */
+  get raw(): RawParts {
+    return { parts: this.parts, meta: this.meta, surfs: this.surfs, rects: this.rects };
+  }
+
   /** Birleştirilmiş ağı gruba ekler (boşsa bir şey eklemez); ağı döndürür. Ağ çağırana aittir (disposeOwned). */
   build(into: THREE.Object3D, mat: THREE.Material): THREE.Mesh | null {
     if (!this.parts.length) return null;
@@ -941,6 +1213,7 @@ export class ArchBatch {
     this.meta.length = 0;
     const surfs = Uint8Array.from(this.surfs);
     this.surfs.length = 0;
+    this.rects.length = 0;
     if (!m) return null;
     m.computeBoundingSphere();
     m.userData.owned = true;

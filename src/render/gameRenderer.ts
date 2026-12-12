@@ -533,7 +533,9 @@ export class GameRenderer {
     const ms = this.rig.modelScale;
     // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz)
     const hour = settings.graphics.dayCycle ? dayHour(w.time, this.clockShift) : FIXED_HOUR;
-    if (hour !== this.atmosphere.hour) {
+    const snow = EARLY && winterOn();
+    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow) {
+      this.atmosphere.snow = snow;
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
     }
@@ -543,8 +545,8 @@ export class GameRenderer {
     updateLamps(this.camera, this.renderer.domElement.clientHeight, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (EARLY) festiveTick(performance.now() / 1000);
-    // Kış haritası (erken erişim, mevsimde): kar çizgisi yüklü haritaya göre (snow.ts)
-    if (EARLY) setSnowMap(terrainMap.id, winterOn());
+    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre (snow.ts)
+    if (EARLY) setSnowMap(terrainMap.id, snow);
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
       this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds,
@@ -808,7 +810,7 @@ export class GameRenderer {
     for (const s of w.structures) {
       const v = this.structViews.get(s.id);
       if (!v) continue;
-      v.sync(simDt);
+      v.sync(simDt, cam.position);
       // Hasarlı yapı tüter
       const ratio = s.hp / s.maxHp;
       if (ratio < 0.7 && w.time >= v.nextSmoke && settings.map.effects) {

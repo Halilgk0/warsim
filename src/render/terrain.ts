@@ -366,6 +366,8 @@ ${DESERT_GLSL}
 const LAND_FS = /* glsl */ `
   // Yamaç dokusunun normal bükmesi (dünya ekseninde; normal_fragment_maps'ten sonra uygulanır)
   vec3 rockNw = vec3( 0.0 );
+  // Kar için (aşağıda): büyük dalga, orta ve ince doku (−0,5…0,5) ve saban izi; arazi dokusunun örnekleri yeniden kullanılır
+  vec4 snG = vec4( 0.0 );
   if ( vWater < 0.5 && terrDesert > 0.5 && terrRockOn > 0.5 ) {
     vec3 rn = normalize( vTN );
     float rfade = 1.0 - smoothstep( 2.0, 14.0, length( fwidth( vCloudW ) ) );
@@ -418,8 +420,10 @@ const LAND_FS = /* glsl */ `
     // Zemin dokusu: yakında ot sapları (16 m'lik karo), orta mesafede öbekler (128 m'lik karo, çevrilmiş: tekrar
     // görünmesin). Tarlada zayıf (saban izleri ayrı). Uzakta doku küçültülmüş düzeylerden nötre döner
     float gk = 1.0 - 0.6 * vLand.x;
-    diffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( terrGrass, lp / 16.0 ).rgb * 2.0, 0.6 * gk )
-      * mix( vec3( 1.0 ), texture2D( terrGrass, lp.yx / 128.0 + 0.37 ).rgb * 2.0, 0.45 * gk );
+    vec3 g16 = texture2D( terrGrass, lp / 16.0 ).rgb;
+    vec3 g128 = texture2D( terrGrass, lp.yx / 128.0 + 0.37 ).rgb;
+    diffuseColor.rgb *= mix( vec3( 1.0 ), g16 * 2.0, 0.6 * gk ) * mix( vec3( 1.0 ), g128 * 2.0, 0.45 * gk );
+    snG.xyz = vec3( macro, g128.g, g16.g ) - 0.5;
     if ( terrDetail > 0.5 ) {
       float near = 1.0 - smoothstep( 0.4, 3.0, lfw );
       float micro = tNoise( lp, 2540.0 ) * 0.55 + tNoise( lp + 7.0, 10404.0 ) * 0.45;
@@ -429,7 +433,8 @@ const LAND_FS = /* glsl */ `
         float dir = step( 0.5, tHash( floor( lp / 256.0 ) ) );
         float c = mix( lp.x, lp.y, dir );
         float fade = 1.0 - smoothstep( 0.3, 1.3, fwidth( c ) );
-        diffuseColor.rgb *= 1.0 - 0.14 * ( 0.5 + 0.5 * cos( 6.2832 * c / 2.56 ) ) * vLand.x * fade;
+        snG.w = ( 0.5 + 0.5 * cos( 6.2832 * c / 2.56 ) ) * vLand.x * fade;
+        diffuseColor.rgb *= 1.0 - 0.14 * snG.w;
       }
       if ( vLand.y > 0.05 ) {
         float fm = tNoise( lp, 492.0 ) * 0.6 + tNoise( lp, 1720.0 ) * 0.4;
@@ -442,10 +447,37 @@ const LAND_FS = /* glsl */ `
       }
     }
   }
-  // Kış görünümü (snow.ts): kar örtüsü (su dışında). Ormanda taçların arası seyrek ve gölgeli (taçlar ayrı çizilir)
+  // Kış görünümü (snow.ts): arazinin her yerinde kar; derinlik yere göre. İnce yerde kuru ot ve toprak, sürülü tarlada saban
+  // sırtları görünür; ormanda kar taçlarda kalır, taban koyu; dik yüz ve su kıyısı karsız. Gürültü hesaplanmaz: büyük dalga ve
+  // zemin dokusunun örnekleri yeniden kullanılır, ek olarak kar dokusundan iki örnek (rüzgâr boyunca uzayan ~960 × 320 m'lik karo:
+  // kar dalgaları; 102 m'lik karo: ince doku)
   if ( vWater < 0.5 && snowOn > 0.0 ) {
-    float snK = snowCover( vCloudW, normalize( vTN ) ) * ( 1.0 - 0.35 * vLand.y * ( 1.0 - terrDesert ) );
-    if ( snK > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, snowColor( vCloudW ), snK );
+    vec3 sn = normalize( vTN );
+    vec2 slp = mod( vCloudW.xz, 8192.0 );
+    float soft = 1.0 - terrDesert;
+    if ( terrDesert > 0.5 ) {
+      snG.x = tNoise( slp, 9.0 ) * 0.6 + tNoise( slp + 113.0, 38.0 ) * 0.4 - 0.5;
+      snG.z = texture2D( terrGrass, slp / 16.0 ).g - 0.5;
+    }
+    // Kar dalgaları rüzgâr boyunca uzar; açık kalan yerler öbekli (r: 250–60 m'lik, g: 85–25 m'lik alanlar)
+    vec4 sw = texture2D( snowTex, vec2( slp.x * 8.0 + slp.y * 3.0, slp.y * 24.0 - slp.x * 8.0 ) / 8192.0 ) - 0.5;
+    float wind = sw.g * 0.22 + sw.b * 0.12;
+    // Orta ve ince doku (7 ve 2 m) da kar dokusundan: zemin dokusunun 2 m'lik kafesi beyazda ızgara gibi seçiliyordu
+    vec4 sf = texture2D( snowTex, slp.yx / 102.4 + 0.37 ) - 0.5;
+    snG.y = sf.g * 0.3 + sf.b * 0.25;
+    float forest = vLand.y * soft;
+    float bare = sw.r * 0.75 + sw.g * 0.35;
+    float d = snowDepth( vCloudW, sn.z ) + snG.x * 0.45 + bare + snG.y * 0.75 + snG.z * 0.5 - 0.14 * snG.w;
+    float snK = smoothstep( 0.4, 0.8, d ) * smoothstep( 0.5, 0.82, sn.y + snG.y * 0.6 )
+      * smoothstep( 0.3, 2.6, vCloudW.y + snG.y * 4.0 );
+    // Karın altından görünen zemin: solmuş kış otu (çölde toprağın kendi rengi)
+    float sl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, sl * vec3( 1.22, 0.96, 0.68 ), 0.75 * soft * ( 1.0 - 0.6 * forest ) );
+    // Derin karda sırtlar parlak, çukurlar mavimsi; tarlanın rengi ince karın altından az sızar (parseller seçilir)
+    vec3 sc = snowShade( 0.66 + wind * 2.4 + snG.y * 1.5 + snG.x * 0.4 - 0.1 * snG.w );
+    // Orman uzaktan koyu okunur (taçlar), yakında tabanı karlı
+    float fk = mix( 0.72, 0.34, smoothstep( 3.0, 18.0, length( fwidth( vCloudW.xz ) ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, sc, snK * mix( 0.96 - 0.07 * vLand.x * soft, fk, forest ) );
   }
 `;
 
@@ -512,6 +544,8 @@ const WATER_FS = /* glsl */ `
     // nehrin kendi rengi burada, sığda kumlu dip görünür, derinde yeşilimsi mavi (2026-12-01)
     vec3 body = outgoingLight * 0.82;
     if ( terrDesert > 0.5 ) body = mix( outgoingLight * 0.75, vec3( 0.075, 0.2, 0.19 ) * lightK, smoothstep( 0.4, 4.5, vWater ) );
+    // Kış: soğuk, çelik mavisi (karın içinde turkuaz su yaz gibi duruyordu)
+    if ( snowOn > 0.0 ) body = mix( body, vec3( 0.085, 0.15, 0.2 ) * lightK, 0.6 * smoothstep( 0.2, 3.0, vWater ) );
     vec3 wcol = mix( body, atmoSky( normalize( R ) ), fres );
     #if NUM_DIR_LIGHTS > 0
       vec3 Lw = normalize( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );

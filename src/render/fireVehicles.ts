@@ -175,7 +175,7 @@ function geometry(isBig: boolean): THREE.BufferGeometry {
 
 /** Araç ağı (geometri ve malzeme ortak). */
 export function fireVehicle(isBig: boolean): THREE.Mesh {
-  material ??= archMaterial();
+  material ??= archMaterial(0.45);
   const m = new THREE.Mesh(geometry(isBig), material);
   m.frustumCulled = false;
   return m;

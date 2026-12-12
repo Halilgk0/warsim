@@ -9,6 +9,7 @@ import type { World } from '../sim/world';
 import { GRID, ROAD_HALF, ROAD_VERGE } from '../sim/roads';
 import { groundLevel, terrainEdits } from '../sim/terrain';
 import { linkAtmosphere } from './atmosphere';
+import { SNOW_PARS, snowU } from './snow';
 
 const ASPHALT = new THREE.Color(0x7f7a72);
 const VERGE = new THREE.Color(0xb9b0a0);
@@ -21,6 +22,10 @@ interface Buf {
   pos: number[];
   col: number[];
   idx: number[];
+  /** Kış karı için köşe başına: şeridin ortasından yanal uzaklık (m) ve en yakın yol ucuna uzaklık (m; kavşak). */
+  road?: number[];
+  /** Yol uçları (x, z ikilileri; road doluyken). */
+  ends?: number[];
 }
 
 /** Bir parçanın şeridi ve uç kapakları: yarı genişlik half, yerden lift kadar yukarıda. */
@@ -32,6 +37,11 @@ function ribbon(o: Buf, ax: number, az: number, bx: number, bz: number, half: nu
   const v = (x: number, z: number): number => {
     o.pos.push(x, groundLevel(x, z) + lift, z);
     if (c) o.col.push(c.r, c.g, c.b);
+    if (o.road && o.ends) {
+      let e = 1e9;
+      for (let i = 0; i < o.ends.length; i += 2) e = Math.min(e, Math.hypot(x - o.ends[i], z - o.ends[i + 1]));
+      o.road.push((x - ax) * -dz + (z - az) * dx, e);
+    }
     return o.pos.length / 3 - 1;
   };
   let pl = -1;
@@ -60,15 +70,52 @@ function toGeometry(o: Buf, colorSize = 3): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
   if (o.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, colorSize));
+  if (o.road) g.setAttribute('road', new THREE.Float32BufferAttribute(o.road, 2));
   g.setIndex(o.idx);
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
 
+/**
+ * Yolun karı (kış görünümü, snow.ts): kenar ve orta karlı, iki tekerlek izi açılmış; kavşaklarda iz yok, dünya gürültüsüyle
+ * çiğnenmiş kar (üst üste binen uç kapakları aynı renkte olsun: iki yolun izi birbirine karışıp kıpırdamasın).
+ */
+function roadSnow(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  m.onBeforeCompile = (shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, snowU);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 road;\nvarying vec2 vRoad;\nvarying vec3 vRW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = road; vRW = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vRoad;\nvarying vec3 vRW;\n${SNOW_PARS}`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        if ( snowOn > 0.0 ) {
+          vec2 lp = mod( vRW.xz, 8192.0 );
+          float px = snPx( vRW );
+          float a = snNoise( lp, 900.0 );
+          float b = px < 1.2 ? mix( 0.5, snNoise( lp + 5.0, 4100.0 ), 1.0 - smoothstep( 0.5, 1.2, px ) ) : 0.5;
+          float r = a * 0.6 + b * 0.4 - 0.5;
+          float u = abs( vRoad.x );
+          float d = snowDepth( vRW, 0.0 );
+          // Tekerlek izleri ±1,5 m (iki yönlü trafik: ortada ikişer iz birleşir); uzakta tek koyu şeride karışır
+          float rut = 1.0 - smoothstep( 0.35, 0.95, abs( u - 1.5 ) + r * 0.7 );
+          rut = mix( 0.5 * ( 1.0 - smoothstep( 2.0, 3.2, u ) ), rut, 1.0 - smoothstep( 0.5, 1.3, px ) );
+          float way = smoothstep( 6.5, 14.0, vRoad.y );
+          float t = mix( 0.42 * ( 1.0 - smoothstep( 2.4, 4.4, u ) ), rut * 0.86, way );
+          float k = smoothstep( 0.16, 0.62, d + r * 0.55 - t * 1.05 );
+          if ( u > 3.6 ) k = max( k, 0.94 );
+          diffuseColor.rgb = mix( diffuseColor.rgb * vec3( 0.8, 0.8, 0.84 ), snowShade( 0.58 + r * 0.9 ), k * 0.96 );
+        }`);
+  };
+  m.customProgramCacheKey = () => 'road';
+  return m;
+}
+
 /** Dünyadaki bütün yolların tek ağı. */
 export class RoadLayer {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), roadSnow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   private key = '';
   private world: World | null = null;
 
@@ -83,7 +130,7 @@ export class RoadLayer {
     if (w !== this.world || key !== this.key) {
       this.world = w;
       this.key = key;
-      const o: Buf = { pos: [], col: [], idx: [] };
+      const o: Buf = { pos: [], col: [], idx: [], road: [], ends: w.roads.flatMap((r) => [r.ax, r.az, r.bx, r.bz]) };
       for (const r of w.roads) ribbon(o, r.ax, r.az, r.bx, r.bz, ROAD_VERGE, 0.28, VERGE);
       for (const r of w.roads) ribbon(o, r.ax, r.az, r.bx, r.bz, ROAD_HALF, 0.42, ASPHALT);
       this.mesh.geometry.dispose();

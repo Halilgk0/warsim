@@ -45,7 +45,7 @@ export const FOG_FADE = /* glsl */ `
 
 /**
  * Lamba: örnek matrisinde yalnız yer; lampP = (çekirdek yarıçapı m, en az piksel yarıçapı, yanıp sönme süresi s,
- * evre). Dörtgen çekirdeğin 5 katı: dışı yumuşak hale. Akşamın başında yanar (archNight), sönükken çöker.
+ * evre; eksi piksel yarıçapı: sık dizili süs ampulü, uzakta komşularıyla üst üste bindiği için daha çok söner). Dörtgen çekirdeğin 5 katı: dışı yumuşak hale. Akşamın başında yanar (archNight), sönükken çöker.
  */
 function lampShader(shader: Shader): void {
   Object.assign(shader.uniforms, lampU, archU);
@@ -60,10 +60,11 @@ function lampShader(shader: Shader): void {
       float depth = max( - hv.z, 1.0 );
       float px = lampPx * depth;
       float ms = mix( 1.0, length( modelViewMatrix[ 0 ].xyz ), lampScaled );
-      float r = max( lampP.x * ms, px * lampP.y );
+      float r = max( lampP.x * ms, px * abs( lampP.y ) );
+      float k = lampP.x * ms / max( r, 1e-4 );
       // Uzakta piksel sınırına dayanan lamba biraz söner (bir sürü lamba ekranı kaplamasın)
       // Dörtgen ±0,1: çekirdeğin 5 katına (r birimiyle ±5) büyür
-      vLamp = vec3( position.xy * 50.0, on * clamp( lampP.x * ms / max( r, 1e-4 ) * 3.0 + 0.45, 0.45, 1.0 ) );
+      vLamp = vec3( position.xy * 50.0, on * clamp( k * 3.0 + 0.45, 0.45, 1.0 ) * ( lampP.y < 0.0 ? clamp( k * 1.7, 0.1, 1.0 ) : 1.0 ) );
       // Yere yakın lamba yüzeyin içinde kalmasın: kameraya doğru az çekilir
       hv.xyz *= max( depth - 1.5 * ms, 0.5 * ms ) / depth;
       vec4 mvPosition = vec4( hv.xyz + vec3( position.xy * r * 50.0, 0.0 ) * on, 1.0 );
@@ -125,7 +126,7 @@ function materials(): [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] {
 const LAMP_GEO = new THREE.PlaneGeometry(0.2, 0.2);
 const POOL_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-interface Lamp { x: number; y: number; z: number; color: number; r: number; px: number; blink: number; phase: number }
+interface Lamp { x: number; y: number; z: number; color: number; r: number; px: number; blink: number; phase: number; dense: boolean }
 interface Pool { x: number; y: number; z: number; r: number; color: number; k: number }
 
 /** Lambaları ve ışık havuzlarını toplar; build() iki InstancedMesh ekler (yapı ekseninde). */
@@ -133,9 +134,9 @@ export class LampSet {
   private readonly lamps: Lamp[] = [];
   private readonly pools: Pool[] = [];
 
-  /** r: çekirdek yarıçapı (m); px: uzakta en az piksel yarıçapı; blink: yanıp sönme süresi (s, 0 sabit). */
-  lamp(x: number, y: number, z: number, color: number, r = 0.25, px = 1.4, blink = 0, phase = 0): void {
-    this.lamps.push({ x, y, z, color, r, px, blink, phase });
+  /** r: çekirdek yarıçapı (m); px: uzakta en az piksel yarıçapı; blink: yanıp sönme süresi (s, 0 sabit); dense: sık dizili süs ampulü. */
+  lamp(x: number, y: number, z: number, color: number, r = 0.25, px = 1.4, blink = 0, phase = 0, dense = false): void {
+    this.lamps.push({ x, y, z, color, r, px, blink, phase, dense });
   }
 
   /** a'dan b'ye düz çizgide, en fazla step aralıkla lamba dizisi (iki uç dahil). */
@@ -162,7 +163,7 @@ export class LampSet {
       this.lamps.forEach((l, i) => {
         mesh.setMatrixAt(i, m4.makeTranslation(l.x, l.y, l.z));
         mesh.setColorAt(i, c.setHex(l.color));
-        p.set([l.r, l.px, l.blink, l.phase], i * 4);
+        p.set([l.r, l.dense ? -l.px : l.px, l.blink, l.phase], i * 4);
       });
       geo.setAttribute('lampP', new THREE.InstancedBufferAttribute(p, 4));
       mesh.computeBoundingSphere();
