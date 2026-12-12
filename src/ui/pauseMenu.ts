@@ -28,7 +28,7 @@ export class PauseMenu {
   readonly saves: SavesPanel;
 
   constructor(private readonly game: Game) {
-    this.saves = new SavesPanel((id) => this.game.openSaveFrom(this.saves.list, this.saves.list.find((m) => m.id === id), () => void this.game.loadSave(id)), () => this.render());
+    this.saves = new SavesPanel((id) => void this.game.openSaveFrom(this.saves.list, this.saves.list.find((m) => m.id === id), () => void this.game.loadSave(id)), () => this.render());
     this.saves.saveTo = (slot) => void this.save(slot);
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {

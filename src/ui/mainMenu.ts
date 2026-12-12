@@ -16,7 +16,7 @@ import { mapPreview } from './mapPreview';
 import { earlyAccess } from '../net/shared';
 import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, isFounder, testerUntil } from '../persist';
 import { SavesPanel } from './savesList';
-import { autoSlotFor, isOldSlot } from '../saveSlots';
+import { autoSlotFor } from '../saveSlots';
 import { NEWS, newsCard, syncNewsMarks } from './news';
 import { enterFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen';
 import { $, esc, focusField } from './dom';
@@ -159,14 +159,11 @@ export class MainMenu {
     // Oyuna girerken tam ekran (tıklama anında istenmeli)
     this.saves = new SavesPanel((id) => {
       const m = this.saves.list.find((x) => x.id === id);
-      const go = () => {
+      // Otomatik kayıt için yer yoksa ya da kayıt eski yerdeyse önce söylenir
+      void this.game.openSaveFrom(this.saves.list, m, () => {
         enterFullscreen();
         void this.game.loadSave(id);
-      };
-      // Eski yerdeki kayıt (yüklenir, üstüne kaydedilmez): ayrı uyarı, oyunun son hâlinin nereye yazılacağını da söyler
-      if (m && isOldSlot(m, saveSlotCount())) this.game.openSaveFrom(this.saves.list, m, go);
-      else if (m && this.noAutoSlot(m.playerName)) this.warnNoAutoSlot(m.playerName, L('Otomatik kayıtsız devam et', 'Continue without autosave'), go);
-      else go();
+      });
     }, () => this.render());
     this.board = new LeaderboardPanel(() => this.render());
     this.el.addEventListener('click', (e) => this.onClick(e));
@@ -408,9 +405,12 @@ export class MainMenu {
       return true;
     }
     const name = this.commander();
-    if (!force && this.noAutoSlot(name)) {
-      this.warnNoAutoSlot(name, L('Otomatik kayıtsız başla', 'Start without autosave'), () => this.launch(true, started));
-      return false;
+    if (!force) {
+      this.game.nextAutoOver = null;
+      if (this.noAutoSlot(name)) {
+        this.game.askAutoSlot(this.saves.list, () => this.launch(true, started), L('Üstüne yaz ve başla', 'Overwrite and start'), L('Otomatik kayıtsız başla', 'Start without autosave'));
+        return false;
+      }
     }
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
@@ -422,28 +422,9 @@ export class MainMenu {
     return true;
   }
 
-  /** Hesapta bu adlı oyunun otomatik kaydı için yer yok mu (liste henüz gelmediyse sorulmaz; oyunda ayrıca bakılır). */
+  /** Yeni harekâtın otomatik kaydı için boş yer yok mu (liste henüz gelmediyse sorulmaz; oyunda ayrıca bakılır). */
   private noAutoSlot(playerName: string): boolean {
-    return !!currentAccount() && !this.saves.loading && autoSlotFor(this.saves.list, playerName, saveSlotCount(), saveKeepCount()) === null;
-  }
-
-  private warnNoAutoSlot(playerName: string, goLabel: string, go: () => void): void {
-    const n = saveSlotCount();
-    this.game.modals.openNotice(
-      L('Otomatik kayıt için boş yer yok', 'No free slot for autosave'),
-      `<p>${L(
-        `${n} kayıt yerinin hepsi dolu ve hiçbiri <b>${esc(playerName)}</b> oyununun otomatik kaydı değil. Böyle başlarsan oyun otomatik kaydedilmez.`,
-        `All ${n} save slots are full and none of them holds the autosave of <b>${esc(playerName)}</b>. If you start like this, the game will not autosave.`,
-      )}</p>
-      <p>${L(
-        'Kayıtlar\'dan birini silersen otomatik kayıt kendiliğinden başlar; oyunun içinden de silebilirsin (Menü → Kayıtlar).',
-        'Delete one in Saves and autosave starts by itself; you can also do that during the game (Menu → Saves).',
-      )}</p>`,
-      [
-        { label: L('Kayıtları aç', 'Open saves'), primary: true, run: () => this.openSaves() },
-        { label: goLabel, run: go },
-      ],
-    );
+    return !!currentAccount() && !this.saves.loading && autoSlotFor(this.saves.list, { campaign: null, playerName }, saveSlotCount(), saveKeepCount()) === null;
   }
 
   /**
@@ -833,8 +814,8 @@ export class MainMenu {
         : `<div class="mm-body">
         <div class="mm-s-name">
         ${acc
-          // Hesabı açık oyuncuda komutan hesabın adıdır: yazı alanı yok
-          ? `<div class="mm-label">${L('Komutan', 'Commander')}</div>
+          // Hesabı açık oyuncuda komutan hesabın adıdır: yazı alanı yok, yazı alanı gibi de durmaz (oyuncu bildirimi #91)
+          ? `<div class="mm-label">${L('Komutan', 'Commander')} <small>· ${L('hesabının adı', 'your account name')}</small></div>
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : ''}${acc.tester ? testerSvg('1.25em') : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
