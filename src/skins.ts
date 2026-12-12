@@ -362,12 +362,12 @@ export function openBox(nation?: NationId, rnd: () => number = Math.random): Box
   let tier: Rarity | null = null;
   let pity = false;
   for (const r of ['efsanevi', 'destansi', 'nadir'] as const) {
-    if (box.since[r] + 1 >= PITY[r]) {
-      // Garanti en az o basamak: o ve üstü arasında olasılıkla
-      const up = RARITIES.slice(RARITIES.indexOf(r));
+    // Garanti en az o basamak: o ve üstünde çıkmamış görünümü kalanlar arasında olasılıkla (altına inilmez; hiç kalmadıysa sıradaki garanti)
+    const up = RARITIES.slice(RARITIES.indexOf(r)).filter((x) => pool.get(x)!.length);
+    if (box.since[r] + 1 >= PITY[r] && up.length) {
       const sum = up.reduce((a, x) => a + RARITY[x].odds, 0);
       let k = rnd() * sum;
-      tier = up.find((x) => (k -= RARITY[x].odds) < 0) ?? r;
+      tier = up.find((x) => (k -= RARITY[x].odds) < 0) ?? up[up.length - 1];
       pity = true;
       break;
     }

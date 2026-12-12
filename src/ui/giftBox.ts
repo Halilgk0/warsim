@@ -148,6 +148,8 @@ export class GiftBox {
     this.el.querySelector('.gb-stage')!.prepend(this.renderer.domElement);
     this.resize();
     this.idle();
+    // Kamera yerinde başlar (önceki açılıştan kalan yerden uçup gelmesin)
+    this.place(Infinity);
     this.renderSide();
     this.last = performance.now();
     cancelAnimationFrame(this.raf);
@@ -696,7 +698,8 @@ export class GiftBox {
 
   private animate = (now: number): void => {
     if (!this.isOpen || !this.renderer) return;
-    const dt = Math.min((now - this.last) / 1000, 0.05);
+    // İlk karenin zamanı pencerenin kurulmasından önceye düşebilir: eksi süre kamerayı çok uzağa savuruyordu
+    const dt = Math.min(Math.max(0, now - this.last) / 1000, 0.05);
     this.last = now;
     const t = (now - this.t0) / 1000;
     this.pt += dt;
