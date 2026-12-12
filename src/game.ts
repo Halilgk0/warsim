@@ -30,8 +30,8 @@ import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift } from './sim/campaign';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
-import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil } from './persist';
-import { autoSlotFor, isOldSlot } from './saveSlots';
+import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil } from './persist';
+import { type AutoKey, autoSlotFor, isOldSlot, isOwnAuto, legacyCampaign, newCampaignId, replaceableAutos } from './saveSlots';
 import { rollStartSites } from './sim/startSites';
 import type { SiteDef } from './sim/mapData';
 
@@ -68,7 +68,7 @@ import { Vector3 } from 'three';
 import { L, LOCALE, count } from './i18n';
 import { SAVE_SLOTS_BASE, contribRank, earlyAccess, slotsFor } from './net/shared';
 import { founderSvg, rankName, testerSvg } from './ui/badges';
-import { overText } from './ui/savesList';
+import { overText, saveInfo } from './ui/savesList';
 import { SUPPORT_ON, SupportBox, fmtLeft } from './ui/support';
 import { Tutorial } from './ui/tutorial';
 import { MAP_BASE, MAP_SCALE } from './sim/mapData';
@@ -104,13 +104,6 @@ export type Interaction =
 const GRID_KEY = 'warsim.grid';
 /** İnşada döndürme adımı (R, "Döndür"): 15°. */
 const ROT_STEP = Math.PI / 12;
-
-/** Kısa, sabit kimlik özeti (FNV-1a, onaltılık). */
-function hashId(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
 
 /** Tarayıcı geçmişinde geri tuşunun nöbetçi kaydındayız (`Game.bindBackButton`). */
 function onSentinel(): boolean {
@@ -211,6 +204,14 @@ export class Game {
   private autosaveClock = 0;
   /** Otomatik kayıt için yer olmadığı söylendi (yer açılınca sıfırlanır). */
   private autoNoSlotTold = false;
+  /**
+   * Boş kayıt yeri yokken oyuncunun "üstüne yaz" dediği eski otomatik kayıt (kimliği): sıradaki oyun için seçilir, oyun kurulunca
+   * onun olur. Onaylanmadan başka harekâtın otomatik kaydına yazılmaz (2026-12-12).
+   */
+  nextAutoOver: string | null = null;
+  private autoOver: string | null = null;
+  /** Kayıt açılmadan önce harekâtlara bakılıyor (ikinci dokunuş sayılmaz). */
+  private opening = false;
   /** Gösterilecek fazla kayıt uyarısı (silme tarihi, kayıt sayısı). */
   private cleanupDue: { by: number; count: number } | null = null;
   private toastTimer = 0;
@@ -431,7 +432,7 @@ export class Game {
       const w = new World();
       const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
       setupCampaign(w, { enemies, playerName, sites, sandbox, nation, bots });
-      w.campaignId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      w.campaignId = newCampaignId();
       this.enterPlay(w, 'kampanya');
       this.lastSave = null;
       this.focusHome();
@@ -455,7 +456,7 @@ export class Game {
         try {
           this.applySave(d);
           // Kimliksiz (eski) harekât kaydı: kimlik kayıttan türer, aynı kayıt yeniden yüklenince yine aynı
-          if (d.scenarioId === 'kampanya' && !this.world.campaignId) this.world.campaignId = `legacy-${hashId(id)}`;
+          if (d.scenarioId === 'kampanya' && !this.world.campaignId) this.world.campaignId = legacyCampaign(id);
           resolve();
         } catch (e) {
           reject(e);
@@ -534,6 +535,9 @@ export class Game {
     this.news.close();
     this.feedback.close();
     this.autosaveClock = 0;
+    this.autoOver = this.nextAutoOver;
+    this.nextAutoOver = null;
+    this.autoNoSlotTold = false;
     this.setTimeScale(1);
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
   }
@@ -824,16 +828,31 @@ export class Game {
   }
 
   /**
-   * Eski yerdeki kayda girerken (2026-12-02): yer, kayıt yeri sayısının dışında (abonelik bitti ya da eski hesap düzeni); kayıt
-   * yüklenir ama üstüne kaydedilmez. Oyunun son hâlinin nereye yazılacağı söylenir. Eski yer değilse hemen girer.
+   * Kayda girerken (ana menü ve duraklatma menüsü): oyunun otomatik kaydı için yer yoksa önce sorulur (askAutoSlot). Eski yerdeki
+   * kayıt (2026-12-02; yer, kayıt yeri sayısının dışında: abonelik bitti ya da eski hesap düzeni) yüklenir ama üstüne
+   * kaydedilmez: oyunun son hâlinin nereye yazılacağı söylenir. Gerekmiyorsa hemen girer.
    */
-  openSaveFrom(list: SaveMeta[], m: SaveMeta | undefined, go: () => void): void {
+  async openSaveFrom(list: SaveMeta[], m: SaveMeta | undefined, go: () => void): Promise<void> {
     const n = saveSlotCount();
-    if (!m || !isOldSlot(m, n)) {
+    this.nextAutoOver = null;
+    if (!m || !currentAccount()) {
       go();
       return;
     }
-    const auto = autoSlotFor(list, m.playerName, n, saveKeepCount());
+    if (this.opening) return;
+    // Harekâtı listede yazmayan eski kayıtlar: öteki otomatik kayıtlar bu harekâtın mı, kayıtların içinden okunur
+    const others = replaceableAutos(list, n).filter((x) => x !== m);
+    if (others.some((x) => !x.campaign || !m.campaign)) {
+      this.opening = true;
+      await knowCampaigns([m, ...others]);
+      this.opening = false;
+    }
+    const auto = autoSlotFor(list, { campaign: m.campaign ?? legacyCampaign(m.id), playerName: m.playerName }, n, saveKeepCount());
+    if (!isOldSlot(m, n)) {
+      if (auto !== null) go();
+      else this.askAutoSlot(list, go, L('Üstüne yaz ve devam et', 'Overwrite and continue'), L('Otomatik kayıtsız devam et', 'Continue without autosave'));
+      return;
+    }
     this.modals.openNotice(
       L('Eski kayıt yeri', 'Old save slot'),
       `<p>${L(`Bu kayıt <b>${m.slot}. yerde</b>. Bu yer artık kayıt yerlerinin dışında (${n} kayıt yerin var): kayıt açılır ama <b>üstüne kaydedilmez</b>.`,
@@ -844,6 +863,33 @@ export class Game {
       [
         { label: L('Oyuna gir', 'Enter the game'), primary: true, run: go },
         { label: L('Vazgeç', 'Cancel'), run: () => {} },
+      ],
+    );
+  }
+
+  /**
+   * Otomatik kayıt için boş yer yok (yeni harekât ya da kayıttan devam): oyuncu en eski otomatik kaydın üstüne yazılmasını
+   * onaylar, otomatik kayıtsız girer ya da ana menüde Kayıtlar'ı açar. Elle alınan kayıtlar önerilmez.
+   */
+  askAutoSlot(list: SaveMeta[], go: () => void, overLabel: string, goLabel: string): void {
+    const n = saveSlotCount();
+    const old = replaceableAutos(list, n)[0];
+    const full = L('Kayıt yerlerinin hepsi dolu.', 'All your save slots are full.');
+    const free = L(
+      'Kayıtlar\'dan birini silersen otomatik kayıt kendiliğinden başlar; oyunun içinden de silebilirsin (Menü → Kayıtlar).',
+      'Delete one in Saves and autosave starts by itself; you can also do that during the game (Menu → Saves).',
+    );
+    this.modals.openNotice(
+      L('Otomatik kayıt için boş yer yok', 'No free slot for autosave'),
+      old
+        ? `<p>${full} ${L(`Bu oyunun otomatik kaydı <b>${old.slot}. yerdeki</b> eski otomatik kaydın üstüne yazılsın mı?`, `Should this game autosave over the old autosave in <b>slot ${old.slot}</b>?`)}</p>
+        <p class="nt-save"><b>${esc(old.title)}</b><small>${saveInfo(old)}</small></p>
+        <p>${L('Eski oyuna devam etmek istiyorsan üstüne yazma.', 'If you still want to continue the old game, do not overwrite it.')} ${free}</p>`
+        : `<p>${full} ${L('Böyle girersen oyun otomatik kaydedilmez.', 'If you go on like this, the game will not autosave.')}</p><p>${free}</p>`,
+      [
+        ...(old ? [{ label: overLabel, primary: true, run: () => { this.nextAutoOver = old.id; go(); } }] : []),
+        ...(this.mode === 'menu' ? [{ label: L('Kayıtları aç', 'Open saves'), primary: !old, run: () => this.menu.openSaves() }] : []),
+        { label: goLabel, run: go },
       ],
     );
   }
@@ -896,7 +942,13 @@ export class Game {
     if (!acc || this.mode !== 'play') return null;
     try {
       if (kind === 'auto') {
-        const s = autoSlotFor(await listSaves(acc.key), this.world.playerName, saveSlotCount(), saveKeepCount());
+        // Yalnız bu harekâtın önceki otomatik kaydının ya da oyuncunun onayladığı kaydın üstüne (2026-12-12)
+        const key: AutoKey = { campaign: this.world.campaignId, playerName: this.world.playerName };
+        const list = await listSaves(acc.key);
+        const mine = replaceableAutos(list, saveSlotCount()).filter((m) => isOwnAuto(m, key));
+        // Harekâtı yazmayan, yalnız adı tutan eski kayıt: kendi kaydı yoksa içine bakılır
+        if (key.campaign && mine.length && !mine.some((m) => m.campaign)) await knowCampaigns(mine);
+        const s = autoSlotFor(list, key, saveSlotCount(), saveKeepCount(), this.autoOver);
         if (s === null) {
           if (!this.autoNoSlotTold) this.toast(L('Otomatik kayıt alınamadı: boş kayıt yeri yok. Menü → Kayıtlar\'dan birini silebilirsin.', 'Could not autosave: no free save slot. You can delete one in Menu → Saves.'), true);
           this.autoNoSlotTold = true;

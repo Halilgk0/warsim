@@ -27,6 +27,11 @@ export function overText(n: number, count: number, by: number, keep = n): string
   );
 }
 
+/** Kaydın bilgi satırı: harita, tarih, oyun süresi, düşman, para, yapı (html). */
+export function saveInfo(m: SaveMeta): string {
+  return `${m.v === 2 && m.mapId ? `${esc(mapById(m.mapId).name)} ${(m.mapSize ?? MAP_BASE) / 1000} km · ` : `<b class="warn-ink">${L('eski harita', 'old map')}</b> · `}${dateFmt.format(m.created)} · ${L('oyun', 'game')} ${fmtTime(m.gameTime)} · ${m.enemies} ${L('düşman', m.enemies === 1 ? 'enemy' : 'enemies')} · ${fmtMoney(m.money)} · ${m.structures} ${L('yapı', 'structures')}`;
+}
+
 export class SavesPanel {
   list: SaveMeta[] = [];
   loading = false;
@@ -65,10 +70,6 @@ export class SavesPanel {
     return slotsOf(this.list, saveSlotCount()).filter(Boolean).length + legacySaves(this.list).length;
   }
 
-  private info(m: SaveMeta): string {
-    return `${m.v === 2 && m.mapId ? `${esc(mapById(m.mapId).name)} ${(m.mapSize ?? MAP_BASE) / 1000} km · ` : `<b class="warn-ink">${L('eski harita', 'old map')}</b> · `}${dateFmt.format(m.created)} · ${L('oyun', 'game')} ${fmtTime(m.gameTime)} · ${m.enemies} ${L('düşman', m.enemies === 1 ? 'enemy' : 'enemies')} · ${fmtMoney(m.money)} · ${m.structures} ${L('yapı', 'structures')}`;
-  }
-
   private row(m: SaveMeta | null, slot: number | null): string {
     const dis = this.busy ? 'disabled' : '';
     const n = saveSlotCount();
@@ -96,7 +97,7 @@ export class SavesPanel {
       : ` <span class="sv-extra" title="${L('Kayıt yeri sayının dışında: kayıt sayın inmezse silinir', 'Outside your slot count: deleted unless your save count goes down')}">${L('fazla', 'extra')}</span>`;
     const main = m
       ? `<b>${m.kind === 'auto' ? '<span class="sv-auto">⟳</span> ' : ''}${esc(m.title)}</b>${extra ? tag : ''}${m.pending ? ` <span class="sv-pending" title="${L('Bağlantı gelince buluta yüklenecek', 'Will upload to the cloud when online')}">${L('bu cihazda', 'on this device')}</span>` : ''}
-          <small>${this.info(m)}</small>`
+          <small>${saveInfo(m)}</small>`
       : `<b class="muted">${L('Boş', 'Empty')}</b>${slot === n ? `<small>${L('Otomatik kayıt önce bu yere yazılır.', 'Autosave goes to this slot first.')}</small>` : ''}`;
     return `<div class="sv-row ${m ? m.kind : 'empty'}${extra && !old ? ' sv-over' : ''}">${head}<div class="sv-main">${main}</div><div class="sv-act">${acts}</div></div>`;
   }

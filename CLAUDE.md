@@ -928,7 +928,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     eklerken `style.css` sonundaki `.panel.slate` karşılığını da ekle. Deneme: scratchpad `panel_dene.cjs`.
   - Ana menü de aynı koyu görünümde (2026-12-03, `style.css` "Ana menü koyu": değişkenler `#mainmenu`'de, kartın üst kenarında ince
     soluk ikaz şeridi; kayıt ve skor listeleri yalnız menüde koyu). Hesabı açık oyuncuda komutan adı alanı yok, komutan hesabın adı
-    (`mainMenu.ts` `commander`); ad alanı yalnız misafire. Geri bildirim penceresi de aynı koyu görünümde (`.fb`). Duraklatma menüsü ve öğreticinin başlarken sorusu da (`#pausemenu`, `.tut-prompt`; kayıt listesi kuralları iki menüde ortak). Haberler listesi
+    (`mainMenu.ts` `commander`; kutusuz düz yazı, başlığında "hesabının adı": kutulu hâli yazı alanı sanılıp "ad değişmiyor" diye
+    bildirildi, #64 ve #91); ad alanı yalnız misafire. Geri bildirim penceresi de aynı koyu görünümde (`.fb`). Duraklatma menüsü ve öğreticinin başlarken sorusu da (`#pausemenu`, `.tut-prompt`; kayıt listesi kuralları iki menüde ortak). Haberler listesi
     ikişerli, ansiklopedinin uçak kartı gibi metal levhalar (`news.ts` `row`, `.news-row`: solda kapak, sağda tarih, başlık, iki
     satır özet; liste açıkken pencere en çok 860 px). Ana menüdeki büyük haber kutusu `newsCard` olarak kaldı. Deneme: scratchpad `menu_koyu.cjs`, `pencere_koyu.cjs` (sahte oturumla).
   - `production.ts`: üretim menüsü (fabrika; uçak ve top satırları) ve yuva penceresi (bataryada top takma). Uçak satırında Üret'in altında satış satırı (2026-11-27, haber `ucak-satisi`): −, yazılabilir adet kutusu (`sellQty`, hazır sayısına kırpılır), +, "Sat · +kr" ve iki dokunuşla onay (`sellArm`); her satışta hangarda hazır bir uçak gider (o türden en çok hazır uçağı olan üsten, en yıpranmışı; `world.disposeAircraft`), üretim maliyetinin üçte biri döner (`economy.ts` `disposeRefund`, hasar ve yıpranma fark etmez), bakım personeli kendiliğinden boşa çıkar. Pencere açıkken yalnız `data-cell` hücreleri güncellenir; tam çizim düğmeyi kaçırıyordu. Resimler hazır dosya (`public/uretim`; araştırma dosyası ve `plan/` altındaki siluetler de): telefon bu pencereler için model kurmaz, liste metni kısa kalır. Yeni uçak ya da top eklenince, model değişince `npm run uretim:gorsel [ac-<uçak> gun-<top>]`.
@@ -955,9 +956,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Sunucu boş yere yeni kaydı ancak yer sayısının içindeyse ve kayıt sayısı yer sayısının altındaysa alır (`no_slot`); yer sayısının
     içindeki dolu yerin üstüne yazmak hep olur, dışındakine hiç (`no_slot`). 2026-11-25'ten önce açılmış hesap 3 kayıt tutabilir
     (`keepFor`, `SAVE_SLOTS2_AT`): üçüncüsü "eski yer" (listede `sv-old`), yüklenir ve silinir, üstüne yazılmaz; silinince kalanlar
-    yer sayısına sığar ve yer kalkar. Otomatik kayıt `autoSlotFor`: aynı adlı (komutan adı, `nameKey`) oyunun otomatik kaydının
-    yeri, yoksa son yerden geriye ilk boş; yer yoksa alınmaz, ana menü başlamadan ve yüklemeden önce söyler (`mainMenu.ts`
-    `warnNoAutoSlot`). Elle kayıtta oyuncu yeri seçer (duraklatma → Kaydet), dolu yere onayla.
+    yer sayısına sığar ve yer kalkar. Otomatik kayıt `autoSlotFor`: aynı harekâtın (`SaveMeta.campaign` =
+    `world.campaignId`) otomatik kaydının yeri, yoksa son yerden geriye ilk boş, o da yoksa oyuncunun üstüne yazılmasını onayladığı
+    kayıt; hiçbiri yoksa alınmaz (2026-12-12, #91; eskiden komutan adına bakıyordu, hesaplı oyuncuda ad hep aynı olduğu için her yeni
+    harekât öncekinin otomatik kaydını sessizce siliyordu). Yer yoksa harekât başlamadan ve kayıt açılırken `game.ts` `askAutoSlot`
+    sorar: en eski otomatik kaydın üstüne yaz (ilk otomatik kayıtta yazılır, başlarken silinmez), Kayıtlar'ı aç, otomatik kayıtsız gir.
+    Kimliği listede yazmayan eski kayıtta harekât kaydın içinden okunur (`persist.ts` `knowCampaigns`). Elle kayıtta oyuncu yeri seçer (duraklatma → Kaydet), dolu yere onayla.
   - Kayıt sayısı tutulabilecek sayıyı (`keepFor`) aşınca (eski fazla kayıtlar, iade): sunucu `listSaves` `accounts.saves_warned`'a
     (migration 0008) ilk uyarı anını yazar (kural değişikliğinde yayın tarihi elle yazılır: 2026-11-21), `cleanupBy` döner; oyun her girişte "Bir kaydını sil" penceresini açar (`game.ts`
     `checkSaveCleanup`, metin `savesList.ts` `overText`). Yer sayısının dışındaki dolu yer listede "fazla". 7 gün sonra en

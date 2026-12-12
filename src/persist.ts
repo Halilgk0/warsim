@@ -10,6 +10,7 @@ import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
 import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats } from './net/shared';
 import { EARLY } from './edition';
+import { legacyCampaign } from './saveSlots';
 import { dropAccountStats } from './net/statsOutbox';
 
 export { NAME_MAX, cleanName, nameKey };
@@ -71,6 +72,8 @@ export interface SaveMeta {
   mapId?: string;
   /** Harita büyüklüğü (m; önceki kayıtlarda yok: 300 km). */
   mapSize?: number;
+  /** Harekâtın kimliği (World.campaignId; 2026-12-12'den önceki kayıtlarda yok): otomatik kayıt yalnız kendi harekâtının üstüne yazar. */
+  campaign?: string;
   /** Kayıt biçimi sürümü. */
   v?: number;
   /** Kayıt yeri (1..5). Yoksa kayıt yerlerinden önceki fazla kayıt: temizlenmeyi bekler. */
@@ -599,7 +602,7 @@ export async function writeSave(account: string, title: string, kind: SaveKind, 
     account, title, kind, created: Date.now(), gameTime: data.playTime ?? data.time, playerName: data.playerName,
     enemies: data.setup?.enemies ?? Math.max(0, data.teams.length - 1), money: Math.round(me?.money ?? 0),
     structures: data.structures.filter((s) => s.team === data.playerTeam && s.hp > 0).length,
-    mapId: data.mapId, mapSize: data.mapSize, v: data.v, slot,
+    mapId: data.mapId, mapSize: data.mapSize, v: data.v, slot, ...(data.campaign ? { campaign: data.campaign } : {}),
   };
   const json = JSON.stringify(data);
   await localPut({ ...meta, synced: false }, json);
@@ -623,6 +626,27 @@ export async function readSave(id: string): Promise<SaveData> {
   const json = await gunzip(r.data);
   await localPut({ ...r.meta, synced: true }, json).catch(() => {});
   return JSON.parse(json) as SaveData;
+}
+
+/** Kimliği listede yazmayan kayıtların harekâtı (bu oturumda okunanlar; liste her yenilendiğinde yeniden okunmasın). */
+const knownCampaigns = new Map<string, string>();
+
+/**
+ * Kimliği yazılmamış (2026-12-12'den önceki) kayıtların harekâtını kaydın içinden okuyup listeye yazar. Okunamayan (bağlantı yok)
+ * kayıt olduğu gibi kalır.
+ */
+export async function knowCampaigns(metas: SaveMeta[]): Promise<void> {
+  for (const m of metas) {
+    if (m.campaign) continue;
+    let c = knownCampaigns.get(m.id);
+    if (!c) {
+      const d = await readSave(m.id).catch(() => null);
+      if (!d) continue;
+      c = d.campaign ?? legacyCampaign(m.id);
+      knownCampaigns.set(m.id, c);
+    }
+    m.campaign = c;
+  }
 }
 
 export async function deleteSave(id: string): Promise<void> {
