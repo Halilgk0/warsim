@@ -510,7 +510,10 @@ export class Brain {
         // Kesişme: hedefin ileride olacağı yere (iz tazeyse)
         const tgo = Math.min(R / Math.max(ac.speed + 40, 60), age < 8 ? 60 : 20);
         _p.addScaledVector(fl.track.vel, tgo);
-        headingWithAlt(cmd.dir, ac, _p.x - ac.pos.x, _p.z - ac.pos.z, _p.y + 300);
+        // Dönüşten çevrilen kol geriye dönerken irtifasını korur: hedef biraz alçaktaysa burnunu altından geçirip (split-S)
+        // 2,5 km kaybediyor, düşmanın altına düşüyordu
+        const turning = fl.guided && (_p.x - ac.pos.x) * ac.fwd.x + (_p.z - ac.pos.z) * ac.fwd.z < horiz * 0.5;
+        headingWithAlt(cmd.dir, ac, _p.x - ac.pos.x, _p.z - ac.pos.z, turning ? Math.max(_p.y + 300, ac.pos.y + 100) : _p.y + 300);
         cmd.throttle = 1;
         cmd.speed = null;
         cmd.maxG = 3;

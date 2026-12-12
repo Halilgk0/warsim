@@ -5,12 +5,13 @@ import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
 import { loadoutAllowed } from './aircraft/stores';
+import { fuelFlowAt } from './aircraft/aero';
 import { burnFuel, gearHeight, iasOf, stallSpeed, stepFlight } from './aircraft/flightModel';
 import { applyHit, hasSealedTanks, isCrippled } from './aircraft/damage';
 import type { BeltDef } from './aircraft/ammo';
 import { updateTurrets } from './ai/gunner';
 import { canTouchDown, touchDown } from './ai/ops';
-import { FlightGroup, midPass } from './ai/flightGroup';
+import { FlightGroup, midPass, GUIDED_RESERVE } from './ai/flightGroup';
 import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
@@ -32,7 +33,7 @@ import {
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
 import { MAP_HALF, MAP_ID, MAP_SIZE } from './mapData';
-import { evaluateMission, type MissionReport } from './missionResult';
+import { evaluateMission, newMissionStats, type MissionReport } from './missionResult';
 import { G, clamp, gauss, rand } from '../core/math';
 import { EN, L, lower } from '../i18n';
 
@@ -988,12 +989,12 @@ export class World {
     return n;
   }
 
-  /** Eve dönüş yakıtı + yedek. */
-  isBingo(ac: Aircraft): boolean {
+  /** Eve dönüş yakıtı + yedek (extra: ek yedek, seyirle sn). */
+  isBingo(ac: Aircraft, extra = 0): boolean {
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
     if (!home) return false;
     const dist = Math.hypot(home.s.pos.x - ac.pos.x, home.s.pos.z - ac.pos.z);
-    return ac.totalFuel < this.fuelToReturn(ac.spec, dist);
+    return ac.totalFuel < this.fuelToReturn(ac.spec, dist) + ac.spec.cruiseFlow * extra;
   }
 
   /** Bu mesafeden üsse dönmek için gereken yakıt (kg): seyir + %25 pay + 4 dk yedek. */
@@ -1599,6 +1600,91 @@ export class World {
     }
     this.applyRetarget(fl, s);
     return true;
+  }
+
+  /**
+   * Dönüşteki avcı kolunun uçağı neden yeni hava hedefine gidemez (null = gidebilir). Hedef verilmişse yakıtı oraya gidip dövüşüp
+   * dönmeye de yetmeli: yol (%20 paylı) ve 75 sn dövüş tam gazla, dönüş `fuelToReturn` + çevrilen kolun ek yedeği (`GUIDED_RESERVE`;
+   * dövüşte yakıtı o sınıra inen uçak kendiliğinden döner).
+   */
+  redirectBlockOf(ac: Aircraft, e?: Aircraft): 'landing' | 'damage' | 'ammo' | 'fuel' | null {
+    const ops = ac.brain.ops;
+    if (!ac.airborne || (ops.mode === 'landing' && ops.stage !== 'hold' && ops.stage !== 'toIaf')) return 'landing';
+    if (isCrippled(ac)) return 'damage';
+    if (ac.brain.detached) return 'fuel';
+    if (ac.ammoFrac <= 0.15) return 'ammo';
+    if (this.isBingo(ac, GUIDED_RESERVE)) return 'fuel';
+    if (!e) return null;
+    const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
+    const back = home ? Math.hypot(home.s.pos.x - e.pos.x, home.s.pos.z - e.pos.z) : 0;
+    const full = fuelFlowAt(ac.spec, Math.max(ac.pos.y, e.pos.y), { throttle: 1, spool: 1, wep: false, afterburner: false }, ac.mods);
+    const trip = ac.pos.distanceTo(e.pos) / (ac.spec.cruiseSpeed * 1.1);
+    // Dış tank dövüşe girerken atılır: dövüş ve dönüş iç depodan
+    const left = Math.min(ac.totalFuel - full * trip * 1.2, ac.fuel);
+    return left < full * 75 + this.fuelToReturn(ac.spec, back) + ac.spec.cruiseFlow * GUIDED_RESERVE ? 'fuel' : null;
+  }
+
+  /** Avcı kolu üsse dönüyor ya da iniş sırasında (bütün kola yeni hava hedefi verilebilir). */
+  returningFighters(fl: FlightGroup): boolean {
+    return fl.isFighterFlight() && fl.plan.type !== 'ferry' && (fl.phase === 'egress' || fl.phase === 'rtb' || fl.phase === 'landing') && fl.alive.some((m) => m.airborne);
+  }
+
+  /** Dönüşteki kola neden hava hedefi verilemez (null = verilebilir): hiçbir uçağı gidemiyorsa en sık neden. */
+  redirectBlock(fl: FlightGroup, e?: Aircraft): string | null {
+    const n = new Map<string, number>();
+    for (const m of fl.alive) {
+      const b = this.redirectBlockOf(m, e);
+      if (!b) return null;
+      n.set(b, (n.get(b) ?? 0) + 1);
+    }
+    const why = [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'landing';
+    return why === 'fuel' ? (e ? L('yakıtı bu hedefe yetmez', 'not enough fuel for this target') : L('yakıtı ancak dönüşe yetiyor', 'only enough fuel to get home'))
+      : why === 'ammo' ? L('mermisi bitti', 'out of ammo') : why === 'damage' ? L('ağır hasarlı', 'badly damaged') : L('inişe başladı', 'already landing');
+  }
+
+  /**
+   * Dönüşteki avcı koluna yeni hava hedefi (2026-12-12, oyuncu bildirimi #89: "dönen kola, yakındaki dövüşe yardım et diyemiyorum"):
+   * kol bulunduğu yerden önlemeye geçer. Yakıtı ve mermisi yeten uçaklar gider (bekleme paternindekiler dahil), kalanı koldan ayrılıp
+   * inmeyi sürdürür. Biten görevin sonucu şimdi yazılır, yeni hedef ayrı görev sayılır; aynı düşman koluna dönülüyorsa (önlemeden geri
+   * çağrılıp yeniden gönderilen kol) görev sürer, ödül iki kez verilmez. Giden uçak sayısını döndürür (0 = gidemiyor).
+   */
+  redirectFlight(fl: FlightGroup, e: Aircraft): number {
+    if (!this.returningFighters(fl) || e.team === fl.team || !e.airborne) return 0;
+    const blocks = fl.alive.map((m) => ({ m, b: this.redirectBlockOf(m, e) }));
+    const go = blocks.filter((x) => !x.b).map((x) => x.m);
+    if (!go.length) return 0;
+    const same = fl.plan.type !== 'escort' && fl.stats.targetFlightId !== null && fl.stats.targetFlightId === (e.flight?.id ?? null);
+    if (!same) {
+      // Sonuçsuz görev (temas olmadı, geri çağrıldı) rapora yazılmaz: kol aynı uçuşta yeni işe geçiyor
+      if (!fl.stats.result && evaluateMission(this, fl).outcome !== 'none') this.finishMission(fl);
+      // Bu kolu koruyan eskort, koruduğu saldırının sonucuna göre değerlendirilir
+      for (const f of this.flights) if (f.escortOf === fl) f.escortStats ??= fl.stats;
+      fl.stats = newMissionStats();
+    }
+    for (const { m, b } of blocks) {
+      if (!b || m.brain.detached) continue;
+      m.brain.detached = true;
+      m.brain.order = null;
+      m.brain.detachReason = b === 'fuel' ? L('yakıt azaldı', 'low on fuel') : b === 'ammo' ? L('mühimmat bitti', 'out of ammo') : b === 'damage' ? L('ağır hasarlı', 'badly damaged') : L('inişte', 'landing');
+    }
+    let dropped = false;
+    for (const m of go) {
+      const ops = m.brain.ops;
+      if (ops.mode === 'landing') {
+        this.airbaseById(ops.baseId)?.cancelLanding(m.id);
+        ops.mode = 'none';
+        ops.stage = 'hold';
+        ops.style = null;
+      }
+      if (m.jettisonOrdnance()) dropped = true;
+    }
+    fl.beginIntercept(this, e);
+    this.log(
+      L(`${fl.name} kolu dönüşten çevrildi: ${go.length} uçak ${e.callsign} (${e.spec.abbr}) hedefine yöneliyor`, `${fl.name} flight turned around: ${go.length} aircraft going after ${e.callsign} (${e.spec.abbr})`)
+        + (dropped ? L(', kalan bombalarını bıraktı', ', dropping their remaining bombs') : ''),
+      fl.team, 'ops',
+    );
+    return go.length;
   }
 
   /** Yeni hedefi uygula (retargetStrike; bekleyen emir FlightGroup.update'ten). */

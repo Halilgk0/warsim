@@ -1165,8 +1165,24 @@ export class Game {
       !ac.brain.detached && !!fl && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
   }
 
-  /** Hedef verme: oyuncu sıradaki dokunuşla düşman uçağını seçer. */
+  /**
+   * Dönüşteki avcı kolu (2026-12-12, oyuncu bildirimi #89): "Hedef ver" bütün kolu yeniden dövüşe gönderir (world.redirectFlight).
+   * why: neden gönderilemez (null = gönderilebilir). Uçak dönüşteki bir avcı kolunda değilse null.
+   */
+  returnOrder(ac: Aircraft): { fl: FlightGroup; why: string | null } | null {
+    const fl = ac.flight;
+    if (!fl || ac.team !== this.playerTeam || ac.status !== 'flying' || !ac.airborne || !this.world.returningFighters(fl)) return null;
+    return { fl, why: ac.brain.detached ? ac.brain.detachReason : this.world.redirectBlock(fl) };
+  }
+
+  /** Hedef verme: oyuncu sıradaki dokunuşla düşman uçağını seçer. Dönüşteki kol gönderilemiyorsa nedenini söyler. */
   beginAirOrder(acId: number): void {
+    const ac = this.world.aircraftById(acId);
+    const back = ac && this.returnOrder(ac);
+    if (back?.why) {
+      this.toast(L(`${back.fl.name} kolu dövüşe dönemez: ${back.why}`, `${back.fl.name} flight cannot go back to fight: ${back.why}`), true);
+      return;
+    }
     this.planner.close();
     this.interaction = { mode: 'pickAir', acId };
   }
@@ -1515,13 +1531,26 @@ export class Game {
     }
     if (it.mode === 'pickAir') {
       const ac = this.world.aircraftById(it.acId);
-      const hit = this.renderer.pick(x, y);
-      if (!ac || !this.canOrder(ac)) {
+      const back = ac && this.returnOrder(ac);
+      if (!ac || (!this.canOrder(ac) && (!back || back.why))) {
         this.cancelInteraction();
         return;
       }
-      if (hit?.kind === 'aircraft' && hit.ac.team !== ac.team && hit.ac.airborne && hit.ac.status === 'flying') {
-        this.orderTarget(ac, hit.ac);
+      // Yalnız düşman uçakları: dövüşte yanındaki dost uçak dokunuşu kapmasın
+      const e = this.renderer.pickAircraft(x, y, 40, (a) => a.team !== ac.team && a.airborne);
+      if (e && back) {
+        const all = back.fl.alive.filter((m) => m.airborne).length;
+        const n = this.world.redirectFlight(back.fl, e);
+        if (!n) {
+          this.toast(`${L(`${back.fl.name} kolu`, `${back.fl.name} flight`)}: ${this.world.redirectBlock(back.fl, e) ?? ''}`, true);
+          return;
+        }
+        const rest = all - n;
+        this.toast(L(`${back.fl.name} kolu: ${n} uçak ${e.callsign} (${e.spec.abbr}) hedefine dönüyor${rest ? `, ${rest} uçak iniyor` : ''}`,
+          `${back.fl.name} flight: ${n} aircraft turning back onto ${e.callsign} (${e.spec.abbr})${rest ? `, ${rest} landing` : ''}`));
+        this.cancelInteraction();
+      } else if (e) {
+        this.orderTarget(ac, e);
         this.cancelInteraction();
       } else this.toast(this.renderer.rig.lastTouch ? L('Düşman uçağına dokun', 'Tap an enemy aircraft') : L('Düşman uçağına tıkla', 'Click an enemy aircraft'));
       return;

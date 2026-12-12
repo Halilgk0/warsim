@@ -11,6 +11,7 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |
+| `donus_emri` | `[koşu] [bizim] [düşman]`: dönüşteki avcı koluna yeni hava hedefi. 18 denetim (bekleme paterninden çevirme, yakıt, mermi, bomba, ödül) ve süren dövüşe etkisi; denetim kalırsa yazar |
 | `ucaksavar_daire` | `[koşu] [uçak] [görev]`: hedefini 5–7 km öteden ağır toplar koruyan kol hedefe varıyor mu, toplam dönüş (daire çizen binlerce derece) |
 | `ucaksavar_halka` | `[koşu] [uçak] [görev] [yarıçap m] [batarya]`: üssü saran ağır uçaksavar halkası; kol halkayı geçip vuruyor mu, dönüş, kayıp (IZ=1: dakika dakika evre ve dolanma) |
 | `yatay_bukum` | `[uçak] [adet] [irtifa m] [kırık °] [kırık km] [koşu] [yok\|halka]`: yatay bombardıman kolu hedefe 70 km'den; yaklaşma kırığı ve uçaksavar halkasıyla IP'ye gelirken ve koşuda sapma, bırakmada açı, bombaların hedefe uzaklığı, kayıp (TOHUM, IZ=1) |

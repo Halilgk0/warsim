@@ -358,6 +358,18 @@ export class Aircraft {
     return any;
   }
 
+  /** Kalan bomba ve roketleri bırak (dönüşteki kol dövüşe gönderilirken). */
+  jettisonOrdnance(): boolean {
+    let any = false;
+    for (const s of this.stores.slots) {
+      if ((s.store.kind === 'bomb' || s.store.kind === 'rocket') && s.n > 0) {
+        s.n = 0;
+        any = true;
+      }
+    }
+    return any;
+  }
+
   /** Taşınan bomba/roket kaldı mı. */
   get hasOrdnance(): boolean {
     return this.bombCount > 0 || this.rocketCount > 0;
