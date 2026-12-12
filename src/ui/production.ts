@@ -147,7 +147,7 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
     ? `<span class="prd-stall">${bar(100, 'var(--warn)', true)}</span><small class="bad">${f.stalled === 'full' ? L('hangarlar dolu', 'hangars full') : L('üs yok', 'no airbase')}</small>`
     : null;
   return `<div class="${rowClass(!!first && s.active)} ac" data-rowkey="${key}">${head}
-    ${cell(`${key}-svc`, 'prd-n', counter(L('Serviste', 'In service'), service))}
+    ${cell(`${key}-svc`, 'prd-n', service ? `<button class="prd-where" data-act="fab-fleet" data-id="${sp.id}" title="${L('Hangi üslerde? Filo penceresini açar', 'At which bases? Opens the fleet window')}">${counter(L('Serviste', 'In service'), service)}</button>` : counter(L('Serviste', 'In service'), service))}
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del', sp.id))}
     ${cell(`${key}-bar`, 'prd-prog', stuck ?? progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * sp.buildTime) / factor : 0, !first && queued > 0))}
     <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(sp.id, 'fab-add', price, team.money, w.economyEnabled, QUEUE_MAX - f.queue.length, w.crewFree(s.team)))}
@@ -227,6 +227,7 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
   return `<div class="prd-head">
       <div class="seg prd-tabs"><button class="${tab === 'ucak' ? 'active' : ''}" data-act="fab-tab" data-v="ucak">${L('Uçaklar', 'Aircraft')}</button><button class="${tab === 'top' ? 'active' : ''}" data-act="fab-tab" data-v="top">${L('Hava savunma', 'Air defence')}</button></div>
       ${pick}
+      ${tab === 'ucak' ? `<button class="mini prd-fleet" data-act="fab-fleet" title="${L('Hangi uçak hangi üste', 'Which aircraft is at which base')}">${L('Filo', 'Fleet')} ›</button>` : ''}
       ${cell('prd-money', 'prd-money', `${w.economyEnabled ? `${L('Hazine', 'Treasury')} <b>${fmtMoney(team.money)}</b>` : ''}${w.personnelEnabled && tab === 'ucak' ? ` <span class="prd-pers" title="${L('Üretimde her uçak için 1 kişi ayrılır', 'One person is assigned per aircraft ordered')}">${ICON.person}<b class="${w.crewFree(s.team) < MAINT_CREW ? 'bad' : ''}">${w.crewFree(s.team)}</b> ${L('boşta', 'free')}</span>` : ''}`)}
     </div>
     ${idle || dest || hangar ? `<div class="prd-sub">${idle}${hangar}${dest}</div>` : ''}

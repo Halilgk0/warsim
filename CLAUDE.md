@@ -946,6 +946,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`factory.ts` `stalled`: 'full' / 'nobase', kayda yazılmaz). Bekleme başlayınca günlüğe ve bir kez kırmızı bildirim (`game.ts` `watchFactories`);
     satırda "hangarlar dolu", pencerenin üstünde neden ve çare (`hangarNote`); bantlardaki uçaklar sağlam üslerin boş yerini aşınca önceden uyarı.
     Hangar sayısına havadaki uçaklar da girer (üs başına 24, Ek hangarlar ile 36). Eskiden uçak sessizce "0 sn kaldı"da bekliyordu.
+  - `fleet.ts`: Filo penceresi (2026-12-12, oyuncu bildirimi #90: "hangi uçak hangi üste, karışıyor"): bütün üsler alt alta, türler kart hâlinde, hazır /
+    havada / bakımda sayılarıyla (ilkinin hazır olacağı süreyle). Uçağa dokununca planlayıcı o üsten ve o uçakla, görevi rolüne göre seçili açılır
+    (`planner.openWith`); üs başlığında görev, üs transferi ve haritada gösterme. Girişleri: Üretim ("Serviste" sayısı o türü vurgulayarak, başlıktaki Filo
+    düğmesi), üs paneli, sol paneldeki üs listesi; üst çubukta düğmesi yok (yer kalmadı). Soluk düğme de dokunuşu alır, nedenini söyler (`fleetBlock`). Üretim
+    gibi yalnız `data-cell` hücreleri yenilenir. Deneme: scratchpad `gb90/ui90.cjs` (pencere), `tek90.cjs` (tek üs, boş üs, vurgu), `uctan90.cjs` (kalkış).
   - `tutorial.ts`: öğretici. "Oyuna başla"da sorar; "Bir daha sorma" hesapta ya da misafirde tarayıcıda saklanır.
     Oyunun içinden konu listesi (2026-11-13, `openTopics`): üst çubuktaki düğmelerin en solundaki Öğretici (telefonda yalnız
     simge) ve duraklatma menüsü. `TOPICS` adımları konulara böler; ana maddeye basınca yalnız o konunun adımları bu harekâtın

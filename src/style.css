@@ -856,7 +856,7 @@ body.hud-off .hud-show:hover { background: rgba(20, 26, 23, 0.7); color: #fff; }
 .pit-t small { font-size: calc(10.5px * var(--ui)); color: var(--muted); font-weight: 600; }
 .gun-pit.empty b { color: var(--muted); }
 .pit-go { flex: none; color: var(--muted); font-size: calc(16px * var(--ui)); }
-.modal-card.factory { width: min(calc(1120px * var(--ui)), 97vw); height: min(calc(800px * var(--ui)), calc(var(--vh100) - 12px)); }
+.modal-card:is(.factory, .fleet) { width: min(calc(1120px * var(--ui)), 97vw); height: min(calc(800px * var(--ui)), calc(var(--vh100) - 12px)); }
 .modal-card.pit { width: min(calc(720px * var(--ui)), 97vw); }
 .prd-head { display: flex; align-items: center; gap: calc(10px * var(--ui)); min-width: 0; }
 .prd-tabs { flex: none; }
@@ -922,22 +922,22 @@ button.link.prd-more { font-size: calc(11px * var(--ui)); padding: 10px 8px; mar
 .modal-card.steel .modal-head h2 { margin: 0; font-size: calc(18px * var(--ui)); }
 .modal-card.steel .modal-head .close { width: max(32px, calc(32px * var(--ui))); height: max(32px, calc(32px * var(--ui))); }
 /* Üretim ve araştırma tek ızgara: başlık, sekmeler ve kapatma tek satırda; içerik yüksekliğin kalanını alır. */
-.modal-card.steel:is(.factory, .research, .settings) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
-.modal-card.steel.factory { grid-template-rows: max(40px, calc(46px * var(--ui))) auto minmax(0, 1fr) auto; }
+.modal-card.steel:is(.factory, .fleet, .research, .settings) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.modal-card.steel:is(.factory, .fleet) { grid-template-rows: max(40px, calc(46px * var(--ui))) auto minmax(0, 1fr) auto; }
 .modal-card.steel.research { grid-template-rows: minmax(max(40px, calc(46px * var(--ui))), auto) auto minmax(0, 1fr); }
-.modal-card.steel:is(.factory, .research, .settings) > .modal-head, .modal-card.steel:is(.factory, .research, .settings) > .modal-body { display: contents; }
-.modal-card.steel:is(.factory, .research, .settings) > .modal-body > * { grid-column: 1 / -1; z-index: 1; }
-.modal-card.steel.factory > .modal-body > * { grid-row: 3; }
-.modal-card.steel:is(.factory, .research, .settings)::before { content: ''; grid-row: 1; grid-column: 1 / -1; z-index: 0; background: var(--plate); }
-.modal-card.steel:is(.factory, .research, .settings) .modal-head h2 { grid-row: 1; grid-column: 1; align-self: center; margin: 0 0 calc(3px * var(--ui)); padding: 0 calc(14px * var(--ui)) 0 calc(20px * var(--ui)); z-index: 1; }
-.modal-card.steel:is(.factory, .research, .settings) .modal-head .close { grid-row: 1; grid-column: 3; align-self: center; margin: 0 calc(10px * var(--ui)) calc(3px * var(--ui)); z-index: 1; }
-.modal-card.factory .modal-body > .prd-head { grid-row: 1; grid-column: 2; margin-bottom: calc(3px * var(--ui)); }
+.modal-card.steel:is(.factory, .fleet, .research, .settings) > .modal-head, .modal-card.steel:is(.factory, .fleet, .research, .settings) > .modal-body { display: contents; }
+.modal-card.steel:is(.factory, .fleet, .research, .settings) > .modal-body > * { grid-column: 1 / -1; z-index: 1; }
+.modal-card.steel:is(.factory, .fleet) > .modal-body > * { grid-row: 3; }
+.modal-card.steel:is(.factory, .fleet, .research, .settings)::before { content: ''; grid-row: 1; grid-column: 1 / -1; z-index: 0; background: var(--plate); }
+.modal-card.steel:is(.factory, .fleet, .research, .settings) .modal-head h2 { grid-row: 1; grid-column: 1; align-self: center; margin: 0 0 calc(3px * var(--ui)); padding: 0 calc(14px * var(--ui)) 0 calc(20px * var(--ui)); z-index: 1; }
+.modal-card.steel:is(.factory, .fleet, .research, .settings) .modal-head .close { grid-row: 1; grid-column: 3; align-self: center; margin: 0 calc(10px * var(--ui)) calc(3px * var(--ui)); z-index: 1; }
+.modal-card:is(.factory, .fleet) .modal-body > .prd-head { grid-row: 1; grid-column: 2; margin-bottom: calc(3px * var(--ui)); }
 .modal-card.factory .modal-body > .prd-sub { grid-row: 2; margin: calc(5px * var(--ui)) calc(10px * var(--ui)) 0; }
 .modal-card.factory .prd-sub > .note { margin: 0; }
-.modal-card.factory .modal-body > p.muted { padding: calc(14px * var(--ui)) calc(20px * var(--ui)); }
+.modal-card:is(.factory, .fleet) .modal-body > p.muted { padding: calc(14px * var(--ui)) calc(20px * var(--ui)); }
 .modal-card.factory .prd-list { padding: calc(5px * var(--ui)) calc(8px * var(--ui)); background: #0b100e; box-shadow: inset 0 calc(3px * var(--ui)) calc(6px * var(--ui)) rgba(0, 0, 0, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.05); }
-.modal-card.factory .modal-body > .prd-foot { grid-row: 4; padding: calc(5px * var(--ui)) calc(18px * var(--ui)) calc(6px * var(--ui)) calc(14px * var(--ui)); background: linear-gradient(rgba(23, 30, 27, 0.6), rgba(23, 30, 27, 0.6)), var(--tread) 0 0 / var(--tread-size), linear-gradient(90deg, #243a30, #1b211e 45%, #141816); }
-.modal-card.factory .prd-foot .muted { margin: 0; color: #a2b1a9; }
+.modal-card:is(.factory, .fleet) .modal-body > .prd-foot { grid-row: 4; padding: calc(5px * var(--ui)) calc(18px * var(--ui)) calc(6px * var(--ui)) calc(14px * var(--ui)); background: linear-gradient(rgba(23, 30, 27, 0.6), rgba(23, 30, 27, 0.6)), var(--tread) 0 0 / var(--tread-size), linear-gradient(90deg, #243a30, #1b211e 45%, #141816); }
+.modal-card:is(.factory, .fleet) .prd-foot .muted { margin: 0; color: #a2b1a9; }
 .modal-card.pit.steel .modal-body { padding-top: calc(10px * var(--ui)); }
 /* Araştırma: başlık satırında sekmeler; pano koyu kuyu, şeritler üretim satırları gibi; kartlar metal plaka */
 .modal-card.steel:is(.research, .settings) .modal-body > .rtabs { grid-row: 1; grid-column: 2; align-self: center; margin: 0 0 calc(3px * var(--ui)); min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -1352,6 +1352,10 @@ svg.sbadge + svg.tbadge { margin-left: calc(3px * var(--ui)); }
 .prd-row button.mini.primary { background: linear-gradient(180deg, #5f9e80, #467a62); border-color: #7fb89b; color: #fff; }
 .prd-row button.mini:disabled, .prd-row button.mini.off { background: #1f2825; border-color: #39433f; color: #7b8780; }
 .prd-row button.mini.off { opacity: 0.55; }
+/* "Serviste" sayısı düğme: hangi üslerde olduğunu gösteren Filo penceresini açar */
+.prd-where { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: max(36px, calc(40px * var(--ui))); padding: 0; line-height: 1.15; font-weight: 600; color: inherit; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(181, 214, 196, 0.28); border-radius: calc(4px * var(--ui)); }
+.prd-where:hover { background: rgba(255, 255, 255, 0.12); }
+.prd-fleet { flex: none; min-height: max(32px, calc(32px * var(--ui))); padding: 0 calc(12px * var(--ui)); font-size: calc(12.5px * var(--ui)); }
 .prd-lock { flex: none; display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: #9b9ea3; padding-right: calc(8px * var(--ui)); }
 .pit-now { margin-bottom: calc(4px * var(--ui)); }
 .aatree { display: flex; flex-direction: column; gap: calc(6px * var(--ui)); }
@@ -3666,20 +3670,20 @@ html.xmas :is(.fb-card, .login .login-card) > .xm-lights { left: calc(22px * var
    zincir kartta, sacın satır yüksekliğinde (ızgara alanı soyut konumda Chrome'da kullanılmıyor) */
 html.xmas .modal-head { position: relative; }
 html.xmas .xm-lights.hd { top: calc(100% - 1px * var(--ui)); left: calc(6px * var(--ui)); right: calc(6px * var(--ui)); }
-html.xmas .modal-card.steel:is(.factory, .research, .settings) { position: relative; }
-html.xmas .modal-card.steel:is(.factory, .research, .settings) .xm-lights.hd { top: calc(max(40px, calc(46px * var(--ui))) - 1px * var(--ui)); }
+html.xmas .modal-card.steel:is(.factory, .fleet, .research, .settings) { position: relative; }
+html.xmas .modal-card.steel:is(.factory, .fleet, .research, .settings) .xm-lights.hd { top: calc(max(40px, calc(46px * var(--ui))) - 1px * var(--ui)); }
 /* Zincire yer: kartların ve pencere gövdelerinin üst boşluğu biraz açılır */
 html.xmas #mainmenu .mm-card { padding-top: calc(28px * var(--ui)); }
 html.xmas #pausemenu .pm-card { padding-top: calc(28px * var(--ui)); }
 html.xmas .login .login-card { padding-top: calc(25px * var(--ui)); }
 html.xmas :is(.fb-card, .tut-prompt .tut-card) { padding-top: calc(25px * var(--ui)); }
 html.xmas .np-card { padding-top: calc(22px * var(--ui)); }
-html.xmas .modal-card.steel:not(.factory, .research, .settings) > .modal-body { padding-top: calc(16px * var(--ui)); }
+html.xmas .modal-card.steel:not(.factory, .fleet, .research, .settings) > .modal-body { padding-top: calc(16px * var(--ui)); }
 html.xmas .news-sheet.steel .news-head { margin-bottom: calc(20px * var(--ui)); }
 html.xmas .modal-card.settings .st-list { padding-top: calc(18px * var(--ui)); }
 html.xmas .modal-card.steel.research .modal-body > .rhead2 { margin-top: calc(19px * var(--ui)); }
 html.xmas .modal-card.factory .modal-body > .prd-sub { margin-top: calc(17px * var(--ui)); }
-html.xmas .modal-card.factory:not(:has(.prd-sub)) .prd-list { padding-top: calc(17px * var(--ui)); }
+html.xmas .modal-card.factory:not(:has(.prd-sub)) .prd-list, html.xmas .modal-card.fleet .fl-list { padding-top: calc(17px * var(--ui)); }
 html.xmas .hangar-card .gens { padding-top: calc(14px * var(--ui)); }
 html.xmas .tt-prog { margin-top: calc(22px * var(--ui)); }
 /* Kar: üç derinlikte öbekler (i.d0 uzak, d1 orta, d2 yakın; .l sola salınan). Öbek ekran yüksekliğinin %45'i boyunda, üstten
@@ -3752,3 +3756,38 @@ html.xmas.xmas-still .xm-lights::after { animation: none; }
 /* Bekleme: ince, sönüp yanan şerit (dönen simge yerine; pil tasarrufunda da hafif) */
 .gl-wait { height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(111, 166, 138, 0), #6fa68a, rgba(111, 166, 138, 0)); animation: gl-wait 1.6s ease-in-out infinite; }
 @keyframes gl-wait { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* Filo penceresi (oyuncu bildirimi #90): her üs bir başlık sacı, altında uçak kartları; kartın tamamı düğme.
+   Pencere içeriği kadar uzar (az uçakta boş kuyu kalmasın), sığmayınca liste kayar */
+.modal-card.steel.fleet { height: auto; max-height: min(calc(800px * var(--ui)), calc(var(--vh100) - 12px)); }
+.fl-sum + .prd-money b.bad { color: #e2a08f; }
+.fl-list { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); min-height: 0; overflow: auto; scrollbar-width: thin; padding: calc(6px * var(--ui)) calc(8px * var(--ui)); background: #0b100e; box-shadow: inset 0 calc(3px * var(--ui)) calc(6px * var(--ui)) rgba(0, 0, 0, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.05); }
+.fl-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12.5px * var(--ui)); color: #d3ddd7; }
+.fl-sum .fl-c { display: inline; margin-left: calc(10px * var(--ui)); }
+.fl-base { flex: none; display: flex; flex-direction: column; gap: calc(4px * var(--ui)); }
+.fl-bh { display: flex; align-items: center; gap: calc(6px * var(--ui)); padding: calc(3px * var(--ui)) calc(6px * var(--ui)); border-radius: calc(3px * var(--ui)); border: 1px solid #0b0f0d; border-top-color: #4d5f55; background: linear-gradient(90deg, #2f5242, #22332b 45%, #1a211e); }
+.fl-name { flex: 1; min-width: 0; min-height: max(32px, calc(32px * var(--ui))); display: flex; align-items: baseline; gap: calc(10px * var(--ui)); padding: 0 calc(4px * var(--ui)); text-align: left; background: none; color: #f0f4f1; align-content: center; flex-wrap: wrap; line-height: 1.2; }
+.fl-name:hover { background: rgba(255, 255, 255, 0.06); }
+.fl-name b { font-size: calc(13.5px * var(--ui)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fl-st { font-size: calc(11px * var(--ui)); font-weight: 600; color: #a8bab0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fl-st .bad { font-style: normal; color: #e2a08f; }
+.fl-bh > button.mini { flex: none; min-height: max(32px, calc(32px * var(--ui))); padding: 0 calc(12px * var(--ui)); font-size: calc(12px * var(--ui)); background: linear-gradient(180deg, #3d4a45, #2a3531); border: 1px solid #5d6a64; color: #e9eeea; }
+.fl-bh > button.mini.primary { background: linear-gradient(180deg, #5f9e80, #467a62); border-color: #7fb89b; color: #fff; }
+.fl-bh > button.mini.off { opacity: 0.5; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(250px * var(--ui)), 1fr)); gap: calc(4px * var(--ui)); }
+.fl-ac { display: flex; align-items: center; gap: calc(8px * var(--ui)); min-height: max(44px, calc(52px * var(--ui))); padding: calc(2px * var(--ui)) calc(10px * var(--ui)) calc(2px * var(--ui)) calc(4px * var(--ui)); text-align: left; color: #e9eeea; border: 1px solid #0b0f0d; border-top-color: #3f4f47; border-radius: calc(3px * var(--ui)); background: linear-gradient(90deg, #1f3d31, #14261f 45%, #0c1310); }
+.fl-ac:hover { background: linear-gradient(90deg, #27493b, #1a3027 45%, #111a16); }
+.fl-ac img { flex: none; width: calc(84px * var(--ui)); height: calc(40px * var(--ui)); object-fit: contain; filter: drop-shadow(0 calc(2px * var(--ui)) calc(3px * var(--ui)) rgba(0, 0, 0, 0.55)) brightness(1.12); }
+.fl-ac.off img, .fl-ac.off .fl-go { opacity: 0.45; }
+.fl-ac.hit { border-color: #8fc9ab; box-shadow: inset 0 0 0 1px #8fc9ab; }
+.fl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(1px * var(--ui)); }
+.fl-n { font-size: calc(13px * var(--ui)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-c { display: flex; flex-wrap: wrap; gap: 0 calc(8px * var(--ui)); font-size: calc(11px * var(--ui)); font-variant-numeric: tabular-nums; }
+.fl-c b { font-weight: 700; white-space: nowrap; }
+.fl-sum .fl-c b { margin-right: calc(8px * var(--ui)); }
+.fl-c .ok { color: #9fd6b8; }
+.fl-c .no { color: #7f8d86; }
+.fl-c .air { color: #a9c6f0; }
+.fl-c .svc { color: #e3bd80; }
+.fl-go { flex: none; font-size: calc(17px * var(--ui)); color: #8fa197; }
+.fl-empty { margin: calc(2px * var(--ui)) calc(10px * var(--ui)) calc(4px * var(--ui)); font-size: calc(11.5px * var(--ui)); color: #93a39a; }

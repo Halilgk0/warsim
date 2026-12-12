@@ -325,6 +325,7 @@ export class LeftPanel {
     return `${moneyHtml}${persHtml}
       <p class="muted small">${L('Havadaki kollar sağ paneldeki <b>Aktif görevler</b> bölümünde.', 'Airborne flights are listed under <b>Active missions</b> in the right panel.')}${flights.length ? L(` Şu an ${flights.length} kol görevde.`, ` ${count(flights.length, 'flight')} out now.`) : ''}</p>
       <h3>${L('Hava üsleri', 'Airbases')}</h3><div class="list">${baseRows || `<p class="muted">${L('Hava üssü yok.', 'No airbases.')}</p>`}</div>
+      ${baseRows ? `<button class="wide" data-act="fleet">${L('Filo: hangi uçak hangi üste', 'Fleet: which aircraft is where')}</button>` : ''}
       ${others.length ? `<h3>${L('Yapılar', 'Structures')}</h3><div class="list">${otherRows}</div>` : ''}
       ${city.length ? `<h3>${L('Şehir', 'City')}</h3><div class="frow"><b>${L(`${city.length} bina`, count(city.length, 'building'))}</b> · ${L('nüfus', 'population')} ${nf.format(cityPop)} · ${L('kira', 'rent')} ${fmtMoney(w.houseRate(me))}/${L('dk', 'min')}${cityBuilding ? ` · ${cityBuilding} ${L('inşaat', 'under construction')}` : ''}</div>` : ''}
       ${enemy.length ? `<h3>${L('Bilinen düşman hedefleri', 'Known enemy targets')}</h3><div class="list enemy-list">${enemyRows}</div>` : ''}`;
@@ -380,7 +381,7 @@ export class LeftPanel {
         <button class="primary" data-act="plan" ${canPlan ? '' : 'disabled'}>${L('Görev planla', 'Plan mission')}<span class="kbd"> (P)</span></button>
         <button data-act="research" title="${L('Araç ağacı ve modifikasyonlar (T)', 'Aircraft tree and upgrades (T)')}">${L('Araştırma ağacı', 'Research tree')}</button>
       </div>
-      ${w.airbasesOf(s.team).some((b) => b !== ab && b.s.active) ? `<button class="wide ferry-btn" data-act="ferry" ${canPlan ? '' : 'disabled'}>⇄ ${L('Başka üsse gönder', 'Send to another base')}</button>` : ''}
+      ${w.airbasesOf(s.team).some((b) => b !== ab && b.s.active) ? `<div class="btn-row ferry-btn"><button data-act="ferry" ${canPlan ? '' : 'disabled'}>⇄ ${L('Başka üsse gönder', 'Send to another base')}</button><button data-act="fleet" title="${L('Hangi uçak hangi üste', 'Which aircraft is at which base')}">${L('Filo: bütün üsler', 'Fleet: all bases')}</button></div>` : ''}
       <div class="kv">
         <span>${L('Pist', 'Runway')}</span><span>${runway}</span>
         <span>${L('İniş yönü', 'Landing heading')}</span><span>${String(Math.round((ab.landingHeading() * 180) / Math.PI) % 360).padStart(3, '0')}° · ${L('süzülüş', 'glide slope')} ${(Math.atan(apr.glideTan) * 180 / Math.PI).toFixed(1)}°</span>
@@ -560,6 +561,9 @@ export class LeftPanel {
         // Üs transferi görev kartlarında yok: üs panelinden (2026-11-25)
         if (s?.airbase) g.planner.open(s.airbase, undefined, 'ferry');
         break;
+      case 'fleet':
+        g.modals.openFleet();
+        return;
       case 'research':
         g.modals.open('research', 'arac');
         return;

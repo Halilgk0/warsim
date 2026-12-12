@@ -11,12 +11,13 @@ import type { AAWeaponId } from '../sim/structures/airDefense';
 import { townBody, townTitle } from './town';
 import { marketBody, marketTitle, sellCandidate } from './market';
 import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, readyCount, sellArm, sellKey, sellQty } from './production';
+import { fleetBlock, fleetBody } from './fleet';
 import { $, esc } from './dom';
 import { L } from '../i18n';
 import { thanksBody, thanksTitle } from './thanks';
 import { XM_LIGHTS_HEAD } from './xmas';
 
-export type ModalKind = 'research' | 'settings' | 'market' | 'town' | 'factory' | 'pit' | 'thanks' | 'notice' | 'support';
+export type ModalKind = 'research' | 'settings' | 'market' | 'town' | 'factory' | 'fleet' | 'pit' | 'thanks' | 'notice' | 'support';
 
 /** Bildirim penceresinin düğmesi: tıklanınca pencere kapanır, sonra run çalışır. */
 export interface NoticeButton {
@@ -50,6 +51,8 @@ export class Modals {
   /** Üretim menüsünün fabrikası ve sekmesi. */
   private factoryId: number | null = null;
   private factoryTab: FactoryTab = 'ucak';
+  /** Filo penceresinde vurgulanan tür (üretimdeki "Serviste" sayısından gelindiyse). */
+  private fleetSpec: string | null = null;
   /** Yuva penceresi: batarya ve yuva. */
   private pit: { id: number; slot: number } | null = null;
   /** Teşekkür penceresi: ad ve toplam süre. */
@@ -129,6 +132,18 @@ export class Modals {
     this.isOpen = true;
     this.el.classList.remove('hidden');
     this.render();
+  }
+
+  /** Filo penceresi: hangi uçak hangi üste. spec: vurgulanıp görünür kılınacak tür. */
+  openFleet(spec: string | null = null): void {
+    this.fleetSpec = spec;
+    this.kind = 'fleet';
+    this.isOpen = true;
+    this.el.classList.remove('hidden');
+    this.render();
+    const list = this.el.querySelector<HTMLElement>('.fl-list');
+    const hit = list?.querySelector<HTMLElement>('.fl-ac.hit')?.closest<HTMLElement>('.fl-base');
+    if (list) list.scrollTop = hit ? hit.offsetTop - list.offsetTop - 4 : 0;
   }
 
   /** Üst çubuk ve U tuşu: açıksa kapat, yoksa takımın fabrikası. */
@@ -218,13 +233,14 @@ export class Modals {
 
   update(): void {
     if (!this.isOpen) return;
-    if (this.kind === 'factory' || this.kind === 'pit') {
+    if (this.kind === 'factory' || this.kind === 'fleet' || this.kind === 'pit') {
       // Yalnız değişen hücreler: düğme basılırken yenilenmesin
       const t = performance.now();
       if (t < this.next) return;
       this.next = t + 400;
       const body = this.el.querySelector<HTMLElement>('.modal-body');
-      if (!body || !patchCells(body, this.kind === 'factory' ? this.factoryHtml() : this.pitHtml())) this.render();
+      const html = this.kind === 'factory' ? this.factoryHtml() : this.kind === 'fleet' ? fleetBody(this.game, this.fleetSpec) : this.pitHtml();
+      if (!body || !patchCells(body, html)) this.render();
       return;
     }
     if (this.kind !== 'research' && this.kind !== 'market' && this.kind !== 'town') return;
@@ -243,6 +259,7 @@ export class Modals {
     const mainTop = main?.scrollTop ?? 0;
     const mainLeft = main?.scrollLeft ?? 0;
     const stTop = this.el.querySelector('.st-list')?.scrollTop ?? 0;
+    const flTop = this.el.querySelector('.fl-list')?.scrollTop ?? 0;
     let body = '';
     let title = '';
     if (this.kind === 'thanks') {
@@ -264,6 +281,9 @@ export class Modals {
     } else if (this.kind === 'factory') {
       title = L('Üretim', 'Production');
       body = this.factoryHtml();
+    } else if (this.kind === 'fleet') {
+      title = L('Filo', 'Fleet');
+      body = fleetBody(this.game, this.fleetSpec);
     } else if (this.kind === 'pit') {
       const s = this.game.world.structures.find((x) => x.id === this.pit?.id);
       title = L(`Silah yuvası ${(this.pit?.slot ?? 0) + 1}`, `Gun pit ${(this.pit?.slot ?? 0) + 1}`) + (s ? ` · ${s.name}` : '');
@@ -278,7 +298,7 @@ export class Modals {
     // Bildirim ana menünün ve hesap penceresinin de üstünde açılır
     this.el.classList.toggle('over', this.kind === 'notice' || this.kind === 'support');
     this.el.innerHTML = `
-      <div class="modal-card ${this.kind}${this.kind === 'factory' || this.kind === 'pit' || this.kind === 'research' || this.kind === 'thanks' || this.kind === 'notice' || this.kind === 'settings' || this.kind === 'support' ? ' steel' : ''}${this.kind === 'town' || this.kind === 'market' ? ' civic' : ''}">
+      <div class="modal-card ${this.kind}${this.kind === 'factory' || this.kind === 'fleet' || this.kind === 'pit' || this.kind === 'research' || this.kind === 'thanks' || this.kind === 'notice' || this.kind === 'settings' || this.kind === 'support' ? ' steel' : ''}${this.kind === 'town' || this.kind === 'market' ? ' civic' : ''}">
         <div class="modal-head"><h2>${title}</h2><button class="close" data-act="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
         <div class="modal-body">${body}</div>
       </div>`;
@@ -286,6 +306,8 @@ export class Modals {
     if (mb) mb.scrollTop = scroll;
     const st = this.el.querySelector('.st-list');
     if (st) st.scrollTop = stTop;
+    const fl = this.el.querySelector('.fl-list');
+    if (fl) fl.scrollTop = flTop;
     const tl = this.el.querySelector('.tl-scroll');
     if (tl && tlLeft !== null) tl.scrollLeft = tlLeft;
     const dos = this.el.querySelector('.rb-dos');
@@ -392,6 +414,32 @@ export class Modals {
         this.factoryId = Number(b.dataset.id);
         this.render();
         return;
+      case 'fab-fleet':
+        this.openFleet(b.dataset.id ?? null);
+        return;
+      case 'fl-map':
+      case 'fl-ac':
+      case 'fl-plan':
+      case 'fl-ferry': {
+        const base = g.world.airbaseById(Number(b.dataset.id));
+        if (!base) return;
+        const act = b.dataset.act;
+        if (act === 'fl-map') {
+          this.close();
+          g.focusStructure(base.s);
+          return;
+        }
+        // Soluk düğme de dokunuşu alır: nedeni söylenir (hazır uçak yok, pist kapalı, mürettebat yetmiyor)
+        const why = fleetBlock(g, base, act === 'fl-ac' ? b.dataset.spec : undefined);
+        if (why) {
+          g.toast(why, true);
+          return;
+        }
+        this.close();
+        if (act === 'fl-ac') g.planner.openWith(base, b.dataset.spec!);
+        else g.planner.open(base, undefined, act === 'fl-ferry' ? 'ferry' : undefined);
+        return;
+      }
       case 'fab-dest': {
         const fac = g.world.structures.find((x) => x.id === this.factoryId);
         const base = g.world.airbaseById(Number(b.dataset.id));

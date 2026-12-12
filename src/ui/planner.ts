@@ -228,6 +228,19 @@ export class Planner {
     this.render();
   }
 
+  /** Filo penceresinden (oyuncu bildirimi #90): bu uçak seçili, görev rolüne göre (avcı devriye, öbürleri kendi saldırısı). */
+  openWith(base: Airbase, specId: string): void {
+    const spec = SPECS[specId];
+    const type: MissionType = spec.role === 'bomber' ? 'levelBomb' : spec.role === 'diveBomber' ? 'diveBomb' : spec.role === 'attacker' ? 'attack' : 'cap';
+    this.open(base, undefined, type);
+    const n = this.eligible(type).some((e) => e.spec.id === specId)
+      ? Math.min(this.defaultCount(spec, this.readyOf(specId)), this.pickerMax(specId, {})) : 0;
+    if (n < 1) return;
+    this.st!.force = [this.newPick(spec, n)];
+    this.autoAltitude();
+    this.render();
+  }
+
   /** Oyuncunun kalkış yapılabilecek üsleri (planlayıcı başlığındaki seçim; oyuncu bildirimi #48). */
   private ownBases(): Airbase[] {
     return this.game.world.airbasesOf(this.game.playerTeam).filter((b) => b.usable || b === this.st?.base);
