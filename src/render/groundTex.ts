@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/math';
 const S = 256;
 let texture: THREE.DataTexture | null = null;
 
-function build(): THREE.DataTexture {
+function build(near = false): THREE.DataTexture {
   const rng = mulberry32(90210);
   // Dönemli değer gürültüsü: k hücrelik kafes kenarda sarar
   const lattice = (k: number): Float32Array => Float32Array.from({ length: k * k }, () => rng());
@@ -56,6 +56,7 @@ function build(): THREE.DataTexture {
       y += dy;
     }
   }
+  if (near) highPass(lum, 9);
   let mean = 0;
   for (const v of lum) mean += v;
   mean /= lum.length;
@@ -63,7 +64,7 @@ function build(): THREE.DataTexture {
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const v = Math.min(1, Math.max(0, lum[y * S + x] - mean + 0.5));
-      const tint = sample(lt, 9, x, y) - 0.5;
+      const tint = near ? 0 : sample(lt, 9, x, y) - 0.5;
       const k = (y * S + x) * 4;
       data[k] = Math.round(255 * Math.min(1, Math.max(0, v * (1 + 0.1 * tint))));
       data[k + 1] = Math.round(255 * v);
@@ -82,6 +83,26 @@ function build(): THREE.DataTexture {
   return t;
 }
 
+/** Büyük lekeleri çıkar (sarmalı kutu ortalaması, iki geçiş): geriye yalnız taneler ve saplar kalır. */
+function highPass(a: Float32Array, r: number): void {
+  let src = a;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [sx, sy] of [[1, S], [S, 1]]) {
+      const out = new Float32Array(S * S);
+      for (let j = 0; j < S; j++) {
+        let sum = 0;
+        for (let k = -r; k <= r; k++) sum += src[j * sy + ((k + S) % S) * sx];
+        for (let i = 0; i < S; i++) {
+          out[j * sy + i * sx] = sum / (2 * r + 1);
+          sum += src[j * sy + ((i + r + 1) % S) * sx] - src[j * sy + ((i - r + S) % S) * sx];
+        }
+      }
+      src = out;
+    }
+  }
+  for (let i = 0; i < a.length; i++) a[i] = 0.5 + (a[i] - src[i]) * 1.35;
+}
+
 /** Ortak doku (ilk çağrıda üretilir). */
 export function groundTexture(): THREE.DataTexture {
   texture ??= build();
@@ -90,3 +111,10 @@ export function groundTexture(): THREE.DataTexture {
 
 /** Gölgelendiricilere bağlanan ortak değer. */
 export const groundU = { terrGrass: { value: groundTexture() } };
+
+/** Boyanmış zeminin yakın ot dokusu: aynı saplar, büyük lekesiz (16 m'de bir tekrarlanan leke uzaktan nokta deseni oluyordu). */
+export const nearGrassU = { terrNear: { value: null as THREE.Texture | null } };
+export function nearGrass(): typeof nearGrassU {
+  nearGrassU.terrNear.value ??= build(true);
+  return nearGrassU;
+}

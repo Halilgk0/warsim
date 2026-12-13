@@ -13,6 +13,7 @@ import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
+import type { TexDone, TexJob } from './texWorker';
 
 type V3 = [number, number, number];
 type Geo = THREE.BufferGeometry;
@@ -936,7 +937,15 @@ function glazedNose(rows: JetSec[], o: {
     const h = y >= wy ? top - wy : wy - bot;
     return [(Math.abs(x) / sw) ** p, (Math.abs(y - wy) / Math.max(h, 1e-3)) ** p, wy] as const;
   };
-  const onDome = (x: number, y: number): [number, number] => {
+  // Noktalar bir kez hesaplanır (aynı girdi, aynı sonuç; sonuçlar yalnız okunur): bölünen üçgenler, ızgara ve çizgiler aynı
+  // noktaları defalarca istiyordu, B-29'un ilk kurulumunun üçte ikisi buradaydı (2026-12-13)
+  const memo = <T>(m: Map<string, T>, key: string, make: () => T): T => {
+    let v = m.get(key);
+    if (v === undefined) m.set(key, (v = make()));
+    return v;
+  };
+  const domeMemo = new Map<string, [number, number]>();
+  const onDome = (x: number, y: number): [number, number] => memo(domeMemo, `${x},${y}`, () => {
     let lo = backZ;
     let hi = tipZ;
     const inside = (z: number) => {
@@ -957,10 +966,11 @@ function glazedNose(rows: JetSec[], o: {
     }
     const [X, Y, wy] = fit(z, x, y);
     return [z, Math.atan2(Math.sign(y - wy) * Math.sqrt(Y), Math.sqrt(X))];
-  };
+  });
   // Yüzey noktası (pay dikte) ve dışa dik: komşu noktalardan
   type SP = { c: THREE.Vector3; n: THREE.Vector3 };
-  const surf = (z: number, a: number, sd: number, off: number): SP => {
+  const surfMemo = new Map<string, SP>();
+  const surf = (z: number, a: number, sd: number, off: number): SP => memo(surfMemo, `${z},${a},${sd},${off}`, () => {
     const P = (zz: number, aa: number) => new THREE.Vector3(...g.pt(Math.min(tipZ, Math.max(backZ, zz)), aa, 0, sd));
     const c = P(z, a);
     const e = 0.01;
@@ -969,14 +979,15 @@ function glazedNose(rows: JetSec[], o: {
     n.normalize();
     if (n.dot(c.clone().sub(new THREE.Vector3(0, g.at(z)[4], z - 0.5))) < 0) n.negate();
     return { c: c.addScaledVector(n, off), n };
-  };
+  });
   // Önden nokta: uç kesitinin içine düşen nokta uç kapağındadır (önü düz); clip verilirse z ondan geri gitmez
-  const frontPt = (x: number, y: number, sd: number, off: number, clip = -Infinity): SP => {
+  const frontMemo = new Map<string, SP>();
+  const frontPt = (x: number, y: number, sd: number, off: number, clip = -Infinity): SP => memo(frontMemo, `${x},${y},${sd},${off},${clip}`, () => {
     const [X, Y] = fit(tipZ, x, y);
     if (X + Y <= 1) return { c: new THREE.Vector3(sd * x, y, tipZ + off), n: new THREE.Vector3(0, 0, 1) };
     const [z, a] = onDome(x, y);
     return surf(Math.max(z, clip), a, sd, off);
-  };
+  });
   const sidesOf = (pts: [number, number][], isFront: boolean) =>
     pts.some(([u, q]) => (isFront ? u > 0.01 : Math.abs(Math.abs(q) - Math.PI / 2) > 1e-3)) ? [1, -1] : [1];
   // Yüzeye yatan yassı şerit: iki yan ve üst yüz
@@ -1401,16 +1412,141 @@ export function gltf() {
   return gltfLoader;
 }
 
+/**
+ * Yeni yüklenen Blender dokularını ekran kartına gönderen (gameRenderer.ts: kare başına bir doku); yoksa ilk çizimde gider.
+ * Bir türün üç dokusu aynı karede gidince oyun takılıyordu (2026-12-13). Model ancak dokuları gidince hazır sayılır.
+ */
+let uploader: ((list: THREE.Texture[]) => Promise<void>) | null = null;
+export function setTextureUploader(fn: (list: THREE.Texture[]) => Promise<void>): void {
+  uploader = fn;
+}
+export function uploadTextures(list: THREE.Texture[]): Promise<void> {
+  return uploader ? uploader(list) : Promise.resolve();
+}
+
 const texLoader = new THREE.TextureLoader();
-/** Pişirilmiş doku (public altındaki yol). glTF UV'si ters v ile yazılır: doku çevrilmeden yüklenir. */
-export async function bakedTexture(path: string, srgb: boolean): Promise<THREE.Texture> {
-  const t = await texLoader.loadAsync(`${import.meta.env.BASE_URL}${path}`);
+/** createImageBitmap seçenekleriyle güvenilir mi (GLTFLoader'ın sınaması: eski Safari ve Firefox seçenekleri yok sayıyor ya da bozuk uyguluyor). */
+const BITMAPS = (() => {
+  if (typeof createImageBitmap === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  if (/^((?!chrome|android).)*safari/i.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1] ?? -1) < 17) return false;
+  const fx = /Firefox\/(\d+)\./.exec(ua);
+  return !(fx && Number(fx[1]) < 98);
+})();
+/** Telefon ve tablet: uçak ve top dokuları yarı boyda (ekran kartında dörtte bir yer; tür başına ~50 MB yerine ~12 MB). */
+const SMALL_TEX = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** Aynı anda çözülmüş ama gönderilmemiş en çok resim (2048² resim 16 MB): birçok tür birden istenince bellek şişmesin. */
+const DECODE_SLOTS = 3;
+let decoding = 0;
+const decodeWait: (() => void)[] = [];
+
+/**
+ * Pişirilmiş doku (public altındaki yol). glTF UV'si ters v ile yazılır: doku çevrilmeden yüklenir. Oyunda (kuyruk varken) doku
+ * ekran kartına gidince döner.
+ * Dosya ana iş parçacığında çözülmez (2026-12-13): 2048² WebP ekran kartına giderken çözülünce kare ~30 ms, telefonda (işlemci
+ * 4× yavaş) ~150 ms takılıyordu. Tam boy createImageBitmap ile (tarayıcı arka planda çözer), telefonda yarı boy işçide
+ * (texWorker.ts; sayfadaki küçültme ana iş parçacığında kalıyordu). Gönderilen resim sonra kapatılır, yerine dosyanın kendisi
+ * (img) konur: başka çizici (hangar vitrini) ya da yeniden kurulan bağlam ondan yükler. Görsel araçlarında (kuyruk yok), eski
+ * Safari ve Firefox'ta ve çözülemeyen dosyada eski yol (TextureLoader; resim gönderilirken çözülür).
+ * shrink: telefonda yarı boy (uçak ve top dokuları; en az 1024 olanlar).
+ */
+export async function bakedTexture(path: string, srgb: boolean, shrink = false): Promise<THREE.Texture> {
+  const url = `${import.meta.env.BASE_URL}${path}`;
+  const fast = uploader && BITMAPS ? await bitmapTexture(url, srgb, shrink && SMALL_TEX) : null;
+  if (fast) return fast;
+  const t = texSetup(await texLoader.loadAsync(url), srgb);
+  await uploadTextures([t]);
+  return t;
+}
+
+function texSetup(t: THREE.Texture, srgb: boolean): THREE.Texture {
   t.flipY = false;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = 4;
   return t;
 }
-const skinTexture = (f: string, srgb: boolean) => bakedTexture(`ucak/${f}`, srgb);
+
+/** Arka planda çözülen doku, gönderilmiş olarak; çözülemezse null (eski yol). */
+async function bitmapTexture(url: string, srgb: boolean, half: boolean): Promise<THREE.Texture | null> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`doku ${res.status}: ${url}`);
+  const blob = await res.blob();
+  if (decoding < DECODE_SLOTS) decoding++;
+  else await new Promise<void>((go) => decodeWait.push(go));
+  try {
+    const bmp = (half ? await decodeInWorker(blob, srgb) : null) ?? await decodeHere(blob, srgb);
+    if (!bmp) return null;
+    const t = texSetup(new THREE.Texture(bmp), srgb);
+    t.needsUpdate = true;
+    await uploadTextures([t]);
+    retire(t, blob, bmp);
+    return t;
+  } finally {
+    // Sıradakine yer devredilir
+    const next = decodeWait.shift();
+    if (next) next();
+    else decoding--;
+  }
+}
+
+/** Tam boy, tarayıcının arka planında; renk dönüşümü ve alfa TextureLoader yolundaki gibi (renk dokusunda varsayılan, ötekilerde hiç). */
+async function decodeHere(blob: Blob, srgb: boolean): Promise<ImageBitmap | null> {
+  try {
+    return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: srgb ? 'default' : 'none' });
+  } catch {
+    return null;
+  }
+}
+
+let texWorker: Worker | null | undefined;
+const texJobs = new Map<number, (bmp: ImageBitmap | null) => void>();
+let texJobId = 0;
+/** Yarı boy, işçide (texWorker.ts); işçi açılamazsa ya da çözemezse null. */
+function decodeInWorker(blob: Blob, srgb: boolean): Promise<ImageBitmap | null> {
+  if (texWorker === undefined) {
+    try {
+      const w = new Worker(new URL('./texWorker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<TexDone>) => {
+        texJobs.get(e.data.id)?.(e.data.bmp);
+        texJobs.delete(e.data.id);
+      };
+      // Açılamadı (eski tarayıcı): bekleyenler tam boy çözülür, işçi bir daha denenmez
+      w.onerror = () => {
+        texWorker = null;
+        w.terminate();
+        for (const done of texJobs.values()) done(null);
+        texJobs.clear();
+      };
+      texWorker = w;
+    } catch {
+      texWorker = null;
+    }
+  }
+  const w = texWorker;
+  if (!w) return Promise.resolve(null);
+  return new Promise((done) => {
+    const job: TexJob = { id: ++texJobId, blob, srgb };
+    texJobs.set(job.id, done);
+    w.postMessage(job);
+  });
+}
+
+/**
+ * Gönderilen resmi bırak (2048² resim bellekte 16 MB tutar): yerine dosyanın kendisi (img; tarayıcı çözülmüş hâlini gerekince
+ * atar). Sürüm artmaz: gönderildiği çizici yeniden yüklemez, başka çizici img'den (tam boy) yükler.
+ */
+function retire(t: THREE.Texture, blob: Blob, bmp: ImageBitmap): void {
+  const src = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(src);
+    if (t.source.data === bmp) t.source.data = img;
+    bmp.close();
+  };
+  img.onerror = () => URL.revokeObjectURL(src);
+  img.src = src;
+}
+const skinTexture = (f: string, srgb: boolean) => bakedTexture(`ucak/${f}`, srgb, true);
 
 async function loadSkin(kind: string): Promise<void> {
   const loader = await gltf();
@@ -1452,8 +1588,8 @@ async function loadSkin(kind: string): Promise<void> {
     });
     glbSkin.set(kind, { geos, albedo, normal, aos });
   }
-  // Bu türün önbellekteki modelleri yeniden kurulsun
-  const own = (k: string) => skinOf(k.split('|')[0]) === kind;
+  // Bu türün önbellekteki ayrıntılı modelleri yeniden kurulsun (sade model Blender'dan etkilenmez)
+  const own = (k: string) => skinOf(k.split('|')[0]) === kind && !k.endsWith('|0');
   for (const k of [...geoCache.keys()]) if (own(k)) geoCache.delete(k);
   for (const k of [...parkedCache.keys()]) if (own(k)) parkedCache.delete(k);
   skinVersion++;
@@ -1495,19 +1631,48 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   return m;
 }
 
+/** Boya malzemesi Blender'da pişirilmiş dokularla. */
+function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }): THREE.MeshPhongMaterial {
+  m.map = sk.albedo;
+  m.normalMap = sk.normal;
+  m.aoMap = sk.aos;
+  m.aoMapIntensity = 1;
+  m.defines = { ...m.defines, SKIN_BAKED: '', SKIN_BAKED_COLOR: '' };
+  const key0 = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key0()}-bakedc`;
+  return m;
+}
+
+/**
+ * Boya türü başına boş birer malzeme: ilk uçak kalkınca ya da üsse yaklaşınca derleme beklenmesin (warm.ts). Ayrıntılı modelde
+ * üç sürüm: Blender dokulu, doku inene dek çizilen kodla boyanmış (eskiden hazırlanmıyordu: Il-2 taarruzunda ilk kalkışta oyun
+ * ~0,6 sn donuyordu, 2026-12-13) ve MiG-15'in normal ve AO dokulu boyası.
+ */
+function skinWarmMaterials(detail: number): THREE.Material[] {
+  const albedo = new THREE.Texture();
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.Texture();
+  return (['matte', 'gloss', 'metal'] as const).flatMap((finish) => {
+    const make = () => skinMaterial({ livery: { finish, top: [0x808080], under: 0x808080 }, noseZ: 0, span: 10, soot: [], marks: [], nation: null }, detail);
+    if (!detail) return [make()];
+    const list = [bakedPaint(make(), { albedo, normal: tex, aos: tex }), make()];
+    if (finish === 'metal') {
+      const m = make();
+      m.normalMap = tex;
+      m.aoMap = tex;
+      m.defines = { ...m.defines, SKIN_BAKED: '' };
+      const key = m.customProgramCacheKey.bind(m);
+      m.customProgramCacheKey = () => `${key()}-baked`;
+      list.push(m);
+    }
+    return list;
+  });
+}
+
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
-  if (sk) {
-    m.map = sk.albedo;
-    m.normalMap = sk.normal;
-    m.aoMap = sk.aos;
-    m.aoMapIntensity = 1;
-    m.defines = { ...m.defines, SKIN_BAKED: '', SKIN_BAKED_COLOR: '' };
-    const key0 = m.customProgramCacheKey.bind(m);
-    m.customProgramCacheKey = () => `${key0()}-bakedc`;
-    return m;
-  }
+  if (sk) return bakedPaint(m, sk);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
   m.aoMap = glbMigTex.ao;
@@ -10363,14 +10528,99 @@ const _ray = new THREE.Raycaster();
 const _o = new THREE.Vector3();
 const _dn = new THREE.Vector3();
 
-/** Model geometrisi üzerinde ışın yoklaması (arma, iniş takımı, egzoz yerleşimi için). */
-class Probe {
+/**
+ * Dikey yoklamanın ızgarası: xz düzleminde hücre başına, izdüşümü hücreye değen üçgenler. Eskiden her dikey ışın bütün üçgenlere
+ * bakıyordu: kanat veteri ~150 ışın, roketli ya da bombalı uçağın askı yerleri model başına 0,6 sn sürüyor, uçak ilk kez
+ * çizildiğinde oyun donuyordu (2026-12-13).
+ */
+interface ProbeGrid { x0: number; z0: number; cs: number; nx: number; nz: number; cells: number[][]; pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; index: THREE.BufferAttribute | null }
+const _pa = new THREE.Vector3();
+const _pb = new THREE.Vector3();
+const _pc = new THREE.Vector3();
+
+/** Model geometrisi üzerinde ışın yoklaması (arma, iniş takımı, egzoz, askı yerleşimi için). */
+export class Probe {
   private readonly mesh: THREE.Mesh;
+  private grid: ProbeGrid | null = null;
   constructor(g: Geo) {
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   }
-  /** (x, z) noktasında yukarıdan / aşağıdan ilk yüzey. */
+  private vertex(G: ProbeGrid, t: number, k: number, v: THREE.Vector3): THREE.Vector3 {
+    const i = G.index ? G.index.getX(t * 3 + k) : t * 3 + k;
+    return v.fromBufferAttribute(G.pos, i);
+  }
+  private buildGrid(): ProbeGrid {
+    const g = this.mesh.geometry as Geo;
+    const pos = g.getAttribute('position');
+    const index = g.index;
+    const n = (index ? index.count : pos.count) / 3;
+    const G: ProbeGrid = { x0: 0, z0: 0, cs: 1, nx: 0, nz: 0, cells: [], pos, index };
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    if (!(x1 >= x0)) return G;
+    G.cs = Math.max(0.04, Math.max(x1 - x0, z1 - z0) / 96);
+    G.x0 = x0;
+    G.z0 = z0;
+    G.nx = Math.floor((x1 - x0) / G.cs) + 1;
+    G.nz = Math.floor((z1 - z0) / G.cs) + 1;
+    G.cells = Array.from({ length: G.nx * G.nz }, () => []);
+    for (let t = 0; t < n; t++) {
+      const a = this.vertex(G, t, 0, _pa);
+      const b = this.vertex(G, t, 1, _pb);
+      const c = this.vertex(G, t, 2, _pc);
+      // Dik üçgen (xz izdüşümü çizgi): dikey ışın ona değmez
+      if ((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z) === 0) continue;
+      const i0 = Math.floor((Math.min(a.x, b.x, c.x) - x0) / G.cs);
+      const i1 = Math.floor((Math.max(a.x, b.x, c.x) - x0) / G.cs);
+      const j0 = Math.floor((Math.min(a.z, b.z, c.z) - z0) / G.cs);
+      const j1 = Math.floor((Math.max(a.z, b.z, c.z) - z0) / G.cs);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) G.cells[i + j * G.nx].push(t);
+    }
+    return G;
+  }
+  /** (x, z) noktasında yukarıdan / aşağıdan ilk yüzey (ışın y = ±40'tan). */
   vertical(x: number, z: number, fromTop: boolean): THREE.Intersection | null {
+    const G = (this.grid ??= this.buildGrid());
+    const i = Math.floor((x - G.x0) / G.cs);
+    const j = Math.floor((z - G.z0) / G.cs);
+    if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return null;
+    let best = -1;
+    let by = fromTop ? -Infinity : Infinity;
+    for (const t of G.cells[i + j * G.nx]) {
+      const a = this.vertex(G, t, 0, _pa);
+      const b = this.vertex(G, t, 1, _pb);
+      const c = this.vertex(G, t, 2, _pc);
+      const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+      const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+      const l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+      const l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+      const y = l1 * a.y + l2 * b.y + l3 * c.y;
+      if (y > 40 || y < -40) continue;
+      if (fromTop ? y > by : y < by) {
+        by = y;
+        best = t;
+      }
+    }
+    if (best < 0) return null;
+    const a = this.vertex(G, best, 0, _pa);
+    const b = this.vertex(G, best, 1, _pb);
+    const c = this.vertex(G, best, 2, _pc);
+    const normal = THREE.Triangle.getNormal(a, b, c, new THREE.Vector3());
+    return { distance: fromTop ? 40 - by : by + 40, point: new THREE.Vector3(x, by, z), face: { a: 0, b: 0, c: 0, normal, materialIndex: 0 }, faceIndex: best, object: this.mesh };
+  }
+  /** Izgarasız yoklama: deneme için (vertical ile aynı sonucu vermeli). */
+  verticalSlow(x: number, z: number, fromTop: boolean): THREE.Intersection | null {
     _o.set(x, fromTop ? 40 : -40, z);
     _dn.set(0, fromTop ? -1 : 1, 0);
     _ray.set(_o, _dn);
@@ -11115,10 +11365,41 @@ function smallParts(
   return { dark, pilot, navRed, navGreen };
 }
 
+/**
+ * Blender dokusu beklenen türün yordamsal kurulumu (2026-12-13): doku gelince yalnız boyalı geometri ve kaplama değişir, model
+ * baştan kurulmaz. Eskiden yeni tür ilk göründüğünde iki kez kuruluyordu (kodla boyalı, sonra dokulu; her biri telefonda ~150–200 ms
+ * takılma). Dokulu model türetilince silinir (kodla kurulan gövde bellekte kalmasın). MiG-15 burada değil: gövdesi Blender'da
+ * kurulu, tanımı (defineModel) glb'ye bağlı.
+ */
+type BaseModel = { c: Omit<CachedModel, 'skin'>; info: SkinInfo };
+const bases = new Map<string, BaseModel>();
+
+/** Türün modeli kurulu mu (yoksa ilk kurulum pahalı: gameRenderer.ts yeni türleri kare başına bir kurar). */
+export function modelBuilt(kind: string, detail: number): boolean {
+  const key = `${kind}|${detail}`;
+  return geoCache.has(key) || bases.has(key);
+}
+
 function cached(kind: string, detail: number): CachedModel {
   const key = `${kind}|${detail}`;
   let c = geoCache.get(key);
   if (c) return c;
+  const base = bases.get(key) ?? baseModel(kind, detail);
+  bases.delete(key);
+  c = { ...base.c, skin: markSkin(bakedSkin(kind, detail, skinMaterial(base.info, detail))) };
+  // Blender'da dokulanmış uçak: boyalı geometri UV'li olanla değişir (aynı şekil; yalnız yüksek ayrıntıda)
+  const sk = detail ? glbSkin.get(kind) : undefined;
+  if (sk) {
+    c.solid = sk.geos.get('solid') ?? c.solid;
+    c.solidLod = sk.geos.get('solidlod') ?? null;
+    c.joints = c.joints.map((j) => ({ ...j, solid: sk.geos.get(`j${j.name}`) ?? j.solid, solidLod: sk.geos.get(`j${j.name}lod`) ?? null }));
+  } else if (detail && SKIN_KINDS.has(kind)) bases.set(key, base);
+  geoCache.set(key, c);
+  return c;
+}
+
+/** Modelin yordamsal kurulumu (kaplama malzemesi ve Blender geometrisi cached()'te). */
+function baseModel(kind: string, detail: number): BaseModel {
   // Yerleşim yoklamaları (arma, takım, egzoz, namlu) düşük ayrıntılı geometride: sonuç aynı, ışın testi çok daha az
   const low = detail ? cached(kind, 0) : null;
   DETAIL = detail;
@@ -11175,7 +11456,7 @@ function cached(kind: string, detail: number): CachedModel {
       detail: detailGeo([{ geos: bp.dark, ...dark }, { geos: bp.pilot, ...LOOK.pilot }]),
     };
   });
-  c = {
+  const c: Omit<CachedModel, 'skin'> = {
     solid,
     glass: opt(byPart.glass),
     detail: detailGeo([
@@ -11186,7 +11467,6 @@ function cached(kind: string, detail: number): CachedModel {
     ]),
     joints,
     disc: discGeo(def.props),
-    skin: markSkin(bakedSkin(kind, detail, skinMaterial(info, detail))),
     gear: opt(gear),
     props: def.props,
     emitters: def.emitters ? def.emitters.map((e) => new THREE.Vector3(...e)) : contrailEmitters(bb, spec, def.props),
@@ -11200,18 +11480,7 @@ function cached(kind: string, detail: number): CachedModel {
   DETAIL = 1;
   RES = 1;
   setAirfoilRes(10);
-  // Blender'da dokulanmış uçak: boyalı geometri UV'li olanla değişir (aynı şekil; yalnız yüksek ayrıntıda)
-  const sk = detail ? glbSkin.get(kind) : undefined;
-  if (sk) {
-    c.solid = sk.geos.get('solid') ?? c.solid;
-    c.solidLod = sk.geos.get('solidlod') ?? null;
-    for (const j of c.joints) {
-      j.solid = sk.geos.get(`j${j.name}`) ?? j.solid;
-      j.solidLod = sk.geos.get(`j${j.name}lod`) ?? null;
-    }
-  }
-  geoCache.set(key, c);
-  return c;
+  return { c, info };
 }
 
 /**
@@ -11671,6 +11940,15 @@ export function isSkinMaterial(m: THREE.Material): boolean {
 }
 
 const parkedCache = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]>();
+
+/**
+ * Uçakların ortak malzemeleri (uçan uçakta tek ağ, park edende örnekli ağ) ve pervane diski: yükleme ekranında önceden derlenir
+ * (warm.ts).
+ */
+export function aircraftMaterials(detail: number): { shared: THREE.Material[]; disc: THREE.Material } {
+  // Dış yükler de (bomba, roket, tank): roketli Il-2 ilk kalkınca derlenip oyunu ~60 ms donduruyordu
+  return { shared: [GLASS[detail], DETAIL_MAT[detail], DARK[detail], ...skinWarmMaterials(detail), ...Object.values(STORE_MAT)], disc: discMaterial(3) };
+}
 
 /**
  * Yerde duran uçağın parçaları malzeme başına tek geometride (eklemler dönmemiş hâlde model ekseninde kalır): gövde ve

@@ -10,6 +10,8 @@ import { GRID, ROAD_HALF, ROAD_VERGE } from '../sim/roads';
 import { groundLevel, terrainEdits } from '../sim/terrain';
 import { linkAtmosphere } from './atmosphere';
 import { SNOW_PARS, snowU } from './snow';
+import { linkCloudShadow } from './clouds';
+import { BAKE_SUN_GLSL, bakeU } from './groundBake';
 
 const ASPHALT = new THREE.Color(0x7f7a72);
 const VERGE = new THREE.Color(0xb9b0a0);
@@ -78,18 +80,22 @@ function toGeometry(o: Buf, colorSize = 3): THREE.BufferGeometry {
 }
 
 /**
- * Yolun karı (kış görünümü, snow.ts): kenar ve orta karlı, iki tekerlek izi açılmış; kavşaklarda iz yok, dünya gürültüsüyle
- * çiğnenmiş kar (üst üste binen uç kapakları aynı renkte olsun: iki yolun izi birbirine karışıp kıpırdamasın).
+ * Yol: bulutların, yapıların ve ağaçların gölgesi altındaki zeminle aynı (groundBake.ts). Kış görünümünde (snow.ts) kenar ve
+ * orta karlı, iki tekerlek izi açılmış; kavşaklarda iz yok, dünya gürültüsüyle çiğnenmiş kar (üst üste binen uç kapakları aynı
+ * renkte olsun: iki yolun izi birbirine karışıp kıpırdamasın).
  */
-function roadSnow(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+function roadMaterial(): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
-    Object.assign(shader.uniforms, snowU);
+    linkCloudShadow(shader);
+    Object.assign(shader.uniforms, snowU, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 road;\nvarying vec2 vRoad;\nvarying vec3 vRW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = road; vRW = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vRoad;\nvarying vec3 vRW;\n${SNOW_PARS}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vRoad;\nvarying vec3 vRW;\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= gBakeSun( vCloudW.xz, fwidth( vCloudW.xz ) );')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         if ( snowOn > 0.0 ) {
           vec2 lp = mod( vRW.xz, 8192.0 );
@@ -109,13 +115,13 @@ function roadSnow(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
           diffuseColor.rgb = mix( diffuseColor.rgb * vec3( 0.8, 0.8, 0.84 ), snowShade( 0.58 + r * 0.9 ), k * 0.96 );
         }`);
   };
-  m.customProgramCacheKey = () => 'road';
+  m.customProgramCacheKey = () => 'roadRibbon';
   return m;
 }
 
 /** Dünyadaki bütün yolların tek ağı. */
 export class RoadLayer {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), roadSnow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial());
   private key = '';
   private world: World | null = null;
 
@@ -142,7 +148,7 @@ export class RoadLayer {
 
 /** Kurulacak yolun önizlemesi (yarı saydam şerit) ya da başlangıç noktası işareti. */
 export class RoadGhost {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8f6e4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8f6e4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
   private key = '';
 
   constructor() {
@@ -225,7 +231,7 @@ function band(o: Buf, ax: number, az: number, bx: number, bz: number, edge: numb
 export class RoadMarks {
   readonly mesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ color: 0xd8f6e4, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    new THREE.MeshBasicMaterial({ color: 0xd8f6e4, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }),
   );
   private key = '';
 
@@ -296,7 +302,7 @@ export class BuildGrid {
     geo.setIndex(idx);
     // Standart malzeme üstüne: logaritmik derinlik ve renk düzeni three.js'ten gelir, yalnız saydamlık ızgaradan
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xeefaf2, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      color: 0xeefaf2, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     mat.onBeforeCompile = (shader) => {
@@ -407,7 +413,7 @@ export class FootprintGhost {
     geo.setAttribute('fp', new THREE.BufferAttribute(fp, 2));
     geo.setIndex(idx);
     const mat = new THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     mat.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);

@@ -77,7 +77,7 @@ export class Contrails {
     this.geo.setIndex(new THREE.BufferAttribute(this.idxA, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({
-      color: 0xfbfbf8, map: softEdge(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      color: 0xfbfbf8, map: softEdge(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;

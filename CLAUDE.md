@@ -479,7 +479,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Düşük: her yerde uzak ağ + 512 atlas; Orta 6 km / Yüksek 9 km içinde `public/kaya/kaya.glb` + 1024/2048 atlas ve normal (yalnız
     Kanyonlar açılınca iner). Yeniden üretim: `kaya.py` → `kaya_doku.mjs`, glb ve `pillarShapes.ts` kopyalanır; denetim
     `tools/sim/kaya_kalibi`. Çöl görünümü `biome: 'desert'`:
-    kaya ve zemin piksel başına (`desertRock.ts`), arazi kapalılığı (`terrain.ts` `desertOcc`), ardıç ve adaçayı çalıları (`scenery.ts`).
+    kaya ve zemin piksel başına (`desertRock.ts`), zeminin girdileri dokulardan (aşağıda "Kanyonlar zemini"), ardıç ve adaçayı çalıları (`scenery.ts`).
     Önizleme `MapDef.preview` (sütunsuz; sütun listesi kurmak birkaç saniye). Düzleştirme aralığı `MapDef.flat`. Görüntü aracı
     `tools/sim/harita_bak`. Haritanın ötesi deniz değil, kaba çöl halkası (`render/terrain.ts` `desertOuter`: ~14 bin üçgen + kenar perdesi;
     iç kenarı kenar profilinin altında, kanyon ağzında boşluk kalmasın). Görünmez duvar (bütün haritalar): kameranın baktığı nokta
@@ -501,9 +501,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `FLORA_DIST` 0,6 / 1,8 / 6 (`shadow`: gölgenin açıldığı kamera uzaklığı çarpanı 0,65 / 1 / 1,8, `shadows.ts` `reach`).
       Bitki gölgesi (`plantShadow.ts`, yalnız Yüksek + Güneş gölgesi): sade kopyadan vekil (renk ve derinlik yazmaz, yalnız gölge haritasının
       yenilendiği karede görünür); yapraklı ağaçlar da. Yakın halka bitki uzaklığıyla büyür (`scenery.ts` `ringRadius`). Ölçüm (4×, telefon benzetimi; `dokum.cjs` tür başına üçgen): en ağır yer Orta 2,4 M, Yüksek 3,3 M, kare ≤ 10 ms.
-    - Nehir: taban nehre ~1,5 km'lik eğimle iner (`mapKanyon.ts`); su derinliği işaretli (`terrain.ts` `water = -h`: kıyı üçgenin
-      içinden geçer, merdiven yok). Çölde su altı köşeler de çöl rengi (genel kıyı rengi kıyıya mavi şerit sızdırıyordu); nehrin rengi
-      gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay 0,35 m (bütün haritalar).
+    - Nehir: taban nehre ~1,5 km'lik eğimle iner (`mapKanyon.ts`); su derinliği işaretli ve piksel başına (yükseklik dokusundan,
+      `terrain.ts` `DZ_FS`: `vWater = -h`; kıyı pikselin içinden geçer, merdiven yok). Çölde su altı da çöl rengi (genel kıyı rengi kıyıya
+      mavi şerit sızdırıyordu); nehrin rengi gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay 0,35 m (bütün haritalar).
     - Erken erişim girişindeki "yapım aşamasında" uyarısı kaldırıldı (2026-12-02, kullanıcı).
   - **Yapraklı ağaçlar ve ladin** (2026-12-02, `render/leafTrees.ts`; `bitki.py ... agac` → `public/bitki/agac.glb`): bütün haritalarda
     Orta/Yüksek'te yakın halkanın ağaçları Blender modeli (meşe, ıhlamur, karaağaç; çöl dışında iğne yapraklılar ladin). Konumlar ve
@@ -578,6 +578,32 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       flak hasarı hiç görünmüyordu). Bataryanın isabet ettirdiği ve düşürdüğü uçak sayısı panelde (`AASite.hits/kills`, kayıtta).
   - `atmosphere.ts`: gök kubbesi, güneş, yükseklik sisi (three.js sis parçalarının yerine). Kendi `onBeforeCompile`'ı
     olan malzeme `linkAtmosphere` çağırmalı, yoksa sisi bozulur.
+  - `clouds.ts` (2026-12-13, kullanıcı onayladı: "yukarıdan bakınca daha güzel bulutlar"): bulut başına öz gölge. Her parçacık
+    bulutunun tabanda oturan yarım elipsoidini taşır (`cShape`: merkeze göre yer, yatay ve dikey yarıçap; stratokümülüste yatay
+    yarıçap eksi, sirrüste 0 = gölgesiz); piksel başına güneşe doğru bulutun içinde kalan yol (`cLit`, alçak güneşte ışık daha derine
+    işler). Parçacığın küre normali yalnız yarı payda (tam payda alttan her parçacık kabarcık gibi parlıyordu). Kümülüsün çekirdeği
+    iri gürültüyle delinmez, ortada kubbenin alt yarısında iri bir çekirdek parçacık var (sayı üretecine dokunmaz; küçük bulut halka
+    gibi kalıyordu). Yer gölgesi parçacıklardan çizilir (`buildShadow`, Yüksek 2048, Orta 1536). Yük eskisinden az (telefon boyunda
+    bulutun payı 0,25–0,80 → 0,13–0,45 ms, masaüstü kartı). Denetim scratchpad `grafik/bulut_bak.cjs` (yukarıdan, alttan, akşam),
+    `bulut_olc.cjs` (bulutlu/bulutsuz kare).
+  - `bloom.ts` (2026-12-13, parlama ışığı): yalnız Yüksek'te ve Ayarlar → Grafik → Parlama ışığı açıkken (dokunmatik cihazda kapalı
+    başlar; `EXT_color_buffer_float` yoksa kilitli: `device.hdr`; video kaydında yok). Sahne ekran boyunda, 4 örnekli, yarım kayan
+    noktalı hedefe çizilir. Hedef three.js'e XR hedefi diye tanıtılır (`isXRRenderTarget`): malzemeler ton eşlemeyi ve sRGB'yi ekrandaki
+    gibi kendileri yapar, gölgelendiriciler aynı kalır, parlama kapalıyken görüntü birebir aynı. Işık alfada taşınır ("1 + fazla"):
+    - Opak yüzey, ton eşlemeden önceki en parlak kanalının `GLOW_FROM`'u (1,5) aşan kısmını alfaya ekler (`atmosphere.ts`
+      `tonemapping_fragment`; gök kubbesinde güneş diski ve ay). Sis ve önündeki saydam yüzey (duman, bulut) bunu karışımla
+      kendiliğinden azaltır. Güneşteki beyaz duvar ve kar ışımaz; metalin parlak noktası, deniz pırıltısı ve güneş ışır.
+    - Işık kaynağı olan saydam katmanlar (ateş katmanı, iz mermisi) ikiz çizimle ışır (`glowTwin`, `glowTwinMaterial`): ışığının
+      `fxGlow` payını (gündüz 0,2, gece 0,6; `setFxNight`) alfaya yazar. Toplamaz, en büyüğünü tutar: patlamada üst üste binen
+      parçacıklar beyaz bir top yapıyordu. Yeni ışık kaynağı da ikiz alır.
+    - Yere düşen ışık lekesi (ateşin yer aydınlığı, lamba havuzu) `additiveNoGlow` kullanır: toplamalı karışım alfaya kaynak
+      alfasının karesini ekler, leke bütün dörtgeniyle ışıyordu. Yeni toplamalı ışık lekesi de bunu kullanmalı.
+    - Süzgeç yarım çözünürlükte (parlaklıkla ters ağırlık: tek piksellik pırıltı yanıp sönmez), 1/32'ye dek küçültülüp büyütülür;
+      ekrana en parlak kanala göre yumuşak doyumla eklenir (hale beyaza değil kendi rengine doyar). Geçişlerin gölgelendiricileri
+      yükleme ekranında derlenir (`prepare`). Takılma önerisi Yüksek'te önce parlamayı kapatmayı önerir (`perfWatch.ts`).
+    - Yük (ekran kartı zamanlayıcısı, masaüstü kartı): 1688×780'de +0,26–0,53 ms, 1920×1080'de ~+0,4 ms. Denetim scratchpad
+      `grafik/parlama_bak.cjs` (uçak, gün batımı, üs), `parlama_ates.cjs` (ateş, patlama, iz mermisi), `parlama_olc.cjs` (hedefteki
+      fazlanın dağılımı), `parlama_sure3.cjs` (ekran kartı süresi; duvar saatiyle ölçüm bu makinede çok gürültülü).
   - `arch.ts`: yapı yüzeyleri tek gölgelendiricide yordamsal (doku dosyası yok). İnce ayrıntı `aFade` ile yalnız
     yakında hesaplanır; yeni desen de böyle sönmeli (uzakta hem kıpırtı hem maliyet olmasın).
   - `lamps.ts`: yapı ışıkları (kameraya dönük lambalar, yerde ışık havuzları). Akşam `archNight` ile yanar; gündüz
@@ -610,8 +636,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     oyuncunun yolları dışa doğru sönen kuşakla vurgulanır (`RoadMarks`; payı kamera uzaklığıyla büyür); dokunmatikte vurgulu yola
     dokunmak yolu hemen başlatır, "Başlat" düğmesi yalnız masaüstünde (#84). Yerleştirirken model
     ya da silüet gösterilmez, yalnız süslü taban işareti (`FootprintGhost`; 2026-11-12 kararı: hangi tasarımın geleceği
-    kurulunca belli olur). Çizici logaritmik derinlik kullanır: kendi
-    gölgelendiricisi olan ağ derinlikte kaybolur, standart malzemeyi `onBeforeCompile` ile genişlet.
+    kurulunca belli olur). Derinlik düz 24 bit (2026-12-13, `gameRenderer.ts` `makeRenderer`): yakın düzlem kameranın yerden
+    yüksekliğiyle büyür (`camera.ts` `apply`, `plainDepth`). Logaritmik derinlik yalnız video kaydında ve derinliği 24 bitten az
+    cihazda kalır (geliştirmede `?logz`); kendi gölgelendiricisi olan ağ orada da çalışmalı: standart malzemeyi `onBeforeCompile`
+    ile genişlet. `scorch.ts`'teki yükseklik payı logaritmik derinlik içindi, iki kipte de duruyor.
   - `ground.ts`: yapıyı araziye oturtur (eğime göre). Düz alanın dışında kalan ya da yanına kurulan yapının
     düzleştirmesiyle arazisi değişen parçalar inilir: ince parçalar (arsa, yol, çit) eğimi izler, gövdeler bütün olarak
     kayar ve alt köşeleri toprağa uzar, çatılar altlarındaki gövdeyle gider. ArchBatch parça bilgisini (`userData.parts`)
@@ -684,6 +712,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Ham çıktılar `tools/blender/cikti` (git dışı). Service worker'a girmez (internetsizken kodla boyanmış model).
       - İsteğe bağlı: tür ilk kez çizilince yüklenir (`models.ts` `requestSkin`); o zamana dek kodla boyanmış model, yüklenince
         model yerinde yenilenir (`gameRenderer.ts` `remodel`, park eden uçaklar `skinStamp` ile). Açılışta hiçbiri yüklenmez.
+      - Doku yükleme (2026-12-13, `models.ts` `bakedTexture`): dosya ana iş parçacığında çözülmez. Tam boy `createImageBitmap` ile
+        (tarayıcı arka planda çözer); dokunmatik cihazda (`(pointer: coarse)`) uçak ve top dokuları yarı boy, işçide (`texWorker.ts`;
+        sayfadaki küçültme ana iş parçacığında kalıyordu). Ekran kartında tür başına ~50 MB yerine ~12 MB. Kaya dokuları tam boy.
+        Aynı anda en çok 3 çözülmüş resim bekler (`DECODE_SLOTS`). Gönderilen resim kapatılır, yerine dosyanın kendisi (img) konur
+        (`retire`): hangar vitrini ve yeniden kurulan grafik bağlamı ondan tam boy yükler (eski davranış). Kuyruk yoksa (görsel
+        araçları), eski Safari ve Firefox'ta ve çözülemeyen dosyada eski yol (TextureLoader). Dokulu türün yordamsal modeli bir kez
+        kurulur (`bases`): doku gelince yalnız Blender geometrisi ve kaplama değişir (eskiden baştan, telefonda 160–230 ms); MiG-15
+        hariç (gövdesi glb'den). Akında yeni türlerin modeli kare başına bir kurulur (`syncAircraft` `spread`, `modelBuilt`; yükleme
+        ekranında ve kayıtta hepsi birden). Camlı burnun noktaları bir kez hesaplanır (`glazedNose` `memo`; B-29'un kurulumu yarıya).
+        Ölçüm (telefon benzetimi, işlemci 4× yavaş): yeni türün dokuları gelirken en uzun kare 157–193 → 19–41 ms; üç yeni türden
+        4'er uçak (B-29, Lancaster, Tempest) görüşe girince hepsinin hazır olması canlıda 11,8 sn (5,9 sn'lik iki donma), yenide
+        1,6 sn (en uzun kare 0,45 sn); masaüstünde 3,4 → 0,5 sn (en uzun 1,9 sn → 70 ms). Yarı boy doku 30 m'den bakışta gözle
+        ayrılmaz (ortalama piksel farkı < 0,05/255); tam boy yol TextureLoader'la piksel piksel aynı. Denemeler scratchpad `grafik/`
+        (`doku_olc2.cjs`, `doku_ayni.cjs`, `doku_yakin.cjs`, `model_ayni.cjs`, `model_iz.cjs`, `yeni_tur.cjs`, `doku_yan.cjs` hangar
+        ve kaya, `dist_doku.cjs` derlenmiş sürüm). Kalan: yeni türün yordamsal kurulumu telefonda tür başına ~170–450 ms.
       - Uzak görünüş: aynı dosyada seyrek kopya (`-lod`, düzlemsel seyreltme 4°, UV sınırı korunur; üçgenin %20–40'ı); uçak
         ekranda `LOD_PX` (45 CSS px yarıçap) altına inince ona geçer. Seyrek geometride sarım yüklemede normale uydurulur
         (`matchWinding`: oyunun bazı dönel gövdeleri içe sarımlı, iki yüzlü çizim).
@@ -693,6 +736,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `podAt(x)` çağrısının sayısından; yalnız yan işaretiyle (`podAt(1)`, `podAt(-1)`) çağıran uçakta `NX`'ten (2026-12-09'a dek
         1 m okunuyordu: Hs 129, Ki-21, Ki-45, Ki-67, Ki-102, Il-4 ve Tu-2'nin nasel boyası yanlış yerdeydi). Üç renkli
         kamuflaj (B-57B Güneydoğu Asya boyası): `STYLES`'ta `camo` üç renk ve `camo_w` payları.
+    - **Boya ışığı** (2026-12-13, kullanıcı: "gümüş uçaklarda yansıma, boyalılar da plastik görünümden çıkmalı"; `skin.ts`): Phong
+      malzemesi fiziğe yakın kullanılır. Pürüzlülük (`skRough`) Blender `_aos` dokusunun G kanalından (parlaklık), kodla boyanan modelde
+      boyadan; metal payı (`skMetal`) gümüş boyada 1 (burun, kumaş, is, arma ve kar azaltır). Yalıtkanda F0 0,04, metalde boyanın kendisi;
+      pürüzlülük Blinn-Phong üssüne çevrilir; mat boyada Oren-Nayar (`DIFFUSE`). Yansıma (`REFL_FN` `skEnv`): gök, ufuk pusu ve havadan
+      görünen yer (`atmosphere.ts` `atmoGround`: haritanın ortalama zemin rengi `GROUND_ALBEDO` × güneş ve gök ışığı), Karis'in
+      `EnvBRDFApprox`'u ve ufuk örtmesiyle. Eskiden boyalı kanat karşı ışıkta beyazımsı plastik gibi parlıyor, gümüş düz gri duruyordu.
+      Kar ve kırağı (`festive.ts` `snowMaterial`) boyanın sonundaki `/* sk:renk */` işaretine eklenir (Düşük'te de). Yük: uçak telefon
+      ekranını kaplarken ~+0,05 ms (masaüstü kartında, 844×390@3).
   - Uçaksavar topları `structures.ts` `aaGun`; hangar vitrini aynı modeli `buildAAGun` ile alır (`ui/hangar.ts`, bilgiler `ui/hangarAA.ts`). Yapı
     malzemesi sis tanımı ister: başka sahnede kullanırken sahneye `fog` ver.
     - Blender dokuları (2026-11-20, `gunSkins.ts`; araçlar `tools/blender/README.md`): 15 topun oyun geometrisi dört parça
@@ -711,6 +762,52 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (`buildDecorModel`: `ruin`, `oldmine`, `barn`, `well`; köy evleri `buildCityModel`); bir süs tek ağ (`ArchBatch.setOrigin`),
     yıkık parçalar hasar gölgelendiricili ikinci malzemede, zemin ve bitki sağlam malzemede. Köylerin ~%65'i ve tek evlerin yarısı gece ışık yakar (sokak lambası, kuyu feneri, pencere); ötekiler karartmada (`setArchLit` 0). Haritada sönük işaret (`.dlabel`, `updateLabels`): 9 km'den yakında simge ve ad (Köy, Çiftlik evi, Yıkık ev, Terk edilmiş maden), uzakta yalnız simge; etiketler kapalıysa ya da üstüne yapı kurulduysa yok. Kurulum kare başına ~5 ms
     dilimle, kameraya yakın olan önce; kameradan 16 km ötesi ve harita görünümü çizilmez.
+  - **Boyalı zemin** (2026-12-13; Anakara ve Takımadalar, her kalitede; Kanyonlar boyanmaz, ağı ortak: aşağıda "Kanyonlar zemini"):
+    - Renk dünya konumundan hesaplanır (`groundPaint.ts`: dönük parseller, çit, toprak yol, tek tek taçlı orman, kumsal, kaya,
+      zirve karı, dağ gölgesi), her karede değil: kameranın çevresinde iç içe düzeylere bir kez boyanır (`groundBake.ts`: sarmal
+      dizi doku, yalnız görünen dikdörtgen, kare başına piksel bütçesi `paintBudget`; yükleme ekranında ve kayıtta hepsi birden).
+      Malzeme `groundMaterial.ts` (ışık, bulut gölgesi, yakın ot, su dalgası dokudan), ağ `groundMesh.ts` (uzaklıkla seyrelen dörtlü
+      ağaç, tek çizim; en ince düzey simin yükseklikleri). Yapıların gölgesi zemine bir kez işlenir (`groundShadow.ts`, her kalite).
+    - 3B ağaçlar boyalı taçların üstünde (`groundTrees.ts`, yerleri `groundFn.ts`): gölgelendiricideki formül değişirse `groundFn.ts`
+      de değişir. Halka `QUALITY.ground.ring` × `FLORA_DIST.ring`; bitki uzaklığı artık her kalitede.
+    - Gürültü dokudan (`noiseTex.ts`; yapılar ve çöl de). Bağlam kaybında boyama baştan (`groundBake.ts` `drop(true)`: eski
+      bağlamın nesneleri silinmez). Yapılar: ekranda `QUALITY.cut` pikselden küçük parçalar çizilmez (`arch.ts` `cutParts`);
+      ArchBatch köşeleri sayfa havuzunda. Gök opakların sonunda çizilir (yere bakan kamerada hesaplanmaz).
+    - Hazırlık (`warm.ts`): sonradan kurulan ağların malzemeleri yükleme ekranında boş ağla derlenir (`warmMesh`: yapı, ağaç, uçak
+      boyasının üç türü, `STORE_MAT`, Blender dokulu top). Yeni malzeme türü eklenince oraya da ekle, yoksa ilk göründüğü an oyun
+      donar (deneme scratchpad `grafik/ilkler.cjs`). Blender dokuları kare başına bir doku gönderilir (`models.ts` `uploadTextures`),
+      boya ancak dokuları gidince hazır sayılır. Model ışınları (askı yeri, arma) ızgarayla (`Probe`, ~80× hızlı; eski yol
+      `verticalSlow` yalnız denemede).
+    - Ayarlar: `QualityPreset.ground/plants/cut`. Yeni bilgisayar oyuncusunun ilk harekâtında kalite ölçülen boyama hızına göre
+      seçilir ve bildirilir (`rateDevice`, `pickQuality`, `graphics.auto`; telefonda hiç, elle seçince kapanır). Kalite değişince
+      modeller arka planda hazırlanır (`prepareModels`, `modelDetail`). Otomatik çözünürlük `autoRes.ts`; kare hızı göstergesi
+      `ui/fpsMeter.ts` (`graphics.showFps`).
+    - Kalite önerisi (2026-12-13; `game.ts` `offerQualityUp`, `settings.ts` `qualityUpOffer`, anahtar `warsim.kaliteOneri`): otomatik
+      seçimden önce gelmiş, Düşük ya da Orta'da kalmış bilgisayar oyuncusuna bir kez. Cihaz ölçülmüş ve daha yükseğini kaldırıyor olmalı,
+      harekâtın ilk 45 sn'si (pencere yokken) akıcı geçmeli (≥ 45 kare/sn, 30 sınırında 27); akıcı değilse o açılışta sorulmaz. Telefonda,
+      pil tasarrufunda, senaryoda ve öğreticide yok. Kalite otomatik ya da elle seçilince de anahtar yazılır. Kabul edilince kalite hemen
+      değişir. Deneme scratchpad `grafik/kalite_oneri.cjs`.
+    - Ölçüm (telefon Düşük, canlı → yeni): üs görünüşü 1,05 → 0,29 milyon üçgen; ekran kartı (7 görünüş, 3× piksel) Anakara 16,7 →
+      8,0 ms, Kanyonlar 219 → 18,5 ms; ilk kullanım donmaları 300–600 ms → çoğu 70 ms altı. Denemeler scratchpad `grafik/`
+      (`catlak2.cjs` delik, `ucgen.cjs`, `uzak.cjs`, `ilkgiris.cjs`, `baglam.cjs`; önce/sonra çekimleri `onceson.cjs`).
+  - **Kanyonlar zemini** (2026-12-13; `desertGround.ts`, `terrain.ts` `desertGroundMaterial`): ağ öteki haritalarınki (`groundMesh.ts`
+    `style`: çölde en ince düzey simin yükseklikleri birebir, etekler üç kat derin; yarlarda iki düzeyin kenarı arasında yüzlerce metre
+    var), renk ve gölge piksel başına, girdileri dokulardan. Eskiden 128 hücrelik parçalar köşelerinde renk, normal, kapalılık, su ve
+    kaide taşıyor, 43 km'ye dek tam çözünürlükte çiziliyordu.
+    - Su derinliği boyacının yükseklik dokusundan (`gHeightTex`). Normal, arazinin kapalılığı (sekiz yönde ~2 km'ye dek ufuk, eski köşe
+      hesabının adımları) ve anıt vadisi payı ekran kartında bir geçişle `dzSurf`'e (harita açılınca bütünü, arazi düzleşince o yer:
+      `region`; bağlam kaybında baştan). Ardıç örtüsü × yapı açıklıkları ve kaide payı işlemcide `dzAux`'a (açıklık değişince o yer).
+    - Renk eski köşe renginin aynısı (`dzColor` = `desertColor` + ardıç kuralı; 200 ve 110 m eşikleri birkaç metrede yumuşar, sRGB'den
+      doğrusala üçüncü derece yaklaşım). Ağın sıklığı `DESERT_DETAIL` ile ayrıca ayarlanabilir (1: öteki haritalarla aynı; uzaktaki
+      yarlar biraz yumuşak ama eski testere dişi yok).
+    - Ölçüm (844×390, 3× piksel, 7 görünüş; önceki sürüm → yeni): arazinin üçgeni Düşük 270–594 bin → 37–124 bin, Yüksek → 85–175 bin;
+      çizim 8–29 → 1; ortalama renk farkı en çok 0,4 basamak. Masaüstü kartında arazinin süresi iki sürümde de ~0,4–1,5 ms (bu düzeyde
+      ölçüm ±0,5 ms oynuyor; canlı sürümde 5,9–12,5 ms idi). Telefon benzetiminde (işlemci 4×) harekâtın kurulması 15–17 → 10 sn,
+      hazırlık 3,0–3,4 → 1,9 sn; ilk 15 sn'de 7–12 takılma (en uzunu 0,45 sn) → hiç.
+    - Ekran kartı ölçümünde kareler art arda çizilir (`grafik/kanyon_olc2.cjs`): aralarında bekleyince kart boşta hız düşürüp sonucu
+      3–4 kat şişiriyordu. Öbür denemeler scratchpad `grafik/`: `kanyon_var.cjs` (gölgelendirici parçalarının payı; çoğu `dDesert`),
+      `kanyon_insa.cjs` (yapı kurma ve yıkma, harita ve boy değişimi, bağlam kaybı), `madde6_resim.sh` ve `madde6_yukle.sh` (önceki
+      sürümle yan yana resim, ölçüm ve kurulum süresi).
   - `groundTex.ts` (2026-11-13): açılışta üretilen 256 px'lik karo doku. Arazi iki ölçekte okur (her kalitede: ucuz;
     yordamsal arazi dokusu yalnız Yüksek'te kalır), ağaç taçları bir kez (`scenery.ts` `leafy`). Ağaç geometrileri
     `props.ts`: taç köşeleri ton taşır (alt koyu, üst açık); yakın yapraklı ağaç 68, iğne yapraklı 32 üçgen.
@@ -829,7 +926,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     1366×768'de 399 → 252 px. Deneme: scratchpad `gb/yol_tel.cjs` (telefon, dokunuşla), `gb/masa.cjs` (masaüstü).
   - Kare hızı sınırı ve pil tasarrufu (2026-12-09, oyuncu isteği #64; `settings.ts` `FPS_CAPS`, `frameGap`, `setBatterySaver`):
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
-    30 kare/sn, bulut ve gölge kapalı; öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
+    30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
   - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; erken erişim;
     `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
@@ -890,7 +987,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       panayır, kasaba, fabrika yakın çekimleri; kalite, harita, saat), `kar2/deney.cjs` (hareket, inşaat, hasar, ayarı açıp kapama),
       `kar2/prof.cjs` (üs görünümünün kurulum süresi, işlev başına), `kar2/ozet.cjs` (yapıların geometri özeti: iki kod aynı mı).
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte
-    birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`); kabul edilince ayarlar
+    birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`; sıra `suggest`: bitki çok
+    uzak → uzak, Yüksek → Orta ya da Düşük, Orta → Düşük, bitki yakın, çözünürlük %50, süsler, efektler); kabul edilince ayarlar
     Grafik sekmesinde, önerilen seçenek işaretli açılır, oyuncu istediğini seçer. İlk 30 sn, pencere açıkken, sekme gizliyken,
     öğreticide ve 4×'te sayılmaz; öneriden sonra 10 dk susar; "Bir daha sorma" `warsim.perfHint`. Senaryolarda kapalı (testler).
   - Görev planlayıcı (2026-11-25, `planner.ts`; koyu yarı saydam `.slate`, çelik temanın sadesi): ana sayfada yalnız görev, uçak sayısı, hedef ve
@@ -1306,9 +1404,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Hazırlık (2026-11-21, `game.ts` `warmUp`, `GameRenderer.warm`): açılışta, harekât başında, kayıt açılırken ve menüde harita
     değişince yükleme ekranı açık kalır; sahne bir kez çizilmeden eşlenir, gölgelendiriciler `compileAsync` ile arka planda
     derlenir (KHR_parallel_shader_compile), sonra ekran kalkar. İlk kare derlemeyi beklemez.
-  - Arazi rengi (`terrain.ts` `colorAt`) yapı açıklıklarını parça başına süzülmüş listeden okur (`landcover.ts` `clearingsIn`):
-    yollar 20 m'de bir açıklık sayıldığı için tam liste yüzlerce kayıttı, yeni görünen her arazi parçası telefonda yarım
-    saniyeyi aşan takılma yapıyordu.
+  - Yapı açıklıkları yalnız değişen yerin çevresinde okunur (`landcover.ts` `clearingsIn`; boyacı `groundPaint.ts`, çöl
+    `desertGround.ts` `reclear`): yollar 20 m'de bir açıklık sayıldığı için tam liste yüzlerce kayıt; eskiden arazi parçası başına
+    renk hesabı yeni görünen her parçada telefonda yarım saniyeyi aşan takılma yapıyordu.
   - Ölçüm (telefon benzetimi, işlemci 4× yavaş): scratchpad `acilis_olc.cjs` (menü süresi, uzun görevler, harekâtın ilk 30 sn'si;
     canlı siteyle aynı koşuda), `acilis_prof.cjs` (işlemci profili, 150 ms üstü dilimlerin işlevleri). 2026-11-21: ilk açılış 14,7 →
     8,6 sn (en uzun donma 10 → 1,7 sn), harekât kurulumu 7,7 → 2,6 sn, ilk 30 sn'deki 600–850 ms'lik 15 takılma gitti.
@@ -1378,6 +1476,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
 - **Performans:** `chrome-devtools` MCP ile işlemciyi 4 kat yavaşlatarak telefonu taklit et.
   - Telefon benzetimi derlenmiş sürümde (`dist`), 3× piksel yoğunluğu ve gerçek dokunuş dizisiyle (`Input.dispatchTouchEvent`) yapılır; canlı sürümle aynı koşuda karşılaştır.
   - Model önbelleği (`models.ts` `geoCache`) pencereler arasında ortak: ilk açılış süresini temiz sayfada ölç, yoksa önce açılan pencere maliyeti gizler.
+  - Telefon boyunda deneme betiği `warsim.phoneLow`'u önceden koymalı, yoksa ayarlar sessizce Düşük'e döner (`settings.ts` `phoneOnce`).
 - **Görsel önce/sonra:** Kayıt kipi aynı sahneyi her seferinde aynı oynatır.
 
 ## Windows ortam tuzakları

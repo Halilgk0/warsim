@@ -10,13 +10,13 @@ import { AASite, AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefens
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
-import { quality } from '../ui/settings';
+import { modelDetail } from '../ui/settings';
 import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
 import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
 import { winterOn } from '../ui/xmas';
 import { PALETTE } from './palette';
 import { mulberry32 } from '../core/math';
-import { ArchBatch, SURF, archMaterial, disposeOwned, setArchDamage, type Surf } from './arch';
+import { ArchBatch, SURF, archMaterial, archView, cutList, cutParts, disposeOwned, setArchCut, setArchDamage, type Surf } from './arch';
 import { GABLE } from './props';
 import { LAMP, LampSet } from './lamps';
 import { groundStructure } from './ground';
@@ -864,20 +864,60 @@ export function buildAAGun(w: AAWeaponId, code = false): THREE.Group {
 }
 
 /**
- * Yapının takım halkası (yerde, takım renginde). Görünümden ayrı: uzaktaki yapının ağır görünümü ertelense de halkası ve
- * etiketi hep çizilir (gameRenderer syncStructures). Şehir binaları yan yana dizildiği için halkaları tabana sığar ve soluktur.
+ * Yapıların takım halkaları (yerde, takım renginde): hepsi iki çizim (şehir yapılarınınki soluk). Görünümden ayrı: uzaktaki yapının
+ * ağır görünümü ertelense de halkası ve etiketi hep çizilir (gameRenderer syncStructures). Şehir binaları yan yana dizildiği için
+ * halkaları tabana sığar.
  */
-export function structureRing(s: Structure): THREE.Mesh {
-  const city = s.def.category !== 'military';
-  const rr = s.kind === 'airbase' ? 1400 : city ? Math.max(s.def.halfW, s.def.halfL) * (s.kind === 'mine' ? 1.25 : 1.05) : s.def.radius * 1.6 + 20;
-  const ring = new THREE.Mesh(
-    RING,
-    new THREE.MeshBasicMaterial({ color: PALETTE.team[s.team], transparent: true, opacity: s.def.category === 'city' ? 0.16 : 0.4, depthWrite: false, depthTest: false }),
-  );
-  ring.renderOrder = 1;
-  ring.scale.setScalar(rr);
-  ring.position.set(s.pos.x, s.pos.y + 2, s.pos.z);
-  return ring;
+export class StructureRings {
+  readonly group = new THREE.Group();
+  private readonly layers = [0.4, 0.16].map((opacity) => ({
+    mat: new THREE.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, depthTest: false }),
+    mesh: null as THREE.InstancedMesh | null,
+  }));
+  private key = -1;
+
+  /** Liste ya da bir yapının yeri değiştiyse halkalar yeniden dizilir. */
+  sync(list: readonly Structure[], show: boolean): void {
+    this.group.visible = show;
+    if (!show) return;
+    let key = list.length;
+    for (const s of list) key = (Math.imul(Math.imul(Math.imul(key, 31) + s.id, 31) + Math.round(s.pos.x * 4), 31) + Math.round(s.pos.z * 4)) >>> 0;
+    if (key === this.key) return;
+    this.key = key;
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color();
+    for (const [k, l] of this.layers.entries()) {
+      const mine = list.filter((s) => (s.def.category === 'city') === (k === 1));
+      if (l.mesh && l.mesh.instanceMatrix.count < mine.length) {
+        this.group.remove(l.mesh);
+        l.mesh.dispose();
+        l.mesh = null;
+      }
+      if (!l.mesh) {
+        l.mesh = new THREE.InstancedMesh(RING, l.mat, Math.max(16, Math.ceil(mine.length * 1.5)));
+        l.mesh.frustumCulled = false;
+        l.mesh.renderOrder = 1;
+        l.mesh.setColorAt(0, c);
+        this.group.add(l.mesh);
+      }
+      for (const [i, s] of mine.entries()) {
+        const city = s.def.category !== 'military';
+        const r = s.kind === 'airbase' ? 1400 : city ? Math.max(s.def.halfW, s.def.halfL) * (s.kind === 'mine' ? 1.25 : 1.05) : s.def.radius * 1.6 + 20;
+        l.mesh.setMatrixAt(i, m.makeScale(r, r, r).setPosition(s.pos.x, s.pos.y + 2, s.pos.z));
+        l.mesh.setColorAt(i, c.set(PALETTE.team[s.team]));
+      }
+      l.mesh.count = mine.length;
+      l.mesh.visible = mine.length > 0;
+      l.mesh.instanceMatrix.needsUpdate = true;
+      l.mesh.instanceColor!.needsUpdate = true;
+    }
+  }
+
+  /** Dünya değişti. */
+  clear(): void {
+    this.key = -1;
+    for (const l of this.layers) if (l.mesh) l.mesh.visible = false;
+  }
 }
 
 /** Yapının çizildiği alanın yarıçapı (m): görünümü kurmaya değecek kadar büyük görünüyor mu (gameRenderer). */
@@ -1813,9 +1853,12 @@ export class StructureView {
   private upgradeSig = '';
   private scaffold: THREE.Mesh | null = null;
   /** İnşaatta yükselme: kırpma düzlemi ve yapının yerden yüksekliği (m). */
-  private clip: THREE.Plane | null = null;
+  /** İnşaat sürüyor: bina yerden yükseliyor (arch.ts setArchCut). */
+  private rising = false;
   private clipTop = 0;
   private clipMain = 0;
+  /** Parçaları sıralı ağlar (arch.ts cutParts); null: yeniden toplanmalı. */
+  private cuts: THREE.Mesh[] | null = null;
   private built = false;
   /** İtfaiye merkezinin çizildiği seviye (seviye atlayınca görünüm yeniden kurulur: gameRenderer syncStructures). */
   readonly fireLevel: number;
@@ -1917,7 +1960,7 @@ export class StructureView {
         break;
     }
     if (this.winter) addSnow(b, this.snowOpt());
-    b.build(g, this.mat);
+    b.build(g, this.mat, s.kind === 'airbase' ? 450 : 0);
     this.reground();
   }
 
@@ -1930,13 +1973,23 @@ export class StructureView {
     };
   }
 
+  /** Her kare: ekranda bir pikselden küçük kalan parçalar, park uçakları ve toplar çizilmez. */
+  cut(): void {
+    this.cuts ??= cutList(this.group);
+    cutParts(this.cuts);
+    const far = this.s.pos.distanceTo(archView.cam) * archView.min;
+    this.parkedGroup.visible = far < 11;
+    this.mountGroup.visible = far < 9;
+    this.sensorGroup.visible = far < 5;
+  }
+
   /**
    * Yılbaşı süsleri (winterDecor.ts): saçak ampulleri, çoğu yapıda saçak çelengi, kapı çelenkleri, bahçeli evlerin
    * yarısında süslü göknar, belediye meydanında büyük ağaç; gece ışıkları Orta ve Yüksek'te.
    */
   private festive(b: B, f: FestiveSink): void {
     const r = mulberry32(this.s.id * 131 + 7);
-    const lamps = quality().models > 0 ? new LampSet() : null;
+    const lamps = modelDetail() > 0 ? new LampSet() : null;
     eaveLights(b, lamps, f, r);
     if (this.s.kind === 'townhall' || r() < 0.75) garlands(b, f);
     doorWreaths(b, f);
@@ -2063,7 +2116,7 @@ export class StructureView {
       garlands(b, { eaves: eaves.slice(0, 4), rakes: [], doors: [] });
       // Hangar ve yapı süsleri, küreme setleri (airbaseWinter.ts), karargâhın yanında panayır (winterFair.ts)
       airbaseDecor(b, lamps, r, fronts, camp);
-      airbaseBanks(b.raw, this.s.id % 499, quality().models === 0);
+      airbaseBanks(b.raw, this.s.id % 499, modelDetail() === 0);
       this.fairDue = true;
       g.updateMatrixWorld(true);
       g.localToWorld(this.fairPos.set(FAIR_X, 0, FAIR_Z));
@@ -2436,7 +2489,7 @@ export class StructureView {
     const on = this.s.build >= 1 && this.s.hp > 0;
     if (this.fairDue && on && d2 < FAIR_FAR * FAIR_FAR) {
       this.fairDue = false;
-      this.fair = new WinterFair(this.mat, this.s.id, quality().models === 0);
+      this.fair = new WinterFair(this.mat, this.s.id, modelDetail() === 0);
       this.group.add(this.fair.group);
     }
     this.fair?.update(simDt, d2, on);
@@ -2448,33 +2501,27 @@ export class StructureView {
     const mt = this.mat;
     if (this.fairDue || this.fair) this.syncFair(simDt, cam ? cam.distanceToSquared(this.fairPos) : 0);
     this.crew?.update(simDt, this.group.position);
-    // İnşaat (2026-11-17): bina yerden yukarı yükselir (kırpma düzlemi; temel ve zemin baştan görünür), çevresinde
+    // İnşaat (2026-11-17): bina yerden yukarı yükselir (üstü çizilmez; temel ve zemin baştan görünür), çevresinde
     // ahşap iskele, büyük yapıda vinç ve malzeme yığınları (construction.ts). Eskiden yarı saydam bina ve tel kafes kutu.
     if (s.build < 1) {
-      if (!this.clip) {
+      if (!this.rising) {
+        this.rising = true;
         this.group.updateMatrixWorld(true);
         const bb = new THREE.Box3().setFromObject(this.group);
         this.clipTop = Math.max(1, bb.max.y - this.group.matrixWorld.elements[13]);
         const info = bodyInfo(this.group);
         this.clipMain = Math.min(this.clipTop, info?.mainTop ?? this.clipTop);
-        this.clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-        mt.clippingPlanes = [this.clip];
-        mt.clipShadows = true;
-        mt.needsUpdate = true;
         this.scaffold = buildScaffold(s.kind, s.id * 7919 + 17, info);
         if (this.scaffold) this.group.add(this.scaffold);
       }
       // Ana gövde inşaatın %90'ında tamamlanır, baca ve kuleler son %10'da; alt 0,5 m (temel) baştan görünür
       const k = s.build;
       const h = k < 0.9 ? this.clipMain * (k / 0.9) : this.clipMain + (this.clipTop - this.clipMain) * ((k - 0.9) / 0.1);
-      this.clip.constant = this.group.matrixWorld.elements[13] + 0.5 + h;
+      setArchCut(mt, this.group.matrixWorld.elements[13] + 0.5 + h);
     } else if (!this.built) {
       this.built = true;
-      if (this.clip) {
-        mt.clippingPlanes = null;
-        mt.needsUpdate = true;
-        this.clip = null;
-      }
+      this.rising = false;
+      setArchCut(mt, null);
       if (this.scaffold) {
         this.group.remove(this.scaffold);
         this.scaffold.geometry.dispose();
@@ -2509,6 +2556,7 @@ export class StructureView {
   private syncRadarTower(level: number): void {
     this.towerLevel = level;
     if (level < 2 || this.tower) return;
+    this.cuts = null;
     const H = 46;
     const B0 = 4.2;
     const B1 = 1.7;
@@ -2580,13 +2628,24 @@ export class StructureView {
     return mz.getWorldPosition(out);
   }
 
+  /** Üste park eden uçakların model türleri (kalite değişince önden hazırlanır: gameRenderer.ts prepareModels). */
+  parkedKinds(): string[] {
+    return (this.s.airbase?.inventory ?? []).filter((a) => a.status !== 'airborne').map((a) => SPECS[a.specId].model);
+  }
+
+  /** Bataryanın toplarının Blender modelleri indi mi; inmediyse indirir. */
+  gunsReady(): boolean {
+    return !this.s.aa || this.s.aa.mounts.filter((m) => !requestGunSkin(m.weapon)).length === 0;
+  }
+
   private syncAA(aa: AASite, simDt: number): void {
     // Blender dokulu toplar ayrıntılı modelde ve inşaat bitince (inşaat kırpması yapı malzemesinde); yüklenince yeniden kurulur
-    const baked = quality().models > 0 && this.s.build >= 1;
+    const baked = modelDetail() > 0 && this.s.build >= 1;
     if (baked) for (const m of aa.mounts) requestGunSkin(m.weapon);
     const sig = aa.mounts.map((m) => m.weapon).join(',') + '|' + [...aa.sensors].join(',') + '|' + aa.level + '|' + (baked ? gunSkinStamp() : -1);
     if (sig !== this.mountSig) {
       this.mountSig = sig;
+      this.cuts = null;
       disposeOwned(this.mountGroup);
       disposeOwned(this.sensorGroup);
       this.mountGroup.clear();
@@ -2710,6 +2769,7 @@ export class StructureView {
     const ab = this.s.airbase!;
     if (ab.craters.length !== this.craterCount) {
       this.craterCount = ab.craters.length;
+      this.cuts = null;
       disposeOwned(this.craterGroup);
       this.craterGroup.clear();
       // Bomba çukurları: içi koyu toprak, çevresinde fışkırmış toprak halkası
@@ -2724,6 +2784,7 @@ export class StructureView {
     const usig = [...ab.upgrades].sort().join(',');
     if (usig !== this.upgradeSig) {
       this.upgradeSig = usig;
+      this.cuts = null;
       disposeOwned(this.upgradeGroup);
       this.upgradeGroup.clear();
       const ub = new ArchBatch();
@@ -2756,13 +2817,13 @@ export class StructureView {
     // Yerde bekleyen uçaklar (gerçek ölçekte): en yenisi önce, sığdığı ilk park yerine (hangar ağızları, T2 hangarlar,
     // çadır hangarlar, sığınaklar, siperler), kalanlar aprona
     const parked = ab.inventory.filter((a) => a.status !== 'airborne');
-    const detail = quality().models;
+    const detail = modelDetail();
     // Blender modeli istenir; yüklenince (skinStamp) uçaklar yeniden yerleşir
     if (detail) for (const a of parked) requestSkin(SPECS[a.specId].model);
     // Yer personeli (erken erişim): model ilk gerekince iner, inince park yerleri yeniden kurulur
     const crewOn = EARLY && detail > 0;
     if (crewOn) requestCrew();
-    const sig = `${detail}|${skinStamp()}|${crewOn ? crewStamp() : -1}|${usig}|${parked.map((a) => a.specId).sort().join(',')}`;
+    const sig = `${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parked.map((a) => a.specId).sort().join(',')}`;
     if (sig !== this.parkedSig) {
       this.parkedSig = sig;
       this.placeParked(parked.map((a) => SPECS[a.specId]), detail);

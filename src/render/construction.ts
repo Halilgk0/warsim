@@ -199,6 +199,11 @@ function materials(parts: THREE.BufferGeometry[], x: number, z: number, ry: numb
 
 let matCache: THREE.MeshLambertMaterial | null = null;
 
+/** İskelenin malzemesi (yükleme ekranında önceden derlenir). */
+export function scaffoldMaterial(): THREE.MeshLambertMaterial {
+  return (matCache ??= new THREE.MeshLambertMaterial({ vertexColors: true }));
+}
+
 /**
  * Yapının iskelesi, vinci ve malzemeleri (yerel eksenlerde, yapı grubuna eklenir): her binanın çevresinde iskele, en büyük
  * binanın yanında malzeme yığını ve (büyükse) vinç. Gövde yoksa ya da hava üssüyse null.
@@ -233,8 +238,7 @@ export function buildScaffold(kind: string, seed: number, info: BodyInfo | null)
   const g = mergeGeometries(parts);
   if (!g) return null;
   g.computeVertexNormals();
-  matCache ??= new THREE.MeshLambertMaterial({ vertexColors: true });
-  const mesh = new THREE.Mesh(g, matCache);
+  const mesh = new THREE.Mesh(g, scaffoldMaterial());
   mesh.castShadow = true;
   return mesh;
 }

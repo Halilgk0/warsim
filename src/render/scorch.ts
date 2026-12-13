@@ -15,6 +15,7 @@ import { rand, smoothstep } from '../core/math';
 import { linkAtmosphere } from './atmosphere';
 import { archU } from './arch';
 import { FOG_FADE } from './lamps';
+import { additiveNoGlow } from './bloom';
 
 /** Izgara: G × G köşe. */
 const G = 5;
@@ -310,7 +311,8 @@ export class GroundGlow {
     this.geo.setAttribute('aGlow', dyn(this.life, 4));
     this.geo.setIndex(new THREE.BufferAttribute(index, 1));
     this.geo.setDrawRange(0, 0);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    // Yerdeki ateş aydınlığı ışımaz (parlama ışığı; bloom.ts): ateşin kendisi ışır
+    const mat = additiveNoGlow(new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, depthWrite: false }));
     mat.onBeforeCompile = (s) => {
       linkAtmosphere(s);
       Object.assign(s.uniforms, archU);

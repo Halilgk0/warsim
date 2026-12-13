@@ -67,6 +67,16 @@ export type Resolution = 'auto' | '1' | '0.75' | '0.5';
 /** Kalite basamakları: telefon kare hızına göre ağır görsellerin uzaklığı ve yoğunluğu. */
 export interface QualityPreset {
   name: string;
+  /**
+   * Boyalı zemin (2026-12-13; groundBake.ts, her kalitede): ring 3B ağaç halkası (m), n doku boyu (piksel; telefon ve tablette
+   * tn: bellek dar), bias netlik payı (düzey; 0 ekran pikseliyle bire bir), taps yatık bakıştaki örnek sayısı, mix düzeylerin
+   * karışmaya başladığı yer, mesh arazi ağının sıklığı.
+   */
+  ground: { ring: number; n: number; tn: number; bias: number; taps: number; mix: number; mesh: number };
+  /** Ayrıntılı bitki modelleri (leafTrees.ts, desertFlora.ts, pillars.ts): 0 yok, 1, 2. */
+  plants: number;
+  /** Yapıların ekranda bundan (piksel) küçük parçaları çizilmez (arch.ts cutParts). */
+  cut: number;
   /** Ağaçlar: tam model yarıçapı, sık taç yarıçapı, sönme aralığı (m, kameraya). */
   treeNear: number;
   treeThin: number;
@@ -77,24 +87,53 @@ export interface QualityPreset {
   puffs: number;
   /** Bulut sayısı çarpanı (0: bulut yok). */
   clouds: number;
-  /** Deniz: dalga ve yansıma. */
-  water: boolean;
-  /** Uçak ve yapı modelleri: 0 low-poly, 1 yüksek çözünürlük ve ayrıntılı doku. */
+  /** Uçak, top ve lamba modelleri: 0 sade, 1 ayrıntılı ve dokulu. Çizilen ayrıntı arka planda hazırlanınca değişir (modelDetail). */
   models: number;
-  /**
-   * Arazinin yakın ayrıntısı (tarla izleri, orman benekleri, kaya katmanları): 0 kapalı, 1 açık. Ekran kartı
-   * süresinin %30–60'ı (2026-10-27 ölçümü); Orta bu yüzden kapalı.
-   */
-  ground: number;
-  /** Güneş gölgesi (yapılar, çiftlikler, park eden uçaklar; render/shadows.ts). */
+  /** Yakın güneş gölgesi (yapılar, çiftlikler, park eden uçaklar, ağaçlar; render/shadows.ts). Zemindeki gölgeler her kalitede. */
   shadows: boolean;
+  /** Parlama ışığı (render/bloom.ts; ayarla kapanır). */
+  bloom: boolean;
 }
 
 export const QUALITY: Record<GraphicsQuality, QualityPreset> = {
-  low: { name: L('Düşük', 'Low'), treeNear: 500, treeThin: 1200, treeFade: [2500, 4500], settle: 6000, puffs: 1500, clouds: 0, water: false, models: 0, ground: 0, shadows: false },
-  medium: { name: L('Orta', 'Medium'), treeNear: 800, treeThin: 1600, treeFade: [3500, 5500], settle: 7000, puffs: 2500, clouds: 0.5, water: true, models: 1, ground: 0, shadows: false },
-  high: { name: L('Yüksek', 'High'), treeNear: 1300, treeThin: 2500, treeFade: [5500, 8500], settle: 10000, puffs: 5000, clouds: 1, water: true, models: 1, ground: 1, shadows: true },
+  low: {
+    name: L('Düşük', 'Low'), ground: { ring: 1000, n: 1024, tn: 1024, bias: 0.5, taps: 1, mix: 0.65, mesh: 1.7 }, plants: 0, cut: 0.8,
+    treeNear: 500, treeThin: 1200, treeFade: [2500, 4500], settle: 6000, puffs: 1500, clouds: 0, models: 0, shadows: false, bloom: false,
+  },
+  medium: {
+    name: L('Orta', 'Medium'), ground: { ring: 1250, n: 1536, tn: 1280, bias: 0.25, taps: 2, mix: 0.55, mesh: 2 }, plants: 1, cut: 0.6,
+    treeNear: 800, treeThin: 1600, treeFade: [3500, 5500], settle: 7000, puffs: 2500, clouds: 0.5, models: 1, shadows: false, bloom: false,
+  },
+  high: {
+    name: L('Yüksek', 'High'), ground: { ring: 1500, n: 2048, tn: 1536, bias: 0, taps: 3, mix: 0.4, mesh: 2.4 }, plants: 2, cut: 0.45,
+    treeNear: 1300, treeThin: 2500, treeFade: [5500, 8500], settle: 10000, puffs: 5000, clouds: 1, models: 1, shadows: true, bloom: true,
+  },
 };
+
+/** Dokunmatik cihaz (telefon, tablet). */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/**
+ * Cihazın hızı (gameRenderer.ts yükleme ekranında ölçer): önerilen kalite. null: daha ölçülmedi (Kanyonlar'da ölçülmez).
+ * hdr: yarım kayan noktalı hedefe çizebiliyor (parlama ışığı; yoksa ayar kilitli).
+ */
+export const device: { quality: GraphicsQuality | null; hdr: boolean } = { quality: null, hdr: true };
+
+/**
+ * Ölçülen boyama hızından (ms / milyon piksel; 2026-12-13) önerilen kalite. Bir karenin ekran kartı süresi boyama hızıyla
+ * orantılı sayılır: sabit bölüm (köşeler) ~0,3 milyon piksellik boyamaya, ekran pikseli Yüksek'te ~0,14, Orta'da ~0,11 boyama
+ * pikseline denk (Arc B580 ölçümü, en ağır görünüşler). Telefon ve tablette en çok Orta: bellek dar, ısınma.
+ */
+export function rateDevice(msPerMpx: number, software: boolean): void {
+  if (software) {
+    device.quality = 'low';
+    return;
+  }
+  const mpx = (window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio, 2) ** 2) / 1e6;
+  const high = msPerMpx * (0.3 + 0.14 * mpx);
+  const medium = msPerMpx * (0.3 + 0.11 * mpx);
+  device.quality = !TOUCH && high <= 7 ? 'high' : medium <= (TOUCH ? 7 : 9) ? 'medium' : 'low';
+}
 
 /** Kare hızı sınırı (2026-12-09, oyuncu isteği #64): telefonda pil ve ısınma. '60' eski davranış (yüksek Hz ekranda ~60). */
 export type FpsCap = '30' | '60' | 'max';
@@ -110,16 +149,17 @@ export function frameGap(): number {
 }
 
 /** Pil tasarrufu (#64): tek dokunuşla bu değerler; kapatınca önceki ayarlar döner. */
-type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows'>;
-const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false };
+type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows' | 'floraDist'>;
+const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false, floraDist: 'near' };
 export function setBatterySaver(on: boolean): void {
   const g = settings.graphics;
   if (on === !!g.saverPrev) return;
   if (on) {
-    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows };
+    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows, floraDist: g.floraDist };
     Object.assign(g, SAVER);
   } else {
-    Object.assign(g, g.saverPrev);
+    // 2026-12-13'ten önce açılmış tasarrufta bitki uzaklığı yok: varsayılana
+    Object.assign(g, { floraDist: 'far' }, g.saverPrev);
     g.saverPrev = null;
   }
 }
@@ -162,6 +202,15 @@ export interface Settings {
   graphics: {
     quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist;
     fps: FpsCap;
+    /** Parlama ışığı (yalnız Yüksek'te çizilir; telefon ve tablette kapalı başlar). */
+    bloom: boolean;
+    /** Kare hızı göstergesi (sol altta). */
+    showFps: boolean;
+    /**
+     * Kalite daha seçilmedi (yeni oyuncu): ilk harekâtın yükleme ekranında cihazın hızına göre bir kez ayarlanır (yalnız
+     * bilgisayarda; telefon ve tablet Düşük başlar). Oyuncu kaliteyi seçince biter.
+     */
+    auto: boolean;
     /** Pil tasarrufu açıksa öncesindeki ayarlar; kapalıysa null. */
     saverPrev: SaverKeys | null;
     festive: boolean;
@@ -174,16 +223,17 @@ export interface Settings {
 
 const KEY = 'warsim.settings.v2';
 
-/** Ayrıntılı bitkilerin (Kanyonlar, Orta ve Yüksek) görünmeye başladığı uzaklık: yarıçap çarpanı (2026-12-01). */
+/** Üç boyutlu ağaç ve bitkilerin görünmeye başladığı uzaklık: yarıçap çarpanı (2026-12-01; 2026-12-13'ten beri her kalitede). */
 export type FloraDist = 'near' | 'far' | 'vfar';
 /**
- * mul: bitki halkalarının çarpanı; shadow: gölgenin görüneceği uzaklık çarpanı (shadows.ts reach; bitki gölgesi de buna uyar).
+ * mul: Blender bitkilerinin çarpanı (Orta ve Yüksek); ring: 3B ağaç halkasının çarpanı (groundTrees.ts; ötesinde ağaçlar zemine
+ * boyalı); shadow: gölgenin görüneceği uzaklık çarpanı (shadows.ts reach; bitki gölgesi de buna uyar).
  * 2026-12-02 (kullanıcı): seviyeler arası açıldı (eskiden 1 / 2 / 3,5), Çok uzak gerçekten uzak (6×), ayar gölgeyi de belirler.
  */
-export const FLORA_DIST: Record<FloraDist, { mul: number; shadow: number; name: string }> = {
-  near: { mul: 0.6, shadow: 0.65, name: L('Yakın', 'Near') },
-  far: { mul: 1.8, shadow: 1, name: L('Uzak', 'Far') },
-  vfar: { mul: 6, shadow: 1.8, name: L('Çok uzak', 'Very far') },
+export const FLORA_DIST: Record<FloraDist, { mul: number; ring: number; shadow: number; name: string }> = {
+  near: { mul: 0.6, ring: 0.65, shadow: 0.65, name: L('Yakın', 'Near') },
+  far: { mul: 1.8, ring: 1, shadow: 1, name: L('Uzak', 'Far') },
+  vfar: { mul: 6, ring: 1.7, shadow: 1.8, name: L('Çok uzak', 'Very far') },
 };
 
 function defaults(): Settings {
@@ -198,8 +248,8 @@ function defaults(): Settings {
     log: Object.fromEntries(LOG_CATEGORIES.map((c) => [c.id, true])) as Record<LogCategory, boolean>,
     radarAgl: 300,
     tracerScale: 1,
-    // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; güçlü cihazda oyuncu Yüksek'e alır
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', saverPrev: null, festive: true, xmasDecor: true, winter: true },
+    // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; bilgisayarda ilk harekâtta ölçülen hıza göre yükselir (auto)
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', bloom: !TOUCH, showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true },
     game: { autoFast: true },
   };
 }
@@ -223,11 +273,15 @@ function load(): Settings {
         dayCycle: typeof s.graphics?.dayCycle === 'boolean' ? s.graphics.dayCycle : d.graphics.dayCycle,
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
         shadows: typeof s.graphics?.shadows === 'boolean' ? s.graphics.shadows : d.graphics.shadows,
+        bloom: typeof s.graphics?.bloom === 'boolean' ? s.graphics.bloom : d.graphics.bloom,
         floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
         festive: typeof s.graphics?.festive === 'boolean' ? s.graphics.festive : d.graphics.festive,
         xmasDecor: typeof s.graphics?.xmasDecor === 'boolean' ? s.graphics.xmasDecor : d.graphics.xmasDecor,
         winter: typeof s.graphics?.winter === 'boolean' ? s.graphics.winter : d.graphics.winter,
         fps: FPS_CAPS.some((f) => f.id === s.graphics?.fps) ? s.graphics!.fps : d.graphics.fps,
+        showFps: s.graphics?.showFps === true,
+        // Alan yoksa eski oyuncu: kalitesine dokunulmaz
+        auto: s.graphics?.auto === true,
         saverPrev: s.graphics?.saverPrev && s.graphics.saverPrev.quality in QUALITY ? s.graphics.saverPrev : null,
       },
       game: { autoFast: typeof s.game?.autoFast === 'boolean' ? s.game.autoFast : d.game.autoFast },
@@ -251,6 +305,7 @@ function phoneOnce(s: Settings): Settings {
     localStorage.setItem(PHONE_KEY, '1');
     s.graphics.quality = 'low';
     s.graphics.resolution = 'auto';
+    s.graphics.auto = false;
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     /* başsız simülasyon ya da depolama kapalı */
@@ -263,6 +318,63 @@ export const settings: Settings = phoneOnce(load());
 /** Geçerli kalite basamağı. */
 export function quality(): QualityPreset {
   return QUALITY[settings.graphics.quality];
+}
+
+let detail = quality().models;
+/**
+ * Uçak, top ve lamba modellerinin şu an çizilen ayrıntısı (0 sade, 1 ayrıntılı). Oyun içinde kalite değişince yenileri arka planda
+ * hazırlanana dek eskisi (gameRenderer.ts): modeller ve gölgelendiriciler ilk çizimde kurulsa oyun 1–2 sn donardı.
+ */
+export function modelDetail(): number {
+  return detail;
+}
+export function setModelDetail(d: number): void {
+  detail = d;
+}
+
+/**
+ * Yeni oyuncu, ilk harekât: kalite cihazın ölçülen hızına göre (yalnız bilgisayar). Kalite değiştiyse true; çağıran uygular ve
+ * kaydeder (game.ts, yükleme ekranı açıkken).
+ */
+export function pickQuality(): boolean {
+  const g = settings.graphics;
+  if (!g.auto || TOUCH || !device.quality || g.saverPrev) return false;
+  g.auto = false;
+  markQualityOffered();
+  if (g.quality === device.quality) return false;
+  g.quality = device.quality;
+  return true;
+}
+
+/** Kalitenin sırası (öneriler: daha yüksek mi). */
+export const QUALITY_RANK: Record<GraphicsQuality, number> = { low: 0, medium: 1, high: 2 };
+
+/** Kalite önerisi yapıldı mı (bir kez; gösterilince, kalite otomatik ya da elle seçilince yazılır). */
+const UP_KEY = 'warsim.kaliteOneri';
+
+/**
+ * Düşük kalitede kalmış bilgisayar oyuncusuna önerilecek kalite (2026-12-13; yoksa null). Otomatik seçim (pickQuality) yalnız
+ * yeni oyuncuya yapılıyor; ondan önce gelenler eski varsayılan Düşük'te kaldı. Cihaz ölçülmüş olmalı ve şimdikinden yüksek
+ * kaliteyi kaldırmalı; telefonda, pil tasarrufunda ve öneri bir kez yapıldıysa yok. Akıcılığı çağıran denetler (game.ts).
+ */
+export function qualityUpOffer(): GraphicsQuality | null {
+  const g = settings.graphics;
+  if (TOUCH || g.auto || g.saverPrev || !device.quality || QUALITY_RANK[device.quality] <= QUALITY_RANK[g.quality]) return null;
+  try {
+    if (localStorage.getItem(UP_KEY)) return null;
+  } catch {
+    return null;
+  }
+  return device.quality;
+}
+
+/** Kalite önerisi bir daha yapılmasın. */
+export function markQualityOffered(): void {
+  try {
+    localStorage.setItem(UP_KEY, '1');
+  } catch {
+    /* depolama kapalı: öneri yine açılışta bir kez */
+  }
 }
 
 const listeners: (() => void)[] = [];

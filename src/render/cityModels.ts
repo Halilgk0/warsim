@@ -252,18 +252,9 @@ function windowPart(b: ArchBatch, x: number, y: number, z: number, w: number, h:
 
 /** Ağaç: taç rengi parça rengiyle, gövde kahve (köşe renkleri korunur). */
 function tree(b: ArchBatch, rng: Rng, x: number, z: number, h = 7 + rng() * 5, conifer = rng() < 0.25): void {
-  const g = (conifer ? TREE_C : TREE_B).clone();
-  const col = new THREE.Color(pick(rng, C.tree));
-  const c = g.getAttribute('color');
-  for (let i = 0; i < c.count; i++) {
-    // Taç köşeleri ton taşır (0,7–1,12; gövde bunun altında): taç rengi tonla çarpılır
-    const v = c.getX(i);
-    if (v > 0.6) c.setXYZ(i, col.r * v, col.g * v, col.b * v);
-  }
-  g.scale(h * (conifer ? 0.75 : 1), h, h * (conifer ? 0.75 : 1));
-  g.rotateY(rng() * 6.28);
-  g.translate(x, 0, z);
-  b.push(g, null, SURF.leaf);
+  const color = pick(rng, C.tree);
+  const w = h * (conifer ? 0.75 : 1);
+  b.tree(conifer ? TREE_C : TREE_B, w, h, w, x, z, rng() * 6.28, color, SURF.leaf);
 }
 
 /** 1940'lar otomobili (park hâlinde): tekerlekli, çamurluklu binek araç; bazen kamyonet (vehicleParts.ts). */

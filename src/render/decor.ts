@@ -15,7 +15,7 @@ import type { World } from '../sim/world';
 import { MAP_HALF, MAP_SIZE } from '../sim/mapData';
 import { groundLevel, terrainHeight } from '../sim/terrain';
 import { mulberry32 } from '../core/math';
-import { ArchBatch, archMaterial, setArchDamage, setArchLit, SURF } from './arch';
+import { ArchBatch, archMaterial, cutList, cutParts, setArchDamage, setArchLit, SURF } from './arch';
 import { LAMP, LampSet } from './lamps';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
@@ -48,6 +48,8 @@ interface Item {
   /** Köyde ev sayısı. */
   n: number;
   group: THREE.Group | null;
+  /** Parçaları sıralı ağları (arch.ts cutParts). */
+  cuts: THREE.Mesh[];
   /** Üstüne yapı kuruldu. */
   covered: boolean;
   /** Haritadaki işaret (etiket katmanında). */
@@ -147,8 +149,15 @@ export class DecorLayer {
       this.build(best);
     }
     for (const it of this.items) {
-      if (it.group) it.group.visible = !it.covered && Math.hypot(it.x - cam.x, it.z - cam.z) < SHOW + it.r;
+      if (!it.group) continue;
+      it.group.visible = !it.covered && Math.hypot(it.x - cam.x, it.z - cam.z) < SHOW + it.r;
+      if (it.group.visible) cutParts(it.cuts);
     }
+  }
+
+  /** Gölgesi zemine işlenecek süsler (groundShadow.ts). */
+  roots(out: THREE.Object3D[]): void {
+    for (const it of this.items) if (it.group && !it.covered) out.push(it.group);
   }
 
   /** Her tarafın ana üssü (harekâtta ilk kurulan hava üssü; yıkılsa da listede kalır). */
@@ -240,7 +249,7 @@ export class DecorLayer {
         const x = (rng() - 0.5) * MAP_SIZE * 0.92;
         const z = (rng() - 0.5) * MAP_SIZE * 0.92;
         if (!free(x, z, r, slope, relief)) continue;
-        items.push({ kind, x, z, r, yaw: rng() * Math.PI * 2, seed: Math.floor(rng() * 2 ** 31), n, group: null, covered: false, label: null });
+        items.push({ kind, x, z, r, yaw: rng() * Math.PI * 2, seed: Math.floor(rng() * 2 ** 31), n, group: null, cuts: [], covered: false, label: null });
         return;
       }
     };
@@ -302,6 +311,7 @@ export class DecorLayer {
     ruin.build(g, this.ruinMat);
     groundStructure(g, y0);
     g.updateMatrixWorld(true);
+    it.cuts = cutList(g);
     it.group = g;
     this.group.add(g);
   }

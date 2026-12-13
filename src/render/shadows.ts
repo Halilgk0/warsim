@@ -20,6 +20,11 @@ export class ShadowRig {
    * kamera uzaklığı ve en geniş gölge alanı bununla büyür.
    */
   reach = 1;
+  /**
+   * Gölgeli gölgelendiriciler derlendi mi (gameRenderer.ts prepareShadows): o zamana dek gölge açılmaz. Eskiden ilk yaklaşmada hepsi
+   * birden derleniyor, oyun bilgisayarda saniyelerce donuyordu (2026-12-13).
+   */
+  ready = false;
   /** Gölge şu an çiziliyor (açık ve kamera yeterince yakın). */
   private active = false;
   private readonly center = new THREE.Vector3();
@@ -88,7 +93,7 @@ export class ShadowRig {
     this.sun.target.position.copy(this.center);
     this.sun.target.updateMatrixWorld();
     // Uzakta kapalı (eşikte titremesin diye açılış ve kapanış uzaklığı ayrı); kapanmadan önce söner
-    const want = this.on && distance < (this.active ? NEAR_OFF : NEAR_ON) * this.reach;
+    const want = this.on && this.ready && distance < (this.active ? NEAR_OFF : NEAR_ON) * this.reach;
     if (want !== this.active) {
       this.active = want;
       this.sun.castShadow = want;
@@ -131,7 +136,7 @@ function smooth(a: number, b: number, x: number): number {
 
 /**
  * Gölge bayrakları: opak ışıklı malzemeli ağlar gölge düşürür; yapı malzemesi (arch) ve Lambert gölge alır. Saydam,
- * ışıksız (lamba, halka, parlama) ve çizgi nesneleri katılmaz.
+ * ışıksız (lamba, halka, parlama) ve çizgi nesneleri katılmaz. İnşaatta yükselen gövde gölge düşürmez, iskelesi düşürür.
  */
 function mark(root: THREE.Object3D): void {
   root.traverse((o) => {
@@ -139,7 +144,7 @@ function mark(root: THREE.Object3D): void {
     if (!m.isMesh) return;
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
     const lit = !!mat && !mat.transparent && ((mat as THREE.MeshLambertMaterial).isMeshLambertMaterial || (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial);
-    m.castShadow = lit;
+    m.castShadow = lit && !mat.userData.archRising;
     m.receiveShadow = lit && !!mat.userData.arch;
   });
 }

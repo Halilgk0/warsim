@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { archU } from './arch';
+import { additiveNoGlow } from './bloom';
 
 /** Kare başına: bir pikselin derinlik başına metre karşılığı ve zaman (yanıp sönme). */
 export const lampU = {
@@ -116,7 +117,8 @@ function materials(): [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] {
     lampMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     lampMat.onBeforeCompile = lampShader;
     lampMat.customProgramCacheKey = () => 'lamp';
-    poolMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    // Yerdeki ışık havuzu ışımaz (parlama ışığı; bloom.ts), ampul ışır
+    poolMat = additiveNoGlow(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     poolMat.onBeforeCompile = poolShader;
     poolMat.customProgramCacheKey = () => 'lampPool';
   }

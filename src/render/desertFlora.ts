@@ -235,6 +235,7 @@ export class DesertFlora {
           for (const [ti, [map, geo]] of tiers.entries()) {
             const m = new THREE.InstancedMesh(geo, this.mat, TIER_CAP[ti]);
             m.count = 0;
+            m.visible = false;
             m.frustumCulled = false;
             m.castShadow = false;
             map.set(k, m);
@@ -412,7 +413,8 @@ export class DesertFlora {
     for (const t of this.small) put(t, full * 0.35, lodR * 0.15);
     for (const m of [...this.full.values(), ...this.lod.values(), ...this.far.values()]) {
       m.count = counts.get(m) ?? 0;
-      m.instanceMatrix.needsUpdate = true;
+      m.visible = m.count > 0;
+      if (m.count) m.instanceMatrix.needsUpdate = true;
     }
     this.shadow.end();
   }

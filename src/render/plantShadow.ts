@@ -8,7 +8,9 @@ import * as THREE from 'three';
 /** Gölge düşüren bitkilerin kameraya en çok uzaklığı (m; 0: kapalı). gameRenderer.ts her kare yazar. */
 export const plantShadow = { radius: 0 };
 
-const MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+/** Vekillerin malzemesi (yükleme ekranında önceden derlenir). */
+export const plantShadowMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const MAT = plantShadowMaterial;
 const CAP = 4096;
 
 export class ShadowProxies {

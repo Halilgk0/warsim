@@ -9,10 +9,9 @@
 // kırpması kendiliğinden işler. Ev başına ~200–650, fabrika ~17 bin, hava üssü küreme setleriyle ~31 bin üçgen; Düşük kalitede daha iri
 // bölünür (yaklaşık yarısı).
 
-import * as THREE from 'three';
 import { SURF, type ArchBatch, type RawParts } from './arch';
 import { snowU } from './snow';
-import { quality } from '../ui/settings';
+import { modelDetail } from '../ui/settings';
 
 /** Rüzgârın estiği yön (dünya ekseninde, birim): arazideki kar dalgalarıyla aynı (terrain.ts). Kar bu yana yığılır. */
 const WIND_X = 0.949;
@@ -148,40 +147,15 @@ class Piece {
   flush(raw: RawParts, surf: number = SURF.snow): void {
     const n = this.p.length / 3;
     if (!n) return;
-    const g = new THREE.BufferGeometry();
-    const pos = Float32Array.from(this.p);
     const col = new Float32Array(n * 3);
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let z0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    let z1 = -Infinity;
     for (let i = 0; i < n; i++) {
       const t = this.t[i];
       // Ton 1 temiz kar; aşağısı toprak karışmış (küreme seti): sıcak griye
       col[i * 3] = t;
       col[i * 3 + 1] = t * (0.96 + 0.04 * t);
       col[i * 3 + 2] = t * (0.88 + 0.12 * t);
-      x0 = Math.min(x0, pos[i * 3]);
-      x1 = Math.max(x1, pos[i * 3]);
-      y0 = Math.min(y0, pos[i * 3 + 1]);
-      y1 = Math.max(y1, pos[i * 3 + 1]);
-      z0 = Math.min(z0, pos[i * 3 + 2]);
-      z1 = Math.max(z1, pos[i * 3 + 2]);
     }
-    const nor = Float32Array.from(this.n);
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
-    g.setAttribute('pl', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    g.setAttribute('ps', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    g.setAttribute('pn', new THREE.BufferAttribute(nor.slice(), 3));
-    raw.parts.push(g);
-    raw.meta.push(n, x0, y0, z0, x1, y1, z1);
-    raw.surfs.push(surf);
-    raw.rects.push((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0);
+    raw.add(Float32Array.from(this.p), Float32Array.from(this.n), col, surf);
   }
 }
 
@@ -195,7 +169,7 @@ class Covers {
   private readonly grid = new Map<number, number[]>();
 
   constructor(private readonly raw: RawParts) {
-    const n = raw.parts.length;
+    const n = raw.count();
     this.tris = new Array(n).fill(null);
     for (let p = 0; p < n; p++) {
       const s = raw.surfs[p];
@@ -222,7 +196,7 @@ class Covers {
       if (p === self) continue;
       const m = p * 7;
       if (me[m + 5] <= y || x < me[m + 1] || x > me[m + 4] || z < me[m + 3] || z > me[m + 6]) continue;
-      const a = (this.tris[p] ??= this.raw.parts[p].getAttribute('position').array as Float32Array);
+      const a = (this.tris[p] ??= this.raw.pos(p));
       for (let i = 0; i < a.length; i += 9) {
         const x0 = a[i];
         const z0 = a[i + 2];
@@ -341,7 +315,7 @@ function archGrid(raw: RawParts, p: number, pos: Float32Array, src: number[], ar
  */
 function capPart(raw: RawParts, p: number, cov: Covers, wx: number, wz: number, depth: number, coarse: number, seed: number): void {
   const m = p * 7;
-  const pos = raw.parts[p].getAttribute('position').array as Float32Array;
+  const pos = raw.pos(p);
   // Üst yüzler ve alanı
   const src: number[] = [];
   let area = 0;
@@ -831,10 +805,10 @@ export function snowPath(raw: RawParts, pts: [number, number][], w: number, y: n
  */
 export function addSnow(b: ArchBatch, opt: SnowOpt): void {
   const raw = b.raw;
-  const n0 = raw.parts.length;
+  const n0 = raw.count();
   if (!n0) return;
   const depth = depthAt(opt.y, opt.z ?? 0);
-  const coarse = quality().models > 0 ? 1 : 1.6;
+  const coarse = modelDetail() > 0 ? 1 : 1.6;
   // Rüzgâr yapının ekseninde
   const c = Math.cos(opt.yaw);
   const s = Math.sin(opt.yaw);
@@ -856,8 +830,7 @@ export function addSnow(b: ArchBatch, opt: SnowOpt): void {
     let k = 0;
     for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) if (cov.above(x0 + w * u, y1 + 0.5, z0 + d * v, p)) k++;
     if (k >= 4) {
-      const a = raw.parts[p].getAttribute('surf') as THREE.BufferAttribute;
-      (a.array as Float32Array).fill(surf + 0.25);
+      raw.shelter(p);
       continue;
     }
     if (y1 > 1.7 && !NO_CAP.has(surf) && Math.min(raw.rects[p * 5 + 2], raw.rects[p * 5 + 3]) > 0.5) capPart(raw, p, cov, wx, wz, depth, coarse, opt.seed + p * 0.37);

@@ -249,6 +249,12 @@ export function freeze(o: THREE.Object3D): void {
   });
 }
 
+/** Çocukları hiç kıpırdamayan grup (hepsi freeze edilmiş): her karede konum güncellemesi için gezilmez. */
+export function still(g: THREE.Group): void {
+  g.matrixAutoUpdate = false;
+  g.updateMatrixWorld = () => { /* çocukların yeri freeze'de hesaplandı */ };
+}
+
 /** Malzeme başına parça biriktirip tek ağa birleştirir. */
 export class Batch {
   private readonly parts = new Map<THREE.Material, THREE.BufferGeometry[]>();

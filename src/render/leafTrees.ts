@@ -21,11 +21,18 @@ type Kind = (typeof KINDS)[number];
 const FULL_R = [0, 60, 90];
 const LOD_R = [0, 160, 240];
 const TREE_R = [0, 300, 400];
+/** Boyalı zeminin sık ormanında (groundTrees.ts, hektarda ~60 ağaç) modellerin çizildiği en büyük uzaklık (m). */
+const WOOD_R = [0, 75, 105];
+/** Tam model ve seyrek kopya en çok bu kadar ağaçta (sık ormanda uzaklıklar buna göre kısalır). */
+const FULL_N = [0, 14, 30];
+const LOD_N = [0, 110, 220];
 /** Katman başına örnek sınırı: tam model az, sade kopya çok (Çok uzak ayarında binlerce ağaç). */
 const TIER_CAP = [1024, 4096, 16384];
 /** scenery.ts'in yapraklı ağaç renklerinin ortalaması: örnek rengi buna bölünür (ton farkı kalır, model rengi korunur). */
 const REF = new THREE.Color(0x5e8c44);
 const REF_C = new THREE.Color(0x3f6a46);
+/** Boyalı zeminin taçlarıyla (groundTrees.ts) aynı parlaklık: modelin pişmiş köşe renkleri daha koyu. */
+const GROUND_TONE = 1.35;
 /** Model başına boy düzeltmesi: meşe geniş yayılır (aynı boyda daha alçak, eni basit ağacınkini çok aşmasın). */
 const HEIGHT_K: Record<Kind, number> = { mese: 0.78, ihlamur: 1, karaagac: 0.92, ladin: 0.9 };
 
@@ -40,6 +47,8 @@ export interface LeafTree {
   yaw: number;
   /** İstenen boy (m). */
   height: number;
+  /** Taç yarıçapı (m; boyalı zeminin ağaçları): model enine de ona uyar. Yoksa modelin kendi oranı. */
+  radius?: number;
   /** İğne yapraklı (ladin). */
   conifer: boolean;
   /** Taç rengi (scenery.ts örnek rengi, 0..1). */
@@ -54,7 +63,9 @@ interface Placed {
   y: number;
   z: number;
   yaw: number;
+  /** Boy ve en ölçeği. */
   scale: number;
+  wide: number;
   color: THREE.Color;
 }
 
@@ -69,6 +80,8 @@ export class LeafTrees {
   private level = 0;
   private loading: Promise<void> | null = null;
   private heights = new Map<Kind, number>();
+  /** Taç yarıçapı (modelin eni ve boyunun ortalamasının yarısı). */
+  private radii = new Map<Kind, number>();
   private full = new Map<Kind, THREE.InstancedMesh>();
   private lod = new Map<Kind, THREE.InstancedMesh>();
   private far = new Map<Kind, THREE.InstancedMesh>();
@@ -79,7 +92,7 @@ export class LeafTrees {
   private lastShadowR = 0;
   /** Gölge vekilleri (plantShadow.ts). */
   private readonly shadow = new ShadowProxies();
-  private readonly mat = ((): THREE.MeshLambertMaterial => {
+  readonly mat = ((): THREE.MeshLambertMaterial => {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
@@ -109,6 +122,16 @@ export class LeafTrees {
     return TREE_R[this.level] * this.mul;
   }
 
+  /** Sık ormanda bu katmana geçilen uzaklık (m). */
+  get woodRadius(): number {
+    return WOOD_R[this.level];
+  }
+
+  /** Açık arazideki tek ağaçlarda (boyalı zemin): seyrek kopyanın uzaklığı; ötesinde groundTrees.ts'in öbekli taçları. */
+  get loneRadius(): number {
+    return LOD_R[this.level] * Math.sqrt(this.mul);
+  }
+
   /** Kalite: 0 kapalı (Düşük), 1 Orta, 2 Yüksek. Modeller ilk açılışta bir kez iner. */
   setLevel(level: number): void {
     this.level = level;
@@ -133,11 +156,14 @@ export class LeafTrees {
           const fa = geos.get(`${k}far`) ?? l;
           if (!f || !l || !fa) continue;
           f.computeBoundingBox();
-          this.heights.set(k, Math.max(0.05, f.boundingBox!.max.y));
+          const bb = f.boundingBox!;
+          this.heights.set(k, Math.max(0.05, bb.max.y));
+          this.radii.set(k, Math.max(0.02, (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4));
           this.shadow.add(k, fa);
           for (const [ti, [map, geo]] of ([[this.full, f], [this.lod, l], [this.far, fa]] as const).entries()) {
             const m = new THREE.InstancedMesh(geo, this.mat, TIER_CAP[ti]);
             m.count = 0;
+            m.visible = false;
             m.frustumCulled = false;
             m.castShadow = false;
             m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TIER_CAP[ti] * 3), 3);
@@ -162,7 +188,13 @@ export class LeafTrees {
       const h = this.heights.get(kind) ?? 1;
       const ref = t.conifer ? REF_C : REF;
       const color = new THREE.Color(t.r / ref.r, t.g / ref.g, t.b / ref.b);
-      this.trees.push({ kind, x: t.x, y: groundLevel(t.x, t.z) - 0.1, z: t.z, yaw: t.yaw, scale: (t.height * HEIGHT_K[kind]) / h, color });
+      const scale = (t.height * HEIGHT_K[kind]) / h;
+      let wide = scale;
+      if (t.radius !== undefined) {
+        wide = Math.min(scale * 1.6, t.radius / (this.radii.get(kind) ?? 1));
+        color.multiplyScalar(t.conifer ? GROUND_TONE * 1.7 : GROUND_TONE);
+      }
+      this.trees.push({ kind, x: t.x, y: groundLevel(t.x, t.z) - 0.1, z: t.z, yaw: t.yaw, scale, wide, color });
     }
     this.dirty = true;
   }
@@ -186,17 +218,23 @@ export class LeafTrees {
     const counts = new Map<THREE.InstancedMesh, number>();
     this.shadow.begin();
     // Tam model en çok ~1,6 kat uzağa (Çok uzak ayarında yüzlerce 20 bin üçgenlik ağaç olmasın)
-    const fullR = FULL_R[this.level] * Math.sqrt(Math.min(mul, 2.5));
-    const lodR = LOD_R[this.level] * Math.sqrt(mul);
-    for (const t of this.trees) {
-      const d = Math.hypot(t.x - cam.x, t.y - cam.y, t.z - cam.z);
+    let fullR = FULL_R[this.level] * Math.sqrt(Math.min(mul, 2.5));
+    let lodR = LOD_R[this.level] * Math.sqrt(mul);
+    const dist = this.trees.map((t) => Math.hypot(t.x - cam.x, t.y - cam.y, t.z - cam.z));
+    if (dist.length > FULL_N[this.level]) {
+      const near = dist.filter((d) => d < lodR).sort((a, b) => a - b);
+      fullR = Math.min(fullR, near[FULL_N[this.level]] ?? Infinity);
+      lodR = Math.min(lodR, near[LOD_N[this.level]] ?? Infinity);
+    }
+    for (const [i, t] of this.trees.entries()) {
+      const d = dist[i];
       const mesh = (d < fullR ? this.full : d < lodR ? this.lod : this.far).get(t.kind);
       if (!mesh) continue;
       const c = counts.get(mesh) ?? 0;
       if (c >= mesh.instanceMatrix.count) continue;
       _p.set(t.x, t.y, t.z);
       _q.setFromAxisAngle(UP, t.yaw);
-      _s.setScalar(t.scale);
+      _s.set(t.wide, t.scale, t.wide);
       mesh.setMatrixAt(c, _m.compose(_p, _q, _s));
       mesh.setColorAt(c, t.color);
       counts.set(mesh, c + 1);
@@ -204,6 +242,8 @@ export class LeafTrees {
     }
     for (const m of [...this.full.values(), ...this.lod.values(), ...this.far.values()]) {
       m.count = counts.get(m) ?? 0;
+      m.visible = m.count > 0;
+      if (!m.count) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
