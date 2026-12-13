@@ -117,6 +117,15 @@ export function clearingsIn(x0: number, z0: number, x1: number, z1: number): Cir
   });
 }
 
+/** Bu dikdörtgene değen yapı, yol ve süs açıklıkları (üssün büyük dairesi hariç: boyalı zeminde ağaçlar tel örgüye dek gelir). */
+export function clearCircles(x0: number, z0: number, x1: number, z1: number): Circle[] {
+  const out: Circle[] = [];
+  for (const list of [dynamicClear, decorClear]) {
+    for (const c of list) if (c.r < 1000 && c.x + c.r > x0 && c.x - c.r < x1 && c.z + c.r > z0 && c.z - c.r < z1) out.push(c);
+  }
+  return out;
+}
+
 /** Hangi harita sürümü için hesaplandı. */
 let computedFor = -1;
 

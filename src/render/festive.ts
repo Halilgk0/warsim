@@ -1059,8 +1059,20 @@ function snowMaterial(base: THREE.Material, kind: 'kar' | 'kiragi'): THREE.Mater
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowN;\nvarying vec3 vSnowP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowN = normal;\nvSnowP = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', /* glsl */ `#include <common>
+    const body = /* glsl */ `
+          float up = normalize( vSnowN ).y;
+          ${kind === 'kar' ? `float nz = snowNoise( vSnowP * 2.3 ) * 0.65 + snowNoise( vSnowP * 7.1 ) * 0.35;
+          float snowCover = smoothstep( 0.28, 0.62, up + ( nz - 0.5 ) * 0.55 ) * 0.92;
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.95, 0.99 ), snowCover );`
+          // Kırağı: yanlara da iner, ince ve damarlı; kristal benekleri ışıkta parlar
+          : `float nz = snowNoise( vSnowP * 5.0 ) * 0.5 + snowNoise( vSnowP * 17.0 ) * 0.5;
+          float frost = smoothstep( -0.25, 0.55, up + ( nz - 0.5 ) * 0.7 );
+          float vein = smoothstep( 0.62, 0.8, snowNoise( vSnowP * 31.0 ) );
+          float glint = step( 0.965, snowHash( floor( vSnowP * 55.0 ) ) );
+          float snowCover = frost * ( 0.42 + 0.3 * vein );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.91, 0.99 ), snowCover );
+          diffuseColor.rgb += glint * frost * 0.35;`}`;
+    const fs = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
         varying vec3 vSnowN;
         varying vec3 vSnowP;
         float snowHash( vec3 p ) { return fract( sin( dot( p, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
@@ -1068,21 +1080,11 @@ function snowMaterial(base: THREE.Material, kind: 'kar' | 'kiragi'): THREE.Mater
           vec3 i = floor( p ); vec3 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
           return mix( mix( mix( snowHash( i ), snowHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( snowHash( i + vec3( 0, 1, 0 ) ), snowHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                       mix( mix( snowHash( i + vec3( 0, 0, 1 ) ), snowHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( snowHash( i + vec3( 0, 1, 1 ) ), snowHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-        }`)
-      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-        {
-          float up = normalize( vSnowN ).y;
-          ${kind === 'kar' ? `float nz = snowNoise( vSnowP * 2.3 ) * 0.65 + snowNoise( vSnowP * 7.1 ) * 0.35;
-          float snow = smoothstep( 0.28, 0.62, up + ( nz - 0.5 ) * 0.55 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.95, 0.99 ), snow * 0.92 );`
-          // Kırağı: yanlara da iner, ince ve damarlı; kristal benekleri ışıkta parlar
-          : `float nz = snowNoise( vSnowP * 5.0 ) * 0.5 + snowNoise( vSnowP * 17.0 ) * 0.5;
-          float frost = smoothstep( -0.25, 0.55, up + ( nz - 0.5 ) * 0.7 );
-          float vein = smoothstep( 0.62, 0.8, snowNoise( vSnowP * 31.0 ) );
-          float glint = step( 0.965, snowHash( floor( vSnowP * 55.0 ) ) );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.91, 0.99 ), frost * ( 0.42 + 0.3 * vein ) );
-          diffuseColor.rgb += glint * frost * 0.35;`}
         }`);
+    // Uçak boyasında kar desenin üstüne (armaları da örter) ve metal değil, mat (skin.ts); öbür malzemelerde renge
+    shader.fragmentShader = fs.includes('/* sk:renk */')
+      ? fs.replace('/* sk:renk */', `{ ${body}\n skMetal *= 1.0 - snowCover; skRough = mix( skRough, 0.85, snowCover ); }`)
+      : fs.replace('#include <color_fragment>', `#include <color_fragment>\n{ ${body} }`);
   };
   const key = base.customProgramCacheKey.bind(base);
   m.customProgramCacheKey = () => `${key()}-${kind}`;

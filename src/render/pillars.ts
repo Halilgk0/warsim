@@ -14,6 +14,7 @@ import { PILLAR_SHAPES } from '../sim/pillarShapes';
 import { NOISE_GLSL } from './desertRock';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { noiseU } from './noiseTex';
 import { linkSnow } from './snow';
 import { bakedTexture, gltf } from './models';
 import { rockGeos } from './props';
@@ -63,7 +64,7 @@ const DETAIL_FS = /* glsl */ `
   float pillarDetail( vec3 wp, float lfw ) {
     float near = 1.0 - smoothstep( 0.6, 8.0, lfw );
     if ( near <= 0.0 ) return 1.0;
-    vec2 lp = mod( wp.xz, 8192.0 );
+    vec2 lp = wp.xz;
     // İnce katmanlar (yatay, hafif dalgalı), dikey akıntı izleri (yatayda dar), taş benekleri (iki ölçek)
     float bed = sin( wp.y * 2.3 + tNoise( lp + wp.y * 0.05, 3000.0 ) * 5.0 ) * 0.5 + sin( wp.y * 5.1 ) * 0.25;
     float drip = tNoise( vec2( wp.x + wp.z, wp.y * 0.06 ) * 1.0, 9000.0 ) - 0.5;
@@ -81,6 +82,7 @@ function rockMaterial(detail: boolean): THREE.MeshLambertMaterial {
     // Kış görünümü: sütunun tepesinde kar (snow.ts)
     linkSnow(shader, 0.95);
     if (!detail) return;
+    Object.assign(shader.uniforms, noiseU);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${NOISE_GLSL}\n${DETAIL_FS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>

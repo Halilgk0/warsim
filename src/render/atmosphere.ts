@@ -29,6 +29,12 @@ const FOG_DENSITY = 4.2e-5;
 const FOG_FALLOFF = 1 / 1700;
 const FOG_SUN = 0.55;
 
+/**
+ * Parlama ışığının başladığı doğrusal ışık (ton eşlemesinden önce, en parlak kanal; bloom.ts). Güneşteki beyaz duvar ve kar
+ * ~1,0–1,2: ışımaz; metalin parlak noktası, deniz pırıltısı ve güneş diski aşar.
+ */
+export const GLOW_FROM = 1.5;
+
 /** Bütün sisli malzemelerin paylaştığı değerler (her karede bir kez güncellenir). */
 const shared = {
   atmoSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -37,6 +43,18 @@ const shared = {
   atmoHorizon: { value: new THREE.Color(SKY.horizon) },
   /** x yoğunluk, y yükseklikle azalma, z (boş), w güneş halesi katkısı */
   atmoFog: { value: new THREE.Vector4(FOG_DENSITY, FOG_FALLOFF, 0, FOG_SUN) },
+  /** Havadan bakınca yerin ortalama parlaklığı (doğrusal): uçak boyasında yere bakan yansıma (skin.ts). */
+  atmoGround: { value: new THREE.Color(0.1, 0.12, 0.06) },
+};
+
+/**
+ * Haritanın havadan görünen ortalama yansıtıcılığı (doğrusal; 2026-12-13): metal uçağın alt yüzü ve yanları yeri yansıtır.
+ * Anakara tarla ve orman, Takımadalar çoğu deniz, Kanyonlar kızıl kum ve kaya.
+ */
+const GROUND_ALBEDO: Record<string, [number, number, number]> = {
+  anakara: [0.12, 0.14, 0.085],
+  takimada: [0.06, 0.09, 0.09],
+  kanyon: [0.38, 0.2, 0.11],
 };
 
 // --- three.js sis parçaları --------------------------------------------------------------------------------------
@@ -60,6 +78,7 @@ const FOG_FN = /* glsl */ `
   uniform vec3 atmoZenith;
   uniform vec3 atmoHorizon;
   uniform vec4 atmoFog;
+  uniform vec3 atmoGround;
   /** Bakış ışını boyunca yükseklik sisi: 0 (berrak) .. 1 (tam sis). */
   float atmoFogAmount( float camY, vec3 dir, float dist ) {
     float b = atmoFog.y;
@@ -70,8 +89,10 @@ const FOG_FN = /* glsl */ `
   }
   /** Sisin ve ufkun rengi: güneşe doğru ısınır. */
   vec3 atmoFogColor( vec3 base, vec3 dir ) {
-    float s = pow( max( dot( dir, atmoSunDir ), 0.0 ), 8.0 );
-    return mix( base, atmoSunColor, s * atmoFog.w );
+    float s = max( dot( dir, atmoSunDir ), 0.0 );
+    s *= s;
+    s *= s;
+    return mix( base, atmoSunColor, s * s * atmoFog.w );
   }
   /** Gökyüzünün dir yönündeki rengi (güneş diski hariç): kubbe ve yansımalar aynı işlevi kullanır. */
   vec3 atmoSky( vec3 dir ) {
@@ -107,6 +128,9 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
   vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
   float fogFactor = max( atmoFogAmount( cameraPosition.y, fogDir, fogDist ), smoothstep( fogNear, fogFar, fogDist ) );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( fogColor, fogDir ), fogFactor );
+  #if defined( TONE_MAPPING ) && defined( OPAQUE )
+    gl_FragColor.a -= max( gl_FragColor.a - 1.0, 0.0 ) * fogFactor;
+  #endif
 #endif
 `;
 
@@ -133,17 +157,40 @@ THREE.ShaderChunk.tonemapping_pars_fragment += /* glsl */ `
     float g = 1.0 - 1.0 / ( desaturation * ( peak - newPeak ) + 1.0 );
     return mix( color, vec3( newPeak ), g );
   }
+  // Sonuç ekranın renk uzayındadır (sRGB; aşağıda colorspace_fragment yeniden çevirmez). sRGB( p ^ 2,2 ) yerine ona 0,4/255'ten
+  // yakın bir kesir: piksel başına dokuz üs alma yerine üç (2026-12-13; bütün malzemelerde)
   vec3 sceneGrade( vec3 c ) {
     vec3 p = pow( max( c, 0.0 ), vec3( 1.0 / 2.2 ) );
     p = clamp( ( p - 0.5 ) * 1.12 + 0.5, 0.0, 1.0 );
     float l = dot( p, vec3( 0.299, 0.587, 0.114 ) );
     p = clamp( mix( vec3( l ), p, 1.03 ), 0.0, 1.0 );
-    return pow( p, vec3( 2.2 ) );
+    return clamp( p * ( ( 0.972154 * p + 0.102104 ) * p - 0.002004 ) / ( ( p + 0.062 ) * p + 0.008937 ), 0.0, 1.0 );
   }
 `;
+// Parlama ışığı (bloom.ts, 2026-12-13): opak yüzeyin ton eşlemesinden önceki fazla ışığı (en parlak kanal GLOW_FROM'u aştığı
+// kadar) alfaya eklenir. Ekranın 8 bitlik alfası 1'de kırpar: parlama kapalıyken görüntü aynı. Parlamada sahne yarım kayan
+// noktalı hedefe çizilir, fazla orada kalır; sis ve önündeki saydam yüzeyler onu kendiliğinden azaltır (fog_fragment, karışım).
 THREE.ShaderChunk.tonemapping_fragment = /* glsl */ `
 #if defined( TONE_MAPPING )
+  #ifdef OPAQUE
+    float glowE = max( max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) ) - ${GLOW_FROM.toFixed(2)}, 0.0 );
+  #endif
   gl_FragColor.rgb = sceneGrade( softNeutral( gl_FragColor.rgb ) );
+  #ifdef OPAQUE
+    gl_FragColor.a += min( glowE, 24.0 );
+  #endif
+  #define SCENE_ENCODED
+#endif
+`;
+// Önceden çarpılmış alfalı opak malzeme (varsa) fazla alfayla parlamasın
+THREE.ShaderChunk.premultiplied_alpha_fragment = /* glsl */ `
+#ifdef PREMULTIPLIED_ALPHA
+  gl_FragColor.rgb *= min( gl_FragColor.a, 1.0 );
+#endif
+`;
+THREE.ShaderChunk.colorspace_fragment = /* glsl */ `
+#ifndef SCENE_ENCODED
+  gl_FragColor = linearToOutputTexel( gl_FragColor );
 #endif
 `;
 
@@ -167,8 +214,8 @@ const DOME_VS = /* glsl */ `
   varying vec3 vDir;
   void main() {
     vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz;
-    vec4 p = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-    gl_Position = p;
+    // En uzak derinlik: yalnız önünde bir şey olmayan pikseller boyanır
+    gl_Position = ( projectionMatrix * modelViewMatrix * vec4( position, 1.0 ) ).xyww;
   }
 `;
 
@@ -212,6 +259,11 @@ const DOME_FS = /* glsl */ `
     }
     gl_FragColor = vec4( sky, 1.0 );
     #include <tonemapping_fragment>
+    #if defined( TONE_MAPPING ) && defined( OPAQUE )
+      // Parlama ışığı (bloom.ts): güneş diski ve hemen çevresi ışır, gece ay hafifçe (ekranda 1'de kırpılır)
+      gl_FragColor.a += ( smoothstep( 0.9993, 0.99975, c ) * 2.2 + pow( max( c, 0.0 ), 2000.0 ) * 0.6 ) * up
+        + smoothstep( 0.99968, 0.99982, dot( d, moonDir ) ) * night * step( 0.0, d.y ) * 0.8;
+    #endif
     #include <colorspace_fragment>
   }
 `;
@@ -314,12 +366,12 @@ export class Atmosphere {
       fragmentShader: DOME_FS,
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
       fog: false,
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.domeMat);
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -1000;
+    // Opak ağların sonuncusu: yere bakan kamerada gök hiç hesaplanmaz (eskiden ilk çizilip bütün ekranı boyuyordu; 2026-12-13)
+    this.dome.renderOrder = 1000;
     scene.add(this.dome);
     this.scene = scene;
     this.setTime(DAY_START);
@@ -373,6 +425,25 @@ export class Atmosphere {
     const gk = smooth(-9, -1.5, e) * (1 - smooth(3, 12, e));
     this.glow = gk;
     this.cloudGlow.copy(shared.atmoSunColor.value).multiplyScalar(gk * 1.0);
+    this.syncGround();
+  }
+
+  private groundMap = '';
+  private readonly groundAlbedo = new THREE.Color(...GROUND_ALBEDO.anakara);
+
+  /** Yüklü haritanın yer rengi (her kare çağrılabilir; harita değişince yeniden hesaplar). */
+  setGroundFor(map: string): void {
+    if (map === this.groundMap) return;
+    this.groundMap = map;
+    this.groundAlbedo.setRGB(...(GROUND_ALBEDO[map] ?? GROUND_ALBEDO.anakara));
+    this.syncGround();
+  }
+
+  /** Yerin parlaklığı: güneşin (gece ayın) ve göğün aydınlattığı arazi, Lambert. */
+  private syncGround(): void {
+    const sunUp = Math.max(this.lightDir.y, 0) * this.sun.intensity;
+    _ca.copy(this.sun.color).multiplyScalar(sunUp).add(_cb.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.6));
+    shared.atmoGround.value.copy(_ca).multiply(this.groundAlbedo).multiplyScalar(1 / Math.PI);
   }
 
   /** Güneşin yüksekliği ve pusulası (derece; 0 kuzey, 90 doğu). Harita kuzeyi -Z. */

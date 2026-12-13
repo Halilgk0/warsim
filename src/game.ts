@@ -20,7 +20,8 @@ import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar } from './ui/build';
 import { Layout } from './ui/layout';
-import { MAP_LAYERS, QUALITY, frameGap, onSettingsChange, settings, type GraphicsQuality } from './ui/settings';
+import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality } from './ui/settings';
+import { FpsMeter } from './ui/fpsMeter';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode, setTechNation } from './sim/tech';
 import { SPECS } from './sim/aircraft/specs';
@@ -184,12 +185,17 @@ export class Game {
   private readonly perf = new PerfWatch();
   /** Otomatik 2× ilk kez devreye girince bir kez açıklanır. */
   private autoFastTold = false;
+  /** Ekrandaki kare hızı göstergesi (ayardan açılır). */
+  private readonly fpsMeter = new FpsMeter(() => this.renderer.resolutionShare);
   /** Son 5 saniyenin kare hızı (tanı bilgisi, diag.ts). */
   private fpsNow = 0;
   private fpsT = 0;
   private fpsN = 0;
   /** Yazılımla çizim uyarısı bu açılışta gösterilecek mi (harekâtta, pencere yokken; tarayıcı başına bir kez). */
   private gpuWarnDue = false;
+  /** Düşükte kalan bilgisayar oyuncusuna önerilecek kalite (qualityUpOffer) ve önermeden önce akıcı geçmesi gereken oyun süresi (sn). */
+  private qualityUp: GraphicsQuality | null = null;
+  private qualityUpWait = 0;
   /** Savaş sesleri (yakınlaştıkça) ve oyuncuya uyarılar. */
   private readonly battle = new BattleSound();
   private readonly alerts = new AlertSound();
@@ -256,7 +262,7 @@ export class Game {
         kare: Math.round(this.fpsNow),
         gpu: this.renderer.gpu.name || 'bilinmiyor',
         yazilim: this.renderer.gpu.software,
-        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}/${settings.graphics.fps}${settings.graphics.saverPrev ? '/pil' : ''}`,
+        kalite: `${settings.graphics.quality}/${settings.graphics.resolution}/${settings.graphics.fps}${settings.graphics.saverPrev ? '/pil' : ''}${this.renderer.glowOn ? '/parlama' : ''}`,
         kip: this.mode,
         hiz: this.timeScale,
         oynanan_dk: Math.round(w.playTime / 60),
@@ -339,6 +345,12 @@ export class Game {
    * sonra ekranı kaldır. İlk kare derlemeyi beklemez: telefonda açılışta ve harekât başında saniyelerce donuyordu.
    */
   private warmUp(text?: string): void {
+    // Yeni oyuncunun kalitesi: ilk harekâtın yükleme ekranında, ana menüde ölçülen hıza göre (yalnız bilgisayar)
+    const picked = this.mode === 'play' && pickQuality();
+    if (picked) {
+      this.renderer.applyGraphics(true);
+      saveSettings();
+    }
     const el = $('loading');
     if (text) el.querySelector('span')!.textContent = text;
     el.classList.remove('hidden');
@@ -348,6 +360,15 @@ export class Game {
       .finally(() => {
         this.warming = false;
         if (!this.mapLoading) el.classList.add('hidden');
+        if (picked) {
+          const name = QUALITY[settings.graphics.quality].name;
+          this.toast(L(`Grafik kalitesi bilgisayarına göre seçildi: ${name}. Ayarlar → Grafik’ten değiştirebilirsin.`, `Graphics quality picked for your computer: ${name}. You can change it in Settings → Graphics.`));
+        }
+        // Eski bilgisayar oyuncusu Düşük'te kalmışsa: harekâtın ilk dakikası akıcı geçerse bir kez öneri (offerQualityUp)
+        if (this.mode === 'play') {
+          this.qualityUp = qualityUpOffer();
+          this.qualityUpWait = 45;
+        }
         const next = this.afterWarm;
         this.afterWarm = null;
         next?.();
@@ -1865,9 +1886,13 @@ export class Game {
   private offerPerfHint(h: PerfHint): void {
     this.perf.snooze();
     const fps = Math.round(h.fps);
+    // Bu cihazda seçili kalite ağır geldi: pencere artık daha düşüğünü önerir
+    if (h.set === 'quality') device.quality = h.v as GraphicsQuality;
     const what = h.set === 'quality' ? `${L('Kalite', 'Quality')}: ${QUALITY[h.v as GraphicsQuality].name}`
+      : h.set === 'floraDist' ? `${L('Ağaç ve bitki uzaklığı', 'Tree and plant distance')}: ${FLORA_DIST[h.v as FloraDist].name}`
       : h.set === 'resolution' ? `${L('Çözünürlük', 'Resolution')}: ${L('%50', '50%')}`
-        : `${MAP_LAYERS.find((l) => l.id === h.k)?.name ?? ''}: ${L('kapalı', 'off')}`;
+        : h.set === 'bloom' ? `${L('Parlama ışığı', 'Glow')}: ${L('kapalı', 'off')}`
+          : `${MAP_LAYERS.find((l) => l.id === h.k)?.name ?? ''}: ${L('kapalı', 'off')}`;
     const why = h.stutter
       ? L('Son 20 saniyede kareler sık sık takıldı: her dört kareden birinden fazlası gecikti.', 'Over the last 20 seconds the picture kept hitching: more than one frame in four was late.')
       : L(`Son 20 saniyede ortalama <b>${fps} kare/sn</b> çizilebildi: bu cihazda oyun akıcı değil.`, `Over the last 20 seconds only <b>${fps} frames per second</b> were drawn on average: the game is not running smoothly on this device.`);
@@ -1876,6 +1901,44 @@ export class Game {
       { label: L('Grafik ayarlarını aç', 'Open graphics settings'), primary: true, run: () => this.modals.openSettings('grafik', h) },
       { label: L('Şimdi değil', 'Not now'), run: () => undefined },
       { label: L('Bir daha sorma', 'Don’t ask again'), run: silencePerfHint },
+    ]);
+  }
+
+  /**
+   * Kalite önerisi (2026-12-13): Düşük'te ya da Orta'da kalmış bilgisayar oyuncusuna, cihazın ölçülen hızı daha yükseğini
+   * kaldırıyorsa ve harekâtın ilk dakikası akıcı geçtiyse bir kez. Kabul edilirse kalite hemen değişir (modeller arka planda
+   * hazırlanır); ağır gelirse takılma önerisi (perfWatch.ts) yine düşürmeyi önerir.
+   */
+  private offerQualityUp(): void {
+    // Kare hızı daha ölçülmediyse (ilk 5 sn) biraz daha beklenir
+    if (this.fpsNow <= 0) {
+      this.qualityUpWait = 5;
+      return;
+    }
+    const q = this.qualityUp;
+    this.qualityUp = null;
+    // Şimdiki kalitede bile akıcı değilse önerilmez (sonraki açılışta yeniden bakılır; 45: 50 Hz ekran da akıcı); bu arada ayar değiştiyse de
+    const smooth = this.fpsNow >= (settings.graphics.fps === '30' ? 27 : 45);
+    if (!q || !smooth || qualityUpOffer() !== q) return;
+    markQualityOffered();
+    const from = settings.graphics.quality;
+    const name = QUALITY[q].name;
+    const gain = q === 'medium'
+      ? L('dokulu uçaklar ve toplar, ayrıntılı ağaçlar, bulutlar ve daha net bir zemin', 'textured aircraft and guns, detailed trees, clouds and sharper ground')
+      : QUALITY_RANK[from] === 1
+        ? L('tam bulutlar, yakından güneş gölgesi, parlama ışığı ve en net zemin', 'full clouds, sun shadows up close, glow and the sharpest ground')
+        : L('dokulu uçaklar ve toplar, ayrıntılı ağaçlar, tam bulutlar, yakından güneş gölgesi, parlama ışığı ve en net zemin', 'textured aircraft and guns, detailed trees, full clouds, sun shadows up close, glow and the sharpest ground');
+    this.modals.openNotice(L('Daha iyi grafik', 'Better graphics'), `<p>${L(`Oyun şu an <b>${QUALITY[from].name}</b> kalitede. Bilgisayarın <b>${name}</b> kaliteyi rahatça kaldırır: ${gain}.`, `The game is on <b>${QUALITY[from].name}</b> quality right now. Your computer can easily handle <b>${name}</b>: ${gain}.`)}</p>
+      <p>${L('Ayarlar → Grafik’ten istediğin zaman değiştirebilirsin.', 'You can change it any time in Settings → Graphics.')}</p>`, [
+      {
+        label: L(`${name} kaliteye geç`, `Switch to ${name}`), primary: true, run: () => {
+          settings.graphics.quality = q;
+          settings.graphics.auto = false;
+          saveSettings();
+          this.toast(L(`Grafik kalitesi: ${name}.`, `Graphics quality: ${name}.`));
+        },
+      },
+      { label: L('Böyle kalsın', 'Keep it as is'), run: () => undefined },
     ]);
   }
 
@@ -2012,6 +2075,7 @@ export class Game {
     // sayılır (4×'te yavaş kare simülasyondan gelir, grafikten değil)
     const slow = this.perf.update(raw, this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4);
     if (slow) this.offerPerfHint(slow);
+    this.fpsMeter.update(raw);
     this.fpsT += raw;
     this.fpsN++;
     if (this.fpsT >= 5) {
@@ -2020,6 +2084,11 @@ export class Game {
       this.fpsN = 0;
     }
     if (this.gpuWarnDue && this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.warnSoftwareGpu();
+    if (this.qualityUp && this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen
+      && !this.gpuWarnDue && $('loading').classList.contains('hidden')) {
+      this.qualityUpWait -= real;
+      if (this.qualityUpWait <= 0) this.offerQualityUp();
+    }
     if (this.nationAskDue && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && $('loading').classList.contains('hidden')) {
       this.nationAskDue = false;
       this.nationSwitch.open();

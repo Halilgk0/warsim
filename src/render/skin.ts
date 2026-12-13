@@ -182,7 +182,10 @@ const PARS = /* glsl */ `
   }
 `;
 
-/** Renk ve doku: diffuseColor yerine geçer (color_fragment'tan sonra). skPanel: panel başına 0..1 (metal yansıması). */
+/**
+ * Renk ve doku: diffuseColor yerine geçer (color_fragment'tan sonra). skPanel: panel başına 0..1. Işık hesabına (LIGHT, REFL)
+ * metal oranı (skMetal) ve pürüzlülük (skRough: 0 ayna, 1 tam mat) çıkar. Sonundaki işaretten sonra kar örtüsü eklenir (festive.ts).
+ */
 const COLOR = /* glsl */ `
   // Blender'da pişirilmiş boya (SKIN_BAKED_COLOR): doku rengi (map_fragment) burada saklanır, desen hesabının yerine geçer
   vec3 skBase = diffuseColor.rgb;
@@ -190,8 +193,18 @@ const COLOR = /* glsl */ `
   // Dönel gövdelerde köşe sarımı ve normali içe dönük (çift yüzlü çizimde ışık yine doğru): görünen yüze göre düzelt
   vec3 skN = normalize( vSkN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
   float skPanel = 0.5;
-  // Parlama çarpanı (yıpranmış boyada yüzeyden yüzeye değişir; specularStrength'e uygulanır)
+  // Parlama çarpanı (yıpranmış boyada yüzeyden yüzeye değişir; pürüzlülüğe çevrilir)
   float skSpec = 1.0;
+  // Çıplak alüminyum metaldir (rengi yansımadan gelir); boya, arma, is ve kumaş değil. Boyada dökük yerin altı metal
+  float skMetal = 0.0;
+  float skNoseHit = 0.0;
+  #if defined( SKIN_METAL )
+    float skRough = 0.4;
+  #elif defined( SKIN_GLOSS )
+    float skRough = 0.3;
+  #else
+    float skRough = 0.66;
+  #endif
   {
     // Kamuflaj: üstten yanlara sarılan desen (gövde yanında y de katılır), ölçek açıklığa göre
     vec2 q = vec2( skP.x + skP.y * 0.9, skP.z ) * 1.45 / skB.w;
@@ -236,7 +249,10 @@ const COLOR = /* glsl */ `
       c = mix( c, mix( skUnder, skTop1, mot ), side );
     }
     c = mix( c, skUnder, smoothstep( -0.16, -0.36, skN.y ) );
-    if ( skB.y > 0.0 && skP.z > skB.x - skB.y && ( skB.z < 0.5 || ( skN.y > 0.35 && abs( skP.x ) < 0.5 ) ) ) c = skNose;
+    if ( skB.y > 0.0 && skP.z > skB.x - skB.y && ( skB.z < 0.5 || ( skN.y > 0.35 && abs( skP.x ) < 0.5 ) ) ) {
+      c = skNose;
+      skNoseHit = 1.0;
+    }
 
     // Malzeme: arka gövde ayrı kaplama olabilir (Hurricane kumaş, Il-2 ahşap)
     float mat = skC.x;
@@ -259,8 +275,10 @@ const COLOR = /* glsl */ `
           cell = vec3( 0.0 );
         #endif
         #ifdef SKIN_METAL
-          // Çıplak alüminyum: levhalar farklı ton ve hafif renk sapmasında
+          // Çıplak alüminyum: levhalar farklı ton ve hafif renk sapmasında, parlaklıkları da farklı (cilalı, donuk); metre
+          // ölçeğinde donuk lekeler (Blender dokusu olmayan MiG-15'te tek ayrım bu)
           c *= ( 1.0 + ( skPanel - 0.5 ) * 0.12 ) * vec3( 1.0 + ( skHash3( cell + 9.1 ) - 0.5 ) * 0.02, 1.0, 1.0 - ( skHash3( cell + 9.1 ) - 0.5 ) * 0.02 );
+          skRough = 0.4 + ( skHash3( cell + 4.7 ) - 0.5 ) * 0.22 + ( skNoise( skP * 0.55 + 4.0 ) - 0.5 ) * 0.16;
         #else
           // Boya: levhalar farklı solmuş ve rötuşlanmış; tek tonlu yüzey plastik gibi duruyordu
           // (Yıpranmış boyada levha farkı az: kare kare ton farkı fayans gibi duruyordu; yerine sürekli lekeler ve izler)
@@ -282,6 +300,7 @@ const COLOR = /* glsl */ `
             float lead = smoothstep( 0.78, 0.95, skN.z );
             float chip = smoothstep( 0.76, 0.8, skNoise( skP * 16.0 ) ) * max( seam, lead ) * near * skD.x;
             c = mix( c, vec3( 0.34, 0.35, 0.36 ), chip );
+            skMetal = chip;
             // Taneli püskürtme yüzeyi ve değişen parlama: kirli yer mat, dökük yer parlak
             float grain = skNoise( skP * 45.0 );
             c *= 1.0 - 0.06 * skD.x * grain * near;
@@ -318,15 +337,39 @@ const COLOR = /* glsl */ `
       float fade = 0.2 + 0.08 * smoothstep( 0.2, 0.8, skN.y );
       c = mix( c, vec3( skL ) * vec3( 1.0, 1.0, 0.98 ) + 0.012, fade );
     #endif
+    // Boyanın pürüzlülüğü parlama çarpanından: kirli yer mat, dökük yer parlak; kumaş kaplama mat
+    #if defined( SKIN_GLOSS )
+      skRough = clamp( 0.3 - 0.1 * ( skSpec - 1.0 ), 0.15, 0.6 );
+    #elif !defined( SKIN_METAL )
+      skRough = clamp( 0.66 - 0.16 * ( skSpec - 1.0 ), 0.28, 0.9 );
+    #endif
+    if ( mat > 1.5 ) skRough = max( skRough, 0.78 );
     #ifdef SKIN_BAKED_COLOR
-      // Kamuflaj, solma, kir, dökülme ve levha tonu dokuda; parlaklık AO dokusunun yeşilinde (0,5 = olağan)
+      // Kamuflaj, solma, kir, dökülme ve levha tonu dokuda; parlaklık AO dokusunun yeşilinde (0,5 = olağan; kumaş 0,12,
+      // dökük boya ve yağ izi 0,7'ye dek)
       c = skBase;
-      skSpec = texture2D( aoMap, vAoMapUv ).g * 2.0;
+      float skG = texture2D( aoMap, vAoMapUv ).g;
+      #if defined( SKIN_METAL )
+        skRough = clamp( 0.78 - 0.7 * skG, 0.18, 0.75 );
+      #elif defined( SKIN_GLOSS )
+        skRough = clamp( 0.55 - 0.5 * skG, 0.12, 0.6 );
+      #else
+        skRough = clamp( 0.9 - 0.85 * skG, 0.25, 0.92 );
+      #endif
     #endif
     c *= skD.y;
     #if defined( SKIN_BAKED ) && defined( USE_AOMAP )
       // Dikiş kiri ve oyuklardaki gölge doğrudan renge de (AO yalnız dolaylı ışığı karartır)
       c *= mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
+    #endif
+    #ifdef SKIN_METAL
+      // Metal yalnız boyasız yerde: renkli burun ve parlama önleyici (dokuda koyu boya) boyadır; gümüş vernikli kumaş yarı metal
+      skMetal = 1.0 - skNoseHit;
+      #ifdef SKIN_BAKED_COLOR
+        skMetal *= smoothstep( 0.06, 0.13, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+      #endif
+      if ( mat > 1.5 ) skMetal *= 0.7;
+      skRough = mix( 0.7, skRough, skMetal );
     #endif
 
     // Egzoz isi: çıkışın gerisinde, gövde ya da nasel yanında koyulaşan iz
@@ -341,6 +384,8 @@ const COLOR = /* glsl */ `
       soot = max( soot, smoothstep( -0.05, 0.3, along ) * ( 1.0 - smoothstep( 0.3, s.w, along ) ) * ( 1.0 - smoothstep( 0.06, 0.28 + along * 0.06, perp ) ) );
     }
     c = mix( c, vec3( 0.035, 0.032, 0.03 ), soot * 0.6 );
+    skMetal *= 1.0 - soot;
+    skRough = mix( skRough, 0.9, soot );
 
     // Ulusal armalar: arma düzlemine izdüşüm; kanat armaları alt yüzde de
     for ( int i = 0; i < ${MAX_MARKS}; i++ ) {
@@ -366,19 +411,98 @@ const COLOR = /* glsl */ `
       float aa = max( fwidth( mq.x ), 0.002 ) * 1.2;
       vec4 ins = skInsignia( mq, mn.w, aa );
       c = mix( c, ins.rgb, ins.a );
+      // Arma boyadır (metal uçakta da)
+      skMetal *= 1.0 - ins.a;
+      skRough = mix( skRough, 0.6, ins.a );
     }
     diffuseColor.rgb = c;
   }
+  /* sk:renk */
 `;
 
-/** Gökyüzü yansıması (metal ve parlak boya): panel başına yansıma farkı. */
-const ENV = (env: number, base: number) => /* glsl */ `
-  vec3 mN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
-  vec3 mV = normalize( ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz );
-  vec3 mR = reflect( mV, mN );
-  vec3 menv = mix( atmoSky( mR ), vec3( 0.08, 0.1, 0.07 ), smoothstep( 0.0, -0.3, mR.y ) ) * ( 0.55 + 0.6 * diffuseColor.rgb );
-  float mf = ${base.toFixed(2)} + ${(1 - base).toFixed(2)} * pow( 1.0 - clamp( dot( - mV, mN ), 0.0, 1.0 ), 4.0 );
-  outgoingLight = mix( outgoingLight, menv, mf * ${env.toFixed(2)} * ( 0.75 + 0.5 * skPanel ) );
+/**
+ * Işık (2026-12-14): boya ve metal fiziksel tabanlı. Boya (yalıtkan) dik bakınca ışığın %4'ünü aynasal yansıtır, sıyırarak
+ * bakınca çok daha fazlasını; metalin rengi tümüyle yansımadan gelir, yayılan ışığı yoktur. Güneşin parlaması pürüzlülükle
+ * genişler ve söner (Blinn-Phong, GGX'e denk üs). Eskiden her yüzeye aynı beyaz parlama ve gök rengine karışım vardı: gümüş
+ * uçak gri boya, boyalı uçak plastik gibi duruyordu.
+ */
+const LIGHT = /* glsl */ `
+  {
+    float skA = skRough * skRough;
+    // Uçak alüminyumu ayna değil: oksit ve ince çizikler ışığın bir kısmını yayar (donuk gümüş)
+    material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.8 * skMetal );
+    // Alüminyum dokudaki gümüş griden parlak yansıtır (renk yayılan ışıklı eski görünüşe göre seçilmişti)
+    material.specularColor = mix( vec3( 0.04 ), min( diffuseColor.rgb * 1.45, vec3( 0.95 ) ), skMetal );
+    material.specularShininess = clamp( 2.0 / ( skA * skA ) - 2.0, 1.0, 4096.0 );
+    material.specularStrength = 1.0;
+  }
+`;
+
+/**
+ * Mat boya pürüzlüdür: ışığı geldiği yöne de saçar (Oren-Nayar, Fujii'nin biçimi; güneşin doğrudan ışığına). Güneş
+ * arkadayken yan yüzler sönmez, karşı ışıkta gölgeye dönen yüz biraz koyulaşır: plastiğin yuvarlak, yumuşak ışığı yerine
+ * boyanın düz, tozlu görünüşü. Dik bakışta değişmez (renkler aynı kalır); metal ve parlak boyada etkisi küçük.
+ */
+const DIFFUSE = /* glsl */ `
+  #if NUM_DIR_LIGHTS > 0
+  {
+    vec3 skL = directionalLights[ 0 ].direction;
+    float nl = max( dot( geometryNormal, skL ), 0.0 );
+    float nv = max( dot( geometryNormal, geometryViewDir ), 1e-3 );
+    float s = dot( skL, geometryViewDir ) - nl * nv;
+    float t = s > 0.0 ? max( nl, nv ) : 1.0;
+    float sig = 0.5 * skRough * ( 1.0 - skMetal );
+    reflectedLight.directDiffuse *= clamp( 1.0 + sig * s / t, 0.0, 2.0 );
+  }
+  #endif
+`;
+
+/** Gök ve yer yansımasının işlevleri (sis parçalarından sonra: atmoSky orada tanımlı). */
+const REFL_FN = /* glsl */ `
+  // r pürüzlülükte ortamın R yönündeki rengi: ufuk çizgisi pürüzlülükle yumuşar, pürüzlü yüzey göğün ortalamasını görür;
+  // aşağısı havadan görünen yer (ufka doğru pus). Güneş burada yok: onun parlaması doğrudan ışıkta
+  vec3 skEnv( vec3 R, float r ) {
+    float a = r * r;
+    float w = 0.015 + 0.5 * a;
+    vec3 sky = atmoSky( normalize( vec3( R.x, max( R.y, 0.0 ) + 0.002, R.z ) ) );
+    sky = mix( sky, 0.5 * ( atmoHorizon + atmoZenith ), min( a * 1.4, 0.75 ) );
+    // Pus ve bulutlar yansımayı soluklaştırır: tepenin koyu mavisi gümüşü mavi boyaya çeviriyordu
+    sky = mix( sky, vec3( dot( sky, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 );
+    vec3 ground = mix( atmoGround, atmoFogColor( atmoHorizon, R ), exp( 7.0 * min( R.y, 0.0 ) ) * 0.8 );
+    return mix( ground, sky, smoothstep( -w, w, R.y ) );
+  }
+  // Yansımanın bakış açısına göre payı (Karis'in mobil yaklaşımı: Fresnel ve pürüzlülük)
+  vec3 skEnvBRDF( vec3 f0, float r, float nv ) {
+    const vec4 c0 = vec4( -1.0, -0.0275, -0.572, 0.022 );
+    const vec4 c1 = vec4( 1.0, 0.0425, 1.04, -0.04 );
+    vec4 q = r * c0 + c1;
+    float a004 = min( q.x * q.x, exp2( -9.28 * nv ) ) * q.x + q.y;
+    vec2 ab = vec2( -1.04, 1.04 ) * a004 + q.zw;
+    return f0 * ab.x + ab.y;
+  }
+`;
+
+/** Gök ve yer yansıması (yalıtkanda zayıf, sıyırarak bakınca güçlenir; metalde tek renk kaynağı). */
+const REFL = /* glsl */ `
+  {
+    vec3 wN = normalize( ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz );
+    vec3 wV = normalize( ( vec4( geometryViewDir, 0.0 ) * viewMatrix ).xyz );
+    vec3 wR = reflect( - wV, wN );
+    float nv = clamp( dot( wN, wV ), 1e-3, 1.0 );
+    vec3 spec = skEnv( wR, skRough ) * skEnvBRDF( material.specularColor, skRough, nv );
+    // Normal haritası yansımayı yüzeyin içine çevirmesin (kenarda koyu halka olurdu)
+    #ifdef FLAT_SHADED
+      vec3 wG = wN;
+    #else
+      vec3 wG = normalize( ( vec4( normalize( vNormal ) * faceDirection, 0.0 ) * viewMatrix ).xyz );
+    #endif
+    float ho = clamp( 1.0 + 1.3 * dot( wR, wG ), 0.0, 1.0 );
+    spec *= ho * ho;
+    #ifdef USE_AOMAP
+      spec *= mix( 1.0, ambientOcclusion, 0.85 );
+    #endif
+    reflectedLight.indirectSpecular += spec;
+  }
 `;
 
 const CAMO_ID = { wavy: 1, splinter: 2, soft: 3 } as const;
@@ -387,16 +511,8 @@ const CAMO_ID = { wavy: 1, splinter: 2, soft: 3 } as const;
 export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMaterial {
   const lv = info.livery;
   const f = lv.finish;
-  // Mat boya da tam mat değil (saten): geniş, yumuşak parlama ve sıyırarak bakınca gök yansıması
-  // Çıplak metal: keskin parlama ve güçlü yansıma (gümüş, beyaz boya gibi değil)
-  const o = f === 'metal' ? { specular: 0xb4b4b4, shininess: 90, env: 0.5, base: 0.26 }
-    // Parlak boya (donanma laciverti): daha küçük ve keskin parlama. Mat boya: geniş yumuşak parlama plastik gibi
-    // duruyordu, kısıldı; sıyırarak bakınca gök yansıması kalır.
-    : f === 'gloss' ? { specular: 0x7a7a7a, shininess: 110, env: 0.28, base: 0.07 }
-      : { specular: 0x1e1e1e, shininess: 10, env: 0.15, base: 0.03 };
-  const m = new THREE.MeshPhongMaterial({
-    color: 0xffffff, flatShading: !detail, side: THREE.DoubleSide, specular: o.specular, shininess: o.shininess,
-  });
+  // Parlama ve yansıma boyanın türünden ve pürüzlülüğünden (gölgelendiricide); Phong'un kendi değerleri kullanılmaz
+  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: !detail, side: THREE.DoubleSide });
   const top = lv.top.map((h) => new THREE.Color(h));
   const camo = lv.top.length > 1 ? CAMO_ID[lv.camo ?? 'wavy'] : 0;
   const vec4s = (list: THREE.Vector4[], n: number) => Array.from({ length: n }, (_, i) => list[i] ?? new THREE.Vector4());
@@ -427,18 +543,19 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');
-    let fs = shader.fragmentShader
+    shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${ATMO_PARS}\n${PARS}`)
+      .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${REFL_FN}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
-      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= skSpec;')
+      .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\n${LIGHT}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${DIFFUSE}`)
       // Havadaki uçağı gök her yandan aydınlatır: gölgedeki yüz kömür gibi kararmasın
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.3;\n#include <aomap_fragment>');
-    if (o.env > 0) fs = fs.replace('#include <opaque_fragment>', `${ENV(o.env, o.base)}\n#include <opaque_fragment>`);
-    shader.fragmentShader = fs;
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.3;\n#include <aomap_fragment>\n${REFL}`);
   };
   m.defines = {};
   if (detail) m.defines.SKIN_DETAIL = '';
   if (f === 'metal') m.defines.SKIN_METAL = '';
+  if (f === 'gloss') m.defines.SKIN_GLOSS = '';
   m.customProgramCacheKey = () => `skin-${f}-${detail}`;
   return m;
 }

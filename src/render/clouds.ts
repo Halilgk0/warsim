@@ -31,9 +31,13 @@ const VIEW = 55000;
 const CELL = 3000;
 /** Kamera bu kadar kayınca seçim ve sıralama yenilenir (m). */
 const RESELECT = 900;
-const SHADOW_RES = 1024;
-/** Parçacık kaydı: dx, y, dz, boy, dönüş, ton, doku hücresi, taban, en-boy oranı, opaklık. */
-const STRIDE = 10;
+/** Bulut gölgesi haritasının çözünürlüğü (Yüksek; Orta'da 1536): gölge parçacıklardan çizilir, bulutun biçimini alır. */
+const SHADOW_RES = 2048;
+/**
+ * Parçacık kaydı: dx, y, dz, boy, dönüş, ton, doku hücresi, taban, en-boy oranı, opaklık, bulutun yatay ve dikey yarıçapı
+ * (öz gölge için; 0 gölgesiz). dx, dz bulutun merkezine göre.
+ */
+const STRIDE = 12;
 
 /** Tohumlu sayı üreteci. */
 function prng(seed: number): () => number {
@@ -174,13 +178,17 @@ const VS_PARS = /* glsl */ `
   attribute vec4 cCenter;
   attribute vec4 cData;
   attribute vec2 cExt;
+  attribute vec4 cShape;
   uniform vec2 cloudDrift;
   uniform float cloudFade;
   uniform vec3 cloudFocus;
   uniform float cloudClear;
+  uniform vec3 cloudSunDir;
   varying float vCloudA;
   varying float vCloudShade;
   varying float vCloudBase;
+  varying vec3 vCloudE;
+  varying vec3 vCloudSun;
   varying vec3 vCW;
 `;
 
@@ -188,12 +196,15 @@ const FS_PARS = /* glsl */ `
   varying float vCloudA;
   varying float vCloudShade;
   varying float vCloudBase;
+  varying vec3 vCloudE;
+  varying vec3 vCloudSun;
   varying vec3 vCW;
   uniform float cloudAmb;
   uniform float cloudTime;
   uniform vec2 cloudDrift;
   uniform vec3 cloudGlow;
   uniform highp sampler3D cloudNoise;
+  uniform vec3 cloudSunDir;
 `;
 
 export class Clouds {
@@ -202,6 +213,7 @@ export class Clouds {
   private readonly center: THREE.InstancedBufferAttribute;
   private readonly data: THREE.InstancedBufferAttribute;
   private readonly ext: THREE.InstancedBufferAttribute;
+  private readonly shape: THREE.InstancedBufferAttribute;
   private readonly u = {
     cloudDrift: { value: new THREE.Vector2() },
     cloudFade: { value: 1 },
@@ -211,6 +223,7 @@ export class Clouds {
     cloudTime: { value: 0 },
     cloudGlow: { value: new THREE.Color(0, 0, 0) },
     cloudNoise: { value: noiseVolume() },
+    cloudSunDir: { value: new THREE.Vector3(0, 1, 0) },
   };
   private clouds: Cloud[] = [];
   /** Bütün parçacıklar (bulut merkezine göre), STRIDE sayı. */
@@ -230,9 +243,11 @@ export class Clouds {
     this.center = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.data = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.ext = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    this.shape = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('cCenter', this.center);
     this.geo.setAttribute('cData', this.data);
     this.geo.setAttribute('cExt', this.ext);
+    this.geo.setAttribute('cShape', this.shape);
     this.geo.instanceCount = 0;
     const mat = new THREE.MeshLambertMaterial({ map: puffTexture(), transparent: true, depthWrite: false });
     mat.onBeforeCompile = (shader) => {
@@ -274,37 +289,73 @@ export class Clouds {
           float sd = distance( cW, cameraPosition + seg * st );
           if ( cloudClear > 0.0 ) cA *= smoothstep( cloudClear * 0.6, cloudClear + cData.x, sd );
           vCloudA = cA;
+          // Sönmüş parçacık (kamera ile hedef arasında açılan, içinden geçilen) hiç boyanmaz
+          if ( cA < 0.004 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
           vCloudShade = cData.z;
           // Köşenin dünya konumu: taban düz ve yumuşak kesilir; aşındırma gürültüsü dünya ekseninde
           vec3 wOff = ( vec4( cOff, 0.0, 0.0 ) * viewMatrix ).xyz;
           vCW = cW + wOff;
-          vCloudBase = ( vCW.y - cCenter.w ) / ( 0.3 * cData.x );`);
+          vCloudBase = ( vCW.y - cCenter.w ) / ( 0.3 * cData.x );
+          // Öz gölge ve çekirdek: köşenin bulut elipsoidindeki yeri (tabanda oturan yarım elipsoit, yarıçaplara bölünmüş).
+          // Kare düz olduğu için doğrusal: piksel başına tam değer. vCloudSun: güneş yönüyle iç çarpım (doğrusal), güneş
+          // yönünün boyu, kümülüs mü (stratokümülüste yarıçap eksi). Gölgesiz (sirrüs) parça tepede ve dışarıda sayılır.
+          vCloudE = vec3( 0.0, 9.0, 0.0 );
+          vCloudSun = vec3( 0.0, 1.0, 0.0 );
+          if ( cShape.z != 0.0 ) {
+            vec3 cRad = vec3( abs( cShape.z ), cShape.w, abs( cShape.z ) );
+            vCloudE = ( vec3( cShape.x, cCenter.y - cCenter.w, cShape.y ) + wOff ) / cRad;
+            vec3 cd = cloudSunDir / cRad;
+            vCloudSun = vec3( dot( vCloudE, cd ), dot( cd, cd ), step( 0.0, cShape.z ) );
+          }`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${FS_PARS}`)
         // Yoğunluk: parçacık dokusu × dünya ekseninde iki ölçekli gürültü; eşik kenarları aşındırır (tüy, delik)
         .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+          // Saydam kalacak piksel (kenar, düz tabanın altı) gürültü, ışık ve sis hesabına girmez
+          if ( diffuseColor.a < 0.012 || vCloudBase <= 0.0 ) discard;
           diffuseColor.rgb = mix( vec3( 1.0 ), diffuseColor.rgb, 0.55 ) * vCloudShade;
           vec3 nw = vCW - vec3( cloudDrift.x, 0.0, cloudDrift.y );
-          float n1 = texture( cloudNoise, nw * 0.0009 + vec3( 0.0, cloudTime * 0.0012, 0.0 ) ).r;
-          float n2 = texture( cloudNoise, nw * 0.0041 + vec3( cloudTime * 0.002, 0.0, 0.0 ) ).r;
-          float dens = diffuseColor.a * ( 0.55 + 0.9 * ( n1 - 0.5 ) ) + ( n2 - 0.5 ) * 0.32;
-          diffuseColor.a = smoothstep( 0.1, 0.62, dens ) * vCloudA * smoothstep( 0.0, 1.0, vCloudBase );
+          float n1 = textureLod( cloudNoise, nw * 0.0009 + vec3( 0.0, cloudTime * 0.0012, 0.0 ), 0.0 ).r;
+          float n2 = textureLod( cloudNoise, nw * 0.0041 + vec3( cloudTime * 0.002, 0.0, 0.0 ), 0.0 ).r;
+          // İnce gürültü (15–30 m) uzakta pikselden küçük kalır: kenarlar toz gibi benekleniyordu, uzaklıkla söner
+          float cFine = 1.0 - smoothstep( 2500.0, 8000.0, length( vViewPosition ) );
+          // Kümülüsün çekirdeği iri gürültüyle delinmez (yalnız kenarı aşınır): küçük bulutun ortası açılıp halka kalıyordu
+          float cCore = vCloudSun.z * ( 1.0 - smoothstep( 0.3, 0.75, length( vCloudE.xz ) ) );
+          float dens = diffuseColor.a * mix( 0.55 + 0.9 * ( n1 - 0.5 ), 0.78, cCore ) + ( n2 - 0.5 ) * 0.32 * mix( 0.3, 1.0, cFine );
+          diffuseColor.a = smoothstep( 0.12, 0.56, dens ) * vCloudA * smoothstep( 0.0, 1.0, vCloudBase );
+          if ( diffuseColor.a < 0.004 ) discard;
           // Yoğun çekirdek biraz daha gölgede (içinden ışık az geçer)
           diffuseColor.rgb *= 0.9 + 0.1 * ( 1.0 - smoothstep( 0.35, 0.9, dens ) );`)
         // Çoklu saçılma: bulutun gölgede kalan yanı da aydınlık (katı bir yüzey gibi kararmaz). Gök ışığının katı:
         // gün batımında gökle birlikte renklenir, gece kararır
         // Ortam ışığı gökten (tepe ve ufuk rengi): yarım küre ışığının toprak rengi bulut altını kahverengiye boyuyordu
-        .replace('#include <aomap_fragment>', /* glsl */ `reflectedLight.indirectDiffuse = diffuseColor.rgb * mix( atmoHorizon, atmoZenith, 0.45 ) * cloudAmb * 0.33;
+        // Öz gölge (cLit): güneş ışığı bulutun içinden geçerken azalır, gölgedeki yanı yalnız gök aydınlatır (mavimsi gri).
+        // Piksel başına: parçacık başına tek değer alttan bakınca her parçacığı ayrı bir daire gibi gösteriyordu
+        .replace('#include <aomap_fragment>', /* glsl */ `float cc = dot( vCloudE, vCloudE ) - 1.0;
+          float cq = vCloudSun.x * vCloudSun.x - vCloudSun.y * cc;
+          float cIn = cq > 0.0 ? max( ( sqrt( cq ) - vCloudSun.x ) / vCloudSun.y, 0.0 ) : 0.0;
+          // Alçak güneşte ışık bulutun içine daha derin işler: gün batımında yalnız ince bir kenar değil, kubbe kızarır
+          float cLit = exp( - cIn / mix( 900.0, 380.0, smoothstep( 0.0, 0.35, abs( cloudSunDir.y ) ) ) );
+          #if NUM_DIR_LIGHTS > 0
+            // Parçacığın küre normali yalnız ince kabartı verir; ışığın asıl değişimi bulutun içindeki yoldan. Tam küre
+            // ışığında alttan bakınca her parçacığın güneşe bakan kenarı kabarcık gibi parlıyordu
+            reflectedLight.directDiffuse = mix( directionalLights[ 0 ].color * diffuseColor.rgb * ( RECIPROCAL_PI * 0.7 ), reflectedLight.directDiffuse, 0.5 );
+          #endif
+          reflectedLight.directDiffuse *= mix( 0.2, 1.25, cLit );
+          // Gök ışığı bulutun içinde saçılır: gölgedeki yan gökten soluk (göğün mavisi kadar doygun değil)
+          vec3 cSky = mix( atmoHorizon, atmoZenith, 0.55 );
+          cSky = mix( cSky, vec3( dot( cSky, vec3( 0.3, 0.59, 0.11 ) ) ), 0.4 );
+          reflectedLight.indirectDiffuse = diffuseColor.rgb * cSky * cloudAmb * 0.33 * mix( 0.72, 0.9, cLit );
           // İleri saçılma: güneşe karşı bakınca bulutun ince kenarları güneş renginde parlar (gümüş astar)
           #if NUM_DIR_LIGHTS > 0
             float cFwd = pow( max( dot( - normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ), 14.0 );
-            reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * cFwd * ( 1.1 - diffuseColor.a ) * 0.35;
+            reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * cFwd * ( 1.1 - diffuseColor.a ) * 0.35 * mix( 0.3, 1.0, cLit );
           #endif
           // Gün batımı ışıması: alçalan güneşin son ışığı; yüksek bulut (sirrüs) daha uzun süre ve daha güçlü
-          reflectedLight.directDiffuse += cloudGlow * diffuseColor.rgb * ( 0.55 + 0.9 * smoothstep( 1500.0, 9000.0, vCW.y ) );
+          reflectedLight.directDiffuse += cloudGlow * diffuseColor.rgb * ( 0.55 + 0.9 * smoothstep( 1500.0, 9000.0, vCW.y ) ) * mix( 0.6, 1.0, cLit );
           #include <aomap_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'clouds2';
+    mat.customProgramCacheKey = () => 'clouds5';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
@@ -330,8 +381,9 @@ export class Clouds {
     const clouds: Cloud[] = [];
     const puffs: number[] = [];
     const half = MAP_SIZE / 2;
-    const push = (dx: number, y: number, dz: number, size: number, shade: number, base: number, asp: number, alpha: number) =>
-      puffs.push(dx, y, dz, size, rnd() * Math.PI * 2, shade, Math.floor(rnd() * 3), base, asp, alpha);
+    // rx, ry: bulutun öz gölge elipsoidi (tabanda oturur; 0 gölgesiz; stratokümülüste rx eksi: çekirdeği de aşınır)
+    const push = (dx: number, y: number, dz: number, size: number, shade: number, base: number, asp: number, alpha: number, rx = 0, ry = 0) =>
+      puffs.push(dx, y, dz, size, rnd() * Math.PI * 2, shade, Math.floor(rnd() * 3), base, asp, alpha, rx, ry);
     for (let gx = -SPAN / 2; gx < SPAN / 2; gx += CELL) {
       for (let gz = -SPAN / 2; gz < SPAN / 2; gz += CELL) {
         const x = gx + rnd() * CELL;
@@ -355,7 +407,7 @@ export class Clouds {
             const ez = Math.sin(a) * q * r * stretch;
             const size = r * (0.16 + rnd() * 0.14);
             push(ex * Math.cos(ang) - ez * Math.sin(ang), base + size * 0.3 + rnd() * 120, ex * Math.sin(ang) + ez * Math.cos(ang),
-              size, 0.86 + rnd() * 0.08, base, 1.3 + rnd() * 0.6, 0.55 + rnd() * 0.25);
+              size, 0.86 + rnd() * 0.08, base, 1.3 + rnd() * 0.6, 0.55 + rnd() * 0.25, -r * (0.6 + 0.4 * stretch), 200 + r * 0.08);
           }
           continue;
         }
@@ -364,17 +416,25 @@ export class Clouds {
         const base = Math.max(1500 + rnd() * 500 + c * 300, g + 500);
         const h = r * (0.6 + rnd() * 0.6);
         const n = Math.round(Math.min(30, Math.max(12, 10 + r / 60)));
-        clouds.push({ x, z, r, kind: 0, first: puffs.length / STRIDE, n });
+        clouds.push({ x, z, r, kind: 0, first: puffs.length / STRIDE, n: n + 1 });
+        // Çekirdek: ortada, kubbenin alt yarısında iri bir parçacık. Rastgele dizilişte ortanın alçak kısmı boş kalabiliyordu:
+        // tepedeki parçacıklar yana kayınca küçük bulutun ortasından yer görünüyor, bulut halka gibi duruyordu. Sayı
+        // üretecine dokunmaz (öbür bulutların yeri değişmesin)
+        const core = r * 0.62;
+        puffs.push(0, base + core * 0.35 + h * 0.28, 0, core, (clouds.length * 2.399) % (Math.PI * 2), 0.86, clouds.length % 3, base, 1, 0.95, r * 0.95, h + r * 0.2);
+        // Küçük bulutta parçacıklar iri ve sık: ayrı ayrı küçük toplar (patlamış mısır gibi) değil, tek bir kubbe
+        const small = 1 - smoothstep(450, 900, r);
         for (let k = 0; k < n; k++) {
           const a = rnd() * Math.PI * 2;
           const edge = k > n * 0.6;
-          const q = edge ? 0.55 + rnd() * 0.45 : Math.sqrt(rnd()) * 0.75;
+          const q = edge ? (0.55 + rnd() * 0.45) * (1 - 0.2 * small) : Math.sqrt(rnd()) * 0.75;
           const rr = q * r * 0.9;
           // Kubbe: ortada yüksek, kenarda alçak; taban düz
           const dy = (1 - q * q) * h * (0.2 + 0.8 * rnd());
-          const size = r * (edge ? 0.18 + rnd() * 0.16 : 0.3 + rnd() * 0.22) * (1 - 0.25 * q);
+          const size = r * (edge ? 0.18 + rnd() * 0.16 : 0.3 + rnd() * 0.22) * (1 - 0.25 * q) * (1 + 0.35 * small);
           const shade = 0.82 + 0.18 * Math.min(1, dy / h) + (rnd() - 0.5) * 0.05;
-          push(Math.cos(a) * rr, base + size * 0.35 + dy, Math.sin(a) * rr, size, shade, base, 1, edge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.15);
+          push(Math.cos(a) * rr, base + size * 0.35 + dy, Math.sin(a) * rr, size, shade, base, 1, edge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.15,
+            r * 0.95, h + r * 0.2);
         }
       }
     }
@@ -403,27 +463,39 @@ export class Clouds {
     this.buildShadow();
   }
 
-  /** Bulut örtüsü haritası (gölge için): kümülüs koyu, stratokümülüs daha soluk leke; sirrüs gölge düşürmez. */
+  /**
+   * Bulut örtüsü haritası (gölge için): her parçacık kendi boyunda yumuşak bir leke bırakır, üst üste binenler koyulaşır:
+   * gölge bulutun biçimini alır, yoğun çekirdek koyu, kenar soluk (eskiden bulut başına bulanık bir daire: yukarıdan bakınca
+   * gölge seçilmiyordu). Stratokümülüs soluk; sirrüs gölge düşürmez. Orta kalitede çözünürlük düşük (bellek).
+   */
   private buildShadow(): void {
-    const N = SHADOW_RES;
-    const img = new Uint8Array(N * N);
+    const N = this.density >= 1 ? SHADOW_RES : 1536;
+    // Geçirgenlik (1 açık): parçacıklar çarpılarak birleşir
+    const tr = new Float32Array(N * N).fill(1);
     const px = SPAN / N;
+    const P = this.puffs;
     for (const c of this.clouds) {
       if (c.kind === 2) continue;
-      const R = (c.r * 0.9) / px;
-      const k0 = c.kind === 1 ? 0.55 : 1;
-      const cx = (c.x / SPAN + 0.5) * N;
-      const cz = (c.z / SPAN + 0.5) * N;
-      for (let j = Math.floor(cz - R - 1); j <= Math.ceil(cz + R + 1); j++) {
-        for (let i = Math.floor(cx - R - 1); i <= Math.ceil(cx + R + 1); i++) {
-          const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / R;
-          if (d >= 1) continue;
-          const v = Math.round(255 * k0 * (1 - smoothstep(0.45, 1, d)));
-          const k = (((j % N) + N) % N) * N + (((i % N) + N) % N);
-          if (v > img[k]) img[k] = v;
+      const k0 = c.kind === 1 ? 0.45 : 0.8;
+      for (let k = 0; k < c.n; k++) {
+        const p = (c.first + k) * STRIDE;
+        // Parçacığın görünen yarıçapı (kare boyun 1,3 katı, doku dairesinin yoğun içi ~%65'i), en az 1,2 piksel
+        const R = Math.max(1.2, (P[p + 3] * 0.85) / px);
+        const v0 = k0 * P[p + 9];
+        const cx = ((c.x + P[p]) / SPAN + 0.5) * N;
+        const cz = ((c.z + P[p + 2]) / SPAN + 0.5) * N;
+        for (let j = Math.floor(cz - R - 1); j <= Math.ceil(cz + R + 1); j++) {
+          for (let i = Math.floor(cx - R - 1); i <= Math.ceil(cx + R + 1); i++) {
+            const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / R;
+            if (d >= 1) continue;
+            const k2 = (((j % N) + N) % N) * N + (((i % N) + N) % N);
+            tr[k2] *= 1 - v0 * (1 - smoothstep(0.35, 1, d));
+          }
         }
       }
     }
+    const img = new Uint8Array(N * N);
+    for (let k = 0; k < img.length; k++) img[k] = Math.round(255 * (1 - tr[k]));
     this.shadowTex?.dispose();
     const t = new THREE.DataTexture(img, N, N, THREE.RedFormat, THREE.UnsignedByteType);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -478,6 +550,7 @@ export class Clouds {
     const ca = this.center.array as Float32Array;
     const da = this.data.array as Float32Array;
     const ea = this.ext.array as Float32Array;
+    const sa = this.shape.array as Float32Array;
     for (let j = 0; j < n; j++) {
       const s = (sorted[n - 1 - j] % 32768) * 4;
       const i = sel[s];
@@ -491,10 +564,14 @@ export class Clouds {
       da[j * 4 + 3] = P[i + 6];
       ea[j * 2] = P[i + 8];
       ea[j * 2 + 1] = P[i + 9];
+      sa[j * 4] = P[i];
+      sa[j * 4 + 1] = P[i + 2];
+      sa[j * 4 + 2] = P[i + 10];
+      sa[j * 4 + 3] = P[i + 11];
     }
     this.geo.instanceCount = n;
     if (n > 0) {
-      for (const a of [this.center, this.data]) {
+      for (const a of [this.center, this.data, this.shape]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, n * 4);
         a.needsUpdate = true;
@@ -521,8 +598,9 @@ export class Clouds {
     // Strateji uzaklığında bulut ve gölgesi birlikte söner (harita ölçeğinde gölge tek başına leke gibi duruyor);
     // gölge güneş alçaldıkça da (uzun, dağınık gölge) söner
     const fade = 1 - smoothstep(18000, 40000, camDist);
-    shadowU.cloudShadow.value.set(wrap(ox), wrap(oz), 1 / SPAN, on ? 0.6 * fade * smoothstep(0.08, 0.35, sunDir.y) : 0);
+    shadowU.cloudShadow.value.set(wrap(ox), wrap(oz), 1 / SPAN, on ? 0.72 * fade * smoothstep(0.08, 0.35, sunDir.y) : 0);
     shadowU.cloudSun.value.copy(sunDir);
+    this.u.cloudSunDir.value.copy(sunDir);
     this.mesh.visible = on && fade > 0.01;
     if (!this.mesh.visible) return;
     const cam = camera.position;

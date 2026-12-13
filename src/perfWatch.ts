@@ -5,14 +5,14 @@
 // (arkadaki oyun iki karede bir çizilir), sekme gizliyken, öğretici adım gösterirken. Önerildikten sonra 10 dk susar;
 // "Bir daha sorma" bu tarayıcıda kalır (warsim.perfHint). Önerecek bir şey kalmadıysa (her şey en düşükte) sormaz.
 
-import { settings, type GraphicsQuality, type Resolution } from './ui/settings';
+import { device, settings, type GraphicsQuality } from './ui/settings';
 
 /**
- * Önerilen ayar: kalite ya da çözünürlük basamağı, ya da kapatılacak katman (k). fps: ölçülen ortalama; stutter: ortalama
- * yeterli ama kareler sık sık takılıyor.
+ * Önerilen ayar: kalite, ağaç uzaklığı ya da çözünürlük basamağı, ya da kapatılacak katman (k). fps: ölçülen ortalama; stutter:
+ * ortalama yeterli ama kareler sık sık takılıyor.
  */
 export interface PerfHint {
-  set: 'quality' | 'resolution' | 'map';
+  set: 'quality' | 'floraDist' | 'resolution' | 'map' | 'bloom';
   v?: string;
   k?: 'scenery' | 'effects';
   fps: number;
@@ -98,16 +98,20 @@ function silenced(): boolean {
 }
 
 /**
- * Bir basamak aşağısı: Yüksek → Orta (çok yavaşsa Düşük), Orta → Düşük; Düşükte çözünürlük %50, sonra ağaç ve yerleşimler,
- * sonra duman ve patlamalar kapalı. Hepsi en düşükteyse öneri yok.
+ * Bir basamak aşağısı: "Çok uzak" ağaçlar → Uzak; Yüksek'te önce parlama ışığı kapalı (çok yavaş değilse), sonra Yüksek → Orta
+ * (çok yavaşsa Düşük), Orta → Düşük; Düşükte ağaçlar Yakın, çözünürlük %50, sonra ağaç ve yerleşimler, sonra duman ve patlamalar
+ * kapalı. Hepsi en düşükteyse öneri yok.
  */
 function suggest(fps: number, stutter: boolean): PerfHint | null {
   const g = settings.graphics;
   const q: GraphicsQuality = g.quality;
+  if (g.floraDist === 'vfar') return { set: 'floraDist', v: 'far', fps, stutter };
+  if (q === 'high' && g.bloom && device.hdr && fps >= 18) return { set: 'bloom', fps, stutter };
   if (q === 'high') return { set: 'quality', v: fps < 15 ? 'low' : 'medium', fps, stutter };
   if (q === 'medium') return { set: 'quality', v: 'low', fps, stutter };
-  const res: Resolution = g.resolution;
-  if (res !== '0.5') return { set: 'resolution', v: '0.5', fps, stutter };
+  if (g.floraDist === 'far') return { set: 'floraDist', v: 'near', fps, stutter };
+  // Otomatik çözünürlük telefonda kendisi %50'nin altına iniyor (gameRenderer.ts autoResolution): önermek işe yaramaz
+  if (g.resolution !== '0.5' && !(g.resolution === 'auto' && window.devicePixelRatio >= 1.5)) return { set: 'resolution', v: '0.5', fps, stutter };
   if (settings.map.scenery) return { set: 'map', k: 'scenery', fps, stutter };
   if (settings.map.effects) return { set: 'map', k: 'effects', fps, stutter };
   return null;

@@ -36,6 +36,7 @@ import { G, rand, smoothstep } from '../core/math';
 import { WIND, linkAtmosphere } from './atmosphere';
 import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
 import { GroundGlow, Scorch } from './scorch';
+import { glowTwin, glowTwinMaterial } from './bloom';
 
 interface Puff {
   pos: THREE.Vector3;
@@ -263,15 +264,20 @@ function puffAtlas(): THREE.Texture {
   return t;
 }
 
-/** Kameraya dönük kare; köşe normalleri dışa açık (küre gibi gölgelensin). */
+/**
+ * Kameraya dönük sekizgen: doku dairedir, karenin köşeleri boşuna boyanıyordu (pikselin %17'si). Normaller karenin köşe
+ * normallerinin (dışa açık: küre gibi gölgelensin) ara değeri.
+ */
 export function puffQuad(): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(QUAD, QUAD);
-  const p = g.getAttribute('position');
-  const n = g.getAttribute('normal');
-  for (let i = 0; i < p.count; i++) {
-    _v.set(p.getX(i) / (QUAD / 2), p.getY(i) / (QUAD / 2), 0.6).normalize();
-    n.setXYZ(i, _v.x, _v.y, _v.z);
-  }
+  const r = QUAD / 2;
+  const t = Math.SQRT2 - 1;
+  const at = [[1, t], [t, 1], [-t, 1], [-1, t], [-1, -t], [-t, -1], [t, -1], [1, -t]];
+  _v.set(1, 1, 0.6).normalize();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(([x, y]) => [x * r, y * r, 0]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(at.flatMap(([x, y]) => [x * _v.x, y * _v.y, _v.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(at.flatMap(([x, y]) => [(x + 1) / 2, (y + 1) / 2]), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
   return g;
 }
 
@@ -298,7 +304,10 @@ function fxShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexShad
     );
   let fs = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
-    .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vFx.x * smoothstep( 0.0, 1.0, vFx.z );');
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.a *= vFx.x * smoothstep( 0.0, 1.0, vFx.z );
+      // Görünmeyen piksel ışık ve sis hesabına girmez
+      if ( diffuseColor.a < 0.003 ) discard;`);
   if (lit) {
     // Gök ışığının katı (gece kararır; sabit eklenince karanlıkta parlıyordu)
     fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 2.4;\n#include <aomap_fragment>');
@@ -423,6 +432,8 @@ export class Effects {
   readonly mesh = new THREE.Group();
   private readonly lit: PuffLayer;
   private readonly glow: PuffLayer;
+  /** Ateş katmanının parlama ikizi (bloom.ts glowTwin). */
+  private readonly glowTwin: THREE.InstancedMesh;
   /** İz kaynaklarının son topak yeri (kaynak silinince kendiliğinden düşer). */
   private readonly trails = new WeakMap<object, (TrailSlot | undefined)[]>();
   /** Efekt saati (oyun saatiyle akar; duraklatınca durur). */
@@ -448,7 +459,14 @@ export class Effects {
     // Saydamlar arasında: yoğuşma izinden sonra duman, en son ateş (dumanın içinden parlar)
     this.lit.mesh.renderOrder = 3;
     this.glow.mesh.renderOrder = 4;
-    this.mesh.add(this.lit.mesh, this.glow.mesh, this.scorch.mesh, this.groundGlow.mesh);
+    // Parlama ışığı (bloom.ts): ateşin ve parlamaların ışığı ikiz çizimle
+    this.glowTwin = glowTwin(this.glow.mesh, glowTwinMaterial({ map: atlas }, (s) => fxShader(s, false), 'fx-glow'));
+    this.mesh.add(this.lit.mesh, this.glow.mesh, this.glowTwin, this.scorch.mesh, this.groundGlow.mesh);
+  }
+
+  /** Parlama ışığı açık mı (gameRenderer her karede verir): ateşin ışık ikizi çizilir. */
+  set bloom(on: boolean) {
+    this.glowTwin.visible = on;
   }
 
   /** Grafik kalitesi: aynı anda en çok kaç duman parçacığı (ateş ve parlamalar orantılı). */
@@ -462,6 +480,7 @@ export class Effects {
   clear(): void {
     this.lit.clear();
     this.glow.clear();
+    this.glowTwin.count = 0;
     this.burns.length = 0;
     this.scorch.clear();
     this.groundGlow.clear();
@@ -504,6 +523,7 @@ export class Effects {
     if (emit) this.updateBurns(dt, vis);
     this.lit.update(dt, cam);
     this.glow.update(dt, cam);
+    this.glowTwin.count = this.glow.mesh.count;
     this.scorch.update(this.clock);
     this.groundGlow.update(this.clock);
   }
@@ -1055,6 +1075,8 @@ function tracerShader(shader: { uniforms: Record<string, THREE.IUniform>; vertex
  */
 export class Tracers {
   readonly mesh: THREE.InstancedMesh;
+  /** Parlama ışığı ikizi (bloom.ts glowTwin; ana ağın çocuğu: iz mermileri kapanınca o da gizlenir). */
+  private readonly twin: THREE.InstancedMesh;
   private readonly colors = PALETTE.tracer.map((c) => new THREE.Color(c));
   private readonly aaColor = new THREE.Color(0xffc27a);
   private readonly u = { trPx: { value: new THREE.Vector2(0.002, 1) } };
@@ -1062,7 +1084,7 @@ export class Tracers {
   constructor(private readonly max = 5000) {
     // x: −0,5..0,5 en, y: 0 (baş, merminin yeri) .. 1 (kuyruk)
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, forceSinglePass: true });
     mat.onBeforeCompile = (s) => tracerShader(s, this.u);
     mat.customProgramCacheKey = () => 'tracer';
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
@@ -1072,6 +1094,13 @@ export class Tracers {
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     // Dumandan sonra: duman derinlik yazmaz, önce çizilen iz mermisinin üstünü örterdi
     this.mesh.renderOrder = 5;
+    this.twin = glowTwin(this.mesh, glowTwinMaterial({ side: THREE.DoubleSide, forceSinglePass: true }, (s) => tracerShader(s, this.u), 'tracer'));
+    this.mesh.add(this.twin);
+  }
+
+  /** Parlama ışığı açık mı (gameRenderer her karede verir). */
+  set bloom(on: boolean) {
+    this.twin.visible = on;
   }
 
   /** scale: ayarlardaki iz kalınlığı; viewH: ekran yüksekliği (CSS piksel). */
@@ -1094,6 +1123,7 @@ export class Tracers {
       this.mesh.setColorAt(i, b.ownerId < 0 ? this.aaColor : this.colors[b.team] ?? this.colors[0]);
     }
     this.mesh.count = n;
+    this.twin.count = n;
     markUsed(this.mesh, n);
   }
 }

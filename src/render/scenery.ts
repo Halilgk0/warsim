@@ -11,6 +11,9 @@ import { pillarList } from '../sim/pillars';
 import { PillarView } from './pillars';
 import { DesertFlora, floraPatch, sonoranShare } from './desertFlora';
 import { LeafTrees, type LeafTree } from './leafTrees';
+import { groundMatU } from './groundMaterial';
+import { warmMesh } from './warm';
+import { GroundTrees, ringShader, type RingUniforms } from './groundTrees';
 import { chunkCells } from './terrain';
 import { clamp, mulberry32, smoothstep } from '../core/math';
 import { cleared, clearingsVersion, fieldGrid, forestGrid, sampleGrid, sampleSmooth, slopeGrid, urbanGrid } from './landcover';
@@ -26,6 +29,7 @@ import { linkAtmosphere } from './atmosphere';
 import type { FarmSpot } from './farms';
 import { linkCloudShadow } from './clouds';
 import { linkSnow } from './snow';
+import { shownHeight } from './groundMesh';
 import { groundU } from './groundTex';
 
 type TreeShader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
@@ -78,6 +82,8 @@ function stony(shader: TreeShader): void {
       '  float fine = dot( texture2D( terrGrass, uv / 2.5 ).rgb, vec3( 0.3, 0.59, 0.11 ) ) * 2.0;',
       '  float blot = dot( texture2D( terrGrass, uv / 19.0 + 0.37 ).rgb, vec3( 0.3, 0.59, 0.11 ) ) * 2.0;',
       '  diffuseColor.rgb *= mix( 1.0, fine, 0.7 ) * mix( 1.0, blot, 0.55 );',
+      // Karlı zirvelerde kayanın üstü karlı: uzaktan kara noktalar gibi durmasın
+      '  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.84, 0.87, 0.91 ), 0.94 * smoothstep( 0.12, 0.5, wn.y ) * smoothstep( 1850.0, 2150.0, vRockW.y ) );',
       '}',
     ].join('\n'));
 }
@@ -279,6 +285,15 @@ export class Scenery {
   };
   private readonly farMat = this.treeMaterial(false);
   private readonly denseMat = this.treeMaterial(true);
+  /**
+   * Boyalı zeminli haritalarda (çöl dışı) ağaçlar groundTrees.ts'te: boyanın tam üstünde, yalnız kameranın çevresinde. Bu
+   * dosyanın ağaçları o haritalarda kurulmaz (kayalar ve çiftlik yerleri kalır).
+   */
+  private readonly ringU: RingUniforms = { gtRing: { value: 1100 }, gtLeaf: { value: new THREE.Vector4(0, 0, -1, -1) } };
+  private readonly ringMat = this.ringMaterial();
+  private readonly ground = new GroundTrees(this.ringMat);
+  private groundSeen = -1;
+  private readonly groundAt = new THREE.Vector3(0, -1e9, 0);
   /** Kameranın yakınındaki ağaçlar (tam model), tür başına. */
   private readonly near: THREE.InstancedMesh[];
   private readonly nearCenter = new THREE.Vector3(0, -1e9, 0);
@@ -324,6 +339,7 @@ export class Scenery {
     this.near = [this.treeB, this.treeC].map((geo) => {
       const m = new THREE.InstancedMesh(geo, this.treeNearMat, NEAR_CAP);
       m.count = 0;
+      m.visible = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NEAR_CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
@@ -333,7 +349,9 @@ export class Scenery {
     });
     // Bitki katmanları yalnız yakın görünüşte (uzakta basit ağaçlar hepsini çizer; eski örnekler çift çizilmesin)
     this.plantRoot.add(this.flora.group, this.leaf.group);
-    this.group.add(this.plantRoot);
+    this.group.add(this.plantRoot, this.ground.group);
+    // Kayalar, halkanın taçları ve Blender ağaçları kamera yaklaşınca kurulur: malzemeleri yükleme ekranında derlensin
+    this.group.add(warmMesh(this.vegMat, 'renkli'), warmMesh(this.ringMat, 'renkli'), warmMesh(this.leaf.mat, 'renkli4'));
     scene.add(this.group, this.pillarRoot);
     this.rebuild();
   }
@@ -347,6 +365,39 @@ export class Scenery {
   /** Gün döngüsü: gök ışığı (şimdilik yalnız saklanır; ışıksız harita çizgisi kalmadı). */
   setLight(k: number): void {
     this.light = k;
+  }
+
+  /** Boyalı zeminin halkasındaki taçlar (groundTrees.ts). */
+  private ringMaterial(): THREE.MeshLambertMaterial {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    m.onBeforeCompile = (shader) => {
+      linkAtmosphere(shader);
+      linkCloudShadow(shader);
+      ringShader(shader, this.ringU);
+      linkSnow(shader, 0.8);
+    };
+    m.customProgramCacheKey = () => 'groundTree';
+    return m;
+  }
+
+  /** Örtü ya da arazi değişti (groundPaint.ts): o yerin ağaçları yeniden kurulur. */
+  touchGround(x0: number, z0: number, x1: number, z1: number): void {
+    this.ground.touch(x0, z0, x1, z1);
+  }
+
+  /** Boyalı zeminin ağaçları: halkayı üret, en yakındakileri Blender modellerine ver. */
+  private updateGround(cam: THREE.Vector3, show: boolean, ms: number): void {
+    this.ground.update(cam, show, ms);
+    groundMatU.gtRing.value = show ? this.ringU.gtRing.value : 0;
+    const leaf = this.leaf.active && show;
+    // Ormanda yalnız en yakın ağaçlar ayrıntılı (sık ormanda her biri yüzlerce üçgen), açık arazide ayarın uzaklığına dek
+    const loneR = leaf ? this.leaf.loneRadius : 0;
+    const woodR = leaf ? Math.min(loneR, this.leaf.woodRadius) : 0;
+    if (this.ground.version === this.groundSeen && this.groundAt.distanceToSquared(cam) < 30 * 30 && this.ringU.gtLeaf.value.w === loneR - 30) return;
+    this.groundSeen = this.ground.version;
+    this.groundAt.copy(cam);
+    this.ringU.gtLeaf.value.set(cam.x, cam.z, woodR - 30, loneR - 30);
+    if (leaf) this.leaf.setTrees(this.ground.collect(cam, woodR - 30, loneR - 30));
   }
 
   /**
@@ -394,7 +445,7 @@ export class Scenery {
 
   private gatherNear(cam: THREE.Vector3, show: boolean): void {
     if (!show) {
-      for (const m of this.near) m.count = 0;
+      for (const m of this.near) m.visible = false;
       this.nearCenter.set(0, -1e9, 0);
       this.treeU.treeNear.value.copy(this.nearCenter);
       this.nearDirty = true;
@@ -470,6 +521,8 @@ export class Scenery {
     }
     this.near.forEach((m, s) => {
       m.count = counts[s];
+      m.visible = m.count > 0;
+      if (!m.count) return;
       m.instanceMatrix.needsUpdate = true;
       m.instanceColor!.needsUpdate = true;
     });
@@ -478,8 +531,11 @@ export class Scenery {
   }
 
   /** Grafik kalitesi: ağaç ve yerleşim uzaklıkları (yakın ağaç halkası yeniden toplanır). */
-  setQuality(near: number, thin: number, fade: [number, number], settle: number, pillars = 0): void {
+  setQuality(near: number, thin: number, fade: [number, number], settle: number, pillars = 0, ring = 1100): void {
     this.q = { near, thin, fade, settle };
+    this.ringU.gtRing.value = ring;
+    this.ground.configure(ring, pillars > 0 ? 420 : 200, (x, z) => this.keptOut(x, z));
+    this.groundSeen = -1;
     this.pillarLevel = pillars;
     this.pillars?.setQuality(pillars);
     this.flora.setLevel(this.desert ? pillars : 0);
@@ -494,6 +550,7 @@ export class Scenery {
     if (this.mapVersion === terrainMap.version) return;
     this.mapVersion = terrainMap.version;
     this.desert = mapById(terrainMap.id).biome === 'desert';
+    this.ground.clear();
     this.flora.setLevel(this.desert ? this.pillarLevel : 0);
     this.leaf.setLevel(this.pillarLevel);
     // Taş sütunlar (Kanyonlar): harita başına bir kez, kaya malzemesiyle
@@ -552,7 +609,7 @@ export class Scenery {
   }
 
   /** Kameraya göre ağaç/kaya parçalarını üret, göster, gizle; yakın ağaç halkasını kameranın konumuna göre topla. */
-  update(camDist: number, enabled: boolean, cam: THREE.Vector3): void {
+  update(camDist: number, enabled: boolean, cam: THREE.Vector3, ms = 2.5): void {
     this.group.visible = enabled;
     this.pillars?.update(cam);
     if (!enabled) return;
@@ -597,7 +654,8 @@ export class Scenery {
         }
       }
     }
-    this.gatherNear(cam, show);
+    if (this.desert) this.gatherNear(cam, show);
+    else this.updateGround(cam, show, ms);
     // Bitki katmanı modelleri yüklenince yakın halka bir kez yeniden toplanır (konumlar ona geçsin)
     if (this.desert && this.flora.active !== this.floraWas) {
       this.floraWas = this.flora.active;
@@ -636,9 +694,10 @@ export class Scenery {
     // 4 geçiş: her geçiş 84 m ızgara, kaydırmalı → ilk geçiş tek başına düzgün seyrek bir orman
     const step = 84;
     const far = { b: 0, c: 0 };
+    // Boyalı zeminde (çöl dışı) ağaçlar groundTrees.ts'ten; burada yalnız kayalar
     // Çölde 4 ek geçiş yalnız çalı (2026-12-02, kullanıcı: "Kanyonlar boş"): çalı 1,5–3 m, ormanın ızgarasıyla seyrek kalıyordu.
     // Ek geçişler sık katmanda (ince taç yarıçapı ötesinde çizilmez): uzak görünüşün yükü artmaz
-    const passes = this.desert ? 8 : 4;
+    const passes = this.desert ? 8 : 0;
     for (let pass = 0; pass < passes; pass++) {
       const q = pass >= 4 ? 0.25 : 0;
       const ox = ((pass & 1) * 0.5 + q) * step;
@@ -721,7 +780,9 @@ export class Scenery {
         const slope = sampleGrid(slopeGrid, px, pz);
         const h = terrainHeight(px, pz);
         if (h < 30) continue;
-        const p = smoothstep(0.32, 0.9, slope) * 0.55 + (h > 1500 ? 0.12 : 0) + (h > 250 ? 0.012 : 0);
+        let p = smoothstep(0.32, 0.9, slope) * 0.55 + (h > 1500 ? 0.12 : 0) + (h > 250 ? 0.012 : 0);
+        // Karın üstünde seyrek
+        if (!this.desert) p *= 1 - 0.65 * smoothstep(1800, 2150, h);
         if (rng() > p || cleared(px, pz, 40)) continue;
         // Küme: 1-4 kaya
         const n = 1 + Math.floor(rng() * 3.5);
@@ -731,7 +792,7 @@ export class Scenery {
           const sc = (h > 1400 ? 10 : 5) + rng() * (h > 1400 ? 22 : 12);
           // Biçim konumdan (rastgele akışı değiştirmez): dağda sivri kaya daha sık
           const form = Math.floor(Math.abs(Math.sin(qx * 0.013 + qz * 0.029) * 1000)) % (h > 1400 ? 4 : 3);
-          rk[Math.min(2, form)].push(qx, groundLevel(qx, qz) - sc * 0.22, qz, sc * (0.8 + rng() * 0.5), sc * (0.6 + rng() * 0.5), sc, rng() * 6.28, ROCKS[Math.floor(rng() * ROCKS.length)]);
+          rk[Math.min(2, form)].push(qx, (this.desert ? groundLevel(qx, qz) : shownHeight(qx, qz)) - sc * 0.22, qz, sc * (0.8 + rng() * 0.5), sc * (0.6 + rng() * 0.5), sc, rng() * 6.28, ROCKS[Math.floor(rng() * ROCKS.length)]);
         }
       }
     }

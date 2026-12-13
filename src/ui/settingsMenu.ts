@@ -1,10 +1,10 @@
 // Ayarlar penceresi (2026-11-20, çelik tema): başlık sacında sekmeler, altta koyu kuyuda gruplanmış satırlar. Her satırda
 // solda simge plakası, ad, kısa açıklama ve sağda denetim (anahtar, bölümlü seçici ya da kaydırıcı). Açık satır yeşilden
-// siyaha, kapalı satır soğuk gri. Kaliteye bağlı seçenekler (bulut, güneş gölgesi) o kalitede yoksa soluk ve kilitli.
+// siyaha, kapalı satır soğuk gri. Kaliteye bağlı seçenekler (bulut, güneş gölgesi, parlama ışığı) o kalitede yoksa soluk ve kilitli.
 // Takılma önerisiyle açılınca (perfWatch.ts) önerilen seçenek işaretli. Ayarların kendisi settings.ts.
 
 import {
-  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, dropBatterySaver,
+  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, device, dropBatterySaver, markQualityOffered,
   setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
 } from './settings';
 import type { LogCategory } from '../sim/world';
@@ -25,12 +25,13 @@ export const SETTINGS_TABS: { id: SettingsTab; name: string }[] = [
 
 /** Kalite basamağının oyuncuya kısa anlatımı. */
 const QUALITY_DESC: Record<GraphicsQuality, string> = {
-  low: L('Sade uçak ve top modelleri; bulut, dalga ve güneş gölgesi yok. Telefonda önerilir.', 'Simple aircraft and gun models; no clouds, waves or sun shadows. Recommended on phones.'),
-  medium: L('Dokulu uçak ve toplar, az bulut, dalgalı deniz.', 'Textured aircraft and guns, a few clouds, a moving sea.'),
-  high: L('Ortadakilere ek olarak yakın arazi ayrıntısı, güneş gölgesi, tam bulut; ağaç ve köyler daha uzakta.', 'On top of Medium: close-up ground detail, sun shadows, full clouds; trees and villages farther out.'),
+  low: L('Sade uçak ve top modelleri, bulut yok. Zemin ve deniz her kalitede ayrıntılı.', 'Simple aircraft and gun models, no clouds. Ground and sea are detailed at every quality.'),
+  medium: L('Dokulu uçak ve toplar, ayrıntılı ağaçlar, az bulut; zemin daha net.', 'Textured aircraft and guns, detailed trees, a few clouds; sharper ground.'),
+  high: L('Ortadakilere ek olarak tam bulut, yakından güneş gölgesi ve parlama ışığı; zemin en net, ağaç ve köyler daha uzakta.', 'On top of Medium: full clouds, sun shadows up close and glow; the sharpest ground, trees and villages farther out.'),
 };
 /** Seçici düğmelerinin alt yazısı. */
 const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail') };
+const FLORA_SUB: Record<FloraDist, string> = { near: L('hızlı', 'faster'), far: L('dengeli', 'balanced'), vfar: L('güçlü cihaz', 'strong device') };
 const RES_SUB: Record<Resolution, string> = { auto: L('kareye göre', 'adapts'), '1': L('en keskin', 'sharpest'), '0.75': L('hızlı', 'faster'), '0.5': L('en hızlı', 'fastest') };
 
 /** Satır simgeleri (24 × 24, çizgi). */
@@ -38,11 +39,14 @@ const ICONS: Record<string, string> = {
   quality: '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5"/>',
   saver: '<path d="M3 8h15v8H3z"/><path d="M18 10.5h2.5v3H18"/><path d="M10.5 9.5l-2 3h3l-2 3"/>',
   fps: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 3h4"/>',
+  showFps: '<path d="M4.2 18a9 9 0 1 1 15.6 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/>',
   resolution: '<path d="M4 4h16v16H4z"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
   flora: '<path d="M12 21v-8"/><path d="M12 13c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/><path d="M12 15c0-3-2.2-5-5-5 0 3 2.2 5 5 5z"/><path d="M8 21h8"/>',
   dayCycle: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   clouds: '<path d="M7 18h10.5a3.8 3.8 0 0 0 .4-7.6A6 6 0 0 0 6.4 11.6 3.2 3.2 0 0 0 7 18z"/>',
   shadows: '<path d="M7 4h5v14H7z"/><path d="M3 20h18"/><path d="M12 18l8 2"/><path d="M16 4l2-2"/>',
+  // Dört kollu ışıltı ve küçüğü
+  bloom: '<path d="M10.5 3.5c.7 4.4 2.1 5.8 6.5 6.5-4.4.7-5.8 2.1-6.5 6.5-.7-4.4-2.1-5.8-6.5-6.5 4.4-.7 5.8-2.1 6.5-6.5z"/><path d="M18 15.5c.3 1.9.9 2.5 2.8 2.8-1.9.3-2.5.9-2.8 2.8-.3-1.9-.9-2.5-2.8-2.8 1.9-.3 2.5-.9 2.8-2.8z"/>',
   scenery: '<path d="M12 3l6 8.5h-3.5l4.5 6H5l4.5-6H6z"/><path d="M12 17.5V21"/>',
   effects: '<path d="M12 3c1.5 3.5 6 5.5 6 11a6 6 0 0 1-12 0c0-2.8 1.6-4.6 3-6.5.8 1.6 1.6 2.6 3 2.8-.3-2.6-.8-4.6 0-7.3z"/>',
   muted: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
@@ -79,7 +83,7 @@ const head = (name: string) => `<h3 class="st-h">${name}</h3>`;
 /** Takılma önerisi: işaretlenecek denetim. */
 let hint: PerfHint | null = null;
 const recSeg = (set: string, v: string) => !!hint && hint.set === set && hint.v === v;
-const recRow = (set: string, k: string | null) => !!hint && hint.set === set && hint.k === k;
+const recRow = (set: string, k: string | null) => !!hint && hint.set === set && (hint.k ?? null) === k;
 const recTag = () => `<em class="st-rec">${L('önerilen', 'suggested')}</em>`;
 
 /** Anahtarlı satır: satırın her yerine dokunmak değiştirir. ic: simge (yoksa simgesiz sık satır). */
@@ -105,27 +109,35 @@ const mapRow = (id: MapLayer, ic: string = id) => sw('map', id, settings.map[id]
 function graphics(): string {
   const g = settings.graphics;
   const q = QUALITY[g.quality];
+  // Cihaza önerilen kalite (ölçülen hızdan); takılma önerisiyle açıldıysa onun işareti yeter
+  const best = hint?.set === 'quality' ? null : device.quality;
   return [
     head(L('Görüntü', 'Image')),
     sw('saver', null, !!g.saverPrev, L('Pil tasarrufu', 'Battery saver'),
-      L('Tek dokunuşla Düşük kalite, %75 çözünürlük, 30 kare/sn, bulut ve gölge yok. Kapatınca önceki ayarların döner.',
-        'One tap: Low quality, 75% resolution, 30 fps, no clouds or shadows. Turning it off brings your previous settings back.'), 'saver'),
-    seg('quality', g.quality, (Object.keys(QUALITY) as GraphicsQuality[]).map((v) => ({ v, name: QUALITY[v].name, sub: QUALITY_SUB[v] })), L('Kalite', 'Quality'), QUALITY_DESC[g.quality], 'quality'),
+      L('Tek dokunuşla en hafif ayarlar: Düşük kalite, %75 çözünürlük, 30 kare/sn, yakın ağaçlar. Kapatınca önceki ayarların döner.',
+        'One tap for the lightest settings: Low quality, 75% resolution, 30 fps, trees only up close. Turning it off brings your previous settings back.'), 'saver'),
+    seg('quality', g.quality, (Object.keys(QUALITY) as GraphicsQuality[]).map((v) => ({ v, name: QUALITY[v].name, sub: v === best ? L('önerilen', 'suggested') : QUALITY_SUB[v] })), L('Kalite', 'Quality'),
+      `${QUALITY_DESC[g.quality]}${best && best !== g.quality ? ` ${L('Bu cihaz için önerilen', 'Suggested for this device')}: ${QUALITY[best].name}.` : ''}`, 'quality'),
     seg('resolution', g.resolution, RESOLUTIONS.map((r) => ({ v: r.id, name: r.name, sub: RES_SUB[r.id] })), L('Çözünürlük', 'Resolution'),
-      L('Ekranın kaç pikselinin çizileceği. Otomatik: kare hızı düşünce görüntü biraz yumuşar.', 'How many of the screen’s pixels are drawn. Auto: the image softens slightly when the frame rate drops.'), 'resolution'),
+      L('Ekranın kaç pikselinin çizileceği. Otomatik: kare hızı düşünce görüntü biraz yumuşar, rahatlayınca yine netleşir.', 'How many of the screen’s pixels are drawn. Auto: the image softens slightly when the frame rate drops and sharpens again when there is room.'), 'resolution'),
     seg('fps', g.fps, FPS_CAPS.map((f) => ({ v: f.id, name: f.name, sub: f.sub })), L('Kare hızı sınırı', 'Frame rate limit'),
       L('Saniyede en çok kaç kare çizileceği. 30 telefonun pilini ve ısınmasını belirgin azaltır.', 'The most frames drawn per second. 30 noticeably cuts battery use and heat on phones.'), 'fps'),
+    sw('showFps', null, g.showFps, L('Kare hızını göster', 'Show the frame rate'),
+      L('Oyunda sol altta; otomatik çözünürlük görüntüyü yumuşattıysa oranı da yazar', 'At the bottom left in game; also shows the resolution when Auto has lowered it'), 'showFps'),
     head(L('Gökyüzü ve ışık', 'Sky and light')),
     sw('dayCycle', null, g.dayCycle, L('Gün döngüsü', 'Day cycle'), L('Oyunda 48 dakikada bir gün; kapalıyken hep gündüz', 'One day every 48 minutes in game; always daytime when off'), 'dayCycle'),
     sw('clouds', null, g.clouds, L('Bulutlar', 'Clouds'),
       q.clouds ? L('Uzaktan bakınca söner', 'They fade when zoomed out') : L('Düşük kalitede yok', 'Not on Low quality'), 'clouds', !q.clouds),
     sw('shadows', null, g.shadows, L('Güneş gölgesi', 'Sun shadows'),
-      q.shadows ? L('Yakından bakınca binalar ve park eden uçaklar gölge düşürür', 'Up close, buildings and parked aircraft cast shadows') : L('Yalnız Yüksek kalitede', 'High quality only'), 'shadows', !q.shadows),
+      q.shadows ? L('Yakından bakınca binalar, park eden uçaklar ve ağaçlar birbirinin üstüne de gölge düşürür', 'Up close, buildings, parked aircraft and trees also cast shadows on each other') : L('Yalnız Yüksek kalitede', 'High quality only'), 'shadows', !q.shadows),
+    sw('bloom', null, g.bloom, L('Parlama ışığı', 'Glow'),
+      !device.hdr ? L('Bu cihazda yok', 'Not available on this device')
+        : q.bloom ? L('Güneş, ateş, patlamalar, lambalar ve parlak metal çevresine hafifçe ışır', 'The sun, fire, explosions, lamps and shiny metal glow softly around them')
+          : L('Yalnız Yüksek kalitede', 'High quality only'), 'bloom', !q.bloom || !device.hdr),
     head(L('Sahne', 'Scene')),
     mapRow('scenery'),
-    seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name })), L('Bitki uzaklığı', 'Plant distance'),
-      q.models ? L('Ayrıntılı ağaç, çalı ve kaktüslerin ve gölgelerin ne kadar uzaktan görüneceği. Çok uzak güçlü bilgisayarlar için.', 'How far away detailed trees, shrubs, cacti and shadows appear. Very far is for strong computers.')
-        : L('Düşük kalitede yok', 'Not on Low quality'), 'flora'),
+    seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name, sub: FLORA_SUB[v] })), L('Ağaç ve bitki uzaklığı', 'Tree and plant distance'),
+      L('Ağaç, çalı ve gölgelerin ne kadar uzağa dek üç boyutlu çizileceği; ötesi zemine boyalı görünür', 'How far trees, shrubs and shadows are drawn in 3D; beyond that they are painted on the ground'), 'flora'),
     mapRow('effects'),
     EARLY ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
@@ -220,6 +232,9 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   } else if (set === 'quality') {
     dropBatterySaver();
     settings.graphics.quality = v as GraphicsQuality;
+    settings.graphics.auto = false;
+    // Elle seçen oyuncuya kalite önerisi yapılmaz (game.ts offerQualityUp)
+    markQualityOffered();
     return true;
   } else if (set === 'resolution') {
     dropBatterySaver();
@@ -228,7 +243,10 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
     dropBatterySaver();
     settings.graphics.fps = v as FpsCap;
   }
-  else if (set === 'floraDist') settings.graphics.floraDist = v as FloraDist;
+  else if (set === 'floraDist') {
+    dropBatterySaver();
+    settings.graphics.floraDist = v as FloraDist;
+  } else if (set === 'showFps') settings.graphics.showFps = on;
   else if (set === 'dayCycle') settings.graphics.dayCycle = on;
   else if (set === 'clouds') {
     dropBatterySaver();
@@ -236,7 +254,8 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   } else if (set === 'shadows') {
     dropBatterySaver();
     settings.graphics.shadows = on;
-  } else if (set === 'festive') settings.graphics.festive = on;
+  } else if (set === 'bloom') settings.graphics.bloom = on;
+  else if (set === 'festive') settings.graphics.festive = on;
   else if (set === 'xmasDecor') settings.graphics.xmasDecor = on;
   else if (set === 'winter') settings.graphics.winter = on;
   else if (set === 'autoFast') settings.game.autoFast = on;

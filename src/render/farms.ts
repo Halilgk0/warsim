@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { groundLevel } from '../sim/terrain';
 import { mulberry32 } from '../core/math';
-import { ArchBatch, archMaterial, setArchLit } from './arch';
+import { ArchBatch, archMaterial, cutList, cutParts, setArchLit } from './arch';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
 import { BOX, CYL, GABLE } from './props';
@@ -45,6 +45,8 @@ function rot(x: number, z: number, yaw: number): [number, number] {
 interface Farm {
   spot: FarmSpot;
   group: THREE.Group | null;
+  /** Parçaları sıralı ağları (arch.ts cutParts). */
+  cuts: THREE.Mesh[];
   /** Ayrıntılı model görünüyor (uzak kutular gizli). */
   near: boolean;
 }
@@ -98,6 +100,7 @@ export class FarmLayer {
       }
       const near = !!f.group && d < NEAR;
       if (f.group) f.group.visible = near;
+      if (near) cutParts(f.cuts);
       if (near !== f.near) {
         f.near = near;
         for (const l of this.far) {
@@ -107,6 +110,11 @@ export class FarmLayer {
       }
     });
     if (dirty) for (const l of this.far) l.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Gölgesi zemine işlenecek modeller (groundShadow.ts). */
+  roots(out: THREE.Object3D[]): void {
+    for (const f of this.farms) if (f.group) out.push(f.group);
   }
 
   private dist(f: Farm, cam: THREE.Vector3): number {
@@ -124,7 +132,7 @@ export class FarmLayer {
         o.near = false;
         return o;
       }
-      return { spot: s, group: null, near: false };
+      return { spot: s, group: null, cuts: [], near: false };
     });
     for (const f of old.values()) this.dispose(f);
     for (const l of this.far) {
@@ -226,6 +234,7 @@ export class FarmLayer {
     b.build(g, lit ? this.mat : this.darkMat);
     groundStructure(g, y0);
     g.updateMatrixWorld(true);
+    f.cuts = cutList(g);
     f.group = g;
     this.group.add(g);
   }

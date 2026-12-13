@@ -11,9 +11,10 @@
 // ArchBatch: parçaları yüzey türü ve renkle tek ağda birleştirir (yapı başına birkaç çizim çağrısı).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BAKE_SUN_GLSL, bakeU } from './groundBake';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { NOISE3, noiseU } from './noiseTex';
 import { SNOW_PARS, snowU } from './snow';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
@@ -65,17 +66,11 @@ export const archU = { archNight: { value: 0 } };
 
 /**
  * Gürültü ve hasar lekesi: yapı malzemesi ve Blender'da dokulanmış parçalar (uçaksavar topları) ortak. Önce vAP (parçanın
- * konumu) ve archDamage tanımlı olmalı.
+ * konumu) ve archDamage tanımlı olmalı; gürültü noiseU ile bağlanır (noiseTex.ts).
  */
 const BURN = /* glsl */ `
   float aHash( vec3 c ) { return fract( sin( dot( c, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
-  float aNoise( vec3 p ) {
-    vec3 i = floor( p );
-    vec3 f = fract( p );
-    f = f * f * ( 3.0 - 2.0 * f );
-    return mix( mix( mix( aHash( i ), aHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( aHash( i + vec3( 0, 1, 0 ) ), aHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-      mix( mix( aHash( i + vec3( 0, 0, 1 ) ), aHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( aHash( i + vec3( 0, 1, 1 ) ), aHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-  }
+${NOISE3}
   /** Hasar: kurum ve yanık lekeleri, hasar arttıkça yayılır. */
   vec3 aBurn( vec3 c ) {
     if ( archDamage <= 0.01 ) return c;
@@ -682,12 +677,12 @@ const COLOR = /* glsl */ `
  */
 export function archMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: false });
-  const own = { archDamage: { value: 0 }, archLit: { value: 1 } };
+  const own = { archDamage: { value: 0 }, archLit: { value: 1 }, archCut: { value: 0 } };
   m.userData.arch = own;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, archU, own, snowU);
+    Object.assign(shader.uniforms, archU, noiseU, own, snowU, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -700,12 +695,20 @@ export function archMaterial(): THREE.MeshLambertMaterial {
           vAWN = ( modelMatrix * vec4( objectNormal, 0.0 ) ).xyz;
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\n${SNOW_PARS}`)
+      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
+      // İnşaat: kesme yüksekliğinin üstü çizilmez (setArchCut)
+      .replace('#include <clipping_planes_fragment>', m.userData.archRising ? 'if ( vAPw.y > archCut ) discard;' : '')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;')
+      // Pist, apron, avlu: yapıların ve ağaçların gölgesi altındaki boyalı zeminden okunur (groundShadow.ts)
+      .replace('#include <lights_fragment_end>', [
+        '#include <lights_fragment_end>',
+        'vec2 aDw = fwidth( vAPw.xz );',
+        'if ( vPS.y < 1.6 && vAWN.y > 0.9 && abs( vAP.y ) < 1.8 ) reflectedLight.directDiffuse *= gBakeSun( vAPw.xz, aDw );',
+      ].join('\n'))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );');
   };
-  m.customProgramCacheKey = () => 'arch';
+  m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch');
   return m;
 }
 
@@ -721,7 +724,7 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, own);
+    Object.assign(shader.uniforms, noiseU, own);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAP = position;');
@@ -731,6 +734,18 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
   };
   m.customProgramCacheKey = () => 'archBaked';
   return m;
+}
+
+/**
+ * İnşaattaki bina: y'nin (dünya kotu) üstü çizilmez, null: bina bitti. three.js'in kırpma düzlemi yerine kendi sürümümüz:
+ * gölgelendiricisi yükleme ekranında önceden derlenir (gameRenderer.ts warm), ilk inşaatta oyun donmaz.
+ */
+export function setArchCut(m: THREE.Material, y: number | null): void {
+  if (y !== null) (m.userData.arch as { archCut: THREE.IUniform<number> }).archCut.value = y;
+  const on = y !== null;
+  if (!!m.userData.archRising === on) return;
+  m.userData.archRising = on;
+  m.needsUpdate = true;
 }
 
 /** Gece pencere ışığı (1 yanar, 0 karartma: süs köylerinin bir kısmı, decor.ts). */
@@ -755,36 +770,29 @@ const DRAPE_MIN = 40;
 const DRAPE_EDGE = 35;
 
 /**
- * Üçgenleri (yalnız üst yüzü) en uzun yatay kenarından ikiye bölerek kenarları maxLen'in altına indir.
- * Bütün öznitelikler ara değerlenir. Yan yüzler (ince kenar) olduğu gibi kalır.
+ * Üçgenleri (yalnız üst yüzü) en uzun yatay kenarından ikiye bölerek kenarları maxLen'in altına indir. Konum, normal ve köşe
+ * rengi ara değerlenir; sonuç dizinli. Yan yüzler (ince kenar) olduğu gibi kalır.
  */
 function drape(g: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
-  const names = Object.keys(g.attributes);
-  const src = names.map((nm) => g.getAttribute(nm) as THREE.BufferAttribute);
-  const pi = names.indexOf('position');
-  const ni = names.indexOf('normal');
-  const out: number[][] = names.map(() => []);
-  type V = number[][];
-  const vert = (i: number): V => src.map((a) => {
-    const r: number[] = [];
-    for (let k = 0; k < a.itemSize; k++) r.push((a.array as ArrayLike<number>)[i * a.itemSize + k]);
-    return r;
-  });
-  const mid = (a: V, b: V): V => a.map((arr, j) => arr.map((v, k) => (v + b[j][k]) / 2));
-  const emit = (v: V): void => v.forEach((arr, j) => out[j].push(...arr));
-  const hl = (a: V, b: V): number => Math.hypot(a[pi][0] - b[pi][0], a[pi][2] - b[pi][2]);
-  const split = (a: V, b: V, c: V, d: number): void => {
+  const names = ['position', 'normal', ...(g.getAttribute('color') ? ['color'] : [])];
+  const src = names.map((nm) => g.getAttribute(nm).array as Float32Array);
+  const out: number[][] = src.map((a) => Array.from(a.length ? a : []));
+  const pos = out[0];
+  const N = src[1];
+  const idx: number[] = [];
+  const mid = (a: number, b: number): number => {
+    const m = pos.length / 3;
+    for (const o of out) for (let k = 0; k < 3; k++) o.push((o[a * 3 + k] + o[b * 3 + k]) / 2);
+    return m;
+  };
+  const hl = (a: number, b: number): number => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 2] - pos[b * 3 + 2]);
+  const split = (a: number, b: number, c: number, d: number): void => {
     const ab = hl(a, b);
     const bc = hl(b, c);
     const ca = hl(c, a);
     const m = Math.max(ab, bc, ca);
-    if (m <= maxLen || d > 14) {
-      emit(a);
-      emit(b);
-      emit(c);
-      return;
-    }
-    if (m === ab) {
+    if (m <= maxLen || d > 14) idx.push(a, b, c);
+    else if (m === ab) {
       const p = mid(a, b);
       split(a, p, c, d + 1);
       split(p, b, c, d + 1);
@@ -798,24 +806,18 @@ function drape(g: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
       split(p, b, c, d + 1);
     }
   };
-  const n = g.getAttribute('position').count;
+  const n = src[0].length / 3;
   for (let i = 0; i + 2 < n; i += 3) {
-    const a = vert(i);
-    const b = vert(i + 1);
-    const c = vert(i + 2);
     // Yalnız üst yüz (normali yukarı): yan yüzler ince, alt yüz yukarıdan görünmez
-    if (ni >= 0 && a[ni][1] < 0.5) {
-      emit(a);
-      emit(b);
-      emit(c);
-    } else split(a, b, c, 0);
+    if (N[i * 3 + 1] < 0.5) idx.push(i, i + 1, i + 2);
+    else split(i, i + 1, i + 2, 0);
   }
   const res = new THREE.BufferGeometry();
-  names.forEach((nm, j) => res.setAttribute(nm, new THREE.Float32BufferAttribute(out[j], src[j].itemSize)));
+  names.forEach((nm, j) => res.setAttribute(nm, new THREE.BufferAttribute(Float32Array.from(out[j]), 3)));
+  res.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1));
   return res;
 }
 
-/** Parçaları yüzey türü ve renkle birleştiren yığın: build() tek ağ ekler. */
 /**
  * Kökün altındaki kendi geometrileri (userData.owned: ArchBatch.build ve LampSet.build her çağrıda yeni kurar) ve örnek
  * tamponlarını bırakır; önbellekten gelen paylaşılan geometriye (park eden uçaklar, Blender dokulu toplar) dokunmaz.
@@ -831,12 +833,106 @@ export function disposeOwned(root: THREE.Object3D): void {
   });
 }
 
+/**
+ * Uzaktan bakış (gameRenderer.ts her kare yazar): kamera ve bir metre uzaklıkta çizilmeye değer en küçük parça (m; uzaklıkla
+ * çarpılır). 0: hiçbir şey kısılmaz (video kaydı).
+ */
+export const archView = { cam: new THREE.Vector3(), min: 0 };
+
+/** Büyükten küçüğe sıralı parçaların boyu (m) ve her parçanın sonundaki köşe sayısı. */
+interface Cuts {
+  size: Float32Array;
+  end: Uint32Array;
+  shown: number;
+}
+
+const _cut = new THREE.Vector3();
+
+/** Kökün altındaki, parçaları sıralı yapı ağları (cutParts'a verilecek liste). */
+export function cutList(root: THREE.Object3D): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if (o.userData.cuts) out.push(o as THREE.Mesh);
+  });
+  return out;
+}
+
+/**
+ * Ekranda bir pikselden küçük kalan parçalar (direk, boru, tekerlek, korkuluk) çizilmez: parçalar büyükten küçüğe sıralı, yalnız
+ * çizim aralığı kısalır. Üs ~96 bin üçgenin tamamıyla haritanın öbür ucundan bile çiziliyordu (2026-12-13).
+ */
+export function cutParts(list: THREE.Mesh[]): void {
+  for (const m of list) {
+    const c = m.userData.cuts as Cuts;
+    const s = m.geometry.boundingSphere!;
+    const d = Math.max(1, _cut.copy(s.center).applyMatrix4(m.matrixWorld).distanceTo(archView.cam) - s.radius);
+    const min = d * archView.min;
+    // İlk küçük parçanın sırası (ikili arama)
+    let a = 0;
+    let b = c.size.length;
+    while (a < b) {
+      const q = (a + b) >> 1;
+      if (c.size[q] >= min) a = q + 1;
+      else b = q;
+    }
+    if (a === c.shown) continue;
+    c.shown = a;
+    m.geometry.setDrawRange(0, a ? c.end[a - 1] : 0);
+    m.layers.mask = a ? 1 : 0;
+  }
+}
+
+/**
+ * ArchBatch'in köşeleri sayfalarda toplanır; bir parça tek sayfadadır. Kurulum bitince sayfalar havuza döner, sonraki yapı
+ * yeniden kullanır (2026-12-13: parça başına ayrı geometri kurup birleştirmek çiftlik başına 15 ms, üste 130 ms sürüyor,
+ * telefonda harita gezerken takılma yapıyordu).
+ */
+const PAGE = 32768;
+class Page {
+  pos: Float32Array;
+  nrm: Float32Array;
+  /** Parçanın içindeki konum ve dönmemiş normal (desenin ekseni). */
+  pl: Float32Array;
+  pn: Float32Array;
+  /** Köşe renkleri: yalnız kendi rengini taşıyan parçalarda (push, color null). */
+  col: Float32Array | null = null;
+  used = 0;
+
+  constructor(readonly cap: number) {
+    this.pos = new Float32Array(cap * 3);
+    this.nrm = new Float32Array(cap * 3);
+    this.pl = new Float32Array(cap * 3);
+    this.pn = new Float32Array(cap * 3);
+  }
+}
+/** Boş sayfalar (1,5 MB'lik; fazlası bırakılır). */
+const pagePool: Page[] = [];
+const POOL_MAX = 3;
+
+/** Sabit renk (sRGB onaltılık) → doğrusal; kurulumda aynı birkaç renk binlerce kez sorulur. */
+const linear = new Map<number, [number, number, number]>();
+const _color = new THREE.Color();
+function linearOf(hex: number): [number, number, number] {
+  let c = linear.get(hex);
+  if (!c) {
+    _color.set(hex);
+    linear.set(hex, (c = [_color.r, _color.g, _color.b]));
+  }
+  return c;
+}
+
+/** Parçaları yüzey türü ve renkle birleştiren yığın: build() tek ağ ekler. */
 export class ArchBatch {
-  private readonly parts: THREE.BufferGeometry[] = [];
+  private readonly pages: Page[] = [];
+  /** Parça başına sayfası ve sayfadaki ilk köşesi. */
+  private readonly page: Page[] = [];
+  private readonly start: number[] = [];
   /** Parça başına köşe sayısı ve son konumdaki sınır kutusu (n, x0, y0, z0, x1, y1, z1): araziye oturtma için (ground.ts). */
   private readonly meta: number[] = [];
   /** Parça başına yüzey türü (inşaat iskelesi bina gövdesini bundan bulur: construction.ts). */
   private readonly surfs: number[] = [];
+  /** Parça başına ölçü (3) ve doğrusal renk (3; kendi köşe rengini taşıyan parçada ilki NaN). */
+  private readonly look: number[] = [];
   /** Sonraki parçaların yerleşimi (setOrigin): Y dönüşü ve yatay kayma. Birkaç yapı tek ağa toplanır (süs köyleri). */
   private oyaw = 0;
   private ox = 0;
@@ -857,96 +953,253 @@ export class ArchBatch {
    * Parça içi konum (pl) ve boy (ps) ölçekli, dönmemiş geometriden: desen parçaya oturur.
    */
   add(geo: THREE.BufferGeometry, sx: number, sy: number, sz: number, x: number, y: number, z: number, ry: number, color: number, surf: Surf): void {
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
-    g.scale(sx, sy, sz);
-    this.finish(g, color, surf, ry, x, y, z);
+    this.put(geo, sx, sy, sz, color, surf, ry, x, y, z);
   }
 
   /** Hazır (ölçülü) geometri: kendi sınır kutusuyla parça içi konum. color null: geometrinin köşe renkleri kalır. */
   push(geo: THREE.BufferGeometry, color: number | null, surf: Surf, ry = 0, x = 0, y = 0, z = 0): void {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    this.finish(g, color, surf, ry, x, y, z);
+    this.put(geo, 1, 1, 1, color, surf, ry, x, y, z);
   }
 
-  private finish(g: THREE.BufferGeometry, color: number | null, surf: Surf, ry: number, x: number, y: number, z: number): void {
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
-    g.computeBoundingBox();
+  /**
+   * Ağaç: taç köşeleri ton taşır (0,7–1,12; gövde bunun altında), taç rengi tonla çarpılır. geo köşe renkli birim ağaç.
+   */
+  tree(geo: THREE.BufferGeometry, sx: number, sy: number, sz: number, x: number, z: number, ry: number, color: number, surf: Surf): void {
+    this.put(geo, sx, sy, sz, null, surf, ry, x, 0, z, linearOf(color));
+  }
+
+  private put(
+    geo: THREE.BufferGeometry, sx: number, sy: number, sz: number, color: number | null, surf: Surf, ry: number, x: number, y: number, z: number,
+    crown: readonly [number, number, number] | null = null,
+  ): void {
+    if (!geo.getAttribute('normal')) {
+      // Normali olmayan geometri: yüz normalleriyle
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      g.computeVertexNormals();
+      geo = g;
+    }
+    const P = geo.getAttribute('position').array as Float32Array;
+    const idx = geo.index?.array ?? null;
+    const n = idx ? idx.length : P.length / 3;
+    // Ölçekli, dönmemiş sınır kutusu
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let z0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let z1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const k = (idx ? idx[i] : i) * 3;
+      const px = P[k] * sx;
+      const py = P[k + 1] * sy;
+      const pz = P[k + 2] * sz;
+      if (px < x0) x0 = px;
+      if (px > x1) x1 = px;
+      if (py < y0) y0 = py;
+      if (py > y1) y1 = py;
+      if (pz < z0) z0 = pz;
+      if (pz > z1) z1 = pz;
+    }
     // Yere yatan geniş ince parça (asfalt, beton, arsa, toprak saha, pist): üst ve alt yüzü sık üçgenlere bölünür, araziye
     // oturtulurken (ground.ts) her köşe araziyi izler; eğimde ya da tümsekte ortası toprağa gömülmez (2026-11-13, üssün
     // eğimli kenarındaki park alanı). Gövdeler (bina, hangar) bölünmez, bütün olarak kayar.
-    {
-      const b0 = g.boundingBox!;
-      const h = b0.max.y - b0.min.y;
-      const wide = Math.max(b0.max.x - b0.min.x, b0.max.z - b0.min.z);
-      if (h < GROUND_THIN_H && wide > DRAPE_MIN && y + b0.min.y < GROUND_TOUCH) {
-        g = drape(g, DRAPE_EDGE);
-        g.computeBoundingBox();
-      }
+    if (y1 - y0 < GROUND_THIN_H && Math.max(x1 - x0, z1 - z0) > DRAPE_MIN && y + y0 < GROUND_TOUCH && !geo.userData.draped) {
+      const g = drape((geo.index ? geo.toNonIndexed() : geo.clone()).scale(sx, sy, sz), DRAPE_EDGE);
+      g.userData.draped = true;
+      this.put(g, 1, 1, 1, color, surf, ry, x, y, z, crown);
+      return;
     }
-    const bb = g.boundingBox!;
-    const p = g.getAttribute('position');
-    const n = p.count;
-    const pl = new Float32Array(n * 3);
-    const ps = new Float32Array(n * 3);
-    const sx = bb.max.x - bb.min.x;
-    const sy = bb.max.y - bb.min.y;
-    const sz = bb.max.z - bb.min.z;
-    for (let i = 0; i < n; i++) {
-      pl[i * 3] = p.getX(i) - bb.min.x;
-      pl[i * 3 + 1] = p.getY(i) - bb.min.y;
-      pl[i * 3 + 2] = p.getZ(i) - bb.min.z;
-      ps[i * 3] = sx;
-      ps[i * 3 + 1] = sy;
-      ps[i * 3 + 2] = sz;
+    let st = this.pages[this.pages.length - 1];
+    if (!st || st.used + n > st.cap) {
+      st = n > PAGE ? new Page(n) : pagePool.pop() ?? new Page(PAGE);
+      this.pages.push(st);
     }
-    // Desen ekseni döndürme öncesi normalden (parça kendi ekseninde)
-    const pn = new Float32Array((g.getAttribute('normal').array as Float32Array));
-    if (ry) g.rotateY(ry);
-    g.translate(x, y, z);
-    if (this.oyaw) g.rotateY(this.oyaw);
-    if (this.ox || this.oz) g.translate(this.ox, 0, this.oz);
-    g.computeBoundingBox();
-    const fb = g.boundingBox!;
-    this.meta.push(n, fb.min.x, fb.min.y, fb.min.z, fb.max.x, fb.max.y, fb.max.z);
+    const first = st.used;
+    st.used += n;
+    const { pos, nrm, pl, pn } = st;
+    const N = geo.getAttribute('normal').array as Float32Array;
+    // Desen ekseni döndürme öncesi normalden (parça kendi ekseninde). Ölçek normali ters oranda eğer
+    const ux = 1 / sx;
+    const uy = 1 / sy;
+    const uz = 1 / sz;
+    // Kendi dönüşü, sonra yerleşimin dönüşü
+    const c1 = Math.cos(ry);
+    const s1 = Math.sin(ry);
+    const yaw = this.oyaw;
+    const c2 = Math.cos(yaw);
+    const s2 = Math.sin(yaw);
+    const c = c1 * c2 - s1 * s2;
+    const d = s1 * c2 + c1 * s2;
+    const tx = x * c2 + z * s2 + this.ox;
+    const tz = -x * s2 + z * c2 + this.oz;
+    let a0 = Infinity;
+    let b0 = Infinity;
+    let e0 = Infinity;
+    let a1 = -Infinity;
+    let b1 = -Infinity;
+    let e1 = -Infinity;
+    for (let i = 0, o = first * 3; i < n; i++, o += 3) {
+      const k = (idx ? idx[i] : i) * 3;
+      const px = P[k] * sx;
+      const py = P[k + 1] * sy;
+      const pz = P[k + 2] * sz;
+      pl[o] = px - x0;
+      pl[o + 1] = py - y0;
+      pl[o + 2] = pz - z0;
+      pos[o] = px * c + pz * d + tx;
+      pos[o + 1] = py + y;
+      pos[o + 2] = -px * d + pz * c + tz;
+      const wx = pos[o];
+      const wy = pos[o + 1];
+      const wz = pos[o + 2];
+      if (wx < a0) a0 = wx;
+      if (wx > a1) a1 = wx;
+      if (wy < b0) b0 = wy;
+      if (wy > b1) b1 = wy;
+      if (wz < e0) e0 = wz;
+      if (wz > e1) e1 = wz;
+      const nx = N[k] * ux;
+      const ny = N[k + 1] * uy;
+      const nz = N[k + 2] * uz;
+      const q = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      const vx = (pn[o] = nx * q);
+      const vz = (pn[o + 2] = nz * q);
+      nrm[o + 1] = pn[o + 1] = ny * q;
+      nrm[o] = vx * c + vz * d;
+      nrm[o + 2] = -vx * d + vz * c;
+    }
+    this.page.push(st);
+    this.start.push(first);
+    this.meta.push(n, a0, b0, e0, a1, b1, e1);
     this.surfs.push(surf);
-    const own = g.getAttribute('color');
-    let col: Float32Array;
-    if (color === null && own) col = Float32Array.from(own.array as Float32Array);
-    else {
-      const c = new THREE.Color(color ?? 0xffffff);
-      col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    const own = color === null ? (geo.getAttribute('color') as THREE.BufferAttribute | undefined) : undefined;
+    if (own) {
+      const C = own.array as Float32Array;
+      const m = own.itemSize;
+      const col = (st.col ??= new Float32Array(st.cap * 3));
+      for (let i = 0, o = first * 3; i < n; i++, o += 3) {
+        const k = (idx ? idx[i] : i) * m;
+        const v = C[k];
+        const t = crown && v > 0.6;
+        col[o] = t ? crown[0] * v : v;
+        col[o + 1] = t ? crown[1] * v : C[k + 1];
+        col[o + 2] = t ? crown[2] * v : C[k + 2];
+      }
+      this.look.push(x1 - x0, y1 - y0, z1 - z0, NaN, 0, 0);
+    } else {
+      const l = linearOf(color ?? 0xffffff);
+      this.look.push(x1 - x0, y1 - y0, z1 - z0, l[0], l[1], l[2]);
     }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', g.getAttribute('position'));
-    out.setAttribute('normal', g.getAttribute('normal'));
-    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    out.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
-    out.setAttribute('pl', new THREE.BufferAttribute(pl, 3));
-    out.setAttribute('ps', new THREE.BufferAttribute(ps, 3));
-    out.setAttribute('pn', new THREE.BufferAttribute(pn, 3));
-    this.parts.push(out);
   }
 
   get empty(): boolean {
-    return this.parts.length === 0;
+    return this.start.length === 0;
   }
 
-  /** Birleştirilmiş ağı gruba ekler (boşsa bir şey eklemez); ağı döndürür. Ağ çağırana aittir (disposeOwned). */
-  build(into: THREE.Object3D, mat: THREE.Material): THREE.Mesh | null {
-    if (!this.parts.length) return null;
-    const m = mergeGeometries(this.parts);
-    this.parts.length = 0;
-    const meta = Float32Array.from(this.meta);
-    this.meta.length = 0;
-    const surfs = Uint8Array.from(this.surfs);
-    this.surfs.length = 0;
-    if (!m) return null;
-    m.computeBoundingSphere();
-    m.userData.owned = true;
-    const mesh = new THREE.Mesh(m, mat);
+  /**
+   * Birleştirilmiş ağı gruba ekler (boşsa bir şey eklemez); ağı döndürür. Ağ çağırana aittir (disposeOwned). Parçalar büyükten
+   * küçüğe sıralanır (cutParts). cell: kilometrelere yayılan yapı (üs) bu boyda (m) karelere bölünür: her kare ayrı ağdır,
+   * görüş dışındaki ve uzaktaki kareler ayrı kısılır; bir kareden büyük parçalar (pist, apron) ortak ağda.
+   */
+  build(into: THREE.Object3D, mat: THREE.Material, cell = 0): THREE.Mesh | null {
+    const meta = this.meta;
+    const size = new Float32Array(this.start.length);
+    const bins = new Map<number, number[]>();
+    for (let p = 0; p < size.length; p++) {
+      const k = p * 7;
+      const dx = meta[k + 4] - meta[k + 1];
+      const dy = meta[k + 5] - meta[k + 2];
+      const dz = meta[k + 6] - meta[k + 3];
+      // Görünen boy: en uzun iki kenarın geometrik ortalaması (uzun ama incecik tel küçük sayılır)
+      const a = Math.max(dx, dy, dz);
+      size[p] = Math.sqrt(a * (dx + dy + dz - a - Math.min(dx, dy, dz)));
+      const at = (lo: number, hi: number) => Math.floor((lo + hi) / 2 / cell) + 64;
+      const key = cell && Math.max(dx, dz) < cell ? 1 + at(meta[k + 1], meta[k + 4]) * 128 + at(meta[k + 3], meta[k + 6]) : 0;
+      const bin = bins.get(key);
+      if (bin) bin.push(p);
+      else bins.set(key, [p]);
+    }
+    let first: THREE.Mesh | null = null;
+    for (const list of bins.values()) first = this.merge(list.sort((a, b) => size[b] - size[a]), size, into, mat) ?? first;
+    this.start.length = this.page.length = this.meta.length = this.surfs.length = this.look.length = 0;
+    for (const g of this.pages) {
+      g.used = 0;
+      if (g.cap === PAGE && pagePool.length < POOL_MAX) pagePool.push(g);
+    }
+    this.pages.length = 0;
+    return first;
+  }
+
+  private merge(list: number[], size: Float32Array, into: THREE.Object3D, mat: THREE.Material): THREE.Mesh | null {
+    let total = 0;
+    for (const p of list) total += this.meta[p * 7];
+    const pos = new Float32Array(total * 3);
+    const nrm = new Float32Array(total * 3);
+    const col = new Float32Array(total * 3);
+    const surf = new Float32Array(total);
+    const pl = new Float32Array(total * 3);
+    const ps = new Float32Array(total * 3);
+    const pn = new Float32Array(total * 3);
+    const meta = new Float32Array(list.length * 7);
+    const surfs = new Uint8Array(list.length);
+    const cuts: Cuts = { size: new Float32Array(list.length), end: new Uint32Array(list.length), shown: list.length };
+    const box = new THREE.Box3();
+    let n = 0;
+    for (let q = 0; q < list.length; q++) {
+      const p = list[q];
+      for (let k = 0; k < 7; k++) meta[q * 7 + k] = this.meta[p * 7 + k];
+      box.min.min(_cut.set(meta[q * 7 + 1], meta[q * 7 + 2], meta[q * 7 + 3]));
+      box.max.max(_cut.set(meta[q * 7 + 4], meta[q * 7 + 5], meta[q * 7 + 6]));
+      surfs[q] = this.surfs[p];
+      cuts.size[q] = size[p];
+      const m = this.meta[p * 7];
+      const st = this.page[p];
+      const a = this.start[p] * 3;
+      const o = n * 3;
+      pos.set(st.pos.subarray(a, a + m * 3), o);
+      nrm.set(st.nrm.subarray(a, a + m * 3), o);
+      pl.set(st.pl.subarray(a, a + m * 3), o);
+      pn.set(st.pn.subarray(a, a + m * 3), o);
+      surf.fill(this.surfs[p], n, n + m);
+      const [sx, sy, sz, r, g, b] = this.look.slice(p * 6, p * 6 + 6);
+      const own = r !== r;
+      if (own) col.set(st.col!.subarray(a, a + m * 3), o);
+      for (let i = o; i < o + m * 3; i += 3) {
+        ps[i] = sx;
+        ps[i + 1] = sy;
+        ps[i + 2] = sz;
+        if (own) continue;
+        col[i] = r;
+        col[i + 1] = g;
+        col[i + 2] = b;
+      }
+      cuts.end[q] = n += m;
+    }
+    const geo = new THREE.BufferGeometry();
+    const attr = (name: string, data: Float32Array, k: number) => geo.setAttribute(name, new THREE.BufferAttribute(data, k));
+    attr('position', pos, 3);
+    attr('normal', nrm, 3);
+    attr('color', col, 3);
+    attr('surf', surf, 1);
+    attr('pl', pl, 3);
+    attr('ps', ps, 3);
+    attr('pn', pn, 3);
+    const ball = (geo.boundingSphere = new THREE.Sphere());
+    box.getCenter(ball.center);
+    let far = 0;
+    for (let i = 0; i < pos.length; i += 3) {
+      const dx = pos[i] - ball.center.x;
+      const dy = pos[i + 1] - ball.center.y;
+      const dz = pos[i + 2] - ball.center.z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d > far) far = d;
+    }
+    ball.radius = Math.sqrt(far);
+    geo.userData.owned = true;
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.userData.parts = meta;
     mesh.userData.surfs = surfs;
+    mesh.userData.cuts = cuts;
     into.add(mesh);
     return mesh;
   }

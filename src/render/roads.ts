@@ -9,6 +9,8 @@ import type { World } from '../sim/world';
 import { GRID, ROAD_HALF, ROAD_VERGE } from '../sim/roads';
 import { groundLevel, terrainEdits } from '../sim/terrain';
 import { linkAtmosphere } from './atmosphere';
+import { linkCloudShadow } from './clouds';
+import { BAKE_SUN_GLSL, bakeU } from './groundBake';
 
 const ASPHALT = new THREE.Color(0x7f7a72);
 const VERGE = new THREE.Color(0xb9b0a0);
@@ -66,9 +68,24 @@ function toGeometry(o: Buf, colorSize = 3): THREE.BufferGeometry {
   return g;
 }
 
+/** Yol: bulutların, yapıların ve ağaçların gölgesi altındaki zeminle aynı (groundBake.ts). */
+function roadMaterial(): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = (shader) => {
+    linkAtmosphere(shader);
+    linkCloudShadow(shader);
+    Object.assign(shader.uniforms, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${BAKE_SUN_GLSL}`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= gBakeSun( vCloudW.xz, fwidth( vCloudW.xz ) );');
+  };
+  m.customProgramCacheKey = () => 'roadRibbon';
+  return m;
+}
+
 /** Dünyadaki bütün yolların tek ağı. */
 export class RoadLayer {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial());
   private key = '';
   private world: World | null = null;
 
@@ -95,7 +112,7 @@ export class RoadLayer {
 
 /** Kurulacak yolun önizlemesi (yarı saydam şerit) ya da başlangıç noktası işareti. */
 export class RoadGhost {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8f6e4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8f6e4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
   private key = '';
 
   constructor() {
@@ -178,7 +195,7 @@ function band(o: Buf, ax: number, az: number, bx: number, bz: number, edge: numb
 export class RoadMarks {
   readonly mesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ color: 0xd8f6e4, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    new THREE.MeshBasicMaterial({ color: 0xd8f6e4, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }),
   );
   private key = '';
 
@@ -249,7 +266,7 @@ export class BuildGrid {
     geo.setIndex(idx);
     // Standart malzeme üstüne: logaritmik derinlik ve renk düzeni three.js'ten gelir, yalnız saydamlık ızgaradan
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xeefaf2, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      color: 0xeefaf2, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     mat.onBeforeCompile = (shader) => {
@@ -360,7 +377,7 @@ export class FootprintGhost {
     geo.setAttribute('fp', new THREE.BufferAttribute(fp, 2));
     geo.setIndex(idx);
     const mat = new THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     mat.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);

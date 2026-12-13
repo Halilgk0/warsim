@@ -43,7 +43,8 @@ async function load(w: AAWeaponId): Promise<void> {
   const loader = await gltf();
   const [g, albedo, normal, ao] = await Promise.all([
     loader.loadAsync(`${import.meta.env.BASE_URL}top/${w}.glb`),
-    bakedTexture(`top/${w}_albedo.webp`, true), bakedTexture(`top/${w}_normal.webp`, false), bakedTexture(`top/${w}_aos.webp`, false),
+    // Dokular ekran kartına gitmiş olarak döner (models.ts bakedTexture); telefonda yarı boy
+    bakedTexture(`top/${w}_albedo.webp`, true, true), bakedTexture(`top/${w}_normal.webp`, false, true), bakedTexture(`top/${w}_aos.webp`, false, true),
   ]);
   const geos = new Map<string, THREE.BufferGeometry>();
   g.scene.traverse((o) => {

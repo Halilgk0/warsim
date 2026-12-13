@@ -15,6 +15,8 @@ export class CameraRig {
   yaw = 0;
   pitch = 58 * DEG;
   followFn: (() => THREE.Vector3 | null) | null = null;
+  /** Derinlik düz mü (gameRenderer.ts makeRenderer): yakın düzlem yerden yükseklikle büyür. */
+  plainDepth = false;
   /** Kayıt kipi (sinematik çekim): kamerayı bu işlev yönetir; klavye, takip ve yörünge devre dışı. */
   director: ((dt: number) => void) | null = null;
   onClick: ((x: number, y: number) => void) | null = null;
@@ -38,6 +40,8 @@ export class CameraRig {
   private raycaster = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ndc = new THREE.Vector2();
+  /** Tuvalin yüksekliği (CSS pikseli; gameRenderer.ts resize yazar). DOM'dan okumak her karede sayfayı yeniden düzenletiyordu. */
+  viewH = window.innerHeight;
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -68,7 +72,7 @@ export class CameraRig {
 
   /** Hedef noktasında 1 metrenin ekrandaki piksel karşılığı. */
   get pixelsPerMeter(): number {
-    return this.dom.clientHeight / (2 * this.distance * Math.tan((this.camera.fov * DEG) / 2));
+    return this.viewH / (2 * this.distance * Math.tan((this.camera.fov * DEG) / 2));
   }
 
   /**
@@ -81,7 +85,7 @@ export class CameraRig {
    * jet bombardıman, görmek için uzaklaşınca hep ok oluyordu).
    */
   sizeNeedAt(dist: number): number {
-    const ppm = this.dom.clientHeight / (2 * Math.max(1, dist) * Math.tan((this.camera.fov * DEG) / 2));
+    const ppm = this.viewH / (2 * Math.max(1, dist) * Math.tan((this.camera.fov * DEG) / 2));
     return 16 / (11 * ppm);
   }
 
@@ -212,7 +216,9 @@ export class CameraRig {
     const gy = groundLevel(this.camera.position.x, this.camera.position.z) + 4;
     if (this.camera.position.y < gy) this.camera.position.y = gy;
     this.camera.lookAt(this.target);
-    const near = Math.max(0.5, d * 0.004);
+    // Düz derinlikte uzaktaki ayrım yakın düzlemin yerden yüksekliğe oranına bağlı: %4'ünde 5 km ötede ~1 cm. Takip edilen uçağın
+    // çevresi (bakış uzaklığının onda birinden ötesi) hep görünür
+    const near = Math.max(0.5, d * 0.004, this.plainDepth ? Math.min((this.camera.position.y - gy + 4) * 0.04, d * 0.1) : 0);
     // Yükseldikçe ufuk uzaklaşır: 2 km üstünde uzak düzlem kameranın yerden yüksekliğiyle büyür (arazi ufuktan önce
     // kesilmesin). Alçakta uzak arazi zaten pusun içinde; büyütmek yalnız çizim çağrısı ekler.
     const agl = Math.max(0, this.camera.position.y - gy);

@@ -15,11 +15,13 @@ import { gearHeight } from '../sim/aircraft/flightModel';
 import { MAPS } from '../sim/maps';
 import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
-import { StructureView, placeKeyOf, structureRing, viewRadius } from './structures';
-import { WRECK_PARTS, buildAircraftModel, buildStoreMeshes, fractureModel, propU, requestSkin, type AircraftModel, type WreckPart } from './models';
+import { AutoResolution } from './autoRes';
+import { StructureRings, StructureView, placeKeyOf, viewRadius } from './structures';
+import { WRECK_PARTS, aircraftMaterials, buildAircraftModel, buildStoreMeshes, fractureModel, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
+import { baseRects } from './groundPaint';
 import { DecorLayer } from './decor';
 import { FarmLayer } from './farms';
 import { bombGeometry } from './munitions';
@@ -28,24 +30,29 @@ import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind }
 import { PALETTE } from './palette';
 import { Atmosphere, FIXED_HOUR, WIND, dayHour } from './atmosphere';
 import { ShadowRig } from './shadows';
+import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
-import { archU } from './arch';
+import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
+import { scaffoldMaterial } from './construction';
+import { compileVisible, emptyable, skipEmpty, warmMesh, warmShadowDepth } from './warm';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
 import { equippedSkin, skinVersion } from '../skins';
 import { EARLY } from '../edition';
-import { FLORA_DIST, onSettingsChange, quality, settings } from '../ui/settings';
+import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
 import { crewCam } from './groundCrew';
 import { setSnowMap } from './snow';
-import { plantShadow } from './plantShadow';
+import { plantShadow, plantShadowMaterial } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
 
 const TRAIL_N = 90;
 const TRAIL_DT = 0.12;
 const MAX_AC = 256;
+/** Telefon ve tablet: bellek dar (fitGround). */
+const LOW_MEMORY = window.matchMedia('(pointer: coarse)').matches;
 
 export type Pick = { kind: 'aircraft'; ac: Aircraft } | { kind: 'structure'; s: Structure } | null;
 
@@ -159,6 +166,25 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _white = new THREE.Color(0xffffff);
 const _glow = new THREE.Color();
 
+/**
+ * Çizici. Derinlik düz (24 bit); ölçek 40 m'den 90 km'ye değişse de yakın düzlem kameranın yerden yüksekliğiyle büyüdüğü için
+ * uzaktaki yollar ve pistler titremez (camera.ts apply). Eskiden logaritmikti: her piksel kendi derinliğini yazınca ekran kartı
+ * örtülen pikseli boyamadan eleyemiyordu. Piksel başına yük telefon ayarında %62, Yüksek'te %49 azaldı (2026-12-13 ölçümü).
+ * Logaritmik yol video kaydında (kamerasının yakın düzlemi sabit) ve derinliği 24 bitten az cihazda kalır.
+ * İki ekran kartlı bilgisayarda güçlü kart istenir (yoksa tarayıcı çoğu zaman dahili kartı seçer; 2026-11-25).
+ */
+function makeRenderer(record: boolean): THREE.WebGLRenderer {
+  const powerPreference = 'high-performance';
+  if (!record && !(import.meta.env.DEV && /[?&]logz/.test(location.search))) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, powerPreference });
+    if (context) {
+      return new THREE.WebGLRenderer({ canvas, context, antialias: true, powerPreference, logarithmicDepthBuffer: (context.getParameter(context.DEPTH_BITS) as number) < 24 });
+    }
+  }
+  return new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: record, powerPreference });
+}
+
 export class GameRenderer {
   readonly renderer: THREE.WebGLRenderer;
   /** Ekran kartının adı ve yazılımla çizilip çizilmediği (diag.ts). */
@@ -192,19 +218,32 @@ export class GameRenderer {
   readonly atmosphere: Atmosphere;
   /** Güneş gölgesi (yalnız Yüksek kalite). */
   readonly shadows: ShadowRig;
+  /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
+  private readonly bloom: Bloom;
   readonly clouds: Clouds;
-  /** Cihazın piksel oranı (en çok 2); çözünürlük ayarı bunun katı. */
   /**
-   * Taban piksel oranı: en çok 2; Düşük kalitede 1,5 (telefonda sahne piksel sayısı ~%44 azalır, keskinlik çok az
-   * düşer; arayüz yazıları DOM'da, etkilenmez).
+   * Taban piksel oranı (çözünürlük ayarı bunun katı): cihazınki, en çok 2. Düşük kalitede 1,5 (telefonda sahne piksel sayısı
+   * ~%44 azalır, keskinlik az düşer; arayüz yazıları DOM'da, etkilenmez); ekran kartı hızlıysa (sharpLow) ya da oyuncu "Tam"
+   * çözünürlüğü seçtiyse 2.
    */
   private get baseRatio(): number {
-    return Math.min(window.devicePixelRatio, settings.graphics.quality === 'low' ? 1.5 : 2);
+    const { quality: q, resolution: r } = settings.graphics;
+    return Math.min(window.devicePixelRatio, q !== 'low' || r === '1' || (r === 'auto' && this.sharpLow) ? 2 : 1.5);
   }
-  /** Otomatik çözünürlük: geçerli çarpan, kare süresi ortalaması (ms), son değişimden beri süre (s). */
-  private readonly resAuto = { scale: 1, ema: 16.7, t: 0 };
+  /** Düşük kalitede de 2× keskinliğe yetecek kadar hızlı ekran kartı (warm ölçer). */
+  private sharpLow = false;
+  private readonly resAuto = new AutoResolution();
   /** Video kaydı: çözünürlük sabit. */
   private fixedBuffer = false;
+  /** Boyalı zeminin seçildiği ekran ölçüsü (fitGround; 0: daha seçilmedi) ve netlik payı. */
+  private groundFit = 0;
+  private groundBias = 0;
+  /** Zemine gölgesi işlenen görünümler (kare başına yeniden doldurulur). */
+  private readonly shadowRoots: THREE.Object3D[] = [];
+  /** Uçakların malzemeleri için boş ağlar (warm.ts). */
+  private readonly acWarm = new THREE.Group();
+  /** Gölgeli gölgelendiriciler derleniyor. */
+  private shadowWait = false;
   /** Günün saatine eklenen kaydırma (saat; kayıt kipi çekimin saatini ayarlar). */
   clockShift = 0;
   private scenery: Scenery;
@@ -215,7 +254,15 @@ export class GameRenderer {
   private clearKey = '';
   private views = new Map<number, AircraftView>();
   /** Uçak modeli ayrıntısı (kalite ayarı: 0 low-poly, 1 yüksek çözünürlük). */
-  private modelDetail = 1;
+  private get modelDetail(): number {
+    return modelDetail();
+  }
+  /** Ekran kartına gidecek Blender dokuları (models.ts uploadTextures): kare başına bir. */
+  private readonly uploads: { t: THREE.Texture; done: () => void }[] = [];
+  /** Arka planda hazırlanan ayrıntı (prepareModels); yoksa null. */
+  private detailNext: number | null = null;
+  /** Hazırlık ağlarının (acWarm) ayrıntısı. */
+  private warmFor = -1;
   /** Yılbaşı görünümlerinin son durumu (seçim sürümü, ayar, oyuncu takımı): değişince uçaklar yeniden giydirilir. */
   private festKey = '';
   /** Sinematik çekimde de kamera ile baktığı nokta arasındaki bulut açılsın (kayıt kipi, çekim seçeneği). */
@@ -224,7 +271,7 @@ export class GameRenderer {
   cinemaSmoke = 1;
   private structViews = new Map<number, StructureView>();
   /** Takım halkaları: her yapıda, görünüm ertelense de. */
-  private structRings = new Map<number, THREE.Mesh>();
+  private structRings = new StructureRings();
   /** Görülmüş yapılar: yeni kurulan yapı komşularının arazisini değiştirmiş olabilir (yalnız onlarda yeniden oturtma). */
   private knownStructs = new Set<number>();
   /** Dünya bağlandıktan sonraki ilk eşleme: görüşteki yapıların hepsi bütçesiz kurulur (yükleme ekranı açık). */
@@ -253,6 +300,8 @@ export class GameRenderer {
   /** Uzak görünümde uçak simgeleri (takım renginde yön okları). */
   private icons: THREE.InstancedMesh;
   private dropLines: THREE.LineSegments;
+  /** Çoğu zaman boş olan ağlar (roket, sac parçası, iz mermisi, simge…): boşken çizim sırasına girmez (warm.ts skipEmpty). */
+  private readonly mayBeEmpty: THREE.Object3D[];
   private selRing: THREE.Mesh;
   private structRing: THREE.Mesh;
   private routeLine: THREE.Line;
@@ -288,30 +337,36 @@ export class GameRenderer {
   constructor(container: HTMLElement, private readonly labelLayer: HTMLElement, opts: { preserveBuffer?: boolean } = {}) {
     // Oyun haritayı önceden yükler (main.ts); kayıt kipi ve görsel denetim yüklemez: eskisi gibi ilk harita, 300 km
     if (!terrainMap.key) loadMap(MAPS[0].id);
-    // Ölçek 40 m'den 90 km'ye kadar değiştiği için logaritmik derinlik (uzakta z-fighting olmasın)
-    // İki ekran kartlı bilgisayarda güçlü kart istenir (yoksa tarayıcı çoğu zaman dahili kartı seçer; 2026-11-25)
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserveBuffer, powerPreference: 'high-performance' });
+    this.renderer = makeRenderer(!!opts.preserveBuffer);
     this.gpu = gpuInfo(this.renderer.getContext());
-    // İnşaattaki yapı yerden yükselir: malzemenin kendi kırpma düzlemi (structures.ts)
-    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(this.baseRatio);
     container.appendChild(this.renderer.domElement);
 
     // Ton eşleme: renkler pastel kalır (Neutral orta tonlara dokunmaz), yalnız parlaklar yumuşakça sıkışır
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
+    this.bloom = new Bloom(this.renderer);
+    device.hdr = this.bloom.supported;
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
     this.clouds = new Clouds(this.scene);
 
     computeLandcover();
-    this.terrain = new TerrainView(this.scene);
+    this.terrain = new TerrainView(this.scene, this.renderer);
     this.scenery = new Scenery(this.scene);
     this.decor = new DecorLayer(this.scene, this.labelLayer);
     this.farms = new FarmLayer(this.scene);
-    this.scene.add(this.structGroup, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
+    this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
     this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh);
+    // İnşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts)
+    const rising = archMaterial();
+    setArchCut(rising, 0);
+    this.scene.add(warmMesh(rising, 'tek'), warmMesh(scaffoldMaterial(), 'tek'), warmMesh(plantShadowMaterial, 'örnekli'));
+    // Blender dokulu topların malzemesi de (gunSkins.ts; ilk batarya bitince derlenip oyunu ~0,1 sn donduruyordu)
+    const px = (): THREE.Texture => new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }), 'tek'));
+    setTextureUploader((list) => Promise.all(list.map((t) => new Promise<void>((done) => this.uploads.push({ t, done })))).then(() => undefined));
     // Ok biçimli simge: burun +Z, XZ düzleminde
     const arrow = new THREE.Shape();
     arrow.moveTo(0, 1);
@@ -321,7 +376,7 @@ export class GameRenderer {
     arrow.lineTo(0, 1);
     this.icons = new THREE.InstancedMesh(
       new THREE.ShapeGeometry(arrow).rotateX(Math.PI / 2).rotateY(Math.PI),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
       MAX_AC,
     );
     this.icons.count = 0;
@@ -337,6 +392,9 @@ export class GameRenderer {
     this.dropLines = new THREE.LineSegments(dl, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
     this.dropLines.frustumCulled = false;
     this.scene.add(this.dropLines);
+    this.mayBeEmpty = emptyable([
+      this.rockets.mesh, this.debris.mesh, this.chutes.group, this.effects.mesh, this.contrails.mesh, this.tracers.mesh, this.icons, this.dropLines,
+    ]);
 
     this.selRing = new THREE.Mesh(
       new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2),
@@ -387,30 +445,127 @@ export class GameRenderer {
     this.bombGeo = bombGeometry();
 
     this.rig = new CameraRig(this.camera, this.renderer.domElement);
+    this.rig.plainDepth = !this.renderer.capabilities.logarithmicDepthBuffer;
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.fixedBuffer = !!opts.preserveBuffer;
+    // Video kaydı ilk kareden gölgeli olsun: derlemeyi bekler (oyunda arka planda derlenir, prepareShadows)
+    this.shadows.ready = this.fixedBuffer;
     this.applyGraphics();
     onSettingsChange(() => this.applyGraphics());
   }
 
-  /** Grafik kalitesi ve çözünürlük ayarını uygula (ayar değişince de çağrılır). */
-  applyGraphics(): void {
+  /**
+   * Grafik kalitesi ve çözünürlük ayarını uygula (ayar değişince de çağrılır). Uçak ve top modelleri arka planda hazırlanıp sonra
+   * değişir; atOnce: yükleme ekranı açık, hepsi hemen.
+   */
+  applyGraphics(atOnce = false): void {
     const q = quality();
-    this.scenery.setQuality(q.treeNear, q.treeThin, q.treeFade, q.settle, q.models ? (q.ground ? 2 : 1) : 0);
-    setRockDetail(q.models > 0);
+    const far = FLORA_DIST[settings.graphics.floraDist].ring;
+    // Çölde (Kanyonlar) Düşük'te 3B ağaç halkası ve Blender bitkileri yok: ayar basit ağaçların uzaklığını değiştirir
+    const k = q.plants ? 1 : far;
+    this.scenery.setQuality(q.treeNear, q.treeThin * k, [q.treeFade[0] * k, q.treeFade[1] * k], q.settle, q.plants, q.ground.ring * far);
+    this.groundFit = 0;
+    this.fitGround();
+    setRockDetail(q.plants > 0);
     this.effects.setLimit(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
-    waterU.waterQ.value = q.water ? 1 : 0;
-    waterU.terrDetail.value = q.ground;
-    // Model ayrıntısı değişince uçaklar yeniden kurulur (sonraki karede yeni ayrıntıyla)
-    if (q.models !== this.modelDetail) {
-      this.modelDetail = q.models;
-      for (const v of this.views.values()) this.removeView(v);
-      this.views.clear();
-    }
+    if (this.world) this.prepareShadows();
+    if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
+    else if (q.models !== (this.detailNext ?? this.modelDetail)) void this.prepareModels(q.models);
     this.applyResolution();
+  }
+
+  /** Uçakların malzemelerini derletecek boş ağlar: uçaklar kalkınca, park edenler kamera yaklaşınca kurulur. */
+  private warmAircraft(detail: number): void {
+    if (detail === this.warmFor) return;
+    this.warmFor = detail;
+    this.acWarm.clear();
+    const mats = aircraftMaterials(detail);
+    this.acWarm.add(warmMesh(mats.disc, 'tek'), ...mats.shared.flatMap((m) => [warmMesh(m, 'tek'), warmMesh(m, 'örnekli')]));
+  }
+
+  /** Model ayrıntısına geç: uçaklar ve yapıların park edenleri, topları sonraki karede yeni ayrıntıyla kurulur. */
+  private setDetail(detail: number): void {
+    this.detailNext = null;
+    this.warmAircraft(detail);
+    if (detail === this.modelDetail) return;
+    setModelDetail(detail);
+    for (const v of this.views.values()) this.removeView(v);
+    this.views.clear();
+  }
+
+  /**
+   * Yeni ayrıntıdaki uçak ve topları oyun akarken hazırla, sonra geç (2026-12-13): gölgelendiriciler arka planda derlenir, Blender
+   * modelleri iner, türler kare başına bir kurulur ve dokuları ekran kartına tek tek gider. Eskiden hepsi ayarın değiştiği karede
+   * yapılıyor, oyun 1–2 sn donuyordu.
+   */
+  private async prepareModels(detail: number): Promise<void> {
+    this.detailNext = detail;
+    const stale = (): boolean => this.detailNext !== detail;
+    const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+    const until = async (ok: () => boolean, ms: number): Promise<void> => {
+      for (const t = performance.now() + ms; !stale() && !ok() && performance.now() < t;) await wait(60);
+    };
+    this.warmAircraft(detail);
+    // Güneş gölgesi açıksa gölgeli sürümleri de: kamera yaklaşınca onlar çizilir
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    for (const on of this.shadows.enabled ? [false, true] : [was]) {
+      sun.castShadow = on;
+      this.renderer.compile(this.acWarm, this.camera, this.scene);
+    }
+    sun.castShadow = was;
+    const kinds = new Set<string>();
+    for (const v of this.views.values()) kinds.add(v.ac.spec.model);
+    for (const v of this.structViews.values()) for (const k of v.parkedKinds()) kinds.add(k);
+    if (detail) await until(() => [...kinds].filter((k) => !requestSkin(k)).length === 0 && [...this.structViews.values()].filter((v) => !v.gunsReady()).length === 0, 8000);
+    const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    await until(() => list.every((p) => p.isReady()), 15000);
+    for (const k of kinds) {
+      if (stale()) return;
+      for (const p of parkedParts(k, detail)) {
+        const m = p.mat as THREE.MeshPhongMaterial;
+        for (const t of [m.map, m.normalMap, m.aoMap]) {
+          if (!t?.image || stale()) continue;
+          // Kuyruktan gitmiş doku (models.ts bakedTexture) yeniden çözülmez: resmi yerine konan img'dir
+          if ((this.renderer.properties.get(t) as { __version?: number }).__version === t.version) continue;
+          // Resim çözülmüş olsun: ekran kartına giderken çözülürse kareyi bekletir
+          await (t.image as HTMLImageElement).decode?.().catch(() => undefined);
+          this.renderer.initTexture(t);
+          await wait(0);
+        }
+      }
+      await wait(0);
+    }
+    if (!stale()) this.setDetail(detail);
+  }
+
+  /**
+   * Boyalı zeminin doku boyu ve netliği ekrana göre. Telefon döndürülünce ya da pencere büyüyünce yeniden seçilir; adres
+   * çubuğunun açılıp kapanması gibi küçük değişiklikte dokunulmaz (bütün zemin baştan boyanırdı).
+   */
+  private fitGround(): void {
+    const g = quality().ground;
+    const far = FLORA_DIST[settings.graphics.floraDist].ring;
+    // Düşük'te sahne 2× keskinlikte çizilse de zemin 1,5×'e göre boyanır: boyama telefonda pahalı, zeminde fark görünmüyor
+    const ratio = settings.graphics.quality === 'low' ? Math.min(this.baseRatio, 1.5) : this.baseRatio;
+    const px = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / (window.innerHeight * ratio);
+    // Zemin dokularının netliği: Yüksek'te ekran pikseliyle bire bir, Düşük'te ~1,4 kat kaba. Boyu ekranın enine göre
+    const want = (window.innerWidth * ratio * 1.4) / 2 ** g.bias;
+    const size = want / px;
+    const bias = g.bias + Math.log2(this.baseRatio / ratio);
+    if (this.groundFit && Math.abs(Math.log2(size / this.groundFit)) < 0.4 && bias === this.groundBias) return;
+    this.groundFit = size;
+    this.groundBias = bias;
+    // Halkanın kenarında okunan düzey (m): orman tabanı ondan ince düzeylere, boyalı taçlar daha kabalarına. "Çok uzak" halkada
+    // bir düzey daha ince boyanır, yoksa kameranın yanı bulanıklaşırdı
+    const edge = 0.36 * g.ring * far * px * 2 ** g.bias;
+    this.terrain.setFloor(edge * 1.01);
+    this.terrain.setDetail(g.mesh);
+    const n = Math.min(LOW_MEMORY ? g.tn : g.n, Math.max(768, Math.ceil(want / 128) * 128));
+    this.terrain.setGround({ n, finest: far > 1.3 ? edge / 2 : edge, taps: g.taps, bias, mix: g.mix });
   }
 
   private applyResolution(): void {
@@ -422,24 +577,19 @@ export class GameRenderer {
     this.resize();
   }
 
-  /**
-   * Otomatik çözünürlük: kare süresinin ortalaması 2 sn boyunca 21 ms'yi aşarsa çözünürlük kademeli düşer, 6 sn boyunca
-   * 13 ms altında kalırsa geri çıkar. Video kaydında kapalı (kareler zaten zamandan bağımsız).
-   */
+  /** Otomatik çözünürlük (autoRes.ts). Video kaydında kapalı (kareler zaten zamandan bağımsız). */
   private autoResolution(realDt: number): void {
-    if (this.fixedBuffer || settings.graphics.resolution !== 'auto' || realDt <= 0 || realDt > 0.1) return;
-    const a = this.resAuto;
-    a.ema += (realDt * 1000 - a.ema) * 0.05;
-    a.t += realDt;
-    // Yüksek piksel oranlı telefonda %45'e kadar, masaüstünde %75'e kadar
-    const min = this.baseRatio >= 1.5 ? 0.45 : 0.75;
-    let next = a.scale;
-    if (a.t > 1.5 && a.ema > 20 && a.scale > min) next = Math.max(min, a.scale - 0.15);
-    else if (a.t > 6 && a.ema < 13 && a.scale < 1) next = Math.min(1, a.scale + 0.1);
-    if (next === a.scale) return;
-    a.scale = next;
-    a.t = 0;
-    this.applyResolution();
+    const g = settings.graphics;
+    if (this.fixedBuffer || g.resolution !== 'auto' || realDt <= 0 || realDt > 0.1) return;
+    // Yüksek piksel oranlı telefonda %45'e kadar (Düşük'te 1,5'in %45'i), masaüstünde %75'e kadar
+    const base = this.baseRatio;
+    const min = base < 1.5 ? 0.75 : g.quality === 'low' ? 0.675 / base : 0.45;
+    if (this.resAuto.update(realDt, g.fps === '30' ? 33.4 : 16.7, min)) this.applyResolution();
+  }
+
+  /** Sahnenin çizildiği çözünürlük (kalitenin tam netliği = 1): kare hızı göstergesi. */
+  get resolutionShare(): number {
+    return this.renderer.getPixelRatio() / this.baseRatio;
   }
 
   get dom(): HTMLCanvasElement {
@@ -450,8 +600,10 @@ export class GameRenderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    this.rig.viewH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.groundFit) this.fitGround();
   }
 
   setWorld(world: World): void {
@@ -461,7 +613,6 @@ export class GameRenderer {
     this.bombViews.clear();
     for (const v of this.structViews.values()) v.dispose();
     this.structViews.clear();
-    for (const r of this.structRings.values()) this.scene.remove(r);
     this.structRings.clear();
     this.knownStructs = new Set(world.structures.map((s) => s.id));
     this.bulkViews = true;
@@ -508,6 +659,11 @@ export class GameRenderer {
    * çizilmez (warm).
    */
   frame(realDt: number, alpha = 1, thinned = false, draw = true): void {
+    const up = this.uploads.shift();
+    if (up) {
+      this.renderer.initTexture(up.t);
+      up.done();
+    }
     const w = this.world;
     if (!w) return;
     this.alpha = alpha;
@@ -518,9 +674,15 @@ export class GameRenderer {
     this.updateClearings(w);
     // Harita değiştiyse önce arazi örtüsü, sonra arazi ve süs yeniden kurulur
     computeLandcover();
-    this.terrain.update(this.camera);
+    this.terrain.update(this.camera, !!this.fixedBuffer || !draw);
     this.scenery.rebuild();
-    this.scenery.update(this.rig.distance, settings.map.scenery, this.camera.position);
+    for (const c of this.terrain.painter.changed) this.scenery.touchGround(c[0], c[1], c[2], c[3]);
+    this.terrain.painter.changed.length = 0;
+    // Yapıların ekranda bir pikselden küçük parçaları çizilmez (arch.ts cutParts); video kaydında hepsi çizilir
+    archView.cam.copy(this.camera.position);
+    const px1 = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    archView.min = this.fixedBuffer ? 0 : quality().cut / px1;
+    this.scenery.update(this.rig.distance, settings.map.scenery, this.camera.position, this.fixedBuffer || !draw ? Infinity : 2.5);
     this.decor.sync(w, this.camera.position, this.rig.distance, settings.map.scenery);
     this.farms.sync(this.scenery.farmSpots, this.scenery.farmVersion, this.camera.position, this.rig.distance, settings.map.scenery);
     const vis = this.rig.fxScale;
@@ -531,10 +693,11 @@ export class GameRenderer {
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
     }
+    this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);
     waterU.waterTime.value = w.time;
     archU.archNight.value = this.atmosphere.night;
-    updateLamps(this.camera, this.renderer.domElement.clientHeight, w.time);
+    updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (EARLY) festiveTick(performance.now() / 1000);
     // Kış haritası (erken erişim, mevsimde): kar çizgisi yüklü haritaya göre (snow.ts)
@@ -553,7 +716,7 @@ export class GameRenderer {
     this.roadLayer.update(w, this.rig.distance);
     this.syncFire(w);
     this.traffic.update(w, simDt, this.rig.distance);
-    this.syncAircraft(w, simDt, vis, ms);
+    this.syncAircraft(w, simDt, vis, ms, draw && !this.fixedBuffer);
     this.syncIcons(w);
     this.syncBombs(w, ms);
     this.consumeEvents(w, vis);
@@ -563,21 +726,37 @@ export class GameRenderer {
     this.wrecks.update(simDt, this.effects, settings.map.effects, ms, vis);
     this.chutes.update(w.parachutes, ms);
     this.tracers.mesh.visible = settings.map.tracers;
-    if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.renderer.domElement.clientHeight);
+    if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH);
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (!draw) return;
-    const reach = FLORA_DIST[settings.graphics.floraDist]?.shadow ?? 1;
+    const reach = FLORA_DIST[settings.graphics.floraDist].shadow;
     this.shadows.reach = reach;
     this.shadows.update(this.rig.target, this.camera, this.rig.distance, this.atmosphere.lightDir, realDt, [this.structGroup, this.farms.group, this.decor.group]);
     // Bitki gölgesi (plantShadow.ts): gölge alanını kaplayacak kadar (kamera uzaklığıyla büyür), en çok ayarın izin verdiği kadar;
     // vekiller yalnız gölge haritasının yeniden çizildiği karede görünür
     plantShadow.radius = this.shadows.drawing ? Math.min(this.rig.distance * 2.3 + 300, 2000 * reach) : 0;
     this.scenery.setShadowDraw(this.renderer.shadowMap.needsUpdate && this.shadows.drawing);
-    this.renderer.render(this.scene, this.camera);
+    this.syncGroundShadows();
+    this.paintGround(this.paintBudget(realDt));
+    skipEmpty(this.mayBeEmpty);
+    const bloomOn = this.glowOn;
+    this.effects.bloom = bloomOn;
+    this.tracers.bloom = bloomOn;
+    setFxNight(this.atmosphere.night);
+    if (bloomOn) this.bloom.render(this.scene, this.camera);
+    else {
+      this.bloom.release();
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  /** Parlama ışığı çiziliyor mu: Yüksek kalite, ayar açık, cihaz destekliyor; video kaydında yok. */
+  get glowOn(): boolean {
+    return !this.fixedBuffer && this.bloom.supported && settings.graphics.bloom && quality().bloom;
   }
 
   /**
@@ -586,8 +765,88 @@ export class GameRenderer {
    * telefonda açılışın ilk karesi gölgelendiricileri bekleyerek saniyelerce donuyordu (2026-11-21).
    */
   async warm(): Promise<void> {
+    // Kalite değişince hazırlanmakta olan modeller: yükleme ekranı açıkken hemen geçilir
+    this.setDetail(quality().models);
     this.frame(0, 1, false, false);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    this.syncGroundShadows();
+    // Zemin, boyacısı hazır olur olmaz boyanır: ekran kartı onu ilk kullanımda kendi diline çevirirken öbürleri derlenmeyi sürdürür
+    const ground = this.terrain.bake.compile().then(() => {
+      this.paintGround(Infinity);
+      this.renderer.getContext().flush();
+    });
+    // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
+    const seen = compileVisible(this.renderer, this.scene, this.camera);
+    this.renderer.compile(this.scene, this.camera);
+    if (this.glowOn) this.bloom.prepare();
+    this.prepareShadows();
+    await Promise.all([ground, seen]);
+    this.terrain.bake.measure();
+    const { rate } = this.terrain.bake;
+    if (!rate || this.fixedBuffer) return;
+    rateDevice(1e6 / rate, this.gpu.software);
+    // Düşük'te 2× keskinlik: ekran pikseli boyama pikselinin ~0,06'sı kadar sürüyor (ölçüm); tam ekran 5 ms'ye sığıyorsa
+    const sharp = !this.gpu.software && (window.innerWidth * window.innerHeight * 4 * 0.06) / rate < 5;
+    if (sharp === this.sharpLow) return;
+    this.sharpLow = sharp;
+    this.applyResolution();
+    this.fitGround();
+  }
+
+  /**
+   * Bir karede boyanacak zemin (piksel): yükleme ekranında ölçülen hıza göre karenin beşte biri kadar sürsün. Yavaş telefonda
+   * kaydırırken takılma olmaz, yeni yer birkaç kare daha bulanık kalır; hızlı ekran kartında hemen netleşir.
+   */
+  private paintBudget(realDt: number): number {
+    if (this.fixedBuffer) return Infinity;
+    const rate = this.terrain.bake.rate;
+    if (!rate) return settings.graphics.quality === 'high' ? 262144 : 98304;
+    return Math.min(524288, Math.max(16384, rate * Math.min(5, Math.max(2, realDt * 200))));
+  }
+
+  /** Güneş gölgesinin gölgelendiricileri arka planda derlenir; bitince gölge açılır (shadows.ts ready). */
+  private prepareShadows(): void {
+    const sh = this.shadows;
+    if (sh.ready || this.shadowWait || !sh.enabled) return;
+    this.shadowWait = true;
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    sun.castShadow = true;
+    this.renderer.compile(this.scene, this.camera);
+    sun.castShadow = was;
+    const until = performance.now() + 40000;
+    const poll = (): void => {
+      const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+      if (performance.now() < until && !list.every((p) => p.isReady())) {
+        setTimeout(poll, 150);
+        return;
+      }
+      // Gölge haritasının küçük gölgelendiricileri en son: derleme sırası boşken kısa sürer
+      warmShadowDepth(this.renderer);
+      sh.ready = true;
+      this.shadowWait = false;
+    };
+    poll();
+  }
+
+  /** Yapıların, çiftliklerin ve köylerin boyalı zemine düşen gölgesi (groundShadow.ts): biten ve ayakta duran yapılar. */
+  private syncGroundShadows(): void {
+    if (!this.terrain.painted) return;
+    const out = this.shadowRoots;
+    out.length = 0;
+    for (const v of this.structViews.values()) {
+      if (v.s.build < 1 || v.s.hp <= 0) continue;
+      v.group.userData.shadowGone = true;
+      out.push(v.group);
+    }
+    this.farms.roots(out);
+    this.decor.roots(out);
+    this.terrain.bake.shadows.sync(this.terrain.bake, out);
+  }
+
+  /** Zemin dokularını kameranın şimdiki yerine göre boya (kare başına en çok budget piksel). */
+  private paintGround(budget: number): void {
+    this.camera.updateMatrixWorld();
+    this.terrain.paint(this.camera, this.renderer.domElement.height, this.atmosphere.lightDir, budget);
   }
 
   /** Yapı tabanlarını süs katmanına bildir (ağaç, ev, tarla temizlenir). */
@@ -604,6 +863,12 @@ export class GameRenderer {
       const len = Math.hypot(r.bx - r.ax, r.bz - r.az);
       const n = Math.max(1, Math.ceil(len / 20));
       for (let i = 0; i <= n; i++) list.push({ x: r.ax + ((r.bx - r.ax) * i) / n, z: r.az + ((r.bz - r.az) * i) / n, r: 12 });
+    }
+    // Üssün çevresi: yeni zeminde tarla ve orman tel örgüye dek gelir
+    baseRects.length = 0;
+    for (const s of w.structures) {
+      if (s.destroyed || s.kind !== 'airbase') continue;
+      baseRects.push({ x: s.pos.x + Math.cos(s.heading) * 244, z: s.pos.z + Math.sin(s.heading) * 244, hw: 500, hl: 1400, h: s.heading });
     }
     setClearings(list);
   }
@@ -710,7 +975,7 @@ export class GameRenderer {
     cam.updateMatrixWorld();
     crewCam.copy(cam.position);
     _frustum.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const pxPerM = this.renderer.domElement.clientHeight / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const pxPerM = this.rig.viewH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];
@@ -720,7 +985,6 @@ export class GameRenderer {
         this.knownStructs.add(s.id);
         this.regroundNear(s);
       }
-      let ring = this.structRings.get(s.id);
       let v = this.structViews.get(s.id);
       if (v && v.placeKey !== placeKeyOf(s)) {
         // Taşındı ya da döndürüldü: görünüm yeni yerinde yeniden kurulur, yeni yerin komşuları oturtulur
@@ -738,17 +1002,6 @@ export class GameRenderer {
         this.structViews.delete(s.id);
         v = undefined;
       }
-      if (ring && ring.userData.place !== placeKeyOf(s)) {
-        this.scene.remove(ring);
-        ring = undefined;
-      }
-      if (!ring) {
-        ring = structureRing(s);
-        ring.userData.place = placeKeyOf(s);
-        this.structRings.set(s.id, ring);
-        this.scene.add(ring);
-      }
-      ring.visible = this.rings;
       if (v && s.fire && v.fireLevel !== s.fire.level) {
         // İtfaiye merkezi seviye atladı: yeni seviyenin modeli
         this.structGroup.remove(v.group);
@@ -777,14 +1030,12 @@ export class GameRenderer {
           v.dispose();
         }
         this.structViews.delete(id);
-        const r = this.structRings.get(id);
-        if (r) this.scene.remove(r);
-        this.structRings.delete(id);
         this.structLabels.get(id)?.remove();
         this.structLabels.delete(id);
         this.labelSize.delete(id);
       }
     }
+    this.structRings.sync(w.structures, this.rings);
     if (missing.length) {
       const t0 = performance.now();
       missing.sort((a, b) => cam.position.distanceToSquared(a.pos) - cam.position.distanceToSquared(b.pos));
@@ -801,6 +1052,7 @@ export class GameRenderer {
       const v = this.structViews.get(s.id);
       if (!v) continue;
       v.sync(simDt);
+      v.cut();
       // Hasarlı yapı tüter
       const ratio = s.hp / s.maxHp;
       if (ratio < 0.7 && w.time >= v.nextSmoke && settings.map.effects) {
@@ -1018,14 +1270,15 @@ export class GameRenderer {
     v.label.remove();
   }
 
-  private syncAircraft(w: World, simDt: number, vis: number, ms: number): void {
+  /** spread: yeni türlerin modeli kare başına bir kurulur (yükleme ekranında ve video kaydında hepsi aynı karede). */
+  private syncAircraft(w: World, simDt: number, vis: number, ms: number, spread: boolean): void {
     const alive = new Set<number>();
     const dlPos = this.dropLines.geometry.attributes.position.array as Float32Array;
     const dlCol = this.dropLines.geometry.attributes.color.array as Float32Array;
     let dl = 0;
     const m = settings.map;
     // Ekran yarıçapı (CSS piksel) = metre × pxPerM / uzaklık
-    const pxPerM = this.renderer.domElement.clientHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const pxPerM = this.rig.viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     const finePx = this.rig.director ? FINE_PX / 2 : FINE_PX;
     propU.discSpin.value += simDt * 1.7;
     // Yılbaşı görünümleri: seçim, ayar ya da ayrıntı değişince bütün uçaklar yeniden giydirilir
@@ -1036,9 +1289,15 @@ export class GameRenderer {
     }
 
     this.contrails.begin();
+    // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
+    // sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür aynı karede ~0,9 sn donduruyordu)
+    let built = false;
     for (const ac of w.aircraft) {
       let v = this.views.get(ac.id);
       if (!v) {
+        const cold = !modelBuilt(ac.spec.model, this.modelDetail);
+        if (cold && built && spread) continue;
+        built ||= cold;
         v = this.createView(ac);
         this.views.set(ac.id, v);
         if (EARLY) this.dress(v);
