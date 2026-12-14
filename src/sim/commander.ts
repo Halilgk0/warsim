@@ -99,6 +99,14 @@ const VEHICLE_PRIORITY = [
  */
 const NATION_REACH = 12000;
 /**
+ * Ufuk zamanla genişler (2026-12-14, oyuncu bildirimi #88: "botlar jete geçmiyor"): 2. saatten sonra saatte 12.000 kr. Sabit ufukta jet
+ * avcısının zinciri (Me 262 ~36 bin, Meteor ~43 bin, MiG-9 ~53 bin, F-80C ~57 bin kr) hiç ufka girmiyordu: 10 tohum × 600 dk'da 50 bottan
+ * 7. saatte 4'ü (Japon), 10. saatte 14'ü jet araştırmıştı; şimdi 15 ve 31 (`tools/sim/bot_jet`).
+ */
+const REACH_FROM = 7200;
+const REACH_GROW = 12000 / 3600;
+const nationReach = (t: number): number => NATION_REACH + Math.max(0, t - REACH_FROM) * REACH_GROW;
+/**
  * Ülkeli bot ilk 30 dakikada uçak araştırmaz (2026-12-10). Alman botu 11. dakikada 9.850 kr'lik Ju 87 D'yi araştırıyordu: ilk yarım
  * saatte araştırmaya 20 bin kr (ötekiler 7–11 bin), sonra Bf 109 F iki saat para bekledi, araştırma beklerken üs tesisleri ve
  * uçaksavar kurulmadı. 10 tohum × 240 dk (tools/sim/bot_ulke): Alman botu 6/10 → 3/10 elendi, kazancı 212 → 309 bin kr (ötekiler
@@ -130,7 +138,7 @@ function chainCost(id: string, r: Research, nation: NationId, seen: Set<string>)
   return researchCost(t) + requiresOf(t, nation).reduce((n, q) => n + chainCost(q, r, nation, seen), 0);
 }
 
-function nextNationVehicle(r: Research, nation: NationId): string | undefined {
+function nextNationVehicle(r: Research, nation: NationId, reach = NATION_REACH): string | undefined {
   const cls = (sp: AircraftSpec) => (sp.role === 'fighter' ? 0 : sp.role === 'bomber' ? 2 : 1);
   // Avcıda ölçüt azami hız (yıl yanıltıyor: 1942'nin Sea Hurricane'ı Spitfire I'den yavaş), ötekilerde yıl
   const metric = (sp: AircraftSpec, c: number) => (c === 0 ? sp.vMax : sp.year);
@@ -145,6 +153,12 @@ function nextNationVehicle(r: Research, nation: NationId): string | undefined {
     } else open.push(t);
   }
   if (!open.length) return undefined;
+  // Jet önce (2026-12-14, #88): ufka giren, en iyi avcıdan hızlı jet avcısı sınıf sırasını beklemez; zinciri en ucuz olan seçilir
+  const jets = open
+    .filter((t) => SPECS[t.specId!].role === 'fighter' && SPECS[t.specId!].engine.kind === 'jet' && SPECS[t.specId!].vMax > (best[0]?.vMax ?? 0) * 1.02)
+    .map((t) => ({ t, cost: Math.max(1, chainCost(t.id, r, nation, new Set())) }))
+    .filter((x) => x.cost <= reach);
+  if (jets.length) return jets.sort((a, b) => a.cost - b.cost)[0].t.id;
   const PAD = [0, 0.5, 1];
   const age = (c: number) => (best[c]?.year ?? start) + PAD[c];
   for (const c of [0, 1, 2].sort((x, y) => age(x) - age(y))) {
@@ -153,7 +167,7 @@ function nextNationVehicle(r: Research, nation: NationId): string | undefined {
     const cand = open.filter((t) => cls(SPECS[t.specId!]) === c && metric(SPECS[t.specId!], c) > need)
       .map((t) => ({ t, cost: Math.max(1, chainCost(t.id, r, nation, new Set())) }));
     if (!cand.length) continue;
-    const near = cand.filter((x) => x.cost <= NATION_REACH);
+    const near = cand.filter((x) => x.cost <= reach);
     if (!near.length) return cand.sort((a, b) => a.cost - b.cost)[0].t.id;
     // Bedel başına kazanç: ufuktaki iyi uçak, yolundaki ara uçaklarla birlikte seçilebilir
     let pick = near[0];
@@ -405,7 +419,7 @@ export class Commander {
       if (!r.slots.vehicle.current && r.slots.vehicle.queue.length === 0) {
         // Hedefe yönelik: sıradaki uçak önkoşullarıyla birlikte sıraya girer (mühendislik hattı önce onları araştırır).
         // Yalnız açık olanlar seçilince uçak hattı çoğu zaman boş kalıyordu
-        const next = r.nation ? (world.time < NATION_RESEARCH_AT ? undefined : nextNationVehicle(r, r.nation)) : VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
+        const next = r.nation ? (world.time < NATION_RESEARCH_AT ? undefined : nextNationVehicle(r, r.nation, nationReach(world.time))) : VEHICLE_PRIORITY.find((id) => TECH_BY_ID[id] && !TECH_BY_ID[id].future && !r.done.has(id));
         if (next) r.enqueue(next);
       }
     }

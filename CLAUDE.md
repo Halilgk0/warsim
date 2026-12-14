@@ -1198,6 +1198,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Elenmenin çoğu başlangıç yerinden: aynı tohumda Alman botunun yerine konan İngiliz ya da Japon botu da eleniyor. Denenip alınmayanlar:
     zincir bedeline uçak fiyatını katmak (kazanç 318 → 289 bin), ilk araştırmanın avcı olması, bombardımanı ilk avcı yükseltmesine
     bağlamak (Alman botu hâlâ 5'te 3). Tanı betikleri (yerel, depoda değil): araştırma sırası ve para kalemleri dakika dakika.
+    Jet çağı (2026-12-14, oyuncu bildirimi #88: "botlar jete geçmiyor"; `commander.ts` `nationReach`, `nextNationVehicle`): ufuk 2. saatten
+    sonra saatte 12.000 kr genişler (sabit 12 bin kr'de jet avcısının zinciri, Me 262 ~36 bin, F-80C ~57 bin kr, ufka hiç girmiyordu); ufka
+    giren, en iyi avcısından hızlı jet avcısı sınıf sırasını beklemez (zinciri en ucuz olan seçilir). 10 tohum × 600 dk (`tools/sim/bot_jet`,
+    tohum başına ülke sırası kayar; 50 bot): jet avcısı araştırmış bot 7. saatte 4 → 15, 10. saatte 14 → 31; filodaki jet 7. saatte 0 → 22,
+    10. saatte 66 → 124; 10. saatte toplam filo 696 → 735, üç üslü bot 17 → 17, elenen 17 → 16 (üçüncü üs ~1 saat geç: 7. saatte 15 → 5).
+    Denenip alınmayan: araştırma para beklerken (2.–5. saatte zamanın %70–95'i; para çoğunlukla üçüncü üssün 56.700 kr'lik fonunda) o fonu
+    kullanması. Her araştırmaya açılınca üçüncü üs hiç kurulmadı; yalnız ilk jetin zincirine açılınca jet biraz erken (7. saatte 19) ama
+    10. saatte filo −%15, üç üslü bot 10. Saatte 8.000 kr'lik ufuk az geldi. Eski uçak satılmaz; filo kayıpla yenilenir.
   - **Ülkeye özel mühendislik** (2026-12-10, kullanıcı isteği: "gelişmiş motor geliştirmesi her uçağı güçlendirmesin, daha spesifik
     olsun; aşırı fazla olmasın"; `sim/nationTech.ts`): ortak mühendislik düğümleri kimliğiyle kalır (kayıt, uçak önkoşulu, botlar); ülke
     seçen oyuncuda o ülkenin gerçek geliştirmesinin adını, açıklamasını ve daralmış etkisini taşır (`VARIANTS`; metin `tech.ts`
