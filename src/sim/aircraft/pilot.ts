@@ -8,7 +8,7 @@
 
 import { Vector3 } from 'three';
 import type { Aircraft } from './aircraft';
-import { availableG, machOf, stallSpeed } from './flightModel';
+import { availableG, climbGradient, machOf, stallSpeed } from './flightModel';
 import { rollRateAt } from './aero';
 import { damageEffects } from './damage';
 import { sigma } from '../atmosphere';
@@ -56,6 +56,8 @@ export interface FlyCommand {
   flaps: boolean;
   /** Azami yatış açısı (rad); ağır uçaklarda sınırlı. */
   maxBank: number;
+  /** İniş düzeni (bekleme, yaklaşma, pas geçme; `ops.ts` `landing`): ağır uçağın yatış ve dikey yol kuralı uygulanmaz. */
+  circuit: boolean;
   /** Acil güç (WEP) iste. */
   wep: boolean;
   afterburner: boolean;
@@ -80,6 +82,7 @@ export function newCommand(): FlyCommand {
     rollOut: false,
     flaps: false,
     maxBank: Math.PI,
+    circuit: false,
     wep: false,
     afterburner: false,
   };
@@ -104,6 +107,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.flaps = false;
   // Bombardıman uçakları (ve G sınırı düşük ağır uçaklar) 55°'den fazla yatmaz
   c.maxBank = ac.spec.role === 'bomber' || ac.spec.nMax <= 4 ? 55 * (Math.PI / 180) : Math.PI;
+  c.circuit = false;
   c.wep = false;
   c.afterburner = false;
 }
@@ -161,6 +165,18 @@ export function groundAhead(ac: Aircraft, dist: number): number {
     max = Math.max(max, groundLevel(ac.pos.x + hx * s, ac.pos.z + hz * s));
   }
   return max;
+}
+
+/**
+ * Hızı koruyan tırmanış eğimi (eğimin sinüsü; 2026-12-14). Tam güçte sürdürülebilen eğimden (climbGradient) güvenli tırmanış
+ * hızının (tutunma hızının 1,25 katı) altındaki her m/sn için 0,01 düşülür, üstündeki her m/sn için eklenir: yavaş uçak bundan
+ * dik tırmanırsa hız kaybeder. Kalkıştaki yüklü bombardıman sabit %20 eğim ve alçakta arazi korumasının %37'ye varan isteğiyle
+ * tutunma hızına düşüyor, orada itki fazlası kalmadığı için ne hızlanabiliyor ne tırmanabiliyor, 30–100 m'de asılı kalıp yere
+ * iniyordu (yüklü He 111, Do 217, B-17, Il-4, Pe-8, Lancaster, B-29: dört uçağın dördü). Hızlı uçakta (≈1,6 Vs üstü) arazi
+ * korumasının bütün isteklerinden büyüktür: değişmez.
+ */
+export function speedHoldGrad(ac: Aircraft, flaps = false): number {
+  return climbGradient(ac) + (ac.speed - stallSpeed(ac, flaps) * 1.25) * 0.01;
 }
 
 const _d = new Vector3();
@@ -275,8 +291,12 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
       maxG = s.nMax * fx.nMaxMul;
       gain = 8;
     } else if (agl < cmd.minAlt && _d.y < 0.2) {
-      _d.y = Math.max(_d.y, 0.08 + 0.35 * (1 - agl / cmd.minAlt));
-      _d.normalize();
+      // Alçakta tırmanış payı; yavaş uçakta hızı koruyan eğimle sınırlı, en az yatay (speedHoldGrad)
+      const floor = 0.08 + 0.35 * (1 - agl / cmd.minAlt);
+      if (_d.y < floor) {
+        _d.y = Math.max(_d.y, Math.min(floor, Math.max(speedHoldGrad(ac, cmd.flaps), 0)));
+        _d.normalize();
+      }
     }
   }
 
@@ -353,6 +373,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   const Lmag = _L.length();
   let nCmd = Lmag / G;
   let rollErr = 0;
+  let holdVert = false;
 
   // Pike dalışında istenen kaldırma çok küçükse (≈0,2 g altı) yönü belirsizdir; pilot onu kovalayıp
   // sürekli yuvarlanmasın (tirbuşon olup yanal düzeltme yapamıyordu)
@@ -384,6 +405,13 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     // Yavaşken yerden kaçış: dik yatış kaldırmayı yer, sığ yatışla düzel
     const slowAvoid = ac.groundAvoid && v < stallSpeed(ac) * 1.6;
     if (slowAvoid) maxBank = Math.min(maxBank, 35 * (Math.PI / 180));
+    // Yatışı sınırlı ağır uçak (bombardıman, nMax ≤ 4) sürdüremeyeceği yatışa girmez (2026-12-14): seviyeli dönüşün G'si (1/cos)
+    // kaldırma sınırının %90'ını aşmaz, en az 15°. Kalkıştan sonra 1,15 Vs'de toplanma çemberine 55° yatan Pe-8 seviyeli dönüşün
+    // 1,74 G'sini çekemeyip 65 m alçalıyordu. İniş düzeninde (cmd.circuit: bekleme, yaklaşma, pas geçme) eskisi gibi: patern o
+    // dönüşe göre kurulu; sınırla geniş dönen tek motorlu jet (Canberra, Il-28, Ar 234) eksene geç oturup pas geçiyor, tırmanamayıp
+    // düşüyordu.
+    const heavy = cmd.maxBank < Math.PI && !cmd.circuit;
+    if (heavy) maxBank = Math.min(maxBank, Math.max(Math.acos(1 / Math.max(nAvail * 0.9, 1)), 15 * (Math.PI / 180)));
     if (!push && maxBank < Math.PI && (!ac.groundAvoid || slowAvoid)) {
       _upP.set(0, 1, 0).addScaledVector(f, -f.y);
       if (_upP.lengthSq() > 1e-4) {
@@ -400,7 +428,13 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
           // (B-57B bekleme paterninde alçalmak isterken 3,5 km'den 14 km'ye çıktı)
           const level = 1 / Math.cos(b);
           const nVert = _L.dot(_upP) / (G * Math.cos(b));
-          nCmd = nVert < level ? Math.max(nVert, 1) : Math.max(_L.dot(_desUp) / G, level);
+          // Ağır uçak dönüşte istenen dikey yolu tutar, fazlasını çekmez; yatarken de çekiş o anki yatışa göredir (yat → çek
+          // payı gerekmez). İntikal başında 3° yatışta 1,8 G çeken Pe-8 70 m tırmanıp tutunma hızının altına düşüyordu.
+          const cosNow = u.dot(_upP);
+          if (heavy && cosNow > 0.5) {
+            nCmd = Math.max(_L.dot(_upP) / (G * cosNow), 1);
+            holdVert = true;
+          } else nCmd = nVert < level ? Math.max(nVert, 1) : Math.max(_L.dot(_desUp) / G, level);
         }
       }
     }
@@ -420,7 +454,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   }
 
   // Yatış tamamlanmadan tam çekme: hizalandıkça G artar (yat → çek)
-  nCmd *= Math.max(0, Math.cos(rollErr));
+  if (!holdVert) nCmd *= Math.max(0, Math.cos(rollErr));
   nCmd = clamp(nCmd, -maxG * 0.5, maxG);
 
   let throttle = 1;
