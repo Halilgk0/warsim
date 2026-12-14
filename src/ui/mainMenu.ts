@@ -47,6 +47,10 @@ interface Draft { name: string; enemies: number; mapId: string; size?: number }
 const TUT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .6 3-1.8 6-1.8 9-.6v13c-3-1.2-6-1.2-9 .6-3-1.8-6-1.8-9-.6z"/><path d="M12 6.1v13.1"/></svg>';
 /** Özelleştirme: süs topu (askısı ve parıltısıyla). */
 const CZ_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 5.2h3.6v2.6h-3.6z"/><path d="M12 5.2V2.8"/><circle cx="12" cy="14.6" r="6.8"/><path d="M5.6 12.6c2.2 1.4 4.4 1.4 6.4 0s4.2-1.4 6.4 0"/><path d="M8.6 16.4l.6.6M14.6 16.6l1-1"/></svg>';
+/** Haberler: kıvrık kenarlı gazete, manşet kutusu ve satırlar (dar ekranda üst çubukta yalnız simge). */
+const NEWS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M7 4.5h13v13.8a1.7 1.7 0 0 1-1.7 1.7H5a2 2 0 0 1-2-2V9h4"/><path d="M7 4.5V18a2 2 0 0 1-2 2"/><path d="M10 8h7v3.4h-7z"/><path d="M10 14.6h7M10 17.2h4.6"/></svg>';
+/** Geri bildirim: konuşma balonu (dar ekranda üst çubukta yalnız simge). */
+const FB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.4H13"/></svg>';
 
 /** Seçilen harita büyüklüğü bu tarayıcıda hatırlanır. */
 const SIZE_KEY = 'warsim.mapSize';
@@ -766,7 +770,7 @@ export class MainMenu {
     const custom = EARLY && !this.gated();
     const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>`
       + `<button class="mm-login tut-btn mm-cz-btn mm-gb-btn" data-mm="giftbox" title="${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}" aria-label="${L('İkmal sandığı', 'Supply crate')}">${GIFT_ICON}<span>${L('Sandık', 'Crate')}</span></button>` : '';
-    const newsBtn = `${lang}${back}${sup}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
+    const newsBtn = `${lang}${back}${sup}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;

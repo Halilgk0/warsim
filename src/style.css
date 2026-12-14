@@ -1660,17 +1660,15 @@ button.danger:hover { background: #ecc7bf; }
 /* Ana menü: haber kutusu (sol üst) ve geri bildirim düğmesi (sağ) */
 .mm-news { position: absolute; top: calc(72px * var(--ui)); left: calc(24px * var(--ui)); width: clamp(calc(220px * var(--ui)), 22vw, calc(320px * var(--ui))); }
 .mm-news .mm-label { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); }
-.mm-news-btn, .mm-fb-btn { display: none; }
 .mm-fb {
   /* transform ile ortalanmaz: basılınca button:active onu ezip düğmeyi aşağı kaydırıyordu */
   position: absolute; right: calc(24px * var(--ui)); top: calc(50% - calc(21px * var(--ui)));
   background: var(--panel); box-shadow: var(--shadow); padding: calc(11px * var(--ui)) calc(16px * var(--ui)); border-radius: calc(14px * var(--ui)); font-size: calc(13.5px * var(--ui));
 }
-.mm-fb::before, .mm-fb-btn::before { content: ''; display: inline-block; width: calc(8px * var(--ui)); height: calc(8px * var(--ui)); border-radius: 50%; background: var(--accent); margin-right: calc(8px * var(--ui)); vertical-align: 1px; }
+.mm-fb::before { content: ''; display: inline-block; width: calc(8px * var(--ui)); height: calc(8px * var(--ui)); border-radius: 50%; background: var(--accent); margin-right: calc(8px * var(--ui)); vertical-align: 1px; }
 @media (max-width: 1060px) {
   .mm-news { display: none; }
-  /* Dar ekranda menü kartı sağ kenara yaklaşır (Kayıtlar sekmesinde düğmeyi örtüyordu): düğme üst çubukta */
-  .mm-news-btn, .mm-fb-btn { display: inline-block; }
+  /* Dar ekranda menü kartı sağ kenara yaklaşır (Kayıtlar sekmesinde düğmeyi örtüyordu): düğme üst çubukta (.mm-fb-btn, öğretici düğmesinin yanında) */
   .mm-fb { display: none; }
 }
 
@@ -1873,6 +1871,16 @@ button.danger:hover { background: #ecc7bf; }
 .top-actions .tut-btn, .mm-acc .tut-btn { display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); }
 .mm-acc .tut-btn { justify-content: center; min-width: 32px; min-height: 32px; }
 .mm-acc .tut-btn svg { width: calc(17px * var(--ui)); height: calc(17px * var(--ui)); }
+/* Haberler ve Geri bildirim üst çubukta yalnız dar ekranda (genişte haber kutusu ve sağdaki düğme); orada yalnız simge, öbür simgeli
+   düğmeler de (2026-12-14: erkende Özelleştirme ve Sandık'la çubuk taşıyordu: telefonda Çıkış yap ekrandan çıkıyor, 901–1060 px'te
+   düğmeler iki satıra kırılıp menü kartına biniyordu). Okunmamış haber sayısı simgenin köşesinde kalır. */
+.mm-acc .mm-news-btn, .mm-acc .mm-fb-btn { display: none; }
+.mm-acc .mm-fb-btn svg { stroke: #8cc7a6; }
+.tut-btn .news-count { display: block; }
+@media (max-width: 1060px) {
+  .mm-acc .mm-news-btn, .mm-acc .mm-fb-btn { display: inline-flex; }
+  .mm-acc .tut-btn span:not(.news-count) { display: none; }
+}
 /* Ana menüden açılan listede baştan sona tur */
 .tt-full { flex: none; padding: calc(5px * var(--ui)) calc(11px * var(--ui)); min-height: 32px; border-radius: var(--wing-s); font-size: calc(12px * var(--ui)); font-weight: 800; color: #eef3ef; background: linear-gradient(180deg, #3d4a45, #2a3531); box-shadow: inset 0 0 0 1px #5d6a64, 0 1px 3px rgba(0, 0, 0, 0.4); }
 .tt-full:hover { background: linear-gradient(180deg, #4f8a6e, #35604c); box-shadow: inset 0 0 0 1px #7fb59a; }
@@ -2379,8 +2387,9 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .pboard { background: transparent; border-radius: var(--wing-s); }
 .pboard.idle { border-style: solid; }
 
-/* Dar telefonda hesap açıkken üst sıra tek satırda kalır (düğmeler iki satıra kırılıp menü kartına biniyordu); uzun ad kısalır */
-@media (max-width: 860px) {
+/* Dar ekranda hesap açıkken üst sıra tek satırda kalır (düğmeler iki satıra kırılıp menü kartına biniyordu); uzun ad kısalır.
+   1060 px'e dek (2026-12-14; önce 860): haber ve geri bildirim düğmeleri de çubuğa geldiği yerde */
+@media (max-width: 1060px) {
   .mm-acc { gap: calc(5px * var(--ui)); }
   .mm-acc > * { white-space: nowrap; flex-shrink: 0; }
   .mm-acc .mm-login:not(.mm-lang) { padding-left: calc(9px * var(--ui)); padding-right: calc(9px * var(--ui)); }
