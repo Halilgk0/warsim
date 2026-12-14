@@ -9,6 +9,7 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `jet_donus` | Jet bombardıman kolunun hedefe gidişi, bombalaması, dönüşü ve inişi (dakikada bir durum). Canberra hatası bununla bulundu |
 | `inis` | Hasarlı ve kalabalık iniş: `inis <uçak> <adet> <yok\|motor\|kanat\|kumanda\|hepsi\|yara> <koşu> [düşman]` |
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
+| `kalkis` | `[bombaci\|hepsi\|uçak,uçak] [yakıt oranı] [adet]`: varsayılan yükle kalkış; yerden kesildikten sonra 220 m ve 1.000 m'ye süre, havada en düşük hız / tutunma hızı, ilk 12 dk'da düşen. Yüklü bombardımanın tutunma hızında asılı kalıp yere inmesi bununla bulundu |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |
 | `donus_emri` | `[koşu] [bizim] [düşman]`: dönüşteki avcı koluna yeni hava hedefi. 18 denetim (bekleme paterninden çevirme, yakıt, mermi, bomba, ödül) ve süren dövüşe etkisi; denetim kalırsa yazar |

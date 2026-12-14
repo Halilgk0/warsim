@@ -307,6 +307,22 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Yatışı sınırlı uçak (bombardıman, `nMax` ≤ 4: 55°) alçalmak isterken dönüşte kaldırmanın dikey payını tutturur, en az 1 G
         (`pilot.ts`); eskiden en az seviyeli dönüş G'sinin üstüne yanal isteği de çekip tırmanıyordu. B-57B paternde 3,5 km'den
         14 km'ye çıkıp inemiyordu (2026-11-22). 13 bombardıman × 12 iniş (`tools/sim/inis`, hasarsız, motor, hepsi): hepsi indi, süre %5–30 kısaldı.
+      - Kalkış ve ağır uçağın dönüşü (2026-12-14; görev denemesinde bulundu, canlıda da vardı): ilk tırmanış (`ops.ts` `climbout`) sabit
+        %20 eğimle değil, hızı koruyan eğimle (`pilot.ts` `speedHoldGrad`: sürdürülebilen eğim, 1,25 Vs'nin üstündeki her m/sn için +0,01;
+        en çok %20, en az sürdürülebilenin üçte biri); arazi korumasının alçak tabanı da yavaşken bununla sınırlı. Yüklü bombardıman
+        (tam depo, varsayılan yük) tutunma hızına düşüp 30–100 m'de asılı kalıyor, yere iniyordu. Sert arazi kaçışı eskisi gibi (kısa
+        tırmanış için hız harcamak doğru; sınırlayınca Kanyonlar'da alçak Ju 87 çakılıyordu). Yatışı sınırlı ağır uçak sürdüremeyeceği
+        yatışa girmez (seviyeli dönüş G'si kaldırma sınırının %90'ı, en az 15°) ve dönüşte istenen dikey yolu tutar (o anki yatışa göre
+        çeker, yat → çek payı yok): toplanma çemberinde 55° yatıp 65 m alçalan, intikal başında yatmadan 1,8 G çekip tutunma hızının
+        altına düşen Pe-8 irtifasını tutuyor. İniş düzeninde (`FlyCommand.circuit`: bekleme, yaklaşma, pas geçme) bu kural yok: patern
+        eski dönüşe göre kurulu; kuralla geniş dönen tek motorlu jet (Canberra, Il-28, Ar 234) eksene geç oturup pas geçiyor, tırmanamayıp
+        düşüyordu. Ölçüm (`tools/sim/kalkis`; eski kodla yan yana scratchpad `gorev/`): tam depoda düşen bombardıman 28 → 0 (yedi tür
+        4/4), havadaki en düşük hız 0,88 → 1,14 Vs, 1.000 m'ye bombardıman ~28 sn, pike ~60 sn erken, avcı aynı; derlenmiş oyunda
+        (tarayıcı, `gorev/bomba_kalkis_tarayici.cjs`: He 111, B-17, Lancaster, Pe-8 ×4) düşen 16 → 0; alçak sınav (Kanyonlar, 240'ar uçak)
+        He 111 kazası 25 → 12, B-17 27 → 6, Ju 87 aynı; iniş bataryası (840 uçak) ve tek motorlu iniş (18 tür × 32) birebir aynı,
+        bombardıman dönüşü aynı (Lancaster yeniden tırmanma 4 → 0), koşu isabeti aynı; tohumlu avcı karnesi 192 koşunun 152'si birebir
+        aynı, toplam aynı. 240 dk bot harekâtında (16 koşu) bombardıman kazası 4 → 0, yıkılan yapı ort. 28 → 33, üssü kalan taraf
+        2,9 → 2,7: bombardımanlar artık görevlerini yapıyor.
       - Bombardıman dönüşü (2026-11-24, oyuncu bildirimi: "pistin arkasında dönüp alçalıyor, sonra yeniden tırmanıyor"): bombardıman
         en çok ~7° ile alçalır (`nav.ts` `headingWithAlt`; 18° ile dalan Lancaster bekleme irtifasının 850 m altına taşıyordu), üsse
         dönerken erkenden alçalıp bekleme yığınının üstüne varır (`brain.ts` `navHome`). İniş izninin 300 sn'si, izin anında ilk

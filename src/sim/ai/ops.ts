@@ -7,8 +7,8 @@ import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { Brain } from './brain';
 import type { World } from '../world';
-import type { FlyCommand } from '../aircraft/pilot';
-import { approachSpeed, gearHeight, rotateSpeed, stallSpeed, stepGround } from '../aircraft/flightModel';
+import { speedHoldGrad, type FlyCommand } from '../aircraft/pilot';
+import { approachSpeed, climbGradient, gearHeight, rotateSpeed, stallSpeed, stepGround } from '../aircraft/flightModel';
 import { RUNWAY_HALF, TOUCHDOWN_IN, type Airbase } from '../structures/airbase';
 import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32 } from '../../core/math';
@@ -165,7 +165,11 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
 
 export function climbout(ac: Aircraft, brain: Brain, cmd: FlyCommand): void {
   const h = ac.groundHeading;
-  cmd.dir.set(Math.sin(h), 0.2, -Math.cos(h));
+  // Hız için burun (2026-12-14): sabit %20 eğim yerine hızı koruyan eğim (pilot.ts speedHoldGrad), en çok %20; yavaşken de
+  // sürdürülebilen eğimin üçte biriyle tırmanır (takım toplanır, yerden uzaklaşır). Hafif avcı eskisi gibi %20 ile çıkar, yüklü
+  // bombardıman ve jet önce hızlanır. Eskiden yüklü bombardıman tutunma hızına düşüp alçakta asılı kalıyor, yere iniyordu.
+  const grad = climbGradient(ac);
+  cmd.dir.set(Math.sin(h), clamp(speedHoldGrad(ac), Math.max(grad, 0) / 3, 0.2), -Math.cos(h));
   cmd.throttle = 1;
   cmd.speed = null;
   cmd.maxG = 2;
@@ -177,6 +181,7 @@ export function climbout(ac: Aircraft, brain: Brain, cmd: FlyCommand): void {
 
 /** İniş: bekleme → yaklaşma → son yaklaşma → düzleştirme. Teker koyma world içinde algılanır. */
 export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cmd: FlyCommand): void {
+  cmd.circuit = true;
   const ops = brain.ops;
   const base = world.airbaseById(ops.baseId);
   if (!base || !base.usable) {
