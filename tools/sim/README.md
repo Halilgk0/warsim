@@ -23,6 +23,7 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `us_sutun` | `[harita] [km] [diziliş]`: başlangıç yeri havuzu; pistin çevresinde ve koridorunda kaya sütunu olan yer var mı |
 | `bot_fabrika` | `[dakika] [bot] [tohum] [yıkım dk] [yeniden yıkım aralığı]`: fabrikası yıkılan bot yenisini kuruyor mu; yeni fabrikanın dakikası, sipariş, hangar, elenen (`IZ=1`: kurbanın kayıpları ve parası) |
 | `hedef_degistir` | `[koşu] [uçak] [görev] [yol\|eylem\|dalis\|yikim\|yok]`: saldırı koluna yeni hedef emri; emrin uygulandığı an, iki hedefin hasarı, kayıp (`IZ=1`: emirden sonra üyelerin saldırı evresi) |
+| `bot_jet` | `[dakika] [tohum] [ülkeler]`: botların jet çağına geçişi (#88); saatte bir yaşayan taraf, filo, jet avcısı araştıran ve uçuran taraf, üs, üç üslü taraf, avcı hızı; sonda ilk jetin dakikası ve uçak araştırma sırası. Karşılaştırmada tohum başına ülke sırası kaydırılır, 6–10 tohum × 420–600 dk |
 | `kar_yukseklik` | `[km]`: her haritada kara yüksekliğinin dağılımı (bütün harita ve güneyden kuzeye üç şerit) ve başlangıç yerlerinin yüksekliği; kış haritasının kar çizgileri (`render/snow.ts` `SNOW_MAPS`) buna göre |
 
 `npm run sim:bench`, `sim:hits`, `sim:flak`, `sim:ceiling` ayrı betiklerdir (package.json).
