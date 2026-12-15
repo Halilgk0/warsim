@@ -650,11 +650,18 @@ const scoreQueries = (env: Env, id: number): D1PreparedStatement[] => [
   env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%' AND campaign NOT LIKE 'sandbox:%'").bind(id),
 ];
 
-/** Ülke başına oynama ve en çok uçurulan uçaklar (sırayla iki sorgu): normal harekâtlar ya da yalnız sandbox harekâtları. */
+/**
+ * Ülke başına oynama (süre, harekât, zafer, düşürme) ve en çok uçurulan uçaklar (sırayla iki sorgu): normal harekâtlar ya da yalnız
+ * sandbox harekâtları. Erken erişim harekâtının satırında düşürme 0'dır (skora girmez): orada uçakların düşürmeleri sayılır.
+ */
 const flownQueries = (env: Env, id: number, sandbox: boolean): D1PreparedStatement[] => {
   const which = sandbox ? "LIKE 'sandbox:%'" : "NOT LIKE 'sandbox:%'";
   return [
-    env.DB.prepare(`SELECT nation, COUNT(*) AS campaigns, SUM(play_sec) AS play_sec FROM campaigns WHERE account_id = ? AND nation IS NOT NULL AND play_sec >= 60 AND campaign ${which} GROUP BY nation ORDER BY play_sec DESC`).bind(id),
+    env.DB.prepare(
+      `SELECT c.nation AS nation, COUNT(*) AS campaigns, SUM(c.play_sec) AS play_sec, SUM(c.won) AS wins,
+         SUM(MAX(c.kills, COALESCE((SELECT SUM(x.kills) FROM campaign_aircraft x WHERE x.account_id = c.account_id AND x.campaign = c.campaign), 0))) AS kills
+       FROM campaigns c WHERE c.account_id = ? AND c.nation IS NOT NULL AND c.play_sec >= 60 AND c.campaign ${which} GROUP BY c.nation ORDER BY play_sec DESC`,
+    ).bind(id),
     env.DB.prepare(`SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? AND campaign ${which} GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8`).bind(id),
   ];
 };

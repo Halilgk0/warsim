@@ -3584,10 +3584,13 @@ button.mm-ea:hover { background: #ecc47f; }
 /* Başka oyuncunun profili (2026-12-15, player.ts): kart kısa süre gizli bekler (hızlı bağlantıda dolu açılır); rozetler adlarıyla
    (telefonda ipucu yok) */
 .player.wait .login-card { visibility: hidden; }
+.player .login-card.pf-card { width: min(calc(760px * var(--ui)), 100%); }
+.player .pf-na + .pf-nnote { margin-top: calc(3px * var(--ui)); }
 .player .login-head button.icon { width: max(32px, calc(30px * var(--ui))); height: max(32px, calc(30px * var(--ui))); }
 .pl-badges { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: #c9d3ce; }
 .pl-badges > span { display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); }
 .pl-badges em { font-style: normal; color: var(--muted); }
+.pf-who .pl-level b { font-size: inherit; font-weight: 900; }
 .pl-badges svg.sbadge { flex: none; margin: 0; }
 .pf-facts { display: flex; flex-wrap: wrap; gap: calc(2px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: var(--muted); }
 .pf-sec { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); min-width: 0; }
@@ -3645,19 +3648,25 @@ button.mm-ea:hover { background: #ecc47f; }
 .login button.danger { background: rgba(229, 138, 118, 0.2); color: #f6c8bd; }
 .login button.danger:hover { background: rgba(229, 138, 118, 0.3); }
 .pf-sbx .pf-na { margin-top: calc(4px * var(--ui)); }
-/* Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi çubukları, en çok uçurulan uçak kartı ve sıradakiler */
+/* Ülke ve uçak istatistikleri (2026-12-10): ülke başına süre çubuğu, altında harekât, zafer ve düşürme; en çok uçurulan uçak kartı ve
+   sıradakiler. Çubuklar aynı boyda (yazılar üstte ve altta): payları gözle karşılaştırılır */
 .pf-na { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(250px * var(--ui))), 1fr)); gap: calc(10px * var(--ui)) calc(20px * var(--ui)); align-items: start; }
 .pf-nations, .pf-planes { display: flex; flex-direction: column; gap: calc(5px * var(--ui)); min-width: 0; }
-.pf-nrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(9px * var(--ui)); min-height: calc(32px * var(--ui)); }
-.pf-nrow.off { opacity: 0.42; }
+.pf-nations { gap: calc(8px * var(--ui)); }
+/* Ülke verisi olmayan oyuncu: beş ülke yan yana, sönük */
+.pf-nations.none { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(118px * var(--ui)), 1fr)); gap: calc(8px * var(--ui)) calc(12px * var(--ui)); }
+.pf-nrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(9px * var(--ui)); }
+.pf-nrow.off { opacity: 0.5; }
 .pf-nmk { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
-.pf-nmain { display: flex; flex-direction: column; gap: calc(4px * var(--ui)); min-width: 0; }
-.pf-nname { font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-nmain { display: flex; flex-direction: column; gap: calc(3px * var(--ui)); min-width: 0; }
+.pf-ntop { display: flex; align-items: baseline; gap: calc(6px * var(--ui)); min-width: 0; }
+.pf-nname { flex: 1; min-width: 0; font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-ntop b { font-size: calc(13px * var(--ui)); font-weight: 900; color: #f3f6f4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-nrow small { font-size: calc(11px * var(--ui)); font-weight: 700; color: #98a39d; white-space: nowrap; }
+.pf-ntop b + small { min-width: calc(31px * var(--ui)); text-align: right; font-variant-numeric: tabular-nums; }
+.pf-nsub { overflow: hidden; text-overflow: ellipsis; }
 .pf-nbar { position: relative; height: calc(6px * var(--ui)); border-radius: calc(3px * var(--ui)); background: rgba(255, 255, 255, 0.07); overflow: hidden; }
 .pf-nbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: linear-gradient(90deg, var(--nc), var(--nl)); }
-.pf-nval { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
-.pf-nval b { font-size: calc(13px * var(--ui)); font-weight: 900; color: #f3f6f4; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pf-nval small { font-size: calc(10.5px * var(--ui)); font-weight: 700; color: #8f9a95; white-space: nowrap; }
 .pf-nnote { margin: 0; }
 .pf-topac {
   position: relative; display: flex; flex-direction: column; gap: calc(3px * var(--ui)); min-width: 0; min-height: calc(76px * var(--ui));

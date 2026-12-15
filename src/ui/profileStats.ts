@@ -1,4 +1,4 @@
-// Profilin ortak parçaları (2026-12-15): skor kutucukları, ülke çubukları ve en çok uçurulan uçaklar. Oyuncunun kendi Profil
+// Profilin ortak parçaları (2026-12-15): skor kutucukları, ülke istatistikleri ve en çok uçurulan uçaklar. Oyuncunun kendi Profil
 // penceresi (profile.ts) ve skor tablosundan açılan başka oyuncunun profili (player.ts) aynı çizimi kullanır; `own` metnin kime
 // yazıldığını söyler ("Skorların" / "Skorları", "En çok uçtuğun uçak" / "En çok uçtuğu uçak").
 
@@ -107,35 +107,48 @@ export function scoreBox(p: ScoreData, tab: string, own: boolean, rank: (m: Metr
       <div class="pf-tiles">${tiles}</div>${note}`;
 }
 
+/** "4 harekât · 2 zafer · 312 düşürme": 0 olan zafer ve düşürme yazılmaz (erken erişim harekâtında zafer sayılmaz). */
+function nationText(s: NationStats): string {
+  return [
+    L(`${s.campaigns} harekât`, `${s.campaigns} ${s.campaigns === 1 ? 'campaign' : 'campaigns'}`),
+    s.wins ? L(`${s.wins} zafer`, `${s.wins} ${s.wins === 1 ? 'win' : 'wins'}`) : '',
+    s.kills ? L(`${fmtValue('kills', s.kills)} düşürme`, `${fmtValue('kills', s.kills)} ${s.kills === 1 ? 'kill' : 'kills'}`) : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** Ülke seçilerek oynanmış, sayılan harekât var mı. */
+export const hasNations = (stats: NationStats[] | undefined): boolean => (stats ?? []).some((n) => n.play_sec > 0);
+
 /**
- * Ülke çubukları ve en çok uçurulan uçaklar; `playedOnly`: oynanmayan ülkeler yazılmaz. Başka oyuncunun profilinde (`own` değil)
- * yalnız oynanan ülkeler, veri olmayan yarı hiç çizilmez; ikisi de yoksa boş döner.
+ * Ülke istatistikleri (süre ve payı çubukla, altında harekât, zafer, düşürme) ve en çok uçurulan uçaklar; `playedOnly`: oynanmayan
+ * ülkeler yazılmaz. Başka oyuncunun profilinde (`own` değil) ülke verisi olmasa da beş ülke sönük, yan yana durur: bölüm her profilde
+ * aynı yerdedir (2026-12-16, kullanıcı isteği; eskiden verisi olmayanda hiç çizilmiyordu). Uçak verisi yoksa ülkeler bütün enine yayılır.
  */
-export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[] | undefined, own: boolean, playedOnly = !own): string {
+export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[] | undefined, own: boolean, playedOnly = false): string {
   const played = (stats ?? []).filter((n) => n.play_sec > 0);
   const total = played.reduce((s, n) => s + n.play_sec, 0);
+  const name = (n: (typeof NATIONS)[number]) => `<span class="pf-nname">${esc(originName(n.origin))}</span>`;
   let nations = '';
-  if (!total) {
-    if (own) {
-      nations = `<p class="muted small pf-nnote">${L(
-        'Ülke seçerek oynadığın harekâtlar burada görünür: hangi ülkeyle ne kadar oynadığın.',
-        'Campaigns you play with a chosen nation appear here: how long you have played each nation.',
-      )}</p>`;
-    }
+  if (!total && !own) {
+    nations = NATIONS.map((n) => `<div class="pf-nrow off">${nationMark(n.id)}${name(n)}</div>`).join('');
+  } else if (!total) {
+    nations = `<p class="muted small pf-nnote">${L(
+      'Ülke seçerek oynadığın harekâtlar burada görünür: hangi ülkeyle ne kadar oynadığın.',
+      'Campaigns you play with a chosen nation appear here: how long you have played each nation.',
+    )}</p>`;
   } else {
     // Oynanan ülkeler süreye göre, oynanmayanlar sönük ve sonda (merak uyandırsın)
     const rows = NATIONS.map((n) => ({ n, s: played.find((x) => x.nation === n.id) }))
       .filter((r) => !playedOnly || r.s)
       .sort((a, b) => (b.s?.play_sec ?? 0) - (a.s?.play_sec ?? 0));
     nations = rows.map(({ n, s }) => {
-      const sec = s?.play_sec ?? 0;
-      const pct = Math.round((sec / total) * 100);
-      const sub = s
-        ? `${L(`%${pct}`, `${pct}%`)} · ${L(`${s.campaigns} harekât`, `${s.campaigns} ${s.campaigns === 1 ? 'campaign' : 'campaigns'}`)}`
-        : L('henüz oynanmadı', 'not played yet');
-      return `<div class="pf-nrow${s ? '' : ' off'}" style="--nc:${NATION_COLOR[n.id]};--nl:${NATION_LIGHT[n.id]}">${nationMark(n.id)}
-          <span class="pf-nmain"><span class="pf-nname">${esc(originName(n.origin))}</span><span class="pf-nbar"><i style="width:${sec ? Math.max(2, pct) : 0}%"></i></span></span>
-          <span class="pf-nval"><b>${sec ? fmtValue('play_sec', sec) : '–'}</b><small>${sub}</small></span></div>`;
+      if (!s) {
+        return `<div class="pf-nrow off">${nationMark(n.id)}<span class="pf-ntop">${name(n)}<small>${L('henüz oynanmadı', 'not played yet')}</small></span></div>`;
+      }
+      const pct = Math.round((s.play_sec / total) * 100);
+      return `<div class="pf-nrow" style="--nc:${NATION_COLOR[n.id]};--nl:${NATION_LIGHT[n.id]}">${nationMark(n.id)}
+          <span class="pf-nmain"><span class="pf-ntop">${name(n)}<b>${fmtValue('play_sec', s.play_sec)}</b><small>${L(`%${pct}`, `${pct}%`)}</small></span>
+          <span class="pf-nbar"><i style="width:${Math.max(2, pct)}%"></i></span><small class="pf-nsub">${nationText(s)}</small></span></div>`;
     }).join('');
   }
   const list = (flown ?? []).filter((a) => SPECS[a.spec] && a.sorties > 0);
@@ -158,7 +171,5 @@ export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[
           <span class="pf-tw">${esc(originName(spec.origin))} · ${flownText(top)}</span></div>
         ${more ? `<ol class="pf-acl">${more}</ol>` : ''}`;
   }
-  if (own) return `<div class="pf-na"><div class="pf-nations">${nations}</div><div class="pf-planes">${planes}</div></div>`;
-  if (!nations && !planes) return '';
-  return `<div class="pf-na">${nations ? `<div class="pf-nations">${nations}</div>` : ''}${planes ? `<div class="pf-planes">${planes}</div>` : ''}</div>`;
+  return `<div class="pf-na"><div class="pf-nations${total || own ? '' : ' none'}">${nations}</div>${planes ? `<div class="pf-planes">${planes}</div>` : ''}</div>`;
 }

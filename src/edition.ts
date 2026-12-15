@@ -18,8 +18,8 @@ export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'http
 export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   {
     id: 'oyuncu-profili',
-    tr: 'Oyuncu profilleri: skor tablosunda adın solundaki düğme o oyuncunun rozetlerini, skorlarını, ülkelerini ve en çok uçtuğu uçakları açar. Seninkinin görünmesini istemezsen Profil’deki “Skorlarım ve oyuncu profilim herkese açık olsun” kutusunu kapat.',
-    en: 'Player profiles: the button to the left of a name on the leaderboard opens that player’s badges, scores, nations and most-flown aircraft. If you do not want yours to be seen, untick “Show my scores and player profile to everyone” in your Profile.',
+    tr: 'Oyuncu profilleri: skor tablosunda adın solundaki düğme o oyuncunun hesap seviyesini, rozetlerini, skorlarını, ülke istatistiklerini ve en çok uçtuğu uçakları açar. Seninkinin görünmesini istemezsen Profil’deki “Skorlarım ve oyuncu profilim herkese açık olsun” kutusunu kapat.',
+    en: 'Player profiles: the button to the left of a name on the leaderboard opens that player’s account level, badges, scores, nation statistics and most-flown aircraft. If you do not want yours to be seen, untick “Show my scores and player profile to everyone” in your Profile.',
   },
   {
     id: 'yilbasi',

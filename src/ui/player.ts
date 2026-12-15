@@ -1,7 +1,8 @@
 // Başka bir oyuncunun profili (2026-12-15, kullanıcı isteği): skor tablosunda sıra ile ad arasındaki simgeli düğmeden açılır, yalnız
-// bakılır. Görünenler: ad, rozetler (adlarıyla: telefonda ipucu yok), skorlar (Toplam ve haritalar, sıra, bu hafta), oynadığı ülkeler
-// ve en çok uçtuğu uçaklar. Sunucu yalnız bunları gönderir (worker playerProfile): e-posta, kayıtlar, hesap tarihleri, ödeme tutarı,
-// geri bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
+// bakılır. Görünenler: ad, hesap seviyesi (seviyesi olmayanda "Ücretsiz hesap"), rozetler (adlarıyla: telefonda ipucu yok), skorlar
+// (Toplam ve haritalar, sıra, bu hafta), ülke istatistikleri ve en çok uçtuğu uçaklar. Seviye ve ülkeler verisi olmayan oyuncuda da
+// yerinde durur. Sunucu yalnız bunları gönderir (worker playerProfile): e-posta, kayıtlar, hesap tarihleri, ödeme tutarı, geri
+// bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
 // Oyuncunun kendi satırındaki düğme kendi Profil penceresini açar (profile.ts). Çizimler ortak: profileStats.ts.
 
 import { EARLY } from '../edition';
@@ -10,7 +11,7 @@ import { type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, con
 import { L, LOCALE } from '../i18n';
 import { $, esc } from './dom';
 import { badgeName, badgeSvg, founderName, founderSvg, rankName, rankSvg, testerName, testerSvg } from './badges';
-import { dropMissingCards, flownBox, scoreBox } from './profileStats';
+import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { XM_LIGHTS } from './xmas';
 
 /** Skor tablosundan oyuncu profili: şimdilik erken erişimde (ana oyuna geçince kalkar). Düğme ve Profil'deki metin buna bakar. */
@@ -135,16 +136,34 @@ export class PlayerBox {
     return scoreBox(p, this.tab, false, (m: Metric) => (p.ranks?.[m] ? `#${p.ranks[m]}` : '–'));
   }
 
-  /** Rozetler adlarıyla: destekçi seviyesi, kurucu destekçi, test pilotu, katkı rütbesi ve puanı. */
+  /** Adın altı: hesap seviyesi (rozetiyle; yoksa ücretsiz hesap), sonra öteki rozetler adlarıyla (kurucu, test pilotu, katkı rütbesi). */
   private badges(p: PlayerBadges): string {
     const rank = contribRank(p.contrib ?? 0);
+    const level = p.badge
+      ? `<span class="pl-level">${badgeSvg(p.badge, '1.6em')}<b>${L(`${p.badge}. seviye hesap`, `Level ${p.badge} account`)}</b> <em>${badgeName(p.badge)}</em></span>`
+      : `<span class="pl-level"><em>${L('Ücretsiz hesap', 'Free account')}</em></span>`;
     const items = [
-      p.badge ? `${badgeSvg(p.badge, '1.6em')}${badgeName(p.badge)}` : '',
       p.founder ? `${founderSvg('1.6em')}${founderName()}` : '',
       p.tester ? `${testerSvg('1.6em')}${testerName()}` : '',
       rank ? `${rankSvg(rank, '1.6em', p.contrib)}${rankName(rank)} <em>${L(`${p.contrib} katkı puanı`, `${p.contrib} contribution points`)}</em>` : '',
     ].filter(Boolean);
-    return items.length ? `<span class="pl-badges">${items.map((x) => `<span>${x}</span>`).join('')}</span>` : '';
+    return `<span class="pl-badges">${level}${items.map((x) => `<span>${x}</span>`).join('')}</span>`;
+  }
+
+  /**
+   * Ülke ve uçak istatistikleri: ülkeler veri olmasa da yerinde durur, neden boş olduğu altında yazar. Eski sunucu göndermezse
+   * (migration 0017'siz) bölüm çizilmez.
+   */
+  private flown(p: PlayerProfile): string {
+    if (!p.nations && !p.aircraft) return '';
+    return `<section class="pf-sec">
+        <h3 class="pf-h">${L('Ülke ve uçak istatistikleri', 'Nation and aircraft statistics')}</h3>
+        ${flownBox(p.nations, p.aircraft, false)}
+        <p class="muted small pf-nnote">${hasNations(p.nations)
+          ? L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')
+          : L('10 Aralık 2026\'dan beri sayılıyor; bu oyuncunun o günden beri ülke seçtiği bir harekâtı yok.',
+            'Counted since 10 December 2026; this player has no campaign with a chosen nation since then.')}</p>
+      </section>`;
   }
 
   private render(): void {
@@ -153,14 +172,9 @@ export class PlayerBox {
     const p = this.data;
     const name = p?.name ?? row.name;
     const initial = esc([...name.trim()][0]?.toLocaleUpperCase(LOCALE) ?? '?');
-    const flown = p ? flownBox(p.nations, p.aircraft, false) : '';
     const body = p
       ? `<section class="pf-sec"><div class="pf-scores">${this.scores(p)}</div></section>
-      ${flown ? `<section class="pf-sec">
-        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
-        ${flown}
-        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
-      </section>` : ''}`
+      ${this.flown(p)}`
       : this.error
         ? `<p class="login-err">${esc(this.error)}</p>${this.canRetry ? `<div class="pf-acts"><button type="button" class="mini" data-pf="retry">${L('Yeniden dene', 'Try again')}</button></div>` : ''}`
         : `<p class="muted">${L('Yükleniyor…', 'Loading…')}</p>`;

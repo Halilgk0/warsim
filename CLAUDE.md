@@ -881,9 +881,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kısa harekât sayılmaz. Skor tablosu harita bilmez (kullanıcı: şimdilik aynı kalsın). Deneme: scratchpad `profil_dene.cjs`
     (sahte `/api/profile`). Geçmiş harekâtlar `tools/harita_doldur.mjs` ile doldurulur (canlıda migration 0014'ten sonra bir kez): buluttaki kaydın gzip verisinin
     başından harekât kimliği ve harita; 19 Ekim 2026'dan (haritalar) önce biten harekât anakara. Kaydı silinmiş sonraki harekât boş kalır.
-  - Ülkeler ve uçaklar (2026-12-10, kullanıcı isteği; migration 0017): Profil'de skorların altında ülke başına oynama süresi (çubuk, yüzde,
-    harekât sayısı; oynanmayan ülkeler sönük ve sonda) ve en çok uçurulan uçak (kart görseli, kalkış ve düşürme) ile sıradaki dört uçak
-    (kısaltmayla). Sim `Team.typeStats` (tür → [kalkış, düşürme]; kalkış `spawnFromAirframe`'de, düşürme `creditKill`'de; kayda yazılır,
+  - Ülke ve uçak istatistikleri (2026-12-10, kullanıcı isteği; migration 0017): Profil'de skorların altında ülke başına oynama süresi
+    (çubuk, yüzde), altında harekât, zafer ve düşürme sayısı (2026-12-16; 0 olan zafer ve düşürme yazılmaz; erken erişim harekâtında
+    zafer sayılmaz, düşürme uçaklarınkidir: `worker` `flownQueries`; oynanmayan ülkeler sönük ve sonda) ve en çok uçurulan uçak (kart
+    görseli, kalkış ve düşürme) ile sıradaki dört uçak (kısaltmayla). Sim `Team.typeStats` (tür → [kalkış, düşürme]; kalkış `spawnFromAirframe`'de, düşürme `creditKill`'de; kayda yazılır,
     eski kayıtta boş başlar), skor bildirimi `nation` ve `aircraft` (harekâtın toplamları) gönderir, bekleyen bildirimler tür başına en
     büyükle birleşir. Sunucu (`noteNationAircraft`) `campaigns.nation`'a ilk bildirilen ülkeyi, `campaign_aircraft`'a tür başına en
     büyükleri yazar (sayılar harekâtın oyun süresine göre kırpılır). Migration uygulanmadan worker eskisi gibi çalışır, Profil bölümü
@@ -893,8 +894,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     tablosunun her satırında sıra ile ad arasında yalnız simgeli düğme (`.lb-prof`; dokunma alanı satırın boyu, en az 36×32 px). O
     oyuncunun profilini yalnız bakmaya açar (`PlayerBox`); oyuncunun kendi satırında kendi Profil penceresi açılır. Skor kutucukları,
     ülkeler ve uçaklar Profil'le aynı çizim (`ui/profileStats.ts`; `own` metnin kime yazıldığını söyler).
-    - Görünenler: ad, rozetler (adlarıyla, katkı puanı dahil), skorlar (Toplam ve haritalar, sıra, bu hafta), harekât sayısı, oynadığı
-      ülkeler, en çok uçtuğu uçaklar. Sunucu `GET /api/player?name=` (`worker/index.ts` `playerProfile`) yalnız bunları gönderir; hesaptan
+    - Görünenler: ad, hesap seviyesi ("3. seviye hesap"; seviyesi olmayanda "Ücretsiz hesap"), rozetler (adlarıyla, katkı puanı dahil),
+      skorlar (Toplam ve haritalar, sıra, bu hafta), harekât sayısı, ülke istatistikleri, en çok uçtuğu uçaklar. Seviye ve ülkeler verisi
+      olmayan oyuncuda da yerinde durur (2026-12-16, kullanıcı: eksik görünüyordu): ülkeler sönük, altında sayımın 10 Aralık 2026'da
+      başladığı yazar. Bilgisayarda pencere 760 px: ülkeler ve uçaklar yan yana, kaydırmadan görünsün. Sunucu `GET /api/player?name=` (`worker/index.ts` `playerProfile`) yalnız bunları gönderir; hesaptan
       okunan sütunlar tek tek yazılıdır. E-posta, tarihler, kayıtlar, ödeme, geri bildirimler ve sandbox sonuçları gitmez. Sıra
       tablodaki yerle aynı kuralla sayılır (eşit değerde ada göre).
     - Skorunu gizleyen oyuncunun profili de açılmaz; yanıt olmayan adla aynıdır (404 `no_player`). Erken erişim sunucusunda yalnız 3.
@@ -902,8 +905,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Herkese görünen yeni bir alan eklenirse Gizlilik ve KVKK metni ("Herkese görünenler") ve `LEGAL_VERSION` da değişir.
     - Ana oyuna geçerken: `PLAYER_PROFILES` kalkar (düğme ve Profil'deki kutunun metni ona bakar), `EARLY_FEATURES`'tan
       `oyuncu-profili` silinir, `LEGAL_VERSION` yayın günü olur.
-    - Deneme: scratchpad `oyuncu/` (`tohum.mjs` yerel deneme oyuncuları, `sunucu_dene.cjs`, `dokun.cjs` gerçek dokunuş ve bağlantı
-      durumları, `ekran.cjs` görüntüler, `taban.cjs` kendi Profil'inin öncesi ve sonrası).
+    - Deneme: scratchpad `oyuncu/` (`tohum.mjs` yerel deneme oyuncuları, `sunucu_dene.cjs`, `rapor_dene.cjs` skor bildiriminden ülke
+      istatistiğine, `icerik.cjs` bütün oyuncuların penceresi verisiyle, `dokun.cjs` gerçek dokunuş ve bağlantı durumları, `ekran.cjs`
+      görüntüler, `son.cjs` derlenmiş sürümde kısa oyun).
   - **Katkı puanı** (2026-11-24; kurallar `shared.ts` `feedbackStep`, `CONTRIB_RANKS`): geri bildirimde tür seçilir (hata raporu /
     öneri), "Gönder"de "İncelensin mi?" sorulur. İncelenen mesaj `feedback` tablosuna yazılır (migration 0011), yöneticinin
     e-postasında imzalı karar düğmeleri (`reviewLinks`; imza ADMIN_KEY ile mesaj ve işlem başına): düğme `/api/feedback/review`

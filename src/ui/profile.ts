@@ -383,14 +383,14 @@ export class ProfileBox {
   }
 
   /**
-   * Ülkeler ve uçaklar (2026-12-10, migration 0017): ülke başına oynama süresi (ülke seçimi erken erişimde; ülkesi bilinen, bir
-   * dakikadan uzun harekâtlar; erken erişim harekâtları da) ve en çok uçurulan uçaklar (oyuncunun kendi uçaklarının kalkış ve
+   * Ülke ve uçak istatistikleri (2026-12-10, migration 0017): ülke başına oynama süresi, harekât, zafer ve düşürme (ülkesi bilinen,
+   * bir dakikadan uzun harekâtlar; erken erişim harekâtları da) ve en çok uçurulan uçaklar (oyuncunun kendi uçaklarının kalkış ve
    * düşürme sayıları, bütün harekâtların toplamı; kalkışa göre). Eski sunucu göndermez: bölüm çizilmez.
    */
   private nationBox(p: Profile): string {
     if (!p.nations && !p.aircraft) return '';
     return `<section class="pf-sec">
-        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
+        <h3 class="pf-h">${L('Ülke ve uçak istatistikleri', 'Nation and aircraft statistics')}</h3>
         ${flownBox(p.nations, p.aircraft, true)}
         <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
       </section>`;
@@ -491,8 +491,8 @@ export class ProfileBox {
         )}</p>` : ''}
         <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${PLAYER_PROFILES
           ? `${L('Skorlarım ve oyuncu profilim herkese açık olsun', 'Show my scores and player profile to everyone')}<small class="muted">${L(
-            'Açıkken skor tablosunda görünürsün; rozetlerine, skorlarına, ülkelerine ve uçaklarına oradan bakılabilir. E-postan ve kayıtların hiçbir zaman görünmez. Kapalıyken skorların yine kaydedilir.',
-            'When on, you appear on the leaderboard and others can view your badges, scores, nations and aircraft from there. Your email and saves are never shown. When off, your scores keep counting.',
+            'Açıkken skor tablosunda görünürsün; hesap seviyene, rozetlerine, skorlarına, ülke ve uçak istatistiklerine oradan bakılabilir. E-postan ve kayıtların hiçbir zaman görünmez. Kapalıyken skorların yine kaydedilir.',
+            'When on, you appear on the leaderboard and others can view your account level, badges, scores, and nation and aircraft statistics from there. Your email and saves are never shown. When off, your scores keep counting.',
           )}</small>`
           : `${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}<small class="muted">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</small>`}</span></label>
         <div class="login-err hidden pf-public-err"></div>
