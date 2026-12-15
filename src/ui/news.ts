@@ -152,7 +152,7 @@ export class NewsView {
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
     return `<div class="news-head"><button class="news-back" data-nw="back">‹ ${L('Haberler', 'News')}</button><button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
       <article class="news-article">
-        <img class="news-hero" src="${n.cover}" alt="">
+        <img class="news-hero" src="${n.cover}" alt=""${n.focus ? ` style="object-position:${n.focus}"` : ''}>
         <div class="news-date">${fmtDate(n.date)}</div>
         <h2>${esc(n.title)}</h2>
         <p class="news-lead">${esc(n.summary)}</p>

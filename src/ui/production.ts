@@ -12,7 +12,7 @@ import { inNation } from '../sim/nations';
 import { MAINT_CREW, aircraftPrice, disposeRefund, fmtMoney, gunRefund } from '../sim/economy';
 import { QUEUE_MAX, stallText } from '../sim/structures/factory';
 import { settings } from './settings';
-import { bar, esc, fmtDur, nf } from './dom';
+import { bar, esc, fmtDur, jobDur, nf } from './dom';
 import { L, LOCALE } from '../i18n';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
@@ -99,7 +99,8 @@ export function readyCount(game: Game, team: number, specId: string): number {
 
 /**
  * Satış satırı (2026-11-27): −, adet kutusu (yazılabilir), +, "Sat · +kr" düğmesi; iki dokunuşla onay. Yalnız hangarda hazır
- * uçak varsa. Geri dönen para üretim maliyetinin üçte biri (hasar ve yıpranma fark etmez).
+ * uçak varsa. Geri dönen para üretim maliyetinin üçte biri (hasar ve yıpranma fark etmez). each 0: "her şey bedava" maçta para
+ * dönmez, düğmede tutar yazmaz.
  */
 function sellControls(id: string, avail: number, each: number, kind: SellKind, title: string): string {
   if (!avail) return '';
@@ -108,7 +109,7 @@ function sellControls(id: string, avail: number, each: number, kind: SellKind, t
   const armed = sellArm.spec === key && performance.now() - sellArm.at < 4000;
   const at = `data-id="${id}" data-kind="${kind}"`;
   return `<div class="prd-qty"><button class="mini" data-act="sell-qty" ${at} data-d="-1" title="${L('Azalt', 'Fewer')}">−</button><input class="prd-num" type="number" inputmode="numeric" min="1" max="${avail}" value="${n}" data-act="sell-n" ${at} aria-label="${L('Satılacak adet', 'Number to sell')}"><button class="mini" data-act="sell-qty" ${at} data-d="1" title="${L('Artır', 'More')}">+</button></div>
-    <button class="mini prd-sellb${armed ? ' armed' : ''}" data-act="fab-sell" ${at} title="${title}">${armed ? L('Onayla', 'Confirm') : L('Sat', 'Sell')} · +${fmtMoney(each * n)}</button>`;
+    <button class="mini prd-sellb${armed ? ' armed' : ''}" data-act="fab-sell" ${at} title="${title}">${armed ? L('Onayla', 'Confirm') : each ? L('Sat', 'Sell') : L('Elden çıkar', 'Scrap')}${each ? ` · +${fmtMoney(each * n)}` : ''}</button>`;
 }
 
 /** Satış türü: uçak (hangarda hazır) ya da top (depoda). */
@@ -126,7 +127,7 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
     info(ICON.speed, `${nf.format(sp.vMax * 3.6)} km/${L('sa', 'h')}`, L('Azami hız', 'Top speed')),
     info(ICON.climb, `${nf1.format(sp.climbRate)} m/${L('sn', 's')}`, L('Tırmanma', 'Climb')),
     info(ICON.ceiling, `${nf1.format(sp.ceiling / 1000)} km`, L('Servis tavanı', 'Service ceiling')),
-    info(ICON.time, fmtDur(sp.buildTime), L('Üretim süresi', 'Build time')),
+    info(ICON.time, jobDur(w.instant(s.team, 'produce'), sp.buildTime), L('Üretim süresi', 'Build time')),
     info(ICON.person, `${sp.crew}`, L(`Uçuş mürettebatı: kalkarken ${sp.crew} kişi`, `Flight crew: ${sp.crew} at take-off`)),
     open ? `<button class="link prd-more" data-act="spec-info" data-spec="${sp.id}">${L('İncele', 'Inspect')}</button>` : '',
   ].join('');
@@ -151,7 +152,9 @@ function aircraftRow(game: Game, s: Structure, sp: AircraftSpec): string {
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del', sp.id))}
     ${cell(`${key}-bar`, 'prd-prog', stuck ?? progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * sp.buildTime) / factor : 0, !first && queued > 0))}
     <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(sp.id, 'fab-add', price, team.money, w.economyEnabled, QUEUE_MAX - f.queue.length, w.crewFree(s.team)))}
-    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(sp.id, readyCount(game, s.team, sp.id), disposeRefund(sp), 'ac', L('Hangarda hazır uçakları satar ya da parçalar: her biri için üretim maliyetinin üçte biri döner', 'Sells or scraps ready aircraft from your hangars: a third of the build cost comes back for each')))}</div>
+    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(sp.id, readyCount(game, s.team, sp.id), w.economyEnabled ? disposeRefund(sp) : 0, 'ac', w.economyEnabled
+      ? L('Hangarda hazır uçakları satar ya da parçalar: her biri için üretim maliyetinin üçte biri döner', 'Sells or scraps ready aircraft from your hangars: a third of the build cost comes back for each')
+      : L('Hangarda hazır uçakları elden çıkarır, yerleri boşalır', 'Scraps ready aircraft from your hangars and frees their places')))}</div>
   </div>`;
 }
 
@@ -165,7 +168,7 @@ function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
     info(ICON.range, `${nf1.format(g.range / 1000)} km`, L('Menzil', 'Range')),
     info(ICON.ceiling, `${nf1.format(g.ceiling / 1000)} km`, L('Etkili tavan', 'Effective ceiling')),
     info(ICON.rate, `~${nf.format(practicalPerMin(g))}/${L('dk', 'min')}`, L('Pratik atış', 'Practical rate of fire')),
-    info(ICON.time, fmtDur(gunBuildTime(g)), L('Üretim süresi', 'Build time')),
+    info(ICON.time, jobDur(w.instant(s.team, 'produce'), gunBuildTime(g)), L('Üretim süresi', 'Build time')),
     open ? `<button class="link prd-more" data-act="aa-info" data-w="${g.id}">${L('İncele', 'Inspect')}</button>` : '',
   ].join('');
   const head = `${cell(`${key}-img`, 'prd-thumb', thumbImg('gun', g.id))}
@@ -185,7 +188,9 @@ function gunRow(game: Game, s: Structure, g: AAWeaponDef): string {
     ${cell(`${key}-q`, 'prd-n', lineCell(queued, 'fab-del-gun', g.id))}
     ${cell(`${key}-bar`, 'prd-prog', progressCell(first?.progress ?? 0, first ? ((1 - first.progress) * gunBuildTime(g)) / factor : 0, !first && queued > 0))}
     <div class="prd-acts">${cell(`${key}-act`, 'prd-act', buildControls(g.id, 'fab-add-gun', g.cost, team.money, w.economyEnabled, QUEUE_MAX - f.gunQueue.length))}
-    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(g.id, stock, gunRefund(g.cost), 'gun', L('Depodaki topları satar: her biri için üretim bedelinin üçte biri döner (bataryaya takılı olanlar satılmaz)', 'Sells guns from stock: a third of the build cost comes back for each (guns fitted to batteries are not sold)')))}</div>
+    ${cell(`${key}-sell`, 'prd-act prd-sellrow', sellControls(g.id, stock, w.economyEnabled ? gunRefund(g.cost) : 0, 'gun', w.economyEnabled
+      ? L('Depodaki topları satar: her biri için üretim bedelinin üçte biri döner (bataryaya takılı olanlar satılmaz)', 'Sells guns from stock: a third of the build cost comes back for each (guns fitted to batteries are not sold)')
+      : L('Depodaki topları elden çıkarır (bataryaya takılı olanlar kalır)', 'Scraps guns from stock (guns fitted to batteries stay)')))}</div>
   </div>`;
 }
 
@@ -220,7 +225,7 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
   const f = s.factory!;
   const note = tab === 'top'
     ? L('Biten top depoya girer. Takmak için haritada bataryaya dokun, yuvasını seç.', 'A finished gun goes into stock. To fit it, tap a battery on the map and pick a gun pit.')
-    : w.personnelEnabled
+    : w.personnelOn(s.team)
       ? L(`Biten uçak seçili üssün hangarına teslim edilir (hangarı doluysa en yakın üsse). Her uçak ${MAINT_CREW} bakım personeli ister: siparişte ayrılır, uçak düşene ya da satılana dek onda kalır. Uçarken pilotu ve mürettebatı ayrıca gerekir.`,
         `A finished aircraft is delivered to the chosen base's hangar (the nearest base if it is full). Each aircraft needs ${MAINT_CREW} ground crew: assigned when ordered, they stay with it until it is lost or sold. Its pilot and crew are needed on top when it flies.`)
       : L('Biten uçak seçili üssün hangarına teslim edilir.', "A finished aircraft is delivered to the chosen base's hangar.");
@@ -228,7 +233,7 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
       <div class="seg prd-tabs"><button class="${tab === 'ucak' ? 'active' : ''}" data-act="fab-tab" data-v="ucak">${L('Uçaklar', 'Aircraft')}</button><button class="${tab === 'top' ? 'active' : ''}" data-act="fab-tab" data-v="top">${L('Hava savunma', 'Air defence')}</button></div>
       ${pick}
       ${tab === 'ucak' ? `<button class="mini prd-fleet" data-act="fab-fleet" title="${L('Hangi uçak hangi üste', 'Which aircraft is at which base')}">${L('Filo', 'Fleet')} ›</button>` : ''}
-      ${cell('prd-money', 'prd-money', `${w.economyEnabled ? `${L('Hazine', 'Treasury')} <b>${fmtMoney(team.money)}</b>` : ''}${w.personnelEnabled && tab === 'ucak' ? ` <span class="prd-pers" title="${L('Üretimde her uçak için 1 kişi ayrılır', 'One person is assigned per aircraft ordered')}">${ICON.person}<b class="${w.crewFree(s.team) < MAINT_CREW ? 'bad' : ''}">${w.crewFree(s.team)}</b> ${L('boşta', 'free')}</span>` : ''}`)}
+      ${cell('prd-money', 'prd-money', `${w.economyEnabled ? `${L('Hazine', 'Treasury')} <b>${fmtMoney(team.money)}</b>` : ''}${w.personnelOn(s.team) && tab === 'ucak' ? ` <span class="prd-pers" title="${L('Üretimde her uçak için 1 kişi ayrılır', 'One person is assigned per aircraft ordered')}">${ICON.person}<b class="${w.crewFree(s.team) < MAINT_CREW ? 'bad' : ''}">${w.crewFree(s.team)}</b> ${L('boşta', 'free')}</span>` : ''}`)}
     </div>
     ${idle || dest || hangar ? `<div class="prd-sub">${idle}${hangar}${dest}</div>` : ''}
     <div class="prd-list">${rows}</div>
@@ -271,7 +276,7 @@ export function pitBody(game: Game, s: Structure, slot: number): string {
     return `<div class="prd-row">${cell(`pit-${id}-img`, 'prd-thumb', thumbImg('gun', id))}
       <div class="prd-info"><b>${esc(g.name)}</b>${stats(g)}</div>
       ${cell(`pit-${id}-n`, 'prd-n', counter(L('Depoda', 'In stock'), stock[id] ?? 0))}
-      <div class="prd-act"><button class="mini primary" data-act="pit-put" data-id="${id}">${L('Tak', 'Fit')} · ${fmtDur(g.installTime)}</button></div>
+      <div class="prd-act"><button class="mini primary" data-act="pit-put" data-id="${id}">${L('Tak', 'Fit')} · ${jobDur(w.instant(s.team, 'build'), g.installTime)}</button></div>
     </div>`;
   }).join('');
   const hasFactory = w.structures.some((x) => x.team === s.team && x.factory && !x.destroyed);

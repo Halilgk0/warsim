@@ -10,7 +10,7 @@
 import type { Game } from '../game';
 import { L, LANG } from '../i18n';
 import { api, OLD_SITE } from '../net/api';
-import { EARLY_ACCESS_TIER, LEVEL_PRICES, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice } from '../net/shared';
+import { EARLY_ACCESS_TIER, LEVEL_PRICES, SANDBOX_TIER, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice } from '../net/shared';
 import { accountTier, currentAccount, isFounder, refreshSession, testerUntil } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { EARLY } from '../edition';
@@ -164,8 +164,8 @@ export class SupportBox {
       ${row(L('Geri bildirimden katkı puanı', 'Contribution points from feedback'), (t) => `<b>${L(`+%${50 * t}`, `+${50 * t}%`)}</b>`)}
       ${row(L('Tanıtım arası', 'Promo breaks'), (t) => (t >= 3 ? `<b>${L('Yok', 'None')}</b>` : t === 2 ? `<b>${L('45 dk', '45 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>` : `<b>${L('30 dk', '30 min')}</b> <small>${L('hemen kapat', 'skip now')}</small>`))}
       ${row(L('Erken erişim sunucusu: yapım aşamasındaki harita ve özellikler', 'Early access server: maps and features in development'), (t) => (t >= EARLY_ACCESS_TIER ? yes : no))}
-      ${row('Basic sandbox mode',
-        (t) => (t >= EARLY_ACCESS_TIER ? `<span class="sp-now">${L('Erken erişimde', 'In early access')}</span>` : t === 2 ? `<span class="sp-soon">${L('Yakında', 'Upcoming')}</span>` : no))}
+      ${row(L('Basic sandbox mode: kendi kurallarınla maç', 'Basic sandbox mode: matches with your own rules'), (t) => (t >= SANDBOX_TIER ? yes : no))}
+      ${row('Sandbox mode: Video Creator mode', (t) => (t >= 3 ? `<span class="sp-soon">${L('Yakında', 'Coming soon')}</span>` : no))}
     </tbody></table>`;
     const now = tier
       ? `<p class="sp-total">${L(`Şu an <b>${tier}. seviye</b> sendesin (toplam ${dollars(cents)}). Üst seviyeye geçerken yalnız fark ödenir.`, `You are at <b>level ${tier}</b> (total ${dollars(cents)}). Moving up, you pay only the difference.`)}</p>`

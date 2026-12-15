@@ -7,6 +7,7 @@ import type { PerfHint } from '../perfWatch';
 import { sound } from '../audio/sound';
 import { defaultSelection, onBoard, researchBody, stageOf, type ResearchStage, type ResearchTab } from './research';
 import { TECH_BY_ID } from '../sim/tech';
+import { fmtMoney } from '../sim/economy';
 import type { AAWeaponId } from '../sim/structures/airDefense';
 import { townBody, townTitle } from './town';
 import { marketBody, marketTitle, sellCandidate } from './market';
@@ -507,7 +508,8 @@ export class Modals {
           if (gun) while (sold < want && g.world.disposeGun(g.playerTeam, id as AAWeaponId)) sold++;
           else while (sold < want && g.world.disposeAircraft(g.playerTeam, id)) sold++;
           sellQty.set(key, 1);
-          if (sold) g.toast(gun ? L(`${sold} top satıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} sold.`) : L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
+          if (sold && !g.world.economyEnabled) g.toast(gun ? L(`${sold} top elden çıkarıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} scrapped.`) : L(`${sold} uçak elden çıkarıldı.`, `${sold} aircraft scrapped.`));
+          else if (sold) g.toast(gun ? L(`${sold} top satıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} sold.`) : L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
         } else {
           sellArm.spec = key;
           sellArm.at = performance.now();
@@ -559,6 +561,13 @@ export class Modals {
         this.close();
         this.game.build.open('economy');
         break;
+      case 'mk-refill': {
+        // Basic sandbox mode: kasa başta girilen paraya tamamlanır
+        const add = this.game.world.refillMoney(this.game.playerTeam);
+        if (add > 0) this.game.toast(L(`Kasa yenilendi: +${fmtMoney(add)}`, `Treasury refilled: +${fmtMoney(add)}`));
+        this.render();
+        break;
+      }
       case 'town-build':
         this.close();
         this.game.build.open('city');

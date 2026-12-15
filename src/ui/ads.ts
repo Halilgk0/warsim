@@ -1,43 +1,55 @@
 // Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: yılbaşı habercisi (radarda kanatsız
-// temas), destekçi paketi, soğuk hava dalgası (hava haritası), geri bildirim
-// (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
+// temas), destekçi paketi, soğuk hava dalgası (hava haritası), Basic sandbox modu (harekât emri), geri bildirim
+// (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), yine sandbox (başlangıç dönemi), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
 // Ne zaman: maça girişte (harekât başlatılınca ya da kaydı açılınca), maçtan ana menüye çıkışta ve oyunda gerçek oynama süresiyle
 // 30 dakikada bir (2. seviye destekçide 45). 3. seviye destekçide ve erken erişim sunucusunda hiç yok. İlk 1 saatlik oyunda (yeni oyuncu) yok. Google Play
-// uygulamasında yalnız satın almaya yönlendirmeyenler (geri bildirim, ansiklopedi; Play kuralı: uygulamada başka ödeme yoluna
-// yönlendirilmez). Öğreticide, senaryolarda ve kayıt kipinde yok.
+// uygulamasında yalnız satın almaya yönlendirmeyenler (Play kuralı: uygulamada başka ödeme yoluna yönlendirilmez). Sandbox'ın iki
+// tanıtımı orada da çıkar ama yalnız kimde açık olduğunu ve nereden oynandığını söyler (sandboxEnd). Öğreticide, senaryolarda ve
+// kayıt kipinde yok.
 // Süre kalıcı (`warsim.reklam`): oyunu kapatıp açınca sayaç kaldığı yerden sürer. Sayaç yalnız oyun akarken (harekâtta, hız > 0)
 // ilerler; duraklatma, pencere ve reklamın kendisi saymaz.
 // Pencere açıkken simülasyon durur (game.ts tick), ama hiçbir şey kapanmaz ya da sıfırlanmaz: planlayıcı, açık pencereler, seçim
 // ve seçilen oyun hızı olduğu gibi kalır; reklam yalnız üstte bir katmandır. Tuşlar, dokunuşlar ve geri tuşu reklamda kalır.
 
-import { accountTier } from '../persist';
+import { accountTier, currentAccount } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { SPECS } from '../sim/aircraft/specs';
+import { MAX_ENEMIES } from '../sim/campaign';
+import { START_MONEY } from '../sim/economy';
+import { START_ERAS, eraName } from '../sim/eras';
 import { EN, L } from '../i18n';
 import { EARLY } from '../edition';
+import { SANDBOX_TIER, sandboxAccess } from '../net/shared';
+import { SB_MONEY_MAX } from './sandboxMatch';
+import { eraTile } from './sandboxScene';
+import { SUPPORT_ON } from './support';
 
 /**
  * Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez).
  * 2026-12-11 (kullanıcı kararı): Japon uçakları ve beş hangar tanıtımları kalktı, yerine yılbaşı habercisi (radar)
  * ve soğuk hava dalgası (cold) geldi; ikisi arka arkaya gelmesin diye araya destekçi paketi girer.
+ * 2026-12-15 (kullanıcı kararı): Basic sandbox modunun iki tanıtımı (order, era) eklendi, aralarında başka iki tanıtım var.
  */
 const KINDS = [
   { id: 'radar', buy: false },
   { id: 'support', buy: true },
   { id: 'cold', buy: false },
+  { id: 'order', buy: false },
   { id: 'feedback', buy: false },
   { id: 'canyon', buy: false },
+  { id: 'era', buy: false },
   { id: 'encyclopedia', buy: false },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'];
 
 /** Oyunun reklama verdikleri. */
 export interface AdHooks {
-  support(): void;
+  /** Destekçi paketi; level verilirse o seviye seçili açılır. */
+  support(level?: number): void;
   feedback(): void;
 }
 
@@ -49,6 +61,8 @@ const SHOW = 10;
 const MIN = 5;
 /** Maça girişte bekleyen reklam bu kadar sn içinde gösterilemezse (öğretici, yükleme) bırakılır. */
 const ENTER_WAIT = 30;
+/** Hareketli tanıtım, resimleri ve yazı tipleri inince başlar; en geç bu kadar ms sonra. */
+const ART_WAIT = 2500;
 
 interface State {
   /** Toplam oynama (sn, bu cihazda). */
@@ -184,7 +198,7 @@ export class AdBox {
     this.open = 0;
     const instant = tier() >= 1;
     const el = document.createElement('div');
-    el.className = 'ad-wrap';
+    el.className = 'ad-wrap ad-wait';
     el.innerHTML = `<div class="ad-card" role="dialog" aria-modal="true">
       ${ad.html}
       <div class="ad-foot">
@@ -213,6 +227,10 @@ export class AdBox {
     this.closeBtn = el.querySelector<HTMLButtonElement>('.ad-close');
     if (instant) this.closeBtn = null;
     this.bar = el.querySelector<HTMLElement>('.ad-bar i');
+    // Görselin hareketi resimleri ve yazı tipleri inince başlar: yavaş bağlantıda yarım kalan geçiş, boş kalan yazı görünmesin
+    const parts: Promise<unknown>[] = [...el.querySelectorAll<HTMLImageElement>('.ad-art img')].map((i) => i.decode());
+    if (kind === 'order') for (const f of ['Special Elite', 'Kalam']) parts.push(document.fonts.load(`16px '${f}'`));
+    void Promise.race([Promise.allSettled(parts), new Promise((r) => setTimeout(r, ART_WAIT))]).then(() => el.classList.remove('ad-wait'));
   }
 
   private close(): void {
@@ -228,6 +246,10 @@ export class AdBox {
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
     if (kind === 'radar') return { html: this.radar(), label: L('Takipteyim', 'I’m tracking it'), run: () => {} };
     if (kind === 'cold') return { html: this.cold(), label: L('Atkımı aldım', 'Got my scarf'), run: () => {} };
+    if (kind === 'order' || kind === 'era') {
+      const end = this.sandboxEnd();
+      return { html: kind === 'order' ? this.order(end.note) : this.era(end.note), label: end.label, run: end.run };
+    }
     if (kind === 'canyon') return { html: this.canyon(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
     if (kind === 'feedback') return { html: this.feedback(), label: L('Geri bildirim yaz', 'Send feedback'), run: () => this.hooks.feedback() };
     // Ansiklopedi: görselde rastgele bir uçak, düğme ansiklopedinin ana sayfası
@@ -367,6 +389,96 @@ export class AdBox {
           <li>${L('Sıcaklık: −18 °C’ye kadar', 'Temperature: down to −18 °C')}</li>
           <li>${L('Kuzeyden yoğun kar', 'Heavy snow from the north')}</li>
         </ul>
+      </div>`;
+  }
+
+  /**
+   * Sandbox tanıtımlarının alt satırı ve düğmesi. Sitede seviyesi yetmeyen oyuncuya düğme destekçi paketini açar. Google Play
+   * uygulamasında yalnız hangi hesaplarda açık olduğu ve nereden oynandığı yazar; pakete, siteye ve fiyata gönderme yok (Play
+   * kuralı; 2026-12-15 kullanıcı kararı).
+   */
+  private sandboxEnd(): { note: string; label: string; run: () => void } {
+    const t = tier();
+    const where = L('ana menüde “Oyuna başla”nın altında', 'below “Start game” in the main menu');
+    const note = (text: string) => `<p class="ad-open">${badgeSvg(2, '1.9em')}${badgeSvg(3, '1.9em')}<span>${text}</span></p>`;
+    if (sandboxAccess(t)) {
+      return {
+        note: note(L(`Basic sandbox modu <b>hesabında açık</b>: ${where}.`, `Basic sandbox mode is <b>open on your account</b>: ${where}.`)),
+        label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {},
+      };
+    }
+    if (SUPPORT_ON) {
+      return {
+        note: note(L('Basic sandbox modu <b>2. ve 3. seviye</b> destekçilere açık.', 'Basic sandbox mode is open to <b>level 2 and 3</b> supporters.')),
+        label: t ? L('Seviyeni yükselt', 'Upgrade your level') : L('Destekçi ol', 'Become a supporter'),
+        run: () => this.hooks.support(SANDBOX_TIER),
+      };
+    }
+    const guest = currentAccount() ? '' : L(' Böyle bir hesabın varsa giriş yapman yeter.', ' If you have such an account, just log in.');
+    return {
+      note: note(L(`Basic sandbox modu <b>2. ve 3. seviye</b> hesaplarda açık: ${where}.${guest}`, `Basic sandbox mode is open on <b>level 2 and 3</b> accounts: ${where}.${guest}`)),
+      label: L('Anladım', 'Got it'), run: () => {},
+    };
+  }
+
+  /**
+   * Harekât emri (2026-12-15, kullanıcı kararı; Basic sandbox modu): oyunun haritası üstünde daktilo yazılı emir. Olağan değerler
+   * sırayla tükenmez kalemle çizilir, yanına yenisi yazılır (--t başlama, --d yazma süresi), sonunda karargâhın damgası vurulur.
+   * Hepsi 4,5 sn'de biter: ücretsiz oyuncu 5. saniyede kapatabilir. Değerler oyunun kendi sınırları.
+   */
+  private order(note: string): string {
+    const img = `${import.meta.env.BASE_URL}ansiklopedi/arka.webp`;
+    const kr = (n: number) => `${n.toLocaleString(EN ? 'en-US' : 'tr-TR')} kr`;
+    const rows: [string, string, string, number, string][] = [
+      [L('Para', 'Money'), kr(START_MONEY), kr(SB_MONEY_MAX), 0.5, 'M1 12C22 7 40 14 62 9S90 7 99 8'],
+      [L('Rakip', 'Rivals'), L('2 bot', '2 bots'), L(`${MAX_ENEMIES} bot, hepsi saldırgan`, `${MAX_ENEMIES} bots, all aggressive`), 0.75, 'M1 8C25 13 60 6 99 12'],
+      [L('Yakıt', 'Fuel'), L('sınırlı', 'limited'), L('sınırsız', 'unlimited'), 0.45, 'M1 13C30 8 55 12 99 6'],
+    ];
+    let at = 0.6;
+    const lines = rows.map(([name, was, now, d, line]) => {
+      const html = `<p class="or-row" style="--t:${at.toFixed(2)}s;--d:${d}s"><i>${name}</i><s>${was}<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${line}"/></svg></s><em>${now}</em></p>`;
+      at += d + 0.6;
+      return html;
+    }).join('');
+    return `<div class="ad-art ad-order" style="background-image:url('${img}')"><div class="or-sheet">
+        <b class="or-h">${L('HAREKÂT EMRİ', 'OPERATION ORDER')}</b>${lines}
+        <p class="or-sign"><i>${L('Karargâh:', 'HQ:')}</i><span class="sbx-stamp or-stamp"><b>${L('ONAYLANDI', 'APPROVED')}</b></span></p>
+      </div></div>
+      <div class="ad-text">
+        <h2>${L('Bu harekâtın kurallarını sen yazıyorsun', 'You write the rules of this campaign')}</h2>
+        <p class="ad-lead">${L(
+          'Dönemi, rakipleri, parayı ve kuralları sen seç. Karargâh itiraz etmedi.',
+          'Pick the era, the rivals, the money and the rules. Headquarters raised no objection.',
+        )}</p>
+        ${note}
+      </div>`;
+  }
+
+  /**
+   * Başlangıç dönemi (2026-12-15, kullanıcı kararı; Basic sandbox modu): hangarın önünde aynı kamerayla dört dönemin avcısı. Her
+   * 1,25 sn'de sıradaki kare soldan açılır, alttaki dönem kareleri (sandbox penceresindekiler) üstünde çerçeve kayar; 4,3 sn'de sonda.
+   * Uçaklar ABD'nin gerçek başlangıç avcıları (sim/eras.ts eraFleet: P-40E, F6F-5, F-80C, F-86F). Filo değişirse kareler
+   * (public/reklam/donem-1…4.webp) yeniden çekilir; dördünde de arka plan birebir aynı olmalı.
+   */
+  private era(note: string): string {
+    const base = import.meta.env.BASE_URL;
+    const ids = ['p40e', 'f6f5', 'f80c', 'f86f'];
+    const art = `<div class="ad-art ad-era">
+        <div class="er-shots">${START_ERAS.map((e, i) => `<img src="${base}reklam/donem-${e}.webp" alt="" style="--k:${i}">`).join('')}</div>
+        <span class="ad-tag">${L('Harekâtın 1. günü', 'Day 1 of the campaign')}</span>
+        <div class="er-pick">
+          <div class="er-names">${START_ERAS.map((e, i) => `<b style="--k:${i}">${eraName(e)}</b>`).join('')}</div>
+          <div class="er-tiles">${START_ERAS.map((e, i) => `<span class="er-tile">${eraTile(e, `${base}uretim/kart-${ids[i]}.webp`, false)}</span>`).join('')}<i class="er-cur"></i></div>
+        </div>
+      </div>`;
+    return `${art}
+      <div class="ad-text">
+        <h2>${L('Ya ilk günden jetlerin olsaydı?', 'What if you had jets from day one?')}</h2>
+        <p class="ad-lead">${L(
+          'Sandbox’ta hangi dönemden başlayacağını sen seçersin. Filon, paran ve araştırman o döneme göre hazır gelir.',
+          'In sandbox mode you choose which era you start in. Your fleet, money and research come ready for it.',
+        )}</p>
+        ${note}
       </div>`;
   }
 

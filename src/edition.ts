@@ -22,11 +22,6 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     en: 'Customisation and holiday looks: two looks per aircraft in the main menu (snowy, string lights, decorated); the bulbs twinkle at night and the decorations show on your own aircraft. First event preparation, with rarities.',
   },
   {
-    id: 'sandbox',
-    tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası, haritada üs yeri ve her botun ülkesi; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
-    en: 'Basic sandbox mode: starting money, your base position and each bot’s nation in New campaign; in game, the Menu switches off build, research and production times.',
-  },
-  {
     id: 'yilbasi-sandik',
     tr: 'Yılbaşı ikmal sandığı: ana menüdeki mağazadan sandık al (deneme süresince ücretsiz); bombardıman uçağı sandığı paraşütle atar, içinden beş nadirlik basamağından bir görünüm çıkar. Garantiler var, aynı görünüm iki kez çıkmaz. Hangarda ve özelleştirmede uçak artık sürükleyerek çevrilir.',
     en: 'New Year supply crate: get crates from the shop in the main menu (free during the test); a bomber drops each crate by parachute and it holds a look from one of five rarity tiers. Guarantees included, and no look comes twice. In the hangar and customisation you now turn the aircraft by dragging.',

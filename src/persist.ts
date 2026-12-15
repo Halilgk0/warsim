@@ -8,7 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats } from './net/shared';
+import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats, type SandboxStats } from './net/shared';
 import { EARLY } from './edition';
 import { legacyCampaign } from './saveSlots';
 import { dropAccountStats } from './net/statsOutbox';
@@ -74,6 +74,8 @@ export interface SaveMeta {
   mapSize?: number;
   /** Harekâtın kimliği (World.campaignId; 2026-12-12'den önceki kayıtlarda yok): otomatik kayıt yalnız kendi harekâtının üstüne yazar. */
   campaign?: string;
+  /** Sandbox harekâtı (2026-12-15'ten önceki kayıtlarda yazmaz). */
+  sandbox?: true;
   /** Kayıt biçimi sürümü. */
   v?: number;
   /** Kayıt yeri (1..5). Yoksa kayıt yerlerinden önceki fazla kayıt: temizlenmeyi bekler. */
@@ -222,6 +224,8 @@ export interface Profile {
   /** Ülke başına oynama (2026-12-10; ülkesi bilinen harekâtlar, en çok oynanan önce) ve en çok uçurulan uçaklar. Eski sunucu göndermez. */
   nations?: NationStats[];
   aircraft?: AircraftStats[];
+  /** Sandbox harekâtları (2026-12-15): öbür skorlardan ayrı. Hiç oynanmadıysa ve eski sunucuda yok. */
+  sandbox?: SandboxStats;
 }
 
 export interface FeedbackItem {
@@ -603,6 +607,7 @@ export async function writeSave(account: string, title: string, kind: SaveKind, 
     enemies: data.setup?.enemies ?? Math.max(0, data.teams.length - 1), money: Math.round(me?.money ?? 0),
     structures: data.structures.filter((s) => s.team === data.playerTeam && s.hp > 0).length,
     mapId: data.mapId, mapSize: data.mapSize, v: data.v, slot, ...(data.campaign ? { campaign: data.campaign } : {}),
+    ...(me?.sandbox ? { sandbox: true as const } : {}),
   };
   const json = JSON.stringify(data);
   await localPut({ ...meta, synced: false }, json);

@@ -15,8 +15,9 @@ import { aircraftThumb } from '../render/thumbs';
 import { BASE_UPGRADE_COST, STRUCTURE_COST, fmtMoney, richnessName, richnessTier } from '../sim/economy';
 import { skillName } from './hud';
 import { settings, saveSettings } from './settings';
-import { $, bar, esc, fmtDur, hpColor, nf, pct } from './dom';
+import { $, bar, esc, fmtDur, hpColor, jobDur, nf, pct } from './dom';
 import { pressedIn } from './press';
+import { structDesc } from './structText';
 import { L, LOCALE, count, lower } from '../i18n';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
@@ -89,23 +90,34 @@ export class LeftPanel {
     const near = w.structures.filter((x) => x !== s && x.team === s.team && x.def.category === 'city' && Math.hypot(x.pos.x - s.pos.x, x.pos.z - s.pos.z) < 800).length;
     return `
       ${this.head(s)}
-      <p class="muted">${esc(d.desc)}</p>
+      <p class="muted">${esc(structDesc(w, s.team, s.kind))}</p>
       <div class="kv">
         ${d.population ? `<span>${L('Nüfus', 'Population')}</span><span>${nf.format(d.population)}</span>` : ''}
         ${d.jobs ? `<span>${L('İş yeri', 'Jobs')}</span><span>${nf.format(d.jobs)}</span>` : ''}
-        ${w.houseOutput(s) ? `<span>${L('Kira', 'Rent')}</span><span>${nf.format(w.houseOutput(s) * 60)} kr/${L('dk', 'min')}${w.parksNear(s) ? ` (${L('park', 'parks')} +%${w.parksNear(s) * 10})` : ''}</span>` : ''}
+        ${w.economyEnabled && w.houseOutput(s) ? `<span>${L('Kira', 'Rent')}</span><span>${nf.format(w.houseOutput(s) * 60)} kr/${L('dk', 'min')}${w.parksNear(s) ? ` (${L('park', 'parks')} +%${w.parksNear(s) * 10})` : ''}</span>` : ''}
         <span>${L('Taban', 'Footprint')}</span><span>${Math.round(d.halfW * 2)} × ${Math.round(d.halfL * 2)} m</span>
         <span>${L('Yakındaki bina', 'Buildings nearby')}</span><span>${near}</span>
       </div>
       <h3>${L('Şehir geneli', 'Whole city')}</h3>
       <div class="kv">
         <span>${L('Toplam nüfus', 'Total population')}</span><span>${nf.format(pop)}</span>
-        <span>${L('Toplam kira', 'Total rent')}</span><span>${nf.format(w.houseRate(s.team))} kr/${L('dk', 'min')}</span>
+        ${w.economyEnabled ? `<span>${L('Toplam kira', 'Total rent')}</span><span>${nf.format(w.houseRate(s.team))} kr/${L('dk', 'min')}</span>` : ''}
       </div>
-      <p class="note">${L(
-        'Evler personel barındırır (ev 2–4, apartman 16 kişi) ve kira getirir. 300 m içindeki her park kirayı %10 artırır.',
-        'Houses hold personnel (a house 2–4 people, an apartment block 16) and pay rent. Each park within 300 m adds 10% to the rent.',
-      )}</p>`;
+      <p class="note">${this.homesNote(s.team)}</p>`;
+  }
+
+  /** Evlerin ne işe yaradığı: personel ya da para kuralı kapalı maçta (basic sandbox mode) o kısım söylenmez. */
+  private homesNote(team: number): string {
+    const w = this.game.world;
+    const park = L('300 m içindeki her park kirayı %10 artırır.', 'Each park within 300 m adds 10% to the rent.');
+    if (w.personnelOn(team)) {
+      return w.economyEnabled
+        ? `${L('Evler personel barındırır (ev 2–4, apartman 16 kişi) ve kira getirir.', 'Houses hold personnel (a house 2–4 people, an apartment block 16) and pay rent.')} ${park}`
+        : L('Evler personel barındırır (ev 2–4, apartman 16 kişi).', 'Houses hold personnel (a house 2–4 people, an apartment block 16).');
+    }
+    return w.economyEnabled
+      ? `${L('Bu maçta personel gerekmez; evler kira getirir.', 'No personnel needed in this match; houses pay rent.')} ${park}`
+      : L('Bu maçta para ve personel kuralı yok: evler yalnız kasabanı büyütür.', 'This match has no money or personnel rules: houses simply grow your town.');
   }
 
   // ------------------------------------------------------------------ belediye
@@ -117,23 +129,23 @@ export class LeftPanel {
     const roads = w.roads.filter((r) => r.team === s.team).reduce((a, r) => a + Math.hypot(r.bx - r.ax, r.bz - r.az), 0);
     return `
       ${this.head(s)}
-      <p class="muted">${esc(s.def.desc)}</p>
+      <p class="muted">${esc(structDesc(w, s.team, s.kind))}</p>
       <div class="kv">
         <span>${L('Nüfus', 'Population')}</span><span>${nf.format(t.personnel.capacity)}</span>
         <span>${L('Konut', 'Homes')}</span><span>${homes}</span>
         <span>${L('Yollar', 'Roads')}</span><span>${nf.format(roads)} m</span>
-        <span>${L('Toplam kira', 'Total rent')}</span><span>${nf.format(w.houseRate(s.team))} kr/${L('dk', 'min')}</span>
+        ${w.economyEnabled ? `<span>${L('Toplam kira', 'Total rent')}</span><span>${nf.format(w.houseRate(s.team))} kr/${L('dk', 'min')}</span>` : ''}
       </div>
       <button class="wide primary" data-act="town">${L('Belediye ekranı ›', 'Town hall screen ›')}</button>
-      <button class="wide" data-act="market">${L('Hazine ›', 'Treasury ›')}</button>
+      ${w.economyEnabled ? `<button class="wide" data-act="market">${L('Hazine ›', 'Treasury ›')}</button>` : ''}
       <div class="btn-row">
         <button data-act="open-road">${L('Yol ekle', 'Add a road')}</button>
         <button data-act="open-build">${L('Ev kur', 'Build houses')}</button>
       </div>
-      <p class="note">${L(
-        'Belediye ekranında şehrin gelir ve giderleri, süren araştırma, üretim ve inşaatlar görünür. Evler ancak yolların yanına kurulur; yeni sokaklar mevcut bir yoldan başlar.',
-        'The town hall screen shows the town\'s income and spending, and research, production and construction under way. Houses can only be built beside roads; new streets start from an existing road.',
-      )}</p>`;
+      <p class="note">${w.economyEnabled
+        ? L('Belediye ekranında şehrin gelir ve giderleri, süren araştırma, üretim ve inşaatlar görünür.', 'The town hall screen shows the town\'s income and spending, and research, production and construction under way.')
+        : L('Belediye ekranında süren araştırma, üretim ve inşaatlar görünür.', 'The town hall screen shows research, production and construction under way.')} ${L(
+        'Evler ancak yolların yanına kurulur; yeni sokaklar mevcut bir yoldan başlar.', 'Houses can only be built beside roads; new streets start from an existing road.')}</p>`;
   }
 
   // ------------------------------------------------------------------ itfaiye
@@ -155,13 +167,14 @@ export class LeftPanel {
       const block = w.fireUpgradeBlock(s);
       const cost = FIRE_UPGRADE_COST[f.level + 1];
       up = `<button class="wide primary" data-act="fire-up" ${block ? 'disabled' : ''}>${L(`${f.level + 1}. seviyeye yükselt`, `Upgrade to level ${f.level + 1}`)}${this.cost(cost)}</button>
-        <p class="note">${block ? `<b class="bad">${esc(block)}.</b> ` : ''}${L(
+        <p class="note">${block ? `<b class="bad">${esc(block)}.</b> ` : ''}${w.personnelOn(s.team) ? L(
           `+${FIRE_UPGRADE_STAFF} personel (${FIRE_UPGRADE_STAFF} boşta kişi ister), kapsama ${FIRE_RADIUS[f.level + 1]} m, bina büyür.`,
-          `+${FIRE_UPGRADE_STAFF} staff (needs ${FIRE_UPGRADE_STAFF} free people), ${FIRE_RADIUS[f.level + 1]} m coverage, a bigger building.`)}</p>`;
+          `+${FIRE_UPGRADE_STAFF} staff (needs ${FIRE_UPGRADE_STAFF} free people), ${FIRE_RADIUS[f.level + 1]} m coverage, a bigger building.`)
+          : L(`Kapsama ${FIRE_RADIUS[f.level + 1]} m, bina büyür.`, `${FIRE_RADIUS[f.level + 1]} m coverage, a bigger building.`)}</p>`;
     }
     return `
       ${this.head(s)}
-      <p class="muted">${esc(s.def.desc)}</p>
+      <p class="muted">${esc(structDesc(w, s.team, s.kind))}</p>
       <div class="kv">
         <span>${L('Seviye', 'Level')}</span><span>${f.level} / 3</span>
         <span>${L('Kadro', 'Staff')}</span><span>${L(`${FIRE_STAFF[f.level]} kişi · ${f.staff - f.out - f.selfCrew} merkezde`, `${FIRE_STAFF[f.level]} · ${f.staff - f.out - f.selfCrew} at the station`)}</span>
@@ -189,18 +202,19 @@ export class LeftPanel {
     const dmg = s.hp < s.maxHp ? L(` · hasar yüzünden %${Math.round((1 - (0.3 + 0.7 * (s.hp / s.maxHp))) * 100)} düşük`, ` · ${Math.round((1 - (0.3 + 0.7 * (s.hp / s.maxHp))) * 100)}% lower from damage`) : '';
     return `
       ${this.head(s)}
-      <p class="muted">${esc(s.def.desc)}</p>
+      ${w.economyEnabled ? `<p class="muted">${esc(s.def.desc)}</p>` : ''}
       <div class="kv">
-        <span>${L('Damar', 'Vein')}</span><span>${rich}</span>
+        <span>${L('Damar', 'Vein')}</span><span>${rich}</span>${w.economyEnabled ? `
         <span>${L('Üretim', 'Output')}</span><span>${s.active ? `${fmtMoney(out)}/${L('dk', 'min')}${dmg}` : `${L('inşaat', 'building')} ${pct(s.build)}`}</span>
         <span>${L('Toplam kazanç', 'Total earned')}</span><span>${fmtMoney(s.earned)}</span>
-        <span>${L('Geri ödeme', 'Payback')}</span><span>${s.active && out > 0 ? `≈ ${fmtDur((STRUCTURE_COST.mine / out) * 60)}` : '—'}</span>
+        <span>${L('Geri ödeme', 'Payback')}</span><span>${s.active && out > 0 ? `≈ ${fmtDur((STRUCTURE_COST.mine / out) * 60)}` : '—'}</span>` : ''}
       </div>
-      <p class="note">${L(
+      ${w.economyEnabled ? `<p class="note">${L(
         'Damarın verimi yerden yere çok değişir ve haritada görünmez; kurmadan bilinmez. Düşman madenleri de bombalanabilir: yıkılan ocak ganimet getirir.',
         'Yield varies a lot from place to place and is not shown on the map; you only find out by building. Enemy mines can be bombed too: a destroyed mine brings loot.',
       )}</p>
-      <button class="wide" data-act="market">${L('Hazine ›', 'Treasury ›')}</button>`;
+      <button class="wide" data-act="market">${L('Hazine ›', 'Treasury ›')}</button>`
+        : `<p class="note">${L('Bu maçta her şey bedava: maden gelir getirmez.', 'Everything is free in this match: mines bring in no income.')}</p>`}`;
   }
 
   /** Maliyet etiketi (para kuralları kapalıysa boş). */
@@ -245,8 +259,10 @@ export class LeftPanel {
   private repairRow(s: Structure): string {
     const w = this.game.world;
     if (s.team !== this.game.playerTeam || !s.active || s.hp >= s.maxHp) return '';
+    // Sandbox anında onarımı: dokununca biter (kasa yetmezse yettiği kadar), itfaiyenin baktığı binada da
+    const fast = w.instant(s.team, 'repair');
     // İtfaiyenin baktığı bina: paralı onarım yok, ekibin durumu
-    if (w.fireCovers(s)) {
+    if (w.fireCovers(s) && !(fast && !s.fire)) {
       if (s.fire) return '';
       let st = L('itfaiye ekibi bekleniyor', 'waiting for a fire crew');
       for (const o of w.structures) {
@@ -259,10 +275,12 @@ export class LeftPanel {
     const est = w.repairEstimate(s);
     const cost = est.cost ? ` · ≈ ${fmtMoney(est.cost)}` : '';
     if (s.repairing) {
-      const wait = w.repairWait(s);
-      const st = wait > 0 ? L(`vurulduğu için ${fmtDur(wait)} bekliyor`, `paused ${fmtDur(wait)} after being hit`) : `${L('kalan', 'left')} ${fmtDur(est.time)}${cost}`;
+      const wait = fast ? 0 : w.repairWait(s);
+      const st = fast ? `${L('para bekliyor', 'waiting for money')}${cost}`
+        : wait > 0 ? L(`vurulduğu için ${fmtDur(wait)} bekliyor`, `paused ${fmtDur(wait)} after being hit`) : `${L('kalan', 'left')} ${fmtDur(est.time)}${cost}`;
       return `<div class="frow repair"><span>🔧 ${L('Onarılıyor', 'Repairing')} · ${st}</span><button class="link" data-act="repair-stop">${L('Durdur', 'Stop')}</button></div>`;
     }
+    if (fast) return `<button class="wide" data-act="repair" title="${L('Sandbox: onarım anında biter.', 'Sandbox: repairs finish at once.')}">${L('Onar', 'Repair')} · ${L('anında', 'instant')}${cost}</button>`;
     // Radar, batarya ve maden: yola bağlanıp itfaiye alanına alınırsa yarı fiyatına onarılır
     const tip = s.kind === 'radar' || s.kind === 'aa' || s.kind === 'mine'
       ? `<p class="note">${L('Bu yapıya bir yol bağlarsan ve bir itfaiye merkezinin alanındaysa itfaiye yarı fiyatına onarır.', 'Connect a road to this structure and, if it is inside a fire station\'s area, crews repair it for half the price.')}</p>` : '';
@@ -295,7 +313,7 @@ export class LeftPanel {
       if (s.aa && s.active) sub += ` · ${s.aa.mounts.map((m) => AA_WEAPONS[m.weapon].short).join(', ')}${s.aa.job ? ` · <i>${L('yükseltiliyor', 'upgrading')}</i>` : ''}`;
       if (s.factory && s.active) sub += s.factory.queue.length ? ` · ${L('üretimde', 'building')} ${esc(SPECS[s.factory.queue[0].specId].abbr)}` : ` · ${L('boşta', 'idle')}`;
       if (s.radar && s.active) sub += ` · ${L(`${s.radar.lastCount} temas`, count(s.radar.lastCount, 'contact'))}`;
-      if (s.kind === 'mine' && s.active) sub += ` · ${lower(richnessName(s.richness))} · ${fmtMoney(w.mineOutput(s) * 60)}/${L('dk', 'min')}`;
+      if (s.kind === 'mine' && s.active) sub += ` · ${lower(richnessName(s.richness))}${w.economyEnabled ? ` · ${fmtMoney(w.mineOutput(s) * 60)}/${L('dk', 'min')}` : ''}`;
       return `<button class="row-btn" data-act="sel-struct" data-id="${s.id}"><span>${KIND_ICON[s.kind]} ${esc(s.name)}</span><small>${sub}</small></button>`;
     }).join('');
 
@@ -316,7 +334,7 @@ export class LeftPanel {
         )}
         <button class="link" data-act="market">${L('Hazine ›', 'Treasury ›')}</button> <button class="link" data-act="open-econ">${L('İnşa › Ekonomi', 'Build › Economy')}</button></small></div>` : '';
     const pers = w.teams[me].personnel;
-    const persHtml = w.personnelEnabled ? `
+    const persHtml = w.personnelOn(me) ? `
       <h3>${L('Personel', 'Personnel')}</h3>
       <div class="frow pers"><b>${L(`${w.crewFree(me)} kişi boşta`, `${w.crewFree(me)} free`)}</b> · ${L(`${pers.reserved} uçuşta`, `${pers.reserved} flying`)} · ${L(`${w.maintOf(me)} bakımda`, `${w.maintOf(me)} ground crew`)} · ${L(`konut ${pers.capacity} kişilik`, `housing for ${pers.capacity}`)}${pers.people < pers.capacity ? L(` · ${pers.capacity - pers.people} eksik, yerine geliyor`, ` · ${pers.capacity - pers.people} short, replacements on the way`) : ''}
         <small>${L(
@@ -328,7 +346,7 @@ export class LeftPanel {
       <h3>${L('Hava üsleri', 'Airbases')}</h3><div class="list">${baseRows || `<p class="muted">${L('Hava üssü yok.', 'No airbases.')}</p>`}</div>
       ${baseRows ? `<button class="wide" data-act="fleet">${L('Filo: hangi uçak hangi üste', 'Fleet: which aircraft is where')}</button>` : ''}
       ${others.length ? `<h3>${L('Yapılar', 'Structures')}</h3><div class="list">${otherRows}</div>` : ''}
-      ${city.length ? `<h3>${L('Şehir', 'City')}</h3><div class="frow"><b>${L(`${city.length} bina`, count(city.length, 'building'))}</b> · ${L('nüfus', 'population')} ${nf.format(cityPop)} · ${L('kira', 'rent')} ${fmtMoney(w.houseRate(me))}/${L('dk', 'min')}${cityBuilding ? ` · ${cityBuilding} ${L('inşaat', 'under construction')}` : ''}</div>` : ''}
+      ${city.length ? `<h3>${L('Şehir', 'City')}</h3><div class="frow"><b>${L(`${city.length} bina`, count(city.length, 'building'))}</b> · ${L('nüfus', 'population')} ${nf.format(cityPop)}${w.economyEnabled ? ` · ${L('kira', 'rent')} ${fmtMoney(w.houseRate(me))}/${L('dk', 'min')}` : ''}${cityBuilding ? ` · ${cityBuilding} ${L('inşaat', 'under construction')}` : ''}</div>` : ''}
       ${enemy.length ? `<h3>${L('Bilinen düşman hedefleri', 'Known enemy targets')}</h3><div class="list enemy-list">${enemyRows}</div>` : ''}`;
   }
 
@@ -369,13 +387,13 @@ export class LeftPanel {
       if (ab.upgrades.has(k)) return `<div class="frow done"><span><b>✓ ${d.name}</b><small>${esc(d.desc)}</small></span></div>`;
       if (ab.job?.key === k) return `<div class="frow"><span><b>${d.name}</b><small>${L('inşaat', 'building')} · ${fmtDur(ab.job.left)}</small>${bar((1 - ab.job.left / ab.job.total) * 100, 'var(--warn)', true)}</span></div>`;
       const c = BASE_UPGRADE_COST[k];
-      return `<button class="opt" data-act="base-up" data-key="${k}" ${ab.job || !s.active || !this.afford(c) ? 'disabled' : ''}><span><b>${d.name}</b><br><small>${esc(d.desc)}</small></span><small>${this.cost(c)} ${fmtDur(d.time)}</small></button>`;
+      return `<button class="opt" data-act="base-up" data-key="${k}" ${ab.job || !s.active || !this.afford(c) ? 'disabled' : ''}><span><b>${d.name}</b><br><small>${esc(d.desc)}</small></span><small>${this.cost(c)} ${jobDur(w.instant(s.team, 'build'), d.time)}</small></button>`;
     }).join('');
     const fac = w.structures.find((x) => x.attachedTo === s.id && !x.destroyed);
     const facChk = w.checkBaseFactory(ab);
     const facRow = fac
       ? `<button class="opt" data-act="sel-struct" data-id="${fac.id}"><span><b>▣ ${esc(fac.name)}</b><br><small>${fac.build < 1 ? `${L('inşaat', 'building')} ${pct(fac.build)}` : fac.factory!.queue.length ? `${L('üretimde', 'building')} ${esc(SPECS[fac.factory!.queue[0].specId].abbr)}` : L('boşta', 'idle')} — ${L('ürünler doğrudan bu hangara', 'output goes straight to this hangar')}</small></span><small>${L('git ›', 'go ›')}</small></button>`
-      : `<button class="opt" data-act="base-fac" ${facChk.ok ? '' : 'disabled'}><span><b>▣ ${L('Uçak fabrikası (üssün yanına)', 'Aircraft factory (next to the base)')}</b><br><small>${facChk.ok ? L('Ürettiği uçaklar doğrudan bu üssün hangarına girer.', 'The aircraft it builds go straight into this base\'s hangar.') : esc(facChk.reason ?? '')}</small></span><small>${this.cost(STRUCTURE_COST.factory)} ${fmtDur(STRUCTURE_DEFS.factory.buildTime)}</small></button>`;
+      : `<button class="opt" data-act="base-fac" ${facChk.ok ? '' : 'disabled'}><span><b>▣ ${L('Uçak fabrikası (üssün yanına)', 'Aircraft factory (next to the base)')}</b><br><small>${facChk.ok ? L('Ürettiği uçaklar doğrudan bu üssün hangarına girer.', 'The aircraft it builds go straight into this base\'s hangar.') : esc(facChk.reason ?? '')}</small></span><small>${this.cost(STRUCTURE_COST.factory)} ${jobDur(w.instant(s.team, 'build'), STRUCTURE_DEFS.factory.buildTime)}</small></button>`;
     return `
       ${this.head(s)}
       <div class="btn-row">
@@ -416,7 +434,7 @@ export class LeftPanel {
       if (!o) return '';
       const ok = o.enabled && this.afford(o.cost);
       const why = !o.enabled ? o.reason ?? o.detail : ok ? o.detail : `${L('Para yetmiyor', 'Not enough money')} (${fmtMoney(o.cost)})`;
-      return `<button class="mini ${ok ? 'primary' : ''}" data-act="aa-up" data-key="${o.key}" ${ok ? '' : 'disabled'} title="${esc(why)}">${label} · ${econ && o.cost > 0 ? `${fmtMoney(o.cost)} · ` : ''}${fmtDur(o.time)}</button>`;
+      return `<button class="mini ${ok ? 'primary' : ''}" data-act="aa-up" data-key="${o.key}" ${ok ? '' : 'disabled'} title="${esc(why)}">${label} · ${econ && o.cost > 0 ? `${fmtMoney(o.cost)} · ` : ''}${jobDur(w.instant(s.team, 'build'), o.time)}</button>`;
     };
     // Silah yuvaları: dokununca seçim penceresi açılır
     let pits = '';
@@ -471,7 +489,7 @@ export class LeftPanel {
     if (!t) return '';
     if (r.isActive(id)) return `<small class="inst">${L('araştırılıyor', 'researching')} ${pct(r.slots[r.slotOf(t)].current?.progress ?? 0)}</small>`;
     if (r.isQueued(id)) return `<small class="inst">${L('sırada', 'queued')}</small>`;
-    return `<button class="mini" data-act="enqueue" data-id="${id}" title="${esc(t.desc)}">${L('Araştır', 'Research')} · ${fmtDur(t.time)}</button>`;
+    return `<button class="mini" data-act="enqueue" data-id="${id}" title="${esc(t.desc)}">${L('Araştır', 'Research')} · ${jobDur(this.game.world.instant(this.game.playerTeam, 'research'), t.time)}</button>`;
   }
 
   // ------------------------------------------------------------------ radar
@@ -529,7 +547,7 @@ export class LeftPanel {
     const own = this.game.world.airbasesOf(this.game.playerTeam).some((b) => b.usable);
     return `
       ${this.head(s)}
-      <p class="muted">${esc(STRUCTURE_DEFS[s.kind].desc)}</p>
+      <p class="muted">${esc(structDesc(this.game.world, this.game.playerTeam, s.kind))}</p>
       ${s.aa ? `<p class="muted small">${L(`Gözlenen silahlar: ${s.aa.mounts.length} çukur`, `Observed guns: ${count(s.aa.mounts.length, 'pit')}`)}</p>` : ''}
       <button class="wide primary" data-act="attack" ${own && !s.destroyed ? '' : 'disabled'}>${L('Bu hedefe saldırı planla', 'Plan a strike on this target')}</button>`;
   }

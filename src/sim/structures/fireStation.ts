@@ -132,10 +132,12 @@ export class FireStation {
     // oranda küçülür (staffRatio): kimsesiz merkez çalışmaz
     const selfMax = 1 + this.level;
     const staff = Math.floor(this.staff * world.staffRatio(s.team) + 1e-6);
+    // Sandbox anında onarım: son isabeti beklemeden, kasanın yettiği kadarı bir seferde
+    const fast = world.instant(s.team, 'repair');
     this.selfCrew = s.hp < s.maxHp ? Math.max(0, Math.min(staff - this.out, selfMax)) : 0;
-    if (this.selfCrew > 0 && world.time - s.lastHit >= FIRE_DELAY) {
-      const dh = Math.min(s.maxHp - s.hp, (s.maxHp / FIRE_REPAIR_TIME) * (this.selfCrew / selfMax) * dt);
-      if (world.chargeRepair(s, dh, FIRE_COST_RATE)) s.hp += dh;
+    if (this.selfCrew > 0 && (fast || world.time - s.lastHit >= FIRE_DELAY)) {
+      const dh = fast ? world.affordableRepair(s, s.maxHp - s.hp, FIRE_COST_RATE) : Math.min(s.maxHp - s.hp, (s.maxHp / FIRE_REPAIR_TIME) * (this.selfCrew / selfMax) * dt);
+      if (dh > 0 && world.chargeRepair(s, dh, FIRE_COST_RATE)) s.hp += dh;
     }
     for (let i = this.crews.length - 1; i >= 0; i--) {
       const c = this.crews[i];
@@ -144,9 +146,9 @@ export class FireStation {
         if (!target || target.destroyed || target.hp >= target.maxHp) {
           if (target && !target.destroyed) this.repaired++;
           this.turnBack(c);
-        } else if (world.time - target.lastHit >= 8) {
-          const dh = Math.min(target.maxHp - target.hp, (target.maxHp / FIRE_REPAIR_TIME) * dt);
-          if (world.chargeRepair(target, dh, FIRE_COST_RATE)) target.hp += dh;
+        } else if (fast || world.time - target.lastHit >= 8) {
+          const dh = fast ? world.affordableRepair(target, target.maxHp - target.hp, FIRE_COST_RATE) : Math.min(target.maxHp - target.hp, (target.maxHp / FIRE_REPAIR_TIME) * dt);
+          if (dh > 0 && world.chargeRepair(target, dh, FIRE_COST_RATE)) target.hp += dh;
         }
         continue;
       }
@@ -174,8 +176,11 @@ export class FireStation {
     const taken = new Set<number>();
     for (const o of world.structures) if (o.fire) for (const c of o.fire.crews) if (c.state !== 'back') taken.add(c.targetId);
     const need = new Map<Structure, number>();
+    // Sandbox anında onarımı: ekip hemen çıkar; elle onarılan binaya gitmez
+    const fast = world.instant(s.team, 'repair');
+    const wait = fast ? 0 : FIRE_DELAY;
     const list = world.structures.filter((o) => {
-      if (o === s || o.team !== s.team || !o.active || o.hp >= o.maxHp - 0.5 || taken.has(o.id) || world.time - o.lastHit < FIRE_DELAY) return false;
+      if (o === s || o.team !== s.team || !o.active || o.hp >= o.maxHp - 0.5 || taken.has(o.id) || (fast && o.repairing) || world.time - o.lastHit < wait) return false;
       if (!stationReaches(world, s, o)) return false;
       const n = fireCrewFor(world, o);
       if (n > 0) need.set(o, n);

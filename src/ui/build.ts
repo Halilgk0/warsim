@@ -8,8 +8,9 @@ import {
 import { TECH_BY_ID } from '../sim/tech';
 import { HOUSE_INCOME, ROAD_COST, fmtMoney } from '../sim/economy';
 import { ROAD_MAX, TOWN_ROAD } from '../sim/roads';
-import { $, esc, fmtDur, nf } from './dom';
+import { $, esc, jobDur, nf } from './dom';
 import { pressedIn } from './press';
+import { structDesc } from './structText';
 import { L, count } from '../i18n';
 
 export class BuildBar {
@@ -105,22 +106,23 @@ export class BuildBar {
       const count = mine.filter((s) => s.kind === k).length;
       const cost = w.structureCost(g.playerTeam, k);
       const poor = econ && team.money < cost;
+      const desc = structDesc(w, g.playerTeam, k);
       const costHtml = econ ? `<span class="cost ${poor ? 'no' : ''}">${fmtMoney(cost)}</span>` : '';
       const stats = [
-        `${fmtDur(d.buildTime)}`,
+        jobDur(w.instant(g.playerTeam, 'build'), d.buildTime),
         `${Math.round(d.halfW * 2)}×${Math.round(d.halfL * 2)} m`,
         d.population ? L(`${d.population} kişi`, `${d.population} people`) : '',
-        HOUSE_INCOME[k] ? `+${HOUSE_INCOME[k]} kr/${L('dk', 'min')}` : '',
-        k === 'park' ? L('evlere +%10 kira', 'houses +10% rent') : '',
+        econ && HOUSE_INCOME[k] ? `+${HOUSE_INCOME[k]} kr/${L('dk', 'min')}` : '',
+        econ && k === 'park' ? L('evlere +%10 kira', 'houses +10% rent') : '',
         k === 'townhall' ? L(`${TOWN_ROAD} m cadde`, `${TOWN_ROAD} m street`) : '',
-        k === 'firestation' ? L('4 boşta personel', '4 free personnel') : '',
+        k === 'firestation' && w.personnelOn(g.playerTeam) ? L('4 boşta personel', '4 free personnel') : '',
         d.jobs ? L(`iş ${d.jobs}`, `${d.jobs} jobs`) : '',
       ].filter(Boolean).join(' · ');
-      return `<button class="bcard ${active === k ? 'active' : ''} ${poor ? 'poor' : ''}" data-kind="${k}" ${locked ? 'disabled' : ''} title="${esc(d.desc)}${poor ? L(' — para yetmiyor', ' — not enough money') : ''}">
+      return `<button class="bcard ${active === k ? 'active' : ''} ${poor ? 'poor' : ''}" data-kind="${k}" ${locked ? 'disabled' : ''} title="${esc(desc)}${poor ? L(' — para yetmiyor', ' — not enough money') : ''}">
         <span class="btop"><span class="bicon">${STRUCT_GLYPH[k]}</span>${costHtml}${count ? `<span class="bcount">${count}</span>` : ''}</span>
         <b>${d.name}</b>
         <small>${locked ? `${L('Araştırma', 'Research')}: ${esc(TECH_BY_ID[d.requires!].name)}` : stats}</small>
-        <small class="bdesc">${esc(d.desc)}</small>
+        <small class="bdesc">${esc(desc)}</small>
       </button>`;
     });
     // Yol: yapı değil, iki noktayla çizilir (belediye kartından sonra)
@@ -135,8 +137,8 @@ export class BuildBar {
         <small class="bdesc">${esc(desc)}</small>
       </button>`);
       // Yol kaldırma (2026-11-20): belediyenin ana caddesi dışındaki yollar; bedelin yarısı iade
-      const ddesc = L('Bir yol parçasını kaldır: bedelinin yarısı geri döner. Belediyenin ana caddesi kalkmaz; yanındaki evler yerinde kalır.',
-        "Remove a piece of road: half its cost comes back. The town hall's main street stays; houses beside it stay too.");
+      const ddesc = L(`Bir yol parçasını kaldır${econ ? ': bedelinin yarısı geri döner' : ''}. Belediyenin ana caddesi kalkmaz; yanındaki evler yerinde kalır.`,
+        `Remove a piece of road${econ ? ': half its cost comes back' : ''}. The town hall's main street stays; houses beside it stay too.`);
       cards.splice(2, 0, `<button class="bcard ${active === 'roaddel' ? 'active' : ''}" data-kind="roaddel" ${roads.length > 1 ? '' : 'disabled'} title="${esc(ddesc)}">
         <span class="btop"><span class="bicon">⌫</span>${econ ? `<span class="cost">%50 ${L('iade', 'refund')}</span>` : ''}</span>
         <b>${L('Yol kaldır', 'Remove road')}</b>
@@ -149,13 +151,17 @@ export class BuildBar {
     const pop = city.reduce((a, s) => a + (s.def.population ?? 0), 0);
     const pers = w.teams[g.playerTeam].personnel;
     const mines = mine.filter((s) => s.kind === 'mine');
+    const people = w.personnelOn(g.playerTeam)
+      ? L(`Personel <b>${w.crewFree(g.playerTeam)} boşta / ${pers.capacity}</b>`, `Personnel <b>${w.crewFree(g.playerTeam)} free / ${pers.capacity}</b>`)
+      : L(`Nüfus <b>${nf.format(pop)}</b>`, `Population <b>${nf.format(pop)}</b>`);
     const info = this.tab === 'economy'
       ? (econ ? L(`Hazine <b>${fmtMoney(team.money)}</b> · maden üretimi <b>${fmtMoney(w.mineRate(g.playerTeam))}/dk</b> · `, `Treasury <b>${fmtMoney(team.money)}</b> · mine output <b>${fmtMoney(w.mineRate(g.playerTeam))}/min</b> · `) : '')
-        + L(`${mines.length} ocak. Damarın verimi yere göre çok değişir ve ocak kurulana dek bilinmez; ocaklar yan yana kurulabilir. Her yeni ocak %30 daha pahalı. Aynı anda 2 ekonomi inşaatı.`,
+        + (econ ? L(`${mines.length} ocak. Damarın verimi yere göre çok değişir ve ocak kurulana dek bilinmez; ocaklar yan yana kurulabilir. Her yeni ocak %30 daha pahalı. Aynı anda 2 ekonomi inşaatı.`,
           `${count(mines.length, 'mine')}. Yield varies a lot by place and is unknown until the mine is built; mines can stand side by side. Each new mine costs 30% more. 2 economy builds at a time.`)
+          : L(`${mines.length} ocak. Bu maçta her şey bedava: maden gelir getirmez.`, `${count(mines.length, 'mine')}. Everything is free in this match: mines bring in no income.`))
       : this.tab === 'city'
-      ? L(`Personel <b>${w.personnelEnabled ? `${w.crewFree(g.playerTeam)} boşta / ${pers.capacity}` : nf.format(pop)}</b> · kira <b>${fmtMoney(w.houseRate(g.playerTeam))}/dk</b> · ${city.length} yapı. Evler yolların yanına kurulur (yol: belediyenin caddesinden başlayan sokaklar); 2, 3 ya da 4, apartman 16 kişi barındırır ve kira getirir; parkın 300 m yakınındaki evler %10 fazla; kurmaya devam etmek için yer seçmeyi sürdür<span class="kbd"> (Esc bitirir)</span>. Aynı anda 4 şehir inşaatı ilerler (şu an ${busy('city')}).`,
-        `Personnel <b>${w.personnelEnabled ? `${w.crewFree(g.playerTeam)} free / ${pers.capacity}` : nf.format(pop)}</b> · rent <b>${fmtMoney(w.houseRate(g.playerTeam))}/min</b> · ${count(city.length, 'building')}. Houses go beside roads (streets drawn from the town hall's street); they hold 2, 3 or 4 people, an apartment block 16, and pay rent; houses within 300 m of a park earn 10% more; keep picking spots to build more<span class="kbd"> (Esc to finish)</span>. 4 city builds progress at a time (now ${busy('city')}).`)
+      ? L(`${people}${econ ? ` · kira <b>${fmtMoney(w.houseRate(g.playerTeam))}/dk</b>` : ''} · ${city.length} yapı. Evler yolların yanına kurulur (yol: belediyenin caddesinden başlayan sokaklar); 2, 3 ya da 4, apartman 16 kişi barındırır${econ ? ' ve kira getirir; parkın 300 m yakınındaki evler %10 fazla' : ''}; kurmaya devam etmek için yer seçmeyi sürdür<span class="kbd"> (Esc bitirir)</span>. Aynı anda 4 şehir inşaatı ilerler (şu an ${busy('city')}).`,
+        `${people}${econ ? ` · rent <b>${fmtMoney(w.houseRate(g.playerTeam))}/min</b>` : ''} · ${count(city.length, 'building')}. Houses go beside roads (streets drawn from the town hall's street); they hold 2, 3 or 4 people, an apartment block 16${econ ? ', and pay rent; houses within 300 m of a park earn 10% more' : ''}; keep picking spots to build more<span class="kbd"> (Esc to finish)</span>. 4 city builds progress at a time (now ${busy('city')}).`)
       : L(`Kendi bölgende (yapılarına 30 km) düz ve kuru bir yer seç; R ile döndür. Fabrikayı üs panelinden üssün yanına da kurabilirsin. Aynı anda en fazla 3 askerî inşaat (şu an ${busy('military')}).`,
         `Pick flat, dry ground in your territory (within 30 km of your structures); rotate with R. You can also build a factory next to a base from the base panel. At most 3 military builds at a time (now ${busy('military')}).`);
     // Yer seçerken kartlar dar ekranda gizlenir (harita görünsün; kontroller alt çubukta)

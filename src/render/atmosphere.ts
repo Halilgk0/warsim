@@ -291,6 +291,19 @@ export function dayHour(time: number, shift = 0): number {
   return h < 0 ? h + 24 : h;
 }
 
+/** Sandbox saati (2026-12-14): başlangıç saati ve akış hızı (1 normal, 0,25 dört kat yavaş, 0 durur). */
+export interface WorldClock { start: number; rate: number }
+
+/**
+ * Dünyanın günün saati: sandbox saati verilmişse o (gün döngüsü ayarından bağımsız), yoksa ayar açıkken dayHour, kapalıyken
+ * hep gündüz (FIXED_HOUR).
+ */
+export function worldHour(time: number, clock: WorldClock | undefined, cycle: boolean, shift = 0): number {
+  if (!clock) return cycle ? dayHour(time, shift) : FIXED_HOUR;
+  const h = (clock.start + shift + ((time * clock.rate) / DAY_LENGTH) * 24) % 24;
+  return h < 0 ? h + 24 : h;
+}
+
 /** Güneşin yüksekliği ve pusulası (derece; pusula kuzeyden saat yönünde) günün saatine göre. */
 export function sunAt(hour: number): { elevation: number; azimuth: number } {
   const H = (hour - 12) * 15 * DEG;

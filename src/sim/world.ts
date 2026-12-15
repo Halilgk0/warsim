@@ -25,10 +25,10 @@ import { FIRE_STAFF, FIRE_UPGRADE_COST, FIRE_UPGRADE_STAFF, FIRE_UPGRADE_TIME, f
 import { Research, TECH_BY_ID, techVisible } from './tech';
 import { inNation, type NationId } from './nations';
 import { TeamIntel } from './intel';
-import { Commander, alertScramble } from './commander';
+import { type Behavior, Commander, alertScramble } from './commander';
 import type { MaintGift } from './campaign';
 import {
-  BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
+  BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
   oreRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
@@ -108,7 +108,7 @@ export interface Team {
   houseAcc: number;
   /** Kalem kalem toplam gelir ve gider (belediye ekranı). Eski kayıtlarda boş başlar. */
   flow: Partial<Record<MoneyCat, number>>;
-  /** Basic sandbox mode (erken erişim, 2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
+  /** Basic sandbox mode (2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
   sandbox?: Sandbox;
   /**
    * Seçilen ülke (erken erişim, 2026-12-08; nations.ts): araştırma panosu ve üretim listesi yalnız onun uçaklarını gösterir.
@@ -117,8 +117,23 @@ export interface Team {
   nation?: NationId;
 }
 
-/** Basic sandbox mode anahtarları: inşaat (yapı ve yükseltme), araştırma, üretim (uçak ve top) anında biter. */
-export interface Sandbox { build: boolean; research: boolean; produce: boolean }
+/**
+ * Basic sandbox mode anahtarları (yalnız oyuncu): inşaat (yapı ve yükseltme), araştırma, üretim (uçak ve top) ve onarım (yapı
+ * onarımı, itfaiye ve inen uçağın bakımı) anında biter; `supply` açıkken uçakların yakıtı ve makineli/top mermisi bitmez (bomba
+ * ve roket yükü aynı). Onarım ve ikmal 2026-12-14'te eklendi; eski kayıtlarda yok (kapalı).
+ * 2026-12-15: `noCrew` personel kuralını kaldırır (uçak üretmek, kaldırmak ve itfaiye için boşta kişi aranmaz; yol kuralı kalır);
+ * `money` harekâtın başında girilen para (kasa maç içinde buna yenilenir: refillMoney).
+ */
+export interface Sandbox { build: boolean; research: boolean; produce: boolean; repair?: boolean; supply?: boolean; noCrew?: boolean; money?: number }
+/** Açılıp kapanan anahtarlar. */
+export type SandboxKey = Exclude<keyof Sandbox, 'money'>;
+
+/**
+ * Sandbox maç kuralları (2026-12-14 kullanıcı kararı; bütün dünya için, kayda yazılır). endless: kimse elenmez,
+ * kazanan yok; maxSpeed: en yüksek oyun hızı (8 = 8× düğmesi); clock: başlangıç saati ve günün akış hızı (1 normal, 0,25 yavaş,
+ * 0 durur; yalnız görüntü); season: takvimden bağımsız kış ya da yaz (görüntü). "Her şey bedava" `economyEnabled` ile.
+ */
+export interface WorldRules { endless?: boolean; maxSpeed?: number; clock?: { start: number; rate: number }; season?: 'winter' | 'summer' }
 
 /** Birbirinin yanına (yalnız taban payıyla) kurulabilen yapılar. */
 const SIDE_BY_SIDE: ReadonlySet<StructureKind> = new Set<StructureKind>(['mine', 'aa', 'radar']);
@@ -333,6 +348,8 @@ export class World {
   setup: { enemies: number; mixed?: boolean } | null = null;
   /** Harekâtın kazananı (haritada son kalan taraf); sürüyorsa null. */
   winner: number | null = null;
+  /** Sandbox maç kuralları (yalnız sandbox harekâtında; yoksa null). */
+  rules: WorldRules | null = null;
   /** Harekâtın kimliği (skor tablosu: aynı harekât yeniden yüklenince istatistik iki kez sayılmasın); senaryoda boş. */
   campaignId = '';
   private personnelTimer = 0;
@@ -414,6 +431,32 @@ export class World {
     this.record(t, amount, reason);
   }
 
+  /**
+   * Kasanın yenileneceği tutar (basic sandbox mode): harekâtın başında girilen para. 0 girildiyse oyunun olağan başlangıç parası,
+   * tutarı bilinmeyen eski sandbox kaydında 100.000 kr (pencerenin varsayılanı). Yenilenemiyorsa null (sandbox değil, para kuralı
+   * kapalı ya da taraf elendi).
+   */
+  refillTo(team: number): number | null {
+    const t = this.teams[team];
+    if (!t?.sandbox || !this.economyEnabled || t.eliminated) return null;
+    return t.sandbox.money === undefined ? 100000 : t.sandbox.money || START_MONEY;
+  }
+
+  /**
+   * Kasayı başlangıç tutarına tamamla; eklenen para döner (kasa zaten o kadarsa 0). Kazanç değildir: gelir tablosuna, son dakika
+   * gelirine ve skorlara girmez, yalnız hesap hareketlerine tek satır yazılır.
+   */
+  refillMoney(team: number): number {
+    const to = this.refillTo(team);
+    const t = this.teams[team];
+    if (to === null || t.money >= to) return 0;
+    const add = to - t.money;
+    t.money = to;
+    this.record(t, add, L('Kasa yenilendi', 'Treasury refilled'));
+    this.log(L(`Sandbox: kasa ${fmtMoney(to)} oldu.`, `Sandbox: treasury back to ${fmtMoney(to)}.`), team, 'info');
+    return add;
+  }
+
   /** Deftere yazmadan kasaya ekle (maden geliri her adımda akar; deftere toplu yazılır). */
   private credit(t: Team, amount: number, cat: MoneyCat): void {
     t.money += amount;
@@ -455,7 +498,8 @@ export class World {
    * kalmadıysa) elenir; haritada son kalan taraf kazanır.
    */
   private updateCampaign(): void {
-    if (this.winner !== null) return;
+    // Sandbox "sonsuz oyun": kimse elenmez, kazanan yok (üssünü kaybeden yenisini kurabilir)
+    if (this.winner !== null || this.rules?.endless) return;
     for (const t of this.teams) {
       if (t.eliminated) continue;
       let base = false;
@@ -750,9 +794,14 @@ export class World {
 
   // ------------------------------------------------------------------ personel
 
+  /** Bu tarafta personel kuralı işliyor mu (harekâtta açık; sandbox anahtarı yalnız oyuncunun tarafında kaldırır, botlarda hep açık). */
+  personnelOn(team: number): boolean {
+    return this.personnelEnabled && !this.teams[team]?.sandbox?.noCrew;
+  }
+
   /** Kalkabilecek boş mürettebat (personel kuralları kapalıysa sınırsız): uçanlar, itfaiye kadrosu ve bakımcılar düşer. */
   crewFree(team: number): number {
-    if (!this.personnelEnabled) return Infinity;
+    if (!this.personnelOn(team)) return Infinity;
     const p = this.teams[team].personnel;
     return Math.max(0, Math.floor(p.people - p.reserved - p.staff - this.maintOf(team)));
   }
@@ -763,7 +812,7 @@ export class World {
    * kayıtların uçakları (noMaint) saymaz.
    */
   maintOf(team: number): number {
-    if (!this.personnelEnabled) return 0;
+    if (!this.personnelOn(team)) return 0;
     let n = 0;
     for (const s of this.structures) {
       if (s.team !== team) continue;
@@ -820,7 +869,7 @@ export class World {
    * o oranda az ekip çıkarır.
    */
   staffRatio(team: number): number {
-    if (!this.personnelEnabled) return 1;
+    if (!this.personnelOn(team)) return 1;
     const p = this.teams[team]?.personnel;
     if (!p || p.staff <= 0) return 1;
     return Math.max(0, Math.min(1, (p.people - p.reserved) / p.staff));
@@ -988,8 +1037,9 @@ export class World {
     return n;
   }
 
-  /** Eve dönüş yakıtı + yedek (extra: ek yedek, seyirle sn). */
+  /** Eve dönüş yakıtı + yedek (extra: ek yedek, seyirle sn). Sandbox'ta yakıtı bitmeyen taraf hiç "yakıt azaldı" demez. */
   isBingo(ac: Aircraft, extra = 0): boolean {
+    if (this.instant(ac.team, 'supply')) return false;
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
     if (!home) return false;
     const dist = Math.hypot(home.s.pos.x - ac.pos.x, home.s.pos.z - ac.pos.z);
@@ -1469,7 +1519,7 @@ export class World {
         ready = ready.slice(0, can);
       }
       if (ready.length === 0) return [];
-      const crew = this.personnelEnabled ? spec.crew : 0;
+      const crew = this.personnelOn(base.s.team) ? spec.crew : 0;
       this.teams[base.s.team].personnel.reserved += crew * ready.length;
       const p = clonePlan(p0);
       const has = (id?: string) => research.has(id);
@@ -1613,7 +1663,7 @@ export class World {
     if (ac.brain.detached) return 'fuel';
     if (ac.ammoFrac <= 0.15) return 'ammo';
     if (this.isBingo(ac, GUIDED_RESERVE)) return 'fuel';
-    if (!e) return null;
+    if (!e || this.instant(ac.team, 'supply')) return null;
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
     const back = home ? Math.hypot(home.s.pos.x - e.pos.x, home.s.pos.z - e.pos.z) : 0;
     const full = fuelFlowAt(ac.spec, Math.max(ac.pos.y, e.pos.y), { throttle: 1, spool: 1, wep: false, afterburner: false }, ac.mods);
@@ -1810,7 +1860,8 @@ export class World {
       af.wear = clamp(1 - ac.hp / ac.hpMax + Math.max(...d.engines) * 0.5 + d.wings * 0.5 + d.controls * 0.3, 0, 1.5);
       const rearm = ac.stores.loadout.bombCount || ac.stores.loadout.rocketCount ? 30 + ac.stores.loadout.mass * 0.02 : 0;
       af.status = 'servicing';
-      af.readyAt = this.time + (50 + af.wear * 220 + rearm) * base.serviceMul;
+      // Sandbox anında onarım: bakım, onarım ve yeniden silahlanma beklemez
+      af.readyAt = this.instant(ac.team, 'repair') ? this.time : this.time + (50 + af.wear * 220 + rearm) * base.serviceMul;
       af.kills += ac.kills;
       af.skill = Math.min(1.5, af.skill + 0.015 + ac.kills * 0.03);
       af.aircraftId = null;
@@ -1919,6 +1970,8 @@ export class World {
 
   private fireWeapons(ac: Aircraft, dt: number): void {
     const b = ac.brain;
+    // Sandbox ikmali: mermi bitmez
+    const spend = !this.instant(ac.team, 'supply');
     ac.firing = false;
     for (let i = 0; i < ac.guns.length; i++) {
       const gun = ac.guns[i];
@@ -1930,7 +1983,7 @@ export class World {
         ac.gunCooldown[i] -= dt;
         while (ac.gunCooldown[i] <= 0 && ac.gunAmmo[i] > 0) {
           ac.gunCooldown[i] += 1 / gun.rate;
-          ac.gunAmmo[i]--;
+          if (spend) ac.gunAmmo[i]--;
           this.gunMuzzle(ac, gun, ac.gunAmmo[i], _v, _gd);
           this.spawnGunRound(ac, gun, _v, _gd, ac.belt);
         }
@@ -2236,7 +2289,8 @@ export class World {
     this.slowTimer -= dt;
     if (this.slowTimer <= 0) {
       this.slowTimer = 3;
-      for (const t of this.teams) alertScramble(this, t.id, t.ai, 3);
+      // Barışçıl bot (sandbox) alarmla da kalkmaz
+      for (const t of this.teams) if (this.behaviorOf(t.id) !== 'peaceful') alertScramble(this, t.id, t.ai, 3);
       if (this.standing.length) updateStanding(this);
       for (const t of this.teams) t.intel.prune(this.time, (id) => !!this.aircraftById(id)?.airborne);
     }
@@ -2277,7 +2331,8 @@ export class World {
           this.checkDeparture(ac, dt);
           this.checkGround(ac);
         }
-        burnFuel(ac, dt);
+        // Sandbox ikmali: yakıt bitmez (sızıntı da)
+        if (!this.instant(ac.team, 'supply')) burnFuel(ac, dt);
       } else if (ac.status === 'falling') {
         this.stepFalling(ac, dt);
       }
@@ -2333,8 +2388,21 @@ export class World {
   }
 
   /** Bu tarafın sandbox anahtarı açık mı (basic sandbox mode). */
-  instant(team: number, k: keyof Sandbox): boolean {
+  instant(team: number, k: SandboxKey): boolean {
     return !!this.teams[team]?.sandbox?.[k];
+  }
+
+  /** Botun davranışı (sandbox; oyuncu ve eski kayıtlar normal). */
+  behaviorOf(team: number): Behavior {
+    return this.commanders.find((c) => c.team === team)?.opts.behavior ?? 'normal';
+  }
+
+  /** Anında onarımda bu kadar can bir seferde onarılabilir: istenen dh'nin kasanın yettiği kadarı (rate: elle 1, itfaiye 0,5). */
+  affordableRepair(s: Structure, dh: number, rate = 1): number {
+    if (!this.economyEnabled || dh <= 0) return Math.max(0, dh);
+    const perHp = (STRUCTURE_COST[s.kind] * REPAIR_COST * rate) / s.maxHp;
+    const money = this.teams[s.team]?.money ?? 0;
+    return perHp > 0 ? Math.max(0, Math.min(dh, (money / perHp) * 0.999)) : dh;
   }
 
   private updateStructure(s: Structure, dt: number): void {
@@ -2375,8 +2443,8 @@ export class World {
   /** Onarımı başlat ya da durdur (bitmiş, ayakta ve hasarlı yapı). */
   setRepair(s: Structure, on: boolean): boolean {
     if (on && (!s.active || s.hp >= s.maxHp || s.repairing)) return false;
-    // İtfaiyenin baktığı binada paralı onarım açılmaz
-    if (on && this.fireCovers(s)) return false;
+    // İtfaiyenin baktığı binada paralı onarım açılmaz (sandbox anında onarımında açılır: ekibi beklemek gerekmesin)
+    if (on && this.fireCovers(s) && !this.instant(s.team, 'repair')) return false;
     s.repairing = on;
     // Botların onarımları günlüğü doldurmasın
     if (on && !this.teams[s.team]?.ai) this.log(L(`${s.name}: onarım başladı`, `${s.name}: repairs started`), s.team, 'build');
@@ -2411,11 +2479,16 @@ export class World {
     return Math.max(0, REPAIR_DELAY - (this.time - s.lastHit));
   }
 
-  /** Onarım ilerler, bedeli adım adım ödenir (para yetmezse bekler). */
+  /**
+   * Onarım ilerler, bedeli adım adım ödenir (para yetmezse bekler). Sandbox anında onarımı: son isabeti beklemez, kasanın
+   * yettiği kadarı hemen onarılır.
+   */
   private updateRepair(s: Structure, dt: number): void {
-    if (!s.active || this.repairWait(s) > 0) return;
-    const dh = Math.min(s.maxHp - s.hp, (s.maxHp / REPAIR_TIME) * dt);
-    if (!this.chargeRepair(s, dh)) return;
+    if (!s.active) return;
+    const fast = this.instant(s.team, 'repair');
+    if (!fast && this.repairWait(s) > 0) return;
+    const dh = fast ? this.affordableRepair(s, s.maxHp - s.hp) : Math.min(s.maxHp - s.hp, (s.maxHp / REPAIR_TIME) * dt);
+    if (dh <= 0 || !this.chargeRepair(s, dh)) return;
     s.hp += dh;
     if (s.hp >= s.maxHp - 1e-6) {
       s.hp = s.maxHp;

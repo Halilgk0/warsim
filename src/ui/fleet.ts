@@ -75,7 +75,7 @@ export function fleetBody(game: Game, hit: string | null): string {
   const me = game.playerTeam;
   const bases = w.airbasesOf(me);
   if (!bases.length) return `<p class="muted">${L('Hava üssün yok.', 'You have no airbase.')}</p>`;
-  const free = w.personnelEnabled ? w.crewFree(me) : null;
+  const free = w.personnelOn(me) ? w.crewFree(me) : null;
   const sum = { ready: 0, air: 0, service: 0 };
   let total = 0;
   const html = bases.map((ab) => {

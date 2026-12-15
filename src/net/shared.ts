@@ -147,6 +147,15 @@ export function tierOf(founder: number, subLevel: number, subUntil: number, now 
 
 /** Seviye erken erişimde mi (3. seviye). */
 export const earlyAccess = (tier: number): boolean => tier >= EARLY_ACCESS_TIER;
+
+/**
+ * Basic sandbox mode ana oyunda bu seviyeden (2026-12-15, kullanıcı kararı: 2. ve 3. seviye; erken erişim sitesi yine 3. seviyenin).
+ * Sandbox harekâtının yalnız oynama süresi skora girer, öbür sonuçları Profil'in ayrı Sandbox bölümünde durur.
+ */
+export const SANDBOX_TIER = 2;
+/** Seviye sandbox oynayabilir mi. */
+export const sandboxAccess = (tier: number): boolean => tier >= SANDBOX_TIER;
+
 /** Fazla kayıt yeri: basamak 2'de 1, 3'te 2. */
 const EXTRA_SLOTS = [0, 0, 1, 2] as const;
 
@@ -253,6 +262,8 @@ export interface StatsReport {
   nation?: string;
   /** Oyuncunun uçak türleri: kimlik → [kalkış, düşürme], harekâtın toplamları (2026-12-10). Profil'in uçak istatistiği. */
   aircraft?: Record<string, [number, number]>;
+  /** Sandbox harekâtı (2026-12-15): skora yalnız oynama süresi girer, kalanı Profil'in Sandbox bölümüne. */
+  sandbox?: boolean;
 }
 
 /** Ülke kimlikleri (sim/nations.ts NationId ile aynı; sunucu bildirimdeki ülkeyi bununla süzer). */
@@ -281,6 +292,18 @@ export interface MapStats {
   earned: number;
   peak: number;
   play_sec: number;
+}
+
+/** Profil: sandbox harekâtları (2026-12-15; normal skorlardan ayrı, sırasız; sunucuda "sandbox:" önekli harekât satırları). */
+export interface SandboxStats {
+  campaigns: number;
+  kills: number;
+  wins: number;
+  earned: number;
+  peak: number;
+  play_sec: number;
+  nations?: NationStats[];
+  aircraft?: AircraftStats[];
 }
 
 export interface LeaderRow {

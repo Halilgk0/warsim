@@ -120,7 +120,7 @@ export interface PendingSummary {
   campaigns: number;
 }
 
-/** Henüz skor tablosuna gitmemiş artış (Profil'de gösterilir). */
+/** Henüz skor tablosuna gitmemiş artış (Profil'de gösterilir). Sandbox harekâtından yalnız oynama süresi skora girer. */
 export function pendingSummary(account: string): PendingSummary | null {
   const box = load()[account];
   if (!box) return null;
@@ -128,11 +128,12 @@ export function pendingSummary(account: string): PendingSummary | null {
   if (!list.length) return null;
   const s: PendingSummary = { kills: 0, earned: 0, wins: 0, playSec: 0, campaigns: list.length };
   for (const e of list) {
+    s.playSec += e.play;
+    if (e.r.sandbox) continue;
     const a = box.acked[e.r.campaign];
     s.kills += Math.max(0, e.r.kills - (a?.kills ?? 0));
     s.earned += Math.max(0, e.r.earned - (a?.earned ?? 0));
     if (e.r.won && !a?.won) s.wins++;
-    s.playSec += e.play;
   }
   return s;
 }

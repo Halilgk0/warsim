@@ -141,9 +141,11 @@ export function updateTurrets(ac: Aircraft, world: World, dt: number): void {
     if (!inArc(ac, t, _aim) || dist > gun.range) continue;
     if (friendlyInLine(ac, world, _pos, _aim, dist)) continue;
     t.firing = true;
+    // Sandbox sınırsız mermi: taret mermisi azalmaz
+    const spend = !world.instant(ac.team, 'supply');
     while (t.cooldown <= 0 && t.ammo > 0) {
       t.cooldown += 1 / gun.rate;
-      t.ammo--;
+      if (spend) t.ammo--;
       world.spawnGunRound(ac, gun, _pos, _aim);
     }
   }

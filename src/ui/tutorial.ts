@@ -9,6 +9,7 @@ import { Vector3 } from 'three';
 import type { Game } from '../game';
 import type { Airbase } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
+import type { SandboxKey } from '../sim/world';
 import { currentAccount, setTutorialPromptOff, tutorialPromptOff } from '../persist';
 import { L, LOCALE as LANG_LOCALE } from '../i18n';
 import { $, esc } from './dom';
@@ -46,6 +47,15 @@ interface Step {
   button?: () => string;
   /** Ayrıntılı, etkileşimli adım (kamera yapıya gider, oyuncu dokunur, panelden girer). Hem baştan sona turda hem konularda. */
   deep?: boolean;
+  /** Bu maçın kurallarında karşılığı yok (parasız maçta hazine, personelsiz maçta personel dökümü): adım hiç gösterilmez. */
+  skip?: () => boolean;
+}
+
+/** Maçın kuralları (basic sandbox mode bunları kapatabilir): konu adları ve adım metinleri buna uyar. Ana menüde hepsi açık. */
+interface Rules {
+  econ: boolean;
+  crew: boolean;
+  endless: boolean;
 }
 
 /** Dokunmatik ekran: "dokun", yoksa "tıkla". */
@@ -93,10 +103,10 @@ const TOPIC_ICON: Record<string, string> = {
 
 interface Topic {
   id: string;
-  title: () => string;
+  title: (r: Rules) => string;
   icon: string;
   /** Adım kimlikleri ve alt madde adları (göstermek ve aramak için). */
-  steps: [string, () => string][];
+  steps: [string, (r: Rules) => string][];
   /** Ana menünün konusu: yalnız ana menüden açılan listede, orada yürür. */
   menu?: boolean;
 }
@@ -143,7 +153,7 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'money', title: () => L('Para ve hazine', 'Money and treasury'), icon: 'money',
+    id: 'money', title: (r) => (r.econ ? L('Para ve hazine', 'Money and treasury') : L('Belediye', 'Town hall')), icon: 'money',
     steps: [
       ['money', () => L('Hazine', 'Treasury')],
       ['treasury', () => L('Gelirler: maden, kira, görev, düşürme', 'Income: mines, rent, missions, kills')],
@@ -164,7 +174,7 @@ const TOPICS: Topic[] = [
     steps: [
       ['bOpen', () => L('İnşa menüsünü açma', 'Opening the Build menu')],
       ['bCity', () => L('Şehir sekmesi', 'City tab')],
-      ['bHomes', () => L('Ev çeşitleri ve personel', 'Home types and personnel')],
+      ['bHomes', (r) => (r.crew ? L('Ev çeşitleri ve personel', 'Home types and personnel') : L('Ev çeşitleri', 'Home types'))],
       ['bRoad', () => L('Yol çizme', 'Drawing roads')],
       ['bPark', () => L('Park ve ızgara', 'Parks and the grid')],
       ['bHome', () => L('Bir evini seçme', 'Selecting one of your homes')],
@@ -182,10 +192,10 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'factory', title: () => L('Üretim ve bakım personeli', 'Production and ground crew'), icon: 'factory',
+    id: 'factory', title: (r) => (r.crew ? L('Üretim ve bakım personeli', 'Production and ground crew') : L('Üretim', 'Production')), icon: 'factory',
     steps: [
       ['prod', () => L('Üretim menüsü', 'Production menu')],
-      ['prodRow', () => L('Uçak üretimi ve bakım personeli', 'Building aircraft and ground crew')],
+      ['prodRow', (r) => (r.crew ? L('Uçak üretimi ve bakım personeli', 'Building aircraft and ground crew') : L('Uçak üretimi', 'Building aircraft'))],
       ['prodQty', () => L('Toplu üretim', 'Batch production')],
       ['prodBuild', () => L('Üret düğmesi, iptal', 'Build button, cancelling')],
       ['prodRepeat', () => L('Bitince tekrarla', 'Repeat when done')],
@@ -204,7 +214,7 @@ const TOPICS: Topic[] = [
       ['researchLines', () => L('Üç araştırma hattı', 'The three research lines')],
       ['rTab', () => L('Mühendislik sekmesi', 'Engineering tab')],
       ['rCard', () => L('Bir program seçme', 'Picking a programme')],
-      ['rDossier', () => L('Dosya: bedel, süre, önkoşul', 'Dossier: cost, time, prerequisites')],
+      ['rDossier', (r) => (r.econ ? L('Dosya: bedel, süre, önkoşul', 'Dossier: cost, time, prerequisites') : L('Dosya: süre, önkoşul', 'Dossier: time, prerequisites'))],
       ['rChip', () => L('Araştırma göstergesi', 'Research indicator')],
       ['showroom', () => L('Hangar vitrini: gerçek veriler', 'Hangar showroom: real data')],
     ],
@@ -215,7 +225,7 @@ const TOPICS: Topic[] = [
       ['enemy', () => L('Bilinen düşman hedefleri', 'Known enemy targets')],
       ['enemyTap', () => L('Hedefe gitme', 'Going to a target')],
       ['enemyInfo', () => L('Hedefi vurma', 'Hitting a target')],
-      ['end', () => L('Elenme ve zafer', 'Elimination and victory')],
+      ['end', (r) => (r.endless ? L('Bitişi olmayan maç', 'A match without an end') : L('Elenme ve zafer', 'Elimination and victory'))],
     ],
   },
 ];
@@ -348,23 +358,33 @@ export class Tutorial {
     return TOPICS.filter((t) => !t.menu || this.topicsMenu);
   }
 
+  /** Açık maçın kuralları (ana menüde henüz belli değil: hepsi açık sayılır). */
+  private rules(): Rules {
+    const g = this.game;
+    if (g.mode !== 'play') return { econ: true, crew: true, endless: false };
+    return { econ: g.world.economyEnabled, crew: g.world.personnelOn(g.playerTeam), endless: !!g.world.rules?.endless };
+  }
+
   /** Liste: ana madde (başlatır) ve altında adımları (yalnız gösterir; aramada eşleşenler vurgulanır). */
   private renderTopics(q: string): void {
     const f = fold(q.trim());
+    const r = this.rules();
+    // Bu maçta gösterilmeyecek adımlar listede de yok
+    const live = this.topicsMenu ? null : new Set(this.buildSteps().filter((s) => !s.skip?.()).map((s) => s.id));
     const list = this.topicsEl.querySelector('.tt-list')!;
     let shown = 0;
     const topics = this.shownTopics();
     const html = topics.map((t, ti) => {
-      const subs = t.steps.map(([, name]) => name());
-      const hitTitle = !f || fold(t.title()).includes(f);
+      const subs = t.steps.filter(([sid]) => !live || live.has(sid)).map(([, name]) => name(r));
+      const hitTitle = !f || fold(t.title(r)).includes(f);
       const hits = subs.map((x) => !!f && fold(x).includes(f));
       if (!hitTitle && !hits.some(Boolean)) return '';
       shown++;
       const done = this.topicsDone.has(t.id);
-      const n = t.steps.length;
+      const n = subs.length;
       const no = ti + 1;
       return `<section class="tt-topic h-${t.icon}${done ? ' done' : ''}" style="--bg:url('${import.meta.env.BASE_URL}ogretici/${t.id}.webp')">
-        <button class="tt-main" data-tt="start" data-id="${t.id}"><span class="tt-ic">${topicSvg(t.icon)}${done ? '<i class="tt-ok">✓</i>' : ''}</span><span class="tt-t"><b><em>${no}</em>${esc(t.title())}</b><small>${L(`${n} adım`, `${n} ${n === 1 ? 'step' : 'steps'}`)}${done ? L(' · izlendi', ' · watched') : ''}</small></span><span class="tt-go">${done ? L('Tekrar', 'Again') : L('Başlat', 'Start')} ›</span></button>
+        <button class="tt-main" data-tt="start" data-id="${t.id}"><span class="tt-ic">${topicSvg(t.icon)}${done ? '<i class="tt-ok">✓</i>' : ''}</span><span class="tt-t"><b><em>${no}</em>${esc(t.title(r))}</b><small>${L(`${n} adım`, `${n} ${n === 1 ? 'step' : 'steps'}`)}${done ? L(' · izlendi', ' · watched') : ''}</small></span><span class="tt-go">${done ? L('Tekrar', 'Again') : L('Başlat', 'Start')} ›</span></button>
         <ul class="tt-sub">${subs.map((x, i) => `<li${hits[i] ? ' class="hit"' : ''}>${esc(x)}</li>`).join('')}</ul>
       </section>`;
     }).join('');
@@ -430,6 +450,14 @@ export class Tutorial {
     this.begin(fromMenu);
     this.topic = id;
     this.steps = this.topicSteps(t);
+    if (!fromMenu) this.prune();
+  }
+
+  /** Maçın kurallarında karşılığı olmayan adımlar çıkar. Kurallar harekât kurulunca belli olur: ana menüden gelen tur oyun yüklenince ayıklanır. */
+  private prune(): void {
+    const at = this.steps.slice(this.i).find((s) => !s.skip?.());
+    this.steps = this.steps.filter((s) => !s.skip?.());
+    this.i = at ? this.steps.indexOf(at) : 0;
   }
 
   /** Geri tuşu: konu listesi ya da başlarken soru penceresi açıksa kapanır (true). */
@@ -508,6 +536,7 @@ export class Tutorial {
     this.world = fromMenu ? null : this.game.world;
     this.lastText = '';
     this.lastLayout = '';
+    if (!fromMenu) this.prune();
     (document.activeElement as HTMLElement | null)?.blur();
   }
 
@@ -600,7 +629,7 @@ export class Tutorial {
   update(): void {
     if (!this.active) return;
     const g = this.game;
-    const st = this.steps[this.i];
+    let st = this.steps[this.i];
     const loading = !$('loading').classList.contains('hidden');
     if (st.ch === 'menu') {
       if (g.mode !== 'menu') {
@@ -613,6 +642,8 @@ export class Tutorial {
       this.world = g.world;
       // Personel saniyede bir güncellenir: zaman 0. saniyede durursa evlerin sakinleri hiç gelmez (kalkış olmaz)
       while (g.world.time < 1.2) g.world.step(1 / 60);
+      this.prune();
+      st = this.steps[this.i];
     } else if (g.mode !== 'play' || g.world !== this.world || g.end.isOpen) {
       // Menüye dönüldü, kayıt yüklendi ya da harekât bitti
       this.stop();
@@ -685,7 +716,7 @@ export class Tutorial {
       const btn = last && tp ? L('Konuyu bitir', 'Finish topic') : st.button?.() ?? (last ? L('Bitir', 'Finish') : L('Devam et', 'Continue'));
       // Konu kipinde başlık konunun adı, bölüm geçişi yok; "Konular" listeye döner
       const headHtml = tp
-        ? `<b>${esc(tp.title())}</b><span>${this.i + 1}/${this.steps.length}</span>`
+        ? `<b>${esc(tp.title(this.rules()))}</b><span>${this.i + 1}/${this.steps.length}</span>`
         : `<b>${CH_NAME[st.ch]}</b><span>${L('Bölüm', 'Part')} ${ci + 1}/${nch} · ${k}/${inCh.length}</span>`;
       this.bubble.innerHTML = `
         <div class="tut-head">${headHtml}</div>
@@ -876,6 +907,12 @@ export class Tutorial {
   private buildSteps(): Step[] {
     const g = this.game;
     const name = () => esc(g.world.playerName || currentAccount()?.name || '');
+    // Maçın kuralları (basic sandbox mode): para, personel ya da yakıt yoksa o cümleler de yok
+    const econ = (): boolean => g.world.economyEnabled;
+    const crew = (): boolean => g.world.personnelOn(g.playerTeam);
+    const endless = (): boolean => !!g.world.rules?.endless;
+    const fast = (k: SandboxKey): boolean => g.world.instant(g.playerTeam, k);
+    const noMoney = (): boolean => !econ();
     const steps: Step[] = [
       // ---------------------------------------------------------- ana menü
       {
@@ -936,8 +973,12 @@ export class Tutorial {
         text: () => {
           const n = name();
           return L(
-            `${n ? `Komutan ${n}, k` : 'K'}amera ana hava üssünün üstünde. Amacın: düşman ülkelerin hava üslerini yıkıp haritada son kalan olmak.`,
-            `${n ? `Commander ${n}, the` : 'The'} camera is over your main airbase. Your goal: destroy the enemy nations' airbases and be the last one standing.`,
+            `${n ? `Komutan ${n}, k` : 'K'}amera ana hava üssünün üstünde. ${endless()
+              ? 'Bu maçın bitişi yok: kimse elenmez, istediğin kadar kurar ve uçurursun.'
+              : 'Amacın: düşman ülkelerin hava üslerini yıkıp haritada son kalan olmak.'}`,
+            `${n ? `Commander ${n}, the` : 'The'} camera is over your main airbase. ${endless()
+              ? 'This match has no end: nobody is knocked out, so build and fly as long as you like.'
+              : 'Your goal: destroy the enemy nations\' airbases and be the last one standing.'}`,
           );
         },
       },
@@ -964,8 +1005,8 @@ export class Tutorial {
         id: 'time', ch: 'map',
         target: () => visible('#timebar'),
         text: () => L(
-          'Savaş gerçek zamanlı akar. Buradan duraklatır ya da 4 katına kadar hızlandırırsın; yanındaki sayaç gerçek oynama süreni gösterir, hızlanmaz. Sen okurken öğretici zamanı durdurur.',
-          'The war runs in real time. Pause it or speed it up to 4× here; the counter beside it shows your real play time and does not speed up. While you read, the tutorial stops the clock.',
+          `Savaş gerçek zamanlı akar. Buradan duraklatır ya da ${g.maxSpeed} katına kadar hızlandırırsın; yanındaki sayaç gerçek oynama süreni gösterir, hızlanmaz. Sen okurken öğretici zamanı durdurur.`,
+          `The war runs in real time. Pause it or speed it up to ${g.maxSpeed}× here; the counter beside it shows your real play time and does not speed up. While you read, the tutorial stops the clock.`,
         ),
       },
       {
@@ -1071,8 +1112,8 @@ export class Tutorial {
         },
         done: () => !g.planner.areaOpen(),
         text: () => L(
-          `Çapı kaydırıcıyla ayarlarsın; büyük çember daha geniş bir alanı korur ama daha çok yakıt ister. Bitince "Tamam"a ${tap()}.`,
-          `Set the diameter with the slider; a bigger circle covers more ground but needs more fuel. ${Tap()} "Done" when ready.`,
+          `Çapı kaydırıcıyla ayarlarsın; büyük çember daha geniş bir alanı korur${fast('supply') ? '' : ' ama daha çok yakıt ister'}. Bitince "Tamam"a ${tap()}.`,
+          `Set the diameter with the slider; a bigger circle covers more ground${fast('supply') ? '' : ' but needs more fuel'}. ${Tap()} "Done" when ready.`,
         ),
       },
       {
@@ -1082,8 +1123,12 @@ export class Tutorial {
           return els.length ? els : visible('#planner .pl-laps');
         },
         text: () => L(
-          'Tur sayısı devriyenin ne kadar süreceğini belirler. Yakıt her uçağın satırında: görevi yapmaya yetecek kadar kendiliğinden ayarlanır; istersen artırırsın.',
-          'The number of laps decides how long the patrol lasts. Fuel is on each aircraft row: it is set to just enough for the mission; you can add more.',
+          `Tur sayısı devriyenin ne kadar süreceğini belirler. ${fast('supply')
+            ? 'Bu maçta yakıt bitmez: kaydırıcıyı nereye çekersen çek uçaklar görevi tamamlar; az yakıtla kalkan uçak daha hafif olur.'
+            : 'Yakıt her uçağın satırında: görevi yapmaya yetecek kadar kendiliğinden ayarlanır; istersen artırırsın.'}`,
+          `The number of laps decides how long the patrol lasts. ${fast('supply')
+            ? 'Fuel never runs out in this match: wherever you set the slider, the aircraft finish the mission; taking off with less makes them lighter.'
+            : 'Fuel is on each aircraft row: it is set to just enough for the mission; you can add more.'}`,
         ),
       },
       {
@@ -1098,8 +1143,8 @@ export class Tutorial {
           return !!f;
         },
         text: () => L(
-          `Yukarıdaki özette başarı tahmini, ödül ve yakıt yazar. Hazırsan "Kalkış"a ${tap()}.`,
-          `The summary above shows the estimated success, reward and fuel. When you are ready, ${tap()} "Take off".`,
+          `Yukarıdaki özette başarı tahmini${econ() ? ', ödül' : ''} ve yakıt yazar. Hazırsan "Kalkış"a ${tap()}.`,
+          `The summary above shows the estimated success${econ() ? ', reward' : ''} and fuel. When you are ready, ${tap()} "Take off".`,
         ),
       },
       {
@@ -1139,7 +1184,7 @@ export class Tutorial {
       },
       // ---------------------------------------------------------- ülkeni büyüt
       {
-        id: 'money', ch: 'grow',
+        id: 'money', ch: 'grow', skip: noMoney,
         target: () => visible('#money-chip'),
         done: () => g.modals.openKind === 'market',
         text: () => L(
@@ -1148,7 +1193,7 @@ export class Tutorial {
         ),
       },
       {
-        id: 'treasury', ch: 'grow',
+        id: 'treasury', ch: 'grow', skip: noMoney,
         enter: () => {
           if (g.modals.openKind !== 'market') g.modals.open('market');
         },
@@ -1156,10 +1201,13 @@ export class Tutorial {
         text: () => L(
           'Gelir madenlerden, evlerin kirasından, görev ödüllerinden, düşürülen düşman uçaklarından ve yıkılan düşman yapılarından gelir. Madenlerin üretimi, evlerin kirası ve son hareketler bu pencerede.',
           'Income comes from mines, rent from your houses, mission rewards, enemy aircraft shot down and enemy buildings destroyed. Mine output, rent and recent transactions are in this window.',
-        ),
+        ) + (g.world.refillTo(g.playerTeam) === null ? '' : L(
+          ' Paran azalınca kasanı buradan yenilersin: başta girdiğin tutara çıkar.',
+          ' When money runs low, refill your treasury here: it goes back to the amount you started with.',
+        )),
       },
       {
-        id: 'mkMines', ch: 'grow', deep: true,
+        id: 'mkMines', ch: 'grow', deep: true, skip: noMoney,
         enter: () => {
           if (g.modals.openKind !== 'market') g.modals.open('market');
         },
@@ -1171,7 +1219,7 @@ export class Tutorial {
         ),
       },
       {
-        id: 'mkHero', ch: 'grow', deep: true,
+        id: 'mkHero', ch: 'grow', deep: true, skip: noMoney,
         target: () => visible('.modal-card.market .tr-hero'),
         text: () => L(
           'Bu madenin hazinesi: damar, üretim, kazanç, kendini kaç dakikada ödediği ve sağlamlığı. Hasarlı maden az üretir. "‹ Bütün madenler" listeye döner.',
@@ -1179,7 +1227,7 @@ export class Tutorial {
         ),
       },
       {
-        id: 'mineMap', ch: 'grow', deep: true,
+        id: 'mineMap', ch: 'grow', deep: true, skip: noMoney,
         enter: () => this.flyToOwn('mine', 900),
         target: () => {
           const m = this.own('mine');
@@ -1191,7 +1239,7 @@ export class Tutorial {
           : L('Hiç maden ocağın kalmamış: İnşa → Ekonomi\'den yenisini kur.', 'You have no mine left: build one from Build → Economy.'),
       },
       {
-        id: 'minePanel', ch: 'grow', deep: true,
+        id: 'minePanel', ch: 'grow', deep: true, skip: noMoney,
         enter: () => g.layout.reveal('left'),
         target: () => visible('#left [data-act="market"]'),
         done: () => g.modals.openKind === 'market' && !!visible('.modal-card.market .tr-hero'),
@@ -1209,29 +1257,38 @@ export class Tutorial {
         },
         done: () => !this.own('townhall') || g.selectedStructureId === this.own('townhall')?.id,
         text: () => this.own('townhall')
-          ? L(`Şehrin hesabı belediyede. Bu senin belediye binan: üstüne ${tap()}.`, `The town's accounts are at the town hall. This is your town hall: ${tap()} it.`)
-          : L('Belediye binan yıkılmış; kasabanın hesabı yine üst çubuktaki hazineden görünür.', 'Your town hall is destroyed; the accounts are still in the treasury on the top bar.'),
+          ? econ()
+            ? L(`Şehrin hesabı belediyede. Bu senin belediye binan: üstüne ${tap()}.`, `The town's accounts are at the town hall. This is your town hall: ${tap()} it.`)
+            : L(`Kasabanın özeti belediyede. Bu senin belediye binan: üstüne ${tap()}.`, `The town hall sums up your town. This is your town hall: ${tap()} it.`)
+          : econ()
+            ? L('Belediye binan yıkılmış; kasabanın hesabı yine üst çubuktaki hazineden görünür.', 'Your town hall is destroyed; the accounts are still in the treasury on the top bar.')
+            : L('Belediye binan yıkılmış.', 'Your town hall is destroyed.'),
       },
       {
         id: 'townPanel', ch: 'grow', deep: true,
         enter: () => g.layout.reveal('left'),
         target: () => visible('#left [data-act="town"]'),
         done: () => g.modals.openKind === 'town',
-        text: () => L(
-          `Belediyenin panelinde kasabanın özeti ve iki giriş var: "Hazine ›" ve "Belediye ekranı ›". "Belediye ekranı"na ${tap()}.`,
-          `The town hall panel sums up your town and has two ways in: "Treasury ›" and "Town hall screen ›". ${Tap()} "Town hall screen".`,
-        ),
+        text: () => (econ()
+          ? L(
+            `Belediyenin panelinde kasabanın özeti ve iki giriş var: "Hazine ›" ve "Belediye ekranı ›". "Belediye ekranı"na ${tap()}.`,
+            `The town hall panel sums up your town and has two ways in: "Treasury ›" and "Town hall screen ›". ${Tap()} "Town hall screen".`,
+          )
+          : L(
+            `Belediyenin panelinde kasabanın özeti var. "Belediye ekranı"na ${tap()}.`,
+            `The town hall panel sums up your town. ${Tap()} "Town hall screen".`,
+          )),
       },
       {
         id: 'townSum', ch: 'grow', deep: true,
         target: () => visible('.modal-card.town .tw-sum'),
         text: () => L(
-          'Belediye ekranı şehrin defteri. Üstte nüfus ve boştaki kişi, konut, park ve yol, dakikalık kira ve maden geliri, hazine.',
-          'The town hall screen is the town\'s ledger. At the top: population and free people, homes, parks and roads, rent and mine income per minute, treasury.',
+          `Belediye ekranı şehrin defteri. Üstte nüfus${crew() ? ' ve boştaki kişi' : ''}, konut, park ve yol${econ() ? ', dakikalık kira ve maden geliri, hazine.' : '. Altında süren araştırma, üretim ve inşaatlar.'}`,
+          `The town hall screen is the town's ledger. At the top: population${crew() ? ' and free people' : ''}, homes, parks and roads${econ() ? ', rent and mine income per minute, treasury.' : '. Below it: research, production and construction under way.'}`,
         ),
       },
       {
-        id: 'townCrew', ch: 'grow', deep: true,
+        id: 'townCrew', ch: 'grow', deep: true, skip: () => !crew(),
         target: () => visible('.modal-card.town table.tw-flow'),
         text: () => L(
           'Personel: konuttaki kişiler nerede çalışıyor. Uçuşta olanlar kalkan uçakların mürettebatı, bakımdakiler her uçağın bakımcısı, itfaiyedekiler ekipler. Boşta kimse yoksa uçak kalkmaz ve üretilmez: "Ev kur ›".',
@@ -1239,7 +1296,7 @@ export class Tutorial {
         ),
       },
       {
-        id: 'townLedger', ch: 'grow', deep: true,
+        id: 'townLedger', ch: 'grow', deep: true, skip: noMoney,
         target: () => visible('.modal-card.town [data-act="town-treasury"]'),
         done: () => g.modals.openKind === 'market',
         text: () => L(
@@ -1248,7 +1305,7 @@ export class Tutorial {
         ),
       },
       {
-        id: 'moneyEnd', ch: 'grow', deep: true,
+        id: 'moneyEnd', ch: 'grow', deep: true, skip: noMoney,
         text: () => L(
           'Hazineye üç yoldan girersin: üst çubuktaki para, maden ocağının paneli ve belediye ekranı. Gelirin çoğu madenlerden gelir; yeni maden İnşa → Ekonomi\'de.',
           'There are three ways into the treasury: the money on the top bar, a mine\'s panel and the town hall screen. Most income comes from mines; new mines are in Build → Economy.',
@@ -1258,18 +1315,34 @@ export class Tutorial {
         id: 'build', ch: 'grow',
         enter: () => g.modals.close(),
         target: () => visible('.top-actions [data-open="build"]'),
-        text: () => L(
-          'İnşa: maden, ev, park, yol, uçaksavar, radar ve yeni üs kur. Her uçak 1 bakım personeli ister (üretimde ayrılır) ve ancak yeterli mürettebatla kalkar; evler boyuna göre 2, 3 ya da 4 kişi barındırır ve kira getirir, yanındaki park kirayı artırır. Yerleştirirken bina yeşil görünüyorsa kurulabilir, kırmızıysa kurulamaz.',
-          'Build: mines, houses, parks, roads, flak, radar and new bases. Every aircraft needs 1 ground crew (assigned when built) and takes off only with enough flight crew; a house holds 2, 3 or 4 people by size and pays rent, and a park nearby raises the rent. While placing, a green building can be built there, a red one cannot.',
-        ),
+        text: () => {
+          const rule = crew()
+            ? L(
+              `Her uçak 1 bakım personeli ister (üretimde ayrılır) ve ancak yeterli mürettebatla kalkar; evler boyuna göre 2, 3 ya da 4 kişi barındırır${econ() ? ' ve kira getirir, yanındaki park kirayı artırır' : ''}.`,
+              `Every aircraft needs 1 ground crew (assigned when built) and takes off only with enough flight crew; a house holds 2, 3 or 4 people by size${econ() ? ' and pays rent, and a park nearby raises the rent' : ''}.`,
+            )
+            : econ()
+              ? L('Bu maçta personel gerekmez; evler kira getirir, yanındaki park kirayı artırır.', 'No personnel needed in this match; houses pay rent, and a park nearby raises it.')
+              : L('Bu maçta inşaat bedava, uçaklar personel istemez.', 'In this match building is free and aircraft need no personnel.');
+          return L(
+            `İnşa: maden, ev, park, yol, uçaksavar, radar ve yeni üs kur. ${rule} Yerleştirirken bina yeşil görünüyorsa kurulabilir, kırmızıysa kurulamaz.`,
+            `Build: mines, houses, parks, roads, flak, radar and new bases. ${rule} While placing, a green building can be built there, a red one cannot.`,
+          );
+        },
       },
       {
         id: 'town', ch: 'grow',
         target: () => visible('.top-actions [data-open="build"]'),
-        text: () => L(
-          'Kasaban belediye binasıyla başlar; önünden ana cadde çıkar. Evler ancak yolların yanına kurulur: İnşa → Şehir → Yol ile caddeden yeni sokaklar çiz. Yerleştirirken ızgara binayı hizalar ve yola dizer; alttaki Izgara düğmesi serbest yerleşime geçirir. Belediye binasını seçip Belediye ekranını açarsan şehrin gelir ve giderlerini, personelin nerede çalıştığını (uçuşta, bakımda, itfaiyede, boşta) görürsün.',
-          'Your town starts with a town hall; the main street runs from its door. Houses can only be built beside roads: draw new streets from it with Build → City → Road. While placing, the grid lines buildings up along the road; the Grid button at the bottom switches to free placement. Select the town hall and open its screen to see the town\'s income and spending and where your people work (flying, ground crew, fire brigade, free).',
-        ),
+        text: () => {
+          const see = [
+            econ() ? L('şehrin gelir ve giderlerini', 'the town\'s income and spending') : '',
+            crew() ? L('personelin nerede çalıştığını (uçuşta, bakımda, itfaiyede, boşta)', 'where your people work (flying, ground crew, fire brigade, free)') : '',
+          ].filter(Boolean).join(L(', ', ' and ')) || L('kasabanın özetini', 'a summary of your town');
+          return L(
+            `Kasaban belediye binasıyla başlar; önünden ana cadde çıkar. Evler ancak yolların yanına kurulur: İnşa → Şehir → Yol ile caddeden yeni sokaklar çiz. Yerleştirirken ızgara binayı hizalar ve yola dizer; alttaki Izgara düğmesi serbest yerleşime geçirir. Belediye binasını seçip Belediye ekranını açarsan ${see} görürsün.`,
+            `Your town starts with a town hall; the main street runs from its door. Houses can only be built beside roads: draw new streets from it with Build → City → Road. While placing, the grid lines buildings up along the road; the Grid button at the bottom switches to free placement. Select the town hall and open its screen to see ${see}.`,
+          );
+        },
       },
       {
         id: 'bOpen', ch: 'grow', deep: true,
@@ -1291,24 +1364,24 @@ export class Tutorial {
         id: 'bHomes', ch: 'grow', deep: true,
         target: () => [...document.querySelectorAll('#buildbar .bcard[data-kind="smallhouse"], #buildbar .bcard[data-kind="midhouse"], #buildbar .bcard[data-kind="house"], #buildbar .bcard[data-kind="apartment"]')],
         text: () => L(
-          'Evler: küçük 2, orta 3, büyük 4 kişi, apartman 16 kişi barındırır ve kira getirir. Her kişi bir pilot, mürettebat ya da bakımcı. Evler ancak bir yolun yanına kurulur; yerleştirirken bina yola dizilir ve ön cephesiyle yola döner.',
-          'Homes: small 2, medium 3, large 4 people, an apartment block 16; they pay rent. Every person is a pilot, crew member or mechanic. Homes go only beside a road; while placing, the building lines up along the road and faces it.',
+          `Evler: küçük 2, orta 3, büyük 4 kişi, apartman 16 kişi barındırır${econ() ? ' ve kira getirir' : ''}. ${crew() ? 'Her kişi bir pilot, mürettebat ya da bakımcı.' : 'Bu maçta uçurmak için ev gerekmez.'} Evler ancak bir yolun yanına kurulur; yerleştirirken bina yola dizilir ve ön cephesiyle yola döner.`,
+          `Homes: small 2, medium 3, large 4 people, an apartment block 16${econ() ? '; they pay rent' : ''}. ${crew() ? 'Every person is a pilot, crew member or mechanic.' : 'In this match you can fly without homes.'} Homes go only beside a road; while placing, the building lines up along the road and faces it.`,
         ),
       },
       {
         id: 'bRoad', ch: 'grow', deep: true,
         target: () => visible('#buildbar .bcard[data-kind="road"]'),
         text: () => L(
-          `Yol: kartına ${tapThen()} vurgulanan yollarından birinin üstünden başla, bitiş noktasını seç ve "Yolu kur" (metresi 3 kr). Her sokak belediyenin caddesine bağlanır; itfaiye ekipleri de bu yollardan gider.`,
-          `Road: ${tap()} its card, start on one of your highlighted roads, pick the end point and "Build road" (3 kr per metre). Every street joins the town hall's street; fire crews drive along these roads too.`,
+          `Yol: kartına ${tapThen()} vurgulanan yollarından birinin üstünden başla, bitiş noktasını seç ve "Yolu kur"${econ() ? ' (metresi 3 kr)' : ''}. Her sokak belediyenin caddesine bağlanır; itfaiye ekipleri de bu yollardan gider.`,
+          `Road: ${tap()} its card, start on one of your highlighted roads, pick the end point and "Build road"${econ() ? ' (3 kr per metre)' : ''}. Every street joins the town hall's street; fire crews drive along these roads too.`,
         ),
       },
       {
         id: 'bPark', ch: 'grow', deep: true,
         target: () => visible('#buildbar .bcard[data-kind="park"]'),
         text: () => L(
-          'Park kira getirmez ama 300 m yakınındaki evlerin kirasını %10 artırır. Yerleştirirken alttaki Izgara düğmesi (X) ızgarayı açıp kapatır: kapalıyken bina serbest konur.',
-          'A park pays no rent but raises the rent of homes within 300 m by 10%. While placing, the Grid button at the bottom (X) turns the grid on and off: with it off, buildings go anywhere.',
+          `${econ() ? 'Park kira getirmez ama 300 m yakınındaki evlerin kirasını %10 artırır.' : 'Bu maçta kira yok: park kasabanı yalnız güzelleştirir.'} Yerleştirirken alttaki Izgara düğmesi (X) ızgarayı açıp kapatır: kapalıyken bina serbest konur.`,
+          `${econ() ? 'A park pays no rent but raises the rent of homes within 300 m by 10%.' : 'There is no rent in this match: a park just makes your town prettier.'} While placing, the Grid button at the bottom (X) turns the grid on and off: with it off, buildings go anywhere.`,
         ),
       },
       {
@@ -1331,16 +1404,16 @@ export class Tutorial {
         },
         target: () => (this.own(this.homeKind()) ? visible('#left [data-act="demolish"]') ?? visible('#left') : null),
         text: () => L(
-          'Panelde iki düğme var. "Taşı / döndür" binayı başka yere taşır. "Yık" binayı kaldırır ve yerini boşaltır: ilk dokunuş sorar, ikincisi yıkar. Sağlam binada bedelin dörtte biri geri döner. Ev yıkılınca personelin de azalır. Hava üssü, fabrika ve belediye yıkılamaz.',
-          'The panel has two buttons. "Move / rotate" moves the building elsewhere. "Demolish" removes it and frees its spot: the first tap asks, the second demolishes. An intact building returns a quarter of its cost. Demolishing a home also lowers your personnel. Airbases, factories and the town hall cannot be demolished.',
+          'Panelde iki düğme var. "Taşı / döndür" binayı başka yere taşır. "Yık" binayı kaldırır ve yerini boşaltır: ilk dokunuş sorar, ikincisi yıkar.' + (econ() ? ' Sağlam binada bedelin dörtte biri geri döner.' : '') + (crew() ? ' Ev yıkılınca personelin de azalır.' : '') + ' Hava üssü, fabrika ve belediye yıkılamaz.',
+          'The panel has two buttons. "Move / rotate" moves the building elsewhere. "Demolish" removes it and frees its spot: the first tap asks, the second demolishes.' + (econ() ? ' An intact building returns a quarter of its cost.' : '') + (crew() ? ' Demolishing a home also lowers your personnel.' : '') + ' Airbases, factories and the town hall cannot be demolished.',
         ),
       },
       {
         id: 'fire', ch: 'grow',
         target: () => visible('.top-actions [data-open="build"]'),
         text: () => L(
-          'Kasaba büyüyünce İnşa → Şehir\'den yolun yanına itfaiye merkezi kur (4 boşta personel ister). Alanındaki hasarlı ev, apartman ve belediyeye ekip yollardan araçla gider, elle onarımın yarı fiyatına onarır. Maden, batarya ve radara da yol çekersen onları da onarır. Merkez iki kez yükseltilir: alanı ve ekibi büyür.',
-          'As your town grows, build a fire station beside a road from Build → City (needs 4 free personnel). Its crews drive along the roads to damaged houses, apartment blocks and the town hall in range and repair them for half the manual price. Draw a road to a mine, battery or radar and they repair those too. The station can be upgraded twice for a wider area and bigger crews.',
+          `Kasaba büyüyünce İnşa → Şehir'den yolun yanına itfaiye merkezi kur${crew() ? ' (4 boşta personel ister)' : ''}. Alanındaki hasarlı ev, apartman ve belediyeye ekip yollardan araçla gider, ${econ() ? 'elle onarımın yarı fiyatına onarır' : 'onları onarır'}. Maden, batarya ve radara da yol çekersen onları da onarır. Merkez iki kez yükseltilir: alanı ve ekibi büyür.`,
+          `As your town grows, build a fire station beside a road from Build → City${crew() ? ' (needs 4 free personnel)' : ''}. Its crews drive along the roads to damaged houses, apartment blocks and the town hall in range and repair them${econ() ? ' for half the manual price' : ''}. Draw a road to a mine, battery or radar and they repair those too. The station can be upgraded twice for a wider area and bigger crews.`,
         ),
       },
       {
@@ -1351,8 +1424,8 @@ export class Tutorial {
         },
         target: () => visible('#buildbar .bcard[data-kind="firestation"]'),
         text: () => L(
-          'İtfaiye merkezinin kartı. Halkası alanını gösterir: alandaki ve aynı yol ağındaki binalara ekip gider. Kurmak için 4 kişi boşta olmalı; kadro uçuşa çıkmaz.',
-          'The fire station card. Its ring shows the area: crews go to buildings in range on the same road network. You need 4 free people to build it; the crew never flies.',
+          'İtfaiye merkezinin kartı. Halkası alanını gösterir: alandaki ve aynı yol ağındaki binalara ekip gider.' + (crew() ? ' Kurmak için 4 kişi boşta olmalı; kadro uçuşa çıkmaz.' : ''),
+          'The fire station card. Its ring shows the area: crews go to buildings in range on the same road network.' + (crew() ? ' You need 4 free people to build it; the crew never flies.' : ''),
         ),
       },
       {
@@ -1374,8 +1447,8 @@ export class Tutorial {
         },
         target: () => (this.own('firestation') ? visible('#left [data-act="fire-up"]') ?? visible('#left') : null),
         text: () => (this.own('firestation') ? '' : L('Merkezi kurunca: ', 'Once you build one: ')) + L(
-          'panelde ekiplerin nerede olduğu, alan, kadro ve yükseltme var. Her seviye alanı ve ekibi büyütür (+2 kişi). Hasarlı bina elle onarımın yarı fiyatına onarılır; maden, batarya ve radar ancak bir yolla bağlıysa.',
-          'the panel shows where the crews are, the area, the staff and the upgrade. Each level widens the area and the crew (+2 people). Damaged buildings are repaired at half the manual price; mines, batteries and radars only when a road reaches them.',
+          `panelde ekiplerin nerede olduğu, alan, kadro ve yükseltme var. Her seviye alanı ve ekibi büyütür${crew() ? ' (+2 kişi)' : ''}. Hasarlı bina ${econ() ? 'elle onarımın yarı fiyatına' : 'kendiliğinden'} onarılır; maden, batarya ve radar ancak bir yolla bağlıysa.`,
+          `the panel shows where the crews are, the area, the staff and the upgrade. Each level widens the area and the crew${crew() ? ' (+2 people)' : ''}. Damaged buildings are repaired ${econ() ? 'at half the manual price' : 'automatically'}; mines, batteries and radars only when a road reaches them.`,
         ).replace(/^./, (c) => (this.own('firestation') ? c.toLocaleUpperCase(LANG_LOCALE) : c)),
       },
       {
@@ -1391,10 +1464,19 @@ export class Tutorial {
         id: 'prodRow', ch: 'grow',
         enter: () => g.modals.openFactory(null, 'ucak'),
         target: () => visible('.prd-row:not(.locked)'),
-        text: () => L(
-          `Her satırda serviste ve bantta kaç tane olduğu görünür. Adedi − ve + ile seç, "Üret"e ${tap()}; biten uçak üssüne gelir. Düğmede fiyatın yanında bakım personeli (kişi simgesi) yazar: boşta kimse yoksa düğme kararır, dokununca nedeni çıkar. Gri satırlar önce araştırma ister.`,
-          `Each row shows how many are in service and on the line. Choose the number with − and +, then ${tap()} "Build"; finished aircraft go to your base. The button shows the ground crew next to the price (person icon): with nobody free it greys out, and tapping it tells you why. Grey rows need research first.`,
-        ),
+        text: () => {
+          const rule = crew()
+            ? econ()
+              ? L(' Düğmede fiyatın yanında bakım personeli (kişi simgesi) yazar: boşta kimse yoksa düğme kararır, dokununca nedeni çıkar.', ' The button shows the ground crew next to the price (person icon): with nobody free it greys out, and tapping it tells you why.')
+              : L(' Düğmede bakım personeli (kişi simgesi) yazar: boşta kimse yoksa düğme kararır, dokununca nedeni çıkar.', ' The button shows the ground crew (person icon): with nobody free it greys out, and tapping it tells you why.')
+            : econ()
+              ? L(' Düğmede fiyat yazar: paran yetmezse düğme kararır, dokununca nedeni çıkar.', ' The button shows the price: without enough money it greys out, and tapping it tells you why.')
+              : '';
+          return L(
+            `Her satırda serviste ve bantta kaç tane olduğu görünür. Adedi − ve + ile seç, "Üret"e ${tap()}; biten uçak üssüne gelir.${rule} Gri satırlar önce araştırma ister.`,
+            `Each row shows how many are in service and on the line. Choose the number with − and +, then ${tap()} "Build"; finished aircraft go to your base.${rule} Grey rows need research first.`,
+          );
+        },
       },
       {
         id: 'prodQty', ch: 'grow', deep: true,
@@ -1403,23 +1485,40 @@ export class Tutorial {
         },
         target: () => visible('.prd-row.ac:not(.locked) [data-act="fab-qty"][data-d="1"]'),
         done: () => Number(visible('.prd-row.ac:not(.locked) .prd-qty b')?.textContent ?? 1) > 1,
-        text: () => L(`Toplu üretim: "+"ya ${tap()}, adet artar; düğmedeki fiyat ve bakım personeli de o kadar olur.`, `Batch production: ${tap()} "+" to raise the number; the price and ground crew on the button grow with it.`),
+        text: () => {
+          const both = [econ() ? L('fiyat', 'the price') : '', crew() ? L('bakım personeli', econ() ? 'ground crew' : 'the ground crew') : ''].filter(Boolean).join(L(' ve ', ' and '));
+          return L(
+            `Toplu üretim: "+"ya ${tap()}, adet artar${both ? `; düğmedeki ${both} ${crew() ? 'de' : 'da'} o kadar olur` : ''}.`,
+            `Batch production: ${tap()} "+" to raise the number${both ? `; ${both} on the button ${econ() && crew() ? 'grow' : 'grows'} with it` : ''}.`,
+          );
+        },
       },
       {
         id: 'prodBuild', ch: 'grow', deep: true,
         target: () => visible('.prd-row.ac:not(.locked) [data-act="fab-add"]'),
-        text: () => L(
-          'Üret düğmesinde toplam fiyat ve kişi simgesiyle bakım personeli yazar. Para, bant yeri ya da boşta kişi yetmezse düğme kararır; dokununca nedeni çıkar. Bantta bekleyen siparişi ✕ ile iptal edersin, parası geri döner.',
-          'The Build button shows the total price and, with the person icon, the ground crew. If money, line space or free people run short, it greys out; tap it to see why. Cancel a queued order with ✕ and get the money back.',
-        ),
+        text: () => {
+          const shown = econ()
+            ? crew()
+              ? L('Üret düğmesinde toplam fiyat ve kişi simgesiyle bakım personeli yazar. Para, bant yeri ya da boşta kişi yetmezse düğme kararır; dokununca nedeni çıkar.', 'The Build button shows the total price and, with the person icon, the ground crew. If money, line space or free people run short, it greys out; tap it to see why.')
+              : L('Üret düğmesinde toplam fiyat yazar. Para ya da bant yeri yetmezse düğme kararır; dokununca nedeni çıkar.', 'The Build button shows the total price. If money or line space runs short, it greys out; tap it to see why.')
+            : crew()
+              ? L('Üret düğmesinde kişi simgesiyle bakım personeli yazar. Bant yeri ya da boşta kişi yetmezse düğme kararır; dokununca nedeni çıkar.', 'The Build button shows the ground crew with the person icon. If line space or free people run short, it greys out; tap it to see why.')
+              : L('Üret düğmesi siparişi banda koyar. Bantta yer kalmazsa düğme kararır; dokununca nedeni çıkar.', 'The Build button puts the order on the line. If the line is full, it greys out; tap it to see why.');
+          return `${shown} ${econ()
+            ? L('Bantta bekleyen siparişi ✕ ile iptal edersin, parası geri döner.', 'Cancel a queued order with ✕ and get the money back.')
+            : L('Bantta bekleyen siparişi ✕ ile iptal edersin.', 'Cancel a queued order with ✕.')}`;
+        },
       },
       {
         id: 'prodRepeat', ch: 'grow', deep: true,
         target: () => visible('.modal-card [data-act="fab-repeat"]')?.closest('label') ?? null,
-        text: () => L(
-          '"Bitince tekrarla" açıkken biten uçağın yerine aynısı kendiliğinden sipariş edilir; para ya da personel bitince durur ve olaylara yazılır.',
-          'With "Repeat when done" on, a finished aircraft is reordered automatically; it stops, with a note in the events, when money or personnel run out.',
-        ),
+        text: () => {
+          const out = [econ() ? L('para', 'money') : '', crew() ? L('personel', 'personnel') : ''].filter(Boolean);
+          return L(
+            `"Bitince tekrarla" açıkken biten uçağın yerine aynısı kendiliğinden sipariş edilir${out.length ? `; ${out.join(' ya da ')} bitince durur ve olaylara yazılır` : ''}.`,
+            `With "Repeat when done" on, a finished aircraft is reordered automatically${out.length ? `; it stops, with a note in the events, when ${out.join(' or ')} ${out.length > 1 ? 'run' : 'runs'} out` : ''}.`,
+          );
+        },
       },
       {
         id: 'prodGuns', ch: 'grow',
@@ -1480,8 +1579,8 @@ export class Tutorial {
         },
         target: () => (this.own('aa') ? visible('#left .gun-pit') : null),
         text: () => (this.own('aa') ? '' : L('Bataryayı kurunca: ', 'Once you build one: ')) + L(
-          'her satır bir top yuvası. Yuvaya dokununca depodaki topları görür, birini takarsın; takılması biraz sürer. Bataryayı yükseltince yuva 4\'e çıkar, nişan aletleri eklenir.',
-          'each row is a gun pit. Tap a pit to see the guns in stock and fit one; fitting takes a moment. Upgrading the battery gives up to 4 pits and adds fire-control gear.',
+          `her satır bir top yuvası. Yuvaya dokununca depodaki topları görür, birini takarsın${fast('build') ? '' : '; takılması biraz sürer'}. Bataryayı yükseltince yuva 4'e çıkar, nişan aletleri eklenir.`,
+          `each row is a gun pit. Tap a pit to see the guns in stock and fit one${fast('build') ? '' : '; fitting takes a moment'}. Upgrading the battery gives up to 4 pits and adds fire-control gear.`,
         ),
       },
       {
@@ -1527,10 +1626,15 @@ export class Tutorial {
       {
         id: 'rDossier', ch: 'grow', deep: true,
         target: () => visible('.modal-card.research [data-act="tech"]') ?? visible('.modal-card.research .ds-stamp'),
-        text: () => L(
-          'Dosyada etkisi, süresi, bedeli ve önkoşulları var. "Araştır" başlatır; önkoşulu eksikse önkoşullarıyla birlikte sıraya alır. Bedel başlarken ödenir, durdurursan kalanın %80\'i geri döner.',
-          'The dossier shows the effect, time, cost and prerequisites. "Research" starts it; if prerequisites are missing it queues them too. The cost is paid at the start; stop it and 80% of the rest comes back.',
-        ),
+        text: () => (econ()
+          ? L(
+            'Dosyada etkisi, süresi, bedeli ve önkoşulları var. "Araştır" başlatır; önkoşulu eksikse önkoşullarıyla birlikte sıraya alır. Bedel başlarken ödenir, durdurursan kalanın %80\'i geri döner.',
+            'The dossier shows the effect, time, cost and prerequisites. "Research" starts it; if prerequisites are missing it queues them too. The cost is paid at the start; stop it and 80% of the rest comes back.',
+          )
+          : L(
+            'Dosyada etkisi, süresi ve önkoşulları var. "Araştır" başlatır; önkoşulu eksikse önkoşullarıyla birlikte sıraya alır. Bu maçta araştırma bedava.',
+            'The dossier shows the effect, time and prerequisites. "Research" starts it; if prerequisites are missing it queues them too. Research is free in this match.',
+          )),
       },
       {
         id: 'rChip', ch: 'grow', deep: true,
@@ -1590,16 +1694,21 @@ export class Tutorial {
         id: 'enemyInfo', ch: 'war', deep: true,
         target: () => (g.world.structureById(g.selectedStructureId ?? -1)?.team !== g.playerTeam ? visible('#left') : null),
         text: () => L(
-          'Düşman yapısının sağlamlığı burada. Vurmak için üssünü seç, görev planında taarruz, pike ya da yatay bombardıman seç ve hedef olarak bunu göster. Yıkılan düşman yapısı ganimet getirir.',
-          'The enemy structure\'s condition is shown here. To hit it, select your base, choose ground attack, dive or level bombing in the mission plan and point it at this target. A destroyed enemy structure brings loot.',
+          'Düşman yapısının sağlamlığı burada. Vurmak için üssünü seç, görev planında taarruz, pike ya da yatay bombardıman seç ve hedef olarak bunu göster.' + (econ() ? ' Yıkılan düşman yapısı ganimet getirir.' : ''),
+          'The enemy structure\'s condition is shown here. To hit it, select your base, choose ground attack, dive or level bombing in the mission plan and point it at this target.' + (econ() ? ' A destroyed enemy structure brings loot.' : ''),
         ),
       },
       {
         id: 'end', ch: 'war',
-        text: () => L(
-          'Hava üssü kalmayan ülkenin yenisini kurmak için 5 dakikası var; yeni üs yarı fiyatına kurulur, kuramazsa elenir. Son kalan kazanır. Menü\'den kaydedebilirsin. İyi uçuşlar Komutan!',
-          'A nation that loses all its airbases has 5 minutes to build a new one, at half price, or it is eliminated. The last one standing wins. You can save from the Menu. Good hunting, Commander!',
-        ),
+        text: () => (endless()
+          ? L(
+            'Bu maçın bitişi yok: hava üssü kalmayan ülke elenmez, yenisini kurup sürdürür. Menü\'den kaydedebilir, maç kurallarını oynarken değiştirebilirsin. İyi uçuşlar Komutan!',
+            'This match has no end: a nation that loses all its airbases is not knocked out, it can build a new one and play on. You can save from the Menu and change the match rules while you play. Good hunting, Commander!',
+          )
+          : L(
+            `Hava üssü kalmayan ülkenin yenisini kurmak için 5 dakikası var; ${econ() ? 'yeni üs yarı fiyatına kurulur, ' : ''}kuramazsa elenir. Son kalan kazanır. Menü'den kaydedebilirsin. İyi uçuşlar Komutan!`,
+            `A nation that loses all its airbases has 5 minutes to build a new one${econ() ? ', at half price,' : ''} or it is eliminated. The last one standing wins. You can save from the Menu. Good hunting, Commander!`,
+          )),
       },
     ];
     return steps;

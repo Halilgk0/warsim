@@ -31,12 +31,19 @@ export function xmasOn(): boolean {
 
 let seasonAt = -1e9;
 let seasonNow = false;
+/** Sandbox maçının mevsimi (2026-12-14): takvimi ve ayarı ezer; null takvime göre. game.ts attachWorld her dünyada koyar. */
+let forced: 'winter' | 'summer' | null = null;
+
+export function forceSeason(s: 'winter' | 'summer' | null | undefined): void {
+  forced = EARLY ? s ?? null : null;
+}
 
 /**
  * Kış haritası (karlı harita ve süslü binalar) şu an açık mı. Yapı görünümleri her karede sorar: mevsim dakikada bir
- * yeniden hesaplanır (her çağrıda Date kurulmasın).
+ * yeniden hesaplanır (her çağrıda Date kurulmasın). Sandbox maçında seçilen mevsim tarihten bağımsızdır.
  */
 export function winterOn(): boolean {
+  if (forced) return forced === 'winter';
   if (!EARLY || !settings.graphics.winter) return false;
   const t = performance.now();
   if (t - seasonAt > 60000) {

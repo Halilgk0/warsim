@@ -28,7 +28,7 @@ import { bombGeometry } from './munitions';
 import { clearHook, computeLandcover, setClearings } from './landcover';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
-import { Atmosphere, FIXED_HOUR, WIND, dayHour } from './atmosphere';
+import { Atmosphere, WIND, worldHour } from './atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
@@ -687,8 +687,8 @@ export class GameRenderer {
     this.farms.sync(this.scenery.farmSpots, this.scenery.farmVersion, this.camera.position, this.rig.distance, settings.map.scenery);
     const vis = this.rig.fxScale;
     const ms = this.rig.modelScale;
-    // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz)
-    const hour = settings.graphics.dayCycle ? dayHour(w.time, this.clockShift) : FIXED_HOUR;
+    // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz; sandbox maçında seçilen saat ve akış)
+    const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
     if (hour !== this.atmosphere.hour) {
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);

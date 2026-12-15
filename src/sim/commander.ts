@@ -279,7 +279,24 @@ export interface CommanderOptions {
   raids: boolean;
   /** İlk baskına kadar süre (s). */
   firstRaid: number;
+  /** Sandbox davranışı (yoksa normal; eski kayıtlar ve sandbox dışı harekât). */
+  behavior?: Behavior;
 }
+
+/**
+ * Botun davranışı (basic sandbox mode, 2026-12-14). Barışçıl hiç uçak kaldırmaz (baskın, devriye, alarm kolu, üsler arası nakil yok)
+ * ve üretmez; bataryaları yine ateş eder, iki batarya fazla kurar. Savunmacı baskın yapmaz, devriye ve alarm kolu kaldırır; saldırı
+ * uçağı yerine avcı üretir, iki batarya fazla kurar. Saldırgan erken saldırır, daha çok saldırı uçağı üretir, büyük akınları sık
+ * (minFleet, produce, defenses, TEMPO_AGGRESSIVE).
+ */
+export type Behavior = 'peaceful' | 'defensive' | 'normal' | 'aggressive';
+export const BEHAVIORS: Behavior[] = ['peaceful', 'defensive', 'normal', 'aggressive'];
+
+/** Davranışa göre akın takvimi: ilk büyük akın, akın aralığı, toplanma süresi, istenen uçaktan eksik, küçük baskın aralığı çarpanı. */
+interface Tempo { massFirst: number; massGap: [number, number]; gather: number; wantLess: number; raidMul: number }
+const TEMPO_NORMAL: Tempo = { massFirst: MASS_FIRST, massGap: MASS_GAP, gather: MASS_GATHER, wantLess: 0, raidMul: 1 };
+const TEMPO_AGGRESSIVE: Tempo = { massFirst: 1500, massGap: [660, 1000], gather: 600, wantLess: 2, raidMul: 0.5 };
+const tempoOf = (b: Behavior | undefined): Tempo => (b === 'aggressive' ? TEMPO_AGGRESSIVE : TEMPO_NORMAL);
 
 /**
  * Açılmış uçaklar arasından role göre en yenileri (yıl, sonra hız). Ülkeli botta avcılar hıza göre: ülke ağacında yeni ama yavaş yan
@@ -354,6 +371,13 @@ export class Commander {
     readonly opts: CommanderOptions,
   ) {
     this.raidTimer = opts.firstRaid;
+    this.massAt = tempoOf(opts.behavior).massFirst;
+  }
+
+  /** Baskın ve akın yapar mı (barışçıl ve savunmacı yapmaz). */
+  private get attacks(): boolean {
+    const b = this.opts.behavior;
+    return this.opts.raids && b !== 'peaceful' && b !== 'defensive';
   }
 
   /** Kayıt için zamanlayıcılar. */
@@ -445,32 +469,36 @@ export class Commander {
       this.upgradeFire(world);
     }
     if (this.opts.production) this.autoRepair(world, saving);
+    const peaceful = this.opts.behavior === 'peaceful';
     if (this.opts.production && this.ferryTimer <= 0) {
       this.ferryTimer = 300;
-      this.rebalance(world);
+      if (!peaceful) this.rebalance(world);
     }
     if (this.opts.upgrades && !saving) this.upgradeDefenses(world);
     if (this.opts.production && !saving) this.ensureDefenses(world);
-    if (this.opts.cap && this.capCooldown <= 0) this.maintainCap(world);
-    if (this.opts.raids && this.massStart === null && world.time >= this.massAt) this.massStart = world.time;
-    if (this.opts.raids && this.massStart !== null) {
+    if (this.opts.cap && !peaceful && this.capCooldown <= 0) this.maintainCap(world);
+    const attacks = this.attacks;
+    const tempo = tempoOf(this.opts.behavior);
+    if (attacks && this.massStart === null && world.time >= this.massAt) this.massStart = world.time;
+    if (attacks && this.massStart !== null) {
       // Büyük akın için toplanma: küçük baskın yok, hazır saldırı uçakları birikir
       const ready = this.readyStrikers(world);
       const waited = world.time - this.massStart;
-      if ((ready >= massWant(world.time) || (waited > MASS_GATHER && ready >= MASS_MIN)) && this.launchMass(world)) {
+      const want = Math.max(MASS_MIN, massWant(world.time) - tempo.wantLess);
+      if ((ready >= want || (waited > tempo.gather && ready >= MASS_MIN)) && this.launchMass(world)) {
         this.massStart = null;
-        this.massAt = world.time + rand(MASS_GAP[0], MASS_GAP[1]);
+        this.massAt = world.time + rand(tempo.massGap[0], tempo.massGap[1]);
         this.raidTimer = 300 + rand(0, 180);
-      } else if (waited > MASS_GATHER * 1.5) {
+      } else if (waited > tempo.gather * 1.5) {
         this.massStart = null;
-        this.massAt = world.time + 600;
+        this.massAt = world.time + 600 * tempo.raidMul;
       }
-    } else if (this.opts.raids && this.raidTimer <= 0 && world.time < MASS_FIRST) {
+    } else if (attacks && this.raidTimer <= 0 && world.time < tempo.massFirst) {
       // Küçük baskınlar yalnız ilk büyük akına kadar: sonra saldırı uçakları akınlar arasında birikir (2–3 uçaklık baskınlar
       // filoyu eritiyor, 240 dakikada en büyük akın 5–7 uçakta kalıyordu)
       // Hazır saldırı uçağı yoksa kısa süre sonra yeniden dene (eskiden 7–12 dk erteleniyordu)
       // Ana üsse yüklenirken hazır uçak birikmeden yeniden kalkılır
-      this.raidTimer = this.launchRaid(world) ? (this.stage === 'base' ? 180 + rand(0, 120) : 420 + rand(0, 300)) : 60 + rand(0, 30);
+      this.raidTimer = this.launchRaid(world) ? (this.stage === 'base' ? 180 + rand(0, 120) : 420 + rand(0, 300)) * tempo.raidMul : 60 + rand(0, 30);
     }
   }
 
@@ -638,9 +666,17 @@ export class Commander {
     }
   }
 
-  /** Asgari filo (zamanla büyür): avcı ve saldırı uçağı. */
+  /**
+   * Asgari filo (zamanla büyür): avcı ve saldırı uçağı. Sandbox davranışı: barışçıl uçak istemez (parası bataryaya ve kasabaya),
+   * savunmacı saldırı uçağı yerine daha çok avcı, saldırgan daha çok ve daha erken saldırı uçağı ister (ilk baskına giden
+   * kol 100 km'lik gidiş-dönüşte ~45 dk yoktur: başlangıcın iki pike uçağıyla ilk saatte tek baskın oluyordu).
+   */
   private minFleet(world: World): { fighters: number; strikers: number } {
     const t = world.time;
+    const b = this.opts.behavior;
+    if (b === 'peaceful') return { fighters: 0, strikers: 0 };
+    if (b === 'defensive') return { fighters: Math.min(14, 8 + Math.floor(t / 900)), strikers: 0 };
+    if (b === 'aggressive') return { fighters: Math.min(12, 6 + Math.floor(t / 1200)), strikers: Math.min(16, 4 + Math.floor(t / 400)) };
     // Saldırı uçağı 10 → 14 (2026-11-25): büyük akınlar için
     return { fighters: Math.min(12, 6 + Math.floor(t / 1200)), strikers: Math.min(14, 2 + Math.floor(t / 600)) };
   }
@@ -681,7 +717,9 @@ export class Commander {
     // Radar ancak araştırılmışsa istenir (yoksa askeri fon onun parasını tutup her şeyi bekletiyordu); her yeni üsse iki
     // batarya daha
     const radarOk = world.teams[this.team].research.has(STRUCTURE_DEFS.radar.requires);
-    const extra = 2 * Math.max(0, world.airbasesOf(this.team).filter((b) => b.s.active).length - 1);
+    // Sandbox: barışçıl ve savunmacı bot iki batarya fazla ister (uçak yerine savunma)
+    const calm = this.opts.behavior === 'peaceful' || this.opts.behavior === 'defensive';
+    const extra = 2 * Math.max(0, world.airbasesOf(this.team).filter((b) => b.s.active).length - 1) + (calm && t >= 360 ? 2 : 0);
     return { aa, aaWant: (t < 360 ? 0 : t < 1200 ? 1 : t < 2400 ? 2 : t < 4800 ? 3 : 4) + extra, radar, radarWant: t > 1500 && radarOk ? 1 : 0 };
   }
 
@@ -698,9 +736,9 @@ export class Commander {
       const id = this.pickProduct(world, role);
       return id ? { kind: 'aircraft', specId: id, price: aircraftPrice(SPECS[id]) } : null;
     };
-    // Ağır bombardıman: asgari filonun bir payı (büyük akınların omurgası); açılmamışsa atlanır
+    // Ağır bombardıman: asgari filonun bir payı (büyük akınların omurgası); açılmamışsa atlanır. Saldırmayan bot (sandbox) almaz
     const heavy = (): Need | null => {
-      if (fleet.room <= 0 || fleet.bombers >= bomberWant(world.time)) return null;
+      if (!this.attacks || fleet.room <= 0 || fleet.bombers >= bomberWant(world.time)) return null;
       const rs = world.teams[this.team].research;
       // Ülkeli botta önce asgari avcı: Alman (He 111) ve Japon (Ki-21) botu ağır bombardımanla başlıyor; 30. dakikadan sonra
       // avcı eksiğini kapatmadan ona para biriktiriyor, Japon filosu 6–8 uçakta kalıyordu (ülkesiz bot bombardımanı geç açar)
@@ -1054,6 +1092,8 @@ export class Commander {
 
   private produce(world: World, fleet: Fleet): void {
     const tm = world.teams[this.team];
+    // Barışçıl bot (sandbox) uçak üretmez: uçakları hiç kalkmaz
+    if (this.opts.behavior === 'peaceful') return;
     let { fighters, strikers, bombers, room } = fleet;
     for (const s of world.structures) {
       if (room <= 0) break;
@@ -1061,8 +1101,9 @@ export class Commander {
       const need = this.need?.kind === 'aircraft' ? this.need : null;
       // Fazla parayla üretimde saldırı uçaklarının en az %40'ı bombardıman olsun (büyük akınlar)
       const heavy = bestUnlocked(tm.research, 'bomber', 1)[0];
-      // Avcı payı (2026-11-25): saldırı uçağının 1,5 katı + 4 → eşit + 4 (büyük akınlar için saldırı uçağı birikebilsin)
-      const role: Role = fighters < strikers + 4 ? 'fighter' : 'bomber';
+      // Avcı payı (2026-11-25): saldırı uçağının 1,5 katı + 4 → eşit + 4 (büyük akınlar için saldırı uçağı birikebilsin). Sandbox:
+      // savunmacı yalnız avcı, saldırgan saldırı uçağına daha çok pay ayırır (+1)
+      const role: Role = !this.attacks ? 'fighter' : fighters < strikers + (this.opts.behavior === 'aggressive' ? 1 : 4) ? 'fighter' : 'bomber';
       const id = need ? need.specId : role === 'bomber' && heavy && bombers < strikers * 0.4 ? heavy.id : this.pickProduct(world, role);
       if (!id) continue;
       // Araştırma para bekliyorsa asgari filo yalnız askeri fondan alır; fazla uçak ancak askeri ihtiyaç yoksa ve araştırma
