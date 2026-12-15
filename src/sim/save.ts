@@ -57,7 +57,7 @@ interface TeamSave {
   lastStand?: number | null;
   /** Kalem kalem gelir ve gider (2026-11-12 öncesi kayıtlarda yok). */
   flow?: Partial<Record<MoneyCat, number>>;
-  /** Basic sandbox mode (erken erişim). */
+  /** Basic sandbox mode (yoksa normal harekât). */
   sandbox?: Sandbox;
   /** Seçilen ülke (erken erişim, 2026-12-08; ülkesiz kayıtta yok). */
   nation?: NationId;

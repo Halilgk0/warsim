@@ -179,7 +179,7 @@ export class PauseMenu {
   }
 
   /**
-   * Basic sandbox mode (erken erişim): inşaat, araştırma, üretim ve onarım sürelerini kaldıran anahtarlar; sınırsız yakıt ve mermi
+   * Basic sandbox mode: inşaat, araştırma, üretim ve onarım sürelerini kaldıran anahtarlar; sınırsız yakıt ve mermi
    * (2026-12-14), personel kuralı ve kasayı yenileme (2026-12-15). Maç kuralları (bedava, oyun sonu, hız, saat, mevsim, botlar,
    * dönem) başlarken seçilir, burada değişmez.
    */

@@ -19,7 +19,7 @@ import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
 import type { SandboxKey } from '../sim/world';
 import { mapPreview } from './mapPreview';
-import { earlyAccess } from '../net/shared';
+import { SANDBOX_TIER, earlyAccess, sandboxAccess } from '../net/shared';
 import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, isFounder, testerUntil } from '../persist';
 import { SavesPanel } from './savesList';
 import { autoSlotFor } from '../saveSlots';
@@ -151,8 +151,12 @@ function rivalText(n: number, behaviors: readonly Behavior[]): string {
   const kind = all.every((b) => b === all[0]) ? lower(behaviorLabel(all[0])) : L('karışık', 'mixed');
   return L(`${n} bot, ${kind}`, `${n} bot${n > 1 ? 's' : ''}, ${kind}`);
 }
+/** Mevsim seçimi yalnız erken erişimde: kış haritası ana oyunda yok (açılınca bu sabit kalkar). */
+const SEASONS = EARLY;
 /** Takvime göre mevsim şu an kış mı (ayarlarda kış açık ve yılbaşı dönemi; xmas.ts winterOn ile aynı kural). */
-const calendarWinter = (): boolean => settings.graphics.winter && xmasSeason();
+const calendarWinter = (): boolean => SEASONS && settings.graphics.winter && xmasSeason();
+/** Sandbox düğmesinin sağındaki kilit (seviyesi yetmeyen hesapta ve misafirde). */
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M6 11h12v9H6z"/><path d="M12 14.6v2.2"/></svg>';
 
 export class MainMenu {
   isOpen = false;
@@ -167,8 +171,9 @@ export class MainMenu {
   /** Önizlemedeki rastgele başlangıç dizilişi (oyun başlarken aynısı kullanılır). */
   private layout: (StartLayout & { enemies: number; at: { x: number; z: number } | null }) | null = null;
   /**
-   * Basic sandbox mode (yalnız erken erişim, 2026-12-03 kullanıcı isteği): hazır maçlar, başlangıç dönemi, botlar, para, üs yeri,
-   * kurallar, saat ve mevsim (sandboxMatch.ts). Oyuncunun anahtarları oyunda duraklatma menüsünden de değişir.
+   * Basic sandbox mode (2026-12-03 erken erişimde; 2026-12-15'ten beri ana oyunda da, 2. ve 3. seviyeye: `sandboxAllowed`): hazır
+   * maçlar, başlangıç dönemi, botlar, para, üs yeri, kurallar, saat ve mevsim (sandboxMatch.ts). Oyuncunun anahtarları oyunda
+   * duraklatma menüsünden de değişir. Seçim açık kalsa da seviyesi olmayan hesapta (çıkış yapınca) geçmez: `sandboxOn`.
    */
   private sandbox = false;
   /** Penceredeki seçimler: dönem, para, botların davranışı ve ülkesi, kurallar, saat ve mevsim (sandboxMatch.ts). */
@@ -495,13 +500,25 @@ export class MainMenu {
   }
 
   /**
+   * Sandbox düğmesi herkese görünür (seviyesi yetmeyene kilitli); eski adreste ve erken erişimin kapısında yok.
+   */
+  private sandboxShown(): boolean {
+    return !OLD_SITE && !this.gated();
+  }
+
+  /** Bu hesap sandbox oynayabilir mi: 2. ve 3. seviye (erken erişime zaten yalnız 3. seviye girer). */
+  private sandboxAllowed(): boolean {
+    return this.sandboxShown() && sandboxAccess(accountTier());
+  }
+
+  private sandboxOn(): boolean {
+    return this.sandbox && this.sandboxAllowed();
+  }
+
+  /**
    * Gösterilen başlangıç dizilişi (rastgele ana üs yerleri). Seçili harita bu büyüklükte yüklü değilse null (oyun
    * başlarken atılır). Uygun nokta havuzu henüz kurulmadıysa dilimler hâlinde kurulur, bitince önizleme yenilenir.
    */
-  private sandboxOn(): boolean {
-    return EARLY && this.sandbox;
-  }
-
   private currentLayout(): (StartLayout & { enemies: number }) | null {
     const key = mapKey(this.mapId, this.size);
     if (terrainMap.key !== key) return null;
@@ -538,14 +555,14 @@ export class MainMenu {
 
   /** Seçilen mevsim kış mı (takvime göre seçiliyse bugünün mevsimi). */
   private sbWinter(): boolean {
-    return this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter());
+    return SEASONS && (this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter()));
   }
 
   /** Penceredeki seçimler: harekâtın sandbox kurulumu (campaign.ts SandboxSetup). */
   private sandboxSetup(): SandboxSetup {
     return {
       money: this.sb.money, era: this.sb.era, ...this.sb.fast, free: this.sb.free, endless: this.sb.endless, maxSpeed: this.sb.speed8 ? 8 : undefined,
-      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: this.sb.season === 'auto' ? undefined : this.sb.season,
+      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: !SEASONS || this.sb.season === 'auto' ? undefined : this.sb.season,
       behaviors: this.sb.behaviors.slice(0, this.enemies),
     };
   }
@@ -586,14 +603,22 @@ export class MainMenu {
     const clock = SB_CLOCKS.find(([h]) => h === this.clockStart());
     const flow = this.clockFlow();
     return [clock ? L(clock[1], clock[2]) : '', flow === 0 ? L('saat durur', 'clock stopped') : flow < 1 ? L('yavaş gün', 'slow day') : '',
-      this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
+      !SEASONS ? '' : this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
   }
 
-  /** Erken erişim: "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. */
+  /**
+   * "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. Seviyesi yetmeyen hesapta
+   * ve misafirde kilitli: gereken seviyeyi söyler, dokununca sitede destekçi paketi, Google Play uygulamasında yalnız bilgi
+   * (game.ts showSandboxLocked).
+   */
   private sandboxBtn(): string {
+    if (!this.sandboxAllowed()) {
+      return `<button class="mm-erken mm-sbbtn lock" data-mm="sbopen">${SB_ORDER_ICON}<span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${
+        L('Kendi kurallarınla maç: dönem, botlar, para', 'Your own rules: era, bots, money')}</small></span><em class="mm-sblock">${LOCK_ICON}${L(`${SANDBOX_TIER}. seviye`, `Level ${SANDBOX_TIER}`)}</em></button>`;
+    }
     // Hazır maç seçiliyse adı yeter (botları ve kuralları o söyler), değilse bölümlerin özetleri
     const state = this.sandbox
-      ? [L('Açık', 'On'), this.matchSummary(), ...(this.activeMatch() ? [] : [this.rivalSummary(), this.rulesSummary()]), this.startSummary(), this.worldSummary()].join(' · ')
+      ? [L('Açık', 'On'), this.matchSummary(), ...(this.activeMatch() ? [] : [this.rivalSummary(), this.rulesSummary()]), this.startSummary(), this.worldSummary()].filter(Boolean).join(' · ')
       : L('Kapalı · hazır maçlar, dönem, botlar, para ve kurallar', 'Off · preset matches, era, bots, money and rules');
     // Sağda botların davranış işaretleri kendi renkleriyle (kapalıyken soluk): görevler düğmesindeki işaretler gibi
     const marks = TEAM_SITES.slice(1, this.enemies + 1)
@@ -616,7 +641,7 @@ export class MainMenu {
       ['rivals', L('Rakipler', 'Rivals'), on ? this.rivalSummary() : L('ülke ve davranış', 'nation, behaviour'), SB_ICONS.rivals],
       ['start', L('Başlangıç', 'Start'), on ? this.startSummary() : L('para ve üs yeri', 'money and base'), SB_ICONS.start],
       ['rules', L('Kurallar', 'Rules'), on ? this.rulesSummary() : L('süre, bedava, sonsuz', 'timers, free, endless'), SB_ICONS.rules],
-      ['world', L('Dünya', 'World'), on ? this.worldSummary() : L('saat ve mevsim', 'time and season'), SB_ICONS.world],
+      ['world', L('Dünya', 'World'), on ? this.worldSummary() : SEASONS ? L('saat ve mevsim', 'time and season') : L('saat ve gün akışı', 'time and day flow'), SB_ICONS.world],
     ];
     // Kapalıyken gövde: ne olduğu ve beş bölümün ne değiştirdiği (düz satırlar, soldaki simgelerle)
     const offList: [string, string, string][] = [
@@ -624,7 +649,8 @@ export class MainMenu {
       [SB_ICONS.rivals, L('Rakipler', 'Rivals'), L('1–5 bot; her birinin ülkesi ve davranışı, barışçıldan saldırgana.', '1–5 bots; each one\'s nation and behaviour, from peaceful to aggressive.')],
       [SB_ICONS.start, L('Başlangıç', 'Start'), L(`${fmtKr(SB_MONEY_MAX)} kr'ye kadar para; üssünü haritada sen seçersin.`, `Up to ${fmtKr(SB_MONEY_MAX)} kr; you pick your base on the map.`)],
       [SB_ICONS.rules, L('Kurallar', 'Rules'), L('Anında biten işler, sınırsız yakıt ve mermi, personelsiz uçuş, her şey bedava, sonsuz oyun, 8× hız.', 'Instant jobs, unlimited fuel and ammo, no crews needed, everything free, endless game, 8× speed.')],
-      [SB_ICONS.world, L('Dünya', 'World'), L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')],
+      [SB_ICONS.world, L('Dünya', 'World'), SEASONS ? L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')
+        : L('Başlangıç saati ve günün akışı.', 'Starting time and how the day flows.')],
     ];
     const nav = tabs.map(([v, name, sum, icon]) => {
       const cur = on && this.sbTab === v;
@@ -638,12 +664,13 @@ export class MainMenu {
       ? `<p class="sbx-off">${L(
         'Açınca harekâtı kendi kurallarınla kurarsın. Kapalıyken oyun her zamanki gibi başlar.',
         'When on, you set up the campaign with your own rules. When off, the game starts as usual.',
-      )}</p>
+      )} ${L('Sandbox maçlarından skor tablosuna yalnız oynama süren eklenir; kalanı Profil\'de ayrı durur.',
+        'Sandbox matches add only your play time to the leaderboard; the rest is kept apart in your Profile.')}</p>
       <ul class="sbx-offlist">${offList.map(([icon, name, text]) => `<li>${icon}<b>${name}</b><span>${text}</span></li>`).join('')}</ul>`
       : this.sbTab === 'match' ? this.matchHtml() : this.sbTab === 'start' ? this.startHtml() : this.sbTab === 'rules' ? this.rulesHtml()
         : this.sbTab === 'world' ? this.worldHtml() : this.rivalsHtml();
     return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard sbx${on ? '' : ' off'}" role="dialog" aria-label="${L('Basic sandbox modu', 'Basic sandbox mode')}">
-      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b><span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span><span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
+      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b>${SEASONS ? `<span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span>` : ''}<span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
       <section class="sbx-main">
         <div class="sbx-head"><h3>${SB_ORDER_ICON}<span>${L('Basic sandbox modu', 'Basic sandbox mode')}</span></h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}" aria-label="${L('Kapat', 'Close')}">×</button></div>
         <div class="sbx-body" data-tab="${on ? this.sbTab : 'off'}">${body}</div>
@@ -776,7 +803,7 @@ export class MainMenu {
     </div>`;
   }
 
-  /** Dünya: başlangıç saati (gök kutucukları) ve gün akışı, mevsim. */
+  /** Dünya: başlangıç saati (gök kutucukları) ve gün akışı, mevsim (yalnız erken erişimde). */
   private worldHtml(): string {
     const start = this.clockStart();
     const flow = this.clockFlow();
@@ -786,9 +813,9 @@ export class MainMenu {
     const seasons: [SbSeason, string, string][] = [['auto', 'Takvime göre', 'By calendar'], ['summer', 'Yaz', 'Summer'], ['winter', 'Kış', 'Winter']];
     const seasonBtns = seasons.map(([s, tr, en]) => `<button class="sbx-tile${s === this.sb.season ? ' active' : ''}" data-mm="sbseason" data-v="${s}" aria-pressed="${s === this.sb.season}">${seasonTile(s)}<span><b>${L(tr, en)}</b>${s === 'auto' ? `<small>${calendarWinter() ? L('şu an kış', 'winter now') : L('şu an yaz', 'summer now')}</small>` : ''}</span></button>`).join('');
     return `<div class="sbx-h"><span>${L('Başlangıç saati', 'Starting time')}</span><span class="sbx-flow">${L('Gün akışı', 'Day flow')}<span class="seg sbx-seg">${flows}</span></span></div>
-      <div class="sbx-tiles">${clocks}</div>
+      <div class="sbx-tiles${SEASONS ? '' : ' sky'}">${clocks}</div>${SEASONS ? `
       <div class="sbx-h">${L('Mevsim', 'Season')}</div>
-      <div class="sbx-tiles s3">${seasonBtns}</div>`;
+      <div class="sbx-tiles s3">${seasonBtns}</div>` : ''}`;
   }
 
   /** Şu anki ayarları "Kendi maçın" olarak sakla. */
@@ -878,6 +905,10 @@ export class MainMenu {
     if (b.dataset.mm !== 'sbsave') this.sbArm = false;
     switch (b.dataset.mm) {
       case 'sbopen':
+        if (!this.sandboxAllowed()) {
+          this.game.showSandboxLocked();
+          return;
+        }
         this.sbOpen = true;
         this.render();
         return;
@@ -1100,6 +1131,8 @@ export class MainMenu {
 
   render(): void {
     if (!this.isOpen) return;
+    // Pencere açıkken seviye kalktıysa (oturum başka yerde kapandı, iade) pencere kapanır
+    if (this.sbOpen && !this.sandboxAllowed()) this.sbOpen = false;
     const acc = currentAccount();
     // Test pilotu indirimi (yalnız işaretli hesapta): destekçi paketi düğmesinde %20 işareti, süre bitince kalkar
     const dealUntil = SUPPORT_ON ? testerUntil(acc) : 0;
@@ -1168,6 +1201,7 @@ export class MainMenu {
     const earlyBtn = !EARLY && !OLD_SITE && (!IN_PLAY_APP || earlyAccess(accountTier()))
       ? `<button class="mm-erken" data-mm="early" title="${L('Yeni sekmede açılır', 'Opens in a new tab')}"><span><b>${L('Erken erişim sunucusu', 'Early access server')}</b><small>${L('Yapım aşamasındaki özellikler · kayıtlar ayrı', 'Features in development · separate saves')}</small></span><i aria-hidden="true">↗</i></button>`
       : '';
+    const sandbox = this.sandboxShown() ? this.sandboxBtn() : '';
     const body = this.tab === 'saves' && acc
       ? `<div class="mm-saves">${this.saves.html()}</div>`
       : this.tab === 'scores'
@@ -1180,12 +1214,12 @@ export class MainMenu {
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : ''}${acc.tester ? testerSvg('1.25em') : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${earlyBtn}${EARLY && !this.gated() ? this.sandboxBtn() : ''}`
+        </div>${sandbox}${earlyBtn}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${earlyBtn}${EARLY && !this.gated() ? this.sandboxBtn() : ''}
+        </div>${sandbox}${earlyBtn}
         ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>
@@ -1206,7 +1240,8 @@ export class MainMenu {
           </div>
           ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size)}
         </div>
-        <div class="mm-foot"><p>${EARLY ? `${L('Erken erişim: kayıtlar ana oyundan ayrı, skorlar sayılmaz.', 'Early access: saves are separate from the main game, scores are not counted.')} ` : ''}${acc
+        <div class="mm-foot"><p>${EARLY ? `${L('Erken erişim: kayıtlar ana oyundan ayrı, skorlar sayılmaz.', 'Early access: saves are separate from the main game, scores are not counted.')} `
+          : this.sandboxOn() ? `${L('Sandbox açık: skor tablosuna yalnız oynama süren eklenir.', 'Sandbox is on: only your play time goes to the leaderboard.')} ` : ''}${acc
           ? L(`Oyun <b>${esc(acc.name)}</b> hesabına kaydedilir; her 5 dakikada otomatik kayıt alınır.`, `The game is saved to the <b>${esc(acc.name)}</b> account and autosaved every 5 minutes.`)
           : L('Misafir olarak oynuyorsun: oyun kapanınca ilerleme silinir. Kaydetmek için sağ üstten <b>giriş yap</b>.', 'You are playing as a guest: progress is lost when the game closes. To save, <b>log in</b> at the top right.')}
           <span class="mm-legal"><a href="${legalUrl('privacy', LANG === 'en')}" target="_blank" rel="noopener">${L('Gizlilik', 'Privacy')}</a> · <a href="${legalUrl('kvkk', LANG === 'en')}" target="_blank" rel="noopener">KVKK</a></span></p>${socialLinks()}</div>
@@ -1233,7 +1268,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}`;
+      </div>${this.sbOpen ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}`;
     const sbNext = this.el.querySelector<HTMLElement>('.sbx-body');
     if (sbNext && sbKeep && sbKeep.tab === sbNext.dataset.tab) sbNext.scrollTop = sbKeep.top;
     if (faKey) this.el.querySelector<HTMLElement>(`.mm-sbpop ${faKey}`)?.focus({ preventScroll: true });

@@ -1,4 +1,4 @@
-// Basic sandbox modu penceresinin sahnesi (2026-12-14, erken erişim; kullanıcı: "tasarım yaratıcı olsun"): seçimlerle değişen
+// Basic sandbox modu penceresinin sahnesi (2026-12-14; kullanıcı: "tasarım yaratıcı olsun"): seçimlerle değişen
 // küçük low-poly diorama. Gök ve güneş (ya da ay) başlangıç saatine, tepeler mevsime göre; botların uçakları davranışlarına göre
 // durur: barışçıl kendi üssünde park etmiş, savunmacı kendi üssünün üstünde döner, normal düz uçar, saldırgan senin üssüne dalar.
 // Yalnız SVG, hareket yok: sahne her seçimde yeniden çizilir. Saat ve mevsim kutucukları da aynı renklerle.

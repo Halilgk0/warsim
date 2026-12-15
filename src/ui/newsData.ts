@@ -21,6 +21,8 @@ export interface NewsItem {
   title: string;
   summary: string;
   cover: string;
+  /** Kapak kırpılınca (telefonda açık haberde üstten ve alttan) görünür kalacak yer: CSS object-position. Yoksa ortası. */
+  focus?: string;
   images: { src: string; caption: string }[];
   sections: NewsSection[];
   /** true: e-postayla duyurulmaz (yalnız oyunda). Yoksa en üstteki haber izin verenlere kendiliğinden gider. */
@@ -33,6 +35,49 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
+  {
+    id: 'sandbox',
+    date: '2026-12-15',
+    title: 'Kuralları sen koy: sandbox modu ana oyunda',
+    summary: 'Harekâtı kendi kurallarınla kurabileceğin Basic sandbox modu artık ana oyunda. 2. ve 3. seviye destekçilere açık.',
+    cover: img('sandbox-kapak.webp'),
+    focus: '50% 10%',
+    images: [
+      { src: img('sandbox-mac.webp'), caption: 'Hazır maçlar ve başlangıç dönemi: Beşe karşı bir, ilk jetlerle.' },
+      { src: img('sandbox-rakip.webp'), caption: 'Her botun ülkesini ve davranışını ayrı ayrı seçersin.' },
+      { src: img('sandbox-kural.webp'), caption: 'Kurallar: solda yalnız senin için olanlar, sağda herkes için olanlar.' },
+    ],
+    sections: [
+      {
+        heading: 'Nasıl açılır',
+        text: ['Ana menüde “Oyuna başla”nın altındaki Basic sandbox modu düğmesine dokun, modu aç, maçını seç.'],
+      },
+      {
+        heading: 'Hazır maçlar',
+        text: ['Beş hazır maç var: Klasik harekât, Hızlı savaş, Beşe karşı bir, Rahat inşa ve Sınırsız hava savaşı. Kendi maçını da saklayabilirsin.'],
+      },
+      {
+        heading: 'Neleri seçersin',
+        text: ['Başlangıç dönemini, her botun ülkesini ve davranışını, paranı, üssünün yerini ve günün saatini sen seçersin.'],
+      },
+      {
+        heading: 'Hangi kurallar değişir',
+        text: ['Dilediğini açarsın:'],
+        bullets: [
+          'İnşaat, araştırma, üretim ve onarım anında biter.',
+          'Yakıt ve mermi bitmez.',
+          'Uçak üretmek ve uçurmak personel istemez.',
+          'Her şey bedava olur.',
+          'Oyun son kalan tarafla bitmez, istediğin kadar sürer.',
+          'Hız düğmelerine 8× eklenir.',
+        ],
+      },
+      {
+        heading: 'Skorlar',
+        text: ['Skor tablosuna yalnız oynama süren eklenir; kalanı profilindeki Sandbox bölümünde durur.'],
+      },
+    ],
+  },
   {
     id: 'ulke-secimi',
     date: '2026-12-11',

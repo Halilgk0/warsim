@@ -2,6 +2,7 @@
 // (yeni adres kodla doğrulanır) ve yenilik izni, skorlar (tüm zamanlar, sıra, bu hafta), buluttaki kayıt sayısı, şifre
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
 // paketi düğmesi (Google Play uygulamasında yok). Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi, en çok uçurulan uçaklar.
+// Sandbox (2026-12-15): sandbox harekâtlarının sonuçları ayrı bölümde; skorlara yalnız oynama süreleri girer.
 
 import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
@@ -18,7 +19,7 @@ import { MAPS } from '../sim/maps';
 import { NATIONS, type NationId } from '../sim/nations';
 import { SPECS, originName } from '../sim/aircraft/specs';
 import { NATION_COLOR } from './nationPick';
-import type { AircraftStats } from '../net/shared';
+import { type AircraftStats, type NationStats, sandboxAccess } from '../net/shared';
 import { XM_LIGHTS } from './xmas';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
@@ -465,7 +466,44 @@ export class ProfileBox {
    */
   private nationBox(p: Profile): string {
     if (!p.nations && !p.aircraft) return '';
-    const played = (p.nations ?? []).filter((n) => n.play_sec > 0);
+    return `<section class="pf-sec">
+        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
+        ${this.flownBox(p.nations, p.aircraft)}
+        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
+      </section>`;
+  }
+
+  /**
+   * Sandbox (2026-12-15, kullanıcı kararı): sandbox harekâtlarının sonuçları normal skorlardan ayrı durur, sırası yoktur; skor
+   * tablosuna ve üstteki toplam süreye yalnız oynama süresi girer. Sandbox oynamış ya da seviyesi yeten hesapta görünür.
+   */
+  private sandboxBox(p: Profile): string {
+    const s = p.sandbox;
+    if (!s && !sandboxAccess(accountTier(p.account))) return '';
+    const title = `<h3 class="pf-h">${L('Sandbox', 'Sandbox')}</h3>`;
+    const rule = L('Sandbox maçlarından skor tablosuna yalnız oynama süren eklenir; kalan her şey burada durur.',
+      'Sandbox matches add only your play time to the leaderboard; everything else stays here.');
+    if (!s) {
+      return `<section class="pf-sec pf-sbx">${title}
+        <p class="muted small pf-nnote">${L('Henüz sandbox maçın yok.', 'No sandbox matches yet.')} ${rule}</p></section>`;
+    }
+    const tile = (label: string, value: string, sub = '', hint = '') => `<div class="pf-tile"${hint ? ` title="${esc(hint)}"` : ''}>
+        <span class="pf-tl">${label}</span><b>${value}</b><span class="pf-tw">${sub || '&nbsp;'}</span></div>`;
+    const rate = Math.round((s.wins / Math.max(1, s.campaigns)) * 100);
+    const inTotal = L('Toplam süreye de eklendi', 'Also in your total time');
+    const tiles = tile(L('Harekât', 'Campaigns'), String(s.campaigns), L(`Zafer oranı %${rate}`, `Win rate ${rate}%`),
+      L('Bir dakikadan uzun oynanan sandbox harekâtları', 'Sandbox campaigns played for more than a minute'))
+      + METRICS.map((m) => tile(LABEL[m](), fmtValue(m, s[m]), m === 'play_sec' ? inTotal : '')).join('');
+    return `<section class="pf-sec pf-sbx">${title}
+        <div class="pf-tiles">${tiles}</div>
+        ${s.nations || s.aircraft ? this.flownBox(s.nations, s.aircraft, true) : ''}
+        <p class="muted small pf-nnote">${rule} ${L('15 Aralık 2026\'dan beri sayılıyor.', 'Counted since 15 December 2026.')}</p>
+      </section>`;
+  }
+
+  /** Ülke çubukları ve en çok uçurulan uçaklar; `playedOnly`: oynanmayan ülkeler yazılmaz (Sandbox bölümü kısa kalsın). */
+  private flownBox(stats: NationStats[] | undefined, flown: AircraftStats[] | undefined, playedOnly = false): string {
+    const played = (stats ?? []).filter((n) => n.play_sec > 0);
     const total = played.reduce((s, n) => s + n.play_sec, 0);
     let nations: string;
     if (!total) {
@@ -476,6 +514,7 @@ export class ProfileBox {
     } else {
       // Oynanan ülkeler süreye göre, oynanmayanlar sönük ve sonda (merak uyandırsın)
       const rows = NATIONS.map((n) => ({ n, s: played.find((x) => x.nation === n.id) }))
+        .filter((r) => !playedOnly || r.s)
         .sort((a, b) => (b.s?.play_sec ?? 0) - (a.s?.play_sec ?? 0));
       nations = rows.map(({ n, s }) => {
         const sec = s?.play_sec ?? 0;
@@ -488,7 +527,7 @@ export class ProfileBox {
           <span class="pf-nval"><b>${sec ? fmtValue('play_sec', sec) : '–'}</b><small>${sub}</small></span></div>`;
       }).join('');
     }
-    const list = (p.aircraft ?? []).filter((a) => SPECS[a.spec] && a.sorties > 0);
+    const list = (flown ?? []).filter((a) => SPECS[a.spec] && a.sorties > 0);
     let planes: string;
     if (!list.length) {
       planes = `<p class="muted small pf-nnote">${L(
@@ -506,11 +545,7 @@ export class ProfileBox {
           <span class="pf-tw">${esc(originName(spec.origin))} · ${flownText(top)}</span></div>
         ${more ? `<ol class="pf-acl">${more}</ol>` : ''}`;
     }
-    return `<section class="pf-sec">
-        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
-        <div class="pf-na"><div class="pf-nations">${nations}</div><div class="pf-planes">${planes}</div></div>
-        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
-      </section>`;
+    return `<div class="pf-na"><div class="pf-nations">${nations}</div><div class="pf-planes">${planes}</div></div>`;
   }
 
   private render(): void {
@@ -603,6 +638,7 @@ export class ProfileBox {
       </div>
       ${scores}
       ${this.nationBox(p)}
+      ${this.sandboxBox(p)}
       <div class="pf-cols${contrib ? '' : ' one'}">
         ${account}
         ${contrib ? `<section class="pf-sec"><h3 class="pf-h">${L('Katkı', 'Contribution')}</h3>${contrib}</section>` : ''}

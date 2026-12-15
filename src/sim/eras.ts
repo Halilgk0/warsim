@@ -1,4 +1,4 @@
-// Başlangıç dönemi (basic sandbox mode, erken erişim; 2026-12-15 kullanıcı isteği: "hazır maçlara istenilen dönemden başlama
+// Başlangıç dönemi (basic sandbox mode; 2026-12-15 kullanıcı isteği: "hazır maçlara istenilen dönemden başlama
 // eklenebilir"). Maç dört dönemden birinden başlar; dönem bütün taraflar için aynıdır:
 //  1 erken pervaneli: oyunun her zamanki başlangıcı (hiçbir şey değişmez),
 //  2 gelişmiş pervaneli: önceki dönemin bütün mühendislik, hava savunma ve radar işleri ile ilk iki basamağın uçakları açık,

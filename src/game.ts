@@ -69,7 +69,7 @@ import { BattleSound } from './audio/battle';
 import { AlertSound } from './audio/alerts';
 import { Vector3 } from 'three';
 import { L, LOCALE, count } from './i18n';
-import { SAVE_SLOTS_BASE, contribRank, earlyAccess, slotsFor } from './net/shared';
+import { SANDBOX_TIER, SAVE_SLOTS_BASE, contribRank, earlyAccess, sandboxAccess, slotsFor } from './net/shared';
 import { founderSvg, rankName, testerSvg } from './ui/badges';
 import { overText, saveInfo } from './ui/savesList';
 import { SUPPORT_ON, SupportBox, fmtLeft } from './ui/support';
@@ -151,7 +151,7 @@ export class Game {
   readonly support = new SupportBox(this);
   /** Tanıtım penceresi (ui/ads.ts): açıkken simülasyon durur, alttaki hiçbir şey değişmez. */
   readonly ads = new AdBox({
-    support: () => this.support.open(),
+    support: (level) => this.support.open(level),
     feedback: () => this.feedback.open(),
   });
   readonly news = new NewsView();
@@ -472,6 +472,11 @@ export class Game {
       // Geliştirme sunucusunda (npm run dev) erken erişim kilidi yok: yerelde deneme için; derlemede bu yol yoktur
       if (mapById(d.mapId).earlyAccess && !import.meta.env.DEV && !earlyAccess(accountTier())) {
         this.showEarlyAccess(mapById(d.mapId).name);
+        return;
+      }
+      // Sandbox kaydı 2. ve 3. seviyeyle açılır (listede işareti olmayan eski kayıtlar da: kaydın kendisine bakılır)
+      if (d.teams[d.playerTeam]?.sandbox && !sandboxAccess(accountTier())) {
+        this.showSandboxLocked(true);
         return;
       }
       // Büyüklüğü olmayan (önceki) kayıtlar 300 km
@@ -864,6 +869,10 @@ export class Game {
     this.nextAutoOver = null;
     if (!m || !currentAccount()) {
       go();
+      return;
+    }
+    if (m.sandbox && !sandboxAccess(accountTier())) {
+      this.showSandboxLocked(true);
       return;
     }
     if (this.opening) return;
@@ -2011,6 +2020,34 @@ export class Game {
     )}</p>` : ''}`, canBuy
       ? [
         { label: L('Seviyeni yükselt', 'Upgrade your level'), primary: true, run: () => this.support.open(3) },
+        { label: L('Tamam', 'OK'), run: () => undefined },
+      ]
+      : [{ label: L('Tamam', 'OK'), primary: true, run: () => undefined }]);
+  }
+
+  /**
+   * Sandbox kilidi (2026-12-15, kullanıcı kararı): basic sandbox modu 2. ve 3. seviyeye açık. Sitede ana menüdeki düğme destekçi
+   * paketini açar; Google Play uygulamasında (SUPPORT_ON kapalı) yalnız neden oynanamadığı söylenir, pakete yönlendirilmez.
+   * save: seviyesi iade edilmiş hesabın sandbox kaydı; kayıt silinmez, seviye gelince yine açılır.
+   */
+  showSandboxLocked(save = false): void {
+    if (!save && SUPPORT_ON) {
+      this.support.open(SANDBOX_TIER);
+      return;
+    }
+    const who = L('Basic sandbox modunu yalnız <b>2. ve 3. seviye</b> destekçiler oynayabilir.', 'Only <b>level 2 and level 3</b> supporters can play Basic sandbox mode.');
+    const tier = accountTier();
+    const you = !currentAccount()
+      ? L('Şu an misafirsin. Bu seviyelerden birinde hesabın varsa giriş yapman yeter.', 'You are playing as a guest. If you have an account at one of these levels, just log in.')
+      : tier
+        ? L(`Hesabın ${tier}. seviyede.`, `Your account is at level ${tier}.`)
+        : L('Hesabında bu seviye yok.', 'Your account does not have this level.');
+    const text = save
+      ? `<p>${L('Bu kayıt bir sandbox harekâtı.', 'This save is a sandbox campaign.')} ${who} ${you}</p><p>${L('Kaydın durur: seviyen yetince yeniden açılır.', 'Your save stays: it opens again once your level allows it.')}</p>`
+      : `<p>${who} ${you}</p>`;
+    this.modals.openNotice(L('Basic sandbox modu', 'Basic sandbox mode'), text, SUPPORT_ON
+      ? [
+        { label: L('Seviyeni yükselt', 'Upgrade your level'), primary: true, run: () => this.support.open(SANDBOX_TIER) },
         { label: L('Tamam', 'OK'), run: () => undefined },
       ]
       : [{ label: L('Tamam', 'OK'), primary: true, run: () => undefined }]);

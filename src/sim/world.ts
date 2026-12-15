@@ -108,7 +108,7 @@ export interface Team {
   houseAcc: number;
   /** Kalem kalem toplam gelir ve gider (belediye ekranı). Eski kayıtlarda boş başlar. */
   flow: Partial<Record<MoneyCat, number>>;
-  /** Basic sandbox mode (erken erişim, 2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
+  /** Basic sandbox mode (2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
   sandbox?: Sandbox;
   /**
    * Seçilen ülke (erken erişim, 2026-12-08; nations.ts): araştırma panosu ve üretim listesi yalnız onun uçaklarını gösterir.
@@ -129,7 +129,7 @@ export interface Sandbox { build: boolean; research: boolean; produce: boolean; 
 export type SandboxKey = Exclude<keyof Sandbox, 'money'>;
 
 /**
- * Sandbox maç kuralları (erken erişim, 2026-12-14 kullanıcı kararı; bütün dünya için, kayda yazılır). endless: kimse elenmez,
+ * Sandbox maç kuralları (2026-12-14 kullanıcı kararı; bütün dünya için, kayda yazılır). endless: kimse elenmez,
  * kazanan yok; maxSpeed: en yüksek oyun hızı (8 = 8× düğmesi); clock: başlangıç saati ve günün akış hızı (1 normal, 0,25 yavaş,
  * 0 durur; yalnız görüntü); season: takvimden bağımsız kış ya da yaz (görüntü). "Her şey bedava" `economyEnabled` ile.
  */

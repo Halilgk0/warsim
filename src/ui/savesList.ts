@@ -3,9 +3,11 @@
 // tutulabilecek sayıyı aşınca (iade, eski fazla kayıtlar) uyarı ve silinme tarihi; o yerler "fazla" işaretli. 2026-11-25'ten
 // önce açılmış hesabın üçüncü kaydı ve aboneliği biten hesabın fazladan yerlerindeki kayıtlar "eski yer": silinmez, yüklenir,
 // üstüne yazılamaz (shared.ts keepFor).
-// Kayıt yerlerinden önceki fazla kayıtlar ayrı bölümde.
+// Kayıt yerlerinden önceki fazla kayıtlar ayrı bölümde. Sandbox kaydı işaretli; seviye kalktıysa (iade) kilitli: silinmez,
+// yüklenmeye kalkınca nedeni söylenir (game.ts showSandboxLocked).
 
-import { type SaveMeta, deleteSave, listSaves, saveKeepCount, saveSlotCount, savesCleanupBy } from '../persist';
+import { type SaveMeta, accountTier, deleteSave, listSaves, saveKeepCount, saveSlotCount, savesCleanupBy } from '../persist';
+import { sandboxAccess } from '../net/shared';
 import { canFill, legacySaves, slotsOf } from '../saveSlots';
 import { fmtMoney } from '../sim/economy';
 import { mapById } from '../sim/maps';
@@ -95,8 +97,12 @@ export class SavesPanel {
     const tag = old
       ? ` <span class="sv-extra sv-old" title="${L('Eski kayıt yeri: yüklenebilir, üstüne yazılamaz. Silersen bu yer kalkar.', 'Old save slot: you can load it but not overwrite it. Deleting it removes the slot.')}">${L('eski yer', 'old slot')}</span>`
       : ` <span class="sv-extra" title="${L('Kayıt yeri sayının dışında: kayıt sayın inmezse silinir', 'Outside your slot count: deleted unless your save count goes down')}">${L('fazla', 'extra')}</span>`;
+    const locked = !!m?.sandbox && !sandboxAccess(accountTier());
+    const sb = m?.sandbox
+      ? ` <span class="sv-sandbox${locked ? ' lock' : ''}"${locked ? ` title="${L('Sandbox kayıtları 2. ve 3. seviyeyle açılır', 'Sandbox saves open with level 2 or 3')}"` : ''}>${locked ? L('Sandbox, kilitli', 'Sandbox, locked') : 'Sandbox'}</span>`
+      : '';
     const main = m
-      ? `<b>${m.kind === 'auto' ? '<span class="sv-auto">⟳</span> ' : ''}${esc(m.title)}</b>${extra ? tag : ''}${m.pending ? ` <span class="sv-pending" title="${L('Bağlantı gelince buluta yüklenecek', 'Will upload to the cloud when online')}">${L('bu cihazda', 'on this device')}</span>` : ''}
+      ? `<b>${m.kind === 'auto' ? '<span class="sv-auto">⟳</span> ' : ''}${esc(m.title)}${sb}</b>${extra ? tag : ''}${m.pending ? ` <span class="sv-pending" title="${L('Bağlantı gelince buluta yüklenecek', 'Will upload to the cloud when online')}">${L('bu cihazda', 'on this device')}</span>` : ''}
           <small>${saveInfo(m)}</small>`
       : `<b class="muted">${L('Boş', 'Empty')}</b>${slot === n ? `<small>${L('Otomatik kayıt önce bu yere yazılır.', 'Autosave goes to this slot first.')}</small>` : ''}`;
     return `<div class="sv-row ${m ? m.kind : 'empty'}${extra && !old ? ' sv-over' : ''}">${head}<div class="sv-main">${main}</div><div class="sv-act">${acts}</div></div>`;

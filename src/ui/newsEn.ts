@@ -15,6 +15,47 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  sandbox: {
+    title: 'You set the rules: sandbox mode is in the main game',
+    summary: 'Basic sandbox mode, where you set up a campaign with your own rules, is now in the main game. It is open to level 2 and 3 supporters.',
+    cover: 'sandbox-kapak-en.webp',
+    files: ['sandbox-mac-en.webp', 'sandbox-rakip-en.webp', 'sandbox-kural-en.webp'],
+    captions: [
+      'Preset matches and the starting era: One against five, with the first jets.',
+      'You pick each bot’s nation and behaviour one by one.',
+      'The rules: just for you on the left, for everyone on the right.',
+    ],
+    sections: [
+      {
+        heading: 'How to open it',
+        text: ['In the main menu, tap Basic sandbox mode below “Start game”, turn it on and pick your match.'],
+      },
+      {
+        heading: 'Preset matches',
+        text: ['There are five preset matches: Classic campaign, Quick war, One against five, Easy building and Unlimited air war. You can save a match of your own too.'],
+      },
+      {
+        heading: 'What you choose',
+        text: ['You choose the starting era, each bot’s nation and behaviour, your money, where your base stands and the time of day.'],
+      },
+      {
+        heading: 'Which rules change',
+        text: ['Turn on whichever you like:'],
+        bullets: [
+          'Building, research, production and repairs finish instantly.',
+          'Fuel and ammo never run out.',
+          'Building and flying aircraft needs no personnel.',
+          'Everything is free.',
+          'The game does not end with the last side standing; it goes on as long as you like.',
+          '8× is added to the speed buttons.',
+        ],
+      },
+      {
+        heading: 'Scores',
+        text: ['Only your play time goes to the leaderboard; the rest is kept in the Sandbox section of your profile.'],
+      },
+    ],
+  },
   'ulke-secimi': {
     title: 'Five nations, five research trees',
     summary:

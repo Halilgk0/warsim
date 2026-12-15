@@ -110,7 +110,7 @@ export function maintHousing(w: World, team: number): MaintGift {
 }
 
 /**
- * Basic sandbox mode kurulumu (erken erişim; maç kuralları 2026-12-14). Anahtarlar (build…supply) oyuncunun, kurallar herkesin:
+ * Basic sandbox mode kurulumu (maç kuralları 2026-12-14). Anahtarlar (build…supply) oyuncunun, kurallar herkesin:
  * her şey bedava ekonomiyi kapatır, sonsuz maçta kimse elenmez, saat ve mevsim haritanın görünümünü sabitler. Başlangıç dönemi
  * (2026-12-15) bütün tarafların filosunu, araştırmasını, parasını ve maden sayısını belirler (eras.ts).
  */
@@ -180,7 +180,7 @@ export interface CampaignOptions {
    * (ana menü arka planı, senaryolar ve ölçümler).
    */
   sites?: SiteDef[];
-  /** Basic sandbox mode (erken erişim): başlangıç parası, anında anahtarları (oyunda duraklatma menüsünden de) ve maç kuralları. */
+  /** Basic sandbox mode: başlangıç parası, anında anahtarları (oyunda duraklatma menüsünden de) ve maç kuralları. */
   sandbox?: SandboxSetup;
   /** Oyuncunun ülkesi (erken erişim, nations.ts): başlangıç uçakları, araştırma panosu ve üretim listesi ona göre. */
   nation?: NationId;

@@ -1,4 +1,4 @@
-// Basic sandbox mode'un hazır maçları ve oyuncunun kendi maçı (erken erişim; 2026-12-15 kullanıcı isteği). Hazır maç tek dokunuşla
+// Basic sandbox mode'un hazır maçları ve oyuncunun kendi maçı (2026-12-15 kullanıcı isteği). Hazır maç tek dokunuşla
 // rakipleri, parayı ve kuralları doldurur. Başlangıç dönemi (sim/eras.ts) ayrı seçilir, hazır maçın parası döneme göre değişir.
 // Botların ülkeleri, harita, üs yeri, saat ve mevsim hazır maçla değişmez. "Kendi maçın" penceredeki bütün seçimleri bu tarayıcıda
 // saklar (`warsim.sandbox`); üs yeri saklanmaz (haritaya ve büyüklüğüne bağlı).

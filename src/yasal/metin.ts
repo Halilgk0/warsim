@@ -7,7 +7,10 @@ import { type LegalKind, legalUrl } from './liste';
 /** Veri sorumlusu. */
 const OWNER = { name: 'Halil (WarSimBox)', nameEn: 'Halil (WarSimBox)', email: 'warsimbox@gmail.com' };
 
-const date = (lang: 'tr' | 'en') => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${LEGAL_VERSION}T00:00:00Z`));
+/** Destekçi Paketi Koşulları'nın son değiştiği gün (öbür metinlerden ayrı: 2026-12-15, sandbox modu 2. ve 3. seviyede). */
+const SUPPORT_DATE = '2026-12-15';
+
+const date = (lang: 'tr' | 'en', day: string = LEGAL_VERSION) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 
 export interface LegalText {
   title: string;
@@ -364,12 +367,13 @@ const deletionEn: LegalText = {
 // 2026-12-02–06 arasında aylık abonelikti, 2026-12-06'da kullanıcı kararıyla yine tek seferlik: avukat onaylı tek seferlik metin geri
 // geldi, kurucu destekçiler ve sandbox satırı eklendi): satıcı Polar; ne alındığı, teslim, iade (7 gün ve ödemeden sonra 2,5 saatten
 // az oynama), hesap silinince ne olduğu. Polar'daki ürün açıklaması ve oyundaki paket penceresi buraya bağlanır. 2026-12-09: test pilotu
-// indirimi maddesi (avukata sorulacak).
+// indirimi maddesi (avukata sorulacak). 2026-12-15: Basic sandbox modu (2. ve 3. seviye) ve henüz olmayan Video Creator modu (3. seviye;
+// avukat onaylı "özel sandbox modu (yakında)" cümlesinin aynısı).
 const supportTr: LegalText = {
   title: 'Destekçi Paketi Koşulları',
   desc: 'WarSimBox destekçi paketi: ne alırsın, kim satar, nasıl teslim edilir ve iade.',
   html: `
-<p class="legal-date">Yürürlük tarihi: ${date('tr')}</p>
+<p class="legal-date">Yürürlük tarihi: ${date('tr', SUPPORT_DATE)}</p>
 
 <h2>Teşekkürler</h2>
 <p>Destekçi paketi WarSimBox’ın gelişmesine katkı olur. Katkın için teşekkür ederiz; aldığın seviyeyle hesabına sana özel bir rozet ve seviyesine göre ayrıcalıklar eklenir.</p>
@@ -378,12 +382,13 @@ const supportTr: LegalText = {
 <p>WarSimBox hesabına bağlı dijital içerik, üç seviye:</p>
 <ul>
 <li><b>1. seviye:</b> profil rozeti, geri bildirimlerden kazanılan katkı puanına %50 ek ve tanıtım aralarını beklemeden kapatma.</li>
-<li><b>2. seviye:</b> 2. seviye rozeti, 1 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %100 ek; tanıtım araları 30 yerine 45 dakikada bir ve beklemeden kapatılır.</li>
-<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %150 ek, erken erişim, tanıtım arası yok ve özel sandbox modu (yakında).</li>
+<li><b>2. seviye:</b> 2. seviye rozeti, 1 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %100 ek; tanıtım araları 30 yerine 45 dakikada bir ve beklemeden kapatılır; Basic sandbox modu.</li>
+<li><b>3. seviye:</b> 3. seviye rozeti, 2 fazladan kayıt yeri, geri bildirimlerden kazanılan katkı puanına %150 ek, erken erişim, tanıtım arası yok, Basic sandbox modu ve Video Creator modu (yakında).</li>
 </ul>
 <p>Erken erişim, yapım aşamasındaki harita ve özellikleri herkese açılmadan önce oynayabilmendir. Bu içerik tamamlanmamıştır: değişebilir, hata içerebilir, kayıtları sonraki sürümlerde açılmayabilir; tamamlanınca herkese açılabilir. Erken erişim belirli bir içeriğin ne zaman ya da hangi biçimde geleceğine dair bir taahhüt değildir.</p>
-<p>Özel sandbox modu henüz oyunda yoktur; eklendiğinde 3. seviyeye dahil olacaktır. Ne zaman ve hangi biçimde geleceğine dair bir taahhüt değildir.</p>
-<p>Tanıtım araları, oyunun kendi içeriğini (destekçi paketi, yeni haritalar, ansiklopedi, geri bildirim) tanıtan kısa pencerelerdir; dışarıdan reklam gösterilmez. Sıklıkları ve biçimleri değişebilir; seviyelerin tanıtım arasıyla ilgili ayrıcalığı, tanıtım aralarının kendisi kaldırılırsa geçerliliğini yitirir.</p>
+<p>Basic sandbox modu, harekâtı kendi kurallarınla kurduğun oyun modudur (ör. başlangıç dönemi, para, botlar, süreler). Skor tablosuna bu moddan yalnız oynama süren eklenir. Ayarları oyun geliştikçe değişebilir. Seviyen geri alınırsa bu modun kayıtları, seviye yeniden alınana kadar açılmaz.</p>
+<p>Video Creator modu henüz oyunda yoktur; eklendiğinde 3. seviyeye dahil olacaktır. Ne zaman ve hangi biçimde geleceğine dair bir taahhüt değildir.</p>
+<p>Tanıtım araları, oyunun kendi içeriğini (destekçi paketi, oyun modları, yeni haritalar, ansiklopedi, geri bildirim) tanıtan kısa pencerelerdir; dışarıdan reklam gösterilmez. Sıklıkları ve biçimleri değişebilir; seviyelerin tanıtım arasıyla ilgili ayrıcalığı, tanıtım aralarının kendisi kaldırılırsa geçerliliğini yitirir.</p>
 <p>Rozet, kayıt yeri ve diğer ayrıcalıklar yalnız bu hesapta geçerlidir, başka hesaba aktarılamaz, paraya çevrilemez.</p>
 
 <h2>Fiyat</h2>
@@ -419,7 +424,7 @@ const supportEn: LegalText = {
   title: 'Supporter Pack Terms',
   desc: 'The WarSimBox supporter pack: what you get, who sells it, delivery and refunds.',
   html: `
-<p class="legal-date">Effective date: ${date('en')}. This is a translation; the Turkish text prevails.</p>
+<p class="legal-date">Effective date: ${date('en', SUPPORT_DATE)}. This is a translation; the Turkish text prevails.</p>
 
 <h2>Thank you</h2>
 <p>The supporter pack helps WarSimBox grow. Thank you for your contribution; the level you get adds a special badge and perks by level to your account.</p>
@@ -428,12 +433,13 @@ const supportEn: LegalText = {
 <p>Digital content tied to your WarSimBox account, in three levels:</p>
 <ul>
 <li><b>Level 1:</b> a profile badge, 50% more contribution points from feedback and skipping promo breaks right away.</li>
-<li><b>Level 2:</b> the level 2 badge, 1 extra save slot, 100% more contribution points from feedback; promo breaks every 45 minutes instead of 30, skippable right away.</li>
-<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 150% more contribution points from feedback, early access, no promo breaks and private sandbox mode (upcoming).</li>
+<li><b>Level 2:</b> the level 2 badge, 1 extra save slot, 100% more contribution points from feedback; promo breaks every 45 minutes instead of 30, skippable right away; Basic sandbox mode.</li>
+<li><b>Level 3:</b> the level 3 badge, 2 extra save slots, 150% more contribution points from feedback, early access, no promo breaks, Basic sandbox mode and Video Creator mode (upcoming).</li>
 </ul>
 <p>Early access means you can play maps and features in development before they open to everyone. This content is unfinished: it may change, contain bugs, and its saves may not open in later versions; when finished it may open to everyone. Early access is no commitment about when or in what form any particular content arrives.</p>
-<p>Private sandbox mode is not in the game yet; when it is added, it will be part of level 3. This is no commitment about when or in what form it arrives.</p>
-<p>Promo breaks are short windows that present the game’s own content (the supporter pack, new maps, the encyclopedia, feedback); no third-party ads are shown. Their frequency and form may change; if promo breaks are removed altogether, the related perk of each level no longer applies.</p>
+<p>Basic sandbox mode lets you set up a campaign with your own rules (such as the starting era, money, bots and timers). Only your play time from this mode goes to the leaderboard. Its settings may change as the game develops. If your level is removed, saves from this mode do not open until you have the level again.</p>
+<p>Video Creator mode is not in the game yet; when it is added, it will be part of level 3. This is no commitment about when or in what form it arrives.</p>
+<p>Promo breaks are short windows that present the game’s own content (the supporter pack, game modes, new maps, the encyclopedia, feedback); no third-party ads are shown. Their frequency and form may change; if promo breaks are removed altogether, the related perk of each level no longer applies.</p>
 <p>The badge, save slots and other perks are valid only on this account; they cannot be transferred to another account or exchanged for money.</p>
 
 <h2>Price</h2>

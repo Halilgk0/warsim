@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -639,12 +639,13 @@ async function setEmail(req: Request, env: Env, a: AccountRow): Promise<Response
 /**
  * Profil: hesap bilgisi, skorlar (tüm zamanlar + bu hafta), her ölçütte tüm zamanlar sırası (gizli hesaplar sayılmaz), kayıt sayısı;
  * harita başına skorlar ve harekât sayısı (campaigns tablosundan; skor tablosu bunları kullanmaz). Bir dakikadan kısa oynanan
- * harekât sayılmaz (açılıp hemen kapatılanlar).
+ * harekât sayılmaz (açılıp hemen kapatılanlar). Sandbox harekâtları ("sandbox:" önekli satırlar) bunların hiçbirine girmez, ayrı
+ * toplanır (`sandbox`); yalnız oynama süreleri toplam süreye (stats) eklenmiştir.
  */
 async function profile(env: Env, a: AccountRow): Promise<Response> {
   const week = isoWeek(Date.now());
   const ranks = METRICS.map((m) => `(SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} > s.${m}) + 1 AS ${m}`).join(', ');
-  const [all, wk, rank, saves, fb, maps, camps] = await env.DB.batch([
+  const [all, wk, rank, saves, fb, maps, camps, sb] = await env.DB.batch([
     env.DB.prepare("SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id),
     env.DB.prepare('SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = ?').bind(a.id, week),
     env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ? AND s.period = 'all'`).bind(a.id),
@@ -652,21 +653,28 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
     env.DB.prepare('SELECT id, kind, substr(message, 1, 160) AS text, status, points, created, updated, note FROM feedback WHERE account_id = ? ORDER BY created DESC LIMIT 20').bind(a.id),
     env.DB.prepare(
       `SELECT map, COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
-       FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 GROUP BY map`,
+       FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 AND campaign NOT LIKE 'sandbox:%' GROUP BY map`,
     ).bind(a.id),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%'").bind(a.id),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%' AND campaign NOT LIKE 'sandbox:%'").bind(a.id),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
+       FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign LIKE 'sandbox:%'`,
+    ).bind(a.id),
   ]);
   // Ülke ve uçak istatistiği (2026-12-10, migration 0017): ayrı sorgu, sütun ya da tablo yoksa boş döner. Ülke seçimi erken
   // erişimde olduğu için erken harekâtlar da sayılır (skor tablosuna girmezler)
   let nations: unknown[] | undefined;
   let aircraft: unknown[] | undefined;
+  const sbRow = sb.results[0] as unknown as SandboxStats | undefined;
+  const sandbox: Record<string, unknown> | undefined = sbRow?.campaigns ? { ...sbRow } : undefined;
   try {
-    const [n, ac] = await env.DB.batch([
-      env.DB.prepare('SELECT nation, COUNT(*) AS campaigns, SUM(play_sec) AS play_sec FROM campaigns WHERE account_id = ? AND nation IS NOT NULL AND play_sec >= 60 GROUP BY nation ORDER BY play_sec DESC').bind(a.id),
-      env.DB.prepare('SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8').bind(a.id),
-    ]);
+    const [n, ac, sn, sac] = await env.DB.batch(["NOT LIKE 'sandbox:%'", "LIKE 'sandbox:%'"].flatMap((which) => [
+      env.DB.prepare(`SELECT nation, COUNT(*) AS campaigns, SUM(play_sec) AS play_sec FROM campaigns WHERE account_id = ? AND nation IS NOT NULL AND play_sec >= 60 AND campaign ${which} GROUP BY nation ORDER BY play_sec DESC`).bind(a.id),
+      env.DB.prepare(`SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? AND campaign ${which} GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8`).bind(a.id),
+    ]));
     nations = n.results;
     aircraft = ac.results;
+    if (sandbox) Object.assign(sandbox, { nations: sn.results, aircraft: sac.results });
   } catch {
     /* migration 0017 uygulanmadı: alanlar gönderilmez, Profil bölümü çizmez */
   }
@@ -674,7 +682,7 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
     account: publicAccount(a), all: all.results[0] ?? null, week: wk.results[0] ?? null, ranks: rank.results[0] ?? null,
     saves: (saves.results[0] as { n: number } | undefined)?.n ?? 0,
     email: a.email, news: !!a.news_opt, accepted: !!a.legal_version, scorePublic: !!a.score_public,
-    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0, nations, aircraft,
+    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0, nations, aircraft, sandbox,
   });
 }
 
@@ -868,8 +876,11 @@ async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Respo
   if (!r || typeof r.campaign !== 'string' || !/^[\w:.-]{6,80}$/.test(r.campaign)) return fail(400, 'bad_stats');
   // Erken erişim (2026-12-03): yalnız oynama süresi sayılır (iade kuralı ve teşekkür süreyle işler); düşürme, kazanç, filo ve
   // zafer skora girmez. Harekât satırı "erken:" önekiyle ayrı tutulur (süre kırpması için), Profil'in harekât sayısına girmez.
-  const early = isEarly(env);
-  const campaign = early ? `erken:${r.campaign}` : r.campaign;
+  // Sandbox harekâtı (2026-12-15, iki sitede de): skora yine yalnız oynama süresi girer, ama sonuçları "sandbox:" önekli satırda
+  // gerçek değerleriyle durur (Profil'in Sandbox bölümü). Harekât kimliği aynı olsa da normal harekâtla karışmaz.
+  const sandbox = r.sandbox === true;
+  const early = isEarly(env) && !sandbox;
+  const campaign = sandbox ? `sandbox:${r.campaign}` : early ? `erken:${r.campaign}` : r.campaign;
   const now = Date.now();
   const prev = await env.DB.prepare('SELECT * FROM campaigns WHERE account_id = ? AND campaign = ?').bind(a.id, campaign)
     .first<{ kills: number; earned: number; peak: number; won: number; game_time: number; play_sec: number; updated: number }>();
@@ -896,7 +907,8 @@ async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Respo
     `INSERT INTO stats (account_id, period, kills, wins, earned, peak, play_sec) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account_id, period) DO UPDATE SET kills = kills + ?, wins = wins + ?, earned = earned + ?, peak = MAX(peak, ?), play_sec = play_sec + ?`,
   );
-  await env.DB.batch(['all', isoWeek(now)].map((period) => add.bind(a.id, period, dKills, won, dEarned, peak, dPlay, dKills, won, dEarned, peak, dPlay)));
+  const score = sandbox ? [0, 0, 0, 0, dPlay] : [dKills, won, dEarned, peak, dPlay];
+  await env.DB.batch(['all', isoWeek(now)].map((period) => add.bind(a.id, period, ...score, ...score)));
   // Profil'in ülke ve uçak istatistiği (2026-12-10, migration 0017): ayrı ve korumalı, sütun ya da tablo yoksa (migration
   // uygulanmadan) skor bildirimi eskisi gibi işler
   await noteNationAircraft(env, a.id, campaign, r, p.game_time + dGame, now).catch(() => undefined);

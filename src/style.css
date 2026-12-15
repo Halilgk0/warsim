@@ -1201,9 +1201,7 @@ svg.sbadge + svg.fbadge { margin-left: calc(3px * var(--ui)); }
 .sp-cmp td small { color: #93a39a; }
 .sp-yes { color: #a5d6bc; font-weight: 900; font-size: calc(14px * var(--ui)); }
 .sp-no { color: #5f6b65; font-weight: 800; }
-/* Henüz oyunda olmayan, eklenince seviyeye dahil olacak ayrıcalık (özel sandbox modu) */
 .sp-soon { font-size: calc(11px * var(--ui)); font-weight: 800; color: #e7c98f; border: 1px solid rgba(231, 201, 143, 0.55); border-radius: calc(4px * var(--ui)); padding: calc(1px * var(--ui)) calc(6px * var(--ui)); white-space: nowrap; }
-.sp-now { font-size: calc(11px * var(--ui)); font-weight: 800; color: #9fe0a3; border: 1px solid rgba(159, 224, 163, 0.55); border-radius: calc(4px * var(--ui)); padding: calc(1px * var(--ui)) calc(6px * var(--ui)); white-space: nowrap; }
 .sp-amounts { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ui)); margin: calc(10px * var(--ui)) 0 calc(4px * var(--ui)); }
 .sp-amounts button { flex: 1 0 auto; min-height: max(32px, calc(34px * var(--ui))); min-width: max(40px, calc(48px * var(--ui))); font-weight: 800; border-radius: calc(4px * var(--ui)); box-shadow: inset 0 0 0 1px #4a5751; }
 .sp-next { font-size: calc(12.5px * var(--ui)); color: #c3d0c9; }
@@ -2182,6 +2180,9 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
 .sbx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8px * var(--ui)); padding: calc(10px * var(--ui)) var(--px) calc(11px * var(--ui)); }
 .sbx-tiles + .sbx-h { border-top: 1px solid var(--line); }
 .sbx-tiles.s3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Mevsim seçimi olmayan sürümde (ana oyun) saatler sekmeyi doldurur: ikişerli ve büyük */
+.sbx-tiles.sky { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sbx-tiles.sky .sbx-tile { height: max(calc(64px * var(--ui)), min(calc(var(--vh100) * 0.23), 132px)); }
 .sbx-tile {
   position: relative; display: block; min-width: 0; height: max(calc(46px * var(--ui)), min(calc(var(--vh100) * 0.15), 84px)); padding: 0; overflow: hidden;
   text-align: left; color: #f4f7f5; background: #2a2f31; border-radius: calc(3px * var(--ui));
@@ -2242,6 +2243,7 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
   .sbx-pad { padding-top: 8px; padding-bottom: 6px; }
   .sbx-tile { height: max(40px, calc(var(--vh100) * 0.15)); }
   .sbx-tile.era { height: max(46px, calc(var(--vh100) * 0.16)); }
+  .sbx-tiles.sky .sbx-tile { height: max(46px, calc(var(--vh100) * 0.19)); }
   .sbx-tile span { padding: 0 7px 4px; }
   .sbx-tiles { padding-top: 7px; padding-bottom: 7px; }
   .sbx-amt input { min-height: 34px; font-size: calc(18px * var(--ui)); }
@@ -3201,9 +3203,85 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   .rd-sweep, .rd-blip, .rd-snow i { animation: none; }
   .rd-snow { display: none; }
 }
+/* Basic sandbox modunun iki tanıtımı (ads.ts order ve era, 2026-12-15). .ad-wait: resimler ve yazı tipleri inene dek hareket durur.
+   .ad-open: kimde açık olduğu (seviye rozetleriyle). */
+.ad-order, .ad-era { container-type: size; overflow: hidden; }
+/* Ölçüsünü görsel alanından alan (cqh) tanıtımlarda en az yükseklik metin sütununda: Chrome, boyu yalnız kendi min-height'ından gelen
+   kutuda cqh'yi 0 sayıyor (2026-12-15: emir kâğıdı, dikey ekranda radar ekranı ve kar hiç görünmüyordu). */
+.ad-radar, .ad-cold, .ad-order, .ad-era { min-height: 0; }
+.ad-radar ~ .ad-text, .ad-cold ~ .ad-text { min-height: min(calc(142px * var(--ui)), calc(var(--vh100) * 0.5)); }
+.ad-order ~ .ad-text, .ad-era ~ .ad-text { min-height: min(calc(178px * var(--ui)), calc(var(--vh100) * 0.5)); }
+.ad-wait .ad-art * { animation-play-state: paused !important; }
+.ad-open { display: flex; align-items: center; gap: calc(4px * var(--ui)); margin-top: calc(12px * var(--ui)) !important; }
+.ad-open .sbadge { flex: none; }
+.ad-open span:last-child { margin-left: calc(6px * var(--ui)); }
+/* Harekât emri: haritanın üstünde daktilo yazılı kâğıt. Ölçüler kâğıdın kendi yazı boyundan (em), yazı boyu görsel alanından (cq*):
+   her ekranda aynı oranda. El yazısı ve çizgi soldan sağa açılır (clip-path), damga vurulunca kâğıt oynar. Yazı tipleri:
+   tools/yazi/kucult.py, lisansları public/lisans. */
+@font-face { font-family: 'Special Elite'; src: url('./ui/fonts/special-elite.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Kalam'; src: url('./ui/fonts/kalam.woff2') format('woff2'); font-display: block; }
+.ad-order::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 100% at 60% 30%, rgba(14, 19, 18, 0.28), rgba(14, 19, 18, 0.72)); }
+.or-sheet {
+  position: absolute; left: 50%; top: max(5cqh, calc((100cqh - 14em) * 0.5)); width: min(93cqw, 23em); height: 130cqh; padding: 1.05em 0.9em 0 1.15em; box-sizing: border-box;
+  font: 400 min(4.75cqw, 6.7cqh) / 1 'Special Elite', 'Courier New', monospace; color: #2a2b29; transform: translateX(-50%) rotate(-2.2deg); transform-origin: 50% 20%;
+  background:
+    linear-gradient(rgba(120, 104, 66, 0) 49.6%, rgba(120, 104, 66, 0.2) 50%, rgba(255, 255, 255, 0.35) 50.3%, rgba(255, 255, 255, 0) 51.2%) 0 0 / 100% 84cqh no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .3 0 0 0 0 .17 0 0 0 .34 -.1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E") 0 0 / 160px,
+    linear-gradient(115deg, #efe8d3, #e3d9bd);
+  box-shadow: 0 0.1em 0.2em rgba(0, 0, 0, 0.35), 0 0.9em 2.2em rgba(0, 0, 0, 0.5); animation: or-jolt 0.22s ease-out 4.32s;
+}
+.or-sheet p, .or-h { margin: 0; white-space: nowrap; }
+.or-h { display: block; padding-bottom: 0.42em; margin-bottom: 0.35em; font-size: 1.22em; font-weight: 400; letter-spacing: 0.04em; border-bottom: 0.09em solid rgba(42, 43, 41, 0.75); }
+.or-row { display: flex; align-items: center; height: 2.2em; }
+.or-row > i, .or-sign > i { flex: none; width: 3.95em; font-style: normal; }
+.or-row s { position: relative; text-decoration: none; color: rgba(42, 43, 41, 0.78); }
+.or-row s svg {
+  position: absolute; left: -0.22em; top: -0.1em; width: calc(100% + 0.5em); height: 1.2em; overflow: visible; fill: none; stroke: #1f3f8f; stroke-width: 2; stroke-linecap: round;
+  animation: or-write 0.28s ease-in-out var(--t) both;
+}
+.or-row em { margin-left: 0.36em; font: 400 1.2em / 1.5 'Kalam', cursive; word-spacing: -0.14em; color: #1f3f8f; transform: rotate(-1.6deg) translateY(-0.04em); animation: or-write var(--d) linear calc(var(--t) + 0.34s) both; }
+@keyframes or-write { from { clip-path: inset(-30% 104% -30% -4%); } to { clip-path: inset(-30% -4% -30% -4%); } }
+.or-sign { position: relative; display: flex; align-items: center; height: 2.7em; border-top: 0.07em dashed rgba(42, 43, 41, 0.4); }
+.or-sheet .or-sign { margin-top: 0.25em; }
+.or-stamp { left: 6.2em; top: 0.45em; padding: 0.13em; border-width: 0.17em; border-radius: 0.45em; color: #b9402a; transform: rotate(-7deg); animation: or-stamp 0.26s cubic-bezier(0.3, 0, 0.2, 1) 4.2s both; }
+.or-stamp b { padding: 0.02em 0.5em; border-width: 0.08em; border-radius: 0.28em; font: 800 1.35em / 1.25 'Nunito', system-ui, sans-serif; letter-spacing: 0.1em; }
+@keyframes or-stamp { 0% { opacity: 0; transform: rotate(-12deg) scale(2); } 55% { opacity: 1; transform: rotate(-7deg) scale(0.95); } 100% { opacity: 1; transform: rotate(-7deg) scale(1); } }
+@keyframes or-jolt { 40% { transform: translateX(-50%) translateY(0.12em) rotate(-2.5deg); } }
+/* Başlangıç dönemi: üst üste dört kare, sıradaki soldan açılır; altta dönem kareleri ve üstlerinde kayan çerçeve. --k: sırası */
+.er-shots { position: absolute; inset: 0; animation: er-push 10s linear both; }
+.er-shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% 86%; }
+.er-shots img + img { animation: er-wipe 0.55s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--k) * 1.25s) both; }
+@keyframes er-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes er-push { to { transform: scale(1.05); } }
+.er-pick { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(22px * var(--ui)) calc(10px * var(--ui)) calc(10px * var(--ui)); background: linear-gradient(to top, rgba(14, 18, 18, 0.88) 45%, rgba(14, 18, 18, 0)); }
+.er-names { display: grid; margin-bottom: calc(5px * var(--ui)); font-size: calc(14px * var(--ui)); line-height: 1.2; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.er-names b { grid-area: 1 / 1; font-weight: 800; opacity: 0; animation: er-name 1.27s linear calc(var(--k) * 1.25s + 0.2s) forwards; }
+.er-names b:first-child { animation-duration: 1.47s; animation-delay: 0s; }
+.er-names b:last-child { animation-name: er-last; }
+@keyframes er-name { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes er-last { 0%, 100% { opacity: 1; } }
+.er-tiles { --g: calc(5px * var(--ui)); position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--g); }
+.er-tile { position: relative; height: calc(34px * var(--ui)); overflow: hidden; border-radius: calc(3px * var(--ui)); }
+.er-tile svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.er-tile img { position: absolute; left: 10%; top: 4%; width: 80%; height: 76%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(10, 14, 18, 0.4)); }
+.er-cur {
+  position: absolute; left: 0; top: 0; width: calc((100% - 3 * var(--g)) / 4); height: 100%; border-radius: calc(3px * var(--ui)); box-shadow: 0 0 0 calc(2px * var(--ui)) #e8e0c8;
+  transform: translateX(calc(300% + 3 * var(--g))); animation: er-cur 5s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes er-cur {
+  0%, 25% { transform: translateX(0); }
+  36%, 50% { transform: translateX(calc(100% + var(--g))); }
+  61%, 75% { transform: translateX(calc(200% + 2 * var(--g))); }
+  86%, 100% { transform: translateX(calc(300% + 3 * var(--g))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-order *, .ad-era * { animation: none !important; }
+  .er-names b:last-child { opacity: 1; }
+}
 @media (max-aspect-ratio: 1/1) {
   .ad-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
-  .ad-art { grid-row: auto; min-height: calc(var(--vh100) * 0.28); }
+  .ad-art { grid-row: auto; height: calc(var(--vh100) * 0.28); min-height: 0; }
+  .ad-radar ~ .ad-text, .ad-cold ~ .ad-text, .ad-order ~ .ad-text, .ad-era ~ .ad-text { min-height: 0; }
 }
 
 /* Üretim menüsünde satış (2026-11-27): üret satırının altında −, adet kutusu, +, "Sat" (koyu; onay beklerken turuncu). Dokunma
@@ -3292,6 +3370,9 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 :is(#mainmenu, #pausemenu) .sv-row.empty { background: transparent; border-color: var(--line); }
 :is(#mainmenu, #pausemenu) .sv-row.sv-over { background: rgba(224, 180, 106, 0.12); border-color: rgba(224, 180, 106, 0.45); }
 :is(#mainmenu, #pausemenu) :is(.sv-warn, .sv-extra, .sv-pending) { background: rgba(224, 180, 106, 0.16); color: #ecc98a; }
+/* Sandbox kaydı (2026-12-15): işaretli; seviye yetmiyorsa kilitli */
+.sv-sandbox { display: inline-block; vertical-align: 1px; margin-left: calc(4px * var(--ui)); font-size: calc(10px * var(--ui)); font-weight: 800; color: #bfe5cf; background: rgba(111, 166, 138, 0.22); border-radius: calc(4px * var(--ui)); padding: 0 calc(6px * var(--ui)); }
+.sv-sandbox.lock { color: #ecc98a; background: rgba(224, 180, 106, 0.16); }
 :is(#mainmenu, #pausemenu) .sv-confirm { color: #f1b3a5; }
 :is(#mainmenu, #pausemenu) button.danger { background: rgba(229, 138, 118, 0.2); color: #f1b3a5; }
 :is(#mainmenu, #pausemenu) button.danger:hover { background: rgba(229, 138, 118, 0.3); }
@@ -3336,6 +3417,14 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .mm-sbbtn b { color: var(--ink); }
 .mm-sbbtn small { color: var(--muted); }
 .mm-sbbtn.on small { color: #a5d6bc; }
+/* Seviyesi yetmeyen hesapta: yazılar soluk, sağda kilit ve gereken seviye */
+.mm-sbbtn.lock > svg { opacity: 0.6; }
+.mm-sbbtn.lock b { color: #c9d3ce; }
+.mm-sblock {
+  flex: none; display: inline-flex; align-items: center; gap: calc(4px * var(--ui)); padding: calc(3px * var(--ui)) calc(8px * var(--ui)) calc(3px * var(--ui)) calc(5px * var(--ui));
+  font-style: normal; font-size: calc(11px * var(--ui)); font-weight: 800; white-space: nowrap; color: #ecc98a; background: rgba(224, 180, 106, 0.14); border-radius: calc(4px * var(--ui));
+}
+.mm-sblock svg { width: calc(15px * var(--ui)); height: calc(15px * var(--ui)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mm-sbmarks { flex: none; display: inline-flex; gap: calc(4px * var(--ui)); }
 .mm-sbmarks span { display: block; flex: none; }
 .mm-sbmarks .sb-mark { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); }
@@ -3534,6 +3623,7 @@ button.mm-ea:hover { background: #ecc47f; }
 .login button.primary:hover { background: #7cb497; }
 .login button.danger { background: rgba(229, 138, 118, 0.2); color: #f6c8bd; }
 .login button.danger:hover { background: rgba(229, 138, 118, 0.3); }
+.pf-sbx .pf-na { margin-top: calc(4px * var(--ui)); }
 /* Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi çubukları, en çok uçurulan uçak kartı ve sıradakiler */
 .pf-na { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(250px * var(--ui))), 1fr)); gap: calc(10px * var(--ui)) calc(20px * var(--ui)); align-items: start; }
 .pf-nations, .pf-planes { display: flex; flex-direction: column; gap: calc(5px * var(--ui)); min-width: 0; }

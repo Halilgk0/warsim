@@ -908,7 +908,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - `news.ts`: haberler (görünüm; verisi `newsData.ts`). Yeni haber `newsData.ts`'te listenin en üstüne yazılır ve izin
     verenlere e-postayla da gider (İngilizcesi `newsEn.ts`; ekran görüntüsünde yazı varsa
     İngilizce görseli `cover` ve `files` ile verilir). Okunmamış işareti kendiliğinden çıkar: açılan haberin kimliği hesaba
-    yazılır (`accounts.news_seen`), misafirde işaret yok. `MARK_DAYS`'ten eski haber işaretlenmez.
+    yazılır (`accounts.news_seen`), misafirde işaret yok. `MARK_DAYS`'ten eski haber işaretlenmez. Kapak 1600×900; ana menüdeki kutuda alt
+    %40'ına başlık biner (orası sakin ve koyu kalsın), telefonda açık haberde üstten ve alttan kırpılır: görünür kalacak yer `focus`.
+    E-postaya ilk üç bölümün ilk maddesi (yoksa ilk cümlesi) girer: tek başına okununca anlaşılmalı.
   - Ayarlar penceresi (2026-11-20, `settingsMenu.ts`; değerler `settings.ts`): sekmeler (Grafik, Ses, Harita, Bilgi paneli, Oyun),
     gruplu satırlar: simge, ad, kısa açıklama, sağda denetim. Kaliteye bağlı seçenek o kalitede yoksa kilitli. Yeni ayar eklerken
     açıklamasını ve simgesini de yaz. `modals.openSettings(sekme, öneri)` belirli sekmeyi açar.
@@ -923,14 +925,24 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`; Japon uçakları ve beş hangar tanıtımları
     2026-12-11'de kalktı, kullanıcı kararı): yılbaşı habercisi (`radar`, 2026-12-11; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz: radarda kanatsız
     temas ve soğuk hava dalgası, Noel Baba kızağına adı anılmadan atıf; görsel dosyasız radar ekranı, style.css `.ad-radar`), destekçi paketi, soğuk hava dalgası (`cold`, 2026-12-11; aynı kural; ana menünün harita
-    görüntüsü `ansiklopedi/arka.webp` üstünde kuzeyden inen soğuk cephe, eksiye dönen sıcaklıklar, style.css `.ad-cold`), geri bildirim
+    görüntüsü `ansiklopedi/arka.webp` üstünde kuzeyden inen soğuk cephe, eksiye dönen sıcaklıklar, style.css `.ad-cold`), sandbox için iki tanıtım
+    (aşağıda), geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
     (2. seviye 45 dk; 3. seviye hiç; erken erişim sunucusunda hiç yok, `allowed` `EARLY`, 2026-12-11 kullanıcı kararı). Sayaç kalıcı (`warsim.reklam`: toplam ve son reklamdan beri, yalnız harekâtta hız > 0 iken sayar).
     İlk 1 saat, öğretici, senaryo ve kayıt kipi reklamsız; Google Play uygulamasında (`IN_PLAY_APP`) yalnız satın almaya yönlendirmeyenler
-    (geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
+    (sandbox, geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
+    - Sandbox tanıtımları (2026-12-15, kullanıcı kararı): harekât emri (`order`: daktilo yazılı kâğıtta üstü çizilip elle değiştirilen değerler,
+      "Onaylandı" damgası; tutarlar `START_MONEY`, `SB_MONEY_MAX`, `MAX_ENEMIES`'ten) ve "Ya ilk günden jetlerin olsaydı?" (`era`: aynı apronda
+      dört dönemin avcısı, `public/reklam/donem-1…4.webp`; ABD'nin dönem filosu `eras.ts`'te değişirse yeniden çekilir). Alttaki not ve düğme
+      (`sandboxEnd`) oyuncuya göre: seviyesi yetmeyene sitede destekçi paketi (2. seviye seçili), 2. seviyeye "hesabında açık". Google Play
+      uygulamasında yalnız nasıl oynandığı yazar: fiyat, site ya da satın alma sözü yok, düğme yalnız kapatır.
+    - Görsel ve yazı tipleri inene dek hareketler bekler (`ad-wait`, en çok `ART_WAIT`). Yazı tipleri `src/ui/fonts` (Special Elite, Kalam;
+      yalnız Türkçe ve İngilizce harfler: `tools/yazi/kucult.py`), lisansları `public/lisans`.
+    - Görsel alanda `cqh` kullanan tanıtımda yükseklik alanın kendi `min-height`'ından gelmemeli: Chrome `cqh`'yi 0 sayar, çizim kaybolur. En az
+      yükseklik yazı sütununda (`.ad-text`), dikeyde görselin kendi `height`'ı.
   - Grafik bağlantısı koptu (2026-12-11, oyuncu bildirimi #83: Chromebook, harekâttan çıkıp açınca harita beyaz; `ui/glLost.ts`):
     WebGL bağlamı kopunca ekranı örten koyu pencere açılır, oyun durur (`game.ts` tick `scale` 0); bağlam geri gelince kalkar, kısa
     bildirim. Sayfa görünürken 5 sn'de gelmezse yeniden yükleme: hesapla harekâttaysa "Kaydet ve yeniden yükle" (otomatik kayıt yerine;
@@ -1135,12 +1147,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     verir. Ödeme oyunun üstünde Polar'ın gömülü sayfasında (`support.ts` `embed`, iframe + `POLAR_CHECKOUT` mesajları; oturum
     `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). Üç seviye (`shared.ts` `LEVEL_PRICES`):
     1. seviye 3 $ (el sıkışma, bronz), 2. seviye 7 $ (kanatlar, gri, +1 yer), 3. seviye 10 $ (altın kask, +2 yer, erken erişim:
-    `earlyAccess`); tek seferlik, toplamdan (2026-12-04 – 06 arası aylık 3 / 5 / 6 $ idi). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`). Polar'daki ürün açıklaması elle güncellenir.
+    `earlyAccess`); tek seferlik, toplamdan (2026-12-04 – 06 arası aylık 3 / 5 / 6 $ idi). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`;
+    "Sandbox mode: Video Creator mode" satırı yalnız 3. seviyede "Yakında": 2026-12-15 kullanıcı kararı, oyunda böyle bir mod henüz yok, koşullarda da
+    böyle yazar). Polar'daki ürün açıklaması elle güncellenir.
     - **Yine tek seferlik** (2026-12-06, kullanıcı kararı): 3 / 7 / 10 $, toplam ödeme seviyeyi belirler, yükseltmede fark ödenir
       (`shared.ts` `LEVEL_PRICES`, `levelCost`; worker `supportCheckout` serbest fiyatlı tek ürün `POLAR_PRODUCT_ID`, `amount`). Kalıcı seviye
       `support_cents`'ten; `support_tier` sütunu artık yalnız kurucu rozeti (`FOUNDER_UNTIL`'den önceki tek seferlik siparişler; istemcide
       `pioneer` / `isFounder`). Aşağıdaki abonelik kodu (sub_* sütunları, bildirimler, iptal ve portal uçları) duruyor ama arayüzde abonelik
-      yok, yeni abonelik açılmaz. Destekçi Paketi Koşulları eski tek seferlik metne döndü (kurucu ve sandbox satırlarıyla).
+      yok, yeni abonelik açılmaz. Destekçi Paketi Koşulları eski tek seferlik metne döndü (kurucu ve sandbox satırlarıyla; kendi tarihi
+      `metin.ts` `SUPPORT_DATE`: yalnız bu metin değişince ilerler, `LEGAL_VERSION` aynı kalır).
     - Eski: **Aylık abonelik** (2026-12-02 – 12-06; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
       sırayla 1–3; jetonun kapsamları `checkouts:write`, `subscriptions:write`, `customer_sessions:write`). Bildirimler
       `subscription.*` → `support_subs` (eskimiş bildirim `modified` ile atlanır), hesapta `sub_level`, `sub_until` (dönem sonu + 12 sa
@@ -1186,7 +1201,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   `erken` dalında; altyapı main'de. Yerel: `npm run serve` + `npm run serve:erken` (8788; önce `build:erken`), `npm run dev` +
   `npm run dev:erken` (5174). `node tools/yerel_hesap.mjs "Uc Seviye" deneme123` sonra `sub_level=3` ile 3. seviye deneme hesabı.
   Erken dalında şu an (2026-12-03; karşılama penceresi listesi edition.ts EARLY_FEATURES): araştırma ağacında
-  ülke yolları (tech.ts nationPaths: her uçak kendi ülkesinin önceki uçağından açılır; şeritler aynı); basic sandbox mode
+  ülke yolları (tech.ts nationPaths: her uçak kendi ülkesinin önceki uçağından açılır; şeritler aynı); basic sandbox mode, artık ana oyunda da
   ("Oyuna başla"nın altındaki düğme ve açılır pencere, `mainMenu.ts` `sandboxBtn` / `sandboxPop`: başlangıç parası, önizleme haritasına dokunulan yere en yakın uygun
   havuz noktası `rollStartSites(…, at)`; oyunda duraklatma menüsünde inşaat, araştırma ve üretim anahtarları `Team.sandbox`,
   `world.instant`; yalnız oyuncu tarafı, kayda yazılır). 2026-12-06'dan ülke ağaçlarının yeni uçakları da (ilk: Ki-43-I; listeye
@@ -1199,7 +1214,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     "Ülkeler ve uçaklar" bölümü de onunla herkese açıldı): ülke seçimi, 49 yeni uçak,
     ülke yolları, ülkeye özel mühendislik, botların ülkesi ve eski kayıtta ülke geçişi `EARLY`'ye bağlı değil (`tech.ts` `fresh`,
     `NATION_NODES`, `nationPaths`; `mainMenu.ts` ülke kartları; `game.ts` geçiş sorusu; `pauseMenu.ts` "Ülke seç"). Erken'de kalanlar
-    `EARLY` ile: basic sandbox mode, özelleştirme ve yılbaşı görünümleri, ikmal sandığı. Ülkesiz taraf (eski kayıt "Karışık", ana menü
+    `EARLY` ile: özelleştirme ve yılbaşı görünümleri, ikmal sandığı (basic sandbox mode 2026-12-15'te ana oyuna açıldı). Ülkesiz taraf (eski kayıt "Karışık", ana menü
     arka planı, senaryolar) canlı ağaçla aynı (aşağıda "Karışık ağaç"); pazar da (`world.ts` `updateMarket`: ülkesiz oyuncuya `fresh`
     uçak gelmez). Ülkesiz bot harekâtı (`tools/sim/bot_ulke … -`, 3 tohum × 240 dk) canlı main ile bit bit aynı; tek fark bilerek
     yapılan yavaş uçak iniş düzeltmesi (`ops.ts`, Ki-43 işi; geri alınınca aynı). Her yeni harekât ülke seçerek başlar: öğreticiden
@@ -1251,7 +1266,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Denenip alınmayan: araştırma para beklerken (2.–5. saatte zamanın %70–95'i; para çoğunlukla üçüncü üssün 56.700 kr'lik fonunda) o fonu
     kullanması. Her araştırmaya açılınca üçüncü üs hiç kurulmadı; yalnız ilk jetin zincirine açılınca jet biraz erken (7. saatte 19) ama
     10. saatte filo −%15, üç üslü bot 10. Saatte 8.000 kr'lik ufuk az geldi. Eski uçak satılmaz; filo kayıpla yenilenir.
-  - **Sandbox kuralları ve penceresi** (2026-12-14, kullanıcı isteği; yalnız `EARLY`): "Oyuna başla"nın altındaki düğme pencereyi açar
+  - **Sandbox ana oyunda** (2026-12-15, kullanıcı kararı: "sadece 2. ve 3. seviye; skora yalnız oynama süresi, kalanı profilde ayrı"):
+    kim oynar tek yerde, `shared.ts` `sandboxAccess` (`SANDBOX_TIER` 2); erken erişim sitesi zaten yalnız 3. seviye.
+    - Seviyesi yetmeyen sitede kilitli düğmeyi görür (`mainMenu.ts` `sandboxShown` / `sandboxAllowed`), dokununca destekçi paketi 2. seviyede
+      açılır. Play uygulamasında yalnız nedeni söyleyen küçük pencere (`game.ts` `showSandboxLocked`; paket, fiyat, bağlantı yok: Play kuralı).
+    - Skor: istemci `StatsReport.sandbox` gönderir; sunucu (`reportStats`, iki sitede de) harekâtı `sandbox:<kimlik>` satırına gerçek
+      değerleriyle yazar, hesabın toplamına ve haftalık tabloya yalnız oynama süresini ekler. Profil ucu bu satırları harita, harekât sayısı,
+      ülke ve uçak bölümlerinden ayırıp `sandbox` nesnesinde verir (`ui/profile.ts` `sandboxBox`; sıra yok). Migration yok. 2026-12-15'ten
+      önceki sandbox harekâtları ayrılamadı.
+    - Kayıt: olağan yerlerde durur, listede "Sandbox" etiketi (`SaveMeta.sandbox`). Seviye düşünce silinmez ama açılmaz (`loadSave` kaydın
+      içine bakar, `openSaveFrom`); seviye dönünce açılır.
+    - Mevsim seçeneği yalnız erken'de (`mainMenu.ts` `SEASONS`; kış görünümü ana oyunda yok).
+    - Deneme: scratchpad `sbana/sunucu_dene.mjs` (yerel iki sunucu), `menu.cjs` (`ROL=` hesap seviyesi, Play görünümü), `mac.cjs`, `normal.cjs`.
+  - **Sandbox kuralları ve penceresi** (2026-12-14, kullanıcı isteği; 2026-12-15'ten beri iki sitede): "Oyuna başla"nın altındaki düğme pencereyi açar
     (`mainMenu.ts` `sandboxPop`, `.mm-sbpop` / `.sbx`; açılır pencere `.kb` kuralında). Solda seçimleri gösteren sahne (`ui/sandboxScene.ts`,
     kodla SVG: saatin güneşi ya da ayı, kış karı; her bot kendi renginde bir uçak, davranışına göre saldırgan dalışta, normal seyirde,
     savunmacı üssün üstünde dönerken, barışçıl yerde) ve beş sekme (Hazır maçlar, Rakipler, Başlangıç, Kurallar, Dünya;
@@ -1547,6 +1574,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - itch.io paketi;
   - `sosyal/` videolar ve gönderi metinleri;
   - `sosyal/biriktirilen.md`: sonraki video için biriken yenilikler. Görünür bir yenilik gelince buraya ekle.
+- `tools/yazi/`: oyunun kendi sunduğu yazı tiplerini küçültür (`src/ui/fonts`).
 - `brand/`: logo dosyaları.
 - `docs/PLAN.md`: tasarım kararları ve yol haritası. Mimari bölümü kısmen eski; kod esas alınır.
 - `docs/YAPILACAKLAR.md`: sıradaki işler. Kullanıcı "sonra yapalım" dediği işi buraya yaz, biteni sil.
