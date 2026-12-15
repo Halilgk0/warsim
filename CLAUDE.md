@@ -1045,6 +1045,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     gizlenebilecekse bir adım ekle. Ölçüm: scratchpad `ustcubuk/olc.cjs` (genişlik × dil × kasa).
   - İnşa çubuğunun Şehir sekmesi genişliğe göre dizilir (2026-12-11, oyuncu bildirimi #77: sabit 8 sütun 1280 px'te çubuğa sığmıyor,
     İngilizcede son kart dışarı taşıyordu; `style.css` `.bcards.city` auto-fit, telefonda yine 4 sütun). Deneme: scratchpad `gb/insa.cjs`.
+  - Basılıyken çizilmez (2026-12-15, `ui/press.ts` `pressedIn`): oyun akarken paneller ve pencereler saniyede birkaç kez `innerHTML` ile baştan
+    çizilir; çizim fare düğmesi basılıyken gelirse basılan düğme yok olur, tarayıcı tıklamayı atar (dokunuşta olmaz). Ölçüm: seçili uçağın
+    paneli %73, para ve araştırma kutuları %83, sol panel, pencereler ve planlayıcı %13–23 kayıp → 0 (10 yer × 30 tıklama). Oyun akarken
+    kendiliğinden çizilen ve içinde düğme olan yeni kap çizmeden önce `pressedIn(kap)` sormalı; canlı kaydırıcısı olan pencerede yalnız
+    düğmelerin kabı sorulur (planlayıcı `.pl-foot`). Denemesi hızlı ekran kartıyla: düşük kare hızı kusuru gizler (scratchpad `tiklama/`).
   - Sol ve sağ oyun panelleri de aynı görünümde (`index.html` `.panel.slate`, kenar düğmeleri dahil); üst çubuk, ipucu satırı (`#hint`) ve
     inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
     arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça

@@ -13,6 +13,7 @@ import { marketBody, marketTitle, sellCandidate } from './market';
 import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, readyCount, sellArm, sellKey, sellQty } from './production';
 import { fleetBlock, fleetBody } from './fleet';
 import { $, esc } from './dom';
+import { pressedIn } from './press';
 import { L } from '../i18n';
 import { thanksBody, thanksTitle } from './thanks';
 import { XM_LIGHTS_HEAD } from './xmas';
@@ -232,7 +233,7 @@ export class Modals {
   }
 
   update(): void {
-    if (!this.isOpen) return;
+    if (!this.isOpen || pressedIn(this.el)) return;
     if (this.kind === 'factory' || this.kind === 'fleet' || this.kind === 'pit') {
       // Yalnız değişen hücreler: düğme basılırken yenilenmesin
       const t = performance.now();

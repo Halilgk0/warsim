@@ -19,6 +19,7 @@ import { onSettingsChange, settings, type InfoField } from './settings';
 import { fullscreenSupported, toggleFullscreen } from './fullscreen';
 import { sound } from '../audio/sound';
 import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
+import { pressedIn } from './press';
 import { L, lower } from '../i18n';
 
 export function skillName(skill: number): string {
@@ -231,7 +232,7 @@ export class Hud {
   private renderMoney(): void {
     const w = this.game.world;
     this.moneyChip.classList.toggle('hidden', !w.economyEnabled);
-    if (!w.economyEnabled) return;
+    if (!w.economyEnabled || pressedIn(this.moneyChip)) return;
     const me = this.game.playerTeam;
     const t = w.teams[me];
     const rate = w.incomeRate(me);
@@ -241,7 +242,7 @@ export class Hud {
 
   private renderResearch(): void {
     const r = this.game.world.teams[this.game.playerTeam]?.research;
-    if (!r) return;
+    if (!r || pressedIn(this.researchChip)) return;
     const line = (k: 'tech' | 'vehicle' | 'defense', label: string) => {
       const c = r.slots[k].current;
       const wt = r.waiting[k];
@@ -265,6 +266,7 @@ export class Hud {
   }
 
   private renderInfo(): void {
+    if (pressedIn(this.info)) return;
     const ac = this.game.selectedAircraft;
     if (!ac) {
       this.info.innerHTML = `
@@ -376,7 +378,7 @@ export class Hud {
   /** Aktif görevler: oyuncunun kolları (paketler birlikte), aşama, kalan uçak, yakıt, hedef. */
   private renderMissions(): void {
     const now = performance.now();
-    if (now < this.nextMissions) return;
+    if (now < this.nextMissions || pressedIn(this.missions)) return;
     this.nextMissions = now + 450;
     const g = this.game;
     const w = g.world;
@@ -513,7 +515,7 @@ export class Hud {
         )}</span>`;
     }
     // Her karede yeniden yazılırsa düğmeye dokunuş kaçıyor
-    if (html === this.lastHint) return;
+    if (html === this.lastHint || pressedIn(this.hint)) return;
     this.lastHint = html;
     this.hint.innerHTML = html;
     this.hint.classList.toggle('pick', it.mode !== 'none');

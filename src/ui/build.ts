@@ -9,6 +9,7 @@ import { TECH_BY_ID } from '../sim/tech';
 import { HOUSE_INCOME, ROAD_COST, fmtMoney } from '../sim/economy';
 import { ROAD_MAX, TOWN_ROAD } from '../sim/roads';
 import { $, esc, fmtDur, nf } from './dom';
+import { pressedIn } from './press';
 import { L, count } from '../i18n';
 
 export class BuildBar {
@@ -84,7 +85,7 @@ export class BuildBar {
   update(): void {
     if (!this.isOpen) return;
     const now = performance.now();
-    if (now < this.next) return;
+    if (now < this.next || pressedIn(this.el)) return;
     this.next = now + 500;
     this.render();
   }
