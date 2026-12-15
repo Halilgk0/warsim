@@ -30,6 +30,7 @@ import { MAP_SIZE } from '../sim/mapData';
 import { mapPreview, terrainImage, terrainImageCached } from './mapPreview';
 import { REPEATABLE, addHistory, addStanding, type HistoryEntry } from '../sim/standing';
 import { $, bar, esc, fmtDur, fmtStamp, nf } from './dom';
+import { pressedIn } from './press';
 import { L } from '../i18n';
 
 /** Yüzde metni (Türkçede "%40", İngilizcede "40%"). */
@@ -1019,7 +1020,8 @@ export class Planner {
     const tp = this.st.plan.targetPos;
     this.game.renderer.plannerArea = this.st.type === 'cap' && tp ? { x: tp.x, z: tp.z, r: this.st.plan.patrolRadius } : null;
     const now = performance.now();
-    if (now < this.nextSummary || !this.summaryEl) return;
+    // Yalnız alt özet (.pl-foot) basılıyken bekler: irtifa, çap ya da yakıt kaydırıcısı çekilirken başarı canlı değişir
+    if (now < this.nextSummary || !this.summaryEl || pressedIn(this.summaryEl.parentElement!)) return;
     this.nextSummary = now + 400;
     const { html, msgs, ok } = this.footHtml();
     this.summaryEl.innerHTML = html;

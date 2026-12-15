@@ -1069,6 +1069,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     gizlenebilecekse bir adım ekle. Ölçüm: scratchpad `ustcubuk/olc.cjs` (genişlik × dil × kasa).
   - İnşa çubuğunun Şehir sekmesi genişliğe göre dizilir (2026-12-11, oyuncu bildirimi #77: sabit 8 sütun 1280 px'te çubuğa sığmıyor,
     İngilizcede son kart dışarı taşıyordu; `style.css` `.bcards.city` auto-fit, telefonda yine 4 sütun). Deneme: scratchpad `gb/insa.cjs`.
+  - Basılıyken çizilmez (2026-12-15, `ui/press.ts` `pressedIn`): oyun akarken paneller ve pencereler saniyede birkaç kez `innerHTML` ile baştan
+    çizilir; çizim fare düğmesi basılıyken gelirse basılan düğme yok olur, tarayıcı tıklamayı atar (dokunuşta olmaz). Ölçüm: seçili uçağın
+    paneli %73, para ve araştırma kutuları %83, sol panel, pencereler ve planlayıcı %13–23 kayıp → 0 (10 yer × 30 tıklama). Oyun akarken
+    kendiliğinden çizilen ve içinde düğme olan yeni kap çizmeden önce `pressedIn(kap)` sormalı; canlı kaydırıcısı olan pencerede yalnız
+    düğmelerin kabı sorulur (planlayıcı `.pl-foot`). Denemesi hızlı ekran kartıyla: düşük kare hızı kusuru gizler (scratchpad `tiklama/`).
   - Sol ve sağ oyun panelleri de aynı görünümde (`index.html` `.panel.slate`, kenar düğmeleri dahil); üst çubuk, ipucu satırı (`#hint`) ve
     inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
     arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça
@@ -1286,9 +1291,6 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Kasa: `World.refillTo` / `refillMoney` başta girilen tutara (`Team.sandbox.money`) tamamlar; istenen an, sınırsız kez. Kazanç
         sayılmaz (gelir tablosu ve skor değişmez). Hazine penceresinde (`market.ts` `refillRow`) ve duraklatma menüsünde; tutarın onda
         birine inince bir kez kısa bildirim (`game.ts` `watchTreasury`). 0 girildiyse 35.000, tutarı bilinmeyen eski sandbox kaydında 100.000.
-        Hazine, Belediye ve Araştırma penceresi oyun akarken yarım saniyede bir baştan çizilir; düğme basılıyken çizilmez (`modals.ts`
-        `pressedAt`): yoksa basılan düğme değişiyor, tarayıcı fare tıklamasını atıyordu (12'de 3; dokunuşta kayıp yok). Sol panelde aynı
-        zayıflık duruyor (bakım sayacı akarken 16'da 3 fare tıklaması).
       - Personel: `Sandbox.noCrew` yalnız oyuncunun tarafında kuralı kaldırır (`World.personnelOn(team)`; `personnelEnabled`'a doğrudan bakma);
         botlar kurala uyar. Maç içinde duraklatma menüsünden açılıp kapanır, havadakilerin kişileri geri döner. Yol kuralının anahtarı yok
         (`roadRules` hep açık; kullanıcı: "yol kuralı önemli").

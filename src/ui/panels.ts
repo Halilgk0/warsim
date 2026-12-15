@@ -16,6 +16,7 @@ import { BASE_UPGRADE_COST, STRUCTURE_COST, fmtMoney, richnessName, richnessTier
 import { skillName } from './hud';
 import { settings, saveSettings } from './settings';
 import { $, bar, esc, fmtDur, hpColor, jobDur, nf, pct } from './dom';
+import { pressedIn } from './press';
 import { structDesc } from './structText';
 import { L, LOCALE, count, lower } from '../i18n';
 
@@ -40,7 +41,7 @@ export class LeftPanel {
     this.el.classList.toggle('hidden', hidden);
     if (hidden) return;
     const now = performance.now();
-    if (now < this.next) return;
+    if (now < this.next || pressedIn(this.el)) return;
     this.next = now + 300;
     // Açık bir seçim kutusunu bozmamak için odak paneldeyse yeniden çizme
     const a = document.activeElement;

@@ -14,6 +14,7 @@ import { marketBody, marketTitle, sellCandidate } from './market';
 import { type FactoryTab, changeQty, factoryBody, patchCells, pitBody, qtyOf, readyCount, sellArm, sellKey, sellQty } from './production';
 import { fleetBlock, fleetBody } from './fleet';
 import { $, esc } from './dom';
+import { pressedIn } from './press';
 import { L } from '../i18n';
 import { thanksBody, thanksTitle } from './thanks';
 import { XM_LIGHTS_HEAD } from './xmas';
@@ -64,17 +65,10 @@ export class Modals {
   private settingsTab: SettingsTab = 'grafik';
   /** Takılma önerisiyle açıldıysa işaretlenecek seçenek (pencere kapanınca kalkar). */
   private settingsHint: PerfHint | null = null;
-  /**
-   * Penceredeki basılı fare ya da parmağın başladığı an (0: yok). O sırada pencere kendiliğinden yenilenmez: düğme basılıyken
-   * değişirse tarayıcı tıklamayı atıyor (2026-12-15: Hazine'de fareyle dört basıştan biri boşa gidiyordu; `update`).
-   */
-  private pressedAt = 0;
 
   constructor(private readonly game: Game) {
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('change', (e) => this.onChange(e));
-    this.el.addEventListener('pointerdown', () => (this.pressedAt = performance.now()), true);
-    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => (this.pressedAt = 0), true);
     // N tuşu ya da üst çubuktaki hoparlör: açık penceredeki "Sessiz" kutusu da değişsin
     onSettingsChange(() => {
       const cb = this.el.querySelector<HTMLInputElement>('input[data-set="muted"]');
@@ -240,9 +234,7 @@ export class Modals {
   }
 
   update(): void {
-    if (!this.isOpen) return;
-    // Basılıyken yenilenmez; bırakma olayı hiç gelmezse (fare pencere dışında bırakıldı) 3 sn sonra yenileme sürer
-    if (this.pressedAt && performance.now() - this.pressedAt < 3000) return;
+    if (!this.isOpen || pressedIn(this.el)) return;
     if (this.kind === 'factory' || this.kind === 'fleet' || this.kind === 'pit') {
       // Yalnız değişen hücreler: düğme basılırken yenilenmesin
       const t = performance.now();
