@@ -57,6 +57,7 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'no_session': return L('Oturumun kapanmış; yeniden giriş yap', 'Your session has ended; please log in again');
     case 'too_big': return L('Kayıt çok büyük', 'The save is too large');
     case 'too_many': return L('Kayıt sınırı (30) doldu; eski bir kaydı sil', 'Save limit (30) reached; delete an old save');
+    case 'no_player': return L('Bu profil açılamıyor: oyuncu skorlarını gizlemiş ya da hesabını silmiş olabilir', 'This profile cannot be opened: the player may have hidden their scores or deleted their account');
     case 'no_save': return L('Kayıt bulunamadı', 'Save not found');
     case 'no_slot': return L('Boş kayıt yeri yok; birini silip yer aç', 'No free save slot; delete one to make room');
     case 'support_off': return L('Destekçi paketi şu an alınamıyor; biraz sonra tekrar dene', 'The supporter pack is not available right now; try again later');

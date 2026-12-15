@@ -889,6 +889,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     büyükleri yazar (sayılar harekâtın oyun süresine göre kırpılır). Migration uygulanmadan worker eskisi gibi çalışır, Profil bölümü
     çizilmez. Ülke seçimi erken erişimde: erken harekâtları da sayılır. Deneme: scratchpad `profil/ulke_dene.cjs` (sahte API, ekran
     boyları), `profil/sunucu_dene.mjs` (yerel `wrangler dev`, migration öncesi ve sonrası).
+  - **Oyuncu profili** (2026-12-15, kullanıcı isteği; şimdilik yalnız erken erişimde: `ui/player.ts` `PLAYER_PROFILES = EARLY`): skor
+    tablosunun her satırında sıra ile ad arasında yalnız simgeli düğme (`.lb-prof`; dokunma alanı satırın boyu, en az 36×32 px). O
+    oyuncunun profilini yalnız bakmaya açar (`PlayerBox`); oyuncunun kendi satırında kendi Profil penceresi açılır. Skor kutucukları,
+    ülkeler ve uçaklar Profil'le aynı çizim (`ui/profileStats.ts`; `own` metnin kime yazıldığını söyler).
+    - Görünenler: ad, rozetler (adlarıyla, katkı puanı dahil), skorlar (Toplam ve haritalar, sıra, bu hafta), harekât sayısı, oynadığı
+      ülkeler, en çok uçtuğu uçaklar. Sunucu `GET /api/player?name=` (`worker/index.ts` `playerProfile`) yalnız bunları gönderir; hesaptan
+      okunan sütunlar tek tek yazılıdır. E-posta, tarihler, kayıtlar, ödeme, geri bildirimler ve sandbox sonuçları gitmez. Sıra
+      tablodaki yerle aynı kuralla sayılır (eşit değerde ada göre).
+    - Skorunu gizleyen oyuncunun profili de açılmaz; yanıt olmayan adla aynıdır (404 `no_player`). Erken erişim sunucusunda yalnız 3.
+      seviyeye açıktır, ana sunucuda tablo gibi herkese açık olur.
+    - Herkese görünen yeni bir alan eklenirse Gizlilik ve KVKK metni ("Herkese görünenler") ve `LEGAL_VERSION` da değişir.
+    - Ana oyuna geçerken: `PLAYER_PROFILES` kalkar (düğme ve Profil'deki kutunun metni ona bakar), `EARLY_FEATURES`'tan
+      `oyuncu-profili` silinir, `LEGAL_VERSION` yayın günü olur.
+    - Deneme: scratchpad `oyuncu/` (`tohum.mjs` yerel deneme oyuncuları, `sunucu_dene.cjs`, `dokun.cjs` gerçek dokunuş ve bağlantı
+      durumları, `ekran.cjs` görüntüler, `taban.cjs` kendi Profil'inin öncesi ve sonrası).
   - **Katkı puanı** (2026-11-24; kurallar `shared.ts` `feedbackStep`, `CONTRIB_RANKS`): geri bildirimde tür seçilir (hata raporu /
     öneri), "Gönder"de "İncelensin mi?" sorulur. İncelenen mesaj `feedback` tablosuna yazılır (migration 0011), yöneticinin
     e-postasında imzalı karar düğmeleri (`reviewLinks`; imza ADMIN_KEY ile mesaj ve işlem başına): düğme `/api/feedback/review`
@@ -1460,7 +1475,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Workers Builds'in bunu yaptığını varsayma. Yalnız eklemeli değişiklik: eski worker yeni tabloyla çalışabilsin.
   - Skorlar: harekâtın en yüksek değerlerine göre artış, akla yatkınlık sınırlarıyla kırpılır. Tüm zamanlar ve ISO hafta.
     Oyuncu Profil'den tabloda görünmemeyi seçebilir (`accounts.score_public`, varsayılan açık): gizli hesap tabloya ve sıra
-    sayımına girmez, skoru yine işlenir.
+    sayımına girmez, oyuncu profili de açılmaz; skoru yine işlenir.
   - Şifresini ve kurtarma kodunu unutan oyuncu ve yazılı silme başvurusu: `tools/admin.mjs` (önce kimlik sorusu sor; bkz.
     dosyanın başı). Oyuncu hesabını Profil'den şifresiyle kendi siler. Hesaba bağlı yeni tablo eklenirse
     `worker/index.ts` `eraseAccount`'a da ekle; yasal metinler hesabın bütün verisinin silindiğini söylüyor.

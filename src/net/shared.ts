@@ -48,7 +48,7 @@ export function emailKey(e: string): string {
 }
 
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-12-09';
+export const LEGAL_VERSION = '2026-12-15';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla
@@ -306,12 +306,8 @@ export interface SandboxStats {
   aircraft?: AircraftStats[];
 }
 
-export interface LeaderRow {
-  rank: number;
-  name: string;
-  value: number;
-  /** Yalnız oyuncunun kendi satırında: skoru gizli, tabloda sırası yok (rank 0). */
-  hidden?: boolean;
+/** Adın yanında herkese görünen rozetler (skor tablosu ve başka oyuncunun profili): tutar ve indirim bilgisi gitmez. */
+export interface PlayerBadges {
   /** Destekçi rozeti (1–3; yoksa yok). */
   badge?: number;
   /** Kurucu destekçi (2026-12-02'den önce tek seferlik ödeyen). */
@@ -320,4 +316,29 @@ export interface LeaderRow {
   tester?: boolean;
   /** Katkı puanı (yoksa yok): rütbe rozeti bundan. */
   contrib?: number;
+}
+
+export interface LeaderRow extends PlayerBadges {
+  rank: number;
+  name: string;
+  value: number;
+  /** Yalnız oyuncunun kendi satırında: skoru gizli, tabloda sırası yok (rank 0). */
+  hidden?: boolean;
+}
+
+/**
+ * Başka bir oyuncunun profili (2026-12-15; skor tablosundaki profil düğmesi, sunucu /player): yalnız oyun bilgileri. Hesap
+ * bilgisi (e-posta, tarihler, dil, kayıtlar, ödeme tutarı), geri bildirimler ve sandbox sonuçları gönderilmez. Skorlarını gizleyen
+ * oyuncunun profili de yoktur.
+ */
+export interface PlayerProfile extends PlayerBadges {
+  name: string;
+  all: Record<Metric, number> | null;
+  week: Record<Metric, number> | null;
+  /** Tüm zamanlar sırası, tablodaki yerle aynı (eşit değerde ada göre); değeri 0 olan ölçütte 0. */
+  ranks: Record<Metric, number> | null;
+  campaigns: number;
+  maps: MapStats[];
+  nations?: NationStats[];
+  aircraft?: AircraftStats[];
 }

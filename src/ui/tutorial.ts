@@ -649,7 +649,7 @@ export class Tutorial {
       this.stop();
       return;
     }
-    const covered = loading || g.login.isOpen || g.profile.isOpen || g.news.isOpen || g.feedback.isOpen || g.pause.isOpen;
+    const covered = loading || g.login.isOpen || g.profile.isOpen || g.player.isOpen || g.news.isOpen || g.feedback.isOpen || g.pause.isOpen;
     this.el.classList.toggle('hidden', covered);
     if (covered) return;
     if (!this.entered) this.enter(st);

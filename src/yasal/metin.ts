@@ -58,7 +58,8 @@ const privacyTr: LegalText = {
 <p>Yenilik ve duyuru e-postaları yalnız ayrı kutuyu işaretlediysen, hesabında seçili dilde gönderilir. Bu kutu hesap açmanın şartı değildir. İznini istediğin zaman Profil’den, e-postalardaki bağlantıyla ya da bize yazarak geri alabilirsin.</p>
 
 <h2>Herkese görünenler</h2>
-<p>Kullanıcı adın ve skorların, skor tablosunda bütün ziyaretçilere görünür. Bunu Profil’den kapatabilirsin; kapalıyken adın ve skorların tabloda görünmez. Kullanıcı adında gerçek adını ya da kişisel bilgilerini kullanmak zorunda değilsin. Destekçi paketi aldıysan rozetin profilinde ve skor tablosunda görünür; ödediğin tutar görünmez. Test pilotu rozetin de profilinde ve skor tablosunda görünür; indirimin görünmez.</p>
+<p>Kullanıcı adın ve skorların, skor tablosunda bütün ziyaretçilere görünür. Tablodaki profil düğmesi oyuncu profilini açar: orada rozetlerin (katkı rütben ve puanın dahil), toplam, haftalık ve harita başına skorların, harekât sayın, hangi ülkeyle ne kadar oynadığın ve en çok uçtuğun uçaklar görünür. E-posta adresin, hesap tarihlerin, oyun kayıtların, geri bildirimlerin ve sandbox harekâtlarının sonuçları görünmez.</p>
+<p>İkisini Profil’den tek ayarla kapatabilirsin; kapalıyken adın ve skorların tabloda görünmez, oyuncu profilin de açılmaz. Kullanıcı adında gerçek adını ya da kişisel bilgilerini kullanmak zorunda değilsin. Destekçi paketi aldıysan rozetin profilinde ve skor tablosunda görünür; ödediğin tutar görünmez. Test pilotu rozetin de profilinde ve skor tablosunda görünür; indirimin görünmez.</p>
 
 <h2>Kimlerle paylaşıyoruz</h2>
 <ul>
@@ -124,7 +125,8 @@ const privacyEn: LegalText = {
 <p>News and announcement emails are sent only if you ticked the separate box, in the language selected on your account. That box is not a condition of having an account. You can withdraw at any time in your Profile, through the link in the emails or by writing to us.</p>
 
 <h2>What is public</h2>
-<p>Your user name and scores are visible to every visitor on the leaderboard. You can turn this off in your Profile; while it is off, your name and scores do not appear there. Your user name does not have to be your real name or contain personal details. If you bought a supporter pack, your badge is shown in your profile and on the leaderboard; the amount you paid is not. Your test pilot badge is also shown in your profile and on the leaderboard; your discount is not.</p>
+<p>Your user name and scores are visible to every visitor on the leaderboard. The profile button there opens your player profile, which shows your badges (including your contribution rank and points), your total, weekly and per-map scores, your number of campaigns, how long you have played each nation and the aircraft you fly most. It does not show your email address, account dates, saves, feedback or the results of sandbox campaigns.</p>
+<p>You can turn both off with a single setting in your Profile; while it is off, your name and scores do not appear on the leaderboard and your player profile cannot be opened. Your user name does not have to be your real name or contain personal details. If you bought a supporter pack, your badge is shown in your profile and on the leaderboard; the amount you paid is not. Your test pilot badge is also shown in your profile and on the leaderboard; your discount is not.</p>
 
 <h2>Who we share it with</h2>
 <ul>
@@ -166,7 +168,7 @@ const kvkkTr: LegalText = {
   <thead><tr><th>Veri</th><th>Amaç</th><th>Hukuki sebep (KVKK m. 5)</th></tr></thead>
   <tbody>
     <tr><td>Kullanıcı adı, e-posta adresi, şifre ve kurtarma kodu özetleri, hesap tarihleri, oturum özeti</td><td>Hesabın açılması ve yönetimi, hesap sahibinin doğrulanması, hesapla ilgili önemli bildirimler</td><td>Sözleşmenin kurulması ve ifası (m. 5/2-c); meşru menfaat (m. 5/2-f)</td></tr>
-    <tr><td>Oyun kayıtları, skorlar, harekât istatistikleri, oynama süresi, tercihler, okunan haberler</td><td>Oyun hizmetinin sunulması, skor tablosu, oyunun toplu bilgilerle geliştirilmesi</td><td>Sözleşmenin ifası (m. 5/2-c); meşru menfaat (m. 5/2-f)</td></tr>
+    <tr><td>Oyun kayıtları, skorlar, harekât istatistikleri, oynama süresi, tercihler, okunan haberler</td><td>Oyun hizmetinin sunulması, skor tablosu ve herkese açık oyuncu profili (Profil’den kapatılabilir), oyunun toplu bilgilerle geliştirilmesi</td><td>Sözleşmenin ifası (m. 5/2-c); meşru menfaat (m. 5/2-f)</td></tr>
     <tr><td>Metinlerin kabul tarihi ve sürümü, e-posta izni kaydı</td><td>Kabulün ve iznin kanıtlanması</td><td>Bir hakkın tesisi, kullanılması veya korunması (m. 5/2-e)</td></tr>
     <tr><td>Doğrulama kodu özeti, e-posta ve IP adresi özetleri</td><td>E-posta adresinin doğrulanması, kod gönderiminin kötüye kullanılmasının önlenmesi</td><td>Sözleşmenin kurulması (m. 5/2-c); meşru menfaat (m. 5/2-f)</td></tr>
     <tr><td>IP adresi ve tarayıcı bilgileri</td><td>Sitenin sunulması ve güvenliği</td><td>Meşru menfaat (m. 5/2-f)</td></tr>
@@ -218,7 +220,7 @@ const kvkkEn: LegalText = {
   <thead><tr><th>Data</th><th>Purpose</th><th>Legal basis (KVKK Art. 5)</th></tr></thead>
   <tbody>
     <tr><td>User name, email address, password and recovery code hashes, account dates, session hash</td><td>Creating and managing the account, verifying its owner, important account notices</td><td>Formation and performance of a contract (5/2-c); legitimate interest (5/2-f)</td></tr>
-    <tr><td>Saves, scores, campaign statistics, play time, preferences, news items read</td><td>Providing the game, the leaderboard, improving the game with aggregate figures</td><td>Performance of a contract (5/2-c); legitimate interest (5/2-f)</td></tr>
+    <tr><td>Saves, scores, campaign statistics, play time, preferences, news items read</td><td>Providing the game, the leaderboard and the public player profile (can be turned off in the Profile), improving the game with aggregate figures</td><td>Performance of a contract (5/2-c); legitimate interest (5/2-f)</td></tr>
     <tr><td>Date and version of accepted texts, email permission record</td><td>Proving acceptance and permission</td><td>Establishing, exercising or protecting a right (5/2-e)</td></tr>
     <tr><td>Verification code hash, email and IP address hashes</td><td>Verifying the email address, preventing abuse of code sending</td><td>Formation of a contract (5/2-c); legitimate interest (5/2-f)</td></tr>
     <tr><td>IP address and browser details</td><td>Serving and securing the site</td><td>Legitimate interest (5/2-f)</td></tr>

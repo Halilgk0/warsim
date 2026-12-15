@@ -4,6 +4,8 @@
 // bütün liste sabit yükseklikte kayar (menü uzamaz); oyuncunun satırı kendi yerinde. Kendi satırı sırasına göre soluk renkle
 // vurgulu: 1 altın, 2 gümüş, 3 kırmızı, 4–5 mavi, ötesi gri. (Kutusuz, madalya şeritli deneme beğenilmedi.)
 // Destekçi rozeti adın yanında (2026-11-21; sunucu yalnız basamağı verir, tutarı vermez).
+// Profil düğmesi (2026-12-15, kullanıcı isteği): sıra ile ad arasında, yalnız simge; oyuncunun profilini açar (player.ts), kendi
+// satırında kendi Profil penceresini.
 
 import { ApiError, api } from '../net/api';
 import { type LeaderRow, type Metric, contribRank } from '../net/shared';
@@ -52,6 +54,9 @@ export function fmtValue(m: Metric, v: number): string {
   }
 }
 
+/** Profil düğmesinin simgesi: baş ve omuzlar (menüdeki çizgi simgelerle aynı üslupta). */
+const PLAYER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.1"/><path d="M4.4 20.2c.6-4 3.7-6.1 7.6-6.1s7 2.1 7.6 6.1"/></svg>';
+
 export class LeaderboardPanel {
   private metric: Metric = 'kills';
   private period: Period = 'all';
@@ -63,7 +68,8 @@ export class LeaderboardPanel {
   /** Bütün liste açık (kaydırmalı). */
   private all = false;
 
-  constructor(private readonly rerender: () => void) {}
+  /** onPlayer: satırdaki profil düğmesine basıldı (me: oyuncunun kendi satırı). Verilmezse düğme çizilmez. */
+  constructor(private readonly rerender: () => void, private readonly onPlayer?: (row: LeaderRow, me: boolean) => void) {}
 
   /** Skor görünürlüğü değişti: önbellekteki tablolar eskidi. */
   invalidate(): void {
@@ -125,8 +131,13 @@ export class LeaderboardPanel {
       // Oyuncunun satırı listede kendi yerinde (ad hesaba özgü; eşit puanda sunucunun sırası listedekinden farklı olabilir)
       const isMe = (r: LeaderRow) => !!mine && !mine.hidden && r.name === mine.name;
       const tone = (rank: number) => (rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : rank === 4 || rank === 5 ? 'r45' : 'rx');
-      const row = (r: LeaderRow, me: boolean) => `<div class="lb-row ${me ? `me ${r.hidden ? 'rx' : tone(r.rank)}` : ''} ${!r.hidden && r.rank <= 3 ? `top top${r.rank}` : ''}" ${me ? 'data-me="1"' : ''}>
-        <span class="lb-rank">${r.hidden ? '–' : r.rank}</span><span class="lb-name"><span>${esc(r.name)}</span>${r.badge ? badgeSvg(r.badge, '1.25em', !!r.founder) : ''}${r.tester ? testerSvg('1.25em') : ''}${r.contrib ? rankSvg(contribRank(r.contrib), '1.25em', r.contrib) : ''}</span><span class="lb-val">${fmtValue(m, r.value)}</span></div>`;
+      const prof = (r: LeaderRow, me: boolean) => {
+        if (!this.onPlayer) return '';
+        const tip = me ? L('Profilini aç', 'Open your profile') : L('Profilini gör', 'View profile');
+        return `<button type="button" class="lb-prof" data-lb="player" data-v="${esc(r.name)}" title="${tip}" aria-label="${esc(r.name)}: ${tip}"><i>${PLAYER_ICON}</i></button>`;
+      };
+      const row = (r: LeaderRow, me: boolean) => `<div class="lb-row ${this.onPlayer ? 'prof ' : ''}${me ? `me ${r.hidden ? 'rx' : tone(r.rank)}` : ''} ${!r.hidden && r.rank <= 3 ? `top top${r.rank}` : ''}" ${me ? 'data-me="1"' : ''}>
+        <span class="lb-rank">${r.hidden ? '–' : r.rank}</span>${prof(r, me)}<span class="lb-name"><span>${esc(r.name)}</span>${r.badge ? badgeSvg(r.badge, '1.25em', !!r.founder) : ''}${r.tester ? testerSvg('1.25em') : ''}${r.contrib ? rankSvg(contribRank(r.contrib), '1.25em', r.contrib) : ''}</span><span class="lb-val">${fmtValue(m, r.value)}</span></div>`;
       const shown = this.all ? board.rows : board.rows.slice(0, 5);
       const inShown = !!mine && shown.some(isMe);
       const more = board.rows.length > 5
@@ -157,6 +168,13 @@ export class LeaderboardPanel {
     if (b.dataset.lb === 'all') {
       this.all = !this.all;
       this.rerender();
+      return true;
+    }
+    if (b.dataset.lb === 'player') {
+      const board = this.boards.get(this.key);
+      const me = board?.me?.name === b.dataset.v;
+      const row = me ? board?.me : board?.rows.find((r) => r.name === b.dataset.v);
+      if (row) this.onPlayer?.(row, me);
       return true;
     }
     if (b.dataset.lb === 'metric') this.metric = b.dataset.v as Metric;

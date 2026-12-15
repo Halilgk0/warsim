@@ -1613,6 +1613,19 @@ button.link { background: none; padding: 0; color: #5b6fa8; font-size: calc(11px
 .lb-rank { font-weight: 900; color: var(--muted); text-align: center; }
 .lb-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-val { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Profil düğmesi (2026-12-15): sıra ile ad arasında, yalnız simge. Dokunma alanı satırın bütün yüksekliği ve en az 32 px; görünen
+   yüzü küçük bir kutu, satır kalabalıklaşmasın */
+.lb-row.prof { grid-template-columns: calc(34px * var(--ui)) auto 1fr auto; min-height: max(32px, calc(32px * var(--ui))); }
+.lb-prof {
+  align-self: stretch; display: grid; place-items: center; width: max(36px, calc(36px * var(--ui))); padding: 0; border-radius: 0;
+  margin: calc(-6px * var(--ui) - 1px) calc(-4px * var(--ui)) calc(-6px * var(--ui) - 1px) calc(-6px * var(--ui)); background: none; color: var(--muted);
+}
+.lb-prof:hover { background: none; }
+.lb-prof i { display: grid; place-items: center; width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); border-radius: calc(6px * var(--ui)); background: var(--chip); }
+.lb-prof svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lb-prof:hover i, .lb-prof:focus-visible i { background: var(--chip-hover); color: var(--ink); }
+.lb-prof:focus-visible { outline: none; }
+.lb-prof:focus-visible i { box-shadow: 0 0 0 2px var(--accent-ink); }
 .lb-row.top1 .lb-rank { color: #b08a2e; }
 .lb-row.top2 .lb-rank { color: #8b929b; }
 .lb-row.top3 .lb-rank { color: #a8714a; }
@@ -3568,6 +3581,14 @@ button.mm-ea:hover { background: #ecc47f; }
 .pf-who b { display: flex; align-items: center; gap: calc(6px * var(--ui)); font-size: calc(20px * var(--ui)); color: #f3f6f4; min-width: 0; }
 .pf-who b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-who svg.sbadge { flex: none; margin: 0; }
+/* Başka oyuncunun profili (2026-12-15, player.ts): kart kısa süre gizli bekler (hızlı bağlantıda dolu açılır); rozetler adlarıyla
+   (telefonda ipucu yok) */
+.player.wait .login-card { visibility: hidden; }
+.player .login-head button.icon { width: max(32px, calc(30px * var(--ui))); height: max(32px, calc(30px * var(--ui))); }
+.pl-badges { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: #c9d3ce; }
+.pl-badges > span { display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); }
+.pl-badges em { font-style: normal; color: var(--muted); }
+.pl-badges svg.sbadge { flex: none; margin: 0; }
 .pf-facts { display: flex; flex-wrap: wrap; gap: calc(2px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: var(--muted); }
 .pf-sec { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); min-width: 0; }
 .pf-h { margin: 0; display: flex; align-items: center; gap: calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); font-weight: 800; color: #c9d3ce; }

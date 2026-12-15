@@ -1,0 +1,177 @@
+// Başka bir oyuncunun profili (2026-12-15, kullanıcı isteği): skor tablosunda sıra ile ad arasındaki simgeli düğmeden açılır, yalnız
+// bakılır. Görünenler: ad, rozetler (adlarıyla: telefonda ipucu yok), skorlar (Toplam ve haritalar, sıra, bu hafta), oynadığı ülkeler
+// ve en çok uçtuğu uçaklar. Sunucu yalnız bunları gönderir (worker playerProfile): e-posta, kayıtlar, hesap tarihleri, ödeme tutarı,
+// geri bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
+// Oyuncunun kendi satırındaki düğme kendi Profil penceresini açar (profile.ts). Çizimler ortak: profileStats.ts.
+
+import { EARLY } from '../edition';
+import { ApiError, api } from '../net/api';
+import { type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, contribRank } from '../net/shared';
+import { L, LOCALE } from '../i18n';
+import { $, esc } from './dom';
+import { badgeName, badgeSvg, founderName, founderSvg, rankName, rankSvg, testerName, testerSvg } from './badges';
+import { dropMissingCards, flownBox, scoreBox } from './profileStats';
+import { XM_LIGHTS } from './xmas';
+
+/** Skor tablosundan oyuncu profili: şimdilik erken erişimde (ana oyuna geçince kalkar). Düğme ve Profil'deki metin buna bakar. */
+export const PLAYER_PROFILES = EARLY;
+
+/** Aynı profil yeniden açılınca bir dakika sunucuya sorulmaz (skor tablosuyla aynı). */
+const CACHE_MS = 60000;
+/** Bu süre içinde gelen profil doğrudan dolu açılır; küçük "Yükleniyor" kartı görünüp büyümez (arka plan hemen kararır). */
+const WAIT_MS = 400;
+/** Düğmeye çift dokunuşun ikincisi pencerenin dışına denk gelirse kapatma sayılmaz. */
+const DOUBLE_TAP_MS = 350;
+
+export class PlayerBox {
+  isOpen = false;
+  private readonly el: HTMLElement;
+  /** Açılan satır: profil gelene kadar ad ve rozetler buradan görünür. */
+  private row: LeaderRow | null = null;
+  private data: PlayerProfile | null = null;
+  private error = '';
+  /** Yeniden denemenin anlamı var mı (bağlantı ya da sunucu sorunu; profil yoksa yok). */
+  private canRetry = false;
+  private tab = 'all';
+  /** Son isteğin sırası: önce açılan oyuncunun geç gelen yanıtı sonrakinin üstüne yazılmaz. */
+  private req = 0;
+  private openedAt = 0;
+  private readonly cache = new Map<string, { at: number; data: PlayerProfile }>();
+
+  constructor() {
+    this.el = document.createElement('div');
+    this.el.className = 'login profile player hidden';
+    $('app').append(this.el);
+    this.el.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t === this.el) {
+        // Dokunuşun kendi zamanı: yavaş telefonda olay geç işlense de çift dokunuş tanınır
+        if (e.timeStamp - this.openedAt > DOUBLE_TAP_MS) this.close();
+        return;
+      }
+      const b = t.closest<HTMLElement>('[data-pf]');
+      switch (b?.dataset.pf) {
+        case 'close': this.close(); break;
+        case 'retry': void this.load(); break;
+        case 'tab': {
+          this.tab = b.dataset.v ?? 'all';
+          const box = this.el.querySelector<HTMLElement>('.pf-scores');
+          if (box && this.data) box.innerHTML = this.scores(this.data);
+          // Düğmeler yeniden çizildi: klavyeyle gezen odağını kaybetmesin
+          this.el.querySelector<HTMLElement>(`.pf-tabs [data-v="${this.tab}"]`)?.focus({ preventScroll: true });
+          break;
+        }
+      }
+    });
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.close();
+      e.stopPropagation();
+    });
+    dropMissingCards(this.el);
+  }
+
+  /** Satırdaki oyuncunun profilini aç. */
+  open(row: LeaderRow): void {
+    this.isOpen = true;
+    this.openedAt = performance.now();
+    this.row = row;
+    this.tab = 'all';
+    this.el.classList.remove('hidden');
+    this.el.scrollTop = 0;
+    this.el.classList.add('wait');
+    void this.load();
+    const n = this.req;
+    setTimeout(() => {
+      if (n === this.req) this.reveal();
+    }, WAIT_MS);
+  }
+
+  /** Bekletilen kart görünür; odak pencereye geçer. */
+  private reveal(): void {
+    if (!this.el.classList.contains('wait')) return;
+    this.el.classList.remove('wait');
+    this.focusClose();
+  }
+
+  private focusClose(): void {
+    this.el.querySelector<HTMLButtonElement>('[data-pf="close"]')?.focus({ preventScroll: true });
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.req++;
+    this.el.classList.add('hidden');
+    // Odak, pencereyi açan düğmeye döner (menü bu arada yeniden çizilmiş olabilir)
+    const name = this.row?.name;
+    [...document.querySelectorAll<HTMLElement>('[data-lb="player"]')].find((b) => b.dataset.v === name)?.focus({ preventScroll: true });
+  }
+
+  private async load(): Promise<void> {
+    const row = this.row;
+    if (!row) return;
+    const n = ++this.req;
+    const hit = this.cache.get(row.name);
+    this.data = hit && Date.now() - hit.at < CACHE_MS ? hit.data : null;
+    this.error = '';
+    if (this.data) this.el.classList.remove('wait');
+    this.render();
+    if (this.data) return;
+    try {
+      const data = await api<PlayerProfile>('GET', `/player?name=${encodeURIComponent(row.name)}`);
+      this.cache.set(row.name, { at: Date.now(), data });
+      if (n !== this.req) return;
+      this.data = data;
+    } catch (e) {
+      if (n !== this.req) return;
+      this.error = (e as Error).message;
+      this.canRetry = !(e instanceof ApiError && ['no_player', 'need_tier', 'no_session'].includes(e.code));
+    }
+    this.el.classList.remove('wait');
+    this.render();
+  }
+
+  private scores(p: PlayerProfile): string {
+    return scoreBox(p, this.tab, false, (m: Metric) => (p.ranks?.[m] ? `#${p.ranks[m]}` : '–'));
+  }
+
+  /** Rozetler adlarıyla: destekçi seviyesi, kurucu destekçi, test pilotu, katkı rütbesi ve puanı. */
+  private badges(p: PlayerBadges): string {
+    const rank = contribRank(p.contrib ?? 0);
+    const items = [
+      p.badge ? `${badgeSvg(p.badge, '1.6em')}${badgeName(p.badge)}` : '',
+      p.founder ? `${founderSvg('1.6em')}${founderName()}` : '',
+      p.tester ? `${testerSvg('1.6em')}${testerName()}` : '',
+      rank ? `${rankSvg(rank, '1.6em', p.contrib)}${rankName(rank)} <em>${L(`${p.contrib} katkı puanı`, `${p.contrib} contribution points`)}</em>` : '',
+    ].filter(Boolean);
+    return items.length ? `<span class="pl-badges">${items.map((x) => `<span>${x}</span>`).join('')}</span>` : '';
+  }
+
+  private render(): void {
+    const row = this.row;
+    if (!row) return;
+    const p = this.data;
+    const name = p?.name ?? row.name;
+    const initial = esc([...name.trim()][0]?.toLocaleUpperCase(LOCALE) ?? '?');
+    const flown = p ? flownBox(p.nations, p.aircraft, false) : '';
+    const body = p
+      ? `<section class="pf-sec"><div class="pf-scores">${this.scores(p)}</div></section>
+      ${flown ? `<section class="pf-sec">
+        <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
+        ${flown}
+        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
+      </section>` : ''}`
+      : this.error
+        ? `<p class="login-err">${esc(this.error)}</p>${this.canRetry ? `<div class="pf-acts"><button type="button" class="mini" data-pf="retry">${L('Yeniden dene', 'Try again')}</button></div>` : ''}`
+        : `<p class="muted">${L('Yükleniyor…', 'Loading…')}</p>`;
+    this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true" aria-label="${esc(`${L('Oyuncu profili', 'Player profile')}: ${name}`)}">${XM_LIGHTS}
+      <div class="login-head"><b>${L('Oyuncu profili', 'Player profile')}</b><button type="button" class="icon" data-pf="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
+      <div class="pf-hero">
+        <span class="pf-av" aria-hidden="true">${initial}</span>
+        <div class="pf-who"><b><span>${esc(name)}</span></b>${this.badges(p ?? row)}</div>
+      </div>
+      ${body}
+    </div>`;
+    this.focusClose();
+  }
+}

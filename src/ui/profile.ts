@@ -3,23 +3,22 @@
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
 // paketi düğmesi (Google Play uygulamasında yok). Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi, en çok uçurulan uçaklar.
 // Sandbox (2026-12-15): sandbox harekâtlarının sonuçları ayrı bölümde; skorlara yalnız oynama süreleri girer.
+// Skor kutucukları, ülkeler ve uçaklar profileStats.ts'te: skor tablosundan açılan başka oyuncunun profili de onları kullanır.
 
 import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
 import { CONTRIB_RANKS, METRICS, PASS_MAX, PASS_MIN, type FeedbackStatus, type Metric, cleanEmail, contribRank, slotsFor, validEmail } from '../net/shared';
 import { $, esc, focusField } from './dom';
-import { HINT, LABEL, fmtValue } from './leaderboard';
+import { LABEL, fmtValue } from './leaderboard';
 import { codeInput, codeSentText, consentBoxes, emailInput } from './loginBox';
 import { L, LANG, LOCALE } from '../i18n';
 import { type PendingSummary, pendingSummary } from '../net/statsOutbox';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from './badges';
 import { SUPPORT_ON } from './support';
-import { MAPS } from '../sim/maps';
-import { NATIONS, type NationId } from '../sim/nations';
-import { SPECS, originName } from '../sim/aircraft/specs';
-import { NATION_COLOR } from './nationPick';
-import { type AircraftStats, type NationStats, sandboxAccess } from '../net/shared';
+import { dropMissingCards, flownBox, scoreBox } from './profileStats';
+import { PLAYER_PROFILES } from './player';
+import { sandboxAccess } from '../net/shared';
 import { XM_LIGHTS } from './xmas';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
@@ -43,43 +42,6 @@ const STATUS: Record<FeedbackStatus, () => string> = {
   rejected: () => L('Uygun değil', 'Not accepted'),
   duplicate: () => L('Tekrar', 'Duplicate'),
 };
-
-/** Ülke satırındaki çubuğun açık ucu (koyu zeminde seçilsin): ülke kartının renginin açığı. */
-const NATION_LIGHT: Record<NationId, string> = { uk: '#86a6cc', us: '#a6b276', de: '#a9b1b8', su: '#d27e70', jp: '#9897d2' };
-
-/** Beş köşeli yıldız (24×24 kutunun ortasında; k iç yarıçap oranı). */
-function starPath(r: number, k: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const a = (-90 + i * 36) * (Math.PI / 180);
-    const rr = i % 2 ? r * k : r;
-    pts.push(`${(12 + Math.cos(a) * rr).toFixed(2)},${(12 + Math.sin(a) * rr).toFixed(2)}`);
-  }
-  return `M${pts.join('L')}Z`;
-}
-
-/** Ülkenin küçük arması: uçaklardaki gövde armasının oranları ve renkleri (render/skin.ts). */
-function nationMark(id: NationId): string {
-  const c = (r: number, fill: string) => `<circle cx="12" cy="12" r="${r}" fill="${fill}"/>`;
-  const body: Record<NationId, string> = {
-    uk: c(11, '#d8b63c') + c(9.24, '#2b3a64') + c(6.16, '#eeeee8') + c(3.3, '#a8302c'),
-    us: c(11, '#223a6a') + `<path d="${starPath(10.5, 0.4)}" fill="#eeeee8"/>`,
-    de: '<path d="M8.6,1H15.4V8.6H23V15.4H15.4V23H8.6V15.4H1V8.6H8.6Z" fill="#eeeee8"/><path d="M10.24,2.54H13.76V10.24H21.46V13.76H13.76V21.46H10.24V13.76H2.54V10.24H10.24Z" fill="#1c1c1e"/>',
-    su: `<path d="${starPath(11.6, 0.42)}" fill="#eeeee8"/><path d="${starPath(9.3, 0.42)}" fill="#b02a26"/>`,
-    jp: c(11, '#eeeee8') + c(8.8, '#b4262a'),
-  };
-  return `<svg class="pf-nmk" viewBox="0 0 24 24" aria-hidden="true">${body[id]}</svg>`;
-}
-
-/** Uçağın resmi: planlayıcının kart görseli (public/uretim/kart-<uçak>.webp, 320×140, saydam). Dosyası yoksa gizlenir. */
-function kartImg(specId: string, cls: string): string {
-  return `<img class="${cls}" src="${import.meta.env.BASE_URL}uretim/kart-${specId}.webp" alt="" decoding="async" loading="lazy">`;
-}
-
-/** "312 kalkış · 87 düşürme". */
-function flownText(a: AircraftStats): string {
-  return `${L(`${a.sorties} kalkış`, `${a.sorties} ${a.sorties === 1 ? 'sortie' : 'sorties'}`)} · ${L(`${a.kills} düşürme`, `${a.kills} ${a.kills === 1 ? 'kill' : 'kills'}`)}`;
-}
 
 export class ProfileBox {
   isOpen = false;
@@ -116,7 +78,7 @@ export class ProfileBox {
         // Yalnız skor bölümü yeniden çizilir: açık formlarda yazılanlar silinmesin
         this.scoreTab = t.closest<HTMLElement>('[data-v]')?.dataset.v ?? 'all';
         const box = this.el.querySelector<HTMLElement>('.pf-scores');
-        if (box && this.profile) box.innerHTML = this.scoreBox(this.profile);
+        if (box && this.profile) box.innerHTML = this.scores(this.profile);
       }
       else if (act === 'pw') {
         this.pwOpen = !this.pwOpen;
@@ -159,11 +121,7 @@ export class ProfileBox {
       if (e.key === 'Escape') this.close();
       e.stopPropagation();
     });
-    // Kart görseli olmayan uçak (araştırma ağacı dışı): boş çerçeve kalmasın
-    this.el.addEventListener('error', (e) => {
-      const t = e.target as HTMLElement;
-      if (t instanceof HTMLImageElement && t.classList.contains('pf-kart')) t.remove();
-    }, true);
+    dropMissingCards(this.el);
   }
 
   async open(): Promise<void> {
@@ -419,44 +377,9 @@ export class ProfileBox {
     return `<div class="pf-contrib"><div class="pf-sup">${head}</div>${progress}${list}</div>`;
   }
 
-  /**
-   * Skorlar (2026-12-03): sekmeler (Toplam ve her harita) ve altı kutucuk. Toplam skor tablosunun değerleridir (sıra ve bu hafta);
-   * harita sekmeleri haritası bilinen harekâtların toplamı (sunucu campaigns tablosu; sıra yok, skor tablosu değişmedi).
-   */
-  private scoreBox(p: Profile): string {
-    const tab = this.scoreTab;
-    const tabs = [{ id: 'all', name: L('Toplam', 'Total') }, ...MAPS.map((m) => ({ id: m.id, name: m.name }))]
-      .map((t) => `<button type="button" class="${t.id === tab ? 'on' : ''}" data-pf="tab" data-v="${t.id}" aria-pressed="${t.id === tab}">${esc(t.name)}</button>`).join('');
-    const tile = (label: string, value: string, side: string, sub: string, hint = '') => `<div class="pf-tile"${hint ? ` title="${esc(hint)}"` : ''}>
-        <span class="pf-tl">${label}${side}</span><b>${value}</b><span class="pf-tw">${sub || '&nbsp;'}</span></div>`;
-    const winRate = (wins: number, n: number) => (n > 0 ? L(`Zafer oranı %${Math.round((wins / n) * 100)}`, `Win rate ${Math.round((wins / n) * 100)}%`) : '');
-    const camps = (n: number | undefined, wins: number) => tile(L('Harekât', 'Campaigns'), n === undefined ? '–' : String(n), '',
-      n ? winRate(wins, n) : '', L('Bir dakikadan uzun oynanan harekâtlar', 'Campaigns played for more than a minute'));
-    let tiles: string;
-    let note = '';
-    if (tab === 'all') {
-      tiles = camps(p.campaigns, p.all?.wins ?? 0) + METRICS.map((m) => tile(
-        LABEL[m](), fmtValue(m, p.all?.[m] ?? 0), `<span class="pf-rank" data-m="${m}">${this.rankText(p, m)}</span>`,
-        `${L('Bu hafta', 'This week')} ${fmtValue(m, p.week?.[m] ?? 0)}`, HINT[m](),
-      )).join('');
-    } else {
-      const s = p.maps?.find((x) => x.map === tab) ?? { campaigns: 0, kills: 0, wins: 0, earned: 0, peak: 0, play_sec: 0 };
-      const share = (m: Metric) => {
-        const all = p.all?.[m] ?? 0;
-        // Filo toplanmaz (en büyüğü); yüzdeye ek gelmesin diye "Toplam içinde" (%14'ü, %16'sı…)
-        if (m === 'peak') return '';
-        return all > 0 && s[m] > 0 ? L(`Toplam içinde %${Math.round((s[m] / all) * 100)}`, `${Math.round((s[m] / all) * 100)}% of total`) : '';
-      };
-      tiles = camps(s.campaigns, s.wins) + METRICS.map((m) => tile(LABEL[m](), fmtValue(m, s[m]), '', share(m), HINT[m]())).join('');
-      if (!s.campaigns) {
-        note = `<p class="muted small pf-mapnote">${L(
-          'Bu haritada sayılmış harekâtın yok. Harita skorları 3 Aralık 2026\'dan beri tutuluyor; eski bir kayda devam edersen o harekât da bütünüyle sayılır.',
-          'No counted campaigns on this map yet. Map scores are kept since 3 December 2026; if you continue an older save, that whole campaign counts too.',
-        )}</p>`;
-      }
-    }
-    return `<div class="pf-shead"><h3 class="pf-h">${L('Skorların', 'Your scores')}</h3><div class="pf-tabs" role="group">${tabs}</div></div>
-      <div class="pf-tiles">${tiles}</div>${note}`;
+  /** Skor kutucukları (profileStats.ts scoreBox): seçili sekme ve kendi sırası. */
+  private scores(p: Profile): string {
+    return scoreBox(p, this.scoreTab, true, (m) => this.rankText(p, m));
   }
 
   /**
@@ -468,7 +391,7 @@ export class ProfileBox {
     if (!p.nations && !p.aircraft) return '';
     return `<section class="pf-sec">
         <h3 class="pf-h">${L('Ülkeler ve uçaklar', 'Nations and aircraft')}</h3>
-        ${this.flownBox(p.nations, p.aircraft)}
+        ${flownBox(p.nations, p.aircraft, true)}
         <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
       </section>`;
   }
@@ -496,56 +419,9 @@ export class ProfileBox {
       + METRICS.map((m) => tile(LABEL[m](), fmtValue(m, s[m]), m === 'play_sec' ? inTotal : '')).join('');
     return `<section class="pf-sec pf-sbx">${title}
         <div class="pf-tiles">${tiles}</div>
-        ${s.nations || s.aircraft ? this.flownBox(s.nations, s.aircraft, true) : ''}
+        ${s.nations || s.aircraft ? flownBox(s.nations, s.aircraft, true, true) : ''}
         <p class="muted small pf-nnote">${rule} ${L('15 Aralık 2026\'dan beri sayılıyor.', 'Counted since 15 December 2026.')}</p>
       </section>`;
-  }
-
-  /** Ülke çubukları ve en çok uçurulan uçaklar; `playedOnly`: oynanmayan ülkeler yazılmaz (Sandbox bölümü kısa kalsın). */
-  private flownBox(stats: NationStats[] | undefined, flown: AircraftStats[] | undefined, playedOnly = false): string {
-    const played = (stats ?? []).filter((n) => n.play_sec > 0);
-    const total = played.reduce((s, n) => s + n.play_sec, 0);
-    let nations: string;
-    if (!total) {
-      nations = `<p class="muted small pf-nnote">${L(
-        'Ülke seçerek oynadığın harekâtlar burada görünür: hangi ülkeyle ne kadar oynadığın.',
-        'Campaigns you play with a chosen nation appear here: how long you have played each nation.',
-      )}</p>`;
-    } else {
-      // Oynanan ülkeler süreye göre, oynanmayanlar sönük ve sonda (merak uyandırsın)
-      const rows = NATIONS.map((n) => ({ n, s: played.find((x) => x.nation === n.id) }))
-        .filter((r) => !playedOnly || r.s)
-        .sort((a, b) => (b.s?.play_sec ?? 0) - (a.s?.play_sec ?? 0));
-      nations = rows.map(({ n, s }) => {
-        const sec = s?.play_sec ?? 0;
-        const pct = Math.round((sec / total) * 100);
-        const sub = s
-          ? `${L(`%${pct}`, `${pct}%`)} · ${L(`${s.campaigns} harekât`, `${s.campaigns} ${s.campaigns === 1 ? 'campaign' : 'campaigns'}`)}`
-          : L('henüz oynanmadı', 'not played yet');
-        return `<div class="pf-nrow${s ? '' : ' off'}" style="--nc:${NATION_COLOR[n.id]};--nl:${NATION_LIGHT[n.id]}">${nationMark(n.id)}
-          <span class="pf-nmain"><span class="pf-nname">${esc(originName(n.origin))}</span><span class="pf-nbar"><i style="width:${sec ? Math.max(2, pct) : 0}%"></i></span></span>
-          <span class="pf-nval"><b>${sec ? fmtValue('play_sec', sec) : '–'}</b><small>${sub}</small></span></div>`;
-      }).join('');
-    }
-    const list = (flown ?? []).filter((a) => SPECS[a.spec] && a.sorties > 0);
-    let planes: string;
-    if (!list.length) {
-      planes = `<p class="muted small pf-nnote">${L(
-        'En çok uçurduğun uçaklar burada görünür: kalkış ve düşürme sayılarıyla.',
-        'Your most-flown aircraft appear here, with their sorties and kills.',
-      )}</p>`;
-    } else {
-      const [top, ...rest] = list;
-      const spec = SPECS[top.spec];
-      const more = rest.slice(0, 4).map((a, i) => `<li><span class="pf-acn">${i + 2}</span><span class="pf-acimg">${kartImg(a.spec, 'pf-kart sm')}</span>
-          <span class="pf-acname" title="${esc(SPECS[a.spec].name)}">${esc(SPECS[a.spec].abbr)}</span><span class="pf-acv">${flownText(a)}</span></li>`).join('');
-      planes = `<div class="pf-topac">${kartImg(top.spec, 'pf-kart')}
-          <span class="pf-tl">${L('En çok uçtuğun uçak', 'Your most-flown aircraft')}</span>
-          <b>${esc(spec.name)}</b>
-          <span class="pf-tw">${esc(originName(spec.origin))} · ${flownText(top)}</span></div>
-        ${more ? `<ol class="pf-acl">${more}</ol>` : ''}`;
-    }
-    return `<div class="pf-na"><div class="pf-nations">${nations}</div><div class="pf-planes">${planes}</div></div>`;
   }
 
   private render(): void {
@@ -606,14 +482,19 @@ export class ProfileBox {
       `${L('Dil', 'Language')}: ${LANG === 'en' ? 'English' : 'Türkçe'}`,
     ].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
     const scores = `<section class="pf-sec">
-        <div class="pf-scores">${this.scoreBox(p)}</div>
+        <div class="pf-scores">${this.scores(p)}</div>
         ${p.all || pending ? '' : `<p class="muted small">${L('Henüz skorun yok: hesabınla bir harekât oyna, skorların burada görünür.', 'No scores yet: play a campaign with your account and your scores appear here.')}</p>`}
         ${p.offline ? `<p class="muted small pf-offline">${L('İnternet yok: skorlar son bağlandığın andaki hâli.', 'No internet: these scores are from your last connection.')}</p>` : ''}
         ${pending ? `<p class="small pf-pending">${L(
           `Henüz gönderilmedi (yalnız bu cihazda): ${pendingText(pending)}. İnternete bağlanınca skorlarına ve tabloya eklenir.`,
           `Not sent yet (on this device only): ${pendingText(pending)}. Added to your scores and the leaderboard when you are back online.`,
         )}</p>` : ''}
-        <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}<small class="muted">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</small></span></label>
+        <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${PLAYER_PROFILES
+          ? `${L('Skorlarım ve oyuncu profilim herkese açık olsun', 'Show my scores and player profile to everyone')}<small class="muted">${L(
+            'Açıkken skor tablosunda görünürsün; rozetlerine, skorlarına, ülkelerine ve uçaklarına oradan bakılabilir. E-postan ve kayıtların hiçbir zaman görünmez. Kapalıyken skorların yine kaydedilir.',
+            'When on, you appear on the leaderboard and others can view your badges, scores, nations and aircraft from there. Your email and saves are never shown. When off, your scores keep counting.',
+          )}</small>`
+          : `${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}<small class="muted">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</small>`}</span></label>
         <div class="login-err hidden pf-public-err"></div>
       </section>`;
     const account = `<section class="pf-sec">
