@@ -9,6 +9,7 @@ import { EXPENSE_CATS, INCOME_CATS, fmtMoney, moneyCatName, type MoneyCat } from
 import { AA_WEAPONS, gunBuildTime } from '../sim/structures/airDefense';
 import { BASE_UPGRADES } from '../sim/structures/airbase';
 import { SLOT_ORDER, TECH_BY_ID, type Slot } from '../sim/tech';
+import { lineDone } from '../sim/eras';
 import { techName } from './research';
 import { bar, esc, fmtDur, nf, pct } from './dom';
 import { L, count } from '../i18n';
@@ -65,11 +66,11 @@ export function townBody(w: World, team: number): string {
   const plaque = (label: string, value: string): string => `<div class="tw-plaque"><small>${label}</small><b>${value}</b></div>`;
 
   const summary = `
-    <div class="tw-sum">
-      ${plaque(L('Nüfus', 'Population'), `${nf.format(pers.capacity)}${w.personnelEnabled ? `<i> · ${L(`${w.crewFree(team)} boşta`, `${w.crewFree(team)} free`)}</i>` : ''}`)}
+    <div class="tw-sum${w.economyEnabled ? '' : ' two'}">
+      ${plaque(L('Nüfus', 'Population'), `${nf.format(pers.capacity)}${w.personnelOn(team) ? `<i> · ${L(`${w.crewFree(team)} boşta`, `${w.crewFree(team)} free`)}</i>` : ''}`)}
       ${plaque(L('Konut · park · yol', 'Homes · parks · roads'), `${homes.length} · ${parks} · ${nf.format(roadLen)}<i> m</i>`)}
-      ${plaque(L('Kira · maden', 'Rent · mines'), `${nf.format(w.houseRate(team))} · ${nf.format(w.mineRate(team))}${perMin}`)}
-      ${plaque(L('Hazine', 'Treasury'), w.economyEnabled ? fmtMoney(t.money) : '—')}
+      ${w.economyEnabled ? plaque(L('Kira · maden', 'Rent · mines'), `${nf.format(w.houseRate(team))} · ${nf.format(w.mineRate(team))}${perMin}`) : ''}
+      ${w.economyEnabled ? plaque(L('Hazine', 'Treasury'), fmtMoney(t.money)) : ''}
     </div>`;
 
   // ---------------------------------------------------------------- gelir ve gider
@@ -87,14 +88,20 @@ export function townBody(w: World, team: number): string {
       <div class="tw-net"><span>${L('Fark', 'Balance')}</span><b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : '−'}${nf.format(Math.abs(net))} kr</b>
         <small>${L(`son 1 dk gelir +${fmtMoney(w.incomeRate(team))}`, `income, last min +${fmtMoney(w.incomeRate(team))}`)}</small></div>`;
   } else {
-    money = `<p class="tw-none">${L('Bu senaryoda para kuralları kapalı.', 'Money rules are off in this scenario.')}</p>`;
+    money = t.sandbox
+      ? `${head(L('Gelir ve gider', 'Income and spending'))}<p class="tw-none">${L('Bu maçta her şey bedava: gelir de gider de yok.', 'Everything is free in this match: no income and no spending.')}</p>`
+      : `<p class="tw-none">${L('Bu senaryoda para kuralları kapalı.', 'Money rules are off in this scenario.')}</p>`;
   }
 
   // ---------------------------------------------------------------- personel dökümü (2026-11-13)
   // Konuttaki kişiler nerede: uçuşta (kalkan uçakların mürettebatı), bakımda (her uçağın bakımcısı), itfaiyede, boşta;
   // kayıpların yerine gelmekte olanlar ayrı satır. Oyuncu "neden boşta kimse yok" sorusunun cevabını burada görür
   let crew = '';
-  if (w.personnelEnabled) {
+  if (t.sandbox?.noCrew) {
+    crew = `
+      ${head(L('Personel', 'Personnel'))}
+      <p class="tw-none">${L('Bu maçta personel gerekmez: ev kurmadan uçak üretir ve uçurursun.', 'No personnel needed in this match: you build and fly aircraft without houses.')}${w.economyEnabled ? L(' Evler yine kira getirir.', ' Houses still pay rent.') : ''}</p>`;
+  } else if (w.personnelOn(team)) {
     const flying = Math.min(pers.reserved, pers.people);
     const maint = w.maintOf(team);
     const staff = pers.staff;
@@ -126,7 +133,7 @@ export function townBody(w: World, team: number): string {
     const q = r.slots[k].queue.length;
     if (!c) {
       const wt = r.waiting[k];
-      return `<div class="tw-job idle"><div class="tw-j-top"><b>${lineName[k]}</b><span>${wt ? `${esc(techName(TECH_BY_ID[wt]))} · ${L('para bekleniyor', 'awaiting funds')}` : L('boş', 'idle')}</span></div></div>`;
+      return `<div class="tw-job idle"><div class="tw-j-top"><b>${lineName[k]}</b><span>${wt ? `${esc(techName(TECH_BY_ID[wt]))} · ${L('para bekleniyor', 'awaiting funds')}` : lineDone(r, k) ? L('hepsi araştırıldı', 'all researched') : L('boş', 'idle')}</span></div></div>`;
     }
     return job(esc(techName(TECH_BY_ID[c.id])), `${lineName[k]}${q ? ` · ${L('sırada', 'queued')} ${q}` : ''}`, c.progress, r.remaining(c.id));
   }).join('');
@@ -165,9 +172,9 @@ export function townBody(w: World, team: number): string {
     ${head(L('İnşaat ve tesisler', 'Construction and facilities'))}
     ${works.join('') || none(L('Süren inşaat yok.', 'Nothing under construction.'))}`;
 
-  const note = `<p class="tw-foot">${L(
-    `Belediye binası gelir getirmez. Evler ancak yolların yanına kurulur; yol belediyenin caddesinden başlar (İnşa → Şehir → Yol). ${homes.length} konut ${nf.format(pers.capacity)} kişi barındırıyor.`,
-    `The town hall earns nothing. Houses can only be built beside roads; roads start from the town hall's street (Build → City → Road). ${count(homes.length, 'home')} house ${nf.format(pers.capacity)} people.`,
+  const note = `<p class="tw-foot">${w.economyEnabled ? L('Belediye binası gelir getirmez. ', 'The town hall earns nothing. ') : ''}${L(
+    `Evler ancak yolların yanına kurulur; yol belediyenin caddesinden başlar (İnşa → Şehir → Yol). ${homes.length} konut ${nf.format(pers.capacity)} kişi barındırıyor.`,
+    `Houses can only be built beside roads; roads start from the town hall's street (Build → City → Road). ${count(homes.length, 'home')} house ${nf.format(pers.capacity)} people.`,
   )}</p>`;
 
   return `${summary}

@@ -23,8 +23,8 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'sandbox',
-    tr: 'Basic sandbox mode: Yeni harekât’ta başlangıç parası, haritada üs yeri ve her botun ülkesi; oyunda Menü’den inşaat, araştırma ve üretim süreleri kalkar.',
-    en: 'Basic sandbox mode: starting money, your base position and each bot’s nation in New campaign; in game, the Menu switches off build, research and production times.',
+    tr: 'Basic sandbox mode: beş hazır maç ya da kendi maçın. Başlangıç dönemi (pervaneliden jete), her botun ülkesi ve davranışı, para ve üs yeri, anında biten işler, sınırsız yakıt ve mermi, personelsiz uçuş, her şey bedava, sonsuz oyun, 8× hız, saat ve mevsim. Paran biterse oyunda kasanı yenilersin.',
+    en: 'Basic sandbox mode: five preset matches or your own. Pick the starting era (pistons to jets), each bot’s nation and behaviour, money and base position, instant jobs, unlimited fuel and ammo, no personnel rule, everything free, an endless game, 8× speed, time and season. If you run out of money, refill your treasury in game.',
   },
   {
     id: 'yilbasi-sandik',

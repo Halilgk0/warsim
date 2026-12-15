@@ -17,9 +17,10 @@ import type { World } from '../sim/world';
 import { shotUrl } from './production';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponDef, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
-import { bar, esc, fmtDur, nf, pct } from './dom';
+import { bar, esc, fmtDur, jobDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
 import { nationOf, type NationId } from '../sim/nations';
+import { lineDone } from '../sim/eras';
 import { NATION_COLOR } from './nationPick';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
@@ -147,7 +148,7 @@ export function researchHeader(r: Research, w?: World, team = 0): string {
         ${bar((have / cost) * 100, 'var(--warn)', true)}<span class="muted small">${fmtMoney(have)} / ${fmtMoney(cost)} — ${L('para birikince kendiliğinden başlar', 'starts by itself once the money is there')}</span></div></div>`;
     }
     if (!c) {
-      return `<div class="pboard idle"><span class="pb-ic">${icon}</span><div><b>${label}</b><span class="muted small">${L('Boş — panodan bir program seç', 'Idle — pick a programme from the board')}</span></div></div>`;
+      return `<div class="pboard idle"><span class="pb-ic">${icon}</span><div><b>${label}</b><span class="muted small">${lineDone(r, k) ? L('Hepsi araştırıldı', 'All researched') : L('Boş — panodan bir program seç', 'Idle — pick a programme from the board')}</span></div></div>`;
     }
     const t = TECH_BY_ID[c.id];
     const img = t.specId ? `<img class="pb-plan" src="${planUrl('ac', t.specId, 'active')}" alt="">` : `<span class="pb-ic">${icon}</span>`;
@@ -387,7 +388,8 @@ function actionRow(r: Research, t: TechNode, st: NodeState, w: World, specId?: s
   let note = '';
   if (st === 'avail' || st === 'locked') {
     const missing = requiresOf(t, r.nation).filter((id) => !r.done.has(id)).length;
-    main = `<button class="primary" data-act="tech" data-id="${t.id}">${st === 'avail' ? `${L('Araştır', 'Research')} · ${fmtDur(t.time)}${price}` : L(`Önkoşullarla sıraya al (${missing + 1} iş)`, `Queue with prerequisites (${count(missing + 1, 'job')})`)}</button>`;
+    const fast = w.teams.some((x) => x.research === r && w.instant(x.id, 'research'));
+    main = `<button class="primary" data-act="tech" data-id="${t.id}">${st === 'avail' ? `${L('Araştır', 'Research')} · ${jobDur(fast, t.time)}${price}` : L(`Önkoşullarla sıraya al (${missing + 1} iş)`, `Queue with prerequisites (${count(missing + 1, 'job')})`)}</button>`;
     if (econ && cost > 0) {
       note = `<p class="muted small">${L('Maliyet başlarken ödenir', 'The cost is paid at the start')}${st === 'locked' ? L(' (önkoşullar da ayrıca ödenir)', ' (prerequisites are paid separately)') : ''}${L("; durdurursan kalan kısmın %80'i geri döner.", '; if you stop, 80% of the remaining part is refunded.')}</p>`;
     }

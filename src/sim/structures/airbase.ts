@@ -418,11 +418,13 @@ export class Airbase {
         this.job = null;
       }
     }
+    // Sandbox anında onarım: bakımdaki uçak hemen hazır, pist hemen onarılır (anahtar oyunda açılırsa bekleyenler de)
+    const fast = world.instant(this.s.team, 'repair');
     for (const af of this.inventory) {
-      if (af.status === 'servicing' && t >= af.readyAt) af.status = 'ready';
+      if (af.status === 'servicing' && (t >= af.readyAt || fast)) af.status = 'ready';
     }
     if (this.runwayDamage > 0) {
-      this.runwayDamage = Math.max(0, this.runwayDamage - dt * 0.0035);
+      this.runwayDamage = fast ? 0 : Math.max(0, this.runwayDamage - dt * 0.0035);
       const keep = Math.ceil(this.runwayDamage * 30);
       if (this.craters.length > keep) this.craters.splice(0, this.craters.length - keep);
     }

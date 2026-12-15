@@ -6,7 +6,7 @@
 // Arazi düzleştirmeleri yapılardan yeniden üretilir.
 
 import { Vector3 } from 'three';
-import { World, type LogEntry, type Sandbox } from './world';
+import { World, type LogEntry, type Sandbox, type WorldRules } from './world';
 import { Structure, STRUCTURE_DEFS, flattenStructure, type StructureKind } from './structures/structure';
 import { reserveAirframeIds, type Airframe, type BaseUpgrade } from './structures/airbase';
 import { AA_WEAPONS, type AASensorId, type AAWeaponId } from './structures/airDefense';
@@ -124,6 +124,8 @@ export interface SaveData {
   setup: { enemies: number; mixed?: boolean } | null;
   /** Harekâtın kazananı (yoksa sürüyor). */
   winner?: number | null;
+  /** Sandbox maç kuralları (yalnız sandbox harekâtında). */
+  rules?: WorldRules;
   /** Harekâtın kimliği (skor tablosu; eski kayıtlarda yok). */
   campaign?: string;
   personnelEnabled: boolean;
@@ -223,6 +225,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     playerName: w.playerName,
     setup: w.setup ? { ...w.setup } : null,
     winner: w.winner,
+    rules: w.rules ? structuredClone(w.rules) : undefined,
     campaign: w.campaignId || undefined,
     personnelEnabled: w.personnelEnabled,
     economyEnabled: w.economyEnabled,
@@ -257,6 +260,7 @@ export function deserializeWorld(d: SaveData): World {
   w.playerName = d.playerName;
   w.setup = d.setup ? { ...d.setup } : null;
   w.winner = d.winner ?? null;
+  w.rules = d.rules ? structuredClone(d.rules) : null;
   w.campaignId = d.campaign ?? '';
   w.personnelEnabled = d.personnelEnabled;
   w.economyEnabled = d.economyEnabled;

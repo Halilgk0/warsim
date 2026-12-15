@@ -43,7 +43,7 @@ const ownMines = (w: World, team: number): Structure[] => w.structures.filter((s
 export function marketTitle(w: World, team: number, mineId: number | null): string {
   const mine = mineId !== null ? ownMines(w, team).find((s) => s.id === mineId) : undefined;
   const name = MARKET_ON ? L('Hazine ve pazar', 'Treasury and market') : L('Hazine', 'Treasury');
-  const sub = mine ? esc(mine.name) : `${esc(w.teams[team]?.name ?? '')} · ${L('madenler, kira ve hesap defteri', 'mines, rent and the ledger')}`;
+  const sub = mine ? esc(mine.name) : `${esc(w.teams[team]?.name ?? '')} · ${w.economyEnabled ? L('madenler, kira ve hesap defteri', 'mines, rent and the ledger') : L('her şey bedava', 'everything is free')}`;
   return `${CREST}<span class="tw-title">${name}<small>${sub}</small></span>`;
 }
 
@@ -100,8 +100,27 @@ function mineHero(w: World, team: number, s: Structure): string {
   </div>`;
 }
 
+/**
+ * Kasayı yenileme satırı (basic sandbox mode, 2026-12-15 kullanıcı isteği: "başta girilen para biterse maç içinde tekrar
+ * yenilenebilir olmalı"): kasa, harekâtın başında girilen tutarın altındayken ona tamamlanır. Kazanç sayılmaz.
+ */
+function refillRow(w: World, team: number): string {
+  const to = w.refillTo(team);
+  if (to === null) return '';
+  const add = to - w.teams[team].money;
+  return `<div class="tr-refill"><span><b>${L('Kasayı yenile', 'Refill the treasury')}</b><small>${L(
+    `Kasan başta girdiğin ${fmtMoney(to)} tutarına çıkar. Kazanç sayılmaz.`, `Brings your treasury back to the starting ${fmtMoney(to)}. Not counted as earnings.`)}</small></span>
+    <button data-act="mk-refill" ${add < 1 ? 'disabled' : ''}>${add < 1 ? L('Kasa dolu', 'Full') : `+${fmtMoney(add)}`}</button></div>`;
+}
+
 export function marketBody(w: World, team: number, baseId: number | null, mineId: number | null = null): string {
   if (!w.economyEnabled) {
+    if (w.teams[team]?.sandbox) {
+      return `<p class="tw-none">${L(
+        'Bu maçta her şey bedava: inşaat, araştırma ve üretim para istemez, kimse para harcamaz ve kazanmaz.',
+        'Everything is free in this match: building, research and production cost nothing, and nobody spends or earns money.',
+      )}</p>`;
+    }
     return `<p class="tw-none">${L(
       'Bu senaryoda para kuralları kapalı: inşaat, araştırma ve üretim ücretsiz. Hazine harekâtta açılır.',
       'Money rules are off in this scenario: construction, research and production are free. The treasury opens in campaigns.',
@@ -121,7 +140,7 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
       ${plaque(L('Son 1 dk gelir', 'Income, last min'), `<span class="up">+${fmtMoney(w.incomeRate(team))}</span>`)}
       ${plaque(L('Maden · ev geliri', 'Mines · housing'), `${nf.format(w.mineRate(team))} · ${nf.format(w.houseRate(team))}<i>/${L('dk', 'min')}</i>`)}
       ${plaque(L('Toplam kazanç · harcama', 'Total earned · spent'), `${nf.format(t.earned)} · ${nf.format(t.spent)}`)}
-    </div>`;
+    </div>${refillRow(w, team)}`;
 
   // ---------------------------------------------------------------- madenler: en çok getiren üç ocak ve en son kurulan
   const byOut = [...mines].sort((a, b) => w.mineOutput(b) * (b.active ? 1 : 0) - w.mineOutput(a) * (a.active ? 1 : 0));

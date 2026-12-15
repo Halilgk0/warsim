@@ -8,9 +8,12 @@ import { mapById } from '../sim/maps';
 import { SCENARIOS } from '../sim/scenarios';
 import { $, esc, fmtTime } from './dom';
 import { L } from '../i18n';
-import type { Sandbox } from '../sim/world';
+import type { Sandbox, SandboxKey } from '../sim/world';
+import { fmtMoney } from '../sim/economy';
 import { canSwitch } from '../sim/nationSwitch';
 import { XM_LIGHTS, attachSnow } from './xmas';
+import { mark, type Mark } from './sandboxScene';
+import { SB_KEYS } from './sandboxMatch';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -162,21 +165,38 @@ export class PauseMenu {
       case 'sb': {
         // Basic sandbox mode: süre anahtarı (yalnız oyuncu; kayda yazılır)
         const sb = g.world.teams[g.playerTeam]?.sandbox;
-        const k = b.dataset.v as keyof Sandbox;
-        if (sb && k in sb) sb[k] = !sb[k];
+        const k = b.dataset.v as SandboxKey;
+        if (sb && SB_KEYS.includes(k)) sb[k] = !sb[k];
         this.render();
         return;
       }
+      case 'refill':
+        // Kasa başta girilen paraya tamamlanır (Hazine penceresindeki düğmeyle aynı)
+        g.world.refillMoney(g.playerTeam);
+        this.render();
+        return;
     }
   }
 
-  /** Basic sandbox mode (erken erişim): inşaat, araştırma ve üretim sürelerini kaldıran anahtarlar. */
+  /**
+   * Basic sandbox mode (erken erişim): inşaat, araştırma, üretim ve onarım sürelerini kaldıran anahtarlar; sınırsız yakıt ve mermi
+   * (2026-12-14), personel kuralı ve kasayı yenileme (2026-12-15). Maç kuralları (bedava, oyun sonu, hız, saat, mevsim, botlar,
+   * dönem) başlarken seçilir, burada değişmez.
+   */
   private sandboxHtml(sb: Sandbox | undefined): string {
     if (!sb) return '';
-    const sw = (k: keyof Sandbox, label: string) =>
-      `<button class="${sb[k] ? 'on' : ''}" data-pm="sb" data-v="${k}" aria-pressed="${sb[k]}">${label}<small>${sb[k] ? L('anında', 'instant') : L('normal', 'normal')}</small></button>`;
-    return `<div class="pm-sb"><div class="pm-sb-head">Basic sandbox <span class="muted small">${L('Süreleri kaldır (yalnız sen)', 'Skip times (only you)')}</span></div>
-      <div class="pm-sb-row">${sw('build', L('İnşaat', 'Build'))}${sw('research', L('Araştırma', 'Research'))}${sw('produce', L('Üretim', 'Production'))}</div></div>`;
+    const w = this.game.world;
+    const me = this.game.playerTeam;
+    const to = w.refillTo(me);
+    const full = to !== null && w.teams[me].money >= to;
+    const refill = to === null ? '' : `<button class="pm-refill" data-pm="refill" ${full ? 'disabled' : ''}>${mark('coin')}<span>${L('Kasayı yenile', 'Refill treasury')}</span><small>${
+      full ? L(`dolu: ${fmtMoney(w.teams[me].money)}`, `full: ${fmtMoney(w.teams[me].money)}`) : `${fmtMoney(w.teams[me].money)} › ${fmtMoney(to)}`}</small></button>`;
+    const sw = (k: SandboxKey, m: Mark, label: string, on = L('anında', 'instant')) =>
+      `<button class="${sb[k] ? 'on' : ''}" data-pm="sb" data-v="${k}" aria-pressed="${!!sb[k]}">${mark(m)}<span>${label}</span><small>${sb[k] ? on : L('normal', 'normal')}</small></button>`;
+    return `<div class="pm-sb"><div class="pm-sb-head">Basic sandbox <span class="muted small">${L('Yalnız senin için', 'Only for you')}</span></div>
+      <div class="pm-sb-row">${sw('build', 'hammer', L('İnşaat', 'Build'))}${sw('research', 'flask', L('Araştırma', 'Research'))}${sw('produce', 'plant', L('Üretim', 'Production'))}${sw('repair', 'wrench', L('Onarım', 'Repair'))}</div>
+      <div class="pm-sb-row two">${sw('supply', 'can', L('Yakıt ve mermi', 'Fuel and ammo'), L('sınırsız', 'unlimited'))}${sw('noCrew', 'crew', L('Personel', 'Personnel'), L('gerekmez', 'not needed'))}</div>${
+        refill ? `<div class="pm-sb-row one">${refill}</div>` : ''}</div>`;
   }
 
   render(): void {

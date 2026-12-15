@@ -25,10 +25,12 @@ import { FpsMeter } from './ui/fpsMeter';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode, setTechNation } from './sim/tech';
 import { SPECS } from './sim/aircraft/specs';
+import { fmtMoney } from './sim/economy';
 import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
-import { setupCampaign, type MaintGift } from './sim/campaign';
+import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
+import { forceSeason } from './ui/xmas';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
 import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil } from './persist';
@@ -448,7 +450,7 @@ export class Game {
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean }, nation?: NationId, bots?: (NationId | null)[]): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: SandboxSetup, nation?: NationId, bots?: (NationId | null)[]): void {
     this.withMap(mapId, size, () => {
       const w = new World();
       const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
@@ -634,6 +636,10 @@ export class Game {
   private attachWorld(w: World, scenarioId: string): void {
     this.scenarioId = scenarioId;
     this.world = w;
+    // Sandbox maçının mevsimi (yoksa takvime göre); yeni dünyanın en yüksek hızını aşan hız kırpılır
+    forceSeason(w.rules?.season);
+    if (this.timeScale > this.maxSpeed) this.setTimeScale(this.maxSpeed);
+    this.lastScale = Math.min(this.lastScale, this.maxSpeed);
     this.perf.reset();
     this.battle.reset();
     this.renderer.setWorld(w);
@@ -1040,6 +1046,7 @@ export class Game {
     }
     for (const id of this.flightPhases.keys()) if (!seen.has(id)) this.flightPhases.delete(id);
     this.watchFactories();
+    this.watchTreasury();
   }
 
   /** Teslim bekleyen fabrikalar (bildirildi): yeni bekleme başlayınca bir kez kısa uyarı (2026-12-08, oyuncu bildirimi #73). */
@@ -1058,6 +1065,28 @@ export class Game {
         : L(`${s.name}: ${name} teslim edilemiyor, sağlam hava üssü yok`, `${s.name}: ${name} cannot be delivered, no working airbase`), true);
     }
     this.stalledFactories = now;
+  }
+
+  private cashWorld: World | null = null;
+  private cashArmed = false;
+
+  /**
+   * Kasa azaldı (basic sandbox mode, 2026-12-15): para başta girilen tutarın onda birinin altına inince nereden yenileneceğini bir kez
+   * söyler. Kasa dörtte birin üstüne çıkınca yeniden kurulur; 0 kr ile başlayan ya da az parayla yüklenen oyunda hemen çıkmaz.
+   */
+  private watchTreasury(): void {
+    if (this.cashWorld !== this.world) {
+      this.cashWorld = this.world;
+      this.cashArmed = false;
+    }
+    const to = this.world.refillTo(this.playerTeam);
+    if (to === null) return;
+    const money = this.world.teams[this.playerTeam].money;
+    if (money > to * 0.25) this.cashArmed = true;
+    else if (this.cashArmed && money < to * 0.1) {
+      this.cashArmed = false;
+      this.toast(L(`Kasan azaldı. Hazine penceresinden yeniden ${fmtMoney(to)} yapabilirsin.`, `Your treasury is low. You can bring it back to ${fmtMoney(to)} in the Treasury window.`));
+    }
   }
 
   toast(text: string, bad = false): void {
@@ -1239,9 +1268,14 @@ export class Game {
     else if (this.selectedAircraftId !== null) this.follow(this.selectedAircraftId);
   }
 
-  /** Oyun hızı: duraklat, 1×, 2×, 4×. Üstü yok (2026-11-10 kararı: hızlandırma en çok 4×). */
+  /** En yüksek oyun hızı: 4× (2026-11-10 kararı); sandbox maçında kural seçilmişse 8× (2026-12-14). */
+  get maxSpeed(): number {
+    return this.mode === 'play' ? this.world.rules?.maxSpeed ?? MAX_SPEED : MAX_SPEED;
+  }
+
+  /** Oyun hızı: duraklat, 1×, 2×, 4× (sandbox'ta 8×). */
   setTimeScale(n: number): void {
-    n = Math.min(n, MAX_SPEED);
+    n = Math.min(n, this.maxSpeed);
     this.timeScale = n;
     if (n > 0) this.lastScale = n;
   }
@@ -1671,6 +1705,7 @@ export class Game {
         case 'Digit1': this.setTimeScale(1); break;
         case 'Digit2': this.setTimeScale(2); break;
         case 'Digit3': this.setTimeScale(4); break;
+        case 'Digit4': if (this.maxSpeed > 4) this.setTimeScale(8); break;
         case 'KeyF': this.toggleFollow(); break;
         case 'KeyG': this.goHome(); break;
         case 'KeyH': this.hangar.toggle(); break;
@@ -2026,10 +2061,17 @@ export class Game {
     this.drawDebt += real;
     let steps = 0;
     const maxSteps = 80;
+    // 8×'te (sandbox) adımlar karede ~12 ms'yi aşmaz: yavaş cihazda kare hızı düşüp her karede daha çok adım birikmesin; yetişemeyen
+    // cihazda oyun 8×'ten yavaş akar
+    const budget = scale > MAX_SPEED ? performance.now() + 12 : Infinity;
     while (this.acc >= STEP && steps < maxSteps) {
       this.world.step(STEP);
       this.acc -= STEP;
       steps++;
+      if (budget !== Infinity && performance.now() > budget) {
+        this.acc = Math.min(this.acc, STEP);
+        break;
+      }
     }
     if (steps >= maxSteps) this.acc = 0;
     // Sesler render'dan önce: dünya olaylarını render tüketip siler. Sesteki bir hata görüntüyü durdurmasın.

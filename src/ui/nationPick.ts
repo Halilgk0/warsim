@@ -1,9 +1,10 @@
 // Ülke seçimi penceresi (erken erişim, 2026-12-08 kullanıcı isteği): "Oyuna başla"dan sonra ülke kartları. Kartta ülkenin adı,
-// ağacındaki uçak sayısı, başlangıç filosu; arkada kartla aynı renkte, soluk bir çizim (ülkenin simge yapısı) ve ülkenin
+// ağacındaki uçak sayısı, başlangıç filosu (basic sandbox mode'da seçilen dönemin filosu, eras.ts); arkada kartla aynı renkte, soluk bir çizim (ülkenin simge yapısı) ve ülkenin
 // başlangıç avcısının silueti (planlayıcının kart görselinden maske: public/uretim/kart-<uçak>.webp, service worker'da var).
 // Çizimler elle yazılmış SVG: dosya inmez, renk kartın değişkeninden (--nc) gelir.
 
-import { SPECS, originName } from '../sim/aircraft/specs';
+import { originName } from '../sim/aircraft/specs';
+import { eraFleet, eraName, fleetText, type StartEra } from '../sim/eras';
 import { NATIONS, nationTreeSize, type NationDef, type NationId } from '../sim/nations';
 import { esc } from './dom';
 import { L } from '../i18n';
@@ -107,18 +108,14 @@ const ART: Record<NationId, string> = {
   ].join(''),
 };
 
-/** Başlangıç filosu metni: "4 Hurricane I · 2 Blenheim IV". */
-function fleet(n: NationDef): string {
-  return `4 ${SPECS[n.fighter].abbr} · 2 ${SPECS[n.strike].abbr}`;
-}
-
 /**
  * Ülke kartı: `attr` düğmenin olay özniteliği (ana menüde data-mm="nat"), `info` adın altındaki satırlar (HTML), `tag` sol üstteki
- * küçük işaret. Eski harekâtın ülkeye geçiş penceresi de (nationSwitch.ts) aynı kartı kullanır.
+ * küçük işaret, `fighter` siluetteki uçak (yoksa ülkenin başlangıç avcısı). Eski harekâtın ülkeye geçiş penceresi de
+ * (nationSwitch.ts) aynı kartı kullanır.
  */
-export function nationCardHtml(n: NationDef, selected: boolean, attr: string, info: string, tag = ''): string {
+export function nationCardHtml(n: NationDef, selected: boolean, attr: string, info: string, tag = '', fighter = n.fighter): string {
   const name = originName(n.origin);
-  const mask = `${import.meta.env.BASE_URL}uretim/kart-${n.fighter}.webp`;
+  const mask = `${import.meta.env.BASE_URL}uretim/kart-${fighter}.webp`;
   return `<button class="np-c${selected ? ' sel' : ''}" ${attr} data-v="${n.id}" aria-pressed="${selected}" style="--nc:${COLOR[n.id]}">
     <svg class="np-art" viewBox="0 0 200 248" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${ART[n.id]}</svg>
     <span class="np-pl" style="-webkit-mask-image:url(${mask});mask-image:url(${mask})" aria-hidden="true"></span>
@@ -127,19 +124,20 @@ export function nationCardHtml(n: NationDef, selected: boolean, attr: string, in
   </button>`;
 }
 
-function card(n: NationDef, selected: boolean): string {
+function card(n: NationDef, selected: boolean, era: StartEra): string {
+  const f = eraFleet(era, n.id, 0);
   return nationCardHtml(n, selected, 'data-mm="nat"', `<small>${L(`${nationTreeSize(n)} uçak`, `${nationTreeSize(n)} aircraft`)}</small>
-      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleet(n))}</span>`);
+      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleetText(f, ' · '))}</span>`, '', f.fighter);
 }
 
-/** Ülke seçimi penceresi (ana menünün üstünde). */
-export function nationPickHtml(selected: NationId): string {
+/** Ülke seçimi penceresi (ana menünün üstünde). era: basic sandbox mode'un başlangıç dönemi (1: oyunun olağan başlangıcı). */
+export function nationPickHtml(selected: NationId, era: StartEra = 1): string {
   const sel = NATIONS.find((n) => n.id === selected) ?? NATIONS[0];
   return `<div class="np-pop" data-mm="natclose"><div class="np-card" role="dialog" aria-label="${L('Ülkeni seç', 'Choose your nation')}">${XM_LIGHTS}
-    <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}</h3>
+    <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}${era > 1 ? ` <small>${eraName(era)}</small>` : ''}</h3>
       <p class="muted small">${L('Başlangıç uçakların, araştırma ağacın, mühendislik geliştirmelerin ve fabrikandaki üretim listesi bu ülkenin olur. Hava savunması herkeste ortak.', 'Your starting aircraft, research tree, engineering upgrades and factory production list come from this nation. Air defence is shared by all.')}</p>
       <button class="icon" data-mm="natclose" title="${L('Kapat', 'Close')}">×</button></div>
-    <div class="np-row">${NATIONS.map((n) => card(n, n.id === sel.id)).join('')}</div>
+    <div class="np-row">${NATIONS.map((n) => card(n, n.id === sel.id, era)).join('')}</div>
     <div class="np-foot"><span class="muted small">${L('Bazı ülkelerin ağacında henüz eksik uçaklar var.', 'Some nations are still missing aircraft in their trees.')}</span>
       <button data-mm="natclose">${L('Geri', 'Back')}</button><button class="primary" data-mm="natgo">${L(`${esc(originName(sel.origin))} ile başla`, `Start as ${esc(originName(sel.origin))}`)}</button></div>
   </div></div>`;

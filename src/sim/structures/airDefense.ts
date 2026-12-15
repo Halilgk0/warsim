@@ -320,7 +320,8 @@ export class AASite {
     const effective = Math.ceil(this.mounts.length * (s.hp / s.maxHp));
     const intel = world.teams[s.team].intel;
     for (let i = 0; i < this.mounts.length; i++) {
-      if (this.mounts[i].install > 0) this.mounts[i].install = Math.max(0, this.mounts[i].install - dt);
+      // Sandbox anında inşaat: top takma da beklemez (yükseltme işleri gibi)
+      if (this.mounts[i].install > 0) this.mounts[i].install = world.instant(s.team, 'build') ? 0 : Math.max(0, this.mounts[i].install - dt);
       if (i >= effective || this.isOffline(i) || this.installing(i)) continue;
       const m = this.mounts[i];
       const w = AA_WEAPONS[m.weapon];

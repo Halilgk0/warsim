@@ -2,16 +2,17 @@
 // ana hava üssü, üssün yanında uçak fabrikası, 1 maden ocağı, belediye binası ve ana caddesinde 4 ev (16 kişi), birkaç
 // uçak ve başlangıç parası.
 
-import type { World } from './world';
-import { Commander } from './commander';
-import { MAINT_CREW, START_MONEY, fmtMoney, oreRichness } from './economy';
+import type { World, WorldRules } from './world';
+import { type Behavior, Commander } from './commander';
+import { MAINT_CREW, fmtMoney, oreRichness } from './economy';
+import { ERA_START, eraFleet, eraName, fleetPlanes, openEra, type StartEra } from './eras';
 import { SPECS, originName } from './aircraft/specs';
 import { STRUCTURE_DEFS, type StructureKind } from './structures/structure';
 import { MAP_ID, MAP_SIZE, TEAM_SITES, type SiteDef } from './mapData';
 import { newAirframe, type Airbase } from './structures/airbase';
 import { applyNation, botNations, nationOf, type NationId } from './nations';
 import { clamp } from '../core/math';
-import { L, count } from '../i18n';
+import { L, count, lower } from '../i18n';
 
 export const MAX_ENEMIES = 5;
 
@@ -108,6 +109,67 @@ export function maintHousing(w: World, team: number): MaintGift {
   return out;
 }
 
+/**
+ * Basic sandbox mode kurulumu (erken erişim; maç kuralları 2026-12-14). Anahtarlar (build…supply) oyuncunun, kurallar herkesin:
+ * her şey bedava ekonomiyi kapatır, sonsuz maçta kimse elenmez, saat ve mevsim haritanın görünümünü sabitler. Başlangıç dönemi
+ * (2026-12-15) bütün tarafların filosunu, araştırmasını, parasını ve maden sayısını belirler (eras.ts).
+ */
+export interface SandboxSetup {
+  money: number;
+  /** Başlangıç dönemi (yoksa erken pervaneli: oyunun olağan başlangıcı). */
+  era?: StartEra;
+  build?: boolean;
+  research?: boolean;
+  produce?: boolean;
+  repair?: boolean;
+  supply?: boolean;
+  /** Personel kuralı yok (yalnız oyuncu). */
+  noCrew?: boolean;
+  /** Her şey bedava (herkes için): ekonomi kapalı. */
+  free?: boolean;
+  /** Oyun sonu yok: kimse elenmez. */
+  endless?: boolean;
+  /** En yüksek oyun hızı (8× için 8; yoksa 4). */
+  maxSpeed?: number;
+  /** Başlangıç saati (0–24) ve günün akış hızı (1 normal, 0,25 yavaş, 0 durur); yoksa ayarlardaki gün döngüsü. */
+  clock?: { start: number; rate: number };
+  /** Mevsim (yoksa takvime göre). */
+  season?: 'winter' | 'summer';
+  /** Botların davranışı (sırayla 1. bot, 2. bot…; yoksa normal). */
+  behaviors?: Behavior[];
+}
+
+/** Sandbox kurulumunun maç kuralları (dünyaya ve kayda yazılır). */
+function sandboxRules(sb: SandboxSetup): WorldRules {
+  const r: WorldRules = {};
+  if (sb.endless) r.endless = true;
+  if (sb.maxSpeed && sb.maxSpeed > 4) r.maxSpeed = sb.maxSpeed;
+  if (sb.clock) r.clock = { start: sb.clock.start, rate: sb.clock.rate };
+  if (sb.season) r.season = sb.season;
+  return r;
+}
+
+/** Botun davranışının adı (günlük). */
+export const behaviorName = (b: Behavior): string =>
+  b === 'peaceful' ? L('barışçıl', 'peaceful') : b === 'defensive' ? L('savunmacı', 'defensive') : b === 'aggressive' ? L('saldırgan', 'aggressive') : L('normal', 'normal');
+
+/** Günlüğe sandbox kurallarının özeti (oyuncu neyi seçtiğini görsün). */
+function logSandbox(w: World, sb: SandboxSetup): void {
+  const parts: string[] = [];
+  if (sb.era && sb.era > 1) parts.push(L(`başlangıç dönemi ${lower(eraName(sb.era))}`, `starting era ${lower(eraName(sb.era))}`));
+  const fast = [sb.build && L('inşaat', 'building'), sb.research && L('araştırma', 'research'), sb.produce && L('üretim', 'production'), sb.repair && L('onarım', 'repair')]
+    .filter((x): x is string => !!x);
+  if (fast.length) parts.push(L(`anında ${fast.join(', ')}`, `instant ${fast.join(', ')}`));
+  if (sb.supply) parts.push(L('sınırsız yakıt ve mermi', 'unlimited fuel and ammo'));
+  if (sb.noCrew) parts.push(L('personel gerekmez', 'no personnel needed'));
+  if (sb.free) parts.push(L('her şey bedava', 'everything is free'));
+  if (sb.endless) parts.push(L('oyun sonu yok', 'no end of game'));
+  if (sb.maxSpeed && sb.maxSpeed > 4) parts.push(L(`${sb.maxSpeed}× hız`, `${sb.maxSpeed}× speed`));
+  const bots = w.teams.slice(1).map((t, k) => `${t.name}: ${behaviorName(sb.behaviors?.[k] ?? 'normal')}`);
+  parts.push(L(`botlar ${bots.join(', ')}`, `bots ${bots.join(', ')}`));
+  w.log(`Sandbox: ${parts.join('; ')}.`, 0, 'info');
+}
+
 export interface CampaignOptions {
   enemies: number;
   playerName: string;
@@ -118,8 +180,8 @@ export interface CampaignOptions {
    * (ana menü arka planı, senaryolar ve ölçümler).
    */
   sites?: SiteDef[];
-  /** Basic sandbox mode (erken erişim): oyuncunun başlangıç parası; süre anahtarları oyunda (duraklatma menüsü). */
-  sandbox?: { money: number; build?: boolean; research?: boolean; produce?: boolean };
+  /** Basic sandbox mode (erken erişim): başlangıç parası, anında anahtarları (oyunda duraklatma menüsünden de) ve maç kuralları. */
+  sandbox?: SandboxSetup;
   /** Oyuncunun ülkesi (erken erişim, nations.ts): başlangıç uçakları, araştırma panosu ve üretim listesi ona göre. */
   nation?: NationId;
   /**
@@ -170,49 +232,58 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
   w.mapId = MAP_ID;
   w.mapSize = MAP_SIZE;
   w.personnelEnabled = true;
-  w.economyEnabled = true;
+  const sb = o.sandbox;
+  w.economyEnabled = !sb?.free;
+  w.rules = sb ? sandboxRules(sb) : null;
   w.roadRules = true;
   const bots = nationOf(o.nation) ? botNations(o.nation, n, o.bots) : [];
+  const era = sb?.era ?? 1;
+  const start = ERA_START[era];
   for (let i = 0; i <= n; i++) {
     const ts = TEAM_SITES[i];
     const site = o.sites?.[i] ?? ts.site;
     const ai = i > 0 || !!o.demo;
     const t = w.addTeam(ts.name, ts.color, [], ai);
-    t.money = START_MONEY;
-    if (i === 0 && o.sandbox) {
-      t.money = o.sandbox.money;
-      t.sandbox = { build: !!o.sandbox.build, research: !!o.sandbox.research, produce: !!o.sandbox.produce };
+    t.money = start.money;
+    if (i === 0 && sb) {
+      t.money = sb.money;
+      t.sandbox = { build: !!sb.build, research: !!sb.research, produce: !!sb.produce, repair: !!sb.repair, supply: !!sb.supply, noCrew: !!sb.noCrew, money: sb.money };
     }
-    const base = w.addStructure(i, 'airbase', L(`${ts.name} ana üs`, `${ts.name} main base`), site.x, site.z, site.heading).airbase!;
-    startingFactory(w, base);
-    startingMine(w, base);
-    // 4 ev (16 kişi): 6 uçağın bakımcısı (6) ve uçuş mürettebatı (4 avcı + 2 iki kişilik pike: 8), 2 kişi boşta
-    foundTown(w, i, base, 4);
     // Ülke seçen oyuncu kendi ülkesinin avcısı ve saldırı uçağıyla başlar (İngiltere'de pike uçağı yok: Blenheim, 3 kişilik); botlar da
     const nation = nationOf(i === 0 ? o.nation : bots[i - 1]);
     if (nation) {
       t.nation = nation.id;
       applyNation(t.research, nation);
     }
-    const fighter = nation?.fighter ?? (i === 0 ? 'hurricane1' : i % 2 ? 'bf109e' : 'hurricane1');
-    const strike = nation?.strike ?? 'ju87b';
-    for (let k = 0; k < 4; k++) base.addAirframe(newAirframe(fighter, i));
-    for (let k = 0; k < 2; k++) base.addAirframe(newAirframe(strike, i));
-    base.alert.specId = fighter;
+    const fleet = eraFleet(era, nation?.id, i);
+    openEra(t.research, era, fleet, ai);
+    const base = w.addStructure(i, 'airbase', L(`${ts.name} ana üs`, `${ts.name} main base`), site.x, site.z, site.heading).airbase!;
+    startingFactory(w, base);
+    for (let k = 0; k < start.mines; k++) startingMine(w, base);
+    // 4 ev (16 kişi): 6 uçağın bakımcısı (6) ve uçuş mürettebatı (4 avcı + 2 saldırı uçağı; en çok üç kişilik: 4 + 6)
+    foundTown(w, i, base, 4);
+    for (const [id, num] of fleetPlanes(fleet)) for (let k = 0; k < num; k++) base.addAirframe(newAirframe(id, i));
+    base.alert.specId = fleet.fighter;
     if (ai) {
-      w.commanders.push(new Commander(i, { research: true, upgrades: true, production: true, cap: true, raids: true, firstRaid: 600 + i * 120 }));
+      // Sandbox davranışı: saldırgan bot ilk baskına erken kalkar (4–6 dk), ötekiler eskisi gibi
+      const behavior = i > 0 ? sb?.behaviors?.[i - 1] : undefined;
+      const firstRaid = behavior === 'aggressive' ? 240 + i * 60 : 600 + i * 120;
+      w.commanders.push(new Commander(i, { research: true, upgrades: true, production: true, cap: true, raids: true, firstRaid, ...(behavior && behavior !== 'normal' ? { behavior } : {}) }));
     }
   }
   if (o.demo) return;
   const foes = w.teams.slice(1).map((t) => (t.nation ? `${t.name} (${originName(nationOf(t.nation)!.origin)})` : t.name)).join(', ');
   w.log(L(`Harekât başladı: ${n} düşman ülke (${foes}) — herkes herkese karşı.`, `Campaign started: ${count(n, 'enemy nation')} (${foes}) — free for all.`), null, 'info');
+  if (sb) logSandbox(w, sb);
   const me = nationOf(o.nation);
-  const money = fmtMoney(w.teams[0].money);
-  const fleet = me
-    ? L(`4 ${SPECS[me.fighter].abbr} ve 2 ${SPECS[me.strike].abbr}`, `4 ${SPECS[me.fighter].abbr} and 2 ${SPECS[me.strike].abbr}`)
+  const money = w.economyEnabled ? fmtMoney(w.teams[0].money) : L('sınırsız (her şey bedava)', 'unlimited (everything is free)');
+  const planes = fleetPlanes(eraFleet(era, me?.id, 0)).map(([id, c]) => `${c} ${SPECS[id].abbr}`);
+  const last = planes.pop();
+  const fleet = me || era > 1
+    ? L(`${planes.join(', ')} ve ${last}`, `${planes.join(', ')} and ${last}`)
     : L('4 avcı ve 2 pike bombardıman', '4 fighters and 2 dive bombers');
-  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, 1 maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi: 6'sı uçakların bakımcısı), ${fleet}. Hazine ${money}.`,
-    `Start: main airbase, aircraft factory, 1 mine, a town hall with 4 houses on its street (16 people, 6 of them the aircraft's ground crew), ${fleet}. Treasury ${money}.`), 0, 'info');
+  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, ${start.mines} maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi${sb?.noCrew ? '' : ": 6'sı uçakların bakımcısı"}), ${fleet}. Hazine ${money}.`,
+    `Start: main airbase, aircraft factory, ${count(start.mines, 'mine')}, a town hall with 4 houses on its street (16 people${sb?.noCrew ? '' : ", 6 of them the aircraft's ground crew"}), ${fleet}. Treasury ${money}.`), 0, 'info');
   w.log(L('Ana üssü seçip görev planla; İnşa, Araştırma ve Hazine üst çubukta (klavyede B, T, M). Duraklatma menüsü: ☰ Menü ya da Esc.',
     'Select the main base to plan a mission; Build, Research and Treasury are in the top bar (B, T, M on the keyboard). Pause menu: ☰ Menu or Esc.'), 0, 'info');
 }

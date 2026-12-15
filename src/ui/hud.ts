@@ -10,11 +10,12 @@ import type { MissionPlan } from '../sim/ai/missions';
 import { FORMATION_NAMES } from '../sim/ai/formation';
 import { currentFuelFlow, iasOf, machOf, WEP_LIMIT } from '../sim/aircraft/flightModel';
 import { TECH_BY_ID } from '../sim/tech';
+import { lineDone } from '../sim/eras';
 import { fmtMoney } from '../sim/economy';
 import { techName } from './research';
 import { groundLevel } from '../sim/terrain';
 import { PALETTE } from '../render/palette';
-import { dayHour, sunAt } from '../render/atmosphere';
+import { sunAt, worldHour } from '../render/atmosphere';
 import { onSettingsChange, settings, type InfoField } from './settings';
 import { fullscreenSupported, toggleFullscreen } from './fullscreen';
 import { sound } from '../audio/sound';
@@ -172,15 +173,19 @@ export class Hud {
   update(): void {
     const g = this.game;
     this.clock.textContent = fmtTime(g.world.playTime);
-    // Günün saati: güneş ufkun üstündeyse güneş, değilse ay
-    this.dayclock.classList.toggle('hidden', !settings.graphics.dayCycle);
-    if (settings.graphics.dayCycle) {
-      const h = dayHour(g.world.time);
+    // Günün saati: güneş ufkun üstündeyse güneş, değilse ay (sandbox saati seçilmişse gün döngüsü ayarı kapalıyken de)
+    const clock = g.world.rules?.clock;
+    const showDay = settings.graphics.dayCycle || !!clock;
+    this.dayclock.classList.toggle('hidden', !showDay);
+    if (showDay) {
+      const h = worldHour(g.world.time, clock, true);
       const up = sunAt(h).elevation > -1;
       this.dayclock.textContent = `${up ? '☀' : '☾'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
     }
     for (const b of this.timebar.querySelectorAll<HTMLButtonElement>('button')) {
       const sp = Number(b.dataset.speed);
+      // 8× yalnız sandbox maçında, kuralı seçilmişse
+      if (sp > 4) b.classList.toggle('hidden', sp > g.maxSpeed);
       b.classList.toggle('active', sp === g.timeScale);
       // Boş yolda otomatik 2×: 1× düğmesi "2×" olur, rengi değişir
       if (sp === 1) {
@@ -217,7 +222,8 @@ export class Hud {
   private fitTopbar(): void {
     const b = document.body.classList;
     const key = `${innerWidth}x${innerHeight}|${b.contains('hud-off')}|${b.contains('menu-mode')}|${this.moneyChip.classList.contains('hidden')}|`
-      + `${this.moneyChip.textContent?.length ?? 0}|${Math.round((this.researchChip.textContent?.length ?? 0) / 6)}`;
+      + `${this.moneyChip.textContent?.length ?? 0}|${Math.round((this.researchChip.textContent?.length ?? 0) / 6)}|${this.game.maxSpeed}`
+      + `|${this.dayclock.classList.contains('hidden')}`;
     if (key === this.fitKey) return;
     this.fitKey = key;
     const bar = this.topbar;
@@ -248,12 +254,12 @@ export class Hud {
       if (!c && wt) return `<div class="rc-line" title="${L('Sıradaki araştırmanın parası birikince başlar', 'The next project starts once its cost is saved up')}"><span class="muted-ink">${label}</span><span class="warn-ink">${L('para bekleniyor', 'awaiting funds')} · ${esc(techName(TECH_BY_ID[wt]))}</span></div>`;
       const q0 = r.slots[k].queue[0];
       if (!c && q0) return `<div class="rc-line" title="${L('Sıradaki iş önkoşullarını bekliyor', 'The next project is waiting for its prerequisites')}"><span class="muted-ink">${label}</span><span class="rc-name muted-ink">${L('sırada', 'queued')} · ${esc(techName(TECH_BY_ID[q0]))}</span></div>`;
-      if (!c) return `<div class="rc-line"><span class="muted-ink">${label}</span><span class="muted-ink">${L('boşta', 'idle')}</span></div>`;
+      if (!c) return `<div class="rc-line"><span class="muted-ink">${label}</span><span class="muted-ink">${lineDone(r, k) ? L('hepsi tamam', 'all done') : L('boşta', 'idle')}</span></div>`;
       return `<div class="rc-line"><span class="muted-ink">${label}</span><span class="rc-name">${esc(techName(TECH_BY_ID[c.id]))}</span></div>${bar(c.progress * 100, 'var(--accent)', true)}`;
     };
     const w = this.game.world;
     const p = w.teams[this.game.playerTeam].personnel;
-    const crew = w.personnelEnabled
+    const crew = w.personnelOn(this.game.playerTeam)
       ? `<div class="rc-line" title="${L('Evler personel barındırır (boyuna göre 2–4 kişi). Her uçak 1 bakım personeli ister (üretimde ayrılır); uçaklar ayrıca mürettebatı kadar kişiyle kalkar.', 'Houses hold personnel (2–4 people by size). Every aircraft needs 1 ground crew (assigned when built) and takes off only with its full flight crew on top.')}"><span class="muted-ink">${L('Personel', 'Personnel')}</span><span class="${w.crewFree(this.game.playerTeam) <= 0 ? 'bad' : ''}">${w.crewFree(this.game.playerTeam)} ${L('boşta', 'free')} · ${p.people}/${p.capacity}</span></div>`
       : '';
     this.researchChip.innerHTML = `${line('tech', L('Teknoloji', 'Technology'))}${line('vehicle', L('Araç', 'Aircraft'))}${line('defense', L('Savunma', 'Defence'))}
@@ -473,7 +479,7 @@ export class Hud {
       html = `<span>${esc(mv ? `${mv.name}: ${msg}${fee}` : msg)}${touch ? '' : L(' · R: döndür · X: ızgara · Sağ tık / Esc: iptal', ' · R: rotate · X: grid · Right click / Esc: cancel')}</span>${btn('rotate', L('↻ Döndür', '↻ Rotate'))}${grid}${btn('place', place, it.ok)}${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;
     } else if (it.mode === 'road' && it.del) {
       const msg = it.ok
-        ? `${L('Bu yol kalkar', 'This road is removed')} (${Math.round(it.length)} m) · ${L('iade', 'refund')} ${fmtMoney(it.cost)}${touch ? '' : L(' — tıkla', ' — click')}`
+        ? `${L('Bu yol kalkar', 'This road is removed')} (${Math.round(it.length)} m)${this.game.world.economyEnabled ? ` · ${L('iade', 'refund')} ${fmtMoney(it.cost)}` : ''}${touch ? '' : L(' — tıkla', ' — click')}`
         : it.reason ?? (touch ? L('Kaldırılacak yola dokun', 'Tap the road to remove') : L('Kaldırılacak yola tıkla', 'Click the road to remove'));
       html = `<span>${esc(msg)}${touch ? '' : L(' · Sağ tık / Esc: bitir', ' · Right click / Esc: done')}</span>${btn('place', L('✓ Kaldır', '✓ Remove'), it.ok)}${btn('cancel', L('✕ Bitir', '✕ Done'))}`;
     } else if (it.mode === 'road') {

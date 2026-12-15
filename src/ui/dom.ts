@@ -44,6 +44,9 @@ export function hpColor(pct: number): string {
   return pct > 50 ? 'var(--accent)' : pct > 25 ? 'var(--warn)' : 'var(--red)';
 }
 
+/** Başlatılacak işin süresi; basic sandbox mode'da o iş anında bitiyorsa "anında". */
+export const jobDur = (fast: boolean, sec: number): string => (fast ? L('anında', 'instant') : fmtDur(sec));
+
 /** Saniyeyi "1 dk 20 sn" ("1 min 20 s") biçiminde yazar. */
 export function fmtDur(sec: number): string {
   const s = Math.max(0, Math.round(sec));

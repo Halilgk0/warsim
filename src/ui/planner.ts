@@ -811,8 +811,14 @@ export class Planner {
     return t;
   }
 
+  /** Sandbox sınırsız yakıt: yakıt azalmaz, her görev yapılabilir (kaydırıcı en aza iner, yakıt uyarısı yok). */
+  private get unlimitedFuel(): boolean {
+    return !!this.st && this.game.world.instant(this.st.base.s.team, 'supply');
+  }
+
   /** Bir tipin görevi yapmaya yetecek en az yakıtı (iç deponun payı; tank düşülür; 1'i aşarsa depo yetmiyor). */
   private fuelMin(pk: Pick, escort = false): number {
+    if (this.unlimitedFuel) return 0;
     const { outT, back } = this.trip();
     const f = this.fuelOf(pk, outT, back, this.actionTime(), escort);
     return (f.need - f.tank) / Math.max(f.internal, 1);
@@ -877,11 +883,13 @@ export class Planner {
     const p = st.plan;
     const actionT = this.actionTime();
     const rows: string[] = [];
+    const unlimited = this.unlimitedFuel;
     for (const [pk, isEsc] of [...st.force.map((x) => [x, false] as const), ...st.escort.map((x) => [x, true] as const)]) {
       if (pk.count <= 0) continue;
       const spec = SPECS[pk.specId];
       const f = this.fuelOf(pk, outT, back, actionT, isEsc);
-      const needKg = f.need;
+      // Sandbox sınırsız yakıt: gereken yakıt yok sayılır (yakıt azalmaz)
+      const needKg = unlimited ? 0 : f.need;
       const haveKg = f.internal * (FUEL_TYPES.has(st.type) ? pk.fuel : p.fuelFrac) + f.tank;
       if (pk.custom) {
         const chk = checkStores(spec, pk.custom, this.has);
@@ -998,7 +1006,7 @@ export class Planner {
     return `<div class="odds">
       <div class="odds-top"><span>${L('Tahmini başarı', 'Estimated success')}</span><b style="color:${col}">${P(o.pct)}</b></div>
       ${bar(o.pct, col, true)}
-      <div class="odds-crit"><b>${L('Başarı ölçütü', 'Success criterion')}:</b> ${esc(o.criterion)}. <b>${L('Ödül', 'Reward')}:</b> ${esc(o.rewardText)} — ${L('yalnız başarıda', 'only on success')}.</div>
+      <div class="odds-crit"><b>${L('Başarı ölçütü', 'Success criterion')}:</b> ${esc(o.criterion)}.${this.game.world.economyEnabled ? ` <b>${L('Ödül', 'Reward')}:</b> ${esc(o.rewardText)} — ${L('yalnız başarıda', 'only on success')}.` : ''}</div>
       ${f ? `<ul class="odds-f">${f}</ul>` : ''}
       ${miss ? `<div class="odds-miss"><b>${L('Araştırılırsa artar', 'Research would raise it')}:</b> ${miss}</div>` : ''}
       ${hist}
@@ -1181,7 +1189,7 @@ export class Planner {
         const floor = this.fuelFloor(pk, escort);
         const over = min > 1;
         load += `<div class="pl-acfuel ${over ? 'bad' : ''}" title="${L('Görevi yapmaya yetecek en az yakıtla kalkar; fazlası uçağı ağırlaştırır.', 'Takes off with just enough fuel for the mission; more fuel makes the aircraft heavier.')}">
-          <span>${L('Yakıt', 'Fuel')}<small>${over ? L(`deponun %${Math.round(min * 100)} kadarı gerekli`, `needs ${Math.round(min * 100)}% of the tanks`) : pk.fuelAuto ? L(`en az · ${P(Math.round(floor * 100))}`, `minimum · ${P(Math.round(floor * 100))}`) : L(`en az ${P(Math.round(floor * 100))}`, `at least ${P(Math.round(floor * 100))}`)}</small></span>
+          <span>${L('Yakıt', 'Fuel')}<small>${this.unlimitedFuel ? L('sınırsız · azalmaz', 'unlimited · never runs out') : over ? L(`deponun %${Math.round(min * 100)} kadarı gerekli`, `needs ${Math.round(min * 100)}% of the tanks`) : pk.fuelAuto ? L(`en az · ${P(Math.round(floor * 100))}`, `minimum · ${P(Math.round(floor * 100))}`) : L(`en az ${P(Math.round(floor * 100))}`, `at least ${P(Math.round(floor * 100))}`)}</small></span>
           <input type="range" min="${Math.round(floor * 100)}" max="100" step="5" value="${Math.round(pk.fuel * 100)}" data-act="pfuel" data-spec="${pk.specId}" ${escort ? 'data-esc="1"' : ''} ${over || floor >= 1 ? 'disabled' : ''}><b>${P(Math.round(pk.fuel * 100))}</b></div>`;
       }
     }
@@ -1725,7 +1733,7 @@ export class Planner {
       ? `<div class="kv">
           <span>${L('Üsten uzaklık', 'From base')}</span><span>${(Math.hypot(tp.x - st.base.s.pos.x, tp.z - st.base.s.pos.z) / 1000).toFixed(0)} km</span>
           <span>${L('Bir tur', 'One lap')}</span><span>~${fmtDur(this.lapTime())}</span>
-          <span>${L('Gereken yakıt', 'Fuel needed')}</span><span class="${fuel.over.length ? 'bad' : ''}">${P(Math.round(fuel.min * 100))}</span>
+          <span>${L('Gereken yakıt', 'Fuel needed')}</span><span class="${fuel.over.length ? 'bad' : ''}">${this.unlimitedFuel ? L('sınırsız', 'unlimited') : P(Math.round(fuel.min * 100))}</span>
         </div>${fuel.over.length ? `<p class="warnbox bad">${L('Depo yetmiyor: çapı ya da tur sayısını azalt, ya da üsse daha yakın bir yer seç.', 'The tanks are not enough: reduce the diameter or the laps, or pick a spot closer to the base.')}</p>` : ''}`
       : `<p class="muted small">${L('Haritada devriye bölgesinin merkezine dokun.', 'Tap the map at the centre of the patrol area.')}</p>`;
     return `<div class="pl-areapop">${this.areaMap(true)}<div class="pl-areactl">

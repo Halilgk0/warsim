@@ -4,14 +4,20 @@
 // yarı saydam teması (style.css "Ana menü koyu").
 
 import type { Game } from '../game';
-import { MAX_ENEMIES } from '../sim/campaign';
+import { MAX_ENEMIES, type SandboxSetup } from '../sim/campaign';
+import { BEHAVIORS, type Behavior } from '../sim/commander';
+import { START_MONEY } from '../sim/economy';
+import { ERA_START, START_ERAS, eraAircraft, eraFleet, eraName, fleetText, type StartEra } from '../sim/eras';
+import { settings } from './settings';
+import { BEHAVIOR_MARK, SB_ICONS, SB_ORDER_ICON, eraTile, mark, sandboxScene, seasonTile, skyTile, type Mark } from './sandboxScene';
+import { PRESETS, SB_MONEY_MAX, applyPreset, loadMine, matchOf, newConfig, presetOf, sameMatch, saveMine, setEra, type SbConfig, type SbMatch, type SbSeason } from './sandboxMatch';
 import { MAP_BASE, MAP_SIZES, MAP_SIZE_DEFAULT, TEAM_SITES, mapSizeName } from '../sim/mapData';
 import { MAPS, mapById } from '../sim/maps';
 import { mapKey, terrainMap } from '../sim/terrain';
 import { buildStartSitePool, rollStartSites, startSitesReady } from '../sim/startSites';
 import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
-import type { Sandbox } from '../sim/world';
+import type { SandboxKey } from '../sim/world';
 import { mapPreview } from './mapPreview';
 import { earlyAccess } from '../net/shared';
 import { type Account, NAME_MAX, cleanName, currentAccount, legacyAccountName, logout, nameError, saveKeepCount, saveSlotCount, accountTier, isFounder, testerUntil } from '../persist';
@@ -21,7 +27,7 @@ import { NEWS, newsCard, syncNewsMarks } from './news';
 import { enterFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen';
 import { $, esc, focusField } from './dom';
 import { GIFT_ICON } from './customize';
-import { LANG, L, lower, saveLang } from '../i18n';
+import { LANG, L, count, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
@@ -35,7 +41,7 @@ import { SUPPORT_ICON, SUPPORT_ON } from './support';
 import { nationPickHtml } from './nationPick';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { originName } from '../sim/aircraft/specs';
-import { XM_LIGHTS, attachSnow } from './xmas';
+import { XM_LIGHTS, attachSnow, xmasSeason } from './xmas';
 
 type Tab = 'new' | 'saves' | 'scores';
 
@@ -114,10 +120,39 @@ function siteMap(mapId: string, sites: SiteDef[] | null, size: number, pick = fa
   return `<div class="mm-map${pick ? ' pick' : ''}"${tip}><img src="${mapPreview(def, 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
 }
 
-/** Basic sandbox modu: hazır başlangıç paraları ve anında bitebilecek işler. */
-const SB_MONEY = [100000, 500000, 1000000, 10000000];
-const SB_FAST: [keyof Sandbox, string, string][] = [['build', 'İnşaat', 'Build'], ['research', 'Araştırma', 'Research'], ['produce', 'Üretim', 'Production']];
+/**
+ * Basic sandbox modu: başlangıç parasının kaydırıcı basamakları (dönemlerin olağan parası da bunlardan; kutuya ara değer yazılır,
+ * üst sınır sandboxMatch.ts SB_MONEY_MAX).
+ */
+const SB_STEPS = [0, 10000, 25000, START_MONEY, 50000, 75000, 100000, 150000, 250000, 400000, 600000, 800000, SB_MONEY_MAX];
+/** Tutara en yakın kaydırıcı basamağı. */
+const stepOf = (v: number): number => SB_STEPS.reduce((best, s, k) => (Math.abs(s - v) < Math.abs(SB_STEPS[best] - v) ? k : best), 0);
+/** Anında bitebilecek işler (oyunda duraklatma menüsünden de değişir). */
+const SB_FAST: [SandboxKey, string, string, Mark][] = [['build', 'İnşaat', 'Build', 'hammer'], ['research', 'Araştırma', 'Research', 'flask'], ['produce', 'Üretim', 'Production', 'plant'], ['repair', 'Onarım', 'Repair', 'wrench']];
 const fmtKr = (v: number): string => v.toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR');
+/** Sandbox penceresinin sekmeleri. */
+type SbTab = 'match' | 'rivals' | 'start' | 'rules' | 'world';
+/** Başlangıç saatleri ve gün akışı (WorldRules.clock: start saat, rate günün normal hızına oranı). */
+const SB_CLOCKS: [number, string, string][] = [[8, 'Sabah', 'Morning'], [12, 'Öğle', 'Noon'], [18, 'Akşam', 'Evening'], [22, 'Gece', 'Night']];
+const SB_FLOWS: [number, string, string][] = [[1, 'Normal', 'Normal'], [0.25, 'Yavaş', 'Slow'], [0, 'Durur', 'Stopped']];
+/** Bot davranışları: ad ve ne yaptığı (sırası saldırganlık ölçeğinin basamakları). */
+const BEHAVIOR_TEXT: Record<Behavior, [string, string, string, string]> = {
+  peaceful: ['Barışçıl', 'Peaceful', 'Uçak üretmez, kaldırmaz; bataryaları yine ateş eder.', 'Builds and launches no aircraft; its guns still fire.'],
+  defensive: ['Savunmacı', 'Defensive', 'Saldırmaz; avcı ve batarya biriktirir, üssüne geleni karşılar.', 'Never attacks; stacks fighters and guns and meets whoever comes.'],
+  normal: ['Normal', 'Normal', 'Oyunun her zamanki botu.', 'The usual bot of the game.'],
+  aggressive: ['Saldırgan', 'Aggressive', 'Erken saldırır, saldırı uçağı biriktirir; büyük akınları sık gelir.', 'Attacks early and builds strike aircraft; its big raids come often.'],
+};
+/** Lastik damga (görevler penceresindeki gibi çift çerçeve, eğik): kapalı sandbox'ın fotoğrafında ve bedavayken para kutusunda. */
+const sbStamp = (text: string): string => `<span class="sbx-stamp" aria-hidden="true"><b>${text}</b></span>`;
+const behaviorLabel = (b: Behavior): string => L(BEHAVIOR_TEXT[b][0], BEHAVIOR_TEXT[b][1]);
+/** Botların sayısı ve davranışı ("3 bot, saldırgan"; farklılarsa karışık). */
+function rivalText(n: number, behaviors: readonly Behavior[]): string {
+  const all = behaviors.slice(0, n);
+  const kind = all.every((b) => b === all[0]) ? lower(behaviorLabel(all[0])) : L('karışık', 'mixed');
+  return L(`${n} bot, ${kind}`, `${n} bot${n > 1 ? 's' : ''}, ${kind}`);
+}
+/** Takvime göre mevsim şu an kış mı (ayarlarda kış açık ve yılbaşı dönemi; xmas.ts winterOn ile aynı kural). */
+const calendarWinter = (): boolean => settings.graphics.winter && xmasSeason();
 
 export class MainMenu {
   isOpen = false;
@@ -132,18 +167,22 @@ export class MainMenu {
   /** Önizlemedeki rastgele başlangıç dizilişi (oyun başlarken aynısı kullanılır). */
   private layout: (StartLayout & { enemies: number; at: { x: number; z: number } | null }) | null = null;
   /**
-   * Basic sandbox mode (yalnız erken erişim, 2026-12-03 kullanıcı isteği): başlangıç parası ve haritaya dokunarak seçilen
-   * ana üs yeri; inşaat, araştırma ve üretim sürelerini kaldıran anahtarlar oyunda (duraklatma menüsü). Yalnız oyuncuyu etkiler.
+   * Basic sandbox mode (yalnız erken erişim, 2026-12-03 kullanıcı isteği): hazır maçlar, başlangıç dönemi, botlar, para, üs yeri,
+   * kurallar, saat ve mevsim (sandboxMatch.ts). Oyuncunun anahtarları oyunda duraklatma menüsünden de değişir.
    */
   private sandbox = false;
-  private sbMoney = 100000;
+  /** Penceredeki seçimler: dönem, para, botların davranışı ve ülkesi, kurallar, saat ve mevsim (sandboxMatch.ts). */
+  private sb: SbConfig = newConfig();
   private sbAt: { x: number; z: number } | null = null;
+  /** Oyuncunun sakladığı maç ("Kendi maçın"), son dokunulan maç satırı ve "Üstüne yaz"ın ilk dokunuşu. */
+  private sbMine: SbMatch | null = loadMine();
+  private sbPick = '';
+  private sbArm = false;
   /** Sandbox ayar penceresi açık mı ("Oyuna başla"nın altındaki düğmeden). */
   private sbOpen = false;
-  /** Harekât başında anında bitecek işler (oyunda duraklatma menüsünden de değişir). */
-  private sbFast: Sandbox = { build: false, research: false, produce: false };
-  /** Sandbox'ta botların ülkeleri (1. bot ilk; boş olan rastgele; campaign.ts `bots`). */
-  private sbBots: (NationId | null)[] = Array.from({ length: MAX_ENEMIES }, () => null);
+  /** Davranış ölçeğinde son dokunulan basamak: altında ne yaptığı yazar. */
+  private sbHint: Behavior | null = null;
+  private sbTab: SbTab = 'match';
   /**
    * Ülke seçimi (yalnız erken erişim, 2026-12-08 kullanıcı isteği): "Oyuna başla" önce ülke kartlarını açar; seçilen ülkenin
    * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
@@ -175,13 +214,31 @@ export class MainMenu {
       const t = e.target as HTMLInputElement;
       if (t.name === 'sbbot') {
         const i = Number(t.dataset.i);
-        if (i >= 0 && i < MAX_ENEMIES) this.sbBots[i] = nationOf(t.value)?.id ?? null;
+        if (i >= 0 && i < MAX_ENEMIES) this.sb.bots[i] = nationOf(t.value)?.id ?? null;
         this.render();
         return;
       }
+      // Başlangıç parası: kutu ve kaydırıcı birbirini izler; yeniden çizilmez (yazarken odak ve klavye kalsın)
       if (t.name === 'sbmoney') {
-        const v = Math.round(Number(t.value));
-        if (Number.isFinite(v)) this.sbMoney = Math.min(Math.max(v, 0), 100_000_000);
+        // Yazı kutusu (binlik ayraçlı gösterilir): rakamlar okunur, ayraç ve harf atlanır
+        const digits = t.value.replace(/\D/g, '');
+        if (!digits) return;
+        const v = Number(digits);
+        this.sb.money = Math.min(v, SB_MONEY_MAX);
+        // Sınırın üstü yazılamaz: kutu sınıra döner ve sınır yazısı bir an parlar
+        if (v > SB_MONEY_MAX) {
+          t.value = fmtKr(this.sb.money);
+          const cap = this.el.querySelector<HTMLElement>('.sbx-moneycap');
+          cap?.classList.remove('flash');
+          void cap?.offsetWidth;
+          cap?.classList.add('flash');
+        }
+        this.syncMoney(t);
+        return;
+      }
+      if (t.name === 'sbmoneyr') {
+        this.sb.money = SB_STEPS[Number(t.value)] ?? this.sb.money;
+        this.syncMoney(t);
         return;
       }
       if (t.name === 'cmd') {
@@ -192,8 +249,14 @@ export class MainMenu {
         }
       }
     });
+    // Para kutusundan çıkınca kutu geçerli tutarı gösterir (boş bırakıldıysa eski tutar)
+    this.el.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name === 'sbmoney') t.value = fmtKr(this.sb.money);
+    });
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
+      if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="sbmoney"]')) (e.target as HTMLElement).blur();
       if (e.key === 'Escape' && (this.sbOpen || this.natOpen)) {
         e.stopPropagation();
         this.back();
@@ -419,7 +482,7 @@ export class MainMenu {
     enterFullscreen();
     // Önizlemede gösterilen diziliş; uymuyorsa (harita başka büyüklükte yüklü) oyun başlarken atılır
     const lay = this.currentLayout();
-    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? { money: this.sbMoney, ...this.sbFast } : undefined, this.nation, this.sandboxOn() ? this.sbBots.slice(0, this.enemies) : undefined);
+    this.game.newCampaign(name, this.enemies, this.mapId, this.size, lay ?? undefined, this.sandboxOn() ? this.sandboxSetup() : undefined, this.nation, this.sandboxOn() ? this.sb.bots.slice(0, this.enemies) : undefined);
     this.layout = null;
     this.natPicked = false;
     started?.();
@@ -464,60 +527,291 @@ export class MainMenu {
     return null;
   }
 
-  /** Erken erişim: "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. */
-  private sandboxBtn(): string {
-    const fast = SB_FAST.filter(([k]) => this.sbFast[k]).map(([, tr, en]) => lower(L(tr, en)));
-    const state = this.sandbox
-      ? [L('Açık', 'On'), `${fmtKr(this.sbMoney)} kr`, this.sbAt ? L('üs yeri seçildi', 'base position set') : '', fast.length ? `${L('anında', 'instant')}: ${fast.join(', ')}` : '',
-        this.sbBots.slice(0, this.enemies).some(Boolean) ? L('bot ülkeleri seçildi', 'bot nations set') : ''].filter(Boolean).join(' · ')
-      : L('Kapalı · başlangıç parası, üs yeri, süreler, bot ülkeleri', 'Off · starting money, base position, timers, bot nations');
-    return `<button class="mm-erken mm-sbbtn${this.sandbox ? ' on' : ''}" data-mm="sbopen"><span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${state}</small></span><i aria-hidden="true">⚙</i></button>`;
+  /** Başlangıç saati ve gün akışı: dokunulmadıysa ayarlardaki gün döngüsüne göre (açık: sabah ve akan gün; kapalı: öğle, durur). */
+  private clockStart(): number {
+    return this.sb.start ?? (settings.graphics.dayCycle ? 8 : 12);
+  }
+
+  private clockFlow(): number {
+    return this.sb.flow ?? (settings.graphics.dayCycle ? 1 : 0);
+  }
+
+  /** Seçilen mevsim kış mı (takvime göre seçiliyse bugünün mevsimi). */
+  private sbWinter(): boolean {
+    return this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter());
+  }
+
+  /** Penceredeki seçimler: harekâtın sandbox kurulumu (campaign.ts SandboxSetup). */
+  private sandboxSetup(): SandboxSetup {
+    return {
+      money: this.sb.money, era: this.sb.era, ...this.sb.fast, free: this.sb.free, endless: this.sb.endless, maxSpeed: this.sb.speed8 ? 8 : undefined,
+      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: this.sb.season === 'auto' ? undefined : this.sb.season,
+      behaviors: this.sb.behaviors.slice(0, this.enemies),
+    };
   }
 
   /**
-   * Basic sandbox modu penceresi: aç/kapa; açıkken solda başlangıç parası (hazır tutarlar) ve anında bitecek işler, sağda üs
-   * yeri haritası; altta Oyuna başla.
+   * Seçili maç: oyuncunun sakladığı ('mine'), hazır maçlardan biri (kimliği) ya da hiçbiri (null: ayarlar sonradan değişti). İkisi
+   * birden uyuyorsa son dokunulan.
+   */
+  private activeMatch(): string | null {
+    const p = presetOf(this.sb, this.enemies)?.id ?? null;
+    const mine = !!this.sbMine && sameMatch(this.sbMine, matchOf(this.sb, this.enemies));
+    return mine && (this.sbPick === 'mine' || !p) ? 'mine' : p;
+  }
+
+  /** Sekmelerin kısa özetleri (pencerenin solunda ve ana menüdeki sandbox satırında). */
+  private matchSummary(): string {
+    const id = this.activeMatch();
+    const p = PRESETS.find((x) => x.id === id);
+    const name = p ? L(...p.name) : id ? L('Kendi maçın', 'Your own match') : L('Kendi ayarların', 'Your settings');
+    return `${name}, ${lower(eraName(this.sb.era))}`;
+  }
+
+  private rivalSummary(): string {
+    return rivalText(this.enemies, this.sb.behaviors);
+  }
+
+  private startSummary(): string {
+    const money = this.sb.free ? L('her şey bedava', 'everything free') : `${fmtKr(this.sb.money)} kr`;
+    return this.sbAt ? `${money}, ${L('üs yeri seçili', 'base placed')}` : money;
+  }
+
+  private rulesSummary(): string {
+    const n = [...Object.values(this.sb.fast), this.sb.free, this.sb.endless, this.sb.speed8].filter(Boolean).length;
+    return n ? L(`${n} seçenek açık`, `${n} option${n > 1 ? 's' : ''} on`) : L('hepsi kapalı', 'all off');
+  }
+
+  private worldSummary(): string {
+    const clock = SB_CLOCKS.find(([h]) => h === this.clockStart());
+    const flow = this.clockFlow();
+    return [clock ? L(clock[1], clock[2]) : '', flow === 0 ? L('saat durur', 'clock stopped') : flow < 1 ? L('yavaş gün', 'slow day') : '',
+      this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
+  }
+
+  /** Erken erişim: "Oyuna başla"nın altında basic sandbox modu düğmesi (durumunu da söyler), dokununca ayar penceresi. */
+  private sandboxBtn(): string {
+    // Hazır maç seçiliyse adı yeter (botları ve kuralları o söyler), değilse bölümlerin özetleri
+    const state = this.sandbox
+      ? [L('Açık', 'On'), this.matchSummary(), ...(this.activeMatch() ? [] : [this.rivalSummary(), this.rulesSummary()]), this.startSummary(), this.worldSummary()].join(' · ')
+      : L('Kapalı · hazır maçlar, dönem, botlar, para ve kurallar', 'Off · preset matches, era, bots, money and rules');
+    // Sağda botların davranış işaretleri kendi renkleriyle (kapalıyken soluk): görevler düğmesindeki işaretler gibi
+    const marks = TEAM_SITES.slice(1, this.enemies + 1)
+      .map((t, i) => `<span style="--tc:${t.color}">${mark(BEHAVIOR_MARK[this.sb.behaviors[i]], this.sandbox ? 'on' : '')}</span>`).join('');
+    return `<button class="mm-erken mm-sbbtn${this.sandbox ? ' on' : ''}" data-mm="sbopen">${SB_ORDER_ICON}<span><b>${L('Basic sandbox modu', 'Basic sandbox mode')}</b><small>${esc(state)}</small></span><i class="mm-sbmarks" aria-hidden="true">${marks}</i></button>`;
+  }
+
+  /**
+   * Basic sandbox modu penceresi (2026-12-14 yeniden; kullanıcı: "yerleşimleri iyi ayarla, tasarım yaratıcı olsun"). Solda
+   * seçimlerle değişen küçük sahne (sandboxScene.ts: saat, mevsim, dönem, botların davranışı) ve beş bölüm; sağda seçili bölüm,
+   * altta Tamam ve Oyuna başla. Kapalıyken bölümler kilitli, sahne soluk.
+   * 2026-12-15 (kullanıcı: "biraz daha askeri, görevler menüsü gibi"): harekât emri. Sahne künyeli keşif fotoğrafı (kapalıyken
+   * damgalı), seçenekler boyalı işaretlerle, para bölmeli gösterge, anahtarlar lambalı şalter.
    */
   private sandboxPop(): string {
-    const seg = `<div class="seg mm-mode"><button class="${this.sandbox ? '' : 'active'}" data-mm="sbmode" data-v="0">${L('Kapalı', 'Off')}</button><button class="${this.sandbox ? 'active' : ''}" data-mm="sbmode" data-v="1">${L('Açık', 'On')}</button></div>`;
-    const foot = `<div class="mm-sbfoot"><button data-mm="sbclose">${L('Tamam', 'Done')}</button><button class="primary" data-mm="start">${L('Oyuna başla', 'Start game')}</button></div>`;
-    const head = `<div class="mm-sbhead"><h3>${L('Basic sandbox modu', 'Basic sandbox mode')}</h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}">×</button></div>`;
-    if (!this.sandbox) {
-      return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">${head}
-        <p class="muted small">${L(
-          'Açınca harekâta istediğin parayla ve haritada seçtiğin yerde başlarsın; inşaat, araştırma ve üretim anında bitebilir, hangi botun hangi ülkeyle oynayacağını da seçersin. Botlar normal oynar.',
-          'When on, you start the campaign with the money you choose at the place you pick on the map; build, research and production can finish instantly, and you choose which nation each bot plays. Bots play normally.',
-        )}</p>${foot}</div></div>`;
-    }
-    const presets = SB_MONEY.map((v) => `<button class="${v === this.sbMoney ? 'active' : ''}" data-mm="sbmoney" data-v="${v}">${fmtKr(v)}</button>`).join('');
-    const toggles = SB_FAST.map(([k, tr, en]) => `<button class="${this.sbFast[k] ? 'on' : ''}" data-mm="sbfast" data-v="${k}" aria-pressed="${this.sbFast[k]}">${L(tr, en)}<small>${this.sbFast[k] ? L('anında', 'instant') : L('normal', 'normal')}</small></button>`).join('');
-    return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard">${head}
-      <div class="mm-sbcols">
-        <div class="mm-sbleft">
-          <label class="mm-label" for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
-          <div class="mm-sb"><input id="mm-sbmoney" name="sbmoney" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${this.sbMoney}"><span>kr</span></div>
-          <div class="mm-sbchips">${presets}</div>
-          <div class="mm-label">${L('Süreler', 'Timers')}</div>
-          <div class="pm-sb-row">${toggles}</div>
-          <p class="muted small">${L('Oyunda Menü’den de değiştirirsin. Botlar normal oynar.', 'You can change these in game from the Menu too. Bots play normally.')}</p>
-          <div class="mm-label">${L('Botların ülkesi', 'Bot nations')}</div>
-          <div class="mm-sbbots">${this.botRows()}</div>
-        </div>
-        <div class="mm-sbright">
-          <div class="mm-label">${L('Üs yeri', 'Base position')}</div>
-          ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, true)}
-          <p class="muted small">${this.sbAt ? L('Seçildi; değiştirmek için yeniden dokun.', 'Set; tap again to move it.') : L('Haritaya dokun (yoksa rastgele).', 'Tap the map (random otherwise).')}</p>
-        </div>
-      </div>${foot}
+    const on = this.sandbox;
+    const seg = `<div class="seg mm-mode"><button class="${on ? '' : 'active'}" data-mm="sbmode" data-v="0">${L('Kapalı', 'Off')}</button><button class="${on ? 'active' : ''}" data-mm="sbmode" data-v="1">${L('Açık', 'On')}</button></div>`;
+    const tabs: [SbTab, string, string, string][] = [
+      ['match', L('Hazır maçlar', 'Preset matches'), on ? this.matchSummary() : L('tek dokunuşla, dönemiyle', 'one tap, any era'), SB_ICONS.match],
+      ['rivals', L('Rakipler', 'Rivals'), on ? this.rivalSummary() : L('ülke ve davranış', 'nation, behaviour'), SB_ICONS.rivals],
+      ['start', L('Başlangıç', 'Start'), on ? this.startSummary() : L('para ve üs yeri', 'money and base'), SB_ICONS.start],
+      ['rules', L('Kurallar', 'Rules'), on ? this.rulesSummary() : L('süre, bedava, sonsuz', 'timers, free, endless'), SB_ICONS.rules],
+      ['world', L('Dünya', 'World'), on ? this.worldSummary() : L('saat ve mevsim', 'time and season'), SB_ICONS.world],
+    ];
+    // Kapalıyken gövde: ne olduğu ve beş bölümün ne değiştirdiği (düz satırlar, soldaki simgelerle)
+    const offList: [string, string, string][] = [
+      [SB_ICONS.match, L('Hazır maçlar', 'Presets'), L('Tek dokunuşla kurulan beş maç; pervaneliden jete, istediğin dönemden başla.', 'Five matches set up with one tap; start in any era, from pistons to jets.')],
+      [SB_ICONS.rivals, L('Rakipler', 'Rivals'), L('1–5 bot; her birinin ülkesi ve davranışı, barışçıldan saldırgana.', '1–5 bots; each one\'s nation and behaviour, from peaceful to aggressive.')],
+      [SB_ICONS.start, L('Başlangıç', 'Start'), L(`${fmtKr(SB_MONEY_MAX)} kr'ye kadar para; üssünü haritada sen seçersin.`, `Up to ${fmtKr(SB_MONEY_MAX)} kr; you pick your base on the map.`)],
+      [SB_ICONS.rules, L('Kurallar', 'Rules'), L('Anında biten işler, sınırsız yakıt ve mermi, personelsiz uçuş, her şey bedava, sonsuz oyun, 8× hız.', 'Instant jobs, unlimited fuel and ammo, no crews needed, everything free, endless game, 8× speed.')],
+      [SB_ICONS.world, L('Dünya', 'World'), L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')],
+    ];
+    const nav = tabs.map(([v, name, sum, icon]) => {
+      const cur = on && this.sbTab === v;
+      return `<button class="sbx-tab${cur ? ' active' : ''}" data-mm="sbtab" data-v="${v}" aria-pressed="${cur}"${on ? '' : ' disabled'}>${icon}<span><b>${name}</b><small>${esc(sum)}</small></span></button>`;
+    }).join('');
+    const scene = sandboxScene({
+      hour: this.clockStart(), winter: this.sbWinter(), player: TEAM_SITES[0].color, jets: this.sb.era >= 3,
+      bots: TEAM_SITES.slice(1, this.enemies + 1).map((t, i) => ({ color: t.color, b: this.sb.behaviors[i] })),
+    });
+    const body = !on
+      ? `<p class="sbx-off">${L(
+        'Açınca harekâtı kendi kurallarınla kurarsın. Kapalıyken oyun her zamanki gibi başlar.',
+        'When on, you set up the campaign with your own rules. When off, the game starts as usual.',
+      )}</p>
+      <ul class="sbx-offlist">${offList.map(([icon, name, text]) => `<li>${icon}<b>${name}</b><span>${text}</span></li>`).join('')}</ul>`
+      : this.sbTab === 'match' ? this.matchHtml() : this.sbTab === 'start' ? this.startHtml() : this.sbTab === 'rules' ? this.rulesHtml()
+        : this.sbTab === 'world' ? this.worldHtml() : this.rivalsHtml();
+    return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard sbx${on ? '' : ' off'}" role="dialog" aria-label="${L('Basic sandbox modu', 'Basic sandbox mode')}">
+      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b><span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span><span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
+      <section class="sbx-main">
+        <div class="sbx-head"><h3>${SB_ORDER_ICON}<span>${L('Basic sandbox modu', 'Basic sandbox mode')}</span></h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}" aria-label="${L('Kapat', 'Close')}">×</button></div>
+        <div class="sbx-body" data-tab="${on ? this.sbTab : 'off'}">${body}</div>
+        <div class="sbx-foot"><button data-mm="sbclose">${L('Tamam', 'Done')}</button><button class="primary" data-mm="start">${L('Oyuna başla', 'Start game')}</button></div>
+      </section>
     </div></div>`;
   }
 
-  /** Sandbox penceresinde bot başına ülke seçimi (renk, ad, seçim kutusu; "Rastgele" önce ve öteki botlardan farklı ülke alır). */
-  private botRows(): string {
+  /**
+   * Hazır maçlar (2026-12-15 kullanıcı isteği): solda tek dokunuşla öteki bölümleri dolduran beş maç ve oyuncunun kendi maçı, sağda
+   * başlangıç dönemi (kutucukta seçili ülkenin o dönemki avcısı) ve dönemin ne verdiği. Sonradan değişen ayar maçın işaretini
+   * kaldırır; "Kendi maçın" o hâli saklar.
+   */
+  private matchHtml(): string {
+    const cur = this.activeMatch();
+    const row = (id: string, m: Mark, name: string, desc: string, inner = '', side = ''): string => `<div class="sbx-set${cur === id ? ' on' : ''}">
+        <button data-mm="sbset" data-v="${id}" aria-pressed="${cur === id}">${mark(m, cur === id ? 'on' : '')}<span class="sbx-txt"><b>${name}</b><small>${desc}</small></span>${inner}</button>${side}</div>`;
+    const presets = PRESETS.map((p) => row(p.id, p.mark, L(...p.name), L(...p.desc))).join('');
+    const m = this.sbMine;
+    const own = m
+      ? row('mine', 'star', L('Kendi maçın', 'Your own match'),
+        esc([eraName(m.era), rivalText(m.enemies, m.behaviors), m.free ? L('bedava', 'free') : `${fmtKr(m.money)} kr`].join('; ')), '',
+        cur === 'mine' ? '' : `<button class="sbx-save${this.sbArm ? ' arm' : ''}" data-mm="sbsave">${this.sbArm ? L('Emin misin?', 'Are you sure?') : L('Üstüne yaz', 'Overwrite')}</button>`)
+      : row('mine', 'star', L('Kendi maçın', 'Your own match'), L('Şu anki ayarlarını sakla', 'Keep your current settings'), `<em class="sbx-save">${L('Kaydet', 'Save')}</em>`);
+    const era = this.sb.era;
+    const nation = nationOf(this.nation) ?? NATIONS[0];
+    const tiles = START_ERAS.map((e) => `<button class="sbx-tile era${e === era ? ' active' : ''}" data-mm="sbera" data-v="${e}" aria-pressed="${e === era}">${
+      eraTile(e, `${import.meta.env.BASE_URL}uretim/kart-${eraFleet(e, nation.id, 0).fighter}.webp`, this.sbWinter())}<span><b>${eraName(e)}</b></span></button>`).join('');
+    const fleet = eraFleet(era, nation.id, 0);
+    const open = eraAircraft(era, nation.id);
+    const st = ERA_START[era];
+    const fact = (k: string, v: string): string => `<dt>${k}</dt><dd>${v}</dd>`;
+    return `<div class="sbx-cols sbx-match">
+      <div><div class="sbx-h">${L('Hazır maçlar', 'Preset matches')}</div>${presets}${own}</div>
+      <div>
+        <div class="sbx-h">${L('Başlangıç dönemi', 'Starting era')}</div>
+        <div class="sbx-tiles s2">${tiles}</div>
+        <dl class="sbx-facts">${fact(esc(originName(nation.origin)), esc(fleetText(fleet)))}${
+          fact(L('Araştırılmış', 'Researched'), open.open >= open.all ? L(`${open.all} uçağın hepsi`, `all ${open.all} aircraft`) : L(`${open.open} / ${open.all} uçak`, `${open.open} of ${open.all} aircraft`))}${
+          fact(L('Herkese', 'Everyone'), this.sb.free ? L(`${st.mines} maden`, count(st.mines, 'mine')) : L(`${st.mines} maden; botlara ${fmtKr(st.money)} kr`, `${count(st.mines, 'mine')}; bots get ${fmtKr(st.money)} kr`))}</dl>
+        <p class="sbx-note">${L('Dönem bütün taraflar için aynı. Ülkeni başlarken seçersin.', 'The era is the same for every side. You pick your nation when you start.')}</p>
+      </div>
+    </div>`;
+  }
+
+  /** Davranış seçici: dört boyalı işaret (hangar, kalkan, uçak, bomba), seçili olan takımın renginde (i < 0: bütün botlar). */
+  private meter(i: number, cur: Behavior | null, color: string, label: string): string {
+    return `<span class="sbx-meter" style="--tc:${color}" role="group" aria-label="${esc(label)}">${BEHAVIORS.map((b) =>
+      `<button class="${b === cur ? 'cur' : ''}" data-mm="sbbeh" data-i="${i}" data-v="${b}" title="${esc(behaviorLabel(b))}" aria-label="${esc(behaviorLabel(b))}" aria-pressed="${b === cur}">${mark(BEHAVIOR_MARK[b])}</button>`).join('')}</span>`;
+  }
+
+  /**
+   * Rakipler: bot sayısı; bot başına ülke ve davranış (birden çok botta önce hepsine birden); altta dört davranışın ne yaptığı,
+   * son dokunulan (ya da botların ortak) davranış vurgulu.
+   */
+  private rivalsHtml(): string {
+    const n = this.enemies;
     const opts = (sel: NationId | null) => [`<option value=""${sel ? '' : ' selected'}>${L('Rastgele', 'Random')}</option>`,
-      ...NATIONS.map((n) => `<option value="${n.id}"${n.id === sel ? ' selected' : ''}>${esc(originName(n.origin))}</option>`)].join('');
-    return TEAM_SITES.slice(1, this.enemies + 1).map((t, i) => `<label class="mm-sbbot"><i style="background:${t.color}"></i><span>${esc(t.name)}</span>
-      <select name="sbbot" data-i="${i}" aria-label="${esc(L(`${t.name} botunun ülkesi`, `${t.name} bot's nation`))}">${opts(this.sbBots[i])}</select></label>`).join('');
+      ...NATIONS.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(originName(x.origin))}</option>`)].join('');
+    const all = this.sb.behaviors.slice(0, n);
+    const same = all.every((b) => b === all[0]) ? all[0] : null;
+    const rows = TEAM_SITES.slice(1, n + 1).map((t, i) => `<div class="sbx-bot">
+        <span class="sbx-who"><i style="border-color:${t.color}"></i>${esc(t.name)}</span>
+        <select name="sbbot" data-i="${i}" aria-label="${esc(L(`${t.name} botunun ülkesi`, `${t.name} bot's nation`))}">${opts(this.sb.bots[i])}</select>
+        ${this.meter(i, this.sb.behaviors[i], t.color, L(`${t.name} botunun davranışı`, `${t.name} bot's behaviour`))}<span class="sbx-lv">${behaviorLabel(this.sb.behaviors[i])}</span>
+      </div>`).join('');
+    const allRow = n > 1 ? `<div class="sbx-bot all">
+        <span class="sbx-who">${L('Hepsi', 'All')}</span><span class="sbx-note">${L('Bütün botlara aynı davranış', 'Same behaviour for every bot')}</span>
+        ${this.meter(-1, same, '#cfd8d3', L('Bütün botların davranışı', 'Every bot\'s behaviour'))}<span class="sbx-lv">${same ? behaviorLabel(same) : L('Karışık', 'Mixed')}</span>
+      </div>` : '';
+    // Bot sayısı görevlerdeki gibi: beş uçak işareti, seçilen kadarı boyalı
+    const count = Array.from({ length: MAX_ENEMIES }, (_, k) => k + 1)
+      .map((k) => `<button class="${k <= n ? 'lit' : ''}" data-mm="enemies" data-v="${k}" aria-pressed="${k === n}" aria-label="${k} bot" title="${k} bot">${mark('plane')}</button>`).join('');
+    const hint = this.sbHint ?? same ?? 'normal';
+    const legend = BEHAVIORS.map((b) => `<li class="${b === hint ? 'on' : ''}">${mark(BEHAVIOR_MARK[b])}<b>${behaviorLabel(b)}</b><span>${L(BEHAVIOR_TEXT[b][2], BEHAVIOR_TEXT[b][3])}</span></li>`).join('');
+    return `<div class="sbx-h"><span>${L('Bot sayısı', 'Bots')}</span><span class="sbx-count">${count}</span><em>${n} / ${MAX_ENEMIES}</em></div>
+      <div class="sbx-bots">${allRow}${rows}</div>
+      <ul class="sbx-legend">${legend}</ul>`;
+  }
+
+  /** Başlangıç: para (kutu ve basamaklı kaydırıcı, en çok 1.000.000 kr) ve haritada üs yeri. */
+  private startHtml(): string {
+    const free = this.sb.free;
+    const idx = stepOf(this.sb.money);
+    const pct = (k: number) => `${((k / (SB_STEPS.length - 1)) * 100).toFixed(1)}%`;
+    const usual = ERA_START[this.sb.era].money;
+    return `<div class="sbx-cols sbx-start">
+      <div>
+        <label class="sbx-h" for="mm-sbmoney">${L('Başlangıç parası', 'Starting money')}</label>
+        <div class="sbx-pad"><div class="sbx-amt"><input id="mm-sbmoney" name="sbmoney" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${fmtKr(this.sb.money)}"${free ? ' disabled' : ''}><span>kr</span>${free ? sbStamp(L('BEDAVA', 'FREE')) : ''}</div>
+        <div class="sbx-slide"><input class="sbx-range" name="sbmoneyr" type="range" min="0" max="${SB_STEPS.length - 1}" step="1" value="${idx}" style="--p:${pct(idx)}"${free ? ' disabled' : ''} aria-label="${L('Başlangıç parası', 'Starting money')}">
+          <div class="sbx-scale" aria-hidden="true"><span>0</span><span class="n" style="--f:${(stepOf(usual) / (SB_STEPS.length - 1)).toFixed(3)}">${L('normal', 'normal')}</span><span>${L('1 milyon', '1 million')}</span></div></div>
+        <p class="sbx-cap sbx-moneycap">${free ? L('Her şey bedava açık: para kullanılmaz.', 'Everything is free: money is not used.')
+          : L(`En çok ${fmtKr(SB_MONEY_MAX)} kr. Yalnız senin paran: botlar ${fmtKr(usual)} kr ile başlar.`,
+            `Up to ${fmtKr(SB_MONEY_MAX)} kr. Only your money: bots start with ${fmtKr(usual)} kr.`)}</p>
+        ${free ? '' : `<p class="sbx-note">${L('Paran biterse maç içinde Hazine\'den yeniden bu tutara çıkarırsın.', 'If you run out, refill to this amount in the Treasury during the game.')}</p>`}</div>
+      </div>
+      <div class="sbx-base">
+        <div class="sbx-h">${L('Üs yeri', 'Base position')}</div>
+        <div class="sbx-pad">${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size, true)}
+        <p class="sbx-note">${this.sbAt ? L('Seçildi; değiştirmek için yeniden dokun.', 'Set; tap again to move it.') : L('Haritaya dokun; dokunmazsan rastgele.', 'Tap the map; random if you don\'t.')}</p></div>
+      </div>
+    </div>`;
+  }
+
+  /** Kurallar: yalnız oyuncuya (anında bitenler, sınırsız yakıt ve mermi, personel) ve herkese (bedava, oyun sonu, 8× hız). */
+  private rulesHtml(): string {
+    const sw = (mm: string, v: string, on: boolean, label: string) =>
+      `<button class="sbx-sw${on ? ' on' : ''}" data-mm="${mm}"${v ? ` data-v="${v}"` : ''} role="switch" aria-checked="${on}" aria-label="${esc(label)}"><u></u><i></i></button>`;
+    const row = (m: Mark, lit: boolean, name: string, desc: string, ctl: string) => `<div class="sbx-row">${mark(m, lit ? 'on' : '')}<span class="sbx-txt"><b>${name}</b><small>${desc}</small></span>${ctl}</div>`;
+    const chips = SB_FAST.map(([k, tr, en, m]) => `<button class="sbx-chip${this.sb.fast[k] ? ' on' : ''}" data-mm="sbfast" data-v="${k}" aria-pressed="${!!this.sb.fast[k]}">${mark(m)}<span>${L(tr, en)}</span></button>`).join('');
+    const supply = L('Sınırsız yakıt ve mermi', 'Unlimited fuel and ammo');
+    const crew = L('Personel gerekmez', 'No personnel needed');
+    const free = L('Her şey bedava', 'Everything is free');
+    const speed = L('8× hız', '8× speed');
+    const end = `<span class="seg sbx-seg"><button class="${this.sb.endless ? '' : 'active'}" data-mm="sbend" data-v="0">${L('Son kalan', 'Last one')}</button><button class="${this.sb.endless ? 'active' : ''}" data-mm="sbend" data-v="1">${L('Sonsuz', 'Endless')}</button></span>`;
+    return `<div class="sbx-cols">
+      <div>
+        <div class="sbx-h">${L('Yalnız senin için', 'Just for you')}</div>
+        <div class="sbx-row col">${mark('watch', SB_FAST.some(([k]) => this.sb.fast[k]) ? 'on' : '')}<span class="sbx-txt"><b>${L('Anında biter', 'Finishes instantly')}</b><small>${L('Süre beklenmez; bedeli yine ödenir.', 'No waiting; the cost is still paid.')}</small></span><div class="sbx-chips">${chips}</div></div>
+        ${row('can', !!this.sb.fast.supply, supply, L('Bomba ve roket yine sayılır.', 'Bombs and rockets still count.'), sw('sbfast', 'supply', !!this.sb.fast.supply, supply))}
+        ${row('crew', this.sb.fast.noCrew, crew, L('Ev kurmadan uçak üretir ve uçurursun.', 'Build and fly aircraft without houses.'), sw('sbfast', 'noCrew', this.sb.fast.noCrew, crew))}
+      </div>
+      <div>
+        <div class="sbx-h">${L('Herkes için', 'For everyone')}</div>
+        ${row('coin', this.sb.free, free, L('Kimse para harcamaz, botlar da.', 'Nobody spends money, bots included.'), sw('sbfree', '', this.sb.free, free))}
+        ${row('flag', this.sb.endless, L('Oyun sonu', 'End of game'), this.sb.endless ? L('Kimse elenmez; istediğin kadar oyna.', 'Nobody is knocked out; play as long as you like.') : L('Son kalan taraf kazanır.', 'The last side standing wins.'), end)}
+        ${row('fast', this.sb.speed8, speed, L('Hız düğmelerine 8× eklenir.', 'Adds 8× to the speed buttons.'), sw('sbspeed', '', this.sb.speed8, speed))}
+      </div>
+    </div>`;
+  }
+
+  /** Dünya: başlangıç saati (gök kutucukları) ve gün akışı, mevsim. */
+  private worldHtml(): string {
+    const start = this.clockStart();
+    const flow = this.clockFlow();
+    const winter = this.sbWinter();
+    const clocks = SB_CLOCKS.map(([h, tr, en]) => `<button class="sbx-tile${h === start ? ' active' : ''}" data-mm="sbclock" data-v="${h}" aria-pressed="${h === start}">${skyTile(h, winter)}<span><b>${L(tr, en)}</b><small>${String(h).padStart(2, '0')}:00</small></span></button>`).join('');
+    const flows = SB_FLOWS.map(([r, tr, en]) => `<button class="${r === flow ? 'active' : ''}" data-mm="sbflow" data-v="${r}">${L(tr, en)}</button>`).join('');
+    const seasons: [SbSeason, string, string][] = [['auto', 'Takvime göre', 'By calendar'], ['summer', 'Yaz', 'Summer'], ['winter', 'Kış', 'Winter']];
+    const seasonBtns = seasons.map(([s, tr, en]) => `<button class="sbx-tile${s === this.sb.season ? ' active' : ''}" data-mm="sbseason" data-v="${s}" aria-pressed="${s === this.sb.season}">${seasonTile(s)}<span><b>${L(tr, en)}</b>${s === 'auto' ? `<small>${calendarWinter() ? L('şu an kış', 'winter now') : L('şu an yaz', 'summer now')}</small>` : ''}</span></button>`).join('');
+    return `<div class="sbx-h"><span>${L('Başlangıç saati', 'Starting time')}</span><span class="sbx-flow">${L('Gün akışı', 'Day flow')}<span class="seg sbx-seg">${flows}</span></span></div>
+      <div class="sbx-tiles">${clocks}</div>
+      <div class="sbx-h">${L('Mevsim', 'Season')}</div>
+      <div class="sbx-tiles s3">${seasonBtns}</div>`;
+  }
+
+  /** Şu anki ayarları "Kendi maçın" olarak sakla. */
+  private keepMatch(): void {
+    this.sbMine = matchOf(this.sb, this.enemies);
+    this.sbPick = 'mine';
+    saveMine(this.sbMine);
+  }
+
+  /** Para kutusu ya da kaydırıcı değişti: öbürü ve özetler yeniden çizilmeden güncellenir (yazarken odak kalsın). */
+  private syncMoney(src: HTMLInputElement): void {
+    const box = this.el.querySelector<HTMLInputElement>('input[name="sbmoney"]');
+    const range = this.el.querySelector<HTMLInputElement>('input[name="sbmoneyr"]');
+    if (box && box !== src) box.value = fmtKr(this.sb.money);
+    if (range) {
+      const k = stepOf(this.sb.money);
+      if (range !== src) range.value = String(k);
+      range.style.setProperty('--p', `${((k / (SB_STEPS.length - 1)) * 100).toFixed(1)}%`);
+    }
+    for (const [tab, text] of [['start', this.startSummary()], ['match', this.matchSummary()]]) {
+      const sum = this.el.querySelector(`.sbx-tab[data-v="${tab}"] small`);
+      if (sum) sum.textContent = text;
+    }
   }
 
   /** "En yakın düşman üssü" satırı ve "Yeni yerler" düğmesi. */
@@ -581,6 +875,7 @@ export class MainMenu {
     }
     const b = t.closest<HTMLElement>('[data-mm]');
     if (!b) return;
+    if (b.dataset.mm !== 'sbsave') this.sbArm = false;
     switch (b.dataset.mm) {
       case 'sbopen':
         this.sbOpen = true;
@@ -592,13 +887,73 @@ export class MainMenu {
         this.sbOpen = false;
         this.render();
         return;
-      case 'sbmoney':
-        this.sbMoney = Number(b.dataset.v);
+      case 'sbtab':
+        this.sbTab = b.dataset.v as SbTab;
+        this.render();
+        return;
+      case 'sbset': {
+        // Hazır maç ya da kendi maçı; kendi maçı henüz yoksa şu anki ayarlar saklanır
+        const id = b.dataset.v!;
+        const p = PRESETS.find((x) => x.id === id);
+        if (p) this.enemies = applyPreset(this.sb, p);
+        else if (this.sbMine) {
+          const { enemies, ...c } = matchOf(this.sbMine, this.sbMine.enemies);
+          this.enemies = enemies;
+          this.sb = c;
+        } else this.keepMatch();
+        this.sbPick = id;
+        this.sbHint = null;
+        this.render();
+        return;
+      }
+      case 'sbsave':
+        // Saklanan maçın üstüne yazmadan önce ikinci dokunuş
+        if (this.sbArm) this.keepMatch();
+        this.sbArm = !this.sbArm;
+        this.render();
+        return;
+      case 'sbera':
+        setEra(this.sb, this.enemies, Number(b.dataset.v) as StartEra);
+        this.render();
+        return;
+      case 'sbbeh': {
+        // Davranış ölçeği: bot başına ya da (i < 0) bütün botlar
+        const v = b.dataset.v as Behavior;
+        const i = Number(b.dataset.i);
+        if (!BEHAVIORS.includes(v)) return;
+        if (i < 0) this.sb.behaviors.fill(v);
+        else if (i < MAX_ENEMIES) this.sb.behaviors[i] = v;
+        this.sbHint = v;
+        this.render();
+        return;
+      }
+      case 'sbfree':
+        this.sb.free = !this.sb.free;
+        this.render();
+        return;
+      case 'sbend':
+        this.sb.endless = b.dataset.v === '1';
+        this.render();
+        return;
+      case 'sbspeed':
+        this.sb.speed8 = !this.sb.speed8;
+        this.render();
+        return;
+      case 'sbclock':
+        this.sb.start = Number(b.dataset.v);
+        this.render();
+        return;
+      case 'sbflow':
+        this.sb.flow = Number(b.dataset.v);
+        this.render();
+        return;
+      case 'sbseason':
+        this.sb.season = b.dataset.v as SbSeason;
         this.render();
         return;
       case 'sbfast': {
-        const k = b.dataset.v as keyof Sandbox;
-        this.sbFast[k] = !this.sbFast[k];
+        const k = b.dataset.v as SandboxKey;
+        this.sb.fast[k] = !this.sb.fast[k];
         this.render();
         return;
       }
@@ -774,6 +1129,8 @@ export class MainMenu {
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
+    const era = this.sandboxOn() ? this.sb.era : 1;
+    const mines = ERA_START[era].mines;
     const foes = TEAM_SITES.slice(1, this.enemies + 1)
       .map((t) => `<span class="mm-foe"><i style="background:${t.color}"></i>${t.name}</span>`).join('');
     const maps = MAPS.map((m) => `<button class="mm-mapcard ${m.id === this.mapId ? 'active' : ''}" data-mm="map" data-v="${m.id}" title="${esc(m.desc)}">
@@ -845,7 +1202,7 @@ export class MainMenu {
             <div class="mm-label">${L('Düşman sayısı', 'Enemies')}</div>
             <div class="seg">${enemyBtns}</div>
             <div class="mm-foes">${foes}</div>
-            <p class="muted small">${L('Herkes herkese karşı. Her ülke ana hava üssü, uçak fabrikası, 1 maden ocağı ve 4 evle başlar.', 'Free for all. Every country starts with a main airbase, an aircraft factory, 1 mine and 4 houses.')}</p>
+            <p class="muted small">${L(`Herkes herkese karşı. Her ülke ana hava üssü, uçak fabrikası, ${mines} maden ocağı ve 4 evle başlar.`, `Free for all. Every country starts with a main airbase, an aircraft factory, ${count(mines, 'mine')} and 4 houses.`)}</p>
           </div>
           ${siteMap(this.mapId, this.currentLayout()?.sites ?? null, this.size)}
         </div>
@@ -854,6 +1211,13 @@ export class MainMenu {
           : L('Misafir olarak oynuyorsun: oyun kapanınca ilerleme silinir. Kaydetmek için sağ üstten <b>giriş yap</b>.', 'You are playing as a guest: progress is lost when the game closes. To save, <b>log in</b> at the top right.')}
           <span class="mm-legal"><a href="${legalUrl('privacy', LANG === 'en')}" target="_blank" rel="noopener">${L('Gizlilik', 'Privacy')}</a> · <a href="${legalUrl('kvkk', LANG === 'en')}" target="_blank" rel="noopener">KVKK</a></span></p>${socialLinks()}</div>
         </div>`;
+    // Sandbox penceresi her seçimde yeniden çizilir: aynı bölümde kaydırma yeri ve klavye odağı korunur
+    const sbPrev = this.el.querySelector<HTMLElement>('.sbx-body');
+    const sbKeep = sbPrev ? { tab: sbPrev.dataset.tab, top: sbPrev.scrollTop } : null;
+    const fa = document.activeElement instanceof HTMLElement && document.activeElement.closest('.mm-sbpop') ? document.activeElement : null;
+    const faKey = !fa ? null : fa.dataset.mm
+      ? `[data-mm="${fa.dataset.mm}"]${fa.dataset.v !== undefined ? `[data-v="${fa.dataset.v}"]` : ''}${fa.dataset.i !== undefined ? `[data-i="${fa.dataset.i}"]` : ''}`
+      : fa.getAttribute('name') ? `[name="${fa.getAttribute('name')}"]${fa.dataset.i !== undefined ? `[data-i="${fa.dataset.i}"]` : ''}` : null;
     this.el.innerHTML = `
       <div class="mm-veil"></div>
       <div class="mm-top"><h1 class="mm-brand">WarSimBox${EARLY ? ` <button class="mm-ea" data-mm="welcome" title="${L('Erken erişim hakkında', 'About early access')}">${L('Erken erişim', 'Early access')}</button>` : ''}</h1>${top}</div>
@@ -869,7 +1233,10 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation) : ''}`;
+      </div>${EARLY && this.sbOpen && !this.gated() ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}`;
+    const sbNext = this.el.querySelector<HTMLElement>('.sbx-body');
+    if (sbNext && sbKeep && sbKeep.tab === sbNext.dataset.tab) sbNext.scrollTop = sbKeep.top;
+    if (faKey) this.el.querySelector<HTMLElement>(`.mm-sbpop ${faKey}`)?.focus({ preventScroll: true });
     // Yılbaşı süsü (erken erişim): örtünün üstünde, kartların arkasında kar
     attachSnow(this.el, this.el.querySelector('.mm-veil')?.nextSibling ?? null);
     syncNewsMarks();
