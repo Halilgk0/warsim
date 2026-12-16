@@ -371,7 +371,7 @@ export class GameRenderer {
     const px = (): THREE.Texture => new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }), 'tek'));
     setTextureUploader((list) => Promise.all(list.map((t) => new Promise<void>((done) => this.uploads.push({ t, done })))).then(() => undefined));
-    // Ok biçimli simge: burun +Z, XZ düzleminde
+    // Ok biçimli simge: ucu +Z, XZ düzleminde (rotateX yeter; fazladan yarım tur ilk sürümden beri okları ters gösteriyordu, 2026-12-16)
     const arrow = new THREE.Shape();
     arrow.moveTo(0, 1);
     arrow.lineTo(0.62, -0.75);
@@ -379,7 +379,7 @@ export class GameRenderer {
     arrow.lineTo(-0.62, -0.75);
     arrow.lineTo(0, 1);
     this.icons = new THREE.InstancedMesh(
-      new THREE.ShapeGeometry(arrow).rotateX(Math.PI / 2).rotateY(Math.PI),
+      new THREE.ShapeGeometry(arrow).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
       MAX_AC,
     );
