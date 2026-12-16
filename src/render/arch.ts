@@ -623,8 +623,9 @@ const COLOR = /* glsl */ `
         }
         vec3 glass = mix( inner, sky * 0.85, fres * glassOk );
         c = mix( c, glass, win.x );
-        // Gece ışığı: pencerelerin bir kısmı sıcak sarı (karartma: seyrek)
-        float lit = step( 0.72, aHash( vec3( win.z, floor( vAP.x / 50.0 ), floor( vAP.z / 50.0 ) ) ) ) * glassOk;
+        // Gece ışığı: pencerelerin bir kısmı sıcak sarı (karartma: seyrek). Çeşme ve havuz suyu (s 19) cam gibi yansıtır ama yanmaz:
+        // suyun bir kısmı gece sarı parlıyordu (2026-12-16)
+        float lit = s == 19 ? 0.0 : step( 0.72, aHash( vec3( win.z, floor( vAP.x / 50.0 ), floor( vAP.z / 50.0 ) ) ) ) * glassOk;
         aEmit = vec3( 1.0, 0.72, 0.4 ) * 0.9 * lit * archNight * archLit * win.x;
       }
     }

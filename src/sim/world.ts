@@ -16,7 +16,7 @@ import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, filletPath, type
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
-import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, type StructureKind } from './structures/structure';
+import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintsOverlap, type StructureKind } from './structures/structure';
 import {
   GRID, LOT_LINE, ROAD_MAX, ROAD_MIN, ROAD_REACH, ROAD_SLOPE, ROAD_VERGE, TOWN_ROAD, lotAt, nearestRoad, projectOnRoad, roadComponents, roadHitsRect, type Road,
 } from './roads';
@@ -53,6 +53,13 @@ const causeText = (c: string): string => (EN ? CAUSE_EN[c] ?? c : c);
 
 /** Kendi yapılarından en fazla bu uzaklıkta inşa edilebilir (m). */
 export const TERRITORY = 30000;
+/**
+ * İnşaatta ve yolda su sınırı (m): bundan alçak zemin su sayılır. Ekranda suyun göründüğü kotun ortalaması: boyalı zeminde kıyı çizgisi
+ * ±1 m oynar (groundPaint.ts wob) ve suyun ilk 10–35 cm'si kum gibi görünür. 2026-12-16'ya dek 2 m'ydi (oyuncu bildirimi): alçak
+ * kıyılarda sudan yüzlerce metre içerideki kuru çayıra da kurulamıyordu. Kuru görünüp yasak olan yer 200 km'lik Anakara'da 169 → 14 km².
+ * Kurulan yapının zemini en az 6 m'ye dolar, yol su düzeyinden aşağı çizilmez (groundLevel).
+ */
+export const BUILD_WET = -0.25;
 /** Son hava üssünü kaybeden tarafın yenisini kurmaya başlaması için süre (s); kuramazsa elenir. */
 export const LAST_STAND = 300;
 /**
@@ -967,18 +974,28 @@ export class World {
   }
 
   /** Bir yapı için verilen halkada uygun yer (senaryo kurulumu ve yapay zekâ inşaatı). */
-  /** Uygun yer ara (free: para ve inşaat sırası sorulmaz; harekât başlangıç yapıları için). */
-  findSpot(team: number, kind: StructureKind, cx: number, cz: number, rMin: number, rMax: number, seed = 0, heading = 0, free = false, noRoad = false): { x: number; z: number } | null {
+  /**
+   * Uygun yer ara (free: para ve inşaat sırası sorulmaz; harekât başlangıç yapıları için). avoid: istenmeyen nokta, ancak başka uygun
+   * yer yoksa alınır (botun yeni bataryası yıkıntıdan uzak dursun).
+   */
+  findSpot(
+    team: number, kind: StructureKind, cx: number, cz: number, rMin: number, rMax: number, seed = 0, heading = 0, free = false, noRoad = false,
+    avoid?: (x: number, z: number) => boolean,
+  ): { x: number; z: number } | null {
+    let spare: { x: number; z: number } | null = null;
     for (let r = rMin; r <= rMax; r += 120) {
       const n = r < 1 ? 1 : Math.max(8, Math.round((2 * Math.PI * r) / 90));
       for (let i = 0; i < n; i++) {
         const a = ((i + seed * 0.37) / n) * Math.PI * 2;
         const x = cx + Math.cos(a) * r;
         const z = cz + Math.sin(a) * r;
-        if (this.checkPlacement(team, kind, x, z, heading, null, free, noRoad).ok) return { x, z };
+        const bad = avoid?.(x, z);
+        if ((bad && spare) || !this.checkPlacement(team, kind, x, z, heading, null, free, noRoad).ok) continue;
+        if (!bad) return { x, z };
+        spare = { x, z };
       }
     }
-    return null;
+    return spare;
   }
 
   // ------------------------------------------------------------------ sorgular
@@ -1164,7 +1181,7 @@ export class World {
       const z = az + dz * step * i;
       if (Math.abs(x) > MAP_HALF * 0.97 || Math.abs(z) > MAP_HALF * 0.97) return fail(L('Harita dışında', 'Outside the map'));
       const h = terrainHeight(x, z);
-      if (h < 2) return fail(L('Yol suya giremez', 'A road cannot cross water'));
+      if (h < BUILD_WET) return fail(L('Yol suya giremez', 'A road cannot cross water'));
       if (Math.abs(h - prev) / step > ROAD_SLOPE) return fail(L('Yol için çok dik', 'Too steep for a road'));
       prev = h;
       // Mevcut bir yolun üstüne binme (kesişmek serbest: yalnız aynı doğrultuda üst üste gelen yol)
@@ -1247,7 +1264,7 @@ export class World {
   checkPlacement(team: number, kind: StructureKind, x: number, z: number, headingRad: number, attachTo: number | null = null, free = false, noRoad = false): PlacementCheck {
     const def = STRUCTURE_DEFS[kind];
     const research = this.teams[team].research;
-    const stats = footprintStats(x, z, def.halfW, def.halfL, headingRad);
+    const stats = footprintStats(x, z, def.halfW, def.halfL, headingRad, BUILD_WET);
     const elevation = Math.max(stats.mean, 6);
     const fail = (reason: string) => ({ ok: false, reason, elevation });
     if (def.requires && !research.has(def.requires)) return fail(`${L('Araştırma gerekli', 'Research required')}: ${TECH_BY_ID[def.requires].name}`);
@@ -1344,6 +1361,7 @@ export class World {
     flattenStructure(s.kind, x, z, headingRad, chk.elevation);
     s.pos.set(x, chk.elevation, z);
     s.heading = headingRad;
+    this.clearRuinsUnder(s);
     this.log(L(`${s.name} taşındı`, `${s.name} moved`), s.team, 'build');
     return true;
   }
@@ -1370,6 +1388,24 @@ export class World {
     if (back > 0) this.earn(s.team, back, `${L('Yıkım', 'Demolition')}: ${s.def.name}`, 'refund');
     this.log(L(`${s.name} yıkıldı`, `${s.name} demolished`), s.team, 'build');
     return true;
+  }
+
+  /**
+   * Yeni kurulan ya da taşınan yapının tabanına giren yıkıntılar kalkar (2026-12-16, her tür ve her taraf): yapı enkazın içinden
+   * yükseliyor, yıkıntı dokunuşu da kapıyordu. Yıkıntıyı vuran kolun görev sonucu önce yazılır (inince "imha edildi" yerine bölge
+   * sonucu çıkardı); ona giden düşman kolu aynı yerdeki yeni yapıyı hedef alır.
+   */
+  private clearRuinsUnder(s: Structure): void {
+    for (let i = this.structures.length - 1; i >= 0; i--) {
+      const o = this.structures[i];
+      if (o === s || !o.destroyed || !footprintsOverlap(o, s)) continue;
+      for (const fl of this.flights) {
+        if (fl.plan.targetStructureId !== o.id) continue;
+        if (fl.stats.targetDamage > 0) this.finishMission(fl);
+        if (fl.team !== s.team) fl.plan.targetStructureId = s.id;
+      }
+      this.structures.splice(i, 1);
+    }
   }
 
   /** Hava üssünün yanına bağlı uçak fabrikası. */
@@ -1408,6 +1444,7 @@ export class World {
     s.richness = rich;
     s.attachedTo = attachTo;
     this.structures.push(s);
+    this.clearRuinsUnder(s);
     if (kind === 'townhall') this.addRoad(team, ...World.townRoad(x, z, headingRad));
     if (kind === 'firestation') this.countStaff(team);
     this.log(L(`${s.name}: inşaat başladı (${def.buildTime} sn)`, `${s.name}: construction started (${def.buildTime} s)`), team, 'build');

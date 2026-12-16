@@ -32,6 +32,22 @@ const BOT_GUNS: AAWeaponId[][] = [
   ['aa105', 'aa94', 'aa85', 'aa88', 'aa40', 'aa37', 'aa20', 'mg'],
 ];
 
+/**
+ * Yıkılan batarya ve radar (2026-12-16, oyuncu bildirimi: "üssün yanında yıkılan bataryanın tam üstüne hemen yenisini kuruyor"): bot
+ * yerine yenisini REBUILD_WAIT sn sonra, yıkıntıdan en az RUIN_GAP m uzağa kurar. Eskiden yıkılan batarya ilk turda (3 sn) eksik
+ * sayılıyor, yer araması aynı noktadan başladığı için yenisi yıkıntının tam üstüne geliyordu: baskının açtığı gedik 1–2 dakikada
+ * kapanıyordu (tools/sim/bot_savunma).
+ */
+const REBUILD_WAIT = 600;
+const RUIN_GAP = 250;
+/** Bataryanın koruduğu çevre (m): bu kadar yakınında batarya olan nokta yenisini istemez, oradaki eski yıkıntı kalkar. */
+const GUARD_R = 1500;
+/**
+ * Yıkılalı REBUILD_WAIT geçti mi. O zamana dek yapı yerinde sayılır: hem sayıda hem koruduğu noktada (bot çoğu zaman bir batarya eksiktir;
+ * yalnız sayıda beklenince sıradaki bataryasını 2 sn sonra boşalan noktaya kuruyordu).
+ */
+const longGone = (world: World, s: Structure): boolean => s.destroyed && world.time - s.lastHit >= REBUILD_WAIT;
+
 /** Sınıfta açık olan ilk top. */
 const classGun = (cls: number, r: Research): AAWeaponId => BOT_GUNS[cls].find((g) => r.has(AA_WEAPONS[g].requires ?? undefined)) ?? 'mg';
 
@@ -475,7 +491,10 @@ export class Commander {
       if (!peaceful) this.rebalance(world);
     }
     if (this.opts.upgrades && !saving) this.upgradeDefenses(world);
-    if (this.opts.production && !saving) this.ensureDefenses(world);
+    if (this.opts.production && !saving) {
+      this.ensureDefenses(world);
+      this.clearRuins(world);
+    }
     if (this.opts.cap && !peaceful && this.capCooldown <= 0) this.maintainCap(world);
     const attacks = this.attacks;
     const tempo = tempoOf(this.opts.behavior);
@@ -710,7 +729,8 @@ export class Commander {
     let aa = 0;
     let radar = 0;
     for (const s of world.structures) {
-      if (s.team !== this.team || s.destroyed) continue;
+      // Yeni yıkılan sayıma girer: yerine yenisi istenmez, askerî fon da onun parasını tutmaz
+      if (s.team !== this.team || longGone(world, s)) continue;
       if (s.kind === 'aa') aa++;
       else if (s.kind === 'radar') radar++;
     }
@@ -970,16 +990,32 @@ export class Commander {
     if (need.price > budget) return;
     const base = world.airbasesOf(this.team)[0];
     if (!base) return;
+    // Yıkıntıdan uzağa (dar adada başka yer yoksa yanına ya da üstüne: altında kalan yıkıntı kalkar)
+    const ruins = world.structures.filter((s) => s.team === this.team && s.destroyed && (s.kind === 'aa' || s.kind === 'radar'));
+    const avoid = (x: number, z: number) => ruins.some((s) => Math.hypot(s.pos.x - x, s.pos.z - z) < RUIN_GAP);
     let spot: { x: number; z: number } | null;
-    if (need.kind === 'aa') spot = this.aaSpot(world, world.airbasesOf(this.team).filter((b) => b.s.active));
+    if (need.kind === 'aa') spot = this.aaSpot(world, world.airbasesOf(this.team).filter((b) => b.s.active), avoid);
     else {
       // Radar üssün arkasına, 3–7 km
       const a = this.awayAngle(world, base);
-      spot = world.findSpot(this.team, 'radar', base.s.pos.x + Math.cos(a) * 4500, base.s.pos.z + Math.sin(a) * 4500, 0, 3000, this.homeSeed++);
+      spot = world.findSpot(this.team, 'radar', base.s.pos.x + Math.cos(a) * 4500, base.s.pos.z + Math.sin(a) * 4500, 0, 3000, this.homeSeed++, 0, false, false, avoid);
     }
     if (spot && world.placeStructure(this.team, need.kind, spot.x, spot.z, 0)) {
       this.forceFund = Math.max(0, this.forceFund - need.price);
       this.need = null;
+    }
+  }
+
+  /**
+   * Yerini yenisi alan yıkıntı kalkar: çevresinde sağlam batarya olan eski batarya, sağlam radar varken eski radar. Onu hedef alan kol
+   * görevdeyken bekler (bomba koşusu ve görevin sonucu hedefin kendisine bakar).
+   */
+  private clearRuins(world: World): void {
+    const own = world.structures.filter((s) => s.team === this.team && (s.kind === 'aa' || s.kind === 'radar'));
+    for (const r of own) {
+      if (!longGone(world, r)) continue;
+      if (!own.some((s) => s.kind === r.kind && !s.destroyed && (s.kind === 'radar' || Math.hypot(s.pos.x - r.pos.x, s.pos.z - r.pos.z) < GUARD_R))) continue;
+      if (!world.flights.some((f) => f.plan.targetStructureId === r.id)) world.demolishStructure(r);
     }
   }
 
@@ -989,9 +1025,9 @@ export class Commander {
    * yakınında olmayan ilk noktanın dibi. Eskiden ilk batarya üssün merkezinden 2,1 km uzağa (evlerin yanına)
    * kuruluyor, pisti korumuyordu.
    */
-  private aaSpot(world: World, bases: Airbase[]): { x: number; z: number } | null {
+  private aaSpot(world: World, bases: Airbase[], avoid: (x: number, z: number) => boolean): { x: number; z: number } | null {
     const own = world.structures.filter((s) => s.team === this.team && !s.destroyed);
-    const aa = own.filter((s) => s.kind === 'aa');
+    const aa = world.structures.filter((s) => s.team === this.team && s.kind === 'aa' && !longGone(world, s));
     const mines = own.filter((s) => s.kind === 'mine' && s.build >= 1).sort((a, b) => world.mineOutput(b) - world.mineOutput(a));
     const want = [
       ...bases.flatMap((b) => [b.runwayPoint(500, -450), b.runwayPoint(-900, 850)]),
@@ -1001,8 +1037,8 @@ export class Commander {
       ...mines.slice(2).map((s) => s.pos),
     ];
     for (const p of want) {
-      if (aa.some((a) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < 1500)) continue;
-      const spot = world.findSpot(this.team, 'aa', p.x, p.z, 0, 700, this.homeSeed++);
+      if (aa.some((a) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < GUARD_R)) continue;
+      const spot = world.findSpot(this.team, 'aa', p.x, p.z, 0, 700, this.homeSeed++, 0, false, false, avoid);
       if (spot) return spot;
     }
     return null;

@@ -271,6 +271,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       eskisinin yıkıntısı kalkar). Eskiden `nextInvest` yalnız fabrikası hiç olmayan üsse fabrika kuruyordu, bot bir daha uçak üretmiyordu.
       6 tohum × 240 dk, 20. dakikada yıkım (`tools/sim/bot_fabrika`): yeni fabrika 60–67. dk, yıkımdan sonra sipariş 0 → 5–8. Kurban bot
       artık 6/6 eleniyor (eskiden 0/6: uçaksız ama kimse uğraşmadığı için ayakta; yıkımsız kontrolde aynı yuva 3/6).
+    - Yıkılan batarya ve radar (2026-12-16, oyuncu bildirimi: "yıkılan bataryanın tam üstüne hemen yenisini kuruyor"; `commander.ts`):
+      yenisi `REBUILD_WAIT` (10 dk) sonra, yıkıntıdan en az `RUIN_GAP` (250 m) uzağa. O süre boyunca yıkılan yapı hem sayıda hem koruduğu
+      noktada yerinde sayılır (`longGone`; yalnız sayıda beklenince bot sıradaki bataryasını 2 sn sonra boşalan noktaya kuruyordu).
+      Yakınında sağlam batarya olan eski yıkıntı kalkar (`clearRuins`), onu hedef alan kol varken bekler. 24 tohum × 240 dk
+      (`tools/sim/bot_savunma`): en kısa bekleyiş 75 → 751 sn, üst üste kurulan 4 → 0; ayaktaki batarya
+      3,66 → 3,63, filo, kazanç ve elenen gürültü içinde aynı.
     - Büyük akın ve ağır bombardıman (2026-11-25, oyuncu bildirimi: "botlar kalabalık akın yapmıyor, ağır bombardımanı neredeyse hiç kullanmıyor"):
       45. dakikadan sonra küçük baskın yok; 20–30 dakikada bir saldırı uçakları birikir, 8–16 olunca (15 dk sonra en az 5) bütün üslerden
       aynı hedefe kalkar (`launchMass`: bombardıman, pike, taarruz ayrı paket; eskort bütün avcı tiplerinden, 2 avcı üste kalır).
@@ -432,6 +438,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       alan yapının çizilen bütün parçalarını kapsar; hava üssünde yerel x −720…+232, z ±1360 (tel örgü dahil). Tabana
       değen her ızgara hücresi tam düzdür (`terrain.ts` `flattenFootprint`, bir hücre köşegeni taşar), yoksa yapı havada
       kalır. Kalan farkı çizimde `render/ground.ts` kapatır.
+    - Su sınırı (2026-12-16, oyuncu bildirimi: "su kısıtlaması karanın çok içine giriyor"): yapı ve yolda `world.ts` `BUILD_WET` (−0,25 m),
+      suyun ekranda göründüğü kotun ortalaması (boyalı zeminde kıyı çizgisi ±1 m oynar). Eskiden 2 m'ydi: 200 km'lik Anakara'da kuru
+      görünen 169 km² yasaktı, şimdi 14. Başlangıç yerleri ve senaryolar 2 m ile bakmaya devam eder (`footprintStats` `wet`): yer havuzu aynı.
     - Kasaba (2026-11-12): harekâtta her taraf bir belediye binasıyla (`townhall`, 5.500 kr, gelirsiz) başlar; önünden ana
       cadde çıkar. Evler ancak kendi yolunun yanına kurulur (`world.roadRules`, yalnız harekâtta; `structure.ts`
       `ROAD_KINDS`). Yollar `sim/roads.ts` (düz parçalar, `world.roads`; `checkRoad` / `placeRoad`, metre başına
@@ -447,6 +456,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Yıkım (2026-11-23, `world.demolishStructure`, panelde iki dokunuşla "Yık" / "Yıkıntıyı kaldır"): hava üssü, fabrika ve
       belediye dışındaki kendi yapısı listeden çıkar, yeri boşalır; sağlamsa bedelin dörtte biri (inşaat ve sağlamlık oranıyla)
       döner (`demolishRefund`). Kimlikle tutulan bağlar yapıyı bulamayınca bırakır; görünüm, halka ve etiketi `syncStructures` temizler.
+      Yeni kurulan ya da taşınan yapının tabanına giren yıkıntılar kendiliğinden kalkar (2026-12-16, `world.clearRuinsUnder`,
+      `structure.ts` `footprintsOverlap`): yıkıntıyı vuran kolun görev sonucu önce yazılır, ona giden düşman kolu yeni yapıyı hedef alır.
     - Fabrika teslim üssü (2026-11-20, `factory.ts` `deliverTo`, kayda yazılır): üretim penceresinde fabrika başına seçilir
       (birden çok üs varken). Seçilmemişse bağlı olduğu üs, o da yoksa en yakın üs; hangar doluysa en yakın boş üs. Üst
       çubuktaki Üretim seçili fabrikayı ya da seçili üssün fabrikasını açar (`modals.ts` `toggleFactory`).
@@ -621,7 +632,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `grafik/parlama_bak.cjs` (uçak, gün batımı, üs), `parlama_ates.cjs` (ateş, patlama, iz mermisi), `parlama_olc.cjs` (hedefteki
       fazlanın dağılımı), `parlama_sure3.cjs` (ekran kartı süresi; duvar saatiyle ölçüm bu makinede çok gürültülü).
   - `arch.ts`: yapı yüzeyleri tek gölgelendiricide yordamsal (doku dosyası yok). İnce ayrıntı `aFade` ile yalnız
-    yakında hesaplanır; yeni desen de böyle sönmeli (uzakta hem kıpırtı hem maliyet olmasın).
+    yakında hesaplanır; yeni desen de böyle sönmeli (uzakta hem kıpırtı hem maliyet olmasın). Çeşme ve havuz suyu (`SURF.water`) cam
+    gibi yansıtır ama gece pencere gibi yanmaz (2026-12-16; suyun bir kısmı sarı parlıyordu).
   - `lamps.ts`: yapı ışıkları (kameraya dönük lambalar, yerde ışık havuzları). Akşam `archNight` ile yanar; gündüz
     üçgenleri çöker, maliyeti yok.
   - `structures.ts`: hava üssü, uçaksavar, radar, fabrika.
