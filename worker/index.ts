@@ -24,7 +24,7 @@
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
 
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
@@ -138,6 +138,10 @@ function json(body: unknown, status = 200): Response {
 
 /** Hata: istemci kodu kendi dilinde iletiye çevirir. */
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) => json({ error, ...extra }, status);
+
+/** Sunucunun kendi sayfaları. `no-transform`: Cloudflare ziyaret ölçüm betiğini ekleyemez (public/_headers ile aynı neden). */
+const htmlPage = (status: number, body: BodyInit | null, extra: Record<string, string> = {}): Response =>
+  new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, no-transform', ...extra } });
 
 function hex(buf: ArrayBuffer | Uint8Array): string {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -361,7 +365,7 @@ const NOTE_MAX = 500;
  * durum e-postası gider (hizmet bildirimi: yenilik izninden bağımsız).
  */
 async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Response> {
-  const page = (status: number, html: string) => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const page = (status: number, html: string) => htmlPage(status, html, { 'x-robots-tag': 'noindex' });
   const id = Number(url.searchParams.get('id'));
   const act = url.searchParams.get('a') as FeedbackAct;
   if (!env.ADMIN_KEY || !Number.isInteger(id) || !FEEDBACK_ACTS.includes(act) || !same(url.searchParams.get('t') ?? '', await reviewToken(env, id, act))) {
@@ -401,7 +405,7 @@ async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Respons
 
 /** Tüm geri bildirimler (yöneticinin imzalı bağlantısı): bekleyenler önce, durum, puan, not ve geçerli karar düğmeleri. */
 async function feedbackList(env: Env, url: URL): Promise<Response> {
-  const page = (status: number, html: string) => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const page = (status: number, html: string) => htmlPage(status, html, { 'x-robots-tag': 'noindex' });
   if (!env.ADMIN_KEY || !same(url.searchParams.get('t') ?? '', await listToken(env))) return page(400, reviewPage({ state: 'bad' }));
   const { results } = await env.DB.prepare(
     "SELECT f.id, f.kind, f.status, f.points, f.created, f.updated, f.note, substr(f.message, 1, 400) AS message, a.name AS name FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id ORDER BY CASE f.status WHEN 'review' THEN 0 WHEN 'verified' THEN 1 WHEN 'accepted' THEN 1 ELSE 2 END, f.created DESC LIMIT 200",
@@ -637,25 +641,48 @@ async function setEmail(req: Request, env: Env, a: AccountRow): Promise<Response
 }
 
 /**
+ * Profilin skor sorguları, sırayla: tüm zamanlar, bu hafta, harita skorları, harekât sayısı. Oyuncunun kendi profili ve başkasının
+ * baktığı profil (playerProfile) aynı kurallarla hesaplanır.
+ */
+const scoreQueries = (env: Env, id: number): D1PreparedStatement[] => [
+  env.DB.prepare("SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(id),
+  env.DB.prepare('SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = ?').bind(id, isoWeek(Date.now())),
+  env.DB.prepare(
+    `SELECT map, COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
+     FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 AND campaign NOT LIKE 'sandbox:%' GROUP BY map`,
+  ).bind(id),
+  env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%' AND campaign NOT LIKE 'sandbox:%'").bind(id),
+];
+
+/**
+ * Ülke başına oynama (süre, harekât, zafer, düşürme) ve en çok uçurulan uçaklar (sırayla iki sorgu): normal harekâtlar ya da yalnız
+ * sandbox harekâtları. Erken erişim harekâtının satırında düşürme 0'dır (skora girmez): orada uçakların düşürmeleri sayılır.
+ */
+const flownQueries = (env: Env, id: number, sandbox: boolean): D1PreparedStatement[] => {
+  const which = sandbox ? "LIKE 'sandbox:%'" : "NOT LIKE 'sandbox:%'";
+  return [
+    env.DB.prepare(
+      `SELECT c.nation AS nation, COUNT(*) AS campaigns, SUM(c.play_sec) AS play_sec, SUM(c.won) AS wins,
+         SUM(MAX(c.kills, COALESCE((SELECT SUM(x.kills) FROM campaign_aircraft x WHERE x.account_id = c.account_id AND x.campaign = c.campaign), 0))) AS kills
+       FROM campaigns c WHERE c.account_id = ? AND c.nation IS NOT NULL AND c.play_sec >= 60 AND c.campaign ${which} GROUP BY c.nation ORDER BY play_sec DESC`,
+    ).bind(id),
+    env.DB.prepare(`SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? AND campaign ${which} GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8`).bind(id),
+  ];
+};
+
+/**
  * Profil: hesap bilgisi, skorlar (tüm zamanlar + bu hafta), her ölçütte tüm zamanlar sırası (gizli hesaplar sayılmaz), kayıt sayısı;
  * harita başına skorlar ve harekât sayısı (campaigns tablosundan; skor tablosu bunları kullanmaz). Bir dakikadan kısa oynanan
  * harekât sayılmaz (açılıp hemen kapatılanlar). Sandbox harekâtları ("sandbox:" önekli satırlar) bunların hiçbirine girmez, ayrı
  * toplanır (`sandbox`); yalnız oynama süreleri toplam süreye (stats) eklenmiştir.
  */
 async function profile(env: Env, a: AccountRow): Promise<Response> {
-  const week = isoWeek(Date.now());
   const ranks = METRICS.map((m) => `(SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} > s.${m}) + 1 AS ${m}`).join(', ');
-  const [all, wk, rank, saves, fb, maps, camps, sb] = await env.DB.batch([
-    env.DB.prepare("SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id),
-    env.DB.prepare('SELECT kills, wins, earned, peak, play_sec FROM stats WHERE account_id = ? AND period = ?').bind(a.id, week),
+  const [all, wk, maps, camps, rank, saves, fb, sb] = await env.DB.batch([
+    ...scoreQueries(env, a.id),
     env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ? AND s.period = 'all'`).bind(a.id),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM ${saveTable(env)} WHERE account_id = ?`).bind(a.id),
     env.DB.prepare('SELECT id, kind, substr(message, 1, 160) AS text, status, points, created, updated, note FROM feedback WHERE account_id = ? ORDER BY created DESC LIMIT 20').bind(a.id),
-    env.DB.prepare(
-      `SELECT map, COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
-       FROM campaigns WHERE account_id = ? AND map IS NOT NULL AND play_sec >= 60 AND campaign NOT LIKE 'sandbox:%' GROUP BY map`,
-    ).bind(a.id),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign NOT LIKE 'erken:%' AND campaign NOT LIKE 'sandbox:%'").bind(a.id),
     env.DB.prepare(
       `SELECT COUNT(*) AS campaigns, SUM(kills) AS kills, SUM(won) AS wins, SUM(earned) AS earned, MAX(peak) AS peak, SUM(play_sec) AS play_sec
        FROM campaigns WHERE account_id = ? AND play_sec >= 60 AND campaign LIKE 'sandbox:%'`,
@@ -668,10 +695,7 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
   const sbRow = sb.results[0] as unknown as SandboxStats | undefined;
   const sandbox: Record<string, unknown> | undefined = sbRow?.campaigns ? { ...sbRow } : undefined;
   try {
-    const [n, ac, sn, sac] = await env.DB.batch(["NOT LIKE 'sandbox:%'", "LIKE 'sandbox:%'"].flatMap((which) => [
-      env.DB.prepare(`SELECT nation, COUNT(*) AS campaigns, SUM(play_sec) AS play_sec FROM campaigns WHERE account_id = ? AND nation IS NOT NULL AND play_sec >= 60 AND campaign ${which} GROUP BY nation ORDER BY play_sec DESC`).bind(a.id),
-      env.DB.prepare(`SELECT spec, SUM(sorties) AS sorties, SUM(kills) AS kills FROM campaign_aircraft WHERE account_id = ? AND campaign ${which} GROUP BY spec ORDER BY sorties DESC, kills DESC LIMIT 8`).bind(a.id),
-    ]));
+    const [n, ac, sn, sac] = await env.DB.batch([...flownQueries(env, a.id, false), ...flownQueries(env, a.id, true)]);
     nations = n.results;
     aircraft = ac.results;
     if (sandbox) Object.assign(sandbox, { nations: sn.results, aircraft: sac.results });
@@ -920,8 +944,8 @@ async function reportStats(req: Request, env: Env, a: AccountRow): Promise<Respo
 /**
  * Harekâtın ülkesi (ilk bildirilen kalır; ülke seçimi yalnız erken erişimde) ve oyuncunun uçak türlerinin kalkış ve düşürme sayıları.
  * İstemci harekâtın toplamlarını gönderir, en büyükleri tutulur: bildirim iki kez gelse ya da eski kayıt yüklense de geri gitmez.
- * Yalnız oyuncunun kendi Profil'inde görünür (skor tablosuna girmez); sayılar yine de harekâtın sayılan oyun süresine göre akla
- * yatkın üst sınırla kırpılır (oyun saatinin 10 saniyesine bir kalkış ya da düşürme, artı 50).
+ * Profil'de görünür: oyuncunun kendisine ve, skorları herkese açıksa, skor tablosundan profiline bakanlara (tabloya girmez). Sayılar
+ * harekâtın sayılan oyun süresine göre akla yatkın üst sınırla kırpılır (oyun saatinin 10 saniyesine bir kalkış ya da düşürme, artı 50).
  */
 async function noteNationAircraft(env: Env, accountId: number, campaign: string, r: StatsReport, gameTime: number, now: number): Promise<void> {
   const cap = Math.ceil(50 + gameTime / 10);
@@ -942,6 +966,14 @@ async function noteNationAircraft(env: Env, accountId: number, campaign: string,
   if (stmts.length) await env.DB.batch(stmts);
 }
 
+/**
+ * Herkese görünen rozet alanları (skor tablosu, başka oyuncunun profili): tutar gitmez, yalnız rozetin basamağı (etkin seviye),
+ * kurucu destekçi işareti (abonelikten önceki ödeme: support_tier), test pilotu rozeti (indirim bilgisi gitmez) ve katkı puanı.
+ */
+const badgeFields = (r: Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'tester_at' | 'contrib'>, now: number): PlayerBadges => ({
+  badge: accountTier(r, now) || undefined, founder: (r.support_tier ?? 0) > 0 || undefined, tester: (r.tester_at ?? 0) > 0 || undefined, contrib: r.contrib || undefined,
+});
+
 async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Response> {
   const metric = url.searchParams.get('metric') as Metric;
   if (!METRICS.includes(metric)) return fail(400, 'bad_metric');
@@ -951,24 +983,56 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
     `SELECT a.name AS name, s.${metric} AS value, a.support_cents AS support_cents, a.support_tier AS support_tier, a.sub_level AS sub_level, a.sub_until AS sub_until, a.contrib AS contrib, a.tester_at AS tester_at FROM stats s JOIN accounts a ON a.id = s.account_id
      WHERE s.period = ? AND s.${metric} > 0 AND a.score_public = 1 ORDER BY s.${metric} DESC, a.name_key ASC LIMIT 200`,
   ).bind(period).all<{ name: string; value: number; support_cents: number; support_tier: number; sub_level: number; sub_until: number; contrib: number; tester_at: number }>();
-  // Tutar tabloya gitmez, yalnız rozetin basamağı (etkin seviye), kurucu destekçi işareti (abonelikten önceki ödeme: support_tier) ve
-  // test pilotu rozeti (indirim bilgisi gitmez)
   const now = Date.now();
-  const badge = (r: Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'tester_at'>) => ({
-    badge: accountTier(r, now) || undefined, founder: (r.support_tier ?? 0) > 0 || undefined, tester: (r.tester_at ?? 0) > 0 || undefined,
-  });
-  const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, ...badge(r), contrib: r.contrib || undefined }));
+  const rows: LeaderRow[] = results.map((r, i) => ({ rank: i + 1, name: r.name, value: r.value, ...badgeFields(r, now) }));
   let me: LeaderRow | null = null;
   if (a) {
     const mine = await env.DB.prepare(`SELECT ${metric} AS value FROM stats WHERE account_id = ? AND period = ?`).bind(a.id, period).first<{ value: number }>();
     if (mine && mine.value > 0) {
       if (a.score_public) {
         const above = await env.DB.prepare(`SELECT COUNT(*) AS n FROM stats s JOIN accounts b ON b.id = s.account_id WHERE s.period = ? AND b.score_public = 1 AND s.${metric} > ?`).bind(period, mine.value).first<{ n: number }>();
-        me = { rank: (above?.n ?? 0) + 1, name: a.name, value: mine.value, ...badge(a), contrib: a.contrib || undefined };
-      } else me = { rank: 0, name: a.name, value: mine.value, hidden: true, ...badge(a), contrib: a.contrib || undefined };
+        me = { rank: (above?.n ?? 0) + 1, name: a.name, value: mine.value, ...badgeFields(a, now) };
+      } else me = { rank: 0, name: a.name, value: mine.value, hidden: true, ...badgeFields(a, now) };
     }
   }
   return json({ metric, period, rows, me });
+}
+
+/**
+ * Başka bir oyuncunun profili (2026-12-15; skor tablosundaki profil düğmesi): yalnız oyun bilgileri (shared.ts PlayerProfile).
+ * Hesaptan yalnız burada yazılı sütunlar okunur: e-posta, tarihler, dil, kayıtlar, ödeme tutarı, geri bildirimler ve sandbox
+ * sonuçları gitmez. Skorlarını gizleyen oyuncu tabloda olmadığı gibi burada da yoktur; yanıt olmayan adla aynıdır. Sıra tablodaki yerle
+ * aynı kuralla (eşit değerde ada göre) ve yalnız değeri olan ölçütte sayılır.
+ */
+async function playerProfile(url: URL, env: Env): Promise<Response> {
+  const key = nameKey(url.searchParams.get('name') ?? '');
+  const a = key
+    ? await env.DB.prepare('SELECT id, name, name_key, support_cents, support_tier, sub_level, sub_until, contrib, tester_at FROM accounts WHERE name_key = ? AND score_public = 1')
+      .bind(key).first<Pick<AccountRow, 'id' | 'name' | 'name_key' | 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>>()
+    : null;
+  if (!a) return fail(404, 'no_player');
+  const ranks = METRICS.map((m) => `CASE WHEN s.${m} > 0 THEN 1 + (SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id
+    WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} >= s.${m} AND (x.${m} > s.${m} OR b.name_key < ?2)) ELSE 0 END AS ${m}`).join(', ');
+  const [all, wk, maps, camps, rank] = await env.DB.batch([
+    ...scoreQueries(env, a.id),
+    env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ?1 AND s.period = 'all'`).bind(a.id, a.name_key),
+  ]);
+  const out: PlayerProfile = {
+    name: a.name, ...badgeFields(a, Date.now()),
+    all: (all.results[0] as PlayerProfile['all'] | undefined) ?? null,
+    week: (wk.results[0] as PlayerProfile['week'] | undefined) ?? null,
+    ranks: (rank.results[0] as PlayerProfile['ranks'] | undefined) ?? null,
+    campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0,
+    maps: maps.results as unknown as MapStats[],
+  };
+  try {
+    const [n, ac] = await env.DB.batch(flownQueries(env, a.id, false));
+    out.nations = n.results as unknown as NationStats[];
+    out.aircraft = ac.results as unknown as AircraftStats[];
+  } catch {
+    /* migration 0017 uygulanmadı: ülkeler ve uçaklar gönderilmez */
+  }
+  return json(out);
 }
 
 // ---------------------------------------------------------------- destekçi paketi (Polar)
@@ -1512,8 +1576,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));
+  // Başka oyuncunun profili: skor tablosu gibi herkese açık; erken erişim sunucusunda yalnız 3. seviye (aşağıda)
+  if (m === 'GET' && path === '/player' && !isEarly(env)) return playerProfile(url, env);
   const a = await authed(req, env);
   if (!a) return fail(401, 'no_session');
+  if (m === 'GET' && path === '/player') return canEarly(a) ? playerProfile(url, env) : fail(403, 'need_tier');
   if (path === '/me') return m === 'PATCH' ? updateMe(req, env, a) : m === 'DELETE' ? deleteMe(req, env, a) : json({ account: publicAccount(a) });
   if (m === 'GET' && path === '/profile') return profile(env, a);
   if (m === 'POST' && path === '/password') return changePassword(req, env, a);
@@ -1552,7 +1619,7 @@ const CORS = {
 async function notFound(url: URL, env: Env): Promise<Response> {
   const page = env.ASSETS ? await env.ASSETS.fetch(new URL('/404.html', url)).catch(() => null) : null;
   if (!page?.ok) return fail(404, 'not_found');
-  return new Response(page.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return htmlPage(404, page.body);
 }
 
 // ---------------------------------------------------------------- haber e-postası
@@ -1621,14 +1688,13 @@ async function sendNextThanksMail(env: Env, now: number): Promise<void> {
 async function newsUnsubscribe(req: Request, env: Env, url: URL): Promise<Response> {
   const en = url.searchParams.get('l') === 'en';
   const id = Number(url.searchParams.get('u'));
-  const page = (status: number, body: string) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   const token = await newsToken(env, id);
-  if (!env.ADMIN_KEY || !Number.isInteger(id) || !same(url.searchParams.get('t') ?? '', token)) return page(400, unsubPage(en, 'bad'));
+  if (!env.ADMIN_KEY || !Number.isInteger(id) || !same(url.searchParams.get('t') ?? '', token)) return htmlPage(400, unsubPage(en, 'bad'));
   if (req.method === 'POST') {
     await env.DB.prepare('UPDATE accounts SET news_opt = 0, news_at = NULL WHERE id = ?').bind(id).run();
-    return page(200, unsubPage(en, 'done'));
+    return htmlPage(200, unsubPage(en, 'done'));
   }
-  return page(200, unsubPage(en, 'ask', `${url.pathname}?u=${id}&t=${token}&l=${en ? 'en' : 'tr'}`));
+  return htmlPage(200, unsubPage(en, 'ask', `${url.pathname}?u=${id}&t=${token}&l=${en ? 'en' : 'tr'}`));
 }
 
 async function route(req: Request, env: Env): Promise<Response> {

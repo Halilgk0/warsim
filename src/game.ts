@@ -59,6 +59,7 @@ import { PauseMenu } from './ui/pauseMenu';
 import { EndScreen } from './ui/endScreen';
 import { LoginBox } from './ui/loginBox';
 import { ProfileBox } from './ui/profile';
+import { PlayerBox } from './ui/player';
 import { NewsView } from './ui/news';
 import { FeedbackBox } from './ui/feedback';
 import { installKeyboardFit } from './ui/keyboard';
@@ -147,6 +148,8 @@ export class Game {
   readonly layout = new Layout();
   readonly login = new LoginBox();
   readonly profile = new ProfileBox((notice) => this.showMainMenu(notice), () => this.menu.scoresChanged(), () => this.support.open());
+  /** Başka bir oyuncunun profili (skor tablosundaki profil düğmesinden; ui/player.ts). */
+  readonly player = new PlayerBox();
   /** Destekçi paketi penceresi (Google Play uygulamasında kapalı). */
   readonly support = new SupportBox(this);
   /** Tanıtım penceresi (ui/ads.ts): açıkken simülasyon durur, alttaki hiçbir şey değişmez. */
@@ -1669,6 +1672,10 @@ export class Game {
         if (e.code === 'Escape') this.profile.close();
         return;
       }
+      if (this.player.isOpen) {
+        if (e.code === 'Escape') this.player.close();
+        return;
+      }
       if (this.giftBox.isOpen) {
         if (e.code === 'Escape') this.giftBox.close();
         return;
@@ -1842,6 +1849,7 @@ export class Game {
     const top = this.modals.openKind;
     if (top === 'support' || top === 'notice') this.modals.close();
     else if (this.profile.isOpen) this.profile.close();
+    else if (this.player.isOpen) this.player.close();
     else if (this.login.isOpen) this.login.close();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
@@ -2060,7 +2068,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {

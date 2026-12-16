@@ -1606,13 +1606,25 @@ button.link { background: none; padding: 0; color: #5b6fa8; font-size: calc(11px
 .lb-offline p { margin: 0; }
 .pf-offline, .pf-pending { margin: calc(6px * var(--ui)) 0 0; }
 .lb-row {
-  display: grid; grid-template-columns: calc(34px * var(--ui)) 1fr auto; align-items: center; gap: calc(8px * var(--ui));
+  display: grid; grid-template-columns: calc(34px * var(--ui)) auto 1fr auto; align-items: center; gap: calc(8px * var(--ui)); min-height: max(32px, calc(32px * var(--ui)));
   background: #fff; border: 1px solid var(--line); border-radius: calc(10px * var(--ui)); padding: calc(6px * var(--ui)) calc(10px * var(--ui));
   font-size: calc(13px * var(--ui));
 }
 .lb-rank { font-weight: 900; color: var(--muted); text-align: center; }
 .lb-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-val { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Profil düğmesi (2026-12-15): sıra ile ad arasında, yalnız simge. Dokunma alanı satırın bütün yüksekliği ve en az 32 px; görünen
+   yüzü küçük bir kutu, satır kalabalıklaşmasın */
+.lb-prof {
+  align-self: stretch; display: grid; place-items: center; width: max(36px, calc(36px * var(--ui))); padding: 0; border-radius: 0;
+  margin: calc(-6px * var(--ui) - 1px) calc(-4px * var(--ui)) calc(-6px * var(--ui) - 1px) calc(-6px * var(--ui)); background: none; color: var(--muted);
+}
+.lb-prof:hover { background: none; }
+.lb-prof i { display: grid; place-items: center; width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); border-radius: calc(6px * var(--ui)); background: var(--chip); }
+.lb-prof svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lb-prof:hover i, .lb-prof:focus-visible i { background: var(--chip-hover); color: var(--ink); }
+.lb-prof:focus-visible { outline: none; }
+.lb-prof:focus-visible i { box-shadow: 0 0 0 2px var(--accent-ink); }
 .lb-row.top1 .lb-rank { color: #b08a2e; }
 .lb-row.top2 .lb-rank { color: #8b929b; }
 .lb-row.top3 .lb-rank { color: #a8714a; }
@@ -3497,8 +3509,9 @@ button.mm-ea:hover { background: #ecc47f; }
 .fb-card .fb-sup-btn { background: rgba(224, 180, 106, 0.16); border-color: rgba(224, 180, 106, 0.55); color: #ecc98a; box-shadow: none; }
 .fb-card .fb-sup-btn:hover { background: rgba(224, 180, 106, 0.26); }
 
-/* Profil (2026-12-03, kullanıcı isteği: "dar beyaz dikdörtgen" yerine ferah): ana menü kartı genişliğinde, aynı koyu görünüm.
-   Üstte baş harf, ad ve rozetler; skorlar çelik temanın yeşilden siyaha kutucuklarında; altta hesap ve katkı yan yana. */
+/* Profil (2026-12-03, kullanıcı isteği: "dar beyaz dikdörtgen" yerine ferah): ana menüyle aynı koyu görünüm. Üstte baş harf, ad ve
+   rozetler; skorlar çelik temanın yeşilden siyaha kutucuklarında; ülke ve uçak istatistikleri; altta hesap ve katkı yan yana.
+   Kendi Profil'i ve başka oyuncunun profili aynı genişlikte (2026-12-16). */
 /* Hesap pencereleri (giriş, hesap açma, kod, kurtarma kodu, e-posta sorusu, profil) aynı koyu kartta */
 .login {
   --ink: #eef1ef; --muted: #a2aca7; --chip: rgba(255, 255, 255, 0.08); --chip-hover: rgba(255, 255, 255, 0.14);
@@ -3512,7 +3525,8 @@ button.mm-ea:hover { background: #ecc47f; }
   background: rgba(34, 38, 40, 0.94); color: var(--ink);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 calc(14px * var(--ui)) calc(40px * var(--ui)) rgba(0, 0, 0, 0.4);
 }
-.profile .pf-card { width: min(calc(560px * var(--ui)), 100%); gap: calc(14px * var(--ui)); }
+.profile .pf-card { width: min(calc(760px * var(--ui)), 100%); gap: calc(14px * var(--ui)); }
+.profile .login-head button.icon { width: max(32px, calc(30px * var(--ui))); height: max(32px, calc(30px * var(--ui))); }
 /* Giriş ve hesap açma (2026-12-03): solda hesabın kazandırdıkları, sağda form */
 .login .lg-card { width: min(calc(560px * var(--ui)), 100%); gap: calc(12px * var(--ui)); }
 .lg-body { display: grid; grid-template-columns: 40% 1fr; gap: calc(20px * var(--ui)); align-items: start; }
@@ -3559,6 +3573,15 @@ button.mm-ea:hover { background: #ecc47f; }
 .pf-who b { display: flex; align-items: center; gap: calc(6px * var(--ui)); font-size: calc(20px * var(--ui)); color: #f3f6f4; min-width: 0; }
 .pf-who b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-who svg.sbadge { flex: none; margin: 0; }
+/* Başka oyuncunun profili (2026-12-15, player.ts): kart kısa süre gizli bekler (hızlı bağlantıda dolu açılır); rozetler adlarıyla
+   (telefonda ipucu yok) */
+.player.wait .login-card { visibility: hidden; }
+.pf-na + .pf-nnote { margin-top: calc(3px * var(--ui)); }
+.pl-badges { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: #c9d3ce; }
+.pl-badges > span { display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); }
+.pl-badges em { font-style: normal; color: var(--muted); }
+.pf-who .pl-level b { font-size: inherit; font-weight: 900; }
+.pl-badges svg.sbadge { flex: none; margin: 0; }
 .pf-facts { display: flex; flex-wrap: wrap; gap: calc(2px * var(--ui)) calc(14px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 700; color: var(--muted); }
 .pf-sec { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); min-width: 0; }
 .pf-h { margin: 0; display: flex; align-items: center; gap: calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); font-weight: 800; color: #c9d3ce; }
@@ -3615,19 +3638,25 @@ button.mm-ea:hover { background: #ecc47f; }
 .login button.danger { background: rgba(229, 138, 118, 0.2); color: #f6c8bd; }
 .login button.danger:hover { background: rgba(229, 138, 118, 0.3); }
 .pf-sbx .pf-na { margin-top: calc(4px * var(--ui)); }
-/* Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi çubukları, en çok uçurulan uçak kartı ve sıradakiler */
+/* Ülke ve uçak istatistikleri (2026-12-10): ülke başına süre çubuğu, altında harekât, zafer ve düşürme; en çok uçurulan uçak kartı ve
+   sıradakiler. Çubuklar aynı boyda (yazılar üstte ve altta): payları gözle karşılaştırılır */
 .pf-na { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(250px * var(--ui))), 1fr)); gap: calc(10px * var(--ui)) calc(20px * var(--ui)); align-items: start; }
 .pf-nations, .pf-planes { display: flex; flex-direction: column; gap: calc(5px * var(--ui)); min-width: 0; }
-.pf-nrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(9px * var(--ui)); min-height: calc(32px * var(--ui)); }
-.pf-nrow.off { opacity: 0.42; }
+.pf-nations { gap: calc(8px * var(--ui)); }
+/* Ülke verisi olmayan oyuncu: beş ülke yan yana, sönük */
+.pf-nations.none { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(118px * var(--ui)), 1fr)); gap: calc(8px * var(--ui)) calc(12px * var(--ui)); }
+.pf-nrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(9px * var(--ui)); }
+.pf-nrow.off { opacity: 0.5; }
 .pf-nmk { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
-.pf-nmain { display: flex; flex-direction: column; gap: calc(4px * var(--ui)); min-width: 0; }
-.pf-nname { font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-nmain { display: flex; flex-direction: column; gap: calc(3px * var(--ui)); min-width: 0; }
+.pf-ntop { display: flex; align-items: baseline; gap: calc(6px * var(--ui)); min-width: 0; }
+.pf-nname { flex: 1; min-width: 0; font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-ntop b { font-size: calc(13px * var(--ui)); font-weight: 900; color: #f3f6f4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-nrow small { font-size: calc(11px * var(--ui)); font-weight: 700; color: #98a39d; white-space: nowrap; }
+.pf-ntop b + small { min-width: calc(31px * var(--ui)); text-align: right; font-variant-numeric: tabular-nums; }
+.pf-nsub { overflow: hidden; text-overflow: ellipsis; }
 .pf-nbar { position: relative; height: calc(6px * var(--ui)); border-radius: calc(3px * var(--ui)); background: rgba(255, 255, 255, 0.07); overflow: hidden; }
 .pf-nbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: linear-gradient(90deg, var(--nc), var(--nl)); }
-.pf-nval { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
-.pf-nval b { font-size: calc(13px * var(--ui)); font-weight: 900; color: #f3f6f4; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pf-nval small { font-size: calc(10.5px * var(--ui)); font-weight: 700; color: #8f9a95; white-space: nowrap; }
 .pf-nnote { margin: 0; }
 .pf-topac {
   position: relative; display: flex; flex-direction: column; gap: calc(3px * var(--ui)); min-width: 0; min-height: calc(76px * var(--ui));
@@ -3653,9 +3682,6 @@ button.mm-ea:hover { background: #ecc47f; }
 .pf-acimg .pf-kart { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pf-acname { font-size: calc(12px * var(--ui)); font-weight: 800; color: #e6ece8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-acv { font-size: calc(11px * var(--ui)); font-weight: 700; color: #8f9a95; white-space: nowrap; }
-@media (max-width: 1060px) {
-  .profile .pf-card { width: min(calc(760px * var(--ui)), 100%); }
-}
 @media (max-width: 600px) {
   .pf-cols { grid-template-columns: 1fr; }
   .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

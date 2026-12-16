@@ -209,7 +209,8 @@ export class MainMenu {
         void this.game.loadSave(id);
       });
     }, () => this.render());
-    this.board = new LeaderboardPanel(() => this.render());
+    // Satırdaki profil düğmesi (player.ts): kendi satırında kendi Profil penceresi
+    this.board = new LeaderboardPanel(() => this.render(), (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r)));
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
