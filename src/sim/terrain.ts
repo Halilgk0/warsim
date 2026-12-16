@@ -151,9 +151,12 @@ export function lineOfSight(
   return true;
 }
 
-/** Dikdörtgen taban altındaki arazi istatistikleri (yerleşim uygunluğu için). */
+/**
+ * Dikdörtgen taban altındaki arazi istatistikleri (yerleşim uygunluğu için). wet: bundan alçak zemin su sayılır (m). Başlangıç yerleri
+ * ve senaryolar 2 m ile bakar (kıyıdan uzak dursunlar), inşaat suyun göründüğü sınırla (world.ts BUILD_WET).
+ */
 export function footprintStats(
-  cx: number, cz: number, halfW: number, halfL: number, headingRad: number,
+  cx: number, cz: number, halfW: number, halfL: number, headingRad: number, wet = 2,
 ): { min: number; max: number; mean: number; water: number; outside: boolean } {
   const fx = Math.sin(headingRad);
   const fz = -Math.cos(headingRad);
@@ -175,7 +178,7 @@ export function footprintStats(
       const z = cz + fz * u + rz * v;
       if (Math.abs(x) > HALF * 0.97 || Math.abs(z) > HALF * 0.97) outside = true;
       const h = Math.max(terrainHeight(x, z), pillarTop(x, z));
-      if (h < 2) water++;
+      if (h < wet) water++;
       min = Math.min(min, h);
       max = Math.max(max, h);
       sum += h;

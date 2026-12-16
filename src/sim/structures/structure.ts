@@ -149,6 +149,25 @@ export function flattenStructure(kind: StructureKind, x: number, z: number, head
   }
 }
 
+/** İki yapının tabanı (yönlü dikdörtgenler) üst üste biniyor mu: ayıran eksen yoksa biniyor. */
+export function footprintsOverlap(a: Structure, b: Structure): boolean {
+  const dx = b.pos.x - a.pos.x;
+  const dz = b.pos.z - a.pos.z;
+  // Tabanın (nx, nz) ekseninde kapladığı yarı uzunluk: boy yön doğrultusunda, en ona dik
+  const reach = (s: Structure, nx: number, nz: number) => {
+    const fx = Math.sin(s.heading);
+    const fz = -Math.cos(s.heading);
+    return s.def.halfL * Math.abs(fx * nx + fz * nz) + s.def.halfW * Math.abs(fx * nz - fz * nx);
+  };
+  for (const s of [a, b]) {
+    const fx = Math.sin(s.heading);
+    const fz = -Math.cos(s.heading);
+    if (Math.abs(dx * fx + dz * fz) >= reach(a, fx, fz) + reach(b, fx, fz)) return false;
+    if (Math.abs(dz * fx - dx * fz) >= reach(a, -fz, fx) + reach(b, -fz, fx)) return false;
+  }
+  return true;
+}
+
 let nextId = 1;
 
 /** Sıradaki yapının alacağı kimlik (yerleştirme önizlemesi kurulacak binanın aynı tipini gösterir: model tohumu kimlikten). */
