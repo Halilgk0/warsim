@@ -8,6 +8,32 @@
 /sw.js
   Cache-Control: no-cache
 
+# Cloudflare'in ziyaret ölçümü (Web Analytics) kapalı (2026-12-16, kullanıcı kararı; gizlilik metni "analitik aracı kullanmıyoruz" diyor).
+# Panelde ayar açık olsa da Cloudflare `no-transform` başlıklı sayfaya ölçüm betiğini ekleyemez. Bu başlık sıkıştırmayı da kapatır:
+# yalnız HTML sayfalarına verilir. Yeni bir sayfa klasörü eklenince buraya da yazılır; sunucunun kendi sayfaları worker/index.ts
+# `htmlPage`.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/ansiklopedi/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/en/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/gizlilik/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/kvkk/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/hesap-silme/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/destekci-paketi-kosullari/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/destek/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/404
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/ansiklopedi/stil.css
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Cloudflare'in yedek adresi (warsimbox.….workers.dev) aramalarda warsimbox.com'un kopyası olarak çıkmasın
 https://:version.:subdomain.workers.dev/*
   X-Robots-Tag: noindex

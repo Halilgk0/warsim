@@ -1,7 +1,8 @@
 // Profil penceresi (ana menüde ad etiketine ya da oyunda Menü → Profil'e dokununca): hesap bilgisi, hesabın dili, e-posta
 // (yeni adres kodla doğrulanır) ve yenilik izni, skorlar (tüm zamanlar, sıra, bu hafta), buluttaki kayıt sayısı, şifre
 // değiştirme, hesabı silme ve skorların herkese açık tabloda görünüp görünmeyeceği. Destekçi rozeti adın yanında; destekçi
-// paketi düğmesi (Google Play uygulamasında yok). Ülkeler ve uçaklar (2026-12-10): ülke başına oynama süresi, en çok uçurulan uçaklar.
+// paketi düğmesi (Google Play uygulamasında yok). Ülke ve uçak istatistikleri (2026-12-10; 2026-12-16'dan beri skorların hemen
+// altında ve oyuncu penceresiyle aynı genişlikte: bilgisayarda ülkeler ve uçaklar yan yana, kaydırmadan görünür).
 // Sandbox (2026-12-15): sandbox harekâtlarının sonuçları ayrı bölümde; skorlara yalnız oynama süreleri girer.
 // Skor kutucukları, ülkeler ve uçaklar profileStats.ts'te: skor tablosundan açılan başka oyuncunun profili de onları kullanır.
 
@@ -16,8 +17,7 @@ import { type PendingSummary, pendingSummary } from '../net/statsOutbox';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from './badges';
 import { SUPPORT_ON } from './support';
-import { dropMissingCards, flownBox, scoreBox } from './profileStats';
-import { PLAYER_PROFILES } from './player';
+import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { sandboxAccess } from '../net/shared';
 import { XM_LIGHTS } from './xmas';
 
@@ -392,7 +392,10 @@ export class ProfileBox {
     return `<section class="pf-sec">
         <h3 class="pf-h">${L('Ülke ve uçak istatistikleri', 'Nation and aircraft statistics')}</h3>
         ${flownBox(p.nations, p.aircraft, true)}
-        <p class="muted small pf-nnote">${L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')}</p>
+        <p class="muted small pf-nnote">${hasNations(p.nations)
+          ? L('10 Aralık 2026\'dan beri sayılıyor.', 'Counted since 10 December 2026.')
+          : L('10 Aralık 2026\'dan beri sayılıyor; ülke seçerek oynadığın harekâtlar burada görünür.',
+            'Counted since 10 December 2026; campaigns you play with a chosen nation appear here.')}</p>
       </section>`;
   }
 
@@ -489,12 +492,15 @@ export class ProfileBox {
           `Henüz gönderilmedi (yalnız bu cihazda): ${pendingText(pending)}. İnternete bağlanınca skorlarına ve tabloya eklenir.`,
           `Not sent yet (on this device only): ${pendingText(pending)}. Added to your scores and the leaderboard when you are back online.`,
         )}</p>` : ''}
-        <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${PLAYER_PROFILES
-          ? `${L('Skorlarım ve oyuncu profilim herkese açık olsun', 'Show my scores and player profile to everyone')}<small class="muted">${L(
-            'Açıkken skor tablosunda görünürsün; hesap seviyene, rozetlerine, skorlarına, ülke ve uçak istatistiklerine oradan bakılabilir. E-postan ve kayıtların hiçbir zaman görünmez. Kapalıyken skorların yine kaydedilir.',
-            'When on, you appear on the leaderboard and others can view your account level, badges, scores, and nation and aircraft statistics from there. Your email and saves are never shown. When off, your scores keep counting.',
-          )}</small>`
-          : `${L('Skorlarım skor tablosunda herkese açık olsun', 'Show my scores on the public leaderboard')}<small class="muted">${L('Kapalıyken adın ve skorların tabloda görünmez; skorların kaydedilmeye devam eder.', 'When off, your name and scores stay off the leaderboard; your scores keep counting.')}</small>`}</span></label>
+      </section>`;
+    // Skorların ve istatistiklerin altında: ikisini de kapsar
+    const visibility = `<section class="pf-sec">
+        <label class="login-check pf-public"><input type="checkbox" name="public" ${p.scorePublic ? 'checked' : ''}><span>${L(
+          'Skorlarım ve oyuncu profilim herkese açık olsun', 'Show my scores and player profile to everyone',
+        )}<small class="muted">${L(
+          'Açıkken skor tablosunda görünürsün; hesap seviyene, rozetlerine, skorlarına, ülke ve uçak istatistiklerine oradan bakılabilir. E-postan ve kayıtların hiçbir zaman görünmez. Kapalıyken skorların yine kaydedilir.',
+          'When on, you appear on the leaderboard and others can view your account level, badges, scores, and nation and aircraft statistics from there. Your email and saves are never shown. When off, your scores keep counting.',
+        )}</small></span></label>
         <div class="login-err hidden pf-public-err"></div>
       </section>`;
     const account = `<section class="pf-sec">
@@ -519,6 +525,7 @@ export class ProfileBox {
       </div>
       ${scores}
       ${this.nationBox(p)}
+      ${visibility}
       ${this.sandboxBox(p)}
       <div class="pf-cols${contrib ? '' : ' one'}">
         ${account}

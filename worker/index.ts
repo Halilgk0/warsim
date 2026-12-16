@@ -139,6 +139,10 @@ function json(body: unknown, status = 200): Response {
 /** Hata: istemci kodu kendi dilinde iletiye çevirir. */
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) => json({ error, ...extra }, status);
 
+/** Sunucunun kendi sayfaları. `no-transform`: Cloudflare ziyaret ölçüm betiğini ekleyemez (public/_headers ile aynı neden). */
+const htmlPage = (status: number, body: BodyInit | null, extra: Record<string, string> = {}): Response =>
+  new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, no-transform', ...extra } });
+
 function hex(buf: ArrayBuffer | Uint8Array): string {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -361,7 +365,7 @@ const NOTE_MAX = 500;
  * durum e-postası gider (hizmet bildirimi: yenilik izninden bağımsız).
  */
 async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Response> {
-  const page = (status: number, html: string) => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const page = (status: number, html: string) => htmlPage(status, html, { 'x-robots-tag': 'noindex' });
   const id = Number(url.searchParams.get('id'));
   const act = url.searchParams.get('a') as FeedbackAct;
   if (!env.ADMIN_KEY || !Number.isInteger(id) || !FEEDBACK_ACTS.includes(act) || !same(url.searchParams.get('t') ?? '', await reviewToken(env, id, act))) {
@@ -401,7 +405,7 @@ async function reviewFeedback(req: Request, env: Env, url: URL): Promise<Respons
 
 /** Tüm geri bildirimler (yöneticinin imzalı bağlantısı): bekleyenler önce, durum, puan, not ve geçerli karar düğmeleri. */
 async function feedbackList(env: Env, url: URL): Promise<Response> {
-  const page = (status: number, html: string) => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const page = (status: number, html: string) => htmlPage(status, html, { 'x-robots-tag': 'noindex' });
   if (!env.ADMIN_KEY || !same(url.searchParams.get('t') ?? '', await listToken(env))) return page(400, reviewPage({ state: 'bad' }));
   const { results } = await env.DB.prepare(
     "SELECT f.id, f.kind, f.status, f.points, f.created, f.updated, f.note, substr(f.message, 1, 400) AS message, a.name AS name FROM feedback f LEFT JOIN accounts a ON a.id = f.account_id ORDER BY CASE f.status WHEN 'review' THEN 0 WHEN 'verified' THEN 1 WHEN 'accepted' THEN 1 ELSE 2 END, f.created DESC LIMIT 200",
@@ -1615,7 +1619,7 @@ const CORS = {
 async function notFound(url: URL, env: Env): Promise<Response> {
   const page = env.ASSETS ? await env.ASSETS.fetch(new URL('/404.html', url)).catch(() => null) : null;
   if (!page?.ok) return fail(404, 'not_found');
-  return new Response(page.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return htmlPage(404, page.body);
 }
 
 // ---------------------------------------------------------------- haber e-postası
@@ -1684,14 +1688,13 @@ async function sendNextThanksMail(env: Env, now: number): Promise<void> {
 async function newsUnsubscribe(req: Request, env: Env, url: URL): Promise<Response> {
   const en = url.searchParams.get('l') === 'en';
   const id = Number(url.searchParams.get('u'));
-  const page = (status: number, body: string) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   const token = await newsToken(env, id);
-  if (!env.ADMIN_KEY || !Number.isInteger(id) || !same(url.searchParams.get('t') ?? '', token)) return page(400, unsubPage(en, 'bad'));
+  if (!env.ADMIN_KEY || !Number.isInteger(id) || !same(url.searchParams.get('t') ?? '', token)) return htmlPage(400, unsubPage(en, 'bad'));
   if (req.method === 'POST') {
     await env.DB.prepare('UPDATE accounts SET news_opt = 0, news_at = NULL WHERE id = ?').bind(id).run();
-    return page(200, unsubPage(en, 'done'));
+    return htmlPage(200, unsubPage(en, 'done'));
   }
-  return page(200, unsubPage(en, 'ask', `${url.pathname}?u=${id}&t=${token}&l=${en ? 'en' : 'tr'}`));
+  return htmlPage(200, unsubPage(en, 'ask', `${url.pathname}?u=${id}&t=${token}&l=${en ? 'en' : 'tr'}`));
 }
 
 async function route(req: Request, env: Env): Promise<Response> {

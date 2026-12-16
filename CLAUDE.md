@@ -874,9 +874,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Hesap pencereleri (2026-12-03) koyu (`style.css` `.login` değişkenleri: giriş, hesap açma, kod, kurtarma kodu, e-posta sorusu,
     profil). Giriş, hesap açma ve şifremi unuttum geniş kartta (`.lg-card`): solda hesabın kazandırdıkları, sağda form; alan adları
     görünür (`.lg-field`), yer tutucu yalnız biçim ipucu. Geliştirmede yerel API kapalıysa ileti `npm run serve`'i söyler (`api.ts` `dev_api`).
-  - Profil (2026-12-03): ana menü kartı genişliğinde, koyu (`.profile`); üstte baş harf, ad ve rozetler; skorlar altı kutucukta
-    (harekât, düşürme, zafer, kazanç, hava kuvveti, süre); altta hesap ve katkı yan yana. Skor sekmeleri Toplam ve her harita
-    (`scoreBox`): Toplam skor tablosunun değerleri (sıra, bu hafta); harita sekmeleri sunucunun `campaigns` tablosundan (`map`
+  - Profil (2026-12-03): koyu (`.profile`), 760 px*ui geniş (2026-12-16; oyuncu penceresiyle aynı); üstte baş harf, ad ve rozetler;
+    sonra sırayla skorlar (altı kutucuk: harekât, düşürme, zafer, kazanç, hava kuvveti, süre), ülke ve uçak istatistikleri,
+    "Skorlarım ve oyuncu profilim herkese açık olsun" kutusu, sandbox sonuçları; altta hesap ve katkı yan yana. Skor sekmeleri Toplam
+    ve her harita (`profileStats.ts` `scoreBox`): Toplam skor tablosunun değerleri (sıra, bu hafta); harita sekmeleri sunucunun `campaigns` tablosundan (`map`
     sütunu, migration 0014; istemci `StatsReport.map` gönderir, harekâtın ilk bildirilen haritası kalır), sıra yok. Bir dakikadan
     kısa harekât sayılmaz. Skor tablosu harita bilmez (kullanıcı: şimdilik aynı kalsın). Deneme: scratchpad `profil_dene.cjs`
     (sahte `/api/profile`). Geçmiş harekâtlar `tools/harita_doldur.mjs` ile doldurulur (canlıda migration 0014'ten sonra bir kez): buluttaki kaydın gzip verisinin
@@ -884,13 +885,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Ülke ve uçak istatistikleri (2026-12-10, kullanıcı isteği; migration 0017): Profil'de skorların altında ülke başına oynama süresi
     (çubuk, yüzde), altında harekât, zafer ve düşürme sayısı (2026-12-16; 0 olan zafer ve düşürme yazılmaz; erken erişim harekâtında
     zafer sayılmaz, düşürme uçaklarınkidir: `worker` `flownQueries`; oynanmayan ülkeler sönük ve sonda) ve en çok uçurulan uçak (kart
-    görseli, kalkış ve düşürme) ile sıradaki dört uçak (kısaltmayla). Sim `Team.typeStats` (tür → [kalkış, düşürme]; kalkış `spawnFromAirframe`'de, düşürme `creditKill`'de; kayda yazılır,
+    görseli, kalkış ve düşürme) ile sıradaki dört uçak (kısaltmayla). Bilgisayarda ülkeler ve uçaklar yan yana, kaydırmadan görünür
+    (2026-12-16, kullanıcı isteği; eskiden kutunun altında ve alt altaydı). Ülke verisi yokken de beş ülke "henüz oynanmadı" diye
+    durur. Sim `Team.typeStats` (tür → [kalkış, düşürme]; kalkış `spawnFromAirframe`'de, düşürme `creditKill`'de; kayda yazılır,
     eski kayıtta boş başlar), skor bildirimi `nation` ve `aircraft` (harekâtın toplamları) gönderir, bekleyen bildirimler tür başına en
     büyükle birleşir. Sunucu (`noteNationAircraft`) `campaigns.nation`'a ilk bildirilen ülkeyi, `campaign_aircraft`'a tür başına en
     büyükleri yazar (sayılar harekâtın oyun süresine göre kırpılır). Migration uygulanmadan worker eskisi gibi çalışır, Profil bölümü
     çizilmez. Ülke seçimi erken erişimde: erken harekâtları da sayılır. Deneme: scratchpad `profil/ulke_dene.cjs` (sahte API, ekran
     boyları), `profil/sunucu_dene.mjs` (yerel `wrangler dev`, migration öncesi ve sonrası).
-  - **Oyuncu profili** (2026-12-15, kullanıcı isteği; şimdilik yalnız erken erişimde: `ui/player.ts` `PLAYER_PROFILES = EARLY`): skor
+  - **Oyuncu profili** (2026-12-15, kullanıcı isteği; önce erken erişimde denendi, 2026-12-16'dan beri ana oyunda; `ui/player.ts`): skor
     tablosunun her satırında sıra ile ad arasında yalnız simgeli düğme (`.lb-prof`; dokunma alanı satırın boyu, en az 36×32 px). O
     oyuncunun profilini yalnız bakmaya açar (`PlayerBox`); oyuncunun kendi satırında kendi Profil penceresi açılır. Skor kutucukları,
     ülkeler ve uçaklar Profil'le aynı çizim (`ui/profileStats.ts`; `own` metnin kime yazıldığını söyler).
@@ -900,14 +903,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       başladığı yazar. Bilgisayarda pencere 760 px: ülkeler ve uçaklar yan yana, kaydırmadan görünsün. Sunucu `GET /api/player?name=` (`worker/index.ts` `playerProfile`) yalnız bunları gönderir; hesaptan
       okunan sütunlar tek tek yazılıdır. E-posta, tarihler, kayıtlar, ödeme, geri bildirimler ve sandbox sonuçları gitmez. Sıra
       tablodaki yerle aynı kuralla sayılır (eşit değerde ada göre).
-    - Skorunu gizleyen oyuncunun profili de açılmaz; yanıt olmayan adla aynıdır (404 `no_player`). Erken erişim sunucusunda yalnız 3.
-      seviyeye açıktır, ana sunucuda tablo gibi herkese açık olur.
+    - Skorunu gizleyen oyuncunun profili de açılmaz; yanıt olmayan adla aynıdır (404 `no_player`). Ana sunucuda tablo gibi herkese
+      (misafir dahil) açık, erken erişim sunucusunda yalnız 3. seviyeye.
     - Herkese görünen yeni bir alan eklenirse Gizlilik ve KVKK metni ("Herkese görünenler") ve `LEGAL_VERSION` da değişir.
-    - Ana oyuna geçerken: `PLAYER_PROFILES` kalkar (düğme ve Profil'deki kutunun metni ona bakar), `EARLY_FEATURES`'tan
-      `oyuncu-profili` silinir, `LEGAL_VERSION` yayın günü olur.
-    - Deneme: scratchpad `oyuncu/` (`tohum.mjs` yerel deneme oyuncuları, `sunucu_dene.cjs`, `rapor_dene.cjs` skor bildiriminden ülke
-      istatistiğine, `icerik.cjs` bütün oyuncuların penceresi verisiyle, `dokun.cjs` gerçek dokunuş ve bağlantı durumları, `ekran.cjs`
-      görüntüler, `son.cjs` derlenmiş sürümde kısa oyun).
+    - Deneme: scratchpad `oyuncu/` (`tohum.mjs` yerel deneme oyuncuları, `sunucu_dene.cjs` (ana sürümde `ANA=1`), `rapor_dene.cjs` skor
+      bildiriminden ülke istatistiğine, `icerik.cjs` bütün oyuncuların penceresi verisiyle, `dokun.cjs` gerçek dokunuş ve bağlantı
+      durumları, `ekran.cjs` görüntüler, `son.cjs` derlenmiş sürümde kısa oyun) ve `anaprofil/` (`kendi_cek.cjs`, `tam_cek.cjs`: kendi Profil'i).
   - **Katkı puanı** (2026-11-24; kurallar `shared.ts` `feedbackStep`, `CONTRIB_RANKS`): geri bildirimde tür seçilir (hata raporu /
     öneri), "Gönder"de "İncelensin mi?" sorulur. İncelenen mesaj `feedback` tablosuna yazılır (migration 0011), yöneticinin
     e-postasında imzalı karar düğmeleri (`reviewLinks`; imza ADMIN_KEY ile mesaj ve işlem başına): düğme `/api/feedback/review`
@@ -1477,6 +1478,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sonraki girişte yine açılır. Adres Profil'den de eklenir; yenilik izni de oradan açılıp kapanır.
   - Yeni migration canlı veritabanına push'tan önce uygulanır (`wrangler d1 migrations apply warsimbox --remote`);
     Workers Builds'in bunu yaptığını varsayma. Yalnız eklemeli değişiklik: eski worker yeni tabloyla çalışabilsin.
+  - Ziyaret ölçümü yok (2026-12-16, kullanıcı kararı): Cloudflare Web Analytics sayfalara kendi betiğini ekliyordu, gizlilik metni ise
+    analitik araç kullanılmadığını söylüyor. `no-transform` başlıklı HTML'e betik eklenmez: oyunun ve sitenin sayfaları
+    `public/_headers`'ta, sunucunun kendi sayfaları `worker/index.ts` `htmlPage`'de. Bu başlık sayfanın sıkıştırılmasını da kapatır; bu yüzden
+    yalnız HTML'e verilir (stil, betik ve görseller eskisi gibi). Yeni bir sayfa klasörü eklenince `_headers`'a da yazılır. Denetim
+    tarayıcı kimliğiyle ve `Accept: text/html` ile yapılır (yoksa Cloudflare betiği hiç eklemez, yanlış "temiz" görünür):
+    `curl -s -A "Mozilla/5.0 … Chrome/140.0.0.0 Safari/537.36" -H "Accept: text/html" <adres> | grep -c cloudflareinsights` → 0.
   - Skorlar: harekâtın en yüksek değerlerine göre artış, akla yatkınlık sınırlarıyla kırpılır. Tüm zamanlar ve ISO hafta.
     Oyuncu Profil'den tabloda görünmemeyi seçebilir (`accounts.score_public`, varsayılan açık): gizli hesap tabloya ve sıra
     sayımına girmez, oyuncu profili de açılmaz; skoru yine işlenir.

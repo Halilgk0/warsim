@@ -31,7 +31,6 @@ import { LANG, L, count, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
-import { PLAYER_PROFILES } from './player';
 import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, MAIN_URL } from '../edition';
 import { IN_PLAY_APP } from '../platform';
@@ -214,10 +213,8 @@ export class MainMenu {
         void this.game.loadSave(id);
       });
     }, () => this.render());
-    // Satırdaki profil düğmesi (player.ts, erken erişimde): kendi satırında kendi Profil penceresi
-    this.board = new LeaderboardPanel(() => this.render(), PLAYER_PROFILES
-      ? (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r))
-      : undefined);
+    // Satırdaki profil düğmesi (player.ts): kendi satırında kendi Profil penceresi
+    this.board = new LeaderboardPanel(() => this.render(), (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r)));
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;

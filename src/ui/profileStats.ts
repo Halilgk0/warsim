@@ -121,8 +121,9 @@ export const hasNations = (stats: NationStats[] | undefined): boolean => (stats 
 
 /**
  * Ülke istatistikleri (süre ve payı çubukla, altında harekât, zafer, düşürme) ve en çok uçurulan uçaklar; `playedOnly`: oynanmayan
- * ülkeler yazılmaz. Başka oyuncunun profilinde (`own` değil) ülke verisi olmasa da beş ülke sönük, yan yana durur: bölüm her profilde
- * aynı yerdedir (2026-12-16, kullanıcı isteği; eskiden verisi olmayanda hiç çizilmiyordu). Uçak verisi yoksa ülkeler bütün enine yayılır.
+ * ülkeler yazılmaz (sandbox). Ülke verisi olmasa da beş ülke sönük durur: bölüm her profilde aynı yerdedir (2026-12-16, kullanıcı
+ * isteği; eskiden verisi olmayanda hiç çizilmiyordu). Kendi profilinde satır satır ("henüz oynanmadı"), başka oyuncununkinde yan yana;
+ * orada uçak verisi yoksa ülkeler bütün enine yayılır.
  */
 export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[] | undefined, own: boolean, playedOnly = false): string {
   const played = (stats ?? []).filter((n) => n.play_sec > 0);
@@ -131,11 +132,6 @@ export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[
   let nations = '';
   if (!total && !own) {
     nations = NATIONS.map((n) => `<div class="pf-nrow off">${nationMark(n.id)}${name(n)}</div>`).join('');
-  } else if (!total) {
-    nations = `<p class="muted small pf-nnote">${L(
-      'Ülke seçerek oynadığın harekâtlar burada görünür: hangi ülkeyle ne kadar oynadığın.',
-      'Campaigns you play with a chosen nation appear here: how long you have played each nation.',
-    )}</p>`;
   } else {
     // Oynanan ülkeler süreye göre, oynanmayanlar sönük ve sonda (merak uyandırsın)
     const rows = NATIONS.map((n) => ({ n, s: played.find((x) => x.nation === n.id) }))
@@ -171,5 +167,5 @@ export function flownBox(stats: NationStats[] | undefined, flown: AircraftStats[
           <span class="pf-tw">${esc(originName(spec.origin))} · ${flownText(top)}</span></div>
         ${more ? `<ol class="pf-acl">${more}</ol>` : ''}`;
   }
-  return `<div class="pf-na"><div class="pf-nations${total || own ? '' : ' none'}">${nations}</div>${planes ? `<div class="pf-planes">${planes}</div>` : ''}</div>`;
+  return `<div class="pf-na">${nations ? `<div class="pf-nations${total || own ? '' : ' none'}">${nations}</div>` : ''}${planes ? `<div class="pf-planes">${planes}</div>` : ''}</div>`;
 }

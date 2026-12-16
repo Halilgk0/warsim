@@ -5,7 +5,6 @@
 // bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
 // Oyuncunun kendi satırındaki düğme kendi Profil penceresini açar (profile.ts). Çizimler ortak: profileStats.ts.
 
-import { EARLY } from '../edition';
 import { ApiError, api } from '../net/api';
 import { type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, contribRank } from '../net/shared';
 import { L, LOCALE } from '../i18n';
@@ -13,9 +12,6 @@ import { $, esc } from './dom';
 import { badgeName, badgeSvg, founderName, founderSvg, rankName, rankSvg, testerName, testerSvg } from './badges';
 import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { XM_LIGHTS } from './xmas';
-
-/** Skor tablosundan oyuncu profili: şimdilik erken erişimde (ana oyuna geçince kalkar). Düğme ve Profil'deki metin buna bakar. */
-export const PLAYER_PROFILES = EARLY;
 
 /** Aynı profil yeniden açılınca bir dakika sunucuya sorulmaz (skor tablosuyla aynı). */
 const CACHE_MS = 60000;
