@@ -530,7 +530,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yenilendiği karede görünür); yapraklı ağaçlar da. Yakın halka bitki uzaklığıyla büyür (`scenery.ts` `ringRadius`). Ölçüm (4×, telefon benzetimi; `dokum.cjs` tür başına üçgen): en ağır yer Orta 2,4 M, Yüksek 3,3 M, kare ≤ 10 ms.
     - Nehir: taban nehre ~1,5 km'lik eğimle iner (`mapKanyon.ts`); su derinliği işaretli ve piksel başına (yükseklik dokusundan,
       `terrain.ts` `DZ_FS`: `vWater = -h`; kıyı pikselin içinden geçer, merdiven yok). Çölde su altı da çöl rengi (genel kıyı rengi kıyıya
-      mavi şerit sızdırıyordu); nehrin rengi gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay 0,35 m (bütün haritalar).
+      mavi şerit sızdırıyordu); nehrin rengi gölgelendiricide (`WATER_FS` `body`). Su ile karanın karıştığı pay en çok 0,4 m derinlik.
+      Kıyı çizgisi ve köpük (2026-12-16): çizgi 0,2 m derinlikte (yapı sınırıyla aynı yer); köpük kıyıya uzaklıktan çizilen ince, kırık
+      bir çizgi. Eskisi derinliğe bağlı sabit yönlü şeritlerdi, çok düz göl kıyısında yüzlerce metrelik beyaz çizgiler oluyordu.
+      Performans tuzağı: `LAND_FS` boyunca saklanan tek bir ara değer (ör. su bölümünde yeniden kullanılan `dzUv`) su olmayan manzarayı
+      bile %13 yavaşlatır (ekran kartı süresi, 4K); derleyici aynı yazımlı hesabı da birleştirdiği için su bölümü kendi yerini başka
+      yazımla hesaplar (`shUv`). Ölçüm: oyunun döngüsü durdurulup `EXT_disjoint_timer_query_webgl2` ile art arda çizim (±%1).
     - Erken erişim girişindeki "yapım aşamasında" uyarısı kaldırıldı (2026-12-02, kullanıcı).
   - **Yapraklı ağaçlar ve ladin** (2026-12-02, `render/leafTrees.ts`; `bitki.py ... agac` → `public/bitki/agac.glb`): bütün haritalarda
     Orta/Yüksek'te yakın halkanın ağaçları Blender modeli (meşe, ıhlamur, karaağaç; çöl dışında iğne yapraklılar ladin). Konumlar ve

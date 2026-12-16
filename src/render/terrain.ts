@@ -229,10 +229,19 @@ const LAND_FS = /* glsl */ `
 `;
 
 /**
- * Su yüzeyi (derinliği 0'dan büyük köşeler): altı dalganın eğimi, gökyüzünü yansıtan Fresnel, güneş (gece ay)
- * parıltısı, kıyıda dalgayla gelip giden köpük. Dalga sayıları 2.048 m'lik karenin tam katı: konum bu kareye
+ * Kanyonlar'ın suyu (derinliği 0'dan büyük yerler): dalgaların eğimi, gökyüzünü yansıtan Fresnel, güneş (gece ay)
+ * parıltısı, kıyıda köpük. Dalga sayıları 2.048 m'lik karenin tam katı: konum bu kareye
  * indirgenir, 150 km'lik koordinatta da gölgelendiricide hassasiyet kaybı olmaz. Hız derin su dağılımından
  * (ω = √(g·k)). Kısa dalgalar uzakta söner (strateji haritasında hare olmasın); uzakta parıltı genişler.
+ *
+ * Kıyı (2026-12-16): çizgisi 0,2 m derinlikte (yapı da oraya dek kurulabilir: world.ts BUILD_WET). shD o çizgiye uzaklık (m; karada
+ * eksi): dibin eğiminden ilk kestirim, orada dibe yeniden bakıp düzeltme. Sığlıktaki tümsek ve çukurların yanında kıyı yoktur:
+ * düzeltilen uzaklık büyür, köpük çıkmaz. Köpük kıyı çizgisinde kırık, ince bir çizgi; düz kıyıda kıyıya yürüyen bir iki soluk
+ * çizgi daha. Eskisi sabit yönlü 61 m'lik şeritlerdi ve 0,05–2,6 m derinliğin bütününe yayılıyordu: çok düz göl kıyısında yüzlerce
+ * metrelik kalın beyaz çizgiler. Çizgi ekranda bir pikselden incelince genişler ve aynı oranda solar (uzakta kırpışmasın).
+ *
+ * Arazi bölümünden (LAND_FS) buraya değer taşıma: o bölüm boyunca saklanan tek bir değişken bile su olmayan manzarayı %13
+ * yavaşlatıyor (2026-12-16 ölçümü). Dokunun yeri (shUv) bu yüzden burada başka bir yazımla yeniden hesaplanır, dibin rengi sabittir.
  */
 const WATER_UNIFORMS = /* glsl */ `
   uniform float waterTime;
@@ -249,22 +258,60 @@ const WATER_UNIFORMS = /* glsl */ `
     return k / kl * ( s * ( 1.0 - smoothstep( 0.12, 0.35, fp / lam ) ) * cos( ph ) );
   }
 `;
-const WATER_PARS = /* glsl */ `
-  varying float vWater;
-${WATER_UNIFORMS}
-`;
+
+/** Suyun altındaki zemin (dzColor'ın oradaki rengi, lekesiz; doğrusal). */
+const BED = `vec3( ${[0, 1, 2].map((i) => toLinear(((DESERT_FLOOR[i] * 0.575 + RIVERBANK[i] * 0.425) * 0.94) / 255).toFixed(4)).join(', ')} )`;
 
 const WATER_FS = /* glsl */ `
+  // Pikselin yerdeki izi (m)
+  float fp = length( fwidth( vCloudW.xz ) );
   if ( vWater > 0.0 ) {
-    // Kıyıda su ile karanın karıştığı pay dar (0,35 m derinlik): 1,5 m'de seyrek ızgaralı kanyon nehrinde karaya 15–40 m'lik
-    // mavimsi şerit taşıyordu (2026-12-01, kullanıcı: "nehrin yanındaki topraklar mavileşiyor")
-    float wm = smoothstep( 0.0, 0.35, vWater );
+    // Kıyıda su ile karanın karıştığı pay dar (en çok 0,4 m derinlik, düz kıyıda ~12 m): 1,5 m derinlikte seyrek ızgaralı kanyon
+    // nehrinde karaya 15–40 m'lik mavimsi şerit taşıyordu (2026-12-01, kullanıcı: "nehrin yanındaki topraklar mavileşiyor")
+    float wm = smoothstep( 0.0, 0.4, vWater );
+    float foam = 0.0;
+    if ( vWater < 2.4 && fp < 30.0 ) {
+      float dzE = 0.5 / dzGrid.x;
+      float dzM = dzGrid.y / ( dzGrid.x - 1.0 );
+      vec2 shUv = ( vCloudW.xz + 0.5 * dzGrid.y ) / ( dzM * dzGrid.x ) + dzE;
+      vec2 dg = vec2(
+        textureLod( dzHeight, shUv + vec2( dzE, 0.0 ), 0.0 ).r - textureLod( dzHeight, shUv - vec2( dzE, 0.0 ), 0.0 ).r,
+        textureLod( dzHeight, shUv + vec2( 0.0, dzE ), 0.0 ).r - textureLod( dzHeight, shUv - vec2( 0.0, dzE ), 0.0 ).r
+      ) / dzM;
+      float slope = max( length( dg ), 0.0015 );
+      float q0 = - dzExact( shUv ) - 0.2;
+      if ( abs( q0 ) < 1e-4 ) q0 = 1e-4;
+      float d1 = clamp( q0 / slope, - 0.7 * dzM, 0.7 * dzM );
+      float q1 = - dzExact( shUv + dg / slope * ( d1 / ( dzM * dzGrid.x ) ) ) - 0.2;
+      float shD = d1 / max( mix( 1.0, 1.0 - q1 / q0, smoothstep( 2.0, 6.0, abs( d1 ) ) ), 0.05 );
+      float ws = clamp( slope * 6.0, 0.02, 0.2 );
+      wm = smoothstep( - ws, ws, q0 );
+      if ( shD < 40.0 && shD > - 12.0 ) {
+        float n1 = tNoise( vCloudW.xz, 170.0 );
+        float n2 = tNoise( vCloudW.zx + 31.0, 640.0 );
+        float n3 = tNoise( vCloudW.xz + 57.0, 2300.0 );
+        float wob = ( n1 - 0.5 ) * 7.0 + ( n2 - 0.5 ) * 3.5 + ( n3 - 0.5 ) * 1.4;
+        float w0 = 0.6 + 1.7 * n2;
+        float a0 = max( w0, fp * 0.7 );
+        float x0 = shD - 1.5 - wob - 1.1 * sin( waterTime * 0.5 + n1 * 9.0 );
+        foam = ( 1.0 - smoothstep( 0.4, 1.4, abs( x0 ) / a0 ) ) * ( w0 / a0 ) * smoothstep( 0.3, 0.58, n1 * 0.4 + n2 * 0.35 + n3 * 0.25 ) * 0.62;
+        float calm = 1.0 - smoothstep( 0.02, 0.07, slope );
+        if ( calm > 0.0 && shD > 3.0 ) {
+          float ph = ( shD + wob * 1.3 ) / 13.0 + waterTime * 0.09;
+          float w1 = 0.35 + 0.8 * n3;
+          float a1 = max( w1, fp * 0.7 );
+          float gap = tNoise( vCloudW.xz + floor( ph ) * 137.0, 260.0 );
+          foam = max( foam, ( 1.0 - smoothstep( 0.4, 1.4, abs( fract( ph ) - 0.5 ) * 13.0 / a1 ) ) * ( w1 / a1 ) * smoothstep( 0.5, 0.72, gap )
+            * smoothstep( 3.0, 9.0, shD ) * ( 1.0 - smoothstep( 14.0, 38.0, shD ) ) * calm * 0.4 );
+        }
+        foam *= ( 1.0 - smoothstep( 8.0, 26.0, fp ) ) * waterQ;
+      }
+    }
     vec3 toP = vCloudW - cameraPosition;
     float wd = length( toP );
     vec3 V = toP / max( wd, 1e-3 );
     vec2 wp = mod( vCloudW.xz, 2048.0 );
     vec2 wg = vec2( 0.0 );
-    float fp = length( fwidth( vCloudW.xz ) );
     if ( waterQ > 0.0 && wd < 20000.0 ) {
       // Rüzgâr esintisi lekeleri: kısa dalgalar yer yer güçlü, yer yer sakin (düzenli kafes görünmesin)
       float gust = 0.55 + 0.45 * sin( dot( wp, vec2( 3.0, 2.0 ) ) * 0.00306796 + sin( dot( wp, vec2( -2.0, 5.0 ) ) * 0.00306796 ) * 2.0 - waterTime * 0.05 );
@@ -290,9 +337,13 @@ const WATER_FS = /* glsl */ `
     float fres = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
     // Işık katsayısı (güneş + gök, bulut gölgesi dahil): köpük ve su gövdesi aynı ışıkta
     vec3 lightK = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.02 ) );
-    // Su gövdesi: köşe rengi kara gibi çöl rengidir (kıyıya mavi sızmasın): nehrin kendi rengi burada, sığda kumlu dip
-    // görünür, derinde yeşilimsi mavi (2026-12-01)
-    vec3 body = mix( outgoingLight * 0.75, vec3( 0.075, 0.2, 0.19 ) * lightK, smoothstep( 0.4, 4.5, vWater ) );
+    // Su gövdesi: zemin rengi kara gibi çöl rengidir (kıyıya mavi sızmasın): nehrin kendi rengi burada, sığda kumlu dip
+    // görünür, derinde yeşilimsi mavi (2026-12-01). Dipte çalı ve leke yarım metrede söner (0,5 m'de birden kesilince düz göl
+    // kıyısında keskin bir çizgi oluyordu); ilk metrede de hafif su rengi var (yüzlerce metrelik sığlık çamur gibi duruyordu)
+    vec3 bed = mix( outgoingLight, ${BED} * lightK, smoothstep( 0.2, 0.48, vWater ) );
+    vec3 tone = mix( vec3( 0.13, 0.22, 0.18 ), vec3( 0.075, 0.2, 0.19 ), smoothstep( 0.4, 3.0, vWater ) );
+    float deep = 0.3 * smoothstep( 0.16, 0.4, vWater ) + 0.25 * smoothstep( 0.3, 1.5, vWater ) + 0.45 * smoothstep( 0.6, 4.2, vWater );
+    vec3 body = mix( bed * 0.75, tone * lightK, deep );
     // Kış: soğuk, çelik mavisi (karın içinde turkuaz su yaz gibi duruyordu)
     if ( snowOn > 0.0 ) body = mix( body, vec3( 0.085, 0.15, 0.2 ) * lightK, 0.6 * smoothstep( 0.2, 3.0, vWater ) );
     vec3 wcol = mix( body, atmoSky( normalize( R ) ), fres );
@@ -304,17 +355,13 @@ const WATER_FS = /* glsl */ `
       float spec = pow( max( dot( R, Lw ), 0.0 ), sh ) * sqrt( sh ) * mix( 0.06, 0.015, far );
       wcol += directionalLights[ 0 ].color * spec * smoothstep( -0.02, 0.06, Lw.y );
     #endif
-    // Kıyı köpüğü: sığlıkta, kıyıya doğru yürüyen dalga bantlarıyla
-    float foam = smoothstep( 0.05, 0.3, vWater ) * ( 1.0 - smoothstep( 0.8, 2.6, vWater ) );
-    foam *= 0.5 + 0.5 * sin( dot( wp, vec2( 17.0, 29.0 ) ) * 0.00306796 - waterTime * 1.1 );
-    wcol = mix( wcol, lightK * 0.85, foam * 0.75 * waterQ );
-    outgoingLight = mix( outgoingLight, wcol, wm );
+    outgoingLight = mix( mix( outgoingLight, wcol, wm ), lightK * 0.85, foam );
   }
 `;
 
 /**
- * Çöl haritasının ötesindeki halka (desertOuter): renk, normal, kapalılık ve su köşeden. Normal çift yüzlü çizimde ters
- * çevrilmez.
+ * Çöl haritasının ötesindeki halka (desertOuter): renk, normal ve kapalılık köşeden; su yok (vWater 0). Normal çift yüzlü
+ * çizimde ters çevrilmez.
  */
 function desertMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -326,9 +373,8 @@ function desertMaterial(): THREE.MeshLambertMaterial {
       .replace('#include <common>', '#include <common>\nattribute float water;\nvarying float vWater;\nattribute vec2 land;\nvarying vec2 vLand;\nvarying vec3 vTN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = water;\nvLand = land;\nvTN = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${WATER_PARS}\n${LAND_PARS}`)
+      .replace('#include <common>', `#include <common>\nvarying float vWater;\n${LAND_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND_FS}`)
-      .replace('#include <opaque_fragment>', `${WATER_FS}\n#include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         float faceDirection = 1.0;
         vec3 normal = normalize( vNormal );
@@ -352,6 +398,15 @@ const DZ_PARS = /* glsl */ `
   uniform sampler2D dzSurf;
   uniform sampler2D dzAux;
   uniform vec4 dzGrid;
+  // Yükseklik dört köşeden: dokunun süzgeci hücreyi 256 basamağa böler (yarım metre), yakında kıyı çizgisinin kenarı tırtıklı olurdu
+  float dzExact( vec2 uv ) {
+    vec2 p = clamp( uv * dzGrid.x - 0.5, vec2( 0.0 ), vec2( dzGrid.x - 1.001 ) );
+    ivec2 i = ivec2( p );
+    vec2 f = p - vec2( i );
+    return mix(
+      mix( texelFetch( dzHeight, i, 0 ).r, texelFetch( dzHeight, i + ivec2( 1, 0 ), 0 ).r, f.x ),
+      mix( texelFetch( dzHeight, i + ivec2( 0, 1 ), 0 ).r, texelFetch( dzHeight, i + ivec2( 1, 1 ), 0 ).r, f.x ), f.y );
+  }
   vec3 dzColor( float h0, vec2 p, float mon, float forest ) {
     float h = max( h0, 2.0 );
     vec3 c = mix(
