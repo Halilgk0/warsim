@@ -19,7 +19,7 @@ export const FIRE_UPGRADE_COST = [0, 0, 3000, 4500];
 export const FIRE_UPGRADE_TIME = 45;
 export const FIRE_UPGRADE_STAFF = 2;
 /** Binaya giden ekip (kişi). Listede olmayan yapılara itfaiye gitmez. */
-export const FIRE_CREW: Partial<Record<StructureKind, number>> = { smallhouse: 1, midhouse: 1, house: 2, apartment: 3, townhall: 3, firestation: 2 };
+export const FIRE_CREW: Partial<Record<StructureKind, number>> = { smallhouse: 1, midhouse: 1, house: 2, apartment: 3, cornershop: 1, store: 3, townhall: 3, firestation: 2 };
 /** Yapıya bağlı yollar: kendi tarafının, tabanının kenarına ya da köşesine arsa payı kadar (17,5 m) yaklaşan yolları. */
 export function linkedRoads(world: World, s: Structure): Road[] {
   return world.roads.filter((r) => r.team === s.team && roadHitsRect(r, s.pos.x, s.pos.z, s.def.halfW, s.def.halfL, s.heading, LOT_LINE + ROAD_REACH));

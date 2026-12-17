@@ -18,7 +18,7 @@ import { CustomizeBox } from './ui/customize';
 import { GiftBox } from './ui/giftBox';
 import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
-import { BuildBar } from './ui/build';
+import { BuildBar, buildTabOf } from './ui/build';
 import { Layout } from './ui/layout';
 import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality } from './ui/settings';
 import { FpsMeter } from './ui/fpsMeter';
@@ -1324,13 +1324,27 @@ export class Game {
     this.refreshBuild();
   }
 
-  cancelInteraction(): void {
-    const mode = this.interaction.mode;
-    if (mode === 'build' || mode === 'road') this.build.close();
+  /** Yer seçme ya da yol çizme biter: hayalet, yol önizlemesi ve ızgara kalkar. */
+  stopPlacing(): void {
     this.interaction = { mode: 'none' };
     this.renderer.ghost = null;
     this.renderer.roadGhost = null;
     this.renderer.gridFrame = null;
+  }
+
+  /** Yer seçerken şeritteki makete basıldı: yapıyı bırak, rafı o yapının sekmesiyle aç. */
+  backToShelf(): void {
+    const it = this.interaction;
+    if (it.mode !== 'road' && (it.mode !== 'build' || it.move !== undefined)) return;
+    const tab = buildTabOf(it.mode === 'road' ? 'road' : it.kind);
+    this.stopPlacing();
+    this.build.open(tab);
+  }
+
+  cancelInteraction(): void {
+    const mode = this.interaction.mode;
+    if (mode === 'build' || mode === 'road') this.build.close();
+    this.stopPlacing();
     // Haritadan seçim bitince planlayıcının düğmeleri ("Ekleniyor… (Esc bitir)") eski hâlinde kalmasın
     if ((mode === 'pickTarget' || mode === 'pickWaypoint') && this.planner.isOpen) this.planner.refresh();
   }
@@ -1361,7 +1375,7 @@ export class Game {
     return nearestRoad(this.world.roads, this.playerTeam, x, z, LOT_LINE + 2 * Math.max(def.halfW, def.halfL) + 20);
   }
 
-  /** Yol çizimine başla (İnşa → Şehir → Yol); del: yol kaldırma kipi (İnşa → Şehir → Yol kaldır). */
+  /** Yol çizimine başla (İnşa → Şehir → Yol); del: yol kaldırma kipi (aynı kartta Kaldır). */
   beginRoad(del = false): void {
     this.planner.close();
     this.renderer.ghost = null;

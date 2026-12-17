@@ -21,6 +21,7 @@ import { fullscreenSupported, toggleFullscreen } from './fullscreen';
 import { sound } from '../audio/sound';
 import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
 import { pressedIn } from './press';
+import { Placing } from './placing';
 import { L, lower } from '../i18n';
 
 export function skillName(skill: number): string {
@@ -53,6 +54,7 @@ export class Hud {
   private missions = $('missions');
   private missionCount = $('mission-count');
   private throttle = 0;
+  private readonly placing: Placing;
   private lastLogKey = '';
   private lastMissionKey = '';
   private nextMissions = 0;
@@ -61,6 +63,7 @@ export class Hud {
   private lastHint = '';
 
   constructor(private readonly game: Game) {
+    this.placing = new Placing(game);
     this.timebar.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.speed) game.setTimeScale(Number(b.dataset.speed));
@@ -98,6 +101,13 @@ export class Hud {
       else if (act === 'place') game.placeBuild();
       else if (act === 'grid') game.toggleGrid();
       else if (act === 'cancel') game.cancelStep();
+      else if (act === 'shelf') game.backToShelf();
+      else if (act === 'road' || act === 'roaddel') {
+        game.beginRoad(act === 'roaddel');
+        game.build.refresh();
+      }
+      // Düğmenin sonucu beklemeden görünsün
+      if (act) this.renderHint();
     });
     this.moneyChip.addEventListener('click', () => game.modals.open('market'));
     this.info.addEventListener('click', (e) => {
@@ -200,6 +210,7 @@ export class Hud {
         }
       }
     }
+    this.placing.frame();
     const now = performance.now();
     if (now < this.throttle) return;
     this.throttle = now + 140;
@@ -242,8 +253,10 @@ export class Hud {
     const me = this.game.playerTeam;
     const t = w.teams[me];
     const rate = w.incomeRate(me);
+    // Dükkân varsa ev kirasıyla birlikte "şehir": üst çubuk uzamasın
+    const shops = w.shopRate(me);
     this.moneyChip.innerHTML = `<div class="mc-top"><span class="mc-coin">◈</span><b>${fmtMoney(t.money)}</b></div>
-      <div class="mc-sub"><span class="pos">+${fmtMoney(rate)}/${L('dk', 'min')}</span><span class="muted-ink">${L('maden', 'mines')} ${fmtMoney(w.mineRate(me))} · ${L('ev', 'homes')} ${fmtMoney(w.houseRate(me))}</span></div>`;
+      <div class="mc-sub"><span class="pos">+${fmtMoney(rate)}/${L('dk', 'min')}</span><span class="muted-ink">${L('maden', 'mines')} ${fmtMoney(w.mineRate(me))} · ${shops >= 1 ? L('şehir', 'town') : L('ev', 'homes')} ${fmtMoney(w.houseRate(me) + shops)}</span></div>`;
   }
 
   private renderResearch(): void {
@@ -467,36 +480,18 @@ export class Hud {
 
   private renderHint(): void {
     const it = this.game.interaction;
+    if (this.placing.on) {
+      // Yapı ve yol yerleştirme: maketli şerit (placing.ts)
+      this.placing.draw();
+      this.lastHint = '';
+      this.hint.classList.add('pick');
+      return;
+    }
+    this.placing.clear();
     const touch = this.game.renderer.rig.lastTouch;
-    const btn = (act: string, label: string, on = true) => `<button data-hint="${act}" ${on ? '' : 'disabled'}>${label}</button>`;
+    const btn = (act: string, label: string) => `<button data-hint="${act}">${label}</button>`;
     let html: string;
-    if (it.mode === 'build') {
-      const msg = it.ok
-        ? (touch ? L('Uygun yer', 'Good spot') : L('Uygun yer — tıkla ve inşa et', 'Good spot — click to build'))
-        : it.reason ?? (touch ? L('Yer seçmek için haritaya dokun', 'Tap the map to choose a spot') : L('Yer seç', 'Choose a spot'));
-      const grid = `<button data-hint="grid" class="${this.game.buildGrid ? 'on' : ''}" title="${L('Izgara: açıkken yapı ızgarada gezer, kapalıyken serbest (X)', 'Grid: on, the building moves on the grid; off, it moves freely (X)')}">▦ ${L('Izgara', 'Grid')}</button>`;
-      const mv = it.move !== undefined ? this.game.world.structureById(it.move) : undefined;
-      const fee = mv && this.game.world.economyEnabled ? ` · ${L('bedel', 'fee')} ${fmtMoney(this.game.world.moveCost(mv))}` : '';
-      const place = mv ? L('✓ Taşı', '✓ Move') : L('✓ Yerleştir', '✓ Place');
-      html = `<span>${esc(mv ? `${mv.name}: ${msg}${fee}` : msg)}${touch ? '' : L(' · R: döndür · X: ızgara · Sağ tık / Esc: iptal', ' · R: rotate · X: grid · Right click / Esc: cancel')}</span>${btn('rotate', L('↻ Döndür', '↻ Rotate'))}${grid}${btn('place', place, it.ok)}${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;
-    } else if (it.mode === 'road' && it.del) {
-      const msg = it.ok
-        ? `${L('Bu yol kalkar', 'This road is removed')} (${Math.round(it.length)} m)${this.game.world.economyEnabled ? ` · ${L('iade', 'refund')} ${fmtMoney(it.cost)}` : ''}${touch ? '' : L(' — tıkla', ' — click')}`
-        : it.reason ?? (touch ? L('Kaldırılacak yola dokun', 'Tap the road to remove') : L('Kaldırılacak yola tıkla', 'Click the road to remove'));
-      html = `<span>${esc(msg)}${touch ? '' : L(' · Sağ tık / Esc: bitir', ' · Right click / Esc: done')}</span>${btn('place', L('✓ Kaldır', '✓ Remove'), it.ok)}${btn('cancel', L('✕ Bitir', '✕ Done'))}`;
-    } else if (it.mode === 'road') {
-      const grid = `<button data-hint="grid" class="${this.game.buildGrid ? 'on' : ''}" title="${L('Izgara: açıkken yol ızgara noktalarına oturur (X)', 'Grid: on, the road snaps to grid points (X)')}">▦ ${L('Izgara', 'Grid')}</button>`;
-      const where = touch ? L('dokun', 'tap') : L('tıkla', 'click');
-      // Dokunmatikte başlangıç dokununca seçilir ("Başlat" düğmesi yok; 2026-12-11, oyuncu bildirimi #84)
-      const msg = !it.start
-        ? (it.ok ? L('Yol buradan başlar — tıkla', 'The road starts here — click') : it.reason ?? (touch
-          ? L('Vurgulu yollarından birine dokun: yeni yol oradan başlar', 'Tap one of your highlighted roads: the new road starts there')
-          : L('Yolun başlayacağı yere tıkla (vurgulu yollarından birinin üstü)', 'Click where the road starts (on one of your highlighted roads)')))
-        : it.ok ? `${Math.round(it.length)} m · ${fmtMoney(it.cost)}${touch ? '' : L(' — tıkla ve kur', ' — click to build')}`
-          : it.length < 1 ? L(`Yolun biteceği yere ${where}`, `${touch ? 'Tap' : 'Click'} where the road ends`) : `${it.reason ?? ''}${it.length >= 1 ? ` (${Math.round(it.length)} m)` : ''}`;
-      const place = it.start ? btn('place', L('✓ Yolu kur', '✓ Build road'), it.ok) : touch ? '' : btn('place', L('✓ Başlat', '✓ Start'), it.ok);
-      html = `<span>${esc(msg)}${touch ? '' : L(' · X: ızgara · Sağ tık / Esc: geri', ' · X: grid · Right click / Esc: back')}</span>${grid}${place}${btn('cancel', it.start ? L('↩ Baştan', '↩ Restart') : L('✕ Bitir', '✕ Done'))}`;
-    } else if (it.mode === 'pickTarget') {
+    if (it.mode === 'pickTarget') {
       const pick = this.game.planner.pickHint();
       html = `<span>${esc(touch ? pick.replace(/tıkla/g, 'dokun').replace(/\bclick/g, 'tap').replace(/\bClick/g, 'Tap') : pick)}${touch ? '' : L(' · Sağ tık / Esc: iptal', ' · Right click / Esc: cancel')}</span>${btn('cancel', L('✕ İptal', '✕ Cancel'))}`;
     } else if (it.mode === 'pickAir') {
@@ -525,7 +520,6 @@ export class Hud {
     this.lastHint = html;
     this.hint.innerHTML = html;
     this.hint.classList.toggle('pick', it.mode !== 'none');
-    this.hint.classList.toggle('bad', (it.mode === 'build' || it.mode === 'road') && !it.ok && (it.mode === 'build' || !!it.reason));
   }
 }
 

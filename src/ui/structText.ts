@@ -33,6 +33,10 @@ export function structDesc(w: World, team: number, kind: StructureKind): string 
     case 'apartment':
       return L(`Dört katlı apartman: 16 kişi barınır${econ ? ', en çok kirayı getirir' : ''}.`, `A four-storey block: home to 16 people${econ ? ' and the most rent' : ''}.`)
         + (crew ? L(' Az yerde çok personel; inşaatı daha uzun.', ' Lots of personnel in little space; takes longer to build.') : '');
+    case 'cornershop':
+      return econ ? STRUCTURE_DEFS.cornershop.desc : L('Tenteli küçük dükkân; önünde meyve sebze kasaları.', 'A small shop with a striped awning, crates of fruit and vegetables outside.');
+    case 'store':
+      return econ ? STRUCTURE_DEFS.store.desc : L('Geniş vitrinli, üç katlı büyük mağaza.', 'A large three-storey shop with wide display windows.');
     case 'park':
       return econ ? STRUCTURE_DEFS.park.desc : L('Ağaçlı mahalle parkı, banklar ve çakıl yollar.', 'A small neighbourhood park with trees, benches and gravel paths.');
     default:

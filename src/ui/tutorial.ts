@@ -173,8 +173,9 @@ const TOPICS: Topic[] = [
     id: 'town', title: () => L('İnşa, kasaba ve yollar', 'Building, town and roads'), icon: 'town',
     steps: [
       ['bOpen', () => L('İnşa menüsünü açma', 'Opening the Build menu')],
-      ['bCity', () => L('Şehir sekmesi', 'City tab')],
+      ['bCity', () => L('Sekmeler ve maket rafı', 'Tabs and the model shelf')],
       ['bHomes', (r) => (r.crew ? L('Ev çeşitleri ve personel', 'Home types and personnel') : L('Ev çeşitleri', 'Home types'))],
+      ['bShops', () => L('Bakkal ve mağaza', 'Corner shop and department store')],
       ['bRoad', () => L('Yol çizme', 'Drawing roads')],
       ['bPark', () => L('Park ve ızgara', 'Parks and the grid')],
       ['bHome', () => L('Bir evini seçme', 'Selecting one of your homes')],
@@ -1356,12 +1357,16 @@ export class Tutorial {
       },
       {
         id: 'bCity', ch: 'grow', deep: true,
-        target: () => visible('#buildbar [data-tab="city"]'),
-        done: () => !!visible('#buildbar [data-tab="city"].active'),
-        text: () => L(`Üç sekme var: askerî, şehir, ekonomi. "Şehir"e ${tap()}.`, `There are three tabs: military, city, economy. ${Tap()} "City".`),
+        target: () => visible('#buildbar [data-tab="homes"]'),
+        done: () => !!visible('#buildbar [data-tab="homes"].active'),
+        text: () => L(
+          `Rafta her yapının maketi durur: boyasız maket paran yetmiyor, çizgi çizim araştırma gerekiyor demek. Dört sekme var; "Konut"a ${tap()}.`,
+          `The shelf holds a model of every building: an unpainted model means you cannot afford it, a line drawing that it needs research. There are four tabs; ${tap()} "Homes".`,
+        ),
       },
       {
         id: 'bHomes', ch: 'grow', deep: true,
+        enter: () => g.build.open('homes'),
         target: () => [...document.querySelectorAll('#buildbar .bcard[data-kind="smallhouse"], #buildbar .bcard[data-kind="midhouse"], #buildbar .bcard[data-kind="house"], #buildbar .bcard[data-kind="apartment"]')],
         text: () => L(
           `Evler: küçük 2, orta 3, büyük 4 kişi, apartman 16 kişi barındırır${econ() ? ' ve kira getirir' : ''}. ${crew() ? 'Her kişi bir pilot, mürettebat ya da bakımcı.' : 'Bu maçta uçurmak için ev gerekmez.'} Evler ancak bir yolun yanına kurulur; yerleştirirken bina yola dizilir ve ön cephesiyle yola döner.`,
@@ -1369,7 +1374,18 @@ export class Tutorial {
         ),
       },
       {
+        // Dükkânlar (2026-12-17): yalnız paralı maçta anlamı var
+        id: 'bShops', ch: 'grow', deep: true, skip: noMoney,
+        enter: () => g.build.open('economy'),
+        target: () => [...document.querySelectorAll('#buildbar .bcard[data-kind="cornershop"], #buildbar .bcard[data-kind="store"]')],
+        text: () => L(
+          `Bakkal ve mağaza dakikada para kazandırır, yol kenarına kurulur. Yakınındaki her ev kazancını artırır: yer seçerken evlerin üstünde payları, altta o yerin kazancı yazar. ${TOUCH ? 'Makete basılı tutarsan' : 'Makete fareyle gelince'} ayrıntısı açılır.`,
+          `The corner shop and the department store earn money every minute and go beside a road. Every house nearby adds to it: while you pick a spot, the houses show their share and the bottom bar what that spot earns. ${TOUCH ? 'Hold a model' : 'Point at a model'} for its details.`,
+        ),
+      },
+      {
         id: 'bRoad', ch: 'grow', deep: true,
+        enter: () => g.build.open('city'),
         target: () => visible('#buildbar .bcard[data-kind="road"]'),
         text: () => L(
           `Yol: kartına ${tapThen()} vurgulanan yollarından birinin üstünden başla, bitiş noktasını seç ve "Yolu kur"${econ() ? ' (metresi 3 kr)' : ''}. Her sokak belediyenin caddesine bağlanır; itfaiye ekipleri de bu yollardan gider.`,
@@ -1378,6 +1394,7 @@ export class Tutorial {
       },
       {
         id: 'bPark', ch: 'grow', deep: true,
+        enter: () => g.build.open('city'),
         target: () => visible('#buildbar .bcard[data-kind="park"]'),
         text: () => L(
           `${econ() ? 'Park kira getirmez ama 300 m yakınındaki evlerin kirasını %10 artırır.' : 'Bu maçta kira yok: park kasabanı yalnız güzelleştirir.'} Yerleştirirken alttaki Izgara düğmesi (X) ızgarayı açıp kapatır: kapalıyken bina serbest konur.`,

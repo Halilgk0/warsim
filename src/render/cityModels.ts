@@ -1104,6 +1104,474 @@ function shops(b: ArchBatch, rng: Rng): void {
   truck(b, rng, 44, -20, Math.PI);
 }
 
+// ------------------------------------------------------------------ dükkânlar (2026-12-17)
+
+/** Birkaç ölçülü geometri tek parçada (konum ve normal): tente şeritleri, kasa sıraları gibi tekrarlar parça sayısını artırmaz. */
+function join(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  const n = parts.reduce((a, g) => a + g.getAttribute('position').count * 3, 0);
+  const pos = new Float32Array(n);
+  const nrm = new Float32Array(n);
+  let k = 0;
+  for (const g of parts) {
+    pos.set(g.getAttribute('position').array as Float32Array, k);
+    nrm.set(g.getAttribute('normal').array as Float32Array, k);
+    k += g.getAttribute('position').count * 3;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  return out;
+}
+
+/** Taban merkezli kutu (BOX gibi), hazır ölçülü ve yerinde: join için. */
+const boxAt = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry =>
+  new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+
+/** Kumaş renkleri: koyu şeridin yanında krem. */
+const STRIPE = [0xa83a30, 0x2f6b4c, 0x35527e, 0xb8862e, 0x7c3352];
+const CREAM = 0xe6dfcc;
+
+/**
+ * Çizgili tente: duvara y yüksekliğinde dayanır, ry yönüne d kadar eğimle uzanır; önünde kısa etek, iki yanda demir kollar.
+ * (x, z) duvar yüzündeki orta nokta.
+ */
+function stripedAwning(b: ArchBatch, x: number, y: number, z: number, w: number, d: number, ry: number, col: number): void {
+  const n = Math.max(5, Math.round(w / 0.62)) | 1;
+  const sw = w / n;
+  const drop = d * 0.36;
+  const len = Math.hypot(d, drop);
+  const a = Math.atan2(drop, d);
+  const strip = (i: number): THREE.BufferGeometry[] => [
+    new THREE.BoxGeometry(sw, 0.06, len).translate(0, 0, len / 2).rotateX(a).translate(-w / 2 + (i + 0.5) * sw, 0, 0),
+    boxAt(sw, 0.26, 0.05, -w / 2 + (i + 0.5) * sw, -drop - 0.24, d),
+  ];
+  for (const odd of [0, 1]) {
+    const list: THREE.BufferGeometry[] = [];
+    for (let i = odd; i < n; i += 2) list.push(...strip(i));
+    b.push(join(list), odd ? CREAM : col, SURF.canvas, ry, x, y, z);
+  }
+  const arms = [-1, 1].map((s) => boxAt(0.05, 0.05, d, s * (w / 2 - 0.08), -drop - 0.1, d / 2));
+  b.push(join(arms), C.dark, SURF.metal, ry, x, y, z);
+}
+
+/** Tabela harfleri: en ve birim yükseklikte çizgiler (x0, y0, x1, y1). */
+const GLYPH: Record<string, [number, number[]]> = {
+  A: [0.8, [0, 0, 0.4, 1, 0.4, 1, 0.8, 0, 0.15, 0.34, 0.65, 0.34]],
+  B: [0.62, [0, 0, 0, 1, 0, 0.92, 0.5, 0.92, 0, 0.52, 0.56, 0.52, 0, 0.08, 0.56, 0.08, 0.5, 0.95, 0.5, 0.5, 0.58, 0.52, 0.58, 0.05]],
+  D: [0.66, [0, 0, 0, 1, 0, 0.92, 0.48, 0.92, 0, 0.08, 0.48, 0.08, 0.44, 0.95, 0.64, 0.68, 0.64, 0.74, 0.64, 0.26, 0.64, 0.32, 0.44, 0.05]],
+  E: [0.56, [0, 0, 0, 1, 0, 0.92, 0.56, 0.92, 0, 0.52, 0.46, 0.52, 0, 0.08, 0.56, 0.08]],
+  G: [0.68, [0.02, 0.02, 0.02, 0.98, 0, 0.92, 0.66, 0.92, 0, 0.08, 0.66, 0.08, 0.62, 0.02, 0.62, 0.5, 0.34, 0.48, 0.68, 0.48]],
+  K: [0.64, [0, 0, 0, 1, 0, 0.4, 0.58, 1, 0.16, 0.56, 0.62, 0]],
+  M: [0.9, [0, 0, 0, 1, 0.9, 0, 0.9, 1, 0, 1, 0.45, 0.35, 0.45, 0.35, 0.9, 1]],
+  N: [0.7, [0, 0, 0, 1, 0.7, 0, 0.7, 1, 0, 1, 0.7, 0]],
+  R: [0.62, [0, 0, 0, 1, 0, 0.92, 0.58, 0.92, 0, 0.48, 0.58, 0.48, 0.55, 0.96, 0.55, 0.44, 0.2, 0.48, 0.6, 0]],
+  T: [0.66, [0.33, 0, 0.33, 1, 0, 0.92, 0.66, 0.92]],
+  Z: [0.62, [0, 0.92, 0.62, 0.92, 0, 0.08, 0.62, 0.08, 0.04, 0.08, 0.58, 0.92]],
+  ' ': [0.25, []],
+};
+
+/** Tabela yazısı: ortalı, yüzü +z, tabanı y=0, harf boyu h. depth 0: duvara boyalı (çizgi başına iki üçgen); değilse kutu harf. */
+function lettering(text: string, h: number, depth = 0): THREE.BufferGeometry {
+  const T = 0.17;
+  const gap = 0.3;
+  let x = -[...text].reduce((w, c) => w + GLYPH[c][0] + gap, -gap) / 2;
+  const list: THREE.BufferGeometry[] = [];
+  for (const c of text) {
+    const [w, st] = GLYPH[c];
+    for (let i = 0; i < st.length; i += 4) {
+      const dx = st[i + 2] - st[i];
+      const dy = st[i + 3] - st[i + 1];
+      const len = Math.hypot(dx, dy) * h;
+      const g = depth ? new THREE.BoxGeometry(len, T * h, depth) : new THREE.PlaneGeometry(len, T * h);
+      list.push(g.rotateZ(Math.atan2(dy, dx)).translate((x + st[i] + dx / 2) * h, (st[i + 1] + dy / 2) * h, 0));
+    }
+    x += w + gap;
+  }
+  return join(list);
+}
+/** Tabela yazısının rengi. */
+const GILT = 0xecd9a2;
+
+/**
+ * Dükkân vitrini: ahşap ya da taş denizlik, büyük cam, ince kayıtlar ve üst cam sırası, boyalı tabela (açık çerçeveli) ve silme.
+ * ry yönüne bakan cephe yüzünde (x, z), eni w; top: tabelanın alt kenarı.
+ */
+function displayWindow(b: ArchBatch, x: number, z: number, w: number, ry: number, frame: number, sign: number | null, top = 3.2, text = ''): void {
+  const g = (geo: THREE.BufferGeometry, col: number, surf: Surf): void => b.push(geo, col, surf, ry, x, 0, z);
+  g(join([boxAt(w, 0.62, 0.22, 0, 0, 0.05), boxAt(w, 0.14, 0.26, 0, top - 0.2, 0.06)]), frame, SURF.wood);
+  g(boxAt(w - 0.16, top - 0.78, 0.1, 0, 0.6, 0.05), C.glass, SURF.curtain);
+  const m = Math.max(1, Math.round(w / 1.7));
+  const bars = [boxAt(w, 0.08, 0.16, 0, top - 0.85, 0.08)];
+  for (let i = 0; i <= m; i++) bars.push(boxAt(0.12, top - 0.6, 0.18, -w / 2 + 0.06 + (i * (w - 0.12)) / m, 0.55, 0.08));
+  g(join(bars), frame, SURF.wood);
+  if (sign === null) return;
+  g(join([boxAt(w + 0.3, 0.09, 0.2, 0, top - 0.02, 0.08), boxAt(w + 0.3, 0.09, 0.2, 0, top + 0.62, 0.08)]), 0xc9a85a, SURF.plain);
+  g(boxAt(w + 0.3, 0.55, 0.14, 0, top + 0.07, 0.07), sign, SURF.plain);
+  g(boxAt(w + 0.5, 0.14, 0.42, 0, top + 0.71, 0.16), C.trim, SURF.plaster);
+  if (text) g(lettering(text, 0.4).translate(0, top + 0.145, 0.165), GILT, SURF.plain);
+}
+
+/** Duvara dik asılı tabela: demir kol ve yuvarlak ya da dört köşe levha. (x, z) duvar yüzü, ry duvarın baktığı yön. */
+function hangingSign(b: ArchBatch, x: number, y: number, z: number, ry: number, col: number, round: boolean): void {
+  b.push(join([boxAt(0.05, 0.05, 1.3, 0, 0, 0.65), boxAt(0.04, 0.5, 0.04, 0, -0.45, 0.06)]), C.dark, SURF.metal, ry, x, y, z);
+  const plate = (r: number, t: number): THREE.BufferGeometry => (round
+    ? new THREE.CylinderGeometry(r, r, t, 14).rotateZ(Math.PI / 2).translate(0, -0.55, 0.8)
+    : new THREE.BoxGeometry(t, r * 1.7, r * 1.9).translate(0, -0.55, 0.8));
+  b.push(plate(0.46, 0.07), 0xc9a85a, SURF.plain, ry, x, y, z);
+  b.push(plate(0.39, 0.1), col, SURF.plain, ry, x, y, z);
+}
+
+/** Meyve sebze sergisi: iki basamaklı ahşap tezgâhta kasalar; ry yönüne bakar, (x, z) ortası, eni w. */
+function fruitStand(b: ArchBatch, rng: Rng, x: number, z: number, w: number, ry: number): void {
+  const wood: THREE.BufferGeometry[] = [
+    boxAt(w, 0.07, 0.62, 0, 0.36, 0.34), boxAt(w, 0.07, 0.62, 0, 0.72, -0.28),
+    ...[-1, 1].flatMap((s) => [boxAt(0.07, 0.36, 0.07, s * (w / 2 - 0.08), 0, 0.58), boxAt(0.07, 0.72, 0.07, s * (w / 2 - 0.08), 0, -0.52)]),
+  ];
+  const fruit: [number, THREE.BufferGeometry][] = [];
+  const n = Math.max(2, Math.round(w / 0.62));
+  const cw = w / n;
+  const COL = [0xb8352a, 0xd9822a, 0xd8b83a, 0x6a9440, 0x7e3552, 0xcfc59a, 0xb8352a, 0x8fae4a];
+  for (let i = 0; i < n; i++) {
+    for (const [y, zz] of [[0.43, 0.34], [0.79, -0.28]]) {
+      wood.push(boxAt(cw - 0.06, 0.2, 0.5, -w / 2 + (i + 0.5) * cw, y, zz));
+      const heap = new THREE.CylinderGeometry(0.42, 0.7, 0.2, 4, 1, true).rotateY(Math.PI / 4).scale(cw - 0.1, 1, 0.46);
+      const top = new THREE.PlaneGeometry(0.594 * (cw - 0.1), 0.594 * 0.46).rotateX(-Math.PI / 2).translate(0, 0.1, 0);
+      fruit.push([pick(rng, COL), join([heap, top]).translate(-w / 2 + (i + 0.5) * cw, y + 0.27, zz)]);
+    }
+  }
+  b.push(join(wood), pick(rng, C.crate), SURF.wood, ry, x, TOP, z);
+  for (const [col, geo] of fruit) b.push(geo, col, SURF.plain, ry, x, TOP, z);
+}
+
+/** Kaldırımdaki dükkân eşyası: süt güğümleri, fıçılar, çuvallar, boş kasa yığını. */
+function shopGoods(b: ArchBatch, rng: Rng, x: number, z: number, what: 'churns' | 'barrels' | 'sacks' | 'crates'): void {
+  if (what === 'churns') {
+    for (let i = 0; i < 3; i++) {
+      const px = x + i * 0.52;
+      A(b, CYL, 0.2, 0.62, 0.2, px, TOP, z + (i % 2) * 0.2, 0, 0xa4a9ac, SURF.metal);
+      A(b, CYL, 0.12, 0.24, 0.12, px, TOP + 0.62, z + (i % 2) * 0.2, 0, 0x8f9498, SURF.metal);
+    }
+  } else if (what === 'barrels') {
+    for (let i = 0; i < 2; i++) {
+      A(b, CYL, 0.34, 0.86, 0.34, x + i * 0.78, TOP, z, 0, 0x7a5636, SURF.wood);
+      for (const y of [0.14, 0.66]) A(b, CYL, 0.355, 0.06, 0.355, x + i * 0.78, TOP + y, z, 0, C.dark, SURF.metal);
+    }
+  } else if (what === 'sacks') {
+    for (const [dx, dy, r] of [[0, 0, 0.1], [0.62, 0, -0.15], [0.3, 0.36, 0.3]]) A(b, BOX, 0.58, 0.38, 0.42, x + dx, TOP + dy, z, r, 0xb09a70, SURF.sandbag);
+  } else {
+    for (let i = 0; i < 5; i++) A(b, BOX, 0.62, 0.3, 0.46, x + (i % 2) * 0.7, TOP + Math.floor(i / 2) * 0.31, z, rng() * 0.2 - 0.1, pick(rng, C.crate), SURF.wood);
+  }
+}
+
+/**
+ * Bakkalın arsası (20 × 20 m): çim ve arka çit, dükkânın önünde kaldırıma kadar taş döşeme; sergiler, fıçılar, menü tahtası,
+ * bisiklet, bank, sokak lambası, arkada boş kasalar ve kömürlük. fz: cephenin z'si, W: binanın eni.
+ */
+function shopLot(b: ArchBatch, rng: Rng, fz: number, W: number, stands: [number, number][]): void {
+  const P = 10;
+  const e = P - 0.6;
+  pad(b, P * 2 - 1, P * 2 - 1, C.grass, SURF.grass);
+  flat(b, e * 2, e - fz + 0.3, 0, (fz + e) / 2, C.pave, SURF.paving);
+  // Yan geçit: arka kapıya taş yol
+  flat(b, 2.2, fz + e, -e + 1.3, (fz - e) / 2, C.gravel, SURF.earth);
+  const fc = pick(rng, [0x7a5e44, 0x6a5540, 0xd8d2c4]);
+  fence(b, e * 2, 0, -e + 0.1, 0, fc);
+  fence(b, fz + e - 0.5, e - 0.1, (fz - e) / 2, Math.PI / 2, fc);
+  for (const [x, w] of stands) fruitStand(b, rng, x, fz + 0.95, w, 0);
+  const goods = (['churns', 'barrels', 'sacks', 'crates'] as const).slice().sort(() => rng() - 0.5);
+  shopGoods(b, rng, -W / 2 - 1.6, fz + 1.0, goods[0]);
+  shopGoods(b, rng, -W / 2 - 1.9, fz + 2.6, goods[1]);
+  // Menü tahtası: iki eğik kara tahta
+  for (const s of [-1, 1]) b.push(new THREE.BoxGeometry(0.75, 1.05, 0.05).rotateX(s * 0.24).translate(0, 0.5, s * -0.13), 0x24302a, SURF.wood, 0.25, W * 0.18, TOP, e - 1.5);
+  bicycle(b, rng, e - 1.1, e - 2.2);
+  lamp(b, -e + 0.9, e - 0.6);
+  bench(b, -W * 0.16, e - 1.1, Math.PI);
+  // Çöp kutusu ve posta kutusu
+  A(b, CYL, 0.24, 0.8, 0.24, -e + 2.1, TOP, e - 0.8, 0, 0x4a5642, SURF.metal);
+  A(b, CYL, 0.24, 1.25, 0.24, e - 1.0, TOP, e - 0.7, 0, 0x8a2f26, SURF.metal);
+  A(b, CYL, 0.28, 0.12, 0.28, e - 1.0, TOP + 1.25, e - 0.7, 0, 0x6e241d, SURF.metal);
+  // Arka bahçe: boş kasalar, kömürlük, ağaç
+  shopGoods(b, rng, 1.5, -e + 1.2, 'crates');
+  shopGoods(b, rng, 3.6, -e + 1.3, 'crates');
+  shed(b, e - 2.2, -e + 1.9, 2.6);
+  tree(b, rng, -e + 3.4, -e + 2.2, 4.8 + rng() * 1.4, false);
+}
+
+/** Bakkal: üç biçimden biri (kimliğin tohumundan): köşe kuleli sıvalı bina, alnı sokağa tuğla ev, Fachwerk ev. */
+function cornerShop(b: ArchBatch, rng: Rng): void {
+  const type = Math.floor(rng() * 3);
+  const stripe = pick(rng, STRIPE);
+  const frame = pick(rng, [0x2c4236, 0x5a2a24, 0x2a344a, 0x4a3524]);
+  const sign = pick(rng, C.sign);
+  const brick = pick(rng, C.brick);
+  const roof = houseRoof(rng, 0.3);
+  if (type === 0) {
+    // Köşe kuleli bina: iki kat, kırma çatı; sağ ön köşede 45° dönük kule, kapı kulenin dibinde, vitrin iki cephede
+    const W = 11;
+    const D = 8.8;
+    const H = 7.7;
+    const cz = -0.7;
+    const fz = cz + D / 2;
+    const wall = pick(rng, C.wall);
+    A(b, BOX, W + 0.16, 0.35, D + 0.16, 0, 0, cz, 0, 0x8a8378, SURF.concrete);
+    A(b, BOX, W, H, D, 0, 0, cz, 0, wall, SURF.town);
+    A(b, BOX, W + 0.4, 0.35, D + 0.4, 0, H - 0.35, cz, 0, C.trim, SURF.plaster);
+    hipRoof(b, W, D, 3.3, 0, H, cz, roof, 0.45);
+    chimney(b, -W * 0.28, H, cz - 1, 3.6, brick);
+    const tx = W / 2 - 0.5;
+    const tz = fz - 0.5;
+    const R4 = Math.PI / 4;
+    const S = 2.9;
+    A(b, BOX, S, H + 1.5, S, tx, 0, tz, R4, wall, SURF.plaster);
+    for (const y of [3.95, H + 1.15]) A(b, BOX, S + 0.34, 0.3, S + 0.34, tx, y, tz, R4, C.trim, SURF.plaster);
+    const r = (S / 2) * Math.SQRT2 + 0.5;
+    const spire = new THREE.ConeGeometry(r, 3.4, 4).toNonIndexed();
+    spire.computeVertexNormals();
+    b.push(spire.translate(0, 1.7, 0), rng() < 0.5 ? C.copper : roof, SURF.tile, 0, tx, H + 1.45, tz);
+    A(b, CYL, 0.05, 1.1, 0.05, tx, H + 4.6, tz, 0, C.dark, SURF.metal);
+    b.push(new THREE.SphereGeometry(0.16, 8, 6), 0xc9a85a, SURF.metal, 0, tx, H + 5.1, tz);
+    const o = S / 2;
+    door(b, rng, tx + o * Math.SQRT1_2, tz + o * Math.SQRT1_2, R4, 1.25, 2.35);
+    // Kulenin üst kat pencereleri (üç dış yüz) ve kapı üstünde tabela
+    for (const a of [R4, -R4, 3 * R4]) {
+      const px = tx + Math.sin(a) * o;
+      const pz = tz + Math.cos(a) * o;
+      A(b, BOX, 1.5, 2.05, 0.1, px, 4.75, pz, a, C.trim, SURF.plaster);
+      A(b, BOX, 1.15, 1.7, 0.16, px, 4.92, pz, a, C.glass, SURF.curtain);
+      b.push(join([boxAt(0.09, 1.7, 0.2, 0, 0, 0), boxAt(1.15, 0.09, 0.2, 0, 1.1, 0)]), C.trim, SURF.plain, a, px, 4.92, pz);
+    }
+    A(b, BOX, 2.3, 0.6, 0.16, tx + o * Math.SQRT1_2, 3.05, tz + o * Math.SQRT1_2, R4, sign, SURF.plain);
+    const fw = W - 3.4;
+    const fx = -W / 2 + 0.35 + fw / 2;
+    displayWindow(b, fx, fz, fw, 0, frame, sign, 3.2, 'MARKET');
+    stripedAwning(b, fx, 3.12, fz + 0.1, fw + 0.2, 1.9, 0, stripe);
+    const sw = D - 5.0;
+    const sz = fz - 2.7 - sw / 2;
+    displayWindow(b, W / 2, sz, sw, Math.PI / 2, frame, sign);
+    stripedAwning(b, W / 2 + 0.1, 3.12, sz, sw + 0.2, 1.5, Math.PI / 2, stripe);
+    hangingSign(b, -W / 2 + 0.5, 5.2, fz + 0.02, 0, sign, true);
+    downpipe(b, -W / 2 + 0.18, fz, H);
+    door(b, rng, -W * 0.22, cz - D / 2, Math.PI, 1.0, 2.1);
+    shopLot(b, rng, fz, W, [[fx - fw * 0.27, fw * 0.4], [fx + fw * 0.27, fw * 0.36]]);
+  } else if (type === 1) {
+    // Tuğla dükkân: alnı sokağa iki katlı ev, ortada girintili kapı, iki yanında vitrin; yanında alçak depo
+    const W = 9.2;
+    const D = 9.4;
+    const H = 6.6;
+    const cx = -1.6;
+    const cz = -0.9;
+    const fz = cz + D / 2;
+    A(b, BOX, W, H, D, cx, 0, cz, 0, brick, SURF.brick);
+    for (const y of [4.15, H - 0.3]) A(b, BOX, W + 0.24, 0.26, D + 0.24, cx, y, cz, 0, C.trim, SURF.plaster);
+    gableRoof(b, W, D, W * 0.5, cx, H, cz, 0, brick, SURF.brick, roof);
+    const win = (x: number, y: number, w: number, h: number): void => {
+      A(b, BOX, w + 0.5, 0.16, 0.22, x, y - 0.2, fz + 0.08, 0, 0xc9c0ae, SURF.concrete);
+      A(b, BOX, w + 0.4, 0.3, 0.1, x, y + h + 0.06, fz + 0.04, 0, 0xc9c0ae, SURF.concrete);
+      windowPart(b, x, y, fz + 0.06, w, h);
+      b.push(join([boxAt(0.08, h, 0.14, 0, 0, 0), boxAt(w, 0.08, 0.14, 0, h * 0.62, 0)]), C.trim, SURF.plain, 0, x, y, fz + 0.06);
+    };
+    for (const x of [-2.8, 0, 2.8]) win(cx + x, 4.75, 1.0, 1.35);
+    win(cx, H + 0.7, 0.95, 1.2);
+    // Yan ve arka üst kat pencereleri
+    for (const s of [-1, 1]) {
+      for (const z of [-2.4, 1.4]) {
+        A(b, BOX, 0.1, 1.5, 1.1, cx + s * (W / 2 + 0.03), 4.65, cz + z, 0, C.trim, SURF.plain);
+        A(b, BOX, 0.16, 1.3, 0.9, cx + s * (W / 2 + 0.03), 4.75, cz + z, 0, 0x3a4650, SURF.curtain);
+      }
+    }
+    chimney(b, cx + W * 0.24, H, cz - 2.2, W * 0.5 + 0.2, brick);
+    const sw = (W - 2.2) / 2 - 0.25;
+    for (const s of [-1, 1]) displayWindow(b, cx + s * (1.15 + sw / 2), fz, sw, 0, frame, null);
+    door(b, rng, cx, fz, 0, 1.2, 2.4);
+    A(b, BOX, W - 0.1, 0.62, 0.16, cx, 3.25, fz + 0.06, 0, sign, SURF.plain);
+    for (const y of [3.2, 3.85]) A(b, BOX, W - 0.1, 0.08, 0.22, cx, y, fz + 0.06, 0, 0xc9a85a, SURF.plain);
+    b.push(lettering('MARKET', 0.42), GILT, SURF.plain, 0, cx, 3.35, fz + 0.17);
+    stripedAwning(b, cx, 3.14, fz + 0.1, W - 0.3, 1.9, 0, stripe);
+    hangingSign(b, cx + W / 2 - 0.35, 5.3, fz + 0.02, 0, sign, false);
+    downpipe(b, cx - W / 2 + 0.18, fz, H);
+    // Depo: tek kat, öne eğimli oluklu sac çatı, sürgülü kapı
+    const ax = cx + W / 2 + 2.1;
+    A(b, BOX, 4.2, 3.0, 6.4, ax, 0, cz - 1.2, 0, brick, SURF.brick);
+    b.push(new THREE.BoxGeometry(4.6, 0.14, 6.9).rotateX(0.09).translate(0, 3.2, 0), 0x7c8084, SURF.corrugated, 0, ax, 0, cz - 1.1);
+    A(b, BOX, 2.3, 2.4, 0.14, ax, 0, cz + 2.05, 0, pick(rng, C.door), SURF.wood);
+    shopLot(b, rng, fz, W, [[cx - 2.7, 2.6], [cx + 2.7, 2.6]]);
+  } else {
+    // Fachwerk: zemin kat sıvalı ve vitrinli, üst kat ahşap çatkılı ve dışa taşkın, dik kiremit çatı, çatı pencereleri
+    const W = 11.2;
+    const D = 8.2;
+    const cz = -1.0;
+    const fz = cz + D / 2;
+    A(b, BOX, W, 3.95, D, 0, 0, cz, 0, 0xd8cdb6, SURF.plaster);
+    A(b, BOX, W + 0.5, 2.8, D + 0.5, 0, 3.95, cz, 0, C.timberFill, SURF.timber);
+    A(b, BOX, W + 0.62, 0.24, D + 0.62, 0, 3.88, cz, 0, 0x3a2a1c, SURF.wood);
+    const sp = D + 0.5;
+    const top = 6.75;
+    gableRoof(b, sp, W + 0.5, sp * 0.6, 0, top, cz, Math.PI / 2, C.timberFill, SURF.plaster, pick(rng, C.tile));
+    for (const x of [-2.9, 2.9]) dormer(b, x, top, fz + 0.1, C.timberFill, roof);
+    chimney(b, W * 0.26, top, cz - 0.4, sp * 0.6 + 0.5, brick);
+    const dx = -W / 2 + 1.5;
+    door(b, rng, dx, fz, 0, 1.2, 2.35);
+    const fw = W - 3.4;
+    const fx = W / 2 - 0.4 - fw / 2;
+    displayWindow(b, fx, fz, fw, 0, frame, null, 3.05);
+    A(b, BOX, fw + 0.2, 0.5, 0.14, fx, 3.12, fz + 0.07, 0, sign, SURF.plain);
+    b.push(lettering('MARKET', 0.36), GILT, SURF.plain, 0, fx, 3.19, fz + 0.17);
+    stripedAwning(b, fx, 3.06, fz + 0.1, fw + 0.2, 1.9, 0, stripe);
+    hangingSign(b, dx - 0.9, 5.6, fz + 0.28, 0, sign, true);
+    door(b, rng, W * 0.2, cz - D / 2, Math.PI, 1.0, 2.1);
+    shopLot(b, rng, fz, W, [[fx - fw * 0.26, fw * 0.42], [fx + fw * 0.26, fw * 0.36]]);
+  }
+}
+
+/** Çiçekli taş saksı. */
+function planter(b: ArchBatch, rng: Rng, x: number, z: number, w = 1.5): void {
+  A(b, BOX, w, 0.55, 0.8, x, TOP, z, 0, 0xb8b0a2, SURF.concrete);
+  A(b, BOX, w - 0.2, 0.3, 0.6, x, TOP + 0.55, z, 0, pick(rng, C.flowers), SURF.flowers);
+}
+
+/** Mağaza: iki biçimden biri; ikisi de üç katlı, geniş vitrinli, camlı tavan ışıklığı çatıda. */
+function departmentStore(b: ArchBatch, rng: Rng): void {
+  const P = 12.5;
+  const e = P - 0.6;
+  pad(b, P * 2 - 1, P * 2 - 1, C.pave, SURF.paving, [C.grass, SURF.grass]);
+  const deco = rng() < 0.5;
+  const W = 20.6;
+  const D = 13.6;
+  const cz = -3.4;
+  const fz = cz + D / 2;
+  const G = 4.6;
+  const H = G + 2 * 3.7;
+  const frame = deco ? 0x2a2c30 : pick(rng, [0x3a3026, 0x2c4236, 0x2f3236]);
+  const stripe = pick(rng, STRIPE);
+  const stone = deco ? pick(rng, [0xcfc3a6, 0xd6cdb8, 0xc6bda8]) : pick(rng, C.stone);
+  const body = deco ? pick(rng, C.brick) : stone;
+  A(b, BOX, W + 0.2, 0.5, D + 0.2, 0, 0, cz, 0, 0x8a8378, SURF.concrete);
+  A(b, BOX, W, H, D, 0, 0, cz, 0, body, deco ? SURF.brickHouse : SURF.stone);
+  // Çatı: korkuluk duvarı, keçe yüzey, ortada camlı ışıklık, merdiven kulesi ve havalandırma
+  for (const s of [-1, 1]) {
+    A(b, BOX, W + 0.5, 1.0, 0.4, 0, H, cz + s * (D / 2 + 0.05), 0, stone, SURF.plaster);
+    A(b, BOX, 0.4, 1.0, D + 0.5, s * (W / 2 + 0.05), H, cz, 0, stone, SURF.plaster);
+  }
+  A(b, BOX, W + 0.7, 0.4, D + 0.7, 0, H - 0.4, cz, 0, C.trim, SURF.concrete);
+  A(b, BOX, W - 0.3, 0.14, D - 0.3, 0, H, cz, 0, C.felt, SURF.felt);
+  const lx = deco ? 0 : -2.6;
+  A(b, BOX, 9.4, 0.7, 5.0, lx, H, cz - 0.6, 0, C.trim, SURF.concrete);
+  A(b, GABLE, 4.6, 1.5, 9.0, lx, H + 0.7, cz - 0.6, Math.PI / 2, 0x7d8c98, SURF.curtain);
+  const ribs: THREE.BufferGeometry[] = [boxAt(9.1, 0.12, 0.14, 0, 2.14, 0)];
+  for (let i = 0; i <= 6; i++) {
+    for (const s of [-1, 1]) ribs.push(beam(-4.5 + i * 1.5, 0.72, s * 2.3, -4.5 + i * 1.5, 2.22, 0, 0.09));
+  }
+  b.push(join(ribs), 0xd8d2c4, SURF.metal, 0, lx, H, cz - 0.6);
+  A(b, BOX, 3.6, 2.5, 3.0, -W / 2 + 2.6, H, cz - D / 2 + 2.2, 0, stone, SURF.plaster);
+  A(b, BOX, 3.9, 0.16, 3.3, -W / 2 + 2.6, H + 2.5, cz - D / 2 + 2.2, 0, C.felt, SURF.felt);
+  for (let i = 0; i < 3; i++) {
+    A(b, CYL, 0.24, 1.0 + rng() * 0.5, 0.24, W / 2 - 2.2 - i * 1.5, H, cz - D / 2 + 1.5, 0, 0x8a8d90, SURF.metal);
+  }
+  A(b, CYL, 0.9, 1.6, 0.9, W / 2 - 2.4, H + 0.25, cz - 1.4, 0, 0x7c8084, SURF.metal);
+  A(b, BOX, W - 0.1, H - 0.7, 0.08, 0, 0.3, fz + 0.01, 0, body, deco ? SURF.brick : SURF.concrete);
+  // Cephe gözleri: ayaklar arasında iki kat boyunca cam, aralarında kat kuşağı; zeminde vitrin ve tente
+  const bays = deco ? [-8.0, -4.7, 4.7, 8.0] : [-8.3, -4.5, -0.7, 3.1];
+  const bw = deco ? 2.7 : 3.1;
+  const glass: THREE.BufferGeometry[] = [];
+  const bars: THREE.BufferGeometry[] = [];
+  const bands: THREE.BufferGeometry[] = [];
+  for (const x of bays) {
+    glass.push(boxAt(bw, 6.5, 0.12, x, G + 0.5, 0.05));
+    for (const dx of [-bw / 2, -bw / 6, bw / 6, bw / 2]) bars.push(boxAt(0.1, 6.6, 0.2, x + dx, G + 0.45, 0.06));
+    for (const y of [G + 0.45, G + 2.0, G + 5.5, G + 7.0]) bars.push(boxAt(bw + 0.1, 0.1, 0.2, x, y, 0.06));
+    bands.push(boxAt(bw + 0.1, 0.8, 0.22, x, G + 3.35, 0.07));
+  }
+  for (const g of glass) b.push(g, C.glass, SURF.curtain, 0, 0, 0, fz);
+  b.push(join(bars), frame, SURF.metal, 0, 0, 0, fz);
+  b.push(join(bands), deco ? 0x3c5a58 : stone, deco ? SURF.metal : SURF.concrete, 0, 0, 0, fz);
+  const piers = deco ? [-9.75, -6.35, -2.95, 2.95, 6.35, 9.75] : [-10.0, -6.4, -2.6, 1.2, 5.0];
+  b.push(join(piers.map((x) => boxAt(deco ? 0.75 : 0.62, H - G + (deco ? 1.5 : 0.1), 0.4, x, G - 0.1, 0.12))), stone, SURF.concrete, 0, 0, 0, fz);
+  A(b, BOX, deco ? W + 0.3 : W - 4.2, 0.95, 0.3, deco ? 0 : -2.35, G - 0.75, fz + 0.1, 0, deco ? 0x23282c : pick(rng, C.sign), SURF.plain);
+  for (const y of [G - 0.8, G + 0.16]) A(b, BOX, deco ? W + 0.3 : W - 4.2, 0.1, 0.36, deco ? 0 : -2.35, y, fz + 0.12, 0, 0xc9a85a, SURF.plain);
+  for (const x of bays) {
+    displayWindow(b, x, fz, bw + 0.2, 0, frame, null, 3.7);
+    stripedAwning(b, x, 3.66, fz + 0.12, bw + 0.1, 1.7, 0, stripe);
+  }
+  if (deco) {
+    // Ortada yükselen kule: dikey cam şerit, basamaklı tepe, saat; dibinde döner kapılı giriş ve yuvarlak saçak
+    const TH = H + 5.2;
+    A(b, BOX, 4.6, TH, 2.6, 0, 0, fz - 0.5, 0, stone, SURF.concrete);
+    for (const s of [-1, 1]) A(b, BOX, 0.7, TH + 0.9, 0.7, s * 1.95, 0, fz + 0.75, 0, stone, SURF.concrete);
+    A(b, BOX, 3.2, 1.0, 1.9, 0, TH, fz - 0.5, 0, stone, SURF.concrete);
+    A(b, BOX, 1.8, 0.9, 1.3, 0, TH + 1.0, fz - 0.5, 0, stone, SURF.concrete);
+    A(b, CYL, 0.06, 4.2, 0.06, 0, TH + 1.9, fz - 0.5, 0, 0xd8d6d0, SURF.metal);
+    b.push(boxAt(2.7, 8.2, 0.12, 0, G + 0.7, 0.85), C.glass, SURF.curtain, 0, 0, 0, fz);
+    const t: THREE.BufferGeometry[] = [-1.35, -0.45, 0.45, 1.35].map((x) => boxAt(0.1, 8.3, 0.2, x, G + 0.65, 0.88));
+    for (let i = 0; i <= 5; i++) t.push(boxAt(2.8, 0.1, 0.2, 0, G + 0.65 + i * 1.64, 0.88));
+    b.push(join(t), frame, SURF.metal, 0, 0, 0, fz);
+    for (const [dz, ry] of [[0.82, 0], [-1.82, Math.PI]] as const) {
+      b.push(new THREE.CylinderGeometry(1.12, 1.12, 0.1, 18).rotateX(Math.PI / 2), 0xc9a85a, SURF.metal, ry, 0, TH - 2.0, fz + dz);
+      b.push(new THREE.CylinderGeometry(0.98, 0.98, 0.16, 18).rotateX(Math.PI / 2), 0xe8e2d4, SURF.plain, ry, 0, TH - 2.0, fz + dz);
+      b.push(join([boxAt(0.1, 0.72, 0.2, 0, 0, 0), new THREE.BoxGeometry(0.55, 0.1, 0.2).translate(0.24, 0, 0)]), 0x24282c, SURF.plain, ry, 0, TH - 2.0, fz + dz);
+    }
+    door(b, rng, 0, fz + 0.8, 0, 2.6, 3.0, false);
+    b.push(new THREE.CylinderGeometry(3.4, 3.4, 0.35, 20, 1, false, -Math.PI / 2, Math.PI).translate(0, 0.17, 0), stone, SURF.concrete, 0, 0, 3.55, fz + 0.7);
+    b.push(new THREE.CylinderGeometry(3.46, 3.46, 0.12, 20, 1, false, -Math.PI / 2, Math.PI).translate(0, 0.06, 0), 0xc9a85a, SURF.metal, 0, 0, 3.66, fz + 0.7);
+  } else {
+    // Sağ ön köşede yuvarlak kule: ince uzun camlar, kat silmeleri, bakır kubbe ve fener; giriş kulenin dibinde
+    const R = 3.0;
+    const tx = W / 2 - 1.9;
+    const tz = fz - 1.9;
+    const TH = H + 1.9;
+    const drum = (r: number, h: number, y: number, col: number, surf: Surf): void =>
+      b.push(new THREE.CylinderGeometry(r, r, h, 18).translate(0, h / 2, 0), col, surf, 0, tx, y, tz);
+    drum(R, TH, 0, stone, SURF.concrete);
+    for (const y of [G - 0.35, G + 3.45, TH - 0.35]) drum(R + 0.26, 0.4, y, C.trim, SURF.concrete);
+    for (const a of [-0.12, 0.42, 0.96, 1.5]) {
+      const px = tx + Math.sin(a) * (R - 0.02);
+      const pz = tz + Math.cos(a) * (R - 0.02);
+      for (const y of [G + 0.65, G + 4.4]) {
+        A(b, BOX, 1.18, 2.5, 0.12, px, y, pz, a, frame, SURF.metal);
+        A(b, BOX, 0.96, 2.28, 0.18, px, y + 0.11, pz, a, C.glass, SURF.curtain);
+      }
+    }
+    b.push(new THREE.SphereGeometry(R + 0.1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.08, 1), C.copper, SURF.tile, 0, tx, TH, tz);
+    b.push(new THREE.CylinderGeometry(0.62, 0.7, 1.3, 8).translate(0, 0.65, 0), stone, SURF.plaster, 0, tx, TH + 3.1, tz);
+    b.push(new THREE.ConeGeometry(0.85, 1.3, 8).translate(0, 0.65, 0), C.copper, SURF.tile, 0, tx, TH + 4.4, tz);
+    A(b, CYL, 0.05, 2.4, 0.05, tx, TH + 5.6, tz, 0, 0xd8d6d0, SURF.metal);
+    A(b, BOX, 1.5, 0.8, 0.04, tx + 0.8, TH + 7.1, tz, 0, stripe, SURF.canvas);
+    const a = Math.PI / 4;
+    door(b, rng, tx + Math.sin(a) * (R - 0.06), tz + Math.cos(a) * (R - 0.06), a, 2.2, 2.9, false);
+    b.push(new THREE.CylinderGeometry(R + 1.5, R + 1.5, 0.3, 14, 1, false, -0.35, Math.PI / 2 + 0.7).translate(0, 0.15, 0), stone, SURF.concrete, 0, tx, 3.45, tz);
+    b.push(new THREE.CylinderGeometry(R + 1.56, R + 1.56, 0.1, 14, 1, false, -0.35, Math.PI / 2 + 0.7).translate(0, 0.05, 0), 0xc9a85a, SURF.metal, 0, tx, 3.55, tz);
+  }
+  // Çatıda, korkuluğun üstünde duran harfler (arkada taşıyıcı demirler)
+  const letters = (text: string, x: number, w: number): void => {
+    b.push(lettering(text, 1.35, 0.16), GILT, SURF.plain, 0, x, H + 1.12, fz + 0.1);
+    const iron = [boxAt(w, 0.08, 0.08, 0, 1.05, 0)];
+    for (let i = 0; i <= 4; i++) iron.push(beam((i / 4 - 0.5) * (w - 0.2), 0.1, -1.1, (i / 4 - 0.5) * (w - 0.2), 1.9, -0.02, 0.07));
+    b.push(join(iron), C.dark, SURF.metal, 0, x, H, fz + 0.04);
+  };
+  if (deco) {
+    letters('GRAND', -6.4, 6.4);
+    letters('BAZAR', 6.4, 6.2);
+  } else letters('GRAND BAZAR', -2.6, 14.2);
+  downpipe(b, -W / 2 + 0.2, fz + 0.1, H);
+  // Kaldırım: lambalar, saksılar, banklar, ağaçlar, park etmiş araba
+  for (const s of [-1, 1]) {
+    lamp(b, s * (e - 0.8), e - 0.8);
+    planter(b, rng, s * 3.4, e - 1.3);
+  }
+  bench(b, 6.6, e - 1.2, Math.PI);
+  tree(b, rng, -e + 1.0, fz + 3.2, 5.2 + rng(), false);
+  if (rng() < 0.6) car(b, rng, -6.9, e - 1.6, Math.PI / 2);
+  else bench(b, -6.6, e - 1.2, Math.PI);
+  // Arkada mal girişi: sundurmalı rampa, kasalar, çöp kutuları
+  const rz = cz - D / 2;
+  A(b, BOX, 5.4, 0.9, 1.3, 3, 0, rz - 0.6, 0, C.concrete, SURF.concrete);
+  A(b, BOX, 3.2, 2.9, 0.14, 3, 0.9, rz - 0.04, 0, 0x4a5642, SURF.hangarDoor);
+  A(b, BOX, 5.8, 0.14, 1.6, 3, 4.1, rz - 0.7, 0, 0x6a6d70, SURF.corrugated);
+  shopGoods(b, rng, 6.6, rz - 0.7, 'crates');
+  shopGoods(b, rng, 8.4, rz - 0.75, 'barrels');
+  for (let i = 0; i < 2; i++) A(b, CYL, 0.3, 0.85, 0.3, -2 - i * 0.8, TOP, rz - 0.7, 0, 0x55585c, SURF.metal);
+}
+
 // ------------------------------------------------------------------ belediye binası
 
 /** Meydanın ön kenarından ana caddenin başına kadar yol (sim caddesi tabanın 5 m önünden başlar: roads.ts). */
@@ -2407,6 +2875,8 @@ export function buildCityModel(kind: StructureKind, rng: Rng, b: ArchBatch, leve
     case 'midhouse': midHouse(b, rng); break;
     case 'house': house(b, rng); break;
     case 'apartment': apartment(b, rng); break;
+    case 'cornershop': cornerShop(b, rng); break;
+    case 'store': departmentStore(b, rng); break;
     case 'shops': shops(b, rng); break;
     case 'office': office(b, rng); break;
     case 'depot': depot(b, rng); break;

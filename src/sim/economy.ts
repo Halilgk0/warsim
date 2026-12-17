@@ -6,6 +6,7 @@
 //  - Görev ödülleri (missionResult.ts)
 //  - Maden ocağı: pasif gelir; verim yere göre değişir ve haritada görünmez (kurmadan bilinmez)
 //  - Evler: pasif gelir (kira), ev büyüdükçe artar; yakındaki her park +%10
+//  - Dükkânlar: pasif gelir; çevresindeki evler artırır (SHOPS)
 // Giderler: her inşaat, üs tesisi, uçaksavar kurulumu, araştırma ve uçak üretimi.
 // Uluslararası pazar (alım ve satım) 2026-11-11'de kapatıldı (MARKET_ON); kodu duruyor.
 //
@@ -71,6 +72,8 @@ export const STRUCTURE_COST: Record<StructureKind, number> = {
   midhouse: 1275,
   house: 1650,
   apartment: 6300,
+  cornershop: 1200,
+  store: 4200,
   shops: 4650,
   office: 10950,
   depot: 6300,
@@ -88,7 +91,7 @@ export const ROAD_COST = 3;
 export const MAINT_CREW = 1;
 
 /** Gelir ve gider kalemleri (belediye ekranındaki tablolar; Team.flow). */
-export const INCOME_CATS = ['mine', 'rent', 'mission', 'kill', 'wreck', 'refund'] as const;
+export const INCOME_CATS = ['mine', 'rent', 'shop', 'mission', 'kill', 'wreck', 'refund'] as const;
 export const EXPENSE_CATS = ['aircraft', 'gun', 'research', 'build', 'road', 'facility', 'repair', 'market'] as const;
 export type IncomeCat = (typeof INCOME_CATS)[number];
 export type ExpenseCat = (typeof EXPENSE_CATS)[number];
@@ -98,6 +101,7 @@ export function moneyCatName(c: MoneyCat): string {
   switch (c) {
     case 'mine': return L('Madenler', 'Mines');
     case 'rent': return L('Ev kirası', 'Rent');
+    case 'shop': return L('Dükkânlar', 'Shops');
     case 'mission': return L('Görev ödülleri', 'Mission rewards');
     case 'kill': return L('Düşürülen uçaklar', 'Aircraft shot down');
     case 'wreck': return L('Yıkılan düşman yapıları', 'Enemy structures destroyed');
@@ -111,6 +115,16 @@ export function moneyCatName(c: MoneyCat): string {
     case 'repair': return L('Onarım', 'Repairs');
     case 'market': return L('Pazardan alım', 'Market purchases');
   }
+}
+
+/** Defterdeki toplu pasif gelir satırının adı: o yarım dakikada para getirenler ("Maden, ev ve dükkân geliri"). */
+export function passiveIncomeName(mine: boolean, house: boolean, shop: boolean): string {
+  const say = (names: string[], and: string): string => {
+    const a = names.filter((_, i) => [mine, house, shop][i]);
+    const t = a.length > 1 ? `${a.slice(0, -1).join(', ')} ${and} ${a[a.length - 1]}` : a[0] ?? names[0];
+    return t[0].toUpperCase() + t.slice(1);
+  };
+  return L(`${say(['maden', 'ev', 'dükkân'], 've')} geliri`, `${say(['mine', 'housing', 'shop'], 'and')} income`);
 }
 
 /** Üs tesisleri (yapı sayılır, ×3; eski: 2.650, 4.200, 1.550). */
@@ -134,6 +148,25 @@ export const HOUSE_INCOME: Partial<Record<StructureKind, number>> = {
 /** Park bonusu: evin merkezine bu kadar yakın (m) her bitmiş park kirayı PARK_BONUS kadar artırır. */
 export const PARK_RANGE = 300;
 export const PARK_BONUS = 0.1;
+
+/**
+ * Dükkânların pasif geliri (2026-12-17, kullanıcı ve oyuncu isteği): taban gelir (kr/dk) ve menzilindeki (m) bitmiş evlerin
+ * getirdiği pay. Apartman APARTMENT_HOMES ev sayılır; pay SHOP_CAP ile sınırlı. Ev aynı türden yalnız en yakın dükkâna sayılır
+ * (world.shopTrade): yan yana dizilen dükkânlar aynı evlerden kazanmaz.
+ * Denge: evsiz dükkân kendini 60–70, çevresi doluyken 40–47 dakikada öder (ev 45–55, apartman 105 dk ve personel de verir);
+ * 30 evlik kasabada üç bakkal ve bir mağaza kira gelirinin ~%20'si kadar.
+ */
+export interface ShopRule {
+  income: number;
+  range: number;
+  perHome: number;
+}
+export const SHOPS: Partial<Record<StructureKind, ShopRule>> = {
+  cornershop: { income: 20, range: 150, perHome: 0.05 },
+  store: { income: 60, range: 300, perHome: 0.03 },
+};
+export const SHOP_CAP = 0.5;
+export const APARTMENT_HOMES = 3;
 
 /**
  * Araştırma maliyeti: süreyle, uçaklarda ayrıca uçağın fiyatıyla orantılı (price: uçağın bugünkü fiyatı; araştırma onun

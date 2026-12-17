@@ -15,6 +15,33 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  dukkanlar: {
+    title: 'Shops come to town',
+    summary: 'Two new sources of income, by player request: the corner shop and the department store. The build menu now shows every building as a small model.',
+    files: ['dukkan-yer-en.webp', 'dukkan-raf-en.webp'],
+    captions: [
+      'Placing a corner shop: each house shows its share, and the strip below shows what that spot would earn.',
+      'The new build menu, Economy tab.',
+    ],
+    sections: [
+      {
+        heading: 'Corner shop and department store',
+        bullets: [
+          'A corner shop costs 1,200 kr and earns 20 kr a minute. A department store costs 4,200 kr and earns 60 kr a minute.',
+          'Nearby houses raise the income: each house within 150 m adds 5% to a corner shop, and each house within 300 m adds 3% to a department store. An apartment block counts as three houses, and the bonus stops at 50%.',
+          'A house counts only for its nearest corner shop and its nearest department store, so spreading shops across the town pays better.',
+          'They stand beside a road and need no personnel.',
+        ],
+      },
+      {
+        heading: 'New build menu',
+        bullets: [
+          'Every building stands on a shelf as a small model. There are four tabs: Military, Homes, Economy and City.',
+          'A building you cannot afford yet is an unpainted model, and one that needs research is only a line drawing. A small flag marks what you are missing right now.',
+        ],
+      },
+    ],
+  },
   sandbox: {
     title: 'You set the rules: sandbox mode is in the main game',
     summary: 'Basic sandbox mode, where you set up a campaign with your own rules, is now in the main game. It is open to level 2 and 3 supporters.',

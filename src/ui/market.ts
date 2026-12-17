@@ -5,7 +5,7 @@
 
 import type { World } from '../sim/world';
 import { SPECS, ROLE_NAMES } from '../sim/aircraft/specs';
-import { HOUSE_INCOME, MAINT_CREW, MARKET_ON, SELL_RATE, STRUCTURE_COST, aircraftPrice, fmtMoney, richnessName, richnessTier } from '../sim/economy';
+import { HOUSE_INCOME, MAINT_CREW, MARKET_ON, SELL_RATE, SHOPS, STRUCTURE_COST, aircraftPrice, fmtMoney, richnessName, richnessTier } from '../sim/economy';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
 import type { Airbase, Airframe } from '../sim/structures/airbase';
 import { aircraftThumb, mineThumb } from '../render/thumbs';
@@ -133,12 +133,13 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
   const focus = mineId !== null ? mines.find((s) => s.id === mineId) : undefined;
 
   // ---------------------------------------------------------------- özet
+  const shops = w.shopRate(team);
   const plaque = (label: string, value: string): string => `<div class="tw-plaque"><small>${label}</small><b>${value}</b></div>`;
   const summary = `
     <div class="tw-sum">
       ${plaque(L('Hazine', 'Treasury'), fmtMoney(t.money))}
       ${plaque(L('Son 1 dk gelir', 'Income, last min'), `<span class="up">+${fmtMoney(w.incomeRate(team))}</span>`)}
-      ${plaque(L('Maden · ev geliri', 'Mines · housing'), `${nf.format(w.mineRate(team))} · ${nf.format(w.houseRate(team))}<i>/${L('dk', 'min')}</i>`)}
+      ${plaque(shops >= 1 ? L('Maden · şehir geliri', 'Mines · town') : L('Maden · ev geliri', 'Mines · housing'), `${nf.format(w.mineRate(team))} · ${nf.format(w.houseRate(team) + shops)}<i>/${L('dk', 'min')}</i>`)}
       ${plaque(L('Toplam kazanç · harcama', 'Total earned · spent'), `${nf.format(t.earned)} · ${nf.format(t.spent)}`)}
     </div>${refillRow(w, team)}`;
 
@@ -198,6 +199,23 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
       'Houses bring in rent; bigger houses bring more. Each park within 300 m adds 10% (the Parks column shows the average bonus). Damaged houses bring less.',
     )}</p>`;
 
+  // ---------------------------------------------------------------- dükkânlar (2026-12-17; yalnız varsa)
+  const shopRows = (Object.keys(SHOPS) as StructureKind[]).map((k) => {
+    const list = w.structures.filter((s) => s.team === team && s.kind === k && s.active);
+    if (!list.length) return '';
+    const trade = list.map((s) => w.shopTrade(team, k, s.pos.x, s.pos.z, s));
+    const bonus = Math.round((trade.reduce((a, x) => a + x.bonus, 0) / list.length) * 100);
+    const rate = list.reduce((a, s, i) => a + w.shopOutput(s, trade[i].bonus), 0) * 60;
+    return `<tr><td>${STRUCTURE_DEFS[k].name}</td><td>${list.length}</td><td>${SHOPS[k]!.income} ${perMin()}</td><td>${bonus ? L(`+%${bonus}`, `+${bonus}%`) : '—'}</td><td>${nf.format(rate)} ${perMin()}</td></tr>`;
+  }).join('');
+  const shopsHtml = shopRows ? `
+    ${head(L('Dükkânlar', 'Shops'), `${nf.format(shops)} ${perMin()}`)}
+    <table class="tw-flow tr-houses"><tr><th>${L('Tür', 'Type')}</th><th>${L('Adet', 'Count')}</th><th>${L('Tanesi', 'Each')}</th><th>${L('Evler', 'Houses')}</th><th>${L('Toplam', 'Total')}</th></tr>${shopRows}</table>
+    <p class="tw-note">${L(
+      'Yakındaki evler dükkânın kazancını artırır (Evler sütunu dükkânların ortalama artışı, en çok %50). Bir ev aynı türden yalnız en yakın dükkâna sayılır.',
+      'Houses nearby raise a shop\'s income (the Houses column shows the average bonus, at most 50%). A house counts only for its nearest shop of each kind.',
+    )}</p>` : '';
+
   const ledger = t.ledger.slice(-18).reverse().map((e) =>
     `<tr><td>${fmtStamp(e)}</td><td>${esc(e.reason)}</td><td class="${e.amount >= 0 ? 'up' : 'down'}">${e.amount >= 0 ? '+' : '−'}${nf.format(Math.abs(e.amount))}</td></tr>`).join('');
   const ledgerHtml = `${head(L('Son hareketler', 'Recent transactions'))}${ledger ? `<table class="tw-flow tr-ledger">${ledger}</table>` : `<p class="tw-none">${L('Henüz hareket yok.', 'No transactions yet.')}</p>`}`;
@@ -207,7 +225,7 @@ export function marketBody(w: World, team: number, baseId: number | null, mineId
   if (!MARKET_ON) {
     return `${summary}${hero}
     <div class="tw-grid">
-      <section>${minesHtml}${housesHtml}</section>
+      <section>${minesHtml}${housesHtml}${shopsHtml}</section>
       <section>${ledgerHtml}</section>
     </div>`;
   }

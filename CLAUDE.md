@@ -448,7 +448,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yola dizer, arsa bitince `growRoads` ile sokak açar (yol boyunca her 100 m'de bir kavşak yeri boş kalır). Yolsuz
       eski kayıt yüklenince her tarafa bedava belediye verilir (`save.ts`, `campaign.ts` `foundTown`).
     - Oyuncu isteğiyle (2026-11-20):
-      - Yol kaldırma: İnşa → Şehir → Yol kaldır (`game.beginRoad(true)`, `world.roadRemoval` / `removeRoad`). Belediyenin
+      - Yol kaldırma: İnşa → Şehir → Yol kartında "Kaldır" (`game.beginRoad(true)`, `world.roadRemoval` / `removeRoad`). Belediyenin
         ana caddesi kalkmaz, bedelin yarısı döner, yanındaki evler yerinde kalır.
       - Taşıma ve döndürme: belediye dışındaki şehir binaları (`structure.ts` `MOVABLE_KINDS`), panelde "Taşı / döndür"
         (`game.beginMove`, `world.checkMove` / `moveStructure`). Bedel kuruluşun beşte biri; durum aynen kalır. Taşırken R
@@ -476,6 +476,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       elle onarımın yarı fiyatına onarır (`FIRE_COST_RATE`, `world.chargeRepair`; para yetmezse ekip bekler). İtfaiyenin baktığı binada elle onarım açılmaz (`world.fireCovers`); maden, üs, fabrika, radar ve
       batarya yalnız oyuncu onları yola bağladıysa (`roadLinked`: kendi yolu tabanına 17,5 m yaklaşıyor) ve alandaysa itfaiyece onarılır (`fireCrewFor`), yoksa eskisi gibi elle. Ekip yalnız merkezle aynı yol kümesindeki yapılara gider (`stationReaches`, `world.roadComponent`; ikinci belediyenin bağlantısız sokaklarına gitmez). Evler yıkılıp nüfus kadroyu karşılamazsa ekip o oranda küçülür (`world.staffRatio`). İtfaiye üstlenince elle onarım kapanır. Uç durum testleri: scratchpad `sehir/test/itfaiye_test.ts` (38 deneme). Botlar kasaba 6 eve ulaşınca bir merkez kurar, 12 ve 20 evde yükseltir (`commander.ts` `FIRE_HOMES`, `upgradeFire`; araştırma para beklerken yükseltmez). Seviye atlayınca model değişir (`cityModels.ts`
       `firestation`, görünüm yeniden kurulur); araçlar `render/fireVehicles.ts`.
+    - Dükkânlar (2026-12-17, kullanıcı ve oyuncu isteği; `economy.ts` `SHOPS`): bakkal (`cornershop`, 20×20 m, 1.200 kr, 20 kr/dk) ve mağaza
+      (`store`, 25×25 m, 4.200 kr, 60 kr/dk) yolun yanına kurulur, personel istemez. Menzilindeki (150 / 300 m) her bitmiş ev kazancı %5 / %3
+      artırır, apartman 3 ev sayılır, en çok %50 (`SHOP_CAP`). Ev aynı türden yalnız en yakın dükkâna sayılır (`world.shopTrade`): yan yana
+      dizilen dükkânlar aynı evden kazanmaz. Geri ödeme evsiz 60–70, çevresi doluyken 40–47 dk (ev 45–55). Müşteri saniyede bir sayılır
+      (`Structure.trade`, kayda yazılmaz). Yerleştirirken şeritte o yerin kazancı, haritada müşteri evlerin payı (`ui/placing.ts`). Botlar 10 evde bir bakkal, 24
+      evde bir mağaza kurar (`buildShops`). Modeller `cityModels.ts` `cornerShop` (üç biçim), `departmentStore` (iki biçim), ~3.300–4.500
+      üçgen; tabela yazısı `lettering` (harfler `GLYPH`'te). Deneme `tools/sim/dukkan`.
     - Para kalemleri: `world.pay` / `earn` kalem alır (`economy.ts` `MoneyCat`), toplamlar `Team.flow`'da; belediye
       ekranı (`ui/town.ts`) bunları gösterir. Belediye ekranında personel dökümü de var (uçuşta, bakımda, itfaiyede, boşta, yerine gelen). Yeni ödeme ya da gelir eklerken kalemini ver.
     - `airDefense.ts`: silahlar gerçek sistemlerdir (kaynaklar dosyanın başında). Silah kimlikleri (`mg`, `aa88`…) kayıtlara yazılır, değişmez.
@@ -660,7 +667,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       çizimi düzleşen alanın dışına taşarsa `flattenStructure`'ı da güncelle.
   - `roads.ts`: şehir yollarının şeridi (araziyi izler, arazi değişince yeniden oturur; yol boyunca ağaç temizlenir),
     yol önizlemesi ve yerleşim ızgarası (`BuildGrid`: 5 m, `sim/roads.ts` `GRID`). İnşa ederken ızgara açıkken yapı
-    ızgarada gezer, şehir yapıları yola dizilip ön cephesiyle yola döner (`game.ts` `refreshBuild`); alt çubuktaki
+    ızgarada gezer, şehir yapıları yola dizilip ön cephesiyle yola döner (`game.ts` `refreshBuild`); yer seçme şeridindeki
     Izgara düğmesi (X) serbest yerleşime geçirir (`warsim.grid`). Yola yakın şehir yapısının yönü yola göredir (2026-12-11, oyuncu
     bildirimi #85; `game.ts` `roadFor`): ızgarada çeyrek, serbestte 15° döner, taşırken de. Yol çizerken başlangıç seçilene dek
     oyuncunun yolları dışa doğru sönen kuşakla vurgulanır (`RoadMarks`; payı kamera uzaklığıyla büyür); dokunmatikte vurgulu yola
@@ -1103,9 +1110,24 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kendiliğinden çizilen ve içinde düğme olan yeni kap çizmeden önce `pressedIn(kap)` sormalı; canlı kaydırıcısı olan pencerede yalnız
     düğmelerin kabı sorulur (planlayıcı `.pl-foot`). Denemesi hızlı ekran kartıyla: düşük kare hızı kusuru gizler (scratchpad `tiklama/`).
   - Sol ve sağ oyun panelleri de aynı görünümde (`index.html` `.panel.slate`, kenar düğmeleri dahil); üst çubuk, ipucu satırı (`#hint`) ve
-    inşa çubuğu da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı açık panellerin
-    arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeliyse iki satır olur ve inşa çubuğu üstüne çıkar. Açık renk sabit yazan yeni bir parça
+    inşa rafı da (değişkenler `#topbar, #hint, #buildbar` kuralında). Zemin %88 opak (%75 bazen okunmuyordu). İpucu satırı ve raf açık panellerin
+    arasındaki boşlukta ortalanır (`--hint-l`/`--hint-r`), telefonda düğmeli ipucu iki satır olur. Açık renk sabit yazan yeni bir parça
     eklerken `style.css` sonundaki `.panel.slate` karşılığını da ekle. Deneme: scratchpad `panel_dene.cjs`.
+  - **İnşa menüsü: maket rafı** (2026-12-17, kullanıcı üç taslaktan seçti; `build.ts`, `placing.ts`, `style.css` "maket rafı" bölümü):
+    - Altta çelik raf, üstünde her yapının maketi; ön yüzünde kısa ad, fiyat ve tek bilgi. Parası yetmeyen yapı boyasız alçı maket (CSS
+      süzgeci), araştırma isteyen yalnız çizgi çizim (dokununca araştırma ağacı), o an ihtiyaç olan yapıda bayrak ve nedeni (`need`: sekme
+      başına en çok bir; öteki sekmelerde küçük işaret). Kap dokunuş almaz, maketlerin arasından harita tutulur.
+    - Sekmeler `SHELF`: Askerî, Konut, Ekonomi, Şehir; sekmede en çok 4–5 yapı (telefonda kaydırma yok). Yeni yapı: `SHELF`, kısa ad
+      `SHORT`, kartın bilgisi `fact`, açıklama `structText.ts`, maket `tools/uretim/yapilar.ts` (`npm run uretim:yapi [tür…]`; çıktısındaki
+      köşeler `EDGES`'e). Maketler `public/uretim/raf-<tür>.webp`, çizimler `raf-<tür>-cizgi.webp` (~420 KB, internetsiz önbellekte): menü
+      3B çizmez. Maket bir örnektir: kurulan yapının tasarımı yine kurulunca belli olur.
+    - Ayrıntı kartı (çizim, ölçü, açıklama): farede 180 ms, dokunmatikte 420 ms basılı tutma. Raf yarım saniyede bir tazelenir ama kartlar
+      yeniden kurulmaz, yalnız değişen yazı yazılır. 140 px'ten dar kartta bilgi yerine fiyat (`@container`).
+    - Yer seçerken telefonda raf kapanır, altta maketli şerit kalır (`#hint.pstrip`: maket rafa döndürür, ad ve fiyat, o yerin kazancı ya da
+      neden kurulamadığı, düğmeler); masaüstünde raf açık, şerit altına eklenir. Haritada pay etiketleri (`.ptags`, kamera 2,6 km'den
+      yakınken): dükkânın müşterisi evler, parkın kirasını artırdığı evler, evin yararlanacağı park ve dükkân; o sırada şehir binalarının
+      adı gizli. Kurallar `world.shopHomes` / `shopTrade`'de, `placing.ts` yalnız gösterir.
+    - Öğretici rafın seçicilerine bağlı: `.bcard[data-kind]`, `[data-tab]`, `.active`.
   - Ana menü de aynı koyu görünümde (2026-12-03, `style.css` "Ana menü koyu": değişkenler `#mainmenu`'de, kartın üst kenarında ince
     soluk ikaz şeridi; kayıt ve skor listeleri yalnız menüde koyu). Hesabı açık oyuncuda komutan adı alanı yok, komutan hesabın adı
     (`mainMenu.ts` `commander`; kutusuz düz yazı, başlığında "hesabının adı": kutulu hâli yazı alanı sanılıp "ad değişmiyor" diye
@@ -1560,7 +1582,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (`audit/stills.mjs`, `audit/perf.mjs`; taban `audit/taban-2026-10-23.json`). Bkz. README.
 - `tools/sim/`: başsız simülasyon betikleri; radar, jet dönüşü ve iniş ölçümleri dahil (`node tools/sim/calistir.mjs <ad>`, bkz. README).
 - `tools/denetim/`: tarayıcıda görsel ve arayüz denetimi (radar paneli, ansiklopedi, haber e-postası, bina önce/sonra, push öncesi oyun denemesi; bkz. README).
-- `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`) ve araştırma siluetleri (`plan/`), oyunun modellerinden.
+- `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`), araştırma siluetleri (`plan/`) ve inşa menüsünün maketleri (`raf-*.webp`, `yapilar.mjs`), oyunun modellerinden.
 - `release/` (git dışı):
   - itch.io paketi;
   - `sosyal/` videolar ve gönderi metinleri;
