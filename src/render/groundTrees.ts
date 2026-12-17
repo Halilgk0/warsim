@@ -11,7 +11,7 @@ import { mulberry32, smoothstep } from '../core/math';
 import { MAP_HALF } from '../sim/mapData';
 import { groundLevel } from '../sim/terrain';
 import {
-  CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, cell, coverLin, farmed, hedgeGap, noise, parcel, pineShare, wood,
+  CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, WOOD_PAD, cell, coverLin, farmed, hedgeGap, noise, openWobble, parcel, pineShare, wood,
 } from './groundFn';
 import { clearCircles } from './landcover';
 import { freeze, still } from './props';
@@ -440,8 +440,12 @@ export class GroundTrees {
     const lim = MAP_HALF - 20;
     if (x0 > lim || z0 > lim || x0 + TILE < -lim || z0 + TILE < -lim) return done();
     const circles = clearCircles(x0 - 20, z0 - 20, x0 + TILE + 20, z0 + TILE + 20);
-    const free = (x: number, z: number, pad: number): boolean => {
-      for (const c of circles) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return false;
+    // Ağaçlar yapının ağaçsız dairesinin (wood), çalı ve meyve bahçesi yalnız tabanının (r) dışında
+    const free = (x: number, z: number, pad: number, tree = false): boolean => {
+      for (const c of circles) {
+        const r = tree ? c.wood ?? c.r : c.r;
+        if ((x - c.x) ** 2 + (z - c.z) ** 2 < (r + pad - (tree ? openWobble(x, z, r) : 0)) ** 2) return false;
+      }
       return !this.keep(x, z);
     };
     // Karo ormansız ve tarlasızsa yalnız tek ağaçlar
@@ -462,7 +466,7 @@ export class GroundTrees {
           const z = (j + 0.5 + (cell(i, j, 1) - 0.5) * 0.62) * CROWN_CELL;
           if (wood(x, z) < WOOD_EDGE) continue;
           const h = groundLevel(x, z);
-          if (h < 4 || !free(x, z, 5)) continue;
+          if (h < 4 || !free(x, z, WOOD_PAD, true)) continue;
           const con = cell(i + 37, j + 11, 0) < pineShare(h, x, z);
           const hz = cell(i, j, 2);
           const top = 0.65 + 0.35 * cell(i, j, 3);
@@ -492,7 +496,7 @@ export class GroundTrees {
         if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
         if (cell(i + 21, j + 5, 0) > coverLin(x, z, 1) * 0.8 || coverLin(x, z, 2) > 0.3 || wood(x, z) > WOOD_EDGE) continue;
         const h = groundLevel(x, z);
-        if (h < 7 || h > 1750 || !free(x, z, 4)) continue;
+        if (h < 7 || h > 1750 || !free(x, z, WOOD_PAD, true)) continue;
         if (anyField && coverLin(x, z, 0) > 0.012 && farmed(parcel(x, z))) continue;
         const R = LONE_CELL * (0.11 + 0.07 * cell(i + 21, j + 5, 1));
         const con = cell(i + 9, j + 1, 2) < pineShare(h, x, z);

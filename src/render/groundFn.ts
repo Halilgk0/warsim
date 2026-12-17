@@ -12,6 +12,8 @@ export const CROWN_CELL = 13;
 export const LONE_CELL = 34;
 /** Örtü değeri (orman) bunun üstündeyse orman. */
 export const WOOD_EDGE = 0.42;
+/** Ağaç gövdesinin yapı ve yol açıklığının kenarına en az uzaklığı (m; gölgelendiricide de aynı). */
+export const WOOD_PAD = 5;
 
 /** Rastgele sayı dokusu (256², dört kanal): gürültü ve hücre sayıları. */
 export const noiseData = ((): Uint8Array => {
@@ -104,6 +106,11 @@ export function wood(x: number, z: number): number {
 /** Yüksek yaylanın oynak sınırı (gölgelendiricide hj). */
 export function ragged(h: number, x: number, z: number): number {
   return h + (noise(x / 470 + 9, z / 470 + 9, 0) - 0.5) * 260 + (noise(x / 96 + 5, z / 96 + 5, 0) - 0.5) * 90;
+}
+
+/** Ağaçsız dairenin kenarı pergelle çizilmiş gibi durmasın: yarıçaptan düşülen pay (m; gölgelendiricide gOpen). */
+export function openWobble(x: number, z: number, r: number): number {
+  return (noise(x / 38 + 7, z / 38 + 7, 2) - 0.5) * Math.min(22, r * 0.24);
 }
 
 /** İğne yapraklı payı (0..1). */

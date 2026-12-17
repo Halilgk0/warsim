@@ -803,6 +803,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       ağaç, tek çizim; en ince düzey simin yükseklikleri). Yapıların gölgesi zemine bir kez işlenir (`groundShadow.ts`, her kalite).
     - 3B ağaçlar boyalı taçların üstünde (`groundTrees.ts`, yerleri `groundFn.ts`): gölgelendiricideki formül değişirse `groundFn.ts`
       de değişir. Halka `QUALITY.ground.ring` × `FLORA_DIST.ring`; bitki uzaklığı artık her kalitede.
+    - Yapının çevresinde orman 50 m geride başlar (2026-12-17, oyuncu bildirimi #96; `gameRenderer.ts` `WOOD_GAP`, eskiden 25 m:
+      yatık bakışta ağaçlar evin önünü kapatıyordu). 3B ağaç ile boyadaki taç, orman tabanı ve gölge aynı daireleri okur (`Circle.wood`;
+      `groundPaint.ts` `gOpens`, sığmayan dikdörtgen bölünür), kenarı hafif dalgalı (`openWobble`). Yıkıntının üstünde orman bitmez.
     - Gürültü dokudan (`noiseTex.ts`; yapılar ve çöl de). Bağlam kaybında boyama baştan (`groundBake.ts` `drop(true)`: eski
       bağlamın nesneleri silinmez). Yapılar: ekranda `QUALITY.cut` pikselden küçük parçalar çizilmez (`arch.ts` `cutParts`);
       ArchBatch köşeleri sayfa havuzunda. Gök opakların sonunda çizilir (yere bakan kamerada hesaplanmaz).

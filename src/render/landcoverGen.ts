@@ -9,7 +9,8 @@ export const FIELD_COLORS: [number, number, number][] = [
   [212, 186, 104], [140, 172, 80], [150, 122, 88], [166, 190, 108], [216, 200, 86],
 ];
 
-export interface Circle { x: number; z: number; r: number }
+/** wood: ağaçsız dairenin yarıçapı (yoksa r): orman yatık bakışta yapının önünü kapatmasın (gameRenderer.ts WOOD_GAP). */
+export interface Circle { x: number; z: number; r: number; wood?: number }
 
 /** Köşe başına ızgaralar (0..1 değerliler 8 bit: 0..255). */
 export interface LandcoverGrids {
