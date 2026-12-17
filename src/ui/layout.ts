@@ -87,6 +87,14 @@ export class Layout {
     this.apply();
   }
 
+  /** Dar ekranda iki paneli de kapat: inşa rafı ekranın bütün altını kullanır. */
+  tuck(): void {
+    if (!isCompact() || (this.st.hideLeft && this.st.hideRight)) return;
+    this.st.hideLeft = true;
+    this.st.hideRight = true;
+    this.apply();
+  }
+
   /** Sağ paneldeki bölümü aç (daraltılmışsa). */
   unfold(sec: string): void {
     const i = this.st.collapsed.indexOf(sec);
@@ -102,6 +110,11 @@ export class Layout {
 
   get leftHidden(): boolean {
     return this.st.hideLeft;
+  }
+
+  /** Yan panellerden biri açık mı. */
+  get anyOpen(): boolean {
+    return !this.st.hideLeft || !this.st.hideRight;
   }
 
   private apply(): void {

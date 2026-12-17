@@ -262,6 +262,9 @@ const INVEST_SHARE = 0.2;
 const FIRE_HOMES = [0, 6, 12, 20];
 /** İtfaiye harcamasından sonra kasada kalması gereken (askerî fon dışında) para. */
 const FIRE_SPARE = 3000;
+/** Botun dükkânları: kaç eve bir tane ve en çok kaç tane; müşterisi bu paydan az olacak yere kurulmaz. */
+const BOT_SHOPS = [{ kind: 'cornershop', homes: 10, max: 4 }, { kind: 'store', homes: 24, max: 2 }] as const;
+const BOT_SHOP_MIN = 0.2;
 /** İkinci üs kurulana kadar: son üs yıkılınca kasada yenisinin parası yoksa taraf elenir. */
 const INVEST_SHARE_ONE_BASE = 0.35;
 const DEFENSE_SHARE_ONE_BASE = 0.05;
@@ -352,6 +355,8 @@ export class Commander {
   private homeSeed = 3;
   /** Kasabada arsa bulunamayan deneme sayısı (üçten sonra yolsuz ev). */
   private noLot = 0;
+  /** Dükkâna uygun arsa bulunamayınca bir sonraki deneme. */
+  private shopRetry = 0;
   /** Sıradaki yatırım (maden, hava üssü, fabrika) için ayrılan para (gelirin INVEST_SHARE'i). */
   private investFund = 0;
   /** Üs yeri art arda bulunamadı: bu zamana dek yatırım sırası üssü atlar (kaydedilmez). */
@@ -483,6 +488,7 @@ export class Commander {
       this.produce(world, fleet);
       this.ensureInvest(world);
       this.upgradeFire(world);
+      this.buildShops(world);
     }
     if (this.opts.production) this.autoRepair(world, saving);
     const peaceful = this.opts.behavior === 'peaceful';
@@ -644,6 +650,25 @@ export class Commander {
     if (homes < FIRE_HOMES[f.level + 1] || world.fireUpgradeBlock(st)) return;
     if (free < FIRE_UPGRADE_COST[f.level + 1] + FIRE_SPARE) return;
     world.startFireUpgrade(st);
+  }
+
+  /**
+   * Dükkânlar (2026-12-17): kasaba büyüdükçe 10 evde bir bakkal, 24 evde bir mağaza. İtfaiye gibi yatırım sırasının dışında, kasada
+   * FIRE_SPARE fazlası varken; yolların ilk boş arsasına, çevresinde yeterince ev varsa. Yer uymazsa 10 dakika sonra yeniden bakılır.
+   */
+  private buildShops(world: World): void {
+    if (!world.roadRules || !world.economyEnabled || world.time < this.shopRetry) return;
+    const own = world.structures.filter((s) => s.team === this.team && !s.destroyed);
+    const homes = own.filter((s) => s.active && (s.def.population ?? 0) > 0).length;
+    const free = world.teams[this.team].money - this.forceFund;
+    for (const b of BOT_SHOPS) {
+      if (own.filter((s) => s.kind === b.kind).length >= Math.min(b.max, Math.floor(homes / b.homes))) continue;
+      if (free < world.structureCost(this.team, b.kind) + FIRE_SPARE) return;
+      const lot = world.findLot(this.team, b.kind);
+      if (lot && world.shopTrade(this.team, b.kind, lot.x, lot.z).bonus >= BOT_SHOP_MIN && world.placeStructure(this.team, b.kind, lot.x, lot.z, lot.heading)) return;
+      this.shopRetry = world.time + 600;
+      return;
+    }
   }
 
   /**

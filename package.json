@@ -15,6 +15,7 @@
     "sim:flak": "esbuild tools/sim/flak.ts --bundle --platform=node --format=esm --outfile=tools/sim/.out/flak.mjs --log-level=error && node tools/sim/.out/flak.mjs",
     "sim:ceiling": "esbuild tools/sim/tavan.ts --bundle --platform=node --format=esm --outfile=tools/sim/.out/tavan.mjs --log-level=error && node tools/sim/.out/tavan.mjs",
     "uretim:gorsel": "node tools/uretim/gorseller.mjs",
+    "uretim:yapi": "node tools/uretim/yapilar.mjs",
     "db:local": "wrangler d1 migrations apply warsimbox --local",
     "serve": "wrangler dev",
     "serve:erken": "wrangler dev -c wrangler.erken.jsonc --port 8788",

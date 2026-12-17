@@ -6,27 +6,24 @@ import { Factory } from './factory';
 import { FireStation } from './fireStation';
 import { L } from '../../i18n';
 import { flattenFootprint } from '../terrain';
+import { APARTMENT_HOMES, SHOPS, SHOP_CAP } from '../economy';
 
 export type StructureKind =
   | 'airbase' | 'aa' | 'radar' | 'factory' | 'mine'
-  | 'townhall' | 'firestation' | 'smallhouse' | 'midhouse' | 'house' | 'apartment' | 'shops' | 'office' | 'depot' | 'park';
+  | 'townhall' | 'firestation' | 'smallhouse' | 'midhouse' | 'house' | 'apartment' | 'cornershop' | 'store' | 'shops' | 'office' | 'depot' | 'park';
 
 /** Askerî tesis, şehir yapısı ya da ekonomi yapısı. */
 export type StructureCategory = 'military' | 'city' | 'economy';
 
-/** İnşa menüsündeki şehir yapıları. Çarşı, iş merkezi ve ambar 2026-11-11'de kalktı (eski kayıtlarda duranlar kalır). */
-export const CITY_KINDS: StructureKind[] = ['townhall', 'firestation', 'smallhouse', 'midhouse', 'house', 'apartment', 'park'];
 /** Yol bağlantısı isteyen yapılar (yol kuralı açıkken, world.roadRules): evler ancak bir yolun yanına kurulur. */
 /**
  * Taşınabilen ve döndürülebilen yapılar (2026-11-20, oyuncu isteği): belediye dışındaki şehir binaları. Belediyenin caddesi,
  * madenin damarı, bataryanın yuvaları ve üssün pisti yerine bağlı olduğu için onlar taşınmaz.
  */
-export const MOVABLE_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['firestation', 'smallhouse', 'midhouse', 'house', 'apartment', 'park']);
+export const MOVABLE_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['firestation', 'smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'park']);
 /** Oyuncunun yıkamayacağı yapılar (2026-11-23): hava üssü, fabrika ve kasabanın kökü belediye. Ötekiler yıkılıp kaldırılır. */
 export const KEEP_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['airbase', 'factory', 'townhall']);
-export const ROAD_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['smallhouse', 'midhouse', 'house', 'apartment', 'firestation']);
-export const MILITARY_KINDS: StructureKind[] = ['airbase', 'aa', 'radar', 'factory'];
-export const ECONOMY_KINDS: StructureKind[] = ['mine'];
+export const ROAD_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'firestation']);
 
 export interface StructureDef {
   kind: StructureKind;
@@ -47,6 +44,17 @@ export interface StructureDef {
   /** Tabandaki en yüksek-en alçak fark sınırı (m). */
   maxRelief: number;
   requires?: string;
+}
+
+/** Dükkânın kazanç kuralı, oyuncuya (economy.ts SHOPS): yapı açıklaması ve paneli aynı sayıları söyler. */
+export function shopRuleText(kind: 'cornershop' | 'store'): string {
+  const r = SHOPS[kind]!;
+  const p = Math.round(r.perHome * 100);
+  const cap = Math.round(SHOP_CAP * 100);
+  return L(
+    `${r.range} m içindeki her ev kazancını %${p} artırır, apartman ${APARTMENT_HOMES} ev sayılır; en çok %${cap}. Bir ev yalnız en yakın ${kind === 'store' ? 'mağazaya' : 'bakkala'} sayılır.`,
+    `Each house within ${r.range} m adds ${p}% to it; an apartment block counts as ${APARTMENT_HOMES} houses. At most ${cap}%. A house counts only for its nearest ${kind === 'store' ? 'department store' : 'corner shop'}.`,
+  );
 }
 
 export const STRUCTURE_DEFS: Record<StructureKind, StructureDef> = {
@@ -111,6 +119,17 @@ export const STRUCTURE_DEFS: Record<StructureKind, StructureDef> = {
     kind: 'apartment', category: 'city', name: L('Apartman', 'Apartment block'), buildTime: 50, hp: 400, radius: 26, halfW: 30, halfL: 22, maxRelief: 20,
     population: 16, desc: L('Dört katlı apartman: 16 kişi barınır, en çok kirayı getirir. Az yerde çok personel; inşaatı daha uzun.',
       'A four-storey block: home to 16 people and the most rent. Lots of personnel in little space; takes longer to build.'),
+  },
+  // Dükkânlar (2026-12-17): pasif gelir, çevresindeki evler artırır. Eski çarşı, iş merkezi ve ambar (aşağıda) ayrı türler
+  cornershop: {
+    kind: 'cornershop', category: 'city', name: L('Bakkal', 'Corner shop'), buildTime: 18, hp: 150, radius: 11, halfW: 10, halfL: 10, maxRelief: 25,
+    desc: L(`Tenteli küçük dükkân; önünde meyve sebze kasaları. Dakikada ${SHOPS.cornershop!.income} kr kazandırır.`,
+      `A small shop with a striped awning, crates of fruit and vegetables outside. Earns ${SHOPS.cornershop!.income} kr a minute.`) + ' ' + shopRuleText('cornershop'),
+  },
+  store: {
+    kind: 'store', category: 'city', name: L('Mağaza', 'Department store'), buildTime: 45, hp: 360, radius: 15, halfW: 12.5, halfL: 12.5, maxRelief: 22,
+    desc: L(`Geniş vitrinli, üç katlı büyük mağaza. Dakikada ${SHOPS.store!.income} kr kazandırır.`,
+      `A large three-storey shop with wide display windows. Earns ${SHOPS.store!.income} kr a minute.`) + ' ' + shopRuleText('store'),
   },
   shops: {
     kind: 'shops', category: 'city', name: L('Çarşı', 'Market street'), buildTime: 50, hp: 400, radius: 55, halfW: 66, halfL: 52, maxRelief: 35,
@@ -201,6 +220,9 @@ export class Structure {
   /** Onarım açık mı (tam onarılınca kapanır) ve son isabet zamanı (onarım ondan sonra bir süre bekler). */
   repairing = false;
   lastHit = -Infinity;
+  /** Dükkân: çevresindeki evlerin getirdiği pay ve yeniden sayılacağı an (world.updateStructure, saniyede bir; kayda yazılmaz). */
+  trade = 0;
+  tradeAt = -Infinity;
 
   constructor(
     readonly team: number,
@@ -243,5 +265,5 @@ export class Structure {
 
 /** Harita etiketi ve listelerde kullanılan simge. */
 export const STRUCT_GLYPH: Record<StructureKind, string> = {
-  airbase: '✈', aa: '◎', radar: '◉', factory: '▣', mine: '⛏', townhall: '♜', firestation: '♨', smallhouse: '⌂', midhouse: '⌂', house: '⌂', apartment: '▥', shops: '◫', office: '▮', depot: '▭', park: '♣',
+  airbase: '✈', aa: '◎', radar: '◉', factory: '▣', mine: '⛏', townhall: '♜', firestation: '♨', smallhouse: '⌂', midhouse: '⌂', house: '⌂', apartment: '▥', cornershop: '◨', store: '▦', shops: '◫', office: '▮', depot: '▭', park: '♣',
 };

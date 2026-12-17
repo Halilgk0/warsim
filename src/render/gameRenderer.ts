@@ -4,6 +4,7 @@ import type { World } from '../sim/world';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, STRUCT_GLYPH, type Structure, type StructureKind } from '../sim/structures/structure';
 import { FIRE_RADIUS } from '../sim/structures/fireStation';
+import { SHOPS } from '../sim/economy';
 import { fireVehicle } from './fireVehicles';
 import { Traffic } from './traffic';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
@@ -1029,7 +1030,8 @@ export class GameRenderer {
       }
       if (!this.structLabels.has(s.id)) {
         const lbl = document.createElement('div');
-        lbl.className = `slabel t${s.team}`;
+        // Şehir binasının adı yer seçerken gizlenir: üstünde payı yazar (ui/placing.ts)
+        lbl.className = `slabel t${s.team}${s.def.category === 'city' ? ' city' : ''}`;
         lbl.textContent = s.name;
         this.labelLayer.appendChild(lbl);
         this.structLabels.set(s.id, lbl);
@@ -1721,9 +1723,11 @@ export class GameRenderer {
     // Yerleşim işareti: yalnız taban (hangi tasarımın geleceği görünmez; kurulunca belli olur)
     const def = g ? STRUCTURE_DEFS[g.kind] : null;
     this.footprint.set(g && def ? { x: g.x, z: g.z, heading: g.kind === 'aa' ? 0 : g.heading, halfW: def.halfW, halfL: def.halfL, ok: g.ok, axis: g.kind === 'airbase' } : null);
-    // İtfaiye kapsama alanı: merkezi yerleştirirken ve kendi merkezin seçiliyken
-    const sel = this.world?.structures.find((x) => x.id === this.selectedStructureId && x.fire && x.team === this.playerTeam && !x.destroyed);
-    this.fireRing.set(g?.kind === 'firestation' ? { x: g.x, z: g.z, r: FIRE_RADIUS[1] } : sel?.fire ? { x: sel.pos.x, z: sel.pos.z, r: sel.fire.radius } : null);
+    // İtfaiyenin kapsama alanı, dükkânın müşteri alanı: yerleştirirken ve kendi yapın seçiliyken
+    const reach = (kind: StructureKind, fire?: number): number => SHOPS[kind]?.range ?? (kind === 'firestation' ? fire ?? FIRE_RADIUS[1] : 0);
+    const sel = g ? null : this.world?.structures.find((x) => x.id === this.selectedStructureId && x.team === this.playerTeam && !x.destroyed);
+    const at = g ? { x: g.x, z: g.z, r: reach(g.kind) } : sel ? { x: sel.pos.x, z: sel.pos.z, r: reach(sel.kind, sel.fire?.radius) } : null;
+    this.fireRing.set(at && at.r > 0 ? at : null);
     if (!g) {
       this.ghostGroup.visible = false;
       return;

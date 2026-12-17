@@ -26,7 +26,7 @@ export interface FestiveSink {
 export const festiveSink = (): FestiveSink => ({ eaves: [], rakes: [], doors: [] });
 
 /** Süslenen şehir yapıları (sanayi, park ve maden süslenmez). */
-export const FESTIVE_KINDS = new Set(['smallhouse', 'midhouse', 'house', 'apartment', 'shops', 'office', 'townhall', 'firestation']);
+export const FESTIVE_KINDS = new Set(['smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'shops', 'office', 'townhall', 'firestation']);
 
 // Gündüz ampul rengi (boyalı cam) ve gece ışığı: kırmızı, yeşil, sarı, mavi, sıcak beyaz
 export const BULB = [0xc8302a, 0x2a8a44, 0xe0b030, 0x3060c8, 0xeee6d2];

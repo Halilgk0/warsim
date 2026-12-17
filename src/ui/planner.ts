@@ -917,8 +917,8 @@ export class Planner {
     const crewNeed = [...st.force, ...st.escort].reduce((a, x) => a + x.count * SPECS[x.specId].crew, 0);
     const crewFree = this.game.world.crewFree(st.base.s.team);
     if (Number.isFinite(crewFree) && crewNeed > crewFree) {
-      errs.push(L(`Personel yetmiyor: ${crewNeed} kişi gerekli, ${crewFree} kişi boşta. İnşa › Şehir'den ev kur ya da uçak sayısını azalt.`,
-        `Not enough personnel: ${crewNeed} needed, ${crewFree} free. Build houses from Build › City or send fewer aircraft.`));
+      errs.push(L(`Personel yetmiyor: ${crewNeed} kişi gerekli, ${crewFree} kişi boşta. İnşa › Konut'tan ev kur ya da uçak sayısını azalt.`,
+        `Not enough personnel: ${crewNeed} needed, ${crewFree} free. Build houses from Build › Homes or send fewer aircraft.`));
     }
     const tg = tp ? groundLevel(tp.x, tp.z) : 0;
     if (MISSION_FIELDS[st.type].altitude && !(MISSION_FIELDS[st.type].lowLevel && p.lowLevel) && tp && p.altitude < tg + 300) {

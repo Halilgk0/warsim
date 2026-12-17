@@ -570,7 +570,7 @@ export class Modals {
       }
       case 'town-build':
         this.close();
-        this.game.build.open('city');
+        this.game.build.open('homes');
         break;
       case 'town-research':
         this.open('research', 'arac');

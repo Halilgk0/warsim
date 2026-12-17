@@ -63,13 +63,14 @@ export function townBody(w: World, team: number): string {
   const pers = t.personnel;
   const roadLen = w.roads.filter((r) => r.team === team).reduce((a, r) => a + Math.hypot(r.bx - r.ax, r.bz - r.az), 0);
   const perMin = `<i>/${L('dk', 'min')}</i>`;
+  const shops = w.economyEnabled ? w.shopRate(team) : 0;
   const plaque = (label: string, value: string): string => `<div class="tw-plaque"><small>${label}</small><b>${value}</b></div>`;
 
   const summary = `
     <div class="tw-sum${w.economyEnabled ? '' : ' two'}">
       ${plaque(L('Nüfus', 'Population'), `${nf.format(pers.capacity)}${w.personnelOn(team) ? `<i> · ${L(`${w.crewFree(team)} boşta`, `${w.crewFree(team)} free`)}</i>` : ''}`)}
       ${plaque(L('Konut · park · yol', 'Homes · parks · roads'), `${homes.length} · ${parks} · ${nf.format(roadLen)}<i> m</i>`)}
-      ${w.economyEnabled ? plaque(L('Kira · maden', 'Rent · mines'), `${nf.format(w.houseRate(team))} · ${nf.format(w.mineRate(team))}${perMin}`) : ''}
+      ${w.economyEnabled ? plaque(shops >= 1 ? L('Şehir · maden', 'Town · mines') : L('Kira · maden', 'Rent · mines'), `${nf.format(w.houseRate(team) + shops)} · ${nf.format(w.mineRate(team))}${perMin}`) : ''}
       ${w.economyEnabled ? plaque(L('Hazine', 'Treasury'), fmtMoney(t.money)) : ''}
     </div>`;
 
@@ -82,6 +83,7 @@ export function townBody(w: World, team: number): string {
       ${flowTable(t.flow, INCOME_CATS, t.earned, GREEN, {
         mine: w.mineRate(team) >= 1 ? `${nf.format(w.mineRate(team))} kr/${L('dk', 'min')}` : undefined,
         rent: w.houseRate(team) >= 1 ? `${nf.format(w.houseRate(team))} kr/${L('dk', 'min')}` : undefined,
+        shop: shops >= 1 ? `${nf.format(shops)} kr/${L('dk', 'min')}` : undefined,
       })}
       ${head(L('Giderler', 'Spending'), fmtMoney(t.spent))}
       ${flowTable(t.flow, EXPENSE_CATS, t.spent, WINE)}

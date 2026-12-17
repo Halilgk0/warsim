@@ -36,6 +36,38 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'dukkanlar',
+    date: '2026-12-17',
+    // Yalnız oyunda: e-postayla duyurulmaz (2026-12-17, kullanıcının kararı)
+    noMail: true,
+    title: 'Kasabaya dükkânlar geldi',
+    summary: 'Oyuncuların isteğiyle iki yeni gelir kaynağı: bakkal ve mağaza. İnşa menüsü de yapıların maketleriyle yenilendi.',
+    cover: img('dukkan-kapak.webp'),
+    focus: '50% 25%',
+    images: [
+      { src: img('dukkan-yer.webp'), caption: 'Bakkala yer seçerken her evin payı üstünde, o yerin kazancı altta yazar.' },
+      { src: img('dukkan-raf.webp'), caption: 'Yeni inşa menüsü, Ekonomi sekmesi.' },
+    ],
+    sections: [
+      {
+        heading: 'Bakkal ve mağaza',
+        bullets: [
+          'Bakkal 1.200 kr, dakikada 20 kr kazandırır. Mağaza 4.200 kr, dakikada 60 kr kazandırır.',
+          'Yakındaki evler kazancı artırır: bakkalın 150 m çevresindeki her ev %5, mağazanın 300 m çevresindeki her ev %3 ekler. Apartman üç ev sayılır, artış en çok %50 olur.',
+          'Bir ev yalnız en yakın bakkala ve en yakın mağazaya sayılır; dükkânları kasabaya yaymak daha kazançlıdır.',
+          'Yol kenarına kurulurlar, personel istemezler.',
+        ],
+      },
+      {
+        heading: 'Yeni inşa menüsü',
+        bullets: [
+          'Her yapı rafta küçük bir maket olarak durur. Dört sekme var: Askerî, Konut, Ekonomi ve Şehir.',
+          'Paranın yetmediği yapının maketi boyasızdır, araştırma isteyen yapı yalnız çizimdir. Küçük bayrak o an eksiğin olan yapıyı gösterir.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'sandbox',
     date: '2026-12-15',
     title: 'Kuralları sen koy: sandbox modu ana oyunda',

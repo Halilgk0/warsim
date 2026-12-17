@@ -28,8 +28,9 @@ import { TeamIntel } from './intel';
 import { type Behavior, Commander, alertScramble } from './commander';
 import type { MaintGift } from './campaign';
 import {
-  BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
+  APARTMENT_HOMES, BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, SHOPS, SHOP_CAP, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
   oreRichness, researchCost, type LedgerEntry, type MarketOffer, type MoneyCat,
+  passiveIncomeName,
 } from './economy';
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
 import { MAP_HALF, MAP_ID, MAP_SIZE } from './mapData';
@@ -113,6 +114,8 @@ export interface Team {
   mineAcc: number;
   /** Ev gelirinin deftere yazılmamış kısmı (30 sn'de bir tek satır). */
   houseAcc: number;
+  /** Dükkân gelirinin deftere yazılmamış kısmı. */
+  shopAcc: number;
   /** Kalem kalem toplam gelir ve gider (belediye ekranı). Eski kayıtlarda boş başlar. */
   flow: Partial<Record<MoneyCat, number>>;
   /** Basic sandbox mode (2026-12-03): yalnız oyuncu tarafında; açık anahtar o işin süresini kaldırır. */
@@ -397,7 +400,7 @@ export class World {
     const t: Team = {
       id: this.teams.length, name, color, research: new Research(initialTech), intel: new TeamIntel(), flightCounter: 0, ai,
       personnel: { people: 0, reserved: 0, capacity: 0, recruit: 0, staff: 0 },
-      money: 0, ledger: [], earned: 0, spent: 0, reserve: 0, eliminated: false, repairAcc: 0, lastStand: null, incomeAcc: 0, incomeHist: [], mineAcc: 0, houseAcc: 0,
+      money: 0, ledger: [], earned: 0, spent: 0, reserve: 0, eliminated: false, repairAcc: 0, lastStand: null, incomeAcc: 0, incomeHist: [], mineAcc: 0, houseAcc: 0, shopAcc: 0,
       kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, flow: {},
     };
     this.teams.push(t);
@@ -486,13 +489,12 @@ export class World {
       t.incomeHist.push(t.incomeAcc);
       if (t.incomeHist.length > 60) t.incomeHist.shift();
       t.incomeAcc = 0;
-      // Maden ve ev geliri tek satır (defter iki satırla dolmasın)
-      if (t.mineAcc + t.houseAcc >= 1 && Math.floor(this.time) % 30 === 0) {
-        const why = t.mineAcc >= 1 && t.houseAcc >= 1 ? L('Maden ve ev geliri', 'Mine and housing income')
-          : t.mineAcc >= 1 ? L('Maden geliri', 'Mine income') : L('Ev geliri', 'Housing income');
-        this.record(t, t.mineAcc + t.houseAcc, why);
+      // Maden, ev ve dükkân geliri tek satır (defter üç satırla dolmasın)
+      if (t.mineAcc + t.houseAcc + t.shopAcc >= 1 && Math.floor(this.time) % 30 === 0) {
+        this.record(t, t.mineAcc + t.houseAcc + t.shopAcc, passiveIncomeName(t.mineAcc > 0, t.houseAcc > 0, t.shopAcc > 0));
         t.mineAcc = 0;
         t.houseAcc = 0;
+        t.shopAcc = 0;
       }
       if (t.repairAcc >= 1 && Math.floor(this.time) % 30 === 0) {
         this.record(t, -Math.round(t.repairAcc), L('Onarım', 'Repairs'));
@@ -603,6 +605,51 @@ export class World {
       if (p.kind === 'park' && p.team === s.team && p.active && Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) <= PARK_RANGE) n++;
     }
     return n;
+  }
+
+  /**
+   * Dükkânın müşterileri ve getirdikleri pay (SHOPS; 2026-12-17): menzildeki bitmiş evler, apartman APARTMENT_HOMES ev sayılır. Ev
+   * aynı türden yalnız en yakın dükkâna sayılır; başkasına gidenler `taken`. `self` yoksa (x, z)'ye kurulacak dükkânın önizlemesi.
+   */
+  shopTrade(team: number, kind: StructureKind, x: number, z: number, self?: Structure): { homes: number; taken: number; bonus: number } {
+    const { homes, taken } = this.shopHomes(team, kind, x, z, self);
+    let units = 0;
+    for (const h of homes) units += h.kind === 'apartment' ? APARTMENT_HOMES : 1;
+    return { homes: homes.length, taken, bonus: Math.min(SHOP_CAP, units * (SHOPS[kind]?.perHome ?? 0)) };
+  }
+
+  /** shopTrade'in saydığı evler tek tek (yer seçerken haritada payları yazılır); `taken`: başka dükkâna gidenlerin sayısı. */
+  shopHomes(team: number, kind: StructureKind, x: number, z: number, self?: Structure): { homes: Structure[]; taken: number } {
+    const r = SHOPS[kind];
+    const homes: Structure[] = [];
+    let taken = 0;
+    if (!r) return { homes, taken };
+    const rivals = this.structures.filter((s) => s !== self && s.kind === kind && s.team === team && s.active);
+    for (const h of this.structures) {
+      if (h.team !== team || !h.def.population || !h.active) continue;
+      const d = Math.hypot(h.pos.x - x, h.pos.z - z);
+      if (d > r.range) continue;
+      const other = rivals.some((o) => {
+        const e = Math.hypot(h.pos.x - o.pos.x, h.pos.z - o.pos.z);
+        return e < d || (e === d && !!self && o.id < self.id);
+      });
+      if (other) taken++;
+      else homes.push(h);
+    }
+    return { homes, taken };
+  }
+
+  /** Bir dükkânın saniyelik geliri (dükkân değilse 0; hasar düşürür, çevresindeki evler artırır). */
+  shopOutput(s: Structure, bonus = this.shopTrade(s.team, s.kind, s.pos.x, s.pos.z, s).bonus): number {
+    const r = SHOPS[s.kind];
+    return r ? (r.income / 60) * (0.3 + 0.7 * (s.hp / s.maxHp)) * (1 + bonus) : 0;
+  }
+
+  /** Dükkânların şu anki toplam geliri (kr/dk). */
+  shopRate(team: number): number {
+    let sum = 0;
+    for (const s of this.structures) if (s.team === team && s.active && SHOPS[s.kind]) sum += this.shopOutput(s);
+    return sum * 60;
   }
 
   /** Bir madenin saniyelik geliri (hasar üretimi düşürür). */
@@ -1317,7 +1364,7 @@ export class World {
     if (this.roadRules && !noRoad && ROAD_KINDS.has(kind) && !nearestRoad(this.roads, team, x, z, LOT_LINE + Math.max(def.halfW, def.halfL) + ROAD_REACH)) {
       return fail(this.roads.some((r) => r.team === team)
         ? L('Bu yapı yolun yanına kurulur: bir yola yaklaştır ya da yol ekle', 'This goes beside a road: move next to one or add a road')
-        : L('Önce belediye binası kur: evler ve itfaiye onun yoluna dizilir', 'Build a town hall first: houses and the fire station line its road'));
+        : L('Önce belediye binası kur: evler, dükkânlar ve itfaiye onun yoluna dizilir', 'Build a town hall first: houses, shops and the fire station line its road'));
     }
     if (kind === 'firestation' && !free && this.personnelEnabled && this.crewFree(team) < FIRE_STAFF[1]) {
       return fail(L(`${FIRE_STAFF[1]} boşta personel gerekir (ev kur)`, `Needs ${FIRE_STAFF[1]} free personnel (build houses)`));
@@ -2469,6 +2516,18 @@ export class World {
       s.earned += inc;
       this.credit(t, inc, 'rent');
       t.houseAcc += inc;
+    }
+    if (s.active && this.economyEnabled && SHOPS[s.kind]) {
+      // Müşteriler saniyede bir sayılır: her adımda bütün evler dolaşılmasın
+      if (this.time >= s.tradeAt) {
+        s.trade = this.shopTrade(s.team, s.kind, s.pos.x, s.pos.z, s).bonus;
+        s.tradeAt = this.time + 1;
+      }
+      const inc = this.shopOutput(s, s.trade) * dt;
+      const t = this.teams[s.team];
+      s.earned += inc;
+      this.credit(t, inc, 'shop');
+      t.shopAcc += inc;
     }
     if (s.repairing) this.updateRepair(s, dt);
     s.airbase?.update(this, dt);
