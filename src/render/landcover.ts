@@ -121,9 +121,22 @@ export function clearingsIn(x0: number, z0: number, x1: number, z1: number): Cir
 export function clearCircles(x0: number, z0: number, x1: number, z1: number): Circle[] {
   const out: Circle[] = [];
   for (const list of [dynamicClear, decorClear]) {
-    for (const c of list) if (c.r < 1000 && c.x + c.r > x0 && c.x - c.r < x1 && c.z + c.r > z0 && c.z - c.r < z1) out.push(c);
+    for (const c of list) {
+      const r = c.wood ?? c.r;
+      if (c.r < 1000 && c.x + r > x0 && c.x - r < x1 && c.z + r > z0 && c.z - r < z1) out.push(c);
+    }
   }
   return out;
+}
+
+/**
+ * Boyalı zeminin ormanını kesen daireler (groundPaint.ts): yapı ve yol açıklıkları, ağaçsız yarıçapla. Bir başkasının içinde
+ * kalanlar (evlerin önündeki yolun daireleri) sayılmaz: boyayıcının dizisi kısa kalsın.
+ */
+export function woodCircles(): Circle[] {
+  const big = dynamicClear.filter((c) => c.wood !== undefined);
+  const inside = (c: Circle, r: number, o: Circle) => o !== c && Math.hypot(c.x - o.x, c.z - o.z) + r <= o.wood!;
+  return dynamicClear.filter((c) => c.r < 1000 && (c.wood !== undefined || !big.some((o) => inside(c, c.r, o))));
 }
 
 /** Hangi harita sürümü için hesaplandı. */

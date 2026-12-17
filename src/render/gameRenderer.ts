@@ -26,6 +26,7 @@ import { DecorLayer } from './decor';
 import { FarmLayer } from './farms';
 import { bombGeometry } from './munitions';
 import { clearHook, computeLandcover, setClearings } from './landcover';
+import type { Circle } from './landcoverGen';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
 import { Atmosphere, WIND, worldHour } from './atmosphere';
@@ -51,6 +52,11 @@ import { gpuInfo, type GpuInfo } from '../diag';
 const TRAIL_N = 90;
 const TRAIL_DT = 0.12;
 const MAX_AC = 256;
+/**
+ * Yapının tabanından (köşesinden) ormana uzaklık (m). Ağaçlar ~20 m boyunda, kamera en çok 15°'ye yatar: 25 m'de orman yatık
+ * bakışta evin önünü kapatıyordu (2026-12-17, oyuncu bildirimi #96).
+ */
+const WOOD_GAP = 50;
 /** Telefon ve tablet: bellek dar (fitGround). */
 const LOW_MEMORY = window.matchMedia('(pointer: coarse)').matches;
 
@@ -852,12 +858,14 @@ export class GameRenderer {
   /** Yapı tabanlarını süs katmanına bildir (ağaç, ev, tarla temizlenir). */
   private updateClearings(w: World): void {
     let key = `${w.roadVersion}:`;
-    for (const s of w.structures) if (!s.destroyed) key += `${s.id}:${Math.round(s.pos.x)}:${Math.round(s.pos.z)},`;
+    for (const s of w.structures) key += `${s.id}:${Math.round(s.pos.x)}:${Math.round(s.pos.z)},`;
     if (key === this.clearKey) return;
     this.clearKey = key;
-    const list = w.structures.filter((s) => !s.destroyed).map((s) => ({
-      x: s.pos.x, z: s.pos.z, r: s.kind === 'airbase' ? clearHook.airbaseR : Math.hypot(s.def.halfW, s.def.halfL) + 25,
-    }));
+    // Yıkıntı da açıklıkta kalır: yıkılan yapının üstünde bir anda orman bitmesin (2026-12-17)
+    const list: Circle[] = w.structures.map((s) => {
+      const half = Math.hypot(s.def.halfW, s.def.halfL);
+      return s.kind === 'airbase' ? { x: s.pos.x, z: s.pos.z, r: clearHook.airbaseR } : { x: s.pos.x, z: s.pos.z, r: half + 25, wood: half + WOOD_GAP };
+    });
     // Yollar: şerit boyunca küçük daireler (yolda ağaç kalmasın)
     for (const r of w.roads) {
       const len = Math.hypot(r.bx - r.ax, r.bz - r.az);
@@ -867,7 +875,7 @@ export class GameRenderer {
     // Üssün çevresi: yeni zeminde tarla ve orman tel örgüye dek gelir
     baseRects.length = 0;
     for (const s of w.structures) {
-      if (s.destroyed || s.kind !== 'airbase') continue;
+      if (s.kind !== 'airbase') continue;
       baseRects.push({ x: s.pos.x + Math.cos(s.heading) * 244, z: s.pos.z + Math.sin(s.heading) * 244, hw: 500, hl: 1400, h: s.heading });
     }
     setClearings(list);

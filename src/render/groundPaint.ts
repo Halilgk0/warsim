@@ -15,9 +15,9 @@ import { mulberry32, smoothstep } from '../core/math';
 import { MAP_HALF, MAP_SIZE } from '../sim/mapData';
 import { TERRAIN_CELL, TERRAIN_N, TERRAIN_W, heights, terrainMap } from '../sim/terrain';
 import type { GroundBake, GroundPainter } from './groundBake';
-import { CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, coverData, noiseData } from './groundFn';
+import { CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, WOOD_PAD, coverData, noiseData } from './groundFn';
 import { groundU } from './groundTex';
-import { clearFactorIn, clearingsIn, clearingsVersion, fieldGrid, forestGrid } from './landcover';
+import { clearFactorIn, clearingsIn, clearingsVersion, fieldGrid, forestGrid, woodCircles } from './landcover';
 import type { Circle } from './landcoverGen';
 
 /** Hava üslerinin tel örgü dikdörtgeni (gameRenderer.updateClearings): tarla ve orman üssün dibine kadar gelir. */
@@ -25,6 +25,9 @@ export const baseRects: { x: number; z: number; hw: number; hl: number; h: numbe
 
 /** Boyanan üs sayısı (en çok). */
 const BASES = 12;
+/** Bir boyama dikdörtgeninde en çok yapı açıklığı (fazlası bölünür, groundBake.ts paint) ve okundukları en kaba piksel (m). */
+const OPENS = 48;
+const OPEN_TEXEL = 14;
 /**
  * Üssün kaplamaları (structures.ts buildAirbase, airfieldGrounds, airfieldCamp): yerel orta (x, z) ve yarı boy; w: kenarın
  * aşınma genişliği payı. Çim bunların kenarında ezilmiş toprağa döner.
@@ -58,6 +61,9 @@ const U = {
   /** Hava üsleri: konum (xz) ve yönün kosinüsü, sinüsü; sayısı. */
   gBases: { value: Array.from({ length: BASES }, () => new THREE.Vector4()) },
   gBaseN: { value: 0 },
+  /** Boyanan yere düşen ağaçsız daireler (yapı ve yol açıklıkları): orta (xz), yarıçap; sayısı. */
+  gOpens: { value: Array.from({ length: OPENS }, () => new THREE.Vector3()) },
+  gOpenN: { value: 0 },
 };
 
 /** Rastgele sayı dokusu su yüzeyinin köpüğünde de okunur (groundMaterial.ts). */
@@ -87,6 +93,8 @@ const FS = /* glsl */ `
   uniform vec4 gGrid;
   uniform vec4 gBases[ ${BASES} ];
   uniform int gBaseN;
+  uniform vec3 gOpens[ ${OPENS} ];
+  uniform int gOpenN;
   const vec4 PAVED[ ${PAVED.length} ] = vec4[]( ${PAVED.map((p) => `vec4( ${p.map((v) => v.toFixed(1)).join(', ')} )`).join(', ')} );
 
   /** Hücre başına dört rastgele sayı. */
@@ -258,9 +266,26 @@ const FS = /* glsl */ `
     if ( e < 0.06 ) return -1.0;
     return e + ( gN( wp / 210.0 ).x - 0.5 ) * 0.34 + ( gN( wp / 52.0 ).y - 0.5 ) * 0.2;
   }
+  /**
+   * En yakın ağaçsız dairenin kenarına uzaklık (m; içeride eksi). Örtünün ızgarası (73–146 m) evin çevresini tutturamaz: 3B
+   * ağaçlar (groundTrees.ts free) ve boya aynı daireleri okur, ağacı kalkmış yerde orman tabanı ve gölge kalmaz.
+   */
+  float gOpen( vec2 wp ) {
+    float d = 1e4;
+    if ( gOpenN == 0 ) return d;
+    // Kenarı pergelle çizilmiş gibi durmasın (groundFn.ts openWobble ile aynı)
+    float wob = gN( wp / 38.0 + 7.0 ).z - 0.5;
+    for ( int i = 0; i < gOpenN; i ++ ) d = min( d, distance( wp, gOpens[ i ].xy ) - gOpens[ i ].z + wob * min( 22.0, gOpens[ i ].z * 0.24 ) );
+    return d - ${N(WOOD_PAD)};
+  }
+  /** Orman değeri, açıklıkta kesilmiş: kenardan 10 m'de kendi değerine ulaşır. */
+  float gWoodCut( vec2 wp ) {
+    float w = gWood( wp );
+    return gOpenN > 0 && w > 0.0 ? min( w, ${N(WOOD_EDGE)} + gOpen( wp ) * 0.02 ) : w;
+  }
   float gForest( vec2 wp ) {
     float k = 0.02 + gTexel * 0.0014;
-    return smoothstep( ${N(WOOD_EDGE)} - k, ${N(WOOD_EDGE)} + k, gWood( wp ) );
+    return smoothstep( ${N(WOOD_EDGE)} - k, ${N(WOOD_EDGE)} + k, gWoodCut( wp ) );
   }
   /**
    * Taçlar: kaydırmalı ızgarada en yüksek kubbe. Dönen: tacın o noktadaki yüksekliği (0…1; eksi: taçların arası). edge: kenara
@@ -287,7 +312,7 @@ const FS = /* glsl */ `
       float top = 0.65 + 0.35 * h.w;
       float q = dd / ( R * R );
       float v = top * ( 1.0 - mix( q, sqrt( q ), cn ) );
-      if ( v <= best || ( edge && gWood( o * ${N(CROWN_CELL)} ) < ${N(WOOD_EDGE)} ) ) continue;
+      if ( v <= best || ( edge && ( gWood( o * ${N(CROWN_CELL)} ) < ${N(WOOD_EDGE)} || gOpen( o * ${N(CROWN_CELL)} ) < 0.0 ) ) ) continue;
       best = v;
       g = - 2.0 * top * d / ( R * R ) * mix( 1.0, 0.5 / max( sqrt( q ), 0.15 ), cn );
       r = h2.zw;
@@ -304,7 +329,7 @@ const FS = /* glsl */ `
     R = ${N(LONE_CELL)} * ( 0.11 + 0.07 * ts.y );
     id = ts.zw;
     vec4 k = textureLod( gCoverTex, gUv( o ), 0.0 );
-    if ( ts.x > k.g * 0.8 || k.b > 0.3 || gWood( o ) > ${N(WOOD_EDGE)} ) return vec2( 1e4 );
+    if ( ts.x > k.g * 0.8 || k.b > 0.3 || gWood( o ) > ${N(WOOD_EDGE)} || gOpen( o ) < 0.0 ) return vec2( 1e4 );
     return q - o;
   }
   /** Dağların gölgesi: güneşe doğru 14 adım (0 gölge … 1 güneş), yarı gölge uzaklıkla açılır. */
@@ -534,7 +559,7 @@ const FS = /* glsl */ `
     }
 
     // --- orman ---
-    float wd = gWood( wp );
+    float wd = gWoodCut( wp );
     float ks = 0.02 + t * 0.0014;
     float fo = smoothstep( ${N(WOOD_EDGE)} - ks, ${N(WOOD_EDGE)} + ks, wd );
     float pine = 0.06 + 0.9 * smoothstep( 420.0, 950.0, hj );
@@ -544,7 +569,7 @@ const FS = /* glsl */ `
     if ( cov.g > 0.02 && t < 30.0 ) {
       float th = 7.5 * cot;
       if ( t < 5.0 ) {
-        float w2 = gWood( wp + s2 * th );
+        float w2 = gWoodCut( wp + s2 * th );
         if ( w2 > ${N(WOOD_EDGE)} - 0.2 ) {
           vec2 sg; vec2 sr; float sc;
           float v = gCrowns( wp + s2 * th, w2 < ${N(WOOD_EDGE)} + 0.2, pine, sg, sr, sc );
@@ -820,6 +845,8 @@ export class MeadowPainter implements GroundPainter {
   private clearVersion = -1;
   private circles = new Map<string, Circle>();
   private rects = new Map<string, (typeof baseRects)[number]>();
+  /** Ağaçsız daireler (landcover.ts woodCircles). */
+  private opens: Circle[] = [];
   /** Haritanın en yüksek noktası (m). */
   top = 0;
 
@@ -851,6 +878,25 @@ export class MeadowPainter implements GroundPainter {
     texRect(this.renderer, U.gHeightTex.value!, heights, TERRAIN_W, a, b, c - a + 1, d - b + 1, 'r');
     const pad = 3;
     this.repaint(bake, -MAP_HALF + (a - pad) * TERRAIN_CELL, -MAP_HALF + (b - pad) * TERRAIN_CELL, -MAP_HALF + (c + pad) * TERRAIN_CELL, -MAP_HALF + (d + pad) * TERRAIN_CELL);
+  }
+
+  /** groundBake.ts: bu dikdörtgene düşen ağaçsız daireler (ağaç gölgesi ve taç kadar payla). Kaba düzeyde örtünün ızgarası yeter. */
+  area(x0: number, z0: number, x1: number, z1: number, texel: number): boolean {
+    U.gOpenN.value = 0;
+    if (texel > OPEN_TEXEL) return true;
+    const pad = 45;
+    let n = 0;
+    for (const c of this.opens) {
+      const r = (c.wood ?? c.r) + pad;
+      if (c.x + r < x0 || c.x - r > x1 || c.z + r < z0 || c.z - r > z1) continue;
+      if (n === OPENS) {
+        U.gOpenN.value = n;
+        return false;
+      }
+      U.gOpens.value[n++].set(c.x, c.z, r - pad);
+    }
+    U.gOpenN.value = n;
+    return true;
   }
 
   private repaint(bake: GroundBake, x0: number, z0: number, x1: number, z1: number): void {
@@ -924,8 +970,11 @@ export class MeadowPainter implements GroundPainter {
     const rects = new Map(baseRects.map((r) => [`${r.x.toFixed(1)}|${r.z.toFixed(1)}|${r.h.toFixed(3)}`, r]));
     const areas: [number, number, number, number][] = [];
     const ring = (x: number, z: number, r: number) => areas.push([x - r, z - r, x + r, z + r]);
-    for (const [k, o] of next) if (!this.circles.has(k)) ring(o.x, o.z, o.r * 1.4);
-    for (const [k, o] of this.circles) if (!next.has(k)) ring(o.x, o.z, o.r * 1.4);
+    // Örtünün yumuşak geçişi ya da ağaçsız daire (kenarındaki taçlarla): hangisi genişse
+    const span = (o: Circle) => Math.max(o.r * 1.4, (o.wood ?? 0) + 20);
+    this.opens = woodCircles();
+    for (const [k, o] of next) if (!this.circles.has(k)) ring(o.x, o.z, span(o));
+    for (const [k, o] of this.circles) if (!next.has(k)) ring(o.x, o.z, span(o));
     for (const [k, o] of rects) if (!this.rects.has(k)) ring(o.x, o.z, Math.hypot(o.hw, o.hl) + 120);
     for (const [k, o] of this.rects) if (!rects.has(k)) ring(o.x, o.z, Math.hypot(o.hw, o.hl) + 120);
     this.circles = next;

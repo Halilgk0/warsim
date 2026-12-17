@@ -159,6 +159,11 @@ export interface GroundPainter {
     gTexel: { value: number };
     gSun: { value: THREE.Vector3 };
   };
+  /**
+   * Boyanacak dikdörtgen (m) ve pikseli: boyayıcı o yere özgü girdilerini hazırlar (yapı açıklıkları). false: oraya düşen
+   * girdi sığmadı, dikdörtgen bölünerek boyanır.
+   */
+  area?(x0: number, z0: number, x1: number, z1: number, texel: number): boolean;
 }
 
 /** Zeminin biçimi: hangi düzeyin nerede göründüğünü bulmak için. */
@@ -387,6 +392,13 @@ export class GroundBake {
     const { renderer } = this;
     const n = this.q.n;
     const l = this.levels[k];
+    const wide = x1 - x0 >= z1 - z0;
+    if (!onlyShadow && this.painter!.area?.(x0 * l.t, z0 * l.t, x1 * l.t, z1 * l.t, l.t) === false && (wide ? x1 - x0 : z1 - z0) > 32) {
+      const m = wide ? (x0 + x1) >> 1 : (z0 + z1) >> 1;
+      this.paint(k, x0, z0, wide ? m : x1, wide ? z1 : m);
+      this.paint(k, wide ? m : x0, wide ? z0 : m, x1, z1);
+      return;
+    }
     const u = this.painter!.uniforms;
     u.gTexel.value = l.t;
     u.gSun.value.copy(l.sun);
