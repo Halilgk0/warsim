@@ -15,6 +15,11 @@ import { dropAccountStats } from './net/statsOutbox';
 
 export { NAME_MAX, cleanName, nameKey };
 
+/** Hesabın görünümlerinin cihazdaki kopyası (looksSync.ts). */
+export const LOOKS_KEY = 'warsim.gorunum.hesap';
+/** Günlük görev sayaçlarının cihazdaki kopyası (questStore.ts; içinde hesabın `ad anahtarı:açılış anı`). */
+export const QUESTS_KEY = 'warsim.gorev';
+
 const LEGACY_ACC_KEY = 'warsim.accounts.v1';
 const LEGACY_SESSION_KEY = 'warsim.session.v1';
 const DB_NAME = 'warsim';
@@ -53,6 +58,10 @@ export interface Account {
   contrib?: number;
   /** Test pilotu (Google Play kapalı testi; 2026-12-09): indirimin başladığı ve bittiği an (ms; başlamadıysa from null). */
   tester?: { from: number | null; until: number };
+  /** Hangar anahtarı bakiyesi, görünüm listesinin sürümü (looksSync.ts), mağazanın yenilendiği gün (net/shop.ts). Eski sunucu yanıtında yok. */
+  keys?: number;
+  looksRev?: number;
+  shopRoll?: number;
 }
 
 export type SaveKind = 'manual' | 'auto';
@@ -97,6 +106,37 @@ export function nameError(n: string): string | null {
 // ---------------------------------------------------------------- hesap
 
 let session: Account | null = null;
+const watchers: ((acc: Account | null) => void)[] = [];
+
+/** Hesap her değiştiğinde (giriş, çıkış, sunucudan gelen yeni hâl) çağrılır. */
+export function watchAccount(fn: (acc: Account | null) => void): void {
+  watchers.push(fn);
+}
+
+function setAccount(acc: Account | null, token: string | null): void {
+  session = acc;
+  storeAuth(token, acc);
+  for (const fn of watchers) fn(acc);
+}
+
+/** Açık hesabın sunucudan gelen yeni hâli. İstek sürerken çıkış yapıldıysa ya da başka hesaba geçildiyse yok sayılır. */
+function adopt(acc: Account): void {
+  const now = currentAccount();
+  if (authToken() && (!now || (now.key === acc.key && now.created === acc.created))) setAccount(acc, authToken());
+}
+
+/** Hesabı değiştiren istek: yanıttaki hesap benimsenir (hata yanıtında gelirse de: istemci geride kalmıştır). */
+export async function accountApi<T extends { account: Account }>(method: string, path: string, body?: unknown): Promise<T> {
+  try {
+    const r = await api<T>(method, path, body);
+    adopt(r.account);
+    return r;
+  } catch (e) {
+    const acc = e instanceof ApiError ? (e.extra.account as Account | undefined) : undefined;
+    if (acc) adopt(acc);
+    throw e;
+  }
+}
 
 /** Açık hesap (sayfa yenilenince hatırlanır; sunucuyla refreshSession doğrular). */
 export function currentAccount(): Account | null {
@@ -107,8 +147,7 @@ export function currentAccount(): Account | null {
 }
 
 function setSession(token: string, acc: Account): void {
-  session = acc;
-  storeAuth(token, acc);
+  setAccount(acc, token);
   syncLang(acc);
 }
 
@@ -120,19 +159,19 @@ function syncLang(acc: Account): void {
   void api('PATCH', '/me', { lang: LANG }).catch(() => {});
 }
 
+/** Sunucunun bir yanıtla gönderdiği güncel hesap (ör. görev anahtarı eklendi); aynı hesapsa saklanır. */
+export function adoptAccount(acc: Account): void {
+  adopt(acc);
+}
+
 /** Sayfa açılınca: oturum hâlâ geçerli mi (kapanmışsa çıkış). Bağlantı yoksa son bilinen hâl kalır. */
 export async function refreshSession(): Promise<void> {
   if (!authToken()) return;
   try {
-    const r = await api<{ account: Account }>('GET', '/me');
-    session = r.account;
-    storeAuth(authToken(), r.account);
+    const r = await accountApi<{ account: Account }>('GET', '/me');
     syncLang(r.account);
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'no_session') {
-      session = null;
-      storeAuth(null);
-    }
+    if (e instanceof ApiError && e.code === 'no_session') setAccount(null, null);
   }
 }
 
@@ -146,11 +185,8 @@ export async function noteTester(play: boolean): Promise<boolean> {
   if (!acc || !authToken() || EARLY) return false;
   if (acc.tester ? acc.tester.from : !(play && Date.now() < PLAY_TEST_UNTIL)) return false;
   try {
-    const r = await api<{ account: Account }>('POST', '/tester', { play });
-    const changed = !!r.account.tester !== !!acc.tester || r.account.tester?.from !== acc.tester?.from;
-    session = r.account;
-    storeAuth(authToken(), r.account);
-    return changed;
+    const r = await accountApi<{ account: Account }>('POST', '/tester', { play });
+    return !!r.account.tester !== !!acc.tester || r.account.tester?.from !== acc.tester?.from;
   } catch {
     /* bağlantı yok: sonraki girişte */
     return false;
@@ -245,9 +281,7 @@ const PROFILE_KEY = 'warsim.profile.v1';
 
 export async function fetchProfile(): Promise<Profile> {
   try {
-    const p = await api<Profile>('GET', '/profile');
-    session = p.account;
-    storeAuth(authToken(), p.account);
+    const p = await accountApi<Profile>('GET', '/profile');
     try {
       // E-posta saklanmaz (internetsizken gösterilmez)
       localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...p, email: null }));
@@ -278,10 +312,7 @@ export async function saveScorePublic(on: boolean): Promise<void> {
 }
 
 export async function saveEmail(email: string, news: boolean, code?: string): Promise<{ email: string; news: boolean }> {
-  const r = await api<{ account: Account; email: string; news: boolean }>('POST', '/email', { email, code, accepted: true, news });
-  session = r.account;
-  storeAuth(authToken(), r.account);
-  return r;
+  return accountApi<{ account: Account; email: string; news: boolean }>('POST', '/email', { email, code, accepted: true, news });
 }
 
 /** Hesabı kalıcı olarak sil (şifreyle); bu cihazdaki kopyalar da silinir, oturum kapanır. */
@@ -296,11 +327,13 @@ export async function deleteAccount(password: string): Promise<void> {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (raw && (JSON.parse(raw) as Profile).account?.key === acc.key) localStorage.removeItem(PROFILE_KEY);
     dropAccountStats(acc.key);
+    localStorage.removeItem(LOOKS_KEY);
+    const quests = JSON.parse(localStorage.getItem(QUESTS_KEY) ?? 'null') as { who?: string } | null;
+    if (quests?.who === `${acc.key}:${acc.created}`) localStorage.removeItem(QUESTS_KEY);
   } catch {
     /* depolama kapalı */
   }
-  session = null;
-  storeAuth(null);
+  setAccount(null, null);
 }
 
 /** Şifre değiştir (mevcut şifreyle); öbür cihazlardaki oturumlar kapanır. */
@@ -313,8 +346,7 @@ export async function changePassword(oldPass: string, newPass: string): Promise<
 export function logout(): void {
   if (authToken()) void api('POST', '/logout', undefined, { keepalive: true }).catch(() => {});
   cleanupBy = null;
-  session = null;
-  storeAuth(null);
+  setAccount(null, null);
 }
 
 /** Eski (şifresiz) sürümden kalan, bu tarayıcıdaki hesap adı: sahibi şifre belirlesin diye ana menü sorar. */
@@ -567,6 +599,11 @@ export function saveKeepCount(): number {
   if (!acc) return SAVE_SLOTS_BASE;
   const tier = accountTier(acc);
   return keepFor(acc.created, tier, Math.max(acc.peak ?? 0, tier));
+}
+
+/** Günlük mağazanın bedava yenilemesi (günde bir): hesaptaki güne yazılır. */
+export async function rollShop(day: number): Promise<void> {
+  await accountApi<{ account: Account }>('POST', '/shop/roll', { day });
 }
 
 /** Hesabın kayıtları, en yenisi önce: bulut + bu cihazda bekleyenler. Bağlantı yoksa yalnız bu cihazdakiler. */

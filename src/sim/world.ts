@@ -35,6 +35,7 @@ import {
 import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHeight } from './terrain';
 import { MAP_HALF, MAP_ID, MAP_SIZE } from './mapData';
 import { evaluateMission, newMissionStats, type MissionReport } from './missionResult';
+import type { QuestNote, QuestSink, Sortie } from './questNotes';
 import { G, clamp, gauss, rand } from '../core/math';
 import { EN, L, lower } from '../i18n';
 
@@ -363,6 +364,8 @@ export class World {
   rules: WorldRules | null = null;
   /** Harekâtın kimliği (skor tablosu: aynı harekât yeniden yüklenince istatistik iki kez sayılmasın); senaryoda boş. */
   campaignId = '';
+  /** Günlük görevlerin dinleyicisi (oyun bağlar, questTracker.ts; kayda yazılmaz). */
+  quest: QuestSink | null = null;
   private personnelTimer = 0;
   private flak: FlakShell[] = [];
   private acById = new Map<number, Aircraft>();
@@ -994,6 +997,11 @@ export class World {
 
   // ------------------------------------------------------------------ görev sonuçları
 
+  /** Günlük görevlere not (dinleyici yoksa hiçbir şey yapmaz). */
+  noteQuest(team: number, note: QuestNote): void {
+    this.quest?.(team, note);
+  }
+
   /** Biten görevlerin raporları (en yeni sonda). */
   readonly missionReports: MissionReport[] = [];
   /** Taraf ve görev türüne göre sonuç sayıları. */
@@ -1008,6 +1016,15 @@ export class World {
     const tally = this.missionTally.get(key) ?? { success: 0, fail: 0, none: 0 };
     tally[r.outcome]++;
     this.missionTally.set(key, tally);
+    if (this.quest) {
+      const p = fl.plan;
+      const t = p.targetStructureId !== null ? this.structureById(p.targetStructureId) : undefined;
+      const escorted = fl.escorted || this.flights.some((f) => f.escortOf === fl);
+      this.noteQuest(fl.team, {
+        k: 'mission', type: p.type, outcome: r.outcome, lowLevel: p.lowLevel, escorted, destroyed: !!t && t.destroyed && fl.stats.targetDamage > 0, struckAt: fl.struckAt,
+      });
+    }
+    if (r.outcome === 'success' && fl.sortie && fl.plan.type !== 'escort') fl.sortie.success = true;
     if (r.outcome === 'success' && r.reward > 0) this.earn(fl.team, r.reward, `${L('Görev başarılı', 'Mission success')}: ${MISSION_NAMES[fl.plan.type]} (${fl.name})`, 'mission');
     const icon = r.outcome === 'success' ? '✓' : r.outcome === 'fail' ? '✗' : '–';
     const word = r.outcome === 'success' ? L('başarılı', 'succeeded') : r.outcome === 'fail' ? L('başarısız', 'failed') : L('sonuçsuz', 'inconclusive');
@@ -1677,8 +1694,14 @@ export class World {
     });
     // Planlayıcıdan doğrudan eskort görevi: eşlik edilen kola bağla
     for (const f of flights) if (f.plan.type === 'escort' && !f.escortOf) f.escortOf = this.flightById(f.plan.targetFlightId ?? -1) ?? null;
+    for (const f of [...flights, ...escortFlights]) if (f.escortOf) f.escortOf.escorted = true;
     logShortage();
     const all = [...flights, ...escortFlights];
+    // Günlük görevler: birlikte kalkan paket (questNotes.ts)
+    if (all.length) {
+      const sortie: Sortie = { type: plan.type, size: all.reduce((a, f) => a + f.expected, 0), lost: 0, open: all.length, success: false };
+      for (const f of all) f.sortie = sortie;
+    }
     this.log(
       L(`${base.s.name}: ${parts.join(', ')} — ${lower(MISSION_NAMES[plan.type])} görevine kalkıyor`, `${base.s.name}: ${parts.join(', ')} — taking off for ${lower(MISSION_NAMES[plan.type])}`)
         + ` (${all.map((f) => f.name).join(', ')})`,
@@ -1794,6 +1817,7 @@ export class World {
       // Bu kolu koruyan eskort, koruduğu saldırının sonucuna göre değerlendirilir
       for (const f of this.flights) if (f.escortOf === fl) f.escortStats ??= fl.stats;
       fl.stats = newMissionStats();
+      fl.struckAt = null;
     }
     for (const { m, b } of blocks) {
       if (!b || m.brain.detached) continue;
@@ -1967,6 +1991,7 @@ export class World {
   private loseAirframe(ac: Aircraft): void {
     this.releaseCrew(ac, true);
     if (ac.flight) ac.flight.stats.losses++;
+    if (ac.flight?.sortie) ac.flight.sortie.lost++;
     const af = ac.airframe;
     if (!af) return;
     const origin = this.airbaseById(ac.homeBaseId);
@@ -2089,8 +2114,12 @@ export class World {
           id: this.nextBombId++, pos, vel, team: ac.team, ownerName: ac.callsign, flightId: ac.flight?.id ?? 0,
           blastRadius: def.blastRadius, damage: def.damage, mass: def.mass,
         });
+        this.noteQuest(ac.team, { k: 'bomb', kg: def.mass });
       }
-      if (ac.flight) ac.flight.stats.struck = true;
+      if (ac.flight) {
+        ac.flight.stats.struck = true;
+        ac.flight.struckAt ??= this.time;
+      }
       if (b.releaseAll) this.log(`${ac.callsign} ${L('bombasını bıraktı', 'released its bombs')} (${Math.round(ac.pos.y - groundLevel(ac.pos.x, ac.pos.z))} m)`, ac.team, 'strike');
     }
     if (b.fireRocket && ac.rocketCount > 0) {
@@ -2134,7 +2163,7 @@ export class World {
    */
   private kill(target: Aircraft, cause: string, attacker: Aircraft | null, sourceName: string, sourceTeam: number, explode = false): void {
     if (target.status !== 'flying') return;
-    this.creditKill(target, attacker, sourceTeam);
+    this.creditKill(target, attacker, sourceTeam, explode);
     this.loseAirframe(target);
     for (const s of this.structures) s.airbase?.cancelLanding(target.id);
     this.log(L(`${sourceName}, ${target.callsign} (${target.spec.abbr}) uçağını düşürdü — ${cause}`, `${sourceName} shot down ${target.callsign} (${target.spec.abbr}) — ${causeText(cause)}`), sourceTeam, 'kill');
@@ -2194,7 +2223,8 @@ export class World {
   }
 
   /** Düşürmenin hanesi: saldırganın sayısı, kolunun görev istatistiği, savaş puanı ve ganimet. */
-  private creditKill(target: Aircraft, attacker: Aircraft | null, team: number): void {
+  private creditKill(target: Aircraft, attacker: Aircraft | null, team: number, explode = false): void {
+    let intercept = false;
     if (attacker) attacker.kills++;
     const at = attacker && attacker.team !== target.team ? this.teams[attacker.team] : undefined;
     if (at) (at.typeStats[attacker!.spec.id] ??= [0, 0])[1]++;
@@ -2203,10 +2233,18 @@ export class World {
       af.stats.kills++;
       af.stats.killValue += aircraftPrice(target.spec);
       const tfid = target.flight?.id ?? -1;
-      if (af.plan.type === 'intercept' && (target.id === af.plan.targetAircraftId || tfid === af.stats.targetFlightId || tfid === af.interceptFlightId)) af.stats.targetKills++;
+      if (af.plan.type === 'intercept' && (target.id === af.plan.targetAircraftId || tfid === af.stats.targetFlightId || tfid === af.interceptFlightId)) {
+        af.stats.targetKills++;
+        intercept = true;
+      }
     }
     this.teams[team]?.research.award(50 + target.hpMax * 0.3);
-    if (team !== target.team && this.teams[team]) this.teams[team].kills++;
+    if (team !== target.team && this.teams[team]) {
+      this.teams[team].kills++;
+      // Son isabet uçaktan gelmediyse (hitAircraft: lastHitFrom boş) düşüren yer ateşidir
+      const aa = !attacker && target.lastHitFrom === null;
+      this.noteQuest(team, { k: 'kill', role: target.spec.role, explode, intercept, aa, x: target.pos.x, z: target.pos.z });
+    }
     if (team !== target.team) this.earn(team, Math.round(aircraftPrice(target.spec) * KILL_REWARD), `${L('Düşürülen', 'Kill')}: ${target.spec.abbr}`, 'kill');
   }
 
@@ -2359,6 +2397,7 @@ export class World {
         const node = TECH_BY_ID[id];
         const name = node.specId ? SPECS[node.specId]?.name ?? node.name : node.name;
         this.log(`${L('Araştırma tamamlandı', 'Research complete')}: ${name}${node.kind === 'aircraft' ? L(' (üretime hazır)', ' (ready for production)') : ''}`, t.id, 'research');
+        this.noteQuest(t.id, { k: 'research' });
       }
     }
     for (const s of this.structures) this.updateStructure(s, dt);
@@ -2394,6 +2433,8 @@ export class World {
         }
         this.finishMission(fl);
         this.flights.splice(i, 1);
+        const so = fl.sortie;
+        if (so && --so.open === 0) this.noteQuest(fl.team, { k: 'sortie', type: so.type, size: so.size, lost: so.lost, success: so.success });
       }
     }
 
@@ -2889,6 +2930,7 @@ export class World {
       this.teams[team]?.research.award(250);
       this.earn(team, Math.round(STRUCTURE_COST[s.kind] * STRUCTURE_REWARD), `${L('Yıkılan düşman yapısı', 'Enemy structure destroyed')}: ${s.def.name}`, 'wreck');
       this.events.push({ kind: 'structureDestroyed', id: s.id });
+      if (team !== s.team) this.noteQuest(team, { k: 'wreck', aa: !!s.aa, mission: fl?.plan.type ?? null });
       s.repairing = false;
       this.log(L(`${source}: ${s.name} imha edildi!`, `${source}: ${s.name} destroyed!`), team, 'strike');
       if (s.factory) {

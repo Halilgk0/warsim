@@ -1276,7 +1276,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     "Ülkeler ve uçaklar" bölümü de onunla herkese açıldı): ülke seçimi, 49 yeni uçak,
     ülke yolları, ülkeye özel mühendislik, botların ülkesi ve eski kayıtta ülke geçişi `EARLY`'ye bağlı değil (`tech.ts` `fresh`,
     `NATION_NODES`, `nationPaths`; `mainMenu.ts` ülke kartları; `game.ts` geçiş sorusu; `pauseMenu.ts` "Ülke seç"). Erken'de kalanlar
-    `EARLY` ile: özelleştirme ve yılbaşı görünümleri, ikmal sandığı (basic sandbox mode 2026-12-15'te ana oyuna açıldı). Ülkesiz taraf (eski kayıt "Karışık", ana menü
+    `EARLY` ile (karşılama penceresinin listesi `edition.ts` `EARLY_FEATURES`; basic sandbox mode 2026-12-15'te ana oyuna açıldı; bu kopyada özelleştirme ve görünümler günlük mağazayla `LOOKS` ile ana oyunda da açık, ikmal sandığı kalktı). Ülkesiz taraf (eski kayıt "Karışık", ana menü
     arka planı, senaryolar) canlı ağaçla aynı (aşağıda "Karışık ağaç"); pazar da (`world.ts` `updateMarket`: ülkesiz oyuncuya `fresh`
     uçak gelmez). Ülkesiz bot harekâtı (`tools/sim/bot_ulke … -`, 3 tohum × 240 dk) canlı main ile bit bit aynı; tek fark bilerek
     yapılan yavaş uçak iniş düzeltmesi (`ops.ts`, Ki-43 işi; geri alınınca aynı). Her yeni harekât ülke seçerek başlar: öğreticiden
@@ -1426,13 +1426,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sorulur (`game.dirty`). Denemeler: scratchpad `karisik/gecis.ts` (beş ülke, başsız: ülkeler farklı, yabancı araştırma kalmaz, filo
     aynı, iade, fabrika, kayıt gidiş-dönüş), `karisik/pencere.cjs` (844×390, 800×360, 780×300, 1366×768).
   - **Özelleştirme ve yılbaşı görünümleri** (2026-12-10, kullanıcı isteği: ana menüde hangara benzemeyen özelleştirme yeri, her uçağa
-    yılbaşı görünümü, nadirlik, uçak başına 2, kiminde 3; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Yalnız erken erişimde
-    (`EARLY`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,
+    yılbaşı görünümü, nadirlik, uçak başına en çok 2; "sadece boya yapma": ışıklı ve ayrıntılı 3B süsler). Erken erişimde ve günlük
+    mağazayla ana oyunda (`edition.ts` `LOOKS`). Görünümler `skins.ts`: Kırağı (yaygın; buz kristali gölgelendiricisi), Hediye kurdelesi (sıradışı; gövdede kurdele ve fiyonk,
     üç renk), Karlı sabah (sıradışı; kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak beyaz, kırmızı), Yılbaşı süsleri
-    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir
-    (24 avcı ve jete ek Ren geyiği, büyük bombardımanlara ek Noel Baba'nın kızağı: aşağıda). Seçim cihazda (`warsim.gorunum`, uçak kimliği → görünüm); görünüm yalnız sahip olunduysa kuşanılır
-    (`warsim.gorunum.sahip`; sandıktan çıkar, kilitli kartta "İkmal sandığından çıkar"). Pencere `ui/customize.ts` (ana menüde haberlerin
-    altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Uçak kendiliğinden dönmez, sürükleyerek sağa sola
+    (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir. Sahiplik ve seçim hesapta (`/looks`, `/looks/worn`; `looksSync.ts`, son
+    bilinen liste cihazda `warsim.gorunum.hesap`); görünüm yalnız sahip olunduysa kuşanılır, kilitli kartta "Günlük mağazada çıkar". Pencere `ui/customize.ts` (ana menüde haberlerin
+    altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Ülke sekmeleri başlığın yanında tek satır,
+    önlerinde uçakların ulusal işareti (`NATION_MARK`, elle SVG), açıklama altta tek satır (2026-12-18, kullanıcı: geniş ekranda sağ
+    üstte iki satıra kırılıyordu). Uçak satırının sağında (aynı gün): bugün mağazada (dükkân simgesi), sende olan görünüm sayısı (yeşil),
+    kuşanılan görünüm (nadirlik renginde onay). Kilitli görünüm bugünkü dörtlüdeyse (`shop.ts` `todayOffers`) kartta "Bugün mağazada" ve
+    anahtar fiyatı; düğme mağazayı o görünümün bölmesinde açar (`shop.open(focus)`: kapılar o açılışta kalkmaz, günün kapı gösterisi sonraki
+    açılışa kalır). Deneme scratchpad `magaza_dene/cz_bugun.cjs`. Uçak kendiliğinden dönmez, sürükleyerek sağa sola
     çevrilir (2026-12-10 kullanıcı isteği; hangarda da: `hangar.ts` `bindDrag`, dikey kaydırma sayfaya kalır).
     Süslerin oturması (2026-12-11, kullanıcı bildirimi: kuyruk kurdelesinin bir kısmı gövdenin içinde, burundaki çelenk kanada giriyor;
     `festive.ts` "kesitler"): kurdele, sim ve toplar gövdenin z kesitlerinden (`Slices`: üçgenler z dilimlerinde) çıkan dış çizgiye oturur.
@@ -1464,21 +1468,76 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     anahtar ışık gölge düşürür (Düşük kalitede yok). Denemeler (scratchpad `yilbasi2/`): `patlama.cjs` (oyunda zorla patlatma; görünüm sayfa
     açılmadan kayıttan verilir: betikten içe aktarılan `skins.ts` Vite'te ayrı modül kopyası olabiliyor), `oyun_dene_kis.cjs` (derlenmiş
     sürüm), `sandik_yeni.cjs` (sandıktan kızak ve ren geyiği), `cek.cjs`, `kizak_dbg.cjs`.
-  - **Yılbaşı ikmal sandığı** (2026-12-10, kullanıcı isteği: skin sandığı gibi ama yaratıcı, açılışı 3B, "tamamen rastgele değil", basit
-    görünümler olası, ayrıntılılar nadir, ikiden çok basamak; "sandığın yeri satın alma yeri olsun, şimdilik ücretsiz, Polar'a ürün bağlamayalım,
-    fiyatı herkese açarken ayarlarız"). Beş basamak (`skins.ts` `RARITY`): yaygın %46 (Kırağı), sıradışı %28 (Hediye kurdelesi, Karlı sabah),
-    nadir %16 (Işık zinciri), destansı %7,5 (Yılbaşı süsleri, Ren geyiği), efsanevi %2,5 (Yılbaşı gecesi, Noel Baba'nın kızağı). Garanti (`PITY`): 6 sandıkta nadir ya da üstü,
-    15'te destansı ya da üstü, 50'de efsanevi; sahip olunan görünüm çıkmaz; oyuncunun ülkesinin uçakları üç kat sık. Sandık mağazadan
-    (`buyCrates`, `CRATE_OFFERS` 1 ve 5; sayısı `warsim.kutu` `stock`, cihazda; açınca biri gider). Pencere `ui/giftBox.ts` + sahne
-    `render/giftCrate.ts` (sandık, paraşüt, efektler) ve `render/giftScene.ts` (çevre; 2026-12-10'da yenilendi, kullanıcı: "arkadaki ağaçlar
-    kötü duruyor"): vadiye bakan karlı açıklık, gökte ay ve kutup ışığı (tek gölgelendirici, opak çizimlerin sonunda), iki sıra dağ, katlı
-    ve karlı ladinler (beş çeşit, örnekli), ışık zincirli süslü ağaç, sıcak ışıklı fener; Düşük kalitede daha az ağaç, sis ve parıltı yok
-    (Orta ~73 bin, Düşük ~50 bin üçgen; deneme scratchpad `yilbasi/sahne.cjs`, `gpu.cjs`, `islem.cjs`). Alınan sandığı ülkenin bombardıman uçağı ışık zinciriyle geçip paraşütle atar (iniş yeri işareti),
-    açınca işaret fişeğinin dumanı basamak basamak renk değiştirir, kapak uçar, yanlar açılır, basamak renginde ışık sütunu, konfeti, destansı
-    ve efsanevide havai fişek, kazanılan görünümü giymiş maket yükselir (sürükleyerek çevrilir). Maket küçültülmüş olduğu için süs lambaları
-    `lamps.ts` `lampU.lampScaled` ile modelin ölçeğine uyar (yalnız sandık sahnesinde; oyunda 0). Gölgelendiriciler ve dokular fişek
-    yanarken derlenir (`warm`): telefon benzetiminde efsanevi açılışın ilk karesi 646 → 4 ms; sahne kare başına 1–4 ms. Deneme düğmeleri
-    Sıfırla ve Hepsini aç. Denemeler: scratchpad `yilbasi/sandik.cjs`, `sandik_olc.cjs`, `dondur.cjs` (hangar, sandbox bot ülkeleri). Süsler `render/festive.ts`: yerleşim modelin kendi geometrisinden plan görünüşü ızgarasıyla ölçülür (`survey`;
+  - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den beri erken erişimde, ana
+    oyunda yayınlanmadı): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
+    yok (yılbaşı ikmal sandığı yayınlanmadan kalktı, aşağıda). `edition.ts` `SHOP` mağazayı, `LOOKS` görünümleri (özelleştirme, kendi
+    uçaklarında süsler) ana oyunda da açar; eski adreste mağaza yok (`ui/shop.ts` `SHOP_ON`).
+    - Kurallar `net/shop.ts` (saf; sunucu ve oyun ortak): her gün bütün ülkelerin uçaklarından 4 görünüm (kullanıcı: "rastgele ülkelerden
+      rastgele uçaklardan"; ikisi nadir/destansı/efsanevi, ikisi yaygın/sıradışı; dörtlüde ülke ve tür yinelenmez), herkese aynı, gün
+      Türkiye saatiyle döner. Sabit deste: hepsi gelmeden hiçbiri yinelenmez. Günde bir kez bedava Yenile günün öbür dörtlüsünü getirir
+      (`SHOP_ROLLS`; parayla yenileme yok). Fiyat `KEY_COST`: yaygın 1, sıradışı 2, nadir ve destansı 3, efsanevi 4 (kullanıcının
+      rakamları). Denetim `node tools/sim/calistir.mjs magaza_gunleri [gün]`; görünüm ve fiyat tablosu `gorunum_tablosu`.
+    - Hesapta (migration 0018: `accounts.keys`, `looks_rev`, `shop_roll`; tablolar `looks`, `key_ledger`, `quest_days`, `quest_claims`):
+      `/looks` (sahip olunanlar, takılılar), `/looks/worn`, `/shop/buy` (görünüm bugünkü ya da yenilenmiş dörtlüde olmalı, yoksa 409
+      `offer_gone`; anahtar yetmezse 402 `need`/`have`; aynı görünüm iki kez ödenmez, aynı anda gelen istekler de), `/shop/roll`.
+      Her anahtar hareketi `key_ledger`'da. Erken erişim sitesinin cüzdanı ayrı (2026-12-18, kullanıcı: orada alınanlar ana oyuna
+      geçmez; `worker/index.ts` `wallet`): hesapta `erken_keys` (her hesaba 30), `erken_looks_rev`, `erken_shop_roll`; dört tabloda eksi hesap
+      numarası (`wid`). Erken erişimde bu uçlar yalnız 3. seviyeye (`need_tier`), anahtar satın alınmaz. İstemci `looksSync.ts` (son liste cihazda `warsim.gorunum.hesap`: internetsizken uçaklar
+      görünümleriyle uçar), bakiye `hangarKeys.ts` (simge `public/magaza/anahtar.webp`, `anahtar-kucuk.webp`: kullanıcının seçtiği sade
+      yeşil jet motoru anahtarı; çizim `tools/uretim/anahtar/oge3.py`). Yönetici: `node tools/admin.mjs anahtar "Ad" 2 "neden"` (−2 düşer).
+    - Pencere `ui/shop.ts` (`.sh-win`): gece hangarının cephesi, dört bölme (en nadiri geniş bölmede; nadirlik arka duvarı yıkayan ışığın
+      rengi). Resimler hazır (`public/magaza/<uçak>-<görünüm>.webp`, `node tools/uretim/magaza.mjs [uçak[:görünüm]]`; uçak modeli,
+      görünüm ya da `render/bay.ts` değişince yeniden üret). Sac kapılar dörtlü değişince bir kez kalkar (`warsim.magaza.gorulen`). Kapıların sesi (2026-12-18 kullanıcı: hareketlerine uygun, kısık;
+      `door_up1–2`, `door_down1–2`, `tools/sfx/build.mjs`): CSS animasyonlarının konum eğrisi (`sh-kapi`, `sh-iner`, cubic-bezier'leriyle) seste
+      yeniden hesaplanır, takırtı kapının hızıyla açılıp kısılır; kalkışta mandal tıkı ve tepede dayanma, inişte 0,36 sn'de çarpma ve sekme.
+      Kaynaklar hangar kapısı (CC BY 315943), sac kepenk (CC0 407313), mandal (CC0 383802). `shop.ts` `doorSound` her kapıyı kendi
+      gecikmesiyle planlar, ses çıkışının gecikmesini düşer (geriye alınamayanı sesin başından atlar), sağ-sol bölmenin yerinden; pencere
+      kapanınca susar (`hushDoors`). Animasyon süreleri değişirse `build.mjs`'teki anahtar kareleri de değiştir. Deneme `kapi_ses.cjs`.
+      Üst kirişte anahtar sayısı (dokununca anahtar paneli), Yenile (iki dokunuş), Kapılar ve sayaç; odadayken Yenile ve Kapılar gizli.
+      Bölmeye dokununca aynı kamerayla canlı 3B (`render/bay.ts`; döner tabla `ui/turn.ts`: sürükleyince döner, kendiliğinden dönmez);
+      Satın al → açılış → Kuşan / Çıkar. Anahtar yetmeyince düğme kaç eksik olduğunu yazar ve anahtar panelini açar.
+    - Anahtar paneli (`.sh-kp`): anahtar nereden gelir (görevler; erken erişimde 30 anahtar ve ana oyuna geçmediği notu); misafire
+      giriş satırı. Misafir vitrine bakar, almak ve yenilemek için giriş yapar.
+    - 3B ana menünün çizicisinden ayrı, odadan çıkınca bırakılır; boşta 30 kare/sn, kare 36 ms'yi aşarsa çözünürlük iner (`adapt`).
+      Mağaza açıkken ana menünün haritası donar (`game.ts` `still`), doku kuyruğu doluysa (`renderer.uploading`) çizmeye devam eder:
+      dokular ana sahnenin karelerinde yükleniyor, yoksa uçak 2–3 sn geç geliyordu.
+    - **Açılış** (12-18, kullanıcı tasarımı; akış `ui/reveal.ts`, sahne `render/reveal.ts`, `render/revealShaders.ts`): alınan görünüm
+      karanlık, geniş, yılbaşı süslü bir hangarda açılır. Tavan projektörleri arkadan öne altı sıra yanar, her sırada yankılı şalter
+      sesi (`spot1–3`; Freesound CC0 49013 ve CC BY 381447, künye `credits.ts`). Arkada hangar rüzgârı (2026-12-18 kullanıcı seçimi;
+      `hangar_wind`, CC BY 4.0 108668, 36 sn dikişsiz döngü, 9 sn'de bir ±2,5 dB kabarma ve kısa salon yankısı `tools/sfx/build.mjs`'te
+      pişer): açılışla başlar, şalterlerin ~15 dB altında, ekran kapanana dek döner (`sound.ambience`, `RevealBox.hush`). En
+      arkada uzaktan çalar kutu (`music_box`, CC0 150026 O Tannenbaum; aynı gün kullanıcı: rüzgârdan da kısık): ezgi bir kez + 6 sn
+      sessizlik = 36 sn döngü, rüzgârın ~6 dB altında, ışıklarla birlikte belirir. İkisi `ON_DEMAND`: açılış yaklaşınca (`want`)
+      yüklenir, mağaza kapanınca bellekten çıkar (`release`; çözülmüş 36 sn ~7 MB). Uçak önce siluettir, süs ampulleri sonra, görünümün
+      kendi ışıkları en son yanar; kamera bu sırada yaklaşır. Dokunuş hızlandırır, Esc bölmeye döner, hareket azaltılmışsa ışıklar
+      baştan yanık. Sonra hangar ışığı düğmesi (kapatınca süsler, ofis ve ay ışığı kalır) ve Kuşan. Hangar Blender'da kurulur ve
+      pişirilir (`tools/blender/hangar.py` + `hangar_esya.py`, `hangar_pisir.py`, `hangar_paket.py`; sonra `node tools/blender/hangar_doku.mjs`
+      → `public/hangar`, ~7 MB, telefonda yarı boy dokular; yalnız ilk açılışta iner, service worker'a girmez): her lamba sırasının,
+      ayın, süslerin ve ortam ışıklarının payı ayrı kanalda pişer, gölgelendirici o anki ağırlıklarla toplar (yüzlerce ışık telefonda
+      bedava); canlı olan yalnız uçağın ışığı, gölgesi, parıltılar ve cilalı zemindeki yansıma. Süs lambaları maketin ölçeğine uyar
+      (`lamps.ts` `lampU.lampScaled`, yalnız bu sahnede; oyunda 0). Mağazanın çizicisini kullanır (ikinci WebGL bağlamı yok). Dosyalar
+      gelmezse ya da ekran kartı çizemezse açılış atlanır (görünüm zaten oyuncunun).
+    - **Günlük görevler** (2026-12-14; kurallar `net/quests.ts`, cihazdaki hâl `questStore.ts` (`warsim.gorev`), sayaç `questTracker.ts`,
+      `questGains.ts`, `sim/questNotes.ts`): hesap başına günde üç görev (her gruptan bir), biten her görev 1 anahtar (`QUEST_KEYS`),
+      anahtarı ertesi gün de alınır (`CLAIM_DAYS`), günde bir görev bedava değişir (`/quests/reroll`, `quest_days.rerolled`). Sunucu
+      günün en yüksek ilerlemesini tutar (bütün cihazlar; `/quests`, `/quests/progress`, `/quests/claim`); misafir, senaryo ve basic
+      sandbox mode sayılmaz. Pencere `ui/quests.ts` (`.qb`, kullanıcıyla kararlaştırıldı): düz satırlar, boyalı ilerleme işaretleri,
+      biten göreve dile göre yeşil damga, "Anahtarı al"; oyunun içinde (duraklatma menüsü) mağazaya geçiş yok. Ölçüm `tools/sim/gorev_olcum.ts`.
+      Cihaz ilerlemeyi, son gönderdiği değerden ya da sunucunun son yanıtından büyükse gönderir (`pushNow`; 2026-12-18: yalnız
+      gönderilene bakınca sunucuda kaybolan ilerleme bir daha gitmiyordu, görev ekranda bitmiş görünüp anahtar "henüz bitmedi" diyordu).
+    - Esc sırası (`game.ts` `bindKeys`): destek/bildirim → profil → oyuncu profili → giriş → görevler → özelleştirme →
+      mağaza (açılış ve oda kendi içinde: önce bölmeye döner) → ülke geçişi → menü. Android geri tuşu (`onBack`) aynı pencereleri kapatır.
+      Giriş penceresinin kökü odak alır (`loginBox.ts`; telefonda alana kodla odaklanılmaz): misafir mağazada Yenile'ye basınca açılan
+      giriş Esc ile kapanır, mağaza açık kalır. Kod ekranlarında Esc kapatmaz.
+    - Yasal: Gizlilik, KVKK ve hesap silme metinleri anahtar, görünüm ve görev verisini anlatır (`yasal/metin.ts`). Hesap silinince
+      `looks`, `key_ledger`, `quest_days`, `quest_claims` de silinir (erken erişimin eksi numaralı satırları dahil).
+    - Denemeler (scratchpad `magaza_dene/`): `sunucu_test.mjs [port]` (yarış, defter, `offer_gone`, silme),
+      `akis3.cjs [WxH] [dil]` (29, uçtan uca), `akis_misafir.cjs` (misafir ve Play), `kenar3.cjs` (açılışın uç durumları), `ses3.cjs`,
+      `cubuk3.cjs` (üst çubuk), `cz_bak.cjs`, `oyunda3.cjs` (duraklatma ve görevler). Hesap `node tools/yerel_hesap.mjs "Magaza Pilot" deneme123`.
+  - **Yılbaşı ikmal sandığı KALKTI** (2026-12-18, kullanıcı: "sandıkları artık kaldırıyoruz"): hiç yayınlanmadı (yalnız erken'de ücretsiz
+    denemeydi). `ui/giftBox.ts`, `render/giftCrate.ts`, `render/giftScene.ts`, ana menüdeki düğme ve kart, görev ödülü, Belçika ve Brezilya
+    kuralı ve metinlerdeki karşılıkları silindi. Eski cihaz verileri (`warsim.gorunum*`, `warsim.kutu`) okunmaz, taşınmaz (12-14 kararı).
+  - **Görünüm süsleri** (`render/festive.ts`): yerleşim modelin kendi geometrisinden plan görünüşü ızgarasıyla ölçülür (`survey`;
     tür ve ayrıntı başına bir kez, 5–17 ms; ışın yoklaması yalnız gövde yanında): kanat ve kuyruk hücum/firar kenarları (nasel ve
     gövde örtüsünde zincir kesilir), dikey kuyruk (ortada ya da çift), cam ve taret dışındaki sırt, sim için kanat kökünün firar
     kenarıyla kuyruk arasındaki en uzun açık gövde (P-38 gibi kirişlide kirişler). Ampuller örnekli tek ağ (`fg` cam/duy, örnek

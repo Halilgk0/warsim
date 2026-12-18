@@ -11,8 +11,10 @@ import { additiveNoGlow } from './bloom';
 export const lampU = {
   lampPx: { value: 0.002 },
   lampTime: { value: 0 },
-  /** 1: lamba boyu ve kameraya çekilme payı modelin ölçeğiyle küçülür (yılbaşı sandığının küçültülmüş maketi; oyunda 0, eskisi gibi). */
+  /** 1: lamba boyu ve kameraya çekilme payı modelin ölçeğiyle küçülür (satın alma hangarı, render/reveal.ts; oyunda 0, eskisi gibi). */
   lampScaled: { value: 0 },
+  /** Parıltının çevresindeki halenin gücü (1; satın alma hangarında, yakından bakılan uçakta az: render/reveal.ts). */
+  lampHalo: { value: 1 },
 };
 
 /** Kameradan ve ekran yüksekliğinden (CSS piksel) piksel ölçeği; dünya zamanı. */
@@ -72,7 +74,7 @@ function lampShader(shader: Shader): void {
       gl_Position = projectionMatrix * mvPosition;`,
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vLamp;')
+    .replace('#include <common>', '#include <common>\nuniform float lampHalo;\nvarying vec3 vLamp;')
     .replace(
       '#include <color_fragment>',
       /* glsl */ `#include <color_fragment>
@@ -80,7 +82,7 @@ function lampShader(shader: Shader): void {
       float lCore = 1.0 - smoothstep( 0.55, 1.0, lu );
       float lHalo = exp( - lu * lu * 0.09 ) * ( 1.0 - smoothstep( 3.5, 5.0, lu ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), lCore * 0.55 ) * 2.4;
-      diffuseColor.a = ( lCore + 0.5 * lHalo ) * vLamp.z;`,
+      diffuseColor.a = ( lCore + 0.5 * lampHalo * lHalo ) * vLamp.z;`,
     )
     .replace('#include <fog_fragment>', FOG_FADE);
 }

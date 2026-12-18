@@ -1,13 +1,16 @@
 WarSimBox ses kayıtları (Freesound.org)
 
 "air show flyby 2007-08-18.wav" — xyzr_kx — CC0 1.0 — https://freesound.org/people/xyzr_kx/sounds/40625/
+"Spotlight.aif" — reidmangan — CC0 1.0 — https://freesound.org/people/reidmangan/sounds/49013/
 "Nearby explosion with debris.wav" — juskiddink — CC BY 4.0 — https://freesound.org/people/juskiddink/sounds/108641/
+"Wind strong gusts in small hangar (int) pt1, HURRICANE THOMAS HITS DUBLIN (Snippet).wav" — Angel_Perez_Grandi — CC BY 4.0 — https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/
 "Bf-109 - Daimler-Benz Run-Up" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142898/
 "Two Spitfires Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142901/
 "Fw-190 Taxiing" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143556/
 "Bf-109 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143558/
 "P-47 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143560/
 "Fw-190 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143562/
+"symphonion_o_christmas_tree.WAV" — thulitt — CC0 1.0 — https://freesound.org/people/thulitt/sounds/150026/
 "Maxim Russian machinegun" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160773/
 "Lancaster flyover" — surrey_film — CC0 1.0 — https://freesound.org/people/surrey_film/sounds/162240/
 "50CaliberOnePigRoast2012.mp3" — kvgarlic — CC0 1.0 — https://freesound.org/people/kvgarlic/sounds/169170/
@@ -18,11 +21,15 @@ WarSimBox ses kayıtları (Freesound.org)
 "Cannon Shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/187767/
 "Explosive.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/189778/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
+"open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
 "Medium Thud 1" — sgrowe — CC0 1.0 — https://freesound.org/people/sgrowe/sounds/342535/
 "Radio transmission morse code @4606.2kHz Poland" — NebulousRoyale — CC0 1.0 — https://freesound.org/people/NebulousRoyale/sounds/343740/
+"Circuit Breaker Reverb.wav" — DCElliott — CC BY 3.0 — https://freesound.org/people/DCElliott/sounds/381447/
 "Air raid siren (Prague)" — nooly — CC0 1.0 — https://freesound.org/people/nooly/sounds/382611/
+"Metal Latch Latching 2" — deleted_user_7146007 — CC0 1.0 — https://freesound.org/people/deleted_user_7146007/sounds/383802/
 "hit - metallic 01.wav" — Anthousai — CC0 1.0 — https://freesound.org/people/Anthousai/sounds/406562/
+"metal door shutters close impact rattle at the same time and light chain movement after.wav" — kyles — CC0 1.0 — https://freesound.org/people/kyles/sounds/407313/
 "Metal Hit" — BenjaminNelan — CC0 1.0 — https://freesound.org/people/BenjaminNelan/sounds/410364/
 "Light Switch Click On and Off" — SomeoneCool15 — CC0 1.0 — https://freesound.org/people/SomeoneCool15/sounds/423512/
 "G07-19_4 Engine Prop Steady Int or Ext Amb.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437863/

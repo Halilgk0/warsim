@@ -20,7 +20,8 @@ type Geo = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** Süslerin ortak zamanı (ampullerin yanıp sönmesi): oyun ve önizleme her karede günceller. */
-export const festU = { festTime: { value: 0 } };
+/** festLit: süslerin kendi ışığı (1 yanık; satın alma sahnesinde en son yanar, render/reveal.ts). */
+export const festU = { festTime: { value: 0 }, festLit: { value: 1 } };
 
 export function festiveTick(seconds: number): void {
   festU.festTime.value = seconds;
@@ -1020,9 +1021,9 @@ function bulbMaterial(): THREE.Material {
         float fb = step( 0.93, fract( festTime * ( 0.21 + fph * 0.17 ) + fph ) );
         vTw = ( 0.55 + 0.45 * fw ) * ( 1.0 - 0.75 * fb );`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vFg;\nvarying float vTw;')
+      .replace('#include <common>', '#include <common>\nuniform float festLit;\nvarying float vFg;\nvarying float vTw;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( vec3( 0.05, 0.13, 0.06 ), diffuseColor.rgb, vFg );')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 0.55 + 0.95 * vTw ), vFg );\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb * ( 0.55 + 0.95 * vTw ), vFg * festLit );\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'festBulb';
   return m;
@@ -1057,8 +1058,8 @@ function noseMaterial(): THREE.Material {
     linkAtmosphere(shader);
     Object.assign(shader.uniforms, festU);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float festTime;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.5 + 0.42 * ( 0.5 + 0.5 * sin( festTime * 2.4 ) );');
+      .replace('#include <common>', '#include <common>\nuniform float festTime;\nuniform float festLit;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= festLit;\ntotalEmissiveRadiance *= 0.5 + 0.42 * ( 0.5 + 0.5 * sin( festTime * 2.4 ) );');
   };
   m.customProgramCacheKey = () => 'festNose';
   return m;
@@ -1077,12 +1078,12 @@ function haloMaterial(): THREE.Material {
       .replace('#include <common>', '#include <common>\nvarying vec3 vHaloN;\nvarying vec3 vHaloV;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvHaloN = normalize( normalMatrix * normal );\nvHaloV = normalize( - mvPosition.xyz );');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float festTime;\nuniform float archNight;\nvarying vec3 vHaloN;\nvarying vec3 vHaloV;')
+      .replace('#include <common>', '#include <common>\nuniform float festTime;\nuniform float festLit;\nuniform float archNight;\nvarying vec3 vHaloN;\nvarying vec3 vHaloV;')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         float haloF = 1.0 - abs( dot( normalize( vHaloN ), normalize( vHaloV ) ) );
-        float haloK = pow( haloF, 1.4 ) * ( 0.3 + 0.7 * archNight ) * ( 0.72 + 0.28 * sin( festTime * 2.4 ) );
+        float haloK = pow( haloF, 1.4 ) * ( 0.3 + 0.7 * archNight ) * festLit * ( 0.72 + 0.28 * sin( festTime * 2.4 ) );
         diffuseColor.rgb *= haloK * 1.6;`,
       )
       .replace('#include <fog_fragment>', FOG_FADE);
@@ -1098,8 +1099,8 @@ function lanternMaterial(): THREE.Material {
     linkAtmosphere(shader);
     Object.assign(shader.uniforms, festU);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float festTime;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.25 + 0.18 * sin( festTime * 11.0 ) * sin( festTime * 5.3 + 1.7 );');
+      .replace('#include <common>', '#include <common>\nuniform float festTime;\nuniform float festLit;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.04 + 0.96 * festLit;\ndiffuseColor.rgb *= 1.25 + 0.18 * sin( festTime * 11.0 ) * sin( festTime * 5.3 + 1.7 );');
   };
   m.customProgramCacheKey = () => 'festLantern';
   return m;

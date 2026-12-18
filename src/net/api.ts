@@ -29,6 +29,9 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'need_account': return L('Görüş ve öneri göndermek için giriş yap', 'Log in to send feedback and suggestions');
     case 'need_email': return L('Hata raporu ve öneri göndermek için hesabına e-posta ekle', 'Add an email to your account to send bug reports and suggestions');
     case 'feedback_empty': return L('Göndermeden önce mesajını yaz', 'Write your message before sending');
+    case 'not_enough_keys': return L(`Anahtarın yetmiyor: ${extra.need ?? 0} gerekiyor, ${extra.have ?? 0} var`, `Not enough keys: you need ${extra.need ?? 0} and have ${extra.have ?? 0}`);
+    case 'offer_gone': return L('Vitrin değişti: bu görünüm artık orada değil. Anahtarın gitmedi.', 'The display has changed and this look is no longer there. No keys were spent.');
+    case 'bad_look': return L('Bu görünüm bulunamadı; sayfayı yenileyip tekrar dene', 'This look was not found; reload the page and try again');
     case 'bad_price': return L('Fiyat 0 ile 1.000.000 arasında bir sayı olmalı', 'The price must be a number between 0 and 1,000,000');
     case 'feedback_limit': return L('Günlük geri bildirim hakkın doldu; 24 saat sonra tekrar dene', "You've used today's feedback limit; try again in 24 hours");
     case 'email_taken': return L('Bu e-posta başka bir hesapta kayıtlı; o hesapla giriş yap ya da başka bir adres yaz', 'This email is already on another account; log in to it or enter another address');
@@ -68,6 +71,12 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
     case 'need_tier': return L('Erken erişim 3. seviye destekçilere açık', 'Early access is open to level 3 supporters');
+    case 'bad_quest':
+    case 'no_quest': return L('Bu görevin günü geçti', 'This quest has expired');
+    case 'quest_open': return L('Görev henüz bitmedi', 'This quest is not finished yet');
+    case 'quest_done': return L('Biten görev değiştirilemez', 'A finished quest cannot be changed');
+    case 'reroll_used': return L('Bugünkü görev değiştirme hakkını kullandın; yarın yenilenir', "You've used today's quest change; it resets tomorrow");
+    case 'reroll_none': return L('Bu görevin yerine verilecek başka görev yok', 'There is no other quest to swap this one for');
     case 'offline': return L('Sunucuya ulaşılamadı; bağlantını kontrol et', 'Could not reach the server; check your connection');
     case 'dev_api': return L('Yerel API sunucusu yanıt vermiyor: ikinci bir terminalde npm run serve çalıştır', 'The local API server is not responding: run npm run serve in a second terminal');
     default: return L('Sunucuda bir sorun oldu; biraz sonra tekrar dene', 'Something went wrong on the server; try again later');
@@ -126,6 +135,11 @@ export function storedAccount<T>(): T | null {
 
 // ---------------------------------------------------------------- istek
 
+/** Sunucunun saati − cihazın saati (ms): yanıtların Date başlığından; bir dakikadan küçük fark sayılmaz. */
+let skew = 0;
+/** Sunucunun saatiyle şimdi: günün döndüğü an cihazın yanlış saatine bağlı kalmasın (günlük mağaza). */
+export const serverNow = (): number => Date.now() + skew;
+
 export async function api<T>(method: string, path: string, body?: unknown, opts: { keepalive?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -143,6 +157,8 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
   } finally {
     clearTimeout(timer);
   }
+  const at = Date.parse(res.headers.get('date') ?? '');
+  if (at) skew = Math.abs(at - Date.now()) > 60000 ? at - Date.now() : 0;
   let data: Record<string, unknown> = {};
   try {
     data = (await res.json()) as Record<string, unknown>;

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangar anahtarı: tasarım seçimi</title>
+<!-- Yalnız geliştirmede (http://localhost:5343/tools/uretim/anahtar/): günlük mağazanın anahtarı için adaylar, oyundaki yerlerinde. -->
+<link rel="stylesheet" href="/src/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { height: auto; overflow: auto; overscroll-behavior: auto; background: #171c1d; color: #eef1ef; }
+  .sec { --ui: 1; max-width: 1240px; margin: 0 auto; padding: 26px 22px 60px; --ink: #eef1ef; --muted: #a2aca7; --line: rgba(255,255,255,.1); --warn: #e0b46a;
+    --wing: 12px 3px 12px 3px; --ikaz: repeating-linear-gradient(-45deg, #b08b4c 0 8px, #23282a 8px 16px); }
+  .sec h1 { margin: 0; font-size: 27px; font-weight: 800; }
+  .sec > p { margin: 6px 0 0; max-width: 70ch; color: #b9c3be; font-size: 15px; line-height: 1.5; }
+  /* Anahtar dolabı: sac pano, her aday kendi kancasında */
+  .dolap { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 22px; border-radius: 12px 3px 12px 3px; overflow: hidden; background:
+      var(--ikaz) top / 100% 4px no-repeat, linear-gradient(180deg, #37413e, #222927 60%, #1b2120); box-shadow: 0 0 0 1px #000, 0 18px 50px rgba(0,0,0,.5); }
+  .aday { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 20px 20px 18px; border-radius: 0; background: none; color: inherit; text-align: left; font-family: inherit; cursor: pointer; border: 0; }
+  .aday + .aday { box-shadow: inset 1px 0 0 rgba(255,255,255,.08); }
+  .aday:hover { background: rgba(255,255,255,.035); }
+  .aday[aria-pressed="true"] { background: linear-gradient(180deg, rgba(241,217,166,.02), rgba(241,217,166,.14)); box-shadow: inset 0 -4px 0 #e0b46a; }
+  .aday img { align-self: center; width: min(100%, 248px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 14px 14px rgba(0,0,0,.5)); transition: transform .25s cubic-bezier(.2,.7,.2,1); }
+  .aday:hover img, .aday[aria-pressed="true"] img { transform: rotate(-2deg) scale(1.03); }
+  .aday b { margin-top: 14px; font-size: 18px; font-weight: 800; }
+  .aday b i { margin-left: 8px; padding: 2px 8px; border-radius: 3px; background: #e0b46a; color: #1d1503; font-style: normal; font-size: 12px; vertical-align: 2px; }
+  .aday span { margin-top: 5px; font-size: 13.5px; line-height: 1.45; color: #b9c3be; font-weight: 600; }
+  .baslik { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 34px 0 12px; }
+  .baslik h2 { margin: 0; font-size: 19px; font-weight: 800; flex: 1 1 auto; }
+  .baslik button { min-height: 42px; padding: 0 20px; border: 0; border-radius: 10px 3px 10px 3px; font: 800 15px/1 inherit; font-family: inherit; color: #fff; background: #5f9e7c; cursor: pointer; }
+  .baslik button:hover { background: #6fb08c; }
+  .yer { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+  .kutu { position: static; overflow: hidden; border-radius: 10px 3px 10px 3px; background: #1d2325; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+  .kutu .sh-win { position: static; display: block; padding: 0; background: none; backdrop-filter: none; }
+  .kutu .sh-card { position: static; width: auto; max-height: none; box-shadow: none; border-radius: 0; display: block; container-type: normal; }
+  .kutu .sh-plates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: #14181a; }
+  .kutu .sh-view { height: 238px; }
+  .kutu .sh-plate { height: 88px; padding: 0 13px; }
+  .kutu .sh-plate .sh-cost { margin: -5px 0; } .kutu .sh-plate .sh-cost img { width: 27px; height: 27px; } .kutu .sh-plate .sh-cost b { font-size: 19px; line-height: 27px; }
+  .satir { display: flex; align-items: center; gap: 16px; padding: 14px 18px; }
+  .satir + .satir { border-top: 1px solid rgba(255,255,255,.08); }
+  .satir > div { flex: 1 1 auto; min-width: 0; }
+  .satir b { font-size: 15px; } .satir p { margin: 2px 0 0; font-size: 13px; color: #a2aca7; }
+  .odul { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 18px; white-space: nowrap; }
+  .odul img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+  .al { --ui: 1; width: 100%; border-top: 1px solid rgba(255,255,255,.08); padding: 14px 18px !important; box-sizing: border-box; }
+  .al button.primary { border: 0; border-radius: 10px 3px 10px 3px; font-family: inherit; }
+  .boylar { display: flex; align-items: center; gap: 22px; padding: 16px 18px; }
+  .boylar.acik { background: #e9e4da; }
+  .boylar img { object-fit: contain; }
+  @media (max-width: 900px) { .dolap { grid-template-columns: 1fr 1fr; } .yer { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="sec">
+  <h1>Jet motoru anahtarı: ne kadar sade olsun?</h1>
+  <p>Birine dokun, aşağıda oyundaki yerlerini gör. “Mağazada dene” gerçek mağazayı onunla açar.</p>
+  <div class="dolap" id="dolap"></div>
+  <div class="baslik"><h2 id="ad"></h2><button id="dene">Mağazada dene</button></div>
+  <div class="yer">
+    <div class="kutu"><div class="sh-win"><div class="sh-card">
+      <header class="sh-beam"><div class="sh-sign"><h2>Günlük mağaza</h2></div>
+        <div class="sh-keys"><img data-k alt=""><b>12</b></div>
+        <p class="sh-clock"><b>05:12:33</b></p></header>
+      <div class="sh-plates" id="levha"></div></div></div></div>
+    <div class="kutu">
+      <div class="satir"><div><b>Öğle nöbeti</b><p>3 görevi tamamla ve uçakları üsse indir</p></div><span class="odul"><img data-k alt="">+1</span></div>
+      <div class="sh-act al"><button class="primary" tabindex="-1"><span>Satın al</span><i><img data-k alt=""><b>3</b></i></button></div>
+      <div class="boylar"><img data-k width="64" height="64" alt=""><img data-k width="40" height="40" alt=""><img data-k width="28" height="28" alt=""><img data-k width="20" height="20" alt=""></div>
+      <div class="boylar acik"><img data-k width="64" height="64" alt=""><img data-k width="40" height="40" alt=""><img data-k width="28" height="28" alt=""><img data-k width="20" height="20" alt=""></div>
+    </div>
+  </div>
+</main>
+<script type="module">
+  const ADAY = [
+    ['jet', 'Sade', 'Yedi geniş kanatçık, tek renk halka, tek bilezik, bantsız kanat.', 1],
+    ['jet-serit', 'Sade, krem şeritli', 'Aynısı; halkanın içinde bir krem şerit var.'],
+    ['jet-onceki', 'Önceki hâli', 'Dokuz köşeli kanatçık, şeritli halka, iki parça boyun, bantlı kanat.'],
+  ];
+  const TINT = [['Efsanevi', 'Yılbaşı gecesi', 'Ju 88 A', '#ffa31f', 4, 'ju88a4-gece'], ['Destansı', 'Yılbaşı süsleri', 'Yak-9P', '#9d4dff', 3, 'yak9p-sus-altin'], ['Sıradışı', 'Karlı sabah', 'Attacker', '#3fd07a', 2, 'attacker-kar'], ['Yaygın', 'Kırağı', 'SB2C-4', '#b9d4ee', 1, 'sb2c-kiragi']];
+  const $ = (s) => document.querySelector(s);
+  let sec = localStorage.getItem('warsim.deneme.anahtar');
+  if (!ADAY.some((a) => a[0] === sec)) sec = ADAY[0][0];
+  $('#levha').innerHTML = TINT.map(([r, n, u, t, k, res]) => `<span style="--tint:${t}"><span class="sh-view"><img src="/magaza/${res}.webp" alt=""></span><span class="sh-plate"><em>${r}</em><b>${n}</b><small>${u}</small><strong class="sh-cost"><img class="sh-key" data-k alt=""><b>${k}</b></strong></span></span>`).join('');
+  $('#dolap').innerHTML = ADAY.map(([id, ad, yazi, on]) => `<button class="aday" data-id="${id}"><img alt=""><b>${ad}${on ? '<i>Önerim</i>' : ''}</b><span>${yazi}</span></button>`).join('');
+  const boya = () => {
+    for (const b of document.querySelectorAll('.aday')) {
+      const id = b.dataset.id;
+      b.setAttribute('aria-pressed', id === sec);
+      b.querySelector('img').src = `aday/${id}.webp`;
+    }
+    for (const i of document.querySelectorAll('[data-k]')) i.src = `aday/${sec}-kucuk.webp`;
+    $('#ad').textContent = `Oyunda: ${ADAY.find((a) => a[0] === sec)[1].toLocaleLowerCase('tr')}`;
+  };
+  $('#dolap').onclick = (e) => { const b = e.target.closest('.aday'); if (b) { sec = b.dataset.id; boya(); } };
+  $('#dene').onclick = () => { localStorage.setItem('warsim.deneme.anahtar', sec); location.href = '/?magaza'; };
+  boya();
+</script>
+</body>
+</html>

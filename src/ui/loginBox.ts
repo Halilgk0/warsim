@@ -61,6 +61,8 @@ export class LoginBox {
   private emailValue = '';
 
   constructor() {
+    // Telefonda alana odaklanılmaz (klavye açılmasın): odak pencerenin kendisine gelir, Esc alttaki pencereye gitmesin
+    this.el.tabIndex = -1;
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       // Kod ekranları yanlışlıkla kapanmasın
@@ -82,7 +84,7 @@ export class LoginBox {
     });
     this.el.addEventListener('keydown', (e) => {
       // Kurtarma kodu ekranı yanlışlıkla kapanmasın: yalnız "Kaydettim"; doğrulama ekranı: yalnız "Geri"
-      if (e.key === 'Escape' && this.mode !== 'code' && this.mode !== 'verify') this.close();
+      if (e.key === 'Escape') this.escape();
       e.stopPropagation();
     });
   }
@@ -102,6 +104,11 @@ export class LoginBox {
     this.el.classList.remove('hidden');
     this.render(opts.name ?? currentAccount()?.name ?? '');
     this.focusFirst();
+  }
+
+  /** Esc: kod ekranları yanlışlıkla kapanmasın (kurtarma kodu yalnız "Kaydettim", doğrulama yalnız "Geri"). */
+  escape(): void {
+    if (this.mode !== 'code' && this.mode !== 'verify') this.close();
   }
 
   close(): void {
@@ -131,6 +138,7 @@ export class LoginBox {
   private focusFirst(): void {
     const name = this.field('acc');
     focusField(name && !name.value ? name : this.field('pass') ?? this.field('code') ?? name);
+    if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
   }
 
   private switchMode(m: Mode): void {

@@ -15,7 +15,7 @@ import { Planner } from './ui/planner';
 import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { CustomizeBox } from './ui/customize';
-import { GiftBox } from './ui/giftBox';
+import { ShopBox } from './ui/shop';
 import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar, buildTabOf } from './ui/build';
@@ -33,7 +33,8 @@ import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign
 import { forceSeason } from './ui/xmas';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
-import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil } from './persist';
+import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil, watchAccount } from './persist';
+import { startLooks } from './looksSync';
 import { type AutoKey, autoSlotFor, isOldSlot, isOwnAuto, legacyCampaign, newCampaignId, replaceableAutos } from './saveSlots';
 import { rollStartSites } from './sim/startSites';
 import type { SiteDef } from './sim/mapData';
@@ -79,6 +80,9 @@ import { MAP_BASE, MAP_SCALE } from './sim/mapData';
 import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
 import { GlLost, takeResumeId } from './ui/glLost';
+import { QUESTS_ON, QuestTracker } from './questTracker';
+import { flushQuests, onQuests } from './questStore';
+import { QuestBox, watchQuestDone } from './ui/quests';
 
 const STEP = 1 / 60;
 /** En yüksek oyun hızı (düğmeler 1×, 2×, 4×). */
@@ -160,8 +164,10 @@ export class Game {
   readonly news = new NewsView();
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
   readonly customize = new CustomizeBox();
-  /** Yılbaşı ikmal sandığı (erken erişim, ana menüden ve özelleştirmeden; ui/giftBox.ts). */
-  readonly giftBox = new GiftBox();
+  /** Günlük mağaza (ana menüden; ui/shop.ts). */
+  readonly shop = new ShopBox();
+  /** Günlük görevler (ana menüden ve duraklatma menüsünden; ui/quests.ts). */
+  readonly questBox = new QuestBox();
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
   readonly nationSwitch = new NationSwitch(this);
   /** Kayıt açıldı, ülkeye geçiş sorulacak (yükleme ekranı ve öteki pencereler kapanınca). */
@@ -186,6 +192,8 @@ export class Game {
   readonly autoFast = new AutoFast();
   /** Skor tablosu istatistikleri (hesap açıkken harekâtta). */
   readonly stats = new StatsTracker();
+  /** Günlük görevlerin sayacı (hesap açıkken harekâtta; questTracker.ts). */
+  readonly quests = new QuestTracker();
   /** Takılma algılama: uzun süre akıcı değilse grafik ayarlarını düşürmeyi önerir (perfWatch.ts). */
   private readonly perf = new PerfWatch();
   /** Otomatik 2× ilk kez devreye girince bir kez açıklanır. */
@@ -250,8 +258,41 @@ export class Game {
   private errorShown = false;
 
   constructor() {
-    this.customize.onBox = () => this.giftBox.open(this.customize.nation);
-    this.giftBox.onCollection = (spec, look) => this.customize.open(this.customize.nation, { spec, look });
+    this.customize.onShop = (focus) => this.shop.open(focus);
+    this.shop.onChange = () => this.menu.render();
+    // Görünümler ve anahtarlar hesaptan (ana menü çizilmeden: vitrindeki ve uçaklardaki görünümler baştan doğru). Hesap değişince
+    // (görev anahtarı alındı, görünüm alındı, başka cihazda harcandı) pencereler ve menüdeki sayılar yenilenir;
+    // looksSync önce dinler
+    startLooks();
+    watchAccount(() => {
+      this.questBox.refresh();
+      this.shop.accountChanged();
+      if (this.mode === 'menu') this.menu.syncWallet();
+    });
+    // Günlük görevler: pencereden mağazaya; ana menü kartı ve duraklatma menüsündeki sayı yenilenir
+    this.questBox.onShop = () => this.shop.open();
+    this.questBox.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+      this.questBox.refresh();
+    });
+    this.questBox.onClose = () => {
+      if (this.pause.isOpen) this.pause.render();
+      // Mağazanın anahtar panelinden açıldıysa odak mağazaya döner (Esc ve Tab orada sürer)
+      if (this.shop.isOpen) this.shop.focus();
+    };
+    onQuests(() => {
+      if (this.mode === 'menu') this.menu.syncQuests();
+    });
+    // Oyunun içinde görev bitince kısa bildirim (anahtarı duraklatma menüsünden alınır)
+    watchQuestDone((title) => {
+      if (!QUESTS_ON || this.mode !== 'play') return;
+      this.toast(L(`Görev bitti: ${title}. Anahtarını duraklatma menüsündeki Günlük görevler'den al.`, `Quest complete: ${title}. Collect your key from Daily quests in the pause menu.`));
+    });
+    // Mağazadan görevlere (anahtar) ve girişe
+    this.shop.onQuests = () => this.questBox.open(this.mode !== 'menu');
+    this.shop.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+    });
     this.renderer = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
     this.glLost = new GlLost(this, this.renderer.renderer.domElement);
     try {
@@ -648,6 +689,8 @@ export class Game {
     forceSeason(w.rules?.season);
     if (this.timeScale > this.maxSpeed) this.setTimeScale(this.maxSpeed);
     this.lastScale = Math.min(this.lastScale, this.maxSpeed);
+    if (scenarioId === 'kampanya') this.quests.attach(w, w.playerTeam);
+    else this.quests.detach();
     this.perf.reset();
     this.battle.reset();
     this.renderer.setWorld(w);
@@ -1690,12 +1733,21 @@ export class Game {
         if (e.code === 'Escape') this.player.close();
         return;
       }
-      if (this.giftBox.isOpen) {
-        if (e.code === 'Escape') this.giftBox.close();
+      // Giriş penceresi mağazanın ve görevlerin üstünde de açılır (geri tuşundaki sırayla)
+      if (this.login.isOpen) {
+        if (e.code === 'Escape') this.login.escape();
+        return;
+      }
+      if (this.questBox.isOpen) {
+        if (e.code === 'Escape') this.questBox.escape();
         return;
       }
       if (this.customize.isOpen) {
         if (e.code === 'Escape') this.customize.close();
+        return;
+      }
+      if (this.shop.isOpen) {
+        if (e.code === 'Escape') this.shop.back();
         return;
       }
       if (this.nationSwitch.isOpen) {
@@ -1709,10 +1761,6 @@ export class Game {
       }
       // Öğretici açıkken kısayollar kapalı (yalnız gösterilen yere tıklanır)
       if (this.tutorial.capturesKeys) return;
-      if (this.login.isOpen) {
-        if (e.code === 'Escape') this.login.close();
-        return;
-      }
       if (this.feedback.isOpen || this.news.isOpen) return;
       // Harekât sonu penceresi: Esc haritada kalır
       if (this.end.isOpen) {
@@ -1867,8 +1915,9 @@ export class Game {
     else if (this.login.isOpen) this.login.close();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
-    else if (this.giftBox.isOpen) this.giftBox.close();
+    else if (this.questBox.isOpen) this.questBox.escape();
     else if (this.customize.isOpen) this.customize.close();
+    else if (this.shop.isOpen) this.shop.back();
     else if (this.nationSwitch.isOpen) this.nationSwitch.close();
     else if (this.mode === 'menu') {
       if (this.modals.isOpen) this.modals.close();
@@ -1894,6 +1943,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'hidden' || this.mode !== 'play' || !currentAccount()) return;
       this.stats.flush(this.world, this.playerTeam);
+      flushQuests();
       if (this.lastSave && this.world.time - this.lastSave.gameTime < HIDE_SAVE_MIN) return;
       void this.saveNow('auto', `${L('Otomatik', 'Auto')} · ${this.defaultSaveTitle()}`);
     });
@@ -2082,7 +2132,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.giftBox.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {
@@ -2093,7 +2143,9 @@ export class Game {
     // Tanıtım penceresi açıkken simülasyon durur; seçilen hız (timeScale) ve açık pencereler olduğu gibi kalır
     // Ülkeye geçiş penceresi de simülasyonu durdurur (karar verilirken oyun akmasın)
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
-    const scale = this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
+    // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
+    const still = this.mode === 'menu' && this.shop.isOpen;
+    const scale = still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
     {
@@ -2150,8 +2202,10 @@ export class Game {
     const marks = this.mode === 'play' && this.interaction.mode === 'road' && !this.interaction.start && !this.interaction.del;
     this.renderer.roadMarkTeam = marks ? this.playerTeam : null;
     if (this.mode === 'menu') {
+      // Donuk harita yine de saniyede bir çizilir (pencere boyu değişirse boş kalmasın); uçak dokuları kuyruktayken her kare
+      if (still && this.drawDebt < 1 && !this.renderer.uploading) return;
       // Arka plan: harita yavaşça döner; oyun arayüzü gizli
-      rig.yaw += real * 0.025;
+      if (!still) rig.yaw += real * 0.025;
       this.drawDebt = 0;
       this.renderer.frame(real, Math.min(this.acc / STEP, 1));
       this.tutorial.update();
@@ -2171,6 +2225,7 @@ export class Game {
     const visible = document.visibilityState === 'visible';
     if (currentAccount()) this.stats.update(real, this.world, this.playerTeam, visible);
     else this.stats.guest(real, this.world, visible);
+    this.quests.update(real);
     if (this.thanksDue && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.showThanks();
     // Takılma: yalnız harekâtta (senaryolar test ve kayıt içindir), oyunun önünde pencere yokken, sekme görünürken ve 4× dışında
     // sayılır (4×'te yavaş kare simülasyondan gelir, grafikten değil)

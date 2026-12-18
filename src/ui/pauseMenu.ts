@@ -14,6 +14,8 @@ import { canSwitch } from '../sim/nationSwitch';
 import { XM_LIGHTS, attachSnow } from './xmas';
 import { mark, type Mark } from './sandboxScene';
 import { SB_KEYS } from './sandboxMatch';
+import { QUESTS_ON } from '../questTracker';
+import { questsReady } from './quests';
 
 type View = 'main' | 'saves' | 'slots' | 'exit';
 
@@ -21,6 +23,8 @@ export class PauseMenu {
   isOpen = false;
   private el = $('pausemenu');
   private view: View = 'main';
+  /** Son çizilen görünüm: aynısı yeniden çizilince kartın kaydırması korunur. */
+  private drawnView: View | null = null;
   /** Menü kapanınca dönülecek oyun hızı (öğretici konu listesi de bunu kullanır). */
   resumeScale = 1;
   private busy = false;
@@ -122,6 +126,9 @@ export class PauseMenu {
         return;
       case 'profile':
         void g.profile.open();
+        return;
+      case 'quests':
+        g.questBox.open(true);
         return;
       case 'saves':
         this.view = 'saves';
@@ -238,6 +245,8 @@ export class PauseMenu {
         ? L(`Son kayıt ${g.ago(g.lastSave.real)}`, `Last saved ${g.ago(g.lastSave.real)}`) + ` (${g.lastSave.kind === 'auto' ? L('otomatik', 'auto') : L('elle', 'manual')})`
         : L('Bu oyun henüz kaydedilmedi', 'This game has not been saved yet');
       const auto = acc ? L(` · sıradaki otomatik kayıt ≈ ${Math.max(0, Math.ceil(g.autosaveLeft() / 60))} dk`, ` · next autosave ≈ ${Math.max(0, Math.ceil(g.autosaveLeft() / 60))} min`) : '';
+      // Günlük görevler (hesapla): anahtarı alınabilecek görev sayısı düğmede
+      const ready = acc && QUESTS_ON ? questsReady() : 0;
       const saveBlock = acc
         ? `<div class="pm-save">
             <input name="stitle" maxlength="${NAME_MAX * 2}" value="${esc(this.title)}" placeholder="${L('Kayıt adı', 'Save name')}" ${this.busy ? 'disabled' : ''}>
@@ -254,6 +263,7 @@ export class PauseMenu {
         <p class="muted small pm-last">${last}${auto}</p>
         ${this.sandboxHtml(w.teams[g.playerTeam]?.sandbox)}
         <div class="pm-col">
+          ${acc && QUESTS_ON ? `<button class="pm-quests" data-pm="quests"${ready ? ` title="${L(`${ready} anahtar hazır`, ready === 1 ? '1 key ready' : `${ready} keys ready`)}"` : ''}>${L('Günlük görevler', 'Daily quests')}${ready ? `<i class="pm-qb-n" aria-hidden="true">${ready}</i>` : ''}</button>` : ''}
           ${acc ? `<button data-pm="saves">${L('Kayıtlar', 'Saves')}</button><button data-pm="profile">${L('Profil ve skorlar', 'Profile and scores')}</button>` : ''}
           ${g.scenarioId === 'kampanya' && canSwitch(w) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
           <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>
@@ -262,7 +272,12 @@ export class PauseMenu {
           <button data-pm="exit">${L('Ana menüye dön', 'Back to main menu')}</button>
         </div>`;
     }
+    // Aynı görünüm yeniden çizilince kart kaydırıldığı yerde kalsın
+    const prev = this.el.querySelector<HTMLElement>('.pm-card');
+    const keepScroll = prev && this.drawnView === this.view ? prev.scrollTop : 0;
     this.el.innerHTML = `<div class="pm-card">${XM_LIGHTS}${body}</div>`;
+    this.drawnView = this.view;
+    if (keepScroll) (this.el.firstChild as HTMLElement).scrollTop = keepScroll;
     // Yılbaşı süsü (erken erişim): kartın arkasında kar
     attachSnow(this.el, this.el.firstChild);
   }

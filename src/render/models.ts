@@ -1426,7 +1426,7 @@ export function uploadTextures(list: THREE.Texture[]): Promise<void> {
 
 const texLoader = new THREE.TextureLoader();
 /** createImageBitmap seçenekleriyle güvenilir mi (GLTFLoader'ın sınaması: eski Safari ve Firefox seçenekleri yok sayıyor ya da bozuk uyguluyor). */
-const BITMAPS = (() => {
+export const BITMAPS = (() => {
   if (typeof createImageBitmap === 'undefined' || typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent;
   if (/^((?!chrome|android).)*safari/i.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1] ?? -1) < 17) return false;
@@ -11549,8 +11549,8 @@ function propDiscTexture(blades: number): THREE.Texture {
   discTex.set(blades, t);
   return t;
 }
-/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). */
-export const propU = { discSpin: { value: 0 } };
+/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). navLit: seyir lambalarının camı (1 yanık; yalnız satın alma hangarında söner, reveal.ts). */
+export const propU = { discSpin: { value: 0 }, navLit: { value: 1 } };
 
 const discMats = new Map<number, THREE.Material>();
 /**
@@ -11596,13 +11596,14 @@ function detailMaterial(detail: number): THREE.Material {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a3a, shininess: 36, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
+    shader.uniforms.navLit = propU.navLit;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 dk;\nvarying vec2 vDk;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDk = dk;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vDk;')
+      .replace('#include <common>', '#include <common>\nuniform float navLit;\nvarying vec2 vDk;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vDk.y;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb, vDk.x );\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb, vDk.x * navLit );\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'acDetail';
   return m;

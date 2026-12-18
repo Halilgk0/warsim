@@ -118,6 +118,7 @@ export class Factory {
     if (item.noMaint) af.noMaint = true;
     base.addAirframe(af);
     world.log(L(`${s.name}: ${spec.name} üretildi, ${base.s.name} hangarına teslim edildi`, `${s.name}: ${spec.name} built, delivered to the ${base.s.name} hangar`), s.team, 'build');
+    world.noteQuest(s.team, { k: 'built' });
     // Tekrar: yeni sipariş yeniden ödenir; para ya da bakım personeli yetmezse tekrar durur
     if (this.repeat) {
       const why = world.orderBlock(s, item.specId);

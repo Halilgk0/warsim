@@ -7,6 +7,7 @@ import { aircraftPrice } from '../economy';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { World } from '../world';
 import type { Airbase } from '../structures/airbase';
+import type { Sortie } from '../questNotes';
 import { MISSION_NAMES, type FlightTask, type MissionPlan } from './missions';
 import { formationSpacing, slotOffset, slotWorld } from './formation';
 import { isCrippled } from '../aircraft/damage';
@@ -113,6 +114,10 @@ export class FlightGroup {
   escortOf: FlightGroup | null = null;
   /** Eşlik edilen kol dönüşte başka göreve çevrildiyse koruduğumuz görevin sonuçları (world.redirectFlight). */
   escortStats: MissionStats | null = null;
+  /** Günlük görevler (questNotes.ts; kayda yazılmaz): kalkışta eskortu vardı, ilk bombanın bırakıldığı an, birlikte kalktığı paket. */
+  escorted = false;
+  struckAt: number | null = null;
+  sortie: Sortie | null = null;
   /** Eskort zikzakının yönü (+1 sağa, -1 sola). */
   weave = { sign: 1 };
   /** Kolun herhangi bir üyesine son yakın flak patlaması (kol birlikte zikzak çizer). */

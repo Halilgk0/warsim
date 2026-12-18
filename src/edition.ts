@@ -8,6 +8,10 @@
 // kipte VITE_EDITION'ı koyar; araçlar da VITE_EDITION=erken ile çalıştırılabilir), o da yoksa ana sürüm sayılır
 const edition = import.meta.env?.VITE_EDITION ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VITE_EDITION;
 export const EARLY = edition === 'erken';
+/** Günlük mağaza, hangar anahtarı ve günlük görevler (2026-12-18; ui/shop.ts, ui/quests.ts). Üçü birlikte açılır ve kapanır. */
+export const SHOP = true;
+/** Uçak görünümleri oyunda (özelleştirme penceresi, kendi uçaklarında süsler). */
+export const LOOKS = EARLY || SHOP;
 
 /** Erken erişim sunucusunun adresi (geliştirmede npm run dev:erken). */
 export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'https://erken.warsimbox.com/';
@@ -22,9 +26,9 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     en: 'Customisation and holiday looks: two or three looks per aircraft in the main menu (snowy, string lights, decorated…); the bulbs twinkle at night and the decorations show on your own aircraft. First event preparation, with rarities.',
   },
   {
-    id: 'yilbasi-sandik',
-    tr: 'Yılbaşı ikmal sandığı: ana menüdeki mağazadan sandık al (deneme süresince ücretsiz); bombardıman uçağı sandığı paraşütle atar, içinden beş nadirlik basamağından bir görünüm çıkar. Garantiler var, aynı görünüm iki kez çıkmaz. Hangarda ve özelleştirmede uçak artık sürükleyerek çevrilir.',
-    en: 'New Year supply crate: get crates from the shop in the main menu (free during the test); a bomber drops each crate by parachute and it holds a look from one of five rarity tiers. Guarantees included, and no look comes twice. In the hangar and customisation you now turn the aircraft by dragging.',
+    id: 'gunluk-magaza',
+    tr: 'Günlük mağaza ve günlük görevler: mağazada her gün dört görünüm var, hangar anahtarıyla alınır; biten her günlük görev bir anahtar verir, denemen için hesabına 30 anahtar konuldu. Aldığın görünüm yılbaşı hangarında ışıklar tek tek yanarken açılır. Yılbaşı sandığı kalktı, sandıktan çıkan görünümler de. Burada aldıkların ve kazandıkların ana oyuna geçmez.',
+    en: 'Daily shop and daily quests: the shop has four looks every day, bought with hangar keys; each daily quest you finish gives you a key, and your account has 30 keys to try it with. A look you buy is unveiled in a New Year hangar as the lights come on one by one. The New Year crate is gone, and so are the looks it gave. What you buy and earn here does not carry over to the main game.',
   },
   {
     id: 'yilbasi-geyik',

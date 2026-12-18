@@ -35,7 +35,7 @@ const FOG_SUN = 0.55;
  */
 export const GLOW_FROM = 1.5;
 
-/** Bütün sisli malzemelerin paylaştığı değerler (her karede bir kez güncellenir). */
+/** Bütün sisli malzemelerin paylaştığı değerler (her karede bir kez güncellenir). Satın alma hangarı (reveal.ts) çizerken geçici olarak kendi ortamını koyar. */
 const shared = {
   atmoSunDir: { value: new THREE.Vector3(0, 1, 0) },
   atmoSunColor: { value: new THREE.Color(SKY.sunGlow) },
@@ -46,6 +46,8 @@ const shared = {
   /** Havadan bakınca yerin ortalama parlaklığı (doğrusal): uçak boyasında yere bakan yansıma (skin.ts). */
   atmoGround: { value: new THREE.Color(0.1, 0.12, 0.06) },
 };
+
+export const atmoU = shared;
 
 /**
  * Haritanın havadan görünen ortalama yansıtıcılığı (doğrusal; 2026-12-13): metal uçağın alt yüzü ve yanları yeri yansıtır.
