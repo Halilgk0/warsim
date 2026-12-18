@@ -6,6 +6,10 @@
 import { reverbImpulse } from './reverb';
 import { onSettingsChange, saveSettings, settings, type SoundLevel } from '../ui/settings';
 
+/** Ses listesinin sürümü (vite.config.ts define; Vite dışında paketlenince boş). */
+declare const __SOUNDS_REV__: string;
+const SOUNDS_REV = typeof __SOUNDS_REV__ === 'string' ? __SOUNDS_REV__ : '';
+
 export type Bus = 'world' | 'alerts' | 'ui';
 
 /** Ses grupları: her grup bir ya da birkaç çeşit kayıttan rastgele çalar. */
@@ -220,7 +224,9 @@ class SoundEngine {
   }
 
   private manifestOf(): Promise<Record<string, ManifestEntry> | null> {
-    this.manifest ??= fetch(`${import.meta.env.BASE_URL}sounds/manifest.json`)
+    // Liste sürüme bağlı adresle istenir: güncellemeden sonraki ilk açılışta sayfayı hâlâ eski service worker yönetir ve listeyi
+    // önbellekten (eski hâliyle) verirdi; yeni sesler o oturum boyunca hiç çalmazdı (2026-12-18, erken'de mağaza sesleri).
+    this.manifest ??= fetch(`${import.meta.env.BASE_URL}sounds/manifest.json${SOUNDS_REV ? `?v=${SOUNDS_REV}` : ''}`)
       .then((r) => r.json() as Promise<Record<string, ManifestEntry>>)
       .catch(() => {
         this.manifest = null;

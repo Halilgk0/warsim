@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { encyclopedia } from './tools/ansiklopedi/vite';
 import { serviceWorker } from './tools/sw/vite';
@@ -14,8 +15,16 @@ export default defineConfig(({ mode }) => {
   const early = mode === 'erken';
   // Node tarafında yüklenen kod da (derlemede ansiklopedi sayfaları ve site haritası) sürümü bilsin: src/edition.ts
   if (early) process.env.VITE_EDITION = 'erken';
+  // Ses listesinin sürümü (src/audio/sound.ts listeyi ?v= ile ister): liste değişince adresi de değişir, güncellemeden sonraki ilk
+  // açılışta eski service worker önbellekten eski listeyi veremez. Boşluk ve satır sonu sayılmaz: Windows'taki (CRLF) ve
+  // Cloudflare'deki (LF) derlemenin paketi aynı kalsın.
+  const soundsRev = createHash('sha1')
+    .update(JSON.stringify(JSON.parse(readFileSync('public/sounds/manifest.json', 'utf8'))))
+    .digest('hex')
+    .slice(0, 10);
   return {
     base: './',
+    define: { __SOUNDS_REV__: JSON.stringify(soundsRev) },
     build: early ? { outDir: 'dist-erken' } : {},
     server: early ? { port: 5174, strictPort: true, proxy: { '/api': 'http://localhost:8788' } } : { proxy: { '/api': 'http://localhost:8787' } },
     plugins: [...(early ? [noIndex()] : []), encyclopedia(), serviceWorker()],
