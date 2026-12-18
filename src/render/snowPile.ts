@@ -36,6 +36,8 @@ export interface SnowOpt {
   clear?: number[][];
   /** Parçalardan bulunamayan gövdeler (ince duvarlı hangar): [cx, cz, yarı en, yarı boy, ry, yükseklik]. */
   bodies?: number[][];
+  /** Duvar dibi yığını yok (yalnız çatı karı): gövdesi başka yığına verilen yapı (harekât kulesi, structures.ts). */
+  noDrift?: boolean;
 }
 
 const h2 = (i: number, j: number, s: number): number => {
@@ -999,5 +1001,5 @@ export function addSnow(b: ArchBatch, opt: SnowOpt): void {
     }
     if (y1 > 1.7 && !NO_CAP.has(surf) && Math.min(raw.rects[p * 5 + 2], raw.rects[p * 5 + 3]) > 0.5) capPart(raw, p, cov, wx, wz, depth, coarse, opt.seed + p * 0.37);
   }
-  drifts(raw, n0, cov, wx, wz, depth, coarse, opt);
+  if (!opt.noDrift) drifts(raw, n0, cov, wx, wz, depth, coarse, opt);
 }

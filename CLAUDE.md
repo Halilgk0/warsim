@@ -876,7 +876,22 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `aircraftTractor`, `starterTrolley`, `windsock`, `latticeMast`, `waterTower`, `bombTrolley`.
     - Üs ~89 bin (araçlarla), fabrika ~36 bin üçgen (öncesi 50 ve 23 bin).
     - Üs araçları `airfieldVehicles.ts`: tanker, çekici, ambulans, akü arabası. `y` zeminin kotudur: apron betonu
-      0,9 m, araç hangarı 0,3 m; eskiden y=0'dı, araçlar betona gömülüyordu.
+      0,9 m, araç hangarı ve kamp avlusu 0,3 m; eskiden y=0'dı, araçlar betona gömülüyordu. Erken erişimde Orta ve Yüksek'te
+      Blender modelleri (`vehicleModels.ts`, aşağıda "Üs araçları Blender'da").
+    - Üs yapıları Blender'da (2026-12-18/19, erken erişim): harekât kulesi, itfaiye, dört baraka ve su kulesi.
+      `render/buildingModels.ts` (`BuildingModel`) doku setlerini yükler (`SETS`: `kule`, `us`; ad → set `setOf`, set başına malzeme).
+      `tools/blender/kule.py` → `public/yapi/kule.*` (~2,2 MB), `tools/blender/us.py` → `public/yapi/us.*` (itfaiye, `kisla`,
+      `su_kulesi`; üçü tek 2048 atlasta, ~30 px/m, ~2,1 MB). Kodla kurulan bu yapılar tek ArchBatch'te ayrı grupta (`modelCode`);
+      Orta ve Yüksek'te inşaat bitince modeller iner, kodla kurulan gizlenir (`syncModels`, yerler `modelAt`); Düşük'te ve model inene
+      dek kodla kurulan. Kaide döşemesi, itfaiyenin önlüğü, itfaiye araçları ve lambalar kodda kalır (iki hâlde aynı; su kulesinin
+      engel lambası tepelikte, 23,55 m). Yeri `OFFICE_X/Z`, itfaiye (−300, 760), barakalar x −500 / z 180–450, su kulesi (−580, 520).
+      Camlar `archBakedMaterial`
+      pencere kipinde: `_aos` G camın yansıtıcılığı (kodla kurulan pencerelerle aynı Fresnel'le gök), B gece yanan pencere (aynı
+      sıcak ışık, yalnız gece; hasarla kırılır). Kar dokuda (malzeme kar eklemez): kışın ayrı örtüler (`<yapı>_kar`). Duvar dibi karı ana
+      yığında (`snowBodies`'e gövdeler, kapı önleri `snowClear`), iki hâlde de aynı; kodla kurulan hâl yalnız çatı karı alır
+      (`SnowOpt.noDrift`). Yakın/uzak görünüş ekranda metre başına 3 CSS px'te (`NEAR_PPM`, panayırla aynı). Telefon (4×, kış, yapıların
+      önünde 30–430 m): modelli ile kodla kurulan arasında fark ±1 ms (gürültü), yapılar 34,8 bin üçgen (kodla 10,7 bin). Kule 10,6 bin üçgen
+      (uzak 2,8 bin), kar 6,2 bin. Lambalar ve yılbaşı süsleri (korkuluk ve saçak ampulleri, çelenk, ağaç) koddan, iki hâlde aynı.
   - Yıpranma `arch.ts` (`COLOR`, hasarın önünde; üçgen maliyeti yok): duvar dibinde kir, üst kenardan yağmur izleri,
     köşe gölgesi, geniş çatılarda leke. Bütün yapılara uygulanır.
   - Kemer çatılı yapıların (ambar, Nissen, cephanelik) alın duvarı `archWall` ile kemer biçiminde, kapı duvar yüzünde:
@@ -1047,7 +1062,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dizileri, kapıda şeker çubuğu takı. Yerler `structures.ts`'teki yerleşime göre elle: yol ya da hangar değişirse burası da.
     - Panayır (`render/winterFair.ts`, karargâhla ana yol arasında): süslü büyük ağaç, uçaklı atlıkarınca, dönme dolap, tezgâhlar, buz
       pisti ve kayanlar, kardan adamlar, ziyaretçiler. Kamera 5,2 km'ye girince kurulur (`syncFair`), uzakta gizli; inşaatta ve yıkık
-      üste yok; hareket simülasyon saatiyle.
+      üste yok; hareket simülasyon saatiyle. İnsanlar (2026-12-18) Orta ve Yüksek'te yer personelinin modelinden (`buildCrowd`: dört
+      sivil kıyafet, palto rengi figür başına; tezgâhtarlar, balon satıcısı, ziyaretçiler, çocuklar, üç yürüyen, pistte kayanlar
+      `CrewGroup.circler`, ~50 kişi); model inene dek ve Düşük'te eski küçük figürler (ayrı ağ, `codeFolk`).
+      Süsler (2026-12-18) Orta ve Yüksek'te Blender modeli (`render/fairModels.ts`, `public/panayir`, `tools/blender/panayir.py`;
+      ~3,3 MB, kamera panayıra ilk yaklaşınca iner): ağaç, tezgâhlar ve tenteler, hediyeler, banklar, şeker çubukları, giriş takı,
+      kardan adamlar, ateş varilleri, atlıkarınca, dönme dolap, gişe. Yerleri kodla kurulanlarla aynı (`put` → `items`); durağanlar
+      tek ağda birleşir (`buildBaked`), yakın ve uzak (`-lod`) görünüş panayırın ortasında 1 m ekranda 3 CSS px'ten büyükken
+      (`NEAR_PPM`). Dönen atlıkarınca üstü, dolap çemberi ve kabinler kendi gruplarında. Ampul, fener ve ateş gece yanar (`_aos` B
+      kanalı, `archBakedMaterial` `glow`); ağaç, atlıkarınca ve dolabın ampul ışıkları modelin ampullerinde. Kodla kurulan süsler
+      (`codeDecor`, `carouselCode`, `wheelCode`) Düşük'te ve model inene dek; buz pisti, flamalar, balonlar, zemin ikisinde ortak.
     - Kar ışığı (`atmosphere.ts` `snow`): alttan gelen ışık kardan yansır, gölgedeki duvar ve uçak altı aydınlanır.
     - Kar yenilemesi (2026-12-18; kullanıcı: "kar çok basit duruyor, kar tepeleri kötü, açık alanlardaki ufak kar tepeleri ve onların
       gölgesi jpeg gibi"; pistte, kenarlarda, park yerlerinde ve çatılarda gerçekçi; kaliteye göre ayarlı ama kaliteden ödün vermeden):
@@ -1101,10 +1125,33 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dallı katlar, dal uçlarında kar; kule balkonunda çelenk ve ampul). Yerler model kurulurken toplanır (`cityModels.ts`
       `setFestiveSink`: `gableRoof`, `hipRoof`, `door`, `garden`); yeni çatı, kapı ya da bahçe yardımcısı süsü kendiliğinden alır.
       Süs kendi tohumuyla: binanın biçimi süsle ve süssüz aynı. Ev başına ~1.000–2.500 üçgen.
-    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py`, bölme düzeyi 1, ~3.900
-      üçgen): mevsimden bağımsız, erken erişimde Orta ve Yüksek kalitede. Apronda park eden ilk altı uçağın burnunda çalışan ve yanında
-      bekleyen birer teknisyen, apron boyunca yürüyen biri (`structures.ts` `placeCrew`). Model ilk park eden uçakta iner (açılışta değil;
-      internetsizken personelsiz); kameradan 3 km ötedeki üste gizli, animasyon durur. Animasyon simülasyon zamanıyla.
+    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py` v4, 2026-12-18): erken
+      erişimde Orta ve Yüksek kalitede. Tek iskelette sekiz kıyafet (yazın `tulum`; kışın `kaban`, `parka`, pilot `deri`; panayırda dört
+      sivil `sivil_a`, `sivil_b`, `kadin_a`, `kadin_b`: palto köşeleri açık gri ve `_tint` 1, rengi figür başına `FigOpts.tint`), ele
+      bağlı aletler (anahtar, kürek, işaret raketleri, pano, alet çantası), on animasyon (paten ve sohbet dahil). Apronda park eden ilk
+      uçakların burnunda anahtarla çalışan, yanında panoya yazan, bekleyen ya da (kışın) ellerini ovuşturan; aprondaki ilk uçağın önünde
+      işaretçi; kışın hangar kapılarında kar küreyenler; apronda yürüyenler (`structures.ts` `placeCrew`). Kıyafet başına ~4–6 bin üçgen,
+      dosya ~535 KB. Model ilk park eden uçakta iner (açılışta değil; internetsizken personelsiz); kameradan 3 km ötedeki gruba gizli.
+      Animasyon simülasyon zamanıyla.
+      - Çizim (2026-12-18, `CrewGroup`): ekranda 50 CSS px'ten uzun en çok 12 figür iskeletli (ağları tek iskeleti paylaşır: karede
+        figür başına tek kemik dokusu); öbürleri kıyafetin seyreltilmiş kopyasından (`<kıyafet>-lod`, ~%20 üçgen) işlemcide pişmiş
+        duruşlarla tek `BatchedMesh`'te (animasyon başına 1–6 duruş, `PROXY_FRAMES`; palto rengi örnek renginde); ekran dışındaki ve
+        1,5 px'ten kısası çizilmez. Video kaydında hepsi iskeletli. Tuzak: three.js her karede görünen her iskeletli ağın kemik dokusunu
+        yükler (`Skeleton.update`), animasyonu seyrek oynatmak bunu kurtarmaz. Eskiden 32 figürün hepsi iskeletli ve her karede çizilen:
+        telefon benzetiminde (4×, 844×390 × 3) 200 m'den bakarken bile +4–6 ms, +32 çizim; şimdi +0,2–1,3 ms, +1 çizim
+        (scratchpad `arac_tel/tel_ekip.cjs`; ölçerken `group.visible`'ı değil `update`'i kapat, `update` her kare yeniden açıyor).
+    - Üs araçları Blender'da (2026-12-18, `render/vehicleModels.ts`; `tools/blender/arac.py` → `public/arac/arac.glb` + `arac_*.webp`, tek
+      atlas): yakıt tankeri, uçak çekicisi, ambulans, kamyon, kar küreme kamyonu, akü arabası. Kodla kuranlar (`airfieldVehicles.ts`,
+      küreme `airbaseWinter.ts` `plough`, kamyon `structures.ts` `truckAt`) yerini `vehicleTarget` ile bildirir, kodla kurulan hâli ayrı
+      yığına gider (`StructureView.vehicleCode`; araç hangarındakiler kar tutmaz: `vehiclesCovered`). Orta ve Yüksek'te inşaat bitince
+      model iner (ilk üste bir kez), kodla kurulanlar gizlenir; Düşük'te ve model inene dek kodla kurulanlar. Tür ve yer (açık / hangar)
+      başına örnekli ağ; ekrandaki yarıçapı 30 CSS px'ten küçük araç `-lod` (~%35 üçgen), 0,6 px'ten küçüğü çizilmez (`archView.pxPerM`).
+      Malzeme `archBakedMaterial` (hasar, sis, bulut gölgesi; açıktakiler kışın üst yüzde kar, `VEHICLE_SNOW` 0,85; hangardakiler
+      `dry`). Araç başına ~1.300–5.700 üçgen. Telefon benzetiminde (4×, 844×390 × 3) kodla kurulanlara göre +3–20 bin üçgen, kare
+      farkı ölçüm gürültüsünde (≤ 0,9 ms; scratchpad `arac_tel/tel.cjs`). Atlas yoğunluğu: boyalı yüz ~74 px/m (`arac.py` ağırlıklı UV).
+    - Dokulu modelde kar yüzün yönünü köşe normalinden alır (`linkSnow(…, geo)`, `snow.ts` `snowOnTop`; araç ve top): dünya konumu
+      float'ta üssün uzaklığında ~4 mm adımlı, ekran türeviyle bulunan yüz normali yakından pürüzleniyor, dik yüzde beyaz benek deseni
+      çıkıyordu. Boyalı sacda kar yalnız yataya yakın yüzde (n.y 0,62–0,9; bitki ve kayada 0,3–0,74). Bitki, kaya ve sütun eski yolda.
     - Denemeler: scratchpad `kis/bak.cjs` (harita başına ekran görüntüsü; `force`: her yer karlı, saat: gece), `kis/personel.cjs`
       (personel yakından), `kis/tel.cjs` (telefon benzetimi; aynı sayfada kış açık / kapalı ve personel A/B), `kar2/us.cjs` (üs,
       panayır, kasaba, fabrika yakın çekimleri; kalite, harita, saat), `kar2/deney.cjs` (hareket, inşaat, hasar, ayarı açıp kapama),

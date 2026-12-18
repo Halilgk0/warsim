@@ -18,6 +18,7 @@ import { snowBank, snowDetail, snowHeap } from './snowPile';
 import { BULB, OCT, Paint, bare, bow, cane, eaveLights, festoon, garlands, star, wreath, type FestiveSink, type V3 } from './winterDecor';
 import { cityParts as P } from './cityModels';
 import type { LampSet } from './lamps';
+import { vehicleTarget } from './airfieldVehicles';
 
 type Rng = () => number;
 
@@ -76,8 +77,9 @@ export function airbaseBanks(raw: RawParts, seed: number): void {
   heaps.forEach(([x, z, r, h], i) => snowHeap(raw, x, z, r, h, seed + i * 7, 0.32));
 }
 
-/** Kar küreyen kamyon: burnunda eğik sarı bıçak. (x, z), ry yönü, y zemin kotu. */
-function plough(b: ArchBatch, r: Rng, x: number, z: number, ry: number, y: number): void {
+/** Kar küreyen kamyon: burnunda eğik sarı bıçak. (x, z), ry yönü, y zemin kotu. Orta ve Yüksek'te Blender modeli (kureme). */
+function plough(b0: ArchBatch, r: Rng, x: number, z: number, ry: number, y: number): void {
+  const b = vehicleTarget(b0, 'kureme', x, y, z, ry);
   P.truck(b, r, x, z, ry, y);
   const p = new Paint();
   p.at(x, y, z, ry);
@@ -185,9 +187,10 @@ export function airbaseDecor(b: ArchBatch, lamps: LampSet | null, r: Rng, hangar
   for (const z of [330, 405, 480]) wreath(b, -641.4, 5.2, z, Math.PI / 2, 2.4);
   wreath(b, -556.9, 4.2, 430, Math.PI / 2, 2.2);
 
-  // Kar küreyen kamyonlar: apronun kuzeydoğu köşesinde ve paralel taksi yolunun kenarında, kümelerin önünde
-  plough(b, r, -366, 326, -0.9, 0.9);
-  plough(b, r, -176, -322, 2.5, 0.9);
+  // Kar küreyen kamyonlar: apronun kuzey ucundaki yolda (asfalt 0,3 m), bıçağı aprona dönük; apronun güneydoğu köşesinde (beton
+  // 0,9 m). Eskiden apronun kenarına taşıyor, betonun kotunda havada duruyordu
+  plough(b, r, -360, 338, Math.PI, 0.3);
+  plough(b, r, -188, -308, 2.5, 0.9);
   // Panayır yolunda iki yön tabelası (ok biçimli tahta)
   for (const [x, z, ry] of [[-353.5, 556, Math.PI / 2], [-286, 640, Math.PI]]) {
     b.add(BOX, 0.14, 2.6, 0.14, x, 0, z, ry, 0x6a5238, SURF.wood);

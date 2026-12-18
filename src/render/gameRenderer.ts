@@ -36,6 +36,7 @@ import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
+import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
 import { compileVisible, emptyable, skipEmpty, warmMesh, warmShadowDepth } from './warm';
 import { updateLamps } from './lamps';
@@ -46,7 +47,7 @@ import { SPECS } from '../sim/aircraft/specs';
 import { EARLY, LOOKS } from '../edition';
 import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
-import { crewCam } from './groundCrew';
+import { crewCam, crewView } from './groundCrew';
 import { SNOW_Q, markSnowQ, setSnowMap, snowQRev } from './snow';
 import { plantShadow, plantShadowMaterial } from './plantShadow';
 import { L } from '../i18n';
@@ -382,7 +383,11 @@ export class GameRenderer {
     this.scene.add(warmMesh(rising, 'tek'), warmMesh(scaffoldMaterial(), 'tek'), warmMesh(plantShadowMaterial, 'örnekli'));
     // Blender dokulu topların malzemesi de (gunSkins.ts; ilk batarya bitince derlenip oyunu ~0,1 sn donduruyordu)
     const px = (): THREE.Texture => new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }), 'tek'));
+    // Hava üssü araçları örnekli (vehicleModels.ts): açıktakiler kar tutar, araç hangarındakiler tutmaz
+    const baked = (snow = 0.5): THREE.Material => archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }, snow);
+    this.scene.add(warmMesh(baked(), 'tek'), warmMesh(baked(VEHICLE_SNOW), 'örnekli'), warmMesh(baked(0), 'örnekli'));
+    // Üs yapılarının modelleri (buildingModels.ts): camlar pencere kipinde, kar dokuda
+    this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }, 0, 0, true), 'tek'));
     // Kuyruk kare başına bir doku boşalır
     setTextureUploader((list) => Promise.all(list.map((t) => new Promise<void>((done) => this.uploads.push({ t, done })))).then(() => undefined));
     // Ok biçimli simge: ucu +Z, XZ düzleminde (rotateX yeter; fazladan yarım tur ilk sürümden beri okları ters gösteriyordu, 2026-12-16)
@@ -702,6 +707,7 @@ export class GameRenderer {
     archView.cam.copy(this.camera.position);
     const px1 = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     archView.min = this.fixedBuffer ? 0 : quality().cut / px1;
+    archView.pxPerM = this.fixedBuffer ? Infinity : this.rig.viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.scenery.update(this.rig.distance, settings.map.scenery, this.camera.position, this.fixedBuffer || !draw ? Infinity : 2.5);
     this.decor.sync(w, this.camera.position, this.rig.distance, settings.map.scenery);
     this.farms.sync(this.scenery.farmSpots, this.scenery.farmVersion, this.camera.position, this.rig.distance, settings.map.scenery);
@@ -1009,6 +1015,9 @@ export class GameRenderer {
     crewCam.copy(cam.position);
     _frustum.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const pxPerM = this.rig.viewH / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    // Yer personeli: ekran dışındaki ve piksel boyundaki figür çizilmez, oynamaz (video kaydında hepsi)
+    crewView.frustum.copy(_frustum);
+    crewView.pxPerM = this.fixedBuffer ? Infinity : pxPerM;
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];

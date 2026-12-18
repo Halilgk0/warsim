@@ -2,10 +2,56 @@
 // uçak çekicisi, Austin K2 benzeri ambulans, akü arabası (çalıştırma arabası). Parçalar yapının yığınına eklenir
 // (arch.ts: boyalı metalde kenar aşınması ve perçin); kavisli çamurluk ve kaput yarım silindir kabuklarla. Yerel eksen:
 // burun +z, tekerlek altı y = 0 (y parametresi zeminin kotu: apron betonu 0,9 m).
+// Erken erişimde Orta ve Yüksek kalitede bunların yerine Blender modelleri çizilir (vehicleModels.ts, tools/blender/arac.py):
+// hava üssü kurulurken araçlar bir toplayıcıya (VehicleSink) yazılır, kodla kurulan hâlleri ayrı yığında kalır.
 
 import * as THREE from 'three';
 import { BOX } from './props';
-import { SURF, type ArchBatch, type Surf } from './arch';
+import { ArchBatch, SURF, type Surf } from './arch';
+
+/** Blender modeli olan araç türleri (tools/blender/arac.py; düğüm adları). */
+export type VehicleKind = 'tanker' | 'cekici' | 'ambulans' | 'kamyon' | 'kureme' | 'aku';
+
+/** Yapının aracı: tür, yapının yerel ekseninde konum (y zeminin kotu) ve yön; covered: çatı altında (kar almaz). */
+export interface VehicleSpot {
+  kind: VehicleKind;
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+  covered: boolean;
+}
+
+/** Hava üssünün araç toplayıcısı: yerler ve kodla kurulan hâlleri (açıkta ve çatı altında ayrı yığın). */
+export interface VehicleSink {
+  spots: VehicleSpot[];
+  open: ArchBatch;
+  covered: ArchBatch;
+  cover: boolean;
+}
+
+let sink: VehicleSink | null = null;
+
+export function vehicleSink(): VehicleSink {
+  return { spots: [], open: new ArchBatch(), covered: new ArchBatch(), cover: false };
+}
+
+/** Bundan sonra çizilen araçlar toplayıcıya (null: doğrudan verilen yığına). */
+export function setVehicleSink(s: VehicleSink | null): void {
+  sink = s;
+}
+
+/** Bundan sonraki araçlar çatı altında (araç hangarı). */
+export function vehiclesCovered(on: boolean): void {
+  if (sink) sink.cover = on;
+}
+
+/** Aracın çizileceği yığın: toplayıcı varsa yeri yazılır, kodla kurulan hâli toplayıcının yığınına. */
+export function vehicleTarget(b: ArchBatch, kind: VehicleKind, x: number, y: number, z: number, ry: number): ArchBatch {
+  if (!sink) return b;
+  sink.spots.push({ kind, x, y, z, ry, covered: sink.cover });
+  return sink.cover ? sink.covered : sink.open;
+}
 
 const BLACK = 0x18191b;
 const TYRE = 0x1d1e1f;
@@ -102,7 +148,7 @@ class Kit {
  * yedek teker ve bidonlar.
  */
 export function refueller(b: ArchBatch, x: number, z: number, ry: number, y = 0): void {
-  const k = new Kit(b, x, y, z, ry);
+  const k = new Kit(vehicleTarget(b, 'tanker', x, y, z, ry), x, y, z, ry);
   const col = OLIVE;
   const w = 2.3;
   // Şasi ve tekerler (önde tek, arkada çift dingil)
@@ -172,7 +218,7 @@ export function refueller(b: ArchBatch, x: number, z: number, ry: number, y = 0)
  * çamurluklar, açık sürücü yeri (koltuk, direksiyon) ve dört dikmeli branda tente, arkada vinç tamburu ve çeki kancası.
  */
 export function aircraftTractor(b: ArchBatch, x: number, z: number, ry: number, y = 0): void {
-  const k = new Kit(b, x, y, z, ry);
+  const k = new Kit(vehicleTarget(b, 'cekici', x, y, z, ry), x, y, z, ry);
   const col = OLIVE;
   k.box(1.2, 0.35, 3.4, 0, 0.42, 0, BLACK);
   for (const sd of [-1, 1]) {
@@ -205,7 +251,7 @@ export function aircraftTractor(b: ArchBatch, x: number, z: number, ry: number, 
  * yanlarında, arkasında ve tavanında beyaz daire içinde kızılhaç; arka çift kapı, basamak, yedek teker.
  */
 export function ambulance(b: ArchBatch, x: number, z: number, ry: number, y = 0): void {
-  const k = new Kit(b, x, y, z, ry);
+  const k = new Kit(vehicleTarget(b, 'ambulans', x, y, z, ry), x, y, z, ry);
   const col = OLIVE;
   const w = 2.0;
   k.box(0.9, 0.25, 5.0, 0, 0.55, -0.1, BLACK);
@@ -243,7 +289,7 @@ export function ambulance(b: ArchBatch, x: number, z: number, ry: number, y = 0)
 
 /** Akü arabası (çalıştırma arabası): kutu gövde, kapaklı üst, iki sap, dört küçük teker, üstte kablo makarası. */
 export function starterTrolley(b: ArchBatch, x: number, z: number, ry: number, y = 0): void {
-  const k = new Kit(b, x, y, z, ry);
+  const k = new Kit(vehicleTarget(b, 'aku', x, y, z, ry), x, y, z, ry);
   const col = OLIVE_DARK;
   k.box(0.95, 0.75, 1.5, 0, 0.32, 0, col);
   k.box(1.0, 0.06, 1.55, 0, 1.07, 0, OLIVE);

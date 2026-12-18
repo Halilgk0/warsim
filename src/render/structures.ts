@@ -24,9 +24,11 @@ import { bodyInfo, buildScaffold } from './construction';
 import { parkedParts, requestSkin, skinStamp } from './models';
 import { bakedGun, gunSkinStamp, requestGunSkin } from './gunSkins';
 import { autoParts } from './vehicleParts';
-import { aircraftTractor, ambulance, refueller, starterTrolley } from './airfieldVehicles';
+import { aircraftTractor, ambulance, refueller, setVehicleSink, starterTrolley, vehicleSink, vehicleTarget, vehiclesCovered, type VehicleSink, type VehicleSpot } from './airfieldVehicles';
+import { VehicleFleet, bakedVehicles, requestVehicles, vehicleStamp } from './vehicleModels';
+import { BuildingModel, bakedBuildings, buildingStamp, requestBuildings } from './buildingModels';
 import { fireVehicle } from './fireVehicles';
-import { CrewGroup, crewReady, crewStamp, requestCrew } from './groundCrew';
+import { CrewGroup, crewReady, crewStamp, requestCrew, type Outfit } from './groundCrew';
 import { addSnow, type SnowOpt } from './snowPile';
 import { airbaseBanks, airbaseDecor, hangarDecor } from './airbaseWinter';
 import { WinterFair, FAIR_FAR, FAIR_X, FAIR_Z } from './winterFair';
@@ -1135,14 +1137,13 @@ function airfieldGrounds(b: B): void {
     // Önünde römorklarda bombalar
     bombTrolley(b, x + 2.5, z + 12, 0.15, x % 80 === 0 ? 3 : 2);
   }
-  // Harekât binası (tuğla, düz keçe çatı) ve su kulesi
+  // Harekât binası (tuğla, düz keçe çatı); su kulesi Blender modeliyle değişen yapıların yığınında
   A(b, BOX, 26, 4.5, 12, -405, 0, 728, COL.brick, SURF.brickWin);
   A(b, BOX, 26.6, 0.7, 12.6, -405, 4.5, 728, COL.concrete, SURF.concrete);
   A(b, BOX, 4, 3, 2.2, -405, 0, 735, COL.concrete, SURF.concrete);
   sandWall(b, 9, 1.4, -413, 735.5, 0);
   sandWall(b, 9, 1.4, -397, 735.5, 0);
   for (const dx of [-8, 8]) A(b, CYL, 0.05, 6, 0.05, -405 + dx, 5.2, 724, COL.steel, SURF.metal);
-  waterTower(b, -580, 520, 16, 4.2);
   // İşaret alanı: siyah kare üstünde beyaz çarpı (iniş yönü işareti)
   A(b, BOX, 12, 0.25, 12, -250, 0, 690, 0x2a2b2d, SURF.plain);
   A(b, BOX, 9, 0.3, 1.2, -250, 0, 690, COL.white, SURF.plain);
@@ -1156,6 +1157,11 @@ function airfieldGrounds(b: B): void {
  * tankerler); oluklu sac ambarlar ve spor sahası; bacalı kazan dairesi ve bahçeli subay evleri. Baştan sona iç yol, ana
  * yola bağlantılar, yol boyunca ağaçlar ve lambalar.
  */
+/** Hava üssündeki kamyon (Opel Blitz benzeri; Orta ve Yüksek'te Blender modeli kamyon). y zeminin kotu. */
+function truckAt(b: B, rng: () => number, x: number, z: number, ry: number, y = 0): void {
+  P.truck(vehicleTarget(b, 'kamyon', x, y, z, ry), rng, x, z, ry, y);
+}
+
 function airfieldCamp(b: B, rng: () => number): void {
   const T = COL.asphalt;
   const X = -605;
@@ -1178,7 +1184,7 @@ function airfieldCamp(b: B, rng: () => number): void {
   sawtoothRoof(b, 34, 64, -645, 9, 110);
   for (const dz of [-16, 16]) A(b, BOX, 0.4, 6, 12, -627.6, 0, 110 + dz, 0x5e6058, SURF.hangarDoor);
   A(b, BOX, 50, 0.3, 120, -566, 0, 100, COL.concrete, SURF.concrete);
-  for (let i = 0; i < 6; i++) P.truck(b, rng, -580 + (i % 2) * 22, 60 + Math.floor(i / 2) * 32, Math.PI / 2);
+  for (let i = 0; i < 6; i++) truckAt(b, rng, -580 + (i % 2) * 22, 60 + Math.floor(i / 2) * 32, Math.PI / 2, 0.3);
   for (let i = 0; i < 2; i++) {
     A(b, BOX, 2.4, 1.2, 7, -548, 0.4, 150 + i * 14, 0x4f5638, SURF.metal);
     A(b, CYLZ, 1.15, 1.15, 5.2, -548, 1.9, 148.5 + i * 14, 0x5a6140, SURF.metal);
@@ -1283,18 +1289,22 @@ function airfieldExtras(b: B, l: LampSet, winter = false): Bay[] {
   A(b, BOX, 14, 5, 12, -290, 0, -560, COL.brick, SURF.brickWin);
   A(b, BOX, 6, 10.5, 6, -290, 0, -560, COL.brickDark, SURF.brick);
   // Araç hangarı: önü açık uzun sundurma, içinde kamyonlar, önünde beton saha
-  A(b, BOX, 124, 0.3, 40, -330, 0, -1246, COL.concrete, SURF.concrete);
+  // Beton iki parça: çatının altı (kışın kar almaz: snowPile.ts barınak sınaması) ve önü (tek parçayken çatı altı da karlıydı)
+  A(b, BOX, 124, 0.3, 21, -330, 0, -1255.5, COL.concrete, SURF.concrete);
+  A(b, BOX, 124, 0.3, 19, -330, 0, -1235.5, COL.concrete, SURF.concrete);
   A(b, BOX, 120, 5.2, 0.3, -330, 0, -1265, COL.wood, SURF.wood);
   for (const x of [-390, -270]) A(b, BOX, 0.3, 5.2, 20, x, 0, -1255, COL.wood, SURF.wood);
   for (let x = -390; x <= -270; x += 12) A(b, BOX, 0.3, 5.2, 0.3, x, 0, -1245.2, COL.wood, SURF.wood);
   A(b, GABLE, 21, 1.6, 121, -330, 5.2, -1255, COL.felt, SURF.felt, Math.PI / 2);
   let vs = 7;
   const vr = (): number => ((vs = (vs * 16807) % 2147483647) - 1) / 2147483646;
+  vehiclesCovered(true);
   for (let i = 0; i < 8; i++) {
     // Araç hangarının betonu 0,3 m: araçlar onun üstünde
     if (i % 4 === 3) refueller(b, -382 + i * 15, -1254, 0, 0.3);
-    else P.truck(b, vr, -382 + i * 15, -1254, 0, 0.3);
+    else truckAt(b, vr, -382 + i * 15, -1254, 0, 0.3);
   }
+  vehiclesCovered(false);
   // Pusula ayar pisti: beton daire, beyaz derece çemberi ve yön çizgileri
   b.push(new THREE.CylinderGeometry(18, 18, 0.5, 40).translate(-265, 0.25, -1000), COL.concrete, SURF.concrete);
   A(b, RING, 15, 1, 15, -265, 0.53, -1000, COL.white, SURF.plain);
@@ -1335,7 +1345,7 @@ function airfieldLights(l: LampSet): void {
   }
   l.lamp(-330, 11.7, 699.5, LAMP.green, 0.45, 1.7, 1.6, 0);
   l.lamp(-360, 32.4, 720, LAMP.red, 0.35, 1.4, 2.0, 0.1);
-  l.lamp(-580, 21.6, 520, LAMP.red, 0.35, 1.3, 2.6, 0.5);
+  l.lamp(-580, 23.55, 520, LAMP.red, 0.35, 1.3, 2.6, 0.5);
   for (const z of [900, -900]) l.lamp(70, 7.7, z, LAMP.warm, 0.25, 1.0);
   for (const [x, y, z] of [[-330, 3.2, 706.5], [-405, 3.4, 734.4], [-300, 5.2, 752.6], [-671, 3.4, 662]]) l.lamp(x, y, z, LAMP.warm, 0.25, 1.0);
 }
@@ -1465,6 +1475,10 @@ function latticeMast(b: B, x: number, z: number, h: number): void {
  * korkuluklu çevre balkonu, üstte köşe dikmeli cam kontrol odası ve saçaklı çatı, yanda dış merdiven ve sahanlık,
  * tepede anemometre ve sinyal direği (seren ve işaret topları), önde meteoroloji kafesi.
  */
+/** Harekât kulesinin üsteki yeri (yerel eksen; Blender modeli de buraya konur: buildingModels.ts, tools/blender/kule.py). */
+const OFFICE_X = -330;
+const OFFICE_Z = 700;
+
 function watchOffice(b: B, x: number, z: number): void {
   const W = 16;
   const D = 11;
@@ -1510,19 +1524,20 @@ function watchOffice(b: B, x: number, z: number): void {
  * Üssün itfaiyesi: tuğla bina, üç sürgülü kapı (önde rampa), kapıların üstünde saçak, yanda hortum kurutma kulesi;
  * önünde araçlar (fireVehicle ile ayrı eklenir).
  */
-function airfieldFire(b: B, x: number, z: number): void {
+function airfieldFire(b: B, h: B, x: number, z: number): void {
   A(b, BOX, 26, 0.4, 16, x, 0, z, COL.concrete, SURF.concrete);
-  A(b, BOX, 24, 6.5, 14, x, 0.4, z, COL.brick, SURF.brickWin);
-  P.gableRoof(b, 14, 24, 3.2, x, 6.9, z, Math.PI / 2, COL.brick, SURF.brick, COL.tile, SURF.tile, 0.5);
-  for (let i = -1; i <= 1; i++) {
-    A(b, BOX, 6, 4.6, 0.3, x + i * 7.6, 0.4, z - 7.05, 0x8e2a22, SURF.hangarDoor);
-    A(b, BOX, 7, 0.4, 0.4, x + i * 7.6, 5.0, z - 7.2, COL.concrete, SURF.concrete);
-  }
   A(b, BOX, 26, 0.3, 10, x, 0, z - 12, COL.concrete, SURF.concrete);
-  A(b, BOX, 4, 15, 4, x + 14, 0, z + 3, COL.brickDark, SURF.brickWin);
-  A(b, BOX, 4.6, 0.4, 4.6, x + 14, 15, z + 3, COL.felt, SURF.felt);
-  b.push(CONE.clone().scale(3.4, 1.8, 3.4), COL.tile, SURF.tile, Math.PI / 4, x + 14, 15.4, z + 3);
-  A(b, CYL, 0.6, 2.2, 0.6, x - 12.5, 0, z - 10, 0x8e2a22, SURF.metal);
+  // Bina (Orta ve Yüksek'te Blender modeli: buildingModels.ts, tools/blender/us.py 'itfaiye')
+  A(h, BOX, 24, 6.5, 14, x, 0.4, z, COL.brick, SURF.brickWin);
+  P.gableRoof(h, 14, 24, 3.2, x, 6.9, z, Math.PI / 2, COL.brick, SURF.brick, COL.tile, SURF.tile, 0.5);
+  for (let i = -1; i <= 1; i++) {
+    A(h, BOX, 6, 4.6, 0.3, x + i * 7.6, 0.4, z - 7.05, 0x8e2a22, SURF.hangarDoor);
+    A(h, BOX, 7, 0.4, 0.4, x + i * 7.6, 5.0, z - 7.2, COL.concrete, SURF.concrete);
+  }
+  A(h, BOX, 4, 15, 4, x + 14, 0, z + 3, COL.brickDark, SURF.brickWin);
+  A(h, BOX, 4.6, 0.4, 4.6, x + 14, 15, z + 3, COL.felt, SURF.felt);
+  h.push(CONE.clone().scale(3.4, 1.8, 3.4), COL.tile, SURF.tile, Math.PI / 4, x + 14, 15.4, z + 3);
+  A(h, CYL, 0.6, 2.2, 0.6, x - 12.5, 0, z - 10, 0x8e2a22, SURF.metal);
 }
 
 /**
@@ -1839,12 +1854,31 @@ export class StructureView {
   private parkedGroup = new THREE.Group();
   /** Yer personeli (erken erişim, Orta ve Yüksek kalite; groundCrew.ts): park eden ilk uçakların yanında. */
   private crew: CrewGroup | null = null;
+  /**
+   * Hava üssünün araçları (airfieldVehicles.ts): yerleri, kodla kurulan hâllerinin grubu ve Orta/Yüksek'te Blender modelleri
+   * (vehicleModels.ts; model inince kodla kurulanlar gizlenir).
+   */
+  private vehSpots: VehicleSpot[] = [];
+  private vehCode: THREE.Group | null = null;
+  private fleet: VehicleFleet | null = null;
+  private fleetSig = NaN;
+  /**
+   * Blender modeli olan yapılar (buildingModels.ts): harekât kulesi, itfaiye, dört baraka, su kulesi. Kodla kurulan hâlleri tek
+   * yığında (Düşükte ek çizim çağrısı yok), Orta/Yüksek'te modeller inince gizlenir. Duvar dibi karı ana yığında (gövdeleri
+   * snowBodies'te): iki hâlde de aynı. modelAt: modelin adı ve yeri (üssün yerel ekseninde x, z, yön).
+   */
+  private modelCode: THREE.Group | null = null;
+  private models: BuildingModel[] = [];
+  private modelAt: [string, number, number, number][] = [];
+  private modelSig = NaN;
   private parkedSig = '';
   /** Hava üssünün park yerleri (öncelik sırasıyla) ve tesis hangarlarınınkiler. */
   private bays: Bay[] = [];
   private upgradeBays: Bay[] = [];
   /** Duvar dibi karı için parçalardan bulunamayan gövdeler (snowPile.ts SnowOpt.bodies). */
   private snowBodies: number[][] = [];
+  /** Duvar dibi karı yığılmayan kapı önleri (snowPile.ts SnowOpt.clear; hangar ağızlarına ek): harekât kulesinin kapısı. */
+  private snowClear: number[][] = [];
   /** Kış panayırı (hava üssü, erken erişim; winterFair.ts): kamera ilk yaklaşınca kurulur (fairDue). Dünyadaki yeri fairPos. */
   private fair: WinterFair | null = null;
   private fairDue = false;
@@ -1873,12 +1907,13 @@ export class StructureView {
 
   /**
    * Görünüm kalkınca (dünya değişti, yapı taşındı ya da yıkıldı, itfaiye seviye atladı, kış haritası açılıp kapandı;
-   * gameRenderer): kendi ağları, örnek tamponları ve malzemesi bırakılır (oyuncu bildirimi #83). Yer personelinin her kopyasının
-   * kendi iskeleti (kemik dokusu) var; geometrisi ortak, bırakılmaz.
+   * gameRenderer): kendi ağları, örnek tamponları ve malzemesi bırakılır (oyuncu bildirimi #83). Yer personeli ve panayır
+   * kalabalığı: iskeletli kopyaların kemik dokuları ve uzak figürlerin BatchedMesh'i bırakılır (modelin geometrisi ortak).
    */
   dispose(): void {
-    this.crew?.clear();
+    this.crew?.dispose();
     this.crew = null;
+    this.fair?.dispose();
     disposeOwned(this.group);
     if (this.scaffold) this.scaffold.geometry.dispose();
     this.scaffold = null;
@@ -1898,9 +1933,17 @@ export class StructureView {
     const b = new ArchBatch();
 
     switch (s.kind) {
-      case 'airbase':
-        this.buildAirbase(b, rng);
+      case 'airbase': {
+        const vs = vehicleSink();
+        setVehicleSink(vs);
+        try {
+          this.buildAirbase(b, rng);
+        } finally {
+          setVehicleSink(null);
+        }
+        this.vehicleCode(vs);
         break;
+      }
       case 'aa': {
         // Komuta mevzisi: yarı gömülü beton sığınak, üstü çimli toprak, kum torbası halka, inen basamaklar ve çelik kapı,
         // periskop, telsiz direği ve gergi telleri. Sensörler (telemetre, hesap makinesi, radar) çevresinde ayrı çizilir
@@ -1964,12 +2007,88 @@ export class StructureView {
     this.reground();
   }
 
+  /**
+   * Kodla kurulan araçlar ayrı yığında (Blender modelleri gelince gizlenir): açıktakiler kar alır, araç hangarındakiler almaz.
+   */
+  private vehicleCode(vs: VehicleSink): void {
+    this.vehSpots = vs.spots;
+    const g = new THREE.Group();
+    if (this.winter) addSnow(vs.open, { ...this.snowOpt([]), bodies: [] });
+    for (let p = 0; p < vs.covered.raw.count(); p++) vs.covered.raw.shelter(p);
+    for (const vb of [vs.open, vs.covered]) if (vb.raw.count()) vb.build(g, this.mat);
+    this.vehCode = g;
+    this.group.add(g);
+  }
+
+  /**
+   * Hava üssü araçları: Orta ve Yüksek kalitede, inşaat bitince Blender modelleri (vehicleModels.ts) kodla kurulanların yerine;
+   * model inene dek, inşaatta ve Düşükte kodla kurulanlar.
+   */
+  private syncFleet(): void {
+    const on = modelDetail() > 0 && this.s.build >= 1;
+    if (on) requestVehicles();
+    const sig = on ? vehicleStamp() : -1;
+    if (sig !== this.fleetSig) {
+      this.fleetSig = sig;
+      if (this.fleet) {
+        this.group.remove(this.fleet.group);
+        this.fleet.dispose();
+        this.fleet = null;
+      }
+      const baked = on ? bakedVehicles(this.mat) : null;
+      if (baked) {
+        this.fleet = new VehicleFleet(this.vehSpots, baked.geos, baked.mat, baked.dry);
+        this.group.add(this.fleet.group);
+      }
+      if (this.vehCode) this.vehCode.visible = !this.fleet;
+    }
+    this.fleet?.update(this.group);
+  }
+
+  /**
+   * Blender modeli olan yapıların kodla kurulan hâlleri ayrı grupta. Kışın yalnız çatı karı alır; duvar dibi karı ana yığında
+   * (snowBodies), modeller gelince de kalır.
+   */
+  private modelCodeOf(ob: B): void {
+    const g = new THREE.Group();
+    if (this.winter) addSnow(ob, { ...this.snowOpt([]), bodies: [], noDrift: true });
+    ob.build(g, this.mat);
+    this.modelCode = g;
+    this.group.add(g);
+  }
+
+  /**
+   * Orta ve Yüksek kalitede, inşaat bitince Blender modelleri (buildingModels.ts) kodla kurulanların yerine; modeller inene dek,
+   * inşaatta ve Düşükte kodla kurulanlar.
+   */
+  private syncModels(): void {
+    const on = modelDetail() > 0 && this.s.build >= 1;
+    if (on) requestBuildings();
+    const sig = on ? buildingStamp() : -1;
+    if (sig !== this.modelSig) {
+      this.modelSig = sig;
+      for (const m of this.models) this.group.remove(m.group);
+      this.models = [];
+      const lib = on ? bakedBuildings(this.mat) : null;
+      if (lib) {
+        for (const [name, x, z, ry] of this.modelAt) {
+          if (!lib.geos.has(name)) continue;
+          const m = new BuildingModel(lib, name, this.winter, x, z, ry);
+          this.models.push(m);
+          this.group.add(m.group);
+        }
+      }
+      if (this.modelCode) this.modelCode.visible = !this.models.length;
+    }
+    for (const m of this.models) m.update();
+  }
+
   /** Biriken kar (snowPile.ts): hangar ağızları açık; ince duvarlı hangarların (T2, çadır) gövdesi elle verilir. */
   private snowOpt(bays: Bay[] = this.bays): SnowOpt {
     const p = this.s.pos;
     return {
       yaw: this.group.rotation.y, x: p.x, y: p.y, z: p.z, seed: this.s.id % 997,
-      clear: bays.map((q) => [q.x, q.z, q.yaw, q.width / 2 + 2.5, 14]), bodies: this.snowBodies,
+      clear: [...bays.map((q) => [q.x, q.z, q.yaw, q.width / 2 + 2.5, 14]), ...this.snowClear], bodies: this.snowBodies,
     };
   }
 
@@ -2044,18 +2163,36 @@ export class StructureView {
       ...[-345, -280].map((x) => [x, 1268, 23.3, 17.4, Math.PI / 2, 8.6]),
       ...[-40, 0, 40].map((z) => [195, z, 15, 12.2, 0, 4.2]),
     ];
-    // Harekât kulesi (watch office): balkon, cam kontrol odası, dış merdiven, sinyal direği, meteoroloji kafesi
-    watchOffice(b, -330, 700);
-    // İtfaiye (tuğla, kapılar) ve önünde iki itfaiye aracı, barakalar (ahşap, keçe beşik çatı), yakıt tankları,
-    // rüzgâr tulumları
-    airfieldFire(b, -300, 760);
+    // Blender modeli olan yapılar ayrı yığında (Orta ve Yüksek'te modeller gelince gizlenir; buildingModels.ts); duvar dibi
+    // karı ana yığında, kapıların önü açık:
+    // - harekât kulesi (watch office): balkon, cam kontrol odası, dış merdiven, sinyal direği, meteoroloji kafesi;
+    // - itfaiye (tuğla, kapılar, hortum kulesi; beton zemini ve önlüğü ana yığında), önünde iki itfaiye aracı;
+    // - barakalar (ahşap, keçe beşik çatı; kapı doğuda), su kulesi.
+    const ob = new ArchBatch();
+    watchOffice(ob, OFFICE_X, OFFICE_Z);
+    airfieldFire(b, ob, -300, 760);
     for (const dx of [-7.6, 7.6]) {
       const v = fireVehicle(dx > 0);
       v.position.set(-300 + dx, 0.35, 744);
       v.rotation.y = Math.PI;
       g.add(v);
     }
-    for (let i = 0; i < 4; i++) barrack(b, -500, 180 + i * 90, 42, 9, Math.PI / 2);
+    const BZ = [180, 270, 360, 450];
+    for (const z of BZ) barrack(ob, -500, z, 42, 9, Math.PI / 2);
+    waterTower(ob, -580, 520, 16, 4.2);
+    // Su kulesinin tepeliği (modelde engel lambasının yuvası; lamba 23,55 m'de)
+    A(ob, CYL, 0.06, 0.45, 0.06, -580, 23.1, 520, COL.steel, SURF.metal);
+    this.modelAt = [
+      ['kule', OFFICE_X, OFFICE_Z, 0], ['itfaiye', -300, 760, 0], ...BZ.map((z): [string, number, number, number] => ['kisla', -500, z, 0]),
+      ['su_kulesi', -580, 520, 0],
+    ];
+    this.snowBodies.push(
+      [OFFICE_X, OFFICE_Z, 8, 5.5, 0, 7], [-300, 760, 12, 7, 0, 6.9], [-286, 763, 2, 2, 0, 15],
+      ...BZ.map((z) => [-500, z, 4.5, 21, 0, 3.25]),
+    );
+    this.snowClear = [[OFFICE_X, OFFICE_Z + 5.5, 0, 0.8, 3], [-300, 752.95, Math.PI, 11, 12], ...BZ.map((z) => [-495.5, z, Math.PI / 2, 0.8, 2.5])];
+    this.modelCodeOf(ob);
+    // Yakıt tankları, rüzgâr tulumları
     fuelFarm(b, -470, -720, 3);
     for (const z of [900, -900]) windsock(b, 70, z, 0.7);
     // Telsiz direği (kafes, gergili), takım bayrağı
@@ -2103,8 +2240,8 @@ export class StructureView {
       const r = mulberry32(this.s.id * 131 + 11);
       // Gece ampulleri üssün kendi ışıklarıyla aynı ağda: Düşük kalitede de yanar (evlerinki yalnız Orta ve Yüksek'te)
       xmasTree(b, lamps, -309, 0, 712, 8, r);
-      const x = -330;
-      const z = 700;
+      const x = OFFICE_X;
+      const z = OFFICE_Z;
       const eaves: number[][] = [];
       for (const [ax, az, bx, bz] of [[-8.75, 6.25, 8.75, 6.25], [8.75, 6.25, 8.75, -6.25], [8.75, -6.25, -8.75, -6.25], [-8.75, -6.25, -8.75, 6.25]]) {
         eaves.push([x + ax, 8.86, z + az, x + bx, 8.86, z + bz]);
@@ -2501,6 +2638,8 @@ export class StructureView {
     const mt = this.mat;
     if (this.fairDue || this.fair) this.syncFair(simDt, cam ? cam.distanceToSquared(this.fairPos) : 0);
     this.crew?.update(simDt, this.group.position);
+    if (this.vehSpots.length) this.syncFleet();
+    if (this.modelCode) this.syncModels();
     // İnşaat (2026-11-17): bina yerden yukarı yükselir (üstü çizilmez; temel ve zemin baştan görünür), çevresinde
     // ahşap iskele, büyük yapıda vinç ve malzeme yığınları (construction.ts). Eskiden yarı saydam bina ve tel kafes kutu.
     if (s.build < 1) {
@@ -2831,13 +2970,15 @@ export class StructureView {
   }
 
   /**
-   * Yer personeli (erken erişim): park eden ilk altı uçağın burnunda biri çalışır (uçağa dönük; kanadın altına girmez),
-   * yanında biri bekler; apron boyunca, park çizgisinin 6 m önünde biri yürür. Uçak yoksa yalnız yürüyen.
+   * Yer personeli (erken erişim): park eden ilk altı uçağın burnunda biri anahtarla çalışır (uçağa dönük; kanadın altına
+   * girmez), yanında biri panoya yazar, bekler ya da (kışın pilot) ellerini ısıtır; aprondaki ilk uçağın 14 m önünde raketli
+   * işaretçi; kışın üç ana hangarın kapı köşesinde birer kişi kar kürer; apron boyunca bir pilot, hangar kapılarıyla araç
+   * sırası arasında alet çantalı biri yürür. Kışın kaban, parka ve pilot ceketi; yazın iş tulumu (pilot deri ceketli).
    */
-  private placeCrew(noses: { x: number; y: number; z: number; yaw: number }[], on: boolean): void {
+  private placeCrew(noses: { x: number; y: number; z: number; yaw: number; apron: boolean }[], on: boolean): void {
     if (!on) {
       if (this.crew) {
-        this.crew.clear();
+        this.crew.dispose();
         this.group.remove(this.crew.group);
         this.crew = null;
       }
@@ -2849,19 +2990,43 @@ export class StructureView {
     }
     const c = this.crew;
     c.clear();
+    const w = this.winter;
+    const mech: Outfit[] = w ? ['parka', 'kaban'] : ['tulum'];
     noses.slice(0, 6).forEach((n, i) => {
       // Burun yönü (sin yaw, cos yaw), yan (cos yaw, −sin yaw)
       const fx = Math.sin(n.yaw);
       const fz = Math.cos(n.yaw);
       const lx = Math.cos(n.yaw);
       const lz = -Math.sin(n.yaw);
-      c.add(n.x + fx * 0.8 + lx * 0.3, n.y, n.z + fz * 0.8 + lz * 0.3, Math.atan2(-fx, -fz), 'calis', i * 0.37);
-      c.add(n.x + fx * 2.8 - lx * 2.4, n.y, n.z + fz * 2.8 - lz * 2.4, Math.atan2(-fx + lx, -fz + lz), 'bekle', i * 0.21);
+      c.add(n.x + fx * 0.8 + lx * 0.3, n.y, n.z + fz * 0.8 + lz * 0.3, Math.atan2(-fx, -fz), 'calis', mech[i % mech.length], ['p_anahtar'], i * 0.37);
+      const x2 = n.x + fx * 2.8 - lx * 2.4;
+      const z2 = n.z + fz * 2.8 - lz * 2.4;
+      const yaw2 = Math.atan2(-fx + lx, -fz + lz);
+      const k = i % 3;
+      if (k === 0) c.add(x2, n.y, z2, yaw2, 'pano', w ? 'kaban' : 'tulum', ['p_pano'], i * 0.21);
+      else if (k === 1) c.add(x2, n.y, z2, yaw2, w ? 'isin' : 'bekle', 'deri', [], i * 0.21);
+      else c.add(x2, n.y, z2, yaw2, 'bekle', w ? 'parka' : 'tulum', [], i * 0.21);
     });
+    // İşaretçi: aprondaki ilk uçağın önünde, uçağa dönük
+    const ap = noses.find((n) => n.apron);
+    if (ap) c.add(ap.x + Math.sin(ap.yaw) * 14, ap.y, ap.z + Math.cos(ap.yaw) * 14, ap.yaw + Math.PI, 'isaret', w ? 'parka' : 'tulum', ['p_raket'], 0.2);
+    // Kışın hangar kapısının köşesinde kar küreyen: kapı çizgisinin 4 m önünde, kapının ortasından dışa dönük
+    if (w) {
+      this.bays.slice(0, 3).forEach((bay, i) => {
+        const sd = i % 2 ? 1 : -1;
+        const lx = Math.cos(bay.yaw);
+        const lz = -Math.sin(bay.yaw);
+        const along = -sd * (bay.width / 2 - 1.5);
+        c.add(bay.x + Math.sin(bay.yaw) * 4 + lx * along, bay.y, bay.z + Math.cos(bay.yaw) * 4 + lz * along,
+          Math.atan2(-lx * sd, -lz * sd) + (i - 1) * 0.3, 'kurek', i % 2 ? 'parka' : 'kaban', ['p_kurek'], i * 0.31);
+      });
+    }
+    // Yürüyenler: apron boyunca, park çizgisinin 6 m önünde pilot; hangar kapılarıyla araç sırası arasında alet çantalı biri
     const a = APRON_BAYS[0];
     const b = APRON_BAYS[APRON_BAYS.length - 1];
     const off = (p: Bay) => new THREE.Vector3(p.x + Math.sin(p.yaw) * 6, p.y, p.z + Math.cos(p.yaw) * 6);
-    c.walker(off(a), off(b), 0.3);
+    c.walker(off(a), off(b), w ? 'deri' : 'tulum', 0.3);
+    c.walker(new THREE.Vector3(-364, 0.9, -262), new THREE.Vector3(-364, 0.9, 262), w ? 'parka' : 'tulum', 0.65, true);
   }
 
   /**
@@ -2894,11 +3059,11 @@ export class StructureView {
     });
     const byKind = new Map<string, THREE.Matrix4[]>();
     // Park eden uçakların burun uçları (yer personeli için; park sırasıyla)
-    const noses: { x: number; y: number; z: number; yaw: number }[] = [];
-    const put = (sp: AircraftSpec, bay: Bay, lat: number) => {
+    const noses: { x: number; y: number; z: number; yaw: number; apron: boolean }[] = [];
+    const put = (sp: AircraftSpec, bay: Bay, lat: number, apron = false) => {
       noses.push({
         x: bay.x + Math.cos(bay.yaw) * lat + Math.sin(bay.yaw) * bay.out, y: bay.y,
-        z: bay.z - Math.sin(bay.yaw) * lat + Math.cos(bay.yaw) * bay.out, yaw: bay.yaw,
+        z: bay.z - Math.sin(bay.yaw) * lat + Math.cos(bay.yaw) * bay.out, yaw: bay.yaw, apron,
       });
       const parts = parkedParts(sp.model, detail);
       const geo = parts[0].geo;
@@ -2923,7 +3088,7 @@ export class StructureView {
         at += sp.span + 3;
       }
     });
-    apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0));
+    apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0, true));
     this.placeCrew(noses, EARLY && detail > 0 && crewReady());
     for (const [kind, ms] of byKind) {
       for (const p of parkedParts(kind, detail)) {

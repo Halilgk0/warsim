@@ -380,15 +380,19 @@ export const SNOW_PARS = /* glsl */ `
  * Bitki, kaya ve sütun malzemelerine kar (renk işlemlerinden sonra): yukarı bakan yüz (ekran türeviyle yüz normali; görünen
  * yüz). vCloudW (bulut gölgesinin dünya konumu) malzemede tanımlı olmalı. k: örtünün en çoğu. leaf: taç; dik yüzde de kar
  * tutar, yaz yeşili solar (yaprağını dökmüş ya da donmuş ağaç: parlak yeşil taç karın içinde yabancı duruyordu).
+ * geo: yüz normali yerine modelin kendi köşe normali (ışıklı malzemede nonPerturbedNormal). Dünya konumu float'ta üssün
+ * uzaklığında ~4 mm adımlı: yakından bakınca ekran türeviyle bulunan normal pürüzlenir, dik yüzde beyaz benek deseni çıkıyordu
+ * (araç ve top, 2026-12-18). Keskin kenarı ayrık, eğrisi yumuşak modellerde (Blender dokulu) doğru yüzü verir. Boyalı sacda
+ * kar yalnız yataya yakın yüzde tutar (n.y 0,62–0,9; kayanınki 0,3–0,74: çamurluğun yuvarlak önü bütünüyle beyazdı).
  */
-export function snowOnTop(k: number, leaf = false, lit = false): string {
+export function snowOnTop(k: number, leaf = false, lit = false, geo = false): string {
   return /* glsl */ `
     float snAmt = 0.0;
     if ( snowOn > 0.0 ) {
-      vec3 snN = normalize( cross( dFdx( vCloudW ), dFdy( vCloudW ) ) );
+      vec3 snN = ${geo ? 'normalize( ( vec4( nonPerturbedNormal, 0.0 ) * viewMatrix ).xyz )' : 'normalize( cross( dFdx( vCloudW ), dFdy( vCloudW ) ) )'};
       ${leaf ? `float snL = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, snL * vec3( 1.0, 0.93, 0.8 ), 0.62 );` : ''}
-      vec4 snC = snowTop( vCloudW, snN, ${leaf ? '0.05, 0.62' : '0.3, 0.74'} );
+      vec4 snC = snowTop( vCloudW, snN, ${leaf ? '0.05, 0.62' : geo ? '0.62, 0.9' : '0.3, 0.74'} );
       snAmt = snC.a * ${k.toFixed(2)};
       diffuseColor.rgb = mix( diffuseColor.rgb, snC.rgb, snAmt );
       ${lit && !leaf ? `// Karla örtülen kayanın köşeleri yumuşar (kar köşeli taşı yuvarlar; eskiden karlı kaya beyaz kristal gibi duruyordu)
@@ -401,13 +405,14 @@ type Shader = { uniforms: Record<string, unknown>; fragmentShader: string };
 
 /**
  * Bitki ve kaya malzemesine kar ekle (linkCloudShadow'dan sonra çağır). Renk işlemlerinin hepsinden sonra (ışıktan önce):
- * yaprak ve taş dokusu karın üstüne binmesin. Işıklı malzemede gölgedeki kar mavimsi (snowLight).
+ * yaprak ve taş dokusu karın üstüne binmesin. Işıklı malzemede gölgedeki kar mavimsi (snowLight). geo: snowOnTop (yalnız ışıklı
+ * malzemede geçerli).
  */
-export function linkSnow(shader: Shader, k = 0.9, leaf = false): void {
+export function linkSnow(shader: Shader, k = 0.9, leaf = false, geo = false): void {
   Object.assign(shader.uniforms, snowU);
   const lit = shader.fragmentShader.includes('#include <normal_fragment_begin>') && shader.fragmentShader.includes('#include <lights_fragment_end>');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${SNOW_PARS}`)
-    .replace('#include <emissivemap_fragment>', `${snowOnTop(k, leaf, lit)}\n#include <emissivemap_fragment>`);
+    .replace('#include <emissivemap_fragment>', `${snowOnTop(k, leaf, lit, geo && lit)}\n#include <emissivemap_fragment>`);
   if (lit) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nsnowLight( reflectedLight, snAmt, 0.0 );');
 }

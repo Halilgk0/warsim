@@ -10,10 +10,55 @@ planda çalışır (arayüz gerekmez):
 - `mig15.py`: MiG-15 gövdesi, kanat, kuyruk, kanopi; kumanda yüzeyleri eklem (glTF extras: joint, pivot, axis). Çıktı
   `mig15.glb` → `public/ucak/` (dokuları `mig15_normal.webp`, `mig15_ao.webp`). Oyunda `render/models.ts` `loadSkin('mig15')`.
   Boya, arma, takım, hava freni, lamba ve pilot oyunun kodundan.
-- `personel.py <çıktı klasörü> [bölme düzeyi=1]` (2026-12-11, erken erişim): hava üssünün yer personeli (teknisyen). İskelet
-  çizgisi + Skin değiştiricisi + Subdivision ile tek parça gövde, ayrı baş, kep, cepler; otomatik deri ağırlıkları, üç
-  animasyon (`yuru`, `calis`, `bekle`), renk ve ortam gölgesi köşe renginde. Çıktı `personel.glb` → `public/personel/`
-  (oyunda `render/groundCrew.ts`). Düzey 1 ~3.900 üçgen; düzey 2 ~9.500 (bir üste 13 figür telefonda ağır).
+- `personel.py <çıktı klasörü> [bölme düzeyi=1] [--onizleme]` (2026-12-11, v3 ve v4 2026-12-18, erken erişim): hava üssünün yer
+  personeli ve panayırın sivilleri. Tek iskelette sekiz kıyafet (yazlık `tulum`; kışlık `kaban`, `parka`, pilot `deri`; siviller
+  `sivil_a` kasketli, `sivil_b` fötrlü, `kadin_a` bereli, `kadin_b` ponponlu örgü bereli: palto köşeleri açık gri, `_tint`
+  özniteliği 1, rengi oyunda) ve ele bağlı aletler (`p_anahtar`, `p_kurek`, `p_raket`, `p_pano`, `p_canta`), on animasyon (`yuru`,
+  `calis`, `bekle`, `isin`, `kurek`, `isaret`, `tasi`, `pano`, `paten`, `sohbet`). Her kıyafetin seyreltilmiş kopyası
+  `<kıyafet>-lod` (Decimate %20, aynı iskelet; oyun uzak figürleri bundan pişirir). İskelet çizgisi + Skin + Subdivision gövde,
+  giysi ayrıntıları yüzeye ışınla yerleşir; renk ve ortam gölgesi köşe renginde. Çıktı `personel.glb` (~535 KB) →
+  `public/personel/` (oyunda `render/groundCrew.ts`, yerleri `render/structures.ts` `placeCrew` ve `render/winterFair.ts`
+  `buildCrowd`).
+- `arac.py <çıktı klasörü> [--onizleme] [--sekil] [--yalniz=a,b] [--uvdene=açı,pay,biçim[,duz]]` (2026-12-18, erken erişim):
+  hava üssü araçları (yakıt tankeri, uçak çekicisi, ambulans, kamyon, kar küreme kamyonu, akü arabası) kodla kurulup tek
+  atlasta pişer: boya (solma, yağmur izi, kenar aşınması, kir, toz, aks çamuru; dikiş, panjur, ızgara, lastik dişi, somun,
+  kızılhaç), normal (Bevel + dokudaki kabartmalar), ortam gölgesi. Her aracın `-lod` kopyası (küçük parçalar silinir,
+  seyreltilir). UV yüz türüne göre yoğunlukta (boyalı panel tam, lastik 0,75, küçük parça ve cam 0,5, alt yüz 0,3; panel
+  ~74 px/m). `--sekil` pişirmeden biçim önizlemesi, `--uvdene` yalnız UV doluluğunu ölçer. Çıktı `arac.glb` → `public/arac/`,
+  dokular `node tools/blender/dokular.mjs <çıktı> public/arac arac`. Oyunda `render/vehicleModels.ts` (örnekli, uzaklıkla
+  `-lod`); yerler `render/airfieldVehicles.ts` `vehicleTarget`.
+- `panayir.py <çıktı klasörü> [--onizleme] [--sekil] [--yalniz=a,b] [--uvdene=açı,pay,biçim,pay yöntemi]` (2026-12-18, erken
+  erişim): kış panayırının süsleri, `arac.py` düzeninde tek atlas: süslü büyük ağaç (sarkık dallı katlar, toplar, girlanda,
+  ampuller), iki tezgâh (mallar, fener) ve beş renkli tente, hediye paketleri, bank, şeker çubuğu, giriş takı, iki kardan adam,
+  ateş varili, atlıkarınca tabanı ve dönen üstü (uçaklar, tente), dönme dolap ayağı, çemberi ve kabini, bilet gişesi. Kar
+  kapakları yüzeyin yönünden ve parça başına işaretten (`aux`: tente ve atlıkarınca örtüsünde üstte kalın, kenarı düzensiz ve
+  keskin). Parlayan yerler (ampul, fener camı, ateş) `_aos`'un B kanalında: oyunda gece yanar (`arch.ts` `archBakedMaterial`
+  `glow`). UV: içi boş geniş halkalar (atlıkarınca tabanı, dolap çemberi, saçak) sekiz yaya bölünür, paylar atlasın kesri (doluluk
+  %19 → %48, ~38 px/m; `--uvdene` yalnız bunu ölçer). Her parçanın `-lod` kopyası (ayrıntı yüzleri silinir, seyreltilir).
+  Çıktı `panayir.glb` + `panayir.json` (ağaç ampullerinin yeri ve rengi) → `public/panayir/`, dokular
+  `node tools/blender/dokular.mjs <çıktı> public/panayir panayir --parlak` (B kanalı yakın kayıpsız). Oyunda
+  `render/fairModels.ts`, yerler `render/winterFair.ts` (`put`). Pişirme ~11 dk.
+- `kule.py <çıktı klasörü> [--onizleme] [--sekil] [--yalniz=a,b] [--uvdene=…]` (2026-12-18, erken erişim; üs yapılarının ilk
+  örneği): hava üssünün harekât kulesi (watch office), `panayir.py`'nin pişirme yolu (betiğin yardımcıları ve doku adımları ondan
+  kopya; yapı parçaları, sınıflar ve boya kuralları yeni). Ölçüler `structures.ts` `watchOffice`'tekiler: iki katlı sıvalı gövde
+  (oyuk çelik pencereler, beton denizlik, kat kuşağı, ahşap çift kapı, saçak, yağmur boruları, tuğla baca), balkonlu düz çatı
+  (korkuluk, keçe), dış çelik merdiven ve sahanlık, camlı kontrol odası ve kapısı, tepe feneri, rüzgârölçer, anten, işaret direği
+  (seren, toplar, gergi telleri), meteoroloji kafesi. Kış örtüsü ayrı parça `kule_kar` (çatıda yastık kar, kontrol odasının dibinde
+  yığılma, denizlik, kuşak, basamak; kulenin pişmeyen gölge kopyasıyla pişer, kulenin ortam gölgesine kar girmez). Boya: sıvada ton,
+  denizlik ve kuşak altından yağmur izi, dipte sıçrama kiri, dökülmüş boya; betonda gözenek ve liken; keçede şerit dikişi; tuğla
+  örgüsü ve derzi; çelikte pas; camda pencere başına perde ya da stor, kontrol odasında masa bandı. `_aos`: R ortam gölgesi,
+  G camın yansıtıcılığı, B gece yanan pencere (oyunda `arch.ts` `archBakedMaterial` pencere kipi). `--sekil` kuleye ortalı dört
+  yandan bakar; önizlemede parça görünüşlerinden sonra kule ve kar birlikte (`on_birlikte_*`). Çıktı `kule.glb` → `public/yapi/`,
+  dokular `node tools/blender/dokular.mjs <çıktı> public/yapi kule --parlak`. Oyunda `render/buildingModels.ts`, yer
+  `structures.ts` `OFFICE_X/Z`. Kule 10,6 bin üçgen (uzak 2,8 bin), kar 6,2 bin (uzak 0,4 bin); atlas %61, ~43 px/m; pişirme ~3 dk.
+- `us.py <çıktı klasörü> [--onizleme] [--sekil] [--yalniz=a,b]` (2026-12-19, erken erişim): üssün itfaiyesi (`itfaiye`: tuğla
+  gövde, üç katlanır kırmızı kapı, kiremit çatı, hortum kulesi), barakası (`kisla`: bindirme tahta, keçe çatı) ve su kulesi
+  (`su_kulesi`: I kesitli ayaklar, perçinli depo, balkon, külah çatı) tek doku setinde; her birinin kış örtüsü `<yapı>_kar`. Betik
+  tek dosya: `kule.py`'nin yardımcıları ve pişirme adımları kopya, yapı parçaları ve boya kuralları yeni. Piramit çatının saçağında
+  8 cm alın tahtası var (`pyramid` `drop`):
+  eğimle taban arasındaki dar açılı kenar normal pişirmesinde siyah şerit veriyordu. Çıktı `us.glb` → `public/yapi/`, dokular
+  `node tools/blender/dokular.mjs <çıktı> public/yapi us --parlak`. Yerler `structures.ts` `modelAt`. İtfaiye 6,4 bin üçgen (uzak
+  1,7 bin), baraka 6,7 bin (1,5 bin), su kulesi 4,5 bin (0,6 bin); karlar 1–4,4 bin; atlas %52, ~30 px/m; pişirme ~5 dk.
 
 ## Uçak dokuları (2026-11-19/20, yayında)
 

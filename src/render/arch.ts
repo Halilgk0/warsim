@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { BAKE_SUN_GLSL, bakeU } from './groundBake';
-import { linkAtmosphere } from './atmosphere';
+import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { NOISE3, noiseU } from './noiseTex';
 import { SNOW_PARS, linkSnow, snowQDefine, snowU } from './snow';
@@ -1019,27 +1019,52 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
 /**
  * Blender'da dokulanmış yapı parçası (uçaksavar topları, gunSkins.ts): boya, normal ve ortam gölgesi dokudan; sis, bulut
  * gölgesi ve hasar lekesi yapı malzemesiyle aynı. src: yapının malzemesi (hasar değerini paylaşır: setArchDamage ikisine de
- * işler).
+ * işler). snow: kışın üst yüzlerdeki karın en çoğu (toplar 0,5: nöbette temizlenir; açıktaki araçlar daha çok, hangardakiler 0:
+ * vehicleModels.ts). glow > 0: ortam gölgesi dokusunun B kanalı parlayan yer (ampul, fener camı, ateş: panayır, fairModels.ts);
+ * gece glow kadar, gündüz üçte biri, karartmada sönük (archLit). 0 ise B kanalına bakılmaz (araçlarda B de ortam gölgesi).
+ * windows: binanın camları (harekât kulesi, buildingModels.ts): G kanalı camın yansıtıcılığı (göğü kodla kurulan pencerelerle
+ * aynı Fresnel'le yansıtır), B kanalı gece yanan pencere (kodla kurulanlarla aynı sıcak ışık, yalnız gece; karartmada sönük).
+ * Hasar arttıkça camlar kırılır: ikisi de söner.
  */
-export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture }): THREE.MeshLambertMaterial {
+export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture }, snowK = 0.5, glow = 0, windows = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map: maps.albedo, normalMap: maps.normal, aoMap: maps.ao });
   const own = src.userData.arch as { archDamage: THREE.IUniform<number>; archLit: THREE.IUniform<number>; archSnow: THREE.IUniform<number> };
   m.userData.arch = own;
-  const snow = own.archSnow.value > 0;
+  const snow = snowK > 0 && own.archSnow.value > 0;
+  const night = glow > 0 || windows;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
     Object.assign(shader.uniforms, noiseU, own);
+    if (night) Object.assign(shader.uniforms, archU);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAP = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}${night ? '\nuniform float archNight;\nuniform float archLit;' : ''}${windows ? `\n${ATMO_PARS}` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = aBurn( diffuseColor.rgb );');
-    // Kış: top nöbette temizlenir, yalnız üst yüzlerde ince kar
-    if (snow) linkSnow(shader, 0.5);
+    if (glow > 0) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * texture2D( aoMap, vAoMapUv ).b * ( 0.33 + 0.67 * archNight ) * archLit * ${glow.toFixed(3)};`);
+    }
+    if (windows) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec4 aw = texture2D( aoMap, vAoMapUv );
+          float glassOk = 1.0 - smoothstep( 0.3, 0.7, archDamage );
+          vec3 wN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+          vec3 wV = normalize( ( vec4( normalize( vViewPosition ), 0.0 ) * viewMatrix ).xyz );
+          vec3 wR = reflect( - wV, wN );
+          float fres = 0.25 + 0.75 * pow( 1.0 - abs( dot( wV, wN ) ), 3.0 );
+          vec3 sky = atmoSky( normalize( vec3( wR.x, abs( wR.y ), wR.z ) ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, sky * 0.85, fres * aw.g * glassOk );
+          totalEmissiveRadiance += vec3( 1.0, 0.72, 0.4 ) * 0.9 * aw.b * archNight * archLit * glassOk;
+        }`);
+    }
+    // Kış: yalnız üst yüzlerde kar (snowK kadar); yüzün yönü modelin köşe normalinden (ekran türevi uzak üste benek yapıyordu)
+    if (snow) linkSnow(shader, snowK, false, true);
   };
-  m.customProgramCacheKey = () => (snow ? 'archBaked' : 'archBakedDry');
+  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '');
   return m;
 }
 
@@ -1161,9 +1186,10 @@ export interface RawParts {
 
 /**
  * Uzaktan bakış (gameRenderer.ts her kare yazar): kamera ve bir metre uzaklıkta çizilmeye değer en küçük parça (m; uzaklıkla
- * çarpılır). 0: hiçbir şey kısılmaz (video kaydı).
+ * çarpılır). 0: hiçbir şey kısılmaz (video kaydı). pxPerM: bir metre uzaklıktaki bir metrenin ekrandaki boyu (CSS px; video
+ * kaydında sonsuz): araç modelleri bununla uzak görünüşe geçer (vehicleModels.ts).
  */
-export const archView = { cam: new THREE.Vector3(), min: 0 };
+export const archView = { cam: new THREE.Vector3(), min: 0, pxPerM: 1000 };
 
 /** Büyükten küçüğe sıralı parçaların boyu (m) ve her parçanın sonundaki köşe sayısı. */
 interface Cuts {
