@@ -10,7 +10,8 @@ export type Bus = 'world' | 'alerts' | 'ui';
 
 /** Ses grupları: her grup bir ya da birkaç çeşit kayıttan rastgele çalar. */
 const GROUPS = {
-  click: ['ui_click'], tap: ['ui_tap'], place: ['ui_place'], error: ['ui_error'],
+  click: ['ui_click'], tap: ['ui_tap'], place: ['ui_place'], error: ['ui_error'], spot: ['spot1', 'spot2', 'spot3'],
+  wind: ['hangar_wind'], musicbox: ['music_box'], doorUp: ['door_up1', 'door_up2'], doorDown: ['door_down1', 'door_down2'],
   siren: ['siren'], bell: ['bell'], typewriter: ['typewriter'], morse: ['morse'], bugle: ['bugle'], taps: ['taps'],
   eng_inline: ['eng_inline'], eng_radial: ['eng_radial'], eng_bomber: ['eng_bomber'], eng_jet: ['eng_jet'], stuka: ['stuka_siren'],
   gun_mg4: ['gun_mg4'], gun_mg1: ['gun_mg1'], gun_hmg4: ['gun_hmg4'], gun_hmg1: ['gun_hmg1'],
@@ -25,18 +26,29 @@ const GROUPS = {
 } as const;
 export type SoundId = keyof typeof GROUPS;
 
-/** Yükleme sırası: önce az yer tutan ve hemen gereken sesler. */
+/** Yükleme sırası: önce az yer tutan ve hemen gereken sesler. Görünüm açılışının uzun döngüleri burada yok (ON_DEMAND). */
 const LOAD_ORDER: SoundId[] = [
-  'click', 'tap', 'place', 'error', 'siren', 'bell', 'typewriter', 'morse', 'bugle', 'taps',
+  'click', 'tap', 'place', 'error', 'spot', 'doorUp', 'doorDown', 'siren', 'bell', 'typewriter', 'morse', 'bugle', 'taps',
   'eng_inline', 'eng_radial', 'eng_bomber', 'eng_jet',
   'gun_mg4', 'gun_mg1', 'gun_hmg4', 'gun_hmg1', 'gun_c20x1', 'gun_c20x2', 'gun_c20x4', 'gun_c30x2', 'tail_mg', 'tail_can',
   'flak', 'aa_heavy', 'aa_pom', 'hit', 'expl_air', 'expl_bomb', 'expl_far', 'expl_huge', 'rocket', 'stuka',
   'fly_inline', 'fly_radial', 'fly_bomber', 'fly_jet',
 ];
 
+/**
+ * Yalnız gerektiğinde yüklenen, işi bitince bırakılan uzun döngüler (görünüm açılışının hangar rüzgârı ve çalar kutusu): 36 sn'lik
+ * bir kaydın çözülmüş hâli ~7 MB bellek; mağazaya hiç girmeyen oyuncunun telefonunda durmasın.
+ */
+export const ON_DEMAND: SoundId[] = ['wind', 'musicbox'];
+
 /** Kayıtların karışımdaki payı (kayıtlar ayrı ayrı düzeylenmiş; algılanan yüksekliği eşitler). */
 const BASE_GAIN: Record<SoundId, number> = {
-  click: 0.45, tap: 0.5, place: 0.6, error: 0.55,
+  click: 0.45, tap: 0.5, place: 0.6, error: 0.55, spot: 1.2,
+  // Açılıştaki hangar rüzgârı şalterlerin ~15 dB altında (2026-12-18 kullanıcı: örnekten biraz kısık); çalar kutu rüzgârın ~6 dB
+  // altında, en arkada (aynı gün kullanıcı)
+  wind: 0.45, musicbox: 0.18,
+  // Mağazanın sac kapıları: dördü birlikte ~-28 LUFS, açılışın şalterlerinden ~9 dB kısık (aynı gün kullanıcı: çok yüksek olmasın)
+  doorUp: 0.2, doorDown: 0.2,
   siren: 0.6, bell: 0.5, typewriter: 0.6, morse: 0.55, bugle: 0.6, taps: 0.6,
   eng_inline: 1, eng_radial: 1, eng_bomber: 1, eng_jet: 1, stuka: 0.8,
   gun_mg4: 0.85, gun_mg1: 0.85, gun_hmg4: 0.85, gun_hmg1: 0.85, gun_c20x1: 0.85, gun_c20x2: 0.85, gun_c20x4: 0.85, gun_c30x2: 0.85,
@@ -86,6 +98,11 @@ export interface PlayOpts {
   important?: boolean;
 }
 
+/** Çalan ortam sesi; release saniyede söner. */
+export interface Ambience {
+  stop(release?: number): void;
+}
+
 type AudioCtor = typeof AudioContext;
 
 class SoundEngine {
@@ -99,6 +116,9 @@ class SoundEngine {
   /** Yankı girişi: savaş sesleri buraya da gönderilir. */
   reverbIn: GainNode | null = null;
   private readonly samples = new Map<string, Sample>();
+  private manifest: Promise<Record<string, ManifestEntry> | null> | null = null;
+  /** Yüklenmekte olan isteğe bağlı kayıtlar (bırakılınca silinir: yükleme bitse de tutulmaz). */
+  private readonly pending = new Map<string, Promise<void>>();
   private active = 0;
   private lastUi = 0;
 
@@ -185,28 +205,69 @@ class SoundEngine {
 
   /** Kayıtları önem sırasıyla yükle (aynı anda birkaç tane). */
   private async loadAll(): Promise<void> {
-    const base = `${import.meta.env.BASE_URL}sounds/`;
-    let manifest: Record<string, ManifestEntry>;
-    try {
-      manifest = (await (await fetch(`${base}manifest.json`)).json()) as Record<string, ManifestEntry>;
-    } catch {
-      return;
-    }
+    const manifest = await this.manifestOf();
+    if (!manifest) return;
     const files = LOAD_ORDER.flatMap((g) => GROUPS[g] as readonly string[]).filter((f) => manifest[f]);
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < files.length) {
         const name = files[next++];
-        try {
-          const data = await (await fetch(`${base}${name}.mp3`)).arrayBuffer();
-          const buffer = await this.ctx!.decodeAudioData(data);
-          this.samples.set(name, this.prepare(buffer, manifest[name]));
-        } catch {
-          // Bu ses yüklenemedi: çalınmaz
-        }
+        const smp = await this.fetchSample(name, manifest[name]);
+        if (smp) this.samples.set(name, smp);
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+  }
+
+  private manifestOf(): Promise<Record<string, ManifestEntry> | null> {
+    this.manifest ??= fetch(`${import.meta.env.BASE_URL}sounds/manifest.json`)
+      .then((r) => r.json() as Promise<Record<string, ManifestEntry>>)
+      .catch(() => {
+        this.manifest = null;
+        return null;
+      });
+    return this.manifest;
+  }
+
+  /** Kaydı indir ve çöz (yüklenemezse null: çalınmaz). */
+  private async fetchSample(name: string, m: ManifestEntry): Promise<Sample | null> {
+    try {
+      const data = await (await fetch(`${import.meta.env.BASE_URL}sounds/${name}.mp3`)).arrayBuffer();
+      return this.prepare(await this.ctx!.decodeAudioData(data), m);
+    } catch {
+      return null;
+    }
+  }
+
+  /** İsteğe bağlı uzun döngüleri yükle (ON_DEMAND); hazır olunca biter, yüklenemezse de biter. */
+  want(ids: SoundId[]): Promise<void> {
+    if (!this.ctx) return Promise.resolve();
+    const names = ids.flatMap((g) => GROUPS[g] as readonly string[]).filter((n) => !this.samples.has(n));
+    return Promise.all(
+      names.map((name) => {
+        let p = this.pending.get(name);
+        if (!p) {
+          const job: Promise<void> = this.manifestOf().then(async (m) => {
+            const smp = m?.[name] ? await this.fetchSample(name, m[name]) : null;
+            // Bu arada bırakıldıysa tutma
+            if (this.pending.get(name) === job) {
+              this.pending.delete(name);
+              if (smp) this.samples.set(name, smp);
+            }
+          });
+          this.pending.set(name, (p = job));
+        }
+        return p;
+      }),
+    ).then(() => undefined);
+  }
+
+  /** İsteğe bağlı döngülerin belleğini bırak (çalmakta olan ses kendi kopyasıyla biter). */
+  release(ids: SoundId[]): void {
+    for (const name of ids.flatMap((g) => GROUPS[g] as readonly string[])) {
+      this.samples.delete(name);
+      this.pending.delete(name);
+    }
   }
 
   /**
@@ -331,6 +392,40 @@ class SoundEngine {
     };
     src.start(Math.max(o.when ?? 0, ctx.currentTime), smp.loopStart + Math.max(0, o.offset ?? 0));
     return src;
+  }
+
+  /** Ekran açık kaldıkça dönen ortam sesi (görünüm açılışındaki hangar rüzgârı): yavaşça açılır, stop ile söner. */
+  ambience(id: SoundId, bus: Bus, fadeIn = 0.8): Ambience | null {
+    const ctx = this.ctx;
+    if (!ctx || !this.audible(bus)) return null;
+    const smp = this.sample(id);
+    if (!smp) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = smp.buffer;
+    src.loop = true;
+    src.loopStart = smp.loopStart;
+    src.loopEnd = smp.loopEnd;
+    const g = ctx.createGain();
+    const now = ctx.currentTime;
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(BASE_GAIN[id], now + fadeIn);
+    src.connect(g);
+    g.connect(this.buses[bus]);
+    src.onended = () => g.disconnect();
+    src.start(now, smp.loopStart);
+    let on = true;
+    return {
+      stop: (release = 0.35) => {
+        if (!on) return;
+        on = false;
+        const t = ctx.currentTime;
+        const v = g.gain.value;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(v, t);
+        g.gain.linearRampToValueAtTime(0, t + release);
+        src.stop(t + release + 0.05);
+      },
+    };
   }
 
   /** Düğme tıklaması: birincil düğmede daha tok bir şalter. Etiketli onay kutusu iki tıklama üretir: tekine ses. */

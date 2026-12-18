@@ -1426,7 +1426,7 @@ export function uploadTextures(list: THREE.Texture[]): Promise<void> {
 
 const texLoader = new THREE.TextureLoader();
 /** createImageBitmap seçenekleriyle güvenilir mi (GLTFLoader'ın sınaması: eski Safari ve Firefox seçenekleri yok sayıyor ya da bozuk uyguluyor). */
-const BITMAPS = (() => {
+export const BITMAPS = (() => {
   if (typeof createImageBitmap === 'undefined' || typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent;
   if (/^((?!chrome|android).)*safari/i.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1] ?? -1) < 17) return false;
@@ -11549,8 +11549,8 @@ function propDiscTexture(blades: number): THREE.Texture {
   discTex.set(blades, t);
   return t;
 }
-/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). */
-export const propU = { discSpin: { value: 0 } };
+/** Pervane diskinin yavaş dönüşü (radyan; çizici her karede ilerletir, bütün disklerde ortak). navLit: seyir lambalarının camı (1 yanık; yalnız satın alma hangarında söner, reveal.ts). */
+export const propU = { discSpin: { value: 0 }, navLit: { value: 1 } };
 
 const discMats = new Map<number, THREE.Material>();
 /**
@@ -11596,13 +11596,14 @@ function detailMaterial(detail: number): THREE.Material {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a3a, shininess: 36, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
+    shader.uniforms.navLit = propU.navLit;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 dk;\nvarying vec2 vDk;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDk = dk;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vDk;')
+      .replace('#include <common>', '#include <common>\nuniform float navLit;\nvarying vec2 vDk;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vDk.y;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb, vDk.x );\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, diffuseColor.rgb, vDk.x * navLit );\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'acDetail';
   return m;
@@ -11910,6 +11911,8 @@ export interface ModelShape {
   airframe: THREE.BufferGeometry[];
   /** Cam (kabin, camlı burun, taret kubbeleri). */
   glassGeos: THREE.BufferGeometry[];
+  /** Küçük parçalar (anten direği ve teli, namlular, pitot) ve pervaneler (göbek ve palalar, duruş açısında). */
+  details: THREE.BufferGeometry[];
   bb: THREE.Box3;
   props: { x: number; y: number; z: number; r: number }[];
   /** (y, z)'de gövdenin sağ yan yüzünün x'i (eksene en yakın, x > 0,2; ışın yoklaması, az çağrılır). */
@@ -11925,6 +11928,7 @@ export function modelShape(kind: string, detail = 0): ModelShape {
   return {
     airframe: [c.solid, ...joints.map((j) => j.solid)].filter((g): g is Geo => !!g),
     glassGeos: [c.glass, ...joints.map((j) => j.glass)].filter((g): g is Geo => !!g),
+    details: [c.detail, ...joints.map((j) => j.detail), ...c.joints.filter((j) => j.name.startsWith('pervane')).flatMap((j) => [j.solid, j.detail])].filter((g): g is Geo => !!g),
     bb: c.bb.clone(),
     props: c.props.map((p) => ({ x: p.x ?? 0, y: p.y ?? 0, z: p.z, r: p.r })),
     side: (y, z) => body.hull(y, z)?.point.x ?? null,

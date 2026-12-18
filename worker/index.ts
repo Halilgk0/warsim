@@ -23,7 +23,16 @@
 //   ödeme Polar'ın sayfasında yapılır; kart bilgisi buraya gelmez. 2026-12-02'den beri aylık abonelik: Polar'ın imzalı
 //   abonelik bildirimleri (subscription.*) support_subs'a, siparişler (order.*) support_orders'a yazılır; hesabın etkin seviyesi
 //   kurucu seviyesi (eski tek seferlik ödemeler) ile süresi dolmamış aboneliğin büyüğüdür (shared.ts tierOf).
+// - Günlük görevler (2026-12-14, /quests; src/net/quests.ts): her hesap her gün üç görev alır. İlerlemeyi oyun sayar ve bildirir,
+//   burada günün en yüksek değeri tutulur; biten görevin hangar anahtarını burası bir kez verir.
+// - Günlük mağaza (2026-12-18, /shop; src/net/shop.ts): günün dört görünümü herkese aynı, günde bir kez yenilenir, anahtarla alınır.
+//   Dörtlüyü istek değil bu kod hesaplar. Anahtar bakiyesi ve görünümler hesapta; her değişiklik deftere yazılır (key_ledger).
+// - Erken erişim (2026-12-18): anahtar, görünümler ve görevler ana oyundan ayrı (`wallet`): hesapta erken_* sütunları (her hesaba
+//   30 anahtar), tablolarda eksi hesap numarası. Orada alınan ana oyuna geçmez; anahtar satın alınmaz, yalnız görevlerden gelir.
 
+import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
+import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
+import { KEY_COST, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { codeMail } from './codeMail';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
@@ -62,6 +71,22 @@ const isEarly = (env: Env): boolean => env.EDITION === 'erken';
 const saveTable = (env: Env): string => (isEarly(env) ? 'saves_erken' : 'saves');
 /** Erken erişim sunucusuna giriş seviyesi (shared.ts EARLY_ACCESS_TIER). */
 const canEarly = (a: AccountRow): boolean => accountTier(a) >= EARLY_ACCESS_TIER;
+
+/**
+ * Anahtar, görünüm ve görevlerin cüzdanı (2026-12-18, kullanıcı: erken erişimde alınanlar ana oyuna geçmez). Erken erişim sitesi
+ * hesabın erken_* sütunlarını (her hesaba 30 anahtar, migration 0018) ve looks, key_ledger, quest_days, quest_claims tablolarında eksi
+ * hesap numarasını kullanır. Sürüm bir dağıtımda değişmez: her istekte `api` seçer.
+ */
+interface Wallet { keys: 'keys' | 'erken_keys'; rev: 'looks_rev' | 'erken_looks_rev'; roll: 'shop_roll' | 'erken_shop_roll'; sign: 1 | -1 }
+const MAIN_WALLET: Wallet = { keys: 'keys', rev: 'looks_rev', roll: 'shop_roll', sign: 1 };
+const EARLY_WALLET: Wallet = { keys: 'erken_keys', rev: 'erken_looks_rev', roll: 'erken_shop_roll', sign: -1 };
+let wallet = MAIN_WALLET;
+/** Cüzdanın tablolardaki hesap numarası (erken erişimde eksi). */
+const wid = (a: Pick<AccountRow, 'id'>): number => wallet.sign * a.id;
+/** Hesaptaki anahtar, görünüm listesinin sürümü ve mağazanın yenilendiği gün (migration 0018'den önce sütun yok: 0). */
+const keysOf = (a: AccountRow): number => a[wallet.keys] ?? 0;
+const revOf = (a: AccountRow): number => a[wallet.rev] ?? 0;
+const rollOf = (a: AccountRow): number => a[wallet.roll] ?? 0;
 
 interface AccountRow {
   id: number;
@@ -102,6 +127,14 @@ interface AccountRow {
   tester_at?: number;
   tester_how?: string | null;
   tester_from?: number | null;
+  /** Hangar anahtarı, görünüm listesinin sürümü, günlük mağazanın en son yenilendiği gün (migration 0018). */
+  keys?: number;
+  looks_rev?: number;
+  shop_roll?: number;
+  /** Erken erişim sitesinin aynı üç değeri (migration 0018; `wallet`). */
+  erken_keys?: number;
+  erken_looks_rev?: number;
+  erken_shop_roll?: number;
 }
 
 const NEWS_SEEN_MAX = 200;
@@ -215,7 +248,9 @@ const publicAccount = (a: AccountRow) => {
   const sub = a.sub_level ? { level: a.sub_level, until: a.sub_until ?? 0, end: a.sub_end ?? 0, renews: !!a.sub_renews } : undefined;
   return {
     name: a.name, key: a.name_key, created: a.created, lastLogin: a.last_login, noTutorial: !!a.no_tutorial, hasEmail: !!a.email, lang: a.lang, newsSeen: newsSeenList(a),
-    support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), pioneer: (a.support_tier ?? 0) > 0, sub, peak: supportPeak(a), badge: tier, slots: slotsFor(tier), contrib: a.contrib ?? 0,
+    support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), pioneer: (a.support_tier ?? 0) > 0, sub, peak: supportPeak(a), badge: tier, slots: accountSlots(a), contrib: a.contrib ?? 0,
+    // Hangar anahtarı ve günlük mağaza (migration 0018; uygulanmadan önce sütunlar yok). Erken erişim sitesinde kendi cüzdanı
+    keys: keysOf(a), looksRev: revOf(a), shopRoll: rollOf(a),
     // Test pilotu: yalnız işaretli hesaba (indirimin başladığı ve bittiği an; başlamadıysa from yok)
     tester: a.tester_at ? { from: a.tester_from ?? null, until: testerEnds(a.tester_from) } : undefined,
   };
@@ -234,6 +269,9 @@ const supportPeak = (a: Pick<AccountRow, 'support_cents' | 'support_peak'>): num
 
 /** Hesabın tutabileceği kayıt sayısı (abonelik bitince fazladan yerlerdeki kayıtlar silinmez). */
 const accountKeep = (a: AccountRow): number => keepFor(a.created, accountTier(a), supportPeak(a));
+
+/** Hesabın kayıt yeri sayısı: destekçi seviyesinin yerleri. */
+const accountSlots = (a: AccountRow, now = Date.now()): number => slotsFor(accountTier(a, now));
 
 /** Geçerli dil kodu ya da yok. */
 const langCode = (v: unknown): 'tr' | 'en' | null => (v === 'tr' || v === 'en' ? v : null);
@@ -492,6 +530,8 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   for (const r of live.results) await revokeSub(env, r.id);
   // Uçak istatistiği (migration 0017): ayrı, tablo yoksa (migration uygulanmadan) hesap silme yine sürer
   await env.DB.prepare('DELETE FROM campaign_aircraft WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
+  // Anahtar, görünümler ve günlük görevler (migration 0018; erken erişimin satırları eksi numarayla): tablo yoksa hesap silme yine sürer
+  for (const t of ['looks', 'key_ledger', 'quest_days', 'quest_claims']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id IN (?1, -?1)`).bind(a.id).run().catch(() => undefined);
   const done = await env.DB.batch([
     // saves_erken: erken erişim sunucusunun kayıtları (migration 0015)
     ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback', 'saves_erken'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
@@ -793,7 +833,7 @@ async function cleanupExpiredSaves(env: Env, now: number): Promise<void> {
  */
 async function listSaves(env: Env, a: AccountRow): Promise<Response> {
   const now = Date.now();
-  const n = slotsFor(accountTier(a, now));
+  const n = accountSlots(a, now);
   // Tutulabilecek kayıt: yer sayısı; 2026-11-25'ten önce açılmış hesapta en az 3, aboneliği biten hesapta en yüksek seviyesinin
   // yer sayısı (yer sayısının dışındakiler "eski yer": yalnız yüklenir)
   const keep = accountKeep(a);
@@ -837,7 +877,7 @@ async function putSave(req: Request, env: Env, a: AccountRow, id: string): Promi
   const created = typeof b.meta.created === 'number' ? b.meta.created : Date.now();
   const slot = validSlot(b.meta.slot) ? b.meta.slot : null;
   // Yer sayısının dışındaki yere yazılmaz (2026-11-24): eski hesabın üçüncü kaydı yalnız yüklenir ve silinir
-  const n = slotsFor(accountTier(a));
+  const n = accountSlots(a);
   if (slot !== null && slot > n) return fail(409, 'no_slot');
   if (!owner && slot !== null) {
     // Dolu yerin üstüne yazmak her zaman olur; boş yere yeni kayıt ancak kayıt sayısı tutulabilecek sayının altındaysa (eski
@@ -1203,6 +1243,239 @@ async function noteTester(req: Request, env: Env, a: AccountRow): Promise<Respon
   return json({ account: publicAccount(fresh ?? a) });
 }
 
+// ---------------------------------------------------------------- günlük görevler (2026-12-14; src/net/quests.ts)
+
+interface QuestDayRow {
+  day: number;
+  picks: string;
+  progress: string;
+  /** O gün değiştirilen görev (günde bir kez; null: hak duruyor). */
+  rerolled: string | null;
+}
+
+const questRowOf = (env: Env, a: AccountRow, day: number) =>
+  env.DB.prepare('SELECT day, picks, progress, rerolled FROM quest_days WHERE account_id = ? AND day = ?').bind(wid(a), day).first<QuestDayRow>();
+
+/** Günün satırı; yoksa görevleri hesaplanıp yazılır (aynı anda gelen iki istek aynı görevleri hesaplar, biri yazar). */
+async function questRow(env: Env, a: AccountRow, day: number): Promise<QuestDayRow> {
+  const r = await questRowOf(env, a, day);
+  if (r) return r;
+  const picks = dailyPicks(questSeed(a.name_key, a.created), day).join(',');
+  await env.DB.prepare('INSERT OR IGNORE INTO quest_days (account_id, day, picks, updated) VALUES (?, ?, ?, ?)').bind(wid(a), day, picks, Date.now()).run();
+  return (await questRowOf(env, a, day)) ?? { day, picks, progress: '{}', rerolled: null };
+}
+
+function questProgress(s: string): Record<string, unknown> {
+  try {
+    const o: unknown = JSON.parse(s);
+    return o && typeof o === 'object' && !Array.isArray(o) ? (o as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Satırın oyuna giden hâli: görevler, hedefle sınırlı ilerleme, anahtarı alınanlar, değiştirme hakkı kullanıldı mı. */
+function questStateOf(r: QuestDayRow, claimed: string[]): QuestDayState {
+  const picks = r.picks.split(',').filter((id) => QUEST_BY_ID[id]);
+  const prog = questProgress(r.progress);
+  return {
+    day: r.day, picks, progress: Object.fromEntries(picks.map((id) => [id, cleanProgress(id, prog[id]) ?? 0])),
+    claimed: claimed.filter((id) => picks.includes(id)), rerolled: !!r.rerolled,
+  };
+}
+
+/** Bildirim ve anahtar için geçerli gün: bugün ya da anahtarı hâlâ alınabilen önceki günler (Türkiye saati). */
+const questDayOk = (day: unknown, today: number): day is number => typeof day === 'number' && Number.isInteger(day) && day <= today && day >= today - CLAIM_DAYS;
+
+/** Görevin ilerleme JSON'undaki yolu. Kimlikler yalnız harf ve tire (quests.ts): tırnak içinde güvenle durur. */
+const questPath = (id: string): string => `$."${id}"`;
+
+/**
+ * Görevlerin durumu: bugün (yoksa yazılır) ve anahtarı hâlâ alınabilen önceki günler (yalnız varsa). now: sunucunun saati (oyun günü
+ * kendi saatine göre değil buna göre sayar); account: anahtar sayısı güncel hesap.
+ */
+async function questsReply(env: Env, a: AccountRow): Promise<Response> {
+  const now = Date.now();
+  const today = questDay(now);
+  const rows: QuestDayRow[] = [];
+  for (let d = today - CLAIM_DAYS; d < today; d++) {
+    const r = await questRowOf(env, a, d);
+    if (r) rows.push(r);
+  }
+  rows.push(await questRow(env, a, today));
+  const claims = (await env.DB.prepare('SELECT day, quest FROM quest_claims WHERE account_id = ? AND day >= ?').bind(wid(a), today - CLAIM_DAYS).all<{ day: number; quest: string }>()).results;
+  return json({
+    now, today,
+    days: rows.map((r) => questStateOf(r, claims.filter((c) => c.day === r.day).map((c) => c.quest))), account: publicAccount(await reload(env, a)),
+  });
+}
+
+/**
+ * İlerleme bildirimi: { day, progress: { görev: sayı } }. Yalnız o günün görevleri, hedefle sınırlı; sunucu her görevin en yüksek
+ * değerini tutar (iki cihazdan gelen bildirim birbirini geri götürmez). Tek istekte, birbirini beklemeden.
+ */
+async function questProgressPut(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ day?: unknown; progress?: unknown }>(req);
+  const today = questDay(Date.now());
+  if (!b || !questDayOk(b.day, today) || !b.progress || typeof b.progress !== 'object') return fail(400, 'bad_quest');
+  const row = await questRow(env, a, b.day);
+  const picks = row.picks.split(',');
+  const have = questProgress(row.progress);
+  const sets: D1PreparedStatement[] = [];
+  for (const [id, v] of Object.entries(b.progress as Record<string, unknown>)) {
+    if (!picks.includes(id)) continue;
+    const n = cleanProgress(id, v);
+    if (n === null || n <= (cleanProgress(id, have[id]) ?? 0)) continue;
+    sets.push(env.DB.prepare(
+      'UPDATE quest_days SET progress = json_set(progress, ?1, MAX(COALESCE(json_extract(progress, ?1), 0), ?2)), updated = ?3 WHERE account_id = ?4 AND day = ?5',
+    ).bind(questPath(id), n, Date.now(), wid(a), b.day));
+  }
+  if (sets.length) await env.DB.batch(sets);
+  return questsReply(env, a);
+}
+
+/**
+ * Biten görevin anahtarı: { day, quest }. Bir görevin anahtarı bir kez verilir (yinelenen istek aynı yanıtı alır, anahtar eklemez).
+ * Satır yalnız görev o günün görevleri arasındaysa ve hedefine ulaştıysa yazılır: arada görev değiştirilirse anahtar verilmez.
+ */
+async function questClaim(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ day?: unknown; quest?: unknown }>(req);
+  const now = Date.now();
+  const today = questDay(now);
+  if (!b || !questDayOk(b.day, today) || typeof b.quest !== 'string') return fail(400, 'bad_quest');
+  const q = QUEST_BY_ID[b.quest];
+  const row = await questRowOf(env, a, b.day);
+  if (!q || !row || !row.picks.split(',').includes(q.id)) return fail(404, 'no_quest');
+  if ((cleanProgress(q.id, questProgress(row.progress)[q.id]) ?? 0) < q.target) return fail(409, 'quest_open');
+  // credited 0 olan satır yalnız bu işlemde yazılandır: anahtar ve defter satırı ona bağlı. ?1: cüzdanın numarası, hesap satırı ayrı.
+  const fresh = 'EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = ?2 AND quest = ?3 AND credited = 0)';
+  const w = wid(a);
+  const K = wallet.keys;
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO quest_claims (account_id, day, quest, at) SELECT ?1, ?2, ?3, ?4 FROM quest_days
+         WHERE account_id = ?1 AND day = ?2 AND (',' || picks || ',') LIKE ?5 AND COALESCE(json_extract(progress, ?6), 0) >= ?7`,
+    ).bind(w, b.day, q.id, now, `%,${q.id},%`, questPath(q.id), q.target),
+    env.DB.prepare(
+      `INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?1, ?4, ${K} + ?4, 'quest', ?2 || ':' || ?3, ?5 FROM accounts WHERE id = ?6 AND ${fresh}`,
+    ).bind(w, b.day, q.id, QUEST_KEYS, now, a.id),
+    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ?4 WHERE id = ?5 AND ${fresh}`).bind(w, b.day, q.id, QUEST_KEYS, a.id),
+    env.DB.prepare('UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = ? AND quest = ?').bind(w, b.day, q.id),
+  ]);
+  return questsReply(env, a);
+}
+
+/**
+ * Görev değiştir: { day, quest } (quests.ts rerollPick; 2026-12-14 kullanıcı kararı: günde bir kez, bedava). Yalnız bugünün bitmemiş
+ * ve anahtarı alınmamış görevi. Yanıtı kaybolan istek yinelenince aynı yanıtı alır. Satır tek koşullu yazımla değişir: arada görev
+ * biterse, anahtarı alınırsa ya da öbür cihaz değiştirirse yazılmaz.
+ */
+async function questReroll(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ day?: unknown; quest?: unknown }>(req);
+  const today = questDay(Date.now());
+  if (!b || b.day !== today || typeof b.quest !== 'string') return fail(400, 'bad_quest');
+  const q = QUEST_BY_ID[b.quest];
+  if (!q) return fail(404, 'no_quest');
+  const seed = questSeed(a.name_key, a.created);
+  for (let turn = 0; turn < 2; turn++) {
+    const row = await questRow(env, a, today);
+    if (row.rerolled === q.id) return questsReply(env, a);
+    const picks = row.picks.split(',');
+    if (!picks.includes(q.id)) return fail(404, 'no_quest');
+    if (row.rerolled) return fail(409, 'reroll_used');
+    const claimed = await env.DB.prepare('SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = ? AND quest = ?').bind(wid(a), today, q.id).first();
+    if (claimed || (cleanProgress(q.id, questProgress(row.progress)[q.id]) ?? 0) >= q.target) return fail(409, 'quest_done');
+    const prev = await questRowOf(env, a, today - 1);
+    const next = rerollPick(seed, today, picks, q.id, prev ? prev.picks.split(',') : dailyPicks(seed, today - 1));
+    if (!next) return fail(409, 'reroll_none');
+    const done = await env.DB.prepare(
+      `UPDATE quest_days SET picks = ?1, rerolled = ?2, updated = ?3 WHERE account_id = ?4 AND day = ?5 AND picks = ?6 AND rerolled IS NULL
+         AND COALESCE(json_extract(progress, ?7), 0) < ?8 AND NOT EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?4 AND day = ?5 AND quest = ?2)`,
+    ).bind(picks.map((id) => (id === q.id ? next : id)).join(','), q.id, Date.now(), wid(a), today, row.picks, questPath(q.id), q.target).run();
+    if (done.meta.changes) return questsReply(env, a);
+  }
+  return fail(409, 'reroll_used');
+}
+
+// ---------------------------------------------------------------- günlük mağaza ve görünümler (src/net/shop.ts, src/looksSync.ts)
+
+/** Hesabın işlemden sonraki hâli. */
+const reload = async (env: Env, a: AccountRow): Promise<AccountRow> =>
+  (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first<AccountRow>()) ?? a;
+
+/** Oyuncunun görünümleri ve uçaklara takılı olanlar. */
+async function looksReply(env: Env, a: AccountRow): Promise<Response> {
+  const rows = (await env.DB.prepare('SELECT plane, look, worn FROM looks WHERE account_id = ? ORDER BY at').bind(wid(a)).all<{ plane: string; look: string; worn: number }>()).results;
+  return json({
+    rev: revOf(a), owned: rows.map((r) => lookKey(r.plane, r.look)),
+    worn: Object.fromEntries(rows.filter((r) => r.worn).map((r) => [r.plane, r.look])),
+  });
+}
+
+/** Gün dönerken yola çıkmış alım: önceki günün görünümü bu kadar süre daha alınır. */
+const SHOP_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * Günlük mağazadan görünüm al: { day, plane, look }. Görünüm o gün bu hesabın dörtlüsünde olmalı (shop.ts dailyOffers; yenilediyse
+ * ikinci dörtlü). Hesapta zaten varsa yanıtı kaybolan alımın yinelenmesidir: hesap döner, anahtar gitmez. Görünüm, defter ve bakiye
+ * tek işlemde yazılır; satır anahtar düşülene dek `keys IS NULL` durur, iki cihazdan aynı anda gelen istek iki kez ödetmez.
+ */
+async function shopBuy(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ day?: unknown; plane?: unknown; look?: unknown }>(req);
+  if (!b || typeof b.plane !== 'string' || typeof b.look !== 'string' || !isLook(b.plane, b.look)) return fail(400, 'bad_look');
+  const { plane, look } = b as { plane: string; look: string };
+  const w = wid(a);
+  const owned = (): Promise<unknown> => env.DB.prepare('SELECT 1 AS x FROM looks WHERE account_id = ? AND plane = ? AND look = ?').bind(w, plane, look).first();
+  if (await owned()) return json({ account: publicAccount(a) });
+  const now = Date.now();
+  const today = shopDay(now);
+  const day = b.day === today || (b.day === today - 1 && now < shopDayEnd(today - 1) + SHOP_GRACE_MS) ? (b.day as number) : null;
+  const offer = day === null ? null : dailyOffers(day, rollOf(a) === day ? 1 : 0).find((o) => o.spec === plane && o.skin === look);
+  if (!offer) return fail(409, 'offer_gone', { account: publicAccount(a) });
+  const cost = KEY_COST[offer.rarity];
+  const short = (r: AccountRow): Response => fail(402, 'not_enough_keys', { need: cost, have: Math.max(0, keysOf(r)), account: publicAccount(r) });
+  if (keysOf(a) < cost) return short(a);
+  // ?1 hesap satırı, ?2 uçak, ?3 görünüm, ?4 bedel; cüzdanın numarası (erken erişimde eksi) `open`ın verilen sırasında
+  const { keys: K, rev: R } = wallet;
+  const open = (n: number): string => `EXISTS (SELECT 1 FROM looks WHERE account_id = ?${n} AND plane = ?2 AND look = ?3 AND keys IS NULL)`;
+  const done = await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO looks (account_id, plane, look, worn, at) SELECT ?6, ?2, ?3, 0, ?5 FROM accounts WHERE id = ?1 AND ${K} >= ?4`).bind(a.id, plane, look, cost, now, w),
+    env.DB.prepare(`INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?6, -?4, ${K} - ?4, 'look', ?2 || ':' || ?3, ?5 FROM accounts WHERE id = ?1 AND ${open(6)}`)
+      .bind(a.id, plane, look, cost, now, w),
+    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} - ?4, ${R} = ${R} + 1 WHERE id = ?1 AND ${open(5)}`).bind(a.id, plane, look, cost, w),
+    env.DB.prepare('UPDATE looks SET keys = ? WHERE account_id = ? AND plane = ? AND look = ? AND keys IS NULL').bind(cost, w, plane, look),
+  ]);
+  const fresh = await reload(env, a);
+  // Satır yazılmadıysa aynı anda gelen öteki istek ya aynı görünümü aldı ya da anahtarı harcadı
+  if (!done[0].meta.changes && !(await owned())) return short(fresh);
+  return json({ account: publicAccount(fresh) });
+}
+
+/** Günün bedava yenilemesi: { day }. Günde bir (yinelenen istek aynı yanıtı alır); hesabın dörtlüsü o gün ikincisi olur. */
+async function shopRoll(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ day?: unknown }>(req);
+  const day = shopDay(Date.now());
+  if (b?.day !== day) return fail(409, 'offer_gone', { account: publicAccount(a) });
+  const R = wallet.roll;
+  await env.DB.prepare(`UPDATE accounts SET ${R} = ?1 WHERE id = ?2 AND ${R} < ?1`).bind(day, a.id).run();
+  return json({ account: publicAccount(await reload(env, a)) });
+}
+
+/** Görünüm tak ya da çıkar: `set` uçak → görünüm (boş: çıkar). Sahip olunmayan görünüm takılmaz. Güncel listenin tamamı döner. */
+async function wearLooks(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ set?: Record<string, unknown> }>(req);
+  const set = Object.entries(b?.set && typeof b.set === 'object' ? b.set : {});
+  if (!set.length || set.length > 300 || set.some(([p, l]) => p.length > 40 || typeof l !== 'string' || l.length > 40)) return fail(400, 'bad_look');
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE looks SET worn = COALESCE(look = (SELECT value FROM json_each(?2) WHERE key = looks.plane), 0)
+       WHERE account_id = ?1 AND plane IN (SELECT key FROM json_each(?2))`,
+    ).bind(wid(a), JSON.stringify(Object.fromEntries(set))),
+    env.DB.prepare(`UPDATE accounts SET ${wallet.rev} = ${wallet.rev} + 1 WHERE id = ?`).bind(a.id),
+  ]);
+  return looksReply(env, await reload(env, a));
+}
+
 /** Aboneliği yönet: Polar'ın müşteri sayfası (iptal, iptali geri alma, kart, faturalar); kısa ömürlü oturum adresi. */
 async function supportPortal(env: Env, a: AccountRow): Promise<Response> {
   if (!env.POLAR_TOKEN) return fail(503, 'support_off');
@@ -1515,6 +1788,42 @@ async function adminTester(req: Request, env: Env, url: URL): Promise<Response> 
   return fail(405, 'method');
 }
 
+/** Defterin son satırları, okunur biçimde (tablo yoksa boş). */
+async function ledgerLines(env: Env, a: AccountRow): Promise<string[]> {
+  const rows = await env.DB.prepare('SELECT delta, balance, reason, ref, at FROM key_ledger WHERE account_id = ? ORDER BY id DESC LIMIT 20').bind(wid(a))
+    .all<{ delta: number; balance: number; reason: string; ref: string | null; at: number }>().catch(() => null);
+  return (rows?.results ?? []).map((r) => `${new Date(r.at).toISOString()}  ${r.delta > 0 ? '+' : ''}${r.delta} → ${r.balance}  ${r.reason}${r.ref ? ` (${r.ref})` : ''}`);
+}
+
+/** Yönetici bilgisi: hangar anahtarı, görünümler ve defteri (migration 0018; isteğin geldiği sitenin cüzdanı). */
+async function keyInfo(env: Env, a: AccountRow): Promise<Record<string, unknown>> {
+  const looks = await env.DB.prepare('SELECT plane, look, keys, at FROM looks WHERE account_id = ? ORDER BY at DESC').bind(wid(a)).all<{ plane: string; look: string; keys: number | null; at: number }>().catch(() => null);
+  return {
+    balance: keysOf(a), looks: `${looks?.results.length ?? 0}/${LOOK_TOTAL}`,
+    lastLooks: (looks?.results ?? []).slice(0, 10).map((r) => `${new Date(r.at).toISOString()}  ${lookKey(r.plane, r.look)} (${r.keys ?? '?'} anahtar)`),
+    ledger: await ledgerLines(env, a),
+  };
+}
+
+/** Yönetici: hangar anahtarı ekler, düşer (destek); defterde 'admin' ve notuyla. Erken erişim sitesinden çağrılınca onun cüzdanı. */
+async function adminGrant(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
+  if (req.method !== 'POST') return fail(405, 'method');
+  const n = Number(url.searchParams.get('n'));
+  const note = (url.searchParams.get('note') ?? '').trim().slice(0, 200);
+  if (!Number.isInteger(n) || !n || Math.abs(n) > 100_000) return fail(400, 'bad_number');
+  if (!note) return fail(400, 'no_note');
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE name_key = ?').bind(nameKey(url.searchParams.get('name') ?? '')).first<AccountRow>();
+  if (!a) return fail(404, 'no_account');
+  const K = wallet.keys;
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?5, ?1, ${K} + ?1, 'admin', ?2, ?3 FROM accounts WHERE id = ?4`).bind(n, note, Date.now(), a.id, wid(a)),
+    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ? WHERE id = ?`).bind(n, a.id),
+  ]);
+  const fresh = await reload(env, a);
+  return json({ name: a.name, before: keysOf(a), balance: keysOf(fresh) });
+}
+
 async function admin(req: Request, env: Env, url: URL): Promise<Response> {
   if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
   const name = url.searchParams.get('name') ?? '';
@@ -1533,6 +1842,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
       .bind(a.id).all<{ id: string; net_cents: number; refunded_cents: number; currency: string; status: string; created: number; play_sec_at: number | null; sub_id: string | null }>();
     const subs = await env.DB.prepare('SELECT * FROM support_subs WHERE account_id = ? ORDER BY started DESC').bind(a.id).all<SubRow>();
     const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
+    const keys = await keyInfo(env, a);
     return json({
       name: a.name, email: a.email, lang: a.lang, legalVersion: a.legal_version, newsOpt: !!a.news_opt,
       created: new Date(a.created).toISOString(), lastLogin: new Date(a.last_login).toISOString(), stats,
@@ -1544,6 +1854,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
         paidAt: new Date(o.created).toISOString(), daysSince: Math.floor((Date.now() - o.created) / DAY_MS),
         playedSinceMin: o.play_sec_at === null ? null : Math.round(((stats?.play_sec ?? 0) - o.play_sec_at) / 60),
       })) },
+      keys,
       saves: saves.results.map((r) => {
         const m = JSON.parse(r.meta);
         return { title: m.title, created: new Date(m.created).toISOString(), mapId: m.mapId, mapSize: m.mapSize, enemies: m.enemies, gameTime: m.gameTime };
@@ -1561,6 +1872,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const m = req.method;
+  wallet = isEarly(env) ? EARLY_WALLET : MAIN_WALLET;
   if (path === '/news/unsubscribe') return newsUnsubscribe(req, env, url);
   if (m === 'POST' && path === '/email/code') return emailCode(req, env);
   if (m === 'POST' && path === '/feedback') return sendFeedback(req, env);
@@ -1572,6 +1884,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/logout') return logout(req, env);
   if (path === '/admin/feedback') return adminFeedback(req, env);
   if (path === '/admin/tester') return adminTester(req, env, url);
+  if (path === '/admin/keys') return adminGrant(req, env, url);
   if (path === '/admin') return admin(req, env, url);
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
@@ -1598,6 +1911,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   // Erken erişimde yalnız oynama süresi sayılır (reportStats)
   if (m === 'POST' && path === '/stats') return reportStats(req, env, a);
+  // Görevler, görünümler ve mağaza: erken erişimde yalnız 3. seviyeye (kendi cüzdanıyla, `wallet`)
+  if (isEarly(env) && /^\/(quests|looks|shop)(\/|$)/.test(path) && !canEarly(a)) return fail(403, 'need_tier');
+  if (m === 'GET' && path === '/quests') return questsReply(env, a);
+  if (m === 'PUT' && path === '/quests/progress') return questProgressPut(req, env, a);
+  if (m === 'POST' && path === '/quests/claim') return questClaim(req, env, a);
+  if (m === 'POST' && path === '/quests/reroll') return questReroll(req, env, a);
+  if (m === 'GET' && path === '/looks') return looksReply(env, a);
+  if (m === 'PUT' && path === '/looks/worn') return wearLooks(req, env, a);
+  if (m === 'POST' && path === '/shop/buy') return shopBuy(req, env, a);
+  if (m === 'POST' && path === '/shop/roll') return shopRoll(req, env, a);
   if (m === 'POST' && path === '/tester') return noteTester(req, env, a);
   if (m === 'POST' && path === '/support/checkout') return supportCheckout(req, env, a);
   if (m === 'POST' && path === '/support/portal') return supportPortal(env, a);

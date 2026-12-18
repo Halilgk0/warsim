@@ -8,6 +8,8 @@
 //   node tools/admin.mjs test-pilotlari           test pilotu rozetli hesaplar (e-postayla: Play Console'daki testçi listesiyle karşılaştır)
 //   node tools/admin.mjs test-pilotu "Oyuncu Adı"        elle rozet ver (Play uygulamasından girmeyen testçi); indirim sonraki girişinde başlar
 //   node tools/admin.mjs test-pilotu-kaldir "Oyuncu Adı" rozeti ve indirimi kaldır (testçi olmadığı anlaşılan hesap)
+//   node tools/admin.mjs anahtar "Oyuncu Adı" 2 "neden"         hangar anahtarı ekler (-2: düşer; ör. hatayla gitmeyen görev
+//                                                 anahtarı); nedeni anahtar defterinde kalır, bakiye ve son hareketler "bilgi"de.
 //
 // Ortam değişkenleri: WARSIM_ADMIN_KEY (Cloudflare'de worker'ın ADMIN_KEY sırrı; verilmezse ~/.warsimbox-admin-key
 // dosyasından okunur) ve WARSIM_API (varsayılan https://warsimbox.com/api; yerelde http://localhost:8787/api).
@@ -26,7 +28,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const [cmd, name, confirm] = process.argv.slice(2);
+const [cmd, name, confirm, reason] = process.argv.slice(2);
 const API = process.env.WARSIM_API ?? 'https://warsimbox.com/api';
 const KEY_FILE = join(homedir(), '.warsimbox-admin-key');
 const KEY = process.env.WARSIM_ADMIN_KEY ?? (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8').trim() : undefined);
@@ -76,6 +78,23 @@ if (['test-pilotlari', 'test-pilotu', 'test-pilotu-kaldir'].includes(cmd) && KEY
     }
   } else if (cmd === 'test-pilotu') console.log(j.already ? `${j.name} zaten test pilotu.` : `${j.name} test pilotu oldu: rozet ve 14 günlük indirim oyuna sonraki girişinde başlar.`);
   else console.log(j.was ? `${j.name}: rozet ve indirim kaldırıldı.` : `${j.name} zaten test pilotu değildi.`);
+  process.exit(0);
+}
+// Hangar anahtarı: elle ekleme ya da düşme (destek, hatayla gitmeyen görev anahtarı). Erken erişimin ayrı bakiyesi için
+// WARSIM_API=https://erken.warsimbox.com/api
+if (cmd === 'anahtar' && KEY) {
+  const n = Number(confirm);
+  if (!name || !Number.isInteger(n) || !n || !reason?.trim()) {
+    console.log('Kullanım: node tools/admin.mjs anahtar "Oyuncu Adı" 2 "neden"');
+    process.exit(1);
+  }
+  const r = await fetch(`${API}/admin/keys?name=${encodeURIComponent(name)}&n=${n}&note=${encodeURIComponent(reason.trim())}`, { method: 'POST', headers: { 'x-admin-key': KEY } });
+  const j = await r.json().catch(() => ({ error: `yanıt okunamadı (${r.status})` }));
+  if (!r.ok) {
+    console.log(j.error === 'no_account' ? 'Bu adla hesap yok.' : j.error === 'forbidden' ? 'Yönetici anahtarı yanlış.' : `Hata: ${j.error}`);
+    process.exit(1);
+  }
+  console.log(`${j.name}: ${j.before} → ${j.balance} anahtar.`);
   process.exit(0);
 }
 if (!KEY || !name || !['bilgi', 'sifirla', 'sil'].includes(cmd)) {

@@ -360,6 +360,78 @@
    382611
   ]
  },
+ "spot1": {
+  "len": 2.7,
+  "loop": false,
+  "src": [
+   49013,
+   381447
+  ]
+ },
+ "spot2": {
+  "len": 2.7,
+  "loop": false,
+  "src": [
+   49013,
+   381447
+  ]
+ },
+ "spot3": {
+  "len": 2.7,
+  "loop": false,
+  "src": [
+   49013,
+   381447
+  ]
+ },
+ "hangar_wind": {
+  "len": 36,
+  "loop": true,
+  "src": [
+   108668
+  ]
+ },
+ "door_up1": {
+  "len": 1.5,
+  "loop": false,
+  "src": [
+   315943,
+   383802,
+   407313
+  ]
+ },
+ "door_up2": {
+  "len": 1.5,
+  "loop": false,
+  "src": [
+   315943,
+   383802,
+   407313
+  ]
+ },
+ "door_down1": {
+  "len": 1.3,
+  "loop": false,
+  "src": [
+   315943,
+   407313
+  ]
+ },
+ "door_down2": {
+  "len": 1.3,
+  "loop": false,
+  "src": [
+   315943,
+   407313
+  ]
+ },
+ "music_box": {
+  "len": 36,
+  "loop": true,
+  "src": [
+   150026
+  ]
+ },
  "ui_click": {
   "len": 0.08,
   "loop": false,

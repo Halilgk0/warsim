@@ -26,13 +26,17 @@ import { autoSlotFor } from '../saveSlots';
 import { NEWS, newsCard, syncNewsMarks } from './news';
 import { enterFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen';
 import { $, esc, focusField } from './dom';
-import { GIFT_ICON } from './customize';
+import { SHOP_ICON, SHOP_ON, shopCard } from './shop';
+import { keyCount } from '../hangarKeys';
+import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
+import { refreshQuests } from '../questStore';
+import { QUESTS_ON } from '../questTracker';
 import { LANG, L, count, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
 import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
-import { EARLY, EARLY_FEATURES, EARLY_URL, MAIN_URL } from '../edition';
+import { EARLY, EARLY_FEATURES, EARLY_URL, LOOKS, MAIN_URL } from '../edition';
 import { IN_PLAY_APP } from '../platform';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
@@ -53,6 +57,10 @@ interface Draft { name: string; enemies: number; mapId: string; size?: number }
 const TUT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .6 3-1.8 6-1.8 9-.6v13c-3-1.2-6-1.2-9 .6-3-1.8-6-1.8-9-.6z"/><path d="M12 6.1v13.1"/></svg>';
 /** Özelleştirme: süs topu (askısı ve parıltısıyla). */
 const CZ_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 5.2h3.6v2.6h-3.6z"/><path d="M12 5.2V2.8"/><circle cx="12" cy="14.6" r="6.8"/><path d="M5.6 12.6c2.2 1.4 4.4 1.4 6.4 0s4.2-1.4 6.4 0"/><path d="M8.6 16.4l.6.6M14.6 16.6l1-1"/></svg>';
+/** Haberler: kıvrık kenarlı gazete, manşet kutusu ve satırlar (dar ekranda üst çubukta yalnız simge). */
+const NEWS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M7 4.5h13v13.8a1.7 1.7 0 0 1-1.7 1.7H5a2 2 0 0 1-2-2V9h4"/><path d="M7 4.5V18a2 2 0 0 1-2 2"/><path d="M10 8h7v3.4h-7z"/><path d="M10 14.6h7M10 17.2h4.6"/></svg>';
+/** Geri bildirim: konuşma balonu (dar ekranda üst çubukta yalnız simge). */
+const FB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.4H13"/></svg>';
 
 /** Seçilen harita büyüklüğü bu tarayıcıda hatırlanır. */
 const SIZE_KEY = 'warsim.mapSize';
@@ -154,6 +162,9 @@ const calendarWinter = (): boolean => SEASONS && settings.graphics.winter && xma
 /** Sandbox düğmesinin sağındaki kilit (seviyesi yetmeyen hesapta ve misafirde). */
 const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M6 11h12v9H6z"/><path d="M12 14.6v2.2"/></svg>';
 
+/** Görevler düğmesinin köşesinde (geniş ekranda Geri bildirim'in altında, dar ekranda üst çubukta) anahtarı alınabilecek görev sayısı. */
+const questDot = (n: number): string => `<i class="mm-qb-dot${n > 0 ? '' : ' hidden'}" aria-hidden="true">${n > 0 ? n : ''}</i>`;
+
 export class MainMenu {
   isOpen = false;
   private el = $('mainmenu');
@@ -162,8 +173,12 @@ export class MainMenu {
   private size = savedSize();
   private name = '';
   private tab: Tab = 'new';
+  /** Son çizilen sekme: aynı sekme yeniden çizilince kartın kaydırması korunur. */
+  private drawnTab: Tab | null = null;
   private error = '';
   private notice = '';
+  /** Görevleri sunucudan istenen hesap (menü açılınca hesap başına bir kez). */
+  private questFetched = '';
   /** Önizlemedeki rastgele başlangıç dizilişi (oyun başlarken aynısı kullanılır). */
   private layout: (StartLayout & { enemies: number; at: { x: number; z: number } | null }) | null = null;
   /**
@@ -385,6 +400,25 @@ export class MainMenu {
   /** Erken erişim sunucusu ve hesapta 3. seviye yok (misafir de): menü yalnız kapıyı gösterir. */
   private gated(): boolean {
     return EARLY && !earlyAccess(accountTier());
+  }
+
+  /** Görevler değişti (sunucunun yanıtı, anahtar alındı, gün döndü): görevler düğmelerindeki sayı. */
+  /** Hesaptaki bakiye değişti (anahtar; game.ts watchAccount): yalnız sayılar ve görev işaretleri yenilenir. */
+  syncWallet(): void {
+    if (!this.isOpen) return;
+    const acc = currentAccount();
+    const k = this.el.querySelector('.mm-shop-keys b');
+    if (k) k.textContent = String(keyCount(acc));
+    this.syncQuests();
+  }
+
+  syncQuests(): void {
+    const n = questsReady();
+    for (const dot of this.el.querySelectorAll<HTMLElement>('.mm-qb-dot')) dot.outerHTML = questDot(n);
+    // Geniş ekrandaki düğmede bugünün görevleri (biten yeşil) ve ipucu
+    const marks = this.el.querySelector<HTMLElement>('.mm-qmarks');
+    if (marks) marks.outerHTML = questMarks();
+    this.el.querySelector<HTMLElement>('.mm-quests')?.setAttribute('title', questMarksTitle());
   }
 
   /**
@@ -1095,14 +1129,16 @@ export class MainMenu {
       case 'news':
         this.game.news.open();
         return;
-      case 'giftbox':
-        if (EARLY && !this.gated()) {
-          this.game.customize.nation = this.nation;
-          this.game.giftBox.open(this.nation);
-        }
-        return;
       case 'customize':
-        if (EARLY && !this.gated()) this.game.customize.open(this.nation);
+        if (LOOKS && !this.gated()) this.game.customize.open(this.nation);
+        return;
+      case 'shop':
+        if (SHOP_ON && !this.gated()) this.game.shop.open();
+        return;
+      case 'quests':
+        if (QUESTS_ON && !this.gated()) {
+          this.game.questBox.open();
+        }
         return;
       case 'feedback':
         this.game.feedback.open();
@@ -1137,7 +1173,7 @@ export class MainMenu {
     if (dealUntil) this.dealTimer = window.setTimeout(() => this.render(), dealUntil - Date.now() + 500);
     const deal = dealUntil && accountTier(acc) < 3 ? `<em class="sp-off">${L('%20', '20%')}</em>` : '';
     const fs = fullscreenSupported()
-      ? `<button class="mm-login" data-mm="fullscreen" title="${L('Tam ekran', 'Fullscreen')}">${isFullscreen() ? L('Tam ekrandan çık', 'Exit fullscreen') : `⛶ ${L('Tam ekran', 'Fullscreen')}`}</button>`
+      ? `<button class="mm-login mm-fs" data-mm="fullscreen" title="${isFullscreen() ? L('Tam ekrandan çık', 'Exit fullscreen') : L('Tam ekran', 'Fullscreen')}">⛶<span> ${isFullscreen() ? L('Tam ekrandan çık', 'Exit fullscreen') : L('Tam ekran', 'Fullscreen')}</span></button>`
       : '';
     // Dil: iki yarım (EN | TR), seçili dilin yarısı koyu; üst çubuktaki düğmelerin en solunda
     const lang = `<button class="mm-login mm-lang ${LANG}" data-mm="lang" title="${L('Dil: Türkçe (İngilizceye geç)', 'Language: English (switch to Turkish)')}"
@@ -1151,11 +1187,20 @@ export class MainMenu {
       : '';
     // Erken erişimde ana oyuna dönüş düğmesi; ansiklopedi bağlantısı yalnız ana sitede (telefonda üst çubuk sığsın)
     const back = EARLY ? `<button class="mm-login" data-mm="main">${L('Ana oyun', 'Main game')}</button>` : '';
-    // Özelleştirme (erken erişim): geniş ekranda haber kutusunun altında kart, dar ekranda üst çubukta simge
-    const custom = EARLY && !this.gated();
-    const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>`
-      + `<button class="mm-login tut-btn mm-cz-btn mm-gb-btn" data-mm="giftbox" title="${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}" aria-label="${L('İkmal sandığı', 'Supply crate')}">${GIFT_ICON}<span>${L('Sandık', 'Crate')}</span></button>` : '';
-    const newsBtn = `${lang}${back}${sup}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login mm-news-btn" data-mm="news">${L('Haberler', 'News')}</button><button class="mm-login mm-fb-btn" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>`;
+    // Günlük mağaza ve özelleştirme: geniş ekranda haber kutusunun altında kart, dar ekranda üst çubukta simge
+    const custom = LOOKS && !this.gated();
+    const shop = SHOP_ON && !this.gated();
+    const quests = QUESTS_ON && !this.gated();
+    const shopBtn = shop ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="shop" title="${L('Günlük mağaza', 'Daily shop')}" aria-label="${L('Günlük mağaza', 'Daily shop')}">${SHOP_ICON}<span>${L('Mağaza', 'Shop')}</span></button>` : '';
+    const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>` : '';
+    // Günlük görevler: geniş ekranda Geri bildirim'in altında düğme, dar ekranda üst çubukta simge
+    const questBtn = quests ? `<button class="mm-login tut-btn mm-cz-btn mm-qb-btn" data-mm="quests" title="${L('Günlük görevler', 'Daily quests')}" aria-label="${L('Günlük görevler', 'Daily quests')}">${QUEST_ICON}<span>${L('Görevler', 'Quests')}</span>${questDot(questsReady())}</button>` : '';
+    // Görevlerin sunucudaki hâli hesap başına bir kez (sonra pencere açılınca ve harekâta girince)
+    if (quests && acc && this.questFetched !== acc.key) {
+      this.questFetched = acc.key;
+      void refreshQuests();
+    }
+    const newsBtn = `${lang}${back}${sup}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
@@ -1250,16 +1295,20 @@ export class MainMenu {
     const faKey = !fa ? null : fa.dataset.mm
       ? `[data-mm="${fa.dataset.mm}"]${fa.dataset.v !== undefined ? `[data-v="${fa.dataset.v}"]` : ''}${fa.dataset.i !== undefined ? `[data-i="${fa.dataset.i}"]` : ''}`
       : fa.getAttribute('name') ? `[name="${fa.getAttribute('name')}"]${fa.dataset.i !== undefined ? `[data-i="${fa.dataset.i}"]` : ''}` : null;
+    // Aynı sekme yeniden çizilince kart kaydırıldığı yerde kalsın (telefonda kiralama kutusu Kayıtlar'ın altında; işlemden sonra başa atlıyordu)
+    const prevCard = this.el.querySelector<HTMLElement>('.mm-card');
+    const keepScroll = prevCard && this.drawnTab === this.tab ? prevCard.scrollTop : 0;
     this.el.innerHTML = `
       <div class="mm-veil"></div>
       <div class="mm-top"><h1 class="mm-brand">WarSimBox${EARLY ? ` <button class="mm-ea" data-mm="welcome" title="${L('Erken erişim hakkında', 'About early access')}">${L('Erken erişim', 'Early access')}</button>` : ''}</h1>${top}</div>
       <div class="mm-news">
         <div class="mm-label">${L('Haberler', 'News')}</div>
         ${newsCard(NEWS[0], `data-mm="news" title="${L('Bütün haberler', 'All news')}"`, true)}
-        ${custom ? `<button class="mm-cz" data-mm="customize"><i class="mm-cz-lights" aria-hidden="true"></i><span>${CZ_ICON}<b>${L('Özelleştirme', 'Customise')}</b></span><small>${L('Yılbaşı görünümleri: ışıklar, süsler, kar', 'Holiday looks: lights, ornaments, snow')}</small></button>
-          <button class="mm-cz mm-gb" data-mm="giftbox"><i class="mm-gb-ribbon" aria-hidden="true"></i><span>${GIFT_ICON}<b>${L('Yılbaşı ikmal sandığı', 'New Year supply crate')}</b><em>${L('Ücretsiz', 'Free')}</em></span><small>${L('Mağaza: sandık al ve aç, içinden bir yılbaşı görünümü çıksın', 'Shop: get a crate and open it for a holiday look')}</small></button>` : ''}
+        ${shop ? shopCard() : ''}
+        ${custom ? `<button class="mm-cz" data-mm="customize"><i class="mm-cz-lights" aria-hidden="true"></i><span>${CZ_ICON}<b>${L('Özelleştirme', 'Customise')}</b></span><small>${L('Yılbaşı görünümleri: ışıklar, süsler, kar', 'Holiday looks: lights, ornaments, snow')}</small></button>` : ''}
       </div>
-      <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>
+      <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>${quests ? `
+      <button class="mm-quests" data-mm="quests" title="${questMarksTitle()}"><span>${L('Günlük görevler', 'Daily quests')}</span>${questMarks()}${questDot(questsReady())}</button>` : ''}
       <div class="mm-card">${XM_LIGHTS}
         ${this.notice ? `<div class="mm-note">${esc(this.notice)}</div>` : ''}
         ${claim}
@@ -1270,6 +1319,8 @@ export class MainMenu {
     if (sbNext && sbKeep && sbKeep.tab === sbNext.dataset.tab) sbNext.scrollTop = sbKeep.top;
     if (faKey) this.el.querySelector<HTMLElement>(`.mm-sbpop ${faKey}`)?.focus({ preventScroll: true });
     // Yılbaşı süsü (erken erişim): örtünün üstünde, kartların arkasında kar
+    this.drawnTab = this.tab;
+    if (keepScroll) { const c = this.el.querySelector<HTMLElement>('.mm-card'); if (c) c.scrollTop = keepScroll; }
     attachSnow(this.el, this.el.querySelector('.mm-veil')?.nextSibling ?? null);
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);

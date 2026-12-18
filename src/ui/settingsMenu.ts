@@ -10,7 +10,7 @@ import {
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
-import { EARLY } from '../edition';
+import { EARLY, LOOKS } from '../edition';
 import { xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
@@ -139,7 +139,7 @@ function graphics(): string {
     seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name, sub: FLORA_SUB[v] })), L('Ağaç ve bitki uzaklığı', 'Tree and plant distance'),
       L('Ağaç, çalı ve gölgelerin ne kadar uzağa dek üç boyutlu çizileceği; ötesi zemine boyalı görünür', 'How far trees, shrubs and shadows are drawn in 3D; beyond that they are painted on the ground'), 'flora'),
     mapRow('effects'),
-    EARLY ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
+    LOOKS ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
     EARLY ? sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
       xmasSeason()

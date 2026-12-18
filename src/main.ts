@@ -84,6 +84,15 @@ async function start(): Promise<void> {
     const game = new Game();
     // Konsoldan inceleme kolaylığı için
     (window as unknown as { game: Game }).game = game;
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('magaza')) {
+      // Geliştirmede mağazayı doğrudan aç (anahtar seçim sayfası: tools/uretim/anahtar/)
+      const wait = setInterval(() => {
+        if (!document.getElementById('loading')!.classList.contains('hidden')) return;
+        clearInterval(wait);
+        game.modals.close();
+        game.shop.open();
+      }, 200);
+    }
   } catch (e) {
     console.error(e);
     fail(L('Oyun başlatılamadı. Sayfayı yenile; düzelmezse başka bir tarayıcı dene.', 'The game could not start. Reload the page; if that does not help, try another browser.'));

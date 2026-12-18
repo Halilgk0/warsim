@@ -304,6 +304,126 @@ save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.
   save('stuka_siren', levelRms(makeLoop(sx, b.t, 1.6, 0.3), -16), { loop: true, src: [382611] });
 }
 
+// ---------------------------------------------------------------- hangar projektörü (görünüm açılışı)
+{
+  // Gövde: açık alanda yanan büyük projektörün kendi yankısı; üstünde yankılı salonda inen şalterin sert tıkırtısı
+  const lamp = biquad(load(49013), 'hp', 38);
+  const sw = biquad(load(381447), 'hp', 120);
+  [[7.468, 1], [12.686, 0.96], [14.804, 1.045]].forEach(([at, rate], i) => {
+    const body = resample(cut(lamp, 0, 3.1), rate);
+    const click = cut(sw, at - 0.003, at + 0.9);
+    const x = mix(2.7, [[body, 0], [biquad(body, 'lp', 150), 0, 0.6], [gain(click, (0.42 * peakOf(body)) / peakOf(click)), 0]]);
+    save(`spot${i + 1}`, levelPeak(soft(fade(x, 0.001, 1.1)), -1.5), { src: [49013, 381447], kbps: 80 });
+  });
+}
+
+// ---------------------------------------------------------------- hangar rüzgârı (görünüm açılışı, 2026-12-18 kullanıcı seçimi)
+{
+  // Sacdan barakanın içinde sert esintiler; 36 sn'lik döngü (esintiler tekrar ettiği belli olmasın). Üstüne 9 sn'de bir yavaş
+  // kabarıp inme (±2,5 dB; ilk tepe 4,5 sn: açılışta lambalar yanarken) ve büyük salonun kısa yankısı. İkisi de döngünün
+  // içinde halkasal: dikiş duyulmaz.
+  const LEN = 36;
+  const x = biquad(biquad(load(108668), 'hp', 45), 'lp', 11000);
+  const base = makeLoop(x, 10.5, LEN, 1.5);
+  const L = base.length;
+  const y = new Float32Array(L);
+  const taps = [[0.07, 0.22], [0.15, 0.15], [0.26, 0.09]].map(([d, g]) => [Math.round(d * SR), g]);
+  for (let i = 0; i < L; i++) {
+    let v = 0.8 * base[i];
+    for (const [d, g] of taps) v += g * base[(i - d + L) % L];
+    y[i] = v * Math.pow(10, (2.5 * Math.sin((2 * Math.PI * i) / SR / 9 - Math.PI / 2)) / 20);
+  }
+  save('hangar_wind', levelRms(y, -24), { loop: true, src: [108668], kbps: 80 });
+}
+
+// ---------------------------------------------------------------- mağazanın sac kapıları (2026-12-18 kullanıcı: hareketlerine uygun, kısık)
+{
+  // Ses kapının hareketini izler: style.css'teki iki animasyonun (sh-kapi kalkış, sh-iner iniş) konumu her segmentte kendi
+  // cubic-bezier'iyle hesaplanır, takırtının düzeyi kapının hızına göre açılır ve kısılır. Takırtı büyük bir çelik hangar
+  // kapısının yuvarlanması (klankbeeld 315943), çarpma sac kepengin yere vurması (kyles 407313), kalkıştaki tık metal mandal (383802).
+  /** CSS cubic-bezier: zaman oranı u → ilerleme. */
+  const bezier = (x1, y1, x2, y2) => (u) => {
+    const B = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (B(x1, x2, m) < u) lo = m; else hi = m; }
+    return B(y1, y2, (lo + hi) / 2);
+  };
+  /** Anahtar karelerden konum eğrisi (CSS gibi her aralıkta aynı zamanlama işlevi). */
+  const track = (dur, keys, ease) => (t) => {
+    const f = Math.min(1, Math.max(0, t / dur));
+    for (let k = 1; k < keys.length; k++) {
+      const [a, pa] = keys[k - 1], [b, pb] = keys[k];
+      if (f <= b) return pa + (pb - pa) * ease((f - a) / (b - a));
+    }
+    return keys[keys.length - 1][1];
+  };
+  /** Takırtıyı hızla biçimle: düzey (hız / en yüksek hız)^0,6, 15 ms yumuşatma; yalnız [t0, t1) aralığındaki hareket. */
+  function shaped(rattle, pos, len, t0, t1) {
+    const n = Math.round(len * SR), dt = 1 / SR;
+    const v = new Float32Array(n);
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i * dt;
+      v[i] = t >= t0 && t < t1 ? Math.abs(pos(t + dt) - pos(t)) / dt : 0;
+      top = Math.max(top, v[i]);
+    }
+    const y = new Float32Array(n);
+    const k = 1 - Math.exp(-1 / (0.015 * SR));
+    let e = 0;
+    for (let i = 0; i < n; i++) {
+      e += (Math.pow(v[i] / top, 0.6) - e) * k;
+      y[i] = (rattle[i] ?? 0) * e;
+    }
+    return y;
+  }
+  const roll = biquad(load(315943), 'hp', 70);
+  const shut = biquad(load(407313), 'hp', 60);
+  const latch = biquad(load(383802), 'hp', 180);
+  const hitAt = (x, t0, t1) => onsets(x, t0, t1, 10)[0] ?? t0;
+  const tick = (() => { const at = hitAt(latch, 1.2, 1.5); return fade(cut(latch, at - 0.004, at + 0.42), 0.002, 0.25); })();
+  const slams = [[0.2, 0.5], [8.4, 8.5]].map(([a, b]) => { const at = hitAt(shut, a, b); return fade(cut(shut, at - 0.004, at + 0.85), 0.002, 0.5); });
+  /** Çarpmanın asıl vuruşu ilk temastan ne kadar sonra (en yüksek 10 ms'lik dilim, ilk 150 ms içinde). */
+  const lead = slams.map((x) => { const r = rmsTrack(cut(x, 0, 0.15), SR, 0.01); return r.indexOf(Math.max(...r)) * 0.01; });
+  console.log('kapı çarpmaları: asıl vuruş', lead.map((v) => v.toFixed(2)).join(', '), 'sn sonra');
+
+  // Kalkış: 0,95 sn; mandal tıkı, kapı kilitten sıçrar (%3,5), yerine oturur, sonra yuvarlanarak kalkar; tepede dayanır.
+  const up = track(0.95, [[0, 0], [0.14, 3.5], [0.26, 3], [1, 104]], bezier(0.45, 0, 0.18, 1));
+  // Dayanma: çarpmanın asıl vuruşu kapı tepeye varınca
+  [[2.0, 0], [5.3, 1]].forEach(([from, s], i) => {
+    const r = shaped(cut(roll, from, from + 1.5), up, 1.5, 0.24, 0.95);
+    const stop = biquad(slams[s], 'lp', 900);
+    const x = mix(1.5, [[r, 0], [tick, 0, 0.55 * peakOf(r) / peakOf(tick)], [stop, 0.95 - lead[s], 0.22 * peakOf(r) / peakOf(stop)]]);
+    save(`door_up${i + 1}`, levelPeak(fade(x, 0.002, 0.3), -3), { src: [315943, 383802, 407313], kbps: 64 });
+  });
+
+  // İniş: 0,5 sn; hızlanarak düşer, 0,36 sn'de yere vurur, %2,4 seker, 0,5 sn'de oturur.
+  const down = track(0.5, [[0, 0], [0.72, 104], [0.84, 101.6], [1, 104]], bezier(0.5, 0, 0.75, 0.4));
+  [[3.6, 0], [6.4, 1]].forEach(([from, s], i) => {
+    const r = shaped(cut(roll, from, from + 0.4), down, 0.4, 0, 0.36);
+    const knock = biquad(fade(cut(slams[s], lead[s], lead[s] + 0.09), 0.001, 0.06), 'lp', 2200);
+    const x = mix(1.3, [[fade(r, 0.002, 0.02), 0, 0.22 * peakOf(slams[s]) / (peakOf(r) || 1)], [slams[s], 0.36 - lead[s]], [knock, 0.5, 0.2]]);
+    save(`door_down${i + 1}`, levelPeak(fade(x, 0.002, 0.35), -3), { src: [315943, 407313], kbps: 64 });
+  });
+}
+
+// ---------------------------------------------------------------- çalar kutu (görünüm açılışı, rüzgârın altında; 2026-12-18 kullanıcı)
+{
+  // Yaklaşık 100 yıllık Symphonion "O Tannenbaum" çalıyor. Ezgi bir kez (1,25–30,8 sn; öncesi ve sonrası mekanizma), ardından sessizlik:
+  // 36 sn'lik döngü, rüzgârla aynı boy. Hangarın uzak köşesinden: tizi kısık, yankısı bol (halkasal, sessizlikte söner).
+  const LEN = 36;
+  const x = biquad(biquad(load(150026), 'hp', 150), 'lp', 3800);
+  const base = mix(LEN, [[fade(cut(x, 1.25, 30.8), 0.02, 1.8), 0.1]]);
+  const L = base.length;
+  const y = new Float32Array(L);
+  const taps = [[0.095, 0.4], [0.18, 0.32], [0.29, 0.24], [0.41, 0.16], [0.56, 0.1], [0.72, 0.06]].map(([d, g]) => [Math.round(d * SR), g]);
+  for (let i = 0; i < L; i++) {
+    let v = 0.6 * base[i];
+    for (const [d, g] of taps) v += g * base[(i - d + L) % L];
+    y[i] = v;
+  }
+  save('music_box', levelRms(y, -26), { loop: true, src: [150026], kbps: 56 });
+}
+
 // ---------------------------------------------------------------- arayüz
 {
   const sw = biquad(load(423512), 'hp', 150);
