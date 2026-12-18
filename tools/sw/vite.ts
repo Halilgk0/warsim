@@ -60,10 +60,10 @@ const isGamePage = (url) => {
   return u === scope() || u === scope() + 'index.html';
 };
 
-async function fromCache(req) {
+async function fromCache(req, loose) {
   const keys = (await caches.keys()).filter((k) => k.startsWith('warsimbox-') && k !== FONTS).reverse();
   for (const k of keys) {
-    const r = await (await caches.open(k)).match(req);
+    const r = await (await caches.open(k)).match(req, loose ? { ignoreSearch: true } : undefined);
     if (r) return r;
   }
   return undefined;
@@ -89,7 +89,15 @@ async function gamePage(req) {
 async function asset(req) {
   const hit = await fromCache(req);
   if (hit) return hit;
-  const net = await fetch(req);
+  let net;
+  try {
+    net = await fetch(req);
+  } catch (err) {
+    // İnternetsiz: sürüm sorgulu adres (ses listesi ?v=, src/audio/sound.ts) önbellekte sorgusuz durur
+    const old = await fromCache(req, true);
+    if (old) return old;
+    throw err;
+  }
   if (net.ok && net.type === 'basic') {
     const p = new URL(req.url).pathname;
     if (${JSON.stringify(DIRS)}.some((d) => p.includes('/' + d + '/'))) void (await caches.open(CACHE)).put(req, net.clone());

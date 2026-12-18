@@ -1550,6 +1550,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kökteki simgeler girer (~6 MB); ansiklopedi, haber görselleri, yasal sayfalar ve `/api` girmez. Oyunun sayfası önce ağdan
     (4 sn), öbürleri önce önbellekten. Önbellek adı dosyaların özeti; en son iki sürüm kalır. Oyunun çalışması için yeni bir
     klasör gerekirse `DIRS`'e ekle.
+  - Önbellekteki klasörlerde oyunun okuduğu sürümsüz bir liste dosyası (ses listesi `sounds/manifest.json` gibi) sürüm sorgusuyla
+    istenir (`sound.ts` `?v=`, `vite.config.ts` `__SOUNDS_REV__`: listenin özeti). Güncellemeden sonraki ilk açılışta sayfayı hâlâ
+    eski worker yönetir ve önbellekten eski listeyi verir: 2026-12-18'de erken'de mağazanın yeni sesleri o oturum boyunca hiç
+    çalmadı. İnternetsizken worker sorgulu adresi önbellekteki sorgusuz kayıtla karşılar. Deneme: scratchpad `magaza_dene/ses_sw.cjs`
+    (önbelleğe eski liste konur), `ses_offline.cjs`.
   - Skor bildirimi gönderilemezse cihazda, hesaba bağlı bekler (`net/statsOutbox.ts`, `warsim.stats.outbox.v1`): aynı harekâtın
     bildirimleri birleşir, oyun açılınca, `online` olayında ve sonraki bildirimden önce sırayla gider. O zamana dek tabloya
     girmez; Profil "henüz gönderilmedi" satırıyla gösterir. Sunucu (`reportStats`) oynama süresini son bildirimden bu yana geçen
