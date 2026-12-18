@@ -26,6 +26,7 @@ import { Research, TECH_BY_ID, techVisible } from './tech';
 import { inNation, type NationId } from './nations';
 import { TeamIntel } from './intel';
 import { type Behavior, Commander, alertScramble } from './commander';
+import { SantaSky, santaHit, stepSanta } from './santa';
 import type { MaintGift } from './campaign';
 import {
   APARTMENT_HOMES, BASE_UPGRADE_COST, HOUSE_INCOME, KILL_REWARD, MAINT_CREW, MARKET_ON, MINE_RATE, PARK_BONUS, PARK_RANGE, ROAD_COST, SELLERS, SELL_RATE, SHOPS, SHOP_CAP, START_MONEY, STRUCTURE_COST, STRUCTURE_REWARD, aircraftPrice, disposeRefund, fmtMoney, gunRefund,
@@ -260,7 +261,13 @@ export type SimEvent =
   | { kind: 'hit'; pos: Vector3 }
   | { kind: 'groundHit'; pos: Vector3; water: boolean }
   | { kind: 'rocket'; pos: Vector3 }
-  | { kind: 'structureDestroyed'; id: number };
+  | { kind: 'structureDestroyed'; id: number }
+  /** Yılbaşı sürprizi (santa.ts): Noel Baba geldi, vuruldu (kıvılcım), hediye bıraktı, düşürüldü, sabah soluyor. */
+  | { kind: 'santaArrive'; pos: Vector3 }
+  | { kind: 'santaHit'; pos: Vector3 }
+  | { kind: 'santaGift'; pos: Vector3; vel: Vector3 }
+  | { kind: 'santaDown'; pos: Vector3; vel: Vector3 }
+  | { kind: 'santaFade'; pos: Vector3; vel: Vector3 };
 
 export interface LogEntry {
   time: number;
@@ -366,6 +373,8 @@ export class World {
   campaignId = '';
   /** Günlük görevlerin dinleyicisi (oyun bağlar, questTracker.ts; kayda yazılmaz). */
   quest: QuestSink | null = null;
+  /** Yılbaşı sürprizi: gece gökte Noel Baba (santa.ts; kayda yazılmaz). */
+  readonly santa = new SantaSky();
   private personnelTimer = 0;
   private flak: FlakShell[] = [];
   private acById = new Map<number, Aircraft>();
@@ -1523,6 +1532,11 @@ export class World {
     this.acById.set(ac.id, ac);
   }
 
+  /** Kolsuz, üssüz uçak (Noel Baba, santa.ts). */
+  addFree(ac: Aircraft): void {
+    this.register(ac);
+  }
+
   nextFlightName(team: number): string {
     const t = this.teams[team];
     t.flightCounter++;
@@ -2149,6 +2163,10 @@ export class World {
     belt: BeltDef | null = null, zone: HitZone | null = null,
   ): void {
     if (target.status !== 'flying') return;
+    if (target.santa) {
+      santaHit(this, target, amount * (belt?.air ?? 1), attacker, sourceTeam);
+      return;
+    }
     const res = applyHit(target, amount * (belt?.air ?? 1), dir, caliber, belt, zone);
     target.lastHitTime = this.time;
     target.lastHitFrom = attacker?.id ?? null;
@@ -2438,7 +2456,12 @@ export class World {
       }
     }
 
+    this.santa.update(this, dt);
     for (const ac of this.aircraft) {
+      if (ac.santa) {
+        if (ac.status === 'flying') stepSanta(ac, this, dt);
+        continue;
+      }
       if (ac.status === 'flying') {
         if (ac.onGround) {
           ac.brain.groundUpdate(ac, this, dt);

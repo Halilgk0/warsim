@@ -688,7 +688,9 @@ export class FlightGroup {
       counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
     };
     // Kapak doktrinindeki kanat adamı liderini kollar; oyuncunun emri onu da hedefe gönderir (eskiden emir yok sayılıyordu)
-    const coverWing = (m: Aircraft) => p.doctrine === 'cover' && !!this.wingLeaderOf(m);
+    // Ateş etmeyen hedefte (yalnız Noel Baba, santa.ts) kollanacak bir şey yok: kanat adamı da saldırır
+    const harmless = candidates.length > 0 && candidates.every((e) => !!e.santa);
+    const coverWing = (m: Aircraft) => !harmless && p.doctrine === 'cover' && !!this.wingLeaderOf(m);
     const shooters = alive.filter((m) => m.spec.role === 'fighter' && m.armed && (!coverWing(m) || ordered.has(m)));
     // 1. Oyuncunun emri
     for (const [m, e] of ordered) if (shooters.includes(m)) give(m, e);

@@ -2,6 +2,7 @@
 
 import type { World } from './world';
 import type { Airbase } from './structures/airbase';
+import type { Aircraft } from './aircraft/aircraft';
 import { STRUCTURE_DEFS, type Structure } from './structures/structure';
 import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs';
 import { defaultPlan, type MissionPlan } from './ai/missions';
@@ -1533,6 +1534,45 @@ function pickInterceptor(b: Airbase, ids: string[], alt: number, needPair: boole
   return pool[0];
 }
 
+/**
+ * Yılbaşı sürprizi (santa.ts): bot takımı Noel Baba'yı buluşma noktasına (mx, mz; santa.ts seçer: hediye bırakacağı kasaba ya
+ * da kendisi) en yakın üssünden (range içinde) 2–4 avcıyla, alt irtifasında önler. Kol hedefi kalkış üssünden iki kat alarm
+ * sınırına kadar kovalar. Kalktıysa true.
+ */
+export function huntSanta(world: World, team: number, santa: Aircraft, mx: number, mz: number, alt: number, range: number): boolean {
+  let best: Airbase | null = null;
+  let bestD = range;
+  for (const b of world.airbasesOf(team)) {
+    if (!b.usable || !readyFighters(b).some((id) => b.readyOf(id).length >= 2)) continue;
+    const d = Math.hypot(b.s.pos.x - mx, b.s.pos.z - mz);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  if (!best) return false;
+  const base = best;
+  const id = pickInterceptor(base, readyFighters(base).filter((x) => base.readyOf(x).length > 0), alt, true);
+  if (!id) return false;
+  const count = Math.min(base.readyOf(id).length, 2 + Math.floor(Math.random() * 3));
+  if (count < 2) return false;
+  const spec = SPECS[id];
+  const plan = defaultPlan('intercept', spec);
+  plan.targetAircraftId = santa.id;
+  plan.formation = 'finger4';
+  plan.fuelFrac = 0.85;
+  plan.speed = 'max';
+  plan.altitude = Math.min(alt, 7500);
+  const fl = world.launch(base, id, count, plan);
+  for (const f of fl) {
+    f.leash = BOT_LEASH * 2;
+    f.leashFrom = base.s.pos.clone();
+  }
+  const went = fl.reduce((a, f) => a + f.expected, 0);
+  if (went > 0) world.log(L(`${base.s.name}: ${went} × ${spec.abbr} Noel Baba'nın peşine düştü`, `${base.s.name}: ${went} × ${spec.abbr} took off after Santa`), team, 'ops');
+  return went > 0;
+}
+
 /** Alarm kolu: radar ya da gözcüler düşman uçağı bildirince en yakın üsten önleyici kaldırır. */
 export function alertScramble(world: World, team: number, alwaysOn: boolean, dt: number): void {
   const intel = world.teams[team].intel;
@@ -1553,7 +1593,8 @@ export function alertScramble(world: World, team: number, alwaysOn: boolean, dt:
     for (const c of intel.contacts.values()) {
       if (world.time - c.lastSeen > 8) continue;
       const enemy = world.aircraftById(c.id);
-      if (!enemy || !enemy.airborne) continue;
+      // Noel Baba alarm kolu kaldırmaz (botların avı ayrı: huntSanta)
+      if (!enemy || !enemy.airborne || enemy.santa) continue;
       // Bu temasın paketine (yoksa koluna) yetecek kadar önleyici kalktı mı? Paketin eskortları ayrı ayrı önlenmez:
       // tek tek kalkan çiftler eskort avcılarını üslerine kadar kovalıyordu
       const group = enemy.flight ? world.flights.filter((f) => f === enemy.flight || (!!enemy.flight!.packageId && f.packageId === enemy.flight!.packageId)) : [];

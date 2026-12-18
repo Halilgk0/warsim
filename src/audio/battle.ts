@@ -308,7 +308,8 @@ export class BattleSound {
     const ctx = sound.ctx!;
     const cand: { ac: Aircraft; h: Hearing; score: number }[] = [];
     for (const ac of w.aircraft) {
-      if (ac.status !== 'flying' || !visible(ac)) continue;
+      // Noel Baba'nın kızağının motoru yok (sim/santa.ts)
+      if (ac.status !== 'flying' || ac.santa || !visible(ac)) continue;
       const h = this.hear(ac.pos, h0());
       if (!h) continue;
       cand.push({ ac, h, score: h.gain * (ac.spec.engines > 1 ? 1.4 : 1) * (ac.onGround ? 0.6 : 1) });
@@ -431,7 +432,7 @@ export class BattleSound {
     if (this.flybyEnds.length >= MAX_FLYBYS) return;
     const near = Math.max(220, this.dist * 0.3);
     for (const ac of w.aircraft) {
-      if (ac === listener || ac.status !== 'flying' || ac.onGround || !visible(ac)) continue;
+      if (ac === listener || ac.status !== 'flying' || ac.onGround || ac.santa || !visible(ac)) continue;
       if ((this.flybys.get(ac.id) ?? 0) > now) continue;
       _p.subVectors(ac.pos, this.camPos);
       ac.velocity(_v).sub(this.camVel);

@@ -63,6 +63,11 @@ html, body {
 .label.t3, .slabel.t3 { color: #a87c1c; }
 .label.t4, .slabel.t4 { color: #2e8a8e; }
 .label.t5, .slabel.t5 { color: #bb568a; }
+/* Noel Baba'nın kızağı (sim/santa.ts): altın etiket, gece okunsun diye koyu kenarlı */
+.label.santa { color: #ffd66b; text-shadow: 0 0 calc(4px * var(--ui)) rgba(40, 24, 0, 0.9), 0 1px 1px rgba(0, 0, 0, 0.7); }
+.label.santa.sel { color: #8a5a00; text-shadow: none; }
+.dot.santa { background: radial-gradient(circle at 35% 35%, #fff4c8, #e0a92e 60%, #9a6a12); box-shadow: 0 0 calc(6px * var(--ui)) rgba(255, 210, 110, 0.8); }
+.santa-goal { margin: calc(6px * var(--ui)) 0; line-height: 1.35; }
 .label.sel, .slabel.sel { background: #fff; box-shadow: var(--shadow); font-size: calc(12px * var(--ui)); }
 .label.down { opacity: 0.45; text-decoration: line-through; }
 .label.radar::after { content: ' R'; color: #8a6d2f; }

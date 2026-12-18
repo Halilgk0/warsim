@@ -23,6 +23,8 @@ import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
 import { pressedIn } from './press';
 import { Placing } from './placing';
 import { L, lower } from '../i18n';
+import { EARLY } from '../edition';
+import { SANTA_KEYS } from '../net/quests';
 
 export function skillName(skill: number): string {
   if (skill > 1.25) return L('As', 'Ace');
@@ -121,6 +123,10 @@ export class Hud {
       else if (act === 'unorder' && ac) game.clearOrder(ac);
       else if (act === 'restrike' && ac?.flight) game.beginStrikeOrder(ac.flight.id);
       else if (act === 'route' && ac?.flight) game.renderer.routeFlightId = ac.flight.id;
+      else if (act === 'santa' && ac?.santa) {
+        const base = game.santaBase(ac);
+        if (base) game.planner.openIntercept(base, ac.id);
+      }
     });
     this.missions.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -298,6 +304,10 @@ export class Hud {
         </div>`;
       return;
     }
+    if (ac.santa) {
+      this.info.innerHTML = this.santaInfo(ac);
+      return;
+    }
     const s = ac.spec;
     const gen = generationInfo(s.generation);
     const own = ac.team === this.game.playerTeam;
@@ -381,6 +391,42 @@ export class Hud {
         ${this.row('kills', L('Düşürülen', 'Kills'), String(ac.kills + (ac.airframe?.kills ?? 0)))}
       </div>
       <div class="hp"><span>${L('Gövde sağlamlığı', 'Airframe integrity')}</span>${bar(hpPct, hpColor(hpPct))}</div>`;
+  }
+
+  /** Noel Baba'nın kızağı (sim/santa.ts): ne yaptığı, izleme ve önleme planı, büyüsü (bitince kızak düşer, hediyeler yağar). */
+  private santaInfo(ac: Aircraft): string {
+    const s = ac.santa!;
+    const t = this.game.world.time;
+    const status = s.fadeAt >= 0 ? L('Sabah oluyor: gözden kayboluyor', 'Dawn is breaking: fading away')
+      : t < s.evadeUntil ? L('Kaçamak manevrada!', 'Evading!')
+        : s.orbitUntil >= 0 ? L('Kasabanın üstünde hediye bırakıyor', 'Dropping presents over a town')
+          : s.gift ? L('Bir kasabaya hediye götürüyor', 'Taking presents to a town')
+            : L('Gökte süzülüyor', 'Gliding across the sky');
+    const agl = ac.pos.y - groundLevel(ac.pos.x, ac.pos.z);
+    const magic = Math.max(0, (ac.hp / ac.hpMax) * 100);
+    const following = this.game.renderer.rig.following;
+    const base = s.fadeAt < 0 ? this.game.santaBase(ac) : null;
+    const goal = EARLY
+      ? L(`Sabah olmadan avcılarınla düşürürsen ${SANTA_KEYS} hangar anahtarı (günde bir kez). Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.`,
+        `Bring him down with your fighters before dawn for ${SANTA_KEYS} hangar keys (once a day). High, fast and agile; he flies lower over towns.`)
+      : L('Sabah olmadan avcılarınla düşürebilir misin? Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.',
+        'Can your fighters bring him down before dawn? High, fast and agile; he flies lower over towns.');
+    return `
+      <div class="info-title"><span class="dot santa"></span>${esc(ac.callsign)}<span class="abbr">${esc(ac.spec.abbr)}</span></div>
+      <div class="badges"><span class="badge">${esc(ac.spec.name)}</span><span class="badge">${L('Yılbaşı sürprizi', 'Holiday surprise')}</span></div>
+      ${settings.info.status ? `<div class="status">${esc(status)}</div>` : ''}
+      <div class="btn-row">
+        <button class="${following ? 'active' : ''}" data-act="follow">${following ? L('Takibi bırak', 'Stop following') : L('Takip et', 'Follow')}<span class="kbd"> (F)</span></button>
+        ${base ? `<button data-act="santa" title="${L('En yakın üssünden önleme kolu', 'An intercept flight from your nearest base')}">${L('Önleme planla', 'Plan intercept')}</button>` : ''}
+      </div>
+      <p class="muted small santa-goal">${goal}</p>
+      <div class="kv">
+        ${this.row('speed', L('Hız', 'Speed'), `${nf.format(ac.speed * 3.6)} km/${L('sa', 'h')}`)}
+        ${this.row('alt', L('İrtifa', 'Altitude'), `${nf.format(ac.pos.y)} m`)}
+        ${this.row('agl', L('Yerden', 'Above ground'), `${nf.format(Math.max(0, agl))} m`)}
+        <span>${L('Hediye', 'Presents')}</span><span>${nf.format(s.gifts)}</span>
+      </div>
+      <div class="hp"><span>${L('Büyü', 'Magic')}</span>${bar(magic, '#e0a92e')}</div>`;
   }
 
   private visibleLog(): typeof this.game.world.logs {

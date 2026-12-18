@@ -109,7 +109,8 @@ export class AlertSound {
     let raid = false;
     for (const [id, c] of t.intel.contacts) {
       seen.add(id);
-      if (this.contacts.has(id) || raid) continue;
+      // Noel Baba'nın kızağı saldırı değil (santa.ts)
+      if (this.contacts.has(id) || raid || c.specId === 'noel') continue;
       for (const s of own) {
         if (!s.destroyed && Math.hypot(c.pos.x - s.pos.x, c.pos.z - s.pos.z) < RAID_RANGE) {
           raid = true;

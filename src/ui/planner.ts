@@ -229,6 +229,14 @@ export class Planner {
     this.render();
   }
 
+  /** Önleme, hedefi seçili (Noel Baba'nın bilgi panelinden; hud.ts). */
+  openIntercept(base: Airbase, acId: number): void {
+    this.open(base, undefined, 'intercept');
+    this.st!.plan.targetAircraftId = acId;
+    this.refreshSuggestions();
+    this.render();
+  }
+
   /** Filo penceresinden (oyuncu bildirimi #90): bu uçak seçili, görev rolüne göre (avcı devriye, öbürleri kendi saldırısı). */
   openWith(base: Airbase, specId: string): void {
     const spec = SPECS[specId];

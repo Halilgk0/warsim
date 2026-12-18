@@ -30,7 +30,7 @@
 // - Erken erişim (2026-12-18): anahtar, görünümler ve görevler ana oyundan ayrı (`wallet`): hesapta erken_* sütunları (her hesaba
 //   30 anahtar), tablolarda eksi hesap numarası. Orada alınan ana oyuna geçmez; anahtar satın alınmaz, yalnız görevlerden gelir.
 
-import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
+import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
@@ -1295,6 +1295,10 @@ const questPath = (id: string): string => `$."${id}"`;
  * kendi saatine göre değil buna göre sayar); account: anahtar sayısı güncel hesap.
  */
 async function questsReply(env: Env, a: AccountRow): Promise<Response> {
+  return json(await questsBody(env, a));
+}
+
+async function questsBody(env: Env, a: AccountRow): Promise<{ now: number; today: number; days: QuestDayState[]; account: unknown }> {
   const now = Date.now();
   const today = questDay(now);
   const rows: QuestDayRow[] = [];
@@ -1304,10 +1308,32 @@ async function questsReply(env: Env, a: AccountRow): Promise<Response> {
   }
   rows.push(await questRow(env, a, today));
   const claims = (await env.DB.prepare('SELECT day, quest FROM quest_claims WHERE account_id = ? AND day >= ?').bind(wid(a), today - CLAIM_DAYS).all<{ day: number; quest: string }>()).results;
-  return json({
+  return {
     now, today,
     days: rows.map((r) => questStateOf(r, claims.filter((c) => c.day === r.day).map((c) => c.quest))), account: publicAccount(await reload(env, a)),
-  });
+  };
+}
+
+/**
+ * Noel Baba'yı düşürmenin ödülü (yılbaşı sürprizi, sim/santa.ts; 2026-12-19): günde bir kez SANTA_KEYS anahtar, quest_claims'te o günün
+ * 'noel' satırı. Düşürmeyi sunucu göremez, istemciye güvenir: günlük sınır kötüye kullanımı günde SANTA_KEYS anahtarla sınırlar.
+ * Yinelenen istek anahtar eklemez; yanıtta santa: bu istek anahtar verdi mi.
+ */
+async function santaClaim(env: Env, a: AccountRow): Promise<Response> {
+  const now = Date.now();
+  const day = questDay(now);
+  const w = wid(a);
+  const K = wallet.keys;
+  const fresh = "EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = ?2 AND quest = 'noel' AND credited = 0)";
+  const res = await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO quest_claims (account_id, day, quest, at) VALUES (?1, ?2, 'noel', ?3)").bind(w, day, now),
+    env.DB.prepare(
+      `INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?1, ?3, ${K} + ?3, 'santa', ?2 || ':noel', ?4 FROM accounts WHERE id = ?5 AND ${fresh}`,
+    ).bind(w, day, SANTA_KEYS, now, a.id),
+    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ?3 WHERE id = ?4 AND ${fresh}`).bind(w, day, SANTA_KEYS, a.id),
+    env.DB.prepare("UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = ? AND quest = 'noel'").bind(w, day),
+  ]);
+  return json({ ...(await questsBody(env, a)), santa: (res[0]?.meta.changes ?? 0) > 0 });
 }
 
 /**
@@ -1916,6 +1942,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'GET' && path === '/quests') return questsReply(env, a);
   if (m === 'PUT' && path === '/quests/progress') return questProgressPut(req, env, a);
   if (m === 'POST' && path === '/quests/claim') return questClaim(req, env, a);
+  if (m === 'POST' && path === '/quests/noel') return santaClaim(env, a);
   if (m === 'POST' && path === '/quests/reroll') return questReroll(req, env, a);
   if (m === 'GET' && path === '/looks') return looksReply(env, a);
   if (m === 'PUT' && path === '/looks/worn') return wearLooks(req, env, a);

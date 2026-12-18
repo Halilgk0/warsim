@@ -304,6 +304,18 @@ export async function claimQuest(day: number, id: string): Promise<void> {
 }
 
 /**
+ * Noel Baba düşürüldü (yılbaşı sürprizi, sim/santa.ts): günde bir kez 3 anahtar (sunucu sayar). Bugün zaten alındıysa false. Sunucu
+ * reddederse ileti kodu fırlatır (ApiError).
+ */
+export async function claimSanta(): Promise<boolean> {
+  const s = current();
+  if (!s) throw new ApiError('no_session', 401);
+  const r = await api<Reply & { santa?: boolean }>('POST', '/quests/noel', {});
+  if (store === s) adopt(s, r);
+  return !!r.santa;
+}
+
+/**
  * Bugünün görevini değiştir (günde bir kez, bitmemiş ve anahtarı alınmamış görev; quests.ts rerollPick). Sunucu reddederse ileti kodu
  * fırlatır (ApiError: reroll_used, quest_done…).
  */

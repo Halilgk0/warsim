@@ -102,6 +102,12 @@ export const dayLabel = (day: number): string => new Date(day * DAY_MS).toISOStr
 /** Biten görevin verdiği hangar anahtarı. */
 export const QUEST_KEYS = 1;
 
+/**
+ * Noel Baba'yı düşürmenin ödülü (yılbaşı sürprizi, sim/santa.ts; 2026-12-19): günde bir kez bu kadar anahtar (quest_claims'te 'noel'
+ * satırı).
+ */
+export const SANTA_KEYS = 3;
+
 /** Biten görevin anahtarı bu kadar gün sonra da alınabilir (dün bitip alınmamış olan bugün alınır). */
 export const CLAIM_DAYS = 1;
 

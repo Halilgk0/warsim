@@ -4,6 +4,7 @@ import type { ThrustState } from './aero';
 import { Brain } from '../ai/brain';
 import type { FlightGroup } from '../ai/flightGroup';
 import type { Airframe } from '../structures/airbase';
+import type { SantaState } from '../santa';
 import { BASE_MODS, type ModEffects } from '../mods';
 import { newDamage, type DamageState } from './damage';
 import { BELTS, type BeltDef, type BeltId } from './ammo';
@@ -195,6 +196,8 @@ export class Aircraft {
   /** Uçak kaybedildiğinde düşülen kişi sayısı (kurtulanlar geri eklenir). */
   crewLost = 0;
   readonly brain = new Brain();
+  /** Yılbaşı sürprizi: Noel Baba'nın kızağıysa uçuş durumu (santa.ts; yoksa null). */
+  santa: SantaState | null = null;
 
   constructor(
     readonly spec: AircraftSpec,

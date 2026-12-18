@@ -53,7 +53,7 @@ const PLAY_TEST_GROUP = 'https://groups.google.com/g/warsimbox-testers';
 const PLAY_TEST_OPTIN = 'https://play.google.com/apps/testing/com.warsimbox.app';
 import { IN_PLAY_APP } from './platform';
 import { EARLY } from './edition';
-import { OLD_SITE } from './net/api';
+import { ApiError, OLD_SITE } from './net/api';
 import { AdBox } from './ui/ads';
 import { MainMenu } from './ui/mainMenu';
 import { PauseMenu } from './ui/pauseMenu';
@@ -81,10 +81,18 @@ import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
 import { GlLost, takeResumeId } from './ui/glLost';
 import { QUESTS_ON, QuestTracker } from './questTracker';
-import { flushQuests, onQuests } from './questStore';
+import { claimSanta, flushQuests, onQuests } from './questStore';
+import { SANTA_KEYS } from './net/quests';
+import type { Airbase } from './sim/structures/airbase';
+import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
 
 const STEP = 1 / 60;
+
+/** Yılbaşı mevsimi (cihazın takvimi; Noel Baba yalnız o zaman gelir, sim/santa.ts): 1 Aralık – 15 Ocak. */
+function santaSeason(d = new Date()): boolean {
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 15);
+}
 /** En yüksek oyun hızı (düğmeler 1×, 2×, 4×). */
 const MAX_SPEED = 4;
 /** Otomatik kayıt aralığı (gerçek zaman, oyun akarken). */
@@ -612,6 +620,8 @@ export class Game {
     this.autoNoSlotTold = false;
     this.setTimeScale(1);
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
+    this.santaSeen = null;
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('noel')) setTimeout(() => this.noel(), 4000);
   }
 
   /**
@@ -1083,6 +1093,105 @@ export class Game {
   /** Oyuncunun kollarının evresi: dönüşe geçen kol kısa bildirimle söylenir (neden panelde de yazar; 2026-11-21 oyuncu bildirimi). */
   private flightPhases = new Map<number, string>();
   private flightWatchAt = 0;
+  /** Noel Baba (sim/santa.ts): gelişi bir kez duyurulur; anahtar isteği bağlantı yoksa yeniden denenir. */
+  private santaSeen: Aircraft | null = null;
+  private santaClaimAt = -1;
+  private santaClaimTries = 0;
+
+  /**
+   * Yılbaşı sürprizi: Noel Baba geldi mi, düşürüldü mü. Oyuncu düşürdüyse (erken erişimde, harekâtta, hesapla) günde bir kez SANTA_KEYS
+   * hangar anahtarı (sunucu sayar); botun düşürmesi anahtar vermez.
+   */
+  private watchSanta(): void {
+    const sky = this.world.santa;
+    const cur = sky.current;
+    if (cur !== this.santaSeen) {
+      this.santaSeen = cur;
+      if (cur) {
+        this.toast(EARLY
+          ? L(`Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan düşürürsen ${SANTA_KEYS} hangar anahtarı kazanırsın.`,
+            `Sleigh bells in the sky: Santa is over the map! Bring him down before dawn to win ${SANTA_KEYS} hangar keys.`)
+          : L('Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan yakalayabilir misin?', 'Sleigh bells in the sky: Santa is over the map! Can you catch him before dawn?'));
+      }
+    }
+    if (this.santaClaimAt >= 0 && performance.now() >= this.santaClaimAt) this.claimSantaKeys();
+    const d = sky.down;
+    if (!d) return;
+    sky.down = null;
+    if (d.team !== this.playerTeam) {
+      this.toast(L(`${d.callsign} Noel Baba'nın kızağını düşürdü. Rakipler anahtar almaz; hediyeler herkese!`,
+        `${d.callsign} brought down Santa's sleigh. Rivals get no keys; the presents are for everyone!`));
+      return;
+    }
+    if (!EARLY) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Hediyeler gökten yağıyor.', 'You brought down Santa\'s sleigh! Presents are raining from the sky.'));
+      return;
+    }
+    if (this.world.teams[this.playerTeam]?.sandbox) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Sandbox maçında anahtar verilmez.', 'You brought down Santa\'s sleigh! Sandbox matches give no keys.'));
+      return;
+    }
+    if (!currentAccount()) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Anahtarlar hesapla kazanılır: giriş yaparsan bir dahaki sefere senin.',
+        'You brought down Santa\'s sleigh! Keys need an account: log in and the next ones are yours.'));
+      return;
+    }
+    this.santaClaimTries = 0;
+    this.claimSantaKeys();
+  }
+
+  /** Noel Baba'ya önleme kaldırılacak üs: oyuncunun hazır avcısı olan, ona en yakın sağlam hava üssü (yoksa null). */
+  santaBase(ac: Aircraft): Airbase | null {
+    let best: Airbase | null = null;
+    let bd = Infinity;
+    for (const s of this.world.structures) {
+      const b = s.airbase;
+      if (!b || s.team !== this.playerTeam || s.destroyed) continue;
+      if (!b.inventory.some((a) => a.status === 'ready' && SPECS[a.specId]?.role === 'fighter')) continue;
+      const d = Math.hypot(s.pos.x - ac.pos.x, s.pos.z - ac.pos.z);
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  private claimSantaKeys(): void {
+    this.santaClaimAt = -1;
+    void claimSanta().then(
+      (fresh) => this.toast(fresh
+        ? L(`Noel Baba'nın kızağını düşürdün! +${SANTA_KEYS} hangar anahtarı`, `You brought down Santa's sleigh! +${SANTA_KEYS} hangar keys`)
+        : L('Noel Baba\'nın kızağını düşürdün! Bugünün anahtarlarını zaten almıştın (günde bir kez).', 'You brought down Santa\'s sleigh! You already got today\'s keys (once a day).')),
+      (e: unknown) => {
+        // Bağlantı yoksa yarım dakikada bir yeniden (en çok 20 kez; oyun kapanırsa ödül gider)
+        if (e instanceof ApiError && e.code === 'offline' && this.santaClaimTries++ < 20) {
+          if (this.santaClaimTries === 1) this.toast(L('Bağlantı yok: anahtarlar bağlantı gelince eklenecek.', 'No connection: the keys will be added once you are online.'));
+          this.santaClaimAt = performance.now() + 30000;
+          return;
+        }
+        this.toast(`${L('Anahtarlar alınamadı', 'Could not get the keys')}: ${(e as Error).message}`, true);
+      },
+    );
+  }
+
+  /**
+   * Deneme (yalnız geliştirmede çağrılır: konsoldan game.noel() ya da adreste ?noel): gündüzse saat geceye alınır, Noel Baba hemen gelir
+   * ve kamera onu izler. Gün döngüsü ayarı kapalıysa gece olmaz, Noel Baba hemen solar.
+   */
+  noel(): void {
+    if (this.mode !== 'play') return;
+    const r = this.renderer;
+    if (!r.nightNow && !this.world.rules?.clock) {
+      const h = dayHour(this.world.time, r.clockShift);
+      r.clockShift += (((22 - h) % 24) + 24) % 24;
+      r.nightNow = true;
+    }
+    this.world.santa.night = true;
+    const ac = this.world.santa.summon(this.world);
+    this.follow(ac.id);
+    this.renderer.rig.distance = 900;
+  }
 
   private watchFlights(): void {
     const now = performance.now();
@@ -2175,6 +2284,11 @@ export class Game {
     // 8×'te (sandbox) adımlar karede ~12 ms'yi aşmaz: yavaş cihazda kare hızı düşüp her karede daha çok adım birikmesin; yetişemeyen
     // cihazda oyun 8×'ten yavaş akar
     const budget = scale > MAX_SPEED ? performance.now() + 12 : Infinity;
+    // Yılbaşı sürprizi (sim/santa.ts): gece gökte Noel Baba, yalnız harekâtta ve yılbaşı mevsiminde (öğreticide gelmez). Gece bilgisi
+    // çizimden (gün döngüsü render tarafında; bir kare önceki)
+    const sky = this.world.santa;
+    sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason();
+    sky.night = this.renderer.nightNow;
     while (this.acc >= STEP && steps < maxSteps) {
       this.world.step(STEP);
       this.acc -= STEP;
@@ -2194,6 +2308,7 @@ export class Game {
       if (this.mode === 'play') {
         this.alerts.update(this.world, this.playerTeam, (p) => this.battle.loudness(p));
         this.watchFlights();
+        this.watchSanta();
       }
     } catch (e) {
       this.reportError(e);

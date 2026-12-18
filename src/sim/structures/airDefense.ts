@@ -398,7 +398,8 @@ export class AASite {
     let best: Aircraft | null = null;
     let bestScore = Infinity;
     for (const ac of world.aircraft) {
-      if (ac.team === s.team || !ac.airborne) continue;
+      // Noel Baba'yı yalnız uçaklar düşürebilir (santa.ts)
+      if (ac.team === s.team || !ac.airborne || ac.santa) continue;
       const above = ac.pos.y - s.pos.y;
       if (above < 25 || above > w.ceiling) continue;
       const d = ac.pos.distanceTo(s.pos);
