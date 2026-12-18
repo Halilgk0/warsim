@@ -1027,25 +1027,73 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dik yüzde tutunmaz, su kıyısında dar şerit karsız. Haritalar güney yarımkürede: güney (+z) soğuk, güneye bakan yamaç derin.
       Gürültü `snowTex` (128 × 128, rastgele yumuşak lekeler): kafes gürültüsü ve zemin dokusunun 2 m'lik kafesi beyazda ızgara
       çiziyordu; karda yeni desen de bundan okunsun.
-    - Yüzeyler: arazi `terrain.ts` (`LAND_FS` sonu: rüzgâr dalgaları, tarla, orman tabanı; kışın su çelik mavisi), ağaç, bitki ve kaya
+    - Yüzeyler: arazi `groundMaterial.ts` (boyalı zemin; çölde `terrain.ts` `LAND_FS` sonu: kar kabartması, tarla, orman tabanı; kışın su
+      çelik mavisi), ağaç, bitki ve kaya
       `linkSnow` (taçta yaz yeşili solar), yollar `roads.ts` `roadSnow` (iki tekerlek izi, kavşakta çiğnenmiş), yapılar `arch.ts`
-      `ARCH_SNOW` (pistte küremenin açtığı şerit ve rüzgâr dilleri, taksi yolunda dar şerit, apronda üç şerit, kaldırımda basılmış kar,
-      çatı, çalı çit, göknar katları, kum torbası, duvar dibi, denizlik). Karsız kalacak parça yüzey koduna +0,25 alır
+      `ARCH_SNOW` (pist, taksi yolu ve apron kar bıçağının geçişleriyle kürenmiş: düz, keskin kenarlı, ıslak koyu beton, kenarında
+      alçak kar duvarı; pistte seyrek basılmış kar, bıçak geçişleri arasında ince sırt, rüzgârın çapraz sürüklediği soluk kar tülü,
+      derzde kar yalnız yakında; apron 3,6 m'lik geçiş şeritleri, kürenmiş alanın başı ve sonu enine yumuşak, dalgalı, uçta topaklı
+      bir eğri (her geçişin ayrı yerde bitmesi kare kare basamak çiziyordu, kullanıcı 12-18); kaldırımda basılmış kar, çatı, çalı çit, göknar katları,
+      kum torbası, duvar dibi, denizlik). Karsız kalacak parça yüzey koduna +0,25 alır
       (`winterDecor.ts` `bare`; üstü kapalı döşemeyi `addSnow` kendisi işaretler). Araçlarda az kar, hangar vitrininde yok
       (`archMaterial(payı)`).
     - Biriken kar geometridir (`render/snowPile.ts` `addSnow`, `b.build`'den hemen önce): çatı karı (eğime ve rüzgâraltına göre kalınlık,
       saçaktan taşar), duvar dibinde rüzgâraltı yığını (kapı, vitrin ve hangar ağzı açık), kum torbası halkası; `snowBank` küreme seti,
       `snowHeap` küme, `snowPatch` / `snowPath` çiğnenmiş alan. Yeni çatı ya da duvar kendiliğinden kar alır; ince levha duvarlı hangar
       `structures.ts` `snowBodies`'e elle yazılır. Çiftlikler, haritanın süs köyleri ve top mevzileri de bunu kullanır.
-    - Hava üssü (`render/airbaseWinter.ts`): pist ve taksi yolu kenarında küreme setleri (batıda yüksek; yol ağızları, apron ve pist
-      başları açık), kar kümeleri, iki küreyen kamyon; hangar kemerinde ampuller ve iri çelenk, hangarlar arasında flamalı ışık
+    - Hava üssü (`render/airbaseWinter.ts`): pist, taksi yolu, çevre yolu, bağlantılar, apron ve T2 sahası kenarında küreme setleri
+      (levhanın kenarına oturur, `snowBank` `y0`; batıda yüksek; yol ağızları, park yerleri ve pist başları açık), kar kümeleri, iki
+      küreyen kamyon; hangar kemerinde ampuller ve iri çelenk, hangarlar arasında flamalı ışık
       dizileri, kapıda şeker çubuğu takı. Yerler `structures.ts`'teki yerleşime göre elle: yol ya da hangar değişirse burası da.
     - Panayır (`render/winterFair.ts`, karargâhla ana yol arasında): süslü büyük ağaç, uçaklı atlıkarınca, dönme dolap, tezgâhlar, buz
       pisti ve kayanlar, kardan adamlar, ziyaretçiler. Kamera 5,2 km'ye girince kurulur (`syncFair`), uzakta gizli; inşaatta ve yıkık
       üste yok; hareket simülasyon saatiyle.
     - Kar ışığı (`atmosphere.ts` `snow`): alttan gelen ışık kardan yansır, gölgedeki duvar ve uçak altı aydınlanır.
-    - Üçgen (yaz → kış, Yüksek): üs 96 → 147 bin + panayır 17 bin (Düşük 133 + 16), fabrika 39 → 57, belediye 6 → 17, ev 2–2,9 → 3,5–7,
-      maden 10 → 15.
+    - Kar yenilemesi (2026-12-18; kullanıcı: "kar çok basit duruyor, kar tepeleri kötü, açık alanlardaki ufak kar tepeleri ve onların
+      gölgesi jpeg gibi"; pistte, kenarlarda, park yerlerinde ve çatılarda gerçekçi; kaliteye göre ayarlı ama kaliteden ödün vermeden):
+      - Arazi karı (`groundMaterial.ts`; Kanyonlar `terrain.ts` `LAND_FS`, aynı kural): yamaların kenarı keskin (`snow.ts` `snCut`;
+        eskiden geniş geçişli, sıkıştırılmış resim gibi bulanık lekeler). Kar dalgaları ve topaklar renge boyanmaz, yükseklik dokusunun
+        eğimiyle ışık alır (`reliefTexture`, `snowRelief`: sırtı güneş aydınlatır, arkası gökyüzünün mavisinde). Ölçek kaliteye göre
+        (`SNOW_Q`): Düşük 150 m'lik kar tepeleri, Orta + 36 m'lik dalgalar, Yüksek + 6 m'lik dalgacıklar ve yakında buz kristali
+        pırıltısı (`snowGlint`). Gölgedeki kar gökyüzünün mavisini alır (`snowLight`), gölge sınırı karın içinde yumuşar (`snowWrap`).
+        Erime kenarında ıslak, koyu toprak şeridi; ince karda ot ve toprak uçları karın içinden çıkar.
+      - Kar parçaları (yığın, set, çatı karı, duvar dibi) gölge düşürmez: ne güneş gölgesi (`arch.ts` `snowDepthMaterial`) ne boyalı
+        zemin gölgesi (`groundShadow.ts` `tall`). Alçak kış güneşinde basamaklı, köşeli gölge lekeleri çiziyordu ("jpeg gibi"). Hacmi
+        kendi ışığı, gök görüşü (`arch.ts` `aPile`) ve dipteki koyuluk (köşe rengi) verir.
+      - Geometri kaliteye göre (`snowPile.ts` `snowDetail`: Düşük 0, Orta 1, Yüksek 2): set kesiti 5 / 7 / 9 sıra, boyunca 14 / 8 / 6 m;
+        küme yuvarlak kubbe ve yumuşak loblar, 84 / 220 / 286 üçgen (eskiden 9 köşeli yıldız); çatı karının açık kenarı Orta ve
+        Yüksek'te yuvarlak (eskiden dilimlenmiş levha gibi düz şerit), saçakta buz sarkıtları (yapı başına en çok 220 / 450). Setin bütün
+        kesiti birlikte oynar, köşe normalleri pürüzsüz: sırtta testere dişi yok.
+      - Küreme setleri levhanın kenarına oturur (`snowBank` `y0`): levhalar araziden ~1 m yüksek, araziden yükselen set levhanın üstüne
+        ancak çıkıyor, uzaktan görünmüyordu.
+      - Pist, taksi yolu ve apron kar bıçağının geçişleriyle kürenmiş (yukarıda "Yüzeyler"); eskiden gürültü lekeleri (apronda su
+        birikintisi, taksi yolunda leopar deseni). Tuzak: kürenmiş yere uzaklık (`e`) sıçrarsa `snCut`'ın `fwidth`'i şişer, 2 × 2
+        piksellik kesik çizgiler çıkar (apronda `e` 6 m'de kırpılır).
+      - Levhanın yan yüzü gölgeyi üst kenarından okur (`arch.ts` `shadowmap_vertex` yerine): kışın yanlarda fermuar gibi şerit vardı.
+      - Ölçüm (ekran kartı süresi, `kar3/gpu_ab.cjs`: Intel Arc B580, ANGLE Vulkan, 844×390 × 4 piksel oranı = 5,3 Mpx, eski kodla
+        aynı koşuda): kar yenilemesi kareye Düşük'te +0,22–0,27 ms (+%20–26), Orta'da +0,29–0,43 ms (+%20–31), Yüksek'te +0,34–0,54 ms
+        (+%17–38) ekler; en pahalısı apron görünüşü. Kalanın üçte ikisi pist, apron ve taksi yolu levhasının kürenmiş yüzeyi; tek pahalı
+        parçası yok (parçaları tek tek kapatmak ~0 kazandırdı). Telefon tahmini (Düşük, 0,74 Mpx, 15–27 kat zayıf kart) +0,5–0,9 ms;
+        telefon benzetiminde (`tel_ab.cjs`) Orta gürültü içinde, Yüksek +0,6–2 ms, 33 ms'yi aşan kare yok. Yapılan iyileştirmeler:
+        - Kar kalitesi derleme sabiti (`snow.ts` `SNOW_Q` `#define`, `snowQDefine`; programın önbellek anahtarında kalite: `arch0`,
+          `groundBaked2`…). D3D (ANGLE → FXC) tekdüze değişkenli dalları düzleştiriyordu: Düşük'te pırıltı 0 dönse de hesaplanıyordu.
+          Artık Düşük'te pırıltı ve ince dalga katmanları derlenmez. Kalite değişince `markSnowQ` sahnedeki kar malzemelerini
+          `needsUpdate` yapar. Tuzak: three.js önceden derlenmiş programa dönerken `onBeforeCompile`'ı çağırmaz; malzemede "derlendiği
+          kalite"yi tutmak bir sonraki değişimde malzemeyi atlatıyordu (`kalite_gecis.cjs` buldu).
+        - Duvar kabartması yalnız duvar bandında hesaplanır (türevler dalın dışında). İkisiyle D3D'de Düşük farkı +%25–36 → +%19–26.
+        - Apronun kürenmiş alanının ucu piksel başına bir kez hesaplanır (iki küme tohumu, iki doku okuması), şerit başına değil:
+          şerit başına uç hesabı apronu %9 yavaşlatıyordu.
+        - Ölçüm tuzağı: D3D11 ölçümü gürültülü; Vulkan (`ANGLE=vulkan`) kararlı ve telefondaki gibi sürücüde derler. Orta ve Yüksek'te
+          ilk ~450 kare ısınma (`WARM=450`), yoksa koşular %25 oynuyor.
+      - Denemeler: scratchpad `kar3/bak.cjs` (önce/sonra çekim; `PICK="x,y;…"` ışının vurduğu parça, `GOLGE=0`), `kar3/yanyana.cjs`,
+        `kar3/tel_ab.cjs` (kare süresi), `kar3/gpu_ab.cjs` (ekran kartı süresi; `MAP=kanyon`, `ANGLE=vulkan`, `VARS` ile ölçüm
+        anahtarları: `kar3/olc_kur.cjs` kurar, `geri` kaldırır), `kar3/kar_say.cjs` (yapı başına kar üçgeni), `kar3/kalite_gecis.cjs`
+        (oyunda Düşük → Yüksek → Orta → Düşük → Yüksek: her kar malzemesinin programı o kalitede mi), `kar3/fark.cjs` (iki çekim
+        klasörünün piksel farkı); eski kod için `wkis_eski` çalışma ağacı.
+    - Üçgen (yaz → kış, Yüksek; 12-18 kar yenilemesiyle, `kar3/kar_say.cjs`): üs 96 → 190 bin + panayır ~16 bin (Orta 172, Düşük 141 +
+      14), fabrika 39 → 64 (Düşük 47), belediye 6 → 18, ev 2–2,9 → 4–7,5, maden 10 → 18 (Düşük 13). Bunun karı Yüksek / Orta / Düşük:
+      üs 68 / 51 / 20 bin (yenilemeden önce 31 / 31 / 16; küreme setleri ve kümeler 41 / 24 / 9), fabrika 25 / 24 / 8, maden 8 / 7 / 2,7,
+      belediye 2,1 / 1,7 / 0,5, ev 550–1.300 (Düşük 130–420).
     - Süsler (`render/winterDecor.ts`): şehir yapılarında (`FESTIVE_KINDS`) saçakta ve beşik çatının alın kenarlarında ampul dizisi
       (gece `lamps.ts` `LampSet`, yarısı yanıp söner; Düşük'te evlerde yalnız gündüz taneleri, üs ve panayır her kalitede yanar; sık
       dizili ampul `lamp(…, dense)`: uzakta üst üste binip beyaz lekeye dönmesin), çoğunda kırmızı fiyonklu saçak çelengi, kapılarda

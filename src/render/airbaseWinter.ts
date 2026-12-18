@@ -2,46 +2,47 @@
 // toplanmış olduğu yerleri iyi ayarla, her yerde aynı seviyede olmaz"). Panayırın kendisi winterFair.ts'te.
 // - Küreme: pist, taksi yolları ve bağlantıların kenarında küremenin yığdığı setler; yüksekliği ve eni boyunca değişir, pistin
 //   batısında (rüzgârın geldiği yan, kar oradan yürür) yüksek. Yol ağızları, apron ve park yerleri açık, pist başlarında yok
-//   (uçaklar alçaktan geçer). Apron köşelerinde ve kavşaklarda kümeler, yanlarında iki kar küreyen kamyon.
+//   (uçaklar alçaktan geçer). Apron köşelerinde ve kavşaklarda kümeler, yanlarında iki kar küreyen kamyon. Setler levhaların
+//   (pist omzu, taksi yolu, çevre yolu, bağlantılar, apron, T2 sahası) kenarına oturur (snowBank y0; 2026-12-18): levhalar araziden
+//   ~1 m yüksek, eskiden araziden yükselen set levhanın üstüne ancak çıkıyor, uzaktan görünmüyordu.
 // - Süsler: hangar kemerinin kenarında ve T2'nin alnında ampuller, kapı kirişinde iri çelenk ve üstünde büyük kapı çelengi;
 //   hangarların arasında flamalı ampul dizileri; karargâhta, koğuşlarda ve evlerde saçak ampulleri; giriş yolunun üstünde
 //   ışık dizileri, kapıda şeker çubuğu takı; projektör direklerinde kırmızı-beyaz bant ve fiyonk.
 // Yerler structures.ts'teki üs yerleşimine göre (yapı ekseninde): oradaki yol ya da hangar değişirse burası da değişir.
-// Bedel: setler ~12 bin (Düşük'te ~6 bin), süsler ~15 bin üçgen (hepsi üssün tek ağında).
+// Bedel: setler (~13,4 km) ve 19 küme Yüksek ~41 bin, Orta ~24 bin, Düşük ~9 bin üçgen (snowPile.ts BANK, snowHeap; boyuna adım
+// aşağıda); süsler ~15 bin (hepsi üssün tek ağında).
 
 import { SURF, type ArchBatch, type RawParts } from './arch';
 import { BOX } from './props';
-import { snowBank, snowHeap } from './snowPile';
+import { snowBank, snowDetail, snowHeap } from './snowPile';
 import { BULB, OCT, Paint, bare, bow, cane, eaveLights, festoon, garlands, star, wreath, type FestiveSink, type V3 } from './winterDecor';
 import { cityParts as P } from './cityModels';
 import type { LampSet } from './lamps';
 
 type Rng = () => number;
 
-const ramp = (i: number, s: number): number => {
-  const v = Math.sin(i * 91.7 + s * 47.3) * 43758.5453;
-  return v - Math.floor(v);
-};
-
 /** Küreme setleri ve kümeler (yapı ekseninde; b.build'den önce ham parçalara). coarse: Düşük kalite. */
-export function airbaseBanks(raw: RawParts, seed: number, coarse: boolean): void {
-  const step = coarse ? 17 : 11;
+export function airbaseBanks(raw: RawParts, seed: number): void {
+  // Boyuna adım kaliteye göre (Düşük 14, Orta 8, Yüksek 6 m; kesit sırası da: snowPile.ts BANK)
+  const step = [14, 8, 6][snowDetail()];
   let k = 0;
-  /** q sabit çizgide a'dan b'ye set; gaps: açık kalan aralıklar; out: yatık yüzün baktığı yan (+1 / −1). alongX: çizgi x boyunca. */
-  const line = (q: number, a: number, b: number, gaps: [number, number][], h: number, w: number, out: number, alongX = false, fine = 1): void => {
+  /**
+   * Levhanın q sabit kenarında a'dan b'ye set (y0: levhanın üstü, m; set onun üstünden h yükselir); gaps: açık kalan aralıklar; out:
+   * levhanın dışı, yatık yüzün baktığı yan (+1 / −1). alongX: kenar x boyunca.
+   */
+  const line = (q: number, a: number, b: number, gaps: [number, number][], h: number, w: number, out: number, y0: number, alongX = false): void => {
     let from = a;
     const run = (to: number): void => {
       const L = to - from;
       if (L < 14) return;
       const n = Math.max(1, Math.round(L / 70));
       const pts: [number, number][] = [];
+      // Etek levhanın kenarında düz; küremenin izi dış yüzde yılanır (snowBank)
       for (let i = 0; i <= n; i++) {
         const t = from + (L * i) / n;
-        // Küremenin izi dümdüz değil; uçlar yola doğru kıvrılır
-        const o = q + (ramp(i, seed + k) - 0.5) * 2.2;
-        pts.push(alongX ? [t, o] : [o, t]);
+        pts.push(alongX ? [t, q] : [q, t]);
       }
-      snowBank(raw, pts, h, w, seed + k * 13, step * fine, 0.22, alongX ? out < 0 : out > 0);
+      snowBank(raw, pts, h, w, seed + k * 13, step, 0.22, alongX ? out < 0 : out > 0, y0);
       k++;
     };
     for (const [g0, g1] of gaps.slice().sort((p, r) => p[0] - r[0])) {
@@ -51,21 +52,21 @@ export function airbaseBanks(raw: RawParts, seed: number, coarse: boolean): void
     run(b);
   };
   const hole = (z: number, r: number): [number, number] => [z - r, z + r];
-  // Pist (omuz ±38): batıda yüksek, doğuda alçak; üç bağlantının ağzı açık
-  const fine = coarse ? 1 : 0.72;
-  line(-43.5, -1080, 1080, [-800, 0, 800].map((z) => hole(z, 15)), 1.9, 8.8, -1, false, fine);
-  line(43.5, -1080, 1080, [], 1.35, 7.4, 1, false, fine);
-  // Paralel taksi yolu (x −161…−139): doğusunda bağlantılar, batısında apron, park yerleri ve tesis hangarlarının yolu açık
-  line(-134.5, -1150, 1150, [-800, 0, 800].map((z) => hole(z, 16)), 0.85, 5.6, 1);
-  line(-165.5, -1150, 1150, [hole(0, 328), hole(-560, 10), hole(-700, 10), hole(980, 10), hole(1110, 10), hole(-620, 13), hole(630, 13)], 1.1, 6.2, -1);
-  // Doğudaki çevre yolu (x 84…100): dağıtma platformları ve çadır hangarların önü açık
-  line(80.5, -1150, 1150, [], 0.8, 5.2, -1);
-  line(104.5, -1150, 1150, [hole(0, 64), ...[-900, -600, -300, 300, 600, 900].map((z) => hole(z, 9))], 0.95, 5.6, 1);
-  for (const z of [-800, 0, 800]) for (const s of [-1, 1]) line(z + s * 14.5, -130, -49, [], 0.7, 4.8, s, true);
-  // Apronun iki ucu (güneyde hangar arkası yolun ağzı açık) ve T2 sahasının güney kenarı: levhanın kenarı setin altında
-  line(-322.5, -372, -172, [], 1.25, 6.6, -1, true);
-  line(322.5, -376, -172, [[-368, -352]], 1.4, 7, 1, true);
-  line(1173.5, -372, -170, [], 1.0, 6, -1, true);
+  // Pist (asfalt omuz ±38, üstü 1,05 m): batıda yüksek, doğuda alçak; üç bağlantının ağzı açık
+  line(-38, -1080, 1080, [-800, 0, 800].map((z) => hole(z, 15)), 1.9, 8.8, -1, 1.05);
+  line(38, -1080, 1080, [], 1.35, 7.4, 1, 1.05);
+  // Paralel taksi yolu (x −161…−139, üstü 1 m): doğusunda bağlantılar, batısında apron, park yerleri ve tesis hangarlarının yolu açık
+  line(-139, -1150, 1150, [-800, 0, 800].map((z) => hole(z, 16)), 0.85, 5.6, 1, 1);
+  line(-161, -1150, 1150, [hole(0, 328), hole(-560, 10), hole(-700, 10), hole(980, 10), hole(1110, 10), hole(-620, 13), hole(630, 13)], 1.1, 6.2, -1, 1);
+  // Doğudaki çevre yolu (x 84…100, üstü 0,95 m): dağıtma platformları ve çadır hangarların önü açık
+  line(84, -1150, 1150, [], 0.8, 5.2, -1, 0.95);
+  line(100, -1150, 1150, [hole(0, 64), ...[-900, -600, -300, 300, 600, 900].map((z) => hole(z, 9))], 0.95, 5.6, 1, 0.95);
+  // Bağlantılar (z ±11, üstü 0,95 m)
+  for (const z of [-800, 0, 800]) for (const s of [-1, 1]) line(z + s * 11, -130, -49, [], 0.7, 4.8, s, 0.95, true);
+  // Apronun iki ucu (z ±320; güneyde hangar arkası yolun ağzı açık) ve T2 sahasının güney kenarı (z 1176); ikisinin de üstü 0,9 m
+  line(-320, -372, -172, [], 1.25, 6.6, -1, 0.9, true);
+  line(320, -376, -172, [[-368, -352]], 1.4, 7, 1, 0.9, true);
+  line(1176, -372, -170, [], 1.0, 6, -1, 0.9, true);
   // Kümeler: küremenin karı ittiği köşeler (apronun iki ucu, hangarların yanı, T2 önü, çadırların önü)
   const heaps: [number, number, number, number][] = [
     [-388, -336, 8, 3.1], [-374, -331, 5, 1.7], [-384, 338, 9, 3.5], [-172, 339, 6.5, 2.3], [-171, -338, 7.5, 2.8], [-181, -344, 5, 1.6],

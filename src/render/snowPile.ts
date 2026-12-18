@@ -6,12 +6,20 @@
 // - Küreme seti ve küme (snowBank, snowHeap): pist, taksi yolu ve apron kenarına küremenin yığdığı kar (airbaseWinter.ts).
 // - Üstü kapalı parça (hangar döşemesi, sundurma altındaki araç) işaretlenir, yüzey karı da almaz (arch.ts roofed).
 // Parçalar ArchBatch'e, birleştirmeden hemen önce eklenir (addSnow): yapı başına çizim çağrısı artmaz, araziye oturtma ve inşaat
-// kırpması kendiliğinden işler. Ev başına ~200–650, fabrika ~17 bin, hava üssü küreme setleriyle ~31 bin üçgen; Düşük kalitede daha iri
-// bölünür (yaklaşık yarısı).
+// kırpması kendiliğinden işler. Kar üçgeni Yüksek / Orta / Düşük (snowDetail 2 / 1 / 0): ev 550–1.300 (Düşük 130–420), belediye ~2 bin,
+// fabrika 25 / 24 / 8 bin, maden 8 / 7 / 2,7 bin, hava üssü küreme setleriyle 68 / 51 / 20 bin (setler ve kümeler 41 / 24 / 9 bin).
 
 import { SURF, type ArchBatch, type RawParts } from './arch';
 import { snowU } from './snow';
-import { modelDetail } from '../ui/settings';
+import { modelDetail, settings } from '../ui/settings';
+
+/**
+ * Kar geometrisinin ayrıntısı: 0 Düşük, 1 Orta, 2 Yüksek (2026-12-18). Set ve yığın kesitindeki sıra, boyunca adım ve buz
+ * sarkıtları buna bağlı; köşe normalleri pürüzsüz olduğu için az sırada da yuvarlak görünür.
+ */
+export function snowDetail(): number {
+  return modelDetail() === 0 ? 0 : settings.graphics.quality === 'high' ? 2 : 1;
+}
 
 /** Rüzgârın estiği yön (dünya ekseninde, birim): arazideki kar dalgalarıyla aynı (terrain.ts). Kar bu yana yığılır. */
 const WIND_X = 0.949;
@@ -144,16 +152,23 @@ class Piece {
     }
   }
 
-  flush(raw: RawParts, surf: number = SURF.snow): void {
+  /** Köşe normalleri verilmiş üçgen (çatı karının yuvarlak kenarı, buz sarkıtı). */
+  triN(a: number[], b: number[], c: number[], na: number[], nb: number[], nc: number[], t: number): void {
+    this.p.push(...a, ...b, ...c);
+    this.n.push(...na, ...nb, ...nc);
+    this.t.push(t, t, t);
+  }
+
+  /** ice: buz (sarkıt) rengi, soğuk mavimsi; yoksa ton 1 temiz kar, aşağısı toprak karışmış sıcak gri. */
+  flush(raw: RawParts, surf: number = SURF.snow, ice = false): void {
     const n = this.p.length / 3;
     if (!n) return;
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const t = this.t[i];
-      // Ton 1 temiz kar; aşağısı toprak karışmış (küreme seti): sıcak griye
-      col[i * 3] = t;
-      col[i * 3 + 1] = t * (0.96 + 0.04 * t);
-      col[i * 3 + 2] = t * (0.88 + 0.12 * t);
+      col[i * 3] = ice ? t * 0.8 : t;
+      col[i * 3 + 1] = ice ? t * 0.89 : t * (0.96 + 0.04 * t);
+      col[i * 3 + 2] = ice ? t * 0.98 : t * (0.88 + 0.12 * t);
     }
     raw.add(Float32Array.from(this.p), Float32Array.from(this.n), col, surf);
   }
@@ -503,14 +518,97 @@ function capPart(raw: RawParts, p: number, cov: Covers, wx: number, wz: number, 
   o.sheet(top, 1, idx);
   const P = (k: number): number[] => [top[k * 3], top[k * 3 + 1], top[k * 3 + 2]];
   const Q = (k: number): number[] => [vx[k], vy[k] - 0.04, vz[k]];
+  const det = snowDetail();
+  /** Açık kenarın dışa yönü (yatay, birim). */
+  const U = (k: number): number[] => {
+    const l = Math.hypot(out[k * 2], out[k * 2 + 1]) || 1;
+    return [out[k * 2] / l, out[k * 2 + 1] / l];
+  };
+  const nrm = (x: number, y: number, z: number): number[] => {
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  };
   for (const key of edges.keys()) {
     const s = Math.floor(key / 1048576);
     const e = key % 1048576;
     if (thick[s] < 0.04 && thick[e] < 0.04) continue;
-    o.tri(P(s), Q(s), Q(e), 0.97);
-    o.tri(P(s), Q(e), P(e), 0.97);
+    if (det === 0) {
+      o.tri(P(s), Q(s), Q(e), 0.97);
+      o.tri(P(s), Q(e), P(e), 0.97);
+      continue;
+    }
+    // Yuvarlak kenar (Orta, Yüksek): tepe, dışa şişen orta sıra, çatıya inen alt sıra; köşe normalleri dışa döner. Eskiden düz
+    // dikey şerit: kar dilimlenmiş levha gibi duruyordu
+    const M = (k: number): number[] => {
+      const [ux, uz] = U(k);
+      const b = Math.min(0.07, thick[k] * 0.3);
+      return [top[k * 3] + ux * b, vy[k] + thick[k] * 0.5, top[k * 3 + 2] + uz * b];
+    };
+    const nP = (k: number): number[] => nrm(U(k)[0] * 0.4, 0.92, U(k)[1] * 0.4);
+    const nM = (k: number): number[] => nrm(U(k)[0], 0.3, U(k)[1]);
+    const nQ = (k: number): number[] => nrm(U(k)[0], -0.35, U(k)[1]);
+    o.triN(P(s), M(s), M(e), nP(s), nM(s), nM(e), 0.99);
+    o.triN(P(s), M(e), P(e), nP(s), nM(e), nP(e), 0.99);
+    o.triN(M(s), Q(s), Q(e), nM(s), nQ(s), nQ(e), 0.95);
+    o.triN(M(s), Q(e), M(e), nM(s), nQ(e), nM(e), 0.95);
   }
   o.flush(raw);
+  if (det > 0) icicles(raw, edges, vx, vy, vz, N, thick, U, depth, seed);
+}
+
+/**
+ * Buz sarkıtları (Orta, Yüksek): eğimli çatının saçağında (yatay açık kenar, çatı dışa doğru iner, yerden 1,6 m'den yüksek),
+ * düzensiz aralıkla; çoğu kısa, arada uzun. Üç yüzlü koni, soğuk mavimsi. Çatı başına en çok 160, yapı başına iceLeft.
+ */
+/** Yapı başına kalan buz sarkıtı (addSnow her yapıda baştan kurar: Orta 220, Yüksek 450; ~3 üçgen). */
+let iceLeft = 0;
+
+function icicles(raw: RawParts, edges: Map<number, number>, vx: number[], vy: number[], vz: number[], N: Float32Array, thick: Float32Array, U: (k: number) => number[], depth: number, seed: number): void {
+  const ice = new Piece();
+  let count = 0;
+  for (const key of edges.keys()) {
+    const s = Math.floor(key / 1048576);
+    const e = key % 1048576;
+    if (thick[s] < 0.05 || thick[e] < 0.05) continue;
+    const ex = vx[e] - vx[s];
+    const ey = vy[e] - vy[s];
+    const ez = vz[e] - vz[s];
+    const len = Math.hypot(ex, ez);
+    if (len < 0.6 || Math.abs(ey) > len * 0.08 || Math.min(vy[s], vy[e]) < 1.6) continue;
+    const [ux, uz] = U(s);
+    const nl = Math.hypot(N[s * 3], N[s * 3 + 1], N[s * 3 + 2]) || 1;
+    if ((N[s * 3] * ux + N[s * 3 + 2] * uz) / nl < 0.12 || N[s * 3 + 1] / nl > 0.985) continue;
+    let t = h2(s % 997, 1, seed) * 0.5;
+    for (let j = 0; t < len - 0.1 && count < 160 && iceLeft > 0; j++) {
+      const q = h2(j, s % 997, seed + 41);
+      const L = (0.07 + 0.6 * q ** 2.4) * (0.6 + 0.4 * depth);
+      const r = 0.016 + L * 0.075;
+      const f = t / len;
+      const bx = vx[s] + ex * f + ux * 0.05;
+      const by = vy[s] + ey * f - 0.03;
+      const bz = vz[s] + ez * f + uz * 0.05;
+      const a0 = h2(j, 7, seed) * 2.1;
+      const ring: number[][] = [];
+      const rn: number[][] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = a0 + (i * Math.PI * 2) / 3;
+        ring.push([bx + Math.cos(a) * r, by, bz + Math.sin(a) * r]);
+        rn.push([Math.cos(a), 0.15, Math.sin(a)]);
+      }
+      const tip = [bx + (q - 0.5) * 0.03, by - L, bz];
+      const tn = [0, -1, 0];
+      const tone = 0.92 + 0.08 * q;
+      // Ön yüz dışa (saat yönünün tersi): halka sırası, sonra uç
+      for (let i = 0; i < 3; i++) {
+        const k = (i + 1) % 3;
+        ice.triN(ring[i], ring[k], tip, rn[i], rn[k], tn, tone);
+      }
+      t += 0.2 + 0.55 * h2(j, 3, seed + s);
+      count++;
+      iceLeft--;
+    }
+  }
+  ice.flush(raw, SURF.snow, true);
 }
 
 // ------------------------------------------------------------------ duvar dibi yığını
@@ -527,7 +625,17 @@ const inRect = (b: Body, x: number, z: number, m: number): boolean => {
   return Math.abs(dx * b.c - dz * b.s) < b.hx + m && Math.abs(dx * b.s + dz * b.c) < b.hz + m;
 };
 
+/** Duvar dibi yığınının kesiti (duvardaki tepeden sonra): [sabit uzaklık, yükseklikle artan uzaklık, yükseklik payı]. */
+const DRIFT: number[][][] = [
+  [[0.28, 0.5, 0.62], [0.75, 1.55, 0]],
+  [[0.16, 0.3, 0.9], [0.45, 0.9, 0.5], [0.8, 1.62, 0]],
+  [[0.16, 0.3, 0.9], [0.45, 0.9, 0.5], [0.8, 1.62, 0]],
+];
+const DRIFT_TONE = [[1, 0.95], [1, 0.99, 0.95], [1, 0.99, 0.95]];
+const DRIFT_SOFT = [[0.3, 1], [0.1, 0.35, 1], [0.1, 0.35, 1]];
+
 function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, depth: number, coarse: number, opt: SnowOpt): void {
+  const det = snowDetail();
   const bodies: Body[] = [];
   const doors: number[][] = [];
   const R = raw.rects;
@@ -560,7 +668,7 @@ function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, 
       const n = Math.max(10, Math.round((b.hx * 6.28) / 3.2));
       for (let i = 0; i < n; i++) {
         const a = (-i / n) * Math.PI * 2;
-        loop.push([Math.cos(a) * b.hx, Math.sin(a) * b.hx, Math.cos(a), Math.sin(a)]);
+        loop.push([Math.cos(a) * b.hx, Math.sin(a) * b.hx, Math.cos(a), Math.sin(a), (b.hx * 6.28) / n]);
       }
     } else {
       const C = [[-b.hx, -b.hz], [b.hx, -b.hz], [b.hx, b.hz], [-b.hx, b.hz]];
@@ -576,7 +684,7 @@ function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, 
           const t = k / n;
           const nx = k ? D[i][0] : (D[i][0] + prev[0]) * 0.85;
           const nz = k ? D[i][1] : (D[i][1] + prev[1]) * 0.85;
-          loop.push([ax + (ex - ax) * t, az + (ez - az) * t, nx, nz]);
+          loop.push([ax + (ex - ax) * t, az + (ez - az) * t, nx, nz, len / n]);
         }
       }
     }
@@ -593,14 +701,17 @@ function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, 
     const nearGates = clear.filter((q) => Math.hypot(q[0] - b.cx, q[1] - b.cz) < reach + q[3] + q[4] + 4);
     const others = bodies.filter((q, k) => k !== bi && Math.hypot(q.cx - b.cx, q.cz - b.cz) < reach + Math.hypot(q.hx, q.hz));
     for (let i = 0; i < n; i++) {
-      const [lx, lz, nx, nz] = loop[i];
+      const [lx, lz, nx, nz, st] = loop[i];
+      // Gürültünün dalga boyu köşe aralığının en az 2,2 katı (kısası köşeden köşeye oynayıp testere dişi yapar)
+      const lh = Math.max(7.5, st * 2.2);
+      const lw = Math.max(3.1, st * 2.2);
       const X = b.cx + lx * b.c + lz * b.s;
       const Z = b.cz - lx * b.s + lz * b.c;
       const NX = nx * b.c + nz * b.s;
       const NZ = -nx * b.s + nz * b.c;
       const w = NX * wx + NZ * wz;
       const corner = Math.hypot(nx, nz) > 1.1;
-      let h = Hb * (w > 0 ? 0.5 + 0.75 * w : 0.5 - 0.22 * w) * (0.32 + 1.35 * noise2(X / 7.5, Z / 7.5, seed + 11));
+      let h = Hb * (w > 0 ? 0.5 + 0.75 * w : 0.5 - 0.22 * w) * (0.32 + 1.35 * noise2(X / lh, Z / lh, seed + 11));
       if (corner) h *= 0.75;
       if (b.ring) h = Math.max(h, 0.4);
       const ox = X + NX * (0.9 + h * 1.3);
@@ -628,23 +739,25 @@ function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, 
       tall.push(h);
       const inset = b.arch && !b.round ? Math.max(b.hx, b.hz) * (1 - Math.sqrt(Math.max(0, 1 - (h / b.h) ** 2))) + 0.12 : 0.12;
       const f = h ? 1 : 0;
-      const wob = 0.75 + 0.6 * noise2(X / 3.1, Z / 3.1, seed + 23);
-      const d1 = f * (0.28 + h * 0.5) * wob;
-      const d2 = f * (0.75 + h * 1.55) * wob;
+      const wob = 0.75 + 0.6 * noise2(X / lw, Z / lw, seed + 23);
       v.push(X - NX * inset, h ? h + 0.05 : -0.1, Z - NZ * inset);
-      v.push(X + NX * d1, h ? h * 0.62 : -0.1, Z + NZ * d1);
-      v.push(X + NX * d2, -0.05, Z + NZ * d2);
-      tone.push(1, 1, 0.95);
-      soft.push(0, 0.3, 1);
+      // Kesit: duvardan dışa yuvarlak omuz, yatık etek (Orta ve Yüksek'te dört sıra; eskiden üç sıra, köşeli)
+      for (const [a, k, y] of DRIFT[det]) {
+        const dd = f * (a + h * k) * wob;
+        v.push(X + NX * dd, h ? (y ? h * y : -0.05) : -0.1, Z + NZ * dd);
+      }
+      tone.push(1, ...DRIFT_TONE[det]);
+      soft.push(0, ...DRIFT_SOFT[det]);
     }
     if (!any) return;
+    const RW = DRIFT[det].length + 1;
     const idx: number[] = [];
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       if (!tall[i] && !tall[j]) continue;
-      for (let r = 0; r < 2; r++) {
-        const a = i * 3 + r;
-        const c = j * 3 + r;
+      for (let r = 0; r + 1 < RW; r++) {
+        const a = i * RW + r;
+        const c = j * RW + r;
         idx.push(a, c, a + 1, a + 1, c, c + 1);
       }
     }
@@ -656,15 +769,26 @@ function drifts(raw: RawParts, n0: number, cov: Covers, wx: number, wz: number, 
 
 // ------------------------------------------------------------------ küreme seti ve küme
 
-/** Setin kesiti [yan yer, yükseklik]: yola bakan yüz dik (bıçağın kestiği), dışa uzanan yüz yatık. Düşük kalitede sade. */
-const BANK = [[-0.4, 0], [-0.22, 0.68], [0, 1], [0.24, 0.46], [0.7, 0]];
-const BANK_LOW = [[-0.4, 0], [-0.12, 0.92], [0.14, 0.8], [0.66, 0]];
+/**
+ * Setin kesiti [yan yer (enin payı), yükseklik payı], kaliteye göre (snowDetail): yola bakan yüz dik (bıçağın kestiği), tepe
+ * yuvarlak, dışa uzanan yüz yatık. Köşe normalleri pürüzsüz: Düşük'te beş sıra da yuvarlak okunur.
+ */
+const BANK: number[][][] = [
+  [[-0.42, 0], [-0.25, 0.72], [0.02, 1], [0.3, 0.6], [0.72, 0]],
+  [[-0.42, 0], [-0.33, 0.42], [-0.2, 0.86], [0, 1], [0.24, 0.78], [0.48, 0.34], [0.74, 0]],
+  [[-0.42, 0], [-0.36, 0.3], [-0.28, 0.66], [-0.15, 0.92], [0.02, 1], [0.2, 0.86], [0.38, 0.55], [0.56, 0.24], [0.76, 0]],
+];
 
 /**
  * Küremenin yol kenarına yığdığı set: pts boyunca (kırık çizgi), h yükseklik ve w en (m) boyunca düzensiz; uçlarda söner.
- * dirt: 0 temiz, 1 toprak ve kum karışmış. Yatık yüz çizginin sağında (−tz, tx); flip: solunda.
+ * dirt: 0 temiz, 1 toprak ve kum karışmış. Yatık yüz çizginin sağında (−tz, tx); flip: solunda. step: boyuna adım (m).
+ * 2026-12-18: bütün kesit birlikte oynar (uzun ve orta dalga; tepe öbekleri kesit içinde de yumuşak 2B gürültü). Eskiden her sıra
+ * kendi gürültüsüyle oynuyordu: sırt ve etek testere dişi gibi kırık, yüzler düz gri levha gibi duruyordu.
+ * y0 ≥ 0: pts yerdeki levhanın (pist omzu, taksi yolu, apron: üstü y0 m) kenarıdır; set levhanın kenarına oturur, yola bakan eteği
+ * levhanın üstünde, h levhanın üstünden ölçülür, dış yüz araziye iner. Eskiden set levhanın dışında araziden yükseliyordu: levhalar
+ * araziden ~1 m yüksek olduğu için set pistin üstüne ancak çıkıyor, uzaktan hiç seçilmiyordu.
  */
-export function snowBank(raw: RawParts, pts: [number, number][], h: number, w: number, seed: number, step = 7, dirt = 0.25, flip = false): void {
+export function snowBank(raw: RawParts, pts: [number, number][], h: number, w: number, seed: number, step = 7, dirt = 0.25, flip = false, y0 = -1): void {
   const run: [number, number, number, number][] = []; // x, z, teğet
   let total = 0;
   const segs: number[] = [];
@@ -687,23 +811,46 @@ export function snowBank(raw: RawParts, pts: [number, number][], h: number, w: n
   const v: number[] = [];
   const tone: number[] = [];
   const soft: number[] = [];
-  const K = step > 14 ? BANK_LOW : BANK;
+  const K = BANK[snowDetail()];
   const M = K.length;
   const sg = flip ? -1 : 1;
+  const onSlab = y0 >= 0;
+  const u0 = K[0][0];
+  const u1 = K[M - 1][0];
+  const uc = K.find(([, f]) => f === 1)![0];
+  // Boyuna gürültünün dalga boyu adımın en az 2,2 katı: kısası halkadan halkaya bir yukarı bir aşağı oynayıp testere dişi
+  // yapıyordu (alçak güneşte her diş gölge düşürüyordu)
+  const sp = (total / n) * 2.2;
   run.forEach(([x, z, tx, tz], k) => {
     const d = (total * k) / n;
     const end = ss(0, Math.min(9, total * 0.3), d) * ss(0, Math.min(9, total * 0.3), total - d);
-    const a = noise2(d / 23, 1.5, seed);
-    const b = noise2(d / 8.5, 4.5, seed + 5);
-    const hh = h * end * (0.2 + 0.95 * a + 0.75 * b);
-    const ww = w * (0.45 + 0.55 * end) * (0.7 + 0.6 * a);
+    // Boyunca: uzun dalga (yükseklik ve en birlikte), orta dalga, öbek; setin ekseni de hafifçe yılanlar
+    const a = noise2(d / 41, 1.5, seed);
+    const b = noise2(d / Math.max(13, sp), 4.5, seed + 5);
+    const c = noise2(d / Math.max(5.5, sp), 7.5, seed + 8);
+    const hh = h * end * (0.5 + 0.6 * a + 0.34 * (b - 0.5) + 0.12 * (c - 0.5));
+    const ww = w * (0.55 + 0.45 * end) * (0.8 + 0.4 * a + 0.14 * (b - 0.5));
+    const wob = (noise2(d / 57, 9.5, seed + 3) - 0.5) * w * 0.25;
     K.forEach(([u, f], r) => {
-      // Her sıra kendi başına oynar: sırt çizgisi ve etekler koşut gitmesin (koşut gidince boruya benziyordu)
-      const q = noise2(d / 6, r * 1.7, seed + 9);
-      const o = sg * (u * ww + (q - 0.5) * w * (f ? 0.34 : 0.2));
-      v.push(x - tz * o, f ? hh * f * (0.72 + 0.56 * noise2(d / 7, r * 2.3 + 8, seed + 17)) + 0.02 : -0.08, z + tx * o);
-      tone.push(f ? 1 - dirt * 0.25 * (0.4 + q) : 0.97 - dirt * (r ? 0.2 : 0.45) * (0.4 + q));
-      soft.push(f ? (f < 0.5 ? 0.3 : 0) : r ? 1 : 0.15);
+      // Tepe öbekleri: kesit içinde de yumuşak (2B gürültü, komşu sıralar birlikte)
+      const q = noise2(d / Math.max(4.2, sp), u * 2.6 + 11, seed + 9) - 0.5;
+      const lump = f > 0 && f < 1 ? q * w * 0.05 : 0;
+      if (onSlab) {
+        // Yola bakan etek levhanın kenarından 0,35 m içeride ve üstünde; eksenin yılanması dışa doğru artar, taban tepeden sonra
+        // levhanın kotundan araziye iner
+        const s = (u - u0) / (u1 - u0);
+        const o = sg * ((u - u0) * ww - 0.35 + wob * s + lump);
+        const base = u <= uc ? y0 : y0 * (1 - ss(uc, u1, u));
+        v.push(x - tz * o, r === 0 ? y0 - 0.05 : f ? base + hh * f * (1 + q * 0.16 * f) + 0.02 : -0.08, z + tx * o);
+      } else {
+        const o = sg * (u * ww + wob + lump);
+        v.push(x - tz * o, f ? hh * f * (1 + q * 0.16 * f) + 0.02 : -0.08, z + tx * o);
+      }
+      // Ton: yola bakan yüz ve dibi toprak karışık, tepe temiz; dipte ortam gölgesi (yerle birleştiği köşe)
+      const foot = 1 - Math.min(1, f / 0.35);
+      const road = u < 0 ? 1 : 0.35;
+      tone.push(1 - dirt * road * (0.15 + 0.45 * foot) * (0.6 + q) - 0.05 * foot * (u < 0 ? 1 : 0.4));
+      soft.push(f ? (f < 0.5 && u > 0 ? 0.25 : 0) : u < 0 ? 0.15 : 1);
     });
   });
   const idx: number[] = [];
@@ -718,35 +865,51 @@ export function snowBank(raw: RawParts, pts: [number, number][], h: number, w: n
   o.flush(raw);
 }
 
-/** Küme: küremenin köşeye yığdığı düzensiz kar tepesi (r yarıçap, h yükseklik). */
+/**
+ * Küme: küremenin köşeye yığdığı kar tepesi (r yarıçap, h yükseklik). 2026-12-18: yuvarlak kubbe, birkaç yumuşak lob
+ * (çevre boyunca dikişsiz sinüsler), tepesi yana kayık; dibi toprak karışık ve ortam gölgeli, eteği yerdeki kara yatar.
+ * Eskiden 9 köşeli üç halka: yıldız biçimli, köşeli kütle. Üçgen: Düşük 84, Orta 220, Yüksek 286.
+ */
 export function snowHeap(raw: RawParts, x: number, z: number, r: number, h: number, seed: number, dirt = 0.3): void {
-  const n = 9;
+  const det = snowDetail();
+  const n = [12, 20, 26][det];
+  const rings = det === 0
+    ? [[1.12, 0], [0.86, 0.36], [0.55, 0.78], [0.22, 0.98]]
+    : [[1.14, 0], [0.97, 0.16], [0.82, 0.42], [0.64, 0.7], [0.44, 0.88], [0.22, 0.98]];
+  const ph = [h2(1, 2, seed) * 6.283, h2(3, 4, seed) * 6.283, h2(5, 6, seed) * 6.283];
+  const lobe = (a: number): number => 0.16 * Math.sin(2 * a + ph[0]) + 0.1 * Math.sin(3 * a + ph[1]) + 0.06 * Math.sin(5 * a + ph[2]);
+  // Tepe yana kayık (bıçak karı bir yandan iter)
+  const ox = (h2(7, 1, seed) - 0.5) * r * 0.3;
+  const oz = (h2(8, 1, seed) - 0.5) * r * 0.3;
   const v: number[] = [];
   const tone: number[] = [];
   const soft: number[] = [];
-  const rings = [[1.12, 0], [0.66, 0.42], [0.32, 0.86]];
   rings.forEach(([f, y], k) => {
     for (let i = 0; i < n; i++) {
       const a = ((i + k * 0.5) / n) * Math.PI * 2;
-      const q = h2(i, k, seed);
-      const rr = r * f * (0.78 + 0.44 * q);
-      v.push(x + Math.cos(a) * rr, y ? h * y * (0.75 + 0.5 * h2(i, k + 7, seed)) : -0.08, z + Math.sin(a) * rr);
-      tone.push((k ? 1 : 0.97) - dirt * (k ? 0.25 : 0.3) * (0.4 + q));
-      soft.push(k ? (k === 1 ? 0.2 : 0) : 1);
+      const lump = noise2(Math.cos(a) * 1.7 + k * 0.9, Math.sin(a) * 1.7, seed + 31) - 0.5;
+      const L = 1 + lobe(a) * (0.6 + 0.4 * f);
+      const rr = r * f * L * (1 + lump * 0.12);
+      v.push(x + ox * (1 - f) + Math.cos(a) * rr, y ? h * y * (1 + lump * 0.16 + lobe(a) * 0.25) : -0.08, z + oz * (1 - f) + Math.sin(a) * rr);
+      const low = 1 - Math.min(1, y / 0.5);
+      tone.push(k ? 1 - dirt * (0.1 + 0.4 * low) * (0.6 + lump) - 0.06 * low : 0.985 - dirt * 0.05);
+      soft.push(k ? (k === 1 ? 0.3 : 0) : 1);
     }
   });
+  const R = rings.length;
   const top = v.length / 3;
-  v.push(x + r * 0.08, h, z - r * 0.05);
+  v.push(x + ox, h * (1 + (h2(9, 2, seed) - 0.5) * 0.1), z + oz);
   tone.push(1);
+  soft.push(0);
   const idx: number[] = [];
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k + 1 < R; k++) {
     for (let i = 0; i < n; i++) {
       const a = k * n + i;
       const b = k * n + ((i + 1) % n);
       idx.push(a, b, a + n, a + n, b, b + n);
     }
   }
-  for (let i = 0; i < n; i++) idx.push(2 * n + i, 2 * n + ((i + 1) % n), top);
+  for (let i = 0; i < n; i++) idx.push((R - 1) * n + i, (R - 1) * n + ((i + 1) % n), top);
   const o = new Piece();
   o.sheet(v, tone, idx, soft);
   o.flush(raw);
@@ -815,6 +978,7 @@ export function addSnow(b: ArchBatch, opt: SnowOpt): void {
   const wx = WIND_X * c - WIND_Z * s;
   const wz = WIND_X * s + WIND_Z * c;
   const cov = new Covers(raw);
+  iceLeft = [0, 220, 450][snowDetail()];
   for (let p = 0; p < n0; p++) {
     const surf = raw.surfs[p];
     // Kesirli yüzey (winterDecor.ts bare): elle işaretlenmiş süs, kar almaz

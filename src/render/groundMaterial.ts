@@ -12,7 +12,7 @@ import { linkCloudShadow } from './clouds';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { noiseU } from './groundPaint';
 import { nearGrass } from './groundTex';
-import { SNOW_PARS, snowU } from './snow';
+import { SNOW_PARS, snowQDefine, snowU } from './snow';
 
 export const groundMatU = {
   /** Dalga dokusu: rg eğim. */
@@ -70,16 +70,21 @@ const LAND = /* glsl */ `
   gNw.y = sqrt( max( 0.04, 1.0 - dot( gNw.xz, gNw.xz ) ) );
   // Kış görünümü (snow.ts): karanın her yerinde kar; derinlik yere göre. İnce yerde kuru ot ve toprak görünür; ağaç taçlarında
   // kar az (orman uzaktan koyu okunur), dik yüz ve su kıyısı karsız. Büyük dalga gürültü dokusundan (~900 ve ~215 m), ince doku
-  // yakın ot dokusundan; kar dokusundan iki örnek (rüzgâr boyunca uzayan ~960 × 320 m'lik karo: kar dalgaları; 102 m'lik karo)
+  // yakın ot dokusundan; kar dokusundan iki örnek (rüzgâr boyunca uzayan ~960 × 320 m'lik karo: açık yerlerin öbekleri; 102 m'lik
+  // karo). 2026-12-18: yamaların kenarı keskin (snCut; eskiden geniş geçişli, bulanık lekeler), kar dalgaları renge boyanmıyor,
+  // kabartmayla ışık alıyor (snowRelief; gSnow ve gRel ışık ve normal aşamasında da okunur)
+  float gSnow = 0.0;
+  vec3 gRel = vec3( 0.0 );
   if ( snowOn > 0.0 && gW < 0.5 ) {
     vec2 slp = mod( vCloudW.xz, 8192.0 );
+    float gNear = 1.0 - smoothstep( 0.5, 2.5, gFoot );
     vec4 snG = vec4( textureLod( gNoise, vCloudW.xz / 233000.0 + 0.11, 0.0 ).r * 0.6 + textureLod( gNoise, vCloudW.xz / 55000.0 + 0.6, 0.0 ).g * 0.4 - 0.5,
-      0.0, ( gNt - 0.5 ) * ( 1.0 - smoothstep( 0.5, 2.5, gFoot ) ), 0.0 );
-    // Kar dalgaları rüzgâr boyunca uzar; açık kalan yerler öbekli (r: 250–60 m'lik, g: 85–25 m'lik alanlar)
+      0.0, ( gNt - 0.5 ) * gNear, 0.0 );
+    // Açık kalan yerler öbekli, rüzgâr boyunca uzar (r: 250–60 m'lik, g: 85–25 m'lik alanlar); yakında 23 m'lik karodan girintili kenar
     vec4 sw = texture2D( snowTex, vec2( slp.x * 8.0 + slp.y * 3.0, slp.y * 24.0 - slp.x * 8.0 ) / 8192.0 ) - 0.5;
-    float wind = sw.g * 0.22 + sw.b * 0.12;
     vec4 sf = texture2D( snowTex, slp.yx / 102.4 + 0.37 ) - 0.5;
     snG.y = sf.g * 0.3 + sf.b * 0.25;
+    if ( gFoot < 1.4 ) snG.w = ( texture2D( snowTex, slp / 23.0 + 0.19 ).b - 0.5 ) * ( 1.0 - smoothstep( 0.7, 1.4, gFoot ) );
     // Orman payı haritanın en kaba düzeyinden (~100–200 m'lik doku; taçta a ≈ 0): kenarı yumuşak, tek ağaçlar sayılmaz. Piksel
     // başına taçla orman karın içinde keskin kenarlı gri lekeler oluyordu. Tarla (a ≈ 0,45) piksel başına: parseller ince karın
     // altından seçilir
@@ -90,17 +95,26 @@ const LAND = /* glsl */ `
     float crownPx = 0.8 * ( 1.0 - smoothstep( 0.03, 0.2, gX.a ) );
     vec3 sN = normalize( vec3( gNw.x * ( 1.0 - crownPx ), gNw.y, gNw.z * ( 1.0 - crownPx ) ) );
     float bare = sw.r * 0.75 + sw.g * 0.35;
-    float d = snowDepth( vCloudW, sN.z ) + snG.x * 0.45 + bare + snG.y * 0.75 + snG.z * 0.5;
+    float d = snowDepth( vCloudW, sN.z ) + snG.x * 0.45 + bare + snG.y * 0.75 + snG.z * 0.5 + snG.w * 0.32;
+    // Yamanın kenarı keskin; ince karda (eşiğe yakın) yakında ot uçları karın içinden çıkar
+    float cover = snCut( d, 0.6, 0.03 );
+    float thin = 1.0 - smoothstep( 0.62, 0.92, d );
+    cover *= 1.0 - thin * ( 0.1 + 0.45 * smoothstep( 0.5, 0.68, gNt ) * gNear );
     // Kıyı: boyanmış kıyı çizgisiyle aynı yerde (karada −gW yükseklik, kıyıda kıvrımlı)
-    float snK = smoothstep( 0.4, 0.8, d ) * smoothstep( 0.5, 0.82, sN.y + snG.y * 0.6 ) * smoothstep( 0.3, 2.6, - gW + snG.y * 4.0 );
-    // Karın altından görünen zemin: solmuş kış otu
+    float snK = cover * smoothstep( 0.5, 0.82, sN.y + snG.y * 0.6 ) * smoothstep( 0.3, 2.6, - gW + snG.y * 4.0 );
+    // Karın altından görünen zemin: solmuş kış otu; karın eridiği kenarda ıslak, koyu toprak şeridi
     float sl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, sl * vec3( 1.22, 0.96, 0.68 ), 0.75 * ( 1.0 - 0.6 * forest ) );
-    // Derin karda sırtlar parlak, çukurlar mavimsi
-    vec3 sc = snowShade( 0.66 + wind * 2.4 + snG.y * 1.5 + snG.x * 0.4 );
+    diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - cover ) * smoothstep( 0.4, 0.58, d ) * ( 1.0 - forest );
+    // Kar dalgaları ve topaklar kabartmadır (güneşi alan sırt, gölgede mavimsi çukur); renkte yalnız hafif ton
+    gRel = snowRelief( vCloudW.xz, gFoot );
+    vec3 sc = snowShade( 0.8 + gRel.z * 0.16 + snG.y * 0.3 + snG.x * 0.12 );
     // Orman uzaktan koyu okunur (taçlar), yakında tabanı karlı
     float fk = mix( 0.72, 0.34, smoothstep( 3.0, 18.0, gFoot * 1.5 ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, sc, snK * mix( 0.96 - 0.07 * field, fk, forest ) );
+    gSnow = snK * mix( 0.96 - 0.07 * field, fk, forest );
+    diffuseColor.rgb = mix( diffuseColor.rgb, sc, gSnow );
+    float rk = gSnow * ( 1.0 - 0.75 * forest );
+    gNw = normalize( vec3( gNw.x - gRel.x * rk, gNw.y, gNw.z - gRel.y * rk ) );
   }
 `;
 
@@ -238,16 +252,19 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
           transformed.y = texelFetch( gTall, ivec2( int( position.y + 0.5 ), int( node.w + 0.5 ) ), 0 ).r;
         }`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}`)
+      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND}`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         float faceDirection = 1.0;
         vec3 normal = normalize( ( viewMatrix * vec4( gNw, 0.0 ) ).xyz );
         vec3 nonPerturbedNormal = normal;
+        if ( gSnow > 0.0 ) normal = snowWrap( normal, 0.14 * gSnow );
       `)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= gX.b;')
+      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= gX.b;
+        if ( gSnow > 0.0 ) snowLight( reflectedLight, gSnow, snowGlint( vCloudW, gNw, gFoot ) );`)
       .replace('#include <opaque_fragment>', `${WATER}\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'groundBaked';
+  m.customProgramCacheKey = () => `groundBaked${snowU.snowQ.value}`;
   return m;
 }

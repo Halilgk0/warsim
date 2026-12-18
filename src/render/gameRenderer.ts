@@ -47,7 +47,7 @@ import { EARLY, LOOKS } from '../edition';
 import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
 import { crewCam } from './groundCrew';
-import { setSnowMap } from './snow';
+import { SNOW_Q, markSnowQ, setSnowMap, snowQRev } from './snow';
 import { plantShadow, plantShadowMaterial } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
@@ -276,6 +276,8 @@ export class GameRenderer {
   private detailNext: number | null = null;
   /** Hazırlık ağlarının (acWarm) ayrıntısı. */
   private warmFor = -1;
+  /** Görülen kar kalitesi sayacı (snow.ts snowQRev). */
+  private snowQSeen = 0;
   /** Yılbaşı görünümlerinin son durumu (seçim sürümü, ayar, oyuncu takımı): değişince uçaklar yeniden giydirilir. */
   private festKey = '';
   /** Sinematik çekimde de kamera ile baktığı nokta arasındaki bulut açılsın (kayıt kipi, çekim seçeneği). */
@@ -720,8 +722,15 @@ export class GameRenderer {
     updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
-    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre (snow.ts)
-    if (EARLY) setSnowMap(terrainMap.id, snow);
+    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
+    if (EARLY) {
+      setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
+      // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
+      if (snowQRev() !== this.snowQSeen) {
+        this.snowQSeen = snowQRev();
+        markSnowQ(this.scene);
+      }
+    }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
       this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds,

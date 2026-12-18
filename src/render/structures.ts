@@ -2116,7 +2116,7 @@ export class StructureView {
       garlands(b, { eaves: eaves.slice(0, 4), rakes: [], doors: [] });
       // Hangar ve yapı süsleri, küreme setleri (airbaseWinter.ts), karargâhın yanında panayır (winterFair.ts)
       airbaseDecor(b, lamps, r, fronts, camp);
-      airbaseBanks(b.raw, this.s.id % 499, modelDetail() === 0);
+      airbaseBanks(b.raw, this.s.id % 499);
       this.fairDue = true;
       g.updateMatrixWorld(true);
       g.localToWorld(this.fairPos.set(FAIR_X, 0, FAIR_Z));

@@ -226,9 +226,14 @@ export class GroundShadows {
   }
 }
 
-/** Ağın gölge düşüren parçaları: yerden yüksek, ince (tel, boru, çit) olmayanlar; büyükler başta. */
+/**
+ * Ağın gölge düşüren parçaları: yerden yüksek, ince (tel, boru, çit) olmayanlar; büyükler başta. Kar parçaları (yüzey 32 ve
+ * üstü: yığın, küreme seti, çatı karı) düşürmez: boyalı zemindeki iri dokulu gölgeleri kar yığınının çevresinde bulanık, köşeli
+ * leke gibi duruyordu (2026-12-18); dipleri köşe renginde koyulaşır (snowPile.ts), Yüksek'te güneş gölgesi gerçek gölgeyi verir.
+ */
 function tall(m: THREE.Mesh): { geometry: THREE.BufferGeometry; big: number; all: number; box: THREE.Box3 } | null {
   const meta = m.userData.parts as Float32Array;
+  const surfs = m.userData.surfs as Uint8Array | undefined;
   const p = m.geometry.getAttribute('position') as THREE.BufferAttribute;
   const a = p.array as Float32Array;
   const big: number[] = [];
@@ -242,7 +247,7 @@ function tall(m: THREE.Mesh): { geometry: THREE.BufferGeometry; big: number; all
     const h = meta[k + 5] - meta[k + 2];
     const wx = meta[k + 4] - meta[k + 1];
     const wz = meta[k + 6] - meta[k + 3];
-    if (meta[k + 5] < 1.9 || (h < 0.5 && meta[k + 2] < 1.9) || Math.max(h, wx, wz) < 0.9) continue;
+    if (meta[k + 5] < 1.9 || (h < 0.5 && meta[k + 2] < 1.9) || Math.max(h, wx, wz) < 0.9 || (surfs && surfs[k / 7] >= 32)) continue;
     let area = 0;
     for (let q = from * 3; q < v * 3; q += 9) {
       const ux = a[q + 3] - a[q];

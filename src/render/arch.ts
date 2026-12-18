@@ -15,7 +15,7 @@ import { BAKE_SUN_GLSL, bakeU } from './groundBake';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { NOISE3, noiseU } from './noiseTex';
-import { SNOW_PARS, linkSnow, snowU } from './snow';
+import { SNOW_PARS, linkSnow, snowQDefine, snowU } from './snow';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
 export const SURF = {
@@ -210,6 +210,8 @@ const WINDOWS = /* glsl */ `
 const ARCH_SNOW = /* glsl */ `
       vec3 wn = normalize( vAWN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
       float d = snowDepth( vAPw, wn.z );
+      aFoot = max( fwidth( vAPw.x ) + fwidth( vAPw.z ), 0.004 );
+      aRp = vAPw.xz;
       // Gürültü: 52 m ve 560 m'lik karolar (n1 13–4 m'lik dalga, n2 4–1 m, n3 1,3–0,8 m; big 140–35 m)
       vec4 t1 = texture2D( snowTex, vAP.xz / 52.0 + vAP.y * 0.013 ) - 0.5;
       vec4 t2 = texture2D( snowTex, vAP.zx / 560.0 + 0.31 ) - 0.5;
@@ -218,7 +220,10 @@ const ARCH_SNOW = /* glsl */ `
       float n3 = t1.b;
       float big = t2.r;
       float sk = 0.0;
-      float tone = 0.68 + n1 * 0.45 + n2 * 0.25 + n3 * 0.15;
+      // Çamur payı (teker izi, çiğnenmiş kar): karın rengine toprak karışır
+      float sDirt = 0.0;
+      // Ton hafif değişir (eskiden geniş açık-koyu lekeler: uzaktan bulanık, sıkıştırılmış resim gibi duruyordu)
+      float tone = 0.76 + n1 * 0.18 + n2 * 0.1 + n3 * 0.05;
       // Yaz yeşili solar (taç); iğne yapraklı (boyuna göre dar) yeşil ve koyu kalır
       bool fir = s == 30 && max( vPS.x, vPS.z ) < vPS.y * 0.68;
       if ( s == 30 && base.r <= base.g ) {
@@ -226,16 +231,26 @@ const ARCH_SNOW = /* glsl */ `
         c = mix( c, lum * ( fir ? vec3( 0.62, 0.95, 0.66 ) : vec3( 1.0, 0.93, 0.8 ) ), fir ? 0.75 : 0.62 );
       }
       if ( s >= 32 ) {
-        // Kar parçasının kendisi: köşe rengi ton; çiğnenmiş karda ayak izleri ve basılmış koyu yerler
+        // Kar parçasının kendisi (yığın, set, rüzgâr birikintisi, çatı karı): köşe rengi ton ve dipteki gölge (snowPile.ts);
+        // yüzey arazideki karla aynı kabartmayla ışık alır (rüzgâr dalgaları, topaklar), renkte yalnız hafif ton
         sk = 1.0;
+        // Desen yüzey boyunca açılır: yükseklik de konuma girer (yalnız yatay izdüşüm setin dik yüzünde dikey çizgilere sünüp
+        // fermuar gibi duruyordu). Yatay yüzde değişmez
+        aRp = vAPw.xz - wn.xz * vAP.y / ( 1.0 + max( wn.y, 0.0 ) );
+        aFoot = max( fwidth( aRp.x ) + fwidth( aRp.y ), 0.004 );
+        vec3 rl = snowRelief( aRp, aFoot );
         if ( s == 33 ) {
+          // Çiğnenmiş kar: basılmış koyu yerler ve ayak izleri keskin kenarlı
           vec4 t3 = texture2D( snowTex, vAP.xz / 14.0 ) - 0.5;
-          c = snowShade( 0.52 + n2 * 0.7 + t3.g * 0.6 ) * base;
-          c = mix( c, vec3( 0.36, 0.33, 0.29 ), smoothstep( 0.18, 0.5, n2 + n1 * 0.5 + t3.r * 0.3 ) * 0.4 );
-          c *= 1.0 - 0.14 * smoothstep( 0.1, 0.34, t3.b );
+          c = snowShade( 0.58 + n2 * 0.45 + t3.g * 0.4 + rl.z * 0.1 ) * base;
+          c = mix( c, vec3( 0.36, 0.33, 0.29 ), snCut( n2 + n1 * 0.5 + t3.r * 0.3, 0.3, 0.02 ) * 0.32 );
+          c *= 1.0 - 0.12 * snCut( t3.b, 0.24, 0.02 );
+          aBump += vec3( - rl.x, 0.0, - rl.y ) * 0.3;
         } else {
-          c = snowShade( tone + 0.16 * wn.y - 0.06 ) * base;
-          aBump += vec3( n2, 0.0, n1 ) * 0.3;
+          c = snowShade( 0.8 + rl.z * 0.16 + n1 * 0.08 + 0.08 * wn.y ) * base;
+          // Kabartma yatay düzlemden okunur: dik yüzde (setin yola bakan yüzü) sünüp fermuar gibi çizgilenmesin
+          vec3 rb = vec3( - rl.x, 0.0, - rl.y ) * 0.9 * smoothstep( 0.35, 0.8, wn.y );
+          aBump += rb - wn * dot( rb, wn );
         }
       } else if ( s == 16 && wn.y > -0.4 ) {
         // Kum torbası halkası: yuvarlak, kar yanlarından da sarkar
@@ -244,46 +259,148 @@ const ARCH_SNOW = /* glsl */ `
         if ( s == 14 || s == 15 ) {
           bool alongZ = vPS.z >= vPS.x;
           float w = alongZ ? vPS.x : vPS.z;
+          float len = alongZ ? vPS.z : vPS.x;
           float u = abs( ( alongZ ? vPL.x : vPL.z ) - w * 0.5 );
           float v = alongZ ? vPL.z : vPL.x;
           float uu = alongZ ? vPL.x : vPL.z;
-          // Küreme izi: yol boyunca uzayan çizgiler (1 m enli, ~130 m boylu)
-          float st = texture2D( snowTex, vec2( uu / 37.0, v / 390.0 ) ).a - 0.5;
+          // Kürenmiş yerin kenarına uzaklık (m; < 0 kürenmiş, > 0 kar): kenarın karlı yanında alçak kar duvarı (aşağıda)
+          float e = 9.0;
+          // 2026-12-18: kürenmiş yer kar bıçağının geçişleriyle düz ve keskin kenarlı (eskiden gürültü lekeleri: apronda su
+          // birikintisi, taksi yolunda leopar deseni gibi duruyordu). Kürenmiş yüzey ıslak ve koyu; üstünde rüzgârın sürüklediği
+          // ince kar boyuna uzun, yumuşak, yarı saydam şeritler (eskiden kısa, keskin beyaz çizgiler: çizik gibi); kenara doğru çoğalır
           if ( s == 15 && vPS.z > 500.0 && vPS.x < 80.0 ) {
-            // Küremenin açtığı şerit: eni (±19 m) ve ortası boyunca değişir; içinde ince kar, yer yer rüzgârın yürüttüğü dil
+            // Pist: açılan şeridin yarı eni 17–25 m, boyunca yavaşça değişir; yer yer son geçiş bir bıçak (3,6 m) içeride biter
+            // (kenarda keskin basamak). Seyrek basılmış kar yamaları, bıçak geçişleri arasında ince sırt, plaka derzlerinde kar,
+            // rüzgârın pisti çapraz kesen ince kar dilleri. Ortadaki teker şeridi koyu
             vec2 lw = texture2D( snowTex, vec2( v / 1500.0, 0.37 ) ).rg - 0.5;
-            float hw = 19.0 + 9.0 * lw.x;
-            float uc = abs( uu - w * 0.5 - 8.0 * lw.y );
-            float tongue = texture2D( snowTex, vec2( ( v + uu * 1.6 ) / 900.0, uu / 420.0 ) ).g - 0.5;
-            float a = mix( 0.3, 1.2, smoothstep( hw - 7.0, hw + 5.0, uc + n1 * 9.0 ) ) + 0.55 * smoothstep( 0.1, 0.34, tongue + n1 * 0.2 );
-            sk = smoothstep( 0.2, 0.85, a * ( 0.5 + 0.5 * d ) + st * 0.95 + n1 * 0.3 );
-          } else if ( s == 15 ) {
+            float ax = uu - w * 0.5 - 6.0 * lw.y;
+            float stp = texture2D( snowTex, vec2( v / 2400.0 + ( ax > 0.0 ? 0.5 : 0.0 ), 0.83 ) ).r;
+            e = abs( ax ) - 17.0 - 8.0 * lw.x + 3.6 * step( 0.5, stp ) + n1 * 0.5 + n2 * 0.3 + n3 * 0.2;
+            float clear = 1.0 - snCut( e, 0.0, 0.03 );
+            float worn = 1.0 - smoothstep( 3.0, 11.0, u );
+            float edgeK = smoothstep( -8.0, -0.5, e );
+            vec4 th = texture2D( snowTex, vec2( ax / 10.0 + 0.21, v / 620.0 ) ) - 0.5;
+            float haze = mix( 0.4, smoothstep( -0.1, 0.3, th.r + th.g * 0.45 + n1 * 0.15 ), aFade( vec2( ax ), 2.0 ) );
+            float pass = abs( fract( ax / 3.6 + 0.5 ) - 0.5 ) * 3.6;
+            float ridge = ( 1.0 - snCut( pass + n3 * 0.1, 0.07 + 0.08 * ( n2 + 0.5 ), 0.015 ) ) * snCut( n1 + th.g * 0.7, 0.0, 0.02 )
+              * aFade( vec2( ax ), 1.2 );
+            vec4 tf = texture2D( snowTex, vec2( ax / 20.0, v / 160.0 ) ) - 0.5;
+            // Basılmış kar yamaları seyrek, çoğu kenarda (ortada çok olunca uzaktan beyaz leke yığını gibi duruyordu)
+            float pack = snCut( tf.g * 0.8 + tf.b * 0.35 + th.r * 0.6 + n2 * 0.2, 0.5 - 0.22 * edgeK, 0.02 );
+            // Derzdeki kar yalnız yakında (uzakta her derz bir piksel beyaz çizgi: pist karo döşeme gibi duruyordu)
+            float joint = max( aLine( vPL.x, 7.5, 0.06 ), aLine( vPL.z, 5.0, 0.06 ) ) * aFade( vPL.xz, 0.9 )
+              * snCut( n2 + n3 * 0.8 + tf.r * 0.5 + edgeK * 0.35, 0.18, 0.02 );
+            // Rüzgârın pisti çapraz geçen kar tülü: rüzgâr yönünde uzun (600 m'lik karo), ince (34 m), soluk şeritler, yer yer.
+            // Eskiden kısa ve geniş diller (uzaktan sürülmüş beyaz leke), sonra ince çizgiler (çizik gibi) denendi
+            vec2 tq = mod( vec2( dot( vAPw.xz, vec2( 0.949, 0.316 ) ), dot( vAPw.xz, vec2( - 0.316, 0.949 ) ) ), 8192.0 );
+            vec4 tt = texture2D( snowTex, vec2( tq.x / 600.0, tq.y / 34.0 ) ) - 0.5;
+            float tongue = smoothstep( 0.12, 0.34, tt.r * 0.8 + tt.g * 0.5 + n3 * 0.08 ) * smoothstep( -0.05, 0.2, tt.b )
+              * ( 0.3 + 0.12 * edgeK );
+            float film = haze * ( 0.26 - 0.14 * worn + 0.3 * edgeK );
+            sk = mix( 0.93 + 0.07 * n1, max( max( film, pack * ( 0.62 - 0.25 * worn ) ), max( max( joint * 0.3, ridge * 0.6 ), tongue ) ), clear );
+            tone -= 0.1 * clear * ( 1.0 - tongue );
+            // Islak beton: koyu, soğuk gri; ortadaki teker şeridi daha koyu
+            c *= mix( vec3( 1.0 ), vec3( 0.7, 0.72, 0.77 ) * ( 1.0 - 0.1 * worn ), clear );
+          } else if ( s == 15 || w > 30.0 ) {
+            // Apron ve geniş saha: bıçak uzun kenar boyunca 3,6 m'lik şeritler halinde geçer; altı geçiş bir küme, kümelerin dörtte
+            // biri ve geçişlerin %4'ü kürenmemiş. Kürenmiş alanın başı ve sonu enine yumuşak bir eğri: küme ortalarının tohumları
+            // arasında yumuşak geçiş, üstüne 6–20 m'lik dalga. Eskiden her geçiş kendi yerinde bitiyordu, uç kare kare basamaktı
+            // (kullanıcı 12-18: "park alanındaki karlar kare kare olmasa daha iyi olur"). e: kürenmiş yere uzaklık (köşeler
+            // yuvarlak); kenarda (küremenin yığıldığı yer, 0–8 m) kar
+            float li = floor( uu / 3.6 );
+            float lf = uu - li * 3.6;
+            float pk = fract( vPS.x * 0.137 + vPS.z * 0.0311 );
+            float gu = uu / 21.6 - 0.5;
+            float g0 = floor( gu );
+            float gt = gu - g0;
+            vec2 gh = vec2( aHash2( vec2( g0 + pk * 97.0, 17.3 ) ), aHash2( vec2( g0 + 1.0 + pk * 97.0, 17.3 ) ) );
+            vec2 ab = mix( fract( gh.xx * vec2( 7.31, 3.17 ) ), fract( gh.yy * vec2( 7.31, 3.17 ) ), gt * gt * ( 3.0 - 2.0 * gt ) );
+            vec2 wv = vec2( texture2D( snowTex, vec2( uu / 90.0 + 0.13, 0.61 + pk ) ).r,
+              texture2D( snowTex, vec2( uu / 90.0 + 0.57, 0.23 + pk ) ).r ) - 0.5;
+            // Uçta küremenin yığdığı kar topaklı (n2, n3: 1–4 m'lik pürüz)
+            float de = max( len * ( 0.04 + 0.22 * ab.x ) + wv.x * 12.0 - v, v - len * ( 0.96 - 0.3 * ab.y ) + wv.y * 12.0 )
+              + n2 * 1.0 + n3 * 0.4;
+            // Sol, kendisi ve sağdaki şerit kürenmiş mi: kendi kümesinin tohumu (g0 ya da g0 + 1; üç komşu şeridin kümesi bu ikisinden
+            // biri) ve kendi geçişi
+            vec3 lg = floor( ( vec3( li - 1.0, li, li + 1.0 ) + 0.5 ) / 6.0 );
+            vec3 hl = vec3( aHash2( vec2( li - 1.0 + pk * 89.0, 5.7 ) ), aHash2( vec2( li + pk * 89.0, 5.7 ) ),
+              aHash2( vec2( li + 1.0 + pk * 89.0, 5.7 ) ) );
+            vec3 pl = step( 0.25, mix( gh.xxx, gh.yyy, step( g0 + 0.5, lg ) ) ) * step( 0.04, hl );
+            float dm = max( de, 0.0 );
+            // 6 m'de kırpılır: sınırdaki sıçrama fwidth'i şişirip şerit sınırında 2 × 2 piksellik yarı kürenmiş kesik çizgiler çiziyordu
+            e = min( 6.0, pl.y > 0.5
+              ? ( de < 0.0 ? - min( - de, min( pl.x > 0.5 ? 9.0 : lf, pl.z > 0.5 ? 9.0 : 3.6 - lf ) ) : de )
+              : min( pl.x > 0.5 ? length( vec2( lf, dm ) ) : 1e3, pl.z > 0.5 ? length( vec2( 3.6 - lf, dm ) ) : 1e3 ) );
             float ed = min( min( vPL.x, vPS.x - vPL.x ), min( vPL.z, vPS.z - vPL.z ) );
-            // Apron: boyuna üç geniş şerit kürenmiş (park sıralarının önü ve hangar önü, 72 m arayla), arada kar; kenarda dolu
-            float lane = 0.5 - 0.5 * cos( ( uu - 190.0 ) * 0.0873 + big * 3.0 );
-            float p = lane * 0.5 + 0.21 + big * 0.5 + t2.g * 0.3 + d * 0.22;
-            sk = smoothstep( 0.32, 0.85, p + st * 0.45 + n1 * 0.35 + n2 * 0.15 + 0.55 * ( 1.0 - smoothstep( 1.0, 12.0, ed + n1 * 8.0 ) ) );
-          } else if ( w > 30.0 || w < 10.0 && max( vPS.x, vPS.z ) > 2000.0 ) {
-            // Pist omzu (küremenin döküldüğü yer) ve geniş sahalar
-            sk = smoothstep( 0.24, 0.62, d * ( w > 30.0 ? 0.62 : 1.0 ) + n1 * 0.8 + n2 * 0.4 );
+            e = max( e, 4.0 + n1 * 8.0 - ed ) + n2 * 0.1 + n3 * 0.12;
+            float clear = 1.0 - snCut( e, 0.0, 0.03 );
+            float edgeK = smoothstep( -3.0, -0.3, e );
+            vec4 th = texture2D( snowTex, vec2( uu / 9.0 + 0.4, v / 520.0 ) ) - 0.5;
+            float haze = mix( 0.4, smoothstep( -0.1, 0.3, th.r + th.g * 0.45 + n1 * 0.15 ), aFade( vec2( uu ), 2.0 ) );
+            // Yan yana iki geçişin arasında ince sırt (kesik kesik)
+            float ridge = ( 1.0 - snCut( min( lf, 3.6 - lf ) + n3 * 0.08, 0.06 + 0.06 * ( n2 + 0.5 ), 0.015 ) )
+              * snCut( n1 + th.g * 0.6, 0.05, 0.02 ) * aFade( vec2( uu ), 1.2 );
+            // Kar tülü ve derzdeki kar pistten az: geniş kürenmiş apronda boyuna açık bantlar derzlerle birlikte ekose gibi duruyordu
+            float joint = s == 15 ? max( aLine( vPL.x, 7.5, 0.06 ), aLine( vPL.z, 5.0, 0.06 ) ) * aFade( vPL.xz, 0.5 )
+              * snCut( n2 + n3 * 0.8 + th.b + edgeK * 0.35, 0.18, 0.02 ) : 0.0;
+            sk = mix( 0.92 + 0.08 * n1, max( haze * ( 0.12 + 0.32 * edgeK ), max( joint * 0.3, ridge * 0.4 ) ), clear );
+            tone -= 0.1 * clear;
+            c *= mix( vec3( 1.0 ), s == 15 ? vec3( 0.72, 0.74, 0.79 ) : vec3( 0.86, 0.87, 0.9 ), clear );
+          } else if ( w < 10.0 && len > 2000.0 ) {
+            // Pist omzu (küremenin döküldüğü yer): dolu kar, yer yer açık
+            sk = snCut( d + n1 * 0.8 + n2 * 0.4 + n3 * 0.15, 0.4, 0.02 ) * ( 0.93 + 0.07 * n1 );
           } else if ( w < 10.0 ) {
-            // Üs yolu: basılmış karda iki teker izi, yer yer asfalt görünür
-            float tr = mix( 0.45, 1.0 - smoothstep( 0.3, 1.0, abs( u - 1.35 ) + n2 * 0.6 ), aFade( vec2( uu ), 1.1 ) );
-            sk = smoothstep( 0.12, 0.66, d + n1 * 0.4 - tr * ( 0.5 + t2.g * 1.3 + n1 * 0.5 ) );
-            tone -= 0.16 * tr;
+            // Üs yolu: basılmış karda iki teker izi (ıslak, çamurlu karla), aralarında ve kenarda kar; uzakta izlerin ortalaması
+            float rut = mix( 0.4, 1.0 - snCut( abs( u - 1.35 ) + n2 * 0.3 + n3 * 0.12, 0.4, 0.02 ), aFade( vec2( uu ), 1.1 ) );
+            sk = snCut( d + n1 * 0.4 + 0.15 - rut * ( 0.55 + t2.g * 1.2 + n1 * 0.4 ), 0.38, 0.02 );
+            sk = max( sk, rut * 0.5 * snCut( n2 + n3 * 0.6, - 0.1, 0.02 ) );
+            tone -= 0.2 * rut;
+            sDirt = 0.45 * rut;
+            c *= 1.0 - 0.2 * rut;
           } else {
-            // Taksi yolu: ortası kürenmiş (eni ve yeri boyunca değişir), kenara doğru dolar; koyu asfaltta hep ince kar kalır
+            // Taksi yolu: ortası kürenmiş (yarı eni yolun %25–35'i, boyunca değişir), kenarı düz ve keskin; ıslak asfaltta boyuna
+            // ince kar şeritleri ve iki koyu teker izi; kenara doğru kar çoğalır
             vec2 lw = texture2D( snowTex, vec2( v / 1100.0, 0.71 ) ).rg - 0.5;
-            float a = mix( 0.34, 1.2, smoothstep( w * 0.14, w * 0.4, abs( uu - w * 0.5 - 4.0 * lw.y ) - 5.0 * lw.x + n1 * 3.0 ) );
-            sk = max( smoothstep( 0.2, 0.86, a * ( 0.5 + 0.5 * d ) + st * 0.9 + n1 * 0.22 ), 0.3 + st * 0.5 + n2 * 0.3 );
+            float ax = uu - w * 0.5 - 2.5 * lw.y;
+            e = abs( ax ) - w * ( 0.3 + 0.1 * lw.x ) + n1 * 0.4 + n2 * 0.22 + n3 * 0.14;
+            float clear = 1.0 - snCut( e, 0.0, 0.03 );
+            float tr = ( 1.0 - snCut( abs( abs( ax ) - 1.9 - n2 * 0.35 ) + n3 * 0.1, 0.42, 0.02 ) ) * aFade( vec2( ax ), 1.2 );
+            vec4 th = texture2D( snowTex, vec2( ax / 8.0 + 0.4, v / 480.0 ) ) - 0.5;
+            float haze = mix( 0.4, smoothstep( -0.1, 0.3, th.r + th.g * 0.45 + n1 * 0.15 ), aFade( vec2( ax ), 2.0 ) );
+            float edgeK = smoothstep( -3.5, -0.3, e );
+            sk = mix( 0.92 + 0.08 * n1, haze * ( 0.3 + 0.35 * edgeK ) * ( 1.0 - 0.75 * tr ), clear );
+            tone -= 0.1 * clear;
+            c *= mix( 1.0, 0.92 - 0.14 * tr, clear );
+            sDirt = 0.25 * tr * clear;
           }
-          tone -= 0.06;
+          tone -= 0.04;
+          // Kenarın kar duvarı (10–20 cm): karlı yanda ~0,4 m'lik şeritte normal kürenmiş yere döner; güneşe bakan kenar parlak,
+          // öbürü ince gölge çizgisi. Eğim ekran türevlerinden, görüş uzayında (dünya konumu uzakta kayan noktada kaba kalıyor)
+          // Türevler dalın dışında (dalın içinde tanımsız); eğimin kendisi yalnız duvarın olduğu pikselde (çoğu pikselde wall 0).
+          // Yüzey normali birim olmak zorunda değil: sonuç sonda birime çekiliyor
+          vec3 gpx = - dFdx( vViewPosition );
+          vec3 gpy = - dFdy( vViewPosition );
+          vec2 gde = vec2( dFdx( e ), dFdy( e ) );
+          float wall = smoothstep( -0.03, 0.05, e ) * ( 1.0 - smoothstep( 0.12, 0.42, e ) ) * aFade( vec2( e ), 1.0 );
+          if ( wall > 0.0 ) {
+            vec3 gnv = cross( gpx, gpy );
+            vec3 ge = cross( gpy, gnv ) * gde.x + cross( gnv, gpx ) * gde.y;
+            ge = ( vec4( ge, 0.0 ) * viewMatrix ).xyz;
+            aBump -= ge * inversesqrt( max( dot( ge, ge ), 1e-30 ) ) * 0.85 * wall;
+          }
+          // Dolu kar arazideki karla aynı kabartmayı alır (kürenmiş yerde yok)
+          if ( sk > 0.7 ) {
+            vec3 rl = snowRelief( vAPw.xz, aFoot );
+            aBump += vec3( - rl.x, 0.0, - rl.y ) * 0.6 * smoothstep( 0.7, 0.95, sk );
+          }
         } else if ( s == 13 || s == 24 ) {
-          // Kaldırım, meydan, delikli sac: basılmış kar, yer yer taş
-          sk = smoothstep( 0.2, 0.62, d * 0.62 + big * 0.3 + n1 * 0.75 + n2 * 0.4 );
-          tone -= 0.12 + 0.2 * smoothstep( 0.0, 0.3, n2 );
+          // Kaldırım, meydan, delikli sac: çiğnenmiş kar, yer yer taş (kenarı keskin). Açık yer az ve iri (eskiden çok sayıda küçük
+          // leke: avluda kamuflaj deseni gibi duruyordu)
+          sk = snCut( d * 0.62 + big * 0.7 + n1 * 0.5 + n2 * 0.16 + n3 * 0.08, 0.26, 0.02 ) * 0.94;
+          tone -= 0.12 + 0.16 * smoothstep( 0.0, 0.3, n2 );
+          sDirt = 0.12;
         } else if ( s == 12 || s == 20 ) {
-          sk = smoothstep( 0.16, 0.5, d * 0.8 + n1 * 0.6 + n2 * 0.5 ) * smoothstep( 0.3, 0.6, wn.y );
+          sk = snCut( d * 0.8 + big * 0.4 + n1 * 0.55 + n2 * 0.22 + n3 * 0.1, 0.3, 0.02 ) * smoothstep( 0.3, 0.6, wn.y );
         } else if ( s == 30 ) {
           // Taç: üstü kalın karlı, yan dalları yeşil kalır; yakında öbek öbek keskin, uzakta yumuşak
           float cf = aFade( vAP.xz + vAP.y, 1.2 );
@@ -295,15 +412,16 @@ const ARCH_SNOW = /* glsl */ `
             sk = mix( 0.5, 1.0 - smoothstep( 0.4, 0.56, q + n2 * 0.9 + n3 * 1.3 ), cf ) * 0.95;
           }
         } else {
-          sk = smoothstep( 0.34, 0.7, wn.y + n1 * 0.3 + n2 * 0.15 ) * smoothstep( 0.2, 0.5, d + n1 * 0.45 + n2 * 0.2 );
+          // Çatı ve öbür üst yüzler: eğime göre; kenarı keskin (kar ya tutar ya kayar)
+          sk = snCut( wn.y + n1 * 0.3 + n2 * 0.15, 0.52, 0.02 ) * snCut( d + n1 * 0.45 + n2 * 0.2, 0.35, 0.02 );
         }
       } else if ( side && s != 30 && s != 31 ) {
         float baseY = vAP.y - vPL.y;
         if ( s == 12 && vPS.y > 0.5 && min( vPS.x, vPS.z ) < 1.0 ) {
-          // Çalı çit: kar üstünde kalın, kenarından 5–35 cm düzensiz sarkar
-          c = base * ( 1.0 + n2 * 0.5 + n3 * 0.5 );
-          float lip = 0.1 + n2 * 0.5 + n3 * 0.7;
-          sk = 1.0 - smoothstep( lip - 0.02, lip + 0.03, vPS.y - vPL.y );
+          // Çalı çit: kar üstünde kalın, kenarından 8–30 cm sarkar; sarkma yumuşak dalgalı (eskiden testere dişi gibi kırıktı)
+          c = base * ( 1.0 + n2 * 0.4 + n3 * 0.2 );
+          float lip = 0.16 + n2 * 0.32 + n3 * 0.1;
+          sk = 1.0 - snCut( vPS.y - vPL.y, lip, 0.012 );
         } else if ( baseY < 0.7 && ( vPS.y < 0.32 && baseY + vPS.y < 0.75
           || baseY + vPS.y < 1.35 && max( vPS.x, vPS.z ) > 3.0 && ( vPS.y < 0.5 || min( vPS.x, vPS.z ) > 1.0 ) ) ) {
           // Yerdeki ince levhanın (pist, yol, arsa, bordür, tarh, kapı taşı) kenarı: karla dolu
@@ -311,9 +429,9 @@ const ARCH_SNOW = /* glsl */ `
           // Karın kendi yüzü yukarı bakar: gölgedeki kenar koyu çizgi gibi durmasın
           aBump += ( vec3( 0.0, 1.0, 0.0 ) - wn ) * sk;
         } else if ( baseY < 0.7 && vPS.y > 1.2 ) {
-          // Duvar dibi: rüzgârın yapıştırdığı kar, 0,15–0,7 m, düzensiz
-          float h = ( 0.45 + 0.9 * n2 + 0.3 * n1 ) * clamp( d, 0.4, 1.1 );
-          sk = 1.0 - smoothstep( h * 0.55, h + 0.08, vPL.y + n3 * 0.2 );
+          // Duvar dibi: rüzgârın yapıştırdığı kar, 0,15–0,6 m, üst kenarı yumuşak dalgalı ve belirgin
+          float h = ( 0.4 + 0.6 * n2 + 0.3 * n1 ) * clamp( d, 0.4, 1.1 );
+          sk = 1.0 - snCut( vPL.y + n3 * 0.06, h, 0.025 );
         }
         if ( wl.z >= 0.0 ) {
           // Denizlik üstünde kar (yakında)
@@ -324,6 +442,9 @@ const ARCH_SNOW = /* glsl */ `
         }
       }
       if ( s < 32 && sk > 0.0 ) c = mix( c, snowShade( tone ), sk * ( s == 12 ? 1.0 : 0.96 ) * archSnow );
+      if ( sDirt > 0.0 ) c = mix( c, c * vec3( 0.86, 0.8, 0.7 ), sDirt * sk );
+      // Işık aşamasında karın ışığı (gölgede mavimsi, pırıltı) ve normal yumuşaması bu payla
+      aSnow = s >= 32 ? 1.0 : sk * ( s == 12 ? 1.0 : 0.96 ) * archSnow;
 `;
 
 /** Yüzey rengi: diffuseColor.rgb (köşe rengi) üstüne malzeme; geceleyin yanan pencere ışığı aEmit'e. */
@@ -331,6 +452,11 @@ const COLOR = /* glsl */ `
   vec3 aEmit = vec3( 0.0 );
   // Yüzey pürüzü: normale eklenen sapma (dünya ekseninde; ışık kiremit sırasına, sıva pürüzüne tepki verir)
   vec3 aBump = vec3( 0.0 );
+  // Kış: pikselin kar payı ve yerdeki boyu (m); ışık aşamasında okunur (ARCH_SNOW)
+  float aSnow = 0.0;
+  float aFoot = 1.0;
+  // Karın desen konumu (dünya xz; kar parçasında yüzey boyunca açılmış, pırıltı da bunu okur)
+  vec2 aRp = vec2( 0.0 );
   {
     int s = int( vSurf + 0.5 );
     // Kodun kesri: üstü kapalı parça (hangar döşemesi, sundurma altı; snowPile.ts): kar almaz
@@ -807,6 +933,25 @@ const COLOR = /* glsl */ `
 `;
 
 /**
+ * Kar parçası olan yapı ağının güneş gölgesi malzemesi: kar üçgenleri (yüzey ≥ 32: set, yığın, çatı karı, sarkıt) gölge haritasına
+ * girmez. Alçak kış güneşinde setin ve yığının yere düşen uzun gölgesinin kenarı haritanın pikselleriyle 0,4 m'lik basamaklar
+ * yapıyor, uzaktan sıkıştırılmış resim gibi duruyordu (2026-12-18; boyalı zeminin gölgesine de girmez: groundShadow.ts). Biçimleri
+ * kendi ışıkları ve dipteki koyulukla okunur; yapıların gölgesi karın üstüne düşmeye devam eder.
+ */
+let snowDepth: THREE.MeshDepthMaterial | null = null;
+function snowDepthMaterial(): THREE.MeshDepthMaterial {
+  if (snowDepth) return snowDepth;
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float surf;')
+      .replace('#include <clipping_planes_vertex>', '#include <clipping_planes_vertex>\nif ( surf > 31.5 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );');
+  };
+  m.customProgramCacheKey = () => 'archSnowDepth';
+  return (snowDepth = m);
+}
+
+/**
  * Yapı malzemesi (yapı başına bir tane: hasar ve inşaat saydamlığı yapıya özgü). Köşe rengi temel ton; yüzey türü,
  * parça içi konum ve parça boyu köşe özniteliklerinde (ArchBatch). snow: kış haritasında kar payı (gezen araçta az; hangar
  * vitrininde 0: kapalı yer).
@@ -820,7 +965,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
     linkCloudShadow(shader);
     Object.assign(shader.uniforms, archU, noiseU, own, snowU, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;')
+      .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float snowOn;\nuniform float archSnow;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vSurf = surf; vPL = pl; vPS = ps; vAN = pn; vAP = position;
         #ifdef USE_INSTANCING
@@ -829,22 +974,45 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
         #else
           vAPw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
           vAWN = ( modelMatrix * vec4( objectNormal, 0.0 ) ).xyz;
+        #endif`)
+      // Kışın yerdeki levhanın (pist, taksi yolu, apron: 1 m kalın) yan yüzü karla dolu düz yer gibi çizilir (ARCH_SNOW): güneş
+      // gölgesini de üst kenarından sorar. Dik yüz kendi levhasının gölgesinde kalıp gölge haritasının pikselleriyle testere dişi
+      // gibi kırık düşüyordu (setin önünde tırtıklı şerit)
+      .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          float sBy = position.y - pl.y;
+          if ( snowOn > 0.0 && archSnow > 0.0 && surf < 29.5 && abs( objectNormal.y ) < 0.5 && sBy < 0.7
+            && ( ps.y < 0.32 && sBy + ps.y < 0.75 || sBy + ps.y < 1.35 && max( ps.x, ps.z ) > 3.0 && ( ps.y < 0.5 || min( ps.x, ps.z ) > 1.0 ) ) )
+            vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * ( worldPosition + vec4( 0.0, ps.y - pl.y + 0.02, 0.0, 0.0 )
+              + vec4( shadowWorldNormal * directionalLightShadows[ 0 ].shadowNormalBias, 0.0 ) );
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
       // İnşaat: kesme yüksekliğinin üstü çizilmez (setArchCut)
       .replace('#include <clipping_planes_fragment>', m.userData.archRising ? 'if ( vAPw.y > archCut ) discard;' : '')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;')
-      // Pist, apron, avlu: yapıların ve ağaçların gölgesi altındaki boyalı zeminden okunur (groundShadow.ts)
+      // Pist, apron, avlu: yapıların ve ağaçların gölgesi altındaki boyalı zeminden okunur (groundShadow.ts). Yerdeki kar
+      // parçası (yığın, set) her yüzüyle okur; yüksekteki noktası gölgenin yerde düştüğü yerden (güneşin karşı yanı)
       .replace('#include <lights_fragment_end>', [
         '#include <lights_fragment_end>',
         'vec2 aDw = fwidth( vAPw.xz );',
-        'if ( vPS.y < 1.6 && vAWN.y > 0.9 && abs( vAP.y ) < 1.8 ) reflectedLight.directDiffuse *= gBakeSun( vAPw.xz, aDw );',
+        'bool aPile = vSurf > 31.5;',
+        'if ( vPS.y < 1.6 && ( vAWN.y > 0.9 || aPile ) && abs( vAP.y ) < 1.8 )',
+        '  reflectedLight.directDiffuse *= gBakeSun( aPile ? vAPw.xz - snowSun.xz * ( max( vAP.y, 0.0 ) / max( snowSun.y, 0.25 ) ) : vAPw.xz, aDw );',
+        // Kar parçası gökyüzünü yönüne göre görür (dik yüz yarısını): setin ve yığının biçimi gölgesiz kalitede de seçilsin
+        'if ( aPile ) reflectedLight.indirectDiffuse *= 0.6 + 0.4 * max( normalize( vAWN ).y * ( gl_FrontFacing ? 1.0 : -1.0 ), 0.0 );',
+        // Kar: gölgedeki kar gökyüzünün mavisini alır, güneşte hafif sıcak; Yüksek'te yakında pırıltı
+        'if ( aSnow > 0.0 ) snowLight( reflectedLight, aSnow, snowGlint( vec3( aRp.x, vAPw.y, aRp.y ), normalize( vAWN * ( gl_FrontFacing ? 1.0 : -1.0 ) + aBump ), aFoot ) );',
       ].join('\n'))
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );');
+      // Karın ışığı içinde saçılır: gölge sınırı yumuşak (kar parçasında daha çok)
+      .replace('#include <normal_fragment_maps>', [
+        '#include <normal_fragment_maps>',
+        'normal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );',
+        'if ( aSnow > 0.0 ) normal = snowWrap( normal, 0.14 * aSnow );',
+      ].join('\n'));
   };
-  m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch');
+  m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch') + snowU.snowQ.value;
   return m;
 }
 
@@ -1418,6 +1586,7 @@ export class ArchBatch {
     ball.radius = Math.sqrt(far);
     geo.userData.owned = true;
     const mesh = new THREE.Mesh(geo, mat);
+    if (surfs.some((q) => q >= SURF.snow)) mesh.customDepthMaterial = snowDepthMaterial();
     mesh.userData.parts = meta;
     mesh.userData.surfs = surfs;
     mesh.userData.cuts = cuts;
