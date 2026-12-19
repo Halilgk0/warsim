@@ -200,11 +200,37 @@ function saveStereo(name, l, r, o = {}) {
   const m = l.map((v, i) => 0.5 * (v + r[i]));
   console.log(`${name.padEnd(14)} ${(l.length / SR).toFixed(2)}s rms ${rmsDb(m).toFixed(1)} peak ${(20 * Math.log10(Math.max(peakOf(l), peakOf(r)))).toFixed(1)} (stereo) ${o.note ?? ''}`);
 }
+/**
+ * Döngüde tek tük gür olayı (mikrofona yakın kuş) yumuşatır: ortancanın db üstündeki zarf 1:3 sıkıştırılır (iki kanal birlikte;
+ * 10 ms atak, 300 ms bırakış). Her döngüde aynı yerde öne çıkan olay tekrarı belli ediyordu.
+ */
+function tame(l, r, db) {
+  const W = Math.round(0.02 * SR), n = Math.ceil(l.length / W), env = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let s = 0;
+    const e = Math.min(l.length, (k + 1) * W);
+    for (let i = k * W; i < e; i++) s += 0.5 * (l[i] * l[i] + r[i] * r[i]);
+    env[k] = 10 * Math.log10(s / Math.max(1, e - k * W) + 1e-20);
+  }
+  const thr = [...env].sort((a, b) => a - b)[Math.floor(n / 2)] + db;
+  const yl = new Float32Array(l.length), yr = new Float32Array(r.length);
+  const at = Math.exp(-1 / (0.01 * SR)), rel = Math.exp(-1 / (0.3 * SR));
+  let g = 0;
+  for (let i = 0; i < l.length; i++) {
+    const over = Math.max(0, env[Math.floor(i / W)] - thr);
+    const want = over * (1 - 1 / 3);
+    g = want > g ? want + (g - want) * at : want + (g - want) * rel;
+    const k = Math.pow(10, -g / 20);
+    yl[i] = l[i] * k; yr[i] = r[i] * k;
+  }
+  return [yl, yr];
+}
 function bedLoop(name, id, t0, t1, len, o = {}) {
   const xf = o.xf ?? 1.5;
   const [l0, r0] = loadSt(id);
   let l = biquad(cut(l0, t0, t1), 'hp', o.hp ?? 40), r = biquad(cut(r0, t0, t1), 'hp', o.hp ?? 40);
   if (o.lp) { l = biquad(l, 'lp', o.lp); r = biquad(r, 'lp', o.lp); }
+  if (o.tame) [l, r] = tame(l, r, o.tame);
   const m = l.map((v, i) => 0.5 * (v + r[i]));
   const b = stableStart(m, 0, t1 - t0, len + xf);
   const yl = makeLoop(l, b.t, len, xf), yr = makeLoop(r, b.t, len, xf);
@@ -213,15 +239,32 @@ function bedLoop(name, id, t0, t1, len, o = {}) {
 }
 
 // ---------------------------------------------------------------- motorlar (döngü)
-function engineLoop(name, id, t0, t1, len, o = {}) {
+/** Kaydın [t0, t1] aralığındaki en kararlı yerden len saniyelik dikişsiz döngü (düzeyi ayarlanmamış). */
+function loopOf(id, t0, t1, len, o = {}) {
   let x = load(id);
   x = biquad(cut(x, t0 - 1, t1 + 1), 'hp', o.hp ?? 35);
   for (const f of [o.notch ?? []].flat()) x = biquad(x, 'notch', f, 12);
   const b = stableStart(x, 1, t1 - t0 + 1, len + 0.35);
   let y = makeLoop(x, b.t, len);
   if (o.lp) y = biquad(y, 'lp', o.lp);
-  y = levelRms(y, o.rms ?? -16);
-  save(name, y, { loop: true, src: [id], note: `başlangıç ${(t0 - 1 + b.t).toFixed(2)} sn, düzey sapması ${b.sdb.toFixed(2)} dB` });
+  return { y, note: `${id} @${(t0 - 1 + b.t).toFixed(2)} sn, sapma ${b.sdb.toFixed(2)} dB` };
+}
+function engineLoop(name, id, t0, t1, len, o = {}) {
+  const l = loopOf(id, t0, t1, len, o);
+  save(name, levelRms(l.y, o.rms ?? -16), { loop: true, src: [id], note: l.note });
+}
+/**
+ * Birkaç kaydın döngüsü üst üste (aynı uzunlukta; ikisi de dikişsiz olduğu için toplam da dikişsiz). Parça: [kayıt, t0, t1, dB,
+ * seçenekler]; dB parçanın kendi ortalama düzeyine göre (0 = eşit). Ör. jetin gürlemesi + kompresör tonları.
+ */
+function engineMix(name, parts, len, o = {}) {
+  const ls = parts.map(([id, t0, t1, db = 0, po = {}]) => ({ ...loopOf(id, t0, t1, len, po), db }));
+  const y = new Float32Array(Math.round(len * SR));
+  for (const l of ls) {
+    const g = Math.pow(10, (l.db - rmsDb(l.y)) / 20);
+    for (let i = 0; i < y.length; i++) y[i] += (l.y[i] ?? 0) * g;
+  }
+  save(name, levelRms(y, o.rms ?? -16), { loop: true, src: parts.map((p) => p[0]), note: ls.map((l) => l.note).join(' + ') });
 }
 engineLoop('eng_inline', 142898, 36, 70, 4.0);
 engineLoop('eng_radial', 143556, 1.5, 16.5, 4.0);
@@ -236,14 +279,18 @@ engineLoop('eng_db_hi', 142898, 49.5, 54.5, 4.0); // aynı motor, en yüksek dev
 engineLoop('eng_rbig_lo', 143563, 15.0, 19.4, 3.4, { rms: -18 }); // Fw 190 A-5 (BMW 801) taksi rölantisi
 engineLoop('eng_rbig_hi', 143559, 26.1, 29.1, 2.4); // B-25J kalkış koşusu (R-2600)
 engineLoop('eng_rsmall_lo', 437802, 40.5, 46.5, 4.0, { rms: -18, notch: 60.3 }); // DC-3 (R-1830) rölanti; şebeke uğultusu süzülür
-engineLoop('eng_rsmall_hi', 256042, 22.0, 28.0, 4.0); // Ju 52/3m (BMW 132) tırmanış
-engineLoop('eng_bomber4', 437850, 129.0, 135.0, 5.0); // B-17 dört motor, dışarıdan, seyir
+// Küçük yıldızın tam gücü: dört motorlu bir uçağın (büyük ihtimalle B-17, R-1820) yerde tam güç denemesi. Ju 52'nin tırmanışı
+// uzaklaşırken kaydedildiği için rölantiden boğuktu: gaz açılınca ses kısılmış gibi duyuluyordu.
+engineLoop('eng_rsmall_hi', 437847, 8.0, 12.0, 3.4, { notch: 60 });
+// B-17 dört motor, dışarıdan, seyir (çok koyu: 220 Hz) + yerde tam güç denemesinin parlaklığı, 6 dB altta
+engineMix('eng_bomber4', [[437850, 129.0, 135.0, 0], [437847, 15.5, 19.5, -6, { notch: 60 }]], 3.4);
 engineLoop('eng_jcf_lo', 437896, 16.0, 19.5, 2.8, { rms: -18 }); // F-80 (J33) taksi
-engineLoop('eng_jcf_hi', 437913, 13.6, 18.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
+engineLoop('eng_jcf_hi', 437913, 6.6, 11.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
 engineLoop('eng_jax0_lo', 437891, 23.0, 28.0, 4.0, { rms: -18 }); // erken jet rölantisi (çok tonlu)
 engineLoop('eng_jax0_hi', 437911, 73.0, 78.0, 4.0); // jet tam güç uğultusu
 engineLoop('eng_jax_lo', 437909, 90.0, 95.0, 4.0, { rms: -18 }); // eksenel jet rölantisi
-engineLoop('eng_jax_hi', 437886, 16.0, 21.0, 4.0); // sürekli jet gürültüsü
+// Eksenel jetin tam gücü: sürekli jet gürlemesi (tek başına çok koyu: 380 Hz) + aynı tür motorun yüksek devirdeki kompresör tonları
+engineMix('eng_jax_hi', [[437886, 16.0, 21.0, 0], [437909, 112.0, 116.5, -2]], 4.0);
 engineLoop('airflow', 438883, 41.5, 46.5, 4.0, { hp: 150, rms: -20 }); // hava akımı (izlenen uçakta, hızla artar)
 
 // ---------------------------------------------------------------- geçişler (yakından geçen uçak)
@@ -581,6 +628,16 @@ flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
   }
   save('music_box', levelRms(y, -26), { loop: true, src: [150026], kbps: 56 });
 }
+
+// ---------------------------------------------------------------- ortam (iki kanallı döngüler; ambience.ts, 2026-12-19)
+// Yerin ve günün sesi kameranın baktığı yere göre karışır; yüksekte rüzgâr, uzaktan bakarken savaşın gürlemesi.
+bedLoop('amb_wind_high', 117773, 196.5, 226.5, 16, { hp: 70, kbps: 96 }); // derin, sürekli rüzgâr uğultusu (mikrofon çarpması alttan kesildi)
+bedLoop('amb_day', 731819, 115, 141.2, 20, { hp: 150, kbps: 96, tame: 6 }); // kır: esinti ve uzak kuşlar (Loire vadisi)
+bedLoop('amb_night', 138288, 64.5, 94.5, 16, { hp: 120, kbps: 96 }); // gece: cırcır böcekleri
+bedLoop('amb_sea', 426074, 32, 62, 20, { hp: 40, kbps: 96 }); // uzak dalgalar (yalıyardan; rüzgârsız, insansız)
+bedLoop('amb_winter', 117513, 181.5, 211.5, 16, { hp: 80, kbps: 96 }); // kış: ıslıklı soğuk rüzgâr
+bedLoop('amb_desert', 156414, 65.5, 95.5, 16, { hp: 60, kbps: 96 }); // çöl: kuru rüzgâr, kaya ve dikenlerde (Atacama)
+bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // uzak topçu (arşiv kaydı; mermi ıslığı alçak geçişle kesildi)
 
 // ---------------------------------------------------------------- arayüz
 {

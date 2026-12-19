@@ -214,14 +214,15 @@ class SoundEngine {
 
   /**
    * Video kaydı: sesler verilen çevrimdışı bağlama çizilir (savaş kanalı açık). Kayıtlar ilk seferde yüklenir;
-   * sonraki çekimlerde aynı kayıtlar kullanılır.
+   * sonraki çekimlerde aynı kayıtlar kullanılır. İsteğe bağlı savaş sesleri (motor katmanları, atış bankaları) de baştan:
+   * kayıt gerçek zamandan hızlı ilerler, sonradan inen ses çekimin başında eksik kalırdı.
    */
   async startOffline(ctx: BaseAudioContext): Promise<void> {
     this.offline = true;
     this.active = 0;
     this.connect(ctx);
     this.gate!.gain.value = 1;
-    if (!this.samples.size) await this.loadAll();
+    await this.loadAll(true);
   }
 
   /** Kanallar, sıkıştırıcı ve yankı. */
@@ -260,13 +261,14 @@ class SoundEngine {
     this.applyLevels();
   }
 
-  /** Kayıtları önem sırasıyla yükle (aynı anda birkaç tane). */
-  private async loadAll(): Promise<void> {
+  /** Kayıtları önem sırasıyla yükle (aynı anda birkaç tane); `all`: isteğe bağlı savaş sesleri de (video kaydı). */
+  private async loadAll(all = false): Promise<void> {
     const manifest = await this.manifestOf();
     if (!manifest) return;
     const has = (g: SoundId): boolean => (GROUPS[g] as readonly string[]).some((f) => manifest[f]);
-    const files = LOAD_ORDER.filter((g) => !(LEGACY[g] && has(LEGACY[g]!)))
-      .flatMap((g) => GROUPS[g] as readonly string[]).filter((f) => manifest[f]);
+    const groups = all ? [...LOAD_ORDER, ...(Object.keys(GROUPS) as SoundId[]).filter((g) => !LOAD_ORDER.includes(g) && !ON_DEMAND.includes(g))] : LOAD_ORDER;
+    const files = groups.filter((g) => !(LEGACY[g] && has(LEGACY[g]!)))
+      .flatMap((g) => GROUPS[g] as readonly string[]).filter((f) => manifest[f] && !this.samples.has(f));
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < files.length) {

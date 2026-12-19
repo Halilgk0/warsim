@@ -77,17 +77,18 @@
   ]
  },
  "eng_rsmall_hi": {
-  "len": 4,
+  "len": 3.4,
   "loop": true,
   "src": [
-   256042
+   437847
   ]
  },
  "eng_bomber4": {
-  "len": 5,
+  "len": 3.4,
   "loop": true,
   "src": [
-   437850
+   437850,
+   437847
   ]
  },
  "eng_jcf_lo": {
@@ -129,7 +130,8 @@
   "len": 4,
   "loop": true,
   "src": [
-   437886
+   437886,
+   437909
   ]
  },
  "airflow": {
@@ -1320,6 +1322,55 @@
   "loop": true,
   "src": [
    150026
+  ]
+ },
+ "amb_wind_high": {
+  "len": 16,
+  "loop": true,
+  "src": [
+   117773
+  ]
+ },
+ "amb_day": {
+  "len": 20,
+  "loop": true,
+  "src": [
+   731819
+  ]
+ },
+ "amb_night": {
+  "len": 16,
+  "loop": true,
+  "src": [
+   138288
+  ]
+ },
+ "amb_sea": {
+  "len": 20,
+  "loop": true,
+  "src": [
+   426074
+  ]
+ },
+ "amb_winter": {
+  "len": 16,
+  "loop": true,
+  "src": [
+   117513
+  ]
+ },
+ "amb_desert": {
+  "len": 16,
+  "loop": true,
+  "src": [
+   156414
+  ]
+ },
+ "amb_rumble": {
+  "len": 20,
+  "loop": true,
+  "src": [
+   258204
   ]
  },
  "ui_click": {

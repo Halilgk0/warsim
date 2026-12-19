@@ -6,6 +6,9 @@ WarSimBox ses kayıtları (Freesound.org)
 "50cal 2.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76362/
 "Nearby explosion with debris.wav" — juskiddink — CC BY 4.0 — https://freesound.org/people/juskiddink/sounds/108641/
 "Wind strong gusts in small hangar (int) pt1, HURRICANE THOMAS HITS DUBLIN (Snippet).wav" — Angel_Perez_Grandi — CC BY 4.0 — https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/
+"winter wind 01c.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117513/
+"roaring wind.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117773/
+"Desert at Night" — kangaroovindaloo — CC BY 4.0 — https://freesound.org/people/kangaroovindaloo/sounds/138288/
 "B-25 Mitchell Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142887/
 "Spitfire and B-17 Taxi by" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142897/
 "Bf-109 - Daimler-Benz Run-Up" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142898/
@@ -18,6 +21,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "Fw-190 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143562/
 "Fw-190 and Bf-109 Taxiing" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143563/
 "symphonion_o_christmas_tree.WAV" — thulitt — CC0 1.0 — https://freesound.org/people/thulitt/sounds/150026/
+"Wind blowing into some cactus spine, on the top of the mountain, in the desert of Atacama (Chile)." — felix.blume — CC0 1.0 — https://freesound.org/people/felix.blume/sounds/156414/
 "Air Defense Artillery Avenger Training .50cal (tH4YBTw8vk8).flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/160355/
 "Maxim Russian machinegun distant" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160771/
 "Maxim Russian machinegun" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160773/
@@ -33,7 +37,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "Cannon Shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/187767/
 "Explosive.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/189778/
 "fnk_airplane_texan.wav" — f.ink — CC BY 3.0 — https://freesound.org/people/f.ink/sounds/191009/
-"Lentokone, potkurikone, nousu, lähtö / An aeroplane, old propeller aircfaft, Junkers, a 1936 model, taking off" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/256042/
+"Tykit, tykistö ampuu, tykistöammunta / Artillery firing further away, cannons shooting at the front, echoing gunshots, mix" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/258204/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
 "open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
@@ -46,7 +50,9 @@ WarSimBox ses kayıtları (Freesound.org)
 "metal door shutters close impact rattle at the same time and light chain movement after.wav" — kyles — CC0 1.0 — https://freesound.org/people/kyles/sounds/407313/
 "Metal Hit" — BenjaminNelan — CC0 1.0 — https://freesound.org/people/BenjaminNelan/sounds/410364/
 "Light Switch Click On and Off" — SomeoneCool15 — CC0 1.0 — https://freesound.org/people/SomeoneCool15/sounds/423512/
+"11ft waves breaking on sandy beach in the distance from the top of the cliff" — chris_dagorne — CC0 1.0 — https://freesound.org/people/chris_dagorne/sounds/426074/
 "G05-06_DC-3 2 Engine Prop Starts.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437802/
+"G07-03_4 Engine Prop Revs and Stops.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437847/
 "G07-06_B-17 4 Engine Prop Ambience.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437850/
 "G07-19_4 Engine Prop Steady Int or Ext Amb.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437863/
 "G08-23-Constant Jet Noise.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437886/
@@ -74,6 +80,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/
+"Field atmosphere in Gizeux, Loire Valley, French countryside" — nomadas — CC0 1.0 — https://freesound.org/people/nomadas/sounds/731819/
 "Fireworks3" — vialgames — CC0 1.0 — https://freesound.org/people/vialgames/sounds/736643/
 "BLLTImpt-Samsung Galaxy Smartphone, CU_On Metal_Nicholas Judy_TDC" — designerschoice — CC BY 4.0 — https://freesound.org/people/designerschoice/sounds/835914/
 "Rocket Launch" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/840511/

@@ -11,6 +11,8 @@ import * as THREE from 'three';
 
 /** Ses hızı (m/s). */
 export const C_SOUND = 343;
+/** Yakın görünümde bakılan yerdeki kaynağın düzeyi. */
+const LEVEL_MAX = 0.55;
 
 export interface Hearing {
   gain: number;
@@ -38,8 +40,10 @@ export class Ear {
   readonly vel = new THREE.Vector3();
   camDist = 30000;
   following = false;
-  /** Bakış uzaklığına göre genel düzey (0 = susar). */
+  /** Bakış uzaklığına göre yakınlık (0 = susar): boğukluk ve yankı bundan. */
   zoomGain = 0;
+  /** Savaş seslerinin genel düzeyi: yakın görünümde LEVEL_MAX, ~2,8 km'den sonra zoomGain. */
+  level = 0;
   /** Tam duyulan çemberin yarıçapı (m). */
   radius = 1000;
   /** Ses gecikmesinin üst sınırı (s). */
@@ -58,6 +62,9 @@ export class Ear {
     // Kamera 1,2 km'ye dek tam düzey; ötesinde yavaşça kısılır (9 km'de ~%24), 12 km'den sonra hızla (20 km'de ~%8), 30 km'de susar
     const z = camDist <= 1200 ? 1 : Math.pow(1200 / camDist, 0.7);
     this.zoomGain = z * (1 - smooth(12000, 30000, camDist));
+    // Yakın görünümde düzey eski formülün bakılan yerdeki düzeyinde kalır (eskiden kaynak bakılan yerde 0,5 idi; 1 ile yakın
+    // görünüm ve takip 5-8 dB gür çıkıyordu, ana kanal sıkışıyordu). Kameraya yakın geçen kaynak prox ile yine öne çıkar.
+    this.level = Math.min(LEVEL_MAX, this.zoomGain);
     // Normal görünümde ekranın orta üçte biri tam duyulur; takipte izlenen uçağın 1,5 km çevresi
     this.radius = listener ? Math.max(1500, 0.3 * camDist) : Math.max(700, 0.3 * camDist + 300);
     this.maxDelay = listener ? 2.5 : Math.min(2.5, Math.max(0.4, 2.5 - camDist / 6000));
@@ -77,7 +84,7 @@ export class Ear {
     const dc = p.distanceTo(this.camPos);
     // Kameraya bakış uzaklığından yakın kaynak daha gür (irtifadaki bombardıman kolu yerdeki noktadan yakındır), uzak olan kısık
     const prox = Math.min(2.5, Math.max(0.35, Math.pow((this.camDist + 250) / (dc + 250), 0.7)));
-    const g = this.zoomGain * att * prox;
+    const g = this.level * att * prox;
     if (g < 0.004) return null;
     out.gain = g;
     out.dist = dc;
@@ -93,9 +100,12 @@ export class Ear {
     return out;
   }
 
-  /** Kaynak kulağa göre önde mi (1), yanda mı (0), arkada mı (−1): fwd kaynağın burun doğrultusu. */
+    /**
+   * Kaynak kameraya göre önde mi (1), yanda mı (0), arkada mı (−1): fwd kaynağın burun doğrultusu. Kameradan ölçülür (kulak
+   * bakılan yerde, çoğu kez uçağın kendisi ya da önü: arkadan izlenen jet önden duyuluyor, kısık ve tiz çıkıyordu).
+   */
   facing(p: THREE.Vector3, fwd: THREE.Vector3): number {
-    _v.subVectors(this.pos, p);
+    _v.subVectors(this.camPos, p);
     const d = _v.length();
     return d < 1 ? 0 : _v.dot(fwd) / d;
   }
