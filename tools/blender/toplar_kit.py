@@ -474,7 +474,9 @@ def hexnut(g, c, normal, s, h=None, col=STEEL_C, cls=STEEL, washer=True, lvl=2):
         return
     if washer:
         cyl(g, (0, 0, 0), s * 0.82, h * 0.24, 'z', col, cls, n=12, M=M @ Tr(0, 0, h * 0.12), lvl=lvl)
-    cyl(g, (0, 0, 0), s / math.sqrt(3), h, 'z', col, cls, n=6, M=M @ Tr(0, 0, h * 0.24 + h * 0.5), lvl=lvl, bev=s * 0.06)
+    # Pulsuz somun yüzeye oturur (19:25'e dek pulun kalınlığı kadar havada duruyordu)
+    base = h * 0.24 if washer else 0.0
+    cyl(g, (0, 0, 0), s / math.sqrt(3), h, 'z', col, cls, n=6, M=M @ Tr(0, 0, base + h * 0.5), lvl=lvl, bev=s * 0.06)
 
 
 def rivet(g, c, normal, r, col=None, cls=PAINT, lvl=2):

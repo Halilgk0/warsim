@@ -284,13 +284,14 @@ function gunSeat(b: B, x: number, y: number, z: number, h: number, color = COL.g
  * Oerlikon gemi grisi (Haze Gray). Namlular ve mekanizma koyu çelik.
  * 2026-12-19'da eklenenler: 37 mm M1A2 belgeli zeytin yeşili (TM 9-235), 120 mm M1 ABD ordusunun genel kuralıyla aynı renk;
  * Type 96 25 mm ikiz donanma topu, gemi grisi. Belgesiz (ordunun genel rengi varsayıldı): DŞK, S-60, 3-K ve KS-19 Sovyet yeşili;
- * QF 4,5 inç 3,7 inçle aynı haki yeşil; Japon ordusunun Type 88 ve Type 3 topları haki-zeytin.
+ * QF 4,5 inç 3,7 inçle aynı haki yeşil. Japon ordusunun Type 88 ve Type 3 topları topçu haki-kahvesi ("tsuchi kusa iro", ABD istihbaratında
+ * "Japanese Artillery (Gun) Brown"; topa özgü birincil belge yok, kaynaklar modelci derlemeleri: N. Millman, H. Low).
  */
 const GUN_PAINT: Record<AAWeaponId, number> = (() => {
   const ger = 0x4a4f51;
   const od = 0x5a5c38;
   const sov = 0x4e5b33;
-  const ija = 0x6b6a4a;
+  const ija = 0x83724e;
   return {
     mg: od, mg4: od, aa90: od, aa40: od, aa37m: od, aa120: od,
     aa20: ger, aa20q: ger, aa37: ger, aa88: ger, aa105: ger, aa128: ger,
