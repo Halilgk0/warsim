@@ -40,8 +40,10 @@ const GROUPS = {
   whiz: ['whiz1', 'whiz2', 'whiz3', 'whiz4'], hit_metal: ['hit_metal'],
   amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
   amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
-  // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve koşum çıngırakları (bankalar), ho ho ho
-  hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], hohoho: ['hohoho1', 'hohoho2', 'hohoho3'],
+  // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve iki takım koşum çıngırağı (bankalar), ho ho ho (beş çeşit)
+  // ve seyrek "Ho ho ho, Merry Christmas!"
+  hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], sleigh_jingle: ['sleigh_jingle'],
+  hohoho: ['hohoho1', 'hohoho2', 'hohoho3', 'hohoho4', 'hohoho5'], hohoho_mc: ['hohoho_mc'],
 } as const;
 export type SoundId = keyof typeof GROUPS;
 
@@ -91,7 +93,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
-  hoof: 1.1, sleigh_bell: 1.25, hohoho: 1.6,
+  hoof: 0.9, sleigh_bell: 1.25, sleigh_jingle: 1.25, hohoho: 1.6, hohoho_mc: 1.6,
 };
 
 /** Aynı anda çalan tek seferlik savaş sesi sınırı (hızlandırılmış zamanda bile karışım boğulmasın). */

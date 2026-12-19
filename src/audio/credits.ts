@@ -54,7 +54,6 @@ export const SOUND_CREDITS: SoundCredit[] = [
   { title: "AIR Lancaster By1.wav", user: "Geldart", license: "CC BY 4.0", url: "https://freesound.org/people/Geldart/sounds/325563/" },
   { title: "Medium Thud 1", user: "sgrowe", license: "CC0 1.0", url: "https://freesound.org/people/sgrowe/sounds/342535/" },
   { title: "Radio transmission morse code @4606.2kHz Poland", user: "NebulousRoyale", license: "CC0 1.0", url: "https://freesound.org/people/NebulousRoyale/sounds/343740/" },
-  { title: "Hevonen, tulo, kaviot / Horse approaching at a lazy trot on asphalt, stopping, hooves clattering", user: "YleArkisto", license: "CC BY 4.0", url: "https://freesound.org/people/YleArkisto/sounds/369531/" },
   { title: "Circuit Breaker Reverb.wav", user: "DCElliott", license: "CC BY 3.0", url: "https://freesound.org/people/DCElliott/sounds/381447/" },
   { title: "Air raid siren (Prague)", user: "nooly", license: "CC0 1.0", url: "https://freesound.org/people/nooly/sounds/382611/" },
   { title: "Metal Latch Latching 2", user: "deleted_user_7146007", license: "CC0 1.0", url: "https://freesound.org/people/deleted_user_7146007/sounds/383802/" },

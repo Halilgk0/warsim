@@ -655,21 +655,60 @@ bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // 
     for (let k = 0; k < Math.min(env.length, 60); k++) if (env[k] >= 0.25 * peak) return (a + k * W) / SR;
     return t;
   };
-  /** Vuruşlar: her biri bir sonrakinin 12 ms öncesine dek, en çok max sn. */
-  const hits = (x, ts, max) => {
-    const on = ts.map((t) => onsetNear(x, t));
-    return on.map((t, i) => shot(x, Math.max(0.003, t), Math.min(max, (on[i + 1] ?? t + 9) - t - 0.012)));
+  // Toynaklar (kullanıcı, 12-19: önce "sert toprakta koşar gibi, her biri ayrı"; sonra "betona basan at toynağı gibi olmuş, biraz
+  // daha uzaktan gelen tok güm güm, at koşusu gibi olmalı"): yalnız sert toprakta tırıs (675422). Kaydın başında ve sonunda at
+  // uzaktan gelip gidiyor: alçak bandı dolgun, tizi az, ardında 0,17 sn boşluk olan tek vuruşlar seçildi (scratchpad
+  // ses/olcum/vurus_bul.mjs). alt ucu yükseltilir (gövde, "güm"), tiz yumuşakça kısılır (nal çıtı gider); içinde ikinci vuruş olan dilim
+  // (topuk-uç ya da çapraz iki toynak) alınmaz.
+  const dirt = load(675422);
+  const dirtT = [[1.688, 0.26], [2.272, 0.26], [2.580, 0.26], [4.984, 0.26], [5.932, 0.26], [12.340, 0.18], [15.584, 0.16],
+    [16.480, 0.25], [16.752, 0.17], [20.592, 0.17], [21.048, 0.26], [22.900, 0.24], [29.076, 0.26], [35.092, 0.26], [36.052, 0.19],
+    [36.700, 0.21], [38.328, 0.26], [39.256, 0.26], [39.596, 0.19], [39.912, 0.26], [41.172, 0.26], [45.020, 0.26], [46.620, 0.26],
+    [49.760, 0.26], [50.048, 0.26], [50.360, 0.26], [50.724, 0.26], [51.972, 0.24], [52.576, 0.26], [52.920, 0.26]];
+  /** Alçak raf süzgeci (RBJ, S = 1): f altını db kadar yükseltir. */
+  const lowShelf = (x, f, db) => {
+    const A = Math.pow(10, db / 40), w = (2 * Math.PI * f) / SR, c = Math.cos(w), al = Math.sin(w) / Math.SQRT2, r = 2 * Math.sqrt(A) * al;
+    const b0 = A * (A + 1 - (A - 1) * c + r), b1 = 2 * A * (A - 1 - (A + 1) * c), b2 = A * (A + 1 - (A - 1) * c - r);
+    const a0 = A + 1 + (A - 1) * c + r, a1 = -2 * (A - 1 + (A + 1) * c), a2 = A + 1 + (A - 1) * c - r;
+    const y = new Float32Array(x.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+    }
+    return y;
   };
-  // Toynaklar (kullanıcı: geyikler sert toprakta koşar gibi, her biri ayrı): sert toprakta tırıs (675422, film kaydı: boğuk,
-  // dolgun vuruş) + asfaltta tırıs (369531; at sol kanalda, tizi kısılıp toprağa yaklaştırıldı). Oyun her vuruşu rastgele birinden
-  // çalar, geyik başına perde ve düzey farkıyla.
-  const dirt = biquad(load(675422), 'hp', 100);
-  const dirtT = [8.110, 8.402, 8.712, 9.024, 9.328, 9.656, 9.954, 10.554, 10.810, 11.118, 11.418, 11.742, 12.018, 12.340, 12.644,
-    12.946, 13.244, 13.540, 13.840, 14.132, 14.422, 14.716];
-  const asph = biquad(biquad(loadSt(369531)[0], 'hp', 130), 'lp', 4200);
-  const asphT = [46.194, 46.522, 46.864, 47.542, 47.882, 48.212, 48.544, 48.878, 49.198, 49.514, 49.844, 50.160];
-  saveBank('hoof', [...hits(dirt, dirtT, 0.2), ...hits(asph, asphT, 0.18)], { src: [675422, 369531], peak: -2 });
-  // Çıngıraklar (kullanıcı: geyiklerden biraz çan sesi): tek tek sallanış (856786, temiz kayıt) + küçük çıngırak öbekleri (261006)
+  /**
+   * Tok vuruş: 70 Hz altı kesik (rüzgâr uğultusu çamurlaştırmasın), 180 Hz altı +4 dB (gövde, "güm"), tiz yumuşakça iner (2,4 + 3,2 kHz:
+   * vuruşun "tok"u kalır, nal çıtı gider). İlk denemede 1,4 kHz'de dördüncü dereceden kesilip +6 dB yükseltilince 63 Hz bandı en gür
+   * bandın 5 dB altına çıkıp vuruşlar uğultuya dönüyordu.
+   */
+  const thud = ([t, len]) => {
+    const h = biquad(shot(dirt, Math.max(0.003, onsetNear(dirt, t)), len), 'hp', 70);
+    return biquad(biquad(lowShelf(h, 180, 4), 'lp', 2400), 'lp', 3200);
+  };
+  /**
+   * Dilimdeki ikinci vuruşun gürlüğü (dB, ilk tepeye göre): 12 ms'lik kayan tepe zarfı (alçak sesin salınımı zarfı bölmesin) ilk
+   * tepeden sonra 6 dB'den çok düştükten ve en az 30 ms geçtikten sonra yeniden yükseldiği en gür yer; yoksa −99.
+   */
+  const second = (x) => {
+    const H = Math.round(0.002 * SR), W = Math.round(0.012 * SR), env = [];
+    for (let i = 0; i + W <= x.length; i += H) { let m = 0; for (let j = i; j < i + W; j++) m = Math.max(m, Math.abs(x[j])); env.push(m); }
+    const k0 = env.indexOf(Math.max(...env)), top = env[k0];
+    let low = top, best = 0;
+    for (let k = k0 + 1; k < env.length; k++) {
+      low = Math.min(low, env[k]);
+      if (low < top * 0.5 && (k - k0) * 2 >= 30) best = Math.max(best, env[k] / low > 1.4 ? env[k] : 0);
+    }
+    return best ? 20 * Math.log10(best / top) : -99;
+  };
+  const thuds = dirtT.map(thud);
+  const sec = thuds.map(second);
+  const clean = thuds.filter((_, i) => sec[i] < -7);
+  console.log(`  toynak: ${thuds.length} vuruştan ${clean.length} tek vuruş; ikinci vuruşlar: ${dirtT.map(([t], i) => `${t}:${sec[i].toFixed(0)}`).join(' ')}`);
+  saveBank('hoof', clean, { src: [675422], peak: -2 });
+  // Çıngıraklar (kullanıcı: geyiklerden biraz çan sesi; "çeşitlilik kat"): iki takım, her geyik birini taşır: büyük çıngıraklar tek tek
+  // sallanış (856786, temiz kayıt), küçük zilli kayış (261006, öbekler).
   const jb = biquad(load(856786), 'hp', 300);
   const jbT = [[19.81, 20.72], [21.67, 22.63], [23.53, 24.6], [25.48, 26.44], [27.24, 28.05], [28.87, 29.8], [29.85, 30.82],
     [31.96, 32.58], [34.09, 35.0], [36.48, 37.3]];
@@ -680,16 +719,24 @@ bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // 
     const len = Math.min(b, t + 1) - t;
     return fade(cut(x, t - 0.003, t + len), 0.002, Math.min(0.4, len * 0.5));
   };
-  saveBank('sleigh_bell', [...jbT.map((s) => bell(jb, s)), ...zbT.map((s) => bell(zb, s))], { src: [856786, 261006], peak: -3 });
-  // Ho ho ho (kullanıcı: ara sıra, biraz boğuk ve kısık, yavaş): heceler tek tek kesilip aralarına soluk payı konur, hafif pesleşir;
-  // oyunda ayrıca yavaşlar (0,86-0,9) ve tizi kısılır (2,3 kHz).
-  const ho = (x, a, b, r) => resample(fade(cut(x, a, b), 0.012, 0.09), r);
-  const v1 = biquad(biquad(load(258227), 'hp', 70), 'lp', 3800);
-  const h1 = ho(v1, 0.05, 0.33, 0.84), h2 = ho(v1, 0.43, 0.74, 0.9), h3 = ho(v1, 0.85, 1.15, 0.94);
-  save('hohoho1', levelPeak(mix(2.4, [[h1, 0], [h2, 0.78], [h3, 1.6]]), -3), { src: [258227] });
-  save('hohoho2', levelPeak(mix(2.6, [[h2, 0], [h3, 0.82], [ho(v1, 0.85, 1.15, 0.86), 1.75, 0.7]]), -3), { src: [258227] });
-  const v2 = biquad(biquad(load(110641), 'hp', 80), 'lp', 3500);
-  save('hohoho3', levelPeak(mix(2.6, [[ho(v2, 0.85, 1.02, 0.8), 0], [ho(v2, 1.23, 1.38, 0.8), 0.72], [ho(v2, 1.55, 2.16, 0.84), 1.42]]), -3), { src: [110641] });
+  saveBank('sleigh_bell', jbT.map((s) => bell(jb, s)), { src: [856786], peak: -3 });
+  saveBank('sleigh_jingle', zbT.map((s) => bell(zb, s)), { src: [261006], peak: -3 });
+  // Ho ho ho (kullanıcı: önce "biraz boğuk ve kısık, yavaş"; sonra "fazla boğuk ve yavaş olmuş"; "çeşitlilik kat"): heceler doğal
+  // aralıkla (~0,4–0,48 sn; eskiden 0,8), tiz kesilmez. 258227 kalın ve koyu bir ses (tizi az): hafif parlaklık eklenir. 110641 ince
+  // bir Noel Baba: heceler ~4 yarım ton pesleşir (hece kısa, yavaşlık duyulmaz). Beş çeşit + seyrek "Ho ho ho, Merry Christmas!".
+  const ho = (x, a, b, r = 1) => resample(fade(cut(x, a, b), 0.01, 0.06), r);
+  const bright = (x) => mix(x.length / SR, [[x, 0], [biquad(x, 'hp', 1800), 0, 0.6]]);
+  const v1 = bright(biquad(load(258227), 'hp', 70));
+  const a1 = ho(v1, 0.03, 0.35, 0.97), a2 = ho(v1, 0.41, 0.75, 0.97), a3 = ho(v1, 0.82, 1.145, 0.97);
+  save('hohoho1', levelPeak(fade(resample(cut(v1, 0.02, 1.145), 0.97), 0.01, 0.03), -3), { src: [258227] });
+  save('hohoho2', levelPeak(mix(1.45, [[a2, 0], [a3, 0.46], [ho(v1, 0.82, 1.145, 0.93), 0.95, 0.85]]), -3), { src: [258227] });
+  save('hohoho3', levelPeak(mix(0.9, [[a2, 0], [a3, 0.44]]), -3), { src: [258227] });
+  const v2 = biquad(biquad(load(110641), 'hp', 80), 'lp', 9000);
+  const b1 = ho(v2, 0.0, 0.28, 0.8), b2 = ho(v2, 0.45, 0.72, 0.8), b3 = ho(v2, 0.84, 1.11, 0.81), b4 = ho(v2, 1.2, 1.47, 0.81);
+  const bL = ho(v2, 1.51, 2.16, 0.82);
+  save('hohoho4', levelPeak(mix(2.3, [[b1, 0], [b2, 0.45], [b3, 0.9], [bL, 1.37]]), -3), { src: [110641] });
+  save('hohoho5', levelPeak(mix(1.9, [[b3, 0], [b4, 0.43], [bL, 0.9]]), -3), { src: [110641] });
+  save('hohoho_mc', levelPeak(fade(resample(cut(v1, 0.02, 3.3), 0.98), 0.01, 0.15), -3), { src: [258227] });
 }
 
 // ---------------------------------------------------------------- arayüz
