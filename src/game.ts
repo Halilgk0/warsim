@@ -2190,7 +2190,10 @@ export class Game {
     try {
       const playing = this.mode === 'play' && !this.pause.isOpen && this.timeScale > 0 && !this.ads.isOpen;
       const listener = rig.following && this.followId !== null ? this.world.aircraftById(this.followId) ?? null : null;
-      if (draw) this.battle.frame(this.world, this.renderer.camera, rig.distance, playing, scale, listener, (ac) => this.renderer.isVisible(ac));
+      if (draw) {
+        this.battle.frame(this.world, this.renderer.camera, rig.distance, playing, scale, listener, (ac) => this.renderer.isVisible(ac),
+          { focus: rig.target, clockShift: this.renderer.clockShift });
+      }
       if (this.mode === 'play') {
         this.alerts.update(this.world, this.playerTeam, (p) => this.battle.loudness(p));
         this.watchFlights();

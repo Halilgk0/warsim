@@ -235,7 +235,7 @@ async function record(id: string, opts: RecordOpts = {}): Promise<{ t0: number; 
     shakeFromEvents(w, d, take.shake ?? 1);
     rig.target.copy(d.look);
     rig.distance = take.fxDist ?? d.lookDist;
-    battle.frame(w, renderer.camera, d.lookDist, true, 1, null, () => true, d.vel);
+    battle.frame(w, renderer.camera, d.lookDist, true, 1, null, () => true, { vel: d.vel, focus: d.look, clockShift: renderer.clockShift });
     renderer.frame(STEP, 1);
     if (send && k >= warmN) await sendFrame(opts.quality ?? 0.93);
   };

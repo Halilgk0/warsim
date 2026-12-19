@@ -27,6 +27,19 @@ const GROUPS = {
   rocket: ['rocket'],
   fly_inline: ['fly_inline1', 'fly_inline2', 'fly_inline3'], fly_radial: ['fly_radial1', 'fly_radial2'],
   fly_bomber: ['fly_bomber1', 'fly_bomber2'], fly_jet: ['fly_jet1', 'fly_jet2'],
+  // Yeni savaş sesleri (2026-12-19), yalnız gerektiğinde yüklenir (battle.ts): silah ailelerinin tek atış bankaları (yakın gb_, uzak
+  // gf_; atışların yeri manifestte `bank`), seri sonu yankıları, motor aileleri (düşük ve tam güç katmanı), dört motorlu uğultu, hava
+  // akımı, mermi vızıltısı, metale isabet, ortam döngüleri. Listede olup manifestte olmayan dosya yüklenmez.
+  gb_mg: ['gb_mg'], gb_hmg: ['gb_hmg'], gb_c20: ['gb_c20'], gb_c30: ['gb_c30'], gb_c37: ['gb_c37'],
+  gf_mg: ['gf_mg'], gf_hmg: ['gf_hmg'], gf_c20: ['gf_c20'], gf_c30: ['gf_c30'], gf_c37: ['gf_c37'],
+  gt_mg: ['gt_mg1', 'gt_mg2', 'gt_mg3'], gt_can: ['gt_can1', 'gt_can2', 'gt_can3'],
+  eng_merlin_lo: ['eng_merlin_lo'], eng_merlin_hi: ['eng_merlin_hi'], eng_db_lo: ['eng_db_lo'], eng_db_hi: ['eng_db_hi'],
+  eng_rbig_lo: ['eng_rbig_lo'], eng_rbig_hi: ['eng_rbig_hi'], eng_rsmall_lo: ['eng_rsmall_lo'], eng_rsmall_hi: ['eng_rsmall_hi'],
+  eng_jcf_lo: ['eng_jcf_lo'], eng_jcf_hi: ['eng_jcf_hi'], eng_jax0_lo: ['eng_jax0_lo'], eng_jax0_hi: ['eng_jax0_hi'],
+  eng_jax_lo: ['eng_jax_lo'], eng_jax_hi: ['eng_jax_hi'], eng_bomber4: ['eng_bomber4'], airflow: ['airflow'],
+  whiz: ['whiz1', 'whiz2', 'whiz3', 'whiz4'], hit_metal: ['hit_metal'],
+  amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
+  amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
 } as const;
 export type SoundId = keyof typeof GROUPS;
 
@@ -38,6 +51,16 @@ const LOAD_ORDER: SoundId[] = [
   'flak', 'aa_heavy', 'aa_pom', 'hit', 'expl_air', 'expl_bomb', 'expl_far', 'expl_huge', 'rocket', 'stuka',
   'fly_inline', 'fly_radial', 'fly_bomber', 'fly_jet',
 ];
+
+/**
+ * Eski motor ve seri döngüleri: yerine gelen kayıt manifestte varsa başta yüklenmez (bellek). Yenisi yüklenemezse savaş sesleri
+ * eskisini kendisi ister.
+ */
+const LEGACY: Partial<Record<SoundId, SoundId>> = {
+  eng_inline: 'eng_merlin_hi', eng_radial: 'eng_rbig_hi', eng_bomber: 'eng_bomber4', eng_jet: 'eng_jax_hi',
+  gun_mg4: 'gb_mg', gun_mg1: 'gb_mg', gun_hmg4: 'gb_hmg', gun_hmg1: 'gb_hmg',
+  gun_c20x1: 'gb_c20', gun_c20x2: 'gb_c20', gun_c20x4: 'gb_c20', gun_c30x2: 'gb_c30', tail_mg: 'gt_mg', tail_can: 'gt_can',
+};
 
 /**
  * Yalnız gerektiğinde yüklenen, işi bitince bırakılan uzun döngüler (görünüm açılışının hangar rüzgârı ve çalar kutusu): 36 sn'lik
@@ -59,6 +82,13 @@ const BASE_GAIN: Record<SoundId, number> = {
   tail_mg: 0.7, tail_can: 0.7, aa_pom: 0.7, aa_heavy: 0.85,
   expl_bomb: 1, expl_far: 0.9, expl_air: 0.9, expl_huge: 1, flak: 0.85, hit: 0.45, rocket: 0.6,
   fly_inline: 0.9, fly_radial: 0.9, fly_bomber: 0.9, fly_jet: 0.9,
+  // Bankalar ve döngüler -16 LUFS'a düzeylenir (tools/sfx); aile farkı guns.ts FAM_GAIN ve engines.ts düzeyinde
+  gb_mg: 1, gb_hmg: 1, gb_c20: 1, gb_c30: 1, gb_c37: 1, gf_mg: 1, gf_hmg: 1, gf_c20: 1, gf_c30: 1, gf_c37: 1,
+  gt_mg: 0.6, gt_can: 0.7,
+  eng_merlin_lo: 1, eng_merlin_hi: 1, eng_db_lo: 1, eng_db_hi: 1, eng_rbig_lo: 1, eng_rbig_hi: 1, eng_rsmall_lo: 1, eng_rsmall_hi: 1,
+  eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_bomber4: 1, airflow: 0.8,
+  whiz: 0.55, hit_metal: 0.5,
+  amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
 };
 
 /** Aynı anda çalan tek seferlik savaş sesi sınırı (hızlandırılmış zamanda bile karışım boğulmasın). */
@@ -70,6 +100,8 @@ interface ManifestEntry {
   loop: boolean;
   /** Geçiş seslerinde uçağın en yakın olduğu an (s). */
   peak?: number;
+  /** Banka: arka arkaya dizilmiş tek seslerin başı ve uzunluğu (s; silah atışları, isabetler). */
+  bank?: [number, number][];
 }
 
 export interface Sample {
@@ -78,6 +110,8 @@ export interface Sample {
   loopStart: number;
   loopEnd: number;
   peak: number;
+  /** Bankadaki tek seslerin yeri (s; tampondaki gerçek yer). */
+  bank?: { start: number; len: number }[];
 }
 
 export interface PlayOpts {
@@ -100,6 +134,15 @@ export interface PlayOpts {
   reverb?: number;
   /** Eşzamanlı ses sınırına takılmasın (patlamalar; silah seslerine yer kalmasa da duyulur). */
   important?: boolean;
+  /** Bankadan rastgele tek bir ses çal (kaydın bankası yoksa bütün kayıt). */
+  slice?: boolean;
+}
+
+/** Bankadan tek ses: bir düğüme (kendi süzgeci ve düzeyi olan ses zinciri). */
+export interface SliceOpts {
+  when?: number;
+  rate?: number;
+  gain?: number;
 }
 
 /** Çalan ortam sesi; release saniyede söner. */
@@ -108,6 +151,9 @@ export interface Ambience {
 }
 
 type AudioCtor = typeof AudioContext;
+
+/** Bankadan rastgele bir ses (bankası yoksa null). */
+const pick = <T>(list: readonly T[] | undefined): T | null => (list?.length ? list[Math.floor(Math.random() * list.length)] : null);
 
 class SoundEngine {
   ctx: BaseAudioContext | null = null;
@@ -211,7 +257,9 @@ class SoundEngine {
   private async loadAll(): Promise<void> {
     const manifest = await this.manifestOf();
     if (!manifest) return;
-    const files = LOAD_ORDER.flatMap((g) => GROUPS[g] as readonly string[]).filter((f) => manifest[f]);
+    const has = (g: SoundId): boolean => (GROUPS[g] as readonly string[]).some((f) => manifest[f]);
+    const files = LOAD_ORDER.filter((g) => !(LEGACY[g] && has(LEGACY[g]!)))
+      .flatMap((g) => GROUPS[g] as readonly string[]).filter((f) => manifest[f]);
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < files.length) {
@@ -228,6 +276,7 @@ class SoundEngine {
     // önbellekten (eski hâliyle) verirdi; yeni sesler o oturum boyunca hiç çalmazdı (2026-12-18, erken'de mağaza sesleri).
     this.manifest ??= fetch(`${import.meta.env.BASE_URL}sounds/manifest.json${SOUNDS_REV ? `?v=${SOUNDS_REV}` : ''}`)
       .then((r) => r.json() as Promise<Record<string, ManifestEntry>>)
+      .then((m) => (this.listed = m))
       .catch(() => {
         this.manifest = null;
         return null;
@@ -293,8 +342,17 @@ class SoundEngine {
     }
     const start = lead / buffer.sampleRate;
     const end = Math.min(buffer.duration, start + m.len);
-    return { buffer, loopStart: start, loopEnd: end, peak: start + (m.peak ?? 0) };
+    const bank = m.bank?.map(([s, l]) => ({ start: start + s, len: Math.min(l, buffer.duration - start - s) })).filter((b) => b.len > 0.01);
+    return { buffer, loopStart: start, loopEnd: end, peak: start + (m.peak ?? 0), ...(bank?.length ? { bank } : {}) };
   }
+
+  /** Bu ses manifestte var mı (liste inmediyse bilinmez: false). */
+  known(id: SoundId): boolean {
+    return (GROUPS[id] as readonly string[]).some((n) => this.samples.has(n) || this.listed?.[n]);
+  }
+
+  /** İnen ses listesi (known için). */
+  private listed: Record<string, ManifestEntry> | null = null;
 
   /** Gruptan rastgele bir çeşit (yüklenmediyse null). */
   sample(id: SoundId): Sample | null {
@@ -396,8 +454,33 @@ class SoundEngine {
       if (bus === 'world') this.active--;
       end.disconnect();
     };
-    src.start(Math.max(o.when ?? 0, ctx.currentTime), smp.loopStart + Math.max(0, o.offset ?? 0));
+    const at = Math.max(o.when ?? 0, ctx.currentTime);
+    const cut = o.slice ? pick(smp.bank) : null;
+    if (cut) src.start(at, cut.start, cut.len);
+    else src.start(at, smp.loopStart + Math.max(0, o.offset ?? 0));
     return src;
+  }
+
+  /**
+   * Bankadan rastgele tek bir sesi verilen düğüme çal (silah serisinin kendi süzgeci, düzeyi ve yönü olan zinciri). Bankası olmayan
+   * ya da yüklenmemiş kayıtta false.
+   */
+  playSlice(id: SoundId, dest: AudioNode, o: SliceOpts = {}): boolean {
+    const ctx = this.ctx;
+    if (!ctx || !this.audible('world')) return false;
+    const smp = this.sample(id);
+    const cut = pick(smp?.bank);
+    if (!smp || !cut) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = smp.buffer;
+    if (o.rate) src.playbackRate.value = o.rate;
+    const g = ctx.createGain();
+    g.gain.value = (o.gain ?? 1) * BASE_GAIN[id];
+    src.connect(g);
+    g.connect(dest);
+    src.onended = () => g.disconnect();
+    src.start(Math.max(o.when ?? 0, ctx.currentTime), cut.start, cut.len);
+    return true;
   }
 
   /** Ekran açık kaldıkça dönen ortam sesi (görünüm açılışındaki hangar rüzgârı): yavaşça açılır, stop ile söner. */
