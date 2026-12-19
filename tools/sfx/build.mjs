@@ -213,15 +213,32 @@ function bedLoop(name, id, t0, t1, len, o = {}) {
 }
 
 // ---------------------------------------------------------------- motorlar (döngü)
-function engineLoop(name, id, t0, t1, len, o = {}) {
+/** Kaydın [t0, t1] aralığındaki en kararlı yerden len saniyelik dikişsiz döngü (düzeyi ayarlanmamış). */
+function loopOf(id, t0, t1, len, o = {}) {
   let x = load(id);
   x = biquad(cut(x, t0 - 1, t1 + 1), 'hp', o.hp ?? 35);
   for (const f of [o.notch ?? []].flat()) x = biquad(x, 'notch', f, 12);
   const b = stableStart(x, 1, t1 - t0 + 1, len + 0.35);
   let y = makeLoop(x, b.t, len);
   if (o.lp) y = biquad(y, 'lp', o.lp);
-  y = levelRms(y, o.rms ?? -16);
-  save(name, y, { loop: true, src: [id], note: `başlangıç ${(t0 - 1 + b.t).toFixed(2)} sn, düzey sapması ${b.sdb.toFixed(2)} dB` });
+  return { y, note: `${id} @${(t0 - 1 + b.t).toFixed(2)} sn, sapma ${b.sdb.toFixed(2)} dB` };
+}
+function engineLoop(name, id, t0, t1, len, o = {}) {
+  const l = loopOf(id, t0, t1, len, o);
+  save(name, levelRms(l.y, o.rms ?? -16), { loop: true, src: [id], note: l.note });
+}
+/**
+ * Birkaç kaydın döngüsü üst üste (aynı uzunlukta; ikisi de dikişsiz olduğu için toplam da dikişsiz). Parça: [kayıt, t0, t1, dB,
+ * seçenekler]; dB parçanın kendi ortalama düzeyine göre (0 = eşit). Ör. jetin gürlemesi + kompresör tonları.
+ */
+function engineMix(name, parts, len, o = {}) {
+  const ls = parts.map(([id, t0, t1, db = 0, po = {}]) => ({ ...loopOf(id, t0, t1, len, po), db }));
+  const y = new Float32Array(Math.round(len * SR));
+  for (const l of ls) {
+    const g = Math.pow(10, (l.db - rmsDb(l.y)) / 20);
+    for (let i = 0; i < y.length; i++) y[i] += (l.y[i] ?? 0) * g;
+  }
+  save(name, levelRms(y, o.rms ?? -16), { loop: true, src: parts.map((p) => p[0]), note: ls.map((l) => l.note).join(' + ') });
 }
 engineLoop('eng_inline', 142898, 36, 70, 4.0);
 engineLoop('eng_radial', 143556, 1.5, 16.5, 4.0);
@@ -236,14 +253,18 @@ engineLoop('eng_db_hi', 142898, 49.5, 54.5, 4.0); // aynı motor, en yüksek dev
 engineLoop('eng_rbig_lo', 143563, 15.0, 19.4, 3.4, { rms: -18 }); // Fw 190 A-5 (BMW 801) taksi rölantisi
 engineLoop('eng_rbig_hi', 143559, 26.1, 29.1, 2.4); // B-25J kalkış koşusu (R-2600)
 engineLoop('eng_rsmall_lo', 437802, 40.5, 46.5, 4.0, { rms: -18, notch: 60.3 }); // DC-3 (R-1830) rölanti; şebeke uğultusu süzülür
-engineLoop('eng_rsmall_hi', 256042, 22.0, 28.0, 4.0); // Ju 52/3m (BMW 132) tırmanış
-engineLoop('eng_bomber4', 437850, 129.0, 135.0, 5.0); // B-17 dört motor, dışarıdan, seyir
+// Küçük yıldızın tam gücü: dört motorlu bir uçağın (büyük ihtimalle B-17, R-1820) yerde tam güç denemesi. Ju 52'nin tırmanışı
+// uzaklaşırken kaydedildiği için rölantiden boğuktu: gaz açılınca ses kısılmış gibi duyuluyordu.
+engineLoop('eng_rsmall_hi', 437847, 8.0, 12.0, 3.4, { notch: 60 });
+// B-17 dört motor, dışarıdan, seyir (çok koyu: 220 Hz) + yerde tam güç denemesinin parlaklığı, 6 dB altta
+engineMix('eng_bomber4', [[437850, 129.0, 135.0, 0], [437847, 15.5, 19.5, -6, { notch: 60 }]], 3.4);
 engineLoop('eng_jcf_lo', 437896, 16.0, 19.5, 2.8, { rms: -18 }); // F-80 (J33) taksi
-engineLoop('eng_jcf_hi', 437913, 13.6, 18.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
+engineLoop('eng_jcf_hi', 437913, 6.6, 11.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
 engineLoop('eng_jax0_lo', 437891, 23.0, 28.0, 4.0, { rms: -18 }); // erken jet rölantisi (çok tonlu)
 engineLoop('eng_jax0_hi', 437911, 73.0, 78.0, 4.0); // jet tam güç uğultusu
 engineLoop('eng_jax_lo', 437909, 90.0, 95.0, 4.0, { rms: -18 }); // eksenel jet rölantisi
-engineLoop('eng_jax_hi', 437886, 16.0, 21.0, 4.0); // sürekli jet gürültüsü
+// Eksenel jetin tam gücü: sürekli jet gürlemesi (tek başına çok koyu: 380 Hz) + aynı tür motorun yüksek devirdeki kompresör tonları
+engineMix('eng_jax_hi', [[437886, 16.0, 21.0, 0], [437909, 112.0, 116.5, -2]], 4.0);
 engineLoop('airflow', 438883, 41.5, 46.5, 4.0, { hp: 150, rms: -20 }); // hava akımı (izlenen uçakta, hızla artar)
 
 // ---------------------------------------------------------------- geçişler (yakından geçen uçak)

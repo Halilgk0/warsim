@@ -33,7 +33,6 @@ WarSimBox ses kayıtları (Freesound.org)
 "Cannon Shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/187767/
 "Explosive.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/189778/
 "fnk_airplane_texan.wav" — f.ink — CC BY 3.0 — https://freesound.org/people/f.ink/sounds/191009/
-"Lentokone, potkurikone, nousu, lähtö / An aeroplane, old propeller aircfaft, Junkers, a 1936 model, taking off" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/256042/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
 "open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
@@ -47,6 +46,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "Metal Hit" — BenjaminNelan — CC0 1.0 — https://freesound.org/people/BenjaminNelan/sounds/410364/
 "Light Switch Click On and Off" — SomeoneCool15 — CC0 1.0 — https://freesound.org/people/SomeoneCool15/sounds/423512/
 "G05-06_DC-3 2 Engine Prop Starts.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437802/
+"G07-03_4 Engine Prop Revs and Stops.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437847/
 "G07-06_B-17 4 Engine Prop Ambience.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437850/
 "G07-19_4 Engine Prop Steady Int or Ext Amb.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437863/
 "G08-23-Constant Jet Noise.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437886/

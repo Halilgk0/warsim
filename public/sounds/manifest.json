@@ -77,17 +77,18 @@
   ]
  },
  "eng_rsmall_hi": {
-  "len": 4,
+  "len": 3.4,
   "loop": true,
   "src": [
-   256042
+   437847
   ]
  },
  "eng_bomber4": {
-  "len": 5,
+  "len": 3.4,
   "loop": true,
   "src": [
-   437850
+   437850,
+   437847
   ]
  },
  "eng_jcf_lo": {
@@ -129,7 +130,8 @@
   "len": 4,
   "loop": true,
   "src": [
-   437886
+   437886,
+   437909
   ]
  },
  "airflow": {
