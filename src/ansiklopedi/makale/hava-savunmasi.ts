@@ -85,6 +85,71 @@ export const GUN_ARTICLES: GunArticle[] = [
     ],
   },
   {
+    id: 'dshk',
+    name: t('DŞK 12,7 mm', 'DShK 12.7 mm'),
+    summary: t(
+      'Sovyetlerin ağır makinelisi: uçaksavar mevzisinde tekerlekli lafeti üç ayaklı bir sehpaya dönüşür, nişancı omuz desteğine yaslanıp onu elle çevirir.',
+      'The Soviet heavy machine gun: in an anti-aircraft position its wheeled mount becomes a three-legged tripod, and the gunner leans into a shoulder rest to swing it by hand.',
+    ),
+    lead: t(
+      'DŞK, Vasiliy Degtyaryov’un 12,7 mm’lik makinelisine Georgiy Şpagin’in döner kayış besleyicisi eklenerek doğdu ve 26 Şubat 1939’da “1938 modeli” adıyla kabul edildi. Kolesnikov’un tekerlekli, kalkanlı lafetiyle bir piyade silahıydı; uçaksavar mevzisinde tekerlekler ve kalkan sökülür, ön ayaklar açılır ve lafet üç ayaklı bir sehpaya dönüşürdü. Kızıl Ordu’nun asıl ağır makinelisi oldu; 1946’da sadeleştirilen DŞKM biçimiyle onlarca yıl kullanıldı. Askerler arasında “Duşka” diye anılır.',
+      'The DShK was born when Georgy Shpagin’s rotary belt feed was added to Vasily Degtyaryov’s 12.7 mm machine gun, and it was adopted on 26 February 1939 as the “model 1938”. On Kolesnikov’s wheeled, shielded mount it was an infantry weapon; in an anti-aircraft position the wheels and shield came off, the front legs swung out and the mount became a three-legged tripod. It became the Red Army’s main heavy machine gun and, in the simplified DShKM form of 1946, stayed in service for decades. Soldiers call it “Dushka”.',
+    ),
+    facts: [
+      { k: K.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: K.maker, v: t('Vasiliy Degtyaryov (silah), Georgiy Şpagin (kayış besleyici)', 'Vasily Degtyaryov (gun), Georgy Shpagin (belt feed)') },
+      { k: K.service, v: t('26 Şubat 1939’da “1938 modeli” olarak kabul edildi', 'Adopted on 26 February 1939 as the “model 1938”') },
+      { k: K.round, v: t('12,7 × 108 mm', '12.7 × 108 mm') },
+      { k: K.rate, v: t('Dakikada 540–600 (seri)', '540–600 rounds per minute (cyclic)') },
+      { k: K.feed, v: t('50 mermilik kayış, kutuda', '50-round belt in a box') },
+      { k: K.crew, v: t('Uçaksavar mevzisinde 3', '3 in an anti-aircraft position') },
+      { k: K.built, v: t('1945’e dek yaklaşık 9.000', 'About 9,000 by 1945') },
+    ],
+    sections: [
+      {
+        h: t('Tamburdan kayışa', 'From drum to belt'),
+        p: [
+          t(
+            'Degtyaryov’un 1930’ların başında geliştirdiği DK makinelisi 30 mermilik tamburla besleniyordu. Tamburlar ağırdı ve pratik atış hızı düşüktü; silah ancak az sayıda üretildi.',
+            'Degtyaryov’s DK machine gun of the early 1930s was fed from a 30-round drum. The drums were heavy and the practical rate of fire was low, so only small numbers were built.',
+          ),
+          t(
+            'Şpagin 1930’ların sonunda silahın üstüne oturan, kayıştaki mermileri dönen bir silindirle çekip namluya veren bir besleyici tasarladı. Silah böylece 50 mermilik kayışlarla uzun seri atabildi ve DŞK adıyla kabul edildi. Kayış, silaha takılan bir kutunun içinde durur.',
+            'In the late 1930s Shpagin designed a feed unit that sat on top of the gun, its rotating cylinder pulling the rounds out of a belt and passing them to the chamber. The gun could now fire long bursts from 50-round belts and was adopted as the DShK. The belt sits in a box fitted to the gun.',
+          ),
+        ],
+      },
+      {
+        h: t('Sehpada uçaksavar', 'Anti-aircraft on a tripod'),
+        p: [
+          t(
+            'Uçaksavar mevzisinde silah tam tur döner ve 80° dolayına kadar yükselir. Ateşte kilitler açılır; nişancı tutamaklardan tutup omuz desteğine yaslanarak silahı serbestçe çevirir ve halka nişangâhla uçağın önüne nişan alır. El kitabı silahın uçaklara karşı etkili menzilini 1.600 m olarak verir. Mürettebat üç kişidir: nişancı, nişangâhı ayarlayan ikinci nişancı ve cephaneci.',
+            'In an anti-aircraft position the gun turns through a full circle and elevates to about 80°. For firing the clamps are released; holding the grips and leaning into the shoulder rest, the gunner swings the gun freely and aims ahead of the aircraft with a ring sight. The manual gives its effective range against aircraft as 1,600 m. The crew is three: the gunner, a second number who sets the sight, and an ammunition number.',
+          ),
+          t(
+            '1941’de her tüfek tümeninde uçaksavar olarak dokuz DŞK vardı; hava savunma tümenlerinde de 37 mm’lik ve 85 mm’lik topların yanında en alçak katmanı korurdu. Kamyonlara ikiz olarak, zırhlı trenlere ve gemilere kaidelerle de kuruldu. 1950’lerin başında da Sovyet ordusunun standart uçaksavar makinelisiydi ve özellikle dalış yapan ve alçaktan uçan uçaklara karşı kullanılıyordu.',
+            'In 1941 every rifle division had nine DShKs as anti-aircraft weapons, and in the air defence divisions they covered the lowest layer alongside 37 mm and 85 mm guns. They were also mounted in pairs on lorries and on pedestal mounts on armoured trains and ships. In the early 1950s it was still the Soviet army’s standard anti-aircraft machine gun, used above all against diving and low-flying aircraft.',
+          ),
+        ],
+      },
+      {
+        h: t('DŞKM', 'The DShKM'),
+        p: [
+          t(
+            '1946’da kabul edilen DŞKM’de döner besleyicinin yerini daha küçük, kaydırmalı bir besleyici aldı ve namlunun bağlantısı değişti. Bu biçim Çin’de Type 54 adıyla kopyalandı ve kamyon kasalarından tank taretlerine kadar birçok yerde onlarca yıl kullanıldı.',
+            'On the DShKM, adopted in 1946, the rotary feed was replaced by a smaller sliding feed and the barrel fastening was changed. This version was copied in China as the Type 54 and was used for decades on everything from lorry beds to tank turrets.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda hafif sınıfın en ucuz silahıdır. Nişancı onu elle çevirdiği için çok çabuk döner; ama 50’lik kayışı beş saniyede biter ve kutu değiştirilirken birkaç saniye susar, bu yüzden M2 kadar uzun seri atamaz. Küçük mermisi kendini imha etmez, yalnız doğrudan isabetle hasar verir ve zırhlı taarruz uçağına az işler.',
+        'In the game it is the cheapest weapon of the light class. The gunner swings it by hand, so it turns very quickly, but its 50-round belt runs out in about five seconds and it falls silent for a few seconds while the box is changed, so it cannot fire bursts as long as the M2’s. Its small bullet does not self-destruct, damages only with a direct hit and does little to an armoured attacker.',
+      ),
+    ],
+  },
+  {
     id: 'aa20',
     name: t('2 cm Flak 38', '2 cm Flak 38'),
     summary: t(
@@ -242,6 +307,63 @@ export const GUN_ARTICLES: GunArticle[] = [
     ],
   },
   {
+    id: 'aa25j',
+    name: t('Type 96 25 mm', 'Type 96 25 mm'),
+    summary: t(
+      'Japon donanmasının standart hafif uçaksavar topu: tekli, ikiz ve üçlü lafetlerle gemilerde ve havaalanlarında kullanıldı.',
+      'The Japanese navy’s standard light anti-aircraft gun, used on single, twin and triple mounts on ships and at airfields.',
+    ),
+    lead: t(
+      'Type 96 25 mm, Japon donanmasının 1935’te Fransız Hotchkiss firmasından satın aldığı 25 mm’lik topun Japonya’da üretilen biçimidir; adı imparatorluk takviminin 2596 yılından (1936) gelir. İkiz lafeti 1936’dan, üçlü lafeti 1941’den, tekli lafeti 1943’ten itibaren yapıldı. Japon gemilerinin ve kara üslerinin standart hafif uçaksavar topu oldu; 33.000 kadar üretildi. Karada çoğunlukla havaalanlarının çevresinde, beton kaideli ikiz ve üçlü mevziler hâlinde kullanıldı.',
+      'The Type 96 25 mm is the Japanese-built form of the 25 mm gun that the Japanese navy bought from the French firm Hotchkiss in 1935; its name comes from the imperial calendar year 2596 (1936). The twin mount was built from 1936, the triple from 1941 and the single from 1943. It became the standard light anti-aircraft gun of Japanese ships and shore bases, and about 33,000 were made. Ashore it was used mostly around airfields, in twin and triple mounts on concrete bases.',
+    ),
+    facts: [
+      { k: K.country, v: t('Japonya', 'Japan') },
+      { k: K.maker, v: t('Hotchkiss 25 mm’den geliştirildi; Japonya’da üretildi', 'Developed from the Hotchkiss 25 mm; built in Japan') },
+      { k: K.service, v: t('1936 (ikiz lafet)', '1936 (twin mount)') },
+      { k: K.round, v: t('25 × 163 mm', '25 × 163 mm') },
+      { k: K.mv, v: t('Yaklaşık 900 m/sn', 'About 900 m/s') },
+      { k: K.rate, v: t('Namlu başına dakikada 200–260 (seri), yaklaşık 110 (pratik)', '200–260 rounds per minute per barrel (cyclic), about 110 (practical)') },
+      { k: K.feed, v: t('15 mermilik şarjör', '15-round magazine') },
+      { k: K.crew, v: t('İkiz lafette 7 (kaynaklar ayrışıyor)', '7 on the twin mount (sources differ)') },
+      { k: K.built, v: t('Yaklaşık 33.000', 'About 33,000') },
+    ],
+    sections: [
+      {
+        h: t('Hotchkiss’ten Type 96’ya', 'From Hotchkiss to Type 96'),
+        p: [
+          t(
+            'Japon donanması 1930’ların ortasında makinelilerden güçlü bir hafif uçaksavar silahı arıyordu. 1935’te Hotchkiss’in 25 mm’lik topunu satın aldı, onu geliştirerek Type 96 adıyla üretmeye başladı. Top gaz basıncıyla çalışır ve üstten takılan 15 mermilik bir şarjörle beslenir.',
+            'In the mid-1930s the Japanese navy was looking for a light anti-aircraft weapon more powerful than machine guns. In 1935 it bought Hotchkiss’s 25 mm gun and developed it into the Type 96. The gun is gas-operated and fed from a 15-round magazine fitted from above.',
+          ),
+          t(
+            'İkiz lafetin iki yanında birer nişancı oturur: soldaki el çarkıyla namluları yükseltir ve ayak pedalıyla ateş eder, sağdaki lafeti çevirir. Her namlunun iki doldurucusu vardır. İki namlu sırayla ateş ettiği için birinin şarjörü değişirken öbürü ateşe devam edebilirdi; yine de 15’lik şarjör pratik atış hızını namlu başına dakikada 110 dolayına düşürüyordu.',
+            'On the twin mount a layer sits on each side: the one on the left elevates the barrels with a handwheel and fires with a foot pedal, while the one on the right traverses the mount. Each barrel has two loaders. Because the two barrels fired alternately, one could keep firing while the other’s magazine was changed; even so, the 15-round magazine cut the practical rate to about 110 rounds a minute per barrel.',
+          ),
+        ],
+      },
+      {
+        h: t('Gemilerde ve havaalanlarında', 'On ships and airfields'),
+        p: [
+          t(
+            'Gemilere giderek daha çok 25 mm’lik namlu eklendi; üretimin üçte ikisine yakını 1944’te yapıldı. Ama lafetler hızlı uçakları izleyecek kadar çabuk dönemiyor, 15’lik şarjör de sık değişiyordu: bir kruvazör Ekim 1944’teki raporunda 25 mermilik şarjör istiyordu.',
+            'More and more 25 mm barrels were added to ships, and nearly two thirds of all production came in 1944. But the mounts could not turn fast enough to follow fast aircraft, and the 15-round magazine needed frequent changing: in October 1944 one cruiser’s report asked for 25-round magazines.',
+          ),
+          t(
+            'Karada asıl görevi havaalanlarını korumaktı: ABD belgeleri bu topu havaalanı savunmasının büyük bölümü olarak anlatır ve beton kaideli ikiz ve üçlü mevzilerin genellikle pistlerin çevresinde bulunduğunu yazar. Kara ordusu da bu toplardan bir kısmını kendi birliklerine aldı.',
+            'Ashore its main task was guarding airfields: US documents describe it as a major part of airfield defence and note that the twin and triple mounts on concrete bases were usually emplaced around the airstrips. The army also took some of these guns into its own units.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ikiz lafetiyle yer alır. Mermisi 20 mm’ninkinin iki katı ağırlığındadır ve 3 km’ye kadar ulaşır, sonra kendini imha eder. Ama 15’lik şarjörler sık değişir ve lafet elle çevrildiği için namlular yavaş döner: yakından hızla geçen uçağa yetişemez. Mermi yalnız doğrudan isabetle hasar verir.',
+        'In the game it appears on its twin mount. Its shell weighs twice as much as a 20 mm one and reaches 3 km before it self-destructs. But the 15-round magazines need frequent changes and, since the mount is laid by hand, the barrels turn slowly: it cannot keep up with an aircraft crossing close by. The shell only damages with a direct hit.',
+      ),
+    ],
+  },
+  {
     id: 'aa20q',
     name: t('2 cm Flakvierling 38', '2 cm Flakvierling 38'),
     summary: t(
@@ -338,6 +460,62 @@ export const GUN_ARTICLES: GunArticle[] = [
       t(
         'Oyunda 6’lık taraklarla elle beslenir. İzli mermisi 4,2 km’de kendini imha eder ve patladığı yerde parça saçar. Orta top olduğu için atış hesaplayıcıdan ve yakınlık tapasından da yararlanır.',
         'In the game it is hand-fed in 6-round clips. Its tracer self-destructs at 4.2 km and scatters splinters where it bursts. As a medium gun it also benefits from the predictor and the proximity fuze.',
+      ),
+    ],
+  },
+  {
+    id: 'aa37m',
+    name: t('37 mm M1A2', '37 mm M1A2'),
+    summary: t(
+      'ABD ordusunun Bofors’tan önceki orta uçaksavar topu: 10’luk taraklarla ateş kesilmeden beslenir, İngiliz Kerrison hesaplayıcısıyla yönetilirdi.',
+      'The US Army’s medium anti-aircraft gun before the Bofors: fed with 10-round clips without a pause in fire and directed by the British Kerrison predictor.',
+    ),
+    lead: t(
+      '37 mm M1A2, ABD ordusunun 1930’ların sonundaki orta uçaksavar topudur. Önce John Browning’in, sonra Colt firmasının katkısıyla geliştirildi; ilk biçimi 1927’de kabul edildi. Oyundaki M3A1 lafetinde, 1940’ın sonundan itibaren İngiliz Kerrison hesaplayıcısı ve namluyu ondan gelen bilgiyle çeviren yağ basınçlı sürme motorları vardı. Daha güçlü Bofors 40 mm 1943 yazında yeterli sayıda üretilince yerini ona bıraktı.',
+      'The 37 mm M1A2 was the US Army’s medium anti-aircraft gun of the late 1930s. It was developed with help first from John Browning and then from the Colt company, and its first form was standardized in 1927. The M3A1 carriage modelled in the game carried, from the end of 1940, the British Kerrison predictor and oil-gear drives that laid the gun from its data. Once the more powerful 40 mm Bofors was being built in quantity in the summer of 1943, it took the 37 mm’s place.',
+    ),
+    facts: [
+      { k: K.country, v: t('ABD', 'USA') },
+      { k: K.maker, v: t('Watervliet Arsenal (namlu), Colt (mekanizma), Watertown Arsenal (lafet)', 'Watervliet Arsenal (barrels), Colt (mechanisms), Watertown Arsenal (carriages)') },
+      { k: K.service, v: t('İlk biçimi 1927’de; M3A1 lafeti 1940’ın sonundan', 'First form 1927; M3A1 carriage from late 1940') },
+      { k: K.shell, v: t('0,61 kg (M54 yüksek patlayıcı)', '0.61 kg (M54 high explosive)') },
+      { k: K.mv, v: t('Yaklaşık 790 m/sn (2.600 ft/sn)', 'About 790 m/s (2,600 ft/s)') },
+      { k: K.rate, v: t('Dakikada 120 (seri)', '120 rounds per minute (cyclic)') },
+      { k: K.feed, v: t('10 mermilik tarak', '10-round clip') },
+      { k: K.crew, v: t('7; hesaplayıcıda ayrıca 3', '7, plus 3 on the director') },
+    ],
+    sections: [
+      {
+        h: t('Yavaş bir geliştirme', 'A slow development'),
+        p: [
+          t(
+            'Top, M3 lafeti, nişan sistemi ve atış kontrol takımıyla birlikte ancak 1938 sonbaharında üretime girdi. Aynı sıralarda kendini imha eden yeni izli mermi geldi; bu mermi namludan erken patlamasın ve namlu daha az aşınsın diye namlu hızı düşürüldü.',
+            'The gun went into production with the M3 carriage, its sighting system and its fire-control set only in the autumn of 1938. The new self-destroying tracer ammunition came in at about the same time, and the muzzle velocity was lowered so that it would not burst prematurely and the barrel would wear less.',
+          ),
+          t(
+            '1940’ın sonunda Amerikan nişan ve kontrol sistemi bırakıldı; yerine İngiliz Kerrison hesaplayıcısı ve namluyu ondan gelen bilgiyle çeviren yağ basınçlı sürme motorları kondu. Bu lafetin adı M3A1 oldu. Top iki ayak pedalıyla ateşlenir; bir değiştirme koluyla tam otomatik ya da tek tek atar.',
+            'At the end of 1940 the American sighting and control system was dropped in favour of the British Kerrison predictor and oil-gear drives that laid the gun from its data. This carriage became the M3A1. The gun is fired with two foot pedals, and a change lever selects fully automatic or single shots.',
+          ),
+        ],
+      },
+      {
+        h: t('Kesintisiz besleme', 'Continuous feed'),
+        p: [
+          t(
+            'Mermiler 10’luk taraklarla besleme kutusunun solundan sürülür; boş tarak sağdan çıkar, boş kovanlar aşağı düşer. Yeni tarak ateş kesilmeden sürülebildiği için top uzun seri atabilirdi; asıl sınır namlunun ısınmasıydı: sürekli atışta 50–60 mermiden sonra soğuması gerekiyordu.',
+            'Rounds are fed in 10-round clips into the left of the feed box; the empty clip leaves on the right and the spent cases drop below. Because a new clip could be fed without stopping the fire, the gun could fire long bursts; the real limit was barrel heat, as it had to cool after 50–60 rounds of continuous fire.',
+          ),
+          t(
+            'Bir 37 mm ve iki .50 kalibre makineli taşıyan M42 lafeti M15 yarı paletli aracına da kuruldu. Ordu Nisan 1941’de, seri üretime geçince 37 mm’nin yerini alması için Bofors 40 mm’yi benimsedi; bu, 1943 yazında gerçekleşti.',
+            'The M42 mount, carrying one 37 mm gun and two .50 calibre machine guns, was also fitted to the M15 half-track. In April 1941 the army adopted the 40 mm Bofors to replace the 37 mm once it was in quantity production, which happened in the summer of 1943.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda 10’luk taraklarla beslenir ve dakikada 90 kadar pratik atış yapar. İzli mermisi kendini imha ettiği yerde parça saçar; bir isabeti küçük bir uçağı ağır yaralar. Namlusu 3,7 cm Flak 36’dan yavaş döner. Orta top olarak hesaplayıcıdan ve yakınlık tapasından yararlanır.',
+        'In the game it is fed with 10-round clips and fires about 90 aimed rounds a minute. Its tracer scatters splinters where it self-destructs, and one hit badly damages a small aircraft. Its barrel turns more slowly than the 3.7 cm Flak 36’s. As a medium gun it benefits from the predictor and the proximity fuze.',
       ),
     ],
   },
@@ -445,6 +623,171 @@ export const GUN_ARTICLES: GunArticle[] = [
       t(
         'Oyunda 4’lük taraklarla sürekli beslenir ve namlusu hızlı döner; 0,9 kg’lık mermisiyle alçaktan geçen uçağı izleyebilir. İzli mermisi kendini imha ettiği yerde parça saçar; orta top olarak hesaplayıcı ve yakınlık tapasından yararlanır.',
         'In the game it is fed continuously with 4-round clips and its barrel swings fast; with its 0.9 kg shell it can follow a low aircraft. Its tracer scatters splinters where it self-destructs, and as a medium gun it benefits from the predictor and the proximity fuze.',
+      ),
+    ],
+  },
+  {
+    id: 'aa57',
+    name: t('57 mm S-60', '57 mm S-60'),
+    summary: t(
+      'Grabin’in tasarım bürosundan çıkan Sovyet orta uçaksavar topu: 1950’de kabul edildi, 37 mm’lik 61-K’nın yerini aldı.',
+      'The Soviet medium anti-aircraft gun from Grabin’s design bureau: adopted in 1950, it replaced the 37 mm 61-K.',
+    ),
+    lead: t(
+      '57 mm S-60, Vasiliy Grabin’in yönettiği tasarım bürosunda 1944’te başlayan çalışmanın ürünüdür. Denemeler uzun sürdü; top Ocak 1950’de AZP-57 adıyla kabul edildi ve aynı yıl Krasnoyarsk’ta seri üretime girdi. 2,8 kg’lık mermisini 1.000 m/sn ile atar ve dörtlü taraklarla beslenir. 37 mm’lik 61-K’nın yerini aldı ve namlusu batarya hesaplayıcısından gelen bilgiyle elektrikli motorlarla yönlendirilebilen ilk Sovyet sahra uçaksavar topu oldu.',
+      'The 57 mm S-60 grew out of work begun in 1944 at the design bureau led by Vasily Grabin. Trials took a long time; the gun was adopted in January 1950 as the AZP-57 and went into series production in Krasnoyarsk the same year. It fires a 2.8 kg shell at 1,000 m/s and is fed with four-round clips. It replaced the 37 mm 61-K and was the first Soviet field anti-aircraft gun whose barrel could be laid by electric motors from the battery director’s data.',
+    ),
+    facts: [
+      { k: K.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: K.maker, v: t('V. G. Grabin’in tasarım bürosu (TsAKB); 4 numaralı fabrika, Krasnoyarsk', 'V. G. Grabin’s design bureau (TsAKB); Plant No. 4, Krasnoyarsk') },
+      { k: K.service, v: t('Ocak 1950’de kabul edildi', 'Adopted in January 1950') },
+      { k: K.round, v: t('57 × 348 mm SR', '57 × 348 mm SR') },
+      { k: K.shell, v: t('Yaklaşık 2,8 kg', 'About 2.8 kg') },
+      { k: K.mv, v: t('Yaklaşık 1.000 m/sn', 'About 1,000 m/s') },
+      { k: K.rate, v: t('Dakikada 105–120 (seri), yaklaşık 70 (pratik)', '105–120 rounds per minute (cyclic), about 70 (practical)') },
+      { k: K.feed, v: t('4 mermilik tarak', '4-round clip') },
+      { k: K.crew, v: t('7 (kaynaklar 6–8 arasında)', '7 (sources give 6–8)') },
+    ],
+    sections: [
+      {
+        h: t('Uzun bir geliştirme', 'A long development'),
+        p: [
+          t(
+            'İlk örnek 1946’nın sonunda denendi; geliştirilmiş örnek 1949’da devlet denemelerini geçti. Top dört tekerlekli lafetiyle çekilir; mevzide lafet krikolarla düzlenir ve tekerlekler yerden kesilir. Mermiler dörtlü taraklarla, kamanın solundaki yatay besleme tablasına elle konur; yanındaki rafta dört tarak daha hazır durur.',
+            'The first prototype was tried at the end of 1946, and an improved one passed state trials in 1949. The gun is towed on its four-wheeled carriage; in position the carriage is levelled on jacks and the wheels are lifted clear. Rounds are laid by hand in four-round clips on a horizontal feed table to the left of the breech, with four more clips ready in a rack beside it.',
+          ),
+          t(
+            'Namlu el çarklarıyla, elektrikli motorlarla, yarı otomatik olarak ya da radar ve hesaplayıcıdan gelen bilgiyle kendiliğinden yönlendirilebilir. Top kendi otomatik nişangâhıyla 5,5 km’ye, batarya hesaplayıcısıyla 6 km’ye kadar ateş edebilir; ilk üretim toplarda nişangâhın sınırı 4,8 km’ydi.',
+            'The barrel can be laid by handwheels, by electric motors, semi-automatically, or automatically from radar and director data. With its own automatic sight the gun can fire out to 5.5 km, and to 6 km with the battery director; on early production guns the sight’s limit was 4.8 km.',
+          ),
+        ],
+      },
+      {
+        h: t('Altı toplu bataryalar', 'Six-gun batteries'),
+        p: [
+          t(
+            'Batarya altı top, bir atış kontrol radarı ve bir hesaplayıcıdan oluşur. 1950’de topla birlikte SON-9 radarı ve PUAZO-5A hesaplayıcısı da denendi; ama radarın seri teslimatı ancak 1954’te başladı.',
+            'A battery has six guns, a fire-control radar and a director. In 1950 the SON-9 radar and the PUAZO-5A director were tested with the gun, but series deliveries of the radar began only in 1954.',
+          ),
+          t(
+            'S-60 yaygın bir top oldu: Çin’de Type 59 adıyla üretildi, ikiz biçimi S-68 de kendinden yürüyüşlü ZSU-57-2 uçaksavar aracına kondu.',
+            'The S-60 became widespread: it was built in China as the Type 59, and its twin form, the S-68, went into the ZSU-57-2 self-propelled anti-aircraft gun.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda orta topların en güçlüsüdür: 2,8 kg’lık mermisi 4 km yüksekliğe 7 saniyede çıkar ve kendini imha ettiği yerde geniş bir alana parça saçar. 4’lük taraklarla dakikada 70 kadar atış yapar; namlusu Bofors’unkinden yavaş döner. Orta top olarak hesaplayıcıdan ve yakınlık tapasından yararlanır.',
+        'In the game it is the most powerful medium gun: its 2.8 kg shell reaches 4 km in 7 seconds and scatters splinters over a wide area where it self-destructs. With 4-round clips it fires about 70 rounds a minute, and its barrel turns more slowly than the Bofors’. As a medium gun it benefits from the predictor and the proximity fuze.',
+      ),
+    ],
+  },
+  {
+    id: 'aa75j',
+    name: t('Type 88 75 mm', 'Type 88 75 mm'),
+    summary: t(
+      'Japon ordusunun standart ağır uçaksavar topu: beş kolunun üstünde elle yönetilir, havaalanlarının savunmasında her yerdeydi.',
+      'The Japanese army’s standard heavy anti-aircraft gun: laid by hand on its five outriggers, it was everywhere in the defence of airfields.',
+    ),
+    lead: t(
+      'Type 88 75 mm, Japon ordusunun 1928’de kabul ettiği seyyar ağır uçaksavar topudur; adı imparatorluk takviminin 2588 yılından gelir. Ateş ederken tekerlekleri sökülür ve top, her birinde bir düzeç krikosu bulunan beş kolun üstünde durur. Ordunun standart ağır uçaksavar topu oldu ve 2.000 kadar üretildi; ABD belgeleri, Japonlardan alınan bütün havaalanlarında bu toptan bulunduğunu yazar.',
+      'The Type 88 75 mm is the mobile heavy anti-aircraft gun adopted by the Japanese army in 1928; its name comes from the imperial calendar year 2588. For firing, its wheels are removed and the gun stands on five outriggers, each with a levelling jack. It became the army’s standard heavy anti-aircraft gun and about 2,000 were built; US documents say specimens were found on every airfield captured from the Japanese.',
+    ),
+    facts: [
+      { k: K.country, v: t('Japonya', 'Japan') },
+      { k: K.service, v: t('1928’de kabul edildi', 'Adopted in 1928') },
+      { k: K.shell, v: t('Yaklaşık 6,5 kg (Type 90 yüksek patlayıcı mermi, Type 89 zaman tapası)', 'About 6.5 kg (Type 90 high-explosive shell, Type 89 time fuze)') },
+      { k: K.mv, v: t('Yaklaşık 720 m/sn', 'About 720 m/s') },
+      { k: K.rate, v: t('Dakikada 15–20', '15–20 rounds per minute') },
+      { k: K.ceiling, v: t('En büyük yükseklik yaklaşık 9,1 km; Japon ordusuna göre etkili yükseklik 7 km', 'Maximum height about 9.1 km; effective height 7 km according to the Japanese army') },
+      { k: K.built, v: t('Yaklaşık 2.000', 'About 2,000') },
+    ],
+    sections: [
+      {
+        h: t('Beş kol ve el çarkları', 'Five outriggers and handwheels'),
+        p: [
+          t(
+            'Top tamamen elle yönetilir: sağdaki büyük el çarkı lafeti çevirir, soldaki el çarkı namluyu yükseltir; tapa da lafetin üstündeki yatay bir el çarkıyla ayarlanır. Yürüyüşte namlu geriye, beşik uzantısına indirilir ve kolların ikisinin ucuna bağlanır; top lastik tekerlekleriyle traktör ya da kamyon arkasında çekilir.',
+            'The gun is laid entirely by hand: the large handwheel on the right traverses the mount and the one on the left elevates the barrel, while the fuze is set with a horizontal handwheel on the carriage. For travel the barrel is lowered back onto a cradle extension and secured to the ends of two outriggers, and the gun is towed on rubber-tyred wheels behind a tractor or lorry.',
+          ),
+          t(
+            'Mesafe ve yükseklik ayrı bir ölçerle, hedefin hızı ve rotası bir hesaplayıcıyla bulunur ve değerler çoğu zaman topa bağırarak bildirilirdi. 1939’da elektrikli Type 97 atış hesaplayıcısı kabul edildi. 1934’te sabit mevziler için bir biçimi daha geldi: yürüyüş takımı kaldırılan top beton bir platforma oturtuldu.',
+            'Range and height were found with a separate rangefinder, and the target’s speed and course with a calculator; the results were often shouted to the gun crew. The electric Type 97 director was adopted in 1939. A version for fixed positions came in 1934: with its travelling gear removed, the gun was set on a concrete platform.',
+          ),
+        ],
+      },
+      {
+        h: t('Yükseğe yetişmeyen top', 'A gun that could not reach high enough'),
+        p: [
+          t(
+            'Japon ordusunun 1946’daki kendi değerlendirmesine göre topun etkili yüksekliği 7 km, en büyük yüksekliği 9 km’ydi. Bu, 1930’ların bombardıman uçaklarına yetiyordu; ama 1944’ten itibaren Japonya’nın üstüne çok daha yüksekten gelen B-29’lara karşı yetersiz kaldı. Daha güçlü toplar ancak az sayıda üretilebildiği için Type 88 1945’e dek ordunun başlıca ağır uçaksavar topu olarak kaldı.',
+            'According to the Japanese army’s own assessment of 1946, the gun’s effective height was 7 km and its maximum 9 km. That was enough for the bombers of the 1930s, but from 1944 it fell short against the B-29s that came over Japan much higher. Because more powerful guns could be built only in small numbers, the Type 88 remained the army’s main heavy anti-aircraft gun until 1945.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda zaman tapalı mermiyle 7 km’ye kadar etkili ateş eder ve bu yüksekliğe yaklaşık 19 saniyede çıkar. Mermisi 8,8 cm’inkinden hafiftir ve daha dar bir alana parça saçar; ama ağır topların en ucuzudur.',
+        'In the game it fires time-fuzed shells effectively up to 7 km and reaches that height in about 19 seconds. Its shell is lighter than the 8.8 cm’s and scatters splinters over a smaller area, but it is the cheapest of the heavy guns.',
+      ),
+    ],
+  },
+  {
+    id: 'aa76',
+    name: t('76 mm 3-K', '76 mm 3-K'),
+    summary: t(
+      'Rheinmetall tasarımından geliştirilen Sovyet ağır uçaksavar topu: haç biçimli platformuyla yere oturur, 1941’de Kızıl Ordu’da 3.800’den fazlası vardı.',
+      'The Soviet heavy anti-aircraft gun developed from a Rheinmetall design: it rests on a cross-shaped platform, and in 1941 the Red Army had more than 3,800 of them.',
+    ),
+    lead: t(
+      '76 mm 3-K (resmî adıyla 1931 modeli 76 mm uçaksavar topu), Sovyetler Birliği’nin 1930’lardaki ağır uçaksavar topudur. 1930’da Alman Rheinmetall firmasından satın alınan 7,5 cm’lik bir uçaksavar topunun örnekleri ve üretim bilgisiyle geliştirildi ve 1932’de kabul edildi. Yürüyüşte iki tekerlekli bir takıma bağlanır; mevzide takım çıkarılır ve top, dört kolu haç biçiminde açılan platformunun üstünde durur. 1940’ın başına kadar 4.700’den fazla üretildi.',
+      'The 76 mm 3-K (officially the 76 mm anti-aircraft gun model 1931) was the Soviet Union’s heavy anti-aircraft gun of the 1930s. It was developed from samples and production know-how of a 7.5 cm anti-aircraft gun bought from the German firm Rheinmetall in 1930, and was adopted in 1932. For travel it is coupled to a two-wheeled running gear; in position the running gear is removed and the gun stands on its platform with four arms spread in a cross. More than 4,700 were built by early 1940.',
+    ),
+    facts: [
+      { k: K.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: K.maker, v: t('Rheinmetall’in 7,5 cm’lik uçaksavar topundan geliştirildi', 'Developed from Rheinmetall’s 7.5 cm anti-aircraft gun') },
+      { k: K.service, v: t('1932’de “1931 modeli” olarak kabul edildi', 'Adopted in 1932 as the “model 1931”') },
+      { k: K.shell, v: t('Yaklaşık 6,6 kg', 'About 6.6 kg') },
+      { k: K.mv, v: t('Yaklaşık 813 m/sn', 'About 813 m/s') },
+      { k: K.rate, v: t('Dakikada 15, en çok 20', '15 rounds per minute, 20 at most') },
+      { k: K.ceiling, v: t('En büyük yükseklik yaklaşık 9,5 km; etkili atış yüksekliği 8,5 km', 'Maximum height about 9.5 km; height of effective fire 8.5 km') },
+      { k: K.crew, v: t('7', '7') },
+      { k: K.built, v: t('4.700’den fazla', 'More than 4,700') },
+    ],
+    sections: [
+      {
+        h: t('Almanya’dan gelen tasarım', 'A design from Germany'),
+        p: [
+          t(
+            'Sovyetler Birliği 1930’da Rheinmetall’den dört örnek top ve üretim bilgisini satın aldı. Seri üretim 1932’de başladı, ama ilk teslimat ancak kırk dört tasarım değişikliğinden sonra, 1933’te yapılabildi. Üretim 1938–1939’da hızlandı: yalnız 1939’da 1.700’den fazla top teslim edildi.',
+            'In 1930 the Soviet Union bought four sample guns and the production know-how from Rheinmetall. Series production began in 1932, but the first deliveries could be made only in 1933, after forty-four design changes. Production picked up in 1938–1939: more than 1,700 guns were delivered in 1939 alone.',
+          ),
+          t(
+            'Top yarı otomatik kamalıdır: atıştan sonra kama kendiliğinden açılıp boş kovanı atar, doldurucu yeni mermiyi elle sürer. Mürettebat yedi kişidir: komutan, yön ve yükseklik nişancıları, doldurucu, tapa okuyucusu ve iki tapa ayarlayıcısı. Nişancılar el çarklarıyla topun göstergelerini, PUAZO atış hesaplayıcısından elektrikle gelen göstergelerle çakıştırırdı.',
+            'The gun has a semi-automatic breech: after firing it opens by itself and ejects the spent case, and the loader rams the next round by hand. The crew is seven: the commander, the traverse and elevation layers, the loader, a fuze reader and two fuze setters. The layers used handwheels to match the gun’s pointers to those driven electrically from the PUAZO director.',
+          ),
+        ],
+      },
+      {
+        h: t('3-K’dan 52-K’ya', 'From the 3-K to the 52-K'),
+        p: [
+          t(
+            '1937’de İspanya’ya 32 top kendi atış kontrol aletleriyle gönderildi. 1938 modelinde aynı top dört tekerlekli yeni bir lafete kondu; bu lafete daha büyük bir namlu takılınca 85 mm’lik 52-K doğdu ve 3-K’nın üretimi 1940’ın başında bitti.',
+            'In 1937, 32 guns were sent to Spain with their own fire-control instruments. In the model 1938 the same gun was put on a new four-wheeled carriage; fitting a bigger barrel to that carriage produced the 85 mm 52-K, and 3-K production ended in early 1940.',
+          ),
+          t(
+            'Ele geçirilen toplar Almanya’da 7,62 cm Flak M31(r) adıyla kullanıldı, bir kısmının namlusu 88 mm’ye büyütüldü. Finlandiya da bu toplardan kullandı.',
+            'Captured guns were used in Germany as the 7.62 cm Flak M31(r), and some were re-bored to 88 mm. Finland used them too.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda zaman tapalı mermiyle 8,5 km’ye kadar etkili ateş eder, dakikada 15 kadar atış yapar. Mermisi 85 mm’lik 52-K’nınkinden hafiftir ve daha dar bir alana parça saçar; ama tavanı ona yakındır ve daha ucuzdur.',
+        'In the game it fires time-fuzed shells effectively up to 8.5 km at about 15 rounds a minute. Its shell is lighter than the 85 mm 52-K’s and scatters splinters over a smaller area, but its ceiling is close to the 52-K’s and it is cheaper.',
       ),
     ],
   },
@@ -756,6 +1099,227 @@ export const GUN_ARTICLES: GunArticle[] = [
       t(
         'Oyunda 8,8 cm ile 12,8 cm arasında bir ağır toptur: zaman tapalı mermiyle 9,5 km’ye kadar etkili ateş eder, dakikada 13 atış yapar. Ağır mermisi geniş bir alana parça saçar; pahalıdır ve namlusu yavaş döner.',
         'In the game it is a heavy gun between the 8.8 cm and the 12.8 cm: it fires time-fuzed shells effectively up to 9.5 km at 13 rounds a minute. Its heavy shell scatters splinters over a wide area; it is expensive and its barrel turns slowly.',
+      ),
+    ],
+  },
+  {
+    id: 'aa100',
+    name: t('100 mm KS-19', '100 mm KS-19'),
+    summary: t(
+      '1948’de kabul edilen Sovyet ağır uçaksavar topu: 1955’e dek 10.000’den fazla üretildi, bataryaları radar ve hesaplayıcıyla yönetildi.',
+      'The Soviet heavy anti-aircraft gun adopted in 1948: more than 10,000 were built by 1955, and its batteries were directed by radar and a director.',
+    ),
+    lead: t(
+      '100 mm KS-19 (resmî adıyla 1947 modeli 100 mm uçaksavar topu), 8 numaralı fabrikanın tasarım bürosunda L. V. Lyulyev’in yönetiminde geliştirildi ve 1948’de kabul edildi. 15,6 kg’lık mermisini 900 m/sn ile atar; VM-30 zaman tapasıyla 12,7 km yüksekliğe ulaşır. 1951’de birliklere giren KS-19M’de namluyu batarya hesaplayıcısına bağlı hidrolik bir sürme düzeni çevirir, mermi ise yine elle doldurulur. 1948–1955 arasında bütün biçimleriyle 10.151 adet üretildi.',
+      'The 100 mm KS-19 (officially the 100 mm anti-aircraft gun model 1947) was developed at the Plant No. 8 design bureau under L. V. Lyulyev and adopted in 1948. It fires a 15.6 kg shell at 900 m/s and reaches 12.7 km with the VM-30 time fuze. On the KS-19M, which reached the units in 1951, a hydraulic drive linked to the battery director lays the barrel, while the rounds are still loaded by hand. 10,151 of all versions were built between 1948 and 1955.',
+    ),
+    facts: [
+      { k: K.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: K.maker, v: t('8 numaralı fabrikanın tasarım bürosu; baş tasarımcı L. V. Lyulyev', 'Plant No. 8 design bureau; chief designer L. V. Lyulyev') },
+      { k: K.service, v: t('1948', '1948') },
+      { k: K.shell, v: t('15,6 kg (O-415 parçalanma mermisi)', '15.6 kg (O-415 fragmentation shell)') },
+      { k: K.mv, v: t('Yaklaşık 900 m/sn', 'About 900 m/s') },
+      { k: K.rate, v: t('Dakikada 14–15', '14–15 rounds per minute') },
+      { k: K.ceiling, v: t('VM-30 zaman tapasıyla en çok 12,7 km', 'Up to 12.7 km with the VM-30 time fuze') },
+      { k: K.crew, v: t('7', '7') },
+      { k: K.built, v: t('10.151 (bütün biçimleri, 1948–1955)', '10,151 (all versions, 1948–1955)') },
+    ],
+    sections: [
+      {
+        h: t('Ağır mermi, elle doldurma', 'A heavy shell, loaded by hand'),
+        p: [
+          t(
+            'Topun kökeni M. N. Loginov’un 1940’ta denenen 100 mm’lik topuna dayanır; KS-19’un tasarımı Temmuz 1947’de tamamlandı. Top dört tekerlekli bir platformla çekilir. Fişekler tek parçadır ve 30 kg’ı bulur; 1955’ten önceki toplarda tokmak yoktu, mermiyi doldurucular elle sürerdi.',
+            'The gun goes back to M. N. Loginov’s 100 mm gun, test-fired in 1940; the KS-19 design was finished in July 1947. It is towed on a four-wheeled platform. The rounds are one-piece and weigh about 30 kg; guns built before 1955 had no rammer, and the loaders rammed the rounds by hand.',
+          ),
+          t(
+            '1950’de kararlaştırılan iyileştirmeyle gelen KS-19M’de namlu, PUAZO atış hesaplayıcısından gelen bilgiyle GSP-100 hidrolik sürme düzeniyle yönlendirilir; el çarkları yedekte kalır. 1955’teki KS-19M2’de tapa ayarlama, sürme, kamanın kapanması ve ateşleme de makineleşti.',
+            'On the KS-19M, the result of an upgrade decided in 1950, the barrel is laid from the PUAZO director’s data by the GSP-100 hydraulic drive, with the handwheels kept as a back-up. On the KS-19M2 of 1955, fuze setting, ramming, breech closing and firing were mechanised as well.',
+          ),
+        ],
+      },
+      {
+        h: t('Radarla yönetilen bataryalar', 'Radar-directed batteries'),
+        p: [
+          t(
+            'Bataryanın asıl atış yöntemi, SON-4 atış kontrol radarının verisiyle PUAZO-6 hesaplayıcısının yönettiği atıştı. ABD’nin SCR-584 radarının parçalarından uyarlanan SON-4 1951’de hizmete girdi; aynı yıl bataryalara D-49 stereo mesafe ölçeri de verildi.',
+            'The battery’s main method of fire was fire directed by the PUAZO-6 director on data from the SON-4 fire-control radar. The SON-4, adapted from components of the American SCR-584 radar, entered service in 1951; the same year the batteries were also given the D-49 stereo rangefinder.',
+          ),
+          t(
+            'ABD istihbaratı topu 1952’de “M1949” adıyla tanıyordu ve en önemli bölgelerin hava savunma birliklerine yeni verildiğini yazıyordu. KS-19 1955’te Çin’e de ulaştı ve orada Type 59 adıyla kopyalandı.',
+            'In 1952 US intelligence knew the gun as the “M1949” and reported that it had just been issued to the air defence units of the most important areas. The KS-19 reached China in 1955 and was copied there as the Type 59.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda zaman tapalı mermiyle 10,9 km’ye kadar etkili ateş eder ve dakikada 15 atış yapar. 15,6 kg’lık mermisi 10,5 cm Flak 38’inki kadar ağırdır ve aynı genişlikte parça saçar; ondan daha yükseğe çıkar ve daha ucuzdur.',
+        'In the game it fires time-fuzed shells effectively up to 10.9 km at 15 rounds a minute. Its 15.6 kg shell is as heavy as the 10.5 cm Flak 38’s and scatters splinters as widely; it reaches higher than the Flak 38 and is cheaper.',
+      ),
+    ],
+  },
+  {
+    id: 'aa113',
+    name: t('QF 4,5 inç', 'QF 4.5-inch'),
+    summary: t(
+      'Kraliyet Donanması’nın topundan alınan İngiliz sabit ağır uçaksavar topu: betona bağlı ayağı ve arkası açık kalkanıyla şehirleri ve limanları korudu.',
+      'A British static heavy anti-aircraft gun taken from a Royal Navy design: on a pedestal bolted to concrete, inside an open-backed shield, it guarded cities and ports.',
+    ),
+    lead: t(
+      'QF 4,5 inç Mk II, Kraliyet Donanması’nın 4,5 inçlik (gerçek çapı 4,45 inç, 113 mm) topunun kara ordusu için yapılmış sabit uçaksavar biçimidir. 1938’de kara hizmetine kabul edildi; ilk top Şubat 1939’da mevziye girdi. Betona gömülü bir bağlantıya cıvatalanan tek bir ayağın üstünde, arkası açık çelik bir kalkanın içinde durur; 15 tonu bulan ağırlığı yüzünden yalnız sabit mevzilerde kullanıldı. Haziran 1940’ta Britanya’nın uçaksavar tümenlerinde 344 tane vardı.',
+      'The QF 4.5-inch Mk II is the static anti-aircraft form, made for the army, of the Royal Navy’s 4.5-inch gun (actual bore 4.45 in, 113 mm). It was approved for land service in 1938, and the first gun was emplaced in February 1939. It stands on a single pedestal bolted to a holdfast set in concrete, inside an open-backed steel shield; at around 15 tonnes it was used only in fixed positions. In June 1940 Britain’s anti-aircraft divisions had 344 of them.',
+    ),
+    facts: [
+      { k: K.country, v: t('Birleşik Krallık', 'United Kingdom') },
+      { k: K.service, v: t('1938’de kara hizmetine kabul edildi; ilk top Şubat 1939’da mevzide', 'Approved for land service in 1938; first gun emplaced in February 1939') },
+      { k: K.shell, v: t('Yaklaşık 24,7 kg (54 libre 7 ons)', 'About 24.7 kg (54 lb 7 oz)') },
+      { k: K.mv, v: t('Yaklaşık 732 m/sn (2.400 ft/sn)', 'About 732 m/s (2,400 ft/s)') },
+      { k: K.rate, v: t('Dakikada 8–10', '8–10 rounds per minute') },
+      { k: K.ceiling, v: t('En çok yaklaşık 13,4 km; etkili yaklaşık 10,5 km', 'About 13.4 km at most; about 10.5 km effective') },
+    ],
+    sections: [
+      {
+        h: t('Donanmanın topu karada', 'A naval gun ashore'),
+        p: [
+          t(
+            'Kara ordusu 1920’lerde ve 1930’ların başında 4,7 inçlik bir uçaksavar topu üzerinde çalışmıştı; sonunda onun yerine donanmanın 4,5 inçlik topunu benimsedi. Top 1936’da denendi ve Ekim 1937’de üretimdeydi. Ağırlığı yüzünden seyyar bir lafete konmadı; her top bir top çukurundaki beton bağlantıya cıvatalandı.',
+            'In the 1920s and early 1930s the army had worked on a 4.7-inch anti-aircraft gun; in the end it adopted the navy’s 4.5-inch gun instead. The gun was tried in 1936 and was in production by October 1937. Because of its weight it was never put on a mobile carriage; each gun was bolted to a concrete holdfast in a gun pit.',
+          ),
+          t(
+            'Elle doldurulan 24,7 kg’lık mermiler için 1940’ta elektrikli bir tokmak eklendi ve top dakikada 8 atışa ulaştı; sonradan gelen makineli tapa ayarlayıcısı bunu 10’a çıkardı. Top ve tapa, hesaplayıcıdan Magslip alıcılarıyla gelen bilgiye göre göstergeler çakıştırılarak ayarlanırdı.',
+            'For the 24.7 kg shells, at first loaded by hand, an electric rammer was added in 1940 and the gun reached 8 rounds a minute; the machine fuze setter that came later raised this to 10. The gun was laid and the fuzes set by matching pointers to the data sent from the predictor to Magslip receivers.',
+          ),
+        ],
+      },
+      {
+        h: t('Şehirlerin ve limanların savunmasında', 'Defending cities and ports'),
+        p: [
+          t(
+            'Toplar çoğunlukla dört toplu bataryalar hâlinde kuruldu, Londra’da kimi mevzilerde sekiz top vardı; Haziran 1942’de 4,5 inçlik topların bulunduğu 98 mevzi vardı. Kıyıya yakın mevzilere, top gemilere karşı da kullanılabilsin diye −9,5°’ye kadar inebilen Mk IA ayağı ve yarı zırh delici mermiler verildi. Bazı toplar Malta, Singapur ve Aden gibi üslere de gönderildi.',
+            'The guns were mostly set up in four-gun batteries, and some London sites had eight; in June 1942 there were 98 sites with 4.5-inch guns. Positions near the coast were given the Mk IA mounting, which could depress to −9.5°, and semi-armour-piercing shells so that the gun could also be used against ships. Some guns were also sent to bases such as Malta, Singapore and Aden.',
+          ),
+          t(
+            'Ağustos 1943’ten itibaren birçoğu yerinde 3,7 inç Mk VI’ya dönüştürüldü: aynı ayağa 3,7 inçlik bir namlu takıldı. Top 1951’de hizmet dışı ilan edildi.',
+            'From August 1943 many were converted in place to the 3.7-inch Mk VI by fitting a 3.7-inch barrel to the same mounting. The gun was declared obsolete in 1951.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda zaman tapalı mermiyle 10,5 km’ye kadar etkili ateş eder. 24,7 kg’lık mermisi neredeyse 12,8 cm Flak 40’ınki kadar geniş bir alana parça saçar; ama dakikada ancak 9 kadar atış yapar ve namlusu yavaş döner.',
+        'In the game it fires time-fuzed shells effectively up to 10.5 km. Its 24.7 kg shell scatters splinters over almost as wide an area as the 12.8 cm Flak 40’s, but it fires only about 9 rounds a minute and its barrel turns slowly.',
+      ),
+    ],
+  },
+  {
+    id: 'aa120',
+    name: t('120 mm M1', '120 mm M1'),
+    summary: t(
+      'ABD’nin çok yüksekten gelen bombardıman uçaklarına karşı geliştirdiği ağır uçaksavar topu: “stratosfer topu” diye anıldı, yalnız 550 adet üretildi.',
+      'The US heavy anti-aircraft gun developed against very high-flying bombers: called the “Stratosphere” gun, only 550 were built.',
+    ),
+    lead: t(
+      '120 mm M1, ABD ordusunun 30.000 fit (9 km) dolayında uçan hızlı bombardıman uçaklarına karşı geliştirdiği ağır uçaksavar topudur. Geliştirmesi Haziran 1939’da onaylandı: top 50 libre (22,7 kg) mermiyi 3.100 ft/sn (945 m/sn) ile atacak ve 56.000 fit (17 km) yüksekliğe çıkaracaktı. Bu kadar ağır bir mermi elle doldurulamayacağı için güçle çalışan bir doldurma tablası ve tokmak gerekti; tokmağa bağlı otomatik tapa ayarlayıcısıyla top dakikada 10 atış yapabildi. 1944’te standart kabul edildi, ama yalnız 550 adet üretildi.',
+      'The 120 mm M1 is the heavy anti-aircraft gun the US Army developed against fast bombers flying at around 30,000 ft (9 km). Its development was approved in June 1939: it was to fire a 50 lb (22.7 kg) shell at 3,100 ft/s (945 m/s) to an altitude of 56,000 ft (17 km). Because so heavy a round could not be loaded by hand, it needed a power-operated loading tray and rammer, and with an automatic fuze setter geared to the rammer it could fire 10 rounds a minute. It was standardized in 1944, but only 550 were built.',
+    ),
+    facts: [
+      { k: K.country, v: t('ABD', 'USA') },
+      { k: K.service, v: t('1944’te standart kabul edildi (geliştirme 1939’da onaylandı)', 'Standardized in 1944 (development approved in 1939)') },
+      { k: K.shell, v: t('22,7 kg (50 libre, M73 yüksek patlayıcı)', '22.7 kg (50 lb, M73 high explosive)') },
+      { k: K.mv, v: t('945 m/sn (3.100 ft/sn)', '945 m/s (3,100 ft/s)') },
+      { k: K.rate, v: t('Dakikada 10', '10 rounds per minute') },
+      { k: K.feed, v: t('Mermi ve kovan birlikte tablaya konur; elektrikli tokmak', 'Projectile and case placed together on the tray; power rammer') },
+      { k: K.ceiling, v: t('En büyük dikey menzil yaklaşık 17,5 km; tapanın sınırladığı etkili eğik menzil yaklaşık 14,6 km', 'Maximum vertical range about 17.5 km; fuze-limited effective slant range about 14.6 km') },
+      { k: K.built, v: t('550', '550') },
+    ],
+    sections: [
+      {
+        h: t('Stratosfer topu', 'The “Stratosphere” gun'),
+        p: [
+          t(
+            'ABD ordusu 1918’de de 120 mm’lik bir uçaksavar topu denemiş, sonuç alamayınca çalışmayı 1921’de bırakmıştı. 1930’ların sonunda bombardıman uçaklarının uçuş yüksekliği 30.000 fiti aşınca proje Haziran 1939’da yeniden başladı. Amaç, geniş arka bölgeleri yüksekten gelen hızlı bombardıman uçaklarına karşı korumaktı.',
+            'The US Army had tried a 120 mm anti-aircraft gun in 1918 and, finding it unsatisfactory, dropped the work in 1921. When bombing altitudes passed 30,000 ft in the late 1930s, the project was revived in June 1939. Its aim was to protect large rear areas against fast bombers flying high.',
+          ),
+          t(
+            'Mermi ve kovan birlikte doldurma tablasına konur; kamla çalışan tokmak kovanı, kovan da mermiyi içeri iter. Namluyu uzaktan kumandalı hidrolik motorlar çevirir, el çarkları yedektedir. Topun doğrudan atış nişangâhı yoktur: yalnız hesaplayıcıdan gelen bilgiyle ateş eder.',
+            'The projectile and the cartridge case are placed together on the loading tray; the cam-driven rammer pushes the case, and the case pushes the shell home. Remote-controlled hydraulic motors lay the barrel, with handwheels as a back-up. The gun has no direct-fire sights: it fires only on data from the director.',
+          ),
+        ],
+      },
+      {
+        h: t('Ağır, karmaşık ve geç', 'Heavy, complex and late'),
+        p: [
+          t(
+            'Yürüyüş ağırlığı 28 tonu bulan top taşınması zor bir silahtı ve geliştirmesi ile üretimi 90 mm’nin bir yıldan fazla gerisinde kaldı. Bu yüzden 550 adetle sınırlı kaldı ve Avrupa’ya hiç gönderilmedi; Şubat 1945’te Filipinler’e giden bir tabur düşman uçağına hiç ateş etmedi. Ordunun silah tasarımcıları onu yine de Müttefik ordularının yüksekten gelen uçakları düşürmek için sahip olduğu en iyi top sayıyordu.',
+            'Weighing about 28 tonnes in travelling order, the gun was hard to move, and its development and production lagged more than a year behind the 90 mm’s. It was therefore limited to 550 and never shipped to Europe; a battalion sent to the Philippines in February 1945 never fired at an enemy aircraft. Even so, Ordnance designers regarded it as the best gun the Allied armies had for bringing down aircraft at high altitudes.',
+          ),
+          t(
+            'Asıl hizmetini 1945’ten sonra gördü: ABD’nin şehirlerini ve sanayi bölgelerini koruyan uçaksavar taburlarında kullanıldı, 1954’ten itibaren yerini Nike Ajax füzelerine bıraktı.',
+            'It saw its main service after 1945, with the anti-aircraft battalions that guarded US cities and industrial areas, and from 1954 it gave way to Nike Ajax missiles.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda zaman tapalı mermiyle 12,8 km’ye kadar etkili ateş eder; 945 m/sn’lik namlu hızıyla mermisi bu yüksekliğe yaklaşık 35 saniyede çıkar. Dakikada 10 atış yapar, namlusu yavaş döner ve pahalıdır.',
+        'In the game it fires time-fuzed shells effectively up to 12.8 km; with its 945 m/s muzzle velocity the shell reaches that height in about 35 seconds. It fires 10 rounds a minute, its barrel turns slowly, and it is expensive.',
+      ),
+    ],
+  },
+  {
+    id: 'aa120j',
+    name: t('Type 3 12 cm', 'Type 3 12 cm'),
+    summary: t(
+      'Japon ordusunun 1943’te kabul ettiği sabit ağır uçaksavar topu: Tokyo, Osaka ve Kobe’yi koruyan bataryalarda B-29’lara karşı kullanıldı.',
+      'The fixed heavy anti-aircraft gun adopted by the Japanese army in 1943, used against B-29s in the batteries guarding Tokyo, Osaka and Kobe.',
+    ),
+    lead: t(
+      'Type 3 12 cm, Japon ordusunun 1943’te kabul ettiği ağır uçaksavar topudur. Donanmanın 12,7 cm’lik Type 89 çift amaçlı topundan geliştirildi, ama çapı 120 mm’dir ve iki topun parçaları birbirine uymaz. Baştan sabit mevzi için tasarlandı: beton kaideye oturur, büyük bir çelik kalkan kamayı ve mürettebatın çoğunu örter. 14 km yüksekliğe ulaşabildiği için önemli şehirlerin ve sanayi bölgelerinin savunmasına verildi; 120 ile 160 arasında üretildi.',
+      'The Type 3 12 cm is the heavy anti-aircraft gun adopted by the Japanese army in 1943. It was developed from the navy’s 12.7 cm Type 89 dual-purpose gun, but its bore is 120 mm and the two guns’ parts are not interchangeable. It was designed from the start for fixed positions: it sits on a concrete base, and a large steel housing covers the breech and most of the crew. Because it could reach 14 km, it went to the defence of key cities and industrial areas; between 120 and 160 were built.',
+    ),
+    facts: [
+      { k: K.country, v: t('Japonya', 'Japan') },
+      { k: K.service, v: t('1943', '1943') },
+      { k: K.mv, v: t('Yaklaşık 855–860 m/sn', 'About 855–860 m/s') },
+      { k: K.rate, v: t('Dakikada 15 (ABD incelemesi; bataryadakiler 30 diyordu)', '15 rounds per minute (US inspection; battery personnel claimed 30)') },
+      { k: K.ceiling, v: t('En büyük yükseklik yaklaşık 14 km; etkili yükseklik 12 km', 'Maximum height about 14 km; effective height 12 km') },
+      { k: K.built, v: t('Yaklaşık 120–160 (kaynaklar ayrışıyor)', 'About 120–160 (sources differ)') },
+    ],
+    sections: [
+      {
+        h: t('Betonun üstünde, kalkanın altında', 'On concrete, under a steel housing'),
+        p: [
+          t(
+            'ABD’li uzmanlar Kyushu’da inceledikleri topları, hiç hareket kabiliyeti olmayan, “beton kaidelere kalıcı olarak yerleştirilmiş” toplar olarak anlattı. Namlu 6,7 m uzunluğundadır; top −8° ile +90° arasında yükselir ve tam tur döner.',
+            'US investigators described the guns they examined in Kyushu as “permanently emplaced in concrete mountings”, with no tactical mobility. The barrel is 6.7 m long; the gun elevates from −8° to +90° and traverses through a full circle.',
+          ),
+          t(
+            'Mermi bir doldurma tablasından güçle çalışan tokmakla sürülür; tapa, tabla yerine dönerken dişli bir kremayerle kendiliğinden ayarlanır. Yön, yükseklik ve tapa bilgisi atış hesaplayıcısından elektrikle gelir; nişancılar bir göstergeyi sıfırlayarak topu ayarlar. Top elektrik motoruyla çalışan hidrolik bir sürme düzeniyle çevrilir.',
+            'The round is rammed from a loading tray by a power rammer, and the fuze is set automatically by a toothed rack as the tray swings into place. Azimuth, elevation and fuze data come electrically from the director, and the layers set the gun by zeroing a meter. The gun is turned by a hydraulic drive powered by an electric motor.',
+          ),
+        ],
+      },
+      {
+        h: t('B-29’lara karşı', 'Against the B-29'),
+        p: [
+          t(
+            'Toplar Tokyo, Osaka, Kobe, Yawata ve Sumatra’daki Palembang’ın çevresine kuruldu. 12 km’lik etkili yüksekliğiyle, 1944–1945’te Japonya’ya yüksekten gelen B-29’lara erişebilen ender Japon toplarındandı; Tokyo üstünde 10’dan fazla B-29 düşürdüğü kabul edilir. Ama 120–160 adetlik üretim bütün ülkeyi korumaya yetmekten çok uzaktı.',
+            'The guns were set up around Tokyo, Osaka, Kobe, Yawata and Palembang on Sumatra. With an effective height of 12 km, it was one of the few Japanese guns that could reach the B-29s flying high over Japan in 1944–1945, and it is credited with more than 10 B-29s over Tokyo. But a production of 120–160 guns was nowhere near enough to protect the whole country.',
+          ),
+          t(
+            'Topun iki parçası bugün Japonya’da, Shimoshizu’daki hava savunma okulunda sergilenir: 2008’de Yokohama’da toprak altından çıkarılan bir namlu ve 2021’de Tokyo’nun Adachi semtinde bulunan bir top gövdesi.',
+            'Two pieces of the gun are on display today at the air defence school at Shimoshizu in Japan: a barrel dug up in Yokohama in 2008 and a gun body found in Tokyo’s Adachi ward in 2021.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda en yükseğe etkili ateş eden toplardandır: zaman tapalı mermiyle 12 km’ye kadar etkilidir ve dakikada 15 atış yapar. 23,4 kg’lık mermisi geniş bir alana parça saçar; ama oyundaki en pahalı toptur ve namlusu yavaş döner.',
+        'In the game it is among the guns that fire effectively highest: with time-fuzed shells it is effective up to 12 km, and it fires 15 rounds a minute. Its 23.4 kg shell scatters splinters over a wide area, but it is the most expensive gun in the game and its barrel turns slowly.',
       ),
     ],
   },

@@ -324,7 +324,8 @@ export function missionOdds(
       const d = Math.hypot(s.pos.x - tp.x, s.pos.z - tp.z);
       if (s.aa && d < 4500) {
         aa++;
-        if (s.aa.mounts.some((m) => m.weapon === 'aa40' || AA_WEAPONS[m.weapon].kind === 'flak')) heavy = true;
+        // Ağır top: tapalı toplar ve 40 mm ve üstü otomatik toplar (Bofors, S-60)
+        if (s.aa.mounts.some((m) => AA_WEAPONS[m.weapon].kind === 'flak' || AA_WEAPONS[m.weapon].bore >= 40)) heavy = true;
       }
       if (s.airbase && d < 40000) bases++;
       if (s.radar && d < 60000) radar = true;

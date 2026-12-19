@@ -78,7 +78,9 @@ const counter = (label: string, n: number, extra = '') => `<small>${label}</smal
 /** Önceden üretilmiş resim (tools/uretim/gorseller.mjs): telefon model kurmaz, liste metni kısa kalır. */
 export const shotUrl = (kind: 'ac' | 'gun', id: string): string => `${import.meta.env.BASE_URL}uretim/${kind}-${id}.webp`;
 
-const thumbImg = (kind: 'ac' | 'gun', id: string): string => `<img src="${shotUrl(kind, id)}" alt="" loading="lazy" decoding="async">`;
+/** Resmi henüz üretilmemiş (yeni) silahta kırık resim simgesi yerine boş yer kalır. */
+const thumbImg = (kind: 'ac' | 'gun', id: string): string =>
+  `<img src="${shotUrl(kind, id)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
 
 function progressCell(progress: number, left: number, waiting: boolean): string {
   if (progress <= 0 && !waiting) return `<span class="prd-idle">—</span>`;

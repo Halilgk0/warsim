@@ -449,25 +449,31 @@ const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
   hafif: {
     name: { tr: 'Hafif uçaksavar', en: 'Light anti-aircraft' },
     about: {
-      tr: 'Makineliler ve 20 mm’lik toplar dakikada yüzlerce mermi atar; alçaktan gelen avcı ve taarruz uçaklarına karşı ilk savunma hattıdır. Menzilleri 2 km dolayında kalır.',
-      en: 'Machine guns and 20 mm cannon fire hundreds of rounds a minute and are the first line of defence against low-flying fighters and attack aircraft. Their reach is around 2 km.',
+      tr: 'Makineliler ve 20–25 mm’lik toplar dakikada yüzlerce mermi atar; alçaktan gelen avcı ve taarruz uçaklarına karşı ilk savunma hattıdır. Menzilleri 1,5–3 km dolayında kalır.',
+      en: 'Machine guns and 20–25 mm cannon fire hundreds of rounds a minute and are the first line of defence against low-flying fighters and attack aircraft. Their reach is around 1.5–3 km.',
     },
   },
   orta: {
     name: { tr: 'Orta uçaksavar', en: 'Medium anti-aircraft' },
     about: {
-      tr: '37 ve 40 mm’lik otomatik toplar, daha ağır mermileriyle 4 km dolayına kadar yükseklikte dalış bombardıman ve taarruz uçaklarını vurur; hafif topların yetişemediği yüksekliği kapatır.',
-      en: '37 and 40 mm automatic guns hit dive bombers and attack aircraft up to about 4 km with their heavier shells, covering heights the light guns cannot reach.',
+      tr: '37–57 mm’lik otomatik toplar, daha ağır mermileriyle 4 km dolayına kadar yükseklikte dalış bombardıman ve taarruz uçaklarını vurur; hafif topların yetişemediği yüksekliği kapatır.',
+      en: '37–57 mm automatic guns hit dive bombers and attack aircraft up to about 4 km with their heavier shells, covering heights the light guns cannot reach.',
     },
   },
   agir: {
     name: { tr: 'Ağır uçaksavar', en: 'Heavy anti-aircraft' },
     about: {
-      tr: '88 mm ve daha büyük toplar zaman tapalı mermilerini 8–13 km yüksekliğe gönderir. Bataryalar hâlinde, atış kontrol cihazları ve sonra radarla yönetilerek yüksekten gelen bombardıman uçaklarına ateş ederler.',
-      en: 'Guns of 88 mm and larger send their time-fuzed shells to 8–13 km. They fire in batteries at high-flying bombers, directed by fire-control predictors and later by radar.',
+      tr: '75 mm ve daha büyük toplar zaman tapalı mermilerini 7–13 km yüksekliğe gönderir. Bataryalar hâlinde, atış kontrol cihazları ve sonra radarla yönetilerek yüksekten gelen bombardıman uçaklarına ateş ederler.',
+      en: 'Guns of 75 mm and larger send their time-fuzed shells to 7–13 km. They fire in batteries at high-flying bombers, directed by fire-control predictors and later by radar.',
     },
   },
 };
+
+/**
+ * Görseli henüz üretilmemiş (yeni) silahta kırık resim yerine aynı boyda (1200×750) saydam resim: kırık resim genişlik niteliğiyle
+ * 1200 px'e yayılıp sayfa başındaki ızgarayı bozuyordu, saydam resim gerçek görsel gibi küçülür.
+ */
+const NO_IMG = ` onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%271200%27%20height=%27750%27/%3E'"`;
 
 /** Silahın türü (başlıkta): makineli ya da top. */
 const gunNoun = (g: GunEntry, l: Lang) => (g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
@@ -476,7 +482,7 @@ const km1 = (l: Lang, m: number) => `${num(l, m / 1000, 1)}&nbsp;km`;
 function gunCard(g: GunEntry, l: Lang): string {
   const n = gunName(g, l);
   return `<a class="card" href="${gunPath(l, g.slug)}" data-year="${g.w.year}" data-name="${esc(n)}" data-bore="${g.w.bore}" data-k="${esc(`${g.w.short} ${g.w.bore} mm`)}">
-  <span class="card-img"><img src="${IMG}/gun-${g.w.id}-kart.webp" alt="${esc(n)}" width="1200" height="750" loading="lazy"></span>
+  <span class="card-img"><img src="${IMG}/gun-${g.w.id}-kart.webp" alt="${esc(n)}" width="1200" height="750" loading="lazy"${NO_IMG}></span>
   <span class="card-text">
     <span class="meta">${g.w.year} · ${esc(gunOrigin(g.w, l))} · ${num(l, g.w.bore, 1)} mm</span>
     <h3>${esc(n)}</h3>
@@ -559,7 +565,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
     : '<span></span>';
   const body = `<nav class="crumb"><a href="${listPath(l)}">${T(l, 'Ansiklopedi', 'Encyclopedia')}</a> › <a href="${aaListPath(l)}">${T(l, 'Hava savunması', 'Air defence')}</a> › <span>${esc(n)}</span></nav>
 <header class="hero">
-  <div class="hero-img"><img src="${IMG}/gun-${w.id}-kart.webp" alt="${esc(T(l, `${n}, oyundaki modeli`, `${n}, the in-game model`))}" width="1200" height="750"></div>
+  <div class="hero-img"><img src="${IMG}/gun-${w.id}-kart.webp" alt="${esc(T(l, `${n}, oyundaki modeli`, `${n}, the in-game model`))}" width="1200" height="750"${NO_IMG}></div>
   <div class="hero-text">
     <div class="chips"><span>${w.year}</span><span>${esc(gunOrigin(w, l))}</span><span>${tx(AA_CLASS[w.cls].name, l)}</span><span>${num(l, w.bore, 1)} mm</span></div>
     <h1>${esc(n)}</h1>

@@ -136,6 +136,6 @@ export function aaDetails(w: AAWeaponDef, research: Research | null): string {
     <p class="muted small">${L('Dolu alan: topun ateş edebildiği bölge. Yaylar: merminin oraya varma süresi. Yatay çizgiler: uçakların seyir irtifası.', 'Filled area: where the gun can fire. Arcs: shell flight time. Horizontal lines: aircraft cruising altitudes.')}</p>
     <div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>
     ${upgrades(w, research)}
-    <p class="muted small">${L('Namlu dönüşü Bofors dışında oyun için tahmindir. Pratik atış hızı eğitimli mürettebatla; deneyim şarjör değiştirmeyi hızlandırır.', 'Traverse is a game estimate except for the Bofors. Practical rate is for a trained crew; experience speeds up reloading.')}</p>
+    <p class="muted small">${L('Namlu dönüşü, kaynağı bulunan birkaç top (Bofors, Type 96) dışında oyun için tahmindir. Pratik atış hızı eğitimli mürettebatla; deneyim şarjör değiştirmeyi hızlandırır.', 'Traverse is a game estimate except for the few guns with a source for it (Bofors, Type 96). Practical rate is for a trained crew; experience speeds up reloading.')}</p>
     ${AA_ENCYCLOPEDIA[w.id] ? `<p><a class="enc-link" href="${encAAUrl(EN, w.id)}" target="_blank" rel="noopener">${L('Tarihçesini ansiklopedide oku', 'Read its history in the encyclopedia')} ↗</a></p>` : ''}`;
 }

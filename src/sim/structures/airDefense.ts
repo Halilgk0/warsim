@@ -10,6 +10,15 @@
 //  - Pratik atış hızı şarjörden çıkar: seri hızıyla boşalır, sonra değiştirilir.
 //  - Hasar, parçacık yarıçapı ve 8,8 cm'in `aim`i: oyunun dengesine ayarlı, gerçek değerler değil. Hata kübüyle isabet: %13 az hata ~1,5 kat
 //    düşürme. Hedef: düşürme başına mermi tarihî büyüklükte kalsın (npm run sim:flak).
+// 2026-12-19'da eklenen on topun (DŞK, Type 96 ikiz, 37 mm M1A2, S-60, Type 88, 3-K, KS-19, QF 4,5 inç, 120 mm M1, Type 3) kaynakları:
+//  - ABD: TM 9-235 (1942, 1944), TM 9-1901 (1944), FM 44-2 (1944), FM 44-4 (1945), FM 4-140, Catalog of Standard Ordnance Items (1944),
+//    Ordu Tarihi Merkezi'nin Ordnance ciltleri (CMH 10-9, 10-10); TM 30-410 (1942, İngiliz ordusu); TM-E 30-480 (1944), Japanese Field
+//    Artillery (1944), CINCPAC-CINCPOA 152-45 (1945), Catalog of Enemy Ordnance Materiel (1945; Japon toplarının balistik çizelgeleri).
+//  - ABD Deniz Teknik Misyonu (Japonya, 1946): O-47(N)-2 (25 mm), O-56(N) (12 cm), O-44 (Japon ordusunun tavan ve menzil verisi).
+//  - Sovyet: DŞK el kitabı (Voenizdat 1971), Traube, Справочник офицера-зенитчика (1946), 1941 uçaksavar topçusu savaş tüzüğü,
+//    Lashkov (2025), pvo.guns.ru, NVA KS-19M2 verisi (1957–59 el kitapları), CIA raporları (1952, 1954), Jaeger Platoon (Fin ordusu).
+//  - İngiliz: ra39-45.co.uk, historyofwar.org, NavWeaps. Rusça, Japonca ve İngilizce Vikipedi (yalnız orada olan değer tanımda söylenir).
+//  Kaynaksız değerler (çoğunlukla dönüş hızı) tanımlarında "tahmin" diye yazılı; ağır topların etkili tavanı belgeli değilse kuraldan.
 
 import { Vector3 } from 'three';
 import type { Structure } from './structure';

@@ -386,6 +386,8 @@ export class GameRenderer {
     // Hava üssü araçları örnekli (vehicleModels.ts): açıktakiler kar tutar, araç hangarındakiler tutmaz
     const baked = (snow = 0.5): THREE.Material => archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }, snow);
     this.scene.add(warmMesh(baked(), 'tek'), warmMesh(baked(VEHICLE_SNOW), 'örnekli'), warmMesh(baked(0), 'örnekli'));
+    // Yeni top hattının metal kipi (gunSkins.ts metal: _aos G parlaklık)
+    this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }, 0.5, 0, false, true), 'tek'));
     // Üs yapılarının modelleri (buildingModels.ts): camlar pencere kipinde, kar dokuda
     this.scene.add(warmMesh(archBakedMaterial(archMaterial(), { albedo: px(), normal: px(), ao: px() }, 0, 0, true), 'tek'));
     // Kuyruk kare başına bir doku boşalır

@@ -128,6 +128,16 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   aa85: '85-mm-52-k',
   aa94: 'qf-3-7-inc',
   aa105: '10-5-cm-flak-38',
+  dshk: 'dshk-12-7-mm',
+  aa25j: 'type-96-25-mm',
+  aa37m: '37-mm-m1a2',
+  aa57: '57-mm-s-60',
+  aa75j: 'type-88-75-mm',
+  aa76: '76-mm-3-k',
+  aa100: '100-mm-ks-19',
+  aa113: 'qf-4-5-inc',
+  aa120: '120-mm-m1',
+  aa120j: 'type-3-12-cm',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';
