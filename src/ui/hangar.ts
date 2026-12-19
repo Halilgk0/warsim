@@ -17,6 +17,7 @@ import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { XM_LIGHTS_HEAD } from './xmas';
+import { settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
@@ -251,10 +252,23 @@ export class Hangar {
     this.hemi.intensity = aa ? 1.0 : 1.8;
     this.sun.color.set(aa ? 0xfff3e2 : 0xffffff);
     this.sun.intensity = aa ? 3.4 : 1.7;
-    this.sun.castShadow = aa;
+    // Gölge kaliteye göre: Düşük'te yok, Orta'da yalnız yerde (1024, PCF), Yüksek'te top kendi üstüne de gölge alır (2048, yumuşak)
+    const q = settings.graphics.quality;
+    const sh = aa && q !== 'low';
+    this.sun.castShadow = sh;
     this.rim.intensity = aa ? 1.3 : 0;
-    this.catcher.visible = aa;
-    if (this.renderer) this.renderer.toneMapping = aa ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+    this.catcher.visible = sh;
+    const res = q === 'high' ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== res) {
+      this.sun.shadow.mapSize.set(res, res);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (this.renderer) {
+      this.renderer.toneMapping = aa ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+      this.renderer.shadowMap.enabled = sh;
+      this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    }
     this.subEl.textContent = aa
       ? L('Gerçek uçaksavar sistemlerinden alınmış kalibre, mermi ve atış verileri. Menzil, tavan ve mermi uçuş süresi oyundaki hesapla aynıdır.',
         'Calibre, shell and rate-of-fire data taken from real anti-aircraft systems. Range, ceiling and shell flight time use the same calculation as the game.')
@@ -269,9 +283,7 @@ export class Hangar {
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setClearColor(0x000000, 0);
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      if (this.mode === 'aa') this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.shadowMap.enabled = false;
       this.renderer.toneMappingExposure = 1.2;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.preview.appendChild(this.renderer.domElement);
@@ -359,8 +371,12 @@ export class Hangar {
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(rad * 1.7);
     floor.position.y = 0;
+    const self = settings.graphics.quality === 'high';
     gun.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+      if ((o as THREE.Mesh).isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = self;
+      }
     });
     this.catcher.scale.setScalar(rad * 1.7);
     this.catcher.position.y = 0.003;
