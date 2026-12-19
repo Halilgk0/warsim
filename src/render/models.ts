@@ -10913,6 +10913,11 @@ function partOf(g: Geo): Part {
   return (g.userData.part as Part | undefined) ?? 'body';
 }
 
+/** Pişmiş atlası olan modelde kodla kurulan boyalı parça: bütün UV'ler atlasın boş köşesinde (doku etkisiz). */
+function blankUv(g: Geo): void {
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2).fill(0.001), 2));
+}
+
 /** Yalnız konum ve normal (indekssiz); uv istenirse o da (Blender'da dokulanmış model). Normali olmayan parça (düşük
  * ayrıntıda kutu kanat) yüz normali alır. */
 function cleanGeo(g: Geo, uv = false): Geo {
@@ -11946,6 +11951,9 @@ function baseModel(kind: string, detail: number): BaseModel {
   gearProbe = null;
   const gear = gearAll.filter((g) => !jointOf(g));
   const extraJoints = [...gearAll.filter((g) => jointOf(g)), ...(skinOf(kind) === 'mig15' ? airbrakes() : [])];
+  // MiG-15'in Blender modelinde kodla kurulan boyalı parçalar (takım kapakları, hava frenleri) pişmiş normal ve AO atlasını
+  // kendi UV'leriyle okuyordu (kapakta karışık desen): UV'leri atlasın boş köşesinde (düz normal, beyaz AO)
+  if (detail && glbMig && skinOf(kind) === 'mig15') for (const g of [...gearAll, ...extraJoints]) if (partOf(g) === 'body') blankUv(g);
   const opt = (g?: Geo[]) => (g && g.length ? merge(g) : null);
   all.computeBoundingSphere();
   const dark = LOOK.dark[detail];

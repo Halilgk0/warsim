@@ -9,7 +9,7 @@
 //   park   park eden uçağın üç görünüşü yan yana (yakın, orta, uzak; structures.ts parkedLevels)
 
 import * as THREE from 'three';
-import { buildAircraftModel, ensureSkin, parkedParts, setRadialFaces } from '../../src/render/models';
+import { buildAircraftModel, ensureSkin, gearRecord, parkedParts, setRadialFaces, type GearWheel } from '../../src/render/models';
 
 export type CloseView = 'tam' | 'burun' | 'yan' | 'kanat' | 'takim' | 'motor';
 
@@ -108,12 +108,11 @@ export async function closeShot(kind: string, view: CloseView | 'park'): Promise
     dir.set(0.32, 0.2, 1);
     dist = 3.4;
   } else {
-    // Ana takımın tekerlekleri: en alttaki noktaların ortası, önden ve biraz alttan
-    const g = m.gear;
-    const gb = g ? new THREE.Box3().setFromObject(g) : null;
-    const gc = gb && !gb.isEmpty() ? gb.getCenter(new THREE.Vector3()) : c.clone();
-    const wheelX = gb && !gb.isEmpty() ? Math.max(Math.abs(gb.min.x), Math.abs(gb.max.x)) * 0.8 : half * 0.2;
-    look.set(wheelX, gb && !gb.isEmpty() ? (gb.min.y + gc.y) / 2 : bb.min.y, gc.z);
+    // Sol ana teker, takımın kaydından (katlanır ve sabit takımda aynı; eskiden m.gear kutusuna bakılıyordu, katlanır takımın
+    // parçaları orada olmadığı için kamera gövdenin altına bakıyordu): göbeğin biraz üstü, bacak da görünsün
+    const wl = gearRecord(kind, 1).wheels.reduce<GearWheel | null>((a, w) => (!a || w.x > a.x ? w : a), null);
+    if (wl && wl.x > 0.05) look.set(wl.x, wl.y + wl.r * 0.6, wl.z);
+    else look.set(half * 0.2, bb.min.y, c.z);
     // Soldan, biraz önden ve alttan (önden bakınca pervane kapatıyordu)
     dir.set(1.0, -0.08, 0.4);
     dist = Math.max(2.2, Math.min(L, 14) * 0.3);
