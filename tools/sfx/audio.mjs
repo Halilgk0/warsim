@@ -20,6 +20,26 @@ export function encode(file, pcm, sr = 48000, extra = []) {
   unlinkSync(tmp);
 }
 
+/** Dosyayı iki kanal (sol, sağ) Float32 PCM olarak çöz; tek kanallı kayıtta iki kanal aynı. */
+export function decodeStereo(file, sr = 48000) {
+  const x = decode(file, sr, 2);
+  const n = x.length / 2;
+  const l = new Float32Array(n), r = new Float32Array(n);
+  for (let i = 0; i < n; i++) { l[i] = x[2 * i]; r[i] = x[2 * i + 1]; }
+  return [l, r];
+}
+
+/** İki kanalı ffmpeg ile kodla (ortam döngüleri). */
+export function encodeStereo(file, l, r, sr = 48000, extra = []) {
+  const tmp = file + '.f32';
+  const n = Math.min(l.length, r.length);
+  const x = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) { x[2 * i] = l[i]; x[2 * i + 1] = r[i]; }
+  writeFileSync(tmp, Buffer.from(x.buffer));
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(sr), '-ac', '2', '-i', tmp, ...extra, file]);
+  unlinkSync(tmp);
+}
+
 /** Yerinde radix-2 FFT (re, im). */
 export function fft(re, im) {
   const n = re.length;

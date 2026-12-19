@@ -3,7 +3,7 @@
 // Motor: en kararlı bölüm → dikişsiz döngü. Silah: gerçek tek atışlar gerçek ateş hızında üst üste → seri döngüsü.
 // Diğerleri: kesim, yumuşatma, alçak frekans temizliği, düzey eşitleme.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { decode, encode, rmsTrack, spectrum } from './audio.mjs';
+import { decode, decodeStereo, encode, encodeStereo, rmsTrack, spectrum } from './audio.mjs';
 
 const SR = 48000;
 const OUT = '../../public/sounds';
@@ -183,6 +183,32 @@ function saveBank(name, shots, o = {}) {
     at += s.length + gap;
   }
   save(name, y, { ...o, bank, peak: undefined, note: `${shots.length} ses` });
+}
+
+/** Ortam döngüsü (iki kanal): kaydın iki kanalı aynı yerden dikişsiz döngüye; yer iki kanalın ortalamasıyla seçilir. */
+const stCache = new Map();
+const loadSt = (id) => {
+  if (!stCache.has(id)) stCache.set(id, decodeStereo(`raw/${id}.ogg`, SR));
+  return stCache.get(id);
+};
+function saveStereo(name, l, r, o = {}) {
+  if (only && !only.has(name)) return;
+  encodeStereo(`${OUT}/${name}.mp3`, l, r, SR, ['-codec:a', 'libmp3lame', '-b:a', `${o.kbps ?? 112}k`]);
+  manifest[name] = { len: +(l.length / SR).toFixed(4), loop: !!o.loop, src: o.src };
+  for (const id of o.src) used.add(id);
+  const m = l.map((v, i) => 0.5 * (v + r[i]));
+  console.log(`${name.padEnd(14)} ${(l.length / SR).toFixed(2)}s rms ${rmsDb(m).toFixed(1)} peak ${(20 * Math.log10(Math.max(peakOf(l), peakOf(r)))).toFixed(1)} (stereo) ${o.note ?? ''}`);
+}
+function bedLoop(name, id, t0, t1, len, o = {}) {
+  const xf = o.xf ?? 1.5;
+  const [l0, r0] = loadSt(id);
+  let l = biquad(cut(l0, t0, t1), 'hp', o.hp ?? 40), r = biquad(cut(r0, t0, t1), 'hp', o.hp ?? 40);
+  if (o.lp) { l = biquad(l, 'lp', o.lp); r = biquad(r, 'lp', o.lp); }
+  const m = l.map((v, i) => 0.5 * (v + r[i]));
+  const b = stableStart(m, 0, t1 - t0, len + xf);
+  const yl = makeLoop(l, b.t, len, xf), yr = makeLoop(r, b.t, len, xf);
+  const g = Math.pow(10, ((o.rms ?? -24) - rmsDb(makeLoop(m, b.t, len, xf))) / 20);
+  saveStereo(name, soft(gain(yl, g), 0.89), soft(gain(yr, g), 0.89), { loop: true, src: [id], kbps: o.kbps, note: `başlangıç ${(t0 + b.t).toFixed(2)} sn` });
 }
 
 // ---------------------------------------------------------------- motorlar (döngü)
