@@ -762,8 +762,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `crew: true` ile ve kokpit kanopisinden sonra eklenir (eskiden yalnız ilk kayıt çiziliyordu, B-57B'nin pilotu yoktu).
     - `jetGear` içe katlanan bacağın yan desteği arkaya (menteşe ekseni boyunca) uzanır: içe uzanan destek toplanınca yukarı
       dönüp kanadın üstünden çıkıyordu (F-86, 2026-11-22). Toplanan her parça menteşenin etrafında 90° döner; kanat içinde kalmalı.
-    - Dış yükler (`buildStoreMeshes`) yüzeyden 10–12 cm aşağıda durur; üstlerinde askı (`withPylon`, kanat ucu tankı hariç)
-      yüzeye uzanır (2026-11-22; eskiden bombalar havada asılı görünüyordu).
+    - Dış yükler (2026-12-19, `render/storeModels.ts`; kuran `buildStoreMeshes`, modele `attachStores`): gerçek ölçülü ve ülkesinin
+      boyasında bomba (ABD sarı, İngiliz kırmızı bant, kutu kuyruk; Alman SC halka kuyruk ve sarı şeritler; FAB; Japon), tank (ABD
+      çıplak metal), roket (RS-82, RP-3, HVAR; ray ya da sıfır boylu rampa) ve top gondolu; askıda kilit ve yalpa destekleri. Yük
+      yüzeyden 10–12 cm (RS-82 ve RP-3 rayı 6 cm) aşağıda, askı yüzeye yoklanarak uzanır; askı yük atılınca yerinde kalır (yük ağının
+      çocuğu). İngiliz gövde altı tankı askısız, gövdeye yaslı yassı tank (`slipperTank`; yuvarlak tank Spitfire'da duruşta yere
+      değiyordu). Uzakta seyrek kopya (`model.lods`). Denetim: `tools/ucak/yakin.mjs --yuk` (görüntü), `--yer` (duruşta ve kuyruk
+      kalkınca yerden yükseklik, 5 cm altı işaretli).
+    - Soğutucu yüzleri (2026-12-19, `radFace`, elips ağızlarda `ellipseRad`): kanalın dibindeki koyu disk yerine petek: dikey
+      kanatçıklar, yarı derinlikte yatay borular, ayırıcılar ve çerçeve (ayrıntı ağı, pişirilmez). Gövdeden geçen ağızda petek gövdenin
+      alt yüzünün altında kalır (`JetHull.botY`). Yalnız soğutucuda; karbüratör ve jet hava ağzında değil. Yakından bakmak için
+      `yakin.mjs --gorunus=sogutucu` (`radiatorSpots`).
     - Egzoz ve iz noktaları kendiliğinden motor kaportalarından bulunur; yanlış çıkan uçakta (yan yana motorlu Ar 234 C,
       B-57B, Tu-14) tanımda `emitters` ile verilir.
     - Pervaneler (2026-12-19, kullanıcı: "uçakların çoğunun detayı çok az"; `bladeGeo`, `propPaint`): profilli, burgulu palalar
