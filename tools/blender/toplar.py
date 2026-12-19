@@ -351,6 +351,72 @@ if '--uvonly' in args:
     log('BITTI (uv)')
     sys.exit(0)
 
+
+# ---------------------------------------------------------------- ağır iş sırası (2026-12-19)
+# Birden çok modelci aynı makinede pişiriyor (pişirme ~5 GB): aynı anda en çok iki ağır iş, boş bellek 6 GB'ın altındaysa bir.
+# Kilit hava/kilit/<pid>.kilit; sahibi ölmüşse (Blender çöktü) kilit silinir. Şekil ve UV denemeleri beklemez.
+def _heavy_slot():
+    import ctypes, atexit
+    k32 = ctypes.windll.kernel32
+
+    def alive(pid):
+        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION; os.kill Windows'ta süreci öldürür, kullanma
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
+        k32.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+
+    class _MS(ctypes.Structure):
+        _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in (
+            'ullTotalPhys', 'ullAvailPhys', 'ullTotalPageFile', 'ullAvailPageFile', 'ullTotalVirtual', 'ullAvailVirtual', 'ullAvailExtendedVirtual')]
+
+    def free_gb():
+        m = _MS()
+        m.dwLength = ctypes.sizeof(_MS)
+        k32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.ullAvailPhys / 2 ** 30
+
+    d = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'hava', 'kilit'))
+    os.makedirs(d, exist_ok=True)
+    me = os.getpid()
+    t0 = time.time()
+    said = False
+    while True:
+        held = []
+        for f in os.listdir(d):
+            if not f.endswith('.kilit'):
+                continue
+            try:
+                pid = int(f.split('.')[0])
+            except ValueError:
+                continue
+            if pid == me:
+                continue
+            if alive(pid):
+                held.append(pid)
+            else:
+                try:
+                    os.remove(os.path.join(d, f))
+                except OSError:
+                    pass
+        fg = free_gb()
+        if not held or (len(held) < 2 and fg > 6.0):
+            path = os.path.join(d, f'{me}.kilit')
+            with open(path, 'w') as fh:
+                fh.write(GID)
+            atexit.register(lambda: os.path.exists(path) and os.remove(path))
+            log('SIRA', 'beklendi', round(time.time() - t0), 'sn', 'bos bellek', round(fg, 1), 'GB')
+            return
+        if not said:
+            log('SIRA', 'bekleniyor: baska pisirme suruyor', held, 'bos bellek', round(fg, 1), 'GB')
+            said = True
+        time.sleep(10)
+
+
+_heavy_slot()
+
 if not CACHE_IN:
     # ---------------------------------------------------------------- pişirme yardımcıları
     scene.render.engine = 'CYCLES'
