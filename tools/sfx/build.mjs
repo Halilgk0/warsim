@@ -162,9 +162,27 @@ function save(name, x, o = {}) {
   if (only && !only.has(name)) return;
   const kbps = o.kbps ?? 96;
   encode(`${OUT}/${name}.mp3`, x, SR, ['-codec:a', 'libmp3lame', '-b:a', `${kbps}k`]);
-  manifest[name] = { len: +(x.length / SR).toFixed(4), loop: !!o.loop, ...(o.peak !== undefined ? { peak: +o.peak.toFixed(3) } : {}), src: o.src };
+  manifest[name] = { len: +(x.length / SR).toFixed(4), loop: !!o.loop, ...(o.peak !== undefined ? { peak: +o.peak.toFixed(3) } : {}), ...(o.bank ? { bank: o.bank } : {}), src: o.src };
   for (const id of o.src) used.add(id);
   console.log(`${name.padEnd(14)} ${(x.length / SR).toFixed(2)}s rms ${rmsDb(x).toFixed(1)} peak ${(20 * Math.log10(peakOf(x))).toFixed(1)}${o.peak !== undefined ? ` tepe@${o.peak.toFixed(2)}` : ''} ${o.note ?? ''}`);
+}
+
+/**
+ * Banka: tek sesler arka arkaya (aralarında 40 ms sessizlik), yerleri manifestte (`bank`: [baş, uzunluk] sn). Oyun her atışta
+ * bankadan rastgele birini seçer (audio/guns.ts seri döngüsünü tarayıcıda gerçek atış hızında kurar). Her ses aynı tepeye
+ * getirilir; doğal düzey farkı oyunda eklenir.
+ */
+function saveBank(name, shots, o = {}) {
+  const gap = Math.round(0.04 * SR);
+  const y = new Float32Array(shots.reduce((a, s) => a + s.length + gap, 0));
+  const bank = [];
+  let at = 0;
+  for (const s of shots) {
+    y.set(gain(s, Math.pow(10, (o.peak ?? -3) / 20) / (peakOf(s) || 1)), at);
+    bank.push([+(at / SR).toFixed(4), +(s.length / SR).toFixed(4)]);
+    at += s.length + gap;
+  }
+  save(name, y, { ...o, bank, peak: undefined, note: `${shots.length} ses` });
 }
 
 // ---------------------------------------------------------------- motorlar (döngü)
@@ -252,6 +270,14 @@ save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.
   save('aa_heavy2', levelPeak(soft(fade(cut(cs, 6.36, 9.6), 0.002, 1.2)), -1), { src: [187767] });
   const ar = biquad(load(182822), 'hp', 30);
   save('aa_heavy3', levelPeak(soft(fade(cut(ar, 7.39, 9.2), 0.002, 0.8)), -1), { src: [182822] });
+
+  // Geçici atış bankaları (2026-12-19; yeni kayıtlar gelene dek eski kaynaklardan): oyun seriyi silahın gerçek atış hızında ve
+  // namlu sayısıyla kendisi kurar (audio/guns.ts). Uzak bankası ve yeni kuyruklar yeni kayıtlarla gelecek.
+  saveBank('gb_mg', mgBank, { src: [160773] });
+  saveBank('gb_hmg', hmgBank, { src: [668071, 169170] });
+  saveBank('gb_c20', c20Bank, { src: [260939] });
+  saveBank('gb_c30', acBank.map((b) => resample(b, 0.82)), { src: [854186] });
+  saveBank('gb_c37', [0.0, 0.28, 0.555].map((t) => fade(resample(cut(ax, t + 0.002, t + 0.275), 0.72), 0.002, 0.12)), { src: [854186] });
 }
 
 // ---------------------------------------------------------------- patlamalar

@@ -119,6 +119,10 @@ export interface GunSpec {
   standoff?: boolean;
   /** Burun silahında namlu ağzının uçak merkezinden uzaklığı (m; yoksa gövde boyunun 0,42'si): burundan taşan uzun namlu. */
   muzzle?: number;
+  /** Ses için (audio/guns.ts): silah türü (GT anahtarı), namlu sayısı, namlu başına gerçek atış hızı (dakikada; senkronluda düşük). */
+  type?: string;
+  count?: number;
+  rpm?: number;
 }
 
 export interface BombDef {
@@ -456,6 +460,9 @@ function gun(type: keyof typeof GT, count: number, rpg: number, mount: GunMount 
     ammo: Math.max(1, Math.round((count * rpg) / k)),
     ...(t.standoff ? { standoff: true } : {}),
     ...(t.muzzle ? { muzzle: t.muzzle } : {}),
+    type,
+    count,
+    rpm: t.rpm * (sync ? SYNC_RATE : 1),
   };
 }
 

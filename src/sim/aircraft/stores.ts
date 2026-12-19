@@ -199,14 +199,14 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
     id: 'pod101', name: 'MK 101 top gondolu', short: '30 mm gondol', kind: 'gunpod', mass: 230, drag: 0.035, families: DE,
     gun: {
       name: '30 mm MK 101 (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 250 / 60, damage: 18, muzzleVel: 760, dispersion: 0.018, range: 750, ammo: 30,
+      rate: 250 / 60, damage: 18, muzzleVel: 760, dispersion: 0.018, range: 750, ammo: 30, type: 'mk101', count: 1, rpm: 250,
     },
   },
   {
     id: 'pod151', name: 'MG 151/20 top gondolu', short: '20 mm gondol', kind: 'gunpod', mass: 135, drag: 0.03, families: DE,
     gun: {
       name: '20 mm MG 151/20 (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 700 / 60, damage: 6, muzzleVel: 790, dispersion: 0.017, range: 700, ammo: 135,
+      rate: 700 / 60, damage: 6, muzzleVel: 790, dispersion: 0.017, range: 700, ammo: 135, type: 'mg151', count: 1, rpm: 700,
     },
   },
   // Vickers S (Hurricane IID ve IV; Vickers 40 mm Class S gun, wikipedia): kanat altında 40 mm tanksavar topu, 15 mermilik
@@ -215,7 +215,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
     id: 'podvs', name: 'Vickers S top gondolu', short: '40 mm gondol', kind: 'gunpod', mass: 190, drag: 0.035, families: ['uk'],
     gun: {
       name: '40 mm Vickers S (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 100 / 60, damage: 22, muzzleVel: 570, dispersion: 0.015, range: 800, ammo: 15,
+      rate: 100 / 60, damage: 22, muzzleVel: 570, dispersion: 0.015, range: 800, ammo: 15, type: 'vickerss', count: 1, rpm: 100,
     },
   },
 ].map((s) => {
