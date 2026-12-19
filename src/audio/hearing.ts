@@ -100,9 +100,12 @@ export class Ear {
     return out;
   }
 
-  /** Kaynak kulağa göre önde mi (1), yanda mı (0), arkada mı (−1): fwd kaynağın burun doğrultusu. */
+    /**
+   * Kaynak kameraya göre önde mi (1), yanda mı (0), arkada mı (−1): fwd kaynağın burun doğrultusu. Kameradan ölçülür (kulak
+   * bakılan yerde, çoğu kez uçağın kendisi ya da önü: arkadan izlenen jet önden duyuluyor, kısık ve tiz çıkıyordu).
+   */
   facing(p: THREE.Vector3, fwd: THREE.Vector3): number {
-    _v.subVectors(this.pos, p);
+    _v.subVectors(this.camPos, p);
     const d = _v.length();
     return d < 1 ? 0 : _v.dot(fwd) / d;
   }

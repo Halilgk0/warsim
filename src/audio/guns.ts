@@ -19,7 +19,9 @@ const DEFAULT_RPM: Record<GunFam, number> = { mg: 1000, hmg: 800, c20: 650, c30:
 /** Seri döngüsünün başvuru düzeyi (iki namlu, ailenin varsayılan hızı; RMS). */
 const LOOP_RMS = 0.13;
 /** Ailenin karışımdaki düzeyi (bankalar ayrı ayrı düzeylenmiş). */
-const FAM_GAIN: Record<GunFam, number> = { mg: 0.62, hmg: 0.72, c20: 0.8, c30: 0.9, c37: 1 };
+// Eski seri döngüleriyle aynı K ağırlıklı gürlük (ölçüm 2026-12-19: 0,62/0,72/0,8/0,9 ile 3,5-5,5 dB kısıktı; duyma formülünün
+// eski yüksek düzeyi bunu örtüyordu)
+const FAM_GAIN: Record<GunFam, number> = { mg: 0.92, hmg: 1.1, c20: 1.15, c30: 1.45, c37: 1.3 };
 
 export function gunFamOf(g: { name: string; caliber: string }): GunFam {
   const m = g.name.match(/(\d+(?:[.,]\d+)?)\s*mm/);

@@ -171,7 +171,8 @@ export class EngineVoice {
     this.lo = loS ? new LoopVoice(ctx, loS, dest, rev, 0.18) : null;
     // Eski döngüler tek ya da dört motorlu: iki motorlu uçakta motorlar daha küçük, devri biraz yüksek
     this.baseRate = !hiS && !this.jet && s.engines === 2 ? 1.06 : 1;
-    this.level = this.jet ? 0.9 * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
+    // Yeni jet kayıtları eskisinden koyu (gürleme): aynı gürlük için jet +1,5 dB
+    this.level = this.jet ? 1.05 * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
     this.detune = 0.006 + ((ac.id * 2654435761) % 1000) / 1000 * 0.01;
     if (s.id === 'ju87b') {
       const sm = sound.sample('stuka');
