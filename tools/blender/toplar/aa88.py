@@ -21,6 +21,9 @@
 import random
 from toplar_kit import *
 
+# Bu top kitin eski hexnut'uyla (somun +z boyunca, yarı gömük) pişti ve öyle denetlendi: yeniden pişince aynı kalsın
+HEXNUT_LEGACY = True
+
 BOYA = 0x4A4F51        # RAL 7021 Dunkelgrau (oyun ışığında bir derece açık; structures.ts GUN_PAINT)
 PRIMER = 0x5C3A2E      # kırmızı-kahve astar (RAL 8012)
 PITCH = (0.0, 1.90, -0.55)

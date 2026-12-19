@@ -458,13 +458,23 @@ def angle_iron(a, t):
 
 
 # ---------------------------------------------------------------- bağlantı elemanları (yalnız yakın: düzey 2)
+HEXNUT_LEGACY = False  # toplar.py topun modülündeki HEXNUT_LEGACY'den kurar
+
+
 def hexnut(g, c, normal, s, h=None, col=STEEL_C, cls=STEEL, washer=True, lvl=2):
     """Altıgen somun ya da cıvata başı: c yüzeyde, normal dışa; s anahtar ağzı (m)."""
     h = h or s * 0.55
     M = Tr(*c) @ frame(normal)
+    # cyl() c'yi M'den önce uygular (dünya ekseninde): yüzeyden kalkış normal boyunca olsun diye M'ye katılır.
+    # HEXNUT_LEGACY: 12-19 18:05'ten önce pişen toplar (aa88, aa25j, aa100) eski hâliyle (+z boyunca, yarı gömük) aynı kalsın
+    if HEXNUT_LEGACY:
+        if washer:
+            cyl(g, (0, 0, h * 0.12), s * 0.82, h * 0.24, 'z', col, cls, n=12, M=M, lvl=lvl)
+        cyl(g, (0, 0, h * 0.24 + h * 0.5), s / math.sqrt(3), h, 'z', col, cls, n=6, M=M, lvl=lvl, bev=s * 0.06)
+        return
     if washer:
-        cyl(g, (0, 0, h * 0.12), s * 0.82, h * 0.24, 'z', col, cls, n=12, M=M, lvl=lvl)
-    cyl(g, (0, 0, h * 0.24 + h * 0.5), s / math.sqrt(3), h, 'z', col, cls, n=6, M=M, lvl=lvl, bev=s * 0.06)
+        cyl(g, (0, 0, 0), s * 0.82, h * 0.24, 'z', col, cls, n=12, M=M @ Tr(0, 0, h * 0.12), lvl=lvl)
+    cyl(g, (0, 0, 0), s / math.sqrt(3), h, 'z', col, cls, n=6, M=M @ Tr(0, 0, h * 0.24 + h * 0.5), lvl=lvl, bev=s * 0.06)
 
 
 def rivet(g, c, normal, r, col=None, cls=PAINT, lvl=2):

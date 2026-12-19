@@ -54,6 +54,7 @@ def lin_hex(h):
 spec = importlib.util.spec_from_file_location('top_' + GID, os.path.join(HERE, 'toplar', GID + '.py'))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+K.HEXNUT_LEGACY = bool(getattr(mod, 'HEXNUT_LEGACY', False))
 g = K.Gun(GID, getattr(mod, 'BOYA', None) or mod.PAINT, None)
 PITCH = tuple(getattr(mod, 'PITCH', (0.0, 1.0, 0.0)))
 g.pivots.update({'pitch': PITCH, 'recoil': PITCH})
