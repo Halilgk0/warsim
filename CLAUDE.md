@@ -69,6 +69,8 @@ npm run sim:bench    # başsız simülasyon ölçümü (tools/sim)
 npm run sim:hits     # isabet/düşürme istatistikleri
 npm run sim:ceiling  # servis tavanı ayarı: specs.ts CEILINGS üslerini bulur ve denetler
 npm run sim:flak     # uçaksavar karnesi: mermi ve düşürme; silah verisi değişince öncesini ve sonrasını karşılaştır
+npm run ucak:takim   # iniş takımı ve model denetimi: teker yerde, bacak ve kapak gövdede, gömülen parça, NaN (tools/ucak)
+npm run ucak:yakin -- <klasör> [tür ...]   # uçak yakın çekim paftası; model ya da doku değişince önce ve sonra (tools/ucak)
 npm run db:local     # yerel D1 veritabanı (tablolar)
 node tools/yerel_hesap.mjs   # yerel deneme hesabı: "Deneme Pilot" / deneme123, skorlu (yalnız yerel D1)
 npm run serve        # yerel Cloudflare sunucusu: dist/ + /api (http://localhost:8787; önce npm run build)
