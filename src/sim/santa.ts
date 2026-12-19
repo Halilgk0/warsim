@@ -2,7 +2,7 @@
 // haritanın üstünden geçer; sabah olunca gözden kaybolur. Kimsenin tarafında değildir (team −1) ve ateş etmez. Yüksekte, hızlı ve
 // çevik uçar: saldırıya uğrayınca sert kaçamaklarla kurtulur. Kasabaların üstünde alçalıp hediye bırakır (yakalamak için fırsat).
 //
-// Yalnız uçakla vurulur: uçaksavar hedef almaz, saldırgansız isabet (flak parçası) işlemez. Oyuncunun uçakları düşürürse 3 hangar
+// Yalnız uçakla vurulur: uçaksavar hedef almaz, saldırgansız isabet (flak parçası) işlemez. Oyuncunun uçakları düşürürse 4 hangar
 // anahtarı (game.ts, sunucu /quests/noel). Botlar da av kolu kaldırır (commander.ts huntSanta), onlar anahtar almaz. Alarm kolu,
 // hava saldırısı sireni ve uçaksavar onu görmez. Kızak ışıl ışıl: iki saniyede bir her takımın istihbaratına bildirilir, planlayıcıda
 // önleme hedefi olur. Uçuşu kinematik (stepFlight değil): yön, hız ve dönüş G'si aşağıdaki ayarlardan.

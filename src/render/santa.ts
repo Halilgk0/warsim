@@ -1,25 +1,37 @@
 // Yılbaşı sürprizi (sim/santa.ts): Noel Baba'nın kızağı ve sekiz geyiği (2026-12-19; yalnız yerel, git'te `noel` dalı).
 //
-// Model Blender'da kurulur (tools/blender/noel.py → public/noel/noel.glb, ~0,9 MB; kızak ilk kez gelince iner): iskeletli tek ağ
-// (boya, ışık ve kapalılık köşe renginde), altın parçalar ayrı ağda (parlak), ışıklar ışıksız ağda (fener, yıldız, öndeki geyiğin
-// burnu). Uzakta seyrek ağlar (aynı iskelet; geometri değişir). 'ucus' (1 sn döngü): geyikler havada dörtnala, kızak sallanır;
-// 'el' (4 sn): Noel Baba sol eliyle el sallar, başını çevirir. İkisi birlikte oynar: el sallama yalnız sol kolu ve başı sürer,
-// arada bir yeniden başlar.
+// Model Blender'da kurulur (tools/blender/noel.py → public/noel; kızak ilk kez gelince iner, ~4,8 MB): iskeletli tek ağ, pişmiş
+// dokulu (boya; normal: kadife, ahşap damarı, oyma, kürk, deri; kapalılık, pürüz ve metal: altın, pirinç), ışıklar ayrı ışıksız
+// ağda (fener camı ve alevi, korkuluk lambaları). Tek karakter ve nadir geldiği için yakında cömert: ekrandaki boyuna göre üç
+// ayrıntı (yakın ~420 bin üçgen, orta ~92 bin, uzak ~21 bin; aynı iskelet, geometri değişir). Düşük kalitede en çok orta ayrıntı ve
+// ışık modeli Lambert. 'ucus' (1 sn döngü): geyikler havada dörtnala, kızak sallanır; 'el' (4 sn): Noel Baba sol eliyle el sallar,
+// başını çevirir. İkisi birlikte oynar: el sallama yalnız sol kolu ve başı sürer, arada bir yeniden başlar.
 //
-// Gece seçilsin diye boya hafifçe kendi ışığıyla parlar (büyü). Sabah solarken beyaza döner ve saydamlaşır. Kızağın ve geyiklerin
-// arkasından dökülen sim tozu festiveFx.ts'te (gameRenderer.ts her kare çağırır; çıkış noktaları SPARKLE_POINTS).
+// Gece seçilsin diye kendi ışıkları var (büyü; sahneye ışık eklenmez, yoksa bütün malzemeler yeniden derlenirdi): iki fenerin
+// sıcak ışığı Noel Baba'yı, kızağın önünü ve öndeki geyikleri aydınlatır (titrer, uzaklıkla söner), kenarlarda ay ışığı süzmesi,
+// boyada hafif kendi ışıması. Sabah solarken beyaza döner ve saydamlaşır. Kızağın ve geyiklerin arkasından dökülen sim tozu
+// festiveFx.ts'te (gameRenderer.ts her kare çağırır; çıkış noktaları SPARKLE_POINTS).
 
 import * as THREE from 'three';
+import { modelDetail } from '../ui/settings';
 import { linkAtmosphere } from './atmosphere';
-import { gltf } from './models';
+import { bakedTexture, gltf } from './models';
 
 /** El sallamanın kemikleri (uçuş döngüsü bunları sürmez). */
 const WAVE_BONES = new Set(['n_kolL', 'n_onkolL', 'n_elL', 'n_bas']);
+
+interface Maps {
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  /** Kapalılık (R), pürüz (G), metal (B). */
+  orm: THREE.Texture;
+}
 
 interface Art {
   scene: THREE.Group;
   fly: THREE.AnimationClip;
   wave: THREE.AnimationClip;
+  maps: Maps;
 }
 
 let art: Art | null = null;
@@ -34,15 +46,21 @@ export function santaArtReady(): boolean {
   loading = true;
   void (async () => {
     try {
-      const [loader, su] = await Promise.all([gltf(), import('three/examples/jsm/utils/SkeletonUtils.js')]);
-      const g = await loader.loadAsync(`${import.meta.env.BASE_URL}noel/noel.glb`);
+      const base = import.meta.env.BASE_URL;
+      // Dokular ekran kartına gitmiş olarak döner (models.ts bakedTexture; telefonda yarı boy)
+      const [loader, su, albedo, normal, orm] = await Promise.all([
+        gltf(), import('three/examples/jsm/utils/SkeletonUtils.js'),
+        bakedTexture('noel/noel_albedo.webp', true, true), bakedTexture('noel/noel_normal.webp', false, true),
+        bakedTexture('noel/noel_orm.webp', false, true),
+      ]);
+      const g = await loader.loadAsync(`${base}noel/noel.glb`);
       const fly = g.animations.find((a) => a.name === 'ucus');
       const wave = g.animations.find((a) => a.name === 'el');
       if (!fly || !wave) throw new Error('noel.glb: animasyon eksik');
       const bone = (t: THREE.KeyframeTrack) => t.name.slice(0, t.name.lastIndexOf('.'));
       fly.tracks = fly.tracks.filter((t) => !WAVE_BONES.has(bone(t)));
       wave.tracks = wave.tracks.filter((t) => WAVE_BONES.has(bone(t)));
-      art = { scene: g.scene, fly, wave };
+      art = { scene: g.scene, fly, wave, maps: { albedo, normal, orm } };
       cloneSkinned = su.clone;
     } catch (e) {
       failed = true;
@@ -69,6 +87,13 @@ export const SPARKLE_POINTS: readonly THREE.Vector3[] = [
 /** Model yarıçapı (m; kafile ~14,5 m): ekrandaki boyutu, seçim ve gölge için. */
 export const SANTA_RADIUS = 8;
 
+/** Fenerlerin alevi (model ekseni; noel.py lantern: kızağın önünde iki yanda). */
+const LAMPS = [new THREE.Vector3(0.77, 0.56, -3.75), new THREE.Vector3(-0.77, 0.56, -3.75)];
+/** Fener ışığının yarı sönme uzaklığı (m). */
+const LAMP_REACH = 1.7;
+/** Yakın ayrıntıya geçiş: kafilenin ekrandaki yarıçapı (CSS piksel; altında orta, gameRenderer LOD_PX altında uzak). */
+const FULL_PX = 220;
+
 let auraTex: THREE.Texture | null = null;
 
 /** Hale dokusu: yumuşak beyaz-sıcak ışık (tek kez, 128 px). */
@@ -90,6 +115,44 @@ function auraTexture(): THREE.Texture {
   return auraTex;
 }
 
+let envTex: THREE.Texture | null = null;
+
+/**
+ * Altının ve pirincin yansıttığı gece göğü (tek kez; eşdikdörtgen, 256×128): koyu mavi tepe, aydınlık ufuk, ay, karanlık yer.
+ * three.js ilk çizimde yansıma haritasına çevirir (PMREM). Sahnenin kendi ortam haritası yok; bu yalnız kızağın malzemesinde.
+ */
+function nightSky(): THREE.Texture {
+  if (envTex) return envTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#26375c');
+  gr.addColorStop(0.36, '#3d5280');
+  gr.addColorStop(0.49, '#8c9bbd');
+  gr.addColorStop(0.515, '#4a4438');
+  gr.addColorStop(0.62, '#2a251d');
+  gr.addColorStop(1, '#14110d');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 256, 128);
+  // Ay ve çevresindeki hale; ufukta sıcak köy ışıkları
+  const moon = (x: number, y: number, r: number, col: string) => {
+    const m = g.createRadialGradient(x, y, 0, x, y, r);
+    m.addColorStop(0, col);
+    m.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = m;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  moon(70, 30, 26, 'rgba(200,215,255,0.5)');
+  moon(70, 30, 6, 'rgba(255,255,255,1)');
+  moon(190, 62, 34, 'rgba(255,190,120,0.28)');
+  envTex = new THREE.CanvasTexture(c);
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  envTex.colorSpace = THREE.SRGBColorSpace;
+  return envTex;
+}
+
 /** Kızağın ve kafilenin halesi (toplamalı, sis ve derinlik yazmadan). */
 function auraSprite(x: number, y: number, z: number, size: number): THREE.Sprite {
   const m = new THREE.SpriteMaterial({
@@ -103,34 +166,85 @@ function auraSprite(x: number, y: number, z: number, size: number): THREE.Sprite
   return sp;
 }
 
-type Uniforms = { santaGlow: THREE.IUniform<number>; santaWhite: THREE.IUniform<number> };
+type Uniforms = {
+  santaGlow: THREE.IUniform<number>;
+  santaWhite: THREE.IUniform<number>;
+  /** Fenerlerin görüş uzayındaki yeri, ışık gücü ve sönme katsayısı (1 / (uzaklık ölçeği)²). */
+  santaLamp: THREE.IUniform<THREE.Vector3[]>;
+  santaLampI: THREE.IUniform<number>;
+  santaLampK: THREE.IUniform<number>;
+  /** Kenar süzmesi (ay ışığı). */
+  santaRim: THREE.IUniform<number>;
+};
 
-/** Boyaya büyü ışığı: gece seçilsin, solarken beyaza dönsün (toplam yayılan ışığa eklenir). */
-function magic<T extends THREE.MeshLambertMaterial | THREE.MeshPhongMaterial>(m: T, u: Uniforms): T {
+/**
+ * Büyü ışığı (toplam yayılan ışığa eklenir; normal haritalı yüzey normaliyle): iki fenerin sıcak ışığı (uzaklıkla söner), kenarlarda
+ * soğuk süzme, boyanın hafif kendi ışıması; solarken beyaza döner.
+ */
+function magic<T extends THREE.MeshLambertMaterial | THREE.MeshStandardMaterial>(m: T, u: Uniforms): T {
   m.onBeforeCompile = (sh) => {
     linkAtmosphere(sh as unknown as Parameters<typeof linkAtmosphere>[0]);
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float santaGlow;\nuniform float santaWhite;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float santaGlow;
+uniform float santaWhite;
+uniform vec3 santaLamp[ 2 ];
+uniform float santaLampI;
+uniform float santaLampK;
+uniform float santaRim;`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * santaGlow + vec3( 1.0, 0.97, 0.9 ) * santaWhite;',
+        `#include <emissivemap_fragment>
+  {
+    vec3 sgP = - vViewPosition;
+    float sgL = 0.0;
+    for ( int i = 0; i < 2; i ++ ) {
+      vec3 d = santaLamp[ i ] - sgP;
+      float r2 = dot( d, d );
+      sgL += max( dot( normal, d * inversesqrt( r2 ) ), 0.0 ) / ( 1.0 + r2 * santaLampK );
+    }
+    float sgRim = 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 );
+    sgRim *= sgRim * sgRim;
+    totalEmissiveRadiance += diffuseColor.rgb * ( santaGlow + santaLampI * sgL * vec3( 1.0, 0.7, 0.4 ) )
+      + santaRim * sgRim * vec3( 0.5, 0.62, 0.95 ) * ( 0.3 + 0.7 * diffuseColor.rgb )
+      + vec3( 1.0, 0.97, 0.9 ) * santaWhite;
+  }`,
       );
   };
   m.customProgramCacheKey = () => 'santaMagic';
   return m;
 }
 
-/** Bir kızağın çizimi: iskeletli kopya, animasyon, büyü ışığı ve solma. */
+const _p = new THREE.Vector3();
+const _c = new THREE.Vector3();
+
+/** Bir kızağın çizimi: iskeletli kopya, ayrıntı düzeyi, animasyon, büyü ışığı ve solma. */
 export class SantaRig {
   readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private waveAct: THREE.AnimationAction | null = null;
   private nextWave = 2.5;
-  private lods: { mesh: THREE.Mesh; full: THREE.BufferGeometry; lod: THREE.BufferGeometry }[] = [];
+  /** Ana ağın üç geometrisi (yakın, orta, uzak; aynı deri). */
+  private body: { mesh: THREE.SkinnedMesh; geos: THREE.BufferGeometry[] } | null = null;
+  private level = 1;
+  /** En yakın ayrıntı (Düşük kalitede orta). */
+  private best = 0;
+  /** Kafilenin son çizimdeki ekran yarıçapı (CSS piksel). */
+  private px = 0;
   private mats: THREE.Material[] = [];
-  private readonly u: Uniforms = { santaGlow: { value: 0.08 }, santaWhite: { value: 0 } };
-  private lodOn = false;
+  private light: THREE.MeshBasicMaterial | null = null;
+  private readonly u: Uniforms = {
+    santaGlow: { value: 0.06 },
+    santaWhite: { value: 0 },
+    santaLamp: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+    santaLampI: { value: 0 },
+    santaLampK: { value: 1 },
+    santaRim: { value: 0 },
+  };
   private t = Math.random() * 10;
   /** Hale: kızağın çevresinde ve kafilenin ortasında (model yüklenmeden de görünür). */
   private readonly auras = [auraSprite(0, -0.3, -5.3, 9), auraSprite(0, -0.5, 1.6, 12)];
@@ -145,32 +259,50 @@ export class SantaRig {
     if (this.built) return true;
     if (!santaArtReady() || !art || !cloneSkinned) return false;
     const o = cloneSkinned(art.scene);
-    // Hepsi saydam çizilir (solarken derleme beklemesin); tam opakken görünüş aynı
-    const main = magic(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), this.u);
-    const gold = magic(new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, specular: 0xffe2a8, shininess: 70 }), this.u);
+    const { albedo, normal, orm } = art.maps;
+    const fine = modelDetail() > 0;
+    this.best = fine ? 0 : 1;
+    // Hepsi saydam çizilir (solarken derleme beklemesin); tam opakken görünüş aynı. Normal haritası Blender'ın teğet uzayında:
+    // glTF'nin ters v'siyle three.js'in türev teğetinde y eksi (GLTFLoader da böyle yapar).
+    const flipY = new THREE.Vector2(1, -1);
+    const main = fine
+      ? magic(new THREE.MeshStandardMaterial({
+        map: albedo, normalMap: normal, normalScale: flipY, aoMap: orm, aoMapIntensity: 0.6, roughnessMap: orm, metalnessMap: orm,
+        roughness: 1, metalness: 1, envMap: nightSky(), envMapIntensity: 1, transparent: true,
+      }), this.u)
+      : magic(new THREE.MeshLambertMaterial({ map: albedo, normalMap: normal, normalScale: flipY, aoMap: orm, aoMapIntensity: 0.6, transparent: true }), this.u);
     const light = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, color: new THREE.Color(1.6, 1.6, 1.6) });
-    this.mats = [main, gold, light];
+    this.mats = [main, light];
+    this.light = light;
     const byName = new Map<string, THREE.SkinnedMesh>();
     o.traverse((c) => {
       const m = c as THREE.SkinnedMesh;
       if (!m.isMesh) return;
-      // İskelet modeli sınır küresinin dışına taşırabilir: kırpılıp kaybolmasın (tek nesne)
-      m.frustumCulled = false;
       byName.set(m.name, m);
-      m.material = m.name.startsWith('noel_altin') ? gold : m.name.startsWith('noel_isik') ? light : main;
+      m.material = m.name.startsWith('noel_isik') ? light : main;
     });
-    // Seyrek ağlar ayrı nesne olarak çizilmez: uzakta ana ağın geometrisi onlarınkiyle değişir (aynı deri)
-    for (const [n, ln] of [['noel', 'noel-lod'], ['noel_altin', 'noel_altin-lod']] as const) {
-      const full = byName.get(n);
-      const lod = byName.get(ln);
-      if (!full || !lod) continue;
-      this.lods.push({ mesh: full, full: full.geometry, lod: lod.geometry });
-      lod.removeFromParent();
+    // Seyrek ağlar ayrı nesne olarak çizilmez: ana ağın geometrisi ekrandaki boyuna göre onlarınkiyle değişir (aynı deri)
+    const full = byName.get('noel');
+    if (full) {
+      const geos = [full.geometry, byName.get('noel-orta')?.geometry ?? full.geometry, byName.get('noel-lod')?.geometry ?? full.geometry];
+      for (const n of ['noel-orta', 'noel-lod']) byName.get(n)?.removeFromParent();
+      this.body = { mesh: full, geos };
+      full.geometry = geos[this.level];
+      // Ekran boyu çizimde ölçülür (kamera burada belli); sonraki karede ayrıntı ona göre seçilir. Fener ışığı da görüş uzayına.
+      full.onBeforeRender = (renderer, _s, camera) => this.measure(o, renderer, camera);
     }
-    // Ağlar tek iskeleti paylaşır (kemik matrisleri karede bir kez)
+    // Ağlar tek iskeleti paylaşır (kemik matrisleri karede bir kez). Sınır küresi baştan verilir: iskeletli ağın küresini three.js
+    // her köşeyi kemiklerle dönüştürerek hesaplıyordu (yakın ağda yüz binlerce köşe); kanat çırpan bacaklar ve el için pay.
     const meshes = [...byName.values()].filter((m) => m.parent);
     const sk = meshes[0]?.skeleton;
-    for (const m of meshes) if (sk && m.skeleton !== sk) m.bind(sk, m.bindMatrix);
+    for (const m of meshes) {
+      if (sk && m.skeleton !== sk) m.bind(sk, m.bindMatrix);
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      m.boundingSphere = g.boundingSphere!.clone();
+      m.boundingSphere.radius += 1.5;
+      m.frustumCulled = true;
+    }
     this.mixer = new THREE.AnimationMixer(o);
     const fly = this.mixer.clipAction(art.fly);
     // Her kızak kendi evresinde
@@ -181,6 +313,18 @@ export class SantaRig {
     this.root.add(o);
     this.built = true;
     return true;
+  }
+
+  /** Çizimden hemen önce: kafilenin ekran yarıçapı ve fenerlerin görüş uzayındaki yeri. */
+  private measure(o: THREE.Object3D, renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    const cam = camera as THREE.PerspectiveCamera;
+    const mw = o.matrixWorld;
+    const s = mw.getMaxScaleOnAxis();
+    for (let i = 0; i < 2; i++) this.u.santaLamp.value[i].copy(LAMPS[i]).applyMatrix4(mw).applyMatrix4(camera.matrixWorldInverse);
+    this.u.santaLampK.value = 1 / (LAMP_REACH * s) ** 2;
+    if (!cam.isPerspectiveCamera) return;
+    const d = Math.max(1, _p.setFromMatrixPosition(mw).distanceTo(_c.setFromMatrixPosition(cam.matrixWorld)));
+    this.px = (SANTA_RADIUS * s * renderer.domElement.clientHeight) / (2 * Math.tan((cam.fov * Math.PI) / 360) * d);
   }
 
   /**
@@ -199,13 +343,22 @@ export class SantaRig {
     }
     this.mixer!.update(dt);
     this.glow(dt, night, fade);
-    this.u.santaGlow.value = 0.06 + 0.22 * night + 0.5 * fade;
+    // Fener alevi titrer (iki dalga; duraklatınca durur)
+    const flick = 0.82 + 0.1 * Math.sin(this.t * 13.1) + 0.08 * Math.sin(this.t * 29.7 + 1.3);
+    this.u.santaGlow.value = 0.04 + 0.12 * night + 0.5 * fade;
     this.u.santaWhite.value = 0.75 * fade * fade;
+    this.u.santaLampI.value = (0.3 + 1.0 * night) * flick * (1 - fade);
+    this.u.santaRim.value = (0.06 + 0.3 * night) * (1 - fade);
+    this.light!.color.setScalar(1.35 + 0.35 * flick);
     const a = 1 - fade;
     for (const m of this.mats) m.opacity = a;
-    if (lod !== this.lodOn) {
-      this.lodOn = lod;
-      for (const l of this.lods) l.mesh.geometry = lod ? l.lod : l.full;
+    const b = this.body;
+    if (!b) return;
+    let lv = lod ? 2 : this.level === 0 ? (this.px > FULL_PX / 1.15 ? 0 : 1) : this.px > FULL_PX ? 0 : 1;
+    lv = Math.max(lv, this.best);
+    if (lv !== this.level) {
+      this.level = lv;
+      b.mesh.geometry = b.geos[lv];
     }
   }
 
@@ -225,6 +378,7 @@ export class SantaRig {
     });
   }
 
+  /** Dokular ve gece göğü ortak (sonraki kızaklar da kullanır): yalnız malzemeler bırakılır. */
   dispose(): void {
     this.mixer?.stopAllAction();
     for (const m of this.mats) m.dispose();
