@@ -92,6 +92,16 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
 - `dokular.mjs` (sharp): boya WebP 2048, normal haritası yakın kayıpsız WebP 2048 (2026-11-20'ye dek kayıpsız; kayıplıda renk
   alt örneklemesi dikişleri bozuyordu, yakın kayıpsız 60 en çok 1,8° sapar), AO 1024.
 - Bir pişirme ~4 dk (paralelde ~8 dk); 32 GB bellekte üç-dört tanesi aynı anda çalışabilir.
+- Okunur dikişler (2026-12-19): dikiş ve perçin genişliği doku pikselinin (texel) boyuna göre. `doku.py` modelin doku yoğunluğunu
+  ölçer (`TXO`, m/piksel; Bf 109E ~5 mm, B-17 ~15 mm); dikiş çarpanı `SW = max(1, 0,8 · TXO / 2,2 mm)`, kabartma `SG = SW^0,85`
+  (en çok 3,6: büyük bombardımanda ızgara ağırlaşıyordu), perçin `RW`. Eskiden dikişler bir pikselden inceydi, oyunda (yarı boy
+  dokuda) kayboluyordu. Dikişlerde hafif kir (metal boyada %24, boyalıda %17; geniş dikişte `1,75/√SW` ile azalır), basma yeri
+  lekeleri öbekli (tuz serpintisi gibi tek tek değil). Eski sürüm git geçmişinde.
+- Toplu pişirme: `PARALEL=5 PORT=5341 bash tools/blender/hepsini_pisir.sh <çalışma klasörü> [tür ...]` (türsüz: Blender dokulu
+  hepsi). Geometri tek vite oturumunda alınır (`geo_al.mjs --hepsi`), sonra her tür `doku.py` → `sikistir.py` → `dokular.mjs`
+  ile `public/ucak`'a kurulur. Günlük `<çalışma klasörü>/log/<tür>.log`, ekrana `<tür> tamam N sn` ya da `HATA`, sonda `BITTI`.
+  Bir pişirme 7–16 dk, her biri 3–7 GB bellek: 32 GB'ta beşten fazlasını çalıştırma (2026-12-19'da 99 tür ~4,5 saat).
+- Göz denetimi: `node tools/ucak/yakin.mjs <klasör> [tür ...]` (yakın çekim paftası) ve `--karsilastir <önce> <sonra> <çıktı>`.
 
 ## Uçaksavar topu dokuları (2026-11-20)
 

@@ -69,6 +69,8 @@ npm run sim:bench    # başsız simülasyon ölçümü (tools/sim)
 npm run sim:hits     # isabet/düşürme istatistikleri
 npm run sim:ceiling  # servis tavanı ayarı: specs.ts CEILINGS üslerini bulur ve denetler
 npm run sim:flak     # uçaksavar karnesi: mermi ve düşürme; silah verisi değişince öncesini ve sonrasını karşılaştır
+npm run ucak:takim   # iniş takımı ve model denetimi: teker yerde, bacak ve kapak gövdede, gömülen parça, NaN (tools/ucak)
+npm run ucak:yakin -- <klasör> [tür ...]   # uçak yakın çekim paftası; model ya da doku değişince önce ve sonra (tools/ucak)
 npm run db:local     # yerel D1 veritabanı (tablolar)
 node tools/yerel_hesap.mjs   # yerel deneme hesabı: "Deneme Pilot" / deneme123, skorlu (yalnız yerel D1)
 npm run serve        # yerel Cloudflare sunucusu: dist/ + /api (http://localhost:8787; önce npm run build)
@@ -688,7 +690,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     35 m'lik üçgenlere bölünür: eğimde ve tümsekte ortası toprağa gömülmez (2026-11-13; üssün düzleşen alanının kenarında 8 m'ye
     kadar gömülüyordu). Gövdeler (bina, hangar, fabrika) bölünmez. Daha sık bölme telefonda üçgeni çok artırıyor.
     - Park eden uçaklar `placeParked`: en yeni yarısı hangar ağzı, T2, çadır hangar, sığınak ve siperlere, kalanı
-      aprona. Tür başına InstancedMesh (`models.ts` `parkedParts`).
+      aprona. Tür başına InstancedMesh (`models.ts` `parkedParts`), üç görünüşte (2026-12-19): her uçak ekrandaki boyuna göre
+      yakın (tam model), orta (45 CSS px yarıçap altı: Blender modelinin seyrek kopyası) ya da uzak (10 px altı: cam, küçük parçalar
+      ve takım dışı küçük eklemler de yok; takım Düşük modelinki: uçak başına ~4 bin üçgen az) kümesinde (`structures.ts` `parkedLevels`, her kare; uçuştaki uçağın `LOD_PX` / `FINE_PX` kuralı ve
+      payı). Eskiden park eden her uçak uzaktan da tam modeldi (~30–60 bin üçgen): 22 uçaklı üsse 1,5 km'den bakışta kare 1,26 M →
+      0,68 M üçgen, çizim çağrısı 178 → 138; yakında görünüş aynı (scratchpad `ucak_bake/park_bak.cjs`). Telefon benzetiminde
+      (4× işlemci, 844×390×3; scratchpad `ucak_bake/ucak_ab.cjs`, eski derlemeyle aynı koşuda) bütün seviye atlamasıyla birlikte: üsse
+      1,5 km'den kare 20,5 → 15,9 ms (Orta), 23,7 → 17,6 ms (Yüksek), ekran kartı −%10–12; apronda 30 m'den 7,4 → 7,9 ms (Orta),
+      ekran kartı +%1.
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).
     - Araştırma ağacındaki bütün jetler üç görünüş çiziminden kurulur (ölçüler px/m ile çizimden okunur, fotoğrafla
       karşılaştırılır): `JetHull` kesit listesinden gövde, kanopi ve kanal yapar; `jetCanopy`, `jetFin`, `jetGear`,
@@ -721,6 +730,25 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve
       kuyruk üstü duruştaki yüksekliklerinin ortası.
+    - Takımın oturuşu ve ayrıntısı (2026-12-19, kullanıcı: "takımlar boşlukta, çoğu tam oturmuyor, ayrıntı az"; denetim
+      `node tools/ucak/takim.mjs --glb [--sheets <klasör>]`, `tools/ucak/README.md`):
+      - Yerdeki uçağın yüksekliği modelin tekerleklerinden: `groundLift(kind, burun açısı)` en alttaki teker yerdeyken gövde ekseninin
+        yüksekliği. Uçuştaki çizim yere yakınken (`gameRenderer.ts`, o anki burun açısıyla), park eden uçaklar, hangar vitrini (tekerlekleri
+        zeminde, yer duruşunda, sallanmaz), mağaza tablası (`bay.ts`) ve kutu açılışı (`reveal.ts`). Sim'in `gearHeight`'ı ve `TAIL_ANGLE`
+        değişmedi; eskiden duran uçak 5–47 cm havada, kuyruğu kalkmış uçak o kadar gömülü, büyük uçaklar vitrinde 2–5 m havadaydı.
+      - Bacak ve destek uçları gövdeye oturur (`seatEnd`: bacak doğrultusunda en çok 1 m uzar, yoksa en yakın gövde noktasına eğilir;
+        aks ve eklem menteşesi yerinde, toplanma aynı). Kuyruk ve burun tekeri ana tekerlerle birlikte yere değecek biçimde yeniden
+        kurulur (`refitGear`, `deferGear`; kuyruk tekerlekli `TAIL_ANGLE` duruşunda). Yoklama gövdenin içini yüzey sayısının tekliğine
+        bakmadan bulur (`inFrame`).
+      - Bacağa bağlı kapak bacakla kayar, üst kenarı gövdeye uzar (`glueDoor`, `fitDoors`); normaller yeniden hesaplanmaz (underPaint
+        alt rengi normale göre seçer). Blender'da pişirilmiş kapağa aynı kayma yüklemede uygulanır (`doorFix`, `fitBakedDoor`: konumla
+        eşleşir, yeniden pişirilmiş modelde kendiliğinden boşa çıkar): yeniden pişirme gerekmez. 78 model (`doorFixOf`).
+      - Renkler ayrıntı ağında köşe rengiyle (`gearShade` etiketi, `gearLooks`): kara lastik, krom piston, bacak, destek ve jant uçağın
+        alt renginde; etiketsiz koyu parça koyu metal. Amortisör `oleo` (görünen krom `pistonLen`, bilezik ve aks mafsalı ayrıntılıda),
+        jant iki yüzlü profil (ana tekerin iç yüzü koyu fren), kuyruk ve burun tekerinde çatal. Mosquito kauçuk bloklu (`rubber`).
+        Orta/Yüksek +1–2 bin üçgen/uçak (ortalama +%3), Düşük ~aynı.
+      - Kalan: duruşta B-17'nin küre tareti (−9 cm), Lancaster'ın dikey kuyrukları (−4 cm), Sea Fury'nin kuyruğu (−5 cm) yere gömülü
+        (model ya da `TAIL_ANGLE` incelenmeli); He 162, Ar 234 B/C'nin bacak kaportası yüksek kanadın 30–47 cm altında (bilerek).
     - Hareketli parçalar eklemdir. Modeli değiştirince ansiklopedi görsellerini ve üretim listesi resimlerini de yeniden üret.
       - Kanat ve kuyruk `controlWing` / `controlFin` ile kurulur: ana yüzey ve kumanda yüzeyi aynı profilden kesilir
         (`airfoilPart`), aralarında yalnız menteşe çizgisi kalır.
@@ -738,6 +766,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yüzeye uzanır (2026-11-22; eskiden bombalar havada asılı görünüyordu).
     - Egzoz ve iz noktaları kendiliğinden motor kaportalarından bulunur; yanlış çıkan uçakta (yan yana motorlu Ar 234 C,
       B-57B, Tu-14) tanımda `emitters` ile verilir.
+    - Pervaneler (2026-12-19, kullanıcı: "uçakların çoğunun detayı çok az"; `bladeGeo`, `propPaint`): profilli, burgulu palalar
+      (kökte yuvarlak sap; geç dönem tek motorlu avcıda kürek pala, `pwide`), ülkenin boyasıyla: RAF ve ABD siyah pala sarı uç,
+      Luftwaffe RLM 70, Sovyet siyah, Japon ordusu kahve sarı uçlu, donanma önde çıplak metal arkası kızıl kahve, iki kırmızı şerit.
+      Dönerken disk dokusunda aynı renkte uç halkası (`discMaterial` uç rengine göre). Egzoz boruları ısıdan kararmış çelik, ağzı
+      isli; kokpit içi ülkenin iç boyasında (RAF gri-yeşil, ABD çinko kromat, RLM 66, Sovyet gri, Japon haki ve zeytin yeşili).
+    - Yıldız motor yüzü (2026-12-19; `radialEngineGeo`, tablo `RADIAL_FACES`): kaporta ağzının içinde kanatlı silindirler,
+      alüminyum kapaklar, külbütör kutuları ve çift itme çubukları, ateşleme halkası, dişli kutusu; çift sıralıda arka sıra arada
+      görünür. Düzen motor adından (`radialLayout`: 9 ya da 7 silindir, tek ya da çift sıra; Hercules ve Centaurus gömlek supaplı:
+      itme çubuğu yok; BMW 801 ve Kasei 23 fanlı; ASh-82, M-62 ve M-63 ağızda kapakçıklı). Yerleşim (ağzın iç yarıçapı, derinlik,
+      göbek) modelden ışınla ölçülüp tabloya yazıldı (`tools/ucak/yakin.mjs --motor-olc`; B-25, B-29, Blenheim, F6F ve F8F elle).
+      Fw 190, J2M ve Ki-43 kendi motor yüzleriyle tablo dışında, Il-4 ölçülemedi. Yalnız ayrıntılı modelde, ayrı ağda (`engines`,
+      `near`; pişirilmez): uçak seyrek kopyaya geçince (45 px) ve park eden uçağın orta ve uzak görünüşünde çizilmez. Silindir bir
+      kez kurulup kopyalanır (tek tek kurmak modelin kurma süresini %20–40 uzatıyordu). Tablodaki türde eski kaba silindir kutuları kalkar (`crudeCyl`; Düşük'te durur). Motor başına ~1–3,5
+      bin üçgen (P-47 +3,9 bin, B-29 +14 bin); tek motorlu avcıda yeni pervane +0,5–0,8 bin.
     - Görev eklemleri (2026-11-22, Ar 234 C-3 `ar234c`, B-57B `b57b`, Tu-14 `tu14`; çizim ve fotoğraftan sıfırdan kurulu):
       - Bomba kapakları: Tu-14 `bayL`/`bayR` (bölmenin kenarından menteşeli), B-57B döner kapı `bayRot` + üstündeki 8 bomba
         `bayBombs` (180° döner, bombalar dışarı gelir). Bomba koşusu başlayınca açılır, son bombadan 5 sn sonra kapanır.
@@ -748,6 +790,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - **Blender dokuları** (2026-11-20; araçlar ve adımlar `tools/blender/README.md`): araştırma ağacındaki uçakların (51;
       2026-12-06'da yerelde Ki-43-I ile 52) oyun geometrisi Blender'da UV açılıp dokulanır (boya, normal haritası: panel, perçin, vida; AO + parlaklık), MiG-15'in gövdesi
       Blender'da kurulur. Yalnız ayrıntılı modelde: Orta ve Yüksek kalite, hangar vitrini; Düşükte kodla boyanmış model.
+      - MiG-15'te kodla kurulan boyalı parçalar (takım kapakları, hava frenleri) pişmiş atlası kendi UV'leriyle okumasın: UV'leri
+        atlasın boş köşesinde (`models.ts` `blankUv`; 2026-12-19'a dek kapakta karışık desen vardı). Yeni kod parçası eklerken de.
       - Dosyalar `public/ucak` (`<tür>.glb` Draco, `_albedo/_normal/_aos.webp`; normal haritası kayıpsız), çözücü `public/draco`.
         Ham çıktılar `tools/blender/cikti` (git dışı). Service worker'a girmez (internetsizken kodla boyanmış model).
       - İsteğe bağlı: tür ilk kez çizilince yüklenir (`models.ts` `requestSkin`); o zamana dek kodla boyanmış model, yüklenince
@@ -771,7 +815,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         ekranda `LOD_PX` (45 CSS px yarıçap) altına inince ona geçer. Seyrek geometride sarım yüklemede normale uydurulur
         (`matchWinding`: oyunun bazı dönel gövdeleri içe sarımlı, iki yüzlü çizim).
       - Model ya da boya değişince: `doku.py` → `sikistir.py` + `dokular.mjs`, sonra ansiklopedi ve üretim görselleri (araçlar
-        Blender modelleriyle çizer).
+        Blender modelleriyle çizer). Hepsi birden: `tools/blender/hepsini_pisir.sh` (bkz. README).
+      - Okunur dikişler (2026-12-19): panel dikişleri ve perçinler doku pikselinden inceydi, oyunda kayboluyordu; `doku.py` doku
+        yoğunluğunu ölçüp dikişi, kabartmayı ve perçini ona göre büyütür (`TXO`, `SW`, `SG` en çok 3,6, `RW`), dikişlerde hafif kir.
+        Bütün uçaklar yeniden pişirildi. Göz denetimi `tools/ucak/yakin.mjs` (yakın çekim paftası, `--karsilastir` önce/sonra).
       - `geo_al.mjs` kaporta ölçülerini kaynaktan okur; okuyamadığı uçakta (`ar234c`, `tu14`) `doku.py` `META_FIX` verir. Nasel yeri
         `podAt(x)` çağrısının sayısından; yalnız yan işaretiyle (`podAt(1)`, `podAt(-1)`) çağıran uçakta `NX`'ten (2026-12-09'a dek
         1 m okunuyordu: Hs 129, Ki-21, Ki-45, Ki-67, Ki-102, Il-4 ve Tu-2'nin nasel boyası yanlış yerdeydi). Üç renkli
@@ -1796,6 +1843,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (`audit/stills.mjs`, `audit/perf.mjs`; taban `audit/taban-2026-10-23.json`). Bkz. README.
 - `tools/sim/`: başsız simülasyon betikleri; radar, jet dönüşü ve iniş ölçümleri dahil (`node tools/sim/calistir.mjs <ad>`, bkz. README).
 - `tools/denetim/`: tarayıcıda görsel ve arayüz denetimi (radar paneli, ansiklopedi, haber e-postası, bina önce/sonra, push öncesi oyun denemesi; bkz. README).
+- `tools/ucak/` (2026-12-19): uçak modeli denetimi, model ya da doku değişince önce ve sonra çalıştırılır (bkz. README). `yakin.mjs`:
+  yakın çekim paftası (tam, burun, yan, kanat, takım, motor, park; Blender dokulu model), `--karsilastir` önce/sonra yan yana, `--ucgen`
+  üçgen bütçesi (ayrıntılı, detay ağı, sade ve park eden uçağın üç görünüşü), `--motor-olc` yıldız motor yerleşimi. `takim.mjs`: iniş
+  takımı (tekerlekler yere, bacaklar ve kapaklar gövdeye; göz denetimi tabakaları). Her araç kendi vite'ını ve geçici tarayıcı profilini açar.
 - `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`), araştırma siluetleri (`plan/`) ve inşa menüsünün maketleri (`raf-*.webp`, `yapilar.mjs`), oyunun modellerinden.
 - `release/` (git dışı):
   - itch.io paketi;

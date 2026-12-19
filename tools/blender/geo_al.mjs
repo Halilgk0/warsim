@@ -1,19 +1,27 @@
 // Oyunun bir uçak modelinin boyalı geometrisini (gövde ve eklem gövdeleri; model ekseninde) JSON'a döker: Blender'da UV
 // açılıp doku pişirilsin (tools/blender/doku.py). Geçici tarayıcı profili, vite geliştirme sunucusu.
 //   node tools/blender/geo_al.mjs hurricane <çıktı.json>
+//   node tools/blender/geo_al.mjs --hepsi <çıktı klasörü> [tür ...] [--port=5341]   birden çok tür tek sunucuyla (<tür>.json;
+//     tür verilmezse public/ucak'taki bütün Blender dokulu uçaklar, MiG-15 hariç: gövdesi Blender'da kurulu)
 // Çıktı { parts, meta }: meta, modelin models.ts'teki çizim satırları (doku.py'nin genel yolu bölgeleri bunlardan kurar):
 // WR kanat (çift kanatlıda üst; WR2 alt), TR yatay kuyruk, NR motor nacellesi ve nacX (pods: bütün nacelleler), hull gövde kesitleri, fins dikey kuyruklar, screenZ ön cam,
 // propZ pervane. Satırı olmayan model (WingOpts ile kurulanlar) için meta eksik kalır; o uçak doku.py'de elle tanımlanır.
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const require = createRequire(join(ROOT, 'tools/rec/package.json'));
+// Playwright tools/rec'in kendi node_modules'ünde (çalışma kopyasında yoksa PLAYWRIGHT_REC ile ana kopyanın tools/rec'i)
+const require = createRequire(join(process.env.PLAYWRIGHT_REC ?? join(ROOT, 'tools/rec'), 'package.json'));
 const { chromium } = require('playwright-core');
-const [kind, out] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const many = argv[0] === '--hepsi';
+const outDir = many ? argv[1] : null;
+let kinds = many ? argv.slice(2).filter((a) => !a.startsWith('--')) : [argv[0]];
+if (many && !kinds.length) kinds = readdirSync(join(ROOT, 'public/ucak')).filter((n) => n.endsWith('.glb')).map((n) => n.slice(0, -4)).filter((k) => k !== 'mig15');
+const out1 = many ? null : argv[1];
 
 /** models.ts'te modelin case bloğundaki çizim satırları. */
 function modelMeta(k) {
@@ -101,8 +109,8 @@ function modelMeta(k) {
   };
 }
 
-const meta = modelMeta(kind);
-const PORT = 5341;
+const PORT = Number(argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5341);
+if (outDir) mkdirSync(outDir, { recursive: true });
 const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', ...(process.env.VITE_EDITION === 'erken' ? ['--mode', 'erken'] : [])], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => vite.stdout.on('data', (d) => String(d).includes('Local') && r()));
 const b = await chromium.launch({ channel: 'chrome', headless: true });
@@ -110,22 +118,25 @@ try {
   const p = await b.newPage();
   p.on('pageerror', (e) => console.log('HATA', e.message));
   await p.goto(`http://localhost:${PORT}/ansiklopedi/`);
-  const parts = await p.evaluate(async (k) => {
-    const models = await import('/src/render/models.ts');
-    const m = models.buildAircraftModel(k, { gear: true, detail: 1 });
-    const skin = m.root.children[0].material;
-    const arr = (g, a) => Array.from(g.getAttribute(a).array, (v) => Math.round(v * 1e5) / 1e5);
-    const parts = [{ name: 'solid', pos: arr(m.root.children[0].geometry, 'position'), nrm: arr(m.root.children[0].geometry, 'normal') }];
-    for (const [name, outer] of Object.entries(m.joints)) {
-      outer.traverse((o) => {
-        if (o.isMesh && o.material === skin) parts.push({ name: `j:${name}`, pos: arr(o.geometry, 'position'), nrm: arr(o.geometry, 'normal') });
-      });
-    }
-    return parts;
-  }, kind);
-  writeFileSync(out, JSON.stringify({ parts, meta }));
-  console.log(parts.map((d) => `${d.name} ${d.pos.length / 9} üçgen`).join('\n'));
-  console.log('meta', Object.entries(meta).map(([key, v]) => `${key}:${v === undefined ? '-' : Array.isArray(v) ? v.length : v}`).join(' '));
+  for (const kind of kinds) {
+    const meta = modelMeta(kind);
+    const parts = await p.evaluate(async (k) => {
+      const models = await import('/src/render/models.ts');
+      const m = models.buildAircraftModel(k, { gear: true, detail: 1 });
+      const skin = m.root.children[0].material;
+      const arr = (g, a) => Array.from(g.getAttribute(a).array, (v) => Math.round(v * 1e5) / 1e5);
+      const parts = [{ name: 'solid', pos: arr(m.root.children[0].geometry, 'position'), nrm: arr(m.root.children[0].geometry, 'normal') }];
+      for (const [name, outer] of Object.entries(m.joints)) {
+        outer.traverse((o) => {
+          if (o.isMesh && o.material === skin) parts.push({ name: `j:${name}`, pos: arr(o.geometry, 'position'), nrm: arr(o.geometry, 'normal') });
+        });
+      }
+      return parts;
+    }, kind);
+    writeFileSync(outDir ? join(outDir, `${kind}.json`) : out1, JSON.stringify({ parts, meta }));
+    console.log(kind, parts.map((d) => `${d.name} ${d.pos.length / 9} üçgen`).join(', '));
+    console.log('meta', Object.entries(meta).map(([key, v]) => `${key}:${v === undefined ? '-' : Array.isArray(v) ? v.length : v}`).join(' '));
+  }
 } finally {
   await b.close();
   vite.kill();
