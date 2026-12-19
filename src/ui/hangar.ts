@@ -7,7 +7,8 @@ import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, origi
 import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, techVisible, type Research } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
-import { buildAircraftModel, ensureSkin, requestSkin } from '../render/models';
+import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
+import { groundAngle } from '../sim/aircraft/flightModel';
 import { buildAAGun, recoilAt } from '../render/structures';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
 import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponId } from '../sim/structures/airDefense';
@@ -364,10 +365,11 @@ export class Hangar {
     if (busy) this.stateEl.textContent = w.drum ? L('Tambur değişiyor', 'Changing drum') : w.clip ? L('Tarak değişiyor', 'Changing clip') : L('Şarjör değişiyor', 'Changing magazine');
   }
 
-  /** Vitrine uçağın modelini koy (pervaneler döndürülmek için kaydedilir). */
+  /** Vitrine uçağın modelini koy (pervaneler döndürülmek için kaydedilir). Uçak yerdeki duruşunda: kuyruk tekerlekli kuyruğu üstünde. */
   private placeModel(spec: AircraftSpec): ReturnType<typeof buildAircraftModel> {
     this.pivot.clear();
     const model = buildAircraftModel(spec.model, { gear: true });
+    model.root.rotation.x = spec.tailDragger ? -(groundAngle(spec) * Math.PI) / 180 : 0;
     this.pivot.add(model.root);
     this.pivot.userData.props = model.props;
     return model;
@@ -387,7 +389,9 @@ export class Hangar {
     const r = model.radius;
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(r * 2);
-    floor.position.y = -r * 0.35;
+    // Zemin tekerleklerin altında (eskiden r × 0,35 aşağıdaydı: büyük uçaklar tekerlekleriyle metrelerce havada duruyordu)
+    floor.position.y = -(groundLift(spec.model, -model.root.rotation.x) ?? r * 0.35);
+    this.pivot.rotation.z = 0;
     this.camera.position.set(r * 2.3, r * 1.25, r * 2.6);
     this.camera.lookAt(0, -r * 0.08, 0);
     this.details.scrollTop = 0;
@@ -487,8 +491,8 @@ export class Hangar {
     if (!this.isOpen || !this.renderer) return;
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
+    // Uçak tekerlekleri üstünde durur, sallanmaz (eskiden havada yana yatıp doğruluyordu)
     if (this.mode === 'aa') this.animateGun(now, dt);
-    else this.pivot.rotation.z = Math.sin(now / 1800) * 0.12;
     const props = (this.pivot.userData.props ?? []) as THREE.Object3D[];
     for (const p of props) p.rotation.z += dt * 30;
     this.renderer.render(this.scene, this.camera);

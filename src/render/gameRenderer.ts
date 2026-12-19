@@ -18,7 +18,7 @@ import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, placeKeyOf, viewRadius } from './structures';
-import { WRECK_PARTS, aircraftMaterials, buildAircraftModel, buildStoreMeshes, fractureModel, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
+import { WRECK_PARTS, aircraftMaterials, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
@@ -1364,12 +1364,19 @@ export class GameRenderer {
       }
       v.root.position.copy(v.ip);
       // Yere yakın uçak: tekerlekler pist betonunun üstünde (pist araziden 1,2 m yüksek çizilir) ve büyütülmüş model
-      // de tekerleği üstünde kalsın (büyütme gövde ekseninden); 25 m'nin üstünde etkisi söner
+      // de tekerleği üstünde kalsın (büyütme gövde ekseninden); 25 m'nin üstünde etkisi söner. Sim gövde eksenini her burun
+      // açısında gearHeight yukarıda tutar (kuyruk tekerleklide düz ve kuyruk üstü duruşun ortası: duran uçak 5–25 cm havada,
+      // kuyruğu kalkmış uçak o kadar gömülüydü); çizimde yükseklik modelin kendi tekerleklerinden, o anki burun açısıyla
       if (ac.status === 'flying') {
         const gh = gearHeight(ac.spec);
         const agl = v.ip.y - groundLevel(v.ip.x, v.ip.z) - gh;
         const near = 1 - Math.min(1, Math.max(0, (agl - 4) / 21));
-        v.root.position.y += (RUNWAY_TOP + (scale - 1) * gh) * near;
+        if (near > 0) {
+          const q = v.iq;
+          const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (q.y * q.z - q.w * q.x))));
+          const fit = groundLift(ac.spec.model, pitch) ?? gh;
+          v.root.position.y += (RUNWAY_TOP + scale * fit - gh) * near;
+        }
       }
       v.root.quaternion.copy(v.iq);
       v.root.scale.setScalar(scale);

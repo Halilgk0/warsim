@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildAircraftModel, type AircraftModel } from './models';
+import { buildAircraftModel, groundLift, type AircraftModel } from './models';
 import { applyFestive, festiveTick } from './festive';
 import { archU } from './arch';
 import { updateLamps } from './lamps';
@@ -493,7 +493,8 @@ export class HangarBay {
       m.geometry.computeBoundingBox();
       ends.union(m.geometry.boundingBox!);
     }
-    root.position.set(0, gearHeight(spec), -((ends.min.z + ends.max.z) / 2) * Math.cos(root.rotation.x));
+    // Tekerlekler tablada: yükseklik modelin tekerleklerinden (gearHeight sim'in iki duruşunun ortası)
+    root.position.set(0, groundLift(spec.model, -root.rotation.x) ?? gearHeight(spec), -((ends.min.z + ends.max.z) / 2) * Math.cos(root.rotation.x));
     const R = this.reach();
     this.build(R);
     root.position.y += TABLE_H * R;

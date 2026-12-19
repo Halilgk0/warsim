@@ -10,7 +10,7 @@
 // döner (kendiliğinden dönmez); hangar ışıkları kapatılınca süsler, ofis ve ay ışığı kalır.
 
 import * as THREE from 'three';
-import { BITMAPS, buildAircraftModel, gltf, propU, type AircraftModel } from './models';
+import { BITMAPS, buildAircraftModel, gltf, groundLift, propU, type AircraftModel } from './models';
 import { applyFestive, festU, festiveTick } from './festive';
 import { archU } from './arch';
 import { atmoU } from './atmosphere';
@@ -560,7 +560,8 @@ export class RevealScene {
       m.geometry.computeBoundingBox();
       ends.union(m.geometry.boundingBox!);
     }
-    root.position.set(0, gearHeight(spec), -((ends.min.z + ends.max.z) / 2) * Math.cos(root.rotation.x));
+    // Tekerlekler tablada: yükseklik modelin tekerleklerinden (gearHeight sim'in iki duruşunun ortası)
+    root.position.set(0, groundLift(spec.model, -root.rotation.x) ?? gearHeight(spec), -((ends.min.z + ends.max.z) / 2) * Math.cos(root.rotation.x));
     this.table.add(root);
     const R = this.reach();
     const k = R > FULL_R ? (FULL_R + (R - FULL_R) * 0.28) / R : 1;
