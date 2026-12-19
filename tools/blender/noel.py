@@ -1,23 +1,35 @@
-# Noel Baba'nın kızağı, 2. sürüm (2026-12-19, yalnız yerel; yılbaşı sürprizi): oymalı kızak, Noel Baba, sekiz uçan geyik, koşum,
+# Noel Baba'nın kızağı, 3. sürüm (2026-12-19, yalnız yerel; yılbaşı sürprizi): oymalı kızak, Noel Baba, sekiz uçan geyik, koşum,
 # dizginler, hediye çuvalı. Oyunda kimsenin tarafında olmayan bir uçak gibi gece gökte uçar (render/santa.ts, sim/santa.ts).
-#   blender --background --factory-startup --python tools/blender/noel.py -- <çıktı klasörü> [--onizleme] [--hizli]
-#   node tools/blender/noel_doku.mjs <çıktı klasörü>      (dokular WebP'ye, glb ile birlikte public/noel'e)
-# Tek karakter ve nadir geldiği için yakın görünüş cömert (~300 bin üçgen); ekranda küçülünce iki seyrek kopya (orta, uzak).
+#   blender --background --factory-startup --python tools/blender/noel.py -- <çıktı klasörü> [--onizleme] [--hizli] [--isikli]
+#   node tools/blender/noel_doku.mjs <çıktı klasörü> public/noel     (dokular WebP'ye, glb'lerle birlikte)
+#   --onizleme: Workbench önizlemeleri (yalnız renk); --isikli: ayrıca Cycles'ta ışıklı yakın çekimler (normal ve ORM ile).
+# Tek karakter ve nadir geldiği için yakın görünüş cömert; ekranda küçülünce iki seyrek kopya (orta, uzak).
 # Yöntem:
-# - Parçalar kodla kurulur: kesitli süpürme (geyik gövdesi ve başı, kollar, kayışlar), torna, elips; kas, kıvrım ve tüy
-#   kabarıklığı köşe itmeyle. Köşe rengi taban boyadır ('Col'; desenli hediye kâğıdında ikinci renk 'Col2'), parça başına yüzey
-#   türü (malzeme adı: cila, ahşap, kadife, altın, pirinç, kürk, yün, deri, ten, kıl, boynuz, çuval, kâğıt, kurdele, ip...).
+# - Parçalar kodla kurulur: kesitli süpürme (kollar, kayışlar, şapka), torna, elips. Canlı kütleler (geyiğin gövdesi, başı, yelesi,
+#   kuyruğu, boynuzları; Noel Baba'nın yüzü, sakal-bıyık-saçı, kaşları, eldivenleri, çizmeleri) üst üste binen kas, kemik ve tutam
+#   hacimlerinden voksel kabukla tek yüzey olur; sonra kıvrım, kas ve kıl oyukları köşe itmeyle, seyreltme, akıllı UV.
+# - Köşe rengi taban boyadır ('Col'). İkinci köşe rengi ('Col2') desenli hediye kâğıdında ikinci renk, kıllı yüzeylerde (post, kıl,
+#   boynuz) kılın yönü: desen kıl boyunca uzar. Parça başına yüzey türü (malzeme adı: cila, ahşap, kadife, altın, pirinç, kürk, yün,
+#   deri, ten, kıl, post, boynuz, çuval, kâğıt, kurdele, ip...).
+# - Geyikler iki çeşit (sol ve sağ sıra): parçalar öndeki çiftte bir kez kurulur, öbür üç geyiğe kopyalanır; kopyalar ustanın UV'sini
+#   köşe kimliğiyle ('lid') paylaşır (dokuda dört kat yer). Koşum kayışları gövdenin ve başın kabuğuna ışınla oturur.
 # - Tek iskelet (kızak, Noel Baba, geyik başına 16 kemik), animasyonlar NLA izleri ('ucus' 1 sn, 'el' 4 sn). Ağırlıklar kemik
 #   doğrularına uzaklıktan (parça başına aday kemiklerle).
-# - UV: akıllı açılım (Noel Baba ve kızak daha sık dokulu), Cycles'ta pişirme: renk (desen ve kapalılık içinde), normal (tüy, ahşap
-#   damarı, kadife havı, deri gözeneği, çuval örgüsü, altında dövme izi), ORM (R kapalılık, G pürüzlülük, B metal; glTF düzeni).
+# - UV: parça başına açılım (metre; Noel Baba ve kızak daha sık, parça başına çarpan DENS), Cycles'ta pişirme: renk (desen ve
+#   kapalılık içinde), normal (kıl, ahşap damarı, kadife havı, deri gözeneği, çuval örgüsü, altında dövme izi), ORM (R kapalılık,
+#   G pürüzlülük, B metal; glTF düzeni).
 # - Işıklar ayrı ağda ('noel_isik': fener camı ve alevi, korkuluktaki küçük lambalar), köşe renkli, ışıksız çizilir.
 # - Öndeki geyiğin burnu da öbürleri gibi koyu (ışıklı kırmızı burun yok).
-# Çıktı: noel.glb (noel, noel-orta, noel-lod, noel_isik, iskelet, animasyonlar), noel_albedo.png, noel_normal.png, noel_orm.png.
+# - Pişirmeden sonra birkaç dokusal pikselden küçük UV adaları bitişik büyük adanın bir noktasına toplanır (kendi piksellerini
+#   tutturamayıp başka parçanın rengini alıyorlardı).
+# Çıktı: noel.glb (noel-orta, noel-lod, noel_isik, iskelet, animasyonlar), noel_yakin.glb (yakın ayrıntı 'noel', aynı iskelet; oyun
+# yalnız gerektiğinde indirir), noel_albedo.png, noel_normal.png, noel_orm.png.
 # Oyun ekseni: x yan (+x sol), y yukarı, z ileri. Blender (X, Y, Z) = (x, -z, y). Model merkezi kafilenin ortası.
 import bpy, bmesh, math, os, sys, random, time
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion, noise as mnoise
+from mathutils.bvhtree import BVHTree
+from bpy_extras.bmesh_utils import bmesh_linked_uv_islands
 
 ARGS = sys.argv[sys.argv.index('--') + 1:]
 OUT = os.path.abspath(ARGS[0])
@@ -171,6 +183,213 @@ def displace(o, fn):
 def fluff(o, amp, freq, seed=0.0, oct=3):
     """Kabarık kürk ya da kıl kütlesi: dışa doğru gürültülü itme."""
     return displace(o, lambda g, n: amp * (0.55 + 0.6 * fbm(g * freq, oct, seed)))
+
+
+def ntri(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def merge_raw(objs, name):
+    """Parçaları tek nesnede birleştir (boyamadan önce; voksel kabuk için)."""
+    o = objs[0]
+    if len(objs) > 1:
+        ctx_obj(objs[0])
+        for q in objs[1:]:
+            q.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+    o.name = name
+    o.data.name = name
+    return o
+
+
+def remesh(o, voxel, smooth=(0.5, 3)):
+    """Voksel kabuk: üst üste binen kapalı hacimler tek yüzey olur (birleşim yerleri yumuşar, içte kalan yüzey gider)."""
+    md = o.modifiers.new('rm', 'REMESH')
+    md.mode = 'VOXEL'
+    md.voxel_size = voxel
+    md.adaptivity = 0.0
+    md.use_smooth_shade = True
+    if smooth:
+        s = o.modifiers.new('sm', 'SMOOTH')
+        s.factor, s.iterations = smooth
+    apply_mods(o)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+def decimate_to(o, tris):
+    have = ntri(o)
+    if have > tris:
+        md = o.modifiers.new('dec', 'DECIMATE')
+        md.decimate_type = 'COLLAPSE'
+        md.ratio = tris / have
+        md.use_collapse_triangulate = True
+        apply_mods(o)
+    return o
+
+
+def cut_faces(o, keep):
+    """Görünmeyen yüzleri sil (keep(g) → False olan köşeye değen yüzler; g tasarım ekseni değil, model ekseni)."""
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    dead = [f for f in b.faces if not all(keep(Vector(G(v.co))) for v in f.verts)]
+    bmesh.ops.delete(b, geom=dead, context='FACES')
+    b.to_mesh(o.data)
+    b.free()
+    o.data.update()
+    return o
+
+
+UV_ISL = {}
+
+
+def smart_uv(o, angle=66.0, calm=24):
+    """Kabuk parçasının açılımı (akıllı izdüşüm), metre cinsine çevrilir: adalar sonra öbür parçalarla birlikte paketlenir.
+    İzdüşüm yüzeyin yumuşatılmış kopyasında seçilir (aynı köşeler, calm yumuşatma adımı): kıl oyuklarının ve seyreltmenin dalgalı
+    normalleri izdüşüm sınırlarında binlerce küçük ada çıkarıyordu (dokuda kırpıntı, pişirmede komşu adadan renk sızması)."""
+    me = o.data
+    tmp = o.copy()
+    tmp.data = me.copy()
+    scene.collection.objects.link(tmp)
+    if calm:
+        md = tmp.modifiers.new('sm', 'SMOOTH')
+        md.factor, md.iterations = 0.9, calm
+        apply_mods(tmp)
+    tm = tmp.data
+    if not tm.uv_layers.get(UVN):
+        tm.uv_layers.new(name=UVN)
+    tm.uv_layers.active = tm.uv_layers[UVN]
+    ctx_obj(tmp)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0.0, area_weight=0.0, correct_aspect=True,
+                             scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uvt = np.empty(len(tm.loops) * 2, np.float32)
+    tm.uv_layers[UVN].data.foreach_get('uv', uvt)
+    bm = bmesh.new()
+    bm.from_mesh(tm)
+    UV_ISL[o.name] = len(bmesh_linked_uv_islands(bm, bm.loops.layers.uv[UVN]))
+    bm.free()
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(tm)
+    if not me.uv_layers.get(UVN):
+        me.uv_layers.new(name=UVN)
+    me.uv_layers.active = me.uv_layers[UVN]
+    me.uv_layers[UVN].data.foreach_set('uv', uvt)
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    li = np.empty(nt * 3, np.int32)
+    vi = np.empty(nt * 3, np.int32)
+    me.loop_triangles.foreach_get('loops', li)
+    me.loop_triangles.foreach_get('vertices', vi)
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[UVN].data.foreach_get('uv', uv)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    U = uv.reshape(-1, 2)[li].reshape(nt, 3, 2)
+    C = co.reshape(-1, 3)[vi].reshape(nt, 3, 3)
+    a, b_ = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]
+    auv = float((0.5 * np.abs(a[:, 0] * b_[:, 1] - a[:, 1] * b_[:, 0])).sum())
+    a3 = float((0.5 * np.linalg.norm(np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0]), axis=1)).sum())
+    me.uv_layers[UVN].data.foreach_set('uv', uv * math.sqrt(a3 / max(auv, 1e-12)))
+    return o
+
+
+def flow_enc(v):
+    """Oyun ekseninde birim yön → ikinci köşe rengi: Blender ekseninde (x, −z, y), 0..1'e kaydırılmış."""
+    return (0.5 + 0.5 * v[0], 0.5 - 0.5 * v[2], 0.5 + 0.5 * v[1])
+
+
+def flowc(o, fn):
+    """Kıl yönü (ikinci köşe rengi olarak): fn(g) → oyun ekseninde akış yönü; yüzeye izdüşürülür. Kıllı yüzey türleri ('post',
+    'kil', 'boynuz') gürültüyü bu yönde çizer (flow_streak)."""
+    me = o.data
+
+    def f(g, vi):
+        n = Vector(G(me.vertices[vi].normal))
+        v = Vector(fn(g))
+        v = v - n * v.dot(n)
+        if v.length < 1e-6:
+            v = Vector((0.0, 1.0, 0.0)) - n * n.y
+        if v.length < 1e-6:
+            v = Vector((1.0, 0.0, 0.0))
+        return flow_enc(v.normalized())
+    return f
+
+
+def clumpy(o, amp, freq, seed=0.0, fine=0.25):
+    """Kürk öbekleri: hücreli gürültü (öbek ortası kabarık, öbek araları çukur) ve ince kabarıklık."""
+    off = Vector((seed * 3.17, seed * 1.93, seed * 2.71))
+
+    def f(g, n):
+        p = Vector(g) * freq + off
+        dist, _pts = mnoise.voronoi(p, distance_metric='DISTANCE', exponent=2.5)
+        edge = sm((dist[1] - dist[0]) * 2.4)
+        return amp * (0.25 + 0.75 * edge + fine * fbm(Vector(g) * freq * 3.1, 2, seed))
+    return displace(o, f)
+
+
+def ring_path(c, axis, R, n=72, sx=1.0, sz=1.0):
+    """Halka yolu (oyun ekseni): merkez c, ekseni axis, yarıçap R (sx, sz ile elips)."""
+    ax = Vector(axis).normalized()
+    u = ax.cross(Vector((0, 1, 0)) if abs(ax.y) < 0.9 else Vector((1, 0, 0))).normalized()
+    w = ax.cross(u).normalized()
+    return [tuple(Vector(c) + u * (math.cos(2 * math.pi * k / n) * R * sx) + w * (math.sin(2 * math.pi * k / n) * R * sz))
+            for k in range(n)]
+
+
+def fluff_vols(base, n, rad, seed, stretch=1.45, keep=None, lift=0.3):
+    """Kabarık kürk: tabanın yüzeyinde rastgele köşelerden normal yönünde uzun öbekler (taban da listede; voksel kabukla birleşir)."""
+    rnd = random.Random(seed)
+    me = base.data
+    pts = [(Vector(G(v.co)), Vector(G(v.normal))) for v in me.vertices]
+    out = [base]
+    for _k in range(n):
+        p, nn = pts[rnd.randrange(len(pts))]
+        if keep and not keep(p, nn):
+            continue
+        r = rad * rnd.uniform(0.6, 1.0)
+        tw = Vector((rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25)))
+        d = (nn + tw).normalized()
+        out.append(ellipsoid(tuple(p + d * (r * lift)), (r, r * rnd.uniform(0.8, 1.0), r * stretch), 12, 8, rot=facing(d, (0.3, 1, 0.2)),
+                             name='h'))
+    return out
+
+
+def scale_uv(o, k):
+    lay = o.data.uv_layers.get(UVN)
+    if lay and k != 1.0:
+        a = np.empty(len(lay.data) * 2, np.float32)
+        lay.data.foreach_get('uv', a)
+        lay.data.foreach_set('uv', a * k)
+
+
+def path_info(paths, co):
+    """Köşelerin en yakın iskelet çizgisi (boynuz dalları): dönüş (yol sırası, yol boyunca 0..1, birim teğet). co (n, 3) oyun ekseni."""
+    best = np.full(len(co), 1e9)
+    pid = np.zeros(len(co), np.int32)
+    tt = np.zeros(len(co))
+    tan = np.zeros((len(co), 3))
+    for k, pts in enumerate(paths):
+        A = np.array([tuple(p) for p in pts], np.float64)
+        L = np.concatenate([[0.0], np.cumsum(np.linalg.norm(A[1:] - A[:-1], axis=1))])
+        tot = max(L[-1], 1e-9)
+        for j in range(len(A) - 1):
+            a, b_ = A[j], A[j + 1]
+            ab = b_ - a
+            l2 = max(float(ab.dot(ab)), 1e-12)
+            t = np.clip(((co - a) @ ab) / l2, 0.0, 1.0)
+            d = np.linalg.norm(a + t[:, None] * ab - co, axis=1)
+            m = d < best
+            best[m] = d[m]
+            pid[m] = k
+            tt[m] = (L[j] + t[m] * math.sqrt(l2)) / tot
+            tan[m] = ab / math.sqrt(l2)
+    return pid, tt, tan, best
 
 
 # ---------------------------------------------------------------- renkler
@@ -876,31 +1095,69 @@ def santa_scale(o):
         v.co = P(*SL(*q))
 
 
-def part(o, col, kind=None, bone=None, near=None, mat=None, col2=None, power=4.0):
-    """Parçayı boya, yüzey türünü ver, kemiğe bağla. kind GLOWS: ışıklı ağ; GOLDS: altın (varsayılan yüzey)."""
-    if kind is None:
-        kind = MAIN
+
+# Parça başına doku sıklığı çarpanı (dokuda yer görünürlüğe göre): kızağın içi ve altı az, yüz ve gözler çok
+DENS = {'taban': 0.35, 'koltuk_alt': 0.4, 'bolme': 0.45, 'on_kapak': 0.6, 'arka_kapak': 0.6, 'yan': 0.85, 'paten': 0.8,
+        'paten_arka': 0.8, 'alt_serit': 0.7, 'cuval': 0.85, 'hediye': 0.8, 'kurdele': 0.7}
+TEMPLATE = None      # geyik çeşidi kurulurken: parçalar bağlanmadan biriktirilir (sonra öbür geyiklere kopyalanır)
+TRIS = {}            # parça öbeği başına üçgen (rapor)
+
+
+def finish(o, col, kind, mat, col2, dens):
+    """Boya, yüzey türü, doku sıklığı. Dönüş: ağın gideceği liste."""
     if SANTA_MODE:
         santa_scale(o)
     paint(o, col)
-    if kind is not GLOWS:
-        paint(o, col2 if col2 is not None else col, 'Col2')
-        o['mat'] = mat or ('altin' if kind is GOLDS else 'boya')
-        o['grp'] = CUR_GRP
-        kind = MAIN
-        # Doku sıklığı: UV metre cinsinden; Noel Baba ve kızak daha sık (Noel Baba ayrıca tasarım boyundan gerçek boya)
-        k = UV_DENS[CUR_GRP] * (SANTA_S if SANTA_MODE else 1.0)
-        lay = o.data.uv_layers.get(UVN)
-        if lay and k != 1.0:
-            a = np.empty(len(lay.data) * 2, np.float32)
-            lay.data.foreach_get('uv', a)
-            lay.data.foreach_set('uv', a * k)
-    if bone:
+    grp = ('noel' if SANTA_MODE else ('geyik' if CUR_GRP == 0 else 'kizak'))
+    TRIS[grp] = TRIS.get(grp, 0) + ntri(o)
+    if kind is GLOWS:
+        return GLOWS
+    paint(o, col2 if col2 is not None else col, 'Col2')
+    o['mat'] = mat or ('altin' if kind is GOLDS else 'boya')
+    o['grp'] = CUR_GRP
+    if dens is None:
+        dens = DENS.get(o.name.split('.')[0], 1.0)
+    # Doku sıklığı: UV metre cinsinden; Noel Baba ve kızak daha sık (Noel Baba ayrıca tasarım boyundan gerçek boya)
+    scale_uv(o, UV_DENS[CUR_GRP] * dens * (SANTA_S if SANTA_MODE else 1.0))
+    return MAIN
+
+
+def bind(o, bone, near, power):
+    if callable(bone):
+        bone(o)
+    elif bone:
         bind_rigid(o, bone)
     elif near:
         bind_near(o, near, power)
-    kind.append(o)
+
+
+def part(o, col, kind=None, bone=None, near=None, mat=None, col2=None, power=4.0, dens=None):
+    """Parçayı boya, yüzey türünü ver, kemiğe bağla. kind GLOWS: ışıklı ağ; GOLDS: altın (varsayılan yüzey). bone: kemik adı ya
+    da ağırlık işlevi; near: aday kemikler (uzaklıktan ağırlık). dens: doku sıklığı çarpanı."""
+    if kind is None:
+        kind = MAIN
+    dest = finish(o, col, kind, mat, col2, dens)
+    if TEMPLATE is not None and dest is MAIN:
+        TEMPLATE.append((o, bone, near, power))
+        return o
+    bind(o, bone, near, power)
+    dest.append(o)
     return o
+
+
+def bind_by(fn):
+    """Ağırlık işlevi: fn(g) → {kemik: ağırlık} (g model ekseni)."""
+    def f(o):
+        groups = {}
+        for v in o.data.vertices:
+            ws = fn(Vector(G(v.co)))
+            tot = sum(ws.values())
+            for n, w in ws.items():
+                if w / tot > 1e-3:
+                    g = groups.get(n) or o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
+                    groups[n] = g
+                    g.add([v.index], w / tot, 'REPLACE')
+    return f
 
 
 def pchip(xs, ys):
@@ -940,9 +1197,11 @@ def stations_ell(ctrl, table):
 
 
 # ================================================================ GEYİKLER
+# İki çeşit (soldaki ve sağdaki sıra): her çeşidin parçaları bir kez öndeki çiftte kurulur, öbür geyiklere kopyalanır. Kopyalar
+# aynı UV'yi paylaşır (dokuda dört kat yer). Gövde kas kütlelerinden (kalça, sağrı, kürek, göğüs, karın) voksel kabukla tek yüzey;
+# boyun altı yelesi, kuyruk, baş ve boynuzlar ayrı kabuklar. Kıl yönü köşe renginde (flowc): kürk deseni kıl boyunca uzar.
 # Gövde ve boyun kesitleri (şablon yerel ekseni: toynak altı y = 0, gövde ortası z = 0): (z, y merkez, yarı en, yarı yükseklik).
-# Baş ayrı süpürme (HEAD): boyun ucu başın içinde kalır.
-BODY = [(-0.78, 1.0, 0.04, 0.05), (-0.74, 1.0, 0.12, 0.14), (-0.66, 0.998, 0.185, 0.205), (-0.54, 0.99, 0.222, 0.24),
+BODY = [(-0.74, 1.0, 0.04, 0.05), (-0.7, 1.0, 0.12, 0.14), (-0.62, 0.998, 0.185, 0.205), (-0.52, 0.99, 0.222, 0.24),
         (-0.4, 0.983, 0.232, 0.25), (-0.22, 0.975, 0.236, 0.252), (0.02, 0.978, 0.25, 0.283), (0.25, 1.0, 0.248, 0.3),
         (0.42, 1.055, 0.212, 0.278)]
 NECK = [(0.54, 1.18, 0.16, 0.196), (0.64, 1.33, 0.128, 0.146), (0.72, 1.47, 0.108, 0.116), (0.8, 1.57, 0.098, 0.1),
@@ -951,6 +1210,7 @@ SPINE = BODY + NECK
 HEAD = [(0.755, 1.64, 0.045, 0.05), (0.775, 1.645, 0.078, 0.082), (0.82, 1.645, 0.094, 0.094), (0.88, 1.637, 0.095, 0.09),
         (0.94, 1.622, 0.083, 0.08), (1.0, 1.6, 0.07, 0.072), (1.06, 1.577, 0.061, 0.064), (1.11, 1.556, 0.057, 0.058),
         (1.15, 1.54, 0.054, 0.053), (1.175, 1.532, 0.045, 0.044), (1.19, 1.528, 0.02, 0.022)]
+DEER_EYE = Vector((0.077, 1.634, 0.93))
 
 
 def spine_at(lz):
@@ -965,46 +1225,140 @@ def spine_at(lz):
     return y, a, b
 
 
-def deer_body(d):
+def deer_vol(d, vols, c, r, rot=None, u=24, v=16):
+    vols.append(ellipsoid(deer_pt(d, c), tuple(x * d[4] for x in r), u, v, rot=rot, name='h'))
+
+
+def deer_torso(d):
     i, _x, _y, _z, sc, tone = d
     ctrl = [Vector((0.0, y, z)) for (z, y, _a, _b) in SPINE]
     ell = stations_ell(ctrl, SPINE)
-    o = sweep([deer_pt(d, p) for p in catmull(ctrl, 6)], None, seg=26, name=f'geyik{i}', lateral=(1, 0, 0),
-              ell=lambda t: tuple(x * sc for x in ell(t)))
+    vols = [sweep([deer_pt(d, p) for p in catmull(ctrl, 6)], None, seg=24, name='h', lateral=(1, 0, 0),
+                  ell=lambda t: tuple(x * sc for x in ell(t)))]
+    for s in (1, -1):
+        deer_vol(d, vols, (s * 0.1, 0.985, -0.56), (0.125, 0.205, 0.2), rot_x(-0.25))      # kalça (but)
+        deer_vol(d, vols, (s * 0.14, 1.07, 0.29), (0.08, 0.185, 0.115), rot_x(-0.45))     # kürek ve omuz kası
+        deer_vol(d, vols, (s * 0.128, 0.905, 0.33), (0.072, 0.1, 0.092))                  # dirsek üstü
+        deer_vol(d, vols, (s * 0.145, 0.92, -0.37), (0.075, 0.13, 0.11), rot_x(-0.5))     # but önü (diz kıvrımı)
+    deer_vol(d, vols, (0, 1.125, -0.5), (0.16, 0.1, 0.24))                                  # sağrı (leğen)
+    deer_vol(d, vols, (0, 1.27, 0.27), (0.075, 0.07, 0.17))                                 # cidago
+    deer_vol(d, vols, (0, 0.865, 0.37), (0.15, 0.14, 0.12))                                 # döş
+    deer_vol(d, vols, (0, 0.85, -0.05), (0.2, 0.13, 0.3))                                   # karın
+    o = remesh(merge_raw(vols, f'geyik{i}'), 0.0085 * sc, (0.5, 3))
 
     def shape(g, n):
         lx, ly, lz = deer_loc(d, g)
-        ax = abs(lx)
-        k = 0.017 * gauss(ax - 0.16, ly - 1.13, lz - 0.3, 0.09, 0.12, 0.12)       # kürek kemiği
-        k += 0.011 * gauss(ax - 0.15, ly - 0.9, lz - 0.34, 0.08, 0.1, 0.08)       # dirsek üstü
-        k += 0.022 * gauss(ax - 0.16, ly - 1.08, lz + 0.5, 0.09, 0.15, 0.15)      # sağrı
-        k += 0.012 * gauss(ax - 0.13, ly - 0.88, lz + 0.62, 0.08, 0.1, 0.09)      # uyluk arkası
-        if n.y < -0.45 and -0.52 < lz < -0.04:
-            k -= 0.026 * math.sin((lz + 0.52) / 0.48 * math.pi) * min(1.0, (-n.y - 0.45) * 3)   # karın içe çekik
-        if n.y < -0.3 and 0.12 < lz < 0.5:
-            k += 0.012 * math.sin((lz - 0.12) / 0.38 * math.pi)                     # derin göğüs
-        if abs(n.x) > 0.55 and -0.22 < lz < 0.22 and 0.84 < ly < 1.12:
-            k += 0.0028 * math.sin(lz * 72.0) * (abs(n.x) - 0.55) * 2.2              # kaburga
-        if 0.48 < lz < 0.84 and n.y < -0.2:
-            k += 0.012 * math.sin((lz - 0.48) / 0.36 * math.pi) * (0.6 + 0.4 * fbm(g * 40.0, 2, i))   # boyun altı yele
-        k += 0.0045 * fbm(g * 21.0, 2, i) + 0.0018 * fbm(g * 63.0, 1, i + 3)        # tüy öbekleri
+        k = 0.0
+        if abs(n.x) > 0.5 and -0.25 < lz < 0.2 and 0.82 < ly < 1.1:
+            k += 0.0022 * math.sin(lz * 70.0) * (abs(n.x) - 0.5) * 2.0                     # kaburga
+        k += 0.0038 * fbm(g * 17.0, 2, i) + 0.0014 * fbm(g * 52.0, 1, i + 3)             # tüy öbekleri
         return k * sc
     displace(o, shape)
+    decimate_to(o, 9500)
+    smart_uv(o)
+    me = o.data
+    THROAT = Vector((0.0, -0.6, 0.8))
 
-    def col(g, _vi):
+    def col(g, vi):
         lx, ly, lz = deer_loc(d, g)
         base, dark = mulc(DEER, tone), mulc(DEER_D, tone)
+        c = lerpc(base, lerpc(base, DEER_L, 0.35), 0.5 + 0.5 * fbm(Vector(g) * 3.0, 2, i))       # geniş ton lekeleri
         top = 1.0 + 0.2 * max(0.0, min(1.0, lz + 0.6))
-        c = lerpc(base, dark, sm((ly - top - 0.1) / 0.1) * sm((0.55 - lz) / 0.1))            # koyu sırt
-        c = lerpc(c, lerpc(DEER_L, RUFF, 0.25), sm((0.9 - ly) / 0.07) * sm((0.5 - lz) / 0.1))  # açık karın
-        c = lerpc(c, RUMP, sm((-0.6 - lz) / 0.05) * sm((1.12 - ly) / 0.08))                    # beyaz sağrı
+        c = lerpc(c, dark, sm((ly - top - 0.1) / 0.1) * sm((0.55 - lz) / 0.1))                      # koyu sırt
+        c = lerpc(c, lerpc(DEER_L, RUFF, 0.35), 0.55 * sm((ly - 0.86) / 0.04) * sm((0.94 - ly) / 0.04) * sm((0.2 - lz) / 0.1)
+                  * sm((lz + 0.5) / 0.1))                                                          # açık böğür çizgisi
+        c = lerpc(c, dark, sm((0.84 - ly) / 0.06) * sm((0.3 - lz) / 0.1) * sm((lz + 0.45) / 0.1))  # koyu karın
+        c = lerpc(c, RUMP, sm((-0.6 - lz) / 0.05) * sm((1.12 - ly) / 0.08))                         # beyaz sağrı
         c = lerpc(c, dark, sm((-0.66 - lz) / 0.04) * sm((ly - 1.1) / 0.05))
-        mane = sm((lz - 0.44) / 0.06) * sm((1.04 + (lz - 0.3) * 1.3 - ly) / 0.05)
-        c = lerpc(c, lerpc(RUFF, DEER_L, 0.12), mane)                                            # boyun yelesi
-        c = lerpc(c, dark, sm((lz - 0.8) / 0.06) * (1 - mane))
-        return c
-    part(o, col, near=[f'g{i}_govde', f'g{i}_boyun', f'g{i}_bas'], mat='kurk', power=5)
+        # Boyun: üstü ve yanları açık gri-kahve, altı (boğaz, yelenin kökü) krem; omuzda yavaş geçiş
+        neck = sm((lz - 0.36) / 0.16)
+        under = sm((Vector(G(me.vertices[vi].normal)).dot(THROAT) - 0.05) / 0.5)
+        nc = lerpc(lerpc(base, DEER_L, 0.5), lerpc(RUFF, DEER_L, 0.2), under * 0.9)
+        return lerpc(c, nc, neck)
+
+    def flow(g):
+        lx, ly, lz = deer_loc(d, g)
+        w = sm((lz - 0.38) / 0.12)
+        return (0.0, -0.45 - 0.55 * w, -1.0 + 1.3 * w)          # gövdede geriye ve aşağı, boyunda aşağı ve öne
+    part(o, col, near=[f'g{i}_govde', f'g{i}_boyun', f'g{i}_bas'], mat='post', col2=flowc(o, flow), power=5, dens=1.0)
     return o
+
+
+_SP_CTRL = [Vector((0.0, y, z)) for (z, y, _a, _b) in SPINE]
+_SP_PATH = catmull(_SP_CTRL, 6)
+_SP_ELL = stations_ell(_SP_CTRL, SPINE)
+_SP_L = [0.0]
+for _k in range(1, len(_SP_PATH)):
+    _SP_L.append(_SP_L[-1] + (_SP_PATH[_k] - _SP_PATH[_k - 1]).length)
+
+
+def neck_at(zc):
+    """Gövde-boyun ekseninin z'deki noktası: (merkez, teğet, aşağı-öne kesit ekseni N, yarı en, yarı yükseklik) — süpürmenin
+    kesitiyle aynı (boyun eğik: alt yüzü kesitin N yönünde, düşeyde değil)."""
+    n = len(_SP_PATH)
+    k = min(range(n), key=lambda j: abs(_SP_PATH[j].z - zc))
+    T = (_SP_PATH[min(k + 1, n - 1)] - _SP_PATH[max(k - 1, 0)]).normalized()
+    a, b = _SP_ELL(_SP_L[k] / _SP_L[-1])
+    return _SP_PATH[k].copy(), T, Vector((0.0, -T.z, T.y)), a, b
+
+
+def deer_mane(d, rnd):
+    """Boyun altı yelesi: boğazdan göğse boynun alt yüzünde kök sırtı, aşağı ve biraz geriye sarkan kalın tutamlar (tek kabuk).
+    Gerdanlığın çevresinde kısa (çıngıraklar örtülmesin), boğazda ve göğüste uzun."""
+    i, _x, _y, _z, sc, tone = d
+    ridge = []
+    for k in range(13):
+        C, T, N, a, b = neck_at(0.42 + 0.44 * k / 12)
+        ridge.append(deer_pt(d, tuple(C + N * (b * 0.93))))
+    vols = [sweep(ridge, lambda t: 0.046 * sc * (0.55 + 0.45 * math.sin(math.pi * min(1.0, t * 1.12))), seg=16, name='h')]
+    down, B = Vector((0.0, -1.0, 0.0)), Vector((1.0, 0.0, 0.0))
+    for k in range(120):
+        zc = rnd.uniform(0.42, 0.86)
+        C, T, N, a, b = neck_at(zc)
+        phi = max(-1.2, min(1.2, rnd.gauss(0.0, 0.55)))
+        nrm = (B * (math.sin(phi) / a) + N * (math.cos(phi) / b)).normalized()          # kesit elipsinin dış normali
+        root = C + B * (a * 0.92 * math.sin(phi)) + N * (b * 0.92 * math.cos(phi))
+        collar = 0.555 < zc < 0.665
+        L = (rnd.uniform(0.025, 0.04) if collar else rnd.uniform(0.065, 0.13) * (1.0 if zc < 0.62 else 0.85)) * (1 - 0.45 * abs(math.sin(phi)))
+        r0 = rnd.uniform(0.017, 0.027) * (0.8 if collar else 1.0)
+        dirv = (nrm * 0.5 + down * 0.9 + B * (math.sin(phi) * 0.15) + Vector((0.0, 0.0, rnd.uniform(-0.05, 0.15)))).normalized()
+        bend = down * (L * 0.2)
+        path = catmull([root - nrm * 0.015, root + dirv * (L * 0.4), root + dirv * (L * 0.75) + bend * 0.5, root + dirv * L + bend], 4)
+        wd = r0 * rnd.uniform(1.9, 2.6)                    # geniş, üst üste binen tutamlar: arada boşluk kalmasın
+        vols.append(sweep([deer_pt(d, tuple(p)) for p in path], None, seg=10, name='h', lateral=tuple(T),
+                          ell=lambda t, r0=r0, wd=wd: (wd * sc * max(0.3, 1 - t ** 2.2), r0 * 0.7 * sc * max(0.35, 1 - t ** 1.5))))
+    o = remesh(merge_raw(vols, f'yele{i}'), 0.0036 * sc, (0.5, 3))
+    displace(o, lambda g, n: 0.0014 * sc * fbm(Vector((g[0] * 150.0, g[1] * 14.0, g[2] * 150.0)), 2, i))   # kıl oyukları
+    decimate_to(o, 9000)          # 5000'de tutamlar köşeli yassı kıymıklara dönüyordu (yakında kâğıt saçak gibi)
+    smart_uv(o)
+    rootline = [Vector(deer_pt(d, tuple(neck_at(0.42 + 0.44 * k / 20)[0] + neck_at(0.42 + 0.44 * k / 20)[2]
+                                        * neck_at(0.42 + 0.44 * k / 20)[4]))) for k in range(21)]
+
+    def col(g, _vi):
+        dist = min((Vector(g) - p).length for p in rootline) / sc
+        c = lerpc(lerpc(RUFF, DEER_L, 0.55), lerpc(RUFF, DEER_L, 0.12), sm((dist - 0.015) / 0.09))   # kökte boynun rengi, uçta krem
+        return lerpc(c, mulc(c, 0.92), 0.5 + 0.5 * fbm(Vector(g) * 40.0, 2, i))
+    part(o, col, near=[f'g{i}_boyun', f'g{i}_govde', f'g{i}_bas'], mat='post', col2=flowc(o, lambda g: (0.0, -1.0, 0.15)), power=5,
+         dens=1.15)
+
+
+def deer_tail(d, rnd):
+    """Kuyruk: kısa, yassı, yukarı kalkık; altı ve kenarları beyaz kabarık saçak."""
+    i, _x, _y, _z, sc, tone = d
+    vols = []
+    deer_vol(d, vols, (0, 1.06, -0.8), (0.042, 0.03, 0.07), rot_x(0.75), 18, 12)
+    for k in range(12):
+        a = -1.2 + 2.4 * k / 11
+        root = Vector((math.sin(a) * 0.03, 1.05 - 0.01 * math.cos(a), -0.79 - 0.03 * math.cos(a)))
+        dirv = Vector((math.sin(a) * 0.7, -0.35 + rnd.uniform(-0.1, 0.1), -0.8)).normalized()
+        L = rnd.uniform(0.045, 0.07)
+        path = catmull([root, root + dirv * (L * 0.5) + Vector((0, 0.006, 0)), root + dirv * L], 4)
+        vols.append(sweep([deer_pt(d, tuple(p)) for p in path], lambda t: 0.011 * sc * max(0.25, 1 - t), seg=8, name='h'))
+    o = remesh(merge_raw(vols, f'kuyruk{i}'), 0.003 * sc, (0.5, 2))
+    decimate_to(o, 1200)
+    smart_uv(o)
+    part(o, lambda g, vi: lerpc(RUMP, mulc(DEER_D, tone), sm((deer_loc(d, g)[1] - 1.075) / 0.02)),
+         near=[f'g{i}_kuyruk', f'g{i}_govde'], mat='post', col2=flowc(o, lambda g: (0.0, -0.4, -1.0)), power=6, dens=1.2)
 
 
 def cup_leaf(c, rad, rot, depth=1.5, u=14, v=10, name='kulak'):
@@ -1026,151 +1380,228 @@ def cup_leaf(c, rad, rot, depth=1.5, u=14, v=10, name='kulak'):
 
 
 def deer_head(d, rnd):
+    """Baş: kafatası, çiğneme kasları, kaş kemeri, boynuz kaideleri, geniş kıllı üst dudak, alt çene (tek kabuk); göz yuvası, göz önü
+    bezi, burun delikleri, ağız çizgisi oyulur. Kulaklar, gözler (kirpikli kapak) ve boynuzlar ayrı."""
     i, _x, _y, _z, sc, tone = d
     ctrl = [Vector((0.0, y, z)) for (z, y, _a, _b) in HEAD]
     ell = stations_ell(ctrl, HEAD)
-    o = sweep([deer_pt(d, p) for p in catmull(ctrl, 6)], None, seg=24, name=f'bas{i}', lateral=(1, 0, 0),
-              ell=lambda t: tuple(x * sc for x in ell(t)))
+    vols = [sweep([deer_pt(d, p) for p in catmull(ctrl, 6)], None, seg=24, name='h', lateral=(1, 0, 0),
+                  ell=lambda t: tuple(x * sc for x in ell(t)))]
+    deer_vol(d, vols, (0, 1.648, 0.855), (0.08, 0.07, 0.092))                      # kafatası
+    for s in (1, -1):
+        deer_vol(d, vols, (s * 0.05, 1.586, 0.9), (0.036, 0.046, 0.07), rot_x(0.3))  # çiğneme kası
+        deer_vol(d, vols, (s * 0.05, 1.671, 0.91), (0.032, 0.016, 0.03))             # kaş kemeri
+        deer_vol(d, vols, (s * 0.048, 1.68, 0.815), (0.022, 0.018, 0.022))           # boynuz kaidesi
+        deer_vol(d, vols, (s * 0.026, 1.55, 1.15), (0.028, 0.025, 0.036))            # burun kanadı
+    deer_vol(d, vols, (0, 1.531, 1.158), (0.046, 0.026, 0.036))                      # üst dudak
+    deer_vol(d, vols, (0, 1.502, 1.1), (0.03, 0.02, 0.055), rot_x(0.12))             # alt çene
+    deer_vol(d, vols, (0, 1.53, 0.92), (0.045, 0.04, 0.075))                         # çene altı
+    o = remesh(merge_raw(vols, f'bas{i}'), 0.0040 * sc, (0.5, 2))
 
     def shape(g, n):
         lx, ly, lz = deer_loc(d, g)
         ax = abs(lx)
-        k = 0.008 * gauss(ax - 0.058, ly - 1.668, lz - 0.915, 0.03, 0.018, 0.035)     # kaş kemeri
-        k -= 0.007 * gauss(ax - 0.078, ly - 1.63, lz - 0.93, 0.022, 0.02, 0.022)      # göz çukuru
-        k += 0.008 * gauss(ax - 0.07, ly - 1.585, lz - 0.89, 0.03, 0.035, 0.06)       # yanak
-        k -= 0.008 * gauss(ax - 0.024, ly - 1.54, lz - 1.18, 0.012, 0.012, 0.012)     # burun delikleri
-        k += 0.004 * gauss(lx, ly - 1.6, lz - 1.04, 0.02, 0.02, 0.07)                 # burun sırtı
-        k += 0.005 * gauss(lx, ly - 1.495, lz - 1.12, 0.035, 0.02, 0.04)              # çene
-        k += 0.0015 * fbm(g * 50.0, 2, i)
+        k = -0.006 * gauss(ax - 0.07, ly - 1.634, lz - 0.93, 0.02, 0.017, 0.022)       # göz yuvası
+        k -= 0.0045 * gauss(ax - 0.066, ly - 1.618, lz - 0.975, 0.008, 0.011, 0.016)   # göz önü bezi
+        k -= 0.012 * gauss(ax - 0.027, ly - 1.546, lz - 1.186, 0.008, 0.01, 0.011)     # burun deliği
+        if lz > 1.04 and abs(n.y) < 0.75:
+            k -= 0.0035 * gauss(0, ly - (1.512 + 0.1 * (lz - 1.06)), 0, 1, 0.0035, 1) * sm((lz - 1.04) / 0.03)   # ağız çizgisi
+        k += 0.0012 * fbm(g * 60.0, 2, i)
         return k * sc
     displace(o, shape)
-    eye = Vector((0.078, 1.632, 0.93))
+    decimate_to(o, 6000)
+    smart_uv(o)
 
     def col(g, _vi):
         lx, ly, lz = deer_loc(d, g)
         c = mulc(DEER, tone)
         c = lerpc(c, mulc(DEER_D, tone), sm((ly - 1.64) / 0.04))
         c = lerpc(c, mulc(MUZZLE, tone), sm((lz - 0.98) / 0.1))
-        c = lerpc(c, lerpc(DEER_L, RUFF, 0.4), sm((1.565 - ly) / 0.03) * sm((1.05 - lz) / 0.1))
-        e = (Vector((abs(lx), ly, lz)) - eye).length
-        c = lerpc(c, mulc(DEER_D, tone * 0.8), sm((0.036 - e) / 0.014))
-        return lerpc(c, DNOSE, sm((lz - 1.152) / 0.014))
-    part(o, col, near=[f'g{i}_boyun', f'g{i}_bas'], mat='kurk', power=6)
+        c = lerpc(c, lerpc(DEER_L, RUFF, 0.45), sm((1.56 - ly) / 0.03) * sm((1.08 - lz) / 0.1))          # açık çene altı
+        e = (Vector((abs(lx), ly, lz)) - DEER_EYE).length
+        c = lerpc(c, lerpc(DEER_L, RUFF, 0.3), 0.6 * sm((0.03 - abs(e - 0.026)) / 0.01))                 # göz çevresinde açık halka
+        c = lerpc(c, mulc(DEER_D, tone * 0.7), sm((0.02 - e) / 0.01))
+        return lerpc(c, DNOSE, sm((lz - 1.15) / 0.018) * sm((ly - 1.52) / 0.02))
+    part(o, col, near=[f'g{i}_boyun', f'g{i}_bas'], mat='post', col2=flowc(o, lambda g: (0.0, -0.35, -1.0)), power=6, dens=1.9)
     for sd in (1, -1):
-        # Kulak: başın arkasında yana açılan çukur yaprak; içi açık renk
+        # Kulak: başın arkasında yana açılan çukur yaprak; içi açık renk, kenarı koyu
         rot = rot_z(sd * -1.05) @ rot_x(0.55)
-        ear, inside = cup_leaf(deer_pt(d, (sd * 0.1, 1.668, 0.8)), (0.034 * sc, 0.088 * sc, 0.022 * sc), rot)
-        part(ear, lambda g, vi, ins=inside: EAR_IN if vi in ins else mulc(DEER_D, tone), bone=f'g{i}_bas', mat='kurk')
-        # Göz: parlak koyu küre, çevresinde göz kapağı
-        ec = deer_pt(d, (sd * eye.x, eye.y, eye.z))
-        part(ellipsoid(ec, (0.018 * sc, 0.017 * sc, 0.018 * sc), 12, 8, name='goz'), EYE, bone=f'g{i}_bas', mat='goz')
-        part(torus(ec, (sd, 0.15, 0.35), 0.018 * sc, 0.0045 * sc, 16, 6, name='kapak'), mulc(DEER_D, tone * 0.85), bone=f'g{i}_bas', mat='kurk')
+        ear, inside = cup_leaf(deer_pt(d, (sd * 0.1, 1.668, 0.8)), (0.036 * sc, 0.09 * sc, 0.024 * sc), rot, u=14, v=10)
+        part(ear, lambda g, vi, ins=inside: EAR_IN if vi in ins else mulc(DEER_D, tone), bone=f'g{i}_bas', mat='post',
+             col2=flowc(ear, lambda g: (0.0, 1.0, 0.0)), dens=1.6)
+        # Göz: iri, koyu, parlak; üstte kirpikli kapak, altta ince kapak
+        ec = Vector(deer_pt(d, (sd * DEER_EYE.x, DEER_EYE.y, DEER_EYE.z)))
+        part(ellipsoid(tuple(ec), (0.019 * sc, 0.0175 * sc, 0.019 * sc), 14, 10, name='goz'),
+             lambda g, vi, ec=ec: lerpc(0x3A2416, 0x0C0908, sm((Vector(g) - ec).length / (0.019 * sc) * 1.4 - 0.2)),
+             bone=f'g{i}_bas', mat='goz', dens=2.0)
+        part(torus(tuple(ec), (sd, 0.15, 0.35), 0.0185 * sc, 0.0045 * sc, 16, 6, name='kapak'), mulc(DEER_D, tone * 0.7),
+             bone=f'g{i}_bas', mat='kurk', dens=1.6)
+        for j in range(7):
+            a = math.radians(-50 + 100 * j / 6)
+            q = Vector((sd * (DEER_EYE.x + 0.004), DEER_EYE.y + 0.016 * math.cos(a), DEER_EYE.z + 0.016 * math.sin(a)))
+            tip = q + Vector((sd * 0.012, 0.005, 0.006 * math.sin(a)))
+            part(sweep([deer_pt(d, tuple(q)), deer_pt(d, tuple(tip))], lambda t: 0.0016 * sc * (1 - 0.8 * t), seg=5, name='kirpik'),
+                 0x15100C, bone=f'g{i}_bas', mat='kurk', dens=0.6)
         antler(d, sd, rnd)
-    # Kuyruk: kısa, kabarık, krem; yalnız sırtı kahve (arkadan bakınca sağrının ortasında koyu delik gibi duruyordu)
-    tail = ellipsoid(deer_pt(d, (0, 1.0, -0.8)), (0.055 * sc, 0.075 * sc, 0.062 * sc), 14, 10, rot=rot_x(0.6), name='kuyruk')
-    fluff(tail, 0.008 * sc, 60.0, i)
-    part(tail, lambda g, vi: lerpc(RUMP, lerpc(RUMP, mulc(DEER, tone), 0.6), sm((deer_loc(d, g)[1] - 1.035) / 0.03)),
-         near=[f'g{i}_kuyruk', f'g{i}_govde'], mat='bkurk')
-    # Boyun altındaki uzun beyaz yele: sarkan kıl tutamları
-    for k in range(28):
-        u = rnd.uniform(0.0, 1.0)
-        lz = 0.5 + 0.34 * u
-        yc, a, b = spine_at(lz)
-        lx = rnd.uniform(-0.75, 0.75) * a * (1 - 0.3 * u)
-        ly = yc - b * 0.9 * math.sqrt(max(0.0, 1 - (lx / a) ** 2)) + 0.012
-        root = Vector(deer_pt(d, (lx, ly, lz)))
-        L = rnd.uniform(0.07, 0.15) * sc * (1 - 0.35 * abs(lx) / a)
-        o2 = curl(root, (lx * 0.6, -1.0, 0.35 + 0.3 * u), (rnd.choice((-1, 1)) * 0.5, 0, 1), L, 0.012 * sc, 0.6, 0.0095 * sc, seg=5, name='yele')
-        part(o2, lerpc(RUFF, DEER_L, rnd.uniform(0.0, 0.25)), near=[f'g{i}_boyun', f'g{i}_govde', f'g{i}_bas'], mat='sac')
+    return o
+
+
+# Bacak eklemleri: (x, y, z, yarı en, yarı derinlik); kemiklerin eklemleriyle aynı yerde
+LEG_F = [(0.13, 1.0, 0.33, 0.085, 0.1), (0.135, 0.85, 0.36, 0.07, 0.088), (0.135, 0.72, 0.36, 0.056, 0.07),
+         (0.135, 0.56, 0.372, 0.042, 0.054), (0.135, 0.42, 0.385, 0.038, 0.05), (0.135, 0.36, 0.385, 0.03, 0.04),
+         (0.135, 0.15, 0.385, 0.024, 0.032), (0.135, 0.09, 0.398, 0.031, 0.04), (0.135, 0.06, 0.418, 0.029, 0.034)]
+LEG_H = [(0.1, 1.0, -0.46, 0.1, 0.12), (0.12, 0.85, -0.39, 0.085, 0.11), (0.13, 0.72, -0.33, 0.065, 0.085),
+         (0.138, 0.58, -0.47, 0.048, 0.075), (0.14, 0.46, -0.59, 0.036, 0.058), (0.14, 0.4, -0.595, 0.03, 0.045),
+         (0.14, 0.15, -0.555, 0.024, 0.032), (0.14, 0.09, -0.54, 0.032, 0.04), (0.14, 0.06, -0.52, 0.03, 0.034)]
+
+
+def hoof_toe(d, c, sd, h, front):
+    """Ren geyiğinin geniş, yuvarlak toynağının bir yarısı: tabanı düz, iç yüzü düz, ucu öne sivri."""
+    sc = d[4]
+    o = ellipsoid(deer_pt(d, c), (0.028 * sc, 0.032 * sc, 0.056 * sc), 16, 10, name='toynak')
+    cc = Vector(deer_pt(d, c))
+    for v in o.data.vertices:
+        q = Vector(G(v.co)) - cc
+        x, y, z = q.x / sc, q.y / sc, q.z / sc
+        if y < -0.012:
+            y = -0.012 - (y + 0.012) * 0.15                       # düz taban
+        if x * h * sd < 0:
+            x *= 0.45                                             # iç yüz (yarığa bakan) düz
+        z *= 1.0 + 0.12 * max(0.0, z / 0.056)                     # öne sivri
+        y += 0.006 * max(0.0, -z / 0.056)                         # topuk hafif yukarıda
+        p = cc + Vector((x, y, z)) * sc
+        v.co = P(p.x, p.y, p.z)
+    o.data.update()
+    return o
 
 
 def deer_leg(d, side, front):
     i, _x, _y, _z, sc, tone = d
     sd = 1 if side == 'L' else -1
-    if front:
-        J = [(0.13, 1.0, 0.33, 0.1), (0.135, 0.85, 0.36, 0.088), (0.135, 0.72, 0.36, 0.07), (0.135, 0.56, 0.372, 0.052),
-             (0.135, 0.42, 0.385, 0.048), (0.135, 0.36, 0.385, 0.04), (0.135, 0.15, 0.385, 0.031), (0.135, 0.09, 0.398, 0.039),
-             (0.135, 0.06, 0.418, 0.034)]
-        pre = f'on{side}'
-    else:
-        J = [(0.1, 1.0, -0.46, 0.12), (0.12, 0.85, -0.39, 0.105), (0.13, 0.72, -0.33, 0.085), (0.138, 0.58, -0.47, 0.066),
-             (0.14, 0.46, -0.59, 0.052), (0.14, 0.4, -0.595, 0.043), (0.14, 0.15, -0.555, 0.031), (0.14, 0.09, -0.54, 0.039),
-             (0.14, 0.06, -0.52, 0.034)]
-        pre = f'ar{side}'
-    ctrl = [Vector((sd * x, y, z)) for (x, y, z, _r) in J]
+    J = LEG_F if front else LEG_H
+    pre = f'on{side}' if front else f'ar{side}'
+    ctrl = [Vector((sd * x, y, z)) for (x, y, z, _a, _b) in J]
     L = [0.0]
     for k in range(1, len(ctrl)):
         L.append(L[-1] + (ctrl[k] - ctrl[k - 1]).length)
-    R = [(L[k] / L[-1], J[k][3]) for k in range(len(J))]
+    ts = [L[k] / L[-1] for k in range(len(J))]
+    fa, fb = pchip(ts, [r[3] for r in J]), pchip(ts, [r[4] for r in J])
+    o = sweep([deer_pt(d, p) for p in catmull(ctrl, 5)], None, seg=14, name=f'bacak{i}{pre}', lateral=(1, 0, 0),
+              ell=lambda t: (fa(t) * sc, fb(t) * sc))
 
-    def rad(t):
-        for k in range(len(R) - 1):
-            if R[k][0] <= t <= R[k + 1][0]:
-                u = sm((t - R[k][0]) / max(R[k + 1][0] - R[k][0], 1e-9))
-                return (R[k][1] + (R[k + 1][1] - R[k][1]) * u) * sc
-        return R[-1][1] * sc
-    o = sweep([deer_pt(d, p) for p in catmull(ctrl, 4)], rad, seg=12, name=f'bacak{i}{pre}')
-    displace(o, lambda g, n: 0.002 * sc * fbm(g * 45.0, 2, i))
+    def shape(g, n):
+        lx, ly, lz = deer_loc(d, g)
+        k = 0.0
+        if front:
+            k += 0.005 * gauss(0, ly - 0.43, 0, 1, 0.03, 1) * max(0.0, n.z)                 # diz (bilek) önde
+            k += 0.006 * gauss(0, ly - 0.75, 0, 1, 0.1, 1) * max(0.0, n.z + 0.3)            # ön kol kası
+        else:
+            k += 0.013 * gauss(0, ly - 0.47, 0, 1, 0.025, 1) * max(0.0, -n.z - 0.2)         # topuk sivrisi
+            k += 0.004 * gauss(0, ly - 0.57, 0, 1, 0.07, 1) * max(0.0, -n.z - 0.5)          # aşil kirişi
+            k += 0.007 * gauss(0, ly - 0.66, 0, 1, 0.07, 1) * max(0.0, -n.z)                # baldır kası
+        k += 0.0025 * gauss(0, ly - 0.25, 0, 1, 0.08, 1) * max(0.0, -n.z - 0.4)              # incik arkasında kiriş
+        fringe = sm((ly - 0.065) / 0.02) * sm((0.17 - ly) / 0.035)
+        k += fringe * 0.0065 * (0.45 + 0.7 * fbm(Vector((g[0] * 120.0, g[1] * 30.0, g[2] * 120.0)), 2, i))   # toynak üstü saçak
+        k += 0.0015 * fbm(g * 45.0, 2, i)
+        return k * sc
+    displace(o, shape)
 
     def col(g, _vi):
         ly = deer_loc(d, g)[1]
         c = mulc(lerpc(DEER_D, DEER, sm((ly - 0.6) / 0.25)), tone)
         c = lerpc(mulc(LEG, tone), c, sm((ly - 0.44) / 0.12))
-        return lerpc(c, RUMP, sm((0.15 - ly) / 0.03) * sm((ly - 0.07) / 0.02))    # toynak üstünde beyaz çorap
-    part(o, col, near=[f'g{i}_govde', f'g{i}_{pre}_a', f'g{i}_{pre}_b', f'g{i}_{pre}_c'], mat='kurk_dik', power=5)
-    # Çatal toynak (iki yarım) ve arkada iki mahmuz tırnağı
+        return lerpc(c, RUMP, sm((0.16 - ly) / 0.03) * sm((ly - 0.065) / 0.02))    # toynak üstünde beyaz çorap
+    part(o, col, near=[f'g{i}_govde', f'g{i}_{pre}_a', f'g{i}_{pre}_b', f'g{i}_{pre}_c'], mat='post',
+         col2=flowc(o, lambda g: (0.0, -1.0, 0.0)), power=5, dens=1.0)
+    # Çatal toynak (iki geniş yarım) ve arkada iki mahmuz tırnağı
     z0 = 0.44 if front else -0.5
     for h in (-1, 1):
-        hp = deer_pt(d, (sd * 0.135 + h * 0.025, 0.036, z0 + 0.008))
-        part(ellipsoid(hp, (0.024 * sc, 0.036 * sc, 0.052 * sc), 12, 8, rot=rot_y(h * 0.12), name='toynak'), HOOF, bone=f'g{i}_{pre}_c', mat='toynak')
-        part(ellipsoid(deer_pt(d, (sd * 0.135 + h * 0.03, 0.1, z0 - 0.05)), (0.011 * sc, 0.016 * sc, 0.017 * sc), 8, 6, name='mahmuz'),
-             HOOF, bone=f'g{i}_{pre}_c', mat='toynak')
+        part(hoof_toe(d, (sd * 0.135 + h * 0.027, 0.034, z0 + 0.006), sd, h, front), HOOF, bone=f'g{i}_{pre}_c', mat='toynak', dens=1.1)
+        part(ellipsoid(deer_pt(d, (sd * 0.135 + h * 0.03, 0.1, z0 - 0.05)), (0.011 * sc, 0.017 * sc, 0.018 * sc), 10, 6,
+                       rot=rot_x(-0.5), name='mahmuz'), HOOF, bone=f'g{i}_{pre}_c', mat='toynak', dens=0.8)
 
 
 def antler(d, sd, rnd):
-    """Ren geyiği boynuzu: ana dal yukarı-geri kalkar, tepede öne dönüp kürekleşir (3 uç); önde yassı kaş küreği (bir yanda büyük),
-    ortada öne bakan dal, arkada kısa dal; dipte pürüzlü taç."""
+    """Ren geyiği boynuzu (tek kabuk): pürüzlü taç; kalın ana dal yana-geriye kalkıp yukarı ve öne kıvrılır, tepede geniş yassı kürek
+    (beş uç: öne, yukarı, geriye yelpaze); arkada sırt uçları; önde dik kaş küreği (bir yanda büyük, parmaklı), üstünde öne bakan dal
+    (ucu küçük kürek, üç uç). Renk dipte koyu kahve, gövdede açık kahve, uçlar cilalı fildişi; dal boyunca oluklar (Col2 yönü)."""
     i, _x, _y, _z, sc, _t = d
-    k = rnd.uniform(0.9, 1.1)
-    base = Vector((sd * 0.048, 1.672, 0.815))
-    ctrl = [base, base + Vector((sd * 0.035, 0.11 * k, -0.05)), base + Vector((sd * 0.11, 0.28 * k, -0.15 * k)),
-            base + Vector((sd * 0.19, 0.45 * k, -0.19 * k)), base + Vector((sd * 0.24, 0.61 * k, -0.14 * k)),
-            base + Vector((sd * 0.25, 0.73 * k, -0.04 * k)), base + Vector((sd * 0.22, 0.81 * k, 0.08 * k))]
-    beam = catmull(ctrl, 7)
+    k = rnd.uniform(0.95, 1.06)
+    big = sd == (1 if i % 2 == 0 else -1)
+    V3 = lambda x, y, z: Vector((x, y, z))
+    base = V3(sd * 0.048, 1.682, 0.815)
+    ctrl = [base, base + V3(sd * 0.035, 0.085 * k, -0.05 * k), base + V3(sd * 0.095, 0.21 * k, -0.14 * k),
+            base + V3(sd * 0.15, 0.35 * k, -0.2 * k), base + V3(sd * 0.185, 0.48 * k, -0.19 * k),
+            base + V3(sd * 0.195, 0.59 * k, -0.12 * k), base + V3(sd * 0.18, 0.67 * k, -0.03 * k)]
+    beam = catmull(ctrl, 8)
+    nb = len(beam) - 1
+    FB = frames([Vector(p) for p in beam], (1, 0, 0))
+    paths, tips, vols = [beam], [beam[-1]], []
 
-    def bell(t):
-        r = (0.03 - 0.013 * t) * sc
-        palm = sm((t - 0.72) / 0.18)
-        return r * (1 + 1.5 * palm), r * (1 - 0.45 * palm)
-    parts = [sweep([deer_pt(d, tuple(p)) for p in beam], None, seg=10, name=f'boynuz{i}', lateral=(0, 0, 1), ell=bell)]
-    t0 = (beam[1] - beam[0]).normalized()
-    parts.append(torus(deer_pt(d, tuple(base + t0 * 0.012)), tuple(t0), 0.031 * sc, 0.009 * sc, 14, 6, name='tac'))
+    def beam_ell(t):
+        # Tepede yassılaşan taç, uca doğru yine sivrilir (eskiden uç 7 cm enli düz kesik bitiyordu: açık renkli ucuyla kırık tahta gibi)
+        r = 0.025 - 0.011 * t
+        palm = sm((t - 0.6) / 0.2) * (1.0 - sm((t - 0.86) / 0.14))
+        return r * (1 - 0.2 * palm), r * (1 + 1.1 * palm)
+    vols.append(sweep([deer_pt(d, tuple(p)) for p in beam], None, seg=14, name='h', lateral=(1, 0, 0),
+                      ell=lambda t: tuple(x * sc for x in beam_ell(t))))
 
-    def tine(q, dirv, L, r0, r1=0.004, bend=0.25):
+    def at(t, side=0.0):
+        """Dalın t'deki noktası; side ±1: kürek kenarı (+ ön, − arka)."""
+        j = min(nb, int(round(t * nb)))
+        return beam[j] + FB[j][1] * (side * beam_ell(t)[1] * 0.8)
+
+    def tine(q, dirv, L, r0, r1=0.0034, bend=0.25, ell=None):
         dirv = Vector(dirv).normalized()
         up = Vector((0, 1, 0))
-        path = catmull([q, q + dirv * L * 0.5 + up * (L * bend * 0.3), q + dirv * L + up * (L * bend)], 4)
-        return sweep([deer_pt(d, tuple(p)) for p in path], lambda t: (r0 + (r1 - r0) * t) * sc, seg=7, name='dal')
-    nb = len(beam) - 1
-    at = lambda t: beam[min(nb, int(t * nb))]
-    # Kaş küreği: tabandan öne, yüzün üstüne uzanan dik yassı kürek (büyüğü bir yanda)
-    big = sd == (1 if i % 2 == 0 else -1)
-    q0 = at(0.08)
-    blade = catmull([q0, q0 + Vector((-sd * 0.02, 0.035, 0.09)), q0 + Vector((-sd * 0.04, 0.03 if big else 0.05, 0.19 if big else 0.12))], 4)
-    hgt = 0.045 if big else 0.018
-    parts.append(sweep([deer_pt(d, tuple(p)) for p in blade], None, seg=8, name='kurek', lateral=(1, 0, 0),
-                       ell=lambda t: (0.007 * sc, (0.012 + hgt * math.sin(min(t, 0.92) * math.pi)) * sc)))
+        pts = catmull([q - dirv * 0.012, q + dirv * (L * 0.5) + up * (L * bend * 0.3), q + dirv * L + up * (L * bend)], 6)
+        paths.append(pts)
+        tips.append(pts[-1])
+        if ell:
+            vols.append(sweep([deer_pt(d, tuple(p)) for p in pts], None, seg=12, name='h', lateral=(1, 0, 0), ell=ell))
+        else:
+            vols.append(sweep([deer_pt(d, tuple(p)) for p in pts], lambda t: (r0 + (r1 - r0) * t ** 0.85) * sc, seg=10, name='h'))
+        return pts
+    # Kaş küreği: dipten öne ve hafif aşağı, yüzün üstünde dik duran yassı kürek; büyüğünde önde dört parmak
+    q0 = at(0.05)
     if big:
-        for j in range(3):
-            q = blade[-1] + Vector((0, 0.03 - 0.03 * j, -0.01 * j))
-            parts.append(tine(q, (-sd * 0.1, 0.3 - 0.4 * j, 1.0), 0.04, 0.008, 0.003, 0.1))
-    parts.append(tine(at(0.3), (sd * 0.15, 0.45, 0.9), 0.19 * k, 0.018))
-    parts.append(tine(at(0.55), (sd * 0.25, 0.55, -0.75), 0.1 * k, 0.013))
-    for j, (dx, dy, dz, L) in enumerate(((0.2, 1.0, 0.25, 0.13), (0.1, 0.8, 0.7, 0.15), (-0.05, 0.4, 1.0, 0.12))):
-        parts.append(tine(at(0.84 + 0.07 * j), (sd * dx, dy, dz), L * k, 0.014, 0.004, 0.2))
-    for o in parts:
-        o2 = displace(o, lambda g, n: 0.0015 * sc * fbm(g * 90.0, 2, i))
-        part(o2, lambda g, vi: lerpc(ANT0, ANT1, (deer_loc(d, g)[1] - 1.7) / 0.7), bone=f'g{i}_bas', mat='boynuz')
+        bl = tine(q0, (-sd * 0.22, 0.12, 1.0), 0.15 * k, 0.012, 0.006, bend=0.05,
+                  ell=lambda t: (0.009 * sc * (1 - 0.3 * t), (0.011 + 0.006 * sm(t / 0.6)) * sc))
+        tine(bl[-1] + V3(0, 0.006, 0), (-sd * 0.1, 0.75, 0.7), 0.045 * k, 0.0065, 0.003, 0.1)      # çatalın üst ucu
+        tine(bl[-1] - V3(0, 0.006, 0), (-sd * 0.12, -0.25, 1.0), 0.04 * k, 0.006, 0.003, -0.1)    # alt ucu
+    else:
+        tine(q0, (-sd * 0.25, 0.25, 1.0), 0.1 * k, 0.011, 0.0035, 0.15)
+    # Öne bakan dal: ucu iki uca çatallanır
+    bz = tine(at(0.2, 0.5), (sd * 0.12, 0.55, 1.0), 0.19 * k, 0.015, 0.008, 0.12)
+    tine(bz[-1], (sd * 0.06, 1.0, 0.35), 0.06 * k, 0.0075, 0.003, 0.1)
+    tine(bz[-1], (sd * 0.08, 0.2, 1.0), 0.055 * k, 0.007, 0.003, 0.15)
+    # Sırt uçları: ortada geriye iki kısa uç
+    tine(at(0.47, -0.6), (sd * 0.25, 0.25, -1.0), 0.1 * k, 0.013, 0.0035, 0.15)
+    tine(at(0.6, -0.8), (sd * 0.2, 0.55, -1.0), 0.07 * k, 0.011, 0.0032, 0.2)
+    # Kürek uçları: ön kenardan öne-yukarı, tepeden yukarı, arka kenardan geriye-yukarı
+    for (t, side, dv, L) in ((0.72, 1.0, (sd * 0.05, 0.5, 1.0), 0.11), (0.8, 1.0, (sd * 0.05, 0.85, 0.75), 0.13),
+                             (0.88, 1.0, (sd * 0.04, 1.0, 0.35), 0.12), (0.97, 0.0, (sd * 0.06, 1.0, -0.05), 0.1),
+                             (0.86, -1.0, (sd * 0.1, 0.8, -0.75), 0.085)):
+        tine(at(t, side), dv, L * k, 0.012, 0.0034, 0.15)
+    crown = torus(deer_pt(d, tuple(base + (beam[1] - beam[0]).normalized() * 0.01)), tuple((beam[1] - beam[0]).normalized()),
+                  0.03 * sc, 0.009 * sc, 20, 8, name='h')
+    displace(crown, lambda g, n: 0.004 * sc * max(0.0, fbm(g * 260.0, 2, i)))                    # pürüzlü taç
+    vols.append(crown)
+    o = remesh(merge_raw(vols, f'boynuz{i}'), 0.003 * sc, (0.5, 2))
+    displace(o, lambda g, n: 0.0006 * sc * fbm(g * 140.0, 2, i + sd))
+    decimate_to(o, 3400)
+    smart_uv(o, calm=6)
+    co = np.array([G(v.co) for v in o.data.vertices])
+    pid, tt, tan, _dist = path_info([[Vector(deer_pt(d, tuple(p))) for p in pts] for pts in paths], co)
+    tipd = np.min(np.stack([np.linalg.norm(co - np.array(deer_pt(d, tuple(tp))), axis=1) for tp in tips]), axis=0)
+    based = np.linalg.norm(co - np.array(deer_pt(d, tuple(base))), axis=1)
+    cols = {}
+    for vi in range(len(co)):
+        c = lerpc(0x3E2C1F, 0x7A5C40, sm((based[vi] / sc - 0.03) / 0.2))
+        c = lerpc(c, 0x86694B, 0.15 + 0.15 * fbm(Vector(co[vi]) * 30.0, 2, i))
+        cols[vi] = lerpc(c, 0xE2D3B6, sm((0.03 * sc - tipd[vi]) / (0.026 * sc)))
+    flows = {vi: flow_enc(tan[vi]) for vi in range(len(co))}
+    part(o, lambda g, vi: cols[vi], bone=f'g{i}_bas', mat='boynuz', col2=lambda g, vi: flows[vi], dens=1.3)
 
 
 def ring_frame(tilt):
@@ -1193,68 +1624,152 @@ def stud_row(d, pts, every, r, bone, mat='altin'):
         part(ellipsoid(p, (r * d[4],) * 3, 8, 6, name='civi'), GOLD, GOLDS, bone=bone, mat=mat)
 
 
-def harness(d):
+def bvh_of(o):
+    me = o.data
+    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+
+
+def conform(bvh, inner, toward, off):
+    """İçteki noktadan dışa doğru ışın: yüzeyin dışında off kadar (oyun ekseni). Yüzey bulunmazsa toward."""
+    a, b = P(*inner), P(*toward)
+    dv = b - a
+    ln = dv.length
+    dv.normalize()
+    loc, _n, _i, _d = bvh.ray_cast(a, dv, ln * 4 + 0.5)
+    if loc is None:
+        return Vector(toward)
+    return Vector(G(loc + dv * off))
+
+
+def harness(d, body, head):
+    """Koşum: kayışlar gövdenin ve başın kabuğuna oturur (içten dışa ışınla). Gerdanlık boynun kesitini sarar, altında beş çıngırak;
+    göğüs kayışı, kolan, kadife eyer (altın kordon, halka), sağrı kayışı; yular ve alın kayışı, yanak kayışları, rozetler, gem."""
     i, _x, _y, _z, sc, _t = d
-    # Gerdanlık: kalın deri halka, iki kenarında altın şerit, üstünde çiviler; gırtlak altında beş çıngırak
-    cz, cy, ca, cb, tilt = 0.6, 1.25, 0.17, 0.205, 0.95
-    pts, ax = ring_pts(d, cz, cy, ca, cb, tilt, 40, 0.012)
-    part(sweep(pts, None, seg=10, name='gerdanlik', lateral=tuple(ax), ell=lambda t: (0.03 * sc, 0.016 * sc), sq=3.0, closed=True, caps=False),
-         HARN, bone=f'g{i}_boyun', mat='deri')
+    bb, bh = bvh_of(body), bvh_of(head)
+    L = lambda p: Vector(deer_pt(d, tuple(p)))
+
+    def ring(center, axis, a, b, n, off, bvh):
+        ax = Vector(axis).normalized()
+        u = ax.cross(Vector((0, 1, 0)) if abs(ax.y) < 0.9 else Vector((1, 0, 0))).normalized()
+        w = ax.cross(u).normalized()
+        c = Vector(center)
+        out = []
+        for k in range(n):
+            th = 2 * math.pi * k / n
+            q = c + u * (math.cos(th) * a * 1.4) + w * (math.sin(th) * b * 1.4)
+            out.append(conform(bvh, L(c), L(q), off * sc))
+        return out, ax, u, w
+    # Gerdanlık: boynun kesiti (eksen boyun ekseni), kalın deri, iki kenarında altın şerit, çivili
+    C, T, N, a, b = neck_at(0.6)
+    pts, ax, u, w = ring(C, T, a, b, 44, 0.012, bb)
+    part(sweep([tuple(p) for p in pts], None, seg=10, name='gerdanlik', lateral=tuple(T), ell=lambda t: (0.032 * sc, 0.016 * sc), sq=3.0,
+               closed=True, caps=False), HARN, bone=f'g{i}_boyun', mat='deri')
     for s2 in (-1, 1):
-        pe, _ = ring_pts(d, cz + s2 * 0.028 * math.cos(tilt), cy + s2 * 0.028 * math.sin(tilt), ca, cb, tilt, 40, 0.016)
-        part(sweep(pe, 0.0055 * sc, seg=5, name='gerdan_serit', closed=True, caps=False, lateral=tuple(ax)), GOLD, GOLDS, bone=f'g{i}_boyun')
-    pt, _ = ring_pts(d, cz, cy, ca, cb, tilt, 40, 0.03)
-    stud_row(d, pt[24:40] + pt[0:17], 3, 0.0075, f'g{i}_boyun')
-    _ax, u, w = ring_frame(tilt)
+        pe, *_ = ring(C + T * (0.03 * s2), T, a, b, 44, 0.017, bb)
+        part(sweep([tuple(p) for p in pe], 0.0055 * sc, seg=6, name='gerdan_serit', closed=True, caps=False, lateral=tuple(T)), GOLD, GOLDS,
+             bone=f'g{i}_boyun')
+    pt, *_ = ring(C, T, a, b, 44, 0.03, bb)
+    for p in pt[::3]:
+        part(ellipsoid(tuple(p), (0.0075 * sc,) * 3, 8, 6, name='civi'), GOLD, GOLDS, bone=f'g{i}_boyun')
+    # Çıngıraklar: gerdanlığın alt yayında (N yönü), aşağı sarkar
     for j in range(5):
-        th = math.radians(-40 + 20 * j)
-        p = Vector((0, cy, cz)) + u * math.sin(th) * (ca + 0.036) + w * math.cos(th) * (cb + 0.036) + Vector((0, -0.024, 0))
-        for o, c in sleigh_bell(deer_pt(d, tuple(p)), 0.025 * sc, (0, 1, -0.2)):
+        th = math.radians(-36 + 18 * j)
+        dirv = (N * math.cos(th) + Vector((1, 0, 0)) * math.sin(th)).normalized()
+        q = conform(bb, L(C), L(C + dirv * (max(a, b) * 1.4)), 0.034 * sc) + Vector((0, -0.024 * sc, 0))
+        for o, c in sleigh_bell(tuple(q), 0.027 * sc, (0, 1, -0.2)):
             part(o, c, GOLDS, bone=f'g{i}_boyun')
     # Göğüs kayışı: omuzdan omuza göğsün önünden, altın çivili
-    br = [deer_pt(d, (math.sin(a) * 0.255, 1.02 + 0.06 * math.cos(a) ** 2, 0.27 + 0.2 * math.cos(a))) for a in [math.radians(-90 + 12 * k) for k in range(16)]]
-    part(strap(br, 0.042 * sc, 0.008 * sc, 'gogus'), HARN, near=[f'g{i}_govde', f'g{i}_boyun'], mat='deri')
-    stud_row(d, [Vector(p) + Vector((0, 0, 0.006 * sc)) for p in br], 2, 0.0065, f'g{i}_govde')
-    # Kolan: ön bacakların arkasından gövdeyi saran kayış; sırtta kadife eyer, altın kordon, halka
-    pk, axk = ring_pts(d, 0.22, 0.99, 0.262, 0.31, 0.0, 44, 0.005)
-    part(strap(pk, 0.05 * sc, 0.009 * sc, 'kolan', lateral=tuple(axk), closed=True), HARN, bone=f'g{i}_govde', mat='deri')
+    br = [conform(bb, L((0, 1.0, 0.22)), L((math.sin(t) * 0.36, 1.0 + 0.05 * math.cos(t) ** 2, 0.22 + 0.4 * math.cos(t))), 0.008 * sc)
+          for t in [math.radians(-90 + 10 * k) for k in range(19)]]
+    part(strap(br, 0.044 * sc, 0.008 * sc, 'gogus'), HARN, near=[f'g{i}_govde', f'g{i}_boyun'], mat='deri')
+    for p in br[1:-1:2]:
+        part(ellipsoid(tuple(p + (p - L((0, 1.0, 0.22))).normalized() * 0.007 * sc), (0.0065 * sc,) * 3, 8, 6, name='civi'), GOLD, GOLDS,
+             bone=f'g{i}_govde')
+    # Kolan: ön bacakların arkasında gövdeyi saran kayış; sırtta kadife eyer, altın kordon, halka; yanlarda toka
+    kc = L((0, 0.99, 0.22))
+    pk = [conform(bb, kc, L((math.sin(t) * 0.45, 0.99 + math.cos(t) * 0.5, 0.22)), 0.005 * sc) for t in [2 * math.pi * k / 48 for k in range(48)]]
+    part(strap(pk, 0.05 * sc, 0.009 * sc, 'kolan', lateral=(0, 0, 1), closed=True), HARN, bone=f'g{i}_govde', mat='deri')
     xs = [k / 12 * 0.42 - 0.21 for k in range(13)]
-    ytop = lambda x: 1.0 + 0.31 * math.sqrt(max(0.0, 1 - (x / 0.262) ** 2)) + 0.014
-    pad = sweep([deer_pt(d, (x, ytop(x), 0.22)) for x in xs], None, seg=10, name='eyer', lateral=(0, 0, 1),
-                ell=lambda t: (0.135 * sc, 0.013 * sc), sq=5.0)
+    top = lambda x, z, off: conform(bb, L((x * 0.4, 1.0, z)), L((x, 1.5, z)), off * sc)
+    pad = sweep([tuple(top(x, 0.22, 0.014)) for x in xs], None, seg=12, name='eyer', lateral=(0, 0, 1), ell=lambda t: (0.135 * sc, 0.013 * sc), sq=5.0)
     part(pad, PAD, bone=f'g{i}_govde', mat='kadife')
     for s2 in (-1, 1):
-        cord = [deer_pt(d, (x, ytop(x) + 0.006, 0.22 + s2 * 0.13)) for x in xs]
-        part(sweep(cord, 0.0055 * sc, seg=5, name='kordon'), GOLD, GOLDS, bone=f'g{i}_govde')
-    part(torus(deer_pt(d, (0, 1.37, 0.22)), (0, 0, 1), 0.034 * sc, 0.0085 * sc, 16, 6, name='halka'), GOLD, GOLDS, bone=f'g{i}_govde')
+        part(sweep([tuple(top(x, 0.22 + s2 * 0.13, 0.02)) for x in xs], 0.0055 * sc, seg=6, name='kordon'), GOLD, GOLDS, bone=f'g{i}_govde')
+    rt = top(0.0, 0.22, 0.06)
+    part(torus(tuple(rt), (0, 0, 1), 0.034 * sc, 0.0085 * sc, 18, 7, name='halka'), GOLD, GOLDS, bone=f'g{i}_govde')
     for sd in (1, -1):
-        part(box(deer_pt(d, (sd * 0.272, 0.99, 0.22)), (0.012 * sc, 0.07 * sc, 0.06 * sc), name='toka', bev=0.003 * sc), GOLD, GOLDS, bone=f'g{i}_govde')
+        q = conform(bb, kc, L((sd * 0.45, 0.99, 0.22)), 0.012 * sc)
+        part(box(tuple(q), (0.012 * sc, 0.07 * sc, 0.06 * sc), name='toka', bev=0.003 * sc), GOLD, GOLDS, bone=f'g{i}_govde')
     # Sağrı kayışı: eyerden kuyruğa sırt boyunca
-    back = [deer_pt(d, (0, spine_at(z)[0] + spine_at(z)[2] + 0.008, z)) for z in [0.08 - k * 0.07 for k in range(12)]]
+    back = [conform(bb, L((0, 1.0, z)), L((0, 1.6, z)), 0.008 * sc) for z in [0.08 - k * 0.065 for k in range(12)]]
     part(strap(back, 0.034 * sc, 0.007 * sc, 'sagri', lateral=(1, 0, 0)), HARN, near=[f'g{i}_govde', f'g{i}_kuyruk'], mat='deri')
-    # Yular: burun ve alın kayışı, yanlarda yanak kayışı, kavşaklarda altın rozet, ağız köşesinde gem halkası
-    for (z, y, a, b, tl, nm) in ((1.04, 1.565, 0.078, 0.082, -0.26, 'yular'), (0.87, 1.6, 0.106, 0.106, -0.35, 'alin')):
-        pp, axp = ring_pts(d, z, y, a, b, tl, 32, 0.004)
-        part(strap(pp, 0.022 * sc, 0.006 * sc, nm, lateral=tuple(axp), closed=True), HARN, bone=f'g{i}_bas', mat='deri')
+    # Yular: burun ve alın kayışı (başın kesitini sarar), yanak kayışları, kavşaklarda altın rozet, ağız köşesinde gem halkası
+    for (z, y, a2, b2, tl, nm) in ((1.04, 1.565, 0.078, 0.082, -0.26, 'yular'), (0.87, 1.6, 0.106, 0.106, -0.35, 'alin')):
+        axh = Vector((0, math.sin(tl), math.cos(tl)))
+        pp, *_ = ring(Vector((0, y, z)), axh, a2, b2, 36, 0.004, bh)
+        part(strap(pp, 0.022 * sc, 0.006 * sc, nm, lateral=tuple(axh), closed=True), HARN, bone=f'g{i}_bas', mat='deri')
     for sd in (1, -1):
-        ck = [deer_pt(d, (sd * 0.104, 1.6, 0.87)), deer_pt(d, (sd * 0.096, 1.585, 0.955)), deer_pt(d, (sd * 0.082, 1.567, 1.04))]
+        ck = [conform(bh, L((0, y, z)), L((sd * 0.2, y, z)), 0.006 * sc) for (y, z) in ((1.6, 0.87), (1.585, 0.955), (1.567, 1.04))]
         part(strap(catmull(ck, 4), 0.02 * sc, 0.006 * sc, 'yanak_kayis', lateral=(0, 1, 0)), HARN, bone=f'g{i}_bas', mat='deri')
         for p in (ck[0], ck[2]):
-            q = Vector(p) + Vector((sd * 0.006 * sc, 0, 0))
-            part(ellipsoid(tuple(q), (0.0045 * sc, 0.014 * sc, 0.014 * sc), 10, 8, name='rozet'), GOLD, GOLDS, bone=f'g{i}_bas')
-        part(torus(deer_pt(d, (sd * 0.062, 1.536, 1.1)), (sd, 0, 0), 0.014 * sc, 0.0035 * sc, 12, 5, name='gem'), GOLD_D, GOLDS, bone=f'g{i}_bas')
-    part(ellipsoid(deer_pt(d, (0, 1.705, 0.9)), (0.018 * sc, 0.006 * sc, 0.018 * sc), 12, 6, rot=rot_x(-0.35), name='alin_rozet'), GOLD, GOLDS, bone=f'g{i}_bas')
+            part(ellipsoid(tuple(p + Vector((sd * 0.006 * sc, 0, 0))), (0.0045 * sc, 0.014 * sc, 0.014 * sc), 12, 10, name='rozet'), GOLD, GOLDS,
+                 bone=f'g{i}_bas')
+        gq = conform(bh, L((0, 1.536, 1.1)), L((sd * 0.15, 1.536, 1.1)), 0.004 * sc)
+        part(torus(tuple(gq), (sd, 0, 0), 0.014 * sc, 0.0035 * sc, 14, 6, name='gem'), GOLD_D, GOLDS, bone=f'g{i}_bas')
+    fq = conform(bh, L((0, 1.62, 0.9)), L((0, 1.8, 0.9)), 0.004 * sc)
+    part(ellipsoid(tuple(fq), (0.018 * sc, 0.006 * sc, 0.018 * sc), 14, 8, rot=rot_x(-0.35), name='alin_rozet'), GOLD, GOLDS, bone=f'g{i}_bas')
 
 
-for d in DEERS:
-    rnd = random.Random(500 + d[0])
-    deer_body(d)
+def add_lids(o):
+    """Köşe başına kimlik (kopyalar ustanın UV'sini paketlemeden sonra bununla alır; 0 kimliksiz)."""
+    n = len(o.data.loops)
+    at = o.data.attributes.new('lid', 'INT', 'CORNER')
+    at.data.foreach_set('value', np.arange(LID[0], LID[0] + n, dtype=np.int32))
+    LID[0] += n
+
+
+def remap(name, i0, i):
+    return name.replace(f'g{i0}_', f'g{i}_', 1) if isinstance(name, str) else name
+
+
+LID = [1]
+for v in (0, 1):
+    d0 = DEERS[v]
+    rnd = random.Random(500 + v)
+    TEMPLATE = []
+    body = deer_torso(d0)
+    deer_mane(d0, rnd)
+    deer_tail(d0, rnd)
     for s in ('L', 'R'):
-        deer_leg(d, s, True)
-        deer_leg(d, s, False)
-    deer_head(d, rnd)
-    harness(d)
-log('geyikler', len(MAIN))
+        deer_leg(d0, s, True)
+        deer_leg(d0, s, False)
+    head = deer_head(d0, rnd)
+    harness(d0, body, head)
+    tmpl, TEMPLATE = TEMPLATE, None
+    for o, *_ in tmpl:
+        add_lids(o)
+    # Kopyalar önce (usta henüz bağlanmadı: köşe öbekleri kopyaya geçmesin), usta en son
+    for d in reversed(DEERS[v::2]):
+        i = d[0]
+        k = d[4] / d0[4]
+        G0 = np.array([d0[1], -d0[3], d0[2]], np.float32)
+        G1 = np.array([d[1], -d[3], d[2]], np.float32)
+        for (o, bone, near, power) in tmpl:
+            if d is d0:
+                ob = o
+            else:
+                ob = o.copy()
+                ob.data = o.data.copy()
+                scene.collection.objects.link(ob)
+                me = ob.data
+                co = np.empty(len(me.vertices) * 3, np.float32)
+                me.vertices.foreach_get('co', co)
+                me.vertices.foreach_set('co', ((co.reshape(-1, 3) - G0) * k + G1).ravel())
+                me.update()
+                ob['copy'] = 1
+            bind(ob, remap(bone, v, i), [remap(n, v, i) for n in near] if near else None, power)
+            MAIN.append(ob)
+log('geyikler', len(MAIN), 'kimlik', LID[0])
 
 # ================================================================ KIZAK
 CUR_GRP = 1
@@ -1510,10 +2025,13 @@ for gi, (c, s, yaw, tilt) in enumerate(gifts):
 
 # ================================================================ NOEL BABA
 # Bu bölümde parçalar ölçeksiz tasarım boyunda kurulur (SP ölçeksiz), part() onları SANTA_S ile büyütür. Kemikler zaten büyük.
+# Yüz, sakal-bıyık-saç, kaşlar, eldivenler ve çizmeler voksel kabuk (üst üste binen kütleler tek yüzey: yanak, göz kapağı, burun,
+# tutam araları); ceket, kollar, pantolon kıvrımlı süpürme; kürk kenarlar öbekli.
 CUR_GRP = 2
 SP_SCALED = SP
 SP = lambda x, y, z: SL(x, y, z)
 SANTA_MODE = True
+GLOVE2, SOLE = 0x2B2320, 0x16100D
 
 
 def sloc(g):
@@ -1521,25 +2039,44 @@ def sloc(g):
     return (g[0] - SLEIGH.x, g[1] - SLEIGH.y, g[2] - SLEIGH.z)
 
 
-# Gövde: kalçadan boyna dikey kesitli süpürme (göbek önde yuvarlak); ceket eteğinde dikey kıvrımlar
+def svol(vols, c, r, rot=None, u=24, v=16):
+    vols.append(ellipsoid(SP(*c), r, u, v, rot=rot, name='h'))
+
+
+def fur_part(base, n, rad, seed, voxel, tris, near=None, bone=None, dens=1.0, keep=None):
+    """Kürk kenar: taban (simit, şerit, küre) ve yüzeyine serpilmiş sık, yuvarlak, çoğu gömülü öbekler voksel kabukla tek yumuşak
+    kabarık rulo (ayrık topaklar patlamış mısır gibi duruyordu); üstünde ince oyuklar."""
+    nm = base.name
+    o = remesh(merge_raw(fluff_vols(base, n, rad, seed, stretch=1.05, keep=keep, lift=-0.35), nm), voxel, (0.5, 4))
+    displace(o, lambda g, nn: voxel * 0.5 * fbm(Vector(g) * (0.45 / voxel), 2, seed))
+    decimate_to(o, tris)
+    smart_uv(o)
+    part(o, lambda g, vi: lerpc(FUR, 0xE9E3D8, 0.5 + 0.5 * fbm(Vector(g) * 30.0, 2, seed)), near=near, bone=bone, mat='bkurk', dens=dens)
+
+
+# Gövde: kalçadan boyna dikey kesitli süpürme (göbek önde yuvarlak); kıvrımlar
 TORSO = [(0.66, -0.46, 0.2, 0.19), (0.72, -0.45, 0.235, 0.23), (0.82, -0.43, 0.27, 0.27), (0.93, -0.42, 0.275, 0.28),
          (1.04, -0.45, 0.26, 0.25), (1.14, -0.48, 0.24, 0.2), (1.22, -0.5, 0.21, 0.16), (1.29, -0.49, 0.13, 0.11),
          (1.33, -0.48, 0.07, 0.07), (1.37, -0.47, 0.06, 0.06)]
 tc = [Vector((0, y, z)) for (y, z, _a, _b) in TORSO]
 tell = stations_ell([Vector((0, y, z)) for (y, z, _a, _b) in TORSO], [(z, y, a, b) for (y, z, a, b) in TORSO])
-torso = sweep([SP(p.x, p.y, p.z) for p in catmull(tc, 6)], None, seg=28, name='noel_govde', lateral=(1, 0, 0), ell=tell)
+torso = sweep([SP(p.x, p.y, p.z) for p in catmull(tc, 10)], None, seg=44, name='noel_govde', lateral=(1, 0, 0), ell=tell)
 
 
 def coat_shape(g, n):
     x, y, z = sloc(g)
     th = math.atan2(x, z + 0.44)
     k = 0.0
-    if y < 0.885:
-        k += 0.006 * math.sin(th * 7.0) * sm((0.885 - y) / 0.06)
-    k += 0.004 * math.sin(y * 70.0 + th * 2.0) * sm((y - 0.97) / 0.05) * sm((1.2 - y) / 0.05) * abs(math.sin(th))
-    return k + 0.0015 * fbm(Vector(g) * 30.0, 2, 4)
+    if y < 0.885:                                                                         # kemerin altında dikey kıvrımlar
+        k += 0.011 * math.sin(th * 7.0 + 0.8 * fbm(Vector(g) * 5.0, 2, 1)) * sm((0.885 - y) / 0.06)
+    k += 0.006 * math.sin(y * 95.0 + th * 2.5) * sm((y - 0.95) / 0.02) * sm((1.07 - y) / 0.04)   # kemerin üstünde büzgü
+    k += 0.003 * math.sin((y + abs(x) * 1.6) * 48.0) * sm((y - 1.03) / 0.05) * sm((1.24 - y) / 0.05) * abs(math.sin(th))  # çekme
+    k -= 0.004 * gauss(abs(x) - 0.2, y - 1.12, z + 0.48, 0.05, 0.08, 0.08)                # koltuk altı
+    return k + 0.0018 * fbm(Vector(g) * 25.0, 2, 4)
+
+
 displace(torso, coat_shape)
-# Gövdenin ön yüzü (tasarım ekseni): ortadaki köşelerden ölçülür (kesit yumuşak geçişli; doğrusal tahmin şeridi gövdeye gömüyordu)
+# Gövdenin ön yüzü (tasarım ekseni): ortadaki köşelerden ölçülür
 TV = [sloc(G(v.co)) for v in torso.data.vertices]
 
 
@@ -1549,215 +2086,400 @@ def torso_front(y):
 
 
 part(torso, SUIT, near=['n_kalca', 'n_gogus', 'n_bas'], mat='yun')
-# Önde kürk şeridi (kemerin altında ve üstünde): gövdenin ön yüzü boyunca, kabarık
+# Önde kürk şeridi (kemerin altında ve üstünde): gövdenin ön yüzü boyunca, öbekli
 for (y0, y1) in ((0.69, 0.875), (0.955, 1.2)):
-    strip = []
-    for k in range(13):
-        y = y0 + (y1 - y0) * k / 12
-        strip.append(SP(0, y, torso_front(y) + 0.006))
-    o = sweep(strip, None, seg=12, name='kurk_serit', lateral=(1, 0, 0), ell=lambda t: (0.056, 0.02))
-    fluff(o, 0.009, 55.0, 2)
-    part(o, FUR, near=['n_kalca', 'n_gogus'], mat='bkurk')
-# Kemer (parlak deri) ve altın toka
-belt = [SP(math.sin(t) * 0.288, 0.915, -0.421 + math.cos(t) * 0.292) for t in [2 * math.pi * k / 48 for k in range(48)]]
-part(strap(belt, 0.062, 0.014, 'kemer', lateral=(0, 1, 0), closed=True), BELT, near=['n_kalca'], mat='deri_parlak')
-bz = -0.421 + 0.3
-for (cx, cy, sx, sy) in ((0, 0.915 + 0.032, 0.1, 0.013), (0, 0.915 - 0.032, 0.1, 0.013), (0.044, 0.915, 0.013, 0.077), (-0.044, 0.915, 0.013, 0.077)):
-    part(box(SP(cx, cy, bz), (sx, sy, 0.012), name='toka', bev=0.003), GOLD, GOLDS, bone='n_kalca')
-part(box(SP(-0.012, 0.915, bz + 0.004), (0.06, 0.009, 0.008), name='toka_dil', bev=0.002), GOLD_D, GOLDS, bone='n_kalca')
-# Ceket eteği: kalçada açılan halka, altı kabarık kürk
-part(lathe([(0.25, 0.0), (0.255, 0.04), (0.245, 0.1), (0.23, 0.14)], SP(0, 0.66, -0.43), 32, name='etek'), SUIT, near=['n_kalca'], mat='yun')
-hem = torus(SP(0, 0.665, -0.43), (0, 1, 0), 0.258, 0.032, 48, 10, name='etek_kurk')
-fluff(hem, 0.009, 50.0, 1)
-part(hem, FUR, near=['n_kalca'], mat='bkurk')
-neck = torus(SP(0, 1.285, -0.485), (0, 1, 0.15), 0.115, 0.036, 40, 10, name='yaka_kurk')
-fluff(neck, 0.008, 55.0, 7)
-part(neck, FUR, near=['n_gogus', 'n_bas'], mat='bkurk')
-# Kollar: omuzdan bileğe (dirsekte büzgü), kabarık kürk manşet, parmaklı eldiven
-for s, sd in (('L', 1), ('R', -1)):
-    arm_pts = catmull([Vector((sd * 0.19, 1.23, -0.5)), Vector((sd * 0.27, 1.12, -0.46)), Vector((sd * 0.3, 0.99, -0.4)),
-                       Vector((sd * 0.27, 0.98, -0.26)), Vector((sd * 0.2, 1.0, -0.13))], 6)
-    ao = sweep([SP(p.x, p.y, p.z) for p in arm_pts], lambda t: 0.082 - 0.03 * t, seg=16, name=f'kol{s}')
-    elbow = Vector((sd * 0.3, 0.99, -0.4))
-    displace(ao, lambda g, n, e=elbow: 0.007 * math.sin((Vector(sloc(g)) - e).length * 80.0) * math.exp(-((Vector(sloc(g)) - e).length / 0.09) ** 2)
-             + 0.002 * fbm(Vector(g) * 30.0, 2, 6))
-    part(ao, SUIT, near=['n_gogus', f'n_kol{s}', f'n_onkol{s}'], mat='yun')
-    cuff = torus(SP(sd * 0.2, 1.0, -0.13), (sd * -0.55, 0.05, 1), 0.062, 0.024, 32, 10, name='manset')
-    fluff(cuff, 0.007, 60.0, 8 + sd)
-    part(cuff, FUR, near=[f'n_onkol{s}', f'n_el{s}'], mat='bkurk')
-    hx = sd * 0.185
-    part(ellipsoid(SP(hx, 1.0, -0.06), (0.044, 0.034, 0.052), 16, 12, name='avuc'), GLOVE, bone=f'n_el{s}', mat='yun')
-    for f in range(4):
-        fx = hx + sd * (0.027 - 0.018 * f)
-        fp = catmull([Vector((fx, 1.004, -0.03)), Vector((fx, 1.0, 0.0)), Vector((fx, 0.987, 0.024)), Vector((fx, 0.968, 0.03))], 4)
-        part(sweep([SP(p.x, p.y, p.z) for p in fp], 0.0115 - 0.0008 * abs(f - 1.5), seg=8, name='parmak'), GLOVE, bone=f'n_el{s}', mat='yun')
-    th_ = catmull([Vector((hx - sd * 0.035, 1.008, -0.07)), Vector((hx - sd * 0.042, 1.016, -0.035)), Vector((hx - sd * 0.032, 1.012, -0.008))], 4)
-    part(sweep([SP(p.x, p.y, p.z) for p in th_], 0.0125, seg=8, name='basparmak'), GLOVE, bone=f'n_el{s}', mat='yun')
-    # Bacaklar: pantolon, üstünde çizme koncu, kabarık çizme kürkü, parlak çizme, taban ve topuk
-    leg = catmull([Vector((sd * 0.11, 0.71, -0.45)), Vector((sd * 0.115, 0.73, -0.22)), Vector((sd * 0.12, 0.74, -0.04)),
-                   Vector((sd * 0.125, 0.62, 0.03)), Vector((sd * 0.13, 0.47, 0.08))], 6)
-    lo = sweep([SP(p.x, p.y, p.z) for p in leg], lambda t: 0.115 - 0.045 * t, seg=16, name=f'bacak{s}')
-    displace(lo, lambda g, n: 0.002 * fbm(Vector(g) * 30.0, 2, 9))
-    part(lo, SUIT, near=['n_kalca', f'n_uyluk{s}', f'n_baldir{s}'], mat='yun')
-    shaft = catmull([Vector((sd * 0.125, 0.61, 0.035)), Vector((sd * 0.128, 0.54, 0.06)), Vector((sd * 0.13, 0.47, 0.08))], 4)
-    part(sweep([SP(p.x, p.y, p.z) for p in shaft], 0.077, seg=16, name='konc'), BOOT, near=[f'n_baldir{s}', f'n_ayak{s}'], mat='deri_parlak')
-    bc = torus(SP(sd * 0.125, 0.61, 0.036), (0, 1, 0.25), 0.082, 0.026, 32, 10, name='cizme_kurk')
-    fluff(bc, 0.007, 60.0, 11 + sd)
-    part(bc, FUR, near=[f'n_baldir{s}'], mat='bkurk')
-    part(ellipsoid(SP(sd * 0.13, 0.458, 0.175), (0.066, 0.056, 0.135), 18, 12, name='cizme'), BOOT, bone=f'n_ayak{s}', mat='deri_parlak')
-    part(box(SP(sd * 0.13, 0.404, 0.19), (0.13, 0.014, 0.27), name='taban', bev=0.005), 0x120E0C, bone=f'n_ayak{s}', mat='deri')
-    part(box(SP(sd * 0.13, 0.415, 0.07), (0.11, 0.032, 0.07), name='topuk', bev=0.005), 0x120E0C, bone=f'n_ayak{s}', mat='deri')
+    strip = [SP(0, y0 + (y1 - y0) * k / 16, torso_front(y0 + (y1 - y0) * k / 16) + 0.006) for k in range(17)]
+    fur_part(sweep(strip, None, seg=16, name='kurk_serit', lateral=(1, 0, 0), ell=lambda t: (0.05, 0.018)), 160, 0.017, 2, 0.0021, 3400,
+             near=['n_kalca', 'n_gogus'], keep=lambda p, nn: nn.z > -0.1)
+# Kemer (parlak deri) ve altın toka: yuvarlak köşeli çerçeve, dil çubuğu ve dil; kemerin ucu tokadan çıkıp yana uzanır
+belt = [SP(math.sin(t) * 0.288, 0.915, -0.421 + math.cos(t) * 0.292) for t in [2 * math.pi * k / 64 for k in range(64)]]
+part(strap(belt, 0.064, 0.014, 'kemer', lateral=(0, 1, 0), closed=True, seg=10), BELT, near=['n_kalca'], mat='deri_parlak')
+BZ = -0.421 + 0.292 + 0.009
 
-# Baş: yüz (kaş kemeri, göz çukuru, elmacık), burun, yanaklar, gözler, gözlük, kaşlar, bıyık, bukleli sakal ve saç, şapka
+
+def rrect(cx, cy, hx, hy, r, n=8):
+    out = []
+    for (qx, qy, a0) in ((hx - r, hy - r, 0), (-(hx - r), hy - r, 90), (-(hx - r), -(hy - r), 180), (hx - r, -(hy - r), 270)):
+        for k in range(n):
+            a = math.radians(a0 + 90 * k / n)
+            out.append((cx + qx + r * math.cos(a), cy + qy + r * math.sin(a)))
+    return out
+
+
+part(sweep([SP(x, y, BZ + 0.006) for (x, y) in rrect(0, 0.915, 0.06, 0.05, 0.017)], None, seg=10, name='toka', closed=True, caps=False,
+           lateral=(0, 0, 1), ell=lambda t: (0.0075, 0.0078), sq=3.0), GOLD, GOLDS, bone='n_kalca', dens=1.4)
+part(sweep([SP(-0.02, 0.869, BZ + 0.005), SP(-0.02, 0.915, BZ + 0.008), SP(-0.02, 0.961, BZ + 0.005)], 0.0058, seg=10, name='toka'),
+     GOLD, GOLDS, bone='n_kalca', dens=1.4)
+part(sweep([SP(-0.02, 0.915, BZ + 0.012), SP(0.02, 0.915, BZ + 0.012), SP(0.058, 0.915, BZ + 0.009)], lambda t: 0.0045 * (1 - 0.3 * t), seg=8,
+           name='toka_dil'), GOLD_D, GOLDS, bone='n_kalca', dens=1.4)
+tip_pts = [SP(math.sin(t) * 0.292, 0.915, -0.421 + math.cos(t) * 0.296 + 0.004) for t in [0.02 + 0.031 * k for k in range(12)]]
+part(strap(tip_pts, 0.052, 0.012, 'kemer_uc', lateral=(0, 1, 0), seg=10), BELT, near=['n_kalca'], mat='deri_parlak')
+# Ceket eteği: kalçada açılan büzgülü halka, altı kabarık kürk
+part(lathe([(0.25, 0.0), (0.255, 0.04), (0.245, 0.1), (0.23, 0.14)], SP(0, 0.66, -0.43), 72, name='etek', pleat=(9, 0.05)), SUIT,
+     near=['n_kalca'], mat='yun')
+fur_part(torus(SP(0, 0.665, -0.43), (0, 1, 0), 0.26, 0.028, 72, 10, name='etek_kurk'), 440, 0.019, 1, 0.0024, 6400, near=['n_kalca'])
+fur_part(torus(SP(0, 1.285, -0.485), (0, 1, 0.15), 0.115, 0.03, 48, 10, name='yaka_kurk'), 230, 0.018, 7, 0.0022, 4200,
+         near=['n_gogus', 'n_bas'])
+# Kollar: omuzdan bileğe; dirsek içinde hilal kıvrımlar, bilekte büzgü; öbekli kürk manşet; deri eldiven (voksel kabuk)
+for s, sd in (('L', 1), ('R', -1)):
+    sh, el, wr = Vector((sd * 0.19, 1.23, -0.5)), Vector((sd * 0.3, 0.99, -0.4)), Vector((sd * 0.2, 1.0, -0.13))
+    arm_pts = catmull([sh, Vector((sd * 0.27, 1.12, -0.46)), el, Vector((sd * 0.27, 0.98, -0.26)), wr], 10)
+    ao = sweep([SP(p.x, p.y, p.z) for p in arm_pts], lambda t: 0.082 - 0.03 * t, seg=26, name=f'kol{s}')
+    inside = ((sh + wr) * 0.5 - el).normalized()
+
+    def sleeve(g, n, el=el, wr=wr, inside=inside):
+        q = Vector(sloc(g))
+        de, dw = (q - el).length, (q - wr).length
+        nn = Vector(n)
+        k = -0.009 * max(0.0, nn.dot(inside) + 0.2) * math.exp(-(de / 0.075) ** 2) * (0.5 + 0.5 * math.sin(de * 120.0))
+        k += 0.0035 * math.exp(-(dw / 0.06) ** 2) * math.sin(dw * 110.0)
+        return k + 0.0018 * fbm(Vector(g) * 30.0, 2, 6)
+    displace(ao, sleeve)
+    part(ao, SUIT, near=['n_gogus', f'n_kol{s}', f'n_onkol{s}'], mat='yun')
+    fur_part(torus(SP(sd * 0.2, 1.0, -0.13), (sd * -0.55, 0.05, 1), 0.063, 0.021, 40, 10, name='manset'), 140, 0.014, 8 + sd, 0.0019, 3000,
+             near=[f'n_onkol{s}', f'n_el{s}'])
+    # Eldiven: avuç, parmak boğumları (sağ el dizgini tutan yumruk, sol el gevşek), baş parmak, bilekte kısa konç
+    D = Vector((-sd * 0.15, 0.0, 1.0)).normalized()
+    U = Vector((0.0, 1.0, 0.0))
+    inner = Vector((-sd, 0.0, 0.0))
+    Hc = Vector((sd * 0.185, 1.0, -0.062))
+    fist = sd < 0
+    vols = []
+    svol(vols, tuple(Hc), (0.041, 0.027, 0.05), facing(D, U))
+    svol(vols, tuple(Hc - D * 0.05), (0.034, 0.03, 0.03), facing(D, U))                      # bilek
+    vols.append(sweep([SP(*(Hc - D * 0.05)), SP(*(Hc - D * 0.095))], lambda t: 0.036 + 0.007 * t, seg=20, name='h'))   # konç
+    curl_ = (math.radians(82), math.radians(95), math.radians(70)) if fist else (math.radians(22), math.radians(28), math.radians(20))
+    for f, (lat, ln, rr) in enumerate(((-0.026, 1.0, 0.0102), (-0.008, 1.08, 0.0105), (0.01, 1.02, 0.0099), (0.027, 0.84, 0.0089))):
+        k0 = Hc + D * 0.045 + U * 0.004 + inner * (-lat)
+        segs = (0.032 * ln, 0.024 * ln, 0.02 * ln)
+        pts, p, ang = [k0 - D * 0.012, k0], k0, 0.0
+        for a, l in zip(curl_, segs):
+            ang += a
+            p = p + (D * math.cos(ang) - U * math.sin(ang)) * l
+            pts.append(p)
+        vols.append(sweep([SP(*q) for q in catmull(pts, 4)], lambda t, rr=rr: rr * (1.0 - 0.18 * t), seg=14, name='h'))
+        svol(vols, tuple(k0 + U * 0.004), (rr * 0.9, rr * 0.75, rr * 0.9), None, 12, 8)                       # boğum
+    tb = Hc + inner * 0.034 - U * 0.008 - D * 0.012
+    tpts = ([tb, tb + D * 0.028 + inner * 0.006 - U * 0.004, tb + D * 0.05 - inner * 0.004 - U * 0.002,
+             tb + D * 0.062 - inner * 0.016 + U * 0.006] if fist else
+            [tb, tb + D * 0.03 + inner * 0.01 - U * 0.006, tb + D * 0.055 + inner * 0.012 - U * 0.01])
+    vols.append(sweep([SP(*q) for q in catmull(tpts, 4)], lambda t: 0.0118 * (1.0 - 0.15 * t), seg=14, name='h'))
+    hc_ = Vector(P(*SP(*Hc)))
+    for vo in vols:                                                                   # eldiven elden biraz iri (kalın deri, astar)
+        for vv in vo.data.vertices:
+            vv.co = hc_ + (vv.co - hc_) * 1.12
+    glove = remesh(merge_raw(vols, f'eldiven{s}'), 0.0016, (0.5, 2))
+
+    def stitch(g, n, Hc=Hc, D=D, U=U, inner=inner):
+        q = Vector(sloc(g)) - Hc
+        along = q.dot(D)
+        if Vector(n).dot(U) < 0.4 or not (-0.04 < along < 0.04):
+            return 0.0
+        lat = q.dot(inner)
+        return -0.0007 * sum(math.exp(-((lat - c) / 0.0013) ** 2) for c in (-0.014, 0.0, 0.014)) * sm((0.04 - abs(along)) / 0.015)
+    displace(glove, stitch)
+    decimate_to(glove, 4500)
+    smart_uv(glove)
+    part(glove, lambda g, vi: lerpc(GLOVE2, 0x3A2E28, 0.3 + 0.3 * fbm(Vector(g) * 40.0, 2, 3)), bone=f'n_el{s}', mat='deri', dens=1.4)
+    # Bacaklar: pantolon (diz içinde ve çizme üstünde kıvrımlar)
+    leg = catmull([Vector((sd * 0.11, 0.71, -0.45)), Vector((sd * 0.115, 0.73, -0.22)), Vector((sd * 0.12, 0.74, -0.04)),
+                   Vector((sd * 0.125, 0.62, 0.03)), Vector((sd * 0.13, 0.47, 0.08))], 10)
+    lo = sweep([SP(p.x, p.y, p.z) for p in leg], lambda t: 0.115 - 0.045 * t, seg=26, name=f'bacak{s}')
+    knee = Vector((sd * 0.12, 0.74, -0.04))
+
+    def trouser(g, n, knee=knee):
+        q = Vector(sloc(g))
+        dk = (q - knee).length
+        k = -0.005 * math.exp(-(dk / 0.07) ** 2) * (0.5 + 0.5 * math.sin(dk * 110.0)) * max(0.0, -Vector(n).y + 0.2)
+        k += 0.004 * sm((0.66 - q.y) / 0.03) * sm((q.y - 0.6) / 0.02) * math.sin(q.y * 160.0 + 3 * fbm(Vector(g) * 8.0, 2, 4))
+        return k + 0.0018 * fbm(Vector(g) * 30.0, 2, 9)
+    displace(lo, trouser)
+    part(lo, SUIT, near=['n_kalca', f'n_uyluk{s}', f'n_baldir{s}'], mat='yun')
+    # Çizme: konç, ayak, burun, topuk ve taban tek kabuk; bilekte kırışık, taban çizgisi
+    vols = [sweep([SP(*q) for q in catmull([Vector((sd * 0.125, 0.615, 0.034)), Vector((sd * 0.128, 0.54, 0.06)),
+                                            Vector((sd * 0.13, 0.47, 0.085))], 4)], lambda t: 0.08 - 0.006 * t, seg=24, name='h')]
+    # Ayak: topuktan buruna kesitli süpürme (burun yuvarlak), altında ayağın çizgisinden biraz taşan taban, arkada alçak topuk
+    FW = pchip([0.0, 0.3, 0.62, 0.85, 1.0], [0.05, 0.064, 0.067, 0.06, 0.04])
+    FH = pchip([0.0, 0.3, 0.62, 0.85, 1.0], [0.05, 0.056, 0.044, 0.036, 0.024])
+    fpath = [Vector((sd * 0.13, 0.452 + 0.01 * math.sin(math.pi * min(1.0, t * 1.6)) - 0.012 * t, 0.035 + 0.28 * t))
+             for t in [k / 14 for k in range(15)]]
+    vols.append(sweep([SP(*q) for q in fpath], None, seg=24, name='h', lateral=(1, 0, 0), sq=2.6, ell=lambda t: (FW(t), FH(t))))
+    svol(vols, (sd * 0.13, 0.442, 0.3), (0.042, 0.03, 0.034))                                  # burnun ucu
+    svol(vols, (sd * 0.128, 0.455, 0.042), (0.044, 0.046, 0.034))                              # topuk
+    # taban: ayağın taban çizgisinden yalnız birkaç mm taşar (eskisi ayaktan geniş düz tahtaydı); topukta 3 cm ökçe
+    SW = pchip([0.028, 0.07, 0.12, 0.2, 0.27, 0.325], [0.04, 0.047, 0.055, 0.063, 0.05, 0.022])
+    sole = [Vector((sd * 0.13, 0.413, 0.028 + 0.297 * t)) for t in [k / 16 for k in range(17)]]
+    vols.append(sweep([SP(*q) for q in sole], None, seg=20, name='h', lateral=(1, 0, 0), sq=4.0,
+                      ell=lambda t: (SW(0.028 + 0.297 * t), 0.008 + 0.008 * sm((0.3 - t) / 0.06))))
+    boot = remesh(merge_raw(vols, f'cizme{s}'), 0.0022, (0.5, 2))
+
+    def boot_shape(g, n):
+        x, y, z = sloc(g)
+        k = -0.0022 * max(0.0, math.sin(y * 170.0)) * sm((y - 0.47) / 0.02) * sm((0.56 - y) / 0.02) * max(0.0, Vector(n).z + 0.3)
+        k -= 0.0012 * math.exp(-((y - 0.421) / 0.0015) ** 2)
+        return k + 0.0004 * fbm(Vector(g) * 60.0, 2, 11)
+    displace(boot, boot_shape)
+    decimate_to(boot, 4500)
+    smart_uv(boot)
+    part(boot, lambda g, vi: SOLE if SPI(g)[1] < 0.4195 else lerpc(BOOT, 0x2A2220, 0.25 + 0.25 * fbm(Vector(g) * 25.0, 2, 5)),
+         near=[f'n_baldir{s}', f'n_ayak{s}'], mat='deri_parlak', power=6, dens=1.1)
+    fur_part(torus(SP(sd * 0.125, 0.615, 0.036), (0, 1, 0.25), 0.084, 0.023, 48, 10, name='cizme_kurk'), 160, 0.015, 11 + sd, 0.002, 3000,
+             near=[f'n_baldir{s}'])
+
+# ---------------------------------------------------------------- baş
 HC = (0, 1.44, -0.47)
-face = ellipsoid(SP(*HC), (0.1, 0.11, 0.1), 28, 20, name='yuz')
+EYE_C = (0.035, 1.467, -0.3895)
+fv = []
+svol(fv, HC, (0.1, 0.11, 0.1), None, 40, 30)
+for sd in (1, -1):
+    ex, ey, ez = sd * EYE_C[0], EYE_C[1], EYE_C[2]
+    svol(fv, (sd * 0.053, 1.428, -0.392), (0.034, 0.029, 0.026))                          # elmacık (gülümseyen, dolgun)
+    svol(fv, (sd * 0.034, 1.492, -0.381), (0.03, 0.011, 0.015), rot_z(sd * -0.15))        # kaş kemeri
+    svol(fv, (sd * 0.018, 1.428, -0.364), (0.012, 0.011, 0.012))                          # burun kanadı
+    svol(fv, (ex, ey + 0.0122, ez + 0.0008), (0.0185, 0.0078, 0.0128), rot_z(sd * 0.08))  # üst göz kapağı
+    svol(fv, (ex, ey - 0.0112, ez), (0.017, 0.0068, 0.0122), rot_z(sd * -0.06))           # alt göz kapağı (gülerken kalkık)
+    svol(fv, (sd * 0.1, 1.445, -0.475), (0.013, 0.03, 0.022))                             # kulak
+svol(fv, (0, 1.437, -0.36), (0.025, 0.024, 0.025))                                        # burun yumrusu
+svol(fv, (0, 1.464, -0.371), (0.011, 0.024, 0.012))                                       # burun sırtı
+svol(fv, (0, 1.388, -0.371), (0.02, 0.0075, 0.01))                                        # alt dudak
+face = remesh(merge_raw(fv, 'yuz'), 0.0019, (0.5, 2))
+cut_faces(face, lambda g: sloc(g)[2] > -0.52 and sloc(g)[1] > 1.355)                      # ense ve çene sakalın, saçın içinde
 
 
 def face_shape(g, n):
     x, y, z = sloc(g)
     ax = abs(x)
-    k = 0.006 * gauss(ax - 0.035, y - 1.492, z + 0.38, 0.03, 0.012, 0.02)
-    k -= 0.006 * gauss(ax - 0.036, y - 1.468, z + 0.375, 0.016, 0.012, 0.015)
-    k += 0.006 * gauss(ax - 0.06, y - 1.43, z + 0.39, 0.022, 0.02, 0.025)
-    k += 0.004 * gauss(x, y - 1.46, z + 0.37, 0.01, 0.025, 0.02)
-    return k
+    k = 0.0
+    if ax > 0.048:                                                                         # kaz ayağı
+        ang = math.atan2(y - 1.466, ax - 0.05)
+        r = math.hypot(y - 1.466, ax - 0.05)
+        k -= 0.0008 * max(0.0, math.sin(ang * 9.0)) ** 2 * sm((r - 0.005) / 0.004) * sm((0.03 - r) / 0.012) * (1 if ang > -1.2 else 0)
+    k -= 0.0045 * gauss(ax - 0.012, y - 1.424, z + 0.352, 0.0055, 0.004, 0.006)            # burun deliği
+    k -= 0.0012 * gauss(x, y - 1.3955, z + 0.366, 0.024, 0.0018, 0.02)                     # ağız çizgisi
+    k -= 0.0009 * gauss(ax - 0.06, y - 1.4, z + 0.375, 0.008, 0.02, 0.01)                  # gülme çizgisi
+    return k + 0.00025 * fbm(Vector(g) * 110.0, 2, 3)
+
+
 displace(face, face_shape)
-part(face, SKIN, bone='n_bas', mat='ten')
-part(ellipsoid(SP(0, 1.437, -0.366), (0.027, 0.025, 0.027), 14, 10, name='noel_burun'), NOSE, bone='n_bas', mat='ten')
+decimate_to(face, 14000)
+smart_uv(face)
+
+
+def face_col(g, _vi):
+    x, y, z = SPI(g)
+    ax = abs(x)
+    c = lerpc(SKIN, 0xEFC6AE, sm((y - 1.47) / 0.04))                                       # açık alın
+    c = lerpc(c, CHEEK, 0.85 * math.exp(-((ax - 0.056) ** 2 / 0.022 ** 2 + (y - 1.425) ** 2 / 0.02 ** 2)))   # al yanaklar
+    c = lerpc(c, 0xD9705F, 0.9 * math.exp(-(x ** 2 + (y - 1.437) ** 2 + (z + 0.338) ** 2) / 0.016 ** 2))   # kırmızı burun ucu
+    c = lerpc(c, NOSE, 0.6 * math.exp(-(x ** 2 / 0.025 ** 2 + (y - 1.44) ** 2 / 0.03 ** 2)) * sm((z + 0.37) / 0.01))
+    c = lerpc(c, 0xC0675F, sm((0.0085 - math.hypot(x / 2.2, y - 1.388)) / 0.002))          # alt dudak
+    e = math.hypot(ax - EYE_C[0], (y - EYE_C[1]) * 1.4)
+    c = lerpc(c, 0xD49A88, 0.45 * sm((0.024 - e) / 0.01))                                  # göz çevresi pembe
+    return c
+
+
+part(face, face_col, bone='n_bas', mat='ten', dens=2.4)
 for sd in (1, -1):
-    part(ellipsoid(SP(sd * 0.018, 1.428, -0.37), (0.012, 0.011, 0.012), 10, 8, name='burun_kanat'), NOSE, bone='n_bas', mat='ten')
-    part(ellipsoid(SP(sd * 0.056, 1.425, -0.385), (0.034, 0.028, 0.02), 14, 10, name='yanak'), CHEEK, bone='n_bas', mat='ten')
-    part(ellipsoid(SP(sd * 0.036, 1.468, -0.373), (0.011, 0.012, 0.008), 10, 8, name='noel_goz'), EYE, bone='n_bas', mat='goz')
-    part(ellipsoid(SP(sd * 0.036, 1.476, -0.372), (0.013, 0.006, 0.008), 10, 6, name='goz_kapak'), SKIN, bone='n_bas', mat='ten')
-    # Gözlük: altın tel çerçeve, sap kulağa
-    part(torus(SP(sd * 0.037, 1.468, -0.352), (0, 0, 1), 0.022, 0.0028, 28, 6, name='gozluk'), GOLD, GOLDS, bone='n_bas')
-    part(sweep([SP(sd * 0.059, 1.47, -0.355), SP(sd * 0.085, 1.468, -0.4), SP(sd * 0.1, 1.462, -0.46)], 0.0025, seg=5, name='gozluk_sap'),
+    ec = Vector((sd * EYE_C[0], EYE_C[1], EYE_C[2]))
+    fwd = Vector((sd * -0.06, -0.04, 1.0)).normalized()
+
+    def ecol(g, _vi, ec=ec, fwd=fwd):
+        q = (Vector(SPI(g)) - ec).normalized()
+        a = math.degrees(math.acos(max(-1.0, min(1.0, q.dot(fwd)))))
+        if a < 9.0:
+            return 0x0B0909                                                                 # göz bebeği
+        if a < 24.0:
+            return lerpc(lerpc(0x5D86AE, 0x3C5E82, sm((a - 12.0) / 6.0)), 0x24364E, sm((a - 19.0) / 5.0))   # mavi iris, koyu kenar
+        if a < 26.5:
+            return 0x283040                                                                 # limbus
+        return lerpc(0xF2EDE6, 0xD6C6BC, sm((a - 55.0) / 35.0))                             # ak (kenara doğru gölgeli)
+    part(ellipsoid(SP(*ec), (0.0122, 0.0122, 0.0122), 32, 24, rot=rot_x(math.pi / 2), name='noel_goz'), ecol, bone='n_bas', mat='goz',
+         dens=3.2)
+    # Gözlük: altın tel çerçeve, köprü, burun yastığı, sap kulağa
+    part(torus(SP(sd * 0.037, 1.468, -0.352), (0, 0, 1), 0.022, 0.0021, 48, 6, name='gozluk'), GOLD, GOLDS, bone='n_bas', dens=1.5)
+    part(sweep([SP(sd * 0.059, 1.47, -0.355), SP(sd * 0.085, 1.469, -0.395), SP(sd * 0.1, 1.464, -0.455)], 0.0021, seg=6, name='gozluk_sap'),
          GOLD, GOLDS, bone='n_bas')
-    # Kaş: gür, dışa ve yukarı taranmış kıllar
-    for j in range(6):
-        t = j / 5
-        root = Vector((sd * (0.014 + 0.056 * t), 1.488 + 0.008 * math.sin(t * math.pi), -0.378 - 0.012 * t))
-        tip = root + Vector((sd * 0.02, 0.012 + 0.006 * math.sin(j * 2.1), -0.004))
-        part(sweep([SP(*root), SP(*(root.lerp(tip, 0.5) + Vector((0, 0.004, 0.003)))), SP(*tip)], lambda u: 0.0062 * (1 - 0.7 * u), seg=6, name='kas'),
-             BEARD, bone='n_bas', mat='sac')
-    # Bıyık: kabarık kütle, üstünde burnun altından iki yana taranmış, uçta yukarı kıvrılan tutamlar
-    mo = ellipsoid(SP(sd * 0.042, 1.404, -0.372), (0.05, 0.02, 0.025), 16, 10, rot=rot_z(sd * 0.35), name='biyik')
-    fluff(mo, 0.004, 70.0, 12 + sd)
-    part(mo, BEARD, bone='n_bas', mat='sac')
-    rm_ = random.Random(40 + sd)
-    for j in range(6):
-        dy, dz = -0.0035 * j + rm_.uniform(-0.002, 0.002), -0.003 * j
-        path = catmull([Vector((sd * (0.004 + 0.006 * j), 1.413 + dy, -0.357 + dz)), Vector((sd * 0.035, 1.407 + dy, -0.36 + dz)),
-                        Vector((sd * 0.068, 1.396 + dy, -0.371 + dz)), Vector((sd * (0.094 + 0.004 * j), 1.392 + dy * 0.6, -0.386 + dz))], 3)
-        o = lock([Vector(SP(*p)) for p in path], 0.009 + 0.002 * rm_.random(), 1.0 + 0.3 * rm_.random(), 0.0125 - 0.001 * j, (0, 1, 0),
-                 seg=8, name='biyik_tutam', flat=0.5, lateral=(0, 1, 0))
-        part(o, lerpc(BEARD, BEARD_D, 0.08 * j + rm_.uniform(0, 0.15)), bone='n_bas', mat='sac')
-# Sakal: kabarık kütle (dikey tutam oyukları), yüzeyine yatıp uçta dışa kıvrılan sık bukleler; alttakiler serbest sarkar
-BC, BR = (0, 1.3, -0.4), (0.15, 0.16, 0.085)
-TC, TR = (0, 1.22, -0.37), (0.09, 0.1, 0.06)
+    part(ellipsoid(SP(sd * 0.011, 1.452, -0.357), (0.002, 0.005, 0.0035), 10, 8, name='gozluk_yastik'), GOLD_D, GOLDS, bone='n_bas')
+    # Kaşlar: gür, dışa ve yukarı taranmış beyaz tutamlar (voksel kabuk)
+    vols = []
+    rbw = random.Random(31 + sd)
+    for j in range(9):
+        t = j / 8
+        root = Vector((sd * (0.01 + 0.054 * t), 1.488 + 0.007 * math.sin(t * math.pi) + rbw.uniform(-0.002, 0.002), -0.371 - 0.016 * t * t))
+        tip = root + Vector((sd * (0.016 + 0.012 * t), 0.006 + 0.009 * t, -0.005 - 0.005 * t))
+        mid = root.lerp(tip, 0.5) + Vector((0, 0.004, 0.004))
+        r0 = 0.0052 + 0.0012 * math.sin(t * math.pi)
+        vols.append(sweep([SP(*q) for q in catmull([root - (tip - root) * 0.2, root, mid, tip], 4)], lambda u, r0=r0: r0 * max(0.18, 1 - u ** 1.4),
+                          seg=12, name='h'))
+    brow = remesh(merge_raw(vols, 'kas'), 0.0011, (0.5, 2))
+    displace(brow, lambda g, n: 0.0004 * fbm(Vector((g[0] * 60.0, g[1] * 400.0, g[2] * 400.0)), 2, 7))
+    decimate_to(brow, 2000)
+    smart_uv(brow)
+    part(brow, lambda g, vi: lerpc(BEARD, BEARD_D, 0.25 + 0.3 * fbm(Vector(g) * 200.0, 2, 2)), bone='n_bas', mat='kil',
+         col2=flowc(brow, lambda g, sd=sd: (sd * 1.0, 0.45, -0.2)), dens=1.6)
+part(sweep([SP(0.016, 1.471, -0.351), SP(0, 1.476, -0.349), SP(-0.016, 1.471, -0.351)], 0.0021, seg=6, name='gozluk_kopru'), GOLD, GOLDS,
+     bone='n_bas')
 
-
-def beard_groove(cx, cz, k):
-    def f(g, n):
-        x, y, z = sloc(g)
-        th = math.atan2(x, z - cz)
-        return k * (0.55 + 0.6 * fbm(Vector(g) * 22.0, 2, 6)) + 0.006 * math.sin(th * 11.0 + 3.0 * fbm(Vector(g) * 9.0, 2, 2)) * sm((1.42 - y) / 0.05)
-    return f
-
-
-beard = ellipsoid(SP(*BC), BR, 28, 20, name='sakal')
-displace(beard, beard_groove(BC[0], BC[2], 0.012))
-part(beard, lambda g, vi: lerpc(BEARD, BEARD_D, 0.5 + 0.5 * fbm(Vector(g) * 40.0, 2, 3)), near=['n_bas', 'n_gogus'], mat='sac')
-tip = ellipsoid(SP(*TC), TR, 20, 14, name='sakal_uc')
-displace(tip, beard_groove(TC[0], TC[2], 0.01))
-part(tip, BEARD, near=['n_bas', 'n_gogus'], mat='sac')
+# ---------------------------------------------------------------- sakal, bıyık, favoriler, saç: tek kabuk (tutamlar birbirine kaynar)
+BV = [((0, 1.3, -0.4), (0.115, 0.1, 0.07)), ((0, 1.2, -0.39), (0.13, 0.12, 0.075)), ((0, 1.12, -0.375), (0.075, 0.08, 0.055)),
+      ((0.085, 1.36, -0.43), (0.045, 0.075, 0.06)), ((-0.085, 1.36, -0.43), (0.045, 0.075, 0.06))]
+HAIRV = [((0.098, 1.43, -0.46), (0.026, 0.06, 0.045)), ((-0.098, 1.43, -0.46), (0.026, 0.06, 0.045)), ((0, 1.445, -0.54), (0.118, 0.095, 0.08)),
+         ((0.1, 1.45, -0.5), (0.03, 0.065, 0.055)), ((-0.1, 1.45, -0.5), (0.03, 0.065, 0.055))]
 
 
 def beard_z(x, y):
-    """Sakal kütlesinin ön yüzü (tasarım ekseni; iki elipsin büyüğü, kabarıklık payıyla); dışındaysa None."""
+    """Sakal kütlesinin ön yüzü (tasarım ekseni); dışındaysa None."""
     best = None
-    for (c, r) in ((BC, BR), (TC, TR)):
+    for (c, r) in BV:
         a = 1 - ((x - c[0]) / r[0]) ** 2 - ((y - c[1]) / r[1]) ** 2
         if a > 0:
-            z = c[2] + r[2] * math.sqrt(a) + 0.012
+            z = c[2] + r[2] * math.sqrt(a)
             best = z if best is None else max(best, z)
     return best
 
 
-rb = random.Random(77)
-NB_ = 0
-# İki katlı tutam düzeni: geniş ana tutamlar kiremit gibi üst üste biner (kütleyi örter), her birinin üstünde iki ince tel
-# öbeği; alt sıralar ortaya toplanıp sivri uçla biter, uçları dışa ya da içe kıvrılır. (kök y, sayı, yarı genişlik, boy, toplanma)
-ROWS = [(1.418, 4, 0.118, 0.12, 0.0), (1.37, 7, 0.135, 0.15, 0.05), (1.305, 7, 0.14, 0.16, 0.12),
-        (1.235, 5, 0.1, 0.16, 0.22), (1.17, 3, 0.055, 0.12, 0.3)]
-CLUMP = lambda t: max(0.05, 1 - t ** 2.0) ** 0.7 * (0.3 + 0.7 * sm(t / 0.2))
-STRAND = lambda t: max(0.06, 1 - t ** 1.6) ** 0.8 * (0.25 + 0.75 * sm(t / 0.16))
-
-
 def beard_path(x0, y0, L, sway, ph, drift, conv, lift):
-    """Tutamın yolu: kök kütlenin içinden çıkar (kesik ucu görünmesin), yüzeyi izler, kütlenin altında serbest sarkar."""
+    """Tutamın yolu: kök kütlenin içinden çıkar, yüzeyi izler, kütlenin altında serbest sarkar."""
     pts, zl = [], beard_z(x0, y0)
     for k in range(13):
         t = k / 12 * 1.04 - 0.04
-        x = x0 * (1 + 0.16 * t - conv * t * t) + drift * t + sway * math.sin(ph + 1.7 * math.pi * t)
+        x = x0 * (1 + 0.1 * t - conv * t * t) + drift * t + sway * math.sin(ph + 1.7 * math.pi * t)
         y = y0 - L * t
         z = beard_z(x, y)
-        zl = z if z is not None else zl - 0.006
+        zl = z if z is not None else zl - 0.007
         rise = sm((t + 0.04) / 0.22)
-        pts.append(Vector(SP(x, y, zl + lift * rise - 0.014 * (1 - rise) + 0.004 * math.sin(math.pi * max(t, 0.0)))))
+        pts.append(Vector(SP(x, y, zl + lift * rise - 0.012 * (1 - rise))))
     return pts
 
 
+bvols = []
+for (c, r) in BV + HAIRV:
+    svol(bvols, c, r, None, 28, 20)
+rb = random.Random(77)
+NB_ = 0
+# Tutam sıraları: (kök y, sayı, yarı genişlik, boy, toplanma). Üst sıra yanaklarda (alt dudağın altı açık), alt sıralar ortaya toplanıp
+# sivri uçla biter, uçları dışa ya da içe kıvrılır. Her tutamın üstünde ince bir ikinci tutam (yüzey kabarık, oyuklu).
+ROWS = [(1.392, 6, 0.125, 0.1, 0.0), (1.345, 8, 0.14, 0.13, 0.05), (1.29, 8, 0.15, 0.15, 0.12), (1.23, 7, 0.13, 0.165, 0.2),
+        (1.17, 5, 0.085, 0.16, 0.28), (1.12, 3, 0.04, 0.14, 0.34)]
+CLUMP = lambda t: max(0.08, 1 - t ** 2.0) ** 0.7 * (0.45 + 0.55 * sm(t / 0.2))
 for ri, (y0, cnt, span, Lb, conv) in enumerate(ROWS):
     step = 2 * span / cnt
     for c in range(cnt):
-        x0 = -span + step * (c + 0.5)
-        if ri == 0:                                                     # üst sıra yalnız yanaklarda (orta bıyığın altı)
-            x0 = (1 if c >= 2 else -1) * (0.058 + 0.036 * (c % 2 if c >= 2 else 1 - c))
-        x0 += rb.uniform(-0.12, 0.12) * step
+        x0 = -span + step * (c + 0.5) + rb.uniform(-0.12, 0.12) * step
+        if ri == 0 and abs(x0) < 0.035:
+            x0 = math.copysign(0.04, x0 if x0 else 1.0)
         y0j = y0 + rb.uniform(-0.008, 0.008)
         while beard_z(x0, y0j) is None and abs(x0) > 0.02:
-            x0 *= 0.92                                                  # kök kütlenin içinde kalsın
+            x0 *= 0.92
         if beard_z(x0, y0j) is None:
             continue
-        L = Lb * rb.uniform(0.85, 1.15)
-        sway, ph, drift = rb.uniform(-0.012, 0.012), rb.uniform(0, 6.28), rb.uniform(-0.012, 0.012)
-        w = step * rb.uniform(0.6, 0.7) if ri else 0.026
+        L = Lb * rb.uniform(0.88, 1.12) * (1.0 - 0.32 * (abs(x0) / span) ** 2)               # yanlar kısa: alt uç yuvarlak V
+        sway, ph, drift = rb.uniform(-0.01, 0.01), rb.uniform(0, 6.28), rb.uniform(-0.01, 0.01)
+        w = step * rb.uniform(0.55, 0.62)
         curly = ri >= 3 or (ri == 2 and rb.random() < 0.5)
-        R, turns = rb.uniform(0.012, 0.018), rb.uniform(0.75, 1.1)
+        R, turns = rb.uniform(0.011, 0.016), rb.uniform(0.7, 1.0)
         out = (x0 * 2.0 + rb.uniform(-0.05, 0.05), 0.0, 1.0) if c % 2 or ri < 4 else (-x0 * 2.0, 0.0, 1.0)
-        tone = rb.uniform(0.0, 0.35)
-        pts = beard_path(x0, y0j, L, sway, ph, drift, conv, 0.004)
-        o = lock(pts, R, turns if curly else 0.0, w, out, seg=10, name='sakal_tutam', flat=0.3, lateral=(1, 0, 0), taper=CLUMP)
-        part(o, lerpc(BEARD, BEARD_D, tone + 0.25), near=['n_bas', 'n_gogus'], mat='sac')
+        pts = beard_path(x0, y0j, L, sway, ph, drift, conv, 0.002)
+        bvols.append(lock(pts, R, turns if curly else 0.0, w, out, seg=14, name='h', flat=0.62, lateral=(1, 0, 0), taper=CLUMP))
         NB_ += 1
-        for sd2 in (-1, 1):                                             # üstteki ince tel öbekleri
-            xs = x0 + sd2 * w * rb.uniform(0.3, 0.45)
-            pts = beard_path(xs, y0j - rb.uniform(0.0, 0.01), L * rb.uniform(0.88, 1.04), sway * rb.uniform(0.6, 1.3) + rb.uniform(-0.004, 0.004),
-                             ph + rb.uniform(-0.6, 0.6), drift + rb.uniform(-0.006, 0.006), conv, 0.004 + w * 0.3 * 0.7)
-            o = lock(pts, R * rb.uniform(0.7, 0.95), turns * rb.uniform(0.85, 1.15) if curly else 0.0, w * rb.uniform(0.4, 0.5), out,
-                     seg=8, name='sakal_tel', flat=0.42, lateral=(1, 0, 0), taper=STRAND)
-            part(o, lerpc(BEARD, BEARD_D, max(0.0, tone - rb.uniform(0.05, 0.3))), near=['n_bas', 'n_gogus'], mat='sac')
+        if ri in (1, 2, 3):
+            xs = x0 + rb.uniform(-0.3, 0.3) * w
+            pts = beard_path(xs, y0j - 0.01, L * rb.uniform(0.85, 1.0), sway * 1.2, ph + 0.5, drift, conv, 0.008)
+            bvols.append(lock(pts, R * 0.8, turns if curly else 0.0, w * 0.55, out, seg=12, name='h', flat=0.6, lateral=(1, 0, 0), taper=CLUMP))
             NB_ += 1
+# Bıyık: burnun altından iki yana taranmış, uçta yukarı kıvrılan kalın tutamlar ve altlarında kütle
+for sd in (1, -1):
+    svol(bvols, (sd * 0.04, 1.404, -0.364), (0.042, 0.014, 0.018), rot_z(sd * 0.3))
+    rm_ = random.Random(40 + sd)
+    for j in range(5):
+        dy, dz = -0.0032 * j + rm_.uniform(-0.0015, 0.0015), -0.003 * j
+        path = catmull([Vector((sd * (0.004 + 0.005 * j), 1.414 + dy, -0.352 + dz)), Vector((sd * 0.035, 1.406 + dy, -0.356 + dz)),
+                        Vector((sd * 0.068, 1.395 + dy, -0.37 + dz)), Vector((sd * (0.096 + 0.004 * j), 1.39 + dy * 0.6, -0.388 + dz))], 4)
+        bvols.append(lock([Vector(SP(*p)) for p in path], 0.009 + 0.002 * rm_.random(), 0.85 + 0.3 * rm_.random(), 0.0135 - 0.001 * j, (0, 1, 0),
+                          seg=14, name='h', flat=0.6, lateral=(0, 1, 0)))
+        NB_ += 1
+# Saç: şapkanın altından ensede ve kulak üstünde sarkan bukleler
+for j in range(15):
+    a = math.radians(-115 + 230 * j / 14)
+    root = Vector((math.sin(a) * 0.1, 1.48 + rb.uniform(-0.01, 0.01), -0.475 - math.cos(a) * 0.07))
+    down = Vector((math.sin(a) * 0.35, -1.0, -0.3 * math.cos(a)))
+    side = Vector((math.sin(a), 0.0, -math.cos(a)))
+    L = rb.uniform(0.07, 0.1)
+    path = [Vector(SP(*(root + down.normalized() * (L * t) + side * (0.006 * math.sin(math.pi * t))))) for t in (0.0, 0.3, 0.6, 1.0)]
+    bvols.append(lock(catmull(path, 3), rb.uniform(0.01, 0.014), 0.9, 0.014, tuple(side), seg=12, name='h', flat=0.7, lateral=None))
+    NB_ += 1
 log('sakal tutamı', NB_)
-# Saç: başın arkasında kütle ve sarkan bukleler
-hair = ellipsoid(SP(0, 1.43, -0.53), (0.115, 0.1, 0.08), 20, 14, name='sac')
-fluff(hair, 0.01, 30.0, 8)
-part(hair, BEARD, bone='n_bas', mat='sac')
-for j in range(13):
-    a = math.radians(-100 + 200 * j / 12)
-    root = Vector((math.sin(a) * 0.105, 1.43 + rb.uniform(-0.01, 0.01), -0.5 + math.cos(a) * -0.07))
-    o = curl(SP(*root), (math.sin(a) * 0.3, -1.0, -0.25), (0, 0, -1), rb.uniform(0.05, 0.08), 0.012, 1.0, 0.012, seg=6, name='sac_bukle')
-    part(o, lerpc(BEARD, BEARD_D, rb.uniform(0.1, 0.5)), bone='n_bas', mat='sac')
-# Şapka: kadife külah arkaya ve sola sarkar; kabarık kürk bant ve ponpon
-part(lathe([(0.105, 0.0), (0.103, 0.03), (0.098, 0.06), (0.09, 0.1), (0.08, 0.14), (0.066, 0.18), (0.05, 0.22), (0.034, 0.26),
-            (0.018, 0.29), (0.007, 0.31)], SP(0, 1.53, -0.475), 32, name='sapka', bend=lambda h: (0.9 * h * h, -1.6 * h * h)), SUIT, bone='n_bas', mat='yun')
-band = torus(SP(0, 1.528, -0.475), (0, 1, 0.12), 0.108, 0.031, 56, 12, name='sapka_kurk')
-fluff(band, 0.009, 50.0, 9)
-part(band, FUR, bone='n_bas', mat='bkurk')
-pom = ellipsoid(SP(0.087, 1.825, -0.625), (0.046, 0.046, 0.046), 24, 16, name='ponpon')
-fluff(pom, 0.012, 60.0, 10)
-part(pom, FUR, bone='n_bas', mat='bkurk')
+beard = remesh(merge_raw(bvols, 'sakal'), 0.0021, (0.5, 2))
+
+
+def must(g):
+    x, y, z = sloc(g)
+    return sm((y - 1.372) / 0.01) * sm((1.428 - y) / 0.01) * sm((z + 0.4) / 0.015)
+
+
+def beard_grooves(g, n):
+    x, y, z = sloc(g)
+    m = must(g)
+    gb = fbm(Vector((x * 210.0, y * 24.0, z * 210.0)), 2, 5)
+    gm = fbm(Vector((x * 24.0, y * 210.0, z * 210.0)), 2, 6)
+    return 0.0011 * (gb * (1 - m) + gm * m)
+
+
+displace(beard, beard_grooves)
+decimate_to(beard, 38000)
+smart_uv(beard)
+
+
+def beard_flow(g):
+    x, y, z = SPI(g)
+    m = sm((y - 1.372) / 0.01) * sm((1.428 - y) / 0.01) * sm((z + 0.4) / 0.015)
+    if z < -0.47 or y > 1.43:
+        return (0.0, -1.0, -0.25)                                                       # saç
+    return (math.copysign(1.0, x) * m - x * 0.8 * (1 - m), -0.3 * m - (1 - m), 0.1 * (1 - m))
+
+
+def beard_col(g, _vi):
+    x, y, z = SPI(g)
+    c = lerpc(BEARD, 0xEEEAE3, 0.5 + 0.5 * fbm(Vector(g) * 25.0, 2, 3))
+    c = lerpc(c, 0xEDE3D0, 0.5 * math.exp(-(x ** 2 / 0.03 ** 2 + (y - 1.39) ** 2 / 0.02 ** 2)))      # ağız çevresi hafif sarımsı
+    return lerpc(c, 0xE4E0DA, sm((-0.47 - z) / 0.04))                                      # ense saçı biraz gri
+
+
+def beard_w(g):
+    y = SPI(g)[1]
+    w = 0.6 * sm((1.36 - y) / 0.2)
+    return {'n_bas': 1.0 - w, 'n_gogus': w}
+
+
+part(beard, beard_col, bone=bind_by(beard_w), mat='kil', col2=flowc(beard, beard_flow), dens=1.25)
+# Şapka: yumuşak kadife külah önce yükselir, sonra arkaya ve sola devrilip sarkar; bükülme içinde kıvrımlar; kabarık kürk bant, ponpon
+HAT = catmull([Vector(v) for v in ((0.0, 1.528, -0.475), (0.003, 1.605, -0.49), (0.018, 1.672, -0.52), (0.05, 1.712, -0.57),
+                                    (0.09, 1.698, -0.63), (0.12, 1.648, -0.675), (0.138, 1.588, -0.7))], 10)
+HR = pchip([0.0, 0.12, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0], [0.104, 0.1, 0.084, 0.066, 0.049, 0.035, 0.024, 0.017])
+hat = sweep([SP(*p) for p in HAT], None, seg=48, name='sapka', lateral=(1, 0, 0),
+            ell=lambda t: (HR(t), HR(t) * (1 - 0.3 * sm((t - 0.3) / 0.4))))
+HL = [0.0]
+for k in range(1, len(HAT)):
+    HL.append(HL[-1] + (HAT[k] - HAT[k - 1]).length)
+
+
+def hat_folds(g, n):
+    q = Vector(sloc(g))
+    k = min(range(len(HAT)), key=lambda j: (HAT[j] - q).length)
+    t = HL[k] / HL[-1]
+    j0, j1 = max(k - 3, 0), min(k + 3, len(HAT) - 1)
+    curv = HAT[j1] + HAT[j0] - HAT[k] * 2
+    radial = (q - HAT[k]).normalized()
+    inside = max(0.0, radial.dot(curv.normalized())) if curv.length > 1e-6 else 0.0
+    bend = sm((t - 0.25) / 0.1) * sm((0.8 - t) / 0.1)
+    k_ = -0.006 * bend * inside * (0.5 + 0.5 * math.sin(HL[k] * 95.0 + 2.0 * fbm(q * 20.0, 2, 3)))
+    return k_ + 0.0022 * fbm(q * 18.0, 2, 8) * sm((t - 0.08) / 0.1)
+
+
+displace(hat, hat_folds)
+part(hat, SUIT, bone='n_bas', mat='kadife')
+fur_part(torus(SP(0, 1.553, -0.475), (0, 1, 0.12), 0.108, 0.028, 64, 10, name='sapka_kurk'), 300, 0.019, 9, 0.0022, 5400, bone='n_bas')
+fur_part(ellipsoid(SP(0.142, 1.552, -0.712), (0.036, 0.036, 0.036), 20, 14, name='ponpon'), 130, 0.019, 10, 0.0022, 3400, bone='n_bas')
 
 # ================================================================ DİZGİNLER VE KOŞUM KAYIŞLARI
 SP = SP_SCALED
@@ -1970,12 +2692,12 @@ def p_kurk(stretch):
     ax = min(range(3), key=lambda k: stretch[k])
 
     def f(b, c, c2, co):
-        strand = b.noise(b.mapping(co, stretch), 1.0, 5.0, 0.6)
-        iso = b.noise(co, 30.0, 5.0, 0.6)
+        strand = b.noise(b.mapping(co, stretch), 1.0, 2.0, 0.55)     # az kat: ince katlar dokuda örneklenmiyor, karınca gibi
+        iso = b.noise(co, 30.0, 2.0, 0.55)
         facing = b.math('ABSOLUTE', b.sepx(b.node('ShaderNodeNewGeometry').outputs['Normal'])[ax])
         strand = b.mad(b.ramp(facing, 0.35, 0.75), b.math('SUBTRACT', iso, strand), strand)
         clump = b.noise(co, 22.0, 2.0)
-        fine = b.noise(co, 140.0, 2.0)
+        fine = b.noise(co, 60.0, 1.0)                     # 140/m pikselden inceydi (baş: ~4,4 mm/piksel)
         t = b.mad(strand, 0.55, b.mad(clump, 0.3, b.mul(fine, 0.15)))
         return tone(b, c, t, 0.74, 0.5), b.mad(t, -0.15, 0.86), 0.0, b.mul(t, 0.0018), 1.0
     return f
@@ -2016,10 +2738,60 @@ def p_sac(b, c, c2, co):
     return tone(b, c, s, 0.8, 0.34), 0.62, 0.0, b.mul(s, 0.001), 1.0
 
 
+def flow_streak(b, c2, co, scale, length, k=7, detail=1.0, rough=0.5):
+    """Kıl yönünde çizgili gürültü 0..1 (ortası ~0,5): yönsüz gürültü kılın yönünde (f: Col2, 0..1'e kaydırılmış işaretli birim
+    vektör, Blender ekseni) length boyunca k noktada ortalanır; çizginin eni 1/scale, boyu ~length (m). Konumdan bağımsız: eski
+    yöntem (kıl yönünde ölçeklenmiş koordinat) nesne merkezinden uzaklıkla akış yönündeki küçük değişimleri büyütüyordu; Noel Baba
+    merkezden ~6 m uzakta, sakal, post ve boynuz zikzaklı, buruşuk bir karmaşaya dönüyordu. Ortalamada sapma azalır (~1/√k):
+    kullanan ramp ile germelidir."""
+    f = b.vop('NORMALIZE', b.vop('SUBTRACT', b.vk(c2, 2.0), (1.0, 1.0, 1.0)))
+    acc = None
+    for i in range(k):
+        off = (i - (k - 1) / 2) * length / (k - 1)
+        n = b.noise(b.vop('ADD', co, b.vk(f, off)), scale, detail, rough)
+        acc = n if acc is None else b.math('ADD', acc, n)
+    return b.mul(acc, 1.0 / k)
+
+
+def fur_terms(b, c2, co, strand, clump, detail=1.0):
+    """Kıl (ince, uzun) ve öbek (kalın, uzun) değerleri 0..1. strand, clump: (ölçek 1/m, çizgi boyu m)."""
+    s = b.ramp(flow_streak(b, c2, co, strand[0], strand[1], 7, detail), 0.4, 0.6)
+    cl = b.ramp(flow_streak(b, c2, co, clump[0], clump[1], 7, 0.0), 0.42, 0.58)
+    return s, cl
+
+
+def p_post(b, c, c2, co):
+    """Geyik postu: kıl yönünde uzayan tel demetleri (en ~38 mm, boy ~12 cm) ve öbekler; aralar biraz koyu, uçlar açık. Desen
+    dokunun örnekleyebileceği boyda (gövdede piksel ~7 mm). Eskiden 13 mm'lik teller, 6 kat ayrıntı ve 4 mm'lik benek pikselden
+    inceydi ve kıl yönü konumla büyüyordu (flow_streak): post havlu gibi kıvırcık, yakında karıncalı görünüyordu."""
+    s, cl = fur_terms(b, c2, co, (26.0, 0.12), (9.0, 0.32), 0.0)
+    fine = b.noise(co, 55.0, 1.0)
+    t = b.mad(s, 0.6, b.mad(cl, 0.3, b.mul(fine, 0.1)))
+    return tone(b, c, t, 0.78, 0.36), b.mad(t, -0.12, 0.92), 0.0, b.mad(s, 0.0024, b.mul(cl, 0.0012)), 1.0
+
+
+def p_kil(b, c, c2, co):
+    """Noel Baba'nın sakalı, bıyığı, kaşları, saçı: kıl yönünde uzun oluklar (en ~23 mm, boy ~7 cm) ve tutamlar, aralarında hafif
+    gölge; beyaz, mat. Oluklar dokunun örnekleyebileceği boyda (sakalda piksel ~3,5 mm). Eskiden 6 mm'lik teller, 8 kat ayrıntı ve
+    konumla büyüyen kıl yönü (flow_streak): pişirilen normal her pikselde başka yöne dönüyor, sakal yakında buruşuk kâğıt gibi
+    gri benekli görünüyordu; uzakta benekler ortalanıp sakalı griye çekiyordu."""
+    s, cl = fur_terms(b, c2, co, (44.0, 0.07), (14.0, 0.2), 0.0)
+    t = b.mad(s, 0.7, b.mul(cl, 0.3))
+    warm = b.vop('MULTIPLY', c, (0.95, 0.93, 0.9))
+    base = b.vlerp(warm, c, b.mad(t, 0.6, 0.4))
+    return tone(b, base, t, 0.9, 0.14), b.mad(t, -0.08, 0.8), 0.0, b.mad(s, 0.0022, b.mul(cl, 0.001)), 1.0
+
+
 def p_boynuz(b, c, c2, co):
-    r = b.noise(b.mapping(co, (40.0, 40.0, 6.0)), 1.0, 5.0, 0.6)
-    var = b.noise(co, 12.0, 3.0)
-    return b.vk(tone(b, c, r, 0.76, 0.4), b.mad(var, 0.2, 0.9)), 0.55, 0.0, b.mul(r, 0.0013), 1.0
+    """Boynuz: dal boyunca oluklar (Col2 dal yönü), dipte inci gibi kabarcıklar; uçlar (açık renk) cilalı. Oluk ve kabarcık dokunun
+    örnekleyebileceği boyda (boynuzda piksel ~5 mm: oluk aralığı ~25 mm, kabarcık ~14 mm); eskiden pikselden inceydi, yakında buruşuk
+    ve beyaz çizikli görünüyordu."""
+    g = b.ramp(flow_streak(b, c2, co, 40.0, 0.07, 7, 0.0), 0.4, 0.6)
+    pw = b.ramp(b.sepx(c)[0], 0.45, 0.05)                                   # dipte (koyu) 1, uçta 0
+    pearl = b.mul(b.ramp(b.vor(co, 70.0), 0.0, 0.45, 1.0, 0.0), pw)
+    var = b.noise(co, 12.0, 2.0)
+    base = b.vk(tone(b, c, g, 0.8, 0.3), b.mad(var, 0.14, b.mad(pearl, 0.1, 0.88)))
+    return base, b.mad(pw, 0.26, b.mad(g, 0.08, 0.32)), 0.0, b.mad(g, 0.0016, b.mul(pearl, 0.0012)), 1.0
 
 
 def p_toynak(b, c, c2, co):
@@ -2067,7 +2839,7 @@ def p_ip(b, c, c2, co):
 PATTERNS = {
     'boya': p_boya, 'ahsap': p_ahsap, 'kadife': p_kadife, 'altin': p_metal(0.16, 55.0), 'pirinc': p_metal(0.27, 35.0),
     'kurk': p_kurk((36.0, 5.0, 36.0)), 'kurk_dik': p_kurk((36.0, 36.0, 5.0)), 'bkurk': p_bkurk, 'yun': p_yun,
-    'deri': p_deri(0.42), 'deri_parlak': p_deri(0.22), 'ten': p_ten, 'sac': p_sac, 'boynuz': p_boynuz, 'toynak': p_toynak,
+    'deri': p_deri(0.42), 'deri_parlak': p_deri(0.22), 'ten': p_ten, 'sac': p_sac, 'boynuz': p_boynuz, 'post': p_post, 'kil': p_kil, 'toynak': p_toynak,
     'goz': p_goz, 'cuval': p_cuval, 'kagit_s': p_kagit_s, 'kagit_b': p_kagit_b, 'kurdele': p_satin(0.24),
     'yaprak': p_satin(0.22), 'meyve': p_satin(0.15), 'ip': p_ip,
 }
@@ -2146,9 +2918,16 @@ for o in MAIN:
     at = o.data.attributes.new('grp', 'FLOAT', 'POINT')
     at.data.foreach_set('value', [float(o['grp'])] * len(o.data.vertices))
 log('yuzey turu', len(MATS), sorted(MATS))
-main = join(MAIN, 'noel')
+# Ustalar (dokuda yeri olanlar) ve geyik kopyaları (ustanın UV'sini paylaşır) ayrı ağlarda: paketleme ve pişirme yalnız ustalarda;
+# kopyalar sahnede durur (kapalılıkta komşu geyiklerin gölgesi), pişirmeden sonra UV'lerini kimlikle alıp ustalarla birleşir.
+log('usta ucgen', TRIS)
+log('UV ada', sum(UV_ISL.values()), sorted(UV_ISL.items(), key=lambda kv: -kv[1])[:12])
+masters = [o for o in MAIN if not o.get('copy')]
+copies = [o for o in MAIN if o.get('copy')]
+main = join(masters, 'noel')
+kop = join(copies, 'noel_kopya')
 glow = join(GLOWS, 'noel_isik')
-for o in (main, glow):
+for o in (main, kop, glow):
     bind_arm(o)
     log('AG', o.name, 'kose', len(o.data.vertices), 'ucgen', tri(o))
 
@@ -2286,6 +3065,67 @@ bpy.ops.object.mode_set(mode='OBJECT')
 log('paketleme')
 
 
+def collapse_tiny(ob, amin=1.0e-4):
+    """Paketlemeden sonra: yüzeyi amin'den (m²) küçük UV adaları birkaç dokusal pikselden küçük; pişirmede kendi piksellerini
+    tutturamayıp komşu adanın (başka parçanın) rengini alıyor, yüzeyde kahverengi, siyah üçgenler (konfeti) çıkıyordu. Böyle adanın
+    bütün köşeleri 3B'de bitişik büyük adanın ortak köşesine toplanır: alanı sıfır olur (pişirilmez), oradaki rengi ve kabartmayı alır
+    (three.js sıfır alanlı UV'de normal haritasını yok sayar)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    uvl = bm.loops.layers.uv[UVN]
+    isl = bmesh_linked_uv_islands(bm, uvl)
+    fid = np.zeros(len(bm.faces), np.int32)
+    big = []
+    for k, faces in enumerate(isl):
+        a = 0.0
+        for f in faces:
+            fid[f.index] = k
+            a += f.calc_area()
+        big.append(a >= amin)
+    nfix = nface = 0
+    for k, faces in enumerate(isl):
+        if big[k]:
+            continue
+        seen = {f.index for f in faces}
+        frontier = list(faces)
+        target = None
+        while frontier and target is None:
+            nxt = []
+            for f in frontier:
+                for e in f.edges:
+                    for g_ in e.link_faces:
+                        if g_.index in seen:
+                            continue
+                        seen.add(g_.index)
+                        if big[fid[g_.index]]:
+                            sv = set(e.verts)
+                            for l_ in g_.loops:
+                                if l_.vert in sv:
+                                    target = l_[uvl].uv.copy()
+                                    break
+                            break
+                        nxt.append(g_)
+                    if target is not None:
+                        break
+                if target is not None:
+                    break
+            frontier = nxt
+        if target is None:
+            continue
+        for f in faces:
+            for l_ in f.loops:
+                l_[uvl].uv = target
+        nfix += 1
+        nface += len(faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    log('kucuk ada', len(isl), 'toplanan', nfix, 'yuz', nface)
+
+
+collapse_tiny(main)
+
+
 def uv_report(ob):
     m = ob.data
     m.calc_loop_triangles()
@@ -2315,7 +3155,7 @@ uv_report(main)
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
 scene.world = scene.world or bpy.data.worlds.new('W')
-scene.world.light_settings.distance = 0.3
+scene.world.light_settings.distance = 0.15   # kısa: kolun dinlenme duruşundaki gölgesi ceketi karartmasın
 rbk = scene.render.bake
 rbk.margin = 6
 try:
@@ -2356,7 +3196,20 @@ def bake(kind, img, samples):
 bake('alb', I_ALB, 4)
 bake('rm', I_RM, 4)
 bake('nrm', I_NRM, 1)
+# Kapalılık el sallayan kol olmadan pişirilir: dinlenme duruşunda sol kol göbeğin yanında duruyor, el sallarken kolun "gölgesi" ceketin
+# yanında ve kolun iç yüzünde kara leke gibi kalıyordu. Kolun köşeleri pişirme süresince uzağa taşınır, sonra yerine döner.
+WAVE_G = {main.vertex_groups[n].index for n in ('n_kolL', 'n_onkolL', 'n_elL') if n in main.vertex_groups}
+AO_MOVED = [v.index for v in main.data.vertices if sum(g.weight for g in v.groups if g.group in WAVE_G) > 0.5]
+AO_CO = np.empty(len(main.data.vertices) * 3, np.float32)
+main.data.vertices.foreach_get('co', AO_CO)
+_co = AO_CO.copy().reshape(-1, 3)
+_co[AO_MOVED, 2] += 40.0
+main.data.vertices.foreach_set('co', _co.ravel())
+main.data.update()
+log('kapalilik: kol disarida', len(AO_MOVED))
 bake('ao', I_AO, 16 if FAST else 64)
+main.data.vertices.foreach_set('co', AO_CO)
+main.data.update()
 
 
 def pix(img):
@@ -2421,12 +3274,53 @@ def save_png(arr, name):
 for arr, nm in ((SRGB, 'noel_albedo'), (NRM[..., :3], 'noel_normal'), (ORM, 'noel_orm')):
     log('doku', save_png(fill(arr, MASK), nm))
 
+# ================================================================ geyik kopyaları: ustanın UV'si köşe kimliğiyle, sonra tek ağ
+def lid_uv(src, dst):
+    ms, md = src.data, dst.data
+    ls = np.empty(len(ms.loops), np.int32)
+    ms.attributes['lid'].data.foreach_get('value', ls)
+    us = np.empty(len(ms.loops) * 2, np.float32)
+    ms.uv_layers[UVN].data.foreach_get('uv', us)
+    table = np.zeros((LID[0], 2), np.float32)
+    has = np.zeros(LID[0], bool)
+    m = ls > 0
+    table[ls[m]] = us.reshape(-1, 2)[m]
+    has[ls[m]] = True
+    ld = np.empty(len(md.loops), np.int32)
+    md.attributes['lid'].data.foreach_get('value', ld)
+    ud = np.empty(len(md.loops) * 2, np.float32)
+    md.uv_layers[UVN].data.foreach_get('uv', ud)
+    ud = ud.reshape(-1, 2)
+    ok = has[ld]
+    ud[ok] = table[ld[ok]]
+    md.uv_layers[UVN].data.foreach_set('uv', ud.ravel())
+    log('UV aktarimi', int(ok.sum()), 'eksik', int((~ok).sum()))
+
+
+def tri_report(o):
+    m = o.data
+    m.calc_loop_triangles()
+    nt = len(m.loop_triangles)
+    vi = np.empty(nt * 3, np.int32)
+    m.loop_triangles.foreach_get('vertices', vi)
+    g = np.empty(len(m.vertices), np.float32)
+    m.attributes['grp'].data.foreach_get('value', g)
+    gg = g[vi.reshape(nt, 3)[:, 0]]
+    log('UCGEN', o.name, nt, *(f'{nm} {int((gg == k).sum())}' for k, nm in ((0, 'geyik ve kayislar'), (1, 'kizak'), (2, 'noel'))))
+
+
+lid_uv(main, kop)
+main = join([main, kop], 'noel')
+me = main.data
+tri_report(main)
+
 # ================================================================ dışa aktarma hazırlığı, seyrek kopyalar
 for nm in ('Col', 'Col2'):
     ca = me.color_attributes.get(nm)
     if ca:
         me.color_attributes.remove(ca)
 me.attributes.remove(me.attributes['grp'])
+me.attributes.remove(me.attributes['lid'])
 me.materials.clear()
 me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32))
 arm_data.pose_position = 'POSE'
@@ -2456,23 +3350,36 @@ def make_lod(src, name, ratio):
     return lod
 
 
-orta = make_lod(main, 'noel-orta', 0.22)
-uzak = make_lod(main, 'noel-lod', 0.05)
+log('dogrulama', main.data.validate(verbose=True))
+NT = tri(main)
+orta = make_lod(main, 'noel-orta', min(1.0, 98000 / NT))
+uzak = make_lod(main, 'noel-lod', min(1.0, 21500 / NT))
+log('dogrulama lod', orta.data.validate(verbose=True), uzak.data.validate(verbose=True))
 ALL = [main, orta, uzak, glow]
+GLTF = dict(export_format='GLB', use_selection=True, export_yup=True, export_skins=True, export_vertex_color='ACTIVE',
+            export_materials='NONE', export_attributes=False, export_texcoords=True, export_normals=True,
+            export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14,
+            export_draco_normal_quantization=10, export_draco_color_quantization=8, export_draco_texcoord_quantization=14,
+            export_draco_generic_quantization=12)
 
+
+def export_glb(path, objs, anim):
+    ctx_obj(arm)
+    for o in objs:
+        o.select_set(True)
+    if anim:
+        bpy.ops.export_scene.gltf(filepath=path, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True,
+                                  export_frame_step=1, export_optimize_animation_size=True, **GLTF)
+    else:
+        bpy.ops.export_scene.gltf(filepath=path, export_animations=False, **GLTF)
+    log('GLB', path, os.path.getsize(path))
+
+
+# Orta ve uzak ayrıntı, ışıklar, iskelet ve animasyonlar her cihazda iner (noel.glb). Yakın ayrıntı ayrı dosyada (noel_yakin.glb, aynı
+# iskelet): oyun onu yalnız kızak ekranda büyüyünce indirir (Orta ve Yüksek kalite); telefon neredeyse hiç kullanmıyor, indirmesin.
 glb = os.path.join(OUT, 'noel.glb')
-ctx_obj(arm)
-for o in ALL:
-    o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', use_selection=True, export_yup=True, export_skins=True, export_animations=True,
-                          export_animation_mode='NLA_TRACKS', export_vertex_color='ACTIVE', export_materials='NONE',
-                          export_attributes=False,
-                          export_texcoords=True, export_normals=True, export_force_sampling=True, export_frame_step=1,
-                          export_optimize_animation_size=True, export_draco_mesh_compression_enable=True,
-                          export_draco_mesh_compression_level=7, export_draco_position_quantization=14,
-                          export_draco_normal_quantization=10, export_draco_color_quantization=8,
-                          export_draco_texcoord_quantization=14, export_draco_generic_quantization=12)
-log('GLB', glb, os.path.getsize(glb))
+export_glb(glb, [orta, uzak, glow], True)
+export_glb(os.path.join(OUT, 'noel_yakin.glb'), [main], False)
 
 # ================================================================ önizleme (Workbench, pişmiş renk dokusuyla)
 if PREVIEW:
@@ -2526,6 +3433,94 @@ if PREVIEW:
             shot(f'dortnal_{f}', (4.2, 0.3, 1.6), deer_pt(DEERS[2], (0, 1.0, 0.1)), 50, frame=f)
         shot('orta', (9, 4, -12), (0, 0, 0), 32, which='orta')
         shot('lod', (9, 4, -12), (0, 0, 0), 32, which='uzak')
+        # Yakın denetim: yüz önden ve yandan, sakal, eller, çizmeler; geyiğin yanı, arkası, başı önden, koşum, boynuz
+        shot('noel_yuz_on', SP(0.05, 1.53, 0.58), SP(0, 1.46, -0.42), 85, frame=1)
+        shot('noel_yuz_yan', SP(0.85, 1.53, -0.1), SP(0, 1.46, -0.44), 85, frame=1)
+        shot('noel_sakal', SP(0.45, 1.35, 0.45), SP(0, 1.28, -0.4), 70, frame=1)
+        shot('noel_el', SP(0.32, 1.2, 0.34), SP(0, 1.0, -0.08), 60, frame=1)
+        shot('noel_cizme', SP(0.55, 0.75, 0.75), SP(0, 0.48, 0.15), 55, frame=1)
+        shot('noel_sapka', SP(-0.5, 1.75, 0.2), SP(0.03, 1.6, -0.55), 70, frame=1)
+        dq = DEERS[6]
+        shot('geyik_yan', deer_pt(dq, (3.4, 1.15, 0.15)), deer_pt(dq, (0, 1.0, 0.15)), 50, frame=1)
+        shot('geyik_arka', deer_pt(dq, (-1.3, 1.7, -2.1)), deer_pt(dq, (0, 1.0, -0.35)), 45, frame=1)
+        shot('geyik_bas_on', deer_pt(dq, (0.25, 1.72, 2.0)), deer_pt(dq, (0, 1.62, 0.95)), 60, frame=1)
+        shot('kosum', deer_pt(dq, (1.0, 1.45, 1.25)), deer_pt(dq, (0, 1.2, 0.45)), 50, frame=1)
+        shot('boynuz', deer_pt(dq, (0.75, 2.35, 1.5)), deer_pt(dq, (0, 1.95, 0.75)), 50, frame=1)
+        if '--isikli' in ARGS:
+            # Işıklı yakın çekim (Cycles): normal haritası ve ORM ile; Workbench yalnız rengi gösteriyor
+            lm = bpy.data.materials.new('isikli')
+            lm.use_nodes = True
+            nt_ = lm.node_tree
+            bs = nt_.nodes.get('Principled BSDF')
+
+            def img(nm, data):
+                im = bpy.data.images.load(os.path.join(OUT, nm))
+                if data:
+                    im.colorspace_settings.name = 'Non-Color'
+                n_ = nt_.nodes.new('ShaderNodeTexImage')
+                n_.image = im
+                return n_
+            ta, tn, to = img('noel_albedo.png', False), img('noel_normal.png', True), img('noel_orm.png', True)
+            nmap = nt_.nodes.new('ShaderNodeNormalMap')
+            nmap.uv_map = UVN
+            nt_.links.new(tn.outputs['Color'], nmap.inputs['Color'])
+            nt_.links.new(nmap.outputs['Normal'], bs.inputs['Normal'])
+            sep = nt_.nodes.new('ShaderNodeSeparateColor')
+            nt_.links.new(to.outputs['Color'], sep.inputs['Color'])
+            nt_.links.new(sep.outputs['Green'], bs.inputs['Roughness'])
+            nt_.links.new(sep.outputs['Blue'], bs.inputs['Metallic'])
+            mix = nt_.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            sk = lambda socks, ident: [x for x in socks if x.identifier == ident][0]
+            sk(mix.inputs, 'Factor_Float').default_value = 1.0
+            nt_.links.new(ta.outputs['Color'], sk(mix.inputs, 'A_Color'))
+            nt_.links.new(sep.outputs['Red'], sk(mix.inputs, 'B_Color'))
+            nt_.links.new(sk(mix.outputs, 'Result_Color'), bs.inputs['Base Color'])
+            for ob in (main, orta, uzak):
+                ob.data.materials.clear()
+                ob.data.materials.append(lm)
+            em = bpy.data.materials.new('isik_em')
+            em.use_nodes = True
+            eb = em.node_tree.nodes.get('Principled BSDF')
+            eb.inputs['Emission Color'].default_value = (1.0, 0.75, 0.4, 1.0)
+            eb.inputs['Emission Strength'].default_value = 6.0
+            glow.data.materials.clear()
+            glow.data.materials.append(em)
+            scene.render.engine = 'CYCLES'
+            scene.cycles.device = 'CPU'
+            scene.cycles.samples = 48
+            scene.cycles.use_denoising = True
+            scene.cycles.max_bounces = 4
+            if scene.world is None:
+                scene.world = bpy.data.worlds.new('dunya')
+            scene.world.use_nodes = True
+            bg = scene.world.node_tree.nodes.get('Background')
+            bg.inputs['Color'].default_value = (0.16, 0.18, 0.22, 1.0)
+            bg.inputs['Strength'].default_value = 1.0
+            for nm_, rot_, en in (('anahtar', (math.radians(50), 0, math.radians(35)), 3.2), ('kenar', (math.radians(70), 0, math.radians(200)), 1.6)):
+                ld = bpy.data.lights.new(nm_, 'SUN')
+                ld.energy = en
+                ld.angle = math.radians(4)
+                lo_ = bpy.data.objects.new(nm_, ld)
+                lo_.rotation_euler = rot_
+                scene.collection.objects.link(lo_)
+            OUTL = OUT
+
+            def lit(name, pos, tgt, lens, frame=1):
+                shot('L_' + name, pos, tgt, lens, frame=frame)
+            lit('noel_yuz_on', SP(0.05, 1.53, 0.58), SP(0, 1.46, -0.42), 85)
+            lit('noel_yuz_yan', SP(0.85, 1.53, -0.1), SP(0, 1.46, -0.44), 85)
+            lit('noel_sakal', SP(0.45, 1.35, 0.45), SP(0, 1.28, -0.4), 70)
+            lit('noel_el', SP(0.32, 1.2, 0.34), SP(0, 1.0, -0.08), 60)
+            lit('noel_cizme', SP(0.55, 0.75, 0.75), SP(0, 0.48, 0.15), 55)
+            lit('noel', (1.3, 1.2, -3.0), SP(0, 1.25, -0.45), 55, frame=30)
+            lit('kizak', (3.2, 1.6, -2.2), SL(0, 0.9, -0.4), 40)
+            lit('geyik_yan', deer_pt(dq, (3.4, 1.15, 0.15)), deer_pt(dq, (0, 1.0, 0.15)), 50)
+            lit('geyik_bas_on', deer_pt(dq, (0.25, 1.72, 2.0)), deer_pt(dq, (0, 1.62, 0.95)), 60)
+            lit('geyik_bas', deer_pt(DEERS[6], (0.55, 1.8, 1.75)), deer_pt(DEERS[6], (0, 1.58, 0.95)), 50)
+            lit('kosum', deer_pt(dq, (1.0, 1.45, 1.25)), deer_pt(dq, (0, 1.2, 0.45)), 50)
+            lit('boynuz', deer_pt(dq, (0.75, 2.35, 1.5)), deer_pt(dq, (0, 1.95, 0.75)), 50)
     except Exception as e:
         log('ONIZLEME HATASI', repr(e))
 log('BITTI')

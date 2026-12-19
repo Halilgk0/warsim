@@ -1,5 +1,5 @@
 // Noel Baba'nın kızağının pişirilmiş dokularını yayına hazırlar (noel.py çıktısı; sharp, renk yönetimi yok: kanal değerleri aynen
-// kalır) ve glb ile birlikte hedef klasöre koyar (yalnız yerel yılbaşı sürprizi: public/noel).
+// kalır) ve glb'lerle birlikte hedef klasöre koyar (yalnız yerel yılbaşı sürprizi: public/noel).
 //   noel_albedo.png → noel_albedo.webp (kayıplı 86; renk dokusu)
 //   noel_normal.png → noel_normal.webp (yakın kayıpsız 60: kayıplıda renk alt örneklemesi ince kabartmayı bozar)
 //   noel_orm.png    → noel_orm.webp    (yarı boy, yakın kayıpsız 60: R kapalılık, G pürüzlülük, B metal; altın sınırı keskin kalsın)
@@ -24,7 +24,13 @@ for (const [a, b, sz, opt] of jobs) {
   total += n;
   console.log(b, sz, `${(n / 1048576).toFixed(2)} MB`);
 }
-copyFileSync(join(src, 'noel.glb'), join(dst, 'noel.glb'));
-total += statSync(join(dst, 'noel.glb')).size;
-console.log('noel.glb', `${(statSync(join(dst, 'noel.glb')).size / 1048576).toFixed(2)} MB`);
-console.log('toplam', (total / 1048576).toFixed(1), 'MB');
+// noel.glb her cihazda iner (orta ve uzak ayrıntı, ışıklar, animasyonlar); noel_yakin.glb yalnız kızak ekranda büyüyünce
+let near = 0;
+for (const f of ['noel.glb', 'noel_yakin.glb']) {
+  copyFileSync(join(src, f), join(dst, f));
+  const n = statSync(join(dst, f)).size;
+  if (f === 'noel_yakin.glb') near = n;
+  else total += n;
+  console.log(f, `${(n / 1048576).toFixed(2)} MB`);
+}
+console.log('ilk iniş', (total / 1048576).toFixed(1), 'MB; yakın ayrıntıyla', ((total + near) / 1048576).toFixed(1), 'MB');

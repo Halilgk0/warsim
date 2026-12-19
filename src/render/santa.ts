@@ -1,10 +1,13 @@
 // Yılbaşı sürprizi (sim/santa.ts): Noel Baba'nın kızağı ve sekiz geyiği (2026-12-19; yalnız yerel, git'te `noel` dalı).
 //
-// Model Blender'da kurulur (tools/blender/noel.py → public/noel; kızak ilk kez gelince iner, ~4,8 MB): iskeletli tek ağ, pişmiş
-// dokulu (boya; normal: kadife, ahşap damarı, oyma, kürk, deri; kapalılık, pürüz ve metal: altın, pirinç), ışıklar ayrı ışıksız
-// ağda (fener camı ve alevi, korkuluk lambaları). Tek karakter ve nadir geldiği için yakında cömert: ekrandaki boyuna göre üç
-// ayrıntı (yakın ~420 bin üçgen, orta ~92 bin, uzak ~21 bin; aynı iskelet, geometri değişir). Düşük kalitede en çok orta ayrıntı ve
-// ışık modeli Lambert. 'ucus' (1 sn döngü): geyikler havada dörtnala, kızak sallanır; 'el' (4 sn): Noel Baba sol eliyle el sallar,
+// Model Blender'da kurulur (tools/blender/noel.py 3. sürüm → public/noel): iskeletli ağ, pişmiş dokulu (boya; normal: kadife, ahşap
+// damarı, oyma, kürk, kıl, post, deri; kapalılık, pürüz ve metal: altın, pirinç), ışıklar ayrı ışıksız ağda (fener camı ve alevi,
+// korkuluk lambaları). Ekrandaki boyuna göre üç ayrıntı (aynı iskelet, geometri değişir): yakın ~635 bin üçgen, orta ~98 bin, uzak
+// ~21 bin. Kızak ilk kez gelince orta ve uzak ayrıntı, dokular ve animasyonlar iner (~4,1 MB); yakın ayrıntı ayrı dosyada
+// (noel_yakin.glb, ~2,5 MB), yalnız kızak ekranda büyüyünce (requestNear; telefonda neredeyse hiç). Kopya sahneye gölgelendiricileri
+// ve gece göğü yansıması (PMREM) arka planda hazırlanınca girer (gameRenderer.ts warmSanta; ilk gelişte kare donmasın; telefon
+// benzetiminde en uzun kare 2. sürümde ~460 ms idi). Düşük kalitede en çok orta ayrıntı ve ışık modeli Lambert.
+// 'ucus' (1 sn döngü): geyikler havada dörtnala, kızak sallanır; 'el' (4 sn): Noel Baba sol eliyle el sallar,
 // başını çevirir. İkisi birlikte oynar: el sallama yalnız sol kolu ve başı sürer, arada bir yeniden başlar.
 //
 // Gece seçilsin diye kendi ışıkları var (büyü; sahneye ışık eklenmez, yoksa bütün malzemeler yeniden derlenirdi): iki fenerin
@@ -70,6 +73,44 @@ export function santaArtReady(): boolean {
     }
   })();
   return false;
+}
+
+/** Yakın ayrıntının geometrisi (noel_yakin.glb; bütün kızaklar paylaşır). */
+let near: THREE.BufferGeometry | null = null;
+let nearLoading = false;
+let nearFailed = false;
+
+/**
+ * Yakın ayrıntıyı indir (bir kez): yalnız kızak ekranda büyüyünce (Orta ve Yüksek kalite; telefonda neredeyse hiç). İki dosya aynı
+ * iskeletten; ağın kemik sırası yine de adlarıyla ana iskelete eşlenir (sıra aynıysa dokunulmaz).
+ */
+function requestNear(bones: readonly THREE.Bone[]): void {
+  if (near || nearLoading || nearFailed) return;
+  nearLoading = true;
+  void (async () => {
+    try {
+      const loader = await gltf();
+      const g = await loader.loadAsync(`${import.meta.env.BASE_URL}noel/noel_yakin.glb`);
+      const m = g.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined;
+      if (!m) throw new Error('noel_yakin.glb: ağ yok');
+      const geo = m.geometry;
+      const own = m.skeleton.bones.map((b) => b.name);
+      if (own.some((n, k) => bones[k]?.name !== n)) {
+        const idx = new Map(bones.map((b, k) => [b.name, k]));
+        const map = own.map((n) => idx.get(n) ?? 0);
+        const si = geo.getAttribute('skinIndex') as THREE.BufferAttribute;
+        const a = si.array;
+        for (let k = 0; k < a.length; k++) a[k] = map[a[k]];
+        si.needsUpdate = true;
+      }
+      near = geo;
+    } catch (e) {
+      nearFailed = true;
+      console.warn('Noel Baba yakın ayrıntısı yüklenemedi', e);
+    } finally {
+      nearLoading = false;
+    }
+  })();
 }
 
 /**
@@ -178,8 +219,9 @@ type Uniforms = {
 };
 
 /**
- * Büyü ışığı (toplam yayılan ışığa eklenir; normal haritalı yüzey normaliyle): iki fenerin sıcak ışığı (uzaklıkla söner), kenarlarda
- * soğuk süzme, boyanın hafif kendi ışıması; solarken beyaza döner.
+ * Büyü ışığı (toplam yayılan ışığa eklenir): iki fenerin sıcak ışığı (normal haritalı yüzey normaliyle; uzaklıkla söner), kenarlarda
+ * soğuk süzme (yüzeyin düz normaliyle: kabartmalı normalle beyaz sakal ve saç cam gibi pırıl pırıl parlıyordu), boyanın hafif kendi
+ * ışıması; solarken beyaza döner.
  */
 function magic<T extends THREE.MeshLambertMaterial | THREE.MeshStandardMaterial>(m: T, u: Uniforms): T {
   m.onBeforeCompile = (sh) => {
@@ -207,7 +249,7 @@ uniform float santaRim;`,
       float r2 = dot( d, d );
       sgL += max( dot( normal, d * inversesqrt( r2 ) ), 0.0 ) / ( 1.0 + r2 * santaLampK );
     }
-    float sgRim = 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 );
+    float sgRim = 1.0 - max( dot( nonPerturbedNormal, normalize( vViewPosition ) ), 0.0 );
     sgRim *= sgRim * sgRim;
     totalEmissiveRadiance += diffuseColor.rgb * ( santaGlow + santaLampI * sgL * vec3( 1.0, 0.7, 0.4 ) )
       + santaRim * sgRim * vec3( 0.5, 0.62, 0.95 ) * ( 0.3 + 0.7 * diffuseColor.rgb )
@@ -246,6 +288,10 @@ export class SantaRig {
     santaRim: { value: 0 },
   };
   private t = Math.random() * 10;
+  /** Kopya kuruldu, gölgelendiricileri derleniyor (sahneye henüz girmedi). */
+  private warming = false;
+  /** Kızak gitti (dispose): derleme sonradan biterse kopya sahneye girmez. */
+  private gone = false;
   /** Hale: kızağın çevresinde ve kafilenin ortasında (model yüklenmeden de görünür). */
   private readonly auras = [auraSprite(0, -0.3, -5.3, 9), auraSprite(0, -0.5, 1.6, 12)];
   built = false;
@@ -254,10 +300,13 @@ export class SantaRig {
     this.root.add(...this.auras);
   }
 
-  /** Model yüklüyse kopyayı kurar (bir kez); kurulduysa true. */
-  build(): boolean {
+  /**
+   * Model yüklüyse kopyayı kurar (bir kez); kurulduysa true. warm verilirse kopya sahneye gölgelendiricileri arka planda derlendikten
+   * sonra girer (gameRenderer.ts warmSanta): ilk gelişte derleme çizimi bekletmesin, o arada hale ve simge görünür.
+   */
+  build(warm?: (o: THREE.Object3D) => Promise<void>): boolean {
     if (this.built) return true;
-    if (!santaArtReady() || !art || !cloneSkinned) return false;
+    if (this.warming || !santaArtReady() || !art || !cloneSkinned) return false;
     const o = cloneSkinned(art.scene);
     const { albedo, normal, orm } = art.maps;
     const fine = modelDetail() > 0;
@@ -281,11 +330,12 @@ export class SantaRig {
       byName.set(m.name, m);
       m.material = m.name.startsWith('noel_isik') ? light : main;
     });
-    // Seyrek ağlar ayrı nesne olarak çizilmez: ana ağın geometrisi ekrandaki boyuna göre onlarınkiyle değişir (aynı deri)
-    const full = byName.get('noel');
+    // Seyrek ağ ayrı nesne olarak çizilmez: orta ayrıntının ağı kalır, geometrisi ekrandaki boyuna göre değişir (aynı deri). Yakın
+    // ayrıntı ayrı dosyada (requestNear): inene dek yerinde orta.
+    const full = byName.get('noel-orta');
     if (full) {
-      const geos = [full.geometry, byName.get('noel-orta')?.geometry ?? full.geometry, byName.get('noel-lod')?.geometry ?? full.geometry];
-      for (const n of ['noel-orta', 'noel-lod']) byName.get(n)?.removeFromParent();
+      const geos = [near ?? full.geometry, full.geometry, byName.get('noel-lod')?.geometry ?? full.geometry];
+      byName.get('noel-lod')?.removeFromParent();
       this.body = { mesh: full, geos };
       full.geometry = geos[this.level];
       // Ekran boyu çizimde ölçülür (kamera burada belli); sonraki karede ayrıntı ona göre seçilir. Fener ışığı da görüş uzayına.
@@ -310,6 +360,16 @@ export class SantaRig {
     fly.play();
     this.waveAct = this.mixer.clipAction(art.wave);
     this.waveAct.setLoop(THREE.LoopOnce, 1);
+    if (warm) {
+      this.warming = true;
+      void warm(o).catch(() => undefined).then(() => {
+        this.warming = false;
+        if (this.gone) return;
+        this.root.add(o);
+        this.built = true;
+      });
+      return false;
+    }
     this.root.add(o);
     this.built = true;
     return true;
@@ -356,6 +416,12 @@ export class SantaRig {
     if (!b) return;
     let lv = lod ? 2 : this.level === 0 ? (this.px > FULL_PX / 1.15 ? 0 : 1) : this.px > FULL_PX ? 0 : 1;
     lv = Math.max(lv, this.best);
+    // Yakın ayrıntı gerekmeden biraz önce iner; inene dek orta
+    if (this.best === 0 && !lod && this.px > FULL_PX * 0.7) requestNear(b.mesh.skeleton.bones);
+    if (lv === 0) {
+      if (near) b.geos[0] = near;
+      else lv = 1;
+    }
     if (lv !== this.level) {
       this.level = lv;
       b.mesh.geometry = b.geos[lv];
@@ -380,6 +446,7 @@ export class SantaRig {
 
   /** Dokular ve gece göğü ortak (sonraki kızaklar da kullanır): yalnız malzemeler bırakılır. */
   dispose(): void {
+    this.gone = true;
     this.mixer?.stopAllAction();
     for (const m of this.mats) m.dispose();
     for (const sp of this.auras) sp.material.dispose();

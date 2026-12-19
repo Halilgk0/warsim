@@ -1154,6 +1154,93 @@ export class GameRenderer {
 
   // --- Uçaklar ---------------------------------------------------------------
 
+  /** Noel Baba'nın malzemesindeki gece göğü: eşdikdörtgen kaynak → hazır PMREM dokusu (bütün kızaklar paylaşır). */
+  private readonly santaEnv = new WeakMap<THREE.Texture, THREE.Texture>();
+
+  /**
+   * Noel Baba'nın kopyası sahneye girmeden hazırlanır; hepsi bitince biter, ilk gelişte çizim hiçbirini beklemez:
+   * - gece göğü yansımasının PMREM'i (santaPmrem; eskiden three.js ilk derlemede kendisi yapıyordu, bulanıklaştırma gölgelendiricisi
+   *   orada derlenip telefon benzetiminde kareyi ~90 ms bekletiyordu),
+   * - kızağın gölgelendiricileri (sahnenin ışıklarıyla, güneş gölgesi açıksa gölgeli sürümü de), arka planda derlenir,
+   * - derlenen her programın ilk kullanım sorgusu (değişken yerleri; Orta'da ~30 ms) ayrı görevlerde, kızağın gireceği karede değil.
+   */
+  private async warmSanta(o: THREE.Object3D): Promise<void> {
+    const mats = new Set<THREE.Material>();
+    o.traverse((c) => {
+      const m = (c as THREE.Mesh).material;
+      if (m) for (const x of Array.isArray(m) ? m : [m]) mats.add(x);
+    });
+    for (const m of mats) {
+      const sm = m as THREE.MeshStandardMaterial;
+      const src = sm.envMap;
+      if (!src || src.mapping !== THREE.EquirectangularReflectionMapping) continue;
+      let cube = this.santaEnv.get(src);
+      if (!cube) {
+        cube = await this.santaPmrem(src);
+        this.santaEnv.set(src, cube);
+      }
+      sm.envMap = cube;
+    }
+    const before = new Set(this.renderer.info.programs ?? []);
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    for (const on of this.shadows.enabled ? [false, true] : [was]) {
+      sun.castShadow = on;
+      this.renderer.compile(o, this.camera, this.scene);
+    }
+    sun.castShadow = was;
+    await this.programsReady();
+    for (const p of [...(this.renderer.info.programs ?? [])].filter((q) => !before.has(q))) {
+      await new Promise((r) => setTimeout(r, 0));
+      p.getUniforms();
+    }
+  }
+
+  /**
+   * Eşdikdörtgen dokudan PMREM (Standard malzemenin yansıması). three.js'in bulanıklaştırma gölgelendiricisi dokunun boyuna bağlı ve
+   * yalnız çizerken derleniyor: aynı boyla önceden kurulur, arka planda derlenir, hazır olunca çizilir (three r172'nin iç alanları;
+   * yoksa doğrudan çizilir, eskisi gibi bekletir).
+   */
+  private async santaPmrem(src: THREE.Texture): Promise<THREE.Texture> {
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    const inner = pm as unknown as {
+      _setSize?: (n: number) => void;
+      _allocateTargets?: () => THREE.WebGLRenderTarget;
+      _compileMaterial?: (m: THREE.Material) => void;
+      _blurMaterial?: THREE.Material | null;
+    };
+    const w = (src.image as { width?: number } | null)?.width;
+    if (w && inner._setSize && inner._allocateTargets && inner._compileMaterial) {
+      inner._setSize(w / 4);
+      inner._allocateTargets().dispose();
+      // Çizimdeki gibi bir hedefe (program anahtarında çıkış renk uzayı ve ton eşleme var: ekrana derlenen başka program olurdu)
+      const prev = this.renderer.getRenderTarget();
+      const tmp = new THREE.WebGLRenderTarget(1, 1);
+      this.renderer.setRenderTarget(tmp);
+      if (inner._blurMaterial) inner._compileMaterial(inner._blurMaterial);
+      pm.compileEquirectangularShader();
+      this.renderer.setRenderTarget(prev);
+      tmp.dispose();
+      await this.programsReady();
+    }
+    const rt = pm.fromEquirectangular(src);
+    pm.dispose();
+    return rt.texture;
+  }
+
+  /** Bütün gölgelendirici programları derlenince (KHR_parallel_shader_compile; yoksa hemen); en çok 20 sn. */
+  private programsReady(): Promise<void> {
+    const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    const until = performance.now() + 20000;
+    return new Promise((done) => {
+      const poll = (): void => {
+        if (list.every((p) => p.isReady()) || performance.now() > until) done();
+        else setTimeout(poll, 30);
+      };
+      setTimeout(poll, 30);
+    });
+  }
+
   /**
    * Hareketli parçalar (eklemi olan modellerde): kanatçık yuvarlanma hızına, irtifa dümeni istenen yüke, istikamet
    * dümeni dönüşe uyum için yuvarlanmaya göre; flap kalkışta 20°, inişte 55°; hava freni 55°. Takım ~4 sn'de katlanır
@@ -1167,7 +1254,7 @@ export class GameRenderer {
   private syncSanta(v: AircraftView, w: World, simDt: number, scale: number, k: number): void {
     const rig = v.santa!;
     const s = v.ac.santa;
-    rig.build();
+    rig.build((o) => this.warmSanta(o));
     const fade = s && s.fadeAt >= 0 ? Math.min(1, (w.time - s.fadeAt) / SANTA.fade) : 0;
     rig.update(simDt, this.atmosphere.night, fade, v.lod);
     if (!v.visible || simDt <= 0 || v.ac.status !== 'flying') return;
