@@ -966,6 +966,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - `battle.ts`: kameraya göre duyulma, Doppler, geçiş sesleri.
   - `alerts.ts`: oyuncuya uyarılar.
   - Ses dosyaları `public/sounds`; künye `credits.ts`.
+  - Ses yenilemesi (2026-12-19, kullanıcı: "haritada bütün uçakların sesi geliyor"; yine yalnız gerçek kayıt):
+    - Duyma `hearing.ts`: kulak kameranın baktığı yerde (izlenen uçak ya da `rig.target`), yarıçap ~0,3 × kamera uzaklığı + 300 m;
+      yakınlaşma kazancı (1200/d)^0,7, en çok 0,55, 30 km'de susar. Motorun önü ve arkası kameraya göre (`facing`).
+    - Silahlar `guns.ts`: atış bankalarından (`gb_`, `gf_`) gerçek atış hızında döngü; döngü işçide kurulur (`gunMix.ts`,
+      `gunMixWorker.ts`; kayıt kipinde ana iş parçacığında). Dakikada 420 atıştan yavaş silah atış atış.
+    - Motorlar `engines.ts`: aileler (merlin, db, büyük ve küçük yıldız, jetler), alçak ve yüksek katman, 3+ pervaneli bombardımana
+      `eng_bomber4`, en yakın iki çok motorlu uçağa vuru kopyası; uçak başına ±%2 devir ve ton.
+    - Ortam `ambience.ts`: yüksek rüzgâr, gündüz, gece, deniz, kış, çöl ve uzak gürleme yatakları.
+    - Düzey eskiyle ±2,5 LU içinde (8 kayıt çekimi); `battle.frame` 4× yavaş işlemcide ortalama ~0,4 ms. Ses dosyaları 3 → 6,6 MB.
 - **`src/ui/`:** DOM arayüzü: HUD, paneller, planlayıcı, araştırma, pazar, inşa, ana menü, haberler, geri bildirim
   (`feedback.ts`; sunucudan warsimbox@gmail.com'a e-posta, e-postalı hesap gerekir, ad hesaptan; `worker/index.ts` `sendFeedback`), hesap penceresi (`loginBox.ts`), skor tablosu (`leaderboard.ts`, ana menüde Skorlar sekmesi; ilk 5, "Tüm oyuncuları göster" ile kaydırmalı liste (sunucu ilk 200), oyuncunun kendi satırı sırasına göre renkli), profil
   (`profile.ts`: ad etiketi ya da Menü → Profil; skorlar, sıra, şifre değiştirme).
@@ -1619,6 +1628,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     anahtar ışık gölge düşürür (Düşük kalitede yok). Denemeler (scratchpad `yilbasi2/`): `patlama.cjs` (oyunda zorla patlatma; görünüm sayfa
     açılmadan kayıttan verilir: betikten içe aktarılan `skins.ts` Vite'te ayrı modül kopyası olabiliyor), `oyun_dene_kis.cjs` (derlenmiş
     sürüm), `sandik_yeni.cjs` (sandıktan kızak ve ren geyiği), `cek.cjs`, `kizak_dbg.cjs`.
+  - **Noel Baba** (2026-12-19, kullanıcı isteği; `sim/santa.ts` `SantaSky`, `render/santa.ts`, ses `audio/sleigh.ts`): yılbaşı
+    mevsiminde (cihaz takvimi 1 Ara – 15 Oca) harekâtta her gecenin başında %25 olasılıkla gökte kızak; sabah solar. Kasabaların üstüne
+    alçalıp paraşütlü hediye bırakır: paket başına yapının sahibine 50 kr (`SANTA.giftMoney`, gelir kalemi `gift`). Botlar avlar, anahtar
+    almaz. Oyuncu düşürürse günde bir kez 4 hangar anahtarı (`SANTA_KEYS`, `POST /api/quests/noel`, `quest_claims` satırı 'noel';
+    istemciye güvenir). Kızağın geyikleri kırmızı burunlu değil, adı anılmaz. Model `tools/blender/noel.py` → `noel_doku.mjs` →
+    `public/noel` (`noel.glb` orta ve uzak; `noel_yakin.glb` yalnız Orta ve Yüksek'te, ekranda büyüyünce iner); ilk gelişte takılmasın
+    diye `gameRenderer.ts` `warmSanta` önceden derler. Ses: her geyiğin kendi toynakları (tok, biraz uzaktan), çan, ara sıra "ho ho ho".
+    Deneme: geliştirmede adreste `?noel` ya da konsolda `game.noel()`; zorluk `tools/sim/noel_av.ts`.
   - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den beri erken erişimde, ana
     oyunda yayınlanmadı): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
     yok (yılbaşı ikmal sandığı yayınlanmadan kalktı, aşağıda). `edition.ts` `SHOP` mağazayı, `LOOKS` görünümleri (özelleştirme, kendi
