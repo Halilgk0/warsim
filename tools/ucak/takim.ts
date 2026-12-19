@@ -156,6 +156,22 @@ export interface Row {
   propClear: number | null; frameClear: number | null; frameLowAt: [number, number, number]; tris: number; gearTris: number; lodTris: number;
   /** Kapağı kodda gövdeye uzatılan eklemler (Blender modelinde yüklemede aynı kayma). */
   doorFix: string[];
+  /** Sonlu olmayan konum ve normal sayıları (sıfır boylu silindir NaN normal verir: B-29 aksı, 2026-12-19). */
+  nonFinite: number;
+}
+
+/** Modelin bütün ağlarında sonlu olmayan konum ve normal sayısı. */
+function nonFiniteOf(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((o) => {
+    const g = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null;
+    if (!g) return;
+    for (const name of ['position', 'normal']) {
+      const a = g.getAttribute(name)?.array;
+      if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) n++;
+    }
+  });
+  return n;
 }
 
 const DEG = Math.PI / 180;
@@ -243,7 +259,7 @@ export function measure(k: Kind, detail: number): Row {
   return {
     kind: k.kind, ids: k.ids, td: k.td, deg, gh, lift, lift0, radius: m.radius, wheels, points, doors,
     propClear, frameClear: Number.isFinite(frameLow) ? H + frameLow : null, frameLowAt: [lowAt.x, lowAt.y, lowAt.z], tris: total, gearTris: gearT, lodTris: total - lodSave,
-    doorFix: doorFixOf(k.kind, detail),
+    doorFix: doorFixOf(k.kind, detail), nonFinite: nonFiniteOf(m.root),
   };
 }
 

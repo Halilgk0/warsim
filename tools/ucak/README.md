@@ -52,8 +52,9 @@ Ortam: `PORT` (varsayılan 5348). Tam koşu (üç çizelge) ~1,5 dk, tabakalarla
 | üçgen (takım) | modelin toplam üçgeni ve takım eklemlerinin (bacak, teker, kapak) üçgeni |
 
 Eşikler: teker yere ±3 cm, bacak/destek ucu ≤ 3 cm boşluk, kapak üst kenarı ≤ 3 cm, pervane ucu ≥ 12 cm, gövde yerin
-üstünde. Eşik dışındakiler satırın altında `!` ile yazılır; her çizelgenin sonunda en kötüler ve kapağı kodda gövdeye
-uzatılan modeller (`doorFixOf`).
+üstünde, modelde sonlu olmayan konum ya da normal yok (sıfır boylu silindirin normalleri NaN çıkar; B-29'un aksı böyleydi).
+Eşik dışındakiler satırın altında `!` ile yazılır; her çizelgenin sonunda en kötüler ve kapağı kodda gövdeye uzatılan
+modeller (`doorFixOf`).
 
 ### Tabakalar
 

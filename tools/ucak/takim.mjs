@@ -72,6 +72,7 @@ function judge(r) {
   for (const d of r.doors) if ((d.worst !== null && d.worst > TOL) || d.none) flags.push(`kapak ${d.name} üst kenarı ${d.worst === null ? '' : `${cm(d.worst).trim()} cm`}${d.none ? ` (${d.none}/${d.n} noktanın 2 m içinde gövde yok)` : ''} boşlukta`);
   const doorGap = r.doors.length ? Math.max(...r.doors.map((d) => d.worst ?? 0)) : null;
   if (r.propClear !== null && r.propClear < 0.12) flags.push(`pervane ucu yerden ${cm(r.propClear).trim()} cm`);
+  if (r.nonFinite) flags.push(`sonlu olmayan köşe verisi: ${r.nonFinite} sayı (sıfır boylu parça?)`);
   if (r.frameClear !== null && r.frameClear < 0) flags.push(`gövde yere gömülü ${cm(r.frameClear).trim()} cm (${r.frameLowAt.map((v) => v.toFixed(2)).join(', ')})`);
   return { flags, fitMain, fitRest, gameMain, gameRest, rollMain, hangarMain, legGap, doorGap };
 }
