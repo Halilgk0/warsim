@@ -694,7 +694,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yakın (tam model), orta (45 CSS px yarıçap altı: Blender modelinin seyrek kopyası) ya da uzak (10 px altı: cam, küçük parçalar
       ve takım dışı küçük eklemler de yok; takım Düşük modelinki: uçak başına ~4 bin üçgen az) kümesinde (`structures.ts` `parkedLevels`, her kare; uçuştaki uçağın `LOD_PX` / `FINE_PX` kuralı ve
       payı). Eskiden park eden her uçak uzaktan da tam modeldi (~30–60 bin üçgen): 22 uçaklı üsse 1,5 km'den bakışta kare 1,26 M →
-      0,68 M üçgen, çizim çağrısı 178 → 138; yakında görünüş aynı (scratchpad `ucak_bake/park_bak.cjs`).
+      0,68 M üçgen, çizim çağrısı 178 → 138; yakında görünüş aynı (scratchpad `ucak_bake/park_bak.cjs`). Telefon benzetiminde
+      (4× işlemci, 844×390×3; scratchpad `ucak_bake/ucak_ab.cjs`, eski derlemeyle aynı koşuda) bütün seviye atlamasıyla birlikte: üsse
+      1,5 km'den kare 20,5 → 15,9 ms (Orta), 23,7 → 17,6 ms (Yüksek), ekran kartı −%10–12; apronda 30 m'den 7,4 → 7,9 ms (Orta),
+      ekran kartı +%1.
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).
     - Araştırma ağacındaki bütün jetler üç görünüş çiziminden kurulur (ölçüler px/m ile çizimden okunur, fotoğrafla
       karşılaştırılır): `JetHull` kesit listesinden gövde, kanopi ve kanal yapar; `jetCanopy`, `jetFin`, `jetGear`,
