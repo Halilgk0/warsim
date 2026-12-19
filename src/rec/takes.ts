@@ -14,6 +14,7 @@ import type { StructureKind } from '../sim/structures/structure';
 import { Director, ease, flightDir, lerp, phase, type Shot } from './director';
 import { MIG_TAKES } from './migTakes';
 import { KLIP_TAKES } from './klipTakes';
+import { NOEL_TAKES } from './noelTakes';
 import { ME262_TAKES } from './me262Takes';
 import { SEHIR_TAKES } from './sehirTakes';
 
@@ -1459,6 +1460,7 @@ export const TAKES: Take[] = [
   horizonSmoke('aksam_duman', SMOKE_SIDE),
   ...MIG_TAKES,
   ...KLIP_TAKES,
+  ...NOEL_TAKES,
   ...ME262_TAKES,
   ...SEHIR_TAKES,
 ];

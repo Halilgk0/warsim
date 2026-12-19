@@ -41,6 +41,13 @@
   "url": "https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/",
   "ogg": "https://cdn.freesound.org/previews/108/108668_309509-hq.ogg"
  },
+ "110641": {
+  "title": "santa - ho ho ho #1.wav",
+  "user": "canucklovingbrit",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/canucklovingbrit/sounds/110641/",
+  "ogg": "https://cdn.freesound.org/previews/110/110641_1903175-hq.ogg"
+ },
  "110736": {
   "title": "P51 with supercharger.wav",
   "user": "doubletrigger",
@@ -286,12 +293,26 @@
   "url": "https://freesound.org/people/YleArkisto/sounds/258204/",
   "ogg": "https://cdn.freesound.org/previews/258/258204_4415905-hq.ogg"
  },
+ "258227": {
+  "title": "Ho ho ho, Merry Christmas!",
+  "user": "Intimidated",
+  "license": "CC BY 4.0",
+  "url": "https://freesound.org/people/Intimidated/sounds/258227/",
+  "ogg": "https://cdn.freesound.org/previews/258/258227_47306-hq.ogg"
+ },
  "260939": {
   "title": "antiair.ogg",
   "user": "PicassoCT",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/PicassoCT/sounds/260939/",
   "ogg": "https://cdn.freesound.org/previews/260/260939_2665409-hq.ogg"
+ },
+ "261006": {
+  "title": "Sleigh Bells",
+  "user": "Zott820",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Zott820/sounds/261006/",
+  "ogg": "https://cdn.freesound.org/previews/261/261006_2558531-hq.ogg"
  },
  "315943": {
   "title": "open rolling door 150328_0543 MS.wav",
@@ -327,6 +348,13 @@
   "license": "CC BY 4.0",
   "url": "https://freesound.org/people/ycbcr/sounds/350573/",
   "ogg": "https://cdn.freesound.org/previews/350/350573_1181971-hq.ogg"
+ },
+ "369531": {
+  "title": "Hevonen, tulo, kaviot / Horse approaching at a lazy trot on asphalt, stopping, hooves clattering",
+  "user": "YleArkisto",
+  "license": "CC BY 4.0",
+  "url": "https://freesound.org/people/YleArkisto/sounds/369531/",
+  "ogg": "https://cdn.freesound.org/previews/369/369531_4415905-hq.ogg"
  },
  "381447": {
   "title": "Circuit Breaker Reverb.wav",
@@ -538,6 +566,13 @@
   "url": "https://freesound.org/people/ajhartman42295/sounds/668071/",
   "ogg": "https://cdn.freesound.org/previews/668/668071_7842170-hq.ogg"
  },
+ "675422": {
+  "title": "S01-01_Horse trots in on hard dirt; stops; trotting out.wav",
+  "user": "craigsmith",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/craigsmith/sounds/675422/",
+  "ogg": "https://cdn.freesound.org/previews/675/675422_2524442-hq.ogg"
+ },
  "675587": {
   "title": "S20-48 A squad firing 37mm anti tank guns.wav",
   "user": "craigsmith",
@@ -656,5 +691,12 @@
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/qubodup/sounds/854469/",
   "ogg": "https://cdn.freesound.org/previews/854/854469_71257-hq.ogg"
+ },
+ "856786": {
+  "title": "Bells, handbell, sleigh-bells, jingle-bells, 5, jingle. shake, movement, rhythm",
+  "user": "Oldome",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Oldome/sounds/856786/",
+  "ogg": "https://cdn.freesound.org/previews/856/856786_12380230-hq.ogg"
  }
 }

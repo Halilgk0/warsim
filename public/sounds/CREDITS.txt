@@ -6,6 +6,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "50cal 2.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76362/
 "Nearby explosion with debris.wav" — juskiddink — CC BY 4.0 — https://freesound.org/people/juskiddink/sounds/108641/
 "Wind strong gusts in small hangar (int) pt1, HURRICANE THOMAS HITS DUBLIN (Snippet).wav" — Angel_Perez_Grandi — CC BY 4.0 — https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/
+"santa - ho ho ho #1.wav" — canucklovingbrit — CC0 1.0 — https://freesound.org/people/canucklovingbrit/sounds/110641/
 "winter wind 01c.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117513/
 "roaring wind.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117773/
 "Desert at Night" — kangaroovindaloo — CC BY 4.0 — https://freesound.org/people/kangaroovindaloo/sounds/138288/
@@ -38,11 +39,14 @@ WarSimBox ses kayıtları (Freesound.org)
 "Explosive.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/189778/
 "fnk_airplane_texan.wav" — f.ink — CC BY 3.0 — https://freesound.org/people/f.ink/sounds/191009/
 "Tykit, tykistö ampuu, tykistöammunta / Artillery firing further away, cannons shooting at the front, echoing gunshots, mix" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/258204/
+"Ho ho ho, Merry Christmas!" — Intimidated — CC BY 4.0 — https://freesound.org/people/Intimidated/sounds/258227/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
+"Sleigh Bells" — Zott820 — CC0 1.0 — https://freesound.org/people/Zott820/sounds/261006/
 "open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
 "Medium Thud 1" — sgrowe — CC0 1.0 — https://freesound.org/people/sgrowe/sounds/342535/
 "Radio transmission morse code @4606.2kHz Poland" — NebulousRoyale — CC0 1.0 — https://freesound.org/people/NebulousRoyale/sounds/343740/
+"Hevonen, tulo, kaviot / Horse approaching at a lazy trot on asphalt, stopping, hooves clattering" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/369531/
 "Circuit Breaker Reverb.wav" — DCElliott — CC BY 3.0 — https://freesound.org/people/DCElliott/sounds/381447/
 "Air raid siren (Prague)" — nooly — CC0 1.0 — https://freesound.org/people/nooly/sounds/382611/
 "Metal Latch Latching 2" — deleted_user_7146007 — CC0 1.0 — https://freesound.org/people/deleted_user_7146007/sounds/383802/
@@ -73,6 +77,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "Fireworks, single, large, distant, long echo .mono.wav" — Dan_AudioFile — CC BY 4.0 — https://freesound.org/people/Dan_AudioFile/sounds/616286/
 "Trumpet Taps.wav" — trumpetplayer — CC0 1.0 — https://freesound.org/people/trumpetplayer/sounds/651204/
 "50 cal shot.wav" — ajhartman42295 — CC0 1.0 — https://freesound.org/people/ajhartman42295/sounds/668071/
+"S01-01_Horse trots in on hard dirt; stops; trotting out.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675422/
 "S20-48 A squad firing 37mm anti tank guns.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675587/
 "S20-23 distant sound of a Bren machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675591/
 "S20-46 On the receiving end of a 50 cal Browning machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675602/
@@ -89,3 +94,4 @@ WarSimBox ses kayıtları (Freesound.org)
 "Autocannon Shot 3" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854185/
 "Autocannon Three Shot Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854186/
 "M142 HIMARS Rocket Launch 1" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854469/
+"Bells, handbell, sleigh-bells, jingle-bells, 5, jingle. shake, movement, rhythm" — Oldome — CC0 1.0 — https://freesound.org/people/Oldome/sounds/856786/

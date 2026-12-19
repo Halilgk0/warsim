@@ -91,7 +91,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
-  hoof: 0.55, sleigh_bell: 0.5, hohoho: 0.9,
+  hoof: 1.1, sleigh_bell: 1.25, hohoho: 1.6,
 };
 
 /** Aynı anda çalan tek seferlik savaş sesi sınırı (hızlandırılmış zamanda bile karışım boğulmasın). */

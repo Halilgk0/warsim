@@ -639,6 +639,59 @@ bedLoop('amb_winter', 117513, 181.5, 211.5, 16, { hp: 80, kbps: 96 }); // kış:
 bedLoop('amb_desert', 156414, 65.5, 95.5, 16, { hp: 60, kbps: 96 }); // çöl: kuru rüzgâr, kaya ve dikenlerde (Atacama)
 bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // uzak topçu (arşiv kaydı; mermi ıslığı alçak geçişle kesildi)
 
+// ---------------------------------------------------------------- Noel Baba'nın kızağı (yalnız noel-ucak dalı; audio/sleigh.ts)
+{
+  /** Vuruşun gerçek başı: tahminin 30 ms öncesinden 30 ms sonrasına, 1 ms'lik tepe zarfı yerel tepenin %25'ini ilk aştığı yer. */
+  const onsetNear = (x, t) => {
+    const W = Math.round(0.001 * SR);
+    const a = Math.max(0, Math.round((t - 0.03) * SR)), b = Math.min(x.length, Math.round((t + 0.12) * SR));
+    const env = [];
+    for (let i = a; i + W <= b; i += W) {
+      let m = 0;
+      for (let j = i; j < i + W; j++) m = Math.max(m, Math.abs(x[j]));
+      env.push(m);
+    }
+    const peak = Math.max(...env);
+    for (let k = 0; k < Math.min(env.length, 60); k++) if (env[k] >= 0.25 * peak) return (a + k * W) / SR;
+    return t;
+  };
+  /** Vuruşlar: her biri bir sonrakinin 12 ms öncesine dek, en çok max sn. */
+  const hits = (x, ts, max) => {
+    const on = ts.map((t) => onsetNear(x, t));
+    return on.map((t, i) => shot(x, Math.max(0.003, t), Math.min(max, (on[i + 1] ?? t + 9) - t - 0.012)));
+  };
+  // Toynaklar (kullanıcı: geyikler sert toprakta koşar gibi, her biri ayrı): sert toprakta tırıs (675422, film kaydı: boğuk,
+  // dolgun vuruş) + asfaltta tırıs (369531; at sol kanalda, tizi kısılıp toprağa yaklaştırıldı). Oyun her vuruşu rastgele birinden
+  // çalar, geyik başına perde ve düzey farkıyla.
+  const dirt = biquad(load(675422), 'hp', 100);
+  const dirtT = [8.110, 8.402, 8.712, 9.024, 9.328, 9.656, 9.954, 10.554, 10.810, 11.118, 11.418, 11.742, 12.018, 12.340, 12.644,
+    12.946, 13.244, 13.540, 13.840, 14.132, 14.422, 14.716];
+  const asph = biquad(biquad(loadSt(369531)[0], 'hp', 130), 'lp', 4200);
+  const asphT = [46.194, 46.522, 46.864, 47.542, 47.882, 48.212, 48.544, 48.878, 49.198, 49.514, 49.844, 50.160];
+  saveBank('hoof', [...hits(dirt, dirtT, 0.2), ...hits(asph, asphT, 0.18)], { src: [675422, 369531], peak: -2 });
+  // Çıngıraklar (kullanıcı: geyiklerden biraz çan sesi): tek tek sallanış (856786, temiz kayıt) + küçük çıngırak öbekleri (261006)
+  const jb = biquad(load(856786), 'hp', 300);
+  const jbT = [[19.81, 20.72], [21.67, 22.63], [23.53, 24.6], [25.48, 26.44], [27.24, 28.05], [28.87, 29.8], [29.85, 30.82],
+    [31.96, 32.58], [34.09, 35.0], [36.48, 37.3]];
+  const zb = biquad(load(261006), 'hp', 300);
+  const zbT = [[0.08, 0.52], [0.54, 0.94], [6.38, 6.68], [6.86, 7.16], [7.32, 7.56], [7.80, 8.12], [8.68, 8.92], [9.94, 10.3], [11.70, 12.02]];
+  const bell = (x, [a, b]) => {
+    const t = onsetNear(x, a + 0.02);
+    const len = Math.min(b, t + 1) - t;
+    return fade(cut(x, t - 0.003, t + len), 0.002, Math.min(0.4, len * 0.5));
+  };
+  saveBank('sleigh_bell', [...jbT.map((s) => bell(jb, s)), ...zbT.map((s) => bell(zb, s))], { src: [856786, 261006], peak: -3 });
+  // Ho ho ho (kullanıcı: ara sıra, biraz boğuk ve kısık, yavaş): heceler tek tek kesilip aralarına soluk payı konur, hafif pesleşir;
+  // oyunda ayrıca yavaşlar (0,86-0,9) ve tizi kısılır (2,3 kHz).
+  const ho = (x, a, b, r) => resample(fade(cut(x, a, b), 0.012, 0.09), r);
+  const v1 = biquad(biquad(load(258227), 'hp', 70), 'lp', 3800);
+  const h1 = ho(v1, 0.05, 0.33, 0.84), h2 = ho(v1, 0.43, 0.74, 0.9), h3 = ho(v1, 0.85, 1.15, 0.94);
+  save('hohoho1', levelPeak(mix(2.4, [[h1, 0], [h2, 0.78], [h3, 1.6]]), -3), { src: [258227] });
+  save('hohoho2', levelPeak(mix(2.6, [[h2, 0], [h3, 0.82], [ho(v1, 0.85, 1.15, 0.86), 1.75, 0.7]]), -3), { src: [258227] });
+  const v2 = biquad(biquad(load(110641), 'hp', 80), 'lp', 3500);
+  save('hohoho3', levelPeak(mix(2.6, [[ho(v2, 0.85, 1.02, 0.8), 0], [ho(v2, 1.23, 1.38, 0.8), 0.72], [ho(v2, 1.55, 2.16, 0.84), 1.42]]), -3), { src: [110641] });
+}
+
 // ---------------------------------------------------------------- arayüz
 {
   const sw = biquad(load(423512), 'hp', 150);
