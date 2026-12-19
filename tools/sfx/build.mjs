@@ -200,11 +200,37 @@ function saveStereo(name, l, r, o = {}) {
   const m = l.map((v, i) => 0.5 * (v + r[i]));
   console.log(`${name.padEnd(14)} ${(l.length / SR).toFixed(2)}s rms ${rmsDb(m).toFixed(1)} peak ${(20 * Math.log10(Math.max(peakOf(l), peakOf(r)))).toFixed(1)} (stereo) ${o.note ?? ''}`);
 }
+/**
+ * Döngüde tek tük gür olayı (mikrofona yakın kuş) yumuşatır: ortancanın db üstündeki zarf 1:3 sıkıştırılır (iki kanal birlikte;
+ * 10 ms atak, 300 ms bırakış). Her döngüde aynı yerde öne çıkan olay tekrarı belli ediyordu.
+ */
+function tame(l, r, db) {
+  const W = Math.round(0.02 * SR), n = Math.ceil(l.length / W), env = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let s = 0;
+    const e = Math.min(l.length, (k + 1) * W);
+    for (let i = k * W; i < e; i++) s += 0.5 * (l[i] * l[i] + r[i] * r[i]);
+    env[k] = 10 * Math.log10(s / Math.max(1, e - k * W) + 1e-20);
+  }
+  const thr = [...env].sort((a, b) => a - b)[Math.floor(n / 2)] + db;
+  const yl = new Float32Array(l.length), yr = new Float32Array(r.length);
+  const at = Math.exp(-1 / (0.01 * SR)), rel = Math.exp(-1 / (0.3 * SR));
+  let g = 0;
+  for (let i = 0; i < l.length; i++) {
+    const over = Math.max(0, env[Math.floor(i / W)] - thr);
+    const want = over * (1 - 1 / 3);
+    g = want > g ? want + (g - want) * at : want + (g - want) * rel;
+    const k = Math.pow(10, -g / 20);
+    yl[i] = l[i] * k; yr[i] = r[i] * k;
+  }
+  return [yl, yr];
+}
 function bedLoop(name, id, t0, t1, len, o = {}) {
   const xf = o.xf ?? 1.5;
   const [l0, r0] = loadSt(id);
   let l = biquad(cut(l0, t0, t1), 'hp', o.hp ?? 40), r = biquad(cut(r0, t0, t1), 'hp', o.hp ?? 40);
   if (o.lp) { l = biquad(l, 'lp', o.lp); r = biquad(r, 'lp', o.lp); }
+  if (o.tame) [l, r] = tame(l, r, o.tame);
   const m = l.map((v, i) => 0.5 * (v + r[i]));
   const b = stableStart(m, 0, t1 - t0, len + xf);
   const yl = makeLoop(l, b.t, len, xf), yr = makeLoop(r, b.t, len, xf);
@@ -602,6 +628,16 @@ flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
   }
   save('music_box', levelRms(y, -26), { loop: true, src: [150026], kbps: 56 });
 }
+
+// ---------------------------------------------------------------- ortam (iki kanallı döngüler; ambience.ts, 2026-12-19)
+// Yerin ve günün sesi kameranın baktığı yere göre karışır; yüksekte rüzgâr, uzaktan bakarken savaşın gürlemesi.
+bedLoop('amb_wind_high', 117773, 196.5, 226.5, 16, { hp: 70, kbps: 96 }); // derin, sürekli rüzgâr uğultusu (mikrofon çarpması alttan kesildi)
+bedLoop('amb_day', 731819, 115, 141.2, 20, { hp: 150, kbps: 96, tame: 6 }); // kır: esinti ve uzak kuşlar (Loire vadisi)
+bedLoop('amb_night', 138288, 64.5, 94.5, 16, { hp: 120, kbps: 96 }); // gece: cırcır böcekleri
+bedLoop('amb_sea', 426074, 32, 62, 20, { hp: 40, kbps: 96 }); // uzak dalgalar (yalıyardan; rüzgârsız, insansız)
+bedLoop('amb_winter', 117513, 181.5, 211.5, 16, { hp: 80, kbps: 96 }); // kış: ıslıklı soğuk rüzgâr
+bedLoop('amb_desert', 156414, 65.5, 95.5, 16, { hp: 60, kbps: 96 }); // çöl: kuru rüzgâr, kaya ve dikenlerde (Atacama)
+bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // uzak topçu (arşiv kaydı; mermi ıslığı alçak geçişle kesildi)
 
 // ---------------------------------------------------------------- arayüz
 {
