@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import type { Hardpoint, StoreDef } from '../sim/aircraft/stores';
-import { gearHeight } from '../sim/aircraft/flightModel';
+import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
@@ -62,6 +62,21 @@ function joint(name: string, pivot: V3, geos: Geo[], big = false, axis?: V3): Ge
   const j: JointTag = { name, pivot, big, axis };
   for (const g of geos) g.userData.joint = j;
   return geos;
+}
+
+/** İniş takımı kaydı (yere oturtma ve ölçüm): tekerlekler (aks X ekseninde) ve bacakların gövdeye bağlandığı uçlar, model ekseninde. */
+export interface GearWheel { x: number; y: number; z: number; r: number; w: number }
+export interface GearPoint { x: number; y: number; z: number; what: 'leg' | 'stay' | 'nose' | 'tail' }
+export interface GearRec { wheels: GearWheel[]; points: GearPoint[] }
+/** baseModel kurarken açık: tekerlek ve takım kurucuları buraya yazar. */
+let gearSink: GearRec | null = null;
+function notePoint(p: THREE.Vector3, what: GearPoint['what']): void {
+  gearSink?.points.push({ x: p.x, y: p.y, z: p.z, what });
+}
+/** Model tanımının içinde elle kurulan takımın bağlantı ucu (parça listesine boş girer). */
+function gearMark(p: THREE.Vector3, what: GearPoint['what']): Geo[] {
+  notePoint(p, what);
+  return [];
 }
 
 /** 8 köşeli kutu benzeri gövde (0-3 alt halka, 4-7 üst halka, aynı sırada). */
@@ -767,6 +782,8 @@ interface PropGearOpts {
   fore?: boolean;
   /** Yan başına çift tekerlek aralığı. */
   twin?: number;
+  /** Kauçuk bloklu bacak (Mosquito): amortisör yok, krom piston çizilmez. */
+  rubber?: boolean;
 }
 
 /**
@@ -799,46 +816,177 @@ function gearDoorOn(o: PropGearOpts, s: number, r: number): Geo {
 }
 
 /**
+ * Takımı gövdeye oturtmak için yoklama (baseModel takımı kurarken açık): düşük ayrıntılı modelin boyalı gövde yüzeyleri, iki
+ * ayrıntıda da aynı sonuç. Model tanımının içinde kapalı: kuyruk ve burun tekeri sonradan oturtulur (refitGear).
+ */
+let gearProbe: Probe | null = null;
+
+/**
+ * Nokta gövdenin içinde mi: üstünde yüzey var, altındaki ilk yüzey depth ile 1 m arasında. Yüzey sayısının tekliğine
+ * bakılmaz: yoklamada eklemler (dümen, flap) yok, kimi parça açık; sayı yanıltıyor (Blenheim'ın kuyruk tekeri gövdenin
+ * 38 cm altında "içeride" sayılıyordu).
+ */
+function inFrame(p: THREE.Vector3, depth: number): boolean {
+  let above = false;
+  let below = -Infinity;
+  for (const y of gearProbe!.column(p.x, p.z)) {
+    if (y >= p.y) above = true;
+    else below = Math.max(below, y);
+  }
+  return above && p.y - below >= depth && p.y - below <= 1.0;
+}
+
+/**
+ * Bacağın ya da desteğin gövdeye bağlanan ucu (from: öbür ucu). Çizimdeki uç kanadın, naselin ya da gövdenin altında boşlukta
+ * kalıyorsa (2026-12-19 ölçümü: bacak ve destek uçlarının çoğu 3–50 cm aşağıda) bacak doğrultusunda gövdeye dek uzar; o
+ * doğrultuda gövde yoksa (kanadın hücum kenarının önü: Sea Fury, F8F, P-51D) en yakın gövde noktasına eğilir. Öbür uç (aks)
+ * ve eklemin menteşesi yerinde kalır: teker yere aynı yerden değer, toplanma aynı. center: yalnız ortada (burun, kuyruk).
+ */
+function seatEnd(top: THREE.Vector3, from: THREE.Vector3, center = false): THREE.Vector3 {
+  if (!gearProbe || inFrame(top, 0.02)) return top;
+  const u = top.clone().sub(from).normalize();
+  for (let t = 0.01; t <= 1.0; t += 0.01) {
+    const p = top.clone().addScaledVector(u, t);
+    if (inFrame(p, 0.035)) return p;
+  }
+  let best: THREE.Vector3 | null = null;
+  let bd = 1.0;
+  for (let dz = -1.0; dz <= 0.401; dz += 0.05) {
+    for (let dx = center ? 0 : -0.3; dx <= (center ? 0 : 0.301); dx += 0.05) {
+      const x = top.x + dx;
+      const z = top.z + dz;
+      const yl = gearProbe.column(x, z).find((y) => y > top.y - 0.1);
+      if (yl === undefined) continue;
+      const p = new THREE.Vector3(x, yl + 0.045, z);
+      const d = p.distanceTo(top);
+      if (d < bd && inFrame(p, 0.035)) {
+        bd = d;
+        best = p;
+      }
+    }
+  }
+  return best ?? top;
+}
+
+/** Kapağın kodla kurulduğu (Blender'da pişirildiği) köşeler: kaydırılınca fitDoors ilk konuma göre kaymayı yazar. */
+function keepOrig(g: Geo): void {
+  g.userData.orig ??= Float32Array.from(g.getAttribute('position').array as ArrayLike<number>);
+}
+
+/**
+ * Bacağa bağlı kapak bacakla gider: üst ucu oturtulan bacağın yatay kayması (d, bacağın üst ucunda) kapağın köşelerine bacak
+ * boyunca orantılı (aks hizasında 0) eklenir. Yükseklik fitDoors'ta gövdeye göre (kapak kanadın üstünden çıkmasın).
+ */
+function glueDoor(g: Geo, d: THREE.Vector3, top: THREE.Vector3, axle: THREE.Vector3): Geo {
+  if (d.x * d.x + d.z * d.z < 1e-6) return g;
+  keepOrig(g);
+  const L = top.clone().sub(axle);
+  const l2 = L.lengthSq();
+  const p = g.getAttribute('position');
+  const q = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    q.fromBufferAttribute(p, i);
+    const k = Math.max(0, Math.min(1, q.clone().sub(axle).dot(L) / l2));
+    p.setXYZ(i, q.x + d.x * k, q.y, q.z + d.z * k);
+  }
+  return g;
+}
+
+/**
  * Pervanelilerin ana takımı: amortisörlü bacak, aks, lastik, kapak ve destekler; her yan kendi ekleminde. Kuyruk tekeri
- * (sabitse) modelin parçası.
+ * (sabitse) modelin parçası. Bacağın ve desteklerin üst ucu gövdeye oturur (seatEnd); kapak çizimdeki yerinde kurulur, üst
+ * kenarı baseModel'de gövdeye uzar (fitDoors).
  */
 function propGear(o: PropGearOpts): Geo[] {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const out: Geo[] = [];
+  // Uçlar sol yanda oturtulur, sağa aynalanır (iki yan birebir aynı)
+  const axle0 = v(...o.axle);
+  const top1 = seatEnd(v(...o.top), axle0);
+  const ends1 = (o.stays ?? []).map((q) => seatEnd(v(...q.to), v(...o.top).lerp(axle0, q.k)));
+  const fo: PropGearOpts = { ...o, top: [top1.x, top1.y, top1.z] };
+  // Görünen krom boyu çizimdeki bacaktan (üst ucu gövdeye uzayan bacakta da aynı)
+  const exp = pistonLen(v(...o.top).distanceTo(axle0));
+  const shock = (a: THREE.Vector3, b: THREE.Vector3, rr: number) => (o.rubber ? [gearShade(rod(a, b, rr, 8), 'paint')] : oleo(a, b, rr, exp));
   for (const s of [1, -1]) {
-    const top = v(s * o.top[0], o.top[1], o.top[2]);
-    const axle = v(s * o.axle[0], o.axle[1], o.axle[2]);
+    const mir = (p: THREE.Vector3) => v(s * p.x, p.y, p.z);
+    const top = mir(top1);
+    const axle = mir(axle0);
     const at = (k: number) => top.clone().lerp(axle, k);
+    // Destekler çizimdeki bacağın aynı noktasından çıkar
+    const at0 = (k: number) => v(s * o.top[0], o.top[1], o.top[2]).lerp(axle, k);
+    notePoint(top, 'leg');
+    const stayEnds = ends1.map(mir);
+    for (const p of stayEnds) notePoint(p, 'stay');
     const wx = axle.x - s * o.dx;
     const r = Math.min(0.09, o.rw * 0.2);
-    const legs = forkOf(o, r);
+    const legs = forkOf(fo, r);
     let strut: Geo[];
     if (legs) {
       // Çatal: üst bacak lastiğin üstündeki boyunduruğa, oradan lastiğin iki yanında iki bacak aksa
       const y = at(legs.k);
       const side = (p: THREE.Vector3, k: number) => p.clone().setX(p.x + k * legs.h);
       strut = [
-        ...(legs.k > 0.02 ? [rod(top, y, r, 8)] : []),
-        rod(side(y, 1), side(y, -1), r * 0.7, 6),
-        ...[1, -1].map((k) => rod(side(y, k), side(axle, k), r * 0.62, 8)),
+        ...(legs.k > 0.02 ? [gearShade(rod(top, y, r, 8), 'paint')] : []),
+        gearShade(rod(side(y, 1), side(y, -1), r * 0.7, 6), 'paint'),
+        ...[1, -1].flatMap((k) => shock(side(y, k), side(axle, k), r * 0.62)),
         rod(side(axle, 1), side(axle, -1), r * 0.5, 6),
       ];
-    } else strut = [rod(top, at(0.62), r, 8), rod(at(0.56), axle, r * 0.66, 8), rod(axle, v(wx, axle.y, axle.z), r * 0.6, 6)];
+    } else strut = [...shock(top, axle, r), rod(axle, v(wx, axle.y, axle.z), r * 0.6, 6)];
     const parts = [
       ...strut,
       ...(o.twin ? [1, -1].flatMap((k) => wheelParts(o.rw, o.tw, wx + k * o.twin!, axle.y, axle.z)) : wheelParts(o.rw, o.tw, wx, axle.y, axle.z)),
-      ...(o.stays ?? []).map((q) => rod(at(q.k), v(s * q.to[0], q.to[1], q.to[2]), r * 0.42, 5)),
+      ...(o.stays ?? []).map((q, i) => gearShade(rod(at0(q.k), stayEnds[i], r * 0.42, 5), 'paint')),
     ];
-    const door = o.door ? [gearDoorOn(o, s, r)] : [];
+    // Kapak çizimdeki bacağa göre kurulur, oturan bacağın yatay kaymasıyla gider (Yak-3, P-51D: bacak hücum kenarının arkasına)
+    const top0 = v(s * o.top[0], o.top[1], o.top[2]);
+    const door = o.door ? [glueDoor(gearDoorOn(o, s, r), top.clone().sub(top0).setY(0), top0, axle)] : [];
     const axis: V3 = o.fore ? [s, 0, 0] : o.back ? [-s, 0, 0] : [0, 0, o.out ? -1 : 1];
-    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, top.y, top.z], [...parts.map((g) => tag(g, 'dark')), ...door], false, axis));
+    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * o.top[0], o.top[1], o.top[2]], [...parts.map((g) => tag(g, 'dark')), ...door], false, axis));
   }
   return out;
 }
 
+/**
+ * Model tanımında kurulan kuyruk ve burun tekeri: kurucusu ve değerleri. baseModel ana takım kurulduktan sonra yeniden kurar
+ * (refitGear): teker yere ana tekerlerle birlikte değer (kuyruk tekerlekli uçakta TAIL_ANGLE duruşunda), üst ucu gövdeye oturur.
+ */
+interface GearBuild { fn: 'tail' | 'tailUp' | 'nose'; args: number[]; wheels: GearWheel[]; points: GearPoint[] }
+function deferGear(fn: GearBuild['fn'], args: number[], make: () => Geo[]): Geo[] {
+  const w0 = gearSink ? gearSink.wheels.length : 0;
+  const p0 = gearSink ? gearSink.points.length : 0;
+  const geos = make();
+  const b: GearBuild = { fn, args, wheels: gearSink ? gearSink.wheels.slice(w0) : [], points: gearSink ? gearSink.points.slice(p0) : [] };
+  for (const g of geos) g.userData.gearBuild = b;
+  return geos;
+}
+
 /** Sabit kuyruk tekeri: üstte bağlantı, çatal, lastik (modelin parçası). */
 function fixedTailWheel(z: number, y: number, r: number, w: number, topY: number, topZ: number): Geo[] {
-  return [tag(rod(new THREE.Vector3(0, topY, topZ), new THREE.Vector3(0, y, z), Math.max(0.018, r * 0.18), 5), 'dark'), ...wheelParts(r, w, 0, y, z).map((g) => tag(g, 'dark'))];
+  return deferGear('tail', [z, y, r, w, topY, topZ], () => tailWheelParts(z, y, r, w, topY, topZ));
+}
+
+/**
+ * Kuyruk tekeri: bacak üst uçtan iner. Ayrıntılı modelde lastiğin üstündeki taçtan iki çatal kolu lastiğin iki yanından aksa
+ * (eskiden bacak lastiğin ortasından göbeğe giriyordu).
+ */
+function tailWheelParts(z: number, y: number, r: number, w: number, topY: number, topZ: number): Geo[] {
+  const top = new THREE.Vector3(0, topY, topZ);
+  const axle = new THREE.Vector3(0, y, z);
+  notePoint(top, 'tail');
+  const rr = Math.max(0.018, r * 0.18);
+  const wheel = wheelParts(r, w, 0, y, z);
+  if (!DETAIL || top.distanceTo(axle) < r * 1.6) return [gearShade(rod(top, axle, rr, 5), 'paint'), ...wheel].map((g) => tag(g, 'dark'));
+  const crown = axle.clone().addScaledVector(axle.clone().sub(top).normalize(), -r * 1.18);
+  const h = w / 2 + rr * 0.7 + 0.008;
+  const side = (p: THREE.Vector3, k: number) => p.clone().setX(k * h);
+  return [
+    gearShade(rod(top, crown, rr, 5), 'paint'),
+    gearShade(rod(side(crown, 1), side(crown, -1), rr * 0.8, 5), 'paint'),
+    ...[1, -1].map((k) => gearShade(rod(side(crown, k), side(axle, k), rr * 0.55, 4), 'paint')),
+    rod(side(axle, 1.15), side(axle, -1.15), rr * 0.4, 5),
+    ...wheel,
+  ].map((g) => tag(g, 'dark'));
 }
 
 /** B-29'un camlı burnu (çizimden). */
@@ -1148,15 +1296,235 @@ function turretDome(y: number, z: number, r: number, sy: number, muzzle: V3, dx 
 
 /** Burun tekeri (burun takımlı pervaneliler): üst menteşe, aks, lastik; arkaya toplanır (takimN). */
 function noseWheel(topY: number, topZ: number, axleY: number, axleZ: number, r: number, w: number, twin = 0): Geo[] {
+  return deferGear('nose', [topY, topZ, axleY, axleZ, r, w, twin], () => noseWheelParts(topY, topZ, axleY, axleZ, r, w, twin));
+}
+
+function noseWheelParts(topY: number, topZ: number, axleY: number, axleZ: number, r: number, w: number, twin: number): Geo[] {
   const a = new THREE.Vector3(0, topY, topZ);
   const b = new THREE.Vector3(0, axleY, axleZ);
-  const parts = [rod(a, a.clone().lerp(b, 0.6), 0.055, 8), rod(a.clone().lerp(b, 0.55), b, 0.038, 8), ...(twin ? [1, -1].flatMap((k) => wheelParts(r, w, k * twin, axleY, axleZ)) : wheelParts(r, w, 0, axleY, axleZ))];
-  return joint('takimN', [0, topY, topZ], parts.map((g) => tag(g, 'dark')), false, [-1, 0, 0]);
+  notePoint(a, 'nose');
+  const wheels = twin ? [1, -1].flatMap((k) => wheelParts(r, w, k * twin, axleY, axleZ)) : wheelParts(r, w, 0, axleY, axleZ);
+  const exp = pistonLen(a.distanceTo(b));
+  let leg: Geo[];
+  if (DETAIL && !twin && a.distanceTo(b) > r * 2) {
+    // Tek teker: amortisör lastiğin üstündeki taca, çatal kolları lastiğin iki yanından aksa (eskiden piston göbeğe giriyordu)
+    const crown = b.clone().addScaledVector(b.clone().sub(a).normalize(), -r * 1.15);
+    const h = w / 2 + 0.03;
+    const side = (p: THREE.Vector3, k: number) => p.clone().setX(k * h);
+    leg = [
+      ...oleo(a, crown, 0.055, exp),
+      gearShade(rod(side(crown, 1), side(crown, -1), 0.034, 6), 'paint'),
+      ...[1, -1].map((k) => gearShade(rod(side(crown, k), side(b, k), 0.024, 5), 'paint')),
+      rod(side(b, 1.2), side(b, -1.2), 0.02, 5),
+    ];
+  } else leg = oleo(a, b, 0.055, exp);
+  return joint('takimN', [0, topY, topZ], [...leg, ...wheels].map((g) => tag(g, 'dark')), false, [-1, 0, 0]);
 }
 
 /** Toplanır kuyruk tekeri: takimN eklemi, uçuşta görünmez. */
 function retractTailWheel(z: number, y: number, r: number, w: number, topY: number, topZ: number): Geo[] {
-  return joint('takimN', [0, topY, topZ], fixedTailWheel(z, y, r, w, topY, topZ), false, [-1, 0, 0]);
+  return deferGear('tailUp', [z, y, r, w, topY, topZ], () => joint('takimN', [0, topY, topZ], tailWheelParts(z, y, r, w, topY, topZ), false, [-1, 0, 0]));
+}
+
+/**
+ * Model tanımındaki kuyruk ve burun tekerlerini ana takıma göre yeniden kur: kuyruk tekeri ana tekerlerle birlikte yere değsin
+ * (TAIL_ANGLE duruşunda; 2026-12-19 ölçümünde 8 modelde 4–28 cm havadaydı), burun tekeri düz duruşta; üst ucu gövdeye otursun.
+ * Teker en çok 40 cm kayar (fazlası model hatası: ölçüm aracı gösterir). list yerinde değişir.
+ */
+function refitGear(list: Geo[], spec: AircraftSpec | undefined, rec: GearRec): void {
+  const builds = [...new Set(list.map((g) => g.userData.gearBuild as GearBuild | undefined).filter((b): b is GearBuild => !!b))];
+  const mains = rec.wheels.filter((w) => Math.abs(w.x) > 0.45);
+  if (!builds.length || !spec || !mains.length) return;
+  const th = spec.tailDragger ? (groundAngle(spec) * Math.PI) / 180 : 0;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  const lift = Math.max(...mains.map((w) => w.r - (w.y * c + w.z * sn)));
+  const V = (y: number, z: number) => new THREE.Vector3(0, y, z);
+  for (const b of builds) {
+    const nose = b.fn === 'nose';
+    if (nose === spec.tailDragger) continue;
+    const a = b.args;
+    const [z, y0, r, topY, topZ] = nose ? [a[3], a[2], a[4], a[0], a[1]] : [a[0], a[1], a[2], a[4], a[5]];
+    // Aks: teker yere değer (burun tekerinde düz duruş, kuyrukta yer açısı)
+    const y = nose ? r - lift : (r - lift - z * sn) / c;
+    if (Math.abs(y - y0) > 0.4) continue;
+    const top = seatEnd(V(topY, topZ), V(y, z), true);
+    if (Math.abs(y - y0) < 0.005 && top.y === topY && top.z === topZ) continue;
+    rec.wheels = rec.wheels.filter((w) => !b.wheels.includes(w));
+    rec.points = rec.points.filter((p) => !b.points.includes(p));
+    const old = list.filter((g) => g.userData.gearBuild === b);
+    const jt = old[0].userData.joint as JointTag | undefined;
+    const fresh = nose
+      ? noseWheel(top.y, top.z, y, z, r, a[5], a[6])
+      : b.fn === 'tailUp'
+        ? retractTailWheel(z, y, r, a[3], top.y, top.z)
+        : fixedTailWheel(z, y, r, a[3], top.y, top.z);
+    // Elle bir ekleme konmuş sabit tekerlek (kendi eklemi olan kuyruk tekeri) aynı eklemde kalır
+    if (jt && b.fn === 'tail') for (const g of fresh) g.userData.joint = jt;
+    const i = list.indexOf(old[0]);
+    for (const g of old) list.splice(list.indexOf(g), 1);
+    list.splice(i, 0, ...fresh);
+  }
+}
+
+/** Takım eklemleri (bacaklar, tekerlekler, kapaklar). */
+const GEAR_JOINT = new Set(['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']);
+
+/**
+ * Takım kapakları gövdeye değsin (2026-12-19 ölçümü: 74 türde kapağın üst kenarı kanattan ya da naselden 3–86 cm aşağıda, boşlukta).
+ * Kapağın üst kenarındaki köşeler üstlerindeki gövde yüzeyine dek uzar, alt kenarı yerinde kalır; yalnız kapaktan oluşan eklemin
+ * (nasel ve burun yuvası kapakları) menteşesi de o kadar kalkar. Kayan köşeler (ilk konum ve kayma) eklem adıyla döner: Blender'da
+ * pişirilmiş kapak yüklenince aynı köşeler aynı kadar kayar (fitBakedDoor; yeniden pişirme gerekmez). Düzeltilmiş geometriden
+ * pişirilmiş kapağın köşeleri ilk konumda olmadığı için ona bir şey olmaz. Normaller değişmez (alt boya yönü, underPaint).
+ */
+function fitDoors(list: Geo[]): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (!gearProbe) return out;
+  const lift = new Map<string, number>();
+  for (const g of list) {
+    const j = g.userData.joint as JointTag | undefined;
+    if (!j || !GEAR_JOINT.has(j.name) || partOf(g) !== 'body') continue;
+    const dy = fitDoor(g);
+    if (dy > 0) lift.set(j.name, Math.min(lift.get(j.name) ?? Infinity, dy));
+    // Kayan köşeler: [ilk x, y, z, kayma x, y, z]
+    const o = g.userData.orig as Float32Array | undefined;
+    if (!o) continue;
+    const pos = g.getAttribute('position');
+    if (!out.has(j.name)) out.set(j.name, []);
+    const rec = out.get(j.name)!;
+    for (let i = 0; i < pos.count; i++) {
+      const dx = pos.getX(i) - o[i * 3];
+      const dyv = pos.getY(i) - o[i * 3 + 1];
+      const dz = pos.getZ(i) - o[i * 3 + 2];
+      if (dx * dx + dyv * dyv + dz * dz > 0.0005 ** 2) rec.push(o[i * 3], o[i * 3 + 1], o[i * 3 + 2], dx, dyv, dz);
+    }
+  }
+  for (const [name, dy] of lift) {
+    const mine = list.filter((g) => (g.userData.joint as JointTag | undefined)?.name === name);
+    if (!name.startsWith('kapak') || mine.some((g) => partOf(g) !== 'body')) continue;
+    for (const g of mine) {
+      const j = g.userData.joint as JointTag;
+      g.userData.joint = { ...j, pivot: [j.pivot[0], j.pivot[1] + dy, j.pivot[2]] };
+    }
+  }
+  return out;
+}
+
+/**
+ * Kapağın üst kenarı gövdeye (fitDoors): üst kenardaki köşe üstündeki yüzeye dek uzar; üstünde 60 cm içinde yüzey yoksa (kanadın
+ * hücum kenarının önü) önce boyuna en yakın yüzeyin altına kayar (kapağın ortasına doğru, en çok 60 cm). En küçük yükselme (yoksa 0).
+ */
+function fitDoor(g: Geo): number {
+  const P = gearProbe!;
+  const pos = g.getAttribute('position');
+  const idx = g.index;
+  const n = idx ? idx.count : pos.count;
+  // Kapağın (z, y) izdüşümü: köşenin hemen üstü kapakla dolu değilse köşe üst kenarda
+  const T: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = idx ? idx.getX(i) : i;
+    T.push(pos.getZ(k), pos.getY(k));
+  }
+  let zc = 0;
+  for (let i = 0; i < pos.count; i++) zc += pos.getZ(i);
+  zc /= pos.count;
+  const covered = (z: number, y: number) => {
+    for (let t = 0; t < T.length; t += 6) {
+      const az = T[t], ay = T[t + 1], bz = T[t + 2], by = T[t + 3], cz = T[t + 4], cy = T[t + 5];
+      const d = (by - cy) * (az - cz) + (cz - bz) * (ay - cy);
+      if (Math.abs(d) < 1e-10) continue;
+      const l1 = ((by - cy) * (z - cz) + (cz - bz) * (y - cy)) / d;
+      const l2 = ((cy - ay) * (z - cz) + (az - cz) * (y - cy)) / d;
+      if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) return true;
+    }
+    return false;
+  };
+  // Köşenin üstündeki yüzeye kayma: [dy, dz]; değiyorsa ya da içerideyse null
+  const lift = (x: number, y: number, z: number): [number, number] | null => {
+    const ys = P.column(x, z);
+    // Yüzey köşenin 3 cm altıyla 1,2 cm üstü arasındaysa değiyor
+    if (ys.some((v) => v >= y - 0.03 && v <= y + 0.012)) return null;
+    const up = ys.find((v) => v > y);
+    return up !== undefined && up - y < 0.6 ? [up - y + 0.008, 0] : null;
+  };
+  const seen = new Map<string, [number, number]>();
+  const p = new THREE.Vector3();
+  let low = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const key = `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`;
+    let m = seen.get(key);
+    if (m === undefined) {
+      m = [0, 0];
+      if (!covered(p.z + Math.sign(zc - p.z) * 0.01, p.y + 0.02) && !inFrame(p, 0)) {
+        const ys = P.column(p.x, p.z);
+        const touch = ys.some((v) => v >= p.y - 0.03 && v <= p.y + 0.012);
+        const hit = touch ? null : lift(p.x, p.y, p.z);
+        if (hit) m = hit;
+        else if (!touch && !ys.some((v) => v > p.y && v - p.y < 0.6)) {
+          // Üstü boş: boyuna en yakın yüzeyin altına (önce kapağın ortasına doğru)
+          const toward = Math.sign(zc - p.z) || 1;
+          for (let k = 1; k <= 30 && !m[0]; k++) {
+            for (const sd of [toward, -toward]) {
+              const h = lift(p.x, p.y, p.z + sd * k * 0.02);
+              if (h) {
+                m = [h[0], sd * k * 0.02];
+                break;
+              }
+            }
+          }
+        }
+      }
+      seen.set(key, m);
+    }
+    if (!m[0]) continue;
+    keepOrig(g);
+    pos.setY(i, p.y + m[0]);
+    pos.setZ(i, p.z + m[1]);
+    low = Math.min(low, m[0]);
+  }
+  if (low === Infinity) return 0;
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return low;
+}
+
+/**
+ * Pişirilmiş kapağa fitDoors'un kaymaları: ilk konumu 3 mm içinde eşleşen köşe aynı kadar kayar (kopya; yoksa aynısı). Normaller
+ * ve UV aynı kalır.
+ */
+function fitBakedDoor(g: Geo | undefined, moved: number[] | undefined): Geo | undefined {
+  if (!g || !moved || !moved.length) return g;
+  const cell = (v: number) => Math.round(v / 0.005);
+  const hash = new Map<string, number[]>();
+  for (let i = 0; i < moved.length; i += 6) {
+    const key = `${cell(moved[i])},${cell(moved[i + 1])},${cell(moved[i + 2])}`;
+    if (!hash.has(key)) hash.set(key, []);
+    hash.get(key)!.push(i);
+  }
+  const out = g.clone();
+  const pos = out.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    let best = -1;
+    let bd = 0.003 ** 2;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      for (const k of hash.get(`${cell(x) + a},${cell(y) + b},${cell(z) + c}`) ?? []) {
+        const d = (moved[k] - x) ** 2 + (moved[k + 1] - y) ** 2 + (moved[k + 2] - z) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+    }
+    if (best >= 0) pos.setXYZ(i, x + moved[best + 3], y + moved[best + 4], z + moved[best + 5]);
+  }
+  pos.needsUpdate = true;
+  out.computeBoundingBox();
+  out.computeBoundingSphere();
+  return out;
 }
 
 /** Gövde yanında sıra egzoz boruları: n adet, z0'dan dz arayla kuyruğa, y yüksekliğinde, iki yan. */
@@ -1215,14 +1583,59 @@ function polyTube(pts: THREE.Vector3[], r: number, closed = false): Geo {
   return tag(g, 'dark');
 }
 
-/** Lastikli tekerlek (aks X ekseninde): yuvarlak omuzlu lastik, jant, göbek. */
+/**
+ * Takım parçasının görünüşü (ayrıntı ağında köşe rengi, baseModel gearLooks): kara lastik, krom piston, boyalı bacak, destek ve
+ * jant (uçağın alt rengi). Etiketsiz koyu parça (aks, fren, makas yatağı) eskisi gibi koyu metal.
+ */
+type GearShade = 'tyre' | 'chrome' | 'paint';
+function gearShade(g: Geo, s: GearShade): Geo {
+  g.userData.shade = s;
+  return g;
+}
+
+/**
+ * Lastikli tekerlek (aks X ekseninde): yuvarlak omuzlu kara lastik, jant ve göbek. Ayrıntılı modelde jantın iki yüzü profilden:
+ * kenar dudağı, çanak, göbek, aks kapağı; dış yüz boyalı, ana tekerin iç yüzü koyu (fren). Ortadaki teker (kuyruk, burun) iki
+ * yüzü de boyalı.
+ */
 function wheelParts(r: number, w: number, x: number, y: number, z: number): Geo[] {
-  const prof: [number, number][] = [[r * 0.6, w * 0.46], [r * 0.84, w * 0.5], [r * 0.96, w * 0.38], [r, w * 0.12], [r, -w * 0.12], [r * 0.96, -w * 0.38], [r * 0.84, -w * 0.5], [r * 0.6, -w * 0.46]];
-  return [
-    new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), sg(18)).rotateZ(Math.PI / 2).translate(x, y, z),
-    new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.86, sg(14)).rotateZ(Math.PI / 2).translate(x, y, z),
+  gearSink?.wheels.push({ x, y, z, r, w });
+  // Profil (yarıçap, eksen boyu) r ve w biriminde; torna ekseni rotateZ ile −x'e döner
+  const lathe = (p: [number, number][], seg: number) => new THREE.LatheGeometry(p.map(([a, b]) => new THREE.Vector2(a * r, b * w)), sg(seg)).rotateZ(Math.PI / 2).translate(x, y, z);
+  const tyre = gearShade(lathe([[0.6, 0.46], [0.84, 0.5], [0.96, 0.38], [1, 0.12], [1, -0.12], [0.96, -0.38], [0.84, -0.5], [0.6, -0.46]], 18), 'tyre');
+  if (!DETAIL) return [
+    tyre,
+    gearShade(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.86, sg(14)).rotateZ(Math.PI / 2).translate(x, y, z), 'paint'),
     new THREE.CylinderGeometry(r * 0.22, r * 0.28, w * 1.1, sg(10)).rotateZ(Math.PI / 2).translate(x, y, z),
   ];
+  // Jantın bir yüzü, lastik topuğundan aksa (sd: +1 modelde +x yanı)
+  const rim: [number, number][] = [[0.6, 0.4], [0.63, 0.48], [0.5, 0.44], [0.3, 0.36], [0.19, 0.47], [0, 0.53]];
+  const face = (sd: number) => lathe(rim.map(([a, b]) => [a, -sd * b]), 8);
+  const out = Math.sign(x) || 1;
+  const inner = face(-out);
+  return [tyre, gearShade(face(out), 'paint'), Math.abs(x) > 0.45 ? inner : gearShade(inner, 'paint')];
+}
+
+/** Amortisörün görünen krom boyu: çizimdeki bacağın ~%22'si (uçak yükü altında), 8–32 cm. */
+function pistonLen(len: number): number {
+  return Math.max(0.08, Math.min(0.32, len * 0.22));
+}
+
+/**
+ * Amortisörlü bacak (oleo) top'tan axle'a: üstte boyalı silindir (yarıçap r), altında krom piston (k·r); ayrıntılı modelde
+ * silindirin ucunda sızdırmazlık bileziği, aksta mafsal. Görünen piston boyu expose (eskiden bacağın %44'ü: üst ucu gövdeye
+ * uzayan bacakta krom yarım metreyi buluyordu).
+ */
+function oleo(top: THREE.Vector3, axle: THREE.Vector3, r: number, expose: number, k = 0.66, seg = 8): Geo[] {
+  const u = axle.clone().sub(top).normalize();
+  const e = Math.min(expose, top.distanceTo(axle) * 0.6);
+  const gland = axle.clone().addScaledVector(u, -e);
+  const out = [gearShade(rod(top, gland, r, seg), 'paint'), gearShade(rod(gland.clone().addScaledVector(u, -0.03), axle, r * k, seg), 'chrome')];
+  if (DETAIL) out.push(
+    gearShade(rod(gland.clone().addScaledVector(u, -0.03), gland.clone().addScaledVector(u, 0.012), r * 1.14, 6), 'paint'),
+    gearShade(rod(axle.clone().addScaledVector(u, -Math.min(e * 0.45, r * 1.4)), axle.clone().addScaledVector(u, r * 0.35), r * 0.86, 6), 'paint'),
+  );
+  return out;
 }
 
 /**
@@ -1240,13 +1653,16 @@ function migGear(gh: number): Geo[] {
     const z = -0.45;
     const top = -0.12;
     const axle = -gh + RW;
+    notePoint(new THREE.Vector3(x, top, z), 'leg');
+    notePoint(new THREE.Vector3(x - s * 0.4, -0.16, z + 0.04), 'stay');
     const parts = [
-      cyl(0.075, top, -0.95, x, z),
-      cyl(0.052, -0.9, axle + 0.04, x, z),
+      gearShade(cyl(0.075, top, -0.95, x, z), 'paint'),
+      gearShade(cyl(0.052, -0.9, axle + 0.04, x, z), 'chrome'),
+      ...(DETAIL ? [gearShade(cyl(0.086, -0.92, -0.965, x, z), 'paint')] : []),
       new THREE.CylinderGeometry(0.045, 0.045, 0.2, sg(8)).rotateZ(Math.PI / 2).translate(x - s * 0.1, axle, z),
-      bar([x, -0.92, z - 0.06], [x, -1.18, z - 0.17], 0.022),
-      bar([x, -1.18, z - 0.17], [x, axle + 0.05, z - 0.05], 0.022),
-      bar([x, -0.7, z], [x - s * 0.4, -0.16, z + 0.04], 0.03),
+      gearShade(bar([x, -0.92, z - 0.06], [x, -1.18, z - 0.17], 0.022), 'paint'),
+      gearShade(bar([x, -1.18, z - 0.17], [x, axle + 0.05, z - 0.05], 0.022), 'paint'),
+      gearShade(bar([x, -0.7, z], [x - s * 0.4, -0.16, z + 0.04], 0.03), 'paint'),
       ...wheelParts(RW, 0.16, x - s * 0.17, axle, z),
     ];
     // Kapak gövde boyasında (gümüş), bacak ve tekerlek koyu
@@ -1257,11 +1673,13 @@ function migGear(gh: number): Geo[] {
   const nz = 2.35;
   const ntop = -0.4;
   const naxle = -gh + NR;
+  notePoint(new THREE.Vector3(0, ntop, nz), 'nose');
   const nose = [
-    cyl(0.06, ntop, -0.8, 0, nz),
-    cyl(0.044, -0.75, -1.0, 0, nz),
-    new THREE.BoxGeometry(0.3, 0.07, 0.12).translate(0, -1.02, nz),
-    ...[1, -1].map((s) => new THREE.BoxGeometry(0.03, -1.02 - naxle + 0.04, 0.1).translate(s * 0.11, (-1.02 + naxle) / 2, nz)),
+    gearShade(cyl(0.06, ntop, -0.8, 0, nz), 'paint'),
+    gearShade(cyl(0.044, -0.75, -1.0, 0, nz), 'chrome'),
+    ...(DETAIL ? [gearShade(cyl(0.07, -0.775, -0.81, 0, nz), 'paint')] : []),
+    gearShade(new THREE.BoxGeometry(0.3, 0.07, 0.12).translate(0, -1.02, nz), 'paint'),
+    ...[1, -1].map((s) => gearShade(new THREE.BoxGeometry(0.03, -1.02 - naxle + 0.04, 0.1).translate(s * 0.11, (-1.02 + naxle) / 2, nz), 'paint')),
     new THREE.CylinderGeometry(0.03, 0.03, 0.26, sg(8)).rotateZ(Math.PI / 2).translate(0, naxle, nz),
     ...wheelParts(NR, 0.13, 0, naxle, nz),
   ];
@@ -2010,43 +2428,56 @@ function jetGear(o: JetGearOpts): Geo[] {
   const out: Geo[] = [];
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const { main: m, nose: n, belly: b } = o;
+  // Bacağın ve desteğin üst ucu gövdeye oturur (sol yanda bulunur, sağa aynalanır); menteşe çizimdeki yerinde
+  const low = m.axle + 0.44;
+  const mTop1 = seatEnd(v(m.x, m.top, m.z), v(m.x, low, m.z));
+  const side = m.out || m.fore;
+  const stayFrom = side ? v(m.x, low + 0.1, m.z) : v(m.x, low + 0.1, m.z - 0.02);
+  const stay1 = seatEnd(side ? v(m.x - 0.42, m.top + 0.03, m.z + 0.06) : v(m.x, m.top - 0.02, m.z - 0.42), stayFrom);
   for (const s of [1, -1]) {
     const x = s * m.x;
-    const low = m.axle + 0.44;
+    const mir = (p: THREE.Vector3) => v(s * p.x, p.y, p.z);
+    notePoint(mir(mTop1), 'leg');
+    notePoint(mir(stay1), 'stay');
     const parts = [
-      rod(v(x, m.top, m.z), v(x, low, m.z), 0.072, 8),
-      rod(v(x, low + 0.04, m.z), v(x, m.axle + 0.01, m.z), 0.046, 8),
+      gearShade(rod(mir(mTop1), v(x, low, m.z), 0.072, 8), 'paint'),
+      gearShade(rod(v(x, low + 0.04, m.z), v(x, m.axle + 0.01, m.z), 0.046, 8), 'chrome'),
+      // Sızdırmazlık bileziği ve aks mafsalı
+      ...(DETAIL ? [gearShade(rod(v(x, low + 0.035, m.z), v(x, low - 0.008, m.z), 0.082, 6), 'paint'), gearShade(rod(v(x, m.axle + 0.11, m.z), v(x, m.axle - 0.03, m.z), 0.058, 6), 'paint')] : []),
       rod(v(x, m.axle, m.z), v(x - s * (m.dx + m.tw * 0.55), m.axle, m.z), 0.04, 6),
-      rod(v(x, low - 0.02, m.z - 0.05), v(x, low - 0.22, m.z - 0.16), 0.02, 4),
-      rod(v(x, low - 0.22, m.z - 0.16), v(x, m.axle + 0.05, m.z - 0.05), 0.02, 4),
+      gearShade(rod(v(x, low - 0.02, m.z - 0.05), v(x, low - 0.22, m.z - 0.16), 0.02, 4), 'paint'),
+      gearShade(rod(v(x, low - 0.22, m.z - 0.16), v(x, m.axle + 0.05, m.z - 0.05), 0.02, 4), 'paint'),
       // Destek: içe katlanan bacakta arkaya (menteşe ekseni boyunca); içe giden destek toplanınca 0,4 m yukarı dönüp
       // kanadın üstünden çıkıyordu (F-86, 2026-11-22). Dışa ve öne katlananlarda eskisi gibi içe
-      m.out || m.fore
-        ? rod(v(x, low + 0.1, m.z), v(x - s * 0.42, m.top + 0.03, m.z + 0.06), 0.028, 5)
-        : rod(v(x, low + 0.1, m.z - 0.02), v(x, m.top - 0.02, m.z - 0.42), 0.028, 5),
+      gearShade(rod(mir(stayFrom), mir(stay1), 0.028, 5), 'paint'),
       ...wheelParts(m.rw, m.tw, x - s * m.dx, m.axle, m.z),
     ];
-    const door = gearDoor(x + s * m.door.dx, m.door.top, m.door.bot, m.z, m.door.w, m.door.r);
+    const top0 = v(x, m.top, m.z);
+    const door = glueDoor(gearDoor(x + s * m.door.dx, m.door.top, m.door.bot, m.z, m.door.w, m.door.r), mir(mTop1).sub(top0).setY(0), top0, v(x, m.axle, m.z));
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [x, m.top, m.z], [...parts.map((g) => tag(g, 'dark')), door], false, m.fore ? [s, 0, 0] : [0, 0, m.out ? -1 : 1]));
   }
-  // Burun bacağı: üst ucu arkada, tekerlek önde (eğik); menteşe ekseni −x: pozitif açı tekerleği arkaya toplar
-  const top = v(0, n.topY, n.topZ);
+  // Burun bacağı: üst ucu arkada, tekerlek önde (eğik); menteşe ekseni −x: pozitif açı tekerleği arkaya toplar. Üst ucu
+  // gövdeye oturur, makas ve çatal çizimdeki bacak boyunca
   const axle = v(0, n.axle, n.z);
-  const along = (k: number) => top.clone().lerp(axle, k);
+  const top = seatEnd(v(0, n.topY, n.topZ), axle, true);
+  const along0 = (k: number) => v(0, n.topY, n.topZ).lerp(axle, k);
+  const along = (k: number) => (k < 0.5 ? top.clone().lerp(along0(0.5), k / 0.5) : along0(k));
+  notePoint(top, 'nose');
   const crown = along(0.9);
   const fork = n.tw * 0.62;
   const nose = [
-    rod(top, along(0.52), 0.06, 8),
-    rod(along(0.48), crown, 0.04, 8),
-    rod(crown.clone().setX(-0.03), crown.clone().setX(fork), 0.03, 5),
-    rod(crown.clone().setX(fork), axle.clone().setX(fork), 0.026, 5),
+    gearShade(rod(top, along(0.52), 0.06, 8), 'paint'),
+    gearShade(rod(along(0.48), crown, 0.04, 8), 'chrome'),
+    ...(DETAIL ? [gearShade(rod(along(0.5), along(0.535), 0.07, 6), 'paint')] : []),
+    gearShade(rod(crown.clone().setX(-0.03), crown.clone().setX(fork), 0.03, 5), 'paint'),
+    gearShade(rod(crown.clone().setX(fork), axle.clone().setX(fork), 0.026, 5), 'paint'),
     rod(axle.clone().setX(-fork * 0.4), axle.clone().setX(fork), 0.026, 5),
-    rod(along(0.5).add(v(0, 0, -0.05)), along(0.68).add(v(0, 0, -0.14)), 0.016, 4),
-    rod(along(0.68).add(v(0, 0, -0.14)), along(0.88).add(v(0, 0, -0.04)), 0.016, 4),
+    gearShade(rod(along(0.5).add(v(0, 0, -0.05)), along(0.68).add(v(0, 0, -0.14)), 0.016, 4), 'paint'),
+    gearShade(rod(along(0.68).add(v(0, 0, -0.14)), along(0.88).add(v(0, 0, -0.04)), 0.016, 4), 'paint'),
     ...(n.twin ? [1, -1].flatMap((sd) => wheelParts(n.rw, n.tw, sd * n.twin!, n.axle, n.z)) : wheelParts(n.rw, n.tw, 0, n.axle, n.z)),
   ];
   const noseDoor = n.door
-    ? [new THREE.BoxGeometry(n.door.w, n.door.top - n.door.bot, 0.024).translate(0, (n.door.top + n.door.bot) / 2, n.topZ + 0.09)]
+    ? [glueDoor(new THREE.BoxGeometry(n.door.w, n.door.top - n.door.bot, 0.024).translate(0, (n.door.top + n.door.bot) / 2, n.topZ + 0.09), top.clone().sub(along0(0)).setY(0), along0(0), axle)]
     : [];
   out.push(...joint('takimN', [0, n.topY, n.topZ], [...nose.map((g) => tag(g, 'dark')), ...noseDoor], false, [-1, 0, 0]));
   for (const s of [1, -1]) {
@@ -2066,14 +2497,21 @@ function hurricaneGear(): Geo[] {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const AX = -1.81;
   const out: Geo[] = [];
+  // Bacak ve destek uçları kanada otursun (sol yanda bulunur, sağa aynalanır)
+  const top1 = seatEnd(v(1.29, -0.76, 0.6), v(1.29, -1.36, 0.66));
+  const inner = seatEnd(v(0.9, -0.84, 0.62), v(1.29, -1.22, 0.64));
+  const rear = seatEnd(v(1.29, -0.88, -0.02), v(1.29, -1.28, 0.66));
   for (const s of [1, -1]) {
     const x = s * 1.29;
+    const mir = (p: THREE.Vector3) => v(s * p.x, p.y, p.z);
+    notePoint(mir(top1), 'leg');
+    notePoint(mir(inner), 'stay');
+    notePoint(mir(rear), 'stay');
     const parts = [
-      rod(v(x, -0.76, 0.6), v(x, -1.36, 0.66), 0.058, 8),
-      rod(v(x, -1.3, 0.65), v(x, AX, 0.75), 0.038, 8),
+      ...oleo(mir(top1), v(x, AX, 0.75), 0.058, pistonLen(1.06)),
       rod(v(x, AX, 0.75), v(s * 1.03, AX, 0.75), 0.034, 6),
-      rod(v(x, -1.22, 0.64), v(s * 0.9, -0.84, 0.62), 0.024, 5),
-      rod(v(x, -1.28, 0.66), v(x, -0.88, -0.02), 0.024, 5),
+      gearShade(rod(v(x, -1.22, 0.64), mir(inner), 0.024, 5), 'paint'),
+      gearShade(rod(v(x, -1.28, 0.66), mir(rear), 0.024, 5), 'paint'),
       ...wheelParts(0.335, 0.22, s * 1.14, AX, 0.75),
     ];
     const door = legFairing(s * 1.37, [[0.69, -0.86], [0.5, -0.86], [0.44, -1.55], [0.42, -1.83], [1.28, -1.91]]);
@@ -2410,6 +2848,7 @@ function defineModel(key: string): ModelDef {
           underPaint(new JetHull([[-3.74, 0.015, -0.71, -0.75, -0.73], [-4.6, 0.07, -0.64, -0.8, -0.72], [-4.92, 0.06, -0.6, -0.82, -0.7], [-5.0, 0.02, -0.6, -0.76, -0.68]], 2.2, false).geo(8)),
           tag(rod(new THREE.Vector3(0, -0.62, -4.86), new THREE.Vector3(0, -0.88, -5.03), 0.026, 5), 'dark'),
           ...wheelParts(0.14, 0.085, 0, -0.88, -5.03).map((g) => tag(g, 'dark')),
+          ...gearMark(new THREE.Vector3(0, -0.62, -4.86), 'tail'),
           // Sea Hurricane: karına yatık A biçimli iniş kancası, ucunda kanca
           ...(SEA ? [
             ...[1, -1].map((sd) => tag(rod(new THREE.Vector3(sd * 0.13, -0.835, -2.98), new THREE.Vector3(sd * 0.03, -0.715, -4.3), 0.018, 5), 'dark')),
@@ -2897,6 +3336,7 @@ function defineModel(key: string): ModelDef {
           ...hingedFin(H, [[0.8, -2.2], [0.82, -2.45], [0.85, -2.91], [0.9, -3.37], [0.97, -3.83], [1.02, -4.06], [1.09, -4.29], [1.2, -4.42], [1.3, -4.5], [1.5, -4.555], [1.7, -4.61], [1.85, -4.65], [1.94, -4.7], [1.99, -4.8], [2.01, -4.95]], [[0.55, -5.73], [0.67, -5.71], [1.0, -5.65], [1.4, -5.58], [1.8, -5.52], [1.95, -5.49], [2.02, -5.4], [2.04, -5.25]], -5.14, 0.14, 0.05),
           // Çift kuyruk tekeri: içeri (öne) toplanır
           ...joint('takimN', [0, -0.5, -4.66], [
+            ...gearMark(v(0, -0.5, -4.66), 'tail'),
             tag(rod(v(0, -0.5, -4.66), v(0, -0.84, -4.8), 0.035, 6), 'dark'),
             tag(rod(v(-0.12, -0.84, -4.8), v(0.12, -0.84, -4.8), 0.018, 5), 'dark'),
             ...[1, -1].flatMap((s) => wheelParts(0.115, 0.07, s * 0.075, -0.84, -4.8)).map((g) => tag(g, 'dark')),
@@ -10523,6 +10963,10 @@ interface CachedModel {
   /** Yalnız gövde yüzeyleri (tel, cam, pilot, küçük koyu parçalar ve eklemler yok): arma yeri ölçümü. */
   bodyProbe: Probe;
   bb: THREE.Box3;
+  /** İniş takımının tekerlekleri ve bacak uçları (yere oturtma). */
+  gearRec: GearRec;
+  /** Gövdeye uzatılan kapak köşeleri, eklem adıyla (fitDoors; pişirilmiş kapağa da uygulanır). */
+  doorFix: Map<string, number[]>;
 }
 
 const geoCache = new Map<string, CachedModel>();
@@ -10620,6 +11064,26 @@ export class Probe {
     const c = this.vertex(G, best, 2, _pc);
     const normal = THREE.Triangle.getNormal(a, b, c, new THREE.Vector3());
     return { distance: fromTop ? 40 - by : by + 40, point: new THREE.Vector3(x, by, z), face: { a: 0, b: 0, c: 0, normal, materialIndex: 0 }, faceIndex: best, object: this.mesh };
+  }
+  /** (x, z) dikeyindeki bütün yüzeylerin y'si, aşağıdan yukarı (takımı gövdeye oturtmak için). */
+  column(x: number, z: number): number[] {
+    const G = (this.grid ??= this.buildGrid());
+    const i = Math.floor((x - G.x0) / G.cs);
+    const j = Math.floor((z - G.z0) / G.cs);
+    if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return [];
+    const ys: number[] = [];
+    for (const t of G.cells[i + j * G.nx]) {
+      const a = this.vertex(G, t, 0, _pa);
+      const b = this.vertex(G, t, 1, _pb);
+      const c = this.vertex(G, t, 2, _pc);
+      const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+      const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+      const l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+      const l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+      ys.push(l1 * a.y + l2 * b.y + l3 * c.y);
+    }
+    return ys.sort((p, q) => p - q);
   }
   /** Izgarasız yoklama: deneme için (vertical ile aynı sonucu vermeli). */
   verticalSlow(x: number, z: number, fromTop: boolean): THREE.Intersection | null {
@@ -10782,16 +11246,22 @@ function f4fGear(): Geo[] {
     const foot = v(s * 0.9, -1.408, 0.533);
     const top = v(s * 0.69, -0.26, 0.45);
     const at = (k: number) => foot.clone().lerp(top, k);
-    const belly = v(s * 0.12, -0.9, 0.47);
+    // Destek uçları gövdeye otursun (yanda ve karında 4 cm boşluktaydı)
+    const belly = seatEnd(v(s * 0.12, -0.9, 0.47), foot);
+    const flank = seatEnd(v(s * 0.66, -0.47, 0.1), at(0.55));
+    notePoint(top, 'leg');
+    notePoint(flank, 'stay');
+    notePoint(belly, 'stay');
     const parts: Geo[] = [
-      rod(top, at(0.45), 0.05, 8),
-      rod(at(0.5), foot, 0.034, 8),
+      gearShade(rod(top, at(0.45), 0.05, 8), 'paint'),
+      gearShade(rod(at(0.5), foot, 0.034, 8), 'chrome'),
+      ...(DETAIL ? [gearShade(rod(at(0.44), at(0.49), 0.057, 6), 'paint')] : []),
       rod(foot, wheel, 0.03, 6),
       // Makas bağlantısı pistonun önünde
-      ...(DETAIL ? [rod(at(0.47).add(v(0, 0, 0.07)), at(0.27).add(v(0, 0, 0.1)), 0.012, 4), rod(at(0.27).add(v(0, 0, 0.1)), at(0.06).add(v(0, 0, 0.05)), 0.012, 4)] : []),
-      rod(at(0.55), v(s * 0.66, -0.47, 0.1), 0.022, 5),
-      rod(foot.clone().add(v(-s * 0.02, 0.03, 0)), belly, 0.024, 5),
-      rod(at(0.55), belly.clone().add(v(0, 0, 0.03)), 0.022, 5),
+      ...(DETAIL ? [rod(at(0.47).add(v(0, 0, 0.07)), at(0.27).add(v(0, 0, 0.1)), 0.012, 4), rod(at(0.27).add(v(0, 0, 0.1)), at(0.06).add(v(0, 0, 0.05)), 0.012, 4)].map((g) => gearShade(g, 'paint')) : []),
+      gearShade(rod(at(0.55), flank, 0.022, 5), 'paint'),
+      gearShade(rod(foot.clone().add(v(-s * 0.02, 0.03, 0)), belly, 0.024, 5), 'paint'),
+      gearShade(rod(at(0.55), belly.clone().add(v(0, 0, 0.03)), 0.022, 5), 'paint'),
       ...wheelParts(RW, TW, wheel.x, wheel.y, wheel.z),
     ];
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * 0.32, -1.11, 0.47], parts.map((g) => tag(g, 'dark')), false, [0, 0, -1]));
@@ -10985,7 +11455,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     top: [2.34, -0.9, 1.477], axle: [2.34, -2.114, 1.557], rw: 0.44, tw: 0.22, dx: 0, back: true, door: { pts: [[1.857, -1.0], [1.257, -1.0], [1.277, -1.5], [1.857, -1.5]] }, stays: [{ k: 0.42, to: [2.34, -0.95, 0.807] }] 
   });
   if (kind === 'mosquito') return propGear({
-    top: [2.45, -0.75, 1.872], axle: [2.45, -1.766, 1.972], rw: 0.53, tw: 0.22, dx: 0, back: true, stays: [{ k: 0.42, to: [2.45, -0.85, 1.172] }] 
+    top: [2.45, -0.75, 1.872], axle: [2.45, -1.766, 1.972], rw: 0.53, tw: 0.22, dx: 0, back: true, rubber: true, stays: [{ k: 0.42, to: [2.45, -0.85, 1.172] }] 
   });
   if (kind === 'p38') return propGear({
     top: [2.48, -0.7, 0.3], axle: [2.48, -1.44, 0.22], rw: 0.43, tw: 0.2, dx: 0, back: true, stays: [{ k: 0.42, to: [2.48, -0.72, -0.4] }] 
@@ -11146,13 +11616,16 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   const yb = bot ? bot.point.y : -0.4;
   const wr = gh * 0.2;
   const out: Geo[] = [];
-  const strut = (sx: number, top: number, zz: number, w: number) => {
+  const strut = (sx: number, y0: number, zz: number, w: number) => {
+    const top = seatEnd(new THREE.Vector3(sx, y0, zz), new THREE.Vector3(sx, -gh + wr, zz), !sx).y;
+    notePoint(new THREE.Vector3(sx, top, zz), sx ? 'leg' : tricycle ? 'nose' : 'tail');
     const len = top - (-gh + wr);
     const g = DETAIL ? new THREE.CylinderGeometry(w * 0.5, w * 0.55, len, sg(5)) : new THREE.BoxGeometry(w, len, w);
     g.translate(sx, top - len / 2, zz);
     out.push(g);
   };
   const wheel = (sx: number, zz: number, r: number, tw: number) => {
+    gearSink?.wheels.push({ x: sx, y: -gh + r, z: zz, r, w: tw });
     const g = new THREE.CylinderGeometry(r, r, tw, sg(12)).rotateZ(Math.PI / 2);
     g.translate(sx, -gh + r, zz);
     out.push(g);
@@ -11401,7 +11874,11 @@ function cached(kind: string, detail: number): CachedModel {
   if (sk) {
     c.solid = sk.geos.get('solid') ?? c.solid;
     c.solidLod = sk.geos.get('solidlod') ?? null;
-    c.joints = c.joints.map((j) => ({ ...j, solid: sk.geos.get(`j${j.name}`) ?? j.solid, solidLod: sk.geos.get(`j${j.name}lod`) ?? null }));
+    // Takım kapakları kodla olduğu gibi gövdeye uzar (fitDoors)
+    const fix = c.doorFix;
+    c.joints = c.joints.map((j) => ({
+      ...j, solid: fitBakedDoor(sk.geos.get(`j${j.name}`), fix.get(j.name)) ?? j.solid, solidLod: fitBakedDoor(sk.geos.get(`j${j.name}lod`), fix.get(j.name)) ?? null,
+    }));
   } else if (detail && SKIN_KINDS.has(kind)) bases.set(key, base);
   geoCache.set(key, c);
   return c;
@@ -11411,6 +11888,8 @@ function cached(kind: string, detail: number): CachedModel {
 function baseModel(kind: string, detail: number): BaseModel {
   // Yerleşim yoklamaları (arma, takım, egzoz, namlu) düşük ayrıntılı geometride: sonuç aynı, ışın testi çok daha az
   const low = detail ? cached(kind, 0) : null;
+  const gearRec: GearRec = { wheels: [], points: [] };
+  gearSink = gearRec;
   DETAIL = detail;
   RES = detail ? HIRES[kind] ?? 1 : 1;
   // Düşük ayrıntıda ayrıntılı uçakların parça sayısı çok: profil noktaları da azalır
@@ -11452,13 +11931,20 @@ function baseModel(kind: string, detail: number): BaseModel {
     livery: LIVERIES[kind] ?? FALLBACK_LIVERY, noseZ: bb.max.z, span: bb.max.x * 2, soot: ex.soot,
     marks: markSpots(probe, bodyProbe, bb, finRecs, def), nation: MODEL_NATION[kind] ?? nationOf(spec?.origin),
   };
-  // Katlanır takımın bacakları ve hava frenleri eklem olur
+  // Katlanır takımın bacakları ve hava frenleri eklem olur. Takım gövdeye oturur: bacak uçları, kuyruk ve burun tekeri, kapaklar
+  gearProbe = bodyProbe;
   const gearAll = landingGear(probe, bb, spec, kind);
+  refitGear(def.solids, spec, gearRec);
+  byPart.dark = def.solids.filter((g) => !jointOf(g) && partOf(g) === 'dark');
+  const doorFix = fitDoors([...gearAll, ...def.solids]);
+  gearProbe = null;
   const gear = gearAll.filter((g) => !jointOf(g));
   const extraJoints = [...gearAll.filter((g) => jointOf(g)), ...(skinOf(kind) === 'mig15' ? airbrakes() : [])];
   const opt = (g?: Geo[]) => (g && g.length ? merge(g) : null);
   all.computeBoundingSphere();
   const dark = LOOK.dark[detail];
+  // Takımın boyası: uçağın alt rengi, biraz koyu (gölgede kalan bacak gövdeden ayrılsın)
+  const paint = new THREE.Color(info.livery.under).multiplyScalar(0.9 * (info.livery.tone ?? 1)).getHex();
   // Eklemler: model tanımındakiler ve pervaneler (palalar göbek çevresinde döner)
   const jointGeos = [...def.solids.filter((g) => jointOf(g)), ...extraJoints, ...def.props.flatMap((p, i) => joint(`pervane${i}`, [p.x ?? 0, p.y ?? 0, p.z], [bladeSet(p, ppaint, pwide)]))];
   const joints: JointModel[] = [...new Set(jointGeos.map((g) => jointOf(g)!.name))].map((name) => {
@@ -11467,14 +11953,14 @@ function baseModel(kind: string, detail: number): BaseModel {
     const bp = split(list);
     return {
       name, pivot: new THREE.Vector3(...j.pivot), big: j.big, axis: j.axis ? new THREE.Vector3(...j.axis).normalize() : null, solid: opt(bp.body), glass: opt(bp.glass),
-      detail: detailGeo([{ geos: bp.dark, ...dark }, { geos: bp.pilot, ...LOOK.pilot }]),
+      detail: detailGeo([...gearLooks(bp.dark, dark, detail, paint), { geos: bp.pilot, ...LOOK.pilot }]),
     };
   });
   const c: Omit<CachedModel, 'skin'> = {
     solid,
     glass: opt(byPart.glass),
     detail: detailGeo([
-      { geos: [...byPart.dark, ...frames, ...ex.geos, ...extra.dark, ...radialFaces(kind, spec)], ...dark },
+      ...gearLooks([...byPart.dark, ...frames, ...ex.geos, ...extra.dark, ...radialFaces(kind, spec)], dark, detail, paint),
       { geos: [...byPart.pilot, ...extra.pilot], ...LOOK.pilot },
       { geos: extra.navRed, ...LOOK.navRed },
       { geos: extra.navGreen, ...LOOK.navGreen },
@@ -11491,7 +11977,10 @@ function baseModel(kind: string, detail: number): BaseModel {
     probe,
     bodyProbe,
     bb,
+    gearRec,
+    doorFix,
   };
+  gearSink = null;
   DETAIL = 1;
   RES = 1;
   setAirfoilRes(10);
@@ -11637,6 +12126,21 @@ const LOOK = {
   navRed: { color: 0xff3b2a, glow: 1, shine: 0 },
   navGreen: { color: 0x3bff6a, glow: 1, shine: 0 },
 };
+
+/**
+ * Koyu parçaların görünüşleri: etiketsizler koyu metal (dark); takım parçaları gearShade etiketine göre: lastik kara ve mat, piston
+ * krom (parlama dk.y ile güçlü), bacak, destek ve jant uçağın alt renginde (paint). Renk köşelere yazılır (detailGeo), malzeme aynı.
+ */
+function gearLooks(geos: Geo[], dark: { color: number; glow: number; shine: number }, detail: number, paint: number): { geos: Geo[]; color: number; glow: number; shine: number }[] {
+  const by: Partial<Record<GearShade | 'dark', Geo[]>> = {};
+  for (const g of geos) (by[(g.userData.shade as GearShade | undefined) ?? 'dark'] ??= []).push(g);
+  return [
+    { geos: by.dark ?? [], ...dark },
+    { geos: by.tyre ?? [], color: detail ? 0x232326 : 0x2f2f32, glow: 0, shine: 0.3 },
+    { geos: by.chrome ?? [], color: detail ? 0xc2c7cd : 0xa9afb5, glow: 0, shine: 3 },
+    { geos: by.paint ?? [], color: paint, glow: 0, shine: 0.7 },
+  ];
+}
 
 /** Ayrıntı ağı: parça kümeleri görünüşleriyle (renk ve dk köşelere yazılır), boşsa null. */
 function detailGeo(sets: { geos: Geo[]; color: number; glow: number; shine: number }[]): Geo | null {
@@ -12061,6 +12565,30 @@ export interface AircraftModel {
 }
 
 /** Uçak modeli. detail: 1 yüksek çözünürlük ve küçük parçalar (varsayılan), 0 low-poly (düşük kalite). */
+/** Modelin iniş takımı kaydı: tekerlekler ve bacak uçları (model ekseninde, takım inik). */
+export function gearRecord(kind: string, detail = 0): GearRec {
+  return cached(kind, detail).gearRec;
+}
+
+/**
+ * Yerdeki modelin gövde ekseninin yerden yüksekliği (model ölçüsünde): burun açısı pitch iken (radyan, burun yukarı +) en
+ * alttaki tekerlek yere değer. Tekerleği olmayan modelde null.
+ */
+export function groundLift(kind: string, pitch: number, detail = 0): number | null {
+  const { wheels } = cached(kind, detail).gearRec;
+  if (!wheels.length) return null;
+  const c = Math.cos(pitch);
+  const s = Math.sin(pitch);
+  let h = -Infinity;
+  for (const w of wheels) h = Math.max(h, w.r - (w.y * c + w.z * s));
+  return h;
+}
+
+/** Takım kapakları kodda gövdeye uzatılan eklemler (fitDoors; Blender modeline yüklemede aynı kayma uygulanır). Ölçüm aracı için. */
+export function doorFixOf(kind: string, detail = 0): string[] {
+  return [...cached(kind, detail).doorFix.keys()];
+}
+
 export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?: number } = {}): AircraftModel {
   const detail = opts.detail ?? 1;
   const c = cached(kind, detail);

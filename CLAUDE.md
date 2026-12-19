@@ -725,6 +725,25 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve
       kuyruk üstü duruştaki yüksekliklerinin ortası.
+    - Takımın oturuşu ve ayrıntısı (2026-12-19, kullanıcı: "takımlar boşlukta, çoğu tam oturmuyor, ayrıntı az"; denetim
+      `node tools/ucak/takim.mjs --glb [--sheets <klasör>]`, `tools/ucak/README.md`):
+      - Yerdeki uçağın yüksekliği modelin tekerleklerinden: `groundLift(kind, burun açısı)` en alttaki teker yerdeyken gövde ekseninin
+        yüksekliği. Uçuştaki çizim yere yakınken (`gameRenderer.ts`, o anki burun açısıyla), park eden uçaklar, hangar vitrini (tekerlekleri
+        zeminde, yer duruşunda, sallanmaz), mağaza tablası (`bay.ts`) ve kutu açılışı (`reveal.ts`). Sim'in `gearHeight`'ı ve `TAIL_ANGLE`
+        değişmedi; eskiden duran uçak 5–47 cm havada, kuyruğu kalkmış uçak o kadar gömülü, büyük uçaklar vitrinde 2–5 m havadaydı.
+      - Bacak ve destek uçları gövdeye oturur (`seatEnd`: bacak doğrultusunda en çok 1 m uzar, yoksa en yakın gövde noktasına eğilir;
+        aks ve eklem menteşesi yerinde, toplanma aynı). Kuyruk ve burun tekeri ana tekerlerle birlikte yere değecek biçimde yeniden
+        kurulur (`refitGear`, `deferGear`; kuyruk tekerlekli `TAIL_ANGLE` duruşunda). Yoklama gövdenin içini yüzey sayısının tekliğine
+        bakmadan bulur (`inFrame`).
+      - Bacağa bağlı kapak bacakla kayar, üst kenarı gövdeye uzar (`glueDoor`, `fitDoors`); normaller yeniden hesaplanmaz (underPaint
+        alt rengi normale göre seçer). Blender'da pişirilmiş kapağa aynı kayma yüklemede uygulanır (`doorFix`, `fitBakedDoor`: konumla
+        eşleşir, yeniden pişirilmiş modelde kendiliğinden boşa çıkar): yeniden pişirme gerekmez. 78 model (`doorFixOf`).
+      - Renkler ayrıntı ağında köşe rengiyle (`gearShade` etiketi, `gearLooks`): kara lastik, krom piston, bacak, destek ve jant uçağın
+        alt renginde; etiketsiz koyu parça koyu metal. Amortisör `oleo` (görünen krom `pistonLen`, bilezik ve aks mafsalı ayrıntılıda),
+        jant iki yüzlü profil (ana tekerin iç yüzü koyu fren), kuyruk ve burun tekerinde çatal. Mosquito kauçuk bloklu (`rubber`).
+        Orta/Yüksek +1–2 bin üçgen/uçak (ortalama +%3), Düşük ~aynı.
+      - Kalan: duruşta B-17'nin küre tareti (−9 cm), Lancaster'ın dikey kuyrukları (−4 cm), Sea Fury'nin kuyruğu (−5 cm) yere gömülü
+        (model ya da `TAIL_ANGLE` incelenmeli); He 162, Ar 234 B/C'nin bacak kaportası yüksek kanadın 30–47 cm altında (bilerek).
     - Hareketli parçalar eklemdir. Modeli değiştirince ansiklopedi görsellerini ve üretim listesi resimlerini de yeniden üret.
       - Kanat ve kuyruk `controlWing` / `controlFin` ile kurulur: ana yüzey ve kumanda yüzeyi aynı profilden kesilir
         (`airfoilPart`), aralarında yalnız menteşe çizgisi kalır.
@@ -1816,10 +1835,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (`audit/stills.mjs`, `audit/perf.mjs`; taban `audit/taban-2026-10-23.json`). Bkz. README.
 - `tools/sim/`: başsız simülasyon betikleri; radar, jet dönüşü ve iniş ölçümleri dahil (`node tools/sim/calistir.mjs <ad>`, bkz. README).
 - `tools/denetim/`: tarayıcıda görsel ve arayüz denetimi (radar paneli, ansiklopedi, haber e-postası, bina önce/sonra, push öncesi oyun denemesi; bkz. README).
-- `tools/ucak/` (2026-12-19): uçak modeli denetimi, model ya da doku değişince önce ve sonra çalıştırılır. `yakin.mjs`: yakın çekim
-  paftası (tam, burun, yan, kanat, takım, motor; Blender dokulu model), `--karsilastir` önce/sonra yan yana, `--ucgen` üçgen bütçesi
-  (ayrıntılı, detay ağı, sade ve park eden uçağın üç görünüşü), `--motor-olc` yıldız motor yerleşimi. Her araç kendi vite'ını ve
-  geçici tarayıcı profilini açar.
+- `tools/ucak/` (2026-12-19): uçak modeli denetimi, model ya da doku değişince önce ve sonra çalıştırılır (bkz. README). `yakin.mjs`:
+  yakın çekim paftası (tam, burun, yan, kanat, takım, motor, park; Blender dokulu model), `--karsilastir` önce/sonra yan yana, `--ucgen`
+  üçgen bütçesi (ayrıntılı, detay ağı, sade ve park eden uçağın üç görünüşü), `--motor-olc` yıldız motor yerleşimi. `takim.mjs`: iniş
+  takımı (tekerlekler yere, bacaklar ve kapaklar gövdeye; göz denetimi tabakaları). Her araç kendi vite'ını ve geçici tarayıcı profilini açar.
 - `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`), araştırma siluetleri (`plan/`) ve inşa menüsünün maketleri (`raf-*.webp`, `yapilar.mjs`), oyunun modellerinden.
 - `release/` (git dışı):
   - itch.io paketi;

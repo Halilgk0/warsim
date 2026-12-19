@@ -21,7 +21,7 @@ import { GABLE } from './props';
 import { LAMP, LampSet } from './lamps';
 import { groundStructure } from './ground';
 import { bodyInfo, buildScaffold } from './construction';
-import { parkedParts, requestSkin, skinStamp } from './models';
+import { groundLift, parkedParts, requestSkin, skinStamp } from './models';
 import { bakedGun, gunSkinStamp, requestGunSkin } from './gunSkins';
 import { autoParts } from './vehicleParts';
 import { aircraftTractor, ambulance, refueller, setVehicleSink, starterTrolley, vehicleSink, vehicleTarget, vehiclesCovered, type VehicleSink, type VehicleSpot } from './airfieldVehicles';
@@ -3135,10 +3135,12 @@ export class StructureView {
       const back = geo.boundingBox!.max.z - bay.out;
       const dx = Math.sin(bay.yaw);
       const dz = Math.cos(bay.yaw);
-      // Kuyruk tekerlekli uçak kuyruğu üstünde durur (flightModel.ts stepGround ile aynı açı)
+      // Kuyruk tekerlekli uçak kuyruğu üstünde durur (flightModel.ts stepGround ile aynı açı); yükseklik modelin
+      // tekerleklerinden (gearHeight sim'in iki duruşunun ortası: duran uçak havada kalıyordu)
+      const pitch = sp.tailDragger ? (groundAngle(sp) * Math.PI) / 180 : 0;
       const m = new THREE.Matrix4().makeRotationY(bay.yaw);
-      if (sp.tailDragger) m.multiply(new THREE.Matrix4().makeRotationX(-groundAngle(sp) * Math.PI / 180));
-      m.setPosition(bay.x - dx * back + dz * lat, bay.y + gearHeight(sp), bay.z - dz * back - dx * lat);
+      if (pitch) m.multiply(new THREE.Matrix4().makeRotationX(-pitch));
+      m.setPosition(bay.x - dx * back + dz * lat, bay.y + (groundLift(sp.model, pitch, detail) ?? gearHeight(sp)), bay.z - dz * back - dx * lat);
       let list = byKind.get(sp.model);
       if (!list) byKind.set(sp.model, (list = []));
       list.push(m);
