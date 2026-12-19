@@ -15,6 +15,8 @@ export type GunFam = 'mg' | 'hmg' | 'c20' | 'c30' | 'c37';
 
 /** Ailenin varsayılan atış hızı (namlu başına, dakikada): GunSpec.rpm yoksa. */
 const DEFAULT_RPM: Record<GunFam, number> = { mg: 1000, hmg: 800, c20: 650, c30: 550, c37: 200 };
+/** Seri döngüsünün başvuru düzeyi (iki namlu, ailenin varsayılan hızı; RMS). */
+const LOOP_RMS = 0.13;
 /** Ailenin karışımdaki düzeyi (bankalar ayrı ayrı düzeylenmiş). */
 const FAM_GAIN: Record<GunFam, number> = { mg: 0.62, hmg: 0.72, c20: 0.8, c30: 0.9, c37: 1 };
 
@@ -74,7 +76,7 @@ function rng(seed: number): () => number {
  * count namlu, namlu başına rpm: len saniyelik dikişsiz döngü. Her namlunun aralığı döngüye tam sığar (ritim dikişte bozulmaz),
  * namlular arasında ±%3 hız farkı ve kendi evresi, atış başına ±%4 düzensizlik, ±%4 perde ve düzey farkı.
  */
-function mixLoop(bank: Float32Array[], count: number, rpm: number, sr: number, len: number, seed: number, onsets: number[] | null): Float32Array {
+function mixLoop(bank: Float32Array[], count: number, rpm: number, sr: number, len: number, seed: number, onsets: number[] | null, level: number): Float32Array {
   const L = Math.round(len * sr);
   const y = new Float32Array(L);
   const rnd = rng(seed);
@@ -88,7 +90,7 @@ function mixLoop(bank: Float32Array[], count: number, rpm: number, sr: number, l
       onsets?.push(((t % len) + len) % len);
       const x = bank[Math.floor(rnd() * bank.length)];
       const r = 0.96 + rnd() * 0.08;
-      const g = 0.85 + rnd() * 0.25;
+      const g = (0.85 + rnd() * 0.25) * level;
       const o = Math.round(t * sr);
       const m = Math.floor((x.length - 1) / r);
       for (let i = 0; i < m; i++) {
@@ -119,6 +121,18 @@ function synth(fam: GunFam, count: number, rpm: number): Synth | null {
   if (!ctx || !near) return null;
   const far = slices(FAR[fam]);
   const sr = ctx.sampleRate;
+  // Düzey: ailenin iki namlusu kendi varsayılan hızında atarken döngü LOOP_RMS olsun; daha çok namlu ve daha hızlı atış doğal
+  // toplamla gürleşir (namlu sayısı iki katına çıkınca +3 dB)
+  const scale = (bank: Float32Array[]): number => {
+    let s = 0;
+    let n = 0;
+    for (const x of bank) {
+      for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+      n += x.length;
+    }
+    const overlap = ((2 * DEFAULT_RPM[fam]) / 60) * (n / bank.length / sr);
+    return LOOP_RMS / (Math.sqrt((s / Math.max(1, n)) * overlap) || 1);
+  };
   // Döngü 2,4 sn: tekrar duyulmasın diye ne kısa ne de bellekte ağır (yakın + uzak ~0,9 MB)
   const len = 2.4;
   const seed = count * 7919 + Math.round(rpm) * 31 + fam.length;
@@ -129,8 +143,8 @@ function synth(fam: GunFam, count: number, rpm: number): Synth | null {
     return b;
   };
   const s: Synth = {
-    near: mk(mixLoop(near, count, rpm, sr, len, seed, onsets)),
-    far: far ? mk(mixLoop(far, count, rpm, sr, len, seed, null)) : null,
+    near: mk(mixLoop(near, count, rpm, sr, len, seed, onsets, scale(near))),
+    far: far ? mk(mixLoop(far, count, rpm, sr, len, seed, null, scale(far))) : null,
     onsets: onsets.sort((a, b) => a - b),
   };
   cache.set(key, s);
