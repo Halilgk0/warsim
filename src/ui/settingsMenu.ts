@@ -10,7 +10,7 @@ import {
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
-import { EARLY, LOOKS } from '../edition';
+import { LOOKS } from '../edition';
 import { xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
@@ -141,14 +141,14 @@ function graphics(): string {
     mapRow('effects'),
     LOOKS ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
-    EARLY ? sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
+    sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
       xmasSeason()
         ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
-    EARLY ? sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()),
+    sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
       xmasSeason()
         ? L('Haritanın her yerinde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada yılbaşı ağacı, hava üssünde küçük bir panayır', 'Snow across the whole map; holiday lights and wreaths on houses, a Christmas tree in town and a small fair at the airbase')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()) : '',
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()),
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
 }

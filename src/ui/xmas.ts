@@ -1,5 +1,5 @@
 // Yılbaşı süsleri (2026-12-10, kullanıcı isteği: ana menüye, duraklatma menüsüne, alt menülere, profile ve ayarlara yılbaşı
-// süsü; tasarım değişmesin, hava katsın). Yalnız erken erişimde, 1 Aralık – 15 Ocak arası ve Ayarlar → Grafik → "Yılbaşı süsleri"
+// süsü; tasarım değişmesin, hava katsın; 2026-12 kış yayınında erken erişimden ana oyuna geçti). 1 Aralık – 15 Ocak arası ve Ayarlar → Grafik → "Yılbaşı süsleri"
 // açıkken <html> `xmas` sınıfını alır; görünüm style.css sonundaki "Yılbaşı süsleri" bölümünde:
 // - kartların ve çelik pencerelerin ikaz şeritleri şeker çubuğu olur (Özelleştirme penceresindeki gibi);
 // - kartların üst şeridinden (XM_LIGHTS) ya da başlık sacının altından (XM_LIGHTS_HEAD) ışık zinciri sarkar, ampullerin yarısı
@@ -7,16 +7,15 @@
 // - ana menüde ve duraklatmada kartların arkasında kar yağar (attachSnow, buildSnow: az sayıda öbek, yalnız transform; menü
 //   gizliyken hiç çalışmaz);
 // - "Oyuna başla" ve "Devam et"in üstünde kar, logoda ve profildeki baş harfte Noel Baba şapkası.
-// Öğeler şablonlarda hep durur, sınıf yoksa görünmez: ayar değişince yeniden çizim gerekmez. Ana sürümde öğeler boş.
+// Öğeler şablonlarda hep durur, sınıf yoksa görünmez: ayar değişince yeniden çizim gerekmez.
 // "Hareketi azalt" açık cihazda kar yağmaz, ampuller sönmez.
 
-import { EARLY } from '../edition';
 import { onSettingsChange, settings } from './settings';
 
 /** Kartın üst şeridinden sarkan ışık zinciri: kartın ilk öğesi (kart position: relative). */
-export const XM_LIGHTS = EARLY ? '<i class="xm-lights" aria-hidden="true"></i>' : '';
+export const XM_LIGHTS = '<i class="xm-lights" aria-hidden="true"></i>';
 /** Başlık sacının altından sarkan ışık zinciri: başlığın son öğesi (çelik pencereler, haberler, öğretici). */
-export const XM_LIGHTS_HEAD = EARLY ? '<i class="xm-lights hd" aria-hidden="true"></i>' : '';
+export const XM_LIGHTS_HEAD = '<i class="xm-lights hd" aria-hidden="true"></i>';
 
 /** Süs mevsimi: 1 Aralık – 15 Ocak (cihazın saati). */
 export function xmasSeason(d = new Date()): boolean {
@@ -26,7 +25,7 @@ export function xmasSeason(d = new Date()): boolean {
 
 /** Süsler şu an görünüyor mu. */
 export function xmasOn(): boolean {
-  return EARLY && settings.graphics.xmasDecor && xmasSeason();
+  return settings.graphics.xmasDecor && xmasSeason();
 }
 
 let seasonAt = -1e9;
@@ -35,7 +34,7 @@ let seasonNow = false;
 let forced: 'winter' | 'summer' | null = null;
 
 export function forceSeason(s: 'winter' | 'summer' | null | undefined): void {
-  forced = EARLY ? s ?? null : null;
+  forced = s ?? null;
 }
 
 /**
@@ -44,7 +43,7 @@ export function forceSeason(s: 'winter' | 'summer' | null | undefined): void {
  */
 export function winterOn(): boolean {
   if (forced) return forced === 'winter';
-  if (!EARLY || !settings.graphics.winter) return false;
+  if (!settings.graphics.winter) return false;
   const t = performance.now();
   if (t - seasonAt > 60000) {
     seasonAt = t;
@@ -55,7 +54,6 @@ export function winterOn(): boolean {
 
 /** Açılışta bir kez: sınıfı koyar, ayar değişince günceller. */
 export function initXmas(): void {
-  if (!EARLY) return;
   const root = document.documentElement.classList;
   const apply = () => {
     root.toggle('xmas', xmasOn());
@@ -116,7 +114,7 @@ function buildSnow(): HTMLElement {
  */
 export function attachSnow(host: HTMLElement, before: Node | null): void {
   // Mevsim dışında hiç kurulmaz (ayar kapalıyken kurulur: oyuncu açınca hemen yağsın)
-  if (!EARLY || !xmasSeason()) return;
+  if (!xmasSeason()) return;
   if (!snow) snow = buildSnow();
   if (snow.parentNode === host && snow.isConnected) return;
   snow.remove();

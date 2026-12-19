@@ -46,7 +46,7 @@ import { SANTA_RADIUS, SPARKLE_POINTS, SantaRig } from './santa';
 import { SANTA } from '../sim/santa';
 import { equippedSkin, skinVersion } from '../skins';
 import { SPECS } from '../sim/aircraft/specs';
-import { EARLY, LOOKS } from '../edition';
+import { LOOKS } from '../edition';
 import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
@@ -732,7 +732,7 @@ export class GameRenderer {
     // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz; sandbox maçında seçilen saat ve akış)
     const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
     this.nightNow = sunAt(hour).elevation < -6;
-    const snow = EARLY && winterOn();
+    const snow = winterOn();
     if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow) {
       this.atmosphere.snow = snow;
       this.atmosphere.setTime(hour);
@@ -745,14 +745,12 @@ export class GameRenderer {
     updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
-    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
-    if (EARLY) {
-      setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
-      // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
-      if (snowQRev() !== this.snowQSeen) {
-        this.snowQSeen = snowQRev();
-        markSnowQ(this.scene);
-      }
+    // Kış haritası (mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
+    setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
+    // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
+    if (snowQRev() !== this.snowQSeen) {
+      this.snowQSeen = snowQRev();
+      markSnowQ(this.scene);
     }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
@@ -1039,7 +1037,7 @@ export class GameRenderer {
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];
-    const winter = EARLY && winterOn();
+    const winter = winterOn();
     for (const s of w.structures) {
       if (!this.knownStructs.has(s.id)) {
         this.knownStructs.add(s.id);

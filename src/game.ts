@@ -52,7 +52,7 @@ const PLAY_TEST_GUEST = 'warsim.playtest';
 const PLAY_TEST_GROUP = 'https://groups.google.com/g/warsimbox-testers';
 const PLAY_TEST_OPTIN = 'https://play.google.com/apps/testing/com.warsimbox.app';
 import { IN_PLAY_APP } from './platform';
-import { EARLY } from './edition';
+import { EARLY, SHOP } from './edition';
 import { ApiError, OLD_SITE } from './net/api';
 import { AdBox } from './ui/ads';
 import { MainMenu } from './ui/mainMenu';
@@ -1099,7 +1099,7 @@ export class Game {
   private santaClaimTries = 0;
 
   /**
-   * Yılbaşı sürprizi: Noel Baba geldi mi, düşürüldü mü. Oyuncu düşürdüyse (erken erişimde, harekâtta, hesapla) günde bir kez SANTA_KEYS
+   * Yılbaşı sürprizi: Noel Baba geldi mi, düşürüldü mü. Oyuncu düşürdüyse (mağaza açıkken, harekâtta, hesapla) günde bir kez SANTA_KEYS
    * hangar anahtarı (sunucu sayar); botun düşürmesi anahtar vermez.
    */
   private watchSanta(): void {
@@ -1108,7 +1108,7 @@ export class Game {
     if (cur !== this.santaSeen) {
       this.santaSeen = cur;
       if (cur) {
-        this.toast(EARLY
+        this.toast(SHOP
           ? L(`Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan düşürürsen ${SANTA_KEYS} hangar anahtarı kazanırsın.`,
             `Sleigh bells in the sky: Santa is over the map! Bring him down before dawn to win ${SANTA_KEYS} hangar keys.`)
           : L('Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan yakalayabilir misin?', 'Sleigh bells in the sky: Santa is over the map! Can you catch him before dawn?'));
@@ -1123,7 +1123,7 @@ export class Game {
         `${d.callsign} brought down Santa's sleigh. Rivals get no keys; the presents are for everyone!`));
       return;
     }
-    if (!EARLY) {
+    if (!SHOP) {
       this.toast(L('Noel Baba\'nın kızağını düşürdün! Hediyeler gökten yağıyor.', 'You brought down Santa\'s sleigh! Presents are raining from the sky.'));
       return;
     }

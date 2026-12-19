@@ -23,7 +23,7 @@ import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
 import { pressedIn } from './press';
 import { Placing } from './placing';
 import { L, lower } from '../i18n';
-import { EARLY } from '../edition';
+import { SHOP } from '../edition';
 import { SANTA_KEYS } from '../net/quests';
 
 export function skillName(skill: number): string {
@@ -406,7 +406,7 @@ export class Hud {
     const magic = Math.max(0, (ac.hp / ac.hpMax) * 100);
     const following = this.game.renderer.rig.following;
     const base = s.fadeAt < 0 ? this.game.santaBase(ac) : null;
-    const goal = EARLY
+    const goal = SHOP
       ? L(`Sabah olmadan avcılarınla düşürürsen ${SANTA_KEYS} hangar anahtarı (günde bir kez). Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.`,
         `Bring him down with your fighters before dawn for ${SANTA_KEYS} hangar keys (once a day). High, fast and agile; he flies lower over towns.`)
       : L('Sabah olmadan avcılarınla düşürebilir misin? Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.',

@@ -155,10 +155,8 @@ function rivalText(n: number, behaviors: readonly Behavior[]): string {
   const kind = all.every((b) => b === all[0]) ? lower(behaviorLabel(all[0])) : L('karışık', 'mixed');
   return L(`${n} bot, ${kind}`, `${n} bot${n > 1 ? 's' : ''}, ${kind}`);
 }
-/** Mevsim seçimi yalnız erken erişimde: kış haritası ana oyunda yok (açılınca bu sabit kalkar). */
-const SEASONS = EARLY;
 /** Takvime göre mevsim şu an kış mı (ayarlarda kış açık ve yılbaşı dönemi; xmas.ts winterOn ile aynı kural). */
-const calendarWinter = (): boolean => SEASONS && settings.graphics.winter && xmasSeason();
+const calendarWinter = (): boolean => settings.graphics.winter && xmasSeason();
 /** Sandbox düğmesinin sağındaki kilit (seviyesi yetmeyen hesapta ve misafirde). */
 const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M6 11h12v9H6z"/><path d="M12 14.6v2.2"/></svg>';
 
@@ -586,14 +584,14 @@ export class MainMenu {
 
   /** Seçilen mevsim kış mı (takvime göre seçiliyse bugünün mevsimi). */
   private sbWinter(): boolean {
-    return SEASONS && (this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter()));
+    return this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter());
   }
 
   /** Penceredeki seçimler: harekâtın sandbox kurulumu (campaign.ts SandboxSetup). */
   private sandboxSetup(): SandboxSetup {
     return {
       money: this.sb.money, era: this.sb.era, ...this.sb.fast, free: this.sb.free, endless: this.sb.endless, maxSpeed: this.sb.speed8 ? 8 : undefined,
-      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: !SEASONS || this.sb.season === 'auto' ? undefined : this.sb.season,
+      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: this.sb.season === 'auto' ? undefined : this.sb.season,
       behaviors: this.sb.behaviors.slice(0, this.enemies),
     };
   }
@@ -634,7 +632,7 @@ export class MainMenu {
     const clock = SB_CLOCKS.find(([h]) => h === this.clockStart());
     const flow = this.clockFlow();
     return [clock ? L(clock[1], clock[2]) : '', flow === 0 ? L('saat durur', 'clock stopped') : flow < 1 ? L('yavaş gün', 'slow day') : '',
-      !SEASONS ? '' : this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
+      this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
   }
 
   /**
@@ -672,7 +670,7 @@ export class MainMenu {
       ['rivals', L('Rakipler', 'Rivals'), on ? this.rivalSummary() : L('ülke ve davranış', 'nation, behaviour'), SB_ICONS.rivals],
       ['start', L('Başlangıç', 'Start'), on ? this.startSummary() : L('para ve üs yeri', 'money and base'), SB_ICONS.start],
       ['rules', L('Kurallar', 'Rules'), on ? this.rulesSummary() : L('süre, bedava, sonsuz', 'timers, free, endless'), SB_ICONS.rules],
-      ['world', L('Dünya', 'World'), on ? this.worldSummary() : SEASONS ? L('saat ve mevsim', 'time and season') : L('saat ve gün akışı', 'time and day flow'), SB_ICONS.world],
+      ['world', L('Dünya', 'World'), on ? this.worldSummary() : L('saat ve mevsim', 'time and season'), SB_ICONS.world],
     ];
     // Kapalıyken gövde: ne olduğu ve beş bölümün ne değiştirdiği (düz satırlar, soldaki simgelerle)
     const offList: [string, string, string][] = [
@@ -680,8 +678,7 @@ export class MainMenu {
       [SB_ICONS.rivals, L('Rakipler', 'Rivals'), L('1–5 bot; her birinin ülkesi ve davranışı, barışçıldan saldırgana.', '1–5 bots; each one\'s nation and behaviour, from peaceful to aggressive.')],
       [SB_ICONS.start, L('Başlangıç', 'Start'), L(`${fmtKr(SB_MONEY_MAX)} kr'ye kadar para; üssünü haritada sen seçersin.`, `Up to ${fmtKr(SB_MONEY_MAX)} kr; you pick your base on the map.`)],
       [SB_ICONS.rules, L('Kurallar', 'Rules'), L('Anında biten işler, sınırsız yakıt ve mermi, personelsiz uçuş, her şey bedava, sonsuz oyun, 8× hız.', 'Instant jobs, unlimited fuel and ammo, no crews needed, everything free, endless game, 8× speed.')],
-      [SB_ICONS.world, L('Dünya', 'World'), SEASONS ? L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')
-        : L('Başlangıç saati ve günün akışı.', 'Starting time and how the day flows.')],
+      [SB_ICONS.world, L('Dünya', 'World'), L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')],
     ];
     const nav = tabs.map(([v, name, sum, icon]) => {
       const cur = on && this.sbTab === v;
@@ -701,7 +698,7 @@ export class MainMenu {
       : this.sbTab === 'match' ? this.matchHtml() : this.sbTab === 'start' ? this.startHtml() : this.sbTab === 'rules' ? this.rulesHtml()
         : this.sbTab === 'world' ? this.worldHtml() : this.rivalsHtml();
     return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard sbx${on ? '' : ' off'}" role="dialog" aria-label="${L('Basic sandbox modu', 'Basic sandbox mode')}">
-      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b>${SEASONS ? `<span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span>` : ''}<span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
+      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b><span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span><span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
       <section class="sbx-main">
         <div class="sbx-head"><h3>${SB_ORDER_ICON}<span>${L('Basic sandbox modu', 'Basic sandbox mode')}</span></h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}" aria-label="${L('Kapat', 'Close')}">×</button></div>
         <div class="sbx-body" data-tab="${on ? this.sbTab : 'off'}">${body}</div>
@@ -844,9 +841,9 @@ export class MainMenu {
     const seasons: [SbSeason, string, string][] = [['auto', 'Takvime göre', 'By calendar'], ['summer', 'Yaz', 'Summer'], ['winter', 'Kış', 'Winter']];
     const seasonBtns = seasons.map(([s, tr, en]) => `<button class="sbx-tile${s === this.sb.season ? ' active' : ''}" data-mm="sbseason" data-v="${s}" aria-pressed="${s === this.sb.season}">${seasonTile(s)}<span><b>${L(tr, en)}</b>${s === 'auto' ? `<small>${calendarWinter() ? L('şu an kış', 'winter now') : L('şu an yaz', 'summer now')}</small>` : ''}</span></button>`).join('');
     return `<div class="sbx-h"><span>${L('Başlangıç saati', 'Starting time')}</span><span class="sbx-flow">${L('Gün akışı', 'Day flow')}<span class="seg sbx-seg">${flows}</span></span></div>
-      <div class="sbx-tiles${SEASONS ? '' : ' sky'}">${clocks}</div>${SEASONS ? `
+      <div class="sbx-tiles">${clocks}</div>
       <div class="sbx-h">${L('Mevsim', 'Season')}</div>
-      <div class="sbx-tiles s3">${seasonBtns}</div>` : ''}`;
+      <div class="sbx-tiles s3">${seasonBtns}</div>`;
   }
 
   /** Şu anki ayarları "Kendi maçın" olarak sakla. */

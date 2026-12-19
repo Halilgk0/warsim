@@ -666,7 +666,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       işaretle. Eskiden her çıkış ve açılışta üssün ve fabrikanın ağı (~30 MB) bellekte ve ekran kartında kalıyordu: 6 turda sayfa
       belleği 208 → 436 MB, şimdi ~265 MB'da sabit (scratchpad `gb/dongu_iz.cjs`: yüklenip bırakılmayan, sahnede olmayan
       geometrileri sayar). Kanyonlar'ın kaya dokuları ve moloz ağları da harita değişince bırakılır (`pillars.ts`).
-      Erken'de kış haritası açılıp kapanınca yeniden kurulan görünüm de bırakılır; yer personelinin kopyalarının iskeletleri
+      Kış haritası açılıp kapanınca yeniden kurulan görünüm de bırakılır; yer personelinin kopyalarının iskeletleri
       `CrewGroup.clear` ile gider (geometrisi ortak). Yılbaşı süsleri yapının kendi `ArchBatch`/`LampSet`'ine çizildiği için ayrıca iş yok.
     - Yeni üs yapıları `|x| ≤ 400` içinde kalsın: simülasyonun üs alanı bu (dışına başka yapı kurulabiliyor). Üssün
       çizimi düzleşen alanın dışına taşarsa `flattenStructure`'ı da güncelle.
@@ -934,7 +934,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Üs araçları `airfieldVehicles.ts`: tanker, çekici, ambulans, akü arabası. `y` zeminin kotudur: apron betonu
       0,9 m, araç hangarı ve kamp avlusu 0,3 m; eskiden y=0'dı, araçlar betona gömülüyordu. Erken erişimde Orta ve Yüksek'te
       Blender modelleri (`vehicleModels.ts`, aşağıda "Üs araçları Blender'da").
-    - Üs yapıları Blender'da (2026-12-18/19, erken erişim): harekât kulesi, itfaiye, dört baraka ve su kulesi.
+    - Üs yapıları Blender'da (2026-12-18/19; kış yayınıyla ana oyunda): harekât kulesi, itfaiye, dört baraka ve su kulesi.
       `render/buildingModels.ts` (`BuildingModel`) doku setlerini yükler (`SETS`: `kule`, `us`; ad → set `setOf`, set başına malzeme).
       `tools/blender/kule.py` → `public/yapi/kule.*` (~2,2 MB), `tools/blender/us.py` → `public/yapi/us.*` (itfaiye, `kisla`,
       `su_kulesi`; üçü tek 2048 atlasta, ~30 px/m, ~2,1 MB). Kodla kurulan bu yapılar tek ArchBatch'te ayrı grupta (`modelCode`);
@@ -1083,7 +1083,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
-  - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; erken erişim;
+  - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; önce erken erişimde, kış yayınıyla ana oyunda;
     `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
     Ayarlar → Grafik → "Yılbaşı süsleri" (`graphics.xmasDecor`, varsayılan açık; mevsim dışında satır kilitli) açıkken `<html>` `xmas`
     sınıfını alır. İkaz şeritleri şeker çubuğu; kartların üst şeridinden (`XM_LIGHTS`) ve çelik başlık sacının altından
@@ -1097,7 +1097,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sınırları, pil tasarrufu, hareketi azalt), `xmas/perf_xmas.cjs` (derlenmiş erken sürümde sınıf açılıp kapanarak), `xmas/tur.cjs`
     (ekran görüntüleri).
   - **Kış haritası** (2026-12-11; 2026-12-12'de baştan, kullanıcı: "yalnız yüksek yerlere koymuşsun, kar her yerde olmalı, özellikle
-    binalarda"; üsse "ufak bir panayır havası", "karların seviyelerini ve toplandığı yerleri iyi ayarla"; erken erişim): yılbaşı
+    binalarda"; üsse "ufak bir panayır havası", "karların seviyelerini ve toplandığı yerleri iyi ayarla"; önce erken erişimde, kış yayınıyla ana oyunda): yılbaşı
     mevsiminde (`xmasSeason`) ve Ayarlar → Grafik → "Kış haritası" (`graphics.winter`, varsayılan açık; mevsim dışında kilitli)
     açıkken (`ui/xmas.ts` `winterOn`). Açıp kapatmak canlı: kar her karede (`gameRenderer.ts`
     `setSnowMap`), yapılar `StructureView.winter` bayrağıyla yeniden kurulur. Bayrak yer anahtarına (`placeKeyOf`) girmez: taşınma
@@ -1190,8 +1190,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dallı katlar, dal uçlarında kar; kule balkonunda çelenk ve ampul). Yerler model kurulurken toplanır (`cityModels.ts`
       `setFestiveSink`: `gableRoof`, `hipRoof`, `door`, `garden`); yeni çatı, kapı ya da bahçe yardımcısı süsü kendiliğinden alır.
       Süs kendi tohumuyla: binanın biçimi süsle ve süssüz aynı. Ev başına ~1.000–2.500 üçgen.
-    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py` v4, 2026-12-18): erken
-      erişimde Orta ve Yüksek kalitede. Tek iskelette sekiz kıyafet (yazın `tulum`; kışın `kaban`, `parka`, pilot `deri`; panayırda dört
+    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py` v4, 2026-12-18): Orta
+      ve Yüksek kalitede. Tek iskelette sekiz kıyafet (yazın `tulum`; kışın `kaban`, `parka`, pilot `deri`; panayırda dört
       sivil `sivil_a`, `sivil_b`, `kadin_a`, `kadin_b`: palto köşeleri açık gri ve `_tint` 1, rengi figür başına `FigOpts.tint`), ele
       bağlı aletler (anahtar, kürek, işaret raketleri, pano, alet çantası), on animasyon (paten ve sohbet dahil). Apronda park eden ilk
       uçakların burnunda anahtarla çalışan, yanında panoya yazan, bekleyen ya da (kışın) ellerini ovuşturan; aprondaki ilk uçağın önünde
@@ -1498,7 +1498,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       önceki sandbox harekâtları ayrılamadı.
     - Kayıt: olağan yerlerde durur, listede "Sandbox" etiketi (`SaveMeta.sandbox`). Seviye düşünce silinmez ama açılmaz (`loadSave` kaydın
       içine bakar, `openSaveFrom`); seviye dönünce açılır.
-    - Mevsim seçeneği yalnız erken'de (`mainMenu.ts` `SEASONS`; kış görünümü ana oyunda yok).
+    - Mevsim seçeneği (takvime göre, kış, yaz; kış yayınından beri ana oyunda da).
     - Deneme: scratchpad `sbana/sunucu_dene.mjs` (yerel iki sunucu), `menu.cjs` (`ROL=` hesap seviyesi, Play görünümü), `mac.cjs`, `normal.cjs`.
   - **Sandbox kuralları ve penceresi** (2026-12-14, kullanıcı isteği; 2026-12-15'ten beri iki sitede): "Oyuna başla"nın altındaki düğme pencereyi açar
     (`mainMenu.ts` `sandboxPop`, `.mm-sbpop` / `.sbx`; açılır pencere `.kb` kuralında). Solda seçimleri gösteren sahne (`ui/sandboxScene.ts`,
@@ -1605,7 +1605,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Sığmazsa çelenk yok (He 111, Hs 129, He 162). Ölçüm (104 uçak; köşe altı yönde de gövdeye çarpıyorsa içeride): içeride kalan süsü
     olan uçak çelenk 59, kurdele ucu 69, bant 47, sim 62 → 0–1. Süs kurulumu (tür başına bir kez) masaüstünde ortanca 15 → 20 ms.
     Denetim betiği `festivePieces` ile parçaları adıyla alır (scratchpad `yilbasi2/olc.cjs`).
-  - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; erken erişim). Ren geyiği (destansı, `geyik`): destansı ya da
+  - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; kış yayınıyla ana oyunda). Ren geyiği (destansı, `geyik`): destansı ya da
     efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
     görünüyordu). Boynuzlar ön camın önünde, burnun sırtında. Yoklama tam kesitlerle (`festive.ts` `fullSlicesOf`: gövde, cam ve
@@ -1636,8 +1636,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `public/noel` (`noel.glb` orta ve uzak; `noel_yakin.glb` yalnız Orta ve Yüksek'te, ekranda büyüyünce iner); ilk gelişte takılmasın
     diye `gameRenderer.ts` `warmSanta` önceden derler. Ses: her geyiğin kendi toynakları (tok, biraz uzaktan), çan, ara sıra "ho ho ho".
     Deneme: geliştirmede adreste `?noel` ya da konsolda `game.noel()`; zorluk `tools/sim/noel_av.ts`.
-  - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den beri erken erişimde, ana
-    oyunda yayınlanmadı): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
+  - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den erken erişimde,
+    kış yayınıyla ana oyunda): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
     yok (yılbaşı ikmal sandığı yayınlanmadan kalktı, aşağıda). `edition.ts` `SHOP` mağazayı, `LOOKS` görünümleri (özelleştirme, kendi
     uçaklarında süsler) ana oyunda da açar; eski adreste mağaza yok (`ui/shop.ts` `SHOP_ON`).
     - Kurallar `net/shop.ts` (saf; sunucu ve oyun ortak): her gün bütün ülkelerin uçaklarından 4 görünüm (kullanıcı: "rastgele ülkelerden
@@ -1715,6 +1715,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     çekim: scratchpad `yilbasi/olc.cjs` (tür başına bulunan parçalar ve üçgen), `bak.cjs` (pencere ve görünümler), `oyun.cjs`
     (senaryoda oyuncu/düşman, ayar aç-kapa).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
+- **Kış yayını** (kullanıcı kararı 2026-12-19): erken'deki her şey, ses yenilemesi ve Noel Baba ana oyuna; yalnız yeni hava
+  savunmaları dışarıda. Kodda `EARLY &&` kış kilitleri kalktı (kar haritası, süsler, yer personeli, kış ayarları, sandbox mevsimi;
+  Noel Baba'nın anahtarı `SHOP` ile). Erken'e özel kalanlar: ayrı kayıtlar, erken cüzdanı (30 anahtar, ana oyuna geçmez),
+  karşılama penceresi, destekçi paketi ve tanıtım arası yok. `EARLY_FEATURES` boş: yeni erken yenilik oraya yazılır.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
