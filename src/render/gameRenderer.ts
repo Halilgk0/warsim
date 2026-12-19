@@ -1288,7 +1288,7 @@ export class GameRenderer {
     // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
     const santa = ac.santa ? new SantaRig() : undefined;
     const model: AircraftModel = santa
-      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], lods: [], emitters: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
       : buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
     const root = new THREE.Group();
     root.add(model.root);
