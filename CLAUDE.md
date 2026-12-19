@@ -787,6 +787,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - **Blender dokuları** (2026-11-20; araçlar ve adımlar `tools/blender/README.md`): araştırma ağacındaki uçakların (51;
       2026-12-06'da yerelde Ki-43-I ile 52) oyun geometrisi Blender'da UV açılıp dokulanır (boya, normal haritası: panel, perçin, vida; AO + parlaklık), MiG-15'in gövdesi
       Blender'da kurulur. Yalnız ayrıntılı modelde: Orta ve Yüksek kalite, hangar vitrini; Düşükte kodla boyanmış model.
+      - MiG-15'te kodla kurulan boyalı parçalar (takım kapakları, hava frenleri) pişmiş atlası kendi UV'leriyle okumasın: UV'leri
+        atlasın boş köşesinde (`models.ts` `blankUv`; 2026-12-19'a dek kapakta karışık desen vardı). Yeni kod parçası eklerken de.
       - Dosyalar `public/ucak` (`<tür>.glb` Draco, `_albedo/_normal/_aos.webp`; normal haritası kayıpsız), çözücü `public/draco`.
         Ham çıktılar `tools/blender/cikti` (git dışı). Service worker'a girmez (internetsizken kodla boyanmış model).
       - İsteğe bağlı: tür ilk kez çizilince yüklenir (`models.ts` `requestSkin`); o zamana dek kodla boyanmış model, yüklenince
