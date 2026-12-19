@@ -304,7 +304,7 @@ export async function claimQuest(day: number, id: string): Promise<void> {
 }
 
 /**
- * Noel Baba düşürüldü (yılbaşı sürprizi, sim/santa.ts): günde bir kez 3 anahtar (sunucu sayar). Bugün zaten alındıysa false. Sunucu
+ * Noel Baba düşürüldü (yılbaşı sürprizi, sim/santa.ts): günde bir kez SANTA_KEYS (4) anahtar (sunucu sayar). Bugün zaten alındıysa false. Sunucu
  * reddederse ileti kodu fırlatır (ApiError).
  */
 export async function claimSanta(): Promise<boolean> {
