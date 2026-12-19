@@ -932,7 +932,11 @@ function propGear(o: PropGearOpts): Geo[] {
         ...[1, -1].flatMap((k) => shock(side(y, k), side(axle, k), r * 0.62)),
         rod(side(axle, 1), side(axle, -1), r * 0.5, 6),
       ];
-    } else strut = [...shock(top, axle, r), rod(axle, v(wx, axle.y, axle.z), r * 0.6, 6)];
+    } else {
+      // Aks bacaktan tekere; ikiz tekerde iki tekerin arasından geçer (B-29, dx 0: eski çubuk sıfır boyluydu, normalleri NaN)
+      const [a0, a1] = o.twin ? [Math.min(axle.x, wx - o.twin), Math.max(axle.x, wx + o.twin)] : [axle.x, wx];
+      strut = [...shock(top, axle, r), ...(Math.abs(a1 - a0) > 1e-3 ? [rod(v(a0, axle.y, axle.z), v(a1, axle.y, axle.z), r * 0.6, 6)] : [])];
+    }
     const parts = [
       ...strut,
       ...(o.twin ? [1, -1].flatMap((k) => wheelParts(o.rw, o.tw, wx + k * o.twin!, axle.y, axle.z)) : wheelParts(o.rw, o.tw, wx, axle.y, axle.z)),
