@@ -410,9 +410,10 @@ export class Hangar {
     if (s.cooldown <= 0) {
       s.reloading = false;
       s.recoilT = 0;
-      // Dörtlü topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı)
+      // Dörtlü ve ikiz topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı; Type 96 ikiz namluları ±0,135–0,15 m)
       const reach = this.flash.userData.reach as number;
       if (w.barrels === 4) this.flash.position.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, reach);
+      else if (w.barrels === 2) this.flash.position.set(s.rounds % 2 ? 0.14 : -0.14, 0, reach);
       else this.flash.position.set(0, 0, reach);
       s.cooldown += 1 / w.rate;
       if (w.mag > 0 && --s.rounds <= 0) {
