@@ -18,7 +18,7 @@ import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, placeKeyOf, viewRadius } from './structures';
-import { WRECK_PARTS, aircraftMaterials, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
+import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
@@ -1234,7 +1234,7 @@ export class GameRenderer {
     const root = new THREE.Group();
     root.add(model.root);
     const stores = buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
-    for (const sm of stores) if (sm) model.root.add(sm);
+    attachStores(model, stores);
     this.scene.add(root);
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
     this.scene.add(shadow);
@@ -1269,7 +1269,7 @@ export class GameRenderer {
     v.root.remove(v.model.root);
     const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail });
     const stores = buildStoreMeshes(v.ac.spec.model, v.ac.spec, v.ac.stores.slots, this.modelDetail);
-    for (const sm of stores) if (sm) model.root.add(sm);
+    attachStores(model, stores);
     v.root.add(model.root);
     v.model = model;
     v.stores = stores;

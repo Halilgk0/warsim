@@ -7,7 +7,9 @@ sunucusunu (erken kipi) ve başsız Chrome'u geçici profille açar, bitince kap
 ## yakin.mjs — yakın çekim paftası, önce/sonra, üçgen bütçesi
 
 ```
-node tools/ucak/yakin.mjs <klasör> [tür ...] [--port=5349] [--gorunus=tam,burun,yan,kanat,takim,motor,park]
+node tools/ucak/yakin.mjs <klasör> [tür ...] [--port=5349] [--gorunus=tam,burun,yan,kanat,takim,motor,park,alt,sogutucu]
+node tools/ucak/yakin.mjs <klasör> [uçak ...] --yuk        yüklü uçak: yük başına alttan görünüş, ilk iki yüke yakın
+node tools/ucak/yakin.mjs <klasör> [uçak ...] --yer        yüklerin yerden yüksekliği (duruşta ve kuyruk kalkınca) → yer.json
 node tools/ucak/yakin.mjs <klasör> [tür ...] --ucgen        üçgen sayıları → <klasör>/ucgen.json
 node tools/ucak/yakin.mjs <klasör> tür ... --motor-olc      yıldız motor yüzünün yerleşimi (models.ts RADIAL_FACES)
 node tools/ucak/yakin.mjs --karsilastir <önce> <sonra> <çıktı>   aynı adlı paftalar yan yana (solda önce)
@@ -20,6 +22,11 @@ node tools/ucak/yakin.mjs --karsilastir <önce> <sonra> <çıktı>   aynı adlı
   türlerde karşılaştır: 2026-12-19'da ayrıntılı model +600–14.000 (yıldız motor yüzü, pervane), sade yalnız pervaneyle
   +200–1.350; park eden uçağın uzak görünüşü tam modelin %13–25'i.
 - Tür adları model adlarıdır (`specs.ts` `model`): F-86 `sabre`, Ju 87 `ju87b`; bilinmeyen ad yedek modeli çizer.
+- `alt`: alttan 3/4 önden (soğutucular, askılar); `sogutucu`: en büyük soğutucu ağzına önden yakın (`models.ts` `radiatorSpots`;
+  kayıtlı soğutucusu olmayan uçakta `alt`).
+- `--yuk` ve `--yer` uçak adı olarak `specs.ts` kimliğini de alır (`il2`, `p47d`); verilmezse dış yükü olan bütün uçaklar. `--yer`
+  oyunun yerleşimiyle (`groundLift`, kuyruk tekerlekli `groundAngle` ile ve düz) yükün ve askının en alçak noktasını verir; 5 cm'den
+  alçak olan `!` ile. 2026-12-19: 224 yükten Spitfire gövde altı tankları 0,3–1,2 cm idi (yassı tankla 35 cm), kalanlar ≥ 9,7 cm.
 
 ## takim.mjs — iniş takımı
 

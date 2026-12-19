@@ -7,11 +7,18 @@
 //   takim  ana takım önden-alttan yakın (tekerlek, bacak, kapaklar)
 //   motor  pervanesiz, önden kaporta ağzı (yıldız motor yüzü; çok motorluda sol motor)
 //   park   park eden uçağın üç görünüşü yan yana (yakın, orta, uzak; structures.ts parkedLevels)
+//   alt    alttan 3/4 önden (soğutucular, yağ soğutucusu, hava girişleri, askılar)
+//   sogutucu  en büyük soğutucu ağzı önden yakın (radFace peteği; soğutucusu kayıtlı olmayan uçakta 'alt')
+// loadShot: yüklü uçak (oyunun yük modelleri, storeModels.ts), alttan ya da ilk yüke yakın.
+// storeClearance: yüklerin ve askıların yerden yüksekliği duruşta ve kuyruk kalkınca (kalkış koşusu).
 
 import * as THREE from 'three';
-import { buildAircraftModel, ensureSkin, gearRecord, parkedParts, setRadialFaces, type GearWheel } from '../../src/render/models';
+import { attachStores, buildAircraftModel, buildStoreMeshes, ensureSkin, gearRecord, groundLift, parkedParts, radiatorSpots, setRadialFaces, type GearWheel } from '../../src/render/models';
+import { groundAngle } from '../../src/sim/aircraft/flightModel';
+import { SPEC_LIST } from '../../src/sim/aircraft/specs';
+import { STORES, pylonsOf } from '../../src/sim/aircraft/stores';
 
-export type CloseView = 'tam' | 'burun' | 'yan' | 'kanat' | 'takim' | 'motor';
+export type CloseView = 'tam' | 'burun' | 'yan' | 'kanat' | 'takim' | 'motor' | 'alt' | 'sogutucu';
 
 const W = 1280;
 const H = 800;
@@ -84,7 +91,14 @@ export async function closeShot(kind: string, view: CloseView | 'park'): Promise
   const look = new THREE.Vector3();
   const dir = new THREE.Vector3();
   let dist = 1;
-  if (view === 'tam') {
+  // Soğutucu: sol ya da ortadaki en büyük ağız; pervane gizli (çene soğutucusunu kapatıyordu)
+  const spot = view === 'sogutucu' ? radiatorSpots(kind).filter((p) => p.x > -0.05).sort((a, b) => b.size - a.size)[0] : undefined;
+  if (spot) {
+    for (const p of m.props) p.visible = false;
+    look.set(spot.x, spot.y, spot.z);
+    dir.set(spot.x > 0.3 ? 0.42 : 0.3, -0.22, spot.facing);
+    dist = THREE.MathUtils.clamp(spot.size * 3.6, 0.9, 3.6);
+  } else if (view === 'tam') {
     look.copy(c);
     dir.set(0.85, 0.42, 1.0);
     dist = Math.max(size.x, size.z) * 1.65;
@@ -100,6 +114,10 @@ export async function closeShot(kind: string, view: CloseView | 'park'): Promise
     look.set(Math.min(half * 0.32, 3.2), c.y + size.y * 0.1, c.z + L * 0.08);
     dir.set(0.45, 1.0, -0.55);
     dist = Math.min(half, 9) * 0.85;
+  } else if (view === 'alt' || view === 'sogutucu') {
+    look.set(0, c.y - size.y * 0.1, c.z + L * 0.06);
+    dir.set(0.62, -0.62, 0.72);
+    dist = Math.max(size.x * 0.75, size.z) * 1.25;
   } else if (view === 'motor') {
     // Sol (ya da tek) motorun göbeği; pervane gizli, kaporta ağzı önden ve biraz yandan-üstten
     const hub = m.props.length ? m.props.reduce((a, p) => (p.position.x > a.position.x ? p : a)).position : new THREE.Vector3(0, c.y, bb.max.z);
@@ -239,5 +257,134 @@ export async function triCounts(kind: string): Promise<Record<string, number>> {
   ['parkYakin', 'parkOrta', 'parkUzak'].forEach((name, level) => {
     out[name] = Math.round(parkedParts(kind, 1, level).reduce((s, p) => s + tris(p.geo), 0));
   });
+  return out;
+}
+
+/** Dış yükü olan yükler (bölme dışı askıda en az bir yük): yük listesindeki sırasıyla. */
+export function storeLoadouts(id: string): string[] {
+  const spec = SPEC_LIST.find((x) => x.id === id) ?? SPEC_LIST.find((x) => x.model === id);
+  if (!spec) return [];
+  return spec.loadouts.filter((l) => l.place.some((p) => spec.hardpoints.find((h) => h.id === p.hp)?.kind !== 'bay')).map((l) => l.id);
+}
+
+/**
+ * Yüklü uçak (oyunun yük modelleri: models.ts buildStoreMeshes, storeModels.ts): id uçak (specs.ts id ya da model adı), lo yük
+ * kimliği. close: ilk yüke (en sol askı) yakından, yandan ve biraz alttan; değilse alttan 3/4 önden bütün uçak.
+ */
+export async function loadShot(id: string, lo: string, close: boolean): Promise<string | null> {
+  const spec = SPEC_LIST.find((x) => x.id === id) ?? SPEC_LIST.find((x) => x.model === id);
+  const load = spec?.loadouts.find((l) => l.id === lo);
+  if (!spec || !load) return null;
+  const kind = spec.model;
+  await ensureSkin(kind);
+  if (!renderer) {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+  }
+  const r = renderer;
+  const scene = studio();
+  const m = buildAircraftModel(kind, { gear: true, detail: 1 });
+  if (m.disc) m.disc.visible = false;
+  for (const p of m.props) p.rotation.z = 0.35;
+  if (m.gear) m.gear.visible = true;
+  const slots = load.place.map((p) => {
+    const h = spec.hardpoints.find((x) => x.id === p.hp)!;
+    return { hp: p.hp, store: STORES[p.store], n0: p.n * pylonsOf(h, p), side: p.side };
+  });
+  const stores = buildStoreMeshes(kind, spec, slots, 1);
+  attachStores(m, stores);
+  scene.add(m.root);
+  m.root.updateMatrixWorld(true);
+  const bb = new THREE.Box3();
+  for (const b of m.base) bb.expandByObject(b);
+  const size = bb.getSize(new THREE.Vector3());
+  const c = bb.getCenter(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 2000);
+  const look = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  let dist: number;
+  if (close) {
+    // En soldaki (x en büyük) yük; yoksa ilk
+    let best: THREE.Vector3 | null = null;
+    let len = 1.5;
+    const mt = new THREE.Matrix4();
+    for (const sm of stores) {
+      if (!sm) continue;
+      sm.geometry.computeBoundingBox();
+      for (let i = 0; i < sm.count; i++) {
+        sm.getMatrixAt(i, mt);
+        const p = new THREE.Vector3().setFromMatrixPosition(mt);
+        if (!best || p.x > best.x + 0.05) {
+          best = p;
+          len = sm.geometry.boundingBox!.max.z - sm.geometry.boundingBox!.min.z;
+        }
+      }
+    }
+    look.copy(best ?? c);
+    look.y += 0.08;
+    dir.set(1, -0.28, 0.5);
+    dist = THREE.MathUtils.clamp(len * 1.9, 1.5, 6);
+  } else {
+    look.set(0, c.y - size.y * 0.15, c.z + size.z * 0.05);
+    dir.set(0.62, -0.5, 0.78);
+    dist = Math.max(size.x * 0.72, size.z) * 1.3;
+  }
+  cam.position.copy(look).addScaledVector(dir.normalize(), dist);
+  cam.lookAt(look);
+  cam.updateMatrixWorld(true);
+  r.render(scene, cam);
+  const url = r.domElement.toDataURL('image/png');
+  scene.remove(m.root);
+  return url;
+}
+
+/**
+ * Yüklerin ve askıların yerden yüksekliği (cm), yük başına en alçak nokta: duruşta (kuyruk tekerleklide yer açısı) ve kuyruk
+ * kalkınca (düz; kalkış koşusu). Oyunun yerleşimi: groundLift (tekerler yere değer), yük ağları model uzayında.
+ */
+export function storeClearance(id: string): { lo: string; rest: number; level: number; at: string }[] {
+  const spec = SPEC_LIST.find((x) => x.id === id) ?? SPEC_LIST.find((x) => x.model === id);
+  if (!spec) return [];
+  const kind = spec.model;
+  const pitches = spec.tailDragger ? [(groundAngle(spec) * Math.PI) / 180, 0] : [0, 0];
+  const out: { lo: string; rest: number; level: number; at: string }[] = [];
+  const mt = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  for (const lo of storeLoadouts(id)) {
+    const load = spec.loadouts.find((l) => l.id === lo)!;
+    const slots = load.place.map((p) => {
+      const h = spec.hardpoints.find((x) => x.id === p.hp)!;
+      return { hp: p.hp, store: STORES[p.store], n0: p.n * pylonsOf(h, p), side: p.side };
+    });
+    const stores = buildStoreMeshes(kind, spec, slots, 1);
+    const res = pitches.map((pitch) => {
+      const lift = groundLift(kind, pitch, 1) ?? 0;
+      const c = Math.cos(pitch);
+      const sn = Math.sin(pitch);
+      let low = Infinity;
+      let at = '';
+      for (const sm of stores) {
+        if (!sm) continue;
+        const meshes = [sm, ...sm.children.filter((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh)];
+        for (const mesh of meshes) {
+          const pa = mesh.geometry.getAttribute('position');
+          for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, mt);
+            for (let k = 0; k < pa.count; k++) {
+              v.fromBufferAttribute(pa, k).applyMatrix4(mt);
+              const h = lift + v.y * c + v.z * sn;
+              if (h < low) {
+                low = h;
+                at = `${mesh === sm ? 'yük' : 'askı'} (${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)})`;
+              }
+            }
+          }
+        }
+      }
+      return { low, at };
+    });
+    out.push({ lo, rest: Math.round(res[0].low * 1000) / 10, level: Math.round(res[1].low * 1000) / 10, at: res[0].low <= res[1].low ? res[0].at : res[1].at });
+  }
   return out;
 }
