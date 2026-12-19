@@ -446,12 +446,31 @@ export class World {
     return true;
   }
 
-  earn(team: number, amount: number, reason: string, cat: MoneyCat): void {
+  /**
+   * merge: son 60 sn'de aynı nedenle yazılmış gelir satırı varsa ona eklenir ve satır en üste taşınır (art arda gelen küçük
+   * ödemeler, araya giren maden geliri satırlarına rağmen tek satır kalsın).
+   */
+  earn(team: number, amount: number, reason: string, cat: MoneyCat, merge = false): void {
     if (!this.economyEnabled || amount <= 0) return;
     const t = this.teams[team];
     if (!t) return;
     this.credit(t, amount, cat);
-    this.record(t, amount, reason);
+    let row: LedgerEntry | undefined;
+    for (let i = t.ledger.length - 1; merge && i >= 0 && this.time - t.ledger[i].time <= 60; i--) {
+      const e = t.ledger[i];
+      if (e.reason === reason && e.amount > 0) {
+        row = t.ledger.splice(i, 1)[0];
+        break;
+      }
+    }
+    if (!row) {
+      this.record(t, amount, reason);
+      return;
+    }
+    row.amount += amount;
+    row.time = this.time;
+    row.played = this.playTime;
+    t.ledger.push(row);
   }
 
   /**

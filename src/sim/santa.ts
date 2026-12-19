@@ -14,7 +14,8 @@ import { SPECS, type AircraftSpec } from './aircraft/specs';
 import { MAP_HALF } from './mapData';
 import { groundLevel } from './terrain';
 import type { World } from './world';
-import type { StructureKind } from './structures/structure';
+import type { Structure, StructureKind } from './structures/structure';
+import { fmtMoney } from './economy';
 import { huntSanta } from './commander';
 import { G, clamp, rand } from '../core/math';
 import { L } from '../i18n';
@@ -45,6 +46,8 @@ export const SANTA = {
   orbitR: 1400,
   orbitMin: 90,
   orbitMax: 150,
+  /** Her pakette kasabanın sahibine verilen para (kr): bir tur 13–21 paket, ~650–1.050 kr (bir avcı düşürmenin ödülü kadar). */
+  giftMoney: 50,
   /** Büyü dayanıklılığı: isabetlerin hasarı bundan düşer (gerçek mermi başına 7,7 mm 0,62, 12,7 mm 1,4, 20 mm ~4–5,5, 30 mm 22;
    *  simüle mermi birkaç gerçek mermidir, specs.ts gun()). */
   hp: 80,
@@ -71,6 +74,9 @@ export interface SantaState {
   /** Gidilen nokta (y kullanılmaz) ve orası kasaba mı (alçalıp hediye bırakır). */
   readonly wp: Vector3;
   gift: boolean;
+  /** Hediye bırakılan kasabanın evi (parayı sahibi alır) ve bu turda ödenen paket sayısı. */
+  home: Structure | null;
+  paid: number;
   cruiseAlt: number;
   /** Kaçamak atağının ve ardından soluklanmanın bittiği an (sn). */
   evadeUntil: number;
@@ -196,7 +202,7 @@ export class SantaSky {
     const x = side === 0 ? -half : side === 1 ? half : u;
     const z = side === 2 ? -half : side === 3 ? half : u;
     const s: SantaState = {
-      wp: new Vector3(), gift: false, cruiseAlt: rand(SANTA.altLo, SANTA.altHi), evadeUntil: -1, restUntil: -1, jinkAt: 0, jink: new Vector3(),
+      wp: new Vector3(), gift: false, home: null, paid: 0, cruiseAlt: rand(SANTA.altLo, SANTA.altHi), evadeUntil: -1, restUntil: -1, jinkAt: 0, jink: new Vector3(),
       orbitUntil: -1, orbitDir: 1, giftAt: 0,
       up: new Vector3(0, 1, 0), vel: new Vector3(), fadeAt: -1, born: world.time, reportAt: world.time, sparkAt: -1, gifts: 0,
     };
@@ -235,6 +241,7 @@ function pickWaypoint(world: World, ac: Aircraft, s: SantaState): void {
       const st = pool[Math.floor(Math.random() * pool.length)];
       s.wp.set(st.pos.x + rand(-250, 250), 0, st.pos.z + rand(-250, 250));
       s.gift = true;
+      s.home = st;
       return;
     }
   }
@@ -242,7 +249,22 @@ function pickWaypoint(world: World, ac: Aircraft, s: SantaState): void {
   const d = rand(25000, 55000);
   s.wp.set(clamp(ac.pos.x + Math.sin(hdg) * d, -half, half), 0, clamp(ac.pos.z + Math.cos(hdg) * d, -half, half));
   s.gift = false;
+  s.home = null;
   s.cruiseAlt = rand(SANTA.altLo, SANTA.altHi);
+}
+
+/** Hediye parası: paket başına kasabanın sahibine giftMoney (defterde turun tek satırı); turun ilk paketinde sahibine bildirim. */
+function payGift(world: World, s: SantaState): void {
+  const home = s.home;
+  if (!s.gift || !home || home.destroyed || !world.structures.includes(home)) return;
+  const team = world.teams[home.team];
+  if (!team || team.eliminated) return;
+  const reason = L("Noel Baba'nın hediyeleri", "Santa's presents");
+  world.earn(home.team, SANTA.giftMoney, reason, 'gift', true);
+  if (s.paid++ > 0) return;
+  const each = fmtMoney(SANTA.giftMoney);
+  const text = L(`Noel Baba kasabanın üstünde hediye bırakıyor: her paket +${each}`, `Santa is dropping presents over your town: +${each} each`);
+  world.log(text, home.team, 'info');
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -311,6 +333,7 @@ export function stepSanta(ac: Aircraft, world: World, dt: number): void {
       s.orbitUntil = t + rand(SANTA.orbitMin, SANTA.orbitMax);
       s.orbitDir = Math.random() < 0.5 ? -1 : 1;
       s.giftAt = t;
+      s.paid = 0;
     } else {
       pickWaypoint(world, ac, s);
       hd = Math.hypot(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
@@ -321,6 +344,7 @@ export function stepSanta(ac: Aircraft, world: World, dt: number): void {
     s.giftAt = t + rand(5, 9);
     s.gifts++;
     world.events.push({ kind: 'santaGift', pos: ac.pos.clone(), vel: s.vel.clone() });
+    payGift(world, s);
   }
   // İstenen yön
   let altGoal = s.cruiseAlt;

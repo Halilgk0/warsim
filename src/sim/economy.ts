@@ -91,7 +91,7 @@ export const ROAD_COST = 3;
 export const MAINT_CREW = 1;
 
 /** Gelir ve gider kalemleri (belediye ekranındaki tablolar; Team.flow). */
-export const INCOME_CATS = ['mine', 'rent', 'shop', 'mission', 'kill', 'wreck', 'refund'] as const;
+export const INCOME_CATS = ['mine', 'rent', 'shop', 'mission', 'kill', 'wreck', 'refund', 'gift'] as const;
 export const EXPENSE_CATS = ['aircraft', 'gun', 'research', 'build', 'road', 'facility', 'repair', 'market'] as const;
 export type IncomeCat = (typeof INCOME_CATS)[number];
 export type ExpenseCat = (typeof EXPENSE_CATS)[number];
@@ -106,6 +106,7 @@ export function moneyCatName(c: MoneyCat): string {
     case 'kill': return L('Düşürülen uçaklar', 'Aircraft shot down');
     case 'wreck': return L('Yıkılan düşman yapıları', 'Enemy structures destroyed');
     case 'refund': return L('İade ve satış', 'Refunds and sales');
+    case 'gift': return L("Noel Baba'nın hediyeleri", "Santa's presents");
     case 'aircraft': return L('Uçak üretimi', 'Aircraft production');
     case 'gun': return L('Uçaksavar topları', 'Flak guns');
     case 'research': return L('Araştırma', 'Research');
