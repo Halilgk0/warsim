@@ -10945,6 +10945,8 @@ interface CachedModel {
   glass: Geo | null;
   /** Küçük parçalar tek ağda (koyu metal, pilot, seyir lambaları). */
   detail: Geo | null;
+  /** Yıldız motor yüzleri (ayrıntılı model): ayrı ağ, uçak ekranda büyükken çizilir (AircraftModel near, parkedParts yakın). */
+  engines: Geo | null;
   /** Hareketli parçalar (pervaneler dahil). */
   joints: JointModel[];
   /** Bütün pervane diskleri. */
@@ -11960,11 +11962,12 @@ function baseModel(kind: string, detail: number): BaseModel {
     solid,
     glass: opt(byPart.glass),
     detail: detailGeo([
-      ...gearLooks([...byPart.dark, ...frames, ...ex.geos, ...extra.dark, ...radialFaces(kind, spec)], dark, detail, paint),
+      ...gearLooks([...byPart.dark, ...frames, ...ex.geos, ...extra.dark], dark, detail, paint),
       { geos: [...byPart.pilot, ...extra.pilot], ...LOOK.pilot },
       { geos: extra.navRed, ...LOOK.navRed },
       { geos: extra.navGreen, ...LOOK.navGreen },
     ]),
+    engines: detailGeo([{ geos: radialFaces(kind, spec), ...dark }]),
     joints,
     disc: discGeo(def.props),
     propTip: ppaint.tip,
@@ -12444,7 +12447,18 @@ function radialEngineGeo(R: number, d: number, hub: number, hubH: number, L: Rad
   const wb = Math.min(0.32 * pitch, 0.085 * sc);
   const wh = wb * 1.14;
   const s = Math.min(1, cylTop / (2 * wh));
+  // Silindir bir kez kurulur (ön ve arka sıra), her konuma kopyası döner: döndürme z ekseninde, yassılaşma ve oturma z'de
+  // (sıra fark etmez); her silindiri ayrı kurmak modelin kurma süresini %20–40 uzatıyordu
+  const proto: (Geo | null)[] = [null, null];
   const cyl = (a: number, back: boolean) => {
+    const i = back ? 1 : 0;
+    proto[i] ??= cylProto(back);
+    const m = proto[i]!.clone();
+    m.rotateZ(a - Math.PI / 2);
+    m.userData = { painted: true };
+    return m;
+  };
+  const cylProto = (back: boolean) => {
     const out: Geo[] = [];
     const k = back ? 0.55 : 1;
     const bl = back ? r0 + (r1 - r0) * 0.35 : r0;
@@ -12461,8 +12475,7 @@ function radialEngineGeo(R: number, d: number, hub: number, hubH: number, L: Rad
       }
     }
     const m = mergeGeometries(out, false)!;
-    // Silindir ekseni +y'den a doğrultusuna; yassılaşır ve diske oturur (arka sıra yarı yükseklikte)
-    m.rotateZ(a - Math.PI / 2);
+    // Yassılaşır ve diske oturur (arka sıra yarı yükseklikte); silindir ekseni +y'den a doğrultusuna cyl'de döner
     m.scale(1, 1, s * k);
     m.translate(0, 0, wh * s * k);
     m.userData.painted = true;
@@ -12509,7 +12522,16 @@ function radialFaces(kind: string, spec: AircraftSpec | undefined): Geo[] {
   const t = RADIAL_FACES[kind];
   if (!DETAIL || !radialOn || !t || !spec || spec.engine.kind !== 'radial') return [];
   const L = radialLayout(spec.engine.name);
-  return t.map(([x, y, z, R, d, hub, hubH]) => tag(radialEngineGeo(R, d, hub, hubH, L).translate(x, y, z), 'dark'));
+  // Aynı ölçülü motorlar bir kez kurulur (çok motorlu uçakta hepsi aynı)
+  const made = new Map<string, Geo>();
+  return t.map(([x, y, z, R, d, hub, hubH]) => {
+    const key = `${R}|${d}|${hub}|${hubH}`;
+    let g = made.get(key);
+    if (!g) made.set(key, (g = radialEngineGeo(R, d, hub, hubH, L)));
+    const c = g.clone().translate(x, y, z);
+    c.userData = { painted: true };
+    return tag(c, 'dark');
+  });
 }
 
 /** Bir pervanenin palaları tek geometride (model ekseninde, göbek pervane noktasında); köşe renkli (boya). */
@@ -12547,6 +12569,8 @@ export interface AircraftModel {
   joints: Record<string, THREE.Object3D>;
   /** Ekranda küçük kalan uçakta gizlenen küçük ayrıntılar (cam, koyu parçalar, pilot, lambalar, küçük eklemler). */
   fine: THREE.Object3D[];
+  /** Yalnız yakında çizilenler (yıldız motor yüzleri): uçak seyrek kopyaya geçince (gameRenderer LOD_PX) gizlenir. */
+  near: THREE.Object3D[];
   /** Blender modelinde boyalı ağlar ve seyrek geometrileri: uzaktaki uçakta seyreğe geçilir (aynı doku, az üçgen). */
   lods: { mesh: THREE.Mesh; full: THREE.BufferGeometry; lod: THREE.BufferGeometry }[];
   /** Yoğuşma izi çıkış noktaları (model ekseninde, gerçek ölçek). */
@@ -12609,6 +12633,13 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     fine.push(m);
     base.push(m);
   }
+  // Yıldız motor yüzleri ayrı ağda: ekranda küçük uçakta (motor ağzı birkaç piksel) çizilmez; fine'da değil (near gizler)
+  const near: THREE.Object3D[] = [];
+  const eng = add(root, c.engines, DETAIL_MAT[detail]);
+  if (eng) {
+    near.push(eng);
+    base.push(eng);
+  }
   const gear = add(root, c.gear, DARK[detail]);
   if (gear) gear.visible = !!opts.gear;
   // Eklemler: dış grup pivotta (döndürülen), iç grup −pivotta (geometri model ekseninde kalır)
@@ -12663,7 +12694,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     landing.visible = false;
     root.add(landing);
   }
-  return { root, props, disc, joints, fine, lods, emitters: c.emitters, gear, landing, landingPool, length: c.length, radius: c.radius, base };
+  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, gear, landing, landingPool, length: c.length, radius: c.radius, base };
 }
 
 /** Uçağın kırılabilen parçaları: gövde (burun, kokpit, orta gövde), kuyruk (arka gövde ve kuyruk yüzeyleri), kanatlar. */
@@ -12753,6 +12784,7 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
   addSplit(c.solid, c.skin, false);
   addSplit(c.glass, GLASS[detail], true);
   addSplit(c.detail, DETAIL_MAT[detail], true);
+  addSplit(c.engines, DETAIL_MAT[detail], true);
   const jointPart: Record<string, WreckPart> = {};
   for (const j of c.joints) {
     // İniş takımı uçuşta zaten içeride
@@ -12803,7 +12835,7 @@ export function modelShape(kind: string, detail = 0): ModelShape {
   return {
     airframe: [c.solid, ...joints.map((j) => j.solid)].filter((g): g is Geo => !!g),
     glassGeos: [c.glass, ...joints.map((j) => j.glass)].filter((g): g is Geo => !!g),
-    details: [c.detail, ...joints.map((j) => j.detail), ...c.joints.filter((j) => j.name.startsWith('pervane')).flatMap((j) => [j.solid, j.detail])].filter((g): g is Geo => !!g),
+    details: [c.detail, c.engines, ...joints.map((j) => j.detail), ...c.joints.filter((j) => j.name.startsWith('pervane')).flatMap((j) => [j.solid, j.detail])].filter((g): g is Geo => !!g),
     bb: c.bb.clone(),
     props: c.props.map((p) => ({ x: p.x ?? 0, y: p.y ?? 0, z: p.z, r: p.r })),
     side: (y, z) => body.hull(y, z)?.point.x ?? null,
@@ -12865,7 +12897,7 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
   const anyUv = skinGeos.some((g) => !!g.getAttribute('uv'));
   add(anyUv ? skinGeos.map((g) => cleanGeo(g, skinGeos.every((x) => !!x.getAttribute('uv')))) : skinGeos, c.skin);
   add([c.glass, ...c.joints.map((j) => j.glass)], GLASS[detail]);
-  add([c.detail, ...c.joints.map((j) => j.detail)], DETAIL_MAT[detail]);
+  add([c.detail, level ? null : full.engines, ...c.joints.map((j) => j.detail)], DETAIL_MAT[detail]);
   add([c.gear], DARK[detail]);
   for (const p of out) p.geo.computeBoundingSphere();
   parkedCache.set(key, out);

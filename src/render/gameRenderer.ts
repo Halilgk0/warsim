@@ -1398,6 +1398,7 @@ export class GameRenderer {
       if (lod !== v.lod) {
         v.lod = lod;
         for (const l of v.model.lods) l.mesh.geometry = lod ? l.lod : l.full;
+        for (const o of v.model.near) o.visible = !lod;
       }
       // Yoğuşma izi: her motorun arkasından (irtifaya göre; motor çalışmıyorsa yok)
       if (m.effects && v.visible) {
@@ -2070,6 +2071,7 @@ export class GameRenderer {
       for (const b of m.base) m.root.remove(b);
       m.fine = m.fine.filter((o) => !base.has(o));
       m.lods = m.lods.filter((l) => !base.has(l.mesh));
+      m.near = m.near.filter((o) => !base.has(o));
       v.parts = {};
       for (const part of WRECK_PARTS) {
         const pc = fr.parts[part];
