@@ -4,7 +4,10 @@
 #     desenler (baklava sac, tırtıl, delikli sac, vida dişi, kaynak dikişi, kalas, kanvas), kadranların çizgi ve ibreleri, yağ,
 #     namlu ağzında is; topun kendi işaretleri (paint kancası: halkalar, şablon yazılar),
 #   - normal: kenar yuvarlatma (Bevel düğümü) + dokudaki kabartmalar,
-#   - _aos: R ortam gölgesi (parça grupları ayrı: oyunda birbirine göre dönerler), G parlaklık (metal parıltısı), B boş.
+#   - _aos: R ortam gölgesi (parça grupları ayrı: oyunda birbirine göre dönerler), G parlaklık, B metal (2026-12-19 v2: oyunda
+#     metal yüzey gökyüzünü ve ışığı kendi renginde yansıtır).
+#   --onbellek: pişen ara haritalar <çıktı>/_ara.npz'ye yazılır; --boya=<npz>: pişirmeden, UV'siz yalnız dokular yeniden boyanır
+#     (glb aynı kalır; boya denemesi ~1 dk). Topun eskimesi mod.WEAR (1 sahada yıpranmış, küçüğü daha temiz), toz rengi mod.DUST.
 # Üç görünüş: yakın (bütün ayrıntı), -orta (düzey 2 parçalar silinir, seyreltilir), -lod (yalnız düzey 0, ~2–3 bin üçgen).
 #   blender --background --factory-startup --python tools/blender/toplar.py -- <çıktı> <top> [--sekil] [--onizleme] [--doku=2048]
 #     [--poz=0,45,85] (--sekil: pişirmeden yüz renkleriyle biçim görüntüleri)
@@ -30,6 +33,8 @@ VIEWS = next((a.split('=', 1)[1].split(',') for a in args if a.startswith('--gor
 NOSHADOW = '--golgesiz' in args
 # --yakin=x,y,z,r (oyun ekseni, metre): o kürenin yakın çekimi; birden çok verilebilir
 CLOSE = [tuple(float(v) for v in a.split('=', 1)[1].split(',')) for a in args if a.startswith('--yakin=')]
+CACHE_OUT = '--onbellek' in args
+CACHE_IN = next((a.split('=', 1)[1] for a in args if a.startswith('--boya=')), None)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -251,55 +256,56 @@ def uv_poly_area(uvl, p):
     return a
 
 
-FW = {o.name: face_weights(o) for o in objs}
-bpy.ops.object.select_all(action='DESELECT')
-for o in objs:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = objs[0]
-for wt in sorted({float(x) for o in objs for x in np.unique(FW[o.name])}, reverse=True):
+if not CACHE_IN:
+    FW = {o.name: face_weights(o) for o in objs}
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    for wt in sorted({float(x) for o in objs for x in np.unique(FW[o.name])}, reverse=True):
+        bpy.ops.object.mode_set(mode='EDIT')
+        for o in objs:
+            bm = bmesh.from_edit_mesh(o.data)
+            bm.faces.ensure_lookup_table()
+            for f in bm.faces:
+                f.select_set(bool(abs(FW[o.name][f.index] - wt) < 1e-4))
+            bmesh.update_edit_mesh(o.data)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(UV_ANGLE), island_margin=UV_MARGIN, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        ua = ga = 0.0
+        for o in objs:
+            uvl = o.data.uv_layers.active.data
+            for p in o.data.polygons:
+                if abs(FW[o.name][p.index] - wt) < 1e-4:
+                    ua += uv_poly_area(uvl, p)
+                    ga += p.area
+        k = wt * math.sqrt(ga / max(ua, 1e-12)) * 0.01
+        for o in objs:
+            uvl = o.data.uv_layers.active.data
+            for p in o.data.polygons:
+                if abs(FW[o.name][p.index] - wt) < 1e-4:
+                    for li in p.loop_indices:
+                        uvl[li].uv = (uvl[li].uv[0] * k, uvl[li].uv[1] * k)
+        log('UV tur', wt, 'yuzey', round(ga, 2), 'm2')
     bpy.ops.object.mode_set(mode='EDIT')
-    for o in objs:
-        bm = bmesh.from_edit_mesh(o.data)
-        bm.faces.ensure_lookup_table()
-        for f in bm.faces:
-            f.select_set(bool(abs(FW[o.name][f.index] - wt) < 1e-4))
-        bmesh.update_edit_mesh(o.data)
-    bpy.ops.uv.smart_project(angle_limit=math.radians(UV_ANGLE), island_margin=UV_MARGIN, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(margin=UV_MARGIN, margin_method='FRACTION', rotate=True, shape_method=getattr(mod, 'UV_SHAPE', 'CONCAVE'))
     bpy.ops.object.mode_set(mode='OBJECT')
-    ua = ga = 0.0
+    uv_area = geo_area = full_uv = full_geo = 0.0
     for o in objs:
         uvl = o.data.uv_layers.active.data
+        for d in uvl:
+            d.uv = (0.004 + d.uv[0] * 0.992, 0.004 + d.uv[1] * 0.992)
         for p in o.data.polygons:
-            if abs(FW[o.name][p.index] - wt) < 1e-4:
-                ua += uv_poly_area(uvl, p)
-                ga += p.area
-    k = wt * math.sqrt(ga / max(ua, 1e-12)) * 0.01
-    for o in objs:
-        uvl = o.data.uv_layers.active.data
-        for p in o.data.polygons:
-            if abs(FW[o.name][p.index] - wt) < 1e-4:
-                for li in p.loop_indices:
-                    uvl[li].uv = (uvl[li].uv[0] * k, uvl[li].uv[1] * k)
-    log('UV tur', wt, 'yuzey', round(ga, 2), 'm2')
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.select_all(action='SELECT')
-bpy.ops.uv.pack_islands(margin=UV_MARGIN, margin_method='FRACTION', rotate=True, shape_method=getattr(mod, 'UV_SHAPE', 'CONCAVE'))
-bpy.ops.object.mode_set(mode='OBJECT')
-uv_area = geo_area = full_uv = full_geo = 0.0
-for o in objs:
-    uvl = o.data.uv_layers.active.data
-    for d in uvl:
-        d.uv = (0.004 + d.uv[0] * 0.992, 0.004 + d.uv[1] * 0.992)
-    for p in o.data.polygons:
-        a = uv_poly_area(uvl, p)
-        uv_area += a
-        geo_area += p.area
-        if FW[o.name][p.index] == 1.0:
-            full_uv += a
-            full_geo += p.area
-DENS = math.sqrt(full_uv * TEX * TEX / max(full_geo, 1e-6))
-log('UV yuzey', round(geo_area, 1), 'm2, doluluk', round(uv_area * 100, 1), '%, tam yogunluk', round(DENS, 1), 'px/m')
+            a = uv_poly_area(uvl, p)
+            uv_area += a
+            geo_area += p.area
+            if FW[o.name][p.index] == 1.0:
+                full_uv += a
+                full_geo += p.area
+    DENS = math.sqrt(full_uv * TEX * TEX / max(full_geo, 1e-6))
+    log('UV yuzey', round(geo_area, 1), 'm2, doluluk', round(uv_area * 100, 1), '%, tam yogunluk', round(DENS, 1), 'px/m')
 if '--uvonly' in args:
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
@@ -344,165 +350,177 @@ if '--uvonly' in args:
     log('BITTI (uv)')
     sys.exit(0)
 
-# ---------------------------------------------------------------- pişirme yardımcıları
-scene.render.engine = 'CYCLES'
-scene.cycles.device = 'CPU'
-scene.render.bake.margin = 8
-scene.world = scene.world or bpy.data.worlds.new('W')
+if not CACHE_IN:
+    # ---------------------------------------------------------------- pişirme yardımcıları
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.render.bake.margin = 8
+    scene.world = scene.world or bpy.data.worlds.new('W')
 
 
-def img(name, fill=(0, 0, 0, 0)):
-    im = bpy.data.images.new(name, TEX, TEX, alpha=True, float_buffer=True)
-    im.generated_color = fill
-    im.colorspace_settings.name = 'Non-Color'
-    return im
+    def img(name, fill=(0, 0, 0, 0)):
+        im = bpy.data.images.new(name, TEX, TEX, alpha=True, float_buffer=True)
+        im.generated_color = fill
+        im.colorspace_settings.name = 'Non-Color'
+        return im
 
 
-def assign(objects, target, build):
-    for o in objects:
-        mat = bpy.data.materials.new(f'b_{o.name}_{target.name}')
-        mat.use_nodes = True
-        nt = mat.node_tree
-        nt.nodes.clear()
-        out = nt.nodes.new('ShaderNodeOutputMaterial')
-        build(o, nt, out)
-        tn = nt.nodes.new('ShaderNodeTexImage')
-        tn.image = target
-        nt.nodes.active = tn
-        o.data.materials.clear()
-        o.data.materials.append(mat)
+    def assign(objects, target, build):
+        for o in objects:
+            mat = bpy.data.materials.new(f'b_{o.name}_{target.name}')
+            mat.use_nodes = True
+            nt = mat.node_tree
+            nt.nodes.clear()
+            out = nt.nodes.new('ShaderNodeOutputMaterial')
+            build(o, nt, out)
+            tn = nt.nodes.new('ShaderNodeTexImage')
+            tn.image = target
+            nt.nodes.active = tn
+            o.data.materials.clear()
+            o.data.materials.append(mat)
 
 
-def select(objects):
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objects:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objects[0]
+    def select(objects):
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in objects:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objects[0]
 
 
-def pixels(im):
-    return np.array(im.pixels[:], np.float32).reshape(TEX, TEX, 4)
+    def pixels(im):
+        return np.array(im.pixels[:], np.float32).reshape(TEX, TEX, 4)
 
 
-def bake_emit(name, fn):
-    target = img(name)
+    def bake_emit(name, fn):
+        target = img(name)
 
-    def build(o, nt, out):
-        em = nt.nodes.new('ShaderNodeEmission')
-        nt.links.new(em.outputs[0], out.inputs[0])
-        fn(o, nt, em)
-    assign(objs, target, build)
+        def build(o, nt, out):
+            em = nt.nodes.new('ShaderNodeEmission')
+            nt.links.new(em.outputs[0], out.inputs[0])
+            fn(o, nt, em)
+        assign(objs, target, build)
+        select(objs)
+        scene.cycles.samples = 1
+        bpy.ops.object.bake(type='EMIT', margin=8)
+        return pixels(target)
+
+
+    def world_pos(o, nt, em):
+        gn = nt.nodes.new('ShaderNodeNewGeometry')
+        nt.links.new(gn.outputs['Position'], em.inputs['Color'])
+
+
+    def geo_nrm(o, nt, em):
+        gn = nt.nodes.new('ShaderNodeNewGeometry')
+        nt.links.new(gn.outputs['Normal'], em.inputs['Color'])
+
+
+    def attr_fn(name, socket):
+        def f(o, nt, em):
+            a = nt.nodes.new('ShaderNodeAttribute')
+            a.attribute_name = name
+            nt.links.new(a.outputs[socket], em.inputs['Color'])
+        return f
+
+
+    def id_fn(o, nt, em):
+        em.inputs['Color'].default_value = (PID[o.name] / 32.0, 0, 0, 1)
+
+
+    pose(0)
+    Pp = bake_emit('pos', world_pos)
+    Np = bake_emit('nrm', geo_nrm)
+    Cp = bake_emit('renk', attr_fn('col', 'Color'))
+    Kp = bake_emit('sinif', attr_fn('cls', 'Fac'))
+    Tp = bake_emit('desen', attr_fn('pat', 'Fac'))
+    Sp = bake_emit('yumusak', attr_fn('smooth', 'Fac'))
+    Wp = bake_emit('teker', attr_fn('wc', 'Color'))
+    Rp = bake_emit('tekerr', attr_fn('wr', 'Fac'))
+    Ip = bake_emit('parca', id_fn)
+    log('HARITALAR')
+    smooth = Sp[..., 0] > 0.5
+    cover = Ip[..., 3] > 0.5
+    pid = np.rint(Ip[..., 0] * 32).astype(np.int32) * cover
+    cls = np.rint(Kp[..., 0]).astype(np.int32) * cover
+    pat = np.rint(Tp[..., 0]).astype(np.int32) * cover
+    x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
+    nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
+    C = Cp[..., :3].copy()
+    WX, WY, WZ, WR = Wp[..., 0], Wp[..., 2], -Wp[..., 1], Rp[..., 0]
+    del Sp, Ip, Kp, Cp, Wp, Rp, Tp
+
+    # ---------------------------------------------------------------- normal haritası: kenar yuvarlatma (Bevel), teğet uzayı
+    nrm_img = img('normal', (0.5, 0.5, 1, 1))
+    BEVEL_R = getattr(mod, 'BEVEL', 0.009)
+
+
+    def bevel_build(o, nt, out):
+        bs = nt.nodes.new('ShaderNodeBsdfDiffuse')
+        bv = nt.nodes.new('ShaderNodeBevel')
+        bv.samples = 12
+        bv.inputs['Radius'].default_value = BEVEL_R
+        nt.links.new(bv.outputs['Normal'], bs.inputs['Normal'])
+        nt.links.new(bs.outputs[0], out.inputs[0])
+
+
+    assign(objs, nrm_img, bevel_build)
     select(objs)
-    scene.cycles.samples = 1
-    bpy.ops.object.bake(type='EMIT', margin=8)
-    return pixels(target)
+    scene.cycles.samples = 16
+    scene.render.bake.normal_space = 'TANGENT'
+    bpy.ops.object.bake(type='NORMAL', margin=8, normal_space='TANGENT')
+    NT = pixels(nrm_img)[..., :3] * 2 - 1
+    NT = np.where((cover & ~smooth)[..., None], NT, np.array([0, 0, 1], np.float32))
+    edge = np.clip((1 - NT[..., 2]) / 0.12, 0, 1)
+    log('NORMAL')
+
+    # ---------------------------------------------------------------- ortam gölgesi: parça grupları ayrı
+    # Taban: kendisi ve yer. Dönen kısım: kendisi, beşik, namlu ve yer (beşik yanakların arasında her açıda durur). Beşik ve
+    # namlu: yalnız birbirleri (kalkan ve yanaklar yükseldikçe yer değiştirir).
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
+    ground = bpy.context.active_object
+    ground.name = 'yer'
+    LINKS = [n for n in g.parts if n[:2] in ('la', 'lb', 'lp')]
+    GROUPS = [(['base'], ['base', 'yer']), (['yaw'] + LINKS, ['yaw', 'pitch', 'recoil', 'yer'] + LINKS), (['pitch', 'recoil'], ['pitch', 'recoil'])]
+    SIZE = max(max(o.dimensions) for o in objs)
 
 
-def world_pos(o, nt, em):
-    gn = nt.nodes.new('ShaderNodeNewGeometry')
-    nt.links.new(gn.outputs['Position'], em.inputs['Color'])
+    def bake_ao(dist, samples):
+        scene.world.light_settings.distance = dist
+        scene.cycles.samples = samples
+        res = np.ones((TEX, TEX), np.float32)
+        for targets, occl in GROUPS:
+            grp = [o for o in objs if o.name in targets]
+            if not grp:
+                continue
+            for o in objs + [ground]:
+                o.hide_render = o.name not in occl
+            target = img(f'ao_{targets[0]}_{dist}', (1, 1, 1, 1))
+            assign(grp, target, lambda o, nt, out: None)
+            select(grp)
+            bpy.ops.object.bake(type='AO', margin=8)
+            a = pixels(target)[..., 0]
+            mask = np.isin(pid, [PID[n] for n in targets if n in PID])
+            res = np.where(mask, a, res)
+        for o in objs:
+            o.hide_render = False
+        ground.hide_render = True
+        return np.clip(res, 0, 1)
 
 
-def geo_nrm(o, nt, em):
-    gn = nt.nodes.new('ShaderNodeNewGeometry')
-    nt.links.new(gn.outputs['Normal'], em.inputs['Color'])
-
-
-def attr_fn(name, socket):
-    def f(o, nt, em):
-        a = nt.nodes.new('ShaderNodeAttribute')
-        a.attribute_name = name
-        nt.links.new(a.outputs[socket], em.inputs['Color'])
-    return f
-
-
-def id_fn(o, nt, em):
-    em.inputs['Color'].default_value = (PID[o.name] / 32.0, 0, 0, 1)
-
-
-pose(0)
-Pp = bake_emit('pos', world_pos)
-Np = bake_emit('nrm', geo_nrm)
-Cp = bake_emit('renk', attr_fn('col', 'Color'))
-Kp = bake_emit('sinif', attr_fn('cls', 'Fac'))
-Tp = bake_emit('desen', attr_fn('pat', 'Fac'))
-Sp = bake_emit('yumusak', attr_fn('smooth', 'Fac'))
-Wp = bake_emit('teker', attr_fn('wc', 'Color'))
-Rp = bake_emit('tekerr', attr_fn('wr', 'Fac'))
-Ip = bake_emit('parca', id_fn)
-log('HARITALAR')
-smooth = Sp[..., 0] > 0.5
-cover = Ip[..., 3] > 0.5
-pid = np.rint(Ip[..., 0] * 32).astype(np.int32) * cover
-cls = np.rint(Kp[..., 0]).astype(np.int32) * cover
-pat = np.rint(Tp[..., 0]).astype(np.int32) * cover
-x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
-nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
-C = Cp[..., :3].copy()
-WX, WY, WZ, WR = Wp[..., 0], Wp[..., 2], -Wp[..., 1], Rp[..., 0]
-del Sp, Ip, Kp, Cp, Wp, Rp, Tp
-
-# ---------------------------------------------------------------- normal haritası: kenar yuvarlatma (Bevel), teğet uzayı
-nrm_img = img('normal', (0.5, 0.5, 1, 1))
-BEVEL_R = getattr(mod, 'BEVEL', 0.009)
-
-
-def bevel_build(o, nt, out):
-    bs = nt.nodes.new('ShaderNodeBsdfDiffuse')
-    bv = nt.nodes.new('ShaderNodeBevel')
-    bv.samples = 12
-    bv.inputs['Radius'].default_value = BEVEL_R
-    nt.links.new(bv.outputs['Normal'], bs.inputs['Normal'])
-    nt.links.new(bs.outputs[0], out.inputs[0])
-
-
-assign(objs, nrm_img, bevel_build)
-select(objs)
-scene.cycles.samples = 16
-scene.render.bake.normal_space = 'TANGENT'
-bpy.ops.object.bake(type='NORMAL', margin=8, normal_space='TANGENT')
-NT = pixels(nrm_img)[..., :3] * 2 - 1
-NT = np.where((cover & ~smooth)[..., None], NT, np.array([0, 0, 1], np.float32))
-edge = np.clip((1 - NT[..., 2]) / 0.12, 0, 1)
-log('NORMAL')
-
-# ---------------------------------------------------------------- ortam gölgesi: parça grupları ayrı
-# Taban: kendisi ve yer. Dönen kısım: kendisi, beşik, namlu ve yer (beşik yanakların arasında her açıda durur). Beşik ve
-# namlu: yalnız birbirleri (kalkan ve yanaklar yükseldikçe yer değiştirir).
-bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
-ground = bpy.context.active_object
-ground.name = 'yer'
-LINKS = [n for n in g.parts if n[:2] in ('la', 'lb', 'lp')]
-GROUPS = [(['base'], ['base', 'yer']), (['yaw'] + LINKS, ['yaw', 'pitch', 'recoil', 'yer'] + LINKS), (['pitch', 'recoil'], ['pitch', 'recoil'])]
-SIZE = max(max(o.dimensions) for o in objs)
-
-
-def bake_ao(dist, samples):
-    scene.world.light_settings.distance = dist
-    scene.cycles.samples = samples
-    res = np.ones((TEX, TEX), np.float32)
-    for targets, occl in GROUPS:
-        grp = [o for o in objs if o.name in targets]
-        if not grp:
-            continue
-        for o in objs + [ground]:
-            o.hide_render = o.name not in occl
-        target = img(f'ao_{targets[0]}_{dist}', (1, 1, 1, 1))
-        assign(grp, target, lambda o, nt, out: None)
-        select(grp)
-        bpy.ops.object.bake(type='AO', margin=8)
-        a = pixels(target)[..., 0]
-        mask = np.isin(pid, [PID[n] for n in targets if n in PID])
-        res = np.where(mask, a, res)
-    for o in objs:
-        o.hide_render = False
-    ground.hide_render = True
-    return np.clip(res, 0, 1)
-
-
-AO = bake_ao(float(np.clip(SIZE * 0.1, 0.25, 0.85)), 64)
-AOS = bake_ao(0.04 if SIZE > 3 else 0.025, 32)
-log('AO')
+    AO = bake_ao(float(np.clip(SIZE * 0.1, 0.25, 0.85)), 64)
+    AOS = bake_ao(0.04 if SIZE > 3 else 0.025, 32)
+    log('AO')
+if CACHE_IN:
+    _c = np.load(CACHE_IN)
+    for _k in ['x', 'y', 'z', 'nx', 'ny', 'nz', 'C', 'cls', 'pat', 'pid', 'cover', 'smooth', 'NT', 'edge', 'AO', 'AOS', 'WX', 'WY', 'WZ', 'WR']:
+        globals()[_k] = _c[_k]
+    DENS = float(_c['DENS'])
+    TEX = int(_c['cover'].shape[0])
+    Pp = Np = None
+    log('ONBELLEK', CACHE_IN)
+elif CACHE_OUT:
+    np.savez(os.path.join(OUT, '_ara.npz'), DENS=np.float32(DENS), x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, C=C, cls=cls, pat=pat, pid=pid, cover=cover, smooth=smooth, NT=NT, edge=edge, AO=AO, AOS=AOS, WX=WX, WY=WY, WZ=WZ, WR=WR)
+    log('ONBELLEK yazildi')
 
 
 # ---------------------------------------------------------------- gürültü (değer gürültüsü, 3B)
@@ -725,7 +743,10 @@ for (oc, orad) in g.oil:
     d_ = np.sqrt((x - oc[0]) ** 2 + (y - oc[1]) ** 2 + (z - oc[2]) ** 2)
     OIL = np.maximum(OIL, np.clip(1 - d_ / orad, 0, 1) ** 1.5 * cover)
 
-# ---------------------------------------------------------------- boya (albedo) ve parlaklık
+# ---------------------------------------------------------------- boya (albedo), parlaklık (G) ve metal (B)
+# v2 (2026-12-19, kullanıcı: "plastik gibi duruyor"): eskime katmanları iki ölçekte ve oyun uzaklığında görünür: rötuş ve solma
+# lekeleri, yağmur ve toz akıntısı, kenarda incelmiş boya, koyu kenarlı boya atığı (astar, altında çelik), pas ve akıntısı,
+# kuytuda kir, üstte ve dipte toz, çamur sıçraması. Metal ayrı kanalda: oyunda parıltının ve yansımanın rengi albedodan gelir.
 paint = cls == K.PAINT
 steel = cls == K.STEEL
 bright = cls == K.BRIGHT
@@ -742,74 +763,115 @@ concrete = cls == K.CONCRETE
 rope = cls == K.ROPE
 earth = cls == K.EARTH
 painted = paint | blackp
+dirty = ~(glass | dial)
+WEAR = float(getattr(mod, 'WEAR', 1.0))
+f32 = np.float32
 convex = edge * np.clip((AOS - 0.72) / 0.2, 0, 1)
 cav = np.clip((0.92 - AOS) / 0.5, 0, 1)
+cavL = np.clip((0.88 - AO) / 0.5, 0, 1)
 up = np.clip((ny - 0.25) / 0.6, 0, 1)
 side = 1 - np.clip((np.abs(ny) - 0.35) / 0.35, 0, 1)
-streak = fbm(x * 11 + 5.0, y * 0.7, z * 11, 3)
-lum = (C @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
-col = C * ((0.92 + 0.16 * n1) * (0.96 + 0.08 * n2))[..., None]
-# Boya: güneşte solma, yan yüzlerde yağmur izi, kenarda aşınma (kırmızı-kahve astar, altında çelik), seyrek çizik
+lum = (C @ np.array([0.2126, 0.7152, 0.0722], f32))[..., None]
+m1 = fbm(x * 1.7 + 11.3, y * 1.7 + 2.1, z * 1.7 + 7.7, 3)      # 0,3–0,6 m: rötuş ve solma lekeleri
+m2 = fbm(x * 0.6 + 4.2, y * 0.6 + 8.8, z * 0.6 + 1.3, 2)       # 1–2 m: sıcak-soğuk ton kayması
+chipN = fbm(x * 15 + 2.3, y * 15 + 5.1, z * 15 + 1.7, 3)       # boya atığı kümeleri (~7 cm)
+stk = fbm(x * 13 + 5.0, y * 0.55, z * 13, 3)                   # dikey akıntı (kir)
+stk2 = fbm(x * 8 + 1.0, y * 0.4 + 3.0, z * 8 + 2.0, 3)         # dikey akıntı (toz, pas)
+col = C * ((0.86 + 0.28 * m1) * (0.95 + 0.1 * n2))[..., None]
+tint = np.stack([1 + 0.07 * (m2 - 0.5), np.ones_like(m2), 1 - 0.07 * (m2 - 0.5)], -1)
+col = np.where(painted[..., None], col * tint, col)
+# Güneşte solma: üst yüzler açılır ve rengi kaçar
 PRIMER = lin_hex(getattr(mod, 'PRIMER', 0x5C3A2E))
-fade = 0.2 * up * painted
-col = mix(col, lum * 1.3 + 0.006, fade)
-col *= (1 - 0.13 * side * np.clip((streak - 0.5) / 0.28, 0, 1) * (painted | concrete))[..., None]
-wear = convex * (0.45 + 0.75 * hi)
-scratch = painted & (np.abs(fbm(x * 3 + 9, y * 30, z * 3, 2) - 0.5) < 0.0025) & (hi > 0.6) & (n2 > 0.55) & (up < 0.5)
-bare = painted & ((wear > 0.8) | ((hi > 0.86) & (n2 > 0.62)) | scratch)
-primer = painted & ~bare & (wear > 0.66)
-col = np.where(primer[..., None], mix(col, PRIMER, 0.55), col)
-col = np.where(bare[..., None], lin_hex(0x5E6266) * (0.8 + 0.4 * n2)[..., None], col)
-col *= (1 + 0.12 * convex * (painted & ~bare))[..., None]
-# Koyu çelik: soğuk ton, kenarları parlamış, yağ ve pas
-col = np.where(steel[..., None], col * np.array([0.96, 0.99, 1.05], np.float32), col)
-col = np.where(steel[..., None], mix(col, lin_hex(0x8E9296) * (0.85 + 0.3 * hi)[..., None], 0.5 * convex * (hi > 0.42)), col)
-col *= (1 - 0.2 * steel * np.clip((n2 - 0.55) / 0.25, 0, 1))[..., None]
-col = np.where(steel[..., None], mix(col, lin_hex(0x5A3A26), 0.4 * cav * (hi > 0.55)), col)
+fade = (0.14 + 0.26 * m1) * up * painted * WEAR
+col = mix(col, lum * 1.3 + 0.008, fade)
+# Yağmur izi: dik yüzlerde aşağı inen koyu şeritler
+col *= (1 - 0.26 * WEAR * side * (painted | concrete | steel) * np.clip((stk - 0.47) / 0.22, 0, 1))[..., None]
+# Kenar aşınması: incelmiş (açık) boya → koyu kenar → astar → çelik; kümeler halinde
+wear = convex * (0.3 + 0.55 * hi + 0.5 * chipN) * WEAR
+scratch = painted & (np.abs(fbm(x * 3 + 9, y * 30, z * 3, 2) - 0.5) < 0.003) & (hi > 0.55) & (n2 > 0.5) & (up < 0.5)
+bare = painted & ((wear > 0.86) | scratch)
+primer = painted & ~bare & (wear > 0.7)
+rim = painted & ~bare & ~primer & (wear > 0.62)
+thin = painted & ~bare & ~primer & ~rim & (wear > 0.4)
+col = np.where(thin[..., None], col * 1.18 + 0.006, col)
+col = np.where(rim[..., None], col * 0.7, col)
+col = np.where(primer[..., None], mix(col, PRIMER * (0.85 + 0.3 * hi)[..., None], 0.78), col)
+col = np.where(bare[..., None], lin_hex(0x7A7E82) * (0.7 + 0.45 * hi)[..., None], col)
+Hh -= 0.00012 * (primer | bare)
+# Döküm ve sac yüzeyinde ince portakal kabuğu (yakında ışığı kırar)
+Hh += 0.00012 * (hi - 0.5) * painted
+# Koyu çelik: soğuk ton, kenarları parlamış, lekeli
+col = np.where(steel[..., None], mix(col, lin_hex(0x5C6064), 0.45) * np.array([0.96, 0.99, 1.05], f32), col)
+col = np.where(steel[..., None], mix(col, lin_hex(0x8E9296) * (0.85 + 0.3 * hi)[..., None], 0.55 * convex * (hi > 0.4)), col)
+col *= (1 - 0.22 * steel * np.clip((n2 - 0.55) / 0.25, 0, 1))[..., None]
 # Parlak çelik (işlenmiş yüzey): ince çizik ve yağ filmi
-col = np.where(bright[..., None], col * (0.82 + 0.3 * hi)[..., None], col)
-# Pirinç ve bakır: ton oynaması, yarıkta kararma, kenarda parlaklık
-col = np.where(brass[..., None], col * (0.82 + 0.36 * n2)[..., None], col)
-col = np.where(brass[..., None], mix(col, col * np.array([0.62, 0.56, 0.42], np.float32), 0.5 * cav), col)
-col = np.where(brass[..., None], mix(col, lin_hex(0xE0C070), 0.4 * convex), col)
-col = np.where(copper[..., None], col * (0.78 + 0.4 * n2)[..., None], col)
+col = np.where(bright[..., None], mix(col, lin_hex(0xB4B8BC), 0.6) * (0.82 + 0.3 * hi)[..., None], col)
+# Pirinç ve bakır: ton oynaması, yarıkta kararma (oksit), kenarda parlaklık
+col = np.where(brass[..., None], mix(col, lin_hex(0xDDB868), 0.65) * (0.82 + 0.36 * n2)[..., None], col)
+col = np.where(brass[..., None], mix(col, col * np.array([0.5, 0.45, 0.32], f32), 0.55 * cav + 0.25 * np.clip((m1 - 0.55) / 0.2, 0, 1)), col)
+col = np.where(brass[..., None], mix(col, lin_hex(0xE8C878), 0.45 * convex), col)
+col = np.where(copper[..., None], mix(col, lin_hex(0xD08860), 0.5) * (0.8 + 0.4 * n2)[..., None], col)
 # Ahşap: tahtalar, damar, aralık çizgisi, grileşme
 hl = np.sqrt(nx * nx + nz * nz) + 1e-6
 along = np.where(np.abs(ny) < 0.6, (-nz * x + nx * z) / hl, x)
 across = np.where(np.abs(ny) < 0.6, y, z)
 grain = fbm(along * 0.9 + 2.0, across * 34, (x + z) * 0.2, 3)
-gap = (np.mod(across, 0.12) < 0.006).astype(np.float32)
-wood_c = col * (0.74 + 0.46 * grain)[..., None] * (1 - 0.45 * gap)[..., None]
-wood_c = mix(wood_c, lum * 1.15, 0.3 * np.clip((n1 - 0.4) / 0.3, 0, 1))
+gap = (np.mod(across, 0.12) < 0.006).astype(f32)
+wood_c = col * (0.7 + 0.5 * grain)[..., None] * (1 - 0.5 * gap)[..., None]
+wood_c = mix(wood_c, lum * 1.1, 0.35 * np.clip((n1 - 0.4) / 0.3, 0, 1))
 col = np.where(wood[..., None], wood_c, col)
 Hh -= 0.003 * gap * wood
-col = np.where((canvas | rope)[..., None], col * (0.82 + 0.3 * fbm(x * 18, y * 18, z * 18, 3))[..., None], col)
-col = np.where(concrete[..., None], col * (0.85 + 0.3 * hi)[..., None], col)
-col = np.where(earth[..., None], col * (0.75 + 0.5 * fbm(x * 7, y * 7, z * 7, 3))[..., None], col)
-col = np.where(leather[..., None], col * (0.8 + 0.35 * n2)[..., None] * (1 + 0.25 * convex)[..., None], col)
-col = np.where(rubber[..., None], col * (0.9 + 0.2 * n2)[..., None], col)
+col = np.where((canvas | rope)[..., None], col * (0.8 + 0.34 * fbm(x * 18, y * 18, z * 18, 3))[..., None], col)
+col = np.where(concrete[..., None], col * (0.8 + 0.36 * hi)[..., None] * (0.9 + 0.2 * m1)[..., None], col)
+col = np.where(earth[..., None], col * (0.72 + 0.56 * fbm(x * 7, y * 7, z * 7, 3))[..., None], col)
+col = np.where(leather[..., None], col * (0.78 + 0.38 * n2)[..., None] * (1 + 0.25 * convex)[..., None], col)
+col = np.where(rubber[..., None], col * (0.88 + 0.24 * n2)[..., None], col)
 gl_ = np.clip((ny + 0.2) / 1.2, 0, 1)
 col = np.where(glass[..., None], col * (0.7 + 0.8 * gl_)[..., None] + 0.015 * n2[..., None], col)
-# Hepsi: yarıkta kir, dipte toz, yağ lekesi
-dirty = ~(glass | dial)
-col = np.where(dirty[..., None], mix(col, lin_hex(0x3A3226) * (0.8 + 0.4 * n2)[..., None], 0.45 * cav), col)
-dust = np.clip(1 - y / 0.55, 0, 1) ** 1.6 * (0.5 + 0.5 * n2) * (pid == PID.get('base', 1))
-col = np.where((dirty & ~earth)[..., None], mix(col, lin_hex(0x7A6D55), 0.35 * dust), col)
+# Pas: boya atığında, boyanın kuytusunda ve koyu çeliğin yarığında; altındaki dik yüze akıntı
+rustN = fbm(x * 21 + 7.1, y * 21 + 1.3, z * 21 + 4.4, 3)
+rust = dirty & ((bare & (rustN > 0.5)) | (painted & (cav > 0.45) & (rustN > 0.68)) | (steel & (cav > 0.3) & (rustN > 0.6)))
+rustA = np.where(rust, np.clip(0.3 + 0.9 * (rustN - 0.5), 0.2, 0.85), 0).astype(f32) * min(WEAR, 1.2)
+RUST = lin_hex(getattr(mod, 'RUST', 0x6B3B1F))
+col = mix(col, RUST * (0.7 + 0.6 * hi)[..., None], rustA)
+bleed = side * painted * np.clip((cavL + cav) * 0.8, 0, 1) * np.clip((stk2 - 0.62) / 0.2, 0, 1) * WEAR
+col = mix(col, RUST * 0.9, 0.22 * bleed)
+Hh += 0.0004 * rustA * (hi - 0.3)
+# Kir: küçük ve büyük kuytu
+GRIME = lin_hex(0x2B251C)
+col = np.where(dirty[..., None], mix(col, GRIME * (0.8 + 0.4 * n2)[..., None], np.clip(0.55 * cav + 0.3 * cavL, 0, 0.8) * min(WEAR, 1.3)), col)
+# Toz: üst yüzlerde (köşede daha çok), yere yakın her yüzde, dik yüzde açık akıntı; dipte çamur sıçraması
+DUST = lin_hex(getattr(mod, 'DUST', 0x989080))
+MUD = lin_hex(getattr(mod, 'MUD', 0x55493A))
+dn = fbm(x * 2.3 + 3.3, y * 2.3, z * 2.3 + 9.1, 3)
+dustUp = up ** 1.3 * (0.3 + 0.7 * dn) * (0.65 + 0.35 * cav)
+gnd = np.clip(1 - y / 1.1, 0, 1) ** 1.6 * (0.4 + 0.6 * fbm(x * 3.1 + 2, y * 3.1, z * 3.1 + 5, 3))
+washed = side * np.clip((stk2 - 0.58) / 0.2, 0, 1) * 0.5
+dustA = (np.clip(0.6 * dustUp + 0.55 * gnd + 0.25 * washed, 0, 0.88) * WEAR * (dirty & ~earth)).astype(f32) * np.where(wood, 0.55, 1.0).astype(f32)
+col = mix(col, DUST * (0.82 + 0.36 * n2)[..., None], dustA)
+splash = (np.clip(1 - y / 0.35, 0, 1) * side * (fbm(x * 26, y * 26, z * 26, 2) > 0.6) * (dirty & ~earth & ~wood)).astype(f32) * min(WEAR, 1.0)
+col = mix(col, MUD * (0.8 + 0.4 * hi)[..., None], 0.5 * splash)
+# Yağ lekesi (koyu, parlak) ve namlu ağzında is
 oilm = OIL * (0.55 + 0.45 * fbm(x * 9 + 3, y * 9, z * 9, 3))
-col = mix(col, col * 0.45, np.clip(oilm, 0, 1) * 0.8)
-# Namlu ağzında is: ucun 0,6 m'si
+col = mix(col, col * 0.42, np.clip(oilm, 0, 1) * 0.8)
 tw = np.array(TIP, np.float64) + np.array(PITCH, np.float64)
 dtip = np.sqrt((x - tw[0]) ** 2 + (y - tw[1]) ** 2 + (z - tw[2]) ** 2)
 soot = np.clip(1 - dtip / getattr(mod, 'SOOT', 0.6), 0, 1) ** 1.5 * np.isin(pid, [PID.get('pitch', 3), PID.get('recoil', 4)]) * (0.7 + 0.3 * n2)
 col = mix(col, lin_hex(0x17150F), 0.85 * soot)
-col *= (0.82 + 0.18 * AO)[..., None]
+col *= (0.74 + 0.26 * AO)[..., None]
 col = np.where(cover[..., None], np.clip(col, 0, 1), np.clip(col, 0, 1)[cover].mean(0))
-# Parlaklık (G): sınıfa göre; aşınmış kenar, yağ artırır; kir, toz, is azaltır
-gloss = (0.12 * paint + 0.18 * blackp + 0.42 * steel + 0.85 * bright + 0.72 * brass + 0.6 * copper + 0.95 * glass + 0.35 * dial
-         + 0.3 * leather + 0.08 * rubber + 0.15 * concrete)
-gloss = np.where(bare, 0.55, gloss) + 0.35 * convex * steel + GL + 0.5 * oilm
-gloss *= (1 - 0.6 * cav) * (1 - 0.7 * dust) * (1 - soot)
+# Parlaklık (G): sınıfa göre; boya lekeli (satine yakın ve mat), aşınmış kenar ve yağ artırır; kir, toz, pas, is azaltır
+gloss = (0.14 * paint + 0.2 * blackp + 0.42 * steel + 0.82 * bright + 0.72 * brass + 0.6 * copper + 0.95 * glass + 0.35 * dial
+         + 0.3 * leather + 0.08 * rubber + 0.12 * concrete + 0.1 * wood)
+gloss = gloss + 0.08 * (m1 - 0.5) * painted
+gloss = np.where(bare, 0.4, gloss) + 0.35 * convex * steel + GL + 0.55 * oilm
+gloss = np.where(primer, 0.08, gloss)
+gloss *= (1 - 0.6 * cav) * (1 - 0.85 * dustA) * (1 - soot) * (1 - 0.7 * rustA) * (1 - 0.6 * splash)
 gloss = np.clip(gloss, 0, 1) * cover
+# Metal (B): çıplak metal, pirinç, bakır, işlenmiş ve koyu çelik; toz, pas, çamur ve is örter
+metal = (bright | brass | copper).astype(f32) + 0.75 * bare + 0.85 * steel
+metal *= (1 - 0.9 * dustA) * (1 - soot) * (1 - rustA) * (1 - 0.8 * splash)
+metal = np.clip(metal, 0, 1) * cover
 log('BOYA')
 
 # ---------------------------------------------------------------- dokudaki kabartma → teğet normali (UV ekseninde türev)
@@ -852,8 +914,11 @@ NO[..., 1] *= -1
 save(f'{GID}_normal.png', NO * 0.5 + 0.5)
 im_nrm_b = save(f'{GID}_normal_blender.png', NB * 0.5 + 0.5)
 aov = np.where(cover, 0.3 + 0.7 * AO * (0.78 + 0.22 * AOS), 1.0)
-im_ao = save(f'{GID}_aos.png', np.stack([aov, gloss, np.zeros_like(aov)], -1))
+im_ao = save(f'{GID}_aos.png', np.stack([aov, gloss, metal], -1))
 del Pp, Np
+if CACHE_IN:
+    log('BITTI (boya)')
+    sys.exit(0)
 
 # ---------------------------------------------------------------- uzak görünüşler
 bpy.data.objects.remove(ground, do_unlink=True)
@@ -950,6 +1015,7 @@ if PREVIEW:
     inv.inputs['To Max'].default_value = 0.3
     nt.links.new(sep.outputs['Green'], inv.inputs['Value'])
     nt.links.new(inv.outputs['Result'], bs.inputs['Roughness'])
+    nt.links.new(sep.outputs['Blue'], bs.inputs['Metallic'])
     nm = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(ta.outputs['Color'], bs.inputs['Base Color'])
     nt.links.new(tn.outputs['Color'], nm.inputs['Color'])

@@ -111,6 +111,14 @@ export class Hangar {
    * 1 = çerçeve; küçüldükçe kamera bakılan noktaya yaklaşır. Model değişince sıfırlanır, çift dokunuş da sıfırlar.
    */
   private zoom = 1;
+  /**
+   * Işık (2026-12-19, kullanıcı: "toplar plastik gibi"): top vitrininde güçlü anahtar ışık ve kendi gölgesi, arkadan kenar ışığı,
+   * az dolgu ve oyunla aynı ton eşleme; uçak vitrini eski ışıkta.
+   */
+  private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 1.8);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  private readonly rim = new THREE.DirectionalLight(0xfff6ec, 0);
+  private readonly catcher = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private readonly view = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
   private readonly touches = new Map<number, { x: number; y: number }>();
   private pinch: { d: number; zoom: number } | null = null;
@@ -196,10 +204,14 @@ export class Hangar {
       }
     });
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 1.8));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
-    sun.position.set(-3, 6, 4);
-    this.scene.add(sun);
+    this.scene.add(this.hemi);
+    this.sun.position.set(-3, 6, 4);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun, this.sun.target, this.rim);
+    this.catcher.receiveShadow = true;
+    this.catcher.visible = false;
+    this.scene.add(this.catcher);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: hangarFloor(), transparent: true, depthWrite: false }));
     floor.name = 'floor';
     floor.renderOrder = -1;
@@ -234,6 +246,15 @@ export class Hangar {
     this.el.querySelector('.gens-ac')!.classList.toggle('hidden', aa);
     this.stateEl.classList.add('hidden');
     this.scene.fog = aa ? this.aaFog : null;
+    this.hemi.color.set(aa ? 0xe4e9ee : 0xffffff);
+    this.hemi.groundColor.set(aa ? 0x6b5e4c : 0xd9cfbf);
+    this.hemi.intensity = aa ? 1.0 : 1.8;
+    this.sun.color.set(aa ? 0xfff3e2 : 0xffffff);
+    this.sun.intensity = aa ? 3.4 : 1.7;
+    this.sun.castShadow = aa;
+    this.rim.intensity = aa ? 1.3 : 0;
+    this.catcher.visible = aa;
+    if (this.renderer) this.renderer.toneMapping = aa ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     this.subEl.textContent = aa
       ? L('Gerçek uçaksavar sistemlerinden alınmış kalibre, mermi ve atış verileri. Menzil, tavan ve mermi uçuş süresi oyundaki hesapla aynıdır.',
         'Calibre, shell and rate-of-fire data taken from real anti-aircraft systems. Range, ceiling and shell flight time use the same calculation as the game.')
@@ -248,6 +269,10 @@ export class Hangar {
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setClearColor(0x000000, 0);
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (this.mode === 'aa') this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.toneMappingExposure = 1.2;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.preview.appendChild(this.renderer.domElement);
       this.bindDrag(this.renderer.domElement);
@@ -334,6 +359,21 @@ export class Hangar {
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(rad * 1.7);
     floor.position.y = 0;
+    gun.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    });
+    this.catcher.scale.setScalar(rad * 1.7);
+    this.catcher.position.y = 0.003;
+    this.sun.position.set(-rad * 0.45, rad * 3.0, rad * 2.6);
+    this.sun.target.position.set(0, size.y * 0.25, 0);
+    this.rim.position.set(-rad * 1.6, rad * 1.6, -rad * 1.9);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -rad * 1.3;
+    sc.right = sc.top = rad * 1.3;
+    sc.near = rad * 0.5;
+    sc.far = rad * 8;
+    sc.updateProjectionMatrix();
+    this.sun.shadow.normalBias = rad * 0.004;
     this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * 0.26, 0);
     this.shot = { cooldown: 0.8, rounds: w.mag, recoilT: 1e9, reloading: false };
     this.details.innerHTML = aaDetails(w, r);

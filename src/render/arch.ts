@@ -1050,26 +1050,41 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
 float aGloss;
+vec3 aSpec;
 void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
   vec3 H = normalize( directLight.direction + geometryViewDir );
-  float sh = exp2( 3.0 + 6.0 * aGloss );
-  float f0 = 0.04 + 0.4 * aGloss * aGloss;
-  float F = f0 + ( 1.0 - f0 ) * pow( 1.0 - saturate( dot( geometryViewDir, H ) ), 5.0 );
-  reflectedLight.directDiffuse += directLight.color * ( dotNL * aGloss * F * ( sh + 2.0 ) / ( 8.0 * PI ) * pow( saturate( dot( geometryNormal, H ) ), sh ) );
+  float sh = exp2( 2.0 + 7.5 * aGloss );
+  vec3 F = aSpec + ( 1.0 - aSpec ) * pow( 1.0 - saturate( dot( geometryViewDir, H ) ), 5.0 );
+  reflectedLight.directDiffuse += directLight.color * F * ( dotNL * ( 0.3 + 0.7 * aGloss ) * ( sh + 2.0 ) / ( 8.0 * PI ) * pow( saturate( dot( geometryNormal, H ) ), sh ) );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Metal`)
-        .replace('#include <lights_lambert_fragment>', `{
-          aGloss = texture2D( aoMap, vAoMapUv ).g * ( 1.0 - 0.8 * smoothstep( 0.2, 0.7, archDamage ) );
+        .replace('#include <lights_lambert_fragment>', `vec3 aEnv;
+        {
+          // aos: R ortam gölgesi, G parlaklık, B metal. Metal yüzey ışığı ve gökyüzünü kendi renginde yansıtır, dağınık ışığı az
+          // alır; boya, toz ve pas yalnız yalayan açıda soluk yansıtır. Pürüzlü yüzeyin yansıması normale doğru bulanır.
+          vec4 aos_ = texture2D( aoMap, vAoMapUv );
+          float dmg = 1.0 - 0.8 * smoothstep( 0.2, 0.7, archDamage );
+          aGloss = aos_.g * dmg;
+          float aMet = aos_.b * dmg;
+          aSpec = mix( vec3( 0.04 ), diffuseColor.rgb, aMet );
           vec3 wN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
           vec3 wV = normalize( ( vec4( normalize( vViewPosition ), 0.0 ) * viewMatrix ).xyz );
           vec3 wR = reflect( - wV, wN );
-          float fres = pow( 1.0 - abs( dot( wV, wN ) ), 4.0 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, atmoSky( normalize( vec3( wR.x, abs( wR.y ), wR.z ) ) ) * 0.7, fres * aGloss * 0.45 );
+          vec3 rd = normalize( mix( wR, wN, ( 1.0 - aGloss ) * 0.7 ) );
+          float nv = saturate( abs( dot( wV, wN ) ) );
+          vec3 Fe = aSpec + ( max( vec3( aGloss ), aSpec ) - aSpec ) * pow( 1.0 - nv, 5.0 );
+          // Gök ışığı dağınık olarak yarımküre ışığında zaten var: boyanın yansıması zayıf, metalinki tam
+          vec3 sky_ = atmoSky( normalize( vec3( rd.x, abs( rd.y ), rd.z ) ) );
+          sky_ = mix( vec3( dot( sky_, vec3( 0.2126, 0.7152, 0.0722 ) ) ), sky_, 0.55 );
+          aEnv = sky_ * Fe * ( 0.15 + 0.95 * aGloss ) * mix( 0.35, 1.0, aMet ) * aos_.r;
+          diffuseColor.rgb *= 1.0 - 0.75 * aMet;
         }
-        #include <lights_lambert_fragment>`);
+        #include <lights_lambert_fragment>`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse += aEnv;`);
     }
     if (glow > 0) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -1092,7 +1107,7 @@ void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometry
     // Kış: yalnız üst yüzlerde kar (snowK kadar); yüzün yönü modelin köşe normalinden (ekran türevi uzak üste benek yapıyordu)
     if (snow) linkSnow(shader, snowK, false, true);
   };
-  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M' : '');
+  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M2' : '');
   return m;
 }
 
