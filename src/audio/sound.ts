@@ -25,8 +25,8 @@ const GROUPS = {
   expl_bomb: ['expl_bomb1', 'expl_bomb2', 'expl_bomb3'], expl_far: ['expl_far1', 'expl_far2', 'expl_far3'],
   expl_air: ['expl_air1', 'expl_air2'], expl_huge: ['expl_huge'], flak: ['flak1', 'flak2', 'flak3'], hit: ['hit1', 'hit2'],
   rocket: ['rocket'],
-  fly_inline: ['fly_inline1', 'fly_inline2', 'fly_inline3'], fly_radial: ['fly_radial1', 'fly_radial2'],
-  fly_bomber: ['fly_bomber1', 'fly_bomber2'], fly_jet: ['fly_jet1', 'fly_jet2'],
+  fly_inline: ['fly_inline1', 'fly_inline2', 'fly_inline3', 'fly_inline4'], fly_radial: ['fly_radial1', 'fly_radial2', 'fly_radial3'],
+  fly_bomber: ['fly_bomber1', 'fly_bomber2', 'fly_bomber3'], fly_jet: ['fly_jet1', 'fly_jet2', 'fly_jet3'],
   // Yeni savaş sesleri (2026-12-19), yalnız gerektiğinde yüklenir (battle.ts): silah ailelerinin tek atış bankaları (yakın gb_, uzak
   // gf_; atışların yeri manifestte `bank`), seri sonu yankıları, motor aileleri (düşük ve tam güç katmanı), dört motorlu uğultu, hava
   // akımı, mermi vızıltısı, metale isabet, ortam döngüleri. Listede olup manifestte olmayan dosya yüklenmez.
