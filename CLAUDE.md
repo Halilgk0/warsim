@@ -690,7 +690,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Park eden uçaklar `placeParked`: en yeni yarısı hangar ağzı, T2, çadır hangar, sığınak ve siperlere, kalanı
       aprona. Tür başına InstancedMesh (`models.ts` `parkedParts`), üç görünüşte (2026-12-19): her uçak ekrandaki boyuna göre
       yakın (tam model), orta (45 CSS px yarıçap altı: Blender modelinin seyrek kopyası) ya da uzak (10 px altı: cam, küçük parçalar
-      ve takım dışı küçük eklemler de yok) kümesinde (`structures.ts` `parkedLevels`, her kare; uçuştaki uçağın `LOD_PX` / `FINE_PX` kuralı ve
+      ve takım dışı küçük eklemler de yok; takım Düşük modelinki: uçak başına ~4 bin üçgen az) kümesinde (`structures.ts` `parkedLevels`, her kare; uçuştaki uçağın `LOD_PX` / `FINE_PX` kuralı ve
       payı). Eskiden park eden her uçak uzaktan da tam modeldi (~30–60 bin üçgen): 22 uçaklı üsse 1,5 km'den bakışta kare 1,26 M →
       0,68 M üçgen, çizim çağrısı 178 → 138; yakında görünüş aynı (scratchpad `ucak_bake/park_bak.cjs`).
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).

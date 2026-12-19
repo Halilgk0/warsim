@@ -12843,11 +12843,14 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
   // Seyrek kopyası olmayan modelde (Düşük, Blender modeli inmemiş) orta görünüş yakınınkiyle aynı: aynı geometri, kopya yok
   if (level === 1 && !full.solidLod) return parkedParts(kind, detail);
   const thin = (g: Geo | null, lod?: Geo | null) => (level && lod) || g;
+  // Uzakta takım Düşük modelinkiyle (aynı yerde, jant yüzü, krom piston ve çatal yok; ayrıntılı model kurulurken o hep kurulu)
+  const low = level === 2 && detail ? cached(kind, 0) : null;
+  const lowGear = (j: JointModel) => (low && j.name.startsWith('takim') ? low.joints.find((l) => l.name === j.name)?.detail ?? j.detail : j.detail);
   const c = level ? {
     ...full, solid: thin(full.solid, full.solidLod)!,
-    glass: level === 2 ? null : full.glass, detail: level === 2 ? null : full.detail,
+    glass: level === 2 ? null : full.glass, detail: level === 2 ? null : full.detail, gear: low ? low.gear : full.gear,
     // Uzakta da tekerler (takım eklemleri): yoksa uçak yerden havada görünür
-    joints: full.joints.filter((j) => level < 2 || j.big || j.name.startsWith('pervane') || j.name.startsWith('takim')).map((j) => ({ ...j, solid: thin(j.solid, j.solidLod) })),
+    joints: full.joints.filter((j) => level < 2 || j.big || j.name.startsWith('pervane') || j.name.startsWith('takim')).map((j) => ({ ...j, solid: thin(j.solid, j.solidLod), detail: lowGear(j) })),
   } : full;
   const out: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
   const add = (list: (Geo | null)[], mat: THREE.Material) => {
