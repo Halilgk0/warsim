@@ -1072,7 +1072,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       barrel(rb, 0.38, 0.07, 0, 0.02, 4.4, D);
       for (const z of [4.46, 4.56, 4.66]) barrel(rb, 0.025, 0.074, 0, 0.02, z, 0x1c1d1e);
       tip.set(0, 0.02, 4.78);
-      recoilLen = 0.25;
+      // Geri tepme 325–370 mm (kesit çizimi, "длина отката"); dikte biraz kısa
+      recoilLen = 0.35;
+      recoilHi = 0.33;
       recoilBack = 0.2;
       break;
     }
