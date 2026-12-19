@@ -771,8 +771,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       görünür. Düzen motor adından (`radialLayout`: 9 ya da 7 silindir, tek ya da çift sıra; Hercules ve Centaurus gömlek supaplı:
       itme çubuğu yok; BMW 801 ve Kasei 23 fanlı; ASh-82, M-62 ve M-63 ağızda kapakçıklı). Yerleşim (ağzın iç yarıçapı, derinlik,
       göbek) modelden ışınla ölçülüp tabloya yazıldı (`tools/ucak/yakin.mjs --motor-olc`; B-25, B-29, Blenheim, F6F ve F8F elle).
-      Fw 190, J2M ve Ki-43 kendi motor yüzleriyle tablo dışında, Il-4 ölçülemedi. Yalnız ayrıntılı modelin detay ağında (pişirilmez,
-      10 px altında çizilmez); tablodaki türde eski kaba silindir kutuları kalkar (`crudeCyl`; Düşük'te durur). Motor başına ~1–3,5
+      Fw 190, J2M ve Ki-43 kendi motor yüzleriyle tablo dışında, Il-4 ölçülemedi. Yalnız ayrıntılı modelde, ayrı ağda (`engines`,
+      `near`; pişirilmez): uçak seyrek kopyaya geçince (45 px) ve park eden uçağın orta ve uzak görünüşünde çizilmez. Silindir bir
+      kez kurulup kopyalanır (tek tek kurmak modelin kurma süresini %20–40 uzatıyordu). Tablodaki türde eski kaba silindir kutuları kalkar (`crudeCyl`; Düşük'te durur). Motor başına ~1–3,5
       bin üçgen (P-47 +3,9 bin, B-29 +14 bin); tek motorlu avcıda yeni pervane +0,5–0,8 bin.
     - Görev eklemleri (2026-11-22, Ar 234 C-3 `ar234c`, B-57B `b57b`, Tu-14 `tu14`; çizim ve fotoğraftan sıfırdan kurulu):
       - Bomba kapakları: Tu-14 `bayL`/`bayR` (bölmenin kenarından menteşeli), B-57B döner kapı `bayRot` + üstündeki 8 bomba
