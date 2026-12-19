@@ -159,6 +159,10 @@ class SoundEngine {
   ctx: BaseAudioContext | null = null;
   /** Video kaydı: ses gerçek zamanda değil, kare kare (OfflineAudioContext) üretiliyor. */
   private offline = false;
+  /** Video kaydı sürüyor (tekrarlanabilir olsun diye arka plan işleri ana iş parçacığında yapılır). */
+  get recording(): boolean {
+    return this.offline;
+  }
   private master: GainNode | null = null;
   private readonly buses = {} as Record<Bus, GainNode>;
   /** Savaş kanalını duraklatmada ve ana menüde kısan kapı. */

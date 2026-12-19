@@ -2,7 +2,7 @@
 // - Aile: kalibreden (tüfek, ağır makineli, 20–23 mm, 30 mm, 37 mm ve üstü). Her ailenin gerçek tek atışlardan bir yakın ve bir uzak
 //   bankası var (public/sounds gb_*/gf_*; manifestte atışların yeri `bank`).
 // - Seri: atışlar namlu başına gerçek atış hızında (GunSpec.rpm), her namlu kendi evresiyle, hafif düzensiz aralık, perde ve
-//   düzeyle bankadan rastgele seçilip bir döngüye dizilir (tarayıcıda, ilk gerektiğinde; önbellekte). Yakın ve uzak döngü aynı
+//   düzeyle bankadan rastgele seçilip bir döngüye dizilir (işçide, tür ilk duyulduğunda; önbellekte). Yakın ve uzak döngü aynı
 //   zamanlamayla birlikte çalar, uzaklığa göre biri ötekine geçer. Seri bitince yankı kuyruğu.
 // - Yavaş atan toplar (saniyede 7 atıştan az: 37 mm, 57 mm, gondoldaki 40 mm): her atış ayrı çalınır.
 // Bankalar yüklenmemişse eski seri döngüleri (gun_mg1 …) çalar.
@@ -10,6 +10,7 @@
 import type { GunSpec } from '../sim/aircraft/specs';
 import { sound, type SoundId } from './sound';
 import type { Hearing } from './hearing';
+import { runMix, type MixBank, type MixDone, type MixJob } from './gunMix';
 
 export type GunFam = 'mg' | 'hmg' | 'c20' | 'c30' | 'c37';
 
@@ -53,103 +54,108 @@ interface Synth {
   far: AudioBuffer | null;
   /** Döngüdeki atış başları (s): ses bir atışın başından açılır. */
   onsets: number[];
+  /** Son kullanım (performance.now): uzun süre çalmayan döngü bellekten çıkar. */
+  used: number;
 }
 const cache = new Map<string, Synth>();
-const CACHE_MAX = 24;
+const CACHE_MAX = 12;
+/** Döngü 2,4 sn: tekrar duyulmasın diye ne kısa ne de bellekte ağır (yakın + uzak ~0,9 MB). */
+const LOOP_LEN = 2.4;
+/** İşçide kurulmakta olan döngüler. */
+const building = new Set<string>();
+let worker: Worker | null = null;
+/** İşçi açılamadı ya da hata verdi: döngü ana iş parçacığında kurulur. */
+let noWorker = typeof Worker === 'undefined';
 
-/** Bankadan tek atış dilimleri (kanal 0). */
-function slices(id: SoundId): Float32Array[] | null {
+const keyOf = (fam: GunFam, count: number, rpm: number): string => `${fam}|${count}|${Math.round(rpm)}`;
+
+/** Bankanın kanal verisi ve atışların yeri (örnek). */
+function bankOf(id: SoundId): MixBank | null {
   const s = sound.sample(id);
   if (!s?.bank?.length) return null;
-  const d = s.buffer.getChannelData(0);
   const sr = s.buffer.sampleRate;
-  return s.bank.map((b) => d.subarray(Math.round(b.start * sr), Math.min(d.length, Math.round((b.start + b.len) * sr))));
+  const cuts = new Int32Array(s.bank.length * 2);
+  s.bank.forEach((b, i) => {
+    cuts[i * 2] = Math.round(b.start * sr);
+    cuts[i * 2 + 1] = Math.round(b.len * sr);
+  });
+  return { data: s.buffer.getChannelData(0), cuts };
 }
 
-/** Basit tohumlu rastgele (aynı imza her seferinde aynı döngü). */
-function rng(seed: number): () => number {
-  let s = (seed % 2147483646) + 1;
-  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+function jobOf(fam: GunFam, count: number, rpm: number): MixJob | null {
+  const smp = sound.sample(NEAR[fam]);
+  const near = bankOf(NEAR[fam]);
+  if (!smp || !near) return null;
+  return {
+    key: keyOf(fam, count, rpm), near, far: bankOf(FAR[fam]), count, rpm, refRpm: DEFAULT_RPM[fam], rms: LOOP_RMS,
+    sr: smp.buffer.sampleRate, len: LOOP_LEN, seed: count * 7919 + Math.round(rpm) * 31 + fam.length,
+  };
+}
+
+function adopt(r: MixDone): Synth | null {
+  const ctx = sound.ctx;
+  if (!ctx) return null;
+  const mk = (pcm: Float32Array): AudioBuffer => {
+    const b = ctx.createBuffer(1, pcm.length, r.sr);
+    b.getChannelData(0).set(pcm);
+    return b;
+  };
+  const s: Synth = { near: mk(r.near), far: r.far ? mk(r.far) : null, onsets: r.onsets, used: performance.now() };
+  cache.set(r.key, s);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+  return s;
+}
+
+function mixer(): Worker | null {
+  if (noWorker) return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./gunMixWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    noWorker = true;
+    return null;
+  }
+  worker.onmessage = (e: MessageEvent<MixDone>) => {
+    building.delete(e.data.key);
+    adopt(e.data);
+  };
+  worker.onerror = () => {
+    // İşçi çalışmadı: bekleyenler bir sonraki istekte ana iş parçacığında kurulur
+    noWorker = true;
+    building.clear();
+    worker?.terminate();
+    worker = null;
+  };
+  return worker;
 }
 
 /**
- * count namlu, namlu başına rpm: len saniyelik dikişsiz döngü. Her namlunun aralığı döngüye tam sığar (ritim dikişte bozulmaz),
- * namlular arasında ±%3 hız farkı ve kendi evresi, atış başına ±%4 düzensizlik, ±%4 perde ve düzey farkı.
+ * Seri döngüsü: hazırsa döner. Değilse (banka yüklüyse) kurmaya başlar ve null döner. Telefonda kare takılmasın diye işçide
+ * kurulur (sekiz namlulu seri telefonda ~0,1 sn sürer); video kaydında (tekrarlanabilir olsun) ve işçi yoksa hemen burada.
  */
-function mixLoop(bank: Float32Array[], count: number, rpm: number, sr: number, len: number, seed: number, onsets: number[] | null, level: number): Float32Array {
-  const L = Math.round(len * sr);
-  const y = new Float32Array(L);
-  const rnd = rng(seed);
-  for (let b = 0; b < count; b++) {
-    const iv = 60 / (rpm * (1 + (rnd() - 0.5) * 0.06));
-    const n = Math.max(1, Math.round(len / iv));
-    const step = len / n;
-    const phase = rnd() * step;
-    for (let k = 0; k < n; k++) {
-      const t = phase + k * step + (rnd() - 0.5) * 0.08 * step;
-      onsets?.push(((t % len) + len) % len);
-      const x = bank[Math.floor(rnd() * bank.length)];
-      const r = 0.96 + rnd() * 0.08;
-      const g = (0.85 + rnd() * 0.25) * level;
-      const o = Math.round(t * sr);
-      const m = Math.floor((x.length - 1) / r);
-      for (let i = 0; i < m; i++) {
-        const p = i * r;
-        const j = Math.floor(p);
-        const f = p - j;
-        const idx = (((o + i) % L) + L) % L;
-        y[idx] += (x[j] * (1 - f) + x[j + 1] * f) * g;
-      }
-    }
-  }
-  let peak = 0;
-  for (let i = 0; i < L; i++) peak = Math.max(peak, Math.abs(y[i]));
-  if (peak > 0.95) for (let i = 0; i < L; i++) y[i] = 0.95 * Math.tanh(y[i] / 0.95);
-  return y;
-}
-
-function synth(fam: GunFam, count: number, rpm: number): Synth | null {
-  const key = `${fam}|${count}|${Math.round(rpm)}`;
+function loopFor(fam: GunFam, count: number, rpm: number): Synth | null {
+  const key = keyOf(fam, count, rpm);
   const hit = cache.get(key);
   if (hit) {
+    hit.used = performance.now();
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const ctx = sound.ctx;
-  const near = slices(NEAR[fam]);
-  if (!ctx || !near) return null;
-  const far = slices(FAR[fam]);
-  const sr = ctx.sampleRate;
-  // Düzey: ailenin iki namlusu kendi varsayılan hızında atarken döngü LOOP_RMS olsun; daha çok namlu ve daha hızlı atış doğal
-  // toplamla gürleşir (namlu sayısı iki katına çıkınca +3 dB)
-  const scale = (bank: Float32Array[]): number => {
-    let s = 0;
-    let n = 0;
-    for (const x of bank) {
-      for (let i = 0; i < x.length; i++) s += x[i] * x[i];
-      n += x.length;
-    }
-    const overlap = ((2 * DEFAULT_RPM[fam]) / 60) * (n / bank.length / sr);
-    return LOOP_RMS / (Math.sqrt((s / Math.max(1, n)) * overlap) || 1);
-  };
-  // Döngü 2,4 sn: tekrar duyulmasın diye ne kısa ne de bellekte ağır (yakın + uzak ~0,9 MB)
-  const len = 2.4;
-  const seed = count * 7919 + Math.round(rpm) * 31 + fam.length;
-  const onsets: number[] = [];
-  const mk = (pcm: Float32Array): AudioBuffer => {
-    const b = ctx.createBuffer(1, pcm.length, sr);
-    b.getChannelData(0).set(pcm);
-    return b;
-  };
-  const s: Synth = {
-    near: mk(mixLoop(near, count, rpm, sr, len, seed, onsets, scale(near))),
-    far: far ? mk(mixLoop(far, count, rpm, sr, len, seed, null, scale(far))) : null,
-    onsets: onsets.sort((a, b) => a - b),
-  };
-  cache.set(key, s);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
-  return s;
+  if (building.has(key)) return null;
+  const job = jobOf(fam, count, rpm);
+  if (!job) return null;
+  const w = sound.recording ? null : mixer();
+  if (!w) return adopt(runMix(job));
+  building.add(key);
+  w.postMessage(job);
+  return null;
+}
+
+/** İki dakikadır çalmayan seri döngülerini bellekten çıkar (savaş sesinin bellek taramasıyla). */
+export function releaseIdleLoops(maxAgeS = 120): void {
+  const t = performance.now() - maxAgeS * 1000;
+  for (const [k, s] of cache) if (s.used < t) cache.delete(k);
 }
 
 /** Ailenin yeni kayıtları. */
@@ -159,8 +165,12 @@ export const gunIds = (fam: GunFam): SoundId[] => [NEAR[fam], FAR[fam], TAIL[fam
 export const gunReady = (fam: GunFam): boolean => !!sound.sample(NEAR[fam]);
 
 /** Bu seri şimdi çalınabilir mi (yavaş top hep; seri yeni bankayla ya da eski döngüyle). */
-export const gunPlayable = (fam: GunFam, count: number, rpm: number): boolean =>
-  count * rpm < 420 || gunReady(fam) || !!sound.sample(oldLoop(fam, count).id);
+export function gunPlayable(fam: GunFam, count: number, rpm: number): boolean {
+  if (count * rpm < 420) return true;
+  // Yeni banka yüklüyse döngü hazır olunca (kurulurken ilk atışlar duyulmaz); yoksa eski seri döngüsü
+  if (sound.sample(NEAR[fam])?.bank?.length) return !!loopFor(fam, count, rpm);
+  return !!sound.sample(oldLoop(fam, count).id);
+}
 
 /** Bankaların yüklenmesini iste (aile ilk duyulduğunda); yeni kayıtlar listede yoksa eski seri döngüleri. */
 export function wantGuns(fam: GunFam): void {
@@ -175,7 +185,8 @@ export function wantGuns(fam: GunFam): void {
 export function prewarmGun(fam: GunFam, count: number, rpm: number): boolean {
   if (count * rpm < 420) return true;
   if (!sound.sample(NEAR[fam])) return !sound.known(NEAR[fam]);
-  return !!synth(fam, count, rpm);
+  // Kurulurken false: sıranın sonuna girer, sonraki turda hazır mı diye bakılır
+  return !!loopFor(fam, count, rpm);
 }
 
 /** Tek atış (orta uçaksavar mevzisi): ailenin yakın ya da uzak bankasından; banka yoksa false. */
@@ -248,7 +259,7 @@ export class GunVoice {
     if (this.slow) {
       this.next = start;
     } else {
-      const s = synth(fam, count, rpm);
+      const s = loopFor(fam, count, rpm);
       if (s) {
         // Bir atışın başından aç: ilk atış yarıda kalmasın
         const at = s.onsets.length ? Math.max(0, s.onsets[Math.floor(Math.random() * s.onsets.length)] - 0.002) : 0;

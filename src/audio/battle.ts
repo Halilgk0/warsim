@@ -23,7 +23,7 @@ import { winterOn } from '../ui/xmas';
 import { sound, type SoundId } from './sound';
 import { Ear, h0, type Hearing } from './hearing';
 import { EngineVoice, AirflowVoice, wantEngine, engineReady, engineAvailable, engineIds } from './engines';
-import { GunVoice, gunFamOf, barrelsOf, rpmOf, wantGuns, prewarmGun, gunShot, gunIds, gunReady, gunPlayable, type GunFam } from './guns';
+import { GunVoice, gunFamOf, barrelsOf, rpmOf, wantGuns, prewarmGun, gunShot, gunIds, gunReady, gunPlayable, releaseIdleLoops, type GunFam } from './guns';
 import { AmbienceBeds, type AmbienceEnv } from './ambience';
 
 /** Aynı anda duyulan en fazla motor, ateş eden silah ve yakın geçiş. */
@@ -218,6 +218,7 @@ export class BattleSound {
       this.used.delete(id);
     }
     if (idle.length) sound.release(idle);
+    releaseIdleLoops(IDLE_RELEASE);
   }
 
   private updateEnv(w: World, shift: number): void {
