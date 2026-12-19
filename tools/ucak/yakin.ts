@@ -1,0 +1,244 @@
+// Uçak modelinin yakın çekimleri (yakin.mjs sayfaya yükler): doku, panel çizgisi, takım, pervane ve küçük parçalar
+// gözle denetlensin. Oyunun kendi modeli ve Blender dokusu (Orta/Yüksek kalitedeki görünüş), yalın stüdyo ışığı.
+//   tam    3/4 önden bütün uçak, takım inik
+//   burun  burun ve kokpit, 3/4 önden yakın (motor, pervane, egzoz, kanopi)
+//   yan    gövdenin ortası yandan yakın (panel çizgileri, perçin, armalar)
+//   kanat  sol kanat kökü yukarıdan (kanat üstü dikişler, basma yeri, namlular)
+//   takim  ana takım önden-alttan yakın (tekerlek, bacak, kapaklar)
+//   motor  pervanesiz, önden kaporta ağzı (yıldız motor yüzü; çok motorluda sol motor)
+//   park   park eden uçağın üç görünüşü yan yana (yakın, orta, uzak; structures.ts parkedLevels)
+
+import * as THREE from 'three';
+import { buildAircraftModel, ensureSkin, parkedParts, setRadialFaces } from '../../src/render/models';
+
+export type CloseView = 'tam' | 'burun' | 'yan' | 'kanat' | 'takim' | 'motor';
+
+const W = 1280;
+const H = 800;
+
+let renderer: THREE.WebGLRenderer | null = null;
+
+function studio(): THREE.Scene {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xc9d3d8);
+  // Yapı ve kaplama malzemeleri sis ister; bu yakınlıkta görünmez
+  scene.fog = new THREE.Fog(0xc9d3d8, 1e6, 2e6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8676, 1.5));
+  // Güneş öne ve yana yatık: panel dikişleri ve perçinler gölge verir
+  const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+  sun.position.set(4, 5, 3);
+  scene.add(sun);
+  return scene;
+}
+
+/**
+ * Park eden uçağın üç görünüşü yan yana, soldan sağa yakın, orta, uzak (models.ts parkedParts level; oyunda orta 45 px, uzak
+ * 10 px altında çizilir). Büyütülmüş bakış: uzak görünüşte eksik kalan parça (teker, pervane, kumanda yüzeyi) seçilsin.
+ */
+function parkShot(r: THREE.WebGLRenderer, scene: THREE.Scene, kind: string): string {
+  const sets = [0, 1, 2].map((level) => parkedParts(kind, 1, level));
+  const rad = sets[0][0].geo.boundingSphere?.radius ?? 8;
+  const row = new THREE.Group();
+  sets.forEach((list, i) => {
+    const g = new THREE.Group();
+    for (const p of list) g.add(new THREE.Mesh(p.geo, p.mat));
+    g.position.x = (i - 1) * rad * 2.05;
+    row.add(g);
+  });
+  scene.add(row);
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 4000);
+  cam.position.set(-rad * 1.6, rad * 1.5, rad * 6.2);
+  cam.lookAt(0, -rad * 0.05, 0);
+  cam.updateMatrixWorld(true);
+  r.render(scene, cam);
+  const url = r.domElement.toDataURL('image/png');
+  scene.remove(row);
+  return url;
+}
+
+/** Bir uçağın bir yakın çekimi (PNG veri adresi). view 'park': park eden uçağın üç görünüşü (parkShot). */
+export async function closeShot(kind: string, view: CloseView | 'park'): Promise<string> {
+  await ensureSkin(kind);
+  if (!renderer) {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+  }
+  const r = renderer;
+  const scene = studio();
+  if (view === 'park') return parkShot(r, scene, kind);
+  const m = buildAircraftModel(kind, { gear: true, detail: 1 });
+  if (m.disc) m.disc.visible = false;
+  for (const p of m.props) p.rotation.z = 0.35;
+  if (m.gear) m.gear.visible = true;
+  scene.add(m.root);
+  m.root.updateMatrixWorld(true);
+  // Kutu yalnız ana ağlardan (iniş farının ışık havuzu ve konisi kutuyu bozuyordu)
+  const bb = new THREE.Box3();
+  for (const b of m.base) bb.expandByObject(b);
+  const size = bb.getSize(new THREE.Vector3());
+  const c = bb.getCenter(new THREE.Vector3());
+  const L = size.z;
+  const half = size.x / 2;
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 2000);
+  const look = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  let dist = 1;
+  if (view === 'tam') {
+    look.copy(c);
+    dir.set(0.85, 0.42, 1.0);
+    dist = Math.max(size.x, size.z) * 1.65;
+  } else if (view === 'burun') {
+    look.set(0, c.y + size.y * 0.05, bb.max.z - L * 0.24);
+    dir.set(0.95, 0.4, 0.75);
+    dist = Math.min(L, 12) * 0.62;
+  } else if (view === 'yan') {
+    look.set(0, c.y + size.y * 0.08, bb.max.z - L * 0.48);
+    dir.set(1, 0.14, 0.04);
+    dist = Math.min(L, 14) * 0.58;
+  } else if (view === 'kanat') {
+    look.set(Math.min(half * 0.32, 3.2), c.y + size.y * 0.1, c.z + L * 0.08);
+    dir.set(0.45, 1.0, -0.55);
+    dist = Math.min(half, 9) * 0.85;
+  } else if (view === 'motor') {
+    // Sol (ya da tek) motorun göbeği; pervane gizli, kaporta ağzı önden ve biraz yandan-üstten
+    const hub = m.props.length ? m.props.reduce((a, p) => (p.position.x > a.position.x ? p : a)).position : new THREE.Vector3(0, c.y, bb.max.z);
+    for (const p of m.props) p.visible = false;
+    look.copy(hub);
+    dir.set(0.32, 0.2, 1);
+    dist = 3.4;
+  } else {
+    // Ana takımın tekerlekleri: en alttaki noktaların ortası, önden ve biraz alttan
+    const g = m.gear;
+    const gb = g ? new THREE.Box3().setFromObject(g) : null;
+    const gc = gb && !gb.isEmpty() ? gb.getCenter(new THREE.Vector3()) : c.clone();
+    const wheelX = gb && !gb.isEmpty() ? Math.max(Math.abs(gb.min.x), Math.abs(gb.max.x)) * 0.8 : half * 0.2;
+    look.set(wheelX, gb && !gb.isEmpty() ? (gb.min.y + gc.y) / 2 : bb.min.y, gc.z);
+    // Soldan, biraz önden ve alttan (önden bakınca pervane kapatıyordu)
+    dir.set(1.0, -0.08, 0.4);
+    dist = Math.max(2.2, Math.min(L, 14) * 0.3);
+  }
+  cam.position.copy(look).addScaledVector(dir.normalize(), dist);
+  cam.lookAt(look);
+  cam.updateMatrixWorld(true);
+  r.render(scene, cam);
+  const url = r.domElement.toDataURL('image/png');
+  scene.remove(m.root);
+  return url;
+}
+
+/**
+ * Yıldız motor yüzü yerleşimi (models.ts RADIAL_FACES tablosu için): her pervanenin ekseninde önden atılan ışınlarla kaporta
+ * ağzının iç yarıçapı (R), ağzın önü (zLip) ve içerideki koyu motor yüzünün derinliği (zFace). Motor yüzü kapalı modelde ölçülür.
+ */
+export function radialFit(kind: string): { props: { x: number; y: number; z: number; zLip: number; zDisc: number; R: number; d: number; hub: number; hubH: number; ok: boolean; n: number }[] } {
+  setRadialFaces(false);
+  const m = buildAircraftModel(kind, { gear: false, detail: 1 });
+  m.root.updateMatrixWorld(true);
+  const meshes = m.base.filter((b) => !(b.material as THREE.Material).transparent);
+  const props = m.props.map((p) => p.position.clone());
+  const out: ReturnType<typeof radialFit>['props'] = [];
+  const ray = new THREE.Raycaster();
+  const STEP = 0.01;
+  const rho = (k: number) => 0.04 + k * STEP;
+  const med = (v: number[]) => { const c = [...v].sort((a, b) => a - b); return c.length ? c[Math.floor(c.length / 2)] : NaN; };
+  for (const hub of props) {
+    // Kaportanın çevresindeki üçgenler (ışın sayısı çok: süzülmüş küçük ağ)
+    const near = (g: THREE.BufferGeometry, mw: THREE.Matrix4): THREE.Mesh => {
+      const src = g.index ? g.toNonIndexed() : g;
+      const pa = src.getAttribute('position');
+      const keep: number[] = [];
+      const a = new THREE.Vector3();
+      for (let t = 0; t < pa.count; t += 3) {
+        let ok = false;
+        for (let k = 0; k < 3; k++) {
+          a.fromBufferAttribute(pa, t + k).applyMatrix4(mw);
+          if (a.z > hub.z - 1.6 && a.z < hub.z + 3 && Math.hypot(a.x - hub.x, a.y - hub.y) < 1.7) ok = true;
+        }
+        if (ok) for (let k = 0; k < 3; k++) {
+          a.fromBufferAttribute(pa, t + k).applyMatrix4(mw);
+          keep.push(a.x, a.y, a.z);
+        }
+      }
+      const ng = new THREE.BufferGeometry();
+      ng.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+      return new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    };
+    const all = meshes.map((b) => near(b.geometry, b.matrixWorld));
+    const firstZ = (x: number, y: number): number => {
+      ray.set(new THREE.Vector3(x, y, hub.z + 3), new THREE.Vector3(0, 0, -1));
+      ray.far = 4.6;
+      const h = ray.intersectObjects(all, false)[0];
+      return h ? h.point.z : -99;
+    };
+    const per: { R: number; zLip: number; prof: number[] }[] = [];
+    const N = 16;
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2 + 0.13;
+      const prof: number[] = [];
+      for (let k = 0; rho(k) <= 1.5; k++) prof.push(firstZ(hub.x + Math.cos(th) * rho(k), hub.y + Math.sin(th) * rho(k)));
+      // Göbek kapağı (pervane düzleminin önü ya da ilk düşüşe dek): ağız ölçümüne girmez
+      let ks = 0;
+      for (let k = 1; k < prof.length; k++) if (prof[k] < prof[k - 1] - 0.04) { ks = k; break; }
+      for (let k = 0; k < prof.length; k++) if (prof[k] > hub.z - 0.03) ks = Math.max(ks, k + 1);
+      // Kaportanın dış kenarı: göbekten sonraki ilk büyük düşüş (ya da ışının boşa gitmesi)
+      let e = prof.length;
+      for (let k = ks + 1; k < prof.length; k++) if (prof[k] < prof[k - 1] - 0.3) { e = k; break; }
+      if (e < ks + 5) continue;
+      // Dudağın önü (dış kenara yakın en öndeki nokta), içeri doğru ilk çukur ağzın iç kenarı (dış yamaçtan değil)
+      // (ağzın içindeki ince halka, ör. B-17'nin dudak halkası, dudak sayılmaz: en dıştaki öndeki nokta; çukur en az 3 cm geniş)
+      let zLip = -99;
+      for (let k = Math.max(ks, e - 25); k < e; k++) zLip = Math.max(zLip, prof[k]);
+      let kLip = -1;
+      for (let k = Math.max(ks, e - 25); k < e; k++) if (prof[k] >= zLip - 0.03) kLip = k;
+      let kin = -1;
+      for (let k = kLip - 1; k >= ks + 2; k--) if (prof[k] < zLip - 0.035 && prof[k - 1] < zLip - 0.035 && prof[k - 2] < zLip - 0.035) { kin = k; break; }
+      if (kin < ks + 2) continue;
+      per.push({ R: rho(kin) + STEP / 2, zLip, prof: prof.slice(0, kin + 1) });
+    }
+    const Rs = per.map((p) => p.R).sort((a, b) => a - b);
+    const R = Rs.length ? Rs[Math.floor(Rs.length * 0.25)] : 0;
+    const zLip = med(per.map((p) => p.zLip));
+    // Yüz kesiti: her yarıçapta açıların ortancası
+    const face: number[] = [];
+    for (let k = 0; rho(k) < R; k++) face.push(med(per.filter((p) => k < p.prof.length).map((p) => p.prof[k])));
+    const zDisc = med(face.filter((_, k) => rho(k) >= 0.75 * R && rho(k) <= 0.92 * R));
+    let hk = -1;
+    for (let k = face.length - 1; k >= 0; k--) if (rho(k) < 0.75 * R && face[k] > zDisc + 0.015) { hk = k; break; }
+    const hubR = hk >= 0 ? rho(hk) + STEP / 2 : 0;
+    const hubZ = hk >= 0 ? med(face.filter((_, k) => k <= hk && k >= hk - 6)) : zDisc;
+    const d = zLip - zDisc;
+    out.push({
+      x: hub.x, y: hub.y, z: hub.z, zLip, zDisc, R, d, hub: hubR, hubH: Math.max(0, Math.min(d, hubZ - zDisc)),
+      ok: per.length >= 10 && R > 0.15 && R < 1.1 && d > 0.02 && d < 0.6, n: per.length,
+    });
+  }
+  setRadialFaces(true);
+  return { props: out };
+}
+
+/** Modelin üçgen sayıları (ayrıntılı model Blender geometrisiyle, sade model kodla): bütçe denetimi için. */
+export async function triCounts(kind: string): Promise<Record<string, number>> {
+  await ensureSkin(kind);
+  const tris = (g: THREE.BufferGeometry | null | undefined) => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
+  const out: Record<string, number> = {};
+  for (const detail of [1, 0]) {
+    const m = buildAircraftModel(kind, { gear: true, detail });
+    let all = 0;
+    let fine = 0;
+    m.root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const t = tris(mesh.geometry);
+      all += t;
+      if (mesh.material === m.base[m.base.length - 1]?.material) fine += t;
+    });
+    out[detail ? 'ayrintili' : 'sade'] = Math.round(all);
+    if (detail) out.detayAgi = Math.round(fine);
+  }
+  // Park eden uçak (Orta/Yüksek): yakın, orta, uzak görünüş (structures.ts parkedLevels)
+  ['parkYakin', 'parkOrta', 'parkUzak'].forEach((name, level) => {
+    out[name] = Math.round(parkedParts(kind, 1, level).reduce((s, p) => s + tris(p.geo), 0));
+  });
+  return out;
+}

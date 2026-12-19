@@ -375,6 +375,21 @@ nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
 ax = np.abs(x)
 del Ip
 
+# Okunur dikiş ve perçin (2026-12-19): dikiş (2,2 mm) ve perçin (2,6 mm) çıkış dokusunun pikselinden (avcıda ~5 mm, ağır
+# bombardımanda ~1 cm) inceydi; 4096'dan 2048'e küçültmede oluğun iki yamacı birbirini götürüyor, normal haritası ve dikiş kiri
+# neredeyse düz kalıyordu (P-47'de panel çizgisi hiç görünmüyordu). Genişlikler çıkış pikseline göre büyür, derinlik eğim okunur
+# kalacak kadar artar; dikiş ve perçin kiri boyaya da işlenir (aşağıda "Dikiş kiri").
+_dd = np.linalg.norm(np.roll(Pp[..., :3], -1, 1) - np.roll(Pp[..., :3], 1, 1), axis=-1) / 2
+_ok = cover & np.roll(cover, -1, 1) & np.roll(cover, 1, 1)
+TXO = float(np.median(_dd[_ok])) * (RES // TEX)
+del _dd, _ok
+SW = max(1.0, 0.8 * TXO / 0.0022)  # dikiş genişliği çarpanı
+SG = min(SW ** 0.85, 3.6)  # dikiş derinliği çarpanı (büyük uçakta tavan: B-17'de ızgara ağırlaşıyordu)
+RS = SW ** 0.5  # vida halkası çarpanı
+RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
+RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
+print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
+
 # ---------------------------------------------------------------- bölgeler
 solid = pid == 1
 ail, elev, rud, flp = pid == 2, pid == 3, pid == 4, pid == 6
@@ -532,10 +547,12 @@ cav = np.zeros((RES, RES), np.float32)  # dikiş kiri için
 
 
 def seam(d, w=0.0022):
+    w = w * SW
     return np.clip(1 - np.abs(d) / w, 0, 1) ** 1.5
 
 
 def rivet_row(along, across, pitch, r=0.0026, offs=(-0.011, 0.011)):
+    r = r * RW
     a = np.mod(along, pitch) - pitch / 2
     out = np.zeros_like(along)
     for o in offs:
@@ -565,20 +582,20 @@ if RK == 'hurricane':
         d = z - zf
         m_ = fus & (z > -1.6)
         g = seam(d) * m_
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
         a = np.mod(arc, 0.12) - 0.06
         rr = np.sqrt(a * a + (d - 0.018) ** 2)
-        ring = np.clip(1 - np.abs(rr - 0.007) / 0.0022, 0, 1) * m_ * (z > 0.1)
-        H -= 0.0003 * ring
+        ring = np.clip(1 - np.abs(rr - 0.007 * RS) / (0.0022 * RS), 0, 1) * m_ * (z > 0.1)
+        H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
     for a0 in (0.45, 1.2, 1.95, 2.7, -0.45, -1.2, -1.95, -2.7):
         da = np.angle(np.exp(1j * (th - a0))) * 0.5
         m_ = fus & (z > -1.45) & (z < 2.5)
         g = seam(da) * m_
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(z, da, 0.05) * m_
+        H -= 0.00018 * RG * rivet_row(z, da, 0.05) * m_
 
     # Kumaş arka gövde: ahşap kirişlerin üstünde gerilmiş kumaş (kirişte sırt, arada hafif çöküntü), çerçeve bantları
     s_arc = np.angle(np.exp(1j * (th - math.pi / 2))) * 0.52
@@ -607,11 +624,11 @@ if RK == 'hurricane':
     for sp in (0.12, 0.6):
         d = (xc - sp) * ch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.05) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.05) * wing
     rr_ = np.mod(ax - 0.5, 0.42) - 0.21
-    H -= 0.00015 * rivet_row(z, rr_, 0.045, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00015 * RG * rivet_row(z, rr_, 0.045, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     up_w = ny > 0.3
 
 
@@ -623,11 +640,11 @@ if RK == 'hurricane':
 
     for (u0, u1, v0, v1) in ((1.85, 2.62, 0.16, 0.5), (3.0, 3.4, 0.08, 0.3), (0.7, 1.35, 0.15, 0.55)):
         g = rect(u0, u1, v0 * 1.0, v1, ax, xc, wing & up_w)
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Yatay ve dikey kuyruğun sabit kısmı (metal): kiriş hizası perçinleri
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00015 * rivet_row(coord, np.mod(z + 10, 0.3) - 0.15, 0.045, offs=(0.0,)) * msk
+        H -= 0.00015 * RG * rivet_row(coord, np.mod(z + 10, 0.3) - 0.15, 0.045, offs=(0.0,)) * msk
 
 
 elif RK == 'spitfire':
@@ -639,19 +656,19 @@ elif RK == 'spitfire':
     for zf in cowl + (0.35, -0.25, -0.9, -1.45, -1.95, -2.45, -2.95, -3.45, -3.95, -4.45, -4.95, -5.45):
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.036) * fus * (z < 0.99)
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.036) * fus * (z < 0.99)
         a_ = np.mod(arc, 0.1) - 0.05
-        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * fus * (z > 0.97)
-        H -= 0.0003 * ring
+        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * fus * (z > 0.97)
+        H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
     for a0 in (0.6, 1.3, 1.95, 2.6, -0.6, -1.3, -1.95, -2.6):
         da = np.angle(np.exp(1j * (th - a0))) * 0.45
         g = seam(da) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.04) * fus * (z < 0.99)
+        H -= 0.00016 * RG * rivet_row(z, da, 0.04) * fus * (z < 0.99)
     # Kanat: ana kiriş (~%25, D kutusu), arka kiriş (~%65), nervürler, silah ve mermi kapakları
     WRs = np.array([[0.47, 468, 1000], [0.6, 468, 944], [0.8, 468, 919], [1.5, 470, 916], [2.3, 478, 903], [3.0, 488, 885],
                     [3.7, 503, 860], [4.3, 522, 828], [4.8, 549, 787], [5.2, 581, 743], [5.45, 606, 691], [5.615, 632, 654]])
@@ -661,20 +678,20 @@ elif RK == 'spitfire':
     for sp in (0.25, 0.65):
         d = (xc - sp) * ch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     rr_ = np.mod(ax - 0.47, 0.34) - 0.17
-    H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     for (u0, u1, v0, v1) in ((2.0, 3.15, 0.27, 0.5), (2.0, 3.15, 0.08, 0.24), (0.7, 1.2, 0.3, 0.55)):
         g = rect(u0, u1, v0, v1, ax, xc, wing & (ny > 0.3))
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Kumaş dümenler ve kanatçıklar: nervür bantları
     H += rib_tapes(ax, ail | elev)
     H += rib_tapes(y, rud, 0.11)
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
 elif RK == 'bf109e':
     # Bf 109 E: kaporta (yangın perdesinin önü, z > 0,92) panelleri ve vidaları; gövde çerçeveleri ve boyuna dikişler perçinli
     th = np.arctan2(y - 0.05, x)
@@ -682,19 +699,19 @@ elif RK == 'bf109e':
     for zf in (2.41, 2.0, 1.45, 0.92, 0.06, -0.55, -1.32, -1.75, -2.18, -2.61, -3.04, -3.47, -3.9, -4.33, -4.76, -5.15):
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.036) * fus * (z < 0.92)
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.036) * fus * (z < 0.92)
         a_ = np.mod(arc, 0.1) - 0.05
-        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * fus * (z > 0.9)
-        H -= 0.0003 * ring
+        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * fus * (z > 0.9)
+        H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
     for a0 in (0.55, 1.25, 1.9, 2.6, -0.55, -1.25, -1.9, -2.6):
         da = np.angle(np.exp(1j * (th - a0))) * 0.42
         g = seam(da) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.04) * fus * (z < 0.92)
+        H -= 0.00016 * RG * rivet_row(z, da, 0.04) * fus * (z < 0.92)
     # Kanat: ana kiriş (~%40) ve arka kiriş (~%70), dış kanatta slat dikişi, nervürler, MG FF kapağı
     WRe = np.array([[0.44, 0.875, 2.07], [1.5, 0.79, 1.85], [2.7, 0.68, 1.62], [3.9, 0.57, 1.38], [4.45, 0.5, 1.2], [4.75, 0.4, 0.92], [4.9, 0.22, 0.45], [4.935, 0.06, 0.12]])
     zle = np.interp(ax, WRe[:, 0], WRe[:, 1])
@@ -703,23 +720,23 @@ elif RK == 'bf109e':
     for sp in (0.4, 0.7):
         d = (xc - sp) * ch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     slat = wing & (ax > 2.3) & (ax < 4.6)
     g = seam((xc - 0.13) * ch, 0.0025) * slat
-    H -= 0.0008 * g
+    H -= 0.0008 * SG * g
     cav = np.maximum(cav, g)
     rr_ = np.mod(ax - 0.44, 0.36) - 0.18
-    H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     for (u0, u1, v0, v1) in ((2.15, 2.75, 0.15, 0.42), (0.8, 1.25, 0.45, 0.68)):
         g = rect(u0, u1, v0, v1, ax, xc, wing & (ny > 0.3))
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
-    H -= 0.00016 * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
-    H -= 0.00016 * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
+    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
+    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
 elif RK == 'bf110':
     # Bf 110 C gövdesi: çerçeveler (~0,45 m) ve boyuna kirişler perçinli; burunda dört MG 17'nin üst kapağı ve yan cephane kapakları
     th = np.arctan2(y + 0.08, x)
@@ -727,19 +744,19 @@ elif RK == 'bf110':
     for zf in (4.17, 3.62, 3.17, 2.67, 2.0, 1.2, 0.4, -0.61, -1.11, -1.55, -2.0, -2.45, -2.9, -3.35, -3.8, -4.25, -4.7, -5.15, -5.6, -6.05, -6.5):
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.036) * fus
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.036) * fus
     for a0 in (0.6, 1.3, 1.85, 2.55, -0.6, -1.3, -1.85, -2.55):
         da = np.angle(np.exp(1j * (th - a0))) * 0.5
         g = seam(da) * fus * (z < 2.67)
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.04) * fus * (z < 2.67)
+        H -= 0.00016 * RG * rivet_row(z, da, 0.04) * fus * (z < 2.67)
     for (u0, u1, v0, v1, uu, vv, msk) in ((3.25, 4.05, -0.2, 0.2, z, x, fus & (y > 0.05)), (2.72, 3.1, -0.3, 0.12, z, y, fus & (x > 0.2)),
                                           (2.72, 3.1, -0.3, 0.12, z, y, fus & (x < -0.2))):
         g = rect(u0, u1, v0, v1, uu, vv, msk)
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Nacelleler: DB 601 kaportası (yangın perdesinin önü, z > 0,35) panelleri ve Dzus vidaları; arkası perçinli
     for s_ in (1, -1):
@@ -749,40 +766,40 @@ elif RK == 'bf110':
         for zf in (3.1, 2.55, 1.85, 1.1, 0.35, -0.5, -1.2):
             d = z - zf
             g = seam(d) * m_
-            H -= 0.0005 * g
+            H -= 0.0005 * SG * g
             cav = np.maximum(cav, g)
             a_ = np.mod(an, 0.1) - 0.05
-            ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * m_ * (z > 0.3)
-            H -= 0.0003 * ring
+            ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * m_ * (z > 0.3)
+            H -= 0.0003 * SG * ring
             cav = np.maximum(cav, ring * 0.6)
-            H -= 0.00016 * rivet_row(an, d, 0.036) * m_ * (z < 0.35)
+            H -= 0.00016 * RG * rivet_row(an, d, 0.036) * m_ * (z < 0.35)
         for a0 in (0.0, 1.05, 2.1, -1.05, -2.1, math.pi):
             da = np.angle(np.exp(1j * (thn - a0))) * 0.4
             g = seam(da) * m_ * (z > 0.35)
-            H -= 0.0005 * g
+            H -= 0.0005 * SG * g
             cav = np.maximum(cav, g)
     # Kanat: ana kiriş (~%28) ve arka kiriş (~%66), dış kanatta slat dikişi, nervürler; altta yakıt deposu ve radyatör kapakları
     xc = (wle - z) / np.maximum(wch, 0.3)
     for sp in (0.28, 0.66):
         d = (xc - sp) * wch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     slat = wing & (ax > 4.75) & (ax < 7.6)
     g = seam((xc - 0.12) * wch, 0.0025) * slat
-    H -= 0.0008 * g
+    H -= 0.0008 * SG * g
     cav = np.maximum(cav, g)
     rr_ = np.mod(ax - 0.5, 0.36) - 0.18
-    H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     for (u0, u1, v0, v1) in ((0.95, 1.75, 0.18, 0.55), (3.0, 4.25, 0.12, 0.5), (5.3, 6.1, 0.2, 0.45)):
         g = rect(u0, u1, v0, v1, ax, xc, wing & (ny < -0.3))
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
-    H -= 0.00016 * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
-    H -= 0.00016 * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
+    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
+    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
 elif RK == 'he111':
     # He 111 H gövdesi: çerçeveler (~0,5 m) ve boyuna kirişler perçinli; karın gondolunun kenarı ve giriş kapağı
     th = np.arctan2(y - 0.05, x)
@@ -790,17 +807,17 @@ elif RK == 'he111':
     for zf in (6.0, 5.4, 4.8, 4.2, 3.6, 3.0, 2.4, 1.8, 1.2, 0.6, 0.0, -0.6, -1.2, -1.8, -2.4, -3.0, -3.6, -4.2, -4.8, -5.4, -6.0, -6.6, -7.2):
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.04) * fus
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.04) * fus
     for a0 in (0.45, 0.95, 1.45, 2.2, 2.7, -0.45, -0.95, -1.45, -2.2, -2.7):
         da = np.angle(np.exp(1j * (th - a0))) * 0.85
         g = seam(da) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.044) * fus
+        H -= 0.00016 * RG * rivet_row(z, da, 0.044) * fus
     g = rect(-0.55, 1.95, -0.26, 0.26, z, x, bola) + rect(-0.2, 0.75, -0.2, 0.2, z, x, bola & (y < -1.2))
-    H -= 0.0006 * np.minimum(g, 1)
+    H -= 0.0006 * SG * np.minimum(g, 1)
     cav = np.maximum(cav, np.minimum(g, 1))
     # Nacelleler: Jumo 211 kaportası (z > 4,4) panelleri ve Dzus vidaları; arkası kanada perçinli
     for s_ in (1, -1):
@@ -810,36 +827,36 @@ elif RK == 'he111':
         for zf in (7.25, 6.6, 5.9, 5.15, 4.4, 3.8):
             d = z - zf
             g = seam(d) * m_
-            H -= 0.0005 * g
+            H -= 0.0005 * SG * g
             cav = np.maximum(cav, g)
             a_ = np.mod(an, 0.1) - 0.05
-            ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * m_ * (z > 4.35)
-            H -= 0.0003 * ring
+            ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * m_ * (z > 4.35)
+            H -= 0.0003 * SG * ring
             cav = np.maximum(cav, ring * 0.6)
-            H -= 0.00016 * rivet_row(an, d, 0.036) * m_ * (z < 4.4)
+            H -= 0.00016 * RG * rivet_row(an, d, 0.036) * m_ * (z < 4.4)
         for a0 in (0.0, 1.05, 2.1, -1.05, -2.1, math.pi):
             da = np.angle(np.exp(1j * (thn - a0))) * 0.5
             g = seam(da) * m_ * (z > 4.4)
-            H -= 0.0005 * g
+            H -= 0.0005 * SG * g
             cav = np.maximum(cav, g)
     # Kanat: iki kiriş (~%22 ve ~%60), nervürler; depo kapakları (gövdeyle nacelle arası ve dış kanatta, iki yüzde)
     xc = (wle - z) / np.maximum(wch, 0.3)
     for sp in (0.22, 0.6):
         d = (xc - sp) * wch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     rr_ = np.mod(ax - 0.9, 0.42) - 0.21
-    H -= 0.00016 * rivet_row(z, rr_, 0.044, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00016 * RG * rivet_row(z, rr_, 0.044, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     for (u0, u1, v0, v1) in ((1.05, 2.0, 0.25, 0.55), (3.35, 4.9, 0.25, 0.55), (6.4, 7.6, 0.22, 0.5)):
         g = rect(u0, u1, v0, v1, ax, xc, wing)
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
-    H -= 0.00016 * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
-    H -= 0.00016 * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
+    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
+    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.3) - 0.15, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.3) - 0.15, 0.04, offs=(0.0,)) * msk
 elif RK == 'ju87b':
     # Ju 87 B: gövde çerçeveleri ve boyuna kirişler (her birinde perçin sırası), Jumo 211 kaportası (paneller, vida başları)
     th = np.arctan2(y + 0.05, x)
@@ -847,24 +864,24 @@ elif RK == 'ju87b':
     for zf in (2.0, 1.55, 1.05, 0.4, -0.2, -0.75, -1.4, -2.05, -2.7, -3.3, -3.9, -4.5, -5.1, -5.7, -6.3, -6.9, -7.5):
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.038) * fus * (z < 0.4)
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.038) * fus * (z < 0.4)
         a_ = np.mod(arc, 0.11) - 0.055
-        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.017) ** 2) - 0.006) / 0.002, 0, 1) * fus * (z > 0.35)
-        H -= 0.0003 * ring
+        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.017) ** 2) - 0.006 * RS) / (0.002 * RS), 0, 1) * fus * (z > 0.35)
+        H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
     for a0 in (0.5, 1.2, 1.94, 2.64, -0.5, -1.2, -1.94, -2.64):
         da = np.angle(np.exp(1j * (th - a0))) * 0.45
         g = seam(da) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.042) * fus * (z < 0.4)
+        H -= 0.00016 * RG * rivet_row(z, da, 0.042) * fus * (z < 0.4)
     # Kaporta kapakları (iki yanda): motor bakım kapakları
     for (z0, z1) in ((2.1, 1.1), (1.0, 0.45)):
         for s_ in (1, -1):
             g = rect(z1, z0, -0.25, 0.32, z, y, fus & (s_ * x > 0.2))
-            H -= 0.0006 * g
+            H -= 0.0006 * SG * g
             cav = np.maximum(cav, g)
     # Kanat: veter oranı satırlardan; kirişler, nervürler, silah kapağı
     zle = np.interp(ax, WR[:, 0], WR[:, 2])
@@ -873,24 +890,24 @@ elif RK == 'ju87b':
     for sp in (0.18, 0.58):
         d = (xc - sp) * ch
         g = seam(d) * wing
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+        H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     rr_ = np.mod(ax - 0.6, 0.36) - 0.18
-    H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
+    H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95)
     for (u0, u1, v0, v1) in ((2.25, 2.7, 0.06, 0.32), (1.0, 1.4, 0.25, 0.5), (3.6, 4.1, 0.1, 0.3)):
         g = rect(u0, u1, v0, v1, ax, xc, wing & (ny > 0.3))
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Kumanda yüzeyleri (metal): nervür perçinleri
-    H -= 0.00016 * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
-    H -= 0.00016 * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
+    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp)
+    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud
     # Tozluk: ön-arka birleşim dikişi ve vidalar; kuyruk
     g = seam(z - 0.05) * spat
-    H -= 0.0006 * g
+    H -= 0.0006 * SG * g
     cav = np.maximum(cav, g)
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.28) - 0.14, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.28) - 0.14, 0.04, offs=(0.0,)) * msk
 else:
     # Genel yol. Gövde: çerçeveler ve boyuna kirişler (yay uzunluğu gövdenin o z'deki yarı eniyle); kaportanın (cowl) önünde
     # panel dikişleri ve Dzus vidaları, arkasında perçin; ahşap kısım (WOODZ'nin arkası: wood bütün gövde, wood_aft yalnız
@@ -904,19 +921,19 @@ else:
             continue
         d = z - zf
         g = seam(d) * fus
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(arc, d, 0.036) * fus * (z < COWL) * (z > WOODZ)
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.036) * fus * (z < COWL) * (z > WOODZ)
         a_ = np.mod(arc, 0.1) - 0.05
-        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * fus * (z > COWL)
-        H -= 0.0003 * ring
+        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * fus * (z > COWL)
+        H -= 0.0003 * SG * ring
         cav = np.maximum(cav, ring * 0.6)
     for a0 in (0.55, 1.25, 1.9, 2.6, -0.55, -1.25, -1.9, -2.6):
         da = np.angle(np.exp(1j * (th - a0))) * hwz
         g = seam(da) * fus * (z > WOODZ)
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
-        H -= 0.00016 * rivet_row(z, da, 0.04) * fus * (z < COWL) * (z > WOODZ)
+        H -= 0.00016 * RG * rivet_row(z, da, 0.04) * fus * (z < COWL) * (z > WOODZ)
     H += 0.0004 * (fbm(x * 6, y * 6, z * 6, 3) - 0.5) * fus * (z < WOODZ)
     # Nacelleler: kaportanın (önden ~%45) panelleri ve Dzus vidaları; arkası perçinli
     for p_ in (PODS if NAC else []):
@@ -930,17 +947,17 @@ else:
             for zf in np.arange(NR[-1, 0] - 0.12, NR[0, 0] + 0.25, -0.6):
                 d = zz - zf
                 g = seam(d) * m_
-                H -= 0.0005 * g
+                H -= 0.0005 * SG * g
                 cav = np.maximum(cav, g)
                 a_ = np.mod(an, 0.1) - 0.05
-                ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055) / 0.0018, 0, 1) * m_ * (zz > ncowl)
-                H -= 0.0003 * ring
+                ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * m_ * (zz > ncowl)
+                H -= 0.0003 * SG * ring
                 cav = np.maximum(cav, ring * 0.6)
-                H -= 0.00016 * rivet_row(an, d, 0.036) * m_ * (zz < ncowl)
+                H -= 0.00016 * RG * rivet_row(an, d, 0.036) * m_ * (zz < ncowl)
             for a0 in (0.0, 1.05, 2.1, -1.05, -2.1, math.pi):
                 da = np.angle(np.exp(1j * (thn - a0))) * np.maximum(nw, 0.12)
                 g = seam(da) * m_ * (zz > ncowl)
-                H -= 0.0005 * g
+                H -= 0.0005 * SG * g
                 cav = np.maximum(cav, g)
     # Kanat: iki kiriş, nervür perçinleri; altta iki bakım kapağı (yarı açıklığın ~%16–28 ve ~%42–55'i). Ahşap kanatta
     # (wood_wing) perçin yok, kiriş birleşimi hafif, kontrplak dalgası
@@ -955,27 +972,27 @@ else:
     for sp in ST.get('spars', (0.25, 0.62)):
         d = (xc - sp) * wch
         g = seam(d) * wing * (0.4 if ww else 1.0)
-        H -= 0.0005 * g
+        H -= 0.0005 * SG * g
         cav = np.maximum(cav, g)
         if not ww:
-            H -= 0.00018 * rivet_row(ax, d, 0.045) * wing
+            H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
     if ww:
         H += 0.0004 * (fbm(x * 5, y * 5, z * 5, 3) - 0.5) * wing
     else:
         rr_ = np.mod(ax - AXW, ST.get('rib', 0.36)) - ST.get('rib', 0.36) / 2
-        H -= 0.00016 * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95) * ~fa_
+        H -= 0.00016 * RG * rivet_row(z, rr_, 0.042, offs=(0.0,)) * wing * (xc > 0.03) * (xc < 0.95) * ~fa_
     s_span = float(WR[-1, 0])
     for (u0, u1, v0, v1) in ((0.16, 0.28, 0.2, 0.5), (0.42, 0.55, 0.18, 0.45)):
         g = rect(u0 * s_span, u1 * s_span, v0, v1, ax, xc, wing & (ny < -0.3))
-        H -= 0.0006 * g
+        H -= 0.0006 * SG * g
         cav = np.maximum(cav, g)
     # Kumanda yüzeyleri: kumaşta nervür bantları, metalde perçin
     H += rib_tapes(ax, (ail | elev | flp) & fabric)
     H += rib_tapes(y, rud & fabric, 0.11)
-    H -= 0.00016 * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp) * ~fabric
-    H -= 0.00016 * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud * ~fabric
+    H -= 0.00016 * RG * rivet_row(z, np.mod(ax, 0.2) - 0.1, 0.04, offs=(0.0,)) * (ail | elev | flp) * ~fabric
+    H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud * ~fabric
     for msk, coord in ((tailplane, ax), (fin, y)):
-        H -= 0.00016 * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+        H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
 
 # ---------------------------------------------------------------- normal haritası (teğet uzayı; v ters)
 def nb(a, axis, d):
@@ -1006,6 +1023,16 @@ def down(a):
 N2 = down(NN)
 N2 /= np.linalg.norm(N2, axis=-1, keepdims=True)
 del NN, Hu, Hv, Lu, Lv
+
+# Oluk izi (dikiş, perçin, vida halkası): yüksekliğin yüksek geçirgeni (~1 cm'den dar çukurlar). Boyadaki kir çizgisi ve ortam
+# gölgesi bundan; UV adası kenarında (komşusu boş) sayılmaz
+_b = H.copy()
+_c = cover.astype(np.float32)
+for _ in range(3):
+    _b = (_b + np.roll(_b, 2, 0) + np.roll(_b, -2, 0) + np.roll(_b, 2, 1) + np.roll(_b, -2, 1)) / 5
+    _c = (_c + np.roll(_c, 2, 0) + np.roll(_c, -2, 0) + np.roll(_c, 2, 1) + np.roll(_c, -2, 1)) / 5
+groove2 = down(np.clip(-(H - _b) / (0.0006 * SG), 0, 1) * (_c > 0.995))
+del _b, _c
 
 
 def save(name, arr, fmt, srgb=False):
@@ -1357,12 +1384,16 @@ oilm = nac2 if (KIND in ('bf110', 'he111') or NAC) else fus2  # yağ izi motorun
 oil = np.clip((fbm(x2 * 3, y2 * 3, z2 * 0.5 + 4, 3) - 0.45) / 0.3, 0, 1) * (z2 < OIL[0] + 3) * (z2 > OIL[0] - 3.5) * (y2 < OIL[1]) * oilm
 col = col * (1 - 0.35 * oil[..., None]) + 0.35 * oil[..., None] * lin(0x2A2418)
 col = np.where(fabric2[..., None], col * np.array([1.02, 1.0, 0.97], np.float32) * (0.98 + 0.04 * n1[..., None]), col)
+# Dikiş kiri (bütün uçaklar, 2026-12-19): panel dikişi, perçin ve vida ince koyu çizgi, çıplak metalde daha belirgin (yıpranmış
+# boyada aşağıdaki dal ayrıca ovar ve karartır)
+if not ST.get('wear'):
+    seamd = np.clip(np.maximum(cav2 * 1.2, groove2), 0, 1) * ~fabric2
+    col *= (1 - (0.24 if ST.get('scheme') == 'metal' else 0.17) * min(1.0, 1.75 / SW ** 0.5) * seamd)[..., None]
 # Boya dökülmesi: sol kanat kökünde basma yeri, hücum kenarları, kaporta dikişleri; altından alüminyum
 hi = fbm(x2 * 38, y2 * 38, z2 * 38, 3)
 walk = wing2 & ((y2 < YSPLIT) if META.get('WR2') else True) & (np.abs(x2) > WALK[0]) & (np.abs(x2) < WALK[1]) & (z2 > WALK[2]) & (z2 < WALK[3]) & (ny2 > 0.4) & ((x2 > 0) | (KIND in ('ju87b', 'he111')) | ST.get('walk_both', False))
-if ST.get('wear'):
-    # Yıpranmış boyada basma yeri dökülmesi öbek öbek: düzgün serpilmiş benekler tuz gibi duruyordu (Do 217, 2026-12-08)
-    walk = walk * np.clip((fbm(x2 * 2.2 + 7, y2 * 2.2, z2 * 2.2, 2) - 0.48) / 0.18, 0, 1)
+# Basma yeri dökülmesi öbek öbek: düzgün serpilmiş benekler tuz gibi duruyordu (Do 217, 2026-12-08; 2026-12-19'dan beri bütün uçaklarda)
+walk = walk * np.clip((fbm(x2 * 2.2 + 7, y2 * 2.2, z2 * 2.2, 2) - 0.48) / 0.18, 0, 1)
 lead = np.clip((nz2 - 0.85) / 0.12, 0, 1) * (wing2 | fin2) * (fbm(x2 * 2, y2 * 2, z2 * 2, 2) > 0.55)
 chip_m = np.maximum.reduce([walk * 0.5, lead * 0.3, (cav2 > 0.3) * (z2 > -1.4) * (fus2 | nac2) * 0.3])
 chip = (hi > 0.8 - 0.12 * chip_m) * (chip_m > 0) * ~fabric2
@@ -1421,7 +1452,7 @@ for o in objs:
 bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.bake(type='AO', margin=8)
 A = np.array(ao_img.pixels[:], np.float32).reshape(TEX, TEX, 4)[..., 0]
-aov = np.clip(A, 0, 1) * (1 - 0.4 * cav2)
+aov = np.clip(A, 0, 1) * (1 - 0.4 * np.maximum(cav2, 0.8 * groove2))
 # Hareketli yüzeyler menteşede komşusunun içine girer: pişirmede sahte karanlık (alt sınır)
 jm2 = down((pid >= 2).astype(np.float32)) > 0.5
 aov = np.where(jm2, np.maximum(aov, 0.82), aov)

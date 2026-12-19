@@ -170,6 +170,43 @@ function notchedWall(a: number, h: number, open: number, doorH: number, d: numbe
 interface Bay { x: number; z: number; yaw: number; width: number; depth: number; y: number; out: number }
 
 /**
+ * Park eden aynı türden uçaklar: yakın, orta ve uzak görünüşün InstancedMesh'leri (models.ts parkedParts level); her uçak
+ * ekrandaki boyuna göre birinde (parkedLevels).
+ */
+interface ParkedSet {
+  /** Sınır küresi yarıçapı (m; kanat açıklığı dahil). */
+  r: number;
+  /** Uçakların park grubundaki matrisleri ve yerleri. */
+  ms: THREE.Matrix4[];
+  at: THREE.Vector3[];
+  /** Her uçağın şu anki görünüşü (0 yakın, 1 orta, 2 uzak). */
+  lv: Int8Array;
+  sets: THREE.InstancedMesh[][];
+}
+
+/** Park eden uçakta uzak görünüş eşikleri (CSS px yarıçap): uçuştaki uçakla aynı (gameRenderer.ts LOD_PX, FINE_PX). */
+const PARK_LOD_PX = 45;
+const PARK_FINE_PX = 10;
+const _parkW = new THREE.Vector3();
+
+/** Kümelerin uçaklarını yeniden dağıt (görünüşü değişen uçak olunca). */
+function fillParked(s: ParkedSet): void {
+  const n = [0, 0, 0];
+  for (let i = 0; i < s.ms.length; i++) {
+    const lv = s.lv[i];
+    for (const im of s.sets[lv]) im.setMatrixAt(n[lv], s.ms[i]);
+    n[lv]++;
+  }
+  s.sets.forEach((list, lv) => {
+    for (const im of list) {
+      im.count = n[lv];
+      im.visible = n[lv] > 0;
+      im.instanceMatrix.needsUpdate = true;
+    }
+  });
+}
+
+/**
  * Yerel çerçeve (hangar, sığınak gibi döndürülmüş yapılar için): (lx, lz) → üs ekseni; parçalar da aynı açıyla
  * döner. Yerel +X yapının önü (kapı).
  */
@@ -1852,6 +1889,7 @@ export class StructureView {
   private craterGroup = new THREE.Group();
   private craterCount = -1;
   private parkedGroup = new THREE.Group();
+  private parkedSets: ParkedSet[] = [];
   /** Yer personeli (erken erişim, Orta ve Yüksek kalite; groundCrew.ts): park eden ilk uçakların yanında. */
   private crew: CrewGroup | null = null;
   /**
@@ -2098,8 +2136,33 @@ export class StructureView {
     cutParts(this.cuts);
     const far = this.s.pos.distanceTo(archView.cam) * archView.min;
     this.parkedGroup.visible = far < 11;
+    if (this.parkedGroup.visible) this.parkedLevels();
     this.mountGroup.visible = far < 9;
     this.sensorGroup.visible = far < 5;
+  }
+
+  /**
+   * Park eden her uçak ekrandaki boyuna göre görünüşüne: 45 px'ten küçükse seyrek model, 10 px'ten küçükse cam ve küçük
+   * parçalar da yok (uçuştaki uçakla aynı eşikler ve eşikte titremesin diye aynı pay). Video kaydında hep yakın.
+   */
+  private parkedLevels(): void {
+    const ppm = archView.pxPerM;
+    const w = this.parkedGroup.matrixWorld;
+    for (const s of this.parkedSets) {
+      let moved = false;
+      for (let i = 0; i < s.ms.length; i++) {
+        const px = ppm === Infinity ? Infinity : (s.r * ppm) / Math.max(1, _parkW.copy(s.at[i]).applyMatrix4(w).distanceTo(archView.cam));
+        const was = s.lv[i];
+        const tiny = was === 2 ? px < PARK_FINE_PX * 1.25 : px < PARK_FINE_PX;
+        const lod = was >= 1 ? px < PARK_LOD_PX * 1.15 : px < PARK_LOD_PX;
+        const lv = tiny ? 2 : lod ? 1 : 0;
+        if (lv !== was) {
+          s.lv[i] = lv;
+          moved = true;
+        }
+      }
+      if (moved) fillParked(s);
+    }
   }
 
   /**
@@ -3090,13 +3153,23 @@ export class StructureView {
     });
     apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0, true));
     this.placeCrew(noses, EARLY && detail > 0 && crewReady());
+    // Tür başına yakın, orta ve uzak görünüş; başta hepsi yakın (cut ilk karede dağıtır)
+    this.parkedSets = [];
     for (const [kind, ms] of byKind) {
-      for (const p of parkedParts(kind, detail)) {
+      const sets = [0, 1, 2].map((level) => parkedParts(kind, detail, level).map((p) => {
         const im = new THREE.InstancedMesh(p.geo, p.mat, ms.length);
         ms.forEach((m, i) => im.setMatrixAt(i, m));
+        // Sınır küresi bütün uçaklarla bir kez: kümeler bunun alt kümesi, sayı değişince yeniden hesaplanmaz
         im.computeBoundingSphere();
+        if (level) {
+          im.count = 0;
+          im.visible = false;
+        }
         this.parkedGroup.add(im);
-      }
+        return im;
+      }));
+      const r = parkedParts(kind, detail)[0].geo.boundingSphere?.radius ?? 10;
+      this.parkedSets.push({ r, ms, at: ms.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), lv: new Int8Array(ms.length), sets });
     }
   }
 }

@@ -688,7 +688,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     35 m'lik üçgenlere bölünür: eğimde ve tümsekte ortası toprağa gömülmez (2026-11-13; üssün düzleşen alanının kenarında 8 m'ye
     kadar gömülüyordu). Gövdeler (bina, hangar, fabrika) bölünmez. Daha sık bölme telefonda üçgeni çok artırıyor.
     - Park eden uçaklar `placeParked`: en yeni yarısı hangar ağzı, T2, çadır hangar, sığınak ve siperlere, kalanı
-      aprona. Tür başına InstancedMesh (`models.ts` `parkedParts`).
+      aprona. Tür başına InstancedMesh (`models.ts` `parkedParts`), üç görünüşte (2026-12-19): her uçak ekrandaki boyuna göre
+      yakın (tam model), orta (45 CSS px yarıçap altı: Blender modelinin seyrek kopyası) ya da uzak (10 px altı: cam, küçük parçalar
+      ve takım dışı küçük eklemler de yok) kümesinde (`structures.ts` `parkedLevels`, her kare; uçuştaki uçağın `LOD_PX` / `FINE_PX` kuralı ve
+      payı). Eskiden park eden her uçak uzaktan da tam modeldi (~30–60 bin üçgen): 22 uçaklı üsse 1,5 km'den bakışta kare 1,26 M →
+      0,68 M üçgen, çizim çağrısı 178 → 138; yakında görünüş aynı (scratchpad `ucak_bake/park_bak.cjs`).
   - `models.ts`: kodla üretilen parametrik uçaklar. Modelde `+x` sol kanat (burun `+z`, üst `+y`).
     - Araştırma ağacındaki bütün jetler üç görünüş çiziminden kurulur (ölçüler px/m ile çizimden okunur, fotoğrafla
       karşılaştırılır): `JetHull` kesit listesinden gövde, kanopi ve kanal yapar; `jetCanopy`, `jetFin`, `jetGear`,
@@ -738,6 +742,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yüzeye uzanır (2026-11-22; eskiden bombalar havada asılı görünüyordu).
     - Egzoz ve iz noktaları kendiliğinden motor kaportalarından bulunur; yanlış çıkan uçakta (yan yana motorlu Ar 234 C,
       B-57B, Tu-14) tanımda `emitters` ile verilir.
+    - Pervaneler (2026-12-19, kullanıcı: "uçakların çoğunun detayı çok az"; `bladeGeo`, `propPaint`): profilli, burgulu palalar
+      (kökte yuvarlak sap; geç dönem tek motorlu avcıda kürek pala, `pwide`), ülkenin boyasıyla: RAF ve ABD siyah pala sarı uç,
+      Luftwaffe RLM 70, Sovyet siyah, Japon ordusu kahve sarı uçlu, donanma önde çıplak metal arkası kızıl kahve, iki kırmızı şerit.
+      Dönerken disk dokusunda aynı renkte uç halkası (`discMaterial` uç rengine göre). Egzoz boruları ısıdan kararmış çelik, ağzı
+      isli; kokpit içi ülkenin iç boyasında (RAF gri-yeşil, ABD çinko kromat, RLM 66, Sovyet gri, Japon haki ve zeytin yeşili).
+    - Yıldız motor yüzü (2026-12-19; `radialEngineGeo`, tablo `RADIAL_FACES`): kaporta ağzının içinde kanatlı silindirler,
+      alüminyum kapaklar, külbütör kutuları ve çift itme çubukları, ateşleme halkası, dişli kutusu; çift sıralıda arka sıra arada
+      görünür. Düzen motor adından (`radialLayout`: 9 ya da 7 silindir, tek ya da çift sıra; Hercules ve Centaurus gömlek supaplı:
+      itme çubuğu yok; BMW 801 ve Kasei 23 fanlı; ASh-82, M-62 ve M-63 ağızda kapakçıklı). Yerleşim (ağzın iç yarıçapı, derinlik,
+      göbek) modelden ışınla ölçülüp tabloya yazıldı (`tools/ucak/yakin.mjs --motor-olc`; B-25, B-29, Blenheim, F6F ve F8F elle).
+      Fw 190, J2M ve Ki-43 kendi motor yüzleriyle tablo dışında, Il-4 ölçülemedi. Yalnız ayrıntılı modelin detay ağında (pişirilmez,
+      10 px altında çizilmez); tablodaki türde eski kaba silindir kutuları kalkar (`crudeCyl`; Düşük'te durur). Motor başına ~1–3,5
+      bin üçgen (P-47 +3,9 bin, B-29 +14 bin); tek motorlu avcıda yeni pervane +0,5–0,8 bin.
     - Görev eklemleri (2026-11-22, Ar 234 C-3 `ar234c`, B-57B `b57b`, Tu-14 `tu14`; çizim ve fotoğraftan sıfırdan kurulu):
       - Bomba kapakları: Tu-14 `bayL`/`bayR` (bölmenin kenarından menteşeli), B-57B döner kapı `bayRot` + üstündeki 8 bomba
         `bayBombs` (180° döner, bombalar dışarı gelir). Bomba koşusu başlayınca açılır, son bombadan 5 sn sonra kapanır.
@@ -771,7 +788,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         ekranda `LOD_PX` (45 CSS px yarıçap) altına inince ona geçer. Seyrek geometride sarım yüklemede normale uydurulur
         (`matchWinding`: oyunun bazı dönel gövdeleri içe sarımlı, iki yüzlü çizim).
       - Model ya da boya değişince: `doku.py` → `sikistir.py` + `dokular.mjs`, sonra ansiklopedi ve üretim görselleri (araçlar
-        Blender modelleriyle çizer).
+        Blender modelleriyle çizer). Hepsi birden: `tools/blender/hepsini_pisir.sh` (bkz. README).
+      - Okunur dikişler (2026-12-19): panel dikişleri ve perçinler doku pikselinden inceydi, oyunda kayboluyordu; `doku.py` doku
+        yoğunluğunu ölçüp dikişi, kabartmayı ve perçini ona göre büyütür (`TXO`, `SW`, `SG` en çok 3,6, `RW`), dikişlerde hafif kir.
+        Bütün uçaklar yeniden pişirildi. Göz denetimi `tools/ucak/yakin.mjs` (yakın çekim paftası, `--karsilastir` önce/sonra).
       - `geo_al.mjs` kaporta ölçülerini kaynaktan okur; okuyamadığı uçakta (`ar234c`, `tu14`) `doku.py` `META_FIX` verir. Nasel yeri
         `podAt(x)` çağrısının sayısından; yalnız yan işaretiyle (`podAt(1)`, `podAt(-1)`) çağıran uçakta `NX`'ten (2026-12-09'a dek
         1 m okunuyordu: Hs 129, Ki-21, Ki-45, Ki-67, Ki-102, Il-4 ve Tu-2'nin nasel boyası yanlış yerdeydi). Üç renkli
@@ -1796,6 +1816,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   (`audit/stills.mjs`, `audit/perf.mjs`; taban `audit/taban-2026-10-23.json`). Bkz. README.
 - `tools/sim/`: başsız simülasyon betikleri; radar, jet dönüşü ve iniş ölçümleri dahil (`node tools/sim/calistir.mjs <ad>`, bkz. README).
 - `tools/denetim/`: tarayıcıda görsel ve arayüz denetimi (radar paneli, ansiklopedi, haber e-postası, bina önce/sonra, push öncesi oyun denemesi; bkz. README).
+- `tools/ucak/` (2026-12-19): uçak modeli denetimi, model ya da doku değişince önce ve sonra çalıştırılır. `yakin.mjs`: yakın çekim
+  paftası (tam, burun, yan, kanat, takım, motor; Blender dokulu model), `--karsilastir` önce/sonra yan yana, `--ucgen` üçgen bütçesi
+  (ayrıntılı, detay ağı, sade ve park eden uçağın üç görünüşü), `--motor-olc` yıldız motor yerleşimi. Her araç kendi vite'ını ve
+  geçici tarayıcı profilini açar.
 - `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`), araştırma siluetleri (`plan/`) ve inşa menüsünün maketleri (`raf-*.webp`, `yapilar.mjs`), oyunun modellerinden.
 - `release/` (git dışı):
   - itch.io paketi;
