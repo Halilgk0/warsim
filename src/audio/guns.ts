@@ -224,6 +224,8 @@ export class GunVoice {
   private readonly slow: boolean;
   private alive = true;
   private readonly level: number;
+  /** Seriden seriye hafif hız ve perde farkı (±%2; kullanıcı: "çeşitlilik kat", 2026-12-19): her seri aynı kaydın kopyası gibi duyulmasın. */
+  private readonly tune = 0.98 + Math.random() * 0.04;
   /** Sesin açıldığı an (bağlam saati; uzaktaki seri gecikmeyle başlar). */
   private readonly begin: number;
 
@@ -297,6 +299,7 @@ export class GunVoice {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    src.playbackRate.value = this.tune;
     const g = this.ctx.createGain();
     src.connect(g);
     g.connect(this.lp);

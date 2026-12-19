@@ -142,6 +142,12 @@ export class EngineVoice {
   private readonly jet: boolean;
   /** İkinci kümenin devir farkı (uçağa özgü, %0,6–1,6). */
   private readonly detune: number;
+  /**
+   * Uçağa özgü devir (±%2) ve tını (tiz süzgeci ×0,88–1,08) farkı: motorlar hiç aynı devirde dönmez; aynı tipten bir kol tek kaydın
+   * kopyaları gibi değil, birbirine karışan ayrı motorlar gibi duyulur (kullanıcı: "çeşitlilik kat", 2026-12-19).
+   */
+  private readonly tune: number;
+  private readonly tone: number;
   private readonly layered: boolean;
   /** Ana döngünün kaydı (dalgalı uğultu kopyası da bundan). */
   private readonly main: Sample;
@@ -174,6 +180,8 @@ export class EngineVoice {
     // Yeni jet kayıtları eskisinden koyu (gürleme): aynı gürlük için jet +1,5 dB
     this.level = this.jet ? 1.05 * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
     this.detune = 0.006 + ((ac.id * 2654435761) % 1000) / 1000 * 0.01;
+    this.tune = 0.98 + (((ac.id * 40503 + 977) % 1009) / 1009) * 0.04;
+    this.tone = 0.88 + (((ac.id * 69069 + 331) % 997) / 997) * 0.2;
     if (s.id === 'ju87b') {
       const sm = sound.sample('stuka');
       if (sm) this.siren = new LoopVoice(ctx, sm, dest, rev, 0.2);
@@ -217,7 +225,8 @@ export class EngineVoice {
       ? (this.layered ? 0.9 + 0.15 * spool : 0.8 + 0.3 * spool)
       : (this.layered ? 0.96 + 0.06 * spool : 0.9 + 0.16 * spool) + (ac.engine.wep ? 0.03 : 0);
     const dop = ear.doppler(ac.pos, ac.velocity(_vel));
-    const rate = this.baseRate * rpm * dop;
+    const rate = this.baseRate * this.tune * rpm * dop;
+    lpMul *= this.tone;
     if (this.lo) {
       // Eşit güçte geçiş: düşük gazda rölanti katmanı, yükseldikçe tam güç
       const k = clamp((spool - 0.25) / 0.6, 0, 1);
