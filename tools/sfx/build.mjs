@@ -27,11 +27,12 @@ function fade(x, inS = 0.005, outS = 0.05) {
   for (let i = 0; i < b && i < y.length; i++) y[y.length - 1 - i] *= Math.pow(i / b, 1.5);
   return y;
 }
-/** İkinci dereceden süzgeç (RBJ): 'hp' | 'lp'. */
+/** İkinci dereceden süzgeç (RBJ): 'hp' | 'lp' | 'notch' (dar çentik: şebeke uğultusu, kamera tonu). */
 function biquad(x, type, f, q = 0.707) {
   const w = (2 * Math.PI * f) / SR, al = Math.sin(w) / (2 * q), c = Math.cos(w);
   let b0, b1, b2;
   if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+  else if (type === 'notch') { b0 = 1; b1 = -2 * c; b2 = 1; }
   else { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
   const a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
   const y = new Float32Array(x.length);
@@ -215,6 +216,7 @@ function bedLoop(name, id, t0, t1, len, o = {}) {
 function engineLoop(name, id, t0, t1, len, o = {}) {
   let x = load(id);
   x = biquad(cut(x, t0 - 1, t1 + 1), 'hp', o.hp ?? 35);
+  for (const f of [o.notch ?? []].flat()) x = biquad(x, 'notch', f, 12);
   const b = stableStart(x, 1, t1 - t0 + 1, len + 0.35);
   let y = makeLoop(x, b.t, len);
   if (o.lp) y = biquad(y, 'lp', o.lp);
@@ -225,6 +227,24 @@ engineLoop('eng_inline', 142898, 36, 70, 4.0);
 engineLoop('eng_radial', 143556, 1.5, 16.5, 4.0);
 engineLoop('eng_bomber', 437863, 4, 31, 5.0, { lp: 7000 });
 engineLoop('eng_jet', 704945, 28, 100, 4.0);
+// Motor aileleri (2026-12-19): rölanti ya da düşük güç (_lo) ve tam güç (_hi); oyun gaza göre birinden ötekine geçer
+// (audio/engines.ts). Düşük güç 2 dB kısık. Dönemin her motorunun özgür kaydı yok: Jumo 004 / BMW 003 yerine başka bir erken jet.
+engineLoop('eng_merlin_lo', 142897, 8.1, 12.1, 2.8, { rms: -18 }); // Spitfire Mk Vc ve Mk IXe taksi (Merlin)
+engineLoop('eng_merlin_hi', 143561, 13.4, 16.4, 2.4); // P-51B kalkış gücü (Packard Merlin)
+engineLoop('eng_db_lo', 142898, 12.0, 18.5, 4.0, { rms: -18 }); // Bf 109E-3 (DB 601) düşük güç
+engineLoop('eng_db_hi', 142898, 49.5, 54.5, 4.0); // aynı motor, en yüksek devir
+engineLoop('eng_rbig_lo', 143563, 15.0, 19.4, 3.4, { rms: -18 }); // Fw 190 A-5 (BMW 801) taksi rölantisi
+engineLoop('eng_rbig_hi', 143559, 26.1, 29.1, 2.4); // B-25J kalkış koşusu (R-2600)
+engineLoop('eng_rsmall_lo', 437802, 40.5, 46.5, 4.0, { rms: -18, notch: 60.3 }); // DC-3 (R-1830) rölanti; şebeke uğultusu süzülür
+engineLoop('eng_rsmall_hi', 256042, 22.0, 28.0, 4.0); // Ju 52/3m (BMW 132) tırmanış
+engineLoop('eng_bomber4', 437850, 129.0, 135.0, 5.0); // B-17 dört motor, dışarıdan, seyir
+engineLoop('eng_jcf_lo', 437896, 16.0, 19.5, 2.8, { rms: -18 }); // F-80 (J33) taksi
+engineLoop('eng_jcf_hi', 437913, 13.6, 18.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
+engineLoop('eng_jax0_lo', 437891, 23.0, 28.0, 4.0, { rms: -18 }); // erken jet rölantisi (çok tonlu)
+engineLoop('eng_jax0_hi', 437911, 73.0, 78.0, 4.0); // jet tam güç uğultusu
+engineLoop('eng_jax_lo', 437909, 90.0, 95.0, 4.0, { rms: -18 }); // eksenel jet rölantisi
+engineLoop('eng_jax_hi', 437886, 16.0, 21.0, 4.0); // sürekli jet gürültüsü
+engineLoop('airflow', 438883, 41.5, 46.5, 4.0, { hp: 150, rms: -20 }); // hava akımı (izlenen uçakta, hızla artar)
 
 // ---------------------------------------------------------------- geçişler (yakından geçen uçak)
 function flyby(name, id, t0, t1, o = {}) {
@@ -249,8 +269,17 @@ flyby('fly_bomber2', 162240, 0, 22.7);
 flyby('fly_jet1', 536809, 0, 7.2);
 flyby('fly_jet2', 40625, 0, 30.8);
 flyby('fly_inline3', 170477, 1, 16);
-// Roket ateşlemesi: jet geçişinin başındaki hışırtı
-save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.01, 0.6), -2), { src: [536809], kbps: 80 });
+flyby('fly_inline4', 143561, 12.8, 21.5); // P-51 kalkışta geçiş
+flyby('fly_radial3', 191009, 24, 45); // T-6 Texan
+flyby('fly_bomber3', 142887, 14, 34); // B-25 kalkıştan sonra tepeden
+flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
+{
+  // Roket ateşlemesi (2026-12-19): gerçek bir havai fişek roketinin kalkışı (ateşleme, Doppler'le düşen hışırtı), altında ağır
+  // roket motorunun uğultusu
+  const ig = biquad(cut(load(840511), 0.0, 2.05), 'hp', 120);
+  const roar = fade(biquad(biquad(cut(load(854469), 0.3, 2.2), 'lp', 1400), 'hp', 50), 0.15, 0.9);
+  save('rocket', levelPeak(fade(mix(2.05, [[levelPeak(ig, 0), 0, 1], [levelPeak(roar, 0), 0.12, 0.35]]), 0.003, 0.6), -2), { src: [840511, 854469], kbps: 80 });
+}
 
 // ---------------------------------------------------------------- silahlar
 {
@@ -297,13 +326,90 @@ save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.
   const ar = biquad(load(182822), 'hp', 30);
   save('aa_heavy3', levelPeak(soft(fade(cut(ar, 7.39, 9.2), 0.002, 0.8)), -1), { src: [182822] });
 
-  // Geçici atış bankaları (2026-12-19; yeni kayıtlar gelene dek eski kaynaklardan): oyun seriyi silahın gerçek atış hızında ve
-  // namlu sayısıyla kendisi kurar (audio/guns.ts). Uzak bankası ve yeni kuyruklar yeni kayıtlarla gelecek.
-  saveBank('gb_mg', mgBank, { src: [160773] });
-  saveBank('gb_hmg', hmgBank, { src: [668071, 169170] });
-  saveBank('gb_c20', c20Bank, { src: [260939] });
-  saveBank('gb_c30', acBank.map((b) => resample(b, 0.82)), { src: [854186] });
-  saveBank('gb_c37', [0.0, 0.28, 0.555].map((t) => fade(resample(cut(ax, t + 0.002, t + 0.275), 0.72), 0.002, 0.12)), { src: [854186] });
+  // Gerçek atış bankaları (2026-12-19): oyun seriyi silahın gerçek atış hızında ve namlu sayısıyla kurar (audio/guns.ts).
+  // Yakın (gb_), uzak (gf_; kamera 300 m–1,8 km arasında birinden ötekine geçer) ve seri sonu yankısı (gt_). Dönemin uçak
+  // silahlarının özgür ve temiz kaydı yok: kaynakların çoğu bugünün benzer çaplı silahları ve eski film arşivinin kayıtları.
+  // Atış, bir sonrakinin hemen öncesine dek (en çok max sn): seri kaydında bir sonraki atış dilime sızmasın.
+  const upTo = (x, ts, max, gap = 0.004) => ts.map((t, i) => shot(x, Math.max(0.003, t), Math.min(max, (ts[i + 1] ?? t + 9) - t - gap)));
+  const every = (a, n) => a.filter((_, i) => i % n === 0);
+  // Tüfek çaplı makineli, yakın: aynı kaynaktan iki seri (ikincisinde kameranın 5,8 kHz tonu süzülür)
+  const m1 = biquad(load(482121), 'hp', 70);
+  const m2 = biquad(biquad(load(482122), 'hp', 70), 'notch', 5800, 6);
+  const gbMg = [
+    ...upTo(m1, [0.092, 0.19, 0.291, 0.392, 0.491, 0.591, 0.69, 0.895, 0.994, 1.092, 1.191, 1.285], 0.09),
+    ...upTo(m2, [0.114, 0.202, 0.287, 0.378, 0.468, 0.555, 0.642, 0.728, 0.822, 0.907, 0.993, 1.079, 1.168, 1.257, 1.341], 0.085),
+  ];
+  // 12,7 mm, yakın: Humvee'deki .50 tek atışları, Avenger'in M3P'sinin seriden önceki atışı, .50 BMG çatlaması
+  const h1 = biquad(load(76361), 'hp', 45), h2 = biquad(load(76362), 'hp', 45), h3 = biquad(load(160355), 'hp', 45), h4 = biquad(load(668071), 'hp', 45);
+  const gbHmg = [
+    ...upTo(h1, [0.143, 0.216], 0.2), ...upTo(h1, [2.174, 2.328, 2.403, 2.943], 0.2),
+    ...upTo(h2, [0.173, 0.231, 0.472, 0.713, 0.924, 1.151], 0.2), shot(h3, 0.63, 0.092), shot(h4, 0.018, 0.2),
+  ];
+  // 20–25 mm, yakın: M242 tek atışları (4,25–4,85 ve 5,2–5,5 sn'de başka silah var: alınmaz)
+  const k1 = biquad(load(162262), 'hp', 40);
+  const gbC20 = [
+    ...upTo(k1, [0.277, 0.537], 0.22), ...upTo(k1, [1.428, 1.693, 1.955], 0.22), ...upTo(k1, [2.527, 2.852], 0.22),
+    shot(k1, 3.873, 0.22), shot(k1, 5.02, 0.17), shot(k1, 5.814, 0.22),
+  ];
+  // 30 mm, yakın: Mk 46 serisinin tek atışları (ilk saniyede kırpılma, 10,5 sn'den sonra gemi gürültüsü: alınmaz) + tek atış
+  const k3 = biquad(load(162259), 'hp', 35);
+  const on30 = [1.078, 1.375, 1.669, 1.967, 2.259, 2.55, 2.839, 3.129, 3.421, 3.709, 4.002, 4.291, 4.58, 4.872, 5.163, 5.452,
+    5.742, 6.031, 6.32, 6.61, 6.893, 7.182, 7.471, 7.76, 8.048, 8.337, 8.632, 8.921, 9.212, 9.499, 9.784, 10.072];
+  const k58 = biquad(load(162258), 'hp', 35);
+  const gbC30 = [...every(upTo(k3, on30, 0.25), 3), shot(k58, 0.047, 0.3)];
+  // 37 mm ve üstü, yakın: 30 mm'nin keskin atışı pes (gövde) + gerçek 37 mm tanksavarın gürlemesi (eski film arşivi;
+  // 0,4–3,3 sn konuşma: alınmaz)
+  const at = biquad(load(675587), 'hp', 40);
+  const crack = [shot(k58, 0.047, 0.3), shot(k3, on30[5], 0.25), shot(k3, on30[17], 0.25)].map((c) => levelPeak(resample(c, 0.72), 0));
+  const boom = [[3.395, 0.9], [7.819, 1.1], [8.975, 0.9]].map(([t, l]) => levelPeak(fade(cut(at, t - 0.003, t + l), 0.004, 0.5), 0));
+  const gbC37 = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const c = crack[(i + j) % 3];
+    gbC37.push(mix(Math.max(c.length, boom[i].length + 0.004 * SR) / SR, [[c, 0, 1], [boom[i], 0.004, 0.55]]));
+  }
+  console.log(`yakın bankalar: mg ${gbMg.length}, hmg ${gbHmg.length}, 20mm ${gbC20.length}, 30mm ${gbC30.length}, 37mm ${gbC37.length}`);
+  saveBank('gb_mg', gbMg, { src: [482121, 482122] });
+  saveBank('gb_hmg', gbHmg, { src: [76361, 76362, 160355, 668071] });
+  saveBank('gb_c20', gbC20, { src: [162262] });
+  saveBank('gb_c30', gbC30, { src: [162259, 162258] });
+  saveBank('gb_c37', gbC37, { src: [162258, 162259, 675587] });
+
+  // Uzak bankalar: tüfek çaplı (uzaktan Bren, ~450 atış/dk), 12,7 mm (Avenger'in serisi, uzaktan ve yankılı),
+  // 20–40 mm (uzaktan boğuk 25 mm tek atışlar; 30 ve 37 mm için pes), 37 mm tanksavar gürlemesi
+  const fb = biquad(load(675591), 'hp', 60);
+  const onF = [[0.1, 1.7], [5.9, 7.3], [11.6, 13.0], [18.3, 19.7]].flatMap(([a, b]) => onsets(fb, a, b, 6, 0.1));
+  const gfMg = every(upTo(fb, onF, 0.14), Math.max(1, Math.floor(onF.length / 16)));
+  const gfHmg = upTo(h3, [0.63, 0.726, 0.819, 0.895, 0.967, 1.035, 1.1, 1.165, 1.236, 1.306, 1.374, 1.441, 1.504, 1.572, 1.636,
+    1.702, 1.77, 1.835, 1.901, 1.965, 2.026, 2.09, 2.153, 2.217, 2.278], 0.075, 0.002);
+  const d = [854183, 854184, 854185].map((id) => biquad(load(id), 'hp', 35));
+  const dx = biquad(load(854186), 'hp', 35);
+  const far25 = [shot(d[0], 0.003, 0.45), shot(d[1], 0.008, 0.45), shot(d[2], 0.003, 0.45), ...upTo(dx, [0.003, 0.279, 0.557], 0.45)];
+  console.log(`uzak bankalar: mg ${gfMg.length} (${onF.length} atış bulundu), hmg ${gfHmg.length}, 20–40 mm ${far25.length}`);
+  saveBank('gf_mg', gfMg, { src: [675591] });
+  saveBank('gf_hmg', gfHmg, { src: [160355] });
+  saveBank('gf_c20', far25, { src: [854183, 854184, 854185, 854186] });
+  saveBank('gf_c30', far25.map((s) => resample(s, 0.85)), { src: [854183, 854184, 854185, 854186] });
+  saveBank('gf_c37', [...boom, ...far25.slice(0, 3).map((s) => resample(s, 0.7))], { src: [675587, 854183, 854184, 854185] });
+
+  // Seri sonu yankısı: uzaktan Maxim serilerinin doğal sönümü (4 sn), topta gürlemenin sönümü
+  const mt = biquad(load(160771), 'hp', 50);
+  [[10.0, 14.0], [20.95, 24.9], [28.0, 31.9]].forEach(([a, b], i) => save(`gt_mg${i + 1}`, levelPeak(fade(cut(mt, a, b), 0.02, 1.2), -6), { src: [160771] }));
+  const ct = biquad(load(675613), 'hp', 35);
+  save('gt_can1', levelPeak(fade(cut(at, 3.75, 6.1), 0.03, 1.0), -6), { src: [675587] });
+  save('gt_can2', levelPeak(fade(cut(at, 9.33, 11.5), 0.03, 1.0), -6), { src: [675587] });
+  save('gt_can3', levelPeak(fade(cut(ct, 3.75, 6.95), 0.03, 1.2), -6), { src: [675613] });
+
+  // Yakından geçen mermi (izlenen uçağa ateş edilirken): .50 Browning'in hedef ucundaki kaydından "vız" (altındaki gümleme alınmaz)
+  const zx = biquad(load(675602), 'hp', 500);
+  const zips = [2.379, 3.006, 3.592, 4.207, 4.78, 5.371, 5.938].map((t) => fade(cut(zx, t - 0.004, t + 0.12), 0.003, 0.05));
+  zips.map((z, i) => [peakOf(z), i]).sort((a, b) => b[0] - a[0]).slice(0, 4)
+    .forEach(([, i], k) => save(`whiz${k + 1}`, levelPeak(zips[i], -2), { src: [675602] }));
+  // Metale isabet: gerçek mermilerin sac levhaya vuruşu, kısa kesilir (ince gövde sacı)
+  const hx = biquad(load(835914), 'hp', 200);
+  const hits = [0.136, 1.834, 3.482, 4.954, 6.383, 8.231, 10.765, 12.457, 13.793, 15.523, 17.707, 19.25, 20.766, 22.526, 23.809,
+    25.603, 27.184, 28.771, 29.827, 31.133, 32.485, 33.758, 35.372, 36.578, 37.883, 39.066, 40.252, 41.428, 42.674]
+    .map((t) => fade(cut(hx, t - 0.002, t + 0.13), 0.001, 0.07));
+  saveBank('hit_metal', every(hits, 2), { src: [835914] });
 }
 
 // ---------------------------------------------------------------- patlamalar
