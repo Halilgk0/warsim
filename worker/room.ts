@@ -879,7 +879,8 @@ export class RoomServer extends DurableObject<RoomEnv> {
     }
     if (!this.peers().some((p) => p.loaded !== null)) return;
     const n = ++s.turn;
-    const msg: Extract<ServerMsg, { t: 'turn' }> = { t: 'turn', n, s: s.speed * STEPS_PER_TURN };
+    // at: sunucunun saati; istemciler koruma süresini bununla ölçer (her cihazda aynı turda dolar)
+    const msg: Extract<ServerMsg, { t: 'turn' }> = { t: 'turn', n, s: s.speed * STEPS_PER_TURN, at: Date.now() };
     if (this.queue.length) msg.c = this.queue.splice(0);
     if (this.events.length) msg.e = this.events.splice(0);
     // Oyundakiler ve izleyiciler (kaydını bekleyen de: kaydın turundan sonrakileri sırada tutar)

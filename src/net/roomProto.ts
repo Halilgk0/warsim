@@ -134,7 +134,7 @@ export type ServerMsg =
   /** Kaldığın yerden: ardından kaçırılan turlar gelir. */
   | { t: 'resumed'; turn: number; epoch: number }
   | { t: 'snap'; id: number; i: number; n: number; d: string; turn: number }
-  | { t: 'turn'; n: number; s: number; c?: [number, unknown][]; e?: TurnEvent[] }
+  | { t: 'turn'; n: number; s: number; at?: number; c?: [number, unknown][]; e?: TurnEvent[] }
   | { t: 'saveNow'; turn: number }
   | { t: 'renamed'; name: string }
   | { t: 'deleted' }

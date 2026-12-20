@@ -18,7 +18,7 @@ import { gunzip, gzip } from '../net/api';
 import { getRoomSave, putRoomSave } from '../net/friends';
 import type { RoomClient, TurnMsg } from '../net/room';
 import { HASH_EVERY, STEPS_PER_TURN, type LobbyState, type RoomAsk, type RoomStart, type TurnEvent } from '../net/roomProto';
-import type { RoomInfo } from '../net/social';
+import { ROOM_SHIELD_MS, type RoomInfo } from '../net/social';
 import { setupCampaign } from '../sim/campaign';
 import { MAP_BASE, type SiteDef } from '../sim/mapData';
 import type { NationId } from '../sim/nations';
@@ -110,6 +110,8 @@ export class RoomSession {
   /** Oyundan ayrılmış insan taraflar (olaylarla değişir). */
   private away = new Set<number>();
   private lastTurnAt = performance.now();
+  /** Son turun sunucu saati (ms; koruma süresi ve kalan süre). */
+  private lastAt = 0;
   private stalled = false;
   private conn: 'open' | 'retry' = 'open';
   private saving = false;
@@ -396,7 +398,7 @@ export class RoomSession {
     for (let i = w.commanders.length - 1; i >= 0; i--) if (w.commanders[i].team < humans) w.commanders.splice(i, 1);
     for (const t of w.teams) if (t.id < humans) t.ai = false;
     // Ayrılmış insan taraflar kayıttan (dönüş/ayrılış olayları yüklemeden sonraki ilk turda gelir)
-    this.away = new Set(away ?? w.teams.filter((t) => t.id < humans && t.shield).map((t) => t.id));
+    this.away = new Set(away ?? w.teams.filter((t) => t.id < humans && (t.shield || t.awayAt !== undefined)).map((t) => t.id));
     this.world = w;
     // İzlerken kaydın turundan sonra gelmiş turlar sırada kalır (kayıt gelene dek birikenler)
     const kept = this.watching ? this.queue.filter((t) => t.n > turn) : [];
@@ -588,9 +590,10 @@ export class RoomSession {
     const told: string[] = [];
     inSim(w, () => {
       for (const e of t.e ?? []) {
-        const text = this.event(w, e);
+        const text = this.event(w, e, t.at);
         if (text) told.push(text);
       }
+      if (t.at) this.shieldClock(w, t.at, told);
       for (const [seat, cmd] of t.c ?? []) this.host.run(seat, cmd);
     });
     // İzlerken bildirim yok (lobi oyuncu listesini gösterir)
@@ -635,8 +638,8 @@ export class RoomSession {
     }
   }
 
-  /** Ayrılan ya da dönen oyuncu. Oyuncuya söylenecek metni döndürür (durum değiştiyse). */
-  private event(w: World, e: TurnEvent): string {
+  /** Ayrılan ya da dönen oyuncu (at: turun sunucu saati). Oyuncuya söylenecek metni döndürür (durum değiştiyse). */
+  private event(w: World, e: TurnEvent, at?: number): string {
     const seat = e.seat;
     const team = w.teams[seat];
     const p = this.start.players[seat];
@@ -644,6 +647,8 @@ export class RoomSession {
     if (e.k === 'away') {
       if (this.away.has(seat)) return '';
       this.away.add(seat);
+      // Ayrılış anı (saatsiz eski turda bir sonraki saatli turda başlar: shieldClock)
+      if (at) team.awayAt = at;
       const guard = this.start.settings.shield !== false;
       if (guard) {
         team.shield = true;
@@ -652,17 +657,46 @@ export class RoomSession {
           if (f.team === seat && (f.phase === 'formup' || f.phase === 'enroute' || f.phase === 'action' || f.phase === 'egress')) w.recallFlight(f);
         }
       }
-      const text = guard ? L(`${p.name} oyundan ayrıldı; üsleri ve yapıları korumada.`, `${p.name} left the game; their bases and buildings are protected.`)
+      const text = guard ? L(`${p.name} oyundan ayrıldı; üsleri ve yapıları 24 saat korumada.`, `${p.name} left the game; their bases and buildings are protected for 24 hours.`)
         : L(`${p.name} oyundan ayrıldı.`, `${p.name} left the game.`);
       w.log(text, null, 'info');
       return seat === this.seat ? '' : text;
     }
     const had = this.away.delete(seat);
     team.shield = false;
+    delete team.awayAt;
     if (!had) return '';
     const text = L(`${p.name} oyuna döndü.`, `${p.name} is back in the game.`);
     w.log(text, null, 'info');
     return seat === this.seat ? '' : text;
+  }
+
+  /**
+   * Koruma en çok ROOM_SHIELD_MS (24 saat, gerçek saat): sunucu her tura saatini koyar (her cihazda aynı), ayrılış anı dünyada
+   * (Team.awayAt, kayıtta). Süre dolunca koruma kalkar: taraf saldırıya açılır, botlar yeniden hedef alır. Tur başında, sırayla.
+   */
+  private shieldClock(w: World, at: number, told: string[]): void {
+    this.lastAt = at;
+    for (let seat = 0; seat < this.start.players.length; seat++) {
+      if (!this.away.has(seat)) continue;
+      const team = w.teams[seat];
+      if (!team) continue;
+      // Saatsiz eski turda ya da ayrılış anı olmayan eski kayıtta süre şimdi başlar
+      if (team.awayAt === undefined) team.awayAt = at;
+      if (!team.shield || at - team.awayAt < ROOM_SHIELD_MS) continue;
+      team.shield = false;
+      const name = this.start.players[seat]?.name ?? team.name;
+      const text = L(`${name} 24 saattir oyunda yok: üslerinin ve yapılarının koruması kalktı.`, `${name} has been away for 24 hours: their bases and buildings are no longer protected.`);
+      w.log(text, null, 'info');
+      if (seat !== this.seat) told.push(text);
+    }
+  }
+
+  /** Korumadaki tarafın kalan koruma süresi (ms; korumada değilse ya da saat bilinmiyorsa null). */
+  shieldLeft(team: number): number | null {
+    const t = this.world?.teams[team];
+    if (!t?.shield || t.awayAt === undefined || !this.lastAt) return null;
+    return Math.max(0, ROOM_SHIELD_MS - (this.lastAt - t.awayAt));
   }
 
   // ------------------------------------------------------------------ kayıt

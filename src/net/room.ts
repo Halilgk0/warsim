@@ -16,6 +16,8 @@ const PING_MS = 15000;
 export interface TurnMsg {
   n: number;
   s: number;
+  /** Sunucunun saati (ms): koruma süresi bununla ölçülür (2026-12-20 öncesi turlarda yok). */
+  at?: number;
   c?: [number, unknown][];
   e?: TurnEvent[];
 }

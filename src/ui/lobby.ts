@@ -402,7 +402,7 @@ export class LobbyBox {
         : set.access === 'invite' ? L(' Odaya davetle ya da kurucunun izniyle girilir.', ' Players join by invite or with the host\'s permission.')
         : L(' Kurucunun her arkadaşı arkadaş listesinden girebilir.', ' Any friend of the host can join from their friends list.');
       return `${map}<p class="oda-rule">${set.shield !== false
-        ? L('Oyundan ayrılanın tarafını kimse yönetmez; üsleri ve yapıları o dönene dek hasar almaz.', 'Nobody runs the side of a player who leaves; their bases and buildings take no damage until they come back.')
+        ? L('Oyundan ayrılanın tarafını kimse yönetmez; üsleri ve yapıları o dönene dek, en çok 24 saat, hasar almaz.', 'Nobody runs the side of a player who leaves; their bases and buildings take no damage until they come back, for up to 24 hours.')
         : L('Oyundan ayrılanın tarafını kimse yönetmez; üsleri ve yapıları saldırıya açık kalır.', 'Nobody runs the side of a player who leaves; their bases and buildings stay open to attack.')}${entry}</p>`;
     }
     const seg = (name: string, vals: number[], cur: number, label: (v: number) => string, dis?: (v: number) => boolean) =>
@@ -419,7 +419,7 @@ export class LobbyBox {
       <div class="oda-set"><span class="oda-k">${L('Giriş', 'Entry')}</span><div class="seg oda-seg">
         <button class="${set.access !== 'invite' ? 'active' : ''}" data-oda="access" data-v="friends" title="${L('Arkadaşların arkadaş listesinden doğrudan girer', 'Your friends join straight from their friends list')}">${L('Her arkadaş girebilir', 'Any friend can join')}</button>
         <button class="${set.access === 'invite' ? 'active' : ''}" data-oda="access" data-v="invite" title="${L('Davet ettiğin ya da izin verdiğin girer', 'Only players you invite or allow can join')}">${L('Davetle girilir', 'Invite only')}</button></div></div>
-      <label class="oda-check" title="${L('Oyundan ayrılanın tarafını kimse yönetmez. Açıkken o dönene dek yapıları hasar almaz, uçaksavarı ateş etmez, havadaki kolları üsse döner ve botlar ona saldırmaz.', 'Nobody runs the side of a player who leaves. When on, until they come back their buildings take no damage, their guns hold fire, their flights return to base and bots leave them alone.')}"><input type="checkbox" data-oda="shield"${set.shield !== false ? ' checked' : ''}><span>${L('Oyundan ayrılanın üsleri ve yapıları korunsun', 'Protect the bases and buildings of a player who leaves')}</span></label>`;
+      <label class="oda-check" title="${L('Oyundan ayrılanın tarafını kimse yönetmez. Açıkken o dönene dek, en çok 24 saat, yapıları hasar almaz, uçaksavarı ateş etmez, havadaki kolları üsse döner ve botlar ona saldırmaz.', 'Nobody runs the side of a player who leaves. When on, until they come back (up to 24 hours) their buildings take no damage, their guns hold fire, their flights return to base and bots leave them alone.')}"><input type="checkbox" data-oda="shield"${set.shield !== false ? ' checked' : ''}><span>${L('Oyundan ayrılanın üsleri ve yapıları korunsun', 'Protect the bases and buildings of a player who leaves')}</span></label>`;
   }
 
   private footHtml(players: LobbyPlayer[], seats: number, host: boolean): string {

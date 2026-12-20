@@ -265,8 +265,12 @@ export class LeftPanel {
   private head(s: Structure): string {
     const st = s.destroyed ? `<span class="bad">${L('yıkık', 'destroyed')}</span>` : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : L(`sağlam ${pct(s.hp / s.maxHp)}`, `${pct(s.hp / s.maxHp)} intact`);
     // Çok oyunculu: sahibi oyundan ayrıldı, o dönene dek hasar almaz
-    const guard = !s.destroyed && this.game.world.teams[s.team]?.shield
-      ? ` · <span title="${L('Sahibi oyundan ayrıldı; o dönene dek hasar almaz', 'Its owner left the game; it takes no damage until they come back')}">${L('korumada', 'protected')}</span>` : '';
+    const left = !s.destroyed && this.game.world.teams[s.team]?.shield ? this.game.session?.shieldLeft(s.team) ?? -1 : null;
+    const hrs = (ms: number) => ms >= 3600000 ? L(`${Math.ceil(ms / 3600000)} sa`, `${Math.ceil(ms / 3600000)} h`)
+      : L(`${Math.max(1, Math.ceil(ms / 60000))} dk`, `${Math.max(1, Math.ceil(ms / 60000))} min`);
+    const guard = left === null ? ''
+      : ` · <span title="${L('Sahibi oyundan ayrıldı; o dönene dek, en çok 24 saat, hasar almaz', 'Its owner left the game; it takes no damage until they come back, for up to 24 hours')}">${left >= 0
+        ? L(`korumada, ${hrs(left)} kaldı`, `protected, ${hrs(left)} left`) : L('korumada', 'protected')}</span>`;
     return `
       <div class="panel-head">
         <button class="icon" data-act="back" title="${L('Geri (Esc)', 'Back (Esc)')}">‹</button>

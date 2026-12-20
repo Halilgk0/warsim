@@ -139,6 +139,11 @@ export const ROOM_SIDES_MAX = 5;
  * bir kez canlı kayıt yollar (telefonda kısa takılma): sınır onu korur.
  */
 export const ROOM_WATCHERS_MAX = 6;
+/**
+ * Oyundan ayrılanın koruması en çok bu kadar sürer (gerçek saat; kullanıcı kararı 2026-12-20: dönmeyen oyuncu oyunun bitmesini
+ * engellemesin). Süre sunucunun tur saatiyle ölçülür (her cihazda aynı turda dolar); oda boşken geçen süre de sayılır.
+ */
+export const ROOM_SHIELD_MS = 24 * 3600 * 1000;
 export const ROOM_SIZES = [150000, 200000, 300000] as const;
 
 /** Sunucuya gelen ayarları düzeltir (geçersizse makul değer). */

@@ -1819,8 +1819,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     yapıları hasar almaz (`world.ts` `damageStructure`, `explodeGround`: hangardaki uçaklar da), uçaksavarı ateş etmez, alarm kolu
     kalkmaz, tekrarlanan görevleri bekler (`standing.ts`), görevdeki kolları üsse döner; botlar (`commander.ts` `pickFoe`,
     `strikeTarget`) ve planlayıcının hedef listesi onu almaz, bilgi panelinde "korumada". Dönünce kalkar; ötekilere bildirim ve günlük
-    satırı. Korumadaki taraf elenemez: dönmeyen oyuncu oyunun bitmesini engeller. Ayrılanı bot yöneten eski oda kayıtlarında o botlar
-    yüklenince kalkar (`session.ts` `attach`).
+    satırı. Koruma en çok 24 saat (gerçek saat, `social.ts` `ROOM_SHIELD_MS`; kullanıcı kararı, dönmeyen oyuncu oyunun bitmesini
+    engellemesin): sunucu her tura saatini koyar (`turn.at`), ayrılış anı dünyada (`Team.awayAt`, kayıtta), süre `session.ts`
+    `shieldClock` ile tur başında her cihazda aynı turda dolar; oda boşken geçen süre de sayılır. Bilgi panelinde kalan süre. Oyunda
+    olmayanın tekrarlanan görevleri koruma kalksa da bekler. Ayrılanı bot yöneten eski oda kayıtlarında o botlar yüklenince kalkar
+    (`session.ts` `attach`).
   - Lobide canlı izleme (2026-12-20, `mp/liveSnap.ts`, `{t:'watch'}`): oda kaydı havadaki kolları, mermileri ve pilot beyinlerini
     saklamadığı için yöneten cihaz sessizce kayıpsız canlı kayıt yollar (dünyası yerinde kalır, kimse beklemez); izleyici kaydın
     turundan sonraki turlarla oynayanlarla bit bit aynı yürür, "Oyuna gir" aynı dünyayla sürer (`joined`, yükleme yok). Oyunda kimse

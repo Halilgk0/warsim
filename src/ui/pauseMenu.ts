@@ -226,10 +226,9 @@ export class PauseMenu {
     const g = this.game;
     const s = g.session!;
     const w = g.world;
-    const guard = s.start.settings.shield !== false;
     const rows = s.start.players.map((p, seat) => {
       const on = s.playingNow.has(p.id);
-      const state = on ? L('oynuyor', 'playing') : guard ? L('ayrıldı, üsleri korumada', 'left, bases protected') : L('ayrıldı', 'left');
+      const state = on ? L('oynuyor', 'playing') : w.teams[seat]?.shield ? L('ayrıldı, üsleri korumada', 'left, bases protected') : L('ayrıldı', 'left');
       return `<div class="pm-room-row" style="--tc:${TEAM_SITES[seat]?.color ?? '#888'}"><b>${esc(p.name)}${seat === s.seat ? ` <span class="me">${L('(sen)', '(you)')}</span>` : ''}</b>
         <small>${esc(nationName(p.nation))}</small><small class="${on ? 'on' : ''}">${state}</small></div>`;
     }).join('');
@@ -274,7 +273,7 @@ export class PauseMenu {
       const guard = g.session.start.settings.shield !== false;
       body = `<h2>${L('Odadan çık', 'Leave the room')}</h2>
         <p class="muted">${guard
-          ? L('Oyun öbür oyuncularla sürer. Sen yokken tarafını kimse yönetmez: üslerin ve yapıların hasar almaz, havadaki kolların üsse döner. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others. Nobody runs your side while you are away: your bases and buildings take no damage and your flights in the air return to base. You can rejoin the room from your saves.')
+          ? L('Oyun öbür oyuncularla sürer. Sen yokken tarafını kimse yönetmez: üslerin ve yapıların 24 saat hasar almaz, havadaki kolların üsse döner. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others. Nobody runs your side while you are away: your bases and buildings take no damage for 24 hours and your flights in the air return to base. You can rejoin the room from your saves.')
           : L('Oyun öbür oyuncularla sürer. Sen yokken tarafını kimse yönetmez ve üslerin saldırıya açık kalır. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others. Nobody runs your side while you are away, and your bases stay open to attack. You can rejoin the room from your saves.')}</p>
         ${this.busy ? `<div class="mm-note">${L('Odadan çıkılıyor…', 'Leaving the room…')}</div>` : ''}
         <div class="pm-col">

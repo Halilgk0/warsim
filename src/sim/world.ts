@@ -109,9 +109,11 @@ export interface Team {
   /**
    * Koruma (çok oyunculu oda, 2026-12-20; oda ayarı): oyundan ayrılan oyuncunun tarafı. Kimse yönetmez (bot yok); yapıları hasar
    * almaz, uçaksavarı ateş etmez, alarm kolu kalkmaz, tekrarlanan görevleri bekler, botlar ve planlayıcı hedef almaz. Oyuncu
-   * dönünce kalkar (mp/session.ts). Kayda yazılır.
+   * dönünce kalkar (mp/session.ts). Kayda yazılır. En çok 24 saat sürer (net/social.ts ROOM_SHIELD_MS).
    */
   shield?: boolean;
+  /** Çok oyunculu: insan tarafın oyundan ayrıldığı an (sunucunun tur saati, ms); oyundaysa yok. Kayda yazılır. */
+  awayAt?: number;
   /** Deftere yazılmamış onarım gideri. */
   repairAcc: number;
   /** Üretilmiş, bataryaya takılmamış uçaksavar topları. */
