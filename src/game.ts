@@ -1388,7 +1388,7 @@ export class Game {
 
   /**
    * Deneme (yalnız geliştirmede çağrılır: konsoldan game.noel() ya da adreste ?noel): gündüzse saat geceye alınır, Noel Baba hemen gelir
-   * ve kamera onu izler. Gün döngüsü ayarı kapalıysa gece olmaz, Noel Baba hemen solar.
+   * ve kamera onu izler. Simülasyonun gecesi zorlanır (forceNight); gün döngüsü ayarı kapalıysa gök gündüz kalır.
    */
   noel(): void {
     if (this.mode !== 'play') return;
@@ -2558,9 +2558,11 @@ export class Game {
     // cihazda oyun 8×'ten yavaş akar
     const budget = scale > MAX_SPEED ? performance.now() + 12 : Infinity;
     // Yılbaşı sürprizi (sim/santa.ts): gece gökte Noel Baba, yalnız harekâtta ve yılbaşı mevsiminde (öğreticide gelmez). Geceyi
-    // simülasyon kendisi hesaplar (sim/daylight.ts, varsayılan gün döngüsü)
+    // simülasyon kendisi hesaplar (sim/daylight.ts, varsayılan gün döngüsü). "Hep gündüz" ayarında gelmez: gök gece olmuyor
+    // (sandbox saati varsa gök ona uyar)
     const sky = this.world.santa;
-    sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason();
+    sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason() &&
+      (settings.graphics.dayCycle || !!this.world.rules?.clock);
     // Kar yağışı (render/snowfall.ts): yalnız harekâtta ve çok oyunculu oyunda (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
     this.renderer.snowfall.allowed = this.mode === 'play' && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
     if (room) {

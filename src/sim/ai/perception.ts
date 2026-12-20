@@ -14,6 +14,8 @@ import * as dm from '../dmath';
 import { rnd } from '../rng';
 
 const _to = new Vector3();
+/** Kol büyüklüğüne göre görünürlük çarpanı (n = 1 … 64; tablo: her algıda log2 hesaplamak adımı yavaşlatıyordu). */
+const FORMATION_VIS = Array.from({ length: 65 }, (_, n) => Math.min(2, 1 + 0.25 * dm.log2(n)));
 
 /**
  * Hedefin göze çarpması: sıkı düzende uçan kalabalık kol tek uçaktan çok daha uzaktan görülür; ~7 km üstünde
@@ -23,7 +25,7 @@ const _to = new Vector3();
 export function visibility(e: Aircraft): number {
   let n = 1;
   if (e.flight) for (const m of e.flight.members) if (m !== e && m.status === 'flying' && m.pos.distanceToSquared(e.pos) < 1500 * 1500) n++;
-  const formation = Math.min(2, 1 + 0.25 * dm.log2(n));
+  const formation = n < FORMATION_VIS.length ? FORMATION_VIS[n] : Math.min(2, 1 + 0.25 * dm.log2(n));
   const contrail = 1 + 0.8 * smoothstep(6800, 8200, e.pos.y);
   return formation * contrail;
 }

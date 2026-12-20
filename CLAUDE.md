@@ -571,7 +571,25 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     siler. Pencere açıkken (`game.ts` `windowOpen`) ikisi de iki karede bir çalışır, olaylar sonraki kareye kalır: birini
     tek başına atlama, olay ya iki kez işlenir ya kaybolur. Bu karelerde otomatik çözünürlük durur.
   - **Zaman:** `world.time` simülasyon saati: hızlanır; günün saati, üretim süreleri, skor ona bağlı. `world.playTime` gerçek oynanma süresi: ekrandaki sayaç, kayıt başlığı, günlük satırları (`fmtStamp`). Hızlandırma etkilemez, duraklatınca durur; `Game.tick` sayar, simülasyon adımı dokunmaz. Eski kayıtta `time`'dan sürer.
-  - **Kimlikler:** Kimlik sayaçları modül düzeyinde. Kayıt kipi için sıfırlama işlevleri var.
+  - **Kimlikler:** Kimlik sayaçları dünyanın kendisinde (`world.ids`, `nextSimId`), kayda yazılır.
+  - **Determinizm** (2026-12-20, çok oyunculu kilit adım): aynı tohum ve komutlarla simülasyon her motorda bit bit aynı.
+    - Rastgelelik dünyanın tohumlu üretecinden (`sim/rng.ts`: `world.rng`, sfc32; `rnd`, `rand`, `gauss`, `pick`, `shuffle`).
+      Simülasyonda `Math.random` yok. `new World(tohum)`: tek oyunculuda `freshSeed()`, eski kayıtta harekâttan türer.
+      Tohum, üretecin durumu ve kimlik sayaçları kayda yazılır.
+    - Simülasyon yalnız adımda (`world.step`) ve komutta (`world.run(() => …)`) rastgele sayı ve kimlik çeker. Oyuncu komutu,
+      kurulum ve kayıt yükleme `run` içinde. Arayüz ve çizim simülasyonun üretecine dokunmaz (kendi rastgeleliği `Math.random`).
+      Bağlam dışı çağrıyı bekçi yığın iziyle bir kez yazar: geliştirmede hep, derlenmiş oyunda `?simguard` ile.
+    - `Math.sin/cos/tan/asin/acos/atan/atan2/exp/log/log2/pow/hypot` ve `**` simülasyonda yok, `sim/dmath.ts` (`dm.*`) var.
+      Motorlar bu işlevlerde son bitte ayrışıyor. `+ − × ÷`, `sqrt`, `abs`, `floor`, `round`, `min`, `max`, `imul` kesin,
+      onlar olduğu gibi kalır. `dm.*` yerel Math'ten yavaş: sıcak yolda trigonometri azaltılır (ör. `cos(atan2(y, x))` yerine
+      `x / √(x² + y²)`), yavaş salınım `dm.wave` ile (ucuz sinüs, yalnız davranışta), yoğunluk tablodan (`atmosphere.ts`).
+      Arazi üretiminde yalnız sonucu değiştirmeyen önbellek (`maps.ts` `anakaraRow`): eski kayıtların arazisi bit bit aynı.
+    - Simülasyon saat (`Date.now`, `performance.now`), ayar, `localStorage` ve `navigator` okumaz. Dil (`L()`) yalnız metne
+      girer (takım, yapı ve kol adı, günlük; oyuncuların dili farklı olabilir): mantık metne bakmaz, özet metni saymaz. Sıralama
+      her motorda kararlı; karşılaştırıcı tutarlı olsun (NaN ve rastgelelik yok). Gece Noel Baba için `sim/daylight.ts`'ten.
+      `world.playTime` yalnız gösterim.
+    - Dünya özeti `sim/stateHash.ts` `stateHash(w)` (~0,2 ms). Denemeler: `tools/sim/ikiz.ts` (iki dünya ve kayıt-yükleme),
+      `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**
   - `gameRenderer.ts`: sahne ve senkron.
   - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir.

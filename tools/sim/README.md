@@ -1,8 +1,17 @@
 # Başsız simülasyon betikleri
 
 `npm run sim:*` komutlarının yanında, tek seferlik ölçüm betikleri. Hepsi `node tools/sim/calistir.mjs <ad> [argümanlar]` ile derlenip çalışır
-(esbuild paketi `tools/sim/.out`, git dışı). Simülasyon `Math.random` kullandığı için sonuçlar koşudan koşuya oynar: değişiklik kararı için
-birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --detach <klasör> <commit>` ile al, betiğin içe aktarma yolunu ona çevir).
+(esbuild paketi `tools/sim/.out`, git dışı). Simülasyonun rastgeleliği dünyanın tohumlu üretecinden (`new World(tohum)`, `src/sim/rng.ts`);
+tohum verilmezse `Math.random`'dan alınır, sonuçlar koşudan koşuya oynar (betik `Math.random`'ı tohumlarsa koşu tekrarlanır). Değişiklik kararı
+için birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --detach <klasör> <commit>` ile al, betiğin içe aktarma yolunu ona çevir).
+
+Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her motorda bit bit aynı dünya):
+
+| Betik | Ne ölçer |
+|---|---|
+| `ikiz` | `[dakika (60)] [bot (4)] [tohum (1)] [kayıt dk (30; 0 yok)] [dilim (1)] [harita]`: aynı süreçte aynı tohumlu iki dünya (A, B; sırayla `dilim` adım ilerler), dakikada bir dünya özeti (`sim/stateHash.ts`); ayrışınca ayrışan bölümler. Kayıt dakikasında B ve C, A'nın JSON kaydından yüklenir: B ile C hep aynı kalmalı (çok oyunculuda yeniden eşleme), A'dan ayrışmaları kaydın kaybettiğini gösterir (havadaki uçaklar, kollar, mermiler). Bağlam dışı rastgelelik ya da kimlik hata atar. Ayrışırsa çıkış 1 |
+| `dmath_dene` | `[girdi sayısı (2000000)] [işlev…]`: `sim/dmath.ts` Node'un `Math.*`'ıyla bit bit (ayrışan sayısı, en büyük ULP) ve işlev başına çıktı özeti |
+| `motorlar.mjs` | `node tools/sim/motorlar.mjs [dmath girdi sayısı] [motorlar] [dakika] [tohum] [bot]` (calistir'siz; playwright-core `tools/rec`'te ya da `PLAYWRIGHT_CORE`): dmath özetleri ve botlu harekâtın dakika dakika dünya özeti Node, Chromium, Chrome, Firefox ve WebKit'te (motor adına `:en` eki: İngilizce sayfa). Hepsi aynı olmalı |
 
 | Betik | Ne ölçer |
 |---|---|

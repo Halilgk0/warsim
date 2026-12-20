@@ -58,17 +58,39 @@ const fbmCoast = makeFbm(5309, 4);
 /** Yükseklik ölçeği: 0..1 civarı biçim değeri → metre (deniz tabanı negatif). */
 const toMeters = (h: number) => (h > 0 ? dm.pow(h, 1.3) * 1200 : h * 320);
 
-/** Kıvrılan nehir yatağına uzaklık (m). */
-function riverDist(x: number, z: number, x0: number, amp: number, z0: number, z1: number, wl: number): number {
+/** Kıvrılan nehir yatağının z'deki x'i (yatak z0 … z1 dışındaysa sonsuz). */
+function riverX(z: number, x0: number, amp: number, z0: number, z1: number, wl: number): number {
   if (z < z0 || z > z1) return Infinity;
-  const rx = x0 + amp * dm.sin(z / wl) + amp * 0.4 * dm.sin(z / (wl * 0.39) + 0.7);
-  return Math.abs(x - rx);
+  return x0 + amp * dm.sin(z / wl) + amp * 0.4 * dm.sin(z / (wl * 0.39) + 0.7);
+}
+
+/** Kıvrılan nehir yatağına uzaklık (m); rx: riverX. */
+function riverDist(x: number, rx: number): number {
+  return rx === Infinity ? Infinity : Math.abs(x - rx);
 }
 
 // ---------------------------------------------------------------- 1. Anakara
 
 /** Eski 150 km haritanın büyük şekilleri 2 kat ölçekte; yerel tepe ayrıntısı aynı ölçekte kalır. */
 const S = 2;
+
+// Yalnız Z'ye bağlı terimler: silsilenin ekseni, geçitler, iki nehir yatağı, körfezin kıyısı. Izgara satır satır üretilir,
+// aynı Z art arda gelir: son Z'nin değerleri saklanır. Sonuç bit bit aynı; harita üretimindeki sin ve exp çağrılarının
+// çoğu kalkar (2026-12-20).
+const ROW = new Float64Array([NaN, 0, 0, 0, 0, 0]);
+
+function anakaraRow(Z: number): Float64Array {
+  const r = ROW;
+  if (r[0] !== Z) {
+    r[0] = Z;
+    r[1] = S * (7000 * dm.sin(Z / (26000 * S)) + 3500 * dm.sin(Z / (9500 * S) + 1.1));
+    r[2] = 1 - 0.8 * dm.exp(-dm.pow((Z + 26000 * S) / (5500 * S), 2)) - 0.78 * dm.exp(-dm.pow((Z - 30000 * S) / (5000 * S), 2));
+    r[3] = riverX(Z, -20000 * S, 5000 * S, -42000 * S, 60000 * S, 11000 * S);
+    r[4] = riverX(Z, 24000 * S, 4500 * S, -45000 * S, 60000 * S, 11000 * S);
+    r[5] = 6000 * S * dm.sin(Z / (14000 * S));
+  }
+  return r;
+}
 
 function anakara(x: number, z: number, k = 1): number {
   // Büyük şekiller taban koordinatında (X, Z), yerel ayrıntı gerçek koordinatta (lx, lz)
@@ -82,10 +104,11 @@ function anakara(x: number, z: number, k = 1): number {
   h += fbmHill(lx / 9000, lz / 9000) * 0.15;
   const ridge = clamp(1 - Math.abs(fbmRidge(lx / 7500, lz / 7500)) * 2.3, 0, 1);
   // Orta silsile (kuzey–güney) ve iki geçit
-  const cx = S * (7000 * dm.sin(Z / (26000 * S)) + 3500 * dm.sin(Z / (9500 * S) + 1.1));
+  const row = anakaraRow(Z);
+  const cx = row[1];
   const dr = (X - cx) / 22000;
   const range = dm.exp(-dr * dr);
-  const passes = 1 - 0.8 * dm.exp(-dm.pow((Z + 26000 * S) / (5500 * S), 2)) - 0.78 * dm.exp(-dm.pow((Z - 30000 * S) / (5000 * S), 2));
+  const passes = row[2];
   h += range * passes * (0.3 + ridge * ridge * 0.62);
   // Kuzey yaylaları
   const north = smoothstep(-36000 * S, -64000 * S, Z);
@@ -95,13 +118,10 @@ function anakara(x: number, z: number, k = 1): number {
   const mask2 = smoothstep(0.15, 0.42, fbmMask2(X / 18000, Z / 18000));
   h += Math.max(mask, mask2 * 0.7) * ridge * ridge * ridge * 0.42;
   // Körfeze akan iki nehir (yatak genişliği gerçek ölçüde)
-  const rv = Math.min(
-    riverDist(X, Z, -20000 * S, 5000 * S, -42000 * S, 60000 * S, 11000 * S),
-    riverDist(X, Z, 24000 * S, 4500 * S, -45000 * S, 60000 * S, 11000 * S),
-  ) * k;
+  const rv = Math.min(riverDist(X, row[3]), riverDist(X, row[4])) * k;
   h -= 0.2 * dm.exp(-dm.pow(rv / 1300, 2));
   // Güney körfezi
-  const gx = (X - 6000 * S - 6000 * S * dm.sin(Z / (14000 * S))) / (21000 * S);
+  const gx = (X - 6000 * S - row[5]) / (21000 * S);
   const gz = (Z - 72000 * S) / (34000 * S);
   h -= 1.45 * dm.exp(-(gx * gx + gz * gz));
   // Kenarlar açık deniz

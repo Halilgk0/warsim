@@ -118,6 +118,9 @@ export class Brain {
   private readonly lagFwd = new Vector3();
   private lagLeader = -1;
   private lagTime = -1e9;
+  /** Gecikme karışımı 1 − e^(−dt/gecikme): adım ve gecikme değişmedikçe aynı (her adımda exp edilmesin). */
+  private lagDt = NaN;
+  private lagMix = 0;
 
   beginTakeoff(base: Airbase): void {
     this.ops.mode = 'takeoff';
@@ -337,7 +340,14 @@ export class Brain {
     if (_lf.lengthSq() < 1e-6) _lf.set(0, 0, -1);
     _lf.normalize();
     if (this.lagLeader !== leader.id || world.time - this.lagTime > 0.5) this.lagFwd.copy(_lf);
-    else this.lagFwd.lerp(_lf, 1 - dm.exp(-dt / habitOf(ac).lag)).normalize();
+    else {
+      // Gecikme uçağın kendi sabiti (habitOf, kimlikten): yalnız adım boyu değişince yeniden hesaplanır
+      if (dt !== this.lagDt) {
+        this.lagDt = dt;
+        this.lagMix = 1 - dm.exp(-dt / habitOf(ac).lag);
+      }
+      this.lagFwd.lerp(_lf, this.lagMix).normalize();
+    }
     this.lagLeader = leader.id;
     this.lagTime = world.time;
     holdFormation(ac, leader, off, cmd, undefined, this.lagFwd);

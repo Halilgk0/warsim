@@ -81,6 +81,8 @@ const UNARY: Record<string, { f: (x: number) => number; m: (x: number) => number
   exp: { f: dm.exp, m: Math.exp, gen: mix([genUnit, genMid, (r) => sym(r) * 750, genSmall, genBits, (r) => sym(r) * 40]) },
   log: { f: dm.log, m: Math.log, gen: mix([genPos, genNear1, genBits, genHuge, genMid, genSmall]) },
   log2: { f: dm.log2, m: Math.log2, gen: mix([genPos, genNear1, genBits, genHuge, genMid, genSmall, (r) => 2 ** ((r() % 2098) - 1074)]) },
+  // Yaklaşık sinüs (salınımlar için): Math.sin'den ayrışması beklenir, özeti motorlarda aynı olmalı
+  wave: { f: dm.wave, m: Math.sin, gen: mix([genUnit, genMid, (r) => sym(r) * 1e6]) },
 };
 
 const POW_EXPS = [1.3, 1.6, 0.75, 6, 1.8, 4.2559, 1.5, 4, 0.19, -1.5, 2, 0.5, 3, -1, -2, 1 / 3, 2.5, 0.25, 5.2559];
