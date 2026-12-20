@@ -1205,9 +1205,9 @@ async function friendsReply(env: Env, a: AccountRow): Promise<Response> {
 }
 
 /**
- * Arkadaşların bağlı olduğu odalar ve bu hesabın oraya nasıl gireceği (FriendRoom.join): odanın üyesiyse doğrudan; oyun başladıysa
- * giremez; doluysa giremez; davetliyse ya da oda arkadaşlara açık ve kurucunun arkadaşıysa doğrudan; yoksa kurucunun iznini ister.
- * Odada olan arkadaş çevrimiçi sayılır (oyundayken istek atmayabilir).
+ * Arkadaşların bağlı olduğu odalar ve bu hesabın oraya nasıl gireceği (FriendRoom.join): odanın üyesiyse doğrudan; davetliyse ya da
+ * oda arkadaşlara açık ve kurucunun arkadaşıysa boş koltuk varken doğrudan, oda ya da oyun doluysa izleyici olarak; yoksa kurucunun
+ * iznini ister. Odada olan arkadaş çevrimiçi sayılır (oyundayken istek atmayabilir).
  */
 async function friendRooms(env: Env, a: AccountRow, here: Map<string, FriendRow[]>): Promise<void> {
   const { results } = await env.DB.prepare(
@@ -1222,7 +1222,7 @@ async function friendRooms(env: Env, a: AccountRow, here: Map<string, FriendRow[
     let settings: unknown = {};
     try { settings = JSON.parse(r.settings); } catch { /* varsayılan */ }
     const open = r.invited || (r.host_friend && cleanRoomSettings(settings, r.seats).access === 'friends');
-    const join: FriendRoom['join'] = r.mine ? 'member' : r.state === 'play' ? 'started' : r.members >= r.seats ? 'full' : open ? 'open' : 'ask';
+    const join: FriendRoom['join'] = r.mine ? 'member' : !open ? 'ask' : r.state === 'play' || r.members >= r.seats ? 'watch' : 'open';
     const room: FriendRoom = { id: r.id, name: r.name, state: r.state === 'play' ? 'play' : 'lobby', members: r.members, seats: r.seats, join };
     for (const row of here.get(r.id) ?? []) {
       row.room = room;
@@ -1438,7 +1438,12 @@ async function roomInvite(req: Request, env: Env, a: AccountRow, r: RoomRow): Pr
   return json({ ok: true });
 }
 
-/** Daveti kabul et (ya da kendi listesinden gizlediği odaya dön): üye olur, oda listesine girer. */
+/**
+ * Daveti kabul et (ya da kendi listesinden gizlediği odaya dön): üye olur, oda listesine girer. Girebilen (davetli ya da arkadaşlara
+ * açık odada kurucunun arkadaşı) boş koltuk yoksa (oda dolu ya da oyun başladı: oyun ancak bütün koltuklar dolunca başlar) üye
+ * olmaz, izler (watch: true; kullanıcı kararı 2026-12-20): lobiye girer, arkada süren oyunu görür, oyuna giremez. Daveti durur:
+ * lobide koltuk boşalınca aynı istekle oturur.
+ */
 async function roomJoin(req: Request, env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
   const b = await body<{ nation?: string }>(req);
   const m = await memberOf(env, r.id, a.id);
@@ -1450,19 +1455,25 @@ async function roomJoin(req: Request, env: Env, a: AccountRow, r: RoomRow): Prom
     await env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).run();
     return json({ room: (await roomInfos(env, a, [r]))[0] });
   }
-  const inv = await env.DB.prepare('SELECT 1 FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).first();
-  if (r.state !== 'lobby') return fail(409, 'room_started');
   // Arkadaşlara açık odaya kurucunun arkadaşı davetsiz girer (arkadaş listesinden "Şimdi gir"); öteki herkes davetle ya da kurucunun izniyle
-  if (!inv && !(roomAccessOf(r) === 'friends' && (await relationOf(env, a.id, r.host))?.state === 1)) return fail(403, 'not_invited');
+  if (!(await mayEnter(env, a, r))) return fail(403, 'not_invited');
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id).first<{ n: number }>();
-  if ((n?.n ?? 0) >= r.seats) return fail(409, 'room_full');
+  if (r.state !== 'lobby' || (n?.n ?? 0) >= r.seats) return json({ room: (await roomInfos(env, a, [r]))[0], watch: true });
   if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
   const nation = typeof b?.nation === 'string' && (NATION_IDS as readonly string[]).includes(b.nation) ? b.nation : null;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO room_members (room, account, nation, joined) VALUES (?, ?, ?, ?)').bind(r.id, a.id, nation, Date.now()),
     env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id),
   ]);
+  // Lobidekiler yeni oyuncuyu hemen görsün (izlerken oturan da)
+  await tellRoom(env, r.id, { t: 'members' });
   return json({ room: (await roomInfos(env, a, [r]))[0] });
+}
+
+/** Odaya girebilir mi (üye değilken): davetli ya da oda arkadaşlara açık ve kurucunun arkadaşı. */
+async function mayEnter(env: Env, a: AccountRow, r: RoomRow): Promise<boolean> {
+  if (await env.DB.prepare('SELECT 1 FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).first()) return true;
+  return roomAccessOf(r) === 'friends' && (await relationOf(env, a.id, r.host))?.state === 1;
 }
 
 /** Odanın giriş ayarı (RoomAccess). */
@@ -1474,19 +1485,17 @@ function roomAccessOf(r: RoomRow): 'friends' | 'invite' {
 
 /**
  * Odaya girmek için kurucudan izin iste (arkadaş listesinden "İzin iste", kullanıcı isteği 2026-12-20): istek oda sunucusuna gider,
- * kurucu lobide izin verince davet yazılır; isteyen davetle girer. Yalnız odadaki birinin arkadaşı ister (oda ona arkadaş listesinde
- * görünür); oyun başladıysa, oda doluysa ya da kendi oda yerleri doluysa istek gitmez.
+ * kurucu lobide ya da oyunun içinde izin verince davet yazılır; isteyen davetle girer (boş koltuk yoksa izler). Yalnız odadaki birinin
+ * arkadaşı ister (oda ona arkadaş listesinde görünür); boş koltuğa oturacakken kendi oda yerleri doluysa istek gitmez.
  */
 async function roomAsk(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
   if (await memberOf(env, r.id, a.id)) return json({ ok: true, member: true });
-  if (r.state !== 'lobby') return fail(409, 'room_started');
   const [n, fr] = await env.DB.batch<{ n: number }>([
     env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id),
     env.DB.prepare('SELECT COUNT(*) AS n FROM room_members m JOIN friends f ON f.state = 1 AND ((f.a = ?2 AND f.b = m.account) OR (f.b = ?2 AND f.a = m.account)) WHERE m.room = ?1').bind(r.id, a.id),
   ]);
   if (!(fr.results[0]?.n ?? 0)) return fail(403, 'not_invited');
-  if ((n.results[0]?.n ?? 0) >= r.seats) return fail(409, 'room_full');
-  if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+  if (r.state === 'lobby' && (n.results[0]?.n ?? 0) < r.seats && await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
   await tellRoom(env, r.id, { t: 'ask', id: a.id, tag: (await ensureTag(env, a)) ?? '', name: a.name });
   return json({ ok: true });
 }
@@ -1500,8 +1509,8 @@ async function roomDecline(env: Env, a: AccountRow, r: RoomRow): Promise<Respons
 const roomKey = (env: Env): string => env.ROOM_KEY ?? env.ADMIN_KEY ?? 'yerel-oda';
 
 async function roomTicket(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
-  const m = await memberOf(env, r.id, a.id);
-  if (!m) return fail(403, 'not_member');
+  // Üye ya da izleyebilen (davetli, arkadaşlara açık odada kurucunun arkadaşı)
+  if (!(await memberOf(env, r.id, a.id)) && !(await mayEnter(env, a, r))) return fail(403, 'not_member');
   const exp = Date.now() + 60000;
   const sig = await sha256(`oda:${r.id}:${a.id}:${exp}:${roomKey(env)}`);
   return json({ ticket: `${a.id}.${exp}.${sig}` });
@@ -1509,7 +1518,7 @@ async function roomTicket(env: Env, a: AccountRow, r: RoomRow): Promise<Response
 
 /**
  * Odaya bağlantı (WebSocket): bilet doğrulanır, oyuncunun bilgisi (ad, etiket, rozetler, takılı görünümler) ve odanın satırı oda
- * sunucusuna (Durable Object, oda başına bir tane) başlıkla iletilir.
+ * sunucusuna (Durable Object, oda başına bir tane) başlıkla iletilir. Üye olmayan izleyicidir (bileti roomTicket'ta izinle alındı).
  */
 async function roomSocket(req: Request, env: Env, url: URL, id: string): Promise<Response> {
   if (req.headers.get('upgrade') !== 'websocket') return fail(426, 'need_websocket');
@@ -1518,8 +1527,8 @@ async function roomSocket(req: Request, env: Env, url: URL, id: string): Promise
   const accId = Number(acc);
   if (!Number.isInteger(accId) || !(Number(exp) > Date.now()) || !same(sig ?? '', await sha256(`oda:${id}:${accId}:${exp}:${roomKey(env)}`))) return fail(401, 'bad_ticket');
   const r = await roomById(env, id);
-  const m = r ? await memberOf(env, id, accId) : null;
-  if (!r || !m) return fail(404, 'no_room');
+  if (!r) return fail(404, 'no_room');
+  const m = (await memberOf(env, id, accId)) ?? { seat: null, nation: null, hidden: 0 };
   const a = await env.DB.prepare(`SELECT x.id AS id, x.name AS name, x.tag AS tag, x.seen_at AS seen_at, ${BADGE_COLS} FROM accounts x WHERE x.id = ?`).bind(accId).first<PeerRow>();
   if (!a) return fail(404, 'no_account');
   // Takılı görünümler (ana oyunun cüzdanı): öteki oyuncular da görür (kullanıcı kararı 2026-12-20)
@@ -1540,9 +1549,9 @@ async function tellRoom(env: Env, id: string, msg: Record<string, unknown>): Pro
   await env.ROOMS.get(env.ROOMS.idFromName(id)).fetch('https://oda/tell', { method: 'POST', body: JSON.stringify(msg) }).catch(() => undefined);
 }
 
-/** Odanın kaydı (üyeye): oyunu yöneten istemcinin son yüklediği. */
+/** Odanın kaydı (üyeye ve izleyebilene: oyunda kimse yokken lobide donuk görünür): oyunu yöneten istemcinin son yüklediği. */
 async function roomSaveGet(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
-  if (!(await memberOf(env, r.id, a.id))) return fail(403, 'not_member');
+  if (!(await memberOf(env, r.id, a.id)) && !(await mayEnter(env, a, r))) return fail(403, 'not_member');
   const row = await env.DB.prepare('SELECT turn, at, meta, data FROM room_saves WHERE room = ?').bind(r.id).first<{ turn: number; at: number; meta: string; data: ArrayBuffer }>();
   if (!row) return fail(404, 'no_save');
   return json({ turn: row.turn, at: row.at, meta: JSON.parse(row.meta), data: bytesToB64(new Uint8Array(row.data)) });

@@ -7,8 +7,10 @@
 // oyuncuda olabilir; herkes seçince ya da süre dolunca oyun başlar. Kuran oyuncu sayısını (2–5), botları ve ayrılanın tarafını
 // botun yönetip yönetmeyeceğini yalnız odayı kurarken ("Oda kur"un açtığı lobide) seçer; kayıtlardan girilen odada ayar yok,
 // yalnız harita ve "Oyuna gir" (kullanıcı). Odaya giriş de kurulurken seçilir: kurucunun her arkadaşı arkadaş listesinden girer ya
-// da yalnız davetle; izin isteyenler lobide kurucuya görünür (İzin ver / Reddet). Bağlantı net/room.ts; oyun başlayınca bağlantı
-// oyuna geçer (onBegin, onLoad).
+// da yalnız davetle; izin isteyenler lobide kurucuya görünür (İzin ver / Reddet; oyunun içinde ui/roomAsks.ts). Oyuncular ve botlar
+// en çok 5 (botlar da yer tutar). Oda ya da oyun doluyken gelen izler (kullanıcı kararı): lobiye girer, arkada süren oyunu görür,
+// oyuna giremez; lobide koltuk boşalırsa "Yer al" ile oturur. Bağlantı net/room.ts; oyun başlayınca bağlantı oyuna geçer (onBegin,
+// onLoad).
 
 import { NATIONS, type NationId } from '../sim/nations';
 import { originName } from '../sim/aircraft/specs';
@@ -17,7 +19,7 @@ import { MAP_BASE, MAP_SIZES, TEAM_SITES, mapSizeName, type SiteDef } from '../s
 import { mapKey, terrainMap } from '../sim/terrain';
 import { buildStartSitePool, rollStartSites, startSitesReady } from '../sim/startSites';
 import { RoomClient, type RoomHandlers } from '../net/room';
-import { friendsView, inviteToRoom, refreshFriends, renameRoom } from '../net/friends';
+import { friendsView, inviteToRoom, joinRoom, refreshFriends, renameRoom } from '../net/friends';
 import { ROOM_SEATS_MAX, ROOM_SEATS_MIN, ROOM_SIDES_MAX, cleanRoomName, type RoomInfo, type RoomSettings, ROOM_NAME_MAX } from '../net/social';
 import type { LobbyPlayer, LobbyState, RoomStart } from '../net/roomProto';
 import { contribRank } from '../net/shared';
@@ -90,6 +92,8 @@ export class LobbyBox {
   private starting = false;
   /** Oyun sürerken "Oyuna katıl"a basıldı: oyun yükleniyor. */
   private joining = false;
+  /** İzleyici "Yer al"a bastı (sunucu yanıtlayana dek). */
+  private sitting = false;
   /** Kuranın cihazında atılan başlangıç yerleri (önizleme ve başlatma; taraf sayısı ya da harita değişince yeniden). */
   private layout: { key: string; sides: number; sites: SiteDef[] } | null = null;
   private slicing = false;
@@ -114,7 +118,8 @@ export class LobbyBox {
 
   /** Odaya gir: bağlantı kurulur, lobi çizilir. */
   open(room: RoomInfo, setup = false): void {
-    this.close(true);
+    // Başka bir lobi açıksa bağlantısı kapanır (izleyici olarak tur almaya devam etmesin)
+    this.close();
     this.room = room;
     this.setup = setup;
     this.isOpen = true;
@@ -124,6 +129,7 @@ export class LobbyBox {
     this.invited.clear();
     this.starting = false;
     this.joining = false;
+    this.sitting = false;
     this.conn = 'wait';
     this.layout = null;
     this.myPick = null;
@@ -187,6 +193,7 @@ export class LobbyBox {
           const text = why === 'kicked' ? L('Kurucu seni odadan çıkardı.', 'The host removed you from the room.')
             : why === 'deleted' ? L('Kurucu odayı sildi.', 'The host deleted the room.')
             : why === 'replaced' ? L('Oda başka bir sekmede ya da cihazda açıldı.', 'The room was opened in another tab or device.')
+            : why === 'watch_full' ? L('Bu odayı izleyenlerin sayısı dolu.', 'This room already has as many watchers as it allows.')
             : why === 'not_member' || why === 'no_room' ? apiMessage(why) : L('Odayla bağlantı kesildi.', 'Lost the connection to the room.');
           this.leave();
           this.onNotice?.(text);
@@ -300,7 +307,7 @@ export class LobbyBox {
       </div>
       ${conn}${note}
       <div class="oda-body">
-        <div class="oda-seats">${this.asksHtml(players.length < seats, host)}<div class="oda-sec"><b>${L('Oyuncular', 'Players')}</b><span>${players.length} / ${seats}</span></div>${rows}</div>
+        <div class="oda-seats">${this.asksHtml(players.length < seats, host)}<div class="oda-sec"><b>${L('Oyuncular', 'Players')}</b><span>${players.length} / ${seats}</span></div>${rows}${this.watchersHtml()}</div>
         <div class="oda-side">${this.sideHtml(set, seats, host)}</div>
       </div>
       <div class="oda-foot">${this.footHtml(players, seats, host)}</div>`;
@@ -341,22 +348,44 @@ export class LobbyBox {
       ${nation}${state}${kick}</div>`;
   }
 
-  /** Odaya girmek için izin isteyenler (kurucuya, lobide; listenin başında, telefonda kaydırmadan görünsün): izin verince davet yazılır. */
+  /**
+   * Odaya girmek için izin isteyenler (kurucuya; listenin başında, telefonda kaydırmadan görünsün): izin verince davet yazılır. Boş
+   * koltuk yoksa (oda ya da oyun dolu) izin verilen izleyici olarak girer.
+   */
   private asksHtml(room: boolean, host: boolean): string {
-    const asks = this.state?.phase === 'lobby' && host ? this.state.asks ?? [] : [];
+    const asks = host ? this.state?.asks ?? [] : [];
     if (!asks.length) return '';
+    const watch = !room || this.state?.phase === 'play';
     return `<div class="oda-sec oda-asksec"><b>${L('Girmek isteyenler', 'Asking to join')}</b><span>${asks.length}</span></div>${asks.map((a) => `<div class="oda-row ask">
       <i class="oda-team" aria-hidden="true"></i><i class="oda-dot on" aria-hidden="true"></i>
-      <span class="oda-who"><b><span>${esc(a.name)}</span></b><small>${tagText(a.tag)}</small></span>
-      <span class="oda-askact"><button class="primary" data-oda="allow" data-id="${a.id}"${room ? '' : ` disabled title="${L('Oda dolu', 'The room is full')}"`}>${L('İzin ver', 'Allow')}</button>
+      <span class="oda-who"><b><span>${esc(a.name)}</span></b><small>${tagText(a.tag)}${watch ? ` · ${L('izleyici olarak girer', 'joins as a watcher')}` : ''}</small></span>
+      <span class="oda-askact"><button class="primary" data-oda="allow" data-id="${a.id}">${L('İzin ver', 'Allow')}</button>
       <button data-oda="deny" data-id="${a.id}">${L('Reddet', 'Decline')}</button></span></div>`).join('')}`;
+  }
+
+  /** Odayı izleyenler (oda ya da oyun doluyken girenler): oyuna giremezler, lobide koltuk boşalınca oturabilirler. */
+  private watchersHtml(): string {
+    const list = this.state?.watchers ?? [];
+    if (!list.length) return '';
+    return `<div class="oda-sec oda-watchsec"><b>${L('İzleyenler', 'Watching')}</b><span>${list.length}</span></div>${list.map((w) => {
+      const mine = w.id === this.client?.you;
+      return `<div class="oda-row watch${mine ? ' me' : ''}"><i class="oda-eye" aria-hidden="true"></i>
+        <span class="oda-who"><b><span>${esc(w.name)}</span></b><small>${tagText(w.tag)}${mine ? ` · ${L('sen', 'you')}` : ''}</small></span></div>`;
+    }).join('')}`;
+  }
+
+  /** Bu cihaz odayı izliyor (üye değil): oda ya da oyun doluyken girdi. */
+  private amWatcher(): boolean {
+    return !!this.state && !this.me() && !!this.state.watchers?.some((w) => w.id === this.client?.you);
   }
 
   private emptyRow(i: number, host: boolean): string {
     const color = TEAM_SITES[i]?.color ?? '#888';
     const act = host && this.state?.phase === 'lobby' ? `<button class="oda-inv" data-oda="invite">${L('Arkadaş çağır', 'Invite a friend')}</button>` : '';
+    const sub = host ? L('Arkadaşın davetle girer', 'Friends join by invite')
+      : this.amWatcher() ? L('Yer alabilirsin', 'You can take it') : L('Kurucu çağıracak', 'The host will invite');
     return `<div class="oda-row empty" style="--tc:${color}"><i class="oda-team" aria-hidden="true"></i><i class="oda-dot" aria-hidden="true"></i>
-      <span class="oda-who"><b class="muted">${L('Boş koltuk', 'Empty seat')}</b><small>${host ? L('Arkadaşın davetle girer', 'Friends join by invite') : L('Kurucu çağıracak', 'The host will invite')}</small></span>${act}</div>`;
+      <span class="oda-who"><b class="muted">${L('Boş koltuk', 'Empty seat')}</b><small>${sub}</small></span>${act}</div>`;
   }
 
   /** Sağ sütun: odanın küçük haritası (başlangıç yerleri) ve ayarlar (kurana düğmeler, ötekilere yazı). */
@@ -400,7 +429,9 @@ export class LobbyBox {
       // Oyun sürüyor: lobi kimin oynadığını gösterir, oyuna düğmeyle girilir (tarafı olan)
       const me = this.me();
       if (this.joining) return `<span class="oda-why">${L('Oyun yükleniyor…', 'Loading the game…')}</span>`;
-      if (!me || me.seat === null || me.seat < 0) {
+      // Odayı izleyen (oyun doluyken geldi): oyuna giremez, arkada süren oyunu izler
+      if (!me) return `<span class="oda-why">${L('Oyun dolu: yalnız izleyebilirsin. Arkada süren oyunu görüyorsun.', 'The game is full: you can only watch. The game behind is live.')}</span>`;
+      if (me.seat === null || me.seat < 0) {
         return `<span class="oda-why">${L('Bu oyunda tarafın yok: oyun sen odaya girmeden başladı.', 'You have no side in this game: it started before you joined the room.')}</span>`;
       }
       const n = players.filter((p) => p.playing).length;
@@ -412,6 +443,12 @@ export class LobbyBox {
     const allHere = players.every((p) => p.online);
     const allReady = players.every((p) => p.host || p.ready);
     if (st.pick) return `<span class="oda-why">${L('Herkes ülkesini seçiyor…', 'Everyone is picking a country…')}</span>`;
+    if (!this.me()) {
+      // İzleyen: boş koltuk varsa oturur; yoksa izler (oyun başlayınca arkada izler)
+      if (full) return `<span class="oda-why">${L('Oda dolu: izliyorsun. Bir koltuk boşalırsa yer alabilirsin.', 'The room is full: you are watching. If a seat frees up, you can take it.')}</span>`;
+      return `<span class="oda-why">${L('Boş koltuk var: yer alıp oyuna katılabilirsin.', 'There is an empty seat: take it to play.')}</span>
+        <button class="primary oda-go" data-oda="sit"${this.sitting ? ' disabled' : ''}>${this.sitting ? L('Yer alınıyor…', 'Taking the seat…') : L('Yer al', 'Take a seat')}</button>`;
+    }
     if (host) {
       const why = !full ? L(`Oyunu başlatmak için ${seats - players.length} oyuncu daha gerekli.`, `${seats - players.length} more ${seats - players.length === 1 ? 'player is' : 'players are'} needed to start.`)
         : !allHere ? L('Herkes odada olmalı.', 'Everyone must be in the room.')
@@ -616,6 +653,8 @@ export class LobbyBox {
       case 'pickcancel':
         c?.send({ t: 'pickCancel' });
         return;
+      case 'sit':
+        return void this.sit();
       case 'ready':
         c?.send({ t: 'ready', on: !this.me()?.ready });
         return;
@@ -687,6 +726,21 @@ export class LobbyBox {
         return;
       }
     }
+  }
+
+  /** İzleyen boş koltuğa oturur (üye olur; lobi durumu sunucudan gelir: herkes görür). */
+  private async sit(): Promise<void> {
+    if (!this.room || this.sitting) return;
+    this.sitting = true;
+    this.notice = '';
+    this.render();
+    try {
+      await joinRoom(this.room.id);
+    } catch (e) {
+      this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+    }
+    this.sitting = false;
+    if (this.isOpen) this.render();
   }
 
   private async invite(tag: string): Promise<void> {

@@ -60,9 +60,13 @@ export interface LobbyState {
   pick?: { left: number } | null;
   /** Kuranın cihazında atılan başlangıç yerleri (lobinin küçük haritası herkeste aynı; metre, haritanın ortasından). */
   sites?: { x: number; z: number }[] | null;
-  /** Odaya girmek için izin isteyenler (arkadaş listesinden "İzin iste"; kurucu lobide izin verir ya da reddeder). */
+  /** Odaya girmek için izin isteyenler (arkadaş listesinden "İzin iste"; kurucu lobide ya da oyunun içinde izin verir ya da reddeder). */
   asks?: RoomAsk[] | null;
+  /** Odayı izleyenler (üye olmayanlar: oda ya da oyun doluyken girenler; oyuna giremezler, lobide boş koltuk açılırsa oturabilirler). */
+  watchers?: RoomWatcher[];
 }
+
+export interface RoomWatcher { id: number; tag: string; name: string }
 
 export interface RoomAsk { id: number; tag: string; name: string; at: number }
 /** Bekleyen izin isteği en çok (eskisi düşer). */

@@ -62,8 +62,9 @@ export interface FriendRow extends PlayerBadges {
 
 /**
  * Arkadaşın şu an bağlı olduğu oda (arkadaş listesinde "Şu an lobide / oyunda", kullanıcı isteği 2026-12-20). join: bu hesap nasıl
- * girer: odanın üyesi ya da kurucunun arkadaşıyla açık oda ("Şimdi gir", doğrudan), kurucunun iznini ister ("İzin iste"), oda dolu,
- * oyun başladı (yeni oyuncu başlamış oyuna girmez).
+ * girer: odanın üyesi ya da boş koltuklu açık oda ("Şimdi gir", doğrudan), oda ya da oyun dolu ama girebilir ("İzle": lobiye
+ * izleyici olarak, oyuna giremez; oyun ancak bütün koltuklar dolunca başladığı için başlamış oyun hep doludur), kurucunun iznini
+ * ister ("İzin iste"; izin verilince boş koltuk varsa oturur, yoksa izler).
  */
 export interface FriendRoom {
   id: string;
@@ -71,7 +72,7 @@ export interface FriendRoom {
   state: 'lobby' | 'play';
   members: number;
   seats: number;
-  join: 'member' | 'open' | 'ask' | 'full' | 'started';
+  join: 'member' | 'open' | 'watch' | 'ask';
 }
 
 /** Oda sunucusu bağlı oyuncunun odasını en çok bu sıklıkla yazar (accounts.room_at); bundan eski kayıt sayılmaz. */
@@ -128,8 +129,13 @@ export interface RoomSettings {
  */
 export type RoomAccess = 'friends' | 'invite';
 
-/** Bütün taraflar: oyuncular + botlar en çok 6 (harekâtın taraf sınırı, mapData TEAM_SITES). */
-export const ROOM_SIDES_MAX = 6;
+/** Bütün taraflar: oyuncular + botlar en çok 5 (kullanıcı kararı 2026-12-20; botlar da yer tutar). */
+export const ROOM_SIDES_MAX = 5;
+/**
+ * Odayı izleyenler en çok (üye olmayanlar: oda ya da oyun dolu, kullanıcı kararı 2026-12-20). Her izleyiciye oyunu yöneten cihaz
+ * bir kez canlı kayıt yollar (telefonda kısa takılma): sınır onu korur.
+ */
+export const ROOM_WATCHERS_MAX = 6;
 export const ROOM_SIZES = [150000, 200000, 300000] as const;
 
 /** Sunucuya gelen ayarları düzeltir (geçersizse makul değer). */

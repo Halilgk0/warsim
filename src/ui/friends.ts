@@ -243,12 +243,14 @@ export class FriendsBox {
     const key = `oda:${r.id}`;
     const where = r.state === 'play' ? L('Şu an oyunda', 'In a game now') : L('Şu an lobide', 'In a lobby now');
     const asked = (this.asked.get(r.id) ?? 0) > Date.now() - ASK_WAIT_MS;
+    // Oda ya da oyun dolu: girilirse izlenir (oyuna girilmez; oyun ancak bütün koltuklar dolunca başlar)
+    const full = r.state === 'play' || r.members >= r.seats;
     const act = r.join === 'member' || r.join === 'open'
       ? `<button class="primary" data-fr="go" data-room="${r.id}"${this.dis(key)}>${L('Şimdi gir', 'Join now')}</button>`
-      : r.join === 'ask'
-        ? asked ? `<span class="fr-got">${L('İzin bekleniyor…', 'Waiting for the host…')}</span>`
-          : `<button data-fr="ask" data-room="${r.id}"${this.dis(key)} title="${L('Kurucu izin verince girersin', 'You join once the host allows it')}">${L('İzin iste', 'Ask to join')}</button>`
-        : `<span class="fr-got">${r.join === 'full' ? L('oda dolu', 'room full') : L('oyun başladı', 'game started')}</span>`;
+      : r.join === 'watch'
+        ? `<button data-fr="go" data-room="${r.id}"${this.dis(key)} title="${L('Oda dolu: lobiye girip oyunu izlersin', 'The room is full: you enter the lobby and watch')}">${L('İzle', 'Watch')}</button>`
+        : asked ? `<span class="fr-got">${L('İzin bekleniyor…', 'Waiting for the host…')}</span>`
+          : `<button data-fr="ask" data-room="${r.id}"${this.dis(key)} title="${full ? L('Kurucu izin verince izleyici olarak girersin', 'Once the host allows it, you enter as a watcher') : L('Kurucu izin verince girersin', 'You join once the host allows it')}">${L('İzin iste', 'Ask to join')}</button>`;
     return `<div class="fr-room${r.state === 'play' ? ' play' : ''}"><span class="fr-where"><i aria-hidden="true"></i>${where}<b>${esc(r.name)}</b><em>${r.members} / ${r.seats}</em></span>${act}</div>`;
   }
 
@@ -285,7 +287,7 @@ export class FriendsBox {
     const started = r.state === 'play';
     return `<div class="fr-row fr-inv"><i class="fr-dot room" aria-hidden="true"></i><span class="fr-who"><b><span>${esc(r.name)}</span></b><small>${
       L(`${esc(r.by.name)} çağırdı`, `Invited by ${esc(r.by.name)}`)} · ${seats}</small></span><span class="fr-st">${started ? L('oyun başladı', 'in progress') : ago(r.at)}</span>
-      <span class="fr-act"><button class="primary" data-fr="join" data-room="${r.room}"${this.dis(key)}${started ? ' disabled' : ''}>${L('Katıl', 'Join')}</button>
+      <span class="fr-act"><button class="primary" data-fr="join" data-room="${r.room}"${this.dis(key)}>${started ? L('İzle', 'Watch') : L('Katıl', 'Join')}</button>
       <button data-fr="nojoin" data-room="${r.room}"${this.dis(key)}>${L('Reddet', 'Decline')}</button></span></div>`;
   }
 

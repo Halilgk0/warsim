@@ -162,9 +162,9 @@ export class RoomClient {
       if (this.ws !== ws) return;
       this.ws = null;
       window.clearInterval(this.pingTimer);
-      // 4000 başka sekmede açıldı, 4002 atıldı, 4003 odadan çıktı, 4004 oda silindi: yeniden bağlanılmaz
-      if (this.stopped || e.code === 4000 || e.code === 4002 || e.code === 4003 || e.code === 4004) {
-        return this.finish(e.code === 4000 ? 'replaced' : e.code === 4002 ? 'kicked' : e.code === 4004 ? 'deleted' : 'closed');
+      // 4000 başka sekmede açıldı, 4002 atıldı, 4003 odadan çıktı, 4004 oda silindi, 4006 izleyici yeri dolu: yeniden bağlanılmaz
+      if (this.stopped || e.code === 4000 || e.code === 4002 || e.code === 4003 || e.code === 4004 || e.code === 4006) {
+        return this.finish(e.code === 4000 ? 'replaced' : e.code === 4002 ? 'kicked' : e.code === 4004 ? 'deleted' : e.code === 4006 ? 'watch_full' : 'closed');
       }
       this.retry();
     };

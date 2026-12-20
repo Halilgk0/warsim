@@ -4334,6 +4334,10 @@ button.mm-ea:hover { background: #ecc47f; }
 .oda-row.ask { --tc: rgba(224, 180, 106, 0.55); grid-template-columns: auto minmax(0, 1fr) auto; }
 .oda-askact { display: flex; gap: calc(6px * var(--ui)); }
 .oda-askact button { min-height: 32px; padding: calc(4px * var(--ui)) calc(12px * var(--ui)); border-radius: var(--wing-s); font-size: calc(12.5px * var(--ui)); white-space: nowrap; }
+/* İzleyen (oda ya da oyun doluyken gelen): şerit yok, göz işareti; satır alçak */
+.oda-row.watch { grid-template-columns: auto minmax(0, 1fr); min-height: calc(40px * var(--ui)); }
+.oda-eye { width: calc(16px * var(--ui)); height: calc(10px * var(--ui)); border: calc(1.6px * var(--ui)) solid rgba(232, 224, 200, 0.6); border-radius: 50% / 50%; position: relative; }
+.oda-eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(4px * var(--ui)); height: calc(4px * var(--ui)); margin: calc(-2px * var(--ui)) 0 0 calc(-2px * var(--ui)); border-radius: 50%; background: rgba(232, 224, 200, 0.8); }
 .oda-dot { width: calc(9px * var(--ui)); height: calc(9px * var(--ui)); border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
 .oda-dot.on { background: #84cfa2; box-shadow: 0 0 0 calc(3px * var(--ui)) rgba(132, 207, 162, 0.18); }
 .oda-who { display: flex; flex-direction: column; min-width: 0; }
@@ -4434,6 +4438,23 @@ button.mm-ea:hover { background: #ecc47f; }
 @keyframes roombar-blink { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { #roombar::before { animation: none; } }
 body.hud-off #roombar { top: calc(12px * var(--ui)); }
+/* Kurucuya oyunun içinde gelen izin istekleri (ui/roomAsks.ts): üst çubuğun altında, bağlantı satırı görünürken onun altında */
+#roomasks {
+  position: absolute; z-index: 26; top: calc(64px * var(--ui)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: calc(10px * var(--ui)); max-width: calc(100% - calc(24px * var(--ui)));
+  padding: calc(5px * var(--ui)) calc(6px * var(--ui)) calc(5px * var(--ui)) calc(14px * var(--ui)); border-radius: var(--wing-s);
+  background: rgba(34, 38, 40, 0.92); color: #e8e0c8; font-size: calc(12.5px * var(--ui)); box-shadow: var(--shadow);
+  border-left: calc(4px * var(--ui)) solid rgba(224, 180, 106, 0.8);
+}
+#roombar:not(.hidden) ~ #roomasks { top: calc(100px * var(--ui)); }
+body.hud-off #roomasks { top: calc(12px * var(--ui)); }
+body.hud-off #roombar:not(.hidden) ~ #roomasks { top: calc(48px * var(--ui)); }
+#roomasks .ra-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#roomasks .ra-text b { font-weight: 800; }
+#roomasks .ra-text small { color: rgba(232, 224, 200, 0.6); margin-left: calc(4px * var(--ui)); }
+#roomasks .ra-more { flex: none; color: rgba(232, 224, 200, 0.6); font-weight: 700; }
+#roomasks .ra-act { flex: none; display: flex; gap: calc(6px * var(--ui)); }
+#roomasks button { min-height: 32px; padding: calc(4px * var(--ui)) calc(12px * var(--ui)); border-radius: var(--wing-s); font-size: calc(12.5px * var(--ui)); white-space: nowrap; }
 /* Duraklatma menüsü çok oyunculuda: oyuncular düz satırlarda (renk şeridi, ad, ülke, durum) */
 .pm-room { margin: calc(4px * var(--ui)) 0 calc(10px * var(--ui)); border-top: 1px solid var(--line); }
 .pm-room-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: calc(10px * var(--ui));

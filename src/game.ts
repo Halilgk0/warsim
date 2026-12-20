@@ -97,6 +97,7 @@ import type { RoomInfo } from './net/social';
 import type { RoomStart } from './net/roomProto';
 import { ROOM_SCENARIO, RoomSession, type SessionHost } from './mp/session';
 import { RoomBar } from './ui/roomBar';
+import { RoomAsks } from './ui/roomAsks';
 
 const STEP = 1 / 60;
 
@@ -577,6 +578,8 @@ export class Game {
   watched: RoomSession | null = null;
   /** Çok oyunculu oyunda bağlantı satırı ("yeniden bağlanılıyor", "öbür oyuncular bekleniyor"). */
   private readonly roomBar = new RoomBar();
+  /** Kurucuya oyunun içinde gelen izin istekleri (İzin ver / Reddet). */
+  private readonly roomAsks = new RoomAsks();
 
   /** Oturumun oyunla konuştuğu yer (ref: oturum kurulunca dolar; izlerken lobinin arka planı, oyuncuyken oyun). */
   private roomHost(ref: { s: RoomSession | null }): SessionHost {
@@ -595,6 +598,8 @@ export class Game {
       speed: (s) => this.setTimeScale(s),
       status: (text) => this.roomBar.set(text),
       looks: (m) => this.renderer.setTeamLooks(m),
+      // Oturum yalnız oynarken ve kurucuyken dolu liste verir (izlerken istekler lobinin listesinde)
+      asks: (list) => this.roomAsks.set(list, (id, allow) => ref.s?.answer(id, allow) ?? false),
     };
   }
 

@@ -16,7 +16,7 @@ import { L } from '../i18n';
 import { gunzip, gzip } from '../net/api';
 import { getRoomSave, putRoomSave } from '../net/friends';
 import type { RoomClient, TurnMsg } from '../net/room';
-import { HASH_EVERY, STEPS_PER_TURN, type LobbyState, type RoomStart, type TurnEvent } from '../net/roomProto';
+import { HASH_EVERY, STEPS_PER_TURN, type LobbyState, type RoomAsk, type RoomStart, type TurnEvent } from '../net/roomProto';
 import type { RoomInfo } from '../net/social';
 import { setupCampaign } from '../sim/campaign';
 import { Commander, type CommanderOptions } from '../sim/commander';
@@ -66,6 +66,8 @@ export interface SessionHost {
   status(text: string): void;
   /** Öbür insan tarafların takılı görünümleri (taraf → uçak → görünüm). */
   looks(map: ReadonlyMap<number, Readonly<Record<string, string>>>): void;
+  /** Kurucuya oyunun içinde gelen izin istekleri (ui/roomAsks.ts; boş: gizle). Yanıt answer ile. */
+  asks(list: RoomAsk[]): void;
 }
 
 type Phase = 'build' | 'play' | 'wait' | 'over';
@@ -272,6 +274,7 @@ export class RoomSession {
     this.phase = 'over';
     ++this.gen;
     if (this.watching) return;
+    this.host.asks([]);
     if (save) await Promise.race([this.upload(this.done), new Promise((r) => setTimeout(r, 4000))]).catch(() => undefined);
     this.client.close();
   }
@@ -685,7 +688,15 @@ export class RoomSession {
       // İzlerken gösterge yok (oyuna katılınca eşitlenir)
       if (!this.watching) this.host.speed(l.speed);
     }
+    // Kurucu oyundayken izin istekleri oyunun içinde görünür (lobide lobinin listesinde)
+    const me = l.players.find((p) => p.id === this.client.you);
+    this.host.asks(!this.watching && me?.host ? l.asks ?? [] : []);
     this.pushLooks();
+  }
+
+  /** Kurucu oyunun içinde izin isteğini yanıtlar (izin verirse davet yazılır; oyun dolu olduğu için izleyici olarak girer). */
+  answer(id: number, allow: boolean): boolean {
+    return this.phase !== 'over' && this.client.send({ t: 'answer', id, allow });
   }
 
   /** Öbür oyuncuların görünümleri: odadakilerin şu anki seçimi, yoksa başlangıçtaki. */
@@ -734,7 +745,10 @@ export class RoomSession {
     this.phase = 'over';
     ++this.gen;
     // İzlerken bağlantı lobinin (lobi kendi kapatır ve bildirimini gösterir)
-    if (!this.watching) this.client.close();
+    if (!this.watching) {
+      this.client.close();
+      this.host.asks([]);
+    }
     this.host.end(text);
   }
 }
