@@ -34,7 +34,7 @@ import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPi
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
-import { FRIENDS_MAX, FRIEND_REQUESTS_MAX, ONLINE_MS, ROOMS_HOST_MAX, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, type FoundPlayer, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
+import { FRIENDS_MAX, FRIEND_REQUESTS_MAX, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
@@ -1317,18 +1317,19 @@ async function roomList(env: Env, a: AccountRow): Promise<Response> {
   return json({ rooms: await roomInfos(env, a, results) });
 }
 
-/** Oda kur: koltuk sayısı (2–5), ad, harekâtın ayarları ve kuranın ülkesi. Kuran ilk üyedir. */
+/** Hesabın oda yerleri dolu mu (listesindeki, gizlemediği odalar; `roomSlotsFor`). */
+async function roomSlotsFull(env: Env, a: AccountRow): Promise<boolean> {
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE account = ? AND hidden = 0').bind(a.id).first<{ n: number }>();
+  return (n?.n ?? 0) >= roomSlotsFor(accountTier(a));
+}
+
+/** Oda kur: koltuk sayısı (2–5), ad ve harekâtın ayarları (ülke oyuna girerken seçilir). Kuran ilk üyedir. */
 async function roomCreate(req: Request, env: Env, a: AccountRow): Promise<Response> {
   const b = await body<{ name?: string; seats?: number; settings?: unknown; nation?: string }>(req);
   const seats = Math.round(Number(b?.seats));
   if (!(seats >= ROOM_SEATS_MIN && seats <= ROOM_SEATS_MAX)) return fail(400, 'bad_seats');
   const name = cleanRoomName(String(b?.name ?? '')) || `${a.name}`;
-  const [own, all] = await env.DB.batch<{ n: number }>([
-    env.DB.prepare('SELECT COUNT(*) AS n FROM rooms WHERE host = ?').bind(a.id),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE account = ? AND hidden = 0').bind(a.id),
-  ]);
-  if ((own.results[0]?.n ?? 0) >= ROOMS_HOST_MAX) return fail(409, 'rooms_full');
-  if ((all.results[0]?.n ?? 0) >= ROOMS_MAX) return fail(409, 'rooms_full');
+  if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
   const id = randomHex(8);
   const now = Date.now();
   const settings = cleanRoomSettings(b?.settings, seats);
@@ -1401,7 +1402,10 @@ async function roomJoin(req: Request, env: Env, a: AccountRow, r: RoomRow): Prom
   const b = await body<{ nation?: string }>(req);
   const m = await memberOf(env, r.id, a.id);
   if (m) {
-    if (m.hidden) await env.DB.prepare('UPDATE room_members SET hidden = 0 WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+    if (m.hidden) {
+      if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+      await env.DB.prepare('UPDATE room_members SET hidden = 0 WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+    }
     await env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).run();
     return json({ room: (await roomInfos(env, a, [r]))[0] });
   }
@@ -1410,8 +1414,7 @@ async function roomJoin(req: Request, env: Env, a: AccountRow, r: RoomRow): Prom
   if (r.state !== 'lobby') return fail(409, 'room_started');
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id).first<{ n: number }>();
   if ((n?.n ?? 0) >= r.seats) return fail(409, 'room_full');
-  const all = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE account = ? AND hidden = 0').bind(a.id).first<{ n: number }>();
-  if ((all?.n ?? 0) >= ROOMS_MAX) return fail(409, 'rooms_full');
+  if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
   const nation = typeof b?.nation === 'string' && (NATION_IDS as readonly string[]).includes(b.nation) ? b.nation : null;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO room_members (room, account, nation, joined) VALUES (?, ?, ?, ?)').bind(r.id, a.id, nation, Date.now()),

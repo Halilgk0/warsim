@@ -9,7 +9,7 @@
 // - Odadaki oyuncu sayısı veritabanına yazılır (kayıt listesinde "şu an N kişi oynuyor").
 
 import { DurableObject } from 'cloudflare:workers';
-import { CMD_MAX, HASH_EVERY, LOG_TURNS, PROTO, ROOM_SPEEDS, SAVE_EVERY, STEPS_PER_TURN, TURN_MS, type ClientMsg, type LobbyPlayer, type LobbyState, type RoomStart, type ServerMsg, type TurnEvent } from '../src/net/roomProto';
+import { CMD_MAX, HASH_EVERY, LOG_TURNS, PICK_MS, PROTO, ROOM_SPEEDS, SAVE_EVERY, STEPS_PER_TURN, TURN_MS, type ClientMsg, type LobbyPlayer, type LobbyState, type RoomStart, type ServerMsg, type TurnEvent } from '../src/net/roomProto';
 import { ROOM_SEATS_MAX, ROOM_SEATS_MIN, cleanRoomSettings, validNation, type RoomSettings } from '../src/net/social';
 import { NATION_IDS, type PlayerBadges } from '../src/net/shared';
 
@@ -40,10 +40,20 @@ interface Saved {
   speed: number;
   /** Dünyanın sürümü (roomProto.ts begin): yeni başlangıç, oda kaydı ya da anlık kayıtla artar. */
   epoch?: number;
+  /** Ülke seçimi sürüyor (lobi evresinde): bitiş anı, kuranın tohumu ve dizilişi. */
+  pick?: { until: number; seed: number; layout: unknown } | null;
 }
 
 /** Bekleme: anlık kayıt ya da başlangıç yüklenene dek tur yok. */
 interface Hold { turn: number; wait: Set<number>; since: number; snap: number | null }
+
+/** Başlangıç dizilişindeki yerler (lobinin küçük haritası için yalnız konum). */
+function layoutSites(layout: unknown): { x: number; z: number }[] | null {
+  const sites = (layout as { sites?: unknown } | null)?.sites;
+  if (!Array.isArray(sites)) return null;
+  const out = sites.filter((x): x is { x: number; z: number } => !!x && Number.isFinite((x as { x: number }).x) && Number.isFinite((x as { z: number }).z));
+  return out.map((x) => ({ x: Math.round(x.x), z: Math.round(x.z) }));
+}
 
 /** Bekleme bu kadar sürerse yükleyemeyen bağlantı kapanır. */
 const HOLD_MS = 45000;
@@ -61,6 +71,10 @@ export class RoomServer extends DurableObject<RoomEnv> {
   /** Turun özetleri: tur → authority'nin özeti. */
   private hashes = new Map<number, string>();
   private lastResync = 0;
+  /** Ülke seçiminin süresi (nesne uyursa kaybolur; iletilerde de bakılır). */
+  private pickTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Kuranın önizlediği başlangıç yerleri (bellekte; ayar değişince düşer, kuranın cihazı yeniden yollar). */
+  private sites: { x: number; z: number }[] | null = null;
   /** Son turlar (bellekte; nesne uyuyunca gider): log[0] logFrom. turunun iletisi. */
   private log: Extract<ServerMsg, { t: 'turn' }>[] = [];
   private logFrom = Number.POSITIVE_INFINITY;
@@ -127,20 +141,34 @@ export class RoomServer extends DurableObject<RoomEnv> {
     const p = this.peer(ws);
     if (!p) return;
     const s = await this.state();
+    // Ülke seçiminin süresi doldu (zamanlayıcı nesne uyuyunca kaybolabilir: her iletide de bakılır; istemci birkaç saniyede bir ping atar)
+    if (s.pick && Date.now() >= s.pick.until) await this.endPick();
     switch (m.t) {
       case 'ping':
         return this.send(ws, { t: 'pong', at: m.at, now: Date.now() });
       case 'nation':
-        if (s.phase !== 'lobby' || !validNation(m.nation)) return;
+        // Yalnız ülke seçiminde (oyuna girerken); herkes seçince oyun başlar
+        if (s.phase !== 'lobby' || !s.pick || !validNation(m.nation)) return;
         s.nations[p.id] = m.nation;
         await this.env.DB.prepare('UPDATE room_members SET nation = ? WHERE room = ? AND account = ?').bind(m.nation, this.room!.id, p.id).run();
+        if ((await this.members()).every((x) => s.nations[x.id])) return this.endPick();
         return this.saveAndShow();
+      case 'pickCancel':
+        if (s.phase !== 'lobby' || !s.pick || !p.host) return;
+        return this.cancelPick();
+      case 'sites': {
+        if (s.phase !== 'lobby' || !p.host || !Array.isArray(m.sites) || m.sites.length > 8) return;
+        const ok = m.sites.every((x) => x && Number.isFinite(x.x) && Number.isFinite(x.z) && Math.abs(x.x) < 400000 && Math.abs(x.z) < 400000);
+        if (!ok) return;
+        this.sites = m.sites.map((x) => ({ x: Math.round(x.x), z: Math.round(x.z) }));
+        return this.show();
+      }
       case 'ready':
-        if (s.phase !== 'lobby') return;
+        if (s.phase !== 'lobby' || s.pick) return;
         s.ready[p.id] = !!m.on;
         return this.saveAndShow();
       case 'seats': {
-        if (s.phase !== 'lobby' || !p.host) return;
+        if (s.phase !== 'lobby' || s.pick || !p.host) return;
         const n = Math.round(Number(m.n));
         const members = (await this.members()).length;
         if (!(n >= ROOM_SEATS_MIN && n <= ROOM_SEATS_MAX) || n < members) return this.send(ws, { t: 'error', code: 'seats_low' });
@@ -148,20 +176,22 @@ export class RoomServer extends DurableObject<RoomEnv> {
         await this.env.DB.prepare('UPDATE rooms SET seats = ?, settings = ?, updated = ? WHERE id = ?').bind(n, JSON.stringify(settings), Date.now(), this.room!.id).run();
         this.room = { ...this.room!, seats: n, settings: JSON.stringify(settings) };
         await this.ctx.storage.put('room', this.room);
+        this.sites = null;
         return this.saveAndShow();
       }
       case 'settings': {
-        if (s.phase !== 'lobby' || !p.host) return;
+        if (s.phase !== 'lobby' || s.pick || !p.host) return;
         const settings = cleanRoomSettings(m.settings, this.room!.seats);
         await this.env.DB.prepare('UPDATE rooms SET settings = ?, updated = ? WHERE id = ?').bind(JSON.stringify(settings), Date.now(), this.room!.id).run();
         this.room = { ...this.room!, settings: JSON.stringify(settings) };
         await this.ctx.storage.put('room', this.room);
         // Ayar değişince hazırlar düşer: herkes yeni ayarı görsün
         s.ready = {};
+        this.sites = null;
         return this.saveAndShow();
       }
       case 'kick': {
-        if (s.phase !== 'lobby' || !p.host || m.id === p.id) return;
+        if (s.phase !== 'lobby' || s.pick || !p.host || m.id === p.id) return;
         await this.env.DB.prepare('DELETE FROM room_members WHERE room = ? AND account = ?').bind(this.room!.id, m.id).run();
         for (const w of this.ctx.getWebSockets()) if (this.peer(w)?.id === m.id) {
           this.send(w, { t: 'kicked' });
@@ -171,7 +201,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
         return this.saveAndShow();
       }
       case 'start':
-        return this.begin(ws, p, m.seed, m.layout);
+        return this.startPick(ws, p, m.seed, m.layout);
       case 'join': {
         // Lobiden oyuna: tarafı olan, oyunda olmayan ve zaten yüklemeyi beklemeyen
         if (s.phase !== 'play' || p.loaded !== null || this.hold?.wait.has(p.id) || !s.start?.players.some((x) => x.id === p.id)) return;
@@ -299,14 +329,21 @@ export class RoomServer extends DurableObject<RoomEnv> {
       const p = peers.find((x) => x.id === m.id);
       const seat = s.start ? s.start.players.findIndex((x) => x.id === m.id) : -1;
       return {
-        id: m.id, tag: m.tag ?? '', name: m.name, nation: s.nations[m.id] ?? m.nation, ready: !!s.ready[m.id] || m.id === room.host,
+        // Ülke lobide yok (oyuna girerken seçilir): seçim sürerken seçtiği, oyunda tarafının ülkesi
+        id: m.id, tag: m.tag ?? '', name: m.name, nation: s.phase === 'play' ? s.nations[m.id] ?? m.nation : s.pick ? s.nations[m.id] ?? null : null,
+        ready: !!s.ready[m.id] || m.id === room.host,
         host: m.id === room.host, online: !!p, playing: !!p && p.loaded !== null, seat: seat >= 0 ? seat : m.seat, looks: p?.looks ?? {},
         badge: p?.badge, founder: p?.founder, tester: p?.tester, contrib: p?.contrib,
       };
     });
     let settings: unknown = {};
     try { settings = JSON.parse(room.settings); } catch { /* varsayılan */ }
-    return { name: room.name, seats: room.seats, settings: cleanRoomSettings(settings, room.seats), phase: s.phase, players, authority: this.authority()?.id ?? null, speed: s.speed };
+    return {
+      name: room.name, seats: room.seats, settings: cleanRoomSettings(settings, room.seats), phase: s.phase, players, authority: this.authority()?.id ?? null, speed: s.speed,
+      pick: s.phase === 'lobby' && s.pick ? { left: Math.max(0, s.pick.until - Date.now()) } : null,
+      // Oyun sürerken harekâtın gerçek başlangıç yerleri
+      sites: s.phase === 'lobby' ? this.sites : layoutSites(s.start?.layout),
+    };
   }
 
   private async show(): Promise<void> {
@@ -331,16 +368,59 @@ export class RoomServer extends DurableObject<RoomEnv> {
 
   // ------------------------------------------------------------ oyun
 
-  /** Kuran başlatır: koltuklar dolu, herkes hazır. Taraflar lobideki sırayla; tohum ve diziliş kuranın cihazından. */
-  private async begin(ws: WebSocket, p: Peer, seed: number, layout: unknown): Promise<void> {
+  /**
+   * Kuran "Başlat" der: koltuklar dolu, herkes hazır. Önce ülke seçimi (PICK_MS): herkes seçince ya da süre dolunca oyun başlar.
+   * Tohum ve diziliş kuranın cihazından, seçim boyunca saklanır.
+   */
+  private async startPick(ws: WebSocket, p: Peer, seed: number, layout: unknown): Promise<void> {
     const s = await this.state();
-    if (s.phase !== 'lobby' || !p.host) return;
+    if (s.phase !== 'lobby' || s.pick || !p.host) return;
     const room = this.room!;
     const list = await this.members();
     const online = new Set(this.peers().map((x) => x.id));
     if (list.length !== room.seats || list.some((m) => !online.has(m.id))) return this.send(ws, { t: 'error', code: 'seats_empty' });
     if (list.some((m) => m.id !== room.host && !s.ready[m.id])) return this.send(ws, { t: 'error', code: 'not_ready' });
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || JSON.stringify(layout ?? null).length > 20000) return this.send(ws, { t: 'error', code: 'bad_start' });
+    s.pick = { until: Date.now() + PICK_MS, seed, layout };
+    s.nations = {};
+    if (this.pickTimer) clearTimeout(this.pickTimer);
+    this.pickTimer = setTimeout(() => void this.state().then((x) => (x.pick ? this.endPick() : undefined)), PICK_MS + 200);
+    await this.saveAndShow();
+  }
+
+  /** Ülke seçimi bitti (herkes seçti ya da süre doldu): seçmeyene rastgele ülke, sonra oyun başlar. */
+  private async endPick(): Promise<void> {
+    const s = await this.state();
+    const pick = s.pick;
+    if (!pick || s.phase !== 'lobby') return;
+    s.pick = null;
+    if (this.pickTimer) clearTimeout(this.pickTimer);
+    this.pickTimer = null;
+    const list = await this.members();
+    const online = new Set(this.peers().map((x) => x.id));
+    // Bu arada biri çıktıysa başlamaz (left zaten iptal eder; çift güvence)
+    if (list.length !== this.room!.seats || list.some((m) => !online.has(m.id))) return this.saveAndShow();
+    for (const m of list) s.nations[m.id] ??= NATION_IDS[Math.floor(Math.random() * NATION_IDS.length)];
+    return this.begin(pick.seed, pick.layout);
+  }
+
+  /** Ülke seçimi iptal (kuran vazgeçti ya da biri ayrıldı): lobiye dönülür, hazırlar durur. */
+  private async cancelPick(): Promise<void> {
+    const s = await this.state();
+    if (!s.pick) return;
+    s.pick = null;
+    s.nations = {};
+    if (this.pickTimer) clearTimeout(this.pickTimer);
+    this.pickTimer = null;
+    await this.saveAndShow();
+  }
+
+  /** Oyun başlar: taraflar lobideki sırayla, ülkeler seçimden; tohum ve diziliş kuranın cihazından. */
+  private async begin(seed: number, layout: unknown): Promise<void> {
+    const s = await this.state();
+    if (s.phase !== 'lobby') return;
+    const room = this.room!;
+    const list = await this.members();
     let settings: RoomSettings;
     try { settings = cleanRoomSettings(JSON.parse(room.settings), room.seats); } catch { settings = cleanRoomSettings({}, room.seats); }
     const peers = this.peers();
@@ -523,6 +603,14 @@ export class RoomServer extends DurableObject<RoomEnv> {
     const rest = this.open().filter((w) => w !== ws && this.peer(w));
     // Aynı hesap yeniden bağlandı (eski bağlantı kapandı): yeni bağlantının işi sürer
     if (p && rest.some((w) => this.peer(w)?.id === p.id)) return;
+    // Ülke seçimi sürerken biri ayrıldı: oyun başlayamaz, lobiye dönülür
+    if (p && s.phase === 'lobby' && s.pick) {
+      s.pick = null;
+      s.nations = {};
+      if (this.pickTimer) clearTimeout(this.pickTimer);
+      this.pickTimer = null;
+      await this.ctx.storage.put('saved', s);
+    }
     if (p && s.phase === 'play') {
       const seat = s.start?.players.findIndex((x) => x.id === p.id) ?? -1;
       if (seat >= 0 && p.loaded !== null) this.events.push({ k: 'away', seat });

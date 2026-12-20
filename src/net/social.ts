@@ -79,10 +79,15 @@ export interface FriendsReply {
 /** Koltuk sayısı (kullanıcı kararı: en az 2, en çok 5 oyuncu; sayıyı kuran belirler). */
 export const ROOM_SEATS_MIN = 2;
 export const ROOM_SEATS_MAX = 5;
-/** Oda adı uzunluğu; kuranın en çok açık odası; bir hesabın listesindeki en çok oda. */
+/** Oda adı uzunluğu; bir hesabın listesinde gösterilen en çok oda (yer sınırından önceki eski odalar için tavan). */
 export const ROOM_NAME_MAX = 32;
-export const ROOMS_HOST_MAX = 5;
 export const ROOMS_MAX = 20;
+/**
+ * Çok oyunculu oda yerleri (kullanıcı kararı 2026-12-20): her oyuncuya 2, 2. ve 3. seviye destekçiye 3. Listesindeki (gizlemediği)
+ * her oda bir yer tutar: kurduğu da katıldığı da. Kişisel kayıt yerlerinden ayrıdır.
+ */
+export const ROOM_SLOTS = 2;
+export const roomSlotsFor = (tier: number): number => (tier >= 2 ? 3 : ROOM_SLOTS);
 /** Oda sunucusunun yazdığı oyuncu sayısı bu kadar eskiyse sayılmaz (sunucu kapandıysa liste "0" der). */
 export const ROOM_ONLINE_STALE_MS = 3 * 60 * 1000;
 

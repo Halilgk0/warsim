@@ -53,7 +53,17 @@ export interface LobbyState {
   /** Oyunu yöneten (authority) ve hızı belirleyen oyuncunun hesabı. */
   authority: number | null;
   speed: number;
+  /**
+   * Ülke seçimi (kullanıcı kararı 2026-12-20: ülke lobide değil oyuna girerken seçilir): kuran "Başlat" deyince herkes seçer,
+   * hepsi seçince ya da süre dolunca oyun başlar (seçmeyene rastgele ülke). left: kalan süre (ms, iletinin yollandığı an).
+   */
+  pick?: { left: number } | null;
+  /** Kuranın cihazında atılan başlangıç yerleri (lobinin küçük haritası herkeste aynı; metre, haritanın ortasından). */
+  sites?: { x: number; z: number }[] | null;
 }
+
+/** Ülke seçiminin süresi. */
+export const PICK_MS = 30000;
 
 /** Harekâtın başlangıcı: herkes aynı tohum ve dizilişle aynı dünyayı kurar. */
 export interface RoomStart {
@@ -82,7 +92,11 @@ export type ClientMsg =
   | { t: 'speed'; s: number }
   | { t: 'snap'; id: number; i: number; n: number; d: string }
   | { t: 'loaded'; turn: number }
-  | { t: 'ping'; at: number };
+  | { t: 'ping'; at: number }
+  /** Kuran ülke seçimini iptal eder: lobiye dönülür. */
+  | { t: 'pickCancel' }
+  /** Kuranın önizlediği başlangıç yerleri (lobide herkesin küçük haritasında). */
+  | { t: 'sites'; sites: { x: number; z: number }[] };
 
 export type ServerMsg =
   | { t: 'welcome'; you: number; lobby: LobbyState; proto: number }

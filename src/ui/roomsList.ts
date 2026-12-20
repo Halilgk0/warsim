@@ -1,9 +1,11 @@
 // Kayıtlar sekmesindeki çok oyunculu odalar (2026-12-20; kullanıcı kuralları): odanın kaydı odadaki herkesin listesinde. Adını
 // yalnız kuran değiştirir, herkeste değişir; kuran silince oda herkesten gider. Kurmayan silerse oda yalnız onun listesinden kalkar
-// (oyun başlamadıysa koltuğu boşalır). Satırda şu an odada kaç kişinin oynadığı yazar. Oda kayıtları kayıt yerlerine sayılmaz.
+// (oyun başlamadıysa koltuğu boşalır). Satırda şu an odada kaç kişinin oynadığı yazar. Odaların kişisel kayıt yerlerinden ayrı
+// kendi yerleri var (kullanıcı 2026-12-20: herkese 2, 2. ve 3. seviyede 3; social.ts roomSlotsFor): listedeki her oda bir yer.
 
 import { deleteRoom, listRooms, renameRoom } from '../net/friends';
-import { ROOM_NAME_MAX, cleanRoomName, type RoomInfo } from '../net/social';
+import { ROOM_NAME_MAX, cleanRoomName, roomSlotsFor, type RoomInfo } from '../net/social';
+import { accountTier } from '../persist';
 import { ApiError, apiMessage } from '../net/api';
 import { mapById } from '../sim/maps';
 import { esc, fmtTime } from './dom';
@@ -43,7 +45,8 @@ export class RoomsPanel {
   html(): string {
     if (!this.list.length && !this.error) return '';
     const rows = this.list.map((r) => this.row(r)).join('');
-    return `<h3 class="sv-legacy-h rm-h">${L('Çok oyunculu odalar', 'Multiplayer rooms')} <small class="muted">${L('kayıt yerlerine sayılmaz', 'not counted in save slots')}</small></h3>
+    const slots = roomSlotsFor(accountTier());
+    return `<h3 class="sv-legacy-h rm-h">${L('Çok oyunculu odalar', 'Multiplayer rooms')} <small class="muted">${L(`oda yerleri ${this.list.length}/${slots}`, `room slots ${this.list.length}/${slots}`)}</small></h3>
       ${this.error ? `<p class="login-err">${esc(this.error)}</p>` : ''}<div class="sv-list rm-list">${rows}</div>
       <h3 class="sv-legacy-h">${L('Kayıt yerleri', 'Save slots')}</h3>`;
   }

@@ -1,9 +1,11 @@
 // Oda lobisi (2026-12-20, çok oyunculu; kullanıcı: "odaya girerken önce bir lobi karşılamalı, arka planda oynanan oyunun haritası,
-// önde oynayanların bilgileri ve seçtikleri ülkeler"). Ana menünün 3B arka planı odanın haritasına geçer, menünün kartı gizlenir;
-// sağda koyu kart: odanın adı ve ayarları, koltuklar (oyuncunun adı, etiketi, rozetleri, ülkesi, hazır mı, bağlı mı), boş
-// koltukta kurana "Arkadaş çağır". Herkes istediği ülkeyi seçer (aynı ülke birden çok oyuncuda olabilir). Kuran oyuncu sayısını
-// (2–5), botları ve ayrılanın tarafını botun yönetip yönetmeyeceğini seçer, herkes hazır olunca oyunu başlatır. Bağlantı
-// net/room.ts; oyun başlayınca bağlantı oyuna geçer (onBegin, onLoad).
+// önde oynayanların bilgileri ve seçtikleri ülkeler"). Ana menünün 3B arka planı odanın haritasına geçer, menünün kartı ve haber
+// sütunu gizlenir; üst çubuk (profil, tam ekran, dil, arkadaşlar, görevler) kalır. Solda yarı saydam kart, sağ kenarı yumuşakça
+// söner: odanın adı ve ayarları, koltuklar (oyuncunun adı, etiketi, rozetleri, ülkesi, hazır mı, bağlı mı), boş koltukta kurana
+// "Arkadaş çağır". Küçük haritada başlangıç yerleri, üstlerinde oyuncuların adları (kuranın cihazı atar, sunucu herkese yollar).
+// Ülke lobide seçilmez (kullanıcı kararı): kuran "Oyunu başlat" deyince herkesin önüne ülke kartları gelir, aynı ülke birden çok
+// oyuncuda olabilir; herkes seçince ya da süre dolunca oyun başlar. Kuran oyuncu sayısını (2–5), botları ve ayrılanın tarafını
+// botun yönetip yönetmeyeceğini seçer. Bağlantı net/room.ts; oyun başlayınca bağlantı oyuna geçer (onBegin, onLoad).
 
 import { NATIONS, type NationId } from '../sim/nations';
 import { originName } from '../sim/aircraft/specs';
@@ -18,7 +20,8 @@ import type { LobbyPlayer, LobbyState, RoomStart } from '../net/roomProto';
 import { contribRank } from '../net/shared';
 import { ApiError, apiMessage } from '../net/api';
 import { badgeSvg, rankSvg, testerSvg } from './badges';
-import { NATION_COLOR } from './nationPick';
+import { NATION_COLOR, nationCard } from './nationPick';
+import { XM_LIGHTS } from './xmas';
 import { mapPreview } from './mapPreview';
 import { esc, focusField } from './dom';
 import { L } from '../i18n';
@@ -45,7 +48,7 @@ export interface LobbyHost {
 
 export const nationName = (id: string | null): string => {
   const n = NATIONS.find((x) => x.id === id);
-  return n ? originName(n.origin) : L('Ülke seçilmedi', 'No country yet');
+  return n ? originName(n.origin) : L('Ülke seçilmedi', 'No country selected');
 };
 
 const badges = (r: LobbyPlayer): string =>
@@ -66,8 +69,16 @@ export class LobbyBox {
   private state: LobbyState | null = null;
   private notice = '';
   private conn: 'wait' | 'open' | 'retry' = 'wait';
-  /** Açık küçük pencere: ülke seçimi, arkadaş çağırma, ad değiştirme. */
-  private pop: '' | 'nation' | 'invite' | 'rename' = '';
+  /** Açık küçük pencere: arkadaş çağırma, ad değiştirme. */
+  private pop: '' | 'invite' | 'rename' = '';
+  /** Ülke seçimi (oyuna girerken): bitiş anı (bu cihazın saatiyle), geri sayım, bu cihazda seçilen (sunucu yanıtlayana dek). */
+  private pickEnd = 0;
+  private pickTimer = 0;
+  private myPick: string | null = null;
+  private pickDrawn = '';
+  /** Kuranın sunucuya yolladığı başlangıç yerleri ve anı (yanıt gelmezse yeniden yollanır). */
+  private sentSites = '';
+  private sentAt = 0;
   private invited = new Set<string>();
   private inviteErr = '';
   private armedKick = 0;
@@ -85,6 +96,7 @@ export class LobbyBox {
     this.el.className = 'oda hidden';
     (document.getElementById('mainmenu') ?? document.body).after(this.el);
     this.el.addEventListener('click', (e) => this.onClick(e));
+    window.addEventListener('resize', () => this.isOpen && this.fitTop());
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.escape();
       else if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="rname"]')) {
@@ -108,6 +120,9 @@ export class LobbyBox {
     this.joining = false;
     this.conn = 'wait';
     this.layout = null;
+    this.myPick = null;
+    this.pickDrawn = '';
+    this.sentSites = '';
     document.getElementById('mainmenu')?.classList.add('lobby-on');
     this.el.classList.remove('hidden');
     this.watching = false;
@@ -124,6 +139,7 @@ export class LobbyBox {
   close(keep = false): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.stopPickTimer();
     this.unlisten?.();
     this.unlisten = null;
     if (!keep) this.client?.close();
@@ -133,11 +149,15 @@ export class LobbyBox {
     document.getElementById('mainmenu')?.classList.remove('lobby-on');
   }
 
-  /** Esc ve geri tuşu: önce küçük pencere, sonra lobiden çıkış. */
+  /** Esc ve geri tuşu: önce küçük pencere, ülke seçiminde kuran vazgeçer, sonra lobiden çıkış. */
   escape(): void {
     if (this.pop) {
       this.pop = '';
       this.render();
+      return;
+    }
+    if (this.state?.pick && this.amHost()) {
+      this.client?.send({ t: 'pickCancel' });
       return;
     }
     this.leave();
@@ -146,6 +166,11 @@ export class LobbyBox {
   private leave(): void {
     this.close();
     this.host.leave();
+  }
+
+  /** Dışarıdan lobiden çıkış (ör. hesaptan çıkış): açıksa bağlantı kapanır, menü geri gelir. */
+  exit(): void {
+    if (this.isOpen) this.leave();
   }
 
   private handlers(): RoomHandlers {
@@ -164,6 +189,8 @@ export class LobbyBox {
         this.conn = s;
         // Katılırken bağlantı koptu: yeniden bağlanınca yine lobide (katılmak yeniden düğmeyle)
         if (s === 'retry') this.joining = false;
+        // Yeniden bağlanınca başlangıç yerleri yeniden yollanır (sunucu uyuduysa unuttu)
+        if (s === 'open') this.sentSites = '';
         this.render();
       },
       lobby: (l) => {
@@ -177,6 +204,20 @@ export class LobbyBox {
         if (l.phase === 'play' && !this.watching && this.client && this.room) {
           this.watching = true;
           this.host.watch(this.client, this.room);
+        }
+        // Ülke seçimi başladı ya da sürüyor (kalan süre her iletide tazelenir); iptal edildiyse söylenir
+        if (l.pick) {
+          this.pickEnd = Date.now() + l.pick.left;
+          this.starting = false;
+          if (!was?.pick) {
+            this.pop = '';
+            this.myPick = null;
+            this.notice = '';
+          }
+        } else if (was?.pick && l.phase === 'lobby') {
+          this.stopPickTimer();
+          this.myPick = null;
+          this.notice = L('Ülke seçimi iptal edildi: biri ayrıldı ya da kurucu vazgeçti.', 'The country pick was cancelled: someone left or the host called it off.');
         }
         this.render();
       },
@@ -239,10 +280,13 @@ export class LobbyBox {
     // (yazılan gitmesin, telefonda klavye kapanmasın)
     let card = this.el.querySelector<HTMLElement>('.oda-card');
     if (!card) {
-      this.el.innerHTML = '<div class="oda-card" tabindex="-1" role="dialog"><div class="oda-in"></div><div class="oda-popat"></div></div>';
+      this.el.innerHTML = '<div class="oda-card" tabindex="-1" role="dialog"><div class="oda-in"></div><div class="oda-popat"></div></div><div class="oda-pickat"></div>';
       card = this.el.querySelector<HTMLElement>('.oda-card')!;
+      this.pickDrawn = '';
     }
+    this.renderPick();
     card.setAttribute('aria-label', `${L('Oda', 'Room')}: ${st?.name ?? room.name}`);
+    this.fitTop();
     card.querySelector<HTMLElement>('.oda-in')!.innerHTML = `<div class="oda-head">
         <div class="oda-title"><h2><span>${esc(st?.name ?? room.name)}</span>${host ? `<button class="oda-ren" data-oda="rename" title="${L('Odanın adını değiştir', 'Rename the room')}" aria-label="${L('Odanın adını değiştir', 'Rename the room')}">✎</button>` : ''}</h2>
           <p>${meta}${playing ? ` · <b class="oda-live">${L('oyun sürüyor', 'game in progress')}</b>` : ''}</p></div>
@@ -264,13 +308,20 @@ export class LobbyBox {
     if (this.pop === 'rename') focusField(at.querySelector<HTMLInputElement>('input[name="rname"]'));
   }
 
+  /** Kart ana menünün üst çubuğunun altından başlar (çubuk dar ekranda iki satıra inebilir: ölçülür). */
+  private fitTop(): void {
+    const bar = document.querySelector<HTMLElement>('#mainmenu .mm-top');
+    const r = bar?.getBoundingClientRect();
+    if (r && r.height) this.el.style.setProperty('--oda-top', `${Math.ceil(r.bottom + 8)}px`);
+  }
+
   private seatRow(p: LobbyPlayer, i: number, host: boolean): string {
     const mine = p.id === this.client?.you;
     const color = TEAM_SITES[i]?.color ?? '#888';
-    const nc = p.nation ? NATION_COLOR[p.nation as NationId] : 'transparent';
-    const nation = mine && this.state?.phase === 'lobby'
-      ? `<button class="oda-nat${p.nation ? '' : ' none'}" data-oda="nation" style="--nc:${nc}">${esc(nationName(p.nation))}<i aria-hidden="true">▾</i></button>`
-      : `<span class="oda-nat ro${p.nation ? '' : ' none'}" style="--nc:${nc}">${esc(nationName(p.nation))}</span>`;
+    // Ülke oyuna girerken seçilir: lobide herkes "Ülke seçilmedi", seçim sürerken seçtiği, oyunda tarafının ülkesi
+    const nat = this.state?.phase === 'play' || this.state?.pick ? p.nation : null;
+    const nc = nat ? NATION_COLOR[nat as NationId] : 'transparent';
+    const nation = `<span class="oda-nat ro${nat ? '' : ' none'}" style="--nc:${nc}">${esc(nationName(nat))}</span>`;
     const state = !p.online ? `<span class="oda-st off">${L('odada değil', 'not here')}</span>`
       // Oyun sürerken: oynuyor ya da lobide bekliyor
       : this.state?.phase === 'play' ? p.playing ? `<span class="oda-st play">${L('oynuyor', 'playing')}</span>` : `<span class="oda-st">${L('lobide', 'in the lobby')}</span>`
@@ -294,7 +345,11 @@ export class LobbyBox {
   /** Sağ sütun: odanın küçük haritası (başlangıç yerleri) ve ayarlar (kurana düğmeler, ötekilere yazı). */
   private sideHtml(set: RoomSettings, seats: number, host: boolean): string {
     const sides = seats + set.bots;
-    const sites = this.layoutFor(set, sides);
+    // Lobide kuranın cihazı yerleri atar; oyun sürerken harekâtın gerçek yerleri sunucudan
+    const own = this.state?.phase === 'lobby' ? this.layoutFor(set, sides) : null;
+    if (own) this.shareSites(own);
+    // Kurmayanlar kuranın attığı yerleri görür (sunucu yollar)
+    const sites = own ?? (this.state?.sites?.length === sides ? this.state.sites : null);
     const map = this.seatMap(set, sites);
     if (!host || this.state?.phase !== 'lobby') {
       return `${map}<p class="oda-rule">${set.botTakeover
@@ -333,11 +388,10 @@ export class LobbyBox {
     const full = players.length === seats;
     const allHere = players.every((p) => p.online);
     const allReady = players.every((p) => p.host || p.ready);
-    const noNation = players.some((p) => !p.nation);
+    if (st.pick) return `<span class="oda-why">${L('Herkes ülkesini seçiyor…', 'Everyone is picking a country…')}</span>`;
     if (host) {
       const why = !full ? L(`Oyunu başlatmak için ${seats - players.length} oyuncu daha gerekli.`, `${seats - players.length} more ${seats - players.length === 1 ? 'player is' : 'players are'} needed to start.`)
         : !allHere ? L('Herkes odada olmalı.', 'Everyone must be in the room.')
-        : noNation ? L('Herkes bir ülke seçmeli.', 'Everyone must pick a country.')
         : !allReady ? L('Herkes hazır olmalı.', 'Everyone must be ready.') : '';
       const can = !why && !this.starting && this.layoutFor(st.settings, seats + st.settings.bots) !== null;
       return `<span class="oda-why">${why || (can ? L('Herkes hazır.', 'Everyone is ready.') : L('Harita hazırlanıyor…', 'Preparing the map…'))}</span>
@@ -345,18 +399,70 @@ export class LobbyBox {
     }
     const me = this.me();
     const ready = !!me?.ready;
-    const why = !me?.nation ? L('Önce ülkeni seç.', 'Pick your country first.') : ready ? L('Kurucunun başlatması bekleniyor.', 'Waiting for the host to start.') : L('Hazır olunca kurucu oyunu başlatabilir.', 'When you are ready, the host can start.');
-    return `<span class="oda-why">${why}</span><button class="${ready ? '' : 'primary '}oda-go" data-oda="ready"${me?.nation ? '' : ' disabled'}>${ready ? L('Hazır değilim', 'Not ready') : L('Hazırım', 'Ready')}</button>`;
+    const why = ready ? L('Kurucunun başlatması bekleniyor. Ülkeni oyuna girerken seçeceksin.', 'Waiting for the host to start. You pick your country as the game starts.')
+      : L('Hazır olunca kurucu oyunu başlatabilir.', 'When you are ready, the host can start.');
+    return `<span class="oda-why">${why}</span><button class="${ready ? '' : 'primary '}oda-go" data-oda="ready">${ready ? L('Hazır değilim', 'Not ready') : L('Hazırım', 'Ready')}</button>`;
+  }
+
+  /**
+   * Ülke seçimi (oyuna girerken, herkesin önünde): ülke kartları, kartın altında o ülkeyi seçenler, geri sayım. Kartlar yalnız
+   * içerik değişince yeniden çizilir (dokunuşun geçişi kesilmesin); geri sayım ayrı yazılır.
+   */
+  private renderPick(): void {
+    const at = this.el.querySelector<HTMLElement>('.oda-pickat');
+    if (!at) return;
+    const html = this.pickHtml();
+    if (html !== this.pickDrawn) {
+      this.pickDrawn = html;
+      at.innerHTML = html;
+    }
+    if (html) this.tickPick();
+    else this.stopPickTimer();
+  }
+
+  private pickHtml(): string {
+    const st = this.state;
+    if (!st?.pick || st.phase !== 'lobby') return '';
+    const mine = this.me()?.nation ?? this.myPick;
+    const color = (p: LobbyPlayer) => TEAM_SITES[st.players.indexOf(p)]?.color ?? '#888';
+    const cards = NATIONS.map((n) => {
+      const who = st.players.filter((p) => p.nation === n.id);
+      const extra = who.length ? `<span class="oda-pickwho">${who.map((p) => `<span style="--tc:${color(p)}"><i aria-hidden="true"></i>${esc(p.name)}</span>`).join('')}</span>` : '';
+      return nationCard(n, n.id === mine, 1, 'data-oda="pick"', extra);
+    }).join('');
+    const waiting = st.players.filter((p) => !p.nation);
+    const host = this.amHost();
+    return `<div class="np-pop oda-pickpop"><div class="np-card" role="dialog" aria-label="${L('Ülkeni seç', 'Choose your nation')}">${XM_LIGHTS}
+      <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}</h3>
+        <p class="muted small">${L('Aynı ülkeyi başkası da seçebilir. Herkes seçince oyun başlar; süre dolunca seçmeyene rastgele bir ülke düşer.', 'Others may pick the same nation. The game starts once everyone has picked; when time runs out, anyone left gets a random nation.')}</p>
+        <b class="oda-pickleft" aria-live="polite"></b></div>
+      <div class="np-row">${cards}</div>
+      <div class="np-foot"><span class="muted small">${waiting.length
+        ? L(`Seçmeyen: ${waiting.map((p) => esc(p.name)).join(', ')}`, `Still picking: ${waiting.map((p) => esc(p.name)).join(', ')}`)
+        : L('Herkes seçti, oyun başlıyor…', 'Everyone has picked, starting…')}</span>
+        ${host ? `<button data-oda="pickcancel">${L('Vazgeç', 'Cancel')}</button>` : `<button data-oda="leave">${L('Odadan çık', 'Leave the room')}</button>`}</div>
+    </div></div>`;
+  }
+
+  /** Geri sayım (yarım saniyede bir; yalnız yazı değişir). */
+  private tickPick(): void {
+    const el = this.el.querySelector<HTMLElement>('.oda-pickleft');
+    const sec = Math.max(0, Math.ceil((this.pickEnd - Date.now()) / 1000));
+    if (el) el.textContent = L(`${sec} sn`, `${sec} s`);
+    if (!this.pickTimer) {
+      this.pickTimer = window.setInterval(() => {
+        if (!this.isOpen || !this.state?.pick) this.stopPickTimer();
+        else this.tickPick();
+      }, 500);
+    }
+  }
+
+  private stopPickTimer(): void {
+    if (this.pickTimer) window.clearInterval(this.pickTimer);
+    this.pickTimer = 0;
   }
 
   private popHtml(): string {
-    if (this.pop === 'nation') {
-      const cur = this.me()?.nation;
-      return `<div class="oda-pop" data-oda="popclose"><div class="oda-popcard" role="dialog" aria-label="${L('Ülke seç', 'Pick a country')}">
-        <div class="oda-sec"><b>${L('Ülkeni seç', 'Pick your country')}</b><span>${L('aynı ülkeyi başkası da seçebilir', 'others may pick the same one')}</span></div>
-        ${NATIONS.map((n) => `<button class="oda-natrow${n.id === cur ? ' active' : ''}" data-oda="pick" data-v="${n.id}" style="--nc:${NATION_COLOR[n.id]}"><i aria-hidden="true"></i><b>${esc(originName(n.origin))}</b>${n.id === cur ? `<small>${L('seçili', 'selected')}</small>` : ''}</button>`).join('')}
-      </div></div>`;
-    }
     if (this.pop === 'invite') {
       const v = friendsView();
       const inRoom = new Set(this.state?.players.map((p) => p.tag));
@@ -380,13 +486,41 @@ export class LobbyBox {
     return '';
   }
 
-  /** Odanın küçük haritası: önizleme ve koltukların renginde başlangıç yerleri (oyuncular önce, sonra botlar). */
-  private seatMap(set: RoomSettings, sites: SiteDef[] | null): string {
+  /** Kuranın attığı başlangıç yerleri sunucuya (herkesin küçük haritası aynı olsun); sunucudaki aynıysa yollanmaz. */
+  private shareSites(sites: SiteDef[]): void {
+    const list = sites.map((s) => ({ x: Math.round(s.x), z: Math.round(s.z) }));
+    const key = JSON.stringify(list);
+    if (!this.state || JSON.stringify(this.state.sites ?? null) === key) return;
+    if (this.sentSites === key && performance.now() - this.sentAt < 3000) return;
+    if (this.client?.send({ t: 'sites', sites: list })) {
+      this.sentSites = key;
+      this.sentAt = performance.now();
+    }
+  }
+
+  /**
+   * Odanın küçük haritası: önizleme ve koltukların renginde başlangıç yerleri (oyuncular önce, sonra botlar); dairenin üstünde
+   * oyuncunun adı (botlarda "Bot"), boş koltukta ad yok. Ad haritanın kenarına taşmaz; üst kenara yakın dairede altına yazılır.
+   */
+  private seatMap(set: RoomSettings, sites: { x: number; z: number }[] | null): string {
     const S = 150;
     const k = (S / MAP_BASE) * (MAP_BASE / set.size);
     const n = this.state?.seats ?? this.room?.seats ?? 2;
-    const dots = (sites ?? []).map((s, i) => `<circle cx="${(S / 2 + s.x * k).toFixed(1)}" cy="${(S / 2 + s.z * k).toFixed(1)}" r="${i < n ? 6.5 : 4.5}" fill="${TEAM_SITES[i]?.color ?? '#888'}" stroke="#fff" stroke-width="${i < n ? 2 : 1.2}"/>`).join('');
-    return `<div class="oda-map"><img src="${mapPreview(mapById(set.map), 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
+    const players = this.state?.players ?? [];
+    const pts = (sites ?? []).map((s, i) => ({ x: S / 2 + s.x * k, y: S / 2 + s.z * k, i }));
+    const dots = pts.map(({ x, y, i }) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i < n ? 6.5 : 4.5}" fill="${TEAM_SITES[i]?.color ?? '#888'}" stroke="#fff" stroke-width="${i < n ? 2 : 1.2}"/>`).join('');
+    const labels = pts.map(({ x, y, i }) => {
+      const name = i < n ? players[i]?.name : L('Bot', 'Bot');
+      if (!name) return '';
+      const text = name.length > 12 ? `${name.slice(0, 11)}…` : name;
+      const fs = i < n ? 10 : 8.5;
+      // Yazının yaklaşık genişliği: kenarda içeri alınır
+      const half = text.length * fs * 0.29;
+      const tx = Math.min(S - 2 - half, Math.max(2 + half, x));
+      const ty = y - (i < n ? 10 : 8) < fs ? y + (i < n ? 17 : 14) : y - (i < n ? 10 : 8);
+      return `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="${fs}"${i < n ? ' class="pl"' : ''}>${esc(text)}</text>`;
+    }).join('');
+    return `<div class="oda-map"><img src="${mapPreview(mapById(set.map), 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}<g class="oda-maplab">${labels}</g></svg></div>`;
   }
 
   /**
@@ -450,13 +584,15 @@ export class LobbyBox {
     switch (act) {
       case 'leave':
         return this.leave();
-      case 'nation':
-        this.pop = 'nation';
-        return this.render();
       case 'pick':
-        c?.send({ t: 'nation', nation: v });
-        this.pop = '';
+        // Seçim değiştirilebilir (herkes seçene dek); sunucu yanıtlayana dek bu cihazda işaretli
+        if (!st?.pick || !c?.send({ t: 'nation', nation: v })) return;
+        this.myPick = v;
+        if (this.me()) this.me()!.nation = v;
         return this.render();
+      case 'pickcancel':
+        c?.send({ t: 'pickCancel' });
+        return;
       case 'ready':
         c?.send({ t: 'ready', on: !this.me()?.ready });
         return;

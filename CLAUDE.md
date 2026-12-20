@@ -1744,15 +1744,28 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     açılışta, eskilere ilk istekte ya da zamanlı görevde. Benzersiz (`accounts.tag`, migration 0020); aynı adlı eski hesaplar kalır,
     etiketleri ayırır. Profilde büyük harfle; arama büyük/küçük ayırmaz (`normTag`, ad için `nameKey`).
   - Arkadaşlar (`ui/friends.ts`, `net/friends.ts`, tablo `friends`): adla ya da etiketle arama, istek, kabul, çıkarma, çevrimiçi
-    (`accounts.seen_at`). Hesap silinince `eraseSocial`.
+    (`accounts.seen_at`). Hesap silinince `eraseSocial`. Pencere ekranın sağında boydan boya, yandan açılan panel; arkası akar
+    (bulanıklık yok, `game.ts` `coverOpen` onu saymaz: arkadaki oyun tam hızla çizilir).
   - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi, harita, büyüklük, bot sayısı ve
-    "ayrılanın tarafını bot yönetsin"i seçer, arkadaşlarını davet eder. Ülke serbest, aynı ülkeyi birden çok kişi seçebilir. Takılı
-    görünümler (`looks`) oyuna girerken odaya yazılır, öteki oyuncular da görür (`renderer.setTeamLooks`).
+    "ayrılanın tarafını bot yönetsin"i seçer, arkadaşlarını davet eder. Takılı görünümler (`looks`) oyuna girerken odaya yazılır,
+    öteki oyuncular da görür (`renderer.setTeamLooks`).
+  - Oda kurmak "Oyuna başla"nın ilk sorusundan (2026-12-20 kullanıcı kararı; `mainMenu.ts` `modePickHtml`): tek oyunculu ya da
+    oda kur. Sandbox ve erken erişim kapısında soru yok. Oda Yeni harekât sekmesindeki harita, büyüklük ve düşman sayısıyla kurulur.
+  - Oda yerleri (`social.ts` `roomSlotsFor`): herkese 2, 2. ve 3. seviyede 3; listedeki (gizlenmemiş) her oda bir yer, kurulan da
+    katılınan da. Kişisel kayıt yerlerinden ayrı. Sunucu kurarken, katılırken ve gizlenen odaya dönerken bakar (`room_slots_full`).
   - Oda kaydı herkesin kayıt listesinde (`ui/roomsList.ts`). Adını değiştirmek ve silmek yalnız kuranın (herkeste değişir); üye
     silerse yalnız kendi listesinden gider (`room_members.hidden`). Satırda şu an kaç kişi oynuyor (oyun sürerken oynayanlar, lobide
     odadakiler).
-  - Lobi (`ui/lobby.ts`): arkada odanın haritası, önde oyuncular ve ülkeleri. Oyun süren odaya giren önce lobiyi görür (kim oynuyor),
-    "Oyuna katıl" ile girer (`{t:'join'}`; kopan oturum `join=1` ile kendiliğinden).
+  - Lobi (`ui/lobby.ts`): solda, üst çubuğun altında yarı saydam kart, sağ kenarı yumuşakça söner; ana menünün üst çubuğu (profil,
+    tam ekran, dil, arkadaşlar, görevler) kullanılır, yalnız menünün kartı ve haber sütunu gizlenir. Arkada odanın haritası (harita
+    değişince yükleme ekranı yok: `game.previewMap` sessiz), oyun sürüyorsa o anki oyun. Küçük haritada başlangıç yerlerinin
+    üstünde oyuncuların adları; yerleri kuranın cihazı atar ve sunucuya yollar (`{t:'sites'}`), herkes aynısını görür; oyun
+    sürerken harekâtın gerçek yerleri. Dil lobide değişirse sayfa aynı lobiyle açılır (`warsim.odaDonus`). Oyun süren odaya giren
+    önce lobiyi görür (kim oynuyor), "Oyuna katıl" ile girer (`{t:'join'}`; kopan oturum `join=1` ile kendiliğinden).
+  - Ülke lobide seçilmez, oyuna girerken (kullanıcı kararı): kuran başlatınca herkesin önüne ülke kartları gelir (`PICK_MS` 30 sn),
+    aynı ülkeyi birden çok kişi seçebilir; herkes seçince ya da süre dolunca oyun başlar, seçmeyene rastgele ülke (sunucu atar).
+    Kuran vazgeçer ya da biri ayrılırsa lobiye dönülür. Seçim sürerken ayarlar ve hazırlar değişmez. Lobide satırlarda "Ülke
+    seçilmedi".
   - Oda sunucusu: Durable Object `RoomServer` (`worker/room.ts`, bağ `ROOMS`, SQLite sınıfı). Kilit adımı (`net/roomProto.ts`):
     100 ms'de bir tur, 1×'te 6 adım. Oyuncunun işleri emir olarak gider (`sim/commands.ts` `runCommand`; `game.issue` →
     `sendCommand`), sonraki turla herkese döner, her cihazda turun başında aynı sırayla çalışır (`mp/session.ts`). Sonucu yalnız
@@ -1768,7 +1781,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, skor bildirimi, öğretici, ülke değişimi.
     Kar yağar.
   - Yerel deneme: `npm run serve` (wrangler dev Durable Object'i de çalıştırır), migration 0020 yerelde. Denemeler scratchpad `cok/`:
-    `sunucu_dene.mjs` (sunucu, 65), `oyun_tel.cjs` (iki tarayıcı, tam oyun), `lobi_tel.cjs`, `arkadas_tel.cjs`.
+    `sunucu2_dene.mjs` (sunucu, 85), `oyun2_tel.cjs` (iki tarayıcı, tam oyun), `lobi2_tel.cjs` (yeni lobi akışı, 62), `arkadas_tel.cjs`;
+    `API`/`WEB` ortam değişkeniyle başka sunucuya.
   - Çıkmadan önce: canlıya migration 0020 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
     `LEGAL_VERSION`; `wrangler.erken.jsonc`'ta `ROOMS` bağı yok (oda uçları `rooms_off` döner).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız

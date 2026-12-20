@@ -33,7 +33,7 @@ import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
 import { FRIENDS_ICON, MULTI_ON } from './friends';
 import { createRoom, friendsPending } from '../net/friends';
 import { RoomsPanel } from './roomsList';
-import { ROOM_SIDES_MAX } from '../net/social';
+import { ROOM_SIDES_MAX, roomSlotsFor } from '../net/social';
 import { refreshQuests } from '../questStore';
 import { QUESTS_ON } from '../questTracker';
 import { LANG, L, count, lower, saveLang } from '../i18n';
@@ -56,6 +56,10 @@ type Tab = 'new' | 'saves' | 'scores';
 
 /** Dil değişirken (sayfa yeniden açılır) menüde yazılanlar kaybolmasın. */
 const DRAFT = 'warsim.menuDraft';
+/** Dil lobideyken değişti: yeniden açılınca dönülecek oda (oturum boyunca, bir kez okunur). */
+const LOBBY_RESUME = 'warsim.odaDonus';
+/** Tek oyunculu seçeneğinin simgesi (üstten uçak; arkadaşlar simgesi gibi çizgi). */
+const SOLO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c.8 0 1.3 1.1 1.3 2.9v3.7l7.4 4.1v1.9l-7.4-2.2v4.4l2.5 1.9v1.6L12 19.8l-3.8 1.1v-1.6l2.5-1.9v-4.4l-7.4 2.2v-1.9l7.4-4.1V5.5c0-1.8.5-2.9 1.3-2.9z"/></svg>';
 interface Draft { name: string; enemies: number; mapId: string; size?: number }
 
 /** Öğretici düğmesinin kitap simgesi (oyunun üst çubuğundakiyle aynı). */
@@ -207,6 +211,8 @@ export class MainMenu {
    * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
    */
   private natOpen = false;
+  /** "Oyuna başla"nın ilk sorusu: tek oyunculu mu, oda mı (çok oyunculu). */
+  private modeOpen = false;
   /** Ülke kartlarında "ile başla"ya basıldı: sıradaki başlatma sormadan geçer (harekât kurulunca sıfırlanır). */
   private natPicked = false;
   /** Öğreticiden (konu ya da tur) gelen başlatma: ülke seçilince sürer, kartlar kapatılırsa öğretici durur. */
@@ -285,7 +291,7 @@ export class MainMenu {
       if (MULTI_ON) this.rooms.key(e, currentAccount()?.key ?? null);
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="sbmoney"]')) (e.target as HTMLElement).blur();
-      if (e.key === 'Escape' && (this.sbOpen || this.natOpen)) {
+      if (e.key === 'Escape' && (this.sbOpen || this.natOpen || this.modeOpen)) {
         e.stopPropagation();
         this.back();
       }
@@ -310,8 +316,26 @@ export class MainMenu {
     if (!acc && this.tab === 'saves') this.tab = 'new';
     this.render();
     void this.saves.refresh(acc?.key ?? null);
-    if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null);
+    if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null).then(() => this.resumeLobby());
     focusField(this.el.querySelector<HTMLInputElement>('input[name="cmd"]'));
+  }
+
+  /** Dil lobideyken değiştiyse sayfa yeniden açılınca aynı odanın lobisine dönülür (oda listesi gelince, hesap açıkken bir kez). */
+  private resumeLobby(): void {
+    let id: string | null = null;
+    try {
+      id = sessionStorage.getItem(LOBBY_RESUME);
+    } catch {
+      return;
+    }
+    if (!id || !currentAccount()) return;
+    try {
+      sessionStorage.removeItem(LOBBY_RESUME);
+    } catch {
+      /* bir kez denendi */
+    }
+    const room = this.rooms.list.find((r) => r.id === id);
+    if (room && this.isOpen && !this.game.lobby.isOpen) this.game.lobby.open(room);
   }
 
   close(): void {
@@ -346,14 +370,37 @@ export class MainMenu {
     saveLang(next);
     try {
       sessionStorage.setItem(DRAFT, JSON.stringify({ name: this.name, enemies: this.enemies, mapId: this.mapId, size: this.size } satisfies Draft));
+      // Lobideyken: yeni dille aynı odaya dönülür
+      const room = this.game.lobby.isOpen ? this.game.lobby.room : null;
+      if (room) sessionStorage.setItem(LOBBY_RESUME, room.id);
     } catch {
       /* taslak kaydedilemezse yalnız dil değişir */
     }
     playLangSwap(next, () => this.game.leavePage(() => location.reload()));
   }
 
-  /** "Oyuna başla": ad geçerliyse öğretici sorulur (sorulmayacaksa oyun hemen başlar). */
+  /**
+   * "Oyuna başla": çok oyunculu açıksa önce nasıl oynanacağı sorulur (tek oyunculu ya da oda kur; kullanıcı 2026-12-20), tek
+   * oyunculuda ad geçerliyse ülke kartları, sonra öğretici sorusu (sorulmayacaksa oyun hemen başlar).
+   */
   private start(): void {
+    if (this.game.tutorial.busy || this.gated()) return;
+    if (this.multiOffered()) {
+      this.modeOpen = true;
+      this.render();
+      this.el.querySelector<HTMLElement>('.mode-c')?.focus({ preventScroll: true });
+      return;
+    }
+    this.startSolo();
+  }
+
+  /** Oda kurmak bu sayfadan sunulur mu (sandbox ve erken erişim kapısı tek oyunculu). */
+  private multiOffered(): boolean {
+    return MULTI_ON && !this.gated() && !this.sandboxOn();
+  }
+
+  /** Tek oyunculu: ad geçerliyse ülke kartları. */
+  private startSolo(): void {
     if (this.game.tutorial.busy || this.gated() || !this.validName()) return;
     // Kilitli haritada öğretici sorulmaz: önce erken erişim penceresi
     if (this.locked()) {
@@ -371,10 +418,11 @@ export class MainMenu {
     if (!this.game.tutorial.ask()) this.launch();
   }
 
-  /** Geri tuşu ve Esc: ana menünün üstündeki pencere (ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
+  /** Geri tuşu ve Esc: ana menünün üstündeki pencere (oyun biçimi, ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
   back(): boolean {
-    if (!this.natOpen && !this.sbOpen) return false;
-    if (this.natOpen) this.closeNat();
+    if (!this.natOpen && !this.sbOpen && !this.modeOpen) return false;
+    if (this.modeOpen) this.modeOpen = false;
+    else if (this.natOpen) this.closeNat();
     else this.sbOpen = false;
     this.render();
     return true;
@@ -425,13 +473,25 @@ export class MainMenu {
   }
 
   /**
-   * "Arkadaşlarla oyna" (çok oyunculu, 2026-12-20): özel oda kurar; odanın haritası, büyüklüğü, bot sayısı ve kuranın ülkesi bu
-   * sayfadaki seçimlerden (lobide kuran değiştirebilir). Misafire giriş penceresi açılır.
+   * "Oyuna başla"nın ilk sorusu (çok oyunculu, 2026-12-20): tek oyunculu ya da oda kur. Oda bu sayfadaki harita, büyüklük ve
+   * düşman sayısıyla kurulur (lobide kuran değiştirebilir); misafire giriş penceresi açılır, oda yerleri doluysa seçenek kapalı.
    */
-  private roomBtn(): string {
-    if (!MULTI_ON || this.gated() || this.sandboxOn()) return '';
-    return `<button class="mm-erken mm-mpbtn" data-mm="room"${this.roomBusy ? ' disabled' : ''}>${FRIENDS_ICON}<span><b>${L('Arkadaşlarla oyna', 'Play with friends')}</b><small>${
-      this.roomBusy ? L('Oda kuruluyor…', 'Creating the room…') : L('Özel oda kur: 2–5 oyuncu, bu harita ve ayarlarla', 'Create a private room: 2–5 players, this map and settings')}</small></span><i aria-hidden="true">›</i></button>`;
+  private modePickHtml(): string {
+    const acc = currentAccount();
+    const slots = roomSlotsFor(accountTier(acc));
+    const used = this.rooms.list.length;
+    const full = !!acc && used >= slots;
+    const note = !acc ? L('Arkadaşlarınla özel oda, 2–5 oyuncu. Önce giriş yaparsın.', 'A private room with friends, 2–5 players. You log in first.')
+      : full ? L(`Oda yerlerin dolu (${used}/${slots}). Kayıtlar sekmesinden bir odayı sil.`, `Your room slots are full (${used}/${slots}). Delete a room in the Saves tab.`)
+      : L(`Arkadaşlarınla özel oda, 2–5 oyuncu. Oda yerlerin: ${used}/${slots}.`, `A private room with friends, 2–5 players. Room slots: ${used}/${slots}.`);
+    return `<div class="np-pop mode-pop" data-mm="modeclose"><div class="np-card mode-card" role="dialog" aria-label="${L('Nasıl oynayacaksın?', 'How do you want to play?')}">${XM_LIGHTS}
+      <div class="np-head"><h3>${L('Nasıl oynayacaksın?', 'How do you want to play?')}</h3>
+        <button class="icon" data-mm="modeclose" title="${L('Kapat', 'Close')}">×</button></div>
+      <div class="mode-row">
+        <button class="mode-c" data-mm="mode" data-v="solo">${SOLO_ICON}<span><b>${L('Tek oyunculu', 'Single player')}</b><small>${L('Botlara karşı harekât, kendi kayıt yerlerinle.', 'A campaign against bots, in your own save slots.')}</small></span></button>
+        <button class="mode-c room" data-mm="mode" data-v="room"${full || this.roomBusy ? ' disabled' : ''}>${FRIENDS_ICON}<span><b>${this.roomBusy ? L('Oda kuruluyor…', 'Creating the room…') : L('Oda kur', 'Create a room')}</b><small>${note}</small></span></button>
+      </div>
+    </div></div>`;
   }
 
   private async makeRoom(): Promise<void> {
@@ -449,7 +509,8 @@ export class MainMenu {
         name: L(`${acc.name} odası`, `${acc.name}'s room`),
         seats: 2,
         settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), botTakeover: true },
-        nation: this.nation,
+        // Ülke oyuna girerken seçilir (lobide değil)
+        nation: null,
       });
       this.roomBusy = false;
       this.render();
@@ -1110,6 +1171,18 @@ export class MainMenu {
         }
         this.start();
         return;
+      case 'modeclose':
+        // Arka plan da modeclose taşır: yalnız doğrudan ona (ya da kapat düğmesine) dokunulunca
+        if (b.classList.contains('np-pop') && t !== b) return;
+        this.modeOpen = false;
+        this.render();
+        return;
+      case 'mode':
+        this.modeOpen = false;
+        this.render();
+        if (b.dataset.v === 'room') void this.makeRoom();
+        else this.startSolo();
+        return;
       case 'nat':
         this.pickNation(b.dataset.v as NationId);
         return;
@@ -1220,7 +1293,7 @@ export class MainMenu {
         if (MULTI_ON && !this.gated()) this.game.friends.open();
         return;
       case 'room':
-        if (MULTI_ON && !this.gated()) void this.makeRoom();
+        if (this.multiOffered()) void this.makeRoom();
         return;
       case 'quests':
         if (QUESTS_ON && !this.gated()) {
@@ -1237,6 +1310,8 @@ export class MainMenu {
         this.switchLang(b);
         return;
       case 'logout':
+        // Lobideyken çıkış: odadan da çıkılır (oda hesabın)
+        this.game.lobby.exit();
         logout();
         if (this.tab === 'saves') this.tab = 'new';
         this.notice = L('Çıkış yapıldı. Misafir oyunlar kaydedilmez.', 'Logged out. Guest games are not saved.');
@@ -1347,12 +1422,12 @@ export class MainMenu {
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : ''}${acc.tester ? testerSvg('1.25em') : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${this.roomBtn()}${sandbox}${earlyBtn}`
+        </div>${sandbox}${earlyBtn}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${this.roomBtn()}${sandbox}${earlyBtn}
+        </div>${sandbox}${earlyBtn}
         ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>
@@ -1405,7 +1480,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${this.sbOpen ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}`;
+      </div>${this.sbOpen ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}${this.modeOpen && this.multiOffered() ? this.modePickHtml() : ''}`;
     const sbNext = this.el.querySelector<HTMLElement>('.sbx-body');
     if (sbNext && sbKeep && sbKeep.tab === sbNext.dataset.tab) sbNext.scrollTop = sbKeep.top;
     if (faKey) this.el.querySelector<HTMLElement>(`.mm-sbpop ${faKey}`)?.focus({ preventScroll: true });

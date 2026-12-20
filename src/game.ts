@@ -2501,7 +2501,12 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.friends.isOpen || this.lobby.isOpen || this.nationSwitch.isOpen;
+    return this.coverOpen || this.friends.isOpen || this.lobby.isOpen;
+  }
+
+  /** Ekranı kaplayan pencere: arkadaki oyun iki karede bir çizilir. Arkadaşlar paneli ve lobi kaplamaz (yanda; arkası akar). */
+  private get coverOpen(): boolean {
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {
@@ -2537,7 +2542,7 @@ export class Game {
     // Pencere açıkken arkadaki oyun iki karede bir çizilir: pencerenin kaydırması akıcı kalır (4× yavaş işlemcide en yavaş kareler
     // ~110 ms'den ~20 ms'ye iner), buğulu arka planda fark edilmez. Ses de yalnız çizilen karede çalışır: olayları çizim siler,
     // atlanan karenin olayları sonraki karede ikisine birden gider; ne iki kez çalar ne kaybolur.
-    const covered = this.mode === 'play' && this.windowOpen;
+    const covered = this.mode === 'play' && this.coverOpen;
     this.drawTurn = covered ? !this.drawTurn : true;
     const draw = this.drawTurn;
     this.drawDebt += real;

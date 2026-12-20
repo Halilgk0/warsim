@@ -91,7 +91,8 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'room_full': return L('Oda dolu', 'The room is full');
     case 'invite_limit': return L('Bu odaya çok fazla davet gönderildi', 'Too many invites have been sent for this room');
     case 'not_invited': return L('Bu odaya davetin yok', 'You have no invite to this room');
-    case 'rooms_full': return L('Oda sınırı doldu (kurduğun en çok 5, listende en çok 20 oda); birini sil', 'Room limit reached (up to 5 rooms you created, 20 in your list); delete one');
+    case 'rooms_full':
+    case 'room_slots_full': return L('Çok oyunculu oda yerlerin dolu: Kayıtlar sekmesinden bir odayı sil', 'Your multiplayer room slots are full: delete a room in the Saves tab');
     case 'bad_seats':
     case 'seats_low': return L('Oyuncu sayısı 2 ile 5 arasında ve odadakilerden az olmamalı', 'The player count must be 2 to 5 and not less than the players already in the room');
     case 'bad_name': return L('Oda adını yaz', 'Enter a room name');
