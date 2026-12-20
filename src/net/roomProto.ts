@@ -36,6 +36,8 @@ export interface LobbyPlayer extends PlayerBadges {
   ready: boolean;
   host: boolean;
   online: boolean;
+  /** Oyunu yüklemiş, şu an oynuyor (oyun sürerken; lobide bekleyen ve bağlı olmayan değil). */
+  playing: boolean;
   /** Harekâttaki tarafı (oyun başladıysa). */
   seat: number | null;
   /** Takılı görünümler: uçak → görünüm. */
@@ -73,6 +75,8 @@ export type ClientMsg =
   | { t: 'settings'; settings: RoomSettings }
   | { t: 'kick'; id: number }
   | { t: 'start'; seed: number; layout: unknown }
+  /** Oyun sürerken lobiden oyuna gir ("Oyuna katıl"; yeniden bağlanan oturum adreste join=1 ile kendiliğinden girer). */
+  | { t: 'join' }
   | { t: 'cmd'; c: unknown }
   | { t: 'hash'; turn: number; h: string }
   | { t: 'speed'; s: number }

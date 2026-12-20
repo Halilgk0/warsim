@@ -16,8 +16,10 @@ import { mark, type Mark } from './sandboxScene';
 import { SB_KEYS } from './sandboxMatch';
 import { QUESTS_ON } from '../questTracker';
 import { questsReady } from './quests';
+import { TEAM_SITES } from '../sim/mapData';
+import { nationName } from './lobby';
 
-type View = 'main' | 'saves' | 'slots' | 'exit';
+type View = 'main' | 'saves' | 'slots' | 'exit' | 'leave';
 
 export class PauseMenu {
   isOpen = false;
@@ -52,10 +54,12 @@ export class PauseMenu {
   open(): void {
     if (this.game.mode !== 'play' || this.isOpen) return;
     this.isOpen = true;
+    this.busy = false;
     // "Devam et" oyunu her zaman yürütür: oyun zaten duraklatılmışken açılan menü eskiden 0'ı saklıyordu, Devam et oyunu
     // durmuş bırakıyor, Esc menüyü yeniden açıyordu (2026-12-04, oyuncu bildirimi #56: "duraklatınca bir daha devam etmiyor")
     this.resumeScale = this.game.timeScale || this.game.lastScale;
-    this.game.setTimeScale(0);
+    // Çok oyunculu oyun menü açıkken de sürer (öbürleri oynuyor)
+    if (!this.game.session) this.game.setTimeScale(0);
     this.view = 'main';
     this.msg = '';
     this.title = this.game.defaultSaveTitle();
@@ -68,7 +72,7 @@ export class PauseMenu {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.el.classList.add('hidden');
-    if (resume) this.game.setTimeScale(this.resumeScale);
+    if (resume && !this.game.session) this.game.setTimeScale(this.resumeScale);
   }
 
   /** Kayıt yeri seçimi (Kaydet ya da Kaydet ve çık). */
@@ -169,6 +173,17 @@ export class PauseMenu {
       case 'exit-now':
         g.exitToMenu();
         return;
+      case 'room-leave':
+        this.view = 'leave';
+        this.render();
+        return;
+      case 'room-leave-now':
+        // Oyunu yöneten cihaz çıkarken odayı kaydeder (en çok birkaç saniye)
+        if (this.busy) return;
+        this.busy = true;
+        this.render();
+        void g.leaveRoom();
+        return;
       case 'sb': {
         // Basic sandbox mode: süre anahtarı (yalnız oyuncu; kayda yazılır)
         const sb = g.world.teams[g.playerTeam]?.sandbox;
@@ -206,6 +221,33 @@ export class PauseMenu {
         refill ? `<div class="pm-sb-row one">${refill}</div>` : ''}</div>`;
   }
 
+  /** Çok oyunculu oyunda menü: oyun durmaz, kayıt yok (odayı oyunu yöneten cihaz kaydeder); oyuncular ve durumları. */
+  private roomHtml(): string {
+    const g = this.game;
+    const s = g.session!;
+    const w = g.world;
+    const take = s.start.settings.botTakeover;
+    const rows = s.start.players.map((p, seat) => {
+      const on = s.playingNow.has(p.id);
+      const state = on ? L('oynuyor', 'playing') : take ? L('ayrıldı, tarafını bot yönetiyor', 'left, a bot runs their side') : L('ayrıldı', 'left');
+      return `<div class="pm-room-row" style="--tc:${TEAM_SITES[seat]?.color ?? '#888'}"><b>${esc(p.name)}${seat === s.seat ? ` <span class="me">${L('(sen)', '(you)')}</span>` : ''}</b>
+        <small>${esc(nationName(p.nation))}</small><small class="${on ? 'on' : ''}">${state}</small></div>`;
+    }).join('');
+    const bots = s.start.settings.bots;
+    return `<h2>${esc(s.room.name)}</h2>
+      <p class="muted small">${L('Çok oyunculu', 'Multiplayer')} · ${esc(mapById(w.mapId).name)} ${w.mapSize / 1000} km · ${L('oyun süresi', 'game time')} ${fmtTime(w.playTime)}${bots ? ` · ${L(`${bots} bot`, `${bots} bot${bots > 1 ? 's' : ''}`)}` : ''}</p>
+      <div class="pm-col">
+        <button class="primary big" data-pm="resume">${L('Oyuna dön', 'Back to the game')} <small class="kbd">Esc</small></button>
+      </div>
+      <p class="muted small pm-last">${L('Menü açıkken oyun durmaz. Oda kendini kaydeder.', 'The game keeps running while the menu is open. The room saves itself.')}</p>
+      <div class="pm-room">${rows}</div>
+      <div class="pm-col">
+        <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>
+        <button data-pm="feedback">${L('Geri bildirim gönder', 'Send feedback')}</button>
+        <button data-pm="room-leave">${L('Odadan çık', 'Leave the room')}</button>
+      </div>`;
+  }
+
   render(): void {
     if (!this.isOpen) return;
     const g = this.game;
@@ -228,6 +270,19 @@ export class PauseMenu {
         ${this.busy ? `<div class="mm-note">${L('Kaydediliyor…', 'Saving…')}</div>` : ''}
         ${this.saves.html()}`;
       this.saves.saveTo = saveTo;
+    } else if (g.session && this.view === 'leave') {
+      const take = g.session.start.settings.botTakeover;
+      body = `<h2>${L('Odadan çık', 'Leave the room')}</h2>
+        <p class="muted">${take
+          ? L('Oyun öbür oyuncularla sürer; sen yokken tarafını bot yönetir. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others; a bot runs your side while you are away. You can rejoin the room from your saves.')
+          : L('Oyun öbür oyuncularla sürer; sen yokken tarafın kendi otomatik işleriyle bekler. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others; your side waits with its automatic jobs while you are away. You can rejoin the room from your saves.')}</p>
+        ${this.busy ? `<div class="mm-note">${L('Odadan çıkılıyor…', 'Leaving the room…')}</div>` : ''}
+        <div class="pm-col">
+          <button class="danger" data-pm="room-leave-now"${this.busy ? ' disabled' : ''}>${L('Odadan çık', 'Leave the room')}</button>
+          <button data-pm="back"${this.busy ? ' disabled' : ''}>${L('Vazgeç', 'Cancel')}</button>
+        </div>`;
+    } else if (g.session) {
+      body = this.roomHtml();
     } else if (this.view === 'exit') {
       body = `<h2>${L('Ana menüye dön', 'Back to main menu')}</h2>
         <p class="muted">${acc

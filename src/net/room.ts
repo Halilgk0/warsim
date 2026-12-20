@@ -57,6 +57,11 @@ export class RoomClient {
    * Yeni başlangıç, oda kaydı ya da anlık kayıt beklenirken kapalı.
    */
   synced = false;
+  /**
+   * Oyun sürerken yeniden bağlanınca oyuna kendiliğinden katıl (oyun oturumu açar). Kapalıyken oyunu süren odaya bağlanan yalnız lobiyi
+   * görür, oyuna "Oyuna katıl"la girer (join).
+   */
+  autoJoin = false;
   private ws: WebSocket | null = null;
   private tries = 0;
   private stopped = false;
@@ -87,7 +92,7 @@ export class RoomClient {
       return this.retry();
     }
     if (this.stopped) return;
-    const from = this.synced ? `&from=${this.lastTurn}&epoch=${this.epoch}` : '';
+    const from = this.synced ? `&from=${this.lastTurn}&epoch=${this.epoch}` : this.autoJoin ? '&join=1' : '';
     const ws = new WebSocket(apiSocketUrl(`/rooms/${this.room}/ws?t=${encodeURIComponent(ticket)}${from}`));
     this.ws = ws;
     ws.onopen = () => {

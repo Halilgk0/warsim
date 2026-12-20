@@ -57,8 +57,9 @@ export class RoomsPanel {
     const phase = r.state === 'play'
       ? Number.isFinite(gameTime) && gameTime > 0 ? `${L('oyun', 'game')} ${fmtTime(gameTime)}` : L('oyun başladı', 'game started')
       : L(`lobide · ${r.members.length} / ${r.seats} oyuncu`, `in the lobby · ${r.members.length} / ${r.seats} players`);
+    // Oyun sürerken oynayanlar, lobide odadakiler (worker/room.ts presence)
     const live = r.online > 0
-      ? `<span class="rm-live">${L(`şu an ${r.online} kişi oynuyor`, `${r.online} playing now`)}</span>`
+      ? `<span class="rm-live">${r.state === 'play' ? L(`şu an ${r.online} kişi oynuyor`, `${r.online} playing now`) : L(`şu an ${r.online} kişi lobide`, `${r.online} in the lobby now`)}</span>`
       : '';
     let acts: string;
     if (this.renaming === r.id) {

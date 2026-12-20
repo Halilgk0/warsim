@@ -77,8 +77,8 @@ export class RoomSession {
   authority = false;
   /** Odanın hızı (0 durdu). */
   speedNow = 1;
-  /** Odada şu an kimler var (hesap kimlikleri; lobi iletisinden). */
-  online = new Set<number>();
+  /** Şu an oyunda olanlar (hesap kimlikleri; lobi iletisinden). */
+  playingNow = new Set<number>();
   private phase: Phase = 'build';
   private queue: TurnMsg[] = [];
   /** Sıraya giren son tur. */
@@ -98,10 +98,17 @@ export class RoomSession {
   private stalled = false;
   private conn: 'open' | 'retry' = 'open';
   private saving = false;
+  /** Dünya kurma sırası: eski bir yüklemenin geç gelen sonucu yenisinin yerine geçmesin. */
+  private gen = 0;
+  /** Sayaçlar (denemeler ve tanı): işlenen tur, dünya yüklemesi, eşitleme; son özetler (tur, özet). */
+  readonly stats = { turns: 0, loads: 0, syncs: 0 };
+  readonly hashLog: [number, string][] = [];
 
   constructor(readonly client: RoomClient, readonly room: RoomInfo, start: RoomStart, private readonly host: SessionHost) {
     this.start = start;
     this.seat = start.players.findIndex((p) => p.id === client.you);
+    // Bağlantı koparsa oyuna kendiliğinden yeniden katılır (lobide katılmak düğmeyle)
+    client.autoJoin = true;
     client.setHandlers({
       lobby: (l) => this.lobby(l),
       begin: (s, turn) => {
@@ -124,7 +131,7 @@ export class RoomSession {
       snap: (_id, turn, data) => void this.snapGot(turn, data),
       saveNow: (turn) => {
         this.saveAt = Math.max(this.saveAt, turn);
-        if (this.phase === 'play' && this.done >= this.saveAt) this.afterTurn();
+        if (this.phase === 'play' && this.left === 0) this.pending();
       },
       renamed: (name) => {
         this.room.name = name;
@@ -152,12 +159,17 @@ export class RoomSession {
     return this.phase === 'play';
   }
 
+  /** Sıradaki adımın geçen payı (çizimde ara konum). */
+  get frac(): number {
+    return Math.min(Math.max(this.due, 0), 1);
+  }
+
   /** Bu cihaz hızı değiştirebilir mi (kuran; kuran odada yoksa oyunu yöneten). */
   get leads(): boolean {
     const l = this.client.lobby;
     if (!l) return false;
     const host = l.players.find((p) => p.host);
-    return host?.online ? host.id === this.client.you : l.authority === this.client.you;
+    return host?.playing ? host.id === this.client.you : l.authority === this.client.you;
   }
 
   /** Emri yolla (game.ts sendCommand): turla geri gelir, o zaman her cihazda çalışır. */
@@ -208,11 +220,10 @@ export class RoomSession {
   /** Odadan çık: oyunu yöneten çıkarken son hâli kaydeder. */
   async leave(): Promise<void> {
     if (this.phase === 'over') return;
-    const w = this.world;
-    if (this.authority && w && this.phase === 'play') {
-      await Promise.race([this.upload(this.done), new Promise((r) => setTimeout(r, 4000))]).catch(() => undefined);
-    }
+    const save = this.authority && !!this.world && this.phase === 'play';
+    // Bundan sonra gelen hiçbir ileti oyuna dokunmaz (kayıt yüklenirken de)
     this.phase = 'over';
+    if (save) await Promise.race([this.upload(this.done), new Promise((r) => setTimeout(r, 4000))]).catch(() => undefined);
     this.client.close();
   }
 
@@ -221,9 +232,10 @@ export class RoomSession {
   private fresh(turn: number): void {
     this.phase = 'build';
     this.reset(turn);
+    const g = ++this.gen;
     const set = this.start.settings;
     this.host.withMap(set.map, set.size, () => {
-      if (this.phase !== 'build') return;
+      if (this.phase !== 'build' || g !== this.gen) return;
       this.attach(roomWorld(this.start, this.seat, this.room.id), turn, !this.world);
     });
   }
@@ -231,54 +243,64 @@ export class RoomSession {
   private async loadSave(turn: number): Promise<void> {
     this.phase = 'build';
     this.reset(turn);
+    const g = ++this.gen;
     try {
       const r = await getRoomSave(this.room.id);
       const d = JSON.parse(await gunzip(r.data)) as SaveData;
+      if (g !== this.gen) return;
       this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
-        if (this.phase !== 'build') return;
+        if (this.phase !== 'build' || g !== this.gen) return;
         this.attach(deserializeWorld(d), turn, !this.world);
       });
     } catch {
-      this.finish(L('Odanın kaydı açılamadı.', 'The room\'s save could not be opened.'));
+      if (g === this.gen) this.finish(L('Odanın kaydı açılamadı.', 'The room\'s save could not be opened.'));
     }
   }
 
   /** Başkasının anlık kaydı bekleniyor: turlar durur. */
   private wait(turn: number): void {
+    this.stats.syncs++;
     this.phase = 'wait';
     this.reset(turn);
+    ++this.gen;
     this.host.status(L('Oyun eşitleniyor…', 'Syncing the game…'));
   }
 
   private async snapGot(turn: number, data: string): Promise<void> {
     if (this.phase !== 'wait') return;
+    const g = this.gen;
     try {
       const d = JSON.parse(await gunzip(data)) as SaveData;
+      if (g !== this.gen) return;
       this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
-        if (this.phase !== 'wait') return;
+        if (this.phase !== 'wait' || g !== this.gen) return;
         this.attach(deserializeWorld(d), turn, !this.world);
       });
     } catch {
-      this.finish(L('Oyun eşitlenemedi.', 'The game could not be synced.'));
+      if (g === this.gen) this.finish(L('Oyun eşitlenemedi.', 'The game could not be synced.'));
     }
   }
 
   /** Oyunu yöneten: istenen tura gelince anlık kaydını yollar, sonra kendisi de onu yükler. */
   private snapNeed(id: number, turn: number): void {
+    this.stats.syncs++;
     this.snapAt = { id, turn };
-    if (this.phase === 'play' && this.done >= turn) this.afterTurn();
+    if (this.phase === 'play' && this.left === 0) this.pending();
   }
 
   private async takeSnap(id: number, turn: number): Promise<void> {
     const w = this.world;
     if (!w) return;
     this.phase = 'wait';
+    const g = ++this.gen;
     this.host.status(L('Oyun eşitleniyor…', 'Syncing the game…'));
     const json = JSON.stringify(serializeWorld(w, ROOM_SCENARIO));
-    this.client.sendSnap(id, await gzip(json));
+    const data = await gzip(json);
+    if (g !== this.gen) return;
+    this.client.sendSnap(id, data);
     const d = JSON.parse(json) as SaveData;
     this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
-      if (this.phase !== 'wait') return;
+      if (this.phase !== 'wait' || g !== this.gen) return;
       this.attach(deserializeWorld(d), turn, false);
     });
   }
@@ -299,6 +321,7 @@ export class RoomSession {
     this.away = new Set(w.commanders.filter((c) => c.team < this.start.players.length).map((c) => c.team));
     this.world = w;
     this.reset(turn);
+    this.stats.loads++;
     this.phase = 'play';
     this.host.enter(w, first);
     this.host.status('');
@@ -340,6 +363,7 @@ export class RoomSession {
     const w = this.world!;
     this.cur = t.n;
     this.left = t.s;
+    this.stats.turns++;
     if (t.s > 0) this.rate = t.s / STEPS_PER_TURN;
     const told: string[] = [];
     inSim(w, () => {
@@ -356,9 +380,21 @@ export class RoomSession {
   private afterTurn(): void {
     const w = this.world;
     if (!w) return;
-    if (this.left === 0) this.done = this.cur;
+    this.done = this.cur;
     const n = this.done;
-    if (n > 0 && n % HASH_EVERY === 0 && this.left === 0) this.client.send({ t: 'hash', turn: n, h: worldHash(w) });
+    if (n > 0 && n % HASH_EVERY === 0) {
+      const h = worldHash(w);
+      this.client.send({ t: 'hash', turn: n, h });
+      this.hashLog.push([n, h]);
+      if (this.hashLog.length > 40) this.hashLog.shift();
+    }
+    this.pending();
+  }
+
+  /** İstenen tura gelindiyse oda kaydı (oyunu yöneten) ve anlık kayıt (eşitleme). Tur arasında çağrılır. */
+  private pending(): void {
+    if (!this.world) return;
+    const n = this.done;
     if (this.saveAt && n >= this.saveAt && this.authority) {
       this.saveAt = 0;
       void this.upload(n);
@@ -379,15 +415,23 @@ export class RoomSession {
     if (e.k === 'away') {
       if (this.away.has(seat)) return '';
       this.away.add(seat);
-      if (!this.start.settings.botTakeover) return seat === this.seat ? '' : L(`${p.name} oyundan ayrıldı.`, `${p.name} left the game.`);
-      if (!w.commanders.some((c) => c.team === seat)) w.commanders.push(new Commander(seat, { ...TAKEOVER }));
-      team.ai = true;
-      return seat === this.seat ? '' : L(`${p.name} oyundan ayrıldı; tarafını bot yönetiyor.`, `${p.name} left the game; a bot runs their side.`);
+      const take = this.start.settings.botTakeover;
+      if (take) {
+        if (!w.commanders.some((c) => c.team === seat)) w.commanders.push(new Commander(seat, { ...TAKEOVER }));
+        team.ai = true;
+      }
+      const text = take ? L(`${p.name} oyundan ayrıldı; tarafını bot yönetiyor.`, `${p.name} left the game; a bot runs their side.`)
+        : L(`${p.name} oyundan ayrıldı.`, `${p.name} left the game.`);
+      w.log(text, null, 'info');
+      return seat === this.seat ? '' : text;
     }
     const had = this.away.delete(seat);
     for (let i = w.commanders.length - 1; i >= 0; i--) if (w.commanders[i].team === seat) w.commanders.splice(i, 1);
     team.ai = false;
-    return had && seat !== this.seat ? L(`${p.name} oyuna döndü.`, `${p.name} is back in the game.`) : '';
+    if (!had) return '';
+    const text = L(`${p.name} oyuna döndü.`, `${p.name} is back in the game.`);
+    w.log(text, null, 'info');
+    return seat === this.seat ? '' : text;
   }
 
   // ------------------------------------------------------------------ kayıt
@@ -410,8 +454,9 @@ export class RoomSession {
   // ------------------------------------------------------------------ bağlantı
 
   private lobby(l: LobbyState): void {
+    if (this.phase === 'over') return;
     this.authority = l.authority === this.client.you;
-    this.online = new Set(l.players.filter((p) => p.online).map((p) => p.id));
+    this.playingNow = new Set(l.players.filter((p) => p.playing).map((p) => p.id));
     if (l.speed !== this.speedNow) {
       this.speedNow = l.speed;
       this.host.speed(l.speed);
@@ -440,6 +485,7 @@ export class RoomSession {
       this.finish(text);
       return;
     }
+    if (this.phase === 'over') return;
     this.conn = s;
     this.host.status(s === 'retry' ? L('Bağlantı koptu, yeniden bağlanılıyor…', 'Connection lost, reconnecting…') : this.phase === 'wait' ? L('Oyun eşitleniyor…', 'Syncing the game…') : '');
     if (s === 'open') this.lastTurnAt = performance.now();

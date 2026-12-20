@@ -36,7 +36,7 @@ export interface LobbyHost {
   leave(): void;
 }
 
-const nationName = (id: string | null): string => {
+export const nationName = (id: string | null): string => {
   const n = NATIONS.find((x) => x.id === id);
   return n ? originName(n.origin) : L('Ülke seçilmedi', 'No country yet');
 };
@@ -61,6 +61,8 @@ export class LobbyBox {
   private inviteErr = '';
   private armedKick = 0;
   private starting = false;
+  /** Oyun sürerken "Oyuna katıl"a basıldı: oyun yükleniyor. */
+  private joining = false;
   /** Kuranın cihazında atılan başlangıç yerleri (önizleme ve başlatma; taraf sayısı ya da harita değişince yeniden). */
   private layout: { key: string; sides: number; sites: SiteDef[] } | null = null;
   private slicing = false;
@@ -92,6 +94,7 @@ export class LobbyBox {
     this.pop = '';
     this.invited.clear();
     this.starting = false;
+    this.joining = false;
     this.conn = 'wait';
     this.layout = null;
     document.getElementById('mainmenu')?.classList.add('lobby-on');
@@ -143,6 +146,8 @@ export class LobbyBox {
           return;
         }
         this.conn = s;
+        // Katılırken bağlantı koptu: yeniden bağlanınca yine lobide (katılmak yeniden düğmeyle)
+        if (s === 'retry') this.joining = false;
         this.render();
       },
       lobby: (l) => {
@@ -159,6 +164,7 @@ export class LobbyBox {
       snapWait: (id, turn, start) => this.handOff((c, r) => this.host.snapWait(c, id, turn, start, r)),
       error: (code) => {
         this.starting = false;
+        this.joining = false;
         this.notice = apiMessage(code);
         this.render();
       },
@@ -245,6 +251,8 @@ export class LobbyBox {
       ? `<button class="oda-nat${p.nation ? '' : ' none'}" data-oda="nation" style="--nc:${nc}">${esc(nationName(p.nation))}<i aria-hidden="true">▾</i></button>`
       : `<span class="oda-nat ro${p.nation ? '' : ' none'}" style="--nc:${nc}">${esc(nationName(p.nation))}</span>`;
     const state = !p.online ? `<span class="oda-st off">${L('odada değil', 'not here')}</span>`
+      // Oyun sürerken: oynuyor ya da lobide bekliyor
+      : this.state?.phase === 'play' ? p.playing ? `<span class="oda-st play">${L('oynuyor', 'playing')}</span>` : `<span class="oda-st">${L('lobide', 'in the lobby')}</span>`
       : p.host ? `<span class="oda-st host">${CROWN}${L('kurucu', 'host')}</span>`
       : p.ready ? `<span class="oda-st ok">${L('hazır', 'ready')}</span>` : `<span class="oda-st">${L('bekliyor', 'not ready')}</span>`;
     const kick = host && !mine && this.state?.phase === 'lobby'
@@ -289,7 +297,18 @@ export class LobbyBox {
   private footHtml(players: LobbyPlayer[], seats: number, host: boolean): string {
     const st = this.state;
     if (!st) return '';
-    if (st.phase === 'play') return `<span class="oda-why">${L('Oyun yükleniyor…', 'Loading the game…')}</span>`;
+    if (st.phase === 'play') {
+      // Oyun sürüyor: lobi kimin oynadığını gösterir, oyuna düğmeyle girilir (tarafı olan)
+      const me = this.me();
+      if (this.joining) return `<span class="oda-why">${L('Oyun yükleniyor…', 'Loading the game…')}</span>`;
+      if (!me || me.seat === null || me.seat < 0) {
+        return `<span class="oda-why">${L('Bu oyunda tarafın yok: oyun sen odaya girmeden başladı.', 'You have no side in this game: it started before you joined the room.')}</span>`;
+      }
+      const n = players.filter((p) => p.playing).length;
+      const why = n ? L(`Oyun sürüyor, şu an ${n} kişi oynuyor.`, `The game is on, ${n} playing now.`)
+        : L('Oyunda şu an kimse yok; girince kaldığı yerden sürer.', 'Nobody is in the game right now; it picks up where it left off when you join.');
+      return `<span class="oda-why">${why}</span><button class="primary oda-go" data-oda="join">${L('Oyuna katıl', 'Join the game')}</button>`;
+    }
     const full = players.length === seats;
     const allHere = players.every((p) => p.online);
     const allReady = players.every((p) => p.host || p.ready);
@@ -419,6 +438,11 @@ export class LobbyBox {
       case 'ready':
         c?.send({ t: 'ready', on: !this.me()?.ready });
         return;
+      case 'join':
+        if (!c?.send({ t: 'join' })) return;
+        this.joining = true;
+        this.notice = '';
+        return this.render();
       case 'invite':
         this.pop = 'invite';
         this.inviteErr = '';

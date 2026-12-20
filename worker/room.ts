@@ -26,6 +26,8 @@ interface Peer extends PlayerBadges {
   looks: Record<string, string>;
   at: number;
   loaded: number | null;
+  /** Oyunda olmak istiyor (oyun lobiden başladı, "Oyuna katıl" dedi ya da oyundayken yeniden bağlandı); yoksa yalnız lobiyi görür. */
+  want?: boolean;
 }
 
 /** Depodaki kalıcı durum. */
@@ -82,7 +84,10 @@ export class RoomServer extends DurableObject<RoomEnv> {
     server.serializeAttachment(peer);
     if (player.nation && !s.nations[player.id]) s.nations[player.id] = player.nation;
     this.send(server, { t: 'welcome', you: player.id, lobby: await this.lobby(), proto: PROTO });
-    if (s.phase === 'play') {
+    // Oyun sürerken: yeniden bağlanan oturum (kaldığı tur ya da join=1) hemen oyuna girer; yeni gelen önce lobiyi görür ("Oyuna katıl")
+    if (s.phase === 'play' && (url.searchParams.has('from') || url.searchParams.get('join') === '1')
+      && s.start?.players.some((x) => x.id === player.id)) {
+      this.setPeer(server, { ...peer, want: true });
       const from = url.searchParams.has('from') ? Number(url.searchParams.get('from')) : NaN;
       if (!(await this.resume(server, from, Number(url.searchParams.get('epoch'))))) await this.joinGame(server);
     }
@@ -167,6 +172,12 @@ export class RoomServer extends DurableObject<RoomEnv> {
       }
       case 'start':
         return this.begin(ws, p, m.seed, m.layout);
+      case 'join': {
+        // Lobiden oyuna: tarafı olan, oyunda olmayan ve zaten yüklemeyi beklemeyen
+        if (s.phase !== 'play' || p.loaded !== null || this.hold?.wait.has(p.id) || !s.start?.players.some((x) => x.id === p.id)) return;
+        this.setPeer(ws, { ...p, want: true });
+        return this.joinGame(ws);
+      }
       case 'cmd': {
         if (s.phase !== 'play' || p.loaded === null) return;
         const seat = s.start?.players.findIndex((x) => x.id === p.id) ?? -1;
@@ -176,8 +187,8 @@ export class RoomServer extends DurableObject<RoomEnv> {
       }
       case 'speed': {
         if (s.phase !== 'play' || !(ROOM_SPEEDS as readonly number[]).includes(m.s)) return;
-        // Hızı kuran, kuran yoksa oyunu yöneten belirler
-        const lead = this.peers().some((x) => x.host) ? p.host : this.authority()?.id === p.id;
+        // Hızı kuran, kuran oyunda yoksa oyunu yöneten belirler
+        const lead = this.peers().some((x) => x.host && x.loaded !== null) ? p.host : this.authority()?.id === p.id;
         if (!lead) return;
         s.speed = m.s;
         await this.ctx.storage.put('saved', s);
@@ -289,7 +300,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
       const seat = s.start ? s.start.players.findIndex((x) => x.id === m.id) : -1;
       return {
         id: m.id, tag: m.tag ?? '', name: m.name, nation: s.nations[m.id] ?? m.nation, ready: !!s.ready[m.id] || m.id === room.host,
-        host: m.id === room.host, online: !!p, seat: seat >= 0 ? seat : m.seat, looks: p?.looks ?? {},
+        host: m.id === room.host, online: !!p, playing: !!p && p.loaded !== null, seat: seat >= 0 ? seat : m.seat, looks: p?.looks ?? {},
         badge: p?.badge, founder: p?.founder, tester: p?.tester, contrib: p?.contrib,
       };
     });
@@ -307,9 +318,11 @@ export class RoomServer extends DurableObject<RoomEnv> {
     await this.show();
   }
 
-  /** Odadaki oyuncu sayısı veritabanına (kayıt listesi) ve herkese. */
+  /** Odadaki oyuncu sayısı veritabanına (kayıt listesi: oyun sürerken oynayanlar, lobide odadakiler) ve herkese. */
   private async presence(): Promise<void> {
-    const n = this.peers().length;
+    const s = await this.state();
+    const peers = this.peers();
+    const n = s.phase === 'play' ? peers.filter((p) => p.loaded !== null).length : peers.length;
     if (this.room) {
       await this.env.DB.prepare('UPDATE rooms SET online = ?, online_at = ? WHERE id = ?').bind(n, Date.now(), this.room.id).run().catch(() => undefined);
     }
@@ -354,7 +367,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
     this.hold = { turn: 0, wait: new Set(list.map((m) => m.id)), since: Date.now(), snap: null };
     for (const w of this.ctx.getWebSockets()) {
       const q = this.peer(w);
-      if (q) this.setPeer(w, { ...q, loaded: null });
+      if (q) this.setPeer(w, { ...q, loaded: null, want: true });
     }
     this.broadcast({ t: 'begin', start, turn: 0, epoch: s.epoch! });
     await this.show();
@@ -446,11 +459,13 @@ export class RoomServer extends DurableObject<RoomEnv> {
     const turn = this.hold ? this.hold.turn : s.turn;
     this.newEpoch(s, turn);
     await this.ctx.storage.put('saved', s);
-    this.hold = { turn, wait: new Set(this.peers().map((p) => p.id)), since: Date.now(), snap: id };
+    // Yalnız oyundakiler ve katılanlar bekler (lobide bakan beklenmez, oyuna sokulmaz)
+    const inGame = (p: Peer) => p.loaded !== null || !!p.want;
+    this.hold = { turn, wait: new Set(this.peers().filter(inGame).map((p) => p.id)), since: Date.now(), snap: id };
     this.lastResync = Date.now();
     const aw = this.socketOf(auth.id);
     if (aw) this.send(aw, { t: 'snapNeed', id, turn, epoch: s.epoch! });
-    this.broadcast({ t: 'snapWait', id, turn, epoch: s.epoch!, start: s.start }, (p) => p.id !== auth.id);
+    this.broadcast({ t: 'snapWait', id, turn, epoch: s.epoch!, start: s.start }, (p) => p.id !== auth.id && inGame(p));
   }
 
   /** Authority'nin anlık kaydı parça parça gelir, öbürlerine aynen gider. */
@@ -470,7 +485,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
       this.hold.wait.delete(p.id);
       if (!this.hold.wait.size) this.endHold();
     }
-    await this.show();
+    await this.presence();
   }
 
   /**

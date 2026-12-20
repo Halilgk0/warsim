@@ -2433,7 +2433,11 @@ export class Planner {
       op: 'launch', base: st.base.s.id, plan: planData(plan), groups, escorts, repeat: st.repeat,
       history: { force: st.force.filter((x) => x.count > 0).map(cp), escort: st.escort.filter((x) => x.count > 0).map(cp), laps: st.laps, target: this.targetLabel() },
     });
-    // çok oyunculu: sonuç sonra gelir
+    // çok oyunculu: sonuç sonra gelir (kolun rotasını game.ts roomResult gösterir, kalkamazsa nedenini söyler)
+    if (r.pending) {
+      this.close();
+      return;
+    }
     if (r.flights?.length) {
       g.renderer.routeFlightId = r.flights[0];
       this.close();

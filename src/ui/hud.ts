@@ -68,7 +68,7 @@ export class Hud {
     this.placing = new Placing(game);
     this.timebar.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
-      if (b?.dataset.speed) game.setTimeScale(Number(b.dataset.speed));
+      if (b?.dataset.speed) game.chooseSpeed(Number(b.dataset.speed));
     });
     document.querySelector('.top-actions')!.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-open]');
