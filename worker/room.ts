@@ -1,0 +1,521 @@
+// Oda sunucusu (2026-12-20, çok oyunculu): Cloudflare Durable Object, oda başına bir tane. Oyuncular WebSocket'le bağlanır
+// (worker/index.ts roomSocket bileti doğrular, oyuncunun bilgisini başlıkla verir). Biçim ve kurallar src/net/roomProto.ts.
+//
+// - Lobi: ülke seçimi, hazır, koltuk sayısı ve ayarlar (yalnız kuran), oyuncu çıkarma, başlat. Lobide kimse bir şey yapmazken
+//   nesne uyur (WebSocket Hibernation: uyurken süre ücreti yok); durum depoda (ctx.storage).
+// - Oyun: her TURN_MS'de bir tur; turda o ana dek gelen emirler ve olaylar (oyuncu ayrıldı/döndü). Oyun akarken nesne uyanık kalır.
+//   Odaya ilk giren oyunu yönetir (authority): oda kaydını yükler, anlık kaydı verir. Yeni gelen ya da özeti tutmayan olunca herkes
+//   aynı turda authority'nin anlık kaydını yükler; o sırada tur gelmez.
+// - Odadaki oyuncu sayısı veritabanına yazılır (kayıt listesinde "şu an N kişi oynuyor").
+
+import { DurableObject } from 'cloudflare:workers';
+import { CMD_MAX, HASH_EVERY, PROTO, ROOM_SPEEDS, SAVE_EVERY, STEPS_PER_TURN, TURN_MS, type ClientMsg, type LobbyPlayer, type LobbyState, type RoomStart, type ServerMsg, type TurnEvent } from '../src/net/roomProto';
+import { ROOM_SEATS_MAX, ROOM_SEATS_MIN, cleanRoomSettings, validNation, type RoomSettings } from '../src/net/social';
+import { NATION_IDS, type PlayerBadges } from '../src/net/shared';
+
+interface RoomEnv { DB: D1Database }
+
+interface RoomRow { id: string; host: number; name: string; seats: number; settings: string; state: string }
+
+/** Bağlantının eki (uyuyup uyanınca da durur): oyuncu, bağlanma anı, oyunu yüklediği tur (null: yüklemedi). */
+interface Peer extends PlayerBadges {
+  id: number;
+  tag: string;
+  name: string;
+  host: boolean;
+  looks: Record<string, string>;
+  at: number;
+  loaded: number | null;
+}
+
+/** Depodaki kalıcı durum. */
+interface Saved {
+  phase: 'lobby' | 'play';
+  ready: Record<number, boolean>;
+  nations: Record<number, string>;
+  start: RoomStart | null;
+  turn: number;
+  speed: number;
+}
+
+/** Bekleme: anlık kayıt ya da başlangıç yüklenene dek tur yok. */
+interface Hold { turn: number; wait: Set<number>; since: number; snap: number | null }
+
+/** Bekleme bu kadar sürerse yükleyemeyen bağlantı kapanır. */
+const HOLD_MS = 45000;
+/** Özet tutmazsa iki eşitleme arası en az. */
+const RESYNC_GAP_MS = 30000;
+
+export class RoomServer extends DurableObject<RoomEnv> {
+  private room: RoomRow | null = null;
+  private s: Saved | null = null;
+  private queue: [number, unknown][] = [];
+  private events: TurnEvent[] = [];
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private hold: Hold | null = null;
+  private snapId = 0;
+  /** Turun özetleri: tur → authority'nin özeti. */
+  private hashes = new Map<number, string>();
+  private lastResync = 0;
+
+  // ------------------------------------------------------------ giriş
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/tell') return this.tell(await req.json() as Record<string, unknown>);
+    const player = JSON.parse(decodeURIComponent(req.headers.get('x-wsb-player') ?? '%7B%7D')) as Peer & { nation: string | null; seat: number | null };
+    this.room = JSON.parse(decodeURIComponent(req.headers.get('x-wsb-room') ?? '%7B%7D')) as RoomRow;
+    await this.ctx.storage.put('room', this.room);
+    const s = await this.state();
+    // Hesap başına bir bağlantı: aynı hesabın eski bağlantısı (başka sekme, kopan telefon) kapanır
+    for (const ws of this.ctx.getWebSockets()) if (this.peer(ws)?.id === player.id) this.drop(ws, 4000, 'replaced');
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    const peer: Peer = { id: player.id, tag: player.tag, name: player.name, host: player.host, looks: player.looks ?? {}, at: Date.now(), loaded: null,
+      badge: player.badge, founder: player.founder, tester: player.tester, contrib: player.contrib };
+    server.serializeAttachment(peer);
+    if (player.nation && !s.nations[player.id]) s.nations[player.id] = player.nation;
+    this.send(server, { t: 'welcome', you: player.id, lobby: await this.lobby(), proto: PROTO });
+    if (s.phase === 'play') await this.joinGame(server);
+    await this.presence();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Sunucudan haber (worker/index.ts tellRoom): ad değişti, oda silindi, oyuncu lobiden ayrıldı. */
+  private async tell(msg: Record<string, unknown>): Promise<Response> {
+    if (msg.t === 'renamed' && typeof msg.name === 'string') {
+      if (this.room) this.room.name = msg.name;
+      this.broadcast({ t: 'renamed', name: msg.name });
+    } else if (msg.t === 'deleted') {
+      this.broadcast({ t: 'deleted' });
+      for (const ws of this.ctx.getWebSockets()) this.drop(ws, 4004, 'deleted');
+      this.stop();
+      await this.ctx.storage.deleteAll();
+      this.s = null;
+    } else if (msg.t === 'left' && typeof msg.account === 'number') {
+      for (const ws of this.ctx.getWebSockets()) if (this.peer(ws)?.id === msg.account) this.drop(ws, 4003, 'left');
+      await this.presence();
+    }
+    return new Response('ok');
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    if (typeof raw !== 'string' || raw.length > 600000) return;
+    let m: ClientMsg;
+    try {
+      m = JSON.parse(raw) as ClientMsg;
+    } catch {
+      return;
+    }
+    const p = this.peer(ws);
+    if (!p) return;
+    const s = await this.state();
+    switch (m.t) {
+      case 'ping':
+        return this.send(ws, { t: 'pong', at: m.at, now: Date.now() });
+      case 'nation':
+        if (s.phase !== 'lobby' || !validNation(m.nation)) return;
+        s.nations[p.id] = m.nation;
+        await this.env.DB.prepare('UPDATE room_members SET nation = ? WHERE room = ? AND account = ?').bind(m.nation, this.room!.id, p.id).run();
+        return this.saveAndShow();
+      case 'ready':
+        if (s.phase !== 'lobby') return;
+        s.ready[p.id] = !!m.on;
+        return this.saveAndShow();
+      case 'seats': {
+        if (s.phase !== 'lobby' || !p.host) return;
+        const n = Math.round(Number(m.n));
+        const members = (await this.members()).length;
+        if (!(n >= ROOM_SEATS_MIN && n <= ROOM_SEATS_MAX) || n < members) return this.send(ws, { t: 'error', code: 'seats_low' });
+        const settings = cleanRoomSettings(JSON.parse(this.room!.settings), n);
+        await this.env.DB.prepare('UPDATE rooms SET seats = ?, settings = ?, updated = ? WHERE id = ?').bind(n, JSON.stringify(settings), Date.now(), this.room!.id).run();
+        this.room = { ...this.room!, seats: n, settings: JSON.stringify(settings) };
+        await this.ctx.storage.put('room', this.room);
+        return this.saveAndShow();
+      }
+      case 'settings': {
+        if (s.phase !== 'lobby' || !p.host) return;
+        const settings = cleanRoomSettings(m.settings, this.room!.seats);
+        await this.env.DB.prepare('UPDATE rooms SET settings = ?, updated = ? WHERE id = ?').bind(JSON.stringify(settings), Date.now(), this.room!.id).run();
+        this.room = { ...this.room!, settings: JSON.stringify(settings) };
+        await this.ctx.storage.put('room', this.room);
+        // Ayar değişince hazırlar düşer: herkes yeni ayarı görsün
+        s.ready = {};
+        return this.saveAndShow();
+      }
+      case 'kick': {
+        if (s.phase !== 'lobby' || !p.host || m.id === p.id) return;
+        await this.env.DB.prepare('DELETE FROM room_members WHERE room = ? AND account = ?').bind(this.room!.id, m.id).run();
+        for (const w of this.ctx.getWebSockets()) if (this.peer(w)?.id === m.id) {
+          this.send(w, { t: 'kicked' });
+          this.drop(w, 4002, 'kicked');
+        }
+        delete s.ready[m.id];
+        return this.saveAndShow();
+      }
+      case 'start':
+        return this.begin(ws, p, m.seed, m.layout);
+      case 'cmd': {
+        if (s.phase !== 'play' || p.loaded === null) return;
+        const seat = s.start?.players.findIndex((x) => x.id === p.id) ?? -1;
+        if (seat < 0 || JSON.stringify(m.c).length > CMD_MAX) return;
+        this.queue.push([seat, m.c]);
+        return;
+      }
+      case 'speed': {
+        if (s.phase !== 'play' || !(ROOM_SPEEDS as readonly number[]).includes(m.s)) return;
+        // Hızı kuran, kuran yoksa oyunu yöneten belirler
+        const lead = this.peers().some((x) => x.host) ? p.host : this.authority()?.id === p.id;
+        if (!lead) return;
+        s.speed = m.s;
+        await this.ctx.storage.put('saved', s);
+        return this.show();
+      }
+      case 'hash':
+        return this.checkHash(p, m.turn, String(m.h));
+      case 'snap':
+        return this.relaySnap(ws, p, m);
+      case 'loaded':
+        return this.loaded(ws, p, m.turn);
+    }
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.left(ws);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.left(ws);
+  }
+
+  // ------------------------------------------------------------ durum
+
+  private async state(): Promise<Saved> {
+    if (this.s) return this.s;
+    this.room ??= (await this.ctx.storage.get<RoomRow>('room')) ?? null;
+    this.s = (await this.ctx.storage.get<Saved>('saved')) ?? {
+      phase: this.room?.state === 'play' ? 'play' : 'lobby', ready: {}, nations: {}, start: null, turn: 0, speed: 1,
+    };
+    return this.s;
+  }
+
+  private peer(ws: WebSocket): Peer | null {
+    try {
+      return (ws.deserializeAttachment() as Peer | null) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private setPeer(ws: WebSocket, p: Peer): void {
+    ws.serializeAttachment(p);
+  }
+
+  /** Açık bağlantılar (kapanmakta olan, kapanış olayı gelene dek listede durur: sayılmaz). */
+  private open(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN);
+  }
+
+  private peers(): Peer[] {
+    return this.open().map((w) => this.peer(w)).filter((p): p is Peer => !!p);
+  }
+
+  private socketOf(id: number): WebSocket | null {
+    return this.open().find((w) => this.peer(w)?.id === id) ?? null;
+  }
+
+  /** Oyunu yöneten: oyunu yüklemiş bağlantılardan en önce gelen. */
+  private authority(): Peer | null {
+    const ps = this.peers().filter((p) => p.loaded !== null).sort((a, b) => a.at - b.at);
+    return ps[0] ?? null;
+  }
+
+  private send(ws: WebSocket, m: ServerMsg): void {
+    try {
+      ws.send(JSON.stringify(m));
+    } catch {
+      /* kapanan bağlantı */
+    }
+  }
+
+  private broadcast(m: ServerMsg, only?: (p: Peer) => boolean): void {
+    const text = JSON.stringify(m);
+    for (const ws of this.open()) {
+      const p = this.peer(ws);
+      if (!p || (only && !only(p))) continue;
+      try {
+        ws.send(text);
+      } catch {
+        /* kapanan bağlantı */
+      }
+    }
+  }
+
+  private drop(ws: WebSocket, code: number, reason: string): void {
+    try {
+      ws.close(code, reason);
+    } catch {
+      /* zaten kapalı */
+    }
+  }
+
+  /** Odanın üyeleri (veritabanından, katılma sırasıyla). */
+  private async members(): Promise<{ id: number; name: string; tag: string | null; nation: string | null; seat: number | null }[]> {
+    const { results } = await this.env.DB.prepare(
+      'SELECT m.account AS id, x.name AS name, x.tag AS tag, m.nation AS nation, m.seat AS seat FROM room_members m JOIN accounts x ON x.id = m.account WHERE m.room = ? ORDER BY m.joined',
+    ).bind(this.room!.id).all<{ id: number; name: string; tag: string | null; nation: string | null; seat: number | null }>();
+    return results;
+  }
+
+  private async lobby(): Promise<LobbyState> {
+    const s = await this.state();
+    const peers = this.peers();
+    const room = this.room!;
+    const list = await this.members();
+    const players: LobbyPlayer[] = list.map((m) => {
+      const p = peers.find((x) => x.id === m.id);
+      const seat = s.start ? s.start.players.findIndex((x) => x.id === m.id) : -1;
+      return {
+        id: m.id, tag: m.tag ?? '', name: m.name, nation: s.nations[m.id] ?? m.nation, ready: !!s.ready[m.id] || m.id === room.host,
+        host: m.id === room.host, online: !!p, seat: seat >= 0 ? seat : m.seat, looks: p?.looks ?? {},
+        badge: p?.badge, founder: p?.founder, tester: p?.tester, contrib: p?.contrib,
+      };
+    });
+    let settings: unknown = {};
+    try { settings = JSON.parse(room.settings); } catch { /* varsayılan */ }
+    return { name: room.name, seats: room.seats, settings: cleanRoomSettings(settings, room.seats), phase: s.phase, players, authority: this.authority()?.id ?? null, speed: s.speed };
+  }
+
+  private async show(): Promise<void> {
+    this.broadcast({ t: 'lobby', lobby: await this.lobby() });
+  }
+
+  private async saveAndShow(): Promise<void> {
+    await this.ctx.storage.put('saved', this.s);
+    await this.show();
+  }
+
+  /** Odadaki oyuncu sayısı veritabanına (kayıt listesi) ve herkese. */
+  private async presence(): Promise<void> {
+    const n = this.peers().length;
+    if (this.room) {
+      await this.env.DB.prepare('UPDATE rooms SET online = ?, online_at = ? WHERE id = ?').bind(n, Date.now(), this.room.id).run().catch(() => undefined);
+    }
+    await this.show();
+  }
+
+  // ------------------------------------------------------------ oyun
+
+  /** Kuran başlatır: koltuklar dolu, herkes hazır. Taraflar lobideki sırayla; tohum ve diziliş kuranın cihazından. */
+  private async begin(ws: WebSocket, p: Peer, seed: number, layout: unknown): Promise<void> {
+    const s = await this.state();
+    if (s.phase !== 'lobby' || !p.host) return;
+    const room = this.room!;
+    const list = await this.members();
+    const online = new Set(this.peers().map((x) => x.id));
+    if (list.length !== room.seats || list.some((m) => !online.has(m.id))) return this.send(ws, { t: 'error', code: 'seats_empty' });
+    if (list.some((m) => m.id !== room.host && !s.ready[m.id])) return this.send(ws, { t: 'error', code: 'not_ready' });
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || JSON.stringify(layout ?? null).length > 20000) return this.send(ws, { t: 'error', code: 'bad_start' });
+    let settings: RoomSettings;
+    try { settings = cleanRoomSettings(JSON.parse(room.settings), room.seats); } catch { settings = cleanRoomSettings({}, room.seats); }
+    const peers = this.peers();
+    const start: RoomStart = {
+      seed, layout, settings,
+      players: list.map((m) => ({ id: m.id, tag: m.tag ?? '', name: m.name, nation: s.nations[m.id] ?? m.nation ?? NATION_IDS[0], looks: peers.find((x) => x.id === m.id)?.looks ?? {} })),
+    };
+    s.phase = 'play';
+    s.start = start;
+    s.turn = 0;
+    s.speed = 1;
+    await this.env.DB.batch([
+      this.env.DB.prepare("UPDATE rooms SET state = 'play', updated = ? WHERE id = ?").bind(Date.now(), room.id),
+      ...start.players.map((pl, i) => this.env.DB.prepare('UPDATE room_members SET seat = ?, nation = ? WHERE room = ? AND account = ?').bind(i, pl.nation, room.id, pl.id)),
+    ]);
+    this.room = { ...room, state: 'play' };
+    await this.ctx.storage.put('room', this.room);
+    await this.ctx.storage.put('saved', s);
+    this.queue = [];
+    this.events = [];
+    this.hashes.clear();
+    // Herkes aynı başlangıcı kurar; yükleyince 'loaded' der, sonra turlar başlar
+    this.hold = { turn: 0, wait: new Set(list.map((m) => m.id)), since: Date.now(), snap: null };
+    for (const w of this.ctx.getWebSockets()) {
+      const q = this.peer(w);
+      if (q) this.setPeer(w, { ...q, loaded: null });
+    }
+    this.broadcast({ t: 'begin', start, turn: 0 });
+    await this.show();
+    this.run();
+  }
+
+  /**
+   * Oyun sürerken gelen bağlantı. Oyunu yükleyen başka kimse yoksa: oda kaydı varsa ondan (turu kaydın turu), yoksa baştan. Oyun
+   * akıyorsa: herkes aynı turda authority'nin anlık kaydını yükler.
+   */
+  private async joinGame(ws: WebSocket): Promise<void> {
+    const s = await this.state();
+    if (!s.start) {
+      // Oyun başlamış ama başlangıç bilgisi yok (depo silinmiş): veritabanındaki oda kaydından
+      const row = await this.env.DB.prepare('SELECT turn FROM room_saves WHERE room = ?').bind(this.room!.id).first<{ turn: number }>();
+      if (!row) return this.send(ws, { t: 'error', code: 'no_save' });
+    }
+    const auth = this.authority();
+    if (!auth) {
+      const row = await this.env.DB.prepare('SELECT turn FROM room_saves WHERE room = ?').bind(this.room!.id).first<{ turn: number }>();
+      const p = this.peer(ws)!;
+      this.queue = [];
+      this.events = [];
+      this.hashes.clear();
+      if (row && s.start) {
+        s.turn = row.turn;
+        this.hold = { turn: row.turn, wait: new Set([p.id]), since: Date.now(), snap: null };
+        this.send(ws, { t: 'load', turn: row.turn, start: s.start });
+      } else if (s.start) {
+        s.turn = 0;
+        this.hold = { turn: 0, wait: new Set([p.id]), since: Date.now(), snap: null };
+        this.send(ws, { t: 'begin', start: s.start, turn: 0 });
+      }
+      await this.ctx.storage.put('saved', s);
+      this.run();
+      return;
+    }
+    await this.resync('join');
+  }
+
+  /** Herkes aynı turda authority'nin anlık kaydını yükler (yeni gelen, tutmayan özet). */
+  private async resync(_why: string): Promise<void> {
+    const s = await this.state();
+    const auth = this.authority();
+    if (!auth || !s.start) return;
+    const id = ++this.snapId;
+    const turn = this.hold ? this.hold.turn : s.turn;
+    this.hold = { turn, wait: new Set(this.peers().map((p) => p.id)), since: Date.now(), snap: id };
+    this.lastResync = Date.now();
+    const aw = this.socketOf(auth.id);
+    if (aw) this.send(aw, { t: 'snapNeed', id, turn });
+    this.broadcast({ t: 'snapWait', id, turn }, (p) => p.id !== auth.id);
+  }
+
+  /** Authority'nin anlık kaydı parça parça gelir, öbürlerine aynen gider. */
+  private relaySnap(ws: WebSocket, p: Peer, m: Extract<ClientMsg, { t: 'snap' }>): void {
+    if (!this.hold || this.hold.snap !== m.id || this.authority()?.id !== p.id) return;
+    this.broadcast({ t: 'snap', id: m.id, i: m.i, n: m.n, d: m.d, turn: this.hold.turn }, (q) => q.id !== p.id);
+    void ws;
+  }
+
+  /** Bağlantı oyunu yükledi (başlangıç, oda kaydı ya da anlık kayıt): bekleyen kalmayınca turlar sürer. */
+  private async loaded(ws: WebSocket, p: Peer, turn: number): Promise<void> {
+    const s = await this.state();
+    if (s.phase !== 'play') return;
+    if (this.hold && turn !== this.hold.turn) return;
+    this.setPeer(ws, { ...p, loaded: turn });
+    if (this.hold) {
+      this.hold.wait.delete(p.id);
+      if (!this.hold.wait.size) this.endHold();
+    }
+    await this.show();
+  }
+
+  /**
+   * Bekleme bitti: bütün taraflar için kimin odada olduğu açıkça işlenir (yüklenen kayıt ya da anlık kayıt eski bir hâli taşıyabilir).
+   * Olaylar sonraki turun başında herkeste aynı adımda işlenir: odada olmayan oyuncunun tarafını bot yönetir (oda ayarı).
+   */
+  private endHold(): void {
+    this.hold = null;
+    const here = new Set(this.peers().filter((p) => p.loaded !== null).map((p) => p.id));
+    this.s?.start?.players.forEach((pl, seat) => this.events.push(here.has(pl.id) ? { k: 'back', seat } : { k: 'away', seat }));
+  }
+
+  private async checkHash(p: Peer, turn: number, h: string): Promise<void> {
+    if (!Number.isInteger(turn) || turn % HASH_EVERY) return;
+    const auth = this.authority();
+    if (!auth) return;
+    if (p.id === auth.id) {
+      this.hashes.set(turn, h);
+      if (this.hashes.size > 30) this.hashes.delete(Math.min(...this.hashes.keys()));
+      return;
+    }
+    const want = this.hashes.get(turn);
+    if (want === undefined || want === h) return;
+    if (Date.now() - this.lastResync < RESYNC_GAP_MS || this.hold) return;
+    console.log('oda özet tutmadı', this.room?.id, turn);
+    await this.resync('hash');
+  }
+
+  /** Bağlantı kapandı: oyun sürüyorsa tarafı bota geçer (oda ayarı); kimse kalmazsa saat durur. */
+  private async left(ws: WebSocket): Promise<void> {
+    const p = this.peer(ws);
+    const wasAuth = !!p && this.authority()?.id === p.id && p.loaded !== null;
+    this.drop(ws, 1000, 'bye');
+    const s = await this.state();
+    const rest = this.open().filter((w) => w !== ws && this.peer(w));
+    // Aynı hesap yeniden bağlandı (eski bağlantı kapandı): yeni bağlantının işi sürer
+    if (p && rest.some((w) => this.peer(w)?.id === p.id)) return;
+    if (p && s.phase === 'play') {
+      const seat = s.start?.players.findIndex((x) => x.id === p.id) ?? -1;
+      if (seat >= 0 && p.loaded !== null) this.events.push({ k: 'away', seat });
+      if (this.hold) {
+        this.hold.wait.delete(p.id);
+        if (this.hold.snap !== null && wasAuth) {
+          // Anlık kaydı verecek authority gitti: bekleyenler yeniden bağlanır (yeni authority ya da oda kaydıyla sürer)
+          for (const id of this.hold.wait) {
+            const w = this.socketOf(id);
+            if (w) this.drop(w, 4005, 'retry');
+          }
+          this.hold = null;
+        } else if (!this.hold.wait.size) this.endHold();
+      }
+    }
+    if (!rest.length) {
+      this.stop();
+      await this.ctx.storage.put('saved', s);
+    }
+    await this.presence();
+  }
+
+  /** Tur saati (oyun akarken; uyumayı engeller). */
+  private run(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => void this.tick(), TURN_MS);
+  }
+
+  private stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.hold = null;
+  }
+
+  private async tick(): Promise<void> {
+    const s = this.s;
+    if (!s || s.phase !== 'play') return this.stop();
+    if (this.hold) {
+      if (Date.now() - this.hold.since > HOLD_MS) {
+        // Yükleyemeyen bağlantılar çıkar, oyun sürer (tarafları endHold'da odada yok sayılır)
+        const late = [...this.hold.wait];
+        this.hold.wait.clear();
+        for (const id of late) {
+          const w = this.socketOf(id);
+          if (w) {
+            this.setPeer(w, { ...this.peer(w)!, loaded: null });
+            this.drop(w, 4001, 'timeout');
+          }
+        }
+        this.endHold();
+      }
+      return;
+    }
+    if (!this.peers().some((p) => p.loaded !== null)) return;
+    const n = ++s.turn;
+    const msg: ServerMsg = { t: 'turn', n, s: s.speed * STEPS_PER_TURN };
+    if (this.queue.length) msg.c = this.queue.splice(0);
+    if (this.events.length) msg.e = this.events.splice(0);
+    this.broadcast(msg, (p) => p.loaded !== null);
+    if (n % SAVE_EVERY === 0 || n === 50) {
+      const auth = this.authority();
+      const w = auth && this.socketOf(auth.id);
+      if (w) this.send(w, { t: 'saveNow', turn: n });
+      await this.ctx.storage.put('saved', s);
+    }
+  }
+}

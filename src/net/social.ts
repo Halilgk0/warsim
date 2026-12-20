@@ -1,0 +1,149 @@
+// Arkadaşlar ve özel odalar (2026-12-20, çok oyunculu): tarayıcı ve sunucu (worker/) ortak kuralları ve yanıt biçimleri.
+// DOM, i18n ve oyun kodu kullanmaz (sunucu da derler).
+
+import { NATION_IDS, type PlayerBadges } from './shared';
+
+// ---------------------------------------------------------------- oyuncu etiketi
+
+/**
+ * Oyuncu etiketi: 6 karakter, büyük harf ve rakam, en az bir harf ve bir rakam (kullanıcı kararı 2026-12-20). Sunucu verir; adla
+ * birlikte benzersiz. Karışan karakterler yok: 0/O, 1/I/L (telefonda okunup yazılırken karışmasın).
+ */
+export const TAG_LEN = 6;
+export const TAG_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+export const TAG_DIGITS = '23456789';
+export const TAG_CHARS = TAG_LETTERS + TAG_DIGITS;
+
+/** Etikette istenmeyen harf dizileri (rastgele üretimde küfür ya da nefret simgesi çıkmasın). */
+const TAG_BLOCK = ['FUCK', 'FUK', 'SHT', 'CUNT', 'DCK', 'DICK', 'COCK', 'PUSY', 'PUSSY', 'NAZ', 'KKK', 'SS', 'AMK', 'AMN', 'APTAL', 'GAY', 'PUT', 'GOT', 'YARAK', 'SKT', 'SKM', 'SKY', 'MK', 'PKK', 'XXX', 'SEX', 'SEKS', 'ANAN', 'PEZ'];
+
+/** Aranan ya da yazılan metni etiket biçimine çevirir: büyük/küçük harf, boşluk, tire ve baştaki # fark etmez. */
+export function normTag(s: string): string {
+  return s.trim().replace(/^#/, '').replace(/[\s-]/g, '').replace(/[ıiİ]/g, 'I').toUpperCase();
+}
+
+/** Geçerli etiket biçimi mi (normTag'den sonra). */
+export const isTag = (s: string): boolean =>
+  s.length === TAG_LEN && [...s].every((c) => TAG_CHARS.includes(c)) && /[A-Z]/.test(s) && /\d/.test(s);
+
+/** Yeni etiket. rand(n): [0, n) aralığında tam sayı (sunucuda crypto). Uygunsuz dizi çıkarsa yeniden üretilir. */
+export function makeTag(rand: (n: number) => number): string {
+  for (;;) {
+    const s = Array.from({ length: TAG_LEN }, () => TAG_CHARS[rand(TAG_CHARS.length)]).join('');
+    if (isTag(s) && !TAG_BLOCK.some((w) => s.includes(w))) return s;
+  }
+}
+
+// ---------------------------------------------------------------- arkadaşlar
+
+/** Arkadaş sayısı ve yanıt bekleyen isteklerin sınırı (hesap başına). */
+export const FRIENDS_MAX = 100;
+export const FRIEND_REQUESTS_MAX = 30;
+/** Bu kadar süre içinde görülen hesap "çevrimiçi"; sunucu son görülme anını en çok bu sıklıkla yazar. */
+export const ONLINE_MS = 10 * 60 * 1000;
+export const SEEN_EVERY_MS = 4 * 60 * 1000;
+/** Arama: en az iki karakter; adın başıyla arama en az üç karakterden. Sonuç sayısı. */
+export const SEARCH_MIN = 2;
+export const SEARCH_PREFIX_MIN = 3;
+export const SEARCH_MAX = 8;
+
+/** Oyuncuyla ilişkisi: arkadaş, istek gönderildi, istek geldi, kendisi, yok. */
+export type FriendState = 'friend' | 'sent' | 'got' | 'self' | 'none';
+
+export interface FriendRow extends PlayerBadges {
+  tag: string;
+  name: string;
+  /** Arkadaşlıktan ya da isteğin geldiği andan beri (ms). */
+  at: number;
+  online?: boolean;
+}
+
+export interface FoundPlayer extends PlayerBadges {
+  tag: string;
+  name: string;
+  state: FriendState;
+  online?: boolean;
+}
+
+/** Arkadaş penceresi: hesabın etiketi, arkadaşlar, gelen ve giden istekler, oda davetleri. */
+export interface FriendsReply {
+  tag: string | null;
+  friends: FriendRow[];
+  incoming: FriendRow[];
+  outgoing: FriendRow[];
+  invites: RoomInvite[];
+}
+
+// ---------------------------------------------------------------- özel odalar
+
+/** Koltuk sayısı (kullanıcı kararı: en az 2, en çok 5 oyuncu; sayıyı kuran belirler). */
+export const ROOM_SEATS_MIN = 2;
+export const ROOM_SEATS_MAX = 5;
+/** Oda adı uzunluğu; kuranın en çok açık odası; bir hesabın listesindeki en çok oda. */
+export const ROOM_NAME_MAX = 32;
+export const ROOMS_HOST_MAX = 5;
+export const ROOMS_MAX = 20;
+/** Oda sunucusunun yazdığı oyuncu sayısı bu kadar eskiyse sayılmaz (sunucu kapandıysa liste "0" der). */
+export const ROOM_ONLINE_STALE_MS = 3 * 60 * 1000;
+
+/** Harekâtın ayarları (oda kurulurken; oyun başlayınca değişmez). size: metre. bots: bilgisayar tarafı sayısı. */
+export interface RoomSettings {
+  map: string;
+  size: number;
+  bots: number;
+  /** Ayrılan oyuncunun tarafını bot yönetsin mi (yoksa tarafı yalnız kendi otomatik işleriyle durur). */
+  botTakeover: boolean;
+}
+
+/** Bütün taraflar: oyuncular + botlar en çok 6 (harekâtın taraf sınırı, mapData TEAM_SITES). */
+export const ROOM_SIDES_MAX = 6;
+export const ROOM_SIZES = [150000, 200000, 300000] as const;
+
+/** Sunucuya gelen ayarları düzeltir (geçersizse makul değer). */
+export function cleanRoomSettings(v: unknown, seats: number): RoomSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const map = typeof o.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(o.map) ? o.map : 'anakara';
+  const size = (ROOM_SIZES as readonly number[]).includes(Number(o.size)) ? Number(o.size) : 200000;
+  const bots = Math.max(0, Math.min(ROOM_SIDES_MAX - seats, Math.round(Number(o.bots) || 0)));
+  return { map, size, bots, botTakeover: o.botTakeover !== false };
+}
+
+export const cleanRoomName = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, ROOM_NAME_MAX);
+export const validNation = (n: unknown): n is (typeof NATION_IDS)[number] => typeof n === 'string' && (NATION_IDS as readonly string[]).includes(n);
+
+export interface RoomMember extends PlayerBadges {
+  tag: string;
+  name: string;
+  nation: string | null;
+  /** Harekâttaki tarafı (oyun başladıysa). */
+  seat: number | null;
+  host: boolean;
+}
+
+/** Kayıt listesindeki oda. */
+export interface RoomInfo {
+  id: string;
+  name: string;
+  seats: number;
+  state: 'lobby' | 'play';
+  settings: RoomSettings;
+  members: RoomMember[];
+  /** Şu an odada oynayan (oda sunucusunun son yazdığı; eskimişse 0). */
+  online: number;
+  /** Bu hesap odayı kuran mı (silme ve ad değiştirme yalnız onda herkese işler). */
+  host: boolean;
+  created: number;
+  updated: number;
+  /** Son oda kaydı (oyun başladıysa): ne zaman, oyun saati, gün. */
+  save?: { at: number; meta: Record<string, unknown> } | null;
+}
+
+export interface RoomInvite {
+  room: string;
+  name: string;
+  seats: number;
+  members: number;
+  state: 'lobby' | 'play';
+  by: { tag: string; name: string };
+  at: number;
+}

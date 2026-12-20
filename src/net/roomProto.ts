@@ -1,0 +1,92 @@
+// Oda sunucusuyla (worker/room.ts, Cloudflare Durable Object) konuşma biçimi (2026-12-20, çok oyunculu). İstemci ve sunucu ortak;
+// DOM ve oyun kodu kullanmaz.
+//
+// Kilit adımlı oyun: her cihaz aynı simülasyonu çalıştırır, yalnız emirler gider. Sunucu saati tutar: her TURN_MS'de bir tur
+// yollar; turun emirleri o turun başında, sonra `s` simülasyon adımı (60 Hz) işlenir. Emri veren cihaz da emrini turla geri alır:
+// bütün cihazlarda aynı adımda işlenir. Belirli turlarda cihazlar dünyanın özetini (stateHash) yollar; tutmazsa herkes oyunu yöneten
+// cihazın (authority: odaya ilk giren) anlık kaydını aynı turda yükler. Yeni gelen oyuncu da aynı yolla katılır.
+
+import type { PlayerBadges } from './shared';
+import type { RoomSettings } from './social';
+
+export const PROTO = 1;
+/** Tur aralığı: 100 ms, 1×'te 6 adım. */
+export const TURN_MS = 100;
+export const STEPS_PER_TURN = 6;
+/** Hızlar (host seçer): 0 durdu, 1×, 2×, 4×. */
+export const ROOM_SPEEDS = [0, 1, 2, 4] as const;
+/** Dünya özeti her HASH_EVERY turda bir (2 sn); oda kaydı her SAVE_EVERY turda bir (2 dk). */
+export const HASH_EVERY = 20;
+export const SAVE_EVERY = 1200;
+/** Anlık kayıt WebSocket'ten parça parça gider (Durable Object'e gelen ileti en çok 1 MiB). */
+export const SNAP_CHUNK = 200000;
+/** Emrin JSON uzunluğu sınırı. */
+export const CMD_MAX = 4000;
+
+export interface LobbyPlayer extends PlayerBadges {
+  id: number;
+  tag: string;
+  name: string;
+  nation: string | null;
+  ready: boolean;
+  host: boolean;
+  online: boolean;
+  /** Harekâttaki tarafı (oyun başladıysa). */
+  seat: number | null;
+  /** Takılı görünümler: uçak → görünüm. */
+  looks: Record<string, string>;
+}
+
+export interface LobbyState {
+  name: string;
+  seats: number;
+  settings: RoomSettings;
+  phase: 'lobby' | 'play';
+  players: LobbyPlayer[];
+  /** Oyunu yöneten (authority) ve hızı belirleyen oyuncunun hesabı. */
+  authority: number | null;
+  speed: number;
+}
+
+/** Harekâtın başlangıcı: herkes aynı tohum ve dizilişle aynı dünyayı kurar. */
+export interface RoomStart {
+  seed: number;
+  /** Ana menünün başlangıç dizilişi (startSites.ts; oda kuranın cihazı hesaplar). */
+  layout: unknown;
+  settings: RoomSettings;
+  /** Oyuncular taraf sırasıyla (taraf = dizideki yer); botlar onlardan sonra. */
+  players: { id: number; tag: string; name: string; nation: string; looks: Record<string, string> }[];
+}
+
+/** Turda dünyaya işlenen olaylar: oyuncu ayrıldı (tarafını bot yönetir) ya da döndü. */
+export type TurnEvent = { k: 'away'; seat: number } | { k: 'back'; seat: number };
+
+export type ClientMsg =
+  | { t: 'nation'; nation: string }
+  | { t: 'ready'; on: boolean }
+  | { t: 'seats'; n: number }
+  | { t: 'settings'; settings: RoomSettings }
+  | { t: 'kick'; id: number }
+  | { t: 'start'; seed: number; layout: unknown }
+  | { t: 'cmd'; c: unknown }
+  | { t: 'hash'; turn: number; h: string }
+  | { t: 'speed'; s: number }
+  | { t: 'snap'; id: number; i: number; n: number; d: string }
+  | { t: 'loaded'; turn: number }
+  | { t: 'ping'; at: number };
+
+export type ServerMsg =
+  | { t: 'welcome'; you: number; lobby: LobbyState; proto: number }
+  | { t: 'lobby'; lobby: LobbyState }
+  | { t: 'begin'; start: RoomStart; turn: number }
+  | { t: 'load'; turn: number; start: RoomStart }
+  | { t: 'snapNeed'; id: number; turn: number }
+  | { t: 'snapWait'; id: number; turn: number }
+  | { t: 'snap'; id: number; i: number; n: number; d: string; turn: number }
+  | { t: 'turn'; n: number; s: number; c?: [number, unknown][]; e?: TurnEvent[] }
+  | { t: 'saveNow'; turn: number }
+  | { t: 'renamed'; name: string }
+  | { t: 'deleted' }
+  | { t: 'kicked' }
+  | { t: 'pong'; at: number; now: number }
+  | { t: 'error'; code: string };
