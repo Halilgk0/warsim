@@ -29,13 +29,17 @@ import { $, esc, focusField } from './dom';
 import { SHOP_ICON, SHOP_ON, shopCard } from './shop';
 import { keyCount } from '../hangarKeys';
 import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
+import { FRIENDS_ICON, MULTI_ON } from './friends';
+import { createRoom, friendsPending } from '../net/friends';
+import { RoomsPanel } from './roomsList';
+import { ROOM_SIDES_MAX } from '../net/social';
 import { refreshQuests } from '../questStore';
 import { QUESTS_ON } from '../questTracker';
 import { LANG, L, count, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
-import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
+import { ApiError, NEW_SITE, OLD_SITE, api, apiMessage, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, LOOKS, MAIN_URL } from '../edition';
 import { IN_PLAY_APP } from '../platform';
 import { encUrl } from '../ansiklopedi/liste';
@@ -209,7 +213,11 @@ export class MainMenu {
   private nation: NationId = savedNation();
   private slicing = false;
   readonly saves: SavesPanel;
+  /** Çok oyunculu odalar (kayıtlar sekmesinde, kayıt yerlerinin üstünde). */
+  readonly rooms: RoomsPanel;
   readonly board: LeaderboardPanel;
+  /** Oda kuruluyor (düğme kapalı). */
+  private roomBusy = false;
 
   constructor(private readonly game: Game) {
     if (EARLY) document.title = `WarSimBox · ${L('Erken erişim', 'Early access')}`;
@@ -222,6 +230,7 @@ export class MainMenu {
         void this.game.loadSave(id);
       });
     }, () => this.render());
+    this.rooms = new RoomsPanel((r) => this.game.lobby.open(r), () => this.render());
     // Satırdaki profil düğmesi (player.ts): kendi satırında kendi Profil penceresi
     this.board = new LeaderboardPanel(() => this.render(), (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r)));
     this.el.addEventListener('click', (e) => this.onClick(e));
@@ -270,6 +279,7 @@ export class MainMenu {
       if (t.name === 'sbmoney') t.value = fmtKr(this.sb.money);
     });
     this.el.addEventListener('keydown', (e) => {
+      if (MULTI_ON) this.rooms.key(e, currentAccount()?.key ?? null);
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="sbmoney"]')) (e.target as HTMLElement).blur();
       if (e.key === 'Escape' && (this.sbOpen || this.natOpen)) {
@@ -297,6 +307,7 @@ export class MainMenu {
     if (!acc && this.tab === 'saves') this.tab = 'new';
     this.render();
     void this.saves.refresh(acc?.key ?? null);
+    if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null);
     focusField(this.el.querySelector<HTMLInputElement>('input[name="cmd"]'));
   }
 
@@ -408,6 +419,66 @@ export class MainMenu {
     const k = this.el.querySelector('.mm-shop-keys b');
     if (k) k.textContent = String(keyCount(acc));
     this.syncQuests();
+  }
+
+  /**
+   * "Arkadaşlarla oyna" (çok oyunculu, 2026-12-20): özel oda kurar; odanın haritası, büyüklüğü, bot sayısı ve kuranın ülkesi bu
+   * sayfadaki seçimlerden (lobide kuran değiştirebilir). Misafire giriş penceresi açılır.
+   */
+  private roomBtn(): string {
+    if (!MULTI_ON || this.gated() || this.sandboxOn()) return '';
+    return `<button class="mm-erken mm-mpbtn" data-mm="room"${this.roomBusy ? ' disabled' : ''}>${FRIENDS_ICON}<span><b>${L('Arkadaşlarla oyna', 'Play with friends')}</b><small>${
+      this.roomBusy ? L('Oda kuruluyor…', 'Creating the room…') : L('Özel oda kur: 2–5 oyuncu, bu harita ve ayarlarla', 'Create a private room: 2–5 players, this map and settings')}</small></span><i aria-hidden="true">›</i></button>`;
+  }
+
+  private async makeRoom(): Promise<void> {
+    const acc = currentAccount();
+    if (!acc) {
+      this.game.login.open((a, created) => this.loggedIn(a, created));
+      return;
+    }
+    if (this.roomBusy) return;
+    this.roomBusy = true;
+    this.error = '';
+    this.render();
+    try {
+      const room = await createRoom({
+        name: L(`${acc.name} odası`, `${acc.name}'s room`),
+        seats: 2,
+        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), botTakeover: true },
+        nation: this.nation,
+      });
+      this.roomBusy = false;
+      this.render();
+      this.game.lobby.open(room);
+    } catch (e) {
+      this.roomBusy = false;
+      this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+      this.render();
+    }
+  }
+
+  /** Lobiden çıkıldı: menü ve odalar listesi yenilenir. */
+  lobbyClosed(): void {
+    const acc = currentAccount();
+    this.render();
+    if (MULTI_ON && acc) void this.rooms.refresh(acc.key);
+    // Arka plan menüde seçili haritaya döner
+    if (terrainMap.key !== mapKey(this.mapId, this.size)) this.game.previewMap(this.mapId, this.size);
+  }
+
+  /** Arkadaşlar düğmesindeki sayı: yanıt bekleyen istekler ve oda davetleri. */
+  private friendsMark(): string {
+    const n = currentAccount() ? friendsPending() : 0;
+    return n ? `<em aria-label="${L(`${n} yeni`, `${n} new`)}">${n > 9 ? '9+' : n}</em>` : '';
+  }
+
+  /** Arkadaş listesi yenilendi: yalnız düğmedeki sayı değişir (menünün tamamı yeniden çizilmez). */
+  syncFriends(): void {
+    const btn = this.el.querySelector<HTMLElement>('.mm-fr-btn');
+    if (!btn) return;
+    btn.querySelector('em')?.remove();
+    btn.insertAdjacentHTML('beforeend', this.friendsMark());
   }
 
   syncQuests(): void {
@@ -894,6 +965,7 @@ export class MainMenu {
     this.tab = 'saves';
     this.render();
     void this.saves.refresh(acc.key);
+    if (MULTI_ON) void this.rooms.refresh(acc.key);
   }
 
   /** Giriş ya da yeni hesap sonrası: ileti, kayıt listesi ve skorlar yenilenir. */
@@ -904,6 +976,7 @@ export class MainMenu {
       : L(`Tekrar hoş geldin, ${a.name}.`, `Welcome back, ${a.name}.`);
     this.render();
     void this.saves.refresh(a.key);
+    if (MULTI_ON) void this.rooms.refresh(a.key);
     void this.board.refresh(true);
     // Fazla kayıt uyarısı her girişte
     void this.game.checkSaveCleanup();
@@ -918,6 +991,7 @@ export class MainMenu {
   private onClick(e: Event): void {
     const t = e.target as HTMLElement;
     const acc = currentAccount();
+    if (MULTI_ON && this.rooms.handle(t, acc?.key ?? null)) return;
     if (this.saves.handle(t, acc?.key ?? null)) return;
     if (this.board.handle(t)) return;
     const pick = t.closest<HTMLElement>('.mm-map.pick');
@@ -1095,7 +1169,10 @@ export class MainMenu {
       case 'tab':
         this.tab = b.dataset.v as Tab;
         this.render();
-        if (this.tab === 'saves') void this.saves.refresh(acc?.key ?? null);
+        if (this.tab === 'saves') {
+          void this.saves.refresh(acc?.key ?? null);
+          if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null);
+        }
         // Oyundan dönünce yeni skor hemen görünsün: sekmeye her geçişte yeniden
         if (this.tab === 'scores') void this.board.refresh(true);
         return;
@@ -1131,6 +1208,12 @@ export class MainMenu {
         return;
       case 'shop':
         if (SHOP_ON && !this.gated()) this.game.shop.open();
+        return;
+      case 'friends':
+        if (MULTI_ON && !this.gated()) this.game.friends.open();
+        return;
+      case 'room':
+        if (MULTI_ON && !this.gated()) void this.makeRoom();
         return;
       case 'quests':
         if (QUESTS_ON && !this.gated()) {
@@ -1197,7 +1280,11 @@ export class MainMenu {
       this.questFetched = acc.key;
       void refreshQuests();
     }
-    const newsBtn = `${lang}${back}${sup}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
+    // Arkadaşlar (çok oyunculu, 2026-12-20): bekleyen istek ve oda daveti sayısıyla
+    const frBtn = MULTI_ON && !this.gated()
+      ? `<button class="mm-login tut-btn mm-fr-btn" data-mm="friends" title="${L('Arkadaşlar', 'Friends')}" aria-label="${L('Arkadaşlar', 'Friends')}">${FRIENDS_ICON}<span>${L('Arkadaşlar', 'Friends')}</span>${this.friendsMark()}</button>`
+      : '';
+    const newsBtn = `${lang}${back}${sup}${frBtn}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
@@ -1242,7 +1329,7 @@ export class MainMenu {
       : '';
     const sandbox = this.sandboxShown() ? this.sandboxBtn() : '';
     const body = this.tab === 'saves' && acc
-      ? `<div class="mm-saves">${this.saves.html()}</div>`
+      ? `<div class="mm-saves">${MULTI_ON ? this.rooms.html() : ''}${this.saves.html()}</div>`
       : this.tab === 'scores'
         ? `<div class="mm-saves">${this.board.html()}</div>`
         : `<div class="mm-body">
@@ -1253,12 +1340,12 @@ export class MainMenu {
         <div class="mm-row">
           <span class="mm-cmdname">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.25em', isFounder(acc)) : ''}${acc.tester ? testerSvg('1.25em') : ''}<b>${esc(acc.name)}</b></span>
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${sandbox}${earlyBtn}`
+        </div>${this.roomBtn()}${sandbox}${earlyBtn}`
           : `<label class="mm-label" for="mm-cmd">${L('Komutan adı', 'Commander name')}</label>
         <div class="mm-row">
           <input id="mm-cmd" name="cmd" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" placeholder="${L('Adını yaz', 'Enter your name')}" value="${esc(this.name)}">
           <button class="primary mm-start" data-mm="start">${L('Oyuna başla', 'Start game')}</button>
-        </div>${sandbox}${earlyBtn}
+        </div>${this.roomBtn()}${sandbox}${earlyBtn}
         ${this.error ? `<div class="mm-err">${esc(this.error)}</div>` : ''}`}
         </div>
         <div class="mm-sep"></div>

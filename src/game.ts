@@ -86,6 +86,12 @@ import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
+import { FriendsBox, MULTI_ON } from './ui/friends';
+import { onFriends, refreshFriends, resetFriends } from './net/friends';
+import { LobbyBox } from './ui/lobby';
+import type { RoomClient } from './net/room';
+import type { RoomInfo } from './net/social';
+import type { RoomStart } from './net/roomProto';
 
 const STEP = 1 / 60;
 
@@ -176,6 +182,16 @@ export class Game {
   readonly shop = new ShopBox();
   /** Günlük görevler (ana menüden ve duraklatma menüsünden; ui/quests.ts). */
   readonly questBox = new QuestBox();
+  /** Arkadaşlar (ana menünün üst çubuğundan; ui/friends.ts). */
+  readonly friends = new FriendsBox();
+  /** Oda lobisi (çok oyunculu; ui/lobby.ts): arka planda odanın haritası. */
+  readonly lobby = new LobbyBox({
+    previewMap: (m, s) => this.previewMap(m, s),
+    begin: (c, start, turn, room) => this.enterRoom(c, room, { k: 'begin', start, turn }),
+    load: (c, turn, start, room) => this.enterRoom(c, room, { k: 'load', start, turn }),
+    snapWait: (c, id, turn, room) => this.enterRoom(c, room, { k: 'snap', id, turn }),
+    leave: () => this.menu.lobbyClosed(),
+  });
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
   readonly nationSwitch = new NationSwitch(this);
   /** Kayıt açıldı, ülkeye geçiş sorulacak (yükleme ekranı ve öteki pencereler kapanınca). */
@@ -272,7 +288,12 @@ export class Game {
     // (görev anahtarı alındı, görünüm alındı, başka cihazda harcandı) pencereler ve menüdeki sayılar yenilenir;
     // looksSync önce dinler
     startLooks();
-    watchAccount(() => {
+    watchAccount((acc) => {
+      // Arkadaş listesi hesaba bağlı: hesap değişince eskisi silinir, yenisi istenir
+      if (MULTI_ON && resetFriends(acc?.key ?? '')) {
+        this.friends.refresh();
+        if (acc) void refreshFriends().catch(() => undefined);
+      }
       this.questBox.refresh();
       this.shop.accountChanged();
       if (this.mode === 'menu') this.menu.syncWallet();
@@ -283,6 +304,26 @@ export class Game {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
       this.questBox.refresh();
     });
+    // Arkadaşlar: misafire giriş; ana menünün üst çubuğundaki sayı (gelen istek ve oda daveti) liste her gelince yenilenir. Ana
+    // menü açıkken liste dakikada bir istenir (çevrimiçi işareti de bu isteklerle tazelenir: sunucu seen_at)
+    this.friends.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+      this.friends.refresh();
+    });
+    // Kurucunun içinde de çağrılabilir (hesap hatırlanınca): menü henüz kurulmamış olabilir
+    onFriends(() => {
+      if (this.mode === 'menu') this.menu?.syncFriends();
+    });
+    // Davete katılınca lobiye; lobiden atılınca ya da oda silinince menüde bildirim
+    this.friends.onJoin = (room) => this.lobby.open(room);
+    this.lobby.onNotice = (text) => this.menu.note(text);
+    if (MULTI_ON) {
+      const acc = currentAccount();
+      if (acc && resetFriends(acc.key)) void refreshFriends().catch(() => undefined);
+      window.setInterval(() => {
+        if (this.mode === 'menu' && currentAccount() && !this.friends.isOpen && document.visibilityState === 'visible') void refreshFriends().catch(() => undefined);
+      }, 60000);
+    }
     this.questBox.onClose = () => {
       if (this.pause.isOpen) this.pause.render();
       // Mağazanın anahtar panelinden açıldıysa odak mağazaya döner (Esc ve Tab orada sürer)
@@ -488,6 +529,17 @@ export class Game {
   }
 
   /** Ana menüde seçilen harita (ve büyüklüğü) arka plana gelir. */
+  /**
+   * Çok oyunculu oyuna gir (lobiden: oyun başladı, oda kaydından sürüyor ya da oyunu yönetenin anlık kaydı geliyor). Oyunun kendisi
+   * (kilit adımlı dünya, emirler) mp/session.ts'te; bu adım şimdilik yalnız bağlantıyı tutar.
+   */
+  private room: { client: RoomClient; info: RoomInfo; how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; turn: number } } | null = null;
+  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; turn: number }): void {
+    this.room = { client, info, how };
+    (window as unknown as { __oda?: unknown }).__oda = this.room;
+    this.menu.note(L('Oyun başlıyor…', 'The game is starting…'));
+  }
+
   previewMap(mapId: string, size: number): void {
     if (this.mode !== 'menu') return;
     this.withMap(mapId, size, () => {
@@ -1849,6 +1901,14 @@ export class Game {
         if (e.code === 'Escape') this.login.escape();
         return;
       }
+      if (this.friends.isOpen) {
+        if (e.code === 'Escape') this.friends.close();
+        return;
+      }
+      if (this.lobby.isOpen) {
+        if (e.code === 'Escape') this.lobby.escape();
+        return;
+      }
       if (this.questBox.isOpen) {
         if (e.code === 'Escape') this.questBox.escape();
         return;
@@ -2024,6 +2084,8 @@ export class Game {
     else if (this.profile.isOpen) this.profile.close();
     else if (this.player.isOpen) this.player.close();
     else if (this.login.isOpen) this.login.close();
+    else if (this.friends.isOpen) this.friends.close();
+    else if (this.lobby.isOpen) this.lobby.escape();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
     else if (this.questBox.isOpen) this.questBox.escape();
@@ -2243,7 +2305,7 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.friends.isOpen || this.lobby.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {

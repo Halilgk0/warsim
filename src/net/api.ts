@@ -77,6 +77,32 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'quest_done': return L('Biten görev değiştirilemez', 'A finished quest cannot be changed');
     case 'reroll_used': return L('Bugünkü görev değiştirme hakkını kullandın; yarın yenilenir', "You've used today's quest change; it resets tomorrow");
     case 'reroll_none': return L('Bu görevin yerine verilecek başka görev yok', 'There is no other quest to swap this one for');
+    // Arkadaşlar ve özel odalar (2026-12-20, çok oyunculu)
+    case 'search_limit': return L('Çok hızlı arıyorsun; biraz bekleyip tekrar dene', 'You are searching too fast; wait a moment and try again');
+    case 'bad_tag': return L('Etiket 6 karakterdir: harf ve rakam (ör. 7PT7GN)', 'A tag has 6 characters, letters and digits (e.g. 7PT7GN)');
+    case 'no_tag': return L('Bu etiketle bir oyuncu yok', 'No player has this tag');
+    case 'friend_self': return L('Kendini arkadaş ekleyemezsin', 'You cannot add yourself as a friend');
+    case 'friends_full': return L('Arkadaş sınırı (100) doldu', 'The friend limit (100) is reached');
+    case 'requests_full': return L('Yanıt bekleyen 30 isteğin var; önce bazılarını geri al', 'You have 30 requests waiting for an answer; cancel some first');
+    case 'friend_limit': return L('Bir saatte çok fazla istek gönderdin; sonra tekrar dene', 'You sent too many requests this hour; try again later');
+    case 'not_friend': return L('Odaya yalnız arkadaşlarını çağırabilirsin', 'You can only invite your friends to a room');
+    case 'not_host': return L('Bunu yalnız odayı kuran yapabilir', 'Only the player who created the room can do this');
+    case 'room_started': return L('Oyun başladı: odaya yeni oyuncu girmiyor', 'The game has started; no new players can join');
+    case 'room_full': return L('Oda dolu', 'The room is full');
+    case 'invite_limit': return L('Bu odaya çok fazla davet gönderildi', 'Too many invites have been sent for this room');
+    case 'not_invited': return L('Bu odaya davetin yok', 'You have no invite to this room');
+    case 'rooms_full': return L('Oda sınırı doldu (kurduğun en çok 5, listende en çok 20 oda); birini sil', 'Room limit reached (up to 5 rooms you created, 20 in your list); delete one');
+    case 'bad_seats':
+    case 'seats_low': return L('Oyuncu sayısı 2 ile 5 arasında ve odadakilerden az olmamalı', 'The player count must be 2 to 5 and not less than the players already in the room');
+    case 'bad_name': return L('Oda adını yaz', 'Enter a room name');
+    case 'not_member': return L('Bu odanın üyesi değilsin', 'You are not a member of this room');
+    case 'no_room': return L('Oda bulunamadı: kuran silmiş olabilir', 'Room not found; its host may have deleted it');
+    case 'bad_ticket':
+    case 'need_websocket':
+    case 'rooms_off': return L('Odaya bağlanılamadı; biraz sonra tekrar dene', 'Could not connect to the room; try again shortly');
+    case 'seats_empty': return L('Bütün koltuklar dolu ve herkes odada olmalı', 'Every seat must be filled and everyone must be in the room');
+    case 'not_ready': return L('Herkes hazır olmadan oyun başlamaz', 'The game cannot start until everyone is ready');
+    case 'bad_start': return L('Oyun başlatılamadı; tekrar dene', 'Could not start the game; try again');
     case 'offline': return L('Sunucuya ulaşılamadı; bağlantını kontrol et', 'Could not reach the server; check your connection');
     case 'dev_api': return L('Yerel API sunucusu yanıt vermiyor: ikinci bir terminalde npm run serve çalıştır', 'The local API server is not responding: run npm run serve in a second terminal');
     default: return L('Sunucuda bir sorun oldu; biraz sonra tekrar dene', 'Something went wrong on the server; try again later');
@@ -139,6 +165,13 @@ export function storedAccount<T>(): T | null {
 let skew = 0;
 /** Sunucunun saatiyle şimdi: günün döndüğü an cihazın yanlış saatine bağlı kalmasın (günlük mağaza). */
 export const serverNow = (): number => Date.now() + skew;
+
+/** Sunucu adresinin tam hâli (oda bağlantısı: WebSocket; http → ws). */
+export function apiSocketUrl(path: string): string {
+  const u = new URL(`${BASE}${path}`, location.href);
+  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+  return u.href;
+}
 
 export async function api<T>(method: string, path: string, body?: unknown, opts: { keepalive?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = {};

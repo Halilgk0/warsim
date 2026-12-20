@@ -85,7 +85,10 @@ export class RoomServer extends DurableObject<RoomEnv> {
   /** Sunucudan haber (worker/index.ts tellRoom): ad değişti, oda silindi, oyuncu lobiden ayrıldı. */
   private async tell(msg: Record<string, unknown>): Promise<Response> {
     if (msg.t === 'renamed' && typeof msg.name === 'string') {
-      if (this.room) this.room.name = msg.name;
+      if (this.room) {
+        this.room.name = msg.name;
+        await this.ctx.storage.put('room', this.room);
+      }
       this.broadcast({ t: 'renamed', name: msg.name });
     } else if (msg.t === 'deleted') {
       this.broadcast({ t: 'deleted' });

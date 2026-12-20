@@ -1,0 +1,385 @@
+// Arkadaşlar penceresi (2026-12-20, çok oyunculu; kullanıcının sırası: önce arkadaş ekleme). Ana menünün üst çubuğundaki
+// Arkadaşlar düğmesinden açılır. Üstte oyuncunun kendi etiketi (büyük harf, kopyalanır), altında arama: oyuncu adı ya da etiket
+// (büyük/küçük harf fark etmez; sunucu worker/index.ts friendSearch). Sonra sırayla oda davetleri, gelen istekler, arkadaşlar
+// (çevrimiçiler önce) ve yanıt bekleyen giden istekler. Görünüm görevler penceresinin koyusu (style.css .fr): düz satırlar, yeşil
+// dolgu yalnız isteği gönderen ve kabul eden düğmede. Arkadaşlıktan çıkarmak iki dokunuşla.
+
+import { addFriend, declineRoom, friendsView, joinRoom, onFriends, refreshFriends, removeFriend, searchPlayers } from '../net/friends';
+import { SEARCH_MIN, isTag, normTag, type FoundPlayer, type FriendRow, type RoomInvite } from '../net/social';
+import { contribRank, type PlayerBadges } from '../net/shared';
+import { ApiError, apiMessage } from '../net/api';
+import { currentAccount } from '../persist';
+import { badgeSvg, rankSvg, testerSvg } from './badges';
+import { esc, focusField } from './dom';
+import { L } from '../i18n';
+import type { RoomInfo } from '../net/social';
+
+/** İki kişi simgesi (ana menünün üst çubuğu, pencerenin başlığı). */
+export const FRIENDS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.2" r="3.4"/><path d="M2.8 20.2c.6-3.7 3.1-5.8 6.2-5.8s5.6 2.1 6.2 5.8"/><circle cx="16.8" cy="9.4" r="2.7"/><path d="M15.9 14.7c2.9-.3 4.9 1.5 5.5 4.7"/></svg>';
+
+/** Çok oyunculu (arkadaşlar, odalar) açık mı: yerelde hazırlanıyor, yılbaşı güncellemesiyle çıkacak (kullanıcı kararı 2026-12-20). */
+export const MULTI_ON = true;
+
+/** Listenin kendiliğinden yenilenmesi (çevrimiçi işareti, yeni istekler) pencere açıkken. */
+const POLL_MS = 20000;
+/** Yazmayı bırakınca arama (sunucu sınırı dakikada 40). */
+const SEARCH_DELAY_MS = 650;
+
+const badges = (r: PlayerBadges): string =>
+  `${r.badge ? badgeSvg(r.badge, '1.15em', !!r.founder) : ''}${r.tester ? testerSvg('1.15em') : ''}${r.contrib ? rankSvg(contribRank(r.contrib), '1.15em', r.contrib) : ''}`;
+
+/** "#7PT7GN": etiket hep büyük harfle (kullanıcı kararı). */
+export const tagText = (tag: string | null | undefined): string => (tag ? `#${tag.toUpperCase()}` : '');
+
+function ago(at: number): string {
+  const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (min < 60) return L(`${Math.max(1, min)} dk önce`, `${Math.max(1, min)} min ago`);
+  const h = Math.round(min / 60);
+  if (h < 24) return L(`${h} sa önce`, `${h} h ago`);
+  const d = Math.round(h / 24);
+  return L(`${d} gün önce`, `${d} ${d === 1 ? 'day' : 'days'} ago`);
+}
+
+export class FriendsBox {
+  readonly el: HTMLElement;
+  isOpen = false;
+  /** Giriş penceresi (misafir). */
+  onLogin: (() => void) | null = null;
+  /** Davet kabul edildi: lobiye gir. */
+  onJoin: ((room: RoomInfo) => void) | null = null;
+  onClose: (() => void) | null = null;
+
+  private off: (() => void) | null = null;
+  private poll = 0;
+  private searchTimer = 0;
+  private query = '';
+  private results: FoundPlayer[] | null = null;
+  private searching = false;
+  private searchErr = '';
+  private notice = '';
+  /** Süren işin anahtarı (etiket ya da oda): düğmesi kapalı. */
+  private busy = '';
+  /** İki dokunuşla çıkarma: kurulan satırın etiketi. */
+  private armed = '';
+  private armTimer = 0;
+  private copied = 0;
+  private loading = false;
+
+  constructor() {
+    this.el = document.createElement('div');
+    this.el.id = 'friendsbox';
+    this.el.className = 'fr hidden';
+    (document.getElementById('mainmenu') ?? document.body).after(this.el);
+    this.el.addEventListener('click', (e) => this.onClick(e));
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.close();
+      else if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="q"]')) {
+        e.preventDefault();
+        this.search(true);
+      }
+      e.stopPropagation();
+    });
+    this.el.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name !== 'q') return;
+      this.query = t.value;
+      this.search(false);
+    });
+  }
+
+  open(): void {
+    this.isOpen = true;
+    this.notice = '';
+    this.busy = '';
+    this.armed = '';
+    this.el.classList.remove('hidden');
+    this.el.innerHTML = this.html();
+    this.off?.();
+    this.off = onFriends(() => this.render());
+    this.loading = !!currentAccount();
+    this.render();
+    this.reload();
+    window.clearInterval(this.poll);
+    this.poll = window.setInterval(() => this.reload(), POLL_MS);
+    this.el.querySelector<HTMLElement>('.fr-card')?.focus({ preventScroll: true });
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.el.classList.add('hidden');
+    this.off?.();
+    this.off = null;
+    window.clearInterval(this.poll);
+    window.clearTimeout(this.searchTimer);
+    this.onClose?.();
+  }
+
+  /** Hesap değişti (giriş, çıkış). */
+  refresh(): void {
+    if (!this.isOpen) return;
+    this.results = null;
+    this.el.innerHTML = this.html();
+    this.render();
+    this.reload();
+  }
+
+  private reload(): void {
+    if (!currentAccount()) {
+      this.loading = false;
+      return;
+    }
+    refreshFriends()
+      .catch((e) => {
+        if (this.isOpen && !friendsView()) this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+      })
+      .finally(() => {
+        this.loading = false;
+        if (this.isOpen) this.render();
+      });
+  }
+
+  // ------------------------------------------------------------------ arayüz
+
+  private html(): string {
+    const acc = currentAccount();
+    const search = acc
+      ? `<div class="fr-search"><input name="q" type="search" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+          placeholder="${L('Oyuncu adı ya da etiket', 'Player name or tag')}" aria-label="${L('Oyuncu ara', 'Find a player')}" value="${esc(this.query)}">
+          <button data-fr="search">${L('Ara', 'Search')}</button></div>`
+      : '';
+    return `<div class="fr-card" tabindex="-1" role="dialog" aria-label="${L('Arkadaşlar', 'Friends')}">
+      <div class="fr-head">
+        <div><h2>${FRIENDS_ICON}<span>${L('Arkadaşlar', 'Friends')}</span></h2><p class="fr-me"></p></div>
+        <button class="close" data-fr="close" title="${L('Kapat (Esc)', 'Close (Esc)')}" aria-label="${L('Kapat', 'Close')}">✕</button>
+      </div>
+      ${search}
+      <div class="fr-list"></div>
+    </div>`;
+  }
+
+  private render(): void {
+    if (!this.isOpen) return;
+    const me = this.el.querySelector<HTMLElement>('.fr-me');
+    const list = this.el.querySelector<HTMLElement>('.fr-list');
+    if (!me || !list) return;
+    const acc = currentAccount();
+    if (!acc) {
+      me.textContent = '';
+      list.innerHTML = `<div class="fr-guest"><p>${L('Arkadaş eklemek ve arkadaşlarınla oynamak için giriş yap.', 'Log in to add friends and play with them.')}</p>
+        <button class="primary" data-fr="login">${L('Giriş yap', 'Log in')}</button></div>`;
+      return;
+    }
+    const v = friendsView();
+    const tag = v?.tag ?? acc.tag ?? null;
+    me.innerHTML = tag
+      ? `<span>${L('Etiketin', 'Your tag')}</span><b class="fr-tag">${tagText(tag)}</b><button class="fr-copy" data-fr="copy" title="${L('Etiketi kopyala', 'Copy your tag')}">${
+        this.copied > Date.now() ? L('Kopyalandı', 'Copied') : L('Kopyala', 'Copy')}</button><span class="fr-why">${L('Arkadaşların seni bu etiketle ya da adınla bulur.', 'Friends can find you by this tag or by your name.')}</span>`
+      : `<span class="fr-why">${L('Etiketin hazırlanıyor…', 'Preparing your tag…')}</span>`;
+    const parts: string[] = [];
+    if (this.notice) parts.push(`<p class="fr-note bad">${esc(this.notice)}</p>`);
+    if (this.results !== null || this.searching || this.searchErr) parts.push(this.resultsHtml());
+    if (!v) {
+      parts.push(`<p class="fr-empty">${this.loading ? L('Yükleniyor…', 'Loading…') : ''}</p>`);
+      list.innerHTML = parts.join('');
+      return;
+    }
+    if (v.invites.length) {
+      parts.push(`<div class="fr-sec"><b>${L('Oda davetleri', 'Room invites')}</b><span>${v.invites.length}</span></div>`);
+      parts.push(...v.invites.map((r) => this.inviteRow(r)));
+    }
+    if (v.incoming.length) {
+      parts.push(`<div class="fr-sec"><b>${L('Arkadaşlık istekleri', 'Friend requests')}</b><span>${v.incoming.length}</span></div>`);
+      parts.push(...v.incoming.map((r) => this.row(r, `<button class="primary" data-fr="accept" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Kabul et', 'Accept')}</button>
+        <button data-fr="decline" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Reddet', 'Decline')}</button>`, ago(r.at))));
+    }
+    const on = v.friends.filter((f) => f.online).length;
+    parts.push(`<div class="fr-sec"><b>${L('Arkadaşlar', 'Friends')}</b><span>${v.friends.length ? L(`${v.friends.length} kişi · ${on} çevrimiçi`, `${v.friends.length} · ${on} online`) : ''}</span></div>`);
+    if (!v.friends.length) {
+      parts.push(`<p class="fr-empty">${L('Henüz arkadaşın yok. Arkadaşının adını ya da etiketini yukarıya yaz; o kabul edince burada görünür.', 'No friends yet. Type a friend\'s name or tag above; they appear here once they accept.')}</p>`);
+    }
+    parts.push(...v.friends.map((r) => {
+      const armed = this.armed === r.tag;
+      const act = `<button class="fr-drop${armed ? ' arm' : ''}" data-fr="drop" data-tag="${r.tag}"${this.dis(r.tag)}>${armed ? L('Emin misin?', 'Are you sure?') : L('Çıkar', 'Remove')}</button>`;
+      return this.row(r, act, r.online ? L('çevrimiçi', 'online') : '');
+    }));
+    if (v.outgoing.length) {
+      parts.push(`<div class="fr-sec"><b>${L('Gönderdiğin istekler', 'Requests you sent')}</b><span>${L('yanıt bekliyor', 'waiting for an answer')}</span></div>`);
+      parts.push(...v.outgoing.map((r) => this.row(r, `<button data-fr="cancel" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Geri al', 'Cancel')}</button>`, ago(r.at))));
+    }
+    // Yazı alanı listenin dışında: yeniden çizim yazılanı ve odağı bozmaz
+    list.innerHTML = parts.join('');
+  }
+
+  private dis(key: string): string {
+    return this.busy === key ? ' disabled' : '';
+  }
+
+  private who(r: { name: string; tag: string } & PlayerBadges, online?: boolean): string {
+    return `<i class="fr-dot${online ? ' on' : ''}" aria-hidden="true"></i><span class="fr-who"><b><span>${esc(r.name)}</span>${badges(r)}</b><small>${tagText(r.tag)}</small></span>`;
+  }
+
+  private row(r: FriendRow, act: string, note: string): string {
+    return `<div class="fr-row">${this.who(r, r.online)}<span class="fr-st">${esc(note)}</span><span class="fr-act">${act}</span></div>`;
+  }
+
+  private inviteRow(r: RoomInvite): string {
+    const key = `oda:${r.room}`;
+    const seats = L(`${r.members} / ${r.seats} oyuncu`, `${r.members} / ${r.seats} players`);
+    const started = r.state === 'play';
+    return `<div class="fr-row fr-inv"><i class="fr-dot room" aria-hidden="true"></i><span class="fr-who"><b><span>${esc(r.name)}</span></b><small>${
+      L(`${esc(r.by.name)} çağırdı`, `Invited by ${esc(r.by.name)}`)} · ${seats}</small></span><span class="fr-st">${started ? L('oyun başladı', 'in progress') : ago(r.at)}</span>
+      <span class="fr-act"><button class="primary" data-fr="join" data-room="${r.room}"${this.dis(key)}${started ? ' disabled' : ''}>${L('Katıl', 'Join')}</button>
+      <button data-fr="nojoin" data-room="${r.room}"${this.dis(key)}>${L('Reddet', 'Decline')}</button></span></div>`;
+  }
+
+  private resultsHtml(): string {
+    const head = `<div class="fr-sec"><b>${L('Arama', 'Search')}</b><span>${esc(this.query.trim())}</span><button class="fr-clear" data-fr="clear">${L('Temizle', 'Clear')}</button></div>`;
+    if (this.searchErr) return `${head}<p class="fr-note bad">${esc(this.searchErr)}</p>`;
+    if (this.searching && !this.results?.length) return `${head}<p class="fr-empty">${L('Aranıyor…', 'Searching…')}</p>`;
+    if (!this.results?.length) {
+      return `${head}<p class="fr-empty">${L('Bu ad ya da etiketle oyuncu bulunamadı. Etiket 6 karakterdir (ör. 7PT7GN).', 'No player found with this name or tag. A tag has 6 characters (e.g. 7PT7GN).')}</p>`;
+    }
+    return head + this.results.map((r) => {
+      let act: string;
+      switch (r.state) {
+        case 'self': act = `<span class="fr-got">${L('Sensin', 'You')}</span>`; break;
+        case 'friend': act = `<span class="fr-got">${L('Arkadaşsınız', 'Friends')}</span>`; break;
+        case 'sent': act = `<span class="fr-got">${L('İstek gönderildi', 'Request sent')}</span>`; break;
+        case 'got': act = `<button class="primary" data-fr="accept" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Kabul et', 'Accept')}</button>`; break;
+        default: act = `<button class="primary" data-fr="add" data-tag="${r.tag}"${this.dis(r.tag)}>${L('İstek gönder', 'Add friend')}</button>`;
+      }
+      return `<div class="fr-row fr-found">${this.who(r, r.online)}<span class="fr-st">${r.online ? L('çevrimiçi', 'online') : ''}</span><span class="fr-act">${act}</span></div>`;
+    }).join('');
+  }
+
+  // ------------------------------------------------------------------ işler
+
+  /** Arama: Enter ve Ara hemen; yazarken durunca (en az 3 karakter ya da tam etiket). */
+  private search(now: boolean): void {
+    window.clearTimeout(this.searchTimer);
+    const q = this.query.trim();
+    if (q.length < SEARCH_MIN) {
+      if (now || !q) {
+        this.results = null;
+        this.searchErr = now && q ? L('En az 2 karakter yaz', 'Type at least 2 characters') : '';
+        this.render();
+      }
+      return;
+    }
+    if (!now && q.length < 3 && !isTag(normTag(q))) return;
+    this.searchTimer = window.setTimeout(() => void this.runSearch(q), now ? 0 : SEARCH_DELAY_MS);
+  }
+
+  private async runSearch(q: string): Promise<void> {
+    this.searching = true;
+    this.searchErr = '';
+    this.render();
+    try {
+      const r = await searchPlayers(q);
+      if (q !== this.query.trim()) return;
+      this.results = r;
+    } catch (e) {
+      if (q === this.query.trim()) this.searchErr = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+    } finally {
+      this.searching = false;
+      if (this.isOpen) this.render();
+    }
+  }
+
+  private onClick(e: Event): void {
+    const t = e.target as HTMLElement;
+    if (t === this.el) {
+      this.close();
+      return;
+    }
+    const b = t.closest<HTMLElement>('[data-fr]');
+    if (!b || (b as HTMLButtonElement).disabled) return;
+    const tag = b.dataset.tag ?? '';
+    const room = b.dataset.room ?? '';
+    switch (b.dataset.fr) {
+      case 'close': return this.close();
+      case 'login': return this.onLogin?.();
+      case 'search': return this.search(true);
+      case 'clear': {
+        this.query = '';
+        this.results = null;
+        this.searchErr = '';
+        const input = this.el.querySelector<HTMLInputElement>('input[name="q"]');
+        if (input) input.value = '';
+        this.render();
+        focusField(input);
+        return;
+      }
+      case 'copy': return void this.copyTag();
+      case 'add':
+      case 'accept':
+        return void this.act(tag, async () => {
+          const state = await addFriend(tag);
+          this.mark(tag, state);
+        });
+      case 'decline':
+      case 'cancel':
+        return void this.act(tag, () => removeFriend(tag));
+      case 'drop':
+        if (this.armed !== tag) {
+          this.armed = tag;
+          window.clearTimeout(this.armTimer);
+          this.armTimer = window.setTimeout(() => {
+            this.armed = '';
+            this.render();
+          }, 3500);
+          this.render();
+          return;
+        }
+        this.armed = '';
+        return void this.act(tag, async () => {
+          await removeFriend(tag);
+          this.mark(tag, 'none');
+        });
+      case 'join':
+        return void this.act(`oda:${room}`, async () => {
+          const r = await joinRoom(room);
+          this.close();
+          this.onJoin?.(r);
+        });
+      case 'nojoin':
+        return void this.act(`oda:${room}`, () => declineRoom(room));
+    }
+  }
+
+  /** Arama sonucundaki satırın durumu (istek gönderildi, arkadaş oldunuz). */
+  private mark(tag: string, state: FoundPlayer['state']): void {
+    if (this.results) this.results = this.results.map((r) => (r.tag === tag ? { ...r, state } : r));
+  }
+
+  private async act(key: string, run: () => Promise<unknown>): Promise<void> {
+    if (this.busy) return;
+    this.busy = key;
+    this.notice = '';
+    this.render();
+    try {
+      await run();
+    } catch (e) {
+      this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+    } finally {
+      this.busy = '';
+      if (this.isOpen) this.render();
+    }
+  }
+
+  private async copyTag(): Promise<void> {
+    const tag = friendsView()?.tag ?? currentAccount()?.tag;
+    if (!tag) return;
+    try {
+      await navigator.clipboard.writeText(tag.toUpperCase());
+      this.copied = Date.now() + 1600;
+    } catch {
+      // Pano izni yoksa (eski tarayıcı, http) etiket seçili kalır: oyuncu kendisi kopyalar
+      const el = this.el.querySelector('.fr-tag');
+      if (el) window.getSelection()?.selectAllChildren(el);
+    }
+    this.render();
+    window.setTimeout(() => this.render(), 1700);
+  }
+}

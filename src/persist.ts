@@ -62,6 +62,8 @@ export interface Account {
   keys?: number;
   looksRev?: number;
   shopRoll?: number;
+  /** Oyuncu etiketi (2026-12-20; 6 karakter, büyük harf ve rakam): arkadaşlar bununla bulur. Eski sunucu yanıtında yok. */
+  tag?: string | null;
 }
 
 export type SaveKind = 'manual' | 'auto';
