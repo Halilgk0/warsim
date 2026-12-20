@@ -195,7 +195,12 @@ export class Game {
     begin: (c, start, turn, room) => this.enterRoom(c, room, { k: 'begin', start, turn }),
     load: (c, turn, start, room) => this.enterRoom(c, room, { k: 'load', start, turn }),
     snapWait: (c, id, turn, start, room) => this.enterRoom(c, room, { k: 'snap', id, start, turn }),
-    leave: () => this.menu.lobbyClosed(),
+    watch: (c, room) => this.watchRoom(c, room),
+    joinWatched: () => this.joinWatched(),
+    leave: () => {
+      this.stopWatching();
+      this.menu.lobbyClosed();
+    },
   });
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
   readonly nationSwitch = new NationSwitch(this);
@@ -444,7 +449,7 @@ export class Game {
    * Yükleme ekranı açıkken sahneyi bir kez çizmeden hazırla ve gölgelendiricileri arka planda derle (GameRenderer.warm),
    * sonra ekranı kaldır. İlk kare derlemeyi beklemez: telefonda açılışta ve harekât başında saniyelerce donuyordu.
    */
-  private warmUp(text?: string): void {
+  private warmUp(text?: string, quiet = false): void {
     // Yeni oyuncunun kalitesi: ilk harekâtın yükleme ekranında, ana menüde ölçülen hıza göre (yalnız bilgisayar)
     const picked = this.mode === 'play' && pickQuality();
     if (picked) {
@@ -453,7 +458,7 @@ export class Game {
     }
     const el = $('loading');
     if (text) el.querySelector('span')!.textContent = text;
-    el.classList.remove('hidden');
+    if (!quiet) el.classList.remove('hidden');
     this.warming = true;
     void this.renderer.warm()
       .catch((e) => this.reportError(e))
@@ -479,7 +484,7 @@ export class Game {
    * Harita gerekiyorsa önce onu yükle, sonra devam et. Arazi ve örtüsü işçilerde paralel üretilir (render/mapLoad.ts);
    * bu sırada yükleme ekranı açık kalır, oyun döngüsü durur (eski dünya yarı yüklenmiş araziyi okumasın).
    */
-  private withMap(mapId: string, size: number, then: () => void): void {
+  private withMap(mapId: string, size: number, then: () => void, quiet = false): void {
     if (terrainMap.key === mapKey(mapById(mapId).id, size)) {
       then();
       return;
@@ -487,7 +492,8 @@ export class Game {
     const el = $('loading');
     const name = `${mapById(mapId).name} · ${size / 1000} km`;
     el.querySelector('span')!.textContent = L(`${name} hazırlanıyor…`, `Preparing ${name}…`);
-    el.classList.remove('hidden');
+    // quiet: yükleme ekranı açılmaz (oda lobisi: arkadaki son kare durur, lobi kendi notunu gösterir)
+    if (!quiet) el.classList.remove('hidden');
     this.mapLoading = true;
     // Yükleme ekranı çizilsin diye iki kare bekle
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -661,13 +667,32 @@ export class Game {
 
   previewMap(mapId: string, size: number): void {
     if (this.mode !== 'menu') return;
+    // Oda lobisinde yükleme ekranı yok (kullanıcı isteği 12-20): arka plan yüklenince değişir
+    const quiet = this.lobby.isOpen;
     this.withMap(mapId, size, () => {
       this.buildBackdrop();
       // Harita yüklendi: menü önizlemesinde rastgele başlangıç yerleri atılabilir
       this.menu.refreshLayout();
-      this.warmUp();
-    });
+      this.warmUp(undefined, quiet);
+    }, quiet);
   }
+
+  /**
+   * Oda lobisi, oyun sürerken: arka planda o anki oyunu canlı göster (gece ve gündüz dahil; mp/session.ts izleme). Şimdilik yer
+   * tutucu: arka planda odanın haritası kalır.
+   */
+  private watchRoom(client: RoomClient, room: RoomInfo): void {
+    void client;
+    void room;
+  }
+
+  /** İzlenen oyuna katıl (yeniden yüklemeden). false: izleme yok ya da hazır değil. */
+  private joinWatched(): boolean {
+    return false;
+  }
+
+  /** Lobi kapandı: izleme biter, ana menünün dünyası geri gelir. */
+  private stopWatching(): void {}
 
   /**
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği

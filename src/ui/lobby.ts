@@ -32,6 +32,13 @@ export interface LobbyHost {
   begin(client: RoomClient, start: RoomStart, turn: number, room: RoomInfo): void;
   load(client: RoomClient, turn: number, start: RoomStart, room: RoomInfo): void;
   snapWait(client: RoomClient, id: number, turn: number, start: RoomStart, room: RoomInfo): void;
+  /**
+   * Oyun sürüyor (lobi iletisi 'play'): arka planda o anki oyun canlı izlenir (gece ve gündüz dahil). Lobi açık kaldıkça izlenir;
+   * lobi kapanınca (leave ya da oyuna geçiş) biter.
+   */
+  watch(client: RoomClient, room: RoomInfo): void;
+  /** İzlerken "Oyuna katıl": izlenen dünya yeniden yüklenmeden oyuna döner. false: izleme hazır değil (eski yol: join iletisi). */
+  joinWatched(): boolean;
   /** Lobiden çıkıldı: ana menü geri gelir. */
   leave(): void;
 }
@@ -52,6 +59,10 @@ export class LobbyBox {
   isOpen = false;
   room: RoomInfo | null = null;
   private client: RoomClient | null = null;
+  /** Lobinin dinleyicisini kaldırır (bağlantı oyuna geçince ya da kapanınca). */
+  private unlisten: (() => void) | null = null;
+  /** Bu açılışta izleme başladı mı (oyun sürüyorsa bir kez). */
+  private watching = false;
   private state: LobbyState | null = null;
   private notice = '';
   private conn: 'wait' | 'open' | 'retry' = 'wait';
@@ -99,8 +110,11 @@ export class LobbyBox {
     this.layout = null;
     document.getElementById('mainmenu')?.classList.add('lobby-on');
     this.el.classList.remove('hidden');
+    this.watching = false;
     this.host.previewMap(room.settings.map, room.settings.size);
-    this.client = new RoomClient(room.id, this.handlers());
+    // Lobi bağlantının ek dinleyicisidir: oyun izlenirken (oturum asıl işleyici olur) de oyuncu listesi ve durum gelir
+    this.client = new RoomClient(room.id, {});
+    this.unlisten = this.client.listen(this.handlers());
     void this.client.connect();
     this.render();
     void refreshFriends().catch(() => undefined);
@@ -110,6 +124,8 @@ export class LobbyBox {
   close(keep = false): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.unlisten?.();
+    this.unlisten = null;
     if (!keep) this.client?.close();
     this.client = null;
     this.el.classList.add('hidden');
@@ -156,7 +172,12 @@ export class LobbyBox {
         this.state = l;
         if (this.room) this.room = { ...this.room, name: l.name, seats: l.seats, settings: l.settings };
         // Harita ya da büyüklük değişti: arka plan da geçer
-        if (!was || was.settings.map !== l.settings.map || was.settings.size !== l.settings.size) this.host.previewMap(l.settings.map, l.settings.size);
+        if (l.phase !== 'play' && (!was || was.settings.map !== l.settings.map || was.settings.size !== l.settings.size)) this.host.previewMap(l.settings.map, l.settings.size);
+        // Oyun sürüyor: arkada o anki oyun izlenir (bir kez)
+        if (l.phase === 'play' && !this.watching && this.client && this.room) {
+          this.watching = true;
+          this.host.watch(this.client, this.room);
+        }
         this.render();
       },
       begin: (start, turn) => this.handOff((c, r) => this.host.begin(c, start, turn, r)),
@@ -440,7 +461,8 @@ export class LobbyBox {
         c?.send({ t: 'ready', on: !this.me()?.ready });
         return;
       case 'join':
-        if (!c?.send({ t: 'join' })) return;
+        // İzlenen dünya hazırsa yeniden yüklemeden oyuna geçer; değilse sunucudan yeni dünya istenir
+        if (!this.host.joinWatched() && !c?.send({ t: 'join' })) return;
         this.joining = true;
         this.notice = '';
         return this.render();

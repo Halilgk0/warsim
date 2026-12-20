@@ -69,11 +69,47 @@ export class RoomClient {
   private pingTimer = 0;
   private parts = new Map<number, { n: number; got: string[]; have: number }>();
 
-  constructor(readonly room: string, private h: RoomHandlers) {}
+  /** Asıl işleyiciler (lobi ya da oyun oturumu) ve ek dinleyiciler (listen); h ikisini sırayla çağırır. */
+  private primary: RoomHandlers;
+  private extra: RoomHandlers[] = [];
+  private h: RoomHandlers;
 
-  /** Lobiden oyuna geçince işleyiciler değişir (bağlantı aynı kalır). */
-  setHandlers(h: RoomHandlers): void {
+  constructor(readonly room: string, h: RoomHandlers) {
+    this.primary = h;
     this.h = h;
+  }
+
+  /** Lobiden oyuna geçince işleyiciler değişir (bağlantı aynı kalır). Ek dinleyiciler (listen) kalır. */
+  setHandlers(h: RoomHandlers): void {
+    this.primary = h;
+    this.h = this.merged();
+  }
+
+  /**
+   * Ek dinleyici: asıl işleyiciden sonra her ileti ona da gelir (lobi, oyun izlenirken de oyuncu listesini görür). Dönen işlev
+   * dinleyiciyi kaldırır.
+   */
+  listen(h: RoomHandlers): () => void {
+    this.extra.push(h);
+    this.h = this.merged();
+    return () => {
+      this.extra = this.extra.filter((x) => x !== h);
+      this.h = this.merged();
+    };
+  }
+
+  private merged(): RoomHandlers {
+    const all = [this.primary, ...this.extra];
+    if (all.length === 1) return this.primary;
+    const out: Record<string, (...a: unknown[]) => void> = {};
+    for (const x of all) {
+      for (const k of Object.keys(x)) {
+        out[k] ??= (...a: unknown[]) => {
+          for (const y of all) (y as Record<string, ((...b: unknown[]) => void) | undefined>)[k]?.(...a);
+        };
+      }
+    }
+    return out as RoomHandlers;
   }
 
   get open(): boolean {
