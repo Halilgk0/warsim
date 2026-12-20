@@ -582,12 +582,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - `Math.sin/cos/tan/asin/acos/atan/atan2/exp/log/log2/pow/hypot` ve `**` simülasyonda yok, `sim/dmath.ts` (`dm.*`) var.
       Motorlar bu işlevlerde son bitte ayrışıyor. `+ − × ÷`, `sqrt`, `abs`, `floor`, `round`, `min`, `max`, `imul` kesin,
       onlar olduğu gibi kalır. `dm.*` yerel Math'ten yavaş: sıcak yolda trigonometri azaltılır (ör. `cos(atan2(y, x))` yerine
-      `x / √(x² + y²)`), yavaş salınım `dm.wave` ile (ucuz sinüs, yalnız davranışta), yoğunluk tablodan (`atmosphere.ts`).
+      `x / √(x² + y²)`), yavaş salınım `dm.wave` ile (ucuz sinüs, yalnız davranışta), pilotun denetim açıları `dm.acosFast` ve
+      `dm.atan2Fast` ile (|hata| < 2,2e-8 rad), yoğunluk tablodan (`atmosphere.ts`).
       Arazi üretiminde yalnız sonucu değiştirmeyen önbellek (`maps.ts` `anakaraRow`): eski kayıtların arazisi bit bit aynı.
     - Simülasyon saat (`Date.now`, `performance.now`), ayar, `localStorage` ve `navigator` okumaz. Dil (`L()`) yalnız metne
       girer (takım, yapı ve kol adı, günlük; oyuncuların dili farklı olabilir): mantık metne bakmaz, özet metni saymaz. Sıralama
-      her motorda kararlı; karşılaştırıcı tutarlı olsun (NaN ve rastgelelik yok). Gece Noel Baba için `sim/daylight.ts`'ten.
-      `world.playTime` yalnız gösterim.
+      her motorda kararlı; karşılaştırıcı tutarlı olsun (NaN ve rastgelelik yok). Gece Noel Baba için `sim/daylight.ts`'ten;
+      açık olup olmadığını (`santa.enabled`: takvim, ayar) oyun yazar, rastgele sayı çekişini belirlediği için çok oyunculuda
+      herkeste aynı olmalı. `world.playTime` yalnız gösterim.
     - Dünya özeti `sim/stateHash.ts` `stateHash(w)` (~0,2 ms). Denemeler: `tools/sim/ikiz.ts` (iki dünya ve kayıt-yükleme),
       `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**

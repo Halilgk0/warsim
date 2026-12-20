@@ -243,7 +243,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     if (f.y < 0) {
       // Tepki süresi: pilot gecikmesi + kanatları düzeltmek için gereken yuvarlanma
       const horiz = Math.sqrt(Math.max(1e-4, 1 - f.y * f.y));
-      const bank = dm.acos(clamp(u.y / horiz, -1, 1));
+      const bank = dm.acosFast(clamp(u.y / horiz, -1, 1));
       // Pike bombardımanında dikeye yakın dalışta yatış önemsiz: hangi yatışta çekilse burun kalkar
       const rr = Math.max(rollNow, 0.1);
       const T = 1.2 + (cmd.diveBrake && horiz < 0.5 ? 0 : bank / rr);
@@ -341,9 +341,9 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     }
   }
 
-  // --- İstenen yanal ivme
+  // --- İstenen yanal ivme (denetim açıları dm.acosFast / atan2Fast ile: |hata| < 2,2e-8 rad, her adımda her uçak)
   const cosT = clamp(f.dot(_d), -1, 1);
-  const theta = dm.acos(cosT);
+  const theta = dm.acosFast(cosT);
   _lat.copy(_d).addScaledVector(f, -cosT);
   if (_lat.lengthSq() < 1e-8) {
     if (cosT > 0) _lat.set(0, 0, 0);
@@ -433,7 +433,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     // dönüşe göre kurulu; sınırla geniş dönen tek motorlu jet (Canberra, Il-28, Ar 234) eksene geç oturup pas geçiyor, tırmanamayıp
     // düşüyordu.
     const heavy = cmd.maxBank < Math.PI && !cmd.circuit;
-    if (heavy) maxBank = Math.min(maxBank, Math.max(dm.acos(1 / Math.max(nAvail * 0.9, 1)), 15 * (Math.PI / 180)));
+    if (heavy) maxBank = Math.min(maxBank, Math.max(dm.acosFast(1 / Math.max(nAvail * 0.9, 1)), 15 * (Math.PI / 180)));
     if (!push && maxBank < Math.PI && (!ac.groundAvoid || slowAvoid)) {
       _upP.set(0, 1, 0).addScaledVector(f, -f.y);
       if (_upP.lengthSq() > 1e-4) {
@@ -441,7 +441,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
         _rightP.crossVectors(f, _upP);
         const vert = _desUp.dot(_upP);
         const lat = _desUp.dot(_rightP);
-        const bank = dm.atan2(lat, vert);
+        const bank = dm.atan2Fast(lat, vert);
         if (Math.abs(bank) > maxBank) {
           const b = Math.sign(bank) * maxBank;
           const cb = dm.cos(b);
@@ -463,7 +463,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     }
     const ry = f.dot(_tmp.crossVectors(u, _desUp));
     const rx = u.dot(_desUp);
-    rollErr = dm.atan2(ry, rx);
+    rollErr = dm.atan2Fast(ry, rx);
     rollCos = cosOfAtan2(ry, rx, rollErr);
   } else {
     nCmd = u.dot(_L) / G;
@@ -476,7 +476,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
       _upP.normalize();
       const ry = f.dot(_tmp.crossVectors(u, _upP));
       const rx = u.dot(_upP);
-      rollErr = dm.atan2(ry, rx);
+      rollErr = dm.atan2Fast(ry, rx);
       rollCos = cosOfAtan2(ry, rx, rollErr);
       nCmd = u.dot(_L) / G;
     }

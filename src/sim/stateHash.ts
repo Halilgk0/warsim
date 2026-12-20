@@ -224,6 +224,8 @@ function core(w: World): void {
   int(ids.airframe);
   int(ids.crew);
   int(w.winner ?? -1);
+  // Dönemli işlerin sayaçları ve mermi kimlikleri (kayda yazılır: yeniden eşlemede kaçarsa hemen görünsün)
+  for (const v of w.timerState()) num(v);
 }
 
 function teams(w: World): void {
