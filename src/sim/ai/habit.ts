@@ -72,7 +72,7 @@ const TAU = Math.PI * 2;
 /** Formasyon istasyonuna eklenen salınım (m). tight: savaş kutusu gibi sıkı düzende genliği küçültür. */
 export function stationDrift(ac: Aircraft, time: number, spacing: number, tight: number, out: { right: number; back: number; up: number }): void {
   const h = habitOf(ac);
-  const s = (w: number, p: number) => dm.sin((time / w) * TAU + p) * 0.7 + dm.sin((time / (w * 0.37)) * TAU + p * 1.7) * 0.3;
+  const s = (w: number, p: number) => dm.wave((time / w) * TAU + p) * 0.7 + dm.wave((time / (w * 0.37)) * TAU + p * 1.7) * 0.3;
   out.right += spacing * h.sr * tight * s(h.wr, h.pr);
   out.back += spacing * h.sb * tight * s(h.wb, h.pb);
   out.up += h.su * tight * s(h.wu, h.pu);

@@ -133,8 +133,8 @@ export class SantaSky {
   /** Oyun açar: harekât ve yılbaşı mevsimi (game.ts; cihazın takvimi). Başsız ölçümde elle; çok oyunculuda kapalı. */
   enabled = false;
   /**
-   * Gece mi (güneş ufkun 6° altında): her adımda dünya zamanından, varsayılan gün döngüsüyle (daylight.ts simNight; görüntü
-   * ayarından bağımsız, her cihazda aynı an).
+   * Gece mi (güneş ufkun 6° altında): dünya zamanının tam saniyesinden, varsayılan gün döngüsüyle (daylight.ts simNight;
+   * görüntü ayarından bağımsız, her cihazda aynı an).
    */
   night = false;
   /** Deneme: hep gece (game.noel(), kayıt kipi, başsız ölçüm). */
@@ -143,12 +143,27 @@ export class SantaSky {
   /** Son düşürülüş: oyun bir kez işler (anahtar, bildirim) ve siler. */
   down: SantaDown | null = null;
   private wasNight = false;
+  /** simNight'ın son sonucu, saniyede bir hesaplanır (her adımda güneşin yeri adımı yavaşlatıyordu); saniyenin ve saatin saf işlevi. */
+  private nightSec = NaN;
+  private nightStart = NaN;
+  private nightRate = NaN;
+  private nightVal = false;
   private comeAt = -1;
   private hunts = new Map<number, { at: number; tries: number }>();
 
   update(world: World, _dt: number): void {
     const t = world.time;
-    this.night = this.forceNight || simNight(t, world.rules?.clock);
+    const sec = Math.floor(t);
+    const clock = world.rules?.clock;
+    const cs = clock ? clock.start : NaN;
+    const cr = clock ? clock.rate : NaN;
+    if (sec !== this.nightSec || !Object.is(cs, this.nightStart) || !Object.is(cr, this.nightRate)) {
+      this.nightSec = sec;
+      this.nightStart = cs;
+      this.nightRate = cr;
+      this.nightVal = simNight(sec, clock);
+    }
+    this.night = this.forceNight || this.nightVal;
     if (this.night && !this.wasNight && this.enabled && !this.current && rnd() < SANTA.chance) {
       // Gecenin ilk yarısında bir an (gece ~1.080 sn sürer)
       this.comeAt = t + rand(20, 300);

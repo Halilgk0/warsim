@@ -358,6 +358,19 @@ export class World implements SimCtx {
     return inSim(this, fn);
   }
 
+  /** Dönemli işlerin sayaçları ve mermi kimlikleri (kayıt: yüklenen dünya aynı anlarda çalışsın; save.ts). */
+  timerState(): number[] {
+    return [this.personnelTimer, this.slowTimer, this.observeTimer, this.nextBombId, this.nextPackageId, this.nextChuteId];
+  }
+
+  setTimerState(t: readonly number[]): void {
+    if (t.length < 6 || t.some((x) => typeof x !== 'number' || !Number.isFinite(x))) return;
+    [this.personnelTimer, this.slowTimer, this.observeTimer] = [t[0], t[1], t[2]];
+    this.nextBombId = Math.max(this.nextBombId, t[3]);
+    this.nextPackageId = Math.max(this.nextPackageId, t[4]);
+    this.nextChuteId = Math.max(this.nextChuteId, t[5]);
+  }
+
   time = 0;
   /** Oyunun gerçek oynanma süresi (sn). Hızlandırmadan etkilenmez, duraklatınca durur; simülasyon adımı dokunmaz, Game sayar. */
   playTime = 0;
@@ -1589,7 +1602,8 @@ export class World implements SimCtx {
     t.flightCounter++;
     // Takım adının öbür takımlardan ayrılan en kısa başı (Mavi ve Mor ikisi de "M1" oluyordu: günlükte kimin
     // uçağı düştü ayırt edilemiyordu → "Ma1", "Mo1")
-    const low = (s: string, k: number) => s.slice(0, k).toLocaleLowerCase('tr');
+    // Türkçe küçük harf (I → ı, İ → i) yerel ayar verisine bakmadan: her motorda aynı (toLocaleLowerCase ICU'ya bağlı)
+    const low = (s: string, k: number) => s.slice(0, k).replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
     let k = 1;
     while (k < t.name.length && this.teams.some((o) => o !== t && low(o.name, k) === low(t.name, k))) k++;
     return `${t.name.slice(0, k)}${t.flightCounter}`;

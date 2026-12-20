@@ -157,6 +157,8 @@ export interface SaveData {
   seed?: number;
   rng?: number[];
   ids?: Partial<SimIds>;
+  /** Dünyanın dönemli iş sayaçları ve mermi kimlikleri (World.timerState; 2026-12-20 öncesi kayıtlarda yok). */
+  timers?: number[];
 }
 
 /** Dünyayı kayda çevir. */
@@ -251,6 +253,7 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     seed: w.seed,
     rng: w.rng.getState(),
     ids: { ...w.ids },
+    timers: w.timerState(),
   };
 }
 
@@ -424,5 +427,6 @@ function restore(w: World, d: SaveData): World {
   // Kimlik sayaçları ve üretecin durumu kayıt anındaki gibi (yeniden kurulan yapılar sayacı zaten kimliklerinin üstüne çıkardı)
   if (d.ids) for (const k of Object.keys(w.ids) as (keyof SimIds)[]) w.ids[k] = Math.max(w.ids[k], d.ids[k] ?? 1);
   if (d.rng?.length === 4) w.rng.setState(d.rng);
+  if (d.timers) w.setTimerState(d.timers);
   return w;
 }

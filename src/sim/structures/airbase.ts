@@ -198,12 +198,27 @@ export class Airbase {
 
   constructor(readonly s: Structure) {}
 
+  // Pist doğrultusu: üssün yönü değişmedikçe aynı (adımda pek çok kez okunuyor)
+  private dirHeading = NaN;
+  private dirSin = 0;
+  private dirCos = 1;
+
+  private syncDir(): void {
+    const h = this.s.heading;
+    if (h === this.dirHeading) return;
+    this.dirHeading = h;
+    this.dirSin = dm.sin(h);
+    this.dirCos = dm.cos(h);
+  }
+
   get dirX(): number {
-    return dm.sin(this.s.heading);
+    this.syncDir();
+    return this.dirSin;
   }
 
   get dirZ(): number {
-    return -dm.cos(this.s.heading);
+    this.syncDir();
+    return -this.dirCos;
   }
 
   /** Pist koordinatından dünya noktası. u: merkezden pist boyunca, v: sağa. */

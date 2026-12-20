@@ -113,9 +113,9 @@ export function escortWeave(ac: Aircraft, escortee: Aircraft, off: SlotOffset, s
   }
   // İleri hız ihtiyacı: istasyon öndeyse açı daralır (daha hızlı ilerle), gerideyse açılır
   const need = clamp(vB + along * 0.04, vB * 0.5, vE * 0.97);
-  const theta = dm.acos(clamp(need / vE, -1, 1));
-  const c = dm.cos(theta);
-  const sn = dm.sin(theta) * st.sign;
+  // Açı θ = acos(need / vE): cos θ = need / vE, sin θ = √(1 − cos² θ) (trigonometrisiz)
+  const c = clamp(need / vE, -1, 1);
+  const sn = Math.sqrt(1 - c * c) * st.sign;
   cmd.dir.set(_fh.x * c + _rh.x * sn, clamp((_slot.y - ac.pos.y) * 0.004, -0.2, 0.2), _fh.z * c + _rh.z * sn);
   cmd.speed = vE;
   cmd.maxG = 2.5;

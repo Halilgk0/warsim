@@ -9,6 +9,7 @@
 //   Math.* ile bit bit aynı.
 // - pow: V8'in math::pow özel durumları + ieee754.cc legacy::pow (fdlibm); Node'da --no-use-std-math-pow ile Math.pow'a eşit.
 // - hypot2, hypot3: V8 Torque MathHypot (2 ve 3 bağımsız değişkenli hızlı yol).
+// - wave: yaklaşık sinüs (|hata| < 6e-8), yalnız davranıştaki yavaş salınımlar için; Math.sin'in karşılığı değil.
 // Güncel Chrome'un Math.*'ından en çok 1 ULP ayrışır (girdilerin %0,1–14'ünde; motorlar.mjs tablosu). Simülasyonda
 // Math.sin/cos/tan/asin/acos/atan/atan2/exp/log/log2/pow/hypot ve ** yerine bunlar kullanılır.
 // Denetim: node tools/sim/calistir.mjs dmath_dene (Node'a karşı), node tools/sim/motorlar.mjs (Node ve tarayıcılarda aynı özet).
@@ -1071,8 +1072,19 @@ function fdlibmPow(x: number, y: number): number {
   const ly = U32[LO];
   let ix = hx & 0x7fffffff;
   const iy = hy & 0x7fffffff;
-  let i: number, j: number, k: number, n: number;
-  let z: number, t: number, t1: number, t2: number, r: number, u: number, v: number, w: number;
+  // Hepsi sayıyla başlar: başlangıç değeri olmayan değişken (undefined) derleyicide her ara sonucu kutulatıyordu (5 kat yavaş)
+  let i = 0;
+  let j = 0;
+  let k = 0;
+  let n = 0;
+  let z = 0;
+  let t = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let r = 0;
+  let u = 0;
+  let v = 0;
+  let w = 0;
   if ((iy | ly) === 0) return 1;
   if (ix > 0x7ff00000 || (ix === 0x7ff00000 && lx !== 0) || iy > 0x7ff00000 || (iy === 0x7ff00000 && ly !== 0)) return x + y;
   let yisint = 0;
@@ -1256,13 +1268,58 @@ export function hypot3(a: number, b: number, c: number): number {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Salınım dalgası
+
+const W_TAU = 6.283185307179586;
+const W_INV_TAU = 0.15915494309189535;
+const W_PI = 3.141592653589793;
+const W_HALF_PI = 1.5707963267948966;
+const W3 = -1 / 6;
+const W5 = 1 / 120;
+const W7 = -1 / 5040;
+const W9 = 1 / 362880;
+const W11 = -1 / 39916800;
+
+/**
+ * Ucuz sinüs: pilot alışkanlığı gibi yavaş salınımlar için (|hata| < 6e-8; uçuş fiziğinde ve açı hesabında sin kullanılır).
+ * 2π'ye göre indirgenir, [−π/2, π/2]'de 11. dereceden Taylor çokterimlisi; yalnız toplama, çarpma ve Math.floor: her motorda
+ * aynı. Formasyondaki her uçak her adımda büyük bağımsız değişkenli 6 sin ediyordu (simülasyondaki sin çağrılarının %90'ı).
+ */
+export function wave(x: number): number {
+  let r = x - Math.floor(x * W_INV_TAU + 0.5) * W_TAU;
+  if (r > W_HALF_PI) r = W_PI - r;
+  else if (r < -W_HALF_PI) r = -W_PI - r;
+  const r2 = r * r;
+  return r + r * r2 * (W3 + r2 * (W5 + r2 * (W7 + r2 * (W9 + r2 * W11))));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // three.js'in trigonometri kullanan dönüşümleri (0.172 ile aynı işlem sırası, Math.* yerine yukarıdakiler)
 
-/** Quaternion.setFromAxisAngle (eksen birim vektör). */
+const QC4 = 1 / 24;
+const QC6 = 1 / 720;
+const QC8 = 1 / 40320;
+const QC10 = 1 / 3628800;
+
+/**
+ * Quaternion.setFromAxisAngle (eksen birim vektör). Küçük açıda (uçağın bir adımdaki dönüşü, |açı/2| < 0,126) sin ve cos
+ * çokterimliyle birlikte: sin aynısı (doSin0), cos 10. dereceden Taylor (|hata| < 1 ULP; glibc'nin tablolu yolundan
+ * son bitte ayrışabilir). Her uçak her adımda buradan geçiyor.
+ */
 export function quatFromAxisAngle(q: Quaternion, ax: number, ay: number, az: number, angle: number): Quaternion {
   const half = angle / 2;
-  const s = sin(half);
-  return q.set(ax * s, ay * s, az * s, cos(half));
+  const a = Math.abs(half);
+  let s: number;
+  let c: number;
+  if (a < 0.126) {
+    const xx = half * half;
+    s = a < K_3E5 ? half : half + ((((S5 * xx + S4) * xx + S3) * xx + S2) * xx + S1) * half * xx;
+    c = 1 - xx * (0.5 - xx * (QC4 - xx * (QC6 - xx * (QC8 - xx * QC10))));
+  } else {
+    s = sin(half);
+    c = cos(half);
+  }
+  return q.set(ax * s, ay * s, az * s, c);
 }
 
 /** Quaternion.setFromEuler(new Euler(x, y, z, 'YXZ')). */
