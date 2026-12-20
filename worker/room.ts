@@ -9,7 +9,7 @@
 // - Odadaki oyuncu sayısı veritabanına yazılır (kayıt listesinde "şu an N kişi oynuyor").
 
 import { DurableObject } from 'cloudflare:workers';
-import { CMD_MAX, HASH_EVERY, PROTO, ROOM_SPEEDS, SAVE_EVERY, STEPS_PER_TURN, TURN_MS, type ClientMsg, type LobbyPlayer, type LobbyState, type RoomStart, type ServerMsg, type TurnEvent } from '../src/net/roomProto';
+import { CMD_MAX, HASH_EVERY, LOG_TURNS, PROTO, ROOM_SPEEDS, SAVE_EVERY, STEPS_PER_TURN, TURN_MS, type ClientMsg, type LobbyPlayer, type LobbyState, type RoomStart, type ServerMsg, type TurnEvent } from '../src/net/roomProto';
 import { ROOM_SEATS_MAX, ROOM_SEATS_MIN, cleanRoomSettings, validNation, type RoomSettings } from '../src/net/social';
 import { NATION_IDS, type PlayerBadges } from '../src/net/shared';
 
@@ -36,6 +36,8 @@ interface Saved {
   start: RoomStart | null;
   turn: number;
   speed: number;
+  /** Dünyanın sürümü (roomProto.ts begin): yeni başlangıç, oda kaydı ya da anlık kayıtla artar. */
+  epoch?: number;
 }
 
 /** Bekleme: anlık kayıt ya da başlangıç yüklenene dek tur yok. */
@@ -57,6 +59,9 @@ export class RoomServer extends DurableObject<RoomEnv> {
   /** Turun özetleri: tur → authority'nin özeti. */
   private hashes = new Map<number, string>();
   private lastResync = 0;
+  /** Son turlar (bellekte; nesne uyuyunca gider): log[0] logFrom. turunun iletisi. */
+  private log: Extract<ServerMsg, { t: 'turn' }>[] = [];
+  private logFrom = Number.POSITIVE_INFINITY;
 
   // ------------------------------------------------------------ giriş
 
@@ -77,7 +82,10 @@ export class RoomServer extends DurableObject<RoomEnv> {
     server.serializeAttachment(peer);
     if (player.nation && !s.nations[player.id]) s.nations[player.id] = player.nation;
     this.send(server, { t: 'welcome', you: player.id, lobby: await this.lobby(), proto: PROTO });
-    if (s.phase === 'play') await this.joinGame(server);
+    if (s.phase === 'play') {
+      const from = url.searchParams.has('from') ? Number(url.searchParams.get('from')) : NaN;
+      if (!(await this.resume(server, from, Number(url.searchParams.get('epoch'))))) await this.joinGame(server);
+    }
     await this.presence();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -331,6 +339,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
     s.start = start;
     s.turn = 0;
     s.speed = 1;
+    this.newEpoch(s, 0);
     await this.env.DB.batch([
       this.env.DB.prepare("UPDATE rooms SET state = 'play', updated = ? WHERE id = ?").bind(Date.now(), room.id),
       ...start.players.map((pl, i) => this.env.DB.prepare('UPDATE room_members SET seat = ?, nation = ? WHERE room = ? AND account = ?').bind(i, pl.nation, room.id, pl.id)),
@@ -347,9 +356,49 @@ export class RoomServer extends DurableObject<RoomEnv> {
       const q = this.peer(w);
       if (q) this.setPeer(w, { ...q, loaded: null });
     }
-    this.broadcast({ t: 'begin', start, turn: 0 });
+    this.broadcast({ t: 'begin', start, turn: 0, epoch: s.epoch! });
     await this.show();
     this.run();
+  }
+
+  /** Yeni dünya sürümü: turlar `turn`'den sonra yeniden sayılır, eski tur kaydı geçersiz. */
+  private newEpoch(s: Saved, turn: number): void {
+    s.epoch = (s.epoch ?? 0) + 1;
+    this.log = [];
+    this.logFrom = turn + 1;
+  }
+
+  /**
+   * Kısa kopmadan dönen bağlantı: dünyası elinde (from. tura kadar), sürüm aynı. Kaçırdığı turlar bellekte duruyorsa ona gider,
+   * öbürleri hiçbir şey yüklemez. Oyunu yürüten kimse kalmamışsa (nesne uyudu, tur kaydı gitti) dönen cihazın dünyası en yenisidir:
+   * oda kaydı daha yeni değilse oyun onunla sürer. Olmazsa false: herkes anlık kaydı yükler (joinGame).
+   */
+  private async resume(ws: WebSocket, from: number, epoch: number): Promise<boolean> {
+    const s = await this.state();
+    if (!s.start || this.hold || !Number.isInteger(from) || from < 0 || epoch !== (s.epoch ?? 0)) return false;
+    const p = this.peer(ws);
+    const seat = p ? s.start.players.findIndex((x) => x.id === p.id) : -1;
+    if (!p || seat < 0) return false;
+    const others = this.peers().some((x) => x.id !== p.id && x.loaded !== null);
+    if (others || this.logFrom <= from + 1) {
+      // Turlar bellekte olmalı
+      if (from > s.turn || this.logFrom > from + 1) return false;
+    } else {
+      const row = await this.env.DB.prepare('SELECT turn FROM room_saves WHERE room = ?').bind(this.room!.id).first<{ turn: number }>();
+      if (row && row.turn > from) return false;
+      s.turn = from;
+      this.log = [];
+      this.logFrom = from + 1;
+      this.queue = [];
+      this.hashes.clear();
+      await this.ctx.storage.put('saved', s);
+    }
+    this.setPeer(ws, { ...p, loaded: from });
+    this.send(ws, { t: 'resumed', turn: from, epoch: s.epoch ?? 0 });
+    for (const m of this.log) if (m.n > from) this.send(ws, m);
+    this.events.push({ k: 'back', seat });
+    this.run();
+    return true;
   }
 
   /**
@@ -372,12 +421,14 @@ export class RoomServer extends DurableObject<RoomEnv> {
       this.hashes.clear();
       if (row && s.start) {
         s.turn = row.turn;
+        this.newEpoch(s, row.turn);
         this.hold = { turn: row.turn, wait: new Set([p.id]), since: Date.now(), snap: null };
-        this.send(ws, { t: 'load', turn: row.turn, start: s.start });
+        this.send(ws, { t: 'load', turn: row.turn, start: s.start, epoch: s.epoch! });
       } else if (s.start) {
         s.turn = 0;
+        this.newEpoch(s, 0);
         this.hold = { turn: 0, wait: new Set([p.id]), since: Date.now(), snap: null };
-        this.send(ws, { t: 'begin', start: s.start, turn: 0 });
+        this.send(ws, { t: 'begin', start: s.start, turn: 0, epoch: s.epoch! });
       }
       await this.ctx.storage.put('saved', s);
       this.run();
@@ -393,11 +444,13 @@ export class RoomServer extends DurableObject<RoomEnv> {
     if (!auth || !s.start) return;
     const id = ++this.snapId;
     const turn = this.hold ? this.hold.turn : s.turn;
+    this.newEpoch(s, turn);
+    await this.ctx.storage.put('saved', s);
     this.hold = { turn, wait: new Set(this.peers().map((p) => p.id)), since: Date.now(), snap: id };
     this.lastResync = Date.now();
     const aw = this.socketOf(auth.id);
-    if (aw) this.send(aw, { t: 'snapNeed', id, turn });
-    this.broadcast({ t: 'snapWait', id, turn }, (p) => p.id !== auth.id);
+    if (aw) this.send(aw, { t: 'snapNeed', id, turn, epoch: s.epoch! });
+    this.broadcast({ t: 'snapWait', id, turn, epoch: s.epoch!, start: s.start }, (p) => p.id !== auth.id);
   }
 
   /** Authority'nin anlık kaydı parça parça gelir, öbürlerine aynen gider. */
@@ -510,10 +563,16 @@ export class RoomServer extends DurableObject<RoomEnv> {
     }
     if (!this.peers().some((p) => p.loaded !== null)) return;
     const n = ++s.turn;
-    const msg: ServerMsg = { t: 'turn', n, s: s.speed * STEPS_PER_TURN };
+    const msg: Extract<ServerMsg, { t: 'turn' }> = { t: 'turn', n, s: s.speed * STEPS_PER_TURN };
     if (this.queue.length) msg.c = this.queue.splice(0);
     if (this.events.length) msg.e = this.events.splice(0);
     this.broadcast(msg, (p) => p.loaded !== null);
+    if (this.logFrom === Number.POSITIVE_INFINITY) this.logFrom = n;
+    this.log.push(msg);
+    if (this.log.length > LOG_TURNS) {
+      this.log.shift();
+      this.logFrom++;
+    }
     if (n % SAVE_EVERY === 0 || n === 50) {
       const auth = this.authority();
       const w = auth && this.socketOf(auth.id);

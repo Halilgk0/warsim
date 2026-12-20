@@ -189,7 +189,7 @@ export class Game {
     previewMap: (m, s) => this.previewMap(m, s),
     begin: (c, start, turn, room) => this.enterRoom(c, room, { k: 'begin', start, turn }),
     load: (c, turn, start, room) => this.enterRoom(c, room, { k: 'load', start, turn }),
-    snapWait: (c, id, turn, room) => this.enterRoom(c, room, { k: 'snap', id, turn }),
+    snapWait: (c, id, turn, start, room) => this.enterRoom(c, room, { k: 'snap', id, start, turn }),
     leave: () => this.menu.lobbyClosed(),
   });
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
@@ -534,7 +534,7 @@ export class Game {
    * (kilit adımlı dünya, emirler) mp/session.ts'te; bu adım şimdilik yalnız bağlantıyı tutar.
    */
   private room: { client: RoomClient; info: RoomInfo; how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; turn: number } } | null = null;
-  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; turn: number }): void {
+  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; start: RoomStart; turn: number }): void {
     this.room = { client, info, how };
     (window as unknown as { __oda?: unknown }).__oda = this.room;
     this.menu.note(L('Oyun başlıyor…', 'The game is starting…'));

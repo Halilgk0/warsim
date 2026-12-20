@@ -31,7 +31,7 @@ export interface LobbyHost {
   /** Oyun başladı (herkes aynı tohum ve dizilişle kurar) ya da sürüyor (kayıttan, anlık kayıttan): bağlantı oyuna geçer. */
   begin(client: RoomClient, start: RoomStart, turn: number, room: RoomInfo): void;
   load(client: RoomClient, turn: number, start: RoomStart, room: RoomInfo): void;
-  snapWait(client: RoomClient, id: number, turn: number, room: RoomInfo): void;
+  snapWait(client: RoomClient, id: number, turn: number, start: RoomStart, room: RoomInfo): void;
   /** Lobiden çıkıldı: ana menü geri gelir. */
   leave(): void;
 }
@@ -156,7 +156,7 @@ export class LobbyBox {
       },
       begin: (start, turn) => this.handOff((c, r) => this.host.begin(c, start, turn, r)),
       load: (turn, start) => this.handOff((c, r) => this.host.load(c, turn, start, r)),
-      snapWait: (id, turn) => this.handOff((c, r) => this.host.snapWait(c, id, turn, r)),
+      snapWait: (id, turn, start) => this.handOff((c, r) => this.host.snapWait(c, id, turn, start, r)),
       error: (code) => {
         this.starting = false;
         this.notice = apiMessage(code);

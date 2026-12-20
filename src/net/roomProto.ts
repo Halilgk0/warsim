@@ -22,6 +22,11 @@ export const SAVE_EVERY = 1200;
 export const SNAP_CHUNK = 200000;
 /** Emrin JSON uzunluğu sınırı. */
 export const CMD_MAX = 4000;
+/**
+ * Sunucu son turları bellekte tutar (5 dk): kısa kopmadan dönen cihaz dünyasını korur, kaçırdığı turlar ona yeniden gider (herkes
+ * anlık kayıt yüklemesin: anlık kayıt havadaki kolları saklamaz).
+ */
+export const LOG_TURNS = 3000;
 
 export interface LobbyPlayer extends PlayerBadges {
   id: number;
@@ -78,10 +83,17 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; you: number; lobby: LobbyState; proto: number }
   | { t: 'lobby'; lobby: LobbyState }
-  | { t: 'begin'; start: RoomStart; turn: number }
-  | { t: 'load'; turn: number; start: RoomStart }
-  | { t: 'snapNeed'; id: number; turn: number }
-  | { t: 'snapWait'; id: number; turn: number }
+  /**
+   * Dünyanın sürümü (epoch): her yeni başlangıçta, oda kaydı yüklenince ve anlık kayıtla eşitlemede artar. Kopan cihaz dönerken
+   * son turunu ve sürümünü yollar; sürüm aynıysa ve turlar sunucuda duruyorsa kaldığı yerden sürer (resumed).
+   */
+  | { t: 'begin'; start: RoomStart; turn: number; epoch: number }
+  | { t: 'load'; turn: number; start: RoomStart; epoch: number }
+  | { t: 'snapNeed'; id: number; turn: number; epoch: number }
+  /** Başkasının anlık kaydı gelecek; oyunun ortasında gelen de tarafını ve odanın ayarını buradan bilir (start). */
+  | { t: 'snapWait'; id: number; turn: number; epoch: number; start: RoomStart }
+  /** Kaldığın yerden: ardından kaçırılan turlar gelir. */
+  | { t: 'resumed'; turn: number; epoch: number }
   | { t: 'snap'; id: number; i: number; n: number; d: string; turn: number }
   | { t: 'turn'; n: number; s: number; c?: [number, unknown][]; e?: TurnEvent[] }
   | { t: 'saveNow'; turn: number }

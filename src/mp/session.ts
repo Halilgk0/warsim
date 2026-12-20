@@ -1,0 +1,463 @@
+// Çok oyunculu oyun oturumu (2026-12-20): lobi oyunu başlatınca odanın bağlantısı buraya geçer. Kilit adım: dünyayı her cihaz
+// kendisi yürütür, sunucunun turları (roomProto.ts) saat olur. Turun emirleri ve oyuncu olayları turun başında, sonra `s` adım
+// (60 Hz). Cihaz sunucunun önüne geçmez (tur gelmeden adım yok); geride kalırsa (ağ, yavaş cihaz) biraz hızlı yürüyüp yetişir.
+// - Başlangıç (begin): herkes aynı tohum, taraflar ve başlangıç yerleriyle aynı dünyayı kurar.
+// - Oda kaydı (load): boş odaya ilk giren kaydı indirip açar. Oyunu yöneten (authority) sunucu isteyince kaydı yükler (saveNow).
+// - Eşitleme (snapNeed / snapWait): özet tutmazsa ya da biri oyunun ortasında gelirse herkes yönetenin anlık kaydını aynı turda
+//   yükler. Kayıt havadaki kolları saklamaz: yöneten de kendi kaydını yükler, herkes aynı dünyada kalır.
+// - Kısa kopma: dünya yerindeyken bağlantı yeniden kurulur, kaçırılan turlar sunucudan gelir (net/room.ts resumed).
+// - Ayrılan oyuncunun tarafı (away): oda ayarıyla savunmacı bot yönetir (baskın yapmaz); dönünce (back) bırakır.
+// Bu dosya oyunun arayüzünü bilmez: oyunla SessionHost üzerinden konuşur (game.ts).
+
+import { L } from '../i18n';
+import { gunzip, gzip } from '../net/api';
+import { getRoomSave, putRoomSave } from '../net/friends';
+import type { RoomClient, TurnMsg } from '../net/room';
+import { HASH_EVERY, STEPS_PER_TURN, type LobbyState, type RoomStart, type TurnEvent } from '../net/roomProto';
+import type { RoomInfo } from '../net/social';
+import { setupCampaign } from '../sim/campaign';
+import { Commander, type CommanderOptions } from '../sim/commander';
+import { MAP_BASE, type SiteDef } from '../sim/mapData';
+import type { NationId } from '../sim/nations';
+import { deserializeWorld, serializeWorld, type SaveData } from '../sim/save';
+import { terrainMap } from '../sim/terrain';
+import type { World } from '../sim/world';
+import { inSim, seededWorld, worldHash } from './simHooks';
+
+/** Simülasyon adımı (game.ts STEP ile aynı). */
+const STEP = 1 / 60;
+/** Kayıtta ve anlık kayıtta harekâtın türü (game.ts scenarioId). */
+export const ROOM_SCENARIO = 'oda';
+/** Ayrılan oyuncunun tarafını yöneten bot: araştırır, üretir, onarır, savunur; baskın yapmaz. */
+const TAKEOVER: CommanderOptions = { research: true, upgrades: true, production: true, cap: true, raids: false, firstRaid: 0, behavior: 'defensive' };
+/** Bu kadar tur gelmezse oyuncuya "bekleniyor" denir (ms). */
+const STALL_MS = 1500;
+
+export interface SessionHost {
+  /** Dünyayı oyuna koy. first: ilk giriş (kamera ana üsse); değilse eşitleme (kamera yerinde kalır). */
+  enter(w: World, first: boolean): void;
+  /** Haritası yüklü değilse yükle (yükleme ekranıyla), sonra fn. */
+  withMap(map: string, size: number, fn: () => void): void;
+  /** Turun emri (game.ts runIssued): dünyada çalışır, sonucu emri veren cihazın arayüzüne gider. */
+  run(team: number, cmd: unknown): void;
+  /** Oturum bitti: ana menüye (bildirim boş değilse gösterilir). */
+  end(text: string): void;
+  toast(text: string, bad?: boolean): void;
+  /** Odanın hızı değişti (üst çubuk). */
+  speed(s: number): void;
+  /** Bağlantı çubuğu: kopma, bekleme ("" gizler). */
+  status(text: string): void;
+  /** Öbür insan tarafların takılı görünümleri (taraf → uçak → görünüm). */
+  looks(map: ReadonlyMap<number, Readonly<Record<string, string>>>): void;
+}
+
+type Phase = 'build' | 'play' | 'wait' | 'over';
+
+/** Odanın başlangıcından dünya: herkes aynı tohumla aynı tarafları ve yerleri kurar. */
+export function roomWorld(start: RoomStart, seat: number, roomId: string): World {
+  const set = start.settings;
+  const humans = start.players.map((p) => ({ name: p.name, nation: p.nation as NationId }));
+  const sides = humans.length + set.bots;
+  const lay = start.layout as { key?: unknown; sites?: unknown } | null;
+  // Kuranın attığı yerler bu haritanın mı (yoksa haritanın sabit yerleri: her cihazda aynı)
+  const sites = lay && lay.key === terrainMap.key && Array.isArray(lay.sites) && lay.sites.length === sides ? (lay.sites as SiteDef[]) : undefined;
+  const w = seededWorld(start.seed >>> 0);
+  setupCampaign(w, { enemies: sides - 1, playerName: start.players[seat]?.name ?? '', sites, humans });
+  w.campaignId = `oda:${roomId}`;
+  w.playerTeam = seat;
+  return w;
+}
+
+export class RoomSession {
+  /** Bu cihazın tarafı. */
+  readonly seat: number;
+  start: RoomStart;
+  world: World | null = null;
+  /** Bu cihaz oyunu yönetiyor mu (oda kaydını o yükler, eşitlemede kaydı o verir). */
+  authority = false;
+  /** Odanın hızı (0 durdu). */
+  speedNow = 1;
+  /** Odada şu an kimler var (hesap kimlikleri; lobi iletisinden). */
+  online = new Set<number>();
+  private phase: Phase = 'build';
+  private queue: TurnMsg[] = [];
+  /** Sıraya giren son tur. */
+  private queued = 0;
+  /** İşlenen tur ve kalan adımı; biten son tur. */
+  private cur = 0;
+  private left = 0;
+  private done = 0;
+  private due = 0;
+  /** Son turun hızı (adım ÷ 6). */
+  private rate = 1;
+  private saveAt = 0;
+  private snapAt: { id: number; turn: number } | null = null;
+  /** Bot yönettiği insan taraflar (dünyadan; olaylarla değişir). */
+  private away = new Set<number>();
+  private lastTurnAt = performance.now();
+  private stalled = false;
+  private conn: 'open' | 'retry' = 'open';
+  private saving = false;
+
+  constructor(readonly client: RoomClient, readonly room: RoomInfo, start: RoomStart, private readonly host: SessionHost) {
+    this.start = start;
+    this.seat = start.players.findIndex((p) => p.id === client.you);
+    client.setHandlers({
+      lobby: (l) => this.lobby(l),
+      begin: (s, turn) => {
+        this.start = s;
+        this.fresh(turn);
+      },
+      load: (turn, s) => {
+        this.start = s;
+        void this.loadSave(turn);
+      },
+      resumed: () => {
+        this.lastTurnAt = performance.now();
+      },
+      turn: (t) => this.onTurn(t),
+      snapNeed: (id, turn) => this.snapNeed(id, turn),
+      snapWait: (_id, turn, s) => {
+        this.start = s;
+        this.wait(turn);
+      },
+      snap: (_id, turn, data) => void this.snapGot(turn, data),
+      saveNow: (turn) => {
+        this.saveAt = Math.max(this.saveAt, turn);
+        if (this.phase === 'play' && this.done >= this.saveAt) this.afterTurn();
+      },
+      renamed: (name) => {
+        this.room.name = name;
+      },
+      error: (code) => {
+        if (code === 'no_save') this.finish(L('Odanın kaydı bulunamadı.', 'The room\'s save could not be found.'));
+      },
+      status: (s, why) => this.onStatus(s, why),
+    });
+    if (client.lobby) this.lobby(client.lobby);
+  }
+
+  /** Oturum açıldı: lobiden gelen ilk ileti (başlangıç, oda kaydı ya da anlık kayıt beklenir). */
+  begin(how: { k: 'begin' | 'load'; turn: number } | { k: 'snap'; turn: number }): void {
+    if (this.seat < 0) {
+      this.finish(L('Bu odada tarafın yok.', 'You have no side in this room.'));
+      return;
+    }
+    if (how.k === 'begin') this.fresh(how.turn);
+    else if (how.k === 'load') void this.loadSave(how.turn);
+    else this.wait(how.turn);
+  }
+
+  get playing(): boolean {
+    return this.phase === 'play';
+  }
+
+  /** Bu cihaz hızı değiştirebilir mi (kuran; kuran odada yoksa oyunu yöneten). */
+  get leads(): boolean {
+    const l = this.client.lobby;
+    if (!l) return false;
+    const host = l.players.find((p) => p.host);
+    return host?.online ? host.id === this.client.you : l.authority === this.client.you;
+  }
+
+  /** Emri yolla (game.ts sendCommand): turla geri gelir, o zaman her cihazda çalışır. */
+  send(cmd: unknown): boolean {
+    return this.client.send({ t: 'cmd', c: cmd });
+  }
+
+  setSpeed(s: number): void {
+    this.client.send({ t: 'speed', s });
+  }
+
+  /**
+   * Bu karede atılacak adımlar (game.ts tick, yerel saat yerine). Turlar gerçek zamana yayılır; birkaç tur birikince (ağ dalgalanması,
+   * yavaş kare) biraz hızlanır. Döndürür: atılan adım.
+   */
+  advance(real: number): number {
+    const w = this.world;
+    if (this.phase !== 'play' || !w) return 0;
+    // Adımsız turlar (duraklatılmış oyun) ve sıradaki turun emirleri hemen işlenir (adım sayısı aynı kalır)
+    if (!this.next()) {
+      this.checkStall();
+      return 0;
+    }
+    let avail = this.left;
+    for (const t of this.queue) avail += t.s;
+    const normal = this.rate * STEPS_PER_TURN * 2;
+    this.due += real * 60 * this.rate;
+    if (avail > normal + STEPS_PER_TURN) this.due += (avail - normal) * Math.min(1, real * 2);
+    if (this.due > avail) this.due = avail;
+    const until = performance.now() + (avail > normal * 4 ? 30 : 14);
+    let n = 0;
+    while (this.due >= 1 && this.next()) {
+      w.step(STEP);
+      this.left--;
+      this.due--;
+      n++;
+      if (this.left === 0) this.afterTurn();
+      if (this.phase !== 'play' || this.world !== w) break;
+      if (performance.now() > until) {
+        this.due = Math.min(this.due, 1);
+        break;
+      }
+    }
+    this.checkStall();
+    return n;
+  }
+
+  /** Odadan çık: oyunu yöneten çıkarken son hâli kaydeder. */
+  async leave(): Promise<void> {
+    if (this.phase === 'over') return;
+    const w = this.world;
+    if (this.authority && w && this.phase === 'play') {
+      await Promise.race([this.upload(this.done), new Promise((r) => setTimeout(r, 4000))]).catch(() => undefined);
+    }
+    this.phase = 'over';
+    this.client.close();
+  }
+
+  // ------------------------------------------------------------------ dünya
+
+  private fresh(turn: number): void {
+    this.phase = 'build';
+    this.reset(turn);
+    const set = this.start.settings;
+    this.host.withMap(set.map, set.size, () => {
+      if (this.phase !== 'build') return;
+      this.attach(roomWorld(this.start, this.seat, this.room.id), turn, !this.world);
+    });
+  }
+
+  private async loadSave(turn: number): Promise<void> {
+    this.phase = 'build';
+    this.reset(turn);
+    try {
+      const r = await getRoomSave(this.room.id);
+      const d = JSON.parse(await gunzip(r.data)) as SaveData;
+      this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
+        if (this.phase !== 'build') return;
+        this.attach(deserializeWorld(d), turn, !this.world);
+      });
+    } catch {
+      this.finish(L('Odanın kaydı açılamadı.', 'The room\'s save could not be opened.'));
+    }
+  }
+
+  /** Başkasının anlık kaydı bekleniyor: turlar durur. */
+  private wait(turn: number): void {
+    this.phase = 'wait';
+    this.reset(turn);
+    this.host.status(L('Oyun eşitleniyor…', 'Syncing the game…'));
+  }
+
+  private async snapGot(turn: number, data: string): Promise<void> {
+    if (this.phase !== 'wait') return;
+    try {
+      const d = JSON.parse(await gunzip(data)) as SaveData;
+      this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
+        if (this.phase !== 'wait') return;
+        this.attach(deserializeWorld(d), turn, !this.world);
+      });
+    } catch {
+      this.finish(L('Oyun eşitlenemedi.', 'The game could not be synced.'));
+    }
+  }
+
+  /** Oyunu yöneten: istenen tura gelince anlık kaydını yollar, sonra kendisi de onu yükler. */
+  private snapNeed(id: number, turn: number): void {
+    this.snapAt = { id, turn };
+    if (this.phase === 'play' && this.done >= turn) this.afterTurn();
+  }
+
+  private async takeSnap(id: number, turn: number): Promise<void> {
+    const w = this.world;
+    if (!w) return;
+    this.phase = 'wait';
+    this.host.status(L('Oyun eşitleniyor…', 'Syncing the game…'));
+    const json = JSON.stringify(serializeWorld(w, ROOM_SCENARIO));
+    this.client.sendSnap(id, await gzip(json));
+    const d = JSON.parse(json) as SaveData;
+    this.host.withMap(d.mapId, d.mapSize ?? MAP_BASE, () => {
+      if (this.phase !== 'wait') return;
+      this.attach(deserializeWorld(d), turn, false);
+    });
+  }
+
+  private reset(turn: number): void {
+    this.queue = [];
+    this.queued = turn;
+    this.cur = turn;
+    this.done = turn;
+    this.left = 0;
+    this.due = 0;
+    this.snapAt = null;
+  }
+
+  private attach(w: World, turn: number, first: boolean): void {
+    w.playerTeam = this.seat;
+    // Bot yönettiği insan taraflar kayıttan (dönüş/ayrılış olayları yüklemeden sonraki ilk turda gelir)
+    this.away = new Set(w.commanders.filter((c) => c.team < this.start.players.length).map((c) => c.team));
+    this.world = w;
+    this.reset(turn);
+    this.phase = 'play';
+    this.host.enter(w, first);
+    this.host.status('');
+    this.client.synced = true;
+    this.client.send({ t: 'loaded', turn });
+    this.lastTurnAt = performance.now();
+    this.pushLooks();
+  }
+
+  // ------------------------------------------------------------------ turlar
+
+  private onTurn(t: TurnMsg): void {
+    if (this.phase === 'over') return;
+    // Yeniden gelen tur (kopup dönerken) atlanır; aradan tur kaçtıysa dünya artık eşit değil: baştan bağlanılır (eşitleme)
+    if (t.n <= this.queued) return;
+    if (t.n !== this.queued + 1 && this.phase === 'play') {
+      this.client.synced = false;
+      this.client.reconnect();
+      return;
+    }
+    this.queued = t.n;
+    this.queue.push(t);
+    this.lastTurnAt = performance.now();
+  }
+
+  /** Sıradaki adımı hazırla: tur bittiyse yenisini başlat (emirler ve olaylar), adımsız turları geç. false: tur yok. */
+  private next(): boolean {
+    while (this.left === 0) {
+      const t = this.queue.shift();
+      if (!t) return false;
+      this.startTurn(t);
+      if (this.left === 0) this.afterTurn();
+      if (this.phase !== 'play') return false;
+    }
+    return true;
+  }
+
+  private startTurn(t: TurnMsg): void {
+    const w = this.world!;
+    this.cur = t.n;
+    this.left = t.s;
+    if (t.s > 0) this.rate = t.s / STEPS_PER_TURN;
+    const told: string[] = [];
+    inSim(w, () => {
+      for (const e of t.e ?? []) {
+        const text = this.event(w, e);
+        if (text) told.push(text);
+      }
+      for (const [seat, cmd] of t.c ?? []) this.host.run(seat, cmd);
+    });
+    for (const text of told) this.host.toast(text);
+  }
+
+  /** Tur bitti: özet, oda kaydı, anlık kayıt. */
+  private afterTurn(): void {
+    const w = this.world;
+    if (!w) return;
+    if (this.left === 0) this.done = this.cur;
+    const n = this.done;
+    if (n > 0 && n % HASH_EVERY === 0 && this.left === 0) this.client.send({ t: 'hash', turn: n, h: worldHash(w) });
+    if (this.saveAt && n >= this.saveAt && this.authority) {
+      this.saveAt = 0;
+      void this.upload(n);
+    }
+    if (this.snapAt && n >= this.snapAt.turn) {
+      const { id, turn } = this.snapAt;
+      this.snapAt = null;
+      void this.takeSnap(id, turn);
+    }
+  }
+
+  /** Ayrılan ya da dönen oyuncu. Oyuncuya söylenecek metni döndürür (durum değiştiyse). */
+  private event(w: World, e: TurnEvent): string {
+    const seat = e.seat;
+    const team = w.teams[seat];
+    const p = this.start.players[seat];
+    if (!team || !p) return '';
+    if (e.k === 'away') {
+      if (this.away.has(seat)) return '';
+      this.away.add(seat);
+      if (!this.start.settings.botTakeover) return seat === this.seat ? '' : L(`${p.name} oyundan ayrıldı.`, `${p.name} left the game.`);
+      if (!w.commanders.some((c) => c.team === seat)) w.commanders.push(new Commander(seat, { ...TAKEOVER }));
+      team.ai = true;
+      return seat === this.seat ? '' : L(`${p.name} oyundan ayrıldı; tarafını bot yönetiyor.`, `${p.name} left the game; a bot runs their side.`);
+    }
+    const had = this.away.delete(seat);
+    for (let i = w.commanders.length - 1; i >= 0; i--) if (w.commanders[i].team === seat) w.commanders.splice(i, 1);
+    team.ai = false;
+    return had && seat !== this.seat ? L(`${p.name} oyuna döndü.`, `${p.name} is back in the game.`) : '';
+  }
+
+  // ------------------------------------------------------------------ kayıt
+
+  private async upload(turn: number): Promise<void> {
+    const w = this.world;
+    if (!w || this.saving) return;
+    this.saving = true;
+    try {
+      const d = serializeWorld(w, ROOM_SCENARIO);
+      const meta = { title: this.room.name, gameTime: w.playTime, time: w.time, map: d.mapId, size: d.mapSize };
+      await putRoomSave(this.room.id, turn, meta, await gzip(JSON.stringify(d)));
+    } catch {
+      /* sonraki kayıtta yeniden */
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  // ------------------------------------------------------------------ bağlantı
+
+  private lobby(l: LobbyState): void {
+    this.authority = l.authority === this.client.you;
+    this.online = new Set(l.players.filter((p) => p.online).map((p) => p.id));
+    if (l.speed !== this.speedNow) {
+      this.speedNow = l.speed;
+      this.host.speed(l.speed);
+    }
+    this.pushLooks();
+  }
+
+  /** Öbür oyuncuların görünümleri: odadakilerin şu anki seçimi, yoksa başlangıçtaki. */
+  private pushLooks(): void {
+    const map = new Map<number, Readonly<Record<string, string>>>();
+    const live = this.client.lobby?.players ?? [];
+    this.start.players.forEach((p, seat) => {
+      if (seat === this.seat) return;
+      const now = live.find((x) => x.id === p.id);
+      map.set(seat, now && Object.keys(now.looks).length ? now.looks : p.looks);
+    });
+    this.host.looks(map);
+  }
+
+  private onStatus(s: 'open' | 'retry' | 'closed', why?: string): void {
+    if (s === 'closed') {
+      const text = why === 'kicked' ? L('Kurucu seni odadan çıkardı.', 'The host removed you from the room.')
+        : why === 'deleted' ? L('Kurucu odayı sildi.', 'The host deleted the room.')
+        : why === 'replaced' ? L('Oda başka bir sekmede ya da cihazda açıldı.', 'The room was opened in another tab or device.')
+        : this.phase === 'over' ? '' : L('Odayla bağlantı kesildi.', 'Lost the connection to the room.');
+      this.finish(text);
+      return;
+    }
+    this.conn = s;
+    this.host.status(s === 'retry' ? L('Bağlantı koptu, yeniden bağlanılıyor…', 'Connection lost, reconnecting…') : this.phase === 'wait' ? L('Oyun eşitleniyor…', 'Syncing the game…') : '');
+    if (s === 'open') this.lastTurnAt = performance.now();
+  }
+
+  /** Tur gelmiyorsa (öbürleri yüklüyor, sunucu bekliyor) oyuncuya söylenir. */
+  private checkStall(): void {
+    if (this.conn !== 'open' || this.phase !== 'play') return;
+    const stalled = this.queue.length === 0 && this.left === 0 && performance.now() - this.lastTurnAt > STALL_MS;
+    if (stalled === this.stalled) return;
+    this.stalled = stalled;
+    this.host.status(stalled ? L('Öbür oyuncular bekleniyor…', 'Waiting for the other players…') : '');
+  }
+
+  private finish(text: string): void {
+    if (this.phase === 'over' && !text) return;
+    this.phase = 'over';
+    this.client.close();
+    this.host.end(text);
+  }
+}

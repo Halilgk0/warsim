@@ -1,6 +1,8 @@
 // Oda bağlantısı (2026-12-20, çok oyunculu): oda sunucusuna (worker/room.ts) WebSocket. Bilet oturumlu istekle alınır (tarayıcı
 // WebSocket'e başlık koyamaz), bağlantı koparsa kendiliğinden yeniden kurulur (atıldıysa, oda silindiyse ya da bilerek kapatıldıysa
 // kurulmaz). Biçim roomProto.ts. Anlık kayıt (snap) parça parça gider ve gelir: gelen parçalar burada birleşir.
+// Oyun sürerken kopan bağlantı yeniden kurulurken son turunu ve dünyanın sürümünü (epoch) yollar: sunucu kaçırılan turları
+// yeniden yollar (resumed), dünya yeniden yüklenmez.
 
 import { ApiError, apiSocketUrl } from './api';
 import { roomTicket } from './friends';
@@ -23,11 +25,13 @@ export interface RoomHandlers {
   begin?(start: RoomStart, turn: number): void;
   /** Boş odaya ilk giren: oda kaydını yükle (turn turundaki kayıt). */
   load?(turn: number, start: RoomStart): void;
+  /** Kopmadan döndü: dünya yerinde, ardından kaçırılan turlar gelir. */
+  resumed?(turn: number): void;
   turn?(t: TurnMsg): void;
   /** Bu cihaz oyunu yönetiyor: anlık kaydını yolla (sendSnap). */
   snapNeed?(id: number, turn: number): void;
   /** Başkası anlık kayıt yolluyor: turlar durur, kayıt gelince yüklenir. */
-  snapWait?(id: number, turn: number): void;
+  snapWait?(id: number, turn: number, start: RoomStart): void;
   /** Anlık kayıt tamamlandı (parçalar birleşti). */
   snap?(id: number, turn: number, data: string): void;
   saveNow?(turn: number): void;
@@ -45,6 +49,14 @@ export class RoomClient {
   lobby: LobbyState | null = null;
   /** Gidiş-dönüş süresi (ms) ve sunucu saatiyle fark. */
   rtt = 0;
+  /** Dünyanın sürümü ve gelen son tur (sunucudan). */
+  epoch = 0;
+  lastTurn = 0;
+  /**
+   * Bu cihazın dünyası lastTurn. tura kadar sunucuyla aynı (oyun bunu yükleyince açar): kopunca kaldığı yerden sürmek ister.
+   * Yeni başlangıç, oda kaydı ya da anlık kayıt beklenirken kapalı.
+   */
+  synced = false;
   private ws: WebSocket | null = null;
   private tries = 0;
   private stopped = false;
@@ -75,7 +87,8 @@ export class RoomClient {
       return this.retry();
     }
     if (this.stopped) return;
-    const ws = new WebSocket(apiSocketUrl(`/rooms/${this.room}/ws?t=${encodeURIComponent(ticket)}`));
+    const from = this.synced ? `&from=${this.lastTurn}&epoch=${this.epoch}` : '';
+    const ws = new WebSocket(apiSocketUrl(`/rooms/${this.room}/ws?t=${encodeURIComponent(ticket)}${from}`));
     this.ws = ws;
     ws.onopen = () => {
       if (this.ws !== ws) return;
@@ -136,6 +149,19 @@ export class RoomClient {
     }
   }
 
+  /** Bağlantıyı bırakıp yeniden kur: aradan tur kaçtıysa (synced kapalı) sunucu baştan katar (oda kaydı ya da eşitleme). */
+  reconnect(): void {
+    const ws = this.ws;
+    this.ws = null;
+    window.clearInterval(this.pingTimer);
+    try {
+      ws?.close(1000, 'again');
+    } catch {
+      /* zaten kapalı */
+    }
+    void this.connect();
+  }
+
   send(m: ClientMsg): boolean {
     if (!this.open) return false;
     this.ws!.send(JSON.stringify(m));
@@ -146,6 +172,13 @@ export class RoomClient {
   sendSnap(id: number, data: string): void {
     const n = Math.max(1, Math.ceil(data.length / SNAP_CHUNK));
     for (let i = 0; i < n; i++) this.send({ t: 'snap', id, i, n, d: data.slice(i * SNAP_CHUNK, (i + 1) * SNAP_CHUNK) });
+  }
+
+  /** Yeni dünya sürümü: oyun yükleyene dek kaldığı yerden sürülemez. */
+  private newWorld(epoch: number, turn: number): void {
+    this.epoch = epoch;
+    this.lastTurn = turn;
+    this.synced = false;
   }
 
   private handle(m: ServerMsg): void {
@@ -161,20 +194,30 @@ export class RoomClient {
         return;
       case 'begin':
         this.parts.clear();
+        this.newWorld(m.epoch, m.turn);
         this.h.begin?.(m.start, m.turn);
         return;
       case 'load':
+        this.newWorld(m.epoch, m.turn);
         this.h.load?.(m.turn, m.start);
         return;
+      case 'resumed':
+        this.epoch = m.epoch;
+        this.h.resumed?.(m.turn);
+        return;
       case 'turn':
+        this.lastTurn = m.n;
         this.h.turn?.(m);
         return;
       case 'snapNeed':
+        // Oyunu yöneten bu cihaz: dünyası yerinde, kaydını yollar ve kendi de yeniden yükler
+        this.newWorld(m.epoch, m.turn);
         this.h.snapNeed?.(m.id, m.turn);
         return;
       case 'snapWait':
         this.parts.clear();
-        this.h.snapWait?.(m.id, m.turn);
+        this.newWorld(m.epoch, m.turn);
+        this.h.snapWait?.(m.id, m.turn, m.start);
         return;
       case 'snap': {
         let p = this.parts.get(m.id);
