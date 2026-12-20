@@ -2,6 +2,7 @@
 // Kipler: ana menü (arkada yapay zekâ ülkelerinin oynadığı saydam harita) ve oyun. Kayıt: elle ve 5 dakikada bir.
 
 import { World } from './sim/world';
+import { runCommand, type Command, type CommandResult } from './sim/commands';
 import { SCENARIOS } from './sim/scenarios';
 import type { Aircraft } from './sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from './sim/structures/structure';
@@ -624,7 +625,7 @@ export class Game {
     w.maintGift = null;
     if (gift) this.showMaintGift(gift);
     // Ülke seçiminden önce başlamış harekât: ülkeye geçiş bir kez sorulur ("Karışık devam et" denmişse sorulmaz)
-    if (d.scenarioId === 'kampanya' && canSwitch(w) && !w.setup?.mixed) this.nationAskDue = true;
+    if (d.scenarioId === 'kampanya' && canSwitch(w, w.playerTeam) && !w.setup?.mixed) this.nationAskDue = true;
   }
 
   private showMaintGift(g: MaintGift): void {
@@ -1320,6 +1321,31 @@ export class Game {
     return this.world.playerTeam;
   }
 
+  /** Çalışan her komut, sonucu ve takımı (deneme betikleri, arayüz). */
+  onCommand: ((cmd: Command, result: CommandResult, team: number) => void) | null = null;
+
+  /**
+   * Çok oyunculuda ağ katmanı bağlar: komutu gönderir ve `{ ok: true, pending: true }` döner, komut burada çalışmaz. Komut sonra her
+   * istemcide aynı adımda `runIssued(koltuğun takımı, komut)` ile çalışır. Boşken (tek oyunculu) `issue` komutu hemen çalıştırır.
+   */
+  sendCommand: ((cmd: Command) => CommandResult) | null = null;
+
+  /**
+   * Oyuncunun dünyayı değiştiren her işi buradan geçer (sim/commands.ts). Tek oyunculuda komut hemen çalışır ve sonucu döner. Çok
+   * oyunculuda `sendCommand`'a gider; sonucu bekleyen yerler (`// çok oyunculu: sonuç sonra gelir`) sonucu komutun çalıştığı adımda alır.
+   */
+  issue(cmd: Command): CommandResult {
+    if (this.sendCommand) return this.sendCommand(cmd);
+    return this.runIssued(this.playerTeam, cmd);
+  }
+
+  /** Komutu bu dünyada, verilen takım adına çalıştırır: tek oyunculuda `issue`, çok oyunculuda ağdan gelen komut kendi adımında. */
+  runIssued(team: number, cmd: Command): CommandResult {
+    const r = runCommand(this.world, team, cmd);
+    this.onCommand?.(cmd, r, team);
+    return r;
+  }
+
   get selectedAircraft(): Aircraft | null {
     return this.selectedAircraftId !== null ? this.world.aircraftById(this.selectedAircraftId) ?? null : null;
   }
@@ -1420,17 +1446,12 @@ export class Game {
 
   /** Kolu üsse geri çağır. */
   recallFlight(fl: FlightGroup): void {
-    fl.rtbReason = L('komuta emri', 'ordered back');
-    fl.stats.recalled = true;
-    if (fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'formup') fl.setPhase('egress', this.world, L('komuta emri', 'ordered back'));
-    else if (fl.phase === 'egress') fl.setPhase('rtb', this.world);
+    this.issue({ op: 'recall', flight: fl.id });
   }
 
   /** Avcı kendi kolunda emir alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
   canOrder(ac: Aircraft): boolean {
-    const fl = ac.flight;
-    return ac.team === this.playerTeam && ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed &&
-      !ac.brain.detached && !!fl && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
+    return ac.team === this.playerTeam && this.world.canOrder(ac);
   }
 
   /**
@@ -1457,16 +1478,13 @@ export class Game {
 
   /** Avcıya hava hedefi ver (kol o avcıya bu hedefi atar; hedef düşünce kol yeniden seçer). */
   orderTarget(ac: Aircraft, e: Aircraft): void {
-    ac.brain.order = e.id;
-    const msg = L(`${ac.callsign}: emir alındı, ${e.callsign} (${e.spec.abbr}) hedefine yöneliyor`, `${ac.callsign}: order received, going after ${e.callsign} (${e.spec.abbr})`);
-    this.world.log(msg, ac.team, 'combat');
-    this.toast(msg);
+    const r = this.issue({ op: 'airOrder', ac: ac.id, target: e.id });
+    // çok oyunculu: sonuç sonra gelir
+    if (r.text) this.toast(r.text);
   }
 
   clearOrder(ac: Aircraft): void {
-    if (ac.brain.order === null) return;
-    ac.brain.order = null;
-    this.world.log(L(`${ac.callsign}: emir kaldırıldı, hedefini kol seçecek`, `${ac.callsign}: order cancelled, the flight picks targets again`), ac.team, 'combat');
+    this.issue({ op: 'clearOrder', ac: ac.id });
   }
 
   /** Oyuncunun saldırı koluna (yatay bombardıman, pike, taarruz) yeni hedef verilebilir mi (world.canRetargetStrike). */
@@ -1744,7 +1762,8 @@ export class Game {
         return;
       }
       if (it.del) {
-        if (it.hit === null || it.hit === undefined || !this.world.removeRoad(this.playerTeam, it.hit)) {
+        // çok oyunculu: sonuç sonra gelir
+        if (it.hit === null || it.hit === undefined || !this.issue({ op: 'roadRemove', id: it.hit }).ok) {
           sound.play('error', 'ui');
           return;
         }
@@ -1758,7 +1777,8 @@ export class Game {
         sound.play('click', 'ui');
       } else {
         const st = it.start;
-        if (!this.world.placeRoad(this.playerTeam, st.x, st.z, it.x, it.z)) {
+        // çok oyunculu: sonuç sonra gelir
+        if (!this.issue({ op: 'road', ax: st.x, az: st.z, bx: it.x, bz: it.z }).ok) {
           sound.play('error', 'ui');
           return;
         }
@@ -1776,29 +1796,31 @@ export class Game {
       return;
     }
     if (it.move !== undefined) {
-      const m = this.world.structureById(it.move);
-      if (!m || !this.world.moveStructure(m, it.x, it.z, it.face)) {
+      const id = it.move;
+      // çok oyunculu: sonuç sonra gelir
+      if (!this.issue({ op: 'move', id, x: it.x, z: it.z, heading: it.face }).ok) {
         sound.play('error', 'ui');
         return;
       }
       sound.play('place', 'ui');
       this.cancelInteraction();
-      this.selectStructure(m.id);
+      this.selectStructure(id);
       return;
     }
-    const s = this.world.placeStructure(this.playerTeam, it.kind, it.x, it.z, it.face);
-    if (!s) {
+    const r = this.issue({ op: 'build', kind: it.kind, x: it.x, z: it.z, heading: it.face });
+    // çok oyunculu: sonuç sonra gelir
+    if (!r.ok || r.id === undefined) {
       sound.play('error', 'ui');
       return;
     }
     sound.play('place', 'ui');
     // Şehir binaları art arda yerleştirilir (Esc ya da sağ tık bitirir)
-    if (s.def.category === 'city') {
+    if (STRUCTURE_DEFS[it.kind].category === 'city') {
       this.refreshBuild();
       return;
     }
     this.cancelInteraction();
-    this.selectStructure(s.id);
+    this.selectStructure(r.id);
   }
 
   private handleClick(x: number, y: number): void {
@@ -1827,9 +1849,11 @@ export class Game {
       const e = this.renderer.pickAircraft(x, y, 40, (a) => a.team !== ac.team && a.airborne);
       if (e && back) {
         const all = back.fl.alive.filter((m) => m.airborne).length;
-        const n = this.world.redirectFlight(back.fl, e);
+        const r = this.issue({ op: 'redirect', flight: back.fl.id, target: e.id });
+        // çok oyunculu: sonuç sonra gelir
+        const n = r.n ?? 0;
         if (!n) {
-          this.toast(`${L(`${back.fl.name} kolu`, `${back.fl.name} flight`)}: ${this.world.redirectBlock(back.fl, e) ?? ''}`, true);
+          this.toast(`${L(`${back.fl.name} kolu`, `${back.fl.name} flight`)}: ${r.reason ?? ''}`, true);
           return;
         }
         const rest = all - n;
@@ -1849,7 +1873,8 @@ export class Game {
         return;
       }
       const s = this.renderer.pickStructure(x, y, (s) => s.team !== this.playerTeam && !s.destroyed);
-      if (s && this.world.retargetStrike(fl, s)) {
+      // çok oyunculu: sonuç sonra gelir
+      if (s && this.issue({ op: 'retarget', flight: fl.id, target: s.id }).ok) {
         this.toast(L(`${fl.name} kolu: yeni hedef ${s.name}`, `${fl.name} flight: new target ${s.name}`));
         this.cancelInteraction();
       } else this.toast(this.renderer.rig.lastTouch ? L('Düşman yapısına dokun', 'Tap an enemy building') : L('Düşman yapısına tıkla', 'Click an enemy building'));

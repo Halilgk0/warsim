@@ -643,7 +643,7 @@ export class LeftPanel {
         g.modals.open('research', 'hd');
         return;
       case 'enqueue':
-        g.world.teams[g.playerTeam].research.enqueue(b.dataset.id!);
+        g.issue({ op: 'research', id: b.dataset.id! });
         break;
       case 'attack': {
         if (!s) break;
@@ -652,7 +652,7 @@ export class LeftPanel {
         break;
       }
       case 'aa-up':
-        if (s?.aa) g.world.startAAJob(s, b.dataset.key!);
+        if (s?.aa) g.issue({ op: 'aaJob', id: s.id, key: b.dataset.key! });
         break;
       case 'aa-info':
         g.hangar.openGun(b.dataset.w as AAWeaponId);
@@ -664,7 +664,7 @@ export class LeftPanel {
         if (s?.factory) g.modals.openFactory(s.id);
         break;
       case 'repair':
-        if (s) g.world.setRepair(s, true);
+        if (s) g.issue({ op: 'repair', id: s.id, on: true });
         break;
       case 'move-struct':
         if (s) g.beginMove(s);
@@ -673,35 +673,37 @@ export class LeftPanel {
         if (!s) break;
         if (this.demolishAsk?.id === s.id) {
           this.demolishAsk = null;
-          if (g.world.demolishStructure(s)) g.selectStructure(null);
+          // çok oyunculu: sonuç sonra gelir
+          if (g.issue({ op: 'demolish', id: s.id }).ok) g.selectStructure(null);
         } else {
           this.demolishAsk = { id: s.id, at: performance.now() };
           this.lastKey = '';
         }
         break;
       case 'fire-up':
-        if (s?.fire) g.world.startFireUpgrade(s);
+        if (s?.fire) g.issue({ op: 'fireUpgrade', id: s.id });
         break;
       case 'repair-stop':
-        if (s) g.world.setRepair(s, false);
+        if (s) g.issue({ op: 'repair', id: s.id, on: false });
         break;
       case 'base-up':
-        if (s?.airbase) g.world.startBaseUpgrade(s.airbase, b.dataset.key as BaseUpgrade);
+        if (s?.airbase) g.issue({ op: 'baseUpgrade', base: s.id, key: b.dataset.key as BaseUpgrade });
         break;
       case 'base-fac':
-        if (s?.airbase) {
-          const f = g.world.placeBaseFactory(s.airbase);
-          if (f) g.renderer.invalidateCoverage();
-        }
+        // çok oyunculu: sonuç sonra gelir
+        if (s?.airbase && g.issue({ op: 'baseFactory', base: s.id }).ok) g.renderer.invalidateCoverage();
         break;
       case 'fac-add':
-        if (s?.factory) g.world.orderAircraft(s, b.dataset.spec!);
+        if (s?.factory) g.issue({ op: 'orderAircraft', factory: s.id, spec: b.dataset.spec!, n: 1 });
         break;
-      case 'fac-del':
-        if (s?.factory) g.world.cancelOrder(s, Number(b.dataset.i));
+      case 'fac-del': {
+        const i = Number(b.dataset.i);
+        const spec = s?.factory?.queue[i]?.specId;
+        if (s && spec) g.issue({ op: 'cancelOrder', factory: s.id, spec, index: i });
         break;
+      }
       case 'fac-clear':
-        if (s?.factory) for (let i = s.factory.queue.length - 1; i >= 0; i--) g.world.cancelOrder(s, i);
+        if (s?.factory) g.issue({ op: 'cancelAllOrders', factory: s.id });
         break;
     }
     this.render(true);
@@ -710,18 +712,19 @@ export class LeftPanel {
   private onChange(e: Event): void {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     const s = this.game.selectedStructure;
+    const g = this.game;
     switch (el.dataset.act) {
       case 'alert-on':
-        if (s?.airbase) s.airbase.alert.enabled = (el as HTMLInputElement).checked;
+        if (s?.airbase) g.issue({ op: 'alert', base: s.id, enabled: (el as HTMLInputElement).checked });
         break;
       case 'alert-spec':
-        if (s?.airbase) s.airbase.alert.specId = el.value;
+        if (s?.airbase) g.issue({ op: 'alert', base: s.id, spec: el.value });
         break;
       case 'alert-count':
-        if (s?.airbase) s.airbase.alert.count = Number(el.value);
+        if (s?.airbase) g.issue({ op: 'alert', base: s.id, count: Number(el.value) });
         break;
       case 'fac-repeat':
-        if (s?.factory) s.factory.repeat = (el as HTMLInputElement).checked;
+        if (s?.factory) g.issue({ op: 'factoryRepeat', factory: s.id, on: (el as HTMLInputElement).checked });
         break;
       case 'cov':
         settings.map.radarCoverage = (el as HTMLInputElement).checked;
