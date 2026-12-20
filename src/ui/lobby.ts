@@ -482,7 +482,8 @@ export class LobbyBox {
 
   private pickHtml(): string {
     const st = this.state;
-    if (!st?.pick || st.phase !== 'lobby') return '';
+    // İzleyen ülke seçmez (oyuna girmez): seçim sürerken alt satırda bekler
+    if (!st?.pick || st.phase !== 'lobby' || !this.me()) return '';
     const mine = this.me()?.nation ?? this.myPick;
     const color = (p: LobbyPlayer) => TEAM_SITES[st.players.indexOf(p)]?.color ?? '#888';
     const cards = NATIONS.map((n) => {

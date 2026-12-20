@@ -1769,12 +1769,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     penceresi (`player.ts` `openPeer`, `/player?tag=`; skorunu gizleyenin yalnız adı, etiketi, rozetleri). Profilde etiket yazar.
   - Arkadaşın odası (2026-12-20 kullanıcı isteği; migration 0021 `accounts.room_id/room_at`, oda sunucusu `here`: bağlanınca, 2 dk'da
     bir, ayrılınca 0; 5 dk'dan eskisi sayılmaz): satırın altında "Şu an lobide / oyunda", odanın adı ve doluluğu (`friendRooms`).
-    Girebiliyorsa "Şimdi gir" (üyesi, davetli ya da arkadaşlara açık odada kurucunun arkadaşı), değilse "İzin iste": istek oda
-    sunucusuna (`roomAsk` → `tell ask`, `Saved.asks`), kurucu lobide listenin başında görür (İzin ver / Reddet, `{t:'answer'}`), izin
-    davet yazar, isteyen (pencere açıksa) kendiliğinden girer. Oyun başlamış odaya yeni oyuncu girmez (`room_started`).
+    Girebiliyorsa "Şimdi gir" (üyesi, davetli ya da arkadaşlara açık odada kurucunun arkadaşı; boş koltuk varken), oda ya da oyun
+    doluysa "İzle", giremiyorsa "İzin iste": istek oda sunucusuna (`roomAsk` → `tell ask`, `Saved.asks`; oyun sürerken de), kurucu
+    lobide listenin başında, oyundayken üst çubuğun altındaki satırda görür (`ui/roomAsks.ts`; İzin ver / Reddet, `{t:'answer'}`),
+    izin davet yazar, isteyen (pencere açıksa) kendiliğinden girer.
+  - İzleyici (2026-12-20 kullanıcı kararı: "oda doluysa sadece izleyebilsin, lobiye girebilsin ama oyuna giremesin"): girebilen
+    biri oda ya da oyun doluyken gelirse üye olmaz (`roomJoin` `watch: true`, kayıt ve oda yeri tutmaz, daveti durur). Lobiye girer
+    (bilet `mayEnter` ile), "İzleyenler"de görünür, hazır olamaz, ülke seçmez, başlangıç ona gitmez; oyun sürerken arkada canlı oyunu
+    izler (izleme `mp/liveSnap.ts`; tarafı olmadığı için ilk tarafın gözünden), "Oyuna gir" yok. Lobide koltuk boşalırsa "Yer al" ile
+    oturur (aynı `roomJoin`; sunucu `tell members` ile lobiyi yeniler). Oyun ancak bütün koltuklar dolunca başladığı için başlamış oyun
+    hep doludur: başlamış oyuna yeni oyuncu girmez. En çok `ROOM_WATCHERS_MAX` (6) izleyici (yönetene her biri bir canlı kayıt; fazlası
+    4006 `watch_full`). Odadaki sayısına izleyiciler girmez.
   - Odaya giriş (`RoomSettings.access`, kurulurken lobide): "Her arkadaş girebilir" (varsayılan; kurucunun arkadaşı davetsiz girer,
     `roomJoin`) ya da "Davetle girilir". Kurucunun arkadaşı olmayan hep izin ister.
-  - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi, harita, büyüklük, bot sayısı ve
+  - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi (oyuncular ve botlar en çok 5, botlar da
+    yer tutar: `ROOM_SIDES_MAX`; kullanıcı kararı 2026-12-20), harita, büyüklük, bot sayısı ve
     "ayrılanın tarafını bot yönetsin"i seçer, arkadaşlarını davet eder. Takılı görünümler (`looks`) oyuna girerken odaya yazılır,
     öteki oyuncular da görür (`renderer.setTeamLooks`).
   - Oda kurmak "Oyuna başla"nın ilk sorusundan (2026-12-20 kullanıcı kararı; `mainMenu.ts` `modePickHtml`): tek oyunculu ya da
@@ -1806,14 +1815,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Oyunu yöneten (authority, odaya ilk giren): oda kaydını 1.200 turda bir ve çıkarken yükler, anlık kaydı verir. Kopan cihaz son
     turu ve sürümüyle döner; turlar sunucuda duruyorsa (son 3.000) dünya yeniden yüklenmez (`resumed`). Ayrılanın tarafını savunmacı
     bot yönetir (`TAKEOVER`), dönünce bırakır; ötekilere bildirim ve günlük satırı.
+  - Lobide canlı izleme (2026-12-20, `mp/liveSnap.ts`, `{t:'watch'}`): oda kaydı havadaki kolları, mermileri ve pilot beyinlerini
+    saklamadığı için yöneten cihaz sessizce kayıpsız canlı kayıt yollar (dünyası yerinde kalır, kimse beklemez); izleyici kaydın
+    turundan sonraki turlarla oynayanlarla bit bit aynı yürür, "Oyuna gir" aynı dünyayla sürer (`joined`, yükleme yok). Oyunda kimse
+    yoksa oda kaydı donuk görünür. Dünyaya yeni bir sınıf eklenirse `liveSnap.ts` `CLASSES` listesinin sonuna yazılır (yoksa izleme
+    kurulmaz; oyun etkilenmez). Denemeler scratchpad `izle/` (`izle_tel.cjs`, `canli_ikiz.ts`).
   - Hız odanın: yalnız kuran değiştirir (kuran oyunda değilse yöneten). Menü ve pencereler oyunu durdurmaz; duraklatma menüsünde
     oyuncular ve "Odadan çık"; üstte bağlantı satırı (`ui/roomBar.ts`).
   - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, skor bildirimi, öğretici, ülke değişimi.
     Kar yağar.
   - Yerel deneme: `npm run serve` (wrangler dev Durable Object'i de çalıştırır), migration 0020 ve 0021 yerelde. Denemeler scratchpad
     `cok/`: `sunucu2_dene.mjs` (sunucu, 105), `oyun2_tel.cjs` (iki tarayıcı, tam oyun), `lobi2_tel.cjs` (yeni lobi akışı, 62),
-    `giris_tel.cjs` (üç tarayıcı: Şimdi gir, izin, profil etiketi, kayıttan oda; 24), `arkadas_tel.cjs`; `API`/`WEB` ortam değişkeniyle
-    başka sunucuya.
+    `giris_tel.cjs` (üç tarayıcı: Şimdi gir, izin, profil etiketi, kayıttan oda; 24), `izleyici_dene.mjs` (sunucu: 5 taraf, izleyici,
+    oyun içi izin; 40), `izleyici_tel.cjs` (üç tarayıcı: dolu odayı izleme, Yer al, oyun içi istek satırı), `sunucu_izle2.mjs` (canlı
+    izleme, 35), `arkadas_tel.cjs`; `API`/`WEB` ortam değişkeniyle başka sunucuya.
   - Çıkmadan önce: canlıya migration 0020 ve 0021 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
     `LEGAL_VERSION`; `wrangler.erken.jsonc`'ta `ROOMS` bağı yok (oda uçları `rooms_off` döner).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
