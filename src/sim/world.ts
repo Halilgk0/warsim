@@ -788,7 +788,9 @@ export class World {
     if (!MARKET_ON || !this.economyEnabled || this.time < m.nextRefresh) return;
     m.nextRefresh = this.time + 240;
     m.offers = m.offers.filter((o) => o.count > 0 && o.expires > this.time);
-    const me = this.teams[this.playerTeam];
+    // Pazar herkese ortak: dönemi ilk insan tarafın araştırmasından (tek oyunculuda oyuncu). world.playerTeam değil: çok oyunculuda
+    // her istemcide başka taraftır, teklifler istemciden istemciye ayrılırdı
+    const me = this.teams.find((t) => !t.ai) ?? this.teams[this.playerTeam];
     if (!me) return;
     // Oyuncunun dönemine yakın uçaklar: açtığı en yeni uçağın yılı + 2'ye kadar
     let era = 1938;
@@ -1876,6 +1878,37 @@ export class World {
       fl.team, 'ops',
     );
     return go.length;
+  }
+
+  /** Kolu üsse geri çağır (oyuncu emri, commands.ts): görevdeki kol dönüşe, dönüşteki eve yönelir; avcı kolu kimseyi hedef almaz (stats.recalled). */
+  recallFlight(fl: FlightGroup): void {
+    fl.rtbReason = L('komuta emri', 'ordered back');
+    fl.stats.recalled = true;
+    if (fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'formup') fl.setPhase('egress', this, L('komuta emri', 'ordered back'));
+    else if (fl.phase === 'egress') fl.setPhase('rtb', this);
+  }
+
+  /** Avcı kendi kolunda hava hedefi emri alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
+  canOrder(ac: Aircraft): boolean {
+    const fl = ac.flight;
+    return ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
+      && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
+  }
+
+  /** Avcıya hava hedefi ver (kol o avcıya bu hedefi atar; hedef düşünce kol yeniden seçer). Bildirim metnini döndürür. */
+  orderAirTarget(ac: Aircraft, e: Aircraft): string {
+    ac.brain.order = e.id;
+    const msg = L(`${ac.callsign}: emir alındı, ${e.callsign} (${e.spec.abbr}) hedefine yöneliyor`, `${ac.callsign}: order received, going after ${e.callsign} (${e.spec.abbr})`);
+    this.log(msg, ac.team, 'combat');
+    return msg;
+  }
+
+  /** Avcının emrini kaldır (hedefini yeniden kol seçer); emir yoksa false. */
+  clearAirOrder(ac: Aircraft): boolean {
+    if (ac.brain.order === null) return false;
+    ac.brain.order = null;
+    this.log(L(`${ac.callsign}: emir kaldırıldı, hedefini kol seçecek`, `${ac.callsign}: order cancelled, the flight picks targets again`), ac.team, 'combat');
+    return true;
   }
 
   /** Yeni hedefi uygula (retargetStrike; bekleyen emir FlightGroup.update'ten). */

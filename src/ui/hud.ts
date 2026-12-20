@@ -5,7 +5,7 @@ import type { Aircraft } from '../sim/aircraft/aircraft';
 import { ROLE_NAMES, generationInfo } from '../sim/aircraft/specs';
 import { MISSION_ICONS, MISSION_NAMES, TASK_NAMES } from '../sim/ai/missions';
 import { PHASE_NAMES } from '../sim/ai/flightGroup';
-import { standingOfFlight, standingStatus, stopStanding } from '../sim/standing';
+import { standingOfFlight, standingStatus } from '../sim/standing';
 import type { MissionPlan } from '../sim/ai/missions';
 import { FORMATION_NAMES } from '../sim/ai/formation';
 import { currentFuelFlow, iasOf, machOf, WEP_LIMIT } from '../sim/aircraft/flightModel';
@@ -132,7 +132,7 @@ export class Hud {
       const t = e.target as HTMLElement;
       const so = t.closest<HTMLElement>('[data-unrep]');
       if (so) {
-        stopStanding(game.world, Number(so.dataset.unrep), L('oyuncu durdurdu', 'stopped by the player'));
+        game.issue({ op: 'stopRepeat', id: Number(so.dataset.unrep) });
         this.lastMissionKey = '';
         return;
       }

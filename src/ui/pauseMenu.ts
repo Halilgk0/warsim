@@ -173,13 +173,13 @@ export class PauseMenu {
         // Basic sandbox mode: süre anahtarı (yalnız oyuncu; kayda yazılır)
         const sb = g.world.teams[g.playerTeam]?.sandbox;
         const k = b.dataset.v as SandboxKey;
-        if (sb && SB_KEYS.includes(k)) sb[k] = !sb[k];
+        if (sb && SB_KEYS.includes(k)) g.issue({ op: 'sandbox', key: k, on: !sb[k] });
         this.render();
         return;
       }
       case 'refill':
         // Kasa başta girilen paraya tamamlanır (Hazine penceresindeki düğmeyle aynı)
-        g.world.refillMoney(g.playerTeam);
+        g.issue({ op: 'refill' });
         this.render();
         return;
     }
@@ -265,7 +265,7 @@ export class PauseMenu {
         <div class="pm-col">
           ${acc && QUESTS_ON ? `<button class="pm-quests" data-pm="quests"${ready ? ` title="${L(`${ready} anahtar hazır`, ready === 1 ? '1 key ready' : `${ready} keys ready`)}"` : ''}>${L('Günlük görevler', 'Daily quests')}${ready ? `<i class="pm-qb-n" aria-hidden="true">${ready}</i>` : ''}</button>` : ''}
           ${acc ? `<button data-pm="saves">${L('Kayıtlar', 'Saves')}</button><button data-pm="profile">${L('Profil ve skorlar', 'Profile and scores')}</button>` : ''}
-          ${g.scenarioId === 'kampanya' && canSwitch(w) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
+          ${g.scenarioId === 'kampanya' && canSwitch(w, g.playerTeam) ? `<button data-pm="nation">${L('Ülke seç', 'Choose nation')}</button>` : ''}
           <button data-pm="settings">${L('Ayarlar (ses, görünüm)', 'Settings (sound, display)')}</button>
           ${tutorial ? `<button data-pm="tutorial">${L('Öğretici', 'Tutorial')}</button>` : ''}
           <button data-pm="feedback">${L('Geri bildirim gönder', 'Send feedback')}</button>
