@@ -1759,7 +1759,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   karşılama penceresi, destekçi paketi ve tanıtım arası yok. `EARLY_FEATURES` boş: yeni erken yenilik oraya yazılır.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).
-- **Çok oyunculu** (2026-12-20, yerelde: `cok` dalı; yılbaşı güncellemesiyle çıkar, takımlar ve ittifak sonra):
+- **Çok oyunculu** (2026-12-20; önce erken erişimde, orada oda uçları yalnız 3. seviyeye (`need_tier`); ana oyuna yılbaşı güncellemesiyle
+  çıkar, takımlar ve ittifak sonra):
   - Oyuncu etiketi: 6 karakter, büyük harf ve rakam (`net/social.ts` `TAG_CHARS`: karışan 0/O, 1/I/L yok). Sunucu verir: yeni hesaba
     açılışta, eskilere ilk istekte ya da zamanlı görevde. Benzersiz (`accounts.tag`, migration 0020); aynı adlı eski hesaplar kalır,
     etiketleri ayırır. Profilde büyük harfle; arama büyük/küçük ayırmaz (`normTag`, ad için `nameKey`).
@@ -1842,7 +1843,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     oyun içi izin; 40), `izleyici_tel.cjs` (üç tarayıcı: dolu odayı izleme, Yer al, oyun içi istek satırı), `sunucu_izle2.mjs` (canlı
     izleme, 35), `arkadas_tel.cjs`; `API`/`WEB` ortam değişkeniyle başka sunucuya.
   - Çıkmadan önce: canlıya migration 0020 ve 0021 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
-    `LEGAL_VERSION`; `wrangler.erken.jsonc`'ta `ROOMS` bağı yok (oda uçları `rooms_off` döner).
+    `LEGAL_VERSION`. Ana oyuna geçmeden önce odalar sürüme göre ayrılmalı: iki Worker'ın (`wrangler.jsonc`, `wrangler.erken.jsonc`, ikisinde
+    de `ROOMS` bağı) Durable Object'leri ayrı ama `rooms` tablosu ortak; öneri `rooms.edition` (eklemeli migration, varsayılan 'erken':
+    o güne dek açılan odaların hepsi erken'de), oda listesi, varlık ("şu an odada") ve katılma sürüme göre süzülür. Ana sunucunun
+    `eraseAccount`'u da o zamana dek arkadaş ve oda satırlarını silmez (erken sunucusununki siler).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
   `/api/*`'ye ve olmayan adreslere bakar (404 durum koduyla `public/404.html`). Yapılandırma `wrangler.jsonc`.
   - Bedava planda istek başına ~10 ms işlemci süresi var. Bu yüzden şifre tarayıcıda PBKDF2 ile uzatılır, sunucu
