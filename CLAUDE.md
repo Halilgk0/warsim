@@ -1739,6 +1739,38 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   karşılama penceresi, destekçi paketi ve tanıtım arası yok. `EARLY_FEATURES` boş: yeni erken yenilik oraya yazılır.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).
+- **Çok oyunculu** (2026-12-20, yerelde: `cok` dalı; yılbaşı güncellemesiyle çıkar, takımlar ve ittifak sonra):
+  - Oyuncu etiketi: 6 karakter, büyük harf ve rakam (`net/social.ts` `TAG_CHARS`: karışan 0/O, 1/I/L yok). Sunucu verir: yeni hesaba
+    açılışta, eskilere ilk istekte ya da zamanlı görevde. Benzersiz (`accounts.tag`, migration 0020); aynı adlı eski hesaplar kalır,
+    etiketleri ayırır. Profilde büyük harfle; arama büyük/küçük ayırmaz (`normTag`, ad için `nameKey`).
+  - Arkadaşlar (`ui/friends.ts`, `net/friends.ts`, tablo `friends`): adla ya da etiketle arama, istek, kabul, çıkarma, çevrimiçi
+    (`accounts.seen_at`). Hesap silinince `eraseSocial`.
+  - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi, harita, büyüklük, bot sayısı ve
+    "ayrılanın tarafını bot yönetsin"i seçer, arkadaşlarını davet eder. Ülke serbest, aynı ülkeyi birden çok kişi seçebilir. Takılı
+    görünümler (`looks`) oyuna girerken odaya yazılır, öteki oyuncular da görür (`renderer.setTeamLooks`).
+  - Oda kaydı herkesin kayıt listesinde (`ui/roomsList.ts`). Adını değiştirmek ve silmek yalnız kuranın (herkeste değişir); üye
+    silerse yalnız kendi listesinden gider (`room_members.hidden`). Satırda şu an kaç kişi oynuyor (oyun sürerken oynayanlar, lobide
+    odadakiler).
+  - Lobi (`ui/lobby.ts`): arkada odanın haritası, önde oyuncular ve ülkeleri. Oyun süren odaya giren önce lobiyi görür (kim oynuyor),
+    "Oyuna katıl" ile girer (`{t:'join'}`; kopan oturum `join=1` ile kendiliğinden).
+  - Oda sunucusu: Durable Object `RoomServer` (`worker/room.ts`, bağ `ROOMS`, SQLite sınıfı). Kilit adımı (`net/roomProto.ts`):
+    100 ms'de bir tur, 1×'te 6 adım. Oyuncunun işleri emir olarak gider (`sim/commands.ts` `runCommand`; `game.issue` →
+    `sendCommand`), sonraki turla herkese döner, her cihazda turun başında aynı sırayla çalışır (`mp/session.ts`). Sonucu yalnız
+    veren görür (`game.roomResult`); sonucu sonra gelen yerler `// çok oyunculu: sonuç sonra gelir` ile işaretli.
+  - Dünya her cihazda bit bit aynı yürür: odanın tohumuyla kurulur (`mp/simHooks.ts`), emirler ve olaylar `w.run` içinde. Simülasyona
+    yeni rastgelelik ya da matematik eklerken `sim/rng.ts` ve `sim/dmath.ts` kullanılır. 20 turda bir özet (`sim/stateHash.ts`);
+    tutmazsa herkes (yöneten de) aynı turda yönetenin anlık kaydını yükler, dünyanın sürümü (epoch) artar.
+  - Oyunu yöneten (authority, odaya ilk giren): oda kaydını 1.200 turda bir ve çıkarken yükler, anlık kaydı verir. Kopan cihaz son
+    turu ve sürümüyle döner; turlar sunucuda duruyorsa (son 3.000) dünya yeniden yüklenmez (`resumed`). Ayrılanın tarafını savunmacı
+    bot yönetir (`TAKEOVER`), dönünce bırakır; ötekilere bildirim ve günlük satırı.
+  - Hız odanın: yalnız kuran değiştirir (kuran oyunda değilse yöneten). Menü ve pencereler oyunu durdurmaz; duraklatma menüsünde
+    oyuncular ve "Odadan çık"; üstte bağlantı satırı (`ui/roomBar.ts`).
+  - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, skor bildirimi, öğretici, ülke değişimi.
+    Kar yağar.
+  - Yerel deneme: `npm run serve` (wrangler dev Durable Object'i de çalıştırır), migration 0020 yerelde. Denemeler scratchpad `cok/`:
+    `sunucu_dene.mjs` (sunucu, 65), `oyun_tel.cjs` (iki tarayıcı, tam oyun), `lobi_tel.cjs`, `arkadas_tel.cjs`.
+  - Çıkmadan önce: canlıya migration 0020 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
+    `LEGAL_VERSION`; `wrangler.erken.jsonc`'ta `ROOMS` bağı yok (oda uçları `rooms_off` döner).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
   `/api/*`'ye ve olmayan adreslere bakar (404 durum koduyla `public/404.html`). Yapılandırma `wrangler.jsonc`.
   - Bedava planda istek başına ~10 ms işlemci süresi var. Bu yüzden şifre tarayıcıda PBKDF2 ile uzatılır, sunucu
