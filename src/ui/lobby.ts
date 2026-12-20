@@ -401,9 +401,9 @@ export class LobbyBox {
       const entry = this.state?.phase === 'play' ? ''
         : set.access === 'invite' ? L(' Odaya davetle ya da kurucunun izniyle girilir.', ' Players join by invite or with the host\'s permission.')
         : L(' Kurucunun her arkadaşı arkadaş listesinden girebilir.', ' Any friend of the host can join from their friends list.');
-      return `${map}<p class="oda-rule">${set.botTakeover
-        ? L('Ayrılan oyuncunun tarafını bot yönetir, dönünce kendisine geçer.', 'A bot runs the side of a player who leaves until they come back.')
-        : L('Ayrılan oyuncunun tarafı kendi otomatik işleriyle bekler.', 'A player who leaves keeps their side; it waits with its automatic jobs.')}${entry}</p>`;
+      return `${map}<p class="oda-rule">${set.shield !== false
+        ? L('Oyundan ayrılanın tarafını kimse yönetmez; üsleri ve yapıları o dönene dek hasar almaz.', 'Nobody runs the side of a player who leaves; their bases and buildings take no damage until they come back.')
+        : L('Oyundan ayrılanın tarafını kimse yönetmez; üsleri ve yapıları saldırıya açık kalır.', 'Nobody runs the side of a player who leaves; their bases and buildings stay open to attack.')}${entry}</p>`;
     }
     const seg = (name: string, vals: number[], cur: number, label: (v: number) => string, dis?: (v: number) => boolean) =>
       `<div class="seg oda-seg">${vals.map((v) => `<button class="${v === cur ? 'active' : ''}" data-oda="${name}" data-v="${v}"${dis?.(v) ? ' disabled' : ''}>${label(v)}</button>`).join('')}</div>`;
@@ -419,7 +419,7 @@ export class LobbyBox {
       <div class="oda-set"><span class="oda-k">${L('Giriş', 'Entry')}</span><div class="seg oda-seg">
         <button class="${set.access !== 'invite' ? 'active' : ''}" data-oda="access" data-v="friends" title="${L('Arkadaşların arkadaş listesinden doğrudan girer', 'Your friends join straight from their friends list')}">${L('Her arkadaş girebilir', 'Any friend can join')}</button>
         <button class="${set.access === 'invite' ? 'active' : ''}" data-oda="access" data-v="invite" title="${L('Davet ettiğin ya da izin verdiğin girer', 'Only players you invite or allow can join')}">${L('Davetle girilir', 'Invite only')}</button></div></div>
-      <label class="oda-check"><input type="checkbox" data-oda="take"${set.botTakeover ? ' checked' : ''}><span>${L('Ayrılan oyuncunun tarafını bot yönetsin', 'A bot runs the side of a player who leaves')}</span></label>`;
+      <label class="oda-check" title="${L('Oyundan ayrılanın tarafını kimse yönetmez. Açıkken o dönene dek yapıları hasar almaz, uçaksavarı ateş etmez, havadaki kolları üsse döner ve botlar ona saldırmaz.', 'Nobody runs the side of a player who leaves. When on, until they come back their buildings take no damage, their guns hold fire, their flights return to base and bots leave them alone.')}"><input type="checkbox" data-oda="shield"${set.shield !== false ? ' checked' : ''}><span>${L('Oyundan ayrılanın üsleri ve yapıları korunsun', 'Protect the bases and buildings of a player who leaves')}</span></label>`;
   }
 
   private footHtml(players: LobbyPlayer[], seats: number, host: boolean): string {
@@ -704,14 +704,14 @@ export class LobbyBox {
       case 'map':
       case 'size':
       case 'access':
-      case 'take': {
+      case 'shield': {
         if (!st) return;
         const set: RoomSettings = { ...st.settings };
         if (act === 'bots') set.bots = Number(v);
         else if (act === 'map') set.map = v;
         else if (act === 'size') set.size = Number(v);
         else if (act === 'access') set.access = v === 'invite' ? 'invite' : 'friends';
-        else set.botTakeover = (b as HTMLInputElement).checked;
+        else set.shield = (b as HTMLInputElement).checked;
         c?.send({ t: 'settings', settings: set });
         return;
       }

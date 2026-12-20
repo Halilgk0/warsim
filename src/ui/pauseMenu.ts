@@ -226,10 +226,10 @@ export class PauseMenu {
     const g = this.game;
     const s = g.session!;
     const w = g.world;
-    const take = s.start.settings.botTakeover;
+    const guard = s.start.settings.shield !== false;
     const rows = s.start.players.map((p, seat) => {
       const on = s.playingNow.has(p.id);
-      const state = on ? L('oynuyor', 'playing') : take ? L('ayrıldı, tarafını bot yönetiyor', 'left, a bot runs their side') : L('ayrıldı', 'left');
+      const state = on ? L('oynuyor', 'playing') : guard ? L('ayrıldı, üsleri korumada', 'left, bases protected') : L('ayrıldı', 'left');
       return `<div class="pm-room-row" style="--tc:${TEAM_SITES[seat]?.color ?? '#888'}"><b>${esc(p.name)}${seat === s.seat ? ` <span class="me">${L('(sen)', '(you)')}</span>` : ''}</b>
         <small>${esc(nationName(p.nation))}</small><small class="${on ? 'on' : ''}">${state}</small></div>`;
     }).join('');
@@ -271,11 +271,11 @@ export class PauseMenu {
         ${this.saves.html()}`;
       this.saves.saveTo = saveTo;
     } else if (g.session && this.view === 'leave') {
-      const take = g.session.start.settings.botTakeover;
+      const guard = g.session.start.settings.shield !== false;
       body = `<h2>${L('Odadan çık', 'Leave the room')}</h2>
-        <p class="muted">${take
-          ? L('Oyun öbür oyuncularla sürer; sen yokken tarafını bot yönetir. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others; a bot runs your side while you are away. You can rejoin the room from your saves.')
-          : L('Oyun öbür oyuncularla sürer; sen yokken tarafın kendi otomatik işleriyle bekler. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others; your side waits with its automatic jobs while you are away. You can rejoin the room from your saves.')}</p>
+        <p class="muted">${guard
+          ? L('Oyun öbür oyuncularla sürer. Sen yokken tarafını kimse yönetmez: üslerin ve yapıların hasar almaz, havadaki kolların üsse döner. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others. Nobody runs your side while you are away: your bases and buildings take no damage and your flights in the air return to base. You can rejoin the room from your saves.')
+          : L('Oyun öbür oyuncularla sürer. Sen yokken tarafını kimse yönetmez ve üslerin saldırıya açık kalır. Odaya kayıtlardan yeniden girebilirsin.', 'The game goes on with the others. Nobody runs your side while you are away, and your bases stay open to attack. You can rejoin the room from your saves.')}</p>
         ${this.busy ? `<div class="mm-note">${L('Odadan çıkılıyor…', 'Leaving the room…')}</div>` : ''}
         <div class="pm-col">
           <button class="danger" data-pm="room-leave-now"${this.busy ? ' disabled' : ''}>${L('Odadan çık', 'Leave the room')}</button>

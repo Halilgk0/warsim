@@ -671,6 +671,8 @@ export class Game {
   async leaveRoom(): Promise<void> {
     const s = this.session;
     if (!s) return;
+    // Skor: çıkarken hemen bildir (dakikalık bildirimi beklemeden)
+    if (this.mode === 'play' && currentAccount() && s.seat >= 0 && !s.watching) this.stats.flush(this.world, this.playerTeam);
     this.closeSession();
     this.timeScale = 0;
     await s.leave();
@@ -2749,8 +2751,9 @@ export class Game {
       return;
     }
     const visible = document.visibilityState === 'visible';
-    // Çok oyunculu oyun skora sayılmaz (arkadaşlar arasında skor şişirilmesin)
-    if (!room) {
+    // Çok oyunculu oyun da skora sayılır (2026-12-20, kullanıcı kararı): yalnız oyunda tarafı olan (izleyen ve lobideki sayılmaz);
+    // her oyuncu kendi tarafını bildirir, harekât satırı odanın kimliğiyle (oda:<kimlik>)
+    if (!room || (this.mode === 'play' && room === this.session && room.seat >= 0 && !room.watching)) {
       if (currentAccount()) this.stats.update(real, this.world, this.playerTeam, visible);
       else this.stats.guest(real, this.world, visible);
     }

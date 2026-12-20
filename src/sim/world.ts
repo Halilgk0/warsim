@@ -106,6 +106,12 @@ export interface Team {
   reserve: number;
   /** Harekâttan elendi (hava üssü kalmadı). */
   eliminated: boolean;
+  /**
+   * Koruma (çok oyunculu oda, 2026-12-20; oda ayarı): oyundan ayrılan oyuncunun tarafı. Kimse yönetmez (bot yok); yapıları hasar
+   * almaz, uçaksavarı ateş etmez, alarm kolu kalkmaz, tekrarlanan görevleri bekler, botlar ve planlayıcı hedef almaz. Oyuncu
+   * dönünce kalkar (mp/session.ts). Kayda yazılır.
+   */
+  shield?: boolean;
   /** Deftere yazılmamış onarım gideri. */
   repairAcc: number;
   /** Üretilmiş, bataryaya takılmamış uçaksavar topları. */
@@ -2535,7 +2541,8 @@ export class World implements SimCtx {
     if (this.slowTimer <= 0) {
       this.slowTimer = 3;
       // Barışçıl bot (sandbox) alarmla da kalkmaz
-      for (const t of this.teams) if (this.behaviorOf(t.id) !== 'peaceful') alertScramble(this, t.id, t.ai, 3);
+      // Korumadaki taraf (oyundan ayrılan oyuncu) da kalkmaz
+      for (const t of this.teams) if (this.behaviorOf(t.id) !== 'peaceful' && !t.shield) alertScramble(this, t.id, t.ai, 3);
       if (this.standing.length) updateStanding(this);
       for (const t of this.teams) t.intel.prune(this.time, (id) => !!this.aircraftById(id)?.airborne);
     }
@@ -2698,7 +2705,8 @@ export class World implements SimCtx {
     }
     if (s.repairing) this.updateRepair(s, dt);
     s.airbase?.update(this, dt);
-    s.aa?.update(this, s, dt);
+    // Korumadaki tarafın uçaksavarı ateş etmez (vurulamayan mevzi saldıranı düşürmesin)
+    if (!this.teams[s.team]?.shield) s.aa?.update(this, s, dt);
     s.radar?.update(this, s, dt);
     s.fire?.update(this, s, dt);
     s.factory?.update(this, s, dt);
@@ -2958,7 +2966,7 @@ export class World implements SimCtx {
   private bulletHitsGround(b: Bullet): void {
     if (b.ownerId <= 0) return;
     for (const s of this.structures) {
-      if (s.team === b.team || s.destroyed) continue;
+      if (s.team === b.team || s.destroyed || this.teams[s.team]?.shield) continue;
       const d = dm.hypot2(s.pos.x - b.pos.x, s.pos.z - b.pos.z);
       if (d < s.def.radius + 15) {
         const fl = this.aircraftById(b.ownerId)?.flight;
@@ -3008,7 +3016,8 @@ export class World implements SimCtx {
   private explodeGround(pos: Vector3, blast: number, damage: number, team: number, source: string, flightId = 0): void {
     this.events.push({ kind: 'groundExplosion', pos: pos.clone(), size: blast });
     for (const s of this.structures) {
-      if (s.team === team || s.destroyed) continue;
+      // Korumadaki tarafın üssü: hangardaki uçaklar da yok olmaz
+      if (s.team === team || s.destroyed || this.teams[s.team]?.shield) continue;
       const d = dm.hypot2(s.pos.x - pos.x, s.pos.z - pos.z);
       let dmg = 0;
       if (s.airbase && s.airbase.bombHit(pos.x, pos.z, blast, damage)) dmg = damage * 0.4;
@@ -3032,7 +3041,8 @@ export class World implements SimCtx {
   }
 
   damageStructure(s: Structure, dmg: number, source: string, team: number, flightId = 0): void {
-    if (s.destroyed) return;
+    // Korumadaki taraf (oyundan ayrılan oyuncu): yapıları hasar almaz
+    if (s.destroyed || this.teams[s.team]?.shield) return;
     s.lastHit = this.time;
     // Kamuflaj ve sahte mevziler: uçaksavar bataryaları daha az isabet alır
     if (s.aa && this.teams[s.team]?.research.has('hd_camo')) dmg *= 0.75;

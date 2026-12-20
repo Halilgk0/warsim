@@ -117,8 +117,11 @@ export interface RoomSettings {
   map: string;
   size: number;
   bots: number;
-  /** Ayrılan oyuncunun tarafını bot yönetsin mi (yoksa tarafı yalnız kendi otomatik işleriyle durur). */
-  botTakeover: boolean;
+  /**
+   * Koruma (2026-12-20, kullanıcı kararı; eskiden ayrılanın tarafını bot yönetiyordu): oyundan ayrılan oyuncunun tarafını kimse
+   * yönetmez; açıksa üsleri ve yapıları o dönene dek hasar almaz (sim Team.shield). Eski odalarda yok: açık sayılır.
+   */
+  shield: boolean;
   /** Odaya kim girer (RoomAccess). */
   access: RoomAccess;
 }
@@ -144,7 +147,7 @@ export function cleanRoomSettings(v: unknown, seats: number): RoomSettings {
   const map = typeof o.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(o.map) ? o.map : 'anakara';
   const size = (ROOM_SIZES as readonly number[]).includes(Number(o.size)) ? Number(o.size) : 200000;
   const bots = Math.max(0, Math.min(ROOM_SIDES_MAX - seats, Math.round(Number(o.bots) || 0)));
-  return { map, size, bots, botTakeover: o.botTakeover !== false, access: o.access === 'invite' ? 'invite' : 'friends' };
+  return { map, size, bots, shield: o.shield !== false, access: o.access === 'invite' ? 'invite' : 'friends' };
 }
 
 export const cleanRoomName = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, ROOM_NAME_MAX);

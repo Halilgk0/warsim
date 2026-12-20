@@ -642,7 +642,8 @@ export class Planner {
     const g = this.game;
     const w = g.world;
     const b = this.st!.base.s.pos;
-    const foes = w.structures.filter((s) => s.team !== g.playerTeam && !s.destroyed && s.build >= 1 && !w.teams[s.team]?.eliminated);
+    // Korumadaki taraf (çok oyunculu: oyundan ayrılan oyuncu) hedef olmaz
+    const foes = w.structures.filter((s) => s.team !== g.playerTeam && !s.destroyed && s.build >= 1 && !w.teams[s.team]?.eliminated && !w.teams[s.team]?.shield);
     const aas = foes.filter((s) => s.kind === 'aa');
     return foes.map((s) => ({
       id: s.id, x: s.pos.x, z: s.pos.z, kind: s.kind, name: s.name, d: Math.hypot(s.pos.x - b.x, s.pos.z - b.z), major: MAJOR_KINDS.has(s.kind),

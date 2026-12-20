@@ -245,6 +245,7 @@ function teams(w: World): void {
     bool(t.eliminated);
     num(t.lastStand ?? -1);
     bool(t.ai);
+    bool(!!t.shield);
     const p = t.personnel;
     num(p.people);
     num(p.reserved);

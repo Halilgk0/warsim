@@ -719,7 +719,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
 
   /**
    * İzleyici oyuna girer: dünyası oyunla aynı (canlı kayıt ve sonraki bütün turlar), kimse yeniden yüklemez. Dönüş olayı sonraki turla
-   * herkese gider: tarafını bot bırakır. Oyunu yürüten kimse kalmadıysa oyun onun dünyasıyla sürer (resume gibi).
+   * herkese gider: tarafının koruması kalkar. Oyunu yürüten kimse kalmadıysa oyun onun dünyasıyla sürer (resume gibi).
    */
   private async joinWatched(ws: WebSocket): Promise<void> {
     const s = await this.state();
@@ -761,7 +761,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
 
   /**
    * Bekleme bitti: bütün taraflar için kimin odada olduğu açıkça işlenir (yüklenen kayıt ya da anlık kayıt eski bir hâli taşıyabilir).
-   * Olaylar sonraki turun başında herkeste aynı adımda işlenir: odada olmayan oyuncunun tarafını bot yönetir (oda ayarı).
+   * Olaylar sonraki turun başında herkeste aynı adımda işlenir: odada olmayan oyuncunun tarafı korumaya girer (oda ayarı).
    */
   private endHold(): void {
     this.hold = null;

@@ -85,7 +85,7 @@ export interface RoomStart {
   players: { id: number; tag: string; name: string; nation: string; looks: Record<string, string> }[];
 }
 
-/** Turda dünyaya işlenen olaylar: oyuncu ayrıldı (tarafını bot yönetir) ya da döndü. */
+/** Turda dünyaya işlenen olaylar: oyuncu ayrıldı (tarafı korumaya girer, oda ayarıyla) ya da döndü. */
 export type TurnEvent = { k: 'away'; seat: number } | { k: 'back'; seat: number };
 
 export type ClientMsg =

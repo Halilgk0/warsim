@@ -6,7 +6,8 @@
 // - Eşitleme (snapNeed / snapWait): özet tutmazsa ya da biri oyunun ortasında gelirse herkes yönetenin anlık kaydını aynı turda
 //   yükler. Kayıt havadaki kolları saklamaz: yöneten de kendi kaydını yükler, herkes aynı dünyada kalır.
 // - Kısa kopma: dünya yerindeyken bağlantı yeniden kurulur, kaçırılan turlar sunucudan gelir (net/room.ts resumed).
-// - Ayrılan oyuncunun tarafı (away): oda ayarıyla savunmacı bot yönetir (baskın yapmaz); dönünce (back) bırakır.
+// - Ayrılan oyuncunun tarafı (away): kimse yönetmez (bot yok). Oda ayarı açıksa korumaya girer (sim Team.shield: yapıları hasar
+//   almaz, uçaksavarı susar, botlar hedef almaz, havadaki kolları üsse döner); dönünce (back) kalkar.
 // - İzleme (lobide arka plan, watch): oyuncu sayılmayan izleyici oyunu yönetenin canlı kaydını (mp/liveSnap.ts: kayıpsız, yönetenin
 //   dünyası yerinde kalır, kimse beklemez) ve ardından turları alır; oynayanlarla bit bit aynı dünyayı yürütür, emir ve kayıt yok.
 //   Oyunda kimse yoksa oda kaydı donuk gösterilir. "Oyuna katıl" izlenen dünyayla olur (yeniden yükleme yok; sunucu joined der).
@@ -19,7 +20,6 @@ import type { RoomClient, TurnMsg } from '../net/room';
 import { HASH_EVERY, STEPS_PER_TURN, type LobbyState, type RoomAsk, type RoomStart, type TurnEvent } from '../net/roomProto';
 import type { RoomInfo } from '../net/social';
 import { setupCampaign } from '../sim/campaign';
-import { Commander, type CommanderOptions } from '../sim/commander';
 import { MAP_BASE, type SiteDef } from '../sim/mapData';
 import type { NationId } from '../sim/nations';
 import { deserializeWorld, serializeWorld, type SaveData } from '../sim/save';
@@ -32,12 +32,10 @@ import { inSim, seededWorld, worldHash } from './simHooks';
 const STEP = 1 / 60;
 /** Kayıtta ve anlık kayıtta harekâtın türü (game.ts scenarioId). */
 export const ROOM_SCENARIO = 'oda';
-/** Ayrılan oyuncunun tarafını yöneten bot: araştırır, üretir, onarır, savunur; baskın yapmaz. */
-const TAKEOVER: CommanderOptions = { research: true, upgrades: true, production: true, cap: true, raids: false, firstRaid: 0, behavior: 'defensive' };
 /** Bu kadar tur gelmezse oyuncuya "bekleniyor" denir (ms). */
 const STALL_MS = 1500;
 
-/** Canlı kayıt paketi: dünya ve bot yönettiği insan taraflar (ayrılış ve dönüş olaylarının işlenişi buna bağlı). */
+/** Canlı kayıt paketi: dünya ve oyundan ayrılmış insan taraflar (ayrılış ve dönüş olaylarının işlenişi buna bağlı). */
 interface LivePack {
   w: LiveSnap;
   away: number[];
@@ -109,7 +107,7 @@ export class RoomSession {
   private rate = 1;
   private saveAt = 0;
   private snapAt: { id: number; turn: number } | null = null;
-  /** Bot yönettiği insan taraflar (dünyadan; olaylarla değişir). */
+  /** Oyundan ayrılmış insan taraflar (olaylarla değişir). */
   private away = new Set<number>();
   private lastTurnAt = performance.now();
   private stalled = false;
@@ -382,7 +380,7 @@ export class RoomSession {
     this.liveAt = [];
   }
 
-  /** Dünya hazır. away: canlı kayıttan gelen, bot yönettiği insan taraflar (yoksa dünyanın botlarından). */
+  /** Dünya hazır. away: canlı kayıttan gelen, ayrılmış insan taraflar (yoksa dünyanın koruma işaretlerinden). */
   private attach(w: World, turn: number, away?: number[]): void {
     const seat = this.seat;
     // İzlerken ilk dünya kamerayı bu cihazın üssüne götürür; oyuncuyken oyuna ilk giriş
@@ -392,8 +390,13 @@ export class RoomSession {
     // Kayıttan ya da başkasının canlı kaydından gelen dünya o cihazdaki oyuncunun adını taşır
     const me = this.start.players[seat];
     if (me) w.playerName = me.name;
-    // Bot yönettiği insan taraflar kayıttan (dönüş/ayrılış olayları yüklemeden sonraki ilk turda gelir)
-    this.away = new Set(away ?? w.commanders.filter((c) => c.team < this.start.players.length).map((c) => c.team));
+    // İnsan tarafı bot oynamaz: ayrılanın tarafını bot yönettiği eski oda kayıtlarında (2026-12-20 öncesi) o botlar kalkar.
+    // Her cihaz aynı dünyaya aynı işi yapar (kayıt, eşitleme ve canlı kayıt herkeste aynı)
+    const humans = this.start.players.length;
+    for (let i = w.commanders.length - 1; i >= 0; i--) if (w.commanders[i].team < humans) w.commanders.splice(i, 1);
+    for (const t of w.teams) if (t.id < humans) t.ai = false;
+    // Ayrılmış insan taraflar kayıttan (dönüş/ayrılış olayları yüklemeden sonraki ilk turda gelir)
+    this.away = new Set(away ?? w.teams.filter((t) => t.id < humans && t.shield).map((t) => t.id));
     this.world = w;
     // İzlerken kaydın turundan sonra gelmiş turlar sırada kalır (kayıt gelene dek birikenler)
     const kept = this.watching ? this.queue.filter((t) => t.n > turn) : [];
@@ -641,19 +644,21 @@ export class RoomSession {
     if (e.k === 'away') {
       if (this.away.has(seat)) return '';
       this.away.add(seat);
-      const take = this.start.settings.botTakeover;
-      if (take) {
-        if (!w.commanders.some((c) => c.team === seat)) w.commanders.push(new Commander(seat, { ...TAKEOVER }));
-        team.ai = true;
+      const guard = this.start.settings.shield !== false;
+      if (guard) {
+        team.shield = true;
+        // Korumadaki taraf saldırmaz: görevdeki kolları üsse döner (tekrarlanan görevleri dönene dek bekler, standing.ts)
+        for (const f of w.flights) {
+          if (f.team === seat && (f.phase === 'formup' || f.phase === 'enroute' || f.phase === 'action' || f.phase === 'egress')) w.recallFlight(f);
+        }
       }
-      const text = take ? L(`${p.name} oyundan ayrıldı; tarafını bot yönetiyor.`, `${p.name} left the game; a bot runs their side.`)
+      const text = guard ? L(`${p.name} oyundan ayrıldı; üsleri ve yapıları korumada.`, `${p.name} left the game; their bases and buildings are protected.`)
         : L(`${p.name} oyundan ayrıldı.`, `${p.name} left the game.`);
       w.log(text, null, 'info');
       return seat === this.seat ? '' : text;
     }
     const had = this.away.delete(seat);
-    for (let i = w.commanders.length - 1; i >= 0; i--) if (w.commanders[i].team === seat) w.commanders.splice(i, 1);
-    team.ai = false;
+    team.shield = false;
     if (!had) return '';
     const text = L(`${p.name} oyuna döndü.`, `${p.name} is back in the game.`);
     w.log(text, null, 'info');

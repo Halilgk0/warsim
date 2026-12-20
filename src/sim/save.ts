@@ -38,6 +38,8 @@ interface TeamSave {
   name: string;
   color: string;
   ai: boolean;
+  /** Koruma (çok oyunculu oda: oyundan ayrılan oyuncu; Team.shield). */
+  shield?: boolean;
   flightCounter: number;
   /** Depodaki toplar (eski kayıtlarda yok). */
   gunStock?: Partial<Record<AAWeaponId, number>>;
@@ -165,7 +167,7 @@ export interface SaveData {
 export function serializeWorld(w: World, scenarioId: string): SaveData {
   // Havadaki uçakların mürettebatı eve dönmüş sayılır
   const teams: TeamSave[] = w.teams.map((t) => ({
-    name: t.name, color: t.color, ai: t.ai, flightCounter: t.flightCounter, gunStock: { ...t.gunStock },
+    name: t.name, color: t.color, ai: t.ai, ...(t.shield ? { shield: true } : {}), flightCounter: t.flightCounter, gunStock: { ...t.gunStock },
     research: {
       done: [...t.research.done],
       slots: {
@@ -284,6 +286,7 @@ function restore(w: World, d: SaveData): World {
   for (const ts of d.teams) {
     const t = w.addTeam(ts.name, ts.color, [], ts.ai);
     t.flightCounter = ts.flightCounter;
+    if (ts.shield) t.shield = true;
     const r = t.research;
     r.done.clear();
     for (const id of ts.research.done) r.done.add(id);

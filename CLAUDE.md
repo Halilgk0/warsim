@@ -1784,7 +1784,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `roomJoin`) ya da "Davetle girilir". Kurucunun arkadaşı olmayan hep izin ister.
   - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi (oyuncular ve botlar en çok 5, botlar da
     yer tutar: `ROOM_SIDES_MAX`; kullanıcı kararı 2026-12-20), harita, büyüklük, bot sayısı ve
-    "ayrılanın tarafını bot yönetsin"i seçer, arkadaşlarını davet eder. Takılı görünümler (`looks`) oyuna girerken odaya yazılır,
+    "Oyundan ayrılanın üsleri ve yapıları korunsun"u seçer, arkadaşlarını davet eder. Takılı görünümler (`looks`) oyuna girerken odaya yazılır,
     öteki oyuncular da görür (`renderer.setTeamLooks`).
   - Oda kurmak "Oyuna başla"nın ilk sorusundan (2026-12-20 kullanıcı kararı; `mainMenu.ts` `modePickHtml`): tek oyunculu ya da
     oda kur. Sandbox ve erken erişim kapısında soru yok. Oda Yeni harekât sekmesindeki harita, büyüklük ve düşman sayısıyla kurulur.
@@ -1813,8 +1813,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     yeni rastgelelik ya da matematik eklerken `sim/rng.ts` ve `sim/dmath.ts` kullanılır. 20 turda bir özet (`sim/stateHash.ts`);
     tutmazsa herkes (yöneten de) aynı turda yönetenin anlık kaydını yükler, dünyanın sürümü (epoch) artar.
   - Oyunu yöneten (authority, odaya ilk giren): oda kaydını 1.200 turda bir ve çıkarken yükler, anlık kaydı verir. Kopan cihaz son
-    turu ve sürümüyle döner; turlar sunucuda duruyorsa (son 3.000) dünya yeniden yüklenmez (`resumed`). Ayrılanın tarafını savunmacı
-    bot yönetir (`TAKEOVER`), dönünce bırakır; ötekilere bildirim ve günlük satırı.
+    turu ve sürümüyle döner; turlar sunucuda duruyorsa (son 3.000) dünya yeniden yüklenmez (`resumed`).
+  - Oyundan ayrılanın tarafı (2026-12-20, kullanıcı kararı: "oyun bitmeden oyundan çıkanları bot oynamasın"): kimse yönetmez, bot
+    yok. Oda ayarı "korunsun" açıksa (`RoomSettings.shield`, varsayılan açık) taraf korumaya girer (`Team.shield`, kayıtta ve özette):
+    yapıları hasar almaz (`world.ts` `damageStructure`, `explodeGround`: hangardaki uçaklar da), uçaksavarı ateş etmez, alarm kolu
+    kalkmaz, tekrarlanan görevleri bekler (`standing.ts`), görevdeki kolları üsse döner; botlar (`commander.ts` `pickFoe`,
+    `strikeTarget`) ve planlayıcının hedef listesi onu almaz, bilgi panelinde "korumada". Dönünce kalkar; ötekilere bildirim ve günlük
+    satırı. Korumadaki taraf elenemez: dönmeyen oyuncu oyunun bitmesini engeller. Ayrılanı bot yöneten eski oda kayıtlarında o botlar
+    yüklenince kalkar (`session.ts` `attach`).
   - Lobide canlı izleme (2026-12-20, `mp/liveSnap.ts`, `{t:'watch'}`): oda kaydı havadaki kolları, mermileri ve pilot beyinlerini
     saklamadığı için yöneten cihaz sessizce kayıpsız canlı kayıt yollar (dünyası yerinde kalır, kimse beklemez); izleyici kaydın
     turundan sonraki turlarla oynayanlarla bit bit aynı yürür, "Oyuna gir" aynı dünyayla sürer (`joined`, yükleme yok). Oyunda kimse
@@ -1822,7 +1828,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kurulmaz; oyun etkilenmez). Denemeler scratchpad `izle/` (`izle_tel.cjs`, `canli_ikiz.ts`).
   - Hız odanın: yalnız kuran değiştirir (kuran oyunda değilse yöneten). Menü ve pencereler oyunu durdurmaz; duraklatma menüsünde
     oyuncular ve "Odadan çık"; üstte bağlantı satırı (`ui/roomBar.ts`).
-  - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, skor bildirimi, öğretici, ülke değişimi.
+  - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, öğretici, ülke değişimi.
+  - Skor (2026-12-20, kullanıcı: "çok oyunculuda skor sayılmalı"): oyunda tarafı olan her oyuncu kendi tarafını bildirir (`game.ts`
+    kare döngüsü, `leaveRoom`'da hemen); harekât satırı `oda:<oda kimliği>`, aynı odaya her dönüşte aynı satır sürer. İzleyen ve
+    lobideki bildirmez.
     Kar yağar.
   - Yerel deneme: `npm run serve` (wrangler dev Durable Object'i de çalıştırır), migration 0020 ve 0021 yerelde. Denemeler scratchpad
     `cok/`: `sunucu2_dene.mjs` (sunucu, 105), `oyun2_tel.cjs` (iki tarayıcı, tam oyun), `lobi2_tel.cjs` (yeni lobi akışı, 62),

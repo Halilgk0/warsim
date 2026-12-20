@@ -1235,7 +1235,8 @@ export class Commander {
 
   /** Hedef ülke: yakın ve az savunmalı düşman; elenene kadar değişmez. */
   private pickFoe(world: World): number | null {
-    const live = (t: number) => !world.teams[t]?.eliminated && world.structures.some((s) => s.team === t && !s.destroyed);
+    // Korumadaki taraf (oyundan ayrılan oyuncu) hedef olmaz: döndüğünde yeniden seçilebilir
+    const live = (t: number) => !world.teams[t]?.eliminated && !world.teams[t]?.shield && world.structures.some((s) => s.team === t && !s.destroyed);
     if (this.foe !== null && live(this.foe)) return this.foe;
     const home = world.airbasesOf(this.team)[0]?.s.pos;
     if (!home) return null;
@@ -1302,7 +1303,7 @@ export class Commander {
   private strikeTarget(world: World): Structure | null {
     const target = this.raidTarget(world);
     if (target) return target;
-    const targets = world.structures.filter((s) => s.team !== this.team && !s.destroyed && s.build >= 1 && !world.teams[s.team]?.eliminated);
+    const targets = world.structures.filter((s) => s.team !== this.team && !s.destroyed && s.build >= 1 && !world.teams[s.team]?.eliminated && !world.teams[s.team]?.shield);
     // Yakındaki düşmanlar öncelikli (çok taraflı oyunda haritanın öbür ucuna gidilmesin: 190 km ötedeki fabrikaya giden
     // Ju 87 kolu tek yönde 50 dk uçuyor, eskortun yakıtı dönüşe zor yetiyordu)
     const home = world.airbasesOf(this.team)[0]?.s.pos;

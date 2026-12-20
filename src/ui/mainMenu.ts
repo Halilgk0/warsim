@@ -510,7 +510,7 @@ export class MainMenu {
       const room = await createRoom({
         name: L(`${acc.name} odası`, `${acc.name}'s room`),
         seats: 2,
-        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), botTakeover: true, access: 'friends' },
+        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), shield: true, access: 'friends' },
         // Ülke oyuna girerken seçilir (lobide değil)
         nation: null,
       });

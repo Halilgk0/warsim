@@ -264,12 +264,15 @@ export class LeftPanel {
 
   private head(s: Structure): string {
     const st = s.destroyed ? `<span class="bad">${L('yıkık', 'destroyed')}</span>` : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : L(`sağlam ${pct(s.hp / s.maxHp)}`, `${pct(s.hp / s.maxHp)} intact`);
+    // Çok oyunculu: sahibi oyundan ayrıldı, o dönene dek hasar almaz
+    const guard = !s.destroyed && this.game.world.teams[s.team]?.shield
+      ? ` · <span title="${L('Sahibi oyundan ayrıldı; o dönene dek hasar almaz', 'Its owner left the game; it takes no damage until they come back')}">${L('korumada', 'protected')}</span>` : '';
     return `
       <div class="panel-head">
         <button class="icon" data-act="back" title="${L('Geri (Esc)', 'Back (Esc)')}">‹</button>
         <div>
           <div class="info-title nowrap"><span class="dot" style="background:${PALETTE.teamCss[s.team]}"></span><span>${esc(s.name)}</span></div>
-          <div class="muted small">${STRUCTURE_DEFS[s.kind].name} · ${st}</div>
+          <div class="muted small">${STRUCTURE_DEFS[s.kind].name} · ${st}${guard}</div>
         </div>
       </div>
       ${s.build < 1 ? bar(s.build * 100, 'var(--warn)') : bar((s.hp / s.maxHp) * 100, hpColor((s.hp / s.maxHp) * 100))}
