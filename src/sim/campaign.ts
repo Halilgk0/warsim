@@ -13,6 +13,7 @@ import { newAirframe, type Airbase } from './structures/airbase';
 import { applyNation, botNations, nationOf, type NationId } from './nations';
 import { clamp } from '../core/math';
 import { L, count, lower } from '../i18n';
+import * as dm from './dmath';
 
 export const MAX_ENEMIES = 5;
 
@@ -199,8 +200,8 @@ function startingMine(w: World, base: Airbase): void {
   for (const r of [5000, 7500, 10000]) {
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2 + team;
-      const x = c.x + Math.cos(a) * r;
-      const z = c.z + Math.sin(a) * r;
+      const x = c.x + dm.cos(a) * r;
+      const z = c.z + dm.sin(a) * r;
       if (!w.checkPlacement(team, 'mine', x, z, 0, null, true).ok) continue;
       const d = Math.abs(oreRichness(x, z) - 0.75);
       if (!best || d < best.d) best = { x, z, d };
@@ -225,7 +226,12 @@ function startingFactory(w: World, base: Airbase): void {
   if (spot) w.addStructure(team, 'factory', w.structureName(team, 'factory'), spot.x, spot.z, 0);
 }
 
+/** Harekâtı kur (dünyanın bağlamında: rastgelelik ve kimlikler dünyanın tohumundan, rng.ts). */
 export function setupCampaign(w: World, o: CampaignOptions): void {
+  w.run(() => setupIn(w, o));
+}
+
+function setupIn(w: World, o: CampaignOptions): void {
   const n = clamp(Math.round(o.enemies), 1, MAX_ENEMIES);
   w.playerName = o.playerName;
   w.setup = { enemies: n };

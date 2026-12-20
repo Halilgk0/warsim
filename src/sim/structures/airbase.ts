@@ -10,6 +10,8 @@ import { footprintStats, groundLevel, terrainEdits } from '../terrain';
 import { pillarList } from '../pillars';
 import { PILLAR_HM_TOP } from '../pillarShapes';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { nextSimId, reserveSimId, rnd } from '../rng';
 
 export type AirframeStatus = 'ready' | 'servicing' | 'airborne';
 
@@ -62,22 +64,15 @@ export interface ApproachPlan {
   margin: number;
 }
 
-let nextAirframeId = 1;
-
-/** Video kaydı: aynı dünya yeniden kurulunca kimlikler de aynı olsun (yalnız dünya yokken çağrılır). */
-export function resetAirframeIds(): void {
-  nextAirframeId = 1;
-}
-
-/** Kayıttan yüklenen uçak gövdelerinin kimlikleriyle çakışmasın. */
+/** Kayıttan yüklenen uçak gövdelerinin kimlikleriyle çakışmasın (etkin dünyanın sayacı). */
 export function reserveAirframeIds(maxId: number): void {
-  nextAirframeId = Math.max(nextAirframeId, maxId + 1);
+  reserveSimId('airframe', maxId);
 }
 
 export function newAirframe(specId: string, team: number, skill?: number): Airframe {
   return {
-    id: nextAirframeId++, specId, team, status: 'ready', readyAt: 0, wear: 0,
-    skill: skill ?? 0.6 + Math.random() * 0.5, kills: 0, sorties: 0, aircraftId: null,
+    id: nextSimId('airframe'), specId, team, status: 'ready', readyAt: 0, wear: 0,
+    skill: skill ?? 0.6 + rnd() * 0.5, kills: 0, sorties: 0, aircraftId: null,
   };
 }
 
@@ -93,8 +88,8 @@ const MAX_APPROACHING = 2;
 export function corridorMargin(
   cx: number, cz: number, elev: number, heading: number, sign: 1 | -1, glideTan: number, dist: number,
 ): number {
-  const fx = Math.sin(heading);
-  const fz = -Math.cos(heading);
+  const fx = dm.sin(heading);
+  const fz = -dm.cos(heading);
   const dx = fx * sign;
   const dz = fz * sign;
   const tdU = -sign * (RUNWAY_HALF - TOUCHDOWN_IN);
@@ -110,8 +105,8 @@ export function corridorMargin(
 
 /** Kalkış koridorunda %6 tırmanışın araziyi aşma payı. */
 export function departureMargin(cx: number, cz: number, elev: number, heading: number, sign: 1 | -1): number {
-  const dx = Math.sin(heading) * sign;
-  const dz = -Math.cos(heading) * sign;
+  const dx = dm.sin(heading) * sign;
+  const dz = -dm.cos(heading) * sign;
   const ex = cx + dx * RUNWAY_HALF;
   const ez = cz + dz * RUNWAY_HALF;
   let margin = Infinity;
@@ -124,7 +119,7 @@ export function runwayScore(cx: number, cz: number, elev: number, heading: numbe
   let land = -Infinity;
   for (const sign of [1, -1] as const) {
     for (const deg of [4, 5.5, 7]) {
-      land = Math.max(land, corridorMargin(cx, cz, elev, heading, sign, Math.tan((deg * Math.PI) / 180), 4200) - (deg - 4) * 15);
+      land = Math.max(land, corridorMargin(cx, cz, elev, heading, sign, dm.tan((deg * Math.PI) / 180), 4200) - (deg - 4) * 15);
     }
   }
   const dep = Math.max(departureMargin(cx, cz, elev, heading, 1), departureMargin(cx, cz, elev, heading, -1));
@@ -140,13 +135,13 @@ export function runwayScore(cx: number, cz: number, elev: number, heading: numbe
 export function pillarsBlockBase(cx: number, cz: number, elev: number, heading: number, ring = 3000): boolean {
   const ps = pillarList();
   if (!ps.length) return false;
-  const fx = Math.sin(heading);
-  const fz = -Math.cos(heading);
+  const fx = dm.sin(heading);
+  const fz = -dm.cos(heading);
   for (const p of ps) {
     const e = p.r * Math.max(p.ax, 1 / p.ax);
     const dx = p.x - cx;
     const dz = p.z - cz;
-    const d = Math.hypot(dx, dz) - e;
+    const d = dm.hypot2(dx, dz) - e;
     if (d > 10000) continue;
     const top = p.base + p.tall * PILLAR_HM_TOP - elev;
     if (top < 30) continue;
@@ -204,11 +199,11 @@ export class Airbase {
   constructor(readonly s: Structure) {}
 
   get dirX(): number {
-    return Math.sin(this.s.heading);
+    return dm.sin(this.s.heading);
   }
 
   get dirZ(): number {
-    return -Math.cos(this.s.heading);
+    return -dm.cos(this.s.heading);
   }
 
   /** Pist koordinatından dünya noktası. u: merkezden pist boyunca, v: sağa. */
@@ -241,7 +236,7 @@ export class Airbase {
     outer: for (const deg of [4, 5.5, 7]) {
       for (const dist of [5500, 4200, 3200]) {
         for (const sign of [1, -1] as const) {
-          const glideTan = Math.tan((deg * Math.PI) / 180);
+          const glideTan = dm.tan((deg * Math.PI) / 180);
           const margin = corridorMargin(cx, cz, elev, this.s.heading, sign, glideTan, dist);
           const plan: ApproachPlan = { sign, finalDist: dist, glideTan, margin };
           if (!best || (best.margin < 0 && margin > best.margin)) best = plan;
@@ -286,8 +281,8 @@ export class Airbase {
       let bestMax = Infinity;
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2;
-        const x = this.s.pos.x + Math.cos(a) * 3800;
-        const z = this.s.pos.z + Math.sin(a) * 3800;
+        const x = this.s.pos.x + dm.cos(a) * 3800;
+        const z = this.s.pos.z + dm.sin(a) * 3800;
         const st = footprintStats(x, z, 2200, 2200, 0);
         if (st.outside) continue;
         if (st.max < bestMax) {

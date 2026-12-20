@@ -5,6 +5,7 @@
 // kalıbı modelin kendisinden (64×64, daire uzayında, hücre içinin en yükseği): uçak görünen kayaya çarpar.
 
 import { PILLAR_HM, PILLAR_HM_TOP, PILLAR_SHAPES, type PillarKind } from './pillarShapes';
+import * as dm from './dmath';
 
 export interface Pillar {
   x: number;
@@ -83,15 +84,15 @@ export function pillarList(): readonly Pillar[] {
 export function pillarLocal(p: Pillar, x: number, z: number): [number, number] {
   const dx = x - p.x;
   const dz = z - p.z;
-  const c = Math.cos(p.rot);
-  const s = Math.sin(p.rot);
+  const c = dm.cos(p.rot);
+  const s = dm.sin(p.rot);
   return [(c * dx + s * dz) * p.ax, (-s * dx + c * dz) / p.ax];
 }
 
 /** Sütuna göre uzaklık (1 = dış elips). */
 export function pillarDist(p: Pillar, x: number, z: number): number {
   const [a, b] = pillarLocal(p, x, z);
-  return Math.hypot(a, b) / p.r;
+  return dm.hypot2(a, b) / p.r;
 }
 
 /** Biçimin bu noktadaki üst yüzeyi (boy payı; kaya yoksa −1). Komşu dört hücrenin en yükseği: kenarda uçak kayaya erken çarpar, geç değil. */

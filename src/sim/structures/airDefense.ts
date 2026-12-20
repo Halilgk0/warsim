@@ -18,8 +18,10 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { Research } from '../tech';
 import { lineOfSight } from '../terrain';
 import { visibility } from '../ai/perception';
-import { DEG, G, gauss, rand } from '../../core/math';
+import { DEG, G } from '../../core/math';
 import { L, lower } from '../../i18n';
+import * as dm from '../dmath';
+import { gauss, rand, rnd } from '../rng';
 
 const NEED_RESEARCH = L('Araştırma gerekli', 'Research required');
 const BUSY = L('Başka iş sürüyor', 'Another job is in progress');
@@ -32,7 +34,7 @@ import { AA_WEAPONS, AA_WEAPON_ORDER, flightTime, shellDrag, type AAWeaponDef, t
 function shellDrop(w: AAWeaponDef, t: number): number {
   const T = 1 / (shellDrag(w) * w.muzzleVel);
   const u = t + T;
-  return G * ((u * u - T * T) / 4 - ((T * T) / 2) * Math.log(u / T));
+  return G * ((u * u - T * T) / 4 - ((T * T) / 2) * dm.log(u / T));
 }
 
 /** Batarya seviyesi yükseltme: gereken araştırma, süre ve maliyet (seviye 2, 3, 4; 2026-11-11'de ×1,5). */
@@ -131,7 +133,7 @@ export class AASite {
   readonly sensors = new Set<AASensorId>();
   job: UpgradeJob | null = null;
   /** Mürettebat eğitimi (0.8 … 1.2). */
-  crew = 0.8 + Math.random() * 0.4;
+  crew = 0.8 + rnd() * 0.4;
   /** Takım geneli araştırmaların çarpanları (topçu okulu, gelişmiş mühimmat). */
   private crewMul = 1;
   private ammoMul = 1;
@@ -181,7 +183,7 @@ export class AASite {
     if (this.mounts.length >= 8) return;
     let p = pit ?? 0;
     if (pit === undefined) while (this.mounts.some((m) => m.pit === p)) p++;
-    this.mounts.push({ pit: p, weapon: w, cooldown: Math.random(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 });
+    this.mounts.push({ pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 });
   }
 
   /** Silah çukurunun batarya merkezine göre yeri (m): komuta mevzisi çevresinde altıgen düzen. */
@@ -189,10 +191,10 @@ export class AASite {
     if (i >= 6) {
       // 4. seviyenin iki ek yuvası dış halkada
       const a = (i === 6 ? 0.5 : 3.64) + Math.PI / 6;
-      return [Math.cos(a) * 66, Math.sin(a) * 66];
+      return [dm.cos(a) * 66, dm.sin(a) * 66];
     }
     const a = (i / 6) * Math.PI * 2 + 0.5;
-    return [Math.cos(a) * 42, Math.sin(a) * 42];
+    return [dm.cos(a) * 42, dm.sin(a) * 42];
   }
 
   options(research: Research): UpgradeOption[] {
@@ -330,7 +332,7 @@ export class AASite {
       m.cooldown = Math.max(m.cooldown - dt, -0.05);
       m.retarget -= dt;
       if (m.retarget <= 0) {
-        m.retarget = 0.5 + Math.random() * 0.3;
+        m.retarget = 0.5 + rnd() * 0.3;
         const t = this.pickTarget(world, s, w, m.targetId);
         if (t?.id !== m.targetId) {
           m.targetId = t?.id ?? null;
@@ -350,14 +352,14 @@ export class AASite {
       this.leadPoint(_gun, tgt, w, _aim);
       _dir.subVectors(_aim, _gun);
       // Namlu dönüş hızıyla sınırlı: hızla yakından geçen uçağa yetişemez (alçak taarruzun uçaksavara karşı üstünlüğü)
-      const wantYaw = Math.atan2(_dir.x, -_dir.z);
-      const wantPitch = Math.atan2(_dir.y, Math.hypot(_dir.x, _dir.z));
+      const wantYaw = dm.atan2(_dir.x, -_dir.z);
+      const wantPitch = dm.atan2(_dir.y, dm.hypot2(_dir.x, _dir.z));
       const step = w.slew * DEG * dt;
       const dy = wrapPi(wantYaw - m.yaw);
       const dp = wantPitch - m.pitch;
       m.yaw = wrapPi(m.yaw + Math.max(-step, Math.min(step, dy)));
       m.pitch += Math.max(-step, Math.min(step, dp));
-      const off = Math.hypot(wrapPi(wantYaw - m.yaw) * Math.cos(wantPitch), wantPitch - m.pitch);
+      const off = dm.hypot2(wrapPi(wantYaw - m.yaw) * dm.cos(wantPitch), wantPitch - m.pitch);
       if (m.acquire > 0) {
         m.acquire -= dt;
         continue;

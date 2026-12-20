@@ -25,6 +25,8 @@ import { isCrippled } from '../aircraft/damage';
 import { groundLevel } from '../terrain';
 import { DEG, G, UP, angleBetween, clamp } from '../../core/math';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { rnd } from '../rng';
 
 const _rel = new Vector3();
 const _los = new Vector3();
@@ -134,7 +136,7 @@ function breakGap(ac: Aircraft, tgt: Aircraft, out: Vector3): void {
   for (const [yawD, pitchD] of BREAK_DIRS) {
     const yaw = yawD * side * DEG;
     const pitch = pitchD * DEG;
-    _d.copy(ac.fwd).multiplyScalar(Math.cos(yaw)).addScaledVector(_r, Math.sin(yaw)).multiplyScalar(Math.cos(pitch)).addScaledVector(_u, Math.sin(pitch)).normalize();
+    _d.copy(ac.fwd).multiplyScalar(dm.cos(yaw)).addScaledVector(_r, dm.sin(yaw)).multiplyScalar(dm.cos(pitch)).addScaledVector(_u, dm.sin(pitch)).normalize();
     const theta = Math.max(angleBetween(ac.fwd, _d), 1e-3);
     _p.copy(ac.pos);
     let minD = Infinity;
@@ -146,7 +148,7 @@ function breakGap(ac: Aircraft, tgt: Aircraft, out: Vector3): void {
       for (const b of members) {
         if (!b.airborne) continue;
         b.velocity(_av);
-        const d = Math.hypot(b.pos.x + _av.x * t - _p.x, b.pos.y + _av.y * t - _p.y, b.pos.z + _av.z * t - _p.z);
+        const d = dm.hypot3(b.pos.x + _av.x * t - _p.x, b.pos.y + _av.y * t - _p.y, b.pos.z + _av.z * t - _p.z);
         if (d < minD) minD = d;
       }
     }
@@ -206,7 +208,7 @@ function extendFrom(ac: Aircraft, brain: Brain, opp: Aircraft, R: number, cmd: F
   const behind = ac.fwd.dot(_tmp) < -0.2;
   let hx = behind ? ac.fwd.x : ac.fwd.x - _tmp.x * 0.5;
   let hz = behind ? ac.fwd.z : ac.fwd.z - _tmp.z * 0.5;
-  const l = Math.hypot(hx, hz) || 1;
+  const l = dm.hypot2(hx, hz) || 1;
   hx /= l;
   hz /= l;
   const vf = ac.speed / vmaxHere(ac);
@@ -258,7 +260,7 @@ export function gunSolution(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: numbe
   out.subVectors(_aim, ac.pos).normalize();
   cs.aimNoiseTime -= dt;
   if (cs.aimNoiseTime <= 0) {
-    cs.aimNoiseTime = 0.4 + Math.random() * 0.6;
+    cs.aimNoiseTime = 0.4 + rnd() * 0.6;
     const wounded = ac.damage.pilot === 1 ? 1.6 : 1;
     // Kafa kafaya: saniyede ~250 m kapanan hedefe nişan onda birkaç saniyelik, pilot çarpışma korkusuyla erken kırar
     _tmp.subVectors(ac.pos, tgt.pos).normalize();
@@ -268,16 +270,16 @@ export function gunSolution(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: numbe
     const k = (wounded * facing * buffet * ac.mods.aimMul * ac.belt.aim) / ac.skill;
     // Takip titremesi (arkadan atışta küçük) + öndelik tahmini hatası (sapmalı atışta büyür): savaşta pilotların
     // çoğu öndeliği yanlış kestirdi; jiroskoplu nişangâh (aimMul) ikisini de azaltır
-    const mag = 0.6 * DEG * k * Math.random();
-    cs.aimNoiseGoal.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).setLength(mag);
+    const mag = 0.6 * DEG * k * rnd();
+    cs.aimNoiseGoal.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).setLength(mag);
     _tmp.subVectors(tgt.pos, ac.pos).normalize();
     const lead = angleBetween(_tmp, out);
     if (lead > 1e-3) {
-      _tmp.subVectors(out, _tmp).normalize().multiplyScalar(lead * (Math.random() - 0.5) * 0.5 * k);
+      _tmp.subVectors(out, _tmp).normalize().multiplyScalar(lead * (rnd() - 0.5) * 0.5 * k);
       cs.aimNoiseGoal.add(_tmp);
     }
   }
-  cs.aimNoise.lerp(cs.aimNoiseGoal, 1 - Math.exp(-dt * 3));
+  cs.aimNoise.lerp(cs.aimNoiseGoal, 1 - dm.exp(-dt * 3));
   out.add(cs.aimNoise).normalize();
   return angleBetween(ac.fwd, out);
 }
@@ -294,7 +296,7 @@ function tryFire(ac: Aircraft, brain: Brain, tgt: Aircraft, aimErr: number, R: n
   // Kafa kafaya avcıya pencere kısa. Büyük bombardıman uçağına önden saldırıda atış ~700 m'de açılır: ~250 m/sn
   // yaklaşmada ateş penceresi zaten iki saniyeyi bulmaz
   const fireRange = headOn ? (tgt.spec.role === 'bomber' ? Math.min(gun.range, Math.max(open, 700)) : open * 0.65) : open;
-  const cone = Math.max(2.5 * DEG, Math.atan2(tgt.spec.size * 1.2, R));
+  const cone = Math.max(2.5 * DEG, dm.atan2(tgt.spec.size * 1.2, R));
   if (R < fireRange && !(headOn && R < 150) && aimErr < cone) {
     brain.fireGuns = true;
     brain.aimRange = headOn ? 0 : R;
@@ -446,9 +448,9 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
     if (cs.headOnShoot === null) {
       // Avcıya karşı kafa kafaya atış kumardır: çoğu pilot kaçındı. Ateş gücü (rakibi düşürme hızı) ve sağlamlık
       // üstünlüğü olan daha istekliydi (P-47'nin sekiz 12,7 mm'si ve önündeki büyük radyal motor).
-      const bold = fortress ? 1 : tgt.spec.role !== 'fighter' ? 0.85 : clamp(0.1 + 0.12 * ac.skill + 0.15 * Math.log(headOnEdge(ac, tgt)), 0.05, 0.6);
-      cs.headOnShoot = Math.random() < bold;
-      cs.leadSide = Math.random() < 0.5 ? -1 : 1;
+      const bold = fortress ? 1 : tgt.spec.role !== 'fighter' ? 0.85 : clamp(0.1 + 0.12 * ac.skill + 0.15 * dm.log(headOnEdge(ac, tgt)), 0.05, 0.6);
+      cs.headOnShoot = rnd() < bold;
+      cs.leadSide = rnd() < 0.5 ? -1 : 1;
     }
   } else if (!headOn) cs.headOnShoot = null;
   // Usta pilot G sınırına ve tutunma kaybının eşiğine daha çok yaklaşır
@@ -473,7 +475,7 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
     const behind = ac.fwd.dot(_los) < -0.2;
     let hx = behind ? ac.fwd.x : ac.fwd.x - _los.x * 0.4;
     let hz = behind ? ac.fwd.z : ac.fwd.z - _los.z * 0.4;
-    const l = Math.hypot(hx, hz) || 1;
+    const l = dm.hypot2(hx, hz) || 1;
     hx /= l;
     hz /= l;
     _tmp.subVectors(ac.pos, tgt.pos).normalize();
@@ -527,7 +529,7 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
       const v = Math.max(ac.speed, 110);
       const nT = energyG(ac);
       const span = clamp((2 * v * v) / (G * Math.sqrt(nT * nT - 1)) + 400, 1600, 3200);
-      const parallel = (ac.fwd.x * bhx + ac.fwd.z * bhz) / (Math.hypot(ac.fwd.x, ac.fwd.z) || 1);
+      const parallel = (ac.fwd.x * bhx + ac.fwd.z * bhz) / (dm.hypot2(ac.fwd.x, ac.fwd.z) || 1);
       cs.boxTime += dt;
       // Geçiş biter: hedefi aştı, ~380 m'ye geldi (çarpışmamak ve kutunun içinden geçmemek için kopuş, bkz. breakGap)
       // ya da karşıdan çıktı (yandan geçen avcı kutunun tüm yan silahlarına hedef olur)
@@ -728,7 +730,7 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
     else _home.copy(ac.pos).addScaledVector(_los, -5000);
     const hx = _home.x - ac.pos.x;
     const hz = _home.z - ac.pos.z;
-    const l = Math.hypot(hx, hz) || 1;
+    const l = dm.hypot2(hx, hz) || 1;
     cmd.dir.set(hx / l - _los.x * 0.6, -0.15, hz / l - _los.z * 0.6);
     brain.status = L('Hasarlı: savaştan kopuyor', 'Damaged: disengaging');
   } else if (runWeave) {
@@ -739,18 +741,18 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
       hx -= _los.x;
       hz -= _los.z;
     }
-    const l = Math.hypot(hx, hz) || 1;
+    const l = dm.hypot2(hx, hz) || 1;
     hx /= l;
     hz /= l;
     cs.jinkTime -= dt;
     if (cs.jinkTime <= 0) {
-      cs.jinkTime = 1 + Math.random() * 0.8;
+      cs.jinkTime = 1 + rnd() * 0.8;
       cs.leadSide = -cs.leadSide;
     }
     // ±15° zikzak; yere yakın değilse hafif alçalarak hızlan
     const a = 0.27 * cs.leadSide;
-    const c = Math.cos(a);
-    const sn = Math.sin(a);
+    const c = dm.cos(a);
+    const sn = dm.sin(a);
     cmd.dir.set(hx * c - hz * sn, agl > 400 ? -0.06 : 0.02, hx * sn + hz * c);
     cmd.maxG = Math.min(2.5, s.nMax);
     cmd.liftUse = 0.8;
@@ -771,7 +773,7 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
     if (steep) {
       const hx = -_los.x;
       const hz = -_los.z;
-      const l = Math.hypot(hx, hz) || 1;
+      const l = dm.hypot2(hx, hz) || 1;
       cmd.dir.set(hx / l, -0.55, hz / l);
       cmd.maxG = s.nMax * 0.75;
       brain.status = L('Savunma: dik dalışla kopma', 'Defensive: steep dive to break away');
@@ -795,7 +797,7 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
   } else if (diveAway && !climbAway) {
     const hx = -_los.x;
     const hz = -_los.z;
-    const l = Math.hypot(hx, hz) || 1;
+    const l = dm.hypot2(hx, hz) || 1;
     cmd.dir.set(hx / l, agl > 1800 ? -0.6 : -0.3, hz / l);
     cmd.maxG = s.nMax * 0.7;
     brain.status = L('Savunma: dalarak uzaklaşıyor', 'Defensive: diving away');
@@ -825,8 +827,8 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
   cs.jinkTime -= dt;
   if (R < 900 && threatAta < 8 * DEG && !runWeave && !(negG && R > 250) && !(climbAway && R > 600) && !(diveAway && R > 500) && !(faster && R > 400)) {
     if (cs.jinkTime <= 0) {
-      cs.jinkTime = 0.6 + Math.random() * 0.9;
-      cs.jinkDir.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.7, Math.random() - 0.5);
+      cs.jinkTime = 0.6 + rnd() * 0.9;
+      cs.jinkDir.set(rnd() - 0.5, (rnd() - 0.5) * 0.7, rnd() - 0.5);
       cs.jinkDir.addScaledVector(ac.fwd, -cs.jinkDir.dot(ac.fwd));
       if (cs.jinkDir.lengthSq() < 1e-6) cs.jinkDir.copy(ac.upv);
       cs.jinkDir.normalize();

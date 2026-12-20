@@ -25,6 +25,7 @@ import { MAP_SIZE } from './mapData';
 import { makeFbm, terrainHeight } from './terrain';
 import { clamp, smoothstep } from '../core/math';
 import { L, LOCALE } from '../i18n';
+import * as dm from './dmath';
 
 export const CURRENCY = 'kr';
 
@@ -221,7 +222,7 @@ export function oreRichness(x: number, z: number): number {
   const small = fbmOre2(x / 2200, z / 2200);
   const h = terrainHeight(x, z);
   const hill = 1 + 0.15 * smoothstep(250, 1200, h);
-  const v = Math.pow(clamp(big + small * 0.35 - 0.2, 0, 1), 1.5) * 3.6 * hill;
+  const v = dm.pow(clamp(big + small * 0.35 - 0.2, 0, 1), 1.5) * 3.6 * hill;
   return clamp(0.1 + v, 0.1, 2.2);
 }
 

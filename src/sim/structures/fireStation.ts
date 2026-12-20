@@ -10,6 +10,8 @@ import type { World } from '../world';
 import type { Structure, StructureKind } from './structure';
 import { LOT_LINE, ROAD_REACH, roadHitsRect, roadPath, type Road, type RoadPoint } from '../roads';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { nextSimId, rnd } from '../rng';
 
 /** Seviyeye göre kadro, kapsama yarıçapı (m) ve o seviyeye çıkmanın bedeli (kr). */
 export const FIRE_STAFF = [0, 4, 6, 8];
@@ -36,7 +38,7 @@ export function roadLinked(world: World, s: Structure): boolean {
  */
 export function stationReaches(world: World, st: Structure, s: Structure): boolean {
   if (!st.fire || !st.active || st.team !== s.team || st === s) return false;
-  if (Math.hypot(st.pos.x - s.pos.x, st.pos.z - s.pos.z) > st.fire.radius) return false;
+  if (dm.hypot2(st.pos.x - s.pos.x, st.pos.z - s.pos.z) > st.fire.radius) return false;
   const mine = linkedRoads(world, st).map((r) => world.roadComponent(r.id));
   if (!mine.length) return false;
   return linkedRoads(world, s).some((r) => mine.includes(world.roadComponent(r.id)));
@@ -81,8 +83,6 @@ export interface FireCrew {
   wait: number;
 }
 
-let nextCrew = 1;
-
 export class FireStation {
   level: 1 | 2 | 3 = 1;
   /** Süren seviye yükseltmesi. */
@@ -92,7 +92,7 @@ export class FireStation {
   selfCrew = 0;
   /** Toplam onarılan bina (istatistik). */
   repaired = 0;
-  private timer = Math.random();
+  private timer = rnd();
 
   get staff(): number {
     return FIRE_STAFF[this.level];
@@ -195,7 +195,7 @@ export class FireStation {
       // İtfaiye üstlenince elle (tam fiyatlı) onarım kapanır: ikisi birden ödenmesin
       o.repairing = false;
       const path = roadPath(world.roads, s.team, s.pos.x, s.pos.z, o.pos.x, o.pos.z);
-      const c: FireCrew = { id: nextCrew++, targetId: o.id, people: n, big: n >= 3, state: 'out', path, seg: 0, t: 0, x: path[0].x, z: path[0].z, heading: 0, wait: sent++ * 4 };
+      const c: FireCrew = { id: nextSimId('crew'), targetId: o.id, people: n, big: n >= 3, state: 'out', path, seg: 0, t: 0, x: path[0].x, z: path[0].z, heading: 0, wait: sent++ * 4 };
       this.advance(c, 0);
       this.crews.push(c);
       if (free <= 0) break;
@@ -216,7 +216,7 @@ export class FireStation {
     while (c.seg < c.path.length - 1) {
       const a = c.path[c.seg];
       const b = c.path[c.seg + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const len = dm.hypot2(b.x - a.x, b.z - a.z);
       if (len < 0.01) {
         c.seg++;
         c.t = 0;
@@ -227,7 +227,7 @@ export class FireStation {
       dist -= step;
       c.x = a.x + ((b.x - a.x) * c.t) / len;
       c.z = a.z + ((b.z - a.z) * c.t) / len;
-      c.heading = Math.atan2(b.x - a.x, b.z - a.z);
+      c.heading = dm.atan2(b.x - a.x, b.z - a.z);
       if (c.t < len - 1e-6) return false;
       c.seg++;
       c.t = 0;

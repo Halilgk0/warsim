@@ -17,6 +17,7 @@ import { groundLevel } from '../terrain';
 import { sigma, soundSpeed } from '../atmosphere';
 import { dragAt, fuelFlowAt, liftLimitG, pitchAuthority, rollRateAt, stallSpeedAt, sustainableLoad, thrustAt, wepFactor } from './aero';
 import { DEG, G, clamp, moveToward, rotateByAngularVelocity } from '../../core/math';
+import * as dm from '../dmath';
 
 /** Flap + iniş takımı açıkken parazit sürükleme çarpanı (takım ≈ +0,02, tam flap ≈ +0,03 Cd0). */
 export const FLAP_DRAG = 3.2;
@@ -350,8 +351,8 @@ export function stepGround(ac: Aircraft, dt: number, rotating: boolean): void {
   const drag = dragAt(s, Math.max(ac.speed, 0.1), h, 0, mass, ctl.flaps ? s.flapDrag ?? FLAP_DRAG : 1);
   ac.speed = Math.max(0, ac.speed + ((thrust - friction - drag) / mass) * dt);
   const hd = ac.groundHeading;
-  ac.pos.x += Math.sin(hd) * ac.speed * dt;
-  ac.pos.z -= Math.cos(hd) * ac.speed * dt;
+  ac.pos.x += dm.sin(hd) * ac.speed * dt;
+  ac.pos.z -= dm.cos(hd) * ac.speed * dt;
   ac.pos.y = groundLevel(ac.pos.x, ac.pos.z) + gearHeight(s);
   let pitch = 0;
   if (s.tailDragger) pitch = groundAngle(s) * (1 - clamp(ac.speed / (stallSpeed(ac) * 0.75), 0, 1));

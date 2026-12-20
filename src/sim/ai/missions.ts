@@ -4,6 +4,7 @@ import { loadoutAllowed } from '../aircraft/stores';
 import type { BeltId } from '../aircraft/ammo';
 import type { FormationType } from './formation';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 
 export type MissionType = 'cap' | 'sweep' | 'intercept' | 'escort' | 'levelBomb' | 'diveBomb' | 'attack' | 'ferry';
 export type Roe = 'free' | 'defensive' | 'avoid';
@@ -282,13 +283,13 @@ export function filletPath<T extends { x: number; z: number }>(pts: T[], radius 
   const out: { x: number; z: number }[] = [{ x: pts[0].x, z: pts[0].z }];
   for (let i = 1; i < pts.length - 1; i++) {
     const a = pts[i - 1], p = pts[i], b = pts[i + 1];
-    const l1 = Math.hypot(a.x - p.x, a.z - p.z), l2 = Math.hypot(b.x - p.x, b.z - p.z);
+    const l1 = dm.hypot2(a.x - p.x, a.z - p.z), l2 = dm.hypot2(b.x - p.x, b.z - p.z);
     if (l1 < 1 || l2 < 1) { out.push({ x: p.x, z: p.z }); continue; }
     const u1x = (a.x - p.x) / l1, u1z = (a.z - p.z) / l1, u2x = (b.x - p.x) / l2, u2z = (b.z - p.z) / l2;
     const cos = Math.max(-1, Math.min(1, u1x * u2x + u1z * u2z));
-    const th = Math.acos(cos); // iç açı: 180° düz
+    const th = dm.acos(cos); // iç açı: 180° düz
     if (th > Math.PI - 0.05) { out.push({ x: p.x, z: p.z }); continue; }
-    const t = Math.min(radius / Math.tan(th / 2), 0.45 * Math.min(l1, l2));
+    const t = Math.min(radius / dm.tan(th / 2), 0.45 * Math.min(l1, l2));
     const s0 = { x: p.x + u1x * t, z: p.z + u1z * t }, s1 = { x: p.x + u2x * t, z: p.z + u2z * t };
     for (let k = 0; k <= steps; k++) {
       const q = k / steps, m = 1 - q;

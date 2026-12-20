@@ -6,6 +6,7 @@ import { groundLevel } from '../terrain';
 import { pillarList } from '../pillars';
 import { PILLAR_HM_TOP } from '../pillarShapes';
 import { clamp } from '../../core/math';
+import * as dm from '../dmath';
 
 // Tırmanış gücüne göre engel (2026-12-03, Kanyonlar herkese açılmadan önce; ölçüm tools/sim/harita_alcak): arazi takibi
 // 1,2–2,6 km, seyir 1,5–4 km ileriye bakıyordu. Yüklü He 111 alçakta %3–4 ile tırmanır: 150 m'lik sırtı aşmak 4–5 km ister;
@@ -95,7 +96,7 @@ function avoidAround(
   const blockedAt = worstAt;
   let fx = ac.fwd.x;
   let fz = ac.fwd.z;
-  const fl = Math.hypot(fx, fz) || 1;
+  const fl = dm.hypot2(fx, fz) || 1;
   fx /= fl;
   fz /= fl;
   let best = -Infinity;
@@ -104,8 +105,8 @@ function avoidAround(
   let lx = hx;
   let lz = hz;
   for (const ang of AROUND) {
-    const c = Math.cos(ang);
-    const s = Math.sin(ang);
+    const c = dm.cos(ang);
+    const s = dm.sin(ang);
     const ax = hx * c - hz * s;
     const az = hx * s + hz * c;
     const need = needAlong(ac.pos.x, ac.pos.z, ax, az, far, step, grad, 0) + margin;
@@ -149,11 +150,11 @@ function avoidAround(
 export function headingWithAlt(
   out: Vector3, ac: Aircraft, hx: number, hz: number, alt: number, gain = 0.0012, terrainMargin = 250, ahead = false,
 ): Vector3 {
-  if (Math.hypot(hx, hz) < 1e-3) {
+  if (dm.hypot2(hx, hz) < 1e-3) {
     hx = ac.fwd.x;
     hz = ac.fwd.z;
   }
-  const l = Math.hypot(hx, hz) || 1;
+  const l = dm.hypot2(hx, hz) || 1;
   hx /= l;
   hz /= l;
   if (terrainMargin > 0 && ahead) {
@@ -199,7 +200,7 @@ export function routeTo(out: Vector3, ac: Aircraft, hx: number, hz: number, alt:
  * Kontur uçuşu: doğrudan rota yüksek bir sırta çıkıyorsa, rotadan fazla sapmadan daha alçak vadiye kay.
  */
 export function terrainFollow(out: Vector3, ac: Aircraft, hx: number, hz: number, agl: number, contour = true): Vector3 {
-  const dist = Math.hypot(hx, hz);
+  const dist = dm.hypot2(hx, hz);
   let l = dist || 1;
   hx /= l;
   hz /= l;
@@ -207,8 +208,8 @@ export function terrainFollow(out: Vector3, ac: Aircraft, hx: number, hz: number
   let ridge = ridgeAlong(ac.pos.x, ac.pos.z, hx, hz, look, 200);
   if (contour) {
     for (const ang of [-0.45, 0.45, -0.25, 0.25]) {
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
+      const c = dm.cos(ang);
+      const s = dm.sin(ang);
       const ax = hx * c - hz * s;
       const az = hx * s + hz * c;
       const r = ridgeAlong(ac.pos.x, ac.pos.z, ax, az, look, 200);
@@ -217,7 +218,7 @@ export function terrainFollow(out: Vector3, ac: Aircraft, hx: number, hz: number
         ridge = r;
         hx = hx * 0.35 + ax * 0.65;
         hz = hz * 0.35 + az * 0.65;
-        l = Math.hypot(hx, hz) || 1;
+        l = dm.hypot2(hx, hz) || 1;
         hx /= l;
         hz /= l;
       }
@@ -245,7 +246,7 @@ export function terrainFollow(out: Vector3, ac: Aircraft, hx: number, hz: number
 export function orbitDir(out: Vector3, ac: Aircraft, center: Vector3, radius: number, alt: number): Vector3 {
   const rx = ac.pos.x - center.x;
   const rz = ac.pos.z - center.z;
-  const d = Math.hypot(rx, rz) || 1;
+  const d = dm.hypot2(rx, rz) || 1;
   const nx = rx / d;
   const nz = rz / d;
   const k = clamp((radius - d) / radius, -1, 1) * 1.5;
@@ -254,5 +255,5 @@ export function orbitDir(out: Vector3, ac: Aircraft, center: Vector3, radius: nu
 
 /** Yatay mesafe. */
 export function dist2(a: { x: number; z: number }, b: { x: number; z: number }): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
+  return dm.hypot2(a.x - b.x, a.z - b.z);
 }

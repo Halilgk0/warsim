@@ -12,6 +12,8 @@ import { MISSION_NAMES, type FlightTask, type MissionPlan } from './missions';
 import { formationSpacing, slotOffset, slotWorld } from './formation';
 import { isCrippled } from '../aircraft/damage';
 import { L, lower } from '../../i18n';
+import * as dm from '../dmath';
+import { nextSimId, rnd } from '../rng';
 
 export type FlightPhase = 'ground' | 'formup' | 'enroute' | 'action' | 'egress' | 'rtb' | 'landing' | 'done';
 
@@ -45,13 +47,6 @@ const LOITER_RANGE = 30000;
  */
 export const GUIDED_RESERVE = 150;
 
-let nextId = 1;
-
-/** Video kaydı: aynı dünya yeniden kurulunca kimlikler de aynı olsun (yalnız dünya yokken çağrılır). */
-export function resetFlightIds(): void {
-  nextId = 1;
-}
-
 /** Uçak saldırı geçişinin ortasında (dalışta, dalıştan çıkışta ya da taarruzun tırmanışında): yarıda kesilmez. */
 export function midPass(ac: Aircraft): boolean {
   const st = ac.brain.attack;
@@ -59,7 +54,7 @@ export function midPass(ac: Aircraft): boolean {
 }
 
 export class FlightGroup {
-  readonly id = nextId++;
+  readonly id = nextSimId('flight');
   readonly members: Aircraft[] = [];
   phase: FlightPhase = 'ground';
   phaseStart = 0;
@@ -236,7 +231,7 @@ export class FlightGroup {
     let bestD = Infinity;
     const consider = (e: Aircraft | undefined, maxD: number) => {
       if (!e || !e.airborne || e.team === this.team) return;
-      const d = Math.hypot(e.pos.x - est.x, e.pos.z - est.z);
+      const d = dm.hypot2(e.pos.x - est.x, e.pos.z - est.z);
       if (d < maxD && d < bestD) {
         bestD = d;
         best = e;
@@ -378,7 +373,7 @@ export class FlightGroup {
           this.endRoute(world);
           break;
         }
-        const d = Math.hypot(wp.x - leader.pos.x, wp.z - leader.pos.z);
+        const d = dm.hypot2(wp.x - leader.pos.x, wp.z - leader.pos.z);
         if (d < (p.lowLevel ? 900 : 1500)) {
           this.routeIndex++;
           if (this.routeIndex >= this.route.length) this.endRoute(world);
@@ -390,7 +385,7 @@ export class FlightGroup {
         break;
       case 'egress': {
         const tp = world.missionTargetPos(this);
-        const far = !leader || !tp || Math.hypot(tp.x - leader.pos.x, tp.z - leader.pos.z) > 7000;
+        const far = !leader || !tp || dm.hypot2(tp.x - leader.pos.x, tp.z - leader.pos.z) > 7000;
         if (far || t - this.phaseStart > 60) this.setPhase('rtb', world);
         break;
       }
@@ -404,7 +399,7 @@ export class FlightGroup {
             base = alt;
           }
         }
-        if (base && leader && Math.hypot(base.s.pos.x - leader.pos.x, base.s.pos.z - leader.pos.z) < 7000) {
+        if (base && leader && dm.hypot2(base.s.pos.x - leader.pos.x, base.s.pos.z - leader.pos.z) < 7000) {
           this.beginLanding(world, base);
         }
         break;
@@ -416,7 +411,7 @@ export class FlightGroup {
 
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {
-      this.assignTimer = 0.8 + Math.random() * 0.3;
+      this.assignTimer = 0.8 + rnd() * 0.3;
       this.assignTargets(world);
     }
   }
@@ -477,7 +472,7 @@ export class FlightGroup {
    */
   /** Kovalama sınırının ölçüldüğü uzaklık: alarm kolunda kalktığı üsten, yoksa en yakın yapımızdan. */
   private leashDist(world: World, pos: Vector3): number {
-    return this.leashFrom ? Math.hypot(pos.x - this.leashFrom.x, pos.z - this.leashFrom.z) : world.distToTeam(this.team, pos);
+    return this.leashFrom ? dm.hypot2(pos.x - this.leashFrom.x, pos.z - this.leashFrom.z) : world.distToTeam(this.team, pos);
   }
 
   private loiter(world: World, prev: string): boolean {
@@ -541,7 +536,7 @@ export class FlightGroup {
         // Arama: iz eskidi ve kol tahmini konuma vardı
         if (age > 8 && leader) {
           const est = this.trackEstimate(t, _est);
-          if (this.searchStart < 0 && Math.hypot(est.x - leader.pos.x, est.z - leader.pos.z) < 3500) this.searchStart = t;
+          if (this.searchStart < 0 && dm.hypot2(est.x - leader.pos.x, est.z - leader.pos.z) < 3500) this.searchStart = t;
         } else this.searchStart = -1;
         if (!this.engaged && ((this.searchStart >= 0 && t - this.searchStart > 180) || age > 900)) {
           this.setPhase('egress', world, L('hedef bulunamadı', 'target not found'));
@@ -623,7 +618,7 @@ export class FlightGroup {
         switch (p.type) {
           case 'cap': {
             const c0 = p.targetPos;
-            ok = threatening || (!!c0 && Math.hypot(e.pos.x - c0.x, e.pos.z - c0.z) < p.patrolRadius * 1.8);
+            ok = threatening || (!!c0 && dm.hypot2(e.pos.x - c0.x, e.pos.z - c0.z) < p.patrolRadius * 1.8);
             break;
           }
           case 'sweep':
@@ -632,7 +627,7 @@ export class FlightGroup {
           case 'intercept': {
             const est = this.trackEstimate(t, _est);
             ok = e.id === p.targetAircraftId || threatening || (e.flight !== null && e.flight.id === this.interceptFlightId) ||
-              Math.hypot(e.pos.x - est.x, e.pos.z - est.z) < 8000;
+              dm.hypot2(e.pos.x - est.x, e.pos.z - est.z) < 8000;
             break;
           }
           case 'escort':

@@ -9,6 +9,7 @@ import { makeFbm } from '../core/noise';
 import { clamp, smoothstep } from '../core/math';
 import { LAND_POINTS, MAP_BASE } from './mapData';
 import { pickShape, pillarLocal, type Pillar } from './pillars';
+import * as dm from './dmath';
 
 const HALF = MAP_BASE / 2;
 
@@ -29,7 +30,7 @@ const fbmSlick = makeFbm(4409, 3);
 
 /** Ana kanyonun ekseni: batıdan doğuya kıvrılır (taban koordinatı). */
 export function canyonZ(X: number): number {
-  return 14000 * Math.sin(X / 23000 + 0.6) + 6000 * Math.sin(X / 8300 + 2.1) + 22000 * Math.sin(X / 61000 - 0.4) - 6000;
+  return 14000 * dm.sin(X / 23000 + 0.6) + 6000 * dm.sin(X / 8300 + 2.1) + 22000 * dm.sin(X / 61000 - 0.4) - 6000;
 }
 
 /**
@@ -42,7 +43,7 @@ function terraced(t: number, steps: number, cliff: number): number {
   const f = q - i;
   const a = 1 - cliff;
   const b = 1 - cliff * 0.38;
-  const talus = Math.pow(smoothstep(a, b, f), 1.6) * 0.3;
+  const talus = dm.pow(smoothstep(a, b, f), 1.6) * 0.3;
   const wall = smoothstep(b, 1, f) * 0.7;
   return (i + talus + wall) / steps;
 }
@@ -103,10 +104,10 @@ function slickDomes(lx: number, lz: number, X: number, Z: number): number {
       const px = (i + 0.2 + hash2(i, j, 62) * 0.6) * SLICK_CELL;
       const pz = (j + 0.2 + hash2(i, j, 63) * 0.6) * SLICK_CELL;
       const r = 500 + hash2(i, j, 64) * 700;
-      const d = Math.hypot(lx - px, lz - pz) / r;
+      const d = dm.hypot2(lx - px, lz - pz) / r;
       if (d >= 1) continue;
       // Yuvarlak omuz, hafif düz tepe; çapraz katmanlı kumtaşında bir iki sığ basamak
-      const prof = Math.pow(1 - d * d, 0.75);
+      const prof = dm.pow(1 - d * d, 0.75);
       const top = 40 + hash2(i, j, 65) * 110;
       h = Math.max(h, top * (prof * 0.8 + terraced(prof, 3, 0.85) * 0.2));
     }
@@ -150,18 +151,18 @@ function buildPillars(k: number): Pillar[] {
         const ax = mesa ? 1.9 + hash2(i, j, 19 + q) * 1.3 : 0.75 + hash2(i, j, 19 + q) * 0.5;
         const rot = hash2(i, j, 47 + q) * Math.PI;
         const reach = r * ped * 1.25 * Math.max(ax, 1 / ax);
-        if (LAND_POINTS.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + reach + 1500)) continue;
+        if (LAND_POINTS.some((p) => dm.hypot2(p.x - x, p.z - z) < p.r + reach + 1500)) continue;
         // Düz plato mu: merkez ve kaidenin dışındaki sekiz nokta
         let lo = Infinity;
         let hi = -Infinity;
         for (let a = -1; a < 8; a++) {
           const rr = a < 0 ? 0 : reach * 1.1;
-          const h = kanyonBase(x + Math.cos(a * 0.785) * rr, z + Math.sin(a * 0.785) * rr, k);
+          const h = kanyonBase(x + dm.cos(a * 0.785) * rr, z + dm.sin(a * 0.785) * rr, k);
           lo = Math.min(lo, h);
           hi = Math.max(hi, h);
         }
         if (hi - lo > 70 || lo < 450) continue;
-        if (out.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r * o.ped + r * ped) * 0.8)) continue;
+        if (out.some((o) => dm.hypot2(o.x - x, o.z - z) < (o.r * o.ped + r * ped) * 0.8)) continue;
         const ph = hash2(i, j, 43 + q) * 6.28;
         const shape = pickShape(mesa ? 'mesa' : spire ? 'spire' : 'broad', ax, hash2(i, j, 61 + q));
         out.push({ x, z, r, ax, tall, ground: lo - 2, base: lo - 2 + pedH, ped, ph, rot, shape });
@@ -169,8 +170,8 @@ function buildPillars(k: number): Pillar[] {
         if (spire && hash2(i, j, 51 + q) < 0.45) {
           for (let m = 1; m <= 2; m++) {
             const a = rot + m * 2.1;
-            const sx = x + Math.cos(a) * r * 2.1;
-            const sz = z + Math.sin(a) * r * 2.1;
+            const sx = x + dm.cos(a) * r * 2.1;
+            const sz = z + dm.sin(a) * r * 2.1;
             out.push({ x: sx, z: sz, r: r * (0.7 + hash2(i, j, 53 + m) * 0.3), ax, tall: tall * (0.75 + hash2(i, j, 55 + m) * 0.35), ground: lo - 2, base: lo - 2 + pedH * 0.92, ped: ped * 0.75, ph: ph + m, rot, shape: pickShape('spire', ax, hash2(i, j, 63 + m)) });
           }
         }
@@ -219,11 +220,11 @@ function pedestalAt(x: number, z: number, k: number): number {
   let top = -Infinity;
   for (const p of b) {
     const [dx, dz] = pillarLocal(p, x, z);
-    const d = Math.hypot(dx, dz) / p.r;
+    const d = dm.hypot2(dx, dz) / p.r;
     // Erken eleme: lobların en geniş yerinin dışı (açı ve sinüs hesabı pahalı, ızgaranın çoğu buraya düşer)
     if (d >= p.ped * 1.31) continue;
-    const th = Math.atan2(dz, dx);
-    const lobe = 1 + 0.16 * Math.sin(3 * th + p.ph) + 0.09 * Math.sin(5 * th + 2 * p.ph) + 0.05 * Math.sin(9 * th + 3 * p.ph);
+    const th = dm.atan2(dz, dx);
+    const lobe = 1 + 0.16 * dm.sin(3 * th + p.ph) + 0.09 * dm.sin(5 * th + 2 * p.ph) + 0.05 * dm.sin(9 * th + 3 * p.ph);
     const R = p.ped * lobe;
     if (d >= R) continue;
     let h: number;
@@ -231,9 +232,9 @@ function pedestalAt(x: number, z: number, k: number): number {
     else {
       const u = (d - 1.08) / Math.max(R - 1.08, 0.3);
       const drop = p.base - p.ground;
-      const gully = Math.pow(Math.max(0, Math.cos(13 * th + p.ph * 3)), 6) * Math.sin(Math.PI * u) * 0.12;
+      const gully = dm.pow(Math.max(0, dm.cos(13 * th + p.ph * 3)), 6) * dm.sin(Math.PI * u) * 0.12;
       // Yatay katman çıkıntıları: içbükey yamaç üç basamağa bölünür (her basamakta kısa düzlük ve dik kenar)
-      const s = Math.pow(1 - u, 1.8);
+      const s = dm.pow(1 - u, 1.8);
       const q = s * 3.2;
       const stepped = (Math.floor(q) + smoothstep(0.45, 1, q - Math.floor(q))) / 3.2;
       h = p.ground + drop * (s * 0.45 + Math.min(stepped, 1) * 0.55 - gully);
@@ -258,10 +259,10 @@ export function pedestalShare(x: number, z: number, k: number): number {
   let best = 0;
   for (const p of b) {
     const [dx, dz] = pillarLocal(p, x, z);
-    const d = Math.hypot(dx, dz) / p.r;
+    const d = dm.hypot2(dx, dz) / p.r;
     if (d >= p.ped * 1.9) continue;
-    const th = Math.atan2(dz, dx);
-    const R = p.ped * (1 + 0.16 * Math.sin(3 * th + p.ph) + 0.09 * Math.sin(5 * th + 2 * p.ph) + 0.05 * Math.sin(9 * th + 3 * p.ph));
+    const th = dm.atan2(dz, dx);
+    const R = p.ped * (1 + 0.16 * dm.sin(3 * th + p.ph) + 0.09 * dm.sin(5 * th + 2 * p.ph) + 0.05 * dm.sin(9 * th + 3 * p.ph));
     const u = (d - 1.08) / Math.max(R - 1.08, 0.3);
     const share = u <= 1 ? 1 - smoothstep(0.6, 1, u) * 0.5 : 0.5 * (1 - smoothstep(1, 1.75, u));
     best = Math.max(best, share);
