@@ -17,7 +17,7 @@ import { MAPS } from '../sim/maps';
 import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
-import { StructureRings, StructureView, placeKeyOf, viewRadius } from './structures';
+import { StructureRings, StructureView, parkedLooks, placeKeyOf, viewRadius } from './structures';
 import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
@@ -385,6 +385,8 @@ export class GameRenderer {
     this.gpu = gpuInfo(this.renderer.getContext());
     this.renderer.setPixelRatio(this.baseRatio);
     container.appendChild(this.renderer.domElement);
+    // Park eden uçaklar da seçili görünümle (structures.ts placeParked; uçuştaki uçağın dress'iyle aynı kural)
+    parkedLooks.of = (team, spec) => (LOOKS && settings.graphics.festive ? this.skinOf(team, spec) : null);
 
     // Ton eşleme: renkler pastel kalır (Neutral orta tonlara dokunmaz), yalnız parlaklar yumuşakça sıkışır
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -1513,6 +1515,7 @@ export class GameRenderer {
       this.festKey = festKey;
       for (const v of this.views.values()) this.dress(v);
     }
+    parkedLooks.stamp = festKey;
 
     this.contrails.begin();
     // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
