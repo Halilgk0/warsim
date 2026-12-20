@@ -9,6 +9,7 @@ import { G, clamp } from '../../core/math';
 import { BOMBS, ROCKETS, STORE_TABLE, buildLoadouts, familyOf, type Family, type Hardpoint } from './stores';
 import { EN, L, terms } from '../../i18n';
 import { DESC_EN, NAME_EN, ORIGIN_EN } from './specsEn';
+import * as dm from '../dmath';
 
 export type GenerationId = 'P1' | 'P2' | 'J1' | 'J2' | 'J3' | 'J4' | 'J45' | 'J5';
 export type Role = 'fighter' | 'diveBomber' | 'bomber' | 'attacker';
@@ -2461,7 +2462,7 @@ function derive(dd: AircraftDef): AircraftSpec {
       let peak = 0;
       for (const a of alts) peak = Math.max(peak, levelSpeedNear(s, a, m, st, v));
       if (Math.abs(peak / v - 1) < 0.002) break;
-      s.cd0 = clamp(s.cd0 * Math.pow(peak / v, k), 0.007, 0.09);
+      s.cd0 = clamp(s.cd0 * dm.pow(peak / v, k), 0.007, 0.09);
     }
   }
   for (let h = 0; h <= 16000; h += 500) {

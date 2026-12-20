@@ -387,7 +387,8 @@ export class LobbyBox {
     }
     if (this.layout?.key === key && this.layout.sides === sides) return this.layout.sites;
     if (startSitesReady()) {
-      const sites = rollStartSites(sides);
+      // Yerleri yalnız kuran atar ve başlatma iletisiyle herkese gider: burada ortak rastgelelik gerekmez
+      const sites = rollStartSites(sides, Math.random);
       this.layout = sites ? { key, sides, sites } : null;
       return sites;
     }

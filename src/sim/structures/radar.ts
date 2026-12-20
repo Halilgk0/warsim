@@ -13,6 +13,8 @@ import type { Aircraft } from '../aircraft/aircraft';
 import { groundLevel, lineOfSight } from '../terrain';
 import { smoothstep } from '../../core/math';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { rnd } from '../rng';
 
 export const RADAR_LEVELS = {
   1: { range: 80000, minAgl: 350, name: L('Erken ihbar radarı I', 'Early-warning radar I') },
@@ -22,9 +24,9 @@ export const RADAR_LEVELS = {
 export class RadarSite {
   level: 1 | 2 = 1;
   readonly scanPeriod = 5;
-  scanTimer = Math.random() * 5;
+  scanTimer = rnd() * 5;
   /** Render için anten açısı. */
-  angle = Math.random() * Math.PI * 2;
+  angle = rnd() * Math.PI * 2;
   readonly antennaHeight = 40;
   /** Son taramada görülen temas sayısı. */
   lastCount = 0;
@@ -50,7 +52,7 @@ export class RadarSite {
     let count = 0;
     for (const ac of world.aircraft) {
       if (ac.team === s.team || !ac.airborne) continue;
-      if (Math.random() < this.detectProbability(s, ac)) {
+      if (rnd() < this.detectProbability(s, ac)) {
         world.teams[s.team].intel.report(ac, 'radar', world.time);
         count++;
       }
@@ -70,15 +72,15 @@ export function detectProbabilityAt(
   const ry = s.pos.y + r.antennaHeight;
   const dx = x - s.pos.x;
   const dz = z - s.pos.z;
-  const horiz = Math.hypot(dx, dz);
-  const d = Math.hypot(horiz, y - ry);
+  const horiz = dm.hypot2(dx, dz);
+  const d = dm.hypot2(horiz, y - ry);
   const rDet = r.range * Math.sqrt(size / 7);
   if (d > rDet) return 0;
   if (!lineOfSight(s.pos.x, ry, s.pos.z, x, y, z)) return 0;
   const agl = y - groundLevel(x, z);
   const low = smoothstep(r.minAgl * 0.4, r.minAgl * 1.3, agl);
   // Çok sığ geliş açısında yansıma kaybı (yüksek hedefte etkisiz)
-  const el = Math.atan2(y - ry, Math.max(horiz, 1));
+  const el = dm.atan2(y - ry, Math.max(horiz, 1));
   const grazing = 0.55 + 0.45 * smoothstep(0, 0.025, el);
   const rangeFade = 1 - 0.6 * smoothstep(rDet * 0.8, rDet, d);
   return 0.95 * low * grazing * rangeFade;

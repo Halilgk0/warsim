@@ -14,7 +14,8 @@ import { PRESETS, SB_MONEY_MAX, applyPreset, loadMine, matchOf, newConfig, prese
 import { MAP_BASE, MAP_SIZES, MAP_SIZE_DEFAULT, TEAM_SITES, mapSizeName } from '../sim/mapData';
 import { MAPS, mapById } from '../sim/maps';
 import { mapKey, terrainMap } from '../sim/terrain';
-import { buildStartSitePool, rollStartSites, startSitesReady } from '../sim/startSites';
+import { buildStartSitePool, rollStartSites, setStartSiteSalt, startSitesReady } from '../sim/startSites';
+import { freshSeed } from '../sim/rng';
 import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
 import type { SandboxKey } from '../sim/world';
@@ -220,6 +221,8 @@ export class MainMenu {
   private roomBusy = false;
 
   constructor(private readonly game: Game) {
+    // Başlangıç yeri havuzu her sayfa açılışında başka (havuzun kendisi tohumlu: dilimlense de aynı kurulur)
+    setStartSiteSalt(freshSeed());
     if (EARLY) document.title = `WarSimBox · ${L('Erken erişim', 'Early access')}`;
     // Oyuna girerken tam ekran (tıklama anında istenmeli)
     this.saves = new SavesPanel((id) => {
@@ -632,7 +635,11 @@ export class MainMenu {
     if (!this.slicing) {
       this.slicing = true;
       const step = () => {
-        if (terrainMap.key !== key || buildStartSitePool(8)) {
+        // Dilim başına ~8 ms (deneme deneme; havuz cihazın hızından bağımsız aynı kurulur)
+        const t0 = performance.now();
+        let done = terrainMap.key !== key;
+        while (!done && performance.now() - t0 < 8) done = buildStartSitePool(1);
+        if (done) {
           this.slicing = false;
           this.refreshLayout();
           return;

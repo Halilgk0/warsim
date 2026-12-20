@@ -3,6 +3,8 @@
 
 import { World } from './sim/world';
 import { runCommand, type Command, type CommandResult } from './sim/commands';
+import { freshSeed } from './sim/rng';
+import { mulberry32 } from './core/math';
 import { SCENARIOS } from './sim/scenarios';
 import type { Aircraft } from './sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from './sim/structures/structure';
@@ -671,10 +673,11 @@ export class Game {
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: SandboxSetup, nation?: NationId, bots?: (NationId | null)[]): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: SandboxSetup, nation?: NationId, bots?: (NationId | null)[], seed = freshSeed()): void {
     this.withMap(mapId, size, () => {
-      const w = new World();
-      const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
+      // Tohum: tek oyunculuda kriptografik rastgele; çok oyunculuda odanın tohumu (herkeste aynı dünya, rng.ts)
+      const w = new World(seed);
+      const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1, mulberry32(seed)) ?? undefined;
       setupCampaign(w, { enemies, playerName, sites, sandbox, nation, bots });
       w.campaignId = newCampaignId();
       this.enterPlay(w, 'kampanya');
@@ -1364,8 +1367,8 @@ export class Game {
       r.clockShift += (((22 - h) % 24) + 24) % 24;
       r.nightNow = true;
     }
-    this.world.santa.night = true;
-    const ac = this.world.santa.summon(this.world);
+    this.world.santa.forceNight = true;
+    const ac = this.world.run(() => this.world.santa.summon(this.world));
     this.follow(ac.id);
     this.renderer.rig.distance = 900;
   }
@@ -1487,7 +1490,7 @@ export class Game {
     // Hazır senaryolar Anakara'da kurulu
     this.withMap('anakara', MAP_BASE, () => {
       const w = new World();
-      sc.build(w);
+      w.run(() => sc.build(w));
       this.enterPlay(w, id);
       this.lastSave = null;
       const rig = this.renderer.rig;
@@ -2518,11 +2521,10 @@ export class Game {
     // 8×'te (sandbox) adımlar karede ~12 ms'yi aşmaz: yavaş cihazda kare hızı düşüp her karede daha çok adım birikmesin; yetişemeyen
     // cihazda oyun 8×'ten yavaş akar
     const budget = scale > MAX_SPEED ? performance.now() + 12 : Infinity;
-    // Yılbaşı sürprizi (sim/santa.ts): gece gökte Noel Baba, yalnız harekâtta ve yılbaşı mevsiminde (öğreticide gelmez). Gece bilgisi
-    // çizimden (gün döngüsü render tarafında; bir kare önceki)
+    // Yılbaşı sürprizi (sim/santa.ts): gece gökte Noel Baba, yalnız harekâtta ve yılbaşı mevsiminde (öğreticide gelmez). Geceyi
+    // simülasyon kendisi hesaplar (sim/daylight.ts, varsayılan gün döngüsü)
     const sky = this.world.santa;
     sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason();
-    sky.night = this.renderer.nightNow;
     // Kar yağışı (render/snowfall.ts): yalnız harekâtta ve çok oyunculu oyunda (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
     this.renderer.snowfall.allowed = this.mode === 'play' && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
     if (room) {

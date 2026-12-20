@@ -11,7 +11,7 @@ const sleigh = (w: World): Subject | null => {
 };
 const setup = (w: World): void => {
   theater(w);
-  w.santa.night = true;
+  w.santa.forceNight = true;
   w.santa.summon(w);
 };
 

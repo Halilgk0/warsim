@@ -13,8 +13,9 @@
 
 import type { AircraftSpec } from './specs';
 import type { ModEffects } from '../mods';
-import { RHO0, sigma, soundSpeed } from '../atmosphere';
+import { RHO0, logSigma, sigma, soundSpeed } from '../atmosphere';
 import { G, smoothstep } from '../../core/math';
+import * as dm from '../dmath';
 
 /**
  * Pervanenin alçak hız itki sınırı (m/s): T = ηP / (v⁴ + v1⁴)^¼. Durağan itki ηP/v1; v1'in üstünde itki hızla ideal
@@ -42,12 +43,12 @@ export function waveCd(s: AircraftSpec, M: number): number {
   const mc = s.mcrit;
   if (M <= mc) return 0;
   const at = (m: number) => {
-    const lock = 20 * Math.pow(Math.max(0, Math.min(m, s.mdd) - mc), 4);
+    const lock = 20 * dm.pow(Math.max(0, Math.min(m, s.mdd) - mc), 4);
     return Math.min(s.cdWave, lock + (s.cdWave - lock) * smoothstep(s.mdd, s.mdd + 0.12, m));
   };
   if (M < 1.05) return at(M);
   // Ses üstünde dalga sürüklemesi tepe yaptıktan sonra yavaşça azalır
-  return at(1.05) * (0.6 + 0.4 * Math.exp(-(M - 1.05) * 3));
+  return at(1.05) * (0.6 + 0.4 * dm.exp(-(M - 1.05) * 3));
 }
 
 /** Mach'a bağlı azami kaldırma katsayısı (buffet). */
@@ -88,7 +89,7 @@ export function enginePowerKW(s: AircraftSpec, h: number, mods: ModEffects): num
     const sl = e.sl ?? (e.twoStage ? 1.08 : 0.92);
     p *= (sl + (1 - sl) * k) * (1 + mods.lowAltBoost * (1 - k));
   } else {
-    p *= Math.pow(sigma(h) / sigma(crit), e.lapse ?? PISTON_LAPSE);
+    p *= dm.exp((logSigma(h) - logSigma(crit)) * (e.lapse ?? PISTON_LAPSE));
   }
   return p;
 }
@@ -99,7 +100,7 @@ export const JET_LAPSE = 0.75;
 
 /** Jet itkisinin irtifa çarpanı. */
 function jetAlt(s: AircraftSpec, h: number): number {
-  return Math.pow(sigma(h), s.engine.lapse ?? JET_LAPSE);
+  return dm.exp(logSigma(h) * (s.engine.lapse ?? JET_LAPSE));
 }
 
 export interface ThrustState {

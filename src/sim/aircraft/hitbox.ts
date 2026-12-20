@@ -6,6 +6,7 @@
 
 import { Vector3 } from 'three';
 import type { AircraftSpec } from './specs';
+import * as dm from '../dmath';
 
 export type HitZone = 'nose' | 'cockpit' | 'rear' | 'wingIn' | 'wingOut' | 'nacelle' | 'tail';
 
@@ -57,7 +58,7 @@ export function hitBoxOf(s: AircraftSpec): HitBox {
     stabHalfChord: chord * 0.22,
     finH: rf + b * 0.1,
     nacelles,
-    bound: Math.hypot(b / 2, L / 2) + 1,
+    bound: dm.hypot2(b / 2, L / 2) + 1,
   };
   cache.set(s, hb);
   return hb;

@@ -12,12 +12,14 @@ import { TECH, TECH_BY_ID, requiresOf, techVisible, type Research, type TechNode
 import { NATION_NODES } from './nationTech';
 import { inNation, nationOf, type NationId } from './nations';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponId } from './structures/airDefense';
-import { mulberry32, rand } from '../core/math';
+import { mulberry32 } from '../core/math';
 import { groundLevel } from './terrain';
 import { BASE_UPGRADE_COST, MAINT_CREW, aircraftPrice, researchCost } from './economy';
 import { FIRE_STAFF, FIRE_UPGRADE_COST, roadLinked } from './structures/fireStation';
 import { ROAD_MAX, ROAD_MIN, nearestRoad } from './roads';
 import { L } from '../i18n';
+import * as dm from './dmath';
+import { rand, rnd } from './rng';
 
 /**
  * Botun bataryaları: hafif, orta ve ağır, iki grupta; sınıfta açık olan ilk top. A grubu Alman, İsveç ve ABD topları; B grubu
@@ -578,12 +580,12 @@ export class Commander {
    */
   private placeAirbase(world: World, anchors: Structure[], dir: number | null, rMin: number, rMax: number): boolean {
     for (let k = 0; k < 40 && anchors.length; k++) {
-      const a = anchors[Math.floor(Math.random() * anchors.length)];
-      const ang = dir === null ? Math.random() * Math.PI * 2 : dir + (Math.random() - 0.5) * 2 * (Math.PI / 3);
-      const r = rMin + Math.random() * (rMax - rMin);
-      const x = a.pos.x + Math.cos(ang) * r;
-      const z = a.pos.z + Math.sin(ang) * r;
-      const h = Math.floor(Math.random() * 12) * (Math.PI / 12);
+      const a = anchors[Math.floor(rnd() * anchors.length)];
+      const ang = dir === null ? rnd() * Math.PI * 2 : dir + (rnd() - 0.5) * 2 * (Math.PI / 3);
+      const r = rMin + rnd() * (rMax - rMin);
+      const x = a.pos.x + dm.cos(ang) * r;
+      const z = a.pos.z + dm.sin(ang) * r;
+      const h = Math.floor(rnd() * 12) * (Math.PI / 12);
       if (!world.checkPlacement(this.team, 'airbase', x, z, h).ok) continue;
       if (world.placeStructure(this.team, 'airbase', x, z, h)) {
         world.log(L(`${world.teams[this.team].name} komuta: yeni hava üssü kuruluyor`, `${world.teams[this.team].name} command: building a new airbase`), this.team, 'build');
@@ -682,23 +684,23 @@ export class Commander {
     if (!f || free < FIRE_SPARE * 2) return;
     for (const s of world.structures) {
       if (s.team !== this.team || s.destroyed || (s.kind !== 'mine' && s.kind !== 'aa' && s.kind !== 'radar')) continue;
-      if (Math.hypot(s.pos.x - st.pos.x, s.pos.z - st.pos.z) > f.radius || roadLinked(world, s)) continue;
+      if (dm.hypot2(s.pos.x - st.pos.x, s.pos.z - st.pos.z) > f.radius || roadLinked(world, s)) continue;
       if ((this.linkTried.get(s.id) ?? -1e9) > world.time - 600) continue;
       this.linkTried.set(s.id, world.time);
-      const hit = nearestRoad(world.roads, this.team, s.pos.x, s.pos.z, ROAD_MAX + Math.hypot(s.def.halfW, s.def.halfL));
+      const hit = nearestRoad(world.roads, this.team, s.pos.x, s.pos.z, ROAD_MAX + dm.hypot2(s.def.halfW, s.def.halfL));
       if (!hit) continue;
       // Yapının yola bakan kenarı: taban dikdörtgeninin o yöndeki sınırı + 8 m
       let ux = hit.x - s.pos.x;
       let uz = hit.z - s.pos.z;
-      const d = Math.hypot(ux, uz) || 1;
+      const d = dm.hypot2(ux, uz) || 1;
       ux /= d;
       uz /= d;
-      const a = Math.abs(ux * Math.cos(s.heading) + uz * Math.sin(s.heading));
-      const b = Math.abs(ux * Math.sin(s.heading) - uz * Math.cos(s.heading));
+      const a = Math.abs(ux * dm.cos(s.heading) + uz * dm.sin(s.heading));
+      const b = Math.abs(ux * dm.sin(s.heading) - uz * dm.cos(s.heading));
       const edge = Math.min(a > 1e-3 ? s.def.halfW / a : Infinity, b > 1e-3 ? s.def.halfL / b : Infinity);
       const ex = s.pos.x + ux * (edge + 8);
       const ez = s.pos.z + uz * (edge + 8);
-      const len = Math.hypot(ex - hit.x, ez - hit.z);
+      const len = dm.hypot2(ex - hit.x, ez - hit.z);
       if (len < ROAD_MIN || len > ROAD_MAX) continue;
       if (world.placeRoad(this.team, hit.x, hit.z, ex, ez)) return;
     }
@@ -944,17 +946,17 @@ export class Commander {
     let placed = false;
     if (inv.kind === 'mine') {
       // Damar verimi görünmez: yapay zekâ da rastgele yer dener, ama düşmana bakan yöne değil (madenler arkada kalsın)
-      const base = bases[Math.floor(Math.random() * bases.length)];
-      const a = this.awayAngle(world, base) + (Math.random() - 0.5) * 2 * 1.9;
-      const r = 4000 + Math.random() * 14000;
-      const spot = world.findSpot(this.team, 'mine', base.s.pos.x + Math.cos(a) * r, base.s.pos.z + Math.sin(a) * r, 0, 2400, this.homeSeed++);
+      const base = bases[Math.floor(rnd() * bases.length)];
+      const a = this.awayAngle(world, base) + (rnd() - 0.5) * 2 * 1.9;
+      const r = 4000 + rnd() * 14000;
+      const spot = world.findSpot(this.team, 'mine', base.s.pos.x + dm.cos(a) * r, base.s.pos.z + dm.sin(a) * r, 0, 2400, this.homeSeed++);
       placed = !!spot && !!world.placeStructure(this.team, 'mine', spot.x, spot.z, 0);
     } else if (inv.kind === 'factory') placed = !!world.placeBaseFactory(inv.base);
     else {
       // Yeni üs hedef ülkeye doğru, ana üssün 20–35 km ötesine: baskın yolu kısalır, tek üse bağlı kalınmaz
       const foe = this.pickFoe(world);
       const fs = foe !== null ? world.structures.find((s) => s.team === foe && s.kind === 'airbase' && !s.destroyed) : undefined;
-      const dir = fs ? Math.atan2(fs.pos.z - main.s.pos.z, fs.pos.x - main.s.pos.x) : null;
+      const dir = fs ? dm.atan2(fs.pos.z - main.s.pos.z, fs.pos.x - main.s.pos.x) : null;
       placed = this.placeAirbase(world, [main.s], dir, 20000, 35000);
       // Üç denemede yer yoksa 30 dakika üs aranmaz (fon madene ve fabrikaya akar)
       if (placed) this.baseFails = 0;
@@ -998,13 +1000,13 @@ export class Commander {
     let bestD = Infinity;
     for (const s of world.structures) {
       if (s.team === this.team || s.kind !== 'airbase' || s.destroyed || world.teams[s.team]?.eliminated) continue;
-      const d = Math.hypot(s.pos.x - base.s.pos.x, s.pos.z - base.s.pos.z);
+      const d = dm.hypot2(s.pos.x - base.s.pos.x, s.pos.z - base.s.pos.z);
       if (d < bestD) {
         bestD = d;
         best = s;
       }
     }
-    return best ? Math.atan2(base.s.pos.z - best.pos.z, base.s.pos.x - best.pos.x) : Math.random() * Math.PI * 2;
+    return best ? dm.atan2(base.s.pos.z - best.pos.z, base.s.pos.x - best.pos.x) : rnd() * Math.PI * 2;
   }
 
   /** Uçaksavar ve radar askeri fondan (araştırma beklemiyorsa boştaki paradan da) kurulur. */
@@ -1018,13 +1020,13 @@ export class Commander {
     if (!base) return;
     // Yıkıntıdan uzağa (dar adada başka yer yoksa yanına ya da üstüne: altında kalan yıkıntı kalkar)
     const ruins = world.structures.filter((s) => s.team === this.team && s.destroyed && (s.kind === 'aa' || s.kind === 'radar'));
-    const avoid = (x: number, z: number) => ruins.some((s) => Math.hypot(s.pos.x - x, s.pos.z - z) < RUIN_GAP);
+    const avoid = (x: number, z: number) => ruins.some((s) => dm.hypot2(s.pos.x - x, s.pos.z - z) < RUIN_GAP);
     let spot: { x: number; z: number } | null;
     if (need.kind === 'aa') spot = this.aaSpot(world, world.airbasesOf(this.team).filter((b) => b.s.active), avoid);
     else {
       // Radar üssün arkasına, 3–7 km
       const a = this.awayAngle(world, base);
-      spot = world.findSpot(this.team, 'radar', base.s.pos.x + Math.cos(a) * 4500, base.s.pos.z + Math.sin(a) * 4500, 0, 3000, this.homeSeed++, 0, false, false, avoid);
+      spot = world.findSpot(this.team, 'radar', base.s.pos.x + dm.cos(a) * 4500, base.s.pos.z + dm.sin(a) * 4500, 0, 3000, this.homeSeed++, 0, false, false, avoid);
     }
     if (spot && world.placeStructure(this.team, need.kind, spot.x, spot.z, 0)) {
       this.forceFund = Math.max(0, this.forceFund - need.price);
@@ -1040,7 +1042,7 @@ export class Commander {
     const own = world.structures.filter((s) => s.team === this.team && (s.kind === 'aa' || s.kind === 'radar'));
     for (const r of own) {
       if (!longGone(world, r)) continue;
-      if (!own.some((s) => s.kind === r.kind && !s.destroyed && (s.kind === 'radar' || Math.hypot(s.pos.x - r.pos.x, s.pos.z - r.pos.z) < GUARD_R))) continue;
+      if (!own.some((s) => s.kind === r.kind && !s.destroyed && (s.kind === 'radar' || dm.hypot2(s.pos.x - r.pos.x, s.pos.z - r.pos.z) < GUARD_R))) continue;
       if (!world.flights.some((f) => f.plan.targetStructureId === r.id)) world.demolishStructure(r);
     }
   }
@@ -1063,7 +1065,7 @@ export class Commander {
       ...mines.slice(2).map((s) => s.pos),
     ];
     for (const p of want) {
-      if (aa.some((a) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < GUARD_R)) continue;
+      if (aa.some((a) => dm.hypot2(a.pos.x - p.x, a.pos.z - p.z) < GUARD_R)) continue;
       const spot = world.findSpot(this.team, 'aa', p.x, p.z, 0, 700, this.homeSeed++, 0, false, false, avoid);
       if (spot) return spot;
     }
@@ -1218,7 +1220,7 @@ export class Commander {
 
   /** Ağırlıklı rastgele seçim. */
   private static pick<T>(items: T[], weights: number[]): T | null {
-    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let r = rnd() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < items.length; i++) {
       r -= weights[i];
       if (r <= 0) return items[i];
@@ -1246,7 +1248,7 @@ export class Commander {
       const aa = own.filter((s) => s.kind === 'aa').length;
       // Başka botların hedefindeki taraf daha az seçilir (herkes oyuncuya ya da aynı ülkeye yüklenmesin)
       const hunted = world.commanders.filter((c) => c !== this && c.target === t.id).length;
-      const score = Math.hypot(anchor.pos.x - home.x, anchor.pos.z - home.z) * (1 + 0.15 * aa) * (1 + 0.6 * hunted) * (0.8 + 0.4 * Math.random());
+      const score = dm.hypot2(anchor.pos.x - home.x, anchor.pos.z - home.z) * (1 + 0.15 * aa) * (1 + 0.6 * hunted) * (0.8 + 0.4 * rnd());
       if (score < bestScore) {
         bestScore = score;
         best = t.id;
@@ -1281,15 +1283,15 @@ export class Commander {
     if (this.stage === 'base' && bases.length) {
       if (focus && !focus.destroyed && focus.kind === 'airbase' && focus.team === foe) return focus;
       if (!home) return bases[0];
-      return bases.reduce((a, b) => (Math.hypot(a.pos.x - home.x, a.pos.z - home.z) <= Math.hypot(b.pos.x - home.x, b.pos.z - home.z) ? a : b));
+      return bases.reduce((a, b) => (dm.hypot2(a.pos.x - home.x, a.pos.z - home.z) <= dm.hypot2(b.pos.x - home.x, b.pos.z - home.z) ? a : b));
     }
     const outer = own.filter((s) => s.kind !== 'airbase' && s.build >= 1);
     if (!outer.length) return bases[0] ?? null;
     // Yarım kalan çevre hedefi çoğu zaman bitirilir
-    if (focus && !focus.destroyed && focus.team === foe && focus.kind !== 'airbase' && focus.hp < focus.maxHp * 0.85 && Math.random() < 0.6) return focus;
+    if (focus && !focus.destroyed && focus.team === foe && focus.kind !== 'airbase' && focus.hp < focus.maxHp * 0.85 && rnd() < 0.6) return focus;
     const anchor = bases[0];
     const weights = outer.map((s) => {
-      const guard = s.kind === 'aa' && !!anchor && Math.hypot(s.pos.x - anchor.pos.x, s.pos.z - anchor.pos.z) < 4000;
+      const guard = s.kind === 'aa' && !!anchor && dm.hypot2(s.pos.x - anchor.pos.x, s.pos.z - anchor.pos.z) < 4000;
       const w = guard ? 4 : s.kind === 'radar' || s.kind === 'factory' ? 3 : s.kind === 'mine' ? 2 : s.def.category === 'city' ? 0.3 : 1.5;
       return w * (1 + 2 * (1 - s.hp / s.maxHp));
     });
@@ -1304,7 +1306,7 @@ export class Commander {
     // Yakındaki düşmanlar öncelikli (çok taraflı oyunda haritanın öbür ucuna gidilmesin: 190 km ötedeki fabrikaya giden
     // Ju 87 kolu tek yönde 50 dk uçuyor, eskortun yakıtı dönüşe zor yetiyordu)
     const home = world.airbasesOf(this.team)[0]?.s.pos;
-    const near = (s: Structure) => (home ? 1 / (1 + (Math.hypot(s.pos.x - home.x, s.pos.z - home.z) / 45000) ** 4) : 1);
+    const near = (s: Structure) => (home ? 1 / (1 + dm.pow(dm.hypot2(s.pos.x - home.x, s.pos.z - home.z) / 45000, 4)) : 1);
     return Commander.pick(targets, targets.map((s) => near(s) * (s.kind === 'factory' ? 4 : s.kind === 'airbase' ? 3 : s.kind === 'radar' ? 2.5 : s.kind === 'mine' ? 2 : s.def.category === 'city' ? 0.3 : 1.5)));
   }
 
@@ -1387,7 +1389,7 @@ export class Commander {
     const big = this.stage === 'base' && tgt.kind === 'airbase';
     // Hedefe en yakın kullanılabilir üs
     const bases = world.airbasesOf(this.team).filter((b) => b.usable)
-      .sort((a, b) => Math.hypot(a.s.pos.x - tgt.pos.x, a.s.pos.z - tgt.pos.z) - Math.hypot(b.s.pos.x - tgt.pos.x, b.s.pos.z - tgt.pos.z));
+      .sort((a, b) => dm.hypot2(a.s.pos.x - tgt.pos.x, a.s.pos.z - tgt.pos.z) - dm.hypot2(b.s.pos.x - tgt.pos.x, b.s.pos.z - tgt.pos.z));
     for (const b of bases) {
       const ready = [...new Set(b.inventory.filter((a) => a.status === 'ready').map((a) => a.specId))];
       const options: [string, MissionPlan['type'], number][] = [];
@@ -1482,7 +1484,7 @@ function raidResponse(world: World, team: number, key: number, size: number, bom
   if (research.has('gci')) surprise -= 0.1;
   if (alerted) surprise -= 0.15;
   if (low) surprise += 0.2;
-  const caught = Math.random() < surprise;
+  const caught = rnd() < surprise;
   const ratio = (bomberRaid ? rand(0.35, 0.8) : rand(0.25, 0.6)) * (low ? 0.6 : 1);
   let want = Math.round(size * ratio);
   if (caught) want = Math.ceil(want * 0.5);
@@ -1508,7 +1510,7 @@ const ALERT_HOME_NEAR = 25000;
 function overEnemyBase(world: World, team: number, pos: { x: number; z: number }): boolean {
   for (const s of world.structures) {
     if (s.team === team || !s.airbase || s.destroyed) continue;
-    if (Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) < ALERT_ENEMY_HOME) return true;
+    if (dm.hypot2(s.pos.x - pos.x, s.pos.z - pos.z) < ALERT_ENEMY_HOME) return true;
   }
   return false;
 }
@@ -1526,7 +1528,7 @@ function pickInterceptor(b: Airbase, ids: string[], alt: number, needPair: boole
   const weight = (id: string) => 1 / Math.max(timeToAltitude(SPECS[id], b.s.pos.y, alt), 60);
   let sum = 0;
   for (const id of pool) sum += weight(id);
-  let roll = Math.random() * sum;
+  let roll = rnd() * sum;
   for (const id of pool) {
     roll -= weight(id);
     if (roll <= 0) return id;
@@ -1544,7 +1546,7 @@ export function huntSanta(world: World, team: number, santa: Aircraft, mx: numbe
   let bestD = range;
   for (const b of world.airbasesOf(team)) {
     if (!b.usable || !readyFighters(b).some((id) => b.readyOf(id).length >= 2)) continue;
-    const d = Math.hypot(b.s.pos.x - mx, b.s.pos.z - mz);
+    const d = dm.hypot2(b.s.pos.x - mx, b.s.pos.z - mz);
     if (d < bestD) {
       bestD = d;
       best = b;
@@ -1554,7 +1556,7 @@ export function huntSanta(world: World, team: number, santa: Aircraft, mx: numbe
   const base = best;
   const id = pickInterceptor(base, readyFighters(base).filter((x) => base.readyOf(x).length > 0), alt, true);
   if (!id) return false;
-  const count = Math.min(base.readyOf(id).length, 2 + Math.floor(Math.random() * 3));
+  const count = Math.min(base.readyOf(id).length, 2 + Math.floor(rnd() * 3));
   if (count < 2) return false;
   const spec = SPECS[id];
   const plan = defaultPlan('intercept', spec);
@@ -1616,7 +1618,7 @@ export function alertScramble(world: World, team: number, alwaysOn: boolean, dt:
       if (alwaysOn) {
         for (const s of world.structures) {
           if (s.team !== team) continue;
-          const dd = Math.hypot(s.pos.x - c.pos.x, s.pos.z - c.pos.z);
+          const dd = dm.hypot2(s.pos.x - c.pos.x, s.pos.z - c.pos.z);
           if (dd < near) {
             near = dd;
             nx = s.pos.x;
@@ -1627,7 +1629,7 @@ export function alertScramble(world: World, team: number, alwaysOn: boolean, dt:
         // Oyuncunun alarmı (2026-12-08, oyuncu bildirimi #71): uzaklık bu üsten ölçülür ("yakına düşman gelince bu üsten kalkar");
         // eskiden haritadaki herhangi bir yapımızdan ölçülüyordu, cepheye yakın bir maden düşman üssünün üstündeki uçağı da
         // tehdit sayıyordu. Kendi üssünün üstünde kalkan, inen ya da dönen düşmana (üssümüzün dibinde değilse) kalkılmaz.
-        near = Math.hypot(b.s.pos.x - c.pos.x, b.s.pos.z - c.pos.z);
+        near = dm.hypot2(b.s.pos.x - c.pos.x, b.s.pos.z - c.pos.z);
         nx = b.s.pos.x;
         nz = b.s.pos.z;
         if (near > ALERT_HOME_NEAR && overEnemyBase(world, team, c.pos)) continue;

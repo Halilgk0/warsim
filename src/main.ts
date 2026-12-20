@@ -5,6 +5,11 @@ import { loadMapParallel } from './render/mapLoad';
 import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
 import { initXmas } from './ui/xmas';
+import { setSimGuard } from './sim/rng';
+
+// Determinizm bekçisi (sim/rng.ts): simülasyonun rastgele sayısı ya da kimliği adım ve komut dışında çekilirse konsola yazar.
+// Geliştirmede hep açık; derlenmiş oyunda adreste ?simguard ile.
+if (new URLSearchParams(location.search).has('simguard')) setSimGuard('warn');
 
 // Sayfanın dili (büyük harfe çevirme: Türkçede i → İ, İngilizcede i → I) ve index.html'deki sabit metinler
 document.documentElement.lang = LANG;

@@ -12,6 +12,7 @@
 
 import { SPECS } from './aircraft/specs';
 import { TECH, type Research } from './tech';
+import { rnd as simRandom } from './rng';
 
 export type NationId = 'uk' | 'us' | 'de' | 'su' | 'jp';
 
@@ -63,7 +64,7 @@ export function applyNation(r: Research, n: NationDef): void {
  * Botların ülkeleri: `picks[i]` verilmişse o (sandbox), yoksa rastgele; rastgeleler önce oyuncunun ve öteki botların ülkesinden
  * farklı seçilir, beş ülke biterse yeniden karışır.
  */
-export function botNations(player: NationId | undefined, n: number, picks: readonly (NationId | null | undefined)[] = [], rnd: () => number = Math.random): NationId[] {
+export function botNations(player: NationId | undefined, n: number, picks: readonly (NationId | null | undefined)[] = [], rnd: () => number = simRandom): NationId[] {
   const shuffled = (ids: NationId[]) => {
     const a = ids.slice();
     for (let i = a.length - 1; i > 0; i--) {

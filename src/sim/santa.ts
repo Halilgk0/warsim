@@ -17,8 +17,11 @@ import type { World } from './world';
 import type { Structure, StructureKind } from './structures/structure';
 import { fmtMoney } from './economy';
 import { huntSanta } from './commander';
-import { G, clamp, rand } from '../core/math';
+import { G, clamp } from '../core/math';
 import { L } from '../i18n';
+import * as dm from './dmath';
+import { rand, rnd } from './rng';
+import { simNight } from './daylight';
 
 export const SANTA_SPEC_ID = 'noel';
 
@@ -127,10 +130,15 @@ export function santaSpec(): AircraftSpec {
 
 /** Yılbaşı gecesinin gökyüzü: gelişi, bot avları, sabah gidişi. Kayda yazılmaz. */
 export class SantaSky {
-  /** Oyun açar: harekât ve yılbaşı mevsimi (game.ts). Başsız ölçümde elle. */
+  /** Oyun açar: harekât ve yılbaşı mevsimi (game.ts; cihazın takvimi). Başsız ölçümde elle; çok oyunculuda kapalı. */
   enabled = false;
-  /** Gece mi (güneş ufkun 6° altında): oyun her kare yazar (gün döngüsü render tarafında). */
+  /**
+   * Gece mi (güneş ufkun 6° altında): her adımda dünya zamanından, varsayılan gün döngüsüyle (daylight.ts simNight; görüntü
+   * ayarından bağımsız, her cihazda aynı an).
+   */
   night = false;
+  /** Deneme: hep gece (game.noel(), kayıt kipi, başsız ölçüm). */
+  forceNight = false;
   current: Aircraft | null = null;
   /** Son düşürülüş: oyun bir kez işler (anahtar, bildirim) ve siler. */
   down: SantaDown | null = null;
@@ -140,7 +148,8 @@ export class SantaSky {
 
   update(world: World, _dt: number): void {
     const t = world.time;
-    if (this.night && !this.wasNight && this.enabled && !this.current && Math.random() < SANTA.chance) {
+    this.night = this.forceNight || simNight(t, world.rules?.clock);
+    if (this.night && !this.wasNight && this.enabled && !this.current && rnd() < SANTA.chance) {
       // Gecenin ilk yarısında bir an (gece ~1.080 sn sürer)
       this.comeAt = t + rand(20, 300);
     }
@@ -178,7 +187,7 @@ export class SantaSky {
       if (!team.ai || world.behaviorOf(team.id) === 'peaceful') continue;
       let h = this.hunts.get(team.id);
       if (!h) {
-        h = { at: Math.random() < SANTA.huntChance ? t + rand(30, 120) : Infinity, tries: 0 };
+        h = { at: rnd() < SANTA.huntChance ? t + rand(30, 120) : Infinity, tries: 0 };
         this.hunts.set(team.id, h);
       }
       if (t < h.at) continue;
@@ -197,7 +206,7 @@ export class SantaSky {
     if (this.current && this.current.status === 'flying') return this.current;
     const ac = new Aircraft(santaSpec(), -1, L('Noel Baba', 'Santa'), { skill: 1.5 });
     const half = MAP_HALF - 3000;
-    const side = Math.floor(Math.random() * 4);
+    const side = Math.floor(rnd() * 4);
     const u = rand(-0.7, 0.7) * half;
     const x = side === 0 ? -half : side === 1 ? half : u;
     const z = side === 2 ? -half : side === 3 ? half : u;
@@ -230,24 +239,24 @@ export class SantaSky {
 /** Sıradaki nokta: çoğu kez bir kasaba (alçalır, hediye bırakır), arada önünde bir geçiş noktası. */
 function pickWaypoint(world: World, ac: Aircraft, s: SantaState): void {
   const half = MAP_HALF - 6000;
-  if (!s.gift && Math.random() < 0.6) {
+  if (!s.gift && rnd() < 0.6) {
     const homes = world.structures.filter((st) => !st.destroyed && HOMES.has(st.kind));
     const far = homes.filter((st) => {
-      const d = Math.hypot(st.pos.x - ac.pos.x, st.pos.z - ac.pos.z);
+      const d = dm.hypot2(st.pos.x - ac.pos.x, st.pos.z - ac.pos.z);
       return d > 12000 && d < 80000;
     });
     const pool = far.length ? far : homes;
     if (pool.length) {
-      const st = pool[Math.floor(Math.random() * pool.length)];
+      const st = pool[Math.floor(rnd() * pool.length)];
       s.wp.set(st.pos.x + rand(-250, 250), 0, st.pos.z + rand(-250, 250));
       s.gift = true;
       s.home = st;
       return;
     }
   }
-  const hdg = Math.atan2(ac.fwd.x, ac.fwd.z) + rand(-1.2, 1.2);
+  const hdg = dm.atan2(ac.fwd.x, ac.fwd.z) + rand(-1.2, 1.2);
   const d = rand(25000, 55000);
-  s.wp.set(clamp(ac.pos.x + Math.sin(hdg) * d, -half, half), 0, clamp(ac.pos.z + Math.cos(hdg) * d, -half, half));
+  s.wp.set(clamp(ac.pos.x + dm.sin(hdg) * d, -half, half), 0, clamp(ac.pos.z + dm.cos(hdg) * d, -half, half));
   s.gift = false;
   s.home = null;
   s.cruiseAlt = rand(SANTA.altLo, SANTA.altHi);
@@ -294,7 +303,7 @@ function newJink(ac: Aircraft, s: SantaState, ground: number, altGoal: number): 
   _r.crossVectors(ac.fwd, UP);
   if (_r.lengthSq() < 1e-6) _r.set(1, 0, 0);
   _r.normalize();
-  const side = Math.random() < 0.5 ? -1 : 1;
+  const side = rnd() < 0.5 ? -1 : 1;
   let vert = clamp((altGoal - ac.pos.y) / 2000, -0.45, 0.45) + rand(-0.3, 0.3);
   if (ac.pos.y < ground + 1000) vert = Math.max(vert, 0.3);
   s.jink.copy(ac.fwd).multiplyScalar(rand(-0.15, 0.45)).addScaledVector(_r, side * rand(0.7, 1)).addScaledVector(UP, vert).normalize();
@@ -322,21 +331,21 @@ export function stepSanta(ac: Aircraft, world: World, dt: number): void {
     s.jinkAt = t;
   }
   const evading = t < s.evadeUntil && s.fadeAt < 0;
-  let hd = Math.hypot(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
+  let hd = dm.hypot2(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
   // Hediye turu bitti ya da noktaya varıldı
   if (s.orbitUntil >= 0 && t >= s.orbitUntil) {
     s.orbitUntil = -1;
     pickWaypoint(world, ac, s);
-    hd = Math.hypot(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
+    hd = dm.hypot2(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
   } else if (s.orbitUntil < 0 && hd < (s.gift ? 1600 : 2500)) {
     if (s.gift) {
       s.orbitUntil = t + rand(SANTA.orbitMin, SANTA.orbitMax);
-      s.orbitDir = Math.random() < 0.5 ? -1 : 1;
+      s.orbitDir = rnd() < 0.5 ? -1 : 1;
       s.giftAt = t;
       s.paid = 0;
     } else {
       pickWaypoint(world, ac, s);
-      hd = Math.hypot(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
+      hd = dm.hypot2(s.wp.x - ac.pos.x, s.wp.z - ac.pos.z);
     }
   }
   const orbiting = s.orbitUntil >= 0;
@@ -380,10 +389,10 @@ export function stepSanta(ac: Aircraft, world: World, dt: number): void {
   // Dönüş: burun istenen yöne en çok ω·dt döner (koordineli dönüş, n G)
   const n = evading ? SANTA.nEvade : SANTA.nCruise;
   const omega = (G * Math.sqrt(n * n - 1)) / Math.max(ac.speed, 60);
-  const ang = Math.acos(clamp(ac.fwd.dot(_want), -1, 1));
+  const ang = dm.acos(clamp(ac.fwd.dot(_want), -1, 1));
   if (ang > 1e-5) {
     _q.setFromUnitVectors(ac.fwd, _want);
-    _qi.identity().slerp(_q, Math.min(1, (omega * dt) / ang));
+    dm.quatSlerp(_qi.identity(), _q, Math.min(1, (omega * dt) / ang));
     ac.fwd.applyQuaternion(_qi).normalize();
   }
   // Konum ve ivme

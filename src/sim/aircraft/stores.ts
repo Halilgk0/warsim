@@ -8,6 +8,7 @@
 
 import type { AircraftSpec, BombDef, GunSpec, Loadout, Placement, RocketDef } from './specs';
 import { L, terms } from '../../i18n';
+import * as dm from '../dmath';
 
 /** Askı, mühimmat ve hazır yük adları İngilizcede (uzun ifadeler önce). */
 export const storeName = terms([
@@ -142,7 +143,7 @@ export const ROCKETS: Record<string, RocketDef> = {
   hvar: { name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, mass: 64 },
 };
 
-const bombDrag = (kg: number) => 0.006 + 0.05 * Math.pow(kg / 1000, 0.75);
+const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
 const bomb = (id: string, name: string, short: string, def: BombDef, families: Family[], requires?: string[]): StoreDef => ({
   id, name, short, kind: 'bomb', mass: def.mass, drag: bombDrag(def.mass), families, bomb: def, requires,
 });

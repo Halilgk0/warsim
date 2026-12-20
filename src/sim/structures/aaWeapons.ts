@@ -4,6 +4,7 @@
 
 import type { Caliber } from '../aircraft/specs';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 
 export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' | 'aa88' | 'aa90' | 'aa41' | 'aa128'
   | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105';
@@ -252,7 +253,7 @@ export function practicalPerMin(w: AAWeaponDef): number {
 /** s metre gitmek için uçuş süresi (sn). */
 export function flightTime(w: AAWeaponDef, s: number): number {
   const k = shellDrag(w);
-  return (Math.exp(k * s) - 1) / (k * w.muzzleVel);
+  return (dm.exp(k * s) - 1) / (k * w.muzzleVel);
 }
 
 export const AA_WEAPON_ORDER: AAWeaponId[] = [

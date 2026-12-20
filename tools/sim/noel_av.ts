@@ -25,7 +25,7 @@ for (const type of TYPES) {
   for (let r = 0; r < RUNS; r++) {
     const w = new World();
     const t = theater(w, { forward: false });
-    w.santa.night = true;
+    w.santa.forceNight = true;
     const santa = w.santa.summon(w);
     // Noel Baba Mavi ana üssün 20 km yakınından geçer (avcıların yakıtı dönüşe yetsin)
     const mid = t.blueMain.s.pos.clone().lerp(t.redMain.s.pos, 20000 / t.blueMain.s.pos.distanceTo(t.redMain.s.pos));

@@ -23,6 +23,8 @@ import type { FlightContact, FlightGroup } from './flightGroup';
 import { clamp } from '../../core/math';
 import { habitOf, stationDrift } from './habit';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { rnd } from '../rng';
 
 export type AttackPhase =
   | 'wait' | 'ingress' | 'dive' | 'pullout' | 'reposition' | 'approach' | 'popup' | 'extend' | 'turn' | 'rally';
@@ -105,8 +107,8 @@ export class Brain {
   readonly cmd = newCommand();
   /** Kolu olmayan uçağın kendi temasları. */
   readonly contacts = new Map<number, FlightContact>();
-  private perceiveTimer = Math.random() * 0.5;
-  private emergencyTimer = Math.random();
+  private perceiveTimer = rnd() * 0.5;
+  private emergencyTimer = rnd();
   private lastTarget: Aircraft | null = null;
   /** Hedef atanınca formasyondan kopma zamanı (pilotun tepki süresi; habit.ts). */
   private engageAt = 0;
@@ -156,7 +158,7 @@ export class Brain {
 
     this.perceiveTimer -= dt;
     if (this.perceiveTimer <= 0) {
-      this.perceiveTimer = 0.45 + Math.random() * 0.15;
+      this.perceiveTimer = 0.45 + rnd() * 0.15;
       perceive(ac, world, this.contacts);
       this.threat = findThreat(ac, world, contacts);
     }
@@ -258,7 +260,7 @@ export class Brain {
     const base = world.nearestAirbase(ac.team, ac.pos, (b) => b.usable);
     const agl = ac.pos.y - groundLevel(ac.pos.x, ac.pos.z);
     const reach = agl * glideRatio(ac.spec) * 0.75;
-    const d = base ? Math.hypot(base.s.pos.x - ac.pos.x, base.s.pos.z - ac.pos.z) : Infinity;
+    const d = base ? dm.hypot2(base.s.pos.x - ac.pos.x, base.s.pos.z - ac.pos.z) : Infinity;
     if (base && d < 3500 && agl < 350) {
       world.deadStickLanding(ac, base);
       return;
@@ -277,7 +279,7 @@ export class Brain {
     }
     const dx = base.s.pos.x - ac.pos.x;
     const dz = base.s.pos.z - ac.pos.z;
-    const d = Math.hypot(dx, dz);
+    const d = dm.hypot2(dx, dz);
     if (d < 6500) {
       this.beginLanding(base);
       return;
@@ -305,7 +307,7 @@ export class Brain {
     if (gun) {
       let px = -gun.fwd.z;
       let pz = gun.fwd.x;
-      const pl = Math.hypot(px, pz) || 1;
+      const pl = dm.hypot2(px, pz) || 1;
       const side = (ac.pos.x - gun.pos.x) * px + (ac.pos.z - gun.pos.z) * pz >= 0 ? 1 : -1;
       px = (px / pl) * side;
       pz = (pz / pl) * side;
@@ -335,7 +337,7 @@ export class Brain {
     if (_lf.lengthSq() < 1e-6) _lf.set(0, 0, -1);
     _lf.normalize();
     if (this.lagLeader !== leader.id || world.time - this.lagTime > 0.5) this.lagFwd.copy(_lf);
-    else this.lagFwd.lerp(_lf, 1 - Math.exp(-dt / habitOf(ac).lag)).normalize();
+    else this.lagFwd.lerp(_lf, 1 - dm.exp(-dt / habitOf(ac).lag)).normalize();
     this.lagLeader = leader.id;
     this.lagTime = world.time;
     holdFormation(ac, leader, off, cmd, undefined, this.lagFwd);
@@ -409,11 +411,11 @@ export class Brain {
     // Yatay bombardıman hedefe 25 km kala zikzakı bırakır: bomba koşusu düz ve oturmuş başlasın (2026-12-01, oyuncu bildirimi:
     // "B-29'lar sağa sola savruluyor, bombalar ıskalıyor"; gerçekte de koşuda kaçamak yapılmazdı)
     const tp = world.planTargetPos(p);
-    const nearRun = p.type === 'levelBomb' && tp && Math.hypot(tp.x - ac.pos.x, tp.z - ac.pos.z) < 25000;
+    const nearRun = p.type === 'levelBomb' && tp && dm.hypot2(tp.x - ac.pos.x, tp.z - ac.pos.z) < 25000;
     if (!nearRun) flakWeave(ac, world, cmd.dir);
     cmd.speed = this.flightSpeed(ac, fl, world);
     cmd.maxG = 2.5;
-    const km = (Math.hypot(dx, dz) / 1000).toFixed(1);
+    const km = (dm.hypot2(dx, dz) / 1000).toFixed(1);
     this.status = `${L('İntikal: nokta', 'En route: waypoint')} ${fl.routeIndex + 1}/${fl.route.length} — ${km} km${p.lowLevel ? L(' (alçak uçuş)', ' (low level)') : ''}`;
   }
 
@@ -447,7 +449,7 @@ export class Brain {
       // bekleme yığınının üstüne iner (sıradakiler kendi katlarına alçalır, tırmanmaz)
       if (bomber) {
         const stack = base.holdAltitude(base.landingQueue.length + fl.members.length - 1);
-        alt = Math.min(alt, Math.max(base.s.pos.y + 1200, stack + Math.max(0, Math.hypot(dx, dz) - 7000) * 0.1));
+        alt = Math.min(alt, Math.max(base.s.pos.y + 1200, stack + Math.max(0, dm.hypot2(dx, dz) - 7000) * 0.1));
       }
       routeTo(cmd.dir, ac, dx, dz, alt);
     }
@@ -456,7 +458,7 @@ export class Brain {
     cmd.speed = this.flightSpeed(ac, fl);
     cmd.maxG = 2.5;
     const reason = fl.rtbReason ? ` (${fl.rtbReason})` : '';
-    this.status = `${fl.phase === 'egress' ? L('Hedeften çıkış', 'Egress') : L('Üsse dönüş', 'Returning to base')}${reason}: ${(Math.hypot(dx, dz) / 1000).toFixed(1)} km`;
+    this.status = `${fl.phase === 'egress' ? L('Hedeften çıkış', 'Egress') : L('Üsse dönüş', 'Returning to base')}${reason}: ${(dm.hypot2(dx, dz) / 1000).toFixed(1)} km`;
   }
 
   private missionAction(
@@ -497,7 +499,7 @@ export class Brain {
         const age = world.time - fl.track.time;
         fl.trackEstimate(world.time, _p);
         const R = ac.pos.distanceTo(_p);
-        const horiz = Math.hypot(_p.x - ac.pos.x, _p.z - ac.pos.z);
+        const horiz = dm.hypot2(_p.x - ac.pos.x, _p.z - ac.pos.z);
         const name = tgt ? tgt.callsign : 'hedef';
         if (age > 8 && (horiz < 3500 || fl.searchStart >= 0)) {
           // İz eskidi ve tahmini konuma varıldı: çevrede ara
@@ -570,7 +572,7 @@ export class Brain {
     for (const c of team.intel.contacts.values()) {
       if (world.time - c.lastRadar > 12) continue;
       team.intel.estimate(c, world.time, _p);
-      const dc = Math.hypot(_p.x - center.x, _p.z - center.z);
+      const dc = dm.hypot2(_p.x - center.x, _p.z - center.z);
       if (dc > radius) continue;
       const d = _p.distanceTo(ac.pos);
       if (d < bestD) {

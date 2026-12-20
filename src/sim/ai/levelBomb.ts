@@ -9,11 +9,13 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
-import { clamp, gauss } from '../../core/math';
+import { clamp } from '../../core/math';
 import { headingWithAlt, routeTo } from './nav';
 import { predictImpact } from './strike';
 import { flakWeave } from './aaEvade';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { gauss } from '../rng';
 
 const _i = new Vector3();
 const _aim = new Vector3();
@@ -36,7 +38,7 @@ export function bombRunLeader(ac: Aircraft, brain: Brain, world: World, cmd: Fly
   }
   const fhx = ac.fwd.x;
   const fhz = ac.fwd.z;
-  const fl2 = Math.hypot(fhx, fhz) || 1;
+  const fl2 = dm.hypot2(fhx, fhz) || 1;
   const fx = fhx / fl2;
   const fz = fhz / fl2;
   if (fl.bomb.released) {
@@ -60,9 +62,9 @@ export function bombRunLeader(ac: Aircraft, brain: Brain, world: World, cmd: Fly
   const cross = -ex * fz + ez * fx;
   const toAimX = _aim.x - ac.pos.x;
   const toAimZ = _aim.z - ac.pos.z;
-  const distAim = Math.hypot(toAimX, toAimZ);
+  const distAim = dm.hypot2(toAimX, toAimZ);
   // Bombanın ileri atımı: yüksek ve hızlı jet bombardıman uçağında 10 km'yi aşar (sabit 9 km sınırı geç bıraktırıyordu)
-  const reach = Math.max(9000, Math.hypot(_i.x - ac.pos.x, _i.z - ac.pos.z) + 3000);
+  const reach = Math.max(9000, dm.hypot2(_i.x - ac.pos.x, _i.z - ac.pos.z) + 3000);
   if (distAim > reach || along < -2000) {
     // Koşu yönünü yakala
     headingWithAlt(cmd.dir, ac, toAimX, toAimZ, p.altitude);
@@ -98,13 +100,13 @@ export function straggle(ac: Aircraft, world: World): { lag: number; toGo: numbe
   if (!fl || !lead || lead === ac || !gt) return null;
   const lx = lead.fwd.x;
   const lz = lead.fwd.z;
-  const ll = Math.hypot(lx, lz) || 1;
+  const ll = dm.hypot2(lx, lz) || 1;
   const lag = ((lead.pos.x - ac.pos.x) * lx + (lead.pos.z - ac.pos.z) * lz) / ll;
   _aim.copy(gt.pos).add(fl.bomb.aimOffset);
   predictImpact(ac, gt.pos.y, _i);
   const fx = ac.fwd.x;
   const fz = ac.fwd.z;
-  const fl2 = Math.hypot(fx, fz) || 1;
+  const fl2 = dm.hypot2(fx, fz) || 1;
   const along = ((_aim.x - _i.x) * fx + (_aim.z - _i.z) * fz) / fl2;
   return { lag, toGo: along - (ac.bombCount * STICK_INTERVAL * ac.speed) / 2 };
 }
