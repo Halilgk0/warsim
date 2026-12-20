@@ -325,7 +325,13 @@ export class Game {
       if (this.mode === 'menu') this.menu?.syncFriends();
     });
     // Davete katılınca lobiye; lobiden atılınca ya da oda silinince menüde bildirim
-    this.friends.onJoin = (room) => this.lobby.open(room);
+    this.friends.onJoin = (room) => {
+      // Başka bir odanın lobisindeyken arkadaş listesinden girilen oda: öteki lobiden çıkılır (bağlantısı kapanır)
+      if (this.lobby.isOpen && this.lobby.room?.id === room.id) return;
+      this.lobby.exit();
+      this.lobby.open(room);
+    };
+    this.friends.onProfile = (p) => this.player.openPeer(p);
     this.lobby.onNotice = (text) => this.menu.note(text);
     if (MULTI_ON) {
       const acc = currentAccount();

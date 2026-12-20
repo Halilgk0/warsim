@@ -56,7 +56,27 @@ export interface FriendRow extends PlayerBadges {
   /** Arkadaşlıktan ya da isteğin geldiği andan beri (ms). */
   at: number;
   online?: boolean;
+  /** Yalnız arkadaşta: şu an bağlı olduğu oda (lobide ya da oyunda). */
+  room?: FriendRoom;
 }
+
+/**
+ * Arkadaşın şu an bağlı olduğu oda (arkadaş listesinde "Şu an lobide / oyunda", kullanıcı isteği 2026-12-20). join: bu hesap nasıl
+ * girer: odanın üyesi ya da kurucunun arkadaşıyla açık oda ("Şimdi gir", doğrudan), kurucunun iznini ister ("İzin iste"), oda dolu,
+ * oyun başladı (yeni oyuncu başlamış oyuna girmez).
+ */
+export interface FriendRoom {
+  id: string;
+  name: string;
+  state: 'lobby' | 'play';
+  members: number;
+  seats: number;
+  join: 'member' | 'open' | 'ask' | 'full' | 'started';
+}
+
+/** Oda sunucusu bağlı oyuncunun odasını en çok bu sıklıkla yazar (accounts.room_at); bundan eski kayıt sayılmaz. */
+export const HERE_EVERY_MS = 2 * 60 * 1000;
+export const HERE_MS = 5 * 60 * 1000;
 
 export interface FoundPlayer extends PlayerBadges {
   tag: string;
@@ -98,7 +118,15 @@ export interface RoomSettings {
   bots: number;
   /** Ayrılan oyuncunun tarafını bot yönetsin mi (yoksa tarafı yalnız kendi otomatik işleriyle durur). */
   botTakeover: boolean;
+  /** Odaya kim girer (RoomAccess). */
+  access: RoomAccess;
 }
+
+/**
+ * Odaya giriş (kullanıcı kararı 2026-12-20): 'friends' kurucunun her arkadaşı arkadaş listesinden doğrudan girer; 'invite' yalnız
+ * davetle ya da kurucunun izniyle (arkadaş listesinde "İzin iste", kurucu lobide izin verir). Kurucunun arkadaşı olmayan hep izin ister.
+ */
+export type RoomAccess = 'friends' | 'invite';
 
 /** Bütün taraflar: oyuncular + botlar en çok 6 (harekâtın taraf sınırı, mapData TEAM_SITES). */
 export const ROOM_SIDES_MAX = 6;
@@ -110,7 +138,7 @@ export function cleanRoomSettings(v: unknown, seats: number): RoomSettings {
   const map = typeof o.map === 'string' && /^[a-z0-9_-]{2,24}$/.test(o.map) ? o.map : 'anakara';
   const size = (ROOM_SIZES as readonly number[]).includes(Number(o.size)) ? Number(o.size) : 200000;
   const bots = Math.max(0, Math.min(ROOM_SIDES_MAX - seats, Math.round(Number(o.bots) || 0)));
-  return { map, size, bots, botTakeover: o.botTakeover !== false };
+  return { map, size, bots, botTakeover: o.botTakeover !== false, access: o.access === 'invite' ? 'invite' : 'friends' };
 }
 
 export const cleanRoomName = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, ROOM_NAME_MAX);

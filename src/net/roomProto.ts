@@ -60,7 +60,13 @@ export interface LobbyState {
   pick?: { left: number } | null;
   /** Kuranın cihazında atılan başlangıç yerleri (lobinin küçük haritası herkeste aynı; metre, haritanın ortasından). */
   sites?: { x: number; z: number }[] | null;
+  /** Odaya girmek için izin isteyenler (arkadaş listesinden "İzin iste"; kurucu lobide izin verir ya da reddeder). */
+  asks?: RoomAsk[] | null;
 }
+
+export interface RoomAsk { id: number; tag: string; name: string; at: number }
+/** Bekleyen izin isteği en çok (eskisi düşer). */
+export const ASKS_MAX = 10;
 
 /** Ülke seçiminin süresi. */
 export const PICK_MS = 30000;
@@ -96,7 +102,9 @@ export type ClientMsg =
   /** Kuran ülke seçimini iptal eder: lobiye dönülür. */
   | { t: 'pickCancel' }
   /** Kuranın önizlediği başlangıç yerleri (lobide herkesin küçük haritasında). */
-  | { t: 'sites'; sites: { x: number; z: number }[] };
+  | { t: 'sites'; sites: { x: number; z: number }[] }
+  /** Kuran izin isteğini yanıtlar: izin verirse davet yazılır. */
+  | { t: 'answer'; id: number; allow: boolean };
 
 export type ServerMsg =
   | { t: 'welcome'; you: number; lobby: LobbyState; proto: number }

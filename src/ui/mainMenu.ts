@@ -334,8 +334,10 @@ export class MainMenu {
     } catch {
       /* bir kez denendi */
     }
-    const room = this.rooms.list.find((r) => r.id === id);
-    if (room && this.isOpen && !this.game.lobby.isOpen) this.game.lobby.open(room);
+    // "|kur": dil değişirken oda kuruluyordu, ayarlar açık kalır
+    const [rid, kur] = id.split('|');
+    const room = this.rooms.list.find((r) => r.id === rid);
+    if (room && this.isOpen && !this.game.lobby.isOpen) this.game.lobby.open(room, kur === 'kur');
   }
 
   close(): void {
@@ -372,7 +374,7 @@ export class MainMenu {
       sessionStorage.setItem(DRAFT, JSON.stringify({ name: this.name, enemies: this.enemies, mapId: this.mapId, size: this.size } satisfies Draft));
       // Lobideyken: yeni dille aynı odaya dönülür
       const room = this.game.lobby.isOpen ? this.game.lobby.room : null;
-      if (room) sessionStorage.setItem(LOBBY_RESUME, room.id);
+      if (room) sessionStorage.setItem(LOBBY_RESUME, `${room.id}${this.game.lobby.setup ? '|kur' : ''}`);
     } catch {
       /* taslak kaydedilemezse yalnız dil değişir */
     }
@@ -508,13 +510,13 @@ export class MainMenu {
       const room = await createRoom({
         name: L(`${acc.name} odası`, `${acc.name}'s room`),
         seats: 2,
-        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), botTakeover: true },
+        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), botTakeover: true, access: 'friends' },
         // Ülke oyuna girerken seçilir (lobide değil)
         nation: null,
       });
       this.roomBusy = false;
       this.render();
-      this.game.lobby.open(room);
+      this.game.lobby.open(room, true);
     } catch (e) {
       this.roomBusy = false;
       this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');

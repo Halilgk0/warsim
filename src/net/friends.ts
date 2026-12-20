@@ -91,6 +91,8 @@ export const renameRoom = (id: string, name: string): Promise<{ name: string }> 
 export const deleteRoom = (id: string): Promise<{ deleted: boolean }> => api<{ deleted: boolean }>('DELETE', `/rooms/${id}`);
 
 export const inviteToRoom = (id: string, tag: string): Promise<unknown> => api('POST', `/rooms/${id}/invite`, { tag });
+/** Odaya girmek için kurucudan izin iste (izin verirse davet gelir). */
+export const askRoom = (id: string): Promise<unknown> => api('POST', `/rooms/${id}/ask`);
 
 export async function joinRoom(id: string, nation: string | null = null): Promise<RoomInfo> {
   const r = await api<{ room: RoomInfo }>('POST', `/rooms/${id}/join`, { nation });

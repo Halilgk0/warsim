@@ -3,9 +3,12 @@
 // (büyük/küçük harf fark etmez; sunucu worker/index.ts friendSearch). Sonra sırayla oda davetleri, gelen istekler, arkadaşlar
 // (çevrimiçiler önce) ve yanıt bekleyen giden istekler. Görünüm görevler penceresinin koyusu (style.css .fr): düz satırlar, yeşil
 // dolgu yalnız isteği gönderen ve kabul eden düğmede. Arkadaşlıktan çıkarmak iki dokunuşla.
+// Ada dokununca oyuncunun profili (skor tablosundakiyle aynı pencere, player.ts; etiketle açılır). Bir odaya bağlı arkadaşın altında
+// "Şu an lobide / oyunda" ve odanın adı (kullanıcı isteği 2026-12-20): girebiliyorsa "Şimdi gir", davetle girilen odada ya da kurucunun
+// arkadaşı değilse "İzin iste" (kurucu lobide izin verince kendiliğinden girilir).
 
-import { addFriend, declineRoom, friendsView, joinRoom, onFriends, refreshFriends, removeFriend, searchPlayers } from '../net/friends';
-import { SEARCH_MIN, isTag, normTag, type FoundPlayer, type FriendRow, type RoomInvite } from '../net/social';
+import { addFriend, askRoom, declineRoom, friendsView, joinRoom, onFriends, refreshFriends, removeFriend, searchPlayers } from '../net/friends';
+import { SEARCH_MIN, isTag, normTag, type FoundPlayer, type FriendRoom, type FriendRow, type RoomInvite } from '../net/social';
 import { contribRank, type PlayerBadges } from '../net/shared';
 import { ApiError, apiMessage } from '../net/api';
 import { currentAccount } from '../persist';
@@ -24,6 +27,9 @@ export const MULTI_ON = true;
 const POLL_MS = 20000;
 /** Yazmayı bırakınca arama (sunucu sınırı dakikada 40). */
 const SEARCH_DELAY_MS = 650;
+/** İzin beklerken liste daha sık yenilenir; yanıtsız istek bu kadar sonra yeniden istenebilir (kurucu reddetmiş ya da yok). */
+const ASK_POLL_MS = 4000;
+const ASK_WAIT_MS = 90000;
 
 const badges = (r: PlayerBadges): string =>
   `${r.badge ? badgeSvg(r.badge, '1.15em', !!r.founder) : ''}${r.tester ? testerSvg('1.15em') : ''}${r.contrib ? rankSvg(contribRank(r.contrib), '1.15em', r.contrib) : ''}`;
@@ -48,6 +54,8 @@ export class FriendsBox {
   /** Davet kabul edildi: lobiye gir. */
   onJoin: ((room: RoomInfo) => void) | null = null;
   onClose: (() => void) | null = null;
+  /** Oyuncunun profili (skor tablosundaki pencere). */
+  onProfile: ((p: { name: string; tag: string } & PlayerBadges) => void) | null = null;
 
   private off: (() => void) | null = null;
   private poll = 0;
@@ -64,6 +72,9 @@ export class FriendsBox {
   private armTimer = 0;
   private copied = 0;
   private loading = false;
+  /** İzin istenen odalar: oda → isteğin anı (izin gelince, davet listede görününce kendiliğinden girilir). */
+  private asked = new Map<string, number>();
+  private askPoll = 0;
 
   constructor() {
     this.el = document.createElement('div');
@@ -111,6 +122,8 @@ export class FriendsBox {
     this.off?.();
     this.off = null;
     window.clearInterval(this.poll);
+    window.clearInterval(this.askPoll);
+    this.askPoll = 0;
     window.clearTimeout(this.searchTimer);
     this.onClose?.();
   }
@@ -171,6 +184,7 @@ export class FriendsBox {
       return;
     }
     const v = friendsView();
+    if (v) this.checkAsked(v.invites);
     const tag = v?.tag ?? acc.tag ?? null;
     me.innerHTML = tag
       ? `<span>${L('Etiketin', 'Your tag')}</span><b class="fr-tag">${tagText(tag)}</b><button class="fr-copy" data-fr="copy" title="${L('Etiketi kopyala', 'Copy your tag')}">${
@@ -201,7 +215,7 @@ export class FriendsBox {
     parts.push(...v.friends.map((r) => {
       const armed = this.armed === r.tag;
       const act = `<button class="fr-drop${armed ? ' arm' : ''}" data-fr="drop" data-tag="${r.tag}"${this.dis(r.tag)}>${armed ? L('Emin misin?', 'Are you sure?') : L('Çıkar', 'Remove')}</button>`;
-      return this.row(r, act, r.online ? L('çevrimiçi', 'online') : '');
+      return this.row(r, act, r.online && !r.room ? L('çevrimiçi', 'online') : '', r.room ? this.roomLine(r.room) : '');
     }));
     if (v.outgoing.length) {
       parts.push(`<div class="fr-sec"><b>${L('Gönderdiğin istekler', 'Requests you sent')}</b><span>${L('yanıt bekliyor', 'waiting for an answer')}</span></div>`);
@@ -215,12 +229,54 @@ export class FriendsBox {
     return this.busy === key ? ' disabled' : '';
   }
 
+  /** Ad, rozetler ve etiket; dokununca oyuncunun profili. */
   private who(r: { name: string; tag: string } & PlayerBadges, online?: boolean): string {
-    return `<i class="fr-dot${online ? ' on' : ''}" aria-hidden="true"></i><span class="fr-who"><b><span>${esc(r.name)}</span>${badges(r)}</b><small>${tagText(r.tag)}</small></span>`;
+    return `<i class="fr-dot${online ? ' on' : ''}" aria-hidden="true"></i><button type="button" class="fr-who" data-fr="profile" data-tag="${r.tag}" title="${L('Profilini aç', 'Open the profile')}"><b><span>${esc(r.name)}</span>${badges(r)}</b><small>${tagText(r.tag)}</small></button>`;
   }
 
-  private row(r: FriendRow, act: string, note: string): string {
-    return `<div class="fr-row">${this.who(r, r.online)}<span class="fr-st">${esc(note)}</span><span class="fr-act">${act}</span></div>`;
+  private row(r: FriendRow, act: string, note: string, extra = ''): string {
+    return `<div class="fr-row">${this.who(r, r.online)}<span class="fr-st">${esc(note)}</span><span class="fr-act">${act}</span>${extra}</div>`;
+  }
+
+  /** Arkadaşın bağlı olduğu oda: lobide mi oyunda mı, odanın adı ve doluluğu, girebiliyorsa düğme. */
+  private roomLine(r: FriendRoom): string {
+    const key = `oda:${r.id}`;
+    const where = r.state === 'play' ? L('Şu an oyunda', 'In a game now') : L('Şu an lobide', 'In a lobby now');
+    const asked = (this.asked.get(r.id) ?? 0) > Date.now() - ASK_WAIT_MS;
+    const act = r.join === 'member' || r.join === 'open'
+      ? `<button class="primary" data-fr="go" data-room="${r.id}"${this.dis(key)}>${L('Şimdi gir', 'Join now')}</button>`
+      : r.join === 'ask'
+        ? asked ? `<span class="fr-got">${L('İzin bekleniyor…', 'Waiting for the host…')}</span>`
+          : `<button data-fr="ask" data-room="${r.id}"${this.dis(key)} title="${L('Kurucu izin verince girersin', 'You join once the host allows it')}">${L('İzin iste', 'Ask to join')}</button>`
+        : `<span class="fr-got">${r.join === 'full' ? L('oda dolu', 'room full') : L('oyun başladı', 'game started')}</span>`;
+    return `<div class="fr-room${r.state === 'play' ? ' play' : ''}"><span class="fr-where"><i aria-hidden="true"></i>${where}<b>${esc(r.name)}</b><em>${r.members} / ${r.seats}</em></span>${act}</div>`;
+  }
+
+  /** İzin istenen odanın daveti geldi (kurucu izin verdi): pencere açıksa hemen girilir. */
+  private checkAsked(invites: RoomInvite[]): void {
+    for (const [room, at] of this.asked) {
+      if (at < Date.now() - ASK_WAIT_MS) {
+        this.asked.delete(room);
+        continue;
+      }
+      if (!invites.some((i) => i.room === room) || this.busy) continue;
+      this.asked.delete(room);
+      void this.act(`oda:${room}`, async () => {
+        const r = await joinRoom(room);
+        this.close();
+        this.onJoin?.(r);
+      });
+    }
+    if (!this.asked.size && this.askPoll) {
+      window.clearInterval(this.askPoll);
+      this.askPoll = 0;
+    }
+  }
+
+  /** Satırdaki oyuncu (rozetleriyle; arkadaşlar, istekler, arama sonuçları). */
+  private player(tag: string): ({ name: string; tag: string } & PlayerBadges) | null {
+    const v = friendsView();
+    return [...(v?.friends ?? []), ...(v?.incoming ?? []), ...(v?.outgoing ?? []), ...(this.results ?? [])].find((r) => r.tag === tag) ?? null;
   }
 
   private inviteRow(r: RoomInvite): string {
@@ -338,11 +394,24 @@ export class FriendsBox {
           this.mark(tag, 'none');
         });
       case 'join':
+      case 'go':
         return void this.act(`oda:${room}`, async () => {
           const r = await joinRoom(room);
           this.close();
           this.onJoin?.(r);
         });
+      case 'ask':
+        return void this.act(`oda:${room}`, async () => {
+          await askRoom(room);
+          this.asked.set(room, Date.now());
+          window.clearInterval(this.askPoll);
+          this.askPoll = window.setInterval(() => this.reload(), ASK_POLL_MS);
+        });
+      case 'profile': {
+        const p = this.player(tag);
+        if (p) this.onProfile?.(p);
+        return;
+      }
       case 'nojoin':
         return void this.act(`oda:${room}`, () => declineRoom(room));
     }
