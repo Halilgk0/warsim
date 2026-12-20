@@ -2450,6 +2450,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'GET' && path === '/friends/search') return friendSearch(url, env, a);
   if (m === 'POST' && path === '/friends/add') return friendAdd(req, env, a);
   if (m === 'POST' && path === '/friends/remove') return friendRemove(req, env, a);
+  // Erken erişimde odalar yalnız 3. seviyeye (oyunun kendisi gibi; arkadaş listesi hesabındır, herkese açık)
+  if (isEarly(env) && /^\/rooms(\/|$)/.test(path) && !canEarly(a)) return fail(403, 'need_tier');
   if (m === 'GET' && path === '/rooms') return roomList(env, a);
   if (m === 'POST' && path === '/rooms') return roomCreate(req, env, a);
   const room = /^\/rooms\/([0-9a-f]{16})(?:\/([a-z]+))?$/.exec(path);
