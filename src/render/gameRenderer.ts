@@ -35,6 +35,8 @@ import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
+import { Snowfall } from './snowfall';
+import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
@@ -242,6 +244,8 @@ export class GameRenderer {
   /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
   private readonly bloom: Bloom;
   readonly clouds: Clouds;
+  /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
+  readonly snowfall: Snowfall;
   /**
    * Taban piksel oranı (çözünürlük ayarı bunun katı): cihazınki, en çok 2. Düşük kalitede 1,5 (telefonda sahne piksel sayısı
    * ~%44 azalır, keskinlik az düşer; arayüz yazıları DOM'da, etkilenmez); ekran kartı hızlıysa (sharpLow) ya da oyuncu "Tam"
@@ -383,6 +387,7 @@ export class GameRenderer {
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
     this.clouds = new Clouds(this.scene);
+    this.snowfall = new Snowfall(this.scene);
 
     computeLandcover();
     this.terrain = new TerrainView(this.scene, this.renderer);
@@ -509,6 +514,7 @@ export class GameRenderer {
     this.effects.setLimit(q.puffs);
     this.festFx.setQuality(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
+    this.snowfall.setQuality(settings.graphics.quality);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     if (this.world) this.prepareShadows();
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
@@ -733,13 +739,20 @@ export class GameRenderer {
     const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
     this.nightNow = sunAt(hour).elevation < -6;
     const snow = winterOn();
-    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow) {
+    // Kar yağışı (snowfall.ts): yağış güçlendikçe gök kapanır; pusun artışı uzaktan bakınca azalır (harita okunur kalsın)
+    const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, !!this.rig.director || this.fixedBuffer);
+    const overcast = Math.round(fall * 250) / 250;
+    const haze = Math.round((1 + 2.2 * fall * (1 - smoothstep(1500, 9000, this.rig.distance))) * 100) / 100;
+    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow || overcast !== this.atmosphere.overcast || haze !== this.atmosphere.haze) {
       this.atmosphere.snow = snow;
+      this.atmosphere.overcast = overcast;
+      this.atmosphere.haze = haze;
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
     }
     this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);
+    this.snowfall.place(this.camera, this.rig.distance, realDt, this.atmosphere, this.rig.viewH, this.renderer.domElement.height);
     waterU.waterTime.value = w.time;
     archU.archNight.value = this.atmosphere.night;
     updateLamps(this.camera, this.rig.viewH, w.time);

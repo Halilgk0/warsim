@@ -1183,6 +1183,24 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       14), fabrika 39 → 64 (Düşük 47), belediye 6 → 18, ev 2–2,9 → 4–7,5, maden 10 → 18 (Düşük 13). Bunun karı Yüksek / Orta / Düşük:
       üs 68 / 51 / 20 bin (yenilemeden önce 31 / 31 / 16; küreme setleri ve kümeler 41 / 24 / 9), fabrika 25 / 24 / 8, maden 8 / 7 / 2,7,
       belediye 2,1 / 1,7 / 0,5, ev 550–1.300 (Düşük 130–420).
+    - Kar yağışı (2026-12-20, kullanıcı: "sürekli yağmasın, durup durup yağsın, durma ve yağma süreleri rastgele olsun";
+      `render/snowfall.ts`): yalnız harekâtta (ana menüde, senaryolarda ve video kaydında yağmaz; `game.ts` `snowfall.allowed`), kış
+      haritası ve Ayarlar → Grafik → "Kar yağışı" (`graphics.snowfall`, varsayılan açık; pil tasarrufunda kapalı, kış kapalıyken
+      kilitli) açıkken. Takvim simülasyon saatiyle, kendi sayı üretecinden (ortak `Math.random`'a dokunmaz): yağış 80–380 sn, ara
+      110–620 sn; 18–45 sn'de güçlenir, 25–60 sn'de diner; gücü 0,25–1 (hafif yağış sık, yoğun kar seyrek), arada ±%20 dalgalanır;
+      oyun açılınca %40 yağışın ortasında. Taneler gerçek saatle düşer (oyun durunca da yağar). Tek `Points` (Düşük 14, Orta 24,
+      Yüksek 36 bin tane): konum gölgelendiricide, kameranın önünde dünyaya oturmuş, dünyada saran kutu (yatayda kamera uzaklığının
+      2,8 katı, dikeyde yerden görülen göğe dek; ufka bakarken yarı boyda ve kameraya yakın, yoksa alçak bakışta yakında tane
+      kalmıyordu); işlemciye kare başına iş yok. Renk güneşin ve göğün ışığından (gece koyulaşır).
+      Yağarken gök kapanır (`atmosphere.ts` `overcast`: gök grileşir, güneş %45, ay %55 kısılır; güneş diski, akşam kızıllığı,
+      yıldızlar ve ay `veil` ile söner) ve pus artar (`haze`, kamera 1,5–9 km'ye uzaklaştıkça azalır). Taneler 1,5 km'den sonra
+      seyrelir, 5–12 km'de söner (`THIN`, `FADE`): strateji görünüşünde harita okunur kalsın. Video kaydı `snowfall.force` (0..1) ve
+      `distance` ile ister; geliştirmede `?kar` yağışı hemen başlatır.
+      Ölçüm (tam yağış, aynı derleme karlı ve karsız): telefon benzetiminde (4× yavaş işlemci, 844×390 × 3) kare süresi değişmedi;
+      ekran kartı (Intel Arc B580, ANGLE Vulkan, 4× piksel oranı) Düşük, Orta ve Yüksek'te +0,01–0,05 ms (%1–2).
+      Denemeler: scratchpad `kisfix/kar_bak.cjs` (zorla yağışla çekim: yakın, alçak, uzak, gece, akşam), `kisfix/kar_ayar.cjs`
+      (ayar satırı, pil tasarrufu, kış kapalı), `kisfix/kar_tel.cjs` (aynı derleme karlı/karsız, telefon
+      benzetimi), `kisfix/kar_gpu.cjs` (ekran kartı süresi; `ANGLE=vulkan WARM=450`).
     - Süsler (`render/winterDecor.ts`): şehir yapılarında (`FESTIVE_KINDS`) saçakta ve beşik çatının alın kenarlarında ampul dizisi
       (gece `lamps.ts` `LampSet`, yarısı yanıp söner; Düşük'te evlerde yalnız gündüz taneleri, üs ve panayır her kalitede yanar; sık
       dizili ampul `lamp(…, dense)`: uzakta üst üste binip beyaz lekeye dönmesin), çoğunda kırmızı fiyonklu saçak çelengi, kapılarda
