@@ -30,6 +30,26 @@ interface Peer extends PlayerBadges {
   want?: boolean;
   /** Arkadaş listesi için odada olduğunu en son yazdığı an (here). */
   hereAt?: number;
+  /** Lobide oyunu izliyor (oyuncu sayılmaz; Watch). */
+  watch?: Watch;
+}
+
+/**
+ * İzleyici: kaydını bekliyor (wait: canlı kayıt ya da herkesin yüklediği eşitleme kaydı), dünyası oyunla aynı (live), oyunda kimse
+ * yokken oda kaydına bakıyor (frozen) ya da bekleme (yükleme, eşitleme) bitince başlayacak (pending). wait ve live izleyiciye turlar gider.
+ */
+interface Watch {
+  st: 'wait' | 'live' | 'frozen' | 'pending';
+  /** Beklenen kaydın kimliği, turu ve dünyanın sürümü. */
+  id: number;
+  turn: number;
+  epoch: number;
+  /** Beklenen kayıt canlı kayıt mı (değilse eşitleme kaydı: snap iletileri). */
+  live: boolean;
+  /** Kaydı gelmeden "Oyuna katıl" dedi: dünyasını kurunca katılır. */
+  join?: boolean;
+  /** Özeti tutmadığı için son yeniden kayıt (en çok RESYNC_GAP_MS'de bir). */
+  fixAt?: number;
 }
 
 /** Depodaki kalıcı durum. */
@@ -237,7 +257,13 @@ export class RoomServer extends DurableObject<RoomEnv> {
       case 'join': {
         // Lobiden oyuna: tarafı olan, oyunda olmayan ve zaten yüklemeyi beklemeyen
         if (s.phase !== 'play' || p.loaded !== null || this.hold?.wait.has(p.id) || !s.start?.players.some((x) => x.id === p.id)) return;
-        this.setPeer(ws, { ...p, want: true });
+        // İzlerken: dünyası oyunla aynıysa yeniden yükleme yok, kimse beklemez; kaydı daha kurulmadıysa kurunca katılır
+        if (p.watch && p.watch.st !== 'frozen') {
+          if (p.watch.st === 'live' && p.watch.epoch === (s.epoch ?? 0)) return this.joinWatched(ws);
+          this.setPeer(ws, { ...p, watch: { ...p.watch, join: true } });
+          return;
+        }
+        this.setPeer(ws, { ...p, want: true, watch: undefined });
         return this.joinGame(ws);
       }
       case 'cmd': {
@@ -257,11 +283,19 @@ export class RoomServer extends DurableObject<RoomEnv> {
         return this.show();
       }
       case 'hash':
-        return this.checkHash(p, m.turn, String(m.h));
+        return this.checkHash(ws, p, m.turn, String(m.h));
       case 'snap':
         return this.relaySnap(ws, p, m);
       case 'loaded':
-        return this.loaded(ws, p, m.turn);
+        // İzleyici oyuncu olmaz (oyuna katılmak join ile); katılmaya geçen izleyicinin izlemesi biter
+        if (p.watch && !p.want) return;
+        return this.loaded(ws, { ...p, watch: undefined }, m.turn);
+      case 'watch':
+        return this.startWatch(ws);
+      case 'live':
+        return this.relayLive(p, m);
+      case 'watching':
+        return this.watching(ws, p, m.turn, m.epoch);
     }
   }
 
@@ -538,6 +572,7 @@ export class RoomServer extends DurableObject<RoomEnv> {
     for (const m of this.log) if (m.n > from) this.send(ws, m);
     this.events.push({ k: 'back', seat });
     this.run();
+    this.rewatchFrozen();
     return true;
   }
 
@@ -593,13 +628,100 @@ export class RoomServer extends DurableObject<RoomEnv> {
     const aw = this.socketOf(auth.id);
     if (aw) this.send(aw, { t: 'snapNeed', id, turn, epoch: s.epoch! });
     this.broadcast({ t: 'snapWait', id, turn, epoch: s.epoch!, start: s.start }, (p) => p.id !== auth.id && inGame(p));
+    // İzleyiciler de aynı kaydı yükler (beklenmez; turlar sürünce yetişirler): dünyaları oynayanlarınkiyle aynı kalır
+    for (const w of this.open()) {
+      const q = this.peer(w);
+      if (!q?.watch || inGame(q)) continue;
+      this.setPeer(w, { ...q, watch: { st: 'wait', id, turn, epoch: s.epoch!, live: false, join: q.watch.join, fixAt: q.watch.fixAt } });
+      this.send(w, { t: 'watchWait', id, turn, epoch: s.epoch!, start: s.start, live: false });
+    }
   }
 
-  /** Authority'nin anlık kaydı parça parça gelir, öbürlerine aynen gider. */
+  /** Authority'nin anlık kaydı parça parça gelir, yükleyecek olanlara (oyundakiler, katılanlar, izleyiciler) aynen gider. */
   private relaySnap(ws: WebSocket, p: Peer, m: Extract<ClientMsg, { t: 'snap' }>): void {
     if (!this.hold || this.hold.snap !== m.id || this.authority()?.id !== p.id) return;
-    this.broadcast({ t: 'snap', id: m.id, i: m.i, n: m.n, d: m.d, turn: this.hold.turn }, (q) => q.id !== p.id);
+    this.broadcast({ t: 'snap', id: m.id, i: m.i, n: m.n, d: m.d, turn: this.hold.turn },
+      (q) => q.id !== p.id && (q.loaded !== null || !!q.want || q.watch?.id === m.id));
     void ws;
+  }
+
+  // ------------------------------------------------------------ izleme
+
+  /**
+   * İzleyici (lobide oyunu izleyen): oyuncu sayılmaz, kimse beklemez, kimse yeniden yüklemez. Oyun akıyorsa oyunu yönetenden sessiz
+   * canlı kayıt istenir (kaydı verirken dünyası yerinde kalır); kaydın turundan sonraki turlar izleyiciye de gider. Oyunda kimse yoksa
+   * oda kaydı donuk gösterilir. Bekleme (yükleme, eşitleme) sürüyorsa bitince başlar (endHold).
+   */
+  private async startWatch(ws: WebSocket): Promise<void> {
+    const s = await this.state();
+    const p = this.peer(ws);
+    if (!p || s.phase !== 'play' || !s.start || p.loaded !== null || p.want || this.hold?.wait.has(p.id)) return;
+    const epoch = s.epoch ?? 0;
+    const keep = { join: p.watch?.join, fixAt: p.watch?.fixAt };
+    if (this.hold) {
+      this.setPeer(ws, { ...p, watch: { st: 'pending', id: 0, turn: 0, epoch, live: false, ...keep } });
+      return;
+    }
+    const auth = this.authority();
+    const aw = auth && this.socketOf(auth.id);
+    if (!aw) {
+      const row = await this.env.DB.prepare('SELECT turn FROM room_saves WHERE room = ?').bind(this.room!.id).first<{ turn: number }>();
+      // Beklerken oyuna katılmaya geçtiyse (join) izleme yok
+      const q = this.peer(ws);
+      if (!q || q.loaded !== null || q.want || (this.hold as Hold | null)?.wait.has(q.id) || !s.start) return;
+      const turn = row?.turn ?? 0;
+      this.setPeer(ws, { ...q, watch: { st: 'frozen', id: 0, turn, epoch: s.epoch ?? 0, live: false } });
+      this.send(ws, { t: 'watchSave', turn, epoch: s.epoch ?? 0, start: s.start, save: !!row });
+      return;
+    }
+    const id = ++this.snapId;
+    this.setPeer(ws, { ...p, watch: { st: 'wait', id, turn: s.turn, epoch, live: true, ...keep } });
+    this.send(ws, { t: 'watchWait', id, turn: s.turn, epoch, start: s.start, live: true });
+    this.send(aw, { t: 'liveNeed', id, turn: s.turn });
+  }
+
+  /** Canlı kayıt parça parça gelir (yalnız oyunu yönetenden), onu bekleyen izleyicilere aynen gider. */
+  private relayLive(p: Peer, m: Extract<ClientMsg, { t: 'live' }>): void {
+    if (this.authority()?.id !== p.id || !Number.isInteger(m.turn)) return;
+    this.broadcast({ t: 'live', id: m.id, i: m.i, n: m.n, d: m.d, turn: m.turn }, (q) => q.watch?.st === 'wait' && q.watch.live && q.watch.id === m.id);
+  }
+
+  /** İzleyici dünyasını kurdu (turn. tur): canlı. Kaydı gelmeden katılmak istediyse şimdi katılır. */
+  private async watching(ws: WebSocket, p: Peer, turn: number, epoch: number): Promise<void> {
+    const s = await this.state();
+    const w = p.watch;
+    if (!w || w.st !== 'wait' || epoch !== (s.epoch ?? 0) || !Number.isInteger(turn) || turn < w.turn) return;
+    this.setPeer(ws, { ...p, watch: { ...w, st: 'live' } });
+    if (w.join) await this.joinWatched(ws);
+  }
+
+  /**
+   * İzleyici oyuna girer: dünyası oyunla aynı (canlı kayıt ve sonraki bütün turlar), kimse yeniden yüklemez. Dönüş olayı sonraki turla
+   * herkese gider: tarafını bot bırakır. Oyunu yürüten kimse kalmadıysa oyun onun dünyasıyla sürer (resume gibi).
+   */
+  private async joinWatched(ws: WebSocket): Promise<void> {
+    const s = await this.state();
+    const p = this.peer(ws);
+    const seat = p && s.start ? s.start.players.findIndex((x) => x.id === p.id) : -1;
+    if (!p || seat < 0 || p.loaded !== null) return;
+    if (!this.authority()) {
+      this.queue = [];
+      this.hashes.clear();
+    }
+    this.setPeer(ws, { ...p, loaded: s.turn, want: true, watch: undefined });
+    this.send(ws, { t: 'joined', turn: s.turn });
+    this.events.push({ k: 'back', seat });
+    this.run();
+    this.rewatchFrozen();
+    await this.presence();
+  }
+
+  /** Oyun yeniden akıyor (oyunu yürüten kimse yokken biri dünyasıyla döndü): oda kaydına bakan izleyiciler canlı oyunu izler. */
+  private rewatchFrozen(): void {
+    for (const w of this.open()) {
+      const q = this.peer(w);
+      if (q?.watch?.st === 'frozen' && q.loaded === null) void this.startWatch(w);
+    }
   }
 
   /** Bağlantı oyunu yükledi (başlangıç, oda kaydı ya da anlık kayıt): bekleyen kalmayınca turlar sürer. */
@@ -623,9 +745,15 @@ export class RoomServer extends DurableObject<RoomEnv> {
     this.hold = null;
     const here = new Set(this.peers().filter((p) => p.loaded !== null).map((p) => p.id));
     this.s?.start?.players.forEach((pl, seat) => this.events.push(here.has(pl.id) ? { k: 'back', seat } : { k: 'away', seat }));
+    // Bekleyen ve eski dünyayı (önceki sürüm, donuk oda kaydı) izleyenler yeni oyunu izler
+    const epoch = this.s?.epoch ?? 0;
+    for (const w of this.open()) {
+      const q = this.peer(w);
+      if (q?.watch && q.loaded === null && (q.watch.st === 'pending' || q.watch.epoch !== epoch)) void this.startWatch(w);
+    }
   }
 
-  private async checkHash(p: Peer, turn: number, h: string): Promise<void> {
+  private async checkHash(ws: WebSocket, p: Peer, turn: number, h: string): Promise<void> {
     if (!Number.isInteger(turn) || turn % HASH_EVERY) return;
     const auth = this.authority();
     if (!auth) return;
@@ -636,6 +764,13 @@ export class RoomServer extends DurableObject<RoomEnv> {
     }
     const want = this.hashes.get(turn);
     if (want === undefined || want === h) return;
+    // İzleyicinin özeti tutmadı: yalnız ona yeni canlı kayıt (oynayanlar etkilenmez)
+    if (p.watch) {
+      if (p.watch.st !== 'live' || Date.now() - (p.watch.fixAt ?? 0) < RESYNC_GAP_MS) return;
+      console.log('izleyicinin özeti tutmadı', this.room?.id, turn);
+      this.setPeer(ws, { ...p, watch: { ...p.watch, fixAt: Date.now() } });
+      return this.startWatch(ws);
+    }
     if (Date.now() - this.lastResync < RESYNC_GAP_MS || this.hold) return;
     console.log('oda özet tutmadı', this.room?.id, turn);
     await this.resync('hash');
@@ -644,7 +779,8 @@ export class RoomServer extends DurableObject<RoomEnv> {
   /** Bağlantı kapandı: oyun sürüyorsa tarafı bota geçer (oda ayarı); kimse kalmazsa saat durur. */
   private async left(ws: WebSocket): Promise<void> {
     const p = this.peer(ws);
-    const wasAuth = !!p && this.authority()?.id === p.id && p.loaded !== null;
+    // Kapanan bağlantı açıklar listesinde yok (authority() onu görmez): oyundaydı ve ondan önce gelmiş oyuncu yoksa yöneten oydu
+    const wasAuth = !!p && p.loaded !== null && !this.peers().some((x) => x.id !== p.id && x.loaded !== null && x.at < p.at);
     this.drop(ws, 1000, 'bye');
     const s = await this.state();
     const rest = this.open().filter((w) => w !== ws && this.peer(w));
@@ -672,6 +808,13 @@ export class RoomServer extends DurableObject<RoomEnv> {
           }
           this.hold = null;
         } else if (!this.hold.wait.size) this.endHold();
+      }
+      // Kaydını verecek yönetici gitti: kaydını bekleyen izleyiciler yeniden başlar (yeni yönetici ya da oda kaydı)
+      if (wasAuth) {
+        for (const w of rest) {
+          const q = this.peer(w);
+          if (q?.watch?.st === 'wait') void this.startWatch(w);
+        }
       }
     }
     if (!rest.length) {
@@ -717,7 +860,8 @@ export class RoomServer extends DurableObject<RoomEnv> {
     const msg: Extract<ServerMsg, { t: 'turn' }> = { t: 'turn', n, s: s.speed * STEPS_PER_TURN };
     if (this.queue.length) msg.c = this.queue.splice(0);
     if (this.events.length) msg.e = this.events.splice(0);
-    this.broadcast(msg, (p) => p.loaded !== null);
+    // Oyundakiler ve izleyiciler (kaydını bekleyen de: kaydın turundan sonrakileri sırada tutar)
+    this.broadcast(msg, (p) => p.loaded !== null || p.watch?.st === 'wait' || p.watch?.st === 'live');
     if (this.logFrom === Number.POSITIVE_INFINITY) this.logFrom = n;
     this.log.push(msg);
     if (this.log.length > LOG_TURNS) {

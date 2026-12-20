@@ -491,7 +491,8 @@ export class Game {
    * bu sırada yükleme ekranı açık kalır, oyun döngüsü durur (eski dünya yarı yüklenmiş araziyi okumasın).
    */
   private withMap(mapId: string, size: number, then: () => void, quiet = false): void {
-    if (terrainMap.key === mapKey(mapById(mapId).id, size)) {
+    const key = mapKey(mapById(mapId).id, size);
+    if (terrainMap.key === key) {
       then();
       return;
     }
@@ -500,16 +501,25 @@ export class Game {
     el.querySelector('span')!.textContent = L(`${name} hazırlanıyor…`, `Preparing ${name}…`);
     // quiet: yükleme ekranı açılmaz (oda lobisi: arkadaki son kare durur, lobi kendi notunu gösterir)
     if (!quiet) el.classList.remove('hidden');
+    // Aynı harita zaten yükleniyor (lobinin arka planı ve izlenen oyun): bitince bu iş de çalışır
+    if (this.mapWait?.key === key) {
+      this.mapWait.then.push(then);
+      return;
+    }
+    const wait = { key, then: [then] };
+    this.mapWait = wait;
     this.mapLoading = true;
     // Yükleme ekranı çizilsin diye iki kare bekle
     requestAnimationFrame(() => requestAnimationFrame(() => {
       void loadMapParallel(mapId, size)
         .then(() => {
           this.renderer.prepareMap();
-          then();
+          if (this.mapWait === wait) this.mapWait = null;
+          for (const fn of wait.then) fn();
         })
         .catch((e) => this.reportError(e))
         .finally(() => {
+          if (this.mapWait === wait) this.mapWait = null;
           this.mapLoading = false;
           // Ardından sahne hazırlanıyorsa (warmUp) ekran o bitince kalkar
           if (!this.warming) el.classList.add('hidden');
@@ -517,10 +527,14 @@ export class Game {
     }));
   }
 
+  /** Yüklenmekte olan harita ve yüklenince yapılacak işler (withMap). */
+  private mapWait: { key: string; then: (() => void)[] } | null = null;
+
   // ------------------------------------------------------------------ kipler
 
   /** Ana menü: arkada yapay zekâ ülkelerinin oynadığı harita yavaşça döner. */
   showMainMenu(notice = ''): void {
+    this.stopWatching(false);
     // Çok oyunculu oyundan başka bir yoldan (hesap silindi, oturum kapandı) menüye dönülürse oda da bırakılır
     if (this.session) {
       const s = this.session;
@@ -556,40 +570,73 @@ export class Game {
    * ve her cihazda aynı turda çalışır. Hız odanın (kuran seçer); kişisel ve otomatik kayıt, tanıtım arası, Noel Baba ve skor yok.
    */
   session: RoomSession | null = null;
+  /**
+   * Lobide izlenen oyun (oyun sürerken lobinin arka planı; mp/session.ts izleme): dünyası oynayanlarınkiyle aynı yürür (gece ve gündüz
+   * dahil). "Oyuna katıl"la session olur (yeniden yüklemeden); lobi kapanınca biter.
+   */
+  watched: RoomSession | null = null;
   /** Çok oyunculu oyunda bağlantı satırı ("yeniden bağlanılıyor", "öbür oyuncular bekleniyor"). */
   private readonly roomBar = new RoomBar();
 
-  /** Çok oyunculu oyuna gir (lobiden: oyun başladı, oda kaydından sürüyor ya da oyunu yönetenin anlık kaydı geliyor). */
-  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; start: RoomStart; turn: number }): void {
-    void this.session?.leave();
-    const host: SessionHost = {
-      enter: (w, first) => this.enterRoomWorld(w, first),
-      withMap: (m, size, fn) => this.withMap(m, size, fn),
+  /** Oturumun oyunla konuştuğu yer (ref: oturum kurulunca dolar; izlerken lobinin arka planı, oyuncuyken oyun). */
+  private roomHost(ref: { s: RoomSession | null }): SessionHost {
+    return {
+      enter: (w, first, same) => this.enterRoomWorld(w, first, same),
+      withMap: (m, size, fn, quiet) => this.withMap(m, size, fn, quiet),
+      watch: (w, first) => this.showWatched(ref.s, w, first),
+      adopt: (reload) => this.adoptWatched(ref.s, reload),
       run: (team, cmd) => void this.runIssued(team, cmd as Command),
-      end: (text) => this.roomEnded(text),
+      end: (text) => {
+        if (ref.s && ref.s === this.watched) this.watchEnded(ref.s);
+        else this.roomEnded(text);
+      },
       toast: (text, bad) => this.toast(text, bad),
       // Gösterge odanın hızına eşitlenir (setTimeScale çok oyunculuda odanın hızını okur)
       speed: (s) => this.setTimeScale(s),
       status: (text) => this.roomBar.set(text),
       looks: (m) => this.renderer.setTeamLooks(m),
     };
-    const s = new RoomSession(client, info, how.start, host);
-    this.session = s;
+  }
+
+  /** Oyuncunun emirleri odaya gider (turla döner, her cihazda aynı adımda çalışır). */
+  private roomCommands(s: RoomSession): void {
     this.sendCommand = (cmd) => s.send(cmd)
       ? { ok: true, pending: true }
       : { ok: false, error: 'refused', reason: L('Odayla bağlantı yok; emir gitmedi.', 'No connection to the room; the order was not sent.') };
-    // Oyunun dünyası gelene dek yükleme ekranı (harita çoğunlukla lobide yüklendi; oda kaydı inerken de)
+  }
+
+  /** Oyunun dünyası gelene dek yükleme ekranı (harita çoğunlukla lobide yüklendi; oda kaydı inerken de). */
+  private showRoomLoading(): void {
     const el = $('loading');
     el.querySelector('span')!.textContent = L('Oyun yükleniyor…', 'Loading the game…');
     el.classList.remove('hidden');
+  }
+
+  /** Çok oyunculu oyuna gir (lobiden: oyun başladı, oda kaydından sürüyor ya da oyunu yönetenin anlık kaydı geliyor). */
+  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; start: RoomStart; turn: number }): void {
+    // İzlenen oturum bu iletiyle zaten oyuna geçti (adoptWatched)
+    if (this.session?.client === client) return;
+    // İzleyen oturumun işleyicileri yenisine geçer (bağlantı aynı)
+    this.watched = null;
+    void this.session?.leave();
+    const ref: { s: RoomSession | null } = { s: null };
+    const s = new RoomSession(client, info, how.start, this.roomHost(ref));
+    ref.s = s;
+    this.session = s;
+    this.roomCommands(s);
+    this.showRoomLoading();
     s.begin(how.k === 'snap' ? { k: 'snap', turn: how.turn } : { k: how.k, turn: how.turn });
   }
 
-  /** Odanın dünyası oyuna gelir: ilk girişte kamera ana üsse, eşitlemede (yeni gelen, tutmayan özet) yerinde kalır. */
-  private enterRoomWorld(w: World, first: boolean): void {
+  /**
+   * Odanın dünyası oyuna gelir: ilk girişte (lobiden, izlenen dünyadan da) kamera ana üsse, eşitlemede (yeni gelen, tutmayan özet)
+   * yerinde kalır. same: dünya zaten arka planda (izlenen dünyayla katılma): görünümler kalır, hazırlık ekranı yok.
+   */
+  private enterRoomWorld(w: World, first: boolean, same = false): void {
+    first ||= this.mode !== 'play';
     const rig = this.renderer.rig;
     const cam = first ? null : { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
-    this.enterPlay(w, ROOM_SCENARIO);
+    this.enterPlay(w, ROOM_SCENARIO, same);
     this.lastSave = null;
     if (cam) {
       rig.target.set(cam.x, groundLevel(cam.x, cam.z), cam.z);
@@ -597,7 +644,7 @@ export class Game {
       rig.yaw = cam.yaw;
       rig.pitch = cam.pitch;
     } else this.focusHome();
-    if (first) this.warmUp(L('Oyun hazırlanıyor…', 'Preparing the game…'));
+    if (first && !same) this.warmUp(L('Oyun hazırlanıyor…', 'Preparing the game…'));
   }
 
   /** Oturum bitti (atıldı, oda silindi, bağlantı kesildi): ana menüye, nedeni bildirimle. */
@@ -673,10 +720,13 @@ export class Game {
 
   previewMap(mapId: string, size: number): void {
     if (this.mode !== 'menu') return;
+    // Lobi başka bir odaya geçti: eski odanın izlenmesi biter
+    if (this.watched && this.watched.room.id !== this.lobby.room?.id) this.stopWatching();
     // Oda lobisinde yükleme ekranı yok (kullanıcı isteği 12-20): arka plan yüklenince değişir
     const quiet = this.lobby.isOpen;
     this.withMap(mapId, size, () => {
-      this.buildBackdrop();
+      // Lobide izlenen oyun arka plandaysa o kalır (yeni dünya kurmak arazi düzleştirmelerini de sıfırlardı)
+      if (!this.watchShown()) this.buildBackdrop();
       // Harita yüklendi: menü önizlemesinde rastgele başlangıç yerleri atılabilir
       this.menu.refreshLayout();
       this.warmUp(undefined, quiet);
@@ -684,21 +734,86 @@ export class Game {
   }
 
   /**
-   * Oda lobisi, oyun sürerken: arka planda o anki oyunu canlı göster (gece ve gündüz dahil; mp/session.ts izleme). Şimdilik yer
-   * tutucu: arka planda odanın haritası kalır.
+   * Oda lobisi, oyun sürerken: arka planda o anki oyun canlı (gece ve gündüz dahil; mp/session.ts izleme). Oyunu yöneten cihaz sessiz
+   * canlı kayıt yollar, sonra turlar gelir: dünya oynayanlarınkiyle aynı yürür. Oyunda kimse yoksa oda kaydı donuk görünür.
    */
   private watchRoom(client: RoomClient, room: RoomInfo): void {
-    void client;
-    void room;
+    if (this.mode !== 'menu' || this.session || this.watched?.client === client) return;
+    this.stopWatching();
+    const ref: { s: RoomSession | null } = { s: null };
+    const s = new RoomSession(client, room, null, this.roomHost(ref), true);
+    ref.s = s;
+    this.watched = s;
   }
 
-  /** İzlenen oyuna katıl (yeniden yüklemeden). false: izleme yok ya da hazır değil. */
+  /** İzlenen oyuna katıl (yeniden yüklemeden; sunucu katınca). false: izlenen dünyayla olmaz (oda kaydı, taraf yok): lobi join yollar. */
   private joinWatched(): boolean {
-    return false;
+    return !!this.watched && this.watched.wantJoin();
   }
 
-  /** Lobi kapandı: izleme biter, ana menünün dünyası geri gelir. */
-  private stopWatching(): void {}
+  /** İzlenen dünya arka planda mı. */
+  private watchShown(): boolean {
+    return !!this.watched?.world && this.world === this.watched.world;
+  }
+
+  /** Lobi kapandı (ya da menü baştan açılıyor): izleme biter; izlenen dünya arkadaysa ana menünün dünyası geri gelir (rebuild). */
+  private stopWatching(rebuild = true): void {
+    const s = this.watched;
+    if (!s) return;
+    const shown = this.watchShown();
+    this.watched = null;
+    void s.leave();
+    this.renderer.setTeamLooks(null);
+    if (rebuild && shown && this.mode === 'menu') this.buildBackdrop();
+  }
+
+  /** İzleyen oturumun işi bitti (bağlantı kapandı, oda silindi): lobi kendi bildirimini gösterir. */
+  private watchEnded(s: RoomSession): void {
+    if (this.watched !== s) return;
+    const shown = this.watchShown();
+    this.watched = null;
+    this.renderer.setTeamLooks(null);
+    if (shown && this.mode === 'menu') this.buildBackdrop();
+  }
+
+  /**
+   * İzlenen dünya lobinin arka planına: ilk dünyada kamera bu cihazın ana üssüne (yavaşça döner), sonrakilerde (eşitleme, yeniden
+   * izleme) yerinde kalır. Uzaktaki yapılar da çizilir (oyundaki gibi).
+   */
+  private showWatched(s: RoomSession | null, w: World, first: boolean): void {
+    if (!s || s !== this.watched || this.mode !== 'menu') return;
+    const rig = this.renderer.rig;
+    const cam = first ? null : { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
+    this.attachWorld(w, ROOM_SCENARIO);
+    this.renderer.viewMinPx = 3;
+    if (cam) {
+      rig.target.set(cam.x, groundLevel(cam.x, cam.z), cam.z);
+      rig.distance = cam.distance;
+      rig.yaw = cam.yaw;
+      rig.pitch = cam.pitch;
+    } else {
+      const base = w.airbasesOf(w.playerTeam)[0];
+      rig.yaw = 0;
+      rig.pitch = 52 * (Math.PI / 180);
+      if (base) {
+        rig.target.set(base.s.pos.x, base.s.pos.y, base.s.pos.z);
+        rig.distance = 34000;
+      }
+    }
+    // İlk dünyanın gölgelendiricileri sessizce derlenir (yükleme ekranı yok; son kare durur)
+    if (first) this.warmUp(undefined, true);
+  }
+
+  /** İzleyen oturum oyuncu oldu: oyun onunla sürer, lobi kapanır (bağlantı oyunda kalır). reload: dünya yeniden kurulacak. */
+  private adoptWatched(s: RoomSession | null, reload: boolean): void {
+    if (!s || s !== this.watched) return;
+    this.watched = null;
+    void this.session?.leave();
+    this.session = s;
+    this.roomCommands(s);
+    if (this.lobby.isOpen) this.lobby.close(true);
+    if (reload) this.showRoomLoading();
+  }
 
   /**
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
@@ -809,8 +924,9 @@ export class Game {
     if (campaign) this.ads.leftMatch();
   }
 
-  private enterPlay(w: World, scenarioId: string): void {
-    this.attachWorld(w, scenarioId);
+  /** keep: dünya zaten arka planda çiziliyorsa görünümleri yeniden kurulmaz (izlenen dünyayla katılma). */
+  private enterPlay(w: World, scenarioId: string, keep = false): void {
+    this.attachWorld(w, scenarioId, keep);
     this.renderer.viewMinPx = 3;
     this.mode = 'play';
     document.body.classList.remove('hud-off');
@@ -900,8 +1016,9 @@ export class Game {
     );
   }
 
-  /** Dünyayı render ve arayüze bağla (seçimler ve açık pencereler sıfırlanır). */
-  private attachWorld(w: World, scenarioId: string): void {
+  /** Dünyayı render ve arayüze bağla (seçimler ve açık pencereler sıfırlanır). keep: aynı dünyanın görünümleri kalır. */
+  private attachWorld(w: World, scenarioId: string, keep = false): void {
+    const same = keep && this.world === w;
     this.scenarioId = scenarioId;
     this.world = w;
     // Sandbox maçının mevsimi (yoksa takvime göre); yeni dünyanın en yüksek hızını aşan hız kırpılır
@@ -911,8 +1028,10 @@ export class Game {
     if (scenarioId === 'kampanya') this.quests.attach(w, w.playerTeam);
     else this.quests.detach();
     this.perf.reset();
-    this.battle.reset();
-    this.renderer.setWorld(w);
+    if (!same) {
+      this.battle.reset();
+      this.renderer.setWorld(w);
+    }
     this.hangar.hasAircraft = (id) => !aircraftNode(id) || this.world.teams[this.playerTeam].research.hasAircraft(id);
     this.hangar.research = () => this.world.teams[this.playerTeam]?.research ?? null;
     this.hangar.nation = () => this.world.teams[this.playerTeam]?.nation;
@@ -2525,8 +2644,11 @@ export class Game {
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
     // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
     const still = this.mode === 'menu' && this.shop.isOpen;
-    // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor)
-    const room = this.mode === 'play' ? this.session : null;
+    // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor).
+    // Lobide izlenen oyun da (arka plandaysa); oyuna geçilirken (dünya yükleniyor) yerel adım yok
+    const room = this.mode === 'play' ? this.session
+      : this.watched ? (this.watchShown() ? this.watched : null)
+      : this.session;
     const scale = room ? this.timeScale : still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
@@ -2564,7 +2686,7 @@ export class Game {
     sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason() &&
       (settings.graphics.dayCycle || !!this.world.rules?.clock);
     // Kar yağışı (render/snowfall.ts): yalnız harekâtta ve çok oyunculu oyunda (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
-    this.renderer.snowfall.allowed = this.mode === 'play' && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
+    this.renderer.snowfall.allowed = (this.mode === 'play' || this.watchShown()) && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
     if (room) {
       steps = room.advance(real);
       this.acc = room.frac * STEP;

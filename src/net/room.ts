@@ -41,6 +41,16 @@ export interface RoomHandlers {
   error?(code: string): void;
   /** Bağlantı durumu: bağlı, yeniden bağlanıyor, bitti (yeniden kurulmayacak; neden: atıldı, silindi, kapatıldı, hata). */
   status?(s: 'open' | 'retry' | 'closed', why?: string): void;
+  /** Bu cihaz oyunu yönetiyor: izleyici için turn. turdan sonra canlı kayıt yolla (sendLive), dünya yerinde kalır. */
+  liveNeed?(id: number, turn: number): void;
+  /** İzleyici: id'li kayıt gelecek (live: canlı kayıt, değilse eşitleme kaydı), ardından turn'den sonraki turlar. */
+  watchWait?(id: number, turn: number, start: RoomStart, live: boolean): void;
+  /** İzleyici: canlı kayıt tamamlandı (parçalar birleşti). */
+  live?(id: number, turn: number, data: string): void;
+  /** İzleyici, oyunda kimse yokken: oda kaydı (save false: başlangıç dünyası) donuk gösterilir. */
+  watchSave?(turn: number, start: RoomStart, save: boolean): void;
+  /** İzleyici oyuna katıldı: izlenen dünya oyunun dünyası olur (yeniden yükleme yok). */
+  joined?(turn: number): void;
 }
 
 export class RoomClient {
@@ -215,6 +225,28 @@ export class RoomClient {
     for (let i = 0; i < n; i++) this.send({ t: 'snap', id, i, n, d: data.slice(i * SNAP_CHUNK, (i + 1) * SNAP_CHUNK) });
   }
 
+  /** Canlı kaydı parça parça yolla (oyunu yöneten cihaz, liveNeed; turn: kaydın alındığı tur). */
+  sendLive(id: number, turn: number, data: string): void {
+    const n = Math.max(1, Math.ceil(data.length / SNAP_CHUNK));
+    for (let i = 0; i < n; i++) this.send({ t: 'live', id, turn, i, n, d: data.slice(i * SNAP_CHUNK, (i + 1) * SNAP_CHUNK) });
+  }
+
+  /** Parçalı kayıt (anlık ya da canlı): hepsi gelince birleşmiş metin. */
+  private part(id: number, i: number, n: number, d: string): string | null {
+    let p = this.parts.get(id);
+    if (!p) {
+      p = { n, got: new Array<string>(n), have: 0 };
+      this.parts.set(id, p);
+    }
+    if (p.got[i] === undefined) {
+      p.got[i] = d;
+      p.have++;
+    }
+    if (p.have < p.n) return null;
+    this.parts.delete(id);
+    return p.got.join('');
+  }
+
   /** Yeni dünya sürümü: oyun yükleyene dek kaldığı yerden sürülemez. */
   private newWorld(epoch: number, turn: number): void {
     this.epoch = epoch;
@@ -261,19 +293,8 @@ export class RoomClient {
         this.h.snapWait?.(m.id, m.turn, m.start);
         return;
       case 'snap': {
-        let p = this.parts.get(m.id);
-        if (!p) {
-          p = { n: m.n, got: new Array<string>(m.n), have: 0 };
-          this.parts.set(m.id, p);
-        }
-        if (p.got[m.i] === undefined) {
-          p.got[m.i] = m.d;
-          p.have++;
-        }
-        if (p.have === p.n) {
-          this.parts.delete(m.id);
-          this.h.snap?.(m.id, m.turn, p.got.join(''));
-        }
+        const data = this.part(m.id, m.i, m.n, m.d);
+        if (data !== null) this.h.snap?.(m.id, m.turn, data);
         return;
       }
       case 'saveNow':
@@ -294,6 +315,27 @@ export class RoomClient {
         return;
       case 'error':
         this.h.error?.(m.code);
+        return;
+      case 'liveNeed':
+        this.h.liveNeed?.(m.id, m.turn);
+        return;
+      case 'watchWait':
+        // İzleyicinin dünyası: kaldığı yerden sürülmez (izleyici kopunca yeniden izler)
+        this.parts.clear();
+        this.newWorld(m.epoch, m.turn);
+        this.h.watchWait?.(m.id, m.turn, m.start, m.live);
+        return;
+      case 'live': {
+        const data = this.part(m.id, m.i, m.n, m.d);
+        if (data !== null) this.h.live?.(m.id, m.turn, data);
+        return;
+      }
+      case 'watchSave':
+        this.newWorld(m.epoch, m.turn);
+        this.h.watchSave?.(m.turn, m.start, m.save);
+        return;
+      case 'joined':
+        this.h.joined?.(m.turn);
     }
   }
 }

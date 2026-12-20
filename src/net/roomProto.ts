@@ -104,7 +104,16 @@ export type ClientMsg =
   /** Kuranın önizlediği başlangıç yerleri (lobide herkesin küçük haritasında). */
   | { t: 'sites'; sites: { x: number; z: number }[] }
   /** Kuran izin isteğini yanıtlar: izin verirse davet yazılır. */
-  | { t: 'answer'; id: number; allow: boolean };
+  | { t: 'answer'; id: number; allow: boolean }
+  /**
+   * İzleme (lobi, oyun sürerken): oyuncu sayılmadan o anki oyunu yürüt. Sunucu oyunu yönetenden sessiz canlı kayıt ister (kimse
+   * beklemez, kimse yeniden yüklemez); kayıttan sonraki turlar izleyiciye de gider. Oyunda kimse yoksa oda kaydı (donuk) gelir.
+   */
+  | { t: 'watch' }
+  /** Oyunu yöneten: canlı kayıt (mp/liveSnap.ts, kayıpsız) parça parça; turn: kaydın alındığı tur. */
+  | { t: 'live'; id: number; turn: number; i: number; n: number; d: string }
+  /** İzleyici dünyayı kurdu (turn. tur, sürüm epoch): bundan sonra "Oyuna katıl" yeniden yüklemesiz olur. */
+  | { t: 'watching'; turn: number; epoch: number };
 
 export type ServerMsg =
   | { t: 'welcome'; you: number; lobby: LobbyState; proto: number }
@@ -127,4 +136,16 @@ export type ServerMsg =
   | { t: 'deleted' }
   | { t: 'kicked' }
   | { t: 'pong'; at: number; now: number }
-  | { t: 'error'; code: string };
+  | { t: 'error'; code: string }
+  /** Oyunu yöneten: turn. turdan sonra canlı kayıt yolla (live), dünyan yerinde kalır. */
+  | { t: 'liveNeed'; id: number; turn: number }
+  /**
+   * İzleyici: id'li kayıt gelecek (live: canlı kayıt; değilse herkesin yüklediği eşitleme kaydı, snap iletileri), ardından turn'den
+   * sonraki turlar. start: odanın başlangıcı (taraflar, ayarlar).
+   */
+  | { t: 'watchWait'; id: number; turn: number; epoch: number; start: RoomStart; live: boolean }
+  | { t: 'live'; id: number; i: number; n: number; d: string; turn: number }
+  /** İzleyici, oyunda kimse yokken: oda kaydı (save: yoksa başlangıç dünyası) donuk gösterilir, tur gelmez. */
+  | { t: 'watchSave'; turn: number; epoch: number; start: RoomStart; save: boolean }
+  /** İzleyici oyuna katıldı (dünyası oyunla aynı, yeniden yükleme yok): bundan sonra oyuncu; tarafı sonraki turla kendisine döner. */
+  | { t: 'joined'; turn: number };

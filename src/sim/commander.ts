@@ -1447,10 +1447,24 @@ interface RaidResponse {
   seen: number;
 }
 
-/** Takım başına: akınlara tepkiler ve son büyük bombardıman akınının zamanı. Kayda girmez: yüklemede yeniden karar verilir. */
-const raidMemory = new WeakMap<object, { responses: Map<number, RaidResponse>; lastBomberRaid: number }>();
+export interface RaidMemory {
+  responses: Map<number, RaidResponse>;
+  lastBomberRaid: number;
+}
 
-function memoryOf(world: World, team: number): { responses: Map<number, RaidResponse>; lastBomberRaid: number } {
+/** Takım başına: akınlara tepkiler ve son büyük bombardıman akınının zamanı. Kayda girmez: yüklemede yeniden karar verilir. */
+const raidMemory = new WeakMap<object, RaidMemory>();
+
+/** Canlı anlık kayıt (mp/liveSnap.ts): izleyicinin dünyası oynayanlarınkiyle aynı yürüsün diye akın belleği de taşınır. */
+export function raidMemoryOf(team: object): RaidMemory | undefined {
+  return raidMemory.get(team);
+}
+
+export function setRaidMemory(team: object, m: RaidMemory): void {
+  raidMemory.set(team, m);
+}
+
+function memoryOf(world: World, team: number): RaidMemory {
   const key = world.teams[team];
   let m = raidMemory.get(key);
   if (!m) {

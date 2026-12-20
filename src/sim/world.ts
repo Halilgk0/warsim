@@ -457,6 +457,12 @@ export class World implements SimCtx {
       kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, flow: {},
     };
     this.teams.push(t);
+    this.bindTeam(t);
+    return t;
+  }
+
+  /** Araştırmanın ödeme ve iade bağları (kurulumda; canlı anlık kayıttan kurulan dünyada yeniden: mp/liveSnap.ts). */
+  bindTeam(t: Team): void {
     // Araştırma başlarken ödenir; iptalde kısmi iade
     t.research.payer = (node) => {
       const price = node.specId && SPECS[node.specId] ? aircraftPrice(SPECS[node.specId]) : undefined;
@@ -465,7 +471,6 @@ export class World implements SimCtx {
       return this.pay(t.id, cost, `${L('Araştırma', 'Research')}: ${node.specId ? SPECS[node.specId]?.abbr ?? node.name : node.name}`, 'research') ? (this.economyEnabled ? cost : 0) : null;
     };
     t.research.refunder = (amount) => this.earn(t.id, amount, L('Araştırma iptali (iade)', 'Research cancelled (refund)'), 'refund');
-    return t;
   }
 
   // ------------------------------------------------------------------ ekonomi
