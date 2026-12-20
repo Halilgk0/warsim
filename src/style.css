@@ -4358,6 +4358,11 @@ button.mm-ea:hover { background: #ecc47f; }
   .oda-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .oda-row .oda-st { display: none; }
 }
+/* Adres çubuklu yatay telefon (~300 px): küçük harita küçülür, altındaki kural yazısı kesilmeden sığar */
+@media (max-height: 330px) {
+  .oda-map { max-width: calc(118px * var(--ui)); }
+  .oda-side { gap: calc(6px * var(--ui)); padding-top: calc(8px * var(--ui)); padding-bottom: calc(8px * var(--ui)); }
+}
 .kb .oda { align-items: flex-start; overflow-y: auto; padding-bottom: 100vh; }
 .kb .oda-card { max-height: none; }
 /* Oyun sürerken lobi: kimin oynadığı, katıl düğmesi */
