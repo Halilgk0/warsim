@@ -622,6 +622,8 @@ export class Game {
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
     this.santaSeen = null;
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('noel')) setTimeout(() => this.noel(), 4000);
+    // Deneme (yalnız geliştirmede, adreste ?kar): kar hemen yağmaya başlar
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('kar')) this.renderer.snowfall.startNow();
   }
 
   /**
@@ -2289,6 +2291,8 @@ export class Game {
     const sky = this.world.santa;
     sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason();
     sky.night = this.renderer.nightNow;
+    // Kar yağışı (render/snowfall.ts): yalnız harekâtta (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
+    this.renderer.snowfall.allowed = this.mode === 'play' && this.scenarioId === 'kampanya';
     while (this.acc >= STEP && steps < maxSteps) {
       this.world.step(STEP);
       this.acc -= STEP;
