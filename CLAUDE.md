@@ -1747,9 +1747,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     tür ve ayrıntı başına bir kez, 5–17 ms; ışın yoklaması yalnız gövde yanında): kanat ve kuyruk hücum/firar kenarları (nasel ve
     gövde örtüsünde zincir kesilir), dikey kuyruk (ortada ya da çift), cam ve taret dışındaki sırt, sim için kanat kökünün firar
     kenarıyla kuyruk arasındaki en uzun açık gövde (P-38 gibi kirişlide kirişler). Ampuller örnekli tek ağ (`fg` cam/duy, örnek
-    başına evreli yanıp sönme `festU.festTime`), gece parıltısı `LampSet`. Oyunda yalnız oyuncunun takımındaki uçak görünümlerinde
-    (`gameRenderer.ts` `dress`; park eden örnekli uçaklarda yok), süslerin ağları `model.fine`'a girer (küçükken gizli), parçalanınca
-    kalkar. Ayarlar → Grafik → "Yılbaşı görünümleri" (`graphics.festive`). Oyunda ampuller kaba (5 dilim), önizlemede ince. Ölçüm ve
+    başına evreli yanıp sönme `festU.festTime`), gece parıltısı `LampSet`. Oyunda oyuncunun takımındaki (çok oyunculuda odadaki
+    oyuncuların) uçaklarında (`gameRenderer.ts` `dress`, `skinOf`), süslerin ağları `model.fine`'a girer (küçükken gizli), parçalanınca
+    kalkar. Park eden uçaklar da görünümle (2026-12-20, kullanıcı: "skinler sadece uçaklar uçuyorken aktif olmamalı her zaman olmalı";
+    `structures.ts` `placeParked`, `parkedLooks`, `festive.ts` `parkedFestive`): tür ve görünüm başına süs parçaları uçak sayısınca
+    örneklenir (yakın ve orta görünüşte, `fillParkedDeco`), ampuller park grubunda tek takım (uçak başına evre kayık), karlıda kaplama
+    karlı kopyasıyla; görünüm, ayar ya da odanın görünümleri değişince park yerleri yeniden kurulur. Yük (6 türden 14 süslü park
+    uçağı, aşırı durum): Orta +53 bin üçgen (+%6), +18 çağrı; Düşük +17 bin, +10 çağrı. Deneme: scratchpad `park/park_bak.cjs`,
+    `park_olc.cjs`. Ayarlar → Grafik → "Yılbaşı görünümleri" (`graphics.festive`). Oyunda ampuller kaba (5 dilim), önizlemede ince. Ölçüm ve
     çekim: scratchpad `yilbasi/olc.cjs` (tür başına bulunan parçalar ve üçgen), `bak.cjs` (pencere ve görünümler), `oyun.cjs`
     (senaryoda oyuncu/düşman, ayar aç-kapa).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.

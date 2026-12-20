@@ -2115,6 +2115,49 @@ export function removeFestive(model: AircraftModel, v: FestiveView): void {
   });
 }
 
+/**
+ * Park eden uçakların görünümü (2026-12-20, kullanıcı: "skinler sadece uçaklar uçuyorken aktif olmamalı her zaman olmalı";
+ * structures.ts placeParked): aynı tür ve görünümdeki park uçaklarının her süs parçası tek çizimde, uçak sayısınca örneklenir
+ * (parça kendisi örnekliyse uçak × örnek; örnek renkleri yuvaya göre sabit). Gece ampulleri park grubunda tek takım, uçak başına
+ * yanıp sönme evresi kayık. Karlı görünümde kaplama karlı kopyasıyla. ms: uçakların park grubundaki matrisleri.
+ */
+export interface ParkedFestive {
+  /** Süs parçaları; sub: parçanın uçak içindeki örnek matrisleri (örneksiz parçada null). */
+  parts: { im: THREE.InstancedMesh; sub: THREE.Matrix4[] | null }[];
+  /** Gece ampulleri (park grubunun ekseninde). */
+  lamps: THREE.Group | null;
+  /** Uçağın kaplamasıysa karlı kopyası, değilse aynısı. */
+  paint: (m: THREE.Material) => THREE.Material;
+}
+
+export function parkedFestive(kind: string, skin: SkinDef, detail: number, ms: THREE.Matrix4[]): ParkedFestive {
+  const d = decoOf(kind, skin, false, detail);
+  const parts = d.meshes.map((m) => {
+    const sub = m.instanced ? m.instanced.m : null;
+    const per = sub ? sub.length : 1;
+    const im = new THREE.InstancedMesh(m.geo, m.mat, Math.max(1, ms.length * per));
+    if (m.instanced) for (let i = 0; i < ms.length; i++) m.instanced.c.forEach((c, j) => im.setColorAt(i * per + j, c));
+    im.name = 'yilbasiPark';
+    return { im, sub };
+  });
+  let lamps: THREE.Group | null = null;
+  if (d.lamps.length && ms.length) {
+    const ls = new LampSet();
+    const p = new THREE.Vector3();
+    ms.forEach((m, i) => {
+      for (const l of d.lamps) {
+        p.copy(l.p).applyMatrix4(m);
+        ls.lamp(p.x, p.y, p.z, l.color, l.r, l.px, l.blink, l.blink ? (l.phase + i * 0.37) % 1 : l.phase);
+      }
+    });
+    lamps = new THREE.Group();
+    lamps.name = 'yilbasiParkIsik';
+    ls.build(lamps);
+  }
+  const snow = d.snow;
+  return { parts, lamps, paint: (m) => (snow && isSkinMaterial(m) ? snowMaterial(m, snow) : m) };
+}
+
 /** Ölçüm dökümü (deneme betikleri için): süs sayıları. */
 export function festiveStats(kind: string, skin: SkinDef, detail = 1): Record<string, number> {
   const t0 = performance.now();
