@@ -46,9 +46,9 @@ import { applyFestive, festiveTick, removeFestive, type FestiveView } from './fe
 import { FestiveFx } from './festiveFx';
 import { SANTA_RADIUS, SPARKLE_POINTS, SantaRig } from './santa';
 import { SANTA } from '../sim/santa';
-import { equippedSkin, skinVersion } from '../skins';
-import { SPECS } from '../sim/aircraft/specs';
-import { EARLY, LOOKS } from '../edition';
+import { equippedSkin, skinVersion, skinsFor, type SkinDef } from '../skins';
+import { SPECS, type AircraftSpec } from '../sim/aircraft/specs';
+import { LOOKS } from '../edition';
 import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
@@ -230,6 +230,13 @@ export class GameRenderer {
   /** Yol çizerken vurgulanan yolların sahibi (yol kipinde Game verir; yoksa null). */
   roadMarkTeam: number | null = null;
   playerTeam = 0;
+  /**
+   * Çok oyunculu (2026-12-20, kullanıcı kararı: seçili görünümler öteki oyunculara da görünür): öbür insan tarafların takılı
+   * görünümleri (taraf → uçak türü → görünüm; oda başlangıcından, sunucu hesabın takılı görünümlerini verir). Yerel tarafınki
+   * skins.ts'ten. Değişince setTeamLooks.
+   */
+  private teamLooks: ReadonlyMap<number, Readonly<Record<string, string>>> | null = null;
+  private teamLooksVer = 0;
   /** Yapıların takım halkaları (sinematik kayıtta kapalı). */
   rings = true;
 
@@ -738,7 +745,7 @@ export class GameRenderer {
     // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz; sandbox maçında seçilen saat ve akış)
     const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
     this.nightNow = sunAt(hour).elevation < -6;
-    const snow = EARLY && winterOn();
+    const snow = winterOn();
     // Kar yağışı (snowfall.ts): yağış güçlendikçe gök kapanır; pusun artışı uzaktan bakınca azalır (harita okunur kalsın)
     const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, !!this.rig.director || this.fixedBuffer);
     const overcast = Math.round(fall * 250) / 250;
@@ -758,14 +765,12 @@ export class GameRenderer {
     updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
-    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
-    if (EARLY) {
-      setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
-      // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
-      if (snowQRev() !== this.snowQSeen) {
-        this.snowQSeen = snowQRev();
-        markSnowQ(this.scene);
-      }
+    // Kış haritası (mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
+    setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
+    // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
+    if (snowQRev() !== this.snowQSeen) {
+      this.snowQSeen = snowQRev();
+      markSnowQ(this.scene);
     }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
@@ -1052,7 +1057,7 @@ export class GameRenderer {
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];
-    const winter = EARLY && winterOn();
+    const winter = winterOn();
     for (const s of w.structures) {
       if (!this.knownStructs.has(s.id)) {
         this.knownStructs.add(s.id);
@@ -1446,13 +1451,26 @@ export class GameRenderer {
     this.dress(v);
   }
 
+  /** Çok oyunculu: öbür insan tarafların takılı görünümleri (null: tek oyunculu, yalnız yerel taraf giyinir). */
+  setTeamLooks(looks: ReadonlyMap<number, Readonly<Record<string, string>>> | null): void {
+    this.teamLooks = looks;
+    this.teamLooksVer++;
+  }
+
+  /** Tarafın bu uçak türündeki görünümü: yerel taraf Özelleştirme'deki seçimi, çok oyunculuda öbür insanlar kendi seçimleri. */
+  private skinOf(team: number, spec: AircraftSpec): SkinDef | null {
+    if (team === this.playerTeam) return equippedSkin(spec);
+    const id = this.teamLooks?.get(team)?.[spec.id];
+    return id ? skinsFor(spec).find((k) => k.id === id) ?? null : null;
+  }
+
   /**
    * Yılbaşı görünümü (erken erişim): oyuncunun uçağında Özelleştirme'de seçilen görünüm, ayar açıksa (skins.ts, festive.ts).
    * Seçim ya da ayar değişince takılır ya da çıkarılır; parçalanan uçakta yok. Süslerin küçük parçaları uçak ekranda
    * küçülünce gizlenir (model.fine); gece parıltısı (lambalar) uzaktan da görünür.
    */
   private dress(v: AircraftView): void {
-    const skin = LOOKS && settings.graphics.festive && v.ac.team === this.playerTeam && !v.broken ? equippedSkin(v.ac.spec) : null;
+    const skin = LOOKS && settings.graphics.festive && !v.broken ? this.skinOf(v.ac.team, v.ac.spec) : null;
     const key = skin ? skin.id : '';
     if (key === (v.festKey ?? '')) return;
     if (v.fest) {
@@ -1490,7 +1508,7 @@ export class GameRenderer {
     const finePx = this.rig.director ? FINE_PX / 2 : FINE_PX;
     propU.discSpin.value += simDt * 1.7;
     // Yılbaşı görünümleri: seçim, ayar ya da ayrıntı değişince bütün uçaklar yeniden giydirilir
-    const festKey = LOOKS ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}` : '';
+    const festKey = LOOKS ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}|${this.teamLooksVer}` : '';
     if (festKey !== this.festKey) {
       this.festKey = festKey;
       for (const v of this.views.values()) this.dress(v);
@@ -2283,9 +2301,9 @@ export class GameRenderer {
    * "Noel Baba'nın kızağı"nda paraşütlü hediyeler ve altın toz karışır. ground: yere çakıldı.
    */
   private festiveBoom(specId: string | undefined, team: number | undefined, pos: THREE.Vector3, vel: THREE.Vector3 | undefined, ground: boolean, vis: number): void {
-    if (!settings.graphics.festive || team !== this.playerTeam || !specId) return;
+    if (!settings.graphics.festive || team === undefined || !specId) return;
     const spec = SPECS[specId];
-    const skin = spec ? equippedSkin(spec) : null;
+    const skin = spec ? this.skinOf(team, spec) : null;
     // Uçak uzaktan büyütülerek çizilir (modelScale): fişekler de en az onun kadar büyür
     const k = Math.max(vis, this.rig.modelScale);
     if (skin?.type === 'gece') this.festFx.fireworks(pos, vel, ground, k, this.effects);

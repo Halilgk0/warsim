@@ -23,12 +23,12 @@ import type { FormationType } from '../sim/ai/formation';
 import { fuelFlowAt } from '../sim/aircraft/aero';
 import { TECH_BY_ID } from '../sim/tech';
 import { groundLevel, terrainMap } from '../sim/terrain';
-import type { LaunchGroup } from '../sim/world';
+import { planData, type CustomLoad, type GroupData } from '../sim/commands';
 import { aircraftThumb } from '../render/thumbs';
 import { mapById } from '../sim/maps';
 import { MAP_SIZE } from '../sim/mapData';
 import { mapPreview, terrainImage, terrainImageCached } from './mapPreview';
-import { REPEATABLE, addHistory, addStanding, type HistoryEntry } from '../sim/standing';
+import { REPEATABLE, type HistoryEntry } from '../sim/standing';
 import { $, bar, esc, fmtDur, fmtStamp, nf } from './dom';
 import { pressedIn } from './press';
 import { L } from '../i18n';
@@ -642,7 +642,8 @@ export class Planner {
     const g = this.game;
     const w = g.world;
     const b = this.st!.base.s.pos;
-    const foes = w.structures.filter((s) => s.team !== g.playerTeam && !s.destroyed && s.build >= 1 && !w.teams[s.team]?.eliminated);
+    // Korumadaki taraf (çok oyunculu: oyundan ayrılan oyuncu) hedef olmaz
+    const foes = w.structures.filter((s) => s.team !== g.playerTeam && !s.destroyed && s.build >= 1 && !w.teams[s.team]?.eliminated && !w.teams[s.team]?.shield);
     const aas = foes.filter((s) => s.kind === 'aa');
     return foes.map((s) => ({
       id: s.id, x: s.pos.x, z: s.pos.z, kind: s.kind, name: s.name, d: Math.hypot(s.pos.x - b.x, s.pos.z - b.z), major: MAJOR_KINDS.has(s.kind),
@@ -2413,32 +2414,33 @@ export class Planner {
     const f = MISSION_FIELDS[st.type];
     if (!f.lowLevel) plan.lowLevel = false;
     if (st.type === 'escort') plan.roe = 'free';
-    const groups: LaunchGroup[] = st.force.filter((x) => x.count > 0).map((x) => ({
+    // Serbest yük düz veriyle gider (askılar ve kit); yük nesnesini sim aynı biçimde kurar (pickLoadout)
+    const custom = (x: Pick): CustomLoad | undefined => (x.custom ? { place: x.custom.map((p) => ({ ...p })), kit: x.kit } : undefined);
+    const groups: GroupData[] = st.force.filter((x) => x.count > 0).map((x) => ({
       specId: x.specId, count: x.count, loadoutId: x.loadoutId, belt: x.belt, formation: x.formation,
       roe: f.roe || st.type === 'escort' ? undefined : defaultPlan(st.type, SPECS[x.specId]).roe,
-      custom: x.custom ? this.pickLoadout(x) : undefined,
+      custom: custom(x),
       split: this.splittable(x, st.type) ? x.split : null,
       fuelFrac: x.fuel,
     }));
-    const escorts: LaunchGroup[] = st.escort.filter((x) => x.count > 0).map((x) => ({
+    const escorts: GroupData[] = st.escort.filter((x) => x.count > 0).map((x) => ({
       specId: x.specId, count: x.count, loadoutId: x.loadoutId, belt: x.belt, formation: x.formation,
-      custom: x.custom ? this.pickLoadout(x) : undefined,
+      custom: custom(x),
       split: this.splittable(x, 'escort') ? x.split : null,
       fuelFrac: x.fuel,
     }));
-    const flights = g.world.launchPackage(st.base, plan, groups, escorts);
-    if (flights.length && st.type !== 'ferry') {
-      const cp = (p: Pick) => ({ ...p, custom: p.custom ? p.custom.map((x) => ({ ...x })) : null });
-      addHistory(g.world, {
-        team: st.base.s.team, baseId: st.base.s.id, time: g.world.time, played: g.world.playTime,
-        plan: { ...plan, targetPos: plan.targetPos?.clone() ?? null, waypoints: plan.waypoints.map((x) => x.clone()) },
-        force: st.force.filter((x) => x.count > 0).map(cp), escort: st.escort.filter((x) => x.count > 0).map(cp),
-        laps: st.laps, repeat: st.repeat && REPEATABLE.has(st.type), flights: flights.map((x) => x.name), targetName: this.targetLabel(),
-      });
+    const cp = (p: Pick) => ({ ...p, custom: p.custom ? p.custom.map((x) => ({ ...x })) : null });
+    const r = g.issue({
+      op: 'launch', base: st.base.s.id, plan: planData(plan), groups, escorts, repeat: st.repeat,
+      history: { force: st.force.filter((x) => x.count > 0).map(cp), escort: st.escort.filter((x) => x.count > 0).map(cp), laps: st.laps, target: this.targetLabel() },
+    });
+    // çok oyunculu: sonuç sonra gelir (kolun rotasını game.ts roomResult gösterir, kalkamazsa nedenini söyler)
+    if (r.pending) {
+      this.close();
+      return;
     }
-    if (flights.length && st.repeat && REPEATABLE.has(st.type)) addStanding(g.world, st.base.s.id, plan, groups, escorts, flights.map((x) => x.id), st.base.s.team);
-    if (flights.length) {
-      g.renderer.routeFlightId = flights[0].id;
+    if (r.flights?.length) {
+      g.renderer.routeFlightId = r.flights[0];
       this.close();
     }
   }

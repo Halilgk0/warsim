@@ -8,10 +8,6 @@ import * as THREE from 'three';
 // girmez.
 
 import { World } from '../sim/world';
-import { resetAircraftIds } from '../sim/aircraft/aircraft';
-import { resetFlightIds } from '../sim/ai/flightGroup';
-import { resetAirframeIds } from '../sim/structures/airbase';
-import { resetStructureIds } from '../sim/structures/structure';
 import { loadMap, terrainMap } from '../sim/terrain';
 import { GameRenderer } from '../render/gameRenderer';
 import { dayHour } from '../render/atmosphere';
@@ -71,14 +67,11 @@ function build(take: Take): World {
   }
   simRand = mulberry32(take.seed);
   fxRand = mulberry32(take.seed * 7919 + 13);
-  resetAircraftIds();
-  resetFlightIds();
-  resetAirframeIds();
-  resetStructureIds();
   Math.random = simRand;
   try {
-    const w = new World();
-    take.setup(w);
+    // Kimlik sayaçları ve simülasyonun rastgele dizisi dünyanın kendisinde (rng.ts): tohum çekimden
+    const w = new World(take.seed >>> 0);
+    w.run(() => take.setup(w));
     // Çekime özel sahne süsü (yol gibi): önceki çekiminki kaldırılır
     if (decor) renderer.scene.remove(decor);
     decor = null;

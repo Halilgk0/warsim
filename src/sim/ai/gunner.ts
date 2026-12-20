@@ -4,7 +4,9 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Aircraft, TurretState } from '../aircraft/aircraft';
 import type { World } from '../world';
-import { DEG, G, gauss } from '../../core/math';
+import { DEG, G } from '../../core/math';
+import * as dm from '../dmath';
+import { gauss, rnd } from '../rng';
 
 const _pos = new Vector3();
 const _rel = new Vector3();
@@ -26,8 +28,8 @@ function inArc(ac: Aircraft, t: TurretState, dirWorld: Vector3): boolean {
   _inv.copy(ac.quat).invert();
   _local.copy(dirWorld).applyQuaternion(_inv);
   // Model ekseninde sağ = -X
-  const yaw = Math.atan2(-_local.x, _local.z) / DEG;
-  const pitch = Math.asin(Math.max(-1, Math.min(1, _local.y))) / DEG;
+  const yaw = dm.atan2(-_local.x, _local.z) / DEG;
+  const pitch = dm.asin(Math.max(-1, Math.min(1, _local.y))) / DEG;
   return Math.abs(wrapDeg(yaw - t.spec.yaw)) <= t.spec.yawHalf && pitch >= t.spec.pitchMin && pitch <= t.spec.pitchMax;
 }
 
@@ -65,7 +67,7 @@ export function updateTurrets(ac: Aircraft, world: World, dt: number): void {
     if (t.ammo <= 0) continue;
     turretWorldPos(ac, t, _pos);
     if (t.retarget <= 0) {
-      t.retarget = 0.4 + Math.random() * 0.3;
+      t.retarget = 0.4 + rnd() * 0.3;
       let best: Aircraft | null = null;
       let bestScore = Infinity;
       for (const e of world.aircraft) {
@@ -108,7 +110,7 @@ export function updateTurrets(ac: Aircraft, world: World, dt: number): void {
     // sezgiye ters düşer (avcının arkasına nişan gerekir); nişancıların çoğu yanıldı, gerçek isabet çok düşüktü.
     t.noiseTime -= dt;
     if (t.noiseTime <= 0) {
-      t.noiseTime = 0.3 + Math.random() * 0.5;
+      t.noiseTime = 0.3 + rnd() * 0.5;
       // Kendi uçağı manevradayken nişancı G altında ezilir, yuvarlanırken silahı tutamaz; avcı ve pike uçaklarındaki
       // elle tutulan tek makineli hava akımında savrulur (Bf 110'un MG 15'i ön silahlarının dört katı isabet
       // ettiriyordu). Motorlu taret (yansıtıcı nişangâh) en isabetlisi; bombardıman uçağının bel ve yanak
@@ -120,7 +122,7 @@ export function updateTurrets(ac: Aircraft, world: World, dt: number): void {
       // saldırının asıl üstünlüğü buydu
       const r2 = Math.max(_rel.lengthSq(), 1);
       const closing = Math.abs(_rel.dot(_vr)) / Math.sqrt(r2);
-      const settle = (1 + 1.2 * Math.exp(-t.track / 1.2)) * (1 + Math.max(0, closing - 80) / 100);
+      const settle = (1 + 1.2 * dm.exp(-t.track / 1.2)) * (1 + Math.max(0, closing - 80) / 100);
       // Takip gecikmesi: nişancı açısal hızla kayan hedefin hep biraz gerisinde kalır (motorlu taret ~0,08 sn, rüzgârda
       // savrulan elle tutulan silah ~0,12 sn); taretin dönüş hızını (~45°/sn, elle tutulan ~60°/sn) aşan hedefi hiç
       // izleyemez. Kutunun içinden hızla geçen avcıya yakından bile isabet zordu
@@ -129,9 +131,9 @@ export function updateTurrets(ac: Aircraft, world: World, dt: number): void {
       const lag = omega * (t.spec.power ? 0.08 : 0.12) + Math.max(0, omega - wMax) * 0.5;
       t.noiseGoal.set(gauss(), gauss(), gauss()).multiplyScalar((1.8 * DEG * handHeld * shake * settle + lag) * ac.mods.turretAimMul);
       _dir.copy(_rel).normalize();
-      const lead = Math.acos(Math.max(-1, Math.min(1, _dir.dot(_aim))));
+      const lead = dm.acos(Math.max(-1, Math.min(1, _dir.dot(_aim))));
       if (lead > 1e-3) {
-        _dir.subVectors(_aim, _dir).normalize().multiplyScalar(lead * (Math.random() - 0.5) * 0.8 * ac.mods.turretAimMul);
+        _dir.subVectors(_aim, _dir).normalize().multiplyScalar(lead * (rnd() - 0.5) * 0.8 * ac.mods.turretAimMul);
         t.noiseGoal.add(_dir);
       }
     }

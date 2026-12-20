@@ -26,7 +26,11 @@ export default defineConfig(({ mode }) => {
     base: './',
     define: { __SOUNDS_REV__: JSON.stringify(soundsRev) },
     build: early ? { outDir: 'dist-erken' } : {},
-    server: early ? { port: 5174, strictPort: true, proxy: { '/api': 'http://localhost:8788' } } : { proxy: { '/api': 'http://localhost:8787' } },
+    // ws: oda bağlantısı (çok oyunculu, /api/rooms/<oda>/ws) da yerel sunucuya geçer. WSB_API: başka bir yerel sunucu (ör. ikinci
+    // çalışma kopyası 127.0.0.1:8790)
+    server: early
+      ? { port: 5174, strictPort: true, proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8788', ws: true } } }
+      : { proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8787', ws: true } } },
     plugins: [...(early ? [noIndex()] : []), encyclopedia(), serviceWorker()],
   };
 });

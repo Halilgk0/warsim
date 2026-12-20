@@ -5,7 +5,7 @@ import type { Aircraft } from '../sim/aircraft/aircraft';
 import { ROLE_NAMES, generationInfo } from '../sim/aircraft/specs';
 import { MISSION_ICONS, MISSION_NAMES, TASK_NAMES } from '../sim/ai/missions';
 import { PHASE_NAMES } from '../sim/ai/flightGroup';
-import { standingOfFlight, standingStatus, stopStanding } from '../sim/standing';
+import { standingOfFlight, standingStatus } from '../sim/standing';
 import type { MissionPlan } from '../sim/ai/missions';
 import { FORMATION_NAMES } from '../sim/ai/formation';
 import { currentFuelFlow, iasOf, machOf, WEP_LIMIT } from '../sim/aircraft/flightModel';
@@ -23,7 +23,7 @@ import { $, bar, esc, fmtStamp, fmtTime, hpColor, nf, pct } from './dom';
 import { pressedIn } from './press';
 import { Placing } from './placing';
 import { L, lower } from '../i18n';
-import { EARLY } from '../edition';
+import { SHOP } from '../edition';
 import { SANTA_KEYS } from '../net/quests';
 
 export function skillName(skill: number): string {
@@ -68,7 +68,7 @@ export class Hud {
     this.placing = new Placing(game);
     this.timebar.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
-      if (b?.dataset.speed) game.setTimeScale(Number(b.dataset.speed));
+      if (b?.dataset.speed) game.chooseSpeed(Number(b.dataset.speed));
     });
     document.querySelector('.top-actions')!.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-open]');
@@ -132,7 +132,7 @@ export class Hud {
       const t = e.target as HTMLElement;
       const so = t.closest<HTMLElement>('[data-unrep]');
       if (so) {
-        stopStanding(game.world, Number(so.dataset.unrep), L('oyuncu durdurdu', 'stopped by the player'));
+        game.issue({ op: 'stopRepeat', id: Number(so.dataset.unrep) });
         this.lastMissionKey = '';
         return;
       }
@@ -406,7 +406,7 @@ export class Hud {
     const magic = Math.max(0, (ac.hp / ac.hpMax) * 100);
     const following = this.game.renderer.rig.following;
     const base = s.fadeAt < 0 ? this.game.santaBase(ac) : null;
-    const goal = EARLY
+    const goal = SHOP
       ? L(`Sabah olmadan avcılarınla düşürürsen ${SANTA_KEYS} hangar anahtarı (günde bir kez). Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.`,
         `Bring him down with your fighters before dawn for ${SANTA_KEYS} hangar keys (once a day). High, fast and agile; he flies lower over towns.`)
       : L('Sabah olmadan avcılarınla düşürebilir misin? Yüksekte, hızlı ve çevik; kasabaların üstünde alçalır.',

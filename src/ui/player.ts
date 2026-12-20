@@ -4,11 +4,14 @@
 // yerinde durur. Sunucu yalnız bunları gönderir (worker playerProfile): e-posta, kayıtlar, hesap tarihleri, ödeme tutarı, geri
 // bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
 // Oyuncunun kendi satırındaki düğme kendi Profil penceresini açar (profile.ts). Çizimler ortak: profileStats.ts.
+// Adın altında oyuncunun etiketi (arkadaş eklemek için; kullanıcı isteği 2026-12-20). Arkadaş listesinden de açılır (openPeer):
+// etiketle sorulur; skorunu gizleyen arkadaşın adı, etiketi ve rozetleri görünür, skorları görünmez.
 
 import { ApiError, api } from '../net/api';
 import { type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, contribRank } from '../net/shared';
 import { L, LOCALE } from '../i18n';
 import { $, esc } from './dom';
+import { tagText } from './friends';
 import { badgeName, badgeSvg, founderName, founderSvg, rankName, rankSvg, testerName, testerSvg } from './badges';
 import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { XM_LIGHTS } from './xmas';
@@ -34,6 +37,10 @@ export class PlayerBox {
   private req = 0;
   private openedAt = 0;
   private readonly cache = new Map<string, { at: number; data: PlayerProfile }>();
+  /** Arkadaş listesinden açıldı: etiketle sorulur. */
+  private tag = '';
+  /** Pencereyi açan düğme (kapanınca odak ona döner). */
+  private opener: HTMLElement | null = null;
 
   constructor() {
     this.el = document.createElement('div');
@@ -69,6 +76,18 @@ export class PlayerBox {
 
   /** Satırdaki oyuncunun profilini aç. */
   open(row: LeaderRow): void {
+    this.tag = '';
+    this.show(row);
+  }
+
+  /** Arkadaş listesindeki oyuncunun profilini aç (etiketle). */
+  openPeer(p: { name: string; tag: string } & PlayerBadges): void {
+    this.tag = p.tag;
+    this.show({ ...p, rank: 0, value: 0 });
+  }
+
+  private show(row: LeaderRow): void {
+    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.isOpen = true;
     this.openedAt = performance.now();
     this.row = row;
@@ -100,6 +119,10 @@ export class PlayerBox {
     this.req++;
     this.el.classList.add('hidden');
     // Odak, pencereyi açan düğmeye döner (menü bu arada yeniden çizilmiş olabilir)
+    if (this.opener?.isConnected) {
+      this.opener.focus({ preventScroll: true });
+      return;
+    }
     const name = this.row?.name;
     [...document.querySelectorAll<HTMLElement>('[data-lb="player"]')].find((b) => b.dataset.v === name)?.focus({ preventScroll: true });
   }
@@ -108,15 +131,16 @@ export class PlayerBox {
     const row = this.row;
     if (!row) return;
     const n = ++this.req;
-    const hit = this.cache.get(row.name);
+    const key = this.tag ? `#${this.tag}` : row.name;
+    const hit = this.cache.get(key);
     this.data = hit && Date.now() - hit.at < CACHE_MS ? hit.data : null;
     this.error = '';
     if (this.data) this.el.classList.remove('wait');
     this.render();
     if (this.data) return;
     try {
-      const data = await api<PlayerProfile>('GET', `/player?name=${encodeURIComponent(row.name)}`);
-      this.cache.set(row.name, { at: Date.now(), data });
+      const data = await api<PlayerProfile>('GET', this.tag ? `/player?tag=${encodeURIComponent(this.tag)}` : `/player?name=${encodeURIComponent(row.name)}`);
+      this.cache.set(key, { at: Date.now(), data });
       if (n !== this.req) return;
       this.data = data;
     } catch (e) {
@@ -168,7 +192,10 @@ export class PlayerBox {
     const p = this.data;
     const name = p?.name ?? row.name;
     const initial = esc([...name.trim()][0]?.toLocaleUpperCase(LOCALE) ?? '?');
-    const body = p
+    const tag = p?.tag ?? this.tag;
+    const body = p?.hidden
+      ? `<p class="muted pl-hidden">${L('Bu oyuncu skorlarını gizliyor.', 'This player keeps their scores hidden.')}</p>`
+      : p
       ? `<section class="pf-sec"><div class="pf-scores">${this.scores(p)}</div></section>
       ${this.flown(p)}`
       : this.error
@@ -178,7 +205,7 @@ export class PlayerBox {
       <div class="login-head"><b>${L('Oyuncu profili', 'Player profile')}</b><button type="button" class="icon" data-pf="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button></div>
       <div class="pf-hero">
         <span class="pf-av" aria-hidden="true">${initial}</span>
-        <div class="pf-who"><b><span>${esc(name)}</span></b>${this.badges(p ?? row)}</div>
+        <div class="pf-who"><b><span>${esc(name)}</span></b>${tag ? `<small class="pl-tag" title="${L('Oyuncunun etiketi: arkadaş eklemek için', 'Player tag: use it to add a friend')}">${tagText(tag)}</small>` : ''}${this.badges(p ?? row)}</div>
       </div>
       ${body}
     </div>`;

@@ -571,7 +571,27 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     siler. Pencere açıkken (`game.ts` `windowOpen`) ikisi de iki karede bir çalışır, olaylar sonraki kareye kalır: birini
     tek başına atlama, olay ya iki kez işlenir ya kaybolur. Bu karelerde otomatik çözünürlük durur.
   - **Zaman:** `world.time` simülasyon saati: hızlanır; günün saati, üretim süreleri, skor ona bağlı. `world.playTime` gerçek oynanma süresi: ekrandaki sayaç, kayıt başlığı, günlük satırları (`fmtStamp`). Hızlandırma etkilemez, duraklatınca durur; `Game.tick` sayar, simülasyon adımı dokunmaz. Eski kayıtta `time`'dan sürer.
-  - **Kimlikler:** Kimlik sayaçları modül düzeyinde. Kayıt kipi için sıfırlama işlevleri var.
+  - **Kimlikler:** Kimlik sayaçları dünyanın kendisinde (`world.ids`, `nextSimId`), kayda yazılır.
+  - **Determinizm** (2026-12-20, çok oyunculu kilit adım): aynı tohum ve komutlarla simülasyon her motorda bit bit aynı.
+    - Rastgelelik dünyanın tohumlu üretecinden (`sim/rng.ts`: `world.rng`, sfc32; `rnd`, `rand`, `gauss`, `pick`, `shuffle`).
+      Simülasyonda `Math.random` yok. `new World(tohum)`: tek oyunculuda `freshSeed()`, eski kayıtta harekâttan türer.
+      Tohum, üretecin durumu ve kimlik sayaçları kayda yazılır.
+    - Simülasyon yalnız adımda (`world.step`) ve komutta (`world.run(() => …)`) rastgele sayı ve kimlik çeker. Oyuncu komutu,
+      kurulum ve kayıt yükleme `run` içinde. Arayüz ve çizim simülasyonun üretecine dokunmaz (kendi rastgeleliği `Math.random`).
+      Bağlam dışı çağrıyı bekçi yığın iziyle bir kez yazar: geliştirmede hep, derlenmiş oyunda `?simguard` ile.
+    - `Math.sin/cos/tan/asin/acos/atan/atan2/exp/log/log2/pow/hypot` ve `**` simülasyonda yok, `sim/dmath.ts` (`dm.*`) var.
+      Motorlar bu işlevlerde son bitte ayrışıyor. `+ − × ÷`, `sqrt`, `abs`, `floor`, `round`, `min`, `max`, `imul` kesin,
+      onlar olduğu gibi kalır. `dm.*` yerel Math'ten yavaş: sıcak yolda trigonometri azaltılır (ör. `cos(atan2(y, x))` yerine
+      `x / √(x² + y²)`), yavaş salınım `dm.wave` ile (ucuz sinüs, yalnız davranışta), pilotun denetim açıları `dm.acosFast` ve
+      `dm.atan2Fast` ile (|hata| < 2,2e-8 rad), yoğunluk tablodan (`atmosphere.ts`).
+      Arazi üretiminde yalnız sonucu değiştirmeyen önbellek (`maps.ts` `anakaraRow`): eski kayıtların arazisi bit bit aynı.
+    - Simülasyon saat (`Date.now`, `performance.now`), ayar, `localStorage` ve `navigator` okumaz. Dil (`L()`) yalnız metne
+      girer (takım, yapı ve kol adı, günlük; oyuncuların dili farklı olabilir): mantık metne bakmaz, özet metni saymaz. Sıralama
+      her motorda kararlı; karşılaştırıcı tutarlı olsun (NaN ve rastgelelik yok). Gece Noel Baba için `sim/daylight.ts`'ten;
+      açık olup olmadığını (`santa.enabled`: takvim, ayar) oyun yazar, rastgele sayı çekişini belirlediği için çok oyunculuda
+      herkeste aynı olmalı. `world.playTime` yalnız gösterim.
+    - Dünya özeti `sim/stateHash.ts` `stateHash(w)` (~0,2 ms). Denemeler: `tools/sim/ikiz.ts` (iki dünya ve kayıt-yükleme),
+      `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**
   - `gameRenderer.ts`: sahne ve senkron.
   - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir.
@@ -666,7 +686,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       işaretle. Eskiden her çıkış ve açılışta üssün ve fabrikanın ağı (~30 MB) bellekte ve ekran kartında kalıyordu: 6 turda sayfa
       belleği 208 → 436 MB, şimdi ~265 MB'da sabit (scratchpad `gb/dongu_iz.cjs`: yüklenip bırakılmayan, sahnede olmayan
       geometrileri sayar). Kanyonlar'ın kaya dokuları ve moloz ağları da harita değişince bırakılır (`pillars.ts`).
-      Erken'de kış haritası açılıp kapanınca yeniden kurulan görünüm de bırakılır; yer personelinin kopyalarının iskeletleri
+      Kış haritası açılıp kapanınca yeniden kurulan görünüm de bırakılır; yer personelinin kopyalarının iskeletleri
       `CrewGroup.clear` ile gider (geometrisi ortak). Yılbaşı süsleri yapının kendi `ArchBatch`/`LampSet`'ine çizildiği için ayrıca iş yok.
     - Yeni üs yapıları `|x| ≤ 400` içinde kalsın: simülasyonun üs alanı bu (dışına başka yapı kurulabiliyor). Üssün
       çizimi düzleşen alanın dışına taşarsa `flattenStructure`'ı da güncelle.
@@ -934,7 +954,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Üs araçları `airfieldVehicles.ts`: tanker, çekici, ambulans, akü arabası. `y` zeminin kotudur: apron betonu
       0,9 m, araç hangarı ve kamp avlusu 0,3 m; eskiden y=0'dı, araçlar betona gömülüyordu. Erken erişimde Orta ve Yüksek'te
       Blender modelleri (`vehicleModels.ts`, aşağıda "Üs araçları Blender'da").
-    - Üs yapıları Blender'da (2026-12-18/19, erken erişim): harekât kulesi, itfaiye, dört baraka ve su kulesi.
+    - Üs yapıları Blender'da (2026-12-18/19; kış yayınıyla ana oyunda): harekât kulesi, itfaiye, dört baraka ve su kulesi.
       `render/buildingModels.ts` (`BuildingModel`) doku setlerini yükler (`SETS`: `kule`, `us`; ad → set `setOf`, set başına malzeme).
       `tools/blender/kule.py` → `public/yapi/kule.*` (~2,2 MB), `tools/blender/us.py` → `public/yapi/us.*` (itfaiye, `kisla`,
       `su_kulesi`; üçü tek 2048 atlasta, ~30 px/m, ~2,1 MB). Kodla kurulan bu yapılar tek ArchBatch'te ayrı grupta (`modelCode`);
@@ -1083,7 +1103,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
-  - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; erken erişim;
+  - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; önce erken erişimde, kış yayınıyla ana oyunda;
     `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
     Ayarlar → Grafik → "Yılbaşı süsleri" (`graphics.xmasDecor`, varsayılan açık; mevsim dışında satır kilitli) açıkken `<html>` `xmas`
     sınıfını alır. İkaz şeritleri şeker çubuğu; kartların üst şeridinden (`XM_LIGHTS`) ve çelik başlık sacının altından
@@ -1097,7 +1117,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sınırları, pil tasarrufu, hareketi azalt), `xmas/perf_xmas.cjs` (derlenmiş erken sürümde sınıf açılıp kapanarak), `xmas/tur.cjs`
     (ekran görüntüleri).
   - **Kış haritası** (2026-12-11; 2026-12-12'de baştan, kullanıcı: "yalnız yüksek yerlere koymuşsun, kar her yerde olmalı, özellikle
-    binalarda"; üsse "ufak bir panayır havası", "karların seviyelerini ve toplandığı yerleri iyi ayarla"; erken erişim): yılbaşı
+    binalarda"; üsse "ufak bir panayır havası", "karların seviyelerini ve toplandığı yerleri iyi ayarla"; önce erken erişimde, kış yayınıyla ana oyunda): yılbaşı
     mevsiminde (`xmasSeason`) ve Ayarlar → Grafik → "Kış haritası" (`graphics.winter`, varsayılan açık; mevsim dışında kilitli)
     açıkken (`ui/xmas.ts` `winterOn`). Açıp kapatmak canlı: kar her karede (`gameRenderer.ts`
     `setSnowMap`), yapılar `StructureView.winter` bayrağıyla yeniden kurulur. Bayrak yer anahtarına (`placeKeyOf`) girmez: taşınma
@@ -1208,8 +1228,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       dallı katlar, dal uçlarında kar; kule balkonunda çelenk ve ampul). Yerler model kurulurken toplanır (`cityModels.ts`
       `setFestiveSink`: `gableRoof`, `hipRoof`, `door`, `garden`); yeni çatı, kapı ya da bahçe yardımcısı süsü kendiliğinden alır.
       Süs kendi tohumuyla: binanın biçimi süsle ve süssüz aynı. Ev başına ~1.000–2.500 üçgen.
-    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py` v4, 2026-12-18): erken
-      erişimde Orta ve Yüksek kalitede. Tek iskelette sekiz kıyafet (yazın `tulum`; kışın `kaban`, `parka`, pilot `deri`; panayırda dört
+    - Yer personeli (`render/groundCrew.ts`, `public/personel/personel.glb`; Blender `tools/blender/personel.py` v4, 2026-12-18): Orta
+      ve Yüksek kalitede. Tek iskelette sekiz kıyafet (yazın `tulum`; kışın `kaban`, `parka`, pilot `deri`; panayırda dört
       sivil `sivil_a`, `sivil_b`, `kadin_a`, `kadin_b`: palto köşeleri açık gri ve `_tint` 1, rengi figür başına `FigOpts.tint`), ele
       bağlı aletler (anahtar, kürek, işaret raketleri, pano, alet çantası), on animasyon (paten ve sohbet dahil). Apronda park eden ilk
       uçakların burnunda anahtarla çalışan, yanında panoya yazan, bekleyen ya da (kışın) ellerini ovuşturan; aprondaki ilk uçağın önünde
@@ -1516,7 +1536,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       önceki sandbox harekâtları ayrılamadı.
     - Kayıt: olağan yerlerde durur, listede "Sandbox" etiketi (`SaveMeta.sandbox`). Seviye düşünce silinmez ama açılmaz (`loadSave` kaydın
       içine bakar, `openSaveFrom`); seviye dönünce açılır.
-    - Mevsim seçeneği yalnız erken'de (`mainMenu.ts` `SEASONS`; kış görünümü ana oyunda yok).
+    - Mevsim seçeneği (takvime göre, kış, yaz; kış yayınından beri ana oyunda da).
     - Deneme: scratchpad `sbana/sunucu_dene.mjs` (yerel iki sunucu), `menu.cjs` (`ROL=` hesap seviyesi, Play görünümü), `mac.cjs`, `normal.cjs`.
   - **Sandbox kuralları ve penceresi** (2026-12-14, kullanıcı isteği; 2026-12-15'ten beri iki sitede): "Oyuna başla"nın altındaki düğme pencereyi açar
     (`mainMenu.ts` `sandboxPop`, `.mm-sbpop` / `.sbx`; açılır pencere `.kb` kuralında). Solda seçimleri gösteren sahne (`ui/sandboxScene.ts`,
@@ -1623,7 +1643,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Sığmazsa çelenk yok (He 111, Hs 129, He 162). Ölçüm (104 uçak; köşe altı yönde de gövdeye çarpıyorsa içeride): içeride kalan süsü
     olan uçak çelenk 59, kurdele ucu 69, bant 47, sim 62 → 0–1. Süs kurulumu (tür başına bir kez) masaüstünde ortanca 15 → 20 ms.
     Denetim betiği `festivePieces` ile parçaları adıyla alır (scratchpad `yilbasi2/olc.cjs`).
-  - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; erken erişim). Ren geyiği (destansı, `geyik`): destansı ya da
+  - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; kış yayınıyla ana oyunda). Ren geyiği (destansı, `geyik`): destansı ya da
     efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
     görünüyordu). Boynuzlar ön camın önünde, burnun sırtında. Yoklama tam kesitlerle (`festive.ts` `fullSlicesOf`: gövde, cam ve
@@ -1654,8 +1674,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `public/noel` (`noel.glb` orta ve uzak; `noel_yakin.glb` yalnız Orta ve Yüksek'te, ekranda büyüyünce iner); ilk gelişte takılmasın
     diye `gameRenderer.ts` `warmSanta` önceden derler. Ses: her geyiğin kendi toynakları (tok, biraz uzaktan), çan, ara sıra "ho ho ho".
     Deneme: geliştirmede adreste `?noel` ya da konsolda `game.noel()`; zorluk `tools/sim/noel_av.ts`.
-  - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den beri erken erişimde, ana
-    oyunda yayınlanmadı): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
+  - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den erken erişimde,
+    kış yayınıyla ana oyunda): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
     yok (yılbaşı ikmal sandığı yayınlanmadan kalktı, aşağıda). `edition.ts` `SHOP` mağazayı, `LOOKS` görünümleri (özelleştirme, kendi
     uçaklarında süsler) ana oyunda da açar; eski adreste mağaza yok (`ui/shop.ts` `SHOP_ON`).
     - Kurallar `net/shop.ts` (saf; sunucu ve oyun ortak): her gün bütün ülkelerin uçaklarından 4 görünüm (kullanıcı: "rastgele ülkelerden
@@ -1733,8 +1753,100 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     çekim: scratchpad `yilbasi/olc.cjs` (tür başına bulunan parçalar ve üçgen), `bak.cjs` (pencere ve görünümler), `oyun.cjs`
     (senaryoda oyuncu/düşman, ayar aç-kapa).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.
+- **Kış yayını** (kullanıcı kararı 2026-12-19): erken'deki her şey, ses yenilemesi ve Noel Baba ana oyuna; yalnız yeni hava
+  savunmaları dışarıda. Kodda `EARLY &&` kış kilitleri kalktı (kar haritası, süsler, yer personeli, kış ayarları, sandbox mevsimi;
+  Noel Baba'nın anahtarı `SHOP` ile). Erken'e özel kalanlar: ayrı kayıtlar, erken cüzdanı (30 anahtar, ana oyuna geçmez),
+  karşılama penceresi, destekçi paketi ve tanıtım arası yok. `EARLY_FEATURES` boş: yeni erken yenilik oraya yazılır.
 - **`src/net/`:** sunucuyla konuşma (`api.ts`), istemci ve sunucu ortak kuralları (`shared.ts`: ad anahtarı, ölçütler),
   skor istatistiği (`stats.ts`).
+- **Çok oyunculu** (2026-12-20; önce erken erişimde, orada oda uçları yalnız 3. seviyeye (`need_tier`); ana oyuna yılbaşı güncellemesiyle
+  çıkar, takımlar ve ittifak sonra):
+  - Oyuncu etiketi: 6 karakter, büyük harf ve rakam (`net/social.ts` `TAG_CHARS`: karışan 0/O, 1/I/L yok). Sunucu verir: yeni hesaba
+    açılışta, eskilere ilk istekte ya da zamanlı görevde. Benzersiz (`accounts.tag`, migration 0020); aynı adlı eski hesaplar kalır,
+    etiketleri ayırır. Profilde büyük harfle; arama büyük/küçük ayırmaz (`normTag`, ad için `nameKey`).
+  - Arkadaşlar (`ui/friends.ts`, `net/friends.ts`, tablo `friends`): adla ya da etiketle arama, istek, kabul, çıkarma, çevrimiçi
+    (`accounts.seen_at`). Hesap silinince `eraseSocial`. Pencere ekranın sağında boydan boya, yandan açılan panel; arkası akar
+    (bulanıklık yok, `game.ts` `coverOpen` onu saymaz: arkadaki oyun tam hızla çizilir). Ada dokununca skor tablosundaki profil
+    penceresi (`player.ts` `openPeer`, `/player?tag=`; skorunu gizleyenin yalnız adı, etiketi, rozetleri). Profilde etiket yazar.
+  - Arkadaşın odası (2026-12-20 kullanıcı isteği; migration 0021 `accounts.room_id/room_at`, oda sunucusu `here`: bağlanınca, 2 dk'da
+    bir, ayrılınca 0; 5 dk'dan eskisi sayılmaz): satırın altında "Şu an lobide / oyunda", odanın adı ve doluluğu (`friendRooms`).
+    Girebiliyorsa "Şimdi gir" (üyesi, davetli ya da arkadaşlara açık odada kurucunun arkadaşı; boş koltuk varken), oda ya da oyun
+    doluysa "İzle", giremiyorsa "İzin iste": istek oda sunucusuna (`roomAsk` → `tell ask`, `Saved.asks`; oyun sürerken de), kurucu
+    lobide listenin başında, oyundayken üst çubuğun altındaki satırda görür (`ui/roomAsks.ts`; İzin ver / Reddet, `{t:'answer'}`),
+    izin davet yazar, isteyen (pencere açıksa) kendiliğinden girer.
+  - İzleyici (2026-12-20 kullanıcı kararı: "oda doluysa sadece izleyebilsin, lobiye girebilsin ama oyuna giremesin"): girebilen
+    biri oda ya da oyun doluyken gelirse üye olmaz (`roomJoin` `watch: true`, kayıt ve oda yeri tutmaz, daveti durur). Lobiye girer
+    (bilet `mayEnter` ile), "İzleyenler"de görünür, hazır olamaz, ülke seçmez, başlangıç ona gitmez; oyun sürerken arkada canlı oyunu
+    izler (izleme `mp/liveSnap.ts`; tarafı olmadığı için ilk tarafın gözünden), "Oyuna gir" yok. Lobide koltuk boşalırsa "Yer al" ile
+    oturur (aynı `roomJoin`; sunucu `tell members` ile lobiyi yeniler). Oyun ancak bütün koltuklar dolunca başladığı için başlamış oyun
+    hep doludur: başlamış oyuna yeni oyuncu girmez. En çok `ROOM_WATCHERS_MAX` (6) izleyici (yönetene her biri bir canlı kayıt; fazlası
+    4006 `watch_full`). Odadaki sayısına izleyiciler girmez.
+  - Odaya giriş (`RoomSettings.access`, kurulurken lobide): "Her arkadaş girebilir" (varsayılan; kurucunun arkadaşı davetsiz girer,
+    `roomJoin`) ya da "Davetle girilir". Kurucunun arkadaşı olmayan hep izin ister.
+  - Yalnız özel oda (`rooms`, `room_members`, `room_invites`, `room_saves`): kuran 2–5 kişi (oyuncular ve botlar en çok 5, botlar da
+    yer tutar: `ROOM_SIDES_MAX`; kullanıcı kararı 2026-12-20), harita, büyüklük, bot sayısı ve
+    "Oyundan ayrılanın üsleri ve yapıları korunsun"u seçer, arkadaşlarını davet eder. Takılı görünümler (`looks`) oyuna girerken odaya yazılır,
+    öteki oyuncular da görür (`renderer.setTeamLooks`).
+  - Oda kurmak "Oyuna başla"nın ilk sorusundan (2026-12-20 kullanıcı kararı; `mainMenu.ts` `modePickHtml`): tek oyunculu ya da
+    oda kur. Sandbox ve erken erişim kapısında soru yok. Oda Yeni harekât sekmesindeki harita, büyüklük ve düşman sayısıyla kurulur.
+  - Oda yerleri (`social.ts` `roomSlotsFor`): herkese 2, 2. ve 3. seviyede 3; listedeki (gizlenmemiş) her oda bir yer, kurulan da
+    katılınan da. Kişisel kayıt yerlerinden ayrı. Sunucu kurarken, katılırken ve gizlenen odaya dönerken bakar (`room_slots_full`).
+  - Oda kaydı herkesin kayıt listesinde (`ui/roomsList.ts`). Adını değiştirmek ve silmek yalnız kuranın (herkeste değişir); üye
+    silerse yalnız kendi listesinden gider (`room_members.hidden`). Satırda şu an kaç kişi oynuyor (oyun sürerken oynayanlar, lobide
+    odadakiler).
+  - Lobi (`ui/lobby.ts`): solda, üst çubuğun altında yarı saydam kart, sağ kenarı yumuşakça söner; ana menünün üst çubuğu (profil,
+    tam ekran, dil, arkadaşlar, görevler) kullanılır, yalnız menünün kartı ve haber sütunu gizlenir. Arkada odanın haritası (harita
+    değişince yükleme ekranı yok: `game.previewMap` sessiz), oyun sürüyorsa o anki oyun. Küçük haritada başlangıç yerlerinin
+    üstünde oyuncuların adları; yerleri kuranın cihazı atar ve sunucuya yollar (`{t:'sites'}`), herkes aynısını görür; oyun
+    sürerken harekâtın gerçek yerleri. Dil lobide değişirse sayfa aynı lobiyle açılır (`warsim.odaDonus`). Oyun süren odaya giren
+    önce lobiyi görür (kim oynuyor), "Oyuna gir" ile girer (`{t:'join'}`; kopan oturum `join=1` ile kendiliğinden). Ayarlar (oyuncu,
+    bot, harita, büyüklük, giriş) yalnız "Oda kur"un açtığı lobide (`lobby.open(room, true)`, kullanıcı: kayıtlardan girilen odada
+    yalnız harita ve düğme); kayıtlardan, davetten ya da arkadaş listesinden girilende yazı.
+  - Ülke lobide seçilmez, oyuna girerken (kullanıcı kararı): kuran başlatınca herkesin önüne ülke kartları gelir (`PICK_MS` 30 sn),
+    aynı ülkeyi birden çok kişi seçebilir; herkes seçince ya da süre dolunca oyun başlar, seçmeyene rastgele ülke (sunucu atar).
+    Kuran vazgeçer ya da biri ayrılırsa lobiye dönülür. Seçim sürerken ayarlar ve hazırlar değişmez. Lobide satırlarda "Ülke
+    seçilmedi".
+  - Oda sunucusu: Durable Object `RoomServer` (`worker/room.ts`, bağ `ROOMS`, SQLite sınıfı). Kilit adımı (`net/roomProto.ts`):
+    100 ms'de bir tur, 1×'te 6 adım. Oyuncunun işleri emir olarak gider (`sim/commands.ts` `runCommand`; `game.issue` →
+    `sendCommand`), sonraki turla herkese döner, her cihazda turun başında aynı sırayla çalışır (`mp/session.ts`). Sonucu yalnız
+    veren görür (`game.roomResult`); sonucu sonra gelen yerler `// çok oyunculu: sonuç sonra gelir` ile işaretli.
+  - Dünya her cihazda bit bit aynı yürür: odanın tohumuyla kurulur (`mp/simHooks.ts`), emirler ve olaylar `w.run` içinde. Simülasyona
+    yeni rastgelelik ya da matematik eklerken `sim/rng.ts` ve `sim/dmath.ts` kullanılır. 20 turda bir özet (`sim/stateHash.ts`);
+    tutmazsa herkes (yöneten de) aynı turda yönetenin anlık kaydını yükler, dünyanın sürümü (epoch) artar.
+  - Oyunu yöneten (authority, odaya ilk giren): oda kaydını 1.200 turda bir ve çıkarken yükler, anlık kaydı verir. Kopan cihaz son
+    turu ve sürümüyle döner; turlar sunucuda duruyorsa (son 3.000) dünya yeniden yüklenmez (`resumed`).
+  - Oyundan ayrılanın tarafı (2026-12-20, kullanıcı kararı: "oyun bitmeden oyundan çıkanları bot oynamasın"): kimse yönetmez, bot
+    yok. Oda ayarı "korunsun" açıksa (`RoomSettings.shield`, varsayılan açık) taraf korumaya girer (`Team.shield`, kayıtta ve özette):
+    yapıları hasar almaz (`world.ts` `damageStructure`, `explodeGround`: hangardaki uçaklar da), uçaksavarı ateş etmez, alarm kolu
+    kalkmaz, tekrarlanan görevleri bekler (`standing.ts`), görevdeki kolları üsse döner; botlar (`commander.ts` `pickFoe`,
+    `strikeTarget`) ve planlayıcının hedef listesi onu almaz, bilgi panelinde "korumada". Dönünce kalkar; ötekilere bildirim ve günlük
+    satırı. Koruma en çok 24 saat (gerçek saat, `social.ts` `ROOM_SHIELD_MS`; kullanıcı kararı, dönmeyen oyuncu oyunun bitmesini
+    engellemesin): sunucu her tura saatini koyar (`turn.at`), ayrılış anı dünyada (`Team.awayAt`, kayıtta), süre `session.ts`
+    `shieldClock` ile tur başında her cihazda aynı turda dolar; oda boşken geçen süre de sayılır. Bilgi panelinde kalan süre. Oyunda
+    olmayanın tekrarlanan görevleri koruma kalksa da bekler. Ayrılanı bot yöneten eski oda kayıtlarında o botlar yüklenince kalkar
+    (`session.ts` `attach`).
+  - Lobide canlı izleme (2026-12-20, `mp/liveSnap.ts`, `{t:'watch'}`): oda kaydı havadaki kolları, mermileri ve pilot beyinlerini
+    saklamadığı için yöneten cihaz sessizce kayıpsız canlı kayıt yollar (dünyası yerinde kalır, kimse beklemez); izleyici kaydın
+    turundan sonraki turlarla oynayanlarla bit bit aynı yürür, "Oyuna gir" aynı dünyayla sürer (`joined`, yükleme yok). Oyunda kimse
+    yoksa oda kaydı donuk görünür. Dünyaya yeni bir sınıf eklenirse `liveSnap.ts` `CLASSES` listesinin sonuna yazılır (yoksa izleme
+    kurulmaz; oyun etkilenmez). Denemeler scratchpad `izle/` (`izle_tel.cjs`, `canli_ikiz.ts`).
+  - Hız odanın: yalnız kuran değiştirir (kuran oyunda değilse yöneten). Menü ve pencereler oyunu durdurmaz; duraklatma menüsünde
+    oyuncular ve "Odadan çık"; üstte bağlantı satırı (`ui/roomBar.ts`).
+  - Çok oyunculuda kapalı: Noel Baba, tanıtım arası, otomatik 2×, kişisel ve otomatik kayıt, öğretici, ülke değişimi.
+  - Skor (2026-12-20, kullanıcı: "çok oyunculuda skor sayılmalı"): oyunda tarafı olan her oyuncu kendi tarafını bildirir (`game.ts`
+    kare döngüsü, `leaveRoom`'da hemen); harekât satırı `oda:<oda kimliği>`, aynı odaya her dönüşte aynı satır sürer. İzleyen ve
+    lobideki bildirmez.
+    Kar yağar.
+  - Yerel deneme: `npm run serve` (wrangler dev Durable Object'i de çalıştırır), migration 0020 ve 0021 yerelde. Denemeler scratchpad
+    `cok/`: `sunucu2_dene.mjs` (sunucu, 105), `oyun2_tel.cjs` (iki tarayıcı, tam oyun), `lobi2_tel.cjs` (yeni lobi akışı, 62),
+    `giris_tel.cjs` (üç tarayıcı: Şimdi gir, izin, profil etiketi, kayıttan oda; 24), `izleyici_dene.mjs` (sunucu: 5 taraf, izleyici,
+    oyun içi izin; 40), `izleyici_tel.cjs` (üç tarayıcı: dolu odayı izleme, Yer al, oyun içi istek satırı), `sunucu_izle2.mjs` (canlı
+    izleme, 35), `arkadas_tel.cjs`; `API`/`WEB` ortam değişkeniyle başka sunucuya.
+  - Çıkmadan önce: canlıya migration 0020 ve 0021 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
+    `LEGAL_VERSION`. Ana oyuna geçmeden önce odalar sürüme göre ayrılmalı: iki Worker'ın (`wrangler.jsonc`, `wrangler.erken.jsonc`, ikisinde
+    de `ROOMS` bağı) Durable Object'leri ayrı ama `rooms` tablosu ortak; öneri `rooms.edition` (eklemeli migration, varsayılan 'erken':
+    o güne dek açılan odaların hepsi erken'de), oda listesi, varlık ("şu an odada") ve katılma sürüme göre süzülür. Ana sunucunun
+    `eraseAccount`'u da o zamana dek arkadaş ve oda satırlarını silmez (erken sunucusununki siler).
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
   `/api/*`'ye ve olmayan adreslere bakar (404 durum koduyla `public/404.html`). Yapılandırma `wrangler.jsonc`.
   - Bedava planda istek başına ~10 ms işlemci süresi var. Bu yüzden şifre tarayıcıda PBKDF2 ile uzatılır, sunucu

@@ -37,8 +37,10 @@ import { footprintStats, groundLevel, lineOfSight, resetTerrainEdits, terrainHei
 import { MAP_HALF, MAP_ID, MAP_SIZE } from './mapData';
 import { evaluateMission, newMissionStats, type MissionReport } from './missionResult';
 import type { QuestNote, QuestSink, Sortie } from './questNotes';
-import { G, clamp, gauss, rand } from '../core/math';
+import { G, clamp } from '../core/math';
 import { EN, L, lower } from '../i18n';
+import * as dm from './dmath';
+import { Rng, gauss, inSim, newSimIds, noteWorld, rand, rnd, type SimCtx, type SimIds } from './rng';
 
 /** Düşürme nedenleri: Türkçe metin düşüş biçimini seçen anahtardır (kill), günlükte İngilizcesi yazılır. */
 const CAUSE_EN: Record<string, string> = {
@@ -104,6 +106,14 @@ export interface Team {
   reserve: number;
   /** Harekâttan elendi (hava üssü kalmadı). */
   eliminated: boolean;
+  /**
+   * Koruma (çok oyunculu oda, 2026-12-20; oda ayarı): oyundan ayrılan oyuncunun tarafı. Kimse yönetmez (bot yok); yapıları hasar
+   * almaz, uçaksavarı ateş etmez, alarm kolu kalkmaz, tekrarlanan görevleri bekler, botlar ve planlayıcı hedef almaz. Oyuncu
+   * dönünce kalkar (mp/session.ts). Kayda yazılır. En çok 24 saat sürer (net/social.ts ROOM_SHIELD_MS).
+   */
+  shield?: boolean;
+  /** Çok oyunculu: insan tarafın oyundan ayrıldığı an (sunucunun tur saati, ms); oyundaysa yok. Kayda yazılır. */
+  awayAt?: number;
   /** Deftere yazılmamış onarım gideri. */
   repairAcc: number;
   /** Üretilmiş, bataryaya takılmamış uçaksavar topları. */
@@ -222,7 +232,7 @@ export interface Bomb {
   mass: number;
 }
 
-interface FlakShell {
+export interface FlakShell {
   pos: Vector3;
   t: number;
   team: number;
@@ -328,10 +338,45 @@ function segmentHitsSphere(a: Vector3, b: Vector3, c: Vector3, r: number): boole
   return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
 }
 
-export class World {
-  constructor() {
+export class World implements SimCtx {
+  /**
+   * @param seed harekâtın tohumu (çok oyunculu oyunda herkeste aynı). Verilmezse Math.random'dan: Math.random'ı tohumlayan
+   *   başsız araçlar tekrarlanabilir kalır; oyun yeni harekâta kriptografik tohum verir (rng.ts freshSeed).
+   */
+  constructor(seed = Math.floor(Math.random() * 4294967296)) {
+    this.seed = seed >>> 0;
+    this.rng = new Rng(this.seed);
+    noteWorld(this);
     // Her yeni dünya (yeni oyun, kayıt yükleme, senaryo) temiz araziyle başlar
     resetTerrainEdits();
+  }
+
+  /** Harekâtın tohumu (kayda yazılır). */
+  readonly seed: number;
+  /** Simülasyonun rastgele sayı üreteci (rng.ts): yalnız adımda ve komutta (run) çekilir; durumu kayda yazılır. */
+  readonly rng: Rng;
+  /** Kimlik sayaçları (uçak, kol, yapı, gövde, ekip; rng.ts SimIds; kayda yazılır). */
+  ids: SimIds = newSimIds();
+
+  /**
+   * fn'i bu dünyanın simülasyon bağlamında çalıştırır: oyuncu komutu, harekât ve senaryo kurulumu, kayıt yükleme. İçinde
+   * rastgelelik ve yeni kimlikler bu dünyadan gelir (rng.ts); adım (step) kendisi girer.
+   */
+  run<T>(fn: () => T): T {
+    return inSim(this, fn);
+  }
+
+  /** Dönemli işlerin sayaçları ve mermi kimlikleri (kayıt: yüklenen dünya aynı anlarda çalışsın; save.ts). */
+  timerState(): number[] {
+    return [this.personnelTimer, this.slowTimer, this.observeTimer, this.nextBombId, this.nextPackageId, this.nextChuteId];
+  }
+
+  setTimerState(t: readonly number[]): void {
+    if (t.length < 6 || t.some((x) => typeof x !== 'number' || !Number.isFinite(x))) return;
+    [this.personnelTimer, this.slowTimer, this.observeTimer] = [t[0], t[1], t[2]];
+    this.nextBombId = Math.max(this.nextBombId, t[3]);
+    this.nextPackageId = Math.max(this.nextPackageId, t[4]);
+    this.nextChuteId = Math.max(this.nextChuteId, t[5]);
   }
 
   time = 0;
@@ -377,6 +422,10 @@ export class World {
   readonly santa = new SantaSky();
   private personnelTimer = 0;
   private flak: FlakShell[] = [];
+  /** Havadaki flak mermileri (yalnız okumak için: durum özeti, stateHash.ts). */
+  get flakShells(): readonly FlakShell[] {
+    return this.flak;
+  }
   private acById = new Map<number, Aircraft>();
   private nextBombId = 1;
   private nextPackageId = 1;
@@ -416,6 +465,12 @@ export class World {
       kills: 0, peakFleet: 0, typeStats: {}, gunStock: {}, flow: {},
     };
     this.teams.push(t);
+    this.bindTeam(t);
+    return t;
+  }
+
+  /** Araştırmanın ödeme ve iade bağları (kurulumda; canlı anlık kayıttan kurulan dünyada yeniden: mp/liveSnap.ts). */
+  bindTeam(t: Team): void {
     // Araştırma başlarken ödenir; iptalde kısmi iade
     t.research.payer = (node) => {
       const price = node.specId && SPECS[node.specId] ? aircraftPrice(SPECS[node.specId]) : undefined;
@@ -424,7 +479,6 @@ export class World {
       return this.pay(t.id, cost, `${L('Araştırma', 'Research')}: ${node.specId ? SPECS[node.specId]?.abbr ?? node.name : node.name}`, 'research') ? (this.economyEnabled ? cost : 0) : null;
     };
     t.research.refunder = (amount) => this.earn(t.id, amount, L('Araştırma iptali (iade)', 'Research cancelled (refund)'), 'refund');
-    return t;
   }
 
   // ------------------------------------------------------------------ ekonomi
@@ -633,7 +687,7 @@ export class World {
   parksNear(s: Structure): number {
     let n = 0;
     for (const p of this.structures) {
-      if (p.kind === 'park' && p.team === s.team && p.active && Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) <= PARK_RANGE) n++;
+      if (p.kind === 'park' && p.team === s.team && p.active && dm.hypot2(p.pos.x - s.pos.x, p.pos.z - s.pos.z) <= PARK_RANGE) n++;
     }
     return n;
   }
@@ -658,10 +712,10 @@ export class World {
     const rivals = this.structures.filter((s) => s !== self && s.kind === kind && s.team === team && s.active);
     for (const h of this.structures) {
       if (h.team !== team || !h.def.population || !h.active) continue;
-      const d = Math.hypot(h.pos.x - x, h.pos.z - z);
+      const d = dm.hypot2(h.pos.x - x, h.pos.z - z);
       if (d > r.range) continue;
       const other = rivals.some((o) => {
-        const e = Math.hypot(h.pos.x - o.pos.x, h.pos.z - o.pos.z);
+        const e = dm.hypot2(h.pos.x - o.pos.x, h.pos.z - o.pos.z);
         return e < d || (e === d && !!self && o.id < self.id);
       });
       if (other) taken++;
@@ -788,7 +842,9 @@ export class World {
     if (!MARKET_ON || !this.economyEnabled || this.time < m.nextRefresh) return;
     m.nextRefresh = this.time + 240;
     m.offers = m.offers.filter((o) => o.count > 0 && o.expires > this.time);
-    const me = this.teams[this.playerTeam];
+    // Pazar herkese ortak: dönemi ilk insan tarafın araştırmasından (tek oyunculuda oyuncu). world.playerTeam değil: çok oyunculuda
+    // her istemcide başka taraftır, teklifler istemciden istemciye ayrılırdı
+    const me = this.teams.find((t) => !t.ai) ?? this.teams[this.playerTeam];
     if (!me) return;
     // Oyuncunun dönemine yakın uçaklar: açtığı en yeni uçağın yılı + 2'ye kadar
     let era = 1938;
@@ -799,7 +855,7 @@ export class World {
       return s.playable && s.year <= era + 2 && !!n && (!!me.nation || !n.fresh);
     });
     while (m.offers.length < 5 && pool.length) {
-      const spec = pool[Math.floor(Math.random() * pool.length)];
+      const spec = pool[Math.floor(rnd() * pool.length)];
       if (m.offers.some((o) => o.specId === spec.id)) {
         if (pool.length <= m.offers.length) break;
         continue;
@@ -807,9 +863,9 @@ export class World {
       const own = me.research.hasAircraft(spec.id);
       const price = aircraftPrice(spec) * (own ? 1.15 : 1.55) * rand(0.9, 1.12);
       m.offers.push({
-        id: m.nextId++, specId: spec.id, count: spec.role === 'bomber' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 4),
-        unitPrice: Math.round(price / 50) * 50, seller: SELLERS[Math.floor(Math.random() * SELLERS.length)],
-        expires: this.time + 480 + Math.random() * 480,
+        id: m.nextId++, specId: spec.id, count: spec.role === 'bomber' ? 1 + Math.floor(rnd() * 2) : 1 + Math.floor(rnd() * 4),
+        unitPrice: Math.round(price / 50) * 50, seller: SELLERS[Math.floor(rnd() * SELLERS.length)],
+        expires: this.time + 480 + rnd() * 480,
       });
     }
   }
@@ -1018,7 +1074,7 @@ export class World {
 
   /** Kurtulan mürettebat kendi bölgesindeyse personele döner. */
   private crewSurvives(team: number, x: number, z: number, n: number): boolean {
-    const home = this.structures.some((s) => s.team === team && !s.destroyed && Math.hypot(s.pos.x - x, s.pos.z - z) < TERRITORY);
+    const home = this.structures.some((s) => s.team === team && !s.destroyed && dm.hypot2(s.pos.x - x, s.pos.z - z) < TERRITORY);
     if (home && n > 0 && this.personnelEnabled) this.teams[team].personnel.people += n;
     return home;
   }
@@ -1080,8 +1136,8 @@ export class World {
       const n = r < 1 ? 1 : Math.max(8, Math.round((2 * Math.PI * r) / 90));
       for (let i = 0; i < n; i++) {
         const a = ((i + seed * 0.37) / n) * Math.PI * 2;
-        const x = cx + Math.cos(a) * r;
-        const z = cz + Math.sin(a) * r;
+        const x = cx + dm.cos(a) * r;
+        const z = cz + dm.sin(a) * r;
         const bad = avoid?.(x, z);
         if ((bad && spare) || !this.checkPlacement(team, kind, x, z, heading, null, free, noRoad).ok) continue;
         if (!bad) return { x, z };
@@ -1120,7 +1176,7 @@ export class World {
     let d = Infinity;
     for (const s of this.structures) {
       if (s.team !== team || s.destroyed) continue;
-      const dd = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z);
+      const dd = dm.hypot2(s.pos.x - pos.x, s.pos.z - pos.z);
       if (dd < d) d = dd;
     }
     return d;
@@ -1131,7 +1187,7 @@ export class World {
     let bestD = Infinity;
     for (const b of this.airbasesOf(team)) {
       if (!filter(b)) continue;
-      const d = Math.hypot(b.s.pos.x - pos.x, b.s.pos.z - pos.z);
+      const d = dm.hypot2(b.s.pos.x - pos.x, b.s.pos.z - pos.z);
       if (d < bestD) {
         bestD = d;
         best = b;
@@ -1152,7 +1208,7 @@ export class World {
     if (this.instant(ac.team, 'supply')) return false;
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
     if (!home) return false;
-    const dist = Math.hypot(home.s.pos.x - ac.pos.x, home.s.pos.z - ac.pos.z);
+    const dist = dm.hypot2(home.s.pos.x - ac.pos.x, home.s.pos.z - ac.pos.z);
     return ac.totalFuel < this.fuelToReturn(ac.spec, dist) + ac.spec.cruiseFlow * extra;
   }
 
@@ -1208,8 +1264,8 @@ export class World {
 
   /** Belediye binasının önünden çıkan ana caddenin uçları (bina tabanının 5 m önünden başlar). */
   static townRoad(x: number, z: number, headingRad: number): [number, number, number, number] {
-    const fx = Math.sin(headingRad);
-    const fz = -Math.cos(headingRad);
+    const fx = dm.sin(headingRad);
+    const fz = -dm.cos(headingRad);
     const d = STRUCTURE_DEFS.townhall.halfL + ROAD_VERGE;
     return [x + fx * d, z + fz * d, x + fx * (d + TOWN_ROAD), z + fz * (d + TOWN_ROAD)];
   }
@@ -1224,11 +1280,11 @@ export class World {
     for (const s of this.structures) {
       if (s.team !== team || s.kind !== 'townhall' || s.destroyed) continue;
       const [ax, az, bx, bz] = World.townRoad(s.pos.x, s.pos.z, s.heading);
-      if (Math.hypot(r.ax - ax, r.az - az) < 1 && Math.hypot(r.bx - bx, r.bz - bz) < 1) {
+      if (dm.hypot2(r.ax - ax, r.az - az) < 1 && dm.hypot2(r.bx - bx, r.bz - bz) < 1) {
         return { ok: false, reason: L('Belediyenin ana caddesi kaldırılamaz', "The town hall's main street cannot be removed"), refund: 0, road: r };
       }
     }
-    const len = Math.hypot(r.bx - r.ax, r.bz - r.az);
+    const len = dm.hypot2(r.bx - r.ax, r.bz - r.az);
     return { ok: true, refund: Math.round((len * ROAD_COST * 0.5) / 10) * 10, road: r };
   }
 
@@ -1236,7 +1292,7 @@ export class World {
   removeRoad(team: number, id: number): boolean {
     const chk = this.roadRemoval(team, id);
     if (!chk.ok || !chk.road) return false;
-    const len = Math.round(Math.hypot(chk.road.bx - chk.road.ax, chk.road.bz - chk.road.az));
+    const len = Math.round(dm.hypot2(chk.road.bx - chk.road.ax, chk.road.bz - chk.road.az));
     this.roads.splice(this.roads.indexOf(chk.road), 1);
     this.roadVersion++;
     this.earn(team, chk.refund, L('Yol kaldırıldı', 'Road removed'), 'refund');
@@ -1258,7 +1314,7 @@ export class World {
    * olmamalı, bir yapının içinden geçmemeli, mevcut bir yolun üstüne binmemeli.
    */
   checkRoad(team: number, ax: number, az: number, bx: number, bz: number, free = false): PlacementCheck & { cost: number; length: number } {
-    const len = Math.hypot(bx - ax, bz - az);
+    const len = dm.hypot2(bx - ax, bz - az);
     const cost = Math.ceil((len * ROAD_COST) / 10) * 10;
     const fail = (reason: string) => ({ ok: false, reason, elevation: 0, cost, length: len });
     if (len < ROAD_MIN) return fail(L(`Yol çok kısa (en az ${ROAD_MIN} m)`, `Road too short (at least ${ROAD_MIN} m)`));
@@ -1375,7 +1431,7 @@ export class World {
     let nearOwn = Infinity;
     for (const s of this.structures) {
       if (s.destroyed) continue;
-      const d = Math.hypot(s.pos.x - x, s.pos.z - z);
+      const d = dm.hypot2(s.pos.x - x, s.pos.z - z);
       if (s.id === attachTo) {
         nearOwn = Math.min(nearOwn, d);
         continue;
@@ -1561,7 +1617,8 @@ export class World {
     t.flightCounter++;
     // Takım adının öbür takımlardan ayrılan en kısa başı (Mavi ve Mor ikisi de "M1" oluyordu: günlükte kimin
     // uçağı düştü ayırt edilemiyordu → "Ma1", "Mo1")
-    const low = (s: string, k: number) => s.slice(0, k).toLocaleLowerCase('tr');
+    // Türkçe küçük harf (I → ı, İ → i) yerel ayar verisine bakmadan: her motorda aynı (toLocaleLowerCase ICU'ya bağlı)
+    const low = (s: string, k: number) => s.slice(0, k).replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
     let k = 1;
     while (k < t.name.length && this.teams.some((o) => o !== t && low(o.name, k) === low(t.name, k))) k++;
     return `${t.name.slice(0, k)}${t.flightCounter}`;
@@ -1577,8 +1634,8 @@ export class World {
     const fl = new FlightGroup(team, name, plan, homeBase?.s.id ?? -1, homeBase?.s.id ?? -1, count);
     this.prepareFlight(fl, origin);
     const hr = (headingDeg * Math.PI) / 180;
-    const fx = Math.sin(hr);
-    const fz = -Math.cos(hr);
+    const fx = dm.sin(hr);
+    const fz = -dm.cos(hr);
     for (let i = 0; i < count; i++) {
       const row = Math.ceil(i / 2);
       const side = i === 0 ? 0 : i % 2 === 1 ? 1 : -1;
@@ -1619,7 +1676,7 @@ export class World {
     if (!base.usable) return [];
     const research = this.teams[base.s.team].research;
     const tp = this.planTargetPos(plan);
-    const dist = tp ? Math.hypot(tp.x - base.s.pos.x, tp.z - base.s.pos.z) : 0;
+    const dist = tp ? dm.hypot2(tp.x - base.s.pos.x, tp.z - base.s.pos.z) : 0;
     const targetIsAA = plan.targetStructureId !== null && this.structureById(plan.targetStructureId)?.kind === 'aa';
     // Görev dağılımı: bir tipin uçakları iki işe bölünür (her parça ayrı kol, aynı pakette)
     const splitGroups = (list: LaunchGroup[], type: MissionType): { g: LaunchGroup; task: FlightTask }[] => {
@@ -1806,7 +1863,7 @@ export class World {
     if (this.isBingo(ac, GUIDED_RESERVE)) return 'fuel';
     if (!e || this.instant(ac.team, 'supply')) return null;
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
-    const back = home ? Math.hypot(home.s.pos.x - e.pos.x, home.s.pos.z - e.pos.z) : 0;
+    const back = home ? dm.hypot2(home.s.pos.x - e.pos.x, home.s.pos.z - e.pos.z) : 0;
     const full = fuelFlowAt(ac.spec, Math.max(ac.pos.y, e.pos.y), { throttle: 1, spool: 1, wep: false, afterburner: false }, ac.mods);
     const trip = ac.pos.distanceTo(e.pos) / (ac.spec.cruiseSpeed * 1.1);
     // Dış tank dövüşe girerken atılır: dövüş ve dönüş iç depodan
@@ -1876,6 +1933,37 @@ export class World {
       fl.team, 'ops',
     );
     return go.length;
+  }
+
+  /** Kolu üsse geri çağır (oyuncu emri, commands.ts): görevdeki kol dönüşe, dönüşteki eve yönelir; avcı kolu kimseyi hedef almaz (stats.recalled). */
+  recallFlight(fl: FlightGroup): void {
+    fl.rtbReason = L('komuta emri', 'ordered back');
+    fl.stats.recalled = true;
+    if (fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'formup') fl.setPhase('egress', this, L('komuta emri', 'ordered back'));
+    else if (fl.phase === 'egress') fl.setPhase('rtb', this);
+  }
+
+  /** Avcı kendi kolunda hava hedefi emri alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
+  canOrder(ac: Aircraft): boolean {
+    const fl = ac.flight;
+    return ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
+      && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
+  }
+
+  /** Avcıya hava hedefi ver (kol o avcıya bu hedefi atar; hedef düşünce kol yeniden seçer). Bildirim metnini döndürür. */
+  orderAirTarget(ac: Aircraft, e: Aircraft): string {
+    ac.brain.order = e.id;
+    const msg = L(`${ac.callsign}: emir alındı, ${e.callsign} (${e.spec.abbr}) hedefine yöneliyor`, `${ac.callsign}: order received, going after ${e.callsign} (${e.spec.abbr})`);
+    this.log(msg, ac.team, 'combat');
+    return msg;
+  }
+
+  /** Avcının emrini kaldır (hedefini yeniden kol seçer); emir yoksa false. */
+  clearAirOrder(ac: Aircraft): boolean {
+    if (ac.brain.order === null) return false;
+    ac.brain.order = null;
+    this.log(L(`${ac.callsign}: emir kaldırıldı, hedefini kol seçecek`, `${ac.callsign}: order cancelled, the flight picks targets again`), ac.team, 'combat');
+    return true;
   }
 
   /** Yeni hedefi uygula (retargetStrike; bekleyen emir FlightGroup.update'ten). */
@@ -2074,7 +2162,7 @@ export class World {
   private markSplash(ac: Aircraft, dir: Vector3, heavy: boolean): void {
     const at = dir.clone().normalize().multiplyScalar(-ac.spec.span * 0.15).add(ac.pos);
     this.events.push({ kind: 'hit', pos: at });
-    if (heavy || Math.random() < 0.35) {
+    if (heavy || rnd() < 0.35) {
       const vel = ac.velocity(new Vector3()).multiplyScalar(0.85);
       this.events.push({ kind: 'debris', pos: ac.pos.clone(), vel, count: heavy ? 3 : 2, size: Math.max(0.25, ac.spec.size * 0.05), burning: false });
     }
@@ -2210,11 +2298,11 @@ export class World {
     }
     target.status = 'falling';
     target.onGround = false;
-    const side = Math.random() < 0.5 ? -1 : 1;
+    const side = rnd() < 0.5 ? -1 : 1;
     let bail = 0;
     switch (cause) {
       case 'pilot öldü':
-        target.fallMode = Math.random() < 0.7 ? 'glide' : 'dive';
+        target.fallMode = rnd() < 0.7 ? 'glide' : 'dive';
         target.spin = side * rand(0.05, 0.25);
         break;
       case 'kanat koptu':
@@ -2229,7 +2317,7 @@ export class World {
         target.spin = side * rand(1.6, 3.2);
         bail = 0.6;
         // Kumandayı çoğu zaman kuyruğa gelen isabetler koparır: bazen kuyruk da ayrılır
-        if (Math.random() < 0.25) this.breakup(target, 'tail', side);
+        if (rnd() < 0.25) this.breakup(target, 'tail', side);
         break;
       case 'motoru durdu, pilot uçağı terk etti':
         target.fallMode = 'glide';
@@ -2242,19 +2330,19 @@ export class World {
         bail = 0.8;
         break;
       default:
-        target.fallMode = Math.random() < 0.5 ? 'spin' : 'dive';
+        target.fallMode = rnd() < 0.5 ? 'spin' : 'dive';
         target.spin = side * (target.fallMode === 'spin' ? rand(1.4, 3) : rand(0.1, 0.5));
         bail = 0.6;
         target.velocity(_v);
         this.events.push({ kind: 'debris', pos: target.pos.clone(), vel: _v.clone().multiplyScalar(0.8), count: 2, size: target.spec.size * 0.25, burning: true });
         // Gövde dağılınca çoğu zaman kuyruk kopar (yapı kırılması)
-        if (cause === 'parçalandı' && Math.random() < 0.55) this.breakup(target, 'tail', side);
+        if (cause === 'parçalandı' && rnd() < 0.55) this.breakup(target, 'tail', side);
     }
     if (target.damage.pilot === 2) bail = 0;
     if (target.mods.ejectSeat) bail = Math.min(0.95, bail * 1.4 + 0.2);
     // Atlama birkaç saniye sonra — o arada yere çakılırsa atlayamaz
     target.bailed = false;
-    target.brain.bailAt = Math.random() < bail
+    target.brain.bailAt = rnd() < bail
       ? this.time + rand(1.5, 4.5) + (target.fallMode === 'spin' || target.fallMode === 'roll' ? 2 : 0)
       : Infinity;
   }
@@ -2386,7 +2474,7 @@ export class World {
       if (p.t < 2) {
         // Serbest düşüş
         p.vel.y -= G * dt;
-        p.vel.multiplyScalar(Math.exp(-0.25 * dt));
+        p.vel.multiplyScalar(dm.exp(-0.25 * dt));
       } else {
         // Paraşüt açık: 5,5 m/s iniş, yatay hız sönümlenir, hafif rüzgâr
         p.vel.x += (2.5 - p.vel.x) * Math.min(1, dt * 1.2);
@@ -2422,6 +2510,10 @@ export class World {
   // ------------------------------------------------------------------ adım
 
   step(dt: number): void {
+    inSim(this, () => this.stepIn(dt));
+  }
+
+  private stepIn(dt: number): void {
     for (const a of this.aircraft) {
       a.prevPos.copy(a.pos);
       a.prevQuat.copy(a.quat);
@@ -2451,7 +2543,8 @@ export class World {
     if (this.slowTimer <= 0) {
       this.slowTimer = 3;
       // Barışçıl bot (sandbox) alarmla da kalkmaz
-      for (const t of this.teams) if (this.behaviorOf(t.id) !== 'peaceful') alertScramble(this, t.id, t.ai, 3);
+      // Korumadaki taraf (oyundan ayrılan oyuncu) da kalkmaz
+      for (const t of this.teams) if (this.behaviorOf(t.id) !== 'peaceful' && !t.shield) alertScramble(this, t.id, t.ai, 3);
       if (this.standing.length) updateStanding(this);
       for (const t of this.teams) t.intel.prune(this.time, (id) => !!this.aircraftById(id)?.airborne);
     }
@@ -2547,7 +2640,7 @@ export class World {
     stepFlight(ac, dt);
     if (!ac.bailed && this.time >= ac.brain.bailAt) this.bailOut(ac);
     // Kontrolsüz dalış yapısal sınırı aşınca uçak havada dağılır
-    if (iasOf(ac) > ac.spec.vne * 1.3 && Math.random() < dt * 2) {
+    if (iasOf(ac) > ac.spec.vne * 1.3 && rnd() < dt * 2) {
       this.log(L(`${ac.callsign} dalışta parçalandı`, `${ac.callsign} broke up in a dive`), ac.team, 'combat');
       this.disintegrate(ac);
       return;
@@ -2614,7 +2707,8 @@ export class World {
     }
     if (s.repairing) this.updateRepair(s, dt);
     s.airbase?.update(this, dt);
-    s.aa?.update(this, s, dt);
+    // Korumadaki tarafın uçaksavarı ateş etmez (vurulamayan mevzi saldıranı düşürmesin)
+    if (!this.teams[s.team]?.shield) s.aa?.update(this, s, dt);
     s.radar?.update(this, s, dt);
     s.fire?.update(this, s, dt);
     s.factory?.update(this, s, dt);
@@ -2687,7 +2781,7 @@ export class World {
         if (ac.team === s.team || !ac.airborne) continue;
         const d = ac.pos.distanceTo(s.pos);
         if (d > range * Math.sqrt(ac.spec.size / 6.5)) continue;
-        if (Math.random() > 0.65) continue;
+        if (rnd() > 0.65) continue;
         if (!lineOfSight(s.pos.x, s.pos.y + 15, s.pos.z, ac.pos.x, ac.pos.y, ac.pos.z)) continue;
         intel.report(ac, 'visual', this.time);
       }
@@ -2701,7 +2795,7 @@ export class World {
     ac.hp -= (d.fireSource === 'fuel' ? 3 : 2.2) * dt;
     // Dalışla hız kazanmak alevi söndürebilir
     const diving = ac.speed > ac.spec.cruiseSpeed * 1.2 && ac.fwd.y < -0.3;
-    if (Math.random() < (diving ? 0.16 : 0.02) * dt) {
+    if (rnd() < (diving ? 0.16 : 0.02) * dt) {
       d.fire = 0;
       d.fireSource = null;
       this.log(L(`${ac.callsign}: yangın söndü`, `${ac.callsign}: fire is out`), ac.team, 'combat');
@@ -2712,7 +2806,7 @@ export class World {
     const team = attacker?.team ?? (ac.lastHitTeam >= 0 ? ac.lastHitTeam : ac.team);
     // Yangın depoya ulaşırsa infilak
     const reach = (d.fireSource === 'fuel' ? 0.16 : 0.08) * (hasSealedTanks(ac) ? 0.5 : 1);
-    if (d.fire > 2 && Math.random() < reach * dt) {
+    if (d.fire > 2 && rnd() < reach * dt) {
       this.kill(ac, 'yangın depoya ulaştı, infilak etti', attacker, src, team, true);
       return;
     }
@@ -2748,10 +2842,10 @@ export class World {
     const prone = ac.spec.spinProne;
     if (ac.stallRatio < clamp(0.97 - 0.05 * (prone - 1), 0.88, 0.99) || ac.speed > stallSpeed(ac) * 1.7) return;
     const p = 0.04 * prone * Math.max(0.25, 1.25 - 0.55 * ac.skill) * (ac.damage.pilot === 1 ? 1.5 : 1);
-    if (Math.random() >= p * dt) return;
+    if (rnd() >= p * dt) return;
     ac.departure = rand(2.5, 5);
     ac.lastDepart = this.time;
-    ac.departSpin = (Math.random() < 0.5 ? -1 : 1) * rand(2, 3.5);
+    ac.departSpin = (rnd() < 0.5 ? -1 : 1) * rand(2, 3.5);
     this.log(L(`${ac.callsign}: tutunma kaybı, vrilleye girdi`, `${ac.callsign}: stalled and entered a spin`), ac.team, 'combat');
   }
 
@@ -2874,8 +2968,8 @@ export class World {
   private bulletHitsGround(b: Bullet): void {
     if (b.ownerId <= 0) return;
     for (const s of this.structures) {
-      if (s.team === b.team || s.destroyed) continue;
-      const d = Math.hypot(s.pos.x - b.pos.x, s.pos.z - b.pos.z);
+      if (s.team === b.team || s.destroyed || this.teams[s.team]?.shield) continue;
+      const d = dm.hypot2(s.pos.x - b.pos.x, s.pos.z - b.pos.z);
       if (d < s.def.radius + 15) {
         const fl = this.aircraftById(b.ownerId)?.flight;
         this.damageStructure(s, b.damage * 0.35 * (b.belt?.ground ?? 1), b.sourceName, b.team, fl?.id ?? 0);
@@ -2924,8 +3018,9 @@ export class World {
   private explodeGround(pos: Vector3, blast: number, damage: number, team: number, source: string, flightId = 0): void {
     this.events.push({ kind: 'groundExplosion', pos: pos.clone(), size: blast });
     for (const s of this.structures) {
-      if (s.team === team || s.destroyed) continue;
-      const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z);
+      // Korumadaki tarafın üssü: hangardaki uçaklar da yok olmaz
+      if (s.team === team || s.destroyed || this.teams[s.team]?.shield) continue;
+      const d = dm.hypot2(s.pos.x - pos.x, s.pos.z - pos.z);
       let dmg = 0;
       if (s.airbase && s.airbase.bombHit(pos.x, pos.z, blast, damage)) dmg = damage * 0.4;
       // Büyük yapıda bomba ancak çevresindeki binaları yıkar: merkeze yakın isabet daha etkili
@@ -2934,10 +3029,10 @@ export class World {
       if (dmg <= 0) continue;
       // Hangardaki uçaklar
       const shelter = s.airbase?.upgrades.has('revetments') ? 0.3 : 1;
-      if (s.airbase && d < 700 && s.airbase.inventory.length > 0 && Math.random() < 0.08 * (damage / 95) * shelter) {
+      if (s.airbase && d < 700 && s.airbase.inventory.length > 0 && rnd() < 0.08 * (damage / 95) * shelter) {
         const idle = s.airbase.inventory.filter((a) => a.status !== 'airborne');
         if (idle.length) {
-          const af = idle[Math.floor(Math.random() * idle.length)];
+          const af = idle[Math.floor(rnd() * idle.length)];
           s.airbase.removeAirframe(af);
           s.airbase.lostCount++;
           this.log(L(`${s.name}: hangarda bir ${SPECS[af.specId].abbr} yok edildi`, `${s.name}: a ${SPECS[af.specId].abbr} destroyed in the hangar`), team, 'strike');
@@ -2948,7 +3043,8 @@ export class World {
   }
 
   damageStructure(s: Structure, dmg: number, source: string, team: number, flightId = 0): void {
-    if (s.destroyed) return;
+    // Korumadaki taraf (oyundan ayrılan oyuncu): yapıları hasar almaz
+    if (s.destroyed || this.teams[s.team]?.shield) return;
     s.lastHit = this.time;
     // Kamuflaj ve sahte mevziler: uçaksavar bataryaları daha az isabet alır
     if (s.aa && this.teams[s.team]?.research.has('hd_camo')) dmg *= 0.75;
@@ -2965,7 +3061,7 @@ export class World {
     }
     for (const f of this.flights) {
       if (f.team !== s.team || f.plan.type !== 'cap' || f.phase !== 'action' || !f.plan.targetPos) continue;
-      if (Math.hypot(f.plan.targetPos.x - s.pos.x, f.plan.targetPos.z - s.pos.z) < f.plan.patrolRadius + 3000) f.stats.areaDamage += done;
+      if (dm.hypot2(f.plan.targetPos.x - s.pos.x, f.plan.targetPos.z - s.pos.z) < f.plan.patrolRadius + 3000) f.stats.areaDamage += done;
     }
     this.teams[team]?.research.award((before - s.hp) * 0.5);
     if (s.hp <= 0) {

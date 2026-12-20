@@ -336,6 +336,10 @@ export interface LeaderRow extends PlayerBadges {
  */
 export interface PlayerProfile extends PlayerBadges {
   name: string;
+  /** Oyuncunun etiketi (arkadaş eklemek için; kullanıcı isteği 2026-12-20). */
+  tag?: string;
+  /** Skorlarını gizliyor: yalnız etiketle (arkadaş listesinden) açılan profilde; ad, etiket ve rozetler gelir, skor gelmez. */
+  hidden?: boolean;
   all: Record<Metric, number> | null;
   week: Record<Metric, number> | null;
   /** Tüm zamanlar sırası, tablodaki yerle aynı (eşit değerde ada göre); değeri 0 olan ölçütte 0. */

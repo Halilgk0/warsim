@@ -3,6 +3,8 @@
 // sunucudan). Cloudflare'de ayrı Worker: `erken` dalından derlenir (Workers Builds: derleme `npm run build:erken`, yayın
 // `npx wrangler deploy -c wrangler.erken.jsonc`). Sırlar (MAIL_PASSWORD, ADMIN_KEY) bu Worker'a ayrıca girilir.
 // Yerel: npm run build:erken, npm run serve:erken (http://localhost:8788; yerel veritabanı ana sunucuyla ortak).
+// Çok oyunculu (2026-12-20): oda sunucuları bu Worker'ın kendi Durable Object'leri (worker/room.ts); odalar D1'de ortak tabloda,
+// erken erişimde yalnız 3. seviyeye açık. Ana oyuna geçmeden önce odalar sürüme göre ayrılmalı (CLAUDE.md "Çok oyunculu").
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "warsimbox-erken",
@@ -18,6 +20,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Oda sunucuları (2026-12-20, çok oyunculu): oda başına bir Durable Object (SQLite depolu)
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomServer" }] },
+  "migrations": [{ "tag": "oda-v1", "new_sqlite_classes": ["RoomServer"] }],
   "routes": [{ "pattern": "erken.warsimbox.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }

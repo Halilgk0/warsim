@@ -20,6 +20,7 @@ import type { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { World } from '../world';
 import { DEG, clamp } from '../../core/math';
+import * as dm from '../dmath';
 
 /** Kesintisiz dolanma sınırı (sn) ve sonra doğrudan gidilen süre (sn). */
 const AVOID_MAX = 240;
@@ -35,12 +36,12 @@ function segDist(x: number, z: number, a: Vector3, b: Vector3): number {
   const uz = b.z - a.z;
   const l2 = ux * ux + uz * uz;
   const t = l2 > 0 ? clamp(((x - a.x) * ux + (z - a.z) * uz) / l2, 0, 1) : 0;
-  return Math.hypot(x - a.x - ux * t, z - a.z - uz * t);
+  return dm.hypot2(x - a.x - ux * t, z - a.z - uz * t);
 }
 
 function rotateH(dir: Vector3, a: number): void {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
+  const c = dm.cos(a);
+  const s = dm.sin(a);
   const x = dir.x * c - dir.z * s;
   dir.z = dir.x * s + dir.z * c;
   dir.x = x;
@@ -54,7 +55,7 @@ function rotateH(dir: Vector3, a: number): void {
 export function avoidAA(
   ac: Aircraft, world: World, dir: Vector3, keep: Vector3 | null, dest: Vector3 | null = null, limit = AVOID_MAX, runFrom: Vector3 | null = null,
 ): boolean {
-  const hl = Math.hypot(dir.x, dir.z);
+  const hl = dm.hypot2(dir.x, dir.z);
   if (hl < 1e-3) return false;
   if (world.time < ac.aaPressUntil) return false;
   const hx = dir.x / hl;
@@ -66,8 +67,8 @@ export function avoidAA(
     const env = s.aa.envelope();
     if (env.range <= 0 || ac.pos.y - s.pos.y > env.ceiling + 300) continue;
     const R = env.range + 800;
-    if (keep && Math.hypot(s.pos.x - keep.x, s.pos.z - keep.z) < Math.max(4000, R)) continue;
-    if (dest && Math.hypot(s.pos.x - dest.x, s.pos.z - dest.z) < R) continue;
+    if (keep && dm.hypot2(s.pos.x - keep.x, s.pos.z - keep.z) < Math.max(4000, R)) continue;
+    if (dest && dm.hypot2(s.pos.x - dest.x, s.pos.z - dest.z) < R) continue;
     if (runFrom && keep && segDist(s.pos.x, s.pos.z, runFrom, keep) < R) continue;
     const rx = s.pos.x - ac.pos.x;
     const rz = s.pos.z - ac.pos.z;
@@ -75,12 +76,12 @@ export function avoidAA(
     if (along < -R) continue;
     // Önümüzdeki 9 km'lik yolun bataryaya en yakın noktası
     const t = clamp(along, 0, 9000);
-    const close = Math.hypot(rx - hx * t, rz - hz * t);
+    const close = dm.hypot2(rx - hx * t, rz - hz * t);
     if (close > R) continue;
     // Bataryanın rota çizgisine göre bulunduğu yanın tersine
     let lx = rx - hx * along;
     let lz = rz - hz * along;
-    let ll = Math.hypot(lx, lz);
+    let ll = dm.hypot2(lx, lz);
     if (ll < 1) {
       lx = -hz;
       lz = hx;
@@ -90,7 +91,7 @@ export function avoidAA(
     px -= (lx / ll) * w;
     pz -= (lz / ll) * w;
     // Zaten menzilin içindeyse doğrudan dışarı
-    const d = Math.hypot(rx, rz);
+    const d = dm.hypot2(rx, rz);
     if (d < R && d > 1) {
       px -= (rx / d) * ((R - d) / R);
       pz -= (rz / d) * ((R - d) / R);
@@ -112,7 +113,7 @@ export function avoidAA(
   }
   const nx = hx + px * 1.6;
   const nz = hz + pz * 1.6;
-  const nl = Math.hypot(nx, nz) || 1;
+  const nl = dm.hypot2(nx, nz) || 1;
   dir.x = (nx / nl) * hl;
   dir.z = (nz / nl) * hl;
   return true;

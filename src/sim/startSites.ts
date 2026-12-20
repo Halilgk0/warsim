@@ -3,12 +3,18 @@
 // olduğu noktalardan seçilir: karada, pist sığar, iniş ve kalkış koridoru açık, şehirlerden ve harita kenarından uzak.
 // Uzaklıklar değişir ama ortalaması haritanın sabit yerlerindekine yakın kalır; kimse ötekinin dibinde ya da tek başına
 // uzakta başlamaz.
+// Determinizm (2026-12-20): uygun nokta havuzu harita anahtarı ve tuzdan tohumlanan kendi dizisiyle kurulur (her cihazda
+// aynı havuz; dilimler deneme sayısıyla, cihaz saatiyle değil). Ana menü sayfa başına rastgele tuz verir: her açılışta başka
+// havuz (eskisi gibi). Çok oyunculuda kurucu dizilişi atar ve başlangıç iletisinde yollar.
 
 import { CITIES, MAP_HALF, MAP_ID, MAP_SCALE, MAP_SIZE, TEAM_SITES, type SiteDef } from './mapData';
 import { mapById } from './maps';
 import { footprintStats, terrainMap } from './terrain';
 import { bestRunwayHeading, pillarsBlockBase, runwayScore } from './structures/airbase';
 import { STRUCTURE_DEFS } from './structures/structure';
+import { mulberry32 } from '../core/math';
+import { hashSeed } from './rng';
+import * as dm from './dmath';
 
 /** zone: haritanın başlangıç bölgesi (Takımadalar'da ada; bölgesiz haritada -1). */
 interface Spot { x: number; z: number; heading: number; zone: number }
@@ -17,7 +23,7 @@ interface Spot { x: number; z: number; heading: number; zone: number }
 function zoneOf(x: number, z: number): number | null {
   const zones = mapById(MAP_ID).startZones;
   if (!zones) return -1;
-  for (const [i, c] of zones.entries()) if (Math.hypot(x - c.x * MAP_SCALE, z - c.z * MAP_SCALE) < c.r * MAP_SCALE * 0.8) return i;
+  for (const [i, c] of zones.entries()) if (dm.hypot2(x - c.x * MAP_SCALE, z - c.z * MAP_SCALE) < c.r * MAP_SCALE * 0.8) return i;
   return null;
 }
 
@@ -30,7 +36,16 @@ const MEAN_TOL = 0.15;
 const POOL_SIZE = 140;
 const POOL_TRIES = 5000;
 
-let pool: { key: string; spots: Spot[]; tries: number } | null = null;
+let pool: { key: string; spots: Spot[]; tries: number; rng: () => number } | null = null;
+/** Havuzun tuzu (setStartSiteSalt); 0: yalnız haritadan. */
+let salt = 0;
+
+/** Havuzun tuzu: değişince havuz yeniden kurulur. Ana menü sayfa başına rastgele verir; başsız araçlar 0'da bırakır. */
+export function setStartSiteSalt(s: number): void {
+  salt = s >>> 0;
+}
+
+const poolKey = (): string => `${terrainMap.key}#${salt}`;
 
 /** Nokta ana üs için uygun mu; uygunsa pist yönüyle. */
 function suitable(x: number, z: number, rng: () => number): Spot | null {
@@ -38,7 +53,7 @@ function suitable(x: number, z: number, rng: () => number): Spot | null {
   if (Math.abs(x) > MAP_HALF - edge || Math.abs(z) > MAP_HALF - edge) return null;
   const zone = zoneOf(x, z);
   if (zone === null) return null;
-  for (const c of CITIES) if (Math.hypot(c.x - x, c.z - z) < c.r * 2.5 + 3000) return null;
+  for (const c of CITIES) if (dm.hypot2(c.x - x, c.z - z) < c.r * 2.5 + 3000) return null;
   // Ucuz ön eleme: çevre karada ve fazla engebeli değil (fabrika, ev ve maden de sığsın)
   const wide = footprintStats(x, z, 2600, 2600, 0);
   if (wide.outside || wide.water > 0.25 || wide.max - wide.min > 700) return null;
@@ -55,33 +70,34 @@ function suitable(x: number, z: number, rng: () => number): Spot | null {
 }
 
 /**
- * Uygun nokta havuzunu (yüklü harita için) en çok maxMs boyunca doldurur; bitti mi. Havuz harita başına bir kez kurulur;
- * telefonda yüzlerce ms sürebildiği için ana menü bunu dilimler hâlinde çağırır (startSitesReady).
+ * Uygun nokta havuzunu (yüklü harita için) en çok maxTries denemeyle doldurur; bitti mi. Havuz harita başına bir kez kurulur
+ * (harita anahtarı ve tuzdan tohumlu: dilimlense de aynı havuz); telefonda yüzlerce ms sürebildiği için ana menü bunu
+ * dilimler hâlinde çağırır (startSitesReady). Bir deneme masaüstünde ~0,03–0,1 ms.
  */
-export function buildStartSitePool(maxMs = Infinity, rng: () => number = Math.random): boolean {
-  if (pool?.key !== terrainMap.key) pool = { key: terrainMap.key, spots: [], tries: 0 };
+export function buildStartSitePool(maxTries = Infinity): boolean {
+  const key = poolKey();
+  if (pool?.key !== key) pool = { key, spots: [], tries: 0, rng: mulberry32(hashSeed(key)) };
   const p = pool;
-  const t0 = performance.now();
-  while (p.tries < POOL_TRIES && p.spots.length < POOL_SIZE) {
+  const rng = p.rng;
+  for (let n = 0; n < maxTries && p.tries < POOL_TRIES && p.spots.length < POOL_SIZE; n++) {
     p.tries++;
     const s = suitable((rng() * 2 - 1) * MAP_HALF, (rng() * 2 - 1) * MAP_HALF, rng);
     if (s) p.spots.push(s);
-    if (performance.now() - t0 > maxMs) break;
   }
   return p.tries >= POOL_TRIES || p.spots.length >= POOL_SIZE;
 }
 
 /** Yüklü haritanın havuzu hazır mı (yoksa rollStartSites onu bir seferde kurar). */
 export function startSitesReady(): boolean {
-  return pool?.key === terrainMap.key && (pool.tries >= POOL_TRIES || pool.spots.length >= POOL_SIZE);
+  return pool?.key === poolKey() && (pool.tries >= POOL_TRIES || pool.spots.length >= POOL_SIZE);
 }
 
-function spots(rng: () => number): Spot[] {
-  buildStartSitePool(Infinity, rng);
+function spots(): Spot[] {
+  buildStartSitePool();
   return pool!.spots;
 }
 
-const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => dm.hypot2(a.x - b.x, a.z - b.z);
 
 function nearestSpot(all: Spot[], p: { x: number; z: number }): Spot {
   return all.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a));
@@ -102,10 +118,11 @@ export function referenceSpacing(teams: number): number {
 /**
  * Yüklü haritada teams tarafın (oyuncu + düşmanlar) rastgele ana üs yerleri, oyuncu ilk. Uygun diziliş bulunamazsa null:
  * çağıran haritanın sabit yerlerini kullanır. at: oyuncunun seçtiği yer (basic sandbox mode); oyuncu ona en yakın uygun
- * noktaya oturur, düşmanlar ona göre atılır (oyuncu uzak bir köşedeyse en yakın düşman sınırı aranmaz).
+ * noktaya oturur, düşmanlar ona göre atılır (oyuncu uzak bir köşedeyse en yakın düşman sınırı aranmaz). rng: seçimin
+ * rastgeleliği (arayüzde Math.random; havuz her cihazda aynı olduğu için aynı tohumlu rng aynı dizilişi verir).
  */
-export function rollStartSites(teams: number, rng: () => number = Math.random, at?: { x: number; z: number }): SiteDef[] | null {
-  const all = spots(rng);
+export function rollStartSites(teams: number, rng: () => number, at?: { x: number; z: number }): SiteDef[] | null {
+  const all = spots();
   if (all.length < teams) return null;
   const first = at ? nearestSpot(all, at) : null;
   const ref = referenceSpacing(teams);

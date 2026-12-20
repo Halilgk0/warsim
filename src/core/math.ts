@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import * as dm from '../sim/dmath';
 
 export const G = 9.81;
 export const DEG = Math.PI / 180;
@@ -25,7 +26,7 @@ export function moveToward(cur: number, target: number, maxDelta: number): numbe
 
 /** İki birim vektör arasındaki açı (radyan). */
 export function angleBetween(a: Vector3, b: Vector3): number {
-  return Math.acos(clamp(a.dot(b), -1, 1));
+  return dm.acos(clamp(a.dot(b), -1, 1));
 }
 
 export function rand(a: number, b: number): number {
@@ -45,7 +46,7 @@ export function rotateByAngularVelocity(q: Quaternion, w: Vector3, dt: number): 
   const rate = w.length();
   if (rate < 1e-9) return;
   _axis.copy(w).divideScalar(rate);
-  _dq.setFromAxisAngle(_axis, rate * dt);
+  dm.quatFromAxisAngle(_dq, _axis.x, _axis.y, _axis.z, rate * dt);
   q.premultiply(_dq).normalize();
 }
 

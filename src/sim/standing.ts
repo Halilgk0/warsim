@@ -57,6 +57,8 @@ export function standingOfFlight(w: World, flightId: number): StandingOrder | un
 /** Birkaç saniyede bir: biten tekrarları yeniden kaldırır. */
 export function updateStanding(w: World): void {
   for (const o of [...w.standing]) {
+    // Oyundan ayrılan oyuncunun tekrarları o dönene dek bekler (koruması 24 saatte kalksa da)
+    if (w.teams[o.team]?.shield || w.teams[o.team]?.awayAt !== undefined) continue;
     const base = w.structureById(o.baseId)?.airbase;
     if (!base || base.s.destroyed || base.s.team !== o.team || w.teams[o.team]?.eliminated) {
       stopStanding(w, o.id, L('kalkış üssü kaybedildi', 'the home base was lost'));

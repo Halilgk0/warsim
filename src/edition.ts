@@ -21,6 +21,11 @@ export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'http
  */
 export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   {
+    id: 'cok-oyunculu',
+    tr: 'Arkadaşlarla çok oyunculu: Arkadaşlar düğmesinden hesabının etiketiyle arkadaş ekle, Oyuna başla’da “Oda kur” ile özel oda aç ya da arkadaşının odasına gir. Oyuncular ve botlar birlikte en çok 5 taraf; lobide haritayı, botları ve ülkeni seçersin. Dolu ya da başlamış odayı lobiden izleyebilir, kurucudan katılma izni isteyebilirsin. Oyundan ayrılanın tarafını bot oynamaz: üsleri ve yapıları en çok 24 saat hasar almaz.',
+    en: 'Multiplayer with friends: add friends by their account tag from the Friends button, then open a private room with “Create a room” under Start game, or join a friend’s room. Players and bots together make at most 5 sides; in the lobby you pick the map, the bots and your country. You can watch a full or running room from the lobby and ask the host to let you in. No bot takes over a player who leaves: their bases and buildings take no damage for up to 24 hours.',
+  },
+  {
     id: 'yilbasi',
     tr: 'Özelleştirme ve yılbaşı görünümleri: ana menüde her uçağa iki ya da üç görünüm (karlı, ışık zincirli, süslü…); ampuller gece yanıp söner, süsler kendi uçaklarında görünür. Nadirliği olan ilk etkinlik hazırlığı.',
     en: 'Customisation and holiday looks: two or three looks per aircraft in the main menu (snowy, string lights, decorated…); the bulbs twinkle at night and the decorations show on your own aircraft. First event preparation, with rarities.',

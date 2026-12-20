@@ -32,7 +32,6 @@ import { CrewGroup, crewReady, crewStamp, requestCrew, type Outfit } from './gro
 import { addSnow, type SnowOpt } from './snowPile';
 import { airbaseBanks, airbaseDecor, hangarDecor } from './airbaseWinter';
 import { WinterFair, FAIR_FAR, FAIR_X, FAIR_Z } from './winterFair';
-import { EARLY } from '../edition';
 import type { AircraftSpec } from '../sim/aircraft/specs';
 
 /** İçe bakan kopya (üçgen sırası ve normaller ters): kabuğun içi kapıdan bakınca görünsün. */
@@ -1965,7 +1964,7 @@ export class StructureView {
 
   constructor(readonly s: Structure) {
     this.placeKey = placeKeyOf(s);
-    this.winter = EARLY && winterOn();
+    this.winter = winterOn();
     this.fireLevel = s.fire?.level ?? 0;
     const rng = mulberry32(s.id * 977);
     const city = s.def.category !== 'military';
@@ -3046,7 +3045,7 @@ export class StructureView {
     // Blender modeli istenir; yüklenince (skinStamp) uçaklar yeniden yerleşir
     if (detail) for (const a of parked) requestSkin(SPECS[a.specId].model);
     // Yer personeli (erken erişim): model ilk gerekince iner, inince park yerleri yeniden kurulur; yıkılan üste personel yok
-    const crewOn = EARLY && detail > 0 && this.s.hp > 0;
+    const crewOn = detail > 0 && this.s.hp > 0;
     if (crewOn) requestCrew();
     const sig = `${detail}|${detail ? skinStamp() : -1}|${crewOn ? crewStamp() : -1}|${usig}|${parked.map((a) => a.specId).sort().join(',')}`;
     if (sig !== this.parkedSig) {
@@ -3177,7 +3176,7 @@ export class StructureView {
       }
     });
     apron.forEach((sp, i) => put(sp, APRON_BAYS[i], 0, true));
-    this.placeCrew(noses, EARLY && detail > 0 && this.s.hp > 0 && crewReady());
+    this.placeCrew(noses, detail > 0 && this.s.hp > 0 && crewReady());
     // Tür başına yakın, orta ve uzak görünüş; başta hepsi yakın (cut ilk karede dağıtır)
     this.parkedSets = [];
     for (const [kind, ms] of byKind) {

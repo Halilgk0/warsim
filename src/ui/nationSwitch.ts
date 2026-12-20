@@ -6,7 +6,7 @@
 
 import type { Game } from '../game';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
-import { switchCampaign, switchPreviews, type SwitchPreview } from '../sim/nationSwitch';
+import { switchPreviews, type SwitchPreview } from '../sim/nationSwitch';
 import { originName } from '../sim/aircraft/specs';
 import { setTechNation } from '../sim/tech';
 import { nationCardHtml } from './nationPick';
@@ -65,7 +65,7 @@ export class NationSwitch {
         this.close();
         return;
       case 'mixed':
-        if (w.setup) w.setup.mixed = true;
+        if (w.setup) this.game.issue({ op: 'nationMixed' });
         this.close();
         this.game.toast(L('Harekât karışık ağaçla sürüyor. Ülke seçmek istersen: Menü → Ülke seç.', 'The campaign carries on with the mixed tree. To choose a nation later: Menu → Choose nation.'));
         return;
@@ -80,17 +80,20 @@ export class NationSwitch {
       case 'confirm': {
         const n = nationOf(this.sel)!;
         const pv = this.list.find((x) => x.nation === n.id)!;
-        const r = switchCampaign(w, n.id);
-        setTechNation(n.id);
+        const r = this.game.issue({ op: 'nation', nation: n.id });
+        // çok oyunculu: sonuç sonra gelir
         this.close();
+        if (!r.ok) return;
+        setTechNation(n.id);
         this.game.afterNationSwitch();
         const name = originName(n.origin);
+        const planes = r.planes ?? 0;
         const foreign = pv.foreign > 0
           ? L(` Filondaki ${pv.foreign} yabancı uçak uçmaya devam ediyor; yenisi üretilmez.`, ` The ${count(pv.foreign, 'foreign aircraft', 'foreign aircraft')} in your fleet keep flying; no new ones can be built.`)
           : '';
-        const refund = r.refund > 0 ? L(` Süren uçak araştırmasının parası geri verildi.`, ` The running aircraft research was refunded.`) : '';
-        this.game.toast(L(`Artık ${name} olarak oynuyorsun: ${r.planes} uçak araştırılmış sayıldı.${foreign}${refund}`,
-          `You now play as ${name}: ${count(r.planes, 'aircraft counts', 'aircraft count')} as researched.${foreign}${refund}`));
+        const refund = (r.refund ?? 0) > 0 ? L(` Süren uçak araştırmasının parası geri verildi.`, ` The running aircraft research was refunded.`) : '';
+        this.game.toast(L(`Artık ${name} olarak oynuyorsun: ${planes} uçak araştırılmış sayıldı.${foreign}${refund}`,
+          `You now play as ${name}: ${count(planes, 'aircraft counts', 'aircraft count')} as researched.${foreign}${refund}`));
         return;
       }
     }

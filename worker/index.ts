@@ -34,7 +34,9 @@ import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPi
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
+import { RoomServer } from './room';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
 import { feedbackListPage, feedbackMail, reviewPage } from './feedbackMail';
@@ -64,6 +66,9 @@ interface Env extends MailEnv {
    * ortak; kayıtlar ayrı tabloda (saves_erken), yalnız 3. seviye; skor sayılmaz; zamanlı görev ve Polar bildirimi yok.
    */
   EDITION?: string;
+  /** Oda sunucuları (Durable Object, oda başına bir tane; worker/room.ts) ve oda biletinin imza anahtarı (yoksa ADMIN_KEY). */
+  ROOMS?: DurableObjectNamespace;
+  ROOM_KEY?: string;
 }
 
 const isEarly = (env: Env): boolean => env.EDITION === 'erken';
@@ -135,6 +140,9 @@ interface AccountRow {
   erken_keys?: number;
   erken_looks_rev?: number;
   erken_shop_roll?: number;
+  /** Oyuncu etiketi (migration 0020; null: henüz verilmedi, undefined: sütun yok) ve son görülme anı. */
+  tag?: string | null;
+  seen_at?: number;
 }
 
 const NEWS_SEEN_MAX = 200;
@@ -253,6 +261,8 @@ const publicAccount = (a: AccountRow) => {
     keys: keysOf(a), looksRev: revOf(a), shopRoll: rollOf(a),
     // Test pilotu: yalnız işaretli hesaba (indirimin başladığı ve bittiği an; başlamadıysa from yok)
     tester: a.tester_at ? { from: a.tester_from ?? null, until: testerEnds(a.tester_from) } : undefined,
+    // Oyuncu etiketi (migration 0020; arkadaş araması): profilde büyük harfle
+    tag: a.tag ?? null,
   };
 };
 
@@ -294,7 +304,53 @@ async function authed(req: Request, env: Env): Promise<AccountRow | null> {
   const row = await env.DB.prepare(
     'SELECT a.* FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires > ?',
   ).bind(await sha256(m[1]), Date.now()).first<AccountRow>();
+  if (row) await noteSeen(env, row);
   return row ?? null;
+}
+
+/**
+ * Oturumlu istekte (migration 0020): etiketi olmayan hesaba etiket verilir, son görülme anı en çok SEEN_EVERY_MS'de bir yazılır
+ * (arkadaş listesinde "çevrimiçi"). Sütunlar yoksa (migration uygulanmadan) hiçbir şey yapmaz.
+ */
+async function noteSeen(env: Env, a: AccountRow): Promise<void> {
+  if (a.tag === undefined) return;
+  try {
+    if (a.tag === null) await ensureTag(env, a);
+    const now = Date.now();
+    if (now - (a.seen_at ?? 0) >= SEEN_EVERY_MS) {
+      await env.DB.prepare('UPDATE accounts SET seen_at = ? WHERE id = ?').bind(now, a.id).run();
+      a.seen_at = now;
+    }
+  } catch (e) {
+    console.error('etiket', e);
+  }
+}
+
+/** Zamanlı görev: etiketi olmayan eski hesaplara sırayla etiket (sütun yoksa sessizce geçer). */
+async function backfillTags(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare('SELECT id, tag FROM accounts WHERE tag IS NULL LIMIT 40').all<{ id: number; tag: string | null }>();
+  for (const r of results) await ensureTag(env, r);
+}
+
+/** crypto ile [0, n) tam sayı (etiket üretimi; n ≤ 256, kayma payı önemsiz olsun diye 32 bit). */
+const randInt = (n: number): number => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+/** Hesabın etiketi yoksa verir (benzersiz: çakışırsa yeniden). Hesap satırına da yazar. */
+async function ensureTag(env: Env, a: Pick<AccountRow, 'id' | 'tag'>): Promise<string | null> {
+  if (a.tag) return a.tag;
+  for (let i = 0; i < 6; i++) {
+    const tag = makeTag(randInt);
+    try {
+      const r = await env.DB.prepare('UPDATE accounts SET tag = ? WHERE id = ? AND tag IS NULL').bind(tag, a.id).run();
+      if (r.meta.changes) return (a.tag = tag);
+      // Başka bir istek az önce verdi
+      const cur = await env.DB.prepare('SELECT tag FROM accounts WHERE id = ?').bind(a.id).first<{ tag: string | null }>();
+      if (cur?.tag) return (a.tag = cur.tag);
+    } catch {
+      /* etiket başka hesapta (benzersiz dizin): yeniden üret */
+    }
+  }
+  return null;
 }
 
 /** Kilit ve yanlış deneme sayacı. true: deneme yapılabilir. */
@@ -532,6 +588,9 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   await env.DB.prepare('DELETE FROM campaign_aircraft WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   // Anahtar, görünümler ve günlük görevler (migration 0018; erken erişimin satırları eksi numarayla): tablo yoksa hesap silme yine sürer
   for (const t of ['looks', 'key_ledger', 'quest_days', 'quest_claims']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id IN (?1, -?1)`).bind(a.id).run().catch(() => undefined);
+  // Arkadaşlar ve odalar (migration 0020): kurduğu odalar herkesten silinir (kuranın silmesi gibi), üyelikleri ve davetleri gider.
+  // Öteki üyelerin kaydındaki tarafı oyunda kalır (adı oda kaydında). Tablo yoksa hesap silme yine sürer
+  await eraseSocial(env, a.id).catch(() => undefined);
   const done = await env.DB.batch([
     // saves_erken: erken erişim sunucusunun kayıtları (migration 0015)
     ...['sessions', 'saves', 'campaigns', 'stats', 'support_orders', 'support_subs', 'feedback', 'saves_erken'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id)),
@@ -582,6 +641,8 @@ async function register(req: Request, env: Env): Promise<Response> {
   ).bind(name, key, salt, await passHash(salt, b!.pass!), await sha256(normCode(code)), now, now, email, email && emailKey(email), email && LEGAL_VERSION, email && now, news ? 1 : 0, news ? now : null, langCode(b?.lang)).run();
   const id = res.meta.last_row_id;
   const acc = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>();
+  // Oyuncu etiketi hesap açılırken (migration 0020)
+  await noteSeen(env, acc!);
   return json({ token: await openSession(env, id), account: publicAccount(acc!), recoveryCode: code });
 }
 
@@ -595,6 +656,7 @@ async function login(req: Request, env: Env): Promise<Response> {
   const now = Date.now();
   await env.DB.prepare('UPDATE accounts SET fails = 0, locked_until = 0, last_login = ? WHERE id = ?').bind(now, a.id).run();
   a.last_login = now;
+  await noteSeen(env, a);
   return json({ token: await openSession(env, a.id), account: publicAccount(a) });
 }
 
@@ -1041,16 +1103,24 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
 /**
  * Başka bir oyuncunun profili (2026-12-15; skor tablosundaki profil düğmesi): yalnız oyun bilgileri (shared.ts PlayerProfile).
  * Hesaptan yalnız burada yazılı sütunlar okunur: e-posta, tarihler, dil, kayıtlar, ödeme tutarı, geri bildirimler ve sandbox
- * sonuçları gitmez. Skorlarını gizleyen oyuncu tabloda olmadığı gibi burada da yoktur; yanıt olmayan adla aynıdır. Sıra tablodaki yerle
+ * sonuçları gitmez. Skorlarını gizleyen oyuncu tabloda olmadığı gibi adla burada da yoktur (yanıt olmayan adla aynıdır); etiketle
+ * (arkadaş listesinden) adı, etiketi ve rozetleri gelir, skoru gelmez. Sıra tablodaki yerle
  * aynı kuralla (eşit değerde ada göre) ve yalnız değeri olan ölçütte sayılır.
  */
 async function playerProfile(url: URL, env: Env): Promise<Response> {
+  const cols = 'id, name, name_key, tag, score_public, support_cents, support_tier, sub_level, sub_until, contrib, tester_at';
+  type Row = Pick<AccountRow, 'id' | 'name' | 'name_key' | 'tag' | 'score_public' | 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>;
+  // Etiketle (arkadaş listesinden, 2026-12-20): skorunu gizleyenin de adı, etiketi ve rozetleri gelir (arama da bunları verir), skoru gelmez
+  const tag = normTag(url.searchParams.get('tag') ?? '');
   const key = nameKey(url.searchParams.get('name') ?? '');
-  const a = key
-    ? await env.DB.prepare('SELECT id, name, name_key, support_cents, support_tier, sub_level, sub_until, contrib, tester_at FROM accounts WHERE name_key = ? AND score_public = 1')
-      .bind(key).first<Pick<AccountRow, 'id' | 'name' | 'name_key' | 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>>()
-    : null;
+  const a = isTag(tag)
+    ? await env.DB.prepare(`SELECT ${cols} FROM accounts WHERE tag = ?`).bind(tag).first<Row>()
+    : key ? await env.DB.prepare(`SELECT ${cols} FROM accounts WHERE name_key = ? AND score_public = 1`).bind(key).first<Row>() : null;
   if (!a) return fail(404, 'no_player');
+  const own = (await ensureTag(env, a)) ?? undefined;
+  if (!a.score_public) {
+    return json({ name: a.name, tag: own, hidden: true, ...badgeFields(a, Date.now()), all: null, week: null, ranks: null, campaigns: 0, maps: [] } satisfies PlayerProfile);
+  }
   const ranks = METRICS.map((m) => `CASE WHEN s.${m} > 0 THEN 1 + (SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id
     WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} >= s.${m} AND (x.${m} > s.${m} OR b.name_key < ?2)) ELSE 0 END AS ${m}`).join(', ');
   const [all, wk, maps, camps, rank] = await env.DB.batch([
@@ -1058,7 +1128,7 @@ async function playerProfile(url: URL, env: Env): Promise<Response> {
     env.DB.prepare(`SELECT ${ranks} FROM stats s WHERE s.account_id = ?1 AND s.period = 'all'`).bind(a.id, a.name_key),
   ]);
   const out: PlayerProfile = {
-    name: a.name, ...badgeFields(a, Date.now()),
+    name: a.name, tag: own, ...badgeFields(a, Date.now()),
     all: (all.results[0] as PlayerProfile['all'] | undefined) ?? null,
     week: (wk.results[0] as PlayerProfile['week'] | undefined) ?? null,
     ranks: (rank.results[0] as PlayerProfile['ranks'] | undefined) ?? null,
@@ -1073,6 +1143,459 @@ async function playerProfile(url: URL, env: Env): Promise<Response> {
     /* migration 0017 uygulanmadı: ülkeler ve uçaklar gönderilmez */
   }
   return json(out);
+}
+
+// ---------------------------------------------------------------- arkadaşlar (2026-12-20, migration 0020)
+
+/** Rozet alanlarının sütunları (badgeFields): arkadaş listesi, arama ve oda üyeleri. */
+const BADGE_COLS = 'x.support_cents AS support_cents, x.support_tier AS support_tier, x.sub_level AS sub_level, x.sub_until AS sub_until, x.contrib AS contrib, x.tester_at AS tester_at';
+type BadgeRow = Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>;
+type PeerRow = BadgeRow & { id: number; name: string; tag: string | null; seen_at: number };
+
+const peerOf = (r: PeerRow, now: number) => ({ tag: r.tag ?? '', name: r.name, ...badgeFields(r, now), online: now - (r.seen_at ?? 0) < ONLINE_MS || undefined });
+
+/** Hesap silinince: arkadaşlıklar, kurduğu odalar (herkesten), üyelikleri ve davetleri. */
+async function eraseSocial(env: Env, id: number): Promise<void> {
+  const hosted = await env.DB.prepare('SELECT id FROM rooms WHERE host = ?').bind(id).all<{ id: string }>();
+  for (const r of hosted.results) await dropRoom(env, r.id);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM friends WHERE a = ?1 OR b = ?1').bind(id),
+    env.DB.prepare('DELETE FROM room_members WHERE account = ?').bind(id),
+    env.DB.prepare('DELETE FROM room_invites WHERE account = ?1 OR by = ?1').bind(id),
+  ]);
+}
+
+/** İki hesap arasındaki ilişki satırı (tek satır; a isteyen). */
+const relationOf = (env: Env, me: number, other: number) =>
+  env.DB.prepare('SELECT a, b, state FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(me, other).first<{ a: number; b: number; state: number }>();
+
+/** Arkadaş penceresi: etiket, arkadaşlar (önce çevrimiçiler), gelen ve giden istekler, oda davetleri. */
+async function friendsReply(env: Env, a: AccountRow): Promise<Response> {
+  const now = Date.now();
+  const [rel, inv] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT f.a AS fa, f.state AS state, f.created AS created, f.updated AS updated, x.id AS id, x.name AS name, x.tag AS tag, x.seen_at AS seen_at,
+         x.room_id AS room_id, x.room_at AS room_at, ${BADGE_COLS}
+       FROM friends f JOIN accounts x ON x.id = CASE WHEN f.a = ?1 THEN f.b ELSE f.a END WHERE f.a = ?1 OR f.b = ?1`,
+    ).bind(a.id),
+    env.DB.prepare(
+      `SELECT i.room AS room, i.at AS at, r.name AS name, r.seats AS seats, r.state AS state, x.name AS by_name, x.tag AS by_tag,
+         (SELECT COUNT(*) FROM room_members m WHERE m.room = r.id) AS members
+       FROM room_invites i JOIN rooms r ON r.id = i.room JOIN accounts x ON x.id = i.by WHERE i.account = ? ORDER BY i.at DESC LIMIT 20`,
+    ).bind(a.id),
+  ]);
+  const out: FriendsReply = { tag: await ensureTag(env, a), friends: [], incoming: [], outgoing: [], invites: [] };
+  /** Şu an bir odaya bağlı arkadaşlar (oda sunucusu yazar, migration 0021): oda → satırlar. */
+  const here = new Map<string, FriendRow[]>();
+  for (const r of rel.results as unknown as (PeerRow & { fa: number; state: number; created: number; updated: number; room_id: string | null; room_at: number | null })[]) {
+    if (!r.tag) r.tag = await ensureTag(env, r);
+    const row: FriendRow = { ...peerOf(r, now), at: r.state ? r.updated : r.created };
+    if (r.state) {
+      out.friends.push(row);
+      if (r.room_id && now - (r.room_at ?? 0) < HERE_MS) here.set(r.room_id, [...(here.get(r.room_id) ?? []), row]);
+    } else (r.fa === a.id ? out.outgoing : out.incoming).push(row);
+  }
+  if (here.size) await friendRooms(env, a, here);
+  out.friends.sort((x, y) => Number(!!y.online) - Number(!!x.online) || x.name.localeCompare(y.name, 'tr'));
+  out.incoming.sort((x, y) => y.at - x.at);
+  out.outgoing.sort((x, y) => y.at - x.at);
+  out.invites = (inv.results as unknown as { room: string; at: number; name: string; seats: number; state: string; by_name: string; by_tag: string; members: number }[])
+    .map((r): RoomInvite => ({ room: r.room, name: r.name, seats: r.seats, members: r.members, state: r.state === 'play' ? 'play' : 'lobby', by: { tag: r.by_tag ?? '', name: r.by_name }, at: r.at }));
+  return json(out);
+}
+
+/**
+ * Arkadaşların bağlı olduğu odalar ve bu hesabın oraya nasıl gireceği (FriendRoom.join): odanın üyesiyse doğrudan; davetliyse ya da
+ * oda arkadaşlara açık ve kurucunun arkadaşıysa boş koltuk varken doğrudan, oda ya da oyun doluysa izleyici olarak; yoksa kurucunun
+ * iznini ister. Odada olan arkadaş çevrimiçi sayılır (oyundayken istek atmayabilir).
+ */
+async function friendRooms(env: Env, a: AccountRow, here: Map<string, FriendRow[]>): Promise<void> {
+  const { results } = await env.DB.prepare(
+    `SELECT r.id AS id, r.name AS name, r.state AS state, r.seats AS seats, r.settings AS settings,
+       (SELECT COUNT(*) FROM room_members m WHERE m.room = r.id) AS members,
+       EXISTS (SELECT 1 FROM room_members m WHERE m.room = r.id AND m.account = ?1) AS mine,
+       EXISTS (SELECT 1 FROM room_invites i WHERE i.room = r.id AND i.account = ?1) AS invited,
+       EXISTS (SELECT 1 FROM friends f WHERE f.state = 1 AND ((f.a = ?1 AND f.b = r.host) OR (f.b = ?1 AND f.a = r.host))) AS host_friend
+     FROM rooms r WHERE r.id IN (SELECT value FROM json_each(?2))`,
+  ).bind(a.id, JSON.stringify([...here.keys()])).all<{ id: string; name: string; state: string; seats: number; settings: string; members: number; mine: number; invited: number; host_friend: number }>();
+  for (const r of results) {
+    let settings: unknown = {};
+    try { settings = JSON.parse(r.settings); } catch { /* varsayılan */ }
+    const open = r.invited || (r.host_friend && cleanRoomSettings(settings, r.seats).access === 'friends');
+    const join: FriendRoom['join'] = r.mine ? 'member' : !open ? 'ask' : r.state === 'play' || r.members >= r.seats ? 'watch' : 'open';
+    const room: FriendRoom = { id: r.id, name: r.name, state: r.state === 'play' ? 'play' : 'lobby', members: r.members, seats: r.seats, join };
+    for (const row of here.get(r.id) ?? []) {
+      row.room = room;
+      row.online = true;
+    }
+  }
+}
+
+/**
+ * Oyuncu arama: etiketle (büyük/küçük harf fark etmez) ya da adla (shared.ts nameKey: büyük/küçük, I/İ/ı/i aynı); üç karakterden
+ * itibaren adın başıyla da. Hesap başına dakikada 40 arama. Etiketi olmayan eski hesaba bu sırada etiket verilir.
+ */
+async function friendSearch(url: URL, env: Env, a: AccountRow): Promise<Response> {
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, 40);
+  if (q.length < SEARCH_MIN) return json({ results: [] });
+  const now = Date.now();
+  if (await limited(env, [{ key: `ara:${a.id}`, max: 40, ms: 60000 }], now)) return fail(429, 'search_limit');
+  const tag = normTag(q);
+  const key = nameKey(q);
+  const like = key.length >= SEARCH_PREFIX_MIN ? `${key.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : '';
+  const { results } = await env.DB.prepare(
+    `SELECT x.id AS id, x.name AS name, x.name_key AS name_key, x.tag AS tag, x.seen_at AS seen_at, ${BADGE_COLS} FROM accounts x
+     WHERE x.tag = ?1 OR x.name_key = ?2 OR (?3 != '' AND x.name_key LIKE ?3 ESCAPE '\\')
+     ORDER BY (x.tag = ?1) DESC, (x.name_key = ?2) DESC, x.name_key LIMIT ${SEARCH_MAX}`,
+  ).bind(tag, key, like).all<PeerRow & { name_key: string }>();
+  const ids = results.map((r) => r.id);
+  const rel = ids.length
+    ? await env.DB.prepare(`SELECT a, b, state FROM friends WHERE (a = ?1 AND b IN (${ids.map(() => '?').join(',')})) OR (b = ?1 AND a IN (${ids.map(() => '?').join(',')}))`)
+      .bind(a.id, ...ids, ...ids).all<{ a: number; b: number; state: number }>()
+    : { results: [] };
+  const out: FoundPlayer[] = [];
+  for (const r of results) {
+    if (!r.tag) r.tag = await ensureTag(env, r);
+    if (!r.tag) continue;
+    const f = rel.results.find((x) => x.a === r.id || x.b === r.id);
+    const state: FriendState = r.id === a.id ? 'self' : f?.state ? 'friend' : f ? (f.a === a.id ? 'sent' : 'got') : 'none';
+    out.push({ ...peerOf(r, now), state });
+  }
+  return json({ results: out });
+}
+
+/** Etiketin sahibi (yoksa null). */
+const accountByTag = (env: Env, tag: string) =>
+  env.DB.prepare('SELECT id, name, tag FROM accounts WHERE tag = ?').bind(tag).first<{ id: number; name: string; tag: string }>();
+
+/** Arkadaş sayısı ve yanıt bekleyen giden istekler. */
+async function friendCounts(env: Env, id: number): Promise<{ friends: number; out: number }> {
+  const r = await env.DB.prepare('SELECT COALESCE(SUM(state = 1), 0) AS f, COALESCE(SUM(state = 0 AND a = ?1), 0) AS o FROM friends WHERE a = ?1 OR b = ?1').bind(id).first<{ f: number; o: number }>();
+  return { friends: r?.f ?? 0, out: r?.o ?? 0 };
+}
+
+/** Arkadaş ekle: istek gönderir; o oyuncu zaten istek gönderdiyse kabul eder (iki taraf da arkadaş olur). */
+async function friendAdd(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ tag?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  if (!isTag(tag)) return fail(400, 'bad_tag');
+  const t = await accountByTag(env, tag);
+  if (!t) return fail(404, 'no_tag');
+  if (t.id === a.id) return fail(400, 'friend_self');
+  const rel = await relationOf(env, a.id, t.id);
+  const now = Date.now();
+  if (rel?.state === 1) return json({ state: 'friend' satisfies FriendState });
+  const mine = await friendCounts(env, a.id);
+  if (rel && rel.a === t.id) {
+    // Gelen isteği kabul: iki tarafın da arkadaş sınırı
+    if (mine.friends >= FRIENDS_MAX || (await friendCounts(env, t.id)).friends >= FRIENDS_MAX) return fail(409, 'friends_full');
+    await env.DB.prepare('UPDATE friends SET state = 1, updated = ? WHERE a = ? AND b = ?').bind(now, t.id, a.id).run();
+    return json({ state: 'friend' satisfies FriendState });
+  }
+  if (rel) return json({ state: 'sent' satisfies FriendState });
+  if (mine.friends >= FRIENDS_MAX) return fail(409, 'friends_full');
+  if (mine.out >= FRIEND_REQUESTS_MAX) return fail(429, 'requests_full');
+  if (await limited(env, [{ key: `istek:${a.id}`, max: 30, ms: 3600000 }], now)) return fail(429, 'friend_limit');
+  await env.DB.prepare('INSERT OR IGNORE INTO friends (a, b, state, created, updated) VALUES (?, ?, 0, ?, ?)').bind(a.id, t.id, now, now).run();
+  return json({ state: 'sent' satisfies FriendState });
+}
+
+/** Arkadaşlıktan çıkar, gelen isteği reddet ya da giden isteği geri al (ikisi arasındaki satır silinir). */
+async function friendRemove(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ tag?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  if (!isTag(tag)) return fail(400, 'bad_tag');
+  const t = await accountByTag(env, tag);
+  if (t) await env.DB.prepare('DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(a.id, t.id).run();
+  return json({ state: 'none' satisfies FriendState });
+}
+
+// ---------------------------------------------------------------- özel odalar (2026-12-20, migration 0020; oda sunucusu worker/room.ts)
+
+interface RoomRow { id: string; host: number; name: string; seats: number; settings: string; state: string; created: number; updated: number; online: number; online_at: number }
+
+const roomById = (env: Env, id: string) => env.DB.prepare('SELECT * FROM rooms WHERE id = ?').bind(id).first<RoomRow>();
+const memberOf = (env: Env, room: string, acc: number) =>
+  env.DB.prepare('SELECT seat, nation, hidden FROM room_members WHERE room = ? AND account = ?').bind(room, acc).first<{ seat: number | null; nation: string | null; hidden: number }>();
+
+/** Odanın üyeleri (katılma sırasıyla), adları, etiketleri ve rozetleriyle. */
+async function roomMembers(env: Env, rooms: RoomRow[]): Promise<Map<string, RoomMember[]>> {
+  const out = new Map<string, RoomMember[]>(rooms.map((r) => [r.id, []]));
+  if (!rooms.length) return out;
+  const now = Date.now();
+  const { results } = await env.DB.prepare(
+    `SELECT m.room AS room, m.seat AS seat, m.nation AS nation, m.account AS id, x.name AS name, x.tag AS tag, x.seen_at AS seen_at, ${BADGE_COLS}
+     FROM room_members m JOIN accounts x ON x.id = m.account WHERE m.room IN (${rooms.map(() => '?').join(',')}) ORDER BY m.joined`,
+  ).bind(...rooms.map((r) => r.id)).all<PeerRow & { room: string; seat: number | null; nation: string | null }>();
+  const host = new Map(rooms.map((r) => [r.id, r.host]));
+  for (const r of results) out.get(r.room)?.push({ tag: r.tag ?? '', name: r.name, ...badgeFields(r, now), nation: r.nation, seat: r.seat, host: host.get(r.room) === r.id });
+  return out;
+}
+
+async function roomInfos(env: Env, a: AccountRow, rooms: RoomRow[]): Promise<RoomInfo[]> {
+  const members = await roomMembers(env, rooms);
+  const saves = rooms.length
+    ? (await env.DB.prepare(`SELECT room, at, meta FROM room_saves WHERE room IN (${rooms.map(() => '?').join(',')})`).bind(...rooms.map((r) => r.id)).all<{ room: string; at: number; meta: string }>()).results
+    : [];
+  const now = Date.now();
+  return rooms.map((r): RoomInfo => {
+    const s = saves.find((x) => x.room === r.id);
+    let settings: unknown = {};
+    try { settings = JSON.parse(r.settings); } catch { /* bozuk ayar: varsayılan */ }
+    return {
+      id: r.id, name: r.name, seats: r.seats, state: r.state === 'play' ? 'play' : 'lobby', settings: cleanRoomSettings(settings, r.seats),
+      members: members.get(r.id) ?? [], online: now - r.online_at < ROOM_ONLINE_STALE_MS ? r.online : 0, host: r.host === a.id,
+      created: r.created, updated: r.updated, save: s ? { at: s.at, meta: JSON.parse(s.meta) as Record<string, unknown> } : null,
+    };
+  });
+}
+
+/** Hesabın listesindeki odalar (kendi gizlediği hariç), en son oynanan önce. */
+async function roomList(env: Env, a: AccountRow): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    'SELECT r.* FROM rooms r JOIN room_members m ON m.room = r.id AND m.account = ? WHERE m.hidden = 0 ORDER BY r.updated DESC LIMIT ?',
+  ).bind(a.id, ROOMS_MAX).all<RoomRow>();
+  return json({ rooms: await roomInfos(env, a, results) });
+}
+
+/** Hesabın oda yerleri dolu mu (listesindeki, gizlemediği odalar; `roomSlotsFor`). */
+async function roomSlotsFull(env: Env, a: AccountRow): Promise<boolean> {
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE account = ? AND hidden = 0').bind(a.id).first<{ n: number }>();
+  return (n?.n ?? 0) >= roomSlotsFor(accountTier(a));
+}
+
+/** Oda kur: koltuk sayısı (2–5), ad ve harekâtın ayarları (ülke oyuna girerken seçilir). Kuran ilk üyedir. */
+async function roomCreate(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ name?: string; seats?: number; settings?: unknown; nation?: string }>(req);
+  const seats = Math.round(Number(b?.seats));
+  if (!(seats >= ROOM_SEATS_MIN && seats <= ROOM_SEATS_MAX)) return fail(400, 'bad_seats');
+  const name = cleanRoomName(String(b?.name ?? '')) || `${a.name}`;
+  if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+  const id = randomHex(8);
+  const now = Date.now();
+  const settings = cleanRoomSettings(b?.settings, seats);
+  const nation = typeof b?.nation === 'string' && (NATION_IDS as readonly string[]).includes(b.nation) ? b.nation : null;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO rooms (id, host, name, seats, settings, state, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, a.id, name, seats, JSON.stringify(settings), 'lobby', now, now),
+    env.DB.prepare('INSERT INTO room_members (room, account, nation, joined) VALUES (?, ?, ?, ?)').bind(id, a.id, nation, now),
+  ]);
+  const r = await roomById(env, id);
+  return json({ room: (await roomInfos(env, a, [r!]))[0] });
+}
+
+/** Oda adını değiştir: yalnız kuran; herkesin listesinde değişir. Oda sunucusu açıksa odadakilere de söylenir. */
+async function roomRename(req: Request, env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  if (r.host !== a.id) return fail(403, 'not_host');
+  const b = await body<{ name?: string }>(req);
+  const name = cleanRoomName(String(b?.name ?? ''));
+  if (!name) return fail(400, 'bad_name');
+  await env.DB.prepare('UPDATE rooms SET name = ? WHERE id = ?').bind(name, r.id).run();
+  await tellRoom(env, r.id, { t: 'renamed', name });
+  return json({ ok: true, name });
+}
+
+/** Odayı ve ona bağlı her şeyi siler (kuran sildi ya da hesabını sildi); oda sunucusu odadakileri çıkarır. */
+async function dropRoom(env: Env, id: string): Promise<void> {
+  await env.DB.batch(['room_members', 'room_invites', 'room_saves'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE room = ?`).bind(id))
+    .concat(env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(id)));
+  await tellRoom(env, id, { t: 'deleted' });
+}
+
+/**
+ * Odayı sil (kullanıcı kararı 2026-12-20): kuran silince oda herkesin listesinden gider. Kurmayan silince yalnız kendi listesinden:
+ * oyun başlamadıysa koltuğu boşalır (üyelikten çıkar), başladıysa tarafı oyunda kalır, oda yalnız onda gizlenir.
+ */
+async function roomDelete(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  if (r.host === a.id) {
+    await dropRoom(env, r.id);
+    return json({ ok: true, deleted: true });
+  }
+  if (r.state === 'lobby') {
+    await env.DB.prepare('DELETE FROM room_members WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+    await tellRoom(env, r.id, { t: 'left', account: a.id });
+  } else await env.DB.prepare('UPDATE room_members SET hidden = 1 WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+  return json({ ok: true, deleted: false });
+}
+
+/** Arkadaşı odaya çağır: yalnız kuran, yalnız arkadaşını, oyun başlamadan ve boş koltuk varken. */
+async function roomInvite(req: Request, env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  if (r.host !== a.id) return fail(403, 'not_host');
+  if (r.state !== 'lobby') return fail(409, 'room_started');
+  const b = await body<{ tag?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  const t = isTag(tag) ? await accountByTag(env, tag) : null;
+  if (!t) return fail(404, 'no_tag');
+  if ((await relationOf(env, a.id, t.id))?.state !== 1) return fail(403, 'not_friend');
+  const [members, invites] = await env.DB.batch<{ n: number }>([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM room_invites WHERE room = ?').bind(r.id),
+  ]);
+  if (await memberOf(env, r.id, t.id)) return json({ ok: true, member: true });
+  if ((members.results[0]?.n ?? 0) >= r.seats) return fail(409, 'room_full');
+  if ((invites.results[0]?.n ?? 0) >= 20) return fail(429, 'invite_limit');
+  await env.DB.prepare('INSERT OR REPLACE INTO room_invites (room, account, by, at) VALUES (?, ?, ?, ?)').bind(r.id, t.id, a.id, Date.now()).run();
+  return json({ ok: true });
+}
+
+/**
+ * Daveti kabul et (ya da kendi listesinden gizlediği odaya dön): üye olur, oda listesine girer. Girebilen (davetli ya da arkadaşlara
+ * açık odada kurucunun arkadaşı) boş koltuk yoksa (oda dolu ya da oyun başladı: oyun ancak bütün koltuklar dolunca başlar) üye
+ * olmaz, izler (watch: true; kullanıcı kararı 2026-12-20): lobiye girer, arkada süren oyunu görür, oyuna giremez. Daveti durur:
+ * lobide koltuk boşalınca aynı istekle oturur.
+ */
+async function roomJoin(req: Request, env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  const b = await body<{ nation?: string }>(req);
+  const m = await memberOf(env, r.id, a.id);
+  if (m) {
+    if (m.hidden) {
+      if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+      await env.DB.prepare('UPDATE room_members SET hidden = 0 WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+    }
+    await env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+    return json({ room: (await roomInfos(env, a, [r]))[0] });
+  }
+  // Arkadaşlara açık odaya kurucunun arkadaşı davetsiz girer (arkadaş listesinden "Şimdi gir"); öteki herkes davetle ya da kurucunun izniyle
+  if (!(await mayEnter(env, a, r))) return fail(403, 'not_invited');
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id).first<{ n: number }>();
+  if (r.state !== 'lobby' || (n?.n ?? 0) >= r.seats) return json({ room: (await roomInfos(env, a, [r]))[0], watch: true });
+  if (await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+  const nation = typeof b?.nation === 'string' && (NATION_IDS as readonly string[]).includes(b.nation) ? b.nation : null;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO room_members (room, account, nation, joined) VALUES (?, ?, ?, ?)').bind(r.id, a.id, nation, Date.now()),
+    env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id),
+  ]);
+  // Lobidekiler yeni oyuncuyu hemen görsün (izlerken oturan da)
+  await tellRoom(env, r.id, { t: 'members' });
+  return json({ room: (await roomInfos(env, a, [r]))[0] });
+}
+
+/** Odaya girebilir mi (üye değilken): davetli ya da oda arkadaşlara açık ve kurucunun arkadaşı. */
+async function mayEnter(env: Env, a: AccountRow, r: RoomRow): Promise<boolean> {
+  if (await env.DB.prepare('SELECT 1 FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).first()) return true;
+  return roomAccessOf(r) === 'friends' && (await relationOf(env, a.id, r.host))?.state === 1;
+}
+
+/** Odanın giriş ayarı (RoomAccess). */
+function roomAccessOf(r: RoomRow): 'friends' | 'invite' {
+  let s: unknown = {};
+  try { s = JSON.parse(r.settings); } catch { /* varsayılan */ }
+  return cleanRoomSettings(s, r.seats).access;
+}
+
+/**
+ * Odaya girmek için kurucudan izin iste (arkadaş listesinden "İzin iste", kullanıcı isteği 2026-12-20): istek oda sunucusuna gider,
+ * kurucu lobide ya da oyunun içinde izin verince davet yazılır; isteyen davetle girer (boş koltuk yoksa izler). Yalnız odadaki birinin
+ * arkadaşı ister (oda ona arkadaş listesinde görünür); boş koltuğa oturacakken kendi oda yerleri doluysa istek gitmez.
+ */
+async function roomAsk(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  if (await memberOf(env, r.id, a.id)) return json({ ok: true, member: true });
+  const [n, fr] = await env.DB.batch<{ n: number }>([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room = ?').bind(r.id),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM room_members m JOIN friends f ON f.state = 1 AND ((f.a = ?2 AND f.b = m.account) OR (f.b = ?2 AND f.a = m.account)) WHERE m.room = ?1').bind(r.id, a.id),
+  ]);
+  if (!(fr.results[0]?.n ?? 0)) return fail(403, 'not_invited');
+  if (r.state === 'lobby' && (n.results[0]?.n ?? 0) < r.seats && await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+  await tellRoom(env, r.id, { t: 'ask', id: a.id, tag: (await ensureTag(env, a)) ?? '', name: a.name });
+  return json({ ok: true });
+}
+
+async function roomDecline(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  await env.DB.prepare('DELETE FROM room_invites WHERE room = ? AND account = ?').bind(r.id, a.id).run();
+  return json({ ok: true });
+}
+
+/** Oda bileti: tarayıcı WebSocket'e başlık koyamaz; oturumlu istekle 60 sn geçerli, odaya ve hesaba bağlı imzalı bilet alınır. */
+const roomKey = (env: Env): string => env.ROOM_KEY ?? env.ADMIN_KEY ?? 'yerel-oda';
+
+async function roomTicket(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  // Üye ya da izleyebilen (davetli, arkadaşlara açık odada kurucunun arkadaşı)
+  if (!(await memberOf(env, r.id, a.id)) && !(await mayEnter(env, a, r))) return fail(403, 'not_member');
+  const exp = Date.now() + 60000;
+  const sig = await sha256(`oda:${r.id}:${a.id}:${exp}:${roomKey(env)}`);
+  return json({ ticket: `${a.id}.${exp}.${sig}` });
+}
+
+/**
+ * Odaya bağlantı (WebSocket): bilet doğrulanır, oyuncunun bilgisi (ad, etiket, rozetler, takılı görünümler) ve odanın satırı oda
+ * sunucusuna (Durable Object, oda başına bir tane) başlıkla iletilir. Üye olmayan izleyicidir (bileti roomTicket'ta izinle alındı).
+ */
+async function roomSocket(req: Request, env: Env, url: URL, id: string): Promise<Response> {
+  if (req.headers.get('upgrade') !== 'websocket') return fail(426, 'need_websocket');
+  if (!env.ROOMS) return fail(503, 'rooms_off');
+  const [acc, exp, sig] = (url.searchParams.get('t') ?? '').split('.');
+  const accId = Number(acc);
+  if (!Number.isInteger(accId) || !(Number(exp) > Date.now()) || !same(sig ?? '', await sha256(`oda:${id}:${accId}:${exp}:${roomKey(env)}`))) return fail(401, 'bad_ticket');
+  const r = await roomById(env, id);
+  if (!r) return fail(404, 'no_room');
+  const m = (await memberOf(env, id, accId)) ?? { seat: null, nation: null, hidden: 0 };
+  const a = await env.DB.prepare(`SELECT x.id AS id, x.name AS name, x.tag AS tag, x.seen_at AS seen_at, ${BADGE_COLS} FROM accounts x WHERE x.id = ?`).bind(accId).first<PeerRow>();
+  if (!a) return fail(404, 'no_account');
+  // Takılı görünümler (ana oyunun cüzdanı): öteki oyuncular da görür (kullanıcı kararı 2026-12-20)
+  const looks = await env.DB.prepare('SELECT plane, look FROM looks WHERE account_id = ? AND worn = 1').bind(wid(a)).all<{ plane: string; look: string }>().catch(() => ({ results: [] as { plane: string; look: string }[] }));
+  const player = {
+    id: a.id, tag: a.tag ?? '', name: a.name, ...badgeFields(a, Date.now()), nation: m.nation, seat: m.seat, host: r.host === a.id,
+    looks: Object.fromEntries(looks.results.map((l) => [l.plane, l.look])),
+  };
+  const fwd = new Request(req.url, req);
+  fwd.headers.set('x-wsb-player', encodeURIComponent(JSON.stringify(player)));
+  fwd.headers.set('x-wsb-room', encodeURIComponent(JSON.stringify(r)));
+  return env.ROOMS.get(env.ROOMS.idFromName(id)).fetch(fwd);
+}
+
+/** Oda sunucusuna sunucudan haber (ad değişti, oda silindi, oyuncu ayrıldı). Oda kapalıysa (kimse yok) bir şey yapmaz. */
+async function tellRoom(env: Env, id: string, msg: Record<string, unknown>): Promise<void> {
+  if (!env.ROOMS) return;
+  await env.ROOMS.get(env.ROOMS.idFromName(id)).fetch('https://oda/tell', { method: 'POST', body: JSON.stringify(msg) }).catch(() => undefined);
+}
+
+/** Odanın kaydı (üyeye ve izleyebilene: oyunda kimse yokken lobide donuk görünür): oyunu yöneten istemcinin son yüklediği. */
+async function roomSaveGet(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  if (!(await memberOf(env, r.id, a.id)) && !(await mayEnter(env, a, r))) return fail(403, 'not_member');
+  const row = await env.DB.prepare('SELECT turn, at, meta, data FROM room_saves WHERE room = ?').bind(r.id).first<{ turn: number; at: number; meta: string; data: ArrayBuffer }>();
+  if (!row) return fail(404, 'no_save');
+  return json({ turn: row.turn, at: row.at, meta: JSON.parse(row.meta), data: bytesToB64(new Uint8Array(row.data)) });
+}
+
+/** Odanın kaydını yükle (üye; turu öncekinden geri olmayan). Oyun başlayınca oda 'play' olur. */
+async function roomSavePut(req: Request, env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
+  const m = await memberOf(env, r.id, a.id);
+  if (!m || m.seat === null) return fail(403, 'not_member');
+  const b = await body<{ turn?: number; meta?: Record<string, unknown>; data?: string }>(req);
+  const turn = Math.round(Number(b?.turn));
+  if (!b?.meta || typeof b.data !== 'string' || !(turn >= 0)) return fail(400, 'bad_save');
+  let data: Uint8Array;
+  try {
+    data = b64ToBytes(b.data);
+  } catch {
+    return fail(400, 'bad_save');
+  }
+  if (data.length > SAVE_MAX_BYTES) return fail(413, 'too_big');
+  const now = Date.now();
+  const res = await env.DB.prepare(
+    `INSERT INTO room_saves (room, turn, at, meta, data) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT (room) DO UPDATE SET turn = ?2, at = ?3, meta = ?4, data = ?5 WHERE room_saves.turn <= ?2`,
+  ).bind(r.id, turn, now, JSON.stringify({ ...b.meta, room: r.id }), data).run();
+  await env.DB.prepare('UPDATE rooms SET updated = ? WHERE id = ?').bind(now, r.id).run();
+  return json({ ok: true, stored: !!res.meta.changes });
+}
+
+/** /rooms/<id>[/<iş>] yönlendirmesi. */
+async function roomRoute(req: Request, env: Env, url: URL, a: AccountRow, id: string, act: string): Promise<Response> {
+  const m = req.method;
+  const r = await roomById(env, id);
+  if (!r) return fail(404, 'no_room');
+  if (act === '' && m === 'PATCH') return roomRename(req, env, a, r);
+  if (act === '' && m === 'DELETE') return roomDelete(env, a, r);
+  if (act === 'invite' && m === 'POST') return roomInvite(req, env, a, r);
+  if (act === 'join' && m === 'POST') return roomJoin(req, env, a, r);
+  if (act === 'decline' && m === 'POST') return roomDecline(env, a, r);
+  if (act === 'ask' && m === 'POST') return roomAsk(env, a, r);
+  if (act === 'ticket' && m === 'POST') return roomTicket(env, a, r);
+  if (act === 'save' && m === 'GET') return roomSaveGet(env, a, r);
+  if (act === 'save' && m === 'PUT') return roomSavePut(req, env, a, r);
+  void url;
+  return fail(404, 'not_found');
 }
 
 // ---------------------------------------------------------------- destekçi paketi (Polar)
@@ -1917,8 +2440,22 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));
   // Başka oyuncunun profili: skor tablosu gibi herkese açık; erken erişim sunucusunda yalnız 3. seviye (aşağıda)
   if (m === 'GET' && path === '/player' && !isEarly(env)) return playerProfile(url, env);
+  // Odaya WebSocket bağlantısı: tarayıcı başlık gönderemez, oturum yerine imzalı bilet (roomTicket)
+  const ws = /^\/rooms\/([0-9a-f]{16})\/ws$/.exec(path);
+  if (m === 'GET' && ws) return roomSocket(req, env, url, ws[1]);
   const a = await authed(req, env);
   if (!a) return fail(401, 'no_session');
+  // Arkadaşlar ve özel odalar (2026-12-20; migration 0020)
+  if (m === 'GET' && path === '/friends') return friendsReply(env, a);
+  if (m === 'GET' && path === '/friends/search') return friendSearch(url, env, a);
+  if (m === 'POST' && path === '/friends/add') return friendAdd(req, env, a);
+  if (m === 'POST' && path === '/friends/remove') return friendRemove(req, env, a);
+  // Erken erişimde odalar yalnız 3. seviyeye (oyunun kendisi gibi; arkadaş listesi hesabındır, herkese açık)
+  if (isEarly(env) && /^\/rooms(\/|$)/.test(path) && !canEarly(a)) return fail(403, 'need_tier');
+  if (m === 'GET' && path === '/rooms') return roomList(env, a);
+  if (m === 'POST' && path === '/rooms') return roomCreate(req, env, a);
+  const room = /^\/rooms\/([0-9a-f]{16})(?:\/([a-z]+))?$/.exec(path);
+  if (room) return roomRoute(req, env, url, a, room[1], room[2] ?? '');
   if (m === 'GET' && path === '/player') return canEarly(a) ? playerProfile(url, env) : fail(403, 'need_tier');
   if (path === '/me') return m === 'PATCH' ? updateMe(req, env, a) : m === 'DELETE' ? deleteMe(req, env, a) : json({ account: publicAccount(a) });
   if (m === 'GET' && path === '/profile') return profile(env, a);
@@ -2058,6 +2595,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
 }
 
+// Oda sunucusu (Durable Object): wrangler.jsonc durable_objects bu adla arar
+export { RoomServer };
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     if (req.headers.get('origin') !== OLD_ORIGIN) return route(req, env);
@@ -2072,6 +2612,8 @@ export default {
     ctx.waitUntil(sendNextNewsMail(env, Date.now()).then(() => sendNextThanksMail(env, Date.now())));
     // Fazla kayıt temizliği e-postadan bağımsız (e-posta hatası onu durdurmasın)
     ctx.waitUntil(cleanupExpiredSaves(env, Date.now()).catch((e: unknown) => console.error('kayıt temizliği', e)));
+    // Etiketi olmayan eski hesaplar (migration 0020): dakikada 40 hesaba etiket
+    ctx.waitUntil(backfillTags(env).catch((e: unknown) => console.error('etiket', e)));
     // Seviye değişince bitirilemeyen eski abonelikler (Polar'a ulaşılamadı) yeniden denenir
     ctx.waitUntil(revokeStaleSubs(env).catch((e: unknown) => console.error('abonelik', e)));
   },

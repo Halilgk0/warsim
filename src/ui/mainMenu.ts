@@ -14,7 +14,8 @@ import { PRESETS, SB_MONEY_MAX, applyPreset, loadMine, matchOf, newConfig, prese
 import { MAP_BASE, MAP_SIZES, MAP_SIZE_DEFAULT, TEAM_SITES, mapSizeName } from '../sim/mapData';
 import { MAPS, mapById } from '../sim/maps';
 import { mapKey, terrainMap } from '../sim/terrain';
-import { buildStartSitePool, rollStartSites, startSitesReady } from '../sim/startSites';
+import { buildStartSitePool, rollStartSites, setStartSiteSalt, startSitesReady } from '../sim/startSites';
+import { freshSeed } from '../sim/rng';
 import type { StartLayout } from '../game';
 import type { SiteDef } from '../sim/mapData';
 import type { SandboxKey } from '../sim/world';
@@ -29,13 +30,17 @@ import { $, esc, focusField } from './dom';
 import { SHOP_ICON, SHOP_ON, shopCard } from './shop';
 import { keyCount } from '../hangarKeys';
 import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
+import { FRIENDS_ICON, MULTI_ON } from './friends';
+import { createRoom, friendsPending } from '../net/friends';
+import { RoomsPanel } from './roomsList';
+import { ROOM_SIDES_MAX, roomSlotsFor } from '../net/social';
 import { refreshQuests } from '../questStore';
 import { QUESTS_ON } from '../questTracker';
 import { LANG, L, count, lower, saveLang } from '../i18n';
 import { playLangSwap } from './langSwap';
 import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
-import { ApiError, NEW_SITE, OLD_SITE, api, authToken } from '../net/api';
+import { ApiError, NEW_SITE, OLD_SITE, api, apiMessage, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, LOOKS, MAIN_URL } from '../edition';
 import { IN_PLAY_APP } from '../platform';
 import { encUrl } from '../ansiklopedi/liste';
@@ -51,6 +56,10 @@ type Tab = 'new' | 'saves' | 'scores';
 
 /** Dil değişirken (sayfa yeniden açılır) menüde yazılanlar kaybolmasın. */
 const DRAFT = 'warsim.menuDraft';
+/** Dil lobideyken değişti: yeniden açılınca dönülecek oda (oturum boyunca, bir kez okunur). */
+const LOBBY_RESUME = 'warsim.odaDonus';
+/** Tek oyunculu seçeneğinin simgesi (üstten uçak; arkadaşlar simgesi gibi çizgi). */
+const SOLO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c.8 0 1.3 1.1 1.3 2.9v3.7l7.4 4.1v1.9l-7.4-2.2v4.4l2.5 1.9v1.6L12 19.8l-3.8 1.1v-1.6l2.5-1.9v-4.4l-7.4 2.2v-1.9l7.4-4.1V5.5c0-1.8.5-2.9 1.3-2.9z"/></svg>';
 interface Draft { name: string; enemies: number; mapId: string; size?: number }
 
 /** Öğretici düğmesinin kitap simgesi (oyunun üst çubuğundakiyle aynı). */
@@ -155,10 +164,8 @@ function rivalText(n: number, behaviors: readonly Behavior[]): string {
   const kind = all.every((b) => b === all[0]) ? lower(behaviorLabel(all[0])) : L('karışık', 'mixed');
   return L(`${n} bot, ${kind}`, `${n} bot${n > 1 ? 's' : ''}, ${kind}`);
 }
-/** Mevsim seçimi yalnız erken erişimde: kış haritası ana oyunda yok (açılınca bu sabit kalkar). */
-const SEASONS = EARLY;
 /** Takvime göre mevsim şu an kış mı (ayarlarda kış açık ve yılbaşı dönemi; xmas.ts winterOn ile aynı kural). */
-const calendarWinter = (): boolean => SEASONS && settings.graphics.winter && xmasSeason();
+const calendarWinter = (): boolean => settings.graphics.winter && xmasSeason();
 /** Sandbox düğmesinin sağındaki kilit (seviyesi yetmeyen hesapta ve misafirde). */
 const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M6 11h12v9H6z"/><path d="M12 14.6v2.2"/></svg>';
 
@@ -204,6 +211,8 @@ export class MainMenu {
    * başlangıç uçakları, araştırma panosu ve üretim listesi (nations.ts). Öğreticinin konu listesinden başlayan harekât son seçimi alır.
    */
   private natOpen = false;
+  /** "Oyuna başla"nın ilk sorusu: tek oyunculu mu, oda mı (çok oyunculu). */
+  private modeOpen = false;
   /** Ülke kartlarında "ile başla"ya basıldı: sıradaki başlatma sormadan geçer (harekât kurulunca sıfırlanır). */
   private natPicked = false;
   /** Öğreticiden (konu ya da tur) gelen başlatma: ülke seçilince sürer, kartlar kapatılırsa öğretici durur. */
@@ -211,9 +220,15 @@ export class MainMenu {
   private nation: NationId = savedNation();
   private slicing = false;
   readonly saves: SavesPanel;
+  /** Çok oyunculu odalar (kayıtlar sekmesinde, kayıt yerlerinin üstünde). */
+  readonly rooms: RoomsPanel;
   readonly board: LeaderboardPanel;
+  /** Oda kuruluyor (düğme kapalı). */
+  private roomBusy = false;
 
   constructor(private readonly game: Game) {
+    // Başlangıç yeri havuzu her sayfa açılışında başka (havuzun kendisi tohumlu: dilimlense de aynı kurulur)
+    setStartSiteSalt(freshSeed());
     if (EARLY) document.title = `WarSimBox · ${L('Erken erişim', 'Early access')}`;
     // Oyuna girerken tam ekran (tıklama anında istenmeli)
     this.saves = new SavesPanel((id) => {
@@ -224,6 +239,7 @@ export class MainMenu {
         void this.game.loadSave(id);
       });
     }, () => this.render());
+    this.rooms = new RoomsPanel((r) => this.game.lobby.open(r), () => this.render());
     // Satırdaki profil düğmesi (player.ts): kendi satırında kendi Profil penceresi
     this.board = new LeaderboardPanel(() => this.render(), (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r)));
     this.el.addEventListener('click', (e) => this.onClick(e));
@@ -272,9 +288,10 @@ export class MainMenu {
       if (t.name === 'sbmoney') t.value = fmtKr(this.sb.money);
     });
     this.el.addEventListener('keydown', (e) => {
+      if (MULTI_ON) this.rooms.key(e, currentAccount()?.key ?? null);
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="cmd"]')) this.start();
       if (e.key === 'Enter' && (e.target as HTMLElement).matches('input[name="sbmoney"]')) (e.target as HTMLElement).blur();
-      if (e.key === 'Escape' && (this.sbOpen || this.natOpen)) {
+      if (e.key === 'Escape' && (this.sbOpen || this.natOpen || this.modeOpen)) {
         e.stopPropagation();
         this.back();
       }
@@ -299,7 +316,28 @@ export class MainMenu {
     if (!acc && this.tab === 'saves') this.tab = 'new';
     this.render();
     void this.saves.refresh(acc?.key ?? null);
+    if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null).then(() => this.resumeLobby());
     focusField(this.el.querySelector<HTMLInputElement>('input[name="cmd"]'));
+  }
+
+  /** Dil lobideyken değiştiyse sayfa yeniden açılınca aynı odanın lobisine dönülür (oda listesi gelince, hesap açıkken bir kez). */
+  private resumeLobby(): void {
+    let id: string | null = null;
+    try {
+      id = sessionStorage.getItem(LOBBY_RESUME);
+    } catch {
+      return;
+    }
+    if (!id || !currentAccount()) return;
+    try {
+      sessionStorage.removeItem(LOBBY_RESUME);
+    } catch {
+      /* bir kez denendi */
+    }
+    // "|kur": dil değişirken oda kuruluyordu, ayarlar açık kalır
+    const [rid, kur] = id.split('|');
+    const room = this.rooms.list.find((r) => r.id === rid);
+    if (room && this.isOpen && !this.game.lobby.isOpen) this.game.lobby.open(room, kur === 'kur');
   }
 
   close(): void {
@@ -334,14 +372,37 @@ export class MainMenu {
     saveLang(next);
     try {
       sessionStorage.setItem(DRAFT, JSON.stringify({ name: this.name, enemies: this.enemies, mapId: this.mapId, size: this.size } satisfies Draft));
+      // Lobideyken: yeni dille aynı odaya dönülür
+      const room = this.game.lobby.isOpen ? this.game.lobby.room : null;
+      if (room) sessionStorage.setItem(LOBBY_RESUME, `${room.id}${this.game.lobby.setup ? '|kur' : ''}`);
     } catch {
       /* taslak kaydedilemezse yalnız dil değişir */
     }
     playLangSwap(next, () => this.game.leavePage(() => location.reload()));
   }
 
-  /** "Oyuna başla": ad geçerliyse öğretici sorulur (sorulmayacaksa oyun hemen başlar). */
+  /**
+   * "Oyuna başla": çok oyunculu açıksa önce nasıl oynanacağı sorulur (tek oyunculu ya da oda kur; kullanıcı 2026-12-20), tek
+   * oyunculuda ad geçerliyse ülke kartları, sonra öğretici sorusu (sorulmayacaksa oyun hemen başlar).
+   */
   private start(): void {
+    if (this.game.tutorial.busy || this.gated()) return;
+    if (this.multiOffered()) {
+      this.modeOpen = true;
+      this.render();
+      this.el.querySelector<HTMLElement>('.mode-c')?.focus({ preventScroll: true });
+      return;
+    }
+    this.startSolo();
+  }
+
+  /** Oda kurmak bu sayfadan sunulur mu (sandbox ve erken erişim kapısı tek oyunculu). */
+  private multiOffered(): boolean {
+    return MULTI_ON && !this.gated() && !this.sandboxOn();
+  }
+
+  /** Tek oyunculu: ad geçerliyse ülke kartları. */
+  private startSolo(): void {
     if (this.game.tutorial.busy || this.gated() || !this.validName()) return;
     // Kilitli haritada öğretici sorulmaz: önce erken erişim penceresi
     if (this.locked()) {
@@ -359,10 +420,11 @@ export class MainMenu {
     if (!this.game.tutorial.ask()) this.launch();
   }
 
-  /** Geri tuşu ve Esc: ana menünün üstündeki pencere (ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
+  /** Geri tuşu ve Esc: ana menünün üstündeki pencere (oyun biçimi, ülke seçimi, sandbox ayarları) kapanır. Kapandıysa true. */
   back(): boolean {
-    if (!this.natOpen && !this.sbOpen) return false;
-    if (this.natOpen) this.closeNat();
+    if (!this.natOpen && !this.sbOpen && !this.modeOpen) return false;
+    if (this.modeOpen) this.modeOpen = false;
+    else if (this.natOpen) this.closeNat();
     else this.sbOpen = false;
     this.render();
     return true;
@@ -410,6 +472,79 @@ export class MainMenu {
     const k = this.el.querySelector('.mm-shop-keys b');
     if (k) k.textContent = String(keyCount(acc));
     this.syncQuests();
+  }
+
+  /**
+   * "Oyuna başla"nın ilk sorusu (çok oyunculu, 2026-12-20): tek oyunculu ya da oda kur. Oda bu sayfadaki harita, büyüklük ve
+   * düşman sayısıyla kurulur (lobide kuran değiştirebilir); misafire giriş penceresi açılır, oda yerleri doluysa seçenek kapalı.
+   */
+  private modePickHtml(): string {
+    const acc = currentAccount();
+    const slots = roomSlotsFor(accountTier(acc));
+    const used = this.rooms.list.length;
+    const full = !!acc && used >= slots;
+    const note = !acc ? L('Arkadaşlarınla özel oda, 2–5 oyuncu. Önce giriş yaparsın.', 'A private room with friends, 2–5 players. You log in first.')
+      : full ? L(`Oda yerlerin dolu (${used}/${slots}). Kayıtlar sekmesinden bir odayı sil.`, `Your room slots are full (${used}/${slots}). Delete a room in the Saves tab.`)
+      : L(`Arkadaşlarınla özel oda, 2–5 oyuncu. Oda yerlerin: ${used}/${slots}.`, `A private room with friends, 2–5 players. Room slots: ${used}/${slots}.`);
+    return `<div class="np-pop mode-pop" data-mm="modeclose"><div class="np-card mode-card" role="dialog" aria-label="${L('Nasıl oynayacaksın?', 'How do you want to play?')}">${XM_LIGHTS}
+      <div class="np-head"><h3>${L('Nasıl oynayacaksın?', 'How do you want to play?')}</h3>
+        <button class="icon" data-mm="modeclose" title="${L('Kapat', 'Close')}">×</button></div>
+      <div class="mode-row">
+        <button class="mode-c" data-mm="mode" data-v="solo">${SOLO_ICON}<span><b>${L('Tek oyunculu', 'Single player')}</b><small>${L('Botlara karşı harekât, kendi kayıt yerlerinle.', 'A campaign against bots, in your own save slots.')}</small></span></button>
+        <button class="mode-c room" data-mm="mode" data-v="room"${full || this.roomBusy ? ' disabled' : ''}>${FRIENDS_ICON}<span><b>${this.roomBusy ? L('Oda kuruluyor…', 'Creating the room…') : L('Oda kur', 'Create a room')}</b><small>${note}</small></span></button>
+      </div>
+    </div></div>`;
+  }
+
+  private async makeRoom(): Promise<void> {
+    const acc = currentAccount();
+    if (!acc) {
+      this.game.login.open((a, created) => this.loggedIn(a, created));
+      return;
+    }
+    if (this.roomBusy) return;
+    this.roomBusy = true;
+    this.error = '';
+    this.render();
+    try {
+      const room = await createRoom({
+        name: L(`${acc.name} odası`, `${acc.name}'s room`),
+        seats: 2,
+        settings: { map: this.mapId, size: this.size, bots: Math.min(this.enemies, ROOM_SIDES_MAX - 2), shield: true, access: 'friends' },
+        // Ülke oyuna girerken seçilir (lobide değil)
+        nation: null,
+      });
+      this.roomBusy = false;
+      this.render();
+      this.game.lobby.open(room, true);
+    } catch (e) {
+      this.roomBusy = false;
+      this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
+      this.render();
+    }
+  }
+
+  /** Lobiden çıkıldı: menü ve odalar listesi yenilenir. */
+  lobbyClosed(): void {
+    const acc = currentAccount();
+    this.render();
+    if (MULTI_ON && acc) void this.rooms.refresh(acc.key);
+    // Arka plan menüde seçili haritaya döner
+    if (terrainMap.key !== mapKey(this.mapId, this.size)) this.game.previewMap(this.mapId, this.size);
+  }
+
+  /** Arkadaşlar düğmesindeki sayı: yanıt bekleyen istekler ve oda davetleri. */
+  private friendsMark(): string {
+    const n = currentAccount() ? friendsPending() : 0;
+    return n ? `<em aria-label="${L(`${n} yeni`, `${n} new`)}">${n > 9 ? '9+' : n}</em>` : '';
+  }
+
+  /** Arkadaş listesi yenilendi: yalnız düğmedeki sayı değişir (menünün tamamı yeniden çizilmez). */
+  syncFriends(): void {
+    const btn = this.el.querySelector<HTMLElement>('.mm-fr-btn');
+    if (!btn) return;
+    btn.querySelector('em')?.remove();
+    btn.insertAdjacentHTML('beforeend', this.friendsMark());
   }
 
   syncQuests(): void {
@@ -563,7 +698,11 @@ export class MainMenu {
     if (!this.slicing) {
       this.slicing = true;
       const step = () => {
-        if (terrainMap.key !== key || buildStartSitePool(8)) {
+        // Dilim başına ~8 ms (deneme deneme; havuz cihazın hızından bağımsız aynı kurulur)
+        const t0 = performance.now();
+        let done = terrainMap.key !== key;
+        while (!done && performance.now() - t0 < 8) done = buildStartSitePool(1);
+        if (done) {
           this.slicing = false;
           this.refreshLayout();
           return;
@@ -586,14 +725,14 @@ export class MainMenu {
 
   /** Seçilen mevsim kış mı (takvime göre seçiliyse bugünün mevsimi). */
   private sbWinter(): boolean {
-    return SEASONS && (this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter()));
+    return this.sb.season === 'winter' || (this.sb.season === 'auto' && calendarWinter());
   }
 
   /** Penceredeki seçimler: harekâtın sandbox kurulumu (campaign.ts SandboxSetup). */
   private sandboxSetup(): SandboxSetup {
     return {
       money: this.sb.money, era: this.sb.era, ...this.sb.fast, free: this.sb.free, endless: this.sb.endless, maxSpeed: this.sb.speed8 ? 8 : undefined,
-      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: !SEASONS || this.sb.season === 'auto' ? undefined : this.sb.season,
+      clock: { start: this.clockStart(), rate: this.clockFlow() }, season: this.sb.season === 'auto' ? undefined : this.sb.season,
       behaviors: this.sb.behaviors.slice(0, this.enemies),
     };
   }
@@ -634,7 +773,7 @@ export class MainMenu {
     const clock = SB_CLOCKS.find(([h]) => h === this.clockStart());
     const flow = this.clockFlow();
     return [clock ? L(clock[1], clock[2]) : '', flow === 0 ? L('saat durur', 'clock stopped') : flow < 1 ? L('yavaş gün', 'slow day') : '',
-      !SEASONS ? '' : this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
+      this.sb.season === 'winter' ? L('kış', 'winter') : this.sb.season === 'summer' ? L('yaz', 'summer') : ''].filter(Boolean).join(', ');
   }
 
   /**
@@ -672,7 +811,7 @@ export class MainMenu {
       ['rivals', L('Rakipler', 'Rivals'), on ? this.rivalSummary() : L('ülke ve davranış', 'nation, behaviour'), SB_ICONS.rivals],
       ['start', L('Başlangıç', 'Start'), on ? this.startSummary() : L('para ve üs yeri', 'money and base'), SB_ICONS.start],
       ['rules', L('Kurallar', 'Rules'), on ? this.rulesSummary() : L('süre, bedava, sonsuz', 'timers, free, endless'), SB_ICONS.rules],
-      ['world', L('Dünya', 'World'), on ? this.worldSummary() : SEASONS ? L('saat ve mevsim', 'time and season') : L('saat ve gün akışı', 'time and day flow'), SB_ICONS.world],
+      ['world', L('Dünya', 'World'), on ? this.worldSummary() : L('saat ve mevsim', 'time and season'), SB_ICONS.world],
     ];
     // Kapalıyken gövde: ne olduğu ve beş bölümün ne değiştirdiği (düz satırlar, soldaki simgelerle)
     const offList: [string, string, string][] = [
@@ -680,8 +819,7 @@ export class MainMenu {
       [SB_ICONS.rivals, L('Rakipler', 'Rivals'), L('1–5 bot; her birinin ülkesi ve davranışı, barışçıldan saldırgana.', '1–5 bots; each one\'s nation and behaviour, from peaceful to aggressive.')],
       [SB_ICONS.start, L('Başlangıç', 'Start'), L(`${fmtKr(SB_MONEY_MAX)} kr'ye kadar para; üssünü haritada sen seçersin.`, `Up to ${fmtKr(SB_MONEY_MAX)} kr; you pick your base on the map.`)],
       [SB_ICONS.rules, L('Kurallar', 'Rules'), L('Anında biten işler, sınırsız yakıt ve mermi, personelsiz uçuş, her şey bedava, sonsuz oyun, 8× hız.', 'Instant jobs, unlimited fuel and ammo, no crews needed, everything free, endless game, 8× speed.')],
-      [SB_ICONS.world, L('Dünya', 'World'), SEASONS ? L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')
-        : L('Başlangıç saati ve günün akışı.', 'Starting time and how the day flows.')],
+      [SB_ICONS.world, L('Dünya', 'World'), L('Başlangıç saati, günün akışı ve mevsim.', 'Starting time, how the day flows and the season.')],
     ];
     const nav = tabs.map(([v, name, sum, icon]) => {
       const cur = on && this.sbTab === v;
@@ -701,7 +839,7 @@ export class MainMenu {
       : this.sbTab === 'match' ? this.matchHtml() : this.sbTab === 'start' ? this.startHtml() : this.sbTab === 'rules' ? this.rulesHtml()
         : this.sbTab === 'world' ? this.worldHtml() : this.rivalsHtml();
     return `<div class="mm-sbpop" data-mm="sbclose"><div class="mm-sbcard sbx${on ? '' : ' off'}" role="dialog" aria-label="${L('Basic sandbox modu', 'Basic sandbox mode')}">
-      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b>${SEASONS ? `<span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span>` : ''}<span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
+      <aside class="sbx-rail"><figure class="sbx-photo"><div class="sbx-scene">${scene}</div><figcaption><b>${String(this.clockStart()).padStart(2, '0')}:00</b><span>${this.sbWinter() ? L('Kış', 'Winter') : L('Yaz', 'Summer')}</span><span>${L(`${this.enemies} bot`, `${this.enemies} bot${this.enemies > 1 ? 's' : ''}`)}</span></figcaption>${on ? '' : sbStamp(L('KAPALI', 'OFF'))}</figure><nav class="sbx-tabs">${nav}</nav></aside>
       <section class="sbx-main">
         <div class="sbx-head"><h3>${SB_ORDER_ICON}<span>${L('Basic sandbox modu', 'Basic sandbox mode')}</span></h3>${seg}<button class="icon" data-mm="sbclose" title="${L('Kapat', 'Close')}" aria-label="${L('Kapat', 'Close')}">×</button></div>
         <div class="sbx-body" data-tab="${on ? this.sbTab : 'off'}">${body}</div>
@@ -844,9 +982,9 @@ export class MainMenu {
     const seasons: [SbSeason, string, string][] = [['auto', 'Takvime göre', 'By calendar'], ['summer', 'Yaz', 'Summer'], ['winter', 'Kış', 'Winter']];
     const seasonBtns = seasons.map(([s, tr, en]) => `<button class="sbx-tile${s === this.sb.season ? ' active' : ''}" data-mm="sbseason" data-v="${s}" aria-pressed="${s === this.sb.season}">${seasonTile(s)}<span><b>${L(tr, en)}</b>${s === 'auto' ? `<small>${calendarWinter() ? L('şu an kış', 'winter now') : L('şu an yaz', 'summer now')}</small>` : ''}</span></button>`).join('');
     return `<div class="sbx-h"><span>${L('Başlangıç saati', 'Starting time')}</span><span class="sbx-flow">${L('Gün akışı', 'Day flow')}<span class="seg sbx-seg">${flows}</span></span></div>
-      <div class="sbx-tiles${SEASONS ? '' : ' sky'}">${clocks}</div>${SEASONS ? `
+      <div class="sbx-tiles">${clocks}</div>
       <div class="sbx-h">${L('Mevsim', 'Season')}</div>
-      <div class="sbx-tiles s3">${seasonBtns}</div>` : ''}`;
+      <div class="sbx-tiles s3">${seasonBtns}</div>`;
   }
 
   /** Şu anki ayarları "Kendi maçın" olarak sakla. */
@@ -897,6 +1035,7 @@ export class MainMenu {
     this.tab = 'saves';
     this.render();
     void this.saves.refresh(acc.key);
+    if (MULTI_ON) void this.rooms.refresh(acc.key);
   }
 
   /** Giriş ya da yeni hesap sonrası: ileti, kayıt listesi ve skorlar yenilenir. */
@@ -907,6 +1046,7 @@ export class MainMenu {
       : L(`Tekrar hoş geldin, ${a.name}.`, `Welcome back, ${a.name}.`);
     this.render();
     void this.saves.refresh(a.key);
+    if (MULTI_ON) void this.rooms.refresh(a.key);
     void this.board.refresh(true);
     // Fazla kayıt uyarısı her girişte
     void this.game.checkSaveCleanup();
@@ -921,6 +1061,7 @@ export class MainMenu {
   private onClick(e: Event): void {
     const t = e.target as HTMLElement;
     const acc = currentAccount();
+    if (MULTI_ON && this.rooms.handle(t, acc?.key ?? null)) return;
     if (this.saves.handle(t, acc?.key ?? null)) return;
     if (this.board.handle(t)) return;
     const pick = t.closest<HTMLElement>('.mm-map.pick');
@@ -1032,6 +1173,18 @@ export class MainMenu {
         }
         this.start();
         return;
+      case 'modeclose':
+        // Arka plan da modeclose taşır: yalnız doğrudan ona (ya da kapat düğmesine) dokunulunca
+        if (b.classList.contains('np-pop') && t !== b) return;
+        this.modeOpen = false;
+        this.render();
+        return;
+      case 'mode':
+        this.modeOpen = false;
+        this.render();
+        if (b.dataset.v === 'room') void this.makeRoom();
+        else this.startSolo();
+        return;
       case 'nat':
         this.pickNation(b.dataset.v as NationId);
         return;
@@ -1098,7 +1251,10 @@ export class MainMenu {
       case 'tab':
         this.tab = b.dataset.v as Tab;
         this.render();
-        if (this.tab === 'saves') void this.saves.refresh(acc?.key ?? null);
+        if (this.tab === 'saves') {
+          void this.saves.refresh(acc?.key ?? null);
+          if (MULTI_ON) void this.rooms.refresh(acc?.key ?? null);
+        }
         // Oyundan dönünce yeni skor hemen görünsün: sekmeye her geçişte yeniden
         if (this.tab === 'scores') void this.board.refresh(true);
         return;
@@ -1135,6 +1291,12 @@ export class MainMenu {
       case 'shop':
         if (SHOP_ON && !this.gated()) this.game.shop.open();
         return;
+      case 'friends':
+        if (MULTI_ON && !this.gated()) this.game.friends.open();
+        return;
+      case 'room':
+        if (this.multiOffered()) void this.makeRoom();
+        return;
       case 'quests':
         if (QUESTS_ON && !this.gated()) {
           this.game.questBox.open();
@@ -1150,6 +1312,8 @@ export class MainMenu {
         this.switchLang(b);
         return;
       case 'logout':
+        // Lobideyken çıkış: odadan da çıkılır (oda hesabın)
+        this.game.lobby.exit();
         logout();
         if (this.tab === 'saves') this.tab = 'new';
         this.notice = L('Çıkış yapıldı. Misafir oyunlar kaydedilmez.', 'Logged out. Guest games are not saved.');
@@ -1200,7 +1364,11 @@ export class MainMenu {
       this.questFetched = acc.key;
       void refreshQuests();
     }
-    const newsBtn = `${lang}${back}${sup}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
+    // Arkadaşlar (çok oyunculu, 2026-12-20): bekleyen istek ve oda daveti sayısıyla
+    const frBtn = MULTI_ON && !this.gated()
+      ? `<button class="mm-login tut-btn mm-fr-btn" data-mm="friends" title="${L('Arkadaşlar', 'Friends')}" aria-label="${L('Arkadaşlar', 'Friends')}">${FRIENDS_ICON}<span>${L('Arkadaşlar', 'Friends')}</span>${this.friendsMark()}</button>`
+      : '';
+    const newsBtn = `${lang}${back}${sup}${frBtn}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
@@ -1245,7 +1413,7 @@ export class MainMenu {
       : '';
     const sandbox = this.sandboxShown() ? this.sandboxBtn() : '';
     const body = this.tab === 'saves' && acc
-      ? `<div class="mm-saves">${this.saves.html()}</div>`
+      ? `<div class="mm-saves">${MULTI_ON ? this.rooms.html() : ''}${this.saves.html()}</div>`
       : this.tab === 'scores'
         ? `<div class="mm-saves">${this.board.html()}</div>`
         : `<div class="mm-body">
@@ -1314,7 +1482,7 @@ export class MainMenu {
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
-      </div>${this.sbOpen ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}`;
+      </div>${this.sbOpen ? this.sandboxPop() : ''}${this.natOpen && !this.gated() ? nationPickHtml(this.nation, era) : ''}${this.modeOpen && this.multiOffered() ? this.modePickHtml() : ''}`;
     const sbNext = this.el.querySelector<HTMLElement>('.sbx-body');
     if (sbNext && sbKeep && sbKeep.tab === sbNext.dataset.tab) sbNext.scrollTop = sbKeep.top;
     if (faKey) this.el.querySelector<HTMLElement>(`.mm-sbpop ${faKey}`)?.focus({ preventScroll: true });

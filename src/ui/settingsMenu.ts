@@ -10,7 +10,7 @@ import {
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
-import { EARLY, LOOKS } from '../edition';
+import { LOOKS } from '../edition';
 import { winterOn, xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
@@ -143,18 +143,18 @@ function graphics(): string {
     mapRow('effects'),
     LOOKS ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
-    EARLY ? sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
+    sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
       xmasSeason()
         ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
-    EARLY ? sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()),
+    sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
       xmasSeason()
         ? L('Haritanın her yerinde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada yılbaşı ağacı, hava üssünde küçük bir panayır', 'Snow across the whole map; holiday lights and wreaths on houses, a Christmas tree in town and a small fair at the airbase')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()) : '',
-    EARLY ? sw('snowfall', null, g.snowfall, L('Kar yağışı', 'Snowfall'),
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()),
+    sw('snowfall', null, g.snowfall, L('Kar yağışı', 'Snowfall'),
       winterOn()
         ? L('Kış haritasında kar ara sıra yağar, sonra diner; yağarken gök kapanır. Uzaktan bakınca söner.', 'On the winter map snow falls now and then, then stops; the sky turns grey while it snows. It fades when zoomed out.')
-        : L('Yalnız kış haritasında', 'Winter map only'), 'snowfall', !winterOn()) : '',
+        : L('Yalnız kış haritasında', 'Winter map only'), 'snowfall', !winterOn()),
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
 }

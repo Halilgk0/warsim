@@ -14,7 +14,6 @@ import { ArchBatch, archMaterial, cutList, cutParts, setArchLit } from './arch';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
 import { addSnow } from './snowPile';
-import { EARLY } from '../edition';
 import { winterOn } from '../ui/xmas';
 import { BOX, CYL, GABLE } from './props';
 import { shadedLambert } from './scenery';
@@ -80,7 +79,7 @@ export class FarmLayer {
       this.version = version;
       this.reset(spots);
     }
-    const winter = EARLY && winterOn();
+    const winter = winterOn();
     if (winter !== this.winter) {
       // Kış haritası açıldı ya da kapandı: yakın modeller biriken karla ya da karsız yeniden kurulur
       this.winter = winter;

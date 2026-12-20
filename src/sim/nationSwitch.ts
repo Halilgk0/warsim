@@ -109,13 +109,13 @@ function switchTeam(w: World, team: number, n: NationDef): { planes: number; ref
 }
 
 /**
- * Harekâtı ülkeye çevir: oyuncu seçtiği ülkeye, her bot oyuncudan ve birbirinden farklı rastgele bir ülkeye. Ülkesi olan taraf
- * (zaten çevrilmiş) atlanır.
+ * Harekâtı ülkeye çevir: seçen taraf (team: komutu veren oyuncu) seçtiği ülkeye, her bot ondan ve birbirinden farklı rastgele bir
+ * ülkeye. Ülkesi olan taraf (zaten çevrilmiş) atlanır; başka bir oyuncunun tarafına (yapay zekâ değil) dokunulmaz, o kendisi seçer.
  */
-export function switchCampaign(w: World, player: NationId): { planes: number; refund: number } {
-  const me = w.teams[w.playerTeam];
+export function switchCampaign(w: World, team: number, player: NationId): { planes: number; refund: number } {
+  const me = w.teams[team];
   const out = switchTeam(w, me.id, nationOf(player)!);
-  const bots = w.teams.filter((t) => t.id !== me.id && !t.nation);
+  const bots = w.teams.filter((t) => t.id !== me.id && !t.nation && t.ai);
   const picks = botNations(player, bots.length);
   bots.forEach((t, i) => switchTeam(w, t.id, nationOf(picks[i])!));
   if (w.setup) delete w.setup.mixed;
@@ -124,7 +124,7 @@ export function switchCampaign(w: World, player: NationId): { planes: number; re
   return out;
 }
 
-/** Oyuncu ülkesiz (karışık) harekâtta ve ülkeye geçmesi sorulabilir mi. */
-export function canSwitch(w: World): boolean {
-  return !!w.setup && !w.teams[w.playerTeam]?.nation;
+/** Taraf ülkesiz (karışık) harekâtta ve ülkeye geçmesi sorulabilir mi. */
+export function canSwitch(w: World, team: number): boolean {
+  return !!w.setup && !!w.teams[team] && !w.teams[team].nation;
 }

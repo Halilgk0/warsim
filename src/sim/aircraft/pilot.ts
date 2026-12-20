@@ -15,6 +15,7 @@ import { sigma } from '../atmosphere';
 import { groundLevel } from '../terrain';
 import { MAP_HALF } from '../mapData';
 import { G, UP, clamp } from '../../core/math';
+import * as dm from '../dmath';
 
 export interface FlyCommand {
   /** İstenen uçuş yönü (normalize edilmesi gerekmez). */
@@ -119,24 +120,30 @@ export function ridgeAlong(x: number, z: number, hx: number, hz: number, dist: n
   return max;
 }
 
+// Kaçışta denenen yön sapmaları (rad) ve kosinüs/sinüsleri (sabit, bir kez hesaplanır)
+const ESC_ANG = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI];
+const ESC_COS = ESC_ANG.map((a) => dm.cos(a));
+const ESC_SIN = ESC_ANG.map((a) => dm.sin(a));
+
 /** Yer koruması devredeyken kaçış yönü: en alçak araziye dön (dar vadide tırmanmak yerine geri dön). */
 function escapeHeading(ac: Aircraft, out: Vector3): void {
   let hx = ac.fwd.x;
   let hz = ac.fwd.z;
-  const l = Math.hypot(hx, hz);
+  const l = dm.hypot2(hx, hz);
   if (l < 1e-3) {
     hx = ac.upv.x;
     hz = ac.upv.z;
   }
-  const l2 = Math.hypot(hx, hz) || 1;
+  const l2 = dm.hypot2(hx, hz) || 1;
   hx /= l2;
   hz /= l2;
   let best = Infinity;
   let bx = hx;
   let bz = hz;
-  for (const ang of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
-    const c = Math.cos(ang);
-    const s = Math.sin(ang);
+  for (let i = 0; i < ESC_ANG.length; i++) {
+    const ang = ESC_ANG[i];
+    const c = ESC_COS[i];
+    const s = ESC_SIN[i];
     const ax = hx * c - hz * s;
     const az = hx * s + hz * c;
     // Dönüş maliyeti: aynı yükseklikte ise mevcut yönü tercih et
@@ -154,7 +161,7 @@ function escapeHeading(ac: Aircraft, out: Vector3): void {
 export function groundAhead(ac: Aircraft, dist: number): number {
   let hx = ac.fwd.x;
   let hz = ac.fwd.z;
-  const l = Math.hypot(hx, hz);
+  const l = dm.hypot2(hx, hz);
   if (l < 1e-3) return groundLevel(ac.pos.x, ac.pos.z);
   hx /= l;
   hz /= l;
@@ -189,6 +196,12 @@ const _desUp = new Vector3();
 const _tmp = new Vector3();
 const _upP = new Vector3();
 const _rightP = new Vector3();
+
+/** cos(atan2(y, x)) = x / √(x² + y²): yatış hatasının kosinüsü trigonometrisiz. İkisi de sıfıra çok yakınsa açıdan. */
+function cosOfAtan2(y: number, x: number, angle: number): number {
+  const h = Math.sqrt(x * x + y * y);
+  return h > 1e-150 ? x / h : dm.cos(angle);
+}
 
 export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   const s = ac.spec;
@@ -230,20 +243,28 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     if (f.y < 0) {
       // Tepki süresi: pilot gecikmesi + kanatları düzeltmek için gereken yuvarlanma
       const horiz = Math.sqrt(Math.max(1e-4, 1 - f.y * f.y));
-      const bank = Math.acos(clamp(u.y / horiz, -1, 1));
+      const bank = dm.acosFast(clamp(u.y / horiz, -1, 1));
       // Pike bombardımanında dikeye yakın dalışta yatış önemsiz: hangi yatışta çekilse burun kalkar
       const rr = Math.max(rollNow, 0.1);
       const T = 1.2 + (cmd.diveBrake && horiz < 0.5 ? 0 : bank / rr);
       // Yatış 90°'yi geçiyorken çekilemez: o sürede yol yerçekimiyle dikleşir (ağır kanatçıklı uçakta saniyelerce)
       const tInv = cmd.diveBrake ? 0 : Math.max(0, bank - Math.PI / 2) / rr;
-      const gam0 = Math.asin(clamp(-f.y, 0, 1));
-      const gamEnd = Math.min(Math.PI / 2, gam0 + ((G * horiz) / v) * tInv);
-      const sinAvg = (Math.sin(gam0) + Math.sin(gamEnd)) / 2;
+      // Dalış açısının sinüsü −f.y (sin(asin x) = x), kosinüsü √(1 − x²): yatış 90°'yi geçmiyorsa (tInv = 0) çıkış açısı
+      // dalış açısının kendisi, trigonometri gerekmez
+      const sin0 = clamp(-f.y, 0, 1);
+      let sinEnd = sin0;
+      let cosEnd = Math.sqrt(1 - sin0 * sin0);
+      if (tInv > 0) {
+        const gamEnd = Math.min(Math.PI / 2, dm.asin(sin0) + ((G * horiz) / v) * tInv);
+        sinEnd = dm.sin(gamEnd);
+        cosEnd = dm.cos(gamEnd);
+      }
+      const sinAvg = (sin0 + sinEnd) / 2;
       // Bu sürede dalış hızlanmaya devam eder; çıkış yarıçapı o hızla ve o hızdaki (Mach'la azalan) G ile hesaplanır
       const vEnd = v + G * sinAvg * T * 0.7;
       const pullG = Math.max(Math.min(availableG(ac, vEnd, fx.nMaxMul, false), s.nMax) - 1, 0.5);
       const radius = (vEnd * vEnd) / (G * pullG);
-      const altLoss = radius * (1 - Math.cos(gamEnd));
+      const altLoss = radius * (1 - cosEnd);
       const react = sinAvg * (v + vEnd) * 0.5 * T;
       let drop = altLoss + react;
       // Yan yatmış ya da sırtüstü dik dalışta iki çıkış var: düzelip çekmek ya da sırtüstüne yuvarlanıp yarım döngüyü
@@ -320,9 +341,9 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     }
   }
 
-  // --- İstenen yanal ivme
+  // --- İstenen yanal ivme (denetim açıları dm.acosFast / atan2Fast ile: |hata| < 2,2e-8 rad, her adımda her uçak)
   const cosT = clamp(f.dot(_d), -1, 1);
-  const theta = Math.acos(cosT);
+  const theta = dm.acosFast(cosT);
   _lat.copy(_d).addScaledVector(f, -cosT);
   if (_lat.lengthSq() < 1e-8) {
     if (cosT > 0) _lat.set(0, 0, 0);
@@ -373,6 +394,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   const Lmag = _L.length();
   let nCmd = Lmag / G;
   let rollErr = 0;
+  let rollCos = 1;
   let holdVert = false;
 
   // Pike dalışında istenen kaldırma çok küçükse (≈0,2 g altı) yönü belirsizdir; pilot onu kovalayıp
@@ -411,7 +433,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     // dönüşe göre kurulu; sınırla geniş dönen tek motorlu jet (Canberra, Il-28, Ar 234) eksene geç oturup pas geçiyor, tırmanamayıp
     // düşüyordu.
     const heavy = cmd.maxBank < Math.PI && !cmd.circuit;
-    if (heavy) maxBank = Math.min(maxBank, Math.max(Math.acos(1 / Math.max(nAvail * 0.9, 1)), 15 * (Math.PI / 180)));
+    if (heavy) maxBank = Math.min(maxBank, Math.max(dm.acosFast(1 / Math.max(nAvail * 0.9, 1)), 15 * (Math.PI / 180)));
     if (!push && maxBank < Math.PI && (!ac.groundAvoid || slowAvoid)) {
       _upP.set(0, 1, 0).addScaledVector(f, -f.y);
       if (_upP.lengthSq() > 1e-4) {
@@ -419,15 +441,16 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
         _rightP.crossVectors(f, _upP);
         const vert = _desUp.dot(_upP);
         const lat = _desUp.dot(_rightP);
-        const bank = Math.atan2(lat, vert);
+        const bank = dm.atan2Fast(lat, vert);
         if (Math.abs(bank) > maxBank) {
           const b = Math.sign(bank) * maxBank;
-          _desUp.copy(_upP).multiplyScalar(Math.cos(b)).addScaledVector(_rightP, Math.sin(b));
+          const cb = dm.cos(b);
+          _desUp.copy(_upP).multiplyScalar(cb).addScaledVector(_rightP, dm.sin(b));
           // Sınırlı yatışta en az seviyeli dönüş G'si: irtifa kaybetmeden döner. Alçalmak isterken (istenen kaldırmanın
           // dikey payı seviyeli uçuşunkinden az) dikey pay tutturulur, en az 1 G: fazla çekmek uçağı tırmandırıyordu
           // (B-57B bekleme paterninde alçalmak isterken 3,5 km'den 14 km'ye çıktı)
-          const level = 1 / Math.cos(b);
-          const nVert = _L.dot(_upP) / (G * Math.cos(b));
+          const level = 1 / cb;
+          const nVert = _L.dot(_upP) / (G * cb);
           // Ağır uçak dönüşte istenen dikey yolu tutar, fazlasını çekmez; yatarken de çekiş o anki yatışa göredir (yat → çek
           // payı gerekmez). İntikal başında 3° yatışta 1,8 G çeken Pe-8 70 m tırmanıp tutunma hızının altına düşüyordu.
           const cosNow = u.dot(_upP);
@@ -438,7 +461,10 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
         }
       }
     }
-    rollErr = Math.atan2(f.dot(_tmp.crossVectors(u, _desUp)), u.dot(_desUp));
+    const ry = f.dot(_tmp.crossVectors(u, _desUp));
+    const rx = u.dot(_desUp);
+    rollErr = dm.atan2Fast(ry, rx);
+    rollCos = cosOfAtan2(ry, rx, rollErr);
   } else {
     nCmd = u.dot(_L) / G;
   }
@@ -448,13 +474,16 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
     _upP.set(0, 1, 0).addScaledVector(f, -f.y);
     if (_upP.lengthSq() > 1e-4) {
       _upP.normalize();
-      rollErr = Math.atan2(f.dot(_tmp.crossVectors(u, _upP)), u.dot(_upP));
+      const ry = f.dot(_tmp.crossVectors(u, _upP));
+      const rx = u.dot(_upP);
+      rollErr = dm.atan2Fast(ry, rx);
+      rollCos = cosOfAtan2(ry, rx, rollErr);
       nCmd = u.dot(_L) / G;
     }
   }
 
   // Yatış tamamlanmadan tam çekme: hizalandıkça G artar (yat → çek)
-  if (!holdVert) nCmd *= Math.max(0, Math.cos(rollErr));
+  if (!holdVert) nCmd *= Math.max(0, rollCos);
   nCmd = clamp(nCmd, -maxG * 0.5, maxG);
 
   let throttle = 1;
