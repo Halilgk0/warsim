@@ -10,6 +10,7 @@
 // - pow: V8'in math::pow özel durumları + ieee754.cc legacy::pow (fdlibm); Node'da --no-use-std-math-pow ile Math.pow'a eşit.
 // - hypot2, hypot3: V8 Torque MathHypot (2 ve 3 bağımsız değişkenli hızlı yol).
 // - wave: yaklaşık sinüs (|hata| < 6e-8), yalnız davranıştaki yavaş salınımlar için; Math.sin'in karşılığı değil.
+// - acosFast, atan2Fast: yaklaşık (|hata| < 2,2e-8 rad), yalnız pilotun denetim açıları için.
 // Güncel Chrome'un Math.*'ından en çok 1 ULP ayrışır (girdilerin %0,1–14'ünde; motorlar.mjs tablosu). Simülasyonda
 // Math.sin/cos/tan/asin/acos/atan/atan2/exp/log/log2/pow/hypot ve ** yerine bunlar kullanılır.
 // Denetim: node tools/sim/calistir.mjs dmath_dene (Node'a karşı), node tools/sim/motorlar.mjs (Node ve tarayıcılarda aynı özet).
@@ -1291,6 +1292,57 @@ export function wave(x: number): number {
   else if (r < -W_HALF_PI) r = -W_PI - r;
   const r2 = r * r;
   return r + r * r2 * (W3 + r2 * (W5 + r2 * (W7 + r2 * (W9 + r2 * W11))));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Denetim açıları (Abramowitz-Stegun 4.4.46 ve 4.4.49 çokterimlileri)
+
+const AC0 = 1.570796305;
+const AC1 = -0.2145988016;
+const AC2 = 0.0889789874;
+const AC3 = -0.0501743046;
+const AC4 = 0.030891881;
+const AC5 = -0.0170881256;
+const AC6 = 0.0066700901;
+const AC7 = -0.0012624911;
+const QT2 = -0.3333314528;
+const QT4 = 0.1999355085;
+const QT6 = -0.1420889944;
+const QT8 = 0.1065626393;
+const QT10 = -0.07528964;
+const QT12 = 0.0429096138;
+const QT14 = -0.0161657367;
+const QT16 = 0.0028662257;
+
+/**
+ * Ucuz acos (|hata| < 2,2e-8 rad): pilotun hata açıları gibi denetim hesapları için; açının kendisi gereken yerde acos.
+ * √(1 − |x|) ile 7. dereceden çokterimli; yalnız toplama, çarpma ve karekök: her motorda aynı. |x| ≥ 1 ve NaN tam işleve
+ * gider (uçlar tam 0 ve π). Pilot her uçak için her adımda bir kez ediyordu; acos'un yarı süresi.
+ */
+export function acosFast(x: number): number {
+  const a = Math.abs(x);
+  if (!(a < 1)) return acos(x);
+  const p = Math.sqrt(1 - a) * (AC0 + a * (AC1 + a * (AC2 + a * (AC3 + a * (AC4 + a * (AC5 + a * (AC6 + a * AC7)))))));
+  return x < 0 ? W_PI - p : p;
+}
+
+/** atan(t), 0 ≤ t ≤ 1 (|hata| < 2e-8). */
+function atanUnit(t: number): number {
+  const t2 = t * t;
+  return t * (1 + t2 * (QT2 + t2 * (QT4 + t2 * (QT6 + t2 * (QT8 + t2 * (QT10 + t2 * (QT12 + t2 * (QT14 + t2 * QT16))))))));
+}
+
+/**
+ * Ucuz atan2 (|hata| < 2e-8 rad; acosFast gibi denetim açıları için, atan2'nin yarı süresinden az). Sıfır, sonsuz ve NaN
+ * girdiler tam işleve gider: işaret kuralları (±0, ±π) aynı kalır.
+ */
+export function atan2Fast(y: number, x: number): number {
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  if (!(ax > 0 && ay > 0 && ax < Infinity && ay < Infinity)) return atan2(y, x);
+  let r = ay <= ax ? atanUnit(ay / ax) : W_HALF_PI - atanUnit(ax / ay);
+  if (x < 0) r = W_PI - r;
+  return y < 0 ? -r : r;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

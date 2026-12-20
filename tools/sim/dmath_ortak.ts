@@ -81,8 +81,9 @@ const UNARY: Record<string, { f: (x: number) => number; m: (x: number) => number
   exp: { f: dm.exp, m: Math.exp, gen: mix([genUnit, genMid, (r) => sym(r) * 750, genSmall, genBits, (r) => sym(r) * 40]) },
   log: { f: dm.log, m: Math.log, gen: mix([genPos, genNear1, genBits, genHuge, genMid, genSmall]) },
   log2: { f: dm.log2, m: Math.log2, gen: mix([genPos, genNear1, genBits, genHuge, genMid, genSmall, (r) => 2 ** ((r() % 2098) - 1074)]) },
-  // Yaklaşık sinüs (salınımlar için): Math.sin'den ayrışması beklenir, özeti motorlarda aynı olmalı
+  // Yaklaşık sinüs (salınımlar için) ve denetim açıları: Math.*'tan ayrışmaları beklenir, özetleri motorlarda aynı olmalı
   wave: { f: dm.wave, m: Math.sin, gen: mix([genUnit, genMid, (r) => sym(r) * 1e6]) },
+  acosFast: { f: dm.acosFast, m: Math.acos, gen: mix([genUnit, genUnit, genSmall, genNear1, genBits, (r) => -1 + u01(r) * 2 ** -(r() % 53)]) },
 };
 
 const POW_EXPS = [1.3, 1.6, 0.75, 6, 1.8, 4.2559, 1.5, 4, 0.19, -1.5, 2, 0.5, 3, -1, -2, 1 / 3, 2.5, 0.25, 5.2559];
@@ -187,6 +188,7 @@ export function dmathCompare(n: number, only?: string[]): FnReport[] {
   }
   const pairs: [string, (a: number, b: number) => number, (a: number, b: number) => number, (r: () => number) => [number, number]][] = [
     ['atan2', dm.atan2, Math.atan2, genPair2],
+    ['atan2Fast', dm.atan2Fast, Math.atan2, genPair2],
     ['pow', dm.pow, Math.pow, genPowPair],
     ['hypot2', dm.hypot2, Math.hypot, genPair2],
   ];

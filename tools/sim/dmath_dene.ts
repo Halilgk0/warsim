@@ -2,7 +2,7 @@
 // src/sim/dmath.ts'i Node'un Math.*'ı ile bit bit karşılaştırır (NaN'ler eşit, ±0 ayrı). Node'un V8'inde tan, asin, acos, atan,
 // atan2, exp, log, log2, hypot 0 ayrışma vermeli. sin/cos Chrome'un glibc kopyasıdır (Node fdlibm kullanır: ayrışma beklenir,
 // Chromium'a karşı denetim tools/sim/motorlar.mjs); pow V8 13'ten beri platformun std::pow'u (son bitte ayrışma beklenir).
-// wave yaklaşık sinüstür (|hata| < 6e-8): Math.sin'den ayrışır, yalnız özeti önemli.
+// wave (|hata| < 6e-8), acosFast ve atan2Fast (< 2,2e-8 rad) yaklaşıktır: Math.*'tan ayrışırlar, yalnız özetleri önemli.
 // Özet sütunu her motorda aynı çıkmalı (motorlar.mjs aynı girdilerle tarayıcılarda da hesaplar).
 import { dmathCompare } from './dmath_ortak';
 
