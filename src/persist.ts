@@ -124,7 +124,11 @@ function setAccount(acc: Account | null, token: string | null): void {
 /** Açık hesabın sunucudan gelen yeni hâli. İstek sürerken çıkış yapıldıysa ya da başka hesaba geçildiyse yok sayılır. */
 function adopt(acc: Account): void {
   const now = currentAccount();
-  if (authToken() && (!now || (now.key === acc.key && now.created === acc.created))) setAccount(acc, authToken());
+  if (!authToken() || (now && (now.key !== acc.key || now.created !== acc.created))) return;
+  // Haber izi yalnız büyür: sunucuya henüz ulaşmamış iz (markNewsSeen, PATCH yolda) yanıttaki eski listeyle silinmesin;
+  // silinince bir kez açılan pencere yeniden açılıyordu (2026-12-21)
+  const local = now?.newsSeen?.filter((id) => !acc.newsSeen?.includes(id)) ?? [];
+  setAccount(local.length ? { ...acc, newsSeen: [...(acc.newsSeen ?? []), ...local] } : acc, authToken());
 }
 
 /** Hesabı değiştiren istek: yanıttaki hesap benimsenir (hata yanıtında gelirse de: istemci geride kalmıştır). */
