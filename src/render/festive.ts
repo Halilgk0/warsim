@@ -1536,12 +1536,17 @@ function placeSleigh(spec: AircraftSpec | undefined, sv: Survey, sl: Slices, gla
     ref[i] = w.length ? w[w.length >> 1] : NaN;
   }
   const blocked = new Uint8Array(n);
-  const block = (za: number, zb: number, why = 1) => {
-    for (let i = Math.max(0, Math.ceil((za - z0) / dz)); i <= Math.min(n - 1, Math.floor((zb - z0) / dz)); i++) blocked[i] = blocked[i] || why;
+  // İkinci arama için: dar açılı silahın atış alanı sayılmaz, yalnız yuvası (bkz. aşağıda geçişler)
+  const loose = new Uint8Array(n);
+  const block = (za: number, zb: number, why = 1, both = true) => {
+    for (let i = Math.max(0, Math.ceil((za - z0) / dz)); i <= Math.min(n - 1, Math.floor((zb - z0) / dz)); i++) {
+      blocked[i] = blocked[i] || why;
+      if (both) loose[i] = loose[i] || why;
+    }
   };
   for (let i = 0; i < n; i++) {
     const z = z0 + i * dz;
-    if (Number.isNaN(top[i]) || Number.isNaN(ref[i])) blocked[i] = 1;
+    if (Number.isNaN(top[i]) || Number.isNaN(ref[i])) blocked[i] = loose[i] = 1;
     else if (top[i] - ref[i] > 0.1) block(z - 0.3, z + 0.3, 2);
   }
   // Sırttaki taretler ve silahlar. Dönen taret: namluların döndüğü daire (1,35 m) boş kalır. Dar açılı silah (B-17'nin telsizci
@@ -1557,8 +1562,9 @@ function placeSleigh(spec: AircraftSpec | undefined, sv: Survey, sl: Slices, gla
       continue;
     }
     const reach = Math.min(4.5, Math.max(1.35, 1.6 / Math.tan((Math.max(5, t.pitchMin) * Math.PI) / 180)));
-    if (Math.cos((t.yaw * Math.PI) / 180) < 0) block(tz - reach, tz + 0.4, 3);
-    else block(tz - 0.4, tz + reach, 3);
+    block(tz - 0.4, tz + 0.4, 3);
+    if (Math.cos((t.yaw * Math.PI) / 180) < 0) block(tz - reach, tz + 0.4, 3, false);
+    else block(tz - 0.4, tz + reach, 3, false);
   }
   // Camın eksenden en yakın üst noktası (|x|): kızağın eni bunun 35 cm içinde kalmalı
   const gx = new Float32Array(n).fill(Infinity);
@@ -1592,99 +1598,107 @@ function placeSleigh(spec: AircraftSpec | undefined, sv: Survey, sl: Slices, gla
   const why: Record<string, number> = { blk: 0, kayak: 0, egri: 0, hacim: 0 };
   const M = new THREE.Matrix4();
   const q = new THREE.Vector3();
-  for (const [f, c] of tries) {
-    const size = f * (0.55 + 0.45 * c);
-    if (size <= bestScore) break;
-    const k = k0 * f;
-    const half = (SLEIGH.width / 2) * k;
-    const xr = SLEIGH.runnerX * k;
-    const zf = SLEIGH.front * k * c;
-    const zb = SLEIGH.back * k * c;
-    const cands: number[] = [];
-    for (let i = 0; i < n; i++) cands.push(z0 + i * dz);
-    cands.sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref));
-    for (const zc of cands) {
-      const ia = Math.floor((zc + zb - 0.15 - z0) / dz);
-      const ib = Math.ceil((zc + zf + 0.15 - z0) / dz);
-      if (ia < 0 || ib >= n) continue;
-      let ok = true;
-      for (let i = ia; i <= ib && ok; i++) if (blocked[i] || gx[i] < half + 0.35) ok = false;
-      if (!ok) {
-        why.blk++;
-        continue;
-      }
-      // Kızağın altı: taban (y = 0,34, eni boyunca) sırtın, kayaklar (y = 0,02) yanlardaki gövdenin üstünde kalır. Yuvarlak sırtta
-      // taban sırta oturur, kayaklar yanlarda kısa ayaklarla gövdeye iner; geniş sırtta kayaklar gövdeye basar. pts: kızağın
-      // dibinin olması gereken en düşük yer; side: kayakların altındaki gövde.
-      const pts: [number, number][] = [];
-      const side: [number, number][] = [];
-      const floorGap: [number, number][] = [];
-      for (let z = zc + zb; z <= zc + zf + 1e-6 && ok; z += 0.1) {
-        const i = Math.round((z - z0) / dz);
-        const u = (z - zc) / (k * c);
-        const yl = sl.edgeY(xr, z, 0.04, true);
-        const yr = sl.edgeY(-xr, z, 0.04, true);
-        if (yl === null || yr === null || yl < ref[i] - 1.1 || yr < ref[i] - 1.1) {
-          ok = false;
-          break;
+  // İki geçiş. İlki yukarıdaki kurallarla; yeri bulunan uçak orada kalır. Bulunamazsa (B-17E: kanat üstü kısa ve anten teli alçak,
+  // telsiz odasının arkası telsizci silahının alanı) ikincisinde dar açılı silahın atış alanı sayılmaz (yuvası ve namlusu yine boş
+  // kalır) ve yayvan sırtta taban açıklığı 0,36 k'ye kadar kabul edilir (kayaklar sırtın hemen altına basar, ayaklar yine kısa).
+  for (const pass of [0, 1]) {
+    const blk = pass ? loose : blocked;
+    const lim = pass ? 0.36 : 0.3;
+    for (const [f, c] of tries) {
+      const size = f * (0.55 + 0.45 * c);
+      if (size <= bestScore) break;
+      const k = k0 * f;
+      const half = (SLEIGH.width / 2) * k;
+      const xr = SLEIGH.runnerX * k;
+      const zf = SLEIGH.front * k * c;
+      const zb = SLEIGH.back * k * c;
+      const cands: number[] = [];
+      for (let i = 0; i < n; i++) cands.push(z0 + i * dz);
+      cands.sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref));
+      for (const zc of cands) {
+        const ia = Math.floor((zc + zb - 0.15 - z0) / dz);
+        const ib = Math.ceil((zc + zf + 0.15 - z0) / dz);
+        if (ia < 0 || ib >= n) continue;
+        let ok = true;
+        for (let i = ia; i <= ib && ok; i++) if (blk[i] || gx[i] < half + 0.35) ok = false;
+        if (!ok) {
+          why.blk++;
+          continue;
         }
-        const ys = Math.max(yl, yr);
-        let need = u <= 1.62 ? ys + 0.022 * k : -Infinity;
-        if (u >= -1.62 && u <= 1.1) {
-          need = Math.max(need, top[i] - 0.34 * k + 0.015);
-          floorGap.push([z - zc, top[i]]);
+        // Kızağın altı: taban (y = 0,34, eni boyunca) sırtın, kayaklar (y = 0,02) yanlardaki gövdenin üstünde kalır. Yuvarlak sırtta
+        // taban sırta oturur, kayaklar yanlarda kısa ayaklarla gövdeye iner; geniş sırtta kayaklar gövdeye basar. pts: kızağın
+        // dibinin olması gereken en düşük yer; side: kayakların altındaki gövde.
+        const pts: [number, number][] = [];
+        const side: [number, number][] = [];
+        const floorGap: [number, number][] = [];
+        for (let z = zc + zb; z <= zc + zf + 1e-6 && ok; z += 0.1) {
+          const i = Math.round((z - z0) / dz);
+          const u = (z - zc) / (k * c);
+          const yl = sl.edgeY(xr, z, 0.04, true);
+          const yr = sl.edgeY(-xr, z, 0.04, true);
+          if (yl === null || yr === null || yl < ref[i] - 1.1 || yr < ref[i] - 1.1) {
+            ok = false;
+            break;
+          }
+          const ys = Math.max(yl, yr);
+          let need = u <= 1.62 ? ys + 0.022 * k : -Infinity;
+          if (u >= -1.62 && u <= 1.1) {
+            need = Math.max(need, top[i] - 0.34 * k + 0.015);
+            floorGap.push([z - zc, top[i]]);
+          }
+          if (need > -Infinity) pts.push([z - zc, need]);
+          side.push([z - zc, ys]);
         }
-        if (need > -Infinity) pts.push([z - zc, need]);
-        side.push([z - zc, ys]);
+        if (!ok || pts.length < 6) {
+          why.kayak++;
+          continue;
+        }
+        // Kızağın dip çizgisi: en küçük kareler, sonra en yüksek gereğe değecek kadar yukarı
+        let sx = 0;
+        let sy = 0;
+        let sxx = 0;
+        let sxy = 0;
+        for (const [x, y] of pts) {
+          sx += x;
+          sy += y;
+          sxx += x * x;
+          sxy += x * y;
+        }
+        const m = pts.length;
+        const slope = Math.max(-0.12, Math.min(0.12, (m * sxy - sx * sy) / Math.max(1e-9, m * sxx - sx * sx)));
+        let y0 = (sy - slope * sx) / m;
+        let lift = -Infinity;
+        for (const [x, y] of pts) lift = Math.max(lift, y - (y0 + slope * x));
+        y0 += lift;
+        // Ayaklar (kayaktan gövdeye) ve taban ile sırt arası çok açılmasın: kızak gövdeye oturmuş görünsün
+        let gap = 0;
+        for (const fz of [-1.25, -0.25, 0.75]) {
+          const x = fz * k * c;
+          let ys = -Infinity;
+          for (const [sx_, y] of side) if (Math.abs(sx_ - x) < 0.06) ys = Math.max(ys, y);
+          if (ys > -Infinity) gap = Math.max(gap, y0 + slope * x - ys);
+        }
+        let lift2 = 0;
+        for (const [x, y] of floorGap) lift2 = Math.max(lift2, y0 + slope * x + 0.34 * k - y);
+        if (gap > 0.3 * k || lift2 > lim * k) {
+          why.egri++;
+          continue;
+        }
+        // Kızağın hacmi uçağın hiçbir yüzeyine (anten teli, namlu, taret kubbesi, kuyruk) değmesin
+        M.makeRotationX(-Math.atan(slope)).scale(V(k, k, k * c)).setPosition(0, y0, zc);
+        if (SLEIGH_PROBES.some(([px, py, pz, r]) => (q.set(px, py, pz).applyMatrix4(M), full.near(q.x, q.y, q.z, r * k)))) {
+          why.hacim++;
+          continue;
+        }
+        const score = size - (0.8 * Math.abs(zc - pref)) / sv.len;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { zc, y0, slope, k, c };
+        }
+        break;
       }
-      if (!ok || pts.length < 6) {
-        why.kayak++;
-        continue;
-      }
-      // Kızağın dip çizgisi: en küçük kareler, sonra en yüksek gereğe değecek kadar yukarı
-      let sx = 0;
-      let sy = 0;
-      let sxx = 0;
-      let sxy = 0;
-      for (const [x, y] of pts) {
-        sx += x;
-        sy += y;
-        sxx += x * x;
-        sxy += x * y;
-      }
-      const m = pts.length;
-      const slope = Math.max(-0.12, Math.min(0.12, (m * sxy - sx * sy) / Math.max(1e-9, m * sxx - sx * sx)));
-      let y0 = (sy - slope * sx) / m;
-      let lift = -Infinity;
-      for (const [x, y] of pts) lift = Math.max(lift, y - (y0 + slope * x));
-      y0 += lift;
-      // Ayaklar (kayaktan gövdeye) ve taban ile sırt arası çok açılmasın: kızak gövdeye oturmuş görünsün
-      let gap = 0;
-      for (const fz of [-1.25, -0.25, 0.75]) {
-        const x = fz * k * c;
-        let ys = -Infinity;
-        for (const [sx_, y] of side) if (Math.abs(sx_ - x) < 0.06) ys = Math.max(ys, y);
-        if (ys > -Infinity) gap = Math.max(gap, y0 + slope * x - ys);
-      }
-      let lift2 = 0;
-      for (const [x, y] of floorGap) lift2 = Math.max(lift2, y0 + slope * x + 0.34 * k - y);
-      if (gap > 0.3 * k || lift2 > 0.3 * k) {
-        why.egri++;
-        continue;
-      }
-      // Kızağın hacmi uçağın hiçbir yüzeyine (anten teli, namlu, taret kubbesi, kuyruk) değmesin
-      M.makeRotationX(-Math.atan(slope)).scale(V(k, k, k * c)).setPosition(0, y0, zc);
-      if (SLEIGH_PROBES.some(([px, py, pz, r]) => (q.set(px, py, pz).applyMatrix4(M), full.near(q.x, q.y, q.z, r * k)))) {
-        why.hacim++;
-        continue;
-      }
-      const score = size - (0.8 * Math.abs(zc - pref)) / sv.len;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { zc, y0, slope, k, c };
-      }
-      break;
     }
+    if (best) break;
   }
   if (sleighDebug) sleighDebug.why = why;
   return best;
