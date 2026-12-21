@@ -1653,11 +1653,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
     görünüyordu). Boynuzlar ön camın önünde, burnun sırtında. Yoklama tam kesitlerle (`festive.ts` `fullSlicesOf`: gövde, cam ve
     `ModelShape.details`: anten direği ve teli, namlu, pitot, pervane; eskiden bunlar görünmüyordu, kızak telin içinden geçiyordu).
-    Kızak (efsanevi, `kizak`): yalnız kanat açıklığı en az 24 m bombardımanlara (`sleighFits`: B-17G, Lancaster, Halifax, Pe-8, B-29,
+    Kızak (efsanevi, `kizak`): yalnız kanat açıklığı en az 24 m bombardımanlara (`sleighFits`: B-17E, Lancaster, Halifax, Pe-8, B-29,
     He 177, G4M2). Yeri `placeSleigh`: sırtta, tareti tutmaz (tam dönen taret ±1,35 m; sınırlı açılı tarette namlunun en dik açısına göre
     ileri ya da geri uzanan alan), cam ve anten teli dışında (`SLEIGH_PROBES` hacim yoklaması); sığana dek boyu (k) ve uzunluğu (c)
-    küçülür, kanat kökü ortasına yakın yer seçilir. Uçağın altına bir şey eklenmez (bomba kapakları, takım, park). B-17 taretler yüzünden
-    en küçük (k 0,68). Kırpma ölçümü (`yilbasi2/olc.cjs`, `SKINS=geyik,kizak`): gömülü yalnız boynuz dibi (10–16 cm, bilerek), jette
+    küçülür, kanat kökü ortasına yakın yer seçilir. Uçağın altına bir şey eklenmez (bomba kapakları, takım, park). Yer çıkmazsa ikinci arama: dar açılı
+    silahın atış alanı sayılmaz (yuvası ve namlusu boş kalır), yayvan sırtta taban açıklığı 0,36 k; ilk aramada yeri bulunan uçak değişmez.
+    B-17E (2026-12-21): kanat üstü kısa, anten teli alçak; kızak telsiz kapağının arkasında, bel bölümünde tam boy (k 1,19; eski B-17G
+    taretler arasında k 0,68 idi). Telsizci silahı alçak açıyla geriye ateş ederken mermisi kızaktan geçebilir. Kırpma ölçümü (`yilbasi2/olc.cjs`, `SKINS=geyik,kizak`): gömülü yalnız boynuz dibi (10–16 cm, bilerek), jette
     burun küresinin arkası, kızak ayakları (4–7 cm).
     Özel patlama (`render/festiveFx.ts`, `gameRenderer.ts` `festiveBoom`): oyuncunun takımındaki uçak efsanevi görünümüyle düşünce
     olağan patlamanın içine karışır; olaylar `airExplosion`/`crash` uçak kimliğini ve takımını taşır (`world.ts`). Yılbaşı gecesi: çekirdekte
