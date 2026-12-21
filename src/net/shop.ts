@@ -20,6 +20,11 @@ export const SHOP_SLOTS = 4;
 export const SHOP_ROLLS = 1;
 /** Görünümün fiyatı, hangar anahtarıyla (2026-12-17, kullanıcı). */
 export const KEY_COST: Readonly<Record<Rarity, number>> = { yaygin: 1, siradisi: 2, nadir: 3, destansi: 3, efsanevi: 4 };
+/**
+ * Hoş geldin hediyesi (2026-12-21, kullanıcı: "oyuna giren herkese 5 anahtar"): ana oyunda her hesaba bir kez, görevler sunucudan ilk
+ * istendiğinde (worker/index.ts welcomeGift). Erken erişimin ayrı cüzdanına verilmez (orada her hesaba 30).
+ */
+export const WELCOME_KEYS = 5;
 
 const DAY = 86_400_000;
 /** Türkiye saati: UTC+3, yaz saati yok. */

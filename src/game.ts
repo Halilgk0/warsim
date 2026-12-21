@@ -84,7 +84,7 @@ import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
 import { GlLost, takeResumeId } from './ui/glLost';
 import { QUESTS_ON, QuestTracker } from './questTracker';
-import { claimSanta, flushQuests, onQuests } from './questStore';
+import { claimSanta, flushQuests, onQuests, onWelcomeGift } from './questStore';
 import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
@@ -180,6 +180,7 @@ export class Game {
   readonly ads = new AdBox({
     support: (level) => this.support.open(level),
     feedback: () => this.feedback.open(),
+    quests: () => this.questBox.open(this.mode !== 'menu'),
   });
   readonly news = new NewsView();
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
@@ -348,6 +349,13 @@ export class Game {
     };
     onQuests(() => {
       if (this.mode === 'menu') this.menu.syncQuests();
+    });
+    // Hoş geldin hediyesi (ana oyunda her hesaba bir kez, net/shop.ts WELCOME_KEYS): sunucu verdiği yanıtta söyler
+    onWelcomeGift((n) => {
+      const text = L(`Hoş geldin hediyesi: hesabına ${n} hangar anahtarı eklendi. Günlük mağazadan yılbaşı görünümü alabilirsin.`,
+        `Welcome gift: ${n} hangar keys have been added to your account. Spend them on holiday looks in the daily shop.`);
+      if (this.mode === 'menu') this.menu.note(text, true);
+      else this.toast(text);
     });
     // Oyunun içinde görev bitince kısa bildirim (anahtarı duraklatma menüsünden alınır)
     watchQuestDone((title) => {
@@ -1148,7 +1156,7 @@ export class Game {
     const name = rankName(rank);
     this.menu.note(rank > contribRank(seen)
       ? L(`Yeni rütbe: ${name}! Geri bildirimin onaylandı, katkı puanın ${points} oldu.`, `New rank: ${name}! Your feedback was approved; you now have ${points} contribution points.`)
-      : L(`Geri bildirimin onaylandı: +${points - seen} katkı puanı (toplam ${points}).`, `Your feedback was approved: +${points - seen} contribution points (${points} in total).`));
+      : L(`Geri bildirimin onaylandı: +${points - seen} katkı puanı (toplam ${points}).`, `Your feedback was approved: +${points - seen} contribution points (${points} in total).`), true);
   }
 
   /**

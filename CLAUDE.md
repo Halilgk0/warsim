@@ -1075,9 +1075,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
   - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`; Japon uçakları ve beş hangar tanıtımları
-    2026-12-11'de kalktı, kullanıcı kararı): yılbaşı habercisi (`radar`, 2026-12-11; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz: radarda kanatsız
-    temas ve soğuk hava dalgası, Noel Baba kızağına adı anılmadan atıf; görsel dosyasız radar ekranı, style.css `.ad-radar`), destekçi paketi, soğuk hava dalgası (`cold`, 2026-12-11; aynı kural; ana menünün harita
-    görüntüsü `ansiklopedi/arka.webp` üstünde kuzeyden inen soğuk cephe, eksiye dönen sıcaklıklar, style.css `.ad-cold`), sandbox için iki tanıtım
+    2026-12-11'de kalktı, kullanıcı kararı; radar ve soğuk hava tanıtımları 2026-12-21'de kış yayınıyla kalktı): günlük görev hatırlatıcısı (`quests`,
+    2026-12-21: biten görev hangar anahtarı, anahtarla günlük mağazadan görünüm; hesapta bekleyen anahtar ya da bugünkü ilerleme; düğme Günlük görevler
+    penceresini açar, misafire giriş orada; görsel `public/news/reklam-gorev.webp`, hangarda kızaklı B-17E; görevler kapalı sitede atlanır), destekçi paketi,
+    arkadaşlarla oyna (`friends`, 2026-12-21: oda kur, en çok 5 taraf, "Şimdi gir", ayrılanın üssü 24 saat korumada; görsel `reklam-arkadas.webp`, ışıklı iki
+    Spitfire; düğme yalnız kapatır), sandbox için iki tanıtım
     (aşağıda), geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
@@ -1695,7 +1697,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `offer_gone`; anahtar yetmezse 402 `need`/`have`; aynı görünüm iki kez ödenmez, aynı anda gelen istekler de), `/shop/roll`.
       Her anahtar hareketi `key_ledger`'da. Erken erişim sitesinin cüzdanı ayrı (2026-12-18, kullanıcı: orada alınanlar ana oyuna
       geçmez; `worker/index.ts` `wallet`): hesapta `erken_keys` (her hesaba 30), `erken_looks_rev`, `erken_shop_roll`; dört tabloda eksi hesap
-      numarası (`wid`). Erken erişimde bu uçlar yalnız 3. seviyeye (`need_tier`), anahtar satın alınmaz. İstemci `looksSync.ts` (son liste cihazda `warsim.gorunum.hesap`: internetsizken uçaklar
+      numarası (`wid`). Erken erişimde bu uçlar yalnız 3. seviyeye (`need_tier`), anahtar satın alınmaz. Hoş geldin hediyesi (2026-12-21, kullanıcı):
+      ana oyunda her hesaba bir kez 5 anahtar (`net/shop.ts` `WELCOME_KEYS`), `GET /quests` ilk istendiğinde (`welcomeGift`; `quest_claims` gün 0
+      'hosgeldin', defterde 'gift'); yanıtta `gift`, oyun ana menüde ya da oyunda bildirir (`questStore.ts` `onWelcomeGift`). Erken erişime verilmez. İstemci `looksSync.ts` (son liste cihazda `warsim.gorunum.hesap`: internetsizken uçaklar
       görünümleriyle uçar), bakiye `hangarKeys.ts` (simge `public/magaza/anahtar.webp`, `anahtar-kucuk.webp`: kullanıcının seçtiği sade
       yeşil jet motoru anahtarı; çizim `tools/uretim/anahtar/oge3.py`). Yönetici: `node tools/admin.mjs anahtar "Ad" 2 "neden"` (−2 düşer).
     - Pencere `ui/shop.ts` (`.sh-win`): gece hangarının cephesi, dört bölme (en nadiri geniş bölmede; nadirlik arka duvarı yıkayan ışığın

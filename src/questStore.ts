@@ -46,6 +46,8 @@ interface Reply {
   today: number;
   days: QuestDayState[];
   account: Account;
+  /** Hoş geldin hediyesi: bu istek hesaba verdiyse anahtar sayısı (worker/index.ts welcomeGift, yalnız GET /quests). */
+  gift?: number;
 }
 
 let store: Store | null = null;
@@ -56,6 +58,7 @@ let lastSend = 0;
 let sending: Promise<void> | null = null;
 let fetching: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const giftListeners = new Set<(keys: number) => void>();
 
 const whoOf = (a: Account): string => `${a.key}:${a.created}`;
 
@@ -182,6 +185,12 @@ export function stampQuest(day: number, id: string): void {
   markDirty();
 }
 
+/** Hoş geldin hediyesi hesaba eklenince (ana oyunda her hesaba bir kez; net/shop.ts WELCOME_KEYS). Dinlemeyi bırakan işlev döner. */
+export function onWelcomeGift(f: (keys: number) => void): () => void {
+  giftListeners.add(f);
+  return () => giftListeners.delete(f);
+}
+
 /** Görevler değişince (sayaç, sunucu yanıtı, gün). Dinlemeyi bırakan işlev döner. */
 export function onQuests(f: () => void): () => void {
   listeners.add(f);
@@ -283,6 +292,7 @@ export function refreshQuests(): Promise<void> {
     try {
       const r = await api<Reply>('GET', '/quests');
       if (store === s) adopt(s, r);
+      if (r.gift) for (const f of giftListeners) f(r.gift);
     } catch {
       /* bağlantı yok: cihazdaki hâl */
     } finally {
