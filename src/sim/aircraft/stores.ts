@@ -960,7 +960,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // ---------------------------------------------------------- son pervaneliler
   seafury: {
-    maxLoad: 1000, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.3 }), R(6, { at: 0.6 })],
+    maxLoad: 1000, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.42 }), R(6, { at: 0.6 })],
     presets: [
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },

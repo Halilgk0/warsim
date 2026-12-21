@@ -90,7 +90,10 @@ STYLES = {
     # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night)
     'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
     # Sea Fury FB.11: Extra Dark Sea Grey üst yarı, Sky yanların altı ve altlar
-    'seafury': dict(scheme='plain', top=0x434B50, under=0xC4C8A4, demarc=0.05, cowl=0.5),
+    # Kore (1950–53): ayrım yüksekte (sırt ve kanat üstleri), dikey kuyruk da Sky; kanatlarda ve arka gövdede siyah-beyaz tanıma
+    # şeritleri, kanat köklerinde siyah basma yeri, egzozun arkasında isli levha, kanat katlama dikişi
+    'seafury': dict(scheme='plain', top=0x434B50, under=0xC4C8A4, demarc=0.72, pos_demarc=0.5, cowl=-0.15, fin_upper=0.0, wear=0.4,
+                    stripes=((2.79, 4.49), (-5.45, -3.42)), walkway=(0.70, 1.07), exh_panel=(0.60, 0.435, 0.48, -0.27, 0.42), fold=2.64),
     # Alman bombardıman ve pike: RLM 70 / 71 kıymık, RLM 65 alt
     'ju87d': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.05, cowl=0.6, cell=1.7, walk_both=True, spats=(1.46, -2.02)),
     # Hs 129 B-2 (Doğu Cephesi): kıymık desen, kuyruğun önünde sarı gövde bandı; burnun ucu ve kanat uçlarının altı sarı (aşağıda)
@@ -989,6 +992,23 @@ else:
         cav = np.maximum(cav, g)
         if not ww:
             H -= 0.00018 * RG * rivet_row(ax, d, 0.045) * wing
+    if ST.get('fold') is not None:
+        # Kanat katlama yeri (gemi uçağı, fold: açıklıkta x): kanat ve flap boyunca derin dikiş, iki yanında perçin
+        d = ax - ST['fold']
+        g = seam(d, 0.0035) * (wing | flp)
+        H -= 0.0009 * SG * g
+        cav = np.maximum(cav, g)
+        H -= 0.00018 * RG * rivet_row(z, d, 0.04, offs=(-0.03, 0.03)) * (wing | flp)
+    if ST.get('exh_panel'):
+        # Egzoz levhasının kenar dikişi ve vidaları (exh_panel: ön kenarın alt ve üst z'si, boy, alt ve üst y; renk aşağıda)
+        zb_, zt_, el_, yb_, yt_ = ST['exh_panel']
+        zf_ = zb_ + (zt_ - zb_) * (y - yb_) / (yt_ - yb_)
+        e_ = np.minimum.reduce([np.abs(z - zf_), np.abs(z - zf_ + el_), np.abs(y - yb_), np.abs(y - yt_)])
+        in_ = (z < zf_ + 0.004) & (z > zf_ - el_ - 0.004) & (y > yb_ - 0.004) & (y < yt_ + 0.004) & fus
+        g = seam(e_) * in_
+        H -= 0.0006 * SG * g
+        cav = np.maximum(cav, g)
+        H -= 0.00016 * RG * rivet_row(y + z, e_ - 0.014, 0.05, offs=(0.0,)) * in_
     if ww:
         H += 0.0004 * (fbm(x * 5, y * 5, z * 5, 3) - 0.5) * wing
     else:
@@ -1384,6 +1404,31 @@ if RK not in LEGACY:
     if ST.get('nose_col') is not None:
         # Kaportanın önünde renkli halka (alay işareti): z'si verilen yerden gövdenin en ön kesitine dek
         col = np.where((fus2 & (z2 > ST['nose_col'][0]) & (z2 < Z1 + 0.02))[..., None], lin(ST['nose_col'][1]), col)
+    if ST.get('walkway'):
+        # Kanat kökünde siyah kaymaz basma yeri (walkway: açıklıkta x0, x1), hücumdan firara üst yüz; pürüzlü, mat
+        wk0, wk1 = ST['walkway']
+        wkm = wg2 & (np.abs(x2) > wk0) & (np.abs(x2) < wk1) & (ny2 > 0.2)
+        col = np.where(wkm[..., None], lin(0x1C1D1F) * (0.8 + 0.4 * fbm(x2 * 30, y2 * 30, z2 * 30, 2))[..., None], col)
+    if ST.get('stripes'):
+        # Siyah-beyaz tanıma şeritleri (Kore'deki İngiliz ve Avustralya donanma uçakları): kanatta açıklıkta (x0, x1), gövdede
+        # boyda (z0, z1) beşer eşit bant, beyazla başlar; altta ve üstte, kumanda yüzeyleri dahil
+        (sx0, sx1), (sz0, sz1) = ST['stripes']
+        ws_ = wg2 & (np.abs(x2) > sx0) & (np.abs(x2) < sx1)
+        wb_ = np.floor((np.abs(x2) - sx0) / (sx1 - sx0) * 5).astype(np.int64)
+        fs_ = fus2 & (z2 > sz0) & (z2 < sz1)
+        fb_ = np.floor((z2 - sz0) / (sz1 - sz0) * 5).astype(np.int64)
+        for m_, b_ in ((ws_, wb_), (fs_, fb_)):
+            col = np.where((m_ & (b_ % 2 == 0))[..., None], lin(0xE2E2DC), col)
+            col = np.where((m_ & (b_ % 2 == 1))[..., None], lin(0x1E1F21), col)
+    if ST.get('exh_panel'):
+        # Egzoz borularının arkasında ısıdan kararmış levha (iki yanda): koyu, isli, arkaya doğru akan lekeler
+        zb_, zt_, el_, yb_, yt_ = ST['exh_panel']
+        zf2 = zb_ + (zt_ - zb_) * (y2 - yb_) / (yt_ - yb_)
+        epm = fus2 & (z2 < zf2) & (z2 > zf2 - el_) & (y2 > yb_) & (y2 < yt_) & (np.abs(nx2) > 0.3)
+        sn_ = np.clip((fbm(x2 * 4, y2 * 22, z2 * 2.5, 3) - 0.3) / 0.45, 0, 1)
+        ec_ = lin(0x262524) * (1 - sn_[..., None]) + lin(0x6E675E) * sn_[..., None]
+        ec_ *= (0.7 + 0.3 * np.clip((zf2 - z2) / el_, 0, 1))[..., None]  # borulara yakın kısım daha isli
+        col = np.where(epm[..., None], ec_, col)
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]
