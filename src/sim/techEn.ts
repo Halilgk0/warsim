@@ -39,7 +39,7 @@ export const TECH_EN: Record<string, [string, string, string]> = {
   m_radial2: ['2000 hp radial engine',
     'Huge 18-cylinder radial engines. Unlocks the Fw 190, P-47 and heavy bombers.', 'Radial engines +6% power'],
   m_turbo: ['Turbo-supercharger',
-    'An exhaust-driven turbine: the radial keeps sea-level power up to 9 km. Unlocks the P-47D and B-17G.', 'Turbo-supercharged aircraft'],
+    'An exhaust-driven turbine: the radial keeps sea-level power up to 9 km. Unlocks the P-47D and B-17E.', 'Turbo-supercharged aircraft'],
   a_bubble: ['Bubble canopy',
     'A one-piece teardrop canopy: the pilot can see behind, and bounces are spotted earlier.', 'Rear view +15%'],
   a_tub: ['Armoured cockpit tub',

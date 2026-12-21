@@ -746,6 +746,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kökü sayılmaz) dikey ölçülen yüksekliğin ortasında, eksene en yakın dış yüzde (`Probe.hull`). `markY` verilirse yandan dış ışın
       (P-38 kirişleri). Savaş sonrası Sovyet uçaklarında gövdede yıldız yok (`noFuselageMark`: MiG-9, MiG-15, Su-9, Il-28, Tu-14;
       fotoğraflarda yalnız kuyrukta). Arma yeri değişen uçağın ansiklopedi, üretim ve kart görselleri yeniden üretilir (doku pişmez).
+    - B-17E (2026-12-21, kullanıcı: "B-17E olsun"; kimlik `b17g` kayıtlar için, ansiklopedi adresi eski bağlantılar için aynı): çizim ve
+      fotoğraflardan baştan kurulu; çerçeveli burun, çene tareti yok, eski tip kuyruk nişancısı. 1942 arması ayrı ülke kodu `us42`
+      (`liveries.ts` `MODEL_NATION`, `skin.ts` nat 10): çubuksuz, kırmızı merkezli yıldız; kanatta üstte yalnız sol, altta yalnız sağ kanatta.
+      Yılı 1943'ten 1941'e inince ülke yolu onu B-25J'nin önüne alıyordu: `tech.ts` `PATH_PARENT` eski sırayı tutar (SBD-3 → B-25J →
+      B-17E → B-29). Park sırası yıla göre (`placeParked`): üsteki yeri de değişti.
     - Ana takım `propGear`: bacak kapağının yalnız çokgeni verilir, yeri ve eğimi bacaktan hesaplanır (`gearDoorOn`, tekerin
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve

@@ -354,8 +354,8 @@ export const A1942_1943: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda ağır bombardıman uçağıdır ve yalnız yatay bombardıman yapar. Uzun bölmesine on iki SC 250, altı SC 500 ya da kırk sekiz SC 50, ağır bomba askısıyla dört SC 1000 alır; kanat köklerinin altındaki iki askıyla toplam yükü 6 tondur. Yüksekte He 111’den ve B-17G’den hızlıdır ama büyük ve ağırdır, yavaş döner. Sırttaki uzaktan kumandalı çift 13 mm taret üst yarıküreyi, arka sırt tareti, Bola’nın arka makinelisi ve kuyruktaki 20 mm top arkayı korur; Bola’nın önündeki 20 mm top ve burundaki MG 81 öne ateş eder.',
-        'In the game it is a heavy bomber that only bombs in level flight. Its long bay takes twelve SC 250s, six SC 500s or forty-eight SC 50s, or four SC 1000s with the heavy bomb rack; with the two racks under the wing roots the total load is 6 tonnes. At altitude it is faster than the He 111 and the B-17G, but it is big and heavy and turns slowly. The remote-controlled twin 13 mm dorsal turret covers the upper hemisphere; the rear dorsal turret, the rear gun of the Bola and the 20 mm cannon in the tail cover the rear, and the 20 mm cannon at the front of the Bola and the nose MG 81 fire forward.',
+        'Oyunda ağır bombardıman uçağıdır ve yalnız yatay bombardıman yapar. Uzun bölmesine on iki SC 250, altı SC 500 ya da kırk sekiz SC 50, ağır bomba askısıyla dört SC 1000 alır; kanat köklerinin altındaki iki askıyla toplam yükü 6 tondur. Yüksekte He 111’den hızlıdır ama büyük ve ağırdır, yavaş döner. Sırttaki uzaktan kumandalı çift 13 mm taret üst yarıküreyi, arka sırt tareti, Bola’nın arka makinelisi ve kuyruktaki 20 mm top arkayı korur; Bola’nın önündeki 20 mm top ve burundaki MG 81 öne ateş eder.',
+        'In the game it is a heavy bomber that only bombs in level flight. Its long bay takes twelve SC 250s, six SC 500s or forty-eight SC 50s, or four SC 1000s with the heavy bomb rack; with the two racks under the wing roots the total load is 6 tonnes. At altitude it is faster than the He 111, but it is big and heavy and turns slowly. The remote-controlled twin 13 mm dorsal turret covers the upper hemisphere; the rear dorsal turret, the rear gun of the Bola and the 20 mm cannon in the tail cover the rear, and the 20 mm cannon at the front of the Bola and the nose MG 81 fire forward.',
       ),
     ],
   },
@@ -958,58 +958,6 @@ export const A1942_1943: Article[] = [
       t(
         'Oyunda orta bombardıman uçağıdır. Savunması güçlüdür: burun, motorlu sırt taretinde çift, iki yan pencere ve kuyrukta çift olmak üzere hepsi 12,7 mm makineliler. Burun tekerleklidir.',
         'In the game it is a medium bomber. Its defence is strong: all .50 in guns, in the nose, a twin powered dorsal turret, two beam windows and a twin tail position. It has a tricycle undercarriage.',
-      ),
-    ],
-  },
-  {
-    id: 'b17g',
-    summary: t(
-      '“Uçan Kale”: on üç ağır makinelisiyle gündüz bombardımanının simgesi.',
-      'The “Flying Fortress”: the symbol of daylight bombing, bristling with thirteen heavy machine guns.',
-    ),
-    lead: t(
-      'Boeing B-17 Flying Fortress, ABD’nin Avrupa’daki gündüz bombardımanının simgesidir. Turbo kompresörlü dört motoru onu yüksekte uçurur, on üç 12,7 mm makinelisi kutu düzeninde uçan kolların birbirini korumasını sağlardı. Çok ağır hasar alıp yine de üssüne dönebilmesiyle ün kazandı.',
-      'The Boeing B-17 Flying Fortress is the symbol of the American daylight bombing campaign in Europe. Its four turbo-supercharged engines carried it high, and its thirteen .50 in machine guns let formations flying in tight “boxes” protect each other. It became famous for bringing its crews home despite very heavy damage.',
-    ),
-    facts: [
-      { k: K.first, v: t('28 Temmuz 1935 (Boeing Model 299)', '28 July 1935 (Boeing Model 299)') },
-      { k: K.service, v: t('1938; G sürümü 1943', '1938; the G in 1943') },
-      { k: K.maker, v: t('Boeing; lisansla Douglas ve Lockheed-Vega', 'Boeing; under licence by Douglas and Lockheed-Vega') },
-      { k: K.built, v: t('Yaklaşık 12.700 (bütün sürümler); 8.600’ü aşkını G', 'About 12,700 (all variants), more than 8,600 of them Gs') },
-      { k: K.engine, v: t('4 × Wright R-1820-97 Cyclone, dokuz silindirli yıldız, turbo kompresörlü, her biri 1.200 bg', '4 × Wright R-1820-97 Cyclone, nine-cylinder radial with turbo-supercharger, 1,200 hp each') },
-      { k: K.speed, v: t('Yaklaşık 460 km/sa, 7.600 m’de', 'About 460 km/h at 7,600 m') },
-      { k: K.guns, v: t('13 × 12,7 mm M2 Browning (çene, yanak, sırt, telsizci, küre, bel ve kuyruk); tipik 1.800–2.700 kg bomba', '13 × .50 in M2 Browning (chin, cheek, dorsal, radio room, ball, waist and tail); typically 4,000–6,000 lb of bombs') },
-      { k: K.crew, v: t('10', '10') },
-      { k: K.size, v: t('31,62 m / 22,66 m', '31.62 m / 22.66 m') },
-    ],
-    sections: [
-      {
-        h: t('Model 299 ve kontrol listesi', 'The Model 299 and the checklist'),
-        p: [
-          t(
-            'Boeing’in Model 299’u 1935’te uçtuğunda bir gazeteci onu “uçan kale” diye niteledi ve ad kaldı. Ekim 1935’teki bir gösteri uçuşunda pilotlar kumanda kilitlerini açmayı unuttu ve uçak düştü. Bu kazadan sonra uçuştan önce adım adım okunan pilot kontrol listesi doğdu; bugün hâlâ havacılığın temel güvenlik araçlarından biridir.',
-            'When Boeing’s Model 299 flew in 1935, a journalist called it a “flying fortress”, and the name stuck. On an evaluation flight in October 1935 the pilots forgot to release the control locks and the aircraft crashed. That accident gave birth to the pilot’s checklist read step by step before flight, still one of aviation’s basic safety tools.',
-          ),
-        ],
-      },
-      {
-        h: t('Gündüz bombardımanı', 'Daylight bombing'),
-        p: [
-          t(
-            'ABD 8. Hava Kuvvetleri, Norden nişangâhıyla gündüz ve yüksekten isabetli bombardıman yapmaya inanıyordu. Kutu düzeninde uçan B-17’ler birbirini ateşle koruyacaktı. Gerçek daha acıydı: 1943’te refakatsiz akınlarda, örneğin Schweinfurt’a yapılanlarda, tek günde onlarca B-17 kaybedildi. G sürümüne, Alman avcılarının önden saldırılarına karşı burnun altına çift makineli bir çene tareti eklendi.',
-            'The US Eighth Air Force believed in accurate bombing by day from high altitude with the Norden bombsight. B-17s flying in box formations would protect each other with their guns. The reality was harsher: in unescorted raids in 1943, such as those on Schweinfurt, dozens of B-17s were lost in a single day. The G added a twin-gun chin turret against German fighters’ head-on attacks.',
-          ),
-          t(
-            '1944’te P-51 Mustang gibi uzun menzilli refakat avcıları bombardıman uçaklarına Almanya’nın içlerine kadar eşlik etmeye başlayınca kayıplar azaldı ve gündüz bombardımanı Alman sanayisini ve hava kuvvetlerini ağır biçimde yıprattı.',
-            'In 1944, once long-range escort fighters such as the P-51 Mustang began accompanying the bombers deep into Germany, losses fell and daylight bombing severely wore down German industry and the Luftwaffe.',
-          ),
-        ],
-      },
-    ],
-    inGame: [
-      t(
-        'Oyunda ağır bombardıman uçağıdır: turbo kompresörlü motorları onu çok yüksekten uçurur, on üç 12,7 mm makinelisi her yönü korur ve çok dayanıklıdır. 12 × 500 lb, 6 × 1000 lb ya da alan bombardımanı için 24 × 100 lb taşır. Yavaş ve hantaldır; avcılar onu düşürmek için çok mermi harcar.',
-        'In the game it is a heavy bomber: its turbo-supercharged engines carry it very high, its thirteen .50 in guns cover every direction and it is very tough. It carries 12 × 500 lb, 6 × 1,000 lb or, for area bombing, 24 × 100 lb. It is slow and ponderous; fighters spend a lot of ammunition bringing one down.',
       ),
     ],
   },

@@ -925,14 +925,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
     ],
   },
+  // B-17E: normal yük 4.200 lb (1.905 kg); bölmenin iki yanındaki raflar
   b17g: {
-    maxLoad: 2800,
-    hardpoints: [hp('a', 'Bomba bölmesi (sol)', 'bay', 1, 12, 1362, ['bomb']), hp('b', 'Bomba bölmesi (sağ)', 'bay', 1, 12, 1362, ['bomb'])],
+    maxLoad: 1905,
+    hardpoints: [hp('a', 'Bomba bölmesi (sol)', 'bay', 1, 10, 910, ['bomb']), hp('b', 'Bomba bölmesi (sağ)', 'bay', 1, 10, 910, ['bomb'])],
     presets: [
-      { id: 'lb500x12', name: '12 × 500 lb', place: [P('a', 'lb500', 6), P('b', 'lb500', 6)] },
-      { id: 'lb1000x6', name: '6 × 1000 lb', place: [P('a', 'lb1000', 3), P('b', 'lb1000', 3)] },
-      { id: 'lb100x24', name: '24 × 100 lb (alan)', place: [P('a', 'lb100', 12), P('b', 'lb100', 12)] },
-      { id: 'mix', name: '3 × 1000 lb + 6 × 500 lb', place: [P('a', 'lb1000', 3), P('b', 'lb500', 6)] },
+      { id: 'lb500x8', name: '8 × 500 lb', place: [P('a', 'lb500', 4), P('b', 'lb500', 4)] },
+      { id: 'lb1000x4', name: '4 × 1000 lb', place: [P('a', 'lb1000', 2), P('b', 'lb1000', 2)] },
+      { id: 'lb100x20', name: '20 × 100 lb (alan)', place: [P('a', 'lb100', 10), P('b', 'lb100', 10)] },
+      { id: 'mix', name: '2 × 1000 lb + 4 × 500 lb', place: [P('a', 'lb1000', 2), P('b', 'lb500', 4)] },
     ],
   },
   canberra: {
