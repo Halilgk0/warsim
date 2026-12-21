@@ -33,7 +33,8 @@ import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
-import { forceSeason } from './ui/xmas';
+import { forceSeason, xmasSeason } from './ui/xmas';
+import { KEY_IMG } from './hangarKeys';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
 import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil, watchAccount } from './persist';
@@ -52,6 +53,11 @@ const FEEDBACK_NOTICE = 'bildiri-geri-bildirim-1';
 /** Google Play kapalı test çağrısı (2026-12): hesapta haber izi, misafirde bu tarayıcıda; bir kez gösterilir. */
 const PLAY_TEST_NOTICE = 'bildiri-play-test';
 const PLAY_TEST_GUEST = 'warsim.playtest';
+/** Kış güncellemesinin yenilikler penceresi (2026-12-21): hesapta haber izi, misafirde bu tarayıcıda. */
+const WINTER_NOTICE = 'bildiri-kis-2026';
+const WINTER_GUEST = 'warsim.kisyenilik';
+/** Hoş geldin hediyesinin penceresi (net/shop.ts WELCOME_KEYS; yalnız hesapta). */
+const GIFT_NOTICE = 'bildiri-hosgeldin-hediyesi';
 const PLAY_TEST_GROUP = 'https://groups.google.com/g/warsimbox-testers';
 const PLAY_TEST_OPTIN = 'https://play.google.com/apps/testing/com.warsimbox.app';
 import { IN_PLAY_APP } from './platform';
@@ -350,12 +356,9 @@ export class Game {
     onQuests(() => {
       if (this.mode === 'menu') this.menu.syncQuests();
     });
-    // Hoş geldin hediyesi (ana oyunda her hesaba bir kez, net/shop.ts WELCOME_KEYS): sunucu verdiği yanıtta söyler
+    // Hoş geldin hediyesi (ana oyunda her hesaba bir kez, net/shop.ts WELCOME_KEYS): penceresi ana menüde, hesap başına bir kez
     onWelcomeGift((n) => {
-      const text = L(`Hoş geldin hediyesi: hesabına ${n} hangar anahtarı eklendi. Günlük mağazadan yılbaşı görünümü alabilirsin.`,
-        `Welcome gift: ${n} hangar keys have been added to your account. Spend them on holiday looks in the daily shop.`);
-      if (this.mode === 'menu') this.menu.note(text, true);
-      else this.toast(text);
+      if (!thanksShown(GIFT_NOTICE) && !this.shownOnce.has(GIFT_NOTICE)) this.giftDue = n;
     });
     // Oyunun içinde görev bitince kısa bildirim (anahtarı duraklatma menüsünden alınır)
     watchQuestDone((title) => {
@@ -972,6 +975,58 @@ export class Game {
     if (IN_PLAY_APP || EARLY || OLD_SITE || currentAccount()?.tester) return false;
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;
     return currentAccount() ? !thanksShown(PLAY_TEST_NOTICE) : !storeGet(PLAY_TEST_GUEST);
+  }
+
+  /** Kış güncellemesinin yenilikleri gösterilsin mi: kış döneminde, erken erişimde ve eski sitede değil, bir kez. */
+  private winterDue(): boolean {
+    if (EARLY || OLD_SITE || !xmasSeason() || this.shownOnce.has(WINTER_NOTICE)) return false;
+    return currentAccount() ? !thanksShown(WINTER_NOTICE) : !storeGet(WINTER_GUEST);
+  }
+
+  /** Kış güncellemesinin yenilikleri (2026-12-21, kullanıcı: "oyuna girince neler geldiğinden bahsetmeli"). */
+  private showWinterNotice(): void {
+    this.shownOnce.add(WINTER_NOTICE);
+    if (currentAccount()) markThanksShown(WINTER_NOTICE);
+    else storeSet(WINTER_GUEST, '1');
+    const item = (head: string, text: string) => `<li><b>${head}</b> ${text}</li>`;
+    this.modals.openNotice(
+      L('Kış güncellemesi geldi', 'The winter update is here'),
+      `<img class="nt-cover" src="${import.meta.env.BASE_URL}news/kis-kapak.webp" alt=""><ul class="nt-list">${[
+        item(L('Kar ve panayır.', 'Snow and a winter fair.'), L('Haritalar karla kaplandı, kar ara sıra yağıyor, üslerde yılbaşı panayırı kuruldu.', 'The maps are covered in snow, it snows now and then, and every airbase has a winter fair.')),
+        item(L('13 yılbaşı görünümü.', '13 holiday looks.'), L('Uçakların onları park ederken de taşır.', 'Your aircraft keep them on, even parked on the apron.')),
+        item(L('Günlük görevler ve mağaza.', 'Daily quests and shop.'), L('Biten her görev bir hangar anahtarı; anahtarla günlük mağazadan görünüm alırsın.', 'Every finished quest earns a hangar key; spend keys on looks in the daily shop.')),
+        item(L('Arkadaşlarla oyna.', 'Play with friends.'), L('Oda kur, aynı harekâtta en çok 5 taraf.', 'Open a room: up to 5 sides in one campaign.')),
+        item(L('Daha canlı üsler.', 'Livelier airbases.'), L('Yer personeli, yeni araçlar, daha ayrıntılı uçaklar ve gerçek kayıtlardan yeni sesler.', 'Ground crew, new vehicles, more detailed aircraft and new sounds from real recordings.')),
+      ].join('')}</ul><p class="nt-hint">${L('Gece olunca gökyüzüne bir göz at.', 'And when night falls, keep an eye on the sky.')}</p>`,
+      [
+        { label: L('Haberi oku', 'Read the news'), run: () => this.news.open('kis-guncellemesi') },
+        { label: L('Devam et', 'Continue'), primary: true, run: () => {} },
+      ],
+    );
+  }
+
+  /** Hoş geldin hediyesinin anahtar sayısı (sunucu söyledi, pencere henüz açılmadı); 0: yok. */
+  private giftDue = 0;
+  /** Bu oturumda açılmış bir kezlik pencereler: iz sunucuya gidene dek de yeniden açılmasın. */
+  private readonly shownOnce = new Set<string>();
+
+  /** Hoş geldin hediyesi (net/shop.ts WELCOME_KEYS): hesap başına bir kez. */
+  private showGiftNotice(): void {
+    const n = this.giftDue;
+    this.giftDue = 0;
+    if (!currentAccount() || thanksShown(GIFT_NOTICE) || this.shownOnce.has(GIFT_NOTICE)) return;
+    this.shownOnce.add(GIFT_NOTICE);
+    markThanksShown(GIFT_NOTICE);
+    this.modals.openNotice(
+      L('Hoş geldin hediyesi', 'A welcome gift'),
+      `<div class="nt-gift"><img src="${KEY_IMG}" alt=""><p>${L(`Hesabına <b>${n} hangar anahtarı</b> eklendi.`, `<b>${n} hangar keys</b> have been added to your account.`)}</p></div>
+      <p>${L('Günlük mağazada her gün dört yılbaşı görünümü var, anahtarla alırsın. Yeni anahtar günlük görevlerden gelir: biten her görev bir anahtar.',
+        'The daily shop has four holiday looks every day, and you buy them with keys. More keys come from daily quests: every finished quest earns one.')}</p>`,
+      [
+        { label: L('Sonra', 'Later'), run: () => {} },
+        { label: L('Mağazayı aç', 'Open the shop'), primary: true, run: () => this.shop.open() },
+      ],
+    );
   }
 
   private showPlayTestNotice(): void {
@@ -2750,6 +2805,12 @@ export class Game {
       // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
       if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
         && $('loading').classList.contains('hidden')) this.showSupportNotice();
+      // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
+      if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+        && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && $('loading').classList.contains('hidden')) {
+        if (this.winterDue()) this.showWinterNotice();
+        else if (this.giftDue) this.showGiftNotice();
+      }
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();

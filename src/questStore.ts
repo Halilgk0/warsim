@@ -48,6 +48,8 @@ interface Reply {
   account: Account;
   /** Hoş geldin hediyesi: bu istek hesaba verdiyse anahtar sayısı (worker/index.ts welcomeGift, yalnız GET /quests). */
   gift?: number;
+  /** Hesap hoş geldin hediyesini aldı (şimdi ya da önce; yalnız ana oyunda): anahtar sayısı. */
+  welcome?: number;
 }
 
 let store: Store | null = null;
@@ -185,7 +187,10 @@ export function stampQuest(day: number, id: string): void {
   markDirty();
 }
 
-/** Hoş geldin hediyesi hesaba eklenince (ana oyunda her hesaba bir kez; net/shop.ts WELCOME_KEYS). Dinlemeyi bırakan işlev döner. */
+/**
+ * Hesap hoş geldin hediyesini aldı (ana oyunda her hesaba bir kez; net/shop.ts WELCOME_KEYS): her görev yanıtında, hediye önceden verildiyse
+ * de (oyun pencereyi hesap başına bir kez açar). Dinlemeyi bırakan işlev döner.
+ */
 export function onWelcomeGift(f: (keys: number) => void): () => void {
   giftListeners.add(f);
   return () => giftListeners.delete(f);
@@ -292,7 +297,8 @@ export function refreshQuests(): Promise<void> {
     try {
       const r = await api<Reply>('GET', '/quests');
       if (store === s) adopt(s, r);
-      if (r.gift) for (const f of giftListeners) f(r.gift);
+      const gift = r.welcome ?? r.gift;
+      if (gift) for (const f of giftListeners) f(gift);
     } catch {
       /* bağlantı yok: cihazdaki hâl */
     } finally {

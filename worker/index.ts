@@ -1825,19 +1825,21 @@ const questPath = (id: string): string => `$."${id}"`;
  * kendi saatine göre değil buna göre sayar); account: anahtar sayısı güncel hesap.
  */
 async function questsReply(env: Env, a: AccountRow, welcome = false): Promise<Response> {
-  const gift = welcome && (await welcomeGift(env, a));
-  return json({ ...(await questsBody(env, a)), ...(gift ? { gift: WELCOME_KEYS } : {}) });
+  const gift = welcome ? await welcomeGift(env, a) : null;
+  // welcome: hesap hediyeyi aldı (şimdi ya da önce; oyun pencereyi hesap başına bir kez açar), gift: bu istek verdi
+  return json({ ...(await questsBody(env, a)), ...(gift ? { welcome: WELCOME_KEYS } : {}), ...(gift === 'new' ? { gift: WELCOME_KEYS } : {}) });
 }
 
 /**
  * Hoş geldin hediyesi (net/shop.ts WELCOME_KEYS; 2026-12-21): ana oyunda her hesaba bir kez, görevler ilk istendiğinde (oyun açılınca).
  * quest_claims'teki gün 0 'hosgeldin' satırı bir kez yazılır; anahtar ve defter satırı (reason 'gift'), görev anahtarı gibi, yalnız bu
- * işlemde yazılan satıra bağlı: aynı anda gelen iki istek iki kez vermez. Erken erişimin cüzdanına verilmez. Bu istek verdiyse true.
+ * işlemde yazılan satıra bağlı: aynı anda gelen iki istek iki kez vermez. Erken erişimin cüzdanına verilmez (null). 'new': bu istek
+ * verdi, 'had': daha önce verilmişti.
  */
-async function welcomeGift(env: Env, a: AccountRow): Promise<boolean> {
-  if (isEarly(env)) return false;
+async function welcomeGift(env: Env, a: AccountRow): Promise<'new' | 'had' | null> {
+  if (isEarly(env)) return null;
   const w = wid(a);
-  if (await env.DB.prepare("SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w).first()) return false;
+  if (await env.DB.prepare("SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w).first()) return 'had';
   const fresh = "EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = 0 AND quest = 'hosgeldin' AND credited = 0)";
   const K = wallet.keys;
   const now = Date.now();
@@ -1849,7 +1851,7 @@ async function welcomeGift(env: Env, a: AccountRow): Promise<boolean> {
     env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ?2 WHERE id = ?3 AND ${fresh}`).bind(w, WELCOME_KEYS, a.id),
     env.DB.prepare("UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w),
   ]);
-  return (done[2]?.meta.changes ?? 0) > 0;
+  return (done[2]?.meta.changes ?? 0) > 0 ? 'new' : 'had';
 }
 
 async function questsBody(env: Env, a: AccountRow): Promise<{ now: number; today: number; days: QuestDayState[]; account: unknown }> {

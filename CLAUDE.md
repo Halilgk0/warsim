@@ -1699,7 +1699,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       geçmez; `worker/index.ts` `wallet`): hesapta `erken_keys` (her hesaba 30), `erken_looks_rev`, `erken_shop_roll`; dört tabloda eksi hesap
       numarası (`wid`). Erken erişimde bu uçlar yalnız 3. seviyeye (`need_tier`), anahtar satın alınmaz. Hoş geldin hediyesi (2026-12-21, kullanıcı):
       ana oyunda her hesaba bir kez 5 anahtar (`net/shop.ts` `WELCOME_KEYS`), `GET /quests` ilk istendiğinde (`welcomeGift`; `quest_claims` gün 0
-      'hosgeldin', defterde 'gift'); yanıtta `gift`, oyun ana menüde ya da oyunda bildirir (`questStore.ts` `onWelcomeGift`). Erken erişime verilmez. İstemci `looksSync.ts` (son liste cihazda `warsim.gorunum.hesap`: internetsizken uçaklar
+      'hosgeldin', defterde 'gift'); yanıtta `gift` (bu istek verdi) ve `welcome` (hesap hediyeyi aldı, önceden de). Ana menüde iki bir kezlik
+      pencere (2026-12-21, kullanıcı; `game.ts` `showWinterNotice`, `showGiftNotice`): önce kış güncellemesinin yenilikleri (kış döneminde,
+      misafire de; hesapta haber izi `bildiri-kis-2026`, misafirde `warsim.kisyenilik`), sonra hediye (`welcome` gelen hesaba, iz
+      `bildiri-hosgeldin-hediyesi`; "Mağazayı aç"). Sunucudan gelen hesap haber izini silmez (`persist.ts` `adopt` yerel izi korur): PATCH
+      yoldayken gelen eski liste pencereyi ikinci kez açtırıyordu. Erken erişime verilmez, pencereler de orada yok. İstemci `looksSync.ts` (son liste cihazda `warsim.gorunum.hesap`: internetsizken uçaklar
       görünümleriyle uçar), bakiye `hangarKeys.ts` (simge `public/magaza/anahtar.webp`, `anahtar-kucuk.webp`: kullanıcının seçtiği sade
       yeşil jet motoru anahtarı; çizim `tools/uretim/anahtar/oge3.py`). Yönetici: `node tools/admin.mjs anahtar "Ad" 2 "neden"` (−2 düşer).
     - Pencere `ui/shop.ts` (`.sh-win`): gece hangarının cephesi, dört bölme (en nadiri geniş bölmede; nadirlik arka duvarı yıkayan ışığın

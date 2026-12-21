@@ -1119,6 +1119,15 @@ label.st-row.rec { box-shadow: inset calc(3px * var(--ui)) 0 0 #d9ab5f, inset 0 
 .notice-body .nt-save { display: flex; flex-direction: column; padding-left: calc(12px * var(--ui)); border-left: calc(3px * var(--ui)) solid #e0b46a; }
 .notice-body .nt-save small { font-size: calc(12px * var(--ui)); }
 .modal-card.notice .btn-row button { min-height: max(32px, calc(36px * var(--ui))); }
+/* Kış güncellemesinin yenilikleri ve hoş geldin hediyesi (game.ts showWinterNotice, showGiftNotice) */
+.notice-body .nt-cover { display: block; width: 100%; height: min(calc(140px * var(--ui)), 24vh); object-fit: cover; object-position: 50% 40%; border-radius: calc(6px * var(--ui)); margin-bottom: calc(10px * var(--ui)); }
+.notice-body .nt-list { margin: 0 0 calc(8px * var(--ui)); padding-left: calc(18px * var(--ui)); }
+.notice-body .nt-list li { margin: calc(4px * var(--ui)) 0; }
+.notice-body .nt-hint { margin: 0; opacity: 0.8; font-style: italic; }
+.notice-body .nt-gift { display: flex; align-items: center; gap: calc(14px * var(--ui)); margin-top: calc(8px * var(--ui)); }
+.notice-body .nt-gift img { width: calc(76px * var(--ui)); height: auto; flex: none; }
+.notice-body .nt-gift p { margin: 0; font-size: calc(16px * var(--ui)); }
+@media (max-height: 460px) { .notice-body .nt-cover { display: none; } }
 .modal-card.thanks .modal-body { font-size: calc(14px * var(--ui)); line-height: 1.55; }
 .modal-card.thanks .modal-body p { margin: calc(10px * var(--ui)) 0; }
 .thanks-lead { font-size: calc(15px * var(--ui)); color: #d3ddd7; }
