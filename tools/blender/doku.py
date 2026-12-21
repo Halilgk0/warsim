@@ -62,8 +62,9 @@ STYLES = {
                  le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     'ki84': dict(scheme='plain', top=0x4F4D36, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.9, fabric=('ail', 'elev', 'rud'), spec=0.3,
                  antiglare=(-0.65, 2.04, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.12, 0.5), le_w=0.04),
-    # Blenheim IV (1940, Bomber Command): üst Dark Earth / Dark Green, altı Night; gövdede ayrım alçakta
-    'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=-0.45, fabric=('ail', 'elev', 'rud'), walk_both=True),
+    # Blenheim IV (1940–41, gündüz bombardımanı): üst Dark Earth / Dark Green, altı Sky; gövdede ayrım alçakta, kaportada ortanın
+    # biraz altında, burnun camın altındaki kısmı Sky; yıpranmış boya, basma yeri yalnız sol kanat kökünde (siyah)
+    'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0xC4C8A4, demarc=-0.45, ndemarc=-0.15, fabric=('ail', 'elev', 'rud'), wear=0.35),
     # RAF 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbek ve gövde bandı, sarı hücum kenarı
     'typhoon': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, cowl=0.4, fabric=('elev', 'rud'), band=0xC4C8A4, spinner=0xC4C8A4, le=0xD8A23A),
     # Tempest V (1944): Typhoon'unkiyle aynı gündüz avcısı boyası; kaporta yakıt deposu bölmesinin önünden (motor 0,56 m önde);
@@ -1251,6 +1252,14 @@ else:
     upper = np.where(wg2, np.clip((y2 - wyd + 0.005) / 0.012, 0, 1), upper)
     upper = np.where(tp2, np.clip((y2 - np.interp(np.abs(x2), TR[:, 0], TR[:, 1]) + 0.004) / 0.008, 0, 1), upper)
     upper = np.where(fin2, ST.get('fin_upper', 1.0), upper)
+    if KIND == 'blenheim':
+        # Burnun camın altındaki metal kısmı (bomba nişancısı pencereleri, FN.54) Sky: ayrım cam eşiğinin hemen altında,
+        # kabinin önünde (z 2,1–2,4) gövdenin kuralına geçer
+        sill2 = np.interp(z2, HZ[:, 0], HZ[:, 4])
+        wn = np.clip((z2 - 2.1) / 0.3, 0, 1)
+        upper = np.where(fus2, upper * (1 - wn) + np.minimum(upper, np.clip((y2 - sill2 + 0.01) / 0.03, 0, 1)) * wn, upper)
+        # Kaportanın altındaki karbüratör ağzı kaportanın alt yarısıyla Sky
+        upper = np.where((np.abs(np.abs(x2) - 2.42) < 0.2) & (y2 < -0.42) & (z2 > 1.45) & (z2 < 2.4), 0.0, upper)
     if ST.get('spats'):
         # Sabit takım tozluğu (x, alt kenarın y'si): yanlar üst renk, yalnız alt kenar alt renk (normale göre değil)
         sx_, sy0 = ST['spats']
@@ -1306,6 +1315,13 @@ if KIND == 'bf110':
     col = np.where((nac2 & (z2 > 3.17))[..., None], lin(0x3B4737), col)
 if KIND == 'he111':
     col = np.where((nac2 & (z2 > 7.37))[..., None], lin(0x3B4737), col)
+if KIND == 'blenheim':
+    # Egzoz toplayıcı halka (kaportanın ağzı): ısıdan kararmış bronz; sol kanat kökünde hücumdan firara siyah basma yeri
+    heat = fbm(x2 * 6, y2 * 6, z2 * 6, 3)
+    ring2 = nac2 & (z2 > 2.17) & ~((np.abs(np.abs(x2) - 2.42) < 0.2) & (y2 < -0.47))
+    col = np.where(ring2[..., None], lin(0x5E4A32) * (0.75 + 0.5 * heat[..., None]), col)
+    wk = wg2 & (x2 > AXW - 0.05) & (x2 < AXW + 0.42) & (ny2 > 0.3) & (z2 < WR[0, 2] - 0.05) & (z2 > WR[0, 2] - WR[0, 3] * 0.92)
+    col = np.where(wk[..., None], lin(0x28292B) * (0.9 + 0.2 * fbm(x2 * 9, y2 * 9, z2 * 9, 2)[..., None]), col)
 if KIND in ('bf109f', 'bf109g'):
     # Yan benekleri 74, 75 ve 02; göbek RLM 70 (F ve G'de burun 0,30 / 0,38 m uzun)
     dens = np.where(fin2, 0.4, np.clip((y2 - 0.0) / 0.4, 0, 1) ** 1.5) * (fus2 | fin2) * (1 - spine)
