@@ -174,7 +174,7 @@ export const LIVERIES: Record<string, Livery> = {
   p51d: metal({ nose: { color: OLIVE_DRAB, len: 2.6, top: true } }),
   p47: metal({ nose: { color: OLIVE_DRAB, len: 3.0, top: true } }),
   p38: metal(),
-  b17: metal(),
+  b17: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   b29: metal(),
   a26: metal(),
   sabre: metal(),
@@ -280,15 +280,16 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
-// yok (Fleet Air Arm jetleri, 1950'ler).
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd' };
+// yok (Fleet Air Arm jetleri, 1950'ler). ABD'nin 1942 ortasına dek arması (us42): mavi disk, beyaz yıldız, kırmızı merkez, yan çubuk yok
+// (B-17E, 1941–42).
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

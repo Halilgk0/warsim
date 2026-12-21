@@ -156,7 +156,7 @@ export const TECH: TechNode[] = [
   mod('m_radial2', '2000 bg radyal motor', 2, 'motor', 150, ['m_radial1'],
     '18 silindirli dev radyal motorlar. Fw 190, P-47 ve ağır bombardıman uçaklarını açar.', 'Radyal motorlar +%6 güç'),
   mod('m_turbo', 'Turbo süperşarj', 2, 'motor', 160, ['m_2stage', 'm_radial2'],
-    'Egzozla dönen türbin: radyal motor 9 km’ye kadar deniz seviyesi gücünü korur. P-47D ve B-17G’yi açar.', 'Turbo süperşarjlı uçaklar'),
+    'Egzozla dönen türbin: radyal motor 9 km’ye kadar deniz seviyesi gücünü korur. P-47D ve B-17E’yi açar.', 'Turbo süperşarjlı uçaklar'),
   mod('a_bubble', 'Kabarcık kokpit', 2, 'govde', 90, ['a_metal'],
     'Damla biçimli tek parça kanopi: pilot arkasını görebilir, sürpriz dalışlar daha erken fark edilir.', 'Arka görüş +%15'),
   mod('a_tub', 'Zırhlı kokpit küveti', 2, 'govde', 120, ['pilot_armor'],
@@ -276,9 +276,9 @@ export const TECH: TechNode[] = [
     ac('la5fn', 'enerji', 3, 180, ['m_radial2']),
     // Il-4 (1941): Sovyet bombardıman şeridinin başı (uzun menzilli gece bombardımanı), Ju 88 A-4 ve B5N2 ile aynı basamak; ülke yolunda Pe-2'nin ardından
     ac('il4', 'bombardiman', 2, 160, ['m_radial1']),
-    // Pe-8 (1941): Sovyet bombardıman şeridinde Il-4'ün ardından dört motorlu ağır bombardıman (B-17G, Lancaster ve He 177 ile aynı basamak)
+    // Pe-8 (1941): Sovyet bombardıman şeridinde Il-4'ün ardından dört motorlu ağır bombardıman (B-17E, Lancaster ve He 177 ile aynı basamak)
     ac('pe8', 'bombardiman', 4, 280, ['m_v12']),
-    // Tu-2 (1944): Sovyet bombardıman şeridinde Pe-8'in ardından hızlı orta bombardıman (Il-28'in öncülü; B-17G ve He 177 ile aynı basamak)
+    // Tu-2 (1944): Sovyet bombardıman şeridinde Pe-8'in ardından hızlı orta bombardıman (Il-28'in öncülü; B-17E ve He 177 ile aynı basamak)
     ac('tu2', 'bombardiman', 4, 260, ['m_radial2']),
     // Yak-9P (1946): dönüş avcısı şeridinde Yak-3'ün ardından (Sea Fury ve Vampire ile aynı basamak)
     ac('yak9p', 'hafif', 5, 230, ['m_v12']),
@@ -297,7 +297,7 @@ export const TECH: TechNode[] = [
     ac('hs123a1', 'taarruz', 1, 90, ['m_vp_prop']),
     // Do 217 E-2 (1941): Almanya'nın bombardıman şeridinde Ju 88 A-4'ün ardılı (BMW 801: Fw 190 A-5 gibi 2000 bg radyal), G4M2 ile aynı basamak
     ac('do217e2', 'bombardiman', 3, 220, ['m_radial2']),
-    // He 177 A-5 (1943): bombardıman şeridinde Do 217 E-2'nin ardılı (DB 610: iki DB 605'in çifti), B-17G ve Ki-67 ile aynı basamak.
+    // He 177 A-5 (1943): bombardıman şeridinde Do 217 E-2'nin ardılı (DB 610: iki DB 605'in çifti), B-17E ve Ki-67 ile aynı basamak.
     // Ülke yolunda Ar 234 B artık bunun ardından gelir
     ac('he177a5', 'bombardiman', 4, 280, ['m_v12']),
     // Fw 190 D-9 (1944): ağır avcı şeridinde Fw 190 A-5'in ardılı (Jumo 213, MW 50); P-47D, P-38J ve F6F-5 ile aynı basamak
@@ -306,7 +306,7 @@ export const TECH: TechNode[] = [
     ac('me410a1', 'taarruz', 4, 230, ['m_v12']),
     // Donanmanın Tenzan'ı (1943): bombardıman şeridinde B5N2'nin ardılı, G4M2 ile aynı basamak (aynı yıl: birbirine bağlanmazlar)
     ac('b6n2', 'bombardiman', 3, 210, ['m_radial2']),
-    // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17G ve Lancaster ile aynı basamak)
+    // Ordunun Hiryū'su: bombardıman şeridinde G4M2'nin ardından (1944, B-17E ve Lancaster ile aynı basamak)
     ac('ki67', 'bombardiman', 4, 270, ['m_radial2']),
     ac('d4y3', 'pike', 4, 200, ['m_radial2']),
     // Japonya'nın ilk jet avcısı (1955'ten JASDF): F-86F ve MiG-15 ile aynı basamak, enerji şeridinde Ki-84'ün ardından
@@ -458,10 +458,13 @@ for (const t of TECH) {
 // Ülke yolunda elle verilen öncüller (kullanıcı, 2026-12-09): kuralın seçtiğinin yerine geçer. Sovyet bombardıman yolu
 // Pe-2 → Il-4 → Pe-8 (Pe-2 pike şeridinde ama Il-4'ün öncülü); Su-9 ile MiG-15 ayrı: Su-9 La-7'nin ardından, MiG-15 MiG-9'un ardından.
 // LaGG-3 → La-5FN → La-7 kuralın seçtiğiyle aynı (panoda ardıl artık her zaman öncülünün sağında: research.ts layoutTimeline).
+// ABD bombardıman yolu SBD-3 → B-25J → B-17 → B-29 (2026-12-21): B-17 B-17E olunca yılı 1943'ten 1941'e indi, kural onu B-25J'nin önüne
+// alıyordu (ağır bombardıman orta bombardımandan önce, botların sırası da değişiyordu); yol eskisi gibi kalır.
 export const PATH_PARENT: Record<string, string> = {
   ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
   ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
   ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito', ac_halifax3: 'ac_blenheim',
+  ac_b25j: 'ac_sbd3', ac_b17g: 'ac_b25j', ac_b29: 'ac_b17g',
 };
 
 function nationPaths(list: TechNode[]): void {

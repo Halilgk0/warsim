@@ -266,8 +266,8 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
     },
     m_turbo: {
       name: L('General Electric turbo süperşarj', 'General Electric turbosupercharger'),
-      desc: L('Sanford Moss’un egzozla dönen türbini motoru 9 km’ye kadar deniz seviyesi gücünde tutar: P-47D, P-38J ve B-17G’nin yüksek irtifa gücü.',
-        'Sanford Moss’s exhaust-driven turbine keeps the engine at sea-level power up to 9 km: the high-altitude power of the P-47D, P-38J and B-17G.'),
+      desc: L('Sanford Moss’un egzozla dönen türbini motoru 9 km’ye kadar deniz seviyesi gücünde tutar: P-47D, P-38J ve B-17E’nin yüksek irtifa gücü.',
+        'Sanford Moss’s exhaust-driven turbine keeps the engine at sea-level power up to 9 km: the high-altitude power of the P-47D, P-38J and B-17E.'),
     },
     a_laminar: {
       name: L('NACA laminer akış kanadı', 'NACA laminar-flow wing'),

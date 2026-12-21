@@ -154,7 +154,7 @@ STYLES = {
     'p47': dict(scheme='metal', demarc=-2, cowl=0.9, spec=0.55, antiglare=(-0.53, 2.4)),
     'p38': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.1, 4.5)),
     'a26': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(3.5, 5.0), walk_both=True),
-    'b17': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(8.4, 9.6), fabric=('ail', 'elev', 'rud'), walk_both=True),
+    'b17': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.35, soft_demarc=True, fabric=('ail', 'elev', 'rud'), walk_both=True),
     'b29': dict(scheme='metal', demarc=-2, spec=0.55, fabric=('elev', 'rud'), walk_both=True),
     # ABD donanması: SBD-3 mavi-gri / açık gri; SB2C üç ton; F6F, F4U, F8F, AD-4 baştan sona parlak lacivert
     'sbd': dict(scheme='plain', top=0x5C6F83, under=0xC7C9C4, demarc=-0.15, soft_demarc=True, cowl=1.3, fabric=('elev', 'rud')),
@@ -263,6 +263,14 @@ META_FIX = {
             [1.95, 0.715, 0.595, -0.84, -0.12], [1.75, 0.7, 0.5, -0.9, -0.16], [0.8, 0.66, 0.34, -0.98, -0.22], [-0.4, 0.6, 0.24, -1.0, -0.25],
             [-2.0, 0.48, 0.14, -0.94, -0.27], [-3.2, 0.3, 0.04, -0.76, -0.28], [-4.0, 0.06, -0.06, -0.44, -0.24]],
         pods=[dict(x=3.73, dy=0, dz=0), dict(x=7.74, dy=0.38, dz=-0.6)], nacX=3.73),
+    # B-17E: dikey kuyruk ve naseller değişkenden (FIN/RUD, COWL + IN_TAIL; geo_al okuyamaz). Nasel satırları iç naselin (NY −0,3,
+    # dudak z 8,13); dış nasel 0,32 m yukarıda ve 0,54 m geride (kuyruğu daha kısa: kanadın üstünde biter)
+    'b17': dict(
+        fins=[dict(x=0, ymin=1.14, ymax=4.95, zmax=0.69, zmin=-10.24, hz=-8.82, t=0.3)],
+        NR=[[8.13, 0.6, 0.3, -0.9, -0.3], [8.08, 0.67, 0.37, -0.97, -0.3], [7.97, 0.705, 0.405, -1.005, -0.3], [7.38, 0.716, 0.416, -1.016, -0.3],
+            [6.83, 0.716, 0.416, -1.02, -0.3], [6.71, 0.72, 0.42, -1.025, -0.3], [6.51, 0.7, 0.36, -1.02, -0.32], [5.73, 0.68, 0.34, -1.06, -0.34],
+            [4.73, 0.62, 0.3, -1.08, -0.36], [3.53, 0.5, 0.18, -1.02, -0.38], [2.43, 0.36, 0.04, -0.9, -0.4], [1.53, 0.18, -0.1, -0.68, -0.38], [1.03, 0.04, -0.2, -0.45, -0.34]],
+        pods=[dict(x=3.05, dy=0, dz=0), dict(x=6.55, dy=0.32, dz=-0.54)], nacX=3.05),
 }
 if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}
