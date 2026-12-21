@@ -184,7 +184,8 @@ export const LIVERIES: Record<string, Livery> = {
   f84: metal(),
   // B-57B: Güneydoğu Asya üç tonu (ten, iki yeşil), gece taarruzu için siyah alt
   b57b: { top: [FS30219, FS34102, FS34079], under: 0x222325, finish: 'matte', camo: 'wavy' },
-  b25: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
+  // B-25J-1: çıplak metal (parlama önleyiciler Blender boyasında)
+  b25: metal(),
   a20: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   p40: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   sbd: { top: [BLUE_GRAY], under: LIGHT_GRAY, finish: 'matte' },
