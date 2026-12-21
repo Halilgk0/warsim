@@ -72,6 +72,11 @@ interface Env extends MailEnv {
 }
 
 const isEarly = (env: Env): boolean => env.EDITION === 'erken';
+/**
+ * Odanın sürümü (migration 0022): erken erişim ve ana oyun aynı veritabanını kullanır, odaları ise ayrı Worker'ların oda
+ * sunucularında (Durable Object) çalışır. Her sunucu yalnız kendi sürümünün odalarını açar, listeler, sayar ve gösterir.
+ */
+const editionOf = (env: Env): string => (isEarly(env) ? 'erken' : 'ana');
 /** Kayıt tablosu: erken erişimin kayıtları ana oyunun kayıtlarına karışmaz. */
 const saveTable = (env: Env): string => (isEarly(env) ? 'saves_erken' : 'saves');
 /** Erken erişim sunucusuna giriş seviyesi (shared.ts EARLY_ACCESS_TIER). */
@@ -1181,8 +1186,8 @@ async function friendsReply(env: Env, a: AccountRow): Promise<Response> {
     env.DB.prepare(
       `SELECT i.room AS room, i.at AS at, r.name AS name, r.seats AS seats, r.state AS state, x.name AS by_name, x.tag AS by_tag,
          (SELECT COUNT(*) FROM room_members m WHERE m.room = r.id) AS members
-       FROM room_invites i JOIN rooms r ON r.id = i.room JOIN accounts x ON x.id = i.by WHERE i.account = ? ORDER BY i.at DESC LIMIT 20`,
-    ).bind(a.id),
+       FROM room_invites i JOIN rooms r ON r.id = i.room JOIN accounts x ON x.id = i.by WHERE i.account = ? AND r.edition = ? ORDER BY i.at DESC LIMIT 20`,
+    ).bind(a.id, editionOf(env)),
   ]);
   const out: FriendsReply = { tag: await ensureTag(env, a), friends: [], incoming: [], outgoing: [], invites: [] };
   /** Şu an bir odaya bağlı arkadaşlar (oda sunucusu yazar, migration 0021): oda → satırlar. */
@@ -1216,8 +1221,8 @@ async function friendRooms(env: Env, a: AccountRow, here: Map<string, FriendRow[
        EXISTS (SELECT 1 FROM room_members m WHERE m.room = r.id AND m.account = ?1) AS mine,
        EXISTS (SELECT 1 FROM room_invites i WHERE i.room = r.id AND i.account = ?1) AS invited,
        EXISTS (SELECT 1 FROM friends f WHERE f.state = 1 AND ((f.a = ?1 AND f.b = r.host) OR (f.b = ?1 AND f.a = r.host))) AS host_friend
-     FROM rooms r WHERE r.id IN (SELECT value FROM json_each(?2))`,
-  ).bind(a.id, JSON.stringify([...here.keys()])).all<{ id: string; name: string; state: string; seats: number; settings: string; members: number; mine: number; invited: number; host_friend: number }>();
+     FROM rooms r WHERE r.id IN (SELECT value FROM json_each(?2)) AND r.edition = ?3`,
+  ).bind(a.id, JSON.stringify([...here.keys()]), editionOf(env)).all<{ id: string; name: string; state: string; seats: number; settings: string; members: number; mine: number; invited: number; host_friend: number }>();
   for (const r of results) {
     let settings: unknown = {};
     try { settings = JSON.parse(r.settings); } catch { /* varsayılan */ }
@@ -1312,9 +1317,10 @@ async function friendRemove(req: Request, env: Env, a: AccountRow): Promise<Resp
 
 // ---------------------------------------------------------------- özel odalar (2026-12-20, migration 0020; oda sunucusu worker/room.ts)
 
-interface RoomRow { id: string; host: number; name: string; seats: number; settings: string; state: string; created: number; updated: number; online: number; online_at: number }
+interface RoomRow { id: string; host: number; name: string; seats: number; settings: string; state: string; created: number; updated: number; online: number; online_at: number; edition: string }
 
-const roomById = (env: Env, id: string) => env.DB.prepare('SELECT * FROM rooms WHERE id = ?').bind(id).first<RoomRow>();
+/** Bu sürümün odası (öteki sürümün odası yok sayılır: katılma, bilet, kayıt, davet). */
+const roomById = (env: Env, id: string) => env.DB.prepare('SELECT * FROM rooms WHERE id = ? AND edition = ?').bind(id, editionOf(env)).first<RoomRow>();
 const memberOf = (env: Env, room: string, acc: number) =>
   env.DB.prepare('SELECT seat, nation, hidden FROM room_members WHERE room = ? AND account = ?').bind(room, acc).first<{ seat: number | null; nation: string | null; hidden: number }>();
 
@@ -1353,14 +1359,15 @@ async function roomInfos(env: Env, a: AccountRow, rooms: RoomRow[]): Promise<Roo
 /** Hesabın listesindeki odalar (kendi gizlediği hariç), en son oynanan önce. */
 async function roomList(env: Env, a: AccountRow): Promise<Response> {
   const { results } = await env.DB.prepare(
-    'SELECT r.* FROM rooms r JOIN room_members m ON m.room = r.id AND m.account = ? WHERE m.hidden = 0 ORDER BY r.updated DESC LIMIT ?',
-  ).bind(a.id, ROOMS_MAX).all<RoomRow>();
+    'SELECT r.* FROM rooms r JOIN room_members m ON m.room = r.id AND m.account = ? WHERE m.hidden = 0 AND r.edition = ? ORDER BY r.updated DESC LIMIT ?',
+  ).bind(a.id, editionOf(env), ROOMS_MAX).all<RoomRow>();
   return json({ rooms: await roomInfos(env, a, results) });
 }
 
-/** Hesabın oda yerleri dolu mu (listesindeki, gizlemediği odalar; `roomSlotsFor`). */
+/** Hesabın oda yerleri dolu mu (bu sürümde listesindeki, gizlemediği odalar; `roomSlotsFor`). */
 async function roomSlotsFull(env: Env, a: AccountRow): Promise<boolean> {
-  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE account = ? AND hidden = 0').bind(a.id).first<{ n: number }>();
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members m JOIN rooms r ON r.id = m.room WHERE m.account = ? AND m.hidden = 0 AND r.edition = ?')
+    .bind(a.id, editionOf(env)).first<{ n: number }>();
   return (n?.n ?? 0) >= roomSlotsFor(accountTier(a));
 }
 
@@ -1376,8 +1383,8 @@ async function roomCreate(req: Request, env: Env, a: AccountRow): Promise<Respon
   const settings = cleanRoomSettings(b?.settings, seats);
   const nation = typeof b?.nation === 'string' && (NATION_IDS as readonly string[]).includes(b.nation) ? b.nation : null;
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO rooms (id, host, name, seats, settings, state, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, a.id, name, seats, JSON.stringify(settings), 'lobby', now, now),
+    env.DB.prepare('INSERT INTO rooms (id, host, name, seats, settings, state, created, updated, edition) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, a.id, name, seats, JSON.stringify(settings), 'lobby', now, now, editionOf(env)),
     env.DB.prepare('INSERT INTO room_members (room, account, nation, joined) VALUES (?, ?, ?, ?)').bind(id, a.id, nation, now),
   ]);
   const r = await roomById(env, id);

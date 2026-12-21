@@ -1856,11 +1856,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `giris_tel.cjs` (üç tarayıcı: Şimdi gir, izin, profil etiketi, kayıttan oda; 24), `izleyici_dene.mjs` (sunucu: 5 taraf, izleyici,
     oyun içi izin; 40), `izleyici_tel.cjs` (üç tarayıcı: dolu odayı izleme, Yer al, oyun içi istek satırı), `sunucu_izle2.mjs` (canlı
     izleme, 35), `arkadas_tel.cjs`; `API`/`WEB` ortam değişkeniyle başka sunucuya.
-  - Çıkmadan önce: canlıya migration 0020 ve 0021 (kullanıcı uygular); yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve
-    `LEGAL_VERSION`. Ana oyuna geçmeden önce odalar sürüme göre ayrılmalı: iki Worker'ın (`wrangler.jsonc`, `wrangler.erken.jsonc`, ikisinde
-    de `ROOMS` bağı) Durable Object'leri ayrı ama `rooms` tablosu ortak; öneri `rooms.edition` (eklemeli migration, varsayılan 'erken':
-    o güne dek açılan odaların hepsi erken'de), oda listesi, varlık ("şu an odada") ve katılma sürüme göre süzülür. Ana sunucunun
-    `eraseAccount`'u da o zamana dek arkadaş ve oda satırlarını silmez (erken sunucusununki siler).
+  - Çıkmadan önce: yasal metinler (etiket, arkadaşlar, odada kimin neyi gördüğü) ve `LEGAL_VERSION`.
+  - Odalar sürüme göre ayrı (2026-12-21, migration 0022 `rooms.edition`: 'erken' ya da 'ana', varsayılan 'erken': o güne dek açılan
+    odaların hepsi erken'de): iki Worker'ın (`wrangler.jsonc`, `wrangler.erken.jsonc`, ikisinde de `ROOMS` bağı) Durable Object'leri
+    ayrı ama `rooms` tablosu ortak. Her sunucu yalnız kendi sürümünün odasını açar (`roomById`: katılma, bilet, kayıt, davet), listeler,
+    oda yerine sayar (`roomSlotsFull`), davetlerde ve arkadaşın "şu an odada" satırında gösterir (`friendRooms`; öteki sürümdeki
+    arkadaş yalnız çevrimiçi görünür). Arkadaşlar ve etiket hesabındır, iki sürümde ortak. Hesap silinince bütün sürümlerdeki odaları gider.
 - **`worker/` + `migrations/`: sunucu (Cloudflare Worker + D1).** Oyunun dosyalarını Cloudflare sunar, worker yalnız
   `/api/*`'ye ve olmayan adreslere bakar (404 durum koduyla `public/404.html`). Yapılandırma `wrangler.jsonc`.
   - Bedava planda istek başına ~10 ms işlemci süresi var. Bu yüzden şifre tarayıcıda PBKDF2 ile uzatılır, sunucu
