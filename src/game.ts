@@ -180,6 +180,7 @@ export class Game {
   readonly ads = new AdBox({
     support: (level) => this.support.open(level),
     feedback: () => this.feedback.open(),
+    quests: () => this.questBox.open(this.mode !== 'menu'),
   });
   readonly news = new NewsView();
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */

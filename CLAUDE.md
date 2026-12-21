@@ -1075,9 +1075,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       oyun süresi ve dünyanın kalabalığı (`diag.ts` `diagText`, `game.diag()`) yönetici e-postasına gider (`feedbackMail` `diag`).
       Gizlilik ve KVKK metninde yazar; eklenen bilgi değişirse metni de güncelle.
   - Tanıtım arası ("reklam", 2026-11-27, `ui/ads.ts`): oyunun kendi tanıtımları, sırayla (`KINDS`; Japon uçakları ve beş hangar tanıtımları
-    2026-12-11'de kalktı, kullanıcı kararı): yılbaşı habercisi (`radar`, 2026-12-11; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz: radarda kanatsız
-    temas ve soğuk hava dalgası, Noel Baba kızağına adı anılmadan atıf; görsel dosyasız radar ekranı, style.css `.ad-radar`), destekçi paketi, soğuk hava dalgası (`cold`, 2026-12-11; aynı kural; ana menünün harita
-    görüntüsü `ansiklopedi/arka.webp` üstünde kuzeyden inen soğuk cephe, eksiye dönen sıcaklıklar, style.css `.ad-cold`), sandbox için iki tanıtım
+    2026-12-11'de kalktı, kullanıcı kararı; radar ve soğuk hava tanıtımları 2026-12-21'de kış yayınıyla kalktı): günlük görev hatırlatıcısı (`quests`,
+    2026-12-21: biten görev hangar anahtarı, anahtarla günlük mağazadan görünüm; hesapta bekleyen anahtar ya da bugünkü ilerleme; düğme Günlük görevler
+    penceresini açar, misafire giriş orada; görsel `public/news/reklam-gorev.webp`, hangarda kızaklı B-17E; görevler kapalı sitede atlanır), destekçi paketi,
+    arkadaşlarla oyna (`friends`, 2026-12-21: oda kur, en çok 5 taraf, "Şimdi gir", ayrılanın üssü 24 saat korumada; görsel `reklam-arkadas.webp`, ışıklı iki
+    Spitfire; düğme yalnız kapatır), sandbox için iki tanıtım
     (aşağıda), geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
