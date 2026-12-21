@@ -102,7 +102,8 @@ STYLES = {
     'he112': dict(scheme='plain', top=0x9C9D8A, under=0x9FB4C4, demarc=-0.4, cowl=0.75, spec=0.34, wear=0.25),
     # He 111 H-3 (1940): boyası el yazması dalda (LEGACY); yalnız yıpranmış servis boyası buradan
     'he111': dict(wear=0.4),
-    'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
+    # Ju 88 A-4 (Doğu cephesi, 1942): RLM 70 / 71 kıymık, RLM 65 alt; gövdede sarı cephe bandı (fotoğraflar), yıpranmış
+    'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True, band=0xD8B43A, band_w=0.3, band_z=-3.13, wear=0.4),
     # Do 217 E-2 (1941–42, gündüz bombardımanı): RLM 70 / 71 kıymık, RLM 65 alt; gövdede ayrım alçakta, hafif yıpranmış
     'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
     # He 177 A-5 (1943–44): RLM 70 / 71 kıymık, RLM 65 alt; büyük uçak: kıymık hücresi geniş, gövdede ayrım alçakta, hafif yıpranmış

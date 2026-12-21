@@ -1236,9 +1236,9 @@ const DEFS: AircraftDef[] = [
     roll: [40, 320, 320], tactic: 'turn', tailDragger: true, diveBrakes: true, gOnset: 3, visualRange: 5500,
     guns: [],
     turrets: [
-      turret('Burun', [0, 0, 7.16], 0, 40, [-35, 25], gun('mg81', 1, 750)),
-      turret('Kokpit arkası (çift)', [0, 0.91, 4.16], 180, 50, [5, 60], gun('mg81', 2, 1000)),
-      turret('Karın (Bola, çift)', [0, -1.18, 3.88], 180, 40, [-60, -5], gun('mg81', 2, 1000)),
+      turret('Burun', [-0.16, 0.78, 6.31], 0, 40, [-35, 25], gun('mg81', 1, 750)),
+      turret('Kokpit arkası (çift)', [0, 0.76, 4.04], 180, 50, [5, 60], gun('mg81', 2, 1000)),
+      turret('Karın (Bola, çift)', [-0.21, -0.78, 3.53], 180, 40, [-60, -5], gun('mg81', 2, 1000)),
     ],
     loadouts: [
       bombs('b250x4', '4 × 250 kg', BOMBS.b250, 4, 0.05),
