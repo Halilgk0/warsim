@@ -100,6 +100,8 @@ STYLES = {
     # He 112 B (1938, İspanya'daki B serisi gibi): üst ve yanlar savaş öncesi açık gri RLM 63, altı RLM 65; gövdede ayrım alçakta,
     # kaporta kanadın hücum kenarına dek (Dzus vidaları); hafif yıpranmış
     'he112': dict(scheme='plain', top=0x9C9D8A, under=0x9FB4C4, demarc=-0.4, cowl=0.75, spec=0.34, wear=0.25),
+    # He 111 H-3 (1940): boyası el yazması dalda (LEGACY); yalnız yıpranmış servis boyası buradan
+    'he111': dict(wear=0.4),
     'ju88': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.5, ndemarc=-0.4, cell=2.0, walk_both=True),
     # Do 217 E-2 (1941–42, gündüz bombardımanı): RLM 70 / 71 kıymık, RLM 65 alt; gövdede ayrım alçakta, hafif yıpranmış
     'do217': dict(scheme='splinter3d', camo=(0x3B4737, 0x505C42), under=0x9FB4C4, demarc=-0.55, ndemarc=-0.45, cell=2.2, walk_both=True, wear=0.3),
@@ -461,8 +463,10 @@ elif RK == 'he111':
     tailplane = solid & (z < -5.1) & (ax > 0.12) & (ax < 3.95) & (np.abs(y - 0.101) < 0.12)
     fin = solid & (z < -4.9) & (ax < 0.2) & (y > 0.45) & ~tailplane
     wing = solid & (ax > 0.88) & (np.abs(y - wy_) < wt * 0.6 + 0.05) & (z < wle + 0.08) & (z > wle - wch - 0.1) & ~nac & ~tailplane
-    bola = solid & (ax < 0.36) & (y < -0.95) & (z > -0.8) & (z < 2.15)
-    fus = solid & ~wing & ~tailplane & ~fin & ~nac
+    bola = solid & (ax < 0.36) & (y < -0.6) & (z > -0.85) & (z < 2.2)
+    # Takım teknesi ve çene radyatörü (2026-12-22): nacellenin altında, kanadın altından aşağı (kapalı kapaklar teknenin altı)
+    tub = solid & (np.abs(ax - NAC_X) < 0.56) & (y < -0.4) & (z > 2.0) & (z < 6.5) & ~wing
+    fus = solid & ~wing & ~tailplane & ~fin & ~nac & ~tub
     fabric = np.zeros_like(solid)
 elif RK == 'ju87b':  # ters martı kanat, sabit takım tozlukları, çene radyatörü; bütünüyle metal
     WR = np.array([[0.6, -0.38, 0.222, 3.358, 0.54], [1.5, -0.6, 0.198, 3.025, 0.5], [3, -0.35, 0.074, 2.691, 0.36], [5, -0.017, -0.049, 1.951, 0.22],
@@ -827,6 +831,11 @@ elif RK == 'he111':
     g = rect(-0.55, 1.95, -0.26, 0.26, z, x, bola) + rect(-0.2, 0.75, -0.2, 0.2, z, x, bola & (y < -1.2))
     H -= 0.0006 * SG * np.minimum(g, 1)
     cav = np.maximum(cav, np.minimum(g, 1))
+    tx_ = ax - NAC_X
+    g = (seam(tx_) * (z > 2.97) * (z < 5.28) + seam(z - 5.28) + seam(z - 2.97) * (np.abs(tx_) < 0.46)) * tub * (y < -0.9)
+    g = g + seam(y + 0.68) * (z > 2.97) * (z < 5.28) * tub + seam(z - 5.9) * tub * ~nac
+    H -= 0.0006 * SG * np.minimum(g, 1)
+    cav = np.maximum(cav, np.minimum(g, 1))
     # Nacelleler: Jumo 211 kaportası (z > 4,4) panelleri ve Dzus vidaları; arkası kanada perçinli
     for s_ in (1, -1):
         thn = np.arctan2(y + 0.12, x - s_ * NAC_X)
@@ -1173,6 +1182,7 @@ elif KIND == 'he111':
     upper = np.where(tp2, np.clip((y2 - 0.101 + 0.004) / 0.008, 0, 1), upper)
     upper = np.where(fin2, 1.0, upper)
     upper = np.where(bola2, 0.0, upper)
+    upper = np.where(down(tub.astype(np.float32)) > 0.5, 0.0, upper)
     WALK = (0.9, 2.1, 1.6, 4.6)
     OIL = (5.2, -0.3)
 elif KIND == 'ju87b':
