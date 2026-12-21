@@ -55,6 +55,7 @@ export const NEWS_EN: Record<string, NewsText> = {
           'You can swap one quest a day for free. A key left from yesterday can still be collected today.',
           'The daily shop has four looks each day, the same four for everyone. No random crates: you know exactly what you get. You can refresh the four once a day for free.',
           'Prices in keys: Common 1, Uncommon 2, Rare and Epic 3, Legendary 4.',
+          'A welcome gift: every account gets 5 hangar keys when it enters the game, enough for your first look right away.',
           'The day turns over at midnight Turkey time. Quests and keys belong to your account.',
         ],
       },

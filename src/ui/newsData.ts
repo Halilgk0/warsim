@@ -79,6 +79,7 @@ export const NEWS_TR: NewsItem[] = [
           'Günde bir görevi bedava değiştirebilirsin. Dünden kalan anahtarı bugün de alırsın.',
           'Günlük mağazada her gün dört görünüm var ve herkes aynı dördünü görür. Rastgele sandık yok: ne aldığın baştan belli. Dörtlüyü günde bir kez bedava yenileyebilirsin.',
           'Fiyatlar anahtarla: yaygın 1, sıradışı 2, nadir ve destansı 3, efsanevi 4.',
+          'Başlangıç hediyesi: oyuna giren her hesaba 5 hangar anahtarı. İlk görünümünü hemen alabilirsin.',
           'Gün Türkiye saatiyle gece yarısı döner. Görevler ve anahtarlar hesabına bağlıdır.',
         ],
       },

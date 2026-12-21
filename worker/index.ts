@@ -32,7 +32,7 @@
 
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
-import { KEY_COST, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
+import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
@@ -1824,8 +1824,32 @@ const questPath = (id: string): string => `$."${id}"`;
  * Görevlerin durumu: bugün (yoksa yazılır) ve anahtarı hâlâ alınabilen önceki günler (yalnız varsa). now: sunucunun saati (oyun günü
  * kendi saatine göre değil buna göre sayar); account: anahtar sayısı güncel hesap.
  */
-async function questsReply(env: Env, a: AccountRow): Promise<Response> {
-  return json(await questsBody(env, a));
+async function questsReply(env: Env, a: AccountRow, welcome = false): Promise<Response> {
+  const gift = welcome && (await welcomeGift(env, a));
+  return json({ ...(await questsBody(env, a)), ...(gift ? { gift: WELCOME_KEYS } : {}) });
+}
+
+/**
+ * Hoş geldin hediyesi (net/shop.ts WELCOME_KEYS; 2026-12-21): ana oyunda her hesaba bir kez, görevler ilk istendiğinde (oyun açılınca).
+ * quest_claims'teki gün 0 'hosgeldin' satırı bir kez yazılır; anahtar ve defter satırı (reason 'gift'), görev anahtarı gibi, yalnız bu
+ * işlemde yazılan satıra bağlı: aynı anda gelen iki istek iki kez vermez. Erken erişimin cüzdanına verilmez. Bu istek verdiyse true.
+ */
+async function welcomeGift(env: Env, a: AccountRow): Promise<boolean> {
+  if (isEarly(env)) return false;
+  const w = wid(a);
+  if (await env.DB.prepare("SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w).first()) return false;
+  const fresh = "EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = 0 AND quest = 'hosgeldin' AND credited = 0)";
+  const K = wallet.keys;
+  const now = Date.now();
+  const done = await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO quest_claims (account_id, day, quest, at) VALUES (?1, 0, 'hosgeldin', ?2)").bind(w, now),
+    env.DB.prepare(
+      `INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?1, ?2, ${K} + ?2, 'gift', 'hosgeldin', ?3 FROM accounts WHERE id = ?4 AND ${fresh}`,
+    ).bind(w, WELCOME_KEYS, now, a.id),
+    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ?2 WHERE id = ?3 AND ${fresh}`).bind(w, WELCOME_KEYS, a.id),
+    env.DB.prepare("UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w),
+  ]);
+  return (done[2]?.meta.changes ?? 0) > 0;
 }
 
 async function questsBody(env: Env, a: AccountRow): Promise<{ now: number; today: number; days: QuestDayState[]; account: unknown }> {
@@ -2483,7 +2507,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/stats') return reportStats(req, env, a);
   // Görevler, görünümler ve mağaza: erken erişimde yalnız 3. seviyeye (kendi cüzdanıyla, `wallet`)
   if (isEarly(env) && /^\/(quests|looks|shop)(\/|$)/.test(path) && !canEarly(a)) return fail(403, 'need_tier');
-  if (m === 'GET' && path === '/quests') return questsReply(env, a);
+  if (m === 'GET' && path === '/quests') return questsReply(env, a, true);
   if (m === 'PUT' && path === '/quests/progress') return questProgressPut(req, env, a);
   if (m === 'POST' && path === '/quests/claim') return questClaim(req, env, a);
   if (m === 'POST' && path === '/quests/noel') return santaClaim(env, a);

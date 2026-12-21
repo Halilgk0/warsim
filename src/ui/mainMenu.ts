@@ -298,9 +298,12 @@ export class MainMenu {
     });
   }
 
-  /** Açık menüye kısa bildirim (ör. katkı puanı arttı). */
-  note(text: string): void {
-    this.notice = text;
+  /**
+   * Açık menüye kısa bildirim (ör. katkı puanı arttı). add: duran bildirimin altına eklenir (aynı anda gelen iki bilgi, ör. hoş geldin
+   * hediyesi ve katkı puanı, birbirinin üstüne yazılmasın).
+   */
+  note(text: string, add = false): void {
+    this.notice = add && this.notice && !this.notice.split('\n').includes(text) ? `${this.notice}\n${text}` : text;
     if (this.isOpen) this.render();
   }
 
@@ -1478,7 +1481,7 @@ export class MainMenu {
       <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>${quests ? `
       <button class="mm-quests" data-mm="quests" title="${questMarksTitle()}"><span>${L('Günlük görevler', 'Daily quests')}</span>${questMarks()}${questDot(questsReady())}</button>` : ''}
       <div class="mm-card">${XM_LIGHTS}
-        ${this.notice ? `<div class="mm-note">${esc(this.notice)}</div>` : ''}
+        ${this.notice ? `<div class="mm-note">${this.notice.split('\n').map(esc).join('<br>')}</div>` : ''}
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
         ${body}`}
