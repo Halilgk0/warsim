@@ -4965,45 +4965,226 @@ function defineModel(key: string): ModelDef {
     }
     // ================================================================ Çeşitlilik: pervaneliler
     case 'i16': {
-      // I-16 tip 24, üç görünüş çiziminden (120,9 piksel/m). Çok kısa, fıçı gibi gövde; açık kokpit ve küçük ön cam, arkasında baş dayanağı. Düz kanat boyunca kanatçık. İki palalı pervane, kuyruk kızağı. Takım krankla içe toplanır.
-      const H = new JetHull([[1.93,0.513,0.587,-0.571,-0.038],[0.81,0.637,0.637,-0.653,-0.06],[0.15,0.616,0.627,-0.612,-0.042],[-0.3,0.601,0.62,-0.565,-0.02],[-0.64,0.579,0.794,-0.528,0.08],[-1.03,0.54,0.901,-0.438,0.178],[-1.46,0.497,0.835,-0.339,0.201],[-1.71,0.472,0.792,-0.281,0.213],[-2.08,0.409,0.729,-0.202,0.226],[-2.87,0.232,0.475,-0.033,0.201],[-3.43,0.04,0.175,0.115,0.143]] as JetSec[], 2.2, true, 2.05);
+      // I-16 tip 27 (M-62, kanatta iki ShVAK): ölçüler üç görünüş çiziminden (120,9 piksel/m), ayrıntılar fotoğraflardan. Çok kısa,
+      // fıçı gibi gövde. Kaportanın önü hafif kubbeli levha: dokuz silindirin önünde birer panjur penceresi (kapalı kanatlar, ortada
+      // menteşe çubuğu); dudakta tepede V biçimli karbüratör alığı, iki yanında senkronize ShKAS ağızları, altta yağ soğutucu
+      // yarığı. Yanlarda ikişer oval egzoz deliği, tepede iki uzun silah kabarıklığı, önde parlak sıkma bandı. AV-1 pervanesinin
+      // şişkin göbeği (ortasında marş tırnağı deliği). Açık kokpit: üç parçalı küçük ön cam (yeşil çerçeve), deri kenar, arkasında
+      // zırhlı baş dayanağı ve kamburu. Kanadın orta bölümünden uzun ShVAK namluları, sancak kanadında pitot. Takım krankla içe
+      // toplanır: bacakta tekerleğin dışını örten D biçimli kalkan. Kuyrukta fotoğraflardaki gibi küçük teker (tip 27'lerin bir
+      // kısmında kızaktı).
+      const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      const H = new JetHull([[1.84,0.452,0.502,-0.49,-0.03],[1.915,0.47,0.522,-0.508,-0.032],[1.948,0.5,0.552,-0.537,-0.035],[1.938,0.532,0.588,-0.57,-0.037],[1.895,0.565,0.622,-0.602,-0.04],[1.79,0.596,0.638,-0.628,-0.045],[1.6,0.622,0.643,-0.646,-0.05],[1.3,0.634,0.642,-0.654,-0.055],[0.81,0.637,0.637,-0.653,-0.06],[0.15,0.616,0.627,-0.612,-0.042],[-0.3,0.601,0.62,-0.565,-0.02],[-0.64,0.579,0.794,-0.528,0.08],[-1.03,0.54,0.901,-0.438,0.178],[-1.46,0.497,0.835,-0.339,0.201],[-1.71,0.472,0.792,-0.281,0.213],[-2.08,0.409,0.729,-0.202,0.226],[-2.87,0.232,0.475,-0.033,0.201],[-3.43,0.04,0.175,0.115,0.143]] as JetSec[], 2.2, true, 2.05);
       const WR = [[0.6,-0.341,1.349,2.358,0.46],[0.75,-0.339,1.307,2.233,0.44],[1.14,-0.333,1.266,1.985,0.4],[2.2,-0.317,1.183,1.761,0.28],[3.5,-0.297,1.076,1.448,0.16],[4.1,-0.288,1.001,1.058,0.1],[4.4,-0.284,0.811,0.604,0.05],[4.5,-0.282,0.48,0.082,0.012]] as WingRow[];
-      const TR = [[0.08,0.091,-2.439,1.274,0.098],[0.2,0.091,-2.456,1.257,0.095],[0.65,0.091,-2.456,1.257,0.085],[1.2,0.091,-2.828,0.885,0.072],[1.55,0.091,-3.076,0.579,0.064],[1.7,0.091,-3.283,0.124,0.06]] as WingRow[];
+      const TR = [[0.08,0.091,-2.439,1.274,0.098],[0.2,0.091,-2.456,1.257,0.095],[0.65,0.091,-2.456,1.257,0.085],[1.2,0.091,-2.828,0.885,0.072],[1.45,0.091,-2.985,0.69,0.066],[1.6,0.091,-3.12,0.5,0.062],[1.68,0.091,-3.22,0.3,0.06],[1.7,0.091,-3.283,0.124,0.06]] as WingRow[];
+      const GREEN = 0x58703c;
+      // Üçgen listesinden ağ: dörtgenin yüzü verilen yöne baksın (sarım ona göre)
+      const mesh = (build: (quad: (p: THREE.Vector3[], n: THREE.Vector3) => void) => void): Geo => {
+        const pos: number[] = [];
+        build((p, n) => {
+          const f = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0]));
+          const q = f.dot(n) < 0 ? [p[3], p[2], p[1], p[0]] : p;
+          for (const i of [0, 1, 2, 0, 2, 3]) pos.push(q[i].x, q[i].y, q[i].z);
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+      };
+      // Kaporta ön levhası: göbekten dudağın içine (kenarı dudak kabuğunun arasında kalır); dokuz pencere silindirlerin önünde,
+      // tepedekinden başlayıp 40° arayla (altta yağ yarığı iki pencerenin arasında)
+      const face = (() => {
+        const FZ = (r: number) => 1.932 - 0.04 * r * r;
+        const [RIN, R0, R1, ROUT, WA, DEP, KX] = [0.262, 0.3, 0.455, 0.535, 0.155, 0.04, 0.95];
+        const RM = (R0 + R1) / 2;
+        const C = (k: number) => Math.PI / 2 + (k * 2 * Math.PI) / 9;
+        const P = (r: number, a: number, d = 0) => v(KX * r * Math.cos(a), 0.006 + r * Math.sin(a), FZ(r) - d);
+        const A: number[] = [];
+        const win: boolean[] = [];
+        for (let k = 0; k < 9; k++) {
+          for (let j = 0; j < 3; j++) {
+            A.push(C(k) - WA + (j * 2 * WA) / 3);
+            win.push(true);
+          }
+          for (let j = 0; j < 4; j++) {
+            A.push(C(k) + WA + (j * ((2 * Math.PI) / 9 - 2 * WA)) / 4);
+            win.push(false);
+          }
+        }
+        const fwd = v(0, 0, 1);
+        if (!DETAIL) {
+          // Düşük: düz levha, pencereler koyu dörtgen (çukur, duvar ve menteşe yok)
+          const B = Array.from({ length: 9 }, (_, k) => [C(k) - WA, C(k) + WA]).flat();
+          const flat = mesh((quad) => {
+            for (let i = 0; i < B.length; i++) {
+              const a0 = B[i];
+              const a1 = i + 1 < B.length ? B[i + 1] : B[0] + 2 * Math.PI;
+              quad([P(RIN, a0), P(R0, a0), P(R0, a1), P(RIN, a1)], fwd);
+              quad([P(R1, a0), P(ROUT, a0), P(ROUT, a1), P(R1, a1)], fwd);
+              if (i % 2 === 1) quad([P(R0, a0), P(R1, a0), P(R1, a1), P(R0, a1)], fwd);
+            }
+          });
+          const holes = tag(mesh((quad) => {
+            for (let k = 0; k < 9; k++) quad([P(R0, C(k) - WA), P(R1, C(k) - WA), P(R1, C(k) + WA), P(R0, C(k) + WA)], fwd);
+          }), 'dark');
+          return [flat, holes];
+        }
+        const radial = (a: number, s: number) => v(s * Math.cos(a), s * Math.sin(a), 0);
+        const plate = mesh((quad) => {
+          for (let i = 0; i < A.length; i++) {
+            const a0 = A[i];
+            const a1 = i + 1 < A.length ? A[i + 1] : A[0] + 2 * Math.PI;
+            quad([P(RIN, a0), P(R0, a0), P(R0, a1), P(RIN, a1)], fwd);
+            quad([P(R1, a0), P(ROUT, a0), P(ROUT, a1), P(R1, a1)], fwd);
+            const d = win[i] ? DEP : 0;
+            quad([P(R0, a0, d), P(RM, a0, d), P(RM, a1, d), P(R0, a1, d)], fwd);
+            quad([P(RM, a0, d), P(R1, a0, d), P(R1, a1, d), P(RM, a1, d)], fwd);
+            if (win[i]) {
+              const am = (a0 + a1) / 2;
+              quad([P(R0, a0), P(R0, a0, DEP), P(R0, a1, DEP), P(R0, a1)], radial(am, 1));
+              quad([P(R1, a0), P(R1, a0, DEP), P(R1, a1, DEP), P(R1, a1)], radial(am, -1));
+            }
+          }
+          for (let k = 0; k < 9; k++) {
+            for (const [a, s] of [[C(k) - WA, 1], [C(k) + WA, -1]] as [number, number][]) {
+              const n = v(-Math.sin(a) * s, Math.cos(a) * s, 0);
+              quad([P(R0, a), P(RM, a), P(RM, a, DEP), P(R0, a, DEP)], n);
+              quad([P(RM, a), P(R1, a), P(R1, a, DEP), P(RM, a, DEP)], n);
+            }
+          }
+        });
+        const ribs = Array.from({ length: 9 }, (_, k) =>
+          new THREE.BoxGeometry(0.016, R1 - R0 - 0.03, 0.014).translate(0, RM, 0).rotateZ(C(k) - Math.PI / 2).scale(KX, 1, 1).translate(0, 0.006, FZ(RM) - DEP + 0.006),
+        );
+        return [plate, ...ribs];
+      })();
+      // Dudaktaki senkronize ShKAS ağızları: kabarık yuva, ortasında koyu delik
+      const gunPort = (s: number): Geo[] => {
+        const [x, y] = H.ring(H.at(1.944), Math.PI / 2 - s * 0.33);
+        const hole = tag(new THREE.CylinderGeometry(0.02, 0.02, 0.012, sg(8)).rotateX(Math.PI / 2).translate(x, y, 1.952), 'dark');
+        return DETAIL ? [new THREE.CylinderGeometry(0.042, 0.047, 0.04, sg(10)).rotateX(Math.PI / 2).translate(x, y, 1.935), hole] : [hole];
+      };
+      // Tepede V biçimli karbüratör alığı, altta dikdörtgen yağ soğutucu yarığı (ağızları dudağın önünde, koyu)
+      const carb = new JetHull([[1.958, 0.07, 0.628, 0.53, 0.602], [1.93, 0.075, 0.642, 0.532, 0.612], [1.86, 0.07, 0.652, 0.56, 0.626], [1.76, 0.054, 0.654, 0.6, 0.636], [1.66, 0.03, 0.65, 0.625, 0.642]] as JetSec[], 1.15, true, 4);
+      const oil = new JetHull([[1.962, 0.062, -0.53, -0.655, -0.59], [1.92, 0.066, -0.53, -0.665, -0.6], [1.82, 0.066, -0.55, -0.668, -0.61], [1.68, 0.055, -0.59, -0.665, -0.63], [1.5, 0.025, -0.63, -0.66, -0.645]] as JetSec[], 4, true);
+      // Parlak sıkma bandı (köşe renkli, boyasız metal)
+      const band = (z: number) => {
+        const q = H.at(z);
+        const grow = (zz: number): JetSec => [zz, q[1] + 0.006, q[2] + 0.006, q[3] - 0.006, q[4]];
+        return tag(painted(new JetHull([grow(z + 0.02), grow(z - 0.02)], 2.2, false).geo(18), () => 0xaeb2b4, 1.6), 'dark');
+      };
+      // Egzoz delikleri: kaportanın iki yanında ikişer koyu oval, içinden paslı boru ağzı çıkar
+      const oval = (s: number, z: number, a: number, hz: number, ha: number, off: number): Geo => {
+        const n = DETAIL ? sg(14) : 8;
+        const c = H.pt(z, a, off, s);
+        const pos: number[] = [];
+        for (let i = 0; i < n; i++) {
+          const p0 = H.pt(z + hz * Math.cos((i / n) * Math.PI * 2), a + ha * Math.sin((i / n) * Math.PI * 2), off, s);
+          const p1 = H.pt(z + hz * Math.cos(((i + 1) / n) * Math.PI * 2), a + ha * Math.sin(((i + 1) / n) * Math.PI * 2), off, s);
+          pos.push(...c, ...(s > 0 ? [...p1, ...p0] : [...p0, ...p1]));
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+      };
+      const EX: [number, number][] = [[1.02, 0.52], [1.1, -0.12]];
+      const exhaust = [1, -1].flatMap((s) => EX.flatMap(([z, a]) => [
+        tag(oval(s, z, a, 0.088, 0.1, 0.003), 'dark'),
+        tag(painted(rod(v(...H.pt(z + 0.01, a, -0.06, s)), v(...H.pt(z - 0.015, a, 0.011, s)), 0.036, DETAIL ? 7 : 5), () => 0x5b4434, 0.4), 'dark'),
+      ]));
+      // Kokpit: üç parçalı ön cam (düz levhalar, yeşil çerçeve), deri kenar; arkasında baş dayanağı kamburu
+      const pane = (pts: THREE.Vector3[], t: number): Geo => {
+        const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).normalize().multiplyScalar(t / 2);
+        const a = pts.map((p) => p.clone().add(n));
+        const b = pts.map((p) => p.clone().sub(n));
+        const pos: number[] = [];
+        const quad = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, w: THREE.Vector3) => {
+          for (const k of [p, q, r, p, r, w]) pos.push(k.x, k.y, k.z);
+        };
+        quad(a[0], a[1], a[2], a[3]);
+        quad(b[3], b[2], b[1], b[0]);
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          quad(a[j], a[i], b[i], b[j]);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+      };
+      const WS = { fb: v(0.13, H.topY(-0.22, 0.13) - 0.01, -0.22), ft: v(0.105, 0.9, -0.385), rt: v(0.165, 0.905, -0.49), rb: v(0.236, H.topY(-0.52, 0.236) - 0.01, -0.52) };
+      const mir = (p: THREE.Vector3) => p.clone().setX(-p.x);
+      const frame = (a: THREE.Vector3, b: THREE.Vector3, r: number) => tag(painted(rod(a, b, r, 4), () => GREEN, 0.5), 'dark');
+      const screen: Geo[] = [
+        tag(pane([mir(WS.fb), WS.fb, WS.ft, mir(WS.ft)], 0.008), 'glass'),
+        ...[1, -1].map((s) => {
+          const q = (p: THREE.Vector3) => (s > 0 ? p.clone() : mir(p));
+          return tag(pane([q(WS.fb), q(WS.rb), q(WS.rt), q(WS.ft)], 0.008), 'glass');
+        }),
+        ...[1, -1].flatMap((s) => {
+          const q = (p: THREE.Vector3) => (s > 0 ? p.clone() : mir(p));
+          return [[WS.fb, WS.ft], [WS.ft, WS.rt], [WS.rt, WS.rb], [WS.fb, WS.rb]].map(([a, b]) => frame(q(a), q(b), 0.012));
+        }),
+        frame(mir(WS.ft), WS.ft, 0.012),
+        frame(mir(WS.fb), WS.fb, 0.015),
+      ];
+      const CK = [Math.PI / 2 - 0.52, Math.PI / 2 + 0.52];
+      const CZ = [-0.42, -0.92];
+      const leather = (g: Geo) => tag(painted(g, () => 0x3a2a1f, 0.35), 'dark');
+      const rim: Geo[] = [
+        ...CK.map((a) => leather(rod(v(...H.pt(CZ[0], a, 0.008)), v(...H.pt(CZ[1], a, 0.008)), 0.02, 4))),
+        ...CZ.map((z) => leather(rod(v(...H.pt(z, CK[0], 0.008)), v(...H.pt(z, CK[1], 0.008)), 0.02, 4))),
+      ];
+      canopySink.push({ z: -0.78, len: 0.6, h: 0.32, y: 0.79, w: 0.26, bubble: true });
+      const hump = new JetHull([[-0.95,0.15,0.94,0.72,0.8],[-0.99,0.175,0.955,0.72,0.81],[-1.1,0.185,0.952,0.72,0.82],[-1.3,0.17,0.915,0.72,0.8],[-1.52,0.13,0.862,0.7,0.77],[-1.75,0.07,0.81,0.68,0.74],[-1.9,0.02,0.782,0.68,0.73]] as JetSec[], 2.2, true);
+      // Kanat silahları: ShVAK namluları orta bölümün hücum kenarından uzun, dipte kalın kovan; pitot sancak kanadında (yeşil)
+      const cannon = (s: number) => {
+        const q = rowAt(WR, 1.45);
+        const y = q[1] + 0.025;
+        return [
+          tag(rod(v(s * 1.45, y, q[2] - 0.12), v(s * 1.45, y, q[2] + 0.17), 0.03, 8), 'dark'),
+          tag(rod(v(s * 1.45, y, q[2] + 0.17), v(s * 1.45, y, q[2] + 0.7), 0.0145, 6), 'dark'),
+          tag(rod(v(s * 1.45, y, q[2] + 0.65), v(s * 1.45, y, q[2] + 0.72), 0.019, 6), 'dark'),
+        ];
+      };
+      const pq = rowAt(WR, 2.42);
       return {
         solids: [
-          H.geo(16, [false, true]),
-          tag(H.disc(1.93, 1, 16).translate(0, 0, -0.1), 'dark'),
-          tag(new JetHull([[1.93, 0.463, 0.537, -0.521, -0.038], [1.83, 0.453, 0.527, -0.511, -0.038]], 2.2, false).geo(16), 'dark'),
-          // Motor yüzü ve silindirler
-          new THREE.CylinderGeometry(0.318, 0.318, 0.1, sg(10)).rotateX(Math.PI / 2).translate(0, 0.008, 1.83),
-          ...crudeCyl(Array.from({ length: 9 }, (_, i) => {
-            const a = (i / 9) * Math.PI * 2;
-            const r = 0.4;
-            return tag(new THREE.BoxGeometry(0.1, 0.1, 0.1).rotateZ(a).translate(Math.cos(a) * r, 0.008 + Math.sin(a) * r, 1.84), 'dark');
-          })),
-          spinnerRows([[2.3,0],[2.12,0.12],[1.97,0.2],[1.95,0.22]], 0),
-          
-          tag(H.patch(1, -0.38, -0.653, Math.PI / 2 - 0.68, Math.PI / 2 + 0.68, 0.006), 'dark'),
-          ...jetCanopy({ screen: [[-0.239,0.143,0.604,0.6,0.642],[-0.43,0.2304,0.877,0.6,0.806]], glass: [[-0.43,0.2304,0.877,0.6,0.806],[-0.537,0.24,0.902,0.6,0.82],[-0.653,0.22,0.902,0.6,0.82]], aft: [[-0.613,0.202,0.892,0.6,0.82],[-0.793,0.132,0.872,0.6,0.82]], frames: [-0.43], posts: [[0.129,0.564,-0.239],[0.212,0.847,-0.43]], pilot: { z: -0.926, len: 1.35, h: 0.36, y: 0.78, w: 0.3 }, p: 2.4 }),
-          
-          
+          H.geo(DETAIL ? 14 : 16, [false, true]),
+          ...face,
+          body([[2.355, 0], [2.33, 0.085], [2.26, 0.172], [2.15, 0.245], [2.02, 0.282], [1.9, 0.276]], DETAIL ? 9 : 10, { smooth: true }),
+          tag(new THREE.CylinderGeometry(0.026, 0.026, 0.02, sg(8)).rotateX(Math.PI / 2).translate(0, 0, 2.352), 'dark'),
+          carb.geo(DETAIL ? 6 : 10, [false, true]),
+          tag(carb.disc(1.958, 1, 10).translate(0, 0, -0.012), 'dark'),
+          oil.geo(DETAIL ? 6 : 10, [false, true]),
+          radFace(oil.disc(1.962, 1, 10).translate(0, 0, -0.02), 0.03, 0.05),
+          ...gunPort(1),
+          ...gunPort(-1),
+          // Senkronize ShKAS'ların kaporta üstündeki uzun kabarıklıkları
+          ...[1, -1].map((s) => new THREE.SphereGeometry(1, DETAIL ? 18 : 8, DETAIL ? 9 : 4).scale(0.06, 0.045, 0.4).translate(...H.pt(1.0, Math.PI / 2 - s * 0.31, -0.012))),
+          band(1.56),
+          ...exhaust,
+          // Kabin içi (koyu), ön cam, deri kenar ve baş dayanağı
+          tag(H.patch(1, CZ[0], CZ[1], CK[0], CK[1], 0.006), 'dark'),
+          ...screen,
+          ...rim,
+          hump.geo(DETAIL ? 7 : 8, [true, false]),
           ...planWing(WR, { xh: 0.74, span: [1.14,3.9] }),
           ...rowFlap(WR, 0.6, 1.1, 0.74),
-          
-          ...[1, -1].flatMap((s) => [[1.5,0.15]].map(([x, l]: number[]) => {
-            const q = rowAt(WR, x);
-            return tag(rod(new THREE.Vector3(s * x, q[1] + 0.01, q[2] - 0.06), new THREE.Vector3(s * x, q[1] + 0.01, q[2] + l), 0.02, 5), 'dark');
-          })),
-          
+          ...cannon(1),
+          ...cannon(-1),
+          tag(painted(rod(v(-2.42, pq[1] - 0.02, pq[2] - 0.06), v(-2.42, pq[1] - 0.02, pq[2] + 0.44), 0.011, 5), () => GREEN, 0.5), 'dark'),
           ...planWing(TR, { xh: 0.55, span: [0.2,1.5], name: 'elevator' }),
           ...hingedFin(H, [[0.687,-2.042],[0.794,-2.291],[1.514,-3.035],[1.514,-3.2]], [[0.116,-3.382],[0.339,-3.655],[0.67,-3.68],[1.166,-3.531],[1.514,-3.2]], -3.035, 0.1, 0.04),
-          ...fixedTailWheel(-3.225, -0.289, 0.04, 0.03, -0.033, -2.952),
+          ...fixedTailWheel(-3.225, -0.244, 0.085, 0.055, -0.033, -2.952),
         ],
         props: [{ z: 2.052, y: 0, r: 1.4, blades: 2 }],
         markZ: -1.7,
         markR: 0.3,
-        soot: [[0.55,0.1,1.2,1.6]],
+        soot: [[0.555, 0.3, 0.93, 1.5], [0.633, -0.144, 1.01, 1.3]],
         ownMast: true,
+        ownPitot: true,
         flushGuns: true,
         lights: [
           { p: [4.52, -0.282, 0.439], kind: 'red' },
@@ -11647,7 +11828,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     top: [1.82, -0.75, 0.621], axle: [1.85, -1.679, 0.671], rw: 0.42, tw: 0.2, dx: 0.1, door: { pts: [[1.171, -0.82], [0.371, -0.82], [0.421, -1.45], [1.121, -1.4]] }, stays: [{ k: 0.42, to: [1.3, -0.82, 0.471] }] 
   });
   if (kind === 'i16') return propGear({
-    top: [1.25, -0.55, 0.943], axle: [1.35, -1.315, 1.043], rw: 0.33, tw: 0.15, dx: 0.1, door: { pts: [[1.363, -0.62], [0.743, -0.62], [0.763, -1.18], [1.343, -1.18]] }, stays: [{ k: 0.45, to: [0.8, -0.6, 0.943] }] 
+    top: [1.25, -0.55, 0.943], axle: [1.35, -1.315, 1.043], rw: 0.33, tw: 0.15, dx: 0.1, door: { pts: [[0.859, -0.56], [1.029, -0.56], [1.105, -1.14], [1.193, -1.14], [1.289, -1.159], [1.37, -1.213], [1.424, -1.294], [1.443, -1.39], [1.443, -1.505], [0.743, -1.505], [0.743, -1.14], [0.935, -1.14]] }, stays: [{ k: 0.55, to: [1.27, -0.56, 0.5] }]
   });
   if (kind === 'a6m' || kind === 'a6m5') return propGear({
     top: [1.79, -0.58, 0.681], axle: [1.79, -1.482, 0.631], rw: 0.29, tw: 0.14, dx: 0.08, door: { pts: [[0.951, -0.65], [0.351, -0.65], [0.391, -1.3], [0.931, -1.3]] }, stays: [{ k: 0.45, to: [1.3, -0.65, 0.531] }] 
@@ -12771,7 +12952,6 @@ const RADIAL_FACES: Record<string, [number, number, number, number, number, numb
   do217: [[2.88, 0, 3, 0.605, 0.213, 0.235, 0.213], [-2.88, 0, 3, 0.605, 0.213, 0.235, 0.213]],
   ki21: [[2.65, 0, 2.742, 0.575, 0.049, 0.415, 0.049], [-2.65, 0, 2.742, 0.575, 0.049, 0.415, 0.049]],
   b17: [[3.05, -0.3, 7.96, 0.58, 0.16, 0.3, 0.1], [-3.05, -0.3, 7.96, 0.58, 0.16, 0.3, 0.1], [6.55, 0.02, 7.42, 0.58, 0.16, 0.3, 0.1], [-6.55, 0.02, 7.42, 0.58, 0.16, 0.3, 0.1]],
-  i16: [[0, 0, 1.83, 0.505, 0.068, 0.315, 0.05]],
   a6m: [[0, 0, 1.97, 0.435, 0.085, 0.265, 0.085]],
   a6m5: [[0, 0, 1.97, 0.435, 0.085, 0.265, 0.085]],
   ki44: [[0, 0, 1.589, 0.435, 0.089, 0.285, 0.089]],

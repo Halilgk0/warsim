@@ -32,8 +32,10 @@ data = data['parts'] if isinstance(data, dict) else data
 #   (band_w: yarı genişlik, m; band_z: bandın ortası, yoksa yatay kuyruğun 0,45 m önü); antiglare: (z0, z1, renk), antiglare_ny: yüzey normalinin y eşiği (yoksa 0,35; büyüdükçe şerit daralır)
 #   blotch: (renk, sıklık 0..1): boyanın üstüne benek (üst yüzler ve yanlar)
 STYLES = {
-    # I-16 tip 24 (1939–41): üst ve gövde yanları AII yeşil, altı açık mavi; ahşap (kontrplak) gövde, kumaş kumanda yüzeyleri
-    'i16': dict(scheme='plain', top=0x4D5E35, under=0x93B2C4, demarc=-0.3, cowl=0.3, wood=True, fabric=('ail', 'elev', 'rud', 'flap'), spec=0.26),
+    # I-16 tip 27 (1939–40): üst ve gövde yanları AII yeşil (kaporta ve göbek de), altı açık mavi; ahşap (kontrplak) gövde, dış
+    # kanatların ön kirişten gerisi ve kumanda yüzeyleri kumaş (nervür bantları); çok yıpranmış servis boyası, kaportada iri dökülmeler
+    'i16': dict(scheme='plain', top=0x5F763B, under=0x93B2C4, demarc=-0.45, cowl=0.62, cowl_color=0x5F763B, spinner=0x5F763B, wood=True,
+                fabric=('ail', 'elev', 'rud', 'flap'), fabric_aft=0.2, fabric_x0=1.6, rib=0.22, spec=0.26, wear=0.7, cowl_wear=0.8),
     # A6M2 Model 21: her yeri ameiro (parlak gri-yeşil), motor kaportası mavi-siyah; kumaş kaplı kumanda yüzeyleri
     'a6m': dict(scheme='plain', top=0xB5B096, under=0xB5B096, demarc=-2, cowl=1.25, cowl_color=0x1E2228, fabric=('ail', 'elev', 'rud'), spec=0.42),
     # A6M5 Model 52: üstte donanma koyu yeşili, altı gri-yeşil; siyah kaporta, iç kanat hücum kenarında sarı tanıma şeridi
@@ -975,6 +977,9 @@ else:
     if ST.get('fabric_aft'):
         # Kanadın arka kirişten sonrası kumaş kaplı (Hs 123): nervür bantları, perçin yok
         fa_ = wing & (xc > ST['fabric_aft'])
+        if ST.get('fabric_x0') is not None:
+            # Yalnız dış kanatlar kumaş (I-16: orta bölüm metal): açıklıkta bu x'in dışı
+            fa_ &= ax > ST['fabric_x0']
         fabric |= fa_
         H += rib_tapes(ax, fa_, ST.get('rib', 0.3))
     for sp in ST.get('spars', (0.25, 0.62)):
@@ -1428,6 +1433,12 @@ if ST.get('wear'):
     wchip = (hi2 > 0.8 - 0.22 * wm) * (wm > 0.05) * ~fabric2 * cov2
     col = np.where(wchip[..., None], ALU * 0.68, col)
     chip = chip | wchip
+    if ST.get('cowl_wear'):
+        # Kaportada öbek öbek dökülmüş boya (cowl_wear: 0–1; I-16: egzoz çevresi, ön levha), göbekte yok; altındaki metal kirli, koyu
+        cwn = fbm(x2 * 8 + 13, y2 * 8, z2 * 8, 3) + 0.25 * (hi2 - 0.5)
+        cwp = fus2 & (z2 > ST['cowl']) & (z2 < Z1 + 0.02) & ~fabric2 & cov2 & (cwn > 0.72 - 0.1 * ST['cowl_wear'])
+        col = np.where(cwp[..., None], ALU * (0.5 + 0.25 * hi2[..., None]), col)
+        chip = chip | cwp
 # Tozlukların altı çamurlu (yalnız Ju 87)
 if KIND == 'ju87b':
     mud = spat2 * np.clip((-1.5 - y2) / 0.35, 0, 1) * (0.5 + 0.5 * fbm(x2 * 9, y2 * 9, z2 * 9, 3))

@@ -525,11 +525,11 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
       effect: LOW14,
     },
     m_radial1: {
-      name: L('M-88B ve M-63', 'M-88B and M-63'),
-      desc: L('Gnome-Rhône 14K soyundan çift sıra M-88B (Il-4) ve Wright Cyclone soyundan M-63 (I-16): takviye ve soğutma iyileştirmeleri.',
-        'The two-row M-88B (Il-4), descended from the Gnome-Rhône 14K, and the M-63 (I-16), descended from the Wright Cyclone: boost and cooling improvements.'),
-      effect: L('M-88B ve M-63 +%12 güç', 'M-88B and M-63 +12% power'),
-      fx: { apply: radialP(1.12), applies: eng(/M-88|M-63/) },
+      name: L('M-88B ve M-62', 'M-88B and M-62'),
+      desc: L('Gnome-Rhône 14K soyundan çift sıra M-88B (Il-4) ve Wright Cyclone soyundan M-62 (I-16): takviye ve soğutma iyileştirmeleri.',
+        'The two-row M-88B (Il-4), descended from the Gnome-Rhône 14K, and the M-62 (I-16), descended from the Wright Cyclone: boost and cooling improvements.'),
+      effect: L('M-88B ve M-62 +%12 güç', 'M-88B and M-62 +12% power'),
+      fx: { apply: radialP(1.12), applies: eng(/M-88|M-62/) },
     },
     m_2stage: {
       name: L('Yüksek irtifa süperşarjı (M-105PD)', 'High-altitude supercharger (M-105PD)'),
