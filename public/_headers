@@ -28,6 +28,8 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /destek/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/indir/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /404
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /ansiklopedi/stil.css

@@ -51,7 +51,9 @@ function log(line) {
 }
 
 const SETTINGS = path.join(DATA, 'ayar.json');
-const DEFAULTS = { screen: 'full', hideOnPlay: true, afterGame: 'launcher', bounds: null, maximized: true };
+// speedLimit: indirme hızı sınırı, MB/sn (0 sınırsız; SPEED_LIMITS)
+const DEFAULTS = { screen: 'full', hideOnPlay: true, afterGame: 'launcher', speedLimit: 0, bounds: null, maximized: true };
+const SPEED_LIMITS = [0, 10, 5, 2, 1];
 let settings = { ...DEFAULTS };
 try {
   settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) };
@@ -74,15 +76,17 @@ const L = (tr, en) => (lang === 'en' ? en : tr);
 // ---------------------------------------------------------------- dosyalar ve durum
 
 const bypass = (input, init = {}) => net.fetch(input, { ...init, bypassCustomProtocolHandlers: true });
-/** Ağdan indirme: 20 sn'de yanıt gelmezse vazgeçilir (bağlantı asılı kalmasın). */
-function download(url) {
+/** Ağdan indirme: 20 sn'de yanıt gelmezse vazgeçilir (bağlantı asılı kalmasın). signal: durdurma ve veri gelmeyince kesme (lib/oyun.cjs). */
+function download(url, signal) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), 20000);
-  return bypass(url, { cache: 'no-store', signal: ac.signal }).finally(() => clearTimeout(t));
+  const sig = signal ? AbortSignal.any([ac.signal, signal]) : ac.signal;
+  return bypass(url, { cache: 'no-store', signal: sig }).finally(() => clearTimeout(t));
 }
 const files = new GameFiles(path.join(DATA, 'oyun'), ORIGIN, download, log);
+files.setLimit((SPEED_LIMITS.includes(settings.speedLimit) ? settings.speedLimit : 0) * 1048576);
 
-/** Launcher'a gösterilen durum. phase: checking | downloading | ready | online | offline | noconnection | error | verifying */
+/** Launcher'a gösterilen durum. phase: checking | downloading | paused | ready | online | offline | noconnection | error | verifying */
 const state = {
   phase: 'checking',
   progress: null,
@@ -116,8 +120,24 @@ function progress(p) {
   }
 }
 
+/** Oyuncu indirmeyi durdurdu: süren istekler kesilir, inenler kalır; "Devam et" kaldığı yerden sürdürür (check). */
+let paused = false;
+/** "Devam et"e, durdurulan indirme daha kapanırken basıldı: kapanınca yeniden başlar */
+let resumeAsked = false;
+function pauseDownload() {
+  if (state.phase !== 'downloading') return false;
+  paused = true;
+  resumeAsked = false;
+  files.pause();
+  state.phase = 'paused';
+  if (state.progress) state.progress = { ...state.progress, rate: 0, eta: null };
+  push();
+  return true;
+}
+
 async function check() {
   if (files.busy || gameWin) return;
+  paused = false;
   state.phase = 'checking';
   state.error = null;
   state.progress = null;
@@ -153,14 +173,20 @@ async function check() {
   push();
   try {
     const done = await files.update(m, progress);
-    state.phase = done ? 'ready' : files.ready ? 'offline' : 'noconnection';
+    state.phase = done ? 'ready' : paused ? 'paused' : files.ready ? 'offline' : 'noconnection';
     if (done) log(`sürüm ${m.version} hazır`);
   } catch (e) {
-    state.phase = 'error';
+    state.phase = paused ? 'paused' : 'error';
     state.error = e.message;
   }
-  state.progress = null;
+  if (state.phase === 'paused') {
+    if (state.progress) state.progress = { ...state.progress, rate: 0, eta: null };
+  } else state.progress = null;
   push();
+  if (state.phase === 'paused' && resumeAsked) {
+    resumeAsked = false;
+    check();
+  }
 }
 
 async function checkLauncher() {
@@ -424,6 +450,13 @@ ipcMain.handle('wsb:oyna', (e) => {
   openGame();
   return true;
 });
+ipcMain.handle('wsb:durdur', (e) => (fromLauncher(e) ? pauseDownload() : false));
+ipcMain.handle('wsb:devam', (e) => {
+  if (!fromLauncher(e) || state.phase !== 'paused') return false;
+  if (files.busy) resumeAsked = true;
+  else check();
+  return true;
+});
 ipcMain.handle('wsb:yeniden', (e) => {
   if (fromLauncher(e)) check();
 });
@@ -436,13 +469,16 @@ ipcMain.handle('wsb:dogrula', async (e) => {
   await check();
   return bad;
 });
-ipcMain.handle('wsb:ayar', (e) => (fromLauncher(e) ? { screen: settings.screen, hideOnPlay: settings.hideOnPlay, afterGame: settings.afterGame } : null));
+ipcMain.handle('wsb:ayar', (e) => (fromLauncher(e) ? { screen: settings.screen, hideOnPlay: settings.hideOnPlay, afterGame: settings.afterGame, speedLimit: settings.speedLimit } : null));
 ipcMain.handle('wsb:ayarla', (e, k, v) => {
   if (!fromLauncher(e)) return;
   if (k === 'screen' && (v === 'full' || v === 'window')) settings.screen = v;
   else if (k === 'hideOnPlay') settings.hideOnPlay = !!v;
   else if (k === 'afterGame' && (v === 'launcher' || v === 'quit')) settings.afterGame = v;
-  else return;
+  else if (k === 'speedLimit' && SPEED_LIMITS.includes(Number(v))) {
+    settings.speedLimit = Number(v);
+    files.setLimit(settings.speedLimit * 1048576);
+  } else return;
   saveSettings();
 });
 ipcMain.handle('wsb:sistem', async (e) => {

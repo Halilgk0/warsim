@@ -18,6 +18,7 @@
   ],
   // Haber e-postası: dakikada bir, sıradaki tek hesaba (worker/index.ts scheduled)
   // Oda sunucuları (2026-12-20, çok oyunculu; worker/room.ts): oda başına bir Durable Object (SQLite depolu: ücretsiz planda da var)
+  "kv_namespaces": [{ "binding": "INDIR", "id": "fbe9d9b91a5c42b59ebaec98b7eb4598" }],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomServer" }] },
   "migrations": [{ "tag": "oda-v1", "new_sqlite_classes": ["RoomServer"] }],
   "triggers": { "crons": ["* * * * *"] },

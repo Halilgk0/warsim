@@ -1984,6 +1984,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Site derlemesi `dist/launcher/`'a dosya listesini (`manifest.json`: yol, bayt, özet), son altı haberi ve launcher sürümünü yazar
     (`tools/launcher/vite.ts`). Launcher oyunu listeyle `%LOCALAPPDATA%\WarSimBox\oyun`'a indirir, sonra yalnız
     değişeni (`lib/oyun.cjs`; `index.html` en son); oyun inmiş sürümle bağlantısız da açılır. Liste sitede yoksa oyun ağdan açılır.
+  - İndirme (2026-12-22, kullanıcı isteği): 16 dosya aynı anda, büyükler önce. Launcher'da hız, inen/toplam MB ve kalan süre; büyük
+    düğme indirirken "Durdur", durunca "Devam et". Ayarlarda hız sınırı (Sınırsız, 10, 5, 2, 1 MB/sn; `ayar.json` `speedLimit`,
+    indirme sürerken de değişir): jeton kovası, veri 64 KB dilimlerle sınırın hızında sayılır (ağ başta yalnız tampon kadar önden
+    alır), gösterilen hız sınırla aynı. Cloudflare dosyanın parçasını vermiyor (Range'e bütün dosya döner): durdurunca inmekte olan
+    dosyalar atılır, devam edince baştan iner; durmuş ilerleme yalnız tamamlananları sayar. Deneme: scratchpad `launcher_dene/dene5.cjs`
+    (sınır iki pencerede ölçülür, durdur, hızlı durdur–devam, bitiş).
   - Sitenin adresine giden her istek `protocol.handle` ile karşılanır (`main.cjs`): inmiş dosya diskten; `/api`, haber videoları,
     ansiklopedi ağdan; oda bağlantısı (WebSocket) doğrudan; `sw.js` 404 (service worker yok).
   - Oyun masaüstünü `window.wsbDesktop`'tan tanır (`platform.ts` `DESKTOP`): tam ekran pencerenin kendisi (F11, Alt+Enter;
@@ -1992,13 +1998,26 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - İmzasız NSIS kurulumu (~114 MB, kullanıcı başına, yönetici izni istemez): Windows ilk açılışta SmartScreen uyarısı gösterir.
     Microsoft Store (MSIX'i Microsoft imzalar) hesap açılınca. Kaldırınca indirilen oyun dosyaları silinir, profil kalır
     (`build/installer.nsh`; launcher güncellenirken silinmez).
+  - Simge `build/icon.ico` elle üretilir: 16–128 px BMP, 256 px PNG. electron-builder'ın PNG'den ürettiği simgeyi (hepsi PNG) Windows
+    programdan okuyamıyordu: kurulum dosyası, kısayol ve görev çubuğu düz program simgesiyle görünüyordu. 2026-12-22'den beri yılbaşı
+    logosu (şapkalı; `build/icon.*`, `ui/simge.png`, `ui/logo.png`); yılbaşından sonra şapkasız logoya dönülür.
   - Deneme: `WSB_URL` (yerel sunucu, ör. `npx vite preview --port 5331`), `WSB_DATA` (geçici veri klasörü); scratchpad
     `launcher_dene/dene*.cjs` (Playwright `_electron`). Paketlenmişi `launcher/dist/win-unpacked/WarSimBox.exe` ile dene.
   - Erken erişim sürümü (`npm run dist:erken`, `dist-erken.cjs`): "WarSimBox Erken" erken.warsimbox.com'a bağlanır (`main.cjs` `EDITION`),
     ayrı kimlikle ana sürümün yanına kurulur, verisi `%LOCALAPPDATA%\WarSimBox Erken`; launcher'da logonun yanında "Erken erişim". Site listesi iki
     derlemede de üretilir (`dist/launcher/`, `dist-erken/launcher/`).
   - Launcher'ın yeni sürümü: `launcher/package.json` sürümünü artır; site yayınlanınca eski launcher uyarır (`surum.json`; indirme
-    adresi `tools/launcher/vite.ts` `DOWNLOAD_URL`, henüz yok).
+    adresi `tools/launcher/vite.ts` `DOWNLOAD_URL`: sürümün `/indir/` sayfası). Yeni kurulumu aşağıdaki gibi yükle.
+  - İndirme sayfası (2026-12-22, `public/indir/`, adres `/indir/`; iki dilli, kendi içinde, oyun paketine girmez): kurulum yalnız
+    bilgisayara. Telefonda ve tablette düğme yok, yerine not (tarayıcı kimliği, kendini Mac diye tanıtan iPad, `userAgentData.mobile`);
+    sunucu da telefondan gelen indirme isteğini sayfaya döndürür (`worker/index.ts` `installer`, `MOBILE_UA`). Windows dışı
+    bilgisayarda (Mac, Linux) not: şimdilik yalnız Windows, oyun tarayıcıda oynanır. Ana menüde "İndir" yalnız tarayıcıda (Play
+    uygulamasında ve masaüstü uygulamasında yok; dokunmatik asıl işaretçide gizli: `style.css` `.mm-dl`).
+  - Kurulum dosyası Workers KV'de (bağ `INDIR`, ad alanı `warsimbox-indir`; R2 hesapta açık değil, sitenin dosya sınırı 25 MiB):
+    24 MiB'lık parçalar, bilgisi `<erken|ana>/son`. `/indir/dosya` parçaları sırayla tek dosya olarak akıtır (`FixedLengthStream`),
+    `/indir/bilgi` sürüm ve boyutu verir; kurulum yoksa sayfa "hazır değil" der. Yükleme: `node tools/launcher/yukle.mjs
+    <kurulum.exe> <erken|ana>` (eski parçaları siler; `--local` yerel `wrangler dev` için). Erken'in 1.0.0'ı 2026-12-22'de yüklendi;
+    ana sürümünki ana dala alınınca yüklenir.
 - **Açılış ve harita yükleme:**
   - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-8.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.

@@ -69,6 +69,8 @@ interface Env extends MailEnv {
   /** Oda sunucuları (Durable Object, oda başına bir tane; worker/room.ts) ve oda biletinin imza anahtarı (yoksa ADMIN_KEY). */
   ROOMS?: DurableObjectNamespace;
   ROOM_KEY?: string;
+  /** Masaüstü uygulamasının kurulumu (2026-12-22): KV'de parçalar ve bilgisi (`installer`; yükleme tools/launcher/yukle.mjs). */
+  INDIR?: KVNamespace;
 }
 
 const isEarly = (env: Env): boolean => env.EDITION === 'erken';
@@ -2617,8 +2619,67 @@ async function newsUnsubscribe(req: Request, env: Env, url: URL): Promise<Respon
   return htmlPage(200, unsubPage(en, 'ask', `${url.pathname}?u=${id}&t=${token}&l=${en ? 'en' : 'tr'}`));
 }
 
-async function route(req: Request, env: Env): Promise<Response> {
+// ---------------------------------------------------------------- masaüstü uygulamasının kurulumu
+
+/**
+ * KV'deki kurulumun bilgisi (`erken/son`, `ana/son`): parçalar `<önek>/<i>` anahtarlarında, en çok 24 MiB (KV değer sınırı
+ * 25 MiB; sitenin dosya sınırı da 25 MiB olduğu için kurulum oradan verilemiyor).
+ */
+interface InstallerMeta {
+  version: string;
+  file: string;
+  size: number;
+  parts: number;
+  prefix: string;
+  sha256: string;
+  at: number;
+}
+
+/** Telefon ve tablet: kurulum yalnız bilgisayara verilir (iPad kendini Mac gibi tanıtır; onu indirme sayfası dokunmatikten ayırır). */
+const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|Opera Mini|Silk|Kindle/i;
+
+/**
+ * /indir/bilgi: kurulumun sürümü ve boyu (indirme sayfası okur). /indir/dosya: kurulumun kendisi; parçalar sırayla tek dosya
+ * olarak akar (FixedLengthStream: boyu belli, akış işlemci süresi harcamaz). Telefondan gelen ya da kurulum yoksa indirme sayfasına.
+ */
+async function installer(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  const kv = env.INDIR;
+  const meta = kv ? await kv.get<InstallerMeta>(`${isEarly(env) ? 'erken' : 'ana'}/son`, { type: 'json', cacheTtl: 60 }) : null;
+  if (url.pathname === '/indir/bilgi') {
+    return json(meta ? { version: meta.version, file: meta.file, size: meta.size, at: meta.at } : { version: null });
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method');
+  const page = new URL('/indir/', url).toString();
+  if (!kv || !meta || MOBILE_UA.test(req.headers.get('user-agent') ?? '')) return Response.redirect(page, 302);
+  const headers = {
+    'content-type': 'application/vnd.microsoft.portable-executable',
+    'content-disposition': `attachment; filename="${meta.file}"`,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  if (req.method === 'HEAD') return new Response(null, { headers: { ...headers, 'content-length': String(meta.size) } });
+  const { readable, writable } = new FixedLengthStream(meta.size);
+  ctx.waitUntil(
+    (async () => {
+      try {
+        for (let i = 0; i < meta.parts; i++) {
+          const part = await kv.get(`${meta.prefix}/${i}`, { type: 'stream', cacheTtl: 3600 });
+          if (!part) throw new Error(`parça ${i} yok`);
+          await part.pipeTo(writable, { preventClose: true });
+        }
+        await writable.close();
+      } catch (e) {
+        console.error('kurulum', e);
+        await writable.abort(e).catch(() => {});
+      }
+    })(),
+  );
+  return new Response(readable, { headers });
+}
+
+async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
+  if (url.pathname === '/indir/dosya' || url.pathname === '/indir/bilgi') return installer(req, env, ctx, url);
   if (!url.pathname.startsWith('/api/')) return notFound(url, env);
   try {
     return await api(req, env, url);
@@ -2632,10 +2693,10 @@ async function route(req: Request, env: Env): Promise<Response> {
 export { RoomServer };
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    if (req.headers.get('origin') !== OLD_ORIGIN) return route(req, env);
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (req.headers.get('origin') !== OLD_ORIGIN) return route(req, env, ctx);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    const res = await route(req, env);
+    const res = await route(req, env, ctx);
     for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
     return res;
   },

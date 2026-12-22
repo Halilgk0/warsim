@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WarSimBox'ı bilgisayarına indir</title>
+<meta name="description" content="WarSimBox masaüstü uygulaması: Windows için ücretsiz indir. Kendi penceresinde açılır, oyun dosyaları bilgisayarında durur.">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!--
+  Masaüstü uygulamasının indirme sayfası (2026-12-22). Kurulum KV'de, /indir/dosya'dan akar; sürüm ve boy /indir/bilgi
+  (worker/index.ts `installer`). Telefon ve tablette indirme yok (sunucu da vermez). Dil: oyunun seçtiği dil (warsim.lang),
+  yoksa tarayıcının dili. Sayfa erken erişim sitesinde kendini erken sürüm olarak tanıtır.
+-->
+<script>
+  (function () {
+    var d = document.documentElement;
+    var saved = null;
+    try { saved = localStorage.getItem('warsim.lang'); } catch (e) {}
+    var lang = saved === 'en' || saved === 'tr' ? saved : /^tr\b/i.test(navigator.language || '') ? 'tr' : 'en';
+    d.setAttribute('data-l', lang);
+    d.lang = lang;
+    var ua = navigator.userAgent || '';
+    var mobile = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|Opera Mini|Silk|Kindle/i.test(ua) ||
+      (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+      !!(navigator.userAgentData && navigator.userAgentData.mobile);
+    if (mobile) d.classList.add('mobile');
+    else if (!/Windows/.test(ua)) d.classList.add('other');
+    if (/^erken\./.test(location.hostname)) d.classList.add('ea');
+  })();
+</script>
+<style>
+  :root {
+    --ink: #eef3ef; --dim: #a9b6af; --faint: #75837c;
+    --slate: rgba(30, 35, 37, 0.9); --row: rgba(255, 255, 255, 0.045); --line: rgba(255, 255, 255, 0.08);
+    --green: #4f8a6e; --green-hi: #5e9c7f; --green-lo: #35604c; --warn: #e6b45a;
+    --wing: 22px 7px 22px 7px; --wing-s: 13px 5px 13px 5px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font: 500 16px/1.55 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink);
+    background: #1d2224; -webkit-font-smoothing: antialiased;
+  }
+  html[data-l='en'] [lang='tr'], html[data-l='tr'] [lang='en'] { display: none !important; }
+  .bg { position: fixed; inset: 0; background: #1d2224 center 40% / cover no-repeat; }
+  .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18, 22, 24, 0.25) 0%, rgba(18, 22, 24, 0.78) 55%, rgba(18, 22, 24, 0.92) 100%); }
+  main { position: relative; max-width: 720px; margin: 0 auto; padding: 44px 18px 56px; }
+  .card { position: relative; overflow: hidden; border-radius: var(--wing); background: var(--slate); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
+  .card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; opacity: 0.55;
+    background: repeating-linear-gradient(-45deg, #d8a344 0 9px, #2a2f31 9px 18px); }
+  .top { display: flex; align-items: center; gap: 14px; padding: 26px 28px 0; }
+  .logo { height: 46px; width: auto; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35)); }
+  .ed { display: none; font-size: 14px; font-weight: 800; color: var(--warn); }
+  html.ea .ed { display: inline; }
+  .lang { margin-left: auto; display: inline-flex; border-radius: 9px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .lang button { min-width: 44px; min-height: 32px; border: 0; background: transparent; color: var(--dim); font-family: inherit; font-size: 13px; font-weight: 800; line-height: 1; cursor: pointer; }
+  html[data-l='tr'] .lang .tr, html[data-l='en'] .lang .en { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+  .body { padding: 18px 28px 28px; }
+  h1 { margin: 6px 0 8px; font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: 0.2px; }
+  .lead { margin: 0 0 22px; color: var(--dim); max-width: 58ch; }
+  .get { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; padding: 18px 20px; border-radius: var(--wing-s); background: var(--row); }
+  .dl {
+    display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 26px 0 20px; border-radius: var(--wing-s);
+    background: linear-gradient(180deg, var(--green-hi), var(--green-lo)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.35);
+    color: #fff; font-size: 19px; font-weight: 800; text-decoration: none;
+  }
+  .dl:hover { background: linear-gradient(180deg, #6aab8c, #3d6d56); }
+  .dl svg { width: 22px; height: 22px; flex: none; }
+  .meta { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 700; }
+  .note { display: none; margin: 14px 0 0; padding: 12px 16px; border-radius: var(--wing-s); background: rgba(230, 180, 90, 0.1); box-shadow: inset 3px 0 0 var(--warn); color: #f1dfbd; font-size: 15px; }
+  html.other .note.other, html.none .note.none { display: block; }
+  html.mobile .get, html.mobile .note.other { display: none; }
+  html.mobile .note.mobile { display: block; }
+  html.none .dl { pointer-events: none; opacity: 0.45; filter: grayscale(0.6); }
+  h2 { margin: 30px 0 10px; font-size: 19px; font-weight: 800; }
+  ol, ul { margin: 0; padding: 0; list-style: none; }
+  li { position: relative; padding: 11px 14px 11px 46px; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  ol { counter-reset: s; }
+  ol li::before { counter-increment: s; content: counter(s); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 7px;
+    display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: var(--ink); font-size: 13px; font-weight: 800; }
+  ul li::before { content: ''; position: absolute; left: 20px; top: 21px; width: 8px; height: 2px; border-radius: 1px; background: var(--green-hi); }
+  .ea-only { display: none; }
+  html.ea .ea-only { display: block; }
+  .foot { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 26px; color: var(--faint); font-size: 14px; }
+  .foot a, .note a { color: var(--ink); font-weight: 700; }
+  a:focus-visible, button:focus-visible { outline: 2px solid #cdeadb; outline-offset: 3px; }
+  @media (max-width: 560px) {
+    main { padding: 14px 10px 30px; }
+    .top, .body { padding-left: 18px; padding-right: 18px; }
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<main>
+  <div class="card">
+    <div class="top">
+      <img class="logo" src="/indir/logo.png" alt="WarSimBox" width="141" height="46">
+      <span class="ed"><span lang="tr">Erken erişim</span><span lang="en">Early access</span></span>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button class="tr" data-l="tr" type="button">TR</button><button class="en" data-l="en" type="button">EN</button>
+      </div>
+    </div>
+    <div class="body">
+      <h1><span lang="tr">WarSimBox'ı bilgisayarına indir</span><span lang="en">Download WarSimBox for your PC</span></h1>
+      <p class="lead">
+        <span lang="tr">Kendi penceresinde açılan masaüstü uygulaması. Oyun dosyaları bilgisayarına bir kez iner; sonra oyun hızlı açılır, internetsizken de oynanır.</span>
+        <span lang="en">A desktop app that opens in its own window. The game files download to your PC once; after that the game starts fast and plays offline too.</span>
+      </p>
+
+      <div class="get">
+        <a class="dl" id="dl" href="/indir/dosya">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>
+          <span lang="tr">Windows için indir</span><span lang="en">Download for Windows</span>
+        </a>
+        <div class="meta">
+          <span><b><span lang="tr">Sürüm</span><span lang="en">Version</span> <span class="ver">—</span></b> <span class="size"></span></span>
+          <span lang="tr">Windows 10 ya da 11, 64 bit</span><span lang="en">Windows 10 or 11, 64-bit</span>
+        </div>
+      </div>
+      <p class="note other">
+        <span lang="tr">Şimdilik yalnız Windows sürümü var. Mac ve Linux'ta oyunu tarayıcıdan oynamaya devam edebilirsin.</span>
+        <span lang="en">There is only a Windows version for now. On Mac and Linux you can keep playing in the browser.</span>
+      </p>
+      <p class="note none">
+        <span lang="tr">Kurulum dosyası şu an hazır değil. Biraz sonra yeniden dene.</span>
+        <span lang="en">The installer isn't available right now. Please try again a little later.</span>
+      </p>
+      <p class="note mobile">
+        <span lang="tr">Masaüstü uygulaması yalnız bilgisayar için. Telefonda ve tablette oyunu tarayıcıdan oynayabilirsin: <a href="/">oyuna git</a>.</span>
+        <span lang="en">The desktop app is for computers only. On phones and tablets you can play in the browser: <a href="/">go to the game</a>.</span>
+      </p>
+
+      <h2><span lang="tr">Kurulum</span><span lang="en">Installing</span></h2>
+      <ol>
+        <li><span lang="tr">İndirdiğin dosyayı çalıştır. Kurulum kendiliğinden biter, masaüstüne ve Başlat menüsüne kısayol gelir.</span>
+            <span lang="en">Run the file you downloaded. Setup finishes on its own and adds a shortcut to the desktop and the Start menu.</span></li>
+        <li><span lang="tr">Windows "Bilgisayarınız korundu" derse "Ek bilgi"ye, sonra "Yine de çalıştır"a bas. Bu uyarı henüz imzası olmayan yeni uygulamalarda çıkar.</span>
+            <span lang="en">If Windows says "Windows protected your PC", choose "More info", then "Run anyway". This warning appears for new apps that aren't signed yet.</span></li>
+        <li><span lang="tr">İlk açılışta oyun dosyaları bir kez iner (yaklaşık 140 MB). Sonraki açılışlarda yalnız değişenler iner.</span>
+            <span lang="en">On first launch the game files download once (about 140 MB). After that, only what changed is downloaded.</span></li>
+      </ol>
+
+      <h2><span lang="tr">Uygulamada</span><span lang="en">In the app</span></h2>
+      <ul>
+        <li><span lang="tr">Tarayıcı çubuğu olmadan, tam ekran ya da pencerede.</span><span lang="en">No browser bar: full screen or windowed.</span></li>
+        <li><span lang="tr">Aynı hesap, bulut kayıtları ve skorlar.</span><span lang="en">The same account, cloud saves and scores.</span></li>
+        <li><span lang="tr">Haberler, ayarlar ve indirme ilerlemesi açılış ekranında; indirme durdurulabilir ve hızı sınırlanabilir.</span>
+            <span lang="en">News, settings and download progress on the launch screen; downloads can be paused and speed-limited.</span></li>
+        <li class="ea-only"><span lang="tr">Erken erişim sürümü 3. seviye destekçi hesabıyla açılır.</span><span lang="en">The early access version opens with a tier 3 supporter account.</span></li>
+      </ul>
+
+      <div class="foot">
+        <a href="/"><span lang="tr">Oyuna dön</span><span lang="en">Back to the game</span></a>
+        <span><span lang="tr">Kaldırmak için: Ayarlar → Uygulamalar → WarSimBox</span><span lang="en">To uninstall: Settings → Apps → WarSimBox</span></span>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  (function () {
+    var d = document.documentElement;
+    // Arka plan: oyunun açılış görsellerinden biri
+    document.getElementById('bg').style.backgroundImage = 'url(/acilis/' + (1 + Math.floor(Math.random() * 8)) + '.webp)';
+    // Dil düğmesi (oyunla ortak: warsim.lang)
+    Array.prototype.forEach.call(document.querySelectorAll('.lang button'), function (b) {
+      b.addEventListener('click', function () {
+        var l = b.getAttribute('data-l');
+        d.setAttribute('data-l', l);
+        d.lang = l;
+        try { localStorage.setItem('warsim.lang', l); } catch (e) {}
+        setTitle();
+      });
+    });
+    function setTitle() {
+      document.title = d.getAttribute('data-l') === 'en' ? 'Download WarSimBox for your PC' : "WarSimBox'ı bilgisayarına indir";
+    }
+    setTitle();
+    // Sürüm ve boy
+    fetch('/indir/bilgi', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.version) { d.classList.add('none'); return; }
+        var mb = Math.round(j.size / 1048576);
+        Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (e) { e.textContent = j.version; });
+        Array.prototype.forEach.call(document.querySelectorAll('.size'), function (e) { e.textContent = '· ' + mb + ' MB'; });
+      })
+      .catch(function () { d.classList.add('none'); });
+  })();
+</script>
+</body>
+</html>

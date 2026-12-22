@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('wsb', {
   },
   oyna: () => ipcRenderer.invoke('wsb:oyna'),
   yeniden: () => ipcRenderer.invoke('wsb:yeniden'),
+  durdur: () => ipcRenderer.invoke('wsb:durdur'),
+  devam: () => ipcRenderer.invoke('wsb:devam'),
   dogrula: () => ipcRenderer.invoke('wsb:dogrula'),
   ayar: () => ipcRenderer.invoke('wsb:ayar'),
   ayarla: (k, v) => ipcRenderer.invoke('wsb:ayarla', k, v),

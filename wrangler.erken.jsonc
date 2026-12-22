@@ -21,6 +21,7 @@
     }
   ],
   // Oda sunucuları (2026-12-20, çok oyunculu): oda başına bir Durable Object (SQLite depolu)
+  "kv_namespaces": [{ "binding": "INDIR", "id": "fbe9d9b91a5c42b59ebaec98b7eb4598" }],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomServer" }] },
   "migrations": [{ "tag": "oda-v1", "new_sqlite_classes": ["RoomServer"] }],
   "routes": [{ "pattern": "erken.warsimbox.com", "custom_domain": true }],
