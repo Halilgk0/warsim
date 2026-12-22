@@ -2415,7 +2415,7 @@ function gearDoor(x: number, yTop: number, yBot: number, z: number, w: number, r
 
 interface JetGearOpts {
   /** Ana bacak: x, z, üst ucu (menteşe) y, aks y, tekerlek yarıçapı ve genişliği, tekerleğin bacağa göre içe kayması; out: dışa, fore: öne katlanır. */
-  main: { out?: boolean; fore?: boolean; x: number; z: number; top: number; axle: number; rw: number; tw: number; dx: number; door: { dx: number; top: number; bot: number; w: number; r: number } };
+  main: { out?: boolean; fore?: boolean; x: number; z: number; top: number; axle: number; rw: number; tw: number; dx: number; door?: { dx: number; top: number; bot: number; w: number; r: number } };
   /** Burun bacağı: menteşe (üst uç) y ve z, aks y ve z, tekerlek; öne bakan küçük kapak (varsa). */
   nose: { topY: number; topZ: number; axle: number; z: number; rw: number; tw: number; twin?: number; door?: { top: number; bot: number; w: number } };
   /** Burun takımı yuvasının boyuna iki kapağı: menteşe x'i ve y'si, z aralığı, yükseklik. */
@@ -2456,8 +2456,9 @@ function jetGear(o: JetGearOpts): Geo[] {
       ...wheelParts(m.rw, m.tw, x - s * m.dx, m.axle, m.z),
     ];
     const top0 = v(x, m.top, m.z);
-    const door = glueDoor(gearDoor(x + s * m.door.dx, m.door.top, m.door.bot, m.z, m.door.w, m.door.r), mir(mTop1).sub(top0).setY(0), top0, v(x, m.axle, m.z));
-    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [x, m.top, m.z], [...parts.map((g) => tag(g, 'dark')), door], false, m.fore ? [s, 0, 0] : [0, 0, m.out ? -1 : 1]));
+    const d = m.door;
+    const door = d ? [glueDoor(gearDoor(x + s * d.dx, d.top, d.bot, m.z, d.w, d.r), mir(mTop1).sub(top0).setY(0), top0, v(x, m.axle, m.z))] : [];
+    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [x, m.top, m.z], [...parts.map((g) => tag(g, 'dark')), ...door], false, m.fore ? [s, 0, 0] : [0, 0, m.out ? -1 : 1]));
   }
   // Burun bacağı: üst ucu arkada, tekerlek önde (eğik); menteşe ekseni −x: pozitif açı tekerleği arkaya toplar. Üst ucu
   // gövdeye oturur, makas ve çatal çizimdeki bacak boyunca
@@ -2797,7 +2798,8 @@ function salamanderGear(gh: number): Geo[] {
  */
 function blitzGear(gh: number): Geo[] {
   return jetGear({
-    main: { x: 0.71, z: -0.45, top: -0.33, axle: -gh + 0.46, rw: 0.46, tw: 0.3, dx: -0.03, door: { dx: 0.2, top: -0.4, bot: -1.0, w: 0.5, r: 0.12 } },
+    // Bacakta kapak yok: yuvayı gövdedeki hidrolik kapaklar kapatır (bacağa bağlı kapak gövdenin 30 cm dışında asılı kalıyordu)
+    main: { x: 0.71, z: -0.45, top: -0.33, axle: -gh + 0.46, rw: 0.46, tw: 0.3, dx: -0.03 },
     nose: { topY: -0.6, topZ: 3.9, axle: -gh + 0.315, z: 3.74, rw: 0.315, tw: 0.2 },
     belly: { x: 0.2, y: -0.73, z0: 3.95, z1: 3.0, h: 0.2 },
   });
@@ -2827,7 +2829,8 @@ function beagleGear(gh: number): Geo[] {
  */
 function blitzCGear(gh: number): Geo[] {
   return jetGear({
-    main: { x: 0.71, z: -0.5, top: -0.33, axle: -gh + 0.4, rw: 0.4, tw: 0.2, dx: -0.03, door: { dx: 0.12, top: -0.4, bot: -0.98, w: 0.47, r: 0.12 } },
+    // Bacakta kapak yok (B serisi gibi)
+    main: { x: 0.71, z: -0.5, top: -0.33, axle: -gh + 0.4, rw: 0.4, tw: 0.2, dx: -0.03 },
     nose: { topY: -0.58, topZ: 3.85, axle: -gh + 0.315, z: 4.0, rw: 0.315, tw: 0.22 },
     belly: { x: 0.2, y: -0.62, z0: 3.8, z1: 2.75, h: 0.2 },
   });

@@ -771,8 +771,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         yumuşatır: `rowAt` ile konan parça `chaikinN(WR, 2)` satırlarını kullanmalı, yoksa ~1 cm havada kalır. `yakin --ucgen`
         yeniden pişirmeden önce eski glb'yi sayar. Birden çok çalışma kopyası aynı `node_modules`'u paylaşınca vite önbelleği
         (`node_modules/.vite`) aynı anda çalışan araçlarda yarışır, görsel dokusuz çıkabilir.
-      - Açık: ABD yıldızları dört kanat yüzünde (ortak kural; yalnız `us42` doğru), gece bombardımanlarında kanat altı rozeti (ortak
-        `skin.ts`), A-20G yüksekliği çizimden 5,72 m (yayımlanan 5,36), uzak park LOD'u Lancaster'da 17,7 bin (B-17E 14,9 bin).
+      - Kanat armaları (2026-12-22, `skin.ts`): ABD uçaklarında (`us` ve `us42`) yıldız yalnız sol kanadın üstünde ve sağ kanadın
+        altında (Ordu Hava Kuvvetleri savaş boyunca; donanma 1 Şubat 1943'ten; oyunun yıldız-çubuk arması 1943 ortasından sonra).
+        Bombardıman Komutanlığının gece düzeninde (Lancaster, Halifax: `Livery.noUnderMarks`, gölgelendiricide `skD.w`) siyah alt
+        kanatta rozet yok. Arma gölgelendiricide çizilir: değişince yalnız görseller yeniden üretilir, doku pişmez.
+      - Ar 234 B ve C (2026-12-22): ana bacakta kapak yok (`jetGear` `main.door` isteğe bağlı); yuvayı gövdedeki hidrolik kapaklar
+        kapatır. Bacağa bağlı kapak gövdenin 32–34 cm dışında asılı kalıyordu. İki modelin Blender dokusu yeniden pişti.
+      - Açık: A-20G yüksekliği çizimden 5,72 m (yayımlanan 5,36; fark kuyrukta mı duruşta mı belli değil, dokunulmadı), uzak park
+        LOD'u Lancaster'da 17,7 bin (B-17E 14,9 bin).
+      - Telefon benzetimi (2026-12-22, 4× yavaş işlemci, 844×390 ×3, eski ve yeni model aynı koşuda; 9 Lancaster ve 6 Halifax kolu,
+        Orta ve Yüksek, 140 m / 600 m / 2,5 km): çizim süresi +0,1–0,9 ms, üçgen +%25–40 (en çok uzakta: Yüksek 734 → 974 bin). Gerçek
+        telefon ekran kartında ölçülmedi.
     - Ana takım `propGear`: bacak kapağının yalnız çokgeni verilir, yeri ve eğimi bacaktan hesaplanır (`gearDoorOn`, tekerin
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve

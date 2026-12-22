@@ -113,6 +113,8 @@ export interface Livery {
   tone?: number;
   /** Yanlarda alt renk üstüne sık üst renk benekleri (0..1; geç Luftwaffe jetleri, Me 262). */
   mottle?: number;
+  /** Alt kanatta arma yok: Bombardıman Komutanlığının gece düzeni (siyah alt yüzde rozet taşınmazdı). */
+  noUnderMarks?: boolean;
 }
 
 const two = (a: number, b: number, under: number, o: Partial<Livery> = {}): Livery => ({ top: [a, b], under, finish: 'matte', ...o });
@@ -142,9 +144,9 @@ export const LIVERIES: Record<string, Livery> = {
   // Beaufighter Mk VIC: Akdeniz filolarının çöl boyası (Dark Earth / Middle Stone, altı Azure Blue)
   beaufighter: two(DARK_EARTH, MIDDLE_STONE, AZURE_BLUE),
   blenheim: two(DARK_EARTH, DARK_GREEN, SKY),
-  lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT, { noUnderMarks: true }),
   // Halifax B Mk III: Bombardıman Komutanlığının gece düzeni, üstte Dark Earth / Dark Green, yanlar ve altlar Night
-  halifax: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  halifax: two(DARK_EARTH, DARK_GREEN, NIGHT, { noUnderMarks: true }),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),
   seafury: { top: [XD_SEA_GREY], under: SKY, finish: 'matte' },
   // Attacker (Fleet Air Arm, 1951–54): Extra Dark Sea Grey üst, Sky yanlar ve alt
@@ -289,7 +291,7 @@ export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, j
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
 // yok (Fleet Air Arm jetleri, 1950'ler). ABD'nin 1942 ortasına dek arması (us42): mavi disk, beyaz yıldız, kırmızı merkez, yan çubuk yok
-// (B-17E, 1941–42).
+// (B-17E, 1941–42). ABD'de kanat yıldızı yalnız sol kanadın üstünde ve sağ kanadın altında (us ve us42; skin.ts).
 export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn' };
 
 export function nationOf(origin: string | undefined): Nation | null {
