@@ -2011,7 +2011,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - İndirme sayfası (2026-12-22, `public/indir/`, adres `/indir/`; iki dilli, kendi içinde, oyun paketine girmez): ansiklopedinin çelik
     görünümü (baklavalı sac üst çubuk, oyunun açılış görsellerinden biri, perçinli metal satırlar). Paket başına bir satır (Windows,
     Linux .deb, Linux AppImage); seçili satır soldan aydınlanır, kurulum adımları onunki olur, yeşil dolgu yalnız tanınan sistemde
-    (Windows'ta Windows, Linux'ta .deb). Windows adımları Edge'in "yaygın olarak indirilmiyor" uyarısını ve SmartScreen'i anlatır.
+    (Windows'ta Windows, Linux'ta .deb). Windows adımları Edge'in "yaygın olarak indirilmiyor" uyarısını ve SmartScreen'i anlatır;
+    SmartScreen'in iki penceresi görselli (`smartscreen-*.png`: kullanıcının Türkçe ekran görüntüleri, İngilizcesi yazılar yeniden
+    yazılarak, tıklanacak yer işaretli; erken sitede `-erken` dosya adlı olanı). Üretim `tools/launcher/smartscreen/uret.cjs`
+    (Windows'ta, Segoe UI ile); görselde kurulum dosyasının adı ve sürümü var: launcher sürümü değişince yeniden üret.
     Telefonda ve tablette paket yok, yerine not (tarayıcı kimliği, kendini Mac diye tanıtan iPad, `userAgentData.mobile`); sunucu
     da telefondan gelen indirme isteğini sayfaya döndürür (`worker/index.ts` `installer`, `MOBILE_UA`). Mac'te not: uygulama yok,
     oyun tarayıcıda. Ana menüde "İndir" yalnız tarayıcıda (Play uygulamasında ve masaüstü uygulamasında yok; dokunmatik asıl
