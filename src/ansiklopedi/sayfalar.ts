@@ -11,8 +11,9 @@ import { SOCIAL } from '../ui/social';
 import { ARTICLES, type Article, type Tx } from './makaleler';
 import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } from './liste';
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
+import { VEHICLE_ARTICLES } from './makale/hava-savunmasi-arac';
 // Silah tablosu saf veri dosyasından: airDefense.ts araziyi de yükler (Node'da harita üretilir), ansiklopediye gerekmez
-import { AA_CLASS_ORDER, AA_WEAPONS, flightTime, practicalPerMin, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
+import { AA_CLASS_ORDER, AA_WEAPONS, flightTime, practicalPerMin, vehicleFloor, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
 import { LEGAL_PATHS, type LegalKind } from '../yasal/liste';
 import { LEGAL_TEXT } from '../yasal/metin';
 
@@ -442,7 +443,7 @@ const gunName = (g: GunEntry, l: Lang) => tx(g.art.name, l);
 
 /** Makalesi ve adresi olan silahlar, oyundaki sırayla (hafiften ağıra). */
 function gunEntries(): GunEntry[] {
-  return GUN_ARTICLES.filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
+  return [...GUN_ARTICLES, ...VEHICLE_ARTICLES].filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
 }
 
 const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
@@ -469,6 +470,42 @@ const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
   },
 };
 
+/** Uçaksavar araçları: topların sınıf gruplarından ayrı, kendi grubunda. */
+const AA_VEHICLES = {
+  name: { tr: 'Uçaksavar araçları', en: 'Self-propelled anti-aircraft guns' },
+  about: {
+    tr: 'Kamyonun, yarı paletlinin ya da tank şasisinin üstüne kurulan uçaksavarlar kolla birlikte yürür ve dakikalar içinde ateşe hazırdır. Oyunda bataryanın bir yuvasına yerleşir ve toprak setin içinde bekler; namlu kabinin ya da gövdenin üstünden ancak belli bir açının üstünde geçebilir.',
+    en: 'Anti-aircraft guns mounted on a lorry, a half-track or a tank chassis move with the column and are ready to fire within minutes. In the game they take a battery’s gun pit and wait behind an earth berm; the barrels can only clear the cab or hull above a certain angle.',
+  },
+};
+const DRIVE: Record<string, Tx> = {
+  teker: { tr: 'tekerlekli', en: 'wheeled' },
+  yari: { tr: 'yarı paletli', en: 'half-tracked' },
+  palet: { tr: 'paletli', en: 'tracked' },
+};
+
+/** Ölü bölge: kabinin ya da gövdenin üstünden ateş edemediği en geniş dilimdeki en düşük açı (derece; yoksa 0). */
+function deadDeg(w: AAWeaponDef): number {
+  let worst = 0;
+  for (let a = 0; a < 360; a += 5) worst = Math.max(worst, (vehicleFloor(w.id, (a * Math.PI) / 180) * 180) / Math.PI);
+  return Math.round(worst);
+}
+
+/** Aracın künyeye eklenen satırları: tablodaki taşıyıcı verisinden. */
+function vehicleFacts(w: AAWeaponDef, l: Lang): [string, string][] {
+  const v = w.vehicle;
+  if (!v) return [];
+  const armor = v.armor === 0 ? T(l, 'Yok; mürettebat açıkta', 'None; the crew stand in the open')
+    : `${v.armorMm ? `${num(l, v.armorMm)} mm; ` : ''}${v.armor === 2 ? T(l, 'üstü kapalı taret', 'enclosed turret') : T(l, 'zırhlı gövde, üstü açık', 'armoured hull, open top')}`;
+  return [
+    [T(l, 'Yürüyen takım', 'Running gear'), tx(DRIVE[v.drive], l)],
+    [T(l, 'Zırh', 'Armour'), armor],
+    [T(l, 'Muharebe ağırlığı', 'Combat weight'), `${num(l, v.weight, 1)} t`],
+    [T(l, 'Yol hızı', 'Road speed'), `${num(l, v.speed)} km/${T(l, 'sa', 'h')}`],
+    [T(l, 'Boyutlar', 'Dimensions'), `${num(l, v.length, 2)} × ${num(l, v.width, 2)} × ${num(l, v.height, 2)} m`],
+  ];
+}
+
 /**
  * Görseli henüz üretilmemiş (yeni) silahta kırık resim yerine aynı boyda (1200×750) saydam resim: kırık resim genişlik niteliğiyle
  * 1200 px'e yayılıp sayfa başındaki ızgarayı bozuyordu, saydam resim gerçek görsel gibi küçülür.
@@ -476,7 +513,7 @@ const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
 const NO_IMG = ` onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%271200%27%20height=%27750%27/%3E'"`;
 
 /** Silahın türü (başlıkta): makineli ya da top. */
-const gunNoun = (g: GunEntry, l: Lang) => (g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
+const gunNoun = (g: GunEntry, l: Lang) => (g.w.vehicle ? T(l, 'uçaksavar aracı', 'self-propelled anti-aircraft gun') : g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
 const km1 = (l: Lang, m: number) => `${num(l, m / 1000, 1)}&nbsp;km`;
 
 function gunCard(g: GunEntry, l: Lang): string {
@@ -501,7 +538,7 @@ function gunListPage(l: Lang, list: GunEntry[]): { path: string; html: string } 
     'The Flak 88, Bofors 40 mm, Oerlikon 20 mm, Flakvierling and more: the history and real specifications of Second World War anti-aircraft guns.');
   const groups = AA_CLASS_ORDER.map((c) => {
     // Grubun içinde yıla göre (sıralama çubuğunun varsayılanı da bu)
-    const items = list.filter((g) => g.w.cls === c).sort((a, b) => a.w.year - b.w.year || a.w.rank - b.w.rank);
+    const items = list.filter((g) => g.w.cls === c && !g.w.vehicle).sort((a, b) => a.w.year - b.w.year || a.w.rank - b.w.rank);
     if (!items.length) return '';
     return `<section class="aa-group">
   <h2>${tx(AA_CLASS[c].name, l)}</h2>
@@ -511,15 +548,24 @@ ${items.map((g) => gunCard(g, l)).join('\n')}
   </div>
 </section>`;
   }).join('\n');
+  const vehicles = list.filter((g) => g.w.vehicle).sort((a, b) => a.w.year - b.w.year || a.w.rank - b.w.rank);
+  const vehicleGroup = vehicles.length ? `<section class="aa-group">
+  <h2>${tx(AA_VEHICLES.name, l)}</h2>
+  <p>${tx(AA_VEHICLES.about, l)}</p>
+  <div class="cards">
+${vehicles.map((g) => gunCard(g, l)).join('\n')}
+  </div>
+</section>` : '';
   const body = `<section class="intro">
   ${sectNav(l, 'aa')}
-  <h1>${T(l, 'Hava savunması: uçaksavar topları', 'Air defence: anti-aircraft guns')}</h1>
+  <h1>${vehicles.length ? T(l, 'Hava savunması: uçaksavar topları ve araçları', 'Air defence: anti-aircraft guns and vehicles') : T(l, 'Hava savunması: uçaksavar topları', 'Air defence: anti-aircraft guns')}</h1>
   <p>${T(l,
     'WarSimBox’taki uçaksavar silahlarının tarihçesi ve gerçek verileri: Amerikan .50 kalibre makineliden Alman 88’liğine ve flak kulelerinin 12,8 cm’lik toplarına kadar. Oyunda her silah bu verilerden kurulan atış modeliyle ateş eder: mermi havada yavaşlar, izli mermi kendini imha eder, ağır topun zaman tapalı mermisi hedefe saniyeler sonra varır.',
     'The history and real data of the anti-aircraft weapons in WarSimBox, from the American .50 calibre machine gun to the German 88 and the 12.8 cm guns of the flak towers. In the game every weapon fires with a ballistic model built from these figures: shells slow down in the air, tracers self-destruct, and a heavy gun’s time-fuzed shell reaches its target seconds later.')}</p>
 </section>
 ${tools(l, T(l, 'Top', 'guns'), [['year', T(l, 'Yıl', 'Year')], ['name', T(l, 'Ad', 'Name')], ['bore', T(l, 'Kalibre', 'Calibre')]])}
-${groups}`;
+${groups}
+${vehicleGroup}`;
   const ld = [{
     '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, inLanguage: l, url: `${SITE}${path}`,
     mainEntity: {
@@ -537,7 +583,9 @@ function gunUnlock(w: AAWeaponDef, l: Lang): string {
     const n = ids.map((id) => `<b>${esc(techName(id))}</b>`);
     return n.length > 1 ? `${n.slice(0, -1).join(', ')} ${T(l, 've', 'and')} ${n.at(-1)}` : n[0];
   };
-  const made = T(l, 'Fabrikada üretilir ve bataryanın yuvasına takılır.', 'It is built at the factory and fitted to a battery’s gun pit.');
+  const made = w.vehicle
+    ? T(l, 'Fabrikada üretilir ve bataryanın bir yuvasına yerleşir; yuvada toprak setin içinde bekler, gezmez.', 'It is built at the factory and takes one of a battery’s gun pits, where it waits behind an earth berm; it does not drive around.')
+    : T(l, 'Fabrikada üretilir ve bataryanın yuvasına takılır.', 'It is built at the factory and fitted to a battery’s gun pit.');
   if (!w.requires) return `${T(l, 'Başlangıçta açık; araştırma gerekmez.', 'Available from the start; no research needed.')} ${made}`;
   const pre = TECH_BY_ID[w.requires]?.requires ?? [];
   return `${T(l,
@@ -559,6 +607,8 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
     [T(l, 'Pratik atış', 'Practical rate'), `~${num(l, practicalPerMin(w))}&nbsp;${T(l, 'atış/dk', 'rds/min')}`],
     [T(l, 'Tavana varış', 'Time to ceiling'), `${num(l, Math.round(flightTime(w, w.ceiling)))}&nbsp;${sec}`],
   ];
+  const dead = w.vehicle ? deadDeg(w) : 0;
+  if (dead > 0) stats.push([T(l, 'Ölü bölge', 'Dead zone'), dead > 90 ? T(l, 'bazı yönlerde', 'some bearings') : `${T(l, 'en çok', 'up to')}&nbsp;${num(l, dead)}°`]);
   const kind = w.kind === 'flak' ? T(l, 'Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? T(l, 'Kendini imha eden izli mermi', 'Self-destructing tracer') : T(l, 'İzli mermi', 'Tracer');
   const nav = (x: GunEntry | undefined, cls: string, label: string) => x
     ? `<a class="${cls}" href="${gunPath(l, x.slug)}"><small>${label}</small><b>${esc(gunName(x, l))}</b><span>${x.w.year}</span></a>`
@@ -567,7 +617,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
 <header class="hero">
   <div class="hero-img"><img src="${IMG}/gun-${w.id}-kart.webp" alt="${esc(T(l, `${n}, oyundaki modeli`, `${n}, the in-game model`))}" width="1200" height="750"${NO_IMG}></div>
   <div class="hero-text">
-    <div class="chips"><span>${w.year}</span><span>${esc(gunOrigin(w, l))}</span><span>${tx(AA_CLASS[w.cls].name, l)}</span><span>${num(l, w.bore, 1)} mm</span></div>
+    <div class="chips"><span>${w.year}</span><span>${esc(gunOrigin(w, l))}</span><span>${w.vehicle ? T(l, 'Uçaksavar aracı', 'Self-propelled AA gun') : tx(AA_CLASS[w.cls].name, l)}</span><span>${num(l, w.bore, 1)} mm</span></div>
     <h1>${esc(n)}</h1>
     <p class="lead">${esc(tx(a.lead, l))}</p>
   </div>
@@ -575,7 +625,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
 <div class="layout">
   <aside class="facts">
     <h2>${T(l, 'Künye', 'At a glance')}</h2>
-    <dl>${a.facts.map((f) => `<div><dt>${esc(tx(f.k, l))}</dt><dd>${esc(tx(f.v, l))}</dd></div>`).join('')}</dl>
+    <dl>${a.facts.map((f) => `<div><dt>${esc(tx(f.k, l))}</dt><dd>${esc(tx(f.v, l))}</dd></div>`).join('')}${vehicleFacts(w, l).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
   </aside>
   <article class="text">
     ${a.sections.map((s) => `<section>

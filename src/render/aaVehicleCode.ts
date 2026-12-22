@@ -161,7 +161,13 @@ function m3(b: B, P: number): void {
   for (let k = 0; k < 3; k++) box(b, 0.3, 0.3, 0.26, -0.7 + k * 0.03, 1.0 + k * 0.3, -1.0, P);
   // Kabin: ön cam zırhı (kaldırılmış), koltuklar, direksiyon
   box(b, 1.82, 0.6, 0.05, 0, 1.05, 2.45, P);
-  box(b, 1.78, 0.42, 0.04, 0, 1.65, 2.44, D);
+  // Ön cam: boyalı çerçeve, iki cam; zırh kapağı kaputa yatık değil, camın önünde kalkık (görüş yarıkları)
+  box(b, 1.82, 0.05, 0.06, 0, 2.05, 2.45, P);
+  both((s) => box(b, 0.05, 0.42, 0.06, s * 0.89, 1.63, 2.45, P));
+  both((s) => box(b, 0.8, 0.36, 0.02, s * 0.44, 1.66, 2.43, GLASS));
+  box(b, 0.05, 0.42, 0.06, 0, 1.63, 2.45, P);
+  box(b, 1.82, 0.28, 0.04, 0, 1.65, 2.5, P);
+  both((s) => box(b, 0.36, 0.03, 0.02, s * 0.44, 1.83, 2.53, D));
   both((s) => box(b, 0.5, 0.4, 0.45, s * 0.45, 1.0, 1.85, D));
   // Kaput, radyatör zırhı (panjurlar), tampon, vinç
   side(b, [[2.47 + o - 0.36, 1.02], [2.47 + o - 0.36, 1.63], [4.03 + o - 0.36, 1.56], [4.03 + o - 0.36, 1.02]], -0.52, 0.52, P);

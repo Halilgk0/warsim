@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { Structure } from '../sim/structures/structure';
 import { AASite, AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefense';
 import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
+import { vehicleFloor } from '../sim/structures/aaWeapons';
 import { vehicleCode } from './aaVehicleCode';
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
@@ -420,6 +421,27 @@ function slab(pts: [number, number][], z0: number, d: number): THREE.BufferGeome
   const s = new THREE.Shape();
   pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
   return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z0);
+}
+
+/**
+ * Görsel ve vitrin duruşu: namlu `pitch` (radyan) kalkık. Araçta taret `side` kadar döner (0 ileri, artı sola) ve namlu ölü bölgenin
+ * üstünde kalır; `side` verilmezse ileri, geri ve iki yan çaprazdan ölü bölgesi en alçak olan seçilir (namlu kabinin içinden geçmesin).
+ */
+export function showcasePose(g: THREE.Object3D, id: AAWeaponId, pitch: number, side?: number): void {
+  const u = g.userData;
+  if (AA_WEAPONS[id].vehicle) {
+    let az = side ?? 0;
+    if (side === undefined) {
+      let low = vehicleFloor(id, 0);
+      for (const a of [-0.4, 0.4, Math.PI]) {
+        const f = vehicleFloor(id, a);
+        if (f < low - 0.05) { low = f; az = a; }
+      }
+    }
+    (u.yaw as THREE.Object3D).rotation.y = az;
+    pitch = Math.max(pitch, vehicleFloor(id, az) + 0.08);
+  }
+  (u.pitch as THREE.Object3D).rotation.x = -pitch;
 }
 
 /**

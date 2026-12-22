@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { buildAircraftModel } from '../../src/render/models';
-import { buildAAGun } from '../../src/render/structures';
+import { buildAAGun, showcasePose } from '../../src/render/structures';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import type { AAWeaponId } from '../../src/sim/structures/aaWeapons';
 
@@ -92,7 +92,8 @@ export function shotGun(id: AAWeaponId, view: 'kart' | 'og'): string {
   sun.position.set(-3, 6, 4);
   scene.add(sun);
   const g = buildAAGun(id);
-  (g.userData.pitch as THREE.Object3D).rotation.x = -0.6;
+  // Araçta taret görünen yana (sağ yanı kameraya bakar) döner
+  showcasePose(g, id, 0.6, -0.5);
   g.rotation.y = 1.0;
   scene.add(g);
   g.updateMatrixWorld(true);

@@ -361,7 +361,16 @@ export class Hangar {
     }
     if (!gun.userData.baked) void ensureGunSkin(id).then(() => { if (requestGunSkin(id) && this.isOpen && this.mode === 'aa' && this.gunId === id) this.showGun(id); });
     const u = gun.userData;
-    this.pivot.rotation.y = 0.5;
+    // Araç yandan (sol yanı ve önü görünür), top önden
+    this.pivot.rotation.y = w.vehicle ? -0.45 : 0.5;
+    // Aracın taret ekseni gövdenin ortasında değil: vitrin gövdenin ortası çevresinde döner
+    if (w.vehicle) {
+      gun.removeFromParent();
+      gun.position.set(0, 0, 0);
+      gun.updateMatrixWorld(true);
+      const c = new THREE.Box3().setFromObject(gun).getCenter(new THREE.Vector3());
+      gun.position.set(-c.x, 0, -c.z);
+    }
     this.pivot.add(gun);
     // Araçta taret yana döner (namlular gövdenin üstünden yukarı); topta dönen kısım hep önde
     (u.yaw as THREE.Object3D).rotation.y = w.vehicle ? SHOW_YAW : 0;
@@ -372,7 +381,8 @@ export class Hangar {
     const size = new THREE.Box3().setFromObject(gun).getSize(new THREE.Vector3());
     (u.pitch as THREE.Object3D).rotation.x = -0.6;
     // Yerdeki uzun kollar (90 mm) çerçeveyi büyütüp topu küçültmesin: yükseklik ölçü, kollar taşabilir
-    const rad = Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
+    // Araç uzun ve alçak: bütün boyu sığsın
+    const rad = w.vehicle ? Math.max(size.x, size.y, size.z) * 0.9 : Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
     // Çok namlulu araçta parlama sırayla her namlunun ucunda (geri tepen kısımda)
     const muzzles = u.muzzles as THREE.Object3D[] | undefined;
     if (muzzles?.length) (u.recoil as THREE.Object3D).add(this.flash);
