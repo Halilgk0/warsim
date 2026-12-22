@@ -501,6 +501,24 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         olanlar: halka nişangâhlar, kalkanlar, veri alıcı kadranları, M2'nin su kabı, mevzide hazır mermi (pirinç kovan; mermi
         boyası belirsiz olduğu için koyu çelik). Top başına 600–1.750 üçgen.
       Yenileme planı `docs/PLAN.md` "Hava savunması yenileniyor".
+    - **Araçlı uçaksavarlar** (2026-12-23, dal `arac`, yerelde): 17 araç (ABD M13, M16, M19A1, M42, M163; Almanya Flakpanzer I,
+      Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II, Kugelblitz; SSCB GAZ-MM 72-K, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2,
+      ZSU-23-4M2). Silah tablosunda `vehicle` (taşıyıcı, yürüyen takım, zırh 0/1/2, ağırlık, boyutlar) ve `radar` (kendi radarı:
+      M163, ZSU-23-4; görüşsüz bulur, hata payı radarlı gibi). Bataryanın yuvasına top gibi girer, gezmez:
+      - Ön yüzü bataryanın ortasına döner (`AASite.hullYaw`), çizimde de (`structures.ts` `syncAA`: araç `atan2(-ox, -oz)` döner, taret
+        `π − yaw − bu`). Yuvarlak çukur yerine üç yanı toprak set (`vehicleBerm`, önü ortaya açık).
+      - Ölü bölge (`aaVehicleGeo.ts`, `tools/blender/arac_veri.mjs` Blender çıktısından üretir: `<araç>_bilgi.json` + `arac_olu.py`
+        çıktısı `olu.log`): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
+        taret önce yükselip sonra döner, hiç geçilemeyen dilimi (`vehicleWall`) uzun yoldan dolaşır; dinlenme duruşu en alçak ölü bölgeli
+        yön (`restPose`). Hedef seçimi ölü bölgedeki uçağı 4 kat uzak sayar. Sınama: scratchpad `arac/olu_dene.ts` gibi sahte ölçüyle
+        (ölü bölge altında 0 adım, duvar geçişi 0).
+      - Hasarlı bataryada önce korunmasız silahlar susar (toplar, kamyon, açık platform), kapalı taretliler en son (`downMask`; toplarda eskisi).
+      - Model: Blender (Orta/Yüksek, `public/top/<araç>.glb`, toplarla aynı hat; çok namlulu: `muzzle0…` düğümleri, alev sırayla); Düşük
+        kalitede `render/aaVehicleCode.ts` (gerçek ölçülerle şasi ve silah düzeni). Hangarda dördüncü sekme "Araçlar", bilgi satırları
+        (taşıyıcı, zırh, ağırlık, üretilen, ölü bölge).
+      - Araştırma: `av_<araç>` düğümleri, panoda "Hafif/Orta uçaksavar araçları" şeritleri; sıra güce göre (yıla göre değil; kullanıcı
+        isteği), topu oyunda olan araç o topun araştırmasını da ister. Güç `npm run sim:flak` araç durumlarıyla ölçülür (`taarruzM16`,
+        `pikeZ57`…). Botlar araç kullanmaz.
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:

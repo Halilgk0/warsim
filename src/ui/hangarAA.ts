@@ -4,7 +4,7 @@
 
 import { SPECS, originName } from '../sim/aircraft/specs';
 import { fmtMoney } from '../sim/economy';
-import { AA_CLASS_NAMES, AA_SENSORS, type AAClass, type AASensorId, type AAWeaponDef, flightTime, gunBuildTime, practicalPerMin, shellDrag } from '../sim/structures/airDefense';
+import { AA_CLASS_NAMES, AA_DRIVE_NAMES, AA_SENSORS, type AAClass, type AASensorId, type AAWeaponDef, flightTime, gunBuildTime, practicalPerMin, shellDrag, vehicleFloor } from '../sim/structures/airDefense';
 import { TECH_BY_ID, type Research } from '../sim/tech';
 import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
@@ -106,6 +106,24 @@ function upgrades(w: AAWeaponDef, research: Research | null): string {
     <div class="chips">${[...sensors, ...team].join('')}</div>`;
 }
 
+/** Araçlı uçaksavarın taşıyıcı satırları (topta boş). */
+function vehicleRows(w: AAWeaponDef): [string, string][] {
+  const v = w.vehicle;
+  if (!v) return [];
+  const armor = v.armor === 0 ? L('yok (mürettebat açıkta)', 'none (crew in the open)')
+    : `${v.armorMm ? `${nf.format(v.armorMm)} mm · ` : ''}${v.armor === 2 ? L('kapalı taret', 'enclosed turret') : L('zırhlı gövde, açık taret', 'armoured hull, open mount')}`;
+  // Ölü bölge: kabinin ya da gövdenin üstünden ateş edemediği en geniş dilimdeki en düşük açı
+  let worst = -90;
+  for (let a = 0; a < 360; a += 5) worst = Math.max(worst, (vehicleFloor(w.id, (a * Math.PI) / 180) * 180) / Math.PI);
+  return [
+    [L('Taşıyıcı', 'Carrier'), `${v.hull} · ${AA_DRIVE_NAMES[v.drive]}`],
+    [L('Zırh', 'Armour'), armor],
+    [L('Ağırlık / yol hızı', 'Weight / road speed'), `${nf1.format(v.weight)} t · ${nf.format(v.speed)} km/${L('sa', 'h')}`],
+    ...(v.built ? [[L('Üretilen', 'Built'), nf.format(v.built)] as [string, string]] : []),
+    ...(worst > 0 ? [[L('Ölü bölge', 'Dead zone'), worst > 90 ? L('bazı yönlere hiç ateş edemez', 'cannot fire in some directions') : `${L('kabinin ya da gövdenin üstünden en çok', 'over the cab or hull, up to')} ${nf.format(Math.round(worst))}°`] as [string, string]] : []),
+  ];
+}
+
 export function aaDetails(w: AAWeaponDef, research: Research | null): string {
   const unlocked = research ? research.has(w.requires ?? undefined) : true;
   const status = !w.requires
@@ -126,11 +144,12 @@ export function aaDetails(w: AAWeaponDef, research: Research | null): string {
     ...(w.crew ? [[L('Mürettebat', 'Crew'), `${w.crew}`] as [string, string]] : []),
     [L('Üretim', 'Production'), `${fmtMoney(w.cost)} · ${gunBuildTime(w)} ${SEC}`],
     [L('Yuvaya takma', 'Fitting time'), `${w.installTime} ${SEC}`],
+    ...vehicleRows(w),
     [L('Araştırma', 'Research'), status],
   ];
   return `
     <div class="info-title">${esc(w.name)}${w.name.includes(w.short) ? '' : ` <span class="abbr">${esc(w.short)}</span>`}</div>
-    <div class="badges"><span class="badge">${esc(originName(w.origin))} · ${w.year}</span><span class="badge">${esc(AA_CLASS_NAMES[w.cls].name)}</span><span class="badge">${w.kind === 'flak' ? L('Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? L('Kendini imha eden izli mermi', 'Self-destructing tracer') : L('İzli mermi', 'Tracer')}</span></div>
+    <div class="badges"><span class="badge">${esc(originName(w.origin))} · ${w.year}</span><span class="badge">${esc(AA_CLASS_NAMES[w.cls].name)}${w.vehicle ? ` · ${L('araç', 'vehicle')}` : ''}</span>${w.radar ? `<span class="badge">${L('Kendi radarı', 'Own radar')}</span>` : ''}<span class="badge">${w.kind === 'flak' ? L('Zaman tapalı mermi', 'Time-fuzed shell') : w.burstRadius > 0 ? L('Kendini imha eden izli mermi', 'Self-destructing tracer') : L('İzli mermi', 'Tracer')}</span></div>
     <p>${esc(w.desc)}</p>
     ${aaChart(w)}
     <p class="muted small">${L('Dolu alan: topun ateş edebildiği bölge. Yaylar: merminin oraya varma süresi. Yatay çizgiler: uçakların seyir irtifası.', 'Filled area: where the gun can fire. Arcs: shell flight time. Horizontal lines: aircraft cruising altitudes.')}</p>

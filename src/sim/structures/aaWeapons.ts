@@ -5,10 +5,50 @@
 import type { Caliber } from '../aircraft/specs';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
+import { AA_VEHICLE_GEO } from './aaVehicleGeo';
 
 export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' | 'aa88' | 'aa90' | 'aa41' | 'aa128'
   | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105'
-  | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j';
+  | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j'
+  // Araçlı uçaksavarlar (2026-12-23): bataryanın yuvasında top gibi durur, gezmez
+  | 'm13' | 'm16' | 'm19a1' | 'm42' | 'm163'
+  | 'flakpz1' | 'sdkfz62' | 'sdkfz251' | 'wirbelwind' | 'ostwind2' | 'kugelblitz'
+  | 'gazmm' | 'btr152a' | 'btr152d' | 'btrzd' | 'zsu57' | 'zsu234';
+
+/** Aracın yürüyen takımı. */
+export type AADrive = 'teker' | 'yari' | 'palet';
+
+export const AA_DRIVE_NAMES: Record<AADrive, string> = {
+  teker: L('tekerlekli', 'wheeled'),
+  yari: L('yarı paletli', 'half-tracked'),
+  palet: L('paletli', 'tracked'),
+};
+
+/**
+ * Araçlı uçaksavar: silahı taşıyan aracın bilgileri. Araç bataryanın yuvasında, ön yüzü batarya merkezine dönük, üç yanı toprak
+ * siperle çevrili durur (gezmez). Namlu kabinin ya da gövdenin üstünden ancak belli bir açının üstünde atar (ölü bölge:
+ * aaVehicleGeo.ts, Blender modelinden ölçülür).
+ */
+export interface AAVehicleInfo {
+  /** Taşıyıcının adı (şasi). */
+  hull: string;
+  drive: AADrive;
+  /**
+   * Mürettebatın korunması: 0 açıkta (kamyon, açık platform), 1 zırhlı gövde ya da kalkan, 2 üstü kapalı taret. Batarya hasar alınca
+   * önce korunmasız silahlar susar, kapalı taretliler en son.
+   */
+  armor: 0 | 1 | 2;
+  /** En kalın zırh (mm; zırhsızsa yok). */
+  armorMm?: number;
+  /** Savaş ağırlığı (t), yol hızı (km/sa), boyutlar (m). */
+  weight: number;
+  speed: number;
+  length: number;
+  width: number;
+  height: number;
+  /** Üretim adedi (belgeliyse). */
+  built?: number;
+}
 
 /** Hangardaki sınıf. */
 export type AAClass = 'hafif' | 'orta' | 'agir';
@@ -71,6 +111,10 @@ export interface AAWeaponDef {
   cost: number;
   /** Namlu dönüş hızı (°/sn): elle çevrilen ağır top yavaş, hafif top ve makineli hızlı. */
   slew: number;
+  /** Araçlı uçaksavar (yoksa çekili ya da sabit top). */
+  vehicle?: AAVehicleInfo;
+  /** Kendi atış kontrol radarı: hedefi görüşten bağımsız bulur ve daha az şaşırır (bataryanın radarı gibi, yalnız bu silah için). */
+  radar?: boolean;
 }
 
 export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
@@ -344,6 +388,148 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 0.25, muzzleVel: 860, damage: 89, dispersion: 0, kind: 'flak', burstRadius: 30, caliber: 'cannon',
     installTime: 90, rank: 6.95, medium: true, cost: 9600, slew: 10,
   },
+
+  // ---------------------------------------------------------------- Araçlı uçaksavarlar (2026-12-23)
+  // Silah verisi topunkiyle aynı kurallarla (kaynaklar her girişin üstünde); hasar mermi kütlesiyle öteki topların eğrisinden. Uzun
+  // kayışlı ya da çok namlulu silahta `mag` bir seri, `reload` seriler arası nişan düzeltme ve kutu değişimi: pratik hız (oyun
+  // dengesi, kaynaklı pratik hıza yakın). Kurulum: araç siperine girer, top gibi sökülüp takılmaz (kısa). Ağaçtaki sıra güce göre.
+  // TASLAK: değerler ajanların kaynak dosyalarıyla (scratchpad arac/veri) denetlenecek
+  m13: {
+    id: 'm13', name: 'M13 MGMC', short: L('2×12,7 mm', '2×12.7 mm'), requires: 'av_m13', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 2,
+    desc: L('M3 yarı paletlisinin arkasında elektrikli M33 Maxson taretinde iki M2 Browning.', 'Two M2 Brownings in an electric M33 Maxson turret on the back of an M3 half-track.'),
+    origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 400, reload: 8, crew: 5,
+    rate: 17.5, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 1.5, medium: false, cost: 1300, slew: 60,
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.9, speed: 72, length: 6.2, width: 2.2, height: 2.3, built: 1103 },
+  },
+  m16: {
+    id: 'm16', name: 'M16 MGMC', short: L('4×12,7 mm', '4×12.7 mm'), requires: 'av_m16', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 4,
+    desc: L('M3 yarı paletlisinin arkasında M45 dörtlü taret: dört M2 Browning.', 'An M45 quad mount with four M2 Brownings on the back of an M3 half-track.'),
+    origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 800, reload: 12, crew: 5,
+    rate: 35, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 2.3, medium: false, cost: 2400, slew: 60,
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 9.1, speed: 72, length: 6.5, width: 2.2, height: 2.3, built: 2877 },
+  },
+  m19a1: {
+    id: 'm19a1', name: 'M19A1', short: '2×40 mm', requires: 'av_m19a1', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
+    desc: L('M24 Chaffee hafif tankının gövdesinde üstü açık taret, ikiz Bofors 40 mm.', 'Twin 40 mm Bofors in an open-topped turret on the M24 Chaffee light tank chassis.'),
+    origin: 'ABD', year: 1945, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
+    rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.007, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
+    installTime: 20, rank: 5.1, medium: true, cost: 7000, slew: 40,
+    vehicle: { hull: L('M24 Chaffee', 'M24 Chaffee'), drive: 'palet', armor: 1, armorMm: 25, weight: 17.6, speed: 56, length: 5.5, width: 2.95, height: 2.98, built: 285 },
+  },
+  m42: {
+    id: 'm42', name: 'M42 Duster', short: '2×40 mm', requires: 'av_m42', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
+    desc: L('M41 hafif tankının parçalarıyla kurulan uçaksavar: üstü açık tarette ikiz Bofors 40 mm.', 'An anti-aircraft vehicle built from M41 light tank parts: twin 40 mm Bofors in an open-topped turret.'),
+    origin: 'ABD', year: 1953, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
+    rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.0065, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
+    installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 40,
+    vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25, weight: 22.5, speed: 72, length: 6.36, width: 3.23, height: 2.85, built: 3700 },
+  },
+  m163: {
+    id: 'm163', name: 'M163 VADS', short: '20 mm Vulcan', requires: 'av_m163', range: 1800, ceiling: 1500, cls: 'hafif', radar: true,
+    desc: L('M113 gövdesinde altı namlulu 20 mm Vulcan ve mesafe radarı.', 'A six-barrelled 20 mm Vulcan with a ranging radar on the M113 chassis.'),
+    origin: 'ABD', year: 1969, bore: 20, shellKg: 0.102, mag: 100, reload: 2.5, crew: 4,
+    rate: 50, muzzleVel: 1030, damage: 5, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.7, medium: false, cost: 6200, slew: 60,
+    vehicle: { hull: 'M113', drive: 'palet', armor: 1, armorMm: 38, weight: 12.3, speed: 67, length: 4.86, width: 2.85, height: 2.74 },
+  },
+  flakpz1: {
+    id: 'flakpz1', name: 'Flakpanzer I', short: '20 mm', requires: 'av_flakpz1', range: 2200, ceiling: 2200, cls: 'hafif',
+    desc: L('Panzer I gövdesinde 2 cm Flak 38: 1941’de yalnız 24 adet çevrildi.', 'A 2 cm Flak 38 on the Panzer I chassis: only 24 were converted in 1941.'),
+    origin: 'Almanya', year: 1941, bore: 20, shellKg: 0.12, mag: 20, reload: 3.3, crew: 5,
+    rate: 7.5, muzzleVel: 900, damage: 6, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 2.05, medium: false, cost: 1900, slew: 45,
+    vehicle: { hull: 'Panzer I Ausf. A', drive: 'palet', armor: 1, armorMm: 13, weight: 6, speed: 37, length: 4.02, width: 2.06, height: 2.0, built: 24 },
+  },
+  sdkfz62: {
+    id: 'sdkfz62', name: 'Sd.Kfz. 6/2', short: '37 mm', requires: 'av_sdkfz62', range: 4200, ceiling: 4200, cls: 'orta', clip: true,
+    desc: L('5 tonluk yarı paletli çekicinin platformunda 3,7 cm Flak 36.', 'A 3.7 cm Flak 36 on the platform of the 5-tonne half-track tractor.'),
+    origin: 'Almanya', year: 1939, bore: 37, shellKg: 0.64, mag: 6, reload: 1.6, crew: 7,
+    rate: 2.6, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
+    installTime: 20, rank: 4.05, medium: true, cost: 3300, slew: 30,
+    vehicle: { hull: 'Sd.Kfz. 6', drive: 'yari', armor: 0, weight: 10.4, speed: 50, length: 6.33, width: 2.2, height: 2.5, built: 339 },
+  },
+  sdkfz251: {
+    id: 'sdkfz251', name: 'Sd.Kfz. 251/21', short: '3×20 mm', requires: 'av_sdkfz251', range: 2000, ceiling: 2000, cls: 'hafif', barrels: 3,
+    desc: L('Zırhlı yarı paletlide kalkanlı üçlü lafet: üç MG 151/20 ("Drilling").', 'A shielded triple mount on an armoured half-track: three MG 151/20s (the "Drilling").'),
+    origin: 'Almanya', year: 1944, bore: 20, shellKg: 0.092, mag: 300, reload: 10, crew: 6,
+    rate: 37.5, muzzleVel: 805, damage: 5, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 2.9, medium: false, cost: 3100, slew: 45,
+    vehicle: { hull: 'Sd.Kfz. 251', drive: 'yari', armor: 1, armorMm: 14.5, weight: 8.9, speed: 52, length: 5.8, width: 2.1, height: 2.1 },
+  },
+  wirbelwind: {
+    id: 'wirbelwind', name: 'Flakpanzer IV Wirbelwind', short: '4×20 mm', requires: 'av_wirbelwind', range: 2200, ceiling: 2200, cls: 'hafif', barrels: 4,
+    desc: L('Panzer IV gövdesinde dokuz köşeli üstü açık tarette 2 cm Flakvierling 38.', 'A 2 cm Flakvierling 38 in a nine-sided open-topped turret on the Panzer IV chassis.'),
+    origin: 'Almanya', year: 1944, bore: 20, shellKg: 0.12, mag: 80, reload: 3.3, crew: 5,
+    rate: 30, muzzleVel: 900, damage: 6, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 20, rank: 3.2, medium: false, cost: 4300, slew: 40,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 22, speed: 38, length: 5.92, width: 2.9, height: 2.76, built: 87 },
+  },
+  ostwind2: {
+    id: 'ostwind2', name: 'Ostwind II', short: '2×37 mm', requires: 'av_ostwind2', range: 4200, ceiling: 4200, cls: 'orta', barrels: 2, clip: true,
+    desc: L('Panzer IV gövdesinde altı köşeli üstü açık tarette ikiz 3,7 cm Flak 43.', 'Twin 3.7 cm Flak 43 in a six-sided open-topped turret on the Panzer IV chassis.'),
+    origin: 'Almanya', year: 1945, bore: 37, shellKg: 0.64, mag: 16, reload: 2, crew: 6,
+    rate: 8.33, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
+    installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 35,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.95, height: 2.9 },
+  },
+  kugelblitz: {
+    id: 'kugelblitz', name: 'Flakpanzer IV Kugelblitz', short: '2×30 mm', requires: 'av_kugelblitz', range: 2200, ceiling: 2000, cls: 'hafif', barrels: 2,
+    desc: L('Panzer IV gövdesinde kapalı küre taret, ikiz 3 cm MK 103.', 'Twin 3 cm MK 103 cannons in an enclosed ball turret on the Panzer IV chassis.'),
+    origin: 'Almanya', year: 1945, bore: 30, shellKg: 0.33, mag: 80, reload: 5, crew: 5,
+    rate: 13.3, muzzleVel: 860, damage: 16, dispersion: 0.009, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 20, rank: 3.5, medium: false, cost: 5600, slew: 45,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.9, height: 2.3 },
+  },
+  gazmm: {
+    id: 'gazmm', name: 'GAZ-MM (72-K)', short: '25 mm', requires: 'av_gazmm', range: 2400, ceiling: 2000, cls: 'hafif', clip: true,
+    desc: L('1,5 tonluk GAZ-MM kamyonunun kasasında 25 mm 72-K otomatik topu.', 'A 25 mm 72-K automatic gun on the bed of a 1.5-tonne GAZ-MM truck.'),
+    origin: 'Sovyetler Birliği', year: 1941, bore: 25, shellKg: 0.288, mag: 7, reload: 1.5, crew: 6,
+    rate: 4, muzzleVel: 910, damage: 12, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 2.6, medium: false, cost: 2200, slew: 30,
+    vehicle: { hull: 'GAZ-MM', drive: 'teker', armor: 0, weight: 3.3, speed: 70, length: 5.33, width: 2.04, height: 2.5 },
+  },
+  btr152a: {
+    id: 'btr152a', name: 'BTR-152A', short: L('2×14,5 mm', '2×14.5 mm'), requires: 'av_btr152a', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 2,
+    desc: L('Zırhlı BTR-152 kamyonunda ZPTU-2: iki KPV ağır makinelisi.', 'A ZPTU-2 with two KPV heavy machine guns on the armoured BTR-152.'),
+    origin: 'Sovyetler Birliği', year: 1952, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 300, reload: 8, crew: 5,
+    rate: 20, muzzleVel: 1000, damage: 2.3, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 2.4, medium: false, cost: 2300, slew: 50,
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.6, speed: 65, length: 6.83, width: 2.32, height: 2.4 },
+  },
+  btr152d: {
+    id: 'btr152d', name: 'BTR-152D', short: L('4×14,5 mm', '4×14.5 mm'), requires: 'av_btr152d', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 4,
+    desc: L('Zırhlı BTR-152 kamyonunda ZPTU-4: dört KPV ağır makinelisi.', 'A ZPTU-4 with four KPV heavy machine guns on the armoured BTR-152.'),
+    origin: 'Sovyetler Birliği', year: 1955, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 600, reload: 10, crew: 5,
+    rate: 40, muzzleVel: 1000, damage: 2.3, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 3.05, medium: false, cost: 3700, slew: 50,
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.9, speed: 65, length: 6.83, width: 2.32, height: 2.6 },
+  },
+  btrzd: {
+    id: 'btrzd', name: 'BTR-ZD', short: '2×23 mm', requires: 'av_btrzd', range: 2500, ceiling: 1500, cls: 'hafif', barrels: 2,
+    desc: L('Hava indirme zırhlısı BTR-D’nin üstünde ZU-23-2 ikiz 23 mm topu.', 'A ZU-23-2 twin 23 mm gun on top of the BTR-D airborne carrier.'),
+    origin: 'Sovyetler Birliği', year: 1984, bore: 23, shellKg: 0.19, mag: 100, reload: 9, crew: 4,
+    rate: 33, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.6, medium: false, cost: 5800, slew: 45,
+    vehicle: { hull: 'BTR-D', drive: 'palet', armor: 1, armorMm: 15, weight: 8.5, speed: 61, length: 5.88, width: 2.63, height: 2.3 },
+  },
+  zsu57: {
+    id: 'zsu57', name: 'ZSU-57-2', short: '2×57 mm', requires: 'av_zsu57', range: 5500, ceiling: 4000, cls: 'orta', barrels: 2, clip: true,
+    desc: L('T-54 parçalarıyla kurulan gövdede üstü açık tarette iki 57 mm S-68.', 'Two 57 mm S-68 guns in an open-topped turret on a hull built from T-54 parts.'),
+    origin: 'Sovyetler Birliği', year: 1955, bore: 57, shellKg: 2.8, mag: 8, reload: 1.43, crew: 6,
+    rate: 4, muzzleVel: 1000, damage: 45, dispersion: 0.007, kind: 'tracer', burstRadius: 14, caliber: 'cannon',
+    installTime: 20, rank: 5.45, medium: true, cost: 9200, slew: 36,
+    vehicle: { hull: L('T-54 parçalarıyla', 'T-54 based'), drive: 'palet', armor: 1, armorMm: 15, weight: 28.1, speed: 50, length: 8.46, width: 3.27, height: 2.75, built: 2023 },
+  },
+  zsu234: {
+    id: 'zsu234', name: 'ZSU-23-4M2', short: '4×23 mm', requires: 'av_zsu234', range: 2500, ceiling: 2000, cls: 'hafif', barrels: 4, radar: true,
+    desc: L('Kapalı tarette dört 23 mm top ve atış kontrol radarı ("Şilka").', 'Four 23 mm cannons and a fire-control radar in an enclosed turret (the "Shilka").'),
+    origin: 'Sovyetler Birliği', year: 1978, bore: 23, shellKg: 0.19, mag: 200, reload: 4, crew: 4,
+    rate: 56.7, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.85, medium: false, cost: 9800, slew: 70,
+    vehicle: { hull: 'GM-575', drive: 'palet', armor: 2, armorMm: 15, weight: 21, speed: 50, length: 6.54, width: 3.13, height: 3.8 },
+  },
 };
 
 /**
@@ -386,4 +572,43 @@ export const AA_WEAPON_ORDER: AAWeaponId[] = [
   'mg', 'dshk', 'aa20', 'oerlikon', 'mg4', 'aa25j', 'aa20q',
   'aa37', 'aa37m', 'aa61k', 'aa40', 'aa57',
   'aa75j', 'aa76', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
+  // Araçlar güce göre (ağaçtaki sıra): hafifler, sonra ortalar
+  'm13', 'flakpz1', 'gazmm', 'btr152a', 'm16', 'sdkfz251', 'btr152d', 'wirbelwind', 'kugelblitz', 'btrzd', 'm163', 'zsu234',
+  'sdkfz62', 'm19a1', 'm42', 'ostwind2', 'zsu57',
 ];
+
+/** Araçlı uçaksavarlar, güce göre. */
+export const AA_VEHICLE_ORDER: AAWeaponId[] = AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].vehicle);
+
+/** Araçlı uçaksavar mı (hangarda kendi sekmesi, bataryada siperi ve ölü bölgesi var). */
+export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
+
+const DEG_ = Math.PI / 180;
+
+/**
+ * Aracın namlusunun gövdeye göre az (rad; 0 ileri, artı aracın soluna) yönünde inebileceği en düşük açı (rad): kabinin ve gövdenin
+ * üstünden ateş edemediği ölü bölge, Blender modelinden ölçülür (aaVehicleGeo.ts). Ölçüsü olmayan araçta ve topta yalnız beşik sınırı.
+ */
+export function vehicleFloor(id: AAWeaponId, az: number): number {
+  const g = AA_VEHICLE_GEO[id];
+  if (!g) return -10 * DEG_;
+  let a = (az / DEG_) % 360;
+  if (a < 0) a += 360;
+  const f = a / g.step;
+  const i = Math.floor(f);
+  const n = g.dead.length;
+  const v0 = g.dead[i % n];
+  const v1 = g.dead[(i + 1) % n];
+  return Math.max(g.elev[0], v0 + (v1 - v0) * (f - i)) * DEG_;
+}
+
+/** Aracın beşiğinin yükselme sınırı (rad). */
+export function vehicleMaxElev(id: AAWeaponId): number {
+  return (AA_VEHICLE_GEO[id]?.elev[1] ?? 85) * DEG_;
+}
+
+/** Namlunun hiç geçemediği dilim var mı (taret o yönü dolaşarak döner). */
+export function vehicleWall(id: AAWeaponId): boolean {
+  const g = AA_VEHICLE_GEO[id];
+  return !!g && g.dead.some((v) => v > g.elev[1]);
+}

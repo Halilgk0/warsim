@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import type { Structure } from '../sim/structures/structure';
 import { AASite, AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefense';
+import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
+import { vehicleCode } from './aaVehicleCode';
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
@@ -87,6 +89,42 @@ const TOOTH = (() => {
 const RING = new THREE.RingGeometry(0.965, 1, 96).rotateX(-Math.PI / 2);
 const CRATER = new THREE.CylinderGeometry(1, 0.7, 1, 12).translate(0, -0.5, 0);
 const SANDBAG = new THREE.TorusGeometry(1, 0.22, 6, 20).rotateX(Math.PI / 2);
+/**
+ * Toprak set (birim: 1 m yüksek, 1 m uzun, z boyunca): dışa doğru yatık yamaç, yuvarlak sırt, içe (araca) dik yüz; uçlar yuvarlanarak
+ * yere iner. Kesit -x dış, +x iç; z -0,5…0,5. Düzgün kutu değil: sırt ve yamaç boyunca hafif dalga.
+ */
+const BERM = (() => {
+  const prof: [number, number][] = [[-1.25, 0], [-0.95, 0.28], [-0.62, 0.62], [-0.32, 0.88], [-0.05, 1], [0.2, 0.96], [0.38, 0.72], [0.5, 0.3], [0.55, 0]];
+  const NZ = 14;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let k = 0; k <= NZ; k++) {
+    const t = k / NZ;
+    const z = t - 0.5;
+    // Uçlarda set alçalıp daralır (yere yuvarlanan baş), boyunca hafif dalga
+    const e = Math.min(1, Math.min(t, 1 - t) * 7);
+    const h = Math.sqrt(e) * (1 + 0.06 * Math.sin(t * 17.3) + 0.04 * Math.sin(t * 41.1));
+    for (const [x, y] of prof) pos.push(x * (0.55 + 0.45 * e), y * h, z);
+  }
+  const n = prof.length;
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < n - 1; i++) {
+    const a0 = k * n + i;
+    const b0 = (k + 1) * n + i;
+    idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // Yüz yönü dışa: ilk üçgenin normali yukarı değilse çevir
+  const nr = g.getAttribute('normal');
+  if (nr.getY(n * 4 + 4) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  return g;
+})();
 const CONE = new THREE.ConeGeometry(1, 1, 12).translate(0, 0.5, 0);
 
 /** Gerçekçi malzeme renkleri (sRGB). */
@@ -331,6 +369,11 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
     aa61k: sov, aa85: sov, dshk: sov, aa57: sov, aa76: sov, aa100: sov,
     aa94: 0x5e5e3e, aa113: 0x5e5e3e,
     aa75j: ija, aa120j: ija,
+    // Araçlar (kodla kurulan modelde; Blender modeli kendi boyasıyla): ABD zeytin yeşili, 1941'e dek Alman koyu gri, 1943'ten sonra
+    // kum sarısı, Sovyet koruma yeşili
+    m13: od, m16: od, m19a1: od, m42: od, m163: od,
+    flakpz1: ger, sdkfz62: ger, sdkfz251: 0xa89668, wirbelwind: 0xa89668, ostwind2: 0xa89668, kugelblitz: 0xa89668,
+    gazmm: sov, btr152a: sov, btr152d: sov, btrzd: sov, zsu57: sov, zsu234: sov,
   };
 })();
 /** Halka nişangâh (uçaksavar "araba tekerleği" nişangâhı): dikme üstünde ileriye bakan halka. */
@@ -432,6 +475,71 @@ class LinkNode extends THREE.Object3D {
   }
 }
 
+/** Araçların kutusu, beşik ekseni ve namlu uçları: Blender ölçüsü (aaVehicleGeo) varsa o, yoksa boyutlardan kaba tahmin. */
+function vehicleShape(w: AAWeaponId): { box: [number, number, number, number, number, number]; pivot: THREE.Vector3; tips: THREE.Vector3[] } {
+  const d = AA_WEAPONS[w];
+  const v = d.vehicle!;
+  const g = AA_VEHICLE_GEO[w];
+  if (g) return { box: g.box, pivot: new THREE.Vector3(...g.pitch), tips: g.tips.map((t) => new THREE.Vector3(...t)) };
+  // Yarı paletli ve kamyonda silah kasada (döner eksen arkada), paletlide taret ortada
+  const back = v.drive === 'palet' ? 0.5 : 0.3;
+  const box: [number, number, number, number, number, number] = [-v.width / 2, 0, -v.length * back, v.width / 2, v.height, v.length * (1 - back)];
+  const pivot = new THREE.Vector3(0, v.height * 0.8, 0);
+  const n = Math.max(1, d.barrels ?? 1);
+  const len = d.bore >= 50 ? 4.4 : d.bore >= 35 ? 3 : d.bore >= 22 ? 2.2 : 1.6;
+  const tips = Array.from({ length: n }, (_, k) => {
+    const col = n === 4 ? (k % 2) : k;
+    const row = n === 4 ? Math.floor(k / 2) : 0;
+    const across = n === 4 ? 2 : n;
+    return new THREE.Vector3((col - (across - 1) / 2) * (d.bore >= 35 ? 0.42 : 0.26), n === 4 ? (row - 0.5) * 0.3 : 0, len);
+  });
+  return { box, pivot, tips };
+}
+
+/** Araç siperi: aracın arkasını ve yanlarını saran toprak set (önü bataryanın ortasına açık), ezilmiş taban, cephane sandıkları. */
+function vehicleBerm(b: B, level: number, w: AAWeaponId, x: number, z: number, ry: number): void {
+  const { box } = vehicleShape(w);
+  const [x0, , z0, x1, , z1] = box;
+  const cs = Math.cos(ry);
+  const sn = Math.sin(ry);
+  const at = (lx: number, lz: number): [number, number] => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+  const W = x1 - x0;
+  const L = z1 - z0;
+  const cx = (x0 + x1) / 2;
+  const h = level >= 3 ? 1.5 : level >= 2 ? 1.3 : 1.1;
+  const [fx, fz] = at(cx, (z0 + z1) / 2 - 0.6);
+  A(b, BOX, W + 5.5, 0.05, L + 4.2, fx, 0, fz, MIL.spoil, SURF.earth, ry);
+  A(b, BOX, W + 1.6, 0.07, L + 1.4, fx, 0, fz, MIL.trodden, SURF.earth, ry);
+  const side = L * 0.85 + 1.6;
+  for (const s of [-1, 1]) {
+    // Kesitin dış yüzü (-x) aracın dışına: sol (+x) yandaki set 180° döner
+    const [sx, sz] = at(cx + s * (W / 2 + 1.25), z0 - 1.6 + side / 2);
+    A(b, BERM, 1.6, h, side, sx, 0, sz, MIL.earth, SURF.earth, ry + (s > 0 ? Math.PI : 0));
+  }
+  // Arka set: dış yüzü geriye (-z); kesitin -x'i yerel -z'ye döner
+  const [bx, bz] = at(cx, z0 - 1.6);
+  A(b, BERM, 1.6, h, W + 5.4, bx, 0, bz, MIL.earth, SURF.earth, ry - Math.PI / 2);
+  if (level <= 1) {
+    // Setin üstünde kum torbası sırası
+    for (const s of [-1, 1]) {
+      const [sx, sz] = at(cx + s * (W / 2 + 1.5), z0 - 1.6 + side / 2);
+      A(b, BOX, 0.55, 0.32, side - 0.6, sx, h, sz, MIL.sand, SURF.sandbag, ry);
+    }
+    A(b, BOX, 0.55, 0.32, W + 4.4, bx, h, bz, MIL.sand2, SURF.sandbag, ry + Math.PI / 2);
+  } else {
+    // Ahşap ya da beton kaplı iç yüz
+    for (const s of [-1, 1]) {
+      const [sx, sz] = at(cx + s * (W / 2 + 0.45), z0 - 1.6 + side / 2);
+      A(b, BOX, 0.18, h * 0.9, side - 1.2, sx, 0, sz, level >= 3 ? MIL.concreteOld : MIL.timber, level >= 3 ? SURF.concrete : SURF.wood, ry);
+    }
+  }
+  // Hazır cephane: arka köşede sandıklar ve dolap (aracın kendi taşıdığından fazlası)
+  const [ax, az] = at(cx + W / 2 + 0.2, z0 - 0.9);
+  ammoCrates(b, ax, 0, az, ry, 4, 0.6, 0.26, 0.38);
+  const [kx, kz] = at(cx - W / 2 - 0.1, z0 - 0.8);
+  A(b, BOX, 1.2, 0.9, 0.6, kx, 0, kz, MIL.olive, SURF.metal, ry);
+}
+
 function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const g = new THREE.Group();
   const yawG = new THREE.Group();
@@ -448,6 +556,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   /** Dik atışta geri tepme (verilirse; boy yükselişle recoilLen'den buna iner: beşik dikken kama yere yaklaşır). */
   let recoilHi = -1;
   let recoilBack = 0.1;
+  /** Çok namlulu aracın bütün namlu uçları (beşik eksenine göre). */
+  let vtips: THREE.Vector3[] = [];
   const P = GUN_PAINT[w];
   const D = COL.steel;
   const M = SURF.metal;
@@ -1318,6 +1428,20 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       recoilBack = 0.5;
       break;
     }
+    default: {
+      // Araçlı uçaksavarlar: kodla kurulan kaba model (Blender modeli inene dek ve Düşük kalitede)
+      if (!AA_WEAPONS[w].vehicle) break;
+      const vs = vehicleShape(w);
+      pitchG.position.copy(vs.pivot);
+      vehicleCode(w, P, base, yb, pb, rb, vs.pivot, vs.tips);
+      vtips = vs.tips;
+      const g = AA_VEHICLE_GEO[w];
+      recoilLen = g?.recoil[0] ?? (AA_WEAPONS[w].bore >= 35 ? 0.2 : 0.03);
+      recoilHi = g?.recoil[1] ?? -1;
+      recoilBack = AA_WEAPONS[w].bore >= 35 ? 0.35 : 0.12;
+      tip.copy(vtips[Math.floor(vtips.length / 2)] ?? tip);
+      break;
+    }
   }
   // Blender dokulu parçalar (yüklüyse ve isteniyorsa) kodla kurulanların yerine: aynı geometri, aynı grup ekseni
   const sk = baked ? bakedGun(w, mat) : null;
@@ -1373,12 +1497,19 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const muzzle = new THREE.Object3D();
   muzzle.position.copy(tip);
   recoilG.add(muzzle);
+  // Çok namlulu araçta her namlunun ucu: alev sırayla birinden (muzzleWorld)
+  const muzzles = (sk?.tips.length ? sk.tips : vtips).map((t) => {
+    const o = new THREE.Object3D();
+    o.position.copy(t);
+    recoilG.add(o);
+    return o;
+  });
   pitchG.add(recoilG);
   yawG.add(pitchG);
   const bg = sk?.geos.get('base');
   if (bg && !bg.boundingSphere) bg.computeBoundingSphere();
   Object.assign(g.userData, {
-    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
+    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, muzzles, shot: 0, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
     lods: levels[1].length || levels[2].length ? levels : null, lv: 0, radius: Math.max(bg?.boundingSphere?.radius ?? 0, tip.length() * 0.6, 1),
   });
   return g;
@@ -3367,7 +3498,9 @@ export class StructureView {
   /** i. topun namlu ucu dünyada (dönüş, yükseliş ve geri tepme dahil; namlu alevi buradan). Top yoksa null. */
   muzzleWorld(i: number, out: THREE.Vector3): THREE.Vector3 | null {
     const gun = this.mountGroup.getObjectByName(`gun${i}`);
-    const mz = gun?.userData.muzzle as THREE.Object3D | undefined;
+    const ms = gun?.userData.muzzles as THREE.Object3D[] | undefined;
+    // Çok namlulu araçta her atış sıradaki namludan
+    const mz = ms?.length ? ms[(gun!.userData.shot = ((gun!.userData.shot as number) + 1) % ms.length)] : (gun?.userData.muzzle as THREE.Object3D | undefined);
     if (!mz) return null;
     mz.updateWorldMatrix(true, false);
     return mz.getWorldPosition(out);
@@ -3404,7 +3537,9 @@ export class StructureView {
         const weapon = aa.mountAt(i)?.weapon;
         const bore = weapon ? AA_WEAPONS[weapon].bore : 0;
         const pitR = bore >= 100 ? 7.5 : bore >= 75 ? 6.5 : bore >= 30 ? 5.2 : 4.2;
-        gunPit(pits, aa.level, pitR, ox, oz);
+        // Araç kendi toprak setinde, önü bataryanın ortasına dönük; topun yuvası yuvarlak çukur
+        if (weapon && AA_WEAPONS[weapon].vehicle) vehicleBerm(pits, aa.level, weapon, ox, oz, Math.atan2(-ox, -oz));
+        else gunPit(pits, aa.level, pitR, ox, oz);
         if (i >= 6) {
           // Dış halka yuvalarına uzanan yol
           const len = Math.hypot(ox, oz) - 8;
@@ -3417,6 +3552,8 @@ export class StructureView {
         const gun = aaGun(m.weapon, this.mat, baked);
         const [ox, oz] = AASite.mountOffset(m.pit);
         gun.position.set(ox, 0, oz);
+        // Araç bataryanın ortasına bakar (sim: AASite.hullYaw); top döndürülmez
+        if (AA_WEAPONS[m.weapon].vehicle) gun.rotation.y = Math.atan2(-ox, -oz);
         gun.name = `gun${i}`;
         this.mountGroup.add(gun);
       });
@@ -3496,7 +3633,7 @@ export class StructureView {
       const gun = this.mountGroup.getObjectByName(`gun${i}`);
       if (!gun) return;
       const u = gun.userData;
-      (u.yaw as THREE.Object3D).rotation.y = Math.PI - m.yaw;
+      (u.yaw as THREE.Object3D).rotation.y = Math.PI - m.yaw - gun.rotation.y;
       (u.pitch as THREE.Object3D).rotation.x = -m.pitch;
       if (m.lastFire !== u.fired) {
         // İlk karede eski atış sayılmaz (kurulurken namlu geride durmasın)

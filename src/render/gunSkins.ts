@@ -22,6 +22,8 @@ interface GunSkin {
   links: { A: THREE.Vector3; B: THREE.Vector3 }[];
   /** Yeni hat: beşikle aynı açıyla dönen parçaların eksenleri (dönen kısımda; parçalar lp<i>). */
   pars: THREE.Vector3[];
+  /** Çok namlulu araç: bütün namlu uçları (beşik eksenine göre; düğümler muzzle0…; yoksa boş, tek uç tip). */
+  tips: THREE.Vector3[];
 }
 
 /** Dokulu topun parçaları: yakın (anahtar parça adı), orta (+'orta') ve uzak (+'lod') görünüşler; yoksa yalnız yakın. */
@@ -32,6 +34,7 @@ export type BakedGun = {
   tip: THREE.Vector3 | null;
   links: { A: THREE.Vector3; B: THREE.Vector3 }[];
   pars: THREE.Vector3[];
+  tips: THREE.Vector3[];
 };
 
 const skins = new Map<AAWeaponId, GunSkin>();
@@ -92,7 +95,13 @@ async function load(w: AAWeaponId): Promise<void> {
     if (!p) break;
     pars.push(p.position.clone());
   }
-  skins.set(w, { geos, maps: { albedo, normal, ao }, pivot, tip, metal: !!muzzle, links, pars });
+  const tips: THREE.Vector3[] = [];
+  for (let i = 0; pivot; i++) {
+    const t = g.scene.getObjectByName(`muzzle${i}`);
+    if (!t) break;
+    tips.push(t.position.clone().sub(pivot));
+  }
+  skins.set(w, { geos, maps: { albedo, normal, ao }, pivot, tip, metal: !!muzzle, links, pars, tips });
   version++;
 }
 
@@ -107,5 +116,5 @@ export function bakedGun(w: AAWeaponId, src: THREE.Material): BakedGun | null {
   if (!per) mats.set(src, (per = new Map()));
   let mat = per.get(w);
   if (!mat) per.set(w, (mat = archBakedMaterial(src, sk.maps, 0.5, 0, false, sk.metal)));
-  return { geos: sk.geos, mat, pivot: sk.pivot, tip: sk.tip, links: sk.links, pars: sk.pars };
+  return { geos: sk.geos, mat, pivot: sk.pivot, tip: sk.tip, links: sk.links, pars: sk.pars, tips: sk.tips };
 }

@@ -11,7 +11,16 @@ import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../rend
 import { groundAngle } from '../sim/aircraft/flightModel';
 import { buildAAGun, recoilAt, recoilLenAt } from '../render/structures';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
-import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponId } from '../sim/structures/airDefense';
+import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_VEHICLE_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, vehicleFloor, type AAWeaponId } from '../sim/structures/airDefense';
+
+/** Hava savunması sekmeleri: topların üç sınıfı ve araçlar. */
+const AA_TABS: { id: string; name: string; sub: string; list: AAWeaponId[] }[] = [
+  ...AA_CLASS_ORDER.map((c) => ({ ...AA_CLASS_NAMES[c], id: c as string, list: AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].cls === c && !AA_WEAPONS[id].vehicle) })),
+  { id: 'arac', name: L('Araçlar', 'Vehicles'), sub: L('kendinden yürüyen', 'self-propelled'), list: AA_VEHICLE_ORDER },
+];
+const aaTabOf = (id: AAWeaponId): string => (AA_WEAPONS[id].vehicle ? 'arac' : AA_WEAPONS[id].cls);
+/** Vitrindeki aracın taret yönü (rad; aracın önünden soluna): namlular sol öne bakar. */
+const SHOW_YAW = 0.6;
 import { aaDetails } from './hangarAA';
 import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
@@ -167,8 +176,8 @@ export class Hangar {
           <button class="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}
         </div>
         <div class="gens gens-aa hidden">
-          <div class="gen-tabs">${AA_CLASS_ORDER.map((c) => `<button data-cls="${c}"><b>${AA_CLASS_NAMES[c].name}</b><small>${AA_CLASS_NAMES[c].sub}</small></button>`).join('')}</div>
-          ${AA_CLASS_ORDER.map((c) => `<div class="gen-planes" data-cls="${c}">${AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].cls === c)
+          <div class="gen-tabs">${AA_TABS.map((c) => `<button data-cls="${c.id}"><b>${c.name}</b><small>${c.sub}</small></button>`).join('')}</div>
+          ${AA_TABS.map((c) => `<div class="gen-planes" data-cls="${c.id}">${c.list
             .map((id) => `<button data-gun="${id}">${esc(AA_WEAPONS[id].name)}</button>`).join('')}</div>`).join('')}
         </div>
         <div class="gens gens-ac">
@@ -191,7 +200,7 @@ export class Hangar {
       if (mode) this.setMode(mode.dataset.mode as 'ac' | 'aa');
       const cls = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-cls]');
       if (cls) {
-        const first = AA_WEAPON_ORDER.find((id) => AA_WEAPONS[id].cls === cls.dataset.cls);
+        const first = AA_TABS.find((c) => c.id === cls.dataset.cls)?.list[0];
         if (first) this.showGun(first);
       }
       const gun = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-gun]');
@@ -332,7 +341,7 @@ export class Hangar {
     const w = AA_WEAPONS[id];
     const r = this.research();
     this.syncMode();
-    const cls: AAClass = w.cls;
+    const cls = aaTabOf(id);
     for (const t of this.el.querySelectorAll<HTMLElement>('button[data-cls]')) t.classList.toggle('active', t.dataset.cls === cls);
     for (const p of this.el.querySelectorAll<HTMLElement>('.gen-planes[data-cls]')) p.classList.toggle('hidden', p.dataset.cls !== cls);
     for (const b of this.el.querySelectorAll<HTMLButtonElement>('button[data-gun]')) {
@@ -354,6 +363,8 @@ export class Hangar {
     const u = gun.userData;
     this.pivot.rotation.y = 0.5;
     this.pivot.add(gun);
+    // Araçta taret yana döner (namlular gövdenin üstünden yukarı); topta dönen kısım hep önde
+    (u.yaw as THREE.Object3D).rotation.y = w.vehicle ? SHOW_YAW : 0;
     // Çerçeve: topun boyuna göre; namlu ucuna ateş işareti
     // Çerçeve namlu en dik açıdayken ölçülür: top yukarı bakınca da sığsın
     (u.pitch as THREE.Object3D).rotation.x = -1.25;
@@ -362,7 +373,10 @@ export class Hangar {
     (u.pitch as THREE.Object3D).rotation.x = -0.6;
     // Yerdeki uzun kollar (90 mm) çerçeveyi büyütüp topu küçültmesin: yükseklik ölçü, kollar taşabilir
     const rad = Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
-    (u.muzzle as THREE.Object3D).add(this.flash);
+    // Çok namlulu araçta parlama sırayla her namlunun ucunda (geri tepen kısımda)
+    const muzzles = u.muzzles as THREE.Object3D[] | undefined;
+    if (muzzles?.length) (u.recoil as THREE.Object3D).add(this.flash);
+    else (u.muzzle as THREE.Object3D).add(this.flash);
     // Alev namlu doğrultusunda uzanır, çapla büyür (88 mm: ~23 cm yarıçap, 60 cm boy; eskiden 10 cm'lik küre seçilmiyordu)
     const fr = Math.max(0.05, w.bore / 380);
     this.flash.scale.set(fr, fr, fr * 2.6);
@@ -403,7 +417,9 @@ export class Hangar {
     if (!gun) return;
     const u = gun.userData;
     const pitch = u.pitch as THREE.Object3D;
-    pitch.rotation.x = -(0.8 + Math.sin(now / 3200) * 0.45);
+    // Araçta namlu ölü bölgenin altına inmez (kabinin ve gövdenin üstünden)
+    const lo = w.vehicle ? vehicleFloor(w.id, SHOW_YAW) + 0.08 : -1;
+    pitch.rotation.x = -Math.max(lo, 0.8 + Math.sin(now / 3200) * 0.45);
     const s = this.shot;
     s.cooldown -= dt;
     s.recoilT += dt;
@@ -412,7 +428,9 @@ export class Hangar {
       s.recoilT = 0;
       // Dörtlü ve ikiz topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı; Type 96 ikiz namluları ±0,135–0,15 m)
       const reach = this.flash.userData.reach as number;
-      if (w.barrels === 4) this.flash.position.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, reach);
+      const muzzles = u.muzzles as THREE.Object3D[] | undefined;
+      if (muzzles?.length) this.flash.position.copy(muzzles[s.rounds % muzzles.length].position).setZ(muzzles[s.rounds % muzzles.length].position.z + reach);
+      else if (w.barrels === 4) this.flash.position.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, reach);
       else if (w.barrels === 2) this.flash.position.set(s.rounds % 2 ? 0.14 : -0.14, 0, reach);
       else this.flash.position.set(0, 0, reach);
       s.cooldown += 1 / w.rate;

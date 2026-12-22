@@ -465,11 +465,13 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
 
 // ------------------------------------------------------------------ hava savunma panosu
 
-type DefLane = AAClass | 'nisan' | 'tahkimat' | 'ihbar';
+type DefLane = AAClass | 'hafifArac' | 'ortaArac' | 'nisan' | 'tahkimat' | 'ihbar';
 
 const DEF_LANES: { id: DefLane; name: string }[] = [
   { id: 'hafif', name: L('Hafif toplar', 'Light guns') },
+  { id: 'hafifArac', name: L('Hafif uçaksavar araçları', 'Light anti-aircraft vehicles') },
   { id: 'orta', name: L('Orta toplar', 'Medium guns') },
+  { id: 'ortaArac', name: L('Orta uçaksavar araçları', 'Medium anti-aircraft vehicles') },
   { id: 'agir', name: L('Ağır toplar', 'Heavy guns') },
   { id: 'nisan', name: L('Atış kontrol', 'Fire control') },
   { id: 'tahkimat', name: L('Tahkimat', 'Fortification') },
@@ -486,6 +488,8 @@ function gunOf(t: TechNode): AAWeaponDef | undefined {
 function defLane(t: TechNode): DefLane {
   if (t.kind === 'radar') return 'ihbar';
   const g = gunOf(t);
+  // Araçlar kendi şeritlerinde, sınıflarının toplarının altında (sıra güce göre: tech.ts)
+  if (g?.vehicle) return g.cls === 'hafif' ? 'hafifArac' : 'ortaArac';
   if (g) return g.cls;
   return t.group === 'tahkimat' ? 'tahkimat' : 'nisan';
 }
@@ -576,8 +580,8 @@ function defenseBoard(r: Research, sel: string | null): string {
       <span class="cp-st">${st === 'active' ? pct(progressOf(r, t)) : esc(stamp(r, t, st))}</span>${prog}</div>`;
   }).join('');
   return `<p class="muted small rb-note">${L(
-    'Araştırılan top fabrikada üretilir, sonra bataryanın yuvasına takılır. Yıl, sistemin gerçek hizmete giriş yılıdır; sıra oyunun açılış sırasıdır.',
-    'A researched gun is built at a factory, then fitted into a battery gun pit. The year is when the real system entered service; the order is the game\'s unlock order.',
+    'Araştırılan top ya da araç fabrikada üretilir, sonra bataryanın yuvasına girer. Yıl, sistemin gerçek hizmete giriş yılıdır; sıra oyunun açılış sırasıdır (araçlarda güce göre).',
+    'A researched gun or vehicle is built at a factory, then placed in a battery gun pit. The year is when the real system entered service; the order is the game\'s unlock order (by strength for vehicles).',
   )}</p>
     <div class="tl-scroll"><div class="tl" style="width:${width}px;height:${height}px">
       <svg width="${width}" height="${height}">${LANE_DEFS}${lanesSvg}${links}</svg>

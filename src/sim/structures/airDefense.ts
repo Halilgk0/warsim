@@ -37,7 +37,7 @@ const BUSY = L('Başka iş sürüyor', 'Another job is in progress');
 
 // Silah tablosu ve mermi hesapları saf veri dosyasında (ansiklopedi de okur); burada aynen dışa aktarılır.
 export * from './aaWeapons';
-import { AA_WEAPONS, AA_WEAPON_ORDER, flightTime, shellDrag, type AAWeaponDef, type AAWeaponId } from './aaWeapons';
+import { AA_WEAPONS, AA_WEAPON_ORDER, flightTime, shellDrag, vehicleFloor, vehicleMaxElev, vehicleWall, type AAWeaponDef, type AAWeaponId } from './aaWeapons';
 
 /** Yavaşlayan merminin t saniyede düşüşü (m): boş uzaydaki ½gt²'den az. */
 function shellDrop(w: AAWeaponDef, t: number): number {
@@ -176,6 +176,7 @@ export class AASite {
     const old = m.weapon;
     m.weapon = w;
     m.rounds = AA_WEAPONS[w].mag;
+    if (AA_WEAPONS[w].vehicle) AASite.restPose(m);
     m.install = time;
     m.installTotal = time;
     m.targetId = null;
@@ -192,7 +193,42 @@ export class AASite {
     if (this.mounts.length >= 8) return;
     let p = pit ?? 0;
     if (pit === undefined) while (this.mounts.some((m) => m.pit === p)) p++;
-    this.mounts.push({ pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 });
+    const m: AAMount = { pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 };
+    if (AA_WEAPONS[w].vehicle) AASite.restPose(m);
+    this.mounts.push(m);
+  }
+
+  /**
+   * Araçlı uçaksavarın gövdesinin pusula açısı (rad; namlu açısıyla aynı ölçü: 0 = -z, artı +x'e): araç yuvada önü batarya merkezine
+   * dönük durur (siperine ileri girer, arkası ve yanları toprak setle korunur; kabinin üstündeki ölü bölge merkeze bakar).
+   */
+  static hullYaw(pit: number): number {
+    const [ox, oz] = AASite.mountOffset(pit);
+    return dm.atan2(-ox, oz);
+  }
+
+  /** Namlu pusula açısının araç gövdesine göre yönü (rad; 0 ileri, artı aracın soluna: aaVehicleGeo ölü bölge tablosunun ölçüsü). */
+  static vehicleAz(yaw: number, pit: number): number {
+    return wrapPi(AASite.hullYaw(pit) - yaw);
+  }
+
+  /**
+   * Aracın dinlenme duruşu: namlular geriye (bataryanın dışına), yoksa ölü bölgesi en alçak yöne; 0,3 rad'dan ve ölü bölgeden yüksekte.
+   */
+  static restPose(m: AAMount): void {
+    let best = Math.PI;
+    let low = vehicleFloor(m.weapon, Math.PI);
+    for (let k = 1; k <= 36 && low > 0.25; k++) {
+      // Arkadan başlayıp iki yana açılarak ara
+      const az = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
+      const f = vehicleFloor(m.weapon, az);
+      if (f < low) {
+        low = f;
+        best = az;
+      }
+    }
+    m.yaw = wrapPi(AASite.hullYaw(m.pit) - best);
+    m.pitch = Math.min(vehicleMaxElev(m.weapon), Math.max(0.3, low + 0.05));
   }
 
   /** Silah çukurunun batarya merkezine göre yeri (m): komuta mevzisi çevresinde altıgen düzen. */
@@ -329,11 +365,12 @@ export class AASite {
     this.crewMul = research.has('hd_crew') ? 1.22 : 1;
     this.ammoMul = research.has('hd_ammo') ? 1.15 : 1;
     const effective = Math.ceil(this.mounts.length * (s.hp / s.maxHp));
+    const down = this.downMask(effective);
     const intel = world.teams[s.team].intel;
     for (let i = 0; i < this.mounts.length; i++) {
       // Sandbox anında inşaat: top takma da beklemez (yükseltme işleri gibi)
       if (this.mounts[i].install > 0) this.mounts[i].install = world.instant(s.team, 'build') ? 0 : Math.max(0, this.mounts[i].install - dt);
-      if (i >= effective || this.isOffline(i) || this.installing(i)) continue;
+      if (down & (1 << i) || this.isOffline(i) || this.installing(i)) continue;
       const m = this.mounts[i];
       const w = AA_WEAPONS[m.weapon];
       const [ox, oz] = AASite.mountOffset(m.pit);
@@ -342,7 +379,7 @@ export class AASite {
       m.retarget -= dt;
       if (m.retarget <= 0) {
         m.retarget = 0.5 + rnd() * 0.3;
-        const t = this.pickTarget(world, s, w, m.targetId);
+        const t = this.pickTarget(world, s, w, m.targetId, m);
         if (t?.id !== m.targetId) {
           m.targetId = t?.id ?? null;
           let acq = 4 / (this.crew * this.crewMul);
@@ -362,18 +399,43 @@ export class AASite {
       _dir.subVectors(_aim, _gun);
       // Namlu dönüş hızıyla sınırlı: hızla yakından geçen uçağa yetişemez (alçak taarruzun uçaksavara karşı üstünlüğü)
       const wantYaw = dm.atan2(_dir.x, -_dir.z);
-      const wantPitch = dm.atan2(_dir.y, dm.hypot2(_dir.x, _dir.z));
+      let wantPitch = dm.atan2(_dir.y, dm.hypot2(_dir.x, _dir.z));
       const step = w.slew * DEG * dt;
-      const dy = wrapPi(wantYaw - m.yaw);
-      const dp = wantPitch - m.pitch;
-      m.yaw = wrapPi(m.yaw + Math.max(-step, Math.min(step, dy)));
-      m.pitch += Math.max(-step, Math.min(step, dp));
+      let dy = wrapPi(wantYaw - m.yaw);
+      let blocked = false;
+      if (w.vehicle) {
+        // Araç: namlu kabinin ve gövdenin üstünden ancak ölü bölgenin üstünde geçer (önce yükselir, sonra döner); hedef ölü bölgede
+        // ya da beşiğin sınırının üstündeyse ateş edemez
+        const hull = AASite.hullYaw(m.pit);
+        const top = vehicleMaxElev(m.weapon);
+        const floorWant = vehicleFloor(m.weapon, wrapPi(hull - wantYaw));
+        blocked = wantPitch < floorWant || wantPitch > top;
+        wantPitch = Math.min(top, Math.max(floorWant, wantPitch));
+        // Hiç geçilemeyen dilim kısa yoldaysa uzun yoldan dön
+        if (vehicleWall(m.weapon)) {
+          for (let k = 1; k <= 18; k++) {
+            if (vehicleFloor(m.weapon, wrapPi(hull - (m.yaw + (dy * k) / 18))) > top) {
+              dy += dy > 0 ? -Math.PI * 2 : Math.PI * 2;
+              break;
+            }
+          }
+        }
+        const next = wrapPi(m.yaw + Math.max(-step, Math.min(step, dy)));
+        const floorNext = vehicleFloor(m.weapon, wrapPi(hull - next));
+        // Namlu ancak ölü bölgenin üstündeyken döner; ölü bölgenin içinde kalmışsa (eski kayıt, beşik sınırı) alçalan yöne çıkabilir
+        if (floorNext <= m.pitch + 0.002 || floorNext < vehicleFloor(m.weapon, wrapPi(hull - m.yaw))) m.yaw = next;
+        m.pitch += Math.max(-step, Math.min(step, Math.max(wantPitch, floorNext) - m.pitch));
+      } else {
+        const dp = wantPitch - m.pitch;
+        m.yaw = wrapPi(m.yaw + Math.max(-step, Math.min(step, dy)));
+        m.pitch += Math.max(-step, Math.min(step, dp));
+      }
       const off = dm.hypot2(wrapPi(wantYaw - m.yaw) * dm.cos(wantPitch), wantPitch - m.pitch);
       if (m.acquire > 0) {
         m.acquire -= dt;
         continue;
       }
-      if (off > (w.kind === 'flak' ? 3 : 1.5) * DEG) continue;
+      if (blocked || off > (w.kind === 'flak' ? 3 : 1.5) * DEG) continue;
       tgt.velocity(_v);
       _rel.subVectors(tgt.pos, _gun);
       this.omega = _perp1.crossVectors(_rel, _v).length() / Math.max(_rel.lengthSq(), 1);
@@ -390,6 +452,24 @@ export class AASite {
     }
   }
 
+  /**
+   * Hasarlı bataryada susan yuvalar (bit maskesi; susan sayısı bataryanın hasarıyla orantılı): önce korunmasız silahlar (toplar,
+   * kamyonlar, açık platformlar), sonra zırhlı araçlar, en son kapalı taretliler; aynı korunmadakiler listenin sonundan. Toplarda
+   * eskisiyle aynı (listenin sonundan).
+   */
+  private downMask(effective: number): number {
+    let down = this.mounts.length - effective;
+    let mask = 0;
+    for (let a = 0; a <= 2 && down > 0; a++) {
+      for (let i = this.mounts.length - 1; i >= 0 && down > 0; i--) {
+        if ((AA_WEAPONS[this.mounts[i].weapon].vehicle?.armor ?? 0) !== a) continue;
+        mask |= 1 << i;
+        down--;
+      }
+    }
+    return mask;
+  }
+
   /** Bataryanın etkili menzili ve tavanı (en uzun menzilli yuvaya göre): uçakların rota planı için. */
   envelope(): { range: number; ceiling: number } {
     let range = 0;
@@ -404,8 +484,10 @@ export class AASite {
     return { range, ceiling };
   }
 
-  private pickTarget(world: World, s: Structure, w: AAWeaponDef, current: number | null): Aircraft | null {
-    const radar = this.sensors.has('gunRadar');
+  private pickTarget(world: World, s: Structure, w: AAWeaponDef, current: number | null, m: AAMount): Aircraft | null {
+    // Kendi radarı olan araç (M163, ZSU-23-4) bataryanın radarı gibi görüşten bağımsız bulur
+    const radar = this.sensors.has('gunRadar') || !!w.radar;
+    const hull = w.vehicle ? AASite.hullYaw(m.pit) : 0;
     let best: Aircraft | null = null;
     let bestScore = Infinity;
     for (const ac of world.aircraft) {
@@ -428,6 +510,13 @@ export class AASite {
       if (om > w.slew * DEG * 1.2) score *= 3;
       if (ac.spec.role !== 'fighter') score *= 0.7;
       if (ac.id === current) score *= 0.6;
+      if (w.vehicle) {
+        // Aracın ölü bölgesindeki hedef (alçaktan kabinin üstünden gelen) ancak oradan çıkınca vurulur: başkası yeğlenir
+        const dx = ac.pos.x - _gun.x;
+        const dz = ac.pos.z - _gun.z;
+        const el = dm.atan2(ac.pos.y - _gun.y, dm.hypot2(dx, dz));
+        if (el < vehicleFloor(w.id, wrapPi(hull - dm.atan2(dx, -dz)))) score *= 4;
+      }
       if (score < bestScore) {
         bestScore = score;
         best = ac;
@@ -452,7 +541,7 @@ export class AASite {
     let m = 1 / (this.crew * this.crewMul);
     if (this.sensors.has('rangefinder')) m *= w.kind === 'flak' ? 0.75 : 0.85;
     if (this.sensors.has('predictor') && w.medium) m *= 0.62;
-    if (this.sensors.has('gunRadar')) m *= w.kind === 'flak' ? 0.45 : 0.7;
+    if (this.sensors.has('gunRadar') || w.radar) m *= w.kind === 'flak' ? 0.45 : 0.7;
     return m;
   }
 
