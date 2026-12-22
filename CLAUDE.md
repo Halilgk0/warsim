@@ -764,6 +764,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Boya: Blenheim altı Sky (eskiden Night), B-25J çıplak metal, Sea Fury Kore'deki donanma boyası (`MODEL_NATION` `ukn`: kuyrukta
         bayrak yok), Ju 88 sarı Doğu Cephesi bandı, Halifax 640. Filo daması (kaynağı ikinci el), Lancaster ve Halifax yanları Night.
         Lancaster'ın nişancı kabarcığı gerçekte tek parça kalıp (yalnız düz optik camı çerçeveli); kokpitleri çerçeveli.
+        He 162 baştan sona düz açık gri (0x9FA2A1, yarı mat; kullanıcı kararı 2026-12-22: görsellerdeki gibi, tarihî kamuflaj yerine).
       - `doku.py`'ye isteğe bağlı anahtarlar (varsayılanı kapalı, başka uçağın pişirmesi aynı): `exh` (`exh_wing`, `exh_mix`,
         `exh_streak`), `nac_glare`, `fin_face`, `fin_flash`, `fin_check`, `stripes`, `walkway`, `exh_panel`, `fold`, `fin_cap`,
         `fabric_x0`, `cowl_wear`.

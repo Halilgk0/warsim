@@ -40,6 +40,8 @@ const RLM76 = 0xb7c4cc;
 const RLM81 = 0x5c5644;
 const RLM82 = 0x4b5b3c;
 const RLM04 = 0xd9b13a;
+/** He 162: baştan sona düz açık gri (kullanıcı kararı, 2026-12-22). */
+const HE162_GREY = 0x9fa2a1;
 // ABD
 const OLIVE_DRAB = 0x4b4c35;
 const NEUTRAL_GREY = 0x8e9090;
@@ -168,7 +170,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Me 262: üstte 81/82 yumuşak desen, yanlarda (gövde, nasel, kuyruk) 76 üstüne sık 81/82 benekleri; kullanılmış uçak
   me262: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1, tone: 0.92, mottle: 1 }),
   me262u4: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1, tone: 0.92, mottle: 1 }),
-  he162: two(RLM81, RLM82, RLM76, { camo: 'soft' }),
+  // Baştan sona düz açık gri (kullanıcının görselleri, 2026-12-22; dokulu modelde doku.py he162 aynı renk)
+  he162: { top: [HE162_GREY], under: HE162_GREY, finish: 'matte' },
   ar234: two(RLM81, RLM82, RLM76, { camo: 'soft' }),
   // Ar 234 C-3: savaşın son aylarının 81/82 üstü 76, kullanılmış
   ar234c: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1 }),
