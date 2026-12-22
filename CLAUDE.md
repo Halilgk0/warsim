@@ -1978,6 +1978,27 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     etkinlik pakete girmiyor ve uygulama açılışta çöküyordu (sürüm 2). assetlinks'te Play'in imza anahtarı da var (Play'den kurulan
     paketten `apksigner verify --print-certs` ile okundu). Telefon USB'yle bağlıysa hata kaydı `android_sdk/platform-tools/adb logcat`.
     Play uygulamasında satın almaya götüren her şey gizli; erken erişim satırı yalnız 3. seviyeye görünür (`mainMenu.ts`).
+- **Masaüstü uygulaması (Windows launcher)** (2026-12-22, `launcher/`; kendi `package.json`'u: orada `npm install`, `npm run dist`):
+  Electron. İki pencere: launcher (haberler, ayarlar, hesap, indirme, "Oyna"; arayüzü `launcher/ui/`, sitenin adresinde `/__launcher/`
+  altında açılır, oyunla aynı yerel depoyu okur: dil, hesap adı, grafik kalitesi) ve oyun (sitenin kendisi, dosyaları diskten).
+  - Site derlemesi `dist/launcher/`'a dosya listesini (`manifest.json`: yol, bayt, özet), son altı haberi ve launcher sürümünü yazar
+    (`tools/launcher/vite.ts`). Launcher oyunu listeyle `%LOCALAPPDATA%\WarSimBox\oyun`'a indirir, sonra yalnız
+    değişeni (`lib/oyun.cjs`; `index.html` en son); oyun inmiş sürümle bağlantısız da açılır. Liste sitede yoksa oyun ağdan açılır.
+  - Sitenin adresine giden her istek `protocol.handle` ile karşılanır (`main.cjs`): inmiş dosya diskten; `/api`, haber videoları,
+    ansiklopedi ağdan; oda bağlantısı (WebSocket) doğrudan; `sw.js` 404 (service worker yok).
+  - Oyun masaüstünü `window.wsbDesktop`'tan tanır (`platform.ts` `DESKTOP`): tam ekran pencerenin kendisi (F11, Alt+Enter;
+    `fullscreen.ts`), oyuna girerken kendiliğinden tam ekran olmaz, ana menüde "Çık". Kaydedilmemiş ilerlemede pencere kapanmadan sorulur.
+  - Ekran kartı: `force_high_performance_gpu`, `ignore-gpu-blocklist`, örtülen pencere yavaşlatılmaz.
+  - İmzasız NSIS kurulumu (~114 MB, kullanıcı başına, yönetici izni istemez): Windows ilk açılışta SmartScreen uyarısı gösterir.
+    Microsoft Store (MSIX'i Microsoft imzalar) hesap açılınca. Kaldırınca indirilen oyun dosyaları silinir, profil kalır
+    (`build/installer.nsh`; launcher güncellenirken silinmez).
+  - Deneme: `WSB_URL` (yerel sunucu, ör. `npx vite preview --port 5331`), `WSB_DATA` (geçici veri klasörü); scratchpad
+    `launcher_dene/dene*.cjs` (Playwright `_electron`). Paketlenmişi `launcher/dist/win-unpacked/WarSimBox.exe` ile dene.
+  - Erken erişim sürümü (`npm run dist:erken`, `dist-erken.cjs`): "WarSimBox Erken" erken.warsimbox.com'a bağlanır (`main.cjs` `EDITION`),
+    ayrı kimlikle ana sürümün yanına kurulur, verisi `%LOCALAPPDATA%\WarSimBox Erken`; launcher'da logonun yanında "Erken erişim". Site listesi iki
+    derlemede de üretilir (`dist/launcher/`, `dist-erken/launcher/`).
+  - Launcher'ın yeni sürümü: `launcher/package.json` sürümünü artır; site yayınlanınca eski launcher uyarır (`surum.json`; indirme
+    adresi `tools/launcher/vite.ts` `DOWNLOAD_URL`, henüz yok).
 - **Açılış ve harita yükleme:**
   - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-8.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.

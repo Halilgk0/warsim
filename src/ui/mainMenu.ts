@@ -42,7 +42,7 @@ import { socialLinks } from './social';
 import { LeaderboardPanel } from './leaderboard';
 import { ApiError, NEW_SITE, OLD_SITE, api, apiMessage, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, LOOKS, MAIN_URL } from '../edition';
-import { IN_PLAY_APP } from '../platform';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg, testerSvg } from './badges';
@@ -1311,6 +1311,9 @@ export class MainMenu {
       case 'fullscreen':
         toggleFullscreen();
         return;
+      case 'quit':
+        DESKTOP?.quit();
+        return;
       case 'lang':
         this.switchLang(b);
         return;
@@ -1341,6 +1344,10 @@ export class MainMenu {
     const deal = dealUntil && accountTier(acc) < 3 ? `<em class="sp-off">${L('%20', '20%')}</em>` : '';
     const fs = fullscreenSupported()
       ? `<button class="mm-login mm-fs" data-mm="fullscreen" title="${isFullscreen() ? L('Tam ekrandan çık', 'Exit fullscreen') : L('Tam ekran', 'Fullscreen')}">⛶<span> ${isFullscreen() ? L('Tam ekrandan çık', 'Exit fullscreen') : L('Tam ekran', 'Fullscreen')}</span></button>`
+      : '';
+    // Masaüstü uygulamasında oyun penceresini kapatan düğme (launcher'a dönülür; platform.ts DESKTOP)
+    const quit = DESKTOP
+      ? `<button class="mm-login mm-quit" data-mm="quit" title="${L('Oyundan çık', 'Quit the game')}"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3v8M7.1 6.3a7 7 0 1 0 9.8 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span> ${L('Çık', 'Quit')}</span></button>`
       : '';
     // Dil: iki yarım (EN | TR), seçili dilin yarısı koyu; üst çubuktaki düğmelerin en solunda
     const lang = `<button class="mm-login mm-lang ${LANG}" data-mm="lang" title="${L('Dil: Türkçe (İngilizceye geç)', 'Language: English (switch to Turkish)')}"
@@ -1373,8 +1380,8 @@ export class MainMenu {
       : '';
     const newsBtn = `${lang}${back}${sup}${frBtn}${shopBtn}${questBtn}${czBtn}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
-      ? `<div class="mm-acc">${newsBtn}${fs}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
-      : `<div class="mm-acc">${newsBtn}${fs}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
+      ? `<div class="mm-acc">${newsBtn}${fs}${quit}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
+      : `<div class="mm-acc">${newsBtn}${fs}${quit}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;
     const era = this.sandboxOn() ? this.sb.era : 1;
     const mines = ERA_START[era].mines;
     const foes = TEAM_SITES.slice(1, this.enemies + 1)

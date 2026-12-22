@@ -6,6 +6,7 @@ import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
 import { initXmas } from './ui/xmas';
 import { setSimGuard } from './sim/rng';
+import { DESKTOP } from './platform';
 
 // Determinizm bekçisi (sim/rng.ts): simülasyonun rastgele sayısı ya da kimliği adım ve komut dışında çekilirse konsola yazar.
 // Geliştirmede hep açık; derlenmiş oyunda adreste ?simguard ile.
@@ -63,7 +64,8 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('rec')) {
  * indirmesiyle yarışmasın.
  */
 function registerOfflineCache(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // Masaüstü uygulaması oyunu kendi indirdiği dosyalardan açar (launcher/): service worker gerekmez
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || DESKTOP) return;
   const go = () => setTimeout(() => void navigator.serviceWorker.register('./sw.js').catch(() => {}), 4000);
   if (document.readyState === 'complete') go();
   else window.addEventListener('load', go, { once: true });

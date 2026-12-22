@@ -20,3 +20,17 @@ function detect(): boolean {
 
 /** Google Play uygulamasının içinde mi. */
 export const IN_PLAY_APP = typeof document !== 'undefined' && detect();
+
+/**
+ * Masaüstü uygulaması (Windows launcher, launcher/; 2026-12-22): oyun penceresinin preload'ı `window.wsbDesktop` verir.
+ * Tam ekran pencerenin kendisidir (F11, Alt+Enter; tarayıcının tam ekranı değil), ana menüde "Çık" düğmesi oyun penceresini kapatır.
+ */
+export interface DesktopApi {
+  platform: string;
+  isFullscreen(): boolean;
+  setFullscreen(on: boolean): void;
+  quit(): void;
+}
+
+export const DESKTOP: DesktopApi | null =
+  typeof window !== 'undefined' ? ((window as { wsbDesktop?: DesktopApi }).wsbDesktop ?? null) : null;
