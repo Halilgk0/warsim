@@ -407,7 +407,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('M3 yarı paletlisinin arkasında M45 dörtlü taret: dört M2 Browning.', 'An M45 quad mount with four M2 Brownings on the back of an M3 half-track.'),
     origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 800, reload: 12, crew: 5,
     rate: 35, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
-    installTime: 15, rank: 2.3, medium: false, cost: 2400, slew: 60,
+    installTime: 15, rank: 2.35, medium: false, cost: 2400, slew: 60,
     vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 9.1, speed: 72, length: 6.5, width: 2.2, height: 2.3, built: 2877 },
   },
   m19a1: {
@@ -423,7 +423,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('M41 hafif tankının parçalarıyla kurulan uçaksavar: üstü açık tarette ikiz Bofors 40 mm.', 'An anti-aircraft vehicle built from M41 light tank parts: twin 40 mm Bofors in an open-topped turret.'),
     origin: 'ABD', year: 1953, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
     rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.0065, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
-    installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 40,
+    installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 40,
     vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25, weight: 22.5, speed: 72, length: 6.36, width: 3.23, height: 2.85, built: 3700 },
   },
   m163: {
@@ -471,7 +471,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('Panzer IV gövdesinde altı köşeli üstü açık tarette ikiz 3,7 cm Flak 43.', 'Twin 3.7 cm Flak 43 in a six-sided open-topped turret on the Panzer IV chassis.'),
     origin: 'Almanya', year: 1945, bore: 37, shellKg: 0.64, mag: 16, reload: 2, crew: 6,
     rate: 8.33, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
-    installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 35,
+    installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 35,
     vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.95, height: 2.9 },
   },
   kugelblitz: {
@@ -479,7 +479,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('Panzer IV gövdesinde kapalı küre taret, ikiz 3 cm MK 103.', 'Twin 3 cm MK 103 cannons in an enclosed ball turret on the Panzer IV chassis.'),
     origin: 'Almanya', year: 1945, bore: 30, shellKg: 0.33, mag: 80, reload: 5, crew: 5,
     rate: 13.3, muzzleVel: 860, damage: 16, dispersion: 0.009, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
-    installTime: 20, rank: 3.5, medium: false, cost: 5600, slew: 45,
+    installTime: 20, rank: 3.6, medium: false, cost: 5800, slew: 45,
     vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.9, height: 2.3 },
   },
   gazmm: {
@@ -495,7 +495,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('Zırhlı BTR-152 kamyonunda ZPTU-2: iki KPV ağır makinelisi.', 'A ZPTU-2 with two KPV heavy machine guns on the armoured BTR-152.'),
     origin: 'Sovyetler Birliği', year: 1952, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 300, reload: 8, crew: 5,
     rate: 20, muzzleVel: 1000, damage: 2.3, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
-    installTime: 15, rank: 2.4, medium: false, cost: 2300, slew: 50,
+    installTime: 15, rank: 2.25, medium: false, cost: 2000, slew: 50,
     vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.6, speed: 65, length: 6.83, width: 2.32, height: 2.4 },
   },
   btr152d: {
@@ -511,7 +511,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     desc: L('Hava indirme zırhlısı BTR-D’nin üstünde ZU-23-2 ikiz 23 mm topu.', 'A ZU-23-2 twin 23 mm gun on top of the BTR-D airborne carrier.'),
     origin: 'Sovyetler Birliği', year: 1984, bore: 23, shellKg: 0.19, mag: 100, reload: 9, crew: 4,
     rate: 33, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
-    installTime: 15, rank: 3.6, medium: false, cost: 5800, slew: 45,
+    installTime: 15, rank: 3.5, medium: false, cost: 5600, slew: 45,
     vehicle: { hull: 'BTR-D', drive: 'palet', armor: 1, armorMm: 15, weight: 8.5, speed: 61, length: 5.88, width: 2.63, height: 2.3 },
   },
   zsu57: {
@@ -573,8 +573,8 @@ export const AA_WEAPON_ORDER: AAWeaponId[] = [
   'aa37', 'aa37m', 'aa61k', 'aa40', 'aa57',
   'aa75j', 'aa76', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
   // Araçlar güce göre (ağaçtaki sıra): hafifler, sonra ortalar
-  'm13', 'flakpz1', 'gazmm', 'btr152a', 'm16', 'sdkfz251', 'btr152d', 'wirbelwind', 'kugelblitz', 'btrzd', 'm163', 'zsu234',
-  'sdkfz62', 'm19a1', 'm42', 'ostwind2', 'zsu57',
+  'm13', 'btr152a', 'flakpz1', 'm16', 'gazmm', 'btr152d', 'sdkfz251', 'wirbelwind', 'btrzd', 'kugelblitz', 'm163', 'zsu234',
+  'sdkfz62', 'm19a1', 'ostwind2', 'm42', 'zsu57',
 ];
 
 /** Araçlı uçaksavarlar, güce göre. */
