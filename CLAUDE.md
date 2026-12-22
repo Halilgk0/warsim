@@ -1984,6 +1984,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Site derlemesi `dist/launcher/`'a dosya listesini (`manifest.json`: yol, bayt, özet), son altı haberi ve launcher sürümünü yazar
     (`tools/launcher/vite.ts`). Launcher oyunu listeyle `%LOCALAPPDATA%\WarSimBox\oyun`'a indirir, sonra yalnız
     değişeni (`lib/oyun.cjs`; `index.html` en son); oyun inmiş sürümle bağlantısız da açılır. Liste sitede yoksa oyun ağdan açılır.
+  - Güncelleme denetimi (2026-12-22, `main.cjs` `check`, `recheckIfIdle`): açılışta, oyundan launcher'a dönünce ve launcher boşta açık
+    dururken (pencereye dönülünce ya da görünürken dakikada bir bakar) son denetimden 10 dk geçtiyse (`RECHECK_MS`, denemede
+    `WSB_RECHECK_MS`). Bu sonuncusu sessiz: yeni sürüm yoksa ekran değişmez, Oyna kapanmaz; varsa kendiliğinden iner. Oyun açıkken,
+    inerken ya da durdurulmuşken bakmaz. Launcher 1.0.1'den beri. Deneme: scratchpad `launcher_dene/yeniden.cjs` (yerel sunucu denemenin
+    ortasında yeni sürüm yayımlar).
   - İndirme (2026-12-22, kullanıcı isteği): 16 dosya aynı anda, büyükler önce. Launcher'da hız, inen/toplam MB ve kalan süre; büyük
     düğme indirirken "Durdur", durunca "Devam et". Ayarlarda hız sınırı (Sınırsız, 10, 5, 2, 1 MB/sn; `ayar.json` `speedLimit`,
     indirme sürerken de değişir): jeton kovası, veri 64 KB dilimlerle sınırın hızında sayılır (ağ başta yalnız tampon kadar önden

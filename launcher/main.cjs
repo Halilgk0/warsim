@@ -9,7 +9,10 @@
 // yavaşlatılmaz.
 // Erken erişim sürümü (npm run dist:erken; package.json'a wsbEdition: 'erken' yazılır): erken.warsimbox.com'a bağlanır, "WarSimBox Erken"
 // adıyla ayrı kurulur, verisi ayrı klasörde (%LOCALAPPDATA%\WarSimBox Erken). Ad, kurulumun ürün adıyla aynı olmalı (build/installer.nsh).
-// Denemede: WSB_URL (ör. http://localhost:5329) başka sunucu, WSB_DATA başka veri klasörü, WSB_DEVTOOLS=1 geliştirici araçları.
+// Güncelleme: açılışta, oyun kapanıp launcher'a dönünce ve launcher boşta açık dururken (pencereye dönülünce ya da görünürken)
+// son kontrolden RECHECK_MS geçtiyse. Bu sonuncusu sessiz: yeni sürüm yoksa ekranda bir şey değişmez, Oyna kapanmaz.
+// Denemede: WSB_URL (ör. http://localhost:5329) başka sunucu, WSB_DATA başka veri klasörü, WSB_DEVTOOLS=1 geliştirici araçları,
+// WSB_RECHECK_MS yeniden kontrol aralığı.
 
 const { app, BrowserWindow, protocol, net, ipcMain, shell, dialog, Menu, screen, session } = require('electron');
 const path = require('node:path');
@@ -27,6 +30,8 @@ const UI_DIR = path.join(__dirname, 'ui');
 const ICON = path.join(__dirname, 'ui', 'simge.png');
 const DEVTOOLS = !app.isPackaged || process.env.WSB_DEVTOOLS === '1';
 const LAUNCHER_URL = `${ORIGIN}/__launcher/index.html`;
+/** Launcher boşta açıkken güncellemeye yeniden bakma aralığı (2026-12-22). */
+const RECHECK_MS = Number(process.env.WSB_RECHECK_MS) || 10 * 60 * 1000;
 
 app.setName(NAME);
 app.setPath('userData', path.join(DATA, 'profil'));
@@ -135,20 +140,42 @@ function pauseDownload() {
   return true;
 }
 
-async function check() {
-  if (files.busy || gameWin) return;
+let lastCheck = 0;
+let checking = false;
+
+/** Güncelleme kontrolü ve indirme. quiet: launcher boşta açıkken yapılan yeniden kontrol; yeni sürüm yoksa durum değişmez. */
+async function check(quiet = false) {
+  if (checking || files.busy || gameWin) return;
+  checking = true;
+  try {
+    await runCheck(quiet);
+  } finally {
+    checking = false;
+  }
+  if (state.phase === 'paused' && resumeAsked) {
+    resumeAsked = false;
+    check();
+  }
+}
+
+async function runCheck(quiet) {
+  lastCheck = Date.now();
   paused = false;
-  state.phase = 'checking';
-  state.error = null;
-  state.progress = null;
-  push();
+  if (!quiet) {
+    state.phase = 'checking';
+    state.error = null;
+    state.progress = null;
+    push();
+  }
   let m;
   try {
     m = await files.remote();
   } catch (e) {
     log(`liste alınamadı: ${e.message}`);
-    state.phase = files.ready ? 'offline' : 'noconnection';
-    push();
+    if (!quiet || !files.ready) {
+      state.phase = files.ready ? 'offline' : 'noconnection';
+      push();
+    }
     return;
   }
   checkLauncher();
@@ -165,11 +192,16 @@ async function check() {
     return;
   }
   if (files.version === m.version && files.plan(m).length === 0) {
+    if (quiet && state.phase === 'ready') return;
     state.phase = 'ready';
+    state.error = null;
     push();
     return;
   }
+  if (quiet) log(`yeni sürüm bulundu: ${m.version}`);
   state.phase = 'downloading';
+  state.error = null;
+  state.progress = null;
   push();
   try {
     const done = await files.update(m, progress);
@@ -183,10 +215,15 @@ async function check() {
     if (state.progress) state.progress = { ...state.progress, rate: 0, eta: null };
   } else state.progress = null;
   push();
-  if (state.phase === 'paused' && resumeAsked) {
-    resumeAsked = false;
-    check();
-  }
+}
+
+/** Launcher boşta açıkken (oyun kapalı, indirme ya da denetim yok, durdurulmamış) son kontrolden RECHECK_MS geçtiyse sessiz kontrol. */
+function recheckIfIdle(why) {
+  if (!launcherWin || gameWin || checking || files.busy) return;
+  if (!['ready', 'online', 'offline', 'noconnection', 'error'].includes(state.phase)) return;
+  if (Date.now() - lastCheck < RECHECK_MS) return;
+  log(`yeniden kontrol (${why})`);
+  check(true);
 }
 
 async function checkLauncher() {
@@ -304,6 +341,7 @@ function openLauncher() {
   });
   guardNavigation(launcherWin, (u) => u.pathname.startsWith('/__launcher/'));
   launcherWin.once('ready-to-show', () => launcherWin.show());
+  launcherWin.on('focus', () => recheckIfIdle('pencereye dönüldü'));
   launcherWin.on('closed', () => {
     launcherWin = null;
     if (!gameWin) app.quit();
@@ -461,7 +499,7 @@ ipcMain.handle('wsb:yeniden', (e) => {
   if (fromLauncher(e)) check();
 });
 ipcMain.handle('wsb:dogrula', async (e) => {
-  if (!fromLauncher(e) || files.busy || gameWin) return false;
+  if (!fromLauncher(e) || files.busy || gameWin || checking) return false;
   state.phase = 'verifying';
   state.progress = { done: 0, total: files.have.size };
   push();
@@ -552,6 +590,10 @@ if (!app.requestSingleInstanceLock()) {
     app.on('child-process-gone', (_e, d) => log(`alt süreç kapandı: ${d.type} ${d.reason}`));
     openLauncher();
     check();
+    // açık duran launcher da yeni sürümü görsün (yalnız görünürken; küçültülmüş ya da gizliyken pencereye dönünce bakar)
+    setInterval(() => {
+      if (launcherWin && launcherWin.isVisible() && !launcherWin.isMinimized()) recheckIfIdle('süre doldu');
+    }, Math.min(60 * 1000, RECHECK_MS));
   });
   app.on('window-all-closed', () => app.quit());
 }

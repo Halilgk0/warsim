@@ -1366,7 +1366,7 @@ export class MainMenu {
     // Bilgisayara indir (2026-12-22): masaüstü uygulamasının indirme sayfası; yalnız bilgisayardaki tarayıcıda (uygulamanın kendisinde,
     // Play uygulamasında yok; telefon ve tablette style.css gizler, sayfa ve sunucu da telefona vermez)
     const dl = !DESKTOP && !IN_PLAY_APP
-      ? `<a class="mm-login mm-link tut-btn mm-dl" href="/indir/" target="_blank" rel="noopener" title="${L('WarSimBox\'ı bilgisayarına indir (Windows)', 'Download WarSimBox for your PC (Windows)')}">${DL_ICON}<span>${L('İndir', 'Download')}</span></a>`
+      ? `<a class="mm-login mm-link tut-btn mm-dl" href="/indir/" target="_blank" rel="noopener" title="${L('WarSimBox\'ı bilgisayarına indir (Windows, Linux)', 'Download WarSimBox for your computer (Windows, Linux)')}">${DL_ICON}<span>${L('İndir', 'Download')}</span></a>`
       : '';
     // Günlük mağaza ve özelleştirme: geniş ekranda haber kutusunun altında kart, dar ekranda üst çubukta simge
     const custom = LOOKS && !this.gated();
