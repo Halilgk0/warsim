@@ -2008,16 +2008,27 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     derlemede de üretilir (`dist/launcher/`, `dist-erken/launcher/`).
   - Launcher'ın yeni sürümü: `launcher/package.json` sürümünü artır; site yayınlanınca eski launcher uyarır (`surum.json`; indirme
     adresi `tools/launcher/vite.ts` `DOWNLOAD_URL`: sürümün `/indir/` sayfası). Yeni kurulumu aşağıdaki gibi yükle.
-  - İndirme sayfası (2026-12-22, `public/indir/`, adres `/indir/`; iki dilli, kendi içinde, oyun paketine girmez): kurulum yalnız
-    bilgisayara. Telefonda ve tablette düğme yok, yerine not (tarayıcı kimliği, kendini Mac diye tanıtan iPad, `userAgentData.mobile`);
-    sunucu da telefondan gelen indirme isteğini sayfaya döndürür (`worker/index.ts` `installer`, `MOBILE_UA`). Windows dışı
-    bilgisayarda (Mac, Linux) not: şimdilik yalnız Windows, oyun tarayıcıda oynanır. Ana menüde "İndir" yalnız tarayıcıda (Play
-    uygulamasında ve masaüstü uygulamasında yok; dokunmatik asıl işaretçide gizli: `style.css` `.mm-dl`).
-  - Kurulum dosyası Workers KV'de (bağ `INDIR`, ad alanı `warsimbox-indir`; R2 hesapta açık değil, sitenin dosya sınırı 25 MiB):
-    24 MiB'lık parçalar, bilgisi `<erken|ana>/son`. `/indir/dosya` parçaları sırayla tek dosya olarak akıtır (`FixedLengthStream`),
-    `/indir/bilgi` sürüm ve boyutu verir; kurulum yoksa sayfa "hazır değil" der. Yükleme: `node tools/launcher/yukle.mjs
-    <kurulum.exe> <erken|ana>` (eski parçaları siler; `--local` yerel `wrangler dev` için). Erken'in 1.0.0'ı 2026-12-22'de yüklendi;
-    ana sürümünki ana dala alınınca yüklenir.
+  - İndirme sayfası (2026-12-22, `public/indir/`, adres `/indir/`; iki dilli, kendi içinde, oyun paketine girmez): ansiklopedinin çelik
+    görünümü (baklavalı sac üst çubuk, oyunun açılış görsellerinden biri, perçinli metal satırlar). Paket başına bir satır (Windows,
+    Linux .deb, Linux AppImage); seçili satır soldan aydınlanır, kurulum adımları onunki olur, yeşil dolgu yalnız tanınan sistemde
+    (Windows'ta Windows, Linux'ta .deb). Windows adımları Edge'in "yaygın olarak indirilmiyor" uyarısını ve SmartScreen'i anlatır.
+    Telefonda ve tablette paket yok, yerine not (tarayıcı kimliği, kendini Mac diye tanıtan iPad, `userAgentData.mobile`); sunucu
+    da telefondan gelen indirme isteğini sayfaya döndürür (`worker/index.ts` `installer`, `MOBILE_UA`). Mac'te not: uygulama yok,
+    oyun tarayıcıda. Ana menüde "İndir" yalnız tarayıcıda (Play uygulamasında ve masaüstü uygulamasında yok; dokunmatik asıl
+    işaretçide gizli: `style.css` `.mm-dl`). Deneme: scratchpad `launcher_dene/sayfa/dene2.cjs`.
+  - Paketler Workers KV'de (bağ `INDIR`, ad alanı `warsimbox-indir`; R2 hesapta açık değil, sitenin dosya sınırı 25 MiB): 24 MiB'lık
+    parçalar; Windows kurulumunun bilgisi `<erken|ana>/son`, Linux'unkiler `<erken|ana>-deb/son`, `<erken|ana>-appimage/son`.
+    `/indir/dosya` (Windows), `/indir/dosya/deb`, `/indir/dosya/appimage` parçaları sırayla tek dosya olarak akıtır
+    (`FixedLengthStream`), `/indir/bilgi` hepsinin sürümünü ve boyunu verir; paket yoksa satırı "Hazırlanıyor". Yükleme:
+    `node tools/launcher/yukle.mjs <paket> <erken|ana>` (tür uzantıdan; eski parçaları siler; `--local` yerel `wrangler dev` için).
+    Yeni launcher sürümünde bütün paketleri yeniden yükle. Ana sürümün paketleri ana dala alınınca yüklenir.
+  - Linux paketleri (AppImage ve deb; paket adı `warsimbox`, erken `warsimbox-erken`, ana sürümle yan yana kurulur) yalnız Linux'ta
+    üretilir (AppImage için mksquashfs, deb için fpm): GitHub Actions `.github/workflows/masaustu-linux.yml`, `erken` ya da `main`
+    dalına `launcher/` değişikliği gidince. İş paketleri üretir, dener (`launcher/test/linux-dene.cjs`, xvfb: deb Ubuntu 24.04'teki
+    gibi kısıtlı kullanıcı ad alanıyla kurulup açılır, AppImage kısıtlı ve kısıtsız; oyun dosyaları canlı siteden iner, Oyna ile
+    oyun penceresi açılır) ve sonucu ön sürüm (prerelease) olarak yayımlar: paketler, SHA256SUMS, SONUC.txt, ekran görüntüleri; eski
+    ön sürümleri siler. Depo herkese açık: dosyalar `https://github.com/Halilgk0/warsim/releases/download/<etiket>/<dosya>` adresinden
+    oturumsuz iner (etiket `masaustu-linux-<erken|ana>-<sürüm>-<commit'in ilk 7 hanesi>`). SONUC.txt "TAMAM" demeden KV'ye yükleme.
 - **Açılış ve harita yükleme:**
   - `main.ts` önce yükleme ekranını çizdirir. Arka görsel her açılışta değişir (`public/acilis/1-8.webp`, 2400×1350,
     art arda aynısı gelmez, `warsim.acilis`); seçimi `index.html` başındaki betik yapar, `404.html` de aynı listeden seçer.
