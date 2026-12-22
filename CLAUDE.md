@@ -1991,6 +1991,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `WSB_RECHECK_MS`). Bu sonuncusu sessiz: yeni sürüm yoksa ekran değişmez, Oyna kapanmaz; varsa kendiliğinden iner. Oyun açıkken,
     inerken ya da durdurulmuşken bakmaz. Launcher 1.0.1'den beri. Deneme: scratchpad `launcher_dene/yeniden.cjs` (yerel sunucu denemenin
     ortasında yeni sürüm yayımlar).
+  - Hatalı güncellemeyi yeniden deneme (Launcher 1.0.2, `main.cjs` `scheduleRetry`): güncelleme inemeyen dosyayla biterse (çoğunlukla
+    yayının Cloudflare'e yayılırken yakalanması) 20, 40 ve 60 sn sonra kendiliğinden yeniden dener (`RETRY_MS`, denemede `WSB_RETRY_MS`);
+    beklerken ekranda "birazdan yeniden denenecek" (`state.retrying`), önceki sürüm varsa Oyna açık. Oyna, Doğrula ve başarılı denetim
+    bekleyen denemeyi iptal eder; elle "Yeniden dene" ya da başarı sayacı sıfırlar. Deneme: scratchpad `launcher_dene/tekrar.cjs`.
   - İndirme (2026-12-22, kullanıcı isteği): 16 dosya aynı anda, büyükler önce. Launcher'da hız, inen/toplam MB ve kalan süre; büyük
     düğme indirirken "Durdur", durunca "Devam et". Ayarlarda hız sınırı (Sınırsız, 10, 5, 2, 1 MB/sn; `ayar.json` `speedLimit`,
     indirme sürerken de değişir): jeton kovası, veri 64 KB dilimlerle sınırın hızında sayılır (ağ başta yalnız tampon kadar önden
