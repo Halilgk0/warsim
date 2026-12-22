@@ -123,8 +123,13 @@ STYLES = {
     'il4': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=2.2, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     # F4F-4: 1942 donanma boyası, mavi gri üst ve açık gri alt, yumuşak geçiş; kanat köklerinde koyu basamak şeridi
     'f4f': dict(scheme='plain', top=0x5C6F83, under=0xC7C9C4, demarc=-0.15, soft_demarc=True, cowl=0.95, fabric=('ail', 'elev', 'rud'), walk_both=True),
-    # A-20G: 1943 Ordu Hava Kuvvetleri boyası, zeytin yeşili üst ve nötr gri alt, yumuşak geçiş
-    'a20': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.35, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),
+    # A-20G: 1943 Ordu Hava Kuvvetleri boyası, zeytin yeşili üst ve nötr gri alt, yumuşak geçiş; yıpranma; egzoz ağızlarının
+    # gerisinde yalnız nacelle yanlarında, üst ve alt çiftin hizasında birer is şeridi (dış ve iç yan; |x| o yükseklikteki yan,
+    # pişmiş modelden ölçüldü), akış boyunca çizgili ve koyu (zeytin yeşilinin üstünde soluk kalıyordu)
+    'a20': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.35, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True, wear=0.35,
+                exh=((3.32, -0.22, 1.15, 2.0, 0.22, 1.25, 0.14), (3.27, -0.78, 1.15, 2.0, 0.22, 1.25, -0.44),
+                     (1.85, -0.22, 1.15, 2.0, 0.22, 1.25, 0.14), (1.90, -0.78, 1.15, 2.0, 0.22, 1.25, -0.44)), exh_wing=False,
+                exh_mix=1.0, exh_streak=0.5),
     # Pe-8: Il-4 ile aynı yaz boyası; büyük uçakta lekeler daha iri
     'tu2': dict(scheme='soft', camo=(0x4D5932, 0x7E5438, 0x6F7F8A), camo_w=(0.4, 0.3, 0.3), under=0x93B2C4, demarc=-0.3, ndemarc=-0.3, cell=2.4, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
     'pe8': dict(scheme='soft', camo=(0x4D5932, 0x363634), under=0x93B2C4, demarc=-0.3, cell=3.0, feather=0.14, fabric=('ail','elev','rud'), walk_both=True),
@@ -152,7 +157,11 @@ STYLES = {
     'ki102': dict(scheme='plain', top=0x5C4632, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True, le=0xD8A23A, le_span=(0.06, 0.4), le_w=0.05),
     'ki45': dict(scheme='metal', demarc=-2, spec=0.5, fabric=('ail', 'elev', 'rud'), antiglare=(1.25, 2.7, 0x1E2228), antiglare_ny=0.8, walk_both=True),
     'g4m': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.35, ndemarc=-0.4, soft_demarc=True, fabric=('ail', 'elev', 'rud'), spec=0.3, walk_both=True),
-    'b25': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.3, soft_demarc=True, fabric=('elev', 'rud'), walk_both=True),
+    # B-25J-1: çıplak metal; zeytin yeşili parlama önleyici burnun üstünde (ön camdan cama dek) ve kaportaların iç üst yanında
+    # (nac_glare: z0, z1; üstten içe 125°'ye dek); yıpranmış servis yüzeyi; egzoz yığınlarının gerisinde nacelle yanında ve kanadın
+    # üstünde is (exh)
+    'b25': dict(scheme='metal', demarc=-2, spec=0.55, fabric=('elev', 'rud'), walk_both=True, antiglare=(5.68, 6.33), nac_glare=(3.0, 4.36), wear=0.25,
+                exh=((3.74, -0.35, 3.45, 2.6, 0.5), (2.18, -0.35, 3.45, 2.6, 0.5))),
     # ABD çıplak metal: zeytin yeşili parlama önleyici (P-47 burnun üstü, A-26 ve B-17 kokpit önü, P-38 gövde burnu)
     'p47': dict(scheme='metal', demarc=-2, cowl=0.9, spec=0.55, antiglare=(-0.53, 2.4)),
     'p38': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.1, 4.5)),
@@ -1368,6 +1377,12 @@ if RK not in LEGACY:
         # Parlama önleyici (zeytin yeşili): burnun üstü, ön camın önünde
         a0, a1 = ST['antiglare'][:2]
         col = np.where((fus2 & (z2 > a0) & (z2 < a1) & (ny2 > ST.get('antiglare_ny', 0.35)))[..., None], lin(ST['antiglare'][2] if len(ST['antiglare']) > 2 else 0x4B4C35), col)
+    if ST.get('nac_glare'):
+        # Nacellede parlama önleyici (yalnız bunu isteyen uçak): kaportanın ve nacellenin üstten gövdeye bakan yanı (açı üstte 0,
+        # içte 90°; −10…125°), pilotun görüş çizgisinde
+        g0, g1 = ST['nac_glare'][:2]
+        ga = np.degrees(np.arctan2(-np.sign(x2) * nx2, ny2))
+        col = np.where((nac2 & (z2 > g0) & (z2 < g1) & (ga > -10) & (ga < 125))[..., None], lin(ST['nac_glare'][2] if len(ST['nac_glare']) > 2 else 0x4B4C35), col)
     if ST.get('band'):
         # RAF gövde bandı (18 inç, Sky), yatay kuyruğun önünde
         bz = ST.get('band_z', float(TR[:, 2].max()) + 0.45)
@@ -1443,6 +1458,28 @@ if ST.get('wear'):
 if KIND == 'ju87b':
     mud = spat2 * np.clip((-1.5 - y2) / 0.35, 0, 1) * (0.5 + 0.5 * fbm(x2 * 9, y2 * 9, z2 * 9, 3))
     col = col * (1 - 0.45 * mud[..., None]) + 0.45 * mud[..., None] * lin(0x4A3F30)
+if ST.get('exh'):
+    # Egzoz isi (yalnız bunu isteyen uçak; exh: (x, y, z, boy, en[, güç[, üst y]]) listesi): yığınların gerisinde nacelle yanında ve
+    # kanadın üstünde (exh_wing=False: yalnız nacelle), akış yönünde kıvrık koyu lekeler; x nacelle yanının |x|'i, z yığınların
+    # arkası, y'nin altı temiz. Üst y verilirse leke y ile üst y arasında yumuşak kenarlı bir şerittir (ağız hizasında iz), akışla
+    # hafifçe genişler
+    lat_ = np.abs(x2)
+    exs = np.zeros_like(x2)
+    for e_ in ST['exh']:
+        ex_, ey_, ez_, el_, ew_ = e_[:5]
+        k_ = e_[5] if len(e_) > 5 else 1.0
+        al_ = ez_ - z2
+        w_ = ew_ * (0.6 + 0.6 * np.clip(al_ / el_, 0, 1))
+        yb_ = (y2 > ey_) if len(e_) < 7 else np.clip(np.minimum(y2 - ey_, e_[6] - y2) / (0.04 + 0.06 * np.clip(al_ / el_, 0, 1)), 0, 1)
+        exs = np.maximum(exs, k_ * np.clip(al_ / 0.15, 0, 1) * np.clip(1 - al_ / el_, 0, 1) ** 0.6 * np.clip(1 - np.abs(lat_ - ex_) / w_, 0, 1) ** 0.7 * yb_)
+    exs = exs * np.clip(0.75 + 0.8 * (fbm(x2 * 6.0, y2 * 6.0, z2 * 0.6 + 3, 3) - 0.45), 0.4, 1) * (((wing2 & (ny2 > 0.25)) if ST.get('exh_wing', True) else False) | nac2)
+    if ST.get('exh_streak'):
+        # Akış boyunca çizgi çizgi (kesitte sık, boyda seyrek gürültü; ortalama aynı, en çok 1): is bulanık leke değil, ince izler.
+        # Bu uçaklarda güç 1'den büyük olabilir; exh_mix koyuluk (yoksa 0,9)
+        n_ = np.clip((fbm(x2 * 22.0 + 5, y2 * 22.0, z2 * 1.1, 3) - 0.5) * 3.0 + 0.5, 0, 1)
+        exs = np.clip(exs * (1 + ST['exh_streak'] * (2 * n_ - 1)), 0, 1)
+    mx_ = ST.get('exh_mix', 0.9)
+    col = col * (1 - mx_ * exs[..., None]) + mx_ * exs[..., None] * lin(0x231F1A)
 col = np.where(cov2[..., None], col, UNDER)
 srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.clip(col, 0, 1), 1 / 2.4) - 0.055)
 save(f'{KIND}_albedo.jpg', np.clip(srgb, 0, 1), 'JPEG', srgb=True)
@@ -1450,6 +1487,8 @@ spec = np.where(fabric2, 0.12, ST.get('spec', 0.3)) * (1 - 0.5 * dirt) + chip * 
 if ST.get('wear'):
     # Parlaklık lekeli: cilalı ve tozlu yerler, levha başına farklı (düz parlaklık plastik gibi)
     spec = spec * (0.6 + 0.8 * fbm(x2 * 2.5 + 11, y2 * 2.5, z2 * 2.5, 3)) * (0.85 + 0.3 * pan)
+if ST.get('exh'):
+    spec = spec * (1 - 0.8 * exs)  # is mat
 del camo, n1, streak, hi
 
 # ---------------------------------------------------------------- ortam gölgesi (Cycles AO) + dikiş kiri; parlaklık G'de
