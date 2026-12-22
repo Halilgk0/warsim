@@ -290,7 +290,7 @@ export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, j
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
 // yok (Fleet Air Arm jetleri, 1950'ler). ABD'nin 1942 ortasına dek arması (us42): mavi disk, beyaz yıldız, kırmızı merkez, yan çubuk yok
 // (B-17E, 1941–42).
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42' };
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

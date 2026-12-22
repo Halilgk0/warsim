@@ -1541,15 +1541,19 @@ const DEFS: AircraftDef[] = [
   },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
-    id: 'i16', name: 'Polikarpov I-16 Tip 24', abbr: 'I-16', origin: 'Sovyetler Birliği', year: 1939,
+    // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
+    // (kalkışta 1.000 bg, 4.200 m'de 800 bg). Kalkış ağırlığı 1.807,9 kg (boş 1.335,5 kg); kaportada 2 ShKAS (1.300 mermi), kanatta
+    // 2 ShVAK (300 mermi); dönüş 17–18 sn, iniş hızı 131 km/sa. Hız ve tavan tabloda yok: aynı motorlu, ağırlığı denk tip 18'inkiler
+    // alındı (4.400 m'de 461 km/sa, tavan 9.300 m). Pervane verimi ve clMax tip 24'ünkü (türetilen: 5.000 m'ye 6,6 dk, dönüş 16 sn).
+    id: 'i16', name: 'Polikarpov I-16 Tip 27', abbr: 'I-16', origin: 'Sovyetler Birliği', year: 1939,
     generation: 'P1', role: 'fighter', model: 'i16',
-    description: 'Fıçı gövdeli, kısa kanatlı ilk modern tek kanatlı avcılardan. Çok çabuk yuvarlanır ve döner ama dengesizdir; hızı yeni avcıların gerisinde. Dört ShKAS çok hızlı ateş eder.',
-    hp: 110, armor: 0.12, crew: 1, engine: radial('Shvetsov M-63', 600, 4200, { propEff: 0.61, sl: 1.24, floatCarb: 1 }),
-    massEmpty: 1750, fuelKg: 190, wingArea: 14.54, span: 9.0, clMax: 1.48, oswald: 0.95, mcrit: 0.65, vneKmh: 620, nMax: 8,
+    description: 'Fıçı gövdeli, kısa kanatlı ilk modern tek kanatlı avcılardan; bu sürümün kanatlarında iki 20 mm ShVAK topu var. Çok çabuk yuvarlanır ve döner ama dengesizdir; hızı yeni avcıların gerisinde.',
+    hp: 110, armor: 0.12, crew: 1, engine: radial('Shvetsov M-62', 588, 4200, { propEff: 0.61, sl: 1.25, floatCarb: 1 }),
+    massEmpty: 1618, fuelKg: 190, wingArea: 14.54, span: 9.0, clMax: 1.48, oswald: 0.95, mcrit: 0.65, vneKmh: 620, nMax: 8,
     roll: [150, 300, 300], tactic: 'turn', tailDragger: true,
-    guns: [gun('mg762', 2, 650, 'cowl'), gun('mg762', 2, 650, 'wing', 1.9)],
+    guns: [gun('mg762', 2, 650, 'cowl'), gun('shvak', 2, 150, 'wing', 1.45)],
     loadouts: [STD],
-    buildTime: 100, cruiseAlt: 3500, vmaxKmh: 489, vmaxAlt: 4800,
+    buildTime: 100, cruiseAlt: 3500, vmaxKmh: 461, vmaxAlt: 4400,
   },
   {
     id: 'a6m2', name: 'Mitsubishi A6M2 Sıfır (Model 21)', abbr: 'A6M2', origin: 'Japonya', year: 1940,
@@ -2406,7 +2410,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37], tempest5: [11125, 1.33],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04], whirlwind1: [9200, 1.89], beaufighter6c: [8080, 1.92], hornet3: [11430, 1.75],
-  fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9300, 1.66], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
