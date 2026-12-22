@@ -1214,11 +1214,11 @@ const DEFS: AircraftDef[] = [
     roll: [25, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2.5, visualRange: 5500,
     guns: [],
     turrets: [
-      turret('Burun', [0, 0, 8.04], 0, 45, [-40, 30], gun('mg15', 1, 750)),
+      turret('Burun', [-0.11, 0.34, 7.8], 0, 45, [-40, 30], gun('mg15', 1, 750)),
       turret('Sırt', [0, 1.45, 1.99], 180, 140, [5, 75], gun('mg15', 1, 900)),
-      turret('Karın gondolu', [0, -1.21, -0.03], 180, 50, [-70, -3], gun('mg15', 1, 900)),
-      turret('Sol yan', [0.8, 0.2, 0.88], -90, 50, [-30, 30], gun('mg15', 1, 600)),
-      turret('Sağ yan', [-0.8, 0.2, 0.88], 90, 50, [-30, 30], gun('mg15', 1, 600)),
+      turret('Karın gondolu', [0, -1.1, -0.82], 180, 50, [-70, -3], gun('mg15', 1, 900)),
+      turret('Sol yan', [0.7, 0.2, 0.21], -90, 50, [-30, 30], gun('mg15', 1, 600)),
+      turret('Sağ yan', [-0.7, 0.2, 0.21], 90, 50, [-30, 30], gun('mg15', 1, 600)),
     ],
     loadouts: [
       bombs('b250x8', '8 × 250 kg', BOMBS.b250, 8, 0),
@@ -1236,9 +1236,9 @@ const DEFS: AircraftDef[] = [
     roll: [40, 320, 320], tactic: 'turn', tailDragger: true, diveBrakes: true, gOnset: 3, visualRange: 5500,
     guns: [],
     turrets: [
-      turret('Burun', [0, 0, 7.16], 0, 40, [-35, 25], gun('mg81', 1, 750)),
-      turret('Kokpit arkası (çift)', [0, 0.91, 4.16], 180, 50, [5, 60], gun('mg81', 2, 1000)),
-      turret('Karın (Bola, çift)', [0, -1.18, 3.88], 180, 40, [-60, -5], gun('mg81', 2, 1000)),
+      turret('Burun', [-0.16, 0.78, 6.31], 0, 40, [-35, 25], gun('mg81', 1, 750)),
+      turret('Kokpit arkası (çift)', [0, 0.76, 4.04], 180, 50, [5, 60], gun('mg81', 2, 1000)),
+      turret('Karın (Bola, çift)', [-0.21, -0.78, 3.53], 180, 40, [-60, -5], gun('mg81', 2, 1000)),
     ],
     loadouts: [
       bombs('b250x4', '4 × 250 kg', BOMBS.b250, 4, 0.05),
@@ -1257,11 +1257,11 @@ const DEFS: AircraftDef[] = [
     roll: [30, 300, 300], tactic: 'turn', tailDragger: false, gOnset: 2.5, visualRange: 5500,
     guns: [],
     turrets: [
-      turret('Burun', [0, -0.093, 8.06], 0, 35, [-35, 25], gun('mg127', 1, 300)),
-      turret('Sırt (çift)', [0, 1.25, 2.65], 0, 180, [3, 85], gun('mg127', 2, 400), true),
-      turret('Sol yan', [0.72, 0.07, -2.29], -90, 55, [-35, 35], gun('mg127', 1, 200)),
-      turret('Sağ yan', [-0.72, 0.07, -2.29], 90, 55, [-35, 35], gun('mg127', 1, 200)),
-      turret('Kuyruk (çift)', [0, 0.43, -8.36], 180, 40, [-35, 35], gun('mg127', 2, 400)),
+      turret('Burun', [0, -0.014, 8.07], 0, 35, [-35, 25], gun('mg127', 1, 300)),
+      turret('Sırt (çift)', [0, 1.36, 3.12], 0, 180, [3, 85], gun('mg127', 2, 400), true),
+      turret('Sol yan', [0.72, 0.12, -1.87], -90, 55, [-35, 35], gun('mg127', 1, 200)),
+      turret('Sağ yan', [-0.72, 0.12, -1.08], 90, 55, [-35, 35], gun('mg127', 1, 200)),
+      turret('Kuyruk (çift)', [0, 0.36, -8.1], 180, 40, [-35, 35], gun('mg127', 2, 400)),
     ],
     loadouts: [bombs('lb500x6', '6 × 500 lb', BOMBS.lb500, 6, 0), bombs('lb1000x3', '3 × 1000 lb', BOMBS.lb1000, 3, 0, 'w_heavybomb')],
     buildTime: 300, cruiseAlt: 4500, vmaxKmh: 438, vmaxAlt: 3900,
@@ -1541,15 +1541,19 @@ const DEFS: AircraftDef[] = [
   },
   // ============================================================ Çeşitlilik: diğer pervaneliler
   {
-    id: 'i16', name: 'Polikarpov I-16 Tip 24', abbr: 'I-16', origin: 'Sovyetler Birliği', year: 1939,
+    // I-16 tip 27 (1939; M. Maslov, "Istrebitel' I-16", 1997, sürümler tablosu): kanatta iki ShVAK'lı tip 17, tip 18'in M-62'siyle
+    // (kalkışta 1.000 bg, 4.200 m'de 800 bg). Kalkış ağırlığı 1.807,9 kg (boş 1.335,5 kg); kaportada 2 ShKAS (1.300 mermi), kanatta
+    // 2 ShVAK (300 mermi); dönüş 17–18 sn, iniş hızı 131 km/sa. Hız ve tavan tabloda yok: aynı motorlu, ağırlığı denk tip 18'inkiler
+    // alındı (4.400 m'de 461 km/sa, tavan 9.300 m). Pervane verimi ve clMax tip 24'ünkü (türetilen: 5.000 m'ye 6,6 dk, dönüş 16 sn).
+    id: 'i16', name: 'Polikarpov I-16 Tip 27', abbr: 'I-16', origin: 'Sovyetler Birliği', year: 1939,
     generation: 'P1', role: 'fighter', model: 'i16',
-    description: 'Fıçı gövdeli, kısa kanatlı ilk modern tek kanatlı avcılardan. Çok çabuk yuvarlanır ve döner ama dengesizdir; hızı yeni avcıların gerisinde. Dört ShKAS çok hızlı ateş eder.',
-    hp: 110, armor: 0.12, crew: 1, engine: radial('Shvetsov M-63', 600, 4200, { propEff: 0.61, sl: 1.24, floatCarb: 1 }),
-    massEmpty: 1750, fuelKg: 190, wingArea: 14.54, span: 9.0, clMax: 1.48, oswald: 0.95, mcrit: 0.65, vneKmh: 620, nMax: 8,
+    description: 'Fıçı gövdeli, kısa kanatlı ilk modern tek kanatlı avcılardan; bu sürümün kanatlarında iki 20 mm ShVAK topu var. Çok çabuk yuvarlanır ve döner ama dengesizdir; hızı yeni avcıların gerisinde.',
+    hp: 110, armor: 0.12, crew: 1, engine: radial('Shvetsov M-62', 588, 4200, { propEff: 0.61, sl: 1.25, floatCarb: 1 }),
+    massEmpty: 1618, fuelKg: 190, wingArea: 14.54, span: 9.0, clMax: 1.48, oswald: 0.95, mcrit: 0.65, vneKmh: 620, nMax: 8,
     roll: [150, 300, 300], tactic: 'turn', tailDragger: true,
-    guns: [gun('mg762', 2, 650, 'cowl'), gun('mg762', 2, 650, 'wing', 1.9)],
+    guns: [gun('mg762', 2, 650, 'cowl'), gun('shvak', 2, 150, 'wing', 1.45)],
     loadouts: [STD],
-    buildTime: 100, cruiseAlt: 3500, vmaxKmh: 489, vmaxAlt: 4800,
+    buildTime: 100, cruiseAlt: 3500, vmaxKmh: 461, vmaxAlt: 4400,
   },
   {
     id: 'a6m2', name: 'Mitsubishi A6M2 Sıfır (Model 21)', abbr: 'A6M2', origin: 'Japonya', year: 1940,
@@ -1673,10 +1677,10 @@ const DEFS: AircraftDef[] = [
     hp: 330, armor: 0.1, crew: 3, engine: radial('2 × Bristol Mercury XV', 690, 2800, { count: 2, propEff: 0.7, sl: 1.0 }),
     massEmpty: 4450, fuelKg: 1300, wingArea: 43.6, span: 17.17, clMax: 1.35, oswald: 0.8, mcrit: 0.56, vneKmh: 520, nMax: 4.5,
     roll: [45, 300, 300], tactic: 'turn', tailDragger: true, gOnset: 3, visualRange: 5500,
-    guns: [gun('mg77', 1, 500, 'wing', -2.0)],
+    guns: [gun('mg77', 1, 500, 'wing', 1.0)],
     turrets: [
-      turret('Sırt taret (çift)', [0, 1.2, -3.002], 180, 150, [3, 75], gun('mg77', 2, 600), true),
-      turret('Burun altı (geriye, çift)', [0, -1.0, 3.2], 180, 30, [-60, -5], gun('mg77', 2, 600)),
+      turret('Sırt taret (çift)', [0, 1.135, -3.2], 180, 150, [3, 75], gun('mg77', 2, 600), true),
+      turret('Burun altı (geriye, çift)', [-0.26, -0.98, 2.78], 180, 30, [-60, -5], gun('mg77', 2, 600)),
     ],
     loadouts: [bombs('lb250x4', '4 × 250 lb', BOMBS.lb250, 4, 0)],
     buildTime: 200, cruiseAlt: 4000, vmaxKmh: 428, vmaxAlt: 3600,
@@ -1988,9 +1992,9 @@ const DEFS: AircraftDef[] = [
     roll: [18, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
     guns: [],
     turrets: [
-      turret('Burun (FN5, çift)', [0, 0.77, 10.65], 0, 60, [-40, 40], gun('mg77', 2, 1000), true),
-      turret('Sırt (FN50, çift)', [0, 1.19, -3.73], 180, 175, [3, 80], gun('mg77', 2, 1000), true),
-      turret('Kuyruk (FN20, dörtlü)', [0, 0.17, -10.4], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
+      turret('Burun (FN5, çift)', [0, 0.4, 10.75], 0, 60, [-40, 40], gun('mg77', 2, 1000), true),
+      turret('Sırt (FN50, çift)', [0, 1.5, -3.3], 180, 175, [3, 80], gun('mg77', 2, 1000), true),
+      turret('Kuyruk (FN20, dörtlü)', [0, 0.55, -10.9], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
     ],
     loadouts: [bombs('lb1000x14', '14 × 1000 lb', BOMBS.lb1000, 14, 0)],
     buildTime: 420, cruiseAlt: 6000, vmaxKmh: 454, vmaxAlt: 5600,
@@ -2041,7 +2045,7 @@ const DEFS: AircraftDef[] = [
     roll: [18, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
     guns: [],
     turrets: [
-      turret('Burun (Vickers K)', [0, -0.03, 8.62], 0, 45, [-45, 25], gun('vgo', 1, 400)),
+      turret('Burun (Vickers K)', [0, -0.12, 8.6], 0, 45, [-45, 25], gun('vgo', 1, 400)),
       turret('Sırt (Boulton Paul A, dörtlü)', [0, 1.95, -3.37], 180, 175, [3, 80], gun('mg77', 4, 1000), true),
       turret('Kuyruk (Boulton Paul E, dörtlü)', [0, 1.3, -12.62], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
     ],
@@ -2406,7 +2410,7 @@ const LENGTHS: Record<string, number> = {
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37], tempest5: [11125, 1.33],
   bf109e: [10500, 1.2], bf109f: [11600, 1.17], bf109g: [11600, 1.26], p51d: [12770, 1.03], bf110c: [10000, 1.04], whirlwind1: [9200, 1.89], beaufighter6c: [8080, 1.92], hornet3: [11430, 1.75],
-  fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9700, 1.48], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
+  fw190a5: [10600, 1.41], fw190d9: [12000, 1.11], p47d: [12800, 1.16], i16: [9300, 1.66], he112b1: [8300, 1.82], yak1: [10000, 1.57], a6m2: [10000, 1.79], a6m5: [11740, 1.24], ki43: [11750, 1.23], ki44: [11200, 1.37], ki61: [11600, 1.22], ki84: [10500, 1.9], n1k2: [10760, 1.46], p40e: [8840, 1.57],
   mig3: [12000, 1.4], lagg3: [9700, 1.53], la5fn: [9500, 1.99], yak9p: [10600, 1.63], yak3: [10700, 1.27], la7: [10450, 1.63], p38j: [13400, 1.13], f6f5: [11370, 1.38], f4f4: [10600, 1.13], seafury: [10900, 1.8],
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],

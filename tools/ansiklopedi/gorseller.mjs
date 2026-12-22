@@ -13,7 +13,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(join(ROOT, 'tools/rec/package.json'));
 const { chromium } = require('playwright-core');
 const OUT = join(ROOT, 'public/ansiklopedi/gorsel');
-const PORT = 5340;
+const PORT = Number(process.env.PORT ?? 5340);
 mkdirSync(OUT, { recursive: true });
 
 const vite = spawn(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort', ...(process.env.VITE_EDITION === 'erken' ? ['--mode', 'erken'] : [])], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });

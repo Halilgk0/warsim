@@ -473,13 +473,13 @@ export const A1937_1939: Article[] = [
     ),
     facts: [
       { k: t('İlk uçuş', 'First flight'), v: t('30 Aralık 1933 (TsKB-12, pilot Valeri Çkalov)', '30 December 1933 (TsKB-12, flown by Valery Chkalov)') },
-      { k: t('Hizmete giriş', 'Entered service'), v: t('1934; Tip 24 sürümü 1939', '1934; the Type 24 in 1939') },
+      { k: t('Hizmete giriş', 'Entered service'), v: t('1934; Tip 27 sürümü 1939’un sonunda üretildi', '1934; the Type 27 was built at the end of 1939') },
       { k: t('Tasarımcı', 'Designer'), v: t('Nikolay Polikarpov', 'Nikolai Polikarpov') },
       { k: t('Üretici', 'Manufacturer'), v: t('Sovyet devlet uçak fabrikaları, en çok Gorki’deki 21 numaralı fabrika', 'Soviet state aircraft factories, above all Factory No. 21 at Gorky') },
-      { k: t('Üretim', 'Number built'), v: t('8.000’i aşkın (bütün sürümler)', 'More than 8,000 (all variants)') },
-      { k: t('Motor', 'Engine'), v: t('Shvetsov M-63, dokuz silindirli yıldız, yaklaşık 1.100 bg (kalkış)', 'Shvetsov M-63, nine-cylinder radial, about 1,100 hp (take-off)') },
-      { k: t('Azami hız', 'Top speed'), v: t('Yaklaşık 490 km/sa, 4.800 m’de', 'About 490 km/h at 4,800 m') },
-      { k: t('Silahlar', 'Armament'), v: t('4 × 7,62 mm ShKAS (ikisi motorun üstünde, ikisi kanatlarda)', '4 × 7.62 mm ShKAS (two above the engine, two in the wings)') },
+      { k: t('Üretim', 'Number built'), v: t('8.000’i aşkın (bütün sürümler); Tip 27’den 59', 'More than 8,000 (all variants); 59 of the Type 27') },
+      { k: t('Motor', 'Engine'), v: t('Shvetsov M-62, dokuz silindirli yıldız, 1.000 bg (kalkış), 4.200 m’de 800 bg', 'Shvetsov M-62, nine-cylinder radial, 1,000 hp (take-off), 800 hp at 4,200 m') },
+      { k: t('Azami hız', 'Top speed'), v: t('Yaklaşık 460 km/sa, 4.400 m’de (aynı motorlu Tip 18’in ölçümü)', 'About 460 km/h at 4,400 m (measured on the Type 18, which had the same engine)') },
+      { k: t('Silahlar', 'Armament'), v: t('2 × 7,62 mm ShKAS (motorun üstünde), 2 × 20 mm ShVAK topu (kanatlarda)', '2 × 7.62 mm ShKAS (above the engine), 2 × 20 mm ShVAK cannon (in the wings)') },
       { k: t('Mürettebat', 'Crew'), v: t('1', '1') },
       { k: t('Kanat açıklığı / uzunluk', 'Span / length'), v: t('9,0 m / 6,1 m', '9.0 m / 6.1 m') },
     ],
@@ -503,6 +503,15 @@ export const A1937_1939: Article[] = [
         ],
       },
       {
+        h: t('Toplu Tip 27', 'The cannon-armed Type 27'),
+        p: [
+          t(
+            'I-16’nın kanatlarında iki 20 mm ShVAK topu taşıyan seri sürümü Tip 17’ydi. 1939’un son çeyreğinde Gorki’deki 21 numaralı fabrika M-62 ve M-63 motorlarına geçti; makineli tüfekli Tip 10’un yerini Tip 18 ve 24, toplu Tip 17’nin yerini Tip 27 ve 28 aldı. Tip 27, Tip 17’nin M-62 motorlu sürümüdür: değişiklikler Tip 18’deki gibi yalnız motor ve pervane donanımındaydı. Motorun üstünde iki ShKAS ile kanatlarda iki ShVAK taşıyordu; 1939’da 59 tane yapıldı.',
+            'The production I-16 with two 20 mm ShVAK cannon in its wings was the Type 17. In the last quarter of 1939 Factory No. 21 at Gorky switched to the M-62 and M-63 engines; the machine-gun Type 10 was replaced by the Type 18 and 24, and the cannon-armed Type 17 by the Type 27 and 28. The Type 27 is the Type 17 with the M-62: as on the Type 18, the changes were confined to the engine and propeller installation. It carried two ShKAS above the engine and two ShVAK in the wings; 59 were built in 1939.',
+          ),
+        ],
+      },
+      {
         h: t('İspanya’dan 1941’e', 'From Spain to 1941'),
         p: [
           t(
@@ -518,8 +527,8 @@ export const A1937_1939: Article[] = [
     ],
     inGame: [
       t(
-        'Oyunda dönüş avcısıdır ve oyunun en çabuk yuvarlanan uçaklarından biridir. Dar döner, ama tutunma kaybında uyarı vermeden sert biçimde vrilleye girer; sınırda uçarken dikkat ister. Dört ShKAS çok hızlı ateş eder. Hızı Bf 109 E’nin gerisindedir ve karbüratörlü motoru eksi G’de bir an kesilir.',
-        'In the game it is a turn fighter and one of the fastest-rolling aircraft in the game. It turns tightly, but it snaps into a spin without warning when it stalls, so it needs care at the limit. Its four ShKAS fire very fast. It is slower than the Bf 109 E, and its carburetted engine cuts out for a moment under negative g.',
+        'Oyunda dönüş avcısıdır ve oyunun en çabuk yuvarlanan uçaklarından biridir. Dar döner, ama tutunma kaybında uyarı vermeden sert biçimde vrilleye girer; sınırda uçarken dikkat ister. Motorun üstündeki iki ShKAS çok hızlı ateş eder, kanatlardaki iki ShVAK topu ağır vurur ama cephanesi azdır. Hızı Bf 109 E’nin gerisindedir ve karbüratörlü motoru eksi G’de bir an kesilir.',
+        'In the game it is a turn fighter and one of the fastest-rolling aircraft in the game. It turns tightly, but it snaps into a spin without warning when it stalls, so it needs care at the limit. The two ShKAS above the engine fire very fast, and the two ShVAK cannon in the wings hit hard but have little ammunition. It is slower than the Bf 109 E, and its carburetted engine cuts out for a moment under negative g.',
       ),
     ],
   },

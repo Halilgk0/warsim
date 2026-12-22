@@ -751,6 +751,37 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (`liveries.ts` `MODEL_NATION`, `skin.ts` nat 10): çubuksuz, kırmızı merkezli yıldız; kanatta üstte yalnız sol, altta yalnız sağ kanatta.
       Yılı 1943'ten 1941'e inince ülke yolu onu B-25J'nin önüne alıyordu: `tech.ts` `PATH_PARENT` eski sırayı tutar (SBD-3 → B-25J →
       B-17E → B-29). Park sırası yıla göre (`placeParked`): üsteki yeri de değişti.
+    - Gece yenilemesi (2026-12-22, kullanıcının beş görseliyle; görseller yalnız biçim için kaynak, boya tarihî): Lancaster B.I,
+      Halifax B.III, He 111 H-3, Ju 88 A-4, B-25J, A-20G, Blenheim IV, He 162 A-2, Sea Fury FB.11, F4U-4 ve I-16 çizim ve görsellerden
+      baştan kuruldu, yeniden pişti, bütün görselleri (ansiklopedi, üretim, kart, siluet, mağaza) yenilendi. Ayrıntılı model bütçesi:
+      avcı ≤ 45 bin, çift motorlu ≤ 65 bin, dört motorlu ≤ 80 bin üçgen; Düşük en çok +%30.
+      - I-16 Tip 24 → Tip 27 (Maslov 1997): M-62 (588 kW), boş 1.618 kg, 2 ShKAS + 2 ShVAK, 461 km/sa @ 4.400 m (Tip 27'nin ölçümü
+        yok, aynı motorlu Tip 18'inki), CEILINGS [9300, 1.66]; `nationTech.ts` `m_radial1` M-62'ye (deseni `/M-88|M-62/`). Kimlik
+        `i16`, ansiklopedi adresi ve önkoşullar aynı.
+      - Taret yerleri modeldeki namlulara çekildi (`specs.ts`: Lancaster, Halifax burnu, He 111, Ju 88, B-25J, Blenheim; Blenheim'ın
+        kanat tüfeği sol kanat köküne). Yer duruşu: Blenheim `TAIL_ANGLE` 13,4 → 6,4 ve `gearHeight` 2,3 → 1,66; Lancaster
+        `gearHeight` 3,19 → 3,41. Askılar (`stores.ts`): Sea Fury 0,3 → 0,42, F4U-4 0,24 → 0,18 (bomba takımın içinden geçiyordu).
+      - Boya: Blenheim altı Sky (eskiden Night), B-25J çıplak metal, Sea Fury Kore'deki donanma boyası (`MODEL_NATION` `ukn`: kuyrukta
+        bayrak yok), Ju 88 sarı Doğu Cephesi bandı, Halifax 640. Filo daması (kaynağı ikinci el), Lancaster ve Halifax yanları Night.
+        Lancaster'ın nişancı kabarcığı gerçekte tek parça kalıp (yalnız düz optik camı çerçeveli); kokpitleri çerçeveli.
+      - `doku.py`'ye isteğe bağlı anahtarlar (varsayılanı kapalı, başka uçağın pişirmesi aynı): `exh` (`exh_wing`, `exh_mix`,
+        `exh_streak`), `nac_glare`, `fin_face`, `fin_flash`, `fin_check`, `stripes`, `walkway`, `exh_panel`, `fold`, `fin_cap`,
+        `fabric_x0`, `cowl_wear`.
+      - Tuzaklar: kodda boyanıp `'dark'` etiketlenmeyen parça gövde rengine pişer. Ayrıntılı kipte `planWing` kanat satırlarını
+        yumuşatır: `rowAt` ile konan parça `chaikinN(WR, 2)` satırlarını kullanmalı, yoksa ~1 cm havada kalır. `yakin --ucgen`
+        yeniden pişirmeden önce eski glb'yi sayar. Birden çok çalışma kopyası aynı `node_modules`'u paylaşınca vite önbelleği
+        (`node_modules/.vite`) aynı anda çalışan araçlarda yarışır, görsel dokusuz çıkabilir.
+      - Kanat armaları (2026-12-22, `skin.ts`): ABD uçaklarında (`us` ve `us42`) yıldız yalnız sol kanadın üstünde ve sağ kanadın
+        altında (Ordu Hava Kuvvetleri savaş boyunca; donanma 1 Şubat 1943'ten; oyunun yıldız-çubuk arması 1943 ortasından sonra).
+        Bombardıman Komutanlığının gece düzeninde (Lancaster, Halifax: `Livery.noUnderMarks`, gölgelendiricide `skD.w`) siyah alt
+        kanatta rozet yok. Arma gölgelendiricide çizilir: değişince yalnız görseller yeniden üretilir, doku pişmez.
+      - Ar 234 B ve C (2026-12-22): ana bacakta kapak yok (`jetGear` `main.door` isteğe bağlı); yuvayı gövdedeki hidrolik kapaklar
+        kapatır. Bacağa bağlı kapak gövdenin 32–34 cm dışında asılı kalıyordu. İki modelin Blender dokusu yeniden pişti.
+      - Açık: A-20G yüksekliği çizimden 5,72 m (yayımlanan 5,36; fark kuyrukta mı duruşta mı belli değil, dokunulmadı), uzak park
+        LOD'u Lancaster'da 17,7 bin (B-17E 14,9 bin).
+      - Telefon benzetimi (2026-12-22, 4× yavaş işlemci, 844×390 ×3, eski ve yeni model aynı koşuda; 9 Lancaster ve 6 Halifax kolu,
+        Orta ve Yüksek, 140 m / 600 m / 2,5 km): çizim süresi +0,1–0,9 ms, üçgen +%25–40 (en çok uzakta: Yüksek 734 → 974 bin). Gerçek
+        telefon ekran kartında ölçülmedi.
     - Ana takım `propGear`: bacak kapağının yalnız çokgeni verilir, yeri ve eğimi bacaktan hesaplanır (`gearDoorOn`, tekerin
       karşı yüzünde). Teker bacağın tam altındaysa (`dx: 0`, tek teker) bacak çatal olur (`forkOf`), lastiğin içinden geçmez.
     - Kuyruk tekerlekli uçağın yer açısı `flightModel.ts` `TAIL_ANGLE` (yoksa 11°), yüksekliği `gearHeight`: ana tekerin düz ve
