@@ -194,10 +194,9 @@ STYLES.update({
     # Me 262 (A-1a ve U4): üstte RLM 81 / 82 püskürtme, gövde ve nacelle yanları ile dikey kuyruk RLM 76 üstünde sık 81/82 benekleri
     'me262': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.35, ndemarc=0.35, sy=0.0, feather=0.06, cell=1.4,
                   fin_upper=0.0, mottle=(0x5C5644, 0x4B5B3C)),
-    # He 162 A-2 (1945): üstte RLM 81 / 82, gövde ve motor yanları ile dikey kuyruklar düz RLM 76 (ayrım yüksekte); kanat ahşap
-    # (perçinsiz kontrplak); gövde ve kaporta dikişleri gerçek yerlerinde (aşağıda he162 bloğu: frame 99 genel çerçeveleri kapatır)
-    'he162': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.2,
-                  fin_upper=0.0, wood_wing=True, wear=0.3, frame=99),
+    # He 162 A-2 (1945): baştan sona düz açık gri, yarı mat (kullanıcının görselleri, 2026-12-22 kararı; eskiden 81/82 üstü, 76 yanlar);
+    # kanat ahşap (perçinsiz kontrplak); gövde ve kaporta dikişleri gerçek yerlerinde (aşağıda he162 bloğu: frame 99 genel çerçeveleri kapatır)
+    'he162': dict(scheme='plain', top=0x9FA2A1, under=0x9FA2A1, demarc=-2, spec=0.38, wood_wing=True, wear=0.3, frame=99),
     'ar234': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.3, ndemarc=-0.1, sy=0.0, feather=0.06, cell=1.6, walk_both=True),
     # Meteor F.3: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky gövde bandı, sarı hücum kenarı
     # Meteor F.8: yüksek hız gümüşü (1950–55), burunda parlama önleyici yok
