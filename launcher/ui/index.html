@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>WarSimBox</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <img class="art" id="art" alt="">
+  <div class="shade"></div>
+
+  <header class="bar">
+    <div class="brand"><img class="logo" src="logo.png" alt="WarSimBox" draggable="false"><span class="ed" id="ed" hidden data-tr="Erken erişim" data-en="Early access"></span></div>
+    <div class="win">
+      <button data-w="kucult" data-tr-label="Küçült" data-en-label="Minimise"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8"/></svg></button>
+      <button data-w="kapat" class="close" data-tr-label="Kapat" data-en-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <main class="deck">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="news" aria-selected="true" data-tr="Haberler" data-en="News"></button>
+      <button role="tab" data-tab="settings" aria-selected="false" data-tr="Ayarlar" data-en="Settings"></button>
+      <button role="tab" data-tab="about" aria-selected="false" data-tr="Hakkında" data-en="About"></button>
+    </nav>
+
+    <section class="pane news" id="tab-news" role="tabpanel"></section>
+
+    <section class="pane settings" id="tab-settings" role="tabpanel" hidden>
+      <div class="rows">
+        <div class="row">
+          <div><b data-tr="Dil" data-en="Language"></b><small data-tr="Oyun da bu dilde açılır." data-en="The game opens in this language too."></small></div>
+          <div class="seg" data-set="lang">
+            <button data-v="tr">Türkçe</button><button data-v="en">English</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b data-tr="Ekran" data-en="Display"></b><small data-tr="Oyunda F11 ya da Alt+Enter ile de değişir." data-en="F11 or Alt+Enter also switches it in the game."></small></div>
+          <div class="seg" data-set="screen">
+            <button data-v="full" data-tr="Tam ekran" data-en="Fullscreen"></button><button data-v="window" data-tr="Pencere" data-en="Window"></button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b data-tr="Grafik kalitesi" data-en="Graphics quality"></b><small id="qhint"></small></div>
+          <div class="seg" data-set="quality">
+            <button data-v="low" data-tr="Düşük" data-en="Low"></button><button data-v="medium" data-tr="Orta" data-en="Medium"></button><button data-v="high" data-tr="Yüksek" data-en="High"></button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b data-tr="Oyun açılınca" data-en="When the game opens"></b><small data-tr="Launcher arkada bekler." data-en="The launcher waits in the background."></small></div>
+          <div class="seg" data-set="hideOnPlay">
+            <button data-v="1" data-tr="Gizlensin" data-en="Hide it"></button><button data-v="0" data-tr="Açık kalsın" data-en="Keep it open"></button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b data-tr="Oyundan çıkınca" data-en="When you quit the game"></b><small data-tr="Ana menüdeki Çık düğmesi ve pencereyi kapatmak." data-en="The Quit button in the main menu, or closing the window."></small></div>
+          <div class="seg" data-set="afterGame">
+            <button data-v="launcher" data-tr="Launcher'a dön" data-en="Back to launcher"></button><button data-v="quit" data-tr="Tamamen kapat" data-en="Close everything"></button>
+          </div>
+        </div>
+        <div class="row">
+          <div><b data-tr="Oyun dosyaları" data-en="Game files"></b><small id="fhint"></small></div>
+          <div class="acts">
+            <button class="ghost" id="verify" data-tr="Doğrula" data-en="Verify"></button>
+            <button class="ghost" id="folder" data-tr="Klasörü aç" data-en="Open folder"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane about" id="tab-about" role="tabpanel" hidden>
+      <dl class="facts" id="facts"></dl>
+      <div class="links" id="links"></div>
+    </section>
+  </main>
+
+  <footer class="ramp">
+    <div class="who" id="who"></div>
+    <div class="flight">
+      <div class="status"><b id="st"></b><small id="sub"></small></div>
+      <div class="contrail" id="contrail">
+        <div class="trail" id="trail"></div>
+        <svg class="plane" id="plane" viewBox="0 0 260 105" aria-hidden="true"><path d="M260 78L1 0l37 52L1 104z"/></svg>
+      </div>
+    </div>
+    <div class="go">
+      <button class="play" id="play" disabled></button>
+      <button class="retry" id="retry" hidden data-tr="Yeniden dene" data-en="Try again"></button>
+    </div>
+  </footer>
+
+  <script src="launcher.js"></script>
+</body>
+</html>

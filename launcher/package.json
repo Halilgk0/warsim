@@ -1,0 +1,68 @@
+{
+  "name": "warsimbox",
+  "productName": "WarSimBox",
+  "version": "1.0.0",
+  "description": "WarSimBox",
+  "author": "WarSimBox",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:erken": "node dist-erken.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.warsimbox.desktop",
+    "productName": "WarSimBox",
+    "copyright": "WarSimBox",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "lib/**",
+      "preload.cjs",
+      "preload-game.cjs",
+      "ui/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "WarSimBox-Kurulum-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "WarSimBox",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "tr_TR",
+        "en_US"
+      ],
+      "multiLanguageInstaller": true,
+      "include": "build/installer.nsh"
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US",
+      "en-GB"
+    ]
+  }
+}

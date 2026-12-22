@@ -12,3 +12,6 @@ tools/rec/node_modules
 .dev.vars
 tools/blender/cikti
 dist-erken
+launcher/node_modules
+launcher/dist
+launcher/dist-erken

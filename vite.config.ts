@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { encyclopedia } from './tools/ansiklopedi/vite';
 import { serviceWorker } from './tools/sw/vite';
+import { launcherFiles } from './tools/launcher/vite';
 
 // Göreli adresler: oyun bir alt klasörde de açılabilsin (itch.io).
 // Geliştirmede /api istekleri yerel sunucuya (npm run serve, wrangler dev: 8787) gider.
@@ -31,7 +32,9 @@ export default defineConfig(({ mode }) => {
     server: early
       ? { port: 5174, strictPort: true, proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8788', ws: true } } }
       : { proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8787', ws: true } } },
-    plugins: [...(early ? [noIndex()] : []), encyclopedia(), serviceWorker()],
+    // launcherFiles: masaüstü uygulamasının dosya listesi ve haberleri (dist/launcher/; erken erişimde dist-erken/launcher/, onu
+    // "WarSimBox Erken" uygulaması okur)
+    plugins: [...(early ? [noIndex()] : []), launcherFiles(), encyclopedia(), serviceWorker()],
   };
 });
 
