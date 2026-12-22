@@ -10031,16 +10031,20 @@ function defineModel(key: string): ModelDef {
       };
     }
     case 'halifax': {
-      // Halifax B Mk III, Emoscopes'un üç görünüş çiziminden (Commons, CC BY-SA 2.5; 262 piksel/m: yan görünüş Mk II Series IA'nın
-      // pleksiglas burnu ve dikdörtgen dikey kuyrukları, üst görünüş eski burunlu Mk II; açıklık çizimde %3,5 kısa, Mk III'ün uzatılmış
-      // kanat uçlarıyla 31,6 m'ye tamamlandı) ve fotoğraflardan. Düz yanlı derin gövde; kalıplanmış pleksiglas burun (ucunda Vickers K,
-      // yanlarında oval pencere), basamaklı kokpit ve arkasında gözcü kubbesi, sırtta D/F halkasının damla kaportası; kanadın arkasında
-      // alçak Boulton Paul A, kuyrukta Boulton Paul E tareti (dörder tüfek), karnın arkasında H2S kubbesi. Hercules XVI motorları uzun
-      // kaportalarda: önde egzoz toplama halkası, tepede karbüratör ağzı, dış yanda alev söndürücülü egzoz borusu; iç naseller (ana
-      // teker yuvası) firar kenarının ardına uzar. Orta kanat düz, dış kanatlar ~5,6° dihedralli. Dikdörtgen "D" dikey kuyruklar yatay
-      // kuyruğun uçlarında, altına da iner. Ana takım çatallı, geriye nasele toplanır; kuyruk tekeri sabit.
+      // Halifax B Mk III, Emoscopes'un üç görünüş çiziminden (Commons, CC BY-SA 2.5; Mk III yan görünüşü, önden görünüş) ve
+      // fotoğraflardan. Düz yanlı derin gövde. Kalıplanmış pleksiglas burun: tepesi boyalı kapak, önde büyük kemer pencere (ortada
+      // dikey çerçeve, tabanında Vickers K'nin yatay çubuğu), yanlarda tüfek hizasının üstü cam; altı boyalı, alt yanlarda oval
+      // pencere; burnun yanında yuvarlak lumbuz,
+      // üçgen ve kare pencere, altında L biçimli pitot. Basamaklı kokpit, arkasında gözcü kubbesi, sırtta D/F halkasının damla
+      // kaportası. Kanadın arkasında yükseltilmiş bilezik üstünde alçak, çerçeveli Boulton Paul A Mk VIII (dört tüfek arkada,
+      // metal kalkandan), kuyrukta Boulton Paul E (çerçeveli cam, altı metal kase, iki yanda üst üste ikişer tüfek); karnın
+      // arkasında H2S kubbesi, gövdenin düz altında iki kapaklı bomba bölmesi. Hercules XVI motorları uzun kaportalarda: dudakta
+      // bronz egzoz toplama halkası, dış yanda bronz egzoz borusu ve delikli alev söndürücü (kararmış çıkışı aşağı kıvrık),
+      // tepede içe kayık karbüratör ağzı, altta iç yanda yuvarlak hava alığı (iç naselde kalın boru naselin altından kanadın altına
+      // uzanır, sonu aşağı kıvrık). Orta kanat düz, dış kanatlar ~5,6° dihedralli. Dikdörtgen "D" dikey kuyruklar yatay kuyruğun
+      // uçlarında, altına da iner. Ana takım iki bacaklı Messier (landingGear), kuyruk tekeri sabit.
       const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-      const H = new JetHull([[7.6,0.5,0.97,-1.02,-0.02],[7.1,0.545,1.046,-1.099,0],[6.33,0.6,1.16,-1.126,0.05],[5.38,0.66,1.298,-1.126,0.1],[4.4,0.72,1.34,-1.126,0.15],[3.95,0.76,1.763,-1.126,0.25],[2.4,0.765,1.763,-1.126,0.3],[-2.26,0.762,1.763,-1.126,0.3],[-4,0.742,1.763,-0.935,0.42],[-5.9,0.695,1.763,-0.698,0.53],[-7.8,0.645,1.763,-0.462,0.65],[-9.7,0.595,1.763,-0.221,0.77],[-11,0.556,1.763,-0.057,0.85],[-11.96,0.53,1.763,0.076,0.92],[-12.4,0.44,1.69,0.22,1],[-12.75,0.22,1.4,0.48,1]] as JetSec[], 3.0, 1, 2.5);
+      const H = new JetHull([[7.6,0.5,0.97,-1.02,-0.02],[7.1,0.545,1.046,-1.099,0],[6.33,0.6,1.16,-1.126,0.05],[5.38,0.66,1.298,-1.126,0.1],[4.4,0.72,1.34,-1.126,0.15],[3.95,0.76,1.763,-1.126,0.25],[2.4,0.765,1.763,-1.126,0.3],[-2.26,0.762,1.763,-1.126,0.3],[-4,0.742,1.763,-0.935,0.42],[-5.9,0.695,1.763,-0.698,0.53],[-7.8,0.645,1.763,-0.462,0.65],[-9.7,0.595,1.763,-0.221,0.77],[-11,0.556,1.763,-0.057,0.85],[-11.96,0.53,1.763,0.076,0.92],[-12.4,0.44,1.69,0.32,1.02],[-12.75,0.26,1.42,0.62,1.04]] as JetSec[], 3.0, 1, 2.5);
       // Pleksiglas burun: yandan çizimden, enine fotoğraftan (tabanında gövde kadar geniş, ucu küt)
       const NOSE: JetSec[] = [[8.66,0.03,0.03,-0.07,-0.02],[8.6,0.2,0.21,-0.34,-0.05],[8.49,0.3,0.42,-0.53,-0.05],[8.32,0.38,0.6,-0.66,-0.04],[8.09,0.44,0.77,-0.79,-0.03],[7.86,0.48,0.88,-0.92,-0.03],[7.6,0.5,0.97,-1.02,-0.02]];
       // Kanat: orta bölüm düz (iç naselin dışına dek), dış kanat 5,6° dihedralli; Mk III'ün uzatılmış yuvarlak ucu
@@ -10060,34 +10064,150 @@ function defineModel(key: string): ModelDef {
       const shift = (rows: JetSec[], y: number, z: number): JetSec[] => rows.map(([a, w, t, b, wy]) => [a + z, w, t + y, b + y, wy + y]);
       const IN: [number, number, number] = [3.73, -0.12, 3.4];
       const OUT: [number, number, number] = [7.74, 0.26, 2.8];
-      const engine = ([NX, NY, ZC]: [number, number, number], tail: JetSec[]): Geo[] => {
+      // Bronz egzoz parçaları (ısıdan kararmış pirinç rengi): köşe boyalı, koyu parça ağında
+      const bronze = (g: Geo, c = 0x9c7c48) => tag(painted(g, () => c, 0.8), 'dark');
+      const pseg = DETAIL ? 10 : 5;
+      // Boru parçası z ekseninde (z0 önde)
+      const tube = (x: number, y: number, z0: number, z1: number, r0: number, r1: number) =>
+        new THREE.CylinderGeometry(r0, r1, z0 - z1, pseg, 1, true).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
+      // Egzoz dış yanda, kaportanın alt çeyreğinde: toplama halkasından bronz boru, soğutma kapaklarının önünde delikli alev
+      // söndürücü (koyu halkalar), arkasında kısa kararmış çıkış borusu; ucu aşağı ve içe kıvrılır (çizim, fotoğraf 1)
+      const EX_OUT = (s: number): [number, number, number] => [-s * 0.1, -0.3, -2.3];
+      const exhaust = (NX: number, NY: number, ZC: number, s: number): Geo[] => {
+        const x = s * (NX + 0.68);
+        const y = NY - 0.4;
+        const [ox, oy, oz] = EX_OUT(s);
+        const end = v(x + ox, y + oy, ZC + oz);
+        const bend = new THREE.CatmullRomCurve3([v(x, y, ZC - 1.6), v(x, y, ZC - 1.9), v(x + ox * 0.35, y + oy * 0.25, ZC - 2.15), end]);
+        return [
+          bronze(new THREE.SphereGeometry(0.075, pseg, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(x, y, ZC - 0.06)),
+          bronze(tube(x, y, ZC - 0.06, ZC - 0.95, 0.075, 0.075)),
+          bronze(tube(x, y, ZC - 0.95, ZC - 1.62, 0.095, 0.095), 0x7a6142),
+          ...(DETAIL ? [1.04, 1.16, 1.28, 1.4, 1.52].map((d) => tag(new THREE.TorusGeometry(0.097, 0.01, 3, pseg).translate(x, y, ZC - d), 'dark')) : []),
+          tag(painted(new THREE.TubeGeometry(bend, DETAIL ? 9 : 4, 0.072, pseg, false), () => 0x3d3530, 0.5), 'dark'),
+          // Çıkış ağzı borunun son doğrultusuna dik
+          tag(new THREE.CircleGeometry(0.068, pseg).lookAt(bend.getTangent(1)).translate(end.x, end.y, end.z), 'dark'),
+        ];
+      };
+      // Hava alığı kaportanın altında, iç yanda: yuvarlak ağız (~36 cm) dudağın ~0,9 m gerisinde. İç naselde kalın boru naselin altında,
+      // takımın iki bacağının arasından tekerin üstünden geçip kanadın altına uzanır, sonu aşağı kıvrık (fotoğraf 1); dış naselde
+      // kısa boru naselin altına girer
+      const intake = (NX: number, NY: number, ZC: number, s: number, inner: boolean): Geo[] => {
+        const x = s * (NX - 0.18);
+        const r = 0.18;
+        const y0 = NY - 0.86;
+        const z0 = ZC - 0.9;
+        const pts = inner
+          ? [v(x, y0, z0), v(x, y0, ZC - 2.0), v(x, y0 - 0.01, ZC - 3.4), v(x, y0 - 0.04, ZC - 3.9), v(x, y0 - 0.16, ZC - 4.2), v(x, y0 - 0.32, ZC - 4.3)]
+          : [v(x, y0, z0), v(x, y0 + 0.04, ZC - 1.35), v(x, y0 + 0.2, ZC - 1.8), v(x, y0 + 0.38, ZC - 2.1)];
+        const cs = DETAIL ? 12 : 6;
+        return [
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), DETAIL ? (inner ? 18 : 8) : inner ? 7 : 3, r, cs, false),
+          tag(new THREE.CircleGeometry(r * 0.9, cs).translate(x, y0, z0 - 0.04), 'dark'),
+          ...(DETAIL ? [new THREE.TorusGeometry(r, 0.018, 4, cs).translate(x, y0, z0)] : []),
+          ...(inner ? [tag(new THREE.CircleGeometry(r * 0.95, cs).rotateX(Math.PI / 2).translate(x, y0 - 0.33, ZC - 4.31), 'dark')] : []),
+        ];
+      };
+      // Karbüratör ağzı tepeden içe doğru ~25° kayık (önden fotoğraflar 2 ve 3)
+      const SCOOP_ROT = 0.45;
+      const engine = ([NX, NY, ZC]: [number, number, number], tail: JetSec[], inner: boolean): Geo[] => {
         const pod = new JetHull(shift([...COWL, ...tail], NY, ZC), 2.3, 1);
-        const scoop = new JetHull(shift(SCOOP, NY, ZC), 2.4, 1);
+        const scoop = new JetHull(shift(SCOOP, 0, ZC), 2.4, 1);
         const ZP = ZC + 0.3;
         return [1, -1].flatMap((s) => [
           pod.geo(12, [false, true]).translate(s * NX, 0, 0),
-          // Kaporta ağzı: dudakta egzoz toplama halkası, içte koyu boru, dipte motor yüzü, redüktör ve iki sıra yedişer silindir
-          tag(new THREE.TorusGeometry(0.645, 0.05, 5, sg(9)).translate(s * NX, NY, ZC - 0.02), 'dark'),
+          // Kaporta ağzı: dudakta bronz egzoz toplama halkası ve arkasında bronz bant; içte koyu boru, dipte motor yüzü ve redüktör
+          // (silindirler ayrıntılı modelde yıldız motor yüzünden: RADIAL_FACES)
+          bronze(new THREE.TorusGeometry(0.645, 0.05, 5, sg(9)).translate(s * NX, NY, ZC - 0.02)),
+          bronze(new JetHull(shift([[-0.04,0.692,0.692,-0.692,0],[-0.2,0.709,0.709,-0.709,0]], NY, ZC), 2.3, false).geo(12).translate(s * NX, 0, 0)),
           tag(new JetHull(shift([[-0.01,0.6,0.6,-0.6,0],[-0.17,0.59,0.59,-0.59,0]], NY, ZC), 2.3, false).geo(12).translate(s * NX, 0, 0), 'dark'),
           tag(pod.disc(ZC - 0.12, 1, 12).translate(s * NX, 0, -0.06), 'dark'),
           tag(new THREE.CylinderGeometry(0.3, 0.34, 0.3, sg(12)).rotateX(Math.PI / 2).translate(s * NX, NY, ZC), 'dark'),
-          ...(DETAIL ? Array.from({ length: 14 }, (_, i) => {
-            const a = (i / 14) * Math.PI * 2;
-            return tag(new THREE.BoxGeometry(0.12, 0.13, 0.13).rotateZ(a).translate(s * NX + Math.cos(a) * 0.47, NY + Math.sin(a) * 0.47, ZC - (i % 2 ? 0.2 : 0.12)), 'dark');
-          }) : []),
           // Pervane göbeği: küçük kubbe (de Havilland)
           tag(body([[ZP + 0.36, 0], [ZP + 0.34, 0.06], [ZP + 0.29, 0.12], [ZP + 0.21, 0.17], [ZP + 0.1, 0.2], [ZP - 0.04, 0.21]], 6, { x: s * NX, y: NY }), 'dark'),
           // Kaportanın arkasında soğutma kapakları
           tag(new JetHull(shift([[-1.47,0.724,0.724,-0.73,0],[-1.53,0.722,0.722,-0.728,0]], NY, ZC), 2.3, false).geo(12).translate(s * NX, 0, 0), 'dark'),
-          scoop.geo(8, [false, true]).translate(s * NX, 0, 0),
-          radFace(scoop.disc(ZC - 0.06, 1, 8).translate(s * NX, 0, 0.004), 0.06, 0.05),
-          // Dış yanda alev söndürücülü egzoz borusu: soğutma kapaklarının altından kanadın altına
-          tag(rod(v(s * (NX + 0.5), NY - 0.5, ZC - 1.4), v(s * (NX + 0.58), NY - 0.62, ZC - 3.1), 0.085, 8), 'dark'),
-          ...(DETAIL ? [1.9, 2.25, 2.6, 2.95].map((d) => tag(new THREE.TorusGeometry(0.088, 0.012, 4, 10).translate(s * (NX + 0.5 + 0.08 * ((d - 1.4) / 1.7)), NY - 0.5 - 0.12 * ((d - 1.4) / 1.7), ZC - d), 'dark')) : []),
+          scoop.geo(8, [false, true]).rotateZ(s * SCOOP_ROT).translate(s * NX, NY, 0),
+          radFace(scoop.disc(ZC - 0.06, 1, 8).rotateZ(s * SCOOP_ROT).translate(s * NX, NY, 0.004), 0.06, 0.05),
+          ...exhaust(NX, NY, ZC, s),
+          ...intake(NX, NY, ZC, s, inner),
         ]);
       };
       // H2S kubbesi: karnın arkasında, damla biçimli (gövdenin altı gibi boyalı)
       const RADOME = new JetHull([[-3.68,0.06,-0.98,-1.04,-1],[-3.85,0.36,-0.92,-1.2,-1.06],[-4.15,0.5,-0.86,-1.42,-1.12],[-4.6,0.55,-0.8,-1.53,-1.15],[-5.15,0.53,-0.72,-1.44,-1.1],[-5.6,0.43,-0.65,-1.24,-1],[-6,0.26,-0.6,-0.98,-0.85],[-6.3,0.05,-0.58,-0.72,-0.68]] as JetSec[], 2.4, 1);
+      // Gövde yüzeyinde koyu pencere: köşeleri [z, y] (yükseklikten halka açısına), dışbükey; merkezden yelpaze
+      const aAt = (z: number, y: number) => {
+        const [, , top, bot, wy] = H.at(z);
+        return y >= wy ? Math.asin(Math.min(1, ((y - wy) / (top - wy)) ** 1.25)) : -Math.asin(Math.min(1, ((wy - y) / (wy - bot)) ** 1.5));
+      };
+      const pane = (sd: number, pts: [number, number][]): Geo => {
+        const P = pts.map(([z, y]) => new THREE.Vector3(...H.pt(z, aAt(z, y), 0.008, sd)));
+        const cz = pts.reduce((a, q) => a + q[0], 0) / pts.length;
+        const cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+        const C = new THREE.Vector3(...H.pt(cz, aAt(cz, cy), 0.008, sd));
+        const flip = P[0].clone().sub(C).cross(P[1].clone().sub(C)).x * sd < 0;
+        const pos: number[] = [];
+        P.forEach((A, i) => {
+          const B = P[(i + 1) % P.length];
+          for (const q of flip ? [C, B, A] : [C, A, B]) pos.push(q.x, q.y, q.z);
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return tag(g, 'dark');
+      };
+      const port = (sd: number, z: number, y: number, r: number) =>
+        pane(sd, Array.from({ length: DETAIL ? 12 : 6 }, (_, i): [number, number] => [z + r * Math.cos((i / (DETAIL ? 12 : 6)) * Math.PI * 2), y + r * Math.sin((i / (DETAIL ? 12 : 6)) * Math.PI * 2)]));
+      // Burnun önden görünüşü (x ≥ 0, aynalanır): kemer pencerenin kenarı. Kemerin dışında yanlar tüfek hizasına dek cam (yandan
+      // çizimdeki üst pano, fotoğraf 1 ve 3); tepesi boyalı kapak, kenarı kemerin köşesinden arka halkanın tepesine yükselir; tüfek hizasının
+      // altı metal (arka halkanın dışındaki noktalar halkaya düşer)
+      const WIN: [number, number][] = [[0, 0.74], [0.13, 0.73], [0.22, 0.7], [0.28, 0.64], [0.31, 0.55], [0.32, 0.42], [0.32, -0.18]];
+      const CAP: [number, number][] = [[0, 0.74], [0.13, 0.73], [0.22, 0.7], [0.28, 0.64], [0.25, 0.9], [0.12, 0.99], [0, 1.01]];
+      const LOW: [number, number][] = [[0, -0.18], [0.53, -0.18], [0.53, -0.5], [0.47, -0.78], [0.36, -0.93], [0.2, -1.03], [0, -1.06]];
+      // Alt yanlardaki oval pencereler ve altta bombacının yuvarlak nişan camı: burun kubbesinde [z, a] elipsi, metalin üstünde;
+      // halkalarla bölünür (iri üçgen yüzeyin içine sarkıp metalin altında kalıyordu)
+      const NG = new JetHull(NOSE, 2.2);
+      const ovalWin = (sd: number, zc: number, ac: number, dz: number, da: number): Geo => {
+        const n = DETAIL ? 14 : 8;
+        const rings = DETAIL ? 3 : 2;
+        const P = (k: number, i: number) => {
+          const t = (i / n) * Math.PI * 2;
+          return v(...NG.pt(zc + (dz * k * Math.cos(t)) / rings, ac + (da * k * Math.sin(t)) / rings, 0.022, sd));
+        };
+        const pos: number[] = [];
+        const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+          // Sarım dışa: yüzün diki burun ekseninden dışarı baksın
+          const out = a.clone().sub(new THREE.Vector3(0, -0.03, a.z));
+          const fl = b.clone().sub(a).cross(c.clone().sub(a)).dot(out) < 0;
+          for (const q of fl ? [a, c, b] : [a, b, c]) pos.push(q.x, q.y, q.z);
+        };
+        for (let i = 0; i < n; i++) {
+          tri(P(0, 0), P(1, i), P(1, i + 1));
+          for (let k = 1; k < rings; k++) {
+            tri(P(k, i), P(k + 1, i), P(k + 1, i + 1));
+            tri(P(k, i), P(k + 1, i + 1), P(k, i + 1));
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return tag(g, 'dark');
+      };
+      // Sırt tareti (Boulton Paul A Mk VIII): yükseltilmiş bilezik (gövdenin yuvarlak sırtına oturan silindir), alçak kubbe: alt
+      // sırada dik, üstte kavisli camlar, sık çerçeveli; arkasında dört tüfeğin metal kalkanı
+      const MZ = -3.37;
+      const MB = 1.83;
+      const MP: [number, number][] = [[0.545, 0], [0.55, 0.06], [0.545, 0.16], [0.515, 0.25], [0.45, 0.33], [0.34, 0.39], [0.19, 0.42], [0, 0.43]];
+      const mAt = (i: number, phi: number, k = 1.016) => v(MP[i][0] * k * Math.sin(phi), MB + MP[i][1], MZ + MP[i][0] * k * Math.cos(phi));
+      // Kuyruk tareti (Boulton Paul E): burun gibi kurulup arkaya çevrilir. Yandan yuvarlak arkalı, üstten daire; önü gövdenin
+      // içine girer
+      const TT: JetSec[] = [[13.15,0.02,1.3,1.22,1.27],[13.14,0.08,1.4,1.0,1.27],[13.11,0.19,1.52,0.88,1.27],[13.05,0.3,1.66,0.8,1.27],[12.95,0.39,1.76,0.76,1.27],[12.8,0.467,1.82,0.74,1.27],[12.62,0.5,1.84,0.73,1.27],[12.3,0.5,1.84,0.73,1.27],[12.05,0.49,1.83,0.74,1.27],[11.8,0.48,1.74,0.76,1.27]];
+      const aft = (g: Geo) => g.rotateY(Math.PI);
+      // Bomba bölmesi gövdenin düz altında (~6,7 m), kanadın önünden H2S kubbesinin önüne; iki kapak yan kenarlarından menteşeli
+      const BZ0 = 3.9;
+      const BZ1 = -2.75;
+      const BA = 0.5;
+      const BOT = -Math.PI / 2;
       const solids: Geo[] = [
         H.geo(14, [true, true]),
         // Kokpit: basamaklı, çerçeveli; tavanı gövdenin sırtıyla aynı yükseklikte
@@ -10102,24 +10222,37 @@ function defineModel(key: string): ModelDef {
           p: 3.0,
           rails: DETAIL ? [0.9] : [],
         }),
-        // Burun: kalıplanmış pleksiglas; yanda yatay çerçeve, tepede orta şerit, tabanda halka; altta iki yanda oval pencere
+        // Burun: cam kabuk, üstünde çerçeveler ve metal (gövde boyası); tabanında halka. Çerçeveler: kemer, ortada dikey, tüfek
+        // hizasında yatay (arka halkaya dek), kapağın kenarı
         ...noseGlass(NOSE, [], []),
         ...glazedNose(NOSE, {
-          rings: [7.62], ribs: [0, Math.PI / 2], ribZ: [8.56, 7.62], r: 0.024, w: 0.03, p: 2.2,
-          zLines: [[[8.24, -0.58], [8.2, -0.44], [8.1, -0.34], [7.96, -0.3], [7.82, -0.34], [7.72, -0.44], [7.68, -0.58], [7.72, -0.72], [7.82, -0.82], [7.96, -0.86], [8.1, -0.82], [8.2, -0.72], [8.24, -0.58]]],
+          rings: [7.62], ribs: [], ribZ: [0, 0], r: 0.024, w: 0.03, p: 2.2,
+          front: [WIN, [[0, 0.74], [0, -0.18]], [[0, -0.18], [0.53, -0.18]], [[0.28, 0.64], [0.25, 0.9]]],
+          frontMetal: [CAP, LOW],
         }),
+        ...[1, -1].map((sd) => ovalWin(sd, 7.96, -0.58, 0.26, 0.19)),
+        ovalWin(1, 8.28, -Math.PI / 2, 0.15, 0.3),
         tag(H.disc(7.6, 1, 14), 'dark'),
-        // Burun ucunda Vickers K: küre yuvası ve namlu
-        tag(new THREE.SphereGeometry(0.075, 10, 6).translate(0, -0.03, 8.6), 'dark'),
-        tag(rod(v(0, -0.03, 8.4), v(0, -0.07, 8.88), 0.014, 5), 'dark'),
-        // Burnun yanlarında seyrüseferci pencereleri, kokpitin arkasında gözcü kubbesi
+        // Vickers K pencerenin tabanında: küre yuvası, namlu ve alev gizleyici; içeride tambur şarjör, ucunda halka nişangâh
+        tag(new THREE.SphereGeometry(0.06, sg(5), 5).translate(0, -0.12, 8.58), 'dark'),
+        tag(rod(v(0, -0.12, 8.3), v(0, -0.13, 9.0), 0.013, 5), 'dark'),
+        ...(DETAIL ? [
+          tag(new THREE.CylinderGeometry(0.022, 0.016, 0.1, 6).rotateX(Math.PI / 2).translate(0, -0.13, 8.98), 'dark'),
+          tag(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10).translate(0, -0.05, 8.36), 'dark'),
+          tag(new THREE.TorusGeometry(0.045, 0.005, 3, 10).translate(0, -0.06, 8.86), 'dark'),
+          // Pitot borusu burnun altında (L biçimli)
+          polyTube([v(0.22, -1.04, 7.2), v(0.22, -1.52, 7.2), v(0.22, -1.52, 7.5)], 0.012),
+        ] : []),
+        // Burnun yanlarında yuvarlak lumbuz, seyrüseferci camları (üçgen ve kare); gövdenin arkasında üç lumbuz
         ...[1, -1].flatMap((s) => [
-          tag(H.patch(s, 7.3, 7.12, 0.1, 0.32, 0.006), 'dark'),
-          tag(H.patch(s, 6.0, 5.55, -0.12, 0.2, 0.006), 'dark'),
-          tag(H.patch(s, 5.4, 5.0, -0.12, 0.2, 0.006), 'dark'),
-          ...[-6.6, -7.53, -8.48].map((z) => tag(H.patch(s, z + 0.1, z - 0.1, 0.17, 0.31, 0.006), 'dark')),
+          port(s, 7.28, 0.25, 0.12),
+          pane(s, [[5.96, -0.16], [5.42, -0.16], [5.42, 0.2]]),
+          pane(s, [[5.31, -0.1], [5.25, -0.16], [4.93, -0.16], [4.87, -0.1], [4.87, 0.14], [4.93, 0.2], [5.25, 0.2], [5.31, 0.14]]),
+          ...[-6.6, -7.53, -8.48].map((z) => port(s, z, 1.0, 0.1)),
         ]),
+        // Gözcü kubbesi (tek parça kalıp) ve tabanında halka
         tag(new THREE.SphereGeometry(0.24, sg(6), 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1).translate(0, 1.74, 3.29), 'glass'),
+        ...(DETAIL ? [tag(new THREE.TorusGeometry(0.242, 0.014, 4, sg(8)).rotateX(Math.PI / 2).translate(0, 1.745, 3.29), 'dark')] : []),
         // D/F halkası damla kaportada, iki kısa ayak üstünde
         body([[1.58,0],[1.54,0.06],[1.46,0.11],[1.36,0.135],[1.1,0.14],[0.92,0.11],[0.8,0.05],[0.74,0]], 5, { y: 2.06 }),
         mastRod(1.76, 1.36, 1.97, 1.36, 0.022),
@@ -10127,15 +10260,39 @@ function defineModel(key: string): ModelDef {
         // Anten direği kanadın üstünde; telleri iki dikey kuyruğun tepesine
         mastRod(1.76, -0.72, 2.42, -0.86, 0.02),
         ...[1, -1].map((s) => tag(rod(v(0, 2.41, -0.86), v(s * 4.36, 3.38, -9.75), 0.005, 3), 'dark')),
-        // Sırtta alçak Boulton Paul A (dört tüfek), kuyrukta Boulton Paul E (dört tüfek, iki yanda üst üste)
-        tag(new THREE.RingGeometry(0.6, 0.74, sg(10)).rotateX(-Math.PI / 2).translate(0, 1.769, -3.37), 'dark'),
-        ...turretDome(1.76, -3.37, 0.62, 0.8, [0, 2.02, -4.32], 0.08),
-        ...[1, -1].map((s) => tag(rod(v(s * 0.2, 1.98, -3.6), v(s * 0.2, 2.02, -4.32), 0.016, 5), 'dark')),
-        ...turretDome(1.3, -12.62, 0.53, 1.1, [0, 1.44, -13.55], 0.15, 1.06),
-        ...[1, -1].map((s) => tag(rod(v(s * 0.15, 1.2, -12.7), v(s * 0.15, 1.18, -13.55), 0.016, 5), 'dark')),
+        // Sırt tareti: bilezik ve üst halkası (gövde boyası), taret halkası, kubbe, çerçeveler, kalkan ve tüfekler
+        new THREE.CylinderGeometry(0.6, 0.63, 0.7, sg(16), 1, true).translate(0, MB - 0.35, MZ),
+        new THREE.RingGeometry(0.535, 0.61, sg(16)).rotateX(-Math.PI / 2).translate(0, MB + 0.002, MZ),
+        tag(new THREE.TorusGeometry(0.552, 0.028, 4, sg(14)).rotateX(Math.PI / 2).translate(0, MB + 0.01, MZ), 'dark'),
+        tag(new THREE.LatheGeometry(MP.map(([a, b]) => new THREE.Vector2(a, b)), sg(14)).translate(0, MB, MZ), 'glass'),
+        ...(DETAIL
+          ? [
+            ...Array.from({ length: 10 }, (_, k) => polyTube(MP.slice(0, 7).map((_, i) => mAt(i, (k / 10) * Math.PI * 2 + Math.PI / 10)), 0.011)),
+            ...[2, 4].map((i) => polyTube(Array.from({ length: 20 }, (_, k) => mAt(i, (k / 20) * Math.PI * 2)), 0.011, true)),
+          ]
+          : [polyTube(Array.from({ length: 10 }, (_, k) => mAt(2, (k / 10) * Math.PI * 2)), 0.014, true)]),
+        tag(new THREE.LatheGeometry(MP.slice(1, 6).map(([a, b]) => new THREE.Vector2(a * 1.012, b)), DETAIL ? 8 : 3, Math.PI - 0.75, 1.5).translate(0, MB, MZ), 'dark'),
+        ...[-0.19, -0.07, 0.07, 0.19].map((x) => tag(rod(v(x, 2.02, MZ - 0.4), v(x, 2.02, MZ - 1.0), 0.014, 5), 'dark')),
+        // Kuyruk tareti: cam kabuk; çerçeveler (önden görünüşte dikey ve yatay, yandan halkalar), altı metal kase, iki yanda
+        // tüfek yuvalarının metal şeridi; tüfekler iki yanda üst üste
+        aft(tag(new JetHull(TT, 2.6, 1).geo(10, [true, false]), 'glass')),
+        ...glazedNose(TT, {
+          rings: [12.62, 12.93], ribs: [], ribZ: [0, 0], w: 0.02, r: 0.018, p: 2.6,
+          front: [[[0.13, 0.99], [0.13, 1.76]], [[0, 1.62], [0.47, 1.62]], [[0, 1.36], [0.5, 1.36]]],
+          frontMetal: [[[0, 0.6], [0.6, 0.6], [0.6, 0.99], [0, 0.99]], [[0.31, 1.13], [0.6, 1.13], [0.6, 1.5], [0.31, 1.5]]],
+        }).map((g) => tag(aft(g), 'dark')),
+        ...[1, -1].flatMap((s) => [1.25, 1.4].map((y) => tag(rod(v(s * 0.36, y, -12.7), v(s * 0.36, y, -13.55), 0.016, 5), 'dark'))),
         RADOME.geo(10, [true, true]),
-        ...engine(IN, IN_TAIL),
-        ...engine(OUT, OUT_TAIL),
+        // Bomba bölmesi
+        tag(H.patch(1, BZ0, BZ1, BOT - BA, BOT + BA, 0.004), 'dark'),
+        ...[1, -1].flatMap((sd) => {
+          const a0 = sd > 0 ? BOT : BOT - BA;
+          const a1 = sd > 0 ? BOT + BA : BOT;
+          const hp = H.pt((BZ0 + BZ1) / 2, sd > 0 ? a1 : a0, 0.01, 1);
+          return joint(sd > 0 ? 'bayL' : 'bayR', [hp[0], hp[1], (BZ0 + BZ1) / 2], [H.patch(1, BZ0, BZ1, a0, a1, 0.012, -0.03, 3)], false, [0, 0, sd]);
+        }),
+        ...engine(IN, IN_TAIL, true),
+        ...engine(OUT, OUT_TAIL, false),
         ...planWing(WR, { xh: 0.74, span: [8.45, 14.7] }),
         ...rowFlap(WR, 0.85, 2.95, 0.74),
         ...rowFlap(WR, 4.5, 6.95, 0.74, 'flapD'),
@@ -10146,22 +10303,25 @@ function defineModel(key: string): ModelDef {
       ];
       // Burunda bombacı, sırt ve kuyruk taretlerinde nişancılar (pilot jetCanopy'nin kaydında)
       canopySink.push(
-        { z: 8.0, len: 0.8, h: 0.34, y: -0.35, w: 0.4, bubble: true, crew: true },
-        { z: -3.37, len: 0.7, h: 0.36, y: 1.45, w: 0.42, bubble: true, crew: true },
-        { z: -12.55, len: 0.7, h: 0.34, y: 1.0, w: 0.4, bubble: true, crew: true },
+        // Burundaki kayıt kısa ve dar: kokpit teknesinin köşesi daralan burnun yanından dışarı taşıyordu
+        { z: 7.92, len: 0.62, h: 0.34, y: -0.35, w: 0.32, bubble: true, crew: true },
+        { z: MZ, len: 0.7, h: 0.36, y: MB - 0.04, w: 0.42, bubble: true, crew: true },
+        { z: -12.55, len: 0.7, h: 0.36, y: 1.2, w: 0.4, bubble: true, crew: true },
       );
       return {
         solids,
         props: [{ z: IN[2] + 0.3, x: IN[0], y: IN[1], r: 1.98, blades: 3 }, { z: IN[2] + 0.3, x: -IN[0], y: IN[1], r: 1.98, blades: 3 }, { z: OUT[2] + 0.3, x: OUT[0], y: OUT[1], r: 1.98, blades: 3 }, { z: OUT[2] + 0.3, x: -OUT[0], y: OUT[1], r: 1.98, blades: 3 }],
         markZ: -5.8,
         markR: 0.62,
-        soot: [[IN[0] + 0.58, IN[1] - 0.62, IN[2] - 3.1, 1.8], [OUT[0] + 0.58, OUT[1] - 0.62, OUT[2] - 3.1, 1.8]],
+        // Is izi egzozun aşağı kıvrık ağzından (EX_OUT, sol yan)
+        soot: [IN, OUT].map(([x, y, z]): [number, number, number, number] => [x + 0.68 + EX_OUT(1)[0], y - 0.4 + EX_OUT(1)[1], z + EX_OUT(1)[2], 1.6]),
         ownMast: true,
+        ownPitot: true,
         flushGuns: true,
         lights: [
           { p: [15.79, 1.117, -0.42], kind: 'red' },
           { p: [-15.79, 1.117, -0.42], kind: 'green' },
-          { p: [0, 0.56, -13.05], kind: 'white' },
+          { p: [0, 0.86, -13.1], kind: 'white' },
           { p: [10.0, 0.4, 0.98], kind: 'landing' },
         ],
       };
@@ -11890,10 +12050,42 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     ...[1, -1].flatMap((sd) => joint(sd > 0 ? 'kapakL' : 'kapakR', [sd * (2.2 + 0.26), -1.15, 0],
       [-0.26, 0.26].map((d) => legFairing(sd * 2.2 + d, [[1.85, -1.13], [1.05, -1.16], [1.1, -1.38], [1.3, -1.48], [1.78, -1.44]])), false, [0, 0, 1])),
   ];
-  // Halifax: çatallı Messier bacağı naselin altında, teker kanadın hücum kenarının önünde; geriye nasele toplanır
-  if (kind === 'halifax') return propGear({
-    top: [3.73, -0.5, 1.72], axle: [3.73, -2.155, 1.95], rw: 0.76, tw: 0.34, dx: 0, back: true, stays: [{ k: 0.42, to: [3.73, -0.62, 0.5] }],
-  });
+  // Halifax B.III: Messier ana takımı, tekerin iki yanında birer amortisörlü bacak, tekerin üstünde kayıtla bağlı; geriye nasele
+  // toplanır (lastiğin altı açıkta kalır, kapak yok). Bacaktan arkaya çapraz toplama dikmeleri. Aks yeri eskisi (gearHeight aynı)
+  if (kind === 'halifax') {
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const X = 3.73;
+    const AY = -2.155;
+    const AZ = 1.95;
+    const TZ = 1.72;
+    const HL = 0.46;
+    const TOP = -0.68;
+    // Uçlar sol yanda oturtulur, sağa aynalanır
+    const legX = [X - HL, X + HL];
+    const legTop = legX.map((x) => seatEnd(v(x, TOP, TZ), v(x, AY, AZ)));
+    const strutEnd = legX.map((x) => seatEnd(v(x, -0.82, 0.6), v(x, -1.85, AZ - 0.04)));
+    const exp = pistonLen(TOP - AY);
+    const out: Geo[] = [];
+    for (const s of [1, -1]) {
+      const mir = (p: THREE.Vector3) => v(s * p.x, p.y, p.z);
+      const tops = legTop.map(mir);
+      const axles = legX.map((x) => v(s * x, AY, AZ));
+      const on = (i: number, y: number) => tops[i].clone().lerp(axles[i], (tops[i].y - y) / (tops[i].y - AY));
+      const ends = strutEnd.map(mir);
+      for (const p of tops) notePoint(p, 'leg');
+      for (const p of ends) notePoint(p, 'stay');
+      const parts = [
+        ...tops.flatMap((p, i) => oleo(p, axles[i], 0.085, exp)),
+        rod(axles[0], axles[1], 0.05, 6),
+        ...wheelParts(0.76, 0.42, s * X, AY, AZ),
+        gearShade(rod(on(0, -1.31), on(1, -1.31), 0.05, 6), 'paint'),
+        // Toplama dikmeleri yalnız ayrıntılı modelde
+        ...(DETAIL ? [0, 1].map((i) => gearShade(rod(on(i, -1.85), ends[i], 0.035, 5), 'paint')) : []),
+      ];
+      out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * X, TOP, TZ], parts.map((g) => tag(g, 'dark')), false, [-s, 0, 0]));
+    }
+    return out;
+  }
   if (kind === 'whirlwind') return [
     ...propGear({ top: [1.9, -0.75, 1.15], axle: [1.9, -1.8, 1.25], rw: 0.38, tw: 0.2, dx: 0, back: true, stays: [{ k: 0.42, to: [1.9, -0.8, 0.5] }] }),
     ...[1, -1].flatMap((sd) => joint(sd > 0 ? 'kapakL' : 'kapakR', [sd * (1.9 + 0.3), -1.24, 0],

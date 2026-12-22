@@ -2041,7 +2041,7 @@ const DEFS: AircraftDef[] = [
     roll: [18, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
     guns: [],
     turrets: [
-      turret('Burun (Vickers K)', [0, -0.03, 8.62], 0, 45, [-45, 25], gun('vgo', 1, 400)),
+      turret('Burun (Vickers K)', [0, -0.12, 8.6], 0, 45, [-45, 25], gun('vgo', 1, 400)),
       turret('Sırt (Boulton Paul A, dörtlü)', [0, 1.95, -3.37], 180, 175, [3, 80], gun('mg77', 4, 1000), true),
       turret('Kuyruk (Boulton Paul E, dörtlü)', [0, 1.3, -12.62], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
     ],

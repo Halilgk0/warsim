@@ -88,8 +88,11 @@ STYLES = {
     # 24 × 27 inç) yalnız dikey kuyrukların dış yüzünde, yatay kuyruk hizasında
     'lancaster': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.65, fin_upper=0.0, walk_both=True, spec=0.2, wear=0.3,
                       fin_flash=(0.455, 1.145, -7.775, -7.165, False), fin_face=True),
-    # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night)
-    'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
+    # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night);
+    # naselin yanları ve hava kanalları da Night. 640. Filo'nun 1945 gündüz akınları işareti: dikey kuyrukların sabit kısmında
+    # siyah-sarı dama (B.III Series II; Gunston), C tipi kuyruk bayrağı damanın iki sırasında, iki yüzde. Yıpranmış servis boyası
+    'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.45, fin_upper=0.0, walk_both=True, spec=0.2, wear=0.4,
+                    fin_check=(-0.312, 3.45, -10.53, -9.6, 3, 0x232427, 0xD8B63C), fin_flash=(1.858, 2.478, -10.53, -9.6, True), fin_face=True),
     # Sea Fury FB.11: Extra Dark Sea Grey üst yarı, Sky yanların altı ve altlar
     'seafury': dict(scheme='plain', top=0x434B50, under=0xC4C8A4, demarc=0.05, cowl=0.5),
     # Alman bombardıman ve pike: RLM 70 / 71 kıymık, RLM 65 alt
