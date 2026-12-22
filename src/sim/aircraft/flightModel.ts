@@ -196,7 +196,8 @@ export function gearHeight(spec: AircraftSpec): number {
   // Hs 123 çizimden: ana teker pervane ekseninin 2,00 m altında; 13,9° kuyruk üstü duruşta 1,86
   if (spec.id === 'hs123a1') return 1.93;
   if (spec.id === 'b17g') return 2.25;
-  if (spec.id === 'lancaster') return 3.19;
+  // Lancaster çizimden: ana teker düz duruşta model ekseninin 3,78 m, 9,2° kuyruk üstü duruşta 3,05 m altında (ikisinin ortası)
+  if (spec.id === 'lancaster') return 3.41;
   // A-20G çizimden: düz duruşta tekerlerin altı model ekseninin 2,14 m altında
   if (spec.id === 'a20g') return 2.14;
   if (spec.id === 'a26b') return 2.16;

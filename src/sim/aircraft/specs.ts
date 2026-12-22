@@ -1988,9 +1988,9 @@ const DEFS: AircraftDef[] = [
     roll: [18, 280, 280], tactic: 'turn', tailDragger: true, gOnset: 2, visualRange: 6000,
     guns: [],
     turrets: [
-      turret('Burun (FN5, çift)', [0, 0.77, 10.65], 0, 60, [-40, 40], gun('mg77', 2, 1000), true),
-      turret('Sırt (FN50, çift)', [0, 1.19, -3.73], 180, 175, [3, 80], gun('mg77', 2, 1000), true),
-      turret('Kuyruk (FN20, dörtlü)', [0, 0.17, -10.4], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
+      turret('Burun (FN5, çift)', [0, 0.4, 10.75], 0, 60, [-40, 40], gun('mg77', 2, 1000), true),
+      turret('Sırt (FN50, çift)', [0, 1.5, -3.3], 180, 175, [3, 80], gun('mg77', 2, 1000), true),
+      turret('Kuyruk (FN20, dörtlü)', [0, 0.55, -10.9], 180, 45, [-45, 45], gun('mg77', 4, 2500), true),
     ],
     loadouts: [bombs('lb1000x14', '14 × 1000 lb', BOMBS.lb1000, 14, 0)],
     buildTime: 420, cruiseAlt: 6000, vmaxKmh: 454, vmaxAlt: 5600,
