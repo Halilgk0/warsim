@@ -445,8 +445,8 @@ export class Modals {
       case 'fab-dest': {
         const fac = g.world.structures.find((x) => x.id === this.factoryId);
         const base = g.world.airbaseById(Number(b.dataset.id));
-        if (fac?.factory && base) {
-          fac.factory.deliverTo = base.s.id;
+        // çok oyunculu: sonuç sonra gelir
+        if (fac?.factory && base && g.issue({ op: 'deliverTo', factory: fac.id, base: base.s.id }).ok) {
           g.toast(L(`${fac.name}: uçaklar ${base.s.name} hangarına gidecek`, `${fac.name}: aircraft will go to the ${base.s.name} hangar`));
         }
         this.render();
@@ -464,17 +464,13 @@ export class Modals {
           return;
         }
         const act = b.dataset.act;
+        const id = b.dataset.id!;
         // Toplu üretim: seçili adet kadar sipariş; düğme yetmediğinde zaten kapalı
-        if (act === 'fab-add') for (let i = qtyOf(b.dataset.id!); i > 0 && g.world.orderAircraft(s, b.dataset.id!); i--);
-        else if (act === 'fab-add-gun') for (let i = qtyOf(b.dataset.id!); i > 0 && g.world.orderGun(s, b.dataset.id as AAWeaponId); i--);
-        else if (act === 'fab-del-gun') g.world.cancelGun(s, b.dataset.id as AAWeaponId);
-        else {
-          for (let i = s.factory.queue.length - 1; i >= 0; i--) {
-            if (s.factory.queue[i].specId !== b.dataset.id) continue;
-            g.world.cancelOrder(s, i);
-            break;
-          }
-        }
+        if (act === 'fab-add') g.issue({ op: 'orderAircraft', factory: s.id, spec: id, n: qtyOf(id) });
+        else if (act === 'fab-add-gun') g.issue({ op: 'orderGun', factory: s.id, gun: id as AAWeaponId, n: qtyOf(id) });
+        else if (act === 'fab-del-gun') g.issue({ op: 'cancelGun', factory: s.id, gun: id as AAWeaponId });
+        // Bu türün en son siparişi
+        else g.issue({ op: 'cancelOrder', factory: s.id, spec: id });
         this.next = 0;
         this.update();
         return;
@@ -504,9 +500,9 @@ export class Modals {
           sellArm.spec = '';
           const avail = gun ? g.world.teams[g.playerTeam].gunStock[id as AAWeaponId] ?? 0 : readyCount(g, g.playerTeam, id);
           const want = Math.max(1, Math.min(avail, sellQty.get(key) ?? 1));
-          let sold = 0;
-          if (gun) while (sold < want && g.world.disposeGun(g.playerTeam, id as AAWeaponId)) sold++;
-          else while (sold < want && g.world.disposeAircraft(g.playerTeam, id)) sold++;
+          const r = gun ? g.issue({ op: 'disposeGun', gun: id as AAWeaponId, n: want }) : g.issue({ op: 'disposeAircraft', spec: id, n: want });
+          // çok oyunculu: sonuç sonra gelir
+          const sold = r.n ?? 0;
           sellQty.set(key, 1);
           if (sold && !g.world.economyEnabled) g.toast(gun ? L(`${sold} top elden çıkarıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} scrapped.`) : L(`${sold} uçak elden çıkarıldı.`, `${sold} aircraft scrapped.`));
           else if (sold) g.toast(gun ? L(`${sold} top satıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} sold.`) : L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
@@ -539,7 +535,8 @@ export class Modals {
         return;
       case 'pit-put': {
         const s = g.world.structures.find((x) => x.id === this.pit?.id);
-        if (s && this.pit && g.world.installGun(s, this.pit.slot, b.dataset.id as AAWeaponId)) this.close();
+        // çok oyunculu: sonuç sonra gelir
+        if (s && this.pit && g.issue({ op: 'installGun', id: s.id, slot: this.pit.slot, gun: b.dataset.id as AAWeaponId }).ok) this.close();
         return;
       }
       case 'town-treasury':
@@ -563,7 +560,8 @@ export class Modals {
         break;
       case 'mk-refill': {
         // Basic sandbox mode: kasa başta girilen paraya tamamlanır
-        const add = this.game.world.refillMoney(this.game.playerTeam);
+        // çok oyunculu: sonuç sonra gelir
+        const add = this.game.issue({ op: 'refill' }).n ?? 0;
         if (add > 0) this.game.toast(L(`Kasa yenilendi: +${fmtMoney(add)}`, `Treasury refilled: +${fmtMoney(add)}`));
         this.render();
         break;
@@ -586,8 +584,9 @@ export class Modals {
         const base = w.airbaseById(this.marketBase ?? -1) ?? w.airbasesOf(g.playerTeam).find((x) => x.s.active);
         if (!base) return;
         this.marketBase = base.s.id;
-        const err = w.buyOffer(g.playerTeam, Number(b.dataset.id), base, 1);
-        this.marketMsg = err ?? '';
+        const r = g.issue({ op: 'buyOffer', offer: Number(b.dataset.id), base: base.s.id, n: 1 });
+        // çok oyunculu: sonuç sonra gelir
+        this.marketMsg = r.ok ? '' : r.reason ?? '';
         this.render();
         return;
       }
@@ -595,7 +594,7 @@ export class Modals {
         const w = g.world;
         const base = w.airbaseById(this.marketBase ?? -1) ?? w.airbasesOf(g.playerTeam).find((x) => x.s.active);
         const af = base ? sellCandidate(base, b.dataset.spec!) : null;
-        if (base && af) w.sellAirframe(base, af);
+        if (base && af) g.issue({ op: 'sellAirframe', base: base.s.id, airframe: af.id });
         this.marketMsg = '';
         this.render();
         return;
@@ -603,8 +602,7 @@ export class Modals {
       case 'tech': {
         const r = g.world.teams[g.playerTeam].research;
         const id = b.dataset.id!;
-        if (r.isQueued(id) || r.isActive(id)) r.cancel(id);
-        else r.enqueue(id);
+        g.issue(r.isQueued(id) || r.isActive(id) ? { op: 'researchCancel', id } : { op: 'research', id });
         this.render();
         return;
       }
@@ -615,7 +613,7 @@ export class Modals {
     const rep = e.target as HTMLInputElement;
     if (rep.dataset.act === 'fab-repeat') {
       const fac = this.game.world.structures.find((x) => x.id === this.factoryId);
-      if (fac?.factory) fac.factory.repeat = rep.checked;
+      if (fac?.factory) this.game.issue({ op: 'factoryRepeat', factory: fac.id, on: rep.checked });
       return;
     }
     const el = e.target as HTMLInputElement | HTMLSelectElement;

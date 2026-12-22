@@ -17,6 +17,8 @@ import type { BeltDef } from './ammo';
 import type { HitZone } from './hitbox';
 import { clamp } from '../../core/math';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { rnd } from '../rng';
 
 export type DamagePart = 'structure' | 'engine' | 'controls' | 'wings' | 'fuel' | 'pilot';
 
@@ -103,7 +105,7 @@ function zoneWeights(ac: Aircraft, zone: HitZone, along: number): Weights {
 function pick(w: Weights): DamagePart {
   let total = 0;
   for (const k in w) total += w[k as DamagePart];
-  let r = Math.random() * total;
+  let r = rnd() * total;
   for (const k in w) {
     r -= w[k as DamagePart];
     if (r <= 0) return k as DamagePart;
@@ -135,7 +137,7 @@ const SPLASH = 0.22;
 
 /** Yapı ölçeği: avcıda ~1–1,3, Bf 110'da ~2, orta bombardımanda ~4, ağır bombardımanda ~8. */
 function structScale(span: number): number {
-  return Math.max(1, span / 11) ** 2;
+  return dm.pow(Math.max(1, span / 11), 2);
 }
 
 /**
@@ -160,7 +162,7 @@ export function hasSealedTanks(ac: Aircraft): boolean {
 }
 
 /** 1 − e^(−x): küçük isabette küçük, büyük isabette 1'e yaklaşan ihtimal. */
-const chance = (x: number) => 1 - Math.exp(-x);
+const chance = (x: number) => 1 - dm.exp(-x);
 
 function armorFactor(armor: number, caliber: Caliber): number {
   if (caliber === 'small') return 1 - armor;
@@ -208,20 +210,20 @@ export function applyHit(
     case 'structure':
       ac.hp -= a * K.structure;
       // Bomba yükü dolu uçağa top isabeti
-      if (ac.bombCount > 0 && Math.random() < 0.06 * blast) explode = true;
+      if (ac.bombCount > 0 && rnd() < 0.06 * blast) explode = true;
       break;
     case 'engine': {
-      const i = Math.floor(Math.random() * dmg.engines.length);
+      const i = Math.floor(rnd() * dmg.engines.length);
       const before = dmg.engines[i];
       dmg.engines[i] = clamp(before + a * K.engine, 0, 1);
       ac.hp -= a * 0.45 * K.structure;
       if (before < 1 && dmg.engines[i] >= 1) event = s.engines > 1 ? L(`${i + 1}. motor durdu`, `engine ${i + 1} out`) : L('motor durdu', 'engine out');
       // Çok motorlu uçağın motor yangın söndürücüsü vardır
-      if (dmg.fire <= 0 && Math.random() < chance(a * K.engineFire * fireMul) * (s.engines > 1 ? 0.6 : 1)) {
+      if (dmg.fire <= 0 && rnd() < chance(a * K.engineFire * fireMul) * (s.engines > 1 ? 0.6 : 1)) {
         dmg.fire = 0.01;
         dmg.fireSource = 'engine';
         event = L('motor yanıyor!', 'engine on fire!');
-      } else if (s.engine.kind !== 'jet' && Math.random() < (s.engine.kind === 'inline' ? 0.45 : 0.15)) {
+      } else if (s.engine.kind !== 'jet' && rnd() < (s.engine.kind === 'inline' ? 0.45 : 0.15)) {
         // Sıvı soğutmalı motorun radyatörü tek mermiyle delinebilir; radyal motorda yağ hattı daha korunaklı
         if (dmg.coolant <= 0) event = s.engine.kind === 'inline' ? L('radyatör delindi, soğutma sıvısı kaçırıyor', 'radiator holed, losing coolant') : L('yağ kaçırıyor', 'losing oil');
         dmg.coolant += a * K.coolant;
@@ -242,8 +244,8 @@ export function applyHit(
       // Top mermisi depoda: anında infilak ihtimali (boşalan depodaki buhar daha tehlikeli)
       const vapor = 1 + 0.6 * (1 - ac.fuel / Math.max(ac.fuelCap, 1));
       // Büyük uçağın deposu (geniş kanat) tek mermiyle uçağı parçalamaz: yangın çıkar, anında infilak daha seyrek
-      if (Math.random() < (0.65 * blast * seal * vapor) / Math.sqrt(sz)) explode = true;
-      else if (dmg.fire <= 0 && Math.random() < chance(a * K.fuelFire * seal * fireMul)) {
+      if (rnd() < (0.65 * blast * seal * vapor) / Math.sqrt(sz)) explode = true;
+      else if (dmg.fire <= 0 && rnd() < chance(a * K.fuelFire * seal * fireMul)) {
         dmg.fire = 0.01;
         dmg.fireSource = 'fuel';
         event = L('yakıt deposu yanıyor!', 'fuel tank on fire!');
@@ -256,13 +258,13 @@ export function applyHit(
       ac.hp -= a * 0.3 * K.structure;
       // Kokpite isabet her zaman pilotu vurmaz. Top mermisi çoğunlukla öldürür ya da ağır yaralar; yaralı pilot
       // ikinci isabette ölebilir. Kalabalık mürettebatlı uçakta ikinci pilot devralır: ölüm uçağı düşürmez sayılır.
-      if (Math.random() < chance(a * K.pilot)) {
+      if (rnd() < chance(a * K.pilot)) {
         const crewed = s.crew >= 3 ? 0.3 : 1;
         const lethal = (caliber === 'cannon' ? 0.5 : 0.3) * crewed;
-        if (dmg.pilot === 0 && Math.random() >= lethal) {
+        if (dmg.pilot === 0 && rnd() >= lethal) {
           dmg.pilot = 1;
           event = s.crew >= 3 ? L('mürettebat yaralandı', 'crew wounded') : L('pilot yaralandı', 'pilot wounded');
-        } else if (dmg.pilot === 0 || Math.random() < 0.6 * crewed) {
+        } else if (dmg.pilot === 0 || rnd() < 0.6 * crewed) {
           dmg.pilot = 2;
         }
       }
@@ -278,7 +280,7 @@ export function applyHit(
   else if (ac.hp <= 0) {
     // Ağır son isabet (ör. 30 mm, flak) gövdeyi tek seferde dağıtır
     const overkill = hpBefore - ac.hp > ac.hpMax * 0.18 || ac.hp < -ac.hpMax * 0.15;
-    if (overkill || Math.random() < 0.7) {
+    if (overkill || rnd() < 0.7) {
       explode = true;
       fatal = 'havada parçalandı';
     } else fatal = 'parçalandı';

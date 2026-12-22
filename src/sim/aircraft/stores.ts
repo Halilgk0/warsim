@@ -8,6 +8,7 @@
 
 import type { AircraftSpec, BombDef, GunSpec, Loadout, Placement, RocketDef } from './specs';
 import { L, terms } from '../../i18n';
+import * as dm from '../dmath';
 
 /** Askı, mühimmat ve hazır yük adları İngilizcede (uzun ifadeler önce). */
 export const storeName = terms([
@@ -142,7 +143,7 @@ export const ROCKETS: Record<string, RocketDef> = {
   hvar: { name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, mass: 64 },
 };
 
-const bombDrag = (kg: number) => 0.006 + 0.05 * Math.pow(kg / 1000, 0.75);
+const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
 const bomb = (id: string, name: string, short: string, def: BombDef, families: Family[], requires?: string[]): StoreDef => ({
   id, name, short, kind: 'bomb', mass: def.mass, drag: bombDrag(def.mass), families, bomb: def, requires,
 });
@@ -199,14 +200,14 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
     id: 'pod101', name: 'MK 101 top gondolu', short: '30 mm gondol', kind: 'gunpod', mass: 230, drag: 0.035, families: DE,
     gun: {
       name: '30 mm MK 101 (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 250 / 60, damage: 18, muzzleVel: 760, dispersion: 0.018, range: 750, ammo: 30,
+      rate: 250 / 60, damage: 18, muzzleVel: 760, dispersion: 0.018, range: 750, ammo: 30, type: 'mk101', count: 1, rpm: 250,
     },
   },
   {
     id: 'pod151', name: 'MG 151/20 top gondolu', short: '20 mm gondol', kind: 'gunpod', mass: 135, drag: 0.03, families: DE,
     gun: {
       name: '20 mm MG 151/20 (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 700 / 60, damage: 6, muzzleVel: 790, dispersion: 0.017, range: 700, ammo: 135,
+      rate: 700 / 60, damage: 6, muzzleVel: 790, dispersion: 0.017, range: 700, ammo: 135, type: 'mg151', count: 1, rpm: 700,
     },
   },
   // Vickers S (Hurricane IID ve IV; Vickers 40 mm Class S gun, wikipedia): kanat altında 40 mm tanksavar topu, 15 mermilik
@@ -215,7 +216,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
     id: 'podvs', name: 'Vickers S top gondolu', short: '40 mm gondol', kind: 'gunpod', mass: 190, drag: 0.035, families: ['uk'],
     gun: {
       name: '40 mm Vickers S (gondol)', caliber: 'cannon', mount: 'pod', x: 0, paired: false,
-      rate: 100 / 60, damage: 22, muzzleVel: 570, dispersion: 0.015, range: 800, ammo: 15,
+      rate: 100 / 60, damage: 22, muzzleVel: 570, dispersion: 0.015, range: 800, ammo: 15, type: 'vickerss', count: 1, rpm: 100,
     },
   },
 ].map((s) => {
@@ -924,14 +925,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'jp800', name: '1 × No. 80', place: [P('c', 'jp800')] },
     ],
   },
+  // B-17E: normal yük 4.200 lb (1.905 kg); bölmenin iki yanındaki raflar
   b17g: {
-    maxLoad: 2800,
-    hardpoints: [hp('a', 'Bomba bölmesi (sol)', 'bay', 1, 12, 1362, ['bomb']), hp('b', 'Bomba bölmesi (sağ)', 'bay', 1, 12, 1362, ['bomb'])],
+    maxLoad: 1905,
+    hardpoints: [hp('a', 'Bomba bölmesi (sol)', 'bay', 1, 10, 910, ['bomb']), hp('b', 'Bomba bölmesi (sağ)', 'bay', 1, 10, 910, ['bomb'])],
     presets: [
-      { id: 'lb500x12', name: '12 × 500 lb', place: [P('a', 'lb500', 6), P('b', 'lb500', 6)] },
-      { id: 'lb1000x6', name: '6 × 1000 lb', place: [P('a', 'lb1000', 3), P('b', 'lb1000', 3)] },
-      { id: 'lb100x24', name: '24 × 100 lb (alan)', place: [P('a', 'lb100', 12), P('b', 'lb100', 12)] },
-      { id: 'mix', name: '3 × 1000 lb + 6 × 500 lb', place: [P('a', 'lb1000', 3), P('b', 'lb500', 6)] },
+      { id: 'lb500x8', name: '8 × 500 lb', place: [P('a', 'lb500', 4), P('b', 'lb500', 4)] },
+      { id: 'lb1000x4', name: '4 × 1000 lb', place: [P('a', 'lb1000', 2), P('b', 'lb1000', 2)] },
+      { id: 'lb100x20', name: '20 × 100 lb (alan)', place: [P('a', 'lb100', 10), P('b', 'lb100', 10)] },
+      { id: 'mix', name: '2 × 1000 lb + 4 × 500 lb', place: [P('a', 'lb1000', 2), P('b', 'lb500', 4)] },
     ],
   },
   canberra: {
@@ -958,7 +960,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // ---------------------------------------------------------- son pervaneliler
   seafury: {
-    maxLoad: 1000, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.3 }), R(6, { at: 0.6 })],
+    maxLoad: 1000, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.42 }), R(6, { at: 0.6 })],
     presets: [
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
@@ -977,7 +979,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   f4u4: {
-    maxLoad: 1800, hardpoints: [C(454, ['bomb', 'tank']), W(454, ['bomb', 'tank'], 1, { at: 0.24 }), R(4, { at: 0.6 })],
+    maxLoad: 1800, hardpoints: [C(454, ['bomb', 'tank']), W(454, ['bomb', 'tank'], 1, { at: 0.18 }), R(4, { at: 0.6 })],
     presets: [
       { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank300')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },

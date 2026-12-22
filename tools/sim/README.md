@@ -1,8 +1,17 @@
 # Başsız simülasyon betikleri
 
 `npm run sim:*` komutlarının yanında, tek seferlik ölçüm betikleri. Hepsi `node tools/sim/calistir.mjs <ad> [argümanlar]` ile derlenip çalışır
-(esbuild paketi `tools/sim/.out`, git dışı). Simülasyon `Math.random` kullandığı için sonuçlar koşudan koşuya oynar: değişiklik kararı için
-birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --detach <klasör> <commit>` ile al, betiğin içe aktarma yolunu ona çevir).
+(esbuild paketi `tools/sim/.out`, git dışı). Simülasyonun rastgeleliği dünyanın tohumlu üretecinden (`new World(tohum)`, `src/sim/rng.ts`);
+tohum verilmezse `Math.random`'dan alınır, sonuçlar koşudan koşuya oynar (betik `Math.random`'ı tohumlarsa koşu tekrarlanır). Değişiklik kararı
+için birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --detach <klasör> <commit>` ile al, betiğin içe aktarma yolunu ona çevir).
+
+Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her motorda bit bit aynı dünya):
+
+| Betik | Ne ölçer |
+|---|---|
+| `ikiz` | `[dakika (60)] [bot (4)] [tohum (1)] [kayıt dk (30; 0 yok)] [dilim (1)] [harita]`: aynı süreçte aynı tohumlu iki dünya (A, B; sırayla `dilim` adım ilerler), dakikada bir dünya özeti (`sim/stateHash.ts`); ayrışınca ayrışan bölümler. Kayıt dakikasında B ve C, A'nın JSON kaydından yüklenir: B ile C hep aynı kalmalı (çok oyunculuda yeniden eşleme), A'dan ayrışmaları kaydın kaybettiğini gösterir (havadaki uçaklar, kollar, mermiler). Bağlam dışı rastgelelik ya da kimlik hata atar. Ayrışırsa çıkış 1 |
+| `dmath_dene` | `[girdi sayısı (2000000)] [işlev…]`: `sim/dmath.ts` Node'un `Math.*`'ıyla bit bit (ayrışan sayısı, en büyük ULP) ve işlev başına çıktı özeti |
+| `motorlar.mjs` | `node tools/sim/motorlar.mjs [dmath girdi sayısı] [motorlar] [dakika] [tohum] [bot]` (calistir'siz; playwright-core `tools/rec`'te ya da `PLAYWRIGHT_CORE`): dmath özetleri ve botlu harekâtın dakika dakika dünya özeti Node, Chromium, Chrome, Firefox ve WebKit'te (motor adına `:en` eki: İngilizce sayfa). Hepsi aynı olmalı |
 
 | Betik | Ne ölçer |
 |---|---|
@@ -31,5 +40,6 @@ birkaç koşu ve eski kodla yan yana ölçüm (eski kodu `git worktree add --det
 | `sandbox_kural` | `[dakika (90)] [tohum (7)]`: sandbox kuralları, her biri kapalı hâliyle karşılaştırılır: bot davranışları (barışçıl kalkmaz ve üretmez, savunmacı baskın yapmaz ve yalnız avcı üretir, saldırgan normalden erken ve kalabalık saldırır), sınırsız yakıt ve mermi, anında onarım, her şey bedava (botlar dahil), sonsuz oyun. Kalan denetim varsa çıkış 1 |
 | `sandbox_donem` | `<bölüm> [seçenekler]`: sandbox'ın başlangıç dönemleri, kasa yenileme ve personel anahtarı. `baslangic` (her dönem × ülke: filo, araştırma, para, maden), `kasa`, `personel`, `kayit` (yeni ve eski kayıt), `ucus [dönem] [ülke]` (dönem filosu kalkar, vurur, iner), `botlar <dk> <dönem> <tohum>` (beş ülkenin botları: kazanç, filo, düşürme, elenme; JSON), `mac <hazır maç> <dönem> <dk> <tohum>` (hazır maç uzun sürünce: 30 dk'da bir yapı, filo, havadaki uçak, oyun dakikasının hesap süresi, elenme). Aynı betiği aynı anda birkaç kez başlatma: ortak paketi ezer, `.out`'taki kopyayı koştur |
 | `gorunum_tablosu` | Görünümlerin sabit listesi (`net/looks.ts`) uçak kataloğuyla ve görünüm tanımlarıyla (`skins.ts`) uyuşuyor mu; günlük mağazanın dörtlüleri (`net/shop.ts`): her gün dört ayrı uçak, nadirlik dağılımı, yenilemenin dörtlüsü ilkinden farklı (hata varsa çıkış kodu 1) |
+| `komut` | Oyuncu komutları (`src/sim/commands.ts`, çok oyunculu kilit adım): her komut JSON'dan geçerek çalışır; geçerli komut işini yapar, bozuk, bayat ya da başkasının nesnesine dokunan komut reddedilir ve dünyanın tam özeti değişmez. Harekât, sandbox ve it dalaşı (hava emirleri); komut eklenince ya da kuralı değişince buraya da ekle. Kalan denetim varsa çıkış 1 |
 
 `npm run sim:bench`, `sim:hits`, `sim:flak`, `sim:ceiling` ayrı betiklerdir (package.json).

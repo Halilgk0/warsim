@@ -1,5 +1,5 @@
-// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: yılbaşı habercisi (radarda kanatsız
-// temas), destekçi paketi, soğuk hava dalgası (hava haritası), Basic sandbox modu (harekât emri), geri bildirim
+// Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: günlük görevler (anahtar ve yılbaşı
+// görünümleri), destekçi paketi, arkadaşlarla oyna (çok oyunculu oda), bilgisayar uygulaması (yalnız bilgisayardaki tarayıcıda), Basic sandbox modu (harekât emri), geri bildirim
 // (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), yine sandbox (başlangıç dönemi), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
@@ -14,7 +14,10 @@
 // ve seçilen oyun hızı olduğu gibi kalır; reklam yalnız üstte bir katmandır. Tuşlar, dokunuşlar ve geri tuşu reklamda kalır.
 
 import { accountTier, currentAccount } from '../persist';
-import { IN_PLAY_APP } from '../platform';
+import { QUESTS_ON } from '../questTracker';
+import { questView } from '../questStore';
+import { questMarksTitle, questsReady } from './quests';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { SPECS } from '../sim/aircraft/specs';
@@ -33,11 +36,15 @@ import { SUPPORT_ON } from './support';
  * 2026-12-11 (kullanıcı kararı): Japon uçakları ve beş hangar tanıtımları kalktı, yerine yılbaşı habercisi (radar)
  * ve soğuk hava dalgası (cold) geldi; ikisi arka arkaya gelmesin diye araya destekçi paketi girer.
  * 2026-12-15 (kullanıcı kararı): Basic sandbox modunun iki tanıtımı (order, era) eklendi, aralarında başka iki tanıtım var.
+ * 2026-12-21 (kullanıcı kararı, kış yayını): radar ve soğuk hava kalktı (sandık yok, kış geldi); yerlerine günlük görev hatırlatıcısı
+ * (quests) ve arkadaşlarla oyna (friends). Sıra uzunluğu aynı: kayıtlı sıra numarası (`warsim.reklam` next) geçerli kalır.
+ * 2026-12-22 (kullanıcı isteği): bilgisayar uygulaması (desktop); yalnız bilgisayardaki tarayıcıda (desktopAd), sıra bir uzadı.
  */
 const KINDS = [
-  { id: 'radar', buy: false },
+  { id: 'quests', buy: false },
   { id: 'support', buy: true },
-  { id: 'cold', buy: false },
+  { id: 'friends', buy: false },
+  { id: 'desktop', buy: false },
   { id: 'order', buy: false },
   { id: 'feedback', buy: false },
   { id: 'canyon', buy: false },
@@ -51,6 +58,8 @@ export interface AdHooks {
   /** Destekçi paketi; level verilirse o seviye seçili açılır. */
   support(level?: number): void;
   feedback(): void;
+  /** Günlük görevler penceresi (misafire giriş orada). */
+  quests(): void;
 }
 
 const KEY = 'warsim.reklam';
@@ -188,7 +197,10 @@ export class AdBox {
   private show(): void {
     // Sıradaki tür (Play uygulamasında satın almaya yönlendirenler atlanır)
     let i = this.state.next % KINDS.length;
-    for (let n = 0; n < KINDS.length && IN_PLAY_APP && KINDS[i].buy; n++) i = (i + 1) % KINDS.length;
+    // (görevler yalnız görevlerin açık olduğu sitede)
+    const skip = (k: (typeof KINDS)[number]) =>
+      (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd());
+    for (let n = 0; n < KINDS.length && skip(KINDS[i]); n++) i = (i + 1) % KINDS.length;
     this.state.next = i + 1;
     const kind: Kind = KINDS[i].id;
     const ad = this.content(kind);
@@ -244,8 +256,12 @@ export class AdBox {
   private content(kind: Kind): { html: string; label: string; run: () => void } {
     const buy = L('Destekçi ol', 'Become a supporter');
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
-    if (kind === 'radar') return { html: this.radar(), label: L('Takipteyim', 'I’m tracking it'), run: () => {} };
-    if (kind === 'cold') return { html: this.cold(), label: L('Atkımı aldım', 'Got my scarf'), run: () => {} };
+    if (kind === 'quests') return { html: this.quests(), label: L('Görevlere bak', 'See my quests'), run: () => this.hooks.quests() };
+    if (kind === 'friends') return { html: this.friends(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
+    if (kind === 'desktop') {
+      const url = `${import.meta.env.BASE_URL}indir/`;
+      return { html: this.desktop(), label: L('İndirme sayfasını aç', 'Open the download page'), run: () => window.open(url, '_blank', 'noopener') };
+    }
     if (kind === 'order' || kind === 'era') {
       const end = this.sandboxEnd();
       return { html: kind === 'order' ? this.order(end.note) : this.era(end.note), label: end.label, run: end.run };
@@ -301,93 +317,71 @@ export class AdBox {
   }
 
   /**
-   * Yılbaşı habercisi (2026-12-11, kullanıcı kararı; metinde tarih, saat ya da süre yok, kendiliğinden de kalkmaz): radarda kanatsız bir temas, arkasından soğuk hava dalgası
-   * (Noel Baba'nın kızağına adı anılmadan atıf). Görsel dosyasız: yeşil radar ekranı, 4 sn'de bir dönen tarama, 350° kerterizden
-   * merkeze süzülen temas (tarama üstünden geçince parlar, sonra fosfor gibi söner; style.css rd-glow), üstte soğuk cephe yankısı,
-   * hafif kar.
+   * Günlük görev hatırlatıcısı (2026-12-21, kullanıcı kararı; radarın yerine): biten her görev bir hangar anahtarı, anahtarlarla günlük
+   * mağazadan yılbaşı görünümleri. Hesapta alınmayı bekleyen anahtar ya da bugünkü ilerleme yazar, misafire görevlerin hesaba bağlı
+   * olduğu. Düğme Günlük görevler penceresini açar. Görsel: hangarda Noel Baba'nın kızağıyla B-17E (tanıtım videosunun açılış sahnesi).
    */
-  private radar(): string {
-    const f = (n: number) => n.toFixed(1);
-    const ticks = Array.from({ length: 36 }, (_, i) => {
-      const a = (i * Math.PI) / 18;
-      const r0 = i % 3 ? 92 : 86;
-      const s = Math.sin(a);
-      const c = -Math.cos(a);
-      return `<line x1="${f(s * r0)}" y1="${f(c * r0)}" x2="${f(s * 96)}" y2="${f(c * 96)}"/>`;
-    }).join('');
-    const flakes = Array.from({ length: 10 }, (_, i) =>
-      `<i style="left:${(i * 37 + 9) % 100}%;animation-duration:${f(5 + (i % 4) * 1.4)}s;animation-delay:-${f((i * 1.9) % 7)}s"></i>`).join('');
-    const scope = `<div class="rd-scope"><svg viewBox="-100 -100 200 200" aria-hidden="true">
-        <defs>
-          <radialGradient id="rd-bg"><stop offset="0" stop-color="#14402a"/><stop offset="1" stop-color="#06120b"/></radialGradient>
-          <radialGradient id="rd-front"><stop offset="0" stop-color="#d4efff" stop-opacity="0.5"/><stop offset="1" stop-color="#d4efff" stop-opacity="0"/></radialGradient>
-          <clipPath id="rd-clip"><circle r="96"/></clipPath>
-        </defs>
-        <circle r="96" fill="url(#rd-bg)"/>
-        <g clip-path="url(#rd-clip)">
-          <ellipse cx="-6" cy="-88" rx="78" ry="17" fill="url(#rd-front)"/>
-          <ellipse cx="34" cy="-77" rx="34" ry="9" fill="url(#rd-front)"/>
-          <ellipse cx="-48" cy="-72" rx="28" ry="8" fill="url(#rd-front)"/>
-        </g>
-        <g class="rd-grid"><circle r="32"/><circle r="64"/><line x1="-96" x2="96"/><line y1="-96" y2="96"/>${ticks}</g>
-        <text class="rd-n" x="9" y="-78">${L('K', 'N')}</text>
-        <g transform="rotate(-10)"><g class="rd-blip">
-          <circle class="rd-ghost" cy="-12" r="1.3" opacity="0.2"/><circle class="rd-ghost" cy="-6" r="1.7" opacity="0.4"/>
-          <circle class="rd-halo" r="7"/><circle class="rd-dot" r="3"/><text x="5" y="2" transform="rotate(10 5 2)">?</text>
-        </g></g>
-        <circle r="96" fill="none" stroke="#4f9a6f" stroke-width="1.5"/>
-      </svg><div class="rd-sweep"></div></div>`;
-    const read = L('Kuzey radarı<br>Dış hava −18 °C', 'North radar<br>Outside −18 °C');
-    const art = `<div class="ad-art ad-radar">${scope}<div class="rd-snow">${flakes}</div>
-      <span class="ad-tag">${L('Kimliği belirsiz', 'Unidentified')}</span><span class="rd-read">${read}</span></div>`;
-    return `${art}
+  private quests(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-gorev.webp`;
+    const acc = currentAccount();
+    const view = acc ? questView() : null;
+    const ready = view ? questsReady(view) : 0;
+    const now = !acc
+      ? L('Görevler hesabına bağlı: giriş yapınca başlar', 'Quests belong to your account: they start once you log in')
+      : ready > 0
+        ? L(`Alınmayı bekleyen ${ready} anahtarın var`, `You have ${ready} ${ready === 1 ? 'key' : 'keys'} waiting to be collected`)
+        : view ? questMarksTitle(view) : '';
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Günlük görevler', 'Daily quests')}</span></div>
       <div class="ad-text">
-        <h2>${L('Radarda kanatsız bir temas', 'A wingless contact on radar')}</h2>
+        <h2>${L('Günlük görevlerin seni bekliyor', 'Your daily quests are waiting')}</h2>
         <p class="ad-lead">${L(
-          'Kuzey radar istasyonu az önce kanatsız, pervanesiz bir hava aracı yakaladı. Arkasından sert bir soğuk hava dalgası geliyor.',
-          'The northern radar station has just picked up an aircraft with no wings and no propeller. A hard cold front is moving in right behind it.',
+          'Her gün yeni görevler: biten her görev bir hangar anahtarı kazandırır. Anahtarlarla günlük mağazadan yılbaşı görünümleri alırsın.',
+          'New quests every day: each one you finish earns a hangar key. Spend your keys on festive looks in the daily shop.',
         )}</p>
         <ul class="ad-list">
-          <li>${L('Hız: ölçülemiyor · İrtifa: çatıların hemen üstü', 'Speed: off the scale · Altitude: just above the rooftops')}</li>
-          <li>${L('Telsizde çan sesleri', 'Bells on the radio')}</li>
-          <li>${L('Yükü: sandık. Çok sayıda sandık.', 'Cargo: crates. A great many crates.')}</li>
+          ${now ? `<li>${now}</li>` : ''}
+          <li>${L('Görevler her gün yenilenir; dünden kalan anahtarı bugün de alırsın', 'Quests renew every day; a key left from yesterday can still be collected today')}</li>
+          <li>${L('Görünüm uçakta kalır, park ederken de', 'Looks stay on the aircraft, even when parked')}</li>
         </ul>
       </div>`;
   }
 
   /**
-   * Soğuk hava dalgası (2026-12-11, kullanıcı kararı; metinde tarih, saat ya da süre yok, kendiliğinden kalkmaz): oyunun haritası
-   * (ana menünün Anakara görüntüsü) üstünde hava durumu haritası. Kuzeyden mavi üçgenli soğuk cephe 10 sn'de haritanın ortasına iner,
-   * arkasında kalan yer buz mavisine döner ve kar yağar; cephe geçince sıcaklık etiketleri eksiye döner (geçiş anı `--t`: cephe
-   * alt kenarı %4'ten %64'e doğrusal iner), köşeleri kırağı sarar. Oyunda ne olacağı söylenmez (yılbaşı etkinliği erken erişimde).
+   * Arkadaşlarla oyna (2026-12-21, kullanıcı kararı; soğuk hava dalgasının yerine): oda kurup arkadaşlarla aynı harekât, en çok 5 taraf
+   * (boş yerlere bot), ayrılanın üssü 24 saat korumada, skor sayılır. Görsel: yılbaşı ışıklı iki Spitfire gece üssün üstünde. Düğme
+   * yalnız kapatır (Kanyonlar gibi): oda ana menüdeki "Oyuna başla"dan kurulur.
    */
-  private cold(): string {
-    const img = `${import.meta.env.BASE_URL}ansiklopedi/arka.webp`;
-    const f = (n: number) => n.toFixed(1);
-    const flakes = Array.from({ length: 12 }, (_, i) =>
-      `<i style="left:${(i * 29 + 7) % 100}%;animation-duration:${f(4 + (i % 4) * 1.2)}s;animation-delay:-${f((i * 1.3) % 5)}s"></i>`).join('');
-    // Sıcaklık etiketi; cephe üstünden geçecekse (at) o anda eksiye döner
-    const temp = (top: number, left: number, warm: string, cold?: string) => {
-      const at = cold ? `;--t:${f(((top - 4) / 60) * 10)}s` : '';
-      return `<span class="cw-t${cold ? ' cw-x' : ''}" style="top:${top}%;left:${left}%${at}"><b class="cw-w">${warm}</b>${cold ? `<b class="cw-c">${cold}</b>` : ''}</span>`;
-    };
-    const art = `<div class="ad-art ad-cold" style="background-image:url('${img}')">
-        <div class="cw-mass"><div class="cw-snow">${flakes}</div><div class="cw-front"></div></div>
-        ${temp(24, 36, '+4°', '−11°')}${temp(46, 64, '+6°', '−18°')}${temp(78, 42, '+9°')}
-        <div class="cw-frost"></div>
-        <span class="ad-tag">${L('Hava durumu uyarısı', 'Weather warning')}</span>
-        <span class="cw-legend"><i></i>${L('Soğuk cephe', 'Cold front')}</span>
-      </div>`;
-    return `${art}
+  private friends(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-arkadas.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Çok oyunculu', 'Multiplayer')}</span></div>
       <div class="ad-text">
-        <h2>${L('Soğuk hava dalgası geliyor', 'A cold wave is coming')}</h2>
+        <h2>${L('Arkadaşlarınla oyna', 'Play with friends')}</h2>
         <p class="ad-lead">${L(
-          'Meteoroloji uyarıyor: kuzeyden sert bir soğuk hava dalgası iniyor. Termometreler sıfırın çok altını gösterecek.',
-          'The weather service warns: a hard cold wave is moving down from the north. Thermometers will fall far below zero.',
+          'Bir oda kur, arkadaşlarını davet et, aynı haritada birbirinize karşı oynayın. Odada en çok 5 taraf olur; boş yerlere istersen bot koyarsın.',
+          'Create a room, invite your friends and play against each other on the same map. A room holds up to 5 sides; put bots in the empty seats if you like.',
         )}</p>
         <ul class="ad-list">
-          <li>${L('Sıcaklık: −18 °C’ye kadar', 'Temperature: down to −18 °C')}</li>
-          <li>${L('Kuzeyden yoğun kar', 'Heavy snow from the north')}</li>
+          <li>${L('Ana menüde Oyuna başla → Oda kur', 'In the main menu: Start game → Create a room')}</li>
+          <li>${L('Oyunda olan arkadaşına, arkadaş listesindeki “Şimdi gir” ile katılırsın', 'Join a friend who is playing with “Join now” in your friends list')}</li>
+          <li>${L('Oyundan çıkanın üssü 24 saat korunur, skorlar sayılır', 'A player who leaves keeps their base protected for 24 hours, and scores count')}</li>
+        </ul>
+      </div>`;
+  }
+
+  /** Bilgisayar uygulaması: launcher görüntüsü (yazısı dile göre), ne kazandırdığı. */
+  private desktop(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-masaustu${EN ? '-en' : ''}.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Bilgisayar uygulaması', 'Desktop app')}</span></div>
+      <div class="ad-text">
+        <h2>${L('WarSimBox bilgisayarında', 'WarSimBox on your computer')}</h2>
+        <p class="ad-lead">${L(
+          'Oyunu Windows ya da Linux bilgisayarına kur. Kendi launcher’ı var; oyun ayrı pencerede ya da tam ekranda açılır.',
+          'Install the game on your Windows or Linux computer. It has its own launcher, and the game opens in its own window or full screen.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L('Güncellemeler kendiliğinden iner, yalnız değişen dosyalar', 'Updates download by themselves, only the files that changed')}</li>
+          <li>${L('İnternet yokken son indirilen sürümle oynarsın', 'Play the last downloaded version without internet')}</li>
+          <li>${L('Aynı hesap: kayıtların, skorların ve görünümlerin seninle gelir', 'Same account: your saves, scores and looks come with you')}</li>
         </ul>
       </div>`;
   }
@@ -518,4 +512,14 @@ export class AdBox {
         <p class="ad-thanks">${L('Oynadığın için teşekkürler.', 'Thank you for playing.')}</p>
       </div>`;
   }
+}
+
+/**
+ * Bilgisayar uygulamasının tanıtımı yalnız bilgisayardaki tarayıcıda: uygulamanın kendisinde, Play uygulamasında, dokunmatik
+ * cihazda (telefon, tablet; menüdeki İndir düğmesiyle aynı kural, style.css .mm-dl) ve Mac'te (uygulama yok) çıkmaz.
+ */
+function desktopAd(): boolean {
+  if (DESKTOP || IN_PLAY_APP) return false;
+  if (window.matchMedia?.('(pointer: coarse)').matches) return false;
+  return !/Mac OS X|Macintosh|iPhone|iPad|CrOS/.test(navigator.userAgent);
 }

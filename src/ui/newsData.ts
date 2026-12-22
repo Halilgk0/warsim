@@ -36,6 +36,127 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'masaustu-uygulamasi',
+    date: '2026-12-22',
+    title: 'Bilgisayar uygulaması geldi: Windows ve Linux',
+    summary: 'WarSimBox’ı artık bilgisayarına kurabilirsin. Kendi launcher’ı var; oyun ayrı pencerede açılır, güncellemeler kendiliğinden iner ve internet yokken de oynanır.',
+    cover: img('masaustu-kapak.webp'),
+    images: [
+      { src: img('masaustu-indirme.webp'), caption: 'İlk açılışta oyun dosyaları bir kez iner; hız, inen miktar ve kalan süre ekranda.' },
+      { src: img('masaustu-ayarlar.webp'), caption: 'Ayarlar: dil, ekran, grafik kalitesi, oyundan çıkınca ne olacağı ve indirme hızı.' },
+    ],
+    sections: [
+      {
+        heading: 'Nasıl indirilir',
+        bullets: [
+          'Bilgisayarda ana menüdeki İndir düğmesine bas ya da warsimbox.com/indir adresine git. Sayfa bilgisayarına uygun paketi öne çıkarır.',
+          'Windows 10 ve 11 için kurulum dosyası, Linux için .deb paketi ve AppImage var. Mac sürümü şimdilik yok.',
+          'Uygulama henüz imzalı değil. Windows ilk açılışta “kişisel bilgisayarınızı korudu” diyebilir: önce “Ek bilgi”ye, sonra “Yine de çalıştır”a bas. Adımlar indirme sayfasında görselli anlatılıyor.',
+          'Telefonda oyun eskisi gibi tarayıcıda oynanır.',
+        ],
+      },
+      {
+        heading: 'Launcher',
+        bullets: [
+          'Oyun dosyaları ilk açılışta bir kez iner (yaklaşık 140 MB). Sonraki güncellemelerde yalnız değişen dosyalar iner.',
+          'Güncellemeler kendiliğinden gelir: launcher açılışta, oyundan dönünce ve açık beklerken yeni sürüme bakar.',
+          'İndirmeyi durdurup sürdürebilir, hızını sınırlayabilirsin. Hız, inen miktar ve kalan süre ekranda.',
+          'Haberler launcher’da da var. Ayarlar’dan dil, tam ekran ya da pencere, grafik kalitesi ve oyundan çıkınca ne olacağı seçilir.',
+          '“Doğrula” oyun dosyalarını denetler, bozuk olanı yeniden indirir.',
+        ],
+      },
+      {
+        heading: 'Hesabın ve kayıtların',
+        bullets: [
+          'Uygulamada da aynı hesapla girersin: buluttaki kayıtların, skorların, görünümlerin ve anahtarların seninle gelir.',
+          'Tarayıcıda misafir olarak oynadıysan o kayıtlar tarayıcıda kalır.',
+          'İnternet yokken son indirilen sürümle oynarsın; kayıtların bağlantı gelince buluta gider.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'kis-guncellemesi',
+    date: '2026-12-21',
+    title: 'Kış geldi: kar, yılbaşı görünümleri ve arkadaşlarla oyun',
+    summary: 'Haritalar karla kaplandı, hava üslerinde panayır kuruldu. 13 yılbaşı görünümü, günlük görevler ve günlük mağaza, arkadaşlarla aynı harekâtta oyun ve baştan yenilenen sesler geldi.',
+    cover: img('kis-kapak.webp'),
+    focus: '50% 40%',
+    images: [
+      { src: img('kis-panayir.webp'), caption: 'Hava üssünün yanında yılbaşı panayırı: atlıkarınca, dönme dolap, buz pisti ve tezgâhlar.' },
+      { src: img('kis-atlikarinca.webp'), caption: 'Atlıkarıncada çocuklar uçaklara biniyor.' },
+      { src: img('kis-hangar.webp'), caption: 'Yeni bir görünüm yılbaşı hangarında açılır.' },
+      { src: img('kis-spitfire.webp'), caption: 'Işık zinciri ve yılbaşı süsleriyle iki Spitfire, gece üssün üstünde.' },
+      { src: img('kis-kasaba.webp'), caption: 'Kasabada yılbaşı ağacı.' },
+    ],
+    sections: [
+      {
+        heading: 'Kış güncellemesi videosu',
+        video: { src: img('kis-video-tr.mp4'), poster: img('kis-video-tr.webp'), caption: 'Oyunun içinden görüntüler.' },
+      },
+      {
+        heading: 'Kar ve panayır',
+        bullets: [
+          '1 Aralık – 15 Ocak arası bütün haritalar karla kaplanır. Kar her yerde aynı kalınlıkta değil; pistler ve apronlar kürenmiştir.',
+          'Kar ara sıra yağar, sonra diner; yağarken gök kapanır.',
+          'Evlerde yılbaşı ışıkları ve çelenkler, kasabada yılbaşı ağacı, hava üssünde küçük bir panayır var: atlıkarınca, dönme dolap ve buz pisti.',
+          'Menüler ve pencereler de yılbaşı süsleriyle donandı.',
+          'Kış haritası, kar yağışı ve süsler Ayarlar → Grafik’ten kapatılır.',
+        ],
+      },
+      {
+        heading: '13 yılbaşı görünümü',
+        bullets: [
+          'Kırağı, hediye kurdelesi, karlı sabah, ışık zinciri, yılbaşı süsleri, yılbaşı gecesi, ren geyiği ve Noel Baba’nın kızağı. Kurdele, ışık ve süslerin birkaç rengi var.',
+          'Görünümü ana menüdeki Özelleştirme’den seçersin. Uçağın havada da, apronda park ederken de onunla görünür.',
+          'Yılbaşı gecesi görünümlü uçak düşürülünce patlamasında havai fişekler açılır. Noel Baba’nın kızağını taşıyan bombardıman uçağı düşünce altın bir yıldız açılır, hediyeler paraşütle süzülür.',
+        ],
+      },
+      {
+        heading: 'Günlük görevler ve günlük mağaza',
+        bullets: [
+          'Her gün üç görev gelir: hava savaşı, saldırı ve üs. Biten her görev bir hangar anahtarı kazandırır.',
+          'Günde bir görevi bedava değiştirebilirsin. Dünden kalan anahtarı bugün de alırsın.',
+          'Günlük mağazada her gün dört görünüm var ve herkes aynı dördünü görür. Rastgele sandık yok: ne aldığın baştan belli. Dörtlüyü günde bir kez bedava yenileyebilirsin.',
+          'Fiyatlar anahtarla: yaygın 1, sıradışı 2, nadir ve destansı 3, efsanevi 4.',
+          'Başlangıç hediyesi: oyuna giren her hesaba 5 hangar anahtarı. İlk görünümünü hemen alabilirsin.',
+          'Gün Türkiye saatiyle gece yarısı döner. Görevler ve anahtarlar hesabına bağlıdır.',
+        ],
+      },
+      {
+        heading: 'Arkadaşlarla oyna',
+        bullets: [
+          'Ana menüde Oyuna başla → Oda kur. Bir odada en çok 5 taraf olur: arkadaşların ve istersen botlar.',
+          'Arkadaşını adıyla ya da 6 karakterlik etiketiyle eklersin. Etiketin profilinde yazar.',
+          'Oyunda olan arkadaşına “Şimdi gir” ile katılırsın. Oda doluysa oyunu izleyebilirsin.',
+          'Oda ayarı açıksa oyundan çıkanın üssü o dönene dek, en çok 24 saat korunur. Skorlar sayılır.',
+          'Hesap başına 2 oda yeri var, 2. seviye destekçide 3.',
+        ],
+      },
+      {
+        heading: 'Baştan yenilenen sesler',
+        bullets: [
+          'Motor, silah ve ortam sesleri gerçek kayıtlardan yeniden kuruldu.',
+          'Her uçağın motoru kendi devri ve tınısıyla çalışır, silahların atış hızı seriden seriye değişir.',
+          'Savaşı kameranın baktığı yerden duyarsın; uzaktaki uçaklar susar.',
+          'Kayıtların künyesi Haberler → “Sesler geldi”de.',
+        ],
+      },
+      {
+        heading: 'Üslerde hayat, daha ayrıntılı uçaklar',
+        bullets: [
+          'Hava üslerinde yer personeli var: park eden uçakların yanında çalışır, işaretçi uçağı yönlendirir, kışın hangar kapılarını kürekler (Orta ve Yüksek kalitede).',
+          'Uçak modelleri ayrıntılandı: okunur panel dikişleri, gerçek pervaneler, yıldız motorlarda silindirler, yere oturan iniş takımları; kanat altında ayrıntılı yükler ve soğutucu petekleri.',
+          'B-17 baştan kuruldu, artık 1942’nin B-17E’si: çerçeveli burun, camlı sırt tareti, karında küre taret. Hızı ve silahları da B-17E’ye göre.',
+        ],
+      },
+      {
+        heading: 'Gece gökyüzü',
+        text: ['Yılbaşı gecelerinde arada bir gökyüzüne bak.'],
+      },
+    ],
+  },
+  {
     id: 'dukkanlar',
     date: '2026-12-17',
     // Yalnız oyunda: e-postayla duyurulmaz (2026-12-17, kullanıcının kararı)

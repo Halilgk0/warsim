@@ -1,230 +1,130 @@
-// Savaş sesleri (gerçek kayıtlar): kamera yakınlaştıkça duyulan motor, silah, uçaksavar, isabet ve patlama sesleri.
-// Dinleyici kameradır; uzaklık oyun için sıkıştırılır: yakın planda (takip) sesler gerçeğe yakın, taktik görünümde
-// savaş uzaktan, boğuk ve yankılı duyulur, strateji görünümünde susar. Sağ-sol konum kameraya göre yön; uzaktaki
-// patlamanın sesi ışığından biraz sonra gelir.
-// - Motorlar: tipe göre döngü (sıra motor: Bf 109 DB 601; yıldız: Fw 190 BMW 801; çok motorlu: dört motorlu pervaneli;
-//   jet: J79). Devir gaza göre, perde Doppler'le kayar. Ju 87 B dalışta siren öttürür.
-// - Yakından geçen uçak: tipine göre gerçek geçiş kaydı en yakın ana denk getirilir (kayıt kendi Doppler'ini taşır);
-//   o sırada uçağın motor döngüsü kısılır.
-// - Silahlar: kalibre ve namlu sayısına göre seri döngüsü (gerçek atışlar gerçek ateş hızında), seri bitince yankı.
-// - Uçaksavar: 12,7 / 20 mm seri, 37–40 mm tek tek, 88–128 mm ağır top; havada şarapnel patlaması.
+// Savaş sesleri (gerçek kayıtlar; 2026-12-19'da yeniden kuruldu): motor, silah, uçaksavar, isabet, patlama ve ortam sesleri.
+// - Kulak kameranın baktığı yerdedir (hearing.ts): ekranın ortası duyulur, kenarı ve ötesi susar; kamera uzaklaştıkça savaş kısılır,
+//   strateji görünümünde susar. Eskiden uzaklık sıkıştırılıyordu: normal görünümde haritadaki bütün uçaklar yakındaymış gibi
+//   duyuluyordu (kullanıcı, 2026-12-19). Ses kulağa ses hızıyla gelir (uzaktaki patlama ışığından sonra).
+// - Motorlar (engines.ts): motor ailesine göre düşük ve tam güç katmanı, en yakın çok motorlularda dalgalı uğultu, yöne göre ton
+//   (jet arkasından gürler), Doppler. Ju 87 B dalışta siren öttürür. İzlenen uçakta hava akımı.
+// - Yakından geçen uçak: tipine göre gerçek geçiş kaydı en yakın ana denk getirilir; o sırada motor döngüsü kısılır.
+// - Silahlar (guns.ts): her silah ailesi kendi gerçek atış hızında ve namlu sayısıyla; yavaş toplar tek tek. Seri bitince yankı.
+// - Uçaksavar: hafif toplar seri, 37–40 mm tek tek, 85–128 mm ağır top; havada şarapnel patlaması.
+// - İzlenen uçağın yanından geçen düşman mermisi vızıldar; isabet metal sesi.
+// - Ortam (ambience.ts): yere yakın bakarken gündüz, gece, kış, çöl ve deniz; yüksekte rüzgâr; uzaktan bakarken savaşın gürlemesi.
+// Yeni kayıtlar türü ilk duyulunca yüklenir, iki dakika duyulmayan bırakılır; yüklenmemişse eski döngüler çalar.
 
 import * as THREE from 'three';
 import type { World, SimEvent } from '../sim/world';
 import type { Aircraft } from '../sim/aircraft/aircraft';
-import type { GunSpec } from '../sim/aircraft/specs';
-import { AA_WEAPONS } from '../sim/structures/airDefense';
-import { sound, type Sample, type SoundId } from './sound';
+import { AA_WEAPONS } from '../sim/structures/aaWeapons';
+import { mapById } from '../sim/maps';
+import { terrainMap, groundLevel } from '../sim/terrain';
+import { worldHour, sunAt } from '../render/atmosphere';
+import { settings } from '../ui/settings';
+import { winterOn } from '../ui/xmas';
+import { sound, type SoundId } from './sound';
+import { Ear, h0, type Hearing } from './hearing';
+import { EngineVoice, AirflowVoice, wantEngine, engineReady, engineAvailable, engineIds } from './engines';
+import { GunVoice, gunFamOf, barrelsOf, rpmOf, wantGuns, prewarmGun, gunShot, gunIds, gunReady, gunPlayable, releaseIdleLoops, type GunFam } from './guns';
+import { AmbienceBeds, type AmbienceEnv } from './ambience';
+import { SleighSound } from './sleigh';
 
-/** Ses hızı (m/s). */
-const C_SOUND = 343;
 /** Aynı anda duyulan en fazla motor, ateş eden silah ve yakın geçiş. */
 const MAX_ENGINES = 6;
 const MAX_GUNS = 6;
 const MAX_FLYBYS = 2;
-/** Bu uzaklığın (kamera–hedef) altında sesler tam düzeyde; MUTE_DIST'te susar. */
-const FULL_DIST = 2500;
-const MUTE_DIST = 70000;
+/** Dalgalı uğultu (ikinci motor kümesi) en yakın bu kadar çok motorlu pervanelide. */
+const MAX_BEATS = 2;
+/** Silah ailesinin seçimdeki ağırlığı (top makineliden önce duyulsun). */
+const FAM_W: Record<GunFam, number> = { mg: 0.7, hmg: 0.85, c20: 1, c30: 1.1, c37: 1.2 };
+/** Bu kadar saniye duyulmayan yeni kayıtlar bellekten bırakılır. */
+const IDLE_RELEASE = 120;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _p = new THREE.Vector3();
 
-interface Hearing {
-  gain: number;
-  lowpass: number;
-  pan: number;
-  reverb: number;
-  /** Sesin gecikmesi (s). */
-  delay: number;
-}
-const h0 = (): Hearing => ({ gain: 0, lowpass: 0, pan: 0, reverb: 0, delay: 0 });
-
-const engineSound = (ac: Aircraft): SoundId =>
-  ac.spec.engine.kind === 'jet' ? 'eng_jet' : ac.spec.engines > 1 ? 'eng_bomber' : ac.spec.engine.kind === 'radial' ? 'eng_radial' : 'eng_inline';
 const flybySound = (ac: Aircraft): SoundId =>
   ac.spec.engine.kind === 'jet' ? 'fly_jet' : ac.spec.engines > 1 ? 'fly_bomber' : ac.spec.engine.kind === 'radial' ? 'fly_radial' : 'fly_inline';
 
-type GunClass = 'small' | 'heavy' | 'c20' | 'c30';
-const gunClass = (g: GunSpec): GunClass => (/3[07] mm/.test(g.name) ? 'c30' : g.caliber === 'cannon' ? 'c20' : g.caliber === 'heavy' ? 'heavy' : 'small');
-/** Silah grubundaki namlu sayısı ("4 × 7,7 mm …"). */
-const barrels = (g: GunSpec): number => Number(g.name.match(/^(\d+) ×/)?.[1] ?? 1);
-
-interface GunSound {
-  id: SoundId;
-  gain: number;
-  tail: SoundId;
+interface GunGroup {
+  fam: GunFam;
+  count: number;
+  rpm: number;
 }
-/** Kalibre ve namlu sayısına göre seri döngüsü. */
-function gunSound(cls: GunClass, n: number): GunSound {
-  switch (cls) {
-    case 'small': return n >= 3 ? { id: 'gun_mg4', gain: Math.sqrt(n / 4), tail: 'tail_mg' } : { id: 'gun_mg1', gain: Math.sqrt(n), tail: 'tail_mg' };
-    case 'heavy': return n >= 2 ? { id: 'gun_hmg4', gain: Math.sqrt(n / 4), tail: 'tail_mg' } : { id: 'gun_hmg1', gain: 1, tail: 'tail_mg' };
-    case 'c20': return n >= 3 ? { id: 'gun_c20x4', gain: Math.sqrt(n / 4), tail: 'tail_can' } : n === 2 ? { id: 'gun_c20x2', gain: 1, tail: 'tail_can' } : { id: 'gun_c20x1', gain: 1, tail: 'tail_can' };
-    case 'c30': return { id: 'gun_c30x2', gain: Math.sqrt(n / 2), tail: 'tail_can' };
-  }
-}
-
-/** Sürekli çalan döngü (motor ya da silah serisi): süzgeç, düzey, sağ-sol, yankı gönderimi. */
-class LoopVoice {
-  readonly src: AudioBufferSourceNode;
-  readonly out: GainNode;
-  readonly lp: BiquadFilterNode;
-  private readonly pan: StereoPannerNode | null;
-  alive = true;
-
-  constructor(protected readonly ctx: BaseAudioContext, smp: Sample, dest: AudioNode, reverb: AudioNode | null, send: number, fadeIn = 0.15) {
-    this.src = ctx.createBufferSource();
-    this.src.buffer = smp.buffer;
-    this.src.loop = true;
-    this.src.loopStart = smp.loopStart;
-    this.src.loopEnd = smp.loopEnd;
-    this.lp = ctx.createBiquadFilter();
-    this.lp.type = 'lowpass';
-    this.lp.Q.value = 0.4;
-    this.out = ctx.createGain();
-    this.out.gain.value = 0;
-    this.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    this.src.connect(this.lp);
-    this.lp.connect(this.out);
-    if (this.pan) {
-      this.out.connect(this.pan);
-      this.pan.connect(dest);
-    } else this.out.connect(dest);
-    if (reverb) {
-      const s = ctx.createGain();
-      s.gain.value = send;
-      this.out.connect(s);
-      s.connect(reverb);
-    }
-    // Aynı kayıttan iki ses aynı evrede çalmasın: döngünün rastgele bir yerinden başla
-    this.src.start(ctx.currentTime, smp.loopStart + Math.random() * (smp.loopEnd - smp.loopStart));
-    this.fadeIn = fadeIn;
-  }
-
-  private fadeIn: number;
-
-  set(h: Hearing, gain: number, rate: number): void {
-    const t = this.ctx.currentTime;
-    this.out.gain.setTargetAtTime(h.gain * gain, t, this.fadeIn);
-    this.fadeIn = 0.08;
-    this.lp.frequency.setTargetAtTime(h.lowpass, t, 0.1);
-    this.src.playbackRate.setTargetAtTime(rate, t, 0.12);
-    if (this.pan) this.pan.pan.setTargetAtTime(h.pan, t, 0.08);
-  }
-
-  stop(release = 0.12): void {
-    if (!this.alive) return;
-    this.alive = false;
-    const t = this.ctx.currentTime;
-    this.out.gain.cancelScheduledValues(t);
-    this.out.gain.setTargetAtTime(0, t, release);
-    this.src.stop(t + release * 6);
-    // Bağlam saatine göre (video kaydında ses gerçek zamandan yavaş üretilir)
-    this.src.onended = () => {
-      this.out.disconnect();
-      this.pan?.disconnect();
-    };
-  }
-}
-
-/** Bir uçağın motor sesi (ve Ju 87 B'de dalış sireni). */
-class EngineVoice {
-  private readonly loop: LoopVoice;
-  private siren: LoopVoice | null = null;
-  private readonly level: number;
-  private readonly baseRate: number;
-  /**
-   * Yakın geçiş kaydı çalarken motor döngüsü kısılır: kayıt başlayınca (duckFrom) 1,5 sn'de, duckUntil'e dek. Eskiden geçiş
-   * planlanır planlanmaz kısılıyordu; kayıt 1-2 sn sonra başladığı için arada motor sesi kesiliyordu.
-   */
-  duckFrom = 0;
-  duckUntil = 0;
-
-  constructor(private readonly ctx: BaseAudioContext, readonly ac: Aircraft, smp: Sample, dest: AudioNode, reverb: AudioNode | null) {
-    this.loop = new LoopVoice(ctx, smp, dest, reverb, 0.18);
-    const s = ac.spec;
-    const jet = s.engine.kind === 'jet';
-    // Kayıtlar tek ya da dört motorlu: iki motorlu uçakta motorlar daha küçük ve devri biraz yüksek
-    this.baseRate = jet ? 1 : s.engines === 2 ? 1.06 : 1;
-    this.level = jet ? 0.9 * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
-    if (s.id === 'ju87b') {
-      const sm = sound.sample('stuka');
-      if (sm) this.siren = new LoopVoice(ctx, sm, dest, reverb, 0.2);
-    }
-  }
-
-  update(h: Hearing, doppler: number): void {
-    const ac = this.ac;
-    const spool = Math.min(1, Math.max(0, ac.engine.spool));
-    const dead = ac.damage.engines.every((x) => x >= 1) || ac.totalFuel <= 0 || ac.carbCut > 0;
-    // Hasarlı motor tekler (ara ara düşer)
-    const worst = Math.max(...ac.damage.engines);
-    const sputter = worst > 0.4 && Math.random() < worst * 0.15 ? 0.35 : 1;
-    const now = this.ctx.currentTime;
-    const duck = now < this.duckFrom || now >= this.duckUntil ? 1 : 1 - 0.8 * Math.min(1, (now - this.duckFrom) / 1.5);
-    const boost = ac.engine.wep || ac.engine.afterburner ? 1.15 : 1;
-    const lvl = dead ? 0 : this.level * (0.55 + 0.45 * spool) * boost * sputter * duck;
-    const rpm = ac.spec.engine.kind === 'jet' ? 0.8 + 0.3 * spool : 0.9 + 0.16 * spool + (ac.engine.wep ? 0.03 : 0);
-    this.loop.set(h, lvl, this.baseRate * rpm * doppler);
-    if (this.siren) {
-      // Dalışa geçince açılır, hızlandıkça yükselir ve tizleşir (pervane rüzgârıyla dönen siren)
-      const diving = ac.fwd.y < -0.5 ? Math.min(1, Math.max(0, (ac.speed - 60) / 70)) : 0;
-      this.siren.set(h, 0.8 * diving * duck, Math.min(1.3, Math.max(0.5, 0.45 + (ac.speed - 60) / 160)) * doppler);
-    }
-  }
-
-  stop(): void {
-    this.loop.stop();
-    this.siren?.stop();
-  }
-}
-
-interface GunVoice {
-  voice: LoopVoice;
-  tail: SoundId;
-  seen: number;
+interface GunReq extends GunGroup {
+  key: string;
   h: Hearing;
+  weight: number;
+}
+const sigOf = (g: GunGroup): string => `${g.count}|${Math.round(g.rpm)}`;
+
+export interface FrameOpts {
+  /** Kendi başına hareket eden kameranın hızı (sinematik kayıt); verilirse izlenen uçağınkinin yerine geçer. */
+  vel?: THREE.Vector3;
+  /** Kameranın baktığı nokta: kulak (yoksa kameranın önünde bakış uzaklığında). */
+  focus?: THREE.Vector3;
+  /** Günün saatinin kayması (render clockShift): ortam seslerinde gece ve gündüz. */
+  clockShift?: number;
 }
 
 export class BattleSound {
-  private engines = new Map<number, EngineVoice>();
-  private guns = new Map<string, GunVoice>();
-  /** Yavaş atan ağır topların (GunSpec.standoff) son görülen mermi sayısı: "uçak:silah" → mermi. */
-  private slowAmmo = new Map<string, number>();
+  private readonly ear = new Ear();
+  private readonly engines = new Map<number, EngineVoice>();
+  private readonly guns = new Map<string, GunVoice>();
   /** Yakın geçişi çalınan uçaklar: tekrar çalınabileceği an (bağlam saati). */
-  private flybys = new Map<number, number>();
+  private readonly flybys = new Map<number, number>();
   private flybyEnds: number[] = [];
-  private readonly camPos = new THREE.Vector3();
+  private readonly airflow = new AirflowVoice();
+  private readonly amb = new AmbienceBeds();
+  /** Noel Baba'nın kızağı (sleigh.ts): geyiklerin toynakları, çıngıraklar, ho ho ho. */
+  private readonly sleigh = new SleighSound();
   private readonly camVel = new THREE.Vector3();
-  private camera: THREE.PerspectiveCamera | null = null;
-  private dist = 30000;
-  private zoom = 0;
+  /** Kulak bu kare kuruldu (loudness için). */
+  private ready = false;
+  /** Bir ses çalıyor olabilir (duraklatınca hepsi susar). */
+  private running = false;
   private lastWorldTime = -1;
   private lastHit = 0;
+  private lastWhiz = 0;
   private frameNo = 0;
   /** Motor ve silah seslerinin son güncellendiği an (bağlam saati): saniyede ~30 kez yeterli. */
   private lastTick = 0;
   private open = -1;
+  /** Kayıtların en son istendiği an (aynı istek beş saniyede bir). */
+  private readonly askedAt = new Map<string, number>();
+  /** Önceden hazırlanacak seri döngüleri (kare başına biri). */
+  private prewarm: GunGroup[] = [];
+  private readonly prewarmed = new Set<string>();
+  /** Yeni kayıtların son duyulduğu an. */
+  private readonly used = new Map<SoundId, number>();
+  private lastSweep = 0;
+  private readonly env: AmbienceEnv = { sunElev: 30, winter: false, desert: false };
+  private envAt = -1e9;
 
-  /** Dünya değişti (yeni oyun, kayıt yükleme, ana menü): bütün sürekli sesler susar. */
+  /** Dünya değişti (yeni oyun, kayıt yükleme, ana menü) ya da oyun durdu: bütün sürekli sesler susar. */
   reset(): void {
+    this.stopVoices();
+    this.airflow.stop();
+    this.amb.stop();
+    this.sleigh.stop();
+    this.lastWorldTime = -1;
+    this.running = false;
+  }
+
+  private stopVoices(): void {
     for (const v of this.engines.values()) v.stop();
     this.engines.clear();
-    for (const g of this.guns.values()) g.voice.stop(0.03);
+    for (const g of this.guns.values()) g.stop(false);
     this.guns.clear();
-    this.slowAmmo.clear();
     this.flybys.clear();
-    this.lastWorldTime = -1;
+    this.flybyEnds = [];
   }
 
   /**
    * Her karede (render olayları tüketmeden önce). active: oyun akıyor ve oyun kipinde.
-   * listener: takip edilen uçak (kamera onunla birlikte gider: Doppler ve yakın geçiş buna göre).
-   * listenerVel: kendi başına hareket eden kameranın hızı (sinematik kayıt); verilirse listener'ınkinin yerine geçer.
+   * listener: takip edilen uçak (kulak onunla birlikte gider: Doppler, yakın geçiş, mermi vızıltısı, hava akımı).
    */
   frame(w: World, camera: THREE.PerspectiveCamera, camDist: number, active: boolean, timeScale: number,
-    listener: Aircraft | null, visible: (ac: Aircraft) => boolean, listenerVel?: THREE.Vector3): void {
+    listener: Aircraft | null, visible: (ac: Aircraft) => boolean, o: FrameOpts = {}): void {
     const ctx = sound.ctx;
     // Hızlandırılmış zamanda savaş sesleri biraz kısılır (karışım kalabalıklaşır)
     const open = active ? (timeScale > 4 ? 0.7 : 1) : 0;
@@ -233,211 +133,263 @@ export class BattleSound {
       sound.setWorldOpen(open);
     }
     if (!ctx || !active || !sound.audible('world')) {
-      if (this.engines.size || this.guns.size) this.reset();
+      if (this.running) this.reset();
       this.lastWorldTime = w.time;
-      this.zoom = 0;
+      this.ready = false;
       return;
     }
-    this.camera = camera;
-    this.camPos.copy(camera.position);
-    if (listenerVel) this.camVel.copy(listenerVel);
+    if (o.vel) this.camVel.copy(o.vel);
     else if (listener) listener.velocity(this.camVel);
     else this.camVel.set(0, 0, 0);
-    this.dist = camDist;
-    this.zoom = camDist <= FULL_DIST ? 1 : Math.max(0, 1 - Math.log(camDist / FULL_DIST) / Math.log(MUTE_DIST / FULL_DIST));
-    if (this.zoom <= 0) {
-      if (this.engines.size || this.guns.size) this.reset();
-      this.lastWorldTime = w.time;
-      return;
-    }
-    // Olaylar her karede (render sonra siler); motor ve silahlar saniyede ~30 kez
+    this.ear.update(camera, camDist, o.focus ?? null, listener, this.camVel);
+    this.ready = true;
+    this.running = true;
+    // Olaylar her karede (render sonra siler); sürekli sesler saniyede ~30 kez
     this.consume(w.events, w);
     if (ctx.currentTime - this.lastTick < 0.03) return;
     this.lastTick = ctx.currentTime;
     const since = this.lastWorldTime < 0 || this.lastWorldTime > w.time ? w.time : this.lastWorldTime;
     this.lastWorldTime = w.time;
     this.frameNo++;
-    this.updateEngines(w, visible);
-    this.updateGuns(w, visible, since);
-    if (timeScale <= 2) this.updateFlybys(w, visible, listener, timeScale);
+    if (this.ear.zoomGain > 0) {
+      this.updateEngines(w, visible);
+      this.updateGuns(w, visible, since);
+      if (timeScale <= 2) {
+        this.updateFlybys(w, visible, listener, timeScale);
+        this.updateWhiz(w, listener);
+      }
+    } else if (this.engines.size || this.guns.size) this.stopVoices();
+    this.sleigh.update(w.aircraft.find((a) => a.santa && a.status === 'flying' && visible(a)) ?? null, this.ear, timeScale);
+    const lh = listener && this.ear.zoomGain > 0 ? this.ear.hear(listener.pos, h0(), 0) : null;
+    this.airflow.update(ctx, listener, camDist, lh);
+    if (lh) this.used.set('airflow', ctx.currentTime);
+    this.updateEnv(w, o.clockShift ?? 0);
+    this.amb.update(this.ear, this.env, listener ? listener.pos.y - groundLevel(listener.pos.x, listener.pos.z) : null);
+    this.prewarmOne();
+    this.sweep();
   }
 
   /** Bu noktadaki bir sesin savaş kanalında ne kadar duyulacağı (0 = duyulmaz: uyarılar uzak patlamayı kendisi çalar). */
   loudness(p: THREE.Vector3): number {
-    if (!this.camera || this.zoom <= 0 || !sound.audible('world')) return 0;
-    return this.hear(p, h0())?.gain ?? 0;
+    if (!this.ready || !sound.audible('world')) return 0;
+    return this.ear.hear(p, h0(), 2.5)?.gain ?? 0;
   }
 
-  /** Sıkıştırılmış uzaklık: kameranın bakış uzaklığı ~150 m sayılır. */
-  private compressed(p: THREE.Vector3): number {
-    return (p.distanceTo(this.camPos) * 150) / Math.max(this.dist, 150);
+  /** Kayıt isteği (aynı anahtar beş saniyede bir; yüklenemeyen kayıt her karede yeniden istenmesin). */
+  private need(key: string, fn: () => void): void {
+    const now = sound.ctx!.currentTime;
+    if (now - (this.askedAt.get(key) ?? -1e9) < 5) return;
+    this.askedAt.set(key, now);
+    fn();
   }
 
-  /** Kaynağın duyulma düzeyi, boğukluğu, yönü; duyulmuyorsa null. */
-  private hear(p: THREE.Vector3, out: Hearing): Hearing | null {
-    const re = this.compressed(p);
-    const g = (this.zoom * 150) / (150 + re);
-    if (g < 0.004) return null;
-    out.gain = g;
-    out.lowpass = Math.max(450, 18000 * Math.exp(-re / 900)) * (0.4 + 0.6 * this.zoom);
-    _v.copy(p).applyMatrix4(this.camera!.matrixWorldInverse);
-    out.pan = (_v.x / (Math.hypot(_v.x, _v.z) + 30)) * 0.8;
-    out.reverb = 0.12 + 0.45 * Math.min(1, re / 1500) + 0.25 * (1 - this.zoom);
-    out.delay = Math.min(0.6, re / C_SOUND);
-    return out;
+  /** Uçak türü ilk duyulunca: motor ve silah kayıtları istenir, seri döngüleri sıraya girer (ilk seride kare takılmasın). */
+  private ask(ac: Aircraft): void {
+    const key = `ac:${ac.spec.id}`;
+    if (this.askedAt.has(key)) return;
+    this.askedAt.set(key, sound.ctx!.currentTime);
+    wantEngine(ac.spec);
+    const groups = this.groupsOf(ac, true);
+    ac.turrets.forEach((t) => {
+      const fam = gunFamOf(t.gun);
+      groups.push({ fam, count: barrelsOf(t.gun), rpm: rpmOf(t.gun, fam) });
+    });
+    for (const g of groups) {
+      this.need(`gun:${g.fam}`, () => wantGuns(g.fam));
+      const k = `${g.fam}|${sigOf(g)}`;
+      if (!this.prewarmed.has(k)) {
+        this.prewarmed.add(k);
+        this.prewarm.push(g);
+      }
+    }
   }
 
-  /**
-   * Doppler: kaynak ve dinleyicinin aradaki doğrultudaki hızları. Motor döngüsü durağan bir kayıt: tam kayma onu
-   * hızlandırılmış bant gibi inceltir (dalan uçakta vızıltı). Kaymanın yarısı uygulanır, yakın geçişte gerçek geçiş
-   * kaydı kendi Doppler'iyle çalar.
-   */
-  private doppler(ac: Aircraft): number {
-    _v.subVectors(ac.pos, this.camPos);
-    const d = _v.length();
-    if (d < 1) return 1;
-    _v.multiplyScalar(1 / d);
-    ac.velocity(_w);
-    const vs = _w.dot(_v);
-    const vl = this.camVel.dot(_v);
-    const full = (C_SOUND + vl) / (C_SOUND + vs);
-    return Math.min(1.16, Math.max(0.87, 1 + (full - 1) * 0.5));
+  private prewarmOne(): void {
+    const g = this.prewarm.shift();
+    if (!g) return;
+    // Banka henüz inmediyse sıranın sonuna (inmeyecekse prewarmGun true döner, düşer)
+    if (!prewarmGun(g.fam, g.count, g.rpm)) this.prewarm.push(g);
+  }
+
+  /** İki dakika duyulmayan yeni kayıtların belleğini bırak (on saniyede bir bakılır). */
+  private sweep(): void {
+    const now = sound.ctx!.currentTime;
+    if (now - this.lastSweep < 10) return;
+    this.lastSweep = now;
+    const idle: SoundId[] = [];
+    for (const [id, t] of this.used) {
+      if (now - t < IDLE_RELEASE) continue;
+      idle.push(id);
+      this.used.delete(id);
+    }
+    if (idle.length) sound.release(idle);
+    releaseIdleLoops(IDLE_RELEASE);
+  }
+
+  private updateEnv(w: World, shift: number): void {
+    const t = sound.ctx!.currentTime;
+    if (t - this.envAt < 0.5) return;
+    this.envAt = t;
+    this.env.sunElev = sunAt(worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, shift)).elevation;
+    this.env.winter = winterOn();
+    this.env.desert = mapById(terrainMap.id).biome === 'desert';
   }
 
   private updateEngines(w: World, visible: (ac: Aircraft) => boolean): void {
     const ctx = sound.ctx!;
+    const now = ctx.currentTime;
     const cand: { ac: Aircraft; h: Hearing; score: number }[] = [];
     for (const ac of w.aircraft) {
-      if (ac.status !== 'flying' || !visible(ac)) continue;
-      const h = this.hear(ac.pos, h0());
+      // Noel Baba'nın kızağının motoru yok (sim/santa.ts; sesi sleigh.ts)
+      if (ac.status !== 'flying' || ac.santa || !visible(ac)) continue;
+      const h = this.ear.hear(ac.pos, h0());
       if (!h) continue;
+      this.ask(ac);
       cand.push({ ac, h, score: h.gain * (ac.spec.engines > 1 ? 1.4 : 1) * (ac.onGround ? 0.6 : 1) });
     }
     cand.sort((a, b) => b.score - a.score);
     const keep = new Set<number>();
-    for (let i = 0; i < cand.length && keep.size < MAX_ENGINES; i++) {
+    let beats = 0;
+    // Sıralama değişince ses sık sık kopup başlamasın: listenin son iki yeri yalnız çalmakta olanı tutar
+    for (let i = 0; i < cand.length && i < MAX_ENGINES + 2; i++) {
       const { ac, h } = cand[i];
       let v = this.engines.get(ac.id);
+      if (v?.fallback && engineReady(ac.spec)) {
+        // Yeni kayıtlar indi: eski döngüyle kurulan ses yenisiyle değişir
+        v.stop();
+        this.engines.delete(ac.id);
+        v = undefined;
+      }
       if (!v) {
-        const smp = sound.sample(engineSound(ac));
-        if (!smp) continue;
-        v = new EngineVoice(ctx, ac, smp, sound.bus('world')!, sound.reverbIn);
+        if (i >= MAX_ENGINES) continue;
+        if (!engineReady(ac.spec)) this.need(`ac:${ac.spec.id}:eng`, () => wantEngine(ac.spec));
+        if (!engineAvailable(ac.spec)) continue;
+        v = new EngineVoice(ctx, ac);
         this.engines.set(ac.id, v);
       }
       keep.add(ac.id);
-      v.update(h, this.doppler(ac));
-    }
-    // Sıralama değişince ses sık sık kopup başlamasın: çalan sesler biraz daha geniş listede tutulur
-    for (let i = MAX_ENGINES; i < Math.min(cand.length, MAX_ENGINES + 2); i++) {
-      const v = this.engines.get(cand[i].ac.id);
-      if (v) {
-        keep.add(cand[i].ac.id);
-        v.update(cand[i].h, this.doppler(cand[i].ac));
-      }
+      const beat = i < MAX_ENGINES && beats < MAX_BEATS && ac.spec.engine.kind !== 'jet' && ac.spec.engines > 1;
+      if (beat) beats++;
+      v.setBeat(beat);
+      v.update(h, this.ear);
+      if (!v.fallback) for (const id of engineIds(ac.spec)) this.used.set(id, now);
     }
     for (const [id, v] of this.engines) {
-      if (!keep.has(id)) {
-        v.stop();
-        this.engines.delete(id);
-      }
+      if (keep.has(id)) continue;
+      v.stop();
+      this.engines.delete(id);
     }
+  }
+
+  /**
+   * Uçağın silahları aileye göre (namlu sayısı toplanır, atış hızı namlulara göre ortalanır). all: bütün silahlar (önceden
+   * hazırlık); değilse yalnız şu an ateş edenler (mermisi var ve ateş sayacı işliyor: ~300 m'ye saklanan top ateş etmiyor).
+   */
+  private groupsOf(ac: Aircraft, all: boolean): GunGroup[] {
+    const out: GunGroup[] = [];
+    ac.guns.forEach((g, i) => {
+      if (!all && !(ac.gunAmmo[i] > 0 && ac.gunCooldown[i] > 0)) return;
+      const fam = gunFamOf(g);
+      const n = barrelsOf(g);
+      const r = rpmOf(g, fam);
+      const e = out.find((x) => x.fam === fam);
+      if (e) {
+        e.rpm = (e.rpm * e.count + r * n) / (e.count + n);
+        e.count += n;
+      } else out.push({ fam, count: n, rpm: r });
+    });
+    return out;
   }
 
   /** Uçak silahları, taretler ve uçaksavar mevzileri. */
   private updateGuns(w: World, visible: (ac: Aircraft) => boolean, since: number): void {
     const ctx = sound.ctx!;
     const now = ctx.currentTime;
-    const firing: { key: string; snd: GunSound; h: Hearing }[] = [];
+    const req: GunReq[] = [];
     for (const ac of w.aircraft) {
       if (ac.status !== 'flying' || !visible(ac)) continue;
       const turret = ac.turrets.some((t) => t.firing);
       if (!ac.firing && !turret) continue;
-      const h = this.hear(ac.pos, h0());
+      const h = this.ear.hear(ac.pos, h0());
       if (!h) continue;
-      if (ac.firing) {
-        const n: Partial<Record<GunClass, number>> = {};
-        ac.guns.forEach((g, i) => {
-          if (g.standoff) {
-            // Yavaş atan ağır top (50 mm, saniyede 2,5 mermi): seri döngüsü yerine mermi başına tek vuruş (orta uçaksavar kaydı,
-            // biraz pes). Mermi sayısı azaldıysa atmıştır; ilk görüldüğünde ateş ediyorsa ilk mermisi az önce çıkmıştır
-            const key = `${ac.id}:${i}`;
-            const was = this.slowAmmo.get(key) ?? ac.gunAmmo[i] + 1;
-            if (ac.gunAmmo[i] < was) sound.play('aa_pom', 'world', { gain: h.gain * 1.1, rate: 0.84 + Math.random() * 0.05, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay * 0.5 });
-            this.slowAmmo.set(key, ac.gunAmmo[i]);
-            return;
-          }
-          if (ac.gunAmmo[i] > 0) n[gunClass(g)] = (n[gunClass(g)] ?? 0) + barrels(g);
-        });
-        for (const [cls, cnt] of Object.entries(n) as [GunClass, number][]) firing.push({ key: `${ac.id}:${cls}`, snd: gunSound(cls, cnt), h });
-      }
+      if (ac.firing) for (const g of this.groupsOf(ac, false)) req.push({ ...g, key: `${ac.id}:${g.fam}`, h, weight: h.gain * FAM_W[g.fam] });
       ac.turrets.forEach((t, i) => {
         if (!t.firing) return;
-        const s = gunSound(gunClass(t.gun) === 'heavy' ? 'heavy' : 'small', 1);
-        firing.push({ key: `${ac.id}:t${i}`, snd: { ...s, gain: 0.8 * Math.sqrt(barrels(t.gun)) }, h });
+        const fam = gunFamOf(t.gun);
+        req.push({ fam, count: barrelsOf(t.gun), rpm: rpmOf(t.gun, fam), key: `${ac.id}:t${i}`, h, weight: h.gain * 0.8 });
       });
     }
-    // Uçaksavar: son ateşten beri geçen süre kısaysa seri sürüyor sayılır
+    // Uçaksavar: hafif toplar son ateşten 0,35 sn geçmediyse seri sürüyor sayılır; orta ve ağır toplarda her atış ayrı
     for (const s of w.structures) {
       if (!s.aa || s.destroyed) continue;
-      const h = this.hear(s.pos, h0());
+      const h = this.ear.hear(s.pos, h0());
       if (!h) continue;
       s.aa.mounts.forEach((m, i) => {
         const wd = AA_WEAPONS[m.weapon];
         const fresh = m.lastFire > since && m.lastFire <= w.time;
+        const when = now + h.delay;
         if (wd.kind === 'flak') {
           // 110 mm ve üstü (12,8 cm, 12 cm'ler, 4,5 inç) daha pes ve gür, 100–105 mm biraz pes; gerisi her atışta hafif farklı
           const big = wd.bore >= 110;
-          if (fresh) sound.play('aa_heavy', 'world', { gain: h.gain * (big ? 1 : 0.85), rate: big ? 0.85 : wd.bore >= 100 ? 0.9 : 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay * 0.5, important: true });
+          if (fresh) sound.play('aa_heavy', 'world', { gain: h.gain * (big ? 1 : 0.85), rate: big ? 0.85 : wd.bore >= 100 ? 0.9 : 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when, important: true });
         } else if (wd.medium) {
-          if (fresh) sound.play('aa_pom', 'world', { gain: h.gain, rate: m.weapon === 'aa40' ? 1 : wd.bore >= 50 ? 0.92 : 1.06, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb });
+          if (!fresh) return;
+          if (!gunReady('c37')) this.need('gun:c37', () => wantGuns('c37'));
+          // 57 mm (S-60) daha pes
+          if (gunShot('c37', h, when, 1, wd.bore >= 50 ? 0.9 : wd.bore >= 40 ? 0.96 : 1.03)) this.used.set('gb_c37', now);
+          else sound.play('aa_pom', 'world', { gain: h.gain, rate: m.weapon === 'aa40' ? 1 : wd.bore >= 50 ? 0.92 : 1.06, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when });
         } else if (w.time - m.lastFire < 0.35) {
-          // 12,7 mm makineliler (M2, DŞK) ağır makineli sesi; çift namlulu top (Type 96) ikiz 20 mm sesi
-          const snd: GunSound = m.weapon === 'mg4' ? { id: 'gun_hmg4', gain: 1, tail: 'tail_mg' }
-            : wd.caliber === 'heavy' ? { id: 'gun_hmg1', gain: 1, tail: 'tail_mg' }
-            : m.weapon === 'aa20q' ? { id: 'gun_c20x4', gain: 1, tail: 'tail_can' }
-            : wd.barrels === 2 ? { id: 'gun_c20x2', gain: 1, tail: 'tail_can' } : { id: 'gun_c20x1', gain: 1, tail: 'tail_can' };
-          firing.push({ key: `aa:${s.id}:${i}`, snd, h });
+          const fam = gunFamOf({ name: `${wd.bore} mm`, caliber: wd.caliber });
+          const n = wd.barrels ?? 1;
+          req.push({ fam, count: n, rpm: (wd.rate * 60) / n, key: `aa:${s.id}:${i}`, h, weight: h.gain * FAM_W[fam] });
         }
       });
     }
-    firing.sort((a, b) => b.h.gain * b.snd.gain - a.h.gain * a.snd.gain);
-    for (let i = 0; i < firing.length && i < MAX_GUNS; i++) {
-      const f = firing[i];
+    req.sort((a, b) => b.weight - a.weight);
+    for (let i = 0; i < req.length && i < MAX_GUNS; i++) {
+      const f = req[i];
       let g = this.guns.get(f.key);
+      if (g && g.sig !== sigOf(f)) {
+        // Bir silahın mermisi bitti ya da top saklandı: seri yeni namlu sayısıyla
+        g.stop(false);
+        this.guns.delete(f.key);
+        g = undefined;
+      }
       if (!g) {
-        const smp = sound.sample(f.snd.id);
-        if (!smp) continue;
-        g = { voice: new LoopVoice(ctx, smp, sound.bus('world')!, sound.reverbIn, f.h.reverb * 0.7, 0.005), tail: f.snd.tail, seen: 0, h: f.h };
+        if (!gunReady(f.fam)) this.need(`gun:${f.fam}`, () => wantGuns(f.fam));
+        if (!gunPlayable(f.fam, f.count, f.rpm)) continue;
+        g = new GunVoice(ctx, f.fam, f.count, f.rpm, f.h);
         this.guns.set(f.key, g);
       }
       g.seen = this.frameNo;
-      g.h = f.h;
-      g.voice.set(f.h, f.snd.gain * (0.92 + Math.random() * 0.16), 1);
+      g.update(f.h);
+      if (gunReady(f.fam)) for (const id of gunIds(f.fam)) this.used.set(id, now);
     }
-    // Seri bitti: döngü hızla kısılır, yankı kuyruğu çalar
+    // Seri bitti: hızla kısılır, yankı kuyruğu çalar
     for (const [k, g] of this.guns) {
       if (g.seen === this.frameNo) continue;
-      g.voice.stop(0.025);
-      sound.play(g.tail, 'world', { gain: g.h.gain, lowpass: g.h.lowpass, pan: g.h.pan, reverb: g.h.reverb });
+      g.stop(true);
       this.guns.delete(k);
     }
   }
 
   /**
-   * Yakından geçen uçak: kameraya en yakın geleceği an ve uzaklık hesaplanır; yakın geçecekse tipine göre gerçek
-   * geçiş kaydı, kaydın en gürültülü anı o ana denk gelecek şekilde çalar.
+   * Yakından geçen uçak: kameraya en yakın geleceği an ve uzaklık hesaplanır; yakın geçecekse tipine göre gerçek geçiş kaydı,
+   * kaydın en gürültülü anı o ana denk gelecek şekilde çalar. Sağ-sol şimdiki yönden geçişten 2 sn sonraki yöne kayar.
    */
   private updateFlybys(w: World, visible: (ac: Aircraft) => boolean, listener: Aircraft | null, timeScale: number): void {
-    if (this.dist > 3500) return;
+    const ear = this.ear;
+    if (ear.camDist > 3500) return;
     const ctx = sound.ctx!;
     const now = ctx.currentTime;
     this.flybyEnds = this.flybyEnds.filter((t) => t > now);
     if (this.flybyEnds.length >= MAX_FLYBYS) return;
-    const near = Math.max(220, this.dist * 0.3);
+    const near = Math.max(220, ear.camDist * 0.3);
+    const cam = ear.camPos;
     for (const ac of w.aircraft) {
-      if (ac === listener || ac.status !== 'flying' || ac.onGround || !visible(ac)) continue;
+      if (ac === listener || ac.status !== 'flying' || ac.onGround || ac.santa || !visible(ac)) continue;
       if ((this.flybys.get(ac.id) ?? 0) > now) continue;
-      _p.subVectors(ac.pos, this.camPos);
+      _p.subVectors(ac.pos, cam);
       ac.velocity(_v).sub(this.camVel);
       const vv = _v.lengthSq();
       if (vv < 40 * 40) continue;
@@ -445,20 +397,20 @@ export class BattleSound {
       if (tc <= 0 || tc > 6) continue;
       _w.copy(_p).addScaledVector(_v, tc);
       if (_w.length() > near) continue;
-      const smp = sound.sample(flybySound(ac));
+      const id = flybySound(ac);
+      const smp = sound.sample(id);
       if (!smp) continue;
       const real = tc / timeScale;
       const lead = smp.peak - smp.loopStart;
       const offset = Math.max(0, lead - real);
       const when = now + Math.max(0, real - lead);
-      _w.add(this.camPos);
-      const h = this.hear(_w, h0());
+      _w.add(cam);
+      const h = ear.hear(_w, h0(), 0);
       if (!h) continue;
-      // Sağ-sol: şimdiki yönden en yakın andan 2 sn sonraki yöne kayar
-      const pan0 = h.pan;
-      _w.copy(_p).addScaledVector(_v, tc + 2).add(this.camPos);
-      const pan1 = this.hear(_w, h0())?.pan ?? pan0;
-      const src = sound.play(flybySound(ac), 'world', {
+      const pan0 = ear.hear(ac.pos, h0(), 0)?.pan ?? h.pan;
+      _w.copy(_p).addScaledVector(_v, tc + 2).add(cam);
+      const pan1 = ear.hear(_w, h0(), 0)?.pan ?? h.pan;
+      const src = sound.play(id, 'world', {
         gain: Math.min(1, h.gain * 1.3), offset, when, pan: pan0, panTo: pan1, panAt: now + real + 2, reverb: 0.15, important: true,
       });
       if (!src) continue;
@@ -474,15 +426,66 @@ export class BattleSound {
     }
   }
 
+  /** İzlenen uçağın 14 m yakınından geçen düşman mermisi vızıldar (yakın takipte). */
+  private updateWhiz(w: World, listener: Aircraft | null): void {
+    if (!listener || this.ear.camDist > 600) return;
+    const now = sound.ctx!.currentTime;
+    if (now - this.lastWhiz < 0.09) return;
+    if (!sound.sample('whiz')) {
+      this.need('whiz', () => void sound.want(['whiz']));
+      return;
+    }
+    this.used.set('whiz', now);
+    const L = listener.pos;
+    for (const b of w.bullets) {
+      if (b.team === listener.team) continue;
+      // Merminin son iki adımdaki yolu (sesler 30 Hz'de bakar, simülasyon 60 Hz)
+      _p.copy(b.vel).multiplyScalar(1 / 30);
+      const len2 = _p.lengthSq();
+      if (len2 < 1) continue;
+      _v.copy(b.pos).sub(_p);
+      _w.subVectors(L, _v);
+      const t = _w.dot(_p) / len2;
+      if (t < 0 || t > 1) continue;
+      _w.addScaledVector(_p, -t);
+      if (_w.lengthSq() > 14 * 14) continue;
+      _v.addScaledVector(_p, t);
+      const h = this.ear.hear(_v, h0(), 0);
+      if (!h) continue;
+      this.lastWhiz = now;
+      const rate = (b.caliber === 'cannon' ? 0.8 : b.caliber === 'heavy' ? 0.92 : 1.05) * (0.95 + Math.random() * 0.1);
+      sound.play('whiz', 'world', { gain: Math.min(1, h.gain * 1.2), rate, pan: h.pan, reverb: 0.05 });
+      return;
+    }
+  }
+
+  /** Uzak gürleme için savaşın yoğunluğu: kulağın çevresindeki (ekrandaki) patlamalar. */
+  private noteActivity(e: SimEvent, pos: THREE.Vector3): void {
+    const ear = this.ear;
+    if (Math.hypot(pos.x - ear.pos.x, pos.z - ear.pos.z) > Math.max(3000, 0.8 * ear.camDist)) return;
+    switch (e.kind) {
+      case 'airExplosion': this.amb.note(1.2); break;
+      case 'groundExplosion': this.amb.note(Math.min(2, 0.5 + e.size / 40)); break;
+      case 'crash': this.amb.note(1); break;
+      case 'flak': this.amb.note(e.size >= 1 ? 0.35 : 0.2); break;
+      case 'structureDestroyed': this.amb.note(2); break;
+      default:
+    }
+  }
+
   /** Dünya olayları (patlama, flak, isabet, roket, yıkılan yapı). */
   private consume(events: SimEvent[], w: World): void {
+    const ear = this.ear;
     const now = sound.ctx!.currentTime;
     const h = h0();
     let flak = 0;
     for (const e of events) {
-      const pos = e.kind === 'structureDestroyed' ? w.structureById(e.id)?.pos : e.kind === 'debris' || e.kind === 'groundHit' ? null : e.pos;
-      if (!pos || !this.hear(pos, h)) continue;
-      const far = this.compressed(pos) > 700;
+      const pos = e.kind === 'structureDestroyed' ? w.structureById(e.id)?.pos : e.kind === 'debris' || e.kind === 'groundHit' || e.kind === 'breakup' ? null : e.pos;
+      if (!pos) continue;
+      this.noteActivity(e, pos);
+      if (!ear.hear(pos, h, 2.5)) continue;
+      // Kameradan 3 km'den uzak patlama tok ve boğuk (uzak kayıt)
+      const far = h.dist > 3000;
       const base = { lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true };
       switch (e.kind) {
         case 'airExplosion':
@@ -500,10 +503,13 @@ export class BattleSound {
           sound.play('flak', 'world', { ...base, gain: h.gain * (e.size >= 1 ? 1 : 0.5), rate: (e.size >= 1 ? 1 : 1.3) * (0.92 + Math.random() * 0.16) });
           break;
         case 'hit': {
-          // Yalnız yakında ve seyrek (çok isabette tıkırtı yağmuru olmasın)
+          // Yalnız yakında ve seyrek (çok isabette tıkırtı yağmuru olmasın): yeni banka yüklüyse sacı delen mermi
           if (h.gain < 0.08 || now - this.lastHit < 0.035) break;
           this.lastHit = now;
-          sound.play('hit', 'world', { ...base, gain: h.gain * 0.8, rate: 0.85 + Math.random() * 0.3, when: now });
+          const metal = !!sound.sample('hit_metal');
+          if (metal) this.used.set('hit_metal', now);
+          else if (ear.camDist < 3000) this.need('hit_metal', () => void sound.want(['hit_metal']));
+          sound.play(metal ? 'hit_metal' : 'hit', 'world', { ...base, gain: h.gain * 0.8, rate: 0.85 + Math.random() * 0.3, when: now, slice: metal });
           break;
         }
         case 'rocket':
@@ -512,6 +518,7 @@ export class BattleSound {
         case 'structureDestroyed':
           sound.play('expl_huge', 'world', { ...base, gain: h.gain });
           break;
+        default:
       }
     }
   }

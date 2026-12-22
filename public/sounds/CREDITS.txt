@@ -2,17 +2,34 @@ WarSimBox ses kayıtları (Freesound.org)
 
 "air show flyby 2007-08-18.wav" — xyzr_kx — CC0 1.0 — https://freesound.org/people/xyzr_kx/sounds/40625/
 "Spotlight.aif" — reidmangan — CC0 1.0 — https://freesound.org/people/reidmangan/sounds/49013/
+"50cal 1.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76361/
+"50cal 2.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76362/
 "Nearby explosion with debris.wav" — juskiddink — CC BY 4.0 — https://freesound.org/people/juskiddink/sounds/108641/
 "Wind strong gusts in small hangar (int) pt1, HURRICANE THOMAS HITS DUBLIN (Snippet).wav" — Angel_Perez_Grandi — CC BY 4.0 — https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/
+"santa - ho ho ho #1.wav" — canucklovingbrit — CC0 1.0 — https://freesound.org/people/canucklovingbrit/sounds/110641/
+"winter wind 01c.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117513/
+"roaring wind.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117773/
+"Desert at Night" — kangaroovindaloo — CC BY 4.0 — https://freesound.org/people/kangaroovindaloo/sounds/138288/
+"B-25 Mitchell Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142887/
+"Spitfire and B-17 Taxi by" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142897/
 "Bf-109 - Daimler-Benz Run-Up" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142898/
 "Two Spitfires Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142901/
 "Fw-190 Taxiing" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143556/
 "Bf-109 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143558/
+"B-25s Taking Off" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143559/
 "P-47 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143560/
+"P-51 Mustang Takeoff" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143561/
 "Fw-190 Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143562/
+"Fw-190 and Bf-109 Taxiing" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/143563/
 "symphonion_o_christmas_tree.WAV" — thulitt — CC0 1.0 — https://freesound.org/people/thulitt/sounds/150026/
+"Wind blowing into some cactus spine, on the top of the mountain, in the desert of Atacama (Chile)." — felix.blume — CC0 1.0 — https://freesound.org/people/felix.blume/sounds/156414/
+"Air Defense Artillery Avenger Training .50cal (tH4YBTw8vk8).flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/160355/
+"Maxim Russian machinegun distant" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160771/
 "Maxim Russian machinegun" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160773/
 "Lancaster flyover" — surrey_film — CC0 1.0 — https://freesound.org/people/surrey_film/sounds/162240/
+"Mk 46 30mm gun - single shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162258/
+"Mk 46 30mm gun - automatic fire" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162259/
+"Firing 25mm from LAVS during training" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162262/
 "50CaliberOnePigRoast2012.mp3" — kvgarlic — CC0 1.0 — https://freesound.org/people/kvgarlic/sounds/169170/
 "Spitfire 2 passes Military od.wav" — Cheeseheadburger — CC BY 4.0 — https://freesound.org/people/Cheeseheadburger/sounds/170477/
 "Explosive 1 v1 [DOD 130303].flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182432/
@@ -20,7 +37,11 @@ WarSimBox ses kayıtları (Freesound.org)
 "Artillery Shots.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182822/
 "Cannon Shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/187767/
 "Explosive.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/189778/
+"fnk_airplane_texan.wav" — f.ink — CC BY 3.0 — https://freesound.org/people/f.ink/sounds/191009/
+"Tykit, tykistö ampuu, tykistöammunta / Artillery firing further away, cannons shooting at the front, echoing gunshots, mix" — YleArkisto — CC BY 4.0 — https://freesound.org/people/YleArkisto/sounds/258204/
+"Ho ho ho, Merry Christmas!" — Intimidated — CC BY 4.0 — https://freesound.org/people/Intimidated/sounds/258227/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
+"Sleigh Bells" — Zott820 — CC0 1.0 — https://freesound.org/people/Zott820/sounds/261006/
 "open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
 "Medium Thud 1" — sgrowe — CC0 1.0 — https://freesound.org/people/sgrowe/sounds/342535/
@@ -32,17 +53,44 @@ WarSimBox ses kayıtları (Freesound.org)
 "metal door shutters close impact rattle at the same time and light chain movement after.wav" — kyles — CC0 1.0 — https://freesound.org/people/kyles/sounds/407313/
 "Metal Hit" — BenjaminNelan — CC0 1.0 — https://freesound.org/people/BenjaminNelan/sounds/410364/
 "Light Switch Click On and Off" — SomeoneCool15 — CC0 1.0 — https://freesound.org/people/SomeoneCool15/sounds/423512/
+"11ft waves breaking on sandy beach in the distance from the top of the cliff" — chris_dagorne — CC0 1.0 — https://freesound.org/people/chris_dagorne/sounds/426074/
+"G05-06_DC-3 2 Engine Prop Starts.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437802/
+"G07-03_4 Engine Prop Revs and Stops.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437847/
+"G07-06_B-17 4 Engine Prop Ambience.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437850/
 "G07-19_4 Engine Prop Steady Int or Ext Amb.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437863/
+"G08-23-Constant Jet Noise.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437886/
+"G08-27a-Jet Idle or Taxi.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437891/
+"G09-03_F-80 Jet Taxi By.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437896/
+"G09-06-Jet HighFly By.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437899/
+"G09-17-Jet Starts and Leaves.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437909/
+"G09-19-Jet Engine Starts and Stops.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437911/
+"G09-21-Jet Up and Away.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437913/
 "G39-16-Bugle Call.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438633/
 "G43-14-25 Distant Explosions.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438693/
+"G56-28-Continuous Wind.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438883/
 "typewriter bell" — MasterNavigator — CC0 1.0 — https://freesound.org/people/MasterNavigator/sounds/444813/
+"Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482121/
+"Clean Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482122/
 "R12-02-Large Explosions.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/486018/
 "Jet.ogg" — egomassive — CC0 1.0 — https://freesound.org/people/egomassive/sounds/536809/
 "Fireworks, single, large, distant, long echo .mono.wav" — Dan_AudioFile — CC BY 4.0 — https://freesound.org/people/Dan_AudioFile/sounds/616286/
 "Trumpet Taps.wav" — trumpetplayer — CC0 1.0 — https://freesound.org/people/trumpetplayer/sounds/651204/
 "50 cal shot.wav" — ajhartman42295 — CC0 1.0 — https://freesound.org/people/ajhartman42295/sounds/668071/
+"S01-01_Horse trots in on hard dirt; stops; trotting out.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675422/
+"S20-48 A squad firing 37mm anti tank guns.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675587/
+"S20-23 distant sound of a Bren machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675591/
+"S20-46 On the receiving end of a 50 cal Browning machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675602/
+"S20-12 Distant cannon fire.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675613/
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/
+"Field atmosphere in Gizeux, Loire Valley, French countryside" — nomadas — CC0 1.0 — https://freesound.org/people/nomadas/sounds/731819/
 "Fireworks3" — vialgames — CC0 1.0 — https://freesound.org/people/vialgames/sounds/736643/
+"BLLTImpt-Samsung Galaxy Smartphone, CU_On Metal_Nicholas Judy_TDC" — designerschoice — CC BY 4.0 — https://freesound.org/people/designerschoice/sounds/835914/
+"Rocket Launch" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/840511/
+"Autocannon Shot 1" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854183/
+"Autocannon Shot 2" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854184/
+"Autocannon Shot 3" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854185/
 "Autocannon Three Shot Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854186/
+"M142 HIMARS Rocket Launch 1" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854469/
+"Bells, handbell, sleigh-bells, jingle-bells, 5, jingle. shake, movement, rhythm" — Oldome — CC0 1.0 — https://freesound.org/people/Oldome/sounds/856786/

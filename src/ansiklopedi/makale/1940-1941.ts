@@ -1195,4 +1195,65 @@ export const A1940_1941: Article[] = [
       ),
     ],
   },
+  {
+    id: 'b17g',
+    summary: t(
+      '“Uçan Kale”nin büyük kuyruklu, kuyruk nişancılı ve motorlu taretli ilk savaş sürümü.',
+      'The first combat version of the Flying Fortress, with the big tail, a tail gunner and powered turrets.',
+    ),
+    lead: t(
+      'Boeing B-17E Flying Fortress, “Uçan Kale”nin baştan elden geçirilmiş ilk savaş sürümüdür. Büyütülmüş kuyruğu yüksekte bombalarken uçağı daha kararlı yaptı; kuyruğun ucuna nişancı yeri, sırta ve karına motorlu taretler geldi. Turbo kompresörlü dört Wright Cyclone motoru onu yüksekte uçururdu. 512 tane yapıldı; ABD’nin İngiltere’den yaptığı ilk ağır bombardıman akını B-17E’lerle uçuldu.',
+      'The Boeing B-17E Flying Fortress was the first thoroughly reworked combat version of the Flying Fortress. Its enlarged tail made it steadier as a high-altitude bombing platform; a gunner’s position was added at the end of the tail, and powered turrets on the back and belly. Four turbo-supercharged Wright Cyclones carried it high. 512 were built, and the first American heavy bomber raid from England was flown with B-17Es.',
+    ),
+    facts: [
+      { k: K.first, v: t('28 Temmuz 1935 (Boeing Model 299); B-17E 5 Eylül 1941', '28 July 1935 (Boeing Model 299); B-17E 5 September 1941') },
+      { k: K.service, v: t('1938; E sürümü 1941', '1938; the E in 1941') },
+      { k: K.maker, v: t('Boeing', 'Boeing') },
+      { k: K.built, v: t('512 B-17E (bütün sürümler yaklaşık 12.700)', '512 B-17Es (about 12,700 of all variants)') },
+      { k: K.engine, v: t('4 × Wright R-1820-65 Cyclone, dokuz silindirli yıldız, turbo kompresörlü, her biri 1.200 bg', '4 × Wright R-1820-65 Cyclone, nine-cylinder radial with turbo-supercharger, 1,200 hp each') },
+      { k: K.speed, v: t('Yaklaşık 510 km/sa, 7.600 m’de', 'About 510 km/h at 7,600 m') },
+      { k: K.guns, v: t('8–10 × 12,7 mm M2 Browning (sırt, karın ve kuyrukta çifter, bellerde birer) ve burunda 7,62 mm; olağan yük yaklaşık 1.900 kg bomba', '8–10 × .50 in M2 Browning (twin in the dorsal, belly and tail positions, one in each waist) and a .30 in in the nose; normal load about 4,200 lb of bombs') },
+      { k: K.crew, v: t('9–10', '9–10') },
+      { k: K.size, v: t('31,62 m / 22,50 m', '31.62 m / 22.50 m') },
+    ],
+    sections: [
+      {
+        h: t('Model 299 ve kontrol listesi', 'The Model 299 and the checklist'),
+        p: [
+          t(
+            'Boeing’in Model 299’u 1935’te uçtuğunda bir gazeteci onu “uçan kale” diye niteledi ve ad kaldı. Ekim 1935’teki bir gösteri uçuşunda pilotlar kumanda kilitlerini açmayı unuttu ve uçak düştü. Bu kazadan sonra uçuştan önce adım adım okunan pilot kontrol listesi doğdu; bugün hâlâ havacılığın temel güvenlik araçlarından biridir.',
+            'When Boeing’s Model 299 flew in 1935, a journalist called it a “flying fortress”, and the name stuck. On an evaluation flight in October 1935 the pilots forgot to release the control locks and the aircraft crashed. That accident gave birth to the pilot’s checklist read step by step before flight, still one of aviation’s basic safety tools.',
+          ),
+        ],
+      },
+      {
+        h: t('Büyük kuyruk ve taretler', 'The big tail and the turrets'),
+        p: [
+          t(
+            'İlk B-17’lerin arkası savunmasızdı ve küçük kuyrukları yüksekte bomba koşusunda uçağı yeterince sabit tutmuyordu. E sürümünde gövdenin arkası uzatıldı; sırttan başlayan uzun bir yüzgeç, daha büyük dümen ve yatay kuyruk geldi. Kuyruğun ucuna, dümenin altına çift makineli bir nişancı yeri yerleştirildi.',
+            'The early B-17s were defenceless from behind, and their small tails did not hold the aircraft steady enough on a high-altitude bomb run. On the E the rear fuselage was lengthened and given a long fin running forward along the spine, a bigger rudder and a bigger tailplane. A twin-gun position for a tail gunner went in at the very end, under the rudder.',
+          ),
+          t(
+            'Kokpitin arkasına Sperry’nin motorlu sırt tareti, karına da önce periskopla nişan alınan uzaktan kumandalı bir taret kondu. Nişancılar bu periskopla hedef bulmakta zorlandı; sonraki uçaklarda yerini, nişancının içine kıvrılıp oturduğu Sperry küre tareti aldı. Burunda ise birkaç yuva arasında taşınan tek bir hafif makineli vardı.',
+            'Sperry’s powered dorsal turret went in behind the cockpit, and at first a remotely controlled belly turret aimed through a periscope. Gunners struggled to find targets through the periscope, and later aircraft got the Sperry ball turret instead, with the gunner curled up inside it. In the nose there was only a single light machine gun, moved between several sockets.',
+          ),
+        ],
+      },
+      {
+        h: t('İlk akınlar', 'The first raids'),
+        p: [
+          t(
+            'B-17E’ler 1942’nin ilk aylarında Pasifik’te çarpıştı. 17 Ağustos 1942’de 97. Bombardıman Grubu’nun on iki B-17E’si Rouen’deki demiryolu tesislerini vurdu: ABD’nin İngiltere’den yaptığı ilk ağır bombardıman akınıydı. Alman avcıları çok geçmeden zayıf burun silahını fark edip önden saldırmaya başladı; sonraki sürümlerin burnuna daha çok silah, G sürümüne de çift makineli bir çene tareti eklendi.',
+            'B-17Es fought in the Pacific in the first months of 1942. On 17 August 1942 twelve B-17Es of the 97th Bombardment Group struck the railway yards at Rouen, the first American heavy bomber raid from England. German fighters soon spotted the weak nose armament and began attacking head-on; later versions carried more guns in the nose, and the G added a twin-gun chin turret.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda ağır bombardıman uçağıdır: turbo kompresörlü motorları onu yüksekten uçurur. Sırttaki, karındaki ve kuyruktaki çift 12,7 mm taretlerle bellerdeki makineliler arkayı ve yanları korur; burnunda yalnız tek bir hafif makineli vardır, önden saldıran avcıya en az ateş açılan yer orasıdır. 8 × 500 lb, 4 × 1000 lb ya da alan bombardımanı için 20 × 100 lb taşır. Çok dayanıklıdır; avcılar onu düşürmek için çok mermi harcar.',
+        'In the game it is a heavy bomber: its turbo-supercharged engines carry it very high. The twin .50 in turrets on its back, belly and tail and the waist guns cover the rear and the sides; the nose has only a single light machine gun, so a fighter attacking head-on meets the least fire. It carries 8 × 500 lb, 4 × 1,000 lb or, for area bombing, 20 × 100 lb. It is very tough; fighters spend a lot of ammunition bringing one down.',
+      ),
+    ],
+  },
 ];

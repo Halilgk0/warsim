@@ -303,9 +303,9 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'b17_raid',
     group: 'strike',
-    name: L('Kale baskını: B-17G', 'Fortress raid: B-17G'),
-    description: L('9 B-17G + 4 P-51D eskort Kırmızı fabrikaya. Kırmızı: 4 Bf 109 G devriyede, Fw 190 ve Me 262 alarmda (radar kolu erken görür); fabrikada 88 mm flak.',
-      '9 B-17Gs and 4 escorting P-51Ds head for the Red factory. Red: 4 Bf 109 Gs on patrol, Fw 190s and Me 262s on alert (radar spots the raid early); 88 mm flak at the factory.'),
+    name: L('Kale baskını: B-17E', 'Fortress raid: B-17E'),
+    description: L('9 B-17E + 4 P-51D eskort Kırmızı fabrikaya. Kırmızı: 4 Bf 109 G devriyede, Fw 190 ve Me 262 alarmda (radar kolu erken görür); fabrikada 88 mm flak.',
+      '9 B-17Es and 4 escorting P-51Ds head for the Red factory. Red: 4 Bf 109 Gs on patrol, Fw 190s and Me 262s on alert (radar spots the raid early); 88 mm flak at the factory.'),
     build(w) {
       const t = theater(w, {
         redTech: ['hd_20', 'hd_37', 'hd_88', 'hd_rangefinder', 'radio', 'radar_ew1'], radar: true,

@@ -10,7 +10,7 @@
 //   ışık dizileri, kapıda şeker çubuğu takı; projektör direklerinde kırmızı-beyaz bant ve fiyonk.
 // Yerler structures.ts'teki üs yerleşimine göre (yapı ekseninde): oradaki yol ya da hangar değişirse burası da değişir.
 // Bedel: setler (~13,4 km) ve 19 küme Yüksek ~41 bin, Orta ~24 bin, Düşük ~9 bin üçgen (snowPile.ts BANK, snowHeap; boyuna adım
-// aşağıda); süsler ~15 bin (hepsi üssün tek ağında).
+// aşağıda); süsler ~15 bin (kendi ağlarında ve lamba takımında: üs yıkılınca gizlenir; structures.ts decorParts).
 
 import { SURF, type ArchBatch, type RawParts } from './arch';
 import { BOX } from './props';

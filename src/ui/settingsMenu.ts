@@ -10,8 +10,8 @@ import {
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
-import { EARLY, LOOKS } from '../edition';
-import { xmasSeason } from './xmas';
+import { LOOKS } from '../edition';
+import { winterOn, xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
 
@@ -45,6 +45,8 @@ const ICONS: Record<string, string> = {
   dayCycle: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   clouds: '<path d="M7 18h10.5a3.8 3.8 0 0 0 .4-7.6A6 6 0 0 0 6.4 11.6 3.2 3.2 0 0 0 7 18z"/>',
   shadows: '<path d="M7 4h5v14H7z"/><path d="M3 20h18"/><path d="M12 18l8 2"/><path d="M16 4l2-2"/>',
+  // Bulut ve altında düşen kar taneleri
+  snowfall: '<path d="M7 13.5h10.5a3.6 3.6 0 0 0 .4-7.2A5.7 5.7 0 0 0 6.5 7.4 3 3 0 0 0 7 13.5z"/><path d="M8 16.6v.1M12 17.6v.1M16 16.6v.1M10 20.4v.1M14 20.4v.1" stroke-width="2.4" stroke-linecap="round"/>',
   // Dört kollu ışıltı ve küçüğü
   bloom: '<path d="M10.5 3.5c.7 4.4 2.1 5.8 6.5 6.5-4.4.7-5.8 2.1-6.5 6.5-.7-4.4-2.1-5.8-6.5-6.5 4.4-.7 5.8-2.1 6.5-6.5z"/><path d="M18 15.5c.3 1.9.9 2.5 2.8 2.8-1.9.3-2.5.9-2.8 2.8-.3-1.9-.9-2.5-2.8-2.8 1.9-.3 2.5-.9 2.8-2.8z"/>',
   scenery: '<path d="M12 3l6 8.5h-3.5l4.5 6H5l4.5-6H6z"/><path d="M12 17.5V21"/>',
@@ -141,14 +143,18 @@ function graphics(): string {
     mapRow('effects'),
     LOOKS ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
       L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
-    EARLY ? sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
+    sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
       xmasSeason()
         ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()) : '',
-    EARLY ? sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'xmasDecor', !xmasSeason()),
+    sw('winter', null, g.winter, L('Kış haritası', 'Winter map'),
       xmasSeason()
         ? L('Haritanın her yerinde kar; evlerde yılbaşı ışıkları ve çelenkler, kasabada yılbaşı ağacı, hava üssünde küçük bir panayır', 'Snow across the whole map; holiday lights and wreaths on houses, a Christmas tree in town and a small fair at the airbase')
-        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()) : '',
+        : L('Yalnız 1 Aralık – 15 Ocak arası', 'Only from 1 December to 15 January'), 'winter', !xmasSeason()),
+    sw('snowfall', null, g.snowfall, L('Kar yağışı', 'Snowfall'),
+      winterOn()
+        ? L('Kış haritasında kar ara sıra yağar, sonra diner; yağarken gök kapanır. Uzaktan bakınca söner.', 'On the winter map snow falls now and then, then stops; the sky turns grey while it snows. It fades when zoomed out.')
+        : L('Yalnız kış haritasında', 'Winter map only'), 'snowfall', !winterOn()),
     `<p class="st-note">${L('Telefon ısınır ya da takılırsa önce kaliteyi, sonra çözünürlüğü düşür. Oyun takıldığını fark ederse kendisi de önerir.', 'If your phone gets hot or stutters, lower the quality first, then the resolution. The game also suggests it when it notices stutter.')}</p>`,
   ].join('');
 }
@@ -258,8 +264,12 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'festive') settings.graphics.festive = on;
   else if (set === 'xmasDecor') settings.graphics.xmasDecor = on;
   else if (set === 'winter') settings.graphics.winter = on;
+  else if (set === 'snowfall') {
+    dropBatterySaver();
+    settings.graphics.snowfall = on;
+  }
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);
-  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows';
+  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows' || set === 'winter' || set === 'snowfall';
 }

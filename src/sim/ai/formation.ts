@@ -6,6 +6,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import { stallSpeed } from '../aircraft/flightModel';
 import { clamp } from '../../core/math';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 
 export type FormationType = 'vic' | 'echelonR' | 'echelonL' | 'finger4' | 'lineAbreast' | 'trail' | 'box';
 
@@ -112,9 +113,9 @@ export function escortWeave(ac: Aircraft, escortee: Aircraft, off: SlotOffset, s
   }
   // İleri hız ihtiyacı: istasyon öndeyse açı daralır (daha hızlı ilerle), gerideyse açılır
   const need = clamp(vB + along * 0.04, vB * 0.5, vE * 0.97);
-  const theta = Math.acos(clamp(need / vE, -1, 1));
-  const c = Math.cos(theta);
-  const sn = Math.sin(theta) * st.sign;
+  // Açı θ = acos(need / vE): cos θ = need / vE, sin θ = √(1 − cos² θ) (trigonometrisiz)
+  const c = clamp(need / vE, -1, 1);
+  const sn = Math.sqrt(1 - c * c) * st.sign;
   cmd.dir.set(_fh.x * c + _rh.x * sn, clamp((_slot.y - ac.pos.y) * 0.004, -0.2, 0.2), _fh.z * c + _rh.z * sn);
   cmd.speed = vE;
   cmd.maxG = 2.5;
@@ -129,7 +130,7 @@ export function escortWeave(ac: Aircraft, escortee: Aircraft, off: SlotOffset, s
  * dalaş başındaki kol düzenini bozuyordu.
  */
 function limitClimb(ac: Aircraft, dir: Vector3): void {
-  const h = Math.hypot(dir.x, dir.z);
+  const h = dm.hypot2(dir.x, dir.z);
   if (h < 1e-3) return;
   const vs = stallSpeed(ac);
   const energy = clamp((ac.speed - vs * 1.3) / (vs * 0.9), 0, 1);

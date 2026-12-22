@@ -15,6 +15,122 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'masaustu-uygulamasi': {
+    title: 'The desktop app is here: Windows and Linux',
+    summary: 'You can now install WarSimBox on your computer. It has its own launcher; the game opens in its own window, updates download by themselves, and you can play without an internet connection.',
+    cover: 'masaustu-kapak-en.webp',
+    files: ['masaustu-indirme-en.webp', 'masaustu-ayarlar-en.webp'],
+    captions: [
+      'On first launch the game files download once; the speed, the amount downloaded and the time left are on screen.',
+      'Settings: language, screen, graphics quality, what happens when you quit the game, and download speed.',
+    ],
+    sections: [
+      {
+        heading: 'How to get it',
+        bullets: [
+          'On a computer, press Download in the main menu or go to warsimbox.com/indir. The page highlights the right package for your computer.',
+          'There is an installer for Windows 10 and 11, and a .deb package and an AppImage for Linux. There is no Mac version yet.',
+          'The app is not signed yet, so Windows may say “Windows protected your PC” the first time you run it: click “More info”, then “Run anyway”. The download page shows the steps with pictures.',
+          'On phones, you play in the browser as before.',
+        ],
+      },
+      {
+        heading: 'The launcher',
+        bullets: [
+          'The game files download once on first launch (about 140 MB). Later updates download only the files that changed.',
+          'Updates arrive by themselves: the launcher looks for a new version when it starts, when you come back from the game and while it sits open.',
+          'You can pause and resume the download and cap its speed. The speed, the amount downloaded and the time left are on screen.',
+          'The news is in the launcher too. In Settings you choose the language, full screen or window, graphics quality and what happens when you quit the game.',
+          '“Verify” checks the game files and downloads any broken ones again.',
+        ],
+      },
+      {
+        heading: 'Your account and saves',
+        bullets: [
+          'Log in with the same account in the app: your cloud saves, scores, looks and keys come with you.',
+          'If you played as a guest in a browser, those saves stay in that browser.',
+          'Without internet you play the last downloaded version; your saves go to the cloud once you are back online.',
+        ],
+      },
+    ],
+  },
+  'kis-guncellemesi': {
+    title: 'Winter is here: snow, holiday looks and playing with friends',
+    summary: 'The maps are covered in snow and every airbase has a fair. 13 holiday looks, daily quests and a daily shop, playing with friends in one campaign, and all-new sounds.',
+    captions: [
+      'A holiday fair next to the airbase: a carousel, a Ferris wheel, an ice rink and stalls.',
+      'Children ride the aircraft on the carousel.',
+      'A new look is unveiled in the holiday hangar.',
+      'Two Spitfires with string lights and ornaments over the base at night.',
+      'A Christmas tree in the town.',
+    ],
+    sections: [
+      {
+        heading: 'Winter update video',
+        video: { src: img('kis-video-en.mp4'), poster: img('kis-video-en.webp'), caption: 'In-game footage.' },
+      },
+      {
+        heading: 'Snow and a fair',
+        bullets: [
+          'From 1 December to 15 January every map is covered in snow. It is not equally deep everywhere, and runways and aprons are cleared.',
+          'Snow falls now and then, then stops; the sky turns grey while it snows.',
+          'Houses have holiday lights and wreaths, the town has a Christmas tree, and the airbase has a small fair: a carousel, a Ferris wheel and an ice rink.',
+          'Menus and windows are decorated too.',
+          'The winter map, snowfall and decorations can be turned off in Settings → Graphics.',
+        ],
+      },
+      {
+        heading: '13 holiday looks',
+        bullets: [
+          'Hoarfrost, gift ribbon, snowy morning, string lights, Christmas ornaments, New Year’s Eve, reindeer and Santa’s sleigh. The ribbons, lights and ornaments come in several colours.',
+          'Pick a look in Customise in the main menu. Your aircraft wears it in the air and parked on the apron.',
+          'Shoot down an aircraft in the New Year’s Eve look and fireworks burst from the explosion. When a bomber carrying Santa’s sleigh goes down, a golden star opens and the presents float down on parachutes.',
+        ],
+      },
+      {
+        heading: 'Daily quests and the daily shop',
+        bullets: [
+          'Three quests every day: air combat, attack and base. Each finished quest earns a hangar key.',
+          'You can swap one quest a day for free. A key left from yesterday can still be collected today.',
+          'The daily shop has four looks each day, the same four for everyone. No random crates: you know exactly what you get. You can refresh the four once a day for free.',
+          'Prices in keys: Common 1, Uncommon 2, Rare and Epic 3, Legendary 4.',
+          'A welcome gift: every account gets 5 hangar keys when it enters the game, enough for your first look right away.',
+          'The day turns over at midnight Turkey time. Quests and keys belong to your account.',
+        ],
+      },
+      {
+        heading: 'Play with friends',
+        bullets: [
+          'In the main menu: Start game → Create a room. A room holds up to 5 sides: your friends, and bots if you like.',
+          'Add a friend by name or by their 6-character tag. Your tag is on your profile.',
+          'Join a friend who is playing with “Join now”. If the room is full, you can watch the game.',
+          'With the room option on, a player who leaves keeps their base protected until they return, for up to 24 hours. Scores count.',
+          'Each account has 2 room slots, 3 for level 2 supporters.',
+        ],
+      },
+      {
+        heading: 'All-new sounds',
+        bullets: [
+          'Engine, gun and ambient sounds are rebuilt from real recordings.',
+          'Each aircraft’s engine has its own revs and tone, and gun rates vary from burst to burst.',
+          'You hear the battle from where the camera is looking; distant aircraft fall silent.',
+          'Credits for the recordings are in News → “Sounds are here”.',
+        ],
+      },
+      {
+        heading: 'Life at the bases, more detailed aircraft',
+        bullets: [
+          'Ground crew work at the airbases: they work by the parked aircraft, a marshaller guides them, and in winter they shovel snow from the hangar doors (Medium and High quality).',
+          'Aircraft models gained detail: readable panel lines, real propellers, radial engine cylinders, landing gear that sits on the ground, and detailed stores and radiators under the wings.',
+          'The B-17 was rebuilt as the 1942 B-17E: a framed nose, a glazed top turret and a ball turret underneath. Its speed and guns now match the B-17E.',
+        ],
+      },
+      {
+        heading: 'Night sky',
+        text: ['On holiday nights, look up at the sky now and then.'],
+      },
+    ],
+  },
   dukkanlar: {
     title: 'Shops come to town',
     summary: 'Two new sources of income, by player request: the corner shop and the department store. The build menu now shows every building as a small model.',

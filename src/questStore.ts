@@ -46,6 +46,10 @@ interface Reply {
   today: number;
   days: QuestDayState[];
   account: Account;
+  /** Hoş geldin hediyesi: bu istek hesaba verdiyse anahtar sayısı (worker/index.ts welcomeGift, yalnız GET /quests). */
+  gift?: number;
+  /** Hesap hoş geldin hediyesini aldı (şimdi ya da önce; yalnız ana oyunda): anahtar sayısı. */
+  welcome?: number;
 }
 
 let store: Store | null = null;
@@ -56,6 +60,7 @@ let lastSend = 0;
 let sending: Promise<void> | null = null;
 let fetching: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const giftListeners = new Set<(keys: number) => void>();
 
 const whoOf = (a: Account): string => `${a.key}:${a.created}`;
 
@@ -182,6 +187,15 @@ export function stampQuest(day: number, id: string): void {
   markDirty();
 }
 
+/**
+ * Hesap hoş geldin hediyesini aldı (ana oyunda her hesaba bir kez; net/shop.ts WELCOME_KEYS): her görev yanıtında, hediye önceden verildiyse
+ * de (oyun pencereyi hesap başına bir kez açar). Dinlemeyi bırakan işlev döner.
+ */
+export function onWelcomeGift(f: (keys: number) => void): () => void {
+  giftListeners.add(f);
+  return () => giftListeners.delete(f);
+}
+
 /** Görevler değişince (sayaç, sunucu yanıtı, gün). Dinlemeyi bırakan işlev döner. */
 export function onQuests(f: () => void): () => void {
   listeners.add(f);
@@ -283,6 +297,8 @@ export function refreshQuests(): Promise<void> {
     try {
       const r = await api<Reply>('GET', '/quests');
       if (store === s) adopt(s, r);
+      const gift = r.welcome ?? r.gift;
+      if (gift) for (const f of giftListeners) f(gift);
     } catch {
       /* bağlantı yok: cihazdaki hâl */
     } finally {
@@ -301,6 +317,18 @@ export async function claimQuest(day: number, id: string): Promise<void> {
   await pushQuests();
   const r = await api<Reply>('POST', '/quests/claim', { day, quest: id });
   if (store === s) adopt(s, r);
+}
+
+/**
+ * Noel Baba düşürüldü (yılbaşı sürprizi, sim/santa.ts): günde bir kez SANTA_KEYS (4) anahtar (sunucu sayar). Bugün zaten alındıysa false. Sunucu
+ * reddederse ileti kodu fırlatır (ApiError).
+ */
+export async function claimSanta(): Promise<boolean> {
+  const s = current();
+  if (!s) throw new ApiError('no_session', 401);
+  const r = await api<Reply & { santa?: boolean }>('POST', '/quests/noel', {});
+  if (store === s) adopt(s, r);
+  return !!r.santa;
 }
 
 /**

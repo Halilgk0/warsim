@@ -566,6 +566,101 @@ export class FestiveFx {
     }
   }
 
+  // ------------------------------------------------------------------ Noel Baba (sim/santa.ts, render/santa.ts)
+
+  /** Kıvılcım sayısı katı (kaliteye göre: Düşük 0,5, Orta 0,75, Yüksek 1). */
+  get quality(): number {
+    return this.q;
+  }
+
+  /**
+   * Kızağın sim tozu: bir kıvılcım (her karede birkaçı; gameRenderer.ts). Çoğu beyaz, biraz gümüş ve altın; yavaşça süzülür,
+   * yanıp söner. carry: kızağın hızının payı; vis: büyütme (kamera uzaklığı); white: beyazın payı (solarken artar).
+   */
+  glitter(p: THREE.Vector3, carry: THREE.Vector3, vis: number, white = 0.7): void {
+    const s = sparkScale(vis);
+    // Nokta gibi (iz yok): yavaşça yayılır ve süzülerek düşer, çoğu yanıp söner
+    const d = randDir(_v).multiplyScalar(rand(0.6, 3.2) * Math.sqrt(s)).add(carry);
+    const r = Math.random();
+    const col = r < white ? 0xffffff : r < white + 0.2 ? 0xdbe6ff : COLORS.gold;
+    this.sparks.add(p, d, col, rand(0.025, 0.06) * Math.sqrt(s), rand(1.4, 3.2), 1.1, 0.22 * s, Math.random() < 0.8 ? rand(9, 20) : 0, 0.012);
+  }
+
+  /**
+   * Kızağın ve geyiklerin çevresindeki pırıltı (hale gibi): kızakla birlikte gider (vel), kısa ömürlü, yanıp söner. Çoğu beyaz.
+   */
+  aura(p: THREE.Vector3, vel: THREE.Vector3, vis: number, white = 0.8): void {
+    const s = sparkScale(vis);
+    const d = randDir(_v).multiplyScalar(rand(0.2, 1.1) * Math.sqrt(s)).add(vel);
+    const col = Math.random() < white ? 0xffffff : Math.random() < 0.6 ? 0xe4ecff : COLORS.gold;
+    // İz yok: kızağın hızıyla gittiği için en kısa iz bile uzun çizgi olur
+    this.sparks.add(p, d, col, rand(0.02, 0.045) * Math.sqrt(s), rand(0.35, 0.8), 0, 0, rand(14, 26), 0);
+  }
+
+  /** Noel Baba vuruldu: küçük altın-beyaz kıvılcım saçağı (büyü dökülüyor). */
+  santaSpark(p: THREE.Vector3, vis: number): void {
+    const s = sparkScale(vis);
+    const d = new THREE.Vector3();
+    for (let i = 0, n = this.n(16); i < n; i++) {
+      this.sparks.add(p, randDir(d).multiplyScalar(rand(4, 12) * s), i % 3 ? COLORS.gold : 0xffffff, 0.2 * Math.sqrt(s), rand(0.5, 0.9), 2, 2 * s, 0, 0.1);
+    }
+  }
+
+  /**
+   * Noel Baba düşürüldü: kızak bir yıldız patlamasıyla dağılır, hediyeler gökten yağar (presents), beyaz parıltı yavaşça açılır.
+   * eye: kamera (Noel yıldızı ona döner).
+   */
+  santaDown(p: THREE.Vector3, vel: THREE.Vector3, vis: number, fx: Effects | null, eye: THREE.Vector3 | null): void {
+    this.presents(p, vel, false, vis, fx, eye);
+    const s = sparkScale(vis);
+    const carry = vel.clone().multiplyScalar(0.25);
+    const d = new THREE.Vector3();
+    for (let i = 0, n = this.n(140); i < n; i++) {
+      this.sparks.add(p, randDir(d).multiplyScalar(rand(3, 14) * s).add(carry), i % 4 ? 0xffffff : 0xdbe6ff, 0.2 * Math.sqrt(s), rand(2.5, 4.2), 0.9, 0.5 * s, rand(8, 16), 0.1, rand(0, 0.6));
+    }
+    // Hediyeler kızağın yolu boyunca da dökülür
+    const km = Math.min(Math.max(vis, 1), 6);
+    for (let i = 0; i < 5; i++) {
+      d.copy(vel).multiplyScalar(-rand(0.2, 1.2)).setY(0);
+      this.addGift(_p.copy(p).addScaledVector(d, rand(0.5, 1.5)), randDir(_w).multiplyScalar(rand(4, 10) * km).addScaledVector(vel, 0.3), rand(1.4, 2.4), km);
+    }
+  }
+
+  /**
+   * Sabah: kızak solarken beyaz bir aura gibi dağılır (sim tozu; santa.ts solma süresi boyunca, art arda üç dalga). Model aynı
+   * sürede saydamlaşır (render/santa.ts).
+   */
+  santaFade(p: THREE.Vector3, vel: THREE.Vector3, vis: number): void {
+    const s = sparkScale(vis);
+    const d = new THREE.Vector3();
+    for (let wave = 0; wave < 3; wave++) {
+      const at = this.sparks.time + wave * 1.1;
+      const origin = p.clone().addScaledVector(vel, wave * 1.1);
+      this.pending.push({
+        t: at,
+        run: () => {
+          // Yumuşak pırıltı bulutu: nokta gibi (iz yok; kızağın hızını taşıyan uzun iz çizgi demeti oluyordu), yavaşça açılıp söner
+          for (let i = 0, n = this.n(130); i < n; i++) {
+            const col = i % 7 === 0 ? COLORS.gold : i % 3 === 0 ? 0xdbe6ff : 0xffffff;
+            _p.copy(origin).add(randDir(_w).multiplyScalar(rand(0, 6) * Math.sqrt(s)));
+            this.sparks.add(_p, randDir(d).multiplyScalar(rand(0.8, 4.5) * Math.sqrt(s)).addScaledVector(vel, 0.25), col, rand(0.03, 0.07) * Math.sqrt(s), rand(2.2, 4.2), 0.9, 0.12 * s, rand(8, 18), 0.006);
+          }
+        },
+      });
+    }
+  }
+
+  /** Kasabanın üstünde bırakılan hediye: tek kutu paraşütle iner, çevresinde biraz altın toz. */
+  dropGift(p: THREE.Vector3, vel: THREE.Vector3, vis: number): void {
+    const km = Math.min(Math.max(vis, 1), 6);
+    const d = new THREE.Vector3();
+    this.addGift(p, d.copy(vel).multiplyScalar(0.5).add(randDir(_w).multiplyScalar(2 * km)), rand(1.0, 1.6), km);
+    const s = sparkScale(vis);
+    for (let i = 0, n = this.n(28); i < n; i++) {
+      this.sparks.add(p, randDir(d).multiplyScalar(rand(2, 7) * s).addScaledVector(vel, 0.4), i % 3 ? COLORS.gold : 0xffffff, 0.16 * Math.sqrt(s), rand(1.2, 2), 1.4, 1.2 * s, rand(10, 18), 0.08);
+    }
+  }
+
   private updateGifts(dt: number, k: number): void {
     let w = 0;
     for (const g of this.gifts) {

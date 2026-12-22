@@ -3,7 +3,7 @@
 // Motor: en kararlı bölüm → dikişsiz döngü. Silah: gerçek tek atışlar gerçek ateş hızında üst üste → seri döngüsü.
 // Diğerleri: kesim, yumuşatma, alçak frekans temizliği, düzey eşitleme.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { decode, encode, rmsTrack, spectrum } from './audio.mjs';
+import { decode, decodeStereo, encode, encodeStereo, rmsTrack, spectrum } from './audio.mjs';
 
 const SR = 48000;
 const OUT = '../../public/sounds';
@@ -27,11 +27,12 @@ function fade(x, inS = 0.005, outS = 0.05) {
   for (let i = 0; i < b && i < y.length; i++) y[y.length - 1 - i] *= Math.pow(i / b, 1.5);
   return y;
 }
-/** İkinci dereceden süzgeç (RBJ): 'hp' | 'lp'. */
+/** İkinci dereceden süzgeç (RBJ): 'hp' | 'lp' | 'notch' (dar çentik: şebeke uğultusu, kamera tonu). */
 function biquad(x, type, f, q = 0.707) {
   const w = (2 * Math.PI * f) / SR, al = Math.sin(w) / (2 * q), c = Math.cos(w);
   let b0, b1, b2;
   if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+  else if (type === 'notch') { b0 = 1; b1 = -2 * c; b2 = 1; }
   else { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
   const a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
   const y = new Float32Array(x.length);
@@ -162,25 +163,135 @@ function save(name, x, o = {}) {
   if (only && !only.has(name)) return;
   const kbps = o.kbps ?? 96;
   encode(`${OUT}/${name}.mp3`, x, SR, ['-codec:a', 'libmp3lame', '-b:a', `${kbps}k`]);
-  manifest[name] = { len: +(x.length / SR).toFixed(4), loop: !!o.loop, ...(o.peak !== undefined ? { peak: +o.peak.toFixed(3) } : {}), src: o.src };
+  manifest[name] = { len: +(x.length / SR).toFixed(4), loop: !!o.loop, ...(o.peak !== undefined ? { peak: +o.peak.toFixed(3) } : {}), ...(o.bank ? { bank: o.bank } : {}), src: o.src };
   for (const id of o.src) used.add(id);
   console.log(`${name.padEnd(14)} ${(x.length / SR).toFixed(2)}s rms ${rmsDb(x).toFixed(1)} peak ${(20 * Math.log10(peakOf(x))).toFixed(1)}${o.peak !== undefined ? ` tepe@${o.peak.toFixed(2)}` : ''} ${o.note ?? ''}`);
 }
 
+/**
+ * Banka: tek sesler arka arkaya (aralarında 40 ms sessizlik), yerleri manifestte (`bank`: [baş, uzunluk] sn). Oyun her atışta
+ * bankadan rastgele birini seçer (audio/guns.ts seri döngüsünü tarayıcıda gerçek atış hızında kurar). Her ses aynı tepeye
+ * getirilir; doğal düzey farkı oyunda eklenir.
+ */
+function saveBank(name, shots, o = {}) {
+  const gap = Math.round(0.04 * SR);
+  const y = new Float32Array(shots.reduce((a, s) => a + s.length + gap, 0));
+  const bank = [];
+  let at = 0;
+  for (const s of shots) {
+    y.set(gain(s, Math.pow(10, (o.peak ?? -3) / 20) / (peakOf(s) || 1)), at);
+    bank.push([+(at / SR).toFixed(4), +(s.length / SR).toFixed(4)]);
+    at += s.length + gap;
+  }
+  save(name, y, { ...o, bank, peak: undefined, note: `${shots.length} ses` });
+}
+
+/** Ortam döngüsü (iki kanal): kaydın iki kanalı aynı yerden dikişsiz döngüye; yer iki kanalın ortalamasıyla seçilir. */
+const stCache = new Map();
+const loadSt = (id) => {
+  if (!stCache.has(id)) stCache.set(id, decodeStereo(`raw/${id}.ogg`, SR));
+  return stCache.get(id);
+};
+function saveStereo(name, l, r, o = {}) {
+  if (only && !only.has(name)) return;
+  encodeStereo(`${OUT}/${name}.mp3`, l, r, SR, ['-codec:a', 'libmp3lame', '-b:a', `${o.kbps ?? 112}k`]);
+  manifest[name] = { len: +(l.length / SR).toFixed(4), loop: !!o.loop, src: o.src };
+  for (const id of o.src) used.add(id);
+  const m = l.map((v, i) => 0.5 * (v + r[i]));
+  console.log(`${name.padEnd(14)} ${(l.length / SR).toFixed(2)}s rms ${rmsDb(m).toFixed(1)} peak ${(20 * Math.log10(Math.max(peakOf(l), peakOf(r)))).toFixed(1)} (stereo) ${o.note ?? ''}`);
+}
+/**
+ * Döngüde tek tük gür olayı (mikrofona yakın kuş) yumuşatır: ortancanın db üstündeki zarf 1:3 sıkıştırılır (iki kanal birlikte;
+ * 10 ms atak, 300 ms bırakış). Her döngüde aynı yerde öne çıkan olay tekrarı belli ediyordu.
+ */
+function tame(l, r, db) {
+  const W = Math.round(0.02 * SR), n = Math.ceil(l.length / W), env = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let s = 0;
+    const e = Math.min(l.length, (k + 1) * W);
+    for (let i = k * W; i < e; i++) s += 0.5 * (l[i] * l[i] + r[i] * r[i]);
+    env[k] = 10 * Math.log10(s / Math.max(1, e - k * W) + 1e-20);
+  }
+  const thr = [...env].sort((a, b) => a - b)[Math.floor(n / 2)] + db;
+  const yl = new Float32Array(l.length), yr = new Float32Array(r.length);
+  const at = Math.exp(-1 / (0.01 * SR)), rel = Math.exp(-1 / (0.3 * SR));
+  let g = 0;
+  for (let i = 0; i < l.length; i++) {
+    const over = Math.max(0, env[Math.floor(i / W)] - thr);
+    const want = over * (1 - 1 / 3);
+    g = want > g ? want + (g - want) * at : want + (g - want) * rel;
+    const k = Math.pow(10, -g / 20);
+    yl[i] = l[i] * k; yr[i] = r[i] * k;
+  }
+  return [yl, yr];
+}
+function bedLoop(name, id, t0, t1, len, o = {}) {
+  const xf = o.xf ?? 1.5;
+  const [l0, r0] = loadSt(id);
+  let l = biquad(cut(l0, t0, t1), 'hp', o.hp ?? 40), r = biquad(cut(r0, t0, t1), 'hp', o.hp ?? 40);
+  if (o.lp) { l = biquad(l, 'lp', o.lp); r = biquad(r, 'lp', o.lp); }
+  if (o.tame) [l, r] = tame(l, r, o.tame);
+  const m = l.map((v, i) => 0.5 * (v + r[i]));
+  const b = stableStart(m, 0, t1 - t0, len + xf);
+  const yl = makeLoop(l, b.t, len, xf), yr = makeLoop(r, b.t, len, xf);
+  const g = Math.pow(10, ((o.rms ?? -24) - rmsDb(makeLoop(m, b.t, len, xf))) / 20);
+  saveStereo(name, soft(gain(yl, g), 0.89), soft(gain(yr, g), 0.89), { loop: true, src: [id], kbps: o.kbps, note: `başlangıç ${(t0 + b.t).toFixed(2)} sn` });
+}
+
 // ---------------------------------------------------------------- motorlar (döngü)
-function engineLoop(name, id, t0, t1, len, o = {}) {
+/** Kaydın [t0, t1] aralığındaki en kararlı yerden len saniyelik dikişsiz döngü (düzeyi ayarlanmamış). */
+function loopOf(id, t0, t1, len, o = {}) {
   let x = load(id);
   x = biquad(cut(x, t0 - 1, t1 + 1), 'hp', o.hp ?? 35);
+  for (const f of [o.notch ?? []].flat()) x = biquad(x, 'notch', f, 12);
   const b = stableStart(x, 1, t1 - t0 + 1, len + 0.35);
   let y = makeLoop(x, b.t, len);
   if (o.lp) y = biquad(y, 'lp', o.lp);
-  y = levelRms(y, o.rms ?? -16);
-  save(name, y, { loop: true, src: [id], note: `başlangıç ${(t0 - 1 + b.t).toFixed(2)} sn, düzey sapması ${b.sdb.toFixed(2)} dB` });
+  return { y, note: `${id} @${(t0 - 1 + b.t).toFixed(2)} sn, sapma ${b.sdb.toFixed(2)} dB` };
+}
+function engineLoop(name, id, t0, t1, len, o = {}) {
+  const l = loopOf(id, t0, t1, len, o);
+  save(name, levelRms(l.y, o.rms ?? -16), { loop: true, src: [id], note: l.note });
+}
+/**
+ * Birkaç kaydın döngüsü üst üste (aynı uzunlukta; ikisi de dikişsiz olduğu için toplam da dikişsiz). Parça: [kayıt, t0, t1, dB,
+ * seçenekler]; dB parçanın kendi ortalama düzeyine göre (0 = eşit). Ör. jetin gürlemesi + kompresör tonları.
+ */
+function engineMix(name, parts, len, o = {}) {
+  const ls = parts.map(([id, t0, t1, db = 0, po = {}]) => ({ ...loopOf(id, t0, t1, len, po), db }));
+  const y = new Float32Array(Math.round(len * SR));
+  for (const l of ls) {
+    const g = Math.pow(10, (l.db - rmsDb(l.y)) / 20);
+    for (let i = 0; i < y.length; i++) y[i] += (l.y[i] ?? 0) * g;
+  }
+  save(name, levelRms(y, o.rms ?? -16), { loop: true, src: parts.map((p) => p[0]), note: ls.map((l) => l.note).join(' + ') });
 }
 engineLoop('eng_inline', 142898, 36, 70, 4.0);
 engineLoop('eng_radial', 143556, 1.5, 16.5, 4.0);
 engineLoop('eng_bomber', 437863, 4, 31, 5.0, { lp: 7000 });
 engineLoop('eng_jet', 704945, 28, 100, 4.0);
+// Motor aileleri (2026-12-19): rölanti ya da düşük güç (_lo) ve tam güç (_hi); oyun gaza göre birinden ötekine geçer
+// (audio/engines.ts). Düşük güç 2 dB kısık. Dönemin her motorunun özgür kaydı yok: Jumo 004 / BMW 003 yerine başka bir erken jet.
+engineLoop('eng_merlin_lo', 142897, 8.1, 12.1, 2.8, { rms: -18 }); // Spitfire Mk Vc ve Mk IXe taksi (Merlin)
+engineLoop('eng_merlin_hi', 143561, 13.4, 16.4, 2.4); // P-51B kalkış gücü (Packard Merlin)
+engineLoop('eng_db_lo', 142898, 12.0, 18.5, 4.0, { rms: -18 }); // Bf 109E-3 (DB 601) düşük güç
+engineLoop('eng_db_hi', 142898, 49.5, 54.5, 4.0); // aynı motor, en yüksek devir
+engineLoop('eng_rbig_lo', 143563, 15.0, 19.4, 3.4, { rms: -18 }); // Fw 190 A-5 (BMW 801) taksi rölantisi
+engineLoop('eng_rbig_hi', 143559, 26.1, 29.1, 2.4); // B-25J kalkış koşusu (R-2600)
+engineLoop('eng_rsmall_lo', 437802, 40.5, 46.5, 4.0, { rms: -18, notch: 60.3 }); // DC-3 (R-1830) rölanti; şebeke uğultusu süzülür
+// Küçük yıldızın tam gücü: dört motorlu bir uçağın (büyük ihtimalle B-17, R-1820) yerde tam güç denemesi. Ju 52'nin tırmanışı
+// uzaklaşırken kaydedildiği için rölantiden boğuktu: gaz açılınca ses kısılmış gibi duyuluyordu.
+engineLoop('eng_rsmall_hi', 437847, 8.0, 12.0, 3.4, { notch: 60 });
+// B-17 dört motor, dışarıdan, seyir (çok koyu: 220 Hz) + yerde tam güç denemesinin parlaklığı, 6 dB altta
+engineMix('eng_bomber4', [[437850, 129.0, 135.0, 0], [437847, 15.5, 19.5, -6, { notch: 60 }]], 3.4);
+engineLoop('eng_jcf_lo', 437896, 16.0, 19.5, 2.8, { rms: -18 }); // F-80 (J33) taksi
+engineLoop('eng_jcf_hi', 437913, 6.6, 11.6, 4.0); // tek tonlu jet kalkışı (merkezkaç kompresör)
+engineLoop('eng_jax0_lo', 437891, 23.0, 28.0, 4.0, { rms: -18 }); // erken jet rölantisi (çok tonlu)
+engineLoop('eng_jax0_hi', 437911, 73.0, 78.0, 4.0); // jet tam güç uğultusu
+engineLoop('eng_jax_lo', 437909, 90.0, 95.0, 4.0, { rms: -18 }); // eksenel jet rölantisi
+// Eksenel jetin tam gücü: sürekli jet gürlemesi (tek başına çok koyu: 380 Hz) + aynı tür motorun yüksek devirdeki kompresör tonları
+engineMix('eng_jax_hi', [[437886, 16.0, 21.0, 0], [437909, 112.0, 116.5, -2]], 4.0);
+engineLoop('airflow', 438883, 41.5, 46.5, 4.0, { hp: 150, rms: -20 }); // hava akımı (izlenen uçakta, hızla artar)
 
 // ---------------------------------------------------------------- geçişler (yakından geçen uçak)
 function flyby(name, id, t0, t1, o = {}) {
@@ -205,8 +316,17 @@ flyby('fly_bomber2', 162240, 0, 22.7);
 flyby('fly_jet1', 536809, 0, 7.2);
 flyby('fly_jet2', 40625, 0, 30.8);
 flyby('fly_inline3', 170477, 1, 16);
-// Roket ateşlemesi: jet geçişinin başındaki hışırtı
-save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.01, 0.6), -2), { src: [536809], kbps: 80 });
+flyby('fly_inline4', 143561, 12.8, 21.5); // P-51 kalkışta geçiş
+flyby('fly_radial3', 191009, 24, 45); // T-6 Texan
+flyby('fly_bomber3', 142887, 14, 34); // B-25 kalkıştan sonra tepeden
+flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
+{
+  // Roket ateşlemesi (2026-12-19): gerçek bir havai fişek roketinin kalkışı (ateşleme, Doppler'le düşen hışırtı), altında ağır
+  // roket motorunun uğultusu
+  const ig = biquad(cut(load(840511), 0.0, 2.05), 'hp', 120);
+  const roar = fade(biquad(biquad(cut(load(854469), 0.3, 2.2), 'lp', 1400), 'hp', 50), 0.15, 0.9);
+  save('rocket', levelPeak(fade(mix(2.05, [[levelPeak(ig, 0), 0, 1], [levelPeak(roar, 0), 0.12, 0.35]]), 0.003, 0.6), -2), { src: [840511, 854469], kbps: 80 });
+}
 
 // ---------------------------------------------------------------- silahlar
 {
@@ -252,6 +372,91 @@ save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.
   save('aa_heavy2', levelPeak(soft(fade(cut(cs, 6.36, 9.6), 0.002, 1.2)), -1), { src: [187767] });
   const ar = biquad(load(182822), 'hp', 30);
   save('aa_heavy3', levelPeak(soft(fade(cut(ar, 7.39, 9.2), 0.002, 0.8)), -1), { src: [182822] });
+
+  // Gerçek atış bankaları (2026-12-19): oyun seriyi silahın gerçek atış hızında ve namlu sayısıyla kurar (audio/guns.ts).
+  // Yakın (gb_), uzak (gf_; kamera 300 m–1,8 km arasında birinden ötekine geçer) ve seri sonu yankısı (gt_). Dönemin uçak
+  // silahlarının özgür ve temiz kaydı yok: kaynakların çoğu bugünün benzer çaplı silahları ve eski film arşivinin kayıtları.
+  // Atış, bir sonrakinin hemen öncesine dek (en çok max sn): seri kaydında bir sonraki atış dilime sızmasın.
+  const upTo = (x, ts, max, gap = 0.004) => ts.map((t, i) => shot(x, Math.max(0.003, t), Math.min(max, (ts[i + 1] ?? t + 9) - t - gap)));
+  const every = (a, n) => a.filter((_, i) => i % n === 0);
+  // Tüfek çaplı makineli, yakın: aynı kaynaktan iki seri (ikincisinde kameranın 5,8 kHz tonu süzülür)
+  const m1 = biquad(load(482121), 'hp', 70);
+  const m2 = biquad(biquad(load(482122), 'hp', 70), 'notch', 5800, 6);
+  const gbMg = [
+    ...upTo(m1, [0.092, 0.19, 0.291, 0.392, 0.491, 0.591, 0.69, 0.895, 0.994, 1.092, 1.191, 1.285], 0.09),
+    ...upTo(m2, [0.114, 0.202, 0.287, 0.378, 0.468, 0.555, 0.642, 0.728, 0.822, 0.907, 0.993, 1.079, 1.168, 1.257, 1.341], 0.085),
+  ];
+  // 12,7 mm, yakın: Humvee'deki .50 tek atışları, Avenger'in M3P'sinin seriden önceki atışı, .50 BMG çatlaması
+  const h1 = biquad(load(76361), 'hp', 45), h2 = biquad(load(76362), 'hp', 45), h3 = biquad(load(160355), 'hp', 45), h4 = biquad(load(668071), 'hp', 45);
+  const gbHmg = [
+    ...upTo(h1, [0.143, 0.216], 0.2), ...upTo(h1, [2.174, 2.328, 2.403, 2.943], 0.2),
+    ...upTo(h2, [0.173, 0.231, 0.472, 0.713, 0.924, 1.151], 0.2), shot(h3, 0.63, 0.092), shot(h4, 0.018, 0.2),
+  ];
+  // 20–25 mm, yakın: M242 tek atışları (4,25–4,85 ve 5,2–5,5 sn'de başka silah var: alınmaz)
+  const k1 = biquad(load(162262), 'hp', 40);
+  const gbC20 = [
+    ...upTo(k1, [0.277, 0.537], 0.22), ...upTo(k1, [1.428, 1.693, 1.955], 0.22), ...upTo(k1, [2.527, 2.852], 0.22),
+    shot(k1, 3.873, 0.22), shot(k1, 5.02, 0.17), shot(k1, 5.814, 0.22),
+  ];
+  // 30 mm, yakın: Mk 46 serisinin tek atışları (ilk saniyede kırpılma, 10,5 sn'den sonra gemi gürültüsü: alınmaz) + tek atış
+  const k3 = biquad(load(162259), 'hp', 35);
+  const on30 = [1.078, 1.375, 1.669, 1.967, 2.259, 2.55, 2.839, 3.129, 3.421, 3.709, 4.002, 4.291, 4.58, 4.872, 5.163, 5.452,
+    5.742, 6.031, 6.32, 6.61, 6.893, 7.182, 7.471, 7.76, 8.048, 8.337, 8.632, 8.921, 9.212, 9.499, 9.784, 10.072];
+  const k58 = biquad(load(162258), 'hp', 35);
+  const gbC30 = [...every(upTo(k3, on30, 0.25), 3), shot(k58, 0.047, 0.3)];
+  // 37 mm ve üstü, yakın: 30 mm'nin keskin atışı pes (gövde) + gerçek 37 mm tanksavarın gürlemesi (eski film arşivi;
+  // 0,4–3,3 sn konuşma: alınmaz)
+  const at = biquad(load(675587), 'hp', 40);
+  const crack = [shot(k58, 0.047, 0.3), shot(k3, on30[5], 0.25), shot(k3, on30[17], 0.25)].map((c) => levelPeak(resample(c, 0.72), 0));
+  const boom = [[3.395, 0.9], [7.819, 1.1], [8.975, 0.9]].map(([t, l]) => levelPeak(fade(cut(at, t - 0.003, t + l), 0.004, 0.5), 0));
+  const gbC37 = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const c = crack[(i + j) % 3];
+    gbC37.push(mix(Math.max(c.length, boom[i].length + 0.004 * SR) / SR, [[c, 0, 1], [boom[i], 0.004, 0.55]]));
+  }
+  console.log(`yakın bankalar: mg ${gbMg.length}, hmg ${gbHmg.length}, 20mm ${gbC20.length}, 30mm ${gbC30.length}, 37mm ${gbC37.length}`);
+  saveBank('gb_mg', gbMg, { src: [482121, 482122] });
+  saveBank('gb_hmg', gbHmg, { src: [76361, 76362, 160355, 668071] });
+  saveBank('gb_c20', gbC20, { src: [162262] });
+  saveBank('gb_c30', gbC30, { src: [162259, 162258] });
+  saveBank('gb_c37', gbC37, { src: [162258, 162259, 675587] });
+
+  // Uzak bankalar: tüfek çaplı (uzaktan Bren, ~450 atış/dk), 12,7 mm (Avenger'in serisi, uzaktan ve yankılı),
+  // 20–40 mm (uzaktan boğuk 25 mm tek atışlar; 30 ve 37 mm için pes), 37 mm tanksavar gürlemesi
+  const fb = biquad(load(675591), 'hp', 60);
+  const onF = [[0.1, 1.7], [5.9, 7.3], [11.6, 13.0], [18.3, 19.7]].flatMap(([a, b]) => onsets(fb, a, b, 6, 0.1));
+  const gfMg = every(upTo(fb, onF, 0.14), Math.max(1, Math.floor(onF.length / 16)));
+  const gfHmg = upTo(h3, [0.63, 0.726, 0.819, 0.895, 0.967, 1.035, 1.1, 1.165, 1.236, 1.306, 1.374, 1.441, 1.504, 1.572, 1.636,
+    1.702, 1.77, 1.835, 1.901, 1.965, 2.026, 2.09, 2.153, 2.217, 2.278], 0.075, 0.002);
+  const d = [854183, 854184, 854185].map((id) => biquad(load(id), 'hp', 35));
+  const dx = biquad(load(854186), 'hp', 35);
+  const far25 = [shot(d[0], 0.003, 0.45), shot(d[1], 0.008, 0.45), shot(d[2], 0.003, 0.45), ...upTo(dx, [0.003, 0.279, 0.557], 0.45)];
+  console.log(`uzak bankalar: mg ${gfMg.length} (${onF.length} atış bulundu), hmg ${gfHmg.length}, 20–40 mm ${far25.length}`);
+  saveBank('gf_mg', gfMg, { src: [675591] });
+  saveBank('gf_hmg', gfHmg, { src: [160355] });
+  saveBank('gf_c20', far25, { src: [854183, 854184, 854185, 854186] });
+  saveBank('gf_c30', far25.map((s) => resample(s, 0.85)), { src: [854183, 854184, 854185, 854186] });
+  saveBank('gf_c37', [...boom, ...far25.slice(0, 3).map((s) => resample(s, 0.7))], { src: [675587, 854183, 854184, 854185] });
+
+  // Seri sonu yankısı: uzaktan Maxim serilerinin doğal sönümü (4 sn), topta gürlemenin sönümü
+  const mt = biquad(load(160771), 'hp', 50);
+  [[10.0, 14.0], [20.95, 24.9], [28.0, 31.9]].forEach(([a, b], i) => save(`gt_mg${i + 1}`, levelPeak(fade(cut(mt, a, b), 0.02, 1.2), -6), { src: [160771] }));
+  const ct = biquad(load(675613), 'hp', 35);
+  save('gt_can1', levelPeak(fade(cut(at, 3.75, 6.1), 0.03, 1.0), -6), { src: [675587] });
+  save('gt_can2', levelPeak(fade(cut(at, 9.33, 11.5), 0.03, 1.0), -6), { src: [675587] });
+  save('gt_can3', levelPeak(fade(cut(ct, 3.75, 6.95), 0.03, 1.2), -6), { src: [675613] });
+
+  // Yakından geçen mermi (izlenen uçağa ateş edilirken): .50 Browning'in hedef ucundaki kaydından "vız" (altındaki gümleme alınmaz)
+  const zx = biquad(load(675602), 'hp', 500);
+  const zips = [2.379, 3.006, 3.592, 4.207, 4.78, 5.371, 5.938].map((t) => fade(cut(zx, t - 0.004, t + 0.12), 0.003, 0.05));
+  zips.map((z, i) => [peakOf(z), i]).sort((a, b) => b[0] - a[0]).slice(0, 4)
+    .forEach(([, i], k) => save(`whiz${k + 1}`, levelPeak(zips[i], -2), { src: [675602] }));
+  // Metale isabet: gerçek mermilerin sac levhaya vuruşu, kısa kesilir (ince gövde sacı)
+  const hx = biquad(load(835914), 'hp', 200);
+  const hits = [0.136, 1.834, 3.482, 4.954, 6.383, 8.231, 10.765, 12.457, 13.793, 15.523, 17.707, 19.25, 20.766, 22.526, 23.809,
+    25.603, 27.184, 28.771, 29.827, 31.133, 32.485, 33.758, 35.372, 36.578, 37.883, 39.066, 40.252, 41.428, 42.674]
+    .map((t) => fade(cut(hx, t - 0.002, t + 0.13), 0.001, 0.07));
+  saveBank('hit_metal', every(hits, 2), { src: [835914] });
 }
 
 // ---------------------------------------------------------------- patlamalar
@@ -422,6 +627,116 @@ save('rocket', levelPeak(fade(biquad(cut(load(536809), 0.0, 1.3), 'hp', 300), 0.
     y[i] = v;
   }
   save('music_box', levelRms(y, -26), { loop: true, src: [150026], kbps: 56 });
+}
+
+// ---------------------------------------------------------------- ortam (iki kanallı döngüler; ambience.ts, 2026-12-19)
+// Yerin ve günün sesi kameranın baktığı yere göre karışır; yüksekte rüzgâr, uzaktan bakarken savaşın gürlemesi.
+bedLoop('amb_wind_high', 117773, 196.5, 226.5, 16, { hp: 70, kbps: 96 }); // derin, sürekli rüzgâr uğultusu (mikrofon çarpması alttan kesildi)
+bedLoop('amb_day', 731819, 115, 141.2, 20, { hp: 150, kbps: 96, tame: 6 }); // kır: esinti ve uzak kuşlar (Loire vadisi)
+bedLoop('amb_night', 138288, 64.5, 94.5, 16, { hp: 120, kbps: 96 }); // gece: cırcır böcekleri
+bedLoop('amb_sea', 426074, 32, 62, 20, { hp: 40, kbps: 96 }); // uzak dalgalar (yalıyardan; rüzgârsız, insansız)
+bedLoop('amb_winter', 117513, 181.5, 211.5, 16, { hp: 80, kbps: 96 }); // kış: ıslıklı soğuk rüzgâr
+bedLoop('amb_desert', 156414, 65.5, 95.5, 16, { hp: 60, kbps: 96 }); // çöl: kuru rüzgâr, kaya ve dikenlerde (Atacama)
+bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // uzak topçu (arşiv kaydı; mermi ıslığı alçak geçişle kesildi)
+
+// ---------------------------------------------------------------- Noel Baba'nın kızağı (yalnız noel-ucak dalı; audio/sleigh.ts)
+{
+  /** Vuruşun gerçek başı: tahminin 30 ms öncesinden 30 ms sonrasına, 1 ms'lik tepe zarfı yerel tepenin %25'ini ilk aştığı yer. */
+  const onsetNear = (x, t) => {
+    const W = Math.round(0.001 * SR);
+    const a = Math.max(0, Math.round((t - 0.03) * SR)), b = Math.min(x.length, Math.round((t + 0.12) * SR));
+    const env = [];
+    for (let i = a; i + W <= b; i += W) {
+      let m = 0;
+      for (let j = i; j < i + W; j++) m = Math.max(m, Math.abs(x[j]));
+      env.push(m);
+    }
+    const peak = Math.max(...env);
+    for (let k = 0; k < Math.min(env.length, 60); k++) if (env[k] >= 0.25 * peak) return (a + k * W) / SR;
+    return t;
+  };
+  // Toynaklar (kullanıcı, 12-19: önce "sert toprakta koşar gibi, her biri ayrı"; sonra "betona basan at toynağı gibi olmuş, biraz
+  // daha uzaktan gelen tok güm güm, at koşusu gibi olmalı"): yalnız sert toprakta tırıs (675422). Kaydın başında ve sonunda at
+  // uzaktan gelip gidiyor: alçak bandı dolgun, tizi az, ardında 0,17 sn boşluk olan tek vuruşlar seçildi (scratchpad
+  // ses/olcum/vurus_bul.mjs). alt ucu yükseltilir (gövde, "güm"), tiz yumuşakça kısılır (nal çıtı gider); içinde ikinci vuruş olan dilim
+  // (topuk-uç ya da çapraz iki toynak) alınmaz.
+  const dirt = load(675422);
+  const dirtT = [[1.688, 0.26], [2.272, 0.26], [2.580, 0.26], [4.984, 0.26], [5.932, 0.26], [12.340, 0.18], [15.584, 0.16],
+    [16.480, 0.25], [16.752, 0.17], [20.592, 0.17], [21.048, 0.26], [22.900, 0.24], [29.076, 0.26], [35.092, 0.26], [36.052, 0.19],
+    [36.700, 0.21], [38.328, 0.26], [39.256, 0.26], [39.596, 0.19], [39.912, 0.26], [41.172, 0.26], [45.020, 0.26], [46.620, 0.26],
+    [49.760, 0.26], [50.048, 0.26], [50.360, 0.26], [50.724, 0.26], [51.972, 0.24], [52.576, 0.26], [52.920, 0.26]];
+  /** Alçak raf süzgeci (RBJ, S = 1): f altını db kadar yükseltir. */
+  const lowShelf = (x, f, db) => {
+    const A = Math.pow(10, db / 40), w = (2 * Math.PI * f) / SR, c = Math.cos(w), al = Math.sin(w) / Math.SQRT2, r = 2 * Math.sqrt(A) * al;
+    const b0 = A * (A + 1 - (A - 1) * c + r), b1 = 2 * A * (A - 1 - (A + 1) * c), b2 = A * (A + 1 - (A - 1) * c - r);
+    const a0 = A + 1 + (A - 1) * c + r, a1 = -2 * (A - 1 + (A + 1) * c), a2 = A + 1 + (A - 1) * c - r;
+    const y = new Float32Array(x.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+    }
+    return y;
+  };
+  /**
+   * Tok vuruş: 70 Hz altı kesik (rüzgâr uğultusu çamurlaştırmasın), 180 Hz altı +4 dB (gövde, "güm"), tiz yumuşakça iner (2,4 + 3,2 kHz:
+   * vuruşun "tok"u kalır, nal çıtı gider). İlk denemede 1,4 kHz'de dördüncü dereceden kesilip +6 dB yükseltilince 63 Hz bandı en gür
+   * bandın 5 dB altına çıkıp vuruşlar uğultuya dönüyordu.
+   */
+  const thud = ([t, len]) => {
+    const h = biquad(shot(dirt, Math.max(0.003, onsetNear(dirt, t)), len), 'hp', 70);
+    return biquad(biquad(lowShelf(h, 180, 4), 'lp', 2400), 'lp', 3200);
+  };
+  /**
+   * Dilimdeki ikinci vuruşun gürlüğü (dB, ilk tepeye göre): 12 ms'lik kayan tepe zarfı (alçak sesin salınımı zarfı bölmesin) ilk
+   * tepeden sonra 6 dB'den çok düştükten ve en az 30 ms geçtikten sonra yeniden yükseldiği en gür yer; yoksa −99.
+   */
+  const second = (x) => {
+    const H = Math.round(0.002 * SR), W = Math.round(0.012 * SR), env = [];
+    for (let i = 0; i + W <= x.length; i += H) { let m = 0; for (let j = i; j < i + W; j++) m = Math.max(m, Math.abs(x[j])); env.push(m); }
+    const k0 = env.indexOf(Math.max(...env)), top = env[k0];
+    let low = top, best = 0;
+    for (let k = k0 + 1; k < env.length; k++) {
+      low = Math.min(low, env[k]);
+      if (low < top * 0.5 && (k - k0) * 2 >= 30) best = Math.max(best, env[k] / low > 1.4 ? env[k] : 0);
+    }
+    return best ? 20 * Math.log10(best / top) : -99;
+  };
+  const thuds = dirtT.map(thud);
+  const sec = thuds.map(second);
+  const clean = thuds.filter((_, i) => sec[i] < -7);
+  console.log(`  toynak: ${thuds.length} vuruştan ${clean.length} tek vuruş; ikinci vuruşlar: ${dirtT.map(([t], i) => `${t}:${sec[i].toFixed(0)}`).join(' ')}`);
+  saveBank('hoof', clean, { src: [675422], peak: -2 });
+  // Çıngıraklar (kullanıcı: geyiklerden biraz çan sesi; "çeşitlilik kat"): iki takım, her geyik birini taşır: büyük çıngıraklar tek tek
+  // sallanış (856786, temiz kayıt), küçük zilli kayış (261006, öbekler).
+  const jb = biquad(load(856786), 'hp', 300);
+  const jbT = [[19.81, 20.72], [21.67, 22.63], [23.53, 24.6], [25.48, 26.44], [27.24, 28.05], [28.87, 29.8], [29.85, 30.82],
+    [31.96, 32.58], [34.09, 35.0], [36.48, 37.3]];
+  const zb = biquad(load(261006), 'hp', 300);
+  const zbT = [[0.08, 0.52], [0.54, 0.94], [6.38, 6.68], [6.86, 7.16], [7.32, 7.56], [7.80, 8.12], [8.68, 8.92], [9.94, 10.3], [11.70, 12.02]];
+  const bell = (x, [a, b]) => {
+    const t = onsetNear(x, a + 0.02);
+    const len = Math.min(b, t + 1) - t;
+    return fade(cut(x, t - 0.003, t + len), 0.002, Math.min(0.4, len * 0.5));
+  };
+  saveBank('sleigh_bell', jbT.map((s) => bell(jb, s)), { src: [856786], peak: -3 });
+  saveBank('sleigh_jingle', zbT.map((s) => bell(zb, s)), { src: [261006], peak: -3 });
+  // Ho ho ho (kullanıcı: önce "biraz boğuk ve kısık, yavaş"; sonra "fazla boğuk ve yavaş olmuş"; "çeşitlilik kat"): heceler doğal
+  // aralıkla (~0,4–0,48 sn; eskiden 0,8), tiz kesilmez. 258227 kalın ve koyu bir ses (tizi az): hafif parlaklık eklenir. 110641 ince
+  // bir Noel Baba: heceler ~4 yarım ton pesleşir (hece kısa, yavaşlık duyulmaz). Beş çeşit + seyrek "Ho ho ho, Merry Christmas!".
+  const ho = (x, a, b, r = 1) => resample(fade(cut(x, a, b), 0.01, 0.06), r);
+  const bright = (x) => mix(x.length / SR, [[x, 0], [biquad(x, 'hp', 1800), 0, 0.6]]);
+  const v1 = bright(biquad(load(258227), 'hp', 70));
+  const a1 = ho(v1, 0.03, 0.35, 0.97), a2 = ho(v1, 0.41, 0.75, 0.97), a3 = ho(v1, 0.82, 1.145, 0.97);
+  save('hohoho1', levelPeak(fade(resample(cut(v1, 0.02, 1.145), 0.97), 0.01, 0.03), -3), { src: [258227] });
+  save('hohoho2', levelPeak(mix(1.45, [[a2, 0], [a3, 0.46], [ho(v1, 0.82, 1.145, 0.93), 0.95, 0.85]]), -3), { src: [258227] });
+  save('hohoho3', levelPeak(mix(0.9, [[a2, 0], [a3, 0.44]]), -3), { src: [258227] });
+  const v2 = biquad(biquad(load(110641), 'hp', 80), 'lp', 9000);
+  const b1 = ho(v2, 0.0, 0.28, 0.8), b2 = ho(v2, 0.45, 0.72, 0.8), b3 = ho(v2, 0.84, 1.11, 0.81), b4 = ho(v2, 1.2, 1.47, 0.81);
+  const bL = ho(v2, 1.51, 2.16, 0.82);
+  save('hohoho4', levelPeak(mix(2.3, [[b1, 0], [b2, 0.45], [b3, 0.9], [bL, 1.37]]), -3), { src: [110641] });
+  save('hohoho5', levelPeak(mix(1.9, [[b3, 0], [b4, 0.43], [bL, 0.9]]), -3), { src: [110641] });
+  save('hohoho_mc', levelPeak(fade(resample(cut(v1, 0.02, 3.3), 0.98), 0.01, 0.15), -3), { src: [258227] });
 }
 
 // ---------------------------------------------------------------- arayüz

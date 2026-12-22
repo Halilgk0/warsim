@@ -2,6 +2,9 @@
 // Kipler: ana menü (arkada yapay zekâ ülkelerinin oynadığı saydam harita) ve oyun. Kayıt: elle ve 5 dakikada bir.
 
 import { World } from './sim/world';
+import { runCommand, type Command, type CommandResult } from './sim/commands';
+import { freshSeed } from './sim/rng';
+import { mulberry32 } from './core/math';
 import { SCENARIOS } from './sim/scenarios';
 import type { Aircraft } from './sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from './sim/structures/structure';
@@ -30,7 +33,8 @@ import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel } from './render/mapLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
-import { forceSeason } from './ui/xmas';
+import { forceSeason, xmasSeason } from './ui/xmas';
+import { KEY_IMG } from './hangarKeys';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
 import { type Account, type SaveKind, type SaveMeta, accountTier, currentAccount, founderTier, isFounder, knowCampaigns, listSaves, readSave, refreshSession, saveKeepCount, saveSlotCount, savesCleanupBy, shouldAskEmail, syncPending, writeSave, markThanksShown, thanksShown, noteTester, testerUntil, watchAccount } from './persist';
@@ -49,11 +53,16 @@ const FEEDBACK_NOTICE = 'bildiri-geri-bildirim-1';
 /** Google Play kapalı test çağrısı (2026-12): hesapta haber izi, misafirde bu tarayıcıda; bir kez gösterilir. */
 const PLAY_TEST_NOTICE = 'bildiri-play-test';
 const PLAY_TEST_GUEST = 'warsim.playtest';
+/** Kış güncellemesinin yenilikler penceresi (2026-12-21): hesapta haber izi, misafirde bu tarayıcıda. */
+const WINTER_NOTICE = 'bildiri-kis-2026';
+const WINTER_GUEST = 'warsim.kisyenilik';
+/** Hoş geldin hediyesinin penceresi (net/shop.ts WELCOME_KEYS; yalnız hesapta). */
+const GIFT_NOTICE = 'bildiri-hosgeldin-hediyesi';
 const PLAY_TEST_GROUP = 'https://groups.google.com/g/warsimbox-testers';
 const PLAY_TEST_OPTIN = 'https://play.google.com/apps/testing/com.warsimbox.app';
 import { IN_PLAY_APP } from './platform';
-import { EARLY } from './edition';
-import { OLD_SITE } from './net/api';
+import { EARLY, SHOP } from './edition';
+import { ApiError, OLD_SITE } from './net/api';
 import { AdBox } from './ui/ads';
 import { MainMenu } from './ui/mainMenu';
 import { PauseMenu } from './ui/pauseMenu';
@@ -81,10 +90,27 @@ import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
 import { GlLost, takeResumeId } from './ui/glLost';
 import { QUESTS_ON, QuestTracker } from './questTracker';
-import { flushQuests, onQuests } from './questStore';
+import { claimSanta, flushQuests, onQuests, onWelcomeGift } from './questStore';
+import { SANTA_KEYS } from './net/quests';
+import type { Airbase } from './sim/structures/airbase';
+import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
+import { FriendsBox, MULTI_ON } from './ui/friends';
+import { onFriends, refreshFriends, resetFriends } from './net/friends';
+import { LobbyBox } from './ui/lobby';
+import type { RoomClient } from './net/room';
+import type { RoomInfo } from './net/social';
+import type { RoomStart } from './net/roomProto';
+import { ROOM_SCENARIO, RoomSession, type SessionHost } from './mp/session';
+import { RoomBar } from './ui/roomBar';
+import { RoomAsks } from './ui/roomAsks';
 
 const STEP = 1 / 60;
+
+/** Yılbaşı mevsimi (cihazın takvimi; Noel Baba yalnız o zaman gelir, sim/santa.ts): 1 Aralık – 15 Ocak. */
+function santaSeason(d = new Date()): boolean {
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 15);
+}
 /** En yüksek oyun hızı (düğmeler 1×, 2×, 4×). */
 const MAX_SPEED = 4;
 /** Otomatik kayıt aralığı (gerçek zaman, oyun akarken). */
@@ -160,6 +186,7 @@ export class Game {
   readonly ads = new AdBox({
     support: (level) => this.support.open(level),
     feedback: () => this.feedback.open(),
+    quests: () => this.questBox.open(this.mode !== 'menu'),
   });
   readonly news = new NewsView();
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
@@ -168,6 +195,21 @@ export class Game {
   readonly shop = new ShopBox();
   /** Günlük görevler (ana menüden ve duraklatma menüsünden; ui/quests.ts). */
   readonly questBox = new QuestBox();
+  /** Arkadaşlar (ana menünün üst çubuğundan; ui/friends.ts). */
+  readonly friends = new FriendsBox();
+  /** Oda lobisi (çok oyunculu; ui/lobby.ts): arka planda odanın haritası. */
+  readonly lobby = new LobbyBox({
+    previewMap: (m, s) => this.previewMap(m, s),
+    begin: (c, start, turn, room) => this.enterRoom(c, room, { k: 'begin', start, turn }),
+    load: (c, turn, start, room) => this.enterRoom(c, room, { k: 'load', start, turn }),
+    snapWait: (c, id, turn, start, room) => this.enterRoom(c, room, { k: 'snap', id, start, turn }),
+    watch: (c, room) => this.watchRoom(c, room),
+    joinWatched: () => this.joinWatched(),
+    leave: () => {
+      this.stopWatching();
+      this.menu.lobbyClosed();
+    },
+  });
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
   readonly nationSwitch = new NationSwitch(this);
   /** Kayıt açıldı, ülkeye geçiş sorulacak (yükleme ekranı ve öteki pencereler kapanınca). */
@@ -264,7 +306,12 @@ export class Game {
     // (görev anahtarı alındı, görünüm alındı, başka cihazda harcandı) pencereler ve menüdeki sayılar yenilenir;
     // looksSync önce dinler
     startLooks();
-    watchAccount(() => {
+    watchAccount((acc) => {
+      // Arkadaş listesi hesaba bağlı: hesap değişince eskisi silinir, yenisi istenir
+      if (MULTI_ON && resetFriends(acc?.key ?? '')) {
+        this.friends.refresh();
+        if (acc) void refreshFriends().catch(() => undefined);
+      }
       this.questBox.refresh();
       this.shop.accountChanged();
       if (this.mode === 'menu') this.menu.syncWallet();
@@ -275,6 +322,32 @@ export class Game {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
       this.questBox.refresh();
     });
+    // Arkadaşlar: misafire giriş; ana menünün üst çubuğundaki sayı (gelen istek ve oda daveti) liste her gelince yenilenir. Ana
+    // menü açıkken liste dakikada bir istenir (çevrimiçi işareti de bu isteklerle tazelenir: sunucu seen_at)
+    this.friends.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+      this.friends.refresh();
+    });
+    // Kurucunun içinde de çağrılabilir (hesap hatırlanınca): menü henüz kurulmamış olabilir
+    onFriends(() => {
+      if (this.mode === 'menu') this.menu?.syncFriends();
+    });
+    // Davete katılınca lobiye; lobiden atılınca ya da oda silinince menüde bildirim
+    this.friends.onJoin = (room) => {
+      // Başka bir odanın lobisindeyken arkadaş listesinden girilen oda: öteki lobiden çıkılır (bağlantısı kapanır)
+      if (this.lobby.isOpen && this.lobby.room?.id === room.id) return;
+      this.lobby.exit();
+      this.lobby.open(room);
+    };
+    this.friends.onProfile = (p) => this.player.openPeer(p);
+    this.lobby.onNotice = (text) => this.menu.note(text);
+    if (MULTI_ON) {
+      const acc = currentAccount();
+      if (acc && resetFriends(acc.key)) void refreshFriends().catch(() => undefined);
+      window.setInterval(() => {
+        if (this.mode === 'menu' && currentAccount() && !this.friends.isOpen && document.visibilityState === 'visible') void refreshFriends().catch(() => undefined);
+      }, 60000);
+    }
     this.questBox.onClose = () => {
       if (this.pause.isOpen) this.pause.render();
       // Mağazanın anahtar panelinden açıldıysa odak mağazaya döner (Esc ve Tab orada sürer)
@@ -282,6 +355,10 @@ export class Game {
     };
     onQuests(() => {
       if (this.mode === 'menu') this.menu.syncQuests();
+    });
+    // Hoş geldin hediyesi (ana oyunda her hesaba bir kez, net/shop.ts WELCOME_KEYS): penceresi ana menüde, hesap başına bir kez
+    onWelcomeGift((n) => {
+      if (!thanksShown(GIFT_NOTICE) && !this.shownOnce.has(GIFT_NOTICE)) this.giftDue = n;
     });
     // Oyunun içinde görev bitince kısa bildirim (anahtarı duraklatma menüsünden alınır)
     watchQuestDone((title) => {
@@ -390,7 +467,7 @@ export class Game {
    * Yükleme ekranı açıkken sahneyi bir kez çizmeden hazırla ve gölgelendiricileri arka planda derle (GameRenderer.warm),
    * sonra ekranı kaldır. İlk kare derlemeyi beklemez: telefonda açılışta ve harekât başında saniyelerce donuyordu.
    */
-  private warmUp(text?: string): void {
+  private warmUp(text?: string, quiet = false): void {
     // Yeni oyuncunun kalitesi: ilk harekâtın yükleme ekranında, ana menüde ölçülen hıza göre (yalnız bilgisayar)
     const picked = this.mode === 'play' && pickQuality();
     if (picked) {
@@ -399,7 +476,7 @@ export class Game {
     }
     const el = $('loading');
     if (text) el.querySelector('span')!.textContent = text;
-    el.classList.remove('hidden');
+    if (!quiet) el.classList.remove('hidden');
     this.warming = true;
     void this.renderer.warm()
       .catch((e) => this.reportError(e))
@@ -425,25 +502,36 @@ export class Game {
    * Harita gerekiyorsa önce onu yükle, sonra devam et. Arazi ve örtüsü işçilerde paralel üretilir (render/mapLoad.ts);
    * bu sırada yükleme ekranı açık kalır, oyun döngüsü durur (eski dünya yarı yüklenmiş araziyi okumasın).
    */
-  private withMap(mapId: string, size: number, then: () => void): void {
-    if (terrainMap.key === mapKey(mapById(mapId).id, size)) {
+  private withMap(mapId: string, size: number, then: () => void, quiet = false): void {
+    const key = mapKey(mapById(mapId).id, size);
+    if (terrainMap.key === key) {
       then();
       return;
     }
     const el = $('loading');
     const name = `${mapById(mapId).name} · ${size / 1000} km`;
     el.querySelector('span')!.textContent = L(`${name} hazırlanıyor…`, `Preparing ${name}…`);
-    el.classList.remove('hidden');
+    // quiet: yükleme ekranı açılmaz (oda lobisi: arkadaki son kare durur, lobi kendi notunu gösterir)
+    if (!quiet) el.classList.remove('hidden');
+    // Aynı harita zaten yükleniyor (lobinin arka planı ve izlenen oyun): bitince bu iş de çalışır
+    if (this.mapWait?.key === key) {
+      this.mapWait.then.push(then);
+      return;
+    }
+    const wait = { key, then: [then] };
+    this.mapWait = wait;
     this.mapLoading = true;
     // Yükleme ekranı çizilsin diye iki kare bekle
     requestAnimationFrame(() => requestAnimationFrame(() => {
       void loadMapParallel(mapId, size)
         .then(() => {
           this.renderer.prepareMap();
-          then();
+          if (this.mapWait === wait) this.mapWait = null;
+          for (const fn of wait.then) fn();
         })
         .catch((e) => this.reportError(e))
         .finally(() => {
+          if (this.mapWait === wait) this.mapWait = null;
           this.mapLoading = false;
           // Ardından sahne hazırlanıyorsa (warmUp) ekran o bitince kalkar
           if (!this.warming) el.classList.add('hidden');
@@ -451,10 +539,20 @@ export class Game {
     }));
   }
 
+  /** Yüklenmekte olan harita ve yüklenince yapılacak işler (withMap). */
+  private mapWait: { key: string; then: (() => void)[] } | null = null;
+
   // ------------------------------------------------------------------ kipler
 
   /** Ana menü: arkada yapay zekâ ülkelerinin oynadığı harita yavaşça döner. */
   showMainMenu(notice = ''): void {
+    this.stopWatching(false);
+    // Çok oyunculu oyundan başka bir yoldan (hesap silindi, oturum kapandı) menüye dönülürse oda da bırakılır
+    if (this.session) {
+      const s = this.session;
+      this.closeSession();
+      void s.leave();
+    }
     this.buildBackdrop();
     this.mode = 'menu';
     document.body.classList.remove('hud-off');
@@ -479,25 +577,271 @@ export class Game {
     rig.pitch = 0.98;
   }
 
-  /** Ana menüde seçilen harita (ve büyüklüğü) arka plana gelir. */
+  /**
+   * Çok oyunculu oturum (mp/session.ts): açıkken dünya odanın turlarıyla yürür, oyuncunun işleri emir olarak odaya gider (sendCommand)
+   * ve her cihazda aynı turda çalışır. Hız odanın (kuran seçer); kişisel ve otomatik kayıt, tanıtım arası, Noel Baba ve skor yok.
+   */
+  session: RoomSession | null = null;
+  /**
+   * Lobide izlenen oyun (oyun sürerken lobinin arka planı; mp/session.ts izleme): dünyası oynayanlarınkiyle aynı yürür (gece ve gündüz
+   * dahil). "Oyuna katıl"la session olur (yeniden yüklemeden); lobi kapanınca biter.
+   */
+  watched: RoomSession | null = null;
+  /** Çok oyunculu oyunda bağlantı satırı ("yeniden bağlanılıyor", "öbür oyuncular bekleniyor"). */
+  private readonly roomBar = new RoomBar();
+  /** Kurucuya oyunun içinde gelen izin istekleri (İzin ver / Reddet). */
+  private readonly roomAsks = new RoomAsks();
+
+  /** Oturumun oyunla konuştuğu yer (ref: oturum kurulunca dolar; izlerken lobinin arka planı, oyuncuyken oyun). */
+  private roomHost(ref: { s: RoomSession | null }): SessionHost {
+    return {
+      enter: (w, first, same) => this.enterRoomWorld(w, first, same),
+      withMap: (m, size, fn, quiet) => this.withMap(m, size, fn, quiet),
+      watch: (w, first) => this.showWatched(ref.s, w, first),
+      adopt: (reload) => this.adoptWatched(ref.s, reload),
+      run: (team, cmd) => void this.runIssued(team, cmd as Command),
+      end: (text) => {
+        if (ref.s && ref.s === this.watched) this.watchEnded(ref.s);
+        else this.roomEnded(text);
+      },
+      toast: (text, bad) => this.toast(text, bad),
+      // Gösterge odanın hızına eşitlenir (setTimeScale çok oyunculuda odanın hızını okur)
+      speed: (s) => this.setTimeScale(s),
+      status: (text) => this.roomBar.set(text),
+      looks: (m) => this.renderer.setTeamLooks(m),
+      // Oturum yalnız oynarken ve kurucuyken dolu liste verir (izlerken istekler lobinin listesinde)
+      asks: (list) => this.roomAsks.set(list, (id, allow) => ref.s?.answer(id, allow) ?? false),
+    };
+  }
+
+  /** Oyuncunun emirleri odaya gider (turla döner, her cihazda aynı adımda çalışır). */
+  private roomCommands(s: RoomSession): void {
+    this.sendCommand = (cmd) => s.send(cmd)
+      ? { ok: true, pending: true }
+      : { ok: false, error: 'refused', reason: L('Odayla bağlantı yok; emir gitmedi.', 'No connection to the room; the order was not sent.') };
+  }
+
+  /** Oyunun dünyası gelene dek yükleme ekranı (harita çoğunlukla lobide yüklendi; oda kaydı inerken de). */
+  private showRoomLoading(): void {
+    const el = $('loading');
+    el.querySelector('span')!.textContent = L('Oyun yükleniyor…', 'Loading the game…');
+    el.classList.remove('hidden');
+  }
+
+  /** Çok oyunculu oyuna gir (lobiden: oyun başladı, oda kaydından sürüyor ya da oyunu yönetenin anlık kaydı geliyor). */
+  private enterRoom(client: RoomClient, info: RoomInfo, how: { k: 'begin' | 'load'; start: RoomStart; turn: number } | { k: 'snap'; id: number; start: RoomStart; turn: number }): void {
+    // İzlenen oturum bu iletiyle zaten oyuna geçti (adoptWatched)
+    if (this.session?.client === client) return;
+    // İzleyen oturumun işleyicileri yenisine geçer (bağlantı aynı)
+    this.watched = null;
+    void this.session?.leave();
+    const ref: { s: RoomSession | null } = { s: null };
+    const s = new RoomSession(client, info, how.start, this.roomHost(ref));
+    ref.s = s;
+    this.session = s;
+    this.roomCommands(s);
+    this.showRoomLoading();
+    s.begin(how.k === 'snap' ? { k: 'snap', turn: how.turn } : { k: how.k, turn: how.turn });
+  }
+
+  /**
+   * Odanın dünyası oyuna gelir: ilk girişte (lobiden, izlenen dünyadan da) kamera ana üsse, eşitlemede (yeni gelen, tutmayan özet)
+   * yerinde kalır. same: dünya zaten arka planda (izlenen dünyayla katılma): görünümler kalır, hazırlık ekranı yok.
+   */
+  private enterRoomWorld(w: World, first: boolean, same = false): void {
+    first ||= this.mode !== 'play';
+    const rig = this.renderer.rig;
+    const cam = first ? null : { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
+    this.enterPlay(w, ROOM_SCENARIO, same);
+    this.lastSave = null;
+    if (cam) {
+      rig.target.set(cam.x, groundLevel(cam.x, cam.z), cam.z);
+      rig.distance = cam.distance;
+      rig.yaw = cam.yaw;
+      rig.pitch = cam.pitch;
+    } else this.focusHome();
+    if (first && !same) this.warmUp(L('Oyun hazırlanıyor…', 'Preparing the game…'));
+  }
+
+  /** Oturum bitti (atıldı, oda silindi, bağlantı kesildi): ana menüye, nedeni bildirimle. */
+  private roomEnded(text: string): void {
+    this.closeSession();
+    if (!this.warming && !this.mapLoading) $('loading').classList.add('hidden');
+    if (this.mode === 'play') this.showMainMenu(text);
+    else if (text) this.menu.note(text);
+  }
+
+  private closeSession(): void {
+    this.session = null;
+    this.sendCommand = null;
+    this.renderer.setTeamLooks(null);
+    this.roomBar.set('');
+  }
+
+  /** Odadan çık (duraklatma menüsü, harekât sonu): oyunu yöneten cihaz önce son hâli odaya kaydeder. Oda öbürleri için sürer. */
+  async leaveRoom(): Promise<void> {
+    const s = this.session;
+    if (!s) return;
+    // Skor: çıkarken hemen bildir (dakikalık bildirimi beklemeden)
+    if (this.mode === 'play' && currentAccount() && s.seat >= 0 && !s.watching) this.stats.flush(this.world, this.playerTeam);
+    this.closeSession();
+    this.timeScale = 0;
+    await s.leave();
+    this.showMainMenu();
+  }
+
+  /** Çok oyunculu: bu cihazın emrinin sonucu (emir turla döner, her cihazda aynı adımda çalışır; sonucu yalnız veren görür). */
+  private roomResult(cmd: Command, r: CommandResult): void {
+    if (!r.ok) {
+      if (r.reason) this.toast(r.reason, true);
+      return;
+    }
+    const w = this.world;
+    switch (cmd.op) {
+      case 'build':
+        // Şehir binaları art arda kurulur; ötekiler kurulunca seçilir (oyuncu bu arada başka bir şey seçmediyse)
+        if (r.id !== undefined && STRUCTURE_DEFS[cmd.kind].category !== 'city' && this.interaction.mode === 'none'
+          && this.selectedStructureId === null && this.selectedAircraftId === null) this.selectStructure(r.id);
+        break;
+      case 'launch':
+        if (r.flights?.length) this.renderer.routeFlightId = r.flights[0];
+        break;
+      case 'airOrder':
+        if (r.text) this.toast(r.text);
+        break;
+      case 'redirect': {
+        const fl = w.flightById(cmd.flight);
+        const e = w.aircraftById(cmd.target);
+        const n = r.n ?? 0;
+        if (!fl || !e || !n) break;
+        const rest = fl.alive.filter((m) => m.airborne).length - n;
+        this.toast(L(`${fl.name} kolu: ${n} uçak ${e.callsign} (${e.spec.abbr}) hedefine dönüyor${rest > 0 ? `, ${rest} uçak iniyor` : ''}`,
+          `${fl.name} flight: ${n} aircraft turning back onto ${e.callsign} (${e.spec.abbr})${rest > 0 ? `, ${rest} landing` : ''}`));
+        break;
+      }
+      case 'disposeAircraft':
+      case 'disposeGun': {
+        const sold = r.n ?? 0;
+        const gun = cmd.op === 'disposeGun';
+        if (sold && !w.economyEnabled) this.toast(gun ? L(`${sold} top elden çıkarıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} scrapped.`) : L(`${sold} uçak elden çıkarıldı.`, `${sold} aircraft scrapped.`));
+        else if (sold) this.toast(gun ? L(`${sold} top satıldı.`, `${sold} ${sold === 1 ? 'gun' : 'guns'} sold.`) : L(`${sold} uçak satıldı.`, `${sold} aircraft sold.`));
+        break;
+      }
+      case 'refill':
+        if ((r.n ?? 0) > 0) this.toast(L(`Kasa yenilendi: +${fmtMoney(r.n!)}`, `Treasury refilled: +${fmtMoney(r.n!)}`));
+        break;
+      case 'baseFactory':
+        this.renderer.invalidateCoverage();
+        break;
+    }
+  }
+
   previewMap(mapId: string, size: number): void {
     if (this.mode !== 'menu') return;
+    // Lobi başka bir odaya geçti: eski odanın izlenmesi biter
+    if (this.watched && this.watched.room.id !== this.lobby.room?.id) this.stopWatching();
+    // Oda lobisinde yükleme ekranı yok (kullanıcı isteği 12-20): arka plan yüklenince değişir
+    const quiet = this.lobby.isOpen;
     this.withMap(mapId, size, () => {
-      this.buildBackdrop();
+      // Lobide izlenen oyun arka plandaysa o kalır (yeni dünya kurmak arazi düzleştirmelerini de sıfırlardı)
+      if (!this.watchShown()) this.buildBackdrop();
       // Harita yüklendi: menü önizlemesinde rastgele başlangıç yerleri atılabilir
       this.menu.refreshLayout();
-      this.warmUp();
-    });
+      this.warmUp(undefined, quiet);
+    }, quiet);
+  }
+
+  /**
+   * Oda lobisi, oyun sürerken: arka planda o anki oyun canlı (gece ve gündüz dahil; mp/session.ts izleme). Oyunu yöneten cihaz sessiz
+   * canlı kayıt yollar, sonra turlar gelir: dünya oynayanlarınkiyle aynı yürür. Oyunda kimse yoksa oda kaydı donuk görünür.
+   */
+  private watchRoom(client: RoomClient, room: RoomInfo): void {
+    if (this.mode !== 'menu' || this.session || this.watched?.client === client) return;
+    this.stopWatching();
+    const ref: { s: RoomSession | null } = { s: null };
+    const s = new RoomSession(client, room, null, this.roomHost(ref), true);
+    ref.s = s;
+    this.watched = s;
+  }
+
+  /** İzlenen oyuna katıl (yeniden yüklemeden; sunucu katınca). false: izlenen dünyayla olmaz (oda kaydı, taraf yok): lobi join yollar. */
+  private joinWatched(): boolean {
+    return !!this.watched && this.watched.wantJoin();
+  }
+
+  /** İzlenen dünya arka planda mı. */
+  private watchShown(): boolean {
+    return !!this.watched?.world && this.world === this.watched.world;
+  }
+
+  /** Lobi kapandı (ya da menü baştan açılıyor): izleme biter; izlenen dünya arkadaysa ana menünün dünyası geri gelir (rebuild). */
+  private stopWatching(rebuild = true): void {
+    const s = this.watched;
+    if (!s) return;
+    const shown = this.watchShown();
+    this.watched = null;
+    void s.leave();
+    this.renderer.setTeamLooks(null);
+    if (rebuild && shown && this.mode === 'menu') this.buildBackdrop();
+  }
+
+  /** İzleyen oturumun işi bitti (bağlantı kapandı, oda silindi): lobi kendi bildirimini gösterir. */
+  private watchEnded(s: RoomSession): void {
+    if (this.watched !== s) return;
+    const shown = this.watchShown();
+    this.watched = null;
+    this.renderer.setTeamLooks(null);
+    if (shown && this.mode === 'menu') this.buildBackdrop();
+  }
+
+  /**
+   * İzlenen dünya lobinin arka planına: ilk dünyada kamera bu cihazın ana üssüne (yavaşça döner), sonrakilerde (eşitleme, yeniden
+   * izleme) yerinde kalır. Uzaktaki yapılar da çizilir (oyundaki gibi).
+   */
+  private showWatched(s: RoomSession | null, w: World, first: boolean): void {
+    if (!s || s !== this.watched || this.mode !== 'menu') return;
+    const rig = this.renderer.rig;
+    const cam = first ? null : { x: rig.target.x, z: rig.target.z, distance: rig.distance, yaw: rig.yaw, pitch: rig.pitch };
+    this.attachWorld(w, ROOM_SCENARIO);
+    this.renderer.viewMinPx = 3;
+    if (cam) {
+      rig.target.set(cam.x, groundLevel(cam.x, cam.z), cam.z);
+      rig.distance = cam.distance;
+      rig.yaw = cam.yaw;
+      rig.pitch = cam.pitch;
+    } else {
+      const base = w.airbasesOf(w.playerTeam)[0];
+      rig.yaw = 0;
+      rig.pitch = 52 * (Math.PI / 180);
+      if (base) {
+        rig.target.set(base.s.pos.x, base.s.pos.y, base.s.pos.z);
+        rig.distance = 34000;
+      }
+    }
+    // İlk dünyanın gölgelendiricileri sessizce derlenir (yükleme ekranı yok; son kare durur)
+    if (first) this.warmUp(undefined, true);
+  }
+
+  /** İzleyen oturum oyuncu oldu: oyun onunla sürer, lobi kapanır (bağlantı oyunda kalır). reload: dünya yeniden kurulacak. */
+  private adoptWatched(s: RoomSession | null, reload: boolean): void {
+    if (!s || s !== this.watched) return;
+    this.watched = null;
+    void this.session?.leave();
+    this.session = s;
+    this.roomCommands(s);
+    if (this.lobby.isOpen) this.lobby.close(true);
+    if (reload) this.showRoomLoading();
   }
 
   /**
    * Yeni harekât: oyuncu + düşmanlar, herkes aynı varlıklarla başlar. Ana üsler rastgele yerlerde (ana menünün gösterdiği
    * diziliş; uymuyorsa yeniden atılır, bulunamazsa haritanın sabit yerleri).
    */
-  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: SandboxSetup, nation?: NationId, bots?: (NationId | null)[]): void {
+  newCampaign(playerName: string, enemies: number, mapId = terrainMap.id, size = terrainMap.size, layout?: StartLayout, sandbox?: SandboxSetup, nation?: NationId, bots?: (NationId | null)[], seed = freshSeed()): void {
     this.withMap(mapId, size, () => {
-      const w = new World();
-      const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1) ?? undefined;
+      // Tohum: tek oyunculuda kriptografik rastgele; çok oyunculuda odanın tohumu (herkeste aynı dünya, rng.ts)
+      const w = new World(seed);
+      const sites = layout && layout.key === terrainMap.key && layout.sites.length === enemies + 1 ? layout.sites : rollStartSites(enemies + 1, mulberry32(seed)) ?? undefined;
       setupCampaign(w, { enemies, playerName, sites, sandbox, nation, bots });
       w.campaignId = newCampaignId();
       this.enterPlay(w, 'kampanya');
@@ -564,7 +908,7 @@ export class Game {
     w.maintGift = null;
     if (gift) this.showMaintGift(gift);
     // Ülke seçiminden önce başlamış harekât: ülkeye geçiş bir kez sorulur ("Karışık devam et" denmişse sorulmaz)
-    if (d.scenarioId === 'kampanya' && canSwitch(w) && !w.setup?.mixed) this.nationAskDue = true;
+    if (d.scenarioId === 'kampanya' && canSwitch(w, w.playerTeam) && !w.setup?.mixed) this.nationAskDue = true;
   }
 
   private showMaintGift(g: MaintGift): void {
@@ -586,6 +930,10 @@ export class Game {
   }
 
   exitToMenu(): void {
+    if (this.session) {
+      void this.leaveRoom();
+      return;
+    }
     // Skor bildirimi dakikada birdi: misafir oynayıp hesap açan, kaydedip bir dakika dolmadan menüye dönen oyuncunun hiç
     // bildirimi gitmiyordu (2026-11-13). Menüye dönerken hemen bildir
     if (this.mode === 'play' && currentAccount()) this.stats.flush(this.world, this.playerTeam);
@@ -594,8 +942,9 @@ export class Game {
     if (campaign) this.ads.leftMatch();
   }
 
-  private enterPlay(w: World, scenarioId: string): void {
-    this.attachWorld(w, scenarioId);
+  /** keep: dünya zaten arka planda çiziliyorsa görünümleri yeniden kurulmaz (izlenen dünyayla katılma). */
+  private enterPlay(w: World, scenarioId: string, keep = false): void {
+    this.attachWorld(w, scenarioId, keep);
     this.renderer.viewMinPx = 3;
     this.mode = 'play';
     document.body.classList.remove('hud-off');
@@ -612,6 +961,10 @@ export class Game {
     this.autoNoSlotTold = false;
     this.setTimeScale(1);
     if (scenarioId === 'kampanya') this.ads.enteredMatch();
+    this.santaSeen = null;
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('noel')) setTimeout(() => this.noel(), 4000);
+    // Deneme (yalnız geliştirmede, adreste ?kar): kar hemen yağmaya başlar
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('kar')) this.renderer.snowfall.startNow();
   }
 
   /**
@@ -622,6 +975,58 @@ export class Game {
     if (IN_PLAY_APP || EARLY || OLD_SITE || currentAccount()?.tester) return false;
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;
     return currentAccount() ? !thanksShown(PLAY_TEST_NOTICE) : !storeGet(PLAY_TEST_GUEST);
+  }
+
+  /** Kış güncellemesinin yenilikleri gösterilsin mi: kış döneminde, erken erişimde ve eski sitede değil, bir kez. */
+  private winterDue(): boolean {
+    if (EARLY || OLD_SITE || !xmasSeason() || this.shownOnce.has(WINTER_NOTICE)) return false;
+    return currentAccount() ? !thanksShown(WINTER_NOTICE) : !storeGet(WINTER_GUEST);
+  }
+
+  /** Kış güncellemesinin yenilikleri (2026-12-21, kullanıcı: "oyuna girince neler geldiğinden bahsetmeli"). */
+  private showWinterNotice(): void {
+    this.shownOnce.add(WINTER_NOTICE);
+    if (currentAccount()) markThanksShown(WINTER_NOTICE);
+    else storeSet(WINTER_GUEST, '1');
+    const item = (head: string, text: string) => `<li><b>${head}</b> ${text}</li>`;
+    this.modals.openNotice(
+      L('Kış güncellemesi geldi', 'The winter update is here'),
+      `<img class="nt-cover" src="${import.meta.env.BASE_URL}news/kis-kapak.webp" alt=""><ul class="nt-list">${[
+        item(L('Kar ve panayır.', 'Snow and a winter fair.'), L('Haritalar karla kaplandı, kar ara sıra yağıyor, üslerde yılbaşı panayırı kuruldu.', 'The maps are covered in snow, it snows now and then, and every airbase has a winter fair.')),
+        item(L('13 yılbaşı görünümü.', '13 holiday looks.'), L('Uçakların onları park ederken de taşır.', 'Your aircraft keep them on, even parked on the apron.')),
+        item(L('Günlük görevler ve mağaza.', 'Daily quests and shop.'), L('Biten her görev bir hangar anahtarı; anahtarla günlük mağazadan görünüm alırsın.', 'Every finished quest earns a hangar key; spend keys on looks in the daily shop.')),
+        item(L('Arkadaşlarla oyna.', 'Play with friends.'), L('Oda kur, aynı harekâtta en çok 5 taraf.', 'Open a room: up to 5 sides in one campaign.')),
+        item(L('Daha canlı üsler.', 'Livelier airbases.'), L('Yer personeli, yeni araçlar, daha ayrıntılı uçaklar ve gerçek kayıtlardan yeni sesler.', 'Ground crew, new vehicles, more detailed aircraft and new sounds from real recordings.')),
+      ].join('')}</ul><p class="nt-hint">${L('Gece olunca gökyüzüne bir göz at.', 'And when night falls, keep an eye on the sky.')}</p>`,
+      [
+        { label: L('Haberi oku', 'Read the news'), run: () => this.news.open('kis-guncellemesi') },
+        { label: L('Devam et', 'Continue'), primary: true, run: () => {} },
+      ],
+    );
+  }
+
+  /** Hoş geldin hediyesinin anahtar sayısı (sunucu söyledi, pencere henüz açılmadı); 0: yok. */
+  private giftDue = 0;
+  /** Bu oturumda açılmış bir kezlik pencereler: iz sunucuya gidene dek de yeniden açılmasın. */
+  private readonly shownOnce = new Set<string>();
+
+  /** Hoş geldin hediyesi (net/shop.ts WELCOME_KEYS): hesap başına bir kez. */
+  private showGiftNotice(): void {
+    const n = this.giftDue;
+    this.giftDue = 0;
+    if (!currentAccount() || thanksShown(GIFT_NOTICE) || this.shownOnce.has(GIFT_NOTICE)) return;
+    this.shownOnce.add(GIFT_NOTICE);
+    markThanksShown(GIFT_NOTICE);
+    this.modals.openNotice(
+      L('Hoş geldin hediyesi', 'A welcome gift'),
+      `<div class="nt-gift"><img src="${KEY_IMG}" alt=""><p>${L(`Hesabına <b>${n} hangar anahtarı</b> eklendi.`, `<b>${n} hangar keys</b> have been added to your account.`)}</p></div>
+      <p>${L('Günlük mağazada her gün dört yılbaşı görünümü var, anahtarla alırsın. Yeni anahtar günlük görevlerden gelir: biten her görev bir anahtar.',
+        'The daily shop has four holiday looks every day, and you buy them with keys. More keys come from daily quests: every finished quest earns one.')}</p>`,
+      [
+        { label: L('Sonra', 'Later'), run: () => {} },
+        { label: L('Mağazayı aç', 'Open the shop'), primary: true, run: () => this.shop.open() },
+      ],
+    );
   }
 
   private showPlayTestNotice(): void {
@@ -681,8 +1086,9 @@ export class Game {
     );
   }
 
-  /** Dünyayı render ve arayüze bağla (seçimler ve açık pencereler sıfırlanır). */
-  private attachWorld(w: World, scenarioId: string): void {
+  /** Dünyayı render ve arayüze bağla (seçimler ve açık pencereler sıfırlanır). keep: aynı dünyanın görünümleri kalır. */
+  private attachWorld(w: World, scenarioId: string, keep = false): void {
+    const same = keep && this.world === w;
     this.scenarioId = scenarioId;
     this.world = w;
     // Sandbox maçının mevsimi (yoksa takvime göre); yeni dünyanın en yüksek hızını aşan hız kırpılır
@@ -692,8 +1098,10 @@ export class Game {
     if (scenarioId === 'kampanya') this.quests.attach(w, w.playerTeam);
     else this.quests.detach();
     this.perf.reset();
-    this.battle.reset();
-    this.renderer.setWorld(w);
+    if (!same) {
+      this.battle.reset();
+      this.renderer.setWorld(w);
+    }
     this.hangar.hasAircraft = (id) => !aircraftNode(id) || this.world.teams[this.playerTeam].research.hasAircraft(id);
     this.hangar.research = () => this.world.teams[this.playerTeam]?.research ?? null;
     this.hangar.nation = () => this.world.teams[this.playerTeam]?.nation;
@@ -761,6 +1169,8 @@ export class Game {
 
   /** Son kayıttan sonra oyun ilerledi mi. */
   unsavedProgress(): boolean {
+    // Çok oyunculu oyun odada kalır (oyunu yöneten cihaz kaydeder)
+    if (this.session) return false;
     return this.dirty || !this.lastSave || this.world.time - this.lastSave.gameTime > 2;
   }
 
@@ -801,7 +1211,7 @@ export class Game {
     const name = rankName(rank);
     this.menu.note(rank > contribRank(seen)
       ? L(`Yeni rütbe: ${name}! Geri bildirimin onaylandı, katkı puanın ${points} oldu.`, `New rank: ${name}! Your feedback was approved; you now have ${points} contribution points.`)
-      : L(`Geri bildirimin onaylandı: +${points - seen} katkı puanı (toplam ${points}).`, `Your feedback was approved: +${points - seen} contribution points (${points} in total).`));
+      : L(`Geri bildirimin onaylandı: +${points - seen} katkı puanı (toplam ${points}).`, `Your feedback was approved: +${points - seen} contribution points (${points} in total).`), true);
   }
 
   /**
@@ -1083,6 +1493,105 @@ export class Game {
   /** Oyuncunun kollarının evresi: dönüşe geçen kol kısa bildirimle söylenir (neden panelde de yazar; 2026-11-21 oyuncu bildirimi). */
   private flightPhases = new Map<number, string>();
   private flightWatchAt = 0;
+  /** Noel Baba (sim/santa.ts): gelişi bir kez duyurulur; anahtar isteği bağlantı yoksa yeniden denenir. */
+  private santaSeen: Aircraft | null = null;
+  private santaClaimAt = -1;
+  private santaClaimTries = 0;
+
+  /**
+   * Yılbaşı sürprizi: Noel Baba geldi mi, düşürüldü mü. Oyuncu düşürdüyse (mağaza açıkken, harekâtta, hesapla) günde bir kez SANTA_KEYS
+   * hangar anahtarı (sunucu sayar); botun düşürmesi anahtar vermez.
+   */
+  private watchSanta(): void {
+    const sky = this.world.santa;
+    const cur = sky.current;
+    if (cur !== this.santaSeen) {
+      this.santaSeen = cur;
+      if (cur) {
+        this.toast(SHOP
+          ? L(`Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan düşürürsen ${SANTA_KEYS} hangar anahtarı kazanırsın.`,
+            `Sleigh bells in the sky: Santa is over the map! Bring him down before dawn to win ${SANTA_KEYS} hangar keys.`)
+          : L('Gökte çan sesleri: Noel Baba kızağıyla haritada! Sabah olmadan yakalayabilir misin?', 'Sleigh bells in the sky: Santa is over the map! Can you catch him before dawn?'));
+      }
+    }
+    if (this.santaClaimAt >= 0 && performance.now() >= this.santaClaimAt) this.claimSantaKeys();
+    const d = sky.down;
+    if (!d) return;
+    sky.down = null;
+    if (d.team !== this.playerTeam) {
+      this.toast(L(`${d.callsign} Noel Baba'nın kızağını düşürdü. Rakipler anahtar almaz; hediyeler herkese!`,
+        `${d.callsign} brought down Santa's sleigh. Rivals get no keys; the presents are for everyone!`));
+      return;
+    }
+    if (!SHOP) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Hediyeler gökten yağıyor.', 'You brought down Santa\'s sleigh! Presents are raining from the sky.'));
+      return;
+    }
+    if (this.world.teams[this.playerTeam]?.sandbox) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Sandbox maçında anahtar verilmez.', 'You brought down Santa\'s sleigh! Sandbox matches give no keys.'));
+      return;
+    }
+    if (!currentAccount()) {
+      this.toast(L('Noel Baba\'nın kızağını düşürdün! Anahtarlar hesapla kazanılır: giriş yaparsan bir dahaki sefere senin.',
+        'You brought down Santa\'s sleigh! Keys need an account: log in and the next ones are yours.'));
+      return;
+    }
+    this.santaClaimTries = 0;
+    this.claimSantaKeys();
+  }
+
+  /** Noel Baba'ya önleme kaldırılacak üs: oyuncunun hazır avcısı olan, ona en yakın sağlam hava üssü (yoksa null). */
+  santaBase(ac: Aircraft): Airbase | null {
+    let best: Airbase | null = null;
+    let bd = Infinity;
+    for (const s of this.world.structures) {
+      const b = s.airbase;
+      if (!b || s.team !== this.playerTeam || s.destroyed) continue;
+      if (!b.inventory.some((a) => a.status === 'ready' && SPECS[a.specId]?.role === 'fighter')) continue;
+      const d = Math.hypot(s.pos.x - ac.pos.x, s.pos.z - ac.pos.z);
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  private claimSantaKeys(): void {
+    this.santaClaimAt = -1;
+    void claimSanta().then(
+      (fresh) => this.toast(fresh
+        ? L(`Noel Baba'nın kızağını düşürdün! +${SANTA_KEYS} hangar anahtarı`, `You brought down Santa's sleigh! +${SANTA_KEYS} hangar keys`)
+        : L('Noel Baba\'nın kızağını düşürdün! Bugünün anahtarlarını zaten almıştın (günde bir kez).', 'You brought down Santa\'s sleigh! You already got today\'s keys (once a day).')),
+      (e: unknown) => {
+        // Bağlantı yoksa yarım dakikada bir yeniden (en çok 20 kez; oyun kapanırsa ödül gider)
+        if (e instanceof ApiError && e.code === 'offline' && this.santaClaimTries++ < 20) {
+          if (this.santaClaimTries === 1) this.toast(L('Bağlantı yok: anahtarlar bağlantı gelince eklenecek.', 'No connection: the keys will be added once you are online.'));
+          this.santaClaimAt = performance.now() + 30000;
+          return;
+        }
+        this.toast(`${L('Anahtarlar alınamadı', 'Could not get the keys')}: ${(e as Error).message}`, true);
+      },
+    );
+  }
+
+  /**
+   * Deneme (yalnız geliştirmede çağrılır: konsoldan game.noel() ya da adreste ?noel): gündüzse saat geceye alınır, Noel Baba hemen gelir
+   * ve kamera onu izler. Simülasyonun gecesi zorlanır (forceNight); gün döngüsü ayarı kapalıysa gök gündüz kalır.
+   */
+  noel(): void {
+    if (this.mode !== 'play') return;
+    const r = this.renderer;
+    if (!r.nightNow && !this.world.rules?.clock) {
+      const h = dayHour(this.world.time, r.clockShift);
+      r.clockShift += (((22 - h) % 24) + 24) % 24;
+      r.nightNow = true;
+    }
+    this.world.santa.forceNight = true;
+    const ac = this.world.run(() => this.world.santa.summon(this.world));
+    this.follow(ac.id);
+    this.renderer.rig.distance = 900;
+  }
 
   private watchFlights(): void {
     const now = performance.now();
@@ -1157,6 +1666,32 @@ export class Game {
     return this.world.playerTeam;
   }
 
+  /** Çalışan her komut, sonucu ve takımı (deneme betikleri, arayüz). */
+  onCommand: ((cmd: Command, result: CommandResult, team: number) => void) | null = null;
+
+  /**
+   * Çok oyunculuda ağ katmanı bağlar: komutu gönderir ve `{ ok: true, pending: true }` döner, komut burada çalışmaz. Komut sonra her
+   * istemcide aynı adımda `runIssued(koltuğun takımı, komut)` ile çalışır. Boşken (tek oyunculu) `issue` komutu hemen çalıştırır.
+   */
+  sendCommand: ((cmd: Command) => CommandResult) | null = null;
+
+  /**
+   * Oyuncunun dünyayı değiştiren her işi buradan geçer (sim/commands.ts). Tek oyunculuda komut hemen çalışır ve sonucu döner. Çok
+   * oyunculuda `sendCommand`'a gider; sonucu bekleyen yerler (`// çok oyunculu: sonuç sonra gelir`) sonucu komutun çalıştığı adımda alır.
+   */
+  issue(cmd: Command): CommandResult {
+    if (this.sendCommand) return this.sendCommand(cmd);
+    return this.runIssued(this.playerTeam, cmd);
+  }
+
+  /** Komutu bu dünyada, verilen takım adına çalıştırır: tek oyunculuda `issue`, çok oyunculuda ağdan gelen komut kendi adımında. */
+  runIssued(team: number, cmd: Command): CommandResult {
+    const r = runCommand(this.world, team, cmd);
+    this.onCommand?.(cmd, r, team);
+    if (this.session && team === this.playerTeam) this.roomResult(cmd, r);
+    return r;
+  }
+
   get selectedAircraft(): Aircraft | null {
     return this.selectedAircraftId !== null ? this.world.aircraftById(this.selectedAircraftId) ?? null : null;
   }
@@ -1175,7 +1710,7 @@ export class Game {
     // Hazır senaryolar Anakara'da kurulu
     this.withMap('anakara', MAP_BASE, () => {
       const w = new World();
-      sc.build(w);
+      w.run(() => sc.build(w));
       this.enterPlay(w, id);
       this.lastSave = null;
       const rig = this.renderer.rig;
@@ -1257,17 +1792,12 @@ export class Game {
 
   /** Kolu üsse geri çağır. */
   recallFlight(fl: FlightGroup): void {
-    fl.rtbReason = L('komuta emri', 'ordered back');
-    fl.stats.recalled = true;
-    if (fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'formup') fl.setPhase('egress', this.world, L('komuta emri', 'ordered back'));
-    else if (fl.phase === 'egress') fl.setPhase('rtb', this.world);
+    this.issue({ op: 'recall', flight: fl.id });
   }
 
   /** Avcı kendi kolunda emir alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
   canOrder(ac: Aircraft): boolean {
-    const fl = ac.flight;
-    return ac.team === this.playerTeam && ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed &&
-      !ac.brain.detached && !!fl && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
+    return ac.team === this.playerTeam && this.world.canOrder(ac);
   }
 
   /**
@@ -1294,16 +1824,13 @@ export class Game {
 
   /** Avcıya hava hedefi ver (kol o avcıya bu hedefi atar; hedef düşünce kol yeniden seçer). */
   orderTarget(ac: Aircraft, e: Aircraft): void {
-    ac.brain.order = e.id;
-    const msg = L(`${ac.callsign}: emir alındı, ${e.callsign} (${e.spec.abbr}) hedefine yöneliyor`, `${ac.callsign}: order received, going after ${e.callsign} (${e.spec.abbr})`);
-    this.world.log(msg, ac.team, 'combat');
-    this.toast(msg);
+    const r = this.issue({ op: 'airOrder', ac: ac.id, target: e.id });
+    // çok oyunculu: sonuç sonra gelir
+    if (r.text) this.toast(r.text);
   }
 
   clearOrder(ac: Aircraft): void {
-    if (ac.brain.order === null) return;
-    ac.brain.order = null;
-    this.world.log(L(`${ac.callsign}: emir kaldırıldı, hedefini kol seçecek`, `${ac.callsign}: order cancelled, the flight picks targets again`), ac.team, 'combat');
+    this.issue({ op: 'clearOrder', ac: ac.id });
   }
 
   /** Oyuncunun saldırı koluna (yatay bombardıman, pike, taarruz) yeni hedef verilebilir mi (world.canRetargetStrike). */
@@ -1330,13 +1857,29 @@ export class Game {
 
   /** Oyun hızı: duraklat, 1×, 2×, 4× (sandbox'ta 8×). */
   setTimeScale(n: number): void {
+    // Çok oyunculuda hız odanın (chooseSpeed): pencerelerin ve öğreticinin istekleri yalnız göstergeyi odanın hızına eşitler
+    if (this.session) n = this.session.speedNow;
     n = Math.min(n, this.maxSpeed);
     this.timeScale = n;
     if (n > 0) this.lastScale = n;
   }
 
+  /** Oyuncunun seçtiği hız (üst çubuk, tuşlar). Çok oyunculuda odaya gider: kuran (kuran odada yoksa oyunu yöneten) değiştirir. */
+  chooseSpeed(n: number): void {
+    const s = this.session;
+    if (!s) {
+      this.setTimeScale(n);
+      return;
+    }
+    if (!s.leads) {
+      this.toast(L('Oyunun hızını odayı kuran belirler.', 'The host sets the game speed.'));
+      return;
+    }
+    s.setSpeed(Math.min(n, MAX_SPEED));
+  }
+
   togglePause(): void {
-    this.setTimeScale(this.timeScale === 0 ? this.lastScale : 0);
+    this.chooseSpeed(this.timeScale === 0 ? this.lastScale : 0);
   }
 
   /** İptal düğmesi, Esc, sağ tık: yol çiziminde önce başlangıç noktasını bırakır, sonra kipten çıkar. */
@@ -1581,7 +2124,8 @@ export class Game {
         return;
       }
       if (it.del) {
-        if (it.hit === null || it.hit === undefined || !this.world.removeRoad(this.playerTeam, it.hit)) {
+        // çok oyunculu: sonuç sonra gelir
+        if (it.hit === null || it.hit === undefined || !this.issue({ op: 'roadRemove', id: it.hit }).ok) {
           sound.play('error', 'ui');
           return;
         }
@@ -1595,7 +2139,8 @@ export class Game {
         sound.play('click', 'ui');
       } else {
         const st = it.start;
-        if (!this.world.placeRoad(this.playerTeam, st.x, st.z, it.x, it.z)) {
+        // çok oyunculu: sonuç sonra gelir
+        if (!this.issue({ op: 'road', ax: st.x, az: st.z, bx: it.x, bz: it.z }).ok) {
           sound.play('error', 'ui');
           return;
         }
@@ -1613,29 +2158,31 @@ export class Game {
       return;
     }
     if (it.move !== undefined) {
-      const m = this.world.structureById(it.move);
-      if (!m || !this.world.moveStructure(m, it.x, it.z, it.face)) {
+      const id = it.move;
+      // çok oyunculu: sonuç sonra gelir
+      if (!this.issue({ op: 'move', id, x: it.x, z: it.z, heading: it.face }).ok) {
         sound.play('error', 'ui');
         return;
       }
       sound.play('place', 'ui');
       this.cancelInteraction();
-      this.selectStructure(m.id);
+      this.selectStructure(id);
       return;
     }
-    const s = this.world.placeStructure(this.playerTeam, it.kind, it.x, it.z, it.face);
-    if (!s) {
+    const r = this.issue({ op: 'build', kind: it.kind, x: it.x, z: it.z, heading: it.face });
+    // çok oyunculu: sonuç sonra gelir (kurulunca roomResult seçer; kurulamazsa nedeni orada söylenir)
+    if (!r.ok || (r.id === undefined && !r.pending)) {
       sound.play('error', 'ui');
       return;
     }
     sound.play('place', 'ui');
     // Şehir binaları art arda yerleştirilir (Esc ya da sağ tık bitirir)
-    if (s.def.category === 'city') {
+    if (STRUCTURE_DEFS[it.kind].category === 'city') {
       this.refreshBuild();
       return;
     }
     this.cancelInteraction();
-    this.selectStructure(s.id);
+    if (r.id !== undefined) this.selectStructure(r.id);
   }
 
   private handleClick(x: number, y: number): void {
@@ -1664,9 +2211,15 @@ export class Game {
       const e = this.renderer.pickAircraft(x, y, 40, (a) => a.team !== ac.team && a.airborne);
       if (e && back) {
         const all = back.fl.alive.filter((m) => m.airborne).length;
-        const n = this.world.redirectFlight(back.fl, e);
+        const r = this.issue({ op: 'redirect', flight: back.fl.id, target: e.id });
+        // çok oyunculu: sonuç sonra gelir (roomResult söyler)
+        if (r.pending) {
+          this.cancelInteraction();
+          return;
+        }
+        const n = r.n ?? 0;
         if (!n) {
-          this.toast(`${L(`${back.fl.name} kolu`, `${back.fl.name} flight`)}: ${this.world.redirectBlock(back.fl, e) ?? ''}`, true);
+          this.toast(`${L(`${back.fl.name} kolu`, `${back.fl.name} flight`)}: ${r.reason ?? ''}`, true);
           return;
         }
         const rest = all - n;
@@ -1686,7 +2239,8 @@ export class Game {
         return;
       }
       const s = this.renderer.pickStructure(x, y, (s) => s.team !== this.playerTeam && !s.destroyed);
-      if (s && this.world.retargetStrike(fl, s)) {
+      // çok oyunculu: sonuç sonra gelir
+      if (s && this.issue({ op: 'retarget', flight: fl.id, target: s.id }).ok) {
         this.toast(L(`${fl.name} kolu: yeni hedef ${s.name}`, `${fl.name} flight: new target ${s.name}`));
         this.cancelInteraction();
       } else this.toast(this.renderer.rig.lastTouch ? L('Düşman yapısına dokun', 'Tap an enemy building') : L('Düşman yapısına tıkla', 'Click an enemy building'));
@@ -1738,6 +2292,14 @@ export class Game {
         if (e.code === 'Escape') this.login.escape();
         return;
       }
+      if (this.friends.isOpen) {
+        if (e.code === 'Escape') this.friends.close();
+        return;
+      }
+      if (this.lobby.isOpen) {
+        if (e.code === 'Escape') this.lobby.escape();
+        return;
+      }
       if (this.questBox.isOpen) {
         if (e.code === 'Escape') this.questBox.escape();
         return;
@@ -1780,10 +2342,10 @@ export class Game {
           e.preventDefault();
           this.togglePause();
           break;
-        case 'Digit1': this.setTimeScale(1); break;
-        case 'Digit2': this.setTimeScale(2); break;
-        case 'Digit3': this.setTimeScale(4); break;
-        case 'Digit4': if (this.maxSpeed > 4) this.setTimeScale(8); break;
+        case 'Digit1': this.chooseSpeed(1); break;
+        case 'Digit2': this.chooseSpeed(2); break;
+        case 'Digit3': this.chooseSpeed(4); break;
+        case 'Digit4': if (this.maxSpeed > 4) this.chooseSpeed(8); break;
         case 'KeyF': this.toggleFollow(); break;
         case 'KeyG': this.goHome(); break;
         case 'KeyH': this.hangar.toggle(); break;
@@ -1913,6 +2475,8 @@ export class Game {
     else if (this.profile.isOpen) this.profile.close();
     else if (this.player.isOpen) this.player.close();
     else if (this.login.isOpen) this.login.close();
+    else if (this.friends.isOpen) this.friends.close();
+    else if (this.lobby.isOpen) this.lobby.escape();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
     else if (this.questBox.isOpen) this.questBox.escape();
@@ -2132,6 +2696,11 @@ export class Game {
 
   /** Oyunun önünde pencere var mı (arka plan buğulu ya da örtülü). */
   private get windowOpen(): boolean {
+    return this.coverOpen || this.friends.isOpen || this.lobby.isOpen;
+  }
+
+  /** Ekranı kaplayan pencere: arkadaki oyun iki karede bir çizilir. Arkadaşlar paneli ve lobi kaplamaz (yanda; arkası akar). */
+  private get coverOpen(): boolean {
     return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.nationSwitch.isOpen;
   }
 
@@ -2145,7 +2714,12 @@ export class Game {
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
     // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
     const still = this.mode === 'menu' && this.shop.isOpen;
-    const scale = still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
+    // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor).
+    // Lobide izlenen oyun da (arka plandaysa); oyuna geçilirken (dünya yükleniyor) yerel adım yok
+    const room = this.mode === 'play' ? this.session
+      : this.watched ? (this.watchShown() ? this.watched : null)
+      : this.session;
+    const scale = room ? this.timeScale : still || this.ads.isOpen || this.nationSwitch.isOpen || this.glLost.active ? 0 : this.mode === 'play'
       ? this.autoFast.update(this.world, this.playerTeam, this.timeScale, real, settings.game.autoFast)
       : this.timeScale;
     {
@@ -2159,14 +2733,14 @@ export class Game {
       this.autoFastTold = true;
       this.toast(L('Boş yol: kolların yoldayken oyun 2× akar; çatışma ve görevde 1×\'e döner.', 'Open road: while your flights travel the game runs at 2×; it drops to 1× for combat and missions.'));
     }
-    this.acc += real * scale;
+    if (!room) this.acc += real * scale;
     // Oyun süresi sayacı gerçek zamanlı: hızlandırma etkilemez, duraklatınca durur. Yavaş karede de geri kalmasın diye kırpılmamış süre;
     // üst sınır sekmeye dönüş için (arka planda kare çizilmez).
     if (this.mode === 'play' && scale > 0) this.world.playTime += Math.min(raw, 1);
     // Pencere açıkken arkadaki oyun iki karede bir çizilir: pencerenin kaydırması akıcı kalır (4× yavaş işlemcide en yavaş kareler
     // ~110 ms'den ~20 ms'ye iner), buğulu arka planda fark edilmez. Ses de yalnız çizilen karede çalışır: olayları çizim siler,
     // atlanan karenin olayları sonraki karede ikisine birden gider; ne iki kez çalar ne kaybolur.
-    const covered = this.mode === 'play' && this.windowOpen;
+    const covered = this.mode === 'play' && this.coverOpen;
     this.drawTurn = covered ? !this.drawTurn : true;
     const draw = this.drawTurn;
     this.drawDebt += real;
@@ -2175,25 +2749,42 @@ export class Game {
     // 8×'te (sandbox) adımlar karede ~12 ms'yi aşmaz: yavaş cihazda kare hızı düşüp her karede daha çok adım birikmesin; yetişemeyen
     // cihazda oyun 8×'ten yavaş akar
     const budget = scale > MAX_SPEED ? performance.now() + 12 : Infinity;
-    while (this.acc >= STEP && steps < maxSteps) {
-      this.world.step(STEP);
-      this.acc -= STEP;
-      steps++;
-      if (budget !== Infinity && performance.now() > budget) {
-        this.acc = Math.min(this.acc, STEP);
-        break;
+    // Yılbaşı sürprizi (sim/santa.ts): gece gökte Noel Baba, yalnız harekâtta ve yılbaşı mevsiminde (öğreticide gelmez). Geceyi
+    // simülasyon kendisi hesaplar (sim/daylight.ts, varsayılan gün döngüsü). "Hep gündüz" ayarında gelmez: gök gece olmuyor
+    // (sandbox saati varsa gök ona uyar)
+    const sky = this.world.santa;
+    sky.enabled = this.mode === 'play' && this.scenarioId === 'kampanya' && !this.tutorial.busy && santaSeason() &&
+      (settings.graphics.dayCycle || !!this.world.rules?.clock);
+    // Kar yağışı (render/snowfall.ts): yalnız harekâtta ve çok oyunculu oyunda (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
+    this.renderer.snowfall.allowed = (this.mode === 'play' || this.watchShown()) && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
+    if (room) {
+      steps = room.advance(real);
+      this.acc = room.frac * STEP;
+    } else {
+      while (this.acc >= STEP && steps < maxSteps) {
+        this.world.step(STEP);
+        this.acc -= STEP;
+        steps++;
+        if (budget !== Infinity && performance.now() > budget) {
+          this.acc = Math.min(this.acc, STEP);
+          break;
+        }
       }
+      if (steps >= maxSteps) this.acc = 0;
     }
-    if (steps >= maxSteps) this.acc = 0;
     // Sesler render'dan önce: dünya olaylarını render tüketip siler. Sesteki bir hata görüntüyü durdurmasın.
     const rig = this.renderer.rig;
     try {
       const playing = this.mode === 'play' && !this.pause.isOpen && this.timeScale > 0 && !this.ads.isOpen;
       const listener = rig.following && this.followId !== null ? this.world.aircraftById(this.followId) ?? null : null;
-      if (draw) this.battle.frame(this.world, this.renderer.camera, rig.distance, playing, scale, listener, (ac) => this.renderer.isVisible(ac));
+      if (draw) {
+        this.battle.frame(this.world, this.renderer.camera, rig.distance, playing, scale, listener, (ac) => this.renderer.isVisible(ac),
+          { focus: rig.target, clockShift: this.renderer.clockShift });
+      }
       if (this.mode === 'play') {
         this.alerts.update(this.world, this.playerTeam, (p) => this.battle.loudness(p));
         this.watchFlights();
+        this.watchSanta();
       }
     } catch (e) {
       this.reportError(e);
@@ -2214,6 +2805,12 @@ export class Game {
       // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
       if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
         && $('loading').classList.contains('hidden')) this.showSupportNotice();
+      // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
+      if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
+        && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && $('loading').classList.contains('hidden')) {
+        if (this.winterDue()) this.showWinterNotice();
+        else if (this.giftDue) this.showGiftNotice();
+      }
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
@@ -2223,13 +2820,17 @@ export class Game {
       return;
     }
     const visible = document.visibilityState === 'visible';
-    if (currentAccount()) this.stats.update(real, this.world, this.playerTeam, visible);
-    else this.stats.guest(real, this.world, visible);
+    // Çok oyunculu oyun da skora sayılır (2026-12-20, kullanıcı kararı): yalnız oyunda tarafı olan (izleyen ve lobideki sayılmaz);
+    // her oyuncu kendi tarafını bildirir, harekât satırı odanın kimliğiyle (oda:<kimlik>)
+    if (!room || (this.mode === 'play' && room === this.session && room.seat >= 0 && !room.watching)) {
+      if (currentAccount()) this.stats.update(real, this.world, this.playerTeam, visible);
+      else this.stats.guest(real, this.world, visible);
+    }
     this.quests.update(real);
     if (this.thanksDue && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.showThanks();
     // Takılma: yalnız harekâtta (senaryolar test ve kayıt içindir), oyunun önünde pencere yokken, sekme görünürken ve 4× dışında
     // sayılır (4×'te yavaş kare simülasyondan gelir, grafikten değil)
-    const slow = this.perf.update(raw, this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4);
+    const slow = this.perf.update(raw, (this.scenarioId === 'kampanya' || !!room) && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen && this.timeScale < 4);
     if (slow) this.offerPerfHint(slow);
     this.fpsMeter.update(raw);
     this.fpsT += raw;
@@ -2239,8 +2840,8 @@ export class Game {
       this.fpsT = 0;
       this.fpsN = 0;
     }
-    if (this.gpuWarnDue && this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.warnSoftwareGpu();
-    if (this.qualityUp && this.scenarioId === 'kampanya' && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen
+    if (this.gpuWarnDue && (this.scenarioId === 'kampanya' || !!room) && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen) this.warnSoftwareGpu();
+    if (this.qualityUp && (this.scenarioId === 'kampanya' || !!room) && visible && !this.windowOpen && !this.tutorial.busy && !this.end.isOpen
       && !this.gpuWarnDue && $('loading').classList.contains('hidden')) {
       this.qualityUpWait -= real;
       if (this.qualityUpWait <= 0) this.offerQualityUp();
@@ -2249,8 +2850,8 @@ export class Game {
       this.nationAskDue = false;
       this.nationSwitch.open();
     }
-    // Otomatik kayıt: oyun akarken her 5 dakikada bir (giriş yapılmışsa)
-    if (!this.pause.isOpen && !this.nationSwitch.isOpen && this.timeScale > 0) {
+    // Otomatik kayıt: oyun akarken her 5 dakikada bir (giriş yapılmışsa; çok oyunculu oyunu oda kaydeder)
+    if (!room && !this.pause.isOpen && !this.nationSwitch.isOpen && this.timeScale > 0) {
       this.autosaveClock += real;
       if (this.autosaveClock >= AUTOSAVE_SEC) {
         this.autosaveClock = 0;

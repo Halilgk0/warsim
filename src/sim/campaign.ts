@@ -13,6 +13,7 @@ import { newAirframe, type Airbase } from './structures/airbase';
 import { applyNation, botNations, nationOf, type NationId } from './nations';
 import { clamp } from '../core/math';
 import { L, count, lower } from '../i18n';
+import * as dm from './dmath';
 
 export const MAX_ENEMIES = 5;
 
@@ -189,6 +190,11 @@ export interface CampaignOptions {
    * (nations.ts `botNations`), ülkesiz oyuncuda (ana sürüm, ölçümler) botlar da ülkesiz.
    */
   bots?: (NationId | null)[];
+  /**
+   * Çok oyunculu (2026-12-20): insan taraflar sırayla 0, 1…, adları ve ülkeleri odadan (aynı ülke birden çok kişide olabilir); botlar
+   * onlardan sonra. Yoksa yalnız 0. taraf insan (tek oyunculu, eskisi gibi).
+   */
+  humans?: { name: string; nation: NationId }[];
 }
 
 /** Başlangıç madeni: aday yerler arasından ortalama verime en yakın olanı (her taraf eşit şansla başlasın). */
@@ -199,8 +205,8 @@ function startingMine(w: World, base: Airbase): void {
   for (const r of [5000, 7500, 10000]) {
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2 + team;
-      const x = c.x + Math.cos(a) * r;
-      const z = c.z + Math.sin(a) * r;
+      const x = c.x + dm.cos(a) * r;
+      const z = c.z + dm.sin(a) * r;
       if (!w.checkPlacement(team, 'mine', x, z, 0, null, true).ok) continue;
       const d = Math.abs(oreRichness(x, z) - 0.75);
       if (!best || d < best.d) best = { x, z, d };
@@ -225,7 +231,12 @@ function startingFactory(w: World, base: Airbase): void {
   if (spot) w.addStructure(team, 'factory', w.structureName(team, 'factory'), spot.x, spot.z, 0);
 }
 
+/** Harekâtı kur (dünyanın bağlamında: rastgelelik ve kimlikler dünyanın tohumundan, rng.ts). */
 export function setupCampaign(w: World, o: CampaignOptions): void {
+  w.run(() => setupIn(w, o));
+}
+
+function setupIn(w: World, o: CampaignOptions): void {
   const n = clamp(Math.round(o.enemies), 1, MAX_ENEMIES);
   w.playerName = o.playerName;
   w.setup = { enemies: n };
@@ -236,28 +247,34 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
   w.economyEnabled = !sb?.free;
   w.rules = sb ? sandboxRules(sb) : null;
   w.roadRules = true;
-  const bots = nationOf(o.nation) ? botNations(o.nation, n, o.bots) : [];
+  const humans = o.humans?.length ? o.humans : null;
+  // İnsan taraf sayısı; botların ülkeleri insanlardan sonraki taraflar için (bots[i - H])
+  const H = humans?.length ?? 1;
+  const bots = humans ? botNations(humans[0].nation, n + 1 - H, o.bots) : nationOf(o.nation) ? botNations(o.nation, n, o.bots) : [];
   const era = sb?.era ?? 1;
   const start = ERA_START[era];
   for (let i = 0; i <= n; i++) {
     const ts = TEAM_SITES[i];
     const site = o.sites?.[i] ?? ts.site;
-    const ai = i > 0 || !!o.demo;
-    const t = w.addTeam(ts.name, ts.color, [], ai);
+    const human = humans?.[i];
+    const ai = humans ? i >= H : i > 0 || !!o.demo;
+    // Çok oyunculuda insan tarafın adı oyuncunun adı (üssün adı da)
+    const name = human?.name ?? ts.name;
+    const t = w.addTeam(name, ts.color, [], ai);
     t.money = start.money;
     if (i === 0 && sb) {
       t.money = sb.money;
       t.sandbox = { build: !!sb.build, research: !!sb.research, produce: !!sb.produce, repair: !!sb.repair, supply: !!sb.supply, noCrew: !!sb.noCrew, money: sb.money };
     }
     // Ülke seçen oyuncu kendi ülkesinin avcısı ve saldırı uçağıyla başlar (İngiltere'de pike uçağı yok: Blenheim, 3 kişilik); botlar da
-    const nation = nationOf(i === 0 ? o.nation : bots[i - 1]);
+    const nation = nationOf(human ? human.nation : i === 0 && !humans ? o.nation : bots[i - H]);
     if (nation) {
       t.nation = nation.id;
       applyNation(t.research, nation);
     }
     const fleet = eraFleet(era, nation?.id, i);
     openEra(t.research, era, fleet, ai);
-    const base = w.addStructure(i, 'airbase', L(`${ts.name} ana üs`, `${ts.name} main base`), site.x, site.z, site.heading).airbase!;
+    const base = w.addStructure(i, 'airbase', L(`${name} ana üs`, `${name} main base`), site.x, site.z, site.heading).airbase!;
     startingFactory(w, base);
     for (let k = 0; k < start.mines; k++) startingMine(w, base);
     // 4 ev (16 kişi): 6 uçağın bakımcısı (6) ve uçuş mürettebatı (4 avcı + 2 saldırı uçağı; en çok üç kişilik: 4 + 6)
@@ -272,18 +289,31 @@ export function setupCampaign(w: World, o: CampaignOptions): void {
     }
   }
   if (o.demo) return;
-  const foes = w.teams.slice(1).map((t) => (t.nation ? `${t.name} (${originName(nationOf(t.nation)!.origin)})` : t.name)).join(', ');
+  const side = (t: { name: string; nation?: NationId }) => (t.nation ? `${t.name} (${originName(nationOf(t.nation)!.origin)})` : t.name);
+  if (humans) {
+    // Çok oyunculu: herkesin günlüğünde bütün taraflar; başlangıç satırları her insan tarafın kendi günlüğünde
+    const all = w.teams.map(side).join(', ');
+    w.log(L(`Çok oyunculu harekât başladı: ${all} — herkes herkese karşı.`, `Multiplayer campaign started: ${all} — free for all.`), null, 'info');
+    for (let h = 0; h < H; h++) startLog(w, h, era, start.mines, sb);
+    return;
+  }
+  const foes = w.teams.slice(1).map(side).join(', ');
   w.log(L(`Harekât başladı: ${n} düşman ülke (${foes}) — herkes herkese karşı.`, `Campaign started: ${count(n, 'enemy nation')} (${foes}) — free for all.`), null, 'info');
   if (sb) logSandbox(w, sb);
-  const me = nationOf(o.nation);
-  const money = w.economyEnabled ? fmtMoney(w.teams[0].money) : L('sınırsız (her şey bedava)', 'unlimited (everything is free)');
-  const planes = fleetPlanes(eraFleet(era, me?.id, 0)).map(([id, c]) => `${c} ${SPECS[id].abbr}`);
+  startLog(w, 0, era, start.mines, sb);
+}
+
+/** Tarafın günlüğüne başlangıç varlıkları ve ilk adım. */
+function startLog(w: World, team: number, era: StartEra, mines: number, sb: SandboxSetup | undefined): void {
+  const me = nationOf(w.teams[team].nation);
+  const money = w.economyEnabled ? fmtMoney(w.teams[team].money) : L('sınırsız (her şey bedava)', 'unlimited (everything is free)');
+  const planes = fleetPlanes(eraFleet(era, me?.id, team)).map(([id, c]) => `${c} ${SPECS[id].abbr}`);
   const last = planes.pop();
   const fleet = me || era > 1
     ? L(`${planes.join(', ')} ve ${last}`, `${planes.join(', ')} and ${last}`)
     : L('4 avcı ve 2 pike bombardıman', '4 fighters and 2 dive bombers');
-  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, ${start.mines} maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi${sb?.noCrew ? '' : ": 6'sı uçakların bakımcısı"}), ${fleet}. Hazine ${money}.`,
-    `Start: main airbase, aircraft factory, ${count(start.mines, 'mine')}, a town hall with 4 houses on its street (16 people${sb?.noCrew ? '' : ", 6 of them the aircraft's ground crew"}), ${fleet}. Treasury ${money}.`), 0, 'info');
+  w.log(L(`Başlangıç: ana hava üssü, uçak fabrikası, ${mines} maden ocağı, belediye binası ve caddesinde 4 ev (16 kişi${sb?.noCrew ? '' : ": 6'sı uçakların bakımcısı"}), ${fleet}. Hazine ${money}.`,
+    `Start: main airbase, aircraft factory, ${count(mines, 'mine')}, a town hall with 4 houses on its street (16 people${sb?.noCrew ? '' : ", 6 of them the aircraft's ground crew"}), ${fleet}. Treasury ${money}.`), team, 'info');
   w.log(L('Ana üssü seçip görev planla; İnşa, Araştırma ve Hazine üst çubukta (klavyede B, T, M). Duraklatma menüsü: ☰ Menü ya da Esc.',
-    'Select the main base to plan a mission; Build, Research and Treasury are in the top bar (B, T, M on the keyboard). Pause menu: ☰ Menu or Esc.'), 0, 'info');
+    'Select the main base to plan a mission; Build, Research and Treasury are in the top bar (B, T, M on the keyboard). Pause menu: ☰ Menu or Esc.'), team, 'info');
 }

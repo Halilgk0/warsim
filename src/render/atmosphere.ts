@@ -9,6 +9,7 @@
 // Güneş yönü setSun ile değişir; gün döngüsü bu işlevin üstüne kurulabilir.
 
 import * as THREE from 'three';
+import { DAY_START, sunAt } from '../sim/daylight';
 
 /** Gök ve sis renkleri (sRGB onaltılık; malzemelere doğrusal uzayda gider). */
 export const SKY = {
@@ -225,6 +226,7 @@ const DOME_FS = /* glsl */ `
   uniform vec3 sunDisc;
   uniform vec3 moonDir;
   uniform float night;
+  uniform float veil;
   ${FOG_FN}
   varying vec3 vDir;
   void main() {
@@ -233,15 +235,16 @@ const DOME_FS = /* glsl */ `
     vec3 sky = atmoSky( d );
     float c = dot( d, atmoSunDir );
     // Güneşin çevresindeki parlaklık ve disk (güneş ufkun altına inince söner)
-    float up = smoothstep( -0.04, 0.03, atmoSunDir.y );
+    // Kar yağarken (veil) güneş, alacakaranlık, yıldızlar ve ay bulutun arkasında kalır
+    float up = smoothstep( -0.04, 0.03, atmoSunDir.y ) * ( 1.0 - veil );
     sky += atmoSunColor * ( pow( max( c, 0.0 ), 64.0 ) * 0.35 + pow( max( c, 0.0 ), 600.0 ) * 0.8 ) * up;
     // Gün batımı ve alacakaranlık: güneşin olduğu yanda geniş sıcak ışıma (ufka yakın), karşı ufukta pembe Venüs
     // kuşağı ve altında yerin koyu mavi gölgesi
-    float dusk = smoothstep( -0.16, -0.01, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.04, 0.3, atmoSunDir.y ) );
+    float dusk = smoothstep( -0.16, -0.01, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.04, 0.3, atmoSunDir.y ) ) * ( 1.0 - veil );
     float low = 1.0 - smoothstep( 0.0, 0.45, d.y );
     sky += atmoSunColor * pow( max( c, 0.0 ), 3.0 ) * low * dusk * 0.55;
     float anti = pow( max( -c, 0.0 ), 1.5 );
-    float twi = smoothstep( -0.12, -0.02, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.02, 0.12, atmoSunDir.y ) );
+    float twi = smoothstep( -0.12, -0.02, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.02, 0.12, atmoSunDir.y ) ) * ( 1.0 - veil );
     float belt = smoothstep( 0.02, 0.09, d.y ) * ( 1.0 - smoothstep( 0.12, 0.32, d.y ) );
     sky = mix( sky, vec3( 0.62, 0.36, 0.44 ), belt * anti * twi * 0.55 );
     sky = mix( sky, vec3( 0.1, 0.13, 0.26 ), ( 1.0 - smoothstep( 0.0, 0.05, d.y ) ) * anti * twi * 0.45 );
@@ -249,22 +252,23 @@ const DOME_FS = /* glsl */ `
     vec3 disc = mix( sunDisc * 1.6, atmoSunColor * 2.2, dusk );
     sky = mix( sky, disc, smoothstep( 0.99955, 0.99975, c ) * up );
     // Gece: yıldızlar (yön ızgarasında rastgele hücreler) ve ay
-    if ( night > 0.0 && d.y > 0.0 ) {
+    float nv = night * ( 1.0 - veil );
+    if ( nv > 0.0 && d.y > 0.0 ) {
       vec3 q = d * 320.0;
       vec3 cell = floor( q );
       float h = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
       float s = step( 0.992, h ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) );
-      sky += vec3( 0.85, 0.88, 1.0 ) * s * night * smoothstep( 0.0, 0.25, d.y ) * ( 0.4 + 0.6 * fract( h * 91.7 ) );
+      sky += vec3( 0.85, 0.88, 1.0 ) * s * nv * smoothstep( 0.0, 0.25, d.y ) * ( 0.4 + 0.6 * fract( h * 91.7 ) );
       float m = dot( d, moonDir );
-      sky += vec3( 0.20, 0.24, 0.34 ) * pow( max( m, 0.0 ), 180.0 ) * night;
-      sky = mix( sky, vec3( 0.86, 0.88, 0.94 ), smoothstep( 0.99968, 0.99982, m ) * night );
+      sky += vec3( 0.20, 0.24, 0.34 ) * pow( max( m, 0.0 ), 180.0 ) * nv;
+      sky = mix( sky, vec3( 0.86, 0.88, 0.94 ), smoothstep( 0.99968, 0.99982, m ) * nv );
     }
     gl_FragColor = vec4( sky, 1.0 );
     #include <tonemapping_fragment>
     #if defined( TONE_MAPPING ) && defined( OPAQUE )
       // Parlama ışığı (bloom.ts): güneş diski ve hemen çevresi ışır, gece ay hafifçe (ekranda 1'de kırpılır)
       gl_FragColor.a += ( smoothstep( 0.9993, 0.99975, c ) * 2.2 + pow( max( c, 0.0 ), 2000.0 ) * 0.6 ) * up
-        + smoothstep( 0.99968, 0.99982, dot( d, moonDir ) ) * night * step( 0.0, d.y ) * 0.8;
+        + smoothstep( 0.99968, 0.99982, dot( d, moonDir ) ) * nv * step( 0.0, d.y ) * 0.8;
     #endif
     #include <colorspace_fragment>
   }
@@ -272,47 +276,9 @@ const DOME_FS = /* glsl */ `
 
 // --- gün döngüsü -------------------------------------------------------------------------------------------------
 
-/** Oyun zamanında bir gün (s): 48 dakika. Hız çarpanı ve duraklatma güneşi de etkiler. */
-export const DAY_LENGTH = 48 * 60;
-/** Yeni oyun (dünya zamanı 0) bu saatte başlar. */
-export const DAY_START = 8;
-/** "Hep gündüz" ayarında saat. */
-export const FIXED_HOUR = 11;
+// Gün döngüsü simülasyonla ortak (sim/daylight.ts: Noel Babanın gecesi aynı hesapla)
+export { DAY_LENGTH, DAY_START, FIXED_HOUR, dayHour, sunAt, worldHour, type WorldClock } from '../sim/daylight';
 const DEG = Math.PI / 180;
-/**
- * Haritaların enlemi ve mevsimi: güney yarımkürede yaz ortası. Öğle güneşi kuzeyde, yani strateji görünümünde ışık
- * ekranın üstünden gelir (kuzey yarımkürede alttan gelirdi: kabartma ters okunur, tepeler çukur gibi görünür).
- * Gün doğumu ~05:00, batımı ~19:00; öğle yüksekliği 68°.
- */
-const LAT = -40 * DEG;
-const DECL = -18 * DEG;
-
-/** Dünya zamanından günün saati (0–24). shift: saat kaydırma (kayıt kipi). */
-export function dayHour(time: number, shift = 0): number {
-  const h = (DAY_START + shift + (time / DAY_LENGTH) * 24) % 24;
-  return h < 0 ? h + 24 : h;
-}
-
-/** Sandbox saati (2026-12-14): başlangıç saati ve akış hızı (1 normal, 0,25 dört kat yavaş, 0 durur). */
-export interface WorldClock { start: number; rate: number }
-
-/**
- * Dünyanın günün saati: sandbox saati verilmişse o (gün döngüsü ayarından bağımsız), yoksa ayar açıkken dayHour, kapalıyken
- * hep gündüz (FIXED_HOUR).
- */
-export function worldHour(time: number, clock: WorldClock | undefined, cycle: boolean, shift = 0): number {
-  if (!clock) return cycle ? dayHour(time, shift) : FIXED_HOUR;
-  const h = (clock.start + shift + ((time * clock.rate) / DAY_LENGTH) * 24) % 24;
-  return h < 0 ? h + 24 : h;
-}
-
-/** Güneşin yüksekliği ve pusulası (derece; pusula kuzeyden saat yönünde) günün saatine göre. */
-export function sunAt(hour: number): { elevation: number; azimuth: number } {
-  const H = (hour - 12) * 15 * DEG;
-  const e = Math.asin(Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(H));
-  const az = Math.atan2(-Math.sin(H) * Math.cos(DECL), Math.sin(DECL) * Math.cos(LAT) - Math.cos(DECL) * Math.sin(LAT) * Math.cos(H));
-  return { elevation: e / DEG, azimuth: (az / DEG + 360) % 360 };
-}
 
 /**
  * Güneş yüksekliğine göre renk durakları (derece): gece, alacakaranlık, gün batımı, altın saat, öğle.
@@ -332,6 +298,7 @@ const KEYS = [
 ];
 const _ca = new THREE.Color();
 const _cb = new THREE.Color();
+const _cc = new THREE.Color();
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -342,6 +309,12 @@ export class Atmosphere {
   fill = 1;
   /** Yer karlı (kış haritası): alttan gelen ışık ottan değil kardan yansır, gölgedeki duvarlar ve uçakların altı aydınlanır. */
   snow = false;
+  /**
+   * Kar yağışının kapattığı gök 0..1 (snowfall.ts; 2026-12-20): güneş ve ay kısılır, gök ve ufuk grileşir; güneş diski,
+   * alacakaranlık ışıması, yıldızlar ve ay söner. haze: pusun yoğunluk çarpanı (yağışta artar, uzaktan bakınca azalır).
+   */
+  overcast = 0;
+  haze = 1;
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
   readonly fog: THREE.Fog;
@@ -377,6 +350,7 @@ export class Atmosphere {
         sunDisc: { value: new THREE.Color(SKY.sunDisc) },
         moonDir: { value: this.moonDir },
         night: { value: 0 },
+        veil: { value: 0 },
         ...shared,
       },
       vertexShader: DOME_VS,
@@ -402,6 +376,7 @@ export class Atmosphere {
    */
   setTime(hour: number): void {
     this.hour = hour;
+    const o = this.overcast;
     const { elevation: e, azimuth } = sunAt(hour);
     this.setSun(e, azimuth);
     let i = 0;
@@ -413,6 +388,17 @@ export class Atmosphere {
     mix(shared.atmoZenith.value, a.zen, b.zen);
     mix(shared.atmoHorizon.value, a.hor, b.hor);
     mix(shared.atmoSunColor.value, a.glow, b.glow);
+    // Kar yağışı: gök ve ufuk ufkun parlaklığında soğuk griye döner, güneşin sisteki halesi söner; pus koyulaşır
+    if (o > 0) {
+      const h = shared.atmoHorizon.value;
+      const lum = (h.r * 0.3 + h.g * 0.59 + h.b * 0.11) * (1 - 0.14 * o);
+      _cc.setRGB(lum * 0.96, lum * 0.99, lum * 1.04);
+      shared.atmoZenith.value.lerp(_cc, 0.75 * o);
+      h.lerp(_cc, 0.5 * o);
+      shared.atmoSunColor.value.lerp(_cc, 0.6 * o);
+    }
+    shared.atmoFog.value.x = FOG_DENSITY * this.haze;
+    shared.atmoFog.value.w = FOG_SUN * (1 - 0.7 * o);
     this.fog.color.copy(shared.atmoHorizon.value);
     (this.scene.background as THREE.Color).copy(shared.atmoHorizon.value);
     mix(this.hemi.color, a.hs, b.hs);
@@ -422,13 +408,13 @@ export class Atmosphere {
       const l = (g.r * 0.3 + g.g * 0.59 + g.b * 0.11) * 1.8;
       g.lerp(_ca.setRGB(l * 0.96, l, l * 1.07), 0.85);
     }
-    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill;
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o);
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);
     if (this.moonDir.lengthSq() < 1e-6) this.moonDir.set(0, 0, 1);
     this.moonDir.normalize().multiplyScalar(Math.cos(Math.max(25, -e) * DEG)).setY(Math.sin(Math.max(25, -e) * DEG));
-    const sunI = (a.li + (b.li - a.li) * t) * smooth(-3, 1, e);
-    const moonI = 0.65 * smooth(-3, -10, e);
+    const sunI = (a.li + (b.li - a.li) * t) * smooth(-3, 1, e) * (1 - 0.45 * o);
+    const moonI = 0.65 * smooth(-3, -10, e) * (1 - 0.55 * o);
     if (sunI >= moonI) {
       mix(this.sun.color, a.light, b.light);
       this.sun.intensity = sunI;
@@ -442,9 +428,10 @@ export class Atmosphere {
     }
     this.night = smooth(-4, -12, e);
     (this.domeMat.uniforms.night as THREE.IUniform<number>).value = this.night;
-    this.skyLight = 0.4 + 0.6 * smooth(-10, 4, e);
+    (this.domeMat.uniforms.veil as THREE.IUniform<number>).value = 0.9 * o;
+    this.skyLight = (0.4 + 0.6 * smooth(-10, 4, e)) * (1 - 0.12 * o);
     // Bulut ışıması: güneş ufka yaklaşırken başlar, battıktan sonra (yüksek bulutta) bir süre daha sürer
-    const gk = smooth(-9, -1.5, e) * (1 - smooth(3, 12, e));
+    const gk = smooth(-9, -1.5, e) * (1 - smooth(3, 12, e)) * (1 - 0.75 * o);
     this.glow = gk;
     this.cloudGlow.copy(shared.atmoSunColor.value).multiplyScalar(gk * 1.0);
     this.syncGround();

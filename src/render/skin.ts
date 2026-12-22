@@ -140,6 +140,11 @@ const PARS = /* glsl */ `
       SK_FILL( min( bar, d - 1.0 ), ${MK.US_BLUE} )
       SK_FILL( max( abs( abs( q.x ) - 1.28 ) - 0.42, abs( q.y ) - 0.2 ), ${MK.WHITE} )
       SK_FILL( skStar( q, 0.96, 0.46 ), ${MK.WHITE} )
+    } else if ( nat == 10 && kind < 1.5 ) {
+      // ABD, 1942 ortasına dek: mavi diskte beyaz yıldız, ortasında iç beşgene teğet kırmızı disk; yan çubuk yok
+      SK_FILL( d - 1.0, ${MK.US_BLUE} )
+      SK_FILL( skStar( q, 0.96, 0.46 ), ${MK.WHITE} )
+      SK_FILL( d - 0.35, ${MK.RAF_RED} )
     } else if ( nat == 4 ) {
       // Beyaz kenarlı kırmızı yıldız (kuyrukta da)
       SK_FILL( skStar( q, 1.0, 0.46 ), ${MK.WHITE} )
@@ -397,6 +402,12 @@ const COLOR = /* glsl */ `
       float facing = dot( skN, mn.xyz );
       bool wingMark = mn.w < 0.5;
       if ( abs( h ) > mp.w * ( wingMark ? 0.9 : 0.5 ) || ( wingMark ? abs( facing ) : facing ) < 0.35 ) continue;
+      // ABD (us, us42): kanatta yıldız üstte yalnız sol (+x), altta yalnız sağ kanatta. Ordu Hava Kuvvetleri savaş boyunca böyle;
+      // donanma 1942'de dört yüze koydu, 1 Şubat 1943'te tek kanada döndü (oyunun yıldız-çubuk arması 1943 ortasından sonra)
+      int skNk = int( skNat.x + 0.5 );
+      if ( wingMark && ( skNk == 10 || skNk == 3 ) && ( mp.x > 0.0 ) != ( facing > 0.0 ) ) continue;
+      // Bombardıman Komutanlığının gece düzeni (skD.w): siyah alt kanatta rozet yok
+      if ( wingMark && skD.w > 0.5 && facing < 0.0 ) continue;
       vec3 t = skMarkT[ i ].xyz;
       vec3 b = cross( mn.xyz, t );
       // Armanın "yukarısı" hep yukarı baksın (kuyruğun iki yüzünde de yıldız dik)
@@ -534,7 +545,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     skMarkN: { value: vec4s(marks.map((s) => new THREE.Vector4(s.n.x, s.n.y, s.n.z, s.fin ? 2 : s.fuselage ? 1 : 0)), MAX_MARKS) },
     skMarkT: { value: vec4s(marks.map((s) => new THREE.Vector4(s.t.x, s.t.y, s.t.z, 0)), MAX_MARKS) },
     skNat: { value: new THREE.Vector2(info.nation ? NATION_ID[info.nation] : 0, marks.length) },
-    skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, 0) },
+    skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },
   };
   m.userData.skin = u;
   m.onBeforeCompile = (shader) => {

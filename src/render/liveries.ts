@@ -40,6 +40,8 @@ const RLM76 = 0xb7c4cc;
 const RLM81 = 0x5c5644;
 const RLM82 = 0x4b5b3c;
 const RLM04 = 0xd9b13a;
+/** He 162: baştan sona düz açık gri (kullanıcı kararı, 2026-12-22). */
+const HE162_GREY = 0x9fa2a1;
 // ABD
 const OLIVE_DRAB = 0x4b4c35;
 const NEUTRAL_GREY = 0x8e9090;
@@ -113,6 +115,8 @@ export interface Livery {
   tone?: number;
   /** Yanlarda alt renk üstüne sık üst renk benekleri (0..1; geç Luftwaffe jetleri, Me 262). */
   mottle?: number;
+  /** Alt kanatta arma yok: Bombardıman Komutanlığının gece düzeni (siyah alt yüzde rozet taşınmazdı). */
+  noUnderMarks?: boolean;
 }
 
 const two = (a: number, b: number, under: number, o: Partial<Livery> = {}): Livery => ({ top: [a, b], under, finish: 'matte', ...o });
@@ -141,10 +145,10 @@ export const LIVERIES: Record<string, Livery> = {
   whirlwind: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { nose: { color: SKY, len: 0.29 } }),
   // Beaufighter Mk VIC: Akdeniz filolarının çöl boyası (Dark Earth / Middle Stone, altı Azure Blue)
   beaufighter: two(DARK_EARTH, MIDDLE_STONE, AZURE_BLUE),
-  blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
-  lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  blenheim: two(DARK_EARTH, DARK_GREEN, SKY),
+  lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT, { noUnderMarks: true }),
   // Halifax B Mk III: Bombardıman Komutanlığının gece düzeni, üstte Dark Earth / Dark Green, yanlar ve altlar Night
-  halifax: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  halifax: two(DARK_EARTH, DARK_GREEN, NIGHT, { noUnderMarks: true }),
   canberra: two(SLATE_GREY, DARK_GREEN, NIGHT),
   seafury: { top: [XD_SEA_GREY], under: SKY, finish: 'matte' },
   // Attacker (Fleet Air Arm, 1951–54): Extra Dark Sea Grey üst, Sky yanlar ve alt
@@ -166,7 +170,8 @@ export const LIVERIES: Record<string, Livery> = {
   // Me 262: üstte 81/82 yumuşak desen, yanlarda (gövde, nasel, kuyruk) 76 üstüne sık 81/82 benekleri; kullanılmış uçak
   me262: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1, tone: 0.92, mottle: 1 }),
   me262u4: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1, tone: 0.92, mottle: 1 }),
-  he162: two(RLM81, RLM82, RLM76, { camo: 'soft' }),
+  // Baştan sona düz açık gri (kullanıcının görselleri, 2026-12-22; dokulu modelde doku.py he162 aynı renk)
+  he162: { top: [HE162_GREY], under: HE162_GREY, finish: 'matte' },
   ar234: two(RLM81, RLM82, RLM76, { camo: 'soft' }),
   // Ar 234 C-3: savaşın son aylarının 81/82 üstü 76, kullanılmış
   ar234c: two(RLM81, RLM82, RLM76, { camo: 'soft', worn: 1 }),
@@ -174,7 +179,7 @@ export const LIVERIES: Record<string, Livery> = {
   p51d: metal({ nose: { color: OLIVE_DRAB, len: 2.6, top: true } }),
   p47: metal({ nose: { color: OLIVE_DRAB, len: 3.0, top: true } }),
   p38: metal(),
-  b17: metal(),
+  b17: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   b29: metal(),
   a26: metal(),
   sabre: metal(),
@@ -184,7 +189,8 @@ export const LIVERIES: Record<string, Livery> = {
   f84: metal(),
   // B-57B: Güneydoğu Asya üç tonu (ten, iki yeşil), gece taarruzu için siyah alt
   b57b: { top: [FS30219, FS34102, FS34079], under: 0x222325, finish: 'matte', camo: 'wavy' },
-  b25: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
+  // B-25J-1: çıplak metal (parlama önleyiciler Blender boyasında)
+  b25: metal(),
   a20: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   p40: { top: [OLIVE_DRAB], under: NEUTRAL_GREY, finish: 'matte' },
   sbd: { top: [BLUE_GRAY], under: LIGHT_GRAY, finish: 'matte' },
@@ -280,15 +286,16 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
-// yok (Fleet Air Arm jetleri, 1950'ler).
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd' };
+// yok (Fleet Air Arm jetleri, 1950'ler). ABD'nin 1942 ortasına dek arması (us42): mavi disk, beyaz yıldız, kırmızı merkez, yan çubuk yok
+// (B-17E, 1941–42). ABD'de kanat yıldızı yalnız sol kanadın üstünde ve sağ kanadın altında (us ve us42; skin.ts).
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

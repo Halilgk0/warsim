@@ -1,0 +1,94 @@
+# Masaüstü uygulamasının Linux paketleri (AppImage, deb). Windows'ta üretilemiyorlar (mksquashfs ve fpm yalnız Linux'ta), bu yüzden
+# burada üretilir ve denenir: deb kurulur, uygulama açılır, oyun dosyaları sitenin listesiyle iner, Oyna ile oyun penceresi açılır
+# (xvfb). Sonuç ön sürüm (prerelease) olarak yayımlanır: paketler, SHA256SUMS, SONUC.txt ve ekran görüntüleri. Oradan
+# tools/launcher/yukle.mjs ile KV'ye yüklenir (CLAUDE.md "Masaüstü uygulaması"). erken dalı erken, main dalı ana sürümü üretir.
+name: Masaüstü uygulaması (Linux)
+
+on:
+  push:
+    branches: [erken, main]
+    paths: ['launcher/**', '.github/workflows/masaustu-linux.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: masaustu-linux-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EDITION: ${{ github.ref_name == 'main' && 'ana' || 'erken' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: launcher
+          filter: blob:none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Paketleri üret
+        working-directory: launcher
+        run: |
+          mkdir -p ../cikti/dene
+          {
+            npm ci --no-audit --no-fund
+            node node_modules/electron/install.js
+            if [ "$EDITION" = erken ]; then node dist-erken.cjs linux; else npx electron-builder --linux AppImage deb --x64 --publish never; fi
+          } 2>&1 | tee ../cikti/dene/derleme.log
+          OUT=$([ "$EDITION" = erken ] && echo dist-erken || echo dist)
+          cp "$OUT"/*.AppImage "$OUT"/*.deb ../cikti/
+          ls -la ../cikti
+
+      - name: Dene
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libfuse2t64 > /dev/null
+          mkdir -p /tmp/pw
+          (cd /tmp/pw && npm init -y > /dev/null && npm i --no-audit --no-fund playwright-core@1.56.1 > /dev/null)
+          export NODE_PATH=/tmp/pw/node_modules WSB_DATA=/tmp/wsb-veri
+          D=cikti/dene
+          echo "kısıt başta: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo yok)" >> $D/SONUC.txt
+          DEB=$(ls cikti/*.deb)
+          APP=$(ls cikti/*.AppImage)
+          # 1) deb, Ubuntu masaüstündeki gibi kısıtlı kullanıcı ad alanıyla (Ubuntu 24.04)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1 || true
+          sudo apt-get install -y -q "./$DEB" > $D/deb-kurulum.txt 2>&1 || echo "deb kurulamadı" >> $D/SONUC.txt
+          PKG=$(dpkg-deb -f "$DEB" Package)
+          BIN=$(dpkg -L "$PKG" | grep -E '^/opt/[^/]+/warsimbox(-erken)?$' | head -1)
+          echo "deb: paket $PKG, çalıştırılabilir $BIN" >> $D/SONUC.txt
+          ls -la "$(dirname "$BIN")/chrome-sandbox" >> $D/SONUC.txt 2>&1 || true
+          xvfb-run -a -s "-screen 0 1600x900x24" node launcher/test/linux-dene.cjs "$BIN" deb $D || true
+          # 2) AppImage, kısıt açık (Ubuntu 24.04 gibi)
+          chmod +x "$APP"
+          xvfb-run -a -s "-screen 0 1600x900x24" node launcher/test/linux-dene.cjs "$PWD/$APP" appimage-kisitli $D || true
+          # 3) AppImage, kısıt kapalı (Fedora, Arch, SteamOS gibi)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          xvfb-run -a -s "-screen 0 1600x900x24" node launcher/test/linux-dene.cjs "$PWD/$APP" appimage $D || true
+          cat $D/SONUC.txt
+
+      - name: Ön sürüm olarak yayımla
+        if: always()
+        run: |
+          shopt -s nullglob
+          VER=$(node -p "require('./launcher/package.json').version")
+          TAG="masaustu-linux-${EDITION}-${VER}-${GITHUB_SHA::7}"
+          for t in $(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep "^masaustu-linux-${EDITION}-" || true); do
+            gh release delete "$t" --yes --cleanup-tag || true
+          done
+          mkdir -p cikti/dene
+          (cd cikti && sha256sum *.AppImage *.deb > dene/SHA256SUMS || true)
+          FILES=(cikti/*.AppImage cikti/*.deb cikti/dene/*)
+          SITE=$([ "$EDITION" = erken ] && echo https://erken.warsimbox.com/indir/ || echo https://warsimbox.com/indir/)
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+            --title "Masaüstü uygulaması, Linux ($EDITION) $VER" \
+            --notes "Otomatik derleme ve deneme (SONUC.txt). Oyuncular paketleri indirme sayfasından alır: $SITE" \
+            "${FILES[@]}"

@@ -5,6 +5,7 @@
 import { clamp, smoothstep } from '../core/math';
 import { LAND_POINTS, MAP_HALF as HALF, MAP_SCALE, MAP_SIZE, setMapPlaces } from './mapData';
 import type { MapDef } from './maps';
+import * as dm from './dmath';
 
 /** Izgara: her büyüklükte 2048 hücre (terrain.ts). */
 export const TERRAIN_N = 2048;
@@ -38,7 +39,7 @@ export function fillRows(def: MapDef, cell: number, j0: number, j1: number, out:
         if (Math.abs(dx) > p.r * 3 || Math.abs(dz) > p.r * 3) continue;
         const dd = (dx * dx + dz * dz) / r2;
         if (dd > 8) continue;
-        const k = smoothstep(0, 1, Math.exp(-dd) * 1.3);
+        const k = smoothstep(0, 1, dm.exp(-dd) * 1.3);
         m += (targets[q] - m) * k;
       }
       out[(j - j0) * TERRAIN_W + i] = m;

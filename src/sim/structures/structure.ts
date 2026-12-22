@@ -7,6 +7,8 @@ import { FireStation } from './fireStation';
 import { L } from '../../i18n';
 import { flattenFootprint } from '../terrain';
 import { APARTMENT_HOMES, SHOPS, SHOP_CAP } from '../economy';
+import * as dm from '../dmath';
+import { nextSimId, peekSimId, reserveSimId, rnd } from '../rng';
 
 export type StructureKind =
   | 'airbase' | 'aa' | 'radar' | 'factory' | 'mine'
@@ -162,7 +164,7 @@ export function flattenStructure(kind: StructureKind, x: number, z: number, head
   const def = STRUCTURE_DEFS[kind];
   if (kind === 'airbase') {
     const off = 244;
-    flattenFootprint(x + Math.cos(headingRad) * off, z + Math.sin(headingRad) * off, 500, 1400, headingRad, elevation, 260);
+    flattenFootprint(x + dm.cos(headingRad) * off, z + dm.sin(headingRad) * off, 500, 1400, headingRad, elevation, 260);
   } else {
     flattenFootprint(x, z, def.halfW + 20, def.halfL + 40, headingRad, elevation, def.category === 'city' ? 50 : 90);
   }
@@ -174,29 +176,22 @@ export function footprintsOverlap(a: Structure, b: Structure): boolean {
   const dz = b.pos.z - a.pos.z;
   // Tabanın (nx, nz) ekseninde kapladığı yarı uzunluk: boy yön doğrultusunda, en ona dik
   const reach = (s: Structure, nx: number, nz: number) => {
-    const fx = Math.sin(s.heading);
-    const fz = -Math.cos(s.heading);
+    const fx = dm.sin(s.heading);
+    const fz = -dm.cos(s.heading);
     return s.def.halfL * Math.abs(fx * nx + fz * nz) + s.def.halfW * Math.abs(fx * nz - fz * nx);
   };
   for (const s of [a, b]) {
-    const fx = Math.sin(s.heading);
-    const fz = -Math.cos(s.heading);
+    const fx = dm.sin(s.heading);
+    const fz = -dm.cos(s.heading);
     if (Math.abs(dx * fx + dz * fz) >= reach(a, fx, fz) + reach(b, fx, fz)) return false;
     if (Math.abs(dz * fx - dx * fz) >= reach(a, -fz, fx) + reach(b, -fz, fx)) return false;
   }
   return true;
 }
 
-let nextId = 1;
-
 /** Sıradaki yapının alacağı kimlik (yerleştirme önizlemesi kurulacak binanın aynı tipini gösterir: model tohumu kimlikten). */
 export function peekStructureId(): number {
-  return nextId;
-}
-
-/** Video kaydı: aynı dünya yeniden kurulunca kimlikler de aynı olsun (yalnız dünya yokken çağrılır). */
-export function resetStructureIds(): void {
-  nextId = 1;
+  return peekSimId('structure');
 }
 
 export class Structure {
@@ -213,7 +208,7 @@ export class Structure {
   /** Bir hava üssünün tesisi ise o üssün kimliği (ürünler doğrudan oraya gider). */
   attachedTo: number | null = null;
   /** Gözcülerin son tarama zamanı. */
-  observeTimer = Math.random() * 2;
+  observeTimer = rnd() * 2;
   /** Maden: damar verimi (kurulunca belirlenir) ve toplam kazanç. */
   richness = 0;
   earned = 0;
@@ -237,8 +232,8 @@ export class Structure {
   ) {
     if (id !== undefined) {
       this.id = id;
-      nextId = Math.max(nextId, id + 1);
-    } else this.id = nextId++;
+      reserveSimId('structure', id);
+    } else this.id = nextSimId('structure');
     const def = STRUCTURE_DEFS[kind];
     this.maxHp = def.hp;
     this.hp = def.hp;

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { encyclopedia } from './tools/ansiklopedi/vite';
 import { serviceWorker } from './tools/sw/vite';
+import { launcherFiles } from './tools/launcher/vite';
 
 // Göreli adresler: oyun bir alt klasörde de açılabilsin (itch.io).
 // Geliştirmede /api istekleri yerel sunucuya (npm run serve, wrangler dev: 8787) gider.
@@ -26,8 +27,14 @@ export default defineConfig(({ mode }) => {
     base: './',
     define: { __SOUNDS_REV__: JSON.stringify(soundsRev) },
     build: early ? { outDir: 'dist-erken' } : {},
-    server: early ? { port: 5174, strictPort: true, proxy: { '/api': 'http://localhost:8788' } } : { proxy: { '/api': 'http://localhost:8787' } },
-    plugins: [...(early ? [noIndex()] : []), encyclopedia(), serviceWorker()],
+    // ws: oda bağlantısı (çok oyunculu, /api/rooms/<oda>/ws) da yerel sunucuya geçer. WSB_API: başka bir yerel sunucu (ör. ikinci
+    // çalışma kopyası 127.0.0.1:8790)
+    server: early
+      ? { port: 5174, strictPort: true, proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8788', ws: true } } }
+      : { proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8787', ws: true } } },
+    // launcherFiles: masaüstü uygulamasının dosya listesi ve haberleri (dist/launcher/; erken erişimde dist-erken/launcher/, onu
+    // "WarSimBox Erken" uygulaması okur)
+    plugins: [...(early ? [noIndex()] : []), launcherFiles(early), encyclopedia(), serviceWorker()],
   };
 });
 

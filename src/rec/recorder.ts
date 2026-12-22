@@ -8,10 +8,6 @@ import * as THREE from 'three';
 // girmez.
 
 import { World } from '../sim/world';
-import { resetAircraftIds } from '../sim/aircraft/aircraft';
-import { resetFlightIds } from '../sim/ai/flightGroup';
-import { resetAirframeIds } from '../sim/structures/airbase';
-import { resetStructureIds } from '../sim/structures/structure';
 import { loadMap, terrainMap } from '../sim/terrain';
 import { GameRenderer } from '../render/gameRenderer';
 import { dayHour } from '../render/atmosphere';
@@ -71,14 +67,11 @@ function build(take: Take): World {
   }
   simRand = mulberry32(take.seed);
   fxRand = mulberry32(take.seed * 7919 + 13);
-  resetAircraftIds();
-  resetFlightIds();
-  resetAirframeIds();
-  resetStructureIds();
   Math.random = simRand;
   try {
-    const w = new World();
-    take.setup(w);
+    // Kimlik sayaçları ve simülasyonun rastgele dizisi dünyanın kendisinde (rng.ts): tohum çekimden
+    const w = new World(take.seed >>> 0);
+    w.run(() => take.setup(w));
     // Çekime özel sahne süsü (yol gibi): önceki çekiminki kaldırılır
     if (decor) renderer.scene.remove(decor);
     decor = null;
@@ -235,7 +228,7 @@ async function record(id: string, opts: RecordOpts = {}): Promise<{ t0: number; 
     shakeFromEvents(w, d, take.shake ?? 1);
     rig.target.copy(d.look);
     rig.distance = take.fxDist ?? d.lookDist;
-    battle.frame(w, renderer.camera, d.lookDist, true, 1, null, () => true, d.vel);
+    battle.frame(w, renderer.camera, d.lookDist, true, 1, null, () => true, { vel: d.vel, focus: d.look, clockShift: renderer.clockShift });
     renderer.frame(STEP, 1);
     if (send && k >= warmN) await sendFrame(opts.quality ?? 0.93);
   };

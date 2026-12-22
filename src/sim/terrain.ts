@@ -6,6 +6,7 @@ import { MAP_BASE, MAP_HALF as HALF } from './mapData';
 import { MAPS, mapById, type MapDef } from './maps';
 import { TERRAIN_N, TERRAIN_W, fillRows, prepareMap } from './terrainGen';
 import { pillarTop, setPillars } from './pillars';
+import * as dm from './dmath';
 
 export { makeFbm } from '../core/noise';
 export { TERRAIN_N, TERRAIN_W };
@@ -99,6 +100,42 @@ export function resetTerrainEdits(): void {
   terrainEdits.version++;
 }
 
+/** Düzenlenmiş arazinin anlık görüntüsü: düzenlenen bölgeler ve oradaki yükseklikler. */
+export interface TerrainEditState {
+  rects: { i0: number; j0: number; i1: number; j1: number }[];
+  values: Float32Array[];
+}
+
+/**
+ * Yalnız denemeler için (tools/sim/ikiz.ts): arazi tek ve ortak (modül düzeyinde), aynı süreçte birden çok dünya sırayla
+ * ilerlerken her biri kendi düzleştirmelerini görsün diye bu görüntüyle değiş tokuş edilir. Oyunda süreç başına tek dünya var.
+ */
+export function captureTerrainEdits(): TerrainEditState {
+  const values = edited.map((r) => {
+    const w = r.i1 - r.i0 + 1;
+    const v = new Float32Array(w * (r.j1 - r.j0 + 1));
+    for (let j = r.j0; j <= r.j1; j++) v.set(heights.subarray(j * TERRAIN_W + r.i0, j * TERRAIN_W + r.i0 + w), (j - r.j0) * w);
+    return v;
+  });
+  return { rects: edited.map((r) => ({ ...r })), values };
+}
+
+/** captureTerrainEdits'in görüntüsünü yükler (önce bütün düzenlemeler geri alınır; çizime haber verilmez). */
+export function applyTerrainEdits(st: TerrainEditState): void {
+  for (const r of edited) {
+    for (let j = r.j0; j <= r.j1; j++) {
+      const a = j * TERRAIN_W + r.i0;
+      heights.set(pristine.subarray(a, a + (r.i1 - r.i0) + 1), a);
+    }
+  }
+  st.rects.forEach((r, n) => {
+    const w = r.i1 - r.i0 + 1;
+    for (let j = r.j0; j <= r.j1; j++) heights.set(st.values[n].subarray((j - r.j0) * w, (j - r.j0 + 1) * w), j * TERRAIN_W + r.i0);
+  });
+  edited = st.rects.map((r) => ({ ...r }));
+  terrainEdits.version++;
+}
+
 /** Hücre içinde, render ağıyla aynı üçgenleme ile yükseklik (köşegen 00→11). */
 export function terrainHeight(x: number, z: number): number {
   const gx = (x + HALF) / TERRAIN_CELL;
@@ -138,7 +175,7 @@ export function lineOfSight(
 ): boolean {
   const dx = bx - ax;
   const dz = bz - az;
-  const dist = Math.hypot(dx, dz);
+  const dist = dm.hypot2(dx, dz);
   if (dist < 1) return true;
   const steps = Math.ceil(dist / (TERRAIN_CELL * 0.8));
   for (let s = 1; s < steps; s++) {
@@ -158,8 +195,8 @@ export function lineOfSight(
 export function footprintStats(
   cx: number, cz: number, halfW: number, halfL: number, headingRad: number, wet = 2,
 ): { min: number; max: number; mean: number; water: number; outside: boolean } {
-  const fx = Math.sin(headingRad);
-  const fz = -Math.cos(headingRad);
+  const fx = dm.sin(headingRad);
+  const fz = -dm.cos(headingRad);
   const rx = -fz;
   const rz = fx;
   let min = Infinity;
@@ -196,10 +233,10 @@ export function footprintStats(
 export function flattenFootprint(
   cx: number, cz: number, halfW: number, halfL: number, headingRad: number, target: number, margin: number,
 ): void {
-  const fx = Math.sin(headingRad);
-  const fz = -Math.cos(headingRad);
+  const fx = dm.sin(headingRad);
+  const fz = -dm.cos(headingRad);
   const full = TERRAIN_CELL * 1.42;
-  const ext = Math.hypot(halfW + full, halfL + full) + margin;
+  const ext = dm.hypot2(halfW + full, halfL + full) + margin;
   const i0 = Math.max(0, Math.floor((cx - ext + HALF) / TERRAIN_CELL));
   const i1 = Math.min(TERRAIN_N, Math.ceil((cx + ext + HALF) / TERRAIN_CELL));
   const j0 = Math.max(0, Math.floor((cz - ext + HALF) / TERRAIN_CELL));
@@ -228,7 +265,7 @@ export function highestPointNear(cx: number, cz: number, radius: number): { x: n
   const step = TERRAIN_CELL;
   for (let z = cz - radius; z <= cz + radius; z += step) {
     for (let x = cx - radius; x <= cx + radius; x += step) {
-      if ((x - cx) ** 2 + (z - cz) ** 2 > radius * radius) continue;
+      if (dm.pow(x - cx, 2) + dm.pow(z - cz, 2) > radius * radius) continue;
       const h = terrainHeight(x, z);
       if (h > best.h) best = { x, z, h };
     }

@@ -124,10 +124,11 @@ export function nationCardHtml(n: NationDef, selected: boolean, attr: string, in
   </button>`;
 }
 
-function card(n: NationDef, selected: boolean, era: StartEra): string {
+/** Ülke kartı: ağacındaki uçak sayısı ve başlangıç filosu. attr: düğmenin eylemi; extra: altta ek satır (oda: o ülkeyi seçenler). */
+export function nationCard(n: NationDef, selected: boolean, era: StartEra = 1, attr = 'data-mm="nat"', extra = ''): string {
   const f = eraFleet(era, n.id, 0);
-  return nationCardHtml(n, selected, 'data-mm="nat"', `<small>${L(`${nationTreeSize(n)} uçak`, `${nationTreeSize(n)} aircraft`)}</small>
-      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleetText(f, ' · '))}</span>`, '', f.fighter);
+  return nationCardHtml(n, selected, attr, `<small>${L(`${nationTreeSize(n)} uçak`, `${nationTreeSize(n)} aircraft`)}</small>
+      <span class="np-st"><i>${L('Başlangıç', 'Start')}</i>${esc(fleetText(f, ' · '))}</span>${extra}`, '', f.fighter);
 }
 
 /** Ülke seçimi penceresi (ana menünün üstünde). era: basic sandbox mode'un başlangıç dönemi (1: oyunun olağan başlangıcı). */
@@ -137,7 +138,7 @@ export function nationPickHtml(selected: NationId, era: StartEra = 1): string {
     <div class="np-head"><h3>${L('Ülkeni seç', 'Choose your nation')}${era > 1 ? ` <small>${eraName(era)}</small>` : ''}</h3>
       <p class="muted small">${L('Başlangıç uçakların, araştırma ağacın, mühendislik geliştirmelerin ve fabrikandaki üretim listesi bu ülkenin olur. Hava savunması herkeste ortak.', 'Your starting aircraft, research tree, engineering upgrades and factory production list come from this nation. Air defence is shared by all.')}</p>
       <button class="icon" data-mm="natclose" title="${L('Kapat', 'Close')}">×</button></div>
-    <div class="np-row">${NATIONS.map((n) => card(n, n.id === sel.id, era)).join('')}</div>
+    <div class="np-row">${NATIONS.map((n) => nationCard(n, n.id === sel.id, era)).join('')}</div>
     <div class="np-foot"><span class="muted small">${L('Bazı ülkelerin ağacında henüz eksik uçaklar var.', 'Some nations are still missing aircraft in their trees.')}</span>
       <button data-mm="natclose">${L('Geri', 'Back')}</button><button class="primary" data-mm="natgo">${L(`${esc(originName(sel.origin))} ile başla`, `Start as ${esc(originName(sel.origin))}`)}</button></div>
   </div></div>`;

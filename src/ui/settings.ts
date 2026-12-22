@@ -149,17 +149,17 @@ export function frameGap(): number {
 }
 
 /** Pil tasarrufu (#64): tek dokunuşla bu değerler; kapatınca önceki ayarlar döner. */
-type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows' | 'floraDist'>;
-const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false, floraDist: 'near' };
+type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows' | 'floraDist' | 'snowfall'>;
+const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false, floraDist: 'near', snowfall: false };
 export function setBatterySaver(on: boolean): void {
   const g = settings.graphics;
   if (on === !!g.saverPrev) return;
   if (on) {
-    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows, floraDist: g.floraDist };
+    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows, floraDist: g.floraDist, snowfall: g.snowfall };
     Object.assign(g, SAVER);
   } else {
-    // 2026-12-13'ten önce açılmış tasarrufta bitki uzaklığı yok: varsayılana
-    Object.assign(g, { floraDist: 'far' }, g.saverPrev);
+    // 2026-12-13'ten önce açılmış tasarrufta bitki uzaklığı, 2026-12-20'den önce kar yağışı yok: varsayılana
+    Object.assign(g, { floraDist: 'far', snowfall: true }, g.saverPrev);
     g.saverPrev = null;
   }
 }
@@ -216,6 +216,8 @@ export interface Settings {
     festive: boolean;
     xmasDecor: boolean;
     winter: boolean;
+    /** Kış haritasında kar ara sıra yağar, diner (render/snowfall.ts; 2026-12-20). */
+    snowfall: boolean;
   };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
@@ -249,7 +251,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; bilgisayarda ilk harekâtta ölçülen hıza göre yükselir (auto)
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', bloom: !TOUCH, showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', bloom: !TOUCH, showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true, snowfall: true },
     game: { autoFast: true },
   };
 }
@@ -278,6 +280,7 @@ function load(): Settings {
         festive: typeof s.graphics?.festive === 'boolean' ? s.graphics.festive : d.graphics.festive,
         xmasDecor: typeof s.graphics?.xmasDecor === 'boolean' ? s.graphics.xmasDecor : d.graphics.xmasDecor,
         winter: typeof s.graphics?.winter === 'boolean' ? s.graphics.winter : d.graphics.winter,
+        snowfall: typeof s.graphics?.snowfall === 'boolean' ? s.graphics.snowfall : d.graphics.snowfall,
         fps: FPS_CAPS.some((f) => f.id === s.graphics?.fps) ? s.graphics!.fps : d.graphics.fps,
         showFps: s.graphics?.showFps === true,
         // Alan yoksa eski oyuncu: kalitesine dokunulmaz

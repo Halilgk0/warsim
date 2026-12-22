@@ -13,8 +13,9 @@
 
 import type { AircraftSpec } from './specs';
 import type { ModEffects } from '../mods';
-import { RHO0, sigma, soundSpeed } from '../atmosphere';
+import { RHO0, logSigma, sigma, soundSpeed } from '../atmosphere';
 import { G, smoothstep } from '../../core/math';
+import * as dm from '../dmath';
 
 /**
  * Pervanenin alçak hız itki sınırı (m/s): T = ηP / (v⁴ + v1⁴)^¼. Durağan itki ηP/v1; v1'in üstünde itki hızla ideal
@@ -42,12 +43,12 @@ export function waveCd(s: AircraftSpec, M: number): number {
   const mc = s.mcrit;
   if (M <= mc) return 0;
   const at = (m: number) => {
-    const lock = 20 * Math.pow(Math.max(0, Math.min(m, s.mdd) - mc), 4);
+    const lock = 20 * dm.pow(Math.max(0, Math.min(m, s.mdd) - mc), 4);
     return Math.min(s.cdWave, lock + (s.cdWave - lock) * smoothstep(s.mdd, s.mdd + 0.12, m));
   };
   if (M < 1.05) return at(M);
   // Ses üstünde dalga sürüklemesi tepe yaptıktan sonra yavaşça azalır
-  return at(1.05) * (0.6 + 0.4 * Math.exp(-(M - 1.05) * 3));
+  return at(1.05) * (0.6 + 0.4 * dm.exp(-(M - 1.05) * 3));
 }
 
 /** Mach'a bağlı azami kaldırma katsayısı (buffet). */
@@ -88,18 +89,43 @@ export function enginePowerKW(s: AircraftSpec, h: number, mods: ModEffects): num
     const sl = e.sl ?? (e.twoStage ? 1.08 : 0.92);
     p *= (sl + (1 - sl) * k) * (1 + mods.lowAltBoost * (1 - k));
   } else {
-    p *= Math.pow(sigma(h) / sigma(crit), e.lapse ?? PISTON_LAPSE);
+    p *= lapseMul(h, crit, e.lapse ?? PISTON_LAPSE);
   }
   return p;
+}
+
+// Son irtifa düşüşü çarpanı: aynı uçağın itkisi ve yakıt akışı bir adımda aynı irtifayla art arda istenir. Saf işlevin
+// önbelleği, sonucu değiştirmez (h, kritik irtifa, üs, değer).
+const LAPSE_MEMO = new Float64Array([NaN, NaN, NaN, 1]);
+
+/** exp((ln σ(h) − ln σ(crit)) · k). */
+function lapseMul(h: number, crit: number, k: number): number {
+  const m = LAPSE_MEMO;
+  if (h !== m[0] || crit !== m[1] || k !== m[2]) {
+    m[0] = h;
+    m[1] = crit;
+    m[2] = k;
+    m[3] = dm.exp((logSigma(h) - logSigma(crit)) * k);
+  }
+  return m[3];
 }
 
 /** Varsayılan irtifa düşüşü üssü (servis tavanı ayarı olmayan uçaklar). */
 export const PISTON_LAPSE = 1.15;
 export const JET_LAPSE = 0.75;
 
-/** Jet itkisinin irtifa çarpanı. */
+const JET_MEMO = new Float64Array([NaN, NaN, 1]);
+
+/** Jet itkisinin irtifa çarpanı (son değer saklanır, bkz. lapseMul). */
 function jetAlt(s: AircraftSpec, h: number): number {
-  return Math.pow(sigma(h), s.engine.lapse ?? JET_LAPSE);
+  const k = s.engine.lapse ?? JET_LAPSE;
+  const m = JET_MEMO;
+  if (h !== m[0] || k !== m[1]) {
+    m[0] = h;
+    m[1] = k;
+    m[2] = dm.exp(logSigma(h) * k);
+  }
+  return m[2];
 }
 
 export interface ThrustState {

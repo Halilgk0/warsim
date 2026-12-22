@@ -14,6 +14,7 @@ import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32 } from '../../core/math';
 import { headingWithAlt, orbitDir } from './nav';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 
 export type OpsMode = 'none' | 'takeoff' | 'climbout' | 'landing';
 export type LandingStage = 'hold' | 'toIaf' | 'final' | 'flare' | 'rollout' | 'missed';
@@ -152,7 +153,7 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
     const lz = rb.dirZ * pl.sign;
     const cross = -(ac.pos.x - _t.x) * lz + (ac.pos.z - _t.z) * lx;
     const fix = Math.abs(cross) > 16 ? -clamp(cross / 400, -0.04, 0.04) : 0;
-    ac.groundHeading = rb.landingHeading() + fix + st.weave * Math.sin(world.time * st.weaveW + st.phase) * clamp(ac.speed / 30, 0, 1);
+    ac.groundHeading = rb.landingHeading() + fix + st.weave * dm.sin(world.time * st.weaveW + st.phase) * clamp(ac.speed / 30, 0, 1);
   }
   stepGround(ac, dt, false);
   brain.status = `${L('İniş koşusu', 'Landing roll')}: ${Math.round(ac.speed * 3.6)} km/${L('sa', 'h')}`;
@@ -169,7 +170,7 @@ export function climbout(ac: Aircraft, brain: Brain, cmd: FlyCommand): void {
   // sürdürülebilen eğimin üçte biriyle tırmanır (takım toplanır, yerden uzaklaşır). Hafif avcı eskisi gibi %20 ile çıkar, yüklü
   // bombardıman ve jet önce hızlanır. Eskiden yüklü bombardıman tutunma hızına düşüp alçakta asılı kalıyor, yere iniyordu.
   const grad = climbGradient(ac);
-  cmd.dir.set(Math.sin(h), clamp(speedHoldGrad(ac), Math.max(grad, 0) / 3, 0.2), -Math.cos(h));
+  cmd.dir.set(dm.sin(h), clamp(speedHoldGrad(ac), Math.max(grad, 0) / 3, 0.2), -dm.cos(h));
   cmd.throttle = 1;
   cmd.speed = null;
   cmd.maxG = 2;
@@ -266,7 +267,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       _iaf.set(_t.x - dx * finalLen - dz * lane, iafAlt, _t.z - dz * finalLen + dx * lane);
       cmd.dir.subVectors(_iaf, ac.pos);
       // Yüksekteyse alçal ama IAF'a varmadan tırmanma
-      if (ac.pos.y > iafAlt + 50) cmd.dir.y = Math.min(cmd.dir.y, -Math.hypot(cmd.dir.x, cmd.dir.z) * 0.12);
+      if (ac.pos.y > iafAlt + 50) cmd.dir.y = Math.min(cmd.dir.y, -dm.hypot2(cmd.dir.x, cmd.dir.z) * 0.12);
       cmd.speed = vApp * 1.25;
       cmd.maxG = 2.5;
       cmd.pushTheta = 1.2;
@@ -278,7 +279,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
         cmd.sideslip = true;
       }
       const aligned = ac.fwd.x * dx + ac.fwd.z * dz > 0.92;
-      const dIaf = Math.hypot(_iaf.x - ac.pos.x, _iaf.z - ac.pos.z);
+      const dIaf = dm.hypot2(_iaf.x - ac.pos.x, _iaf.z - ac.pos.z);
       brain.status = L(`Yaklaşma: ilk yaklaşma noktasına ${(dIaf / 1000).toFixed(1)} km`, `Approach: ${(dIaf / 1000).toFixed(1)} km to the initial approach fix`);
       const onLine = aligned && along < -1800 && along > -finalLen - 2500 && Math.abs(cross) < 300;
       // Son yaklaşmaya yüksekte ya da hızlı girilmez: yetişmek için pike yapmak temiz uçağı hızlandırır, inemez
@@ -319,7 +320,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       if (ac.speed > cmd.speed * 1.04) cmd.throttle = 0;
       if (ac.speed > vApp * 1.1) {
         cmd.sideslip = true;
-        cmd.dir.y = Math.max(cmd.dir.y, -Math.hypot(cmd.dir.x, cmd.dir.z) * glide);
+        cmd.dir.y = Math.max(cmd.dir.y, -dm.hypot2(cmd.dir.x, cmd.dir.z) * glide);
       }
       if (ac.speed > vApp * 1.25) cmd.diveBrake = true;
       // Pas geçme kararı son düzlükte; her denemede biraz daha hoşgörülü, sonsuza dek dönülmez
@@ -369,7 +370,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       cmd.maxG = 1.15;
       const hx = -dz * st.missDist - rx - dx * 500;
       const hz = dx * st.missDist - rz - dz * 500;
-      const l = Math.hypot(hx, hz) || 1;
+      const l = dm.hypot2(hx, hz) || 1;
       headingWithAlt(cmd.dir, ac, hx / l, hz / l, Math.max(base.holdAltitude(0), rwyY + 250));
       brain.status = L('Pas geçiyor: pistin yanından dönüyor', 'Going around: flying back beside the runway');
       if (cross > st.missDist * 0.75) {
@@ -387,7 +388,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
   // pas geçtikten sonra bekleme paterninde tam gazla dakikalarca 40 m/s'de (tutunma hızı) kalıp yere iniyordu.
   if ((ops.stage === 'hold' || ops.stage === 'toIaf' || (ops.stage === 'missed' && st.missTurn)) && ac.speed < stallSpeed(ac, cmd.flaps) * 1.2
     && ac.pos.y - groundLevel(ac.pos.x, ac.pos.z) > 60) {
-    cmd.dir.y = Math.min(cmd.dir.y, -0.05 * Math.hypot(cmd.dir.x, cmd.dir.z));
+    cmd.dir.y = Math.min(cmd.dir.y, -0.05 * dm.hypot2(cmd.dir.x, cmd.dir.z));
   }
 }
 

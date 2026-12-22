@@ -17,6 +17,7 @@ import type { Structure } from './structures/structure';
 import { STRUCTURE_COST, aircraftPrice, fmtMoney } from './economy';
 import { TECH_BY_ID } from './tech';
 import { L, count } from '../i18n';
+import * as dm from './dmath';
 
 export type MissionOutcome = 'success' | 'fail' | 'none';
 
@@ -175,7 +176,7 @@ function hitYield(sigma: number, R: number, blast: number): number {
   const dMax = sigma * 4.5;
   for (let i = 0; i < steps; i++) {
     const d = ((i + 0.5) / steps) * dMax;
-    const pdf = (d / (sigma * sigma)) * Math.exp(-(d * d) / (2 * sigma * sigma));
+    const pdf = (d / (sigma * sigma)) * dm.exp(-(d * d) / (2 * sigma * sigma));
     const f = d < R ? 0.55 + 0.45 * (1 - d / R) : d < R + blast ? 0.55 * (1 - (d - R) / blast) : 0;
     sum += pdf * f * (dMax / steps);
   }
@@ -285,7 +286,7 @@ export function missionOdds(
       pct -= 10;
       factors.push({ label: L('Uçak türü bu göreve uygun değil', 'Aircraft type not suited to this mission'), delta: -10 });
     }
-    const n = Math.min(12, Math.round(5 * Math.log2(Math.max(total, 1))));
+    const n = Math.min(12, Math.round(5 * dm.log2(Math.max(total, 1))));
     if (n > 0) {
       pct += n;
       factors.push({ label: L(`${total} uçak`, `${total} aircraft`), delta: n });
@@ -321,7 +322,7 @@ export function missionOdds(
     let radar = false;
     for (const s of world.structures) {
       if (s.team === team || s.destroyed || !s.active) continue;
-      const d = Math.hypot(s.pos.x - tp.x, s.pos.z - tp.z);
+      const d = dm.hypot2(s.pos.x - tp.x, s.pos.z - tp.z);
       if (s.aa && d < 4500) {
         aa++;
         // Ağır top: tapalı toplar ve 40 mm ve üstü otomatik toplar (Bofors, S-60)
@@ -345,7 +346,7 @@ export function missionOdds(
       factors.push({ label: L('Düşman radarı bölgeyi görüyor', 'Enemy radar covers the area'), delta: -4 });
     }
     if (from) {
-      const km = Math.hypot(tp.x - from.x, tp.z - from.z) / 1000;
+      const km = dm.hypot2(tp.x - from.x, tp.z - from.z) / 1000;
       if (km > 60) {
         const d = -Math.min(15, Math.round((km - 60) / 8));
         if (d < 0) {

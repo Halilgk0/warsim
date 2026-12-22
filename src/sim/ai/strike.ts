@@ -11,13 +11,15 @@ import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Structure } from '../structures/structure';
-import { DEG, G, angleBetween, gauss } from '../../core/math';
+import { DEG, G, angleBetween } from '../../core/math';
 import { headingWithAlt, orbitDir, routeTo } from './nav';
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { groundLevel } from '../terrain';
 import { sigma } from '../atmosphere';
 import { habitOf } from './habit';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
+import { gauss, rnd } from '../rng';
 
 const _err = new Vector3();
 const _to = new Vector3();
@@ -33,7 +35,7 @@ export function flakTarget(world: World, team: number, center: Vector3, radius =
   let bestD = radius;
   for (const s of world.structures) {
     if (s.team === team || s.destroyed || s.kind !== 'aa') continue;
-    const d = Math.hypot(s.pos.x - center.x, s.pos.z - center.z);
+    const d = dm.hypot2(s.pos.x - center.x, s.pos.z - center.z);
     if (d < bestD) {
       bestD = d;
       best = s;
@@ -71,8 +73,8 @@ export function holdPoint(ac: Aircraft, target: Vector3, dist: number, out: Vect
   const a0 = a ? a.x : 1;
   const b0 = a ? a.z : 0;
   // yaw: bu uçağın yaklaşma yönü sapması (habit.ts; taarruzda elemanlar farklı yönlerden girer)
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
+  const c = dm.cos(yaw);
+  const s = dm.sin(yaw);
   const ax = a0 * c - b0 * s;
   const az = a0 * s + b0 * c;
   return out.set(target.x - ax * dist, 0, target.z - az * dist);
@@ -128,7 +130,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       const r = gt.def.radius * 0.35;
       // Pilotun nişan hatası (pike nişangâhı araştırması azaltır)
       const err = (28 / ac.skill) * ac.mods.diveAimMul * ac.mods.strikeAimMul;
-      st.aimPoint.set(gt.pos.x + (Math.random() - 0.5) * r + gauss() * err, gt.pos.y, gt.pos.z + (Math.random() - 0.5) * r + gauss() * err);
+      st.aimPoint.set(gt.pos.x + (rnd() - 0.5) * r + gauss() * err, gt.pos.y, gt.pos.z + (rnd() - 0.5) * r + gauss() * err);
     } else {
       holdPoint(ac, gt.pos, 6000, _p, habitOf(ac).attackYaw);
       orbitDir(cmd.dir, ac, _p, 1600, cruiseAlt);
@@ -140,7 +142,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
   const tp = st.aimPoint;
   const dx = tp.x - ac.pos.x;
   const dz = tp.z - ac.pos.z;
-  const dh = Math.hypot(dx, dz);
+  const dh = dm.hypot2(dx, dz);
   const h = ac.pos.y - tp.y;
 
   switch (st.phase) {
@@ -151,7 +153,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       cmd.maxG = 2.5;
       cmd.turnGain = 1.2;
       brain.status = `${L('Hedefe intikal', 'Heading to target')}: ${gt!.name} (${(dh / 1000).toFixed(1)} km)`;
-      const depression = Math.atan2(h, dh);
+      const depression = dm.atan2(h, dh);
       // Burnu basmak birkaç saniye sürer: dalışa hedef dalış açısının biraz önünde başlanır
       if (depression > (dive.diveAngle - 8) * DEG) {
         const ahead = (dx * ac.fwd.x + dz * ac.fwd.z) / Math.max(dh, 1) > 0.3;
@@ -177,8 +179,8 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       const hh = Math.max(h, 1);
       const reach = (gm: number) => {
         // vs: aşağı doğru hız; düşüş süresi t = (−vs + √(vs² + 2gh)) / g
-        const vs = V * Math.sin(gm);
-        return (V * Math.cos(gm) * (Math.sqrt(vs * vs + 2 * G * hh) - vs)) / G;
+        const vs = V * dm.sin(gm);
+        return (V * dm.cos(gm) * (Math.sqrt(vs * vs + 2 * G * hh) - vs)) / G;
       };
       let lo = 0;
       let hi = 88 * DEG;
@@ -190,7 +192,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       const gam = (lo + hi) / 2;
       const ux = ax / Math.max(ah, 1);
       const uz = az / Math.max(ah, 1);
-      cmd.dir.set(ux * Math.cos(gam), -Math.sin(gam), uz * Math.cos(gam));
+      cmd.dir.set(ux * dm.cos(gam), -dm.sin(gam), uz * dm.cos(gam));
       cmd.maxG = 4.5;
       cmd.turnGain = 2.2;
       cmd.throttle = 0.2;
@@ -241,7 +243,7 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
         hx = ac.upv.x;
         hz = ac.upv.z;
       }
-      const l = Math.hypot(hx, hz) || 1;
+      const l = dm.hypot2(hx, hz) || 1;
       cmd.dir.set(hx / l, 0.45, hz / l);
       cmd.maxG = ac.spec.nMax * 0.9;
       cmd.turnGain = 5;

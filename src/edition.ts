@@ -19,23 +19,8 @@ export const EARLY_URL = import.meta.env?.DEV ? 'http://localhost:5174/' : 'http
  * Şu an erken erişimde olan yenilikler: karşılama penceresinde listelenir (mainMenu.ts `earlyWelcome`). Yeni madde eklenince
  * pencere oyuncuya bir kez daha açılır, yeni madde işaretli. Yenilik ana oyuna geçince buradan silinir. Kimlik değişmez.
  */
-export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
-  {
-    id: 'yilbasi',
-    tr: 'Özelleştirme ve yılbaşı görünümleri: ana menüde her uçağa iki ya da üç görünüm (karlı, ışık zincirli, süslü…); ampuller gece yanıp söner, süsler kendi uçaklarında görünür. Nadirliği olan ilk etkinlik hazırlığı.',
-    en: 'Customisation and holiday looks: two or three looks per aircraft in the main menu (snowy, string lights, decorated…); the bulbs twinkle at night and the decorations show on your own aircraft. First event preparation, with rarities.',
-  },
-  {
-    id: 'gunluk-magaza',
-    tr: 'Günlük mağaza ve günlük görevler: mağazada her gün dört görünüm var, hangar anahtarıyla alınır; biten her günlük görev bir anahtar verir, denemen için hesabına 30 anahtar konuldu. Aldığın görünüm yılbaşı hangarında ışıklar tek tek yanarken açılır. Yılbaşı sandığı kalktı, sandıktan çıkan görünümler de. Burada aldıkların ve kazandıkların ana oyuna geçmez.',
-    en: 'Daily shop and daily quests: the shop has four looks every day, bought with hangar keys; each daily quest you finish gives you a key, and your account has 30 keys to try it with. A look you buy is unveiled in a New Year hangar as the lights come on one by one. The New Year crate is gone, and so are the looks it gave. What you buy and earn here does not carry over to the main game.',
-  },
-  {
-    id: 'yilbasi-geyik',
-    tr: 'İki yeni yılbaşı görünümü: destansı Ren geyiği (geyik boynuzları, küçük altın çanlar, parlayan kırmızı burun; destansı ya da efsanevi görünümü olmayan 24 avcı ve jete) ve efsanevi Noel Baba’nın kızağı (sırtta hediye çuvallı, fenerli kızak; yalnız büyük bombardıman uçaklarına; taretlere ve bomba kapaklarına engel olmaz). Efsanevi görünümlü kendi uçağın düşünce patlamanın içinde havai fişekler (Yılbaşı gecesi) ya da altın yıldız ve paraşütlü hediyeler (kızak) açılır.',
-    en: 'Two new holiday looks: the epic Reindeer (antlers, little golden bells and a glowing red nose; for the 24 fighters and jets that had no epic or legendary look) and the legendary Santa’s sleigh (a lantern-lit sleigh with a sack of presents on the back; heavy bombers only, clear of turrets and bomb doors). When one of your own aircraft in a legendary look goes down, fireworks (New Year’s Eve) or a golden star and presents on parachutes (sleigh) burst inside the explosion.',
-  },
-];
+// Yılbaşı görünümleri, günlük mağaza ve ren geyiği ile kızak (yilbasi, gunluk-magaza, yilbasi-geyik) 2026-12 kış yayınında ana oyuna geçti.
+export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */
 export const MAIN_URL = import.meta.env?.DEV ? 'http://localhost:5173/' : 'https://warsimbox.com/';

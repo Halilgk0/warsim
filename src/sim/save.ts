@@ -20,6 +20,7 @@ import type { NationId } from './nations';
 import { loadMap } from './terrain';
 import { loadHistory, loadStanding, saveHistory, saveStanding, type HistorySave, type StandingSave } from './standing';
 import { MAP_BASE } from './mapData';
+import { hashSeed, type SimIds } from './rng';
 import { L, count } from '../i18n';
 
 /** 2: 300 km haritalar (eski 150 km kayıtları yüklenemez). */
@@ -37,6 +38,10 @@ interface TeamSave {
   name: string;
   color: string;
   ai: boolean;
+  /** Koruma (çok oyunculu oda: oyundan ayrılan oyuncu; Team.shield). */
+  shield?: boolean;
+  /** Oyundan ayrıldığı an (sunucu saati, ms; Team.awayAt). */
+  awayAt?: number;
   flightCounter: number;
   /** Depodaki toplar (eski kayıtlarda yok). */
   gunStock?: Partial<Record<AAWeaponId, number>>;
@@ -152,13 +157,20 @@ export interface SaveData {
   /** Görev geçmişi (2026-11-26 öncesi kayıtlarda yok). */
   history?: HistorySave[];
   camera?: { x: number; z: number; distance: number; yaw: number; pitch: number };
+  /** Simülasyonun tohumu, üretecinin durumu ve kimlik sayaçları (rng.ts; 2026-12-20 öncesi kayıtlarda yok). */
+  seed?: number;
+  rng?: number[];
+  ids?: Partial<SimIds>;
+  /** Dünyanın dönemli iş sayaçları ve mermi kimlikleri (World.timerState; 2026-12-20 öncesi kayıtlarda yok). */
+  timers?: number[];
 }
 
 /** Dünyayı kayda çevir. */
 export function serializeWorld(w: World, scenarioId: string): SaveData {
   // Havadaki uçakların mürettebatı eve dönmüş sayılır
   const teams: TeamSave[] = w.teams.map((t) => ({
-    name: t.name, color: t.color, ai: t.ai, flightCounter: t.flightCounter, gunStock: { ...t.gunStock },
+    name: t.name, color: t.color, ai: t.ai, ...(t.shield ? { shield: true } : {}), ...(t.awayAt !== undefined ? { awayAt: t.awayAt } : {}),
+    flightCounter: t.flightCounter, gunStock: { ...t.gunStock },
     research: {
       done: [...t.research.done],
       slots: {
@@ -243,6 +255,10 @@ export function serializeWorld(w: World, scenarioId: string): SaveData {
     missionTally: [...w.missionTally].map(([k, v]) => [k, { ...v }]),
     standing: w.standing.map(saveStanding),
     history: w.missionHistory.map(saveHistory),
+    seed: w.seed,
+    rng: w.rng.getState(),
+    ids: { ...w.ids },
+    timers: w.timerState(),
   };
 }
 
@@ -251,7 +267,13 @@ export function deserializeWorld(d: SaveData): World {
   if (!d || d.v !== SAVE_VERSION) throw new Error(L('bu kayıt eski bir harita sürümüne ait; yeni haritalarda açılamaz', 'this save belongs to an old map version and cannot be opened on the new maps'));
   // Önce kaydın haritası (arazi üretimi; büyüklüğü olmayan önceki kayıtlar 300 km), sonra dünya
   loadMap(d.mapId, d.mapSize ?? MAP_BASE);
-  const w = new World();
+  // Tohum kayıttan; eski kayıtta harekâtın kimliğinden ve zamanından (aynı kayıt her yüklemede aynı dünyayı kurar)
+  const w = new World(d.seed ?? hashSeed(`${d.campaign ?? ''}|${d.scenarioId}|${d.time}`));
+  // Yeniden kurulum dünyanın bağlamında: yapıların kimlikleri ve rastgele değerleri bu dünyadan
+  return w.run(() => restore(w, d));
+}
+
+function restore(w: World, d: SaveData): World {
   w.mapId = d.mapId;
   w.mapSize = d.mapSize ?? MAP_BASE;
   w.time = d.time;
@@ -267,6 +289,8 @@ export function deserializeWorld(d: SaveData): World {
   for (const ts of d.teams) {
     const t = w.addTeam(ts.name, ts.color, [], ts.ai);
     t.flightCounter = ts.flightCounter;
+    if (ts.shield) t.shield = true;
+    if (typeof ts.awayAt === 'number') t.awayAt = ts.awayAt;
     const r = t.research;
     r.done.clear();
     for (const id of ts.research.done) r.done.add(id);
@@ -407,5 +431,9 @@ export function deserializeWorld(d: SaveData): World {
       }
     }
   }
+  // Kimlik sayaçları ve üretecin durumu kayıt anındaki gibi (yeniden kurulan yapılar sayacı zaten kimliklerinin üstüne çıkardı)
+  if (d.ids) for (const k of Object.keys(w.ids) as (keyof SimIds)[]) w.ids[k] = Math.max(w.ids[k], d.ids[k] ?? 1);
+  if (d.rng?.length === 4) w.rng.setState(d.rng);
+  if (d.timers) w.setTimerState(d.timers);
   return w;
 }

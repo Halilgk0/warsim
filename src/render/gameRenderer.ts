@@ -17,7 +17,7 @@ import { MAPS } from '../sim/maps';
 import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
-import { StructureRings, StructureView, placeKeyOf, viewRadius } from './structures';
+import { StructureRings, StructureView, parkedLooks, placeKeyOf, viewRadius } from './structures';
 import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
@@ -30,11 +30,13 @@ import { clearHook, computeLandcover, setClearings } from './landcover';
 import type { Circle } from './landcoverGen';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
-import { Atmosphere, WIND, worldHour } from './atmosphere';
+import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { Clouds } from './clouds';
+import { Snowfall } from './snowfall';
+import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
@@ -42,9 +44,11 @@ import { compileVisible, emptyable, skipEmpty, warmMesh, warmShadowDepth } from 
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
 import { FestiveFx } from './festiveFx';
-import { equippedSkin, skinVersion } from '../skins';
-import { SPECS } from '../sim/aircraft/specs';
-import { EARLY, LOOKS } from '../edition';
+import { SANTA_RADIUS, SPARKLE_POINTS, SantaRig } from './santa';
+import { SANTA } from '../sim/santa';
+import { equippedSkin, skinVersion, skinsFor, type SkinDef } from '../skins';
+import { SPECS, type AircraftSpec } from '../sim/aircraft/specs';
+import { LOOKS } from '../edition';
 import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
@@ -104,6 +108,10 @@ interface AircraftView {
   /** Yılbaşı görünümü (erken erişim, oyuncunun uçağında; festive.ts) ve takılı görünümün kimliği ('' yok). */
   fest?: FestiveView | null;
   festKey?: string;
+  /** Noel Baba'nın kızağı (sim/santa.ts; render/santa.ts) ve sim tozunun birikmiş kıvılcım payı. */
+  santa?: SantaRig;
+  sparkAcc?: number;
+  auraAcc?: number;
 }
 
 const _jq = new THREE.Vector3(0, 1, 0);
@@ -174,6 +182,11 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _white = new THREE.Color(0xffffff);
+/** Noel Baba'nın simgesi, izi ve etiketi altın. */
+const _santaGold = new THREE.Color(0xffc94a);
+const _glit = new THREE.Vector3();
+const _glitCarry = new THREE.Vector3();
+const SANTA_TRAIL = new THREE.Color(0xfff0c0);
 const _glow = new THREE.Color();
 
 /**
@@ -217,6 +230,13 @@ export class GameRenderer {
   /** Yol çizerken vurgulanan yolların sahibi (yol kipinde Game verir; yoksa null). */
   roadMarkTeam: number | null = null;
   playerTeam = 0;
+  /**
+   * Çok oyunculu (2026-12-20, kullanıcı kararı: seçili görünümler öteki oyunculara da görünür): öbür insan tarafların takılı
+   * görünümleri (taraf → uçak türü → görünüm; oda başlangıcından, sunucu hesabın takılı görünümlerini verir). Yerel tarafınki
+   * skins.ts'ten. Değişince setTeamLooks.
+   */
+  private teamLooks: ReadonlyMap<number, Readonly<Record<string, string>>> | null = null;
+  private teamLooksVer = 0;
   /** Yapıların takım halkaları (sinematik kayıtta kapalı). */
   rings = true;
 
@@ -231,6 +251,8 @@ export class GameRenderer {
   /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
   private readonly bloom: Bloom;
   readonly clouds: Clouds;
+  /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
+  readonly snowfall: Snowfall;
   /**
    * Taban piksel oranı (çözünürlük ayarı bunun katı): cihazınki, en çok 2. Düşük kalitede 1,5 (telefonda sahne piksel sayısı
    * ~%44 azalır, keskinlik az düşer; arayüz yazıları DOM'da, etkilenmez); ekran kartı hızlıysa (sharpLow) ya da oyuncu "Tam"
@@ -281,6 +303,10 @@ export class GameRenderer {
   private snowQSeen = 0;
   /** Yılbaşı görünümlerinin son durumu (seçim sürümü, ayar, oyuncu takımı): değişince uçaklar yeniden giydirilir. */
   private festKey = '';
+  /** Noel Baba'nın sim tozu ve hediyeleri efektler kapalıyken de çizilir (bu oyun saatine dek; kızak varken uzar). */
+  private santaFxTill = 0;
+  /** Gece mi (güneş ufkun 6° altında): oyun Noel Baba'nın gelişi için okur (sim/santa.ts SantaSky.night). */
+  nightNow = false;
   /** Sinematik çekimde de kamera ile baktığı nokta arasındaki bulut açılsın (kayıt kipi, çekim seçeneği). */
   cinemaClearClouds = false;
   /** Yapı duman sütunlarının ömür çarpanı (kayıt kipi, çekim seçeneği; oyunda 1). */
@@ -359,6 +385,8 @@ export class GameRenderer {
     this.gpu = gpuInfo(this.renderer.getContext());
     this.renderer.setPixelRatio(this.baseRatio);
     container.appendChild(this.renderer.domElement);
+    // Park eden uçaklar da seçili görünümle (structures.ts placeParked; uçuştaki uçağın dress'iyle aynı kural)
+    parkedLooks.of = (team, spec) => (LOOKS && settings.graphics.festive ? this.skinOf(team, spec) : null);
 
     // Ton eşleme: renkler pastel kalır (Neutral orta tonlara dokunmaz), yalnız parlaklar yumuşakça sıkışır
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -368,6 +396,7 @@ export class GameRenderer {
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
     this.clouds = new Clouds(this.scene);
+    this.snowfall = new Snowfall(this.scene);
 
     computeLandcover();
     this.terrain = new TerrainView(this.scene, this.renderer);
@@ -496,6 +525,7 @@ export class GameRenderer {
     this.effects.setLimit(q.puffs);
     this.festFx.setQuality(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
+    this.snowfall.setQuality(settings.graphics.quality);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     if (this.world) this.prepareShadows();
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
@@ -544,7 +574,7 @@ export class GameRenderer {
     }
     sun.castShadow = was;
     const kinds = new Set<string>();
-    for (const v of this.views.values()) kinds.add(v.ac.spec.model);
+    for (const v of this.views.values()) if (!v.santa) kinds.add(v.ac.spec.model);
     for (const v of this.structViews.values()) for (const k of v.parkedKinds()) kinds.add(k);
     if (detail) await until(() => [...kinds].filter((k) => !requestSkin(k)).length === 0 && [...this.structViews.values()].filter((v) => !v.gunsReady()).length === 0, 8000);
     const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
@@ -650,6 +680,7 @@ export class GameRenderer {
     this.structGroup.clear();
     this.effects.clear();
     this.festFx.clear();
+    this.santaFxTill = 0;
     this.contrails.clear();
     this.debris.clear();
     for (const d of this.ratoDrops) this.scene.remove(d.g);
@@ -717,27 +748,33 @@ export class GameRenderer {
     const ms = this.rig.modelScale;
     // Gün döngüsü: dünya zamanından saat (ayar kapalıysa hep gündüz; sandbox maçında seçilen saat ve akış)
     const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
-    const snow = EARLY && winterOn();
-    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow) {
+    this.nightNow = sunAt(hour).elevation < -6;
+    const snow = winterOn();
+    // Kar yağışı (snowfall.ts): yağış güçlendikçe gök kapanır; pusun artışı uzaktan bakınca azalır (harita okunur kalsın)
+    const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, !!this.rig.director || this.fixedBuffer);
+    const overcast = Math.round(fall * 250) / 250;
+    const haze = Math.round((1 + 2.2 * fall * (1 - smoothstep(1500, 9000, this.rig.distance))) * 100) / 100;
+    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow || overcast !== this.atmosphere.overcast || haze !== this.atmosphere.haze) {
       this.atmosphere.snow = snow;
+      this.atmosphere.overcast = overcast;
+      this.atmosphere.haze = haze;
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
     }
     this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);
+    this.snowfall.place(this.camera, this.rig.distance, realDt, this.atmosphere, this.rig.viewH, this.renderer.domElement.height);
     waterU.waterTime.value = w.time;
     archU.archNight.value = this.atmosphere.night;
     updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
-    // Kış haritası (erken erişim, mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
-    if (EARLY) {
-      setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
-      // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
-      if (snowQRev() !== this.snowQSeen) {
-        this.snowQSeen = snowQRev();
-        markSnowQ(this.scene);
-      }
+    // Kış haritası (mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
+    setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
+    // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
+    if (snowQRev() !== this.snowQSeen) {
+      this.snowQSeen = snowQRev();
+      markSnowQ(this.scene);
     }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
@@ -767,7 +804,8 @@ export class GameRenderer {
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
-    if (settings.map.effects) this.festFx.update(simDt, this.camera, this.renderer.domElement.clientHeight, this.rig.modelScale);
+    if (w.santa.current) this.santaFxTill = w.time + 90;
+    if (settings.map.effects || w.time < this.santaFxTill) this.festFx.update(simDt, this.camera, this.renderer.domElement.clientHeight, this.rig.modelScale);
     else this.festFx.group.visible = false;
     this.syncOverlays(w);
     this.updateLabels(ms);
@@ -1023,7 +1061,7 @@ export class GameRenderer {
     const bulk = this.bulkViews;
     this.bulkViews = false;
     const missing: Structure[] = [];
-    const winter = EARLY && winterOn();
+    const winter = winterOn();
     for (const s of w.structures) {
       if (!this.knownStructs.has(s.id)) {
         this.knownStructs.add(s.id);
@@ -1138,11 +1176,135 @@ export class GameRenderer {
 
   // --- Uçaklar ---------------------------------------------------------------
 
+  /** Noel Baba'nın malzemesindeki gece göğü: eşdikdörtgen kaynak → hazır PMREM dokusu (bütün kızaklar paylaşır). */
+  private readonly santaEnv = new WeakMap<THREE.Texture, THREE.Texture>();
+
+  /**
+   * Noel Baba'nın kopyası sahneye girmeden hazırlanır; hepsi bitince biter, ilk gelişte çizim hiçbirini beklemez:
+   * - gece göğü yansımasının PMREM'i (santaPmrem; eskiden three.js ilk derlemede kendisi yapıyordu, bulanıklaştırma gölgelendiricisi
+   *   orada derlenip telefon benzetiminde kareyi ~90 ms bekletiyordu),
+   * - kızağın gölgelendiricileri (sahnenin ışıklarıyla, güneş gölgesi açıksa gölgeli sürümü de), arka planda derlenir,
+   * - derlenen her programın ilk kullanım sorgusu (değişken yerleri; Orta'da ~30 ms) ayrı görevlerde, kızağın gireceği karede değil.
+   */
+  private async warmSanta(o: THREE.Object3D): Promise<void> {
+    const mats = new Set<THREE.Material>();
+    o.traverse((c) => {
+      const m = (c as THREE.Mesh).material;
+      if (m) for (const x of Array.isArray(m) ? m : [m]) mats.add(x);
+    });
+    for (const m of mats) {
+      const sm = m as THREE.MeshStandardMaterial;
+      const src = sm.envMap;
+      if (!src || src.mapping !== THREE.EquirectangularReflectionMapping) continue;
+      let cube = this.santaEnv.get(src);
+      if (!cube) {
+        cube = await this.santaPmrem(src);
+        this.santaEnv.set(src, cube);
+      }
+      sm.envMap = cube;
+    }
+    const before = new Set(this.renderer.info.programs ?? []);
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    for (const on of this.shadows.enabled ? [false, true] : [was]) {
+      sun.castShadow = on;
+      this.renderer.compile(o, this.camera, this.scene);
+    }
+    sun.castShadow = was;
+    await this.programsReady();
+    for (const p of [...(this.renderer.info.programs ?? [])].filter((q) => !before.has(q))) {
+      await new Promise((r) => setTimeout(r, 0));
+      p.getUniforms();
+    }
+  }
+
+  /**
+   * Eşdikdörtgen dokudan PMREM (Standard malzemenin yansıması). three.js'in bulanıklaştırma gölgelendiricisi dokunun boyuna bağlı ve
+   * yalnız çizerken derleniyor: aynı boyla önceden kurulur, arka planda derlenir, hazır olunca çizilir (three r172'nin iç alanları;
+   * yoksa doğrudan çizilir, eskisi gibi bekletir).
+   */
+  private async santaPmrem(src: THREE.Texture): Promise<THREE.Texture> {
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    const inner = pm as unknown as {
+      _setSize?: (n: number) => void;
+      _allocateTargets?: () => THREE.WebGLRenderTarget;
+      _compileMaterial?: (m: THREE.Material) => void;
+      _blurMaterial?: THREE.Material | null;
+    };
+    const w = (src.image as { width?: number } | null)?.width;
+    if (w && inner._setSize && inner._allocateTargets && inner._compileMaterial) {
+      inner._setSize(w / 4);
+      inner._allocateTargets().dispose();
+      // Çizimdeki gibi bir hedefe (program anahtarında çıkış renk uzayı ve ton eşleme var: ekrana derlenen başka program olurdu)
+      const prev = this.renderer.getRenderTarget();
+      const tmp = new THREE.WebGLRenderTarget(1, 1);
+      this.renderer.setRenderTarget(tmp);
+      if (inner._blurMaterial) inner._compileMaterial(inner._blurMaterial);
+      pm.compileEquirectangularShader();
+      this.renderer.setRenderTarget(prev);
+      tmp.dispose();
+      await this.programsReady();
+    }
+    const rt = pm.fromEquirectangular(src);
+    pm.dispose();
+    return rt.texture;
+  }
+
+  /** Bütün gölgelendirici programları derlenince (KHR_parallel_shader_compile; yoksa hemen); en çok 20 sn. */
+  private programsReady(): Promise<void> {
+    const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    const until = performance.now() + 20000;
+    return new Promise((done) => {
+      const poll = (): void => {
+        if (list.every((p) => p.isReady()) || performance.now() > until) done();
+        else setTimeout(poll, 30);
+      };
+      setTimeout(poll, 30);
+    });
+  }
+
   /**
    * Hareketli parçalar (eklemi olan modellerde): kanatçık yuvarlanma hızına, irtifa dümeni istenen yüke, istikamet
    * dümeni dönüşe uyum için yuvarlanmaya göre; flap kalkışta 20°, inişte 55°; hava freni 55°. Takım ~4 sn'de katlanır
    * (ana bacaklar içe, burun bacağı öne), kalkıkken gizlenir; iniş farı takım inikken açık. Hepsi yumuşak geçişle.
    */
+  /**
+   * Noel Baba'nın kızağı (her kare): model yüklenince kurulur, animasyon ve büyü ışığı oyun saatiyle; sabah solarken saydamlaşır.
+   * Kızağın patenlerinden ve geyiklerin toynaklarından sim tozu dökülür (festiveFx.ts glitter; efektler kapalıyken yarısı):
+   * kıvılcımlar karede geçilen yol boyunca dağıtılır (boncuk dizisi olmasın), kızağın hızının küçük bir payını taşır.
+   */
+  private syncSanta(v: AircraftView, w: World, simDt: number, scale: number, k: number): void {
+    const rig = v.santa!;
+    const s = v.ac.santa;
+    rig.build((o) => this.warmSanta(o));
+    const fade = s && s.fadeAt >= 0 ? Math.min(1, (w.time - s.fadeAt) / SANTA.fade) : 0;
+    rig.update(simDt, this.atmosphere.night, fade, v.lod);
+    if (!v.visible || simDt <= 0 || v.ac.status !== 'flying') return;
+    const vel = s ? s.vel : _w.set(0, 0, 0);
+    const q = this.festFx.quality * (settings.map.effects ? 1 : 0.5);
+    v.sparkAcc = Math.min((v.sparkAcc ?? 0) + (80 + 220 * fade) * q * simDt, 14);
+    v.auraAcc = Math.min((v.auraAcc ?? 0) + 55 * (1 - fade) * q * simDt, 10);
+    const white = 0.7 + 0.25 * fade;
+    _glitCarry.copy(vel).multiplyScalar(0.06);
+    const pts = SPARKLE_POINTS;
+    let i = 0;
+    // Arkada kalan sim tozu: yarısı kızaktan, yarısı geyiklerin toynaklarından
+    while (v.sparkAcc >= 1) {
+      v.sparkAcc -= 1;
+      const pt = i++ % 2 === 0 ? pts[Math.floor(Math.random() * 4)] : pts[4 + Math.floor(Math.random() * (pts.length - 4))];
+      _glit.copy(pt).multiplyScalar(scale).applyQuaternion(v.iq).add(v.ip).addScaledVector(vel, -Math.random() * simDt);
+      this.festFx.glitter(_glit, _glitCarry, k, white);
+    }
+    // Kafilenin çevresindeki pırıltı: herhangi bir çıkış noktasının 1,6 m yakınında, kızakla birlikte gider
+    while (v.auraAcc >= 1) {
+      v.auraAcc -= 1;
+      const pt = pts[Math.floor(Math.random() * pts.length)];
+      _glit.set((Math.random() - 0.5) * 3.2, (Math.random() - 0.3) * 2.4, (Math.random() - 0.5) * 3.2).add(pt);
+      _glit.multiplyScalar(scale).applyQuaternion(v.iq).add(v.ip);
+      this.festFx.aura(_glit, vel, k);
+    }
+  }
+
   private animateParts(v: AircraftView, dt: number, gearDown: boolean): void {
     const j = v.model.joints;
     if (!j.aileronL && !j.takimL) return;
@@ -1231,11 +1393,15 @@ export class GameRenderer {
   }
 
   private createView(ac: Aircraft): AircraftView {
-    // Gerçek boya (takım rengi yok: dost ve düşman etiket renginden); ayrıntı kaliteye göre
-    const model = buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
+    // Gerçek boya (takım rengi yok: dost ve düşman etiket renginden); ayrıntı kaliteye göre. Noel Baba'nın kızağı kendi modeliyle
+    // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
+    const santa = ac.santa ? new SantaRig() : undefined;
+    const model: AircraftModel = santa
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
     const root = new THREE.Group();
     root.add(model.root);
-    const stores = buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
+    const stores = santa ? [] : buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
     this.scene.add(root);
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
@@ -1247,22 +1413,27 @@ export class GameRenderer {
     trail.frustumCulled = false;
     this.scene.add(trail);
     const label = document.createElement('div');
-    label.className = `label t${ac.team}`;
+    label.className = santa ? 'label santa' : `label t${ac.team}`;
     label.textContent = ac.label;
     this.labelLayer.appendChild(label);
     return {
       ac, root, model, stores, shadow, trail, ip: ac.pos.clone(), iq: ac.quat.clone(),
       trailBuf: new Float32Array(TRAIL_N * 3), trailHead: 0, trailCount: 0,
       lastSample: -1, lastMuzzle: -1,
-      trailColor: this.teamColors[ac.team] ?? this.teamColors[0],
+      trailColor: santa ? SANTA_TRAIL : this.teamColors[ac.team] ?? this.teamColors[0],
       label, visible: true, fine: true, lod: false,
-      skinReady: this.modelDetail ? requestSkin(ac.spec.model) : true,
+      skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
+      santa, sparkAcc: 0,
       surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0 },
     };
   }
 
   /** Blender modeli yüklenince uçağın modelini yerinde yenile (iz, etiket ve gölge kalır). */
   private remodel(v: AircraftView): void {
+    if (v.santa) {
+      v.skinReady = true;
+      return;
+    }
     // Parçalanmış uçak yeni modelle bütünlenmesin
     if (v.broken) {
       v.skinReady = true;
@@ -1284,13 +1455,26 @@ export class GameRenderer {
     this.dress(v);
   }
 
+  /** Çok oyunculu: öbür insan tarafların takılı görünümleri (null: tek oyunculu, yalnız yerel taraf giyinir). */
+  setTeamLooks(looks: ReadonlyMap<number, Readonly<Record<string, string>>> | null): void {
+    this.teamLooks = looks;
+    this.teamLooksVer++;
+  }
+
+  /** Tarafın bu uçak türündeki görünümü: yerel taraf Özelleştirme'deki seçimi, çok oyunculuda öbür insanlar kendi seçimleri. */
+  private skinOf(team: number, spec: AircraftSpec): SkinDef | null {
+    if (team === this.playerTeam) return equippedSkin(spec);
+    const id = this.teamLooks?.get(team)?.[spec.id];
+    return id ? skinsFor(spec).find((k) => k.id === id) ?? null : null;
+  }
+
   /**
    * Yılbaşı görünümü (erken erişim): oyuncunun uçağında Özelleştirme'de seçilen görünüm, ayar açıksa (skins.ts, festive.ts).
    * Seçim ya da ayar değişince takılır ya da çıkarılır; parçalanan uçakta yok. Süslerin küçük parçaları uçak ekranda
    * küçülünce gizlenir (model.fine); gece parıltısı (lambalar) uzaktan da görünür.
    */
   private dress(v: AircraftView): void {
-    const skin = LOOKS && settings.graphics.festive && v.ac.team === this.playerTeam && !v.broken ? equippedSkin(v.ac.spec) : null;
+    const skin = LOOKS && settings.graphics.festive && !v.broken ? this.skinOf(v.ac.team, v.ac.spec) : null;
     const key = skin ? skin.id : '';
     if (key === (v.festKey ?? '')) return;
     if (v.fest) {
@@ -1311,6 +1495,7 @@ export class GameRenderer {
 
   private removeView(v: AircraftView): void {
     this.scene.remove(v.root, v.shadow, v.trail);
+    v.santa?.dispose();
     v.trail.geometry.dispose();
     v.label.remove();
   }
@@ -1327,11 +1512,12 @@ export class GameRenderer {
     const finePx = this.rig.director ? FINE_PX / 2 : FINE_PX;
     propU.discSpin.value += simDt * 1.7;
     // Yılbaşı görünümleri: seçim, ayar ya da ayrıntı değişince bütün uçaklar yeniden giydirilir
-    const festKey = LOOKS ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}` : '';
+    const festKey = LOOKS ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}|${this.teamLooksVer}` : '';
     if (festKey !== this.festKey) {
       this.festKey = festKey;
       for (const v of this.views.values()) this.dress(v);
     }
+    parkedLooks.stamp = festKey;
 
     this.contrails.begin();
     // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
@@ -1416,18 +1602,20 @@ export class GameRenderer {
         if (sm) sm.count = sl.n;
       });
 
+      if (v.santa) this.syncSanta(v, w, simDt, scale, Math.max(vis, ms));
+
       const g = groundLevel(ac.pos.x, ac.pos.z);
       const gearDown = ac.onGround || (ac.status === 'flying' && ac.controls.flaps && ac.pos.y - g < 350);
       if (v.model.gear) v.model.gear.visible = gearDown;
       this.animateParts(v, simDt, gearDown);
       v.shadow.visible = m.shadows && v.visible && !ac.onGround;
       v.shadow.position.set(v.ip.x, g + 1, v.ip.z);
-      v.shadow.scale.setScalar(scale * ac.spec.span * 0.4);
+      v.shadow.scale.setScalar(scale * (ac.santa ? 6 : ac.spec.span) * 0.4);
 
       v.trail.visible = m.trails && v.visible && !ac.onGround;
       if (v.trail.visible) this.updateTrail(v, w.time);
 
-      if (m.effects && v.visible && simDt > 0) {
+      if (m.effects && v.visible && simDt > 0 && !v.santa) {
         const d = ac.damage;
         const burning = ac.status === 'falling' || d.fire > 0;
         const damaged = Math.max(...d.engines) > 0.3 || ac.hp < ac.hpMax * 0.5 || d.heat > 0.6;
@@ -1488,7 +1676,7 @@ export class GameRenderer {
     if (sel) {
       const sp = this.viewPos(sel);
       this.selRing.position.set(sp.x, groundLevel(sp.x, sp.z) + 2, sp.z);
-      this.selRing.scale.setScalar(Math.max(ms * sel.spec.span * 0.9, 26 / this.rig.pixelsPerMeter));
+      this.selRing.scale.setScalar(Math.max(ms * (sel.santa ? 9 : sel.spec.span) * 0.9, 26 / this.rig.pixelsPerMeter));
     }
     this.structRing.visible = !!ss && !sel;
     if (ss) {
@@ -1517,7 +1705,7 @@ export class GameRenderer {
       _s.setScalar(size * (sel ? 1.35 : 1) * (ac.spec.span > 20 ? 1.25 : 1));
       _m.compose(this.viewPos(ac), _q, _s);
       this.icons.setMatrixAt(n, _m);
-      this.icons.setColorAt(n, sel ? _white : this.iconColors[ac.team] ?? _white);
+      this.icons.setColorAt(n, sel ? _white : ac.santa ? _santaGold : this.iconColors[ac.team] ?? _white);
       n++;
     }
     this.icons.count = n;
@@ -1582,7 +1770,7 @@ export class GameRenderer {
         continue;
       }
       _v.copy(v.ip);
-      _v.y += Math.max(ac.spec.span * 0.45 * (ac.onGround ? Math.min(ms, 2) : ms), iconLift);
+      _v.y += Math.max((ac.santa ? 7 : ac.spec.span) * 0.45 * (ac.onGround ? Math.min(ms, 2) : ms), iconLift);
       _v.project(this.camera);
       if (_v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) {
         v.label.style.display = 'none';
@@ -2118,9 +2306,9 @@ export class GameRenderer {
    * "Noel Baba'nın kızağı"nda paraşütlü hediyeler ve altın toz karışır. ground: yere çakıldı.
    */
   private festiveBoom(specId: string | undefined, team: number | undefined, pos: THREE.Vector3, vel: THREE.Vector3 | undefined, ground: boolean, vis: number): void {
-    if (!settings.graphics.festive || team !== this.playerTeam || !specId) return;
+    if (!settings.graphics.festive || team === undefined || !specId) return;
     const spec = SPECS[specId];
-    const skin = spec ? equippedSkin(spec) : null;
+    const skin = spec ? this.skinOf(team, spec) : null;
     // Uçak uzaktan büyütülerek çizilir (modelScale): fişekler de en az onun kadar büyür
     const k = Math.max(vis, this.rig.modelScale);
     if (skin?.type === 'gece') this.festFx.fireworks(pos, vel, ground, k, this.effects);
@@ -2129,7 +2317,28 @@ export class GameRenderer {
 
   private consumeEvents(w: World, vis: number): void {
     const fx = settings.map.effects;
+    const k = Math.max(vis, this.rig.modelScale);
     for (const e of w.events) {
+      // Noel Baba'nın büyüsü efektler kapalıyken de görünür (tek kızak, ucuz)
+      switch (e.kind) {
+        case 'santaArrive':
+        case 'santaHit':
+          this.festFx.santaSpark(e.pos, k);
+          this.santaFxTill = w.time + 90;
+          continue;
+        case 'santaGift':
+          this.festFx.dropGift(e.pos, e.vel, k);
+          this.santaFxTill = w.time + 120;
+          continue;
+        case 'santaDown':
+          this.festFx.santaDown(e.pos, e.vel, k, fx ? this.effects : null, this.camera.position);
+          this.santaFxTill = w.time + 120;
+          continue;
+        case 'santaFade':
+          this.festFx.santaFade(e.pos, e.vel, k);
+          this.santaFxTill = w.time + 60;
+          continue;
+      }
       if (!fx) continue;
       switch (e.kind) {
         case 'breakup':

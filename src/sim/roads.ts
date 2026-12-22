@@ -4,6 +4,7 @@
 // Yol araziyi düzleştirmez, eğimi izler (çizim render/roads.ts). Yıkılmaz, bombalanmaz.
 //
 // Bu dosya saf geometri: dünya kuralları (para, bölge, yapılarla çakışma) world.ts'te.
+import * as dm from './dmath';
 
 /** Yerleşim ızgarası (m): inşa ederken yapı bu aralıklarla gezer; yol boyunca arsalar da bu adımla kayar. */
 export const GRID = 5;
@@ -47,7 +48,7 @@ export interface RoadHit {
 }
 
 export function roadLength(r: Road): number {
-  return Math.hypot(r.bx - r.ax, r.bz - r.az);
+  return dm.hypot2(r.bx - r.ax, r.bz - r.az);
 }
 
 /** Noktanın bir yola göre konumu (en yakın nokta parçanın içinde kalır). */
@@ -62,7 +63,7 @@ export function projectOnRoad(r: Road, x: number, z: number): RoadHit {
   const cz = r.az + dz * s;
   // Sol normal (−dz, dx)
   const lat = px * -dz + pz * dx;
-  return { road: r, x: cx, z: cz, s, dist: Math.hypot(x - cx, z - cz), side: lat >= 0 ? 1 : -1, dx, dz, len };
+  return { road: r, x: cx, z: cz, s, dist: dm.hypot2(x - cx, z - cz), side: lat >= 0 ? 1 : -1, dx, dz, len };
 }
 
 /** Verilen tarafın (team < 0: herkesin) noktaya en yakın yolu; maxDist dışındaysa null. */
@@ -83,8 +84,8 @@ export function nearestRoad(roads: readonly Road[], team: number, x: number, z: 
  * çakışması için. Dikdörtgenin boyu (halfL) yön doğrultusunda.
  */
 export function roadHitsRect(r: Road, cx: number, cz: number, halfW: number, halfL: number, headingRad: number, pad: number): boolean {
-  const fx = Math.sin(headingRad);
-  const fz = -Math.cos(headingRad);
+  const fx = dm.sin(headingRad);
+  const fz = -dm.cos(headingRad);
   // Yerel eksenler: u ileri (boy), v yana (en)
   const ua = (r.ax - cx) * fx + (r.az - cz) * fz;
   const va = (r.ax - cx) * -fz + (r.az - cz) * fx;
@@ -120,7 +121,7 @@ export function lotAt(h: Pick<RoadHit, 'road' | 'dx' | 'dz'>, s: number, side: 1
   // Ön cephe yola bakar: ileri yön −normal·side. Yön açısı: ileri = (sin h, −cos h)
   const fx = h.dz * side;
   const fz = -h.dx * side;
-  return { x, z, heading: Math.atan2(fx, -fz) };
+  return { x, z, heading: dm.atan2(fx, -fz) };
 }
 
 export interface RoadPoint {

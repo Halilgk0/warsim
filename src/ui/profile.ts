@@ -521,7 +521,7 @@ export class ProfileBox {
     this.el.innerHTML = `<div class="login-card pf-card" role="dialog" aria-modal="true">${XM_LIGHTS}${head}
       <div class="pf-hero">
         <span class="pf-av" aria-hidden="true">${initial}</span>
-        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${a.tester ? testerSvg('1.3em') : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b><span class="pf-facts">${facts}</span></div>
+        <div class="pf-who"><b><span>${esc(a.name)}</span>${tier ? badgeSvg(tier, '1.3em', isFounder(a)) : ''}${a.tester ? testerSvg('1.3em') : ''}${rank ? rankSvg(rank, '1.3em', a.contrib) : ''}</b>${a.tag ? `<span class="pf-tag" title="${L('Arkadaşların seni bu etiketle bulur', 'Friends can find you by this tag')}">${L('Oyuncu etiketi', 'Player tag')} <b>#${esc(a.tag.toUpperCase())}</b></span>` : ''}<span class="pf-facts">${facts}</span></div>
       </div>
       ${scores}
       ${this.nationBox(p)}

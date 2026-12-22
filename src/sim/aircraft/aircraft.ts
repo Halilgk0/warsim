@@ -1,14 +1,17 @@
-import { Euler, Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { AircraftSpec, BombDef, GunSpec, Loadout, RocketDef, TurretSpec } from './specs';
 import type { ThrustState } from './aero';
 import { Brain } from '../ai/brain';
 import type { FlightGroup } from '../ai/flightGroup';
 import type { Airframe } from '../structures/airbase';
+import type { SantaState } from '../santa';
 import { BASE_MODS, type ModEffects } from '../mods';
 import { newDamage, type DamageState } from './damage';
 import { BELTS, type BeltDef, type BeltId } from './ammo';
 import { STORES, pylonsOf, type StoreDef } from './stores';
 import { DEG, clamp } from '../../core/math';
+import * as dm from '../dmath';
+import { nextSimId, rnd } from '../rng';
 
 export type AircraftStatus = 'flying' | 'falling' | 'dead' | 'recovered';
 
@@ -81,13 +84,6 @@ export interface AircraftOptions {
   belt?: BeltId;
 }
 
-let nextId = 1;
-
-/** Video kaydı: aynı dünya yeniden kurulunca kimlikler de aynı olsun (yalnız dünya yokken çağrılır). */
-export function resetAircraftIds(): void {
-  nextId = 1;
-}
-
 /** Yük seçeneğine ve araştırmaya göre uçağın gerçek silah grupları. */
 function effectiveGuns(spec: AircraftSpec, lo: Loadout, mods: ModEffects): GunSpec[] {
   const base = lo.replaceGuns ?? spec.guns;
@@ -104,7 +100,8 @@ function effectiveGuns(spec: AircraftSpec, lo: Loadout, mods: ModEffects): GunSp
  * Hız vektörü her zaman burun yönündedir (hücum açısı/kayma modellenmez). Hız gerçek hava hızıdır (m/s).
  */
 export class Aircraft {
-  readonly id = nextId++;
+  /** Dünyanın kimlik sayacından (rng.ts nextSimId). */
+  readonly id = nextSimId('aircraft');
   readonly pos = new Vector3();
   readonly quat = new Quaternion();
   readonly fwd = new Vector3(0, 0, 1);
@@ -195,6 +192,8 @@ export class Aircraft {
   /** Uçak kaybedildiğinde düşülen kişi sayısı (kurtulanlar geri eklenir). */
   crewLost = 0;
   readonly brain = new Brain();
+  /** Yılbaşı sürprizi: Noel Baba'nın kızağıysa uçuş durumu (santa.ts; yoksa null). */
+  santa: SantaState | null = null;
 
   constructor(
     readonly spec: AircraftSpec,
@@ -229,11 +228,11 @@ export class Aircraft {
     this.gunCooldown = this.guns.map(() => 0);
     this.turrets = spec.turrets.map((t) => ({
       spec: t, gun: { ...t.gun, rate: t.gun.rate * mods.turretRateMul, ammo: Math.round(t.gun.ammo * mods.turretRateMul) },
-      ammo: Math.round(t.gun.ammo * mods.turretRateMul), cooldown: 0, targetId: null, retarget: Math.random(),
+      ammo: Math.round(t.gun.ammo * mods.turretRateMul), cooldown: 0, targetId: null, retarget: rnd(),
       noise: new Vector3(), noiseGoal: new Vector3(), noiseTime: 0, track: 0, aim: new Vector3(), firing: false,
     }));
     this.damage = newDamage(spec.engines);
-    this.skill = opts.skill ?? 0.6 + Math.random() * 0.8;
+    this.skill = opts.skill ?? 0.6 + rnd() * 0.8;
   }
 
   syncAxes(): void {
@@ -243,7 +242,7 @@ export class Aircraft {
 
   /** Pusula yönü (0 = kuzey/-Z, 90 = doğu/+X) ve yunuslama açısı ile yönelim ayarlar. */
   setAttitude(headingDeg: number, pitchDeg = 0): void {
-    this.quat.setFromEuler(new Euler(-pitchDeg * DEG, Math.PI - headingDeg * DEG, 0, 'YXZ'));
+    dm.quatFromEulerYXZ(this.quat, -pitchDeg * DEG, Math.PI - headingDeg * DEG, 0);
     this.syncAxes();
   }
 
@@ -252,11 +251,11 @@ export class Aircraft {
   }
 
   get headingDeg(): number {
-    return (Math.atan2(this.fwd.x, -this.fwd.z) / DEG + 360) % 360;
+    return (dm.atan2(this.fwd.x, -this.fwd.z) / DEG + 360) % 360;
   }
 
   get pitchDeg(): number {
-    return Math.asin(clamp(this.fwd.y, -1, 1)) / DEG;
+    return dm.asin(clamp(this.fwd.y, -1, 1)) / DEG;
   }
 
   /** Yatış açısı (derece, sağa pozitif). */
@@ -266,14 +265,14 @@ export class Aircraft {
     const rx = -f.x * f.y;
     const ry = 1 - f.y * f.y;
     const rz = -f.z * f.y;
-    const rl = Math.hypot(rx, ry, rz);
+    const rl = dm.hypot3(rx, ry, rz);
     if (rl < 1e-4) return 0;
     const cos = (u.x * rx + u.y * ry + u.z * rz) / rl;
     const cx = ry * u.z - rz * u.y;
     const cy = rz * u.x - rx * u.z;
     const cz = rx * u.y - ry * u.x;
     const sin = (f.x * cx + f.y * cy + f.z * cz) / rl;
-    return Math.atan2(sin, cos) / DEG;
+    return dm.atan2(sin, cos) / DEG;
   }
 
   get alive(): boolean {

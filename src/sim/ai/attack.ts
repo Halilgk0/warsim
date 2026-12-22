@@ -14,6 +14,7 @@ import { flakTarget, holdPoint, mayStartAttack, predictImpact, rally } from './s
 import { AVOID_FINAL, aaJink, avoidAA } from './aaEvade';
 import { attackYawOf } from './habit';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 
 const _to = new Vector3();
 const _err = new Vector3();
@@ -54,7 +55,7 @@ function pickTarget(ac: Aircraft, brain: Brain, world: World): Structure | null 
   let bestD = 4000;
   for (const s of world.structures) {
     if (s.team === ac.team || s.destroyed) continue;
-    const d = Math.hypot(s.pos.x - ref.x, s.pos.z - ref.z);
+    const d = dm.hypot2(s.pos.x - ref.x, s.pos.z - ref.z);
     if (d < bestD) {
       bestD = d;
       best = s;
@@ -86,7 +87,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       if (low) {
         const dx = _p.x - ac.pos.x;
         const dz = _p.z - ac.pos.z;
-        if (Math.hypot(dx, dz) > 1500) terrainFollow(cmd.dir, ac, dx, dz, agl * 1.5);
+        if (dm.hypot2(dx, dz) > 1500) terrainFollow(cmd.dir, ac, dx, dz, agl * 1.5);
         else orbitDir(cmd.dir, ac, _p, 1300, ac.pos.y);
       } else orbitDir(cmd.dir, ac, _p, 1300, p?.altitude ?? 1200);
       cmd.speed = ac.spec.cruiseSpeed;
@@ -101,7 +102,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
   const tp = gt.pos;
   const dx = tp.x - ac.pos.x;
   const dz = tp.z - ac.pos.z;
-  const dh = Math.hypot(dx, dz);
+  const dh = dm.hypot2(dx, dz);
   const h = ac.pos.y - tp.y;
   const t = world.time;
 
@@ -130,7 +131,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
         st.phaseTime = t;
         break;
       }
-      const depression = Math.atan2(h, dh);
+      const depression = dm.atan2(h, dh);
       if (depression > 20 * DEG || dh < 1800 * k) {
         st.phase = 'dive';
         world.log(L(`${ac.callsign} ${gt.name} hedefine dalışa geçti`, `${ac.callsign} dives on ${gt.name}`), ac.team, 'strike');
@@ -166,7 +167,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       if (gunsLeft && slant < 900 * k && slant > 220 * k && err < 2.2 * DEG) brain.fireGuns = true;
       if (st.bombsPass > 0 && h < 420 * k) {
         predictImpact(ac, tp.y, _p);
-        const miss = Math.hypot(_p.x - tp.x, _p.z - tp.z);
+        const miss = dm.hypot2(_p.x - tp.x, _p.z - tp.z);
         if ((miss < gt.def.radius + 20 || h < 260 * k) && t - st.lastBomb > 0.18) {
           brain.releaseBomb = true;
           st.bombsPass--;
@@ -179,7 +180,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
     case 'pullout': {
       let hx = ac.fwd.x;
       let hz = ac.fwd.z;
-      const l = Math.hypot(hx, hz) || 1;
+      const l = dm.hypot2(hx, hz) || 1;
       hx /= l;
       hz /= l;
       cmd.dir.set(hx, 0.3, hz);
@@ -220,7 +221,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       cmd.turnGain = 2;
       cmd.minAlt = Math.min(agl * 0.7, 120);
       brain.status = L('Yeni geçiş için dönüyor', 'Turning for another pass');
-      const fh = Math.hypot(ac.fwd.x, ac.fwd.z) || 1;
+      const fh = dm.hypot2(ac.fwd.x, ac.fwd.z) || 1;
       const cos = (ac.fwd.x * dx + ac.fwd.z * dz) / (fh * Math.max(dh, 1));
       if (cos > 0.85) st.phase = dh < POPUP_DIST * k ? 'popup' : 'approach';
       break;

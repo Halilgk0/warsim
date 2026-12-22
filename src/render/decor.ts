@@ -20,7 +20,6 @@ import { LAMP, LampSet } from './lamps';
 import { buildCityModel, buildDecorModel, cityParts } from './cityModels';
 import { groundStructure } from './ground';
 import { addSnow } from './snowPile';
-import { EARLY } from '../edition';
 import { winterOn } from '../ui/xmas';
 import { builtNear, clearingsVersion, forestGrid, sampleGrid, setDecorClearings, slopeGrid } from './landcover';
 import type { StructureKind } from '../sim/structures/structure';
@@ -109,7 +108,7 @@ export class DecorLayer {
   /** Her kare: harekât değiştiyse yerleri yeniden seç; kurulmamışları dilimle kur; görünürlük. */
   sync(w: World, cam: THREE.Vector3, camDist: number, enabled: boolean): void {
     const bases = this.mainBases(w);
-    const winter = EARLY && winterOn();
+    const winter = winterOn();
     if (winter !== this.winter) {
       // Kış haritası açıldı ya da kapandı: modeller biriken karla ya da karsız yeniden kurulur (yerler aynı)
       this.winter = winter;
