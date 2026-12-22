@@ -9614,14 +9614,125 @@ function defineModel(key: string): ModelDef {
       const aft = (g: Geo) => g.rotateY(Math.PI);
       // Kabarcık ve taret camı (camlı burun kabuğu; çerçeveleri glazedNose)
       const shell = (rows: JetSec[], p: number, seg: number) => tag(new JetHull(rows, p).geo(seg, [true, false]), 'glass');
-      // Kokpit camı (kafesli): tavanında boyuna çubuk
+      // Kokpit camı (kafesli; çerçeveleri aşağıda glazedNose ve tavan yayları)
       const GL: JetSec[] = [[8.05, 0.5, 1.33, 0.55, 0.93], [7.63, 0.55, 1.41, 0.55, 0.95], [7.2, 0.56, 1.43, 0.55, 0.95], [6.5, 0.56, 1.43, 0.55, 0.95], [6.1, 0.55, 1.42, 0.55, 0.96], [5.85, 0.52, 1.37, 0.6, 0.97], [5.65, 0.45, 1.27, 0.65, 0.98]];
       const CG = new JetHull(GL, 2.6);
+      // Ön cam (jetCanopy'nin screen satırlarıyla aynı): köşe direkleri yüzeyinde, çerçeveleri aşağıda
+      const SCR: JetSec[] = [[8.55, 0.36, 0.92, 0.55, 0.8], [8.05, 0.5, 1.33, 0.55, 0.93]];
+      const SH = new JetHull(SCR, 3.2, false);
+      // Camın gövdeye oturduğu yer: z'de cam halkasının gövdenin dışına çıktığı açı (ikiye bölmeyle; gövde kesiti üstte 2,3,
+      // altta 2,7 üslü)
+      const seat = (hull: JetHull, z: number): number => {
+        const [, w, top, bot, wy] = H.at(z);
+        const out = (a: number) => {
+          const [x, y] = hull.ring(hull.at(z), a);
+          const e = y >= wy ? 2.3 : 2.7;
+          return (Math.abs(x) / w) ** e + (Math.abs(y - wy) / (y >= wy ? top - wy : wy - bot)) ** e > 1;
+        };
+        let lo = -0.6;
+        let hi = 1.2;
+        for (let k = 0; k < 20; k++) {
+          const m = (lo + hi) / 2;
+          if (out(m)) hi = m;
+          else lo = m;
+        }
+        return hi;
+      };
+      // Eşik çerçevesi: oturma çizgisinin biraz üstünde camın üstüne yatar
+      const sill = (hull: JetHull, z0: number, z1: number, n: number): [number, number][] =>
+        Array.from({ length: n + 1 }, (_, i) => {
+          const z = z0 + ((z1 - z0) * i) / n;
+          return [z, seat(hull, z) + 0.05];
+        });
+      // Düşük modelde kafes çerçeveleri cama yatan tek yüzlü şerit ([z, a] noktaları arasında, yüzeyin dikinde off payla):
+      // glazedNose'un yanlı ve sık örnekli şeridi Düşük'te üçgen bütçesini aşıyordu (aynı çerçeveler 684 yerine ~170 üçgen).
+      // Noktalar Düşük camın köşelerinde (kesit satırları, halkada 36°'lik köşeler): şerit camın yüzlerinin üstünde kalır
+      const lowFrame = (hull: JetHull, pts: [number, number][], off = 0.015): Geo => {
+        const P = (z: number, a: number) => new THREE.Vector3(...hull.pt(z, a));
+        const e = 0.01;
+        const on = pts.map(([z, a]) => {
+          const c = P(z, a);
+          const n = P(z + e, a).sub(P(z - e, a)).cross(P(z, a + e).sub(P(z, a - e))).normalize();
+          if (n.dot(new THREE.Vector3(c.x, c.y - hull.at(z)[4], 0)) < 0) n.negate();
+          return { c: c.addScaledVector(n, off), n };
+        });
+        const sides = on.map((q, i) => {
+          const t = on[Math.min(i + 1, on.length - 1)].c.clone().sub(on[Math.max(i - 1, 0)].c);
+          const s = t.cross(q.n).normalize().multiplyScalar(0.022);
+          return [q.c.clone().sub(s), q.c.clone().add(s)];
+        });
+        const pos: number[] = [];
+        for (let i = 0; i < on.length - 1; i++) {
+          const [a, b] = sides[i];
+          const [c, d] = sides[i + 1];
+          const flip = c.clone().sub(a).cross(b.clone().sub(a)).dot(on[i].n) < 0;
+          for (const q of flip ? [a, b, c, c, b, d] : [a, c, b, b, c, d]) pos.push(q.x, q.y, q.z);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+      };
+      // Halka çerçevesi (Düşük): bir oturma çizgisinden tavanı aşıp öbürüne, camın halka köşelerinden geçerek
+      const lowArc = (hull: JetHull, z: number): [number, number][] => {
+        const a0 = seat(hull, z);
+        const mid = Array.from({ length: 16 }, (_, k) => ((k - 5) * Math.PI) / 5).filter((a) => a > a0 + 0.05 && a < Math.PI - a0 - 0.05);
+        return [a0, ...mid, Math.PI - a0].map((a): [number, number] => [z, a]);
+      };
+      // Koyu kokpit içi gövdenin üstünde, her z'de camın oturduğu çizginin hemen içine dek (kanopinin kıçı daralır). Eskiden sabit
+      // ±0,75 açılı yamaydı: camın altında, arkasında ve kıç köşelerinde gövdede koyu şerit kalıyordu
+      const cockpitFloor = (): Geo => {
+        const NZ = DETAIL ? 16 : 6;
+        const NA = DETAIL ? 8 : 4;
+        const rows = Array.from({ length: NZ + 1 }, (_, i) => {
+          const z = 8.08 + ((5.66 - 8.08) * i) / NZ;
+          const hull = z > 8.05 ? SH : CG;
+          const y = hull.ring(hull.at(z), seat(hull, z))[1];
+          const [, , top, , wy] = H.at(z);
+          const d = Math.PI / 2 - Math.asin(Math.min(1, Math.max(0, (y - wy) / (top - wy)) ** 1.15)) - 0.015;
+          return Array.from({ length: NA + 1 }, (_, j) => new THREE.Vector3(...H.pt(z, Math.PI / 2 - d + (2 * d * j) / NA, 0.006)));
+        });
+        const pos: number[] = [];
+        const up = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i < NZ; i++) {
+          for (let j = 0; j < NA; j++) {
+            const a = rows[i][j];
+            const b = rows[i + 1][j];
+            const c = rows[i][j + 1];
+            const e = rows[i + 1][j + 1];
+            const flip = b.clone().sub(a).cross(c.clone().sub(a)).dot(up) < 0;
+            for (const q of flip ? [a, c, b, b, c, e] : [a, b, c, c, b, e]) pos.push(q.x, q.y, q.z);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        return toCreasedNormals(g, Math.PI / 3);
+      };
       // Bomba bölmesi: kanadın önünden H2S kubbesine dek; iki kapak yan kenarlarından menteşeli
       const BZ0 = 7.6;
       const BZ1 = -2.25;
       const BA = 0.7;
       const BOT = -Math.PI / 2;
+      // Sırt ve kuyruk taretlerinde nişancılar. Kayıtları kokpitinkinden (jetCanopy) önce: ortak kurulum ilk kayda iki koltuk
+      // kurar (geniş kokpitte ±w·0,32'de, tabanı w·1,7 enine), dar Lancaster kokpitinde taban ve dış konsollar gövdenin ve camın
+      // dışına taşıyordu (2026-12-22). Kokpit kaydı artık ilk değil, figür kurmaz; pilot ve uçuş mühendisi aşağıda (crew)
+      canopySink.push(
+        { z: -3.0, len: 0.8, h: 0.38, y: 1.39, w: 0.4, bubble: true, crew: true },
+        { z: -9.55, len: 0.7, h: 0.38, y: 0.42, w: 0.4, bubble: true, crew: true },
+      );
+      // Kokpitte oturan figür (ortak kurulumunkiyle aynı ölçüler: omuzlu gövde, boyun, kask ve gözlük); y gövdenin ortası
+      const crew = (x: number, y: number, z: number): Geo[] => {
+        const pl = (g: Geo) => {
+          g.userData.part = 'pilot';
+          return g;
+        };
+        return [
+          pl(new THREE.CapsuleGeometry(0.15, 0.16, sg(3), sg(8)).scale(1.45, 1, 0.85).translate(x, y, z - 0.04)),
+          pl(new THREE.CylinderGeometry(0.05, 0.06, 0.1, sg(6)).translate(x, y + 0.19, z - 0.03)),
+          pl(new THREE.SphereGeometry(0.118, sg(9), sg(7)).scale(1, 1.05, 1.12).translate(x, y + 0.18, z - 0.01)),
+          tag(new THREE.BoxGeometry(0.17, 0.045, 0.05).translate(x, y + 0.18, z + 0.1), 'dark'),
+        ];
+      };
       const solids: Geo[] = [
         H.geo(12, [false, true]),
         // Nişancı kabarcığı: tek parça kalıp, tabanında halka, önünde optik düz camın çerçevesi; içi koyu
@@ -9636,23 +9747,53 @@ function defineModel(key: string): ModelDef {
         }).map((g) => tag(g, 'dark')),
         ...[1, -1].map((s) => tag(rod(v(s * 0.11, 0.4, 9.6), v(s * 0.11, 0.4, 10.8), 0.016, 5), 'dark')),
         // Kokpit: ön cam, kafesli cam, arkasında kaporta; iki yanda kabarcık pencere, arkasında gözcü kubbesi ve anten direği
-        tag(H.patch(1, 8.1, 5.6, Math.PI / 2 - 0.75, Math.PI / 2 + 0.75, 0.006), 'dark'),
+        tag(cockpitFloor(), 'dark'),
         ...jetCanopy({
           screen: [[8.55, 0.36, 0.92, 0.55, 0.8], [8.05, 0.5, 1.33, 0.55, 0.93]],
           glass: GL,
           aft: [[5.67, 0.45, 1.27, 0.65, 0.98], [5.45, 0.38, 1.17, 0.7, 0.98], [5.2, 0.25, 1.12, 0.75, 0.95]],
-          frames: [7.85, 7.5, 7.1, 6.7, 6.3, 5.95],
-          posts: [[0.3, 0.95, 8.5], [0.47, 1.31, 8.06]],
+          frames: [],
+          posts: [SH.pt(8.5, 0.85, 0.004), SH.pt(8.06, 0.85, 0.004)],
           pilot: { z: 7.0, len: 1.4, h: 0.45, y: 0.98, w: 0.7 },
           p: 2.6,
-          rails: [0.25, 0.75, 1.2],
         }),
-        ...(DETAIL ? [polyTube([8.05, 7.6, 7.2, 6.5, 6.1, 5.85, 5.65].map((z) => v(...CG.pt(z, Math.PI / 2, 0.008))), 0.012)] : []),
+        // Kafesli sera (2026-12-22; kullanıcının görseli: dikdörtgen camlar, sık çerçeve). Çerçeveler gövde boyasında, cama yatan
+        // yassı şeritler: ön camın tabanında ve kanopiyle birleştiği yerde halka, köşe direklerinin üstünde şerit; yan camları
+        // bölen ve tavanı aşan tam halkalar, aralarında yalnız tavanda (bel çizgisinin üstünde) yaylar; iki yanda bel çizgisi (yan
+        // camların üst kenarı), tavanda iki boyuna çerçeve, camın gövdeye oturduğu yerde eşik. Eskiden yalnız enine koyu halkalar
+        // ve yüzeyden kopuk ön cam direkleri vardı, cam düz bir tüp gibi okunuyordu. Düşük modelde aynı çerçeveler (tavan yayları
+        // hariç) tek yüzlü şerit
+        ...(DETAIL ? [
+          ...glazedNose(SCR, { rings: [8.52, 8.04], ribs: [0.85], ribZ: [8.53, 8.05], w: 0.02, r: 0.022, p: 3.2, zLines: [sill(SH, 8.53, 8.05, 4)] }),
+          ...glazedNose(GL, { rings: [7.42, 6.58, 6.05, 5.7], ribs: [0.5, 1.27], ribZ: [8.05, 5.65], w: 0.022, r: 0.022, p: 2.6, zLines: [sill(CG, 8.05, 5.65, 16)] }),
+          ...[7.72, 7.0, 6.3].map((z) => CG.patch(1, z + 0.022, z - 0.022, 0.5, Math.PI - 0.5, 0.012, null, 4)),
+        ] : [
+          lowFrame(SH, lowArc(SH, 8.52)),
+          ...[8.04, 7.42, 6.58, 6.05, 5.7].map((z) => lowFrame(CG, lowArc(CG, z))),
+          ...[0.5, 1.27, Math.PI - 1.27, Math.PI - 0.5].map((a) => lowFrame(CG, GL.map(([z]): [number, number] => [z, a]))),
+          ...[1, -1].flatMap((s) => {
+            const side = (q: [number, number][]) => q.map(([z, a]): [number, number] => [z, s > 0 ? a : Math.PI - a]);
+            return [
+              lowFrame(CG, side(GL.map(([z]) => [z, seat(CG, z) + 0.05]))),
+              lowFrame(SH, side(sill(SH, 8.53, 8.05, 2))),
+              lowFrame(SH, side([[8.53, 0.85], [8.05, 0.85]]), 0.02),
+            ];
+          }),
+        ]),
+        // Kabarcık pencereler yan camların ortasında (eşik ile bel çizgisi, 7,42 ile 6,58'deki halkalar arasında)
         ...[1, -1].map((s) => {
           const g = new THREE.SphereGeometry(1, sg(6), sg(5), Math.PI / 2, Math.PI);
           if (s < 0) g.rotateY(Math.PI);
-          return tag(g.scale(0.15, 0.25, 0.35).translate(s * 0.5, 0.9, 7.0), 'glass');
+          return tag(g.scale(0.15, 0.15, 0.34).translate(s * 0.5, 1.05, 7.0), 'glass');
         }),
+        // Pilot solda, uçuş mühendisi sağda katlanır koltukta (biraz geride ve alçakta); pilotun önünde gösterge paneli, arkasında
+        // zırhlı koltuk sırtı. Hepsi camın ve gövdenin içinde
+        ...(DETAIL ? [
+          ...crew(0.25, 1.02, 7.1),
+          ...crew(-0.25, 0.98, 6.8),
+          tag(new THREE.BoxGeometry(0.3, 0.3, 0.04).translate(0.24, 1.15, 6.88), 'dark'),
+          tag(new THREE.BoxGeometry(0.46, 0.26, 0.06).translate(0.17, 1.0, 7.85), 'dark'),
+        ] : []),
         tag(new THREE.SphereGeometry(0.26, sg(8), sg(4), 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1).translate(0, 1.1, 5.05), 'glass'),
         ...(DETAIL ? [tag(new THREE.TorusGeometry(0.262, 0.016, 4, sg(10)).rotateX(Math.PI / 2).translate(0, 1.105, 5.05), 'dark')] : []),
         mastRod(1.17, 5.45, 1.6, 5.35, 0.02),
@@ -9707,11 +9848,6 @@ function defineModel(key: string): ModelDef {
         ...hingedFin(H, [[-1.113,-7.72],[-1.008,-7.35],[-0.723,-7.12],[0.037,-6.98],[1.177,-7],[2.127,-7.25],[2.507,-7.52],[2.621,-7.93]], [[-1.113,-7.97],[-1.008,-8.15],[-0.723,-8.45],[0.037,-8.72],[1.177,-8.72],[2.127,-8.44],[2.507,-8.15],[2.602,-7.97]], -7.95, 0.13, 0.05, -4.95, 'rudderR'),
         ...fixedTailWheel(-7.66, -1.5, 0.33, 0.16, -0.8, -7.45),
       ];
-      // Sırt ve kuyruk taretlerinde nişancılar (pilot ve uçuş mühendisi jetCanopy'nin kaydında)
-      canopySink.push(
-        { z: -3.0, len: 0.8, h: 0.38, y: 1.39, w: 0.4, bubble: true, crew: true },
-        { z: -9.55, len: 0.7, h: 0.38, y: 0.42, w: 0.4, bubble: true, crew: true },
-      );
       return {
         solids,
         props: [{ z: 7.28, x: 3.6, y: -0.33, r: 1.98, blades: 3 }, { z: 7.28, x: -3.6, y: -0.33, r: 1.98, blades: 3 }, { z: 6.73, x: 7.78, y: -0.03, r: 1.98, blades: 3 }, { z: 6.73, x: -7.78, y: -0.03, r: 1.98, blades: 3 }],
