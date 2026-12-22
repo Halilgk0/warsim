@@ -36,6 +36,46 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'masaustu-uygulamasi',
+    date: '2026-12-22',
+    title: 'Bilgisayar uygulaması geldi: Windows ve Linux',
+    summary: 'WarSimBox’ı artık bilgisayarına kurabilirsin. Kendi launcher’ı var; oyun ayrı pencerede açılır, güncellemeler kendiliğinden iner ve internet yokken de oynanır.',
+    cover: img('masaustu-kapak.webp'),
+    images: [
+      { src: img('masaustu-indirme.webp'), caption: 'İlk açılışta oyun dosyaları bir kez iner; hız, inen miktar ve kalan süre ekranda.' },
+      { src: img('masaustu-ayarlar.webp'), caption: 'Ayarlar: dil, ekran, grafik kalitesi, oyundan çıkınca ne olacağı ve indirme hızı.' },
+    ],
+    sections: [
+      {
+        heading: 'Nasıl indirilir',
+        bullets: [
+          'Bilgisayarda ana menüdeki İndir düğmesine bas ya da warsimbox.com/indir adresine git. Sayfa bilgisayarına uygun paketi öne çıkarır.',
+          'Windows 10 ve 11 için kurulum dosyası, Linux için .deb paketi ve AppImage var. Mac sürümü şimdilik yok.',
+          'Uygulama henüz imzalı değil. Windows ilk açılışta “kişisel bilgisayarınızı korudu” diyebilir: önce “Ek bilgi”ye, sonra “Yine de çalıştır”a bas. Adımlar indirme sayfasında görselli anlatılıyor.',
+          'Telefonda oyun eskisi gibi tarayıcıda oynanır.',
+        ],
+      },
+      {
+        heading: 'Launcher',
+        bullets: [
+          'Oyun dosyaları ilk açılışta bir kez iner (yaklaşık 140 MB). Sonraki güncellemelerde yalnız değişen dosyalar iner.',
+          'Güncellemeler kendiliğinden gelir: launcher açılışta, oyundan dönünce ve açık beklerken yeni sürüme bakar.',
+          'İndirmeyi durdurup sürdürebilir, hızını sınırlayabilirsin. Hız, inen miktar ve kalan süre ekranda.',
+          'Haberler launcher’da da var. Ayarlar’dan dil, tam ekran ya da pencere, grafik kalitesi ve oyundan çıkınca ne olacağı seçilir.',
+          '“Doğrula” oyun dosyalarını denetler, bozuk olanı yeniden indirir.',
+        ],
+      },
+      {
+        heading: 'Hesabın ve kayıtların',
+        bullets: [
+          'Uygulamada da aynı hesapla girersin: buluttaki kayıtların, skorların, görünümlerin ve anahtarların seninle gelir.',
+          'Tarayıcıda misafir olarak oynadıysan o kayıtlar tarayıcıda kalır.',
+          'İnternet yokken son indirilen sürümle oynarsın; kayıtların bağlantı gelince buluta gider.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'kis-guncellemesi',
     date: '2026-12-21',
     title: 'Kış geldi: kar, yılbaşı görünümleri ve arkadaşlarla oyun',

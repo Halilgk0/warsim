@@ -15,6 +15,45 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'masaustu-uygulamasi': {
+    title: 'The desktop app is here: Windows and Linux',
+    summary: 'You can now install WarSimBox on your computer. It has its own launcher; the game opens in its own window, updates download by themselves, and you can play without an internet connection.',
+    cover: 'masaustu-kapak-en.webp',
+    files: ['masaustu-indirme-en.webp', 'masaustu-ayarlar-en.webp'],
+    captions: [
+      'On first launch the game files download once; the speed, the amount downloaded and the time left are on screen.',
+      'Settings: language, screen, graphics quality, what happens when you quit the game, and download speed.',
+    ],
+    sections: [
+      {
+        heading: 'How to get it',
+        bullets: [
+          'On a computer, press Download in the main menu or go to warsimbox.com/indir. The page highlights the right package for your computer.',
+          'There is an installer for Windows 10 and 11, and a .deb package and an AppImage for Linux. There is no Mac version yet.',
+          'The app is not signed yet, so Windows may say “Windows protected your PC” the first time you run it: click “More info”, then “Run anyway”. The download page shows the steps with pictures.',
+          'On phones, you play in the browser as before.',
+        ],
+      },
+      {
+        heading: 'The launcher',
+        bullets: [
+          'The game files download once on first launch (about 140 MB). Later updates download only the files that changed.',
+          'Updates arrive by themselves: the launcher looks for a new version when it starts, when you come back from the game and while it sits open.',
+          'You can pause and resume the download and cap its speed. The speed, the amount downloaded and the time left are on screen.',
+          'The news is in the launcher too. In Settings you choose the language, full screen or window, graphics quality and what happens when you quit the game.',
+          '“Verify” checks the game files and downloads any broken ones again.',
+        ],
+      },
+      {
+        heading: 'Your account and saves',
+        bullets: [
+          'Log in with the same account in the app: your cloud saves, scores, looks and keys come with you.',
+          'If you played as a guest in a browser, those saves stay in that browser.',
+          'Without internet you play the last downloaded version; your saves go to the cloud once you are back online.',
+        ],
+      },
+    ],
+  },
   'kis-guncellemesi': {
     title: 'Winter is here: snow, holiday looks and playing with friends',
     summary: 'The maps are covered in snow and every airbase has a fair. 13 holiday looks, daily quests and a daily shop, playing with friends in one campaign, and all-new sounds.',

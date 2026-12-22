@@ -1,5 +1,5 @@
 // Tanıtım penceresi ("reklam", 2026-11-27 kullanıcı kararı): oyunun kendi tanıtımları, sırayla: günlük görevler (anahtar ve yılbaşı
-// görünümleri), destekçi paketi, arkadaşlarla oyna (çok oyunculu oda), Basic sandbox modu (harekât emri), geri bildirim
+// görünümleri), destekçi paketi, arkadaşlarla oyna (çok oyunculu oda), bilgisayar uygulaması (yalnız bilgisayardaki tarayıcıda), Basic sandbox modu (harekât emri), geri bildirim
 // (katkı puanı ve rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık), yine sandbox (başlangıç dönemi), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar). Dışarıdan reklam ağı
 // yok, veri toplanmaz. Ekranı kaplayan pencere, arka plan buğulu; en çok 10 sn açık kalır, sonra kendiliğinden
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
@@ -17,7 +17,7 @@ import { accountTier, currentAccount } from '../persist';
 import { QUESTS_ON } from '../questTracker';
 import { questView } from '../questStore';
 import { questMarksTitle, questsReady } from './quests';
-import { IN_PLAY_APP } from '../platform';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { badgeSvg, rankSvg } from './badges';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { SPECS } from '../sim/aircraft/specs';
@@ -38,11 +38,13 @@ import { SUPPORT_ON } from './support';
  * 2026-12-15 (kullanıcı kararı): Basic sandbox modunun iki tanıtımı (order, era) eklendi, aralarında başka iki tanıtım var.
  * 2026-12-21 (kullanıcı kararı, kış yayını): radar ve soğuk hava kalktı (sandık yok, kış geldi); yerlerine günlük görev hatırlatıcısı
  * (quests) ve arkadaşlarla oyna (friends). Sıra uzunluğu aynı: kayıtlı sıra numarası (`warsim.reklam` next) geçerli kalır.
+ * 2026-12-22 (kullanıcı isteği): bilgisayar uygulaması (desktop); yalnız bilgisayardaki tarayıcıda (desktopAd), sıra bir uzadı.
  */
 const KINDS = [
   { id: 'quests', buy: false },
   { id: 'support', buy: true },
   { id: 'friends', buy: false },
+  { id: 'desktop', buy: false },
   { id: 'order', buy: false },
   { id: 'feedback', buy: false },
   { id: 'canyon', buy: false },
@@ -196,7 +198,8 @@ export class AdBox {
     // Sıradaki tür (Play uygulamasında satın almaya yönlendirenler atlanır)
     let i = this.state.next % KINDS.length;
     // (görevler yalnız görevlerin açık olduğu sitede)
-    const skip = (k: (typeof KINDS)[number]) => (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON);
+    const skip = (k: (typeof KINDS)[number]) =>
+      (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd());
     for (let n = 0; n < KINDS.length && skip(KINDS[i]); n++) i = (i + 1) % KINDS.length;
     this.state.next = i + 1;
     const kind: Kind = KINDS[i].id;
@@ -255,6 +258,10 @@ export class AdBox {
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
     if (kind === 'quests') return { html: this.quests(), label: L('Görevlere bak', 'See my quests'), run: () => this.hooks.quests() };
     if (kind === 'friends') return { html: this.friends(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
+    if (kind === 'desktop') {
+      const url = `${import.meta.env.BASE_URL}indir/`;
+      return { html: this.desktop(), label: L('İndirme sayfasını aç', 'Open the download page'), run: () => window.open(url, '_blank', 'noopener') };
+    }
     if (kind === 'order' || kind === 'era') {
       const end = this.sandboxEnd();
       return { html: kind === 'order' ? this.order(end.note) : this.era(end.note), label: end.label, run: end.run };
@@ -357,6 +364,24 @@ export class AdBox {
           <li>${L('Ana menüde Oyuna başla → Oda kur', 'In the main menu: Start game → Create a room')}</li>
           <li>${L('Oyunda olan arkadaşına, arkadaş listesindeki “Şimdi gir” ile katılırsın', 'Join a friend who is playing with “Join now” in your friends list')}</li>
           <li>${L('Oyundan çıkanın üssü 24 saat korunur, skorlar sayılır', 'A player who leaves keeps their base protected for 24 hours, and scores count')}</li>
+        </ul>
+      </div>`;
+  }
+
+  /** Bilgisayar uygulaması: launcher görüntüsü (yazısı dile göre), ne kazandırdığı. */
+  private desktop(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-masaustu${EN ? '-en' : ''}.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Bilgisayar uygulaması', 'Desktop app')}</span></div>
+      <div class="ad-text">
+        <h2>${L('WarSimBox bilgisayarında', 'WarSimBox on your computer')}</h2>
+        <p class="ad-lead">${L(
+          'Oyunu Windows ya da Linux bilgisayarına kur. Kendi launcher’ı var; oyun ayrı pencerede ya da tam ekranda açılır.',
+          'Install the game on your Windows or Linux computer. It has its own launcher, and the game opens in its own window or full screen.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L('Güncellemeler kendiliğinden iner, yalnız değişen dosyalar', 'Updates download by themselves, only the files that changed')}</li>
+          <li>${L('İnternet yokken son indirilen sürümle oynarsın', 'Play the last downloaded version without internet')}</li>
+          <li>${L('Aynı hesap: kayıtların, skorların ve görünümlerin seninle gelir', 'Same account: your saves, scores and looks come with you')}</li>
         </ul>
       </div>`;
   }
@@ -487,4 +512,14 @@ export class AdBox {
         <p class="ad-thanks">${L('Oynadığın için teşekkürler.', 'Thank you for playing.')}</p>
       </div>`;
   }
+}
+
+/**
+ * Bilgisayar uygulamasının tanıtımı yalnız bilgisayardaki tarayıcıda: uygulamanın kendisinde, Play uygulamasında, dokunmatik
+ * cihazda (telefon, tablet; menüdeki İndir düğmesiyle aynı kural, style.css .mm-dl) ve Mac'te (uygulama yok) çıkmaz.
+ */
+function desktopAd(): boolean {
+  if (DESKTOP || IN_PLAY_APP) return false;
+  if (window.matchMedia?.('(pointer: coarse)').matches) return false;
+  return !/Mac OS X|Macintosh|iPhone|iPad|CrOS/.test(navigator.userAgent);
 }
