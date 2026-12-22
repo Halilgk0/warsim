@@ -9,7 +9,7 @@ import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
-import { buildAAGun, recoilAt } from '../render/structures';
+import { buildAAGun, recoilAt, recoilLenAt } from '../render/structures';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
 import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponId } from '../sim/structures/airDefense';
 import { aaDetails } from './hangarAA';
@@ -17,6 +17,7 @@ import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { XM_LIGHTS_HEAD } from './xmas';
+import { settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
@@ -106,6 +107,22 @@ export class Hangar {
   private last = 0;
   /** Vitrin sürüklenerek döner (2026-12-10 kullanıcı isteği: kendiliğinden dönmesin, oyuncu sağa sola çevirsin). */
   private drag: { x: number; yaw: number } | null = null;
+  /**
+   * Yakınlaştırma (2026-12-19: top modelleri çok ayrıntılandı, telefonda vitrin küçük kalıyordu): tekerlek ve iki parmak.
+   * 1 = çerçeve; küçüldükçe kamera bakılan noktaya yaklaşır. Model değişince sıfırlanır, çift dokunuş da sıfırlar.
+   */
+  private zoom = 1;
+  /**
+   * Işık (2026-12-19, kullanıcı: "toplar plastik gibi"): top vitrininde güçlü anahtar ışık ve kendi gölgesi, arkadan kenar ışığı,
+   * az dolgu ve oyunla aynı ton eşleme; uçak vitrini eski ışıkta.
+   */
+  private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 1.8);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  private readonly rim = new THREE.DirectionalLight(0xfff6ec, 0);
+  private readonly catcher = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
+  private readonly view = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private pinch: { d: number; zoom: number } | null = null;
   /** Araştırma durumu için (oyun bağlanınca). */
   hasAircraft: (id: string) => boolean = () => true;
   /** Oyuncunun araştırması (geliştirmelerin listesi için). */
@@ -159,7 +176,7 @@ export class Hangar {
           ${origins.map((o) => `<div class="gen-planes nat-planes" data-nat="${esc(o)}">${natPlanes(o)}</div>`).join('')}
         </div>
         <div class="hangar-body">
-          <div class="preview"><span class="aa-state hidden"></span><span class="pv-hint">${L('↔ Sürükleyerek çevir', '↔ Drag to turn')}</span></div>
+          <div class="preview"><span class="aa-state hidden"></span><span class="pv-hint">${L('↔ Sürükleyerek çevir · yakınlaştır', '↔ Drag to turn · zoom')}</span></div>
           <div class="details"></div>
         </div>
       </div>`;
@@ -188,10 +205,14 @@ export class Hangar {
       }
     });
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 1.8));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
-    sun.position.set(-3, 6, 4);
-    this.scene.add(sun);
+    this.scene.add(this.hemi);
+    this.sun.position.set(-3, 6, 4);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun, this.sun.target, this.rim);
+    this.catcher.receiveShadow = true;
+    this.catcher.visible = false;
+    this.scene.add(this.catcher);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: hangarFloor(), transparent: true, depthWrite: false }));
     floor.name = 'floor';
     floor.renderOrder = -1;
@@ -226,6 +247,28 @@ export class Hangar {
     this.el.querySelector('.gens-ac')!.classList.toggle('hidden', aa);
     this.stateEl.classList.add('hidden');
     this.scene.fog = aa ? this.aaFog : null;
+    this.hemi.color.set(aa ? 0xe4e9ee : 0xffffff);
+    this.hemi.groundColor.set(aa ? 0x6b5e4c : 0xd9cfbf);
+    this.hemi.intensity = aa ? 1.0 : 1.8;
+    this.sun.color.set(aa ? 0xfff3e2 : 0xffffff);
+    this.sun.intensity = aa ? 3.4 : 1.7;
+    // Gölge kaliteye göre: Düşük'te yok, Orta'da yalnız yerde (1024, PCF), Yüksek'te top kendi üstüne de gölge alır (2048, yumuşak)
+    const q = settings.graphics.quality;
+    const sh = aa && q !== 'low';
+    this.sun.castShadow = sh;
+    this.rim.intensity = aa ? 1.3 : 0;
+    this.catcher.visible = sh;
+    const res = q === 'high' ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== res) {
+      this.sun.shadow.mapSize.set(res, res);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (this.renderer) {
+      this.renderer.toneMapping = aa ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+      this.renderer.shadowMap.enabled = sh;
+      this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    }
     this.subEl.textContent = aa
       ? L('Gerçek uçaksavar sistemlerinden alınmış kalibre, mermi ve atış verileri. Menzil, tavan ve mermi uçuş süresi oyundaki hesapla aynıdır.',
         'Calibre, shell and rate-of-fire data taken from real anti-aircraft systems. Range, ceiling and shell flight time use the same calculation as the game.')
@@ -240,6 +283,8 @@ export class Hangar {
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setClearColor(0x000000, 0);
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.toneMappingExposure = 1.2;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.preview.appendChild(this.renderer.domElement);
       this.bindDrag(this.renderer.domElement);
@@ -326,8 +371,26 @@ export class Hangar {
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(rad * 1.7);
     floor.position.y = 0;
-    this.camera.position.set(rad * 1.2, rad * 0.82, rad * 1.42);
-    this.camera.lookAt(0, size.y * 0.26, 0);
+    const self = settings.graphics.quality === 'high';
+    gun.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = self;
+      }
+    });
+    this.catcher.scale.setScalar(rad * 1.7);
+    this.catcher.position.y = 0.003;
+    this.sun.position.set(-rad * 0.45, rad * 3.0, rad * 2.6);
+    this.sun.target.position.set(0, size.y * 0.25, 0);
+    this.rim.position.set(-rad * 1.6, rad * 1.6, -rad * 1.9);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -rad * 1.3;
+    sc.right = sc.top = rad * 1.3;
+    sc.near = rad * 0.5;
+    sc.far = rad * 8;
+    sc.updateProjectionMatrix();
+    this.sun.shadow.normalBias = rad * 0.004;
+    this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * 0.26, 0);
     this.shot = { cooldown: 0.8, rounds: w.mag, recoilT: 1e9, reloading: false };
     this.details.innerHTML = aaDetails(w, r);
     this.details.scrollTop = 0;
@@ -347,9 +410,10 @@ export class Hangar {
     if (s.cooldown <= 0) {
       s.reloading = false;
       s.recoilT = 0;
-      // Dörtlü topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı)
+      // Dörtlü ve ikiz topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı; Type 96 ikiz namluları ±0,135–0,15 m)
       const reach = this.flash.userData.reach as number;
       if (w.barrels === 4) this.flash.position.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, reach);
+      else if (w.barrels === 2) this.flash.position.set(s.rounds % 2 ? 0.14 : -0.14, 0, reach);
       else this.flash.position.set(0, 0, reach);
       s.cooldown += 1 / w.rate;
       if (w.mag > 0 && --s.rounds <= 0) {
@@ -358,7 +422,7 @@ export class Hangar {
         s.reloading = true;
       }
     }
-    (u.recoil as THREE.Object3D).position.z = -recoilAt(s.recoilT, u.recoilLen as number, u.recoilBack as number);
+    (u.recoil as THREE.Object3D).position.z = -recoilAt(s.recoilT, recoilLenAt(u, -pitch.rotation.x), u.recoilBack as number);
     this.flash.visible = s.recoilT < 0.045;
     const busy = s.reloading && s.recoilT > 0.15;
     this.stateEl.classList.toggle('hidden', !busy);
@@ -392,8 +456,7 @@ export class Hangar {
     // Zemin tekerleklerin altında (eskiden r × 0,35 aşağıdaydı: büyük uçaklar tekerlekleriyle metrelerce havada duruyordu)
     floor.position.y = -(groundLift(spec.model, -model.root.rotation.x, 1) ?? r * 0.35);
     this.pivot.rotation.z = 0;
-    this.camera.position.set(r * 2.3, r * 1.25, r * 2.6);
-    this.camera.lookAt(0, -r * 0.08, 0);
+    this.setView(r * 2.3, r * 1.25, r * 2.6, 0, -r * 0.08, 0);
     this.details.scrollTop = 0;
 
     const gen = generationInfo(spec.generation);
@@ -467,24 +530,66 @@ export class Hangar {
       <div class="chips">${chips}</div>`;
   }
 
-  /** Yatay sürükleme vitrini çevirir; dikey kaydırma sayfaya kalır (telefonda bilgiler kaydırılır). */
+  /** Vitrinin çerçevesi (yeni model): yakınlaştırma sıfırlanır. */
+  private setView(px: number, py: number, pz: number, lx: number, ly: number, lz: number): void {
+    this.view.pos.set(px, py, pz);
+    this.view.look.set(lx, ly, lz);
+    this.zoom = 1;
+    this.applyView();
+  }
+
+  private applyView(): void {
+    const { pos, look } = this.view;
+    this.camera.position.copy(look).addScaledVector(pos.clone().sub(look), this.zoom);
+    this.camera.lookAt(look);
+  }
+
+  private setZoom(z: number): void {
+    this.zoom = Math.min(1.15, Math.max(0.28, z));
+    this.applyView();
+  }
+
+  /** Yatay sürükleme vitrini çevirir; dikey kaydırma sayfaya kalır (telefonda bilgiler kaydırılır). İki parmak ve tekerlek yakınlaştırır. */
   private bindDrag(cv: HTMLCanvasElement): void {
     cv.style.touchAction = 'pan-y';
     cv.style.cursor = 'grab';
+    const spread = () => {
+      const [a, b] = [...this.touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     cv.addEventListener('pointerdown', (e) => {
-      this.drag = { x: e.clientX, yaw: this.pivot.rotation.y };
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       cv.setPointerCapture(e.pointerId);
+      if (this.touches.size === 2) {
+        // İkinci parmak: çevirme biter, yakınlaştırma başlar
+        this.drag = null;
+        this.pinch = { d: Math.max(1, spread()), zoom: this.zoom };
+        return;
+      }
+      this.drag = { x: e.clientX, yaw: this.pivot.rotation.y };
       cv.style.cursor = 'grabbing';
     });
     cv.addEventListener('pointermove', (e) => {
+      if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && this.touches.size === 2) {
+        this.setZoom((this.pinch.zoom * this.pinch.d) / Math.max(1, spread()));
+        return;
+      }
       if (this.drag) this.pivot.rotation.y = this.drag.yaw + (e.clientX - this.drag.x) * 0.011;
     });
-    const end = () => {
+    const end = (e: PointerEvent) => {
+      this.touches.delete(e.pointerId);
+      if (this.touches.size < 2) this.pinch = null;
       this.drag = null;
       cv.style.cursor = 'grab';
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.setZoom(this.zoom * Math.exp(e.deltaY * 0.0012));
+    }, { passive: false });
+    cv.addEventListener('dblclick', () => this.setZoom(1));
   }
 
   private animate = (now: number): void => {

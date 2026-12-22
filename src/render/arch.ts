@@ -1025,8 +1025,10 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
  * windows: binanın camları (harekât kulesi, buildingModels.ts): G kanalı camın yansıtıcılığı (göğü kodla kurulan pencerelerle
  * aynı Fresnel'le yansıtır), B kanalı gece yanan pencere (kodla kurulanlarla aynı sıcak ışık, yalnız gece; karartmada sönük).
  * Hasar arttıkça camlar kırılır: ikisi de söner.
+ * metal: G kanalı parlaklık (2026-12-19 top hattı, tools/blender/toplar.py: boya mat, aşınmış çelik ve pirinç parlak): güneşin
+ * parıltısı (normalize Blinn-Phong, gölgeyle; parlaklık arttıkça Fresnel tabanı metale yaklaşır) ve sıyırma açısında göğün yansıması.
  */
-export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture }, snowK = 0.5, glow = 0, windows = false): THREE.MeshLambertMaterial {
+export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture }, snowK = 0.5, glow = 0, windows = false, metal = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map: maps.albedo, normalMap: maps.normal, aoMap: maps.ao });
   const own = src.userData.arch as { archDamage: THREE.IUniform<number>; archLit: THREE.IUniform<number>; archSnow: THREE.IUniform<number> };
   m.userData.arch = own;
@@ -1041,8 +1043,49 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
       .replace('#include <common>', '#include <common>\nvarying vec3 vAP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAP = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}${night ? '\nuniform float archNight;\nuniform float archLit;' : ''}${windows ? `\n${ATMO_PARS}` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}${night ? '\nuniform float archNight;\nuniform float archLit;' : ''}${windows || metal ? `\n${ATMO_PARS}` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = aBurn( diffuseColor.rgb );');
+    if (metal) {
+      // Parıltı her yönlü ışıkta (güneş, ay) RE_Direct'e eklenir: gölge ve bulut gölgesi ışığın renginde zaten var
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
+float aGloss;
+vec3 aSpec;
+void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
+  vec3 H = normalize( directLight.direction + geometryViewDir );
+  float sh = exp2( 2.0 + 7.5 * aGloss );
+  vec3 F = aSpec + ( 1.0 - aSpec ) * pow( 1.0 - saturate( dot( geometryViewDir, H ) ), 5.0 );
+  reflectedLight.directDiffuse += directLight.color * F * ( dotNL * ( 0.3 + 0.7 * aGloss ) * ( sh + 2.0 ) / ( 8.0 * PI ) * pow( saturate( dot( geometryNormal, H ) ), sh ) );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Metal`)
+        .replace('#include <lights_lambert_fragment>', `vec3 aEnv;
+        {
+          // aos: R ortam gölgesi, G parlaklık, B metal. Metal yüzey ışığı ve gökyüzünü kendi renginde yansıtır, dağınık ışığı az
+          // alır; boya, toz ve pas yalnız yalayan açıda soluk yansıtır. Pürüzlü yüzeyin yansıması normale doğru bulanır.
+          vec4 aos_ = texture2D( aoMap, vAoMapUv );
+          float dmg = 1.0 - 0.8 * smoothstep( 0.2, 0.7, archDamage );
+          aGloss = aos_.g * dmg;
+          float aMet = aos_.b * dmg;
+          aSpec = mix( vec3( 0.04 ), diffuseColor.rgb, aMet );
+          vec3 wN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+          vec3 wV = normalize( ( vec4( normalize( vViewPosition ), 0.0 ) * viewMatrix ).xyz );
+          vec3 wR = reflect( - wV, wN );
+          vec3 rd = normalize( mix( wR, wN, ( 1.0 - aGloss ) * 0.7 ) );
+          float nv = saturate( abs( dot( wV, wN ) ) );
+          vec3 Fe = aSpec + ( max( vec3( aGloss ), aSpec ) - aSpec ) * pow( 1.0 - nv, 5.0 );
+          // Gök ışığı dağınık olarak yarımküre ışığında zaten var: boyanın yansıması zayıf, metalinki tam
+          vec3 sky_ = atmoSky( normalize( vec3( rd.x, abs( rd.y ), rd.z ) ) );
+          sky_ = mix( vec3( dot( sky_, vec3( 0.2126, 0.7152, 0.0722 ) ) ), sky_, 0.55 );
+          aEnv = sky_ * Fe * ( 0.15 + 0.95 * aGloss ) * mix( 0.35, 1.0, aMet ) * aos_.r;
+          diffuseColor.rgb *= 1.0 - 0.75 * aMet;
+        }
+        #include <lights_lambert_fragment>`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse += aEnv;`);
+    }
     if (glow > 0) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * texture2D( aoMap, vAoMapUv ).b * ( 0.33 + 0.67 * archNight ) * archLit * ${glow.toFixed(3)};`);
@@ -1064,7 +1107,7 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
     // Kış: yalnız üst yüzlerde kar (snowK kadar); yüzün yönü modelin köşe normalinden (ekran türevi uzak üste benek yapıyordu)
     if (snow) linkSnow(shader, snowK, false, true);
   };
-  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '');
+  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M2' : '');
   return m;
 }
 

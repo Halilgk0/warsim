@@ -10,7 +10,7 @@ import { AASite, AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefens
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
-import { modelDetail } from '../ui/settings';
+import { modelDetail, settings } from '../ui/settings';
 import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
 import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
 import { winterOn } from '../ui/xmas';
@@ -218,6 +218,17 @@ function fillParkedDeco(s: ParkedSet): void {
 const PARK_LOD_PX = 45;
 const PARK_FINE_PX = 10;
 const _parkW = new THREE.Vector3();
+/**
+ * Yeni hattın dokulu topları (gunSkins.ts) ekrandaki yarıçapına göre (CSS px): bundan büyükse yakın görünüş (bütün ayrıntı),
+ * GUN_MID_PX'ten büyükse orta (küçük parçalar yok, seyreltilmiş), değilse uzak; eşikte titremesin diye %15 pay. Çeyrek saniyede bir.
+ * Yakın eşik kaliteye göre: Yüksek'te yatay telefonda en yakın bakışta (kamera 30–37 m; 8.8'in yarıçapı ~5 m) ayrıntılı model görünür;
+ * Orta'da yalnız büyük ekranda ya da çok yakında (telefonda orta görünüş).
+ */
+const GUN_NEAR_PX = { high: 60, medium: 110 } as const;
+const GUN_MID_PX = 30;
+function gunNearPx(): number {
+  return settings.graphics.quality === 'high' ? GUN_NEAR_PX.high : GUN_NEAR_PX.medium;
+}
 
 /** Kümelerin uçaklarını yeniden dağıt (görünüşü değişen uçak olunca). */
 function fillParked(s: ParkedSet): void {
@@ -302,18 +313,24 @@ function gunSeat(b: B, x: number, y: number, z: number, h: number, color = COL.g
  * koyu gri (RAL 7021 Dunkelgrau), 1943'te çıkan Flak 41 kum sarısı (RAL 7028 Dunkelgelb); ABD topları zeytin yeşili (Olive Drab;
  * Bofors da ABD üretimi M1 gibi); Sovyet topları 4BO koruma yeşili; İngiliz 3,7 inç haki yeşil (Khaki Green No. 3); donanma topu
  * Oerlikon gemi grisi (Haze Gray). Namlular ve mekanizma koyu çelik.
+ * 2026-12-19'da eklenenler: 37 mm M1A2 belgeli zeytin yeşili (TM 9-235), 120 mm M1 ABD ordusunun genel kuralıyla aynı renk;
+ * Type 96 25 mm ikiz donanma topu, gemi grisi. Belgesiz (ordunun genel rengi varsayıldı): DŞK, S-60, 3-K ve KS-19 Sovyet yeşili;
+ * QF 4,5 inç 3,7 inçle aynı haki yeşil. Japon ordusunun Type 88 ve Type 3 topları topçu haki-kahvesi ("tsuchi kusa iro", ABD istihbaratında
+ * "Japanese Artillery (Gun) Brown"; topa özgü birincil belge yok, kaynaklar modelci derlemeleri: N. Millman, H. Low).
  */
 const GUN_PAINT: Record<AAWeaponId, number> = (() => {
   const ger = 0x4a4f51;
   const od = 0x5a5c38;
   const sov = 0x4e5b33;
+  const ija = 0x83724e;
   return {
-    mg: od, mg4: od, aa90: od, aa40: od,
+    mg: od, mg4: od, aa90: od, aa40: od, aa37m: od, aa120: od,
     aa20: ger, aa20q: ger, aa37: ger, aa88: ger, aa105: ger, aa128: ger,
     aa41: 0xa89668,
-    oerlikon: 0x7c8487,
-    aa61k: sov, aa85: sov,
-    aa94: 0x5e5e3e,
+    oerlikon: 0x7c8487, aa25j: 0x7c8487,
+    aa61k: sov, aa85: sov, dshk: sov, aa57: sov, aa76: sov, aa100: sov,
+    aa94: 0x5e5e3e, aa113: 0x5e5e3e,
+    aa75j: ija, aa120j: ija,
   };
 })();
 /** Halka nişangâh (uçaksavar "araba tekerleği" nişangâhı): dikme üstünde ileriye bakan halka. */
@@ -355,6 +372,12 @@ function dials(b: B, x: number, y: number, z: number, side: number, n = 2): void
     b.push(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12).rotateZ(Math.PI / 2).translate(x + side * 0.05, y + 0.17, z + (k - (n - 1) / 2) * 0.2), 0xe8e4d8, SURF.plain);
   }
 }
+/** Düz çokgen levha (kalkan, top evinin yan duvarı): köşeler XY düzleminde, Z'de z0'dan d kalınlık. */
+function slab(pts: [number, number][], z0: number, d: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z0);
+}
 
 /**
  * Uçaksavar silahı. Grup içinde userData.yaw (dönen taban), userData.pitch (yükselen beşik), userData.recoil
@@ -363,6 +386,52 @@ function dials(b: B, x: number, y: number, z: number, side: number, n = 2): void
  * Ölçüler gerçek silahlara yakın (M2 Browning 12,7 mm … 128 mm Flak 40). Boya alaca gri, namlular çelik.
  * baked: Blender dokulu parçalar yüklüyse onlar (gunSkins.ts; userData.baked), yoksa kodla kurulan model.
  */
+/** Dönen kısımda kendi ekseni çevresinde beşikle aynı açıyla dönen parça (Blender toplar_kit parallel; dişliyle bağlı nişangâh). */
+class ParallelNode extends THREE.Object3D {
+  constructor(private readonly cradle: THREE.Object3D) {
+    super();
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    this.rotation.x = this.cradle.rotation.x;
+    super.updateMatrixWorld(force);
+  }
+}
+
+/**
+ * İki uçlu bağlantının bir parçası (denge silindiri; Blender toplar_kit link): A dönen kısımda, B beşikte (dinlenme duruşunda).
+ * Gövde (rod false) A'da durur ve B'ye bakar; kol (rod true) beşikle B'nin yeni yerine gider, aynı açıyla döner. Beşiğin açısı her
+ * çizimde okunur: oyun, hangar ve görseller beşiği döndürmekle yetinir.
+ */
+class LinkNode extends THREE.Object3D {
+  private readonly psi0: number;
+
+  constructor(
+    private readonly cradle: THREE.Object3D,
+    private readonly A: THREE.Vector3,
+    private readonly B: THREE.Vector3,
+    private readonly rod: boolean,
+  ) {
+    super();
+    this.position.copy(rod ? B : A);
+    this.psi0 = Math.atan2(B.y - A.y, B.z - A.z);
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    const T = this.cradle.position;
+    const th = -this.cradle.rotation.x;
+    const dy = this.B.y - T.y;
+    const dz = this.B.z - T.z;
+    const c = Math.cos(th);
+    const s = Math.sin(th);
+    const by = T.y + dy * c + dz * s;
+    const bz = T.z - dy * s + dz * c;
+    this.rotation.x = this.psi0 - Math.atan2(by - this.A.y, bz - this.A.z);
+    if (this.rod) this.position.set(this.B.x, by, bz);
+    super.updateMatrixWorld(force);
+  }
+}
+
 function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const g = new THREE.Group();
   const yawG = new THREE.Group();
@@ -376,6 +445,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   /** Namlu ucu (beşik ekseninde) ve geri tepme. */
   const tip = new THREE.Vector3();
   let recoilLen = 0;
+  /** Dik atışta geri tepme (verilirse; boy yükselişle recoilLen'den buna iner: beşik dikken kama yere yaklaşır). */
+  let recoilHi = -1;
   let recoilBack = 0.1;
   const P = GUN_PAINT[w];
   const D = COL.steel;
@@ -894,24 +965,433 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       shellRack(base, 1.9, 0.0, -1.6, -0.8, 5, 0.055, 0.95);
       tip.set(0, 0.03, 5.0);
       recoilLen = 0.9;
+      recoilHi = 0.7;
       recoilBack = 0.6;
+      break;
+    }
+    // 2026-12-19'da eklenen on top: kaba ama tanınır modeller (Düşük kalite; ayrıntılı modeller Blender'da kuruluyor). Ölçüler veri
+    // dosyalarından ve fotoğraflardan; belgesiz ölçüler (muylu yüksekliği, kol açıları) fotoğraftan tahmin. +x topun solu (namlu +z).
+    case 'dshk': {
+      // DŞK 12,7 mm Kolesnikov sehpasında uçaksavar duruşu (1971 kılavuzu, şekil 120): iki ön ayak öne ve yana açık, arka ayak kilitli
+      // ve kürekli; sökülen tekerlek çifti yanda durur. Gövde ayakların tepesinde: üstte besleme tamburu, solda 50'lik kutu, arkada
+      // iki tutamak ve omuz dayanakları; kanatçıklı namlu, yassı ağız freni, büyük halka nişangâh. Gövde ve namlu koyu çelik
+      for (const [x, z] of [[0.62, 0.55], [-0.62, 0.55], [0, -0.95]]) beam(base, 0, 0.96, 0, x, 0.02, z, 0.05, P);
+      A(base, BOX, 0.2, 0.04, 0.14, 0, 0, -0.97, P, M);
+      A(base, CYL8, 0.07, 0.16, 0.07, 0, 0.86, 0, P, M);
+      barrel(base, 0.62, 0.02, -1.1, 0.27, -0.8, D);
+      for (const z of [-0.8, -0.24]) barrel(base, 0.06, 0.27, -1.1, 0.27, z, 0x2a2b2c);
+      A(yb, CYL8, 0.06, 0.14, 0.06, 0, 0.98, 0, D, M);
+      A(yb, BOX, 0.09, 0.08, 0.24, 0, 1.04, -0.04, P, M);
+      handwheel(yb, 0.08, 1.06, -0.14, 0.05);
+      pitchG.position.y = 1.16;
+      A(pb, BOXC, 0.11, 0.15, 0.56, 0, 0, -0.14, D, M);
+      pb.push(new THREE.CylinderGeometry(0.075, 0.075, 0.13, 10).rotateX(Math.PI / 2).translate(0, 0.12, 0), D, M);
+      A(pb, BOXC, 0.13, 0.2, 0.3, 0.16, -0.07, -0.1, 0x4d5a3c, M);
+      for (const s of [-1, 1]) A(pb, BOXC, 0.025, 0.11, 0.09, s * 0.05, -0.01, -0.47, D, M);
+      beam(pb, 0, -0.04, -0.42, 0, -0.1, -0.64, 0.025, D);
+      A(pb, BOXC, 0.42, 0.025, 0.025, 0, -0.1, -0.65, D, M);
+      for (const s of [-1, 1]) A(pb, BOXC, 0.05, 0.13, 0.1, s * 0.2, -0.1, -0.67, 0x3a3428, M);
+      barrel(pb, 0.48, 0.04, 0, 0, 0.14);
+      for (let k = 0; k < 5; k++) barrel(pb, 0.012, 0.055, 0, 0, 0.17 + k * 0.1);
+      barrel(pb, 0.5, 0.021, 0, 0, 0.62);
+      A(pb, BOXC, 0.11, 0.04, 0.09, 0, 0, 1.165, D, M);
+      ringSight(pb, 0, 0.13, 0.72, 0.11, 0.12);
+      A(pb, BOXC, 0.02, 0.08, 0.02, 0, 0.12, -0.3, D, M);
+      tip.set(0, 0, 1.21);
+      break;
+    }
+    case 'aa25j': {
+      // Type 96 25 mm ikiz, kara kaidesinde (O-47(N)-2 Ek B): 1 m'lik yuvarlak taban levhası, iri yuvarlak boşluklu uzun koni ayak.
+      // Dönen kısımda iki yan yanak ve iki yanda koltuk: solda yükseliş çarkı (nişancı), sağ sütunda dönüş çarkı; arkada iki yaylı
+      // dengeleyici. Beşikte yan yana iki top, üstlerinde dik duran 15'lik şarjörler; kollarda açık halka nişangâhlar; kalkan yok
+      A(base, CYL, 0.5, 0.04, 0.5, 0, 0, 0, P, M);
+      base.push(new THREE.CylinderGeometry(0.21, 0.4, 0.74, 12).translate(0, 0.41, 0), P, M);
+      for (let k = 0; k < 4; k++) {
+        const a = (k + 0.5) * (Math.PI / 2);
+        base.push(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 10).rotateX(Math.PI / 2 - 0.26).rotateY(a).translate(Math.sin(a) * 0.315, 0.4, Math.cos(a) * 0.315), 0x1c1d1e, M);
+      }
+      A(yb, CYL, 0.3, 0.06, 0.3, 0, 0.78, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.06, 0.55, 0.42, s * 0.36, 0.8, 0, P, M);
+        gunSeat(yb, s * 0.72, 0.55, -0.3, 0.35, P);
+        A(yb, BOX, 0.05, 0.36, 0.05, s * 0.2, 0.84, -0.4, D, M);
+      }
+      handwheel(yb, 0.46, 1.06, -0.2, 0.12);
+      A(yb, BOX, 0.08, 0.44, 0.08, -0.5, 0.8, -0.05, P, M);
+      handwheel(yb, -0.57, 1.16, -0.05, 0.12);
+      pitchG.position.y = 1.25;
+      A(pb, BOXC, 0.56, 0.1, 1.0, 0, -0.12, -0.05, P, M);
+      for (const s of [-1, 1]) {
+        A(rb, BOXC, 0.13, 0.17, 0.8, s * 0.15, 0.03, -0.12, D, M);
+        A(rb, BOXC, 0.05, 0.3, 0.22, s * 0.15, 0.27, -0.04, D, M);
+        barrel(rb, 0.4, 0.045, s * 0.15, 0.03, 0.28, D);
+        barrel(rb, 1.15, 0.022, s * 0.15, 0.03, 0.68);
+        taper(rb, 0.026, 0.042, 0.12, s * 0.15, 0.03, 1.83);
+        A(pb, BOXC, 0.26, 0.025, 0.025, s * 0.4, -0.05, 0.3, D, M);
+        ringSight(pb, s * 0.5, 0.15, 0.3, 0.1, 0.2);
+      }
+      ammoCrates(base, 1.1, 0, -1.0, 0.6, 2, 0.4, 0.22, 0.3);
+      tip.set(0, 0.03, 1.95);
+      recoilLen = 0.11;
+      recoilBack = 0.1;
+      break;
+    }
+    case 'aa37m': {
+      // 37 mm M1A2, M3A1 lafeti ateş duruşunda (TM 9-235, 1944 katalogu): alçak dört tekerlekli şasi yere inmiş, tekerlekler dönen
+      // dingil kollarında yerden kalkık; iki yana açılmış kollar ve ayakları, delikli sac döşeme, arkada çeki oku. Yuvarlak döner
+      // tabla, arka köşelerde iki koltuk, iki yanda kollar, V biçiminde yükselen iki nişangâh kolu ve dürbün başları. Beşik çerçevesi,
+      // altta geri getirici, kamanın arkasında besleme kutusu ve solda 10'luk tarak; geri tepen düz namlu (ağız freni yok)
+      A(base, BOXC, 1.05, 0.18, 4.3, 0, 0.13, 0, P, M);
+      A(base, BOXC, 0.95, 0.02, 4.1, 0, 0.23, 0, 0x4a4c30, M);
+      A(base, BOXC, 0.1, 0.08, 1.3, 0, 0.18, -2.75, D, M);
+      for (const s of [-1, 1]) {
+        A(base, BOXC, 1.5, 0.12, 0.22, s * 1.25, 0.1, 0, P, M);
+        jack(base, s * 1.95, 0, 0.17, 0.12, P);
+        for (const z of [-1.52, 1.52]) xDrum(base, 0.37, 0.15, s * 0.74, 0.46, z, 0x2a2b2c);
+      }
+      A(yb, CYL, 0.62, 0.08, 0.62, 0, 0.24, 0, D, M);
+      A(yb, BOX, 1.15, 0.05, 0.55, 0, 0.3, -0.75, P, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.08, 1.2, 0.55, s * 0.26, 0.3, 0.02, P, M);
+        gunSeat(yb, s * 0.58, 0.35, -0.82, 0.45, P);
+        handwheel(yb, s * 0.45, 0.95, -0.4, 0.13);
+        beam(yb, s * 0.32, 1.05, -0.25, s * 0.78, 1.55, -0.35, 0.04, P);
+        barrel(yb, 0.3, 0.06, s * 0.78, 1.6, -0.5, D);
+      }
+      pitchG.position.y = 1.38;
+      A(pb, BOXC, 0.3, 0.32, 1.25, 0, 0, -0.1, P, M);
+      barrel(pb, 0.95, 0.055, 0, -0.2, -0.35, D);
+      A(pb, BOXC, 0.2, 0.12, 0.32, 0, 0.22, -0.38, P, M);
+      A(pb, BOXC, 0.26, 0.03, 0.34, 0.24, 0.24, -0.38, D, M);
+      for (let k = 0; k < 5; k++) barrel(pb, 0.3, 0.019, 0.16 + k * 0.042, 0.27, -0.53, 0x8a7a44);
+      A(rb, BOXC, 0.16, 0.18, 0.55, 0, 0.04, -0.45, D, M);
+      taper(rb, 0.06, 0.048, 0.45, 0, 0.04, -0.17);
+      taper(rb, 0.046, 0.037, 1.55, 0, 0.04, 0.28);
+      tip.set(0, 0.04, 1.83);
+      recoilLen = 0.27;
+      recoilBack = 0.2;
+      break;
+    }
+    case 'aa57': {
+      // 57 mm S-60 ateş duruşunda: dört tekerlekli lafet vidalı ayaklara oturmuş (iki yana açılan kollar, önde ve arkada birer ayak),
+      // tekerlekler kalkık; arkada çeki oku. Döner tablada koltuklu platform (ortası açık: dik atışta kama arada iner); solda
+      // yükseliş, sağda dönüş çarkı; namlunun iki yanında nişan pencereli iki yüksek kalkan panosu. Beşikte solda 4'lük tarak
+      // tablası; geri tepen namlu: kalın yay kılıfı, ince uzun namlu, çok delikli ağız freni. Geri tepme boyu belgesiz (tahmin)
+      A(base, BOXC, 1.2, 0.26, 5.2, 0, 0.42, 0, P, M);
+      A(base, BOXC, 0.12, 0.1, 1.2, 0, 0.42, -3.15, D, M);
+      for (const z of [-2.5, 2.5]) jack(base, 0, z, 0.24, 0.3, P);
+      for (const s of [-1, 1]) {
+        A(base, BOXC, 1.6, 0.14, 0.24, s * 1.35, 0.36, 0.4, P, M);
+        jack(base, s * 2.1, 0.4, 0.24, 0.28, P);
+        for (const z of [-1.8, 1.8]) xDrum(base, 0.48, 0.24, s * 0.86, 0.6, z, 0x2a2b2c);
+      }
+      A(yb, CYL, 0.75, 0.08, 0.75, 0, 0.55, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.5, 0.06, 1.3, s * 0.5, 0.63, -0.45, P, M);
+        A(yb, BOX, 0.1, 1.0, 0.8, s * 0.3, 0.69, 0, P, M);
+        gunSeat(yb, s * 0.62, 0.69, -0.7, 0.45, P);
+        A(yb, BOX, 0.75, 1.5, 0.05, s * 0.6, 0.95, 0.62, P, M);
+        A(yb, BOXC, 0.22, 0.26, 0.06, s * 0.6, 2.05, 0.62, 0x1c1d1e, M);
+        handwheel(yb, s * 0.52, 1.25, -0.3, 0.17);
+      }
+      pitchG.position.y = 1.7;
+      A(pb, BOXC, 0.36, 0.36, 1.6, 0, 0, -0.2, P, M);
+      A(pb, BOXC, 0.34, 0.06, 0.72, 0.36, 0.1, -0.55, D, M);
+      for (let k = 0; k < 4; k++) barrel(pb, 0.6, 0.03, 0.24 + k * 0.07, 0.16, -0.85, 0x8a7a44);
+      A(rb, BOXC, 0.28, 0.3, 0.9, 0, 0.02, -0.6, D, M);
+      barrel(rb, 1.0, 0.11, 0, 0.02, -0.15, P);
+      taper(rb, 0.06, 0.045, 3.55, 0, 0.02, 0.85);
+      barrel(rb, 0.38, 0.07, 0, 0.02, 4.4, D);
+      for (const z of [4.46, 4.56, 4.66]) barrel(rb, 0.025, 0.074, 0, 0.02, z, 0x1c1d1e);
+      tip.set(0, 0.02, 4.78);
+      // Geri tepme 325–370 mm (kesit çizimi, "длина отката"); dikte biraz kısa
+      recoilLen = 0.35;
+      recoilHi = 0.33;
+      recoilBack = 0.2;
+      break;
+    }
+    case 'aa75j': {
+      // Type 88 75 mm ateş duruşunda: tekerlekler sökülmüş, beş uzun kol ve uçlarında uzun vidalı tesviye ayakları; ortada yüksek
+      // ayak. Dönen kısımda yanaklar, sağda dönüş çarkı ve yatay tapa ayar çarkı, solda yükseliş çarkı; delikli sac koltuklar. Beşik
+      // arkaya uzar (dik atışta ayağın arkasına iner); üstte öne taşan fren silindiri, iki yanda geri getiriciler. Kalkansız; geri
+      // tepen namlu: kılıf, ince uzun namlu, düz ağız (ağız freni yok). Kolların açısı ve muylu yüksekliği fotoğraftan tahmin
+      A(base, CYL, 0.5, 0.3, 0.5, 0, 0.12, 0, P, M);
+      for (let k = 0; k < 5; k++) {
+        const a = (k * Math.PI * 2) / 5;
+        A(base, BOXC, 0.14, 0.16, 2.3, Math.sin(a) * 1.55, 0.3, Math.cos(a) * 1.55, P, M, a);
+        jack(base, Math.sin(a) * 2.68, Math.cos(a) * 2.68, 0.2, 0.62, P);
+      }
+      base.push(new THREE.CylinderGeometry(0.2, 0.4, 0.7, 12).translate(0, 0.77, 0), P, M);
+      A(yb, CYL, 0.3, 0.08, 0.3, 0, 1.12, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.08, 0.75, 0.5, s * 0.24, 1.15, -0.3, P, M);
+        gunSeat(yb, s * 0.72, 0.62, -0.55, 0.38, P);
+      }
+      handwheel(yb, -0.42, 1.55, -0.1, 0.2);
+      yb.push(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 12).translate(-0.5, 1.3, 0.25), D, M);
+      handwheel(yb, 0.42, 1.55, -0.1, 0.18);
+      pitchG.position.set(0, 1.82, -0.45);
+      A(pb, BOXC, 0.3, 0.3, 2.1, 0, -0.04, -0.45, P, M);
+      barrel(pb, 2.0, 0.065, 0, 0.2, -0.75, D);
+      for (const s of [-1, 1]) barrel(pb, 1.5, 0.055, s * 0.17, 0.06, -0.7, D);
+      A(rb, BOXC, 0.26, 0.26, 0.42, 0, 0, -0.76, D, M);
+      taper(rb, 0.1, 0.085, 1.1, 0, 0, -0.55, P);
+      taper(rb, 0.07, 0.055, 2.2, 0, 0, 0.55);
+      shellRack(base, 0, 0, -2.2, 0, 4, 0.045, 0.75);
+      tip.set(0, 0, 2.75);
+      recoilLen = 1.39;
+      recoilHi = 0.59;
+      recoilBack = 0.6;
+      break;
+    }
+    case 'aa76': {
+      // 76 mm 3-K ateş duruşunda: artı biçimli platform (dört kutu kesitli kol, uçlarında uzun vidalı tesviye ayakları), ortada
+      // baklavalı sac döşeme ve menteşeli ayak. Dönen kısımda yanaklar, iki yanda koltuk ve el çarkları, veri alıcıları. Beşikte
+      // üstte bilezikli uzun geri getirici (içinde fren), arkada doldurma tablası. Kalkan ve ağız freni yok
+      for (const a of [0, Math.PI / 2]) A(base, BOXC, 5.3, 0.24, 0.42, 0, 0.3, 0, P, M, a);
+      A(base, CYL8, 1.25, 0.05, 1.25, 0, 0.42, 0, P, M);
+      for (const [x, z] of [[2.62, 0], [-2.62, 0], [0, 2.62], [0, -2.62]]) jack(base, x, z, 0.28, 0.55, P);
+      base.push(new THREE.CylinderGeometry(0.42, 0.6, 0.5, 16).translate(0, 0.72, 0), P, M);
+      A(yb, CYL, 0.66, 0.08, 0.66, 0, 0.96, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.1, 0.75, 1.3, s * 0.38, 1.0, -0.05, P, M);
+        gunSeat(yb, s * 0.95, 0.47, -0.4, 0.55, P);
+        handwheel(yb, s * 0.6, 1.32, -0.45, 0.17);
+        handwheel(yb, s * 0.6, 1.08, 0.2, 0.15);
+        dials(yb, s * 0.5, 1.4, 0.3, s, 2);
+      }
+      pitchG.position.y = 1.56;
+      A(pb, BOXC, 0.5, 0.45, 1.7, 0, 0, 0.05, D, M);
+      barrel(pb, 2.1, 0.085, 0, 0.36, -0.5, P);
+      for (const z of [-0.3, 0.5, 1.3]) barrel(pb, 0.08, 0.11, 0, 0.36, z, D);
+      A(pb, BOXC, 0.3, 0.08, 0.6, 0, -0.1, -1.15, P, M);
+      A(rb, BOXC, 0.4, 0.4, 0.4, 0, 0, -0.6, D, M);
+      taper(rb, 0.15, 0.13, 1.55, 0, 0, -0.4, P);
+      taper(rb, 0.1, 0.075, 2.5, 0, 0, 1.15);
+      barrel(rb, 0.08, 0.085, 0, 0, 3.65);
+      shellRack(base, 1.9, 0, 1.7, -0.7, 5, 0.05, 0.9);
+      tip.set(0, 0, 3.73);
+      recoilLen = 1.05;
+      recoilHi = 0.65;
+      recoilBack = 0.6;
+      break;
+    }
+    case 'aa100': {
+      // 100 mm KS-19 ateş duruşunda: dört tekerlekli platform (her köşede tek tekerlek), iki yana açılan kollar ve vidalı ayaklar,
+      // önde ve arkada birer ayak. Dönen kısımda yanaklar, sağda iki veri alıcısı ve el çarkları, arkada iki koltuk ve döşeme; önde
+      // namlunun iki yanında dış üst köşesi eğik iki düz kalkan levhası. Beşikte üstte iki silindir, altta öne uzanan iki silindir,
+      // arkada uzun doldurma tablası; geri tepen namlu: kılıf, uzun namlu, çok bölmeli uzun ağız freni. Muylu yüksekliği tahmin
+      A(base, BOXC, 1.5, 0.3, 5.6, 0, 0.5, 0, P, M);
+      for (const z of [-2.45, 2.45]) jack(base, 0, z, 0.3, 0.4, P);
+      for (const s of [-1, 1]) {
+        A(base, BOXC, 1.9, 0.18, 0.3, s * 1.6, 0.38, 0.3, P, M);
+        jack(base, s * 2.4, 0.3, 0.3, 0.32, P);
+        for (const z of [-1.95, 1.95]) xDrum(base, 0.5, 0.3, s * 0.95, 0.62, z, 0x2a2b2c);
+      }
+      A(yb, CYL, 0.95, 0.1, 0.95, 0, 0.65, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.12, 1.2, 1.6, s * 0.42, 0.75, -0.1, P, M);
+        yb.push(slab([[s * 0.25, 0], [s * 1.15, 0], [s * 1.15, 1.0], [s * 0.85, 1.4], [s * 0.25, 1.4]], 0.85, 0.06), P, M, 0, 0, 0.85, 0);
+        A(yb, BOX, 0.7, 0.05, 0.9, s * 0.62, 0.75, -1.2, P, M);
+        gunSeat(yb, s * 0.5, 0.75, -1.25, 0.45, P);
+      }
+      for (const z of [-0.55, -0.1]) {
+        dials(yb, -0.62, 1.35, z, -1, 1);
+        handwheel(yb, -0.72, 1.15, z, 0.16);
+      }
+      handwheel(yb, 0.62, 1.3, -0.4, 0.18);
+      pitchG.position.y = 1.9;
+      A(pb, BOXC, 0.62, 0.56, 2.3, 0, 0, -0.15, D, M);
+      for (const s of [-1, 1]) {
+        barrel(pb, 2.2, 0.085, s * 0.14, 0.42, -0.9, P);
+        barrel(pb, 1.3, 0.075, s * 0.16, -0.42, 0, D);
+      }
+      A(pb, BOXC, 0.34, 0.1, 1.1, 0, -0.08, -1.75, P, M);
+      A(rb, BOXC, 0.5, 0.5, 0.45, 0, 0.03, -0.93, D, M);
+      taper(rb, 0.18, 0.15, 1.8, 0, 0.03, -0.7, P);
+      taper(rb, 0.12, 0.09, 3.3, 0, 0.03, 1.1);
+      barrel(rb, 0.8, 0.15, 0, 0.03, 4.4, D);
+      for (const z of [4.55, 4.75, 4.95]) barrel(rb, 0.03, 0.155, 0, 0.03, z, 0x1c1d1e);
+      shellRack(base, 2.4, 0, -2.0, 0.6, 5, 0.06, 1.0);
+      tip.set(0, 0.03, 5.2);
+      recoilLen = 0.98;
+      recoilHi = 0.72;
+      recoilBack = 0.7;
+      break;
+    }
+    case 'aa113': {
+      // QF 4,5 inç Mk II sabit mevzide: betona cıvatalı kare tutucu levha, flanşlı silindir ayak. Dönen kısımda iki uzun yan yanak
+      // (muylular arkada), iki yanda nişancı basamakları ve el çarkları; arkası açık kalkan: dik yanlar, önde planda açılı iki yüz ve
+      // namlu yarığı, öne taşan düz tavan (dik atış için tavanda da yarık). Beşiğin arkasında, alçakta kollu karşı ağırlık; kamanın
+      // arkasında doldurma tablası. Muylu yüksekliği, kalkan ölçüleri ve geri tepme boyu belgesiz (tahmin)
+      A(base, BOX, 2.3, 0.08, 2.3, 0, 0, 0, D, M);
+      A(base, CYL, 0.95, 0.08, 0.95, 0, 0.08, 0, P, M);
+      A(base, CYL, 0.72, 0.62, 0.72, 0, 0.16, 0, P, M);
+      A(yb, CYL, 1.25, 0.06, 1.25, 0, 0.78, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.14, 1.45, 1.3, s * 0.42, 0.84, -0.15, P, M);
+        A(yb, BOX, 0.6, 0.05, 1.3, s * 0.95, 0.84, -0.4, P, M);
+        handwheel(yb, s * 0.62, 1.45, -0.5, 0.2);
+        A(yb, BOX, 0.06, 2.75, 2.6, s * 1.32, 0.78, -0.35, P, M);
+        A(yb, BOX, 1.16, 2.75, 0.06, s * 0.81, 0.78, 1.225, P, M, s * 0.495);
+        A(yb, BOX, 1.05, 0.06, 3.4, s * 0.825, 3.53, 0.05, P, M);
+      }
+      A(yb, BOX, 0.6, 0.06, 1.3, 0, 3.53, -1.0, P, M);
+      pitchG.position.set(0, 2.2, -0.35);
+      A(pb, BOXC, 0.62, 0.55, 1.6, 0, 0, 0.3, D, M);
+      beam(pb, 0, -0.25, -0.2, 0, -0.32, -0.85, 0.16, P);
+      A(pb, BOXC, 0.75, 0.55, 0.5, 0, -0.35, -1.0, P, M);
+      A(pb, BOXC, 0.32, 0.1, 0.8, 0, 0.05, -0.95, P, M);
+      A(rb, BOXC, 0.5, 0.5, 0.5, 0, 0.03, -0.3, D, M);
+      taper(rb, 0.19, 0.16, 1.9, 0, 0.03, -0.05, P);
+      taper(rb, 0.12, 0.09, 3.0, 0, 0.03, 1.85);
+      barrel(rb, 0.15, 0.1, 0, 0.03, 4.85);
+      shellRack(base, 2.6, 0, -2.2, 0.6, 5, 0.065, 1.1);
+      tip.set(0, 0.03, 5.0);
+      recoilLen = 0.8;
+      recoilBack = 0.7;
+      break;
+    }
+    case 'aa120': {
+      // 120 mm M1 ateş duruşunda (1944 katalogu, s. 216): artı biçimli dört kutu kesitli kol (uçtan uca ~10 m) ve tesviye ayakları,
+      // alçak ayak; çalışma platformu 0,91 m (ortası açık), muylular 2,01 m. Dönen kısımda yanaklar, iki yanda el çarkları ve veri
+      // alıcıları. Beşiğin önünde namlu desteği halkası, altta silindir; kamanın üstünde, sola kayık büyük doldurucu kutusu; ağız
+      // freni olmayan 7,4 m'lik namlu. Geri tepme boyu belgesiz (tahmin)
+      for (const a of [0, Math.PI / 2]) A(base, BOXC, 9.9, 0.4, 0.55, 0, 0.32, 0, P, M, a);
+      for (const [x, z] of [[4.85, 0], [-4.85, 0], [0, 4.85], [0, -4.85]]) jack(base, x, z, 0.4, 0.45, P);
+      base.push(new THREE.CylinderGeometry(0.95, 1.25, 0.55, 16).translate(0, 0.5, 0), P, M);
+      A(yb, CYL, 1.4, 0.1, 1.4, 0, 0.78, 0, D, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.16, 1.35, 2.0, s * 0.56, 0.88, -0.1, P, M);
+        A(yb, BOX, 1.0, 0.05, 2.4, s * 1.15, 0.88, -0.3, P, M);
+        handwheel(yb, s * 0.85, 1.5, -0.6, 0.24);
+        dials(yb, s * 0.78, 1.3, 0.35, s, 2);
+      }
+      pitchG.position.y = 2.01;
+      A(pb, BOXC, 0.72, 0.62, 2.4, 0, -0.03, -0.05, D, M);
+      barrel(pb, 0.2, 0.3, 0, 0, 1.15, P);
+      barrel(pb, 1.4, 0.13, 0, -0.42, -0.15, D);
+      A(pb, BOXC, 0.72, 0.62, 1.5, 0.24, 0.6, -0.65, P, M);
+      A(rb, BOXC, 0.62, 0.62, 0.55, 0, 0, -0.95, D, M);
+      taper(rb, 0.24, 0.2, 2.4, 0, 0, -0.68, P);
+      taper(rb, 0.16, 0.12, 4.99, 0, 0, 1.72);
+      shellRack(base, 3.0, 0, -2.6, 0.75, 5, 0.075, 1.25);
+      tip.set(0, 0, 6.71);
+      recoilLen = 1.0;
+      recoilHi = 0.55;
+      recoilBack = 0.8;
+      break;
+    }
+    case 'aa120j': {
+      // Type 3 12 cm sabit mevzide (O-56(N), şekil 25–30): beton kaide, üstünde dönen büyük köşeli top evi: dik yanlar, eğik ön levha
+      // ve namlu yarığı, kamanın üstünde tavan, arkası açık. Evin içinde yanaklar, solda iki ayarcı koltuğu ve el çarkları, sağda
+      // tapa ayar kutusu. Namlunun üstünde evden öne taşan iki büyük fren silindiri, altta sağa kayık geri getirici; düz ağızlı 6,7 m'lik
+      // namlu. Muylu yüksekliği ve evin ölçüleri belgesiz (tahmin)
+      A(base, CYL, 2.1, 0.3, 2.1, 0, 0, 0, COL.concrete, SURF.concrete);
+      A(base, CYL, 1.0, 0.5, 1.0, 0, 0.3, 0, P, M);
+      A(yb, CYL, 1.35, 0.08, 1.35, 0, 0.8, 0, D, M);
+      A(yb, BOX, 2.5, 0.05, 2.9, 0, 0.88, -0.25, P, M);
+      for (const s of [-1, 1]) {
+        A(yb, BOX, 0.16, 1.45, 1.4, s * 0.5, 0.93, -0.1, P, M);
+        yb.push(slab([[-1.7, 0], [1.2, 0], [1.2, 0.7], [0, 2.6], [-1.7, 2.6]], 0, 0.06).rotateY(-Math.PI / 2).translate(s * 1.28 + 0.03, 0.88, 0), P, M);
+        A(yb, BOX, 0.96, 0.7, 0.06, s * 0.8, 0.88, 1.2, P, M);
+        yb.push(new THREE.BoxGeometry(0.96, 2.25, 0.06).rotateX(-0.563).translate(s * 0.8, 2.53, 0.6), P, M);
+      }
+      A(yb, BOX, 2.62, 0.06, 1.7, 0, 3.48, -0.85, P, M);
+      for (const z of [-0.5, 0.3]) {
+        gunSeat(yb, 0.95, 0.93, z, 0.45, P);
+        handwheel(yb, 0.7, 1.6, z, 0.2);
+      }
+      A(yb, BOX, 0.45, 0.6, 0.5, -0.85, 0.93, -1.0, D, M);
+      handwheel(yb, -0.6, 1.3, -1.0, 0.15);
+      pitchG.position.set(0, 2.25, 0.25);
+      A(pb, BOXC, 0.7, 0.6, 2.0, 0, -0.05, -0.1, D, M);
+      for (const s of [-1, 1]) barrel(pb, 1.9, 0.1, s * 0.18, 0.38, -0.9, P);
+      barrel(pb, 1.2, 0.07, -0.12, -0.38, -0.6, D);
+      A(pb, BOXC, 0.34, 0.1, 0.9, 0, -0.1, -1.25, P, M);
+      A(rb, BOXC, 0.6, 0.6, 0.55, 0, 0, -0.72, D, M);
+      taper(rb, 0.22, 0.18, 2.2, 0, 0, -0.45, P);
+      taper(rb, 0.14, 0.11, 4.5, 0, 0, 1.75);
+      shellRack(base, 3.2, 0, -2.4, 0.6, 5, 0.07, 1.2);
+      tip.set(0, 0, 6.25);
+      recoilLen = 0.32;
+      recoilBack = 0.5;
       break;
     }
   }
   // Blender dokulu parçalar (yüklüyse ve isteniyorsa) kodla kurulanların yerine: aynı geometri, aynı grup ekseni
   const sk = baked ? bakedGun(w, mat) : null;
-  for (const [bt, grp, key] of [[base, g, 'base'], [yb, yawG, 'yaw'], [pb, pitchG, 'pitch'], [rb, recoilG, 'recoil']] as const) {
-    const geo = sk?.geos.get(key);
-    if (geo) grp.add(new THREE.Mesh(geo, sk!.mat));
-    else bt.build(grp, mat);
+  // Yeni hat: beşik ekseni ve namlu ucu modelin kendisinden (kodla kurulan modelinkinden farklı olabilir)
+  if (sk?.pivot && sk.tip) {
+    pitchG.position.copy(sk.pivot);
+    tip.copy(sk.tip);
   }
+  /** Yakın, orta, uzak görünüşün ağları (yalnız yeni hat; setGunLevel). */
+  const levels: THREE.Mesh[][] = [[], [], []];
+  for (const [bt, grp, key] of [[base, g, 'base'], [yb, yawG, 'yaw'], [pb, pitchG, 'pitch'], [rb, recoilG, 'recoil']] as const) {
+    if (!sk?.geos.get(key)) {
+      bt.build(grp, mat);
+      continue;
+    }
+    for (const [lv, k] of [[0, key], [1, `${key}orta`], [2, `${key}lod`]] as const) {
+      const geo = sk.geos.get(k);
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, sk.mat);
+      mesh.visible = lv === 0;
+      grp.add(mesh);
+      levels[lv].push(mesh);
+    }
+  }
+  // Bağlantılar (denge silindirleri): gövde ve kol dönen kısma, beşiğin açısına göre duruş (LinkNode)
+  sk?.links.forEach((ln, i) => {
+    for (const [rod, key] of [[false, `la${i}`], [true, `lb${i}`]] as const) {
+      const node = new LinkNode(pitchG, ln.A, ln.B, rod);
+      for (const [lv, k] of [[0, key], [1, `${key}orta`], [2, `${key}lod`]] as const) {
+        const geo = sk.geos.get(k);
+        if (!geo) continue;
+        const mesh = new THREE.Mesh(geo, sk.mat);
+        mesh.visible = lv === 0;
+        node.add(mesh);
+        levels[lv].push(mesh);
+      }
+      yawG.add(node);
+    }
+  });
+  sk?.pars.forEach((P, i) => {
+    const node = new ParallelNode(pitchG);
+    node.position.copy(P);
+    for (const [lv, k] of [[0, `lp${i}`], [1, `lp${i}orta`], [2, `lp${i}lod`]] as const) {
+      const geo = sk.geos.get(k);
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, sk.mat);
+      mesh.visible = lv === 0;
+      node.add(mesh);
+      levels[lv].push(mesh);
+    }
+    yawG.add(node);
+  });
   const muzzle = new THREE.Object3D();
   muzzle.position.copy(tip);
   recoilG.add(muzzle);
   pitchG.add(recoilG);
   yawG.add(pitchG);
-  Object.assign(g.userData, { yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, recoilLen, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk });
+  const bg = sk?.geos.get('base');
+  if (bg && !bg.boundingSphere) bg.computeBoundingSphere();
+  Object.assign(g.userData, {
+    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
+    lods: levels[1].length || levels[2].length ? levels : null, lv: 0, radius: Math.max(bg?.boundingSphere?.radius ?? 0, tip.length() * 0.6, 1),
+  });
   return g;
+}
+
+/** Dokulu topun görünüşü: 0 yakın, 1 orta, 2 uzak (aaGun userData.lods; yoksa hiçbir şey yapmaz). */
+export function setGunLevel(u: Record<string, unknown>, lv: number): void {
+  const lods = u.lods as THREE.Mesh[][] | null;
+  if (!lods || u.lv === lv) return;
+  u.lv = lv;
+  lods.forEach((list, i) => {
+    for (const m of list) m.visible = i === lv;
+  });
 }
 
 /**
@@ -923,6 +1403,13 @@ export function recoilAt(t: number, len: number, back: number): number {
   if (t < 0.05) return len * (t / 0.05);
   const u = (t - 0.05) / back;
   return len * (1 - u) * (1 - u);
+}
+
+/** Topun bu yükselişteki geri tepme boyu (userData'dan): recoilHi verilmişse yükselişin sinüsüyle ona iner. */
+export function recoilLenAt(u: Record<string, unknown>, pitch: number): number {
+  const lo = u.recoilLen as number;
+  const hi = (u.recoilHi as number | undefined) ?? -1;
+  return hi < 0 ? lo : lo + (hi - lo) * Math.max(0, Math.sin(pitch));
 }
 
 let showcaseMat: THREE.Material | null = null;
@@ -1913,6 +2400,8 @@ export class StructureView {
   /** Yangın noktaları (yapı merkezine göre x, z): duman ayrı sütunlar hâlinde buralardan yükselir. */
   firePts: [number, number][] | null = null;
   private mountSig = '';
+  /** Topların görünüş seçiminin son zamanı (sn; setGunLevel). */
+  private gunLodT = -1;
   private mountGroup = new THREE.Group();
   private sensorGroup = new THREE.Group();
   private radarDish: THREE.Object3D | null = null;
@@ -3016,8 +3505,23 @@ export class StructureView {
       } else {
         u.recoilT += simDt;
       }
-      (u.recoil as THREE.Object3D).position.z = -recoilAt(u.recoilT, u.recoilLen, u.recoilBack);
+      (u.recoil as THREE.Object3D).position.z = -recoilAt(u.recoilT, recoilLenAt(u, m.pitch), u.recoilBack);
     });
+    // Dokulu topların görünüşü ekrandaki boyuna göre (yakın, orta, uzak); video kaydında hep yakın
+    const now = performance.now() / 1000;
+    if (baked && now - this.gunLodT >= 0.25) {
+      this.gunLodT = now;
+      const ppm = archView.pxPerM;
+      for (const gun of this.mountGroup.children) {
+        const u = gun.userData;
+        if (!u.lods) continue;
+        const px = ppm === Infinity ? Infinity : ((u.radius as number) * ppm) / Math.max(1, gun.getWorldPosition(_parkW).distanceTo(archView.cam));
+        const was = u.lv as number;
+        const near = gunNearPx();
+        const lv = px > (was === 0 ? near * 0.85 : near) ? 0 : px > (was <= 1 ? GUN_MID_PX * 0.85 : GUN_MID_PX) ? 1 : 2;
+        setGunLevel(u, lv);
+      }
+    }
     if (this.rangefinder && aa.mounts[0]) this.rangefinder.rotation.y = Math.PI / 2 - aa.mounts[0].yaw;
   }
 

@@ -64,6 +64,8 @@ const INK: Record<NodeState, 'done' | 'active' | 'avail' | 'locked'> = { done: '
  * yarım saniyede bir yeniden çizildiği için maskeyle boyamak telefonda pahalı olurdu.
  */
 const planUrl = (kind: 'ac' | 'gun', id: string, st: NodeState): string => `${import.meta.env.BASE_URL}uretim/plan/${kind}-${id}-${INK[st]}.webp`;
+/** Siluet dosyası henüz üretilmemiş (yeni) silahta kırık resim simgesi yerine boş yer. */
+const NO_IMG = ` onerror="this.style.visibility='hidden'"`;
 
 /** Şerit dolgusu: üretim satırları gibi soldan sağa koyu yeşilden siyaha. */
 const LANE_DEFS = '<defs><linearGradient id="rb-lane"><stop offset="0" stop-color="#2b4f3f"/><stop offset=".22" stop-color="#1a2e25"/><stop offset=".6" stop-color="#101a16"/><stop offset="1" stop-color="#090c0b"/></linearGradient></defs>';
@@ -375,7 +377,7 @@ function reqBlock(r: Research, t: TechNode): string {
     const ok = r.done.has(id);
     const busy = r.isActive(id) || r.isQueued(id);
     return `<button class="ds-req ${ok ? 'ok' : busy ? 'busy' : ''}" data-act="rsel" data-id="${id}">
-      ${q.specId ? `<img src="${planUrl('ac', q.specId, stateOf(r, q))}" alt="">` : gunOf(q) ? `<img src="${planUrl('gun', gunOf(q)!.id, stateOf(r, q))}" alt="">` : `<span class="ri">${q.cat ? CAT_ICONS[q.cat] : q.kind === 'radar' ? '◉' : '◎'}</span>`}
+      ${q.specId ? `<img src="${planUrl('ac', q.specId, stateOf(r, q))}" alt="">` : gunOf(q) ? `<img src="${planUrl('gun', gunOf(q)!.id, stateOf(r, q))}" alt=""${NO_IMG}>` : `<span class="ri">${q.cat ? CAT_ICONS[q.cat] : q.kind === 'radar' ? '◉' : '◎'}</span>`}
       <span>${esc(techName(q))}</span><small>${ok ? '✓' : busy ? L('sırada', 'queued') : '✗'}</small></button>`;
   }).join('')}</div>`;
 }
@@ -442,7 +444,7 @@ function techDossier(r: Research, t: TechNode, w: World, team: number): string {
   const where = t.kind === 'mod' ? `${esc(CAT_NAMES[t.cat!])} · ${esc(ERA_NAMES[t.era])}${t.nation ? ` · ${L('ülkeye özel', 'national')}` : ''}` : t.kind === 'aa' ? esc(AA_GROUP_NAMES[t.group!]) : L('İhbar ve komuta', 'Warning and control');
   const gun = gunOf(t);
   return `
-    <div class="ds-head">${gun ? `<img class="ds-gun" src="${planUrl('gun', gun.id, st)}" alt="">` : `<span class="ds-ic">${t.cat ? CAT_ICONS[t.cat] : t.kind === 'aa' ? '◎' : '◉'}</span>`}<div><h3>${esc(t.name)}</h3><div class="muted small">${gun ? `${esc(originName(gun.origin))} · ${gun.year} · ${esc(AA_CLASS_LABEL[gun.cls])}` : where}</div></div></div>
+    <div class="ds-head">${gun ? `<img class="ds-gun" src="${planUrl('gun', gun.id, st)}" alt=""${NO_IMG}>` : `<span class="ds-ic">${t.cat ? CAT_ICONS[t.cat] : t.kind === 'aa' ? '◎' : '◉'}</span>`}<div><h3>${esc(t.name)}</h3><div class="muted small">${gun ? `${esc(originName(gun.origin))} · ${gun.year} · ${esc(AA_CLASS_LABEL[gun.cls])}` : where}</div></div></div>
     <div class="ds-stamp ${st}">${esc(stamp(r, t, st))}</div>
     ${st === 'active' ? bar(progressOf(r, t) * 100, 'var(--warn)') : ''}
     ${t.effect ? `<div class="ds-eff">${esc(t.effect)}</div>` : ''}
@@ -567,7 +569,7 @@ function defenseBoard(r: Research, sel: string | null): string {
     const st = stateOf(r, t);
     const g = gunOf(t);
     const prog = st === 'active' ? `<i class="cp-bar" style="width:${(progressOf(r, t) * 100).toFixed(0)}%"></i>` : '';
-    const img = g ? `<img src="${planUrl('gun', g.id, st)}" alt="">` : `<span class="cp-ic">${t.kind === 'radar' ? '◉' : t.group === 'tahkimat' ? '⛨' : '◎'}</span>`;
+    const img = g ? `<img src="${planUrl('gun', g.id, st)}" alt=""${NO_IMG}>` : `<span class="cp-ic">${t.kind === 'radar' ? '◉' : t.group === 'tahkimat' ? '⛨' : '◎'}</span>`;
     const sub = g ? `${g.year} · ${esc(ORIGIN_SHORT[g.origin] ?? originName(g.origin))}` : esc(t.effect ?? '');
     return `<div class="cp def ${st} ${t.id === sel ? 'sel' : ''}" style="left:${p.x}px;top:${p.y}px" data-act="rsel" data-id="${t.id}" title="${esc(t.name)}">
       ${img}<div class="cp-t"><b>${esc(t.name)}</b><small>${sub}</small></div>

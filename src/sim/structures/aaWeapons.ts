@@ -7,15 +7,16 @@ import { L } from '../../i18n';
 import * as dm from '../dmath';
 
 export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' | 'aa88' | 'aa90' | 'aa41' | 'aa128'
-  | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105';
+  | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105'
+  | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j';
 
 /** Hangardaki sınıf. */
 export type AAClass = 'hafif' | 'orta' | 'agir';
 
 export const AA_CLASS_NAMES: Record<AAClass, { name: string; sub: string }> = {
-  hafif: { name: L('Hafif', 'Light'), sub: L('makineli, 20 mm', 'machine gun, 20 mm') },
-  orta: { name: L('Orta', 'Medium'), sub: '37–40 mm' },
-  agir: { name: L('Ağır', 'Heavy'), sub: '85–128 mm' },
+  hafif: { name: L('Hafif', 'Light'), sub: L('makineli, 20–25 mm', 'machine gun, 20–25 mm') },
+  orta: { name: L('Orta', 'Medium'), sub: '37–57 mm' },
+  agir: { name: L('Ağır', 'Heavy'), sub: '75–128 mm' },
 };
 
 export const AA_CLASS_ORDER: AAClass[] = ['hafif', 'orta', 'agir'];
@@ -218,6 +219,131 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 0.18, muzzleVel: 880, damage: 95, dispersion: 0, kind: 'flak', burstRadius: 32, caliber: 'cannon',
     installTime: 90, rank: 7, medium: true, cost: 9450, slew: 8,
   },
+
+  // 2026-12-19'da eklenen on top (veri ve kaynaklar: airDefense.ts başı). Kaynaksız değerler "tahmin" diye yazıldı. Hasar ve parça
+  // yarıçapı öteki topların eğrisinden (mermi kütlesiyle), ağır toplarda `aim` 0,87: denge değerleri.
+
+  // DŞK M1938 12,7 mm (26 Şubat 1939'da kabul edildi), Kolesnikov lafeti uçaksavar sehpası durumunda: tekerlek ve kalkan sökülür,
+  // ön ayaklar açılır, omuz desteği ve halka nişangâh takılır (1971 Sovyet el kitabı). Dakikada 540–600 seri, 80 nişanlı; 50'lik
+  // kayış topun üstündeki kutuda; B-32 mermisi 48,3 g, 830–850 m/sn; uçağa etkili menzil 1.600 m; mürettebat 3. Tavan kaynakta yok:
+  // eğik menzil alındı. Kutu değiştirme süresi (6 sn) ve dönüş hızı (elle serbest nişan, M2 gibi) tahmin. Oyunun M2'si kayışla durmadan
+  // atar; DŞK'nın 50'lik kutusu araya bekleme koyduğu için ondan zayıf (sıra 1'in altında), ucuzdur
+  dshk: {
+    id: 'dshk', name: L('DŞK 12,7 mm', 'DShK 12.7 mm'), short: L('12,7 mm (DŞK)', '12.7 mm (DShK)'), requires: 'hd_dshk', range: 1600, ceiling: 1600, cls: 'hafif',
+    desc: L('Sovyetlerin ağır makinelisi. Uçaksavar mevzisinde tekerlekli lafeti sehpaya dönüşür; nişancı omuz desteğine yaslanıp onu elle çevirir. 50’lik kayışı beş saniyede biter, kutu değişirken susar; M2 kadar uzun seri atamaz ama ucuzdur.',
+      'The Soviet heavy machine gun. In an anti-aircraft position its wheeled mount becomes a tripod and the gunner swings it by hand, leaning into a shoulder rest. Its 50-round belt is gone in five seconds and it falls silent while the box is changed, so it cannot fire as long as the M2, but it is cheap.'),
+    origin: 'Sovyetler Birliği', year: 1939, bore: 12.7, shellKg: 0.048, dragC: 0.17, mag: 50, reload: 6, crew: 3,
+    rate: 9.5, muzzleVel: 840, damage: 1.5, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 20, rank: 0.9, medium: false, cost: 400, slew: 60,
+  },
+  // Type 96 25 mm ikiz (1936, Hotchkiss'ten geliştirildi), betona oturan kara ayağında. ABD Deniz Teknik Misyonu O-47(N)-2 (1946):
+  // namlu başına dakikada 220 seri, 15'lik şarjörle ~110 pratik; 250 g mermi, 900 m/sn; en büyük etkili menzil 3.000 m; ikizin
+  // mürettebatı 7. Kendini imha eden izli mermi 7–12 sn'de (3.000–4.100 m) patlar; tavan ~3.000 m (Japonca kaynak). Elle dönüş
+  // 13°/sn, yükseliş 9°/sn (Yamamoto 2002; başka kitapta 15 ve 12). Şarjör değiştirme süresi pratik hızdan çıkar (iki namlu 220/dk)
+  aa25j: {
+    id: 'aa25j', name: L('Type 96 25 mm ikiz', 'Type 96 25 mm twin'), short: '2×25 mm', requires: 'hd_25j', range: 3000, ceiling: 3000, cls: 'hafif', barrels: 2,
+    desc: L('Japon donanmasının hafif uçaksavar topu; karada havaalanlarının asıl savunmasıydı. Mermisi 20 mm’ninkinden ağırdır ve 3 km’ye ulaşır; ama 15’lik şarjörler sık değişir ve elle çevrilen ikiz lafet hızla geçen uçağa yetişemez.',
+      'The Japanese navy’s light anti-aircraft gun and the main defence of airfields ashore. Its shell is heavier than a 20 mm round and reaches 3 km, but the 15-round magazines need frequent changing and the hand-cranked twin mount cannot keep up with a fast crossing aircraft.'),
+    origin: 'Japonya', year: 1936, bore: 25, shellKg: 0.25, mag: 30, reload: 4.1, crew: 7,
+    rate: 7.33, muzzleVel: 900, damage: 11, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 35, rank: 2.8, medium: false, cost: 2000, slew: 13,
+  },
+  // 37 mm M1A2, M3A1 lafetinde (1940): TM 9-235 (1944): dakikada 120 seri, 10'luk tarak (ateş kesilmeden sürülür), M54 mermisi
+  // 0,608 kg, 792 m/sn; kendini imha uzaklığı yatayda 3.722 m, dikeyde 3.621 m (FM 44-2: izli ~8 sn, ~3.200 m); mürettebat 7
+  // (FM 4-140). Pratik hız kaynakta yok: FM 44-2 "40 mm ile hemen hemen aynı" diyor (80–100), tarak payı ~90'a göre (tahmin).
+  // Dönüş: M5 yöneticisinin izleme sınırı 20°/sn (topun güçle sürme hızı kaynakta yok)
+  aa37m: {
+    id: 'aa37m', name: L('37 mm M1A2', '37 mm M1A2'), short: L('37 mm (M1A2)', '37 mm (M1A2)'), requires: 'hd_37m', range: 3700, ceiling: 3600, cls: 'orta', clip: true,
+    desc: L('ABD ordusunun Bofors’tan önceki orta uçaksavar topu. 10’luk taraklar ateş kesilmeden sürülür. 1940’ın sonunda İngiliz Kerrison hesaplayıcısı ve yağ basınçlı sürme motorları eklendi; Bofors 1943’te yeterince üretilince onun yerini aldı.',
+      'The US Army’s medium anti-aircraft gun before the Bofors. Its 10-round clips are fed without stopping the fire. At the end of 1940 it gained the British Kerrison predictor and hydraulic laying motors; once the Bofors was in full production in 1943, it took its place.'),
+    origin: 'ABD', year: 1940, bore: 37, shellKg: 0.608, mag: 10, reload: 1.7, crew: 7,
+    rate: 2, muzzleVel: 792, damage: 23, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
+    installTime: 45, rank: 3.9, medium: true, cost: 2300, slew: 20,
+  },
+  // 57 mm S-60 (AZP-57; Ocak 1950'de kabul edildi): dakikada 105–120 seri, 70 pratik; 4'lük taraklar yatay tablaya elle konur; OR-281
+  // parçalı-izli mermi 2,8 kg, 1.000 m/sn; eğik menzil batarya hesaplayıcısıyla (PUAZO) 6.000 m, kendi nişangâhıyla 5.500 m; tavan
+  // 4.000 m (başka kaynakta 5.000); mürettebat 7. Kendini imha 13–17 sn (yalnız bugünkü Sırp üretimi; sürüklenme modelinde 6.000 m
+  // ~13 sn). Dönüş 24°/sn zayıf kaynaktan (Çin kopyası Type 59). Tarak payı pratik hızdan çıkar
+  aa57: {
+    id: 'aa57', name: L('57 mm S-60', '57 mm S-60'), short: '57 mm', requires: 'hd_57', range: 6000, ceiling: 4000, cls: 'orta', clip: true,
+    desc: L('1950’de kabul edilen Sovyet orta topu; 37 mm’lik 61-K’nın yerini aldı. 2,8 kg’lık mermisi 1.000 m/sn ile çıkar, batarya hesaplayıcısıyla 6 km’ye kadar etkilidir. Dört tekerlekli lafeti krikolarla yere oturur, namluyu elektrikli motorlar çevirir.',
+      'The Soviet medium gun adopted in 1950 to replace the 37 mm 61-K. Its 2.8 kg shell leaves the muzzle at 1,000 m/s and is effective out to 6 km with the battery director. Its four-wheeled carriage settles on jacks and electric motors lay the barrel.'),
+    origin: 'Sovyetler Birliği', year: 1950, bore: 57, shellKg: 2.8, mag: 4, reload: 1.43, crew: 7,
+    rate: 2, muzzleVel: 1000, damage: 45, dispersion: 0.007, kind: 'tracer', burstRadius: 14, caliber: 'cannon',
+    installTime: 55, rank: 5.4, medium: true, cost: 4400, slew: 24,
+  },
+  // Type 88 75 mm (1928), tekerlekleri sökülmüş, beş kollu ayak ve krikolar üstünde. Japanese Field Artillery (ABD, 1944), TM-E 30-480:
+  // 6,53 kg Type 90 mermisi (Type 89 zaman tapası, 30 sn), 720 m/sn; dakikada en çok 15–20; en yüksek tavan 9.100 m. Tapanın erişebildiği
+  // yükseklik ~8.870 m (ABD balistik çizelgesi, 1945): menzil o. Japon ordusunun verisi (1946): etkili yükseklik 7.000 m (kuralla da
+  // ~7.070). Mürettebat yalnız Vikipedi'de (12): yazılmadı. Kaynaktaki dönüş hızı (tam tur 5 dk) akla yatmıyor: dönüş tahmin
+  aa75j: {
+    id: 'aa75j', name: L('Type 88 75 mm', 'Type 88 75 mm'), short: '75 mm', requires: 'hd_75j', range: 8900, ceiling: 7000, cls: 'agir',
+    desc: L('Japon ordusunun standart ağır uçaksavar topu; havaalanlarının çoğunu bu korurdu. Beş kollu ayağının üstünde elle nişan alınır. 6,5 kg’lık mermisi ve 7 km’lik etkili tavanıyla yüksekten gelen ağır bombardıman uçaklarına güç yetişir.',
+      'The Japanese army’s standard heavy anti-aircraft gun, guarding most airfields. It is laid by hand on its five outriggers. With a 6.5 kg shell and a 7 km effective ceiling it can barely reach heavy bombers flying high.'),
+    origin: 'Japonya', year: 1928, bore: 75, shellKg: 6.53, mag: 0, reload: 0, aim: 0.87,
+    rate: 0.29, muzzleVel: 720, damage: 49, dispersion: 0, kind: 'flak', burstRadius: 20, caliber: 'cannon',
+    installTime: 55, rank: 5.5, medium: true, cost: 3400, slew: 12,
+  },
+  // 76 mm 3-K (obr. 1931, 1932'de kabul; Rheinmetall tasarımından): Traube (1946): 6,61 kg mermi (T-5 zaman tapası), 813 m/sn, en yüksek
+  // tavan 9.500 m; dakikada 15 (en çok 20); mürettebat 7 (1941 savaş tüzüğü). Etkili tavan 8.500 m: 1943 atış cetvelleri (yalnız Rusça
+  // Vikipedi üzerinden; kural 7.700 verirdi). 4.700'den çok üretildi. Haç biçimli platform; tek dingilli yürüyüş takımı ateşte sökülür.
+  // Elle nişan; dönüş tahmin (52-K gibi)
+  aa76: {
+    id: 'aa76', name: L('76 mm 3-K', '76 mm 3-K'), short: '76 mm', requires: 'hd_76', range: 9500, ceiling: 8500, cls: 'agir',
+    desc: L('Alman Rheinmetall tasarımından geliştirilen Sovyet ağır topu; 4.700’den fazla üretildi, 1941’de Kızıl Ordu’da 3.800’ü vardı. Haç biçimli platformuyla yere oturur, mermiler elle sürülür. 85 mm’lik 52-K’dan hafif mermi atar ama tavanı ona yakındır.',
+      'A Soviet heavy gun developed from a German Rheinmetall design. More than 4,700 were built, and in 1941 the Red Army had 3,800 of them. It sits on a cross-shaped platform and is loaded by hand. Its shell is lighter than the 85 mm 52-K’s, but its ceiling is close.'),
+    origin: 'Sovyetler Birliği', year: 1932, bore: 76.2, shellKg: 6.61, mag: 0, reload: 0, crew: 7, aim: 0.87,
+    rate: 0.25, muzzleVel: 813, damage: 49, dispersion: 0, kind: 'flak', burstRadius: 20, caliber: 'cannon',
+    installTime: 60, rank: 5.6, medium: true, cost: 3600, slew: 12,
+  },
+  // 100 mm KS-19 (obr. 1947; 2 Mart 1948'de kabul edildi; KS-19M 1951'den birliklerde): 15,6 kg O-415 mermisi, 900 m/sn; dakikada
+  // 14–15 (en çok 16); mermi elle sürülür (mekanik doldurma ve tapa ayarı 1955'teki KS-19M2'de); VM-30 tapasıyla en yüksek tavan
+  // 12.700 m, etkili tavan belgelenmemiş: kuralla 10.900 m; mürettebat 7; KS-19M'de PUAZO'dan GSP-100 hidrolik nişan. 1948–55
+  // arasında 10.151 adet. Dönüş hızı kaynakta yok: tahmin
+  aa100: {
+    id: 'aa100', name: L('100 mm KS-19', '100 mm KS-19'), short: '100 mm', requires: 'hd_100', range: 12700, ceiling: 10900, cls: 'agir',
+    desc: L('1948’de kabul edilen Sovyet ağır topu; 1955’e dek 10.000’den fazla üretildi. 15,6 kg’lık mermisinin tapası 12,7 km’ye kadar ayarlanır. KS-19M’de namluyu batarya hesaplayıcısına bağlı hidrolik motorlar çevirir; mermi yine elle sürülür.',
+      'The Soviet heavy gun adopted in 1948; more than 10,000 were built by 1955. The fuze of its 15.6 kg shell can be set for heights up to 12.7 km. On the KS-19M hydraulic motors linked to the battery director lay the barrel, though the rounds are still loaded by hand.'),
+    origin: 'Sovyetler Birliği', year: 1948, bore: 100, shellKg: 15.6, mag: 0, reload: 0, crew: 7, aim: 0.87,
+    rate: 0.25, muzzleVel: 900, damage: 70, dispersion: 0, kind: 'flak', burstRadius: 26, caliber: 'cannon',
+    installTime: 75, rank: 6.82, medium: true, cost: 7000, slew: 12,
+  },
+  // QF 4,5 inç Mk II, kara ayağında (Eylül 1937'de kabul, ilk top Şubat 1939'da mevzide; asıl çap 4,45 inç = 113 mm): 24,7 kg HE Mk 1C
+  // mermisi, 732 m/sn; 1940'taki elektrikli tokmakla dakikada 8, Makineli Tapa Ayarlayıcı No 10 ile 10 (burada 9); en yüksek tavan
+  // 13.400 m (44.000 ft); etkili tavan 10.500 m (34.500 ft; 1942 ABD el kitabı 30.000 ft). Betondaki tutucuya cıvatalı, arkası açık çelik
+  // kalkanlı. Mürettebat kaynakta yok. Kara ayağının dönüş hızı kaynakta yok: tahmin
+  aa113: {
+    id: 'aa113', name: L('QF 4,5 inç', 'QF 4.5-inch'), short: '113 mm', requires: 'hd_113', range: 13400, ceiling: 10500, cls: 'agir',
+    desc: L('Kraliyet Donanması’nın topu; kara ordusu onu betondaki sabit bir ayağa, arkası açık bir çelik kalkanın içine koydu. İlk top 1939’da mevziye girdi, Londra’nın çevresinde sekiz toplu bataryaları vardı. 25 kg’lık mermisi 3,7 inçinkinin iki katına yakındır, ama dakikada ancak 8–10 atış yapar.',
+      'A Royal Navy gun that the army set on a fixed concrete mounting inside an open-backed steel shield. The first was emplaced in 1939, and some sites around London had eight guns. Its 25 kg shell weighs nearly twice as much as the 3.7-inch’s, but it fires only 8–10 rounds a minute.'),
+    origin: 'Birleşik Krallık', year: 1939, bore: 113, shellKg: 24.7, mag: 0, reload: 0, aim: 0.87,
+    rate: 0.15, muzzleVel: 732, damage: 92, dispersion: 0, kind: 'flak', burstRadius: 31, caliber: 'cannon',
+    installTime: 85, rank: 6.85, medium: true, cost: 7500, slew: 10,
+  },
+  // 120 mm M1 (1944'te standart; geliştirme Haziran 1939): Catalog of Standard Ordnance Items (1944), TM 9-1901, FM 44-4 (1945): M73
+  // mermisi 22,7 kg, 945 m/sn; tokmağa bağlı otomatik tapa ayarlayıcıyla dakikada 10; en yüksek dikey menzil 17.512 m; tapanın (30 sn)
+  // sınırladığı ortalama en büyük etkili eğik menzil 16.000 yd (~14.600 m): menzil o. Etkili tavan belgelenmemiş: kural bu eğik menzile
+  // uygulandı (tahmin). 550 adet üretildi. Mürettebat kaynakta yok; hidrolik güçle sürme, dönüş hızı tahmin
+  aa120: {
+    id: 'aa120', name: L('120 mm M1', '120 mm M1'), short: '120 mm', requires: 'hd_120', range: 14600, ceiling: 12800, cls: 'agir',
+    desc: L('ABD’nin çok yüksekten gelen bombardıman uçaklarına karşı yaptığı ağır top. 22,7 kg’lık mermiyi elektrikli tokmak sürer, tapayı ona bağlı makine ayarlar; dakikada 10 atış yapar. Çok ağır ve karmaşık olduğu için ancak 550 adet üretildi.',
+      'The US heavy gun built against bombers flying very high. A power rammer loads its 22.7 kg shell and a setter geared to it sets the fuze; it fires 10 rounds a minute. Being very heavy and complex, only 550 were built.'),
+    origin: 'ABD', year: 1944, bore: 120, shellKg: 22.7, mag: 0, reload: 0, aim: 0.87,
+    rate: 0.167, muzzleVel: 945, damage: 87, dispersion: 0, kind: 'flak', burstRadius: 30, caliber: 'cannon',
+    installTime: 90, rank: 6.9, medium: true, cost: 9000, slew: 10,
+  },
+  // Type 3 12 cm (1943; donanmanın 12,7 cm Type 89 topundan geliştirildi), betondaki sabit mevzide, büyük çelik muhafazayla. ABD Deniz
+  // Teknik Misyonu O-56(N) (1946): 860 m/sn, dakikada 15 (batarya personeli 30 dedi), en yüksek tavan 13.990 m; tokmak, tabla dönerken
+  // tapa ayarı. O-44 (Japon ordusunun verisi, 1946): etkili yükseklik 12.000 m. Mermi 23,4 kg (ikincil kaynak; Japon tablosu dolgusuz
+  // 19,3 kg). Üretim 120–157. Mürettebat kaynakta yok; hidrolik güçle sürme, dönüş hızı tahmin
+  aa120j: {
+    id: 'aa120j', name: L('Type 3 12 cm', 'Type 3 12 cm'), short: L('120 mm (Type 3)', '120 mm (Type 3)'), requires: 'hd_120j', range: 14000, ceiling: 12000, cls: 'agir',
+    desc: L('Japon ordusunun 1943’te kabul ettiği sabit ağır top; Tokyo, Osaka ve Kobe’yi korudu. Mermiyi tokmak sürer, tapa doldurma tablası dönerken kendiliğinden ayarlanır; etkili yüksekliği 12 km’dir. Ancak 120–160 adet üretildi.',
+      'A fixed heavy gun adopted by the Japanese army in 1943; it defended Tokyo, Osaka and Kobe. A power rammer loads the shell and the fuze is set as the loading tray swings in; its effective height is 12 km. Only 120–160 were built.'),
+    origin: 'Japonya', year: 1943, bore: 120, shellKg: 23.4, mag: 0, reload: 0, aim: 0.87,
+    rate: 0.25, muzzleVel: 860, damage: 89, dispersion: 0, kind: 'flak', burstRadius: 30, caliber: 'cannon',
+    installTime: 90, rank: 6.95, medium: true, cost: 9600, slew: 10,
+  },
 };
 
 /**
@@ -257,5 +383,7 @@ export function flightTime(w: AAWeaponDef, s: number): number {
 }
 
 export const AA_WEAPON_ORDER: AAWeaponId[] = [
-  'mg', 'aa20', 'oerlikon', 'mg4', 'aa20q', 'aa37', 'aa61k', 'aa40', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa128',
+  'mg', 'dshk', 'aa20', 'oerlikon', 'mg4', 'aa25j', 'aa20q',
+  'aa37', 'aa37m', 'aa61k', 'aa40', 'aa57',
+  'aa75j', 'aa76', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
 ];

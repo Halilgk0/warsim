@@ -15,3 +15,6 @@ dist-erken
 launcher/node_modules
 launcher/dist
 launcher/dist-erken
+
+# Blender betiklerinin Python önbelleği
+__pycache__/

@@ -329,12 +329,15 @@ export class BattleSound {
         const fresh = m.lastFire > since && m.lastFire <= w.time;
         const when = now + h.delay;
         if (wd.kind === 'flak') {
-          if (fresh) sound.play('aa_heavy', 'world', { gain: h.gain * (m.weapon === 'aa128' ? 1 : 0.85), rate: m.weapon === 'aa128' ? 0.85 : m.weapon === 'aa105' ? 0.9 : 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when, important: true });
+          // 110 mm ve üstü (12,8 cm, 12 cm'ler, 4,5 inç) daha pes ve gür, 100–105 mm biraz pes; gerisi her atışta hafif farklı
+          const big = wd.bore >= 110;
+          if (fresh) sound.play('aa_heavy', 'world', { gain: h.gain * (big ? 1 : 0.85), rate: big ? 0.85 : wd.bore >= 100 ? 0.9 : 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when, important: true });
         } else if (wd.medium) {
           if (!fresh) return;
           if (!gunReady('c37')) this.need('gun:c37', () => wantGuns('c37'));
-          if (gunShot('c37', h, when, 1, wd.bore >= 40 ? 0.96 : 1.03)) this.used.set('gb_c37', now);
-          else sound.play('aa_pom', 'world', { gain: h.gain, rate: m.weapon === 'aa40' ? 1 : 1.06, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when });
+          // 57 mm (S-60) daha pes
+          if (gunShot('c37', h, when, 1, wd.bore >= 50 ? 0.9 : wd.bore >= 40 ? 0.96 : 1.03)) this.used.set('gb_c37', now);
+          else sound.play('aa_pom', 'world', { gain: h.gain, rate: m.weapon === 'aa40' ? 1 : wd.bore >= 50 ? 0.92 : 1.06, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when });
         } else if (w.time - m.lastFire < 0.35) {
           const fam = gunFamOf({ name: `${wd.bore} mm`, caliber: wd.caliber });
           const n = wd.barrels ?? 1;

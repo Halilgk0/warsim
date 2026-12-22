@@ -2,6 +2,9 @@
 // UV açılıp dokulanır (boya aşınması, kir, yuvarlanmış kenar normali, ortam gölgesi). Yalnız ayrıntılı modelde (Orta ve
 // Yüksek kalite, hangar vitrini); Düşükte kodla boyanmış model. Dosyalar public/top: <top>.glb (Draco; base, yaw, pitch,
 // recoil parçaları kendi grup ekseninde), _albedo/_normal/_aos.webp. Silah ilk kez çizilince yüklenir (uçaklar gibi).
+// 2026-12-19 yeni hat (tools/blender/toplar.py: Blender'da sıfırdan kurulan ayrıntılı model): dosyada 'muzzle' düğümü var. Beşik
+// ekseni 'pitch' düğümünün yerinden, namlu ucu 'muzzle'dan okunur (kodla kurulan modelden farklı olabilir); her parçanın orta
+// (-orta) ve uzak (-lod) görünüşü de dosyadadır (structures.ts ekrandaki boyuna göre seçer); _aos G kanalı parlaklık (metal kipi).
 import type * as THREE from 'three';
 import type { AAWeaponId } from '../sim/structures/aaWeapons';
 import { archBakedMaterial } from './arch';
@@ -10,7 +13,26 @@ import { bakedTexture, gltf } from './models';
 interface GunSkin {
   geos: Map<string, THREE.BufferGeometry>;
   maps: { albedo: THREE.Texture; normal: THREE.Texture; ao: THREE.Texture };
+  /** Yeni hat: beşik ekseni (topun kökünde) ve namlu ucu (beşik ekseninde); eski dosyada yok. */
+  pivot: THREE.Vector3 | null;
+  tip: THREE.Vector3 | null;
+  /** Yeni hat: _aos G kanalı parlaklık. */
+  metal: boolean;
+  /** Yeni hat: iki uçlu bağlantılar (denge silindirleri): A dönen kısımda, B beşikte (dinlenme duruşunda; parçalar la<i>, lb<i>). */
+  links: { A: THREE.Vector3; B: THREE.Vector3 }[];
+  /** Yeni hat: beşikle aynı açıyla dönen parçaların eksenleri (dönen kısımda; parçalar lp<i>). */
+  pars: THREE.Vector3[];
 }
+
+/** Dokulu topun parçaları: yakın (anahtar parça adı), orta (+'orta') ve uzak (+'lod') görünüşler; yoksa yalnız yakın. */
+export type BakedGun = {
+  geos: Map<string, THREE.BufferGeometry>;
+  mat: THREE.Material;
+  pivot: THREE.Vector3 | null;
+  tip: THREE.Vector3 | null;
+  links: { A: THREE.Vector3; B: THREE.Vector3 }[];
+  pars: THREE.Vector3[];
+};
 
 const skins = new Map<AAWeaponId, GunSkin>();
 const loads = new Map<AAWeaponId, Promise<void>>();
@@ -50,9 +72,27 @@ async function load(w: AAWeaponId): Promise<void> {
   g.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    geos.set((m.name || m.parent?.name || '').replace(/[^A-Za-z]/g, ''), m.geometry);
+    // Ad: parça (base, yaw, pitch, recoil, la0, lb0…) + görünüş ('orta', 'lod'); yükleyicinin eklediği _1 gibi ekler atılır
+    geos.set((m.name || m.parent?.name || '').replace(/_\d+$/, '').replace(/[^A-Za-z0-9]/g, ''), m.geometry);
   });
-  skins.set(w, { geos, maps: { albedo, normal, ao } });
+  const muzzle = g.scene.getObjectByName('muzzle');
+  const pitch = g.scene.getObjectByName('pitch');
+  const pivot = muzzle && pitch ? pitch.position.clone() : null;
+  const tip = muzzle && pivot ? muzzle.position.clone().sub(pivot) : null;
+  const links: { A: THREE.Vector3; B: THREE.Vector3 }[] = [];
+  for (let i = 0; ; i++) {
+    const a = g.scene.getObjectByName(`la${i}`);
+    const b = g.scene.getObjectByName(`lb${i}`);
+    if (!a || !b) break;
+    links.push({ A: a.position.clone(), B: b.position.clone() });
+  }
+  const pars: THREE.Vector3[] = [];
+  for (let i = 0; ; i++) {
+    const p = g.scene.getObjectByName(`lp${i}`);
+    if (!p) break;
+    pars.push(p.position.clone());
+  }
+  skins.set(w, { geos, maps: { albedo, normal, ao }, pivot, tip, metal: !!muzzle, links, pars });
   version++;
 }
 
@@ -60,12 +100,12 @@ async function load(w: AAWeaponId): Promise<void> {
 const mats = new WeakMap<THREE.Material, Map<AAWeaponId, THREE.Material>>();
 
 /** Yüklüyse topun dokulu parçaları ve yapının malzemesinden türeyen dokulu malzeme. */
-export function bakedGun(w: AAWeaponId, src: THREE.Material): { geos: Map<string, THREE.BufferGeometry>; mat: THREE.Material } | null {
+export function bakedGun(w: AAWeaponId, src: THREE.Material): BakedGun | null {
   const sk = skins.get(w);
   if (!sk) return null;
   let per = mats.get(src);
   if (!per) mats.set(src, (per = new Map()));
   let mat = per.get(w);
-  if (!mat) per.set(w, (mat = archBakedMaterial(src, sk.maps)));
-  return { geos: sk.geos, mat };
+  if (!mat) per.set(w, (mat = archBakedMaterial(src, sk.maps, 0.5, 0, false, sk.metal)));
+  return { geos: sk.geos, mat, pivot: sk.pivot, tip: sk.tip, links: sk.links, pars: sk.pars };
 }
