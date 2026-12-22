@@ -49,7 +49,7 @@ const JOBS = {
   chk1: { src: 1, lang: 'tr', dlg: 1 },
   chk2: { src: 2, lang: 'tr', dlg: 2, file: FILE.erken },
   tr1: { src: 1, mark: 'link', linkBox: { x: 14, y: 139, w: 47, h: 16 } },
-  tr2e: { src: 2, mark: 'run' },
+  tr2e: { src: 2, mark: 'run', swapFile: FILE.erken }, // kaynaktaki ad 1.0.0'ın; güncel sürümün adı yazılır
   tr2a: { src: 2, mark: 'run', swapFile: FILE.ana },
   en1: { src: 1, lang: 'en', dlg: 1, mark: 'link' },
   en2e: { src: 2, lang: 'en', dlg: 2, file: FILE.erken, mark: 'run' },
