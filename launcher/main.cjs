@@ -12,7 +12,7 @@
 // Güncelleme: açılışta, oyun kapanıp launcher'a dönünce ve launcher boşta açık dururken (pencereye dönülünce ya da görünürken)
 // son kontrolden RECHECK_MS geçtiyse. Bu sonuncusu sessiz: yeni sürüm yoksa ekranda bir şey değişmez, Oyna kapanmaz.
 // Denemede: WSB_URL (ör. http://localhost:5329) başka sunucu, WSB_DATA başka veri klasörü, WSB_DEVTOOLS=1 geliştirici araçları,
-// WSB_RECHECK_MS yeniden kontrol aralığı.
+// WSB_RECHECK_MS yeniden kontrol aralığı, WSB_RETRY_MS hatalı güncellemenin yeniden deneme aralıkları (virgüllü, ms).
 
 const { app, BrowserWindow, protocol, net, ipcMain, shell, dialog, Menu, screen, session } = require('electron');
 const path = require('node:path');
@@ -32,6 +32,11 @@ const DEVTOOLS = !app.isPackaged || process.env.WSB_DEVTOOLS === '1';
 const LAUNCHER_URL = `${ORIGIN}/__launcher/index.html`;
 /** Launcher boşta açıkken güncellemeye yeniden bakma aralığı (2026-12-22). */
 const RECHECK_MS = Number(process.env.WSB_RECHECK_MS) || 10 * 60 * 1000;
+/**
+ * Güncelleme hatayla biterse kendiliğinden yeniden denenir, bu aralıklarla (1.0.2): site yayınlanırken birkaç dakika bazı dosyalar
+ * inmeyebiliyor (eski sürüm hâlâ yayılıyor), dosya başına kısa denemeler buna yetmiyor. Başarı ya da elle deneme sayacı sıfırlar.
+ */
+const RETRY_MS = (process.env.WSB_RETRY_MS || '20000,40000,60000').split(',').map(Number).filter((n) => n > 0);
 
 app.setName(NAME);
 app.setPath('userData', path.join(DATA, 'profil'));
@@ -100,6 +105,8 @@ const state = {
   built: files.built,
   launcher: app.getVersion(),
   newLauncher: null,
+  /** Hatalı güncelleme birazdan kendiliğinden yeniden denenecek. */
+  retrying: false,
   playing: false,
   site: ORIGIN,
   edition: EDITION,
@@ -142,16 +149,42 @@ function pauseDownload() {
 
 let lastCheck = 0;
 let checking = false;
+let retryTimer = null;
+let retryCount = 0;
+
+function cancelRetry() {
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  state.retrying = false;
+}
+
+/** Hatayla biten güncellemeyi bir süre sonra kendiliğinden yeniden dene (en çok RETRY_MS kadar kez). */
+function scheduleRetry() {
+  if (retryTimer || retryCount >= RETRY_MS.length) return;
+  const ms = RETRY_MS[retryCount++];
+  state.retrying = true;
+  log(`güncelleme ${Math.round(ms / 1000)} sn sonra yeniden denenecek (${retryCount}/${RETRY_MS.length})`);
+  push();
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    state.retrying = false;
+    if (state.phase === 'error' && !gameWin) check(true);
+    else push();
+  }, ms);
+}
 
 /** Güncelleme kontrolü ve indirme. quiet: launcher boşta açıkken yapılan yeniden kontrol; yeni sürüm yoksa durum değişmez. */
 async function check(quiet = false) {
   if (checking || files.busy || gameWin) return;
+  cancelRetry();
   checking = true;
   try {
     await runCheck(quiet);
   } finally {
     checking = false;
   }
+  if (state.phase === 'error') scheduleRetry();
+  else if (state.phase === 'ready') retryCount = 0;
   if (state.phase === 'paused' && resumeAsked) {
     resumeAsked = false;
     check();
@@ -485,6 +518,7 @@ ipcMain.handle('wsb:durum', (e) => (fromLauncher(e) ? state : null));
 ipcMain.handle('wsb:oyna', (e) => {
   if (!fromLauncher(e)) return false;
   if (!['ready', 'online', 'offline'].includes(state.phase) && !(state.phase === 'error' && files.ready)) return false;
+  cancelRetry();
   openGame();
   return true;
 });
@@ -496,10 +530,14 @@ ipcMain.handle('wsb:devam', (e) => {
   return true;
 });
 ipcMain.handle('wsb:yeniden', (e) => {
-  if (fromLauncher(e)) check();
+  if (!fromLauncher(e)) return;
+  retryCount = 0;
+  check();
 });
 ipcMain.handle('wsb:dogrula', async (e) => {
   if (!fromLauncher(e) || files.busy || gameWin || checking) return false;
+  cancelRetry();
+  retryCount = 0;
   state.phase = 'verifying';
   state.progress = { done: 0, total: files.have.size };
   push();

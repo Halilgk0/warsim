@@ -103,7 +103,7 @@ function renderWho() {
   } else if (acc) {
     who.innerHTML = `<span class="av">?</span><div><b>${L('Hesabın açık', 'Logged in')}</b><small>${L('Kayıtların bulutta', 'Your saves are in the cloud')}</small></div>`;
   } else {
-    who.innerHTML = `<span class="av guest"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div><b>${L('Misafir', 'Guest')}</b><small>${L('Oyunda giriş yapınca kayıtların buluta gider', 'Log in in the game to keep your saves in the cloud')}</small></div>`;
+    who.innerHTML = `<span class="av guest"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div><b>${L('Misafir', 'Guest')}</b><small>${L('Oyunda giriş yapınca kayıtların buluta gider', 'Log in from the game to keep your saves in the cloud')}</small></div>`;
   }
 }
 
@@ -387,11 +387,15 @@ function renderState() {
       status.classList.add('bad');
       st.textContent = L('Güncelleme tamamlanmadı', 'The update did not finish');
       if (s.version) {
-        sub.textContent = L('Bazı dosyalar inmedi. Önceki sürümle oynayabilirsin.', 'Some files did not download. You can play the previous version.');
+        sub.textContent = s.retrying
+          ? L('Bazı dosyalar inmedi, birazdan yeniden denenecek. Önceki sürümle oynayabilirsin.', 'Some files did not download; trying again shortly. You can play the previous version.')
+          : L('Bazı dosyalar inmedi. Önceki sürümle oynayabilirsin.', 'Some files did not download. You can play the previous version.');
         play.disabled = false;
         retry.hidden = false;
       } else {
-        sub.textContent = L('Bazı dosyalar inmedi. Biraz sonra yeniden dene.', 'Some files did not download. Try again in a moment.');
+        sub.textContent = s.retrying
+          ? L('Bazı dosyalar inmedi, birazdan yeniden denenecek.', 'Some files did not download; trying again shortly.')
+          : L('Bazı dosyalar inmedi. Biraz sonra yeniden dene.', 'Some files did not download. Try again in a moment.');
         play.disabled = false;
         play.classList.add('soft');
         play.textContent = L('Yeniden dene', 'Try again');
