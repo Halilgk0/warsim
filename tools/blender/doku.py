@@ -165,7 +165,8 @@ STYLES = {
     'sbd': dict(scheme='plain', top=0x5C6F83, under=0xC7C9C4, demarc=-0.15, soft_demarc=True, cowl=1.3, fabric=('elev', 'rud')),
     'sb2c': dict(scheme='plain', top=0x2D3B58, sides=0x50637C, under=0xE2E3DE, demarc=0.45, sdemarc=-0.45, cowl=1.0, fin_upper=0.0),
     'f6f': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, cowl=1.0, spec=0.5),
-    'f4u': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, cowl=0.9, spec=0.5),
+    'f4u': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, cowl=0.9, spec=0.5, wear=0.75, cowl_wear=0.35,
+                walkway=(1.62, 1.82, -0.15), walk_both=True, fold=2.25, fin_cap=(1.84, 2.19, 0.15, -4.888, 0.8, -0.3166)),
     'f8f': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, cowl=1.2, spec=0.5),
     'ad4': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, cowl=0.9, spec=0.5),
 }
@@ -1406,8 +1407,10 @@ if RK not in LEGACY:
         col = np.where((fus2 & (z2 > ST['nose_col'][0]) & (z2 < Z1 + 0.02))[..., None], lin(ST['nose_col'][1]), col)
     if ST.get('walkway'):
         # Kanat kökünde siyah kaymaz basma yeri (walkway: açıklıkta x0, x1), hücumdan firara üst yüz; pürüzlü, mat
-        wk0, wk1 = ST['walkway']
+        wk0, wk1 = ST['walkway'][:2]
         wkm = wg2 & (np.abs(x2) > wk0) & (np.abs(x2) < wk1) & (ny2 > 0.2)
+        if len(ST['walkway']) > 2:
+            wkm &= z2 < ST['walkway'][2]  # üçüncü öğe: yalnız bu z'nin gerisi (F4U: veterin üçte birinden firara)
         col = np.where(wkm[..., None], lin(0x1C1D1F) * (0.8 + 0.4 * fbm(x2 * 30, y2 * 30, z2 * 30, 2))[..., None], col)
     if ST.get('stripes'):
         # Siyah-beyaz tanıma şeritleri (Kore'deki İngiliz ve Avustralya donanma uçakları): kanatta açıklıkta (x0, x1), gövdede
@@ -1429,6 +1432,12 @@ if RK not in LEGACY:
         ec_ = lin(0x262524) * (1 - sn_[..., None]) + lin(0x6E675E) * sn_[..., None]
         ec_ *= (0.7 + 0.3 * np.clip((zf2 - z2) / el_, 0, 1))[..., None]  # borulara yakın kısım daha isli
         col = np.where(epm[..., None], ec_, col)
+    if ST.get('fin_cap'):
+        # Dikey kuyruğun tepesinde hücum kenarında açık renkli dielektrik kapak (F4U-4; fin_cap: alt ve üst y, alttaki genişlik,
+        # hücum kenarı çizgisi z = za + kz·(y − ya)): alt kenarı yatay, tepeye doğru hücum kenarında sivrilir
+        fy0, fy1, fw, fza, fya, fkz = ST['fin_cap']
+        fcm = fin2 & (y2 > fy0) & (y2 < fy1) & (z2 > fza + fkz * (y2 - fya) - fw * (fy1 - y2) / (fy1 - fy0) - 0.01)
+        col = np.where(fcm[..., None], lin(0xC6C3B4) * (0.9 + 0.15 * fbm(x2 * 9, y2 * 9, z2 * 9, 2))[..., None], col)
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]
