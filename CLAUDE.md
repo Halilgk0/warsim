@@ -1111,7 +1111,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     2026-12-21: biten görev hangar anahtarı, anahtarla günlük mağazadan görünüm; hesapta bekleyen anahtar ya da bugünkü ilerleme; düğme Günlük görevler
     penceresini açar, misafire giriş orada; görsel `public/news/reklam-gorev.webp`, hangarda kızaklı B-17E; görevler kapalı sitede atlanır), destekçi paketi,
     arkadaşlarla oyna (`friends`, 2026-12-21: oda kur, en çok 5 taraf, "Şimdi gir", ayrılanın üssü 24 saat korumada; görsel `reklam-arkadas.webp`, ışıklı iki
-    Spitfire; düğme yalnız kapatır), sandbox için iki tanıtım
+    Spitfire; düğme yalnız kapatır), bilgisayar uygulaması (`desktop`, 2026-12-22: yalnız bilgisayardaki tarayıcıda, `desktopAd`: uygulamanın
+    kendisinde, Play uygulamasında, dokunmatik cihazda ve Mac'te yok; görsel launcher, dile göre `reklam-masaustu(-en).webp`; düğme `/indir/`'i
+    yeni sekmede açar), sandbox için iki tanıtım
     (aşağıda), geri bildirim
     (katkı puanı, rütbe), yeni harita Kanyonlar (2026-12-03'ten beri herkese açık, satın almaya yönlendirmez), ansiklopedi (görselde rastgele bir uçak, düğme ana sayfayı açar); reklam ağı ve veri toplama yok. Ekranı kaplar, arka plan buğulu, en çok 10 sn; ücretsiz oyuncu 5 sn sonra, destekçi (1. seviye ve üstü)
     hemen kapatır. Maça girişte (harekât başlatma ya da kayıt açma, yükleme bitince), maçtan çıkışta ve gerçek oynama süresiyle 30 dk'da bir
