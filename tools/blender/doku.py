@@ -62,8 +62,9 @@ STYLES = {
                  le=0xD8A23A, le_span=(0.1, 0.48), le_w=0.04),
     'ki84': dict(scheme='plain', top=0x4F4D36, under=0xA9AD9A, demarc=-0.3, soft_demarc=True, cowl=0.9, fabric=('ail', 'elev', 'rud'), spec=0.3,
                  antiglare=(-0.65, 2.04, 0x1E2228), antiglare_ny=0.8, le=0xD8A23A, le_span=(0.12, 0.5), le_w=0.04),
-    # Blenheim IV (1940, Bomber Command): üst Dark Earth / Dark Green, altı Night; gövdede ayrım alçakta
-    'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=-0.45, fabric=('ail', 'elev', 'rud'), walk_both=True),
+    # Blenheim IV (1940–41, gündüz bombardımanı): üst Dark Earth / Dark Green, altı Sky; gövdede ayrım alçakta, kaportada ortanın
+    # biraz altında, burnun camın altındaki kısmı Sky; yıpranmış boya, basma yeri yalnız sol kanat kökünde (siyah)
+    'blenheim': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0xC4C8A4, demarc=-0.45, ndemarc=-0.15, fabric=('ail', 'elev', 'rud'), wear=0.35),
     # RAF 1941 sonrası gündüz avcısı: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky göbek ve gövde bandı, sarı hücum kenarı
     'typhoon': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, cowl=0.4, fabric=('elev', 'rud'), band=0xC4C8A4, spinner=0xC4C8A4, le=0xD8A23A),
     # Tempest V (1944): Typhoon'unkiyle aynı gündüz avcısı boyası; kaporta yakıt deposu bölmesinin önünden (motor 0,56 m önde);
@@ -181,7 +182,10 @@ STYLES.update({
     # Me 262 (A-1a ve U4): üstte RLM 81 / 82 püskürtme, gövde ve nacelle yanları ile dikey kuyruk RLM 76 üstünde sık 81/82 benekleri
     'me262': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.35, ndemarc=0.35, sy=0.0, feather=0.06, cell=1.4,
                   fin_upper=0.0, mottle=(0x5C5644, 0x4B5B3C)),
-    'he162': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.0, sy=0.0, feather=0.06, cell=1.2),
+    # He 162 A-2 (1945): üstte RLM 81 / 82, gövde ve motor yanları ile dikey kuyruklar düz RLM 76 (ayrım yüksekte); kanat ahşap
+    # (perçinsiz kontrplak); gövde ve kaporta dikişleri gerçek yerlerinde (aşağıda he162 bloğu: frame 99 genel çerçeveleri kapatır)
+    'he162': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.2,
+                  fin_upper=0.0, wood_wing=True, wear=0.3, frame=99),
     'ar234': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.3, ndemarc=-0.1, sy=0.0, feather=0.06, cell=1.6, walk_both=True),
     # Meteor F.3: Ocean Grey / Dark Green, Medium Sea Grey alt, Sky gövde bandı, sarı hücum kenarı
     # Meteor F.8: yüksek hız gümüşü (1950–55), burunda parlama önleyici yok
@@ -1020,6 +1024,45 @@ else:
     H -= 0.00016 * RG * rivet_row(z, np.mod(y, 0.2) - 0.1, 0.04, offs=(0.0,)) * rud * ~fabric
     for msk, coord in ((tailplane, ax), (fin, y)):
         H -= 0.00016 * RG * rivet_row(coord, np.mod(z + 10, 0.26) - 0.13, 0.04, offs=(0.0,)) * msk
+if KIND == 'he162':
+    # Gövde ve motor kaportasının dikişleri fotoğraflardaki yerlerinde (burun kapağı 3,37; kaporta 0,72 / −0,67 / −1,17): gövdede
+    # perçin sırası, kaportada Dzus vidaları
+    podm = fus & (y > 0.7) & (ax < 0.42) & (z > -1.95) & (z < 1.46)
+    for zf in (3.37, 2.4, 1.85, 1.33, 0.72, 0.29, -0.2, -0.67, -1.17, -1.8, -2.5, -3.27, -4.02, -4.43):
+        d = z - zf
+        g = seam(d) * fus
+        H -= 0.0005 * SG * g
+        cav = np.maximum(cav, g)
+        H -= 0.00016 * RG * rivet_row(arc, d, 0.036) * fus * ~podm
+        a_ = np.mod(arc, 0.1) - 0.05
+        ring = np.clip(1 - np.abs(np.sqrt(a_ * a_ + (d - 0.016) ** 2) - 0.0055 * RS) / (0.0018 * RS), 0, 1) * podm
+        H -= 0.0003 * SG * ring
+        cav = np.maximum(cav, ring * 0.6)
+    # Kanat kökünün üstünde yakıt deposu kapağı (oval, ~0,3 × 0,95 m) ve içinde dolum kapağı; dış kanatta iki yuvarlak kapak
+    for s_ in (1, -1):
+        dx_, dz_ = s_ * x - 0.72, z - 0.12
+        f_ = (dx_ / 0.15) ** 2 + (dz_ / 0.47) ** 2 - 1
+        e_ = f_ / np.maximum(2 * np.sqrt(dx_ ** 2 / 0.15 ** 4 + dz_ ** 2 / 0.47 ** 4), 1e-3)
+        m_ = wing & (ny > 0.3) & (s_ * x > 0)
+        g = seam(e_) * m_
+        H -= 0.0006 * SG * g
+        cav = np.maximum(cav, g)
+        for (cx_, cz_, r_) in ((0.75, -0.22, 0.035), (1.33, 0.23, 0.045), (1.94, 0.02, 0.035)):
+            rr = np.sqrt((s_ * x - cx_) ** 2 + (z - cz_) ** 2)
+            ring = np.clip(1 - np.abs(rr - r_) / (0.004 * RS), 0, 1) * m_
+            H -= 0.0004 * SG * ring
+            cav = np.maximum(cav, ring * 0.7)
+    # Takım kapakları kapalıyken (uçuşta) karındaki çevreleri: ana kapaklar menteşe yanda y −0,16, iç kenar x ±0,16, ön z 0,27,
+    # arka z −1,18; burun kapağı x −0,07…0,12, z 2,7…3,56 (models.ts salamanderGear)
+    dz_ = (z < 0.274) & (z > -1.184)
+    g = seam(y + 0.16) * fus * (ax > 0.25) * (np.abs(ny) < 0.6) * dz_
+    g = np.maximum(g, seam(ax - 0.16) * fus * (y < -0.2) * dz_)
+    g = np.maximum(g, (seam(z - 0.27) + seam(z + 1.18)) * fus * (y < -0.155) * (ax > 0.156))
+    nz_ = (z < 3.564) & (z > 2.696)
+    g = np.maximum(g, np.maximum(seam(x - 0.12), seam(x + 0.07)) * fus * (y < -0.25) * nz_)
+    g = np.maximum(g, (seam(z - 3.56) + seam(z - 2.7)) * fus * (y < -0.25) * (x < 0.124) * (x > -0.074))
+    H -= 0.0006 * SG * g
+    cav = np.maximum(cav, g)
 
 # ---------------------------------------------------------------- normal haritası (teğet uzayı; v ters)
 def nb(a, axis, d):
@@ -1271,6 +1314,26 @@ else:
     upper = np.where(wg2, np.clip((y2 - wyd + 0.005) / 0.012, 0, 1), upper)
     upper = np.where(tp2, np.clip((y2 - np.interp(np.abs(x2), TR[:, 0], TR[:, 1]) + 0.004) / 0.008, 0, 1), upper)
     upper = np.where(fin2, ST.get('fin_upper', 1.0), upper)
+    if KIND == 'blenheim':
+        # Burnun camın altındaki metal kısmı (bomba nişancısı pencereleri, FN.54) Sky: ayrım cam eşiğinin hemen altında,
+        # kabinin önünde (z 2,1–2,4) gövdenin kuralına geçer
+        sill2 = np.interp(z2, HZ[:, 0], HZ[:, 4])
+        wn = np.clip((z2 - 2.1) / 0.3, 0, 1)
+        upper = np.where(fus2, upper * (1 - wn) + np.minimum(upper, np.clip((y2 - sill2 + 0.01) / 0.03, 0, 1)) * wn, upper)
+        # Kaportanın altındaki karbüratör ağzı kaportanın alt yarısıyla Sky
+        upper = np.where((np.abs(np.abs(x2) - 2.42) < 0.2) & (y2 < -0.42) & (z2 > 1.45) & (z2 < 2.4), 0.0, upper)
+    if KIND == 'he162':
+        # BMW 003: giriş dudağının önü ve içi aşınmış (çıplak metal), arka bölüm motorun boyasız çelik gövdesi; ikisi de benek
+        # almaz (renkleri aşağıda)
+        HE_R = np.sqrt(x2 ** 2 + (y2 - 1.085) ** 2)
+        HE_LIP = fus2 & (y2 > 0.7) & (((z2 > 1.36) & (z2 < 1.45)) | ((z2 > 0.95) & (z2 <= 1.36) & (HE_R < 0.31)))
+        HE_AFT = fus2 & ~fin2 & (z2 < -1.17) & (z2 > -1.9) & (y2 > 0.72)
+        upper = np.where(HE_LIP | HE_AFT, 1.0, upper)
+        # Aşağı kıvrık kanat uçları kanadın düzleminin altında kalıyor (kanat kuralıyla üstleri de alt renk oluyordu): üst ve alt
+        # yüz normalden
+        upper = np.where((wg2 | fus2) & (np.abs(x2) > 3.28) & (y2 < 1.0), np.clip((ny2 + 0.05) / 0.1, 0, 1), upper)
+        # Dikey kuyruğun yatay kuyrukla birleştiği şerit yatay kuyruk sayılıyor (yeşil ya da kahve bant): dikey kuyruk gibi
+        upper = np.where(tp2 & (np.abs(x2) > 1.5) & (np.abs(nx2) > 0.6), ST.get('fin_upper', 1.0), upper)
     if ST.get('spats'):
         # Sabit takım tozluğu (x, alt kenarın y'si): yanlar üst renk, yalnız alt kenar alt renk (normale göre değil)
         sx_, sy0 = ST['spats']
@@ -1326,6 +1389,22 @@ if KIND == 'bf110':
     col = np.where((nac2 & (z2 > 3.17))[..., None], lin(0x3B4737), col)
 if KIND == 'he111':
     col = np.where((nac2 & (z2 > 7.37))[..., None], lin(0x3B4737), col)
+if KIND == 'blenheim':
+    # Egzoz toplayıcı halka (kaportanın ağzı): ısıdan kararmış bronz; sol kanat kökünde hücumdan firara siyah basma yeri
+    heat = fbm(x2 * 6, y2 * 6, z2 * 6, 3)
+    ring2 = nac2 & (z2 > 2.17) & ~((np.abs(np.abs(x2) - 2.42) < 0.2) & (y2 < -0.47))
+    col = np.where(ring2[..., None], lin(0x5E4A32) * (0.75 + 0.5 * heat[..., None]), col)
+    wk = wg2 & (x2 > AXW - 0.05) & (x2 < AXW + 0.42) & (ny2 > 0.3) & (z2 < WR[0, 2] - 0.05) & (z2 > WR[0, 2] - WR[0, 3] * 0.92)
+    col = np.where(wk[..., None], lin(0x28292B) * (0.9 + 0.2 * fbm(x2 * 9, y2 * 9, z2 * 9, 2)[..., None]), col)
+if KIND == 'he162':
+    # BMW 003: dudağın önü ve içi aşınmış alüminyum (dışa doğru boyaya karışır); arka bölüm (z −1,17'den geride) ısıdan
+    # kararmış çelik, hafif menevişli
+    lw_ = np.clip((z2 - 1.36) / 0.03 + 0.6 * (fbm(x2 * 9, y2 * 9, z2 * 9, 2) - 0.5), 0, 1) * (HE_R >= 0.31) + (HE_R < 0.31)
+    alu_ = lin(0xA7ACAF) * (0.92 + 0.16 * fbm(x2 * 8, y2 * 8, z2 * 8, 2)[..., None])
+    col = np.where(HE_LIP[..., None], col * (1 - lw_[..., None]) + alu_ * lw_[..., None], col)
+    heat = fbm(x2 * 5, y2 * 5, z2 * 5, 3)
+    tint = lin(0x2E2F31) * (0.78 + 0.45 * heat[..., None]) + (lin(0x3A3040) - lin(0x2E2F31)) * np.clip((-1.4 - z2) / 0.4, 0, 1)[..., None] * 0.6
+    col = np.where(HE_AFT[..., None], tint, col)
 if KIND in ('bf109f', 'bf109g'):
     # Yan benekleri 74, 75 ve 02; göbek RLM 70 (F ve G'de burun 0,30 / 0,38 m uzun)
     dens = np.where(fin2, 0.4, np.clip((y2 - 0.0) / 0.4, 0, 1) ** 1.5) * (fus2 | fin2) * (1 - spine)

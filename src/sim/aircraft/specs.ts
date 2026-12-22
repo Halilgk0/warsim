@@ -1673,10 +1673,10 @@ const DEFS: AircraftDef[] = [
     hp: 330, armor: 0.1, crew: 3, engine: radial('2 × Bristol Mercury XV', 690, 2800, { count: 2, propEff: 0.7, sl: 1.0 }),
     massEmpty: 4450, fuelKg: 1300, wingArea: 43.6, span: 17.17, clMax: 1.35, oswald: 0.8, mcrit: 0.56, vneKmh: 520, nMax: 4.5,
     roll: [45, 300, 300], tactic: 'turn', tailDragger: true, gOnset: 3, visualRange: 5500,
-    guns: [gun('mg77', 1, 500, 'wing', -2.0)],
+    guns: [gun('mg77', 1, 500, 'wing', 1.0)],
     turrets: [
-      turret('Sırt taret (çift)', [0, 1.2, -3.002], 180, 150, [3, 75], gun('mg77', 2, 600), true),
-      turret('Burun altı (geriye, çift)', [0, -1.0, 3.2], 180, 30, [-60, -5], gun('mg77', 2, 600)),
+      turret('Sırt taret (çift)', [0, 1.135, -3.2], 180, 150, [3, 75], gun('mg77', 2, 600), true),
+      turret('Burun altı (geriye, çift)', [-0.26, -0.98, 2.78], 180, 30, [-60, -5], gun('mg77', 2, 600)),
     ],
     loadouts: [bombs('lb250x4', '4 × 250 lb', BOMBS.lb250, 4, 0)],
     buildTime: 200, cruiseAlt: 4000, vmaxKmh: 428, vmaxAlt: 3600,

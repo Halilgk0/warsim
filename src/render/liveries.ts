@@ -141,7 +141,7 @@ export const LIVERIES: Record<string, Livery> = {
   whirlwind: two(OCEAN_GREY, DARK_GREEN, MED_SEA_GREY, { nose: { color: SKY, len: 0.29 } }),
   // Beaufighter Mk VIC: Akdeniz filolarının çöl boyası (Dark Earth / Middle Stone, altı Azure Blue)
   beaufighter: two(DARK_EARTH, MIDDLE_STONE, AZURE_BLUE),
-  blenheim: two(DARK_EARTH, DARK_GREEN, NIGHT),
+  blenheim: two(DARK_EARTH, DARK_GREEN, SKY),
   lancaster: two(DARK_EARTH, DARK_GREEN, NIGHT),
   // Halifax B Mk III: Bombardıman Komutanlığının gece düzeni, üstte Dark Earth / Dark Green, yanlar ve altlar Night
   halifax: two(DARK_EARTH, DARK_GREEN, NIGHT),
