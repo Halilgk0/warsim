@@ -2026,6 +2026,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     SmartScreen'in iki penceresi görselli (`smartscreen-*.png`: kullanıcının Türkçe ekran görüntüleri, İngilizcesi yazılar yeniden
     yazılarak, tıklanacak yer işaretli; erken sitede `-erken` dosya adlı olanı). Üretim `tools/launcher/smartscreen/uret.cjs`
     (Windows'ta, Segoe UI ile); görselde kurulum dosyasının adı ve sürümü var: launcher sürümü değişince yeniden üret.
+    Adımların altında "Windows neden uyarıyor?" notu (`#neden`, 2. adımdan bağlantı): imzasız ve az indirilmiş program tanınmadığı için
+    riskli sayılır, dosyada sorun bulunduğu anlamına gelmez; imzalanana dek her yeni sürümde çıkabilir. İmza ya da Store gelince güncelle.
     Telefonda ve tablette paket yok, yerine not (tarayıcı kimliği, kendini Mac diye tanıtan iPad, `userAgentData.mobile`); sunucu
     da telefondan gelen indirme isteğini sayfaya döndürür (`worker/index.ts` `installer`, `MOBILE_UA`). Mac'te not: uygulama yok,
     oyun tarayıcıda. Ana menüde "İndir" yalnız tarayıcıda (Play uygulamasında ve masaüstü uygulamasında yok; dokunmatik asıl
