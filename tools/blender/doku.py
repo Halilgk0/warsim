@@ -86,10 +86,16 @@ STYLES = {
     'hornet': dict(scheme='plain', top=0xB0B4B6, under=0xB0B4B6, demarc=-2, spec=0.42, cowl=3.2, wood=True, wood_wing=True, walk_both=True),
     # Mosquito FB.VI: ahşap gövde ve kanat; Ocean Grey / Dark Green, Medium Sea Grey alt
     'mosquito': dict(scheme='raf', camo=(0x6C7276, 0x435038), under=0x9DA3A6, demarc=-0.1, wood=True, wood_wing=True, fabric=('elev', 'rud'), walk_both=True),
-    # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte)
-    'lancaster': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
-    # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night)
-    'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.2, fin_upper=0.0, walk_both=True),
+    # Lancaster: üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night (ayrım yüksekte); naselin yanları da Night,
+    # kamuflaj yalnız üstünde (egzoz örtüsünün üstünden). Mat gece boyası, yıpranmış servis boyası. Kuyruk bayrağı (C tipi,
+    # 24 × 27 inç) yalnız dikey kuyrukların dış yüzünde, yatay kuyruk hizasında
+    'lancaster': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.65, fin_upper=0.0, walk_both=True, spec=0.2, wear=0.3,
+                      fin_flash=(0.455, 1.145, -7.775, -7.165, False), fin_face=True),
+    # Halifax B Mk III: Lancaster'la aynı gece düzeni (üst Dark Earth / Dark Green, yanlar, altlar ve dikey kuyruklar Night);
+    # naselin yanları ve hava kanalları da Night. 640. Filo'nun 1945 gündüz akınları işareti: dikey kuyrukların sabit kısmında
+    # siyah-sarı dama (B.III Series II; Gunston), C tipi kuyruk bayrağı damanın iki sırasında, iki yüzde. Yıpranmış servis boyası
+    'halifax': dict(scheme='raf', camo=(0x66523A, 0x435038), under=0x232427, demarc=0.45, ndemarc=0.45, fin_upper=0.0, walk_both=True, spec=0.2, wear=0.4,
+                    fin_check=(-0.312, 3.45, -10.53, -9.6, 3, 0x232427, 0xD8B63C), fin_flash=(1.858, 2.478, -10.53, -9.6, True), fin_face=True),
     # Sea Fury FB.11: Extra Dark Sea Grey üst yarı, Sky yanların altı ve altlar
     # Kore (1950–53): ayrım yüksekte (sırt ve kanat üstleri), dikey kuyruk da Sky; kanatlarda ve arka gövdede siyah-beyaz tanıma
     # şeritleri, kanat köklerinde siyah basma yeri, egzozun arkasında isli levha, kanat katlama dikişi
@@ -513,6 +519,14 @@ else:
     for f_ in META.get('fins', []):
         fin |= solid & (z < f_['zmax'] + 0.12) & (np.abs(ax - abs(f_['x'])) < f_['t'] + 0.1) & (y > f_['ymin'] - 0.08)
     fin &= ~tailplane
+    if ST.get('fin_face'):
+        # Yandaki dikey kuyrukların yatay kuyruk hizasındaki yan yüzleri dikey kuyruğa (Lancaster, Halifax; 2026-12-22): yatay
+        # kuyruğun şeridi dikey kuyruğun kalınlığına uzanıyor, dikey kuyrukta kamuflaj kuşağı kalıyordu
+        ff_ = np.zeros_like(solid)
+        for f_ in META.get('fins', []):
+            ff_ |= tailplane & (np.abs(ax - abs(f_['x'])) < f_['t'] + 0.1) & (np.abs(nx) > 0.6)
+        tailplane &= ~ff_
+        fin |= ff_
     PODS = META.get('pods') or ([{'x': META['nacX'], 'dy': 0, 'dz': 0}] if META.get('nacX') is not None else [])
     NAC = bool(META.get('NR')) and len(PODS) > 0
     if NAC:
@@ -1543,6 +1557,30 @@ if RK not in LEGACY:
         fy0, fy1, fw, fza, fya, fkz = ST['fin_cap']
         fcm = fin2 & (y2 > fy0) & (y2 < fy1) & (z2 > fza + fkz * (y2 - fya) - fw * (fy1 - y2) / (fy1 - fy0) - 0.01)
         col = np.where(fcm[..., None], lin(0xC6C3B4) * (0.9 + 0.15 * fbm(x2 * 9, y2 * 9, z2 * 9, 2))[..., None], col)
+    if ST.get('fin_check') or ST.get('fin_flash'):
+        # Yandaki dikey kuyrukların sabit kısmında boyalı işaretler (Lancaster, Halifax; 2026-12-22): oyun kuyruk bayrağını yalnız
+        # ortadaki kuyruğa çizer (models.ts markSpots), yandaki kuyruklarınki dokuda. Menteşenin önünde, iki kuyrukta. Kuyruk yüzü
+        # konumdan ve yandan bakan normalden (fin2 yatay kuyruğun kalınlığındaki şeridi yatay kuyruğa sayıyor, bayrak ikiye bölünüyordu)
+        sol2 = down(solid.astype(np.float32)) > 0.5
+        fx_ = np.zeros_like(fin2)
+        for f_ in META.get('fins', []):
+            fx_ |= sol2 & (np.abs(np.abs(x2) - abs(f_['x'])) < f_['t'] + 0.1) & (z2 > f_['hz'] + 0.02) & (z2 < f_['zmax'] + 0.12) & (np.abs(nx2) > 0.6)
+        if ST.get('fin_check'):
+            # Dama (birlik işareti): (y0, y1, arka z, ön z, sütun sayısı, renk A, renk B), iki yüzde; kareler önden ve alttan sayılır
+            cy0, cy1, cz0, cz1, cn, cA, cB = ST['fin_check']
+            s_ = (cz1 - cz0) / cn
+            cm = fx_ & (y2 > cy0) & (y2 < cy1) & (z2 > cz0) & (z2 < cz1)
+            par = (np.floor((cz1 - z2) / s_).astype(np.int64) + np.floor((y2 - cy0) / s_).astype(np.int64)) % 2 == 0
+            col = np.where((cm & par)[..., None], lin(cA), np.where(cm[..., None], lin(cB), col))
+        if ST.get('fin_flash'):
+            # C tipi kuyruk bayrağı (1942 sonrası): önden kırmızı 11, beyaz 2, mavi 11 birim; (y0, y1, arka z, ön z, iki yüzde mi)
+            fy0, fy1, fz0, fz1, both = ST['fin_flash']
+            fm = fx_ & (y2 > fy0) & (y2 < fy1) & (z2 > fz0) & (z2 < fz1)
+            if not both:
+                fm &= nx2 * np.sign(x2) > 0.2  # yalnız dış yüz
+            u_ = (fz1 - z2) / (fz1 - fz0)
+            fc = np.where((u_ < 11 / 24)[..., None], lin(0xA8302C), np.where((u_ < 13 / 24)[..., None], lin(0xEEEEE8), lin(0x2B3A64)))
+            col = np.where(fm[..., None], fc, col)
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]
