@@ -2622,8 +2622,9 @@ async function newsUnsubscribe(req: Request, env: Env, url: URL): Promise<Respon
 // ---------------------------------------------------------------- masaüstü uygulamasının kurulumu
 
 /**
- * KV'deki kurulumun bilgisi (`erken/son`, `ana/son`): parçalar `<önek>/<i>` anahtarlarında, en çok 24 MiB (KV değer sınırı
- * 25 MiB; sitenin dosya sınırı da 25 MiB olduğu için kurulum oradan verilemiyor).
+ * KV'deki paketin bilgisi: Windows kurulumu `erken/son` ya da `ana/son`; Linux paketleri `<sürüm>-deb/son`, `<sürüm>-appimage/son`.
+ * Parçalar `<önek>/<i>` anahtarlarında, en çok 24 MiB (KV değer sınırı 25 MiB; sitenin dosya sınırı da 25 MiB olduğu için paket
+ * oradan verilemiyor). Yükleme: tools/launcher/yukle.mjs.
  */
 interface InstallerMeta {
   version: string;
@@ -2635,24 +2636,49 @@ interface InstallerMeta {
   at: number;
 }
 
-/** Telefon ve tablet: kurulum yalnız bilgisayara verilir (iPad kendini Mac gibi tanıtır; onu indirme sayfası dokunmatikten ayırır). */
+/** İndirilen paketler: KV'deki yerin eki ve dosya türü */
+const PACKAGES = {
+  win: { space: '', type: 'application/vnd.microsoft.portable-executable' },
+  deb: { space: '-deb', type: 'application/vnd.debian.binary-package' },
+  appimage: { space: '-appimage', type: 'application/octet-stream' },
+} as const;
+type PackageKind = keyof typeof PACKAGES;
+const PACKAGE_KINDS = Object.keys(PACKAGES) as PackageKind[];
+
+/** Telefon ve tablet: paket yalnız bilgisayara verilir (iPad kendini Mac gibi tanıtır; onu indirme sayfası dokunmatikten ayırır). */
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|Opera Mini|Silk|Kindle/i;
 
+function installerMeta(env: Env, kind: PackageKind): Promise<InstallerMeta | null> {
+  if (!env.INDIR) return Promise.resolve(null);
+  return env.INDIR.get<InstallerMeta>(`${isEarly(env) ? 'erken' : 'ana'}${PACKAGES[kind].space}/son`, { type: 'json', cacheTtl: 60 });
+}
+
 /**
- * /indir/bilgi: kurulumun sürümü ve boyu (indirme sayfası okur). /indir/dosya: kurulumun kendisi; parçalar sırayla tek dosya
- * olarak akar (FixedLengthStream: boyu belli, akış işlemci süresi harcamaz). Telefondan gelen ya da kurulum yoksa indirme sayfasına.
+ * /indir/bilgi: paketlerin sürümü ve boyu (indirme sayfası okur; Windows'unki eski sayfa için üst düzeyde de). /indir/dosya (Windows),
+ * /indir/dosya/deb, /indir/dosya/appimage: paketin kendisi; parçalar sırayla tek dosya olarak akar (FixedLengthStream: boyu belli,
+ * akış işlemci süresi harcamaz). Telefondan gelen ya da paket yoksa indirme sayfasına.
  */
 async function installer(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
-  const kv = env.INDIR;
-  const meta = kv ? await kv.get<InstallerMeta>(`${isEarly(env) ? 'erken' : 'ana'}/son`, { type: 'json', cacheTtl: 60 }) : null;
   if (url.pathname === '/indir/bilgi') {
-    return json(meta ? { version: meta.version, file: meta.file, size: meta.size, at: meta.at } : { version: null });
+    const metas = await Promise.all(PACKAGE_KINDS.map((k) => installerMeta(env, k)));
+    const out: Record<string, unknown> = {};
+    PACKAGE_KINDS.forEach((k, i) => {
+      const m = metas[i];
+      out[k] = m ? { version: m.version, file: m.file, size: m.size, at: m.at } : null;
+    });
+    const win = metas[0];
+    return json(win ? { version: win.version, file: win.file, size: win.size, at: win.at, ...out } : { version: null, ...out });
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method');
   const page = new URL('/indir/', url).toString();
+  const name = url.pathname.slice('/indir/dosya'.length).replace(/^\//, '') || 'win';
+  if (!Object.prototype.hasOwnProperty.call(PACKAGES, name)) return Response.redirect(page, 302);
+  const kind = name as PackageKind;
+  const kv = env.INDIR;
+  const meta = await installerMeta(env, kind);
   if (!kv || !meta || MOBILE_UA.test(req.headers.get('user-agent') ?? '')) return Response.redirect(page, 302);
   const headers = {
-    'content-type': 'application/vnd.microsoft.portable-executable',
+    'content-type': PACKAGES[kind].type,
     'content-disposition': `attachment; filename="${meta.file}"`,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
@@ -2679,7 +2705,7 @@ async function installer(req: Request, env: Env, ctx: ExecutionContext, url: URL
 
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
-  if (url.pathname === '/indir/dosya' || url.pathname === '/indir/bilgi') return installer(req, env, ctx, url);
+  if (url.pathname === '/indir/bilgi' || url.pathname === '/indir/dosya' || url.pathname.startsWith('/indir/dosya/')) return installer(req, env, ctx, url);
   if (!url.pathname.startsWith('/api/')) return notFound(url, env);
   try {
     return await api(req, env, url);
