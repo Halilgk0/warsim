@@ -11,7 +11,9 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const PARALLEL = 6;
+// Aynı anda inen dosya: binlerce küçük dosyada (ses, görsel) süreyi istek gecikmesi belirler; HTTP/2 tek bağlantıda taşır.
+// Canlı sitede 6 ile 140 MB ~90 sn sürdü.
+const PARALLEL = 16;
 const RETRIES = 3;
 
 class GameFiles {
@@ -118,7 +120,8 @@ class GameFiles {
       if (need.length) this.log(`güncelleme: ${need.length} dosya, ${(totalBytes / 1048576).toFixed(1)} MB (${m.version})`);
       const failed = [];
       const index = need.filter((f) => f.rel === 'index.html');
-      const rest = need.filter((f) => f.rel !== 'index.html');
+      // Büyükler önce: sona tek başına inen büyük dosya kalmasın, küçükler aradaki boşluğu doldurur
+      const rest = need.filter((f) => f.rel !== 'index.html').sort((x, y) => y.size - x.size);
       let lastSave = Date.now();
       const runList = async (list) => {
         let i = 0;
