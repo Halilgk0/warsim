@@ -4636,7 +4636,8 @@ function defineModel(key: string): ModelDef {
         return q[1] + q[4] * (nacaT(c) * (up ? 1 : -1) + 0.12 * Math.sin(Math.PI * c));
       };
       const SKY = 0xc4c8a4;
-      // Egzoz: kaportanın iki yanında dokuz ağız, dizi aşağıya doğru öne eğik; dışa ve geriye bakan kısa borular, ağızları koyu
+      // Egzoz: kaportanın iki yanında dokuz ağız, dizi aşağıya doğru öne eğik; dışa ve geriye bakan kısa borular, ağızları koyu.
+      // Borular, ağızlar ve soğutucu kanatçıkları 'dark' (kendi renkleri; etiketsiz boyalı parça pişince gövde rengine boyanıyordu)
       const exhaust = (s: number): Geo[] => {
         if (!DETAIL) return [tag(H.patch(s, 0.55, 0.4, -0.28, 0.5, 0.012), 'dark')];
         const out: Geo[] = [];
@@ -4648,9 +4649,9 @@ function defineModel(key: string): ModelDef {
           const p = v(s * H.sideX(z, y), y, z);
           const a = p.clone().addScaledVector(dir, -0.025);
           const b = p.clone().addScaledVector(dir, 0.04);
-          out.push(painted(rod(a, b, 0.023, 3), () => 0x4a3f37, 0.5));
+          out.push(tag(painted(rod(a, b, 0.023, 3), () => 0x4a3f37, 0.5), 'dark'));
           const hole = new THREE.CircleGeometry(0.017, 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), dir));
-          out.push(painted(hole.translate(b.x + dir.x * 0.001, b.y + dir.y * 0.001, b.z + dir.z * 0.001), () => 0x0e0c0b, 0.2));
+          out.push(tag(painted(hole.translate(b.x + dir.x * 0.001, b.y + dir.y * 0.001, b.z + dir.z * 0.001), () => 0x0e0c0b, 0.2), 'dark'));
         }
         return out;
       };
@@ -4667,7 +4668,7 @@ function defineModel(key: string): ModelDef {
         if (slats && DETAIL) {
           for (let x = Math.min(x0, x1) + 0.03; x < Math.max(x0, x1) - 0.02; x += 0.05) {
             const q = rowAt(WR, Math.abs(x));
-            out.push(painted(new THREE.BoxGeometry(0.012, h - 0.008, 0.02).translate(x, q[1], q[2] - 0.004), () => 0x6c6f6a, 0.4));
+            out.push(tag(painted(new THREE.BoxGeometry(0.012, h - 0.008, 0.02).translate(x, q[1], q[2] - 0.004), () => 0x6c6f6a, 0.4), 'dark'));
           }
         }
         return out;
