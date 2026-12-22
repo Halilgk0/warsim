@@ -13,12 +13,12 @@ import { join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** Listeye girmeyen klasörler (oyun bunları açmaz ya da yalnız bağlantıyla açar) ve kökteki dosyalar. */
-const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'destek'];
+const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'destek', 'indir'];
 const SKIP_EXT = /\.(mp4|webm|mov)$/i;
 const SKIP_FILES = ['404.html', 'sitemap.xml', 'robots.txt', '_headers', 'sw.js', 'og.jpg'];
 
-/** Launcher'ın indirme sayfası (henüz yok: yayın yeri seçilince yazılır). */
-const DOWNLOAD_URL: string | null = null;
+/** Launcher'ın indirme sayfası (public/indir/; kurulum KV'de, worker/index.ts `installer`): eski launcher yeni sürümde buraya yollar. */
+const DOWNLOAD_URL = (early: boolean) => `https://${early ? 'erken.' : ''}warsimbox.com/indir/`;
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -30,7 +30,7 @@ function walk(dir: string): string[] {
   return out;
 }
 
-export function launcherFiles(): Plugin {
+export function launcherFiles(early = false): Plugin {
   let outDir = 'dist';
   return {
     name: 'warsim-launcher',
@@ -75,7 +75,7 @@ export function launcherFiles(): Plugin {
       writeFileSync(join(dir, 'haberler.json'), JSON.stringify({ v: 1, news }));
 
       const pkg = JSON.parse(readFileSync('launcher/package.json', 'utf8')) as { version: string };
-      writeFileSync(join(dir, 'surum.json'), JSON.stringify({ v: 1, launcher: pkg.version, url: DOWNLOAD_URL }));
+      writeFileSync(join(dir, 'surum.json'), JSON.stringify({ v: 1, launcher: pkg.version, url: DOWNLOAD_URL(early) }));
       console.log(`launcher: ${list.length} dosya, ${(bytes / 1048576).toFixed(1)} MB (${version}), ${news.length} haber`);
     },
   };

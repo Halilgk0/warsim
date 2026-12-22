@@ -5,6 +5,11 @@
 //
 // Sıra: önce index.html dışındaki dosyalar, en son index.html (adı içeriğe göre değişen paket dosyaları yeni adla iner, eski sayfa
 // eski paketi bulmaya devam eder). Sunucudaki dosya listedeki özetle uyuşmazsa (yayın sürerken) dosya atlanır, sonra yeniden denenir.
+//
+// İndirme durdurulabilir (pause: süren istekler kesilir, inmiş dosyalar kalır; devam edince yalnız kalanlar iner) ve hızı
+// sınırlanabilir (setLimit; bütün istekler tek kovadan pay alır). İlerleme ve hız saniyede dört kez bildirilir.
+// Sitenin sunucusu (Cloudflare) dosyanın bir parçasını vermiyor (Range isteğine bütün dosya döner): durdurunca o an inmekte olan
+// dosyalar atılır, devam edince baştan iner. Durmuş ilerleme yalnız tamamlanan dosyaları sayar (devam edince geri kaymasın).
 
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -12,15 +17,72 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 // Aynı anda inen dosya: binlerce küçük dosyada (ses, görsel) süreyi istek gecikmesi belirler; HTTP/2 tek bağlantıda taşır.
-// Canlı sitede 6 ile 140 MB ~90 sn sürdü.
+// Canlı sitede 6 ile 140 MB ~90 sn sürdü, 16 ile ~45 sn.
 const PARALLEL = 16;
 const RETRIES = 3;
+/** Bu kadar süre hiç veri gelmezse istek kesilir ve yeniden denenir (hız sınırının beklemesi sayılmaz). */
+const IDLE_MS = 30000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Hız sınırında veri bu boyda dilimlerle sayılır: ilerleme ve hız göstergesi düzgün aksın (ağdan gelen parça 1 MB'ı bulabiliyor). */
+const SLICE = 64 * 1024;
+
+/** Hız sınırı: jeton kovası. Bütün indirmeler sırayla pay alır; kova en çok çeyrek saniyelik veri biriktirir. */
+class Limiter {
+  constructor() {
+    this.rate = 0;
+    this.tokens = 0;
+    this.last = performance.now();
+    this.chain = Promise.resolve();
+    /** flush() sırada bekleyenleri bırakır */
+    this.gen = 0;
+    this.wake = null;
+  }
+
+  /** @param {number} rate bayt/sn; 0 sınırsız. Bekleyenler hemen bırakılır, yeni sınır şimdiden geçerli. */
+  set(rate) {
+    this.rate = Math.max(0, rate || 0);
+    this.flush();
+  }
+
+  /** Sırada bekleyen bütün payları bırak (durdurunca, sınır değişince). */
+  flush() {
+    this.gen++;
+    this.tokens = 0;
+    this.last = performance.now();
+    if (this.wake) this.wake();
+  }
+
+  take(n) {
+    if (!this.rate) return Promise.resolve();
+    const gen = this.gen;
+    const p = this.chain.then(async () => {
+      if (!this.rate || gen !== this.gen) return;
+      const now = performance.now();
+      this.tokens = Math.min(this.rate / 4, this.tokens + ((now - this.last) / 1000) * this.rate);
+      this.last = now;
+      this.tokens -= n;
+      if (this.tokens < 0) {
+        await new Promise((resolve) => {
+          const t = setTimeout(resolve, (-this.tokens / this.rate) * 1000);
+          this.wake = () => {
+            clearTimeout(t);
+            resolve();
+          };
+        });
+        this.wake = null;
+      }
+    });
+    this.chain = p;
+    return p;
+  }
+}
 
 class GameFiles {
   /**
    * @param {string} dir oyun klasörü (%LOCALAPPDATA%\WarSimBox\oyun)
    * @param {string} origin sitenin kökü (https://warsimbox.com)
-   * @param {(url: string) => Promise<Response>} fetch ağdan indirme (Electron net.fetch, özel protokol atlanır)
+   * @param {(url: string, signal?: AbortSignal) => Promise<Response>} fetch ağdan indirme (Electron net.fetch, özel protokol atlanır)
    * @param {(line: string) => void} log
    */
   constructor(dir, origin, fetch, log) {
@@ -35,6 +97,11 @@ class GameFiles {
     this.built = null;
     this.busy = false;
     this.cancelled = false;
+    this.limiter = new Limiter();
+    /** Süren sürümün ilk denemedeki boyutu: durdurup sürdürünce ilerleme kaldığı yerden görünsün */
+    this.session = null;
+    /** @type {Set<AbortController>} süren istekler (durdurunca kesilir) */
+    this.inflight = new Set();
     this.load();
   }
 
@@ -65,6 +132,19 @@ class GameFiles {
   /** Oyun diskten açılabilir mi (bir sürüm tam indi). */
   get ready() {
     return !!this.version && this.have.has('index.html');
+  }
+
+  /** Hız sınırı (bayt/sn; 0 sınırsız). İndirme sürerken de geçerli olur. */
+  setLimit(rate) {
+    this.limiter.set(rate);
+  }
+
+  /** Süren indirmeyi durdur: istekler kesilir, inmiş dosyalar kayıtta kalır. update() false döner. */
+  pause() {
+    if (!this.busy) return;
+    this.cancelled = true;
+    for (const ac of this.inflight) ac.abort();
+    this.limiter.flush();
   }
 
   /** Diskteki dosyanın yolu; listede yoksa null. Yol göreli ve '/' ayraçlı (ör. assets/index-x.js). */
@@ -105,19 +185,40 @@ class GameFiles {
   }
 
   /**
-   * Listedeki eksik ve değişen dosyaları indir. onProgress({ done, total, bytes, totalBytes }).
-   * Tamamı inerse sürüm yazılır ve listede olmayan eski dosyalar silinir.
+   * Listedeki eksik ve değişen dosyaları indir. onProgress({ done, total, bytes, totalBytes, rate, eta }): bytes inen veri (yarım
+   * dosyalar dahil), rate bayt/sn (yumuşatılmış), eta kalan saniye ya da null.
+   * Tamamı inerse sürüm yazılır ve listede olmayan eski dosyalar silinir. Durdurulursa false döner.
    */
   async update(m, onProgress) {
     if (this.busy) return false;
     this.busy = true;
     this.cancelled = false;
+    let ticker = null;
     try {
       const need = this.plan(m);
-      const totalBytes = need.reduce((s, f) => s + f.size, 0);
-      const st = { done: 0, total: need.length, bytes: 0, totalBytes };
+      const needBytes = need.reduce((s, f) => s + f.size, 0);
+      // Aynı sürüm durdurulup sürdürülüyorsa ilerleme kaldığı yerden görünür (sıfırdan değil)
+      const prev = this.session && this.session.version === m.version ? this.session : null;
+      const totalBytes = prev ? Math.max(prev.totalBytes, needBytes) : needBytes;
+      const total = prev ? Math.max(prev.total, need.length) : need.length;
+      const st = { done: total - need.length, total, bytes: totalBytes - needBytes, totalBytes, rate: 0, eta: null };
+      this.session = { version: m.version, totalBytes, total };
       onProgress({ ...st });
-      if (need.length) this.log(`güncelleme: ${need.length} dosya, ${(totalBytes / 1048576).toFixed(1)} MB (${m.version})`);
+      if (need.length) this.log(`güncelleme: ${need.length} dosya, ${(needBytes / 1048576).toFixed(1)} MB (${m.version})`);
+      // Hız: 250 ms'lik ölçümlerin üstel ortalaması (~1 sn'lik pencere; sınır değişince çabuk otursun)
+      let lastBytes = st.bytes;
+      let lastT = performance.now();
+      ticker = setInterval(() => {
+        // Durdurulunca yarım dosyalar düşülürken ölçme (son bildirim aşağıda, yalnız tamamlananlarla)
+        if (this.cancelled) return;
+        const now = performance.now();
+        const inst = ((st.bytes - lastBytes) * 1000) / Math.max(1, now - lastT);
+        lastBytes = st.bytes;
+        lastT = now;
+        st.rate = st.rate ? st.rate * 0.75 + inst * 0.25 : inst;
+        st.eta = st.rate > 1024 ? Math.max(0, (st.totalBytes - st.bytes) / st.rate) : null;
+        onProgress({ ...st });
+      }, 250);
       const failed = [];
       const index = need.filter((f) => f.rel === 'index.html');
       // Büyükler önce: sona tek başına inen büyük dosya kalmasın, küçükler aradaki boşluğu doldurur
@@ -128,13 +229,10 @@ class GameFiles {
         const worker = async () => {
           while (i < list.length && !this.cancelled) {
             const f = list[i++];
-            const ok = await this.download(f);
-            if (ok) {
-              this.have.set(f.rel, f.hash);
-              st.bytes += f.size;
-            } else failed.push(f.rel);
-            st.done++;
-            onProgress({ ...st });
+            const ok = await this.download(f, st);
+            if (ok) this.have.set(f.rel, f.hash);
+            else if (!this.cancelled) failed.push(f.rel);
+            if (ok) st.done++;
             if (Date.now() - lastSave > 3000) {
               lastSave = Date.now();
               await this.save().catch(() => {});
@@ -147,7 +245,9 @@ class GameFiles {
       // Sayfa yalnız öbür her şey indiyse yenilenir
       if (!failed.length && !this.cancelled) await runList(index);
       if (this.cancelled) {
+        onProgress({ ...st, rate: 0, eta: null });
         await this.save().catch(() => {});
+        this.log(`indirme durduruldu (${st.done}/${st.total} dosya)`);
         return false;
       }
       if (failed.length) {
@@ -157,31 +257,66 @@ class GameFiles {
       }
       this.version = m.version;
       this.built = m.built;
+      this.session = null;
       await this.prune(m);
       await this.save();
       return true;
     } finally {
+      clearInterval(ticker);
       this.busy = false;
     }
   }
 
-  async download(f) {
+  /** Bir dosyayı indir: veri parça parça okunur (ilerleme ve hız sınırı için), özet tutarsa diske yazılır. */
+  async download(f, st) {
     const url = `${this.origin}/${f.rel.split('/').map(encodeURIComponent).join('/')}?v=${f.hash}`;
     const dest = path.join(this.dir, 'dosyalar', ...f.rel.split('/'));
     for (let attempt = 0; attempt < RETRIES && !this.cancelled; attempt++) {
+      const ac = new AbortController();
+      this.inflight.add(ac);
+      let idle = null;
+      const arm = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => ac.abort(), IDLE_MS);
+      };
+      let got = 0;
       try {
-        const res = await this.fetch(url);
+        arm();
+        const res = await this.fetch(url, ac.signal);
         if (!res.ok) throw new Error(`${res.status}`);
-        const buf = Buffer.from(await res.arrayBuffer());
-        const h = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20);
-        if (h !== f.hash) throw new Error('özet uyuşmuyor');
+        const hash = crypto.createHash('sha256');
+        const parts = [];
+        const reader = res.body.getReader();
+        for (;;) {
+          arm();
+          const { done, value } = await reader.read();
+          clearTimeout(idle);
+          if (done) break;
+          hash.update(value);
+          parts.push(value);
+          // Veri sınırın izin verdiği hızda sayılır: gösterilen hız sınırla aynı olur (ağ, başta tampon kadar önden alır)
+          for (let o = 0; o < value.length; o += SLICE) {
+            const k = Math.min(SLICE, value.length - o);
+            if (this.limiter.rate) await this.limiter.take(k);
+            if (this.cancelled) throw new Error('durduruldu');
+            got += k;
+            st.bytes += k;
+          }
+        }
+        if (hash.digest('hex').slice(0, 20) !== f.hash) throw new Error('özet uyuşmuyor');
         await fsp.mkdir(path.dirname(dest), { recursive: true });
-        await fsp.writeFile(dest + '.part', buf);
+        await fsp.writeFile(dest + '.part', Buffer.concat(parts));
         await fsp.rename(dest + '.part', dest);
         return true;
       } catch (e) {
+        // Yarım kalan dosyanın verisi sayılmaz
+        st.bytes -= got;
+        if (this.cancelled) return false;
         if (attempt === RETRIES - 1) this.log(`indirilemedi ${f.rel}: ${e.message}`);
-        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        await sleep(600 * (attempt + 1));
+      } finally {
+        clearTimeout(idle);
+        this.inflight.delete(ac);
       }
     }
     return false;

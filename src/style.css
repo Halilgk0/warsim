@@ -1874,6 +1874,10 @@ button.danger:hover { background: #ecc7bf; }
   .mm-acc .mm-news-btn, .mm-acc .mm-fb-btn { display: inline-flex; }
   .mm-acc .tut-btn span:not(.news-count) { display: none; }
 }
+/* Bilgisayara indir: telefon ve tablette yok (dokunmatik asıl işaretçi) */
+@media (pointer: coarse) {
+  .mm-acc .mm-dl { display: none; }
+}
 /* Ana menüden açılan listede baştan sona tur */
 .tt-full { flex: none; padding: calc(5px * var(--ui)) calc(11px * var(--ui)); min-height: 32px; border-radius: var(--wing-s); font-size: calc(12px * var(--ui)); font-weight: 800; color: #eef3ef; background: linear-gradient(180deg, #3d4a45, #2a3531); box-shadow: inset 0 0 0 1px #5d6a64, 0 1px 3px rgba(0, 0, 0, 0.4); }
 .tt-full:hover { background: linear-gradient(180deg, #4f8a6e, #35604c); box-shadow: inset 0 0 0 1px #7fb59a; }

@@ -82,7 +82,8 @@ button:disabled { cursor: default; }
   -webkit-app-region: drag;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
-.logo { height: 34px; width: auto; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35)); }
+/* Yılbaşı logosu (şapkalı): yazı eski logoyla aynı boyda ve yerde, şapka kutunun üstüne taşar */
+.logo { height: 38.6px; width: auto; margin: -7.7px 0 3.1px; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35)); }
 /* Erken erişim sürümü (main.cjs EDITION): logonun yanında sade yazı */
 .ed { font-size: 13px; font-weight: 700; color: var(--warn); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 .win { display: flex; gap: 2px; -webkit-app-region: no-drag; }
@@ -231,6 +232,8 @@ button:disabled { cursor: default; }
 .status { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .status b { font-weight: 800; font-size: 15px; white-space: nowrap; }
 .status small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status small span + span { margin-left: 14px; }
+.status small .rate { color: var(--ink); font-weight: 700; }
 .status.warn b { color: var(--warn); }
 .status.bad b { color: var(--red); }
 

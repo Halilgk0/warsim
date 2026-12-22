@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
       : { proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8787', ws: true } } },
     // launcherFiles: masaüstü uygulamasının dosya listesi ve haberleri (dist/launcher/; erken erişimde dist-erken/launcher/, onu
     // "WarSimBox Erken" uygulaması okur)
-    plugins: [...(early ? [noIndex()] : []), launcherFiles(), encyclopedia(), serviceWorker()],
+    plugins: [...(early ? [noIndex()] : []), launcherFiles(early), encyclopedia(), serviceWorker()],
   };
 });
 

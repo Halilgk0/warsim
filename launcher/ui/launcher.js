@@ -46,7 +46,20 @@ const fmtDate = (iso) => {
   const d = new Date(`${iso}T12:00:00`);
   return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 };
-const mb = (b) => `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0)} MB`;
+const num = (x, d) => new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+const mb = (b) => `${num(b / 1048576, b < 10485760 ? 1 : 0)} MB`;
+const perSec = (r) => `${num(r / 1048576, r < 10485760 ? 1 : 0)} MB/${L('sn', 's')}`;
+/** Kalan süre: 45 sn, 3 dk, 1 sa 5 dk */
+function timeLeft(sec) {
+  const s = Math.max(1, Math.round(sec));
+  if (s < 60) return L(`${s} sn kaldı`, `${s} s left`);
+  const min = Math.round(s / 60);
+  if (min < 60) return L(`${min} dk kaldı`, `${min} min left`);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? L(`${h} sa ${m} dk kaldı`, `${h} h ${m} min left`) : L(`${h} sa kaldı`, `${h} h left`);
+}
+const percent = (f) => (lang === 'en' ? `${Math.floor(f * 100)}%` : `%${Math.floor(f * 100)}`);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // ---------------------------------------------------------------- arka plan
@@ -168,7 +181,7 @@ for (const tab of document.querySelectorAll('.tabs button')) {
 
 // ---------------------------------------------------------------- ayarlar
 
-let prefs = { screen: 'full', hideOnPlay: true, afterGame: 'launcher' };
+let prefs = { screen: 'full', hideOnPlay: true, afterGame: 'launcher', speedLimit: 0 };
 
 function gameSettings() {
   try {
@@ -181,7 +194,7 @@ function gameSettings() {
 function renderSettings() {
   const gs = gameSettings();
   const q = gs && gs.graphics && ['low', 'medium', 'high'].includes(gs.graphics.quality) && gs.graphics.auto !== true ? gs.graphics.quality : null;
-  const vals = { lang, screen: prefs.screen, hideOnPlay: prefs.hideOnPlay ? '1' : '0', afterGame: prefs.afterGame, quality: q };
+  const vals = { lang, screen: prefs.screen, hideOnPlay: prefs.hideOnPlay ? '1' : '0', afterGame: prefs.afterGame, quality: q, speedLimit: String(prefs.speedLimit || 0) };
   for (const seg of document.querySelectorAll('.seg')) {
     for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(vals[seg.dataset.set] === b.dataset.v));
   }
@@ -229,6 +242,9 @@ document.querySelector('.settings').addEventListener('click', (e) => {
   } else if (set === 'afterGame') {
     prefs.afterGame = v;
     api.ayarla('afterGame', v);
+  } else if (set === 'speedLimit') {
+    prefs.speedLimit = Number(v);
+    api.ayarla('speedLimit', prefs.speedLimit);
   }
   renderSettings();
 });
@@ -309,12 +325,26 @@ function renderState() {
       sub.textContent = '';
       bar.classList.add('taxi');
       break;
-    case 'downloading': {
+    case 'downloading':
+    case 'paused': {
       const p = s.progress || {};
-      st.textContent = s.version ? L('Güncelleme indiriliyor', 'Downloading the update') : L('Oyun indiriliyor', 'Downloading the game');
-      sub.textContent = p.totalBytes ? `${mb(p.bytes)} / ${mb(p.totalBytes)}` : '';
-      setPct(pct(p));
-      play.textContent = `${Math.floor(pct(p) * 100)}%`;
+      const f = pct(p);
+      const running = s.phase === 'downloading';
+      const what = s.version ? L('Güncelleme', 'Update') : L('Oyun', 'Game');
+      st.textContent = running
+        ? `${s.version ? L('Güncelleme indiriliyor', 'Downloading the update') : L('Oyun indiriliyor', 'Downloading the game')} ${p.totalBytes ? percent(f) : ''}`
+        : `${L(`${what} indirmesi durduruldu`, `${what} download paused`)} ${p.totalBytes ? percent(f) : ''}`;
+      const parts = [];
+      if (p.totalBytes) parts.push(`<span>${esc(`${mb(p.bytes)} / ${mb(p.totalBytes)}`)}</span>`);
+      if (running && p.rate > 0) parts.push(`<span class="rate">${esc(perSec(p.rate))}</span>`);
+      if (running && p.eta != null && p.rate > 0) parts.push(`<span>${esc(timeLeft(p.eta))}</span>`);
+      sub.innerHTML = parts.join('');
+      setPct(f);
+      if (!running) status.classList.add('warn');
+      // Büyük düğme: inerken durdurur (ikincil), durunca sürdürür (asıl eylem)
+      play.disabled = false;
+      if (running) play.classList.add('soft');
+      play.textContent = running ? L('Durdur', 'Pause') : L('Devam et', 'Resume');
       break;
     }
     case 'verifying': {
@@ -397,12 +427,16 @@ function renderAll() {
 $('play').addEventListener('click', () => {
   const s = state;
   if (!s) return;
-  if (!s.playing && (s.phase === 'noconnection' || (s.phase === 'error' && !s.version))) api.yeniden();
+  if (!s.playing && s.phase === 'downloading') api.durdur();
+  else if (!s.playing && s.phase === 'paused') api.devam();
+  else if (!s.playing && (s.phase === 'noconnection' || (s.phase === 'error' && !s.version))) api.yeniden();
   else api.oyna();
 });
 $('retry').addEventListener('click', () => api.yeniden());
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && document.activeElement === document.body && !$('play').disabled) $('play').click();
+  // Enter yalnız oyunu açar (inerken yanlışlıkla durdurmasın)
+  const playable = state && !state.playing && ['ready', 'online', 'offline'].includes(state.phase);
+  if (e.key === 'Enter' && document.activeElement === document.body && playable && !$('play').disabled) $('play').click();
 });
 for (const b of document.querySelectorAll('.win button')) b.addEventListener('click', () => api.pencere(b.dataset.w));
 // Oyundan dönünce hesap ve ayar değişmiş olabilir

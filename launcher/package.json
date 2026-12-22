@@ -41,7 +41,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "artifactName": "WarSimBox-Kurulum-${version}.${ext}"
     },
     "nsis": {
