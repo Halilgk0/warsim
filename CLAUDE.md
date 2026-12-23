@@ -701,7 +701,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Uçaksavar namlu alevi ve iz mermisi (2026-12-23): sim her atışı sayar (`AAMount.shots`, kayda yazılmaz), mermi yuvasını,
       sırasını ve anını taşır (`Bullet.mount/shot/born`). Alev o karede atılan her mermi için ateşleyen namlunun ucundan
       (`StructureView.muzzleAt`; çok namlulu silahta sırayla ya da `structures.ts` `FIRE_ORDER`), biçimi ağız düzeneğinden
-      (`MUZZLE_DEVICE`: fren yanlara, gizleyici kısa dil, düz uzun dil; yeni silahta ekle). İz mermisi aynı namlunun ucundan
+      (`MUZZLE_DEVICE`: fren yanlara iki (57 mm ve üstünde dört) jet, gizleyici kısa ve ince dil, düz uzun dil; yeni silahta ekle).
+      Alev kendi dokusuyla ayrı katmanda (`effects.ts` `MuzzleFlashes`, `flashAtlas`; yumuşak yuvarlak parçacık "sarı elips"
+      gibi duruyordu): yandan tırtıklı alev dili (boyu namlunun ekrandaki izdüşümüyle kısalır), önden yıldız (namlu kameraya
+      döndükçe belirir), 75 mm ve üstünde her açıdan görünen tırtıklı ateş topu. Boy, en, ömür ve barut dumanı çapa göre
+      (`MUZZLE_STYLE`: 12,7–128 mm, arası doğrusal); dil ve duman uzaktan bakışta büyür (`vis`, en çok 4 kat). İz mermisi aynı namlunun ucundan
       çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
       `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada
       çizilmez (gerçekte de iz bırakmaz). Yeni doğan parçacık ilk karede en çok ömrünün üçte biri kadar yaşlanır: 0,05 sn'lik
