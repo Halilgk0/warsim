@@ -309,6 +309,70 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  // M163 VADS: afvdatabase (TM özeti), İngilizce Vikipedi (M163 VADS, M113), FAS; ayrıntılı kaynak listesi modelcinin veri dosyasında.
+  {
+    id: 'm163',
+    name: t('M163 VADS', 'M163 VADS'),
+    summary: t(
+      'M113 zırhlı personel taşıyıcısının yüzer M741 sürümüne kurulan ABD uçaksavarı: üstü açık kulesinde altı namlulu 20 mm Vulcan topu ve küçük bir menzil radarı taşır; 1969’da kabul edildi, ABD ordusunda 1994’e dek kaldı.',
+      'A US anti-aircraft vehicle built on the M741, an amphibious version of the M113 armoured personnel carrier, with a six-barrelled 20 mm Vulcan gun and a small ranging radar in an open-topped turret; accepted in 1969, it stayed in US Army service until 1994.',
+    ),
+    lead: t(
+      'M163, Vulcan Hava Savunma Sistemi’nin (VADS) kendinden yürüyen sürümüdür; aynı topun çekili sürümü M167’dir. ABD ordusu onu 1960’larda alçak irtifa savunması için geliştirdi. Silah ve kule General Electric’in işidir; taşıyıcı M741, M113A1’in yanlarına yüzdürme kutuları ve önüne büyük bir denge kanadı eklenmiş biçimidir. İlk araçlar 1968–1969’da teslim edildi, yaklaşık 650 araç yapıldı. Mürettebat dört kişidir.',
+      'The M163 is the self-propelled version of the Vulcan Air Defense System (VADS); the towed version of the same gun is the M167. The US Army developed it in the 1960s for low-altitude defence. The gun and turret are General Electric’s work; the M741 carrier is an M113A1 with flotation pods on its sides and a large trim vane at the front. The first vehicles were delivered in 1968–1969, and about 650 were built. The crew is four.',
+    ),
+    facts: [
+      { k: KV.country, v: t('ABD', 'United States') },
+      { k: KV.maker, v: t('General Electric (silah ve kule)', 'General Electric (gun and turret)') },
+      { k: KV.service, v: t('1969; ABD ordusunda 1994’e dek', '1969; in US Army service until 1994') },
+      { k: KV.chassis, v: t('M741 (yüzdürme kutulu M113A1)', 'M741 (M113A1 with flotation pods)') },
+      { k: KV.gun, v: t('20 mm M168 Vulcan, altı namlulu, M157 kulesinde', 'Six-barrelled 20 mm M168 Vulcan in an M157 turret') },
+      { k: KV.round, v: t('20 × 102 mm', '20 × 102 mm') },
+      { k: KV.shell, v: t('M246, 102 g, izli', 'M246, 102 g, tracer') },
+      { k: KV.mv, v: t('Yaklaşık 1.030 m/sn', 'About 1,030 m/s') },
+      { k: KV.rate, v: t('Dakikada 3.000 ya da 1.000 (iki kademe)', '3,000 or 1,000 rounds per minute (two settings)') },
+      { k: KV.ammo, v: t('2.000–2.100 mermi (kaynaklar ayrışıyor)', '2,000–2,100 rounds (sources differ)') },
+      { k: KV.engine, v: t('Detroit Diesel 6V53, V6 dizel (212 bg)', 'Detroit Diesel 6V53 V6 diesel (212 hp)') },
+      { k: KV.sight, v: t('AN/VPS-2 menzil radarı (yalnız uzaklık) ve M61 hesaplayıcı nişangâh', 'AN/VPS-2 range-only radar and M61 lead-computing sight') },
+      { k: KV.crew, v: t('4', '4') },
+      { k: KV.built, v: t('Yaklaşık 650', 'About 650') },
+    ],
+    sections: [
+      {
+        h: t('Yüzen bir M113', 'A floating M113'),
+        p: [
+          t(
+            'Taşıyıcı M741, M113A1’in alüminyum gövdesini, dizel motorunu ve yürüyüş takımını kullanır: yanda beş yol tekeri, önde çeker dişli, arkada gergi tekeri. Yanlardaki yüzdürme kutuları kulenin ağırlığına karşın aracı suda tutar; araç paletleriyle saatte yaklaşık 6 km yüzer, önündeki denge kanadı burnun suya gömülmesini önler. Atışta süspansiyon kilitlenir ve gövde sarsılmaz. Zırh alüminyum levhadır (önde 38 mm); tüfek mermisine ve küçük parçalara karşı korur.',
+            'The M741 carrier uses the M113A1’s aluminium hull, diesel engine and running gear: five road wheels a side, the drive sprocket at the front and the idler at the rear. The flotation pods on the sides keep it afloat despite the turret’s weight; it swims at about 6 km/h with its tracks, and the trim vane at the front keeps the nose from ploughing under. For firing the suspension is locked so the hull stays steady. The armour is aluminium plate (38 mm at the front), enough against rifle bullets and small splinters.',
+          ),
+        ],
+      },
+      {
+        h: t('Uçak topundan uçaksavara', 'From aircraft gun to anti-aircraft gun'),
+        p: [
+          t(
+            'M168, avcı uçaklarındaki M61 Vulcan’ın yere uyarlanmış sürümüdür. Altı namlusu döner; topun iki atış hızı vardır: dakikada 1.000 ve 3.000 mermi. Kulenin sağındaki küçük AN/VPS-2 radarı yalnız hedefin uzaklığını ölçer; hedefi nişancı gözüyle izler ve M61 hesaplayıcı nişangâhı kullanır.',
+            'The M168 is a ground version of the M61 Vulcan carried by fighter aircraft. Its six barrels rotate, and the gun has two rates of fire: 1,000 and 3,000 rounds a minute. The small AN/VPS-2 radar on the right of the turret measures only the target’s range; the gunner follows the target by eye with the M61 computing sight.',
+          ),
+        ],
+      },
+      {
+        h: t('Sonraki yıllar', 'Later years'),
+        p: [
+          t(
+            '1980’lerde nişan düzeni yenilendi (PIVADS). Yerine düşünülen M247 Sergeant York 1985’te iptal edilince M163 hizmette kaldı; ABD ordusu onu 1994’te bıraktı. Araç başka ülkelerin ordularında da kullanıldı.',
+            'In the 1980s its fire control was improved (PIVADS). When the M247 Sergeant York meant to replace it was cancelled in 1985, the M163 stayed in service; the US Army retired it in 1994. It also served in the armies of other countries.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Kendi radarı olduğu için hedefi gözle görmesi gerekmez ve nişanı radarsız hafif toplarınkinden daha az şaşar. Kule her yöne döner; namlular her yönde yataydan 5° aşağıya iner, yalnız tam önde yürüyüş kilidinin dikmesi yüzünden yataydan 0,5–2° yukarıda kalır.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. With its own radar it needs no sight of its target, and its aim wanders less than that of light guns without radar. The turret turns in every direction and the barrels depress 5° below the horizontal all round, except straight ahead, where the travel lock’s upright keeps them 0.5–2° above it.',
+      ),
+    ],
+  },
   {
     id: 'wirbelwind',
     name: t('Flakpanzer IV Wirbelwind', 'Flakpanzer IV Wirbelwind'),
