@@ -525,7 +525,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. M19A1 (M24 parçaları, 1950'lerin yardımcı jeneratörlü yenilemesi) ve M42A1 Duster (kimlik
         `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Wirbelwind
         (onarılmış Ausf. H gövdesi, Zimmerit yalnız gövdede) ve Kugelblitz (Ausf. J; ortak Panzer IV `toplar/_pz4.py`, farklar `Spec`
-        seçenekleriyle): Wirbelwind her yönde −4°, Kugelblitz önde ve yanlarda −7°, ön köşelerde ve arkada −4,5 … −6°. Hangar
+        seçenekleriyle): Wirbelwind her yönde −4°, Kugelblitz önde ve yanlarda −7°, ön köşelerde ve arkada −4,5 … −6°. Sd.Kfz. 6/2
+        (ikinci seri, kare telli kapaklar dışa yatık, 1941–42 Dunkelgrau; ortak yarı paletli yürüyüş takımı `toplar/_dhalb.py`): her yönde −8°. Hangar
         uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).

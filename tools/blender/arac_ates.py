@@ -3,7 +3,8 @@
 # çamurluk) çarpmadığı en küçük yükselişi her yönde bulur. Çıktı arac_veri.mjs'in okuduğu ates.txt biçimindedir ("az değer").
 #   blender -t 4 --background --factory-startup --python tools/blender/arac_ates.py -- <kimlik> [--adim=5] [--hassas=0.5] > <çıktı>/ates.txt
 # Yön (az): 0 = ileri (+z), 90 = sol (+x). Düzey 2 parçalar (cıvata, perçin) ve bağlantılar sayılmaz. Dönen kısım sayılmaz: namlu
-# ağızları onun dışındadır.
+# ağızları onun dışındadır. Cam (ayna, lamba camı) sayılmaz. Çıktıyı uygulamadan önce yüksek çıkan yönlere --yaz=az,el ile bak:
+# merminin keseceği ince parçalar (ayna kolu, anten) engel değildir, o yönleri elle düzelt (M16: 10°'deki ayna kolu).
 import math, os, sys, importlib.util
 import numpy as np
 from mathutils import Vector
@@ -18,6 +19,7 @@ GID = args[0]
 STEP = float(next((a.split('=', 1)[1] for a in args if a.startswith('--adim=')), 5))
 FINE = float(next((a.split('=', 1)[1] for a in args if a.startswith('--hassas=')), 0.5))
 REACH = 40.0
+DBG = next((a.split('=', 1)[1] for a in args if a.startswith('--yaz=')), None)   # --yaz=az,el: o duruşta çarpılan yüzleri yazar
 
 spec = importlib.util.spec_from_file_location('top_' + GID, os.path.join(HERE, 'toplar', GID + '.py'))
 mod = importlib.util.module_from_spec(spec)
@@ -34,12 +36,13 @@ V = np.array(g.V, np.float64)
 fpart = np.array(g.fpart, np.int32)
 flvl = np.array(g.flvl, np.int32)
 names = list(g.parts)
-idx = [i for i in range(len(g.F)) if names[fpart[i]] == 'base' and flvl[i] < 2]
+idx = [i for i in range(len(g.F)) if names[fpart[i]] == 'base' and flvl[i] < 2 and g.fcls[i] != K.GLASS]
 polys = [tuple(g.F[i]) for i in idx]
 used = np.unique(np.concatenate([np.array(p) for p in polys]))
 remap = -np.ones(len(V), np.int64)
 remap[used] = np.arange(len(used))
 bvh = BVHTree.FromPolygons([Vector(p) for p in V[used]], [tuple(int(remap[j]) for j in p) for p in polys], epsilon=0.0)
+fcls = [g.fcls[i] for i in idx]
 
 
 def blocked(az, el):
@@ -52,9 +55,18 @@ def blocked(az, el):
         z = PITCH[2] - dy * se + dz * ce
         x = PITCH[0] + tip[0]
         o = Vector((x * ca + z * sa, y, -x * sa + z * ca))
-        if bvh.ray_cast(o, d, REACH)[0] is not None:
-            return True
+        h = bvh.ray_cast(o, d, REACH)
+        if h[0] is not None:
+            if DBG:
+                print(f'namlu {tuple(tip)}: çarpma x {h[0].x:.2f} y {h[0].y:.2f} z {h[0].z:.2f} ({h[3]:.2f} m), sınıf {fcls[h[2]]}, ağız y {o.y:.2f}', file=sys.stderr)
+            else:
+                return True
     return False
+
+if DBG:
+    a_, e_ = (float(v) for v in DBG.split(','))
+    blocked(a_, e_)
+    sys.exit(0)
 
 
 n = int(round(360 / STEP))

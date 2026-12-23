@@ -145,6 +145,7 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   m42: 'm42a1-duster',
   wirbelwind: 'flakpanzer-iv-wirbelwind',
   kugelblitz: 'flakpanzer-iv-kugelblitz',
+  sdkfz62: 'sdkfz-6-2',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

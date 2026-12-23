@@ -419,4 +419,66 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  {
+    id: 'sdkfz62',
+    name: t('Sd.Kfz. 6/2', 'Sd.Kfz. 6/2'),
+    summary: t(
+      'Büssing-NAG’ın 5 tonluk yarı paletli çekicisinin platformunda 3,7 cm Flak 36: 1939–1941 arasında, çoğu Luftwaffe’nin hafif uçaksavar birlikleri için yapılan zırhsız kendinden yürüyen top.',
+      'A 3.7 cm Flak 36 on the platform of Büssing-NAG’s 5-tonne half-track prime mover: an unarmoured self-propelled gun built from 1939 to 1941, mostly for the Luftwaffe’s light anti-aircraft units.',
+    ),
+    lead: t(
+      'Sd.Kfz. 6/2, 5 tonluk orta çekici Sd.Kfz. 6’nın (Büssing-NAG BN 9) şasisine kurulan uçaksavar biçimidir. Kabinin arkasındaki düz platformda, kendi zemin ayağı olmadan cıvatalanmış bir 3,7 cm Flak 36 durur; platformun iki yanındaki tel kafesli kapaklar atışta dışa yatırılır ve mürettebata yürüme yolu olur. Üst yapıyı Ammendorf’taki Gottfried Lindner AG yaptı; Temmuz 1939 ile Aralık 1941 arasında yaklaşık 200 araç çıktı.',
+      'The Sd.Kfz. 6/2 is the anti-aircraft version of the Sd.Kfz. 6 5-tonne medium prime mover (Büssing-NAG BN 9). A 3.7 cm Flak 36, bolted down without its own ground mounting, stands on a flat platform behind the cab; the wire-mesh boards along both sides of the platform fold down in action and become a walkway for the crew. Gottfried Lindner AG of Ammendorf built the superstructure; about 200 vehicles were completed between July 1939 and December 1941.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.maker, v: t('Büssing-NAG (şasi), Gottfried Lindner AG (üst yapı)', 'Büssing-NAG (chassis), Gottfried Lindner AG (superstructure)') },
+      { k: KV.service, v: t('1939', '1939') },
+      { k: KV.gun, v: t('3,7 cm Flak 36, zemin ayağı olmadan platforma cıvatalı', '3.7 cm Flak 36, bolted to the platform without its ground mounting') },
+      { k: KV.round, v: t('37 × 263 mm B', '37 × 263 mm B') },
+      { k: KV.shell, v: t('0,64 kg tahrip-izli', '0.64 kg high-explosive tracer') },
+      { k: KV.mv, v: t('820 m/sn', '820 m/s') },
+      { k: KV.rate, v: t('Dakikada 160 (seri), 80 (pratik)', '160 rounds per minute (cyclic), 80 (practical)') },
+      { k: KV.ammo, v: t('6 mermilik taraklar', 'Six-round clips') },
+      { k: KV.engine, v: t('Maybach HL 54 TUKRM, 6 silindirli benzinli (115 PS)', 'Maybach HL 54 TUKRM six-cylinder petrol engine (115 PS)') },
+      { k: KV.sight, v: t('Flakvisier 36 (rota ve hız nişangâhı); radar yok', 'Flakvisier 36 course-and-speed sight; no radar') },
+      { k: KV.crew, v: t('7', '7') },
+      { k: KV.built, v: t('Yaklaşık 200 (1939–1941)', 'About 200 (1939–1941)') },
+    ],
+    sections: [
+      {
+        h: t('Çekiciden uçaksavara', 'From prime mover to anti-aircraft gun'),
+        p: [
+          t(
+            'Sd.Kfz. 6, ağır sahra toplarını ve köprü malzemesini çeken 5 tonluk bir yarı paletliydi: önde lastik tekerli yönlendirme aksı, arkada iç içe geçmiş tekerlekli paletler ve 115 PS’lik Maybach HL 54 motoru. 6/2’de kabinin arkasındaki çekici gövdesinin yerinde alçak, düz bir platform vardır. Mürettebat platformun önündeki iki sırada oturur; ön cam kaputun üstüne yatırılabilir, branda arka arkalığın üstüne katlanır. Aracın zırhı yoktur.',
+            'The Sd.Kfz. 6 was a 5-tonne half-track that towed heavy field guns and bridging equipment: a steering axle with rubber tyres at the front, tracks with interleaved road wheels behind, and a 115 PS Maybach HL 54 engine. On the 6/2 the tractor body behind the cab gives way to a low, flat platform. The crew sit on two benches at its front; the windscreen folds flat onto the bonnet and the canvas top folds onto the rear backrest. The vehicle has no armour.',
+          ),
+        ],
+      },
+      {
+        h: t('Platformdaki top', 'The gun on the platform'),
+        p: [
+          t(
+            'Flak 36, üç kolu platforma cıvatalı bir ayakta tam tur döner ve −8° ile +85° arasında yükselir. Nişancı sağda oturur, topu iki paralel el çarkıyla çevirip yükseltir ve ayak pedalıyla ateşler; dolduran altı mermilik tarakları soldan besler. Nişangâh, sağ arkadaki kolda duran Flakvisier 36’dır: hedefin rotasını ve hızını hesaba katar. 0,64 kg’lık tahrip mermisi namludan 820 m/sn ile çıkar; top uçaklara en çok 4.800 m’ye, etkili olarak 2.000 m’ye dek ateş eder.',
+            'The Flak 36 traverses through a full circle on a three-armed base bolted to the platform and elevates from −8° to +85°. The layer sits on the right, traverses and elevates the gun with two parallel handwheels and fires it with a foot pedal; the loader feeds six-round clips from the left. The sight, a Flakvisier 36 on the arm at the right rear, allows for the target’s course and speed. The 0.64 kg high-explosive shell leaves the muzzle at 820 m/s; the gun engages aircraft up to 4,800 m, effectively up to 2,000 m.',
+          ),
+        ],
+      },
+      {
+        h: t('Kalkan ve kapaklar', 'Shield and boards'),
+        p: [
+          t(
+            'İlk araçlarda kalkan yoktu. 1941’den başlayan fotoğraflarda topun dönen kısmında iki parçalı bir kalkan görülür; kimi araçlar kalkansız kaldı. İlk 63 aracın yan kapaklarında altıgen, sonrakilerde kare tel örgü vardı. Araçların çoğu Luftwaffe’nin hafif uçaksavar taburlarına verildi ve 1941–1942’de Balkanlar’da ve Rusya’da kullanıldı.',
+            'The first vehicles had no shield. Photographs from 1941 onwards show a two-part shield on the traversing part of the gun, though some vehicles went without. The side boards of the first 63 vehicles had hexagonal wire mesh, those of the later ones square mesh. Most vehicles went to the Luftwaffe’s light anti-aircraft battalions and served in the Balkans and Russia in 1941–1942.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Top altı mermilik taraklarla beslenir; her taraktan sonra dolduran yenisini sürerken kısa bir ara olur. Top her yöne döner ve namlu her yönde yataydan 8° aşağıya iner. Zırhı olmadığı için hasar alan bataryada ilk susan silahlardandır.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The gun is fed with six-round clips, with a short pause after each clip while the loader drops in the next. It traverses in every direction and the barrel depresses 8° below the horizontal all round. Having no armour, it is among the first weapons to fall silent when its battery is hit.',
+      ),
+    ],
+  },
 ];

@@ -464,13 +464,20 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 2.05, medium: false, cost: 1900, slew: 45,
     vehicle: { hull: 'Panzer I Ausf. A', drive: 'palet', armor: 1, armorMm: 13, weight: 6, speed: 37, length: 4.02, width: 2.06, height: 2.0, built: 24 },
   },
+  // Sd.Kfz. 6/2 (D 600 kılavuzunun fotoğrafı; Tactical and Technical Trends 39 ve Catalog of Enemy Ordnance, 3,7 cm Flak 36;
+  // armedconflicts.com, Panzer Tracts 22-3'ten; kfzderwehrmacht.de; truck-encyclopedia.com): Büssing-NAG BN 9 şasisi, Gottfried Lindner
+  // üst yapısı; Flak 36 −8…+85°, el çarkıyla; 0,64 kg tahrip-izli 820 m/sn, 6'lık tarak, dakikada 160 (pratik 80). ~9 t (10,4 t da
+  // yazılır), 6,325 × 2,26 m; yükseklik belgesiz (modelde nişangâh üstü 2,60 m). Temmuz 1939 – Aralık 1941, 198–203 araç (339 kaynaksız).
   sdkfz62: {
     id: 'sdkfz62', name: 'Sd.Kfz. 6/2', short: '37 mm', requires: 'av_sdkfz62', range: 4200, ceiling: 4200, cls: 'orta', clip: true,
-    desc: L('5 tonluk yarı paletli çekicinin platformunda 3,7 cm Flak 36.', 'A 3.7 cm Flak 36 on the platform of the 5-tonne half-track tractor.'),
+    desc: L(
+      'Büssing-NAG’ın 5 tonluk yarı paletli çekicisinin platformunda 3,7 cm Flak 36. Zırhsızdır; atışta tel kafesli yan kapaklar dışa yatırılır ve mürettebata yürüme yolu olur.',
+      'A 3.7 cm Flak 36 on the platform of Büssing-NAG’s 5-tonne half-track prime mover. It has no armour; in action the wire-mesh side boards fold out to give the crew a walkway.',
+    ),
     origin: 'Almanya', year: 1939, bore: 37, shellKg: 0.64, mag: 6, reload: 1.6, crew: 7,
     rate: 2.6, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
     installTime: 20, rank: 4.05, medium: true, cost: 3300, slew: 30,
-    vehicle: { hull: 'Sd.Kfz. 6', drive: 'yari', armor: 0, weight: 10.4, speed: 50, length: 6.33, width: 2.2, height: 2.5, built: 339 },
+    vehicle: { hull: 'Sd.Kfz. 6', drive: 'yari', armor: 0, weight: 9, speed: 50, length: 6.33, width: 2.26, height: 2.6, built: 203 },
   },
   sdkfz251: {
     id: 'sdkfz251', name: 'Sd.Kfz. 251/21', short: '3×20 mm', requires: 'av_sdkfz251', range: 2000, ceiling: 2000, cls: 'hafif', barrels: 3,
