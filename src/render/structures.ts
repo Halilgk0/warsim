@@ -1071,7 +1071,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (let k = 0; k < 3; k++) A(base, BOX, 0.6, 0.13, 0.3, 0, k * 0.13, -2.85 + k * 0.28, D, M);
       shellRack(base, 2.4, 0.0, 2.1, 0.6, 5, 0.07, 1.1);
       tip.set(0, 0, 6.6);
-      recoilLen = 1.0;
+      // Geri tepme 30,71–35,43 inç (Tactical and Technical Trends No. 30, 1943), yükselişle değişir: yatayda 0,90 m, dikte 0,78 m; dönüş süresi belgesiz
+      recoilLen = 0.9;
+      recoilHi = 0.78;
       recoilBack = 0.7;
       break;
     }
