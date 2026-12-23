@@ -29,6 +29,7 @@
 
 import * as THREE from 'three';
 import type { Bullet, Parachute, Rocket } from '../sim/world';
+import type { MuzzleDevice } from './structures';
 import { PALETTE } from './palette';
 import { groundLevel, terrainHeight, terrainMap } from '../sim/terrain';
 import { mapById } from '../sim/maps';
@@ -153,6 +154,8 @@ const _bp = new THREE.Vector3();
 const _bv = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _dv = new THREE.Vector3();
+const _shift = new THREE.Vector3();
+const _side = new THREE.Vector3();
 
 /**
  * Örnekli ağın yalnız kullanılan kısmını yükle (kare başına). Eskiden her karede bütün kapasite yükleniyordu
@@ -365,7 +368,9 @@ class PuffLayer {
     let w = 0;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
-      p.age += dt;
+      // Bu karede doğan parçacık en çok ömrünün üçte biri kadar yaşlanır: kısa parlama (namlu alevi ~0,05 sn) hızlandırmada
+      // ve düşük kare hızında da en az bir kare görünür (eskiden 4×'te çizilmeden sönüyordu)
+      p.age += p.age > 0 ? dt : Math.min(dt, p.life * 0.35);
       if (p.age >= p.life) continue;
       // Hava sürtünmesi durgun havaya değil rüzgâra göre: parçacık yavaşlarken rüzgârla sürüklenir. Rüzgâr yerden
       // yükseldikçe güçlenir (dipte zayıf, ~300 m'de üç katı): duman sütunu tepede bükülür
@@ -942,23 +947,68 @@ export class Effects {
   }
 
   /**
-   * Uçaksavar topunun atışı (namlu ucunda, namlu doğrultusunda; bore mm). Orta ve ağır topta namlu boyunca uzanan,
-   * çekirdeği beyaza yakın turuncu alev ve ileri savrulup yavaşlayarak genişleyen barut dumanı; ağır topta (75 mm ve üstü)
-   * namlunun altında yerden kalkan toz. Hafif silahta (20 mm ve makineli) yalnız küçük parlama. Eskiden her topta tek
-   * yuvarlak parlama vardı: 88'de namlunun önünde güneş gibi duruyordu. vis: uzaklıkla büyütme (fxScale).
+   * Uçaksavar topunun atışı (namlu ucunda, namlu doğrultusunda; bore mm; device: ağız düzeneği, structures.ts muzzleDevice).
+   * Orta ve ağır topta namlu boyunca uzanan, çekirdeği beyaza yakın turuncu alev ve ileri savrulup yavaşlayarak genişleyen
+   * barut dumanı; ağır topta (75 mm ve üstü) namlunun altında yerden kalkan toz. Ağız freninde barut gazı yan deliklerden
+   * çıkar: alevin çoğu ve dumanın bir kısmı yanlara savrulur, öndeki dil kısa. Alev gizleyicide (konik, yarıklı) alev kısa ve
+   * dar. Hafif silahta (30 mm altı) namlunun önünde uzayan küçük alev dili ve parlama, ara sıra ince duman. Eskiden her
+   * topta tek yuvarlak parlama vardı: 88'de namlunun önünde güneş gibi duruyordu. vis: uzaklıkla büyütme (fxScale).
    */
-  gunFire(pos: THREE.Vector3, dir: THREE.Vector3, vis: number, bore: number, ground: THREE.Vector3 | null): void {
+  gunFire(pos: THREE.Vector3, dir: THREE.Vector3, vis: number, bore: number, ground: THREE.Vector3 | null, device: MuzzleDevice = 'plain'): void {
+    // Namlunun yatay yanı (ağız freninin delikleri yanlara bakar)
+    _side.set(dir.z, 0, -dir.x);
+    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+    _side.normalize();
     if (bore < 30) {
-      this.muzzle(pos, Math.min(vis, 4) * 1.5);
+      // Hafif silah: 12,7 mm'de ~0,4 m, 25 mm'de ~0,7 m alev (uzakta büyür, strateji görünümünde de seçilsin)
+      const s = Math.min(Math.max(vis, 1), 4) * Math.min(1.3, Math.max(0.6, bore / 20));
+      const len = device === 'hider' ? 0.7 : 1;
+      this.spawn(_p.copy(pos).addScaledVector(dir, 0.08 * s), { size: 0.55 * s, life: 0.05, color: PALETTE.fire[0], bright: 1.7, glow: true, opaque: 0.3, soft: true, fadeIn: 0 });
+      this.spawn(_p.copy(pos).addScaledVector(dir, 0.32 * s * len), {
+        size: 0.42 * s * len, life: 0.045, color: PALETTE.fire[1], end: PALETTE.fire[2], bright: 1.5, glow: true, opaque: 0.5, soft: true,
+        fadeIn: 0, stretch: 2.6 * len, dir,
+      });
+      if (device === 'brake') {
+        for (const sg of [1, -1]) {
+          _v.copy(_side).multiplyScalar(sg).addScaledVector(dir, 0.35).normalize();
+          this.spawn(_p.copy(pos).addScaledVector(_v, 0.18 * s), { size: 0.3 * s, life: 0.045, color: PALETTE.fire[1], bright: 1.4, glow: true, opaque: 0.5, soft: true, fadeIn: 0, stretch: 2, dir: _v });
+        }
+      }
+      // İnce barut dumanı (her atışta değil: seri atışta namlunun önünde ince bir bulut)
+      if (Math.random() < 0.3) {
+        _v.copy(dir).multiplyScalar(4 * s);
+        _v.y += rand(0, 0.6);
+        this.spawn(_p.copy(pos).addScaledVector(dir, 0.4 * s), {
+          vel: _v, size: 0.3 * s, life: 0.9, color: 0xd8d5d0, grow: 3, drag: 3.2, rise: 0.3, alpha: 0.18, tint: 0.05, fadeIn: 0.04, soft: true,
+        });
+      }
       return;
     }
     const heavy = bore >= 75;
-    const s = Math.min(Math.max(vis, 1), 4) * (heavy ? 1 : 0.55);
-    // Alev: namlu ucundan ileri daralan üç parlama
-    const flames: [number, number, number][] = [[0.3, 1.1, PALETTE.fire[0]], [1.1, 0.85, PALETTE.fire[1]], [2.0, 0.55, PALETTE.fire[1]]];
-    for (const [k, sz, col] of flames) {
-      _p.copy(pos).addScaledVector(dir, k * s);
-      this.spawn(_p, { size: sz * s, life: 0.07, color: col, end: PALETTE.fire[2], bright: 1.6, glow: true, opaque: 0.6, soft: true, fadeIn: 0 });
+    // Orta çap (30–57 mm) ~1 m, ağır top ~2–3 m alev
+    const s = Math.min(Math.max(vis, 1), 4) * (heavy ? 1 : 0.5);
+    // Alev: namlu ucunda beyaza yakın kısa çekirdek, önünde namlu doğrultusunda uzanan turuncu diller (frende ve
+    // gizleyicide öndeki dil kısa). Turuncu fazla parlatılınca limon sarısı top gibi görünüyordu.
+    const fwd = device === 'brake' ? 0.6 : device === 'hider' ? 0.8 : 1;
+    this.spawn(_p.copy(pos).addScaledVector(dir, 0.15 * s), { size: (heavy ? 1.0 : 0.75) * s, life: 0.06, color: PALETTE.fire[0], bright: 1.8, glow: true, opaque: 0.2, soft: true, fadeIn: 0 });
+    const flames: [number, number][] = heavy ? [[0.7, 0.85], [1.6, 0.65], [2.5, 0.42]] : [[0.6, 0.5], [1.3, 0.34]];
+    for (const [k, sz] of flames) {
+      _p.copy(pos).addScaledVector(dir, k * s * fwd);
+      this.spawn(_p, { size: sz * s * fwd, life: 0.07, color: PALETTE.fire[1], end: PALETTE.fire[2], bright: 1.25, glow: true, opaque: 0.45, soft: true, fadeIn: 0, stretch: 2.4, dir });
+    }
+    if (device === 'brake') {
+      // Ağız freni: yan deliklerden iki yana, biraz öne savrulan dar alev dilleri ve duman
+      for (const sg of [1, -1]) {
+        _d.copy(_side).multiplyScalar(sg).addScaledVector(dir, 0.3).normalize();
+        for (const [k, sz] of [[0.35, 0.42], [0.85, 0.28]] as const) {
+          this.spawn(_p.copy(pos).addScaledVector(_d, k * s), { size: sz * s, life: 0.06, color: PALETTE.fire[1], end: PALETTE.fire[2], bright: 1.25, glow: true, opaque: 0.45, soft: true, fadeIn: 0, stretch: 2.6, dir: _d });
+        }
+        _v.copy(_d).multiplyScalar((heavy ? 10 : 6) * s);
+        _v.y += rand(0, 1) * s;
+        this.spawn(_p.copy(pos).addScaledVector(_d, 0.5 * s), {
+          vel: _v, size: (heavy ? 1.0 : 0.6) * s, life: heavy ? 2.0 : 1.2, color: 0xd2cfca, grow: 3.2, drag: 2.8, rise: 0.5 * s, alpha: heavy ? 0.35 : 0.26, tint: 0.06, fadeIn: 0.03, soft: true,
+        });
+      }
     }
     // Barut dumanı: namlu doğrultusunda savrulur, havada yavaşlar ve genişler
     const n = heavy ? 4 : 2;
@@ -1103,8 +1153,11 @@ export class Tracers {
     this.twin.visible = on;
   }
 
-  /** scale: ayarlardaki iz kalınlığı; viewH: ekran yüksekliği (CSS piksel). */
-  update(bullets: Bullet[], scale: number, cam: THREE.PerspectiveCamera, viewH: number): void {
+  /**
+   * scale: ayarlardaki iz kalınlığı; viewH: ekran yüksekliği (CSS piksel); shift: merminin çizimdeki kayması (uçaksavar
+   * mermisi namlu ucundan çıkar: gameRenderer.ts tracerShift).
+   */
+  update(bullets: Bullet[], scale: number, cam: THREE.PerspectiveCamera, viewH: number, shift?: (b: Bullet, out: THREE.Vector3) => boolean): void {
     const n = Math.min(bullets.length, this.max);
     this.u.trPx.value.set((2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(viewH, 1), scale);
     const a = this.mesh.instanceMatrix.array as Float32Array;
@@ -1116,9 +1169,11 @@ export class Tracers {
       a[o + 8] = _dir.x;
       a[o + 9] = _dir.y;
       a[o + 10] = _dir.z;
-      a[o + 12] = b.pos.x;
-      a[o + 13] = b.pos.y;
-      a[o + 14] = b.pos.z;
+      if (shift && b.born !== undefined && shift(b, _shift)) _shift.add(b.pos);
+      else _shift.copy(b.pos);
+      a[o + 12] = _shift.x;
+      a[o + 13] = _shift.y;
+      a[o + 14] = _shift.z;
       a[o + 15] = 1;
       this.mesh.setColorAt(i, b.ownerId < 0 ? this.aaColor : this.colors[b.team] ?? this.colors[0]);
     }

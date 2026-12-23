@@ -698,6 +698,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       belirgin, gündüz soluk (`archNight`); yalnız zemin. Yıkılan yapıda krater yok, çöken binanın açık gri tozu (`collapse`).
     - Enkaz kutu değil, bükük sac (`shardGeometry`, renkli). Görsel denetim scratchpad `hasar/cek.cjs` (tür başına çekim,
       `PORT`/`OUT` ile eski kodla), ölçüm `hasar/olc.mjs` (eski ve yeni derleme aynı koşuda).
+    - Uçaksavar namlu alevi ve iz mermisi (2026-12-23): sim her atışı sayar (`AAMount.shots`, kayda yazılmaz), mermi yuvasını,
+      sırasını ve anını taşır (`Bullet.mount/shot/born`). Alev o karede atılan her mermi için ateşleyen namlunun ucundan
+      (`StructureView.muzzleAt`; çok namlulu silahta sırayla ya da `structures.ts` `FIRE_ORDER`), biçimi ağız düzeneğinden
+      (`MUZZLE_DEVICE`: fren yanlara, gizleyici kısa dil, düz uzun dil; yeni silahta ekle). İz mermisi aynı namlunun ucundan
+      çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
+      `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada
+      çizilmez (gerçekte de iz bırakmaz). Yeni doğan parçacık ilk karede en çok ömrünün üçte biri kadar yaşlanır: 0,05 sn'lik
+      parlama 4×'te ve düşük kare hızında da bir kare görünür (eskiden çizilmeden sönüyordu). Deneme: scratchpad
+      `namlu/ates_dene.cjs` (silah, kalite, `bekle`: atış karesi), `namlu/iz_olc.cjs` (iz ile namlu ekseni arası).
   - **Uçak hasarı görselleri** (2026-11-21):
     - Parçalanma: `world.ts` `breakup` olayı (havada infilakta bütün parçalar, "kanat koptu"da o kanat, gövde dağılınca ya da
       kumanda kaybında bazen kuyruk). Uçağın kendi modeli `models.ts` `fractureModel` ile dört parçaya bölünür (gövde,

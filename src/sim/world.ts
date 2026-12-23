@@ -205,6 +205,13 @@ export interface Bullet {
   sourceName: string;
   /** Uçak sabit silahlarının mermi kuşağı (taret ve yer silahlarında yok). */
   belt?: BeltDef;
+  /**
+   * Uçaksavar mermisi (yalnız çizim için): bataryanın hangi yuvasından, yuvanın kaçıncı atışı (çok namlulu silahta hangi
+   * namlu: structures.ts muzzleAt) ve atıldığı an (iz mermisi namlu ucundan çıkıp sim yoluna oturur).
+   */
+  mount?: number;
+  shot?: number;
+  born?: number;
 }
 
 export interface Rocket {

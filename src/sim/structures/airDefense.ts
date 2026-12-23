@@ -99,6 +99,8 @@ export interface AAMount {
   yaw: number;
   pitch: number;
   lastFire: number;
+  /** Atılan mermi sayacı (kayda yazılmaz): çizim hangi namlunun ateşlediğini ve karede kaç atış olduğunu bundan bulur. */
+  shots: number;
   /** Çukur numarası (0'dan): oyuncu topu istediği boş çukura koyabilir (2026-12-01); listedeki sıra değil. */
   pit: number;
 }
@@ -204,7 +206,7 @@ export class AASite {
     if (this.mounts.length >= 8) return;
     let p = pit ?? 0;
     if (pit === undefined) while (this.mounts.some((m) => m.pit === p)) p++;
-    const m: AAMount = { pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9 };
+    const m: AAMount = { pit: p, weapon: w, cooldown: rnd(), rounds: AA_WEAPONS[w].mag, install: 0, installTotal: 0, targetId: null, acquire: 0, retarget: 0, yaw: 0, pitch: 0.3, lastFire: -1e9, shots: 0 };
     if (AA_WEAPONS[w].vehicle) AASite.restPose(m);
     this.mounts.push(m);
   }
@@ -251,6 +253,15 @@ export class AASite {
     }
     const a = (i / 6) * Math.PI * 2 + 0.5;
     return [dm.cos(a) * 42, dm.sin(a) * 42];
+  }
+
+  /**
+   * Simde merminin çıktığı ve nişanın alındığı nokta: çukurun 2,5 m üstü. Çizim iz mermisini buradan modelin namlu ucuna
+   * kaydırır (gameRenderer.ts tracerShift); sim namlunun yerini bilmez.
+   */
+  static gunPoint(s: Structure, pit: number, out: Vector3): Vector3 {
+    const [ox, oz] = AASite.mountOffset(pit);
+    return out.set(s.pos.x + ox, s.pos.y + 2.5, s.pos.z + oz);
   }
 
   options(research: Research): UpgradeOption[] {
@@ -387,8 +398,7 @@ export class AASite {
       if (down & (1 << i) || this.isOffline(i) || this.installing(i)) continue;
       const m = this.mounts[i];
       const w = AA_WEAPONS[m.weapon];
-      const [ox, oz] = AASite.mountOffset(m.pit);
-      _gun.set(s.pos.x + ox, s.pos.y + 2.5, s.pos.z + oz);
+      AASite.gunPoint(s, m.pit, _gun);
       m.cooldown = Math.max(m.cooldown - dt, -0.05);
       m.retarget -= dt;
       if (m.retarget <= 0) {
@@ -455,7 +465,7 @@ export class AASite {
       this.omega = _perp1.crossVectors(_rel, _v).length() / Math.max(_rel.lengthSq(), 1);
       while (m.cooldown <= 0) {
         m.cooldown += (1 / w.rate) * rand(0.85, 1.15);
-        this.fire(world, s, m, w);
+        this.fire(world, s, m, w, i);
         if (w.kind === 'tracer') tgt.aaFireTime = world.time;
         if (w.mag > 0 && --m.rounds <= 0) {
           // Şarjör bitti: eğitimli mürettebat daha çabuk değiştirir
@@ -560,8 +570,9 @@ export class AASite {
     return m;
   }
 
-  private fire(world: World, s: Structure, m: AAMount, w: AAWeaponDef): void {
+  private fire(world: World, s: Structure, m: AAMount, w: AAWeaponDef, mi: number): void {
     m.lastFire = world.time;
+    m.shots++;
     this.shotsFired++;
     const prox = this.sensors.has('proximity') && w.medium;
     if (w.kind === 'flak') {
@@ -597,6 +608,9 @@ export class AASite {
       proximity: prox,
       tracer: true,
       sourceName: s.name,
+      mount: mi,
+      shot: m.shots,
+      born: world.time,
     });
   }
 }

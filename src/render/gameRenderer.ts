@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BuildGrid, FootprintGhost, RangeRing, RoadGhost, RoadLayer, RoadMarks, type GridFrame } from './roads';
-import type { World } from '../sim/world';
+import type { Bullet, World } from '../sim/world';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { STRUCTURE_DEFS, STRUCT_GLYPH, type Structure, type StructureKind } from '../sim/structures/structure';
 import { FIRE_RADIUS } from '../sim/structures/fireStation';
@@ -17,7 +17,7 @@ import { MAPS } from '../sim/maps';
 import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
-import { StructureRings, StructureView, parkedLooks, placeKeyOf, viewRadius } from './structures';
+import { StructureRings, StructureView, muzzleDevice, parkedLooks, placeKeyOf, viewRadius } from './structures';
 import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
@@ -175,6 +175,10 @@ const _facs: { lbl: HTMLDivElement; x: number; y: number; w: number; h: number }
 const _acVel = new THREE.Vector3();
 const _aaDir = new THREE.Vector3();
 const _aaGround = new THREE.Vector3();
+const _shotTip = new THREE.Vector3();
+const _shotSim = new THREE.Vector3();
+/** Uçaksavar iz mermisinin namlu ucundan sim yoluna oturduğu süre (sn): ~900 m/sn'de ~350 m. */
+const TRACER_SETTLE = 0.4;
 const _m = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
 const _sphere = new THREE.Sphere();
@@ -312,6 +316,34 @@ export class GameRenderer {
   /** Yapı duman sütunlarının ömür çarpanı (kayıt kipi, çekim seçeneği; oyunda 1). */
   cinemaSmoke = 1;
   private structViews = new Map<number, StructureView>();
+  /** Uçaksavar mermisinin çıkış kayması (namlu ucu − sim'in çıkış noktası); ilk görüldüğünde bulunur, null: kayma yok. */
+  private readonly shotOff = new WeakMap<Bullet, THREE.Vector3 | null>();
+  /**
+   * Uçaksavar iz mermisi sim'de çukurun üstündeki noktadan çıkar (AASite.gunPoint); çizimde ateşleyen namlunun ucundan
+   * (alevle aynı namlu) çıkıp TRACER_SETTLE saniyede sim yoluna oturur. Kayma birkaç metre: oturduğu yerde görünmez.
+   */
+  private readonly tracerShift = (b: Bullet, out: THREE.Vector3): boolean => {
+    const w = this.world;
+    if (!w || b.born === undefined || b.mount === undefined || b.shot === undefined) return false;
+    const age = w.time - b.born;
+    if (age >= TRACER_SETTLE) return false;
+    let o = this.shotOff.get(b);
+    if (o === undefined) {
+      o = null;
+      const s = w.structureById(-b.ownerId);
+      const m = s?.aa?.mounts[b.mount];
+      const v = s && this.structViews.get(s.id);
+      if (s && m && v && v.muzzleAt(b.mount, b.shot, _shotTip)) {
+        o = _shotTip.clone().sub(AASite.gunPoint(s, m.pit, _shotSim));
+        // Yuva değişmiş ya da görünüm başka yerde: kayma yok
+        if (o.lengthSq() > 30 * 30) o = null;
+      }
+      this.shotOff.set(b, o);
+    }
+    if (!o) return false;
+    out.copy(o).multiplyScalar(1 - Math.max(0, age) / TRACER_SETTLE);
+    return true;
+  };
   /** Takım halkaları: her yapıda, görünüm ertelense de. */
   private structRings = new StructureRings();
   /** Görülmüş yapılar: yeni kurulan yapı komşularının arazisini değiştirmiş olabilir (yalnız onlarda yeniden oturtma). */
@@ -800,7 +832,7 @@ export class GameRenderer {
     this.wrecks.update(simDt, this.effects, settings.map.effects, ms, vis);
     this.chutes.update(w.parachutes, ms);
     this.tracers.mesh.visible = settings.map.tracers;
-    if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH);
+    if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH, this.tracerShift);
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
@@ -1152,22 +1184,27 @@ export class GameRenderer {
         _v.set(s.pos.x + fx + (Math.random() - 0.5) * 8, s.pos.y + 15, s.pos.z + fz + (Math.random() - 0.5) * 8);
         this.effects.buildingSmoke(_v, ratio < 0.3, this.cinemaSmoke);
       }
-      // Uçaksavar namlu alevleri
-      if (s.aa && settings.map.effects) {
+      // Uçaksavar namlu alevleri: bu karede atılan her mermi için ateşleyen namlunun ucundan (sim'in mermi sayacı AAMount.shots;
+      // çok namlulu silahta alev ve iz mermisi aynı namludan). Hızlandırmada bir karede namlu sayısından çok atış birleşir.
+      if (s.aa) {
         s.aa.mounts.forEach((m, i) => {
-          if (w.time - m.lastFire < simDt + 1e-4 && simDt > 0) {
+          const last = v.aaSeen[i];
+          v.aaSeen[i] = m.shots;
+          if (last === undefined || m.shots <= last || !settings.map.effects) return;
+          const wd = AA_WEAPONS[m.weapon];
+          const [ox, oz] = AASite.mountOffset(m.pit);
+          // Namlu doğrultusu (pusula açısı ve yükseliş) ve yuvanın zemini (ağır topta kalkan toz)
+          const cp = Math.cos(m.pitch);
+          _aaDir.set(Math.sin(m.yaw) * cp, Math.sin(m.pitch), -Math.cos(m.yaw) * cp);
+          _aaGround.set(s.pos.x + ox, s.pos.y, s.pos.z + oz);
+          const n = Math.min(m.shots - last, v.barrels(i));
+          for (let k = m.shots - n + 1; k <= m.shots; k++) {
             // Alev modeldeki namlu ucundan (yükseliş açısı dahil); model yoksa yuvanın önünden
-            const wd = AA_WEAPONS[m.weapon];
-            const [ox, oz] = AASite.mountOffset(m.pit);
-            if (!v.muzzleWorld(i, _v)) {
+            if (!v.muzzleAt(i, k, _v)) {
               const reach = m.weapon === 'aa128' ? 8 : wd.medium ? 5 : 3;
               _v.set(s.pos.x + ox + Math.sin(m.yaw) * reach, s.pos.y + 3, s.pos.z + oz - Math.cos(m.yaw) * reach);
             }
-            // Namlu doğrultusu (pusula açısı ve yükseliş) ve yuvanın zemini (ağır topta kalkan toz)
-            const cp = Math.cos(m.pitch);
-            _aaDir.set(Math.sin(m.yaw) * cp, Math.sin(m.pitch), -Math.cos(m.yaw) * cp);
-            _aaGround.set(s.pos.x + ox, s.pos.y, s.pos.z + oz);
-            this.effects.gunFire(_v, _aaDir, this.rig.fxScale, wd.bore, _aaGround);
+            this.effects.gunFire(_v, _aaDir, this.rig.fxScale, wd.bore, _aaGround, muzzleDevice(m.weapon));
           }
         });
       }

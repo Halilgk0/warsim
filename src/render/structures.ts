@@ -562,6 +562,36 @@ function vehicleBerm(b: B, level: number, w: AAWeaponId, x: number, z: number, r
   A(b, BOX, 1.2, 0.9, 0.6, kx, 0, kz, MIL.olive, SURF.metal, ry);
 }
 
+/**
+ * Çok namlulu silahların ateş sırası (modelin TIPS sırasıyla namlu numaraları); yoksa sırayla. Sim her mermiyi sayar
+ * (AAMount.shots), alev ve iz mermisi aynı sayıdan aynı namluyu bulur.
+ */
+const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {};
+
+/** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
+export type MuzzleDevice = 'brake' | 'hider' | 'plain';
+
+/** Silahların ağız düzeneği, modellerden (toplar/*.py) ve kaynaklardan; yoksa düz namlu. */
+const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
+  // Alev gizleyici: 2 cm Flak 38 ve dörtlüsü, Oerlikon, Type 96, 3,7 cm Flak 36/43, Bofors, 61-K, 72-K, ZU-23 ve ZSU-23-4
+  aa20: 'hider', aa20q: 'hider', oerlikon: 'hider', aa25j: 'hider', aa37: 'hider', aa40: 'hider', aa61k: 'hider',
+  flakpz1: 'hider', wirbelwind: 'hider', sdkfz62: 'hider', ostwind2: 'hider', m19a1: 'hider', m42: 'hider', gazmm: 'hider',
+  btrzd: 'hider', zsu234: 'hider',
+  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), KS-19
+  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa100: 'brake',
+};
+
+export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
+  return MUZZLE_DEVICE[w] ?? 'plain';
+}
+
+/** shot. atışı (1'den) yapan namlu (n namlu). */
+function barrelOf(w: AAWeaponId, shot: number, n: number): number {
+  const o = FIRE_ORDER[w];
+  const k = Math.max(0, shot - 1);
+  return o && o.length === n ? o[k % n] : k % n;
+}
+
 function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const g = new THREE.Group();
   const yawG = new THREE.Group();
@@ -1541,7 +1571,7 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const bg = sk?.geos.get('base');
   if (bg && !bg.boundingSphere) bg.computeBoundingSphere();
   Object.assign(g.userData, {
-    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, muzzles, shot: 0, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
+    yaw: yawG, pitch: pitchG, recoil: recoilG, muzzle, muzzles, weapon: w, recoilLen, recoilHi, recoilBack, fired: -1, recoilT: 1e9, baked: !!sk,
     lods: levels[1].length || levels[2].length ? levels : null, lv: 0, radius: Math.max(bg?.boundingSphere?.radius ?? 0, tip.length() * 0.6, 1),
   });
   return g;
@@ -2560,6 +2590,8 @@ export class StructureView {
   private readonly mat = archMaterial();
   private ratio = 1;
   nextSmoke = 0;
+  /** Yuva başına çizimin gördüğü son mermi sayısı (AAMount.shots): karede atılan mermiler için alev. */
+  readonly aaSeen: number[] = [];
   /** Yangın noktaları (yapı merkezine göre x, z): duman ayrı sütunlar hâlinde buralardan yükselir. */
   firePts: [number, number][] | null = null;
   private mountSig = '';
@@ -3527,15 +3559,24 @@ export class StructureView {
     this.tower = t;
   }
 
-  /** i. topun namlu ucu dünyada (dönüş, yükseliş ve geri tepme dahil; namlu alevi buradan). Top yoksa null. */
-  muzzleWorld(i: number, out: THREE.Vector3): THREE.Vector3 | null {
+  /**
+   * i. yuvanın shot. atışını yapan namlunun ucu dünyada (dönüş, yükseliş ve geri tepme dahil): namlu alevi ve iz mermisi
+   * buradan çıkar. Çok namlulu silahta namlu FIRE_ORDER'dan. Top yoksa null.
+   */
+  muzzleAt(i: number, shot: number, out: THREE.Vector3): THREE.Vector3 | null {
     const gun = this.mountGroup.getObjectByName(`gun${i}`);
-    const ms = gun?.userData.muzzles as THREE.Object3D[] | undefined;
-    // Çok namlulu araçta her atış sıradaki namludan
-    const mz = ms?.length ? ms[(gun!.userData.shot = ((gun!.userData.shot as number) + 1) % ms.length)] : (gun?.userData.muzzle as THREE.Object3D | undefined);
+    if (!gun) return null;
+    const ms = gun.userData.muzzles as THREE.Object3D[] | undefined;
+    const mz = ms?.length ? ms[barrelOf(gun.userData.weapon as AAWeaponId, shot, ms.length)] : (gun.userData.muzzle as THREE.Object3D | undefined);
     if (!mz) return null;
     mz.updateWorldMatrix(true, false);
     return mz.getWorldPosition(out);
+  }
+
+  /** i. yuvadaki silahın namlu sayısı (görünüm yoksa 1). */
+  barrels(i: number): number {
+    const ms = this.mountGroup.getObjectByName(`gun${i}`)?.userData.muzzles as THREE.Object3D[] | undefined;
+    return Math.max(1, ms?.length ?? 0);
   }
 
   /** Üste park eden uçakların model türleri (kalite değişince önden hazırlanır: gameRenderer.ts prepareModels). */
