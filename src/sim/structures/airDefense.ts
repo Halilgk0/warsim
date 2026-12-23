@@ -529,7 +529,8 @@ export class AASite {
         const dx = ac.pos.x - _gun.x;
         const dz = ac.pos.z - _gun.z;
         const el = dm.atan2(ac.pos.y - _gun.y, dm.hypot2(dx, dz));
-        if (el < vehicleFloor(w.id, wrapPi(hull - dm.atan2(dx, -dz)))) score *= 4;
+        // Beşiğin yükselemeyeceği kadar dik duran hedef de (Sd.Kfz. 251/21: en çok 49°)
+        if (el < vehicleFloor(w.id, wrapPi(hull - dm.atan2(dx, -dz))) || el > vehicleMaxElev(w.id)) score *= 4;
       }
       if (score < bestScore) {
         bestScore = score;

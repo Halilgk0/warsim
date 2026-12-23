@@ -874,4 +874,67 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  {
+    id: 'sdkfz251',
+    name: t('Sd.Kfz. 251/21 Drilling', 'Sd.Kfz. 251/21 Drilling'),
+    summary: t(
+      'Orta zırhlı yarım paletli Sd.Kfz. 251’in açık bölmesinde, tek nişancının elle çevirdiği üç uçak topu: 1944’te alçaktan saldıran uçaklara karşı yapıldı.',
+      'Three aircraft cannon on a hand-worked mount in the open compartment of the Sd.Kfz. 251 medium half-track, built in 1944 against low-flying attack aircraft.',
+    ),
+    lead: t(
+      'Sd.Kfz. 251/21, Sd.Kfz. 251 orta zırhlı yarım paletlisinin Ausf. D gövdesine kurulan uçaksavar biçimidir. Savaş bölmesinin ortasındaki koni biçimli kaidede, uçaklar için yapılmış üç MG 151 topu tek bir beşikte yan yana durur; nişancı kaideyi iki tutamakla elle çevirir ve yükseltir. Araç Ağustos 1944’te gösterildi; Eylül 1944’ten başlayarak Bad Oeynhausen’deki Eisenwerk Weserhütte ve Görlitz’teki Wumag en az 387 adet yaptı. İlk 50 araçta 15 mm’lik MG 151/15, sonrakilerde 20 mm’lik MG 151/20 vardı.',
+      'The Sd.Kfz. 251/21 is the anti-aircraft version of the Ausf. D hull of the Sd.Kfz. 251 medium armoured half-track. On a cone-shaped pedestal in the middle of the fighting compartment, three MG 151 aircraft cannon sit side by side in one cradle; the gunner traverses and elevates the mount by hand with two grips. It was shown in August 1944, and from September 1944 Eisenwerk Weserhütte in Bad Oeynhausen and Wumag in Görlitz built at least 387. The first 50 had the 15 mm MG 151/15, the rest the 20 mm MG 151/20.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.maker, v: t('Eisenwerk Weserhütte (Bad Oeynhausen), Wumag (Görlitz)', 'Eisenwerk Weserhütte (Bad Oeynhausen), Wumag (Görlitz)') },
+      { k: KV.service, v: t('Eylül 1944 (Ağustos 1944’te gösterildi)', 'September 1944 (shown in August 1944)') },
+      { k: KV.chassis, v: t('Sd.Kfz. 251 Ausf. D orta zırhlı yarım paletli', 'Sd.Kfz. 251 Ausf. D medium armoured half-track') },
+      { k: KV.gun, v: t('3 × MG 151/15 (ilk 50 araç) ya da 3 × MG 151/20, tek beşikte yan yana', '3 × MG 151/15 (first 50 vehicles) or 3 × MG 151/20, side by side in one cradle') },
+      { k: KV.round, v: t('15 × 96 mm (ilk 50 araç); 20 × 82 mm', '15 × 96 mm (first 50 vehicles); 20 × 82 mm') },
+      { k: KV.shell, v: t('15 mm: 57 g yakıcı-izli tahrip; 20 mm: 115 g yakıcı-izli tahrip, 92 g mayın mermisi', '15 mm: 57 g high-explosive incendiary tracer; 20 mm: 115 g high-explosive incendiary tracer, 92 g mine shell') },
+      { k: KV.mv, v: t('15 mm: 960 m/sn; 20 mm: 705 m/sn (115 g), 785 m/sn (92 g)', '15 mm: 960 m/s; 20 mm: 705 m/s (115 g), 785 m/s (92 g)') },
+      { k: KV.rate, v: t('Silah başına dakikada ~700; üç silah en çok 2.100', 'About 700 rounds per minute per gun; at most 2,100 for all three') },
+      { k: KV.ammo, v: t('Kayış; dış silahlara 250’şer, ortadakine 500 hazır mermi; araçta 3.000', 'Belt; 250 ready rounds each for the outer guns and 500 for the centre gun; 3,000 in the vehicle') },
+      { k: KV.engine, v: t('Maybach HL 42 TUKRRM, 6 silindirli benzinli (100 PS)', 'Maybach HL 42 TUKRRM six-cylinder petrol engine (100 PS)') },
+      { k: KV.crew, v: t('4', '4') },
+      { k: KV.sight, v: t('Uçaklara halka nişangâh; yer hedeflerine 3 kat büyüten dürbün; radar yok', 'Ring sight against aircraft; 3× telescope for ground targets; no radar') },
+      { k: KV.built, v: t('En az 387', 'At least 387') },
+    ],
+    sections: [
+      {
+        h: t('Uçak topları yere iniyor', 'Aircraft cannon on the ground'),
+        p: [
+          t(
+            'MG 151 uçaklar için yapılmış, kayışla beslenen bir toptur. Uçaklarda 15 mm’lik MG 151/15’in yerini 20 mm’lik MG 151/20 almıştı. Yarım paletlinin üçlü kaidesinde iki çap da kullanıldı; ABD ordusunun Mart 1945 el kitabı ikisinin yalnız namlusu değişen aynı silah olmadığını yazar. Yerde silahlar elle kurulur ve mekanik tetikle ateşlenir: uçaktaki elektrikli kurma ve ateşleme kullanılmaz.',
+            'The MG 151 is a belt-fed cannon built for aircraft. In aircraft the 15 mm MG 151/15 had given way to the 20 mm MG 151/20. Both calibres were used on the half-track’s triple mount; the US Army handbook of March 1945 notes that the two are not the same gun with a different barrel. On the ground the guns are cocked by hand and fired by a mechanical trigger: the electric cocking and firing of the aircraft installation are not used.',
+          ),
+        ],
+      },
+      {
+        h: t('Kaide ve nişancı', 'The mount and the gunner'),
+        p: [
+          t(
+            'Dıştaki iki silah, besleme ve atım yanları ortadakinden uzak dursun diye namlu eksenleri çevresinde dışa yatıktır. Kaide tam tur döner ve −5° ile +49° arasında yükselir. Nişancı silahların arkasındaki selede oturur; yer hedeflerine 3 kat büyüten, 0–2.000 m ölçekli bir dürbünle, uçaklara halka nişangâhla nişan alır. Hazır mermi kaidedeki kutularda, dış silahlara 250’şer, ortadakine 500’dür; araç toplam 3.000 mermi taşır. Kısa seriler (3–5 mermi) atılır; ağır atışta 150 mermide bir namlu değiştirilir.',
+            'The two outer guns are rolled outward about their bore axes, so that their feed and ejection sides stay clear of the centre gun. The mount traverses through a full circle and elevates from −5° to +49°. The gunner sits on a saddle behind the guns and aims at ground targets through a 3× telescope graduated from 0 to 2,000 m, and at aircraft with a ring sight. The ready rounds are in boxes on the mount, 250 each for the outer guns and 500 for the centre gun; the vehicle carries 3,000 rounds in all. The guns fire short bursts of 3–5 rounds, and after 150 rounds of heavy firing a barrel is changed.',
+          ),
+        ],
+      },
+      {
+        h: t('İlk araçlar', 'The first vehicles'),
+        p: [
+          t(
+            'Ağustos 1944’te gösterilen ilk araçlarda alçak, üç yüzlü bir kalkan (düz bir ön levha ve iki uzun yan kanat) ve savaş bölmesinin üstünü bir kutu gibi çeviren ek zırh levhaları vardı. Seri araçlarda kalkan yükseldi ve köşeli oldu; ek levhalar yalnız ilk yüz araçta kaldı. 15 mm’lik araçlarda dış namluların ağzı eğik kesikti. 15 mm’lik yakıcı-izli tahrip mermisinin izi 1,7 saniye yanar, mermi aşağı yukarı 1.000 m’de kendini imha eder.',
+            'The first vehicles, shown in August 1944, had a low three-sided shield (a flat front plate and two long side wings) and extra armour plates that boxed in the top of the fighting compartment. On the series vehicles the shield became taller and faceted, and the extra plates were kept only on the first hundred. On the 15 mm vehicles the outer barrels had an oblique-cut muzzle. The tracer of the 15 mm high-explosive incendiary shell burns for 1.7 seconds, and the shell destroys itself at about 1,000 m.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyundaki araç, Ağustos 1944’te gösterilen ilk araçlardan biridir: alçak üç yüzlü kalkan, ek zırh levhaları ve üç MG 151/15. Bataryanın bir yuvasında, toprak setin içinde durur; kaide tam tur döner ama 49°’den dik yükselemez, tepeden geçen uçağa ateş edemez. Mermiler yaklaşık 1.000 m’de kendini imha ettiği için uçağı ancak yakından vurur; dış kutular boşalınca (750 mermide bir) mürettebat kutuları değiştirir. Radarı yoktur, hedefi görüşte bulur.',
+        'The vehicle in the game is one of the first, shown in August 1944: a low three-sided shield, extra armour plates and three MG 151/15s. It sits in a battery’s gun pit behind an earth berm; the mount traverses through a full circle but cannot elevate past 49°, so it cannot fire at an aircraft passing overhead. As its shells destroy themselves at about 1,000 m, it can only hit aircraft at close range; when the outer boxes run dry (every 750 rounds) the crew changes the boxes. It has no radar and finds targets by sight.',
+      ),
+    ],
+  },
 ];

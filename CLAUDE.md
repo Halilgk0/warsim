@@ -536,7 +536,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         BTR-152D'nin dış çifti arka beşiklerde (paralel parça `lp0`), namlu ağzı da o parçaya bağlı (`aaVehicleGeo.ts` `tipNode`,
         `arac_veri.mjs` `TIP_NODES`; ana beşikte kalsa 85°'de ağız 1,3 m kayıyordu). Ostwind II (`_pz4.py`; fotoğrafı ve çizimi
         kalmadığı için Ostwind I'in altı köşeli açık kulesi büyütülerek, yan yana iki Flak 43; üç renkli 1944 boyası): −10°, yalnız sol
-        arkada anten ayağının üstünden −7°. Hangar
+        arkada anten ayağının üstünden −7°. Sd.Kfz. 251/21 (Ağustos 1944'te gösterilen erken araç: alçak üç yüzlü kalkan, ek zırh levhaları,
+        üç MG 151/15; `_dhalb.py`. `SDKFZ251_CAL=20` serinin MG 151/20'sini kurar, ama seri kalkan belgelenemediği için bu bir karışım):
+        ileride −5°, yanlarda ve arkada kalkan ve beşik yüzünden −1,1 … −4°. Beşik en çok 49° yükselir: üstündeki hedefe ateş etmez, hedef
+        seçimi de onu ölü bölgedeki gibi 4 kat uzak sayar (`pickTarget`). Menzil 1.000 m (15 mm merminin kendini imha uzaklığı); hasar ve
+        sınıf uçak katalogunun MG 151/15'iyle aynı. Hangar
         uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
