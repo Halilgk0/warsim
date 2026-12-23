@@ -514,7 +514,9 @@ if not CACHE_IN:
     x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
     nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
     C = Cp[..., :3].copy()
-    WX, WY, WZ, WR = Wp[..., 0], Wp[..., 2], -Wp[..., 1], Rp[..., 0]
+    # Teker merkezi (wc) renk özniteliğine oyun ekseninde yazılır (konumlar gibi bl() ile çevrilmez): eksen takası yok. 2026-12-23'e dek
+    # takaslanıyordu, lastik dişi yanlış merkezden çiziliyordu (birkaç iri şerit).
+    WX, WY, WZ, WR = Wp[..., 0], Wp[..., 1], Wp[..., 2], Rp[..., 0]
     del Sp, Ip, Kp, Cp, Wp, Rp, Tp
 
     # ---------------------------------------------------------------- normal haritası: kenar yuvarlatma (Bevel), teğet uzayı
@@ -582,12 +584,14 @@ if CACHE_IN:
     _c = np.load(CACHE_IN)
     for _k in ['x', 'y', 'z', 'nx', 'ny', 'nz', 'C', 'cls', 'pat', 'pid', 'cover', 'smooth', 'NT', 'edge', 'AO', 'AOS', 'WX', 'WY', 'WZ', 'WR']:
         globals()[_k] = _c[_k]
+    if 'WCV' not in _c.files:  # eski önbellek: teker merkezi takaslı yazılmış (WY = z, WZ = -y)
+        WY, WZ = -_c['WZ'], _c['WY']
     DENS = float(_c['DENS'])
     TEX = int(_c['cover'].shape[0])
     Pp = Np = None
     log('ONBELLEK', CACHE_IN)
 elif CACHE_OUT:
-    np.savez(os.path.join(OUT, '_ara.npz'), DENS=np.float32(DENS), x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, C=C, cls=cls, pat=pat, pid=pid, cover=cover, smooth=smooth, NT=NT, edge=edge, AO=AO, AOS=AOS, WX=WX, WY=WY, WZ=WZ, WR=WR)
+    np.savez(os.path.join(OUT, '_ara.npz'), DENS=np.float32(DENS), x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, C=C, cls=cls, pat=pat, pid=pid, cover=cover, smooth=smooth, NT=NT, edge=edge, AO=AO, AOS=AOS, WX=WX, WY=WY, WZ=WZ, WR=WR, WCV=np.int32(1))
     log('ONBELLEK yazildi')
 
 

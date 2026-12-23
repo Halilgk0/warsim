@@ -517,6 +517,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Model: Blender (Orta/Yüksek, `public/top/<araç>.glb`, toplarla aynı hat; çok namlulu: `muzzle0…` düğümleri, alev sırayla); Düşük
         kalitede `render/aaVehicleCode.ts` (gerçek ölçülerle şasi ve silah düzeni). Hangarda dördüncü sekme "Araçlar", bilgi satırları
         (taşıyıcı, zırh, ağırlık, üretilen, ölü bölge).
+        Lastik diş deseni (`toplar.py`, `P_TYRE` parçaları): tekerin merkezi `wc` köşe renginde oyun ekseninde yazılır ve öyle okunur.
+        2026-12-23'e dek okurken Blender eksenine çevriliyordu: diş deseni yanlış merkez çevresinde birkaç iri şerit oluyordu. M13, M16,
+        Sd.Kfz. 6/2 ve 37 mm M1A2 (`aa37m`) `--boya` ile yeniden boyandı; 57 ve 100 mm toplarda (`aa57`, `aa100`; `_ara.npz` yok) tam pişirme bekliyor.
       - Araştırma: `av_<araç>` düğümleri, panoda "Hafif/Orta uçaksavar araçları" şeritleri; sıra güce göre (yıla göre değil; kullanıcı
         isteği), topu oyunda olan araç o topun araştırmasını da ister. Güç `npm run sim:flak` araç durumlarıyla ölçülür (`taarruzM16`,
         `pikeZ57`…). Botlar araç kullanmaz.
