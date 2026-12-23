@@ -932,8 +932,8 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
     ],
     inGame: [
       t(
-        'Oyundaki araç, Ağustos 1944’te gösterilen ilk araçlardan biridir: alçak üç yüzlü kalkan, ek zırh levhaları ve üç MG 151/15. Bataryanın bir yuvasında, toprak setin içinde durur; kaide tam tur döner ama 49°’den dik yükselemez, tepeden geçen uçağa ateş edemez. Mermiler yaklaşık 1.000 m’de kendini imha ettiği için uçağı ancak yakından vurur; dış kutular boşalınca (750 mermide bir) mürettebat kutuları değiştirir. Radarı yoktur, hedefi görüşte bulur.',
-        'The vehicle in the game is one of the first, shown in August 1944: a low three-sided shield, extra armour plates and three MG 151/15s. It sits in a battery’s gun pit behind an earth berm; the mount traverses through a full circle but cannot elevate past 49°, so it cannot fire at an aircraft passing overhead. As its shells destroy themselves at about 1,000 m, it can only hit aircraft at close range; when the outer boxes run dry (every 750 rounds) the crew changes the boxes. It has no radar and finds targets by sight.',
+        'Oyundaki araç, Ağustos 1944’te gösterilen ilk araçlardan biridir: alçak üç yüzlü kalkan, ek zırh levhaları ve üç MG 151/15. Bataryanın bir yuvasında, toprak setin içinde durur; kaide tam tur döner ama 49°’den dik yükselemez, tepeden geçen uçağa ateş edemez. Mermiler yaklaşık 1.000 m’de kendini imha ettiği için uçağı ancak yakından vurur; seriler arasında nişanını düzeltip kutu değiştirdiğinden dakikada ortalama 1.000 mermi dolayında atar. Radarı yoktur, hedefi görüşte bulur.',
+        'The vehicle in the game is one of the first, shown in August 1944: a low three-sided shield, extra armour plates and three MG 151/15s. It sits in a battery’s gun pit behind an earth berm; the mount traverses through a full circle but cannot elevate past 49°, so it cannot fire at an aircraft passing overhead. As its shells destroy themselves at about 1,000 m, it can only hit aircraft at close range; pausing between bursts to correct its aim and change boxes, it fires about 1,000 rounds a minute on average. It has no radar and finds targets by sight.',
       ),
     ],
   },

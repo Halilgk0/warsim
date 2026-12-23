@@ -483,8 +483,8 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // Enemy Ordnance, Nisan 1945; L.Dv. 4000/10; onthewaymodels.com; İngilizce Vikipedi Sd.Kfz. 251): kurulan, Ağustos 1944'te gösterilen
   // erken araç (alçak kalkan, ek zırh levhaları), üç MG 151/15'iyle (ilk 50 araç; sonrakiler MG 151/20, seri aracın kalkanı
   // belgelenemedi). Silah başına ~700 /dk; 57 g yakıcı-izli tahrip, 960 m/sn, izi 1,7 sn yanar, ~1.000 m'de kendini imha eder (menzil ve
-  // tavan buradan). Kaidede dış silahlara 250'şer, ortadakine 500 hazır mermi: dış kutular boşalana dek 3 × 250 (kutu değişimi belgesiz,
-  // 10 sn). −5…+49° (üstü ölü bölgede), tam tur, elle. 4 kişi; ön zırh 14,5 mm; 5,80 × 2,10 m, kalkan üstü modelde 2,33 m; ~8–9 t (tek
+  // tavan buradan). Kaidede dış silahlara 250'şer, ortadakine 500 hazır mermi; kaynakta pratik hız yok, yalnız "3–5 mermilik kısa
+  // seriler": seri 300, ara 10 sn, dakikada ~970 (Flakvierling'in pratik/seri oranı gibi ~%45). −5…+49° (üstü ölü bölgede), tam tur, elle. 4 kişi; ön zırh 14,5 mm; 5,80 × 2,10 m, kalkan üstü modelde 2,33 m; ~8–9 t (tek
   // kaynak "8 ton"); 52,5 km/sa; en az 387 araç. Hasar ve sınıf uçak katalogunun MG 151/15'iyle (specs.ts mg15115) aynı.
   sdkfz251: {
     id: 'sdkfz251', name: 'Sd.Kfz. 251/21', short: '3×15 mm', requires: 'av_sdkfz251', range: 1000, ceiling: 1000, cls: 'hafif', barrels: 3,
@@ -492,7 +492,7 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
       'Orta zırhlı yarım paletli Sd.Kfz. 251’in açık bölmesinde, tek nişancının elle çevirdiği kaidede üç MG 151 uçak topu ("Drilling"). İlk araçlar 15 mm’lik MG 151/15 taşıyordu; mermileri 1.000 m dolayında kendini imha eder, kaide en çok 49° yükselir.',
       'Three MG 151 aircraft cannon on a hand-worked pedestal in the open compartment of the Sd.Kfz. 251 medium half-track (the "Drilling"). The first vehicles carried the 15 mm MG 151/15; its shells destroy themselves at about 1,000 m, and the mount elevates to 49° at most.',
     ),
-    origin: 'Almanya', year: 1944, bore: 15, shellKg: 0.057, mag: 750, reload: 10, crew: 4,
+    origin: 'Almanya', year: 1944, bore: 15, shellKg: 0.057, mag: 300, reload: 10, crew: 4,
     rate: 35, muzzleVel: 960, damage: 2.2, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 15, rank: 2.9, medium: false, cost: 3100, slew: 45,
     vehicle: { hull: 'Sd.Kfz. 251', drive: 'yari', armor: 1, armorMm: 14.5, weight: 8.5, speed: 52, length: 5.8, width: 2.1, height: 2.33, built: 387 },
