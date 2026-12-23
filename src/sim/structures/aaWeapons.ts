@@ -462,13 +462,22 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 3.7, medium: false, cost: 6200, slew: 60,
     vehicle: { hull: L('M741 (M113A1)', 'M741 (M113A1)'), drive: 'palet', armor: 1, armorMm: 38, weight: 11.2, speed: 64, length: 4.86, width: 2.86, height: 2.92, built: 654 },
   },
+  // Flakpanzer I (Tank Encyclopedia ve Tank Archives, Jentz/Doyle'un Panzer Tracts 1-1, 12 ve 17'sinden; armedconflicts.com; Catalog of
+  // Enemy Ordnance, Pz.Kpfw. I ve 2 cm Flak 38; TM-E 30-451; MIS Special Series 10; de.wiki Panzerkampfwagen I ve 2-cm-Flak 38): Mun.Trsp.Abt.
+  // 610'un taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcıları, Mart–Mayıs 1941; 24 araç, hepsi Fla.-Btl. (mot.) 614'te. Kalkanlı 2 cm Flak 38:
+  // 0,12 kg tahrip-izli 900 m/sn, dakikada 420–480 (pratik 180–220), 20'lik şarjör, −20…+90°, el çarkıyla; dönüş hızı ve şarjör değişimi
+  // belgesiz, değerler aa20'ninki. 5,4–6,3 t (5,5 seçildi), 4,02 × 2,06 m; yükseklik 1,97 yalnız Tank Encyclopedia'da (modelde kalkanın üstü
+  // 2,26 m); zırh 13 mm, üstü açık; 57 PS, yolda 37 km/sa. Ölü bölge yok: top her yöne −20°'ye iner (Blender modeli).
   flakpz1: {
     id: 'flakpz1', name: 'Flakpanzer I', short: '20 mm', requires: 'av_flakpz1', range: 2200, ceiling: 2200, cls: 'hafif',
-    desc: L('Panzer I gövdesinde 2 cm Flak 38: 1941’de yalnız 24 adet çevrildi.', 'A 2 cm Flak 38 on the Panzer I chassis: only 24 were converted in 1941.'),
+    desc: L(
+      'Panzer I’in taretsiz cephane taşıyıcısında, açık bölmenin ortasındaki platformda kalkanlı bir 2 cm Flak 38. Atışta iki yandaki sac levhalar dışa yatırılır ve mürettebata çalışma yeri olur; 1941’de yalnız 24 adet çevrildi.',
+      'A shielded 2 cm Flak 38 on a platform in the middle of the open compartment of the Panzer I’s turretless ammunition carrier. In action the sheet-metal plates on both sides fold out to give the crew room to work; only 24 were converted in 1941.',
+    ),
     origin: 'Almanya', year: 1941, bore: 20, shellKg: 0.12, mag: 20, reload: 3.3, crew: 5,
     rate: 7.5, muzzleVel: 900, damage: 6, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 2.05, medium: false, cost: 1900, slew: 45,
-    vehicle: { hull: 'Panzer I Ausf. A', drive: 'palet', armor: 1, armorMm: 13, weight: 6, speed: 37, length: 4.02, width: 2.06, height: 2.0, built: 24 },
+    vehicle: { hull: 'Panzer I Ausf. A', drive: 'palet', armor: 1, armorMm: 13, weight: 5.5, speed: 37, length: 4.02, width: 2.06, height: 1.97, built: 24 },
   },
   // Sd.Kfz. 6/2 (D 600 kılavuzunun fotoğrafı; Tactical and Technical Trends 39 ve Catalog of Enemy Ordnance, 3,7 cm Flak 36;
   // armedconflicts.com, Panzer Tracts 22-3'ten; kfzderwehrmacht.de; truck-encyclopedia.com): Büssing-NAG BN 9 şasisi, Gottfried Lindner

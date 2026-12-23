@@ -1001,4 +1001,66 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  {
+    id: 'flakpz1',
+    name: t('Flakpanzer I', 'Flakpanzer I'),
+    summary: t(
+      'Panzer I’in taretsiz cephane taşıyıcısının üstünde kalkanlı bir 2 cm Flak 38: 1941’de yalnız 24 adet çevrilen, tank şasisi üstünde uçaksavar için erken bir Alman denemesi.',
+      'A shielded 2 cm Flak 38 on top of the Panzer I’s turretless ammunition carrier: only 24 were converted in 1941, an early German attempt at an anti-aircraft gun on a tank chassis.',
+    ),
+    lead: t(
+      'Flakpanzer I, Pz.Kpfw. I Ausf. A şasisine kurulan 2 cm Flak 38’dir; o dönemki adı “2 cm Flak 38 auf Sfl. Pz.Kpfw. I Ausf. A” idi. Çevrilen araçlar top tankları değil, taretsiz cephane taşıyıcılarıydı. Sürücünün önündeki zırh levhası korundu, onun gerisinde açık bir savaş bölmesinin ortasındaki platforma standart kalkanıyla bir Flak 38 kondu. 1941 baharında 24 araç çevrildi ve hepsi tek bir taburda, Fla.-Btl. (mot.) 614’te kullanıldı.',
+      'The Flakpanzer I is a 2 cm Flak 38 fitted to the Pz.Kpfw. I Ausf. A chassis; its contemporary name was “2 cm Flak 38 auf Sfl. Pz.Kpfw. I Ausf. A”. The vehicles converted were not gun tanks but turretless ammunition carriers. The armour plate in front of the driver was kept, and behind it a Flak 38 with its standard shield stood on a platform in the middle of an open fighting compartment. Twenty-four vehicles were converted in spring 1941, all for a single battalion, Fla.-Btl. (mot.) 614.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.service, v: t('1941', '1941') },
+      { k: KV.chassis, v: t('Taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcısı', 'Turretless Pz.Kpfw. I Ausf. A ammunition carrier') },
+      { k: KV.gun, v: t('2 cm Flak 38, standart kalkanıyla', '2 cm Flak 38 with its standard shield') },
+      { k: KV.round, v: t('20 × 138 mm B', '20 × 138 mm B') },
+      { k: KV.shell, v: t('0,12 kg tahrip-izli', '0.12 kg high-explosive tracer') },
+      { k: KV.mv, v: t('900 m/sn', '900 m/s') },
+      { k: KV.rate, v: t('Dakikada 420–480; pratikte 180–220', '420–480 rounds per minute; 180–220 in practice') },
+      { k: KV.ammo, v: t('20 mermilik eğri şarjör; araçta yaklaşık 250 mermi', '20-round curved magazine; about 250 rounds in the vehicle') },
+      { k: KV.engine, v: t('Krupp M 305, 4 silindirli hava soğutmalı benzinli (57–60 PS)', 'Krupp M 305 four-cylinder air-cooled petrol engine (57–60 PS)') },
+      { k: KV.crew, v: t('5', '5') },
+      { k: KV.sight, v: t('Flakvisier 38 hesaplayan nişangâh; radar yok', 'Flakvisier 38 computing sight; no radar') },
+      { k: KV.built, v: t('24', '24') },
+    ],
+    sections: [
+      {
+        h: t('Cephane taşıyıcısından uçaksavara', 'From ammunition carrier to anti-aircraft gun'),
+        p: [
+          t(
+            '27 Mart 1941 tarihli bir emirle 610. Cephane Taşıma Taburu, motorlu 614. Uçaksavar Taburu’na çevrildi. Taburun taretsiz Panzer I’lerinin üst yapı tavanı kaldırıldı. Sürücünün gözetleme bloğu olan ön levha ile iki yan gözetleme yeri yerinde kaldı, ön levhanın üstüne yaklaşık 18 cm’lik bir zırh levhası kaynaklandı. Gövdenin ortasında, taretin yerinde, kare bir platform yapıldı. İki yandaki menteşeli sac levhalar yolda dik durur, atışta dışa yatırılarak mürettebata çalışma yeri olur.',
+            'An order of 27 March 1941 turned Munitions-Transport-Abteilung 610 into the motorised Flak battalion 614. The superstructure roof of the battalion’s turretless Panzer Is was removed. The front plate with the driver’s vision block and the two side vision ports were kept, and an armour plate about 18 cm high was welded on top of the front plate. A square platform was built in the middle of the hull, where the turret would have been. The hinged sheet-metal plates on both sides stood upright on the march and were folded out in action to give the crew room to work.',
+          ),
+        ],
+      },
+      {
+        h: t('Küçük bir gövdede Flak 38', 'A Flak 38 on a small hull'),
+        p: [
+          t(
+            'Flak 38 tam tur döner ve −20° ile +90° arasında yükselir. Nişancı topun arkasındaki selede oturur, iki el çarkıyla çevirip yükseltir ve ayak pedalıyla ateşler. Dolduran 20 mermilik eğri şarjörleri soldan takar; top dakikada 420–480 mermi atar, pratikte 180–220. 0,12 kg’lık tahrip mermisi namludan 900 m/sn ile çıkar ve yaklaşık 2.000 m’de kendini imha eder. Araçta beş kişi vardı: sürücü ile telsizci gövdenin önünde, nişancı, dolduran ve komutan topun başında. Gövdede yalnız 250 kadar mermi taşınabildiği için birçok araç arkasında tek akslı bir cephane römorku çekti.',
+            'The Flak 38 traverses through a full circle and elevates from −20° to +90°. The layer sits on the seat behind the gun, traverses and elevates it with two handwheels and fires it with a foot pedal. The loader fits the curved 20-round magazines from the left; the gun fires 420–480 rounds a minute, 180–220 in practice. The 0.12 kg high-explosive shell leaves the muzzle at 900 m/s and destroys itself at about 2,000 m. Five men rode on the vehicle: the driver and the radio operator at the front of the hull, the layer, the loader and the commander at the gun. The hull held only about 250 rounds, so many vehicles towed a single-axle ammunition trailer.',
+          ),
+        ],
+      },
+      {
+        h: t('Tek tabur', 'A single battalion'),
+        p: [
+          t(
+            '614. Tabur’un sekizer toplu üç bölüğü Pomeranya’da eğitildi, Ağustos 1941’den sonra demiryoluyla Romanya’ya gönderildi ve 6. Ordu’yla Sovyetler Birliği’nin güneyinde savaştı. Son Flakpanzer I 1942–43 kışında Stalingrad’da kaybedildi. Bugüne hiçbiri kalmadı.',
+            'The three companies of Battalion 614, eight guns each, trained in Pomerania, went by rail to Romania after August 1941 and fought with the 6th Army in the south of the Soviet Union. The last Flakpanzer I was lost at Stalingrad in the winter of 1942–43. None survives.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur; yan levhaları atıştaki gibi dışa yatırılmıştır. Top 20’lik şarjörlerle ateş eder; her şarjörden sonra dolduran yenisini takarken yaklaşık 3 saniye susar. Top her yöne döner ve namlu her yönde yataydan 20° aşağıya iner. Radarı olmadığı için hedefi ancak görüşte bulur.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm, its side plates folded out as in action. The gun fires from 20-round magazines and falls silent for about 3 seconds after each one while the loader fits the next. It traverses in every direction and the barrel depresses 20° below the horizontal all round. Having no radar, it finds targets only by sight.',
+      ),
+    ],
+  },
 ];
