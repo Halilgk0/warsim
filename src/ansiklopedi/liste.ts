@@ -151,6 +151,7 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   btrzd: 'btr-zd-skrezhet',
   btr152a: 'btr-152a',
   btr152d: 'btr-152d',
+  ostwind2: 'flakpanzer-iv-ostwind-ii',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

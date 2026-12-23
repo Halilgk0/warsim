@@ -813,4 +813,65 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  {
+    id: 'ostwind2',
+    name: t('Flakpanzer IV “Ostwind II”', 'Flakpanzer IV “Ostwind II”'),
+    summary: t(
+      'Panzer IV gövdesinde, üstü açık altı köşeli kulede yan yana iki 3,7 cm Flak 43 taşıyan Alman uçaksavar tankı denemesi: kaynakların çoğuna göre 1945’in başında tek örneği yapıldı.',
+      'A German anti-aircraft tank prototype with two 3.7 cm Flak 43 guns side by side in an open-topped six-sided turret on a Panzer IV hull: according to most sources a single example was built in early 1945.',
+    ),
+    lead: t(
+      'Flakpanzer IV (3,7 cm Flakzwilling 44) “Ostwind II” (doğu rüzgârı), tek bir 3,7 cm Flak 43 taşıyan Ostwind uçaksavar tankının ateş gücünü iki katına çıkarmak için geliştirildi. İkiz kundağı Flakzwilling 44, iki Flak 43’ü Flakzwilling 43’teki gibi üst üste değil yan yana birleştiriyordu; bu yüzden kule büyütüldü ve mürettebata bir dolduran daha eklendi. Kaynakların çoğuna göre Sagan’daki Ostbau atölyesi Ocak–Şubat 1945’te tek bir deneme aracı yaptı (bir kaynak iki der); araç seri üretime girmedi.',
+      'The Flakpanzer IV (3.7 cm Flakzwilling 44) “Ostwind II” (east wind) was developed to double the firepower of the Ostwind anti-aircraft tank, which carried a single 3.7 cm Flak 43. Its twin mount, the Flakzwilling 44, joined two Flak 43 guns side by side rather than one above the other as in the Flakzwilling 43; the turret was therefore enlarged and a second loader was added to the crew. According to most sources the Ostbau workshop at Sagan built a single prototype in January–February 1945 (one source says two); the vehicle never entered production.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.maker, v: t('Ostbau, Sagan (dönüşüm); ikiz kundak: Gustloff-Werke', 'Ostbau, Sagan (conversion); twin mount: Gustloff-Werke') },
+      { k: KV.service, v: t('Deneme aracı, 1945', 'Prototype, 1945') },
+      { k: KV.gun, v: t('2 × 3,7 cm Flak 43, yan yana (Flakzwilling 44), üstü açık tarette', '2 × 3.7 cm Flak 43 side by side (Flakzwilling 44) in an open-topped turret') },
+      { k: KV.round, v: t('37 × 263 mm B', '37 × 263 mm B') },
+      { k: KV.shell, v: t('Yaklaşık 640 g yüksek patlayıcılı izli', 'About 640 g high-explosive tracer') },
+      { k: KV.mv, v: t('Yaklaşık 820 m/sn', 'About 820 m/s') },
+      { k: KV.rate, v: t('İki namluda dakikada 500 (seri), 300–360 (pratik)', '500 rounds per minute from two barrels (cyclic), 300–360 (practical)') },
+      { k: KV.ammo, v: t('Namlu başına 8’lik şarjör', 'An 8-round clip per barrel') },
+      { k: KV.engine, v: PZ4_ENGINE },
+      { k: KV.crew, v: t('6 (tahmin)', '6 (estimated)') },
+      { k: KV.built, v: t('1 deneme aracı (bir kaynakta 2)', '1 prototype (2 in one source)') },
+    ],
+    sections: [
+      {
+        h: t('İki top yan yana', 'Two guns side by side'),
+        p: [
+          t(
+            'Ostwind’in tek 3,7 cm Flak 43’ü dakikada 250 mermi atabiliyordu; hızlı avcı-bombardıman uçaklarına karşı bu az kalıyordu. Ordunun ikiz Flakzwilling 43’ünde iki top üst üste duruyordu ve kundak hantal, üstü ağırdı. Ostwind II’nin ikiz kundağı Flakzwilling 44’te iki Flak 43 yan yana kondu; ikiz takım Gustloff-Werke’ye bağlanır. Her top 8’lik şarjörlerle yatay bir tabladan beslenir; iki namlu birlikte dakikada yaklaşık 500 mermi atabilirdi. Flak 43’ün en yüksek atış yüksekliği 4.800 m dolayındadır.',
+            'The Ostwind’s single 3.7 cm Flak 43 fired 250 rounds a minute, too few against fast fighter-bombers. In the Army’s twin Flakzwilling 43 the two guns sat one above the other, and the mount was bulky and top-heavy. In the Ostwind II’s twin mount, the Flakzwilling 44, the two Flak 43s were placed side by side; the twin set is attributed to Gustloff-Werke. Each gun is fed with 8-round clips from a horizontal tray, and together the two barrels could fire about 500 rounds a minute. The Flak 43’s maximum ceiling is about 4,800 m.',
+          ),
+        ],
+      },
+      {
+        h: t('Büyütülmüş kule', 'An enlarged turret'),
+        p: [
+          t(
+            'Gövde ve yürüyüş takımı Panzer IV’ünkiydi; Ostbau, cepheden onarıma dönen Panzer IV gövdelerini kullanıyordu. Tankın kulesinin yerine, Ostwind’deki gibi zırh levhalarından kaynaklı, altı köşeli ve üstü açık bir kule kondu. İkiz kundak ve ikinci dolduran için bu kule Ostwind’inkinden büyük yapıldı; içinde nişancı ve iki dolduran çalışırdı. Açık kule yalnız parçalara ve hafif silahlara karşı korur.',
+            'The hull and running gear were those of the Panzer IV; Ostbau used Panzer IV hulls returned from the front for repair. The tank turret was replaced, as on the Ostwind, by an open-topped six-sided turret welded from armour plates. For the twin mount and the second loader this turret was made larger than the Ostwind’s; the gunner and two loaders worked in it. The open turret protects only against splinters and small-arms fire.',
+          ),
+        ],
+      },
+      {
+        h: t('Yalnız bir deneme aracı', 'Only a prototype'),
+        p: [
+          t(
+            'Deneme aracının Ohrdruf’taki tank uçaksavarı eğitim biriminde atış denemelerine çıktığı yazılır. Seri üretime geçilmedi; araçtan bilinen bir fotoğraf ya da çizim kalmadı ve akıbeti bilinmiyor. Aynı araca 3,7 cm Flak 44 ya da 3 cm MK 103 takılması da düşünülmüştü. Ekim 1947 tarihli bir Çekoslovak raporu, Panzer IV gövdesinde ikiz 3,7 cm’lik bir uçaksavar tankından söz eder; bunun Ostwind II olup olmadığı bilinmiyor.',
+            'The prototype is said to have undergone firing trials with the armoured anti-aircraft training unit at Ohrdruf. It never entered production; no photograph or drawing of it is known, and its fate is unknown. Re-arming the vehicle with the 3.7 cm Flak 44 or the 3 cm MK 103 was also considered. A Czechoslovak report of October 1947 mentions a twin 3.7 cm anti-aircraft tank on a Panzer IV hull; whether it was the Ostwind II is not known.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 8’lik şarjörlerle beslenir; 16 mermide bir, dolduranlar yeni şarjörleri koyarken 2 saniyelik ara olur. Kule her yöne döner ve namlular yataydan 10° aşağıya iner; yalnız sol arkada, anten ayağının üstünden 7°. Radarı olmadığı için hedefi ancak görüşte bulur. Araçtan fotoğraf ya da çizim kalmadığı için kulesi Ostwind’inkinden büyütülerek kuruldu.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are fed with 8-round clips, with a 2-second pause every 16 rounds while the loaders insert fresh clips. The turret turns in every direction and the barrels depress 10° below the horizontal, except at the left rear, where they clear the aerial mount at 7°. Having no radar, it finds targets only by sight. As no photograph or drawing of the vehicle survives, its turret was modelled as an enlarged Ostwind turret.',
+      ),
+    ],
+  },
 ];

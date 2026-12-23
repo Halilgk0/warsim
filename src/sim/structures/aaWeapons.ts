@@ -503,9 +503,17 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 20, rank: 3.2, medium: false, cost: 4300, slew: 40,
     vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 22, speed: 38, length: 5.92, width: 2.9, height: 2.76, built: 105 },
   },
+  // Flakpanzer IV "Ostwind II" (historyofwar.org; tanks-encyclopedia.com; armedconflicts.com/valka; İngilizce Vikipedi Ostwind ve 3.7 cm
+  // Flak 43; NavWeaps): Panzer IV gövdesinde büyütülmüş altı köşeli açık taret, yan yana iki Flak 43 (Flakzwilling 44); Ostbau, Ocak–Şubat
+  // 1945, 1 deneme aracı (bir kaynakta 2). Flak 43: namlu başına 250 /dk, 8'lik şarjör, HE ~640 g, ~820 m/sn, en yüksek 4.800 m; −10…+90°.
+  // Menzil ve tavan (4.200) kaynaksız: oyunun Flak 36 benzetmesi. Boyut ve ağırlık Ostwind I'inki (Ostwind II'ninki belgesiz); mürettebat 6
+  // tahmin (Ostwind I'in 5 kişisine bir dolduran).
   ostwind2: {
     id: 'ostwind2', name: 'Ostwind II', short: '2×37 mm', requires: 'av_ostwind2', range: 4200, ceiling: 4200, cls: 'orta', barrels: 2, clip: true,
-    desc: L('Panzer IV gövdesinde altı köşeli üstü açık tarette ikiz 3,7 cm Flak 43.', 'Twin 3.7 cm Flak 43 in a six-sided open-topped turret on the Panzer IV chassis.'),
+    desc: L(
+      'Panzer IV gövdesinde, üstü açık büyütülmüş altı köşeli tarette yan yana iki 3,7 cm Flak 43 (Flakzwilling 44). 1945’in başında tek deneme aracı yapıldı; seri üretime girmedi.',
+      'Two 3.7 cm Flak 43 guns side by side (Flakzwilling 44) in an enlarged open-topped six-sided turret on a Panzer IV hull. A single prototype was built in early 1945; it never entered production.',
+    ),
     origin: 'Almanya', year: 1945, bore: 37, shellKg: 0.64, mag: 16, reload: 2, crew: 6,
     rate: 8.33, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
     installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 35,
