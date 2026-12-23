@@ -880,7 +880,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (let k = 0; k < 3; k++) A(base, BOX, 0.7, 0.14, 0.32, 0, 0.0 + k * 0.14, -3.2 + k * 0.3, D, M);
       shellRack(base, 3.0, 0.0, 2.4, 0.6, 5, 0.075, 1.2);
       tip.set(0, 0, 7.3);
-      recoilLen = 1.1;
+      // Geri tepme 36–51 inç (Catalog of Enemy Ordnance Materiel, s. 106.1): yatayda uzun, dikte kısa
+      recoilLen = 1.295;
+      recoilHi = 0.914;
       recoilBack = 0.8;
       break;
     }
