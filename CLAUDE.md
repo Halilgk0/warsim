@@ -508,8 +508,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Ön yüzü bataryanın ortasına döner (`AASite.hullYaw`), çizimde de (`structures.ts` `syncAA`: araç `atan2(-ox, -oz)` döner, taret
         `π − yaw − bu`). Yuvarlak çukur yerine üç yanı toprak set (`vehicleBerm`, önü ortaya açık).
       - Ölü bölge (`aaVehicleGeo.ts`, `tools/blender/arac_veri.mjs` Blender çıktısından üretir: `<araç>_bilgi.json` + `arac_olu.py`
-        çıktısı `olu.log`; varsa modelcinin ateş hattı denetimi `ates.txt`: mermi yolu kabine ya da kalkık panele çarpıyorsa, her yönde
-        ikisinin büyüğü): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
+        çıktısı `olu.log`; varsa ateş hattı `ates.txt`: mermi yolu kabine, kalkık panele ya da motor güvertesine çarpıyorsa, her yönde
+        ikisinin büyüğü; `tools/blender/arac_ates.py` namlu ağızlarından gövdeye ışın atarak üretir): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
         taret önce yükselip sonra döner, hiç geçilemeyen dilimi (`vehicleWall`) uzun yoldan dolaşır; dinlenme duruşu en alçak ölü bölgeli
         yön (`restPose`). Hedef seçimi ölü bölgedeki uçağı 4 kat uzak sayar. Sınama: scratchpad `arac/olu_dene.ts` gibi sahte ölçüyle
         (ölü bölge altında 0 adım, duvar geçişi 0).
@@ -523,8 +523,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Kurulan araçlar (Blender modeli, kaynaklı veri, ansiklopedi): M13 ve M16 (ortak M3 gövdesi `toplar/_m3ht.py`; Olive Drab No. 9,
         1942–1943 yıldızları). M16 paneller katlı: yanlar ve arka −10°, ileride alt tüfeklerin mermi yolu ön cam zırhına (−1°); M13 paneller
         kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. M19A1 (M24 parçaları, 1950'lerin yardımcı jeneratörlü yenilemesi) ve M42A1 Duster (kimlik
-        `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Hangar
-        uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` → `arac_veri.mjs` → silah
+        `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Wirbelwind
+        (onarılmış Ausf. H gövdesi, Zimmerit yalnız gövdede) ve Kugelblitz (Ausf. J; ortak Panzer IV `toplar/_pz4.py`, farklar `Spec`
+        seçenekleriyle): Wirbelwind her yönde −4°, Kugelblitz önde ve yanlarda −7°, ön köşelerde ve arkada −4,5 … −6°. Hangar
+        uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
