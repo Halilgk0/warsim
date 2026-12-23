@@ -38,6 +38,10 @@ const BOFORS_MV = t('Yaklaşık 880 m/sn', 'About 880 m/s');
 const BOFORS_RATE = t('Namlu başına dakikada 120, ikisinde 240 (seri)', '120 rounds per minute per barrel, 240 from both (cyclic)');
 const MAXSON_SIGHT = t('Yansıtmalı nişangâh (Mk 9 ya da M18); radar ve hesaplayıcı yok', 'Reflector sight (Mk 9 or M18); no radar or predictor');
 
+// Panzer IV uçaksavarları (Wirbelwind, Kugelblitz): historyofwar.org (J. Rickard), tankarchives.com (P. Samsonov), tank-afv.com,
+// panzerworld.com, achtungpanzer.com, armedconflicts.com (valka.cz); Flakvierling 38 için TM E9-228 ve MIS Special Series No. 10.
+const PZ4_ENGINE = t('Maybach HL 120 TRM, V12 benzinli (300 PS)', 'Maybach HL 120 TRM V12 petrol engine (300 PS)');
+
 export const VEHICLE_ARTICLES: GunArticle[] = [
   {
     id: 'm13',
@@ -290,6 +294,128 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       t(
         'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 4’lük taraklarla sürekli beslenir; kule her yöne döner ve namlular her yönde yataydan 5° aşağıya iner. Hesaplayıcı nişangâhı yüzünden mermileri M19A1’inkinden biraz daha az dağılır.',
         'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are fed continuously with 4-round clips; the turret turns in every direction and the barrels depress 5° below the horizontal all round. Thanks to its computing sight its shells scatter a little less than the M19A1’s.',
+      ),
+    ],
+  },
+  {
+    id: 'wirbelwind',
+    name: t('Flakpanzer IV Wirbelwind', 'Flakpanzer IV Wirbelwind'),
+    summary: t(
+      'Onarılmış Panzer IV gövdesinde, üstü açık dokuz köşeli kulesinde dört 2 cm’lik topu taşıyan Alman uçaksavar tankı: 1944’te birliklere verildi.',
+      'A German anti-aircraft tank with four 2 cm guns in an open-topped nine-sided turret on a rebuilt Panzer IV hull: it was issued to units in 1944.',
+    ),
+    lead: t(
+      'Flakpanzer IV “Wirbelwind” (kasırga), dört 2 cm Flak 38 topunu tek lafette birleştiren Flakvierling 38’i Panzer IV tankının gövdesinde, dönen ve üstü açık dokuz köşeli bir kuleye yerleştiren Alman uçaksavar tankıdır. Panzer birlikleri, alçaktan saldıran avcı-bombardıman uçaklarına karşı tanklarla birlikte ilerleyebilen ve zırhla korunan bir uçaksavar istiyordu; ilk örnek Mayıs 1944’ün sonunda Guderian’a gösterildi. Araçlar, cepheden onarıma dönen Panzer IV gövdelerinden Silezya’daki Sagan’da dönüştürüldü; 1944 yazından 1945 başına dek yaklaşık 105 adet yapıldı (kaynaklar 86 ile 105 arasında sayı verir).',
+      'The Flakpanzer IV “Wirbelwind” (whirlwind) is a German anti-aircraft tank that places the Flakvierling 38, four 2 cm Flak 38 guns on a single mount, in a rotating, open-topped nine-sided turret on the hull of the Panzer IV tank. Armoured units wanted an anti-aircraft vehicle that could advance with the tanks under armour against low-flying fighter-bombers; the first example was shown to Guderian at the end of May 1944. The vehicles were converted at Sagan in Silesia from Panzer IV hulls returned from the front for repair; about 105 were built from the summer of 1944 to early 1945 (sources give between 86 and 105).',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.maker, v: t('Kommando Ostbau, Sagan (Silezya): onarılmış Panzer IV gövdelerinin dönüşümü', 'Kommando Ostbau, Sagan (Silesia): conversion of rebuilt Panzer IV hulls') },
+      { k: KV.service, v: t('1944', '1944') },
+      { k: KV.gun, v: t('2 cm Flakvierling 38 (dört 2 cm Flak 38), dokuz köşeli açık kulede', 'A 2 cm Flakvierling 38 (four 2 cm Flak 38) in a nine-sided open turret') },
+      { k: KV.round, v: t('20 × 138 mm B', '20 × 138 mm B') },
+      { k: KV.shell, v: t('Yaklaşık 115–132 g patlayıcı-yakıcı izli, kendini imha eden', 'About 115–132 g high-explosive incendiary tracer, self-destroying') },
+      { k: KV.mv, v: t('Yaklaşık 900 m/sn', 'About 900 m/s') },
+      { k: KV.rate, v: t('Dört namluda dakikada 1.680–1.920 (seri), 700–800 (pratik)', '1,680–1,920 rounds per minute from four barrels (cyclic), 700–800 (practical)') },
+      { k: KV.ammo, v: t('3.200 mermi (20’lik şarjörler)', '3,200 rounds (20-round magazines)') },
+      { k: KV.engine, v: PZ4_ENGINE },
+      { k: KV.crew, v: t('5 (bazı kaynaklarda 6)', '5 (6 in some sources)') },
+      { k: KV.built, v: t('Yaklaşık 105 (1944–1945)', 'About 105 (1944–1945)') },
+    ],
+    sections: [
+      {
+        h: t('Panzer IV’ün gövdesinde açık kule', 'An open turret on a Panzer IV hull'),
+        p: [
+          t(
+            'Gövdeler cepheden dönen ve onarılan Panzer IV’lerden alındı; çoğu Ausf. G ve H, sonrakiler Ausf. J gövdesiydi. Tankın kulesi kaldırıldı, yerine aynı kule yatağına oturan, 16 mm’lik levhalardan kaynaklı, dokuz köşeli ve üstü açık bir kule kondu. Kule yalnız tüfek mermisine ve parçalara karşı korur; üstü açık olduğu için nişancı ve dolduranlar gökyüzünü görebilirdi. Gövdenin 80 mm’lik ön zırhı, 300 beygirlik Maybach motoru ve yürüyüş takımı tankınkiyle aynı kaldı.',
+            'The hulls came from Panzer IVs returned from the front and repaired; most were Ausf. G and H hulls, later ones Ausf. J. The tank turret was removed and replaced by an open-topped nine-sided turret welded from 16 mm plates and seated on the same turret ring. The turret protects only against rifle bullets and splinters; being open, it let the gunner and loaders see the sky. The hull’s 80 mm front armour, its 300 hp Maybach engine and the running gear stayed as on the tank.',
+          ),
+        ],
+      },
+      {
+        h: t('Dört namlu, iki dolduran', 'Four barrels, two loaders'),
+        p: [
+          t(
+            'Flakvierling 38 kulenin tabanına kuruldu ve kuleyle birlikte döner. Nişancı topların arkasındaki koltukta oturur ve el çarklarıyla nişan alır; sağda ve solda birer dolduran, kendi tarafındaki iki topun 20’lik şarjörlerini değiştirir. Dört namlu birlikte dakikada 1.800’e yakın seri hızla atar; pratikte dakikada 700–800 mermi atılabiliyordu. Araç 3.200 mermi taşıyordu; etkili tavan yaklaşık 2,2 km’ydi.',
+            'The Flakvierling 38 was mounted on the turret floor and turns with the turret. The gunner sits behind the guns and aims with handwheels; a loader on each side changes the 20-round magazines of the two guns on his side. The four barrels together fire at a cyclic rate of nearly 1,800 rounds a minute; in practice 700–800 rounds a minute could be fired. The vehicle carried 3,200 rounds, and its effective ceiling was about 2.2 km.',
+          ),
+        ],
+      },
+      {
+        h: t('Birliklerde', 'In service'),
+        p: [
+          t(
+            'Wirbelwind’ler Panzer alaylarının uçaksavar takımlarına verildi ve 1944 sonbaharından 1945 baharına dek batıda ve doğuda kullanıldı. Alçaktan gelen uçağa karşı yoğun ateşi etkiliydi, ama 2 cm’lik mermi giderek daha sağlam yapılan avcı-bombardıman uçaklarına karşı yetersiz kalmaya başladı; aynı gövdede 3,7 cm’lik topu taşıyan Ostwind bu yüzden geliştirildi. Kanada’daki CFB Borden’da bir örneği korunmaktadır.',
+            'Wirbelwinds were issued to the anti-aircraft platoons of panzer regiments and served in the west and the east from the autumn of 1944 to the spring of 1945. Their dense fire was effective against low-flying aircraft, but the 2 cm shell was becoming inadequate against ever sturdier fighter-bombers, which is why the Ostwind, with a 3.7 cm gun on the same hull, was developed. One example is preserved at CFB Borden in Canada.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Dört top 20’lik şarjörlerle ateş eder; 80 mermide bir, şarjörler değişirken yaklaşık 3 saniye susar. Kule her yöne döner ve namlular her yönde yataydan 4° aşağıya iner.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The four guns fire from 20-round magazines; every 80 rounds they fall silent for about 3 seconds while the magazines are changed. The turret turns in every direction and the barrels depress 4° below the horizontal all round.',
+      ),
+    ],
+  },
+  {
+    id: 'kugelblitz',
+    name: t('Flakpanzer IV Kugelblitz', 'Flakpanzer IV Kugelblitz'),
+    summary: t(
+      'Panzer IV gövdesinde, iki 3 cm’lik topu bütünüyle kapalı ve toplarla birlikte yükselen küre biçimli bir tarette taşıyan Alman uçaksavar tankı: 1945’te yalnız birkaç örneği tamamlandı.',
+      'A German anti-aircraft tank on the Panzer IV hull that carried two 3 cm guns in a fully enclosed ball-shaped turret elevating with the guns: only a few were completed in 1945.',
+    ),
+    lead: t(
+      'Flakpanzer IV “Kugelblitz” (yıldırım topu), Panzer IV tankının gövdesine iki 3 cm’lik topu taşıyan küre biçimli bir taret oturtan Alman uçaksavar tankıdır. Wirbelwind ve Ostwind’in üstü açık kulelerinin tersine taret bütünüyle kapalıydı ve mürettebatı yukarıdan gelen ateşe ve parçalara karşı da korurdu. Tasarım, Panzer Birlikleri Müfettişliğinden Oberleutnant Josef von Glatter-Götz’ündür. Seri üretim başlayamadı; 1945’in başında iki ile beş arasında örnek tamamlandı (kaynaklar ayrışır).',
+      'The Flakpanzer IV “Kugelblitz” (ball lightning) is a German anti-aircraft tank that sets a ball-shaped turret with two 3 cm guns on the hull of the Panzer IV tank. Unlike the open turrets of the Wirbelwind and the Ostwind, the turret was fully enclosed and also protected the crew from fire and splinters from above. The design was by Oberleutnant Josef von Glatter-Götz of the Inspectorate of Panzer Troops. Series production never began; between two and five examples were completed in early 1945 (sources differ).',
+    ),
+    facts: [
+      { k: KV.country, v: t('Almanya', 'Germany') },
+      { k: KV.maker, v: t('Josef von Glatter-Götz (tasarım); Daimler-Benz ve Stahlindustrie (gövdeler); Rheinmetall-Borsig (toplar)', 'Josef von Glatter-Götz (design); Daimler-Benz and Stahlindustrie (hulls); Rheinmetall-Borsig (guns)') },
+      { k: KV.service, v: t('1945 (deneme örnekleri)', '1945 (prototypes)') },
+      { k: KV.gun, v: t('2 × 3 cm Flak 103/38 (MK 103 uçak topundan), kapalı küre tarette', '2 × 3 cm Flak 103/38 (from the MK 103 aircraft cannon) in an enclosed ball turret') },
+      { k: KV.round, v: t('30 × 184 mm B', '30 × 184 mm B') },
+      { k: KV.shell, v: t('330 g patlayıcılı mayın mermisi (Minengeschoss)', '330 g high-explosive mine shell (Minengeschoss)') },
+      { k: KV.mv, v: t('Yaklaşık 860 m/sn', 'About 860 m/s') },
+      { k: KV.rate, v: t('Namlu başına dakikada yaklaşık 400–450 (seri)', 'About 400–450 rounds per minute per barrel (cyclic)') },
+      { k: KV.ammo, v: t('1.200 mermi (kayışla)', '1,200 rounds (belt-fed)') },
+      { k: KV.engine, v: PZ4_ENGINE },
+      { k: KV.crew, v: t('5', '5') },
+      { k: KV.built, v: t('2–5 (1945)', '2–5 (1945)') },
+    ],
+    sections: [
+      {
+        h: t('Yükselen bir küre', 'A ball that elevates'),
+        p: [
+          t(
+            'Toplar, nişancılarıyla birlikte zırhlı bir kürenin içindeydi; küre yanlarından taşınır ve toplarla birlikte −7° ile +80° arasında yükselirdi. Kürenin çevresinde, gövdenin tavanına oturan ve taretle birlikte dönen 30 mm’lik, kesik koni biçiminde bir yaka vardı; namlu kovanları yakanın önündeki iki oyuktan çıkardı. Taret, Tiger’ın 1.900 mm’lik taret yatağında hidrolik olarak dönerdi. Komutan ve iki nişancı tarette, sürücü ve telsizci gövdede otururdu.',
+            'The guns sat with their gunners inside an armoured ball, which was carried at its sides and elevated with the guns from −7° to +80°. Around the ball, a 30 mm collar shaped like a truncated cone sat on the hull roof and turned with the turret; the gun sleeves came out through two slots in its front. The turret traversed hydraulically on the 1,900 mm turret ring of the Tiger. The commander and the two gunners sat in the turret, the driver and the radio operator in the hull.',
+          ),
+        ],
+      },
+      {
+        h: t('İki uçak topu', 'Two aircraft cannon'),
+        p: [
+          t(
+            'Silah, uçaklar için geliştirilmiş 3 cm’lik MK 103 topunun ikiz uçaksavar biçimiydi (3 cm Flak 103/38). Toplar kayışla beslenir, namlu başına dakikada yaklaşık 400–450 mermi atardı; araç 1.200 mermi taşırdı. Asıl mermisi, ince cidarlı gövdesinde büyük bir patlayıcı dolgu taşıyan 330 g’lık mayın mermisiydi (Minengeschoss).',
+            'The weapon was a twin anti-aircraft version of the 3 cm MK 103 gun developed for aircraft (3 cm Flak 103/38). The guns were belt-fed and fired about 400–450 rounds a minute per barrel; the vehicle carried 1,200 rounds. The main round was the 330 g mine shell (Minengeschoss), which carried a large explosive filling in a thin-walled body.',
+          ),
+        ],
+      },
+      {
+        h: t('Yalnız birkaç örnek', 'Only a few examples'),
+        p: [
+          t(
+            'Tahta maketi Temmuz 1944’te fotoğraflandı; Ekim 1944’te Kummersdorf’ta gösterildi. Seri üretimin Mart 1945’te ayda 30 araçla başlaması planlanmıştı, ama bu gerçekleşmedi; 1945’in ilk aylarında tamamlanan birkaç araç Ohrdruf’taki uçaksavar tankı eğitim taburuna verildi. Biri Nisan 1945’in başında yok edildi. Tam bir taret ABD birliklerinin eline geçti ve bugün Almanya’da korunmaktadır.',
+            'Its wooden mock-up was photographed in July 1944, and it was presented at Kummersdorf in October 1944. Series production was planned to start in March 1945 at 30 vehicles a month, but it never happened; the few vehicles completed in the first months of 1945 were issued to the anti-aircraft tank training battalion at Ohrdruf. One was destroyed at the beginning of April 1945. A complete turret was captured by US troops and is preserved in Germany today.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top kayışla beslenir; 80 mermide bir, kayış yenilenirken 5 saniye susar. Kapalı kule Wirbelwind’inkinden yavaş döner (saniyede 25°). Namlular önde ve yanlarda yataydan 7° aşağıya iner; ön köşelerde kapaklar ve far, arkada motor güvertesi yüzünden ancak 4,5–6°.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are belt-fed; every 80 rounds they fall silent for 5 seconds while the belt is renewed. The enclosed turret turns more slowly than the Wirbelwind’s (25° a second). The barrels depress 7° below the horizontal ahead and to the sides, but only 4.5–6° over the front corners, where the hatches and the headlight are in the way, and over the engine deck at the rear.',
       ),
     ],
   },

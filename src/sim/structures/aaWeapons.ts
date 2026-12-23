@@ -480,13 +480,21 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 2.9, medium: false, cost: 3100, slew: 45,
     vehicle: { hull: 'Sd.Kfz. 251', drive: 'yari', armor: 1, armorMm: 14.5, weight: 8.9, speed: 52, length: 5.8, width: 2.1, height: 2.1 },
   },
+  // Flakpanzer IV Wirbelwind (historyofwar.org; tankarchives.com, Samsonov 2020; tank-afv.com; Flakvierling 38 için TM E9-228 ve MIS
+  // Special Series 10): onarılmış Panzer IV gövdesi (Ausf. F–J), 16 mm'lik dokuz köşeli açık kule; Flakvierling 38 namlu başına
+  // 420–480 /dk (pratik dört namluda 700–800), 20'lik şarjör, 900 m/sn, kendini imha 2.200 m; −4…+90° (alt sınır modelden: alt
+  // namlular kulenin yarıklarının dibine değer). Dönüş: hidrolik 60°/sn kuşkulu, elle 28°/sn (oyunda 40). 22 t, 5,92 × 2,9 × 2,76 m,
+  // 38 km/sa; Sagan'da yaklaşık 105 (kaynaklarda 86–105) dönüşüm.
   wirbelwind: {
     id: 'wirbelwind', name: 'Flakpanzer IV Wirbelwind', short: '4×20 mm', requires: 'av_wirbelwind', range: 2200, ceiling: 2200, cls: 'hafif', barrels: 4,
-    desc: L('Panzer IV gövdesinde dokuz köşeli üstü açık tarette 2 cm Flakvierling 38.', 'A 2 cm Flakvierling 38 in a nine-sided open-topped turret on the Panzer IV chassis.'),
+    desc: L(
+      'Onarılmış Panzer IV gövdelerinde dokuz köşeli, üstü açık kulede dörtlü 2 cm Flakvierling 38. Dört namlu dakikada 1.800 mermiye varır; 16 mm’lik kule duvarları mürettebatı mermi parçalarına ve hafif silahlara karşı korur.',
+      'A 2 cm Flakvierling 38 quad mount in a nine-sided, open-topped turret on rebuilt Panzer IV hulls. The four barrels reach about 1,800 rounds a minute; the 16 mm turret walls protect the crew from splinters and small-arms fire.',
+    ),
     origin: 'Almanya', year: 1944, bore: 20, shellKg: 0.12, mag: 80, reload: 3.3, crew: 5,
     rate: 30, muzzleVel: 900, damage: 6, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 20, rank: 3.2, medium: false, cost: 4300, slew: 40,
-    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 22, speed: 38, length: 5.92, width: 2.9, height: 2.76, built: 87 },
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 22, speed: 38, length: 5.92, width: 2.9, height: 2.76, built: 105 },
   },
   ostwind2: {
     id: 'ostwind2', name: 'Ostwind II', short: '2×37 mm', requires: 'av_ostwind2', range: 4200, ceiling: 4200, cls: 'orta', barrels: 2, clip: true,
@@ -496,13 +504,20 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 35,
     vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.95, height: 2.9 },
   },
+  // Flakpanzer IV Kugelblitz (armedconflicts.com/valka; historyofwar.org; panzerworld.com; achtungpanzer.com): Panzer IV gövdesinde
+  // Tiger'ın 1.900 mm'lik yatağına oturan kapalı küre taret, ikiz 3 cm Flak 103/38 (MK 103): namlu başına ~400–450 /dk, 330 g mayın
+  // mermisi, 860 m/sn, kayışla 1.200 mermi (oyunda 80'lik dizi ve 5 sn yenileme); −7…+80°; hidrolik dönüş 360° 15,5 sn (~23°/sn) ya
+  // da 25°/sn (60 ve 10°/sn de yazılır). 23 t (25 t da yazılır), 5,92 × 2,95 × 2,40 m; 1945'te 2–5 örnek tamamlandı.
   kugelblitz: {
     id: 'kugelblitz', name: 'Flakpanzer IV Kugelblitz', short: '2×30 mm', requires: 'av_kugelblitz', range: 2200, ceiling: 2000, cls: 'hafif', barrels: 2,
-    desc: L('Panzer IV gövdesinde kapalı küre taret, ikiz 3 cm MK 103.', 'Twin 3 cm MK 103 cannons in an enclosed ball turret on the Panzer IV chassis.'),
+    desc: L(
+      'Panzer IV gövdesinde, Tiger’ın taret yatağına oturan kapalı küre tarette ikiz 3 cm Flak 103/38. Üstü açık Wirbelwind ve Ostwind’in tersine nişancılar zırhın altında kalır; 1945’te ancak birkaç örneği tamamlandı.',
+      'Twin 3 cm Flak 103/38 cannons in an enclosed ball turret on the Panzer IV hull, riding on the Tiger’s turret ring. Unlike the open-topped Wirbelwind and Ostwind its gunners stay under armour; only a few were completed in 1945.',
+    ),
     origin: 'Almanya', year: 1945, bore: 30, shellKg: 0.33, mag: 80, reload: 5, crew: 5,
     rate: 13.3, muzzleVel: 860, damage: 16, dispersion: 0.009, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
-    installTime: 20, rank: 3.6, medium: false, cost: 5800, slew: 45,
-    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.9, height: 2.3 },
+    installTime: 20, rank: 3.6, medium: false, cost: 5800, slew: 25,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 23, speed: 38, length: 5.92, width: 2.95, height: 2.4 },
   },
   gazmm: {
     id: 'gazmm', name: 'GAZ-MM (72-K)', short: '25 mm', requires: 'av_gazmm', range: 2400, ceiling: 2000, cls: 'hafif', clip: true,
