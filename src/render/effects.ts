@@ -38,6 +38,7 @@ import { WIND, linkAtmosphere } from './atmosphere';
 import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
 import { GroundGlow, Scorch } from './scorch';
 import { glowTwin, glowTwinMaterial } from './bloom';
+import flameAtlasUrl from './doku/namlu_alevi.webp';
 
 interface Puff {
   pos: THREE.Vector3;
@@ -156,6 +157,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _dv = new THREE.Vector3();
 const _shift = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _upx = new THREE.Vector3();
 
 /**
  * Örnekli ağın yalnız kullanılan kısmını yükle (kare başına). Eskiden her karede bütün kapasite yükleniyordu
@@ -437,95 +439,60 @@ class PuffLayer {
 let flashTex: THREE.Texture | null = null;
 
 /**
- * Namlu alevi dokusu (2026-12-23): 2×2 hücre; kırmızı kanal parlaklık, yeşil kanal sıcak çekirdek (gölgelendiricide beyaza
- * yakın renk). Hücre 0–2 yandan alev dili: taban hücrenin solunda (namlu ucu), ~%30'da en geniş, uca doğru tırtıklı ve
- * parçalı; 1 çatallı. Hücre 3 önden bakışta yıldız (düzensiz yedi uç). Yumuşak yuvarlak parçacık ("sarı elips") yerine.
+ * Namlu alevi dokusu (2026-12-23, ikinci sürüm): önceden üretilmiş 4×4 hücreli dosya (`tools/efekt/namlu_dokusu.mjs`;
+ * telefonda açılışta piksel piksel üretmek yavaştı). Kırmızı kanal parlaklık, yeşil sıcak çekirdek (gölgelendiricide beyaza
+ * yakın renk), mavi sönme eşiği (alev sönerken düşük yerler önce kaybolur: uçlar ve kenarlar parçalanır, çekirdek en son).
+ * Hücreler FLASH_CELLS'te. Dosya inene dek doku boş: alev görünmez.
  */
 function flashAtlas(): THREE.Texture {
   if (flashTex) return flashTex;
-  const N = 256;
-  const cv = document.createElement('canvas');
-  cv.width = N * 2;
-  cv.height = N * 2;
-  const g = cv.getContext('2d')!;
-  const img = g.createImageData(N * 2, N * 2);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let cell = 0; cell < 4; cell++) {
-    const ox = (cell % 2) * N;
-    const oy = (1 - Math.floor(cell / 2)) * N;
-    const nEdge = valueNoise(13 + cell * 71, 9);
-    const nFine = valueNoise(29 + cell * 53, 22);
-    const petals: { a: number; l: number; w: number }[] = [];
-    if (cell === 3) for (let k = 0; k < 7; k++) petals.push({ a: (k / 7) * Math.PI * 2 + (rnd() - 0.5) * 0.6, l: 0.5 + rnd() * 0.45, w: 0.13 + rnd() * 0.12 });
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        let a: number;
-        let heat: number;
-        if (cell < 3) {
-          const u = (x + 0.5) / N;
-          const v = ((y + 0.5) / N) * 2 - 1;
-          // Gövde: tabanda namlu ağzı kadar, ~%30'da en geniş, uca doğru incelir; iki kenarı ayrı tırtıklı
-          let w = 0.14 + 0.86 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.85);
-          w *= 0.7 + 0.6 * nEdge(u, v >= 0 ? 0.2 : 0.8);
-          let vv = Math.abs(v);
-          if (cell === 1) {
-            // Çatal: dil ortadan ikiye ayrılır
-            const fork = smoothstep(0.22, 0.8, u) * 0.45 * w;
-            vv = Math.min(Math.abs(v - fork), Math.abs(v + fork)) * (1 + smoothstep(0.22, 0.8, u) * 0.6);
-          }
-          const fine = nFine(u, (v + 1) / 2);
-          const edge = w * (0.8 + 0.35 * fine);
-          a = smoothstep(edge, edge * 0.3, vv) * (1 - 0.5 * Math.pow(u, 2));
-          // Uca doğru parçalanır (ince gürültü eşiği), hücre kenarı temiz
-          a *= smoothstep(0.1, 0.5, fine + (1 - u) * 0.7) * smoothstep(1, 0.9, u) * smoothstep(0, 0.025, u);
-          heat = Math.exp(-((v / (0.42 * w + 0.02)) ** 2)) * Math.pow(1 - u, 1.7);
-        } else {
-          const u = ((x + 0.5) / N) * 2 - 1;
-          const v = ((y + 0.5) / N) * 2 - 1;
-          const r = Math.hypot(u, v);
-          const th = Math.atan2(v, u);
-          let edge = 0.24 + 0.08 * nEdge((th / (Math.PI * 2) + 1) % 1, 0.5);
-          for (const p of petals) {
-            let d = Math.abs(th - p.a) % (Math.PI * 2);
-            if (d > Math.PI) d = Math.PI * 2 - d;
-            edge = Math.max(edge, p.l * Math.exp(-((d / p.w) ** 2)));
-          }
-          a = smoothstep(edge, edge * 0.4, r) * (1 - smoothstep(0.85, 1, r));
-          heat = Math.exp(-((r / 0.28) ** 2));
-        }
-        const i = ((oy + y) * N * 2 + ox + x) * 4;
-        img.data[i] = Math.round(255 * Math.min(1, a));
-        img.data[i + 1] = Math.round(255 * Math.min(1, heat * Math.min(1, a * 1.6)));
-        img.data[i + 2] = 0;
-        img.data[i + 3] = 255;
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
+  const t = new THREE.TextureLoader().load(flameAtlasUrl);
   t.colorSpace = THREE.NoColorSpace;
   flashTex = t;
   return t;
 }
 
+/** Alev parçasının türü ve dokudaki hücreleri (namlu_dokusu.mjs ile aynı sıra). */
+type FlashKind = 'tongue' | 'lick' | 'ball' | 'star' | 'cross' | 'core';
+const FLASH_CELLS: Record<FlashKind, number[]> = {
+  // Yandan alev: klasik, düğümlü (Mach diski), çatallı, parçalı, geniş
+  tongue: [0, 1, 2, 3, 13],
+  // İnce alev ucu: düz, kıvrık
+  lick: [4, 5],
+  // İkincil alev (ateş topu): düzensiz loblu
+  ball: [6, 7, 8, 14],
+  // Önden yıldız: beş-altı yaprak, çok ışın, yedi düzensiz yaprak
+  star: [10, 11, 15],
+  // Dört kollu haç (gizleyici)
+  cross: [9],
+  // Namlu ağzındaki ilk parlama
+  core: [12],
+};
+
 /**
  * Namlu alevinin gölgelendirici eki: örnek başına opaklık (ff.x), karışım (ff.y: 1 normal, 0 eklemeli; parlama katmanıyla
- * aynı), doku hücresi (ff.z) ve çekirdek sıcaklığı (ff.w). Renk örnek renginden; dokunun yeşil kanalı çekirdeği beyaza
- * yakın sıcak renge çeker.
+ * aynı), doku hücresi + ömrün geçen payı (ff.z: tam kısmı hücre, kesri ömür) ve çekirdek sıcaklığı (ff.w). Renk örnek
+ * renginden; dokunun yeşil kanalı çekirdeği beyaza yakın sıcak renge çeker, mavi kanalı ömür ilerledikçe alevi parçalar.
  */
 function flashShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }): void {
   linkAtmosphere(shader);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 ff;\nvarying vec4 vFf;')
-    .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vMapUv * 0.5 + vec2( mod( ff.z, 2.0 ), floor( ff.z * 0.5 ) ) * 0.5;\nvFf = ff;');
+    .replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      float fCell = floor( ff.z );
+      vMapUv = vMapUv * 0.25 + vec2( mod( fCell, 4.0 ), 3.0 - floor( fCell * 0.25 ) ) * 0.25;
+      vFf = vec4( ff.x, ff.y, fract( ff.z ), ff.w );`,
+    );
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vFf;')
     .replace(
       '#include <map_fragment>',
       `vec4 fTex = texture2D( map, vMapUv );
-      diffuseColor.a *= fTex.r * vFf.x;
-      float fHeat = clamp( fTex.g * vFf.w, 0.0, 1.0 );
+      float fT = vFf.z;
+      diffuseColor.a *= fTex.r * vFf.x * smoothstep( fT * 1.1 - 0.18, fT * 1.1 - 0.02, fTex.b );
+      float fHeat = clamp( fTex.g * vFf.w * ( 1.0 - 0.55 * fT ), 0.0, 1.0 );
       if ( diffuseColor.a < 0.003 ) discard;`,
     )
     .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 2.6, 2.35, 1.9 ), fHeat );')
@@ -541,17 +508,17 @@ function flashShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexS
 
 interface Flash {
   pos: THREE.Vector3;
-  /** Alev dilinin doğrultusu; yıldızda namlunun doğrultusu (önden bakışta belirir). */
+  /** Alev dilinin doğrultusu; yıldızda ve çekirdekte namlunun doğrultusu (önden bakışta belirir). */
   dir: THREE.Vector3;
-  star: boolean;
-  /** Ateş topu: yıldız dokusu, her açıdan aynı opaklıkta (ağır top). */
-  ball: boolean;
+  kind: FlashKind;
   len: number;
   wid: number;
   age: number;
   life: number;
   cell: number;
   rot: number;
+  /** Dokunun enine aynası (1 ya da −1): kıvrık dil iki yana da kıvrılır. */
+  flip: number;
   color: THREE.Color;
   alpha: number;
   opaque: number;
@@ -559,9 +526,11 @@ interface Flash {
 }
 
 export interface FlashOpts {
-  /** Dilin boyu ya da yıldızın çapı (m). */
+  /** Parçanın türü: dil (varsayılan), ince dil, ateş topu, yıldız, haç, çekirdek. */
+  kind?: FlashKind;
+  /** Dilin boyu ya da yıldızın, topun, çekirdeğin çapı (m). */
   len: number;
-  /** Dilin eni (m; yıldızda yok). */
+  /** Dilin eni (m; ortalanan parçalarda yok). */
   wid?: number;
   life: number;
   color: number;
@@ -569,8 +538,6 @@ export interface FlashOpts {
   alpha?: number;
   opaque?: number;
   heat?: number;
-  star?: boolean;
-  ball?: boolean;
 }
 
 const _fq = new THREE.Quaternion();
@@ -586,8 +553,9 @@ const _fdv = new THREE.Vector3();
 /**
  * Namlu alevleri (2026-12-23): kameraya dönük kareler, kendi dokusuyla. Alev dilinin tabanı namlu ucunda, boyu alevin
  * doğrultusunun ekrandaki izdüşümüyle kısalır (namlu kameraya dönükse dil kaybolur); yıldız ise namlu kameraya döndükçe
- * belirginleşir (yandan bakışta soluk çekirdek). Ağız freninin yan jetleri de dil. Bir iki kare yaşar; ilk karede en çok
- * ömrünün üçte biri kadar yaşlanır (hızlandırmada da görünür).
+ * belirginleşir (yandan bakışta soluk). Çekirdek ve ateş topu her açıdan görünür; çekirdek yandan bakışta namlu boyunca
+ * uzar. Ağız freninin yan jetleri de dil. Bir iki kare yaşar; ilk karede en çok ömrünün üçte biri kadar yaşlanır
+ * (hızlandırmada da görünür). Sönerken doku kendi eşiğiyle parçalanır (flashShader).
  */
 class MuzzleFlashes {
   readonly mesh: THREE.InstancedMesh;
@@ -619,18 +587,19 @@ class MuzzleFlashes {
 
   add(pos: THREE.Vector3, dir: THREE.Vector3, o: FlashOpts): void {
     if (this.list.length >= this.max) return;
-    const star = !!o.star || !!o.ball;
+    const kind = o.kind ?? 'tongue';
+    const cells = FLASH_CELLS[kind];
     this.list.push({
       pos: pos.clone(),
       dir: dir.clone().normalize(),
-      star,
-      ball: !!o.ball,
+      kind,
       len: o.len,
       wid: o.wid ?? o.len,
       age: 0,
       life: o.life,
-      cell: star ? 3 : Math.floor(Math.random() * 3),
+      cell: cells[Math.floor(Math.random() * cells.length)],
       rot: Math.random() * Math.PI * 2,
+      flip: Math.random() < 0.5 ? -1 : 1,
       color: new THREE.Color(o.color).multiplyScalar(o.bright ?? 1),
       alpha: o.alpha ?? 1,
       opaque: o.opaque ?? 0.6,
@@ -666,29 +635,36 @@ class MuzzleFlashes {
       let W: number;
       // Hızla söner: alev bir iki kare parlak, sonra dumanın içinde iz bırakmadan kaybolur
       let a = f.alpha * Math.pow(1 - t, 1.5);
-      if (f.star) {
-        ang = f.rot;
-        L = W = f.len * (0.9 + 0.3 * t);
-        if (!f.ball) a *= 0.3 + 0.7 * (1 - l);
-      } else {
+      const side = f.kind === 'tongue' || f.kind === 'lick';
+      if (side) {
         ang = Math.atan2(_fd.y, _fd.x);
         // Gaz genişler: dil ömrü boyunca biraz uzar
         L = f.len * (0.85 + 0.35 * t) * Math.max(l, 0.12);
-        W = f.wid * (0.9 + 0.2 * t);
+        W = f.wid * (0.9 + 0.2 * t) * f.flip;
         a *= smoothstep(0.04, 0.3, l);
+      } else if (f.kind === 'core') {
+        // Çekirdek: yandan bakışta namlu boyunca uzar, önden yuvarlak
+        ang = Math.atan2(_fd.y, _fd.x);
+        L = f.len * (0.7 + 0.5 * l) * (1 + 0.4 * t);
+        W = f.len * 0.8 * (1 + 0.4 * t) * f.flip;
+      } else {
+        ang = f.rot;
+        L = W = f.len * (0.9 + 0.3 * t);
+        if (f.kind !== 'ball') a *= 0.3 + 0.7 * (1 - l);
       }
       _fqz.setFromAxisAngle(_z, ang);
       _fq.copy(cam.quaternion).multiply(_fqz);
       _fpos.copy(f.pos);
-      // Yıldız namlu ucunda ortalanır (kare tabanından değil)
-      if (f.star) _fpos.addScaledVector(_fx.set(1, 0, 0).applyQuaternion(_fq), -L / 2);
+      // Yıldız, haç, ateş topu ve çekirdek bulunduğu yerde ortalanır (kare tabanından değil)
+      if (!side) _fpos.addScaledVector(_fx.set(1, 0, 0).applyQuaternion(_fq), -L / 2);
       _fsc.set(L, W, 1);
       _fm.compose(_fpos, _fq, _fsc);
       this.mesh.setMatrixAt(i, _fm);
       this.mesh.setColorAt(i, f.color);
       ff[i * 4] = a;
       ff[i * 4 + 1] = f.opaque;
-      ff[i * 4 + 2] = f.cell;
+      // Tam kısmı hücre, kesri ömrün geçen payı (gölgelendiricide parçalanma eşiği)
+      ff[i * 4 + 2] = f.cell + 0.005 + 0.99 * t;
       ff[i * 4 + 3] = f.heat;
     }
     this.mesh.count = w;
@@ -1267,6 +1243,8 @@ export class Effects {
    * çıkar: alevin çoğu ve dumanın bir kısmı yanlara savrulur, öndeki dil kısa. Alev gizleyicide (konik, yarıklı) alev kısa ve
    * dar. Hafif silahta (30 mm altı) namlunun önünde uzayan küçük alev dili ve parlama, ara sıra ince duman. Eskiden her
    * topta tek yuvarlak parlama vardı: 88'de namlunun önünde güneş gibi duruyordu. vis: uzaklıkla büyütme (fxScale).
+   * Her atış birkaç parçadan rastgele kurulur (2026-12-23, ikinci sürüm): ağızda çekirdek, ana dil (beş biçimden biri),
+   * çevresine açılan 0–3 ince dil, önden yıldız (gizleyicide haç), ağır topta ateş topu; alev tek biçimde tekrarlamaz.
    */
   gunFire(pos: THREE.Vector3, dir: THREE.Vector3, vis: number, bore: number, ground: THREE.Vector3 | null, device: MuzzleDevice = 'plain'): void {
     // Ölçü çapa göre (MUZZLE_STYLE), biçim ağız düzeneğine göre: alev gizleyici dili kısaltır ve inceltir, yıldızı söndürür;
@@ -1281,32 +1259,56 @@ export class Effects {
     _side.normalize();
     const fwd = hider ? 0.5 : brake ? 0.55 : 1;
     const col = heavy ? 0xff9440 : 0xffa64e;
-    const k = rand(0.8, 1.2);
-    // Ana dil: namlu doğrultusunda, her atışta biraz farklı boy ve en
-    this.flashes.add(pos, dir, { len: st.len * fwd * k * s, wid: st.wid * (hider ? 0.75 : 1) * rand(0.85, 1.15) * s, life: st.life, color: col, bright: 1.35, opaque: 0.7 });
-    // İkinci, kısa ve biraz sapık dil (gizleyicide yok): alev tek düze bir damla gibi durmaz
-    if (!hider && bore >= 20) {
-      _fdv.copy(dir).addScaledVector(_side, rand(-0.2, 0.2)).addScaledVector(_up, rand(-0.12, 0.12)).normalize();
-      this.flashes.add(pos, _fdv, { len: st.len * fwd * rand(0.45, 0.7) * s, wid: st.wid * 0.7 * s, life: st.life * 0.8, color: col, bright: 1.2, opaque: 0.6 });
+    // Namluya dik ikinci eksen: yan diller namlunun çevresinde her yöne açılır
+    _upx.crossVectors(_side, dir).normalize();
+    const L = st.len * fwd * rand(0.8, 1.2) * s;
+    const W = st.wid * (hider ? 0.75 : 1) * rand(0.85, 1.15) * s;
+    // Namlu ağzında beyaza yakın ilk parlama: kısa, her açıdan görünür
+    this.flashes.add(pos, dir, { kind: 'core', len: st.wid * rand(0.45, 0.65) * (hider ? 0.8 : 1) * s, life: st.life * 0.7, color: col, bright: 1.6, opaque: 0.4 });
+    // Ana dil: namlu doğrultusunda; her atışta başka biçim (beş çeşit), boy ve en
+    this.flashes.add(pos, dir, { len: L, wid: W, life: st.life, color: col, bright: 1.35, opaque: 0.7 });
+    // Yan diller: ana dilin çevresinde rastgele yönlere açılan ince diller, sayısı ve boyu her atışta farklı. Gizleyici alevi
+    // kısa tutar: en çok bir kısa dil.
+    const extra = hider
+      ? Math.floor(Math.random() * 2)
+      : heavy
+        ? 2 + Math.floor(Math.random() * 2)
+        : bore >= 20
+          ? 1 + Math.floor(Math.random() * 2)
+          : Math.floor(Math.random() * 2);
+    for (let i = 0; i < extra; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(0.1, hider ? 0.35 : 0.3);
+      _fdv.copy(dir).addScaledVector(_side, Math.cos(a) * sp).addScaledVector(_upx, Math.sin(a) * sp).normalize();
+      this.flashes.add(pos, _fdv, {
+        kind: heavy && i === 0 ? 'tongue' : 'lick', len: L * rand(0.4, 0.75), wid: W * rand(0.45, 0.7), life: st.life * rand(0.7, 0.95), color: col, bright: 1.2, opaque: 0.6,
+      });
     }
-    // Önden yıldız: namlu kameraya döndükçe belirir; yandan bakışta namlu ucunda soluk çekirdek
+    // Önden yıldız: namlu kameraya döndükçe belirir; gizleyicide dört kollu haç
     _fp.copy(pos).addScaledVector(dir, 0.05 * st.wid * s);
-    this.flashes.add(_fp, dir, { star: true, len: st.star * (hider ? 0.55 : brake ? 0.7 : 1) * rand(0.85, 1.15) * s, life: st.life, color: col, bright: 1.4, opaque: 0.5 });
+    this.flashes.add(_fp, dir, { kind: hider ? 'cross' : 'star', len: st.star * (hider ? 0.55 : brake ? 0.7 : 1) * rand(0.85, 1.15) * s, life: st.life, color: col, bright: 1.4, opaque: 0.5 });
     if (brake) {
-      // Ağız freni: her yanda bir (57 mm ve üstünün çok bölmeli freninde iki) jet; bölmeler namlu boyunca sıralı
+      // Ağız freni: her yanda bir (57 mm ve üstünün çok bölmeli freninde iki) jet; bölmeler namlu boyunca sıralı. Jet de
+      // yelpaze gibi açılır: yarısında yanında kısa bir dil daha.
       const jets = bore >= 50 ? 2 : 1;
       for (const sg of [1, -1]) {
         for (let j = 0; j < jets; j++) {
           _fdv.copy(_side).multiplyScalar(sg).addScaledVector(dir, -0.18 + j * 0.25).normalize();
           _fp.copy(pos).addScaledVector(dir, -0.08 * st.wid * s * (jets - 1 - j));
           this.flashes.add(_fp, _fdv, { len: st.len * 0.5 * rand(0.8, 1.2) * s, wid: st.wid * 0.5 * s, life: st.life * 0.9, color: col, bright: 1.25, opaque: 0.65 });
+          if (Math.random() < 0.5) {
+            _fdv.addScaledVector(_upx, rand(-0.3, 0.3)).addScaledVector(dir, rand(-0.1, 0.15)).normalize();
+            this.flashes.add(_fp, _fdv, { kind: 'lick', len: st.len * 0.32 * rand(0.8, 1.2) * s, wid: st.wid * 0.3 * s, life: st.life * 0.8, color: col, bright: 1.2, opaque: 0.6 });
+          }
         }
       }
     }
-    if (heavy) {
-      // Ağır top: namlunun önünde bir an genişleyen ateş topu (barutun namlu dışında yanan kısmı); tırtıklı, her açıdan
-      this.flashes.add(_p.copy(pos).addScaledVector(dir, st.len * fwd * 0.3 * s), dir, {
-        ball: true, len: st.star * 1.1 * rand(0.9, 1.1) * s, life: st.life * 1.3, color: 0xff8a3a, bright: 1.25, alpha: 0.85, opaque: 0.75, heat: 0.55,
+    // İkincil alev: barutun namlu dışında yanan kısmı, namlunun önünde bir an genişleyen düzensiz ateş topu (her açıdan).
+    // Ağır topta her atışta, 37 mm ve üstünde ara sıra küçüğü.
+    if (heavy || (bore >= 37 && Math.random() < 0.3)) {
+      const big = heavy ? 1 : 0.6;
+      this.flashes.add(_p.copy(pos).addScaledVector(dir, L * rand(0.25, 0.45)), dir, {
+        kind: 'ball', len: st.star * 0.95 * big * rand(0.85, 1.15) * s, life: st.life * 1.3, color: 0xff8a3a, bright: 1.25, alpha: 0.75, opaque: 0.75, heat: 0.5,
       });
     }
     // Barut dumanı: ileri savrulur, hızla yavaşlar, genişler, rüzgârla kayar (hafif silahta her atışta değil)
