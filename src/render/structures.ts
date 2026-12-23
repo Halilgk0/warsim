@@ -1090,7 +1090,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(pb, BOXC, 0.05, 0.05, 0.1, -0.22, 0.28, -0.16, D, M);
       ammoCrates(base, 1.2, 0, 1.0, 0.8, 3, 0.5, 0.2, 0.34);
       tip.set(0, 0.03, 3.0);
-      recoilLen = 0.15;
+      // Geri tepme 195 mm (Romen lisans Md. 1939, tek belgelenen değer; her yükselişte aynı)
+      recoilLen = 0.195;
       recoilBack = 0.12;
       break;
     }
