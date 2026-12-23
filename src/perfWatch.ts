@@ -106,6 +106,7 @@ function suggest(fps: number, stutter: boolean): PerfHint | null {
   const g = settings.graphics;
   const q: GraphicsQuality = g.quality;
   if (g.floraDist === 'vfar') return { set: 'floraDist', v: 'far', fps, stutter };
+  if (q === 'ultra') return { set: 'quality', v: fps < 15 ? 'medium' : 'high', fps, stutter };
   if (q === 'high' && g.bloom && device.hdr && fps >= 18) return { set: 'bloom', fps, stutter };
   if (q === 'high') return { set: 'quality', v: fps < 15 ? 'low' : 'medium', fps, stutter };
   if (q === 'medium') return { set: 'quality', v: 'low', fps, stutter };

@@ -49,7 +49,8 @@ import { SANTA } from '../sim/santa';
 import { equippedSkin, skinVersion, skinsFor, type SkinDef } from '../skins';
 import { SPECS, type AircraftSpec } from '../sim/aircraft/specs';
 import { LOOKS } from '../edition';
-import { FLORA_DIST, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
+import { FLORA_DIST, QUALITY_RANK, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
+import { applyAniso } from './aniso';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
 import { SNOW_Q, markSnowQ, setSnowMap, snowQRev } from './snow';
@@ -559,6 +560,8 @@ export class GameRenderer {
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
     this.snowfall.setQuality(settings.graphics.quality);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
+    this.shadows.setMap(q.sun.map);
+    applyAniso(q.aniso);
     if (this.world) this.prepareShadows();
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
     else if (q.models !== (this.detailNext ?? this.modelDetail)) void this.prepareModels(q.models);
@@ -842,7 +845,7 @@ export class GameRenderer {
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (!draw) return;
-    const reach = FLORA_DIST[settings.graphics.floraDist].shadow;
+    const reach = FLORA_DIST[settings.graphics.floraDist].shadow * quality().sun.reach;
     this.shadows.reach = reach;
     this.shadows.update(this.rig.target, this.camera, this.rig.distance, this.atmosphere.lightDir, realDt, [this.structGroup, this.farms.group, this.decor.group]);
     // Bitki gölgesi (plantShadow.ts): gölge alanını kaplayacak kadar (kamera uzaklığıyla büyür), en çok ayarın izin verdiği kadar;
@@ -908,7 +911,7 @@ export class GameRenderer {
   private paintBudget(realDt: number): number {
     if (this.fixedBuffer) return Infinity;
     const rate = this.terrain.bake.rate;
-    if (!rate) return settings.graphics.quality === 'high' ? 262144 : 98304;
+    if (!rate) return QUALITY_RANK[settings.graphics.quality] >= 2 ? 262144 : 98304;
     return Math.min(524288, Math.max(16384, rate * Math.min(5, Math.max(2, realDt * 200))));
   }
 
@@ -1547,6 +1550,8 @@ export class GameRenderer {
     // Ekran yarıçapı (CSS piksel) = metre × pxPerM / uzaklık
     const pxPerM = this.rig.viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     const finePx = this.rig.director ? FINE_PX / 2 : FINE_PX;
+    // Ultra'da seyrek kopyaya daha uzakta geçilir
+    const lodPx = LOD_PX / quality().lod;
     propU.discSpin.value += simDt * 1.7;
     // Yılbaşı görünümleri: seçim, ayar ya da ayrıntı değişince bütün uçaklar yeniden giydirilir
     const festKey = LOOKS ? `${skinVersion()}|${settings.graphics.festive ? 1 : 0}|${this.playerTeam}|${this.teamLooksVer}` : '';
@@ -1619,7 +1624,7 @@ export class GameRenderer {
         v.fine = fine;
         for (const o of v.model.fine) o.visible = fine;
       }
-      const lod = v.lod ? px < LOD_PX * 1.15 : px < LOD_PX;
+      const lod = v.lod ? px < lodPx * 1.15 : px < lodPx;
       if (lod !== v.lod) {
         v.lod = lod;
         for (const l of v.model.lods) l.mesh.geometry = lod ? l.lod : l.full;

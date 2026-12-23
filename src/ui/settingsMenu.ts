@@ -5,7 +5,7 @@
 
 import {
   FLORA_DIST, FPS_CAPS, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, device, dropBatterySaver, markQualityOffered,
-  setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
+  qualityLevels, setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
 } from './settings';
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
@@ -28,9 +28,11 @@ const QUALITY_DESC: Record<GraphicsQuality, string> = {
   low: L('Sade uçak ve top modelleri, bulut yok. Zemin ve deniz her kalitede ayrıntılı.', 'Simple aircraft and gun models, no clouds. Ground and sea are detailed at every quality.'),
   medium: L('Dokulu uçak ve toplar, ayrıntılı ağaçlar, az bulut; zemin daha net.', 'Textured aircraft and guns, detailed trees, a few clouds; sharper ground.'),
   high: L('Ortadakilere ek olarak tam bulut, yakından güneş gölgesi ve parlama ışığı; zemin en net, ağaç ve köyler daha uzakta.', 'On top of Medium: full clouds, sun shadows up close and glow; the sharpest ground, trees and villages farther out.'),
+  ultra: L('Yalnız bilgisayarda. Yüksek kaliteye ek olarak ağaç, köy ve ayrıntılı modeller daha uzakta, gölge daha keskin ve daha uzağa düşer, zemin daha net, daha çok duman. İndirilen dosyalar aynı; güçlü ekran kartı ister.',
+    'Computer only. On top of High: trees, villages and detailed models farther out, sharper shadows that reach farther, a crisper ground and more smoke. Same downloads; needs a strong graphics card.'),
 };
 /** Seçici düğmelerinin alt yazısı. */
-const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail') };
+const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail'), ultra: L('güçlü bilgisayar', 'strong PC') };
 const FLORA_SUB: Record<FloraDist, string> = { near: L('hızlı', 'faster'), far: L('dengeli', 'balanced'), vfar: L('güçlü cihaz', 'strong device') };
 const RES_SUB: Record<Resolution, string> = { auto: L('kareye göre', 'adapts'), '1': L('en keskin', 'sharpest'), '0.75': L('hızlı', 'faster'), '0.5': L('en hızlı', 'fastest') };
 
@@ -118,7 +120,7 @@ function graphics(): string {
     sw('saver', null, !!g.saverPrev, L('Pil tasarrufu', 'Battery saver'),
       L('Tek dokunuşla en hafif ayarlar: Düşük kalite, %75 çözünürlük, 30 kare/sn, yakın ağaçlar. Kapatınca önceki ayarların döner.',
         'One tap for the lightest settings: Low quality, 75% resolution, 30 fps, trees only up close. Turning it off brings your previous settings back.'), 'saver'),
-    seg('quality', g.quality, (Object.keys(QUALITY) as GraphicsQuality[]).map((v) => ({ v, name: QUALITY[v].name, sub: v === best ? L('önerilen', 'suggested') : QUALITY_SUB[v] })), L('Kalite', 'Quality'),
+    seg('quality', g.quality, qualityLevels().map((v) => ({ v, name: QUALITY[v].name, sub: v === best ? L('önerilen', 'suggested') : QUALITY_SUB[v] })), L('Kalite', 'Quality'),
       `${QUALITY_DESC[g.quality]}${best && best !== g.quality ? ` ${L('Bu cihaz için önerilen', 'Suggested for this device')}: ${QUALITY[best].name}.` : ''}`, 'quality'),
     seg('resolution', g.resolution, RESOLUTIONS.map((r) => ({ v: r.id, name: r.name, sub: RES_SUB[r.id] })), L('Çözünürlük', 'Resolution'),
       L('Ekranın kaç pikselinin çizileceği. Otomatik: kare hızı düşünce görüntü biraz yumuşar, rahatlayınca yine netleşir.', 'How many of the screen’s pixels are drawn. Auto: the image softens slightly when the frame rate drops and sharpens again when there is room.'), 'resolution'),

@@ -13,6 +13,7 @@ import { BAKE_GLSL, bakeU } from './groundBake';
 import { noiseU } from './groundPaint';
 import { nearGrass } from './groundTex';
 import { SNOW_PARS, snowQDefine, snowU } from './snow';
+import { anisoTexture } from './aniso';
 
 export const groundMatU = {
   /** Dalga dokusu: rg eğim. */
@@ -226,7 +227,7 @@ function waveTexture(): THREE.DataTexture {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  anisoTexture(t);
   t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;

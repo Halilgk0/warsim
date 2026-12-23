@@ -26,7 +26,7 @@ import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { XM_LIGHTS_HEAD } from './xmas';
-import { settings } from './settings';
+import { QUALITY_RANK, settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
@@ -267,7 +267,7 @@ export class Hangar {
     this.sun.castShadow = sh;
     this.rim.intensity = aa ? 1.3 : 0;
     this.catcher.visible = sh;
-    const res = q === 'high' ? 2048 : 1024;
+    const res = q === 'ultra' ? 4096 : q === 'high' ? 2048 : 1024;
     if (this.sun.shadow.mapSize.x !== res) {
       this.sun.shadow.mapSize.set(res, res);
       this.sun.shadow.map?.dispose();
@@ -276,7 +276,7 @@ export class Hangar {
     if (this.renderer) {
       this.renderer.toneMapping = aa ? THREE.NeutralToneMapping : THREE.NoToneMapping;
       this.renderer.shadowMap.enabled = sh;
-      this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      this.renderer.shadowMap.type = QUALITY_RANK[q] >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     }
     this.subEl.textContent = aa
       ? L('Gerçek uçaksavar sistemlerinden alınmış kalibre, mermi ve atış verileri. Menzil, tavan ve mermi uçuş süresi oyundaki hesapla aynıdır.',
@@ -395,7 +395,7 @@ export class Hangar {
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(rad * 1.7);
     floor.position.y = 0;
-    const self = settings.graphics.quality === 'high';
+    const self = QUALITY_RANK[settings.graphics.quality] >= 2;
     gun.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
+import { anisoTexture } from './aniso';
 
 const S = 256;
 let texture: THREE.DataTexture | null = null;
@@ -77,7 +78,7 @@ function build(near = false): THREE.DataTexture {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  anisoTexture(t);
   t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;

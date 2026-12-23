@@ -11,14 +11,14 @@
 
 import { SURF, type ArchBatch, type RawParts } from './arch';
 import { snowU } from './snow';
-import { modelDetail, settings } from '../ui/settings';
+import { QUALITY_RANK, modelDetail, settings } from '../ui/settings';
 
 /**
  * Kar geometrisinin ayrıntısı: 0 Düşük, 1 Orta, 2 Yüksek (2026-12-18). Set ve yığın kesitindeki sıra, boyunca adım ve buz
  * sarkıtları buna bağlı; köşe normalleri pürüzsüz olduğu için az sırada da yuvarlak görünür.
  */
 export function snowDetail(): number {
-  return modelDetail() === 0 ? 0 : settings.graphics.quality === 'high' ? 2 : 1;
+  return modelDetail() === 0 ? 0 : QUALITY_RANK[settings.graphics.quality] >= 2 ? 2 : 1;
 }
 
 /** Rüzgârın estiği yön (dünya ekseninde, birim): arazideki kar dalgalarıyla aynı (terrain.ts). Kar bu yana yığılır. */

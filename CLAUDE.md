@@ -1229,6 +1229,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
+  - Ultra kalite (2026-12-23, kullanıcı isteği; `settings.ts` `QUALITY.ultra`): yalnız bilgisayarda (`qualityLevels`; dokunmatikte kayıtlı
+    Ultra Yüksek'e iner). İndirilen dosyalar aynı, ağırlaşan yalnız çizim: ağaç, köy ve 3B halka daha uzağa, yapı parçası 0,3 px'e dek,
+    boyalı zemin 3072 ve 16× yönlü süzme (`render/aniso.ts`: kayıtlı zemin dokuları kalite değişince yeniden yüklenir), gölge haritası 4096
+    ve 1,5 kat kapsam (`sun`; `shadows.ts` `setMap`), ayrıntılı uçak, top ve park eden uçak 1,6 kat uzağa (`lod`), parçacık 8000. Otomatik
+    seçim ve kalite önerisi en çok Yüksek'i önerir; takılma önerisi Ultra'dan Yüksek'e indirir. Yeni bir `=== 'high'` denetimi yazarken
+    Ultra'yı da düşün (`QUALITY_RANK[q] >= 2`). Ultra + 4K dokular sonra (YAPILACAKLAR). Deneme: scratchpad `namlu/ultra_dene.cjs`.
   - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; önce erken erişimde, kış yayınıyla ana oyunda;
     `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
     Ayarlar → Grafik → "Yılbaşı süsleri" (`graphics.xmasDecor`, varsayılan açık; mevsim dışında satır kilitli) açıkken `<html>` `xmas`

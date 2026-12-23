@@ -39,6 +39,8 @@ export class ShadowRig {
   private readonly UP = new THREE.Vector3(0, 1, 0);
   private readonly ORIGIN = new THREE.Vector3();
   static readonly MAP = 2048;
+  /** Gölge haritasının boyu (kaliteye göre; Ultra 4096). */
+  private mapN = ShadowRig.MAP;
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -59,6 +61,19 @@ export class ShadowRig {
   /** Ayar: aç/kapat (kamera uzaklığı ayrıca belirler; update). */
   setEnabled(on: boolean): void {
     this.on = on;
+  }
+
+  /** Gölge haritasının boyu (kalite değişince): eski harita bırakılır, three.js sonraki çizimde yenisini kurar. */
+  setMap(n: number): void {
+    if (n === this.mapN) return;
+    this.mapN = n;
+    const s = this.sun.shadow;
+    s.mapSize.set(n, n);
+    if (s.map) {
+      s.map.dispose();
+      s.map = null;
+    }
+    this.drawnHalf = 0;
   }
 
   get enabled(): boolean {
@@ -82,7 +97,7 @@ export class ShadowRig {
     const half = Math.min(1700 * Math.max(1, this.reach * 0.9), Math.max(110, distance * 1.0));
     this.center.copy(target).addScaledVector(this.fwd, half * 0.35);
     // Işık uzayında kaydırmayı doku hücresine oturt: yeniden çizimde gölge kenarları kıpırdamasın
-    const texel = (2 * half) / ShadowRig.MAP;
+    const texel = (2 * half) / this.mapN;
     this.rot.lookAt(lightDir, this.ORIGIN, this.UP);
     this.inv.copy(this.rot).invert();
     this.ls.copy(this.center).applyMatrix4(this.inv);

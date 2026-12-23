@@ -21,7 +21,7 @@ import { WIND, type Atmosphere } from './atmosphere';
 import type { GraphicsQuality } from '../ui/settings';
 
 /** Kaliteye göre tane sayısı. Kutunun %10–25'i görüşte: tam yağışta ekranda Düşük ~1.500–3.500, Yüksek ~4.000–9.000 tane. */
-const COUNT: Record<GraphicsQuality, number> = { low: 14000, medium: 24000, high: 36000 };
+const COUNT: Record<GraphicsQuality, number> = { low: 14000, medium: 24000, high: 36000, ultra: 36000 };
 const MAX = 36000;
 /**
  * Kutunun yatay kenarı ve merkezinin kameradan uzaklığı (kamera uzaklığının katı; ufka bakarken yarısı). Taneler kutunun uzak

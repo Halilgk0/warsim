@@ -48,7 +48,7 @@ const paint = () => new Promise<void>((ok) => requestAnimationFrame(() => setTim
 const ramp = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 
 const small = (): boolean => TOUCH || settings.graphics.quality === 'low';
-const fine = (): 0 | 1 | 2 => ({ low: 0, medium: 1, high: 2 } as const)[settings.graphics.quality];
+const fine = (): 0 | 1 | 2 => ({ low: 0, medium: 1, high: 2, ultra: 2 } as const)[settings.graphics.quality];
 
 export class RevealBox {
   /** Görünüm buradan kuşanıldı (mağaza kendi penceresini yeniler). */

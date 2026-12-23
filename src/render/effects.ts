@@ -762,7 +762,7 @@ export class Effects {
   /** Namlu alevleri (kendi dokusuyla: alev dili ve yıldız). */
   private readonly flashes = new MuzzleFlashes();
 
-  constructor(max = 5000) {
+  constructor(max = 8000) {
     const atlas = puffTexture();
     const litMat = new THREE.MeshLambertMaterial({ map: atlas, transparent: true, depthWrite: false });
     litMat.onBeforeCompile = (s) => fxShader(s, true);
@@ -771,7 +771,7 @@ export class Effects {
     glowMat.onBeforeCompile = (s) => fxShader(s, false);
     glowMat.customProgramCacheKey = () => 'fx-glow';
     this.lit = new PuffLayer(litMat, max);
-    this.glow = new PuffLayer(glowMat, 1600);
+    this.glow = new PuffLayer(glowMat, 2600);
     // Saydamlar arasında: yoğuşma izinden sonra duman, en son ateş (dumanın içinden parlar)
     this.lit.mesh.renderOrder = 3;
     this.glow.mesh.renderOrder = 4;

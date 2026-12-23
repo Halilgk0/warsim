@@ -13,7 +13,7 @@ import { vehicleCode } from './aaVehicleCode';
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
-import { modelDetail, settings } from '../ui/settings';
+import { modelDetail, quality, settings } from '../ui/settings';
 import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
 import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
 import { winterOn } from '../ui/xmas';
@@ -263,10 +263,11 @@ const _parkW = new THREE.Vector3();
  * Yakın eşik kaliteye göre: Yüksek'te yatay telefonda en yakın bakışta (kamera 30–37 m; 8.8'in yarıçapı ~5 m) ayrıntılı model görünür;
  * Orta'da yalnız büyük ekranda ya da çok yakında (telefonda orta görünüş).
  */
-const GUN_NEAR_PX = { high: 60, medium: 110 } as const;
+const GUN_NEAR_PX = { ultra: 36, high: 60, medium: 110 } as const;
 const GUN_MID_PX = 30;
 function gunNearPx(): number {
-  return settings.graphics.quality === 'high' ? GUN_NEAR_PX.high : GUN_NEAR_PX.medium;
+  const q = settings.graphics.quality;
+  return q === 'ultra' ? GUN_NEAR_PX.ultra : q === 'high' ? GUN_NEAR_PX.high : GUN_NEAR_PX.medium;
 }
 
 /** Kümelerin uçaklarını yeniden dağıt (görünüşü değişen uçak olunca). */
@@ -2872,13 +2873,14 @@ export class StructureView {
   private parkedLevels(): void {
     const ppm = archView.pxPerM;
     const w = this.parkedGroup.matrixWorld;
+    const parkLod = PARK_LOD_PX / quality().lod;
     for (const s of this.parkedSets) {
       let moved = false;
       for (let i = 0; i < s.ms.length; i++) {
         const px = ppm === Infinity ? Infinity : (s.r * ppm) / Math.max(1, _parkW.copy(s.at[i]).applyMatrix4(w).distanceTo(archView.cam));
         const was = s.lv[i];
         const tiny = was === 2 ? px < PARK_FINE_PX * 1.25 : px < PARK_FINE_PX;
-        const lod = was >= 1 ? px < PARK_LOD_PX * 1.15 : px < PARK_LOD_PX;
+        const lod = was >= 1 ? px < parkLod * 1.15 : px < parkLod;
         const lv = tiny ? 2 : lod ? 1 : 0;
         if (lv !== was) {
           s.lv[i] = lv;
@@ -3728,7 +3730,8 @@ export class StructureView {
         const px = ppm === Infinity ? Infinity : ((u.radius as number) * ppm) / Math.max(1, gun.getWorldPosition(_parkW).distanceTo(archView.cam));
         const was = u.lv as number;
         const near = gunNearPx();
-        const lv = px > (was === 0 ? near * 0.85 : near) ? 0 : px > (was <= 1 ? GUN_MID_PX * 0.85 : GUN_MID_PX) ? 1 : 2;
+        const mid = GUN_MID_PX / quality().lod;
+        const lv = px > (was === 0 ? near * 0.85 : near) ? 0 : px > (was <= 1 ? mid * 0.85 : mid) ? 1 : 2;
         setGunLevel(u, lv);
       }
     }
