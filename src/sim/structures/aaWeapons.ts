@@ -3,12 +3,53 @@
 // Silah kimlikleri kayıtlara yazılır, değişmez.
 
 import type { Caliber } from '../aircraft/specs';
+import type { NationId } from '../nations';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
+import { AA_VEHICLE_GEO } from './aaVehicleGeo';
 
 export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' | 'aa88' | 'aa90' | 'aa41' | 'aa128'
   | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105'
-  | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j';
+  | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j'
+  // Araçlı uçaksavarlar (2026-12-23): bataryanın yuvasında top gibi durur, gezmez
+  | 'm13' | 'm16' | 'm19a1' | 'm42' | 'm163'
+  | 'flakpz1' | 'sdkfz62' | 'sdkfz251' | 'wirbelwind' | 'ostwind2' | 'kugelblitz'
+  | 'gazmm' | 'btr152a' | 'btr152d' | 'btrzd' | 'zsu57' | 'zsu234';
+
+/** Aracın yürüyen takımı. */
+export type AADrive = 'teker' | 'yari' | 'palet';
+
+export const AA_DRIVE_NAMES: Record<AADrive, string> = {
+  teker: L('tekerlekli', 'wheeled'),
+  yari: L('yarı paletli', 'half-tracked'),
+  palet: L('paletli', 'tracked'),
+};
+
+/**
+ * Araçlı uçaksavar: silahı taşıyan aracın bilgileri. Araç bataryanın yuvasında, ön yüzü batarya merkezine dönük, üç yanı toprak
+ * siperle çevrili durur (gezmez). Namlu kabinin ya da gövdenin üstünden ancak belli bir açının üstünde atar (ölü bölge:
+ * aaVehicleGeo.ts, Blender modelinden ölçülür).
+ */
+export interface AAVehicleInfo {
+  /** Taşıyıcının adı (şasi). */
+  hull: string;
+  drive: AADrive;
+  /**
+   * Mürettebatın korunması: 0 açıkta (kamyon, açık platform), 1 zırhlı gövde ya da kalkan, 2 üstü kapalı taret. Batarya hasar alınca
+   * önce korunmasız silahlar susar, kapalı taretliler en son.
+   */
+  armor: 0 | 1 | 2;
+  /** En kalın zırh (mm; zırhsızsa yok). */
+  armorMm?: number;
+  /** Savaş ağırlığı (t), yol hızı (km/sa), boyutlar (m). */
+  weight: number;
+  speed: number;
+  length: number;
+  width: number;
+  height: number;
+  /** Üretim adedi (belgeliyse). */
+  built?: number;
+}
 
 /** Hangardaki sınıf. */
 export type AAClass = 'hafif' | 'orta' | 'agir';
@@ -71,6 +112,10 @@ export interface AAWeaponDef {
   cost: number;
   /** Namlu dönüş hızı (°/sn): elle çevrilen ağır top yavaş, hafif top ve makineli hızlı. */
   slew: number;
+  /** Araçlı uçaksavar (yoksa çekili ya da sabit top). */
+  vehicle?: AAVehicleInfo;
+  /** Kendi atış kontrol radarı: hedefi görüşten bağımsız bulur ve daha az şaşırır (bataryanın radarı gibi, yalnız bu silah için). */
+  radar?: boolean;
 }
 
 export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
@@ -344,6 +389,271 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 0.25, muzzleVel: 860, damage: 89, dispersion: 0, kind: 'flak', burstRadius: 30, caliber: 'cannon',
     installTime: 90, rank: 6.95, medium: true, cost: 9600, slew: 10,
   },
+
+  // ---------------------------------------------------------------- Araçlı uçaksavarlar (2026-12-23)
+  // Silah verisi topunkiyle aynı kurallarla (kaynaklar her girişin üstünde); hasar mermi kütlesiyle öteki topların eğrisinden. Uzun
+  // kayışlı ya da çok namlulu silahta `mag` bir seri, `reload` seriler arası nişan düzeltme ve kutu değişimi: pratik hız (oyun
+  // dengesi, kaynaklı pratik hıza yakın). Kurulum: araç siperine girer, top gibi sökülüp takılmaz (kısa). Ağaçtaki sıra güce göre.
+  // M13 (TM 9-710, 23 Şubat 1944: ölçü tablosu s. 20–21, §3i, §183; AFV Database "Multiple Gun Motor Carriage M13"): M3 yarı paletlide
+  // Maxson M33 tareti, iki M2 HB, tüfek başına 400–500/dk seri (oyunda M2'ninki), her tüfeğe 200'lük sandık; elektrikle 0–55°/sn
+  // (AFV Database 60), +90° … −10°. 18.500 lb, 256 × 77⅞ in; yükseklik 88 in (TM ve AFV Database; tareti saymıyor görünür). Zırh
+  // ön cam kapağında ½ in, yanlarda ¼ in. White Motor 1.103 yaptı (1942–1943), yarısı M16'ya çevrildi. Ölü bölge Blender modelinden:
+  // yanlarda ve arkada namlular kalkık panellere değer (−5,5 … −8,7°), ileride mermi yolu kabine (−2,5°)
+  m13: {
+    id: 'm13', name: 'M13 MGMC', short: L('2×12,7 mm', '2×12.7 mm'), requires: 'av_m13', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 2,
+    desc: L('M3 yarı paletlisinin arka bölmesinde Maxson’un elektrikli M33 taretinde iki M2 Browning. Tek nişancı ikisini birden kullanır, taret akülerle çabuk döner; kalkık paneller ve kabin alçağa ateşi biraz kısar.',
+      'Two M2 Brownings in Maxson’s electric M33 turret in the rear compartment of an M3 half-track. A single gunner fires both and the battery-driven turret swings fast; the raised side panels and the cab limit low fire a little.'),
+    origin: 'ABD', year: 1942, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 400, reload: 8, crew: 5,
+    rate: 17.5, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 1.5, medium: false, cost: 1300, slew: 55,
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.4, speed: 72, length: 6.5, width: 1.98, height: 2.24, built: 1103 },
+  },
+  // M16 (TM 9-710 §185, ölçü tablosu; AFV Database "Multiple Gun Motor Carriage M16"): M3 yarı paletlide M45 dörtlü tareti, sabit
+  // M45 (mg4) ile aynı silah verisi; 0–60°/sn, +90° … −10°; 5.000 mermi (10 sandık). 19.000 lb, 256 × 77⅞ in; yükseklik 88 in (TM;
+  // AFV Database taretle 103 in). White Motor Mayıs 1943 – Mart 1944'te 2.877 yaptı. Ölü bölge Blender modelinden: paneller katlı
+  // olduğu için yanlarda ve arkada −10°; ileride (±30°) alt tüfeklerin mermi yolu ön cam zırhına çarpar (−1°)
+  m16: {
+    id: 'm16', name: 'M16 MGMC', short: L('4×12,7 mm', '4×12.7 mm'), requires: 'av_m16', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 4,
+    desc: L('M3 yarı paletlisinin arka bölmesinde M45 dörtlü taret: dört M2 Browning dakikada 2.000’den fazla mermi atar. Katlanan yan paneller yüzünden yanlara ve arkaya alçaktan da ateş eder; askerler ona “et kıyıcı” derdi.',
+      'An M45 quad mount in the rear compartment of an M3 half-track: four M2 Brownings fire more than 2,000 rounds a minute. With its side panels folded down it can fire low to the sides and rear; soldiers called it the “meat chopper”.'),
+    origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 800, reload: 12, crew: 5,
+    rate: 35, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 2.35, medium: false, cost: 2400, slew: 60,
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.6, speed: 72, length: 6.5, width: 1.98, height: 2.24, built: 2877 },
+  },
+  // M19A1 (FM 44-62, 1947; TM 9-729; afvdatabase'in TM 9-757 / 9-761 özeti): M24'ün parçalarıyla uzatılmış gövde, arkada ikiz 40 mm M4
+  // lafeti (iki M2 Bofors); silah verisi sabit Bofors'unki, iki namlu. Güçle dönüş 40°/sn, yükseliş 25°/sn, −5…+87°; M13 hesaplayıcı
+  // nişangâh. 352 mermi. FM 44-62: 39.000 lb (A1 41.000 lb), 228¾ × 117¾ × 119 in, zırh ½ in, 30–35 mph. Cadillac ~285 (1944–1945); A1
+  // 1950'lerde yardımcı motor-jeneratörle yenilenen M19. Ölü bölge Blender modelinden: her yönde −5° (namlu gövdeye değmiyor)
+  m19a1: {
+    id: 'm19a1', name: 'M19A1', short: '2×40 mm', requires: 'av_m19a1', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
+    desc: L('M24 Chaffee hafif tankının parçalarıyla kurulan uçaksavar: arkadaki üstü açık lafette iki Bofors 40 mm. Takım lideri hedefin hızını hesaplayıcı nişangâha girer; A1’de toplar yardımcı motor-jeneratörle ana motorlar çalışmadan döner.',
+      'An anti-aircraft vehicle built from M24 Chaffee light tank parts, with two 40 mm Bofors in an open mount at the rear. The squad leader sets the target’s speed on a computing sight; on the A1 an auxiliary engine-generator lets the guns turn without running the main engines.'),
+    origin: 'ABD', year: 1945, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
+    rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.007, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
+    installTime: 20, rank: 5.1, medium: true, cost: 7000, slew: 40,
+    vehicle: { hull: L('M24 Chaffee', 'M24 Chaffee'), drive: 'palet', armor: 1, armorMm: 12.7, weight: 18.6, speed: 56, length: 5.81, width: 2.99, height: 3.02, built: 285 },
+  },
+  // M42A1 Duster (afvdatabase'in TM 9-761A / TM 9-7218 / FM 44-61 özeti; inetres): M41 şasisinde üstü açık M4E1 kulesi, iki M2A1 Bofors;
+  // güçle 40°/sn ve 25°/sn, elle −5…+87° (güçle −3…+85°); M38 hesaplayıcı (M19'un M13'ünün sonrakisi; dağılım biraz az, tahmin) ve M24C
+  // yansıtmalı nişangâh. 480 mermi. 49.800 lb, toplar önde 6,36 × 3,22 × 2,85 m; zırh en çok 1 in (alt ön). Cadillac ve ACF ~3.700
+  // (1951–1959); M42A1 1956'dan (yakıt püskürtmeli motor). Model M42A1 (üç dişli alev gizleyici, yardımcı susturucu). Kimlik m42 kalır
+  m42: {
+    id: 'm42', name: 'M42A1 Duster', short: '2×40 mm', requires: 'av_m42', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
+    desc: L('M41 hafif tankının şasisinde, üstü açık kulede iki Bofors 40 mm. Kule saniyede 40° döner, iki top dakikada 240 mermi atar ve araç 480 mermi taşır. Vietnam’da çoğunlukla üs ve konvoy savunmasında kullanıldı.',
+      'Two 40 mm Bofors in an open-topped turret on the M41 light tank chassis. The turret turns 40° a second, the two guns fire 240 rounds a minute and the vehicle carries 480 rounds. In Vietnam it mostly defended bases and convoys.'),
+    origin: 'ABD', year: 1956, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
+    rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.0065, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
+    installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 40,
+    vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25.4, weight: 22.6, speed: 72, length: 6.36, width: 3.22, height: 2.85, built: 3700 },
+  },
+  // M163 VADS (afvdatabase'in TM özeti, İngilizce Vikipedi, FAS): M741 taşıyıcı (yüzdürme kutulu M113A1), üstü açık M157 kulesi, altı
+  // namlulu 20 mm M168 (M61'den), AN/VPS-2 menzil radarı ve hesaplayıcı nişangâh. Dakikada 3.000 ya da 1.000; M246: 102 g, 1.030 m/sn.
+  // Güçle dönüş 75°/sn, yükseliş 60°/sn, −5…+80° (oyunda tek dönüş hızı: 60). 24.700 lb, 4,86 × 2,86 × 2,92 m; alüminyum zırh 38 mm;
+  // 64 km/sa. 654 adet (Vikipedi), ilk kabul 1969. Model özgün M163 (PIVADS öncesi). Ölü bölge Blender modelinden: tam önde yürüyüş
+  // kilidinin dikmesi yüzünden 0,5–2°, başka her yönde −5°
+  m163: {
+    id: 'm163', name: 'M163 VADS', short: '20 mm Vulcan', requires: 'av_m163', range: 1800, ceiling: 1500, cls: 'hafif', radar: true,
+    desc: L('M113’ün yüzen M741 şasisinde üstü açık kule: altı namlulu 20 mm Vulcan dakikada 3.000 mermi atar, yanındaki radar hedefin uzaklığını ölçüp hesaplayıcı nişangâha verir. ABD ordusu onu 1960’ların sonundan 1994’e dek kullandı.',
+      'An open-topped turret on the M113-based amphibious M741 chassis: the six-barrelled 20 mm Vulcan fires 3,000 rounds a minute, and the radar beside it measures the target’s range for the computing sight. The US Army used it from the late 1960s until 1994.'),
+    origin: 'ABD', year: 1969, bore: 20, shellKg: 0.102, mag: 100, reload: 2.5, crew: 4,
+    rate: 50, muzzleVel: 1030, damage: 5, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.7, medium: false, cost: 6200, slew: 60,
+    vehicle: { hull: L('M741 (M113A1)', 'M741 (M113A1)'), drive: 'palet', armor: 1, armorMm: 38, weight: 11.2, speed: 64, length: 4.86, width: 2.86, height: 2.92, built: 654 },
+  },
+  // Flakpanzer I (Tank Encyclopedia ve Tank Archives, Jentz/Doyle'un Panzer Tracts 1-1, 12 ve 17'sinden; armedconflicts.com; Catalog of
+  // Enemy Ordnance, Pz.Kpfw. I ve 2 cm Flak 38; TM-E 30-451; MIS Special Series 10; de.wiki Panzerkampfwagen I ve 2-cm-Flak 38): Mun.Trsp.Abt.
+  // 610'un taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcıları, Mart–Mayıs 1941; 24 araç, hepsi Fla.-Btl. (mot.) 614'te. Kalkanlı 2 cm Flak 38:
+  // 0,12 kg tahrip-izli 900 m/sn, dakikada 420–480 (pratik 180–220), 20'lik şarjör, −20…+90°, el çarkıyla; dönüş hızı ve şarjör değişimi
+  // belgesiz, değerler aa20'ninki. 5,4–6,3 t (5,5 seçildi), 4,02 × 2,06 m; yükseklik 1,97 yalnız Tank Encyclopedia'da (modelde kalkanın üstü
+  // 2,26 m); zırh 13 mm, üstü açık; 57 PS, yolda 37 km/sa. Ölü bölge yok: top her yöne −20°'ye iner (Blender modeli).
+  flakpz1: {
+    id: 'flakpz1', name: 'Flakpanzer I', short: '20 mm', requires: 'av_flakpz1', range: 2200, ceiling: 2200, cls: 'hafif',
+    desc: L(
+      'Panzer I’in taretsiz cephane taşıyıcısında, açık bölmenin ortasındaki platformda kalkanlı bir 2 cm Flak 38. Atışta iki yandaki sac levhalar dışa yatırılır ve mürettebata çalışma yeri olur; 1941’de yalnız 24 adet çevrildi.',
+      'A shielded 2 cm Flak 38 on a platform in the middle of the open compartment of the Panzer I’s turretless ammunition carrier. In action the sheet-metal plates on both sides fold out to give the crew room to work; only 24 were converted in 1941.',
+    ),
+    origin: 'Almanya', year: 1941, bore: 20, shellKg: 0.12, mag: 20, reload: 3.3, crew: 5,
+    rate: 7.5, muzzleVel: 900, damage: 6, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 2.05, medium: false, cost: 1900, slew: 45,
+    vehicle: { hull: 'Panzer I Ausf. A', drive: 'palet', armor: 1, armorMm: 13, weight: 5.5, speed: 37, length: 4.02, width: 2.06, height: 1.97, built: 24 },
+  },
+  // Sd.Kfz. 6/2 (D 600 kılavuzunun fotoğrafı; Tactical and Technical Trends 39 ve Catalog of Enemy Ordnance, 3,7 cm Flak 36;
+  // armedconflicts.com, Panzer Tracts 22-3'ten; kfzderwehrmacht.de; truck-encyclopedia.com): Büssing-NAG BN 9 şasisi, Gottfried Lindner
+  // üst yapısı; Flak 36 −8…+85°, el çarkıyla; 0,64 kg tahrip-izli 820 m/sn, 6'lık tarak, dakikada 160 (pratik 80). ~9 t (10,4 t da
+  // yazılır), 6,325 × 2,26 m; yükseklik belgesiz (modelde nişangâh üstü 2,60 m). Temmuz 1939 – Aralık 1941, 198–203 araç (339 kaynaksız).
+  sdkfz62: {
+    id: 'sdkfz62', name: 'Sd.Kfz. 6/2', short: '37 mm', requires: 'av_sdkfz62', range: 4200, ceiling: 4200, cls: 'orta', clip: true,
+    desc: L(
+      'Büssing-NAG’ın 5 tonluk yarı paletli çekicisinin platformunda 3,7 cm Flak 36. Zırhsızdır; atışta tel kafesli yan kapaklar dışa yatırılır ve mürettebata yürüme yolu olur.',
+      'A 3.7 cm Flak 36 on the platform of Büssing-NAG’s 5-tonne half-track prime mover. It has no armour; in action the wire-mesh side boards fold out to give the crew a walkway.',
+    ),
+    origin: 'Almanya', year: 1939, bore: 37, shellKg: 0.64, mag: 6, reload: 1.6, crew: 7,
+    rate: 2.6, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
+    installTime: 20, rank: 4.05, medium: true, cost: 3300, slew: 30,
+    vehicle: { hull: 'Sd.Kfz. 6', drive: 'yari', armor: 0, weight: 9, speed: 50, length: 6.33, width: 2.26, height: 2.6, built: 203 },
+  },
+  // Sd.Kfz. 251/21 Ausf. D "Drilling" (Panzer Tracts 15-3, valka.cz/armedconflicts.com özetiyle; TM-E 30-451, Mart 1945; Catalog of
+  // Enemy Ordnance, Nisan 1945; L.Dv. 4000/10; onthewaymodels.com; İngilizce Vikipedi Sd.Kfz. 251): kurulan, Ağustos 1944'te gösterilen
+  // erken araç (alçak kalkan, ek zırh levhaları), üç MG 151/15'iyle (ilk 50 araç; sonrakiler MG 151/20, seri aracın kalkanı
+  // belgelenemedi). Silah başına ~700 /dk; 57 g yakıcı-izli tahrip, 960 m/sn, izi 1,7 sn yanar, ~1.000 m'de kendini imha eder (menzil ve
+  // tavan buradan). Kaidede dış silahlara 250'şer, ortadakine 500 hazır mermi; kaynakta pratik hız yok, yalnız "3–5 mermilik kısa
+  // seriler": seri 300, ara 10 sn, dakikada ~970 (Flakvierling'in pratik/seri oranı gibi ~%45). −5…+49° (üstü ölü bölgede), tam tur, elle. 4 kişi; ön zırh 14,5 mm; 5,80 × 2,10 m, kalkan üstü modelde 2,33 m; ~8–9 t (tek
+  // kaynak "8 ton"); 52,5 km/sa; en az 387 araç. Hasar ve sınıf uçak katalogunun MG 151/15'iyle (specs.ts mg15115) aynı.
+  sdkfz251: {
+    id: 'sdkfz251', name: 'Sd.Kfz. 251/21', short: '3×15 mm', requires: 'av_sdkfz251', range: 1000, ceiling: 1000, cls: 'hafif', barrels: 3,
+    desc: L(
+      'Orta zırhlı yarım paletli Sd.Kfz. 251’in açık bölmesinde, tek nişancının elle çevirdiği kaidede üç MG 151 uçak topu ("Drilling"). İlk araçlar 15 mm’lik MG 151/15 taşıyordu; mermileri 1.000 m dolayında kendini imha eder, kaide en çok 49° yükselir.',
+      'Three MG 151 aircraft cannon on a hand-worked pedestal in the open compartment of the Sd.Kfz. 251 medium half-track (the "Drilling"). The first vehicles carried the 15 mm MG 151/15; its shells destroy themselves at about 1,000 m, and the mount elevates to 49° at most.',
+    ),
+    origin: 'Almanya', year: 1944, bore: 15, shellKg: 0.057, mag: 300, reload: 10, crew: 4,
+    rate: 35, muzzleVel: 960, damage: 2.2, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 2.9, medium: false, cost: 3100, slew: 45,
+    vehicle: { hull: 'Sd.Kfz. 251', drive: 'yari', armor: 1, armorMm: 14.5, weight: 8.5, speed: 52, length: 5.8, width: 2.1, height: 2.33, built: 387 },
+  },
+  // Flakpanzer IV Wirbelwind (historyofwar.org; tankarchives.com, Samsonov 2020; tank-afv.com; Flakvierling 38 için TM E9-228 ve MIS
+  // Special Series 10): onarılmış Panzer IV gövdesi (Ausf. F–J), 16 mm'lik dokuz köşeli açık kule; Flakvierling 38 namlu başına
+  // 420–480 /dk (pratik dört namluda 700–800), 20'lik şarjör, 900 m/sn, kendini imha 2.200 m; −4…+90° (alt sınır modelden: alt
+  // namlular kulenin yarıklarının dibine değer). Dönüş: hidrolik 60°/sn kuşkulu, elle 28°/sn (oyunda 40). 22 t, 5,92 × 2,9 × 2,76 m,
+  // 38 km/sa; Sagan'da yaklaşık 105 (kaynaklarda 86–105) dönüşüm.
+  wirbelwind: {
+    id: 'wirbelwind', name: 'Flakpanzer IV Wirbelwind', short: '4×20 mm', requires: 'av_wirbelwind', range: 2200, ceiling: 2200, cls: 'hafif', barrels: 4,
+    desc: L(
+      'Onarılmış Panzer IV gövdelerinde dokuz köşeli, üstü açık kulede dörtlü 2 cm Flakvierling 38. Dört namlu dakikada 1.800 mermiye varır; 16 mm’lik kule duvarları mürettebatı mermi parçalarına ve hafif silahlara karşı korur.',
+      'A 2 cm Flakvierling 38 quad mount in a nine-sided, open-topped turret on rebuilt Panzer IV hulls. The four barrels reach about 1,800 rounds a minute; the 16 mm turret walls protect the crew from splinters and small-arms fire.',
+    ),
+    origin: 'Almanya', year: 1944, bore: 20, shellKg: 0.12, mag: 80, reload: 3.3, crew: 5,
+    rate: 30, muzzleVel: 900, damage: 6, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 20, rank: 3.2, medium: false, cost: 4300, slew: 40,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 22, speed: 38, length: 5.92, width: 2.9, height: 2.76, built: 105 },
+  },
+  // Flakpanzer IV "Ostwind II" (historyofwar.org; tanks-encyclopedia.com; armedconflicts.com/valka; İngilizce Vikipedi Ostwind ve 3.7 cm
+  // Flak 43; NavWeaps): Panzer IV gövdesinde büyütülmüş altı köşeli açık taret, yan yana iki Flak 43 (Flakzwilling 44); Ostbau, Ocak–Şubat
+  // 1945, 1 deneme aracı (bir kaynakta 2). Flak 43: namlu başına 250 /dk, 8'lik şarjör, HE ~640 g, ~820 m/sn, en yüksek 4.800 m; −10…+90°.
+  // Menzil ve tavan (4.200) kaynaksız: oyunun Flak 36 benzetmesi. Boyut ve ağırlık Ostwind I'inki (Ostwind II'ninki belgesiz); mürettebat 6
+  // tahmin (Ostwind I'in 5 kişisine bir dolduran).
+  ostwind2: {
+    id: 'ostwind2', name: 'Ostwind II', short: '2×37 mm', requires: 'av_ostwind2', range: 4200, ceiling: 4200, cls: 'orta', barrels: 2, clip: true,
+    desc: L(
+      'Panzer IV gövdesinde, üstü açık büyütülmüş altı köşeli tarette yan yana iki 3,7 cm Flak 43 (Flakzwilling 44). 1945’in başında tek deneme aracı yapıldı; seri üretime girmedi.',
+      'Two 3.7 cm Flak 43 guns side by side (Flakzwilling 44) in an enlarged open-topped six-sided turret on a Panzer IV hull. A single prototype was built in early 1945; it never entered production.',
+    ),
+    origin: 'Almanya', year: 1945, bore: 37, shellKg: 0.64, mag: 16, reload: 2, crew: 6,
+    rate: 8.33, muzzleVel: 820, damage: 24, dispersion: 0.008, kind: 'tracer', burstRadius: 9, caliber: 'cannon',
+    installTime: 20, rank: 5.2, medium: true, cost: 7600, slew: 35,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 1, armorMm: 80, weight: 25, speed: 38, length: 5.92, width: 2.95, height: 2.9 },
+  },
+  // Flakpanzer IV Kugelblitz (armedconflicts.com/valka; historyofwar.org; panzerworld.com; achtungpanzer.com): Panzer IV gövdesinde
+  // Tiger'ın 1.900 mm'lik yatağına oturan kapalı küre taret, ikiz 3 cm Flak 103/38 (MK 103): namlu başına ~400–450 /dk, 330 g mayın
+  // mermisi, 860 m/sn, kayışla 1.200 mermi (oyunda 80'lik dizi ve 5 sn yenileme); −7…+80°; hidrolik dönüş 360° 15,5 sn (~23°/sn) ya
+  // da 25°/sn (60 ve 10°/sn de yazılır). 23 t (25 t da yazılır), 5,92 × 2,95 × 2,40 m; 1945'te 2–5 örnek tamamlandı.
+  kugelblitz: {
+    id: 'kugelblitz', name: 'Flakpanzer IV Kugelblitz', short: '2×30 mm', requires: 'av_kugelblitz', range: 2200, ceiling: 2000, cls: 'hafif', barrels: 2,
+    desc: L(
+      'Panzer IV gövdesinde, Tiger’ın taret yatağına oturan kapalı küre tarette ikiz 3 cm Flak 103/38. Üstü açık Wirbelwind ve Ostwind’in tersine nişancılar zırhın altında kalır; 1945’te ancak birkaç örneği tamamlandı.',
+      'Twin 3 cm Flak 103/38 cannons in an enclosed ball turret on the Panzer IV hull, riding on the Tiger’s turret ring. Unlike the open-topped Wirbelwind and Ostwind its gunners stay under armour; only a few were completed in 1945.',
+    ),
+    origin: 'Almanya', year: 1945, bore: 30, shellKg: 0.33, mag: 80, reload: 5, crew: 5,
+    rate: 13.3, muzzleVel: 860, damage: 16, dispersion: 0.009, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 20, rank: 3.6, medium: false, cost: 5800, slew: 25,
+    vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 23, speed: 38, length: 5.92, width: 2.95, height: 2.4 },
+  },
+  // GAZ-MM (72-K) (ru.wiki ve en.wiki 72-K, ru.wiki ГАЗ-ММ ve ГАЗ-АА; wio.ru "Soviet self-propelled flak"): 1940'ta kabul edilen 25 mm
+  // 72-K'nın ilk topları 1941'de, dört tekerli arabaları yetişmediği için kamyonlara ve zırhlı trenlere kuruldu (en.wiki; ru.wiki: topun
+  // dönen kısmı). GAZ-MM'li biçim Kolomna lokomotif fabrikasında, fabrika taşınınca Aralık 1941'de biterek ~200 (ru.wiki, wio.ru; sayı
+  // yaklaşık, `built` yazılmadı). Kurulumun çizimi yok: masa, yükseklik ve dönüş ekseninin yeri savaş fotoğraflarından. 72-K: 7'lik
+  // tarak, dakikada 240 (pratik hız belgesiz; oyunda tarak arası 1,5 sn, dakikada ~130), OZR-132 0,288 kg, 910 m/sn; alçak uçan uçağa
+  // 2.400 m'ye ve 2.000 m yüksekliğe dek; −10…+85°, el çarkıyla (dönüş hızı belgesiz); 6 kişi; kalkan 1943'ten sonra, bu araçta yok.
+  // GAZ-MM: 50 bg, 70 km/sa, 1,5 t yük, boş 1,75 t (savaş ağırlığı belgesiz: yükle ~3,3 t); 5,25 × 2,04 m (ГАЗ-ММ; ГАЗ-АА'da 5,335);
+  // yükseklik belgesiz (modelde 2,81 m). Ölü bölge Blender modelinden: tam önde namlu kabin tavanındaki desteğe oturur (−7,3°), ±15°'ye
+  // dek kabin tavanının ön kenarı (−8,4 … −9,1°), başka her yönde −10°.
+  gazmm: {
+    id: 'gazmm', name: 'GAZ-MM (72-K)', short: '25 mm', requires: 'av_gazmm', range: 2400, ceiling: 2000, cls: 'hafif', clip: true,
+    desc: L(
+      '1,5 tonluk GAZ-MM kamyonunun kasasında 25 mm 72-K otomatik topu. 1941’de topun dört tekerli arabaları yetişmeyince ilk toplar kamyonlara kuruldu; GAZ-MM’lere yaklaşık 200 top kondu.',
+      'A 25 mm 72-K automatic gun on the bed of a 1.5-tonne GAZ-MM truck. In 1941 the gun’s four-wheeled carriages were not ready, so the first guns went onto trucks; about 200 were mounted on GAZ-MMs.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1941, bore: 25, shellKg: 0.288, mag: 7, reload: 1.5, crew: 6,
+    rate: 4, muzzleVel: 910, damage: 12, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 2.6, medium: false, cost: 2200, slew: 30,
+    vehicle: { hull: 'GAZ-MM', drive: 'teker', armor: 0, weight: 3.3, speed: 70, length: 5.25, width: 2.04, height: 2.81 },
+  },
+  // BTR-152A (ru.wiki БТР-152; Kochnev, "Avtomobili Sovetskoy Armii 1946–1991"; weaponsystems.net; ru.wiki KPV ve 14,5 × 114 mm): ZiS'in
+  // BTR-152'sinin açık bölmesinde ZTPU-2 (2 × KPV); 1951'de kabul, 1952–1955'te 719 adet. 8,6 t, 6,55 × 2,32 m; yükseklik 2,36 tek kaynakta
+  // (modelde KPV'lerin üstü 2,51), 110 bg, yolda 65 km/sa (bir kaynakta 75); zırh en çok 13 mm, üstü açık. 150'lik kayış, iki namluda
+  // 1.100–1.200 /dk, ~1.000 m/sn, B-32 64 g; uçağa etkili ~1.500 m, nişangâh 2.000 m'ye dek; −5…+80°. Kutu değişimi ve dönüş hızı belgesiz.
+  btr152a: {
+    id: 'btr152a', name: 'BTR-152A', short: L('2×14,5 mm', '2×14.5 mm'), requires: 'av_btr152a', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 2,
+    desc: L(
+      'Altı tekerli BTR-152 zırhlı taşıyıcısının açık bölmesinde ZTPU-2 kaidesi: iki 14,5 mm’lik KPV ağır makinelisi. Nişancı kaideyi el çarklarıyla çevirir; 1952–1955 arasında 719 adet yapıldı.',
+      'A ZTPU-2 mount with two 14.5 mm KPV heavy machine guns in the open compartment of the six-wheeled BTR-152 armoured personnel carrier. The gunner turns the mount with handwheels; 719 were built between 1952 and 1955.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1951, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 300, reload: 8, crew: 5,
+    rate: 20, muzzleVel: 1000, damage: 2.3, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 2.25, medium: false, cost: 2000, slew: 50,
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13, weight: 8.6, speed: 65, length: 6.55, width: 2.32, height: 2.36, built: 719 },
+  },
+  // BTR-152D ("Bronetankovaya tekhnika. Fotoal'bom, chast' 2"; ru.wiki ve en.wiki BTR-152): BTR-152A gövdesinde ZPTU-4 deneme aracı (1955,
+  // birkaç adet, kabul edilmedi; adı yalnız İngilizce kaynaklarda). 4 × KPV: iç çift önde, dış çift arkada yüksekte, bağlantı çubuklarıyla aynı
+  // açıda; 2.000 mermi, −5…+89°, havaya kolimatör nişangâh. 8,6 t, 2,71 m, 5 kişi. Albümün 6,83 m'si vinçli gövdenin boyu: model ve
+  // Kubinka'daki araç erken gövde (6,55 m). Hız albümde 75, gövdenin öteki kaynaklarında 65 km/sa.
+  btr152d: {
+    id: 'btr152d', name: 'BTR-152D', short: L('4×14,5 mm', '4×14.5 mm'), requires: 'av_btr152d', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 4,
+    desc: L(
+      'BTR-152’nin açık bölmesinde dört 14,5 mm’lik KPV taşıyan ZPTU-4 kaidesi: iç çift önde alçakta, dış çift arkada yüksekte. 1955’te denendi, kabul edilmedi.',
+      'A ZPTU-4 mount with four 14.5 mm KPV heavy machine guns in the BTR-152’s open compartment: the inner pair low at the front, the outer pair high at the rear. It was tested in 1955 but not adopted.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1955, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 600, reload: 10, crew: 5,
+    rate: 40, muzzleVel: 1000, damage: 2.3, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
+    installTime: 15, rank: 3.05, medium: false, cost: 3700, slew: 50,
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13, weight: 8.6, speed: 65, length: 6.55, width: 2.32, height: 2.71 },
+  },
+  // BTR-ZD "Skrejet" (ru.wiki BTR-D ve ZU-23-2; pvo.guns.ru; Military Balance 2024): BTR-D'nin (BMD-1'den, alüminyum zırh, 1974'ten) tavanına
+  // tekerleksiz ZU-23-2: 2 × 2A14, iki namluda 2.000 /dk (pratik 400), 50'lik kutular, 980 m/sn; eğik menzil 2.500 m, yükseklik 1.500 m;
+  // −10…+90°; ZAP-23 nişangâhı. BTR-D 8,0 t + tekersiz ZU ≈ 8,8 t (tahmin); 5,883 × 2,63 m, yolda 60 km/sa; yükseklik belgesiz (modelde
+  // nişangâh çerçevesi 3,0 m). Kabul yılı bulunamadı: 1984 tahmin (fotoğraflar 1980'lerden). Koruma 0: nişancılar tavanda kalkansız, açıkta.
+  btrzd: {
+    id: 'btrzd', name: 'BTR-ZD', short: '2×23 mm', requires: 'av_btrzd', range: 2500, ceiling: 1500, cls: 'hafif', barrels: 2,
+    desc: L(
+      'Hava indirme birliklerinin BTR-D zırhlı taşıyıcısının tavanına tekerlekleri sökülerek kurulan ZU-23-2 ikiz 23 mm topu (“Skrejet”). Araç paraşütle atılabilir ve yüzer; iki nişancı topun arkasında açıkta oturur.',
+      'A ZU-23-2 twin 23 mm gun mounted, wheels removed, on the roof of the airborne forces’ BTR-D armoured carrier (the “Skrezhet”). The vehicle can be dropped by parachute and swims; its two gunners sit in the open behind the guns.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1984, bore: 23, shellKg: 0.19, mag: 100, reload: 9, crew: 4,
+    rate: 33, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.5, medium: false, cost: 5600, slew: 45,
+    vehicle: { hull: 'BTR-D', drive: 'palet', armor: 0, armorMm: 15, weight: 8.8, speed: 60, length: 5.88, width: 2.63, height: 3 },
+  },
+  // ZSU-57-2 (ru.wiki; Kubinka Tank Müzesi levhası; Rusça teknik kaynaklar; ayrıntı modelcinin veri dosyasında): T-54'ten türetilmiş
+  // hafif gövde (yanda dört teker, 8–15 mm), üstü açık taret, 2 × S-68 (S-60 otomatiği); 4'lük tarak, 300 mermi; 2,8 kg OR-281, 1.000 m/sn;
+  // namlu başına 100–120 /dk; −5…+85°, elektrikli 36°/sn; otomatik nişangâh 5.500 m'ye dek, radar yok; etkili tavan 4.000–4.500 m.
+  // 28,1 t, toplar önde 8,46 × 3,27 × 2,71 m (modelde taret üstü 2,38 m, tekere göre ölçü; belgelenen değer kalır). Kabul 14 Şubat 1955,
+  // Omsk 1955–1960, 857 adet (İngilizce Vikipedi'nin 2.023'ü kuşkulu).
+  zsu57: {
+    id: 'zsu57', name: 'ZSU-57-2', short: '2×57 mm', requires: 'av_zsu57', range: 5500, ceiling: 4000, cls: 'orta', barrels: 2, clip: true,
+    desc: L(
+      'T-54’ten türetilmiş hafifletilmiş gövdede, üstü açık büyük tarette iki 57 mm S-68. İki dolduran 4’lük tarakları elle sürer; radarı yoktur, nişancı önlemeyi hesaplayan otomatik bir nişangâhla nişan alır.',
+      'Two 57 mm S-68 guns in a large open-topped turret on a lightened hull derived from the T-54. Two loaders feed 4-round clips by hand; there is no radar, and the gunner aims with an automatic lead-computing sight.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1955, bore: 57, shellKg: 2.8, mag: 8, reload: 1.43, crew: 6,
+    rate: 4, muzzleVel: 1000, damage: 45, dispersion: 0.007, kind: 'tracer', burstRadius: 14, caliber: 'cannon',
+    installTime: 20, rank: 5.45, medium: true, cost: 9200, slew: 36,
+    vehicle: { hull: L('T-54 parçalarıyla', 'T-54 based'), drive: 'palet', armor: 1, armorMm: 15, weight: 28.1, speed: 50, length: 8.46, width: 3.27, height: 2.71, built: 857 },
+  },
+  // ZSU-23-4M2 "Şilka" (ru.wiki: Şirokorad 1998 ve Tihonov 2010'a dayanarak; en.wiki; Rusça teknik kaynaklar): GM-575 şasisi, kapalı taret,
+  // 4 × 2A7 (AZP-23 "Amur"), dört namluda en az 3.400 /dk; 23 × 152 mm, ~950–980 m/sn (ZU-23-2'nin değeri); eğik menzil 2.500 m, yükseklik
+  // 1.500 m'ye dek; −4…+85°. M2: Afganistan için RPK-2 radarı ve hesaplayıcı söküldü (optik nişangâh, gece görüş aygıtı), mermi 2.000 → 3.000–
+  // 4.000: radar bayrağı yok. Yıl 1978 yalnız en.wiki'den. 19–21 t, 6,495 × 3,075 × 2,644 m (radar yatıkken; M2'de radar yok), 9–15 mm.
+  zsu234: {
+    id: 'zsu234', name: 'ZSU-23-4M2', short: '4×23 mm', requires: 'av_zsu234', range: 2500, ceiling: 1500, cls: 'hafif', barrels: 4,
+    desc: L(
+      'Kapalı tarette dört 23 mm 2A7 topu taşıyan “Şilka”nın Afganistan’ın dağları için değiştirilen biçimi. Radarı ve hesaplayıcısı sökülmüş, yerine fazladan mermi konmuştur; uçaklara optik nişangâhla ateş eder.',
+      'The version of the “Shilka”, with four 23 mm 2A7 cannons in an enclosed turret, adapted for the mountains of Afghanistan. Its radar and computer were removed to make room for more ammunition; it engages aircraft with an optical sight.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1978, bore: 23, shellKg: 0.19, mag: 200, reload: 4, crew: 4,
+    rate: 56.7, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 15, rank: 3.85, medium: false, cost: 9800, slew: 70,
+    vehicle: { hull: 'GM-575', drive: 'palet', armor: 2, armorMm: 15, weight: 21, speed: 50, length: 6.5, width: 3.08, height: 2.64 },
+  },
 };
 
 /**
@@ -386,4 +696,70 @@ export const AA_WEAPON_ORDER: AAWeaponId[] = [
   'mg', 'dshk', 'aa20', 'oerlikon', 'mg4', 'aa25j', 'aa20q',
   'aa37', 'aa37m', 'aa61k', 'aa40', 'aa57',
   'aa75j', 'aa76', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
+  // Araçlar güce göre (ağaçtaki sıra): hafifler, sonra ortalar
+  'm13', 'btr152a', 'flakpz1', 'm16', 'gazmm', 'btr152d', 'sdkfz251', 'wirbelwind', 'btrzd', 'kugelblitz', 'm163', 'zsu234',
+  'sdkfz62', 'm19a1', 'ostwind2', 'm42', 'zsu57',
 ];
+
+/** Araçlı uçaksavarlar, güce göre. */
+export const AA_VEHICLE_ORDER: AAWeaponId[] = AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].vehicle);
+
+/** Araçlı uçaksavar mı (hangarda kendi sekmesi, bataryada siperi ve ölü bölgesi var). */
+export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
+
+/**
+ * Hava savunmasının ülke ağaçları (2026-12-23, kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf yalnız
+ * kendi ülkesinin toplarını ve araçlarını araştırır ve üretir (ağacın kuruluşu tech.ts `aaNationPaths`). Ordusunda yaygın kullanılan
+ * yabancı tasarımlar iki ülkede: Bofors 40 mm ABD ve İngiltere'de, Oerlikon 20 mm İngiltere ve ABD'de (en çok ABD üretti), M2 Browning
+ * İngiltere'de de (Ödünç Verme ile; İngiliz ağacının başlangıç silahı). Ülkesiz (karışık) taraf ortak ağaçta kalır.
+ */
+export const AA_NATION_GUNS: Record<NationId, readonly AAWeaponId[]> = {
+  us: ['mg', 'mg4', 'oerlikon', 'aa37m', 'aa40', 'aa90', 'aa120', 'm13', 'm16', 'm163', 'm19a1', 'm42'],
+  uk: ['mg', 'oerlikon', 'aa40', 'aa94', 'aa113'],
+  de: ['aa20', 'aa20q', 'aa37', 'aa88', 'aa41', 'aa105', 'aa128', 'flakpz1', 'sdkfz251', 'wirbelwind', 'kugelblitz', 'sdkfz62', 'ostwind2'],
+  su: ['dshk', 'aa61k', 'aa57', 'aa76', 'aa85', 'aa100', 'btr152a', 'gazmm', 'btr152d', 'btrzd', 'zsu234', 'zsu57'],
+  jp: ['aa25j', 'aa75j', 'aa120j'],
+};
+
+/**
+ * Ülkenin başlangıç topu: araştırması baştan açık, yeni batarya ikisiyle kurulur. Ülkenin en hafif topu (Almanya'da 2 cm Flak, Japonya'da
+ * Tip 96: oyunda daha hafifi yok). Ülkesiz tarafta M2 Browning.
+ */
+export const AA_STARTER: Record<NationId, AAWeaponId> = { us: 'mg', uk: 'mg', de: 'aa20', su: 'dshk', jp: 'aa25j' };
+
+export const aaStarter = (nation?: NationId): AAWeaponId => (nation ? AA_STARTER[nation] : 'mg');
+
+/** Top ya da araç bu ülkenin ağacında mı (ülkesiz tarafta hepsi). */
+export function aaInNation(nation: NationId | undefined, id: AAWeaponId): boolean {
+  return !nation || AA_NATION_GUNS[nation].includes(id);
+}
+
+const DEG_ = Math.PI / 180;
+
+/**
+ * Aracın namlusunun gövdeye göre az (rad; 0 ileri, artı aracın soluna) yönünde inebileceği en düşük açı (rad): kabinin ve gövdenin
+ * üstünden ateş edemediği ölü bölge, Blender modelinden ölçülür (aaVehicleGeo.ts). Ölçüsü olmayan araçta ve topta yalnız beşik sınırı.
+ */
+export function vehicleFloor(id: AAWeaponId, az: number): number {
+  const g = AA_VEHICLE_GEO[id];
+  if (!g) return -10 * DEG_;
+  let a = (az / DEG_) % 360;
+  if (a < 0) a += 360;
+  const f = a / g.step;
+  const i = Math.floor(f);
+  const n = g.dead.length;
+  const v0 = g.dead[i % n];
+  const v1 = g.dead[(i + 1) % n];
+  return Math.max(g.elev[0], v0 + (v1 - v0) * (f - i)) * DEG_;
+}
+
+/** Aracın beşiğinin yükselme sınırı (rad). */
+export function vehicleMaxElev(id: AAWeaponId): number {
+  return (AA_VEHICLE_GEO[id]?.elev[1] ?? 85) * DEG_;
+}
+
+/** Namlunun hiç geçemediği dilim var mı (taret o yönü dolaşarak döner). */
+export function vehicleWall(id: AAWeaponId): boolean {
+  const g = AA_VEHICLE_GEO[id];
+  return !!g && g.dead.some((v) => v > g.elev[1]);
+}

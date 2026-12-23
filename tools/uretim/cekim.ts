@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { buildAircraftModel } from '../../src/render/models';
-import { buildAAGun } from '../../src/render/structures';
+import { buildAAGun, showcasePose } from '../../src/render/structures';
 import { buildCityModel } from '../../src/render/cityModels';
 import { ArchBatch, archMaterial } from '../../src/render/arch';
 import type { StructureKind } from '../../src/sim/structures/structure';
@@ -100,7 +100,7 @@ function gun(id: AAWeaponId): string {
   const scene = lit();
   scene.fog = new THREE.Fog(0xffffff, 1e6, 2e6);
   const g = buildAAGun(id);
-  (g.userData.pitch as THREE.Object3D).rotation.x = -0.6;
+  showcasePose(g, id, 0.6, -0.5);
   g.rotation.y = 1.0;
   scene.add(g);
   g.updateMatrixWorld(true);
@@ -179,7 +179,7 @@ function aircraftPlan(id: string, ink: number): string {
 function gunPlan(id: AAWeaponId, ink: number): string {
   const sc = flat(ink);
   const gun = buildAAGun(id);
-  (gun.userData.pitch as THREE.Object3D).rotation.x = -0.75;
+  showcasePose(gun, id, 0.75);
   sc.add(gun);
   gun.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(gun);

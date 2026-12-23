@@ -138,6 +138,24 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   aa113: 'qf-4-5-inc',
   aa120: '120-mm-m1',
   aa120j: 'type-3-12-cm',
+  // Araçlı uçaksavarlar (makalesi yazıldıkça)
+  m13: 'm13-mgmc',
+  m16: 'm16-mgmc',
+  m19a1: 'm19a1-gmc',
+  m42: 'm42a1-duster',
+  m163: 'm163-vads',
+  wirbelwind: 'flakpanzer-iv-wirbelwind',
+  kugelblitz: 'flakpanzer-iv-kugelblitz',
+  sdkfz62: 'sdkfz-6-2',
+  zsu57: 'zsu-57-2',
+  zsu234: 'zsu-23-4m2-shilka',
+  btrzd: 'btr-zd-skrezhet',
+  btr152a: 'btr-152a',
+  btr152d: 'btr-152d',
+  ostwind2: 'flakpanzer-iv-ostwind-ii',
+  sdkfz251: 'sdkfz-251-21-drilling',
+  flakpz1: 'flakpanzer-i',
+  gazmm: 'gaz-mm-72-k',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

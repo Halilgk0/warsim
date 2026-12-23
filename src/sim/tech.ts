@@ -17,6 +17,7 @@ import { EN, L } from '../i18n';
 import { TECH_EN } from './techEn';
 import { NATION_HIDE, NATION_NODES, NATION_REQ, NATION_TEXT, type NationNode } from './nationTech';
 import type { NationId } from './nations';
+import { AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, AA_WEAPON_ORDER, aaStarter, type AAClass, type AAWeaponId } from './structures/aaWeapons';
 
 export type TechKind = 'mod' | 'aircraft' | 'aa' | 'radar';
 export type ModCategory = 'motor' | 'govde' | 'silah' | 'nisan' | 'menzil';
@@ -426,6 +427,43 @@ export const TECH: TechNode[] = [
     desc: 'ABD’nin en ağır uçaksavar topu: 22,7 kg mermi, 945 m/sn, eğik menzil ~14,6 km. Tokmak ve tapa makinesiyle dakikada 10 atış; pahalıdır.', effect: 'Mevzilere 120 mm takılabilir' },
   { id: 'hd_120j', name: 'Type 3 12 cm', kind: 'aa', era: 3, group: 'silah', tier: 5, time: 225, requires: ['hd_90', 'hd_fort2'],
     desc: 'Japon ordusunun 1943 tarihli sabit ağır topu: 23 kg mermi, etkili yükseklik 12 km, tokmakla dakikada 15 atış. Pahalıdır, az üretildi.', effect: 'Mevzilere Type 3 takılabilir' },
+  // Araçlı uçaksavarlar (2026-12-23): sıra güce göre (yıla göre değil). Her araç şeridinde zincir: hafif araçlarda makineliler (M13 → BTR-152A
+  // → M16 → BTR-152D) ve toplar (Flakpanzer I → … → ZSU-23-4), orta araçlarda Sd.Kfz. 6/2 → … → ZSU-57-2. Topu oyunda olan araç o topun
+  // araştırmasını da ister. Botlar araç araştırmaz (commander.ts sıralarında yok).
+  { id: 'av_m13', name: 'M13 MGMC', kind: 'aa', era: 1, group: 'silah', tier: 2, time: 80, requires: ['hd_fort1'],
+    desc: 'M3 yarı paletlisinde elektrikli taret, iki 12,7 mm makineli. En hafif uçaksavar aracı: ucuz ve çabuk döner, ama menzili kısa.', effect: 'Yuvalara M13 MGMC yerleşebilir' },
+  { id: 'av_flakpz1', name: 'Flakpanzer I', kind: 'aa', era: 1, group: 'silah', tier: 2, time: 90, requires: ['hd_20', 'hd_fort1'],
+    desc: 'Panzer I gövdesinde 2 cm Flak 38. Topla aynı ateş gücü; ince zırhı mürettebatı kıymıktan korur.', effect: 'Yuvalara Flakpanzer I yerleşebilir' },
+  { id: 'av_btr152a', name: 'BTR-152A', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 100, requires: ['av_m13', 'hd_dshk'],
+    desc: 'Zırhlı BTR-152’de iki 14,5 mm KPV. Mermisi 12,7 mm’den ağır ve hızlı.', effect: 'Yuvalara BTR-152A yerleşebilir' },
+  { id: 'av_gazmm', name: 'GAZ-MM (72-K)', kind: 'aa', era: 1, group: 'silah', tier: 2, time: 100, requires: ['av_flakpz1'],
+    desc: 'Kamyon kasasında 25 mm 72-K otomatik topu: 7’lik taraklarla atar. Zırhı yok.', effect: 'Yuvalara GAZ-MM (72-K) yerleşebilir' },
+  { id: 'av_m16', name: 'M16 MGMC', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 110, requires: ['av_btr152a', 'hd_m45'],
+    desc: 'M3 yarı paletlisinde M45 dörtlü taret: dört 12,7 mm makineli, dakikada 2.000’den fazla mermi.', effect: 'Yuvalara M16 MGMC yerleşebilir' },
+  { id: 'av_sdkfz251', name: 'Sd.Kfz. 251/21', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 120, requires: ['av_gazmm'],
+    desc: 'Zırhlı yarı paletlide kalkanlı üçlü MG 151/20 ("Drilling"). Mayın mermisi küçük ama yıkıcıdır.', effect: 'Yuvalara Sd.Kfz. 251/21 yerleşebilir' },
+  { id: 'av_btr152d', name: 'BTR-152D', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 130, requires: ['av_m16'],
+    desc: 'Zırhlı BTR-152’de dört 14,5 mm KPV: ağır makinelilerin en güçlüsü.', effect: 'Yuvalara BTR-152D yerleşebilir' },
+  { id: 'av_wirbelwind', name: 'Flakpanzer IV Wirbelwind', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 140, requires: ['av_sdkfz251', 'hd_20q'],
+    desc: 'Panzer IV gövdesinde üstü açık tarette 2 cm Flakvierling 38: dört 20 mm namlu, kalın zırhlı gövde.', effect: 'Yuvalara Flakpanzer IV Wirbelwind yerleşebilir' },
+  { id: 'av_btrzd', name: 'BTR-ZD', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 160, requires: ['av_wirbelwind'],
+    desc: 'BTR-D’nin üstünde ZU-23-2: iki 23 mm top, 2,5 km menzil, çok yüksek seri hız.', effect: 'Yuvalara BTR-ZD yerleşebilir' },
+  { id: 'av_kugelblitz', name: 'Flakpanzer IV Kugelblitz', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 170, requires: ['av_btrzd'],
+    desc: 'Kapalı küre tarette ikiz 3 cm MK 103: ağır mayın mermisi, mürettebat zırhın içinde.', effect: 'Yuvalara Flakpanzer IV Kugelblitz yerleşebilir' },
+  { id: 'av_m163', name: 'M163 VADS', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 190, requires: ['av_kugelblitz', 'hd_gunradar'],
+    desc: 'Altı namlulu 20 mm Vulcan ve mesafe radarı: dakikada 3.000 mermilik kısa seriler. Radarla hedefi görüşten bağımsız bulur.', effect: 'Yuvalara M163 VADS yerleşebilir' },
+  { id: 'av_zsu234', name: 'ZSU-23-4M2', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 220, requires: ['av_m163'],
+    desc: 'Kapalı tarette dört 23 mm top ve atış kontrol radarı. Hafif uçaksavarların en güçlüsü.', effect: 'Yuvalara ZSU-23-4M2 yerleşebilir' },
+  { id: 'av_sdkfz62', name: 'Sd.Kfz. 6/2', kind: 'aa', era: 1, group: 'silah', tier: 2, time: 120, requires: ['hd_37', 'hd_fort1'],
+    desc: '5 tonluk yarı paletli çekicinin platformunda 3,7 cm Flak 36. Zırhsız; topla aynı ateş gücü.', effect: 'Yuvalara Sd.Kfz. 6/2 yerleşebilir' },
+  { id: 'av_m19a1', name: 'M19A1', kind: 'aa', era: 2, group: 'silah', tier: 3, time: 160, requires: ['av_sdkfz62', 'hd_40'],
+    desc: 'M24 Chaffee gövdesinde ikiz Bofors 40 mm: tek Bofors’un iki katı ateş.', effect: 'Yuvalara M19A1 yerleşebilir' },
+  { id: 'av_ostwind2', name: 'Ostwind II', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 180, requires: ['av_m19a1'],
+    desc: 'Panzer IV gövdesinde ikiz 3,7 cm Flak 43: dakikada 500 mermiye yakın seri hız.', effect: 'Yuvalara Ostwind II yerleşebilir' },
+  { id: 'av_m42', name: 'M42A1 Duster', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 200, requires: ['av_ostwind2'],
+    desc: 'M41 tankının parçalarıyla kurulan ikiz Bofors 40 mm. M19A1’den hızlı ve daha iyi nişan alır.', effect: 'Yuvalara M42A1 Duster yerleşebilir' },
+  { id: 'av_zsu57', name: 'ZSU-57-2', kind: 'aa', era: 3, group: 'silah', tier: 4, time: 230, requires: ['av_m42', 'hd_57'],
+    desc: 'Üstü açık tarette iki 57 mm S-68: 2,8 kg mermi, 5,5 km eğik menzil. Orta uçaksavarların en güçlüsü.', effect: 'Yuvalara ZSU-57-2 yerleşebilir' },
   { id: 'hd_ammo', name: 'Gelişmiş uçaksavar mühimmatı', kind: 'aa', era: 2, group: 'silah', tier: 4, time: 140, requires: ['hd_37', 'w_hispano'],
     desc: 'Daha güçlü patlayıcı ve iyileştirilmiş tapalar. Tüm bataryalarda geçerli; ayrıca kurulum gerekmez.', effect: 'Tüm uçaksavar hasarı +%15' },
   { id: 'hd_rangefinder', name: 'Optik telemetre', kind: 'aa', era: 1, group: 'nisan', tier: 1, time: 90, requires: ['hd_20'],
@@ -516,12 +554,81 @@ nationPaths(TECH);
 
 export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map((t) => [t.id, t]));
 
+/** Topun ya da aracın araştırma düğümü → silah. */
+const AA_NODE_WEAPON = new Map<string, AAWeaponId>(
+  AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].requires).map((id) => [AA_WEAPONS[id].requires!, id]),
+);
+/** Ülkede gizlenen top ve araç düğümleri; ülkede önkoşulu değişen düğümlerin önkoşulları (tam liste). */
+const AA_HIDE = {} as Record<NationId, Set<string>>;
+const AA_REQ = {} as Record<NationId, Record<string, string[]>>;
+
+/**
+ * Hava savunmasının ülke ağaçları (2026-12-23; ülkenin topları aaWeapons.ts `AA_NATION_GUNS`). Ülkenin topları sınıf şeridinde (hafif,
+ * orta, ağır), araçları kendi şeridinde güce göre dizilir; her düğüm şeridindeki bir öncekini ister. Şeridin ilki: hafif ve orta topta
+ * başlangıç topu (araştırması baştan açık), ağır topta ilk orta top (yoksa ilk hafif) ve telemetre, araçta tahkimat I. Düğümün top dışı
+ * önkoşulları (telemetre, nişan hesaplayıcı, tahkimat) kalır, aracın kendi ülkesinin topuna bağı da (M16 M45'i, Wirbelwind Flakvierling'i
+ * ister); kendisine geri dönen önkoşul düşer (ABD'nin ilk ağır topu 90 mm, nişan hesaplayıcı ise ilk ağır topu ister). Top dışı
+ * düğümlerin top önkoşulu (2 cm, 37 mm, 8,8 cm) ülkenin o sınıftaki ilk topuna döner: hafifte başlangıç topu, ortada ilk orta top (yoksa
+ * ilk ağır top), ağırda ilk ağır top. Ortak ağaçta Flak 41 ile 10,5 cm ABD'nin 90 mm'sini, ABD'nin M45'i İsviçre Oerlikon'unu istiyordu.
+ */
+function aaNationPaths(): void {
+  const isGun = (id: string) => AA_NODE_WEAPON.has(id);
+  for (const n of Object.keys(AA_NATION_GUNS) as NationId[]) {
+    const own = AA_NATION_GUNS[n];
+    const starter = AA_STARTER[n];
+    const starterNode = AA_WEAPONS[starter].requires ?? undefined;
+    AA_HIDE[n] = new Set([...AA_NODE_WEAPON].filter(([, w]) => !own.includes(w)).map(([node]) => node));
+    // Başlangıç topunun düğümü baştan açık, önkoşulu yok (ortak ağaçta Tip 96 Oerlikon'u istiyordu)
+    const req: Record<string, string[]> = starterNode ? { [starterNode]: [] } : {};
+    const lane = (cls: AAClass, vehicle: boolean) =>
+      own.filter((id) => id !== starter && AA_WEAPONS[id].cls === cls && !!AA_WEAPONS[id].vehicle === vehicle)
+        .sort((a, b) => AA_WEAPONS[a].rank - AA_WEAPONS[b].rank)
+        .map((id) => AA_WEAPONS[id].requires!);
+    const light = lane('hafif', false);
+    const medium = lane('orta', false);
+    const heavy = lane('agir', false);
+    const first: Record<AAClass, string | undefined> = { hafif: starterNode, orta: medium[0] ?? light[0] ?? heavy[0], agir: heavy[0] };
+    const ownGun = (q: string) => isGun(q) && own.includes(AA_NODE_WEAPON.get(q)!) && !AA_WEAPONS[AA_NODE_WEAPON.get(q)!].vehicle;
+    const chain = (nodes: string[], head: (string | undefined)[], vehicles: boolean) => nodes.forEach((id, i) => {
+      const keep = TECH_BY_ID[id].requires.filter((q) => !isGun(q) || (vehicles && ownGun(q)));
+      req[id] = [...new Set([...(i ? [nodes[i - 1]] : head), ...keep])].filter((q): q is string => !!q && q !== id);
+    });
+    chain(light, [starterNode], false);
+    chain(medium, [starterNode], false);
+    chain(heavy, [medium[0] ?? light[0] ?? starterNode, 'hd_rangefinder'], false);
+    chain(lane('hafif', true), ['hd_fort1'], true);
+    chain(lane('orta', true), ['hd_fort1'], true);
+    // Top dışı düğümlerin top önkoşulları
+    for (const t of TECH) {
+      if (isGun(t.id) || !t.requires.some(isGun)) continue;
+      req[t.id] = [...new Set(t.requires.map((q) => (isGun(q) ? first[AA_WEAPONS[AA_NODE_WEAPON.get(q)!].cls] : q)))]
+        .filter((q): q is string => !!q);
+    }
+    // Topa geri dönen önkoşul (top dışı düğüm o topu istiyorsa) toptan düşer
+    const reqOf = (id: string) => req[id] ?? TECH_BY_ID[id]?.requires ?? [];
+    const reaches = (from: string, to: string, seen = new Set<string>()): boolean => {
+      if (from === to) return true;
+      if (seen.has(from)) return false;
+      seen.add(from);
+      return reqOf(from).some((q) => reaches(q, to, seen));
+    };
+    for (const id of Object.keys(req)) if (isGun(id)) req[id] = req[id].filter((q) => !reaches(q, id));
+    AA_REQ[n] = req;
+  }
+}
+aaNationPaths();
+
+/** Ülkenin başlangıç topunun araştırma düğümü (M2 Browning'in düğümü yok). */
+export const aaStarterNode = (nation?: NationId): string | undefined => AA_WEAPONS[aaStarter(nation)].requires ?? undefined;
+
 /**
  * Düğümün bu ülkedeki önkoşulları (erken erişim, nationTech.ts `NATION_REQ`): ülkede bazı uçaklar kendi motorunun düğümünden
  * açılır (MiG-3 Mikulin'den). Ülkesiz (karışık) tarafta ortak ağacın önkoşulları (`shared`): ülke yollarından önceki ağaç.
  */
 export function requiresOf(t: TechNode, nation?: NationId): string[] {
   if (!nation) return t.shared?.requires ?? t.requires;
+  const aa = AA_REQ[nation]?.[t.id];
+  if (aa) return aa;
   const sw = NATION_REQ[nation]?.[t.id];
   return sw ? t.requires.map((id) => sw[id] ?? id) : t.requires;
 }
@@ -538,6 +645,7 @@ export function stageIn(t: TechNode, nation?: NationId): number | undefined {
 export function techVisible(t: TechNode, nation?: NationId): boolean {
   if (t.nation) return t.nation === nation;
   if (!nation) return !t.fresh;
+  if (AA_HIDE[nation]?.has(t.id)) return false;
   return !NATION_HIDE[nation]?.includes(t.id);
 }
 
@@ -625,6 +733,9 @@ export class Research {
   setNation(n: NationId | undefined): void {
     this.nation = n;
     this.version++;
+    // Ülkenin başlangıç topu baştan açık (hava savunmasının ülke ağaçlarından önceki kayıtlarda da)
+    const starter = n ? aaStarterNode(n) : undefined;
+    if (starter) this.done.add(starter);
     for (const k of SLOT_ORDER) {
       const sl = this.slots[k];
       const keep = sl.queue.filter((id) => TECH_BY_ID[id] && techVisible(TECH_BY_ID[id], n));

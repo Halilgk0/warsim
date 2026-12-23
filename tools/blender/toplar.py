@@ -353,7 +353,8 @@ if '--uvonly' in args:
 
 
 # ---------------------------------------------------------------- ağır iş sırası (2026-12-19)
-# Birden çok modelci aynı makinede pişiriyor (pişirme ~5 GB): aynı anda en çok iki ağır iş, boş bellek 6 GB'ın altındaysa bir.
+# Birden çok modelci aynı makinede pişiriyor (pişirme ~5 GB): aynı anda en çok iki ağır iş, boş bellek 6 GB'ın altındaysa bir;
+# boş bellek 9 GB'ın üstündeyse üç (2026-12-22, araçlar: 32 GB'lık makinede yedi modelci).
 # Kilit hava/kilit/<pid>.kilit; sahibi ölmüşse (Blender çöktü) kilit silinir. Şekil ve UV denemeleri beklemez.
 def _heavy_slot():
     import ctypes, atexit
@@ -402,7 +403,7 @@ def _heavy_slot():
                 except OSError:
                     pass
         fg = free_gb()
-        if not held or (len(held) < 2 and fg > 6.0):
+        if not held or (len(held) < 2 and fg > 6.0) or (len(held) < 3 and fg > 9.0):
             path = os.path.join(d, f'{me}.kilit')
             with open(path, 'w') as fh:
                 fh.write(GID)
@@ -513,7 +514,9 @@ if not CACHE_IN:
     x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
     nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
     C = Cp[..., :3].copy()
-    WX, WY, WZ, WR = Wp[..., 0], Wp[..., 2], -Wp[..., 1], Rp[..., 0]
+    # Teker merkezi (wc) renk özniteliğine oyun ekseninde yazılır (konumlar gibi bl() ile çevrilmez): eksen takası yok. 2026-12-23'e dek
+    # takaslanıyordu, lastik dişi yanlış merkezden çiziliyordu (birkaç iri şerit).
+    WX, WY, WZ, WR = Wp[..., 0], Wp[..., 1], Wp[..., 2], Rp[..., 0]
     del Sp, Ip, Kp, Cp, Wp, Rp, Tp
 
     # ---------------------------------------------------------------- normal haritası: kenar yuvarlatma (Bevel), teğet uzayı
@@ -581,12 +584,14 @@ if CACHE_IN:
     _c = np.load(CACHE_IN)
     for _k in ['x', 'y', 'z', 'nx', 'ny', 'nz', 'C', 'cls', 'pat', 'pid', 'cover', 'smooth', 'NT', 'edge', 'AO', 'AOS', 'WX', 'WY', 'WZ', 'WR']:
         globals()[_k] = _c[_k]
+    if 'WCV' not in _c.files:  # eski önbellek: teker merkezi takaslı yazılmış (WY = z, WZ = -y)
+        WY, WZ = -_c['WZ'], _c['WY']
     DENS = float(_c['DENS'])
     TEX = int(_c['cover'].shape[0])
     Pp = Np = None
     log('ONBELLEK', CACHE_IN)
 elif CACHE_OUT:
-    np.savez(os.path.join(OUT, '_ara.npz'), DENS=np.float32(DENS), x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, C=C, cls=cls, pat=pat, pid=pid, cover=cover, smooth=smooth, NT=NT, edge=edge, AO=AO, AOS=AOS, WX=WX, WY=WY, WZ=WZ, WR=WR)
+    np.savez(os.path.join(OUT, '_ara.npz'), DENS=np.float32(DENS), x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, C=C, cls=cls, pat=pat, pid=pid, cover=cover, smooth=smooth, NT=NT, edge=edge, AO=AO, AOS=AOS, WX=WX, WY=WY, WZ=WZ, WR=WR, WCV=np.int32(1))
     log('ONBELLEK yazildi')
 
 
@@ -1046,8 +1051,16 @@ for o in objs + lods:
 muz = bpy.data.objects.new('muzzle', None)
 muz.location = bl(tuple(np.array(TIP) + np.array(PITCH)))
 scene.collection.objects.link(muz)
+# Araçlar (2026-12-22): her namlunun ucu ayrı boş düğüm (muzzle0, muzzle1…; beşik eksenine göre mod.TIPS, dinlenme duruşunda)
+TIPS = [tuple(t) for t in getattr(mod, 'TIPS', [])]
+muzs = []
+for i_, t_ in enumerate(TIPS):
+    e_ = bpy.data.objects.new(f'muzzle{i_}', None)
+    e_.location = bl(tuple(np.array(t_) + np.array(PITCH)))
+    scene.collection.objects.link(e_)
+    muzs.append(e_)
 bpy.ops.object.select_all(action='DESELECT')
-for o in objs + lods + [muz]:
+for o in objs + lods + [muz] + muzs:
     o.select_set(True)
 glb = os.path.join(OUT, f'{GID}.glb')
 bpy.ops.export_scene.gltf(
@@ -1057,7 +1070,12 @@ bpy.ops.export_scene.gltf(
     export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12,
 )
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs + lods}
-json.dump({'gun': GID, 'pitch': PITCH, 'tip': TIP, 'tris': tris, 'dens': DENS, 'tex': TEX,
+# Gövdenin (base) oyun eksenindeki kutusu: araç mevzisinin boyu bundan (structures.ts)
+_bi = np.nonzero(fpart == g.parts.index('base'))[0] if 'base' in g.parts else []
+_bv = V[np.unique(np.concatenate([np.array(g.F[i]) for i in _bi]))] if len(_bi) else np.zeros((1, 3))
+json.dump({'gun': GID, 'pitch': PITCH, 'tip': TIP, 'tips': TIPS, 'recoil': list(getattr(mod, 'RECOIL', [])), 'tris': tris, 'dens': DENS,
+           'tex': TEX, 'elev': list(g.elev),
+           'base_box': [round(float(v), 3) for v in (*_bv.min(0), *_bv.max(0))],
            'size': [round(v, 3) for v in (max(o.dimensions) for o in objs)]}, open(os.path.join(OUT, f'{GID}_bilgi.json'), 'w'), indent=1)
 log('GLB', glb, os.path.getsize(glb), 'ucgen', tris)
 

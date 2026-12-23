@@ -8,10 +8,11 @@ import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs
 import { defaultPlan, type MissionPlan } from './ai/missions';
 import type { LaunchGroup } from './world';
 import { flakTarget } from './ai/strike';
-import { TECH, TECH_BY_ID, requiresOf, techVisible, type Research, type TechNode } from './tech';
+import { TECH, TECH_BY_ID, aaStarterNode, requiresOf, techVisible, type Research, type TechNode } from './tech';
 import { NATION_NODES } from './nationTech';
 import { inNation, nationOf, type NationId } from './nations';
 import { AA_WEAPONS, AA_WEAPON_ORDER, type AAWeaponId } from './structures/airDefense';
+import { AA_NATION_GUNS, AA_STARTER, aaStarter, type AAClass } from './structures/aaWeapons';
 import { mulberry32 } from '../core/math';
 import { groundLevel } from './terrain';
 import { BASE_UPGRADE_COST, MAINT_CREW, aircraftPrice, researchCost } from './economy';
@@ -51,8 +52,27 @@ const GUARD_R = 1500;
  */
 const longGone = (world: World, s: Structure): boolean => s.destroyed && world.time - s.lastHit >= REBUILD_WAIT;
 
-/** Sınıfta açık olan ilk top. */
-const classGun = (cls: number, r: Research): AAWeaponId => BOT_GUNS[cls].find((g) => r.has(AA_WEAPONS[g].requires ?? undefined)) ?? 'mg';
+/**
+ * Ülke seçen botun sınıf listeleri (hava savunmasının ülke ağaçları, 2026-12-23): ülkenin topları sınıflarına göre en güçlüden; orta topu
+ * olmayan ülkede (Japonya) orta yuvaya hafif top, ağır sınıfın ardından orta ve hafif toplar. A ve B grubu aynı (ülkenin topu az). Araç yok:
+ * botlar araçlı uçaksavar araştırmaz.
+ */
+const NATION_BOT_GUNS: Partial<Record<NationId, AAWeaponId[][]>> = {};
+function botGuns(nation?: NationId): AAWeaponId[][] {
+  if (!nation) return BOT_GUNS;
+  const known = NATION_BOT_GUNS[nation];
+  if (known) return known;
+  const own = AA_NATION_GUNS[nation].filter((id) => !AA_WEAPONS[id].vehicle);
+  const desc = (cls: AAClass) => own.filter((id) => AA_WEAPONS[id].cls === cls).sort((a, b) => AA_WEAPONS[b].rank - AA_WEAPONS[a].rank);
+  const light = desc('hafif');
+  const medium = [...desc('orta'), ...light];
+  const heavy = [...desc('agir'), ...medium];
+  return (NATION_BOT_GUNS[nation] = [light, medium, heavy, light, medium, heavy]);
+}
+
+/** Sınıfta açık olan ilk top (yoksa ülkenin başlangıç topu). */
+const classGun = (cls: number, r: Research): AAWeaponId =>
+  botGuns(r.nation)[cls].find((g) => r.has(AA_WEAPONS[g].requires ?? undefined)) ?? aaStarter(r.nation);
 
 /**
  * Hava savunma hattının sırası. Radar toplardan önce: yoksa yüksek akın ancak 20 km kala görülür, avcılar 6,5 km'ye tırmanamaz (120. dakikada
@@ -70,19 +90,64 @@ const DEFENSE_PRIORITY = [
  * (radarcı); öteki işler de birkaç sıra kayar. Önkoşulu açılmamış iş sırasını bekler (`nextDefense` açık olan ilkini seçer). Ana üssün
  * yerinden tohumlanır: başlangıç yerleri rastgele olduğu için her harekâtta farklı, kayıt yüklenince aynı. Ortak Math.random akışına dokunmaz.
  */
-function defenseOrder(seed: number): string[] {
+function defenseOrder(seed: number, nation?: NationId): string[] {
   const r = mulberry32(seed);
-  const heavy = r() < 0.5 ? 'hd_52k' : 'hd_88';
-  const other = heavy === 'hd_52k' ? 'hd_88' : 'hd_52k';
+  const pick = r() < 0.5 ? 'hd_52k' : 'hd_88';
+  const nat = nation ? nationDefense(nation) : undefined;
+  const list = nat?.list ?? DEFENSE_PRIORITY;
+  // Ülkede 37 mm'nin yerinde ilk orta top, ağır topun yerinde ilk ağır top; ikinci ağır top sıradaki yerinde kalır (bir üst kuşak)
+  const medium = nat ? nat.medium : 'hd_37';
+  const heavy = nat ? nat.heavy : pick;
+  const other = nat ? undefined : pick === 'hd_52k' ? 'hd_88' : 'hd_52k';
   const roll = r();
   const key = new Map<string, number>();
   // 2 cm hep ilk (her şey ona bağlı); ötekiler ±1 sıra kayar. Ağır top telemetreyi de ister: topçu onu telemetre ve 37 mm biter bitmez alır
-  DEFENSE_PRIORITY.forEach((id, i) => key.set(id, i === 0 ? 0 : i + (r() - 0.5) * 2));
+  list.forEach((id, i) => key.set(id, i === 0 ? 0 : i + (r() - 0.5) * 2));
   const [k37, kHeavy] = roll < 0.4 ? [1.6, 2.1] : roll < 0.75 ? [2.6, 3.1] : [3.6, 4.1];
-  key.set('hd_37', k37 + (r() - 0.5) * 0.3);
-  key.set(heavy, kHeavy + (r() - 0.5) * 0.3);
-  key.set(other, kHeavy + 2 + r() * 4);
-  return [...DEFENSE_PRIORITY].sort((a, b) => key.get(a)! - key.get(b)!);
+  const j37 = r();
+  const jHeavy = r();
+  const jOther = r();
+  if (medium) key.set(medium, k37 + (j37 - 0.5) * 0.3);
+  if (heavy) key.set(heavy, kHeavy + (jHeavy - 0.5) * 0.3);
+  if (other) key.set(other, kHeavy + 2 + jOther * 4);
+  return [...list].sort((a, b) => key.get(a)! - key.get(b)!);
+}
+
+/**
+ * Ortak sıradaki topların kuşak yerleri: ülke sırasında ülkenin o sınıftaki topları güç sırasıyla bu yerlere girer. Ağırda ilk kuşak
+ * (52-K, 8,8 cm) ilk ağır topa, 90 mm ikinciye, Flak 41, 10,5 cm ve 12,8 cm üçüncü ve sonrakilere; 8,8 cm ve 3,7 inçin yeri boş kalır.
+ */
+const DEF_SLOTS: Record<AAClass, string[]> = {
+  hafif: ['hd_20q', 'hd_oerlikon', 'hd_m45'],
+  orta: ['hd_37', 'hd_40', 'hd_61k'],
+  agir: ['hd_52k', 'hd_90', 'hd_flak41', 'hd_105', 'hd_128'],
+};
+
+/**
+ * Ülke seçen botun savunma sırası: ortak sıradaki topların yerlerine (`DEF_SLOTS`) ülkenin aynı sınıftaki topları girer (2 cm'nin yerinde
+ * ülkenin başlangıç topu, araştırması zaten açık); yer kalmazsa sonuna eklenir. Top dışı işler yerinde.
+ */
+function nationDefense(nation: NationId): { list: string[]; medium?: string; heavy?: string } {
+  const own = AA_NATION_GUNS[nation].filter((id) => !AA_WEAPONS[id].vehicle && id !== AA_STARTER[nation]);
+  const nodes = (cls: AAClass) =>
+    own.filter((id) => AA_WEAPONS[id].cls === cls).sort((a, b) => AA_WEAPONS[a].rank - AA_WEAPONS[b].rank).map((id) => AA_WEAPONS[id].requires!);
+  const own3: Record<AAClass, string[]> = { hafif: nodes('hafif'), orta: nodes('orta'), agir: nodes('agir') };
+  const gunOf = new Map(AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].requires).map((id) => [AA_WEAPONS[id].requires!, id]));
+  const starter = aaStarterNode(nation);
+  const list: string[] = [];
+  for (const id of DEFENSE_PRIORITY) {
+    const g = gunOf.get(id);
+    if (!g) list.push(id);
+    else if (id === 'hd_20') {
+      if (starter) list.push(starter);
+    } else {
+      const cls = AA_WEAPONS[g].cls;
+      const at = DEF_SLOTS[cls].indexOf(id);
+      if (at >= 0 && own3[cls][at]) list.push(own3[cls][at]);
+    }
+  }
+  for (const cls of ['hafif', 'orta', 'agir'] as AAClass[]) list.push(...own3[cls].slice(DEF_SLOTS[cls].length));
+  return { list, medium: own3.orta[0], heavy: own3.agir[0] };
 }
 
 const TECH_PRIORITY = [
@@ -830,7 +895,7 @@ export class Commander {
     if (this.defOrder) return;
     const home = world.structures.find((s) => s.team === this.team && s.kind === 'airbase');
     const seed = (home ? (Math.round(home.pos.x) * 73856093) ^ (Math.round(home.pos.z) * 19349663) ^ (this.team * 83492791) : this.team * 2654435761) >>> 0;
-    this.defOrder = defenseOrder(seed);
+    this.defOrder = defenseOrder(seed, world.teams[this.team].nation);
     this.gunFlip = mulberry32(seed ^ 0x5bd1e995)() < 0.5 ? 0 : 1;
   }
 

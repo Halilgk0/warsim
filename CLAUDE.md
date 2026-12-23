@@ -501,6 +501,78 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         olanlar: halka nişangâhlar, kalkanlar, veri alıcı kadranları, M2'nin su kabı, mevzide hazır mermi (pirinç kovan; mermi
         boyası belirsiz olduğu için koyu çelik). Top başına 600–1.750 üçgen.
       Yenileme planı `docs/PLAN.md` "Hava savunması yenileniyor".
+    - **Araçlı uçaksavarlar** (2026-12-23, dal `arac`, yerelde): 17 araç (ABD M13, M16, M19A1, M42, M163; Almanya Flakpanzer I,
+      Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II, Kugelblitz; SSCB GAZ-MM 72-K, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2,
+      ZSU-23-4M2). Silah tablosunda `vehicle` (taşıyıcı, yürüyen takım, zırh 0/1/2, ağırlık, boyutlar) ve `radar` (kendi radarı:
+      M163, ZSU-23-4; görüşsüz bulur, hata payı radarlı gibi). Bataryanın yuvasına top gibi girer, gezmez:
+      - Ön yüzü bataryanın ortasına döner (`AASite.hullYaw`), çizimde de (`structures.ts` `syncAA`: araç `atan2(-ox, -oz)` döner, taret
+        `π − yaw − bu`). Yuvarlak çukur yerine üç yanı toprak set (`vehicleBerm`, önü ortaya açık).
+      - Ölü bölge (`aaVehicleGeo.ts`, `tools/blender/arac_veri.mjs` Blender çıktısından üretir: `<araç>_bilgi.json` + `arac_olu.py`
+        çıktısı `olu.log`; varsa ateş hattı `ates.txt`: mermi yolu kabine, kalkık panele ya da motor güvertesine çarpıyorsa, her yönde
+        ikisinin büyüğü; `tools/blender/arac_ates.py` namlu ağızlarından gövdeye ışın atarak üretir): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
+        taret önce yükselip sonra döner, hiç geçilemeyen dilimi (`vehicleWall`) uzun yoldan dolaşır; dinlenme duruşu en alçak ölü bölgeli
+        yön (`restPose`). Hedef seçimi ölü bölgedeki uçağı 4 kat uzak sayar. Sınama: scratchpad `arac/olu_dene.ts` gibi sahte ölçüyle
+        (ölü bölge altında 0 adım, duvar geçişi 0).
+      - Hasarlı bataryada önce korunmasız silahlar susar (toplar, kamyon, açık platform), kapalı taretliler en son (`downMask`; toplarda eskisi).
+      - Model: Blender (Orta/Yüksek, `public/top/<araç>.glb`, toplarla aynı hat; çok namlulu: `muzzle0…` düğümleri, alev sırayla); Düşük
+        kalitede `render/aaVehicleCode.ts` (gerçek ölçülerle şasi ve silah düzeni). Hangarda dördüncü sekme "Araçlar", bilgi satırları
+        (taşıyıcı, zırh, ağırlık, üretilen, ölü bölge).
+        Lastik diş deseni (`toplar.py`, `P_TYRE` parçaları): tekerin merkezi `wc` köşe renginde oyun ekseninde yazılır ve öyle okunur.
+        2026-12-23'e dek okurken Blender eksenine çevriliyordu: diş deseni yanlış merkez çevresinde birkaç iri şerit oluyordu. M13, M16,
+        Sd.Kfz. 6/2 ve 37 mm M1A2 (`aa37m`) `--boya` ile yeniden boyandı; 57 ve 100 mm toplar (`aa57`, `aa100`; `_ara.npz` yoktu) baştan pişirildi (2026-12-23; değişen pikseller yalnız lastikte).
+      - Araştırma: `av_<araç>` düğümleri, panoda "Hafif/Orta uçaksavar araçları" şeritleri; sıra güce göre (yıla göre değil; kullanıcı
+        isteği), topu oyunda olan araç o topun araştırmasını da ister. Güç `npm run sim:flak` araç durumlarıyla ölçülür (`taarruzM16`,
+        `pikeZ57`…). Botlar araç kullanmaz.
+      - Kurulan araçlar (Blender modeli, kaynaklı veri, ansiklopedi): M13 ve M16 (ortak M3 gövdesi `toplar/_m3ht.py`; Olive Drab No. 9,
+        1942–1943 yıldızları). M16 paneller katlı: yanlar ve arka −10°, ileride alt tüfeklerin mermi yolu ön cam zırhına (−1°); M13 paneller
+        kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. M19A1 (M24 parçaları, 1950'lerin yardımcı jeneratörlü yenilemesi) ve M42A1 Duster (kimlik
+        `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Wirbelwind
+        (onarılmış Ausf. H gövdesi, Zimmerit yalnız gövdede) ve Kugelblitz (Ausf. J; ortak Panzer IV `toplar/_pz4.py`, farklar `Spec`
+        seçenekleriyle): Wirbelwind her yönde −4°, Kugelblitz önde ve yanlarda −7°, ön köşelerde ve arkada −4,5 … −6°. Sd.Kfz. 6/2
+        (ikinci seri, kare telli kapaklar dışa yatık, 1941–42 Dunkelgrau; ortak yarı paletli yürüyüş takımı `toplar/_dhalb.py`): her yönde −8°. ZSU-57-2 (Omsk
+        üretimi, tek parça taret), ZSU-23-4M2 Şilka (radarı sökülmüş M2: silah tablosunda `radar` yok) ve BTR-ZD (BTR-D tavanında
+        tekerleksiz ZU-23-2; nişancılar açıkta, koruma 0; kabul yılı 1984 tahmin) ortak Sovyet yürüyüş takımı `toplar/_sovpalet.py` ile:
+        her yönde −5°, −4° ve −10°. BTR-152A ve BTR-152D (erken BTR-152 gövdesi, 4BO; ortak `toplar/_btr152.py`): her yönde −5°;
+        BTR-152D'nin dış çifti arka beşiklerde (paralel parça `lp0`), namlu ağzı da o parçaya bağlı (`aaVehicleGeo.ts` `tipNode`,
+        `arac_veri.mjs` `TIP_NODES`; ana beşikte kalsa 85°'de ağız 1,3 m kayıyordu). M163 VADS (özgün sürüm, PIVADS öncesi: M741/M113A1
+        gövdesi `toplar/_m113.py`, açık çanaklı AN/VPS-2, FS 34087 Olive Drab, yüzdürme kutularında 30 in yıldız; kule çanağının önünde
+        beşik için çentik): tam önde topun yürüyüş kilidi yüzünden +0,5°, ±5°'de +2,1°, başka her yönde −5°. Ostwind II (`_pz4.py`; fotoğrafı ve çizimi
+        kalmadığı için Ostwind I'in altı köşeli açık kulesi büyütülerek, yan yana iki Flak 43; üç renkli 1944 boyası): −10°, yalnız sol
+        arkada anten ayağının üstünden −7°. Sd.Kfz. 251/21 (Ağustos 1944'te gösterilen erken araç: alçak üç yüzlü kalkan, ek zırh levhaları,
+        üç MG 151/15; `_dhalb.py`. `SDKFZ251_CAL=20` serinin MG 151/20'sini kurar, ama seri kalkan belgelenemediği için bu bir karışım):
+        ileride −5°, yanlarda ve arkada kalkan ve beşik yüzünden −1,1 … −4°. Beşik en çok 49° yükselir: üstündeki hedefe ateş etmez, hedef
+        seçimi de onu ölü bölgedeki gibi 4 kat uzak sayar (`pickTarget`). Menzil 1.000 m (15 mm merminin kendini imha uzaklığı); hasar ve
+        sınıf uçak katalogunun MG 151/15'iyle aynı. Flakpanzer I (taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcısı, 1941 yazı, yan levhalar
+        atıştaki gibi yatık, tek renk RAL 7021; gövde `toplar/_pz1.py`, top `aa20.py`'den 0,865 m yükseltilip standart kalkanla `flakpz1.py`'de;
+        `_pz1.py` parçalardan üretilmişti, artık kendisi esas): her yönde −20°. Kaynaktaki yükseklik 1,97 m, modelde kalkanın üstü 2,26 m.
+        GAZ-MM (72-K) (1941, metal kabin, kasanın yan kapakları yatık, 4BO; kurulumun çizimi yok, masa ve dönüş ekseninin yeri savaş
+        fotoğraflarından; `toplar/gazmm.py` ve `_gazmm_*.py`, yardımcıları `_btr152.py`'den): tam önde namlu kabin tavanındaki desteğe
+        oturur (−7,3°), ±15°'ye dek kabin tavanının ön kenarı (−8,4 … −9,1°), başka her yönde −10°. Il-2 taarruzunda BTR-152A ve
+        BTR-152D'den çok düşürür (25 mm zırhlı uçağa etkili), Ju 87'ye karşı onlardan az isabet alır: sırası ikisinin arası.
+        Hangar uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
+        tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
+        `uretim/kartlar.mjs` (`gun-<araç>`).
+    - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
+      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD ve
+      İngiltere'de, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 3 top, ikisinde araç yok). Başlangıç topu
+      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Tip 96) baştan açık (`Research.setNation`, eski kayıtta
+      da), yeni batarya ikisiyle kurulur (`AASite.starterGuns`, yuvalar yerinde değişir; fiyat aynı).
+      - Ağaç `tech.ts` `aaNationPaths` (`AA_HIDE`, `AA_REQ`; `techVisible`, `requiresOf`): ülkenin topları sınıf şeridinde, araçları kendi
+        şeridinde güce göre zincir; şeridin ilki hafif ve ortada başlangıç topunu, ağırda ilk orta topu ve telemetreyi, araçta tahkimat I'i
+        ister. Top dışı önkoşullar kalır, araç kendi ülkesinin topunu ister (M16 M45'i); geri dönen önkoşul düşer (ABD 90 mm ↔ nişan
+        hesaplayıcı). Top dışı düğümlerin top önkoşulu (2 cm, 37 mm, 8,8 cm) ülkenin o sınıftaki ilk topuna döner.
+      - Pano (`research.ts`): ülkede boş şerit çizilmez; düğümü olan başlangıç topu kendi kartında "Mevcut". Üretim listesi, batarya
+        seçenekleri ve sipariş `world.gunListed`: ülkenin topları ve ağaçlardan önceki kayıtta araştırılmış başka ülke topları. Hangar başka
+        ülkenin topuna "başka ülkenin ağacında" yazar; ansiklopedi her ülkenin yolunu yazar (`sayfalar.ts` `gunUnlock`).
+      - Botlar (`commander.ts`): sınıf listeleri ülkenin toplarından (`botGuns`); savunma sırasında ortak sıranın top yerlerine ülkenin
+        aynı sınıftaki topları (`DEF_SLOTS`: ilk ağır top 52-K'nın, ikinci 90 mm'nin, sonrakiler Flak 41/10,5/12,8 cm'nin yerinde).
+        Ülkesiz taraf ortak ağaçta, davranışı birebir aynı (rastgele çekişler dahil).
+      - Ölçüm (6 tohum × 240 dk, beş ülkeli bot harekâtı, eski kodla aynı anda; scratchpad `arac/denge`): bataryalar takım başına harekâtta
+        0–1 uçak düşürüyor, fark gürültü içinde; elenen taraf 7 → 5. Takılı topların ortalama gücü ABD 1,5, İngiltere 1,6 (M2 başlangıcı),
+        Almanya 2,3, Japonya 2,2, SSCB 2,4. Sınama: scratchpad `arac/ulke_dene.ts` (ağaç açılabilir, döngü yok, başka ülkenin topu yok),
+        pano görüntüsü `arac/ulke_pano.cjs`.
+      - Blender modeli henüz olmayan araç (`aaVehicleGeo.ts`'te ölçüsü yok) Orta ve Yüksek kalitede de kodla kurulan modelle çizilir,
+        dosyası istenmez (`gunSkins.ts` `requestGunSkin`).
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:
@@ -626,6 +698,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       belirgin, gündüz soluk (`archNight`); yalnız zemin. Yıkılan yapıda krater yok, çöken binanın açık gri tozu (`collapse`).
     - Enkaz kutu değil, bükük sac (`shardGeometry`, renkli). Görsel denetim scratchpad `hasar/cek.cjs` (tür başına çekim,
       `PORT`/`OUT` ile eski kodla), ölçüm `hasar/olc.mjs` (eski ve yeni derleme aynı koşuda).
+    - Uçaksavar namlu alevi ve iz mermisi (2026-12-23): sim her atışı sayar (`AAMount.shots`, kayda yazılmaz), mermi yuvasını,
+      sırasını ve anını taşır (`Bullet.mount/shot/born`). Alev o karede atılan her mermi için ateşleyen namlunun ucundan
+      (`StructureView.muzzleAt`; çok namlulu silahta sırayla ya da `structures.ts` `FIRE_ORDER`), biçimi ağız düzeneğinden
+      (`MUZZLE_DEVICE`: fren yanlara, gizleyici kısa dil, düz uzun dil; yeni silahta ekle). İz mermisi aynı namlunun ucundan
+      çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
+      `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada
+      çizilmez (gerçekte de iz bırakmaz). Yeni doğan parçacık ilk karede en çok ömrünün üçte biri kadar yaşlanır: 0,05 sn'lik
+      parlama 4×'te ve düşük kare hızında da bir kare görünür (eskiden çizilmeden sönüyordu). Deneme: scratchpad
+      `namlu/ates_dene.cjs` (silah, kalite, `bekle`: atış karesi), `namlu/iz_olc.cjs` (iz ile namlu ekseni arası).
   - **Uçak hasarı görselleri** (2026-11-21):
     - Parçalanma: `world.ts` `breakup` olayı (havada infilakta bütün parçalar, "kanat koptu"da o kanat, gövde dağılınca ya da
       kumanda kaybında bazen kuyruk). Uçağın kendi modeli `models.ts` `fractureModel` ile dört parçaya bölünür (gövde,
