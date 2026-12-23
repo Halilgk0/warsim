@@ -567,7 +567,10 @@ function vehicleBerm(b: B, level: number, w: AAWeaponId, x: number, z: number, r
  * Çok namlulu silahların ateş sırası (modelin TIPS sırasıyla namlu numaraları); yoksa sırayla. Sim her mermiyi sayar
  * (AAMount.shots), alev ve iz mermisi aynı sayıdan aynı namluyu bulur.
  */
-const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {};
+const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {
+  // M45: dört M2 birlikte tetiklenir, her biri kendi selenoidiyle bağımsız döner (TM 9-2010): çapraz sıra düzenli taramaya benzemesin
+  mg4: [0, 3, 1, 2],
+};
 
 /** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
 export type MuzzleDevice = 'brake' | 'hider' | 'plain';
