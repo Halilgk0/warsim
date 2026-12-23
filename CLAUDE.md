@@ -508,7 +508,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Ön yüzü bataryanın ortasına döner (`AASite.hullYaw`), çizimde de (`structures.ts` `syncAA`: araç `atan2(-ox, -oz)` döner, taret
         `π − yaw − bu`). Yuvarlak çukur yerine üç yanı toprak set (`vehicleBerm`, önü ortaya açık).
       - Ölü bölge (`aaVehicleGeo.ts`, `tools/blender/arac_veri.mjs` Blender çıktısından üretir: `<araç>_bilgi.json` + `arac_olu.py`
-        çıktısı `olu.log`): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
+        çıktısı `olu.log`; varsa modelcinin ateş hattı denetimi `ates.txt`: mermi yolu kabine ya da kalkık panele çarpıyorsa, her yönde
+        ikisinin büyüğü): namlu kabinin ve gövdenin üstünden ancak `vehicleFloor(az)`'ın üstünde geçer; hedef oradaysa ateş etmez,
         taret önce yükselip sonra döner, hiç geçilemeyen dilimi (`vehicleWall`) uzun yoldan dolaşır; dinlenme duruşu en alçak ölü bölgeli
         yön (`restPose`). Hedef seçimi ölü bölgedeki uçağı 4 kat uzak sayar. Sınama: scratchpad `arac/olu_dene.ts` gibi sahte ölçüyle
         (ölü bölge altında 0 adım, duvar geçişi 0).
@@ -519,6 +520,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Araştırma: `av_<araç>` düğümleri, panoda "Hafif/Orta uçaksavar araçları" şeritleri; sıra güce göre (yıla göre değil; kullanıcı
         isteği), topu oyunda olan araç o topun araştırmasını da ister. Güç `npm run sim:flak` araç durumlarıyla ölçülür (`taarruzM16`,
         `pikeZ57`…). Botlar araç kullanmaz.
+      - Kurulan araçlar (Blender modeli, kaynaklı veri, ansiklopedi): M13 ve M16 (ortak M3 gövdesi `toplar/_m3ht.py`; Olive Drab No. 9,
+        1942–1943 yıldızları). M16 paneller katlı: yanlar ve arka −10°, ileride alt tüfeklerin mermi yolu ön cam zırhına (−1°); M13 paneller
+        kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` → `arac_veri.mjs` → silah
+        tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
+        `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
       yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD ve
       İngiltere'de, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 3 top, ikisinde araç yok). Başlangıç topu

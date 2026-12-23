@@ -138,6 +138,9 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   aa113: 'qf-4-5-inc',
   aa120: '120-mm-m1',
   aa120j: 'type-3-12-cm',
+  // Araçlı uçaksavarlar (makalesi yazıldıkça)
+  m13: 'm13-mgmc',
+  m16: 'm16-mgmc',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

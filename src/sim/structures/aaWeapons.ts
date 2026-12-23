@@ -395,21 +395,32 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // kayışlı ya da çok namlulu silahta `mag` bir seri, `reload` seriler arası nişan düzeltme ve kutu değişimi: pratik hız (oyun
   // dengesi, kaynaklı pratik hıza yakın). Kurulum: araç siperine girer, top gibi sökülüp takılmaz (kısa). Ağaçtaki sıra güce göre.
   // TASLAK: değerler ajanların kaynak dosyalarıyla (scratchpad arac/veri) denetlenecek
+  // M13 (TM 9-710, 23 Şubat 1944: ölçü tablosu s. 20–21, §3i, §183; AFV Database "Multiple Gun Motor Carriage M13"): M3 yarı paletlide
+  // Maxson M33 tareti, iki M2 HB, tüfek başına 400–500/dk seri (oyunda M2'ninki), her tüfeğe 200'lük sandık; elektrikle 0–55°/sn
+  // (AFV Database 60), +90° … −10°. 18.500 lb, 256 × 77⅞ in; yükseklik 88 in (TM ve AFV Database; tareti saymıyor görünür). Zırh
+  // ön cam kapağında ½ in, yanlarda ¼ in. White Motor 1.103 yaptı (1942–1943), yarısı M16'ya çevrildi. Ölü bölge Blender modelinden:
+  // yanlarda ve arkada namlular kalkık panellere değer (−5,5 … −8,7°), ileride mermi yolu kabine (−2,5°)
   m13: {
     id: 'm13', name: 'M13 MGMC', short: L('2×12,7 mm', '2×12.7 mm'), requires: 'av_m13', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 2,
-    desc: L('M3 yarı paletlisinin arkasında elektrikli M33 Maxson taretinde iki M2 Browning.', 'Two M2 Brownings in an electric M33 Maxson turret on the back of an M3 half-track.'),
-    origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 400, reload: 8, crew: 5,
+    desc: L('M3 yarı paletlisinin arka bölmesinde Maxson’un elektrikli M33 taretinde iki M2 Browning. Tek nişancı ikisini birden kullanır, taret akülerle çabuk döner; kalkık paneller ve kabin alçağa ateşi biraz kısar.',
+      'Two M2 Brownings in Maxson’s electric M33 turret in the rear compartment of an M3 half-track. A single gunner fires both and the battery-driven turret swings fast; the raised side panels and the cab limit low fire a little.'),
+    origin: 'ABD', year: 1942, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 400, reload: 8, crew: 5,
     rate: 17.5, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
-    installTime: 15, rank: 1.5, medium: false, cost: 1300, slew: 60,
-    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.9, speed: 72, length: 6.2, width: 2.2, height: 2.3, built: 1103 },
+    installTime: 15, rank: 1.5, medium: false, cost: 1300, slew: 55,
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.4, speed: 72, length: 6.5, width: 1.98, height: 2.24, built: 1103 },
   },
+  // M16 (TM 9-710 §185, ölçü tablosu; AFV Database "Multiple Gun Motor Carriage M16"): M3 yarı paletlide M45 dörtlü tareti, sabit
+  // M45 (mg4) ile aynı silah verisi; 0–60°/sn, +90° … −10°; 5.000 mermi (10 sandık). 19.000 lb, 256 × 77⅞ in; yükseklik 88 in (TM;
+  // AFV Database taretle 103 in). White Motor Mayıs 1943 – Mart 1944'te 2.877 yaptı. Ölü bölge Blender modelinden: paneller katlı
+  // olduğu için yanlarda ve arkada −10°; ileride (±30°) alt tüfeklerin mermi yolu ön cam zırhına çarpar (−1°)
   m16: {
     id: 'm16', name: 'M16 MGMC', short: L('4×12,7 mm', '4×12.7 mm'), requires: 'av_m16', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 4,
-    desc: L('M3 yarı paletlisinin arkasında M45 dörtlü taret: dört M2 Browning.', 'An M45 quad mount with four M2 Brownings on the back of an M3 half-track.'),
+    desc: L('M3 yarı paletlisinin arka bölmesinde M45 dörtlü taret: dört M2 Browning dakikada 2.000’e yakın mermi atar. Katlanan yan paneller yüzünden yanlara ve arkaya alçaktan da ateş eder; askerler ona “et kıyıcı” derdi.',
+      'An M45 quad mount in the rear compartment of an M3 half-track: four M2 Brownings fire close to 2,000 rounds a minute. With its side panels folded down it can fire low to the sides and rear; soldiers called it the “meat chopper”.'),
     origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 800, reload: 12, crew: 5,
     rate: 35, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 15, rank: 2.35, medium: false, cost: 2400, slew: 60,
-    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 9.1, speed: 72, length: 6.5, width: 2.2, height: 2.3, built: 2877 },
+    vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.6, speed: 72, length: 6.5, width: 1.98, height: 2.24, built: 2877 },
   },
   m19a1: {
     id: 'm19a1', name: 'M19A1', short: '2×40 mm', requires: 'av_m19a1', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,

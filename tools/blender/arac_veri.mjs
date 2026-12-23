@@ -3,6 +3,8 @@
 // Her araç için <çıktı>/<araç>/<araç>_bilgi.json (toplar.py pişirmesi: beşik ekseni, namlu uçları, geri tepme, gövde kutusu) ve
 // <çıktı>/<araç>/olu.log (arac_olu.py çıktısı; OLU_JSON satırı) okunur. Araç verilmezse ikisi de olan bütün araçlar. Tablodaki
 // öteki araçlar yerinde kalır (bir aracı yeniden ölçmek ötekileri silmez).
+// İsteğe bağlı <çıktı>/<araç>/ates.txt: ateş hattı, "yön en düşük" satırları (namlu ağzından çıkan mermi yolu kabine, kaputa ya da
+// kalkık panele çarpıyorsa; modelcinin kutu engelli denetimi). Ölü bölge her yönde gövde çarpışmasıyla ateş hattının büyüğü.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +39,16 @@ for (const id of ids) {
     process.exit(1);
   }
   const olu = JSON.parse(line.slice(9));
+  const fireF = path.join(dir, id, 'ates.txt');
+  if (fs.existsSync(fireF)) {
+    const fire = new Map();
+    for (const l of fs.readFileSync(fireF, 'utf8').split(/\r?\n/)) {
+      const m = l.match(/^(\d+)\s+(-?\d+(?:\.\d+)?)/);
+      if (m) fire.set(Number(m[1]), Number(m[2]));
+    }
+    olu.min = olu.min.map((v, i) => (v === null ? null : Math.max(v, fire.get(Math.round(i * olu.step)) ?? -90)));
+    console.log(`${id}: ateş hattı ${fire.size} yönde`);
+  }
   const tips = info.tips?.length ? info.tips : [info.tip];
   const rec = info.recoil?.length === 2 ? info.recoil : [0, 0];
   table[id] = {
