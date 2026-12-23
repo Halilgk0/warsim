@@ -1038,7 +1038,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(pb, BOXC, 0.3, 0.06, 0.9, -0.15, 0.3, -1.75, P, M);
       shellRack(base, 2.3, 0, -1.6, -0.5, 5, 0.06, 1.0);
       tip.set(0, 0.03, 5.1);
-      recoilLen = 0.95;
+      // Geri tepme seyyar lafette her yükselişte 32 inç (ra39-45.co.uk); dönüş süresi belgesiz
+      recoilLen = 0.813;
       recoilBack = 0.6;
       break;
     }
