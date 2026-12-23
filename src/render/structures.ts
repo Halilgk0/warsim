@@ -962,7 +962,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (const sx of [-1, 1]) ringSight(pb, sx * 0.17, 0.4, 0.4, 0.11, 0.22);
       ammoCrates(base, -1.5, 0, 1.2, 0.9, 4, 0.5, 0.2, 0.34);
       tip.set(0, 0.03, 3.4);
-      recoilLen = 0.18;
+      // Geri tepme sabit 150–170 mm, en çok 185 mm (Traube 1946, Справочник зенитчика кн. 3); yerine dönüş belgesiz
+      recoilLen = 0.16;
       recoilBack = 0.14;
       break;
     }
