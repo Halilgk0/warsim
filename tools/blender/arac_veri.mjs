@@ -5,6 +5,8 @@
 // öteki araçlar yerinde kalır (bir aracı yeniden ölçmek ötekileri silmez).
 // İsteğe bağlı <çıktı>/<araç>/ates.txt: ateş hattı, "yön en düşük" satırları (namlu ağzından çıkan mermi yolu kabine, kaputa ya da
 // kalkık panele çarpıyorsa; modelcinin kutu engelli denetimi). Ölü bölge her yönde gövde çarpışmasıyla ateş hattının büyüğü.
+// TIP_NODES: namlusu ana beşikte değil paralel bir parçada (lp<k>, beşikle aynı açıyla kendi muylusunda döner) olan ağızlar; modelcinin
+// bildirdiğinden. Sırası _bilgi.json tips ile aynı; -1 ana beşik (geri teper), k lp<k>.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +18,10 @@ if (!dir) {
   console.error('kullanım: node tools/blender/arac_veri.mjs <çıktı klasörü> [araç …]');
   process.exit(1);
 }
+
+const TIP_NODES = {
+  btr152d: [-1, -1, 0, 0], // dış çift arka beşiklerde (lp0), geri tepmez
+};
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -60,6 +66,14 @@ for (const id of ids) {
     tips: tips.map((t) => t.map(r3)),
     recoil: rec.map(r3),
   };
+  const nodes = info.tip_nodes ?? TIP_NODES[id];
+  if (nodes) {
+    if (nodes.length !== tips.length) {
+      console.error(`${id}: TIP_NODES ${nodes.length}, namlu ${tips.length}`);
+      process.exit(1);
+    }
+    table[id].tipNode = nodes;
+  }
   const never = table[id].dead.filter((v) => v > table[id].elev[1]).length;
   const worst = Math.max(...table[id].dead.filter((v) => v <= 90));
   console.log(`${id}: ${table[id].dead.length} yön, en yüksek ölü bölge ${worst}°, ateş edemediği ${never} yön, ${tips.length} namlu`);
@@ -67,7 +81,7 @@ for (const id of ids) {
 
 const body = Object.keys(table).sort().map((id) => {
   const g = table[id];
-  return `  ${id}: {\n    step: ${g.step}, elev: [${g.elev.join(', ')}],\n    dead: [${g.dead.join(', ')}],\n    box: [${g.box.join(', ')}], pitch: [${g.pitch.join(', ')}],\n    tips: [${g.tips.map((t) => `[${t.join(', ')}]`).join(', ')}], recoil: [${g.recoil.join(', ')}],\n  },`;
+  return `  ${id}: {\n    step: ${g.step}, elev: [${g.elev.join(', ')}],\n    dead: [${g.dead.join(', ')}],\n    box: [${g.box.join(', ')}], pitch: [${g.pitch.join(', ')}],\n    tips: [${g.tips.map((t) => `[${t.join(', ')}]`).join(', ')}], recoil: [${g.recoil.join(', ')}],${g.tipNode ? `\n    tipNode: [${g.tipNode.join(', ')}],` : ''}\n  },`;
 }).join('\n');
 
 const head = fs.readFileSync(OUT, 'utf8').split('export const AA_VEHICLE_GEO')[0];

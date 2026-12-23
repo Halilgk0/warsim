@@ -46,6 +46,13 @@ const PZ4_ENGINE = t('Maybach HL 120 TRM, V12 benzinli (300 PS)', 'Maybach HL 12
 // Müzesi levhası, pvo.guns.ru (ZU-23-2), Military Balance 2024; yalnız İngilizce Vikipedi'den gelen sayılar yazılmadı ya da yumuşatıldı.
 const SOV_23_ROUND = t('23 × 152 mm B', '23 × 152 mm B');
 const SOV_23_SHELL = t('23 mm parçalı-tahrip-yakıcı ve zırh delici-yakıcı, izli', '23 mm high-explosive incendiary and armour-piercing incendiary, tracer');
+// BTR-152 ve KPV: Rusça Vikipedi (БТР-152, KPV, 14,5 × 114 mm), Kochnev ("Avtomobili Sovetskoy Armii 1946–1991"), weaponsystems.net (BTR-152A),
+// "Bronetankovaya tekhnika. Fotoal'bom, chast' 2" (ZPTU-4). Ayrıntılı kaynak listesi modelcinin veri dosyalarında.
+const KPV_ROUND = t('14,5 × 114 mm', '14.5 × 114 mm');
+const KPV_SHELL = t('64 g zırh delici-yakıcı (B-32)', '64 g armour-piercing incendiary (B-32)');
+const KPV_MV = t('Yaklaşık 1.000 m/sn', 'About 1,000 m/s');
+const BTR152_ENGINE = t('ZiS-123, 6 silindirli benzinli (110 bg)', 'ZiS-123 six-cylinder petrol engine (110 hp)');
+const BTR152_MAKER = t('Stalin adlı Moskova fabrikası (ZiS)', 'Stalin Plant (ZiS), Moscow');
 
 export const VEHICLE_ARTICLES: GunArticle[] = [
   {
@@ -681,6 +688,128 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       t(
         'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 50’lik kutulardan beslenir; 100 mermide bir, kutular değişirken 9 saniye susar. Top her yöne döner ve namlular her yönde yataydan 10° aşağıya iner. Nişancılar tavanda kalkansız oturduğu için hasar alan bataryada ilk susan silahlardandır.',
         'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns feed from 50-round boxes and fall silent for 9 seconds every 100 rounds while the boxes are changed. The gun turns in every direction and the barrels depress 10° below the horizontal all round. With its gunners sitting unshielded on the roof, it is among the first weapons to fall silent when its battery is hit.',
+      ),
+    ],
+  },
+  {
+    id: 'btr152a',
+    name: t('BTR-152A', 'BTR-152A'),
+    summary: t(
+      'Altı tekerli BTR-152 zırhlı taşıyıcısının açık bölmesinde iki 14,5 mm’lik KPV taşıyan Sovyet uçaksavarı: nişancı kaideyi iki el çarkıyla çevirir.',
+      'A Soviet anti-aircraft vehicle carrying two 14.5 mm KPVs in the open compartment of the six-wheeled BTR-152 armoured personnel carrier: the gunner turns the mount with two handwheels.',
+    ),
+    lead: t(
+      'BTR-152A, ZiS-151 kamyonunun aksları ve motoruyla kurulan altı tekerli BTR-152 zırhlı taşıyıcısının uçaksavar biçimidir. Asker bölmesine, Semyon Vladimirov’un iki 14,5 mm’lik KPV ağır makinelisini taşıyan ZTPU-2 kaidesi kondu. 1951’de kabul edildi ve 1952–1955 arasında Moskova’daki Stalin fabrikasında (ZiS) 719 adet üretildi. Kaide tam tur döner; nişancı onu iki el çarkıyla çevirip yükseltir, cephaneciler 150 mermilik kayış kutularını değiştirir.',
+      'The BTR-152A is the anti-aircraft version of the six-wheeled BTR-152 armoured personnel carrier, which was built with the axles and engine of the ZiS-151 lorry. Its troop compartment holds the ZTPU-2 mount with two of Semyon Vladimirov’s 14.5 mm KPV heavy machine guns. It was adopted in 1951, and 719 were built at the Stalin Plant (ZiS) in Moscow between 1952 and 1955. The mount turns through a full circle; the gunner traverses and elevates it with two handwheels, and the loaders change the 150-round belt boxes.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: BTR152_MAKER },
+      { k: KV.service, v: t('1951’de kabul edildi', 'Adopted in 1951') },
+      { k: KV.gun, v: t('2 × 14,5 mm KPV, ZTPU-2 kaidesinde, açık bölmede', '2 × 14.5 mm KPV on the ZTPU-2 mount, in the open compartment') },
+      { k: KV.round, v: KPV_ROUND },
+      { k: KV.shell, v: KPV_SHELL },
+      { k: KV.mv, v: KPV_MV },
+      { k: KV.rate, v: t('Namlu başına dakikada 550–600; iki namluda 1.100–1.200 (seri)', '550–600 rounds per minute per barrel; 1,100–1,200 from both (cyclic)') },
+      { k: KV.ammo, v: t('150 mermilik kayışlar; araçta 1.200 mermi', '150-round belts; 1,200 rounds carried') },
+      { k: KV.engine, v: BTR152_ENGINE },
+      { k: KV.crew, v: t('5', '5') },
+      { k: KV.built, v: t('719 (1952–1955)', '719 (1952–1955)') },
+    ],
+    sections: [
+      {
+        h: t('Zırhlı taşıyıcıdan uçaksavara', 'From personnel carrier to anti-aircraft vehicle'),
+        p: [
+          t(
+            'BTR-152, 1950’de kabul edilen altı tekerli zırhlı taşıyıcıdır: ZiS-151 kamyonunun şasisi, aksları ve 110 beygirlik benzinli motoru 13 mm’ye kadar kalınlıkta kaynaklı bir zırh gövdeyle örtüldü. Asker bölmesinin üstü açıktır; araç yolda 65 km/sa’e çıkar. Yürüyüşteki birlikleri alçaktan saldıran uçaklara karşı korumak için bölmeye ikiz bir ağır makineli kaidesi kondu; aynı kaide dört tekerli BTR-40’a da takıldı (BTR-40A).',
+            'The BTR-152 is a six-wheeled armoured personnel carrier adopted in 1950: the chassis, axles and 110 hp petrol engine of the ZiS-151 lorry were covered with a welded armoured body up to 13 mm thick. The troop compartment is open-topped, and the vehicle reaches 65 km/h on roads. To protect columns on the move against low-flying attackers, a twin heavy machine gun mount was fitted in the compartment; the same mount also went on the four-wheeled BTR-40 (BTR-40A).',
+          ),
+        ],
+      },
+      {
+        h: t('İki KPV', 'Two KPVs'),
+        p: [
+          t(
+            'KPV, 1949’da kabul edilen 14,5 mm’lik ağır makinelidir. Fişeği tanksavar tüfeklerinden alınmıştır; 64 gramlık zırh delici-yakıcı mermisini saniyede yaklaşık 1.000 metreyle atar. ZTPU-2’de iki KPV yan yana tek bir beşikte durur ve her biri yanındaki kutudan 150 mermilik kayışla beslenir; iki namlu birlikte dakikada 1.100–1.200 mermi atar. Uçaklara karşı etkili menzil 1.500 m dolayındadır.',
+            'The KPV is a 14.5 mm heavy machine gun adopted in 1949. Its cartridge came from the anti-tank rifles, and it fires a 64-gram armour-piercing incendiary bullet at about 1,000 m/s. On the ZTPU-2 the two KPVs sit side by side in one cradle, each fed by a 150-round belt from the box beside it; together the two barrels fire 1,100–1,200 rounds a minute. The effective range against aircraft is about 1,500 m.',
+          ),
+          t(
+            'Kaide elle çalışır: nişancı silahların arkasındaki oturakta oturur, iki el çarkıyla döndürüp yükseltir ve nişangâhla nişan alır. Silahlar −5°’ye iner, 80°’ye kadar yükselir (bazı kaynaklar 89° yazar). Araç 1.200 mermi taşır.',
+            'The mount is worked by hand: the gunner sits behind the guns, traverses and elevates them with two handwheels and aims through a sight. The guns depress to −5° and elevate to 80° (some sources give 89°). The vehicle carries 1,200 rounds.',
+          ),
+        ],
+      },
+      {
+        h: t('Sonraki biçimler', 'Later versions'),
+        p: [
+          t(
+            '1955’te BTR-152’nin lastik basıncını yolda ayarlayan düzene sahip yeni gövdesi geldi. Aynı ZTPU-2 kaidesiyle 1955–1957 arasında BTR-152E adıyla 160 araç daha yapıldı. 1955’te dört KPV’li ZPTU-4 kaidesiyle birkaç deneme aracı da kuruldu (BTR-152D).',
+            'In 1955 the BTR-152 received a new hull with a system for adjusting tyre pressure on the move. A further 160 vehicles with the same ZTPU-2 mount were built as the BTR-152E between 1955 and 1957. In 1955 a few trial vehicles were also built with the four-KPV ZPTU-4 mount (BTR-152D).',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki KPV 150’lik kayışlarla beslenir; 300 mermide bir, kutular değişirken 8 saniye susar. Kaide her yöne döner ve namlular her yönde yataydan 5° aşağıya iner. Radarı olmadığı için hedefi ancak görüşte bulur.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two KPVs are fed by 150-round belts and fall silent for 8 seconds every 300 rounds while the boxes are changed. The mount turns in every direction and the barrels depress 5° below the horizontal all round. Having no radar, it finds targets only by sight.',
+      ),
+    ],
+  },
+  {
+    id: 'btr152d',
+    name: t('BTR-152D', 'BTR-152D'),
+    summary: t(
+      'BTR-152 zırhlı taşıyıcısının dört 14,5 mm’lik KPV taşıyan Sovyet uçaksavar denemesi: iki namlu önde alçakta, iki namlu arkada yüksekte, dördü birlikte yükselir.',
+      'A Soviet anti-aircraft trial version of the BTR-152 armoured personnel carrier with four 14.5 mm KPVs: two barrels low at the front, two high at the rear, all four elevating together.',
+    ),
+    lead: t(
+      'BTR-152D, altı tekerli BTR-152 zırhlı taşıyıcısının asker bölmesine dört KPV ağır makineli taşıyan ZPTU-4 kaidesinin konduğu uçaksavar denemesidir; Rusça kaynaklar onu ZPTU-4’lü deneme BTR-152A’sı diye anar. 1955’te, iki KPV’li BTR-152A’nın ateş gücünü ikiye katlamak için geliştirildi ve birkaç deneme aracı yapıldı. Araç 2.000 mermi taşır, silahlar −5° ile +89° arasında yükselir; havaya kolimatör, yere optik nişangâhla nişan alınır. Kabul edilmedi.',
+      'The BTR-152D is an anti-aircraft trial vehicle in which the ZPTU-4 mount with four KPV heavy machine guns was fitted to the troop compartment of the six-wheeled BTR-152 armoured personnel carrier; Russian sources call it a trial BTR-152A with the ZPTU-4. It was developed in 1955 to double the firepower of the twin-gun BTR-152A, and a few trial vehicles were built. The vehicle carries 2,000 rounds, and the guns elevate from −5° to +89°; a collimator sight is used against aircraft and an optical sight against ground targets. It was not adopted.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('Gövde: Stalin adlı Moskova fabrikası (ZiS)', 'Hull: Stalin Plant (ZiS), Moscow') },
+      { k: KV.service, v: t('1955’te denendi, kabul edilmedi', 'Tested in 1955, not adopted') },
+      { k: KV.gun, v: t('4 × 14,5 mm KPV, ZPTU-4 kaidesinde iki sıra hâlinde', '4 × 14.5 mm KPV on the ZPTU-4 mount, in two rows') },
+      { k: KV.round, v: KPV_ROUND },
+      { k: KV.shell, v: KPV_SHELL },
+      { k: KV.mv, v: KPV_MV },
+      { k: KV.rate, v: t('Namlu başına dakikada 550–600; dört namluda 2.200–2.400 (seri)', '550–600 rounds per minute per barrel; 2,200–2,400 from all four (cyclic)') },
+      { k: KV.ammo, v: t('150 mermilik kayışlar; araçta 2.000 mermi', '150-round belts; 2,000 rounds carried') },
+      { k: KV.engine, v: BTR152_ENGINE },
+      { k: KV.sight, v: t('Havaya kolimatör, yere optik nişangâh; radar yok', 'Collimator sight against aircraft, optical sight against ground targets; no radar') },
+      { k: KV.crew, v: t('5', '5') },
+      { k: KV.built, v: t('Birkaç deneme aracı (1955)', 'A few trial vehicles (1955)') },
+    ],
+    sections: [
+      {
+        h: t('Dört namlu, iki beşik', 'Four barrels, two cradles'),
+        p: [
+          t(
+            'Dört KPV iki sıra hâlinde durur. İç çift önde, alçakta tek bir beşikte; dış çift arkada, daha yüksekte iki ayrı beşikte. Arka beşikler iki yandaki bağlantı çubuklarıyla ön beşiğe bağlıdır, böylece dört namlu hep aynı açıda kalır ve tek nişangâhla nişan alınır. Dış namlular öndeki iki kalın levhanın oyuklarından ateş eder; her KPV yanındaki kutudan 150 mermilik kayışla beslenir.',
+            'The four KPVs are set in two rows. The inner pair sits low at the front in a single cradle; the outer pair sits higher at the rear in two separate cradles. The rear cradles are joined to the front one by coupling rods on both sides, so all four barrels always stay at the same angle and are aimed with one sight. The outer barrels fire through notches in the two thick front plates, and each KPV is fed by a 150-round belt from the box beside it.',
+          ),
+          t(
+            'Kaide elle çalışır: nişancı iki arka beşiğin arasında oturur, iki el çarkıyla kaideyi çevirip yükseltir. Dört namlu birlikte dakikada 2.200–2.400 mermi atar; bu, BTR-152A’nın iki katıdır.',
+            'The mount is worked by hand: the gunner sits between the two rear cradles and traverses and elevates the mount with two handwheels. Together the four barrels fire 2,200–2,400 rounds a minute, twice as many as the BTR-152A.',
+          ),
+        ],
+      },
+      {
+        h: t('Deneme', 'Trials'),
+        p: [
+          t(
+            '1955’te birkaç BTR-152A’ya ZPTU-4 kaidesi takılarak denendi. Kaynağa göre araç 8,6 t ağırlığında ve 2,71 m yüksekliğindeydi, beş kişilik mürettebatı vardı. Kaide kabul edilmedi; aynı dört KPV’yi taşıyan çekili ZPU-4 hizmette kaldı. Bir örneği Kubinka’daki tank müzesinde sergilendi.',
+            'In 1955 several BTR-152As were fitted with the ZPTU-4 mount for trials. According to the source, the vehicle weighed 8.6 t, was 2.71 m high and had a crew of five. The mount was not adopted; the towed ZPU-4, with the same four KPVs, remained in service. One example was displayed at the tank museum at Kubinka.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Dört KPV 150’lik kayışlarla beslenir; 600 mermide bir, kutular değişirken 10 saniye susar. Arka beşikler bağlantı çubuklarıyla ön beşiği izler. Kaide her yöne döner ve namlular her yönde yataydan 5° aşağıya iner. Radarı olmadığı için hedefi ancak görüşte bulur.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The four KPVs are fed by 150-round belts and fall silent for 10 seconds every 600 rounds while the boxes are changed. The rear cradles follow the front one through the coupling rods. The mount turns in every direction and the barrels depress 5° below the horizontal all round. Having no radar, it finds targets only by sight.',
       ),
     ],
   },

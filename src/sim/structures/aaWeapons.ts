@@ -534,21 +534,35 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 2.6, medium: false, cost: 2200, slew: 30,
     vehicle: { hull: 'GAZ-MM', drive: 'teker', armor: 0, weight: 3.3, speed: 70, length: 5.33, width: 2.04, height: 2.5 },
   },
+  // BTR-152A (ru.wiki БТР-152; Kochnev, "Avtomobili Sovetskoy Armii 1946–1991"; weaponsystems.net; ru.wiki KPV ve 14,5 × 114 mm): ZiS'in
+  // BTR-152'sinin açık bölmesinde ZTPU-2 (2 × KPV); 1951'de kabul, 1952–1955'te 719 adet. 8,6 t, 6,55 × 2,32 m; yükseklik 2,36 tek kaynakta
+  // (modelde KPV'lerin üstü 2,51), 110 bg, yolda 65 km/sa (bir kaynakta 75); zırh en çok 13 mm, üstü açık. 150'lik kayış, iki namluda
+  // 1.100–1.200 /dk, ~1.000 m/sn, B-32 64 g; uçağa etkili ~1.500 m, nişangâh 2.000 m'ye dek; −5…+80°. Kutu değişimi ve dönüş hızı belgesiz.
   btr152a: {
     id: 'btr152a', name: 'BTR-152A', short: L('2×14,5 mm', '2×14.5 mm'), requires: 'av_btr152a', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 2,
-    desc: L('Zırhlı BTR-152 kamyonunda ZPTU-2: iki KPV ağır makinelisi.', 'A ZPTU-2 with two KPV heavy machine guns on the armoured BTR-152.'),
-    origin: 'Sovyetler Birliği', year: 1952, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 300, reload: 8, crew: 5,
+    desc: L(
+      'Altı tekerli BTR-152 zırhlı taşıyıcısının açık bölmesinde ZTPU-2 kaidesi: iki 14,5 mm’lik KPV ağır makinelisi. Nişancı kaideyi el çarklarıyla çevirir; 1952–1955 arasında 719 adet yapıldı.',
+      'A ZTPU-2 mount with two 14.5 mm KPV heavy machine guns in the open compartment of the six-wheeled BTR-152 armoured personnel carrier. The gunner turns the mount with handwheels; 719 were built between 1952 and 1955.',
+    ),
+    origin: 'Sovyetler Birliği', year: 1951, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 300, reload: 8, crew: 5,
     rate: 20, muzzleVel: 1000, damage: 2.3, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 15, rank: 2.25, medium: false, cost: 2000, slew: 50,
-    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.6, speed: 65, length: 6.83, width: 2.32, height: 2.4 },
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13, weight: 8.6, speed: 65, length: 6.55, width: 2.32, height: 2.36, built: 719 },
   },
+  // BTR-152D ("Bronetankovaya tekhnika. Fotoal'bom, chast' 2"; ru.wiki ve en.wiki BTR-152): BTR-152A gövdesinde ZPTU-4 deneme aracı (1955,
+  // birkaç adet, kabul edilmedi; adı yalnız İngilizce kaynaklarda). 4 × KPV: iç çift önde, dış çift arkada yüksekte, bağlantı çubuklarıyla aynı
+  // açıda; 2.000 mermi, −5…+89°, havaya kolimatör nişangâh. 8,6 t, 2,71 m, 5 kişi. Albümün 6,83 m'si vinçli gövdenin boyu: model ve
+  // Kubinka'daki araç erken gövde (6,55 m). Hız albümde 75, gövdenin öteki kaynaklarında 65 km/sa.
   btr152d: {
     id: 'btr152d', name: 'BTR-152D', short: L('4×14,5 mm', '4×14.5 mm'), requires: 'av_btr152d', range: 2000, ceiling: 1400, cls: 'hafif', barrels: 4,
-    desc: L('Zırhlı BTR-152 kamyonunda ZPTU-4: dört KPV ağır makinelisi.', 'A ZPTU-4 with four KPV heavy machine guns on the armoured BTR-152.'),
+    desc: L(
+      'BTR-152’nin açık bölmesinde dört 14,5 mm’lik KPV taşıyan ZPTU-4 kaidesi: iç çift önde alçakta, dış çift arkada yüksekte. 1955’te denendi, kabul edilmedi.',
+      'A ZPTU-4 mount with four 14.5 mm KPV heavy machine guns in the BTR-152’s open compartment: the inner pair low at the front, the outer pair high at the rear. It was tested in 1955 but not adopted.',
+    ),
     origin: 'Sovyetler Birliği', year: 1955, bore: 14.5, shellKg: 0.064, dragC: 0.17, mag: 600, reload: 10, crew: 5,
     rate: 40, muzzleVel: 1000, damage: 2.3, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 15, rank: 3.05, medium: false, cost: 3700, slew: 50,
-    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.9, speed: 65, length: 6.83, width: 2.32, height: 2.6 },
+    vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13, weight: 8.6, speed: 65, length: 6.55, width: 2.32, height: 2.71 },
   },
   // BTR-ZD "Skrejet" (ru.wiki BTR-D ve ZU-23-2; pvo.guns.ru; Military Balance 2024): BTR-D'nin (BMD-1'den, alüminyum zırh, 1974'ten) tavanına
   // tekerleksiz ZU-23-2: 2 × 2A14, iki namluda 2.000 /dk (pratik 400), 50'lik kutular, 980 m/sn; eğik menzil 2.500 m, yükseklik 1.500 m;

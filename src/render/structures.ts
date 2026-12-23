@@ -1503,9 +1503,11 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       yawG.add(node);
     }
   });
+  const parNodes: THREE.Object3D[] = [];
   sk?.pars.forEach((P, i) => {
     const node = new ParallelNode(pitchG);
     node.position.copy(P);
+    parNodes.push(node);
     for (const [lv, k] of [[0, `lp${i}`], [1, `lp${i}orta`], [2, `lp${i}lod`]] as const) {
       const geo = sk.geos.get(k);
       if (!geo) continue;
@@ -1519,9 +1521,17 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
   const muzzle = new THREE.Object3D();
   muzzle.position.copy(tip);
   recoilG.add(muzzle);
-  // Çok namlulu araçta her namlunun ucu: alev sırayla birinden (muzzleWorld)
-  const muzzles = (sk?.tips.length ? sk.tips : vtips).map((t) => {
+  // Çok namlulu araçta her namlunun ucu: alev sırayla birinden (muzzleWorld). Paralel parçadaki namlu (BTR-152D'nin arka çifti)
+  // o parçaya bağlanır: ana beşikte kalsa dik atışta ağız 1 m'den çok kayardı.
+  const tipNode = sk?.tips.length ? AA_VEHICLE_GEO[w]?.tipNode : undefined;
+  const muzzles = (sk?.tips.length ? sk.tips : vtips).map((t, i) => {
     const o = new THREE.Object3D();
+    const par = parNodes[tipNode?.[i] ?? -1];
+    if (par) {
+      o.position.copy(pitchG.position).add(t).sub(par.position);
+      par.add(o);
+      return o;
+    }
     o.position.copy(t);
     recoilG.add(o);
     return o;

@@ -149,6 +149,8 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   zsu57: 'zsu-57-2',
   zsu234: 'zsu-23-4m2-shilka',
   btrzd: 'btr-zd-skrezhet',
+  btr152a: 'btr-152a',
+  btr152d: 'btr-152d',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';
