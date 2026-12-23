@@ -570,6 +570,11 @@ function vehicleBerm(b: B, level: number, w: AAWeaponId, x: number, z: number, r
 const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {
   // M45: dört M2 birlikte tetiklenir, her biri kendi selenoidiyle bağımsız döner (TM 9-2010): çapraz sıra düzenli taramaya benzemesin
   mg4: [0, 3, 1, 2],
+  m16: [0, 3, 1, 2],
+  // Flakvierling: sol pedal 1. ve 3. topu (üst sol, alt sağ), sağ pedal 2. ve 4. topu (üst sağ, alt sol) ateşler (TM E9-228):
+  // çapraz çiftler sırayla. Kodla kurulan modelin namlu sırası farklı ama bu sıra orada da çapraz çiftler verir.
+  aa20q: [0, 3, 2, 1],
+  wirbelwind: [0, 3, 2, 1],
 };
 
 /** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
@@ -807,6 +812,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(yb, BOX, 0.7, 0.3, 0.05, 0, 0.45, 0.58, P, M);
       ammoCrates(base, -1.35, 0, -0.4, 0.3, 4, 0.45, 0.2, 0.32);
       tip.set(0, 0, 1.62);
+      // Geri tepme 85 mm, her yükselişte aynı (TM E9-228 par. 8, kısa geri tepmeli Flak 38); dört namlu tek parçada, Wirbelwind gibi
+      recoilLen = 0.085;
+      recoilBack = 0.12;
       break;
     }
     case 'aa40': {
