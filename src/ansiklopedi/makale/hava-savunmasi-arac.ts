@@ -42,6 +42,11 @@ const MAXSON_SIGHT = t('Yansıtmalı nişangâh (Mk 9 ya da M18); radar ve hesap
 // panzerworld.com, achtungpanzer.com, armedconflicts.com (valka.cz); Flakvierling 38 için TM E9-228 ve MIS Special Series No. 10.
 const PZ4_ENGINE = t('Maybach HL 120 TRM, V12 benzinli (300 PS)', 'Maybach HL 120 TRM V12 petrol engine (300 PS)');
 
+// Sovyet araçları (ZSU-57-2, ZSU-23-4M2, BTR-ZD): Rusça Vikipedi (Şirokorad, Tihonov ve teknik betimlemelere dayanarak), Kubinka Tank
+// Müzesi levhası, pvo.guns.ru (ZU-23-2), Military Balance 2024; yalnız İngilizce Vikipedi'den gelen sayılar yazılmadı ya da yumuşatıldı.
+const SOV_23_ROUND = t('23 × 152 mm B', '23 × 152 mm B');
+const SOV_23_SHELL = t('23 mm parçalı-tahrip-yakıcı ve zırh delici-yakıcı, izli', '23 mm high-explosive incendiary and armour-piercing incendiary, tracer');
+
 export const VEHICLE_ARTICLES: GunArticle[] = [
   {
     id: 'm13',
@@ -478,6 +483,204 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       t(
         'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Top altı mermilik taraklarla beslenir; her taraktan sonra dolduran yenisini sürerken kısa bir ara olur. Top her yöne döner ve namlu her yönde yataydan 8° aşağıya iner. Zırhı olmadığı için hasar alan bataryada ilk susan silahlardandır.',
         'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The gun is fed with six-round clips, with a short pause after each clip while the loader drops in the next. It traverses in every direction and the barrel depresses 8° below the horizontal all round. Having no armour, it is among the first weapons to fall silent when its battery is hit.',
+      ),
+    ],
+  },
+  {
+    id: 'zsu57',
+    name: t('ZSU-57-2', 'ZSU-57-2'),
+    summary: t(
+      'T-54’ten türetilen şasi üstünde, üstü açık büyük taretinde iki 57 mm’lik S-68 topu taşıyan Sovyet kundağı motorlu uçaksavarı: 1955’te kabul edildi.',
+      'A Soviet self-propelled anti-aircraft gun with two 57 mm S-68 guns in a large open-topped turret on a chassis derived from the T-54: adopted in 1955.',
+    ),
+    lead: t(
+      'ZSU-57-2 (fabrika adı Obyekt 500), Omsk’taki 174 numaralı fabrikanın tasarım bürosunda I. S. Buşnev’in yönetiminde T-54 tankından türetilen kundağı motorlu uçaksavardır. Şubat 1955’te kabul edildi ve 1960’a dek Omsk’ta üretildi; Kubinka Tank Müzesi’ndeki levhaya göre 857 adet yapıldı. Üstü açık taretinde, S-60 topunun otomatiğini kullanan iki 57 mm’lik S-68 topu vardır; mürettebat altı kişidir. Radarı olmadığı için yalnız gündüz ve iyi görüşte etkiliydi; 1960’ların ortasından sonra Sovyet ordusunda yerini radarlı ZSU-23-4 Şilka aldı.',
+      'The ZSU-57-2 (factory name Object 500) is a self-propelled anti-aircraft gun derived from the T-54 tank by the design bureau of Plant No. 174 in Omsk under I. S. Bushnev. It was adopted in February 1955 and built in Omsk until 1960; according to the plaque at the Kubinka Tank Museum, 857 were made. Its open-topped turret holds two 57 mm S-68 guns that use the automatic mechanism of the S-60 gun, and its crew is six. Having no radar, it was effective only by day and in good visibility; from the mid-1960s the Soviet army replaced it with the radar-equipped ZSU-23-4 Shilka.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('174 numaralı fabrikanın tasarım bürosu, Omsk (baş tasarımcı I. S. Buşnev); toplar: NII-58', 'Design bureau of Plant No. 174, Omsk (chief designer I. S. Bushnev); guns: NII-58') },
+      { k: KV.service, v: t('14 Şubat 1955’te kabul edildi', 'Adopted on 14 February 1955') },
+      { k: KV.gun, v: t('2 × 57 mm S-68 (S-60’ın otomatiğiyle), üstü açık tarette', '2 × 57 mm S-68 (with the S-60’s automatic mechanism) in an open-topped turret') },
+      { k: KV.shell, v: t('Yaklaşık 2,8 kg parçalı-izli, kendini imha eden', 'About 2.8 kg fragmentation-tracer, self-destroying') },
+      { k: KV.mv, v: t('Yaklaşık 1.000 m/sn', 'About 1,000 m/s') },
+      { k: KV.rate, v: t('İki namluda dakikada 200–240 (seri)', '200–240 rounds per minute from both barrels (cyclic)') },
+      { k: KV.ammo, v: t('300 mermi (4’lük taraklar)', '300 rounds (4-round clips)') },
+      { k: KV.engine, v: t('V-54, V12 dizel (520 bg)', 'V-54 V12 diesel engine (520 hp)') },
+      { k: KV.sight, v: t('Önlemeyi hesaplayan otomatik uçaksavar nişangâhı (5,5 km’ye dek); radar yok', 'Automatic lead-computing anti-aircraft sight (to 5.5 km); no radar') },
+      { k: KV.crew, v: t('6', '6') },
+      { k: KV.built, v: t('857 (Omsk, 1955–1960)', '857 (Omsk, 1955–1960)') },
+    ],
+    sections: [
+      {
+        h: t('T-54’ün gövdesinde', 'On a T-54 hull'),
+        p: [
+          t(
+            'Gövde T-54’ün hafifletilmiş bir biçimidir: yanda beş yerine dört yürüyüş tekeri vardır ve zırh 8–15 mm’ye inmiştir; bu kalınlık tüfek mermisine ve küçük parçalara karşı korur. 520 beygirlik V-54 dizel motoru 28 tonluk aracı yolda 50 km/sa’e çıkarır. Taret ince levhalardan kaynaklı, üstü açık büyük bir kutudur; arka duvarı topları değiştirmek için sökülebilir.',
+            'The hull is a lightened form of the T-54’s: it has four road wheels a side instead of five, and its armour is reduced to 8–15 mm, enough against rifle bullets and small splinters. The 520 hp V-54 diesel takes the 28-tonne vehicle to 50 km/h on roads. The turret is a large open-topped box welded from thin plates; its rear wall can be removed to change the guns.',
+          ),
+        ],
+      },
+      {
+        h: t('İki 57 mm, elle dolum', 'Two 57 mm guns, loaded by hand'),
+        p: [
+          t(
+            'İki S-68 topu, S-60’ın otomatiğinin ayna simetrik iki biçimidir ve iki namludan dakikada 200–240 mermi atar. İki dolduran mermileri 4’lük taraklarla elle sürer; boş kovanlar ve taraklar taretin arkasındaki bir ağızdan, taşıyıcıyla dışarıdaki tel sepete düşer. Araç 300 mermi taşır; bu, iki-üç dakikalık sürekli ateşe yeter.',
+            'The two S-68 guns are mirror-image forms of the S-60’s automatic mechanism and fire 200–240 rounds a minute from both barrels. Two loaders feed the rounds by hand in 4-round clips; spent cases and empty clips leave through a port in the turret rear and drop by conveyor into an outside wire basket. The vehicle carries 300 rounds, enough for two to three minutes of continuous fire.',
+          ),
+          t(
+            'Nişancı, hedefin hızına ve dalış açısına göre önleme açısını kendisi hesaplayan otomatik bir nişangâhla nişan alır; nişangâh 5,5 km eğik menzile dek çalışır. Radar ve hesaplayıcı olmadığı için gece ve bulutlu havada etkisi azdı.',
+            'The gunner aims with an automatic sight that works out the lead from the target’s speed and dive angle; it works out to 5.5 km slant range. With no radar or director, the vehicle was of little use at night or in cloud.',
+          ),
+        ],
+      },
+      {
+        h: t('Kullananlar', 'Users'),
+        p: [
+          t(
+            'Sovyet ordusunda tank alaylarının uçaksavar bataryalarına dörder araç olarak verildi. Doğu Almanya, Polonya, Macaristan, Romanya, Bulgaristan, Finlandiya, Yugoslavya, Mısır, Suriye, Irak, İran ve Kuzey Vietnam da kullandı; çatışmalarda çoğu kez yer hedeflerine karşı da ateş etti.',
+            'In the Soviet army it was issued in fours to the anti-aircraft batteries of tank regiments. East Germany, Poland, Hungary, Romania, Bulgaria, Finland, Yugoslavia, Egypt, Syria, Iraq, Iran and North Vietnam also used it, and in combat it often fired at ground targets as well.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 4’lük taraklarla beslenir; sekiz mermide bir, dolduranlar yeni tarakları sürerken kısa bir ara olur. Taret her yöne döner ve namlular her yönde yataydan 5° aşağıya iner. Radarı olmadığı için hedefi ancak görüşte bulur.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are fed with 4-round clips, with a short pause every eight rounds while the loaders drop in fresh clips. The turret turns in every direction and the barrels depress 5° below the horizontal all round. Having no radar, it finds targets only by sight.',
+      ),
+    ],
+  },
+  {
+    id: 'zsu234',
+    name: t('ZSU-23-4M2 Şilka', 'ZSU-23-4M2 Shilka'),
+    summary: t(
+      'Döner taretinde dört 23 mm’lik 2A7 topu taşıyan Sovyet kundağı motorlu uçaksavarı; M2, Afganistan’daki dağ savaşı için radarı sökülüp mermisi artırılan biçimdir.',
+      'A Soviet self-propelled anti-aircraft gun with four 23 mm 2A7 guns in a rotating turret; the M2 is the version adapted for mountain warfare in Afghanistan, with its radar removed and more ammunition.',
+    ),
+    lead: t(
+      'ZSU-23-4 Şilka, Mıtişçi’deki OKB-40’ta N. A. Astrov’un yönetiminde geliştirildi ve 5 Eylül 1962’de kabul edildi; adını Şilka ırmağından alır. 1964–1982 arasında yaklaşık 6.500 adet yapıldı. Hafif zırhlı GM-575 şasisi üstündeki kapalı taretinde dört 23 mm’lik sıvı soğutmalı 2A7 topu, RPK-2 Tobol radarı ve nişan hesaplayıcısı vardı; dört namludan dakikada en az 3.400 mermi atıyordu. M2 biçimi Afganistan’daki savaş sırasında dağlık arazide kullanılmak üzere değiştirildi: radar ve hesaplayıcı söküldü, yerlerine fazladan mermi kondu, zırh güçlendirildi ve gece yer hedeflerine ateş için gece görüş aygıtı eklendi.',
+      'The ZSU-23-4 Shilka was developed at OKB-40 in Mytishchi under N. A. Astrov and adopted on 5 September 1962; it is named after the Shilka river. About 6,500 were built between 1964 and 1982. Its enclosed turret on the lightly armoured GM-575 chassis held four liquid-cooled 23 mm 2A7 guns, an RPK-2 Tobol radar and a fire-control computer, and the four barrels fired at least 3,400 rounds a minute. The M2 version was modified during the war in Afghanistan for use in mountain terrain: the radar and computer were removed and extra ammunition took their place, the armour was reinforced, and night-vision equipment was added for firing at ground targets at night.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('OKB-40, Mıtişçi (baş tasarımcı N. A. Astrov); toplar: TsKB-14, Tula (N. M. Afanasyev)', 'OKB-40, Mytishchi (chief designer N. A. Astrov); guns: TsKB-14, Tula (N. M. Afanasyev)') },
+      { k: KV.service, v: t('5 Eylül 1962’de kabul edildi (temel araç)', 'Adopted on 5 September 1962 (base vehicle)') },
+      { k: KV.gun, v: t('4 × 23 mm 2A7, AZP-23 “Amur” dörtlü düzeninde, kapalı tarette', '4 × 23 mm 2A7 in the AZP-23 “Amur” quad mount, in an enclosed turret') },
+      { k: KV.round, v: SOV_23_ROUND },
+      { k: KV.shell, v: SOV_23_SHELL },
+      { k: KV.mv, v: t('Yaklaşık 950–980 m/sn', 'About 950–980 m/s') },
+      { k: KV.rate, v: t('Dört namluda dakikada en az 3.400', 'At least 3,400 rounds per minute from four barrels') },
+      { k: KV.ammo, v: t('Bantla 2.000 mermi (M2’de 3.000–4.000)', '2,000 rounds in belts (3,000–4,000 in the M2)') },
+      { k: KV.engine, v: t('V-6R, 6 silindirli dizel (280 bg); ayrıca gaz türbinli jeneratör', 'V-6R six-cylinder diesel (280 hp), plus a gas-turbine generator') },
+      { k: KV.sight, v: t('M2: optik nişangâh ve gece görüş aygıtı; radar ve hesaplayıcı söküldü', 'M2: optical sight and night-vision equipment; radar and computer removed') },
+      { k: KV.crew, v: t('4', '4') },
+      { k: KV.built, v: t('Yaklaşık 6.500 Şilka (1964–1982)', 'About 6,500 Shilkas (1964–1982)') },
+    ],
+    sections: [
+      {
+        h: t('GM-575 şasisinde', 'On the GM-575 chassis'),
+        p: [
+          t(
+            'Gövde 9–15 mm’lik çelik levhalardan kaynaklıdır; tüfek mermisine ve küçük parçalara karşı korur. Yanda altı yürüyüş tekeri burulma çubuklarına bağlıdır, zincir dişlisi arkadadır. 280 beygirlik V-6R dizel motoru aracı yolda 50 km/sa’e çıkarır; taretin aygıtlarını gaz türbinli bir jeneratör besler.',
+            'The hull is welded from 9–15 mm steel plates, enough against rifle bullets and small splinters. Six road wheels a side are carried on torsion bars, and the drive sprocket is at the rear. The 280 hp V-6R diesel takes the vehicle to 50 km/h on roads, and a gas-turbine generator powers the turret’s equipment.',
+          ),
+        ],
+      },
+      {
+        h: t('Dört top', 'Four guns'),
+        p: [
+          t(
+            'Dört 2A7 topu birlikte, çift çift ya da tek tek ateş edebilir. Hızlı uçaklara namlu başına 3–5 mermilik, helikopterlere 5–10 mermilik kısa seriler atılır; seriler arasında 2–3 saniye ara verilir. Bantlarda üç parçalı-tahrip mermisine bir zırh delici mermi düşer; temel araç 2.000 mermi taşır.',
+            'The four 2A7 guns can fire together, in pairs or singly. Fast aircraft are engaged with short bursts of 3–5 rounds per barrel and helicopters with 5–10, with 2–3 seconds between bursts. The belts hold one armour-piercing round for every three high-explosive rounds, and the base vehicle carries 2,000 rounds.',
+          ),
+        ],
+      },
+      {
+        h: t('M2: dağlar için', 'M2: for the mountains'),
+        p: [
+          t(
+            'Afganistan’daki savaşta Şilka çoğu kez piyadeyi desteklemek için yer hedeflerine karşı kullanıldı; topları açıktaki askerlere ve kerpiç yapılara etkiliydi. M2’de radar ve hesaplayıcı söküldü, radarın yeri yuvarlak bir kapakla kapatıldı; boşalan yere fazladan mermi kondu, zırh güçlendirildi, gece ateşi için gece görüş aygıtı eklendi. Böylece araç uçaklara karşı yalnız optik nişangâhla ateş edebiliyordu.',
+            'In the war in Afghanistan the Shilka was often used to support infantry against ground targets; its guns were effective against troops in the open and mud-brick buildings. In the M2 the radar and computer were removed and the radar’s place was closed with a round cover; extra ammunition took the freed space, the armour was reinforced, and night-vision equipment was added for night firing. Against aircraft the vehicle could then fire only with its optical sight.',
+          ),
+        ],
+      },
+      {
+        h: t('Kullananlar', 'Users'),
+        p: [
+          t(
+            'Sovyet ordusunda kara kuvvetlerinin alay hava savunmasında kullanıldı; yaklaşık 2.500’ü 23 ülkeye satıldı. Yerini sonradan top ve füzeli 2K22 Tunguska aldı, ama birçok orduda hâlâ kullanılıyor.',
+            'In the Soviet army it served in regimental air defence of the ground forces, and about 2,500 were exported to 23 countries. It was later succeeded by the gun-and-missile 2K22 Tunguska, but many armies still use it.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. Dört top kısa serilerle ateş eder; 200 mermide bir 4 saniye ara verir. Kapalı taret hızlı döner (saniyede 70°) ve namlular her yönde yataydan 4° aşağıya iner. Radarı söküldüğü için hedefi ancak görüşte bulur; bataryada atış radarı yoksa mermileri radarla nişan alan silahlarınkinden daha çok dağılır.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The four guns fire in short bursts, pausing for 4 seconds every 200 rounds. The enclosed turret turns fast (70° a second) and the barrels depress 4° below the horizontal all round. With its radar removed it finds targets only by sight, and unless the battery has a gun-laying radar its shells scatter more than those of radar-aimed weapons.',
+      ),
+    ],
+  },
+  {
+    id: 'btrzd',
+    name: t('BTR-ZD Skrejet', 'BTR-ZD Skrezhet'),
+    summary: t(
+      'Hava indirme birliklerinin BTR-D zırhlı taşıyıcısının tavanına kurulmuş, iki 23 mm’lik topu olan ZU-23-2: paraşütçülerle birlikte giden hafif uçaksavar.',
+      'A ZU-23-2 twin 23 mm gun mounted on the roof of the airborne forces’ BTR-D armoured carrier: light anti-aircraft cover that travels with paratroopers.',
+    ),
+    lead: t(
+      'BTR-D, Volgograd Traktör Fabrikası’nın BMD-1 hava indirme savaş aracından türettiği taretsiz zırhlı taşıyıcıdır: gövdesi bir teker çifti uzatıldı, alüminyum zırhlıdır, yüzer ve paraşütle atılabilir; 1974’ten yapıldı ve ihraç edilmedi. Düz tavanına ZU-23-2 kurulan araçlara BTR-ZD denir. Top kendi alt arabasıyla, tekerlekleri sökülüp üç krikosuyla tavandaki ayaklara oturtulur ve gergi çubuklarıyla gövdeye bağlanır. 1960’ta kabul edilen ZU-23-2’nin iki 2A14 topu dakikada 2.000 mermi atabilir; iki nişancı tepede açıkta oturur.',
+      'The BTR-D is a turretless armoured carrier that the Volgograd Tractor Plant derived from the BMD-1 airborne fighting vehicle: its hull was lengthened by one pair of road wheels, it has aluminium armour, it floats and it can be dropped by parachute; it was built from 1974 and never exported. Vehicles with a ZU-23-2 on their flat roof are called BTR-ZD. The gun sits on its own lower carriage with the wheels removed, resting on its three jacks on pads on the roof and tied to the hull with tension rods. The ZU-23-2, adopted in 1960, has two 2A14 guns that can fire 2,000 rounds a minute; its two gunners sit in the open on top.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('Volgograd Traktör Fabrikası (BTR-D); top: TsKB-14, Tula', 'Volgograd Tractor Plant (BTR-D); gun: TsKB-14, Tula') },
+      { k: KV.service, v: t('BTR-D 1974’ten; ZU-23-2 22 Mart 1960’ta kabul edildi', 'BTR-D from 1974; ZU-23-2 adopted on 22 March 1960') },
+      { k: KV.gun, v: t('ZU-23-2 (2 × 23 mm 2A14), tavanda tekerleksiz', 'ZU-23-2 (2 × 23 mm 2A14), on the roof without its wheels') },
+      { k: KV.round, v: SOV_23_ROUND },
+      { k: KV.shell, v: SOV_23_SHELL },
+      { k: KV.mv, v: t('980 m/sn', '980 m/s') },
+      { k: KV.rate, v: t('İki namluda dakikada 2.000 (seri), 400 (pratik)', '2,000 rounds per minute from two barrels (cyclic), 400 (practical)') },
+      { k: KV.ammo, v: t('50 mermilik kutularda bantla', 'Belts in 50-round boxes') },
+      { k: KV.engine, v: t('5D20, V6 dizel (240 bg)', '5D20 V6 diesel engine (240 hp)') },
+      { k: KV.sight, v: t('ZAP-23 uçaksavar nişangâhı ve yer hedefleri için T-3 dürbünü; radar yok', 'ZAP-23 anti-aircraft sight and a T-3 telescope for ground targets; no radar') },
+      { k: KV.crew, v: t('Araçta 3 kişi; topu iki nişancı kullanır', '3 crew in the vehicle; two gunners work the gun') },
+      { k: KV.built, v: t('Rusya’da 2024’te 150 (Military Balance)', '150 in Russian service in 2024 (Military Balance)') },
+    ],
+    sections: [
+      {
+        h: t('Paraşütçülerin taşıyıcısı', 'The paratroopers’ carrier'),
+        p: [
+          t(
+            'BTR-D, BMD-1’in gövdesinin 483 mm uzatılmış ve taretsiz bırakılmış biçimidir; yanda altı yürüyüş tekeri ve ayarlanabilir hidropnömatik süspansiyonu vardır, yerden yüksekliği 100 ile 450 mm arasında değiştirilebilir. 240 beygirlik 5D20 dizel motoru 8 tonluk aracı yolda 60 km/sa’e çıkarır; suda iki su jetiyle yüzer. Zırhı ince alüminyumdur ve yalnız tüfek mermisine ve küçük parçalara karşı korur.',
+            'The BTR-D is the BMD-1’s hull lengthened by 483 mm and left without a turret; it has six road wheels a side on adjustable hydropneumatic suspension, so its ground clearance can be set between 100 and 450 mm. The 240 hp 5D20 diesel takes the 8-tonne vehicle to 60 km/h on roads, and it swims with two water jets. Its thin aluminium armour stops only rifle bullets and small splinters.',
+          ),
+        ],
+      },
+      {
+        h: t('Tavanda ZU-23-2', 'A ZU-23-2 on the roof'),
+        p: [
+          t(
+            'ZU-23-2 tavana tekerlekleri sökülmüş olarak kurulur: alt arabanın üç krikosu tavandaki ayaklara oturur, gergi çubukları gövdedeki kulaklara bağlanır. İki nişancı topun arkasındaki oturaklarda açıkta oturur; soldaki nişancı ZAP-23 nişangâhıyla uçaklara, üstündeki T-3 dürbünüyle yer hedeflerine nişan alır. Her top 50 mermilik bir kutudan beslenir; dolu kutu 35,5 kg’dır ve birkaç saniyede değiştirilir.',
+            'The ZU-23-2 is mounted on the roof with its wheels removed: the three jacks of the lower carriage rest on pads on the roof and tension rods tie it to lugs on the hull. The two gunners sit in the open on seats behind the guns; the left one aims at aircraft with the ZAP-23 sight and at ground targets with the T-3 telescope fitted on top of it. Each gun feeds from a 50-round box; a full box weighs 35.5 kg and is changed in a few seconds.',
+          ),
+        ],
+      },
+      {
+        h: t('Kullananlar', 'Users'),
+        p: [
+          t(
+            'BTR-ZD’ler Sovyet, sonra Rus hava indirme birliklerinde kullanıldı; uçaklara karşı olduğu kadar yer hedeflerine ateş desteğinde de yararlı oldu. Rusya’nın 2024’te 150 BTR-ZD’si vardı.',
+            'BTR-ZDs served with the Soviet and then Russian airborne forces, and proved useful as much for fire support against ground targets as against aircraft. Russia had 150 BTR-ZDs in 2024.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 50’lik kutulardan beslenir; 100 mermide bir, kutular değişirken 9 saniye susar. Top her yöne döner ve namlular her yönde yataydan 10° aşağıya iner. Nişancılar tavanda kalkansız oturduğu için hasar alan bataryada ilk susan silahlardandır.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns feed from 50-round boxes and fall silent for 9 seconds every 100 rounds while the boxes are changed. The gun turns in every direction and the barrels depress 10° below the horizontal all round. With its gunners sitting unshielded on the roof, it is among the first weapons to fall silent when its battery is hit.',
       ),
     ],
   },

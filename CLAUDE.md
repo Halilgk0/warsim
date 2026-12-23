@@ -526,7 +526,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Wirbelwind
         (onarılmış Ausf. H gövdesi, Zimmerit yalnız gövdede) ve Kugelblitz (Ausf. J; ortak Panzer IV `toplar/_pz4.py`, farklar `Spec`
         seçenekleriyle): Wirbelwind her yönde −4°, Kugelblitz önde ve yanlarda −7°, ön köşelerde ve arkada −4,5 … −6°. Sd.Kfz. 6/2
-        (ikinci seri, kare telli kapaklar dışa yatık, 1941–42 Dunkelgrau; ortak yarı paletli yürüyüş takımı `toplar/_dhalb.py`): her yönde −8°. Hangar
+        (ikinci seri, kare telli kapaklar dışa yatık, 1941–42 Dunkelgrau; ortak yarı paletli yürüyüş takımı `toplar/_dhalb.py`): her yönde −8°. ZSU-57-2 (Omsk
+        üretimi, tek parça taret), ZSU-23-4M2 Şilka (radarı sökülmüş M2: silah tablosunda `radar` yok) ve BTR-ZD (BTR-D tavanında
+        tekerleksiz ZU-23-2; nişancılar açıkta, koruma 0; kabul yılı 1984 tahmin) ortak Sovyet yürüyüş takımı `toplar/_sovpalet.py` ile:
+        her yönde −5°, −4° ve −10°. Hangar
         uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).

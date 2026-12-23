@@ -550,29 +550,51 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 3.05, medium: false, cost: 3700, slew: 50,
     vehicle: { hull: 'BTR-152', drive: 'teker', armor: 1, armorMm: 13.5, weight: 9.9, speed: 65, length: 6.83, width: 2.32, height: 2.6 },
   },
+  // BTR-ZD "Skrejet" (ru.wiki BTR-D ve ZU-23-2; pvo.guns.ru; Military Balance 2024): BTR-D'nin (BMD-1'den, alüminyum zırh, 1974'ten) tavanına
+  // tekerleksiz ZU-23-2: 2 × 2A14, iki namluda 2.000 /dk (pratik 400), 50'lik kutular, 980 m/sn; eğik menzil 2.500 m, yükseklik 1.500 m;
+  // −10…+90°; ZAP-23 nişangâhı. BTR-D 8,0 t + tekersiz ZU ≈ 8,8 t (tahmin); 5,883 × 2,63 m, yolda 60 km/sa; yükseklik belgesiz (modelde
+  // nişangâh çerçevesi 3,0 m). Kabul yılı bulunamadı: 1984 tahmin (fotoğraflar 1980'lerden). Koruma 0: nişancılar tavanda kalkansız, açıkta.
   btrzd: {
     id: 'btrzd', name: 'BTR-ZD', short: '2×23 mm', requires: 'av_btrzd', range: 2500, ceiling: 1500, cls: 'hafif', barrels: 2,
-    desc: L('Hava indirme zırhlısı BTR-D’nin üstünde ZU-23-2 ikiz 23 mm topu.', 'A ZU-23-2 twin 23 mm gun on top of the BTR-D airborne carrier.'),
+    desc: L(
+      'Hava indirme birliklerinin BTR-D zırhlı taşıyıcısının tavanına tekerlekleri sökülerek kurulan ZU-23-2 ikiz 23 mm topu (“Skrejet”). Araç paraşütle atılabilir ve yüzer; iki nişancı topun arkasında açıkta oturur.',
+      'A ZU-23-2 twin 23 mm gun mounted, wheels removed, on the roof of the airborne forces’ BTR-D armoured carrier (the “Skrezhet”). The vehicle can be dropped by parachute and swims; its two gunners sit in the open behind the guns.',
+    ),
     origin: 'Sovyetler Birliği', year: 1984, bore: 23, shellKg: 0.19, mag: 100, reload: 9, crew: 4,
     rate: 33, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 3.5, medium: false, cost: 5600, slew: 45,
-    vehicle: { hull: 'BTR-D', drive: 'palet', armor: 1, armorMm: 15, weight: 8.5, speed: 61, length: 5.88, width: 2.63, height: 2.3 },
+    vehicle: { hull: 'BTR-D', drive: 'palet', armor: 0, armorMm: 15, weight: 8.8, speed: 60, length: 5.88, width: 2.63, height: 3 },
   },
+  // ZSU-57-2 (ru.wiki; Kubinka Tank Müzesi levhası; Rusça teknik kaynaklar; ayrıntı modelcinin veri dosyasında): T-54'ten türetilmiş
+  // hafif gövde (yanda dört teker, 8–15 mm), üstü açık taret, 2 × S-68 (S-60 otomatiği); 4'lük tarak, 300 mermi; 2,8 kg OR-281, 1.000 m/sn;
+  // namlu başına 100–120 /dk; −5…+85°, elektrikli 36°/sn; otomatik nişangâh 5.500 m'ye dek, radar yok; etkili tavan 4.000–4.500 m.
+  // 28,1 t, toplar önde 8,46 × 3,27 × 2,71 m (modelde taret üstü 2,38 m, tekere göre ölçü; belgelenen değer kalır). Kabul 14 Şubat 1955,
+  // Omsk 1955–1960, 857 adet (İngilizce Vikipedi'nin 2.023'ü kuşkulu).
   zsu57: {
     id: 'zsu57', name: 'ZSU-57-2', short: '2×57 mm', requires: 'av_zsu57', range: 5500, ceiling: 4000, cls: 'orta', barrels: 2, clip: true,
-    desc: L('T-54 parçalarıyla kurulan gövdede üstü açık tarette iki 57 mm S-68.', 'Two 57 mm S-68 guns in an open-topped turret on a hull built from T-54 parts.'),
+    desc: L(
+      'T-54’ten türetilmiş hafifletilmiş gövdede, üstü açık büyük tarette iki 57 mm S-68. İki dolduran 4’lük tarakları elle sürer; radarı yoktur, nişancı önlemeyi hesaplayan otomatik bir nişangâhla nişan alır.',
+      'Two 57 mm S-68 guns in a large open-topped turret on a lightened hull derived from the T-54. Two loaders feed 4-round clips by hand; there is no radar, and the gunner aims with an automatic lead-computing sight.',
+    ),
     origin: 'Sovyetler Birliği', year: 1955, bore: 57, shellKg: 2.8, mag: 8, reload: 1.43, crew: 6,
     rate: 4, muzzleVel: 1000, damage: 45, dispersion: 0.007, kind: 'tracer', burstRadius: 14, caliber: 'cannon',
     installTime: 20, rank: 5.45, medium: true, cost: 9200, slew: 36,
-    vehicle: { hull: L('T-54 parçalarıyla', 'T-54 based'), drive: 'palet', armor: 1, armorMm: 15, weight: 28.1, speed: 50, length: 8.46, width: 3.27, height: 2.75, built: 2023 },
+    vehicle: { hull: L('T-54 parçalarıyla', 'T-54 based'), drive: 'palet', armor: 1, armorMm: 15, weight: 28.1, speed: 50, length: 8.46, width: 3.27, height: 2.71, built: 857 },
   },
+  // ZSU-23-4M2 "Şilka" (ru.wiki: Şirokorad 1998 ve Tihonov 2010'a dayanarak; en.wiki; Rusça teknik kaynaklar): GM-575 şasisi, kapalı taret,
+  // 4 × 2A7 (AZP-23 "Amur"), dört namluda en az 3.400 /dk; 23 × 152 mm, ~950–980 m/sn (ZU-23-2'nin değeri); eğik menzil 2.500 m, yükseklik
+  // 1.500 m'ye dek; −4…+85°. M2: Afganistan için RPK-2 radarı ve hesaplayıcı söküldü (optik nişangâh, gece görüş aygıtı), mermi 2.000 → 3.000–
+  // 4.000: radar bayrağı yok. Yıl 1978 yalnız en.wiki'den. 19–21 t, 6,495 × 3,075 × 2,644 m (radar yatıkken; M2'de radar yok), 9–15 mm.
   zsu234: {
-    id: 'zsu234', name: 'ZSU-23-4M2', short: '4×23 mm', requires: 'av_zsu234', range: 2500, ceiling: 2000, cls: 'hafif', barrels: 4, radar: true,
-    desc: L('Kapalı tarette dört 23 mm top ve atış kontrol radarı ("Şilka").', 'Four 23 mm cannons and a fire-control radar in an enclosed turret (the "Shilka").'),
+    id: 'zsu234', name: 'ZSU-23-4M2', short: '4×23 mm', requires: 'av_zsu234', range: 2500, ceiling: 1500, cls: 'hafif', barrels: 4,
+    desc: L(
+      'Kapalı tarette dört 23 mm 2A7 topu taşıyan “Şilka”nın Afganistan’ın dağları için değiştirilen biçimi. Radarı ve hesaplayıcısı sökülmüş, yerine fazladan mermi konmuştur; uçaklara optik nişangâhla ateş eder.',
+      'The version of the “Shilka”, with four 23 mm 2A7 cannons in an enclosed turret, adapted for the mountains of Afghanistan. Its radar and computer were removed to make room for more ammunition; it engages aircraft with an optical sight.',
+    ),
     origin: 'Sovyetler Birliği', year: 1978, bore: 23, shellKg: 0.19, mag: 200, reload: 4, crew: 4,
     rate: 56.7, muzzleVel: 970, damage: 8.8, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 3.85, medium: false, cost: 9800, slew: 70,
-    vehicle: { hull: 'GM-575', drive: 'palet', armor: 2, armorMm: 15, weight: 21, speed: 50, length: 6.54, width: 3.13, height: 3.8 },
+    vehicle: { hull: 'GM-575', drive: 'palet', armor: 2, armorMm: 15, weight: 21, speed: 50, length: 6.5, width: 3.08, height: 2.64 },
   },
 };
 

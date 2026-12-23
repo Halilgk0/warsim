@@ -146,6 +146,9 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   wirbelwind: 'flakpanzer-iv-wirbelwind',
   kugelblitz: 'flakpanzer-iv-kugelblitz',
   sdkfz62: 'sdkfz-6-2',
+  zsu57: 'zsu-57-2',
+  zsu234: 'zsu-23-4m2-shilka',
+  btrzd: 'btr-zd-skrezhet',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';
