@@ -394,7 +394,6 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // Silah verisi topunkiyle aynı kurallarla (kaynaklar her girişin üstünde); hasar mermi kütlesiyle öteki topların eğrisinden. Uzun
   // kayışlı ya da çok namlulu silahta `mag` bir seri, `reload` seriler arası nişan düzeltme ve kutu değişimi: pratik hız (oyun
   // dengesi, kaynaklı pratik hıza yakın). Kurulum: araç siperine girer, top gibi sökülüp takılmaz (kısa). Ağaçtaki sıra güce göre.
-  // TASLAK: değerler ajanların kaynak dosyalarıyla (scratchpad arac/veri) denetlenecek
   // M13 (TM 9-710, 23 Şubat 1944: ölçü tablosu s. 20–21, §3i, §183; AFV Database "Multiple Gun Motor Carriage M13"): M3 yarı paletlide
   // Maxson M33 tareti, iki M2 HB, tüfek başına 400–500/dk seri (oyunda M2'ninki), her tüfeğe 200'lük sandık; elektrikle 0–55°/sn
   // (AFV Database 60), +90° … −10°. 18.500 lb, 256 × 77⅞ in; yükseklik 88 in (TM ve AFV Database; tareti saymıyor görünür). Zırh
@@ -559,13 +558,25 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 20, rank: 3.6, medium: false, cost: 5800, slew: 25,
     vehicle: { hull: 'Panzer IV', drive: 'palet', armor: 2, armorMm: 80, weight: 23, speed: 38, length: 5.92, width: 2.95, height: 2.4 },
   },
+  // GAZ-MM (72-K) (ru.wiki ve en.wiki 72-K, ru.wiki ГАЗ-ММ ve ГАЗ-АА; wio.ru "Soviet self-propelled flak"): 1940'ta kabul edilen 25 mm
+  // 72-K'nın ilk topları 1941'de, dört tekerli arabaları yetişmediği için kamyonlara ve zırhlı trenlere kuruldu (en.wiki; ru.wiki: topun
+  // dönen kısmı). GAZ-MM'li biçim Kolomna lokomotif fabrikasında, fabrika taşınınca Aralık 1941'de biterek ~200 (ru.wiki, wio.ru; sayı
+  // yaklaşık, `built` yazılmadı). Kurulumun çizimi yok: masa, yükseklik ve dönüş ekseninin yeri savaş fotoğraflarından. 72-K: 7'lik
+  // tarak, dakikada 240 (pratik hız belgesiz; oyunda tarak arası 1,5 sn, dakikada ~130), OZR-132 0,288 kg, 910 m/sn; alçak uçan uçağa
+  // 2.400 m'ye ve 2.000 m yüksekliğe dek; −10…+85°, el çarkıyla (dönüş hızı belgesiz); 6 kişi; kalkan 1943'ten sonra, bu araçta yok.
+  // GAZ-MM: 50 bg, 70 km/sa, 1,5 t yük, boş 1,75 t (savaş ağırlığı belgesiz: yükle ~3,3 t); 5,25 × 2,04 m (ГАЗ-ММ; ГАЗ-АА'da 5,335);
+  // yükseklik belgesiz (modelde 2,81 m). Ölü bölge Blender modelinden: tam önde namlu kabin tavanındaki desteğe oturur (−7,3°), ±15°'ye
+  // dek kabin tavanının ön kenarı (−8,4 … −9,1°), başka her yönde −10°.
   gazmm: {
     id: 'gazmm', name: 'GAZ-MM (72-K)', short: '25 mm', requires: 'av_gazmm', range: 2400, ceiling: 2000, cls: 'hafif', clip: true,
-    desc: L('1,5 tonluk GAZ-MM kamyonunun kasasında 25 mm 72-K otomatik topu.', 'A 25 mm 72-K automatic gun on the bed of a 1.5-tonne GAZ-MM truck.'),
+    desc: L(
+      '1,5 tonluk GAZ-MM kamyonunun kasasında 25 mm 72-K otomatik topu. 1941’de topun dört tekerli arabaları yetişmeyince ilk toplar kamyonlara kuruldu; GAZ-MM’lere yaklaşık 200 top kondu.',
+      'A 25 mm 72-K automatic gun on the bed of a 1.5-tonne GAZ-MM truck. In 1941 the gun’s four-wheeled carriages were not ready, so the first guns went onto trucks; about 200 were mounted on GAZ-MMs.',
+    ),
     origin: 'Sovyetler Birliği', year: 1941, bore: 25, shellKg: 0.288, mag: 7, reload: 1.5, crew: 6,
     rate: 4, muzzleVel: 910, damage: 12, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 2.6, medium: false, cost: 2200, slew: 30,
-    vehicle: { hull: 'GAZ-MM', drive: 'teker', armor: 0, weight: 3.3, speed: 70, length: 5.33, width: 2.04, height: 2.5 },
+    vehicle: { hull: 'GAZ-MM', drive: 'teker', armor: 0, weight: 3.3, speed: 70, length: 5.25, width: 2.04, height: 2.81 },
   },
   // BTR-152A (ru.wiki БТР-152; Kochnev, "Avtomobili Sovetskoy Armii 1946–1991"; weaponsystems.net; ru.wiki KPV ve 14,5 × 114 mm): ZiS'in
   // BTR-152'sinin açık bölmesinde ZTPU-2 (2 × KPV); 1951'de kabul, 1952–1955'te 719 adet. 8,6 t, 6,55 × 2,32 m; yükseklik 2,36 tek kaynakta

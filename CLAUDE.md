@@ -545,6 +545,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         sınıf uçak katalogunun MG 151/15'iyle aynı. Flakpanzer I (taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcısı, 1941 yazı, yan levhalar
         atıştaki gibi yatık, tek renk RAL 7021; gövde `toplar/_pz1.py`, top `aa20.py`'den 0,865 m yükseltilip standart kalkanla `flakpz1.py`'de;
         `_pz1.py` parçalardan üretilmişti, artık kendisi esas): her yönde −20°. Kaynaktaki yükseklik 1,97 m, modelde kalkanın üstü 2,26 m.
+        GAZ-MM (72-K) (1941, metal kabin, kasanın yan kapakları yatık, 4BO; kurulumun çizimi yok, masa ve dönüş ekseninin yeri savaş
+        fotoğraflarından; `toplar/gazmm.py` ve `_gazmm_*.py`, yardımcıları `_btr152.py`'den): tam önde namlu kabin tavanındaki desteğe
+        oturur (−7,3°), ±15°'ye dek kabin tavanının ön kenarı (−8,4 … −9,1°), başka her yönde −10°. Il-2 taarruzunda BTR-152A ve
+        BTR-152D'den çok düşürür (25 mm zırhlı uçağa etkili), Ju 87'ye karşı onlardan az isabet alır: sırası ikisinin arası.
         Hangar uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).

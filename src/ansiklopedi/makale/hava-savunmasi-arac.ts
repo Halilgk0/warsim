@@ -1063,4 +1063,67 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       ),
     ],
   },
+  {
+    id: 'gazmm',
+    name: t('GAZ-MM (72-K)', 'GAZ-MM (72-K)'),
+    summary: t(
+      'GAZ-MM kamyonunun kasasında 25 mm 72-K otomatik topu: 1941’de topun arabaları yetişmeyince kamyonlara kurulan, yaklaşık 200 tanelik kendinden yürüyen uçaksavar.',
+      'A 25 mm 72-K automatic gun on the bed of a GAZ-MM truck: about 200 of these self-propelled anti-aircraft guns were mounted on trucks in 1941, when the gun’s carriages were not ready.',
+    ),
+    lead: t(
+      '72-K, Sovyetlerin 1940’ta kabul ettiği 25 mm otomatik uçaksavar topudur. İlk toplar 1941’de yapıldığında onları taşıyacak dört tekerli arabalar henüz hazır değildi; toplar bunun yerine kamyonlara kuruldu ve hareketliliği kamyon sağladı. 1941’de 1,5 tonluk GAZ-MM kamyonlarına yaklaşık 200 top kuruldu: topun dönen kısmı, yani tablası, yanakları, beşiği ve namlusu, kasanın tabanına oturtuldu.',
+      'The 72-K is a 25 mm automatic anti-aircraft gun adopted by the Soviet Union in 1940. When the first guns were made in 1941, the four-wheeled carriages meant to carry them were not ready, so the guns were mounted on trucks instead, which gave them their mobility. In 1941 about 200 guns went onto 1.5-tonne GAZ-MM trucks: the rotating part of the gun, its turntable, side frames, cradle and barrel, was set on the floor of the cargo bed.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Sovyetler Birliği', 'Soviet Union') },
+      { k: KV.maker, v: t('Kurulum: Kolomna lokomotif fabrikası; kamyon: Gorki Otomobil Fabrikası (GAZ)', 'Installation: Kolomna locomotive works; truck: Gorky Automobile Plant (GAZ)') },
+      { k: KV.service, v: t('1941', '1941') },
+      { k: KV.chassis, v: t('GAZ-MM 1,5 tonluk kamyon (4×2)', 'GAZ-MM 1.5-tonne truck (4×2)') },
+      { k: KV.gun, v: t('25 mm 72-K (1940 modeli) otomatik top', '25 mm 72-K (model 1940) automatic gun') },
+      { k: KV.round, v: t('25 × 218 mm SR', '25 × 218 mm SR') },
+      { k: KV.shell, v: t('0,288 kg parçalı-yakıcı izli (OZR-132)', '0.288 kg fragmentation-incendiary tracer (OZR-132)') },
+      { k: KV.mv, v: t('910 m/sn', '910 m/s') },
+      { k: KV.rate, v: t('Dakikada 240', '240 rounds per minute') },
+      { k: KV.ammo, v: t('7 mermilik tarak, üstten', '7-round clips, fed from above') },
+      { k: KV.engine, v: t('GAZ-MM, 4 silindirli benzinli (50 bg)', 'GAZ-MM four-cylinder petrol engine (50 hp)') },
+      { k: KV.crew, v: t('6', '6') },
+      { k: KV.sight, v: t('Otomatik nişangâh; radar yok', 'Automatic sight; no radar') },
+      { k: KV.built, v: t('Yaklaşık 200 (1941)', 'About 200 (1941)') },
+    ],
+    sections: [
+      {
+        h: t('Arabası olmayan top', 'A gun without a carriage'),
+        p: [
+          t(
+            '72-K 1940 ortasında “25 mm otomatik uçaksavar topu, 1940 modeli” adıyla kabul edildi ve 1941’de Kızıl Ordu’da hizmete girdi; o yıl 328 top yapıldı. Topun kendi dört tekerli arabası yetişmeyince topların dönen kısımları kamyonların kasasına ve zırhlı trenlere kondu. GAZ-MM’li biçim 1941’in ikinci yarısında denendi ve Kolomna lokomotif fabrikasında seriye girdi; fabrika taşınınca, Aralık 1941’de yaklaşık 200 araçla bitti. 1943’e gelindiğinde arabalar kullanılıyordu ve toplara bir kalkan eklenmişti; 1941’in kamyondaki toplarında kalkan yoktu.',
+            'The 72-K was adopted in mid-1940 as the “25 mm automatic anti-aircraft gun, model 1940” and entered Red Army service in 1941; 328 were made that year. As the gun’s own four-wheeled carriage was not ready, the rotating parts of the guns were put on truck beds and armoured trains. The GAZ-MM version was tried in the second half of 1941 and went into production at the Kolomna locomotive works; production ended in December 1941, when the works was evacuated, after about 200 vehicles. By 1943 the carriages were in use and the guns had gained a shield; the truck-mounted guns of 1941 had none.',
+          ),
+        ],
+      },
+      {
+        h: t('Kasadaki top', 'The gun on the bed'),
+        p: [
+          t(
+            'Top tam tur döner ve −10° ile +85° arasında yükselir; nişancılar topun arkasındaki iki oturakta, el çarklarıyla çevirip yükseltir. Top yedi mermilik taraklarla üstten beslenir ve dakikada 240 mermi atar. 0,288 kg’lık OZR-132 parçalı-yakıcı izli mermisi namludan 910 m/sn ile çıkar. Alçak uçan uçaklara 2.400 m uzaklığa ve 2.000 m yüksekliğe dek atmak için yapılmıştır; otomatik nişangâhı saniyede 200 m’ye dek hızla uçan hedefler için ayarlanabilir. Topun başında altı kişi çalışır.',
+            'The gun traverses through a full circle and elevates from −10° to +85°; the layers sit on two seats behind the gun and traverse and elevate it with handwheels. It is fed from above with seven-round clips and fires 240 rounds a minute. The 0.288 kg OZR-132 fragmentation-incendiary tracer leaves the muzzle at 910 m/s. It was designed to engage low-flying aircraft at ranges up to 2,400 m and heights up to 2,000 m; its automatic sight can be set for targets flying at up to 200 m/s. A crew of six serves the gun.',
+          ),
+        ],
+      },
+      {
+        h: t('GAZ-MM', 'The GAZ-MM'),
+        p: [
+          t(
+            'GAZ-MM, Ford AA’nın lisanslı kopyası GAZ-AA kamyonunun 50 beygirlik motorla güçlendirilmiş sürümüdür; Gorki Otomobil Fabrikası’nda 1938’den 1946’ya dek yapıldı. 1,5 ton yük taşır ve yolda 70 km/sa hıza çıkar. Zırhı yoktur: kasadaki topçular da kabindeki sürücü de açıktadır.',
+            'The GAZ-MM is an uprated version of the GAZ-AA, the licensed copy of the Ford AA, with a 50 hp engine; the Gorky Automobile Plant built it from 1938 to 1946. It carries 1.5 tonnes and reaches 70 km/h on roads. It has no armour: the gunners on the bed and the driver in the cab are all exposed.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur; kasanın yan kapakları açık, yatık durur. Top yedi mermilik taraklarla beslenir; her taraktan sonra dolduran yenisini koyarken kısa bir ara olur. Top her yöne döner ve namlu yataydan 10° aşağıya iner; yalnız önde kabinin üstünden daha az iner, tam önde tavandaki namlu desteğine oturur (7°). Zırhı olmadığı için hasar alan bataryada ilk susan silahlardandır; radarı da olmadığı için hedefi ancak görüşte bulur. Kurulumun çizimi kalmadığı için kasadaki masa ve topun yeri savaş fotoğraflarından çıkarılarak kuruldu.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm, with the side boards of its bed folded down. The gun is fed with seven-round clips, with a short pause after each clip while the loader puts in the next. It traverses in every direction and the barrel depresses 10° below the horizontal, less over the cab: straight ahead it rests on the barrel support on the roof (7°). Having no armour, it is among the first weapons to fall silent when its battery is hit, and having no radar, it finds targets only by sight. As no drawing of the installation survives, the stand in the bed and the gun’s place on it were worked out from wartime photographs.',
+      ),
+    ],
+  },
 ];
