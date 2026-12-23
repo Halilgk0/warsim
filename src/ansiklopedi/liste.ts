@@ -141,6 +141,8 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   // Araçlı uçaksavarlar (makalesi yazıldıkça)
   m13: 'm13-mgmc',
   m16: 'm16-mgmc',
+  m19a1: 'm19a1-gmc',
+  m42: 'm42a1-duster',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

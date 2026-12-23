@@ -381,8 +381,8 @@ export class Hangar {
     const size = new THREE.Box3().setFromObject(gun).getSize(new THREE.Vector3());
     (u.pitch as THREE.Object3D).rotation.x = -0.6;
     // Yerdeki uzun kollar (90 mm) çerçeveyi büyütüp topu küçültmesin: yükseklik ölçü, kollar taşabilir
-    // Araç uzun ve alçak: bütün boyu sığsın
-    const rad = w.vehicle ? Math.max(size.x, size.y, size.z) * 0.9 : Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
+    // Araç uzun ve alçak: bütün boyu sığsın; uzun namlusu dik kalkan araçta (M19A1) namlu uçları da
+    const rad = w.vehicle ? Math.max(size.x, size.y * 1.2, size.z) * 0.9 : Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
     // Çok namlulu araçta parlama sırayla her namlunun ucunda (geri tepen kısımda)
     const muzzles = u.muzzles as THREE.Object3D[] | undefined;
     if (muzzles?.length) (u.recoil as THREE.Object3D).add(this.flash);
@@ -414,7 +414,7 @@ export class Hangar {
     sc.far = rad * 8;
     sc.updateProjectionMatrix();
     this.sun.shadow.normalBias = rad * 0.004;
-    this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * 0.26, 0);
+    this.setView(rad * 1.2, rad * 0.82, rad * 1.42, 0, size.y * (w.vehicle ? 0.36 : 0.26), 0);
     this.shot = { cooldown: 0.8, rounds: w.mag, recoilT: 1e9, reloading: false };
     this.details.innerHTML = aaDetails(w, r);
     this.details.scrollTop = 0;

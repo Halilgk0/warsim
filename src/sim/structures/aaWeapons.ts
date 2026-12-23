@@ -415,28 +415,38 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
   // olduğu için yanlarda ve arkada −10°; ileride (±30°) alt tüfeklerin mermi yolu ön cam zırhına çarpar (−1°)
   m16: {
     id: 'm16', name: 'M16 MGMC', short: L('4×12,7 mm', '4×12.7 mm'), requires: 'av_m16', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 4,
-    desc: L('M3 yarı paletlisinin arka bölmesinde M45 dörtlü taret: dört M2 Browning dakikada 2.000’e yakın mermi atar. Katlanan yan paneller yüzünden yanlara ve arkaya alçaktan da ateş eder; askerler ona “et kıyıcı” derdi.',
-      'An M45 quad mount in the rear compartment of an M3 half-track: four M2 Brownings fire close to 2,000 rounds a minute. With its side panels folded down it can fire low to the sides and rear; soldiers called it the “meat chopper”.'),
+    desc: L('M3 yarı paletlisinin arka bölmesinde M45 dörtlü taret: dört M2 Browning dakikada 2.000’den fazla mermi atar. Katlanan yan paneller yüzünden yanlara ve arkaya alçaktan da ateş eder; askerler ona “et kıyıcı” derdi.',
+      'An M45 quad mount in the rear compartment of an M3 half-track: four M2 Brownings fire more than 2,000 rounds a minute. With its side panels folded down it can fire low to the sides and rear; soldiers called it the “meat chopper”.'),
     origin: 'ABD', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 800, reload: 12, crew: 5,
     rate: 35, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 15, rank: 2.35, medium: false, cost: 2400, slew: 60,
     vehicle: { hull: L('M3 yarı paletli', 'M3 half-track'), drive: 'yari', armor: 1, armorMm: 12.7, weight: 8.6, speed: 72, length: 6.5, width: 1.98, height: 2.24, built: 2877 },
   },
+  // M19A1 (FM 44-62, 1947; TM 9-729; afvdatabase'in TM 9-757 / 9-761 özeti): M24'ün parçalarıyla uzatılmış gövde, arkada ikiz 40 mm M4
+  // lafeti (iki M2 Bofors); silah verisi sabit Bofors'unki, iki namlu. Güçle dönüş 40°/sn, yükseliş 25°/sn, −5…+87°; M13 hesaplayıcı
+  // nişangâh. 352 mermi. FM 44-62: 39.000 lb (A1 41.000 lb), 228¾ × 117¾ × 119 in, zırh ½ in, 30–35 mph. Cadillac ~285 (1944–1945); A1
+  // 1950'lerde yardımcı motor-jeneratörle yenilenen M19. Ölü bölge Blender modelinden: her yönde −5° (namlu gövdeye değmiyor)
   m19a1: {
     id: 'm19a1', name: 'M19A1', short: '2×40 mm', requires: 'av_m19a1', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
-    desc: L('M24 Chaffee hafif tankının gövdesinde üstü açık taret, ikiz Bofors 40 mm.', 'Twin 40 mm Bofors in an open-topped turret on the M24 Chaffee light tank chassis.'),
+    desc: L('M24 Chaffee hafif tankının parçalarıyla kurulan uçaksavar: arkadaki üstü açık lafette iki Bofors 40 mm. Takım lideri hedefin hızını hesaplayıcı nişangâha girer; A1’de toplar yardımcı motor-jeneratörle ana motorlar çalışmadan döner.',
+      'An anti-aircraft vehicle built from M24 Chaffee light tank parts, with two 40 mm Bofors in an open mount at the rear. The squad leader sets the target’s speed on a computing sight; on the A1 an auxiliary engine-generator lets the guns turn without running the main engines.'),
     origin: 'ABD', year: 1945, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
     rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.007, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
     installTime: 20, rank: 5.1, medium: true, cost: 7000, slew: 40,
-    vehicle: { hull: L('M24 Chaffee', 'M24 Chaffee'), drive: 'palet', armor: 1, armorMm: 25, weight: 17.6, speed: 56, length: 5.5, width: 2.95, height: 2.98, built: 285 },
+    vehicle: { hull: L('M24 Chaffee', 'M24 Chaffee'), drive: 'palet', armor: 1, armorMm: 12.7, weight: 18.6, speed: 56, length: 5.81, width: 2.99, height: 3.02, built: 285 },
   },
+  // M42A1 Duster (afvdatabase'in TM 9-761A / TM 9-7218 / FM 44-61 özeti; inetres): M41 şasisinde üstü açık M4E1 kulesi, iki M2A1 Bofors;
+  // güçle 40°/sn ve 25°/sn, elle −5…+87° (güçle −3…+85°); M38 hesaplayıcı (M19'un M13'ünün sonrakisi; dağılım biraz az, tahmin) ve M24C
+  // yansıtmalı nişangâh. 480 mermi. 49.800 lb, toplar önde 6,36 × 3,22 × 2,85 m; zırh en çok 1 in (alt ön). Cadillac ve ACF ~3.700
+  // (1951–1959); M42A1 1956'dan (yakıt püskürtmeli motor). Model M42A1 (üç dişli alev gizleyici, yardımcı susturucu). Kimlik m42 kalır
   m42: {
-    id: 'm42', name: 'M42 Duster', short: '2×40 mm', requires: 'av_m42', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
-    desc: L('M41 hafif tankının parçalarıyla kurulan uçaksavar: üstü açık tarette ikiz Bofors 40 mm.', 'An anti-aircraft vehicle built from M41 light tank parts: twin 40 mm Bofors in an open-topped turret.'),
-    origin: 'ABD', year: 1953, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
+    id: 'm42', name: 'M42A1 Duster', short: '2×40 mm', requires: 'av_m42', range: 3800, ceiling: 3800, cls: 'orta', barrels: 2, clip: true,
+    desc: L('M41 hafif tankının şasisinde, üstü açık kulede iki Bofors 40 mm. Kule saniyede 40° döner, iki top dakikada 240 mermi atar ve araç 480 mermi taşır. Vietnam’da çoğunlukla üs ve konvoy savunmasında kullanıldı.',
+      'Two 40 mm Bofors in an open-topped turret on the M41 light tank chassis. The turret turns 40° a second, the two guns fire 240 rounds a minute and the vehicle carries 480 rounds. In Vietnam it mostly defended bases and convoys.'),
+    origin: 'ABD', year: 1956, bore: 40, shellKg: 0.9, mag: 8, reload: 0.67, crew: 6,
     rate: 4, muzzleVel: 880, damage: 30, dispersion: 0.0065, kind: 'tracer', burstRadius: 11, caliber: 'cannon',
     installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 40,
-    vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25, weight: 22.5, speed: 72, length: 6.36, width: 3.23, height: 2.85, built: 3700 },
+    vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25.4, weight: 22.6, speed: 72, length: 6.36, width: 3.22, height: 2.85, built: 3700 },
   },
   m163: {
     id: 'm163', name: 'M163 VADS', short: '20 mm Vulcan', requires: 'av_m163', range: 1800, ceiling: 1500, cls: 'hafif', radar: true,

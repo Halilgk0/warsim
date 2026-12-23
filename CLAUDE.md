@@ -522,7 +522,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `pikeZ57`…). Botlar araç kullanmaz.
       - Kurulan araçlar (Blender modeli, kaynaklı veri, ansiklopedi): M13 ve M16 (ortak M3 gövdesi `toplar/_m3ht.py`; Olive Drab No. 9,
         1942–1943 yıldızları). M16 paneller katlı: yanlar ve arka −10°, ileride alt tüfeklerin mermi yolu ön cam zırhına (−1°); M13 paneller
-        kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` → `arac_veri.mjs` → silah
+        kalkık: yanlar ve arka −5 … −8°, ileride −2,5°. M19A1 (M24 parçaları, 1950'lerin yardımcı jeneratörlü yenilemesi) ve M42A1 Duster (kimlik
+        `m42`; modelcinin seçtiği biçim: üç dişli alev gizleyici, yardımcı susturucu; ortak `toplar/_bofors2x.py`): her yönde −5°. Hangar
+        uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf

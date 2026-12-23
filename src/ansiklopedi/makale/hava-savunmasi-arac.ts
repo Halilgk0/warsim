@@ -13,6 +13,7 @@ export const KV = {
   chassis: t('Şasi', 'Chassis'),
   gun: t('Silah', 'Armament'),
   round: t('Fişek', 'Cartridge'),
+  shell: t('Mermi', 'Projectile'),
   mv: t('Namlu hızı', 'Muzzle velocity'),
   rate: t('Atış hızı', 'Rate of fire'),
   ammo: t('Cephane', 'Ammunition carried'),
@@ -31,6 +32,10 @@ const M3_HULL = t(
 const M3_ENGINE = t('White 160AX, 6 silindirli benzinli (128–147 bg)', 'White 160AX six-cylinder petrol engine (128–147 hp)');
 const M50_ROUND = t('12,7 × 99 mm (.50 BMG)', '12.7 × 99 mm (.50 BMG)');
 const M50_MV = t('Yaklaşık 860–890 m/sn', 'About 860–890 m/s');
+// İkiz Bofors araçları (M19A1, M42A1): FM 44-62, TM 9-729, afvdatabase (TM 9-757/761/761A/7218 özetleri), inetres, ABD donanmasının 40 mm verisi.
+const BOFORS_SHELL = t('Yaklaşık 0,9 kg izli, kendini imha eden', 'About 0.9 kg tracer, self-destroying');
+const BOFORS_MV = t('Yaklaşık 880 m/sn', 'About 880 m/s');
+const BOFORS_RATE = t('Namlu başına dakikada 120, ikisinde 240 (seri)', '120 rounds per minute per barrel, 240 from both (cyclic)');
 const MAXSON_SIGHT = t('Yansıtmalı nişangâh (Mk 9 ya da M18); radar ve hesaplayıcı yok', 'Reflector sight (Mk 9 or M18); no radar or predictor');
 
 export const VEHICLE_ARTICLES: GunArticle[] = [
@@ -163,6 +168,128 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
       t(
         'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur; dört tüfek 800 mermilik bir seriyle ateş eder, sonra doldurucular kutuları değiştirir. Silah verisi sabit M45 ile aynıdır, ama paneller katlı olduğu için yanlara ve arkaya yataydan 10° aşağıya dek ateş eder; yalnız ileride alt tüfeklerin mermi yolu ön cam zırhına çarptığından kabinin üstünden yataydan ancak 1° aşağıya iner.',
         'In the game the vehicle sits in a battery’s gun pit behind an earth berm; the four guns fire an 800-round burst, then the loaders change the chests. Its weapon data is the same as the fixed M45’s, but with the panels folded it can fire down to 10° below the horizontal to the sides and rear; only ahead, where the lower guns’ bullets would strike the windscreen armour, it depresses just 1° below the horizontal over the cab.',
+      ),
+    ],
+  },
+  {
+    id: 'm19a1',
+    name: t('M19A1 çift 40 mm', 'M19A1 Twin 40 mm'),
+    summary: t(
+      'M24 Chaffee hafif tankının parçalarıyla kurulan ABD uçaksavarı: arkadaki üstü açık lafetinde iki Bofors 40 mm topu taşır; M19 1944’te kabul edildi, A1’e yardımcı motor-jeneratör eklendi.',
+      'A US anti-aircraft vehicle built from M24 Chaffee light tank parts, carrying two 40 mm Bofors guns in an open-topped mount at the rear; the M19 was accepted in 1944 and the A1 gained an auxiliary engine-generator.',
+    ),
+    lead: t(
+      'M19, ABD ordusunun M24 Chaffee hafif tankının motorlarını, dişli kutularını ve yürüyüş takımını kullanan kundağı motorlu uçaksavarıdır. Deneme aracı T65E1, M24’ün öncülü T24’ün parçalarıyla kuruldu ve Mayıs 1944’te M19 olarak kabul edildi. Cadillac’a 904 araç sipariş edildi, ancak savaşın sonuna dek 285 kadarı tamamlandı. Motorlar gövdenin ortasına alındı; arkadaki üstü açık M4 lafetinde iki 40 mm M2 topu durur ve mürettebat altı kişidir. 1950’lerde yenilenen M19A1’de topları ana motorlar çalışmadan döndürebilmek için sağ çamurluğa yardımcı bir motor-jeneratör eklendi.',
+      'The M19 is a US Army self-propelled anti-aircraft gun that uses the engines, transmissions and running gear of the M24 Chaffee light tank. Its trial vehicle, the T65E1, was built from parts of the T24, the M24’s forerunner, and was accepted as the M19 in May 1944. Cadillac was given an order for 904, but only about 285 were completed by the end of the war. The engines were moved to the middle of the hull; the open-topped M4 mount at the rear carries two 40 mm M2 guns, and the crew is six. In the M19A1, rebuilt in the 1950s, an auxiliary engine-generator was added on the right fender so that the guns could be laid without running the main engines.',
+    ),
+    facts: [
+      { k: KV.country, v: t('ABD', 'United States') },
+      { k: KV.maker, v: t('Cadillac (General Motors)', 'Cadillac (General Motors)') },
+      { k: KV.service, v: t('Mayıs 1944’te kabul edildi (M19); M19A1 1950’lerde', 'Accepted in May 1944 (M19); M19A1 in the 1950s') },
+      { k: KV.gun, v: t('2 × 40 mm M2 (ABD yapımı Bofors L/60), M4 ikiz lafetinde', '2 × 40 mm M2 (US-built Bofors L/60) on an M4 twin mount') },
+      { k: KV.shell, v: BOFORS_SHELL },
+      { k: KV.mv, v: BOFORS_MV },
+      { k: KV.rate, v: BOFORS_RATE },
+      { k: KV.ammo, v: t('352 mermi (4’lük taraklar); M28 römorkunda 320 daha', '352 rounds (4-round clips); 320 more in the M28 trailer') },
+      { k: KV.engine, v: t('2 × Cadillac 44T24 V8, toplam 220 bg', '2 × Cadillac 44T24 V8, 220 hp in all') },
+      { k: KV.sight, v: t('M13 hesaplayıcı nişangâh ve iki yansıtmalı nişangâh; radar yok', 'M13 computing sight and two reflex sights; no radar') },
+      { k: KV.crew, v: t('6', '6') },
+      { k: KV.built, v: t('Yaklaşık 285 (1944–1945)', 'About 285 (1944–1945)') },
+    ],
+    sections: [
+      {
+        h: t('Chaffee’nin parçalarıyla', 'From Chaffee parts'),
+        p: [
+          t(
+            'Gövde M24’ünkinden uzundur: yanda beş çift yol tekeri, dört çift dönüş makarası, önde çeker dişli ve arkada gergi tekeri vardır. İki Cadillac V8 motoru 220 beygir verir; araç yolda 50 km/sa’e yaklaşır. Zırhı yalnız 12,7 mm’dir: tüfek mermisine ve küçük parçalara karşı korur. Sürücü ve yanındaki kısım lideri öndeki iki yuvarlak kapaktan girer; arkadaki lafetin çevresinde on iki cephane sandığı bir halka oluşturur.',
+            'The hull is longer than the M24’s: it has five pairs of road wheels a side, four pairs of return rollers, the drive sprocket at the front and the idler at the rear. Two Cadillac V8s give 220 hp and take the vehicle to about 50 km/h on roads. Its armour is only 12.7 mm, enough against rifle bullets and small splinters. The driver and the section leader beside him enter through two round hatches at the front; at the rear, twelve ammunition containers form a ring round the mount.',
+          ),
+        ],
+      },
+      {
+        h: t('İki Bofors, bir hesaplayıcı nişangâh', 'Two Bofors guns and a computing sight'),
+        p: [
+          t(
+            'Lafet yağ basınçlı motorlarla saniyede 40° döner ve 25° yükselir; nişancı iki kollu kumandayla namluları yönlendirir, takım lideri hedefin hızını ve rotasını M13 hesaplayıcı nişangâhına girer. İki dolduran 4’lük tarakları otomatik doldurucuların üstüne sürdükçe iki top dakikada 240 mermi atabilir. Radar yoktu; araç gündüz ve görerek ateş ederdi.',
+            'The mount is driven by oil-gear motors at up to 40° a second in traverse and 25° in elevation; the gun pointer lays the guns with a two-handled controller while the squad leader sets the target’s speed and course on the M13 computing sight. As long as the two loaders keep dropping 4-round clips onto the automatic loaders, the two guns can fire 240 rounds a minute. There was no radar; the vehicle fired by day and by sight.',
+          ),
+        ],
+      },
+      {
+        h: t('Kore’de', 'In Korea'),
+        p: [
+          t(
+            'Araç savaşta çatışmaya yetişmedi; ilk kez 1950’de Kore’de kullanıldı. Düşman uçağı az olduğu için çoğunlukla piyadeyi destekledi; 40 mm’lik topları kalabalık piyade saldırılarına karşı çok etkili oldu. ABD ordusundaki yerini 1950’lerde M41 tankının parçalarıyla kurulan M42 aldı; Hollanda 1951’de, Japonya 1954’te M19 aldı.',
+            'The vehicle arrived too late for combat in the war and was first used in Korea in 1950. With few enemy aircraft about, it mostly supported the infantry, and its 40 mm guns proved very effective against massed infantry attacks. In the US Army it was replaced in the 1950s by the M42, built from M41 tank parts; the Netherlands received M19s in 1951 and Japan in 1954.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 4’lük taraklarla sürekli beslenir ve sabit Bofors’un iki katı ateş eder; lafet her yöne döner ve namlular her yönde yataydan 5° aşağıya iner.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are fed continuously with 4-round clips and fire twice as much as a single Bofors; the mount turns in every direction and the barrels depress 5° below the horizontal all round.',
+      ),
+    ],
+  },
+  {
+    id: 'm42',
+    name: t('M42A1 Duster', 'M42A1 Duster'),
+    summary: t(
+      'M41 hafif tankının şasisine kurulan ABD uçaksavarı: üstü açık kulesinde iki Bofors 40 mm topu taşır; M42 1953’te hizmete girdi, 1956’dan M42A1’in motoru yakıt püskürtmelidir.',
+      'A US anti-aircraft vehicle built on the M41 light tank chassis, carrying two 40 mm Bofors guns in an open-topped turret; the M42 entered service in 1953, and from 1956 the M42A1 had a fuel-injected engine.',
+    ),
+    lead: t(
+      'M42, ABD ordusunun M19’un yerine geliştirdiği kundağı motorlu uçaksavarıdır. M41 hafif tankının motorunu, dişli kutusunu ve yürüyüş takımını kullanır; motor arkada, üstü açık M4E1 kulesi gövdenin ortasındadır ve iki 40 mm M2A1 topu taşır. İlk araç Ağustos 1951’de teslim alındı, araç 1953 sonunda hizmete girdi. Cadillac ve ACF yaklaşık 3.700 araç yaptı; 1956’dan sonra üretilen ve dönüştürülen araçlar, yakıt püskürtmeli motorlarıyla M42A1 adını aldı. Mürettebat altı kişidir: sürücü ve komutan önde, nişancı, nişangâh ayarcısı ve iki dolduran kulede.',
+      'The M42 is a self-propelled anti-aircraft gun the US Army developed to replace the M19. It uses the engine, transmission and running gear of the M41 light tank; the engine is at the rear, and the open-topped M4E1 turret in the middle of the hull carries two 40 mm M2A1 guns. The first vehicle was accepted in August 1951 and the type entered service at the end of 1953. Cadillac and ACF built about 3,700; vehicles built or converted from 1956 received a fuel-injected engine and the designation M42A1. The crew is six: the driver and commander at the front, and the gunner, sight setter and two loaders in the turret.',
+    ),
+    facts: [
+      { k: KV.country, v: t('ABD', 'United States') },
+      { k: KV.maker, v: t('Cadillac (General Motors) ve ACF Industries', 'Cadillac (General Motors) and ACF Industries') },
+      { k: KV.service, v: t('1953 (M42); M42A1 1956’dan', '1953 (M42); M42A1 from 1956') },
+      { k: KV.gun, v: t('2 × 40 mm M2A1 (ABD yapımı Bofors L/60), M4E1 kulesinde', '2 × 40 mm M2A1 (US-built Bofors L/60) in an M4E1 turret') },
+      { k: KV.shell, v: BOFORS_SHELL },
+      { k: KV.mv, v: BOFORS_MV },
+      { k: KV.rate, v: BOFORS_RATE },
+      { k: KV.ammo, v: t('480 mermi (4’lük taraklar)', '480 rounds (4-round clips)') },
+      { k: KV.engine, v: t('Continental AOSI-895-5, 6 silindirli, hava soğutmalı, yakıt püskürtmeli (500 bg)', 'Continental AOSI-895-5 six-cylinder, air-cooled, fuel-injected engine (500 hp)') },
+      { k: KV.sight, v: t('M38 hesaplayıcı nişangâh (geç araçlarda kaldırıldı) ve M24C yansıtmalı nişangâh; radar yok', 'M38 computing sight (removed on late vehicles) and M24C reflex sight; no radar') },
+      { k: KV.crew, v: t('6', '6') },
+      { k: KV.built, v: t('Yaklaşık 3.700 (1951–1959)', 'About 3,700 (1951–1959)') },
+    ],
+    sections: [
+      {
+        h: t('Walker Bulldog’un şasisinde', 'On the Walker Bulldog chassis'),
+        p: [
+          t(
+            'Yürüyüş takımı M41’inkidir: yanda beş çift yol tekeri, üç çift dönüş makarası, arkada çeker dişli ve önde gergi tekeri vardır; paletlerin lastik yastıkları yolu korur. 500 beygirlik altı silindirli hava soğutmalı motor aracı yolda 72 km/sa’e çıkarır. Zırh ince levhalardır: gövdenin önünde 13–25 mm, kulenin yanlarında 8 mm; tüfek mermisine ve küçük parçalara karşı korur. Çamurlukların üstündeki sandıklar hazır mermiyi, yedek namluları ve aletleri taşır.',
+            'The running gear is the M41’s: five pairs of road wheels a side, three pairs of return rollers, the drive sprocket at the rear and the idler at the front; rubber pads on the tracks spare the roads. A 500 hp six-cylinder air-cooled engine takes the vehicle to 72 km/h on roads. The armour is thin plate, 13–25 mm at the front of the hull and 8 mm on the turret sides, enough against rifle bullets and small splinters. Boxes on the fenders carry ready ammunition, spare barrels and tools.',
+          ),
+        ],
+      },
+      {
+        h: t('İki Bofors, bir hesaplayıcı nişangâh', 'Two Bofors guns and a computing sight'),
+        p: [
+          t(
+            'Kule yağ basınçlı sürmeyle saniyede 40° döner ve namlular saniyede 25° yükselir; nişancı M24C yansıtmalı nişangâhla güçle nişan alır, sağdaki nişangâh ayarcısı hedefin hızını ve yönünü M38 hesaplayıcı nişangâhına girer. İki dolduran 4’lük tarakları otomatik doldurucuların üstüne sürdükçe iki top dakikada 240 mermi atar. Radarı yoktu; geç üretim araçlarda hesaplayıcı nişangâh da kaldırıldı ve nişancılar yansıtmalı ve halkalı nişangâhlarla ateş etti.',
+            'Oil-gear drives turn the turret at 40° a second and raise the guns at 25° a second; the gunner lays them under power with the M24C reflex sight, while the sight setter on the right feeds the target’s speed and course into the M38 computing sight. As long as the two loaders keep dropping 4-round clips onto the automatic loaders, the two guns fire 240 rounds a minute. It had no radar, and late production vehicles even lost the computing sight, their gunners firing with the reflex and ring sights.',
+          ),
+        ],
+      },
+      {
+        h: t('Vietnam’da', 'In Vietnam'),
+        p: [
+          t(
+            '1950’lerin sonunda ordu, jet uçaklarına karşı topların yetersiz kaldığına karar verip füzelere geçti; M42’ler 1963’e dek düzenli ordudan çekildi. Alçak irtifayı korumak için 1966 sonbaharında M42A1’ler yeniden göreve çağrıldı ve üç tabur Vietnam’a gitti. Hava tehdidi gerçekleşmeyince araçlar çoğunlukla üs çevresinin savunmasında ve konvoy korumasında kullanıldı; iki 40 mm’lik top kalabalık piyade saldırılarına karşı çok etkiliydi. Taburlar Aralık 1971’de döndü; Ulusal Muhafız M42’yi 1988’e dek kullandı.',
+            'At the end of the 1950s the army decided that guns could no longer cope with jet aircraft and turned to missiles, and by 1963 the M42s had left the regular army. To cover the low altitudes, M42A1s were recalled to service in the autumn of 1966 and three battalions went to Vietnam. When the air threat never came, the vehicles were mostly used for base perimeter defence and convoy escort, where the two 40 mm guns were very effective against massed infantry attacks. The battalions came home in December 1971; the National Guard kept the M42 until 1988.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda araç bataryanın bir yuvasında, toprak setin içinde durur. İki top 4’lük taraklarla sürekli beslenir; kule her yöne döner ve namlular her yönde yataydan 5° aşağıya iner. Hesaplayıcı nişangâhı yüzünden mermileri M19A1’inkinden biraz daha az dağılır.',
+        'In the game the vehicle sits in a battery’s gun pit behind an earth berm. The two guns are fed continuously with 4-round clips; the turret turns in every direction and the barrels depress 5° below the horizontal all round. Thanks to its computing sight its shells scatter a little less than the M19A1’s.',
       ),
     ],
   },
