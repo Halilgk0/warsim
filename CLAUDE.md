@@ -531,7 +531,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         tekerleksiz ZU-23-2; nişancılar açıkta, koruma 0; kabul yılı 1984 tahmin) ortak Sovyet yürüyüş takımı `toplar/_sovpalet.py` ile:
         her yönde −5°, −4° ve −10°. BTR-152A ve BTR-152D (erken BTR-152 gövdesi, 4BO; ortak `toplar/_btr152.py`): her yönde −5°;
         BTR-152D'nin dış çifti arka beşiklerde (paralel parça `lp0`), namlu ağzı da o parçaya bağlı (`aaVehicleGeo.ts` `tipNode`,
-        `arac_veri.mjs` `TIP_NODES`; ana beşikte kalsa 85°'de ağız 1,3 m kayıyordu). Hangar
+        `arac_veri.mjs` `TIP_NODES`; ana beşikte kalsa 85°'de ağız 1,3 m kayıyordu). M163 VADS (özgün sürüm, PIVADS öncesi: M741/M113A1
+        gövdesi `toplar/_m113.py`, açık çanaklı AN/VPS-2, FS 34087 Olive Drab, yüzdürme kutularında 30 in yıldız; kule çanağının önünde
+        beşik için çentik): tam önde topun yürüyüş kilidi yüzünden +0,5°, ±5°'de +2,1°, başka her yönde −5°. Hangar
         uzun namlulu aracı biraz geriden ve yukarıdan çerçeveler (namlu uçları sığsın). Kurulum adımları: glb ve `dokular.mjs` → `arac_olu.py` ve `arac_ates.py` → `arac_veri.mjs` → silah
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).

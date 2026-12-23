@@ -143,6 +143,7 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   m16: 'm16-mgmc',
   m19a1: 'm19a1-gmc',
   m42: 'm42a1-duster',
+  m163: 'm163-vads',
   wirbelwind: 'flakpanzer-iv-wirbelwind',
   kugelblitz: 'flakpanzer-iv-kugelblitz',
   sdkfz62: 'sdkfz-6-2',

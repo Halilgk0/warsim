@@ -448,13 +448,19 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 20, rank: 5.25, medium: true, cost: 7900, slew: 40,
     vehicle: { hull: L('M41 Walker Bulldog', 'M41 Walker Bulldog'), drive: 'palet', armor: 1, armorMm: 25.4, weight: 22.6, speed: 72, length: 6.36, width: 3.22, height: 2.85, built: 3700 },
   },
+  // M163 VADS (afvdatabase'in TM özeti, İngilizce Vikipedi, FAS): M741 taşıyıcı (yüzdürme kutulu M113A1), üstü açık M157 kulesi, altı
+  // namlulu 20 mm M168 (M61'den), AN/VPS-2 menzil radarı ve hesaplayıcı nişangâh. Dakikada 3.000 ya da 1.000; M246: 102 g, 1.030 m/sn.
+  // Güçle dönüş 75°/sn, yükseliş 60°/sn, −5…+80° (oyunda tek dönüş hızı: 60). 24.700 lb, 4,86 × 2,86 × 2,92 m; alüminyum zırh 38 mm;
+  // 64 km/sa. 654 adet (Vikipedi), ilk kabul 1969. Model özgün M163 (PIVADS öncesi). Ölü bölge Blender modelinden: tam önde yürüyüş
+  // kilidinin dikmesi yüzünden 0,5–2°, başka her yönde −5°
   m163: {
     id: 'm163', name: 'M163 VADS', short: '20 mm Vulcan', requires: 'av_m163', range: 1800, ceiling: 1500, cls: 'hafif', radar: true,
-    desc: L('M113 gövdesinde altı namlulu 20 mm Vulcan ve mesafe radarı.', 'A six-barrelled 20 mm Vulcan with a ranging radar on the M113 chassis.'),
+    desc: L('M113’ün yüzen M741 şasisinde üstü açık kule: altı namlulu 20 mm Vulcan dakikada 3.000 mermi atar, yanındaki radar hedefin uzaklığını ölçüp hesaplayıcı nişangâha verir. ABD ordusu onu 1960’ların sonundan 1994’e dek kullandı.',
+      'An open-topped turret on the M113-based amphibious M741 chassis: the six-barrelled 20 mm Vulcan fires 3,000 rounds a minute, and the radar beside it measures the target’s range for the computing sight. The US Army used it from the late 1960s until 1994.'),
     origin: 'ABD', year: 1969, bore: 20, shellKg: 0.102, mag: 100, reload: 2.5, crew: 4,
     rate: 50, muzzleVel: 1030, damage: 5, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 3.7, medium: false, cost: 6200, slew: 60,
-    vehicle: { hull: 'M113', drive: 'palet', armor: 1, armorMm: 38, weight: 12.3, speed: 67, length: 4.86, width: 2.85, height: 2.74 },
+    vehicle: { hull: L('M741 (M113A1)', 'M741 (M113A1)'), drive: 'palet', armor: 1, armorMm: 38, weight: 11.2, speed: 64, length: 4.86, width: 2.86, height: 2.92, built: 654 },
   },
   flakpz1: {
     id: 'flakpz1', name: 'Flakpanzer I', short: '20 mm', requires: 'av_flakpz1', range: 2200, ceiling: 2200, cls: 'hafif',
