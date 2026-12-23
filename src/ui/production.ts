@@ -223,7 +223,8 @@ export function factoryBody(game: Game, s: Structure, tab: FactoryTab): string {
   const openFirst = <T,>(list: T[], open: (x: T) => boolean) => [...list.filter(open), ...list.filter((x) => !open(x))];
   const rows = tab === 'ucak'
     ? openFirst(planes, (sp) => team.research.hasAircraft(sp.id)).map((sp) => aircraftRow(game, s, sp)).join('')
-    : openFirst(AA_WEAPON_ORDER.map((id) => AA_WEAPONS[id]), (g) => team.research.has(g.requires ?? undefined)).map((g) => gunRow(game, s, g)).join('');
+    // Ülke seçen tarafta yalnız ülkesinin topları ve araçları (ülke ağaçlarından önce araştırdıkları da; world.gunListed)
+    : openFirst(AA_WEAPON_ORDER.filter((id) => w.gunListed(s.team, id)).map((id) => AA_WEAPONS[id]), (g) => team.research.has(g.requires ?? undefined)).map((g) => gunRow(game, s, g)).join('');
   const f = s.factory!;
   const note = tab === 'top'
     ? L('Biten top depoya girer. Takmak için haritada bataryaya dokun, yuvasını seç.', 'A finished gun goes into stock. To fit it, tap a battery on the map and pick a gun pit.')

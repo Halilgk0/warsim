@@ -17,6 +17,7 @@ import { EN, L } from '../i18n';
 import { TECH_EN } from './techEn';
 import { NATION_HIDE, NATION_NODES, NATION_REQ, NATION_TEXT, type NationNode } from './nationTech';
 import type { NationId } from './nations';
+import { AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, AA_WEAPON_ORDER, aaStarter, type AAClass, type AAWeaponId } from './structures/aaWeapons';
 
 export type TechKind = 'mod' | 'aircraft' | 'aa' | 'radar';
 export type ModCategory = 'motor' | 'govde' | 'silah' | 'nisan' | 'menzil';
@@ -553,12 +554,81 @@ nationPaths(TECH);
 
 export const TECH_BY_ID: Record<string, TechNode> = Object.fromEntries(TECH.map((t) => [t.id, t]));
 
+/** Topun ya da aracın araştırma düğümü → silah. */
+const AA_NODE_WEAPON = new Map<string, AAWeaponId>(
+  AA_WEAPON_ORDER.filter((id) => AA_WEAPONS[id].requires).map((id) => [AA_WEAPONS[id].requires!, id]),
+);
+/** Ülkede gizlenen top ve araç düğümleri; ülkede önkoşulu değişen düğümlerin önkoşulları (tam liste). */
+const AA_HIDE = {} as Record<NationId, Set<string>>;
+const AA_REQ = {} as Record<NationId, Record<string, string[]>>;
+
+/**
+ * Hava savunmasının ülke ağaçları (2026-12-23; ülkenin topları aaWeapons.ts `AA_NATION_GUNS`). Ülkenin topları sınıf şeridinde (hafif,
+ * orta, ağır), araçları kendi şeridinde güce göre dizilir; her düğüm şeridindeki bir öncekini ister. Şeridin ilki: hafif ve orta topta
+ * başlangıç topu (araştırması baştan açık), ağır topta ilk orta top (yoksa ilk hafif) ve telemetre, araçta tahkimat I. Düğümün top dışı
+ * önkoşulları (telemetre, nişan hesaplayıcı, tahkimat) kalır, aracın kendi ülkesinin topuna bağı da (M16 M45'i, Wirbelwind Flakvierling'i
+ * ister); kendisine geri dönen önkoşul düşer (ABD'nin ilk ağır topu 90 mm, nişan hesaplayıcı ise ilk ağır topu ister). Top dışı
+ * düğümlerin top önkoşulu (2 cm, 37 mm, 8,8 cm) ülkenin o sınıftaki ilk topuna döner: hafifte başlangıç topu, ortada ilk orta top (yoksa
+ * ilk ağır top), ağırda ilk ağır top. Ortak ağaçta Flak 41 ile 10,5 cm ABD'nin 90 mm'sini, ABD'nin M45'i İsviçre Oerlikon'unu istiyordu.
+ */
+function aaNationPaths(): void {
+  const isGun = (id: string) => AA_NODE_WEAPON.has(id);
+  for (const n of Object.keys(AA_NATION_GUNS) as NationId[]) {
+    const own = AA_NATION_GUNS[n];
+    const starter = AA_STARTER[n];
+    const starterNode = AA_WEAPONS[starter].requires ?? undefined;
+    AA_HIDE[n] = new Set([...AA_NODE_WEAPON].filter(([, w]) => !own.includes(w)).map(([node]) => node));
+    // Başlangıç topunun düğümü baştan açık, önkoşulu yok (ortak ağaçta Tip 96 Oerlikon'u istiyordu)
+    const req: Record<string, string[]> = starterNode ? { [starterNode]: [] } : {};
+    const lane = (cls: AAClass, vehicle: boolean) =>
+      own.filter((id) => id !== starter && AA_WEAPONS[id].cls === cls && !!AA_WEAPONS[id].vehicle === vehicle)
+        .sort((a, b) => AA_WEAPONS[a].rank - AA_WEAPONS[b].rank)
+        .map((id) => AA_WEAPONS[id].requires!);
+    const light = lane('hafif', false);
+    const medium = lane('orta', false);
+    const heavy = lane('agir', false);
+    const first: Record<AAClass, string | undefined> = { hafif: starterNode, orta: medium[0] ?? light[0] ?? heavy[0], agir: heavy[0] };
+    const ownGun = (q: string) => isGun(q) && own.includes(AA_NODE_WEAPON.get(q)!) && !AA_WEAPONS[AA_NODE_WEAPON.get(q)!].vehicle;
+    const chain = (nodes: string[], head: (string | undefined)[], vehicles: boolean) => nodes.forEach((id, i) => {
+      const keep = TECH_BY_ID[id].requires.filter((q) => !isGun(q) || (vehicles && ownGun(q)));
+      req[id] = [...new Set([...(i ? [nodes[i - 1]] : head), ...keep])].filter((q): q is string => !!q && q !== id);
+    });
+    chain(light, [starterNode], false);
+    chain(medium, [starterNode], false);
+    chain(heavy, [medium[0] ?? light[0] ?? starterNode, 'hd_rangefinder'], false);
+    chain(lane('hafif', true), ['hd_fort1'], true);
+    chain(lane('orta', true), ['hd_fort1'], true);
+    // Top dışı düğümlerin top önkoşulları
+    for (const t of TECH) {
+      if (isGun(t.id) || !t.requires.some(isGun)) continue;
+      req[t.id] = [...new Set(t.requires.map((q) => (isGun(q) ? first[AA_WEAPONS[AA_NODE_WEAPON.get(q)!].cls] : q)))]
+        .filter((q): q is string => !!q);
+    }
+    // Topa geri dönen önkoşul (top dışı düğüm o topu istiyorsa) toptan düşer
+    const reqOf = (id: string) => req[id] ?? TECH_BY_ID[id]?.requires ?? [];
+    const reaches = (from: string, to: string, seen = new Set<string>()): boolean => {
+      if (from === to) return true;
+      if (seen.has(from)) return false;
+      seen.add(from);
+      return reqOf(from).some((q) => reaches(q, to, seen));
+    };
+    for (const id of Object.keys(req)) if (isGun(id)) req[id] = req[id].filter((q) => !reaches(q, id));
+    AA_REQ[n] = req;
+  }
+}
+aaNationPaths();
+
+/** Ülkenin başlangıç topunun araştırma düğümü (M2 Browning'in düğümü yok). */
+export const aaStarterNode = (nation?: NationId): string | undefined => AA_WEAPONS[aaStarter(nation)].requires ?? undefined;
+
 /**
  * Düğümün bu ülkedeki önkoşulları (erken erişim, nationTech.ts `NATION_REQ`): ülkede bazı uçaklar kendi motorunun düğümünden
  * açılır (MiG-3 Mikulin'den). Ülkesiz (karışık) tarafta ortak ağacın önkoşulları (`shared`): ülke yollarından önceki ağaç.
  */
 export function requiresOf(t: TechNode, nation?: NationId): string[] {
   if (!nation) return t.shared?.requires ?? t.requires;
+  const aa = AA_REQ[nation]?.[t.id];
+  if (aa) return aa;
   const sw = NATION_REQ[nation]?.[t.id];
   return sw ? t.requires.map((id) => sw[id] ?? id) : t.requires;
 }
@@ -575,6 +645,7 @@ export function stageIn(t: TechNode, nation?: NationId): number | undefined {
 export function techVisible(t: TechNode, nation?: NationId): boolean {
   if (t.nation) return t.nation === nation;
   if (!nation) return !t.fresh;
+  if (AA_HIDE[nation]?.has(t.id)) return false;
   return !NATION_HIDE[nation]?.includes(t.id);
 }
 
@@ -662,6 +733,9 @@ export class Research {
   setNation(n: NationId | undefined): void {
     this.nation = n;
     this.version++;
+    // Ülkenin başlangıç topu baştan açık (hava savunmasının ülke ağaçlarından önceki kayıtlarda da)
+    const starter = n ? aaStarterNode(n) : undefined;
+    if (starter) this.done.add(starter);
     for (const k of SLOT_ORDER) {
       const sl = this.slots[k];
       const keep = sl.queue.filter((id) => TECH_BY_ID[id] && techVisible(TECH_BY_ID[id], n));

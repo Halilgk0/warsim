@@ -3,6 +3,7 @@
 // Silah kimlikleri kayıtlara yazılır, değişmez.
 
 import type { Caliber } from '../aircraft/specs';
+import type { NationId } from '../nations';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
 import { AA_VEHICLE_GEO } from './aaVehicleGeo';
@@ -582,6 +583,33 @@ export const AA_VEHICLE_ORDER: AAWeaponId[] = AA_WEAPON_ORDER.filter((id) => AA_
 
 /** Araçlı uçaksavar mı (hangarda kendi sekmesi, bataryada siperi ve ölü bölgesi var). */
 export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
+
+/**
+ * Hava savunmasının ülke ağaçları (2026-12-23, kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf yalnız
+ * kendi ülkesinin toplarını ve araçlarını araştırır ve üretir (ağacın kuruluşu tech.ts `aaNationPaths`). Ordusunda yaygın kullanılan
+ * yabancı tasarımlar iki ülkede: Bofors 40 mm ABD ve İngiltere'de, Oerlikon 20 mm İngiltere ve ABD'de (en çok ABD üretti), M2 Browning
+ * İngiltere'de de (Ödünç Verme ile; İngiliz ağacının başlangıç silahı). Ülkesiz (karışık) taraf ortak ağaçta kalır.
+ */
+export const AA_NATION_GUNS: Record<NationId, readonly AAWeaponId[]> = {
+  us: ['mg', 'mg4', 'oerlikon', 'aa37m', 'aa40', 'aa90', 'aa120', 'm13', 'm16', 'm163', 'm19a1', 'm42'],
+  uk: ['mg', 'oerlikon', 'aa40', 'aa94', 'aa113'],
+  de: ['aa20', 'aa20q', 'aa37', 'aa88', 'aa41', 'aa105', 'aa128', 'flakpz1', 'sdkfz251', 'wirbelwind', 'kugelblitz', 'sdkfz62', 'ostwind2'],
+  su: ['dshk', 'aa61k', 'aa57', 'aa76', 'aa85', 'aa100', 'btr152a', 'gazmm', 'btr152d', 'btrzd', 'zsu234', 'zsu57'],
+  jp: ['aa25j', 'aa75j', 'aa120j'],
+};
+
+/**
+ * Ülkenin başlangıç topu: araştırması baştan açık, yeni batarya ikisiyle kurulur. Ülkenin en hafif topu (Almanya'da 2 cm Flak, Japonya'da
+ * Tip 96: oyunda daha hafifi yok). Ülkesiz tarafta M2 Browning.
+ */
+export const AA_STARTER: Record<NationId, AAWeaponId> = { us: 'mg', uk: 'mg', de: 'aa20', su: 'dshk', jp: 'aa25j' };
+
+export const aaStarter = (nation?: NationId): AAWeaponId => (nation ? AA_STARTER[nation] : 'mg');
+
+/** Top ya da araç bu ülkenin ağacında mı (ülkesiz tarafta hepsi). */
+export function aaInNation(nation: NationId | undefined, id: AAWeaponId): boolean {
+  return !nation || AA_NATION_GUNS[nation].includes(id);
+}
 
 const DEG_ = Math.PI / 180;
 

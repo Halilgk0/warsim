@@ -5,7 +5,7 @@
 
 import { SPEC_LIST, type AircraftSpec, type Role } from '../sim/aircraft/specs';
 import { NAME_EN, ORIGIN_EN } from '../sim/aircraft/specsEn';
-import { TECH, TECH_BY_ID, aircraftNode } from '../sim/tech';
+import { TECH, TECH_BY_ID, aircraftNode, requiresOf } from '../sim/tech';
 import { TECH_EN } from '../sim/techEn';
 import { SOCIAL } from '../ui/social';
 import { ARTICLES, type Article, type Tx } from './makaleler';
@@ -13,7 +13,8 @@ import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } f
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
 import { VEHICLE_ARTICLES } from './makale/hava-savunmasi-arac';
 // Silah tablosu saf veri dosyasından: airDefense.ts araziyi de yükler (Node'da harita üretilir), ansiklopediye gerekmez
-import { AA_CLASS_ORDER, AA_WEAPONS, flightTime, practicalPerMin, vehicleFloor, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
+import { AA_CLASS_ORDER, AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, flightTime, practicalPerMin, vehicleFloor, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
+import type { NationId } from '../sim/nations';
 import { LEGAL_PATHS, type LegalKind } from '../yasal/liste';
 import { LEGAL_TEXT } from '../yasal/metin';
 
@@ -586,12 +587,36 @@ function gunUnlock(w: AAWeaponDef, l: Lang): string {
   const made = w.vehicle
     ? T(l, 'Fabrikada üretilir ve bataryanın bir yuvasına yerleşir; yuvada toprak setin içinde bekler, gezmez.', 'It is built at the factory and takes one of a battery’s gun pits, where it waits behind an earth berm; it does not drive around.')
     : T(l, 'Fabrikada üretilir ve bataryanın yuvasına takılır.', 'It is built at the factory and fitted to a battery’s gun pit.');
-  if (!w.requires) return `${T(l, 'Başlangıçta açık; araştırma gerekmez.', 'Available from the start; no research needed.')} ${made}`;
-  const pre = TECH_BY_ID[w.requires]?.requires ?? [];
-  return `${T(l,
-    `Hava savunması ağacında ${list([w.requires])} araştırılınca açılır${pre.length ? `; bunun için önce ${list(pre)} gerekir` : ''}.`,
-    `Unlocked in the air defence tree by researching ${list([w.requires])}${pre.length ? `, which first needs ${list(pre)}` : ''}.`)} ${made}`;
+  // Hava savunması ülke ağaçlarında (2026-12-23): her ülkenin kendi yolu; başlangıç topu baştan açık
+  const nats = (Object.keys(AA_NATION_GUNS) as NationId[]).filter((n) => AA_NATION_GUNS[n].includes(w.id));
+  const own = nats.find((n) => NATION_ORIGIN[n] === w.origin);
+  if (own) {
+    nats.splice(nats.indexOf(own), 1);
+    nats.unshift(own);
+  }
+  const lines = nats.map((n, i) => {
+    const tr = NATION_ADJ[n][0];
+    const en = NATION_ADJ[n][1];
+    if (AA_STARTER[n] === w.id) {
+      return T(l, `${tr} ağacının başlangıç topu: baştan açık, yeni batarya iki tanesiyle kurulur.`, `The ${en} tree's starting gun: available from the start, and a new battery comes with two.`);
+    }
+    const pre = requiresOf(TECH_BY_ID[w.requires!], n);
+    const first = i === 0;
+    return first
+      ? T(l, `${tr} ağacında ${list([w.requires!])} araştırılınca açılır${pre.length ? `; bunun için önce ${list(pre)} gerekir` : ''}.`,
+        `Unlocked in the ${en} tree by researching ${list([w.requires!])}${pre.length ? `, which first needs ${list(pre)}` : ''}.`)
+      : T(l, `${tr} ağacında da var${pre.length ? `; orada önce ${list(pre)} gerekir` : ''}.`,
+        `It is in the ${en} tree too${pre.length ? `, where it first needs ${list(pre)}` : ''}.`);
+  });
+  if (!lines.length) return made;
+  return `${lines.join(' ')} ${made}`;
 }
+
+/** Ülke ağaçlarının adı (sıfat: "Alman ağacında") ve ülkenin silah tablosundaki kökeni. */
+const NATION_ADJ: Record<NationId, [string, string]> = {
+  uk: ['İngiliz', 'British'], us: ['Amerikan', 'American'], de: ['Alman', 'German'], su: ['Sovyet', 'Soviet'], jp: ['Japon', 'Japanese'],
+};
+const NATION_ORIGIN: Record<NationId, string> = { uk: 'Birleşik Krallık', us: 'ABD', de: 'Almanya', su: 'Sovyetler Birliği', jp: 'Japonya' };
 
 function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntry | undefined, today: string): { path: string; html: string } {
   const w = g.w;

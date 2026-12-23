@@ -1,6 +1,7 @@
 import { type Quaternion, Vector3 } from 'three';
 import { QUEUE_MAX } from './structures/factory';
 import { AA_WEAPONS, type AAWeaponId } from './structures/airDefense';
+import { aaInNation, aaStarter } from './structures/aaWeapons';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
@@ -770,10 +771,22 @@ export class World implements SimCtx {
     return true;
   }
 
+  /**
+   * Top tarafın üretim listesinde mi: ülkesinin ağacında (hava savunmasının ülke ağaçları, 2026-12-23) ya da ağaçlardan önceki kayıtta
+   * araştırılmış başka ülkenin topu (araştırılan alınmaz). Ülkesiz tarafta hepsi.
+   */
+  gunListed(team: number, gun: AAWeaponId): boolean {
+    const t = this.teams[team];
+    if (!t) return false;
+    if (aaInNation(t.nation, gun)) return true;
+    const node = AA_WEAPONS[gun].requires;
+    return !!node && t.research.has(node);
+  }
+
   /** Fabrikaya top siparişi: fiyatı peşin ödenir, top ayrı bantta üretilip depoya girer. */
   orderGun(s: Structure, gun: AAWeaponId): boolean {
     const f = s.factory;
-    if (!f || f.gunQueue.length >= QUEUE_MAX || !this.teams[s.team].research.has(AA_WEAPONS[gun].requires ?? undefined)) return false;
+    if (!f || f.gunQueue.length >= QUEUE_MAX || !this.gunListed(s.team, gun) || !this.teams[s.team].research.has(AA_WEAPONS[gun].requires ?? undefined)) return false;
     const price = AA_WEAPONS[gun].cost;
     if (!this.pay(s.team, price, `${L('Üretim', 'Production')}: ${AA_WEAPONS[gun].name}`, 'gun')) return false;
     f.gunQueue.push({ gun, progress: 0, paid: this.economyEnabled ? price : 0 });
@@ -1255,6 +1268,7 @@ export class World implements SimCtx {
     flattenStructure(kind, x, z, h, elev);
     const s = new Structure(team, kind, name, new Vector3(x, elev, z), h, built);
     s.richness = rich;
+    if (s.aa) s.aa.starterGuns(aaStarter(this.teams[team]?.nation));
     this.structures.push(s);
     if (kind === 'townhall') this.addRoad(team, ...World.townRoad(x, z, h));
     return s;
@@ -1591,6 +1605,7 @@ export class World implements SimCtx {
     flattenStructure(kind, x, z, headingRad, chk.elevation);
     const s = new Structure(team, kind, this.structureName(team, kind), new Vector3(x, chk.elevation, z), headingRad, false);
     s.richness = rich;
+    if (s.aa) s.aa.starterGuns(aaStarter(this.teams[team]?.nation));
     s.attachedTo = attachTo;
     this.structures.push(s);
     this.clearRuinsUnder(s);

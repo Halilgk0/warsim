@@ -4,7 +4,7 @@
 
 import { SPECS, originName } from '../sim/aircraft/specs';
 import { fmtMoney } from '../sim/economy';
-import { AA_CLASS_NAMES, AA_DRIVE_NAMES, AA_SENSORS, type AAClass, type AASensorId, type AAWeaponDef, flightTime, gunBuildTime, practicalPerMin, shellDrag, vehicleFloor } from '../sim/structures/airDefense';
+import { AA_CLASS_NAMES, AA_DRIVE_NAMES, AA_SENSORS, aaInNation, aaStarter, type AAClass, type AASensorId, type AAWeaponDef, flightTime, gunBuildTime, practicalPerMin, shellDrag, vehicleFloor } from '../sim/structures/airDefense';
 import { TECH_BY_ID, type Research } from '../sim/tech';
 import { esc, nf } from './dom';
 import { EN, L, LOCALE } from '../i18n';
@@ -126,7 +126,12 @@ function vehicleRows(w: AAWeaponDef): [string, string][] {
 
 export function aaDetails(w: AAWeaponDef, research: Research | null): string {
   const unlocked = research ? research.has(w.requires ?? undefined) : true;
-  const status = !w.requires
+  // Ülke seçen oyuncuda başka ülkenin topu (ülke ağaçlarından önce araştırdığı değilse)
+  const nation = research?.nation;
+  const foreign = !aaInNation(nation, w.id) && !(w.requires && unlocked);
+  const status = foreign
+    ? L('başka ülkenin ağacında', 'in another nation’s tree')
+    : !w.requires || w.id === aaStarter(nation)
     ? L('başlangıçta açık', 'available from the start')
     : unlocked ? L('araştırıldı', 'researched')
     : `${L('hava savunma ağacında', 'in the air defence tree')}: ${TECH_BY_ID[w.requires].name}`;

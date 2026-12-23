@@ -519,6 +519,27 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Araştırma: `av_<araç>` düğümleri, panoda "Hafif/Orta uçaksavar araçları" şeritleri; sıra güce göre (yıla göre değil; kullanıcı
         isteği), topu oyunda olan araç o topun araştırmasını da ister. Güç `npm run sim:flak` araç durumlarıyla ölçülür (`taarruzM16`,
         `pikeZ57`…). Botlar araç kullanmaz.
+    - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
+      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD ve
+      İngiltere'de, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 3 top, ikisinde araç yok). Başlangıç topu
+      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Tip 96) baştan açık (`Research.setNation`, eski kayıtta
+      da), yeni batarya ikisiyle kurulur (`AASite.starterGuns`, yuvalar yerinde değişir; fiyat aynı).
+      - Ağaç `tech.ts` `aaNationPaths` (`AA_HIDE`, `AA_REQ`; `techVisible`, `requiresOf`): ülkenin topları sınıf şeridinde, araçları kendi
+        şeridinde güce göre zincir; şeridin ilki hafif ve ortada başlangıç topunu, ağırda ilk orta topu ve telemetreyi, araçta tahkimat I'i
+        ister. Top dışı önkoşullar kalır, araç kendi ülkesinin topunu ister (M16 M45'i); geri dönen önkoşul düşer (ABD 90 mm ↔ nişan
+        hesaplayıcı). Top dışı düğümlerin top önkoşulu (2 cm, 37 mm, 8,8 cm) ülkenin o sınıftaki ilk topuna döner.
+      - Pano (`research.ts`): ülkede boş şerit çizilmez; düğümü olan başlangıç topu kendi kartında "Mevcut". Üretim listesi, batarya
+        seçenekleri ve sipariş `world.gunListed`: ülkenin topları ve ağaçlardan önceki kayıtta araştırılmış başka ülke topları. Hangar başka
+        ülkenin topuna "başka ülkenin ağacında" yazar; ansiklopedi her ülkenin yolunu yazar (`sayfalar.ts` `gunUnlock`).
+      - Botlar (`commander.ts`): sınıf listeleri ülkenin toplarından (`botGuns`); savunma sırasında ortak sıranın top yerlerine ülkenin
+        aynı sınıftaki topları (`DEF_SLOTS`: ilk ağır top 52-K'nın, ikinci 90 mm'nin, sonrakiler Flak 41/10,5/12,8 cm'nin yerinde).
+        Ülkesiz taraf ortak ağaçta, davranışı birebir aynı (rastgele çekişler dahil).
+      - Ölçüm (6 tohum × 240 dk, beş ülkeli bot harekâtı, eski kodla aynı anda; scratchpad `arac/denge`): bataryalar takım başına harekâtta
+        0–1 uçak düşürüyor, fark gürültü içinde; elenen taraf 7 → 5. Takılı topların ortalama gücü ABD 1,5, İngiltere 1,6 (M2 başlangıcı),
+        Almanya 2,3, Japonya 2,2, SSCB 2,4. Sınama: scratchpad `arac/ulke_dene.ts` (ağaç açılabilir, döngü yok, başka ülkenin topu yok),
+        pano görüntüsü `arac/ulke_pano.cjs`.
+      - Blender modeli henüz olmayan araç (`aaVehicleGeo.ts`'te ölçüsü yok) Orta ve Yüksek kalitede de kodla kurulan modelle çizilir,
+        dosyası istenmez (`gunSkins.ts` `requestGunSkin`).
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:

@@ -37,7 +37,7 @@ const BUSY = L('Başka iş sürüyor', 'Another job is in progress');
 
 // Silah tablosu ve mermi hesapları saf veri dosyasında (ansiklopedi de okur); burada aynen dışa aktarılır.
 export * from './aaWeapons';
-import { AA_WEAPONS, AA_WEAPON_ORDER, flightTime, shellDrag, vehicleFloor, vehicleMaxElev, vehicleWall, type AAWeaponDef, type AAWeaponId } from './aaWeapons';
+import { AA_WEAPONS, AA_WEAPON_ORDER, aaInNation, flightTime, shellDrag, vehicleFloor, vehicleMaxElev, vehicleWall, type AAWeaponDef, type AAWeaponId } from './aaWeapons';
 
 /** Yavaşlayan merminin t saniyede düşüşü (m): boş uzaydaki ½gt²'den az. */
 function shellDrop(w: AAWeaponDef, t: number): number {
@@ -157,6 +157,17 @@ export class AASite {
     for (const w of initial) this.addMount(w);
   }
 
+  /**
+   * Yeni bataryanın topları tarafın ülkesinin başlangıç topu olur (ülke ağaçları, 2026-12-23: Alman bataryası 2 cm Flak ile kurulur).
+   * Yuvalar yerinde değişir: ortak rastgele akışa yeniden dokunulmaz.
+   */
+  starterGuns(w: AAWeaponId): void {
+    for (const m of this.mounts) {
+      m.weapon = w;
+      m.rounds = AA_WEAPONS[w].mag;
+    }
+  }
+
   /** Yuva sayısı: başta 2, tahkimatla 4. Seviye 3 ve 4 dayanıklılık verir; eski kayıtlarda fazla yuvası olan batarya onları korur. */
   get maxMounts(): number {
     return Math.max(this.mounts.length, this.level >= 2 ? 4 : 2);
@@ -244,9 +255,12 @@ export class AASite {
 
   options(research: Research): UpgradeOption[] {
     const out: UpgradeOption[] = [];
+    // Ülke seçen taraf yalnız kendi ülkesinin toplarını (ve ülke ağaçlarından önce araştırdıklarını) takar
+    const listed = (id: AAWeaponId) => aaInNation(research.nation, id) || (!!AA_WEAPONS[id].requires && research.has(AA_WEAPONS[id].requires!));
     const busy = this.job !== null;
     const free = this.mounts.length < this.maxMounts;
     for (const id of AA_WEAPON_ORDER) {
+      if (!listed(id)) continue;
       const w = AA_WEAPONS[id];
       const unlocked = research.has(w.requires ?? undefined);
       out.push({
@@ -264,7 +278,7 @@ export class AASite {
     for (const id of AA_WEAPON_ORDER) {
       const w = AA_WEAPONS[id];
       const change = this.mounts.filter((m) => m.weapon !== id).length;
-      if (!change || !research.has(w.requires ?? undefined)) continue;
+      if (!change || !listed(id) || !research.has(w.requires ?? undefined)) continue;
       out.push({
         key: `all:${id}`, label: L(`Hepsi ${w.short}`, `All ${w.short}`),
         detail: L(`Bütün yuvalar ${w.name} olur. İş bitene kadar değişen toplar ateş edemez.`, `All slots become ${w.name}. The guns being changed cannot fire until the job is done.`),
@@ -275,7 +289,7 @@ export class AASite {
       const cur = AA_WEAPONS[this.mounts[weakest].weapon];
       for (const id of AA_WEAPON_ORDER) {
         const w = AA_WEAPONS[id];
-        if (w.rank <= cur.rank || !research.has(w.requires ?? undefined)) continue;
+        if (w.rank <= cur.rank || !listed(id) || !research.has(w.requires ?? undefined)) continue;
         out.push({
           key: `rep:${weakest}:${id}`, label: `${cur.short} → ${w.short}`, detail: L(`${weakest + 1}. yuvayı yenile`, `Replace slot ${weakest + 1}`),
           time: Math.round(w.installTime * 0.8), cost: Math.round((w.cost * 0.85) / 50) * 50, enabled: !busy, reason: busy ? BUSY : undefined,

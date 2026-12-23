@@ -6,7 +6,8 @@
 // ekseni 'pitch' düğümünün yerinden, namlu ucu 'muzzle'dan okunur (kodla kurulan modelden farklı olabilir); her parçanın orta
 // (-orta) ve uzak (-lod) görünüşü de dosyadadır (structures.ts ekrandaki boyuna göre seçer); _aos G kanalı parlaklık (metal kipi).
 import type * as THREE from 'three';
-import type { AAWeaponId } from '../sim/structures/aaWeapons';
+import { AA_WEAPONS, type AAWeaponId } from '../sim/structures/aaWeapons';
+import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
 import { archBakedMaterial } from './arch';
 import { bakedTexture, gltf } from './models';
 
@@ -49,6 +50,8 @@ export function gunSkinStamp(): number {
 /** Topun Blender modeli hazır mı; değilse yüklemeyi başlatır (hazır olana dek kodla boyanmış model çizilir). */
 export function requestGunSkin(w: AAWeaponId): boolean {
   if (skins.has(w)) return true;
+  // Blender modeli henüz olmayan araç (ölçüsü aaVehicleGeo.ts'te yok) hep kodla kurulan modelle çizilir: dosya istenmez
+  if (AA_WEAPONS[w].vehicle && !AA_VEHICLE_GEO[w]) return false;
   if (!loads.has(w)) loads.set(w, load(w).catch((e) => console.warn('top modeli', w, e)));
   return false;
 }

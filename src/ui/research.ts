@@ -15,7 +15,7 @@ import {
 import { modAppliesTo } from '../sim/mods';
 import type { World } from '../sim/world';
 import { shotUrl } from './production';
-import { AA_WEAPONS, AA_WEAPON_ORDER, type AAClass, type AAWeaponDef, practicalPerMin } from '../sim/structures/airDefense';
+import { AA_WEAPONS, AA_WEAPON_ORDER, aaStarter, type AAClass, type AAWeaponDef, practicalPerMin } from '../sim/structures/airDefense';
 import { aircraftPrice, fmtMoney, researchCost } from '../sim/economy';
 import { bar, esc, fmtDur, jobDur, nf, pct } from './dom';
 import { L, LOCALE, count } from '../i18n';
@@ -117,10 +117,9 @@ function setBoard(nation: NationId | undefined): void {
   setTechNation(nation);
 }
 
-/** Uçak düğümü panonun ülkesinin mi (uçak olmayan düğümler hep görünür). */
+/** Düğüm panonun ülkesinde mi: uçak ülkesinin, top ve araç ülkenin hava savunma ağacında (2026-12-23); öteki düğümler ortak. */
 function shown(t: TechNode): boolean {
-  if (t.kind === 'mod') return techVisible(t, boardNation);
-  if (t.kind !== 'aircraft') return true;
+  if (t.kind !== 'aircraft') return techVisible(t, boardNation);
   if (!boardOrigin) return techVisible(t, boardNation);
   return !!t.specId && SPECS[t.specId]?.origin === boardOrigin;
 }
@@ -501,26 +500,31 @@ const DEF_COL = 178;
 function defDepth(t: TechNode, memo = new Map<string, number>()): number {
   const known = memo.get(t.id);
   if (known !== undefined) return known;
-  const reqs = t.requires.map((id) => TECH_BY_ID[id]).filter((q) => q && (q.kind === 'aa' || q.kind === 'radar'));
+  const reqs = reqsOf(t).map((id) => TECH_BY_ID[id]).filter((q) => q && (q.kind === 'aa' || q.kind === 'radar'));
   const d = reqs.length ? 1 + Math.max(...reqs.map((q) => defDepth(q, memo))) : 0;
   memo.set(t.id, d);
   return d;
 }
 
 function defenseBoard(r: Research, sel: string | null): string {
-  const nodes = TECH.filter((t) => (t.kind === 'aa' || t.kind === 'radar') && !t.future);
+  const nodes = TECH.filter((t) => (t.kind === 'aa' || t.kind === 'radar') && !t.future && shown(t));
   const memo = new Map<string, number>();
   const pos = new Map<string, { x: number; y: number; lane: DefLane }>();
   const lanes: { id: DefLane; name: string; y: number; h: number }[] = [];
-  const starter = AA_WEAPON_ORDER.map((id) => AA_WEAPONS[id]).find((w) => !w.requires)!;
+  // Başlangıç topu: ülkenin en hafif topu. Araştırma düğümü olan (2 cm Flak, DŞK, Tip 96) panoda kendi düğümüyle durur, M2 Browning
+  // düğümsüz olduğu için şeridin başında ayrı kart
+  const starter = AA_WEAPONS[aaStarter(boardNation)];
+  const chip0 = !starter.requires;
   let y = 6;
   let width = 0;
   for (const lane of DEF_LANES) {
     const list = nodes.filter((t) => defLane(t) === lane.id).sort((a, b) => defDepth(a, memo) - defDepth(b, memo) || (gunOf(a)?.rank ?? 0) - (gunOf(b)?.rank ?? 0));
+    // Ülke ağacında boş şerit çizilmez (Japonya'da orta top ve araç, İngiltere'de araç yok)
+    if (!list.length && !(chip0 && lane.id === starter.cls)) continue;
     // Başlangıç topu sütun başında; aynı sütundaki düğümler alt alta
     const inCol = new Map<number, number>();
-    if (lane.id === starter.cls) inCol.set(0, 1);
-    let rows = lane.id === starter.cls ? 1 : 0;
+    if (chip0 && lane.id === starter.cls) inCol.set(0, 1);
+    let rows = chip0 && lane.id === starter.cls ? 1 : 0;
     for (const t of list) {
       const col = defDepth(t, memo);
       const row = inCol.get(col) ?? 0;
@@ -548,7 +552,7 @@ function defenseBoard(r: Research, sel: string | null): string {
   };
   for (const t of nodes) {
     const p = pos.get(t.id)!;
-    for (const req of t.requires) {
+    for (const req of reqsOf(t)) {
       const q = pos.get(req);
       if (!q) continue;
       const hl = t.id === sel || req === sel;
@@ -556,15 +560,14 @@ function defenseBoard(r: Research, sel: string | null): string {
       link(q.x, q.y, p.x, p.y, `lk ${r.done.has(req) ? 'ok' : ''} ${hl ? 'hl' : ''}`, q.x === p.x);
     }
   }
-  const first = AA_WEAPONS[starter.id];
-  const firstNode = nodes.find((t) => t.id === first.requires) ?? nodes.find((t) => defLane(t) === starter.cls && defDepth(t, memo) === 0);
+  const firstNode = chip0 ? nodes.find((t) => defLane(t) === starter.cls && defDepth(t, memo) === 0) : undefined;
   if (firstNode) {
     const p = pos.get(firstNode.id)!;
     link(sx, sy, p.x, p.y, 'lk ok', p.x === sx);
   }
   const lanesSvg = lanes.map((l, i) => `<rect x="0" y="${l.y}" width="${width}" height="${l.h}" class="lane ${i % 2 ? 'odd' : ''}" fill="url(#rb-lane)"/>`).join('');
   const labels = lanes.map((l) => `<div class="ln-h" style="top:${l.y}px;height:${l.h}px"><span>${esc(l.name)}</span></div>`).join('');
-  const startChip = `<div class="cp done def static" style="left:${sx}px;top:${sy}px" title="${esc(starter.name)}">
+  const startChip = !chip0 ? '' : `<div class="cp done def static" style="left:${sx}px;top:${sy}px" title="${esc(starter.name)}">
     <img src="${planUrl('gun', starter.id, 'done')}" alt="">
     <div class="cp-t"><b>${esc(starter.name)}</b><small>${starter.year} · ${esc(ORIGIN_SHORT[starter.origin] ?? starter.origin)}</small></div>
     <span class="cp-st">${L('Mevcut', 'Available')}</span></div>`;
@@ -577,7 +580,7 @@ function defenseBoard(r: Research, sel: string | null): string {
     const sub = g ? `${g.year} · ${esc(ORIGIN_SHORT[g.origin] ?? originName(g.origin))}` : esc(t.effect ?? '');
     return `<div class="cp def ${st} ${t.id === sel ? 'sel' : ''}" style="left:${p.x}px;top:${p.y}px" data-act="rsel" data-id="${t.id}" title="${esc(t.name)}">
       ${img}<div class="cp-t"><b>${esc(t.name)}</b><small>${sub}</small></div>
-      <span class="cp-st">${st === 'active' ? pct(progressOf(r, t)) : esc(stamp(r, t, st))}</span>${prog}</div>`;
+      <span class="cp-st">${st === 'active' ? pct(progressOf(r, t)) : t.id === starter.requires ? L('Mevcut', 'Available') : esc(stamp(r, t, st))}</span>${prog}</div>`;
   }).join('');
   return `<p class="muted small rb-note">${L(
     'Araştırılan top ya da araç fabrikada üretilir, sonra bataryanın yuvasına girer. Yıl, sistemin gerçek hizmete giriş yılıdır; sıra oyunun açılış sırasıdır (araçlarda güce göre).',

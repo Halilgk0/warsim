@@ -1,6 +1,7 @@
 // Ülke seçimi (erken erişim, 2026-12-08 kullanıcı isteği): oyuncu harekâtın başında bir ülke seçer. Başlangıç uçakları o
-// ülkenindir; araştırma panosunda ve fabrikanın üretim listesinde yalnız o ülkenin uçakları görünür. Hava savunma ve radar ortak
-// kalır; mühendislik 2026-12-10'dan beri ülkeye göre (nationTech.ts). Ülkesiz eski kayıtlar eskisi gibi bütün ağacı görür.
+// ülkenindir; araştırma panosunda ve fabrikanın üretim listesinde yalnız o ülkenin uçakları görünür. Mühendislik 2026-12-10'dan,
+// hava savunmasının topları ve araçları 2026-12-23'ten beri ülkeye göre (nationTech.ts; aaWeapons.ts `AA_NATION_GUNS`, tech.ts
+// `aaNationPaths`); radar, nişan aletleri ve tahkimat ortak. Ülkesiz eski kayıtlar eskisi gibi bütün ağacı görür.
 //
 // Botlar da ülke seçer (2026-12-10, kullanıcı isteği): oyuncu ülkeli başlayınca her bot bir ülke alır (`botNations`; önce
 // oyuncunun ve birbirlerinin ülkesinden farklı, ülke biterse yeniden). Sandbox'ta bot başına ülke elle seçilir. Ana menünün arka
