@@ -13,7 +13,7 @@ import { vehicleCode } from './aaVehicleCode';
 import { RUNWAY_HALF } from '../sim/structures/airbase';
 import { SPECS } from '../sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
-import { modelDetail, settings } from '../ui/settings';
+import { modelDetail, quality, settings } from '../ui/settings';
 import { buildCityModel, cityParts as P, setFestiveSink } from './cityModels';
 import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree, yardTree, type FestiveSink } from './winterDecor';
 import { winterOn } from '../ui/xmas';
@@ -263,10 +263,11 @@ const _parkW = new THREE.Vector3();
  * Yakın eşik kaliteye göre: Yüksek'te yatay telefonda en yakın bakışta (kamera 30–37 m; 8.8'in yarıçapı ~5 m) ayrıntılı model görünür;
  * Orta'da yalnız büyük ekranda ya da çok yakında (telefonda orta görünüş).
  */
-const GUN_NEAR_PX = { high: 60, medium: 110 } as const;
+const GUN_NEAR_PX = { ultra: 36, high: 60, medium: 110 } as const;
 const GUN_MID_PX = 30;
 function gunNearPx(): number {
-  return settings.graphics.quality === 'high' ? GUN_NEAR_PX.high : GUN_NEAR_PX.medium;
+  const q = settings.graphics.quality;
+  return q === 'ultra' ? GUN_NEAR_PX.ultra : q === 'high' ? GUN_NEAR_PX.high : GUN_NEAR_PX.medium;
 }
 
 /** Kümelerin uçaklarını yeniden dağıt (görünüşü değişen uçak olunca). */
@@ -566,7 +567,15 @@ function vehicleBerm(b: B, level: number, w: AAWeaponId, x: number, z: number, r
  * Çok namlulu silahların ateş sırası (modelin TIPS sırasıyla namlu numaraları); yoksa sırayla. Sim her mermiyi sayar
  * (AAMount.shots), alev ve iz mermisi aynı sayıdan aynı namluyu bulur.
  */
-const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {};
+const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {
+  // M45: dört M2 birlikte tetiklenir, her biri kendi selenoidiyle bağımsız döner (TM 9-2010): çapraz sıra düzenli taramaya benzemesin
+  mg4: [0, 3, 1, 2],
+  m16: [0, 3, 1, 2],
+  // Flakvierling: sol pedal 1. ve 3. topu (üst sol, alt sağ), sağ pedal 2. ve 4. topu (üst sağ, alt sol) ateşler (TM E9-228):
+  // çapraz çiftler sırayla. Kodla kurulan modelin namlu sırası farklı ama bu sıra orada da çapraz çiftler verir.
+  aa20q: [0, 3, 2, 1],
+  wirbelwind: [0, 3, 2, 1],
+};
 
 /** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
 export type MuzzleDevice = 'brake' | 'hider' | 'plain';
@@ -803,6 +812,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(yb, BOX, 0.7, 0.3, 0.05, 0, 0.45, 0.58, P, M);
       ammoCrates(base, -1.35, 0, -0.4, 0.3, 4, 0.45, 0.2, 0.32);
       tip.set(0, 0, 1.62);
+      // Geri tepme 85 mm, her yükselişte aynı (TM E9-228 par. 8, kısa geri tepmeli Flak 38); dört namlu tek parçada, Wirbelwind gibi
+      recoilLen = 0.085;
+      recoilBack = 0.12;
       break;
     }
     case 'aa40': {
@@ -868,7 +880,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (let k = 0; k < 3; k++) A(base, BOX, 0.7, 0.14, 0.32, 0, 0.0 + k * 0.14, -3.2 + k * 0.3, D, M);
       shellRack(base, 3.0, 0.0, 2.4, 0.6, 5, 0.075, 1.2);
       tip.set(0, 0, 7.3);
-      recoilLen = 1.1;
+      // Geri tepme 36–51 inç (Catalog of Enemy Ordnance Materiel, s. 106.1): yatayda uzun, dikte kısa
+      recoilLen = 1.295;
+      recoilHi = 0.914;
       recoilBack = 0.8;
       break;
     }
@@ -950,7 +964,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (const sx of [-1, 1]) ringSight(pb, sx * 0.17, 0.4, 0.4, 0.11, 0.22);
       ammoCrates(base, -1.5, 0, 1.2, 0.9, 4, 0.5, 0.2, 0.34);
       tip.set(0, 0.03, 3.4);
-      recoilLen = 0.18;
+      // Geri tepme sabit 150–170 mm, en çok 185 mm (Traube 1946, Справочник зенитчика кн. 3); yerine dönüş belgesiz
+      recoilLen = 0.16;
       recoilBack = 0.14;
       break;
     }
@@ -1023,7 +1038,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(pb, BOXC, 0.3, 0.06, 0.9, -0.15, 0.3, -1.75, P, M);
       shellRack(base, 2.3, 0, -1.6, -0.5, 5, 0.06, 1.0);
       tip.set(0, 0.03, 5.1);
-      recoilLen = 0.95;
+      // Geri tepme seyyar lafette her yükselişte 32 inç (ra39-45.co.uk); dönüş süresi belgesiz
+      recoilLen = 0.813;
       recoilBack = 0.6;
       break;
     }
@@ -1056,7 +1072,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (let k = 0; k < 3; k++) A(base, BOX, 0.6, 0.13, 0.3, 0, k * 0.13, -2.85 + k * 0.28, D, M);
       shellRack(base, 2.4, 0.0, 2.1, 0.6, 5, 0.07, 1.1);
       tip.set(0, 0, 6.6);
-      recoilLen = 1.0;
+      // Geri tepme 30,71–35,43 inç (Tactical and Technical Trends No. 30, 1943), yükselişle değişir: yatayda 0,90 m, dikte 0,78 m; dönüş süresi belgesiz
+      recoilLen = 0.9;
+      recoilHi = 0.78;
       recoilBack = 0.7;
       break;
     }
@@ -1086,7 +1104,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(pb, BOXC, 0.05, 0.05, 0.1, -0.22, 0.28, -0.16, D, M);
       ammoCrates(base, 1.2, 0, 1.0, 0.8, 3, 0.5, 0.2, 0.34);
       tip.set(0, 0.03, 3.0);
-      recoilLen = 0.15;
+      // Geri tepme 195 mm (Romen lisans Md. 1939, tek belgelenen değer; her yükselişte aynı)
+      recoilLen = 0.195;
       recoilBack = 0.12;
       break;
     }
@@ -2872,13 +2891,14 @@ export class StructureView {
   private parkedLevels(): void {
     const ppm = archView.pxPerM;
     const w = this.parkedGroup.matrixWorld;
+    const parkLod = PARK_LOD_PX / quality().lod;
     for (const s of this.parkedSets) {
       let moved = false;
       for (let i = 0; i < s.ms.length; i++) {
         const px = ppm === Infinity ? Infinity : (s.r * ppm) / Math.max(1, _parkW.copy(s.at[i]).applyMatrix4(w).distanceTo(archView.cam));
         const was = s.lv[i];
         const tiny = was === 2 ? px < PARK_FINE_PX * 1.25 : px < PARK_FINE_PX;
-        const lod = was >= 1 ? px < PARK_LOD_PX * 1.15 : px < PARK_LOD_PX;
+        const lod = was >= 1 ? px < parkLod * 1.15 : px < parkLod;
         const lv = tiny ? 2 : lod ? 1 : 0;
         if (lv !== was) {
           s.lv[i] = lv;
@@ -3728,7 +3748,8 @@ export class StructureView {
         const px = ppm === Infinity ? Infinity : ((u.radius as number) * ppm) / Math.max(1, gun.getWorldPosition(_parkW).distanceTo(archView.cam));
         const was = u.lv as number;
         const near = gunNearPx();
-        const lv = px > (was === 0 ? near * 0.85 : near) ? 0 : px > (was <= 1 ? GUN_MID_PX * 0.85 : GUN_MID_PX) ? 1 : 2;
+        const mid = GUN_MID_PX / quality().lod;
+        const lv = px > (was === 0 ? near * 0.85 : near) ? 0 : px > (was <= 1 ? mid * 0.85 : mid) ? 1 : 2;
         setGunLevel(u, lv);
       }
     }

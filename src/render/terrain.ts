@@ -20,6 +20,7 @@ import { GROUND_ORDER, GroundMesh } from './groundMesh';
 import { MeadowPainter } from './groundPaint';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { anisoTexture } from './aniso';
 
 /** Renkler doğrusal uzayda olmalı (tonlar sRGB). */
 function toLinear(c: number): number {
@@ -127,7 +128,7 @@ function syncRock(): void {
     const load = (f: string) => loader.loadAsync(`${import.meta.env.BASE_URL}kaya/${f}`).then((t) => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.NoColorSpace;
-      t.anisotropy = 4;
+      anisoTexture(t);
       return t;
     });
     Promise.all([load('yamac_duvar.webp'), load('yamac_moloz.webp')]).then(([a, b]) => {

@@ -60,7 +60,7 @@ export const LOG_CATEGORIES: { id: LogCategory; name: string; desc: string }[] =
   { id: 'info', name: L('Genel', 'General'), desc: L('Harekâtın genel haberleri', 'General campaign news') },
 ];
 
-export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
 /** Çözünürlük: otomatik ya da cihaz piksel oranının katı. */
 export type Resolution = 'auto' | '1' | '0.75' | '0.5';
 
@@ -93,20 +93,36 @@ export interface QualityPreset {
   shadows: boolean;
   /** Parlama ışığı (render/bloom.ts; ayarla kapanır). */
   bloom: boolean;
+  /** Model uzaklık eşiklerinin böleni: ayrıntılı uçak, top ve park eden uçak bu kat uzakta da çizilir (Ultra 1,6). */
+  lod: number;
+  /** Güneş gölgesi: harita boyu (piksel) ve kapsamının çarpanı (Bitki uzaklığı ayarının çarpanıyla birlikte; render/shadows.ts). */
+  sun: { map: number; reach: number };
+  /** Zemin dokularının yönlü süzmesi (anisotropy; render/aniso.ts). */
+  aniso: number;
 }
 
 export const QUALITY: Record<GraphicsQuality, QualityPreset> = {
   low: {
     name: L('Düşük', 'Low'), ground: { ring: 1000, n: 1024, tn: 1024, bias: 0.5, taps: 1, mix: 0.65, mesh: 1.7 }, plants: 0, cut: 0.8,
     treeNear: 500, treeThin: 1200, treeFade: [2500, 4500], settle: 6000, puffs: 1500, clouds: 0, models: 0, shadows: false, bloom: false,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
   },
   medium: {
     name: L('Orta', 'Medium'), ground: { ring: 1250, n: 1536, tn: 1280, bias: 0.25, taps: 2, mix: 0.55, mesh: 2 }, plants: 1, cut: 0.6,
     treeNear: 800, treeThin: 1600, treeFade: [3500, 5500], settle: 7000, puffs: 2500, clouds: 0.5, models: 1, shadows: false, bloom: false,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
   },
   high: {
     name: L('Yüksek', 'High'), ground: { ring: 1500, n: 2048, tn: 1536, bias: 0, taps: 3, mix: 0.4, mesh: 2.4 }, plants: 2, cut: 0.45,
     treeNear: 1300, treeThin: 2500, treeFade: [5500, 8500], settle: 10000, puffs: 5000, clouds: 1, models: 1, shadows: true, bloom: true,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
+  },
+  // Ultra (2026-12-23): yalnız bilgisayarda (dokunmatikte seçilemez). Aynı dosyalar, indirme büyümez; ağırlaşan yalnız çizim: daha
+  // uzağa ağaç, köy, yakın model ve gölge, keskin gölge (4096) ve zemin (3072, 16× süzme), daha çok duman. 4K dokular sonra.
+  ultra: {
+    name: L('Ultra', 'Ultra'), ground: { ring: 1800, n: 3072, tn: 1536, bias: 0, taps: 4, mix: 0.35, mesh: 2.8 }, plants: 2, cut: 0.3,
+    treeNear: 1800, treeThin: 3500, treeFade: [7500, 11500], settle: 13000, puffs: 8000, clouds: 1, models: 1, shadows: true, bloom: true,
+    lod: 1.6, sun: { map: 4096, reach: 1.5 }, aniso: 16,
   },
 };
 
@@ -270,7 +286,7 @@ function load(): Settings {
       radarAgl: s.radarAgl ?? d.radarAgl,
       tracerScale: s.tracerScale ?? d.tracerScale,
       graphics: {
-        quality: s.graphics?.quality && s.graphics.quality in QUALITY ? s.graphics.quality : d.graphics.quality,
+        quality: s.graphics?.quality && s.graphics.quality in QUALITY ? (TOUCH && s.graphics.quality === 'ultra' ? 'high' : s.graphics.quality) : d.graphics.quality,
         resolution: RESOLUTIONS.some((r) => r.id === s.graphics?.resolution) ? s.graphics!.resolution : d.graphics.resolution,
         dayCycle: typeof s.graphics?.dayCycle === 'boolean' ? s.graphics.dayCycle : d.graphics.dayCycle,
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
@@ -350,7 +366,12 @@ export function pickQuality(): boolean {
 }
 
 /** Kalitenin sırası (öneriler: daha yüksek mi). */
-export const QUALITY_RANK: Record<GraphicsQuality, number> = { low: 0, medium: 1, high: 2 };
+export const QUALITY_RANK: Record<GraphicsQuality, number> = { low: 0, medium: 1, high: 2, ultra: 3 };
+
+/** Seçilebilen kaliteler: Ultra yalnız bilgisayarda. */
+export function qualityLevels(): GraphicsQuality[] {
+  return (Object.keys(QUALITY) as GraphicsQuality[]).filter((q) => q !== 'ultra' || !TOUCH);
+}
 
 /** Kalite önerisi yapıldı mı (bir kez; gösterilince, kalite otomatik ya da elle seçilince yazılır). */
 const UP_KEY = 'warsim.kaliteOneri';

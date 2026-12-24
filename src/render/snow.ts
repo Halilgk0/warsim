@@ -199,7 +199,7 @@ export const SNOW_MAPS: Record<string, { base: number; line: number; north: numb
 };
 
 /** Grafik kalitesinden kar ayrıntısı (snowQ). */
-export const SNOW_Q: Record<string, number> = { low: 0, medium: 1, high: 2 };
+export const SNOW_Q: Record<string, number> = { low: 0, medium: 1, high: 2, ultra: 2 };
 
 /**
  * Kar kalitesi gölgelendiriciye derleme sabiti olarak girer (SNOW_Q; kabartma ve pırıltı kullanan zemin, yapı ve çöl malzemeleri):

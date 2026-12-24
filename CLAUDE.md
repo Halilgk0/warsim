@@ -701,7 +701,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Uçaksavar namlu alevi ve iz mermisi (2026-12-23): sim her atışı sayar (`AAMount.shots`, kayda yazılmaz), mermi yuvasını,
       sırasını ve anını taşır (`Bullet.mount/shot/born`). Alev o karede atılan her mermi için ateşleyen namlunun ucundan
       (`StructureView.muzzleAt`; çok namlulu silahta sırayla ya da `structures.ts` `FIRE_ORDER`), biçimi ağız düzeneğinden
-      (`MUZZLE_DEVICE`: fren yanlara, gizleyici kısa dil, düz uzun dil; yeni silahta ekle). İz mermisi aynı namlunun ucundan
+      (`MUZZLE_DEVICE`: fren yanlara iki (57 mm ve üstünde dört) jet, gizleyici kısa ve ince dil, düz uzun dil; yeni silahta ekle).
+      Alev kendi dokusuyla ayrı katmanda (`effects.ts` `MuzzleFlashes`, `flashAtlas`; yumuşak yuvarlak parçacık "sarı elips"
+      gibi duruyordu): yandan tırtıklı alev dili (boyu namlunun ekrandaki izdüşümüyle kısalır), önden yıldız (namlu kameraya
+      döndükçe belirir), 75 mm ve üstünde her açıdan görünen tırtıklı ateş topu. Doku önceden üretilmiş dosya (`src/render/doku/namlu_alevi.webp`,
+      `tools/efekt/namlu_dokusu.mjs`; 4×4 hücre: R parlaklık, G sıcak çekirdek, B sönme eşiği; hücreler `FLASH_CELLS`). Her atış parçalardan
+      rastgele kurulur: çekirdek, beş biçimden biri olan ana dil, çevresine açılan 0–3 ince dil, yıldız (gizleyicide haç), ağırda ateş topu;
+      alev sönerken uçlarından parçalanır (ikinci sürüm, 2026-12-23 akşam; kullanıcı: "fazla basit, tek şekil olmasın"). Boy, en, ömür ve barut dumanı çapa göre
+      (`MUZZLE_STYLE`: 12,7–128 mm, arası doğrusal); dil ve duman uzaktan bakışta büyür (`vis`, en çok 4 kat). İz mermisi aynı namlunun ucundan
       çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
       `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada
       çizilmez (gerçekte de iz bırakmaz). Yeni doğan parçacık ilk karede en çok ömrünün üçte biri kadar yaşlanır: 0,05 sn'lik
@@ -1225,6 +1232,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
     biter (`dropBatterySaver`), öncekiler geri gelmez. Deneme: scratchpad `pil_dene.cjs`.
+  - Ultra kalite (2026-12-23, kullanıcı isteği; `settings.ts` `QUALITY.ultra`): yalnız bilgisayarda (`qualityLevels`; dokunmatikte kayıtlı
+    Ultra Yüksek'e iner). İndirilen dosyalar aynı, ağırlaşan yalnız çizim: ağaç, köy ve 3B halka daha uzağa, yapı parçası 0,3 px'e dek,
+    boyalı zemin 3072 ve 16× yönlü süzme (`render/aniso.ts`: kayıtlı zemin dokuları kalite değişince yeniden yüklenir), gölge haritası 4096
+    ve 1,5 kat kapsam (`sun`; `shadows.ts` `setMap`), ayrıntılı uçak, top ve park eden uçak 1,6 kat uzağa (`lod`), parçacık 8000. Otomatik
+    seçim ve kalite önerisi en çok Yüksek'i önerir; takılma önerisi Ultra'dan Yüksek'e indirir. Yeni bir `=== 'high'` denetimi yazarken
+    Ultra'yı da düşün (`QUALITY_RANK[q] >= 2`). Ultra + 4K dokular sonra (YAPILACAKLAR). Deneme: scratchpad `namlu/ultra_dene.cjs`.
   - Yılbaşı süsleri (2026-12-10, kullanıcı isteği: menülere ve pencerelere yılbaşı havası, tasarım değişmeden; önce erken erişimde, kış yayınıyla ana oyunda;
     `ui/xmas.ts`, stil `style.css` sonundaki "Yılbaşı süsleri" bölümü): 1 Aralık – 15 Ocak arası (`xmasSeason`, cihazın saati) ve
     Ayarlar → Grafik → "Yılbaşı süsleri" (`graphics.xmasDecor`, varsayılan açık; mevsim dışında satır kilitli) açıkken `<html>` `xmas`
