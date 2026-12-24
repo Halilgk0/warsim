@@ -992,6 +992,18 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Yüksek kalitede, inşaat bitince (kırpma yalnız yapı malzemesinde); Düşükte kodla kurulan model. Malzeme
       `arch.ts` `archBakedMaterial`: yapının hasar değerini paylaşır (`setArchDamage`). Top modeli değişince `top_al.mjs` →
       `top.py` → `dokular.mjs`, sonra ansiklopedi ve üretim görselleri.
+    - Baştan kurulan toplar (2026-12-23/24, dal `arac`; kullanıcı: eski toplar yeni araçların yanında kötü kalıyordu): Oerlikon,
+      Flakvierling (`aa20q`), M45 (`mg4`), 3,7 cm Flak 36, Bofors, 61-K, 52-K, QF 3,7 inç, 90 mm M1, Flak 41, 10,5 ve 12,8 cm Flak
+      artık araçlar gibi Blender'da sıfırdan kurulu (`tools/blender/toplar/<top>.py`, kit `toplar.py` + `toplar_kit.py`; ortak parçalar
+      `_bofors2x.py`, `_aa3790.py`, `_ek41q.py`). Üç görünüş (yakın 50–100 bin, orta ~9 bin, uzak ~2.500 üçgen), 2048 doku. Muylu ve
+      namlu ağızları glb'den (`muzzle`, `muzzle0…`); `aaGun`'daki değerler yalnız Düşük kalitenin modeli için. Geri tepme kaynaklı
+      (`recoilLen`; yükselişle kısalan `recoilHi`; kaynak yorum satırında). Flakvierling ve Wirbelwind çapraz çiftlerle ateşler
+      (`FIRE_ORDER`, TM E9-228). Kurulum araçlarınki gibi (`dokular.mjs` → üretim, ansiklopedi ve kart görselleri); oyunda denetim
+      scratchpad `hava/oyun_top.cjs` (yakın, orta, uzak, hangar), `namlu/ates_dene.cjs`. Biçim denetimi scratchpad
+      `hava/cikti/aa41/_is/yon41.py` (içi dışına dönmüş kapalı parça) ve `kesit41.py` (kendini kesen kesit): 61-K kovan oluğu
+      düzeltildi, Bofors yan çerçevesinde 0,08 cm²'lik kesişme kaldı. Telefon ölçümü (844×390 ×3, işlemci 4×, aynı derlemede eski
+      dosyalarla; scratchpad `tel_ab`): kare süresi farkı gürültü içinde, üçgen %2–10 fazla (Yüksek'te yakın çekimde +100 bin);
+      indirme top başına ~3 MB (eskisi ~0,6 MB).
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam
