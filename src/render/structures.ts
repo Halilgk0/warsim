@@ -775,7 +775,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       A(pb, BOXC, 0.34, 0.1, 0.75, 0, -0.08, -1.95, P, M);
       shellRack(base, -2.2, 0, 1.5, 0.4, 5, 0.056, 1.0);
       tip.set(0, 0.02, 5.55);
-      recoilLen = 0.9;
+      // Geri tepme göstergesi 700–1.190 mm (Tactical and Technical Trends No. 36): yatayda uzun, dikte kısa
+      recoilLen = 1.19;
+      recoilHi = 0.7;
       recoilBack = 0.6;
       break;
     }
