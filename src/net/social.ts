@@ -39,6 +39,12 @@ export function makeTag(rand: (n: number) => number): string {
 /** Arkadaş sayısı ve yanıt bekleyen isteklerin sınırı (hesap başına). */
 export const FRIENDS_MAX = 100;
 export const FRIEND_REQUESTS_MAX = 30;
+/** Engellenen oyuncu sınırı (hesap başına). */
+export const BLOCKS_MAX = 200;
+/** Oyuncuyu bildirme (2026-12-24): nedenler; hesap başına günde en çok bu kadar, aynı oyuncuyu günde bir kez. */
+export const REPORT_REASONS = ['name', 'harass', 'cheat'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORTS_PER_DAY = 5;
 /** Bu kadar süre içinde görülen hesap "çevrimiçi"; sunucu son görülme anını en çok bu sıklıkla yazar. */
 export const ONLINE_MS = 10 * 60 * 1000;
 export const SEEN_EVERY_MS = 4 * 60 * 1000;
@@ -47,8 +53,8 @@ export const SEARCH_MIN = 2;
 export const SEARCH_PREFIX_MIN = 3;
 export const SEARCH_MAX = 8;
 
-/** Oyuncuyla ilişkisi: arkadaş, istek gönderildi, istek geldi, kendisi, yok. */
-export type FriendState = 'friend' | 'sent' | 'got' | 'self' | 'none';
+/** Oyuncuyla ilişkisi: arkadaş, istek gönderildi, istek geldi, kendisi, benim engellediğim, yok. */
+export type FriendState = 'friend' | 'sent' | 'got' | 'self' | 'blocked' | 'none';
 
 export interface FriendRow extends PlayerBadges {
   tag: string;
@@ -86,13 +92,15 @@ export interface FoundPlayer extends PlayerBadges {
   online?: boolean;
 }
 
-/** Arkadaş penceresi: hesabın etiketi, arkadaşlar, gelen ve giden istekler, oda davetleri. */
+/** Arkadaş penceresi: hesabın etiketi, arkadaşlar, gelen ve giden istekler, oda davetleri, engellediklerim. */
 export interface FriendsReply {
   tag: string | null;
   friends: FriendRow[];
   incoming: FriendRow[];
   outgoing: FriendRow[];
   invites: RoomInvite[];
+  /** Engellediğim oyuncular (migration 0023'süz sunucuda yok). */
+  blocked?: FriendRow[];
 }
 
 // ---------------------------------------------------------------- özel odalar

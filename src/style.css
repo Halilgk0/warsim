@@ -4190,6 +4190,19 @@ button.mm-ea:hover { background: #ecc47f; }
   .fr-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .fr-st { display: none; }
 }
+/* Engelle ve Bildir (2026-12-24, ui/playerActs.ts): satırın altında açılan sıra; oyuncu profilinin en altında aynı düğmeler */
+.fr button.fr-dots { min-width: 32px; padding: 0; color: var(--muted); font-weight: 800; }
+.fr button.fr-dots.on { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
+.fr-more { grid-column: 1 / -1; margin-top: calc(6px * var(--ui)); }
+.fr-more, .pl-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(6px * var(--ui)); }
+.pl-acts:empty { display: none; }
+.pl-acts { padding-top: calc(10px * var(--ui)); border-top: 1px solid var(--line); }
+.fr-more button, .pl-acts button { min-height: 32px; padding: calc(4px * var(--ui)) calc(12px * var(--ui)); border-radius: var(--wing-s); font-size: calc(12.5px * var(--ui)); }
+.pa-why, .pa-note { flex: 1 1 100%; margin: 0; font-size: calc(12px * var(--ui)); line-height: 1.4; color: var(--muted); }
+.pa-note { color: #a9d3bb; }
+.pa-note.bad { color: #ecc98a; }
+:is(.fr-more, .pl-acts) button.pa-arm { color: #ecc98a; box-shadow: inset 0 0 0 1px rgba(224, 180, 106, 0.55); background: rgba(224, 180, 106, 0.1); }
+:is(.fr-more, .pl-acts) button.pa-quiet { color: var(--muted); }
 /* Ana menünün üst çubuğu: bekleyen istek ve davet sayısı */
 .mm-fr-btn { position: relative; }
 .mm-fr-btn em {

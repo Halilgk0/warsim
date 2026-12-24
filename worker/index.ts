@@ -34,12 +34,13 @@ import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPi
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
-import { FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
+import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
 import { THANKS_PLAY_SEC, thanksMail } from './thanksMail';
 import { feedbackListPage, feedbackMail, reviewPage } from './feedbackMail';
+import { reportMail } from './reportMail';
 import { feedbackStatusMail } from './feedbackStatusMail';
 import { type MailEnv, mailReady, sendMail } from './mail';
 
@@ -172,6 +173,8 @@ const LIMIT_ALL = { max: 400, ms: DAY_MS };
  * günlük sınırının altında kalır. */
 const LIMIT_FB_GUEST = { max: 5, ms: 60 * 60 * 1000 };
 const LIMIT_FB_ALL = { max: 50, ms: DAY_MS };
+/** Oyuncu bildirimleri toplamı (aynı Gmail kutusu, ayrı sayaç). */
+const LIMIT_REPORT_ALL = { max: 40, ms: DAY_MS };
 
 // ---------------------------------------------------------------- yardımcılar
 
@@ -1170,13 +1173,75 @@ async function eraseSocial(env: Env, id: number): Promise<void> {
     env.DB.prepare('DELETE FROM room_members WHERE account = ?').bind(id),
     env.DB.prepare('DELETE FROM room_invites WHERE account = ?1 OR by = ?1').bind(id),
   ]);
+  await env.DB.prepare('DELETE FROM blocks WHERE a = ?1 OR b = ?1').bind(id).run();
 }
 
 /** İki hesap arasındaki ilişki satırı (tek satır; a isteyen). */
 const relationOf = (env: Env, me: number, other: number) =>
   env.DB.prepare('SELECT a, b, state FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(me, other).first<{ a: number; b: number; state: number }>();
 
-/** Arkadaş penceresi: etiket, arkadaşlar (önce çevrimiçiler), gelen ve giden istekler, oda davetleri. */
+// ---------------------------------------------------------------- engelleme ve bildirme (2026-12-24, migration 0023)
+
+/** by, whom'u engelledi mi. Tablo yoksa (migration uygulanmadan) kimse engelli sayılmaz. */
+const blockedBy = async (env: Env, by: number, whom: number): Promise<boolean> =>
+  !!(await env.DB.prepare('SELECT 1 FROM blocks WHERE a = ? AND b = ?').bind(by, whom).first().catch(() => null));
+
+/**
+ * Oyuncuyu engelle: aradaki arkadaşlık, istek ve oda davetleri silinir. Engellenen, engelleyeni aramada bulamaz, istek gönderemez,
+ * kurduğu odaya izin isteyemez; engellendiği ona söylenmez. Birlikte üye oldukları oda durur.
+ */
+async function blockAdd(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ tag?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  const t = isTag(tag) ? await accountByTag(env, tag) : null;
+  if (!t) return fail(404, 'no_tag');
+  if (t.id === a.id) return fail(400, 'bad_tag');
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM blocks WHERE a = ? AND b != ?').bind(a.id, t.id).first<{ n: number }>();
+  if ((n?.n ?? 0) >= BLOCKS_MAX) return fail(409, 'blocks_full');
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO blocks (a, b, at) VALUES (?, ?, ?)').bind(a.id, t.id, Date.now()),
+    env.DB.prepare('DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(a.id, t.id),
+    env.DB.prepare('DELETE FROM room_invites WHERE (account = ?1 AND by = ?2) OR (account = ?2 AND by = ?1)').bind(a.id, t.id),
+  ]);
+  return json({ state: 'blocked' satisfies FriendState });
+}
+
+async function blockRemove(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ tag?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  const t = isTag(tag) ? await accountByTag(env, tag) : null;
+  if (t) await env.DB.prepare('DELETE FROM blocks WHERE a = ? AND b = ?').bind(a.id, t.id).run();
+  return json({ state: 'none' satisfies FriendState });
+}
+
+/** Oyuncuyu bildir: geliştiricinin kutusuna e-posta (saklanmaz). Aynı oyuncu günde bir kez, hesap başına günde REPORTS_PER_DAY. */
+async function reportPlayer(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ tag?: string; reason?: string }>(req);
+  const tag = normTag(String(b?.tag ?? ''));
+  const reason = REPORT_REASONS.find((r) => r === b?.reason);
+  if (!reason) return fail(400, 'bad_reason');
+  const t = isTag(tag) ? await accountByTag(env, tag) : null;
+  if (!t) return fail(404, 'no_tag');
+  if (t.id === a.id) return fail(400, 'bad_tag');
+  if (!mailReady(env)) return fail(503, 'mail_off');
+  const now = Date.now();
+  // Önce aynı oyuncu: yinelenen bildirim günlük hakkı harcamasın
+  if (await limited(env, [{ key: `bildir:${a.id}:${t.id}`, max: 1, ms: DAY_MS }], now)) return fail(429, 'report_limit');
+  if (await limited(env, [{ key: `bildir:${a.id}`, max: REPORTS_PER_DAY, ms: DAY_MS }, { key: 'bildir:hepsi', ...LIMIT_REPORT_ALL }], now)) return fail(429, 'report_limit');
+  const hosted = await env.DB.prepare('SELECT name FROM rooms WHERE host = ? ORDER BY updated DESC LIMIT 5').bind(t.id).all<{ name: string }>().catch(() => ({ results: [] as { name: string }[] }));
+  try {
+    await sendMail(env, env.MAIL_FROM!, reportMail({
+      by: a.name, byTag: (await ensureTag(env, a)) ?? '', name: t.name, tag: t.tag, reason, rooms: hosted.results.map((r) => r.name),
+    }));
+  } catch (e) {
+    console.error(e);
+    await env.DB.prepare('DELETE FROM mail_limits WHERE key = ?').bind(`bildir:${a.id}:${t.id}`).run();
+    return fail(502, 'mail_failed');
+  }
+  return json({ ok: true });
+}
+
+/** Arkadaş penceresi: etiket, arkadaşlar (önce çevrimiçiler), gelen ve giden istekler, oda davetleri, engellediklerim. */
 async function friendsReply(env: Env, a: AccountRow): Promise<Response> {
   const now = Date.now();
   const [rel, inv] = await env.DB.batch([
@@ -1208,6 +1273,10 @@ async function friendsReply(env: Env, a: AccountRow): Promise<Response> {
   out.outgoing.sort((x, y) => y.at - x.at);
   out.invites = (inv.results as unknown as { room: string; at: number; name: string; seats: number; state: string; by_name: string; by_tag: string; members: number }[])
     .map((r): RoomInvite => ({ room: r.room, name: r.name, seats: r.seats, members: r.members, state: r.state === 'play' ? 'play' : 'lobby', by: { tag: r.by_tag ?? '', name: r.by_name }, at: r.at }));
+  const blocked = await env.DB.prepare(
+    `SELECT k.at AS at, x.id AS id, x.name AS name, x.tag AS tag, x.seen_at AS seen_at, ${BADGE_COLS} FROM blocks k JOIN accounts x ON x.id = k.b WHERE k.a = ? ORDER BY k.at DESC`,
+  ).bind(a.id).all<PeerRow & { at: number }>().catch(() => null);
+  if (blocked) out.blocked = blocked.results.map((r) => ({ ...peerOf(r, now), online: undefined, at: r.at }));
   return json(out);
 }
 
@@ -1260,13 +1329,20 @@ async function friendSearch(url: URL, env: Env, a: AccountRow): Promise<Response
     ? await env.DB.prepare(`SELECT a, b, state FROM friends WHERE (a = ?1 AND b IN (${ids.map(() => '?').join(',')})) OR (b = ?1 AND a IN (${ids.map(() => '?').join(',')}))`)
       .bind(a.id, ...ids, ...ids).all<{ a: number; b: number; state: number }>()
     : { results: [] };
+  // Beni engelleyen aramada görünmez; benim engellediğim "engelli" görünür
+  const walls = ids.length
+    ? await env.DB.prepare(`SELECT a, b FROM blocks WHERE (a = ?1 AND b IN (${ids.map(() => '?').join(',')})) OR (b = ?1 AND a IN (${ids.map(() => '?').join(',')}))`)
+      .bind(a.id, ...ids, ...ids).all<{ a: number; b: number }>().catch(() => ({ results: [] as { a: number; b: number }[] }))
+    : { results: [] };
   const out: FoundPlayer[] = [];
   for (const r of results) {
+    if (walls.results.some((w) => w.a === r.id)) continue;
+    const mine = walls.results.some((w) => w.b === r.id);
     if (!r.tag) r.tag = await ensureTag(env, r);
     if (!r.tag) continue;
     const f = rel.results.find((x) => x.a === r.id || x.b === r.id);
-    const state: FriendState = r.id === a.id ? 'self' : f?.state ? 'friend' : f ? (f.a === a.id ? 'sent' : 'got') : 'none';
-    out.push({ ...peerOf(r, now), state });
+    const state: FriendState = r.id === a.id ? 'self' : f?.state ? 'friend' : f ? (f.a === a.id ? 'sent' : 'got') : mine ? 'blocked' : 'none';
+    out.push({ ...peerOf(r, now), ...(mine ? { online: undefined } : {}), state });
   }
   return json({ results: out });
 }
@@ -1289,6 +1365,8 @@ async function friendAdd(req: Request, env: Env, a: AccountRow): Promise<Respons
   const t = await accountByTag(env, tag);
   if (!t) return fail(404, 'no_tag');
   if (t.id === a.id) return fail(400, 'friend_self');
+  if (await blockedBy(env, t.id, a.id)) return fail(404, 'no_tag');
+  if (await blockedBy(env, a.id, t.id)) return fail(409, 'you_blocked');
   const rel = await relationOf(env, a.id, t.id);
   const now = Date.now();
   if (rel?.state === 1) return json({ state: 'friend' satisfies FriendState });
@@ -1505,6 +1583,8 @@ async function roomAsk(env: Env, a: AccountRow, r: RoomRow): Promise<Response> {
   ]);
   if (!(fr.results[0]?.n ?? 0)) return fail(403, 'not_invited');
   if (r.state === 'lobby' && (n.results[0]?.n ?? 0) < r.seats && await roomSlotsFull(env, a)) return fail(409, 'room_slots_full');
+  // Kurucu bu oyuncuyu engellediyse istek ona gösterilmez; isteyen yanıtsız kalmış gibi görür
+  if (await blockedBy(env, r.host, a.id)) return json({ ok: true });
   await tellRoom(env, r.id, { t: 'ask', id: a.id, tag: (await ensureTag(env, a)) ?? '', name: a.name });
   return json({ ok: true });
 }
@@ -2485,6 +2565,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'GET' && path === '/friends/search') return friendSearch(url, env, a);
   if (m === 'POST' && path === '/friends/add') return friendAdd(req, env, a);
   if (m === 'POST' && path === '/friends/remove') return friendRemove(req, env, a);
+  if (m === 'POST' && path === '/friends/block') return blockAdd(req, env, a);
+  if (m === 'POST' && path === '/friends/unblock') return blockRemove(req, env, a);
+  if (m === 'POST' && path === '/friends/report') return reportPlayer(req, env, a);
   // Erken erişimde odalar yalnız 3. seviyeye (oyunun kendisi gibi; arkadaş listesi hesabındır, herkese açık)
   if (isEarly(env) && /^\/rooms(\/|$)/.test(path) && !canEarly(a)) return fail(403, 'need_tier');
   if (m === 'GET' && path === '/rooms') return roomList(env, a);
