@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { SURF, type ArchBatch, type Surf } from './arch';
 import { AA_WEAPONS, type AAWeaponId } from '../sim/structures/airDefense';
+import { AA_VEHICLE_GEO } from '../sim/structures/aaVehicleGeo';
 
 type B = ArchBatch;
 type V3 = THREE.Vector3;
@@ -398,12 +399,158 @@ function gazmm(b: B, P: number): void {
   both((s) => b.add(CYZ, 0.09, 0.09, 0.12, s * 0.55, 1.15, 3.3, 0, D, M));
 }
 
+/**
+ * İngiltere ve Japonya araçlarının (2026-12-25) gövdeleri boyca ortalanmış çizilir; taret ekseninin yeri Blender modelinin gövde
+ * kutusundan (aaVehicleGeo.ts box) okunur, ölçüsü yoksa tahmin.
+ */
+const midZ = (w: AAWeaponId, guess: number): number => {
+  const g = AA_VEHICLE_GEO[w];
+  return g ? (g.box[2] + g.box[5]) / 2 : guess;
+};
+
+/** Hafif Tank Mk VI (Light AA Mk I): 4 yol tekeri iki çift bojide, dar palet, ince ve yüksek gövde. */
+function mk6(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 0.9, 0.24, 0.8, [1.02, 0.48, -0.42, -0.98].map((z) => z + o), 0.24, 0.27, [1.62 + o, 0.6, 0.25], [-1.62 + o, 0.44, 0.24], P);
+    drumX(b, 0.09, 0.2, s * 0.9, 0.76, 0.1 + o, RUB);
+    box(b, 0.3, 0.03, 3.5, s * 0.89, 0.9, o, P);
+    b.add(CYZ, 0.08, 0.08, 0.12, s * 0.62, 1.02, 1.62 + o, 0, D, M);
+  });
+  side(b, [[-1.8 + o, 0.42], [1.7 + o, 0.42], [1.95 + o, 0.72], [1.3 + o, 0.98], [1.08 + o, 1.42], [-1.35 + o, 1.45], [-1.95 + o, 1.05]], -0.74, 0.74, P);
+  // Sürücü kabini ve görüş kapağı, motor ızgarası yanda, arkada takım kutusu
+  box(b, 0.5, 0.1, 0.03, 0.22, 1.22, 1.2 + o, D);
+  for (let k = 0; k < 4; k++) box(b, 0.5, 0.03, 0.1, -0.4, 1.44, 0.75 + k * 0.13 + o, D);
+  box(b, 1.2, 0.3, 0.25, 0, 0.75, -1.98 + o, P);
+}
+
+/** Staghound (T17E1): dört büyük teker, yuvarlak hatlı gövde, yanlarda kapı ve depolar. */
+function staghound(b: B, P: number, o: number): void {
+  both((s) => {
+    for (const z of [1.53, -1.53]) {
+      tyre(b, 0.6, 0.36, s * 1.13, 0.6, z + o, P);
+      // Çamurluk
+      side(b, [[z - 0.75 + o, 1.05], [z - 0.45 + o, 1.32], [z + 0.45 + o, 1.32], [z + 0.75 + o, 1.05]], s > 0 ? 0.9 : -1.33, s > 0 ? 1.33 : -0.9, P);
+    }
+    // Tekerlerin arasında yan sandık (depo ve kapı basamağı)
+    box(b, 0.4, 0.42, 1.35, s * 1.1, 0.72, o, P);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.78, 1.22, 2.35 + o, 0, D, M);
+  });
+  side(b, [[-2.55 + o, 0.62], [2.3 + o, 0.62], [2.72 + o, 0.95], [2.05 + o, 1.45], [1.35 + o, 1.72], [-1.6 + o, 1.74], [-2.72 + o, 1.35]], -0.92, 0.92, P);
+  // Sürücü görüş kapakları, motor güvertesi ızgaraları, ön tampon
+  both((s) => box(b, 0.42, 0.18, 0.04, s * 0.38, 1.42, 1.98 + o, D));
+  for (let k = 0; k < 4; k++) box(b, 1.1, 0.03, 0.12, 0, 1.68, -2.0 + k * 0.24 + o, D);
+  box(b, 2.0, 0.14, 0.1, 0, 0.72, 2.7 + o, D);
+}
+
+/** Crusader III: alçak ve uzun gövde, 5 büyük yol tekeri (Christie), arkada çeker dişli. */
+function crusader(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 1.19, 0.27, 0.98, [1.78, 0.93, 0.07, -0.8, -1.7].map((z) => z + o), 0.4, 0.42, [-2.55 + o, 0.62, 0.32], [2.55 + o, 0.66, 0.28], P);
+    // Palet çamurluğu ve yan sandıklar
+    box(b, 0.5, 0.03, 5.7, s * 1.13, 1.0, o, P);
+    box(b, 0.4, 0.26, 1.1, s * 1.16, 1.03, 1.15 + o, P);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.72, 0.98, 2.62 + o, 0, D, M);
+  });
+  side(b, [[-2.75 + o, 0.42], [2.4 + o, 0.42], [2.95 + o, 0.78], [2.25 + o, 0.98], [1.55 + o, 1.32], [-0.95 + o, 1.36], [-2.95 + o, 1.12]], -0.98, 0.98, P);
+  // Sürücü kabini (sağda), motor güvertesi ızgaraları, egzoz kutuları
+  box(b, 0.7, 0.3, 0.7, -0.42, 1.12, 1.6 + o, P);
+  box(b, 0.34, 0.08, 0.03, -0.42, 1.26, 1.96 + o, D);
+  for (let k = 0; k < 6; k++) box(b, 1.5, 0.03, 0.12, 0, 1.3 - k * 0.025, -1.2 - k * 0.24 + o, D);
+}
+
+/** Grizzly (M4A1): yuvarlak döküm gövde, üç bojide 6 yol tekeri, önde çeker dişli. */
+function grizzly(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 1.1, 0.42, 0.98, [1.72, 1.08, 0.2, -0.44, -1.32, -1.96].map((z) => z + o), 0.255, 0.29, [2.45 + o, 0.82, 0.33], [-2.52 + o, 0.66, 0.28], P);
+    for (const z of [1.4, -0.12, -1.64]) {
+      box(b, 0.26, 0.42, 0.3, s * 1.1, 0.42, z + o, P);
+      drumX(b, 0.1, 0.3, s * 1.1, 0.92, z - 0.15 + o, RUB);
+    }
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.82, 1.35, 2.18 + o, 0, D, M);
+  });
+  side(b, [[-2.7 + o, 0.45], [2.1 + o, 0.42], [2.75 + o, 0.72], [2.62 + o, 1.12], [-2.7 + o, 1.12]], -0.88, 0.88, P);
+  // Üst gövde: önden yatık, kenarları kırık (döküm)
+  side(b, [[-2.85 + o, 1.05], [2.55 + o, 1.05], [1.45 + o, 1.88], [-1.6 + o, 1.93], [-2.85 + o, 1.45]], -1.18, 1.18, P);
+  side(b, [[-2.7 + o, 1.05], [2.2 + o, 1.05], [1.3 + o, 1.68], [-1.7 + o, 1.72], [-2.7 + o, 1.4]], -1.3, 1.3, P);
+  both((s) => cyl(b, 0.28, 0.06, s * 0.5, 1.82, 1.35 + o, P));
+  for (let k = 0; k < 4; k++) box(b, 1.3, 0.03, 0.12, 0, 1.86 - k * 0.07, -1.75 - k * 0.24 + o, D);
+}
+
+/** Abbot şasisi (Falcon): önde motor, uzun eğik burun; 5 yol tekeri, taret arkada. */
+function abbot(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 1.13, 0.34, 0.82, [1.55, 0.78, 0.0, -0.78, -1.56].map((z) => z + o), 0.3, 0.33, [2.28 + o, 0.58, 0.27], [-2.3 + o, 0.5, 0.26], P);
+    for (const z of [0.95, -0.7]) drumX(b, 0.1, 0.24, s * 1.13, 0.8, z + o, RUB);
+    box(b, 0.36, 0.04, 4.9, s * 1.13, 0.98, -0.05 + o, P);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.95, 1.05, 2.25 + o, 0, D, M);
+  });
+  side(b, [[-2.6 + o, 0.42], [2.25 + o, 0.42], [2.62 + o, 0.78], [0.95 + o, 1.42], [-2.6 + o, 1.45]], -0.95, 0.95, P);
+  side(b, [[-2.6 + o, 0.98], [2.05 + o, 0.98], [0.95 + o, 1.42], [-2.6 + o, 1.45]], -1.3, 1.3, P);
+  // Motor kapağı ve egzoz, sürücü kapağı (sağda), arka kapı
+  for (let k = 0; k < 4; k++) box(b, 0.7, 0.03, 0.1, 0.45, 1.12 + k * 0.06, 1.7 - k * 0.16 + o, D);
+  cyl(b, 0.27, 0.06, -0.62, 1.38, 0.95 + o, P);
+  box(b, 0.9, 0.85, 0.05, 0, 0.5, -2.62 + o, P);
+}
+
+/** Type 94 altı tekerlekli kamyon: branda tavanlı kabin, ahşap kasa, iki arka dingil. */
+function type94(b: B, P: number, o: number): void {
+  box(b, 0.8, 0.18, 5.0, 0, 0.58, o, D);
+  both((s) => {
+    tyre(b, 0.41, 0.18, s * 0.75, 0.41, 1.85 + o, P);
+    for (const z of [-0.85, -1.75]) tyre(b, 0.41, 0.32, s * 0.72, 0.41, z + o, P);
+    side(b, [[1.25 + o, 0.8], [1.5 + o, 0.98], [2.2 + o, 0.98], [2.4 + o, 0.75]], s > 0 ? 0.45 : -0.95, s > 0 ? 0.95 : -0.45, P);
+    // Kasanın dışa katlanan yan kapağı
+    box(b, 0.04, 0.38, 3.0, s * 0.97, 0.68, -1.15 + o, WOOD, 0, SURF.wood);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.5, 1.12, 2.3 + o, 0, D, M);
+  });
+  box(b, 1.9, 0.08, 3.05, 0, 1.02, -1.15 + o, WOOD, 0, SURF.wood);
+  // Kabin: alçak yan kapılar, ön cam, branda tavan
+  box(b, 1.4, 0.55, 1.05, 0, 0.85, 0.95 + o, P);
+  box(b, 1.35, 0.45, 0.04, 0, 1.4, 1.45 + o, GLASS);
+  box(b, 1.5, 0.06, 1.15, 0, 1.95, 0.92 + o, 0x7d7252, 0, SURF.wood);
+  both((s) => box(b, 0.05, 0.55, 0.05, s * 0.68, 1.4, 0.42 + o, P));
+  side(b, [[1.45 + o, 0.85], [1.45 + o, 1.4], [2.45 + o, 1.32], [2.5 + o, 0.85]], -0.38, 0.38, P);
+  box(b, 0.7, 0.5, 0.05, 0, 0.86, 2.52 + o, D);
+  box(b, 1.5, 0.12, 0.08, 0, 0.6, 2.62 + o, D);
+}
+
+/** Type 98 Ke-Ni şasisi (So-Ki): üç çift küçük yol tekeri, önde çeker dişli, köşeli yüksek ön yüz. */
+function keni(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 0.93, 0.25, 0.78, [1.15, 0.8, 0.12, -0.23, -0.9, -1.25].map((z) => z + o), 0.2, 0.23, [1.68 + o, 0.56, 0.26], [-1.72 + o, 0.5, 0.24], P);
+    for (const z of [0.95, -0.05, -1.05]) drumX(b, 0.08, 0.2, s * 0.93, 0.74, z + o, RUB);
+    box(b, 0.3, 0.03, 3.7, s * 0.92, 0.86, o, P);
+  });
+  side(b, [[-1.85 + o, 0.38], [1.7 + o, 0.38], [2.02 + o, 0.68], [1.5 + o, 0.92], [1.25 + o, 1.4], [-1.95 + o, 1.38]], -0.78, 0.78, P);
+  side(b, [[-1.95 + o, 0.88], [1.1 + o, 0.88], [0.95 + o, 1.38], [-1.95 + o, 1.36]], -1.02, 1.02, P);
+  box(b, 0.36, 0.1, 0.03, 0, 1.16, 1.42 + o, D);
+  b.add(CYZ, 0.1, 0.1, 0.14, 0.45, 1.0, 1.55 + o, 0, D, M);
+}
+
+/** Type 73'ün deneme aracı (SUB-I-II): alçak alüminyum gövde, 5 yol tekeri, eğik ön levha. */
+function type73(b: B, P: number, o: number): void {
+  both((s) => {
+    trackRun(b, s * 1.18, 0.38, 0.8, [1.62, 0.86, 0.1, -0.66, -1.42].map((z) => z + o), 0.31, 0.34, [2.38 + o, 0.56, 0.27], [-2.25 + o, 0.5, 0.25], P);
+    box(b, 0.42, 0.04, 5.2, s * 1.18, 0.94, o, P);
+    b.add(CYZ, 0.09, 0.09, 0.12, s * 0.95, 1.18, 2.3 + o, 0, D, M);
+  });
+  side(b, [[-2.7 + o, 0.45], [2.35 + o, 0.42], [2.78 + o, 0.85], [1.85 + o, 1.62], [-2.7 + o, 1.68]], -0.98, 0.98, P);
+  side(b, [[-2.7 + o, 0.94], [2.65 + o, 0.94], [1.85 + o, 1.62], [-2.7 + o, 1.68]], -1.36, 1.36, P);
+  // Yan bölme kapakları, tavan kapakları, trim levhası
+  both((s) => {
+    for (const z of [0.7, -0.4, -1.5]) box(b, 0.03, 0.4, 0.9, s * 1.375, 1.1, z + o, P);
+    cyl(b, 0.26, 0.05, s * 0.6, 1.65, 1.1 + o, P);
+  });
+  side(b, [[1.95 + o, 1.52], [2.72 + o, 0.9], [2.82 + o, 0.95], [2.05 + o, 1.6]], -1.1, 1.1, P);
+}
+
 /** Kodla kurulan model: gövde, dönen kısım, beşik, namlular. tips: beşik eksenine göre namlu uçları (Blender ölçüsü ya da tahmin). */
 export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb: B, pivot: V3, tips: V3[]): void {
   const py = pivot.y;
   switch (w) {
     case 'm13':
-    case 'm16': {
+    case 'm16':
+    case 'm16j': {
       m3(base, P);
       cyl(base, 0.4, 0.4, 0, 0.98, 0, D);
       cyl(base, 0.55, 0.26, 0, 1.36, 0, P);
@@ -465,11 +612,14 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
       break;
     }
     case 'm19a1':
-    case 'm42': {
-      if (w === 'm19a1') m24(base, P);
+    case 'm19a1j':
+    case 'm42':
+    case 'm42j': {
+      const m19 = w === 'm19a1' || w === 'm19a1j';
+      if (m19) m24(base, P);
       else m41(base, P);
       // Açık taret: zırh duvarları (önde kısa, yanlarda "kulak"), taban; mermi kutuları arkada
-      const top = w === 'm19a1' ? 1.5 : 1.62;
+      const top = m19 ? 1.5 : 1.62;
       cyl(yb, 1.0, 0.1, 0, top, 0, P);
       both((s) => side(yb, [[-0.9, top], [1.1, top], [1.25, top + 0.35], [0.55, top + 0.85], [-0.9, top + 0.85]], s > 0 ? 0.92 : -0.98, s > 0 ? 0.98 : -0.92, P));
       box(yb, 1.9, 0.45, 0.05, 0, top, 1.12, P);
@@ -621,6 +771,147 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
       for (const t of tips) tubeZ(rb, 0.04, t.z - 0.1, t.x, t.y, 0.1, D);
       for (const t of tips) tubeZ(rb, 0.05, 0.18, t.x, t.y, t.z - 0.18);
       boxc(pb, 1.5, 0.3, 0.3, 0, 0, 0.05, P);
+      break;
+    }
+    case 'lightaa1': {
+      mk6(base, P, midZ(w, 0.1));
+      // Köşeli küçük taret, önde namlu yarığı, tepede yuvarlak kapak ve arama ışığı
+      cyl(yb, 0.62, 0.08, 0, 1.44, 0, D);
+      front(yb, [[-0.68, 1.5], [0.68, 1.5], [0.52, 2.12], [-0.52, 2.12]], -0.72, 0.42, P);
+      side(yb, [[0.4, 1.5], [0.72, 1.5], [0.4, 2.12]], -0.52, 0.52, P);
+      cyl(yb, 0.26, 0.08, 0, 2.12, -0.25, P);
+      boxc(pb, 0.62, 0.36, 0.3, 0, 0, 0.12, P);
+      for (const t of tips) hmgBody(pb, t, 0.5, 0.08);
+      barrels(rb, tips, 0.15, 0.02, 1.4);
+      break;
+    }
+    case 'staghound': {
+      staghound(base, P, midZ(w, 0));
+      // Üstü açık yuvarlak taret: altı eğik levha; iki yanda M2'ler
+      cyl(yb, 0.78, 0.1, 0, 1.72, 0, P);
+      for (let k = 0; k < 8; k++) {
+        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        const wd = 2 * 0.82 * Math.sin(Math.PI / 8) + 0.03;
+        yb.push(prism([[-wd / 2, 0], [wd / 2, 0], [wd / 2 - 0.04, 0.55], [-wd / 2 + 0.04, 0.55]], -0.03, 0.03, 'z').rotateX(-0.2).rotateY(a).translate(Math.sin(a) * 0.76, 1.8, Math.cos(a) * 0.76), P, M);
+      }
+      box(yb, 0.4, 0.06, 0.35, 0, 1.95, -0.35, D);
+      both((s) => drumX(pb, 0.16, 0.1, s * 0.62, 0, 0, P));
+      for (const t of tips) {
+        hmgBody(pb, t, 0.6, 0.11);
+        boxc(pb, 0.18, 0.3, 0.3, t.x - Math.sign(t.x || 1) * 0.16, t.y - 0.02, -0.15, P);
+      }
+      barrels(rb, tips, 0.12, 0.028, 1.3);
+      break;
+    }
+    case 'crusaderaa1': {
+      crusader(base, P, midZ(w, 0));
+      // Dört yüzlü yüksek kalkan (üstü ve önü yarıklı), içinde Bofors
+      cyl(yb, 0.95, 0.1, 0, 1.34, 0, D);
+      both((s) => front(yb, [[s * 1.0, 1.42], [s * 1.04, 1.42], [s * 0.86, 2.7], [s * 0.82, 2.7]], -1.05, 0.95, P));
+      box(yb, 1.85, 1.15, 0.05, 0, 1.42, -1.05, P);
+      both((s) => box(yb, 0.62, 1.2, 0.05, s * 0.66, 1.42, 0.96, P));
+      box(yb, 0.75, py - 1.75, 0.05, 0, 1.42, 0.96, P);
+      for (const t of tips) {
+        boxc(pb, 0.3, 0.42, 1.0, t.x, t.y + 0.05, -0.25, D);
+        boxc(pb, 0.2, 0.42, 0.16, t.x, t.y + 0.44, -0.3, BRASS);
+        tubeZ(rb, 0.075, 0.7, t.x, t.y, 0.25, D);
+        tubeZ(rb, 0.045, t.z - 0.95 - 0.2, t.x, t.y, 0.95);
+        tubeZ(rb, 0.07, 0.22, t.x, t.y, t.z - 0.22);
+      }
+      break;
+    }
+    case 'crusaderaa2': {
+      crusader(base, P, midZ(w, 0));
+      // Alçak çokgen taret: eğik yanlar ve ön; üstte iki kapak
+      cyl(yb, 0.9, 0.08, 0, 1.34, 0, D);
+      front(yb, [[-0.98, 1.42], [0.98, 1.42], [0.74, 2.05], [-0.74, 2.05]], -0.95, 0.55, P);
+      side(yb, [[0.5, 1.42], [1.05, 1.42], [0.6, 2.05], [0.5, 2.05]], -0.72, 0.72, P);
+      side(yb, [[-0.9, 1.42], [-1.25, 1.55], [-0.95, 2.05]], -0.6, 0.6, P);
+      both((s) => box(yb, 0.5, 0.05, 0.6, s * 0.32, 2.05, -0.35, P));
+      boxc(pb, 0.7, 0.4, 0.35, 0, 0, 0.45, P);
+      for (const t of tips) boxc(pb, 0.14, 0.18, 0.8, t.x, t.y, 0.05, D);
+      barrels(rb, tips, 0.5, 0.032, 1.5);
+      break;
+    }
+    case 'skink': {
+      grizzly(base, P, midZ(w, 0));
+      // Büyük döküm taret: yuvarlak köşeli; önde iki yanda ikişer namlu, tepede kapaklar
+      cyl(yb, 1.0, 0.1, 0, 1.92, 0, D);
+      front(yb, [[-1.08, 2.0], [1.08, 2.0], [1.0, 2.6], [0.72, 2.82], [-0.72, 2.82], [-1.0, 2.6]], -1.05, 0.75, P);
+      side(yb, [[0.7, 2.0], [1.15, 2.1], [1.1, 2.5], [0.7, 2.78]], -0.8, 0.8, P);
+      side(yb, [[-1.0, 2.0], [-1.35, 2.15], [-1.25, 2.6], [-1.0, 2.78]], -0.75, 0.75, P);
+      both((s) => cyl(yb, 0.26, 0.07, s * 0.42, 2.82, -0.3, P));
+      boxc(pb, 1.3, 0.4, 0.3, 0, 0, 0.5, P);
+      for (const t of tips) boxc(pb, 0.12, 0.16, 0.9, t.x, t.y, 0.15, D);
+      barrels(rb, tips, 0.6, 0.03, 1.5);
+      break;
+    }
+    case 'falcon': {
+      abbot(base, P, midZ(w, 0.7));
+      // Köşeli kapalı taret; toplar iki yandaki yarıklarda, arkada sepet
+      cyl(yb, 0.95, 0.1, 0, 1.44, 0, D);
+      front(yb, [[-0.98, 1.52], [0.98, 1.52], [0.86, 2.28], [-0.86, 2.28]], -1.1, 0.55, P);
+      side(yb, [[0.5, 1.52], [1.1, 1.6], [0.5, 2.28]], -0.6, 0.6, P);
+      box(yb, 1.7, 0.4, 0.35, 0, 1.6, -1.45, D);
+      both((s) => cyl(yb, 0.27, 0.07, s * 0.42, 2.28, -0.45, P));
+      both((s) => box(yb, 0.12, 0.2, 0.3, s * 0.95, 1.9, 0.45, D));
+      for (const t of tips) boxc(pb, 0.18, 0.22, 1.1, t.x, t.y, 0.1, D);
+      boxc(pb, 1.2, 0.2, 0.2, 0, 0, 0, P);
+      for (const t of tips) {
+        tubeZ(rb, 0.05, 0.6, t.x, t.y, 0.6, D);
+        tubeZ(rb, 0.028, t.z - 1.2 - 0.18, t.x, t.y, 1.2);
+        tubeZ(rb, 0.045, 0.18, t.x, t.y, t.z - 0.18);
+      }
+      break;
+    }
+    case 'type94': {
+      type94(base, P, midZ(w, 1.0));
+      // Type 98 20 mm: alçak sehpa, döner kaide, iki oturak; kabinin arkasına dayalı top tekerleri
+      both((s) => tyre(base, 0.38, 0.1, s * 0.5, 1.48, midZ(w, 1.0) + 0.24, P));
+      for (const a of [0.5, 2.6, 4.7]) rod(base, 0, 1.3, 0, Math.sin(a) * 0.85, 1.12, Math.cos(a) * 0.85, 0.08, P);
+      cyl(yb, 0.24, 0.12, 0, 1.24, 0, P);
+      box(yb, 0.4, Math.max(0.15, py - 1.5), 0.45, 0, 1.36, 0, P);
+      box(yb, 0.3, 0.05, 0.28, 0.32, 1.42, -0.55, D);
+      box(yb, 0.3, 0.05, 0.28, -0.32, 1.42, -0.55, D);
+      boxc(pb, 0.18, 0.2, 1.0, 0, 0, -0.1, D);
+      boxc(pb, 0.08, 0.32, 0.22, 0, 0.24, -0.15, BRASS);
+      for (const t of tips) {
+        tubeZ(rb, 0.04, 0.4, t.x, t.y, 0.38, D);
+        tubeZ(rb, 0.024, t.z - 0.78 - 0.2, t.x, t.y, 0.78);
+        tubeZ(rb, 0.045, 0.2, t.x, t.y, t.z - 0.2);
+      }
+      break;
+    }
+    case 'soki': {
+      keni(base, P, midZ(w, 0.1));
+      // Açık bölmede ikiz top: üç parçalı kalkan, arkada mermi sepeti
+      cyl(yb, 0.7, 0.1, 0, 1.38, 0, D);
+      box(yb, 0.7, Math.max(0.2, py - 1.6), 0.5, 0, 1.46, 0, P);
+      box(yb, 0.9, 0.75, 0.03, 0, py - 0.4, 0.5, P);
+      both((s) => box(yb, 0.5, 0.7, 0.03, s * 0.66, py - 0.4, 0.36, P, s * 0.6));
+      box(yb, 1.2, 0.35, 0.3, 0, 1.46, -0.95, P);
+      both((s) => box(yb, 0.3, 0.05, 0.28, s * 0.35, 1.7, -0.6, D));
+      for (const t of tips) {
+        boxc(pb, 0.14, 0.18, 1.0, t.x, t.y, -0.1, D);
+        boxc(pb, 0.08, 0.3, 0.2, t.x, t.y + 0.22, -0.15, BRASS);
+      }
+      barrels(rb, tips, 0.4, 0.025, 1.7);
+      break;
+    }
+    case 'subi2': {
+      type73(base, P, midZ(w, 0));
+      // Açık halka lafet: halka ray, nişancı oturağı, kayış kutusu ve kıvrık besleme oluğu
+      cyl(yb, 0.62, 0.12, 0, 1.68, 0, D);
+      box(yb, 0.3, Math.max(0.15, py - 1.8), 0.35, 0, 1.8, 0.15, P);
+      box(yb, 0.35, 0.05, 0.3, 0, 1.9, -0.45, D);
+      both((s) => box(yb, 0.28, 0.32, 0.45, s * 0.48, 1.82, 0.0, P));
+      boxc(pb, 0.2, 0.22, 1.0, 0, 0, -0.1, D);
+      rod(pb, 0.12, 0.05, -0.1, 0.42, -0.2, -0.05, 0.09, D);
+      for (const t of tips) {
+        tubeZ(rb, 0.04, 0.4, t.x, t.y, 0.38, D);
+        tubeZ(rb, 0.024, t.z - 0.78 - 0.15, t.x, t.y, 0.78);
+        tubeZ(rb, 0.04, 0.15, t.x, t.y, t.z - 0.15);
+      }
       break;
     }
     default: {

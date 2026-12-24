@@ -158,6 +158,9 @@ export const AA_ENCYCLOPEDIA: Record<string, string> = {
   sdkfz251: 'sdkfz-251-21-drilling',
   flakpz1: 'flakpanzer-i',
   gazmm: 'gaz-mm-72-k',
+  m16j: 'm16-mgmc-jgsdf',
+  m19a1j: 'm19a1-jgsdf',
+  m42j: 'm42-duster-jgsdf',
 };
 
 export const ENC_AA_TR = '/ansiklopedi/hava-savunmasi/';

@@ -519,7 +519,7 @@ function defenseBoard(r: Research, sel: string | null): string {
   let width = 0;
   for (const lane of DEF_LANES) {
     const list = nodes.filter((t) => defLane(t) === lane.id).sort((a, b) => defDepth(a, memo) - defDepth(b, memo) || (gunOf(a)?.rank ?? 0) - (gunOf(b)?.rank ?? 0));
-    // Ülke ağacında boş şerit çizilmez (Japonya'da orta top ve araç, İngiltere'de araç yok)
+    // Ülke ağacında boş şerit çizilmez (ülkenin o sınıfta topu ya da aracı yoksa)
     if (!list.length && !(chip0 && lane.id === starter.cls)) continue;
     // Başlangıç topu sütun başında; aynı sütundaki düğümler alt alta
     const inCol = new Map<number, number>();

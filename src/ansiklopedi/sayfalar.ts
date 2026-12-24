@@ -12,6 +12,7 @@ import { ARTICLES, type Article, type Tx } from './makaleler';
 import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } from './liste';
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
 import { VEHICLE_ARTICLES } from './makale/hava-savunmasi-arac';
+import { VEHICLE_ARTICLES_2 } from './makale/hava-savunmasi-arac2';
 // Silah tablosu saf veri dosyasından: airDefense.ts araziyi de yükler (Node'da harita üretilir), ansiklopediye gerekmez
 import { AA_CLASS_ORDER, AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, flightTime, practicalPerMin, vehicleFloor, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
 import type { NationId } from '../sim/nations';
@@ -444,7 +445,7 @@ const gunName = (g: GunEntry, l: Lang) => tx(g.art.name, l);
 
 /** Makalesi ve adresi olan silahlar, oyundaki sırayla (hafiften ağıra). */
 function gunEntries(): GunEntry[] {
-  return [...GUN_ARTICLES, ...VEHICLE_ARTICLES].filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
+  return [...GUN_ARTICLES, ...VEHICLE_ARTICLES, ...VEHICLE_ARTICLES_2].filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
 }
 
 const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
