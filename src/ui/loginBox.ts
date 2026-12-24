@@ -33,7 +33,7 @@ export function consentBoxes(askAccept: boolean, news = false): string {
   const doc = (kind: 'privacy' | 'kvkk', text: string) => `<a href="${legalUrl(kind, LANG === 'en')}" target="_blank" rel="noopener">${text}</a>`;
   const privacy = doc('privacy', L('Gizlilik Politikası', 'Privacy Policy'));
   const kvkk = doc('kvkk', L('KVKK Aydınlatma Metni', 'KVKK Privacy Notice'));
-  return `${askAccept ? `<label class="login-check"><input type="checkbox" name="accept"><span>${L(`${privacy}’nı ve ${kvkk}’ni okudum, kabul ediyorum.`, `I have read and accept the ${privacy} and the ${kvkk}.`)}</span></label>` : ''}
+  return `${askAccept ? `<label class="login-check"><input type="checkbox" name="accept"><span>${L(`${privacy}’nı ve ${kvkk}’ni okudum, kabul ediyorum. Başkalarını rahatsız eden ad ve davranışların, hilenin yasak olduğunu ve hesabımın bu yüzden kapatılabileceğini biliyorum.`, `I have read and accept the ${privacy} and the ${kvkk}. I understand that offensive names, harassment and cheating are not allowed and can get my account closed.`)}</span></label>` : ''}
     <label class="login-check"><input type="checkbox" name="news" ${news ? 'checked' : ''}><span>${L('Yenilik ve duyuruları e-postayla almak istiyorum (isteğe bağlı).', 'Email me news and announcements (optional).')}</span></label>`;
 }
 

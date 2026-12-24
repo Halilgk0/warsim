@@ -1901,6 +1901,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     gönderemez ("böyle etiket yok" yanıtı), kurucunun odasından izin isteği sessizce yutulur; haber verilmez. Ortak odadan çıkarmaz.
     Bildirim (ad, rahatsız etme, hile) yöneticiye e-posta (`worker/reportMail.ts`), veritabanına yazılmaz; günde 5, aynı oyuncu bir kez.
   - Yasal metinler etiket, arkadaş, oda, engelleme ve bildirimi anlatır (`LEGAL_VERSION` 2026-12-24); bunlar değişirse güncelle.
+    Davranış kuralı (rahatsız etme ve hile yasak) hesap açma onayında (`loginBox.ts` `consentBoxes`) ve arkadaş penceresinin sonunda.
   - Odalar sürüme göre ayrı (2026-12-21, migration 0022 `rooms.edition`: 'erken' ya da 'ana', varsayılan 'erken': o güne dek açılan
     odaların hepsi erken'de): iki Worker'ın (`wrangler.jsonc`, `wrangler.erken.jsonc`, ikisinde de `ROOMS` bağı) Durable Object'leri
     ayrı ama `rooms` tablosu ortak. Her sunucu yalnız kendi sürümünün odasını açar (`roomById`: katılma, bilet, kayıt, davet), listeler,

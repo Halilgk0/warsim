@@ -233,6 +233,8 @@ export class FriendsBox {
       parts.push(`<div class="fr-sec"><b>${L('Engellediğin oyuncular', 'Players you blocked')}</b><span>${v.blocked.length}</span></div>`);
       parts.push(...v.blocked.map((r) => this.row(r, `<button data-fr="unblock" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Engeli kaldır', 'Unblock')}</button>`, '')));
     }
+    // Davranış kuralı (Google Play kullanıcı içeriği kuralı); yeni hesap aynı kuralı hesap açarken onaylar (loginBox.ts consentBoxes)
+    parts.push(`<p class="fr-empty fr-rule">${L('Rahatsız eden ad ve davranışlar ile hile yasaktır. Böyle bir oyuncuyu adının yanındaki ⋯ ile engelle ya da bildir.', 'Offensive names, harassment and cheating are not allowed. Block or report such a player with the ⋯ next to their name.')}</p>`);
     // Yazı alanı listenin dışında: yeniden çizim yazılanı ve odağı bozmaz
     list.innerHTML = parts.join('');
   }
