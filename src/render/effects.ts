@@ -464,7 +464,7 @@ interface BlastSet {
 const BLAST: Record<'heavy' | 'light', BlastSet> = {
   // Ağır (gaz topu): 6 kare alev, 6 kare duman
   heavy: { side: [0, 12], end: 24, fire: 6, n: 12 },
-  // Hafif (düzensiz diller): 3 kare alev, sonra ince duman
+  // Hafif (küçük, yırtık gaz): 3 kare alev, sonra ince duman
   light: { side: [36, 40, 44, 48], end: 52, fire: 2.4, n: 4 },
 };
 type BlastKind = keyof typeof BLAST;
@@ -482,15 +482,19 @@ vec3 flashCell( float f, vec2 uv ) {
     float v = texture2D( map, vec2( o.x, 2048.0 - o.y ) / 2048.0 ).r;
     if ( p == 0 ) r.x = v; else if ( p == 1 ) r.y = v; else r.z = v;
   }
-  return r;
+  // Hücre kenarı: uzakta (küçültülmüş dokuda) komşu hücre sızıp alevin çevresine ince kırmızı çerçeve çiziyordu
+  vec2 e = vec2( 0.5 - abs( uv - 0.5 ) ) * vec2( 192.0, 120.0 );
+  vec2 w = max( fwidth( uv ) * vec2( 192.0, 120.0 ), vec2( 1.0 ) );
+  return r * clamp( min( e.x / w.x, e.y / w.y ) - 0.5, 0.0, 1.0 );
 }
 vec3 flashRamp( float h ) {
   // Tepeler 1 dolayında: ton eşlemesi daha parlak turuncuyu pembeye soldurur
-  vec3 c = mix( vec3( 0.0 ), vec3( 0.32, 0.022, 0.002 ), smoothstep( 0.0, 0.1, h ) );
-  c = mix( c, vec3( 0.98, 0.13, 0.006 ), smoothstep( 0.07, 0.28, h ) );
-  c = mix( c, vec3( 1.15, 0.42, 0.025 ), smoothstep( 0.24, 0.5, h ) );
-  c = mix( c, vec3( 1.35, 0.9, 0.22 ), smoothstep( 0.46, 0.76, h ) );
-  return mix( c, vec3( 1.8, 1.65, 1.15 ), smoothstep( 0.76, 1.0, h ) );
+  // (soğuk uç kırmızı değil kehribar: yarı saydam kırmızı karda pembe duruyordu)
+  vec3 c = mix( vec3( 0.0 ), vec3( 0.42, 0.075, 0.006 ), smoothstep( 0.0, 0.1, h ) );
+  c = mix( c, vec3( 0.98, 0.24, 0.014 ), smoothstep( 0.07, 0.28, h ) );
+  c = mix( c, vec3( 1.18, 0.52, 0.05 ), smoothstep( 0.24, 0.5, h ) );
+  c = mix( c, vec3( 1.42, 1.0, 0.32 ), smoothstep( 0.46, 0.76, h ) );
+  return mix( c, vec3( 1.85, 1.7, 1.25 ), smoothstep( 0.76, 1.0, h ) );
 }`;
 
 /**
@@ -510,14 +514,15 @@ function flashShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexS
       vec3 fTex = mix( flashCell( fI, vMapUv ), flashCell( fI + 1.0, vMapUv ), vFf.y - fI );
       float fHeat = clamp( fTex.g * vFf.z, 0.0, 1.0 );
       fFire = flashRamp( fHeat );
-      fCov = clamp( fHeat * 2.8, 0.0, 1.0 ) * 0.94 * min( 1.0, vFf.x * 1.4 );
+      // Alevin kenarı yarı saydam (tam örtünce kesilmiş kâğıt gibi duruyordu)
+      fCov = pow( clamp( fHeat * 1.9, 0.0, 1.0 ), 1.2 ) * 0.95 * min( 1.0, vFf.x * 1.4 );
       ${lit
         ? `float fSm = fTex.b * 0.94 * vFf.x;
       float fA = 1.0 - ( 1.0 - fSm ) * ( 1.0 - fCov );
       if ( fA < 0.004 ) discard;
       // Saydamlık tek: duman ve alevin payı ayrı (alev dumanı örter)
-      diffuseColor = vec4( diffuseColor.rgb * fTex.r * 1.15 * fSm * ( 1.0 - 0.92 * fCov ) / fA, fA );
-      fFire *= clamp( fHeat * 5.0, 0.0, 1.0 ) * min( 1.0, vFf.x * 1.4 ) / max( fA, 0.05 );`
+      diffuseColor = vec4( diffuseColor.rgb * fTex.r * 1.08 * vFf.x * ( 1.0 - 0.92 * fCov ) / fA, fA );
+      fFire *= fCov / max( fA, 0.02 );`
         : `if ( fCov < 0.01 ) discard;
       diffuseColor = vec4( fFire * 1.7, fCov );`}`,
     );
@@ -588,7 +593,7 @@ class MuzzleFlashes {
     const tex = flashAtlas();
     const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     mat.onBeforeCompile = (s) => flashShader(s, true);
-    mat.customProgramCacheKey = () => 'muzzle3';
+    mat.customProgramCacheKey = () => 'muzzle4';
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
@@ -597,7 +602,7 @@ class MuzzleFlashes {
     this.mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     // Dumanın üstünde (duman derinlik yazmaz), ateş katmanından sonra
     this.mesh.renderOrder = 4.3;
-    this.twin = glowTwin(this.mesh, glowTwinMaterial({ map: tex, side: THREE.DoubleSide, forceSinglePass: true }, (s) => flashShader(s, false), 'muzzle3'));
+    this.twin = glowTwin(this.mesh, glowTwinMaterial({ map: tex, side: THREE.DoubleSide, forceSinglePass: true }, (s) => flashShader(s, false), 'muzzle4'));
   }
 
   add(pos: THREE.Vector3, dir: THREE.Vector3, kind: BlastKind, o: { len: number; wid?: number; fire: number; smoke: number; alpha?: number; heat?: number }): void {
@@ -1270,7 +1275,7 @@ export class Effects {
 
   /**
    * Uçaksavar topunun atışı (namlu ucunda, namlu doğrultusunda; bore mm; device: ağız düzeneği, structures.ts muzzleDevice).
-   * 45 mm ve üstünde gaz topu (alev içeriden soğuyup barut dumanına döner), altında düzensiz alev dilleri ve ince duman; ikisi de
+   * 45 mm ve üstünde gaz topu (alev içeriden soğuyup barut dumanına döner), altında küçük, yırtık alev ve ince duman; ikisi de
    * gerçek hacimden çekilmiş karelerle (MuzzleFlashes). Ağız freninde öndeki alev kısa, gazın çoğu iki yana (biraz geriye) çıkar;
    * alev gizleyicide alev kısa ve sönük. Ağır topta (75 mm ve üstü) namlunun altından toz (kışın kar) kalkar. Atışın ışığı topu
    * ve mevzisini bir an aydınlatır (gece belirgin). vis: uzaklıkla büyütme (fxScale).
@@ -1303,10 +1308,9 @@ export class Effects {
         });
       }
     }
-    // 37 mm ve üstünde birkaç kıvılcım: yanan barut taneleri, kısa çizgiler
-    if (bore >= 37 && this.persist > 0.5) {
-      const n = heavy ? 5 : 2;
-      for (let i = 0; i < n; i++) {
+    // Ağır topta birkaç kıvılcım: yanan barut taneleri, kısa çizgiler (hafif topta alevden çıkan düz çizgi gibi duruyordu)
+    if (heavy && this.persist > 0.5) {
+      for (let i = 0; i < 5; i++) {
         _v.copy(dir).addScaledVector(_side, rand(-0.35, 0.35)).addScaledVector(_upx, rand(-0.35, 0.35)).multiplyScalar(st.len * rand(5, 9) * s);
         this.spawn(_p.copy(pos).addScaledVector(dir, st.len * 0.15 * s), {
           vel: _v, size: 0.011 * st.len * s, life: rand(0.1, 0.22), color: 0xffa040, end: 0xff4a10, bright: 1.1,

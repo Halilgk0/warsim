@@ -705,10 +705,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Üçüncü sürüm (2026-12-24, kullanıcı: "çok basit, modellere uymuyor"): alev ve duman üç boyutlu gaz hacminden önceden çekilmiş
       kareler (`tools/efekt/namlu_patlama.py`, Blender'ın python'uyla → `src/render/doku/namlu_alevi.webp`, tek kanallı 2048 atlas,
       130 KB; sıra `effects.ts` `BLAST`). 45 mm ve üstünde loblu ateş topu (6 kare alev, 6 kare duman; içeriden soğur, kendi gölgesi
-      var), altında düzensiz alev dilleri ve ince duman. `MuzzleFlashes`: kare kameraya döner, zamanla akar (iki kare karışır), namlu
+      var), altında küçük, girdaplı ve kenarı yırtık alev ile ince duman (düz ve sivri diller "çizgi film gibi" bulundu). `MuzzleFlashes`: kare kameraya döner, zamanla akar (iki kare karışır), namlu
       kameraya dönünce önden kareler; ışık dokuda hep üstten (sola bakan kare dikey aynalanır); duman genişler, ileri savrulur, rüzgârla
       kayar. Ölçüler çapa göre (`MUZZLE_STYLE`, 12,7–128 mm; uzaktan `vis` ile en çok 4 kat). Alevin rengi (`flashRamp`) 1 dolayında
-      tutulur: ton eşlemesi daha parlak turuncuyu karda pembeye soldurur. Atış topu ve mevzisini aydınlatır (`arch.ts` `muzzleGlow`:
+      tutulur: ton eşlemesi daha parlak turuncuyu karda pembeye soldurur; soğuk ucu kırmızı değil kehribar, kenarı yarı saydam.
+      Hücreler küçültmede (mip) birbirine sızmasın: ışık kanalı örtüyle çarpılı (boş yer sıfır) ve gölgelendirici hücre kenarını söndürür;
+      sızıntı alevin çevresine ince kırmızı bir çerçeve çiziyordu. Çizgi kıvılcım yalnız ağır topta. Atış topu ve mevzisini aydınlatır (`arch.ts` `muzzleGlow`:
       tek ışık, son güçlü atış). Eski sürümler (elle çizilmiş diller) basit kaldı; Mantaflow simülasyonu da denendi, biçimi yönetilemiyor. İz mermisi aynı namlunun ucundan
       çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
       `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada

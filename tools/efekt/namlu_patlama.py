@@ -1,10 +1,10 @@
 # Namlu alevi dokusu, üçüncü sürüm (2026-12-24): üç boyutlu gaz hacminden kare kare alev ve duman → src/render/doku/namlu_alevi.webp.
-# Hacim: loblu zarf (ağızda dar, öne açılan huni ve çevresinde küreler; hafif silahta sivri diller) + kabaran gürültü + soğuyan
+# Hacim: loblu zarf (ağızda dar, öne açılan huni ve çevresinde küreler; hafif silahta küçük, girdaplı ve yırtık) + kabaran gürültü + soğuyan
 # sıcaklık. Kareler üstten ışıkla ışın toplamasıyla çekilir: ateş topu içeriden soğuyup kendi gölgesi olan dumana döner.
 # (Mantaflow simülasyonu da denendi: biçimi yönetilemiyor, dalgacık gürültüsü kumlu.)
 #
 # Doku: 2048×2048, tek kanal (oyunda RedFormat). Hücre 192×120 px, satırda 10 hücre. Her kare ardışık üç hücre: ışık (dumanın
-# gölgelenmesi, /1,15), alev (sıcaklık), örtücülük. Kareler (render/effects.ts BLAST ile aynı sıra):
+# gölgelenmesi, /1,15, örtüyle çarpılmış), alev (sıcaklık), örtücülük. Kareler (render/effects.ts BLAST ile aynı sıra):
 #   0–11   ağır, yandan A      12–23  ağır, yandan B      24–35  ağır, önden
 #   36–51  hafif, yandan (4 çeşit × 4)                    52–55  hafif, önden
 # Hücrede 1 birim = hücre eni; yandan karede namlu ucu soldan 0,06'da, dikey ortada; önden karede ortada.
@@ -123,44 +123,53 @@ def heavy(P, seed, i):
     T = np.clip(T, 0, 1.3) * sstep(0, soft, sd)
     return den, T
 
-LIGHT = [  # (uzunluk katı, sıcaklık, soğuma, örtü, aşınma)
-    (0.66, 1.16, 0.06, 0.8, 0.00),
-    (1.00, 1.06, 0.20, 0.8, 0.02),
-    (1.10, 0.72, 0.55, 0.7, 0.14),
-    (1.16, 0.0, 1.0, 0.45, 0.34),
+LIGHT = [  # (uzunluk, yarıçap, sıcaklık, soğuma, örtü, aşınma)
+    (0.62, 0.108, 1.24, 0.10, 1.0, 0.03),
+    (0.86, 0.140, 1.14, 0.30, 0.9, 0.15),
+    (0.95, 0.158, 0.82, 0.68, 0.7, 0.38),
+    (0.98, 0.168, 0.0, 1.0, 0.42, 0.56),
 ]
 
 def light(P, seed, i):
+    # Küçük gaz topu: ağızda dar, öne uzayan, girdaplı; kenarı yırtık ve yarı saydam (düz diller çizgi film gibi duruyordu)
     x, y, z = P
-    k, hot, cool, op, ero = LIGHT[i]
+    X, rb, hot, cool, op, ero = LIGHT[i]
     r = np.random.default_rng(1000 + seed)
-    sd = np.full_like(x, -1.0)
-    n = 5 + int(r.integers(0, 3))
-    cones = [((1, r.uniform(-.05, .05), r.uniform(-.05, .05)), r.uniform(0.66, 0.80), r.uniform(0.085, 0.105))]
-    for j in range(n):
-        a = 2 * math.pi * (j + r.random() * 0.8) / n; sp = math.tan(math.radians(r.uniform(16, 48)))
-        cones.append(((1, sp * math.cos(a), sp * math.sin(a)), r.uniform(0.26, 0.52), r.uniform(0.045, 0.07)))
-    along = np.zeros_like(x)
-    for (dx, dy, dz), L, w in cones:
-        m = math.sqrt(dx * dx + dy * dy + dz * dz); dx, dy, dz = dx / m, dy / m, dz / m
-        L = L * k
-        s = x * dx + y * dy + z * dz
-        rr = np.sqrt(np.maximum((x - s * dx) ** 2 + (y - s * dy) ** 2 + (z - s * dz) ** 2, 0))
-        t = np.clip(s / L, 0, 1)
-        R = w * (0.55 + 0.45 * k) * 1.9 * np.power(t + 0.02, 0.55) * np.power(1 - t, 0.85) + 0.012 * (1 - t)
-        d = np.where((s > -0.005) & (s < L), R - rr, -0.05)
-        sd = smax(sd, d, 0.018)
-    core = 0.055 * (0.8 + 0.2 * k) - np.sqrt((x - 0.045) ** 2 + y * y + z * z)
-    sd = smax(sd, core, 0.02)
-    o = seed * 5.31 + i * 0.12
-    b1 = billow(x, y, z, 11.0, o); b2 = fbm(x, y, z, 16.0, o)
-    sd = sd + (b1 - 0.62) * 0.05 - ero * 0.16 * b2 - ero * 0.012
-    soft = 0.010 + 0.05 * ero
-    den = sstep(0, soft, sd) * (0.5 + 0.5 * b1) * op
-    rr = np.sqrt(x * x + y * y + z * z)
-    depth = np.clip(sd / 0.05, 0, 1)
-    T = hot * (0.45 + 0.55 * depth ** 0.7) * (1.15 - 0.55 * np.clip(rr / 0.75, 0, 1)) - cool * (0.25 + 0.8 * b2) + 0.2 * cool * (1 - b1)
-    return den, np.clip(T, 0, 1.3) * sstep(0, soft, sd)
+    X = X * r.uniform(0.92, 1.08); rb = rb * r.uniform(0.9, 1.12)
+    o = seed * 5.31 + i * 0.10
+    # Alan bükme: gaz ileri doğru sürüklenip kıvrılır (gürültü akış yönünde uzun)
+    wa = 0.10 * np.clip(x / X, 0, 1) ** 0.8
+    wy = y + wa * (2 * fbm(x * 0.8, y, z, 7.0, o + 3.1, 2) - 1)
+    wz = z + wa * (2 * fbm(x * 0.8, y, z, 7.0, o + 9.7, 2) - 1)
+    rad = np.sqrt(wy * wy + wz * wz)
+    u = np.clip(x / X, 0, 1)
+    prof = np.power(np.maximum(np.sin(np.pi * np.power(u, 0.95)), 0), 0.9)
+    R = rb * prof + 0.030 * np.exp(-x / 0.16) * (1 - u ** 3)
+    sd = np.where((x > -0.006) & (x < X), R - rad, -0.1)
+    # Çevresinde farklı uzaklıkta topaklar ve ileri fırlayan birkaç ince kol: zarf düz bir mekik olmasın
+    n = 7
+    for k in range(n):
+        a = 2 * math.pi * (k + r.random() * 0.8) / n * 1.9
+        cx = X * r.uniform(0.28, 0.86); off = rb * r.uniform(0.35, 1.05); cr = rb * r.uniform(0.26, 0.52)
+        d = cr - np.sqrt(((x - cx) * 0.6) ** 2 + (wy - math.cos(a) * off) ** 2 + (wz - math.sin(a) * off) ** 2)
+        sd = smax(sd, d, 0.02)
+    for k in range(4):
+        a = 2 * math.pi * (k + r.random()) / 4; sp = r.uniform(0.10, 0.42); L = X * r.uniform(0.75, 1.12)
+        q = np.clip(x / L, 0, 1)
+        d = 0.030 * np.power(q, 0.6) * np.power(1 - q, 0.7) * 1.6 - np.sqrt((wy - sp * x * math.cos(a)) ** 2 + (wz - sp * x * math.sin(a)) ** 2)
+        sd = smax(sd, np.where((x > 0) & (x < L), d, -0.1), 0.016)
+    near = np.clip(x / 0.16, 0, 1)      # ağızda düzgün, ileride yırtık
+    b1 = billow(x * 0.6, wy, wz, 12.0, o); b2 = fbm(x * 0.55, wy, wz, 21.0, o); b3 = fbm(x * 0.6, wy, wz, 9.0, o + 5.0)
+    sd = sd + near * ((b1 - 0.62) * 0.085 + (b2 - 0.52) * 0.085 - ero * (0.10 * b3 + 0.05 * b2)) - ero * 0.010
+    # Uca doğru seyrek: gaz saydamlaşır
+    soft = (0.020 + 0.05 * ero) * (0.6 + 1.6 * u)
+    body = sstep(0, soft, sd)
+    den = body * np.clip(0.2 + 1.2 * (b1 - 0.25), 0.08, 1) * op * (1.05 - 0.5 * u)
+    depth = np.clip(sd / (0.55 * rb), 0, 1)
+    # İçi de düz değil: sıcak yumaklar ve aralarında soğumuş yarıklar
+    T = hot * (0.34 + 0.66 * depth) * (1.15 - 0.55 * u) * (0.42 + 0.95 * b1 * (0.55 + 0.9 * b2)) - cool * (0.12 + 0.85 * b2) * (0.45 + 0.7 * u)
+    T = T + 0.55 * hot * np.exp(-(np.sqrt(x * x + rad * rad) / 0.13) ** 2) * (1 - ero)
+    return den, np.clip(T, 0, 1.3) * body
 
 def box(a, n, ax):
     # Basit kayan ortalama (ateşin dumana vurması için bulanıklık)
@@ -168,7 +177,7 @@ def box(a, n, ax):
     sl = lambda s: tuple(s if i == ax else slice(None) for i in range(3))
     return (c[sl(slice(2 * n + 1, None))] - c[sl(slice(None, -2 * n - 1))]) / (2 * n + 1)
 
-def march(den, T, vox, kd=26.0, ke=20.0, kl=11.0):
+def march(den, T, vox, kd=26.0, ke=20.0, kl=11.0, kg=0.9):
     d = den * vox
     top = np.cumsum(d[:, :, ::-1], axis=2)[:, :, ::-1] - d
     front = np.cumsum(d, axis=1)
@@ -181,7 +190,7 @@ def march(den, T, vox, kd=26.0, ke=20.0, kl=11.0):
     e = np.power(T, 2.6)
     g = e
     for ax in (0, 1, 2): g = box(g, 5, ax)
-    heat = (Tr ** 0.45 * e * vox).sum(1) * ke + (w * g).sum(1) * 0.9
+    heat = (Tr ** 0.45 * e * vox).sum(1) * ke + (w * g).sum(1) * kg
     return alpha, np.clip(lum, 0, 1.15) / 1.15, 1 - np.exp(-heat)
 
 STOPS = [(0.0, (0.0, 0.0, 0.0)), (0.10, (0.30, 0.045, 0.01)), (0.3, (0.95, 0.24, 0.035)), (0.55, (1.35, 0.58, 0.11)), (0.8, (1.8, 1.2, 0.45)), (1.0, (2.4, 2.1, 1.5))]
@@ -191,7 +200,7 @@ def comp(alpha, lum, h, bg, light):
     fa = np.clip(h * 2.6, 0, 1)[..., None]
     al = alpha[..., None] * 0.92
     A = 1 - (1 - al) * (1 - fa * 0.92)
-    rgb = np.array([0.80, 0.78, 0.75]) * (lum * 1.15)[..., None] * light * al * (1 - fa * 0.9) + o
+    rgb = np.array([0.80, 0.78, 0.75]) * (lum * 1.15 * 0.92)[..., None] * light * (1 - fa * 0.9) + o
     return np.clip(np.array(bg) * (1 - A) + rgb, 0, 1)
 
 def save(im, p, ch):
@@ -214,16 +223,15 @@ def cell(im):
 def one(job):
     kind, seed, v, i = job
     P, vox = grid(v)
-    al, lu, h = march(*(heavy if kind == 'agir' else light)(P, seed, i), vox)
+    # Hafif silahın alevi ince: iç dokusu görünsün diye ışıması az
+    al, lu, h = march(*heavy(P, seed, i), vox) if kind == 'agir' else march(*light(P, seed, i), vox, ke=9.0, kg=0.55)
     al, lu, h = (cell(a.T[::-1]) for a in (al, lu, h))
-    # Boş yerde ışık orta ton: sıkıştırma ve küçültme kenara koyu çizgi taşımasın
-    k = np.clip(al * 12, 0, 1)
-    lu = lu * k + 0.55 * (1 - k)
     # Hücre kenarında sıfır (komşu hücre sızmasın)
     m = np.minimum.outer(np.minimum(np.arange(CH), np.arange(CH)[::-1]), np.minimum(np.arange(CW), np.arange(CW)[::-1]))
     m = np.clip(m / 4, 0, 1)
     if v == 'yan': m[:, :CW // 2] = np.maximum(m[:, :CW // 2], np.clip(np.minimum(np.arange(CH), np.arange(CH)[::-1]) / 4, 0, 1)[:, None] * np.clip(np.arange(CW // 2) / 2, 0, 1))
-    return lu, h * m, al * m
+    # Işık örtüyle çarpılmış: boş yer üç hücrede de sıfır, küçültmede (mip) komşu hücreye renk sızmaz
+    return lu * al * m, h * m, al * m
 
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__)); root = os.path.normpath(os.path.join(here, '..', '..'))
