@@ -553,9 +553,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
-      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD ve
-      İngiltere'de, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 3 top, ikisinde araç yok). Başlangıç topu
-      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Tip 96) baştan açık (`Research.setNation`, eski kayıtta
+      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD,
+      İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde araç yok). Başlangıç topu
+      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Type 98 20 mm; 2026-12-24'e dek Type 96) baştan açık (`Research.setNation`, eski kayıtta
       da), yeni batarya ikisiyle kurulur (`AASite.starterGuns`, yuvalar yerinde değişir; fiyat aynı).
       - Ağaç `tech.ts` `aaNationPaths` (`AA_HIDE`, `AA_REQ`; `techVisible`, `requiresOf`): ülkenin topları sınıf şeridinde, araçları kendi
         şeridinde güce göre zincir; şeridin ilki hafif ve ortada başlangıç topunu, ağırda ilk orta topu ve telemetreyi, araçta tahkimat I'i

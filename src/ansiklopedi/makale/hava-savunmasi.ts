@@ -307,6 +307,63 @@ export const GUN_ARTICLES: GunArticle[] = [
     ],
   },
   {
+    id: 'aa20j',
+    name: t('Type 98 20 mm', 'Type 98 20 mm'),
+    summary: t(
+      'Japon ordusunun başlıca hafif uçaksavar topu: nişancı omzuyla çevirir, gerektiğinde tanka karşı da ateş eder.',
+      'The Japanese army’s main light anti-aircraft gun: swung by the gunner’s shoulder, and fired at tanks when needed.',
+    ),
+    lead: t(
+      'Type 98 20 mm, Japon ordusunun 1945’e dek kullandığı başlıca hafif uçaksavar topudur; adı imparatorluk takviminin 2598 yılından (1938) gelir. Hotchkiss geleneğinden gelen, gaz basıncıyla çalışan bir otomatik toptur. İki ahşap tekerlek üstünde çekilir, atışta tekerlekleri çıkarılınca üç kolunun üstünde her yöne döner. 2.600 kadar üretildi ve ilk kez 1939’da Nomonhan’da çarpıştı.',
+      'The Type 98 20 mm was the main light anti-aircraft gun of the Japanese army until 1945; its name comes from the imperial calendar year 2598 (1938). It is a gas-operated automatic cannon in the Hotchkiss tradition. It is towed on two wooden wheels, and with the wheels removed it stands on three legs and turns in every direction. About 2,600 were built, and it first saw action at Nomonhan in 1939.',
+    ),
+    facts: [
+      { k: K.country, v: t('Japonya', 'Japan') },
+      { k: K.service, v: t('1938 (1939’da resmen kabul edildi)', '1938 (formally adopted in 1939)') },
+      { k: K.round, v: t('20 × 142 mm', '20 × 142 mm') },
+      { k: K.shell, v: t('Yaklaşık 0,13 kg (izli parça tesirli mermi)', 'About 0.13 kg (high-explosive tracer)') },
+      { k: K.mv, v: t('950 m/sn (ABD belgelerinde yaklaşık 830)', '950 m/s (about 830 in US documents)') },
+      { k: K.rate, v: t('Dakikada 300 (seri), 120 (pratik)', '300 rounds per minute (cyclic), 120 (practical)') },
+      { k: K.feed, v: t('20 mermilik şarjör', '20-round magazine') },
+      { k: K.ceiling, v: t('En büyük yükseklik yaklaşık 3,5 km', 'Maximum height about 3.5 km') },
+      { k: K.built, v: t('Yaklaşık 2.600 (kaynaklar 2.500–3.241)', 'About 2,600 (sources give 2,500–3,241)') },
+    ],
+    sections: [
+      {
+        h: t('Uçağa ve tanka karşı tek top', 'One gun against aircraft and tanks'),
+        p: [
+          t(
+            'Ordu 1933’te 2 km ve altındaki uçaklara karşı etkili olacak hafif bir top istedi. İlk örnekler 1936’da denendi, tasarım 1938’de yenilendi. Mermisi küçük olduğu için uçağa doğrudan isabet etmesi gerekir; izli mermi hedefi bulamazsa izi söndüğünde kendini imha eder. Zırh delici mermisiyle hafif tanklara karşı da kullanıldı.',
+            'In 1933 the army asked for a light gun that would be effective against aircraft at 2 km and below. The first examples were tried in 1936 and the design was revised in 1938. Because its shell is small it has to hit the aircraft directly; if the tracer shell misses, it destroys itself when the tracer burns out. With its armour-piercing round the gun was also used against light tanks.',
+          ),
+          t(
+            'Nişancı kıvrık bir kolun ucundaki koltukta oturur, namluyu küçük bir el çarkıyla yükseltir ve topu omuz desteğiyle iterek çevirir. Dişli kutusu olmadığı için top çabuk döner. Eğitimli bir mürettebat topu üç dakikadan kısa sürede atışa hazırlardı.',
+            'The gunner sits on a seat at the end of a curved arm, elevates the barrel with a small handwheel and swings the gun by pushing on a shoulder rest. With no traversing gear in the way it turns quickly. A trained crew could bring the gun into action in under three minutes.',
+          ),
+        ],
+      },
+      {
+        h: t('Makineli top bölükleri', 'Machine cannon companies'),
+        p: [
+          t(
+            'Toplar dört ya da altı toplu bölüklerde kullanıldı. Bir metrelik telemetreyle ölçülen mesafe topçulara bağırarak bildirilirdi. Mevziler genellikle 4–5 metre çapında, kütük, mercan taşı ya da kum torbasıyla örülmüş alçak çukurlardı.',
+            'The guns served in companies of four or six. The range, measured with a one-metre rangefinder, was called out to the gunners. Their positions were usually shallow pits four to five metres across, lined with logs, coral or sandbags.',
+          ),
+          t(
+            'Top savaş boyunca geliştirildi: 1942’de Almanların Flak 30 lafetinden yararlanan Type 2, 1944’te de sabit ayaklı ikiz Type 4 geldi.',
+            'The gun was developed throughout the war: the Type 2 of 1942 used a mount based on the German Flak 30, and a twin on a fixed pedestal, the Type 4, followed in 1944.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Japonya’nın ilk topudur. 2 km’ye kadar etkilidir ve nişancı omzuyla çevirdiği için namlusu çabuk döner: alçaktan geçen uçağı Type 96’dan iyi izler. Ama 20’lik şarjörü dört saniyede biter, sonra top altı saniye susar; mermi yalnız doğrudan isabetle hasar verir.',
+        'In the game it is Japan’s first gun. It is effective to 2 km, and because the gunner swings it with his shoulder the barrel turns quickly: it follows a low pass better than the Type 96. But its 20-round magazine is empty in four seconds and the gun then falls silent for six; its shell only damages with a direct hit.',
+      ),
+    ],
+  },
+  {
     id: 'aa25j',
     name: t('Type 96 25 mm', 'Type 96 25 mm'),
     summary: t(
@@ -600,8 +657,8 @@ export const GUN_ARTICLES: GunArticle[] = [
             'The Swedish navy wanted a fast-firing gun whose single shell would be effective against aircraft. The Bofors 40 mm takes its rounds from above in four-round clips; as long as the loaders keep dropping clips in, the gun can keep firing.',
           ),
           t(
-            'Savaştan önce Polonya, Macaristan, Finlandiya ve Birleşik Krallık bu topu satın aldı ya da lisansla üretti. ABD 1940–41’de benimsedi ve büyük ölçekte üretti. Almanya, Polonya ve Norveç’te ele geçirdiği Bofors’ları 4 cm Flak 28 adıyla kullandı.',
-            'Before the war Poland, Hungary, Finland and Britain bought the gun or built it under licence. The United States adopted it in 1940–41 and produced it on a huge scale. Germany used Bofors guns captured in Poland and Norway under the name 4 cm Flak 28.',
+            'Savaştan önce Polonya, Macaristan, Finlandiya ve Birleşik Krallık bu topu satın aldı ya da lisansla üretti. ABD 1940–41’de benimsedi ve büyük ölçekte üretti. Almanya, Polonya ve Norveç’te ele geçirdiği Bofors’ları 4 cm Flak 28 adıyla kullandı. Japonya da Singapur ve Cava’da aldığı 60 topu kullandı; kopyası Type 5’ten savaş bitene dek ancak birkaç on tane yapabildi.',
+            'Before the war Poland, Hungary, Finland and Britain bought the gun or built it under licence. The United States adopted it in 1940–41 and produced it on a huge scale. Germany used Bofors guns captured in Poland and Norway under the name 4 cm Flak 28. Japan used 60 guns taken at Singapore and on Java, but managed to build only a few dozen of its own copy, the Type 5, before the war ended.',
           ),
         ],
       },
@@ -731,6 +788,62 @@ export const GUN_ARTICLES: GunArticle[] = [
       t(
         'Oyunda zaman tapalı mermiyle 7 km’ye kadar etkili ateş eder ve bu yüksekliğe yaklaşık 19 saniyede çıkar. Mermisi 8,8 cm’inkinden hafiftir ve daha dar bir alana parça saçar; ama ağır topların en ucuzudur.',
         'In the game it fires time-fuzed shells effectively up to 7 km and reaches that height in about 19 seconds. Its shell is lighter than the 8.8 cm’s and scatters splinters over a smaller area, but it is the cheapest of the heavy guns.',
+      ),
+    ],
+  },
+  {
+    id: 'aa88j',
+    name: t('Type 99 88 mm', 'Type 99 88 mm'),
+    summary: t(
+      'Çin’de ele geçirilen bir Alman deniz topundan kopyalanan Japon ağır topu: beton platformlarda şehirleri korudu.',
+      'The Japanese heavy gun copied from a German naval gun captured in China: it defended cities from concrete platforms.',
+    ),
+    lead: t(
+      'Type 99 88 mm (Japonca adıyla 8 cm’lik uçaksavar topu), Japon ordusunun anayurt savunması için ürettiği sabit ağır toptur; adı imparatorluk takviminin 2599 yılından (1939) gelir. Kalibresi yüzünden çoğu zaman Alman Flak 36’sının kopyası sanılır. Oysa aslı, 1937’de Nanjing yakınındaki kalelerde ele geçirilen Krupp yapımı 8,8 cm SK C/30 deniz topudur. Seri üretimi 1942’de başladı ve 900’den fazla üretildi; Type 88’den sonra ordunun en yaygın ağır uçaksavar topu oldu.',
+      'The Type 99 88 mm (the “8 cm anti-aircraft gun” in Japanese) is a fixed heavy gun that the Japanese army built for home defence; its name comes from the imperial calendar year 2599 (1939). Because of its calibre it is often taken for a copy of the German Flak 36. In fact its original is the Krupp-built 8.8 cm SK C/30 naval gun, captured in the forts near Nanjing in 1937. Series production began in 1942 and more than 900 were made; after the Type 88 it was the army’s most numerous heavy anti-aircraft gun.',
+    ),
+    facts: [
+      { k: K.country, v: t('Japonya (Alman Krupp deniz topundan)', 'Japan (from a German Krupp naval gun)') },
+      { k: K.service, v: t('1941’de geçici olarak kabul edildi; üretim 1942’den', 'Provisionally adopted in 1941; produced from 1942') },
+      { k: K.shell, v: t('Yaklaşık 9 kg (Type 100 uçaksavar mermisi)', 'About 9 kg (Type 100 anti-aircraft shell)') },
+      { k: K.mv, v: t('Yaklaşık 800 m/sn', 'About 800 m/s') },
+      { k: K.rate, v: t('Dakikada yaklaşık 15 (kaynaklar zayıf)', 'About 15 rounds per minute (weakly sourced)') },
+      { k: K.ceiling, v: t('En büyük yükseklik yaklaşık 10,4 km; Japon ordusuna göre etkili yükseklik 8 km', 'Maximum height about 10.4 km; effective height 8 km according to the Japanese army') },
+      { k: t('Ağırlık', 'Weight'), v: t('Kalkanlı 6,5 ton, kalkansız yaklaşık 5 ton', '6.5 tonnes with its shield, about 5 without') },
+      { k: K.built, v: t('919–946', '919–946') },
+    ],
+    sections: [
+      {
+        h: t('Ele geçirilen toptan üretime', 'From captured gun to production'),
+        p: [
+          t(
+            'Japon ordusu Çin’de ele geçirdiği Krupp toplarını önce kendisi kullandı, sonra örnek aldı. Üç kopya 1939’da denendi ve benimsendi. Namlu, Almanların geçme namlusunun yerine tek parça yapıldı; nişangâh da Japon yapımıydı.',
+            'The Japanese army first used the Krupp guns it had captured in China itself and then took them as a pattern. Three copies were tested in 1939 and accepted. The barrel was made in one piece instead of the Germans’ built-up one, and the sight was Japanese.',
+          ),
+          t(
+            'İlk toplar 1,6 tonluk kutu biçiminde bir kalkan taşıyordu. Kalkan mürettebatı sıkıştırdığı ve çelik harcadığı için kaldırıldı; yerine topla birlikte dönen asma bir basamak geldi.',
+            'The first guns carried a box-shaped shield weighing 1.6 tonnes. It cramped the crew and used up steel, so it was dropped and replaced by hanging footboards that turned with the gun.',
+          ),
+        ],
+      },
+      {
+        h: t('Beton platformda', 'On a concrete platform'),
+        p: [
+          t(
+            'Top bir tekerlekli lafette değil, on iki cıvatayla yuvarlak bir beton platforma bağlı kaidede durur. Taşınması gerekince altı parçaya ayrılırdı. Bataryada altı top 22–23 metre arayla dizilir, nişan bilgisi platformun ortasından gelen kabloyla her topun kadranlarına ulaşırdı.',
+            'The gun has no wheeled carriage: its pedestal is held by twelve bolts to a round concrete platform. To be moved it was taken apart into six loads. Six guns stood in a battery, 22–23 metres apart, and the laying data reached the dials of each gun through a cable in the middle of the platform.',
+          ),
+          t(
+            'Osaka, Kobe ve Muroran gibi şehir ve sanayi bölgelerini korudu. En büyük yüksekliği 10 km’yi geçse de etkili yüksekliği 8 km’de kalıyordu; çok yüksekten gelen B-29’lara ordunun yalnız 12 cm’lik Type 3 topu yetişebiliyordu, ondan da ancak 120–160 adet üretildi.',
+            'It guarded cities and industrial areas such as Osaka, Kobe and Muroran. Although its shell could climb past 10 km, its effective height was 8 km; of the army’s guns only the 12 cm Type 3 could reach the B-29s flying very high, and just 120–160 of those were built.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda Japon ağır toplarının ortancasıdır: 9 kg’lık mermisi 8 km’ye kadar etkilidir ve Type 88’inkinden geniş bir alana parça saçar. Dakikada 15 atış yapar, namlusu elle çevrildiği için yavaş döner. Telemetre ve nişan hesaplayıcı isabetini artırır.',
+        'In the game it is the middle one of Japan’s heavy guns: its 9 kg shell is effective up to 8 km and scatters splinters over a wider area than the Type 88’s. It fires 15 rounds a minute and, laid by hand, turns slowly. The rangefinder and the predictor improve its accuracy.',
       ),
     ],
   },

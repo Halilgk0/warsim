@@ -42,4 +42,6 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `gorunum_tablosu` | Görünümlerin sabit listesi (`net/looks.ts`) uçak kataloğuyla ve görünüm tanımlarıyla (`skins.ts`) uyuşuyor mu; günlük mağazanın dörtlüleri (`net/shop.ts`): her gün dört ayrı uçak, nadirlik dağılımı, yenilemenin dörtlüsü ilkinden farklı (hata varsa çıkış kodu 1) |
 | `komut` | Oyuncu komutları (`src/sim/commands.ts`, çok oyunculu kilit adım): her komut JSON'dan geçerek çalışır; geçerli komut işini yapar, bozuk, bayat ya da başkasının nesnesine dokunan komut reddedilir ve dünyanın tam özeti değişmez. Harekât, sandbox ve it dalaşı (hava emirleri); komut eklenince ya da kuralı değişince buraya da ekle. Kalan denetim varsa çıkış 1 |
 
+- `jp_top [dakika] [tohum]`: üç Japon botunun açtığı ve taktığı toplar; başta eski kayıt (başlangıç topu Type 96) denetimi.
+
 `npm run sim:bench`, `sim:hits`, `sim:flak`, `sim:ceiling` ayrı betiklerdir (package.json).
