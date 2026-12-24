@@ -10,6 +10,11 @@ export interface NewsSection {
   bullets?: string[];
   /** Bağlantılı liste (yeni sekmede açılır): kaynak künyeleri. */
   links?: { text: string; href: string }[];
+  /**
+   * Satın almayı anlatan bölüm (seviye fiyatları, nasıl alınır): Google Play uygulamasında gizlenir (Play kuralı), sitede altında
+   * 3. seviyesi olmayana seviye yükseltme düğmesi çıkar (news.ts). İngilizcesinde de verilir.
+   */
+  buy?: boolean;
   /** Haber videosu: oyunda oynatılır; e-postada kapak görseli videoya bağlantı olur. */
   video?: { src: string; poster: string; caption: string };
 }
@@ -35,6 +40,61 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
+  {
+    id: 'ucaksavar-araclari',
+    date: '2026-12-24',
+    title: 'Uçaksavar araçları geldi (erken erişim)',
+    summary: 'Wirbelwind, ZSU-23-4M2, M163 ve daha fazlası: 17 uçaksavar aracı ve 12 yeni top erken erişim sunucusunda. İngiltere ve Japonya’nın araçları da yolda.',
+    cover: img('arac-kapak.webp'),
+    images: [
+      { src: img('arac-zsu.webp'), caption: 'ZSU-23-4M2: dört namlulu 23 mm.' },
+      { src: img('arac-wirbelwind.webp'), caption: 'Flakpanzer IV Wirbelwind: dört namlulu 20 mm.' },
+      { src: img('arac-m163.webp'), caption: 'M163: altı namlulu 20 mm Vulcan ve radarı.' },
+      { src: img('arac-agac.webp'), caption: 'Her ülkenin kendi hava savunması ağacı var; burada Almanya’nınki.' },
+    ],
+    sections: [
+      {
+        heading: 'Video',
+        video: { src: img('arac-video.mp4'), poster: img('arac-kapak.webp'), caption: 'Oyunun içinden görüntüler.' },
+      },
+      {
+        heading: 'Neler geldi',
+        bullets: [
+          'ABD, Almanya ve Sovyetler Birliği’ne toplam 17 uçaksavar aracı geldi.',
+          'ABD: M13, M16, M19A1, M42 Duster ve M163.',
+          'Almanya: Flakpanzer I, Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II ve Kugelblitz.',
+          'Sovyetler Birliği: GAZ-MM, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2 ve ZSU-23-4M2.',
+          '12 yeni uçaksavar topu eklendi, eski 15 top baştan modellendi. Namlu alevi, duman ve iz mermisi artık silaha göre değişiyor.',
+          'Her ülkenin kendi hava savunması ağacı var: ülkeni seçince onun toplarını ve araçlarını araştırırsın.',
+        ],
+      },
+      {
+        heading: 'Sırada ne var',
+        bullets: [
+          'Sırada İngiltere ve Japonya’nın uçaksavar araçları var. Aralarında Crusader AA, Skink ve Falcon da olacak.',
+          'Yeni araçlar da önce erken erişime gelecek. Hepsi ileride ana oyuna da eklenecek; o zaman ayrıca haber vereceğiz.',
+        ],
+      },
+      {
+        heading: 'Hemen oynamak istersen',
+        buy: true,
+        bullets: [
+          'Erken erişim sunucusu 3. seviye destekçilere açık. 3. seviye 10 $; tek seferlik ödeme, abonelik değil.',
+          'Zaten destekçiysen yalnız aradaki farkı ödersin.',
+          'Ana menüde “Oyuna başla”nın altındaki Erken erişim sunucusu düğmesinden, aynı hesapla girersin. Oradaki kayıtların ana oyundakilerden ayrıdır.',
+          '3. seviyede ayrıca altın rozet, +2 kayıt yeri ve sandbox modu var, tanıtım araları da kalkar.',
+        ],
+      },
+      {
+        heading: 'Oyunda nasıl kullanılır',
+        bullets: [
+          'Araştırma → Hava savunma’dan aracı aç, fabrikada üret. Biten araç depoya girer.',
+          'Haritada bataryana dokun, bir top yuvası seç ve aracı tak. Menziline giren düşmana kendisi ateş eder.',
+          'Araçlar şimdilik haritada gezmez, bataryadaki siperli yerinden savaşır.',
+        ],
+      },
+    ],
+  },
   {
     id: 'masaustu-uygulamasi',
     date: '2026-12-22',
@@ -467,6 +527,7 @@ export const NEWS_TR: NewsItem[] = [
       },
       {
         heading: 'Erken erişim ve destekçi seviyeleri',
+        buy: true,
         text: [
           'Kanyonlar hâlâ erken erişimde: harekât şimdilik 3. seviye destekçilere açık, harita tamamlanınca herkese açılacak. Ana menüde herkes haritayı seçip arka planda inceleyebilir.',
           'Erken erişim yalnız Kanyonlar için değil. Bundan sonraki yeni haritalar ve özellikler de önce erken erişime gelecek; destekçi seviyelerine ileride yeni ayrıcalıklar eklemeye devam edeceğiz.',
@@ -599,6 +660,7 @@ export const NEWS_TR: NewsItem[] = [
       },
       {
         heading: 'Destekçi seviyeleri',
+        buy: true,
         bullets: [
           'Seviyeler artık sabit fiyatlı ve tek seferlik: 1. seviye 3 $, 2. seviye 7 $, 3. seviye 10 $. Üst seviyeye geçerken yalnız aradaki fark ödenir.',
           'Destekçi penceresi seviyeleri yan yana karşılaştırıyor: rozet, kayıt yeri, günlük geri bildirim hakkı ve erken erişim.',

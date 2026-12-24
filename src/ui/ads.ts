@@ -26,7 +26,7 @@ import { START_MONEY } from '../sim/economy';
 import { START_ERAS, eraName } from '../sim/eras';
 import { EN, L } from '../i18n';
 import { EARLY } from '../edition';
-import { SANDBOX_TIER, sandboxAccess } from '../net/shared';
+import { EARLY_ACCESS_TIER, SANDBOX_TIER, sandboxAccess } from '../net/shared';
 import { SB_MONEY_MAX } from './sandboxMatch';
 import { eraTile } from './sandboxScene';
 import { SUPPORT_ON } from './support';
@@ -39,11 +39,13 @@ import { SUPPORT_ON } from './support';
  * 2026-12-21 (kullanıcı kararı, kış yayını): radar ve soğuk hava kalktı (sandık yok, kış geldi); yerlerine günlük görev hatırlatıcısı
  * (quests) ve arkadaşlarla oyna (friends). Sıra uzunluğu aynı: kayıtlı sıra numarası (`warsim.reklam` next) geçerli kalır.
  * 2026-12-22 (kullanıcı isteği): bilgisayar uygulaması (desktop); yalnız bilgisayardaki tarayıcıda (desktopAd), sıra bir uzadı.
+ * 2026-12-24 (kullanıcı isteği): uçaksavar araçları (vehicles, erken erişim); her cihazda ilk fırsatta bir kez öne geçer (FRESH), sonra sırasında.
  */
 const KINDS = [
   { id: 'quests', buy: false },
   { id: 'support', buy: true },
   { id: 'friends', buy: false },
+  { id: 'vehicles', buy: true },
   { id: 'desktop', buy: false },
   { id: 'order', buy: false },
   { id: 'feedback', buy: false },
@@ -52,6 +54,8 @@ const KINDS = [
   { id: 'encyclopedia', buy: false },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'];
+/** Yeni tanıtım: bu cihazda daha çıkmadıysa sıradakinin önüne geçer (sıra yerinde kalır). */
+const FRESH: Kind = 'vehicles';
 
 /** Oyunun reklama verdikleri. */
 export interface AdHooks {
@@ -80,12 +84,14 @@ interface State {
   since: number;
   /** Sıradaki reklam (KINDS sırası). */
   next: number;
+  /** Öne geçip gösterilmiş yeni tanıtım (FRESH). */
+  fresh?: string;
 }
 
 function load(): State {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '') as Partial<State>;
-    return { total: Number(s.total) || 0, since: Number(s.since) || 0, next: Number(s.next) || 0 };
+    return { total: Number(s.total) || 0, since: Number(s.since) || 0, next: Number(s.next) || 0, fresh: s.fresh };
   } catch {
     return { total: 0, since: 0, next: 0 };
   }
@@ -199,10 +205,13 @@ export class AdBox {
     let i = this.state.next % KINDS.length;
     // (görevler yalnız görevlerin açık olduğu sitede)
     const skip = (k: (typeof KINDS)[number]) =>
-      (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd());
+      (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd())
+      || (k.id === 'vehicles' && !SUPPORT_ON);
     for (let n = 0; n < KINDS.length && skip(KINDS[i]); n++) i = (i + 1) % KINDS.length;
-    this.state.next = i + 1;
-    const kind: Kind = KINDS[i].id;
+    const fresh = this.state.fresh !== FRESH && !skip(KINDS.find((k) => k.id === FRESH)!);
+    if (!fresh) this.state.next = i + 1;
+    const kind: Kind = fresh ? FRESH : KINDS[i].id;
+    if (kind === FRESH) this.state.fresh = FRESH;
     const ad = this.content(kind);
     this.action = ad.run;
     this.state.since = 0;
@@ -258,6 +267,9 @@ export class AdBox {
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
     if (kind === 'quests') return { html: this.quests(), label: L('Görevlere bak', 'See my quests'), run: () => this.hooks.quests() };
     if (kind === 'friends') return { html: this.friends(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
+    if (kind === 'vehicles') {
+      return { html: this.vehicles(), label: tier() ? L('Seviyeni yükselt', 'Upgrade your level') : buy, run: () => this.hooks.support(EARLY_ACCESS_TIER) };
+    }
     if (kind === 'desktop') {
       const url = `${import.meta.env.BASE_URL}indir/`;
       return { html: this.desktop(), label: L('İndirme sayfasını aç', 'Open the download page'), run: () => window.open(url, '_blank', 'noopener') };
@@ -365,6 +377,27 @@ export class AdBox {
           <li>${L('Oyunda olan arkadaşına, arkadaş listesindeki “Şimdi gir” ile katılırsın', 'Join a friend who is playing with “Join now” in your friends list')}</li>
           <li>${L('Oyundan çıkanın üssü 24 saat korunur, skorlar sayılır', 'A player who leaves keeps their base protected for 24 hours, and scores count')}</li>
         </ul>
+      </div>`;
+  }
+
+  /**
+   * Uçaksavar araçları (2026-12-24, kullanıcı isteği; erken erişim): sessiz döngü video (Wirbelwind, ZSU-23-4M2, M163), gelenler ve
+   * yoldakiler. Düğme destekçi paketini 3. seviye seçili açar. Araçlar ana oyuna gelince kaldırılmalı ya da metni değişmeli.
+   */
+  private vehicles(): string {
+    const base = `${import.meta.env.BASE_URL}news/reklam-arac`;
+    return `<div class="ad-art" style="background-image:url('${base}.webp')"><video src="${base}.mp4" poster="${base}.webp" autoplay muted loop playsinline disablepictureinpicture></video><span class="ad-tag">${L('Erken erişim', 'Early access')}</span></div>
+      <div class="ad-text">
+        <h2>${L('Uçaksavar araçları cephede', 'Anti-aircraft vehicles are here')}</h2>
+        <p class="ad-lead">${L(
+          'Wirbelwind, ZSU-23-4M2, M163 ve 14 araç daha erken erişim sunucusunda. Üssünü onlarla koru, herkesten önce sen kullan.',
+          'Wirbelwind, ZSU-23-4M2, M163 and 14 more are on the early access server. Defend your base with them before everyone else.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L('Yanlarında 12 yeni uçaksavar topu', '12 new anti-aircraft guns alongside them')}</li>
+          <li>${L('Sırada İngiltere ve Japonya’nın araçları var', 'British and Japanese vehicles are next')}</li>
+        </ul>
+        <p class="ad-open">${badgeSvg(3, '1.9em')}<span>${L('Erken erişim <b>3. seviye</b> destekçilere açık. Tek seferlik ödeme.', 'Early access is open to <b>level 3</b> supporters. One-time payment.')}</span></p>
       </div>`;
   }
 

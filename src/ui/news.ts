@@ -3,7 +3,9 @@
 
 import { $, esc } from './dom';
 import { EN, L } from '../i18n';
-import { markNewsSeen, newsSeenByAccount } from '../persist';
+import { accountTier, markNewsSeen, newsSeenByAccount } from '../persist';
+import { IN_PLAY_APP } from '../platform';
+import { SUPPORT_ON } from './support';
 import { NEWS_EN } from './newsEn';
 import { type NewsItem, NEWS_TR, img } from './newsData';
 import { socialLinks } from './social';
@@ -75,7 +77,8 @@ export class NewsView {
   private el = $('news');
   private current: string | null = null;
 
-  constructor() {
+  /** support: destekçi paketi penceresi, verilen seviye seçili (satın almayı anlatan bölümün düğmesi). */
+  constructor(support: (level: number) => void) {
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t === this.el) {
@@ -87,6 +90,10 @@ export class NewsView {
       if (b.dataset.nw === 'close') this.close();
       else if (b.dataset.nw === 'back') this.show(null);
       else if (b.dataset.nw === 'open') this.show(b.dataset.id ?? null);
+      else if (b.dataset.nw === 'support') {
+        this.close();
+        support(3);
+      }
     });
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -143,11 +150,16 @@ export class NewsView {
   }
 
   private article(n: NewsItem): string {
-    const sec = n.sections.map((s) => `
+    const tier = accountTier();
+    const buyBtn = SUPPORT_ON && tier < 3
+      ? `<button class="primary news-buy" data-nw="support">${tier ? L('Seviyeni yükselt', 'Upgrade your level') : L('Destekçi ol', 'Become a supporter')}</button>`
+      : '';
+    const sec = n.sections.filter((s) => !(s.buy && IN_PLAY_APP)).map((s) => `
       ${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}
       ${(s.text ?? []).map((p) => `<p>${esc(p)}</p>`).join('')}
       ${s.bullets ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
       ${s.links ? `<ul class="news-links">${s.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a></li>`).join('')}</ul>` : ''}
+      ${s.buy ? buyBtn : ''}
       ${s.video ? `<figure class="news-video"><video src="${s.video.src}" poster="${s.video.poster}" playsinline controls preload="metadata"></video><figcaption>${esc(s.video.caption)}</figcaption></figure>` : ''}`).join('');
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
     return `<div class="news-head"><button class="news-back" data-nw="back">‹ ${L('Haberler', 'News')}</button><button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>
