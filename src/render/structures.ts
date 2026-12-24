@@ -586,8 +586,8 @@ const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
   aa20: 'hider', aa20q: 'hider', oerlikon: 'hider', aa25j: 'hider', aa37: 'hider', aa40: 'hider', aa61k: 'hider',
   flakpz1: 'hider', wirbelwind: 'hider', sdkfz62: 'hider', ostwind2: 'hider', m19a1: 'hider', m42: 'hider', gazmm: 'hider',
   btrzd: 'hider', zsu234: 'hider',
-  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), KS-19
-  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa100: 'brake',
+  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19
+  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake',
 };
 
 export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
@@ -1005,7 +1005,9 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       for (const sx of [-1, 1]) dials(yb, sx * 0.53, 1.55, 0.35, sx, 1);
       shellRack(base, -2.0, 0, -1.7, 0.7, 5, 0.055, 0.95);
       tip.set(0, 0.03, 4.9);
-      recoilLen = 0.85;
+      // Geri tepme yatayda 950–1.150 mm, 82°'de 600–700 mm (Traube 1946, Справочник зенитчика кн. 3): aralıkların ortası
+      recoilLen = 1.05;
+      recoilHi = 0.65;
       recoilBack = 0.6;
       break;
     }

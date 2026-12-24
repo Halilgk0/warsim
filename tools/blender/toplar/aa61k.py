@@ -1261,16 +1261,19 @@ def chute(g):
     çıkar; boş kovan tabladaki oluğa düşer. İki yan levha ve dış dip şeridi (biçim tahmin)."""
     P = [Vector((0.0, y, z)) for (z, y) in CHUTE]
     hw = 0.036
-    inner, outer = [], []
-    for i, p in enumerate(P):
+    # Dış yan (kovanın kaydığı dip) eğrinin dışbükey yanı: yön alt uçta muyludan uzağa seçilir, oradan geriye komşuyla aynı
+    # yanda tutulur. Her noktada muyludan uzağa seçmek J'nin üst kolunda yanı değiştiriyor, levha kendini kesiyordu.
+    N = [None] * len(P)
+    for i in range(len(P) - 1, -1, -1):
         a = P[max(0, i - 1)]
         b = P[min(len(P) - 1, i + 1)]
         t = (b - a).normalized()
         n = Vector((0.0, t.z, -t.y))
-        if n.dot(p) < 0:
+        if (n.dot(P[i]) < 0) if i == len(P) - 1 else (n.dot(N[i + 1]) < 0):
             n = -n
-        inner.append(p - n * hw)
-        outer.append(p + n * hw)
+        N[i] = n
+    inner = [p - n * hw for p, n in zip(P, N)]
+    outer = [p + n * hw for p, n in zip(P, N)]
     gs = Split(g)
     poly = [(q.z, q.y) for q in inner] + [(q.z, q.y) for q in outer[::-1]]
     for xs in (CHX - 0.0375, CHX + 0.0335):
