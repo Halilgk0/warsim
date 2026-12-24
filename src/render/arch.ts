@@ -952,6 +952,23 @@ function snowDepthMaterial(): THREE.MeshDepthMaterial {
 }
 
 /**
+ * Topu ve mevzisini aydınlatan namlu alevi (effects.ts MuzzleFlashes yazar): son güçlü atışın yeri, yarıçapı ve gücü. Tek ışık:
+ * gerçek nokta ışığı eklemek bütün gölgelendiricileri yeniden derletir. Işık sönükken maliyeti yok.
+ */
+export const muzzleGlow = {
+  muzzlePos: { value: new THREE.Vector4(0, -1e4, 0, 1) },
+  muzzleLight: { value: 0 },
+};
+/** Alevin dünya noktasına (p, normal n) düşen ışığı; güneşin yanında hafif, gece belirgin. */
+const MUZZLE_GLSL = `uniform vec4 muzzlePos;
+uniform float muzzleLight;
+vec3 muzzleLit( vec3 p, vec3 n ) {
+  vec3 d = muzzlePos.xyz - p;
+  float r = dot( d, d ) / ( muzzlePos.w * muzzlePos.w );
+  return vec3( 1.0, 0.42, 0.12 ) * ( muzzleLight * 2.2 * ( 0.12 + 0.88 * max( dot( n, normalize( d ) ), 0.0 ) ) / ( 1.0 + 4.0 * r ) * ( 1.0 - smoothstep( 1.5, 6.0, r ) ) );
+}`;
+
+/**
  * Yapı malzemesi (yapı başına bir tane: hasar ve inşaat saydamlığı yapıya özgü). Köşe rengi temel ton; yüzey türü,
  * parça içi konum ve parça boyu köşe özniteliklerinde (ArchBatch). snow: kış haritasında kar payı (gezen araçta az; hangar
  * vitrininde 0: kapalı yer).
@@ -963,7 +980,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, archU, noiseU, own, snowU, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
+    Object.assign(shader.uniforms, archU, noiseU, own, snowU, muzzleGlow, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float snowOn;\nuniform float archSnow;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -987,11 +1004,11 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
               + vec4( shadowWorldNormal * directionalLightShadows[ 0 ].shadowNormalBias, 0.0 ) );
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${MUZZLE_GLSL}\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
       // İnşaat: kesme yüksekliğinin üstü çizilmez (setArchCut)
       .replace('#include <clipping_planes_fragment>', m.userData.archRising ? 'if ( vAPw.y > archCut ) discard;' : '')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;\nif ( muzzleLight > 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * muzzleLit( vAPw, normalize( vAWN ) );')
       // Pist, apron, avlu: yapıların ve ağaçların gölgesi altındaki boyalı zeminden okunur (groundShadow.ts). Yerdeki kar
       // parçası (yığın, set) her yüzüyle okur; yüksekteki noktası gölgenin yerde düştüğü yerden (güneşin karşı yanı)
       .replace('#include <lights_fragment_end>', [
@@ -1039,11 +1056,12 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
     linkCloudShadow(shader);
     Object.assign(shader.uniforms, noiseU, own);
     if (night) Object.assign(shader.uniforms, archU);
+    if (metal) Object.assign(shader.uniforms, muzzleGlow);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAP = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}${night ? '\nuniform float archNight;\nuniform float archLit;' : ''}${windows || metal ? `\n${ATMO_PARS}` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vAP;\nuniform float archDamage;\n${BURN}${night ? '\nuniform float archNight;\nuniform float archLit;' : ''}${windows || metal ? `\n${ATMO_PARS}` : ''}${metal ? `\n${MUZZLE_GLSL}` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = aBurn( diffuseColor.rgb );');
     if (metal) {
       // Parıltı her yönlü ışıkta (güneş, ay) RE_Direct'e eklenir: gölge ve bulut gölgesi ışığın renginde zaten var
@@ -1084,7 +1102,11 @@ void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometry
         }
         #include <lights_lambert_fragment>`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        reflectedLight.indirectDiffuse += aEnv;`);
+        reflectedLight.indirectDiffuse += aEnv;`)
+        // Atışın ışığı: namlu alevine bakan yüzler bir an turuncu parlar (gece belirgin, gündüz güneşin yanında hafif)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if ( muzzleLight > 0.0 ) totalEmissiveRadiance += ( diffuseColor.rgb + 0.03 ) * muzzleLit(
+          cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz, normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ) );`);
     }
     if (glow > 0) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -1107,7 +1129,7 @@ void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometry
     // Kış: yalnız üst yüzlerde kar (snowK kadar); yüzün yönü modelin köşe normalinden (ekran türevi uzak üste benek yapıyordu)
     if (snow) linkSnow(shader, snowK, false, true);
   };
-  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M2' : '');
+  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M3' : '');
   return m;
 }
 
