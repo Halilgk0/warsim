@@ -527,7 +527,7 @@ function keni(b: B, P: number, o: number): void {
   b.add(CYZ, 0.1, 0.1, 0.14, 0.45, 1.0, 1.55 + o, 0, D, M);
 }
 
-/** Type 73'ün deneme aracı (SUB-I-II): alçak alüminyum gövde, 5 yol tekeri, eğik ön levha. */
+/** Type 73'ün deneme aracı (SUB I-2): alçak alüminyum gövde, 5 yol tekeri, eğik ön levha. */
 function type73(b: B, P: number, o: number): void {
   both((s) => {
     trackRun(b, s * 1.18, 0.38, 0.8, [1.62, 0.86, 0.1, -0.66, -1.42].map((z) => z + o), 0.31, 0.34, [2.38 + o, 0.56, 0.27], [-2.25 + o, 0.5, 0.25], P);
@@ -761,11 +761,10 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
     }
     case 'zsu234': {
       gm575(base, P);
-      // Geniş alçak kapalı taret, arkasında radar çanağı (katlanmış değil, dik), yanlarda kutular
+      // Geniş alçak kapalı taret, yanlarda kutular; M2'de radar sökülü: tavanda yalnız komutan kulesi ve havalandırma kutusu
       front(yb, [[-1.45, 1.5], [1.45, 1.5], [1.25, 2.35], [-1.25, 2.35]], -1.35, 1.4, P);
       box(yb, 0.5, 0.15, 0.5, 0.7, 2.35, 0.3, P);
-      box(yb, 0.18, 0.6, 0.18, 0, 2.35, -0.95, D);
-      b2disc(yb, 0, 3.05, -0.95, 0.55);
+      box(yb, 0.7, 0.12, 0.45, 0, 2.35, -0.95, P);
       both((s) => box(yb, 0.25, 0.5, 1.4, s * 1.5, 1.6, 0, P));
       // Dört 2A7: iki yanda üst ve alt, soğutma gömlekleri
       for (const t of tips) tubeZ(rb, 0.04, t.z - 0.1, t.x, t.y, 0.1, D);

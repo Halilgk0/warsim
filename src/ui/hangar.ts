@@ -165,6 +165,12 @@ export class Hangar {
       return ps.length ? `<div class="gp-row"><span class="gp-gen" title="${esc(`${g.name} · ${g.era}`)}"><b>${g.label}</b><small>${esc(g.name)}</small></span>`
         + `<div class="gp-list">${ps.map((s) => `<button data-spec="${s.id}" title="${esc(s.name)}">${esc(s.abbr)}</button>`).join('')}</div></div>` : '';
     }).join('');
+    // Araçlar da ülke satırlarında (tek listede ülkeler karışıyordu), ülke içinde güce göre
+    const gunBtn = (id: AAWeaponId): string => `<button data-gun="${id}">${esc(AA_WEAPONS[id].name)}</button>`;
+    const vehicleRows = (ids: AAWeaponId[]): string => NATIONS.map((n) => {
+      const vs = ids.filter((id) => AA_WEAPONS[id].origin === n.origin);
+      return vs.length ? `<div class="gp-row"><span class="gp-gen"><b>${esc(originName(n.origin))}</b></span><div class="gp-list">${vs.map(gunBtn).join('')}</div></div>` : '';
+    }).join('');
     this.el.innerHTML = `
       <div class="modal-card hangar-card steel">
         <div class="modal-head">
@@ -177,8 +183,8 @@ export class Hangar {
         </div>
         <div class="gens gens-aa hidden">
           <div class="gen-tabs">${AA_TABS.map((c) => `<button data-cls="${c.id}"><b>${c.name}</b><small>${c.sub}</small></button>`).join('')}</div>
-          ${AA_TABS.map((c) => `<div class="gen-planes" data-cls="${c.id}">${c.list
-            .map((id) => `<button data-gun="${id}">${esc(AA_WEAPONS[id].name)}</button>`).join('')}</div>`).join('')}
+          ${AA_TABS.map((c) => (c.id === 'arac' ? `<div class="gen-planes nat-planes veh-planes" data-cls="arac">${vehicleRows(c.list)}</div>`
+            : `<div class="gen-planes" data-cls="${c.id}">${c.list.map(gunBtn).join('')}</div>`)).join('')}
         </div>
         <div class="gens gens-ac">
           <div class="gen-tabs nat-tabs">${origins.map((o) => `<button data-nat="${esc(o)}"><b>${esc(originName(o))}</b><small>${list.filter((s) => s.origin === o).length}</small></button>`).join('')}</div>
@@ -200,7 +206,9 @@ export class Hangar {
       if (mode) this.setMode(mode.dataset.mode as 'ac' | 'aa');
       const cls = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-cls]');
       if (cls) {
-        const first = AA_TABS.find((c) => c.id === cls.dataset.cls)?.list[0];
+        const ids = AA_TABS.find((c) => c.id === cls.dataset.cls)?.list ?? [];
+        const own = cls.dataset.cls === 'arac' ? nationOf(this.nation())?.origin : undefined;
+        const first = ids.find((id) => AA_WEAPONS[id].origin === own) ?? ids[0];
         if (first) this.showGun(first);
       }
       const gun = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-gun]');
@@ -348,6 +356,13 @@ export class Hangar {
       const g = AA_WEAPONS[b.dataset.gun as AAWeaponId];
       b.classList.toggle('active', g.id === id);
       b.classList.toggle('locked', !!r && !r.has(g.requires ?? undefined));
+      const box = g.id === id ? b.closest<HTMLElement>('.gen-planes') : null;
+      if (box) {
+        // Yalnız listeyi kaydır: scrollIntoView pencereyi de oynatabiliyor
+        const a = b.getBoundingClientRect(), z = box.getBoundingClientRect();
+        if (a.top < z.top) box.scrollTop -= z.top - a.top;
+        else if (a.bottom > z.bottom) box.scrollTop += a.bottom - z.bottom;
+      }
     }
     this.resize();
     this.pivot.clear();

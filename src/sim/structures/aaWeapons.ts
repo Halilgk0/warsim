@@ -685,23 +685,31 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     vehicle: { hull: 'GM-575', drive: 'palet', armor: 2, armorMm: 15, weight: 21, speed: 50, length: 6.5, width: 3.08, height: 2.64 },
   },
   // ---- İngiltere (2026-12-25) ----
+  // Light Tank AA Mk I (historyofwar.org: Fletcher; armedconflicts.com; IWM H 12049, H 20269; Besa: Tank Encyclopedia, British Military Small Arms
+  // Ammunition): Mk VI hafif tankının gövdesinde üstü açık kule, 4 × 7,92 mm Besa: hızlı ayarda tüfek başına 750–850 /dk, 225'lik şerit; 12,8 g mermi,
+  // ağızda ~780 m/sn (belge: 27 m'de 756). Etkili menzil belgesiz: izli merminin izi 732 m'ye dek görünür, oyunda 900. Kulenin güçle mi elle mi
+  // döndüğünde kaynaklar ayrışır; dönüş hızı ve şerit değiştirme süresi tahmin. 2 kişi; 5 t; 4,01 × 2,08 × 2,04 m; 56 km/sa; 4–15 mm; Mk II ile ~50.
   lightaa1: {
-    id: 'lightaa1', name: 'Light AA Mk I', short: L('4×7,92 mm', '4×7.92 mm'), requires: 'av_lightaa1', range: 1000, ceiling: 1000, cls: 'hafif', barrels: 4,
-    desc: L('Hafif tankın gövdesinde güçle dönen tarette dört 7,92 mm Besa makineli tüfeği. Çok mermi atar ama mermileri küçüktür: zırhlı taarruz uçağına az işler ve menzili kısadır.',
-      'Four 7.92 mm Besa machine guns in a power-operated turret on a light tank hull. It puts out a lot of bullets, but small ones: they do little to an armoured attacker, and their range is short.'),
-    origin: 'Birleşik Krallık', year: 1941, bore: 7.92, shellKg: 0.0128, dragC: 0.17, mag: 900, reload: 9, crew: 3,
-    rate: 53, muzzleVel: 823, damage: 0.62, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'small',
+    id: 'lightaa1', name: 'Light AA Mk I', short: L('4×7,92 mm', '4×7.92 mm'), requires: 'av_lightaa1', range: 900, ceiling: 900, cls: 'hafif', barrels: 4,
+    desc: L('Hafif tankın gövdesinde, üstü açık tarette yan yana dört 7,92 mm Besa makineli tüfeği. Çok mermi atar ama mermileri küçüktür: zırhlı taarruz uçağına az işler ve menzili kısadır.',
+      'Four 7.92 mm Besa machine guns side by side in an open-topped turret on a light tank hull. It puts out a lot of bullets, but small ones: they do little to an armoured attacker, and their range is short.'),
+    origin: 'Birleşik Krallık', year: 1941, bore: 7.92, shellKg: 0.0128, dragC: 0.17, mag: 900, reload: 9, crew: 2,
+    rate: 53, muzzleVel: 780, damage: 0.62, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'small',
     installTime: 15, rank: 1.3, medium: false, cost: 1200, slew: 45,
-    vehicle: { hull: 'Light Tank Mk VI', drive: 'palet', armor: 1, armorMm: 14, weight: 5.7, speed: 56, length: 3.96, width: 2.08, height: 2.26 },
+    vehicle: { hull: 'Light Tank Mk VI', drive: 'palet', armor: 1, armorMm: 15, weight: 5, speed: 56, length: 4.01, width: 2.08, height: 2.04 },
   },
+  // Staghound AA (T17E2; resmî Ordnance çizimleri 27.7.1944 ve veri listesi; AFV Database: Hunnicutt; WarWheels, Haugh): T17E1 gövdesinde Frazer-Nash
+  // tasarımı üstü açık kule, 2 × 12,7 mm M2 HB (oyunun M2'siyle aynı veri), araçta 2.610 mermi; kutu ~350 mermi (çizimin hacminden tahmin), değişim
+  // süresi tahmin. −10…+75°, dönüş 43°/sn (elektro-hidrolik; 55 diyen de var). 12,0 t, 5,44 × 2,69 × 2,42 m, 89 km/sa, kule 32 mm; 1.000 araç
+  // (Ekim 1943 – Nisan 1944, Chevrolet), mürettebat 3.
   staghound: {
     id: 'staghound', name: 'Staghound AA', short: L('2×12,7 mm', '2×12.7 mm'), requires: 'av_staghound', range: 1800, ceiling: 1800, cls: 'hafif', barrels: 2,
     desc: L('ABD’de İngiliz ordusu için yapılan dört tekerlekli zırhlı aracın uçaksavar biçimi: üstü açık, güçle dönen tarette iki M2 Browning.',
       'The anti-aircraft version of the four-wheeled armoured car built in the USA for the British Army: two M2 Brownings in an open-topped, power-operated turret.'),
-    origin: 'Birleşik Krallık', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 400, reload: 8, crew: 3,
+    origin: 'Birleşik Krallık', year: 1943, bore: 12.7, shellKg: 0.046, dragC: 0.17, mag: 700, reload: 12, crew: 3,
     rate: 17.5, muzzleVel: 890, damage: 1.4, dispersion: 0.013, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
-    installTime: 15, rank: 1.6, medium: false, cost: 1500, slew: 55,
-    vehicle: { hull: 'T17E1 Staghound', drive: 'teker', armor: 1, armorMm: 22, weight: 11.8, speed: 88, length: 5.49, width: 2.69, height: 2.36, built: 789 },
+    installTime: 15, rank: 1.6, medium: false, cost: 1500, slew: 43,
+    vehicle: { hull: 'T17E1 Staghound', drive: 'teker', armor: 1, armorMm: 32, weight: 12, speed: 89, length: 5.44, width: 2.69, height: 2.42, built: 1000 },
   },
   crusaderaa2: {
     id: 'crusaderaa2', name: 'Crusader AA Mk II', short: '2×20 mm', requires: 'av_crusaderaa2', range: 1900, ceiling: 1900, cls: 'hafif', barrels: 2, drum: true,
@@ -712,23 +720,31 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     installTime: 15, rank: 2.95, medium: false, cost: 3400, slew: 45,
     vehicle: { hull: 'Crusader III', drive: 'palet', armor: 2, armorMm: 51, weight: 19, speed: 43, length: 5.98, width: 2.77, height: 2.24 },
   },
+  // Skink (Samsonov, Tank Archives 2023: Kanada arşivi RG 24 ve Temmuz 1944 kule belgesi; Canadian Arms and Armour; en.wikipedia "20 mm Polsten"; NavWeaps
+  // Oerlikon): Kanada'nın Grizzly (M4A1) gövdesinde kapalı döküm kule, 4 × 20 mm Polsten (20 × 110 mm, 0,123 kg, 830 m/sn, namlu başına 450 /dk),
+  // 30'luk şarjörler; denemede dördünün değişimi 14–17 sn. Yağ basınçlı dönüş 48–62°/sn (tasarım 55), ölçülen −5…+77,5°; radar yok. Kule önü 57 mm,
+  // gövde önü 50 mm; 28,6 t, 5,82 × 2,62 × 2,84 m, 38,5 km/sa; 3 araç (1944). Menzil oyunun Oerlikon'uyla aynı (aynı fişek; donanma: ~1.830 m).
   skink: {
     id: 'skink', name: 'Skink', short: '4×20 mm', requires: 'av_skink', range: 1900, ceiling: 1900, cls: 'hafif', barrels: 4,
-    desc: L('Kanada’nın Grizzly tankının gövdesinde kapalı döküm taret: dört 20 mm Polsten topu birlikte dakikada 1.800 mermi atar. 1944’te yalnız üç tane yapıldı.',
-      'A closed cast turret on Canada’s Grizzly tank hull: four 20 mm Polsten guns fire 1,800 rounds a minute together. Only three were built, in 1944.'),
-    origin: 'Birleşik Krallık', year: 1944, bore: 20, shellKg: 0.123, mag: 120, reload: 4, crew: 5,
+    desc: L('Kanada’nın Grizzly tankının gövdesinde kapalı döküm taret: dört 20 mm Polsten topu birlikte dakikada 1.800 mermi atar, ama dört şarjörü değiştirmek uzun sürer. 1944’te yalnız üç tane yapıldı.',
+      'A closed cast turret on Canada’s Grizzly tank hull: four 20 mm Polsten guns fire 1,800 rounds a minute together, but changing all four magazines takes a while. Only three were built, in 1944.'),
+    origin: 'Birleşik Krallık', year: 1944, bore: 20, shellKg: 0.123, mag: 120, reload: 15, crew: 5,
     rate: 30, muzzleVel: 830, damage: 6, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
-    installTime: 20, rank: 3.3, medium: false, cost: 5000, slew: 45,
-    vehicle: { hull: L('Grizzly (M4A1)', 'Grizzly (M4A1)'), drive: 'palet', armor: 2, armorMm: 76, weight: 28.9, speed: 40, length: 5.81, width: 2.64, height: 2.84, built: 3 },
+    installTime: 20, rank: 3.3, medium: false, cost: 5000, slew: 55,
+    vehicle: { hull: 'Grizzly (M4A1)', drive: 'palet', armor: 2, armorMm: 57, weight: 28.6, speed: 38.5, length: 5.82, width: 2.62, height: 2.84, built: 3 },
   },
+  // Vickers Falcon (Tank Encyclopedia, M. Nash 2024: Ogorkiewicz, Armor 1971; Foss, Profile 51; Jane's 1973–75. Top: weaponsystems.net HS.831, NavWeaps):
+  // Abbot gövdesinde kapalı taret, 2 × HSS 831L (30 × 170 mm, 1.080 m/sn, namlu başına 650 /dk), top başına 310 mermi (oyunda 160'lık diziler);
+  // etkili menzil 2.500–3.000 m; −10…+85°, dönüş 80°/sn; hesaplayıcılı periskop, radar yok. Mermi: L sürümü 0,42 kg'dan hafifini atar (0,36,
+  // aynı kovanı atan RARDEN sınıfı). 15,8 t, 2,64 × 2,51 m, 47 km/sa, 10–12 mm; boyu belgesiz (modelin gövdesi 5,2 m). Tek prototip, 1970.
   falcon: {
-    id: 'falcon', name: 'Falcon', short: '2×30 mm', requires: 'av_falcon', range: 3000, ceiling: 3000, cls: 'hafif', barrels: 2,
+    id: 'falcon', name: 'Falcon', short: '2×30 mm', requires: 'av_falcon', range: 2800, ceiling: 2800, cls: 'hafif', barrels: 2,
     desc: L('Abbot kundağı motorlu obüsünün gövdesinde kapalı taret: iki 30 mm Hispano-Suiza topu dakikada 1.300 mermi atar. 1970’te denendi, hizmete girmedi.',
       'A closed turret on the Abbot self-propelled gun’s hull: two 30 mm Hispano-Suiza cannons fire 1,300 rounds a minute. Trialled in 1970, it never entered service.'),
     origin: 'Birleşik Krallık', year: 1970, bore: 30, shellKg: 0.36, mag: 160, reload: 5, crew: 3,
     rate: 21.7, muzzleVel: 1080, damage: 15, dispersion: 0.008, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
-    installTime: 15, rank: 3.95, medium: false, cost: 9800, slew: 70,
-    vehicle: { hull: 'FV433 Abbot', drive: 'palet', armor: 2, armorMm: 12, weight: 15.9, speed: 48, length: 5.33, width: 2.64, height: 2.51 },
+    installTime: 15, rank: 3.95, medium: false, cost: 9800, slew: 80,
+    vehicle: { hull: 'FV433 Abbot', drive: 'palet', armor: 2, armorMm: 12, weight: 15.8, speed: 47, length: 5.2, width: 2.64, height: 2.51, built: 1 },
   },
   crusaderaa1: {
     id: 'crusaderaa1', name: 'Crusader AA Mk I', short: '40 mm', requires: 'av_crusaderaa1', range: 3800, ceiling: 3800, cls: 'orta', clip: true,
@@ -740,6 +756,9 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     vehicle: { hull: 'Crusader III', drive: 'palet', armor: 1, armorMm: 51, weight: 18.3, speed: 43, length: 5.98, width: 2.77, height: 2.24, built: 215 },
   },
   // ---- Japonya (2026-12-25) ----
+  // Type 94 altı tekerlekli kamyonda Type 98 20 mm (ja.wikipedia 九四式六輪自動貨車: Ikebe 1979, JACAR C01001640000; Taki "AA Machine Cannon Carrier" ve
+  // "Type 94 6-Wheeled Truck"; topun verisi aa20j ile aynı): bilinen ilk örnek Type 94'te, seri araçlar Toyota/Nissan. 6×4, 43–68 bg benzinli, 60 km/sa,
+  // 5,3 t (boş 3,5 + yük 1,5 t), 5,4 × 1,9 × 2,7 m (tente takılı). Zırhsız. Kurulumun yılı, sayısı ve ekibi bulunamadı: yıl topunki.
   type94: {
     id: 'type94', name: L('Type 94 (Type 98 20 mm)', 'Type 94 (Type 98 20 mm)'), short: '20 mm', requires: 'av_type94', range: 2000, ceiling: 2000, cls: 'hafif',
     desc: L('Japon ordusunun altı tekerlekli Type 94 kamyonunun kasasında Type 98 20 mm otomatik topu. Topla aynı ateş gücü; zırhı yok, mürettebat açıkta.',
@@ -747,19 +766,23 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     origin: 'Japonya', year: 1938, bore: 20, shellKg: 0.13, mag: 20, reload: 6,
     rate: 5, muzzleVel: 950, damage: 6, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 1.85, medium: false, cost: 1500, slew: 50,
-    vehicle: { hull: L('Type 94 altı tekerlekli kamyon', 'Type 94 six-wheeled truck'), drive: 'teker', armor: 0, weight: 4, speed: 60, length: 5.4, width: 1.9, height: 2.7 },
+    vehicle: { hull: L('Type 94 altı tekerlekli kamyon', 'Type 94 six-wheeled truck'), drive: 'teker', armor: 0, weight: 5.3, speed: 60, length: 5.4, width: 1.9, height: 2.7 },
   },
+  // So-Ki (試製対空戦車 ソキ; ja.wikipedia: Tanaka 2006, Araki 2010, Sayama 2002; 九八式高射機関砲 maddesi: Sayama 2008; en.wikipedia "Type 98 20 mm AAG
+  // tank": Tomczyk 2007): Type 98 Ke-Ni hafif tankının gövdesinde ikiz Type 2 20 mm (20 × 142 mm, 950 m/sn, seri 300 /dk: namlu başına sayıldı;
+  // 15'lik şarjör; etkili yükseklik ~2.000 m; −15…+95°; el çarkıyla döner, dönüş hızı tahmin). 1944'te tek prototip, kabul edilmedi. Gövde 4,11 ×
+  // 2,12 m, yükseklik 2,58 m, 7,2 t (Ke-Ni'nin savaş ağırlığı; aracınki belgesiz), 50 km/sa, önde 16 mm. Mürettebat 3–4 ya da 5.
   soki: {
     id: 'soki', name: 'So-Ki', short: '2×20 mm', requires: 'av_soki', range: 2000, ceiling: 2000, cls: 'hafif', barrels: 2,
-    desc: L('Japon hafif tankının şasisinde kalkanlı ikiz 20 mm top. Deneme aracı olarak kaldı.',
-      'Shielded twin 20 mm guns on a Japanese light tank chassis. It remained a trial vehicle.'),
-    origin: 'Japonya', year: 1943, bore: 20, shellKg: 0.13, mag: 40, reload: 6, crew: 5,
+    desc: L('Type 98 Ke-Ni hafif tankının taretsiz gövdesinde kalkanlı ikiz 20 mm top. 1944’te tek örnek yapıldı, kabul edilmedi.',
+      'Shielded twin 20 mm guns on the turretless hull of the Type 98 Ke-Ni light tank. One was built, in 1944, and it was not adopted.'),
+    origin: 'Japonya', year: 1944, bore: 20, shellKg: 0.13, mag: 30, reload: 6, crew: 5,
     rate: 10, muzzleVel: 950, damage: 6, dispersion: 0.011, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
     installTime: 15, rank: 2.5, medium: false, cost: 2700, slew: 45,
-    vehicle: { hull: L('Type 98 Ke-Ni', 'Type 98 Ke-Ni'), drive: 'palet', armor: 1, armorMm: 16, weight: 8, speed: 50, length: 4.11, width: 2.12, height: 2.5 },
+    vehicle: { hull: 'Type 98 Ke-Ni', drive: 'palet', armor: 1, armorMm: 16, weight: 7.2, speed: 50, length: 4.11, width: 2.12, height: 2.58, built: 1 },
   },
   subi2: {
-    id: 'subi2', name: 'SUB-I-II', short: '20 mm', requires: 'av_subi2', range: 2000, ceiling: 2000, cls: 'hafif',
+    id: 'subi2', name: 'SUB I-2', short: '20 mm', requires: 'av_subi2', range: 2000, ceiling: 2000, cls: 'hafif',
     desc: L('Type 73 zırhlı personel taşıyıcısının ilk örneklerinden biri: açık halka lafette kayışla beslenen 20 mm Rheinmetall Rh 202.',
       'One of the prototypes of the Type 73 armoured personnel carrier: a belt-fed 20 mm Rheinmetall Rh 202 on an open ring mount.'),
     origin: 'Japonya', year: 1970, bore: 20, shellKg: 0.12, mag: 150, reload: 8,

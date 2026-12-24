@@ -363,9 +363,7 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
   const od = 0x5a5c38;
   const sov = 0x4e5b33;
   const ija = 0x83724e;
-  const scc2 = 0x5a4e3a;
-  const scc15 = 0x53563a;
-  const jod = 0x4c483f;
+  const jod = 0x4b4a42;
   return {
     mg: od, mg4: od, aa90: od, aa40: od, aa37m: od, aa120: od,
     aa20: ger, aa20q: ger, aa37: ger, aa88: ger, aa105: ger, aa128: ger,
@@ -375,13 +373,14 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
     aa94: 0x5e5e3e, aa113: 0x5e5e3e,
     aa75j: ija, aa120j: ija, aa20j: ija, aa88j: ija,
     // Araçlar (kodla kurulan modelde; Blender modeli kendi boyasıyla): ABD zeytin yeşili, 1941'e dek Alman koyu gri, 1943'ten sonra
-    // kum sarısı, Sovyet koruma yeşili; İngiltere koyu yeşil (SCC 15) ve koyu kahve (SCC 2), Falcon savaş sonrası koyu yeşili; Japonya'da
-    // Type 94 ve So-Ki ordunun haki-kahvesi, JGSDF araçları kendi zeytin yeşili (NDS Z 8201 no 2314)
+    // kum sarısı, Sovyet koruma yeşili; İngiltere'de Light AA haki yeşili (Khaki Green No. 3), Crusader'lar (solmuş) ve Skink SCC 15, Staghound ABD
+    // zeytin yeşili, Falcon savaş sonrası koyu yeşili (tozlu); Japonya'da Type 94 ot yeşili, So-Ki toprak rengi, JGSDF araçları kendi
+    // zeytin yeşili (NDS Z 8201 no 2314)
     m13: od, m16: od, m19a1: od, m42: od, m163: od,
     flakpz1: ger, sdkfz62: ger, sdkfz251: 0xa89668, wirbelwind: 0xa89668, ostwind2: 0xa89668, kugelblitz: 0xa89668,
     gazmm: sov, btr152a: sov, btr152d: sov, btrzd: sov, zsu57: sov, zsu234: sov,
-    lightaa1: scc2, staghound: scc15, crusaderaa1: scc2, crusaderaa2: scc2, skink: scc15, falcon: 0x4a5238,
-    type94: ija, soki: ija, subi2: jod, m16j: jod, m19a1j: jod, m42j: jod,
+    lightaa1: 0x685f42, staghound: 0x57533b, crusaderaa1: 0x73694f, crusaderaa2: 0x73694f, skink: 0x564f32, falcon: 0x484a35,
+    type94: 0x586040, soki: 0x7b5b41, subi2: jod, m16j: jod, m19a1j: jod, m42j: jod,
   };
 })();
 /** Halka nişangâh (uçaksavar "araba tekerleği" nişangâhı): dikme üstünde ileriye bakan halka. */

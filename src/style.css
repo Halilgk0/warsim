@@ -2608,6 +2608,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .gen-planes button.locked { opacity: 0.55; }
 /* Ülkenin uçakları nesil satırlarında: solda nesil (dar ekranda yalnız kısaltma), sağda o neslin uçakları */
 .nat-planes { flex-direction: column; flex-wrap: nowrap; gap: 0; max-height: calc(132px * var(--ui)); }
+.veh-planes { max-height: min(calc(186px * var(--ui)), 30vh); }
 .gp-row { display: flex; align-items: flex-start; gap: calc(8px * var(--ui)); padding: calc(2px * var(--ui)) 0; border-top: 1px solid var(--line); }
 .gp-row:first-child { border-top: 0; }
 .gp-gen { flex: none; width: calc(128px * var(--ui)); display: flex; align-items: baseline; gap: calc(6px * var(--ui)); padding-top: calc(8px * var(--ui)); color: var(--muted); white-space: nowrap; }
