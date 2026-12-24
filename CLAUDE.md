@@ -1007,6 +1007,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       düzeltildi, Bofors yan çerçevesinde 0,08 cm²'lik kesişme kaldı. Telefon ölçümü (844×390 ×3, işlemci 4×, aynı derlemede eski
       dosyalarla; scratchpad `tel_ab`): kare süresi farkı gürültü içinde, üçgen %2–10 fazla (Yüksek'te yakın çekimde +100 bin);
       indirme top başına ~3 MB (eskisi ~0,6 MB).
+    - Japon topları (2026-12-24, dal `arac`; altısı da Blender'da kurulu, Bofors ortak): Type 98 20 mm (`aa20j`) tekerlekleri sökülmüş
+      atış duruşunda (el kitabı: her yöne ancak böyle döner), Type 99 88 mm (`aa88j`) kalkansız geç tip, topla dönen basamakları ve
+      yuvarlak beton platformuyla (Krupp'un deniz topu 8,8 cm SK C/30'un kopyası; Flak 36'nın değil). Boya: Japon ordusu haki-kahvesi
+      0x83724E, yalnız ikincil kaynaktan (topların kendi rengi belgesiz; Pekin'deki topun yeşili ve kırmızısı müze boyası).
+      İngiltere ve Japonya'nın araçları sonra: listeyi ve görselleri kullanıcı verir.
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam

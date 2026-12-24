@@ -1370,7 +1370,7 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       tip.set(0, 0, 2.84);
       // Geri tepme boyu Alman aslınınki (17,5–30 cm)
       recoilLen = 0.3;
-      recoilHi = 0.18;
+      recoilHi = 0.175;
       recoilBack = 0.35;
       break;
     }
