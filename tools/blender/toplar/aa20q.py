@@ -918,9 +918,10 @@ def rack(g, s):
             box(g, (xq, yy, zf + 0.009), (0.03, 0.018, 0.018), bev=0.002)
             with g.lvl(2):
                 hexnut(g, (xq, yy, zf + 0.018), (0, 0, 1), 0.011, washer=False)
-    # rafın ön desteği: iç duvarın altından dış duvara köşebent
+    # rafın ön desteği: iç duvarın altından dış duvara köşebent (kesit basit L: eskiden iç köşe yanlış sıradaydı, kesit kendini
+    # kesiyor, iki kanattan biri içe dönük çıkıyordu; kesit41.py denetimi)
     with g.lvl(1):
-        sweep(g, [Vector((s * (xa + 0.02), yf - 0.002, 0.30)), Vector((s * 0.199, 0.27, 0.30))], [(0.0, 0.0), (0.025, 0.0), (0.025, 0.004), (0.004, 0.004),
+        sweep(g, [Vector((s * (xa + 0.02), yf - 0.002, 0.30)), Vector((s * 0.199, 0.27, 0.30))], [(0.0, 0.004), (0.025, 0.004), (0.025, 0.0), (0.004, 0.0),
                                                                                                 (0.004, -0.025), (0.0, -0.025)], up=(0, 1, 0))
     # ayak dayanağı (Fussstütze): rafın ön altında iki menteşe, öne açık U boru
     tube_segs(g, [(s * 0.45, 0.335, zf + 0.004), (s * 0.45, 0.312, 0.50), (s * 0.62, 0.312, 0.50), (s * 0.62, 0.335, zf + 0.004)], 0.0115, cls=PAINT,
