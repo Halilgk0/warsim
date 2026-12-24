@@ -553,9 +553,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         tablosu ve ansiklopedi (`makale/hava-savunmasi-arac.ts`, `liste.ts`) → `uretim/gorseller.mjs`, `ansiklopedi/gorseller.mjs`,
         `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
-      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD ve
-      İngiltere'de, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 3 top, ikisinde araç yok). Başlangıç topu
-      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Tip 96) baştan açık (`Research.setNation`, eski kayıtta
+      yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD,
+      İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde araç yok). Başlangıç topu
+      (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Type 98 20 mm; 2026-12-24'e dek Type 96) baştan açık (`Research.setNation`, eski kayıtta
       da), yeni batarya ikisiyle kurulur (`AASite.starterGuns`, yuvalar yerinde değişir; fiyat aynı).
       - Ağaç `tech.ts` `aaNationPaths` (`AA_HIDE`, `AA_REQ`; `techVisible`, `requiresOf`): ülkenin topları sınıf şeridinde, araçları kendi
         şeridinde güce göre zincir; şeridin ilki hafif ve ortada başlangıç topunu, ağırda ilk orta topu ve telemetreyi, araçta tahkimat I'i
@@ -701,14 +701,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Uçaksavar namlu alevi ve iz mermisi (2026-12-23): sim her atışı sayar (`AAMount.shots`, kayda yazılmaz), mermi yuvasını,
       sırasını ve anını taşır (`Bullet.mount/shot/born`). Alev o karede atılan her mermi için ateşleyen namlunun ucundan
       (`StructureView.muzzleAt`; çok namlulu silahta sırayla ya da `structures.ts` `FIRE_ORDER`), biçimi ağız düzeneğinden
-      (`MUZZLE_DEVICE`: fren yanlara iki (57 mm ve üstünde dört) jet, gizleyici kısa ve ince dil, düz uzun dil; yeni silahta ekle).
-      Alev kendi dokusuyla ayrı katmanda (`effects.ts` `MuzzleFlashes`, `flashAtlas`; yumuşak yuvarlak parçacık "sarı elips"
-      gibi duruyordu): yandan tırtıklı alev dili (boyu namlunun ekrandaki izdüşümüyle kısalır), önden yıldız (namlu kameraya
-      döndükçe belirir), 75 mm ve üstünde her açıdan görünen tırtıklı ateş topu. Doku önceden üretilmiş dosya (`src/render/doku/namlu_alevi.webp`,
-      `tools/efekt/namlu_dokusu.mjs`; 4×4 hücre: R parlaklık, G sıcak çekirdek, B sönme eşiği; hücreler `FLASH_CELLS`). Her atış parçalardan
-      rastgele kurulur: çekirdek, beş biçimden biri olan ana dil, çevresine açılan 0–3 ince dil, yıldız (gizleyicide haç), ağırda ateş topu;
-      alev sönerken uçlarından parçalanır (ikinci sürüm, 2026-12-23 akşam; kullanıcı: "fazla basit, tek şekil olmasın"). Boy, en, ömür ve barut dumanı çapa göre
-      (`MUZZLE_STYLE`: 12,7–128 mm, arası doğrusal); dil ve duman uzaktan bakışta büyür (`vis`, en çok 4 kat). İz mermisi aynı namlunun ucundan
+      (`MUZZLE_DEVICE`: fren gazın çoğunu iki yana atar, gizleyici alevi kısaltır; yeni silahta ekle).
+      Üçüncü sürüm (2026-12-24, kullanıcı: "çok basit, modellere uymuyor"): alev ve duman üç boyutlu gaz hacminden önceden çekilmiş
+      kareler (`tools/efekt/namlu_patlama.py`, Blender'ın python'uyla → `src/render/doku/namlu_alevi.webp`, tek kanallı 2048 atlas,
+      130 KB; sıra `effects.ts` `BLAST`). 45 mm ve üstünde loblu ateş topu (6 kare alev, 6 kare duman; içeriden soğur, kendi gölgesi
+      var), altında küçük, girdaplı ve kenarı yırtık alev ile ince duman (düz ve sivri diller "çizgi film gibi" bulundu). `MuzzleFlashes`: kare kameraya döner, zamanla akar (iki kare karışır), namlu
+      kameraya dönünce önden kareler; ışık dokuda hep üstten (sola bakan kare dikey aynalanır); duman genişler, ileri savrulur, rüzgârla
+      kayar. Ölçüler çapa göre (`MUZZLE_STYLE`, 12,7–128 mm; uzaktan `vis` ile en çok 4 kat). Alevin rengi (`flashRamp`) 1 dolayında
+      tutulur: ton eşlemesi daha parlak turuncuyu karda pembeye soldurur; soğuk ucu kırmızı değil kehribar, kenarı yarı saydam.
+      Hücreler küçültmede (mip) birbirine sızmasın: ışık kanalı örtüyle çarpılı (boş yer sıfır) ve gölgelendirici hücre kenarını söndürür;
+      sızıntı alevin çevresine ince kırmızı bir çerçeve çiziyordu. Çizgi kıvılcım yalnız ağır topta. Atış topu ve mevzisini aydınlatır (`arch.ts` `muzzleGlow`:
+      tek ışık, son güçlü atış). Eski sürümler (elle çizilmiş diller) basit kaldı; Mantaflow simülasyonu da denendi, biçimi yönetilemiyor. İz mermisi aynı namlunun ucundan
       çıkıp 0,4 sn'de sim yoluna oturur (`gameRenderer.ts` `tracerShift`; sim mermiyi çukurun 2,5 m üstünden atar,
       `AASite.gunPoint`): çizilen iz namlu ekseninden ortanca 2 cm sapar (eskiden ~0,5–1 m). Ağır top mermisi (flak) havada
       çizilmez (gerçekte de iz bırakmaz). Yeni doğan parçacık ilk karede en çok ömrünün üçte biri kadar yaşlanır: 0,05 sn'lik
@@ -1004,6 +1007,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       düzeltildi, Bofors yan çerçevesinde 0,08 cm²'lik kesişme kaldı. Telefon ölçümü (844×390 ×3, işlemci 4×, aynı derlemede eski
       dosyalarla; scratchpad `tel_ab`): kare süresi farkı gürültü içinde, üçgen %2–10 fazla (Yüksek'te yakın çekimde +100 bin);
       indirme top başına ~3 MB (eskisi ~0,6 MB).
+    - Japon topları (2026-12-24, dal `arac`; altısı da Blender'da kurulu, Bofors ortak): Type 98 20 mm (`aa20j`) tekerlekleri sökülmüş
+      atış duruşunda (el kitabı: her yöne ancak böyle döner), Type 99 88 mm (`aa88j`) kalkansız geç tip, topla dönen basamakları ve
+      yuvarlak beton platformuyla (Krupp'un deniz topu 8,8 cm SK C/30'un kopyası; Flak 36'nın değil). Boya: Japon ordusu haki-kahvesi
+      0x83724E, yalnız ikincil kaynaktan (topların kendi rengi belgesiz; Pekin'deki topun yeşili ve kırmızısı müze boyası).
+      İngiltere ve Japonya'nın araçları sonra: listeyi ve görselleri kullanıcı verir.
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam

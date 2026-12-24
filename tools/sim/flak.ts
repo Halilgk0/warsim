@@ -47,10 +47,13 @@ const CASES: Case[] = [
   // 2026-12-19'da eklenen on top (karşılaştırma: hafifler taarruz127/taarruz20, ortalar pike37/pike61k/pike40, ağırlar agir85/agir88/agir128)
   { id: 'taarruzDSK', guns: 'dshk', sensors: [], spec: 'il2m3', n: 8, type: 'attack', alt: 110, secs: 300, low: true },
   { id: 'taarruz25', guns: 'aa25j', sensors: [], spec: 'il2m3', n: 8, type: 'attack', alt: 110, secs: 300, low: true },
+  { id: 'taarruz20j', guns: 'aa20j', sensors: [], spec: 'il2m3', n: 8, type: 'attack', alt: 110, secs: 300, low: true },
   { id: 'pike37m', guns: 'aa37m', sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 },
   { id: 'pike57', guns: 'aa57', sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 },
   { id: 'agir75', guns: 'aa75j', sensors: ['rangefinder', 'predictor'], spec: 'b17g', n: 12, type: 'levelBomb', alt: 6500, secs: 420 },
   { id: 'he75', guns: 'aa75j', sensors: ['rangefinder'], spec: 'he111', n: 8, type: 'levelBomb', alt: 4000, secs: 420 },
+  { id: 'agir88j', guns: 'aa88j', sensors: ['rangefinder', 'predictor'], spec: 'b17g', n: 12, type: 'levelBomb', alt: 6500, secs: 420 },
+  { id: 'he88j', guns: 'aa88j', sensors: ['rangefinder'], spec: 'he111', n: 8, type: 'levelBomb', alt: 4000, secs: 420 },
   { id: 'agir76', guns: 'aa76', sensors: ['rangefinder', 'predictor'], spec: 'b17g', n: 12, type: 'levelBomb', alt: 6500, secs: 420 },
   { id: 'he76', guns: 'aa76', sensors: ['rangefinder'], spec: 'he111', n: 8, type: 'levelBomb', alt: 4000, secs: 420 },
   { id: 'agir100', guns: 'aa100', sensors: ['rangefinder', 'predictor'], spec: 'b17g', n: 12, type: 'levelBomb', alt: 6500, secs: 420 },
@@ -80,7 +83,7 @@ const CASES: Case[] = [
 const runs = Number(process.argv[2] ?? 6);
 const only = process.argv[3]?.split(',');
 const TECH = ['hd_m45', 'hd_61k', 'hd_52k', 'hd_37in', 'hd_105', 'hd_oerlikon', 'hd_90', 'hd_flak41', 'hd_20', 'hd_20q', 'hd_37', 'hd_40', 'hd_88', 'hd_128', 'hd_rangefinder', 'hd_predictor', 'hd_gunradar', 'hd_vt', 'hd_fort1', 'hd_fort2', 'hd_fort3', 'radar_ew1',
-  'hd_dshk', 'hd_25j', 'hd_37m', 'hd_57', 'hd_75j', 'hd_76', 'hd_100', 'hd_113', 'hd_120', 'hd_120j',
+  'hd_dshk', 'hd_20j', 'hd_88j', 'hd_25j', 'hd_37m', 'hd_57', 'hd_75j', 'hd_76', 'hd_100', 'hd_113', 'hd_120', 'hd_120j',
   'av_m13', 'av_flakpz1', 'av_gazmm', 'av_btr152a', 'av_m16', 'av_sdkfz251', 'av_btr152d', 'av_wirbelwind', 'av_kugelblitz', 'av_btrzd', 'av_m163', 'av_zsu234', 'av_sdkfz62', 'av_m19a1', 'av_m42', 'av_ostwind2', 'av_zsu57'];
 
 console.log(`durum        silah    hedef      koşu  mermi/koşu  isabet/koşu  hasarlı/koşu  düşen/koşu  mermi/düşürme  bomba bırakan`);

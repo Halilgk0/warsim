@@ -370,7 +370,7 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
     oerlikon: 0x7c8487, aa25j: 0x7c8487,
     aa61k: sov, aa85: sov, dshk: sov, aa57: sov, aa76: sov, aa100: sov,
     aa94: 0x5e5e3e, aa113: 0x5e5e3e,
-    aa75j: ija, aa120j: ija,
+    aa75j: ija, aa120j: ija, aa20j: ija, aa88j: ija,
     // Araçlar (kodla kurulan modelde; Blender modeli kendi boyasıyla): ABD zeytin yeşili, 1941'e dek Alman koyu gri, 1943'ten sonra
     // kum sarısı, Sovyet koruma yeşili
     m13: od, m16: od, m19a1: od, m42: od, m163: od,
@@ -586,8 +586,9 @@ const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
   aa20: 'hider', aa20q: 'hider', oerlikon: 'hider', aa25j: 'hider', aa37: 'hider', aa40: 'hider', aa61k: 'hider',
   flakpz1: 'hider', wirbelwind: 'hider', sdkfz62: 'hider', ostwind2: 'hider', m19a1: 'hider', m42: 'hider', gazmm: 'hider',
   btrzd: 'hider', zsu234: 'hider',
-  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19
-  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake',
+  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19, Type 98 20 mm (yassı
+  // halka ve delikli kovan)
+  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake', aa20j: 'brake',
 };
 
 export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
@@ -1185,6 +1186,42 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       tip.set(0, 0, 1.21);
       break;
     }
+    case 'aa20j': {
+      // Type 98 20 mm ateş duruşunda (fotoğraf ve TM-E 30-480): tekerlekler sökülmüş; önde bir, arkada iki uzun kol, uçlarında tesviye
+      // ayakları. Konik kaide, dönen gövde, solda büyük yükseliş çarkı ve kıvrık kolun ucunda koltuk. Uzun gövde, üstte eğik 20'lik
+      // şarjör, namlunun altında gaz borusu, iki yanda yaylı geri tepme silindirleri; ağızda yassı halkalı fren
+      A(base, CYL, 0.24, 0.12, 0.24, 0, 0.14, 0, P, M);
+      base.push(new THREE.CylinderGeometry(0.13, 0.22, 0.34, 10).translate(0, 0.43, 0), P, M);
+      for (const a of [0, 2.62, -2.62]) {
+        A(base, BOXC, 0.09, 0.09, 1.2, Math.sin(a) * 0.68, 0.2, Math.cos(a) * 0.68, P, M, a);
+        jack(base, Math.sin(a) * 1.27, Math.cos(a) * 1.27, 0.13, 0.26, P);
+      }
+      A(yb, CYL, 0.17, 0.1, 0.17, 0, 0.6, 0, D, M);
+      for (const s of [-1, 1]) A(yb, BOX, 0.04, 0.34, 0.3, s * 0.11, 0.7, -0.08, P, M);
+      xDrum(yb, 0.09, 0.12, 0.17, 0.78, -0.06, D);
+      handwheel(yb, 0.24, 0.86, -0.5, 0.12);
+      beam(yb, 0.14, 0.8, -0.1, 0.22, 0.86, -0.5, 0.035, P);
+      beam(yb, 0.05, 0.66, -0.12, 0.12, 0.62, -0.6, 0.04, P);
+      beam(yb, 0.12, 0.62, -0.6, 0.14, 0.4, -0.95, 0.04, P);
+      A(yb, CYL8, 0.15, 0.03, 0.15, 0.14, 0.44, -0.97, P, M);
+      pitchG.position.y = 1.02;
+      A(pb, BOXC, 0.13, 0.12, 0.95, 0, -0.07, -0.02, P, M);
+      for (const s of [-1, 1]) barrel(pb, 0.42, 0.024, s * 0.07, -0.02, 0.4, D);
+      ringSight(pb, 0.2, 0.22, -0.3, 0.06, 0.2);
+      A(rb, BOXC, 0.09, 0.13, 0.72, 0, 0.02, -0.28, D, M);
+      A(rb, BOXC, 0.055, 0.3, 0.17, 0, 0.22, -0.2, D, M);
+      taper(rb, 0.032, 0.021, 0.5, 0, 0.02, 0.06);
+      barrel(rb, 0.86, 0.02, 0, 0.02, 0.5);
+      barrel(rb, 0.7, 0.011, 0, -0.035, 0.1, D);
+      barrel(rb, 0.012, 0.042, 0, 0.02, 1.36, D);
+      barrel(rb, 0.05, 0.024, 0, 0.02, 1.37, D);
+      ammoCrates(base, -1.0, 0, -0.9, 0.5, 2, 0.4, 0.2, 0.28);
+      tip.set(0, 0.02, 1.43);
+      // El kitabı: geri tepme 2–2,5 inç arasında ayarlanır (TM-E 30-480'in kaynağı Special Series 18, s. 181); ortası
+      recoilLen = 0.0575;
+      recoilBack = 0.12;
+      break;
+    }
     case 'aa25j': {
       // Type 96 25 mm ikiz, kara kaidesinde (O-47(N)-2 Ek B): 1 m'lik yuvarlak taban levhası, iri yuvarlak boşluklu uzun koni ayak.
       // Dönen kısımda iki yan yanak ve iki yanda koltuk: solda yükseliş çarkı (nişancı), sağ sütunda dönüş çarkı; arkada iki yaylı
@@ -1293,6 +1330,48 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       recoilLen = 0.35;
       recoilHi = 0.33;
       recoilBack = 0.2;
+      break;
+    }
+    case 'aa88j': {
+      // Type 99 8 cm (88 mm) kalkansız geç tip (kesit çizimi ve 1945 fotoğrafı): beton platformda cıvata halkalı taban, kaburgalı konik
+      // kaide; muylu 1,83 m'de, dönüş ekseninin 0,51 m gerisinde. Eğik yan yanaklar öne uzanır, uçlarında iki nişancının kadranları ve
+      // çarkları; çevrede topla dönen boru çerçeveli basamak. Beşiğin üstünde fren ve geri getirici silindirleri; namlu 3,98 m, muylunun
+      // 2,84 m önünde, 1,14 m gerisinde; düz ağız
+      A(base, CYL, 2.0, 0.16, 2.0, 0, 0, 0, COL.concrete, SURF.concrete);
+      A(base, CYL, 0.77, 0.06, 0.77, 0, 0.16, 0, P, M);
+      base.push(new THREE.CylinderGeometry(0.36, 0.6, 0.72, 14).translate(0, 0.58, 0), P, M);
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        beam(base, Math.sin(a) * 0.68, 0.24, Math.cos(a) * 0.68, Math.sin(a) * 0.4, 0.92, Math.cos(a) * 0.4, 0.05, P);
+      }
+      A(yb, CYL, 0.44, 0.12, 0.44, 0, 0.94, 0, D, M);
+      for (const s of [-1, 1]) {
+        yb.push(slab([[0.95, 0.12], [1.05, 0.5], [0.1, 0.72], [-0.68, 0.92], [-0.78, 0.6], [-0.3, 0]], 0, 0.06).rotateY(-Math.PI / 2).translate(s * 0.34 + 0.03, 1.02, 0), P, M);
+        dials(yb, s * 0.62, 1.02, 1.0, s, 2);
+        handwheel(yb, s * 0.5, 1.2, 0.72, 0.15);
+        gunSeat(yb, s * 0.72, 0.42, 0.42, 0.42, P);
+        // Topla dönen basamağın çerçevesi
+        for (const z of [0.35, -1.75]) beam(yb, s * 1.0, 0.3, z, s * 1.0, 1.35, z, 0.05, P);
+        beam(yb, s * 1.0, 1.35, 0.35, s * 1.0, 1.35, -1.75, 0.05, P);
+        A(yb, BOX, 0.4, 0.04, 2.1, s * 0.82, 0.3, -0.7, P, M);
+      }
+      A(yb, BOX, 2.04, 0.04, 0.42, 0, 0.3, -1.55, P, M);
+      A(yb, BOX, 0.7, 0.06, 0.5, 0, 0.97, -0.05, P, M);
+      xDrum(yb, 0.24, 0.1, 0.28, 1.5, -0.05, D);
+      pitchG.position.set(0, 1.83, -0.51);
+      A(pb, BOXC, 0.4, 0.34, 1.7, 0, -0.02, 0.15, P, M);
+      barrel(pb, 1.1, 0.075, 0, 0.25, -0.75, D);
+      for (const s of [-1, 1]) barrel(pb, 0.95, 0.06, s * 0.15, 0.24, -0.6, D);
+      A(rb, BOXC, 0.3, 0.32, 0.4, 0, 0, -0.94, D, M);
+      taper(rb, 0.12, 0.115, 1.55, 0, 0, -0.74, P);
+      taper(rb, 0.1, 0.075, 2.0, 0, 0, 0.8);
+      barrel(rb, 0.05, 0.085, 0, 0, 2.77);
+      shellRack(base, 0, 0, -2.5, 0, 5, 0.05, 0.93);
+      tip.set(0, 0, 2.84);
+      // Geri tepme boyu Alman aslınınki (17,5–30 cm)
+      recoilLen = 0.3;
+      recoilHi = 0.175;
+      recoilBack = 0.35;
       break;
     }
     case 'aa75j': {

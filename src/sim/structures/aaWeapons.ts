@@ -10,6 +10,7 @@ import { AA_VEHICLE_GEO } from './aaVehicleGeo';
 
 export type AAWeaponId = 'mg' | 'aa20' | 'oerlikon' | 'aa20q' | 'aa37' | 'aa40' | 'aa88' | 'aa90' | 'aa41' | 'aa128'
   | 'mg4' | 'aa61k' | 'aa85' | 'aa94' | 'aa105'
+  | 'aa20j' | 'aa88j'
   | 'dshk' | 'aa25j' | 'aa37m' | 'aa57' | 'aa75j' | 'aa76' | 'aa100' | 'aa113' | 'aa120' | 'aa120j'
   // Araçlı uçaksavarlar (2026-12-23): bataryanın yuvasında top gibi durur, gezmez
   | 'm13' | 'm16' | 'm19a1' | 'm42' | 'm163'
@@ -281,6 +282,19 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     rate: 9.5, muzzleVel: 840, damage: 1.5, dispersion: 0.012, kind: 'tracer', burstRadius: 0, caliber: 'heavy',
     installTime: 20, rank: 0.9, medium: false, cost: 400, slew: 60,
   },
+  // Type 98 20 mm (1938), tekerlekleri çıkarılmış, ön kolu ve iki ayağı üstünde. Dakikada 300 seri, 120 pratik (ABD TM-E 30-480, 1944;
+  // Japonca kaynak), 20'lik şarjör; şarjör değiştirme süresi pratik hızdan çıkar. Kendini imha eden izli parça tesirli mermi 0,13 kg
+  // (TM 9-1985-5) ve 950 m/sn (Japonca kaynak; ABD belgelerindeki 829 m/sn hangi mermininki belli değil). Menzil: 1933 isteri
+  // "2.000 m ve altındaki uçağa etkili"; en yüksek tavan 3.500 m. Nişancı topu omzuyla elle çevirir: dönüş hızı tahmin. Mürettebat (6)
+  // yalnız belgesiz bir sitede: yazılmadı
+  aa20j: {
+    id: 'aa20j', name: L('Type 98 20 mm', 'Type 98 20 mm'), short: '20 mm', requires: 'hd_20j', range: 2000, ceiling: 2000, cls: 'hafif',
+    desc: L('Japon ordusunun başlıca hafif uçaksavar topu; tanka karşı da kullanıldı. Nişancı topu omzuyla iterek çevirir, bu yüzden çabuk döner. Atışı Flak 38’den yavaştır: 20’lik şarjörü dört saniyede boşalır.',
+      'The Japanese army’s main light anti-aircraft gun, also used against tanks. The gunner swings it with his shoulder, so it turns quickly. It fires more slowly than the Flak 38: its 20-round magazine lasts four seconds.'),
+    origin: 'Japonya', year: 1938, bore: 20, shellKg: 0.13, mag: 20, reload: 6,
+    rate: 5, muzzleVel: 950, damage: 6, dispersion: 0.01, kind: 'tracer', burstRadius: 0, caliber: 'cannon',
+    installTime: 30, rank: 1.8, medium: false, cost: 1100, slew: 50,
+  },
   // Type 96 25 mm ikiz (1936, Hotchkiss'ten geliştirildi), betona oturan kara ayağında. ABD Deniz Teknik Misyonu O-47(N)-2 (1946):
   // namlu başına dakikada 220 seri, 15'lik şarjörle ~110 pratik; 250 g mermi, 900 m/sn; en büyük etkili menzil 3.000 m; ikizin
   // mürettebatı 7. Kendini imha eden izli mermi 7–12 sn'de (3.000–4.100 m) patlar; tavan ~3.000 m (Japonca kaynak). Elle dönüş
@@ -328,6 +342,19 @@ export const AA_WEAPONS: Record<AAWeaponId, AAWeaponDef> = {
     origin: 'Japonya', year: 1928, bore: 75, shellKg: 6.53, mag: 0, reload: 0, aim: 0.87,
     rate: 0.29, muzzleVel: 720, damage: 49, dispersion: 0, kind: 'flak', burstRadius: 20, caliber: 'cannon',
     installTime: 55, rank: 5.5, medium: true, cost: 3400, slew: 12,
+  },
+  // Type 99 8 cm (88 mm): Çin'de ele geçirilen Krupp 8,8 cm SK C/30 deniz topunun kopyası (Flak 36'nın değil: kaide, beşik ve kama
+  // fotoğraflarda aynı). 1941'de geçici kabul, üretim Haziran 1942'den, 919–946 adet. 9,0 kg Type 100 mermisi, 800 m/sn; en yüksek tavan
+  // 10.420 m (tapa 50 sn: sınırlamaz): menzil o. Japon ordusunun verisi (ABD Deniz Teknik Misyonu O-44, 1946): etkili yükseklik
+  // 8.000 m. Dakikada 15 (İngilizce Vikipedi ve Alman aslının hızı; Japon belgesi yok). Beton kaidede sabit, elle nişan, dönüş hızı
+  // tahmin. Mürettebat kaynakta yok
+  aa88j: {
+    id: 'aa88j', name: L('Type 99 88 mm', 'Type 99 88 mm'), short: '88 mm', requires: 'hd_88j', range: 10400, ceiling: 8000, cls: 'agir',
+    desc: L('Çin’de ele geçirilen bir Alman deniz topundan kopyalanan sabit ağır top; Japon şehirlerini korudu. 9 kg’lık mermisi Type 88’inkinden ağırdır ve etkili tavanı 8 km’dir. Yine de 9 km’nin üstünden gelen B-29’a güç yetişir.',
+      'A fixed heavy gun copied from a German naval gun captured in China; it defended Japanese cities. Its 9 kg shell is heavier than the Type 88’s and its effective ceiling is 8 km. Even so, it struggles to reach a B-29 coming in above 9 km.'),
+    origin: 'Japonya', year: 1939, bore: 88, shellKg: 9, mag: 0, reload: 0, aim: 0.87,
+    rate: 0.25, muzzleVel: 800, damage: 54, dispersion: 0, kind: 'flak', burstRadius: 22, caliber: 'cannon',
+    installTime: 60, rank: 5.75, medium: true, cost: 4100, slew: 12,
   },
   // 76 mm 3-K (obr. 1931, 1932'de kabul; Rheinmetall tasarımından): Traube (1946): 6,61 kg mermi (T-5 zaman tapası), 813 m/sn, en yüksek
   // tavan 9.500 m; dakikada 15 (en çok 20); mürettebat 7 (1941 savaş tüzüğü). Etkili tavan 8.500 m: 1943 atış cetvelleri (yalnız Rusça
@@ -693,9 +720,9 @@ export function flightTime(w: AAWeaponDef, s: number): number {
 }
 
 export const AA_WEAPON_ORDER: AAWeaponId[] = [
-  'mg', 'dshk', 'aa20', 'oerlikon', 'mg4', 'aa25j', 'aa20q',
+  'mg', 'dshk', 'aa20j', 'aa20', 'oerlikon', 'mg4', 'aa25j', 'aa20q',
   'aa37', 'aa37m', 'aa61k', 'aa40', 'aa57',
-  'aa75j', 'aa76', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
+  'aa75j', 'aa76', 'aa88j', 'aa85', 'aa88', 'aa94', 'aa90', 'aa41', 'aa105', 'aa100', 'aa113', 'aa120', 'aa120j', 'aa128',
   // Araçlar güce göre (ağaçtaki sıra): hafifler, sonra ortalar
   'm13', 'btr152a', 'flakpz1', 'm16', 'gazmm', 'btr152d', 'sdkfz251', 'wirbelwind', 'btrzd', 'kugelblitz', 'm163', 'zsu234',
   'sdkfz62', 'm19a1', 'ostwind2', 'm42', 'zsu57',
@@ -710,7 +737,8 @@ export const isVehicle = (id: AAWeaponId): boolean => !!AA_WEAPONS[id].vehicle;
 /**
  * Hava savunmasının ülke ağaçları (2026-12-23, kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf yalnız
  * kendi ülkesinin toplarını ve araçlarını araştırır ve üretir (ağacın kuruluşu tech.ts `aaNationPaths`). Ordusunda yaygın kullanılan
- * yabancı tasarımlar iki ülkede: Bofors 40 mm ABD ve İngiltere'de, Oerlikon 20 mm İngiltere ve ABD'de (en çok ABD üretti), M2 Browning
+ * yabancı tasarımlar birden çok ülkede: Bofors 40 mm ABD, İngiltere ve Japonya'da (Singapur ve Cava'da alınan 60 top kullanıldı, kopyası
+ * Type 5'ten ancak birkaç on tane yapıldı), Oerlikon 20 mm İngiltere ve ABD'de (en çok ABD üretti), M2 Browning
  * İngiltere'de de (Ödünç Verme ile; İngiliz ağacının başlangıç silahı). Ülkesiz (karışık) taraf ortak ağaçta kalır.
  */
 export const AA_NATION_GUNS: Record<NationId, readonly AAWeaponId[]> = {
@@ -718,14 +746,14 @@ export const AA_NATION_GUNS: Record<NationId, readonly AAWeaponId[]> = {
   uk: ['mg', 'oerlikon', 'aa40', 'aa94', 'aa113'],
   de: ['aa20', 'aa20q', 'aa37', 'aa88', 'aa41', 'aa105', 'aa128', 'flakpz1', 'sdkfz251', 'wirbelwind', 'kugelblitz', 'sdkfz62', 'ostwind2'],
   su: ['dshk', 'aa61k', 'aa57', 'aa76', 'aa85', 'aa100', 'btr152a', 'gazmm', 'btr152d', 'btrzd', 'zsu234', 'zsu57'],
-  jp: ['aa25j', 'aa75j', 'aa120j'],
+  jp: ['aa20j', 'aa25j', 'aa40', 'aa75j', 'aa88j', 'aa120j'],
 };
 
 /**
  * Ülkenin başlangıç topu: araştırması baştan açık, yeni batarya ikisiyle kurulur. Ülkenin en hafif topu (Almanya'da 2 cm Flak, Japonya'da
- * Tip 96: oyunda daha hafifi yok). Ülkesiz tarafta M2 Browning.
+ * Type 98: oyunda daha hafifi yok). Ülkesiz tarafta M2 Browning.
  */
-export const AA_STARTER: Record<NationId, AAWeaponId> = { us: 'mg', uk: 'mg', de: 'aa20', su: 'dshk', jp: 'aa25j' };
+export const AA_STARTER: Record<NationId, AAWeaponId> = { us: 'mg', uk: 'mg', de: 'aa20', su: 'dshk', jp: 'aa20j' };
 
 export const aaStarter = (nation?: NationId): AAWeaponId => (nation ? AA_STARTER[nation] : 'mg');
 
