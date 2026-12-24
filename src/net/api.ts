@@ -85,6 +85,9 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'friends_full': return L('Arkadaş sınırı (100) doldu', 'The friend limit (100) is reached');
     case 'requests_full': return L('Yanıt bekleyen 30 isteğin var; önce bazılarını geri al', 'You have 30 requests waiting for an answer; cancel some first');
     case 'friend_limit': return L('Bir saatte çok fazla istek gönderdin; sonra tekrar dene', 'You sent too many requests this hour; try again later');
+    case 'you_blocked': return L('Bu oyuncuyu engelledin; önce engeli kaldır', 'You blocked this player; unblock them first');
+    case 'blocks_full': return L('Engel sınırı (200) doldu', 'The block limit (200) is reached');
+    case 'report_limit': return L('Bu oyuncuyu bugün zaten bildirdin ya da günlük bildirim sınırın doldu', 'You already reported this player today or reached the daily report limit');
     case 'not_friend': return L('Odaya yalnız arkadaşlarını çağırabilirsin', 'You can only invite your friends to a room');
     case 'not_host': return L('Bunu yalnız odayı kuran yapabilir', 'Only the player who created the room can do this');
     case 'room_started': return L('Oyun başladı: odaya yeni oyuncu girmiyor', 'The game has started; no new players can join');

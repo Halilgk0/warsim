@@ -2,7 +2,7 @@
 // yanıt biçimleri social.ts. Arkadaş listesinin son hâli burada tutulur: ana menüdeki sayı ve pencere aynı yerden okur.
 
 import { api } from './api';
-import type { FoundPlayer, FriendState, FriendsReply, RoomInfo, RoomSettings } from './social';
+import type { FoundPlayer, FriendState, FriendsReply, ReportReason, RoomInfo, RoomSettings } from './social';
 
 let last: FriendsReply | null = null;
 let lastKey = '';
@@ -75,6 +75,29 @@ export async function removeFriend(tag: string): Promise<void> {
     notify();
   }
   void refreshFriends().catch(() => undefined);
+}
+
+/** Bu oyuncuyu engelledim mi (son bilinen listeye göre). */
+export const isBlocked = (tag: string): boolean => !!last?.blocked?.some((x) => x.tag === tag);
+
+/** Engelle: arkadaşlık, istekler ve aradaki oda davetleri silinir; o oyuncu beni bulamaz. */
+export async function blockPlayer(tag: string): Promise<void> {
+  await api('POST', '/friends/block', { tag });
+  await refreshNow();
+}
+
+export async function unblockPlayer(tag: string): Promise<void> {
+  await api('POST', '/friends/unblock', { tag });
+  await refreshNow();
+}
+
+/** Oyuncuyu geliştiriciye bildir (e-postayla gider). */
+export const reportPlayer = (tag: string, reason: ReportReason): Promise<unknown> => api('POST', '/friends/report', { tag, reason });
+
+/** İşlemden sonraki liste: önceden başlamış bir yenileme eski hâli getirebilir, o bitince bir daha sorulur. */
+async function refreshNow(): Promise<void> {
+  await loading?.catch(() => undefined);
+  await refreshFriends().catch(() => undefined);
 }
 
 // ---------------------------------------------------------------- özel odalar

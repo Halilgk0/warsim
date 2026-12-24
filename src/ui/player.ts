@@ -5,7 +5,8 @@
 // bildirimler ve sandbox sonuçları gelmez; skorlarını gizleyen oyuncu tabloda olmadığı için profili de açılmaz.
 // Oyuncunun kendi satırındaki düğme kendi Profil penceresini açar (profile.ts). Çizimler ortak: profileStats.ts.
 // Adın altında oyuncunun etiketi (arkadaş eklemek için; kullanıcı isteği 2026-12-20). Arkadaş listesinden de açılır (openPeer):
-// etiketle sorulur; skorunu gizleyen arkadaşın adı, etiketi ve rozetleri görünür, skorları görünmez.
+// etiketle sorulur; skorunu gizleyen arkadaşın adı, etiketi ve rozetleri görünür, skorları görünmez. En altta Engelle ve Bildir
+// (2026-12-24, playerActs.ts; yalnız hesabı açık oyuncuda).
 
 import { ApiError, api } from '../net/api';
 import { type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, contribRank } from '../net/shared';
@@ -15,6 +16,10 @@ import { tagText } from './friends';
 import { badgeName, badgeSvg, founderName, founderSvg, rankName, rankSvg, testerName, testerSvg } from './badges';
 import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { XM_LIGHTS } from './xmas';
+import { currentAccount } from '../persist';
+import { blockPlayer, isBlocked, reportPlayer, unblockPlayer } from '../net/friends';
+import type { ReportReason } from '../net/social';
+import { actsHtml, reportedText, type ActMode } from './playerActs';
 
 /** Aynı profil yeniden açılınca bir dakika sunucuya sorulmaz (skor tablosuyla aynı). */
 const CACHE_MS = 60000;
@@ -39,6 +44,11 @@ export class PlayerBox {
   private readonly cache = new Map<string, { at: number; data: PlayerProfile }>();
   /** Arkadaş listesinden açıldı: etiketle sorulur. */
   private tag = '';
+  /** Engelle ve Bildir: gösterilen düğmeler, süren iş, sonuç yazısı. */
+  private mode: ActMode = 'menu';
+  private busy = false;
+  private note = '';
+  private noteBad = false;
   /** Pencereyi açan düğme (kapanınca odak ona döner). */
   private opener: HTMLElement | null = null;
 
@@ -57,6 +67,14 @@ export class PlayerBox {
       switch (b?.dataset.pf) {
         case 'close': this.close(); break;
         case 'retry': void this.load(); break;
+        case 'menu': case 'arm': case 'why':
+          this.mode = b.dataset.pf === 'why' ? 'report' : (b.dataset.pf as ActMode);
+          this.note = '';
+          this.drawActs();
+          break;
+        case 'block': void this.act(() => blockPlayer(b.dataset.tag ?? ''), L('Oyuncu engellendi.', 'Player blocked.')); break;
+        case 'unblock': void this.act(() => unblockPlayer(b.dataset.tag ?? ''), L('Engel kaldırıldı.', 'Player unblocked.')); break;
+        case 'report': void this.act(() => reportPlayer(b.dataset.tag ?? '', b.dataset.r as ReportReason), reportedText()); break;
         case 'tab': {
           this.tab = b.dataset.v ?? 'all';
           const box = this.el.querySelector<HTMLElement>('.pf-scores');
@@ -92,6 +110,9 @@ export class PlayerBox {
     this.openedAt = performance.now();
     this.row = row;
     this.tab = 'all';
+    this.mode = 'menu';
+    this.note = '';
+    this.busy = false;
     this.el.classList.remove('hidden');
     this.el.scrollTop = 0;
     this.el.classList.add('wait');
@@ -152,6 +173,44 @@ export class PlayerBox {
     this.render();
   }
 
+  /** Engelle ve Bildir: hesabı açık oyuncuda, kendisi olmayan oyuncunun profilinde. */
+  private acts(): string {
+    const tag = this.data?.tag;
+    const me = currentAccount();
+    if (!tag || !me || me.tag === tag || me.name === this.data?.name) return '';
+    return `${this.note ? `<p class="pa-note${this.noteBad ? ' bad' : ''}" role="status">${esc(this.note)}</p>` : ''}${actsHtml('data-pf', tag, this.mode, isBlocked(tag), this.busy)}`;
+  }
+
+  private drawActs(): void {
+    const box = this.el.querySelector<HTMLElement>('.pl-acts');
+    if (!box) return;
+    box.innerHTML = this.acts();
+    box.scrollIntoView({ block: 'nearest' });
+  }
+
+  private async act(run: () => Promise<unknown>, done: string): Promise<void> {
+    if (this.busy) return;
+    const n = this.req;
+    this.busy = true;
+    this.note = '';
+    this.drawActs();
+    let note = done;
+    let bad = false;
+    try {
+      await run();
+    } catch (e) {
+      note = (e as Error).message;
+      bad = true;
+    }
+    // Bu arada başka profil açıldıysa sonuç ona yazılmaz
+    if (n !== this.req) return;
+    this.busy = false;
+    this.mode = 'menu';
+    this.note = note;
+    this.noteBad = bad;
+    this.drawActs();
+  }
+
   private scores(p: PlayerProfile): string {
     return scoreBox(p, this.tab, false, (m: Metric) => (p.ranks?.[m] ? `#${p.ranks[m]}` : '–'));
   }
@@ -208,6 +267,7 @@ export class PlayerBox {
         <div class="pf-who"><b><span>${esc(name)}</span></b>${tag ? `<small class="pl-tag" title="${L('Oyuncunun etiketi: arkadaş eklemek için', 'Player tag: use it to add a friend')}">${tagText(tag)}</small>` : ''}${this.badges(p ?? row)}</div>
       </div>
       ${body}
+      <div class="pl-acts">${this.acts()}</div>
     </div>`;
     this.focusClose();
   }

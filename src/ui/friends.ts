@@ -6,14 +6,16 @@
 // Ada dokununca oyuncunun profili (skor tablosundakiyle aynı pencere, player.ts; etiketle açılır). Bir odaya bağlı arkadaşın altında
 // "Şu an lobide / oyunda" ve odanın adı (kullanıcı isteği 2026-12-20): girebiliyorsa "Şimdi gir", davetle girilen odada ya da kurucunun
 // arkadaşı değilse "İzin iste" (kurucu lobide izin verince kendiliğinden girilir).
+// Satırdaki "⋯" Engelle ve Bildir'i açar (2026-12-24, playerActs.ts); engellenenler listenin sonunda, engeli oradan kalkar.
 
-import { addFriend, askRoom, declineRoom, friendsView, joinRoom, onFriends, refreshFriends, removeFriend, searchPlayers } from '../net/friends';
-import { SEARCH_MIN, isTag, normTag, type FoundPlayer, type FriendRoom, type FriendRow, type RoomInvite } from '../net/social';
+import { addFriend, askRoom, blockPlayer, declineRoom, friendsView, joinRoom, onFriends, refreshFriends, removeFriend, reportPlayer, searchPlayers, unblockPlayer } from '../net/friends';
+import { SEARCH_MIN, isTag, normTag, type FoundPlayer, type FriendRoom, type FriendRow, type ReportReason, type RoomInvite } from '../net/social';
 import { contribRank, type PlayerBadges } from '../net/shared';
 import { ApiError, apiMessage } from '../net/api';
 import { currentAccount } from '../persist';
 import { badgeSvg, rankSvg, testerSvg } from './badges';
 import { esc, focusField } from './dom';
+import { actsHtml, reportedText, type ActMode } from './playerActs';
 import { L } from '../i18n';
 import type { RoomInfo } from '../net/social';
 
@@ -65,6 +67,11 @@ export class FriendsBox {
   private searching = false;
   private searchErr = '';
   private notice = '';
+  /** İyi haber (bildirim gönderildi): uyarı renginde değil. */
+  private good = false;
+  /** "⋯" ile açılan satır (bölüm:etiket) ve gösterdiği düğmeler. */
+  private more = '';
+  private mode: ActMode = 'menu';
   /** Süren işin anahtarı (etiket ya da oda): düğmesi kapalı. */
   private busy = '';
   /** İki dokunuşla çıkarma: kurulan satırın etiketi. */
@@ -103,6 +110,7 @@ export class FriendsBox {
     this.notice = '';
     this.busy = '';
     this.armed = '';
+    this.more = '';
     this.el.classList.remove('hidden');
     this.el.innerHTML = this.html();
     this.off?.();
@@ -191,7 +199,7 @@ export class FriendsBox {
         this.copied > Date.now() ? L('Kopyalandı', 'Copied') : L('Kopyala', 'Copy')}</button><span class="fr-why">${L('Arkadaşların seni bu etiketle ya da adınla bulur.', 'Friends can find you by this tag or by your name.')}</span>`
       : `<span class="fr-why">${L('Etiketin hazırlanıyor…', 'Preparing your tag…')}</span>`;
     const parts: string[] = [];
-    if (this.notice) parts.push(`<p class="fr-note bad">${esc(this.notice)}</p>`);
+    if (this.notice) parts.push(`<p class="fr-note${this.good ? '' : ' bad'}" role="status">${esc(this.notice)}</p>`);
     if (this.results !== null || this.searching || this.searchErr) parts.push(this.resultsHtml());
     if (!v) {
       parts.push(`<p class="fr-empty">${this.loading ? L('Yükleniyor…', 'Loading…') : ''}</p>`);
@@ -205,7 +213,7 @@ export class FriendsBox {
     if (v.incoming.length) {
       parts.push(`<div class="fr-sec"><b>${L('Arkadaşlık istekleri', 'Friend requests')}</b><span>${v.incoming.length}</span></div>`);
       parts.push(...v.incoming.map((r) => this.row(r, `<button class="primary" data-fr="accept" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Kabul et', 'Accept')}</button>
-        <button data-fr="decline" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Reddet', 'Decline')}</button>`, ago(r.at))));
+        <button data-fr="decline" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Reddet', 'Decline')}</button>${this.dots('in', r.tag)}`, ago(r.at), this.moreLine('in', r.tag))));
     }
     const on = v.friends.filter((f) => f.online).length;
     parts.push(`<div class="fr-sec"><b>${L('Arkadaşlar', 'Friends')}</b><span>${v.friends.length ? L(`${v.friends.length} kişi · ${on} çevrimiçi`, `${v.friends.length} · ${on} online`) : ''}</span></div>`);
@@ -214,12 +222,16 @@ export class FriendsBox {
     }
     parts.push(...v.friends.map((r) => {
       const armed = this.armed === r.tag;
-      const act = `<button class="fr-drop${armed ? ' arm' : ''}" data-fr="drop" data-tag="${r.tag}"${this.dis(r.tag)}>${armed ? L('Emin misin?', 'Are you sure?') : L('Çıkar', 'Remove')}</button>`;
-      return this.row(r, act, r.online && !r.room ? L('çevrimiçi', 'online') : '', r.room ? this.roomLine(r.room) : '');
+      const act = `<button class="fr-drop${armed ? ' arm' : ''}" data-fr="drop" data-tag="${r.tag}"${this.dis(r.tag)}>${armed ? L('Emin misin?', 'Are you sure?') : L('Çıkar', 'Remove')}</button>${this.dots('fr', r.tag)}`;
+      return this.row(r, act, r.online && !r.room ? L('çevrimiçi', 'online') : '', (r.room ? this.roomLine(r.room) : '') + this.moreLine('fr', r.tag));
     }));
     if (v.outgoing.length) {
       parts.push(`<div class="fr-sec"><b>${L('Gönderdiğin istekler', 'Requests you sent')}</b><span>${L('yanıt bekliyor', 'waiting for an answer')}</span></div>`);
       parts.push(...v.outgoing.map((r) => this.row(r, `<button data-fr="cancel" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Geri al', 'Cancel')}</button>`, ago(r.at))));
+    }
+    if (v.blocked?.length) {
+      parts.push(`<div class="fr-sec"><b>${L('Engellediğin oyuncular', 'Players you blocked')}</b><span>${v.blocked.length}</span></div>`);
+      parts.push(...v.blocked.map((r) => this.row(r, `<button data-fr="unblock" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Engeli kaldır', 'Unblock')}</button>`, '')));
     }
     // Yazı alanı listenin dışında: yeniden çizim yazılanı ve odağı bozmaz
     list.innerHTML = parts.join('');
@@ -227,6 +239,17 @@ export class FriendsBox {
 
   private dis(key: string): string {
     return this.busy === key ? ' disabled' : '';
+  }
+
+  /** "⋯": satırın altında Engelle ve Bildir'i açar, yeniden basınca kapatır. */
+  private dots(sec: string, tag: string): string {
+    const on = this.more === `${sec}:${tag}`;
+    const name = L('Engelle ya da bildir', 'Block or report');
+    return `<button class="fr-dots${on ? ' on' : ''}" data-fr="more" data-sec="${sec}" data-tag="${tag}" aria-expanded="${on}" title="${name}" aria-label="${name}">⋯</button>`;
+  }
+
+  private moreLine(sec: string, tag: string): string {
+    return this.more === `${sec}:${tag}` ? `<div class="fr-more">${actsHtml('data-fr', tag, this.mode, false, this.busy === tag)}</div>` : '';
   }
 
   /** Ad, rozetler ve etiket; dokununca oyuncunun profili. */
@@ -278,7 +301,7 @@ export class FriendsBox {
   /** Satırdaki oyuncu (rozetleriyle; arkadaşlar, istekler, arama sonuçları). */
   private player(tag: string): ({ name: string; tag: string } & PlayerBadges) | null {
     const v = friendsView();
-    return [...(v?.friends ?? []), ...(v?.incoming ?? []), ...(v?.outgoing ?? []), ...(this.results ?? [])].find((r) => r.tag === tag) ?? null;
+    return [...(v?.friends ?? []), ...(v?.incoming ?? []), ...(v?.outgoing ?? []), ...(v?.blocked ?? []), ...(this.results ?? [])].find((r) => r.tag === tag) ?? null;
   }
 
   private inviteRow(r: RoomInvite): string {
@@ -305,9 +328,11 @@ export class FriendsBox {
         case 'friend': act = `<span class="fr-got">${L('Arkadaşsınız', 'Friends')}</span>`; break;
         case 'sent': act = `<span class="fr-got">${L('İstek gönderildi', 'Request sent')}</span>`; break;
         case 'got': act = `<button class="primary" data-fr="accept" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Kabul et', 'Accept')}</button>`; break;
+        case 'blocked': act = `<button data-fr="unblock" data-tag="${r.tag}"${this.dis(r.tag)}>${L('Engeli kaldır', 'Unblock')}</button>`; break;
         default: act = `<button class="primary" data-fr="add" data-tag="${r.tag}"${this.dis(r.tag)}>${L('İstek gönder', 'Add friend')}</button>`;
       }
-      return `<div class="fr-row fr-found">${this.who(r, r.online)}<span class="fr-st">${r.online ? L('çevrimiçi', 'online') : ''}</span><span class="fr-act">${act}</span></div>`;
+      if (r.state !== 'self' && r.state !== 'blocked') act += this.dots('ara', r.tag);
+      return `<div class="fr-row fr-found">${this.who(r, r.online)}<span class="fr-st">${r.online ? L('çevrimiçi', 'online') : ''}</span><span class="fr-act">${act}</span>${this.moreLine('ara', r.tag)}</div>`;
     }).join('');
   }
 
@@ -395,6 +420,36 @@ export class FriendsBox {
           await removeFriend(tag);
           this.mark(tag, 'none');
         });
+      case 'more': {
+        const k = `${b.dataset.sec}:${tag}`;
+        this.more = this.more === k ? '' : k;
+        this.mode = 'menu';
+        this.notice = '';
+        return this.render();
+      }
+      case 'menu':
+      case 'arm':
+      case 'why':
+        this.mode = b.dataset.fr === 'why' ? 'report' : (b.dataset.fr as ActMode);
+        return this.render();
+      case 'block':
+        return void this.act(tag, async () => {
+          await blockPlayer(tag);
+          this.more = '';
+          this.mark(tag, 'blocked');
+        });
+      case 'unblock':
+        return void this.act(tag, async () => {
+          await unblockPlayer(tag);
+          this.mark(tag, 'none');
+        });
+      case 'report':
+        return void this.act(tag, async () => {
+          await reportPlayer(tag, b.dataset.r as ReportReason);
+          this.mode = 'menu';
+          this.good = true;
+          this.notice = reportedText();
+        });
       case 'join':
       case 'go':
         return void this.act(`oda:${room}`, async () => {
@@ -428,14 +483,20 @@ export class FriendsBox {
     if (this.busy) return;
     this.busy = key;
     this.notice = '';
+    this.good = false;
     this.render();
     try {
       await run();
     } catch (e) {
+      this.good = false;
       this.notice = e instanceof ApiError ? apiMessage(e.code) : apiMessage('offline');
     } finally {
       this.busy = '';
-      if (this.isOpen) this.render();
+      if (this.isOpen) {
+        this.render();
+        // Bildirim ya da hata listenin başında yazar: aşağı kaydırılmışsa görünsün
+        if (this.notice) this.el.querySelector('.fr-note')?.scrollIntoView({ block: 'nearest' });
+      }
     }
   }
 
