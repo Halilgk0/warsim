@@ -1217,7 +1217,8 @@ function aaGun(w: AAWeaponId, mat: THREE.Material, baked = false): THREE.Group {
       barrel(rb, 0.05, 0.024, 0, 0.02, 1.37, D);
       ammoCrates(base, -1.0, 0, -0.9, 0.5, 2, 0.4, 0.2, 0.28);
       tip.set(0, 0.02, 1.43);
-      recoilLen = 0.06;
+      // El kitabı: geri tepme 2–2,5 inç arasında ayarlanır (TM-E 30-480'in kaynağı Special Series 18, s. 181); ortası
+      recoilLen = 0.0575;
       recoilBack = 0.12;
       break;
     }
