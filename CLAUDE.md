@@ -1122,6 +1122,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (sandbox, geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
+    Uçaksavar araçları tanıtımı (2026-12-24, `vehicles`, erken erişim; sessiz döngü video): her cihazda bir kez sıranın önüne geçer
+    (`FRESH`). Araçlar ana oyuna gelince kaldır ya da metnini değiştir. Haberde satın almayı anlatan bölüm (fiyat, nasıl alınır)
+    `buy: true` taşır, iki dilde de: Play uygulamasında gizlenir, sitede altında seviye yükseltme düğmesi çıkar (`news.ts`).
     - Sandbox tanıtımları (2026-12-15, kullanıcı kararı): harekât emri (`order`: daktilo yazılı kâğıtta üstü çizilip elle değiştirilen değerler,
       "Onaylandı" damgası; tutarlar `START_MONEY`, `SB_MONEY_MAX`, `MAX_ENEMIES`'ten) ve "Ya ilk günden jetlerin olsaydı?" (`era`: aynı apronda
       dört dönemin avcısı, `public/reklam/donem-1…4.webp`; ABD'nin dönem filosu `eras.ts`'te değişirse yeniden çekilir). Alttaki not ve düğme

@@ -15,6 +15,59 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'ucaksavar-araclari': {
+    title: 'Anti-aircraft vehicles are here (early access)',
+    summary: 'Wirbelwind, ZSU-23-4M2, M163 and more: 17 anti-aircraft vehicles and 12 new guns are on the early access server. British and Japanese vehicles are on the way.',
+    files: ['arac-zsu.webp', 'arac-wirbelwind.webp', 'arac-m163.webp', 'arac-agac-en.webp'],
+    captions: [
+      'ZSU-23-4M2: four 23 mm barrels.',
+      'Flakpanzer IV Wirbelwind: four 20 mm barrels.',
+      'M163: the six-barrelled 20 mm Vulcan and its radar.',
+      'Every country has its own air defence tree; this is Germany’s.',
+    ],
+    sections: [
+      {
+        heading: 'Video',
+        video: { src: img('arac-video.mp4'), poster: img('arac-kapak.webp'), caption: 'In-game footage.' },
+      },
+      {
+        heading: 'What’s new',
+        bullets: [
+          'The USA, Germany and the Soviet Union get 17 anti-aircraft vehicles in total.',
+          'USA: M13, M16, M19A1, M42 Duster and M163.',
+          'Germany: Flakpanzer I, Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II and Kugelblitz.',
+          'Soviet Union: GAZ-MM, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2 and ZSU-23-4M2.',
+          '12 new anti-aircraft guns were added, and the 15 older ones were remodelled from scratch. Muzzle flash, smoke and tracers now depend on the weapon.',
+          'Every country has its own air defence tree: pick a country and you research its guns and vehicles.',
+        ],
+      },
+      {
+        heading: 'What’s next',
+        bullets: [
+          'British and Japanese anti-aircraft vehicles are next, including the Crusader AA, the Skink and the Falcon.',
+          'New vehicles will reach early access first too. All of them will come to the main game later, and we will let you know when they do.',
+        ],
+      },
+      {
+        heading: 'If you want to play them now',
+        buy: true,
+        bullets: [
+          'The early access server is open to level 3 supporters. Level 3 is $10, a one-time payment, not a subscription.',
+          'If you are already a supporter, you pay only the difference.',
+          'Use the Early access server button below “Start game” in the main menu and the same account. Your saves there are separate from the main game.',
+          'Level 3 also gives you a gold badge, +2 save slots and sandbox mode, and removes promo breaks.',
+        ],
+      },
+      {
+        heading: 'How to use them',
+        bullets: [
+          'Unlock a vehicle in Research → Air defence and build it in a factory. Finished vehicles go into storage.',
+          'Tap your battery on the map, pick a gun pit and place the vehicle. It fires by itself at enemies in range.',
+          'For now vehicles do not drive around the map; they fight from their dug-in place in the battery.',
+        ],
+      },
+    ],
+  },
   'masaustu-uygulamasi': {
     title: 'The desktop app is here: Windows and Linux',
     summary: 'You can now install WarSimBox on your computer. It has its own launcher; the game opens in its own window, updates download by themselves, and you can play without an internet connection.',
@@ -421,6 +474,7 @@ export const NEWS_EN: Record<string, NewsText> = {
       },
       {
         heading: 'Early access and supporter levels',
+        buy: true,
         text: [
           'The Canyons are still in early access: campaigns are open to level 3 supporters for now and will open to everyone when the map is finished. Anyone can pick the map in the main menu and look around in the background.',
           'Early access isn’t only for the Canyons. New maps and features from now on will come to early access first, and we will keep adding new perks to the supporter levels.',
@@ -548,6 +602,7 @@ export const NEWS_EN: Record<string, NewsText> = {
       },
       {
         heading: 'Supporter levels',
+        buy: true,
         bullets: [
           'Levels now have fixed, one-time prices: level 1 is $3, level 2 is $7, level 3 is $10. Moving up, you pay only the difference.',
           'The supporter window compares the levels side by side: badge, save slots, daily feedback messages and early access.',

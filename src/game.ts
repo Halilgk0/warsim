@@ -188,7 +188,7 @@ export class Game {
     feedback: () => this.feedback.open(),
     quests: () => this.questBox.open(this.mode !== 'menu'),
   });
-  readonly news = new NewsView();
+  readonly news = new NewsView((level) => this.support.open(level));
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
   readonly customize = new CustomizeBox();
   /** Günlük mağaza (ana menüden; ui/shop.ts). */
