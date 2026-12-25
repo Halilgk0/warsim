@@ -19938,7 +19938,7 @@ function cruFittings(H: CruHull): Geo[] {
     const p = H.v(-5.18, H.aX(-5.18, 0.38, true), 0, s);
     const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(p[3], p[4], p[5]));
     const put = (g: Geo) => g.applyQuaternion(q).translate(p[0], p[1], p[2]);
-    out.push(put(new THREE.CylinderGeometry(0.078, 0.09, 0.024, 18)), put(new THREE.CylinderGeometry(0.044, 0.048, 0.034, 14)), cruTint(put(new THREE.RingGeometry(0.047, 0.056, 14).rotateX(-Math.PI / 2).translate(0, 0.0127, 0)), 0x3b3934, 0.2));
+    out.push(put(new THREE.CylinderGeometry(0.078, 0.09, 0.024, 18)), put(new THREE.CylinderGeometry(0.044, 0.048, 0.034, 14)));
   }
   // Sıcaklık sondası (öne bakan boru, kökü damla biçimli) yalnız burnun solunda; ön camın önünde yassı kara anten
   {
