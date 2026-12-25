@@ -358,7 +358,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // F9F-2B: iç askılarda birer 1.000 lb, dışta üçer HVAR ya da küçük bomba (yakıt tankları kanat ucunda sabit)
   f9f2: {
-    maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), R(3, { at: 0.52 })],
+    maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.355 }), R(3, { at: 0.52 })],
     presets: [
       { id: 'rk', name: '6 × HVAR roket', place: [P('r', 'hvar', 3)] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
@@ -368,7 +368,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   // F-84F: içte 450 galonluk tank ya da 2.000 lb'ye dek bomba, dışta 1.000 lb; roketler dış kanatta
   f84f: {
     maxLoad: 2720,
-    hardpoints: [W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.52 }), R(4, { at: 0.7 })],
+    hardpoints: [W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.37 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.72 }), R(4, { at: 0.8 })],
     presets: [
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
       { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
@@ -379,9 +379,9 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   f100d: {
     maxLoad: 3190,
     hardpoints: [
-      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.25 }),
-      W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.43 }),
-      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.63 }),
+      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.237 }),
+      W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.455 }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.667 }),
     ],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('i', 'aim9b', 2)] },
