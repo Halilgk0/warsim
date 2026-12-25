@@ -195,8 +195,8 @@ export const LIVERIES: Record<string, Livery> = {
   f84f: metal(),
   // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz
   a4: { top: [GULL_GRAY], under: NAVY_WHITE, finish: 'gloss' },
-  // F-100D: çıplak metal
-  f100: metal(),
+  // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
+  f100: metal({ nose: { color: 0xb02622, len: 0.65 } }),
   // F8U-2: açık martı grisi üst, beyaz alt
   f8u: { top: [GULL_GRAY], under: NAVY_WHITE, finish: 'gloss' },
   // B-57B: Güneydoğu Asya üç tonu (ten, iki yeşil), gece taarruzu için siyah alt

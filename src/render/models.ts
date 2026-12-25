@@ -14016,13 +14016,14 @@ function defineModel(key: string): ModelDef {
       finSink.push({ x: 0, yTop: 3.473, yRoot: 0.9, zTop: -6.3, zMid: -5.0, chordMid: 1.9 });
       // Gövdeden kuyruğa geçiş: önde ince sırt yüzgeci, dibi iki yana kavisle açılır; arkası kesik, içi koyu
       const FZ = DETAIL ? [-1.95, -2.12, -2.35, -2.65, -2.95, -3.3, -3.67, -3.95, -4.3, -4.75, -4.95, -5.2, -5.42] : [-1.95, -2.65, -3.67, -4.75, -5.42];
-      const flare: [number, number][] = [[1.95, 0.04], [2.34, 0.1], [2.9, 0.13], [3.94, 0.147], [4.75, 0.115], [4.93, 0.1], [5.42, 0.085]];
+      const flare: [number, number][] = [[1.95, 0.04], [2.34, 0.1], [2.9, 0.13], [3.94, 0.147], [4.75, 0.115], [4.93, 0.1], [5.42, 0.062]];
       const ridge: [number, number][] = [[1.95, F.topY(-1.95, 0) - 0.004], [2.12, 1.045], [3.3, 1.325], [3.43, 1.397], [3.67, 1.581]];
       const NF = DETAIL ? 7 : 3;
       const foot = FZ.map((z) => {
         const w = hunAt(flare, -z);
         const yb = F.topY(z, w) - 0.005;
-        const h = 0.012 + 0.178 * Math.min(1, (-1.95 - z) / 0.9);
+        // Arka uçta alçalır: arkadan bakınca yalnız küçük, basık bir açıklık görünür
+        const h = (0.012 + 0.178 * Math.min(1, (-1.95 - z) / 0.9)) * (1 - 0.68 * Math.max(0, Math.min(1, (-4.75 - z) / 0.67)));
         const xt = 0.007 + 0.006 * Math.min(1, (-1.95 - z) / 1.2);
         const row = steps(NF).map((k) => v(xt + (w - xt) * (1 - k) ** 2.2, yb + h * k, z));
         const yr = z > -3.68 ? ridge.reduce((r, q, i) => (i && -z >= ridge[i - 1][0] ? ridge[i - 1][1] + ((q[1] - ridge[i - 1][1]) * Math.min(1, (-z - ridge[i - 1][0]) / (q[0] - ridge[i - 1][0]))) : r), ridge[0][1]) : 0;

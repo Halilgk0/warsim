@@ -353,12 +353,16 @@ OZEL = {}
 
 
 def ozel(adim, *geri):
-    # Uçağın kendi doku yerleşimi, bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle çalışır, yalnız
-    # adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz
+    # Uçağın kendi doku yerleşimi, bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle
+    # çalışır, yalnız adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz. 'uv' adımında piksel haritaları daha yoktur:
+    # kendi yerleşimini kurmayan dosya o adımda hiç çalışmaz
     if ST.get('ozel'):
         yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
+        kod = open(yol, encoding='utf-8').read()
+        if adim == 'uv' and "ADIM == 'uv'" not in kod:
+            return
         OZEL.update(globals(), ADIM=adim)
-        exec(compile(open(yol, encoding='utf-8').read(), yol, 'exec'), OZEL)
+        exec(compile(kod, yol, 'exec'), OZEL)
         globals().update({k_: OZEL[k_] for k_ in geri})
 
 
