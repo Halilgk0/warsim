@@ -296,8 +296,9 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   }
   if (A) {
     // Menteşe halkası: dudakla yaprakların arasındaki koyu aralık ve borunun ağzı
-    b.rev([[0.03 * r, 1.0 * r], [0.05 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.6), glow: 0.1, shine: 0 }), true);
-    interior(b, r, detail, { r0: 0.9, r1: 0.74, z0: 0.04, z1: 2.7, burner: true });
+    b.rev([[0.03 * r, 1.0 * r], [0.05 * r, 0.915 * r]], seg, () => ({ color: mul(SOOT, 0.6), glow: 0.1, shine: 0 }), true);
+    // Borunun ağzı yaprakların iç sacının dışında biraz geriye taşar: menteşede ince kara çizgi kalmaz
+    interior(b, r, detail, { r0: 0.912, r1: 0.74, z0: -0.01, z1: 2.7, burner: true });
   } else {
     // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı
     b.rev([[0.0, 0.985 * r], [1.1 * r, 0.96 * r]], seg, (z) => ({ color: mul(SOOT, 0.55 * Math.exp((-z / r) * 1.6)), glow: 0.03, shine: 0 }), true);
@@ -314,7 +315,7 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
         }
       }
     }
-    interior(b, r, detail, { r0: 0.76, r1: 0.7, z0: 0.42, z1: 2.9, burner: true });
+    interior(b, r, detail, { r0: 0.775, r1: 0.7, z0: 0.4, z1: 2.9, burner: true });
   }
   return b;
 }
@@ -608,20 +609,20 @@ const FLAME_GLSL = /* glsl */ `
     // Eksene ve ağza yakın sıcak: açık sarı; kenar ve kuyruk koyu turuncu
     float hot = exp( - 2.2 * e * e ) * ( 1.0 - 0.88 * smoothstep( 0.0, 0.9, u ) );
     vec3 col = mix( vec3( 0.82, 0.085, 0.008 ), vec3( 1.0, 0.25, 0.028 ), smoothstep( 1.0, 0.3, en ) );
-    col = mix( col, vec3( 1.2, 0.7, 0.2 ), hot );
+    col = mix( col, vec3( 1.2, 0.58, 0.17 ), hot );
     // Akış boyunca ince çizgiler: jet düz bir renk değil
     float n3 = texture( uNoise, vec3( p.xy * 2.1 + uSeed, s * 0.2 - uA.w * 11.0 ) ).g - 0.5;
     col *= 1.0 + ( 0.8 * n2 + 0.9 * n3 ) * ( 0.3 + 0.8 * u );
     float dens = body * mix( 1.35, 0.45, sqrt( u ) );
-    // Elmaslar: şoklar eksende birleşince gaz yeniden tutuşur; öne uzun, arkaya küt koni
-    float x = f - 0.6;
-    float dm = 1.0 - ( x < 0.0 ? - x / 0.52 : x / 0.36 ) - e / 0.78;
-    float dia = smoothstep( 0.0, 0.85, dm + n2 * 0.16 ) * damp;
-    // Dudaktan eksene inen, eksenden dudağa dönen ince şok yüzeyleri
+    // Elmaslar: şoklar eksende birleşince (Mach diski) gaz yeniden tutuşur; öne kısa, arkaya doğru sivrilen iki uçlu koni, kenarı belirgin
+    float x = f - 0.56;
+    float dm = 1.0 - ( x < 0.0 ? - x / 0.3 : x / 0.44 ) - rho / ( Rj * 0.6 );
+    float dia = ( 0.5 * smoothstep( 0.0, 0.3, dm + n2 * 0.1 ) + 0.75 * smoothstep( 0.2, 0.95, dm ) ) * damp;
+    // Dudaktan eksene inen, eksenden dudağa dönen ince şok yüzeyleri (kenara doğru söner: çaprazdan balon çeperi gibi duruyordu)
     float ln = f < 0.6 ? 1.0 - f / 0.6 : ( f - 0.6 ) / 0.4;
     float sh = ( e - ln * 0.88 ) / 0.075;
-    float shock = exp( - sh * sh ) * damp * smoothstep( 0.95, 0.7, e );
-    add += vec3( 1.0, 0.66, 0.3 ) * dia * 0.62 + vec3( 1.0, 0.45, 0.14 ) * shock * 0.16;
+    float shock = exp( - sh * sh ) * damp * smoothstep( 0.92, 0.25, e );
+    add += vec3( 1.0, 0.56, 0.33 ) * dia * 0.6 + vec3( 1.0, 0.45, 0.16 ) * shock * 0.26;
     // Karışım katmanı ağza yakın yerde mavi-mor yanar
     float vx = rho / Rj;
     add += vec3( 0.05, 0.06, 0.62 ) * smoothstep( 0.72, 0.98, vx ) * smoothstep( 1.16, 1.0, vx ) * exp( - s * 0.75 ) * ( 0.03 + 0.15 * uB.w );
