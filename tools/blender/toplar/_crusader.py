@@ -401,11 +401,11 @@ def eyebolt(g, c, nrm, axis, R=0.026, r=0.007, lvl=1, col=None):
     torus(g, tuple(p), tuple(axis), R, r, col, PAINT, n=12, m=6, lvl=lvl)
 
 
-def cull_enclosed(g, rays=72, reach=9.0):
+def cull_enclosed(g, rays=72, reach=9.0, keep=()):
     """Kapalı kalan yüzleri atar: yüzün önündeki yarım küreye atılan ışınların hiçbiri kendi parçasından kaçamıyorsa yüz hiçbir duruşta
     görünmez (kutu içleri, üst üste binen levhaların altı). Yüzün her 2 cm'sinden ve kenarlarının dibinden bakılır: büyük bir levhanın yalnız bir köşesi açıkta
     kalsa da levha durur. Yüz yalnız kendi düzeyindeki ve daha kaba düzeydeki yüzlerle örtülür: uzak görünüşte küçük parçalar silinince
-    delik açılmaz. Döndürür: atılan (yüz, alan)."""
+    delik açılmaz. keep: [(merkez, yarıçap)] içindeki yüzlere dokunulmaz. Döndürür: atılan (yüz, alan)."""
     from mathutils.bvhtree import BVHTree
     V_ = [Vector(v) for v in g.V]
     dirs = []
@@ -433,6 +433,8 @@ def cull_enclosed(g, rays=72, reach=9.0):
                 A2 = n.length
                 if A2 < 1e-12:
                     dead.add(i)
+                    continue
+                if any((sum(P, Vector((0, 0, 0))) / len(P) - Vector(o_)).length < r_ for (o_, r_) in keep):
                     continue
                 n /= A2
                 # düzlemsel olmayan dörtgende örnek noktalar yüzün kendi üçgenlerinin altında kalmasın (battaniyede delik açıyordu)
@@ -1011,8 +1013,13 @@ def fender(g):
     quad(g, [(XH, YF - 0.0008, 0.86), (xs + 0.004, YF - 0.0008, 0.86), (xs + 0.004, YF - 0.0008, 0.912), (XH, YF - 0.0008, 0.912)], (0, 1, 0))
     quad(g, [(XH, YF - 0.0008, -0.47), (xs + 0.004, YF - 0.0008, -0.47), (xs + 0.004, YF - 0.0008, -0.36), (XH, YF - 0.0008, -0.36)], (0, 1, 0))
     # eğik ön levhanın yan kenarı ile çamurluğun iç levhası arası ve güvertenin yanından yükselen gövde levhasının iç yüzü
-    for (d_, x_) in ((1, XH - 0.0015), (-1, XH - 0.0025)):
-        quad(g, [(x_, 1.00, 1.60), (x_, 1.0880, 1.60), (x_, yfen(1.95) - 0.0005, 1.95), (x_, 0.84, 2.053), (x_, 0.80, 2.00)], (d_, 0, 0))
+    yk, k1, k2 = yfen(1.95), 0.278 / 0.535, (yfen(1.95) - 0.56) / 0.22      # gövde kenarının ve iç levha kenarının eğimi
+    zk = (yk + k2 * 1.95 - 1.078 - k1 * 1.655) / (k2 - k1)                   # ikisinin kesiştiği köşe
+    ek = [[(1.200, 0.90), (YF, 0.90), (yfen(1.60), 1.60), (1.088, 1.60)], [(1.088, 1.60), (yfen(1.60), 1.60), (yfen(1.655), 1.655), (1.078, 1.655)],
+          [(1.078, 1.655), (yfen(1.655), 1.655), (yk, 1.95), (1.078 - k1 * (zk - 1.655), zk)]]
+    for q_ in ek:
+        quad(g, [(XH, y, z) for (y, z) in q_], (1, 0, 0))
+    quad(g, [(XH - (0.0003 if k in (0, 1) else 0.0), y, z) for k, (y, z) in enumerate(ek[2])], (-1, 0, 0))
     quad(g, [(XH - 0.0015, ydeck(0.79) - 0.004, 0.79), (XH - 0.0015, YF - 0.004, 0.79), (XH - 0.0015, yfen(0.90) - 0.004, 0.90), (XH - 0.0015, 1.0880, 1.60),
              (XH - 0.0015, ydeck(1.59) - 0.004, 1.59)], (-1, 0, 0))
     xk = XF - 0.003
