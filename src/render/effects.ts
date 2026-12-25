@@ -1146,8 +1146,8 @@ export class Effects {
     const s = Math.min(Math.max(vis, 1), 6);
     const back = _bd.copy(vel).normalize().multiplyScalar(-1);
     this.spawn(_bp.copy(pos).addScaledVector(back, 1.5), {
-      vel: _bv.copy(vel).multiplyScalar(0.92), size: 0.35 + 0.65 * s, life: 0.1, color: 0xffe2b0, end: 0xff9a40, bright: 1.1, glow: true, opaque: 0, soft: true,
-      alpha: 0.8, grow: 0.5, drag: 0.5, fadeIn: 0, fadeOut: 0.1,
+      vel: _bv.copy(vel).multiplyScalar(0.92), size: 0.25 + 0.4 * s, life: 0.09, color: 0xffe2b0, end: 0xff9a40, bright: 1.1, glow: true, opaque: 0, soft: true,
+      alpha: 0.5, grow: 0.5, drag: 0.5, fadeIn: 0, fadeOut: 0.1,
     });
     // Geriye püsküren kısa alev dili
     this.spawn(_bp.copy(pos).addScaledVector(back, 2.4), {

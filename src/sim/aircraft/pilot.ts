@@ -34,6 +34,8 @@ export interface FlyCommand {
   /** Hedef hız (m/s). throttle null ise geçerli. */
   speed: number | null;
   diveBrake: boolean;
+  /** Hava freni iste (düz uçuşta ve dalaşta hız kesmek için; dalış kurallarını değiştirmez). */
+  airBrake: boolean;
   /** Yan kayış (inişte hız atma). */
   sideslip: boolean;
   /** Küçük aşağı düzeltmelerde negatif G ile itmeye izin ver. */
@@ -76,6 +78,7 @@ export function newCommand(): FlyCommand {
     throttle: null,
     speed: null,
     diveBrake: false,
+    airBrake: false,
     sideslip: false,
     allowPush: true,
     minAlt: 150,
@@ -101,6 +104,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.throttle = null;
   c.speed = ac.spec.cruiseSpeed;
   c.diveBrake = false;
+  c.airBrake = false;
   c.sideslip = false;
   c.allowPush = true;
   c.minAlt = 150;
@@ -506,6 +510,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   c.nCmd = nCmd;
   c.throttle = clamp(throttle, 0, 1);
   c.diveBrake = (cmd.diveBrake && !ac.groundAvoid) || ((compress || (ac.groundAvoid && fastDive)) && s.diveBrakes);
+  c.airBrake = s.airBrake > 0 && (cmd.airBrake || cmd.diveBrake) && !ac.groundAvoid;
   c.brake = false;
   c.flaps = cmd.flaps && !ac.groundAvoid;
   c.sideslip = cmd.sideslip && !ac.groundAvoid;

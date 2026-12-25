@@ -43,7 +43,7 @@ export function burnerControl(ac: Aircraft, world: World, cmd: FlyCommand): void
   }
   // Hız tutan uçak alevi ancak istediği hızın belirgin altındayken ister
   const slow = cmd.throttle === null && cmd.speed !== null && cmd.speed < ac.speed + (b.on ? 3 : 12);
-  const cut = (cmd.throttle !== null && cmd.throttle < 0.95) || cmd.diveBrake || cmd.flaps;
+  const cut = (cmd.throttle !== null && cmd.throttle < 0.95) || cmd.diveBrake || cmd.airBrake || cmd.flaps;
   if (ac.brain.ops.mode === 'climbout') b.lift = t;
   else if (ac.speed >= rotateSpeed(ac) * LIFT_V) b.lift = -1e9;
   const lift = t - b.lift < LIFT_S;

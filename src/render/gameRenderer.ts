@@ -1384,7 +1384,7 @@ export class GameRenderer {
     // Flap: kalkış koşusunda 20° (havalanınca kalkar), inişte 55°
     const takeoffFlap = ac.onGround && c.throttle > 0.6 ? 0.35 : 0;
     s.flap += ((c.flaps ? takeoffFlap || 0.96 : takeoffFlap) - s.flap) * slow;
-    s.brake += ((c.diveBrake ? 0.96 : 0) - s.brake) * slow;
+    s.brake += ((c.diveBrake || c.airBrake ? 0.96 : 0) - s.brake) * slow;
     s.gear = gearDown ? Math.min(1, s.gear + dt / 4) : Math.max(0, s.gear - dt / 4);
     hinge(j.aileronL, -s.ail);
     hinge(j.aileronR, s.ail);

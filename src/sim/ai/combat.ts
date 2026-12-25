@@ -37,6 +37,9 @@ const _aim = new Vector3();
 const _aimDir = new Vector3();
 const _tmp = new Vector3();
 const _home = new Vector3();
+const _ffL = new Vector3();
+const _ffV = new Vector3();
+const _ffA = new Vector3();
 
 /** Dalaşta araziden güvenli yükseklik. */
 const COMBAT_AGL = 220;
@@ -292,7 +295,16 @@ export function gunSolution(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: numbe
   }
   cs.aimNoise.lerp(cs.aimNoiseGoal, 1 - dm.exp(-dt * 3));
   out.add(cs.aimNoise).normalize();
-  return angleBetween(ac.fwd, out);
+  const err = angleBetween(ac.fwd, out);
+  // Radarlı nişangâh: pilot burnu öndelik noktasının dönüş hızıyla birlikte taşır. Yalnız açı hatasına göre dönen pilot, görüş
+  // çizgisi hızlı kayarken noktanın hep birkaç derece gerisinde kalır (F-100D hedefe 1° tutuyor, öndelikten 3–4° sapıyordu)
+  if (ac.spec.radarSight && R < 1800) {
+    _ffL.subVectors(tgt.pos, ac.pos).divideScalar(R);
+    tgt.velocity(_ffV).sub(ac.velocity(_ffA));
+    _ffV.addScaledVector(_ffL, -_ffV.dot(_ffL)).divideScalar(R * (2.4 + 0.6 * ac.skill));
+    out.add(_ffV.clampLength(0, 0.14)).normalize();
+  }
+  return err;
 }
 
 /** Nişan konisi içindeyse ateş. */
@@ -303,7 +315,7 @@ function tryFire(ac: Aircraft, brain: Brain, tgt: Aircraft, aimErr: number, R: n
   // Ateş açma mesafesi pilota bağlı: acemi uzaktan (çoğu ıskalar), usta yakına sokulup açar (savaşta tipik 200–400 m)
   // Uzaktan ateş topu (50 mm MK 214 A): bombardıman uçağına nişancıların menzili (~750 m) dışından, topun menzil sınırında açılır
   const standoff = !!gun.standoff && tgt.spec.role === 'bomber';
-  const open = standoff ? gun.range : Math.min(gun.range, 200 + 250 / ac.skill);
+  const open = standoff ? gun.range : Math.min(gun.range, (200 + 250 / ac.skill) * (ac.spec.radarSight ? 1.35 : 1));
   // Kafa kafaya avcıya pencere kısa. Büyük bombardıman uçağına önden saldırıda atış ~700 m'de açılır: ~250 m/sn
   // yaklaşmada ateş penceresi zaten iki saniyeyi bulmaz
   const fireRange = headOn ? (tgt.spec.role === 'bomber' ? Math.min(gun.range, Math.max(open, 700)) : open * 0.65) : open;
@@ -675,6 +687,15 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     // Enerji avcısı arkadan saldırıda yaklaşma hızını sınırlar (≈150 km/sa): çok hızlı gelen ateş edecek zaman bulamaz.
     // Jetin motoru yavaş toparlandığı için gazı daha erken ve az keser.
     else if (energyFighter && !slashing && tailAspect > 0.3 && R < 1800 && closure > 45) throttle = s.engine.kind === 'jet' ? 0.65 : 0.5;
+    // Hava frenli jet kuyruğa gelirken fazla hızını frenle atar, motorun devrini düşürmez (gaz verince 5 sn beklemesin). Yakınlaştıkça
+    // istenen fark azalır: 1 km'de ~90, 500 m'de ~35 m/sn. Fren yokken F-100D 160 m/sn farkla gelip iki saniyede geçiyordu.
+    if (s.airBrake > 0 && !slashing && tailAspect > 0.25 && R < 2200 && R > keep && ata < 50 * DEG) {
+      const want = clamp((R - 180) * 0.11, 20, 160);
+      if (closure > want) {
+        throttle = Math.min(Math.max(throttle, 0.6), 0.8);
+        cmd.airBrake = closure > want * 1.15 && ac.speed > stallSpeed(ac) * 1.5;
+      }
+    }
     if (energyFighter) {
       const passed = R < 90 || (R < 200 && ata > 40 * DEG) || (closure < -5 && R < 700 && ata > 80 * DEG) || (slashing && R < 220);
       // Süre sınırı (uzayan dönüş savaşından kopmak için) arkadan yaklaşırken işlemez: 3 km'den yaklaşma ~20 sn
