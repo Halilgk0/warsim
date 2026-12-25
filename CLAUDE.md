@@ -2253,6 +2253,15 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Hazırlık (2026-11-21, `game.ts` `warmUp`, `GameRenderer.warm`): açılışta, harekât başında, kayıt açılırken ve menüde harita
     değişince yükleme ekranı açık kalır; sahne bir kez çizilmeden eşlenir, gölgelendiriciler `compileAsync` ile arka planda
     derlenir (KHR_parallel_shader_compile), sonra ekran kalkar. İlk kare derlemeyi beklemez.
+    - Oyunun içinde de ilk kullanımda donma olmasın (2026-12-25; boş gölgelendirici önbelleğinde ölçülür: her yeni sürümden sonra
+      oyuncunun önbelleği boştur). Yapı malzemesinin (`arch`, ~107 kB) bir sürümü Windows'ta tek başına 5–15 sn derlenir; sahnede
+      olmayan her sürüm ilk çizildiği karede oyunu o kadar dondurur. Kurallar: (1) sonradan kurulacak her malzemenin boş ağı
+      sahnede bekler (`warm.ts` `warmMesh`); (2) yapı malzemesinin yeni sürümü çıkarılmaz (örnekli çizim, yeni `#define` ayrı sürümdür;
+      dönme dolabın kabinleri bu yüzden sekiz ayrı ağ); (3) gölgeli sürümler, derleme sürerken kurulanlar için yeniden taranır ve
+      hepsi hazır olmadan gölge açılmaz (`prepareShadows`); (4) oyun akarken kalite değişince yeni kar ayrıntısı önce arka planda
+      derlenir, sonra geçilir (`prepareSnow`, `snow.ts` `compileSnowQ`); (5) art yakıcı, lüle, füze ve buhar gölgelendiricileri ilk hızlı jet
+      görülünce hazırlanır (`prepareJets`). Yeni oyuncuda üsse ilk yaklaşma 12–35 sn → 0,2–0,4 sn (yüklü bilgisayarda).
+      Ölçüm `tools/denetim/gec_derlenen.cjs`: kareyi bekleten WebGL çağrıları, programı ve kullanan ağ.
   - Yapı açıklıkları yalnız değişen yerin çevresinde okunur (`landcover.ts` `clearingsIn`; boyacı `groundPaint.ts`, çöl
     `desertGround.ts` `reclear`): yollar 20 m'de bir açıklık sayıldığı için tam liste yüzlerce kayıt; eskiden arazi parçası başına
     renk hesabı yeni görünen her parçada telefonda yarım saniyeyi aşan takılma yapıyordu.

@@ -66,9 +66,9 @@ interface Baked {
   far: THREE.Mesh | null;
   top: THREE.Mesh | null;
   ring: THREE.Mesh | null;
-  cabins: THREE.InstancedMesh | null;
+  cabins: THREE.Group | null;
   /** Kodla kurulan kabinler (gizli; ölçümde karşılaştırmak için) ve modellerin ampul ışıkları (ağaç, atlıkarınca, dolap). */
-  codeCabins: THREE.InstancedMesh | null;
+  codeCabins: THREE.Group | null;
   lights: THREE.Group[];
   geos: Map<string, THREE.BufferGeometry>;
   isNear: boolean;
@@ -142,7 +142,7 @@ export class WinterFair {
   private readonly wheel = new THREE.Group();
   private readonly rinkA = new THREE.Group();
   private readonly rinkB = new THREE.Group();
-  private cabins: THREE.InstancedMesh | null = null;
+  private cabins: THREE.Group | null = null;
   private turn = 0;
   /** Eski küçük figürler (tezgâhtar, satıcı, ziyaretçiler): kalabalık modeli gelince gizlenir. */
   private readonly codeFolk = new THREE.Group();
@@ -507,7 +507,7 @@ export class WinterFair {
     q.flush(rb, bare(SURF.plain));
     rb.build(this.wheelCode, mat);
     this.group.add(g);
-    // Kabinler: hep dik durur (örnek matrisleri her karede)
+    // Kabinler: hep dik durur (yerleri her karede)
     const cb = new ArchBatch();
     const cq = new Paint();
     const m = 8;
@@ -526,13 +526,7 @@ export class WinterFair {
     cq.flush(cb, bare(SURF.plain));
     const tmp = new THREE.Group();
     const mesh = cb.build(tmp, mat);
-    if (mesh) {
-      this.cabins = new THREE.InstancedMesh(mesh.geometry, mat, 8);
-      this.cabins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.group.add(this.cabins);
-      this.place();
-      this.cabinSphere(this.cabins);
-    }
+    if (mesh) this.hangCabins(mesh.geometry, mat);
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
       dl.lamp(x + Math.cos(a) * R, H + Math.sin(a) * R, z + 1.15, [0xff4a38, 0xffc848, 0x4cff7a, 0x5a8cff][i % 4], 0.14, 0.9, 1.6, (i % 4) / 4, true);
@@ -604,25 +598,29 @@ export class WinterFair {
   /** Kabinlerin yeri (çemberin açısına göre, dik). */
   private place(): void {
     if (!this.cabins) return;
-    const m4 = new THREE.Matrix4();
     const c = this.wheel.position;
-    for (let i = 0; i < 8; i++) {
+    this.cabins.children.forEach((m, i) => {
       const a = this.wheel.rotation.z + (i / 8) * Math.PI * 2;
-      this.cabins.setMatrixAt(i, m4.makeTranslation(c.x + Math.cos(a) * 6.8, c.y + Math.sin(a) * 6.8, c.z));
-    }
-    this.cabins.instanceMatrix.needsUpdate = true;
+      m.position.set(c.x + Math.cos(a) * 6.8, c.y + Math.sin(a) * 6.8, c.z);
+    });
   }
 
-  /** Kabinlerin görüş kesimi küresi: çemberin bütün turu (kabinler döndükçe ilk yerlerinin küresinden çıkıyordu). */
-  private cabinSphere(im: THREE.InstancedMesh): void {
-    im.geometry.computeBoundingSphere();
-    const g = im.geometry.boundingSphere!;
-    im.boundingSphere = new THREE.Sphere(this.wheel.position.clone(), 6.8 + g.center.length() + g.radius);
+  /**
+   * Çembere sekiz kabin as. Örnekli tek ağ değil sekiz ağ: örnekli çizim yapı malzemesinin yalnız bu kabinler için ayrı bir
+   * sürümünü derletiyor, üsse ilk yaklaşınca oyun donuyordu (2026-12-25).
+   */
+  private hangCabins(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Group {
+    const g = new THREE.Group();
+    for (let i = 0; i < 8; i++) g.add(new THREE.Mesh(geo, mat));
+    this.group.add(g);
+    this.cabins = g;
+    this.place();
+    return g;
   }
 
   /**
    * Blender modelleri inince (bir kez): durağan süsler yakın ve uzak görünüş için birer ağda (yerleri items), atlıkarınca üstü
-   * ve dolap çemberi dönen gruplarında, kabinler yeni örnekli ağda; ağacın, atlıkarıncanın ve dolabın ampul ışıkları modelin
+   * ve dolap çemberi dönen gruplarında, kabinler yeni ağlarda; ağacın, atlıkarıncanın ve dolabın ampul ışıkları modelin
    * ampullerinde (atlıkarınca ve dolabınkiler onlarla döner). Kodla kurulan süsler gizlenir.
    */
   private buildBaked(): void {
@@ -672,15 +670,10 @@ export class WinterFair {
     const ring = part('dolap_cember', this.wheel);
     const cab = geos.get('dolap_kabin');
     const codeCabins = this.cabins;
-    let cabins: THREE.InstancedMesh | null = null;
+    let cabins: THREE.Group | null = null;
     if (cab) {
-      cabins = new THREE.InstancedMesh(cab, mat, 8);
-      cabins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.group.add(cabins);
       if (this.cabins) this.cabins.visible = false;
-      this.cabins = cabins;
-      this.place();
-      this.cabinSphere(cabins);
+      cabins = this.hangCabins(cab, mat);
     }
     // Ampul ışıkları: ağaç (yerleri panayir.json'dan, ağacın tabanı 0,14), atlıkarınca saçağı (40, dönen grupta), dolabın iki yüzü
     // (24'er, çemberle döner)
@@ -731,7 +724,7 @@ export class WinterFair {
     };
     set(bk.top, 'atli_ust');
     set(bk.ring, 'dolap_cember');
-    set(bk.cabins, 'dolap_kabin');
+    for (const m of bk.cabins?.children ?? []) set(m as THREE.Mesh, 'dolap_kabin');
   }
 
   /** Her kare: uzaktaysa ya da on false ise gizle, değilse döndür. dt: simülasyon süresi; d2: kameraya uzaklığın karesi. */

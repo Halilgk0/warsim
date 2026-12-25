@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { glowTwinMaterial } from './bloom';
 import type { NozzleDef } from './models';
+import { warmMesh } from './warm';
 
 type Rgb = readonly [number, number, number];
 
@@ -767,6 +768,12 @@ export class FlameJet {
     (this.mesh.material as THREE.Material).dispose();
     (this.twin.material as THREE.Material).dispose();
   }
+}
+
+/** Önceden derlenecekler (gameRenderer.ts prepareJets): görünmeyen bir lüle, art yakıcı alevi ve füze motorunun alevi. */
+export function warmFlames(): THREE.Object3D[] {
+  const u: MetalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2() }, uTime: { value: 0 } };
+  return [warmMesh(metalMaterial(u), 'tek'), new FlameJet(1, 0).mesh, new FlameJet(1, 0, true).mesh];
 }
 
 /** Bir uçağın lüleleri ve alevleri. group modelin köküne takılır. */

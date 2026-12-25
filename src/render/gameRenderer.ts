@@ -32,7 +32,7 @@ import type { Circle } from './landcoverGen';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
 import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
-import type { NozzleState } from './nozzle';
+import { warmFlames, type NozzleState } from './nozzle';
 import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
@@ -59,7 +59,7 @@ import { FLORA_DIST, QUALITY_RANK, device, modelDetail, onSettingsChange, qualit
 import { applyAniso } from './aniso';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
-import { SNOW_Q, markSnowQ, setSnowMap, snowQRev } from './snow';
+import { SNOW_Q, compileSnowQ, markSnowQ, setSnowMap, setSnowQ, snowQRev } from './snow';
 import { plantShadow, plantShadowMaterial } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
@@ -291,7 +291,8 @@ export class GameRenderer {
   /** Uçakların malzemeleri için boş ağlar (warm.ts). */
   private readonly acWarm = new THREE.Group();
   /** Gölgeli gölgelendiriciler derleniyor. */
-  private shadowWait = false;
+  /** Gölgeli sürümleri derlenmekte olan kar ayrıntısı (−1: beklenen yok). */
+  private shadowFor = -1;
   /** Günün saatine eklenen kaydırma (saat; kayıt kipi çekimin saatini ayarlar). */
   clockShift = 0;
   private scenery: Scenery;
@@ -315,6 +316,9 @@ export class GameRenderer {
   private detailNext: number | null = null;
   /** Hazırlık ağlarının (acWarm) ayrıntısı. */
   private warmFor = -1;
+  /** Çizilen kar ayrıntısı (SNOW_Q) ve arka planda hazırlanan. */
+  private snowQ = SNOW_Q[settings.graphics.quality] ?? 1;
+  private snowQNext = this.snowQ;
   /** Görülen kar kalitesi sayacı (snow.ts snowQRev). */
   private snowQSeen = 0;
   /** Yılbaşı görünümlerinin son durumu (seçim sürümü, ayar, oyuncu takımı): değişince uçaklar yeniden giydirilir. */
@@ -381,6 +385,9 @@ export class GameRenderer {
   private missiles = new MissileViews();
   /** Ses duvarındaki buhar konileri (transonic.ts). */
   private vapor = new VaporCones();
+  /** Jet efektlerinin derlenmeyi bekleyen ağları (prepareJets; null: henüz hızlı jet görülmedi) ve sıradaki bakışa kalan süre. */
+  private jetWarm: THREE.Object3D[] | null = null;
+  private jetLook = 0;
   private burnerGlow = new BurnerGlow();
   private debris = new Debris();
   /** Atılmış kalkış roketleri: paraşütle süzülerek düşer (yalnız görüntü). */
@@ -455,10 +462,11 @@ export class GameRenderer {
     this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
     this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.vapor.group, this.burnerGlow.mesh, this.festFx.group);
-    // İnşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts)
+    // Yapıların, inşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts). Yapı görünümleri ancak yakından
+    // kurulur (syncStructures): harekât uzaktan başlayınca sahnede yapı malzemesi olmuyor, üsse ilk yaklaşınca oyun donuyordu
     const rising = archMaterial();
     setArchCut(rising, 0);
-    this.scene.add(warmMesh(rising, 'tek'), warmMesh(scaffoldMaterial(), 'tek'), warmMesh(plantShadowMaterial, 'örnekli'));
+    this.scene.add(warmMesh(archMaterial(), 'tek'), warmMesh(rising, 'tek'), warmMesh(scaffoldMaterial(), 'tek'), warmMesh(plantShadowMaterial, 'örnekli'));
     // Blender dokulu topların malzemesi de (gunSkins.ts; ilk batarya bitince derlenip oyunu ~0,1 sn donduruyordu)
     const px = (): THREE.Texture => new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     // Hava üssü araçları örnekli (vehicleModels.ts): açıktakiler kar tutar, araç hangarındakiler tutmaz
@@ -578,10 +586,41 @@ export class GameRenderer {
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     this.shadows.setMap(q.sun.map);
     applyAniso(q.aniso);
-    if (this.world) this.prepareShadows();
+    const sq = SNOW_Q[settings.graphics.quality] ?? 1;
+    if (atOnce || !this.world || this.fixedBuffer) {
+      // Yükleme ekranında (yeni oyuncunun kalitesi ilk harekâtta kendiliğinden seçilir): yeni kalitenin gölgeli sürümleri de baştan
+      // derlensin. Kar ayrıntısı aşağıdaki prepareShadows'tan önce değişmeli: gölgeli sürümler eski ayrıntıyla derleniyor, üsse ilk
+      // yaklaşınca yenisi o karede derlenip oyunu donduruyordu
+      if (sq !== this.snowQ) this.shadows.ready = false;
+      this.snowQ = this.snowQNext = sq;
+      setSnowQ(sq);
+    }
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
     else if (q.models !== (this.detailNext ?? this.modelDetail)) void this.prepareModels(q.models);
+    if (sq !== this.snowQNext) void this.prepareSnow(sq);
+    else if (this.world && sq === this.snowQ) this.prepareShadows();
     this.applyResolution();
+  }
+
+  /** Oyun akarken kar ayrıntısını değiştir: yeni gölgelendiriciler arka planda derlenir, hazır olunca geçilir (snow.ts compileSnowQ). */
+  private async prepareSnow(q: number): Promise<void> {
+    this.snowQNext = q;
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    // Gölge zaten hazırsa gölgeli sürümler de; değilse gölge yeni kaliteyle sonra hazırlanır
+    const lit = this.shadows.ready;
+    for (const on of lit ? [false, true] : [false]) {
+      sun.castShadow = on;
+      compileSnowQ(this.scene, q, (list) => this.renderer.compile(list, this.camera, this.scene));
+    }
+    sun.castShadow = was;
+    const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    while (this.snowQNext === q && !list.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 100));
+    if (this.snowQNext !== q) return;
+    this.snowQ = q;
+    setSnowQ(q);
+    if (!lit) this.shadows.ready = false;
+    if (this.world) this.prepareShadows();
   }
 
   /** Uçakların malzemelerini derletecek boş ağlar: uçaklar kalkınca, park edenler kamera yaklaşınca kurulur. */
@@ -776,6 +815,7 @@ export class GameRenderer {
     }
     const w = this.world;
     if (!w) return;
+    this.prepareJets(w, realDt);
     this.alpha = alpha;
     const simDt = Math.max(0, w.time - this.lastTime);
     this.lastTime = w.time;
@@ -822,7 +862,7 @@ export class GameRenderer {
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
     // Kış haritası (mevsimde): kar derinliği yüklü haritaya göre, ayrıntısı kaliteye göre (snow.ts)
-    setSnowMap(terrainMap.id, snow, SNOW_Q[settings.graphics.quality] ?? 1, this.atmosphere.lightDir);
+    setSnowMap(terrainMap.id, snow, this.snowQ, this.atmosphere.lightDir);
     // Kar kalitesi derleme sabiti: kalite değişince eski kaliteyle derlenmiş zemin ve yapı malzemeleri yeniden derlenir
     if (snowQRev() !== this.snowQSeen) {
       this.snowQSeen = snowQRev();
@@ -899,6 +939,7 @@ export class GameRenderer {
    * telefonda açılışın ilk karesi gölgelendiricileri bekleyerek saniyelerce donuyordu (2026-11-21).
    */
   async warm(): Promise<void> {
+    if (this.world) this.prepareJets(this.world, Infinity);
     // Kalite değişince hazırlanmakta olan modeller: yükleme ekranı açıkken hemen geçilir
     this.setDetail(quality().models);
     this.frame(0, 1, false, false);
@@ -937,27 +978,69 @@ export class GameRenderer {
     return Math.min(524288, Math.max(16384, rate * Math.min(5, Math.max(2, realDt * 200))));
   }
 
+  /**
+   * Art yakıcı alevi, lüle, füze motoru ve buhar konisi: hızlı bir jet üste, bantta ya da havada ilk belirdiğinde arka planda derlenir
+   * (kare başına bir ağ). Yoksa oyun ilk alevde ve ses hızını ilk aşışta birkaç yüz ms donuyordu. Böyle uçak yoksa hiç derlenmez.
+   */
+  private prepareJets(w: World, realDt: number): void {
+    if (!this.jetWarm) {
+      this.jetLook -= realDt;
+      if (this.jetLook > 0) return;
+      this.jetLook = 1;
+      const fast = (id: string): boolean => SPECS[id]?.engine.kind === 'jet' && SPECS[id].vMax >= 277;
+      if (!w.structures.some((s) => s.airbase?.inventory.some((a) => fast(a.specId)) || s.factory?.queue.some((q) => fast(q.specId)))
+        && !w.aircraft.some((a) => fast(a.spec.id))) return;
+      this.jetWarm = [...warmFlames(), this.vapor.warm()];
+      const g = new THREE.Group();
+      g.visible = false;
+      g.add(...this.jetWarm.slice(0, -1));
+      this.scene.add(g);
+    }
+    const o = this.jetWarm.shift();
+    if (!o) return;
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    for (const on of this.shadows.enabled ? [false, true] : [was]) {
+      sun.castShadow = on;
+      this.renderer.compile(o, this.camera, this.scene);
+    }
+    sun.castShadow = was;
+  }
+
   /** Güneş gölgesinin gölgelendiricileri arka planda derlenir; bitince gölge açılır (shadows.ts ready). */
   private prepareShadows(): void {
     const sh = this.shadows;
-    if (sh.ready || this.shadowWait || !sh.enabled) return;
-    this.shadowWait = true;
+    const q = this.snowQ;
+    if (sh.ready || this.shadowFor === q || !sh.enabled) return;
+    this.shadowFor = q;
     const sun = this.atmosphere.sun;
-    const was = sun.castShadow;
-    sun.castShadow = true;
-    this.renderer.compile(this.scene, this.camera);
-    sun.castShadow = was;
-    const until = performance.now() + 40000;
+    const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    const compile = (): void => {
+      const was = sun.castShadow;
+      sun.castShadow = true;
+      this.renderer.compile(this.scene, this.camera);
+      sun.castShadow = was;
+    };
+    compile();
     const poll = (): void => {
-      const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
-      if (performance.now() < until && !list.every((p) => p.isReady())) {
+      // Beklerken kalite değişti: yenisi kendi sırasını başlattı
+      if (this.shadowFor !== q) return;
+      // Süre sınırı yok: 40 sn sonra hazır olmadan açılınca yavaş bilgisayarda oyun derleme bitene dek donuyordu (2026-12-25)
+      if (!list.every((p) => p.isReady())) {
+        setTimeout(poll, 150);
+        return;
+      }
+      // Derleme sürerken kurulanların (yapılar, yeni ayrıntıdaki uçaklar) gölgeli sürümleri de; yenisi çıkmayana dek
+      const n = list.length;
+      compile();
+      if (list.length > n) {
         setTimeout(poll, 150);
         return;
       }
       // Gölge haritasının küçük gölgelendiricileri en son: derleme sırası boşken kısa sürer
       warmShadowDepth(this.renderer);
       sh.ready = true;
-      this.shadowWait = false;
+      this.shadowFor = -1;
     };
     poll();
   }

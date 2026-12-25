@@ -172,6 +172,15 @@ export class VaporCones {
     this.geo = new THREE.CylinderGeometry(1.05, 1.05, Z1 - Z0, 20, 1).rotateX(Math.PI / 2).translate(0, 0, (Z0 + Z1) / 2);
   }
 
+  /** İlk koni önceden kurulur: gölgelendiricisi ses hızına varınca değil, arka planda derlensin (gameRenderer.ts prepareJets). */
+  warm(): THREE.Object3D {
+    if (!this.cones.length) {
+      this.cones.push(new Cone(this.geo));
+      this.group.add(this.cones[0].group);
+    }
+    return this.cones[0].group;
+  }
+
   begin(): void {
     this.n = 0;
   }
