@@ -21979,6 +21979,24 @@ function splitGeo(geo: Geo, classify: (x: number, z: number) => WreckPart): Part
   return out;
 }
 
+/** Geometrinin üçgenleri hangi parçalara düşüyor (yalnız sayım; en çok ~300 üçgen örneklenir, geometri kurulmaz). */
+function tallyParts(geo: Geo, classify: (x: number, z: number) => WreckPart, n: Record<WreckPart, number>): void {
+  const pos = geo.attributes.position;
+  const idx = geo.index;
+  const tris = Math.floor((idx ? idx.count : pos.count) / 3);
+  const step = Math.max(1, Math.floor(tris / 300));
+  for (let t = 0; t < tris; t += step) {
+    let x = 0;
+    let z = 0;
+    for (let k = 0; k < 3; k++) {
+      const i = idx ? idx.getX(t * 3 + k) : t * 3 + k;
+      x += pos.getX(i);
+      z += pos.getZ(i);
+    }
+    n[classify(x / 3, z / 3)] += step;
+  }
+}
+
 /**
  * Parçalanma (2026-11-21): uçağın kendi modeli dört parçaya bölünür. Model ekseninde +x sol kanat, burun +z. Gövdenin
  * yarı genişliği kanat açıklığından kestirilir; kuyruk boyun arka %30'u (yatay kuyruk dahil). Motor naselleri kanatla
@@ -22021,15 +22039,8 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
     let part = classify(j.pivot.x, j.pivot.z);
     if (!/^(pervane|rato|taret|bay)/.test(j.name)) {
       const n: Record<WreckPart, number> = { body: 0, tail: 0, wingL: 0, wingR: 0 };
-      let all = 0;
-      for (const g of [j.solid, j.glass, j.detail]) {
-        const sp = g ? splitGeo(g, classify) : null;
-        for (const q of WRECK_PARTS) {
-          const k = sp?.[q]?.index?.count ?? 0;
-          n[q] += k;
-          all += k;
-        }
-      }
+      for (const g of [j.solid, j.glass, j.detail]) if (g) tallyParts(g, classify, n);
+      const all = n.body + n.tail + n.wingL + n.wingR;
       part = WRECK_PARTS.reduce((a, b) => (n[b] > n[a] ? b : a), part);
       if ((j.parent && jointPart[j.parent] === 'split') || n[part] < all * 0.7) {
         jointPart[j.name] = 'split';
