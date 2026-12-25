@@ -16618,7 +16618,7 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
   band([
     ...span(hi - 1, lo + 1).map((j) => [r0, j, -1, 0] as [number, number, number, number]), [r0, lo, -1, -1], ...span(r0 + 1, r1 - 1).map((i) => [i, lo, 0, -1] as [number, number, number, number]),
     [r1, lo, 1, -1], ...span(lo + 1, hi - 1).map((j) => [r1, j, 1, 0] as [number, number, number, number]), [r1, hi, 1, 1], ...span(r1 - 1, r0 + 1).map((i) => [i, hi, 0, 1] as [number, number, number, number]), [r0, hi, -1, 1],
-  ], 0.019, 0.0024, YEL, true, 0.045);
+  ], 0.019, 0.005, YEL, true, 0.045);
   // Yan ön cam: arka kenarı hardal, öbürleri ince koyu conta; düz ön camın koyu contası
   band(span(lo, pil).map((j) => [w1, j, 1, 0] as [number, number, number, number]), 0.017, 0.0024, YEL);
   band([
