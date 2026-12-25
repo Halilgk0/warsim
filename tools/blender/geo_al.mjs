@@ -117,7 +117,7 @@ const b = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const p = await b.newPage();
   p.on('pageerror', (e) => console.log('HATA', e.message));
-  await p.goto(`http://localhost:${PORT}/ansiklopedi/`);
+  await p.goto(`http://localhost:${PORT}/ansiklopedi/`, { timeout: 180000 }); // yüklü makinede sayfa 30 sn'yi aşabiliyor
   for (const kind of kinds) {
     const meta = modelMeta(kind);
     const parts = await p.evaluate(async (k) => {
