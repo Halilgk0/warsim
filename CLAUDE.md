@@ -2103,7 +2103,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     anlatacak biçimde güncellendi (taslak `release/avukat/destekci_paketi_taslak.md`, git dışı). Oyunda metin değişince
     yeniden onay istenmez: önemli değişiklik haberle duyurulur.
   - Zümrüt Kaplumbağa Koşulları (`/zumrut-kaplumbaga-kosullari/`, `/en/emerald-turtle-terms/`; 2026-12-26, avukata gösterilmedi):
-    satıcı Xsolla, fiyat tablosu (`TURTLE_MARKETS`'ten üretilir), harcama, teslim, iade (14 gün, o paketin kaplumbağaları harcanmamışsa).
+    satıcı Xsolla, fiyat tablosu (`TURTLE_MARKETS`'ten üretilir), harcama, teslim, iade (5 gün içinde ve paketten sonra hiç harcanmamışsa; anahtar, görünüm ve kiralık yerde yok: kullanıcı kararı).
     Kaplumbağa penceresi bağlanır. `metin.ts` `TURTLE_DATE` ve `LEGAL_VERSION` satışın açıldığı gün o günün tarihi yapılır.
 - **`src/autoFast.ts`:** Boş yolda otomatik 2×. 1× seçiliyken kollar yalnız yoldaysa oyun 2× akar. Görev, çatışma,
   kalkış, iniş ya da bilinen düşman yakındaysa 1× olur. Ayarlar → Oyun.

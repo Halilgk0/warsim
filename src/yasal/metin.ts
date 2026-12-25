@@ -541,8 +541,8 @@ ${market('US', 'ABD ve öbür ülkeler', 'USA and all other countries')}
 </tbody></table></div>`;
 }
 
-// Zümrüt Kaplumbağa Koşulları (2026-12-26; avukata gösterilmedi): satıcı Xsolla; paketler, fiyat, harcama, teslim, iade (14 gün,
-// harcanmamış paket). Oyunun yaptığıyla uyuşmalı: iade edilen siparişin kaplumbağaları bakiyeden düşer (worker/index.ts takeBack).
+// Zümrüt Kaplumbağa Koşulları (2026-12-26; avukata gösterilmedi): satıcı Xsolla; paketler, fiyat, harcama, teslim, iade (5 gün ve
+// hiç harcanmamış olması; anahtar ve görünümde iade yok: 2026-12-26, kullanıcı kararı). Oyunun yaptığıyla uyuşmalı: iade edilen siparişin kaplumbağaları bakiyeden düşer (worker/index.ts takeBack).
 const turtlesTr: LegalText = {
   title: 'Zümrüt Kaplumbağa Koşulları',
   desc: 'WarSimBox oyun içi parası Zümrüt Kaplumbağa: ne alırsın, kim satar, fiyatlar, teslim ve iade.',
@@ -571,7 +571,12 @@ ${turtlePrices('tr')}
 <p>Kaplumbağalar ödeme onaylanınca hesabına kendiliğinden eklenir. Birkaç dakika içinde gelmezse sipariş numaranla ${OWNER.email} adresine yaz.</p>
 
 <h2>İade</h2>
-<p>Ödemeden sonraki 14 gün içinde, neden göstermeden iade isteyebilirsin: sipariş numaranla ${OWNER.email} adresine yazman yeterli. Bunun için o paketteki kaplumbağaları harcamamış olman, yani bakiyende en az o paketteki kadar kaplumbağa bulunması gerekir. Harcanan kaplumbağalar iade edilmez, çünkü anahtar ve kiralık yer hesabına hemen teslim edilir.</p>
+<p>Kaplumbağa paketi iki koşul birlikte sağlanırsa iade edilir:</p>
+<ul>
+<li><b>Hiç harcanmamış olmalı:</b> paketi aldıktan sonra hiç kaplumbağa harcamamış olman gerekir. Bir kısmını harcadıysan paket iade edilmez.</li>
+<li><b>5 gün geçmemiş olmalı:</b> isteğini ödemeden sonraki 5 gün içinde, sipariş numaranla ${OWNER.email} adresine yazman gerekir. Neden göstermene gerek yoktur.</li>
+</ul>
+<p>Hangar anahtarlarının, görünümlerin ve kiralanan kayıt yerinin iadesi yoktur: hepsi hesabına hemen teslim edilir.</p>
 <p>Bir ödeme iade edilir ya da bankadan itiraz edilirse o paketin kaplumbağaları bakiyenden düşer. Harcadıysan bakiyen eksiye düşebilir; eksi bakiyeyle alışveriş yapılamaz, yeni paket alınca önce bu eksik kapanır. Yaşadığın ülkenin yasalarının sana tanıdığı, sözleşmeyle kaldırılamayan haklar saklıdır.</p>
 
 <h2>18 yaşından küçüksen</h2>
@@ -616,7 +621,12 @@ ${turtlePrices('en')}
 <p>Turtles are added to your account automatically once the payment is confirmed. If they have not arrived within a few minutes, write to ${OWNER.email} with your order number.</p>
 
 <h2>Refunds</h2>
-<p>You can request a refund within 14 days of payment without giving a reason: just write to ${OWNER.email} with your order number. For this, the turtles of that pack must be unspent, meaning your balance holds at least as many turtles as the pack. Spent turtles are not refunded, because keys and rented slots are delivered to your account right away.</p>
+<p>A pack of turtles is refunded if both conditions are met:</p>
+<ul>
+<li><b>Nothing spent:</b> you must not have spent any turtles since buying the pack. If you have spent some of them, the pack is not refunded.</li>
+<li><b>Within 5 days:</b> write to ${OWNER.email} with your order number within 5 days of payment. You do not need to give a reason.</li>
+</ul>
+<p>Hangar keys, looks and rented save slots are not refunded: they are all delivered to your account right away.</p>
 <p>If a payment is refunded or disputed through your bank, the turtles of that pack are taken off your balance. If you have spent them, your balance can go below zero; you cannot buy anything with a negative balance, and your next pack covers the shortfall first. Any rights that the law of your country gives you and that a contract cannot remove still apply.</p>
 
 <h2>If you are under 18</h2>
