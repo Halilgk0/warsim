@@ -107,6 +107,19 @@ export const MISSION_ROLES: Record<MissionType, AircraftSpec['role'][]> = {
   ferry: ['fighter', 'diveBomber', 'bomber', 'attacker'],
 };
 
+/** Havadaki hedefe karşı uçulan görevler. */
+const AIR_MISSIONS: ReadonlySet<MissionType> = new Set<MissionType>(['cap', 'sweep', 'intercept', 'escort']);
+
+/** Uçak bu görevde avcı gibi mi dövüşür: avcılar hep, hava savunma görevi de alan taarruz uçağı (A-4B) yalnız hava görevinde. */
+export function fightsAir(spec: AircraftSpec, type: MissionType | undefined): boolean {
+  return spec.role === 'fighter' || (spec.airDuty && !!type && AIR_MISSIONS.has(type));
+}
+
+/** Uçak tipi bu göreve çıkabilir mi. */
+export function missionFits(spec: AircraftSpec, type: MissionType): boolean {
+  return MISSION_ROLES[type].includes(spec.role) || (spec.airDuty && AIR_MISSIONS.has(type));
+}
+
 /** Planlayıcıda hangi ayarların bu görev için anlamlı olduğu. */
 export interface MissionFields {
   /** Seyir irtifası seçilebilir. */
@@ -183,7 +196,7 @@ export interface MissionPlan {
 
 /** Role ve göreve göre olağan formasyon. */
 export function defaultFormation(spec: AircraftSpec, type: MissionType): FormationType {
-  return spec.role === 'bomber' ? 'box' : spec.role === 'fighter' && type !== 'attack' && type !== 'diveBomb' ? 'finger4' : type === 'attack' ? 'echelonR' : 'vic';
+  return spec.role === 'bomber' ? 'box' : fightsAir(spec, type) && type !== 'attack' && type !== 'diveBomb' ? 'finger4' : type === 'attack' ? 'echelonR' : 'vic';
 }
 
 export function defaultPlan(type: MissionType, spec: AircraftSpec): MissionPlan {
@@ -201,7 +214,7 @@ export function defaultPlan(type: MissionType, spec: AircraftSpec): MissionPlan 
     agl: 120,
     speed: type === 'intercept' ? 'max' : 'cruise',
     formation,
-    roe: type === 'ferry' ? 'defensive' : spec.role === 'fighter' ? 'free' : 'avoid',
+    roe: type === 'ferry' ? 'defensive' : fightsAir(spec, type) ? 'free' : 'avoid',
     doctrine: 'cover',
     loadoutId: spec.loadouts[0].id,
     belt: defaultBelt(type),

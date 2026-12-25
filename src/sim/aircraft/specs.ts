@@ -352,6 +352,8 @@ export interface AircraftSpec {
   diveBrakes: boolean;
   /** Hava freninin eklediği sürükleme (ΔCd0, kanat alanına göre); 0 = yok ya da simde kullanılmıyor (yalnız görüntü). */
   airBrake: number;
+  /** Hava savunma görevine de çıkar (devriye, önleme, eskort): bütün avcılar ve füze taşıyan A-4B. */
+  airDuty: boolean;
   /**
    * Radarla mesafe ölçen, öndeliği kendisi hesaplayan nişangâh (AN/APG-30 + A-4, AN/APS-67): pilot hedefi izlerken öndelik
    * noktasının gerisinde kalmaz, ateşi daha uzaktan açar (`combat.ts` `gunSolution`, `tryFire`).
@@ -613,6 +615,7 @@ interface AircraftDef {
   rearView?: number;
   diveBrakes?: boolean;
   airBrake?: number;
+  airDuty?: boolean;
   radarSight?: boolean;
   flapCl?: number;
   flapDrag?: number;
@@ -2374,7 +2377,7 @@ const DEFS: AircraftDef[] = [
     description: 'Ed Heinemann’ın küçük, hafif taarruz jeti: boş ağırlığının yarısı kadar bomba taşır ve çok çabuk yuvarlanır. İki 20 mm topu var, gerekince iki Sidewinder da alır; art yakıcısı yoktur, ses hızının altında uçar.',
     hp: 165, armor: 0.12, crew: 1, engine: jet('Wright J65-W-16A', 34.3, { spool: 5, tsfc: 0.094 }),
     massEmpty: 4720, fuelKg: 2400, wingArea: 24.2, span: 8.38, clMax: 1.35, oswald: 0.75, mcrit: 0.85, mdd: 0.875, cdWave: 0.07, machTuck: 0.2, vneKmh: 1150, nMax: 7,
-    roll: [260, 520, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.04,
+    roll: [260, 520, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.04, airDuty: true,
     guns: [gun('mk12', 2, 100, 'wing', 0.7)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 250, cruiseAlt: 9500, vmaxKmh: 1069, vmaxAlt: 0,
@@ -2567,7 +2570,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, radarSight: !!dd.radarSight, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

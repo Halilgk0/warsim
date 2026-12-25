@@ -16,7 +16,7 @@ import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type P
 import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, pylonsOf, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import {
   MISSION_DESCS, MISSION_FIELDS, MISSION_ICONS, MISSION_NAMES, MISSION_ROLES, TASK_SPLIT, defaultFormation, defaultLoadout, defaultPlan, filletPath,
-  speedFor, targetKind, type FlightTask, type MissionPlan, type MissionType,
+  missionFits, speedFor, targetKind, type FlightTask, type MissionPlan, type MissionType,
 } from '../sim/ai/missions';
 import { BELTS, BELT_LIST, type BeltId } from '../sim/aircraft/ammo';
 import type { FormationType } from '../sim/ai/formation';
@@ -325,18 +325,19 @@ export class Planner {
   private eligible(type: MissionType): { spec: AircraftSpec; ready: number }[] {
     const st = this.st!;
     const roles = MISSION_ROLES[type];
+    const rank = (s: AircraftSpec): number => { const i = roles.indexOf(s.role); return i < 0 ? roles.length : i; };
     const out = new Map<string, number>();
     for (const af of st.base.inventory) {
       if (af.status !== 'ready') continue;
       const sp = SPECS[af.specId];
-      if (!roles.includes(sp.role) || !sp.playable) continue;
+      if (!missionFits(sp, type) || !sp.playable) continue;
       if (type === 'diveBomb' && !sp.dive && !sp.loadouts.some((l) => l.bombCount)) continue;
       if ((type === 'attack' || type === 'diveBomb') && sp.role === 'fighter' && !sp.loadouts.some((l) => (l.bombCount || l.rocketCount) && loadoutAllowed(l, this.has))) continue;
       out.set(sp.id, (out.get(sp.id) ?? 0) + 1);
     }
     // Görevin asıl rolü önce (pikede pike bombardıman uçağı, taarruzda taarruz uçağı), sonra yeni tipler
     return [...out].map(([id, ready]) => ({ spec: SPECS[id], ready }))
-      .sort((a, b) => roles.indexOf(a.spec.role) - roles.indexOf(b.spec.role) || b.spec.year - a.spec.year);
+      .sort((a, b) => rank(a.spec) - rank(b.spec) || b.spec.year - a.spec.year);
   }
 
   private readyOf(specId: string): number {
@@ -365,7 +366,7 @@ export class Planner {
   /** Bu seçim görev dağılımına girer mi (önleme ve devriyede yalnız avcılar ikiye bölünür). */
   private splittable(pk: Pick, type: MissionType): boolean {
     if (!TASK_SPLIT[type] || pk.count < 1) return false;
-    if (type === 'cap' || type === 'sweep' || type === 'intercept') return SPECS[pk.specId].role === 'fighter';
+    if (type === 'cap' || type === 'sweep' || type === 'intercept') return SPECS[pk.specId].airDuty;
     return true;
   }
 

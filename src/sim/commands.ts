@@ -438,7 +438,7 @@ function exec(w: World, team: number, c: Command): CommandResult {
     case 'alert': {
       const b = ownBase(w, team, c.base);
       need((c.enabled === undefined || isBool(c.enabled)) && (c.count === undefined || int(c.count, 1, 4))
-        && (c.spec === undefined || (key(SPECS, c.spec) && SPECS[c.spec].role === 'fighter')));
+        && (c.spec === undefined || (key(SPECS, c.spec) && SPECS[c.spec].airDuty)));
       if (c.enabled !== undefined) b.alert.enabled = c.enabled;
       if (c.spec !== undefined) b.alert.specId = c.spec;
       if (c.count !== undefined) b.alert.count = c.count;
