@@ -1777,7 +1777,7 @@ const SKIN_KINDS = new Set([
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
   'seahurricane', 'hurricane4', 'spitfire14', 'attacker', 'whirlwind', 'beaufighter', 'hornet', 'halifax',
   // ABD, 1949–1959 (2026-12-25)
-  // 'f9f',
+  'f9f',
   //
   'f84f',
   //
@@ -13776,7 +13776,7 @@ function defineModel(key: string): ModelDef {
       const hingeZ = (y: number) => -5.545 - (2.65 - y) * 0.064;
       const fin = (y: number): FoilRow => ({ le: v(0, y, finLE(y)), c: finLE(y) - finTE(y), t: finT(y), te: finB(y) });
       const finU = (y: number) => Math.max(0.05, (finLE(y) - hingeZ(y)) / (finLE(y) - finTE(y)));
-      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.32, 2.5, 2.58, 2.615, 2.635, 2.64] : [0.62, 1.2, 1.4, 1.5, 2.1, 2.5, 2.64];
+      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [0.62, 1.2, 1.4, 1.5, 2.1, 2.5, 2.64];
       const finRows = finYs.map(fin);
       const finH = finYs.map(finU);
       /** Menteşenin gerisinde bir yanın [x, z] noktaları: düz yan, ucu r yarıçaplı yuvarlak; cut: uç bu kadar önde düz kesik. */
@@ -13816,7 +13816,7 @@ function defineModel(key: string): ModelDef {
       const rudR = monoCurve([[0.62, 0.06], [0.9, 0.057], [1.05, 0.045], [1.2, 0.022], [1.35, 0.005]]);
       // Alt dümenin üst kenarı ve üst dümenin alt kenarı eğik; arada sabit koni, ucu ışık plakası için kesik
       const rudLow = aftPart(DETAIL ? [0.62, 0.8, 0.95, 1.08, 1.2, 1.29, 1.344] : [0.62, 1.344], (y) => wedge(y, rudR(y), 0.006), (y, q) => -0.05 * q * Math.max(0, (y - 1.1) / 0.244), [true, true]);
-      const rudTop = aftPart(DETAIL ? [1.506, 1.6, 1.75, 1.91, 2.12, 2.32, 2.5, 2.58, 2.615, 2.635, 2.64] : [1.506, 2.1, 2.5, 2.64], (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
+      const rudTop = aftPart(DETAIL ? [1.506, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [1.506, 2.1, 2.5, 2.64], (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
       const coneCut: [number, number][] = DETAIL ? [[0, 0], [0.2, 0], [0.3, 0.115], [0.46, 0.125], [0.64, 0.115], [0.75, 0], [1, 0]] : [[0, 0], [1, 0]];
       const cone = aftPart(coneCut.map(([q]) => 1.35 + 0.15 * q), (y) => wedge(y, 0.004, 0, coneCut.find(([q]) => Math.abs(1.35 + 0.15 * q - y) < 1e-6)![1]), (y, q) => q * (-0.05 + (0.16 * (y - 1.35)) / 0.15), [true, true]);
       // Kuyruk kirişi: dikey kuyruğun dibi yuvarlanarak kapanır, borunun üstünden arkaya çıkar; menteşenin arkası dümenle döner
@@ -13858,7 +13858,7 @@ function defineModel(key: string): ModelDef {
         return foilPt(r, SIDE, (r.le.z - hingeZ((y0 + y1) / 2) - 0.145 + 0.13 * k) / r.c, s, 0).add(v(s * 0.002, 0, 0));
       })), () => v(s, 0, 0)), (p) => {
         const d = p.z - hingeZ((y0 + y1) / 2);
-        return d > 0.12 ? 0x0a0c0f : d > 0.08 ? 0x11151a : d > 0.04 ? 0x19202a : 0x232d3a;
+        return d > 0.12 ? 0x10151b : d > 0.08 ? 0x19212a : d > 0.04 ? 0x222d39 : 0x2b3947;
       }, 0.1));
       const ZH = hingeZ(0.62);
       const finBits: Geo[] = [];
@@ -13973,7 +13973,11 @@ function defineModel(key: string): ModelDef {
         out.push(dark(rod(v(at.x, at.y, -1.76), v(at.x, at.y, -1.83), 0.028, 5)));
         if (!DETAIL) out.push(paint(body([[0.935, 0], [0.806, 0.17], [0.67, 0.23]], 10, at), 0xd9dcda));
         else {
-          out.push(dark(painted(new THREE.SphereGeometry(1, 14, 8).scale(0.014, 0.05, 0.1).translate(at.x + s * 0.297, at.y, -0.075), () => 0x171d26, 0.5)));
+          // Seyir lambası: oval taban, damla biçimli renkli cam (gece parıltısı bunun ortasından)
+          out.push(
+            dark(painted(new THREE.SphereGeometry(1, 14, 8).scale(0.0115, 0.05, 0.1).translate(at.x + s * 0.297, at.y, -0.075), () => 0x26333f, 0.5)),
+            dark(painted(body([[-0.022, 0.001], [-0.028, 0.013], [-0.043, 0.023], [-0.062, 0.0265], [-0.088, 0.022], [-0.118, 0.011], [-0.135, 0.002]], 8, { x: at.x + s * 0.304, y: at.y }), () => (s > 0 ? 0xb52a1e : 0x1f9e3a), 2)),
+          );
           for (let k = 0; k < 4; k++) {
             const q = Math.PI / 4 + (k * Math.PI) / 2;
             out.push(dark(rod(v(at.x + 0.04 * Math.cos(q), at.y + 0.04 * Math.sin(q), -1.77), v(at.x + 0.04 * Math.cos(q), at.y + 0.04 * Math.sin(q), -1.835), 0.006, 4)));
@@ -14212,8 +14216,8 @@ function defineModel(key: string): ModelDef {
         emitters: [[0, PY, -4.79]],
         nozzles: [{ p: [0, PY, -4.79], r: 0.25, kind: 'pipe' }],
         lights: [
-          { p: [TX + 0.295, TYK, -0.05], kind: 'red' },
-          { p: [-TX - 0.295, TYK, -0.05], kind: 'green' },
+          { p: [TX + 0.268, TYK, -0.065], kind: 'red' },
+          { p: [-TX - 0.268, TYK, -0.065], kind: 'green' },
           { p: [0, 1.47, -5.97], kind: 'white' },
           { p: [-0.105, -0.9, 3.12], kind: 'landing' },
         ],
@@ -15664,7 +15668,7 @@ function pantherGear(gh: number): Geo[] {
     const list = parts.map((g) => tag(g, 'dark'));
     // Kapağın dış yüzü gövde boyasında, iç yüzü açık gri, enine takviyeli
     const dx = s * (LX + 0.088);
-    const door = legFairing(dx, doorPts);
+    const door = tailSliver(doorPts, 0.022).translate(dx, 0, 0);
     const inside = new THREE.Shape();
     doorPts.forEach(([z, y], i) => {
       const [zz, yy] = [-0.42 + (z + 0.42) * 0.96, -0.62 + (y + 0.62) * 0.975];
@@ -15735,7 +15739,7 @@ function pantherGear(gh: number): Geo[] {
     const topLine = zs.map((z) => [z, botAt(HX, z) + 0.01] as [number, number]);
     const yb = -0.93;
     const pts: [number, number][] = [...topLine, [1.88, yb - 0.055], [2.98, yb + 0.02], [3.0, yb + 0.085]];
-    const g = legFairing(s * HX, pts);
+    const g = tailSliver(pts, 0.022).translate(s * HX, 0, 0);
     parts.push(g);
     const sh = new THREE.Shape();
     pts.forEach(([z, y], i) => (i ? sh.lineTo(-(z * 0.985 + 0.037), y * 0.985 - 0.0125) : sh.moveTo(-(z * 0.985 + 0.037), y * 0.985 - 0.0125)));

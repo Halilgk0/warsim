@@ -369,6 +369,8 @@ const COLOR = /* glsl */ `
         skRough = clamp( 0.78 - 0.7 * skG, 0.18, 0.75 );
       #elif defined( SKIN_GLOSS )
         skRough = clamp( 0.55 - 0.5 * skG, 0.12, 0.6 );
+        // Cilalı boyalı uçakta çıplak metal (F9F-2'nin hücum kenarları, dökülmüş boya): AO dokusunun mavisinde (öbür uçaklarda 0)
+        skMetal = smoothstep( 0.45, 0.75, texture2D( aoMap, vAoMapUv ).b );
       #else
         skRough = clamp( 0.9 - 0.85 * skG, 0.25, 0.92 );
       #endif
