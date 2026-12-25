@@ -14239,9 +14239,10 @@ function defineModel(key: string): ModelDef {
           ...streakBits(H),
         ],
         props: [],
-        markZ: -3.28,
+        markZ: -3.375,
         markY: 0.025,
-        markR: 0.362,
+        markR: 0.42,
+        wingMark: [3.61, 0.56],
         flushGuns: true,
         ownPitot: true,
         lights: [
@@ -16383,11 +16384,11 @@ function streakTailpipe(S: StreakSkin): Geo[] {
   if (!DETAIL) return out;
   const cut: THREE.Vector3[] = [];
   for (const s of [1, -1]) {
-    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.012, 0.485, -6.2), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
+    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.002, 0.48, -6.215), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
     const [e, f] = [streakV(s * 0.026, 0.49, -5.58), streakV(s * 0.026, 0.355, -5.58)];
     cut.push(a, b, c, a, c, d, e, a, d, e, d, f);
   }
-  out.push(streakTint(facedGeo(cut, (p) => streakV(p.x, 0, 0)), 0x5c4d42, 0.8));
+  out.push(streakTint(facedGeo(cut, (p) => streakV(p.x, 0, 0)), 0x74665b, 0.8));
   // Boruda iki yarık ve dört küçük delik (iki yanda)
   const holes: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
   for (const s of [1, -1]) {

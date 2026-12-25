@@ -352,6 +352,7 @@ if ADIM == 'bolge':
         return np.interp(x_, [p_[1] for p_ in yol_], [p_[0] for p_ in yol_])
 
     c_('W', [(2.3, 0.76), (0.765, 0.76)], gen=1.2, per=0.04)
+    c_('W', [(1.97, 0.6), (1.97, 0.87), (2.16, 0.87)], gen=1.3)  # hücum kenarı kaplamasının çevresi
     c_('W', [(0.88, 0.76), (0.88, 1.56), (1.23, 1.84)], gen=1.2, per=0.036, offs=(0.018,))
     c_('W', [(0.835, 1.6), (1.16, 1.86)], k=0, per=0.036, offs=(0.0,))
     c_('W', [(0.755, 0.645), (0.785, 0.76)])
@@ -621,7 +622,8 @@ if ADIM == 'son':
     metal_('K', ('c', SF_KOK), np.array([0.56, 0.515, 0.48], np.float32))
     # Kanat kökünün hücum kenarı kaplaması
     m_ = orta(1.97 - zf, 0.005) * orta(Af - 0.87, 0.005) * orta(0.60 - Af, 0.006) * (yf < 0.0) * (f_(kan2) | govf) * (zf < 2.45)
-    K = K * (1 - m_[:, None]) + mt_ * 0.72 * m_[:, None]
+    # Üstü gökten koyu mavi, altı yerden aydınlanır (yoksa gölgede simsiyah kalıyor)
+    K = K * (1 - m_[:, None]) + mt_ * np.interp(f_(g_), [-0.75, -0.2, 0.25], [1.7, 1.15, 0.72])[:, None].astype(np.float32) * m_[:, None]
     metal2 = np.maximum(metal2, m_)
     # Hava frenleri: kendi kaplaması metal, üstü mavi, altı kahve
     fr_ = f_(down(sf_fren.astype(np.float32))) * orta(np.abs(zf + 2.14) - 0.42)
@@ -684,8 +686,8 @@ if ADIM == 'son':
     cerceve('Y', kap_ic, 0.006, YAZI, 0.6)
     satir('Y', 4.12, 4.21, -0.34, 0.018, KIRMIZI, 3)
     # Sol yan
-    cerceve('YL', ('d', 3.42, 0.455, 0.068), 0.014, KIRMIZI)
-    doldur('YL', ('d', 3.42, 0.455, 0.046), KIRMIZI)
+    cerceve('YL', ('d', 3.42, 0.455, 0.072), 0.015, KIRMIZI)
+    doldur('YL', ('d', 3.42, 0.455, 0.048), KIRMIZI)
     for k_ in range(3):
         satir('YL', 3.29 + 0.03 * (k_ == 2), 3.44, 0.29 - 0.028 * k_, 0.018, KIRMIZI, 7 + k_)
     doldur('YL', ('k', 1.965, 2.195, 0.612, 0.662, 0.004), KIRMIZI)
@@ -704,7 +706,7 @@ if ADIM == 'son':
         doldur(ad_, ('c', [(cz_ + yg_ - ic_ * 1.9, cy0 - ic_), (cz_ - yg_ + ic_ * 1.9, cy0 - ic_), (cz_, cy1 + ic_ * 1.9)]), KIRMIZI)
         for k_ in range(3):
             satir(ad_, cz_ - 0.055 + 0.014 * k_, cz_ + 0.055 - 0.014 * k_, cy0 - 0.035 - 0.026 * k_, 0.016, KREM, 30 + k_)
-    doldur('YR', ('d', 4.03, -0.04, 0.034), KIRMIZI)
+    doldur('YR', ('d', 4.105, -0.04, 0.034), KIRMIZI)
     cerceve('GL', ('k', 0.03, 0.28, 0.77, 1.2, 0.01), 0.016, KIRMIZI)
     # Kurtarma oku (sol): sarı, siyah kenarlı
     oa, ob = np.array([2.61, 0.32]), np.array([2.215, 0.605])
@@ -732,8 +734,8 @@ if ADIM == 'son':
     for k_ in range(4):
         satir('F', -5.75, -5.655, 0.89 - 0.022 * k_, 0.016, YAZI, 60 + k_, 0.85)
     # Servis adı, buzz numarası, kuyruk numarası
-    yazi_('YL', 'f84f_usaf', 3.79, -0.042, 0.28, YAZI, 0.92, 2.54)
-    yazi_('YR', 'f84f_usaf', 3.7, -0.017, 0.28, YAZI, 0.92, 2.58)
+    yazi_('YL', 'f84f_usaf', 3.879, -0.042, 0.28, YAZI, 0.92, 2.64)
+    yazi_('YR', 'f84f_usaf', 3.772, -0.017, 0.28, YAZI, 0.92, 2.64)
     yazi_('Y', 'f84f_fs642', -4.862, 0.066, 0.31, YAZI, 0.92, 1.225)
     yazi_('Y', 'f84f_jet', -5.13, -0.245, 0.046, KIRMIZI, 0.95, 0.63)
     yazi_('F', 'f84f_seri', -5.835, 1.47, 0.22, KREM, 0.88, 1.05)
