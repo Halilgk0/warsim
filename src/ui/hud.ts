@@ -338,7 +338,7 @@ export class Hud {
     const ctl = ac.controls;
     const wep = ac.engine.wep ? `${L('acil güç', 'WEP')} (${Math.round((WEP_LIMIT - ac.wepTime) / 60)} ${L('dk', 'min')})` : '';
     const ab = ac.engine.afterburner ? L('art yakıcı', 'afterburner') : '';
-    const extras = [wep, ab, ctl.flaps ? L('flap', 'flaps') : '', ctl.diveBrake ? L('pike freni', 'dive brakes') : '', ctl.brake ? L('fren', 'brakes') : ''].filter(Boolean).join(', ');
+    const extras = [wep, ab, ctl.flaps ? L('flap', 'flaps') : '', ctl.diveBrake ? L('pike freni', 'dive brakes') : ctl.airBrake ? L('hava freni', 'speed brakes') : '', ctl.brake ? L('fren', 'brakes') : ''].filter(Boolean).join(', ');
     const spool = s.engine.kind === 'jet' ? ` · ${L('devir', 'rpm')} ${pct(ac.engine.spool)}` : '';
     const role = fl ? (fl.wingLeaderOf(ac) ? L('kanat adamı', 'wingman') : ac.slot === 0 ? L('lider', 'leader') : L('eleman lideri', 'element lead')) : '';
     const flightTxt = fl
@@ -375,7 +375,7 @@ export class Hud {
       <div class="kv">
         ${this.row('flight', L('Kol', 'Flight'), esc(flightTxt))}
         ${this.row('mission', L('Görev', 'Mission'), esc(missionTxt))}
-        ${this.row('speed', L('Hız', 'Speed'), `${nf.format(ac.speed * 3.6)} km/${L('sa', 'h')} · ${L('gösterge', 'IAS')} ${nf.format(iasOf(ac) * 3.6)} · M ${machOf(ac).toFixed(2)}`)}
+        ${this.row('speed', L('Hız', 'Speed'), `${nf.format(ac.speed * 3.6)} km/${L('sa', 'h')} · ${L('gösterge', 'IAS')} ${nf.format(iasOf(ac) * 3.6)} · M ${machOf(ac).toFixed(2)}${machOf(ac) >= 1 ? ` · ${L('ses üstü', 'supersonic')}` : ''}`)}
         ${this.row('alt', L('İrtifa', 'Altitude'), `${nf.format(ac.pos.y)} m`)}
         ${this.row('agl', L('Yerden', 'Above ground'), `${nf.format(Math.max(0, agl))} m`)}
         ${this.row('g', L('Yük', 'Load'), `${ac.n.toFixed(1)} G`)}

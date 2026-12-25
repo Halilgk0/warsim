@@ -774,6 +774,8 @@ export class NozzleRig {
   readonly group = new THREE.Group();
   /** Lülenin metali (uçak ekranda küçükken gizlenir; alev kalır). */
   readonly metals: THREE.Mesh[] = [];
+  /** Alevin o anki ışığı (yere vuran parıltı için, burnerGlow.ts): lülenin yeri ve alevin boyu (m, model), parlaklık 0–1. */
+  readonly light: { at: readonly [number, number, number]; len: number; k: number } = { at: [0, 0, 0], len: 0, k: 0 };
   private readonly metalU: MetalU;
   private readonly parts: { def: NozzleDef; metal: THREE.Mesh; jet: FlameJet | null }[] = [];
   /** Yaprakların ısınması (yavaş kızarır, yavaş soğur). */
@@ -815,6 +817,7 @@ export class NozzleRig {
     // Basınç oranı: yerde ~2,2; hızla ve irtifayla büyür. Hücre boyu ≈ 1,2 · çap · √(Mj² − 1)
     const npr = 2.1 * (1 + 0.2 * s.mach * s.mach) ** 3.2 / Math.max(0.35, s.sigma ** 0.12);
     const mj2 = Math.max(0.12, 5 * (npr ** 0.2857 - 1) - 1);
+    this.light.k = 0;
     for (const p of this.parts) {
       if (!p.jet) continue;
       if (s.flame <= 0.015) {
@@ -827,6 +830,9 @@ export class NozzleRig {
       const grow = 0.18 + 0.82 * s.flame ** 0.75;
       const len = Math.min(13.4, (7.4 + 2.4 * Math.min(1.5, s.mach) + 1.8 * (1 - s.sigma)) * grow) * (1 + 0.03 * Math.sin(t * 29) + 0.02 * Math.sin(t * 61 + 2));
       const kick = 1 + 0.7 * Math.sin(Math.PI * Math.min(1, s.flame)) * (s.flame < 0.98 ? 1 : 0);
+      this.light.at = p.def.p;
+      this.light.len = len * p.def.r;
+      this.light.k = s.flame * flick;
       p.jet.set({
         flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * kick * Math.min(1, s.flame * 2.5) * (1 + 0.45 * s.night), night: s.night,
         time: ts, steps: Math.max(6, Math.min(steps, px * 0.45)), bloom,
