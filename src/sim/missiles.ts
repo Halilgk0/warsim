@@ -197,7 +197,7 @@ export function stepMissiles(w: World, dt: number): void {
     // --- Uçuş
     const M = v / soundSpeed(h);
     const burning = m.burn > 0;
-    const drag = q * d.cdA * dragK(M) * (burning ? 0.8 : 1) + ((mass * pull) ** 2) / Math.max(q * LIFT_AREA, 1);
+    const drag = q * d.cdA * dragK(M) * (burning ? 0.8 : 1) + (mass * pull * (mass * pull)) / Math.max(q * LIFT_AREA, 1);
     const maxTurn = d.nMax * G * Math.min(q / Q_REF, 1.2);
     // Gövde, dönüşün gerektirdiği hücum açısı kadar (en çok ~11°) içe bakar; itki gövde ekseninde
     m.axis.copy(_dir);
