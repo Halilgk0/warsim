@@ -1,0 +1,120 @@
+// Jet denemesi (yalnız geliştirme sunucusunda, adreste ?jetler): her şeyi açık, yeni ABD jetleri hangarda hazır bir maç açılır; alttaki
+// düğmeler kalkışı, füzeli önlemeyi ve ses hızını aşmayı hazır sahnelerle gösterir. Oyunun kendisi olduğu gibi oynanır.
+import { Vector3 } from 'three';
+import type { Game } from '../game';
+import type { Aircraft } from '../sim/aircraft/aircraft';
+import { SPECS } from '../sim/aircraft/specs';
+import { plan, sweep } from '../sim/scenarios';
+import { newAirframe } from '../sim/structures/airbase';
+import { groundLevel } from '../sim/terrain';
+import { settings } from '../ui/settings';
+
+const JETS = ['f100d', 'f8u2', 'a4b', 'f84f', 'f9f2'];
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function startJets(game: Game): Promise<void> {
+  const ready = () => document.getElementById('loading')!.classList.contains('hidden');
+  while (!ready()) await wait(200);
+  const menuWorld = game.world;
+  game.modals.close();
+  // Ayrıntılı modeller ve tam alev Düşük kalitede yok: bu sayfada en az Yüksek (oyuncunun ayarı kaydedilmez)
+  if (settings.graphics.quality === 'low' || settings.graphics.quality === 'medium') {
+    settings.graphics.quality = 'high';
+    game.renderer.applyGraphics(true);
+  }
+  game.newCampaign('Deneme', 2, undefined, undefined, undefined, {
+    money: 500_000, era: 4, build: true, research: true, produce: true, repair: true, supply: true, noCrew: true, endless: true,
+  }, 'us', ['su', 'de']);
+  while (game.world === menuWorld || !ready()) await wait(200);
+  const w = game.world;
+  const site = w.structures.find((s) => s.airbase && s.team === 0)!;
+  const ab = site.airbase!;
+  w.run(() => {
+    ab.inventory.length = 0;
+    for (const id of JETS) for (let i = 0; i < 4; i++) ab.addAirframe(newAirframe(id, i));
+  });
+
+  const rig = game.renderer.rig;
+  const watch = (a: Aircraft | undefined, distance: number, side = 0.5): void => {
+    if (!a) return;
+    game.follow(a.id);
+    rig.distance = distance;
+    rig.pitch = 0.16;
+    const f = a.fwd;
+    // Kamera uçağın arkasında, biraz yandan
+    rig.yaw = Math.atan2(-f.x, -f.z) + side;
+  };
+  const above = (x: number, z: number, agl: number) => new Vector3(x, Math.max(groundLevel(x, z), groundLevel(site.pos.x, site.pos.z)) + agl, z);
+  const burner = (id: string) => (SPECS[id].engine.abKn ? id : 'f8u2');
+  const missiles = (id: string) => (SPECS[id].loadouts.some((l) => l.id === 'aim9') ? id : 'f8u2');
+  let pick = JETS[0];
+
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:58px;z-index:900;display:flex;flex-wrap:wrap;gap:6px;align-items:center;'
+    + 'justify-content:center;padding:7px 10px;background:rgba(34,38,40,.9);color:#e8ece8;font:13px Nunito,sans-serif;border-radius:4px 14px 4px 14px';
+  const css = 'min-height:32px;padding:0 11px;border:0;border-radius:4px 10px 4px 10px;background:#4a5552;color:#fff;font:inherit;cursor:pointer';
+  const sel = document.createElement('select');
+  sel.style.cssText = css;
+  sel.append(...JETS.map((id) => new Option(SPECS[id].abbr, id)));
+  sel.onchange = () => { pick = sel.value; sel.blur(); };
+  const button = (text: string, fn: (b: HTMLButtonElement) => void) => {
+    const b = document.createElement('button');
+    b.style.cssText = css;
+    b.textContent = text;
+    b.onclick = () => { fn(b); b.blur(); };
+    return b;
+  };
+  let night = false;
+  let slow = 1;
+  box.append(
+    sel,
+    button('Kalkış', () => {
+      const before = new Set(w.aircraft.map((a) => a.id));
+      w.run(() => {
+        while (ab.inventory.filter((a) => a.specId === pick).length < 2) ab.addAirframe(newAirframe(pick, 0));
+        const far = ab.runwayPoint(0, 0).sub(ab.takeoffStart(0)).setY(0).normalize().multiplyScalar(30000).add(site.pos);
+        w.launchPackage(ab, plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 }), [{ specId: pick, count: 2 }]);
+      });
+      const look = setInterval(() => {
+        const a = w.aircraft.find((x) => !before.has(x.id) && x.team === 0 && x.spec.id === pick);
+        if (!a) return;
+        clearInterval(look);
+        watch(a, 42, 0.35);
+      }, 200);
+    }),
+    button('Füzeyle önleme', () => {
+      const id = missiles(pick);
+      const at = above(site.pos.x, site.pos.z, 5200);
+      const h = 90;
+      const made = w.run(() => {
+        w.spawnAirborneFlight(1, 'il28', 4, new Vector3(at.x + 1500, at.y, at.z), h, plan('sweep', 'il28', sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), null);
+        return w.spawnAirborneFlight(0, id, 2, new Vector3(at.x - 4500, at.y - 100, at.z), h, { ...plan('sweep', id, sweep(at, at.y, 14000)), loadoutId: 'aim9' }, ab);
+      });
+      watch(made.members[0], 46, 0.3);
+    }),
+    button('Ses hızını aş', () => {
+      const id = burner(pick);
+      const at = above(site.pos.x - 6000, site.pos.z, 700);
+      const made = w.run(() => w.spawnAirborneFlight(0, id, 1, at, 90, plan('cap', id, {
+        targetPos: new Vector3(at.x + 60000, at.y, at.z), altitude: at.y, speed: 'max', patrolRadius: 4000, stationTime: 300,
+      }), ab));
+      const a = made.members[0];
+      a.speed = 300;
+      // Yalnız bu denemede: pilotun yakıt kararına bakılmadan yanık tutulur
+      Object.defineProperty(a.burner, 'on', { get: () => true, set: () => {}, configurable: true });
+      watch(a, 40, 1.1);
+    }),
+    button('Gece', (b) => {
+      night = !night;
+      w.rules = Object.assign(w.rules ?? {}, { clock: { start: night ? 21.5 : 15, rate: 0 } });
+      b.textContent = night ? 'Gündüz' : 'Gece';
+    }),
+    button('Ağır çekim', (b) => {
+      slow = slow === 1 ? 0.25 : 1;
+      b.textContent = slow === 1 ? 'Ağır çekim' : 'Normal hız';
+    }),
+  );
+  document.body.append(box);
+  const auto = game.autoFast.update.bind(game.autoFast);
+  game.autoFast.update = (...a) => (slow === 1 ? auto(...a) : slow);
+}
