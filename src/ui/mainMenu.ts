@@ -30,6 +30,8 @@ import { $, esc, focusField } from './dom';
 import { SHOP_ICON, SHOP_ON, shopCard } from './shop';
 import { keyCount } from '../hangarKeys';
 import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
+import { POLL_ICON, pollLeft, pollTitle } from './poll';
+import { localVote, pollRunning, pollShown } from '../net/poll';
 import { FRIENDS_ICON, MULTI_ON } from './friends';
 import { createRoom, friendsPending } from '../net/friends';
 import { RoomsPanel } from './roomsList';
@@ -1307,6 +1309,9 @@ export class MainMenu {
           this.game.questBox.open();
         }
         return;
+      case 'poll':
+        this.game.poll.open();
+        return;
       case 'feedback':
         this.game.feedback.open();
         return;
@@ -1493,8 +1498,8 @@ export class MainMenu {
         ${custom ? `<button class="mm-cz" data-mm="customize"><i class="mm-cz-lights" aria-hidden="true"></i><span>${CZ_ICON}<b>${L('Özelleştirme', 'Customise')}</b></span><small>${L('Yılbaşı görünümleri: ışıklar, süsler, kar', 'Holiday looks: lights, ornaments, snow')}</small></button>` : ''}
       </div>
       <button class="mm-fb" data-mm="feedback">${L('Geri bildirim', 'Feedback')}</button>${quests ? `
-      <button class="mm-quests" data-mm="quests" title="${questMarksTitle()}"><span>${L('Günlük görevler', 'Daily quests')}</span>${questMarks()}${questDot(questsReady())}</button>` : ''}
-      <div class="mm-card">${XM_LIGHTS}
+      <button class="mm-quests" data-mm="quests" title="${questMarksTitle()}"><span>${L('Günlük görevler', 'Daily quests')}</span>${questMarks()}${questDot(questsReady())}</button>` : ''}${this.pollBtn('mm-poll')}
+      <div class="mm-card">${XM_LIGHTS}${this.pollBtn('mm-pollrow')}
         ${this.notice ? `<div class="mm-note">${this.notice.split('\n').map(esc).join('<br>')}</div>` : ''}
         ${claim}
         ${this.gated() ? this.gateHtml(acc) : `${tabs}
@@ -1509,6 +1514,25 @@ export class MainMenu {
     attachSnow(this.el, this.el.querySelector('.mm-veil')?.nextSibling ?? null);
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);
+  }
+
+  /**
+   * Anket (2026-12-25): geniş ekranda sağda Günlük görevler'in altında resimli kart, dar ekranda ana kartın başında satır (ikisi de
+   * çizilir, ekrana göre biri görünür). Oylama bittikten sonra sonuçlar için birkaç gün daha durur.
+   */
+  private pollBtn(cls: 'mm-poll' | 'mm-pollrow'): string {
+    if (!pollShown() || this.gated() || OLD_SITE) return '';
+    const state = pollRunning() ? (localVote() ? L('Oy verdin, sonuçlara bak', 'You voted, see the results') : pollLeft()) : L('Sonuçlar belli oldu', 'The results are in');
+    const pic = cls === 'mm-poll' ? `<img src="${import.meta.env.BASE_URL}anket/nesil.webp" alt="" loading="lazy">` : '';
+    return `<button class="${cls}" data-mm="poll">${pic}<span>${POLL_ICON}<span><b>${pollTitle()}</b><small>${state}</small></span></span></button>`;
+  }
+
+  /** Oy verildi ya da pencere kapandı: yalnız anket düğmelerinin yazısı yenilenir. */
+  syncPoll(): void {
+    for (const cls of ['mm-poll', 'mm-pollrow'] as const) {
+      const b = this.el.querySelector(`.${cls}`);
+      if (b) b.outerHTML = this.pollBtn(cls);
+    }
   }
 
   /** Ana oyunda 3. seviyesi olmayan oyuncu erken erişim satırına dokundu: ne olduğu ve seviye yükseltme (paket açıksa). */

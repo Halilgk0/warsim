@@ -33,7 +33,7 @@
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
 import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
@@ -597,6 +597,8 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   // Uçak istatistiği (migration 0017): ayrı, tablo yoksa (migration uygulanmadan) hesap silme yine sürer
   await env.DB.prepare('DELETE FROM campaign_aircraft WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   // Anahtar, görünümler ve günlük görevler (migration 0018; erken erişimin satırları eksi numarayla): tablo yoksa hesap silme yine sürer
+  // Anket oyu (migration 0025): tablo yoksa hesap silme yine sürer
+  await env.DB.prepare('DELETE FROM poll_votes WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   for (const t of ['looks', 'key_ledger', 'quest_days', 'quest_claims']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id IN (?1, -?1)`).bind(a.id).run().catch(() => undefined);
   // Arkadaşlar ve odalar (migration 0020): kurduğu odalar herkesten silinir (kuranın silmesi gibi), üyelikleri ve davetleri gider.
   // Öteki üyelerin kaydındaki tarafı oyunda kalır (adı oda kaydında). Tablo yoksa hesap silme yine sürer
@@ -2531,6 +2533,58 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ name: a.name, recoveryCode: code });
 }
 
+// ---------------------------------------------------------------- anket
+
+/** Son sayım: her açılışta bütün oylar okunmasın diye kısa süre bellekte (bu örneğe gelen oyda yenilenir). */
+let pollCache: { at: number; counts: number[] } | null = null;
+
+async function pollCounts(env: Env, fresh = false): Promise<number[]> {
+  if (!fresh && pollCache && Date.now() - pollCache.at < 15_000) return pollCache.counts;
+  const { results } = await env.DB.prepare('SELECT choice, COUNT(*) AS n FROM poll_votes WHERE poll = ? GROUP BY choice').bind(POLL.id).all<{ choice: string; n: number }>();
+  const counts = POLL.choices.map((c) => results.find((r) => r.choice === c)?.n ?? 0);
+  pollCache = { at: Date.now(), counts };
+  return counts;
+}
+
+/** Anketin durumu: sonuç yalnız oy verene, süre bitince herkese (oy vermeden sonuca bakılmasın). */
+async function pollReply(env: Env, a: AccountRow | null, fresh = false): Promise<Response> {
+  const row = a ? await env.DB.prepare('SELECT choice FROM poll_votes WHERE poll = ? AND account_id = ?').bind(POLL.id, a.id).first<{ choice: string }>() : null;
+  const mine = POLL.choices.find((c) => c === row?.choice) ?? null;
+  const counts = await pollCounts(env, fresh);
+  return json({
+    id: POLL.id, ends: POLL.ends, total: counts.reduce((s, n) => s + n, 0), mine, counts: mine || Date.now() >= POLL.ends ? counts : null,
+  } satisfies PollReply);
+}
+
+/**
+ * Oy: tek şart hesap (seviye, e-posta, oynama süresi aranmaz). POLL.locks anına dek ikinci oy öncekinin yerine geçer; sonrasında yalnız
+ * ilk oy yazılır, verilmiş oy değişmez (aynı seçeneği yeniden gönderen, ör. bağlantısı kopan, sonucu yine alır).
+ */
+async function pollVote(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ poll?: string; choice?: string }>(req);
+  const now = Date.now();
+  if (b?.poll !== POLL.id || now >= POLL.ends) return fail(409, 'poll_over');
+  const choice = POLL.choices.find((c) => c === b?.choice);
+  if (!choice) return fail(400, 'bad_choice');
+  if (await limited(env, [{ key: `anket:${a.id}`, max: 30, ms: 3_600_000 }], now)) return fail(429, 'poll_limit');
+  const locked = now >= POLL.locks;
+  const put = await env.DB.prepare(
+    `INSERT INTO poll_votes (poll, account_id, choice, at) VALUES (?, ?, ?, ?) ON CONFLICT (poll, account_id) DO ${locked ? 'NOTHING' : 'UPDATE SET choice = excluded.choice, at = excluded.at'}`,
+  ).bind(POLL.id, a.id, choice, now).run();
+  if (locked && !put.meta.changes) {
+    const row = await env.DB.prepare('SELECT choice FROM poll_votes WHERE poll = ? AND account_id = ?').bind(POLL.id, a.id).first<{ choice: string }>();
+    if (row && row.choice !== choice) return fail(409, 'poll_locked');
+  }
+  return pollReply(env, a, true);
+}
+
+/** Yönetici: sayım (tools/admin.mjs anket). */
+async function adminPoll(req: Request, env: Env): Promise<Response> {
+  if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
+  const { results } = await env.DB.prepare('SELECT poll, choice, COUNT(*) AS n, MAX(at) AS last FROM poll_votes GROUP BY poll, choice ORDER BY poll, n DESC').all();
+  return json({ id: POLL.id, ends: POLL.ends, rows: results });
+}
+
 // ---------------------------------------------------------------- yönlendirme
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
@@ -2549,10 +2603,13 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/admin/feedback') return adminFeedback(req, env);
   if (path === '/admin/tester') return adminTester(req, env, url);
   if (path === '/admin/keys') return adminGrant(req, env, url);
+  if (path === '/admin/poll') return adminPoll(req, env);
   if (path === '/admin') return admin(req, env, url);
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));
+  // Anket: soru ve oy sayısı herkese açık, oy hesapla (2026-12-25; migration 0025)
+  if (m === 'GET' && path === '/poll') return pollReply(env, await authed(req, env));
   // Başka oyuncunun profili: skor tablosu gibi herkese açık; erken erişim sunucusunda yalnız 3. seviye (aşağıda)
   if (m === 'GET' && path === '/player' && !isEarly(env)) return playerProfile(url, env);
   // Odaya WebSocket bağlantısı: tarayıcı başlık gönderemez, oturum yerine imzalı bilet (roomTicket)
@@ -2575,6 +2632,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const room = /^\/rooms\/([0-9a-f]{16})(?:\/([a-z]+))?$/.exec(path);
   if (room) return roomRoute(req, env, url, a, room[1], room[2] ?? '');
   if (m === 'GET' && path === '/player') return canEarly(a) ? playerProfile(url, env) : fail(403, 'need_tier');
+  if (m === 'POST' && path === '/poll') return pollVote(req, env, a);
   if (path === '/me') return m === 'PATCH' ? updateMe(req, env, a) : m === 'DELETE' ? deleteMe(req, env, a) : json({ account: publicAccount(a) });
   if (m === 'GET' && path === '/profile') return profile(env, a);
   if (m === 'POST' && path === '/password') return changePassword(req, env, a);
