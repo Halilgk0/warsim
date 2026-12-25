@@ -155,6 +155,7 @@ const _fb = new THREE.Vector3();
 const _fp = new THREE.Vector3();
 const _bp = new THREE.Vector3();
 const _bv = new THREE.Vector3();
+const _bd = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _dv = new THREE.Vector3();
 const _shift = new THREE.Vector3();
@@ -1128,6 +1129,78 @@ export class Effects {
       this.spawn(_bp.copy(pos).addScaledVector(randDir(), rand(0, 3) * k), {
         vel: carry(0.35), size: (6 + i * 2) * k + 2 * s, life: rand(1.2, 1.8), color: PALETTE.fire[1], end: PALETTE.fire[2],
         bright: 1.1, glow: true, opaque: 0, soft: true, alpha: 0.4, drag: 1.4, grow: 0.8, fadeIn: 0.1, fadeOut: 0.3,
+      });
+    }
+  }
+
+  /** Dumanın ömür payı (kalite): füze dumanı da buna uyar. */
+  get keep(): number {
+    return this.persist;
+  }
+
+  /**
+   * Füze raydan çıkıyor: motorun ilk alevi rayın arkasını aydınlatır, ağır beyaz duman öbeği uçağın arkasında asılı kalır
+   * (öbek hızla yavaşlar, uçak onu geride bırakır). vel: uçağın hızı.
+   */
+  missileLaunch(pos: THREE.Vector3, vel: THREE.Vector3, vis: number): void {
+    const s = Math.min(Math.max(vis, 1), 6);
+    const back = _bd.copy(vel).normalize().multiplyScalar(-1);
+    this.spawn(_bp.copy(pos).addScaledVector(back, 1.5), {
+      vel: _bv.copy(vel).multiplyScalar(0.92), size: 0.25 + 0.4 * s, life: 0.09, color: 0xffe2b0, end: 0xff9a40, bright: 1.1, glow: true, opaque: 0, soft: true,
+      alpha: 0.5, grow: 0.5, drag: 0.5, fadeIn: 0, fadeOut: 0.1,
+    });
+    // Geriye püsküren kısa alev dili
+    this.spawn(_bp.copy(pos).addScaledVector(back, 2.4), {
+      vel: _bv.copy(vel).multiplyScalar(0.8), size: 0.2 + 0.25 * s, life: 0.12, color: 0xffd9a0, end: 0xff7a2a, bright: 1.4, glow: true, opaque: 0.35,
+      dir: back, stretch: 3.4, grow: 0.4, drag: 1, fadeIn: 0, fadeOut: 0.2,
+    });
+    const n = this.persist >= 1 ? 9 : this.persist >= 0.7 ? 6 : 4;
+    for (let i = 0; i < n; i++) {
+      const d = randDir();
+      this.spawn(_bp.copy(pos).addScaledVector(back, rand(0.8, 4.2)).addScaledVector(d, rand(0, 0.35)), {
+        vel: _bv.copy(vel).multiplyScalar(rand(0.25, 0.8)).addScaledVector(d, rand(0.5, 2.2)), size: rand(0.35, 0.65) + 0.25 * s, life: rand(2.2, 4.2) * Math.max(this.persist, 0.5),
+        color: 0xf3f4f7, bright: 2.3, tint: 0.06, grow: 3.4, rise: 0.3, drag: 3.4, alpha: 0.42, fadeIn: 0.02, fadeOut: 0.75,
+      });
+    }
+  }
+
+  /**
+   * Füzenin harp başlığı (4,5 kg, parçacıklı): keskin beyaz flaş, bir an süren küçük ateş topu, dört yana iğne gibi parça
+   * çizgileri, füzenin gidiş yönünde uzayan kirli gri bulut. Uçağın infilakından belirgin küçük; isabette (hit) kıvılcımı bol.
+   */
+  missileBurst(pos: THREE.Vector3, vel: THREE.Vector3, hit: boolean, vis: number): void {
+    const s = Math.min(Math.max(vis, 1), 9);
+    const q = this.persist;
+    this.spawn(pos, { size: 3.6 + 2 * s, life: 0.08, color: 0xfff6e6, bright: 1.9, glow: true, opaque: 0, soft: true, grow: 0.7, fadeIn: 0, fadeOut: 0.04 });
+    this.spawn(pos, {
+      vel: _bv.copy(vel).multiplyScalar(0.12), size: 3.4 + 1.3 * s, life: 0.24, color: 0xffc070, end: PALETTE.fire[2], bright: 1.4, glow: true, opaque: 0, alpha: 0.75,
+      soft: true, grow: 1, drag: 4, fadeIn: 0, fadeOut: 0.15,
+    });
+    for (let i = 0, n = q >= 1 ? 9 : 6; i < n; i++) {
+      const d = randDir();
+      this.spawn(_bp.copy(pos).addScaledVector(d, rand(0, 0.7)), {
+        vel: d.multiplyScalar(rand(8, 20) + rand(1, 3) * s).addScaledVector(vel, 0.09), size: rand(0.7, 1.3) + rand(0.25, 0.6) * s, life: rand(0.22, 0.5),
+        color: i % 3 ? 0xffe0a0 : 0xffffff, end: i % 2 ? PALETTE.fire[2] : 0x6e4a36, bright: 1.6, tint: 0.18, glow: true, opaque: rand(0.5, 1), grow: 1.7, drag: 5,
+        fadeIn: 0, fadeOut: 0.3,
+      });
+    }
+    // Parçalar: füzenin hızını taşıdıkları için koni öne yatık; isabette sıcak kıvılcım daha uzun sürer
+    for (let i = 0, n = Math.round((hit ? 44 : 32) * Math.max(q, 0.45)); i < n; i++) {
+      const d = randDir();
+      const v = rand(70, 210);
+      this.spawn(_bp.copy(pos).addScaledVector(d, 0.6), {
+        vel: d.multiplyScalar(v).addScaledVector(vel, 0.22), size: rand(0.05, 0.11) * Math.min(s, 5) + 0.02, life: rand(0.14, 0.4) * (hit ? 1.5 : 1), color: i % 3 ? 0xffd08a : 0xfff4de, end: 0xff7a2a,
+        bright: 1.7, glow: true, opaque: 0, soft: true, stretch: rand(10, 24), drag: 3.2, rise: -G * 0.5, grow: 0, fadeIn: 0, fadeOut: 0.6,
+      });
+    }
+    // Bulut: önce ateşin rengi, sonra kirli gri; merkez yoğun, kenarda topaklar kopar
+    const life = 9 * Math.max(q, 0.45);
+    for (let i = 0, n = q >= 1 ? 13 : q >= 0.7 ? 9 : 6; i < n; i++) {
+      const d = randDir();
+      const f = rand(0, 1) ** 1.6;
+      this.spawn(_bp.copy(pos).addScaledVector(d, rand(0.1, 1.1)), {
+        vel: d.multiplyScalar(rand(2, 11)).addScaledVector(vel, 0.02 + 0.15 * f), size: rand(0.9, 1.6) + rand(0.3, 0.6) * s, life: life * rand(0.7, 1.4),
+        color: 0xa87a58, end: i % 3 ? 0x9d9893 : 0x726c67, bright: 1.35, cool: rand(0.25, 0.6), tint: 0.12, grow: 2.7, rise: 0.4, drag: 3.6, alpha: 0.78, fadeIn: i % 3 ? 0.012 : 0.002, fadeOut: 0.5,
       });
     }
   }

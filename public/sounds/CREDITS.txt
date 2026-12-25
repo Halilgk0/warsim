@@ -4,11 +4,13 @@ WarSimBox ses kayıtları (Freesound.org)
 "Spotlight.aif" — reidmangan — CC0 1.0 — https://freesound.org/people/reidmangan/sounds/49013/
 "50cal 1.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76361/
 "50cal 2.wav" — Xatia — CC BY 3.0 — https://freesound.org/people/Xatia/sounds/76362/
+"Afterburner sound.wav" — StoneyJ — CC0 1.0 — https://freesound.org/people/StoneyJ/sounds/104883/
 "Nearby explosion with debris.wav" — juskiddink — CC BY 4.0 — https://freesound.org/people/juskiddink/sounds/108641/
 "Wind strong gusts in small hangar (int) pt1, HURRICANE THOMAS HITS DUBLIN (Snippet).wav" — Angel_Perez_Grandi — CC BY 4.0 — https://freesound.org/people/Angel_Perez_Grandi/sounds/108668/
 "santa - ho ho ho #1.wav" — canucklovingbrit — CC0 1.0 — https://freesound.org/people/canucklovingbrit/sounds/110641/
 "winter wind 01c.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117513/
 "roaring wind.aiff" — klangfabrik — CC0 1.0 — https://freesound.org/people/klangfabrik/sounds/117773/
+"Breaking the sound barrier" — thenudo — CC0 1.0 — https://freesound.org/people/thenudo/sounds/134829/
 "Desert at Night" — kangaroovindaloo — CC BY 4.0 — https://freesound.org/people/kangaroovindaloo/sounds/138288/
 "B-25 Mitchell Flyby" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142887/
 "Spitfire and B-17 Taxi by" — Fight2FlyPhoto — CC BY 3.0 — https://freesound.org/people/Fight2FlyPhoto/sounds/142897/
@@ -32,6 +34,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "Firing 25mm from LAVS during training" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162262/
 "50CaliberOnePigRoast2012.mp3" — kvgarlic — CC0 1.0 — https://freesound.org/people/kvgarlic/sounds/169170/
 "Spitfire 2 passes Military od.wav" — Cheeseheadburger — CC BY 4.0 — https://freesound.org/people/Cheeseheadburger/sounds/170477/
+"Sonic Boom" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182050/
 "Explosive 1 v1 [DOD 130303].flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182432/
 "Windy Explosion.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182797/
 "Artillery Shots.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/182822/
@@ -42,10 +45,12 @@ WarSimBox ses kayıtları (Freesound.org)
 "Ho ho ho, Merry Christmas!" — Intimidated — CC BY 4.0 — https://freesound.org/people/Intimidated/sounds/258227/
 "antiair.ogg" — PicassoCT — CC0 1.0 — https://freesound.org/people/PicassoCT/sounds/260939/
 "Sleigh Bells" — Zott820 — CC0 1.0 — https://freesound.org/people/Zott820/sounds/261006/
+"F16 takeoff 4.WAV" — Sandermotions — CC0 1.0 — https://freesound.org/people/Sandermotions/sounds/276296/
 "open rolling door 150328_0543 MS.wav" — klankbeeld — CC BY 4.0 — https://freesound.org/people/klankbeeld/sounds/315943/
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
 "Medium Thud 1" — sgrowe — CC0 1.0 — https://freesound.org/people/sgrowe/sounds/342535/
 "Radio transmission morse code @4606.2kHz Poland" — NebulousRoyale — CC0 1.0 — https://freesound.org/people/NebulousRoyale/sounds/343740/
+"Canadian CF-18 Vertical Climb with Afterburner" — lonemonk — CC BY 4.0 — https://freesound.org/people/lonemonk/sounds/349713/
 "Circuit Breaker Reverb.wav" — DCElliott — CC BY 3.0 — https://freesound.org/people/DCElliott/sounds/381447/
 "Air raid siren (Prague)" — nooly — CC0 1.0 — https://freesound.org/people/nooly/sounds/382611/
 "Metal Latch Latching 2" — deleted_user_7146007 — CC0 1.0 — https://freesound.org/people/deleted_user_7146007/sounds/383802/
@@ -58,6 +63,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "G07-03_4 Engine Prop Revs and Stops.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437847/
 "G07-06_B-17 4 Engine Prop Ambience.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437850/
 "G07-19_4 Engine Prop Steady Int or Ext Amb.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437863/
+"G08-04-F100 Jet Passes.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437867/
 "G08-23-Constant Jet Noise.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437886/
 "G08-27a-Jet Idle or Taxi.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437891/
 "G09-03_F-80 Jet Taxi By.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/437896/
@@ -69,6 +75,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "G43-14-25 Distant Explosions.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438693/
 "G56-28-Continuous Wind.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438883/
 "typewriter bell" — MasterNavigator — CC0 1.0 — https://freesound.org/people/MasterNavigator/sounds/444813/
+"R19-41-Rocket Fly By.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/479517/
 "Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482121/
 "Clean Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482122/
 "R12-02-Large Explosions.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/486018/
@@ -82,8 +89,10 @@ WarSimBox ses kayıtları (Freesound.org)
 "S20-46 On the receiving end of a 50 cal Browning machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675602/
 "S20-12 Distant cannon fire.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675613/
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
+"S33-17 V2 rocket fires.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675751/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/
+"hobby rocket blastoff" — reg7783 — CC0 1.0 — https://freesound.org/people/reg7783/sounds/730041/
 "Field atmosphere in Gizeux, Loire Valley, French countryside" — nomadas — CC0 1.0 — https://freesound.org/people/nomadas/sounds/731819/
 "Fireworks3" — vialgames — CC0 1.0 — https://freesound.org/people/vialgames/sounds/736643/
 "BLLTImpt-Samsung Galaxy Smartphone, CU_On Metal_Nicholas Judy_TDC" — designerschoice — CC BY 4.0 — https://freesound.org/people/designerschoice/sounds/835914/

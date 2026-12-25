@@ -98,7 +98,9 @@ export function findThreat(ac: Aircraft, world: World, contacts: Map<number, Fli
     const e = world.aircraftById(c.id);
     if (!e || !e.airborne || !e.armed || e.spec.role === 'bomber') continue;
     const d = e.pos.distanceTo(ac.pos);
-    if (d > 1600 || d >= bestD) continue;
+    // Güdümlü füzeli avcı 3 km arkada da tehdittir (füzesinin atış yeri orası)
+    const armedFar = d > 1600 && e.missileCount > 0;
+    if (d > (armedFar ? 3000 : 1600) || d >= bestD) continue;
     _to.subVectors(ac.pos, e.pos).divideScalar(Math.max(d, 1));
     const eAta = angleBetween(e.fwd, _to);
     const behindMe = ac.fwd.dot(_to) > 0.17;
@@ -109,6 +111,7 @@ export function findThreat(ac: Aircraft, world: World, contacts: Map<number, Fli
       const closing = e.speed * e.fwd.dot(_to) - ac.speed * ac.fwd.dot(_to);
       if (closing < 3) continue;
     }
+    if (armedFar && eAta > 10 * DEG) continue;
     if (eAta < 30 * DEG && behindMe && (e.brain.target === ac || eAta < 12 * DEG)) {
       best = e;
       bestD = d;

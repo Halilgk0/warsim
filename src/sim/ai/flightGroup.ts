@@ -8,9 +8,10 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { World } from '../world';
 import type { Airbase } from '../structures/airbase';
 import type { Sortie } from '../questNotes';
-import { MISSION_NAMES, type FlightTask, type MissionPlan } from './missions';
+import { MISSION_NAMES, fightsAir, type FlightTask, type MissionPlan } from './missions';
 import { formationSpacing, slotOffset, slotWorld } from './formation';
 import { isCrippled } from '../aircraft/damage';
+import { shotLooksGood } from './missiles';
 import { L, lower } from '../../i18n';
 import * as dm from '../dmath';
 import { nextSimId, rnd } from '../rng';
@@ -145,7 +146,7 @@ export class FlightGroup {
 
   isFighterFlight(): boolean {
     const l = this.members[0];
-    return !!l && l.spec.role === 'fighter';
+    return !!l && fightsAir(l.spec, this.plan.type);
   }
 
   /** Kol içindeki sırasına göre (liderler hariç), kanat adamının eleman lideri. */
@@ -317,7 +318,7 @@ export class FlightGroup {
         this.setPhase('egress', world, this.rtbReason);
       } else if (this.isFighterFlight() && p.type !== 'ferry') {
         const inFormation = alive.filter((m) => !m.brain.detached);
-        const armed = inFormation.filter((m) => m.ammoFrac > 0.15);
+        const armed = inFormation.filter((m) => m.ammoFrac > 0.15 || m.missileCount > 0);
         if (armed.length === 0 && inFormation.length > 0) {
           this.rtbReason = L('mühimmat bitti', 'out of ammo');
           this.setPhase('egress', world, this.rtbReason);
@@ -656,7 +657,7 @@ export class FlightGroup {
       const oid = m.brain.order;
       if (oid === null) continue;
       const e = world.aircraftById(oid);
-      if (!e || !e.airborne || e.team === this.team || ending || m.status !== 'flying' || m.brain.detached || m.ammoFrac <= 0.05) {
+      if (!e || !e.airborne || e.team === this.team || ending || m.status !== 'flying' || m.brain.detached || (m.ammoFrac <= 0.05 && m.missileCount === 0)) {
         m.brain.order = null;
         continue;
       }
@@ -686,7 +687,7 @@ export class FlightGroup {
     // Ateş etmeyen hedefte (yalnız Noel Baba, santa.ts) kollanacak bir şey yok: kanat adamı da saldırır
     const harmless = candidates.length > 0 && candidates.every((e) => !!e.santa);
     const coverWing = (m: Aircraft) => !harmless && p.doctrine === 'cover' && !!this.wingLeaderOf(m);
-    const shooters = alive.filter((m) => m.spec.role === 'fighter' && m.armed && (!coverWing(m) || ordered.has(m)));
+    const shooters = alive.filter((m) => fightsAir(m.spec, p.type) && m.armed && (!coverWing(m) || ordered.has(m)));
     // 1. Oyuncunun emri
     for (const [m, e] of ordered) if (shooters.includes(m)) give(m, e);
     // 2. Bağlılık (2026-11-18): yakın dövüşteki avcı hedefini düşürmeden bırakmaz. Eskiden her saniye baştan seçiliyor,
@@ -704,6 +705,8 @@ export class FlightGroup {
       // serbestçe seçer (bağlılık onu uyanmış aynı hedefe döndürüyordu; Bf 109 E – Hurricane 4'e 4 payı %58 → %46)
       if (d > 700 && m.brain.combat.phase !== 'attack') continue;
       if (d > COMMIT_RANGE || (counts.get(cur.id) ?? 0) >= 2) continue;
+      // Güdümlü füzesi olan avcı, hedefi yüzünü dönmüşken kuyruğunu gösteren başka düşmana geçer
+      if (d > 900 && m.missileCount > 0 && !shotLooksGood(m, cur) && candidates.some((e) => e !== cur && shotLooksGood(m, e))) continue;
       // Kurtarma: kendi hedefi atış mesafesinde değil (700 m ötesi) ve kimseye saldırmıyorken, bir dosta saldıran düşman
       // çok yakında (1,2 km içi) ve kendi hedefinden belirgin yakınsa
       if (d > 700 && !attacking(cur) && candidates.some((e) => e !== cur && attacking(e) && e.pos.distanceTo(m.pos) < Math.min(1200, d - 300))) continue;
@@ -735,6 +738,7 @@ export class FlightGroup {
         if (e.brain.target && protect.includes(e.brain.target)) k *= attacking(e) ? 0.55 : 0.75;
         if (e.id === p.targetAircraftId) k *= 0.55;
         if (m.brain.target === e) k *= 0.75;
+        if (m.missileCount > 0 && shotLooksGood(m, e)) k *= 0.45;
         _to.subVectors(e.pos, m.pos).divideScalar(Math.max(d, 1));
         add += (1 - m.fwd.dot(_to)) * 350;
         add += (counts.get(e.id) ?? 0) * 1300;

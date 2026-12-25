@@ -5,6 +5,7 @@ import { aaInNation, aaStarter } from './structures/aaWeapons';
 import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
+import { launchMissile, stepMissiles, type Missile } from './missiles';
 import { loadoutAllowed } from './aircraft/stores';
 import { fuelFlowAt } from './aircraft/aero';
 import { burnFuel, gearHeight, iasOf, stallSpeed, stepFlight } from './aircraft/flightModel';
@@ -13,7 +14,7 @@ import type { BeltDef } from './aircraft/ammo';
 import { updateTurrets } from './ai/gunner';
 import { canTouchDown, touchDown } from './ai/ops';
 import { FlightGroup, midPass, GUIDED_RESERVE } from './ai/flightGroup';
-import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
+import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
@@ -279,6 +280,9 @@ export type SimEvent =
   | { kind: 'hit'; pos: Vector3 }
   | { kind: 'groundHit'; pos: Vector3; water: boolean }
   | { kind: 'rocket'; pos: Vector3 }
+  /** Güdümlü füze raydan ayrıldı; harp başlığı patladı (hit: bir uçağın yakınında). */
+  | { kind: 'missileLaunch'; id: number; pos: Vector3; vel: Vector3 }
+  | { kind: 'missileBurst'; pos: Vector3; vel: Vector3; hit: boolean }
   | { kind: 'structureDestroyed'; id: number }
   /** Yılbaşı sürprizi (santa.ts): Noel Baba geldi, vuruldu (kıvılcım), hediye bıraktı, düşürüldü, sabah soluyor. */
   | { kind: 'santaArrive'; pos: Vector3 }
@@ -396,6 +400,8 @@ export class World implements SimCtx {
   readonly structures: Structure[] = [];
   bullets: Bullet[] = [];
   rockets: Rocket[] = [];
+  /** Havadaki güdümlü füzeler (missiles.ts). */
+  missiles: Missile[] = [];
   bombs: Bomb[] = [];
   parachutes: Parachute[] = [];
   /** Render katmanının tükettiği görsel olaylar. */
@@ -436,6 +442,7 @@ export class World implements SimCtx {
   }
   private acById = new Map<number, Aircraft>();
   private nextBombId = 1;
+  private missileSeq = 1;
   private nextPackageId = 1;
   /** Tekrarlanan görevler (standing.ts; kayda yazılır). */
   readonly standing: StandingOrder[] = [];
@@ -1881,7 +1888,7 @@ export class World implements SimCtx {
     if (!ac.airborne || (ops.mode === 'landing' && ops.stage !== 'hold' && ops.stage !== 'toIaf')) return 'landing';
     if (isCrippled(ac)) return 'damage';
     if (ac.brain.detached) return 'fuel';
-    if (ac.ammoFrac <= 0.15) return 'ammo';
+    if (ac.ammoFrac <= 0.15 && ac.missileCount === 0) return 'ammo';
     if (this.isBingo(ac, GUIDED_RESERVE)) return 'fuel';
     if (!e || this.instant(ac.team, 'supply')) return null;
     const home = this.airbaseById(ac.flight?.returnBaseId ?? ac.homeBaseId) ?? this.nearestAirbase(ac.team, ac.pos);
@@ -1968,7 +1975,7 @@ export class World implements SimCtx {
   /** Avcı kendi kolunda hava hedefi emri alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
   canOrder(ac: Aircraft): boolean {
     const fl = ac.flight;
-    return ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
+    return fightsAir(ac.spec, fl?.plan.type) && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
       && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
   }
 
@@ -2110,7 +2117,7 @@ export class World implements SimCtx {
       if (!base.inventory.includes(af)) base.inventory.push(af);
       const d = ac.damage;
       af.wear = clamp(1 - ac.hp / ac.hpMax + Math.max(...d.engines) * 0.5 + d.wings * 0.5 + d.controls * 0.3, 0, 1.5);
-      const rearm = ac.stores.loadout.bombCount || ac.stores.loadout.rocketCount ? 30 + ac.stores.loadout.mass * 0.02 : 0;
+      const rearm = ac.stores.loadout.bombCount || ac.stores.loadout.rocketCount || ac.stores.loadout.missileCount ? 30 + ac.stores.loadout.mass * 0.02 : 0;
       af.status = 'servicing';
       // Sandbox anında onarım: bakım, onarım ve yeniden silahlanma beklemez
       af.readyAt = this.instant(ac.team, 'repair') ? this.time : this.time + (50 + af.wear * 220 + rearm) * base.serviceMul;
@@ -2181,7 +2188,7 @@ export class World implements SimCtx {
    * Patlama parçacığının uçakta görünür izi: kıvılcım ve (büyük isabette) kopan küçük parçalar. Eskiden flak hasarı
    * uçakta hiç iz bırakmıyordu; oyuncu uçaksavarın hiçbir şeyi vurmadığını sanıyordu (2026-11-21).
    */
-  private markSplash(ac: Aircraft, dir: Vector3, heavy: boolean): void {
+  markSplash(ac: Aircraft, dir: Vector3, heavy: boolean): void {
     const at = dir.clone().normalize().multiplyScalar(-ac.spec.span * 0.15).add(ac.pos);
     this.events.push({ kind: 'hit', pos: at });
     if (heavy || rnd() < 0.35) {
@@ -2284,19 +2291,45 @@ export class World implements SimCtx {
         this.events.push({ kind: 'rocket', pos: pos.clone() });
       }
     }
+    if (b.fireMissile >= 0) this.fireMissile(ac, b.fireMissile);
+  }
+
+  /** Güdümlü füze atışı: sıradaki raydan, hedefe kilitli başlıkla. */
+  private fireMissile(ac: Aircraft, targetId: number): void {
+    const tgt = this.aircraftById(targetId);
+    const shot = tgt ? ac.takeMissile(!this.instant(ac.team, 'supply')) : null;
+    if (!tgt || !shot) return;
+    const [x, y, z] = shot.at;
+    // Modelde +x sol kanat: sağ = ileri × yukarı
+    _rt.crossVectors(ac.fwd, ac.upv);
+    const pos = ac.pos.clone().addScaledVector(_rt, -x).addScaledVector(ac.upv, y).addScaledVector(ac.fwd, z);
+    const m = launchMissile(this, ac, shot.def, tgt, pos);
+    ac.brain.ir.shotId = m.id;
+    ac.brain.ir.shotAt = this.time;
+    const km = (ac.pos.distanceTo(tgt.pos) / 1000).toFixed(1);
+    this.log(L(`${ac.callsign}: ${shot.def.short} ateşledi, hedef ${tgt.callsign} (${km.replace('.', ',')} km)`, `${ac.callsign}: ${shot.def.short} away at ${tgt.callsign} (${km} km)`), ac.team, 'combat');
+  }
+
+  nextMissileId(): number {
+    return this.missileSeq++;
+  }
+
+  missileById(id: number): Missile | undefined {
+    for (const m of this.missiles) if (m.id === id) return m;
+    return undefined;
   }
 
   /** İsabet: bileşen hasarı, yangın, düşürme kaydı. */
   hitAircraft(
     target: Aircraft, amount: number, caliber: Caliber, dir: Vector3, attacker: Aircraft | null, sourceName: string, sourceTeam: number,
-    belt: BeltDef | null = null, zone: HitZone | null = null,
+    belt: BeltDef | null = null, zone: HitZone | null = null, engine = -1,
   ): void {
     if (target.status !== 'flying') return;
     if (target.santa) {
       santaHit(this, target, amount * (belt?.air ?? 1), attacker, sourceTeam);
       return;
     }
-    const res = applyHit(target, amount * (belt?.air ?? 1), dir, caliber, belt, zone);
+    const res = applyHit(target, amount * (belt?.air ?? 1), dir, caliber, belt, zone, engine);
     target.lastHitTime = this.time;
     target.lastHitFrom = attacker?.id ?? null;
     target.lastHitTeam = sourceTeam;
@@ -2629,6 +2662,7 @@ export class World implements SimCtx {
     }
     this.updateBullets(dt);
     this.updateRockets(dt);
+    stepMissiles(this, dt);
     this.updateBombs(dt);
     this.updateFlak(dt);
     this.updateParachutes(dt);
@@ -2640,6 +2674,7 @@ export class World implements SimCtx {
     c.diveBrake = false;
     c.flaps = false;
     c.wep = false;
+    c.afterburner = false;
     c.rollRate = ac.spin;
     switch (ac.fallMode) {
       case 'glide':

@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import type { AircraftSpec, BombDef, GunSpec, Loadout, RocketDef, TurretSpec } from './specs';
+import type { AircraftSpec, BombDef, GunSpec, Loadout, MissileDef, RocketDef, TurretSpec } from './specs';
 import type { ThrustState } from './aero';
 import { Brain } from '../ai/brain';
 import type { FlightGroup } from '../ai/flightGroup';
@@ -8,7 +8,7 @@ import type { SantaState } from '../santa';
 import { BASE_MODS, type ModEffects } from '../mods';
 import { newDamage, type DamageState } from './damage';
 import { BELTS, type BeltDef, type BeltId } from './ammo';
-import { STORES, pylonsOf, type StoreDef } from './stores';
+import { STORES, missileSpot, pylonsOf, type StoreDef } from './stores';
 import { DEG, clamp } from '../../core/math';
 import * as dm from '../dmath';
 import { nextSimId, rnd } from '../rng';
@@ -26,6 +26,8 @@ export interface Controls {
   nCmd: number;
   throttle: number;
   diveBrake: boolean;
+  /** Hava freni (`AircraftSpec.airBrake`). */
+  airBrake: boolean;
   /** Yan kayış: inişte fazla hızı atmak için (sürüklemeyi artırır). */
   sideslip: boolean;
   /** Yerde tekerlek freni. */
@@ -115,13 +117,15 @@ export class Aircraft {
   n = 1;
   rollRate = 0;
   readonly controls: Controls = {
-    rollRate: 0, nCmd: 1, throttle: 0.8, diveBrake: false, sideslip: false, brake: false, flaps: false, wep: false, afterburner: false,
+    rollRate: 0, nCmd: 1, throttle: 0.8, diveBrake: false, airBrake: false, sideslip: false, brake: false, flaps: false, wep: false, afterburner: false,
   };
   readonly engine: ThrustState = { throttle: 0.8, spool: 0.8, wep: false, afterburner: false };
   /** Şamandıralı karbüratörde eksi G sonrası motorun sustuğu kalan süre (s). */
   carbCut = 0;
   /** Pilotun önceki adımdaki yön hatası (rad; −1 = yok): nişan takibinde sönümleme için. */
   pilotTheta = -1;
+  /** Art yakıcı kararı (ai/burner.ts): pilotun yaktığı an, yakıtın dövüşe (ok) ve yolda koşmaya (spare) yetip yetmediği, kalkışın son anı (lift). */
+  readonly burner = { on: false, since: -1e9, checked: -1e9, ok: false, spare: false, lift: -1e9 };
   /** Kullanılan acil güç süresi (s). */
   wepTime = 0;
   readonly mods: ModEffects;
@@ -318,6 +322,36 @@ export class Aircraft {
     return n;
   }
 
+  /** Kalan güdümlü füze. */
+  get missileCount(): number {
+    let n = 0;
+    for (const s of this.stores.slots) if (s.store.kind === 'missile') n += s.n;
+    return n;
+  }
+
+  /** Sıradaki güdümlü füzenin türü (yoksa null). */
+  get missileDef(): MissileDef | null {
+    for (const s of this.stores.slots) if (s.store.kind === 'missile' && s.n > 0) return s.store.missile ?? null;
+    return null;
+  }
+
+  /**
+   * Sıradaki güdümlü füzeyi raydan al: türü ve raydaki yeri (gövde ekseni: +x sol, +y yukarı, +z ileri). Sondan başlar: çizimde kalan
+   * adet kadar füze baştan gösterilir (render/models.ts hardpointSlots), ikisi aynı sırayı kullanır. spend: sandbox ikmalinde eksilmez.
+   */
+  takeMissile(spend = true): { def: MissileDef; at: readonly [number, number, number] } | null {
+    for (const s of this.stores.slots) {
+      if (s.store.kind !== 'missile' || s.n <= 0 || !s.store.missile) continue;
+      const i = s.n - 1;
+      if (spend) s.n--;
+      const h = this.spec.hardpoints.find((x) => x.id === s.hp);
+      const side = s.side ?? (i % 2 ? 1 : -1);
+      const at = h ? missileSpot(this.spec, h, s.side ? i * 2 + (s.side > 0 ? 1 : 0) : i) : ([side * 2, -0.5, 0] as const);
+      return { def: s.store.missile, at };
+    }
+    return null;
+  }
+
   /** Dış tank takılı mı. */
   get hasTank(): boolean {
     return this.stores.slots.some((s) => s.store.kind === 'tank' && s.n > 0);
@@ -375,8 +409,13 @@ export class Aircraft {
   }
 
   /** Mermisi kalan silah var mı. */
-  get armed(): boolean {
+  get gunArmed(): boolean {
     return this.gunAmmo.some((a) => a > 0);
+  }
+
+  /** Hava hedefine atacak silahı var mı (top ya da güdümlü füze). */
+  get armed(): boolean {
+    return this.gunArmed || this.missileCount > 0;
   }
 
   /** Kalan ateş gücü oranı (hasar × mermi ağırlıklı). */
