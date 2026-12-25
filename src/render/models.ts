@@ -14159,6 +14159,7 @@ function defineModel(key: string): ModelDef {
         markY: 0.16,
         markR: 0.39,
         wingMark: [3.85, 0.42],
+        wingMarkTurn: 35,
         finMarkY: 9,
         lights: [
           { p: [5.9, -0.302, -3.55], kind: 'red' },
