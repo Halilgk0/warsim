@@ -14,6 +14,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Brain } from './brain';
 import { irSignal, lockRange, missileRange, sunDirection } from '../missiles';
+import { jetClimb } from './intercept';
 import { groundLevel } from '../terrain';
 import { DEG, angleBetween, clamp } from '../../core/math';
 import { L } from '../../i18n';
@@ -198,7 +199,11 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
   _aim.y -= R > 2500 ? 140 : 40;
   _aim.y = Math.max(_aim.y, groundLevel(tgt.pos.x, tgt.pos.z) + 260);
   if (R < open * 1.15) cmd.dir.copy(_los);
-  else cmd.dir.subVectors(_aim, ac.pos).normalize();
+  else {
+    cmd.dir.subVectors(_aim, ac.pos).normalize();
+    // Üstteki hedefe tırmanış hızını koruyarak: dik çekince Mach 0,3'e düşüp hedefi kaçırıyordu
+    if (ac.spec.climbRun) jetClimb(cmd.dir, ac, _aim.y);
+  }
   cmd.maxG = Math.min(ac.spec.nMax * 0.8, 5);
   cmd.liftUse = 0.85;
   cmd.throttle = R > open ? 1 : clamp(0.8 - (closure - 40) * 0.012, 0.35, 1);

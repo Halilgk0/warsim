@@ -298,17 +298,18 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
 // yok (Fleet Air Arm jetleri, 1950'ler). ABD'nin 1942 ortasına dek arması (us42): mavi disk, beyaz yıldız, kırmızı merkez, yan çubuk yok
-// (B-17E, 1941–42). ABD'de kanat yıldızı yalnız sol kanadın üstünde ve sağ kanadın altında (us, us42, us47; skin.ts).
-// 14 Ocak 1947'den sonra (us47) çubukların ortasında kırmızı şerit: ikinci nesil ABD jetleri.
-export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn', f9f: 'us47', f84f: 'us47', a4: 'us47', f100: 'us47', f8u: 'us47' };
+// (B-17E, 1941–42). ABD'de kanat yıldızı yalnız sol kanadın üstünde ve sağ kanadın altında (us, us42, us47, us47n; skin.ts).
+// 14 Ocak 1947'den sonra (us47) çubukların ortasında kırmızı şerit: ikinci nesil ABD jetleri. Donanmanın parlak
+// deniz mavisi boyasında (us47n) armanın mavisi ayrıca boyanmazdı: yalnız beyaz yıldız ve şeritli çubuklar görünür.
+export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn', f9f: 'us47n', f84f: 'us47', a4: 'us47', f100: 'us47', f8u: 'us47' };
 
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {

@@ -234,11 +234,11 @@ export function gearHeight(spec: AircraftSpec): number {
   // F-84F: düz duruşta tekerlerin altı model ekseninin (hava girişinin ortası) 1,72 m altında
   if (spec.id === 'f84f') return 1.72;
   // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
-  if (spec.id === 'a4b') return 2.05;
+  if (spec.id === 'a4b') return 2.42;
   // F-100D
   if (spec.id === 'f100d') return 1.85;
   // F8U-2
-  if (spec.id === 'f8u2') return 1.75;
+  if (spec.id === 'f8u2') return 1.82;
   if (spec.id === 'me262' || spec.id === 'me262u4') return 1.88;
   // Kikka: yan görüntülerde gövde ekseni yerden 1,48 m (burun tekeri 0,4 m)
   if (spec.id === 'kikka') return 1.48;
@@ -274,7 +274,7 @@ export function machOf(ac: Aircraft): number {
 }
 
 /** Dış yüklerin parazit sürüklemeye etkisi. */
-function storesDrag(ac: Aircraft): number {
+export function storesDrag(ac: Aircraft): number {
   return ac.storesDrag;
 }
 

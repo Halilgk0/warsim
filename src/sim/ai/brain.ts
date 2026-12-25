@@ -17,6 +17,7 @@ import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { burnerControl } from './burner';
 import { missileBreak, newIrState, watchMissiles } from './missiles';
+import { jetClimb, newSternState, sternTurn } from './intercept';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
@@ -96,6 +97,8 @@ export class Brain {
   fireMissile = -1;
   /** Güdümlü füze: ton, yoldaki füzem, bana gelen füze (ai/missiles.ts). */
   readonly ir = newIrState();
+  /** Karşıdan gelen hedefin arkasına dolanma (ai/intercept.ts). */
+  readonly stern = newSternState();
   /** Koldan koptu (hasar, yakıt): tek başına üsse dönüyor. */
   detached = false;
   /** Vurulduysa mürettebatın paraşütle atlayacağı zaman. */
@@ -501,6 +504,7 @@ export class Brain {
         const gci = this.gciVector(ac, fl, world, center, p.patrolRadius * 2.5);
         if (gci) {
           headingWithAlt(cmd.dir, ac, gci.x - ac.pos.x, gci.z - ac.pos.z, Math.max(gci.y + 300, ac.pos.y - 300));
+          if (s.climbRun) jetClimb(cmd.dir, ac, gci.y + 300);
           cmd.speed = s.vMax * 0.9;
           // Art yakıcılı önleyici temasa koşar (6 km'den uzakken)
           cmd.afterburner = cmd.burnerDash = gci.distanceToSquared(ac.pos) > 6000 * 6000;
@@ -535,18 +539,26 @@ export class Brain {
           this.status = L(`Arama: ${name} ${Math.round(age)} sn'dir görülmedi`, `Searching: ${name} not seen for ${Math.round(age)} s`);
           break;
         }
+        // Dönüşten çevrilen kol geriye dönerken irtifasını korur: hedef biraz alçaktaysa burnunu altından geçirip (split-S)
+        // 2,5 km kaybediyor, düşmanın altına düşüyordu
+        const src = age < 3 ? '' : age < 20 ? L(' · radar/gözcü izi', ' · radar/observer track') : L(` · son iz ${Math.round(age)} sn önce`, ` · last track ${Math.round(age)} s ago`);
+        // 2. nesil ya da füzeli jet, karşıdan gelen bombardıman uçağının yanından açılıp arkasına dolanır (ai/intercept.ts)
+        if ((s.climbRun || ac.missileCount > 0) && fl.track.role !== 'fighter' && !fl.guided && R < 34000 && R > 1500 &&
+          sternTurn(ac, p.targetAircraftId ?? -1, _p, fl.track.vel, 2600, this.stern, cmd)) {
+          cmd.afterburner = cmd.burnerDash = true;
+          this.status = `${L('Önleme: hedefin arkasına dolanıyor', 'Intercept: swinging in behind the target')} ${name} (${(R / 1000).toFixed(1)} km)${src}`;
+          break;
+        }
         // Kesişme: hedefin ileride olacağı yere (iz tazeyse)
         const tgo = Math.min(R / Math.max(ac.speed + 40, 60), age < 8 ? 60 : 20);
         _p.addScaledVector(fl.track.vel, tgo);
-        // Dönüşten çevrilen kol geriye dönerken irtifasını korur: hedef biraz alçaktaysa burnunu altından geçirip (split-S)
-        // 2,5 km kaybediyor, düşmanın altına düşüyordu
         const turning = fl.guided && (_p.x - ac.pos.x) * ac.fwd.x + (_p.z - ac.pos.z) * ac.fwd.z < horiz * 0.5;
         headingWithAlt(cmd.dir, ac, _p.x - ac.pos.x, _p.z - ac.pos.z, turning ? Math.max(_p.y + 300, ac.pos.y + 100) : _p.y + 300);
+        if (s.climbRun && !turning) jetClimb(cmd.dir, ac, _p.y + 300);
         cmd.throttle = 1;
         cmd.speed = null;
         cmd.maxG = 3;
         cmd.afterburner = cmd.burnerDash = R > 6000 && !turning;
-        const src = age < 3 ? '' : age < 20 ? L(' · radar/gözcü izi', ' · radar/observer track') : L(` · son iz ${Math.round(age)} sn önce`, ` · last track ${Math.round(age)} s ago`);
         this.status = `${L('Önleme', 'Intercept')}: ${name} (${(R / 1000).toFixed(1)} km)${src}`;
         break;
       }
