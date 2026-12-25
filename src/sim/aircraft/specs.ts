@@ -2557,7 +2557,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
-  f9f2: [13600, 0.86], f84f: [14000, 0.86], a4b: [14600, 0.83],
+  f9f2: [13600, 0.87], f84f: [14000, 0.86], a4b: [14600, 0.83],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f100d: [15240, 0.85], f8u2: [17680, 0.6],
 };
