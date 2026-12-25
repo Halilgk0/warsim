@@ -8,6 +8,9 @@
 // - Silahlar (guns.ts): her silah ailesi kendi gerçek atış hızında ve namlu sayısıyla; yavaş toplar tek tek. Seri bitince yankı.
 // - Uçaksavar: hafif toplar seri, 37–40 mm tek tek, 85–128 mm ağır top; havada şarapnel patlaması.
 // - İzlenen uçağın yanından geçen düşman mermisi vızıldar; isabet metal sesi.
+// - Ses üstü (2026-12-25, updateShock): sesinden hızlı gelen uçak duyulmaz; Mach konisi dinleyicinin üstünden geçince patlama ve
+//   ardından motorun gürlemesi gelir. İzlenen uçak ses duvarını geçerken de patlama duyulur. Art yakıcı ateşlenince güm sesi.
+// - Füze (2026-12-25): raydan çıkışta ateşleme, kameranın yakınından geçişte hışırtı, harp başlığının patlaması.
 // - Ortam (ambience.ts): yere yakın bakarken gündüz, gece, kış, çöl ve deniz; yüksekte rüzgâr; uzaktan bakarken savaşın gürlemesi.
 // Yeni kayıtlar türü ilk duyulunca yüklenir, iki dakika duyulmayan bırakılır; yüklenmemişse eski döngüler çalar.
 
@@ -17,6 +20,7 @@ import type { Aircraft } from '../sim/aircraft/aircraft';
 import { AA_WEAPONS } from '../sim/structures/aaWeapons';
 import { mapById } from '../sim/maps';
 import { terrainMap, groundLevel } from '../sim/terrain';
+import { soundSpeed } from '../sim/atmosphere';
 import { worldHour, sunAt } from '../render/atmosphere';
 import { settings } from '../ui/settings';
 import { winterOn } from '../ui/xmas';
@@ -43,7 +47,15 @@ const _w = new THREE.Vector3();
 const _p = new THREE.Vector3();
 
 const flybySound = (ac: Aircraft): SoundId =>
-  ac.spec.engine.kind === 'jet' ? 'fly_jet' : ac.spec.engines > 1 ? 'fly_bomber' : ac.spec.engine.kind === 'radial' ? 'fly_radial' : 'fly_inline';
+  (ac.engine.flame ?? 0) > 0.3 && sound.sample('fly_ab') ? 'fly_ab'
+  : ac.spec.engine.kind === 'jet' ? 'fly_jet' : ac.spec.engines > 1 ? 'fly_bomber' : ac.spec.engine.kind === 'radial' ? 'fly_radial' : 'fly_inline';
+
+/** Uçağın ses dalgalarına göre durumu: heard = sesi dinleyiciye ulaşıyor (ses altında ya da Mach konisinin içinde). */
+interface Shock {
+  heard: boolean;
+  /** Ses duvarının üstünde (izlenen uçak: geçiş anı). */
+  over: boolean;
+}
 
 interface GunGroup {
   fam: GunFam;
@@ -73,6 +85,10 @@ export class BattleSound {
   /** Yakın geçişi çalınan uçaklar: tekrar çalınabileceği an (bağlam saati). */
   private readonly flybys = new Map<number, number>();
   private flybyEnds: number[] = [];
+  /** Jetlerin ses üstü durumu (updateShock). */
+  private readonly shocks = new Map<number, Shock>();
+  /** Geçiş sesi çalınan füzeler. */
+  private readonly passed = new Set<number>();
   private readonly airflow = new AirflowVoice();
   private readonly amb = new AmbienceBeds();
   /** Noel Baba'nın kızağı (sleigh.ts): geyiklerin toynakları, çıngıraklar, ho ho ho. */
@@ -117,6 +133,8 @@ export class BattleSound {
     this.guns.clear();
     this.flybys.clear();
     this.flybyEnds = [];
+    this.shocks.clear();
+    this.passed.clear();
   }
 
   /**
@@ -152,11 +170,13 @@ export class BattleSound {
     this.lastWorldTime = w.time;
     this.frameNo++;
     if (this.ear.zoomGain > 0) {
+      this.updateShock(w, visible, listener);
       this.updateEngines(w, visible);
       this.updateGuns(w, visible, since);
       if (timeScale <= 2) {
         this.updateFlybys(w, visible, listener, timeScale);
         this.updateWhiz(w, listener);
+        this.updateMissilePass(w, timeScale);
       }
     } else if (this.engines.size || this.guns.size) this.stopVoices();
     this.sleigh.update(w.aircraft.find((a) => a.santa && a.status === 'flying' && visible(a)) ?? null, this.ear, timeScale);
@@ -189,6 +209,8 @@ export class BattleSound {
     if (this.askedAt.has(key)) return;
     this.askedAt.set(key, sound.ctx!.currentTime);
     wantEngine(ac.spec);
+    if (ac.spec.supersonic) this.need('boom', () => void sound.want(['boom', 'boom_near']));
+    if (ac.missileCount > 0) this.need('missile', () => void sound.want(['missile', 'missile_by']));
     const groups = this.groupsOf(ac, true);
     ac.turrets.forEach((t) => {
       const fam = gunFamOf(t.gun);
@@ -235,6 +257,79 @@ export class BattleSound {
     this.env.desert = mapById(terrainMap.id).biome === 'desert';
   }
 
+  /**
+   * Ses üstü jetler: M > 1'de ses uçağın arkasındaki koninin (yarım açısı asin 1/M) içinde kalır. Koni dinleyiciye varana dek uçak
+   * duyulmaz; vardığı anda ses patlaması, sesin geldiği yönden (uçağın o anki yerinden değil, sesi çıkardığı noktadan). Dinleyici
+   * yakın görünümde kamera, uzaktan bakışta bakılan yerdir. İzlenen uçakla birlikte giden kamera koniye girip çıkmaz: onda patlama
+   * ses duvarını geçtiği an (buhar konisiyle birlikte).
+   */
+  private updateShock(w: World, visible: (ac: Aircraft) => boolean, listener: Aircraft | null): void {
+    const mic = this.ear.camDist < 4000 ? this.ear.camPos : this.ear.pos;
+    const now = sound.ctx!.currentTime;
+    for (const ac of w.aircraft) {
+      if (ac.spec.engine.kind !== 'jet') continue;
+      if (ac.status !== 'flying') {
+        this.shocks.delete(ac.id);
+        continue;
+      }
+      const M = ac.speed / soundSpeed(ac.pos.y);
+      let st = this.shocks.get(ac.id);
+      if (M < 0.95) {
+        if (st) {
+          st.over = false;
+          st.heard = true;
+        }
+        continue;
+      }
+      if (!sound.sample('boom')) this.need('boom', () => void sound.want(['boom', 'boom_near']));
+      else {
+        this.used.set('boom', now);
+        this.used.set('boom_near', now);
+      }
+      let heard = true;
+      let along = 0;
+      let off = 0;
+      if (M > 1.005 && ac !== listener) {
+        // Dinleyici uçağın kaç metre gerisinde (along) ve uçuş çizgisinin ne kadar yanında (off)
+        _p.subVectors(mic, ac.pos);
+        ac.velocity(_v).normalize();
+        along = -_p.dot(_v);
+        off = Math.sqrt(Math.max(0, _p.lengthSq() - along * along));
+        // Koninin içi: off < along · tan(asin 1/M) = along / √(M² − 1)
+        heard = along > off * Math.sqrt(M * M - 1) - (st?.heard ? 40 : 0);
+      }
+      const over = M > (st?.over ? 0.97 : 1);
+      if (!st) {
+        this.shocks.set(ac.id, { heard, over });
+        continue;
+      }
+      if (visible(ac)) {
+        if (ac === listener) {
+          if (over && !st.over) this.boom(ac.pos, 60, 1);
+        } else if (heard && !st.heard) {
+          // Şimdi duyulan patlamanın çıktığı nokta: ses uçuş çizgisinden 90° − μ açıyla ayrılır
+          _w.copy(ac.pos).addScaledVector(_v, -along - (M > 1.005 ? off / Math.sqrt(M * M - 1) : 0));
+          this.boom(_w, _w.distanceTo(mic), 1);
+        }
+      }
+      st.heard = heard;
+      st.over = over;
+    }
+    if (this.shocks.size > 60) for (const id of this.shocks.keys()) if (!w.aircraftById(id)) this.shocks.delete(id);
+  }
+
+  /** Ses patlaması: p sesin çıktığı yer, r dinleyiciye uzaklığı (m). Yakından geçende ardından motorun gürlemesi de vardır. */
+  private boom(p: THREE.Vector3, r: number, level: number): void {
+    const h = this.ear.hear(p, h0(), 0);
+    if (!h || r > 30000) return;
+    const near = r > 60 && r < 1400;
+    const gain = Math.min(1, h.gain * level * 1.7 * Math.pow(1500 / (r + 1500), 0.35));
+    sound.play(near ? 'boom_near' : 'boom', 'world', {
+      gain, rate: 0.94 + Math.random() * 0.1, lowpass: Math.max(900, h.lowpass), pan: h.pan * 0.7, reverb: Math.max(0.25, h.reverb), important: true,
+    });
+    this.amb.note(0.8);
+  }
+
   private updateEngines(w: World, visible: (ac: Aircraft) => boolean): void {
     const ctx = sound.ctx!;
     const now = ctx.currentTime;
@@ -242,7 +337,13 @@ export class BattleSound {
     for (const ac of w.aircraft) {
       // Noel Baba'nın kızağının motoru yok (sim/santa.ts; sesi sleigh.ts)
       if (ac.status !== 'flying' || ac.santa || !visible(ac)) continue;
-      const h = this.ear.hear(ac.pos, h0());
+      // Ses üstünde yaklaşan uçak: sesi henüz ulaşmadı
+      if (this.shocks.get(ac.id)?.heard === false) {
+        this.ask(ac);
+        continue;
+      }
+      // Art yakıcı daha uzaktan duyulur
+      const h = this.ear.hear(ac.pos, h0(), 1 + 0.6 * (ac.engine.flame ?? 0));
       if (!h) continue;
       this.ask(ac);
       cand.push({ ac, h, score: h.gain * (ac.spec.engines > 1 ? 1.4 : 1) * (ac.onGround ? 0.6 : 1) });
@@ -272,6 +373,15 @@ export class BattleSound {
       if (beat) beats++;
       v.setBeat(beat);
       v.update(h, this.ear);
+      if (ac.spec.engine.abKn) {
+        const lit = (ac.engine.flame ?? 0) > 0.04;
+        if (lit && !v.lit) {
+          sound.play('ab_light', 'world', {
+            gain: Math.min(1, h.gain * 1.6), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
+          });
+        }
+        v.lit = lit;
+      }
       if (!v.fallback) for (const id of engineIds(ac.spec)) this.used.set(id, now);
     }
     for (const [id, v] of this.engines) {
@@ -388,6 +498,8 @@ export class BattleSound {
     const cam = ear.camPos;
     for (const ac of w.aircraft) {
       if (ac === listener || ac.status !== 'flying' || ac.onGround || ac.santa || !visible(ac)) continue;
+      // Ses üstünde geçen jetin sesi patlamasıyla gelir (updateShock)
+      if (this.shocks.get(ac.id)?.over) continue;
       if ((this.flybys.get(ac.id) ?? 0) > now) continue;
       _p.subVectors(ac.pos, cam);
       ac.velocity(_v).sub(this.camVel);
@@ -459,6 +571,43 @@ export class BattleSound {
     }
   }
 
+  /** Kameranın 220 m yakınından geçecek füze: gerçek bir roket geçişi, en gürültülü anı en yakın ana denk (yakın görünümde). */
+  private updateMissilePass(w: World, timeScale: number): void {
+    if (!w.missiles.length) {
+      if (this.passed.size) this.passed.clear();
+      return;
+    }
+    if (this.ear.camDist > 2500) return;
+    const now = sound.ctx!.currentTime;
+    for (const m of w.missiles) {
+      if (m.t < 0.7 || this.passed.has(m.id)) continue;
+      _p.subVectors(m.pos, this.ear.camPos);
+      _v.subVectors(m.vel, this.camVel);
+      const vv = _v.lengthSq();
+      if (vv < 60 * 60) continue;
+      const tc = -_p.dot(_v) / vv;
+      if (tc <= 0 || tc > 0.9) continue;
+      _w.copy(_p).addScaledVector(_v, tc);
+      if (_w.length() > 220) continue;
+      this.passed.add(m.id);
+      const smp = sound.sample('missile_by');
+      if (!smp) {
+        this.need('missile', () => void sound.want(['missile', 'missile_by']));
+        continue;
+      }
+      this.used.set('missile_by', now);
+      const h = this.ear.hear(_w.add(this.ear.camPos), h0(), 0);
+      if (!h) continue;
+      const real = tc / timeScale;
+      const lead = smp.peak - smp.loopStart;
+      _w.copy(_p).addScaledVector(_v, tc + 0.8).add(this.ear.camPos);
+      sound.play('missile_by', 'world', {
+        gain: Math.min(1, h.gain * 1.4), rate: 1.05 + Math.random() * 0.1, offset: Math.max(0, lead - real), when: now + Math.max(0, real - lead),
+        pan: h.pan, panTo: this.ear.hear(_w, h0(), 0)?.pan ?? h.pan, panAt: now + real + 0.8, reverb: 0.1, important: true,
+      });
+    }
+  }
+
   /** Uzak gürleme için savaşın yoğunluğu: kulağın çevresindeki (ekrandaki) patlamalar. */
   private noteActivity(e: SimEvent, pos: THREE.Vector3): void {
     const ear = this.ear;
@@ -514,6 +663,17 @@ export class BattleSound {
         }
         case 'rocket':
           sound.play('rocket', 'world', { ...base, gain: h.gain, when: now });
+          break;
+        case 'missileLaunch': {
+          const own = !!sound.sample('missile');
+          if (own) this.used.set('missile', now);
+          else this.need('missile', () => void sound.want(['missile', 'missile_by']));
+          sound.play(own ? 'missile' : 'rocket', 'world', { ...base, gain: h.gain * 1.25, rate: 0.95 + Math.random() * 0.1 });
+          break;
+        }
+        case 'missileBurst':
+          // Küçük harp başlığı: kısa ve keskin
+          sound.play('expl_air', 'world', { ...base, gain: h.gain * (e.hit ? 0.8 : 0.55), rate: 1.12 + Math.random() * 0.14 });
           break;
         case 'structureDestroyed':
           sound.play('expl_huge', 'world', { ...base, gain: h.gain });

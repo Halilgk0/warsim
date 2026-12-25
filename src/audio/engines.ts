@@ -7,6 +7,8 @@
 //   uğultu (en yakın iki uçakta). Dört motorlu ağır bombardıman için ayrı uğultu kaydı (varsa).
 // - Yön: jet arkasından gürler (boğuk, gür), önünden ince ve kısık; pervaneli yandan biraz gür, arkadan boğuk.
 // - İzlenen uçakta hava akımı (hızla artar).
+// - Art yakıcı (2026-12-25): yandıkça üstüne binen ayrı bir gürleme (gerçek F-4 ve F-16 kalkışlarından); arkadan çok gür, önden kısık.
+//   Ateşlendiği andaki güm sesini battle.ts çalar.
 // Yeni kayıtlar yüklenmemişse eski dört döngüye (eng_inline …) düşer.
 
 import * as THREE from 'three';
@@ -21,7 +23,7 @@ export function engineFamOf(s: AircraftSpec): EngFam {
   const n = s.engine.name;
   if (s.engine.kind === 'jet') {
     if (/Jumo 004|BMW 003|RD-10|RD-20|Ne-20/.test(n)) return 'jet_ax0';
-    if (/Derwent|Nene|Goblin|J33|VK-1/.test(n)) return 'jet_cf';
+    if (/Derwent|Nene|Goblin|J33|J42|J48|VK-1/.test(n)) return 'jet_cf';
     return 'jet_ax';
   }
   if (s.engine.kind === 'inline') return /Daimler|DB \d|Jumo 21|Ha-40/.test(n) ? 'db' : 'merlin';
@@ -43,6 +45,7 @@ export function engineIds(s: AircraftSpec): SoundId[] {
   const f = engineFamOf(s);
   const ids: SoundId[] = [LO[f], HI[f]];
   if (s.engine.kind !== 'jet' && s.engines >= 3) ids.push('eng_bomber4');
+  if (s.engine.abKn) ids.push('eng_ab', 'ab_light', 'fly_ab');
   return ids;
 }
 
@@ -137,6 +140,10 @@ export class EngineVoice {
   /** Çok motorlu pervanelide hafif farklı devirdeki ikinci motor kümesi (dalgalı uğultu). */
   private beat: LoopVoice | null = null;
   private siren: LoopVoice | null = null;
+  /** Art yakıcının gürlemesi (yalnız yanarken). */
+  private ab: LoopVoice | null = null;
+  /** Art yakıcı yanıyor (battle.ts ateşlendiği anı bundan bulur). */
+  lit: boolean;
   private readonly level: number;
   private readonly baseRate: number;
   private readonly jet: boolean;
@@ -165,6 +172,7 @@ export class EngineVoice {
     const s = ac.spec;
     const fam = engineFamOf(s);
     this.jet = s.engine.kind === 'jet';
+    this.lit = (ac.engine.flame ?? 0) > 0.04;
     const dest = sound.bus('world')!;
     const rev = sound.reverbIn;
     const heavy = !this.jet && s.engines >= 3 ? sound.sample('eng_bomber4') : null;
@@ -207,7 +215,7 @@ export class EngineVoice {
     const sputter = worst > 0.4 && Math.random() < worst * 0.15 ? 0.35 : 1;
     const now = this.ctx.currentTime;
     const duck = now < this.duckFrom || now >= this.duckUntil ? 1 : 1 - 0.8 * Math.min(1, (now - this.duckFrom) / 1.5);
-    const boost = ac.engine.wep || ac.engine.afterburner ? 1.15 : 1;
+    const boost = ac.engine.wep ? 1.15 : 1;
     // Yön: c = 1 kulak önde, −1 arkada
     const c = ear.facing(ac.pos, ac.fwd);
     let dir: number;
@@ -234,6 +242,7 @@ export class EngineVoice {
       this.hi.set(h, lvl * Math.sin(k * Math.PI / 2 + 0.15), rate, lpMul);
     } else this.hi.set(h, lvl, rate, lpMul);
     if (this.beat) this.beat.set(h, lvl * 0.7, rate * (1 + this.detune), lpMul * 0.9);
+    this.burner(h, duck, c, dop);
     if (this.siren) {
       // Dalışa geçince açılır, hızlandıkça yükselir ve tizleşir (pervane rüzgârıyla dönen siren)
       const diving = ac.fwd.y < -0.5 ? clamp((ac.speed - 60) / 70, 0, 1) : 0;
@@ -241,11 +250,30 @@ export class EngineVoice {
     }
   }
 
+  /** Art yakıcı katmanı: alevin gücüyle açılır, sönünce kısılıp kapanır. c: 1 kulak önde, −1 arkada. */
+  private burner(h: Hearing, duck: number, c: number, dop: number): void {
+    const fl = this.ac.engine.flame ?? 0;
+    if (fl <= 0.02) {
+      this.ab?.stop(0.25);
+      this.ab = null;
+      return;
+    }
+    if (!this.ab) {
+      const smp = sound.sample('eng_ab');
+      if (!smp) return;
+      this.ab = new LoopVoice(this.ctx, smp, sound.bus('world')!, sound.reverbIn, 0.25, 0.06);
+    }
+    // Gürleme egzozun arkasına ve yanına yayılır; önden kısık ve boğuk
+    const dir = 0.45 + 0.4 * (1 - Math.max(0, c)) + 0.45 * Math.max(0, -c);
+    this.ab.set(h, this.level * 1.45 * Math.pow(fl, 0.7) * dir * duck, this.tune * (0.93 + 0.07 * fl) * dop, this.tone * (c > 0 ? 1 - 0.4 * c : 1));
+  }
+
   stop(): void {
     this.hi.stop();
     this.lo?.stop();
     this.beat?.stop();
     this.siren?.stop();
+    this.ab?.stop();
   }
 }
 

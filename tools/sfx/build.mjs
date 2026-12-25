@@ -328,6 +328,80 @@ flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
   save('rocket', levelPeak(fade(mix(2.05, [[levelPeak(ig, 0), 0, 1], [levelPeak(roar, 0), 0.12, 0.35]]), 0.003, 0.6), -2), { src: [840511, 854469], kbps: 80 });
 }
 
+// ---------------------------------------------------------------- ikinci nesil jetler (2026-12-25): art yakıcı, ses patlaması, füze
+/** Kaydın birkaç bölümü uç uca (eşit düzeyde, xf sn'lik geçişle): tek başına döngüye yetmeyen kısa bölümler birleşir. */
+function joined(id, parts, o = {}) {
+  const xf = o.xf ?? 0.25;
+  const segs = parts.map(([a, b]) => levelRms(biquad(cut(load(id), a, b), 'hp', o.hp ?? 40), -18));
+  const X = Math.round(xf * SR);
+  const y = new Float32Array(segs.reduce((n, s) => n + s.length, 0) - X * (segs.length - 1));
+  let at = 0;
+  segs.forEach((s, k) => {
+    for (let i = 0; i < s.length; i++) {
+      const a = k > 0 && i < X ? Math.sin((i / X) * (Math.PI / 2)) : 1;
+      const b = k < segs.length - 1 && i >= s.length - X ? Math.cos(((i - (s.length - X)) / X) * (Math.PI / 2)) : 1;
+      y[at + i] += s[i] * a * b;
+    }
+    at += s.length - X;
+  });
+  return y;
+}
+{
+  // Art yakıcı döngüsü: gerçek F-4'ün (J79) kalkışta tam art yakıcısı. Ateşlemeden hemen sonraki pes gürleme + koşunun parlak
+  // bölümü; üstünde F-16 kalkışlarının yırtılır gibi çıtırtısı (ses üstü egzozun ayırt edici sesi).
+  const len = 3.1;
+  const low = loopOf(104883, 7.6, 11.4, len), high = loopOf(104883, 12.2, 18.0, len);
+  const cr = joined(276296, [[41.0, 43.0], [15.55, 17.3]], { hp: 180 });
+  const crackle = makeLoop(cr, 0, Math.min(len, cr.length / SR - 0.36));
+  const y = new Float32Array(Math.round(len * SR));
+  const add = (x, db) => { const g = Math.pow(10, (db - rmsDb(x)) / 20); for (let i = 0; i < y.length; i++) y[i] += x[i % x.length] * g; };
+  add(low.y, 0); add(high.y, -4); add(crackle, -5);
+  save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 276296], note: `${low.note} + ${high.note}` });
+}
+{
+  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an (güm sesi ve ardından gelen gürleme)
+  const x = biquad(cut(load(437867), 22.46, 25.3), 'hp', 32);
+  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.7), 1.5 / (peakOf(x) || 1)), 0.95), -1.5), { src: [437867], kbps: 80 });
+}
+flyby('fly_ab1', 437867, 18.6, 31.2, { span: 10 }); // F-100: geçerken art yakıcıyı açar
+flyby('fly_ab2', 276296, 10, 24, { span: 9 }); // F-16 art yakıcılı kalkış
+flyby('fly_ab3', 349713, 9, 22, { span: 9 }); // CF-18, art yakıcıyla dik tırmanış
+/**
+ * Ses patlaması: burun ve kuyruk şokunun iki darbesi ve yuvarlanan kuyruğu; kaydın sürekli uğultusu patlamanın sönüşüyle kısılır.
+ * cracks: darbelerin yeri (kayıttaki sn). Uzaktan kaydedilen patlama neredeyse yalnız 20-60 Hz: telefon hoparlöründe duyulmuyordu;
+ * darbelere yakından kaydedilmiş gerçek bir jet patlamasının çatlağı bindirilir.
+ */
+const crack = fade(biquad(cut(load(182050), 0.762, 0.93), 'hp', 110), 0.001, 0.13);
+function boom(name, id, t0, hit, t1, o = {}) {
+  const x = biquad(cut(load(id), t0, t1), 'hp', o.hp ?? 46);
+  const k = o.tail ?? 0.75, at = Math.round((hit - t0 + (o.hold ?? 0.3)) * SR), a = Math.round((hit - t0) * SR);
+  for (let i = 0; i < x.length; i++) {
+    if (i < a) x[i] *= Math.pow(i / a, 3);
+    else if (i > at) x[i] *= Math.exp(-(i - at) / SR / k);
+  }
+  let y = levelPeak(fade(x, 0.001, 0.4), 0);
+  if (o.cracks) y = mix(y.length / SR, [[y, 0], ...o.cracks.map(([t, g]) => [levelPeak(crack, 0), t - t0 - 0.004, g])]);
+  save(name, levelPeak(soft(gain(y, (o.drive ?? 1.35) / (peakOf(y) || 1)), 0.95), -1), { src: o.cracks ? [id, 182050] : [id], kbps: 80 });
+}
+boom('boom1', 134829, 33.5, 33.57, 36.6, { cracks: [[33.6, 0.95], [33.8, 0.7]] });
+boom('boom2', 134829, 19.02, 19.09, 21.9, { cracks: [[19.13, 0.85], [19.27, 0.75]] });
+boom('boom3', 134829, 3.55, 3.64, 6.4, { cracks: [[3.68, 0.9], [3.8, 0.8]] });
+// Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
+boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15 });
+{
+  // Füze ateşlemesi: gerçek bir katı yakıtlı roketin kalkışı (motor büyüdükçe ses pesleşir: %74 hız), altında V2 motorunun
+  // ateşlenişindeki patlama ve gürleme
+  const r = resample(biquad(cut(load(730041), 4.32, 7.6), 'hp', 90), 0.74);
+  const v = fade(biquad(biquad(cut(load(675751), 7.97, 10.6), 'hp', 45), 'lp', 1500), 0.003, 1.6);
+  const x = mix(4.0, [[levelPeak(r, 0), 0, 1], [levelPeak(v, 0), 0.02, 0.6]]);
+  save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.6), 1.25 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041, 675751], kbps: 80 });
+}
+{
+  // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)
+  const x = fade(biquad(cut(load(479517), 0.05, 3.6), 'hp', 120), 0.12, 1.4);
+  save('missile_by', levelPeak(x, -1.5), { peak: peakTime(x), src: [479517], kbps: 80 });
+}
+
 // ---------------------------------------------------------------- silahlar
 {
   // Tüfek çaplı makineli (Maxim, İkinci Dünya Savaşı): yakın kayıttan tek atışlar
