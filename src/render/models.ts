@@ -15890,8 +15890,8 @@ const STREAK_HEAD: [number, number][] = [[3.315, 0.862], [2.815, 1.105], [2.66, 
 /** Gövde ağı: yüzey (cam delikleri açık), camlar ve pervaz çizgileri (kabinin iç kaplaması ve cam çevresi için). */
 interface StreakSkin {
   skin: Geo; glass: Geo;
-  /** Kabinin iç kaplaması (çerçevelerin arkası). */
-  liner: Geo;
+  /** Kabinin iç kaplaması (çerçevelerin arkası); sırtın arkasındaki deliğin iç yüzü. */
+  liner: Geo; slot: Geo;
   /** Yarım halkalar (+x yanı, karından tepeye) ve plandaki z'nin satırı. */
   grid: THREE.Vector3[][]; row: (z: number) => number;
   /** Sütunlar: kabinin gövdeyle birleştiği çizgi, pencere altı, pencere üstü, düz ön camın kenarı, tepe. */
@@ -15961,7 +15961,7 @@ function streakSkin(): StreakSkin {
     ? [[5.42, 0], [5.3, 0], [5.15, 0], [4.95, 0], [4.7, 0], [4.42, 0], [4.12, 0], [3.87, 0], [3.7, 0], [3.62, 0], [3.56, 0], [3.49, 0], [3.42, 0],
       [3.315, 0], [3.19, 0], [3.04, 0], [2.87, 0], [2.815, 0.09], [2.73, 0.127], [2.66, 0.125], [2.48, 0.05], [2.27, 0], [2.04, -0.15], [1.81, -0.61],
       [1.69, -0.61], [1.609, -0.543], [1.43, -0.35], [1.24, -0.18], [1.05, 0], [0.879, 0.062], [0.7, 0], [0.45, 0], [0.15, 0], [-0.17, 0], [-0.55, 0],
-      [-0.95, 0], [-1.35, 0], [-1.75, 0], [-2.15, 0], [-2.55, 0], [-2.95, 0], [-3.35, 0], [-3.75, 0], [-4.15, 0], [-4.55, 0], [-4.95, 0], [-5.3, 0], [-5.6, 0]]
+      [-0.95, 0], [-1.35, 0], [-1.75, 0], [-2.12, 0], [-2.49, 0], [-2.71, 0], [-3.0, 0], [-3.35, 0], [-3.75, 0], [-4.15, 0], [-4.55, 0], [-4.95, 0], [-5.3, 0], [-5.6, 0]]
     : [[5.3, 0], [4.7, 0], [4.0, 0], [3.62, 0], [3.315, 0], [2.87, 0], [2.73, 0.127], [2.66, 0.125], [1.81, -0.61], [1.609, -0.543], [0.879, 0.062],
       [0, 0], [-1, 0], [-2, 0], [-3, 0], [-4, 0], [-5, 0], [-5.6, 0]];
   const lip = DETAIL ? STREAK_LIP : [STREAK_LIP[0], STREAK_LIP[3], STREAK_LIP[5]];
@@ -16005,12 +16005,15 @@ function streakSkin(): StreakSkin {
   ];
   const row = (z: number) => plan.reduce((m, q, i) => (Math.abs(q[0] - z) < Math.abs(plan[m][0] - z) ? i : m), 0) + lip.length;
   const [in0, in1] = [row(3.49), row(0.7)];
+  // Sırtın arkasında iki yana açık dar delik (satır, sütun aralığı)
+  const [h0, hA, hB] = [DETAIL ? at(-2.49) : -1, zones[1] + 1, jS + 2];
   const idx: number[] = [];
   const cam: number[] = [];
   const kab: number[] = [];
   for (let i = 0; i < R - 1; i++) {
     for (let k = 0; k < M; k++) {
       const c = k < J ? k : M - 1 - k;
+      if (i === h0 && c >= hA && c < hB) continue;
       const list = panes.some(([a, b, u, v]) => i >= a && i < b && c >= u && c < v) ? cam : idx;
       if (list === idx && DETAIL && i >= in0 && i < in1 && c >= zones[1]) {
         const [q, r, q1, r1] = [i * M + k, (i + 1) * M + k, i * M + ((k + 1) % M), (i + 1) * M + ((k + 1) % M)];
@@ -16045,8 +16048,17 @@ function streakSkin(): StreakSkin {
     skin: part(idx, 0),
     glass: tag(part(cam, -0.006), 'glass'),
     liner: streakTint(part(kab, -0.012), 0x272a28, 0.2),
+    slot: DETAIL ? streakSlot(half, h0, hA, hB) : streakTint(part([], 0), 0),
     grid: half, row, crease: zones[1], sill: jS, head: jW, flat: zones[4] + 1, top: J,
   };
+}
+
+/** Sırttaki deliğin iç yüzü: iki yanın kenarları arasında taban, tavan, ön ve arka duvar. */
+function streakSlot(G: THREE.Vector3[][], i: number, a: number, b: number): Geo {
+  const pair = (p: THREE.Vector3) => [p, new THREE.Vector3(-p.x, p.y, p.z)];
+  const wall = (list: THREE.Vector3[], x: number, y: number, z: number) => facedGeo(gridTris(list.map(pair)), () => new THREE.Vector3(x, y, z));
+  const col = (r: number) => G[r].slice(a, b + 1);
+  return streakTint(mergeGeometries([wall([G[i][a], G[i + 1][a]], 0, 1, 0), wall([G[i][b], G[i + 1][b]], 0, -1, 0), wall(col(i), 0, 0, -1), wall(col(i + 1), 0, 0, 1)])!, 0x80867e, 0.4);
 }
 
 /** Üçgen listesinden yüzey; want verilirse her üçgen o yöne bakacak biçimde sarılır. Normaller smooth açısına kadar yumuşar. */
@@ -16205,7 +16217,7 @@ function streakTail(): Geo[] {
   const ys = DETAIL ? [0.38, 0.55, 0.585, 0.625, 0.68, 0.75, 0.82, 1.4, 1.98, 2.55] : [0.38, 0.625, 0.82, 2.55];
   const cf = (y: number) => (le(y) - streakFinHinge(y)) / 0.75;
   const fixed: Section[] = ys.map((y) => ({ le: new THREE.Vector3(0, y, le(y)), c: cf(y), t: streakFinT(y) }));
-  finSink.push({ x: 0, yTop: 2.755, yRoot: 0.6, zTop: -6.75, zMid: -5.95, chordMid: 1.5 });
+  finSink.push({ x: 0, yTop: 2.8, yRoot: 0.6, zTop: -6.8, zMid: -5.95, chordMid: 1.5 });
   // Dümen: menteşede sabit kısımla aynı kalınlık, kendi veteri 0,25 pay
   const cr = (y: number) => (streakFinHinge(y) - streakFinEdge(y)) / 0.25;
   const lr = (y: number) => streakFinHinge(y) + 0.75 * cr(y);
@@ -16214,8 +16226,8 @@ function streakTail(): Geo[] {
   const h0 = new THREE.Vector3(0, 0.47, streakFinHinge(0.47));
   const ax = new THREE.Vector3(0, 2.55, streakFinHinge(2.55)).sub(h0);
   // Uç başlığı: [y, hücum kenarı, firar kenarı]
-  const cap: Section[] = ([[2.55, -6.1, -7.275], [2.62, -6.18, -7.305], [2.68, -6.29, -7.295], [2.72, -6.44, -7.225], [2.745, -6.62, -7.095], [2.755, -6.77, -6.975]] as [number, number, number][])
-    .map(([y, a, b], i) => ({ le: new THREE.Vector3(0, y, a), c: a - b, t: streakFinT(2.55) * [1, 0.94, 0.82, 0.64, 0.4, 0.16][i] }));
+  const cap: Section[] = ([[2.55, -6.1, -7.275], [2.64, -6.195, -7.312], [2.72, -6.29, -7.312], [2.766, -6.365, -7.29], [2.792, -6.46, -7.235], [2.8, -6.6, -7.12]] as [number, number, number][])
+    .map(([y, a, b], i) => ({ le: new THREE.Vector3(0, y, a), c: a - b, t: streakFinT(2.55) * [1, 0.95, 0.84, 0.66, 0.42, 0.18][i] }));
   const capAt = (y: number, v: (q: Section) => number) => {
     let i = 0;
     while (i < cap.length - 2 && y > cap[i + 1].le.y) i++;
@@ -16504,7 +16516,7 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
   const face = [streakV(0.2, 0.8, 1.56), streakV(0.13, 1.2, 1.33), streakV(-0.13, 1.2, 1.33), streakV(-0.2, 0.8, 1.56)];
   out.push(streakTint(facedGeo([face[0], face[1], face[2], face[0], face[2], face[3]], () => streakV(0, 0, 1)), 0x2f302e, 0.4));
   if (!DETAIL) return out;
-  out.push(S.liner);
+  out.push(S.liner, S.slot);
   // Göstergeler
   const dials: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
   for (const [x, y, r] of [[-0.2, 0.79, 0.026], [-0.12, 0.8, 0.032], [0.12, 0.8, 0.032], [0.2, 0.79, 0.026], [-0.16, 0.72, 0.028], [-0.07, 0.72, 0.034], [0.02, 0.72, 0.034], [0.11, 0.72, 0.028], [0.19, 0.72, 0.022]]) {
@@ -16623,9 +16635,9 @@ function streakBits(H: JetHull): Geo[] {
   if (!DETAIL) return [];
   const out: Geo[] = [];
   const drop = (x: number, y: number, z: number, r: number, l: number, c: number, shine = 2) => streakTint(new THREE.SphereGeometry(1, sg(3), sg(2)).scale(r, r, l).translate(x, y, z), c, shine);
-  // Dikey kuyruğun tepesinde iki yanda lamba, firar kenarında kuyruk lambası
-  for (const s of [1, -1]) out.push(drop(s * 0.034, 2.47, -6.5, 0.016, 0.05, 0x3d4a44));
-  out.push(drop(0, 2.6, -7.3, 0.02, 0.03, 0xe08a3c, 3));
+  // Dikey kuyruğun tepesinde iki yanda damla biçimli çıkıntı; başlığın firar kenarında yuvalarıyla kuyruk lambaları
+  for (const s of [1, -1]) out.push(drop(s * 0.036, 2.49, -6.49, 0.02, 0.09, 0xb7bdb6, 1.4));
+  for (const [y, c] of [[2.708, 0xe0762c], [2.645, 0xd9d8cf]] as [number, number][]) out.push(drop(0, y, -7.25, 0.021, 0.1, 0xc4bfb3, 1), drop(0, y, -7.342, 0.015, 0.022, c, 3));
   // Kanat ucunun kenarında seyir lambaları: solda kırmızı, sağda yeşil cam
   for (const s of [1, -1]) out.push(drop(s * 5.108, -0.44, -2.4, 0.019, 0.06, s > 0 ? 0xa82a20 : 0x1d8f7c, 3));
   // Yatay kuyruğun kökü: altta iki yarıklı levha
@@ -16636,27 +16648,30 @@ function streakBits(H: JetHull): Geo[] {
       return s * (t * nacaT(Math.max(0.02, k)) + 0.006);
     };
     const pt = (y: number, z: number) => streakV(x(y, z), y, z);
-    out.push(streakTint(facedGeo(gridTris([[pt(0.925, -5.06), pt(0.8, -5.1)], [pt(0.915, -5.3), pt(0.835, -5.32)], [pt(0.905, -5.56), pt(0.875, -5.55)]]), () => streakV(s, 0, 0)), 0xa7ada6, 0.9));
-    const slit = (z: number) => [z, z - 0.012].map((q) => [0.918, 0.842].map((y) => pt(y, q - (0.918 - y) * 0.25).add(streakV(s * 0.002, 0, 0))));
-    for (const z of [-5.16, -5.33]) out.push(streakTint(facedGeo(gridTris(slit(z)), () => streakV(s, 0, 0)), 0x1a1b1a, 0.2));
+    out.push(streakTint(facedGeo(gridTris([[pt(0.94, -4.985), pt(0.85, -5.01), pt(0.73, -5.04)], [pt(0.94, -5.23), pt(0.87, -5.24), pt(0.79, -5.245)], [pt(0.94, -5.475), pt(0.9, -5.465), pt(0.855, -5.45)]]), () => streakV(s, 0, 0)), 0xb3b9b2, 0.9));
+    // Yarıklar yukarıdan aşağı arkaya kıvrılır; levhanın arka ucu açık (koyu)
+    const slit = (z: number, y0: number, y1: number, w: number, k: number) => [0, w].map((q) => [0, 0.5, 1].map((u) => pt(y0 + (y1 - y0) * u, z - q - k * u * u).add(streakV(s * 0.002, 0, 0))));
+    for (const q of [slit(-5.088, 0.885, 0.752, 0.011, 0.036), slit(-5.247, 0.866, 0.793, 0.01, 0.024), slit(-5.474, 0.94, 0.862, 0.014, -0.022)]) {
+      out.push(streakTint(facedGeo(gridTris(q), () => streakV(s, 0, 0)), 0x1a1b1a, 0.2));
+    }
   }
   // Yakıt boşaltma borusu (yalnız sağ altta), geriye ve aşağı eğik
   const root = streakSide(H, -1, -4.11, -0.32, -0.01);
   out.push(streakTint(new THREE.SphereGeometry(1, sg(4), sg(3)).scale(0.024, 0.034, 0.075).rotateX(0.35).translate(root.x - 0.02, root.y - 0.018, root.z - 0.03), 0xd4d6cf, 1.2));
   // Gömme hava girişleri: rampası yüzeyden içeri iner (n: ağza doğru açılan kıvrım), arka ucunda koyu ağız
-  const inlet = (z: number, y: number, l: number, h: number, w0: number, n: number) => {
+  const inlet = (z: number, y: number, l: number, h: number, w0: number, n: number, dark: number, mouth: number) => {
     const ts = [0, 0.4, 0.68, 0.86, 1];
     for (const s of [1, -1]) {
       const p = (t: number, k: number, off: number) => streakSide(H, s, z - l * t, y + k * (w0 + (h - w0) * t ** n), off);
       const row = (t: number, off: number) => [1, 0, -1].map((k) => p(t, k, off));
       out.push(
-        streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0x949991, 0x34352f, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.6),
-        streakTint(facedGeo(gridTris([row(0.84, 0.0042), row(1, 0.0042)]), () => streakV(s, 0, 0)), 0x121312, 0.2),
+        streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0x9ba19a, dark, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.6),
+        streakTint(facedGeo(gridTris([row(mouth, 0.0042), row(1, 0.0042)]), () => streakV(s, 0, 0)), n > 1 ? 0x121312 : 0x3c3e39, 0.2),
       );
     }
   };
-  inlet(-2.53, 0.367, 0.135, 0.028, 0.026, 1);
-  inlet(-0.6, 0.122, 0.18, 0.052, 0.004, 2.4);
+  inlet(-2.53, 0.367, 0.135, 0.028, 0.026, 1, 0x7a7f78, 0.92);
+  inlet(-0.6, 0.122, 0.18, 0.052, 0.004, 2.4, 0x34352f, 0.84);
   return out;
 }
 
