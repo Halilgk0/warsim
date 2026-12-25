@@ -5,11 +5,12 @@
 // worker turtleBuy / turtleSpend). Yalnız ana sitede: Google Play uygulamasında (Play kuralı), eski adreste ve erken erişimde yok.
 //
 // Ödeme (2026-12-12): satıcı Xsolla, ödeme sayfası yeni sekmede. Kaplumbağaları Xsolla'nın sunucumuza gönderdiği onay ekler; oyuncu
-// oyunun sekmesine dönünce hesap yenilenir ve bakiye artınca pencere bunu yazar.
+// oyunun sekmesine dönünce hesap yenilenir ve bakiye artınca pencere bunu yazar. Masaüstü uygulamasında sayfa bilgisayarın
+// tarayıcısında açılır (uygulama boş sekme açtırmaz); tarayıcı yeni sekmeyi engellerse pencere sayfanın düğmesini gösterir.
 
 import { L, LANG } from '../i18n';
 import { EARLY, TURTLES } from '../edition';
-import { IN_PLAY_APP } from '../platform';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { OLD_SITE, apiMessage } from '../net/api';
 import { TURTLE_PACKS, type TurtlePackId } from '../net/shared';
 import { buyTurtles, currentAccount, refreshSession, turtleBalance, turtleSales, watchAccount, type Account, type TurtleSales } from '../persist';
@@ -183,8 +184,8 @@ export class TurtleShop {
   private busy = false;
   /** Satış açık mı, ödemeler deneme mi, fiyatlar (sunucudan gelene dek null). */
   private shop: TurtleSales | null = null;
-  /** Ödeme sayfası açıldı: adresi, açıldığı an, o andaki hesap ve bakiye. Bakiye artınca ödeme gelmiş demektir. */
-  private pay: { url: string; at: number; who: string; balance: number } | null = null;
+  /** Ödeme sayfası: adresi, hazır olduğu an, o andaki hesap ve bakiye, sekmesi açıldı mı. Bakiye artınca ödeme gelmiş demektir. */
+  private pay: { url: string; at: number; who: string; balance: number; shown: boolean } | null = null;
   private polling = false;
   /** Çizilen hesap ve bakiye: hesap aynı kalınca pencere yeniden çizilmez (tam o anda basılan düğme kaçmasın). */
   private drawn = '';
@@ -283,11 +284,11 @@ export class TurtleShop {
         <button class="primary" data-zk="buy" data-pack="${p.id}" ${can ? '' : 'disabled'}>${this.price(p.id)}</button></div>`;
     }).join('');
     const test = this.shop?.test ? `<p class="zk-dev">${L('Deneme ödemesi: gerçek para çekilmez, yalnız deneme kartları geçer.', 'Test payments: no real money is charged, only test cards work.')}</p>` : '';
-    const wait = this.waiting() ? `<div class="zk-wait"><div><b>${L('Ödeme sayfası yeni sekmede açıldı', 'The payment page is open in a new tab')}</b>
+    const wait = this.waiting() ? `<div class="zk-wait"><div><b>${this.payTitle()}</b>
         <small>${this.polling
     ? L('Ödemen denetleniyor…', 'Checking your payment…')
     : L('Ödedikten sonra buraya dön: kaplumbağalar birkaç saniye içinde hesabına eklenir.', 'Come back here after paying: the turtles are added to your account in a few seconds.')}</small></div>
-        <a href="${esc(this.pay!.url)}" target="_blank" rel="noopener">${L('Ödeme sayfasını aç', 'Open the payment page')}</a><button data-zk="unwait">${L('Vazgeçtim', 'Never mind')}</button></div>` : '';
+        <a href="${esc(this.pay!.url)}" target="_blank" rel="noopener" data-zk="payopen">${L('Ödeme sayfasını aç', 'Open the payment page')}</a><button data-zk="unwait">${L('Vazgeçtim', 'Never mind')}</button></div>` : '';
     const body = this.el.querySelector('.zk-body');
     const top = body?.scrollTop ?? 0;
     const left = body?.querySelector('.zk-packs')?.scrollLeft ?? 0;
@@ -312,6 +313,11 @@ export class TurtleShop {
     this.el.querySelector('.zk-packs')!.scrollLeft = left;
   }
 
+  private payTitle(): string {
+    if (!this.pay!.shown) return L('Ödeme sayfası hazır: düğmeyle aç', 'The payment page is ready: open it with the button');
+    return DESKTOP ? L('Ödeme sayfası tarayıcında açıldı', 'The payment page is open in your browser') : L('Ödeme sayfası yeni sekmede açıldı', 'The payment page is open in a new tab');
+  }
+
   /** Düğmedeki fiyat: oyuncunun ülkesinin parasıyla (sunucudan; gelene dek boş). Vergi üstüne geliyorsa yanında yazar. */
   private price(id: TurtlePackId): string {
     const s = this.shop;
@@ -322,7 +328,7 @@ export class TurtleShop {
   private async buy(pack: TurtlePackId): Promise<void> {
     const acc = currentAccount();
     if (!acc) return;
-    const tab = window.open('', '_blank');
+    const tab = DESKTOP ? null : window.open('', '_blank');
     if (tab) {
       tab.opener = null;
       tab.document.title = TURTLE_NAME;
@@ -334,8 +340,9 @@ export class TurtleShop {
     this.render();
     try {
       const url = await buyTurtles(pack);
-      this.pay = { url, at: Date.now(), who: acc.key, balance: turtleBalance() };
-      tab?.location.replace(url);
+      this.pay = { url, at: Date.now(), who: acc.key, balance: turtleBalance(), shown: !!tab || !!DESKTOP };
+      if (DESKTOP) window.open(url, '_blank');
+      else tab?.location.replace(url);
     } catch (e) {
       tab?.close();
       this.say((e as Error).message, true);
@@ -352,6 +359,12 @@ export class TurtleShop {
     const act = b.dataset.zk;
     if (act === 'close') { this.close(); return; }
     if (act === 'login') { this.close(); this.onLogin?.(); return; }
+    if (act === 'payopen') {
+      // Bağlantı sayfayı kendisi açar; başlık güncellensin
+      if (this.pay) this.pay.shown = true;
+      setTimeout(() => this.isOpen && this.render(), 0);
+      return;
+    }
     if (act === 'unwait') {
       this.pay = null;
       this.render();
