@@ -19158,7 +19158,7 @@ function cruBody(H: CruHull): Geo[] {
 
   // Düşükte hava ağzının kırmızı uyarı oku (yakında dokuda)
   if (!DETAIL) for (const y of [0.212, -0.372]) {
-    both(cruTint(cruGrid(3, 1, (i, j) => H.at(8.385 - 0.455 * i, y + (-0.163 - y) * i / 3 + (j ? 0.034 : -0.034), 0.007)), 0x9c342e, 0.4));
+    both(cruTint(cruGrid(3, 1, (i, j) => H.at(8.385 - 0.455 * i, y + (-0.163 - y) * i / 3 + (j ? 0.034 : -0.034), 0.016)), 0x9c342e, 0.4));
   }
 
   // Burun: radomdan ağız düzlemine; ağızdan sonra altı ağzın tavanı olarak geriye ve yukarı sürer
@@ -19283,7 +19283,7 @@ function cruBay(H: CruHull): Geo[] {
     out.push(cruTint(cruGrid(zz.length - 1, 1, (i, j) => {
       const p = H.at(zz[i], H.sill(zz[i]), 0, s);
       return [p[0] - s * (j ? 0.006 : 0), j ? y(zz[i]) : p[1], zz[i], -s, 0.2, 0];
-    }), 0x8f9087, 0.3));
+    }), 0x44453f, 0.1));
   }
   // Ön ve arka perde: güverteden sırtın kesitine
   for (const [z, f] of [[2.86, -1], [-0.6, 1]]) {
@@ -19784,14 +19784,22 @@ function cruTail(H: CruHull): Geo[] {
   out.push(...joint('rudder', [0, 1.55, zH(1.55)], [
     ...cruSkin(fin, ys, (y) => (D ? [0, 0.25, 0.6, 1] : [0, 1]).map((k) => uH(y) + g(y) + (1 - uH(y) - g(y)) * k), [true, true]), cruRoll(fin, ys, uH, -1),
   ], true, [ax.x, ax.y, ax.z]));
-  // Dümenin çevresindeki aralıkların contası: kuyruğun öbür yanındaki gök görünmesin
+  // Dümenin çevresindeki aralıkların contası: kuyruğun öbür yanındaki gök görünmesin; altta ve üstte yüzeyin hemen içinde koyu çizgi
   const zAt = (y: number, u: number) => row(y)[1] + (row(y)[2] - row(y)[1]) * u;
   const seam = (y: number, k: number) => zAt(y, uH(y) + k * (g(y) + 0.012 / (row(y)[1] - row(y)[2])));
-  for (const s of [0.001, -0.001]) {
-    out.push(...[
-      cruGrid(ys.length - 1, 1, (i, j) => [s, ys[i], seam(ys[i], j ? 1 : -1), Math.sign(s), 0, 0]),
-      ...[y0 + 0.003, y1 - 0.003].map((y) => cruGrid(1, 1, (i, j) => [s, y + (j ? 0.005 : -0.005), i ? zAt(y, 0.9985) : seam(y, -1), Math.sign(s), 0, 0])),
-    ].map((q) => cruTint(q, 0x57544d, 0.1)));
+  for (const d of [1, -1]) {
+    /** Yüzeyin 2,5 mm içinde, y çevresinde h yarı boyunda şerit; us yüzeyin kendi köşeleri. */
+    const strip = (y: number, us: number[], h: number, c: number) => cruTint(cruGrid(us.length - 1, 1, (i, j) => {
+      const p = cruFoilPt(fin, y, us[i], d);
+      return [d * Math.max(0.001, Math.abs(p[0]) - 0.0025), y + (j ? h : -h), p[2], d, 0, 0];
+    }), c, 0.1);
+    out.push(cruTint(cruGrid(ys.length - 1, 1, (i, j) => [d * 0.001, ys[i], seam(ys[i], j ? 1 : -1), d, 0, 0]), 0x57544d, 0.1));
+    for (const y of [y0 + 0.002, y1 - 0.002]) {
+      const u0 = uH(y) + g(y);
+      out.push(strip(y, [u0 - 2 * g(y), ...(D ? [0, 0.25, 0.6, 0.997] : [0.997]).map((k) => u0 + (1 - u0) * k)], 0.003, 0x34322d));
+    }
+    // Sabit kısmın üst üste gelen parçalarının birleşimi (köşeleri farklı): kılcal aralıktan arka görünmesin
+    if (D) for (const y of [y0, y1]) out.push(strip(y, main.slice(3).map((u) => u * (uH(y) - g(y))), 0.012, 0x9b988a));
   }
 
   // Sırt yüzgeci: kanadın arkasından dikey kuyruğun hücum kenarına yükselir

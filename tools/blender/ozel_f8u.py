@@ -83,7 +83,7 @@ if ADIM == 'uv':
             idler = np.unique(pk_)
             alan = np.array([A[pk_ == i].sum() for i in idler])
             gv = pk_ == idler[np.argmax(alan)]
-            # Kabuk: 0 sırt, 1 karın, 2/3 sol/sağ yan, 4/5 radom, 6/7 hava kanalı; boyuna üç bölüm (çerçeve birleşimlerinde)
+            # Kabuk: 0 sırt, 1 karın, 2/3 sol/sağ yan, 4/5 radom, 6/7 hava kanalı, 8/9 kanalın ilk halkası; boyuna üç bölüm (çerçeve birleşimlerinde)
             w_y = np.interp(c[:, 2], f8_h[:, 0], f8_h[:, 4])
             sol_ = c[:, 0] > 0
             ic_f = ((nn[:, 0] * c[:, 0] + nn[:, 1] * (c[:, 1] - w_y)) < 0) & (c[:, 2] < 8.43) & (c[:, 2] > 5.5)
@@ -91,7 +91,7 @@ if ADIM == 'uv':
             bol = np.digitize(-c[:, 2], [-4.48, 1.1])
             yer = np.where(c[:, 1] > f8_ara(c[:, 2], F8_ESIK), 0, np.where(aci < np.where(c[:, 2] > 5, -58, -65), 1, np.where(sol_, 2, 3)))
             yer = np.where(c[:, 2] > 8.4, np.where(sol_, 4, 5), yer)
-            yer = np.where(ic_f, np.where(sol_, 6, 7), yer)
+            yer = np.where(ic_f, np.where(c[:, 2] > 8.15, 8, 6) + ~sol_, yer)
             harita = np.where(gv, 1 + yer + 10 * bol * (yer < 4), 0)
             # Açma: harita sınırları dikiş
             kenar = {}
@@ -115,8 +115,19 @@ if ADIM == 'uv':
             bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=False, correct_aspect=True, margin=0.0)
             bpy.ops.object.mode_set(mode='OBJECT')
             me.edges.foreach_set('use_seam', np.zeros(len(me.edges), bool))
-            sinif = np.where(gv, harita, 60)
-            ag = np.select([yer == 0, yer == 1, yer < 4, yer < 6], [0.95, 0.76, np.where(bol == 0, 1.2, 1.1), 0.85], np.where(c[:, 2] > 7.7, 0.55, 0.3))
+            # Soğutma kepçeleri dikişsiz açılır; kenarlarındaki gövde yüzleri kısmen görünür, gizli sayılmaz
+            yakin = (axc > 0.2) & (c[:, 1] > 0) & (c[:, 2] < -5.42) & (c[:, 2] > -6.76)
+            kf = ~gv & yakin & (axc < 0.6)
+            acik = np.where(kf | gv & yakin & (axc < 0.64), np.maximum(acik, 0.2), acik)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='DESELECT')
+            bpy.ops.object.mode_set(mode='OBJECT')
+            me.polygons.foreach_set('select', kf)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=False, correct_aspect=True, margin=0.0)
+            bpy.ops.object.mode_set(mode='OBJECT')
+            sinif = np.where(gv, harita, np.where(kf, 61, 60))
+            ag = np.select([yer == 0, yer == 1, yer < 4, yer < 6], [0.95, 0.76, np.where(bol == 0, 1.2, 1.1), 0.85], np.where(c[:, 2] > 8.15, 1.0, np.where(c[:, 2] > 7.7, 0.55, 0.3)))
             dik_f = ~gv & (axc < 0.13) & (c[:, 1] > 0.3)
             vent_f = ~gv & (c[:, 1] < -0.6)
             ag = np.where(gv, ag, np.where(dik_f, 1.05, np.where(vent_f, np.where(nn[:, 1] > 0, 0.95, 0.62), 1.0)))
