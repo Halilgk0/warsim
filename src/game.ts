@@ -1569,7 +1569,7 @@ export class Game {
     for (const s of this.world.structures) {
       const b = s.airbase;
       if (!b || s.team !== this.playerTeam || s.destroyed) continue;
-      if (!b.inventory.some((a) => a.status === 'ready' && SPECS[a.specId]?.role === 'fighter')) continue;
+      if (!b.inventory.some((a) => a.status === 'ready' && SPECS[a.specId]?.airDuty)) continue;
       const d = Math.hypot(s.pos.x - ac.pos.x, s.pos.z - ac.pos.z);
       if (d < bd) {
         bd = d;

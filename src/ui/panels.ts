@@ -401,7 +401,7 @@ export class LeftPanel {
     const runway = s.build < 1 ? L('İnşaat sürüyor', 'Under construction') : ab.runwayDamage > 0
       ? `${L('Pist hasarı', 'Runway damage')} ${pct(ab.runwayDamage)}${ab.usable ? '' : ` — <b class="bad">${L('kapalı', 'closed')}</b>`} (${L('onarılıyor', 'under repair')})`
       : L('Pist kullanılabilir', 'Runway usable');
-    const fighters = [...new Set(ab.inventory.map((a) => a.specId))].filter((id) => SPECS[id].role === 'fighter');
+    const fighters = [...new Set(ab.inventory.map((a) => a.specId))].filter((id) => SPECS[id].airDuty);
     const canPlan = ab.usable && ab.inventory.some((a) => a.status === 'ready');
     const apr = ab.approach();
     // Hangar: her uçak tek tek

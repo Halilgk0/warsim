@@ -1,0 +1,843 @@
+// Jet çıkış ağzı ve art yakıcı alevi (2026-12-25).
+//
+// Lüle: gövdenin açık bırakılan arka ucuna (models.ts NozzleDef) kurulur. Art yakıcılıda yapraklar menteşelerinden döner; açıklığı
+// simülasyondan gelir (engine.nozzle: önce lüle açılır, sonra alev tutuşur; sönünce kapanır). İçeride delikli gömlek, iki halkalı alev
+// tutucu, difüzör konisi. Art yakıcısız jette (J42, J65) sabit boru, egzoz konisi ve destekleri.
+//
+// Alev: egzozun kapladığı hacimde ışın yürütülür (kapalı bir kılıfın ön yüzünden girilir). Yapı gerçek süpersonik jetinki: basınç fazlası
+// dudakta genişler, şok dalgaları eksende birleşip parlak "şok elmasları" kurar, bir sonraki hücrede tekrarlanıp söner; çevresinde
+// türbülanslı turuncu alev, ağza yakın ince mavi-mor örtü. Hücre boyu ve alevin uzunluğu lülenin basınç oranıyla (irtifa, Mach) büyür.
+// Işık yalnız eklenir, turuncu gövdenin küçük bir örtücülüğü var (parlak gökte beyazlamasın).
+
+import * as THREE from 'three';
+import { ATMO_PARS, linkAtmosphere } from './atmosphere';
+import { glowTwinMaterial } from './bloom';
+import type { NozzleDef } from './models';
+
+type Rgb = readonly [number, number, number];
+
+/** Lülenin o anki hâli (simülasyondan; çizimin kendi yumuşatması yok). */
+export interface NozzleState {
+  /** Yaprakların açıklığı 0–1, alev 0–1, motor devri 0–1. */
+  open: number;
+  flame: number;
+  spool: number;
+  mach: number;
+  /** Havanın yoğunluğu (deniz seviyesi 1). */
+  sigma: number;
+  time: number;
+  /** 0 gündüz, 1 gece: göz karanlığa alışınca alev daha parlak görünür. */
+  night: number;
+}
+
+/** Yaprak düzeni: menteşe yarıçapı ve yeri, boyu, kapalı ve açık uç yarıçapı (hepsi açıklığın iç yarıçapı r cinsinden). */
+interface Ring {
+  n: number;
+  rh: number;
+  zh: number;
+  len: number;
+  closed: number;
+  open: number;
+  thick: number;
+}
+
+const RINGS: Record<'j57a' | 'j57n', Ring> = {
+  // F-100D: gövde dudağından arkaya uzanan geniş yapraklar
+  j57a: { n: 24, rh: 0.985, zh: 0.02, len: 0.66, closed: 0.7, open: 0.9, thick: 0.055 },
+  // F-8: gövde halkasının içinde, geride ikinci halkaya menteşeli yapraklar
+  j57n: { n: 16, rh: 0.79, zh: 0.44, len: 0.48, closed: 0.58, open: 0.745, thick: 0.03 },
+};
+
+/** Alevin çıktığı düzlem (açıklıktan arkaya, r) ve oradaki yarıçap. */
+export function flameExit(kind: NozzleDef['kind'], open: number): { z: number; r: number } {
+  if (kind === 'pipe') return { z: 0, r: 0.9 };
+  const g = RINGS[kind];
+  const r = g.closed + (g.open - g.closed) * open;
+  const phi = Math.asin((g.rh - r) / g.len);
+  return { z: g.zh - g.len * Math.cos(phi), r };
+}
+
+// ---------------------------------------------------------------- geometri
+
+const lin = (hex: number): Rgb => {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+};
+const mul = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
+const mixc = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+const METAL = lin(0xa19c94);
+const STRAW = lin(0x9c8a6c);
+const BLUED = lin(0x747b8c);
+const SOOT = lin(0x2b2725);
+const INNER = lin(0x4a4440);
+
+interface Look {
+  color: Rgb;
+  /** Alevle parlama payı, metal yansıması payı. */
+  glow: number;
+  shine: number;
+}
+
+/**
+ * Lüle parçaları tek ağda. nz: x yaprağın açısı (−10: sabit parça), y yaprak boyunca yer, z alevde parlama, w metal parlaklığı; ph: yaprağın
+ * menteşesi (yarıçap, z). Yaprağın köşesi menteşe eksenindedir: x yüzeyden dışa pay, y yaprak ekseninden açı, z menteşeden arkaya uzaklık.
+ */
+class Builder {
+  readonly pos: number[] = [];
+  readonly nor: number[] = [];
+  readonly col: number[] = [];
+  readonly nz: number[] = [];
+  readonly ph: number[] = [];
+
+  vert(p: Rgb, n: Rgb, l: Look, th = -10, t = 0, rh = 0, zh = 0): void {
+    this.pos.push(...p);
+    this.nor.push(...n);
+    this.col.push(...l.color);
+    this.nz.push(th, t, l.glow, l.shine);
+    this.ph.push(rh, zh);
+  }
+
+  /** z ekseni çevresinde dönel yüzey. profile: [z, r]; inward: içe bakan yüz. */
+  rev(profile: [number, number][], seg: number, look: (z: number, i: number) => Look, inward = false): void {
+    const s = inward ? -1 : 1;
+    const slope = profile.map((_, i) => {
+      const a = profile[Math.max(0, i - 1)];
+      const b = profile[Math.min(profile.length - 1, i + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] as const;
+    });
+    for (let i = 0; i < profile.length - 1; i++) {
+      for (let k = 0; k < seg; k++) {
+        const at = (j: number, m: number) => {
+          const a = (m / seg) * Math.PI * 2;
+          const [z, r] = profile[j];
+          const [dz, dr] = slope[j];
+          // Profilin dış normali: (dz, dr) dik; yarıçap yönü |dz|, eksen yönü −dr
+          const nr = Math.abs(dz) * s;
+          const na = -dr * Math.sign(dz || 1) * s;
+          this.vert([Math.sin(a) * r, Math.cos(a) * r, z], [Math.sin(a) * nr, Math.cos(a) * nr, na], look(z, j));
+        };
+        const q = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]];
+        for (const [j, m] of q) at(j, m);
+      }
+    }
+  }
+
+  /** Kutu (destek, çubuk): merkez, yarı boylar, z ekseni çevresinde dönüş. */
+  box(c: Rgb, h: Rgb, rot: number, l: Look): void {
+    const cs = Math.cos(rot);
+    const sn = Math.sin(rot);
+    const R = (x: number, y: number): [number, number] => [x * cs + y * sn, -x * sn + y * cs];
+    const F: [Rgb, Rgb, Rgb][] = [
+      [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]],
+      [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [1, 0, 0], [0, 1, 0]],
+    ];
+    for (const [n, u, v] of F) {
+      const p = (a: number, b: number) => {
+        const x = (n[0] + u[0] * a + v[0] * b) * h[0];
+        const y = (n[1] + u[1] * a + v[1] * b) * h[1];
+        const z = (n[2] + u[2] * a + v[2] * b) * h[2];
+        const [rx, ry] = R(x, y);
+        const [nx, ny] = R(n[0], n[1]);
+        // c yarıçap yönünde verilir: aynı dönüşle yerine gider
+        const [cx, cy] = R(c[0], c[1]);
+        this.vert([cx + rx, cy + ry, c[2] + z], [nx, ny, n[2]], l);
+      };
+      p(-1, -1); p(1, -1); p(1, 1); p(-1, -1); p(1, 1); p(-1, 1);
+    }
+  }
+
+  /** Bir yaprak: dış ve iç sac, yan kenarlar, ucunda (ribs) kaburgalı kalın dudak. */
+  petal(th: number, g: Ring, half: number, r: number, look: (t: number, inner: boolean) => Look, na: number, ribs: number): void {
+    const rh = g.rh * r;
+    const zh = g.zh * r;
+    const L = g.len * r;
+    const T = g.thick * r;
+    const v = (dr: number, d: number, a: number, n: Rgb, l: Look) => this.vert([dr, d, a], n, l, th, a / L, rh, zh);
+    for (let i = 0; i < na; i++) {
+      const a0 = (i / na) * L;
+      const a1 = ((i + 1) / na) * L;
+      for (const inner of [false, true]) {
+        const dr = inner ? -T : 0;
+        const n: Rgb = [inner ? -1 : 1, 0, 0];
+        const l0 = look(a0 / L, inner);
+        const l1 = look(a1 / L, inner);
+        v(dr, -half, a0, n, l0); v(dr, half, a0, n, l0); v(dr, half, a1, n, l1);
+        v(dr, -half, a0, n, l0); v(dr, half, a1, n, l1); v(dr, -half, a1, n, l1);
+      }
+      for (const s of [-1, 1]) {
+        const n: Rgb = [0, s, 0];
+        const l = { color: mul(SOOT, 1.4), glow: 0.25, shine: 0 };
+        v(0, s * half, a0, n, l); v(0, s * half, a1, n, l); v(-T, s * half, a1, n, l);
+        v(0, s * half, a0, n, l); v(-T, s * half, a1, n, l); v(-T, s * half, a0, n, l);
+      }
+    }
+    // Uç dudağı: koyu alın, üstünde parlak kaburgalar (F-100'ün tırtıklı kenarı)
+    const tip = { color: mul(SOOT, 0.9), glow: 0.5, shine: 0 };
+    const nt: Rgb = [0, 0, 1];
+    v(0, -half, L, nt, tip); v(0, half, L, nt, tip); v(-T, half, L, nt, tip);
+    v(0, -half, L, nt, tip); v(-T, half, L, nt, tip); v(-T, -half, L, nt, tip);
+    const rib = { color: mul(METAL, 0.8), glow: 0.35, shine: 0.5 };
+    const e = L + 0.012 * r;
+    for (let k = 0; k < ribs; k++) {
+      const d0 = -half + ((k + 0.28) / ribs) * 2 * half;
+      const d1 = -half + ((k + 0.72) / ribs) * 2 * half;
+      v(0, d0, e, nt, rib); v(0, d1, e, nt, rib); v(-T, d1, e, nt, rib);
+      v(0, d0, e, nt, rib); v(-T, d1, e, nt, rib); v(-T, d0, e, nt, rib);
+      v(0, d0, L, [1, 0, 0], rib); v(0, d1, L, [1, 0, 0], rib); v(0, d1, e, [1, 0, 0], rib);
+      v(0, d0, L, [1, 0, 0], rib); v(0, d1, e, [1, 0, 0], rib); v(0, d0, e, [1, 0, 0], rib);
+    }
+  }
+}
+
+/** Yaprak başına ton: hepsi aynı metal, ısıdan ayrı ayrı kararmış. */
+const jitter = (i: number) => 0.9 + 0.2 * (((i * 7919 + 13) % 97) / 97);
+
+/** Borunun içi, alev tutucu, koni: her tipte. exitZ: borunun başladığı yer (r). */
+function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: number; z0: number; z1: number; burner: boolean }): void {
+  const seg = detail ? 48 : 20;
+  const dark = (z: number) => Math.max(0.1, Math.exp(-Math.max(0, z / r - o.z0) * 0.75));
+  const steps = detail ? 8 : 3;
+  const prof: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps;
+    prof.push([(o.z0 + (o.z1 - o.z0) * k) * r, (o.r0 + (o.r1 - o.r0) * Math.min(1, k * 2.2)) * r]);
+  }
+  b.rev(prof, seg, (z) => ({ color: mul(mixc(INNER, SOOT, Math.min(1, z / r / o.z1)), dark(z)), glow: 0.55 + 0.45 * Math.min(1, Math.max(0, z / r / o.z1)), shine: 0.12 }), true);
+  // Borunun dibi (türbin): koyu disk
+  const zt = o.z1 * r;
+  b.rev([[zt, o.r1 * r], [zt + 0.001, 0.01]], seg, () => ({ color: mul(SOOT, 0.22), glow: 0.9, shine: 0 }), true);
+  if (!detail) return;
+  // Türbin / difüzör kanatçıkları
+  const blades = o.burner ? 18 : 30;
+  for (let i = 0; i < blades; i++) {
+    b.box([0, o.r1 * r * 0.66, zt - 0.03 * r], [0.012 * r, o.r1 * r * 0.32, 0.03 * r], (i / blades) * Math.PI * 2, { color: mul(METAL, 0.14), glow: 0.8, shine: 0.2 });
+  }
+  if (o.burner) {
+    // Alev tutucu: iç içe iki V kesitli halka ve ışınsal kolları
+    const zf = (o.z0 + (o.z1 - o.z0) * 0.62) * r;
+    for (const [rr, w] of [[0.3, 0.05], [0.55, 0.055]] as const) {
+      const g = { color: mul(METAL, 0.2), glow: 1.6, shine: 0.25 };
+      b.rev([[zf + 0.07 * r, rr * r], [zf - 0.03 * r, (rr + w) * r]], 40, () => g);
+      b.rev([[zf - 0.03 * r, (rr - w) * r], [zf + 0.07 * r, rr * r]], 40, () => g, true);
+      b.rev([[zf - 0.03 * r, (rr + w) * r], [zf + 0.05 * r, rr * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }), true);
+      b.rev([[zf + 0.05 * r, rr * r], [zf - 0.03 * r, (rr - w) * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }));
+    }
+    for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.18), glow: 1.4, shine: 0.2 });
+    // Difüzör konisi
+    b.rev([[zt - 0.62 * r, 0.02 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.16), glow: 1, shine: 0.2 }));
+  } else {
+    // Art yakıcısız jet: egzoz konisi ağızdan görünür, dört destek
+    const zc = zt - 0.02 * r;
+    const len = Math.min(1.25, o.z1 - o.z0 - 0.2) * r;
+    b.rev([[zc - len, 0.03 * r], [zc - len * 0.86, 0.12 * r], [zc - len * 0.5, 0.29 * r], [zc, 0.43 * r]], 28, (z) => ({ color: mul(mixc(STRAW, METAL, 0.5), 0.5 * dark(z) + 0.05), glow: 0.4, shine: 0.45 }));
+    for (let i = 0; i < 4; i++) b.box([0, 0.58 * r, zc - len * 0.3], [0.016 * r, 0.27 * r, 0.12 * r], (i / 4) * Math.PI * 2 + 0.4, { color: mul(METAL, 0.22), glow: 0.4, shine: 0.3 });
+  }
+}
+
+function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
+  const b = new Builder();
+  const seg = detail ? 48 : 20;
+  if (kind === 'pipe') {
+    // Boru ağzı gövde dudağının biraz içinde: ince metal halka, arada karanlık boşluk
+    b.rev([[0.0, 0.985 * r], [0.16 * r, 0.985 * r], [0.17 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.5), glow: 0, shine: 0 }), true);
+    b.rev([[0.02 * r, 0.93 * r], [0.2 * r, 0.93 * r]], seg, () => ({ color: mixc(METAL, STRAW, 0.6), glow: 0.1, shine: 0.6 }));
+    b.rev([[0.02 * r, 0.93 * r], [0.021 * r, 0.9 * r]], seg, () => ({ color: mixc(METAL, BLUED, 0.4), glow: 0.1, shine: 0.6 }));
+    interior(b, r, detail, { r0: 0.9, r1: 0.8, z0: 0.02, z1: 2.1, burner: false });
+    return b;
+  }
+  const g = RINGS[kind];
+  const half = (Math.PI / g.n) * 0.972;
+  const A = kind === 'j57a';
+  for (let i = 0; i < g.n; i++) {
+    const th = (i / g.n) * Math.PI * 2;
+    const j = jitter(i);
+    const blue = ((i * 31) % 11) / 11;
+    b.petal(th, g, half, r, (t, inner) => {
+      if (inner) return { color: mul(mixc(INNER, SOOT, 0.35 + 0.4 * t), 0.9 * j), glow: 0.75, shine: 0.12 };
+      // Dış sac: menteşede temiz metal, uca doğru samanlaşan, en uçta mavimsi ve isli
+      const heat = mixc(mixc(METAL, STRAW, Math.min(1, t * 1.5) * (0.35 + 0.4 * blue)), BLUED, Math.max(0, t - 0.55) * (1.1 - 0.5 * blue));
+      const edge = 1 - 0.3 * Math.max(0, (t - 0.86) / 0.14);
+      return A ? { color: mul(heat, j * edge), glow: 0.05, shine: 0.72 } : { color: mul(mixc(heat, METAL, 0.35), 0.85 * j * edge), glow: 0.3, shine: 0.6 };
+    }, detail ? 5 : 1, detail && A ? 3 : 0);
+    if (!detail) continue;
+    // Yaprakların arasını kapatan iç contalar (lüle açılınca aralıklarda görünür)
+    b.petal(th + Math.PI / g.n, { ...g, rh: g.rh - g.thick * 0.9, thick: 0.012, len: g.len * 0.97 }, half * 0.42, r,
+      () => ({ color: mul(SOOT, 1.1), glow: 0.6, shine: 0.1 }), 1, 0);
+  }
+  if (A) {
+    // Menteşe halkası: dudakla yaprakların arasındaki koyu aralık ve borunun ağzı
+    b.rev([[0.03 * r, 1.0 * r], [0.05 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.6), glow: 0.1, shine: 0 }), true);
+    interior(b, r, detail, { r0: 0.9, r1: 0.74, z0: 0.04, z1: 2.7, burner: true });
+  } else {
+    // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı
+    b.rev([[0.0, 0.985 * r], [1.1 * r, 0.96 * r]], seg, (z) => ({ color: mul(SOOT, 0.55 * Math.exp((-z / r) * 1.6)), glow: 0.03, shine: 0 }), true);
+    b.rev([[1.1 * r, 0.97 * r], [1.101 * r, 0.7 * r]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0, shine: 0 }), true);
+    const lip = { color: mul(METAL, 0.62), glow: 0.08, shine: 0.6 };
+    b.rev([[0.2 * r, 0.845 * r], [0.95 * r, 0.845 * r]], seg, (z) => ({ ...lip, color: mul(METAL, 0.5 * Math.exp((-z / r) * 1.4)) }));
+    b.rev([[0.2 * r, 0.845 * r], [0.201 * r, 0.8 * r]], seg, () => lip);
+    b.rev([[0.2 * r, 0.8 * r], [0.46 * r, 0.8 * r]], seg, () => ({ color: mul(INNER, 0.6), glow: 0.2, shine: 0.1 }), true);
+    interior(b, r, detail, { r0: 0.76, r1: 0.7, z0: 0.42, z1: 2.9, burner: true });
+  }
+  return b;
+}
+
+/** Üçgenlerin sarımını köşe normaline uydur (çift yüzlü malzemede ters sarımlı üçgen ters aydınlanır). Yapraklar kapalı hâlde ölçülür. */
+function fixWinding(b: Builder, kind: NozzleDef['kind']): Builder {
+  const phi = kind === 'pipe' ? 0 : petalAngles(kind)[0];
+  const s = pose(b, phi);
+  const swap = (l: number[], w: number, i: number, j: number) => {
+    for (let k = 0; k < w; k++) [l[i * w + k], l[j * w + k]] = [l[j * w + k], l[i * w + k]];
+  };
+  for (let i = 0; i < b.pos.length / 3; i += 3) {
+    const p = (k: number) => new THREE.Vector3(s.pos[(i + k) * 3], s.pos[(i + k) * 3 + 1], s.pos[(i + k) * 3 + 2]);
+    const n = p(1).sub(p(0)).cross(p(2).sub(p(0)));
+    if (n.x * s.nor[i * 3] + n.y * s.nor[i * 3 + 1] + n.z * s.nor[i * 3 + 2] >= 0) continue;
+    swap(b.pos, 3, i + 1, i + 2);
+    swap(b.nor, 3, i + 1, i + 2);
+    swap(b.col, 3, i + 1, i + 2);
+    swap(b.nz, 4, i + 1, i + 2);
+    swap(b.ph, 2, i + 1, i + 2);
+  }
+  return b;
+}
+
+/** Yaprakları phi eğiminde (radyan, içe) model eksenine çevirir: gölgelendiricideki dönüşün aynısı. */
+function pose(b: Builder, phi: number): { pos: number[]; nor: number[] } {
+  const cs = Math.cos(phi);
+  const sn = Math.sin(phi);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  for (let i = 0; i < b.pos.length / 3; i++) {
+    const th = b.nz[i * 4];
+    let [x, y, z] = [b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2]];
+    let [nx, ny, nz] = [b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2]];
+    if (th > -9) {
+      const rad = (b.ph[i * 2] + x * cs - z * sn) / Math.cos(y);
+      const ax = z * cs + x * sn;
+      const nr = nx * cs - nz * sn;
+      const na = nz * cs + nx * sn;
+      const nt = ny;
+      const a = th + y;
+      z = b.ph[i * 2 + 1] - ax;
+      x = Math.sin(a) * rad;
+      y = Math.cos(a) * rad;
+      nx = Math.sin(th) * nr + Math.cos(th) * nt;
+      ny = Math.cos(th) * nr - Math.sin(th) * nt;
+      nz = -na;
+    }
+    pos.push(x, y, z);
+    nor.push(nx, ny, nz);
+  }
+  return { pos, nor };
+}
+
+const geoCache = new Map<string, THREE.BufferGeometry>();
+
+function liveGeo(kind: NozzleDef['kind'], r: number, detail: number): THREE.BufferGeometry {
+  const key = `${kind}|${r.toFixed(3)}|${detail}`;
+  let live = geoCache.get(key);
+  if (!live) {
+    const b = fixWinding(build(kind, r, detail), kind);
+    live = new THREE.BufferGeometry();
+    live.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    live.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    live.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    live.setAttribute('nz', new THREE.Float32BufferAttribute(b.nz, 4));
+    live.setAttribute('ph', new THREE.Float32BufferAttribute(b.ph, 2));
+    // Yaprak köşeleri menteşe ekseninde yazılı: sınır küresi elle
+    live.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, r), r * 3.4);
+    geoCache.set(key, live);
+  }
+  return live;
+}
+
+/** Yaprağın eğimi (radyan, içe): kapalı ve açık. */
+function petalAngles(kind: 'j57a' | 'j57n'): [number, number] {
+  const g = RINGS[kind];
+  return [Math.asin((g.rh - g.closed) / g.len), Math.asin((g.rh - g.open) / g.len)];
+}
+
+/**
+ * Lülenin duran hâli (park eden uçak, uzak ve Düşük görünüş, hangar ve ansiklopedi resimleri): yapraklar kapalı, köşeler model
+ * ekseninde. Renk köşede, metal parlaklığı nzw'de (models.ts küçük parça malzemesinin dk.y'si).
+ */
+export function staticNozzle(d: NozzleDef, detail: number): { pos: number[]; nor: number[]; col: number[]; shine: number[] } {
+  const b = fixWinding(build(d.kind, d.r, detail), d.kind);
+  const s = pose(b, d.kind === 'pipe' ? 0 : petalAngles(d.kind)[0]);
+  return {
+    pos: s.pos.map((v, i) => v + d.p[i % 3]), nor: s.nor, col: b.col,
+    shine: Array.from({ length: b.pos.length / 3 }, (_, i) => b.nz[i * 4 + 3]),
+  };
+}
+
+// ---------------------------------------------------------------- lülenin malzemesi
+
+interface MetalU {
+  /** x açıklık, y alevin içerideki ışığı, z yaprakların ısı parlaması, w türbinin kuru güçteki soluk ışığı. */
+  uN: THREE.IUniform<THREE.Vector4>;
+  uPhi: THREE.IUniform<THREE.Vector2>;
+  uTime: THREE.IUniform<number>;
+}
+
+function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x8a8680, shininess: 34, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        attribute vec4 nz;
+        attribute vec2 ph;
+        uniform vec4 uN;
+        uniform vec2 uPhi;
+        varying vec4 vNz;
+        varying vec3 vLoc;`)
+      .replace('#include <beginnormal_vertex>', /* glsl */ `#include <beginnormal_vertex>
+        float nPhi = mix( uPhi.x, uPhi.y, uN.x );
+        vec2 nCs = vec2( cos( nPhi ), sin( nPhi ) );
+        if ( nz.x > -9.0 ) {
+          float nr = normal.x * nCs.x - normal.z * nCs.y;
+          float na = normal.z * nCs.x + normal.x * nCs.y;
+          vec2 e = vec2( sin( nz.x ), cos( nz.x ) );
+          objectNormal = vec3( e * nr + vec2( e.y, - e.x ) * normal.y, - na );
+        }`)
+      .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+        if ( nz.x > -9.0 ) {
+          // Yaprak menteşesinden döner; eni açıyla ölçülür: yarıçap küçülünce daralır, halka hep kapalı kalır (düz yüzlü)
+          float pr = ( ph.x + position.x * nCs.x - position.z * nCs.y ) / cos( position.y );
+          float pa = nz.x + position.y;
+          transformed = vec3( sin( pa ) * pr, cos( pa ) * pr, ph.y - position.z * nCs.x - position.x * nCs.y );
+        }
+        vNz = nz;
+        vLoc = transformed;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        ${ATMO_PARS}
+        uniform vec4 uN;
+        uniform float uTime;
+        varying vec4 vNz;
+        varying vec3 vLoc;`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        float nIn = clamp( ( vNz.z - 0.45 ) * 4.0, 0.0, 1.0 ) * step( vNz.x, -9.0 );
+        // Gömleğin soğutma delikleri: sıra sıra nokta (yalnız yakında; uzakta sönüp düz renge döner)
+        vec2 hq = vec2( atan( vLoc.x, vLoc.y ) * 15.28, vLoc.z * 26.0 );
+        hq.x += 0.5 * mod( floor( hq.y ), 2.0 );
+        vec2 hf = fract( hq ) - 0.5;
+        float hw = max( fwidth( hq.x ), fwidth( hq.y ) );
+        float hole = ( 1.0 - smoothstep( 0.13, 0.2 + hw, length( hf ) ) ) * ( 1.0 - smoothstep( 0.25, 0.7, hw ) ) * nIn;
+        diffuseColor.rgb *= 1.0 - 0.75 * hole;`)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        vec3 nN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+        vec3 nV = normalize( ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz );
+        vec3 nR = reflect( nV, nN );
+        vec3 nEnv = mix( atmoSky( normalize( vec3( nR.x, abs( nR.y ) + 0.05, nR.z ) ) ), vec3( 0.12, 0.13, 0.1 ), smoothstep( 0.05, -0.35, nR.y ) );
+        outgoingLight = mix( outgoingLight, diffuseColor.rgb * nEnv * 2.1, vNz.w * 0.62 );
+        // Alevin içerideki ışığı: derinde sarı-beyaz, ağza doğru turuncu; ince titreme
+        float nG = uN.y * vNz.z * ( 0.92 + 0.08 * sin( uTime * 71.0 + vLoc.z * 9.0 ) );
+        vec3 nHot = mix( vec3( 1.0, 0.17, 0.018 ), vec3( 1.25, 0.7, 0.2 ), clamp( nG * 0.5 - 0.1, 0.0, 1.0 ) );
+        outgoingLight += nHot * nG * ( 1.0 - 0.6 * hole ) * ( 0.7 + 0.5 * clamp( vLoc.z, 0.0, 1.0 ) );
+        // Uzun yakışta kızaran yapraklar; kuru güçte türbinin soluk kızıllığı
+        outgoingLight += vec3( 0.5, 0.09, 0.012 ) * uN.z * smoothstep( 0.25, 1.0, vNz.y ) * step( -9.0, vNz.x );
+        outgoingLight += vec3( 0.5, 0.12, 0.02 ) * uN.w * vNz.z * vNz.z * 0.35;
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'jetNozzle';
+  return m;
+}
+
+// ---------------------------------------------------------------- alev
+
+let noise: THREE.Data3DTexture | null = null;
+/** Döşenebilen 32³ gürültü: kırmızıda iri, yeşilde ince lekeler (türbülans). */
+function noiseTexture(): THREE.Data3DTexture {
+  if (noise) return noise;
+  const N = 32;
+  let seed = 4177;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lattice = (n: number) => Float32Array.from({ length: n * n * n }, rnd);
+  const sample = (l: Float32Array, n: number, x: number, y: number, z: number) => {
+    const s = (t: number) => t * t * (3 - 2 * t);
+    const [ix, iy, iz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+    const [fx, fy, fz] = [s(x - ix), s(y - iy), s(z - iz)];
+    const g = (a: number, b: number, c: number) => l[((((c % n) + n) % n) * n + (((b % n) + n) % n)) * n + (((a % n) + n) % n)];
+    const m = (a: number, b: number, k: number) => a + (b - a) * k;
+    return m(
+      m(m(g(ix, iy, iz), g(ix + 1, iy, iz), fx), m(g(ix, iy + 1, iz), g(ix + 1, iy + 1, iz), fx), fy),
+      m(m(g(ix, iy, iz + 1), g(ix + 1, iy, iz + 1), fx), m(g(ix, iy + 1, iz + 1), g(ix + 1, iy + 1, iz + 1), fx), fy), fz);
+  };
+  const a = lattice(4);
+  const b = lattice(8);
+  const c = lattice(16);
+  const data = new Uint8Array(N * N * N * 4);
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const at = (l: Float32Array, n: number) => sample(l, n, (x / N) * n, (y / N) * n, (z / N) * n);
+    const lo = at(a, 4) * 0.6 + at(b, 8) * 0.4;
+    const hi = at(b, 8) * 0.45 + at(c, 16) * 0.55;
+    const i = ((z * N + y) * N + x) * 4;
+    data[i] = Math.round(255 * Math.min(1, Math.max(0, (lo - 0.5) * 1.7 + 0.5)));
+    data[i + 1] = Math.round(255 * Math.min(1, Math.max(0, (hi - 0.5) * 1.7 + 0.5)));
+    data[i + 3] = 255;
+  }
+  noise = new THREE.Data3DTexture(data, N, N, N);
+  noise.format = THREE.RGBAFormat;
+  noise.minFilter = THREE.LinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping;
+  noise.needsUpdate = true;
+  return noise;
+}
+
+interface FlameU {
+  uNoise: THREE.IUniform<THREE.Texture>;
+  /** x alev 0–1, y boy (r), z hücre boyu (r), w zaman. */
+  uA: THREE.IUniform<THREE.Vector4>;
+  /** x çıkış düzlemi (r, arkaya −), y çıkış yarıçapı (r), z parlaklık, w gece. */
+  uB: THREE.IUniform<THREE.Vector4>;
+  /** Adım sayısı (ekrandaki boya göre). */
+  uSteps: THREE.IUniform<number>;
+  uSeed: THREE.IUniform<number>;
+  uCamL: THREE.IUniform<THREE.Vector3>;
+}
+
+/** Kılıfın en geniş yarıçapı ve borunun içindeki ucu (r). */
+const HULL_R = 1.45;
+const HULL_IN = 1.25;
+
+const FLAME_GLSL = /* glsl */ `
+  uniform highp sampler3D uNoise;
+  uniform vec4 uA;
+  uniform vec4 uB;
+  uniform float uSteps;
+  uniform float uSeed;
+  uniform vec3 uCamL;
+  varying vec3 vP;
+  /*
+   * Alevin bir noktası (r cinsinden; z ileri). Dönen: rgb parlayan gazın rengi, a yoğunluğu (birim yolda örttüğü pay);
+   * add: örtmeden eklenen ışık (şok elmasları, mavi örtü, hale).
+   */
+  vec4 flameAt( vec3 p, out vec3 add ) {
+    add = vec3( 0.0 );
+    float s = uB.x - p.z;
+    float rho = length( p.xy );
+    float Re = uB.y;
+    #ifdef ROCKET
+      if ( s < 0.0 ) return vec4( 0.0 );
+    #endif
+    if ( s < 0.0 ) {
+      // Borunun içi (yalnız ağızdan bakınca): alev tutucudan ağza dolan gaz
+      float w = smoothstep( Re, Re * 0.3, rho );
+      return vec4( vec3( 1.0, 0.4, 0.08 ), w * 0.2 );
+    }
+    float u = s / uA.y;
+    if ( u >= 1.0 ) return vec4( 0.0 );
+    // Türbülans: akış yönünde uzamış, hızla geriye akan lekeler
+    vec3 q = vec3( p.xy * 0.46 + uSeed, s * 0.12 - uA.w * 7.0 );
+    vec2 n = texture( uNoise, q ).rg - 0.5;
+    float n2 = texture( uNoise, q * vec3( 2.3, 2.3, 2.0 ) + vec3( 0.37, 0.11, 0.0 ) ).g - 0.5;
+    // Şok hücreleri: sınır her hücrede şişip daralır, arkaya doğru söner
+    float ph = s / uA.z;
+    float ci = floor( ph );
+    float f = ph - ci;
+    float damp = exp( - ci * 0.27 ) * ( 1.0 - smoothstep( 0.45, 0.85, u ) );
+    float Rj = Re * ( 1.0 + 0.1 * sin( 3.14159 * f ) * damp );
+    // Zarf: ağızda dolu, arkaya doğru sivrilir
+    #ifdef ROCKET
+      // Katı yakıtlı motor: küçük ağızdan çıkan gaz hemen genişler; beyaz-sarı, neredeyse örtücü, ucu yırtık
+      float env = Re * ( 1.0 + 2.3 * smoothstep( 0.0, 0.32, u ) ) * pow( 1.0 - u, 0.5 );
+      float e = rho / max( env, 0.02 );
+      float en = e + ( n.x * 1.1 + n2 * 0.9 ) * mix( 0.12, 0.95, u );
+      float core = exp( - 2.6 * e * e ) * ( 1.0 - smoothstep( 0.1, 0.95, u ) );
+      float bd = smoothstep( 1.0, 0.35, en ) * smoothstep( 1.0, 0.7, u );
+      vec3 rc = mix( vec3( 1.0, 0.2, 0.025 ), vec3( 1.15, 0.52, 0.12 ), smoothstep( 1.0, 0.3, en ) );
+      rc = mix( rc, vec3( 1.7, 1.35, 0.85 ), core );
+      add += vec3( 1.0, 0.5, 0.18 ) * exp( - max( 0.0, e - 0.6 ) * 3.0 ) * smoothstep( 1.0, 0.4, u ) * ( 0.05 + 0.12 * uB.w ) + vec3( 1.2, 0.85, 0.45 ) * core * 0.5;
+      return vec4( rc * ( 1.0 + 0.7 * n2 ), bd * mix( 3.4, 1.1, u ) );
+    #else
+    float env = Rj * ( 1.0 + 0.1 * smoothstep( 0.0, 0.3, u ) ) * pow( 1.0 - u, 0.56 );
+    float e = rho / max( env, 0.02 );
+    float en = e + ( n.x * 0.9 + n2 * 0.55 ) * mix( 0.1, 0.62, u );
+    float body = smoothstep( 1.0, 0.42, en ) * smoothstep( 1.0, 0.72, u );
+    // Eksene ve ağza yakın sıcak: açık sarı; kenar ve kuyruk koyu turuncu
+    float hot = exp( - 2.2 * e * e ) * ( 1.0 - 0.88 * smoothstep( 0.0, 0.9, u ) );
+    vec3 col = mix( vec3( 0.82, 0.085, 0.008 ), vec3( 1.0, 0.25, 0.028 ), smoothstep( 1.0, 0.3, en ) );
+    col = mix( col, vec3( 1.2, 0.7, 0.2 ), hot );
+    // Akış boyunca ince çizgiler: jet düz bir renk değil
+    float n3 = texture( uNoise, vec3( p.xy * 2.1 + uSeed, s * 0.2 - uA.w * 11.0 ) ).g - 0.5;
+    col *= 1.0 + ( 0.8 * n2 + 0.9 * n3 ) * ( 0.3 + 0.8 * u );
+    float dens = body * mix( 1.35, 0.45, sqrt( u ) );
+    // Elmaslar: şoklar eksende birleşince gaz yeniden tutuşur; öne uzun, arkaya küt koni
+    float x = f - 0.6;
+    float dm = 1.0 - ( x < 0.0 ? - x / 0.52 : x / 0.36 ) - e / 0.78;
+    float dia = smoothstep( 0.0, 0.85, dm + n2 * 0.16 ) * damp;
+    // Dudaktan eksene inen, eksenden dudağa dönen ince şok yüzeyleri
+    float ln = f < 0.6 ? 1.0 - f / 0.6 : ( f - 0.6 ) / 0.4;
+    float sh = ( e - ln * 0.88 ) / 0.075;
+    float shock = exp( - sh * sh ) * damp * smoothstep( 0.95, 0.7, e );
+    add += vec3( 1.0, 0.66, 0.3 ) * dia * 0.62 + vec3( 1.0, 0.45, 0.14 ) * shock * 0.16;
+    // Karışım katmanı ağza yakın yerde mavi-mor yanar
+    float vx = rho / Rj;
+    add += vec3( 0.05, 0.06, 0.62 ) * smoothstep( 0.72, 0.98, vx ) * smoothstep( 1.16, 1.0, vx ) * exp( - s * 0.75 ) * ( 0.03 + 0.15 * uB.w );
+    // Çevresindeki ince hale (gece belirgin)
+    add += vec3( 1.0, 0.16, 0.02 ) * exp( - max( 0.0, e - 0.7 ) * 5.0 ) * smoothstep( 1.0, 0.5, u ) * ( 0.004 + 0.03 * uB.w );
+    return vec4( col, dens );
+    #endif
+  }
+  // Örtmeden eklenen ışık (çıktı tonlamadan sonra toplanır)
+  vec3 flAdd;
+  vec4 flameMarch() {
+    vec3 ro = vP;
+    vec3 rd = normalize( vP - uCamL );
+    // Çıkış: kılıfın silindiri, arka ucu ve borunun içi
+    float a = dot( rd.xy, rd.xy );
+    float b = dot( ro.xy, rd.xy );
+    float c = dot( ro.xy, ro.xy ) - ${(HULL_R * HULL_R).toFixed(4)};
+    float tR = a > 1e-6 ? ( - b + sqrt( max( b * b - a * c, 0.0 ) ) ) / a : 1e3;
+    float zEnd = uB.x - uA.y;
+    float tZ = rd.z > 1e-5 ? ( ${HULL_IN.toFixed(2)} - ro.z ) / rd.z : rd.z < -1e-5 ? ( zEnd - ro.z ) / rd.z : 1e3;
+    float t0 = 0.0;
+    float t1 = clamp( min( tR, tZ ), 0.0, uA.y + 3.0 );
+    // Ağız düzlemi: içerisi yalnız ağızdan görünür; önden gelen ışın lülenin sacını delip geçemez
+    float tp = abs( rd.z ) > 1e-5 ? ( uB.x - ro.z ) / rd.z : -1.0;
+    float rp = length( ro.xy + rd.xy * tp );
+    if ( ro.z > uB.x ) {
+      if ( rd.z > -1e-5 || rp < uB.y * 1.04 ) discard;
+      t0 = max( tp, 0.0 );
+    } else if ( rd.z > 0.0 && tp > 0.0 && rp > uB.y * 0.97 ) {
+      t1 = min( t1, tp );
+    }
+    float len = max( t1 - t0, 0.0 );
+    float N = min( uSteps * ( 1.0 + abs( rd.z ) ), max( 6.0, ceil( len / 0.1 ) ) );
+    float dt = len / N;
+    float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uA.w * 7.13 );
+    vec3 acc = vec3( 0.0 );
+    flAdd = vec3( 0.0 );
+    float T = 1.0;
+    float t = t0 + dt * j;
+    // Boyuna bakınca yol uzar: içerideki alev tutucu görünsün diye gaz o yönde daha saydam
+    float thin = mix( 1.0, 0.3, rd.z * rd.z );
+    for ( int i = 0; i < 80; i ++ ) {
+      if ( float( i ) >= N ) break;
+      vec3 add;
+      vec4 e = flameAt( ro + rd * t, add );
+      float da = 1.0 - exp( - e.a * thin * dt );
+      acc += T * e.rgb * da;
+      flAdd += T * add * thin * dt;
+      T *= 1.0 - da;
+      t += dt;
+    }
+    flAdd *= uB.z;
+    float A = 1.0 - T;
+    return vec4( acc * uB.z / max( A, 1e-4 ), A );
+  }
+`;
+
+function flamePatch(u: FlameU, twin: boolean, rocket: boolean): (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => void {
+  return (shader) => {
+    linkAtmosphere(shader);
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${rocket ? '#define ROCKET\n' : ''}${FLAME_GLSL}`)
+      .replace('#include <color_fragment>', /* glsl */ `
+        vec4 fl = flameMarch();
+        if ( fl.a + flAdd.r + flAdd.b < 0.004 ) discard;
+        diffuseColor = ${twin ? 'vec4( fl.rgb * fl.a + flAdd, 1.0 )' : 'fl'};`);
+    if (twin) return;
+    shader.fragmentShader = shader.fragmentShader
+      // Gazın rengi örtücülüğüyle çarpılır, elmasların ışığı üstüne eklenir (ikisi de tonlamadan ve sRGB'den sonra); sis ikisini de söndürür
+      .replace('#include <premultiplied_alpha_fragment>', '')
+      .replace('#include <fog_fragment>', /* glsl */ `
+        vec4 flA = vec4( flAdd, 1.0 );
+        #if defined( TONE_MAPPING )
+          flA.rgb = toneMapping( flA.rgb );
+        #endif
+        gl_FragColor.rgb = gl_FragColor.rgb * gl_FragColor.a + linearToOutputTexel( flA ).rgb;
+        #ifdef USE_FOG
+          float fogDist = length( vFogRel );
+          vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
+          float fogFactor = max( atmoFogAmount( cameraPosition.y, fogDir, fogDist ), smoothstep( fogNear, fogFar, fogDist ) );
+          gl_FragColor *= 1.0 - fogFactor;
+        #endif`);
+  };
+}
+
+/** Alevin kılıfı (r cinsinden): ağızda borunun içinde, arkada genişleyen kapalı yüzey. z = 0 çıkış düzlemi, boy 1 (ölçeklenir). */
+let hullGeo: THREE.BufferGeometry | null = null;
+function hull(): THREE.BufferGeometry {
+  if (hullGeo) return hullGeo;
+  const seg = 20;
+  // [arkaya uzaklık (r; sonuncular boyun oranı), yarıçap]: gölgelendirici kılıfın silindirinden (HULL_R) çıkışı kendisi bulur
+  const rings: [number, number][] = [[-HULL_IN, 0.62], [0, 0.92], [0.3, 1.2], [1.0, HULL_R], [8, HULL_R], [14, 0.9]];
+  const pos: number[] = [];
+  const k = 1 / Math.cos(Math.PI / seg);
+  const at = (i: number, j: number) => {
+    const a = (j / seg) * Math.PI * 2;
+    pos.push(Math.sin(a) * rings[i][1] * k, Math.cos(a) * rings[i][1] * k, -rings[i][0]);
+  };
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) {
+    at(i, j); at(i + 1, j + 1); at(i + 1, j);
+    at(i, j); at(i, j + 1); at(i + 1, j + 1);
+  }
+  // Uçlar
+  for (let j = 0; j < seg; j++) {
+    const n = rings.length - 1;
+    pos.push(0, 0, -rings[n][0]);
+    at(n, j); at(n, j + 1);
+    pos.push(0, 0, -rings[0][0]);
+    at(0, j + 1); at(0, j);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  hullGeo = g;
+  return g;
+}
+
+const _cam = new THREE.Vector3();
+const _inv = new THREE.Matrix4();
+
+export interface JetState {
+  /** Alev 0–1; boy, hücre boyu, çıkış düzlemi ve yarıçapı r cinsinden. */
+  flame: number;
+  len: number;
+  cell: number;
+  exitZ: number;
+  exitR: number;
+  gain: number;
+  night: number;
+  time: number;
+  steps: number;
+  bloom: boolean;
+}
+
+/** Tek alev: kılıf ağı, parlama ikizi ve değişkenleri. Art yakıcı ve füzenin katı yakıtlı motoru (rocket) aynı gölgelendiriciyi paylaşır. */
+export class FlameJet {
+  readonly mesh: THREE.Mesh;
+  private readonly twin: THREE.Mesh;
+  private readonly u: FlameU;
+
+  constructor(r: number, seed: number, rocket = false) {
+    const u: FlameU = {
+      uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uSteps: { value: 24 },
+      uSeed: { value: seed }, uCamL: { value: new THREE.Vector3() },
+    };
+    this.u = u;
+    const key = rocket ? 'rocketFlame' : 'jetFlame';
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true });
+    mat.onBeforeCompile = flamePatch(u, false, rocket);
+    mat.customProgramCacheKey = () => key;
+    const mesh = new THREE.Mesh(hull(), mat);
+    mesh.scale.setScalar(r);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    // Bulut ve dumandan sonra değil, uçağın camından sonra
+    mesh.renderOrder = 0.8;
+    const twin = new THREE.Mesh(hull(), glowTwinMaterial({}, flamePatch(u, true, rocket), key));
+    twin.frustumCulled = false;
+    twin.visible = false;
+    twin.renderOrder = 0.85;
+    mesh.add(twin);
+    this.mesh = mesh;
+    this.twin = twin;
+    // Kameranın alev eksenindeki yeri (ışının başı)
+    const setCam = (_r: unknown, _s: unknown, camera: THREE.Camera) => {
+      _inv.copy(mesh.matrixWorld).invert();
+      u.uCamL.value.copy(_cam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inv));
+    };
+    mesh.onBeforeRender = setCam;
+    twin.onBeforeRender = setCam;
+  }
+
+  hide(): void {
+    this.mesh.visible = false;
+  }
+
+  set(s: JetState): void {
+    this.mesh.visible = true;
+    this.twin.visible = s.bloom;
+    this.u.uA.value.set(s.flame, s.len, s.cell, s.time);
+    this.u.uB.value.set(s.exitZ, s.exitR, s.gain, s.night);
+    this.u.uSteps.value = s.steps;
+  }
+
+  dispose(): void {
+    (this.mesh.material as THREE.Material).dispose();
+    (this.twin.material as THREE.Material).dispose();
+  }
+}
+
+/** Bir uçağın lüleleri ve alevleri. group modelin köküne takılır. */
+export class NozzleRig {
+  readonly group = new THREE.Group();
+  /** Lülenin metali (uçak ekranda küçükken gizlenir; alev kalır). */
+  readonly metals: THREE.Mesh[] = [];
+  private readonly metalU: MetalU;
+  private readonly parts: { def: NozzleDef; metal: THREE.Mesh; jet: FlameJet | null }[] = [];
+  /** Yaprakların ısınması (yavaş kızarır, yavaş soğur). */
+  private heat = 0;
+  private last = 0;
+
+  constructor(defs: readonly NozzleDef[], detail: number) {
+    const ab = defs.find((d) => d.kind !== 'pipe');
+    const phi = ab && ab.kind !== 'pipe' ? petalAngles(ab.kind) : [0, 0];
+    this.metalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2(phi[0], phi[1]) }, uTime: { value: 0 } };
+    const mat = metalMaterial(this.metalU);
+    defs.forEach((def, i) => {
+      const metal = new THREE.Mesh(liveGeo(def.kind, def.r, detail), mat);
+      metal.position.set(...def.p);
+      this.group.add(metal);
+      this.metals.push(metal);
+      let jet: FlameJet | null = null;
+      if (def.kind !== 'pipe') {
+        jet = new FlameJet(def.r, i * 0.37 + 0.11);
+        jet.mesh.position.copy(metal.position);
+        this.group.add(jet.mesh);
+      }
+      this.parts.push({ def, metal, jet });
+    });
+  }
+
+  /** Her kare. px: uçağın ekrandaki yarıçapı (adım sayısı ve metalin görünmesi buna göre); steps: kalitenin en çok adımı. */
+  update(s: NozzleState, px: number, steps: number, bloom: boolean): void {
+    const dt = Math.min(0.25, Math.max(0, s.time - this.last));
+    this.last = s.time;
+    this.heat += (s.flame - this.heat) * (1 - Math.exp(-dt / (s.flame > this.heat ? 5 : 3)));
+    // İnce titreme: alev hiçbir an sabit değil
+    const t = s.time;
+    const flick = 1 + 0.035 * Math.sin(t * 47) + 0.03 * Math.sin(t * 83 + 1.7) + 0.02 * Math.sin(t * 131 + 0.6);
+    this.metalU.uN.value.set(s.open, s.flame * flick * (0.85 + 0.35 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.15 + 1.2 * s.night));
+    // Gölgelendiricide saat 500 sn'de başa sarar: gürültü tam sayıda kaymış olur, dikiş görünmez (büyük sayıda kayan nokta titrerdi)
+    const ts = t % 500;
+    this.metalU.uTime.value = ts;
+    // Basınç oranı: yerde ~2,2; hızla ve irtifayla büyür. Hücre boyu ≈ 1,2 · çap · √(Mj² − 1)
+    const npr = 2.1 * (1 + 0.2 * s.mach * s.mach) ** 3.2 / Math.max(0.35, s.sigma ** 0.12);
+    const mj2 = Math.max(0.12, 5 * (npr ** 0.2857 - 1) - 1);
+    for (const p of this.parts) {
+      if (!p.jet) continue;
+      if (s.flame <= 0.015) {
+        p.jet.hide();
+        continue;
+      }
+      const ex = flameExit(p.def.kind, s.open);
+      const cell = Math.min(3.4, Math.max(1.15, 1.22 * 2 * ex.r * Math.sqrt(mj2)));
+      // Tutuşurken alev ağızdan arkaya büyür; ilk anda yakıt fazlası parlar
+      const grow = 0.18 + 0.82 * s.flame ** 0.75;
+      const len = Math.min(13.4, (7.4 + 2.4 * Math.min(1.5, s.mach) + 1.8 * (1 - s.sigma)) * grow) * (1 + 0.03 * Math.sin(t * 29) + 0.02 * Math.sin(t * 61 + 2));
+      const kick = 1 + 0.7 * Math.sin(Math.PI * Math.min(1, s.flame)) * (s.flame < 0.98 ? 1 : 0);
+      p.jet.set({
+        flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * kick * Math.min(1, s.flame * 2.5) * (1 + 0.45 * s.night), night: s.night,
+        time: ts, steps: Math.max(6, Math.min(steps, px * 0.45)), bloom,
+      });
+    }
+  }
+
+  dispose(): void {
+    for (const p of this.parts) {
+      (p.metal.material as THREE.Material).dispose();
+      p.jet?.dispose();
+    }
+  }
+}

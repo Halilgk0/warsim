@@ -9,6 +9,7 @@ import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
+import { sound, type Ambience } from '../audio/sound';
 import { barrelOf, buildAAGun, muzzleDevice, recoilAt, recoilLenAt } from '../render/structures';
 import { ShowroomFlash } from '../render/effects';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
@@ -30,6 +31,10 @@ import { XM_LIGHTS_HEAD } from './xmas';
 import { QUALITY_RANK, settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/** Vitrindeki art yakıcı: ağzın açılma, alevin büyüme ve sönme süreleri (sn; oyundaki uçuş modeliyle aynı), alevin ışın adımı. */
+const AB = { open: 0.8, close: 1, light: 0.35, out: 0.25, at: 0.7 };
+const AB_STEPS = { low: 14, medium: 22, high: 34, ultra: 48 };
+const AB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h7.5l2 1.6v5.8l-2 1.6H3z" fill="currentColor"/><path d="M13.6 9.2C17 9.4 20 10.6 22.6 12 20 13.4 17 14.6 13.6 14.8 14.7 13 14.7 11 13.6 9.2z" fill="#ff9a3c"/><path d="M13.9 10.6c2 .2 3.7.8 5.1 1.4-1.4.6-3.1 1.2-5.1 1.4.5-.9.5-1.9 0-2.8z" fill="#ffe3a3"/></svg>';
 /** Vitrindeki atışın namlu ucu ve doğrultusu (geçici). */
 const _mz = new THREE.Vector3();
 const _md = new THREE.Vector3();
@@ -155,6 +160,11 @@ export class Hangar {
   private readonly aaFog = new THREE.Fog(0xf6f1ea, 1e6, 2e6);
   private stateEl!: HTMLElement;
   private subEl!: HTMLElement;
+  /** Art yakıcı gösterisi: düğme basılıyken ağız açılır, alev tutuşur, gerçek motorun sesi duyulur. */
+  private readonly ab = { on: false, open: 0, flame: 0, spool: 0.3, lit: false };
+  private abEl!: HTMLButtonElement;
+  private abHum: Ambience | null = null;
+  private rig: ReturnType<typeof buildAircraftModel>['rig'] = null;
 
   constructor() {
     // Ülke sekmeleri (2026-12-09 kullanıcı isteği: hangi ülke seçilirse seçilsin bütün uçaklara bakılsın ama karışık durmasın).
@@ -196,7 +206,7 @@ export class Hangar {
           ${origins.map((o) => `<div class="gen-planes nat-planes" data-nat="${esc(o)}">${natPlanes(o)}</div>`).join('')}
         </div>
         <div class="hangar-body">
-          <div class="preview"><span class="aa-state hidden"></span><span class="pv-hint">${L('↔ Sürükleyerek çevir · yakınlaştır', '↔ Drag to turn · zoom')}</span></div>
+          <div class="preview"><span class="aa-state hidden"></span><button class="pv-ab hidden" aria-pressed="false">${AB_ICON}<span>${L('Art yakıcı', 'Afterburner')}</span></button><span class="pv-hint">${L('↔ Sürükleyerek çevir · yakınlaştır', '↔ Drag to turn · zoom')}</span></div>
           <div class="details"></div>
         </div>
       </div>`;
@@ -204,6 +214,8 @@ export class Hangar {
     this.details = this.el.querySelector('.details')!;
     this.stateEl = this.el.querySelector('.aa-state')!;
     this.subEl = this.el.querySelector('.hg-sub')!;
+    this.abEl = this.el.querySelector('.pv-ab')!;
+    this.abEl.addEventListener('click', () => this.setBurner(!this.ab.on));
     this.el.querySelector('.close')!.addEventListener('click', () => this.close());
     this.el.addEventListener('click', (e) => {
       if (e.target === this.el) this.close();
@@ -240,7 +252,8 @@ export class Hangar {
     floor.renderOrder = -1;
     this.scene.add(floor);
     this.scene.add(this.pivot);
-    window.addEventListener('resize', () => this.isOpen && this.resize());
+    // Pencere boyu kadar vitrinin kendisi de değişir (uçak satırları iki sıraya kayınca kısalır): tuval onu izler, yoksa uçak alttan kesiliyordu
+    new ResizeObserver(() => this.isOpen && this.resize()).observe(this.preview);
   }
 
   toggle(): void {
@@ -253,6 +266,40 @@ export class Hangar {
     this.gunId = id;
     this.mode = 'aa';
     this.open();
+  }
+
+  /** Art yakıcıyı aç ya da kapat. */
+  private setBurner(on: boolean): void {
+    this.ab.on = on && !!this.rig;
+    this.abEl.classList.toggle('active', this.ab.on);
+    this.abEl.setAttribute('aria-pressed', String(this.ab.on));
+    if (this.ab.on) void sound.want(['ab_light', 'eng_ab']);
+    else this.hush();
+  }
+
+  private hush(): void {
+    this.abHum?.stop(0.5);
+    this.abHum = null;
+    this.ab.lit = false;
+  }
+
+  /** Lülenin ve alevin her karesi (uçak yerde: Mach 0, deniz seviyesi). */
+  private animateBurner(now: number, dt: number): void {
+    const a = this.ab;
+    const rig = this.rig;
+    if (!rig) return;
+    const to = (v: number, goal: number, step: number): number => v + Math.max(-step, Math.min(step, goal - v));
+    a.spool = to(a.spool, a.on ? 1 : 0.3, dt / 1.2);
+    const want = a.on && a.spool > 0.9;
+    a.open = to(a.open, want || a.flame > 0.05 ? 1 : 0, dt / (want ? AB.open : AB.close));
+    a.flame = to(a.flame, want && a.open >= AB.at ? 1 : 0, dt / (want ? AB.light : AB.out));
+    if (a.on && a.flame > 0 && !a.lit) {
+      a.lit = true;
+      sound.play('ab_light', 'ui', { gain: 0.8 });
+      this.abHum = sound.ambience('eng_ab', 'ui', 0.5);
+    }
+    const px = (this.preview.clientHeight || 400) * 0.45 * (this.renderer?.getPixelRatio() ?? 1);
+    rig.update({ open: a.open, flame: a.flame, spool: a.spool, mach: 0, sigma: 1, time: now / 1000, night: 0 }, px, AB_STEPS[settings.graphics.quality], false);
   }
 
   private setMode(mode: 'ac' | 'aa'): void {
@@ -268,6 +315,11 @@ export class Hangar {
     this.el.querySelector('.gens-aa')!.classList.toggle('hidden', !aa);
     this.el.querySelector('.gens-ac')!.classList.toggle('hidden', aa);
     this.stateEl.classList.add('hidden');
+    this.setBurner(false);
+    if (aa) {
+      this.rig = null;
+      this.abEl.classList.add('hidden');
+    }
     if (!aa) this.flash?.clear();
     this.scene.fog = aa ? this.aaFog : null;
     this.hemi.color.set(aa ? 0xe4e9ee : 0xffffff);
@@ -331,6 +383,7 @@ export class Hangar {
   close(): void {
     this.isOpen = false;
     this.el.classList.add('hidden');
+    this.setBurner(false);
     cancelAnimationFrame(this.raf);
   }
 
@@ -480,7 +533,10 @@ export class Hangar {
   /** Vitrine uçağın modelini koy (pervaneler döndürülmek için kaydedilir). Uçak yerdeki duruşunda: kuyruk tekerlekli kuyruğu üstünde. */
   private placeModel(spec: AircraftSpec): ReturnType<typeof buildAircraftModel> {
     this.pivot.clear();
-    const model = buildAircraftModel(spec.model, { gear: true });
+    this.rig?.dispose();
+    const model = buildAircraftModel(spec.model, { gear: true, live: true });
+    this.rig = model.rig;
+    this.abEl.classList.toggle('hidden', !model.rig);
     model.root.rotation.x = spec.tailDragger ? -(groundAngle(spec) * Math.PI) / 180 : 0;
     this.pivot.add(model.root);
     this.pivot.userData.props = model.props;
@@ -642,10 +698,12 @@ export class Hangar {
 
   private animate = (now: number): void => {
     if (!this.isOpen || !this.renderer) return;
-    const dt = Math.min((now - this.last) / 1000, 0.1);
+    // Karenin damgası pencerenin açıldığı andan önce olabilir: eksi süre art yakıcıyı bir an yakıyordu
+    const dt = Math.max(0, Math.min((now - this.last) / 1000, 0.1));
     this.last = now;
     // Uçak tekerlekleri üstünde durur, sallanmaz (eskiden havada yana yatıp doğruluyordu)
     if (this.mode === 'aa') this.animateGun(now, dt);
+    else if (this.rig) this.animateBurner(now, dt);
     const props = (this.pivot.userData.props ?? []) as THREE.Object3D[];
     for (const p of props) p.rotation.z += dt * 30;
     this.renderer.render(this.scene, this.camera);
