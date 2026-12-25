@@ -103,6 +103,25 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   Bir pişirme 7–16 dk, her biri 3–7 GB bellek: 32 GB'ta beşten fazlasını çalıştırma (2026-12-19'da 99 tür ~4,5 saat).
 - Göz denetimi: `node tools/ucak/yakin.mjs <klasör> [tür ...]` (yakın çekim paftası) ve `--karsilastir <önce> <sonra> <çıktı>`.
 
+## Sıfırdan kurulan toplar ve araçlar (2026-12-22)
+
+Model betiği `toplar/<kimlik>.py` (kit `toplar_kit.py`, ortak gövdeler `toplar/_*.py`); `toplar.py` kurar, dokular ve üç görünüşle
+(yakın, `-orta`, `-lod`) dışa aktarır. Kurulum:
+
+```
+blender -t 4 --background --factory-startup --python tools/blender/toplar.py -- <çıktı klasörü> <kimlik> [--onizleme] [--onbellek]
+blender ... --python tools/blender/orta_normal.py -- <çıktı>/<kimlik>.glb <geçici>.glb
+node tools/blender/orta_aktar.mjs <çıktı>/<kimlik>.glb <geçici>.glb public/top/<kimlik>.glb
+node tools/blender/dokular.mjs <çıktı klasörü> public/top <kimlik>
+node tools/blender/arac_veri.mjs <çıktıların üst klasörü> <kimlik>        # yalnız araç: ölü bölge, namlu uçları → aaVehicleGeo.ts
+node tools/uretim/gorseller.mjs gun-<kimlik>, node tools/ansiklopedi/gorseller.mjs gun-<kimlik>, node tools/uretim/kartlar.mjs gun-<kimlik>
+```
+
+- `orta_normal.py` (2026-12-25): seyreltme (COLLAPSE) keskin kenar işaretlerini düşürüyor, orta ve uzak görünüş bütünüyle yumuşak
+  gölgeleniyordu: yüzeyin %30–80'i 45°'den çok sapıyordu, telefonda her zaman görülen görünüş budur. Betik bu ağların normallerini
+  yüzlerin yönünden yeniden hesaplar. `orta_aktar.mjs` yalnız `-orta` ve `-lod` ağlarını değiştirir, yakın ağın verisi aynı kalır
+  (bütün dosyayı yeniden sıkıştırmak 65.535 köşeyi aşan ağda dizinleri bozdu). Bütün toplara ve araçlara uygulandı; dosya %3–4 büyür.
+
 ## Uçaksavar topu dokuları (2026-11-20)
 
 Oyunun 15 topu da aynı yoldan: kodla kurulan geometri (`structures.ts` `aaGun`) UV açılıp dokulanır, şekil aynı kalır.
