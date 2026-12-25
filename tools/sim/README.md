@@ -27,6 +27,13 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `yatay_bukum` | `[uçak] [adet] [irtifa m] [kırık °] [kırık km] [koşu] [yok\|halka]`: yatay bombardıman kolu hedefe 70 km'den; yaklaşma kırığı ve uçaksavar halkasıyla IP'ye gelirken ve koşuda sapma, bırakmada açı, bombaların hedefe uzaklığı, kayıp (TOHUM, IZ=1) |
 | `yatay_harekat` | `[dakika] [bot] [tohum]`: bot harekâtında her yatay bombardıman kolunun koşusu (sapma, dönme, bırakma, isabet; 25°'yi aşan sapmanın durum satırı) |
 | `jet_dalas` | `[koşu] [A] [B]`: 4'e 4 dalaşta evre payı, en yakın düşmana uzaklık, arkada ve ateşte geçen süre (jetleri pervaneliyle karşılaştır) |
+| `yakici` | `[uçak] [rakip] [koşu]`: art yakıcı. Kalkışta lüle, alev ve hız çizelgesi; 11 km'de Mach 0,85'ten hızlanma; 4'e 4 dalaşta alevin yandığı süre, en yüksek Mach, yakılan yakıt |
+| `jet_gecis` | `[koşu] [A] [B] [yük]`: hızlı jetin toplu geçişleri: yaklaşma hızı, en küçük uzaklık ve nişan hatası, hedefin G'si, atılan mermi (neden ateş edemediği) |
+| `fuze` | `[uçak] [rakip] [koşu] [denk\|arka\|bombaci] [irtifa] [yük]`: güdümlü füze karnesi: atılan, patlayan, düşüren; boşa gidenlerin nedeni, atış uzaklığı, uçuş süresi |
+| `fuze_atis` | `[hedef] [atan] [deneme]`: füzenin atış alanı (pilot kararı yok): uzaklık ve açıya göre isabet; düz uçan, 3 G dönen, kıran, gaz kesen hedef |
+| `fuze_teshis` | `[uçak] [rakip] [koşu] [saniye] [yük]`: füzeli avcının dalaşta nerede vakit geçirdiği (evre, uzaklık, hedefin kuyruğuna göre konum) |
+| `onleme_jet` | `[önleyici] [hedef] [koşu] [km] [iz\|-] [top] [kos]`: dört önleyici üsse gelen dört bombardımana kalkar; kaç km kala düştükleri, ilk atış, kayıp |
+| `bot_fuze` | `[dakika] [tohum] [bot] [isabet]`: füzeli yeni jetlerle dolu botlar: kalkan kolların füzesi, atılan, isabet eden, füzeyle düşürme |
 | `jet_bombaci` | `[koşu] [jet] [bombardıman] [adet]`: 4 jetin eskortsuz bombardıman koluna saldırısı |
 | `harita_alcak` | `[harita] [uçak] [görev] [koşu] [alçak 1\|0] [km]`: iki rastgele kara noktası arasında kol; kendi kazası (sütun), hedefe varan. `AYRINTI=1` kaza anları, `TAKIP=<koşu>` liderin yarım dakikalık izi |
 | `harita_harekat` | `[harita] [dakika] [bot] [tohum] [km]`: rastgele başlangıç yerli botlu harekât; kayıplar nedenine göre, sütuna çarpanlar, yapılar |

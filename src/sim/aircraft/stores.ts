@@ -392,7 +392,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu)
   f8u2: {
-    maxLoad: 400, hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'])],
+    maxLoad: 400,
+    hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'], { at: 0.2, spots: [[-1.06, 0.39, 3.22], [1.06, 0.39, 3.22], [-1.06, -0.25, 2.78], [1.06, -0.25, 2.78]] })],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('k', 'aim9b', 2)] },
       { id: 'aim9x2', name: '2 × AIM-9B', place: [P('k', 'aim9b')] },
@@ -400,7 +401,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // A-4B: gövde altı 3.500 lb, kanat altları 1.200 lb (dolu 300 galonluk tank da taşırdı); Sidewinder kanat askılarında
   a4b: {
-    maxLoad: 2270, hardpoints: [C(960, ['bomb', 'tank'], 2), W(960, ['bomb', 'tank', 'missile'], 1, { at: 0.42 })],
+    maxLoad: 2270, hardpoints: [C(960, ['bomb', 'tank'], 2), W(960, ['bomb', 'tank', 'missile'], 1, { at: 0.455 })],
     presets: [
       { id: 'lb1000x3', name: '3 × 1000 lb', place: [P('c', 'lb1000'), P('w', 'lb1000')] },
       { id: 'lb1000t', name: '2 × 1000 lb + Büyük jet tankı', place: [P('w', 'lb1000'), P('c', 'tank890')] },

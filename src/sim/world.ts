@@ -2322,7 +2322,7 @@ export class World implements SimCtx {
   /** İsabet: bileşen hasarı, yangın, düşürme kaydı. */
   hitAircraft(
     target: Aircraft, amount: number, caliber: Caliber, dir: Vector3, attacker: Aircraft | null, sourceName: string, sourceTeam: number,
-    belt: BeltDef | null = null, zone: HitZone | null = null, engine = -1,
+    belt: BeltDef | null = null, zone: HitZone | null = null, engine = -1, weapon = '',
   ): void {
     if (target.status !== 'flying') return;
     if (target.santa) {
@@ -2333,20 +2333,22 @@ export class World implements SimCtx {
     target.lastHitTime = this.time;
     target.lastHitFrom = attacker?.id ?? null;
     target.lastHitTeam = sourceTeam;
+    target.lastHitWeapon = weapon;
     if (res.event) this.log(`${target.callsign}: ${res.event}`, target.team, 'combat');
-    if (res.fatal) this.kill(target, res.fatal, attacker, sourceName, sourceTeam, res.explode);
+    if (res.fatal) this.kill(target, res.fatal, attacker, sourceName, sourceTeam, res.explode, weapon);
   }
 
   /**
    * Düşürme. explode: uçak havada infilak eder (gövde kalmaz, enkaz yağar).
-   * Diğer durumlarda uçak nedenine göre farklı biçimde düşer; mürettebat paraşütle atlayabilir.
+   * Diğer durumlarda uçak nedenine göre farklı biçimde düşer; mürettebat paraşütle atlayabilir. weapon: haberde anılan silah (güdümlü füze).
    */
-  private kill(target: Aircraft, cause: string, attacker: Aircraft | null, sourceName: string, sourceTeam: number, explode = false): void {
+  private kill(target: Aircraft, cause: string, attacker: Aircraft | null, sourceName: string, sourceTeam: number, explode = false, weapon = ''): void {
     if (target.status !== 'flying') return;
     this.creditKill(target, attacker, sourceTeam, explode);
     this.loseAirframe(target);
     for (const s of this.structures) s.airbase?.cancelLanding(target.id);
-    this.log(L(`${sourceName}, ${target.callsign} (${target.spec.abbr}) uçağını düşürdü — ${cause}`, `${sourceName} shot down ${target.callsign} (${target.spec.abbr}) — ${causeText(cause)}`), sourceTeam, 'kill');
+    this.log(L(`${sourceName}, ${weapon ? `${weapon} ile ` : ''}${target.callsign} (${target.spec.abbr}) uçağını düşürdü — ${cause}`,
+      `${sourceName} shot down ${target.callsign} (${target.spec.abbr})${weapon ? ` with a missile (${weapon})` : ''} — ${causeText(cause)}`), sourceTeam, 'kill');
     if (explode) {
       this.disintegrate(target);
       return;
@@ -2443,7 +2445,7 @@ export class World implements SimCtx {
     const att = this.lastAttacker(ac);
     const src = att?.callsign ?? null;
     if (mode === 'bail' && ac.damage.pilot < 2) {
-      if (att) this.kill(ac, 'motoru durdu, pilot uçağı terk etti', att, att.callsign, att.team);
+      if (att) this.kill(ac, 'motoru durdu, pilot uçağı terk etti', att, att.callsign, att.team, false, ac.lastHitWeapon);
       else {
         this.loseAirframe(ac);
         for (const s of this.structures) s.airbase?.cancelLanding(ac.id);
@@ -2864,10 +2866,10 @@ export class World implements SimCtx {
     // Yangın depoya ulaşırsa infilak
     const reach = (d.fireSource === 'fuel' ? 0.16 : 0.08) * (hasSealedTanks(ac) ? 0.5 : 1);
     if (d.fire > 2 && rnd() < reach * dt) {
-      this.kill(ac, 'yangın depoya ulaştı, infilak etti', attacker, src, team, true);
+      this.kill(ac, 'yangın depoya ulaştı, infilak etti', attacker, src, team, true, attacker ? ac.lastHitWeapon : '');
       return;
     }
-    if (d.fire > 28 || ac.hp <= 0) this.kill(ac, 'yangın', attacker, src, team);
+    if (d.fire > 28 || ac.hp <= 0) this.kill(ac, 'yangın', attacker, src, team, false, attacker ? ac.lastHitWeapon : '');
   }
 
   /** Radyatör / yağ kaybı: motor ısınır, sonunda kilitlenir. */
@@ -2933,7 +2935,9 @@ export class World implements SimCtx {
       const team = att?.team ?? ac.lastHitTeam;
       this.creditKill(ac, att, team);
       const water = terrainHeight(ac.pos.x, ac.pos.z) < 0;
-      this.log(L(`${att?.callsign ?? 'Uçaksavar'}, ${ac.callsign} (${ac.spec.abbr}) uçağını düşürdü — hasarlı uçak ${water ? 'denize' : 'yere'} düştü`, `${att?.callsign ?? 'Flak'} shot down ${ac.callsign} (${ac.spec.abbr}) — the damaged aircraft fell ${water ? 'into the sea' : 'to the ground'}`), team, 'kill');
+      const wp = att ? ac.lastHitWeapon : '';
+      this.log(L(`${att?.callsign ?? 'Uçaksavar'}, ${wp ? `${wp} ile ` : ''}${ac.callsign} (${ac.spec.abbr}) uçağını düşürdü — hasarlı uçak ${water ? 'denize' : 'yere'} düştü`,
+        `${att?.callsign ?? 'Flak'} shot down ${ac.callsign} (${ac.spec.abbr})${wp ? ` with a missile (${wp})` : ''} — the damaged aircraft fell ${water ? 'into the sea' : 'to the ground'}`), team, 'kill');
       this.crash(ac, null);
       return;
     }
