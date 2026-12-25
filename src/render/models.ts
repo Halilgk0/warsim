@@ -13903,10 +13903,8 @@ function defineModel(key: string): ModelDef {
       );
 
       // ---- Kanat: hücum kenarı düz 49°, firar kenarı |x| 2,17'de kırılır (iç flap); uç yuvarlanır
-      const WR = [
-        [0.6, -0.227, 2.899, 4.976, 0.313], [0.85, -0.23, 2.611, 4.741, 0.302], [2.17, -0.249, 1.091, 3.5, 0.246], [3.33, -0.266, -0.2445, 2.816, 0.197], [4.88, -0.288, -2.029, 1.877, 0.131],
-        [5.36, -0.295, -2.582, 1.586, 0.111], [5.7, -0.3, -2.974, 1.38, 0.09], [5.82, -0.301, -3.16, 1.26, 0.066], [5.88, -0.302, -3.36, 1.08, 0.045], [5.91, -0.303, -3.7, 0.75, 0.02],
-      ] as WingRow[];
+      const WR = [[0.6, -0.227, 2.899, 4.976, 0.313], [0.85, -0.23, 2.611, 4.741, 0.302], [2.17, -0.249, 1.091, 3.5, 0.246], [3.33, -0.266, -0.2445, 2.816, 0.197], [4.88, -0.288, -2.029, 1.877, 0.131],
+        [5.36, -0.295, -2.582, 1.586, 0.111], [5.7, -0.3, -2.974, 1.38, 0.09], [5.82, -0.301, -3.16, 1.26, 0.066], [5.88, -0.302, -3.36, 1.08, 0.045], [5.91, -0.303, -3.7, 0.75, 0.02]] as WingRow[];
       const YUP = v(0, 1, 0);
       const XH = 0.74;
       const XSL = 0.2;
@@ -14119,9 +14117,9 @@ function defineModel(key: string): ModelDef {
         }
         // Pitot kolu: çenenin altından öne uzanır, kırmızı beyaz halkalı, ucu ince
         const seg = (z0: number, z1: number, r: number, color: number) => hunTint(hunTube([boomAt(z0), boomAt(z1)], [r, r], 10), color, 0.8);
-        small.push(seg(5.75, 7.82, 0.039, 0xaeb2b4));
-        for (let i = 0; i < 9; i++) small.push(seg(7.82 + i * 0.1, 7.92 + i * 0.1, 0.0395, i % 2 ? 0xe4e2dc : 0xb3261d));
-        small.push(hunTint(hunTube([boomAt(8.72), boomAt(8.8), boomAt(8.86), boomAt(9.3), boomAt(9.32), boomAt(9.67)], [0.039, 0.034, 0.02, 0.018, 0.013, 0.012], 8), 0xb9bcbe, 1));
+        small.push(seg(5.75, 8.08, 0.039, 0xaeb2b4));
+        for (let i = 0; i < 5; i++) small.push(seg(8.08 + i * 0.171, 8.251 + i * 0.171, 0.0395, i % 2 ? 0xe4e2dc : 0xb3261d));
+        small.push(hunTint(hunTube([boomAt(8.935), boomAt(9.03), boomAt(9.1), boomAt(9.4), boomAt(9.42), boomAt(9.67)], [0.039, 0.036, 0.02, 0.018, 0.013, 0.012], 8), 0xb9bcbe, 1));
         // Sırttaki kırmızı lamba, kuyruk pabucu ve karna yatık yakalama kancası
         small.push(
           hunTint(new THREE.SphereGeometry(1, 10, 6).scale(0.028, 0.032, 0.07).translate(0, F.topY(1.12, 0) + 0.008, 1.12), 0xa3332a, 1.6),
@@ -14154,7 +14152,7 @@ function defineModel(key: string): ModelDef {
           ...small,
         ],
         props: [],
-        markZ: -1.65,
+        markZ: -1.2,
         markY: 0.16,
         markR: 0.39,
         wingMark: [3.85, 0.42],
