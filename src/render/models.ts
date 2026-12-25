@@ -14098,11 +14098,11 @@ function defineModel(key: string): ModelDef {
             const a = x ? F.angDown(z, x) : F.angAt(z, y);
             const ha = 0.052 / F.arc(z, a);
             small.push(
-              hunTint(hunOval(F, s, z, a, 0.09, 0.05, 0.005, 18, 0.7), 0x101114, 0.1),
-              hunTint(polyTube(steps(10).map((k) => {
+              hunTint(hunOval(F, s, z, a, 0.09, 0.05, 0.005, DETAIL ? 18 : 10, 0.7), 0x101114, 0.1),
+              ...(DETAIL ? [hunTint(polyTube(steps(10).map((k) => {
                 const t = Math.PI * (0.96 + 1.08 * k);
                 return v(...F.pt(z + 0.092 * spow(Math.sin(t), 0.7), a + ha * spow(Math.cos(t), 0.7), 0.004, s));
-              }), 0.006), 0x8a8780, 0.9),
+              }), 0.006), 0x8a8780, 0.9)] : []),
             );
           }
           // Sırttaki D biçimli gömme hava alıkları ve menfezler
@@ -14961,10 +14961,9 @@ function superSabreGear(gh: number): Geo[] {
   const dz = 3.88;
   const plate = new HunMesh();
   const hw = (y: number) => 0.172 + 0.03 * ((-0.6 - y) / 0.35);
-  const zAt = (y: number) => dz + 0.03 * ((-0.6 - y) / 0.35);
   const yT = under(0, dz, -0.65) + 0.006;
   const yB = -1.02;
-  const F = [v(-hw(yT), yT, zAt(yT)), v(hw(yT), yT, zAt(yT)), v(hw(yB), yB, zAt(yB)), v(-hw(yB), yB, zAt(yB))];
+  const F = [v(-hw(yT), yT, dz), v(hw(yT), yT, dz), v(hw(yB), yB, dz), v(-hw(yB), yB, dz)]; // dik: eğik ince levhada fitDoors alt köşeyi üst kenar sanıyor
   const B = F.map((p) => p.clone().add(v(0, 0, -0.022)));
   plate.fan(F, v(0, 0, 1)).fan(B, v(0, 0, -1));
   for (let i = 0; i < 4; i++) plate.quad(F[i], F[(i + 1) % 4], B[(i + 1) % 4], B[i], F[i].clone().add(F[(i + 1) % 4]).multiplyScalar(0.5).sub(v(0, (yT + yB) / 2, dz)).setZ(0));
