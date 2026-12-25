@@ -383,6 +383,8 @@ const COLOR = /* glsl */ `
       skMetal = 1.0 - skNoseHit;
       #ifdef SKIN_BAKED_COLOR
         skMetal *= smoothstep( 0.06, 0.13, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+        // Açık renkli boya (F-100'ün kırmızı-beyaz kuşakları) koyuluğundan anlaşılmaz: AO dokusunun mavisi onu işaretler (öbür uçaklarda 0)
+        skMetal *= 1.0 - smoothstep( 0.45, 0.75, texture2D( aoMap, vAoMapUv ).b );
       #endif
       if ( mat > 1.5 ) skMetal *= 0.7;
       skRough = mix( 0.7, skRough, skMetal );
