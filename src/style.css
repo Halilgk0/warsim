@@ -4652,6 +4652,92 @@ html.xmas.xmas-still .xm-lights::after { animation: none; }
 .fl-c .svc { color: #e3bd80; }
 .fl-go { flex: none; font-size: calc(17px * var(--ui)); color: #8fa197; }
 .fl-empty { margin: calc(2px * var(--ui)) calc(10px * var(--ui)) calc(4px * var(--ui)); font-size: calc(11.5px * var(--ui)); color: #93a39a; }
+/* Zümrüt Kaplumbağa (ui/turtles.ts, 2026-12-11): mağaza penceresi, fiyat etiketi ve ana menüdeki bakiye düğmesi. Koyu,
+   bronz ve zümrüt: kullanıcının seçtiği "keskin B" simgesinin renkleri. Dokunma hedefleri en az 32 px. */
+.zk {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  background: rgba(6, 9, 8, 0.7); backdrop-filter: blur(3px);
+  --ink: #eef0ea; --muted: #a9b0a4; --line: rgba(255, 255, 255, 0.09); --brz: #c8994f; --brz-ink: #f2d9a2; --em: #2a8f5f;
+  color: var(--ink); color-scheme: dark;
+}
+.zk-card {
+  position: relative; width: min(calc(980px * var(--ui)), 100%); max-height: calc(var(--vh100) - 12px); display: grid; grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden; outline: none; border-radius: var(--wing);
+  background: linear-gradient(160deg, #1b1a14, #12140f 55%, #0d100c);
+  box-shadow: inset 0 0 0 1px rgba(214, 170, 100, 0.18), 0 calc(18px * var(--ui)) calc(50px * var(--ui)) rgba(0, 0, 0, 0.55);
+}
+.zk-card::before {
+  content: ''; position: absolute; top: 0; left: calc(26px * var(--ui)); right: calc(26px * var(--ui)); height: calc(3px * var(--ui));
+  background: linear-gradient(90deg, transparent, #7a5626 10%, #f2d9a2 50%, #7a5626 90%, transparent); opacity: 0.8;
+}
+.zk-head { display: flex; align-items: center; gap: calc(12px * var(--ui)); padding: calc(12px * var(--ui)) calc(12px * var(--ui)) calc(10px * var(--ui)) calc(18px * var(--ui)); border-bottom: 1px solid var(--line); min-width: 0; }
+.zk-head > svg { flex: 0 0 auto; width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); }
+.zk-head > div { flex: 1; min-width: 0; }
+.zk-head h2 { margin: 0; font-size: calc(19px * var(--ui)); }
+.zk-head p { margin: calc(2px * var(--ui)) 0 0; color: var(--muted); font-size: calc(12.5px * var(--ui)); }
+.zk-bal { display: inline-flex; align-items: center; gap: calc(6px * var(--ui)); padding: calc(5px * var(--ui)) calc(12px * var(--ui)); border-radius: calc(8px * var(--ui)); background: rgba(214, 170, 100, 0.1); box-shadow: inset 0 0 0 1px rgba(214, 170, 100, 0.28); font-size: calc(17px * var(--ui)); white-space: nowrap; }
+.zk-bal svg { width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); }
+.zk button { border: 0; border-radius: calc(8px * var(--ui)); background: rgba(255, 255, 255, 0.09); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.zk button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); }
+.zk button.primary { background: #2f7d57; color: #fff; }
+.zk button.primary:hover:not(:disabled) { background: #379067; }
+.zk button:disabled { opacity: 0.5; cursor: default; }
+.zk-head .close { min-width: max(32px, calc(36px * var(--ui))); min-height: max(32px, calc(36px * var(--ui))); }
+.zk-body { overflow-y: auto; padding: calc(10px * var(--ui)) calc(18px * var(--ui)) calc(16px * var(--ui)); }
+.zk-body h3 { margin: calc(8px * var(--ui)) 0 calc(8px * var(--ui)); font-size: calc(14px * var(--ui)); color: var(--brz-ink); }
+.zk-note { margin: 0 0 calc(8px * var(--ui)); padding: calc(8px * var(--ui)) calc(12px * var(--ui)); border-radius: calc(8px * var(--ui)); background: rgba(42, 143, 95, 0.16); font-size: calc(13px * var(--ui)); }
+.zk-note.bad { background: rgba(200, 70, 50, 0.22); color: #ffd0c2; }
+.zk-note button { margin-left: calc(8px * var(--ui)); }
+.zk-packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10px * var(--ui)); }
+.zk-pack { position: relative; padding: calc(12px * var(--ui)) calc(10px * var(--ui)) calc(10px * var(--ui)); border-radius: calc(10px * var(--ui)); text-align: center;
+  background: linear-gradient(180deg, #22201a, #161511); box-shadow: inset 0 0 0 1px var(--line); }
+.zk-pack.best { box-shadow: inset 0 0 0 2px var(--brz); }
+.zk-tag { position: absolute; top: calc(-9px * var(--ui)); left: 50%; transform: translateX(-50%); padding: calc(2px * var(--ui)) calc(9px * var(--ui)); border-radius: calc(5px * var(--ui));
+  background: var(--brz); color: #1a1006; font-size: calc(11px * var(--ui)); font-weight: 900; white-space: nowrap; }
+.zk-pile { position: relative; height: calc(96px * var(--ui)); }
+.zk-pi { position: absolute; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.6)); }
+.zk-pi svg { display: block; }
+.zk-amt { font-size: calc(21px * var(--ui)); font-weight: 900; margin: calc(2px * var(--ui)) 0 calc(6px * var(--ui)); }
+.zk-pack button { width: 100%; min-height: max(32px, calc(36px * var(--ui))); font-weight: 900; }
+.zk-pack button small { margin-left: calc(5px * var(--ui)); font-size: calc(11.5px * var(--ui)); font-weight: 700; opacity: 0.85; }
+.zk-tax { margin: calc(8px * var(--ui)) 0 0; font-size: calc(12.5px * var(--ui)); line-height: 1.4; }
+.zk-dev { margin: calc(6px * var(--ui)) 0 0; color: #e0bd7c; font-size: calc(11.5px * var(--ui)); }
+/* Ödeme sayfası yeni sekmede açıkken: ne yapılacağı, sayfanın bağlantısı ve vazgeçme */
+.zk-wait { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--ui)); margin: 0 0 calc(8px * var(--ui)); padding: calc(8px * var(--ui)) calc(12px * var(--ui)); border-radius: calc(8px * var(--ui)); background: rgba(214, 170, 100, 0.12); box-shadow: inset 0 0 0 1px rgba(214, 170, 100, 0.32); }
+.zk-wait > div { flex: 1 1 calc(240px * var(--ui)); min-width: 0; font-size: calc(13px * var(--ui)); }
+.zk-wait small { display: block; margin-top: calc(2px * var(--ui)); color: var(--muted); font-size: calc(12px * var(--ui)); line-height: 1.35; }
+.zk-wait a, .zk-wait button { display: inline-flex; align-items: center; min-height: max(32px, calc(34px * var(--ui))); padding: 0 calc(12px * var(--ui)); border-radius: calc(8px * var(--ui)); font-size: calc(12.5px * var(--ui)); font-weight: 800; white-space: nowrap; }
+.zk-wait a { background: #2f7d57; color: #fff; text-decoration: none; }
+.zk-wait a:hover { background: #379067; }
+.zk-fine { margin: calc(10px * var(--ui)) 0 0; color: var(--muted); font-size: calc(11.5px * var(--ui)); line-height: 1.45; }
+.zk-fine a { color: #9fe0bd; }
+.zk-price { display: inline-flex; align-items: center; gap: calc(4px * var(--ui)); font-weight: 900; white-space: nowrap; }
+.zk-price svg { flex: 0 0 auto; }
+/* Ana menü: bakiye düğmesi (simge, miktar, +) */
+.mm-turtle { display: inline-flex; align-items: center; gap: calc(6px * var(--ui)); }
+.mm-turtle svg { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); flex: 0 0 auto; }
+.mm-turtle .mm-tplus { display: grid; place-items: center; width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); border-radius: calc(5px * var(--ui)); background: #2a6a4b; color: #fff; font-weight: 900; }
+@media (max-height: 520px), (max-width: 900px) {
+  .zk-packs { grid-template-columns: repeat(4, minmax(calc(96px * var(--ui)), 1fr)); overflow-x: auto; padding-top: calc(10px * var(--ui)); }
+  .zk-pile { height: calc(62px * var(--ui)); transform: scale(0.6); transform-origin: 50% 0; }
+  /* Ana menü üst çubuğu sığsın: bakiyede + yok, ansiklopedi bağlantısı çubuktan kalkar (erken erişimdeki gibi; hangardan ve tanıtımdan
+     açılır); tam ekran yalnız simge (mağaza bölümünde) */
+  .mm-turtle .mm-tplus { display: none; }
+  .mm-acc:has(.mm-turtle) .mm-link { display: none; }
+  .zk-head p { display: none; }
+}
+.sv-extra.sv-rent { color: #f2d9a2; background: rgba(214, 170, 100, 0.16); }
+/* Kayıt listesinde ek kayıt yeri kiralama (Zümrüt Kaplumbağa): bronz çerçeveli bölüm, seçenekler yan yana (dar ekranda alt alta kırılır) */
+.sv-rentbox { margin-top: calc(10px * var(--ui)); padding: calc(10px * var(--ui)) calc(12px * var(--ui)); border-radius: calc(8px * var(--ui)); background: rgba(214, 170, 100, 0.07); box-shadow: inset 0 0 0 1px rgba(214, 170, 100, 0.24); }
+.sv-rent-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(4px * var(--ui)) calc(10px * var(--ui)); margin-bottom: calc(8px * var(--ui)); }
+.sv-rent-h b { color: #f2d9a2; }
+.sv-rent-h span { font-size: calc(12.5px * var(--ui)); opacity: 0.9; }
+.sv-rent-opts { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ui)); margin-bottom: calc(6px * var(--ui)); }
+.sv-rent-opts .sv-rent-opt { display: inline-flex; align-items: center; gap: calc(8px * var(--ui)); min-height: 32px; }
+.sv-rent-opts .sv-rent-opt.arm { background: #c8994f; color: #1a1006; }
+.sv-rent-note { margin: 0 0 calc(6px * var(--ui)); font-size: calc(12.5px * var(--ui)); color: #9fe0bd; }
+.sv-rent-note.bad { color: #ff9a85; }
 /* ---------------------------------------------------------------- günlük mağaza (2026-12-17, ui/shop.ts; hangar bölmesi render/bay.ts)
    Pencere gece bir hangarın cephesi: üstte perçinli kiriş, bölmelerin arasında çelik dikmeler, altta künye levhaları. Nadirlik yazıyla ve
    bölmenin duvar ışığıyla söylenir (--tint): levhanın üst kenarına o ışık sızar. Yeşil dolgu yalnız "Satın al" ve "Kuşan". */
@@ -4686,7 +4772,7 @@ html.xmas.xmas-still .xm-lights::after { animation: none; }
 .sh-sign h2 { margin: 0; font-size: calc(21px * var(--ui)); font-weight: 800; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 /* Oyuncunun anahtarları: kirişe asılı küçük anahtarlık levhası */
 .sh-key { display: inline-block; width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); object-fit: contain; flex: none; }
-/* Anahtar sayısı düğme: dokununca anahtar paneli (nereden gelir) */
+/* Anahtar sayısı düğme: dokununca anahtar paneli (nereden gelir, kaplumbağayla al). + işareti kaplumbağa bakiyesindeki gibi */
 button.sh-keys { flex: none; display: flex; align-items: center; gap: calc(7px * var(--ui)); min-height: max(32px, calc(34px * var(--ui))); padding: 0 calc(7px * var(--ui)) 0 calc(8px * var(--ui)); border-radius: calc(4px * var(--ui)); color: var(--ink); background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px rgba(241, 217, 166, 0.28); }
 button.sh-keys:hover { background: rgba(0, 0, 0, 0.48); box-shadow: inset 0 0 0 1px rgba(241, 217, 166, 0.5); }
 .sh-keys i { display: grid; place-items: center; width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); margin-left: calc(2px * var(--ui)); border-radius: calc(4px * var(--ui)); font-style: normal; font-size: calc(15px * var(--ui)); font-weight: 900; line-height: 1; color: #fff; background: #2a6a4b; }
@@ -4921,6 +5007,19 @@ button.sh-keys:hover { background: rgba(0, 0, 0, 0.48); box-shadow: inset 0 0 0 
 .sh-kp-row > button { flex: none; min-height: max(34px, calc(38px * var(--ui))); padding: 0 calc(18px * var(--ui)); border-radius: var(--wing-s); font-size: calc(14px * var(--ui)); font-weight: 800; }
 .sh-kp button.primary { background: #5f9e7c; color: #fff; }
 .sh-kp button.primary:hover { background: #6fb08c; }
+.sh-kp-buy { flex: none; display: flex; align-items: center; gap: calc(8px * var(--ui)); }
+.sh-kp-n { display: inline-flex; align-items: center; border-radius: var(--wing-s); background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-kp-n button { min-width: max(32px, calc(34px * var(--ui))); min-height: max(34px, calc(38px * var(--ui))); padding: 0; border-radius: var(--wing-s); background: none; color: var(--ink); font-size: calc(18px * var(--ui)); font-weight: 800; }
+.sh-kp-n button:hover { background: rgba(255, 255, 255, 0.08); }
+.sh-kp-n button:disabled, .sh-kp-n button:disabled:hover { opacity: 0.3; background: none; }
+.sh-kp-n b { min-width: calc(24px * var(--ui)); text-align: center; font-size: calc(17px * var(--ui)); font-variant-numeric: tabular-nums; }
+.sh-kp-buy button.primary { display: inline-flex; align-items: center; gap: calc(10px * var(--ui)); min-height: max(34px, calc(38px * var(--ui))); padding: 0 calc(12px * var(--ui)) 0 calc(16px * var(--ui)); border-radius: var(--wing-s); font-size: calc(14px * var(--ui)); font-weight: 800; white-space: nowrap; }
+.sh-kp-buy .zk-price { padding-left: calc(10px * var(--ui)); box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.3); }
+.sh-kp-buy button.primary.arm, .sh-kp-buy button.primary.arm:hover { color: #1d1503; background: var(--warn); }
+.sh-kp-buy button.primary.arm .zk-price { box-shadow: inset 1px 0 0 rgba(29, 21, 3, 0.3); }
+.sh-kp-buy button.primary:disabled, .sh-kp-buy button.primary:disabled:hover { opacity: 0.72; background: #5f9e7c; }
+.sh-kp-note { margin: calc(2px * var(--ui)) 0 calc(4px * var(--ui)); padding: calc(8px * var(--ui)) calc(12px * var(--ui)); border-radius: calc(4px * var(--ui)); font-size: calc(13px * var(--ui)); font-weight: 700; color: #cfeedd; background: rgba(95, 158, 124, 0.16); }
+.sh-kp-note.bad { color: #f6d6cc; background: rgba(214, 96, 72, 0.16); }
 
 /* Açılış (ui/reveal.ts): alınan görünüm yılbaşı hangarında. Sahne bütün ekran; yazı ve düğmeler altta, en sonda belirir. Adın altında
    nadirliğin renginde bir uçak izi çekilir. */

@@ -29,9 +29,17 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'need_account': return L('Görüş ve öneri göndermek için giriş yap', 'Log in to send feedback and suggestions');
     case 'need_email': return L('Hata raporu ve öneri göndermek için hesabına e-posta ekle', 'Add an email to your account to send bug reports and suggestions');
     case 'feedback_empty': return L('Göndermeden önce mesajını yaz', 'Write your message before sending');
+    case 'not_enough_turtles': {
+      const need = Number(extra.need ?? 0);
+      const have = Number(extra.have ?? 0);
+      return L(`Kaplumbağan yetmiyor: ${need.toLocaleString('tr-TR')} gerekiyor, ${have.toLocaleString('tr-TR')} var`, `Not enough turtles: you need ${need.toLocaleString('en-GB')} and have ${have.toLocaleString('en-GB')}`);
+    }
+    case 'turtles_off': return L('Kaplumbağa satışı şu an kapalı; biraz sonra tekrar dene', 'Turtles are not on sale right now; try again later');
+    case 'balance_stale': return L('Hesabın az önce değişti ve yenilendi; hiçbir şey alınmadı, istiyorsan yeniden dokun', 'Your account had just changed and was refreshed; nothing was bought, tap again if you still want it');
     case 'not_enough_keys': return L(`Anahtarın yetmiyor: ${extra.need ?? 0} gerekiyor, ${extra.have ?? 0} var`, `Not enough keys: you need ${extra.need ?? 0} and have ${extra.have ?? 0}`);
     case 'offer_gone': return L('Vitrin değişti: bu görünüm artık orada değil. Anahtarın gitmedi.', 'The display has changed and this look is no longer there. No keys were spent.');
     case 'bad_look': return L('Bu görünüm bulunamadı; sayfayı yenileyip tekrar dene', 'This look was not found; reload the page and try again');
+    case 'bad_pack': case 'bad_item': return L('Bu ürün bulunamadı', 'This item was not found');
     case 'bad_price': return L('Fiyat 0 ile 1.000.000 arasında bir sayı olmalı', 'The price must be a number between 0 and 1,000,000');
     case 'feedback_limit': return L('Günlük geri bildirim hakkın doldu; 24 saat sonra tekrar dene', "You've used today's feedback limit; try again in 24 hours");
     case 'email_taken': return L('Bu e-posta başka bir hesapta kayıtlı; o hesapla giriş yap ya da başka bir adres yaz', 'This email is already on another account; log in to it or enter another address');
@@ -69,6 +77,7 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'have_level': return L('Bu seviye zaten sende', 'You already have this level');
     case 'no_sub': return L('Hesabında yönetilecek bir ödeme yok', 'There is no payment to manage on your account');
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
+    case 'turtles_failed':
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
     case 'need_tier': return L('Erken erişim 3. seviye destekçilere açık', 'Early access is open to level 3 supporters');
     case 'poll_over': return L('Oylama bitti', 'Voting has ended');

@@ -5,13 +5,13 @@
 // iner, öbür dörtlüyle kalkar) ve Kapılar. Kapıların sesi hareketlerine göre (tools/sfx: kalkışta mandal tıkı, hızla açılıp kısılan
 // takırtı, tepede dayanma; inişte hızlanan takırtı, 0,36 sn'de çarpma, sekme), bölmenin ekrandaki yerine göre sağdan ya da soldan.
 // Görünümler hangar anahtarıyla alınır (net/shop.ts KEY_COST). Anahtar, yenileme hakkı ve sahiplik hesaptadır: alım ve yenileme
-// sunucuda (looksSync.ts buyLook, persist.ts rollShop), anahtar paneli nereden kazanıldığını söyler (günlük görevler). Misafir vitrine
-// bakar, almak için giriş yapar. Erken erişimde anahtar, görünüm ve görevler ana oyundan ayrıdır (worker/index.ts `wallet`; her hesaba
-// 30 anahtar), anahtar panelinde bu yazar.
+// sunucuda (looksSync.ts buyLook, persist.ts rollShop), anahtar paneli nereden kazanıldığını söyler (günlük görevler; ana sitede
+// zümrüt kaplumbağayla da alınır). Misafir vitrine bakar, almak için giriş yapar. Erken erişimde anahtar, görünüm ve görevler ana
+// oyundan ayrıdır (worker/index.ts `wallet`; her hesaba 30 anahtar), anahtar panelinde bu yazar.
 // Bölme resimleri hazır dosya (public/magaza, tools/uretim/magaza.mjs): telefon dört model kurmaz. Bölmeye dokununca aynı sahnenin
 // canlı 3B hâli açılır (render/bay.ts): uçak döner tablada sürüklenerek çevrilir (ui/turn.ts), yakınlaşır, hangar ışığı kapanınca
 // ampuller parlar; yanında künyesi, fiyatı ve satın alma. Alınan görünüm yılbaşı hangarında açılır (ui/reveal.ts).
-// Eski adreste mağaza yok (SHOP_ON).
+// Eski adreste mağaza yok (SHOP_ON). Google Play uygulamasında var ama kaplumbağa anılmaz (TURTLES_ON): anahtar yalnız görevlerden.
 
 import * as THREE from 'three';
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
@@ -19,13 +19,15 @@ import { ensureSkin, requestSkin } from '../render/models';
 import { BAY_SHOT, BAY_TINT, BAY_YAW, HangarBay } from '../render/bay';
 import { RARITIES, RARITY, SKINS, equipSkin, equippedSkin, ownsSkin, skinVersion, type SkinDef } from '../skins';
 import { KEY_COST, dailyOffers, shopDay, shopDayEnd, type ShopOffer } from '../net/shop';
+import { KEY_BUY_MAX, TURTLE_ITEMS } from '../net/shared';
 import { KEY_ICON, KEY_IMG, keyCount } from '../hangarKeys';
 import { buyLook } from '../looksSync';
-import { currentAccount, rollShop } from '../persist';
+import { currentAccount, rollShop, spendTurtles, turtleBalance } from '../persist';
 import type { Rarity } from '../net/looks';
 import { ApiError, OLD_SITE, serverNow } from '../net/api';
 import { EARLY, SHOP } from '../edition';
 import { frameGap, settings } from './settings';
+import { TURTLES_ON, fmtTurtles, turtlePrice } from './turtles';
 import { RevealBox } from './reveal';
 import { sound } from '../audio/sound';
 import { Turntable } from './turn';
@@ -43,6 +45,8 @@ const DOOR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20V
 
 /** Kapıların bu gün (ve yenileme) için açıldığı (cihazda: yalnız gösteri). */
 const SEEN_KEY = 'warsim.magaza.gorulen';
+/** Bir anahtarın kaplumbağa bedeli. */
+const KEY_TURTLES = TURTLE_ITEMS.key.turtles;
 
 const read = (k: string): string => {
   try {
@@ -80,6 +84,8 @@ const price = (r: Rarity): string => `<img class="sh-key" src="${KEY_ICON}" alt=
 /** Anahtarın nereden geldiği (kısa). */
 const howKeys = (): string => (EARLY
   ? L('Biten her günlük görev 1 anahtar verir. Erken erişimdeki anahtarlar ve görünümler ana oyuna geçmez.', 'Every daily quest you finish gives 1 key. Keys and looks from early access do not carry over to the main game.')
+  : TURTLES_ON
+  ? L('Biten her günlük görev 1 anahtar verir; zümrüt kaplumbağayla da alınır.', 'Every daily quest you finish gives 1 key; you can also buy keys with emerald turtles.')
   : L('Biten her günlük görev 1 anahtar verir.', 'Every daily quest you finish gives 1 key.'));
 
 /** Gün dönümüne kalan: 05:12:33. */
@@ -98,8 +104,15 @@ export function shopCard(): string {
     <small>${L('Bugünün dört görünümü', 'Today’s four looks')}</small></button>`;
 }
 
-/** Anahtar paneli. */
+/** Anahtar paneli: kaç anahtar alınacak, ilk dokunuşu bekleyen satın alma, son ileti. */
 interface KeyPanel {
+  n: number;
+  note: string;
+  bad: boolean;
+  busy: boolean;
+  /** "Al" bir kez dokunuldu (onay bekliyor): zamanlayıcısı ve anı. */
+  armed: number;
+  armAt: number;
   /** Çizilen hâl: aynıysa yeniden çizilmez (tam o anda basılan düğme kaçmasın). */
   drawn: string;
 }
@@ -110,6 +123,8 @@ export class ShopBox {
   onChange: (() => void) | null = null;
   /** Anahtar panelinden günlük görevlere. */
   onQuests: (() => void) | null = null;
+  /** Kaplumbağa yetmedi: kaplumbağa mağazası (iletiyle). */
+  onTurtles: ((note: string) => void) | null = null;
   /** Misafir almak ya da yenilemek istedi: giriş penceresi. */
   onLogin: (() => void) | null = null;
   private readonly el: HTMLElement;
@@ -527,13 +542,25 @@ export class ShopBox {
         this.changed();
         return;
       case 'keys':
-        this.openKeys();
+        this.openKeys(Number(b.dataset.need) || 1);
         return;
       case 'kclose':
         this.closeKeys();
         return;
       case 'quests':
         this.onQuests?.();
+        return;
+      case 'kless':
+      case 'kmore':
+        if (this.kp && !this.kp.busy) {
+          this.kp.n = Math.min(KEY_BUY_MAX, Math.max(1, this.kp.n + (b.dataset.sh === 'kmore' ? 1 : -1)));
+          this.kp.note = '';
+          this.unarmKeys();
+          this.paintPanel();
+        }
+        return;
+      case 'kbuy':
+        void this.buyKeys();
         return;
     }
   }
@@ -547,7 +574,7 @@ export class ShopBox {
     }
     const need = KEY_COST[o.rarity];
     if (keyCount() < need) {
-      this.openKeys();
+      this.openKeys(need - keyCount());
       return;
     }
     const at = this.at;
@@ -569,7 +596,7 @@ export class ShopBox {
       if (code === 'not_enough_keys') {
         this.paintKeys();
         this.paintAct();
-        this.openKeys();
+        this.openKeys(Math.max(1, need - keyCount()));
         return;
       }
       this.actNote = { at, text: (e as Error).message };
@@ -606,14 +633,14 @@ export class ShopBox {
 
   // ---------------------------------------------------------------- anahtar paneli
 
-  /** Anahtar paneli: kaç anahtarın var, nereden gelir (günlük görevler). */
-  private openKeys(): void {
+  /** Anahtar paneli: kaç anahtarın var, nereden gelir (görevler; ana sitede kaplumbağayla al). need: eksik anahtar (ilk sayı). */
+  private openKeys(need = 1): void {
     if (!this.kp) {
       const box = document.createElement('div');
       box.className = 'sh-kp';
       this.el.querySelector('.sh-card')!.append(box);
-    }
-    this.kp = { drawn: '' };
+    } else clearTimeout(this.kp.armed);
+    this.kp = { n: Math.min(KEY_BUY_MAX, Math.max(1, need)), note: '', bad: false, busy: false, armed: 0, armAt: 0, drawn: '' };
     this.paintPanel();
     this.el.querySelector<HTMLElement>('.sh-kp-card')?.focus({ preventScroll: true });
   }
@@ -630,18 +657,25 @@ export class ShopBox {
   }
 
   private dropKeys(): void {
+    if (this.kp) clearTimeout(this.kp.armed);
     this.kp = null;
     this.el.querySelector('.sh-kp')?.remove();
+  }
+
+  private unarmKeys(): void {
+    if (!this.kp) return;
+    clearTimeout(this.kp.armed);
+    this.kp.armed = 0;
   }
 
   private paintPanel(): void {
     const box = this.el.querySelector<HTMLElement>('.sh-kp');
     const p = this.kp;
     if (!box || !p) return;
-    const html = this.panelHtml();
+    const html = this.panelHtml(p);
     if (html === p.drawn) return;
     p.drawn = html;
-    // Odak paneldeyse yeniden çizilince aynı düğmede kalsın. Üstte başka pencere varken (görevler)
+    // Odak paneldeyse yeniden çizilince aynı düğmede kalsın (klavyeyle + ve −). Üstte başka pencere varken (görevler, kaplumbağa)
     // hesap yenilenip panel yeniden çizilirse odak alınmaz: Esc o pencereyi kapatmalı.
     const had = box.contains(document.activeElement);
     const focus = had ? (document.activeElement as HTMLElement).dataset?.sh : undefined;
@@ -651,7 +685,7 @@ export class ShopBox {
     (again ?? box.querySelector<HTMLElement>('.sh-kp-card'))?.focus({ preventScroll: true });
   }
 
-  private panelHtml(): string {
+  private panelHtml(p: KeyPanel): string {
     const acc = currentAccount();
     const keys = keyCount(acc);
     const costs = RARITIES.map((r) => `<span style="--tint:${tint(r)}"><em>${esc(RARITY[r].name)}</em><b>${KEY_COST[r]}</b><img src="${KEY_ICON}" alt=""></span>`).join('');
@@ -665,6 +699,12 @@ export class ShopBox {
       // Erken erişim: her hesaba 30 anahtar (migration 0018 erken_keys); burada alınan ana oyuna geçmez
       if (EARLY) {
         rows += `<div class="sh-kp-row"><div><b>${L('Erken erişim', 'Early access')}</b><small>${L('Denemen için hesabına 30 anahtar konuldu. Burada aldıkların ve kazandıkların ana oyuna geçmez.', 'Your account got 30 keys to try the shop with. What you buy and earn here does not carry over to the main game.')}</small></div></div>`;
+      } else if (TURTLES_ON) {
+        const bal = turtleBalance(acc);
+        const cost = p.n * KEY_TURTLES;
+        rows += `<div class="sh-kp-row"><div><b>${L('Kaplumbağayla al', 'Buy with turtles')}</b><small>${L(`1 anahtar ${fmtTurtles(KEY_TURTLES)} kaplumbağa. Sende ${fmtTurtles(bal)} var.`, `1 key costs ${fmtTurtles(KEY_TURTLES)} turtles. You have ${fmtTurtles(bal)}.`)}</small></div>
+          <div class="sh-kp-buy"><span class="sh-kp-n"><button data-sh="kless" aria-label="${L('Bir anahtar az', 'One key fewer')}" ${p.n <= 1 || p.busy ? 'disabled' : ''}>−</button><b aria-live="polite">${p.n}</b><button data-sh="kmore" aria-label="${L('Bir anahtar fazla', 'One key more')}" ${p.n >= KEY_BUY_MAX || p.busy ? 'disabled' : ''}>+</button></span>
+          <button class="primary${p.armed ? ' arm' : ''}" data-sh="kbuy" ${p.busy ? 'disabled' : ''}><span>${p.busy ? L('Alınıyor…', 'Buying…') : p.armed ? L('Onayla', 'Confirm') : L('Al', 'Buy')}</span>${turtlePrice(cost, 16)}</button></div></div>`;
       }
     }
     return `<div class="sh-kp-card" role="dialog" aria-modal="true" aria-label="${L('Hangar anahtarı', 'Hangar key')}" tabindex="-1">
@@ -673,7 +713,56 @@ export class ShopBox {
         <p>${acc ? `${L(`Sende <b>${keys}</b> anahtar var.`, `You have <b>${keys}</b> ${keys === 1 ? 'key' : 'keys'}.`)} ` : ''}${L('Mağazadaki görünümler anahtarla alınır; anahtarın süresi dolmaz.', 'Looks in the shop are bought with keys, and keys never expire.')}</p></div></div>
       <div class="sh-kp-cost" role="list" aria-label="${L('Görünümlerin fiyatı', 'Prices of looks')}">${costs}</div>
       ${rows}
+      ${p.note ? `<p class="sh-kp-note${p.bad ? ' bad' : ''}" role="status">${esc(p.note)}</p>` : ''}
     </div>`;
+  }
+
+  /** Kaplumbağayla anahtar al: ilk dokunuş "Onayla" yapar, ikincisi harcar (4 sn). Kaplumbağa yetmezse kaplumbağa mağazası. */
+  private async buyKeys(): Promise<void> {
+    const p = this.kp;
+    if (!p || p.busy || !TURTLES_ON) return;
+    const n = p.n;
+    const cost = n * KEY_TURTLES;
+    const bal = turtleBalance();
+    if (bal < cost) {
+      this.unarmKeys();
+      this.onTurtles?.(L(`${n} anahtar için ${fmtTurtles(cost)} kaplumbağa gerekiyor; sende ${fmtTurtles(bal)} var.`, `${n} ${n === 1 ? 'key needs' : 'keys need'} ${fmtTurtles(cost)} turtles; you have ${fmtTurtles(bal)}.`));
+      return;
+    }
+    // İlk dokunuş onay ister; hemen ardından gelen ikinci dokunuş (çift tık) sayılmaz
+    const now = performance.now();
+    if (!p.armed || now - p.armAt < 400) {
+      if (!p.armed) {
+        p.armAt = now;
+        p.armed = window.setTimeout(() => {
+          p.armed = 0;
+          this.paintPanel();
+        }, 4000);
+        p.note = '';
+        this.paintPanel();
+      }
+      return;
+    }
+    this.unarmKeys();
+    p.busy = true;
+    p.note = '';
+    this.paintPanel();
+    try {
+      await spendTurtles('key', n);
+      p.note = L(`${n} anahtar eklendi.`, `${n} ${n === 1 ? 'key' : 'keys'} added.`);
+      p.bad = false;
+      if (this.isOpen) this.flashKeys('got');
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'not_enough_turtles') this.onTurtles?.(e.message);
+      else {
+        p.note = (e as Error).message;
+        p.bad = true;
+      }
+    } finally {
+      p.busy = false;
+      if (this.kp === p) this.paintPanel();
+      this.paintAct();
+    }
   }
 
   // ---------------------------------------------------------------- bölmenin içi

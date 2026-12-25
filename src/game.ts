@@ -19,6 +19,7 @@ import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { CustomizeBox } from './ui/customize';
 import { ShopBox } from './ui/shop';
+import { TurtleShop } from './ui/turtles';
 import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar, buildTabOf } from './ui/build';
@@ -218,6 +219,8 @@ export class Game {
       this.menu.lobbyClosed();
     },
   });
+  /** Zümrüt Kaplumbağa mağazası (ui/turtles.ts): paketler. */
+  readonly turtles = new TurtleShop();
   /** Ülke seçiminden önceki harekâtın ülkeye geçişi (ui/nationSwitch.ts): kayıt açılınca bir kez, sonra duraklatma menüsünden. */
   readonly nationSwitch = new NationSwitch(this);
   /** Kayıt açıldı, ülkeye geçiş sorulacak (yükleme ekranı ve öteki pencereler kapanınca). */
@@ -311,7 +314,7 @@ export class Game {
     this.customize.onShop = (focus) => this.shop.open(focus);
     this.shop.onChange = () => this.menu.render();
     // Görünümler ve anahtarlar hesaptan (ana menü çizilmeden: vitrindeki ve uçaklardaki görünümler baştan doğru). Hesap değişince
-    // (görev anahtarı alındı, görünüm alındı, başka cihazda harcandı) pencereler ve menüdeki sayılar yenilenir;
+    // (görev anahtarı alındı, görünüm alındı, başka cihazda harcandı, kaplumbağa geldi) pencereler ve menüdeki sayılar yenilenir;
     // looksSync önce dinler
     startLooks();
     watchAccount((acc) => {
@@ -382,9 +385,13 @@ export class Game {
       if (!QUESTS_ON || this.mode !== 'play') return;
       this.toast(L(`Görev bitti: ${title}. Anahtarını duraklatma menüsündeki Günlük görevler'den al.`, `Quest complete: ${title}. Collect your key from Daily quests in the pause menu.`));
     });
-    // Mağazadan görevlere (anahtar) ve girişe
+    // Mağazadan görevlere (anahtar), kaplumbağa mağazasına ve girişe
     this.shop.onQuests = () => this.questBox.open(this.mode !== 'menu');
+    this.shop.onTurtles = (note) => this.turtles.open(note);
     this.shop.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+    });
+    this.turtles.onLogin = () => this.login.open((a, created) => {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
     });
     this.renderer = new GameRenderer(document.getElementById('viewport')!, document.getElementById('labels')!);
@@ -2309,7 +2316,7 @@ export class Game {
         if (e.code === 'Escape') this.player.close();
         return;
       }
-      // Giriş penceresi mağazanın ve görevlerin üstünde de açılır (geri tuşundaki sırayla)
+      // Giriş penceresi mağazanın, görevlerin ve kaplumbağa penceresinin üstünde de açılır (geri tuşundaki sırayla)
       if (this.login.isOpen) {
         if (e.code === 'Escape') this.login.escape();
         return;
@@ -2320,6 +2327,10 @@ export class Game {
       }
       if (this.lobby.isOpen) {
         if (e.code === 'Escape') this.lobby.escape();
+        return;
+      }
+      if (this.turtles.isOpen) {
+        if (e.code === 'Escape') this.turtles.close();
         return;
       }
       if (this.questBox.isOpen) {
@@ -2505,6 +2516,7 @@ export class Game {
     else if (this.lobby.isOpen) this.lobby.escape();
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
+    else if (this.turtles.isOpen) this.turtles.close();
     else if (this.questBox.isOpen) this.questBox.escape();
     else if (this.poll.isOpen) this.poll.close();
     else if (this.customize.isOpen) this.customize.close();
@@ -2728,7 +2740,7 @@ export class Game {
 
   /** Ekranı kaplayan pencere: arkadaki oyun iki karede bir çizilir. Arkadaşlar paneli ve lobi kaplamaz (yanda; arkası akar). */
   private get coverOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.turtles.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {

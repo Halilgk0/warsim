@@ -29,11 +29,13 @@
 //   Dörtlüyü istek değil bu kod hesaplar. Anahtar bakiyesi ve görünümler hesapta; her değişiklik deftere yazılır (key_ledger).
 // - Erken erişim (2026-12-18): anahtar, görünümler ve görevler ana oyundan ayrı (`wallet`): hesapta erken_* sütunları (her hesaba
 //   30 anahtar), tablolarda eksi hesap numarası. Orada alınan ana oyuna geçmez; anahtar satın alınmaz, yalnız görevlerden gelir.
+// - Zümrüt Kaplumbağa (2026-12-12): oyun parası, satıcı Xsolla (xsolla.ts); bakiyeyi yalnız Xsolla'nın imzalı bildirimi artırır.
+//   Kaplumbağayla hangar anahtarı ve ek kayıt yeri alınır. Yalnız ana sunucuda.
 
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
 import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
@@ -43,8 +45,9 @@ import { feedbackListPage, feedbackMail, reviewPage } from './feedbackMail';
 import { reportMail } from './reportMail';
 import { feedbackStatusMail } from './feedbackStatusMail';
 import { type MailEnv, mailReady, sendMail } from './mail';
+import { type XsollaEnv, type XsollaEvent, type XsollaOrder, payPage, readOrder, xsollaNo, xsollaOk, xsollaReady, xsollaSandbox, xsollaSignature } from './xsolla';
 
-interface Env extends MailEnv {
+interface Env extends MailEnv, XsollaEnv {
   DB: D1Database;
   ADMIN_KEY?: string;
   /** Oyunun dosyaları (dist/): olmayan adreste 404.html buradan. */
@@ -72,6 +75,8 @@ interface Env extends MailEnv {
   ROOM_KEY?: string;
   /** Masaüstü uygulamasının kurulumu (2026-12-22): KV'de parçalar ve bilgisi (`installer`; yükleme tools/launcher/yukle.mjs). */
   INDIR?: KVNamespace;
+  /** Yalnız yerel denemede: isteğin geldiği ülke (kaplumbağanın ülke fiyatlarını denemek için). */
+  DEV_COUNTRY?: string;
 }
 
 const isEarly = (env: Env): boolean => env.EDITION === 'erken';
@@ -148,6 +153,10 @@ interface AccountRow {
   erken_keys?: number;
   erken_looks_rev?: number;
   erken_shop_roll?: number;
+  /** Zümrüt Kaplumbağa (migration 0026): bakiye, kiralık kayıt yerinin bitişi (ms), hiç kiralandı mı. */
+  turtles?: number;
+  slot_rent_until?: number | null;
+  slot_rent_ever?: number;
   /** Oyuncu etiketi (migration 0020; null: henüz verilmedi, undefined: sütun yok) ve son görülme anı. */
   tag?: string | null;
   seen_at?: number;
@@ -269,6 +278,8 @@ const publicAccount = (a: AccountRow) => {
     support: cents, supportCount: a.support_count ?? 0, founder: supportTier(cents), pioneer: (a.support_tier ?? 0) > 0, sub, peak: supportPeak(a), badge: tier, slots: accountSlots(a), contrib: a.contrib ?? 0,
     // Hangar anahtarı ve günlük mağaza (migration 0018; uygulanmadan önce sütunlar yok). Erken erişim sitesinde kendi cüzdanı
     keys: keysOf(a), looksRev: revOf(a), shopRoll: rollOf(a),
+    // Kaplumbağa ve kiralık kayıt yeri (migration 0026; uygulanmadan önce sütunlar yok)
+    turtles: a.turtles ?? 0, rentUntil: a.slot_rent_until ?? null, rentEver: !!a.slot_rent_ever,
     // Test pilotu: yalnız işaretli hesaba (indirimin başladığı ve bittiği an; başlamadıysa from yok)
     tester: a.tester_at ? { from: a.tester_from ?? null, until: testerEnds(a.tester_from) } : undefined,
     // Oyuncu etiketi (migration 0020; arkadaş araması): profilde büyük harfle
@@ -288,10 +299,11 @@ function accountTier(a: Pick<AccountRow, 'support_cents' | 'sub_level' | 'sub_un
 const supportPeak = (a: Pick<AccountRow, 'support_cents' | 'support_peak'>): number => Math.max(a.support_peak ?? 0, supportTier(a.support_cents ?? 0));
 
 /** Hesabın tutabileceği kayıt sayısı (abonelik bitince fazladan yerlerdeki kayıtlar silinmez). */
-const accountKeep = (a: AccountRow): number => keepFor(a.created, accountTier(a), supportPeak(a));
+const accountKeep = (a: AccountRow): number => keepFor(a.created, accountTier(a), supportPeak(a), !!a.slot_rent_ever);
 
-/** Hesabın kayıt yeri sayısı: destekçi seviyesinin yerleri. */
-const accountSlots = (a: AccountRow, now = Date.now()): number => slotsFor(accountTier(a, now));
+/** Hesabın kayıt yeri sayısı: destekçi seviyesinin yerleri + süresi dolmamış kiralık yer (kaplumbağa). */
+const accountSlots = (a: AccountRow, now = Date.now()): number =>
+  slotsFor(accountTier(a, now)) + (rentActive(a.slot_rent_until, now) ? RENT_SLOTS : 0);
 
 /** Geçerli dil kodu ya da yok. */
 const langCode = (v: unknown): 'tr' | 'en' | null => (v === 'tr' || v === 'en' ? v : null);
@@ -600,6 +612,8 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   // Anket oyu (migration 0025): tablo yoksa hesap silme yine sürer
   await env.DB.prepare('DELETE FROM poll_votes WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   for (const t of ['looks', 'key_ledger', 'quest_days', 'quest_claims']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id IN (?1, -?1)`).bind(a.id).run().catch(() => undefined);
+  // Kaplumbağa defteri ve siparişleri (migration 0026)
+  for (const t of ['turtle_ledger', 'turtle_orders']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id).run().catch(() => undefined);
   // Arkadaşlar ve odalar (migration 0020): kurduğu odalar herkesten silinir (kuranın silmesi gibi), üyelikleri ve davetleri gider.
   // Öteki üyelerin kaydındaki tarafı oyunda kalır (adı oda kaydında). Tablo yoksa hesap silme yine sürer
   await eraseSocial(env, a.id).catch(() => undefined);
@@ -2423,6 +2437,163 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
   return { ok: true };
 }
 
+// ---------------------------------------------------------------- Zümrüt Kaplumbağa
+
+/** İsteğin geldiği ülke (iki harf, Cloudflare'den); bilinmiyorsa boş. Paketlerin fiyatı ve vergisi buna göre (shared.ts). */
+const countryOf = (req: Request, env: Env): string =>
+  String(env.DEV_COUNTRY ?? (req.cf as { country?: unknown } | undefined)?.country ?? '').toUpperCase();
+
+/** Kaplumbağa satışının durumu (oturum istemez): açık mı, deneme ödemesi mi, fiyatlar ve vergi nasıl. */
+function turtleSales(req: Request, env: Env): Response {
+  const country = countryOf(req, env);
+  const m = turtleMarket(country);
+  return json({ ready: xsollaReady(env), test: xsollaSandbox(env), currency: m.currency, prices: m.cents, tax: turtleTax(country) });
+}
+
+/** Kaplumbağa paketi: Xsolla'da ödeme oturumu açar, sayfanın adresi döner. Bakiyeyi ödeme bildirimi artırır (turtlesPaid). */
+async function turtleBuy(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  if (!xsollaReady(env)) return fail(503, 'turtles_off');
+  const b = await body<{ pack?: string; lang?: string }>(req);
+  const pack = TURTLE_PACKS.find((p) => p.id === b?.pack);
+  if (!pack) return fail(400, 'bad_pack');
+  if (await limited(env, [{ key: `kp:hesap:${a.id}`, ...LIMIT_SUPPORT }], Date.now())) return fail(429, 'support_limit');
+  const url = await payPage(env, {
+    account: a.id, pack: pack.id, country: countryOf(req, env), en: langCode(b?.lang) === 'en',
+    site: (env.SITE_URL ?? 'https://warsimbox.com').replace(/\/$/, ''),
+  });
+  return url ? json({ url }) : fail(502, 'turtles_failed');
+}
+
+/**
+ * Kaplumbağa harca: { item, n, balance }. Hangar anahtarı (n adet) ya da kiralık kayıt yeri (süren kiralamanın sonuna eklenir).
+ * İstemci ekranında gördüğü bakiyeyi yollar; hesaptaki ondan farklıysa hiçbir şey alınmaz: yanıtı kaybolan bir alım ikinci dokunuşta
+ * iki kez sayılmaz.
+ */
+async function turtleSpend(req: Request, env: Env, a: AccountRow): Promise<Response> {
+  const b = await body<{ item?: string; n?: number; balance?: number }>(req);
+  if (!b || !isTurtleItem(b.item)) return fail(400, 'bad_item');
+  const item = TURTLE_ITEMS[b.item];
+  const n = item.keys ? b.n ?? 1 : 1;
+  if (!Number.isInteger(n) || n < 1 || n > KEY_BUY_MAX) return fail(400, 'bad_item');
+  const cost = item.turtles * n;
+  const keys = item.keys * n;
+  const have = a.turtles ?? 0;
+  if (b.balance !== have) return fail(409, 'balance_stale', { account: publicAccount(a) });
+  if (have < cost) return fail(402, 'not_enough_turtles', { need: cost, have });
+  const now = Date.now();
+  const until = item.days ? rentExtend(a.slot_rent_until, item.days, now) : null;
+  const done = await env.DB.batch([
+    env.DB.prepare('INSERT INTO turtle_ledger (account_id, delta, balance, reason, ref, at) SELECT id, ?1, turtles + ?1, ?2, ?3, ?4 FROM accounts WHERE id = ?5 AND turtles = ?6')
+      .bind(-cost, `item:${b.item}${n > 1 ? `x${n}` : ''}`, until === null ? null : String(until), now, a.id, have),
+    env.DB.prepare("INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT id, ?1, keys + ?1, 'turtles', ?2, ?3 FROM accounts WHERE id = ?4 AND turtles = ?5 AND ?1 > 0")
+      .bind(keys, String(cost), now, a.id, have),
+    env.DB.prepare(
+      `UPDATE accounts SET turtles = turtles - ?1, keys = keys + ?2, slot_rent_until = COALESCE(?3, slot_rent_until),
+         slot_rent_ever = MAX(slot_rent_ever, ?4) WHERE id = ?5 AND turtles = ?6`,
+    ).bind(cost, keys, until, item.days ? 1 : 0, a.id, have),
+  ]);
+  const fresh = await reload(env, a);
+  if (!done[2].meta.changes) return fail(409, 'balance_stale', { account: publicAccount(fresh) });
+  return json({ account: publicAccount(fresh) });
+}
+
+/**
+ * Xsolla'nın bildirimi (imzalı). user_validation: ödeme sırasında "bu oyuncu var mı". order_paid: kaplumbağalar eklenir.
+ * order_canceled ve refund: geri alınır. partial_refund: yalnız siparişe not (çoğu vergi iadesi; gerekirse yönetici düşer).
+ * Ötekiler yalnız onaylanır. 400 yanıtı yeniden denenmez; beklenmeyen hata 500 döner, Xsolla 12 saat boyunca yeniden yollar.
+ */
+async function xsollaWebhook(req: Request, env: Env): Promise<Response> {
+  if (!env.XSOLLA_WEBHOOK_SECRET || !env.XSOLLA_PROJECT_ID) return fail(503, 'turtles_off');
+  const raw = await req.text();
+  const sign = /^Signature ([0-9a-f]{40})$/i.exec(req.headers.get('authorization') ?? '')?.[1].toLowerCase() ?? '';
+  if (!same(sign, await xsollaSignature(env.XSOLLA_WEBHOOK_SECRET, raw))) return xsollaNo('INVALID_SIGNATURE', 'Invalid signature');
+  let ev: XsollaEvent | null = null;
+  try {
+    ev = JSON.parse(raw) as XsollaEvent | null;
+  } catch {
+    /* aşağıda reddedilir */
+  }
+  if (!ev || typeof ev !== 'object') return xsollaNo('INVALID_PARAMETER', 'Invalid body');
+  const project = ev.settings?.project_id ?? ev.billing?.settings?.project_id;
+  if (project !== undefined && String(project) !== env.XSOLLA_PROJECT_ID) return xsollaNo('INVALID_PARAMETER', 'Unknown project');
+  const type = ev.notification_type;
+  if (type === 'user_validation') return (await liveAccount(env, ev.user?.id)) ? xsollaOk() : xsollaNo('INVALID_USER', 'Invalid user');
+  if (type === 'order_paid' || type === 'order_canceled') {
+    const o = readOrder(ev);
+    if (!o) return xsollaNo('INVALID_PARAMETER', 'No order id');
+    return type === 'order_paid' ? turtlesPaid(env, o) : turtlesBack(env, o);
+  }
+  if (type === 'refund' || type === 'partial_refund') {
+    const tx = String(ev.transaction?.id ?? '');
+    const row = await env.DB.prepare('SELECT id FROM turtle_orders WHERE transaction_id = ?').bind(tx).first<{ id: string }>();
+    if (!row) console.error('xsolla iade: sipariş yok', type, tx);
+    else if (type === 'refund') await takeBack(env, row.id, String(ev.refund_details?.reason ?? '').slice(0, 200) || null);
+    else {
+      const sum = ev.purchase?.total;
+      await env.DB.prepare('UPDATE turtle_orders SET note = ?, updated = ? WHERE id = ?').bind(`kısmi iade ${sum?.amount ?? '?'} ${sum?.currency ?? ''}`.slice(0, 200), Date.now(), row.id).run();
+    }
+  }
+  return xsollaOk();
+}
+
+/** Ödenen sipariş: kaplumbağalar bir kez eklenir (sipariş satırı varsa hiçbir şey değişmez). */
+async function turtlesPaid(env: Env, o: XsollaOrder): Promise<Response> {
+  if (o.sandbox && !xsollaSandbox(env)) {
+    console.error('xsolla: deneme siparişi sayılmadı', o.id);
+    return xsollaOk();
+  }
+  if (!o.turtles) {
+    console.error('xsolla: siparişte tanınan paket yok', o.id);
+    return xsollaNo('INVALID_PARAMETER', 'Unknown items');
+  }
+  const account = await liveAccount(env, o.user);
+  if (!account) {
+    console.error('xsolla: siparişin hesabı yok', o.id);
+    return xsollaNo('INVALID_USER', 'Invalid user');
+  }
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO turtle_ledger (account_id, delta, balance, reason, ref, at) SELECT id, ?1, turtles + ?1, ?2, ?3, ?4 FROM accounts
+       WHERE id = ?5 AND NOT EXISTS (SELECT 1 FROM turtle_orders WHERE id = ?3)`,
+    ).bind(o.turtles, `pack:${o.pack}`, o.id, now, account),
+    env.DB.prepare('UPDATE accounts SET turtles = turtles + ?1 WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM turtle_orders WHERE id = ?3)').bind(o.turtles, account, o.id),
+    orderRow(env, o, account, o.turtles, 'paid', now),
+  ]);
+  return xsollaOk();
+}
+
+const orderRow = (env: Env, o: XsollaOrder, account: number, turtles: number, status: 'paid' | 'canceled', now: number): D1PreparedStatement =>
+  env.DB.prepare(
+    `INSERT INTO turtle_orders (id, account_id, pack, turtles, amount, currency, country, transaction_id, status, note, created, updated)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11) ON CONFLICT (id) DO NOTHING`,
+  ).bind(o.id, account, o.pack, turtles, o.amount, o.currency, o.country, o.transaction, status, status === 'paid' ? null : o.reason, now);
+
+/** İptal edilen sipariş. Ödeme bildirimi henüz gelmediyse iptal satırı yazılır: sonradan gelen ödeme kaplumbağa eklemez. */
+async function turtlesBack(env: Env, o: XsollaOrder): Promise<Response> {
+  const account = await liveAccount(env, o.user);
+  if (account && (!o.sandbox || xsollaSandbox(env))) await orderRow(env, o, account, 0, 'canceled', Date.now()).run();
+  await takeBack(env, o.id, o.reason);
+  return xsollaOk();
+}
+
+/** Siparişin kaplumbağaları bir kez geri alınır. Harcanmışsa bakiye eksiye düşer; alınan anahtar ve kiralık yer durur. */
+async function takeBack(env: Env, id: string, reason: string | null): Promise<void> {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO turtle_ledger (account_id, delta, balance, reason, ref, at)
+       SELECT a.id, -o.turtles, a.turtles - o.turtles, 'refund:' || o.pack, o.id, ?2 FROM turtle_orders o JOIN accounts a ON a.id = o.account_id
+       WHERE o.id = ?1 AND o.status = 'paid'`,
+    ).bind(id, now),
+    env.DB.prepare(
+      `UPDATE accounts SET turtles = turtles - (SELECT turtles FROM turtle_orders WHERE id = ?1)
+       WHERE id = (SELECT account_id FROM turtle_orders WHERE id = ?1 AND status = 'paid')`,
+    ).bind(id),
+    env.DB.prepare("UPDATE turtle_orders SET status = 'canceled', note = COALESCE(?2, note), updated = ?3 WHERE id = ?1 AND status = 'paid'").bind(id, reason, now),
+  ]);
+}
+
 // ---------------------------------------------------------------- yönetici
 
 /**
@@ -2455,8 +2626,8 @@ async function adminTester(req: Request, env: Env, url: URL): Promise<Response> 
 }
 
 /** Defterin son satırları, okunur biçimde (tablo yoksa boş). */
-async function ledgerLines(env: Env, a: AccountRow): Promise<string[]> {
-  const rows = await env.DB.prepare('SELECT delta, balance, reason, ref, at FROM key_ledger WHERE account_id = ? ORDER BY id DESC LIMIT 20').bind(wid(a))
+async function ledgerLines(env: Env, table: 'turtle_ledger' | 'key_ledger', a: AccountRow): Promise<string[]> {
+  const rows = await env.DB.prepare(`SELECT delta, balance, reason, ref, at FROM ${table} WHERE account_id = ? ORDER BY id DESC LIMIT 20`).bind(table === 'key_ledger' ? wid(a) : a.id)
     .all<{ delta: number; balance: number; reason: string; ref: string | null; at: number }>().catch(() => null);
   return (rows?.results ?? []).map((r) => `${new Date(r.at).toISOString()}  ${r.delta > 0 ? '+' : ''}${r.delta} → ${r.balance}  ${r.reason}${r.ref ? ` (${r.ref})` : ''}`);
 }
@@ -2467,12 +2638,27 @@ async function keyInfo(env: Env, a: AccountRow): Promise<Record<string, unknown>
   return {
     balance: keysOf(a), looks: `${looks?.results.length ?? 0}/${LOOK_TOTAL}`,
     lastLooks: (looks?.results ?? []).slice(0, 10).map((r) => `${new Date(r.at).toISOString()}  ${lookKey(r.plane, r.look)} (${r.keys ?? '?'} anahtar)`),
-    ledger: await ledgerLines(env, a),
+    ledger: await ledgerLines(env, 'key_ledger', a),
   };
 }
 
-/** Yönetici: hangar anahtarı ekler, düşer (destek); defterde 'admin' ve notuyla. Erken erişim sitesinden çağrılınca onun cüzdanı. */
-async function adminGrant(req: Request, env: Env, url: URL): Promise<Response> {
+/** Yönetici bilgisi: kaplumbağa bakiyesi, kiralık yer, son siparişler ve defter (migration 0026). */
+async function turtleInfo(env: Env, a: AccountRow): Promise<Record<string, unknown>> {
+  const iso = (t: number | null | undefined) => (t ? new Date(t).toISOString() : null);
+  const orders = await env.DB.prepare('SELECT id, pack, turtles, amount, currency, country, transaction_id, status, note, created FROM turtle_orders WHERE account_id = ? ORDER BY created DESC LIMIT 20')
+    .bind(a.id).all<{ id: string; pack: string; turtles: number; amount: string; currency: string; country: string | null; transaction_id: string | null; status: string; note: string | null; created: number }>().catch(() => null);
+  return {
+    balance: a.turtles ?? 0, rentUntil: iso(a.slot_rent_until),
+    orders: (orders?.results ?? []).map(({ created, ...o }) => ({ ...o, paidAt: iso(created), daysSince: Math.floor((Date.now() - created) / DAY_MS) })),
+    ledger: await ledgerLines(env, 'turtle_ledger', a),
+  };
+}
+
+/**
+ * Yönetici: hangar anahtarı ya da kaplumbağa ekler, düşer (destek, kısmi iade); defterde 'admin' ve notuyla. Anahtar erken erişim
+ * sitesinden çağrılınca onun cüzdanına işlenir.
+ */
+async function adminGrant(req: Request, env: Env, url: URL, what: 'turtles' | 'keys'): Promise<Response> {
   if (!env.ADMIN_KEY || !same(req.headers.get('x-admin-key') ?? '', env.ADMIN_KEY)) return fail(403, 'forbidden');
   if (req.method !== 'POST') return fail(405, 'method');
   const n = Number(url.searchParams.get('n'));
@@ -2481,13 +2667,15 @@ async function adminGrant(req: Request, env: Env, url: URL): Promise<Response> {
   if (!note) return fail(400, 'no_note');
   const a = await env.DB.prepare('SELECT * FROM accounts WHERE name_key = ?').bind(nameKey(url.searchParams.get('name') ?? '')).first<AccountRow>();
   if (!a) return fail(404, 'no_account');
-  const K = wallet.keys;
+  const keys = what === 'keys';
+  const K = keys ? wallet.keys : 'turtles';
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?5, ?1, ${K} + ?1, 'admin', ?2, ?3 FROM accounts WHERE id = ?4`).bind(n, note, Date.now(), a.id, wid(a)),
+    env.DB.prepare(`INSERT INTO ${keys ? 'key_ledger' : 'turtle_ledger'} (account_id, delta, balance, reason, ref, at) SELECT ?5, ?1, ${K} + ?1, 'admin', ?2, ?3 FROM accounts WHERE id = ?4`)
+      .bind(n, note, Date.now(), a.id, keys ? wid(a) : a.id),
     env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ? WHERE id = ?`).bind(n, a.id),
   ]);
   const fresh = await reload(env, a);
-  return json({ name: a.name, before: keysOf(a), balance: keysOf(fresh) });
+  return json({ name: a.name, before: a[K] ?? 0, balance: fresh[K] ?? 0 });
 }
 
 async function admin(req: Request, env: Env, url: URL): Promise<Response> {
@@ -2509,6 +2697,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
     const subs = await env.DB.prepare('SELECT * FROM support_subs WHERE account_id = ? ORDER BY started DESC').bind(a.id).all<SubRow>();
     const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
     const keys = await keyInfo(env, a);
+    const turtles = await turtleInfo(env, a);
     return json({
       name: a.name, email: a.email, lang: a.lang, legalVersion: a.legal_version, newsOpt: !!a.news_opt,
       created: new Date(a.created).toISOString(), lastLogin: new Date(a.last_login).toISOString(), stats,
@@ -2520,7 +2709,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
         paidAt: new Date(o.created).toISOString(), daysSince: Math.floor((Date.now() - o.created) / DAY_MS),
         playedSinceMin: o.play_sec_at === null ? null : Math.round(((stats?.play_sec ?? 0) - o.play_sec_at) / 60),
       })) },
-      keys,
+      keys, turtles,
       saves: saves.results.map((r) => {
         const m = JSON.parse(r.meta);
         return { title: m.title, created: new Date(m.created).toISOString(), mapId: m.mapId, mapSize: m.mapSize, enemies: m.enemies, gameTime: m.gameTime };
@@ -2602,11 +2791,15 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/logout') return logout(req, env);
   if (path === '/admin/feedback') return adminFeedback(req, env);
   if (path === '/admin/tester') return adminTester(req, env, url);
-  if (path === '/admin/keys') return adminGrant(req, env, url);
+  if (path === '/admin/keys') return adminGrant(req, env, url, 'keys');
+  // Kaplumbağa yalnız ana sunucuda satılır, harcanır ve düzeltilir (erken erişim sitesinde satın alma yok)
+  if (path === '/admin/turtles') return isEarly(env) ? fail(404, 'not_found') : adminGrant(req, env, url, 'turtles');
   if (path === '/admin/poll') return adminPoll(req, env);
   if (path === '/admin') return admin(req, env, url);
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
+  if (m === 'GET' && path === '/turtles') return isEarly(env) ? fail(404, 'not_found') : turtleSales(req, env);
+  if (m === 'POST' && path === '/turtles/webhook') return isEarly(env) ? fail(404, 'not_found') : xsollaWebhook(req, env);
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));
   // Anket: soru ve oy sayısı herkese açık, oy hesapla (2026-12-25; migration 0025)
   if (m === 'GET' && path === '/poll') return pollReply(env, await authed(req, env));
@@ -2663,6 +2856,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (m === 'POST' && path === '/shop/roll') return shopRoll(req, env, a);
   if (m === 'POST' && path === '/tester') return noteTester(req, env, a);
   if (m === 'POST' && path === '/support/checkout') return supportCheckout(req, env, a);
+  if (!isEarly(env)) {
+    if (m === 'POST' && path === '/turtles/buy') return turtleBuy(req, env, a);
+    if (m === 'POST' && path === '/turtles/spend') return turtleSpend(req, env, a);
+  }
   if (m === 'POST' && path === '/support/portal') return supportPortal(env, a);
   if (m === 'POST' && path === '/support/cancel') return supportCancel(req, env, a);
   return fail(404, 'not_found');

@@ -48,7 +48,7 @@ const camps = [
 const sum = (i) => camps.reduce((s, c) => s + c[i], 0);
 const all = { kills: sum(2), wins: sum(3), earned: sum(4), peak: Math.max(...camps.map((c) => c[5])), play_sec: sum(6) };
 const sql = [
-  ...['sessions', 'saves', 'saves_erken', 'campaigns', 'stats', 'feedback', 'support_orders', 'support_subs'].map((t) => `DELETE FROM ${t} WHERE account_id = ${id};`),
+  ...['sessions', 'saves', 'saves_erken', 'campaigns', 'stats', 'feedback', 'support_orders', 'support_subs', 'turtle_ledger', 'turtle_orders'].map((t) => `DELETE FROM ${t} WHERE account_id = ${id};`),
   // Anahtar, görünüm ve görevler: erken erişimin ayrı satırları eksi hesap numarasıyla (worker/index.ts wallet)
   ...['looks', 'key_ledger', 'quest_days', 'quest_claims'].map((t) => `DELETE FROM ${t} WHERE account_id IN (${id}, -${id});`),
   `DELETE FROM accounts WHERE name_key = ${q(key)};`,

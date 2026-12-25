@@ -8,7 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
-import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, cleanName, keepFor, nameKey, nameProblem, slotsFor, tierOf, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats, type SandboxStats } from './net/shared';
+import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, RENT_SLOTS, cleanName, keepFor, nameKey, nameProblem, rentActive, slotsFor, tierOf, type TurtleItem, type TurtlePackId, type TurtleTax, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats, type SandboxStats } from './net/shared';
 import { EARLY } from './edition';
 import { legacyCampaign } from './saveSlots';
 import { dropAccountStats } from './net/statsOutbox';
@@ -64,6 +64,10 @@ export interface Account {
   shopRoll?: number;
   /** Oyuncu etiketi (2026-12-20; 6 karakter, büyük harf ve rakam): arkadaşlar bununla bulur. Eski sunucu yanıtında yok. */
   tag?: string | null;
+  /** Zümrüt Kaplumbağa (2026-12-11): bakiye, kiralık kayıt yerinin bitişi (ms; yoksa null), hiç kiralandı mı. */
+  turtles?: number;
+  rentUntil?: number | null;
+  rentEver?: boolean;
 }
 
 export type SaveKind = 'manual' | 'auto';
@@ -596,7 +600,9 @@ export const isFounder = (acc: Account | null = currentAccount()): boolean => ac
 export function saveSlotCount(): number {
   const acc = currentAccount();
   if (!acc) return SAVE_SLOTS_BASE;
-  return acc.founder === undefined ? acc.slots ?? SAVE_SLOTS_BASE : slotsFor(accountTier(acc));
+  if (acc.founder === undefined) return acc.slots ?? SAVE_SLOTS_BASE;
+  // Kiralık yer (kaplumbağa) süresi dolana dek bir yer daha
+  return slotsFor(accountTier(acc)) + (rentActive(acc.rentUntil) ? RENT_SLOTS : 0);
 }
 
 /** Hesabın tutabileceği kayıt sayısı: yer sayısının dışındaki kayıtlar bu sayıya kadar "eski yer" (shared.ts keepFor). */
@@ -604,7 +610,42 @@ export function saveKeepCount(): number {
   const acc = currentAccount();
   if (!acc) return SAVE_SLOTS_BASE;
   const tier = accountTier(acc);
-  return keepFor(acc.created, tier, Math.max(acc.peak ?? 0, tier));
+  return keepFor(acc.created, tier, Math.max(acc.peak ?? 0, tier), !!acc.rentEver);
+}
+
+/** Zümrüt Kaplumbağa bakiyesi (giriş yoksa 0). */
+export const turtleBalance = (acc: Account | null = currentAccount()): number => acc?.turtles ?? 0;
+
+/** Kaplumbağa satışının durumu: açık mı, ödemeler deneme mi. */
+export interface TurtleSales {
+  ready: boolean;
+  test: boolean;
+  /** Oyuncunun ülkesindeki fiyatlar (paranın yüzde biri) ve verginin yeri (shared.ts turtleMarket, turtleTax). */
+  currency: string;
+  prices: Readonly<Record<TurtlePackId, number>>;
+  tax: TurtleTax;
+}
+let sales: Promise<TurtleSales> | null = null;
+/** Sayfa başına bir kez sorulur (bağlantı yoksa sonraki açılışta yeniden). */
+export function turtleSales(): Promise<TurtleSales> {
+  sales ??= api<TurtleSales>('GET', '/turtles').catch((e: unknown) => {
+    sales = null;
+    throw e;
+  });
+  return sales;
+}
+
+/** Kaplumbağa paketi: Xsolla'daki ödeme sayfasının adresi. Kaplumbağalar ödeme onaylanınca hesaba eklenir (refreshSession getirir). */
+export async function buyTurtles(pack: TurtlePackId): Promise<string> {
+  return (await api<{ url: string }>('POST', '/turtles/buy', { pack, lang: LANG })).url;
+}
+
+/**
+ * Kaplumbağa harca (n hangar anahtarı ya da kiralık kayıt yeri). Görünen bakiye de gider: hesaptaki farklıysa hiçbir şey alınmaz,
+ * güncel hesap gelir ('balance_stale'); böylece yanıtı kaybolan alım ikinci dokunuşta yinelenmez.
+ */
+export async function spendTurtles(item: TurtleItem, n = 1): Promise<void> {
+  await accountApi<{ account: Account }>('POST', '/turtles/spend', { item, n, balance: turtleBalance() });
 }
 
 /** Günlük mağazanın bedava yenilemesi (günde bir): hesaptaki güne yazılır. */

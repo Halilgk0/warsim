@@ -9,6 +9,8 @@
 //   node tools/admin.mjs test-pilotu "Oyuncu Adı"        elle rozet ver (Play uygulamasından girmeyen testçi); indirim sonraki girişinde başlar
 //   node tools/admin.mjs test-pilotu-kaldir "Oyuncu Adı" rozeti ve indirimi kaldır (testçi olmadığı anlaşılan hesap)
 //   node tools/admin.mjs anahtar "Oyuncu Adı" 2 "neden"         hangar anahtarı ekler (-2: düşer; ör. hatayla gitmeyen görev
+//   node tools/admin.mjs kaplumbaga "Oyuncu Adı" 500 "neden"    kaplumbağa ekler (-500: düşer); nedeni hesabın defterinde kalır.
+//                                                 Bakiye, siparişler ve son hareketler "bilgi"de. Xsolla iadeleri kendiliğinden düşer.
 //                                                 anahtarı); nedeni anahtar defterinde kalır, bakiye ve son hareketler "bilgi"de.
 //   node tools/admin.mjs anket                    oyun içi anketin sayımı (yalnız toplamlar)
 //
@@ -96,19 +98,21 @@ if (['test-pilotlari', 'test-pilotu', 'test-pilotu-kaldir'].includes(cmd) && KEY
 }
 // Hangar anahtarı: elle ekleme ya da düşme (destek, hatayla gitmeyen görev anahtarı). Erken erişimin ayrı bakiyesi için
 // WARSIM_API=https://erken.warsimbox.com/api
-if (cmd === 'anahtar' && KEY) {
+// Zümrüt Kaplumbağa: elle ekleme ya da düşme (destek, kısmi iade); yalnız ana sunucuda
+if ((cmd === 'kaplumbaga' || cmd === 'anahtar') && KEY) {
+  const keys = cmd === 'anahtar';
   const n = Number(confirm);
   if (!name || !Number.isInteger(n) || !n || !reason?.trim()) {
-    console.log('Kullanım: node tools/admin.mjs anahtar "Oyuncu Adı" 2 "neden"');
+    console.log(`Kullanım: node tools/admin.mjs ${cmd} "Oyuncu Adı" ${keys ? 2 : 500} "neden"`);
     process.exit(1);
   }
-  const r = await fetch(`${API}/admin/keys?name=${encodeURIComponent(name)}&n=${n}&note=${encodeURIComponent(reason.trim())}`, { method: 'POST', headers: { 'x-admin-key': KEY } });
+  const r = await fetch(`${API}/admin/${keys ? 'keys' : 'turtles'}?name=${encodeURIComponent(name)}&n=${n}&note=${encodeURIComponent(reason.trim())}`, { method: 'POST', headers: { 'x-admin-key': KEY } });
   const j = await r.json().catch(() => ({ error: `yanıt okunamadı (${r.status})` }));
   if (!r.ok) {
     console.log(j.error === 'no_account' ? 'Bu adla hesap yok.' : j.error === 'forbidden' ? 'Yönetici anahtarı yanlış.' : `Hata: ${j.error}`);
     process.exit(1);
   }
-  console.log(`${j.name}: ${j.before} → ${j.balance} anahtar.`);
+  console.log(`${j.name}: ${j.before} → ${j.balance} ${keys ? 'anahtar' : 'kaplumbağa'}.`);
   process.exit(0);
 }
 if (!KEY || !name || !['bilgi', 'sifirla', 'sil'].includes(cmd)) {

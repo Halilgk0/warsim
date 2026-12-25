@@ -1721,7 +1721,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     diye `gameRenderer.ts` `warmSanta` önceden derler. Ses: her geyiğin kendi toynakları (tok, biraz uzaktan), çan, ara sıra "ho ho ho".
     Deneme: geliştirmede adreste `?noel` ya da konsolda `game.noel()`; zorluk `tools/sim/noel_av.ts`.
   - **Günlük mağaza, hangar anahtarı, görevler ve açılış** (2026-12-17/18, kullanıcı isteği; 2026-12-18'den erken erişimde,
-    kış yayınıyla ana oyunda): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir. Rastgele sandık
+    kış yayınıyla ana oyunda): görünümler günlük mağazadan hangar anahtarıyla alınır; anahtar günlük görevlerden gelir, ana sitede zümrüt kaplumbağayla da alınır. Rastgele sandık
     yok (yılbaşı ikmal sandığı yayınlanmadan kalktı, aşağıda). `edition.ts` `SHOP` mağazayı, `LOOKS` görünümleri (özelleştirme, kendi
     uçaklarında süsler) ana oyunda da açar; eski adreste mağaza yok (`ui/shop.ts` `SHOP_ON`).
     - Kurallar `net/shop.ts` (saf; sunucu ve oyun ortak): her gün bütün ülkelerin uçaklarından 4 görünüm (kullanıcı: "rastgele ülkelerden
@@ -1754,8 +1754,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Üst kirişte anahtar sayısı (dokununca anahtar paneli), Yenile (iki dokunuş), Kapılar ve sayaç; odadayken Yenile ve Kapılar gizli.
       Bölmeye dokununca aynı kamerayla canlı 3B (`render/bay.ts`; döner tabla `ui/turn.ts`: sürükleyince döner, kendiliğinden dönmez);
       Satın al → açılış → Kuşan / Çıkar. Anahtar yetmeyince düğme kaç eksik olduğunu yazar ve anahtar panelini açar.
-    - Anahtar paneli (`.sh-kp`): anahtar nereden gelir (görevler; erken erişimde 30 anahtar ve ana oyuna geçmediği notu); misafire
-      giriş satırı. Misafir vitrine bakar, almak ve yenilemek için giriş yapar.
+    - Anahtar paneli (`.sh-kp`): anahtar nereden gelir (görevler; ana sitede kaplumbağayla 1–10 anahtar, tanesi 400 kaplumbağa, iki
+      dokunuşla onay, yetmezse kaplumbağa penceresi; erken erişimde 30 anahtar ve ana oyuna geçmediği notu). Google Play uygulamasında ve
+      erken erişimde kaplumbağa anılmaz (`ui/turtles.ts` `TURTLES_ON`); misafire giriş satırı. Misafir vitrine bakar, almak ve yenilemek için giriş yapar.
     - 3B ana menünün çizicisinden ayrı, odadan çıkınca bırakılır; boşta 30 kare/sn, kare 36 ms'yi aşarsa çözünürlük iner (`adapt`).
       Mağaza açıkken ana menünün haritası donar (`game.ts` `still`), doku kuyruğu doluysa (`renderer.uploading`) çizmeye devam eder:
       dokular ana sahnenin karelerinde yükleniyor, yoksa uçak 2–3 sn geç geliyordu.
@@ -1783,12 +1784,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       biten göreve dile göre yeşil damga, "Anahtarı al"; oyunun içinde (duraklatma menüsü) mağazaya geçiş yok. Ölçüm `tools/sim/gorev_olcum.ts`.
       Cihaz ilerlemeyi, son gönderdiği değerden ya da sunucunun son yanıtından büyükse gönderir (`pushNow`; 2026-12-18: yalnız
       gönderilene bakınca sunucuda kaybolan ilerleme bir daha gitmiyordu, görev ekranda bitmiş görünüp anahtar "henüz bitmedi" diyordu).
-    - Esc sırası (`game.ts` `bindKeys`): destek/bildirim → profil → oyuncu profili → giriş → görevler → özelleştirme →
+    - **Zümrüt Kaplumbağa** (`ui/turtles.ts`, `worker/xsolla.ts`, migration 0026; satıcı Xsolla, 2026-12-25'te kısıt kalktı): satın alınan
+      oyun parası; paketler 800 / 1.200 / 1.700 / 3.000 = 2,99 / 3,99 / 4,99 / 7,99 $, ülkeye göre fiyat (`shared.ts` `TURTLE_MARKETS`: ₺, €, £, avro
+      dışı Avrupa vergi içinde $). Harcandığı yerler (`TURTLE_ITEMS`): hangar anahtarı 400, kiralık kayıt yeri 600 / 1.100 / 2.000 (7 / 14 / 30 gün;
+      kayıt listesinde, süresi dolunca "eski yer"). Rastgele çıkan bir şey satılmaz. Yalnız ana sitede: Play uygulamasında, eski adreste ve erken
+      erişimde yok (`TURTLES_ON`; erken'in worker'ı `/turtles` için 404). Sırlar Cloudflare'de: `XSOLLA_PROJECT_ID`, `XSOLLA_API_KEY`,
+      `XSOLLA_WEBHOOK_SECRET`; yoksa satış kapalı görünür. Yerel ödeme denemesi `tools/xsolla-dev.mjs`, katalog `tools/xsolla-katalog.mjs`
+      (fiyat değişince; oyunda olmayan paketi Xsolla'da kapatır); yönetici `node tools/admin.mjs kaplumbaga "Ad" 500 "neden"`.
+    - Esc sırası (`game.ts` `bindKeys`): destek/bildirim → profil → oyuncu profili → giriş → arkadaşlar → lobi → kaplumbağa → görevler → özelleştirme →
       mağaza (açılış ve oda kendi içinde: önce bölmeye döner) → ülke geçişi → menü. Android geri tuşu (`onBack`) aynı pencereleri kapatır.
       Giriş penceresinin kökü odak alır (`loginBox.ts`; telefonda alana kodla odaklanılmaz): misafir mağazada Yenile'ye basınca açılan
       giriş Esc ile kapanır, mağaza açık kalır. Kod ekranlarında Esc kapatmaz.
     - Yasal: Gizlilik, KVKK ve hesap silme metinleri anahtar, görünüm ve görev verisini anlatır (`yasal/metin.ts`). Hesap silinince
-      `looks`, `key_ledger`, `quest_days`, `quest_claims` de silinir (erken erişimin eksi numaralı satırları dahil).
+      `looks`, `key_ledger`, `quest_days`, `quest_claims` de silinir (erken erişimin eksi numaralı satırları dahil), `turtle_ledger` ve
+      `turtle_orders` da.
     - Denemeler (scratchpad `magaza_dene/`): `sunucu_test.mjs [port]` (yarış, defter, `offer_gone`, silme),
       `akis3.cjs [WxH] [dil]` (29, uçtan uca), `akis_misafir.cjs` (misafir ve Play), `kenar3.cjs` (açılışın uç durumları), `ses3.cjs`,
       `cubuk3.cjs` (üst çubuk), `cz_bak.cjs`, `oyunda3.cjs` (duraklatma ve görevler). Hesap `node tools/yerel_hesap.mjs "Magaza Pilot" deneme123`.

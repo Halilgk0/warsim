@@ -6,8 +6,10 @@
 // Kayıt yerlerinden önceki fazla kayıtlar ayrı bölümde. Sandbox kaydı işaretli; seviye kalktıysa (iade) kilitli: silinmez,
 // yüklenmeye kalkınca nedeni söylenir (game.ts showSandboxLocked).
 
-import { type SaveMeta, accountTier, deleteSave, listSaves, saveKeepCount, saveSlotCount, savesCleanupBy } from '../persist';
-import { sandboxAccess } from '../net/shared';
+import { type SaveMeta, accountTier, currentAccount, deleteSave, listSaves, saveKeepCount, saveSlotCount, savesCleanupBy, spendTurtles, turtleBalance } from '../persist';
+import { TURTLE_ITEMS, rentActive, sandboxAccess, type TurtleItem } from '../net/shared';
+import { ApiError } from '../net/api';
+import { TURTLES_ON, turtlePrice } from './turtles';
 import { canFill, legacySaves, slotsOf } from '../saveSlots';
 import { fmtMoney } from '../sim/economy';
 import { mapById } from '../sim/maps';
@@ -44,6 +46,15 @@ export class SavesPanel {
   saveTo: ((slot: number) => void) | null = null;
   /** Kaydediliyor (düğmeler kapalı). */
   busy = false;
+  /** Kaplumbağa yetmezse: kaplumbağa mağazası (iletiyle). */
+  onTurtles: ((note: string) => void) | null = null;
+  private renting = false;
+  /** İkinci dokunuşu bekleyen kiralama düğmesi (yanlışlıkla kaplumbağa harcanmasın) ve ilk dokunuşun anı. */
+  private armed: TurtleItem | '' = '';
+  private armAt = 0;
+  private armTimer = 0;
+  private rentNote = '';
+  private rentBad = false;
 
   constructor(
     private readonly onLoad: (id: string) => void,
@@ -97,14 +108,20 @@ export class SavesPanel {
     const tag = old
       ? ` <span class="sv-extra sv-old" title="${L('Eski kayıt yeri: yüklenebilir, üstüne yazılamaz. Silersen bu yer kalkar.', 'Old save slot: you can load it but not overwrite it. Deleting it removes the slot.')}">${L('eski yer', 'old slot')}</span>`
       : ` <span class="sv-extra" title="${L('Kayıt yeri sayının dışında: kayıt sayın inmezse silinir', 'Outside your slot count: deleted unless your save count goes down')}">${L('fazla', 'extra')}</span>`;
+    // Kiralık kayıt yeri (Zümrüt Kaplumbağa): yer sayısının son yeri, kalan süresiyle
+    const until = currentAccount()?.rentUntil ?? null;
+    const left = until ? until - Date.now() : 0;
+    const rentTag = slot !== null && slot === n && rentActive(until)
+      ? ` <span class="sv-extra sv-rent" title="${L('Kaplumbağayla kiralanan yer: süre dolunca kayıt silinmez, açılır ama üstüne yazılmaz.', 'Slot rented with turtles: when it expires the save is kept; you can load it but not overwrite it.')}">${L('kiralık', 'rented')} · ${left >= 86_400_000 ? L(`${Math.floor(left / 86_400_000)} gün`, `${Math.floor(left / 86_400_000)} d`) : L(`${Math.max(1, Math.floor(left / 3_600_000))} sa`, `${Math.max(1, Math.floor(left / 3_600_000))} h`)}</span>`
+      : '';
     const locked = !!m?.sandbox && !sandboxAccess(accountTier());
     const sb = m?.sandbox
       ? ` <span class="sv-sandbox${locked ? ' lock' : ''}"${locked ? ` title="${L('Sandbox kayıtları 2. ve 3. seviyeyle açılır', 'Sandbox saves open with level 2 or 3')}"` : ''}>${locked ? L('Sandbox, kilitli', 'Sandbox, locked') : 'Sandbox'}</span>`
       : '';
     const main = m
-      ? `<b>${m.kind === 'auto' ? '<span class="sv-auto">⟳</span> ' : ''}${esc(m.title)}${sb}</b>${extra ? tag : ''}${m.pending ? ` <span class="sv-pending" title="${L('Bağlantı gelince buluta yüklenecek', 'Will upload to the cloud when online')}">${L('bu cihazda', 'on this device')}</span>` : ''}
+      ? `<b>${m.kind === 'auto' ? '<span class="sv-auto">⟳</span> ' : ''}${esc(m.title)}${sb}</b>${extra ? tag : ''}${rentTag}${m.pending ? ` <span class="sv-pending" title="${L('Bağlantı gelince buluta yüklenecek', 'Will upload to the cloud when online')}">${L('bu cihazda', 'on this device')}</span>` : ''}
           <small>${saveInfo(m)}</small>`
-      : `<b class="muted">${L('Boş', 'Empty')}</b>${slot === n ? `<small>${L('Otomatik kayıt önce bu yere yazılır.', 'Autosave goes to this slot first.')}</small>` : ''}`;
+      : `<b class="muted">${L('Boş', 'Empty')}</b>${rentTag}${slot === n ? `<small>${L('Otomatik kayıt önce bu yere yazılır.', 'Autosave goes to this slot first.')}</small>` : ''}`;
     return `<div class="sv-row ${m ? m.kind : 'empty'}${extra && !old ? ' sv-over' : ''}">${head}<div class="sv-main">${main}</div><div class="sv-act">${acts}</div></div>`;
   }
 
@@ -133,6 +150,7 @@ export class SavesPanel {
         <h3 class="sv-legacy-h">${L('Kayıt yerleri', 'Save slots')}</h3>`;
     }
     out += `<div class="sv-list">${slots.map((m, i) => this.row(m, i + 1)).join('')}</div>`;
+    out += this.rentBox();
     if (!this.list.length && !this.saveTo) {
       out += `<p class="muted small">${L(
         'Oyunda Menü → <b>Kaydet</b> ile bir yer seçip kaydedebilirsin; oyun her 5 dakikada otomatik de kaydedilir.',
@@ -142,6 +160,82 @@ export class SavesPanel {
     return out;
   }
 
+  /**
+   * Ek kayıt yeri kiralama (Zümrüt Kaplumbağa; 2026-12-11, kullanıcı: kiralama kayıtların yerinde, kaplumbağa penceresinde değil).
+   * Yalnız ana sitede ve hesapla. Aynı anda bir kiralık yer; yeni kiralama süreyi uzatır; süre dolunca kayıt "eski yer" olur.
+   */
+  private rentBox(): string {
+    const acc = currentAccount();
+    if (!TURTLES_ON || !acc) return '';
+    const until = acc.rentUntil ?? null;
+    const now = Date.now();
+    const on = rentActive(until, now);
+    const left = on ? until! - now : 0;
+    const d = Math.floor(left / 86_400_000);
+    const h = Math.floor((left % 86_400_000) / 3_600_000);
+    const lt = d > 0 ? L(`${d} gün ${h} saat`, `${d} d ${h} h`) : L(`${Math.max(1, h)} saat`, `${Math.max(1, h)} h`);
+    const status = on
+      ? L(`Kiralık yerin var: <b>${lt}</b> kaldı.`, `You have a rented slot: <b>${lt}</b> left.`)
+      : acc.rentEver
+        ? L('Kiralık yerinin süresi doldu; içindeki kayıt duruyor (açılır, üstüne yazılmaz).', 'Your rented slot has expired; its save is kept (you can load it, not overwrite it).')
+        : L('Kaplumbağayla bir kayıt yeri daha kirala.', 'Rent one more save slot with turtles.');
+    const dis = this.renting || this.busy ? 'disabled' : '';
+    const opt = (item: TurtleItem, name: string) => {
+      const arm = this.armed === item;
+      return `<button class="mini sv-rent-opt${arm ? ' arm' : ''}" data-sv="rent" data-item="${item}" ${dis}><span>${arm ? L('Onayla', 'Confirm') : on ? L(`${name} uzat`, `Extend ${name}`) : name}</span>${turtlePrice(TURTLE_ITEMS[item].turtles, 15)}</button>`;
+    };
+    return `<div class="sv-rentbox"><div class="sv-rent-h"><b>${on ? L('Kiralık kayıt yeri', 'Rented save slot') : L('Ek kayıt yeri', 'Extra save slot')}</b><span>${status}</span></div>
+      ${this.rentNote ? `<p class="sv-rent-note${this.rentBad ? ' bad' : ''}">${esc(this.rentNote)}</p>` : ''}
+      <div class="sv-rent-opts">${opt('slot7', L('1 hafta', '1 week'))}${opt('slot14', L('2 hafta', '2 weeks'))}${opt('slot30', L('1 ay', '1 month'))}</div>
+      <small class="muted">${L('Aynı anda bir kiralık yer olur; yeni kiralama süreyi uzatır. Süre dolunca o yerdeki kayıt silinmez: açılır ama üstüne yazılmaz.', 'You can rent one slot at a time; renting again extends it. When it expires the save in it is not deleted: you can load it but not overwrite it.')}</small></div>`;
+  }
+
+  /** Kirala ya da uzat: sunucu kaplumbağayı düşer; yetmezse kaplumbağa mağazası açılır. */
+  private async rent(item: TurtleItem): Promise<void> {
+    if (this.renting || !this.confirmed(item)) return;
+    this.renting = true;
+    this.rentNote = '';
+    this.rerender();
+    const extend = rentActive(currentAccount()?.rentUntil);
+    try {
+      await spendTurtles(item);
+      const days = TURTLE_ITEMS[item].days;
+      this.rentNote = extend ? L(`Kiralık kayıt yeri ${days} gün uzadı.`, `Rented save slot extended by ${days} days.`)
+        : L(`Kayıt yeri ${days} günlüğüne senin.`, `The save slot is yours for ${days} days.`);
+      this.rentBad = false;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'not_enough_turtles') this.onTurtles?.(e.message);
+      else {
+        this.rentNote = (e as Error).message;
+        this.rentBad = true;
+      }
+    } finally {
+      this.renting = false;
+      this.rerender();
+    }
+  }
+
+  /** İlk dokunuş düğmeyi "Onayla" yapar, ikincisi harcar (4 sn). Bakiye yetmiyorsa sormaz: kaplumbağa mağazası açılacak. */
+  private confirmed(item: TurtleItem): boolean {
+    if (turtleBalance() < TURTLE_ITEMS[item].turtles) return true;
+    const now = performance.now();
+    clearTimeout(this.armTimer);
+    if (this.armed === item && now - this.armAt >= 400) {
+      this.armed = '';
+      return true;
+    }
+    if (this.armed !== item) {
+      this.armed = item;
+      this.armAt = now;
+      this.rerender();
+    }
+    this.armTimer = window.setTimeout(() => {
+      this.armed = '';
+      this.rerender();
+    }, 4000);
+    return false;
+  }
+
   /** Tıklamayı işler; listeyle ilgiliyse true. */
   handle(t: HTMLElement, account: string | null): boolean {
     const b = t.closest<HTMLElement>('[data-sv]');
@@ -149,6 +243,9 @@ export class SavesPanel {
     const id = b.dataset.id ?? '';
     const slot = Number(b.dataset.slot);
     switch (b.dataset.sv) {
+      case 'rent':
+        void this.rent(b.dataset.item as TurtleItem);
+        break;
       case 'load':
         this.onLoad(id);
         break;

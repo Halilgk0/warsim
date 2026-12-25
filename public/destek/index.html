@@ -4,12 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Destekçi paketi | WarSimBox</title>
+<title>Ödeme | WarSimBox</title>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
-  /* Destekçi paketi: Polar'ın ödeme sayfasından dönülen sayfa (?durum=tamam|geri&l=tr|en). Oyun ödeme sayfasını yeni sekmede
-     açtığı için bu sekme kapatılıp oyuna dönülür; oyun sekmeye dönülünce rozeti kendisi yükler. 404.html ile aynı görünüm. */
+  /* Ödeme sayfasından dönülen sayfa. Destekçi paketi: Polar'dan (?durum=tamam|geri&l=tr|en). Zümrüt Kaplumbağa: Xsolla'dan
+     (?ne=kaplumbaga&l=tr|en; ödemenin durumunu `status` ile Xsolla ekler, kesin sonucu yalnız sunucu bilir). Oyun ödeme sayfasını
+     yeni sekmede açtığı için bu sekme kapatılıp oyuna dönülür; oyun sekmeye dönülünce rozeti ya da bakiyeyi kendisi yeniler.
+     404.html ile aynı görünüm. */
   :root { --bg: #eef1ec; --paper: #fbf8f3; --ink: #45434f; --muted: #8b8797; --accent: #86b3a2; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -39,8 +41,17 @@
   (function () {
     var q = new URLSearchParams(location.search);
     var en = q.get('l') === 'en';
-    var ok = q.get('durum') !== 'geri';
-    var t = en
+    var turtles = q.get('ne') === 'kaplumbaga';
+    var ok = turtles ? q.get('status') === 'done' : q.get('durum') !== 'geri';
+    var t = turtles
+      ? en
+        ? ok
+          ? ['Thank you!', 'Your payment has been received. Your turtles are added to your account in a few seconds.', 'You can close this tab and go back to the game; it updates your balance by itself.', 'Close this tab', 'Open the game', 'Emerald Turtle']
+          : ['You can go back to the game', 'If you completed the payment, your turtles are added to your account as soon as Xsolla confirms it. If you left without paying, nothing was charged.', 'You can close this tab; the game updates your balance by itself.', 'Close this tab', 'Open the game', 'Emerald Turtle']
+        : ok
+          ? ['Teşekkürler!', 'Ödemen alındı. Kaplumbağaların birkaç saniye içinde hesabına eklenir.', 'Bu sekmeyi kapatıp oyuna dönebilirsin; oyun bakiyeni kendisi yeniler.', 'Sekmeyi kapat', 'Oyunu aç', 'Zümrüt Kaplumbağa']
+          : ['Oyuna dönebilirsin', 'Ödemeyi tamamladıysan kaplumbağaların, Xsolla onaylar onaylamaz hesabına eklenir. Ödemeden çıktıysan bir şey ödenmedi.', 'Bu sekmeyi kapatabilirsin; oyun bakiyeni kendisi yeniler.', 'Sekmeyi kapat', 'Oyunu aç', 'Zümrüt Kaplumbağa']
+      : en
       ? ok
         ? ['Thank you!', 'Your payment has been received. Your badge is added to your account in a few seconds.', 'You can close this tab and go back to the game; it loads your badge by itself.', 'Close this tab', 'Open the game', 'Supporter pack']
         : ['No payment made', 'You left the payment page; nothing was charged.', 'You can close this tab and go back to the game.', 'Close this tab', 'Open the game', 'Supporter pack']

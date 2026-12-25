@@ -10,6 +10,8 @@ const edition = import.meta.env?.VITE_EDITION ?? (globalThis as { process?: { en
 export const EARLY = edition === 'erken';
 /** Günlük mağaza, hangar anahtarı ve günlük görevler (2026-12-18; ui/shop.ts, ui/quests.ts). Üçü birlikte açılır ve kapanır. */
 export const SHOP = true;
+/** Zümrüt Kaplumbağa (satın alınan oyun parası, satıcı Xsolla; ui/turtles.ts). Yalnız ana sitede: TURTLES_ON. */
+export const TURTLES = true;
 /** Uçak görünümleri oyunda (özelleştirme penceresi, kendi uçaklarında süsler). */
 export const LOOKS = EARLY || SHOP;
 

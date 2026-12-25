@@ -45,6 +45,7 @@ import { LeaderboardPanel } from './leaderboard';
 import { ApiError, NEW_SITE, OLD_SITE, api, apiMessage, authToken } from '../net/api';
 import { EARLY, EARLY_FEATURES, EARLY_URL, LOOKS, MAIN_URL } from '../edition';
 import { DESKTOP, IN_PLAY_APP } from '../platform';
+import { TURTLES_ON, TURTLE_NAME, fmtTurtles, turtleSvg } from './turtles';
 import { encUrl } from '../ansiklopedi/liste';
 import { legalUrl } from '../yasal/liste';
 import { badgeSvg, testerSvg } from './badges';
@@ -246,6 +247,8 @@ export class MainMenu {
     this.rooms = new RoomsPanel((r) => this.game.lobby.open(r), () => this.render());
     // Satırdaki profil düğmesi (player.ts): kendi satırında kendi Profil penceresi
     this.board = new LeaderboardPanel(() => this.render(), (r, me) => (me ? void this.game.profile.open() : this.game.player.open(r)));
+    // Kiralık kayıt yerine kaplumbağa yetmezse kaplumbağa mağazası
+    this.saves.onTurtles = (note) => this.game.turtles.open(note);
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
@@ -472,10 +475,12 @@ export class MainMenu {
   }
 
   /** Görevler değişti (sunucunun yanıtı, anahtar alındı, gün döndü): görevler düğmelerindeki sayı. */
-  /** Hesaptaki bakiye değişti (anahtar; game.ts watchAccount): yalnız sayılar ve görev işaretleri yenilenir. */
+  /** Hesaptaki bakiye değişti (anahtar, kaplumbağa; game.ts watchAccount): yalnız sayılar ve görev işaretleri yenilenir. */
   syncWallet(): void {
     if (!this.isOpen) return;
     const acc = currentAccount();
+    const t = this.el.querySelector('.mm-turtle b');
+    if (t) t.textContent = fmtTurtles(acc?.turtles ?? 0);
     const k = this.el.querySelector('.mm-shop-keys b');
     if (k) k.textContent = String(keyCount(acc));
     this.syncQuests();
@@ -1304,6 +1309,9 @@ export class MainMenu {
       case 'room':
         if (this.multiOffered()) void this.makeRoom();
         return;
+      case 'turtles':
+        this.game.turtles.open();
+        return;
       case 'quests':
         if (QUESTS_ON && !this.gated()) {
           this.game.questBox.open();
@@ -1377,6 +1385,8 @@ export class MainMenu {
     const custom = LOOKS && !this.gated();
     const shop = SHOP_ON && !this.gated();
     const quests = QUESTS_ON && !this.gated();
+    // Zümrüt Kaplumbağa bakiyesi (yalnız ana sitede; Google Play uygulamasında yok): dokununca kaplumbağa mağazası
+    const turtleBtn = TURTLES_ON ? `<button class="mm-login mm-turtle" data-mm="turtles" title="${esc(TURTLE_NAME)}" aria-label="${esc(TURTLE_NAME)}">${turtleSvg(22, false)}<b>${fmtTurtles(acc?.turtles ?? 0)}</b><span class="mm-tplus">+</span></button>` : '';
     const shopBtn = shop ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="shop" title="${L('Günlük mağaza', 'Daily shop')}" aria-label="${L('Günlük mağaza', 'Daily shop')}">${SHOP_ICON}<span>${L('Mağaza', 'Shop')}</span></button>` : '';
     const czBtn = custom ? `<button class="mm-login tut-btn mm-cz-btn" data-mm="customize" title="${L('Özelleştirme: yılbaşı görünümleri', 'Customise: holiday looks')}" aria-label="${L('Özelleştirme', 'Customise')}">${CZ_ICON}<span>${L('Özelleştirme', 'Customise')}</span></button>` : '';
     // Günlük görevler: geniş ekranda Geri bildirim'in altında düğme, dar ekranda üst çubukta simge
@@ -1390,7 +1400,7 @@ export class MainMenu {
     const frBtn = MULTI_ON && !this.gated()
       ? `<button class="mm-login tut-btn mm-fr-btn" data-mm="friends" title="${L('Arkadaşlar', 'Friends')}" aria-label="${L('Arkadaşlar', 'Friends')}">${FRIENDS_ICON}<span>${L('Arkadaşlar', 'Friends')}</span>${this.friendsMark()}</button>`
       : '';
-    const newsBtn = `${lang}${back}${sup}${frBtn}${shopBtn}${questBtn}${czBtn}${dl}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
+    const newsBtn = `${lang}${back}${sup}${turtleBtn}${frBtn}${shopBtn}${questBtn}${czBtn}${dl}${EARLY ? '' : `<a class="mm-login mm-link" href="${encUrl(LANG === 'en')}">${L('Ansiklopedi', 'Encyclopedia')}</a>`}<button class="mm-login tut-btn mm-news-btn" data-mm="news" title="${L('Haberler', 'News')}" aria-label="${L('Haberler', 'News')}">${NEWS_ICON}<span>${L('Haberler', 'News')}</span></button><button class="mm-login tut-btn mm-fb-btn" data-mm="feedback" title="${L('Geri bildirim', 'Feedback')}" aria-label="${L('Geri bildirim', 'Feedback')}">${FB_ICON}<span>${L('Geri bildirim', 'Feedback')}</span></button>`;
     const top = acc
       ? `<div class="mm-acc">${newsBtn}${fs}${quit}<span class="mm-user" role="button" tabindex="0" data-mm="profile" title="${L('Profil', 'Profile')}: ${esc(acc.name)}">${accountTier(acc) ? badgeSvg(accountTier(acc), '1.3em', isFounder(acc)) : acc.tester ? '' : '<i></i>'}${acc.tester ? testerSvg('1.3em') : ''}<b>${esc(acc.name)}</b></span><button class="mini" data-mm="logout">${L('Çıkış yap', 'Log out')}</button></div>`
       : `<div class="mm-acc">${newsBtn}${fs}${quit}<button class="mm-login" data-mm="login">${L('Giriş yap', 'Log in')}</button></div>`;

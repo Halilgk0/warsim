@@ -38,6 +38,8 @@ export class PauseMenu {
 
   constructor(private readonly game: Game) {
     this.saves = new SavesPanel((id) => void this.game.openSaveFrom(this.saves.list, this.saves.list.find((m) => m.id === id), () => void this.game.loadSave(id)), () => this.render());
+    // Kiralık kayıt yerine kaplumbağa yetmezse kaplumbağa mağazası
+    this.saves.onTurtles = (note) => this.game.turtles.open(note);
     this.saves.saveTo = (slot) => void this.save(slot);
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('input', (e) => {
@@ -326,7 +328,7 @@ export class PauseMenu {
           <button data-pm="exit">${L('Ana menüye dön', 'Back to main menu')}</button>
         </div>`;
     }
-    // Aynı görünüm yeniden çizilince kart kaydırıldığı yerde kalsın
+    // Aynı görünüm yeniden çizilince kart kaydırıldığı yerde kalsın (kayıt listesinin altındaki kiralama kutusu)
     const prev = this.el.querySelector<HTMLElement>('.pm-card');
     const keepScroll = prev && this.drawnView === this.view ? prev.scrollTop : 0;
     this.el.innerHTML = `<div class="pm-card">${XM_LIGHTS}${body}</div>`;

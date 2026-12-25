@@ -83,10 +83,77 @@ export const SAVE_SLOTS2_AT = Date.UTC(2026, 10, 25);
  * fazladan yerlerdeki kayıtlar silinmez (2026-12-02): şimdiye kadarki en yüksek seviyenin (peak, iade edilmemiş) yer sayısı
  * kadar tutulur; yer sayısının dışındakiler "eski yer" olur (yüklenir, üstüne yazılmaz).
  */
-export function keepFor(created: number, tier: number, peak = tier): number {
-  const n = Math.max(slotsFor(tier), slotsFor(peak));
+export function keepFor(created: number, tier: number, peak = tier, rented = false): number {
+  // Kiralık yer (kaplumbağa) bir kez kiralandıysa süresi dolsa da o yerdeki kayıt tutulur ("eski yer")
+  const n = Math.max(slotsFor(tier), slotsFor(peak)) + (rented ? RENT_SLOTS : 0);
   return created < SAVE_SLOTS2_AT ? Math.max(n, SAVE_SLOTS_OLD) : n;
 }
+
+/**
+ * Zümrüt Kaplumbağa (2026-12-11, kullanıcı tasarımı): satın alınan oyun parası. Satıcı Xsolla (worker/xsolla.ts); paketler Xsolla
+ * katalogunda aynı kimlikle durur: fiyat değişince `node tools/xsolla-katalog.mjs yaz` (oyunda `cents` görünür, ödenen Xsolla'daki). Bakiye ve
+ * harcamalar sunucuda (accounts.turtles, turtle_ledger; migration 0026). Paketler ürünlere bilerek tam oturmaz: artan kaplumbağa
+ * bir sonraki paketle bir ürünü tamamlar (ör. 100 + 500 = 1 hafta kiralık yer). Kaplumbağanın süresi dolmaz.
+ */
+export const TURTLE_PACKS = [
+  { id: 't800', turtles: 800, cents: 299 },
+  { id: 't1200', turtles: 1200, cents: 399 },
+  { id: 't1700', turtles: 1700, cents: 499 },
+  // 2026-12-18 (kullanıcı): 500'lük kalktı, 3.000'lik geldi; 1.200 + 1.700'ün toplamından (8,98 $) ucuz
+  { id: 't3000', turtles: 3000, cents: 799 },
+] as const;
+export type TurtlePackId = (typeof TURTLE_PACKS)[number]['id'];
+
+/**
+ * Paketlerin ülkeye göre fiyatı (2026-12-12, kullanıcı: oyunda görünen fiyat ödeme sayfasındakiyle aynı olmalı). Burada yazan ülkeler
+ * vergisi içinde fiyat görür (Türkiye ₺, avro ülkeleri €, İngiltere £, avro dışı Avrupa $), öbürleri dolar. Ödeme sayfası da aynı
+ * parayla açılır (worker/xsolla.ts `currency`): yoksa Xsolla doları kendi kuruyla çeviriyor, piyasanın ~%6 üstünde. Aynı tablo Xsolla
+ * kataloğuna ülke fiyatı olarak yazılır (tools/xsolla-katalog.mjs): burada değişince aracı da çalıştır. Tutarlar paranın yüzde biri;
+ * her para en çok 2 ondalıklı olmalı.
+ * Satıcıya kalanın eşitlenmesi (2026-12-14, kullanıcı): Xsolla oyuncunun ödediğinin %95'ini verir, içindeki vergiyi de düşer. Avrupa'da
+ * vergi fiyatın içinde olduğu için fiyat yükseltildi: her pakette kalan, ABD ile Almanya'nın eski rakamları arasında (1.700'lükte
+ * 4,28–4,72 $). Türkiye alım gücü yüzünden bilerek aynı kaldı; öbür dolar ülkeleri de.
+ */
+export interface TurtleMarket { currency: string; countries: readonly string[]; cents: Readonly<Record<TurtlePackId, number>> }
+export const TURTLE_MARKETS: readonly TurtleMarket[] = [
+  { currency: 'TRY', countries: ['TR'], cents: { t800: 14999, t1200: 19999, t1700: 24999, t3000: 39999 } },
+  {
+    currency: 'EUR',
+    countries: ['AT', 'BE', 'BG', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK'],
+    cents: { t800: 319, t1200: 429, t1700: 529, t3000: 849 },
+  },
+  { currency: 'GBP', countries: ['GB'], cents: { t800: 269, t1200: 359, t1700: 449, t3000: 719 } },
+  // Avro dışı Avrupa (KDV %21–27): dolarla ama vergi içinde, mağaza notu buna göre (ui/turtles.ts TAX_NOTE inUsd)
+  { currency: 'USD', countries: ['CZ', 'DK', 'HU', 'IS', 'NO', 'PL', 'RO', 'SE'], cents: { t800: 349, t1200: 499, t1700: 599, t3000: 949 } },
+];
+const DOLLARS: TurtleMarket = { currency: 'USD', countries: [], cents: Object.fromEntries(TURTLE_PACKS.map((p) => [p.id, p.cents])) as Record<TurtlePackId, number> };
+export const turtleMarket = (country: string): TurtleMarket => TURTLE_MARKETS.find((m) => m.countries.includes(country)) ?? DOLLARS;
+/** Verginin fiyattaki yeri: içinde; ABD'de üstüne (posta koduna göre ödeme sayfasında eklenir, önceden bilinemez); öbür ülkelerde söz verilmez. */
+export type TurtleTax = 'in' | 'top' | null;
+export const turtleTax = (country: string): TurtleTax => (country === 'US' ? 'top' : turtleMarket(country) === DOLLARS ? null : 'in');
+
+/**
+ * Kaplumbağayla alınanlar: hangar anahtarı (2026-12-18, yılbaşı sandığının yerine ve onun fiyatına; net/shop.ts) ve ek kayıt yeri
+ * kiralama (1 hafta, 2 hafta, 1 ay).
+ */
+export const TURTLE_ITEMS = {
+  key: { turtles: 400, keys: 1, days: 0 },
+  slot7: { turtles: 600, keys: 0, days: 7 },
+  slot14: { turtles: 1100, keys: 0, days: 14 },
+  slot30: { turtles: 2000, keys: 0, days: 30 },
+} as const;
+/** Bir alımda en çok anahtar. */
+export const KEY_BUY_MAX = 10;
+export type TurtleItem = keyof typeof TURTLE_ITEMS;
+export const isTurtleItem = (v: unknown): v is TurtleItem => typeof v === 'string' && Object.prototype.hasOwnProperty.call(TURTLE_ITEMS, v);
+
+/** Kiralık yer sayısı (aynı anda bir); yeni kiralama süreyi uzatır. */
+export const RENT_SLOTS = 1;
+/** Kiralık yer şu an geçerli mi (until: bittiği an, ms). */
+export const rentActive = (until: number | null | undefined, now = Date.now()): boolean => !!until && now < until;
+/** Yeni kiralamanın bitişi: süren kiralama varsa onun sonuna eklenir. */
+export const rentExtend = (until: number | null | undefined, days: number, now = Date.now()): number =>
+  Math.max(until ?? 0, now) + days * 86_400_000;
 /** Yer numarası geçerli mi (1..n; n verilmezse en büyük yer sayısı). */
 export const validSlot = (s: unknown, n = SAVE_SLOTS_MAX): s is number => typeof s === 'number' && Number.isInteger(s) && s >= 1 && s <= n;
 
