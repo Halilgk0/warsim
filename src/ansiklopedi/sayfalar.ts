@@ -516,6 +516,8 @@ const NO_IMG = ` onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg%
 
 /** Silahın türü (başlıkta): makineli ya da top. */
 const gunNoun = (g: GunEntry, l: Lang) => (g.w.vehicle ? T(l, 'uçaksavar aracı', 'self-propelled anti-aircraft gun') : g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
+/** Sayfa başlığındaki ad: adında zaten uçaksavar geçen araçta (So-Ki deneme uçaksavar tankı) tür yinelenmez. */
+const gunTitled = (n: string, g: GunEntry, l: Lang) => (/uçaksavar|anti-aircraft/i.test(n) ? n : `${n} ${gunNoun(g, l)}`);
 const km1 = (l: Lang, m: number) => `${num(l, m / 1000, 1)}&nbsp;km`;
 
 function gunCard(g: GunEntry, l: Lang): string {
@@ -624,7 +626,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
   const a = g.art;
   const n = gunName(g, l);
   const path = gunPath(l, g.slug);
-  const title = T(l, `${n} ${gunNoun(g, l)}: tarihçe ve teknik veriler | WarSimBox`, `${n} ${gunNoun(g, l)}: history and specifications | WarSimBox`);
+  const title = T(l, `${gunTitled(n, g, l)}: tarihçe ve teknik veriler | WarSimBox`, `${gunTitled(n, g, l)}: history and specifications | WarSimBox`);
   const desc = snippet(tx(a.lead, l));
   const sec = T(l, 'sn', 's');
   const stats: [string, string][] = [
@@ -680,7 +682,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
     ],
   };
   const article = {
-    '@context': 'https://schema.org', '@type': 'Article', headline: T(l, `${n} ${gunNoun(g, l)}: tarihçe ve teknik veriler`, `${n} ${gunNoun(g, l)}: history and specifications`),
+    '@context': 'https://schema.org', '@type': 'Article', headline: T(l, `${gunTitled(n, g, l)}: tarihçe ve teknik veriler`, `${gunTitled(n, g, l)}: history and specifications`),
     description: desc, inLanguage: l, url: `${SITE}${path}`, image: [`${SITE}${IMG}/gun-${w.id}-og.jpg`, `${SITE}${IMG}/gun-${w.id}-kart.webp`],
     about: { '@type': 'Thing', name: n },
     datePublished: AA_PUBLISHED,

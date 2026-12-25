@@ -12,6 +12,203 @@ const JGSDF = t('Japonya (ABD yapımı)', 'Japan (US-built)');
 
 export const VEHICLE_ARTICLES_2: GunArticle[] = [
   {
+    // Kaynaklar: en.wikipedia "Crusader tank" (Bingham 1969; Chamberlain ve Ellis 1981); valka.cz "Crusader III AA Mk.II / Mk.III" (Milsom 1976; Baryatinskiy
+    // 2005); Quartermaster Section; Panzerserra Bunker "Crusader Mk.III AA Mk.II/Mk.III"; top: NavWeaps, OP 911; Skink'in şarjör değişimi: Samsonov 2023;
+    // boya: miniatures.de (A.C.I. 533). Tambur değişim süresi belgesiz.
+    id: 'crusaderaa2',
+    name: t('Crusader AA Mk II', 'Crusader AA Mk II'),
+    summary: t(
+      'Crusader tankının gövdesinde, güçle dönen çok köşeli bir kulede iki 20 mm Oerlikon taşıyan İngiliz uçaksavar tankı; 1943.',
+      'A British anti-aircraft tank of 1943: two 20 mm Oerlikons in a power-driven, many-sided turret on the hull of the Crusader tank.',
+    ),
+    lead: t(
+      'Crusader AA Mk II, İngiliz ordusunun 40 mm Bofors’lu AA Mk I’in denemelerinden sonra zırhlı birlikleri için seçtiği uçaksavar tankıdır. Tek ağır top yerine hızlı atan iki 20 mm Oerlikon kondu; üstü açık yüksek kalkanın yerini alçak, çok köşeli ve zırhlı bir kule aldı. Prototip 1943 yazında Morris Motors’tan çıktı. Kule çok hızlı dönebiliyordu, ama dardı: komutan hem nişan alıyor hem ateş ediyor hem de telsize bakıyordu. Bu yüzden kısa süre sonra telsizin gövdeye taşındığı Mk III yapıldı.',
+      'The Crusader AA Mk II was the anti-aircraft tank the British army chose for its armoured units after trials of the AA Mk I with its 40 mm Bofors. Two fast-firing 20 mm Oerlikons replaced the single heavy gun, and a low, many-sided armoured turret replaced the tall open shield. The prototype came from Morris Motors in the summer of 1943. The turret could turn very quickly, but it was cramped: the commander aimed and fired the guns and also worked the radio. The Mk III, with its radio moved to the hull, soon followed.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Birleşik Krallık', 'United Kingdom') },
+      { k: KV.maker, v: t('Nuffield (tank), Morris Motors (uçaksavar dönüşümü)', 'Nuffield (tank), Morris Motors (anti-aircraft conversion)') },
+      { k: KV.service, v: t('1943–1944', '1943–1944') },
+      { k: KV.chassis, v: t('Crusader III gövdesi, 19,7 ton', 'Crusader III hull, 19.7 tonnes') },
+      { k: KV.gun, v: t('2 × 20 mm Oerlikon', '2 × 20 mm Oerlikon') },
+      { k: KV.round, v: t('20 × 110 mm RB', '20 × 110 mm RB') },
+      { k: KV.shell, v: t('0,12 kg tahrip-yangın', '0.12 kg high-explosive incendiary') },
+      { k: KV.mv, v: t('Yaklaşık 830 m/sn', 'About 830 m/s') },
+      { k: KV.rate, v: t('İki namluda dakikada 900 (seri)', '900 rounds per minute from both barrels (cyclic)') },
+      { k: KV.ammo, v: t('60 mermilik tamburlar, araçta 600 mermi', '60-round drums, 600 rounds on the vehicle') },
+      { k: KV.engine, v: t('Nuffield Liberty, V12 benzinli (340 bg)', 'Nuffield Liberty V12 petrol (340 hp)') },
+      { k: KV.sight, v: t('Halka nişangâh; radar yok', 'Ring sight; no radar') },
+      { k: KV.crew, v: t('4', '4') },
+      { k: KV.built, v: t('Mk II ve Mk III birlikte yaklaşık 600 (238 diyen kaynak da var)', 'About 600, Mk II and Mk III together (one source says 238)') },
+    ],
+    sections: [
+      {
+        h: t('Bofors yerine iki Oerlikon', 'Two Oerlikons instead of a Bofors'),
+        p: [
+          t(
+            '40 mm Bofors güçlü bir toptu, ama tankın üstünde yüksek bir kalkan istiyor, iri mermisi de çok yer tutuyordu. 20 mm Oerlikon’un mermisi çok daha hafifti; buna karşılık iki namlu birlikte dakikada 900 mermi atıyordu. Alçaktan ve hızla geçen bir uçağa birkaç saniye ateş edilebildiği için bu yoğunluk önemliydi. Toplar 60 mermilik tamburlardan beslenir, bir tambur sekiz saniyede boşalırdı. Araçta on tambur vardı; dolu bir tambur yaklaşık 29 kilogram geldiğinden kulede iki doldurucu çalışırdı.',
+            'The 40 mm Bofors was a powerful gun, but on a tank it needed a tall shield, and its large rounds took up a lot of space. The shell of the 20 mm Oerlikon was much lighter, but two barrels together fired 900 rounds per minute. That volume of fire mattered, because a low, fast aircraft stayed in reach for only a few seconds. The guns were fed from 60-round drums, and one drum was empty after eight seconds. The vehicle carried ten of them. A full drum weighed about 29 kilograms, so two loaders worked in the turret.',
+          ),
+        ],
+      },
+      {
+        h: t('Hızlı ama dar bir kule', 'A fast but cramped turret'),
+        p: [
+          t(
+            'Kulenin önü 30, yanları 14 milimetre zırhtı. Topların üstündeki açıklıktan yukarı bakan nişancı, çatıdaki boru çerçeveye asılı halka nişangâhı kullanırdı. Kuleyi, gücünü tankın motorundan alan yağ basınçlı bir düzen döndürürdü. Düzen o kadar hızlıydı ki ağır kule hedefi geçip gidiyordu; bu yüzden kullanımda dönüş hızının sınırlandığı anlatılır. Kule üç kişi için çok dardı, çevreyi görmek de zordu.',
+            'The turret had 30 millimetres of armour at the front and 14 at the sides. The gunner looked up through the opening above the guns and used a ring sight that hung from a tube frame on the roof. A hydraulic drive, powered by the tank’s own engine, turned the turret. It was so quick that the heavy turret tended to swing past the target, and the traverse speed is said to have been limited in use. For three men the turret was very tight, and it was hard to see out.',
+          ),
+        ],
+      },
+      {
+        h: t('Yerdeki hedefler', 'Targets on the ground'),
+        p: [
+          t(
+            'Mk III’te telsiz gövdeye, sürücünün yanına alındı ve açıklığın çevresine nişancıyı koruyan zırhlı kenarlar eklendi. Haziran 1944’te Normandiya’da görülen araçlar bu biçimdeydi. Müttefikler havaya hâkim olduğu için Crusader uçaksavarları uçaklara az ateş etti; bazı birlikler, özellikle 1. Polonya Zırhlı Tümeni, iki Oerlikon’u yerdeki hedeflere karşı kullandı. Normandiya’dan sonra zırhlı alaylardaki uçaksavar takımları dağıtıldı. Bir Mk III bugün Fransa’da, Saumur’daki tank müzesinde durur.',
+            'In the Mk III the radio moved into the hull next to the driver, and armoured edges were added around the opening to protect the gunner. The vehicles seen in Normandy in June 1944 were of this type. Because the Allies controlled the air, the Crusader anti-aircraft tanks fired little at aircraft; some units, notably the 1st Polish Armoured Division, used the twin Oerlikons against targets on the ground. The anti-aircraft troops of the armoured regiments were disbanded after Normandy. One Mk III survives in the tank museum at Saumur in France.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda çekili Oerlikon’la aynı menzile sahiptir, ama iki namluyla iki kat hızlı atar. 120 mermilik seri sekiz saniyede biter; iki doldurucunun ağır tamburları değiştirmesi yaklaşık on saniye sürer. Bu süre belgelenmemiştir; benzer bir kulesi olan Skink’in denemelerine bakılarak tahmin edildi. İki namlu her yönde yataydan 10° aşağıya iner, yalnız tam arkada motor güvertesi yüzünden ancak 3° kadar. En çok 70° yükseldiği için tam tepesindeki uçağa ateş edemez. Mürettebat kulede olduğu için hasar alan bataryada en geç susan silahlardandır. Radarı yoktur, hedefi ancak görüşte bulur.',
+        'In the game it has the same range as the towed Oerlikon but fires twice as fast with its two barrels. A 120-round burst takes eight seconds, and the two loaders need about ten more to change the heavy drums. That time is not documented; it is an estimate based on the trials of the Skink, which had a similar turret. The two barrels depress 10° below the horizontal in every direction except straight to the rear, where the engine deck limits them to about 3°. It elevates to 70° at most, so it cannot fire at aircraft directly overhead. With its crew inside the turret, it is among the last weapons to fall silent when its battery is hit. It has no radar and finds targets only by sight.',
+      ),
+    ],
+  },
+  {
+    // Kaynaklar: type61tank.la.coocan.jp "73式装甲車試作車" (PANZER dergisi, Nisan 1980 ve Ağustos 1986); ja.wikipedia 73式装甲車; army-guide.com "Type 73";
+    // 20 mm'nin bu araca takılması: PANZER'e dayanan Japonca derleme (wikiwiki.jp); top: dieschyren.de (FlaRakGrp 34), weaponsystems.net, globalsecurity;
+    // kalan araçlar: wrecks.hatenablog.com 2024; boya NDS Z 8201 no 2314. Bağın çizimi yok, ölçüler seri Type 73'ün.
+    id: 'subi2',
+    name: t('SUB I-2 (Type 73 prototipi)', 'SUB I-2 (Type 73 prototype)'),
+    summary: t(
+      'Japonya’nın Type 73 zırhlı personel taşıyıcısı için yapılan dört prototipten biri: Mitsubishi’nin alüminyum gövdeli aracı, açık kupolasında 20 mm Rheinmetall topuyla; 1970.',
+      'One of the four prototypes for Japan’s Type 73 armoured personnel carrier: Mitsubishi’s aluminium-hulled vehicle, with a 20 mm Rheinmetall gun on its open cupola; 1970.',
+    ),
+    lead: t(
+      'SUB I-2, Japonya Öz Savunma Kuvvetleri’nin yeni zırhlı personel taşıyıcısı için yapılan prototiplerden biridir. Ordu 1967’de hızlı, yüzebilen, alüminyum zırhlı ve 20 mm top taşıyabilen bir araç istedi. Mitsubishi ile Komatsu ikişer araç yaptı; her birinin biri çelik, biri alüminyum gövdeliydi. SUB I-2, Mitsubishi’nin alüminyum aracıdır; Japon kaynakları denemeler sırasında kupolasına 20 mm’lik bir Rheinmetall Rh 202 takıldığını yazar. Aralık 1972’de bu araç seçildi ve küçük değişikliklerle Type 73 oldu, ama top seri araca geçmedi.',
+      'The SUB I-2 was one of the prototypes for a new armoured personnel carrier of the Japan Self-Defense Forces. In 1967 the army asked for a fast, amphibious vehicle with aluminium armour that could carry a 20 mm gun. Mitsubishi and Komatsu each built two vehicles, one with a steel hull and one with an aluminium hull. The SUB I-2 was Mitsubishi’s aluminium vehicle; Japanese sources report that a 20 mm Rheinmetall Rh 202 was fitted to its cupola during the trials. In December 1972 it was chosen for service and, after small changes, became the Type 73, but the gun was not carried over to production vehicles.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Japonya', 'Japan') },
+      { k: KV.maker, v: t('Mitsubishi Ağır Sanayi', 'Mitsubishi Heavy Industries') },
+      { k: KV.service, v: t('Denemeler 1970–1971; bu topla hizmete girmedi', 'Trials 1970–1971; not adopted with this gun') },
+      { k: KV.chassis, v: t('Type 73 prototipi, alüminyum gövde, 13,3 ton', 'Type 73 prototype, aluminium hull, 13.3 tonnes') },
+      { k: KV.gun, v: t('20 mm Rheinmetall Rh 202', '20 mm Rheinmetall Rh 202') },
+      { k: KV.round, v: t('20 × 139 mm', '20 × 139 mm') },
+      { k: KV.shell, v: t('0,13 kg tahrip-yangın', '0.13 kg high-explosive incendiary') },
+      { k: KV.mv, v: t('1.050–1.150 m/sn', '1,050–1,150 m/s') },
+      { k: KV.rate, v: t('Dakikada 880–1.030 (seri)', '880–1,030 rounds per minute (cyclic)') },
+      { k: KV.ammo, v: t('Sağdan ve soldan iki şerit; mermi sayısı bilinmiyor', 'Two belts, from the left and the right; number of rounds not known') },
+      { k: KV.engine, v: t('Mitsubishi 4ZF, hava soğutmalı V4 dizel (300 bg)', 'Mitsubishi 4ZF air-cooled V4 diesel (300 hp)') },
+      { k: KV.sight, v: t('Halka nişangâh; radar yok', 'Ring sight; no radar') },
+      { k: KV.crew, v: t('4, ayrıca 8 asker (seri araç)', '4, plus 8 soldiers (production vehicle)') },
+      { k: KV.built, v: t('1', '1') },
+    ],
+    sections: [
+      {
+        h: t('İki yapımcı, dört araç', 'Two makers, four vehicles'),
+        p: [
+          t(
+            'Geliştirme 1967’de parçalarla başladı: alüminyum levhayı Kobe Steel, vites kutusunu Hitachi, motoru ve süspansiyonu Mitsubishi, paleti Komatsu hazırladı. 1968’de bunlar “SUT” adlı bir deneme şasisinde birleştirildi. Ardından Mitsubishi SUB I-1 ve I-2’yi, Komatsu SUB II-1 ve II-2’yi yaptı. I-2’nin gövdesi kaynaklı alüminyumdu ve süspansiyonunun yüksekliği ayarlanabiliyordu. Dört araçtan üçü sonradan Japonya’daki garnizonlarda sergilendi; I-2’nin nerede olduğu bilinmiyor.',
+            'Development began in 1967 with the components: Kobe Steel made the aluminium plate, Hitachi the transmission, Mitsubishi the engine and suspension, and Komatsu the tracks. In 1968 they were put together in a test chassis called the SUT. Mitsubishi then built the SUB I-1 and I-2, and Komatsu the SUB II-1 and II-2. The I-2 had a welded aluminium hull and a suspension whose height could be adjusted. Three of the four vehicles were later displayed at bases in Japan; the whereabouts of the I-2 are unknown.',
+          ),
+        ],
+      },
+      {
+        h: t('Kupoladaki top', 'The gun on the cupola'),
+        p: [
+          t(
+            'Rh 202, Rheinmetall’in Batı Alman ordusu için geliştirdiği 20 mm’lik toptur; Marder ve Luchs araçlarında, bir de çekili ikiz uçaksavarda kullanıldı. Dakikada bine yakın mermi atar ve iki ayrı şeritle beslenir. SUB I-2’de top, nişancının ayakta durduğu açık kupola halkasındadır. Bağın ölçülü bir çizimi yayımlanmadı: buradaki modelde şerit kutuları, halka nişangâh ve namlunun açıları tahmindir.',
+            'The Rh 202 is a 20 mm gun that Rheinmetall developed for the West German army, which used it on the Marder and Luchs vehicles and on a towed twin anti-aircraft mounting. It fires close to a thousand rounds a minute and is fed by two separate belts. On the SUB I-2 it sits on an open cupola ring where the gunner stood. No measured drawing of the mount has been published: in the model shown here the belt boxes, the ring sight and the limits of the barrel are estimates.',
+          ),
+        ],
+      },
+      {
+        h: t('Topsuz Type 73', 'The Type 73 without the gun'),
+        p: [
+          t(
+            'Denemelerde top uçaklara karşı etkili bulundu, ama mermileri geniş bir alana dağılıyordu ve yapım lisansı pahalıydı. Seçilen araç bu yüzden kupolasında 12,7 mm’lik bir makineli tüfekle hizmete girdi. 1974’ten sonra 300’den çok Type 73 yapıldı; araç Japonya Kara Öz Savunma Kuvvetleri’nde onlarca yıl kullanıldı.',
+            'In the trials the gun proved effective against aircraft, but its fire was widely dispersed and the production licence was expensive. The chosen vehicle therefore entered service with a 12.7 mm machine gun on its cupola. More than 300 Type 73s were built from 1974 onwards, and the vehicle served the Japan Ground Self-Defense Force for decades.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda tek namlusu saniyede yaklaşık 16 mermi atar: 100 mermi altı saniyede biter, sonra iki yandaki kutular değişir. Namlu her yönde yataydan 10° aşağıya iner; yalnız arka köşelerdeki iki telsiz anteninin üzerinde 3°’de kalır. Namlu en çok 60° yükseldiği için tam tepesindeki uçağa ateş edemez. Gövde zırhlıdır ama nişancı açıkta durur. Radarı yoktur, hedefi ancak görüşte bulur.',
+        'In the game its single barrel fires about 16 rounds a second: 100 rounds are gone in six seconds, then the boxes on both sides are changed. The barrel depresses 10° below the horizontal in every direction; only over the two radio aerials at the rear corners does it stop at about 3°. The barrel elevates to 60° at most, so it cannot fire at aircraft directly overhead. The hull is armoured, but the gunner stands in the open. It has no radar and finds targets only by sight.',
+      ),
+    ],
+  },
+  {
+    // Kaynaklar: en.wikipedia "Crusader tank" (Bingham 1969; Chamberlain ve Ellis 1981; Milsom ve ötekiler 1976); valka.cz "Crusader III AA Mk.I" (Milsom);
+    // Imperial War Museum H 28356 (Lulworth, 25 Mart 1943); ra39-45.co.uk ve NavWeaps (İngiliz 40 mm Bofors'u); boya: miniatures.de (A.C.I. 533).
+    id: 'crusaderaa1',
+    name: t('Crusader AA Mk I', 'Crusader AA Mk I'),
+    summary: t(
+      'Crusader tankının gövdesinde, dört yanı kapalı ve üstü açık yüksek bir kalkanın içinde tek 40 mm Bofors taşıyan İngiliz uçaksavar tankı; 1943.',
+      'A British anti-aircraft tank of 1943: a single 40 mm Bofors inside a tall, four-sided, open-topped shield on the hull of the Crusader tank.',
+    ),
+    lead: t(
+      'Crusader AA Mk I, İngiliz ordusunun zırhlı birliklerini alçaktan saldıran uçaklara karşı korumak için kurduğu uçaksavar tankıdır. Crusader kruvazör tankı 1943’te ön safta yerini Sherman’a bırakıyordu; hızlı ve sağlam gövdesi ise başka işlere elverişliydi. Tankın kulesi kaldırıldı, kule halkasına güçle dönen bir lafet ve onu dört yandan saran, üstü açık yüksek bir kalkan kondu. İçinde orduların ortak orta uçaksavar topu olan 40 mm Bofors vardı. Aracı Morris Motors üretti; yerini kısa sürede iki 20 mm Oerlikon taşıyan AA Mk II aldı.',
+      'The Crusader AA Mk I was an anti-aircraft tank built to protect the British army’s armoured units from low-flying aircraft. By 1943 the Crusader cruiser tank was giving way to the Sherman in the front line, but its fast and sturdy hull was still useful for other work. The turret was removed, and the turret ring received a powered mounting inside a tall shield, closed on four sides and open at the top. It carried the 40 mm Bofors, the medium anti-aircraft gun shared by many armies. Morris Motors built the vehicle, and it was soon followed by the AA Mk II with two 20 mm Oerlikons.',
+    ),
+    facts: [
+      { k: KV.country, v: t('Birleşik Krallık', 'United Kingdom') },
+      { k: KV.maker, v: t('Nuffield (tank), Morris Motors (uçaksavar dönüşümü)', 'Nuffield (tank), Morris Motors (anti-aircraft conversion)') },
+      { k: KV.service, v: t('1943', '1943') },
+      { k: KV.chassis, v: t('Crusader III gövdesi, 18 ton', 'Crusader III hull, 18 tonnes') },
+      { k: KV.gun, v: t('40 mm Bofors L/60 (QF Mk VI)', '40 mm Bofors L/60 (QF Mk VI)') },
+      { k: KV.round, v: t('40 × 311 mm R', '40 × 311 mm R') },
+      { k: KV.shell, v: t('0,89 kg tahrip', '0.89 kg high explosive') },
+      { k: KV.mv, v: t('823–853 m/sn', '823–853 m/s') },
+      { k: KV.rate, v: t('Dakikada 120 (seri), 80–90 (pratik)', '120 rounds per minute cyclic, 80–90 practical') },
+      { k: KV.ammo, v: t('160 mermi, dörtlü taraklar', '160 rounds in clips of four') },
+      { k: KV.engine, v: t('Nuffield Liberty, V12 benzinli (340 bg)', 'Nuffield Liberty V12 petrol (340 hp)') },
+      { k: KV.sight, v: t('Halka nişangâh; radar yok', 'Ring sight; no radar') },
+      { k: KV.crew, v: t('4', '4') },
+      { k: KV.built, v: t('215', '215') },
+    ],
+    sections: [
+      {
+        h: t('Emekli tanktan uçaksavara', 'From retired tank to anti-aircraft vehicle'),
+        p: [
+          t(
+            'Crusader, İngiltere’nin Kuzey Afrika’da en çok kullandığı kruvazör tankıydı; beş binden fazla yapıldı. Beş çift büyük yol tekeri ve uzun yaylı Christie askısı ona yüksek hız veriyordu. 1943’te daha iyi silahlı tanklar gelince Crusader’lar eğitime ayrıldı ya da top çekicisi ve buldozer gibi özel araçlara çevrildi. Uçaksavar biçiminde gövde, motor ve sürücünün yeri aynı kaldı; kulenin yerine topun kalkanı oturdu.',
+            'The Crusader was the cruiser tank Britain used most in North Africa, and more than five thousand were built. Its five pairs of large road wheels and long-travel Christie suspension gave it high speed. When better-armed tanks arrived in 1943, Crusaders were kept for training or rebuilt for special work, for example as gun tractors and bulldozers. In the anti-aircraft version the hull, the engine and the driver’s position stayed the same, and the gun shield took the place of the turret.',
+          ),
+        ],
+      },
+      {
+        h: t('Kalkanın içindeki Bofors', 'A Bofors behind a shield'),
+        p: [
+          t(
+            'Sahra lafetindeki Bofors’u iki nişancı elle çevirir. Tankta ise tek nişancı, yağ basınçlı sürmeyi bir kumanda koluyla yöneterek topu hem döndürür hem kaldırır; doldurucu da dörtlü tarakları yukarıdan arka arkaya bırakır. Namlu −10 ile +70 derece arasında çalışır. Önü 25, yanları 13 mm kalınlığındaki kalkan mürettebatı kurşundan ve şarapnelden korur, ama üstü açıktır: nişancının ve komutanın gökyüzünü görmesi gerekir. Kalkanın önünde topun yarığı ve nişancının bakış penceresi vardır.',
+            'The Bofors on its field carriage is turned by two layers with handwheels. In the tank a single gunner traverses and elevates the gun with one joystick that controls a hydraulic drive, while the loader drops in four-round clips from above, one after another. The barrel moves between −10 and +70 degrees. The shield, 25 mm thick at the front and 13 mm at the sides, protects the crew from bullets and splinters but is open at the top, because the gunner and the commander have to see the sky. The front plate has a slot for the gun and a window for the gunner’s sight.',
+          ),
+        ],
+      },
+      {
+        h: t('Yerini alanlar', 'What came after it'),
+        p: [
+          t(
+            'Denemelerden sonra ordu, zırhlı alaylar için daha hızlı atan iki 20 mm Oerlikon’lu, kapalı kuleli AA Mk II’yi ve telsizi gövdeye alınan Mk III’ü seçti. Topçu birlikleri ise Bofors’u kendi küçük kalkanıyla doğrudan Crusader gövdesine oturtan ayrı bir araç kullandı; bunlardan bir kısmı Haziran 1944’te Normandiya’ya çıktı. Müttefiklerin hava üstünlüğü yüzünden Crusader uçaksavarları uçaklara karşı az ateş etti; Normandiya’dan sonra zırhlı alaylardaki uçaksavar takımları dağıtıldı.',
+            'After trials the army chose the AA Mk II for its armoured regiments, with a closed turret and two faster-firing 20 mm Oerlikons, and then the Mk III, which had its radio moved to the hull. Artillery units used a separate vehicle that carried the Bofors with its own small shield directly on the Crusader hull; some of these landed in Normandy in June 1944. Because the Allies controlled the air, the Crusader anti-aircraft vehicles fired little at aircraft, and the anti-aircraft troops of the armoured regiments were disbanded after Normandy.',
+          ),
+        ],
+      },
+    ],
+    inGame: [
+      t(
+        'Oyunda çekili Bofors’la aynı atış hızına ve menzile sahiptir; dörtlü taraklar ateş kesilmeden beslenir. Namlu her yönde yataydan 10° aşağıya iner, yalnız tam arkada motor güvertesi yüzünden ancak 5°. En çok 70° yükseldiği için tam tepesindeki uçağa ateş edemez. Kalkanının üstü açık olduğu için hasar alan bataryada kapalı kuleli araçlardan önce susar. Radarı yoktur, hedefi ancak görüşte bulur.',
+        'In the game it has the same rate of fire and range as the towed Bofors, and its four-round clips are fed without a pause. The barrel depresses 10° below the horizontal in every direction except straight to the rear, where the engine deck limits it to about 5°. It elevates to 70° at most, so it cannot fire at aircraft directly overhead. As its shield is open at the top, it falls silent before the vehicles with closed turrets when its battery is hit. It has no radar and finds targets only by sight.',
+      ),
+    ],
+  },
+  {
     // Kaynaklar: resmî Ordnance çizimleri "Armored Car T17E2" (27 Temmuz 1944, D. R. Haugh koleksiyonu); AFV Database (Hunnicutt 2002, TM 9-2800); WarWheels
     // veri sayfası (Haugh, 2006); P. Brown, British Armoured Car Production Figures; TM 9-741. Boya: canadiansoldiers.com, A.C.I. 533.
     id: 'staghound',
@@ -284,12 +481,12 @@ export const VEHICLE_ARTICLES_2: GunArticle[] = [
       'The Japanese army’s six-wheeled Isuzu lorry with the 20 mm Type 98 anti-aircraft gun on its bed: the gun could fire from the lorry or from the ground.',
     ),
     lead: t(
-      'Type 94, Japon ordusunun 1930’ların ortasından 1945’e dek kullandığı altı tekerlekli kamyondur; bugünkü Isuzu’nun öncülü olan şirket üretti. Ordu, hafif uçaksavar topu Type 98 20 mm’yi hareketli kılmak için topu kamyon kasasına koydu. Bilinen ilk örnek Type 94’ün üstüne kuruldu, seri araçlarda Toyota ve Nissan kamyonları kullanıldı. Bu araçlar tank tümenlerinin hava savunma birliklerinde görev yaptı.',
-      'The Type 94 is the six-wheeled lorry the Japanese army used from the mid-1930s until 1945, built by the company that later became Isuzu. To make its light anti-aircraft gun, the Type 98 20 mm, mobile, the army placed the gun on a lorry bed. The first known example was made on the Type 94; the production vehicles used Toyota and Nissan lorries. They served in the anti-aircraft units of the tank divisions.',
+      'Type 94, Japon ordusunun 1930’ların ortasından 1945’e dek kullandığı altı tekerlekli kamyondur; bugünkü Isuzu’nun öncülü olan şirketle Tokyo Gas Denki üretti. Ordu, hafif uçaksavar topu Type 98 20 mm’yi hareketli kılmak için topu kamyon kasasına koydu. Bilinen ilk örnek Type 94’ün üstüne kuruldu, seri araçlarda Toyota ve Nissan kamyonları kullanıldı. Bu araçlar tank tümenlerinin hava savunma birliklerinde görev yaptı.',
+      'The Type 94 is the six-wheeled lorry the Japanese army used from the mid-1930s until 1945, built by the company that later became Isuzu and by Tokyo Gas Denki. To make its light anti-aircraft gun, the Type 98 20 mm, mobile, the army placed the gun on a lorry bed. The first known example was made on the Type 94; the production vehicles used Toyota and Nissan lorries. They served in the anti-aircraft units of the tank divisions.',
     ),
     facts: [
       { k: KV.country, v: t('Japonya', 'Japan') },
-      { k: KV.maker, v: t('Kamyon: Isuzu’nun öncülü Jidōsha Kōgyō', 'Lorry: Jidōsha Kōgyō, a forerunner of Isuzu') },
+      { k: KV.maker, v: t('Kamyon: Jidōsha Kōgyō (sonradan Isuzu) ve Tokyo Gas Denki', 'Lorry: Jidōsha Kōgyō (later Isuzu) and Tokyo Gas Denki') },
       { k: KV.service, v: t('Kamyon 1934, top 1938', 'Lorry 1934, gun 1938') },
       { k: KV.gun, v: t('1 × 20 mm Type 98', '1 × 20 mm Type 98') },
       { k: KV.round, v: t('20 × 142 mm', '20 × 142 mm') },
@@ -305,8 +502,8 @@ export const VEHICLE_ARTICLES_2: GunArticle[] = [
         h: t('Kasadaki top', 'A gun on the bed'),
         p: [
           t(
-            'Tank tümenleri yolda ve molada alçaktan saldıran uçaklara karşı yanlarında gidebilen bir top istiyordu. Type 98’in kendi tekerlekleri vardı ama atışa hazırlanması zaman alırdı; kamyonun kasasında ise top, tekerlekleri sökülmüş ve ayakları açılmış hâlde ateşe hazır dururdu. Dönem fotoğrafında kasanın yan ve arka kapakları yatırılıp zincirlerle yatay tutulur: ekibe çalışacak yer açılır ve top her yöne dönebilir. Topun iki tekerleği kabinin arkasında asılıdır, çünkü top gerektiğinde indirilip yerden de kullanılırdı.',
-            'Tank divisions needed a gun that could travel with them and answer low-flying aircraft on the road and at halts. The Type 98 had wheels of its own, but it took time to prepare for firing; on a lorry bed it stood ready, its wheels removed and its legs spread. In the period photograph the side and tail boards are folded down and held level by chains, which gives the crew room to work and lets the gun turn in every direction. The gun’s two wheels hang behind the cab, because the gun could also be unloaded and used on the ground.',
+            'Tank tümenleri yolda ve molada alçaktan saldıran uçaklara karşı yanlarında gidebilen bir top istiyordu. Type 98’in kendi tekerlekleri vardı ama atışa hazırlanması zaman alırdı; kamyonun kasasında ise top, tekerlekleri sökülmüş ve ayakları açılmış hâlde ateşe hazır dururdu. Topu kasada gösteren dönem fotoğrafında yan ve arka kapaklar yatay yatırılmış, yere basan ince ayaklara dayanmıştır; sonraki bir 20 mm’lik topu taşıyan aynı tür kamyonda ise kasanın köşelerindeki kısa direklere asılıdır. Böylece ekibe çalışacak yer açılır ve top her yöne dönebilir. Topun iki tekerleği kabinin arkasında asılıdır, çünkü top gerektiğinde indirilip yerden de kullanılırdı.',
+            'Tank divisions needed a gun that could travel with them and answer low-flying aircraft on the road and at halts. The Type 98 had wheels of its own, but it took time to prepare for firing; on a lorry bed it stood ready, its wheels removed and its legs spread. In the period photograph of the gun on its bed the side and tail boards are folded down level and rest on thin legs that reach the ground; on the same type of lorry with a later 20 mm gun they hang from short posts at the corners of the bed. This gives the crew room to work and lets the gun turn in every direction. The gun’s two wheels hang behind the cab, because the gun could also be unloaded and used on the ground.',
           ),
           t(
             'Nişancı kıvrık bir kolun ucundaki koltukta oturur, namluyu küçük bir el çarkıyla yükseltir, topu da omuz desteğiyle iterek çevirir. Top üstten takılan 20 mermilik şarjörle beslenir; şarjör değişimiyle pratik hızı dakikada 120 dolayındadır.',

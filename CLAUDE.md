@@ -501,9 +501,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         olanlar: halka nişangâhlar, kalkanlar, veri alıcı kadranları, M2'nin su kabı, mevzide hazır mermi (pirinç kovan; mermi
         boyası belirsiz olduğu için koyu çelik). Top başına 600–1.750 üçgen.
       Yenileme planı `docs/PLAN.md` "Hava savunması yenileniyor".
-    - **Araçlı uçaksavarlar** (2026-12-23, dal `arac`, yerelde): 17 araç (ABD M13, M16, M19A1, M42, M163; Almanya Flakpanzer I,
-      Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II, Kugelblitz; SSCB GAZ-MM 72-K, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2,
-      ZSU-23-4M2). Silah tablosunda `vehicle` (taşıyıcı, yürüyen takım, zırh 0/1/2, ağırlık, boyutlar) ve `radar` (kendi radarı:
+    - **Araçlı uçaksavarlar** (2026-12-23, dal `arac`; erken erişimde canlı, ana oyunda yok): 29 araç (ABD M13, M16, M19A1, M42, M163;
+      Almanya Flakpanzer I, Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II, Kugelblitz; SSCB GAZ-MM 72-K, BTR-152A, BTR-152D, BTR-ZD,
+      ZSU-57-2, ZSU-23-4M2; 2026-12-25'ten beri İngiltere Light AA Mk I, Staghound AA, Crusader AA Mk I ve Mk II, Skink, Falcon; Japonya Type 94,
+      So-Ki, SUB I-2 ve JGSDF'nin M16, M19A1, M42'si). Silah tablosunda `vehicle` (taşıyıcı, yürüyen takım, zırh 0/1/2, ağırlık, boyutlar) ve `radar` (kendi radarı:
       M163, ZSU-23-4; görüşsüz bulur, hata payı radarlı gibi). Bataryanın yuvasına top gibi girer, gezmez:
       - Ön yüzü bataryanın ortasına döner (`AASite.hullYaw`), çizimde de (`structures.ts` `syncAA`: araç `atan2(-ox, -oz)` döner, taret
         `π − yaw − bu`). Yuvarlak çukur yerine üç yanı toprak set (`vehicleBerm`, önü ortaya açık).
@@ -515,8 +516,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         (ölü bölge altında 0 adım, duvar geçişi 0).
       - Hasarlı bataryada önce korunmasız silahlar susar (toplar, kamyon, açık platform), kapalı taretliler en son (`downMask`; toplarda eskisi).
       - Model: Blender (Orta/Yüksek, `public/top/<araç>.glb`, toplarla aynı hat; çok namlulu: `muzzle0…` düğümleri, alev sırayla); Düşük
-        kalitede `render/aaVehicleCode.ts` (gerçek ölçülerle şasi ve silah düzeni). Hangarda dördüncü sekme "Araçlar", bilgi satırları
-        (taşıyıcı, zırh, ağırlık, üretilen, ölü bölge).
+        kalitede `render/aaVehicleCode.ts` (gerçek ölçülerle şasi ve silah düzeni). Hangarda dördüncü sekme "Araçlar" (ülke satırlarında,
+        ülke içinde güce göre; sekme oyuncunun ülkesinin aracıyla açılır), bilgi satırları (taşıyıcı, zırh, ağırlık, üretilen, ölü bölge).
+        JGSDF'nin ABD araçları ABD'ninkinin modelini paylaşır (`gunSkins.ts` `SHARED_MODEL`), dokusu ayrı (`toplar/_jgsdf.py`: NDS Z 8201 no 2314
+        zeytin yeşili, yıldızsız).
         Lastik diş deseni (`toplar.py`, `P_TYRE` parçaları): tekerin merkezi `wc` köşe renginde oyun ekseninde yazılır ve öyle okunur.
         2026-12-23'e dek okurken Blender eksenine çevriliyordu: diş deseni yanlış merkez çevresinde birkaç iri şerit oluyordu. M13, M16,
         Sd.Kfz. 6/2 ve 37 mm M1A2 (`aa37m`) `--boya` ile yeniden boyandı; 57 ve 100 mm toplar (`aa57`, `aa100`; `_ara.npz` yoktu) baştan pişirildi (2026-12-23; değişen pikseller yalnız lastikte).
@@ -545,6 +548,20 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         sınıf uçak katalogunun MG 151/15'iyle aynı. Flakpanzer I (taretsiz Pz.Kpfw. I Ausf. A cephane taşıyıcısı, 1941 yazı, yan levhalar
         atıştaki gibi yatık, tek renk RAL 7021; gövde `toplar/_pz1.py`, top `aa20.py`'den 0,865 m yükseltilip standart kalkanla `flakpz1.py`'de;
         `_pz1.py` parçalardan üretilmişti, artık kendisi esas): her yönde −20°. Kaynaktaki yükseklik 1,97 m, modelde kalkanın üstü 2,26 m.
+        İngiltere ve Japonya (2026-12-25; kullanıcının listesi ve resimleri): Light AA Mk I (`lightaa1`; Light Tank Mk VI gövdesi
+        `toplar/_lightmk6.py`, üstü açık küçük kulede 4 Besa; belgeli iki renkli desen ve kırmızı-beyaz şerit yerine resimlerdeki tek renk Khaki
+        Green No. 3): her yönde 0°. Staghound AA (`_staghound.py`, resmî Ordnance çizimlerinden; Olive Drab No. 9, dönem fotoğraflarındaki yıldız
+        konmadı): −10°, yalnız sağ arkada branda rulosu yüzünden −8,2°. Crusader AA Mk I ve Mk II (ortak `_crusader.py`, S.C.C. 15): Mk I −10°, tam arkada
+        −4,5°; Mk II −10°, tam arkada −2,6°. Skink (Kanada'nın Grizzly gövdesi `_grizzly.py`; üst çift kendi paralel parçasında `lp0`): −5°. Falcon (Abbot gövdesi
+        `_abbot.py`, tek prototip, 1970): −10°. Type 94 kamyonu (`_type94.py`, 1942 sonrası ot yeşili, kasa kapakları yatık): −5°, önde ±20°'de tente
+        yayları yüzünden ~0°. So-Ki (Type 98 Ke-Ni gövdesi `_keni.py`; rengi belgesiz, toprak kahvesi seçildi): önde ve yanlarda −11 … −15°, arkada
+        korkuluk yüzünden +3 … +7,4°. SUB I-2 (Type 73'ün Mitsubishi prototipi `_type73.py`; kullanıcının "SUB-I-II"si; açık halkadaki Rh 202'nin
+        çizimi yok, bağın ölçüleri ve şerit boyu tahmin): −10°, arka köşelerdeki iki antenin üzerinde −3,2°. Ta-Se listeden çıktı. Skink'in dört şarjörünün değişimi belgeli (14–17 sn), Crusader
+        Mk II'nin tamburu tahmin (10 sn): Skink dört namluya karşın ölçümde ondan zayıf (Il-2 taarruzunda 0,44 – 0,63, pikede 0,63 – 0,96 düşen
+        uçak), ağaçta ondan önce ve ucuz. Orta ve uzak görünüşün keskin kenarları: `toplar.py`'nin seyreltmesi keskin kenar işaretlerini siliyor;
+        kurarken `orta_normal.py` + `orta_aktar.mjs` (yakın görünüş bayt bayt aynı kalır; adımlar `tools/blender/README.md`). Aynı yerde `orta_ayir.py`
+        (arkasındaki levhaya yapışan ince sac titremesin) ve `anten_cift.py` (tek yüzlü anten yarı yönlerden kaybolmasın). Hangar vitrininde namlu
+        alevi oyundakinin aynısı (`effects.ts` `ShowroomFlash`; eskiden sarı bir elipsti).
         GAZ-MM (72-K) (1941, metal kabin, kasanın yan kapakları yatık, 4BO; kurulumun çizimi yok, masa ve dönüş ekseninin yeri savaş
         fotoğraflarından; `toplar/gazmm.py` ve `_gazmm_*.py`, yardımcıları `_btr152.py`'den): tam önde namlu kabin tavanındaki desteğe
         oturur (−7,3°), ±15°'ye dek kabin tavanının ön kenarı (−8,4 … −9,1°), başka her yönde −10°. Il-2 taarruzunda BTR-152A ve
@@ -554,7 +571,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         `uretim/kartlar.mjs` (`gun-<araç>`).
     - **Ülke ağaçları** (2026-12-23, dal `arac`, yerelde; kullanıcı: "hava savunma ağaçları ülkelere göre ayrılmalı"): ülke seçen taraf
       yalnız kendi ülkesinin toplarını ve araçlarını araştırır, üretir ve takar (`aaWeapons.ts` `AA_NATION_GUNS`; Bofors ABD,
-      İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde araç yok). Başlangıç topu
+      İngiltere ve Japonya'da, Oerlikon İngiltere ve ABD'de, M2 İngiltere'de de; İngiltere'de 5, Japonya'da 6 top, ikisinde 6'şar araç). Başlangıç topu
       (`AA_STARTER`: ABD ve İngiltere M2, Almanya 2 cm Flak 38, SSCB DŞK, Japonya Type 98 20 mm; 2026-12-24'e dek Type 96) baştan açık (`Research.setNation`, eski kayıtta
       da), yeni batarya ikisiyle kurulur (`AASite.starterGuns`, yuvalar yerinde değişir; fiyat aynı).
       - Ağaç `tech.ts` `aaNationPaths` (`AA_HIDE`, `AA_REQ`; `techVisible`, `requiresOf`): ülkenin topları sınıf şeridinde, araçları kendi
@@ -1011,7 +1028,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       atış duruşunda (el kitabı: her yöne ancak böyle döner), Type 99 88 mm (`aa88j`) kalkansız geç tip, topla dönen basamakları ve
       yuvarlak beton platformuyla (Krupp'un deniz topu 8,8 cm SK C/30'un kopyası; Flak 36'nın değil). Boya: Japon ordusu haki-kahvesi
       0x83724E, yalnız ikincil kaynaktan (topların kendi rengi belgesiz; Pekin'deki topun yeşili ve kırmızısı müze boyası).
-      İngiltere ve Japonya'nın araçları sonra: listeyi ve görselleri kullanıcı verir.
+      İngiltere ve Japonya'nın araçları 2026-12-25'te (yukarıda "Araçlı uçaksavarlar"). Type 87 ve Gepard sonra, 2. nesil uçaklarla.
   - Diğerleri: `terrain.ts`, `scenery.ts` (yakın ağaç, kaya, çiftlik), `palette.ts`.
   - **Harita süsleri** (2026-11-13, `decor.ts`): haritanın dekor şehirleri, sokakları, şehirleri bağlayan yollar ve yol boyu
     köyler kaldırıldı (yalnız çizimden: `CITIES` arazinin düzlüklerini ve başlangıç yeri kuralını biçimlendirmeye devam

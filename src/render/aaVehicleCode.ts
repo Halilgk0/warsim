@@ -847,13 +847,17 @@ export function vehicleCode(w: AAWeaponId, P: number, base: B, yb: B, pb: B, rb:
     }
     case 'falcon': {
       abbot(base, P, midZ(w, 0.7));
-      // Köşeli kapalı taret; toplar iki yandaki yarıklarda, arkada sepet
-      cyl(yb, 0.95, 0.1, 0, 1.44, 0, D);
-      front(yb, [[-0.98, 1.52], [0.98, 1.52], [0.86, 2.28], [-0.86, 2.28]], -1.1, 0.55, P);
-      side(yb, [[0.5, 1.52], [1.1, 1.6], [0.5, 2.28]], -0.6, 0.6, P);
-      box(yb, 1.7, 0.4, 0.35, 0, 1.6, -1.45, D);
-      both((s) => cyl(yb, 0.27, 0.07, s * 0.42, 2.28, -0.45, P));
-      both((s) => box(yb, 0.12, 0.2, 0.3, s * 0.95, 1.9, 0.45, D));
+      // Köşeli kapalı taret: yanlar içe yatık, ön yüz geriye eğik, arkada çıkıntı; toplar iki yandaki yarıklarda, tavanda iki dik periskop başlığı
+      cyl(yb, 1.0, 0.1, 0, 1.46, 0, D);
+      front(yb, [[-1.02, 1.55], [1.02, 1.55], [0.8, 2.49], [-0.8, 2.49]], -0.85, 0.6, P);
+      side(yb, [[0.55, 1.55], [1.42, 1.62], [1.3, 1.92], [0.95, 2.44], [0.55, 2.49]], -0.66, 0.66, P);
+      side(yb, [[-0.8, 1.62], [-0.8, 2.48], [-1.29, 2.36], [-1.29, 1.93]], -0.8, 0.8, P);
+      both((s) => {
+        box(yb, 0.19, 0.32, 0.15, s * 0.32, 2.49, -0.44, P);
+        box(yb, 0.13, 0.17, 0.02, s * 0.32, 2.6, -0.355, D);
+        drumX(yb, 0.2, 0.03, s * 0.93, 2.08, 0.18, P);
+        rod(yb, s * 0.62, 2.48, -0.72, s * 0.66, 3.6, -0.95, 0.012);
+      });
       for (const t of tips) boxc(pb, 0.18, 0.22, 1.1, t.x, t.y, 0.1, D);
       boxc(pb, 1.2, 0.2, 0.2, 0, 0, 0, P);
       for (const t of tips) {

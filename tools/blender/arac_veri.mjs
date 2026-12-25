@@ -21,6 +21,7 @@ if (!dir) {
 
 const TIP_NODES = {
   btr152d: [-1, -1, 0, 0], // dış çift arka beşiklerde (lp0), geri tepmez
+  skink: [-1, -1, 0, 0], // üst çift kendi beşiğinde (lp0)
 };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
