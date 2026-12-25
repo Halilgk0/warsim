@@ -126,9 +126,12 @@ try {
       const skin = m.root.children[0].material;
       const arr = (g, a) => Array.from(g.getAttribute(a).array, (v) => Math.round(v * 1e5) / 1e5);
       const parts = [{ name: 'solid', pos: arr(m.root.children[0].geometry, 'position'), nrm: arr(m.root.children[0].geometry, 'normal') }];
+      // İç içe eklemde (parent) çocuğun ağı yalnız kendi adıyla yazılır, üst ekleminkine karışmaz
+      const all = new Set(Object.values(m.joints));
+      const own = (o, outer) => o === outer || (!all.has(o) && own(o.parent, outer));
       for (const [name, outer] of Object.entries(m.joints)) {
         outer.traverse((o) => {
-          if (o.isMesh && o.material === skin) parts.push({ name: `j:${name}`, pos: arr(o.geometry, 'position'), nrm: arr(o.geometry, 'normal') });
+          if (o.isMesh && o.material === skin && own(o, outer)) parts.push({ name: `j:${name}`, pos: arr(o.geometry, 'position'), nrm: arr(o.geometry, 'normal') });
         });
       }
       return parts;

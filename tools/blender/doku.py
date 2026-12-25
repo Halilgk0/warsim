@@ -226,7 +226,7 @@ STYLES.update({
     'f84f': dict(scheme='plain', top=0xB3B9B2, under=0xB3B9B2, demarc=-2, spec=0.5, frame=99, spars=(), rib=99, ozel='f84f'),
     #
     # A-4B
-    'a4': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
+    'a4': dict(scheme='plain', top=0xBDBCB2, under=0xE4E4DE, demarc=-0.1, spec=0.5, frame=99, spars=(), rib=99, ozel='a4'),
     #
     # F-100D
     'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100'),
