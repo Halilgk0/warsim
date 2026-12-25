@@ -14280,6 +14280,8 @@ function cruAt(f: (u: number, v: number) => V3, u: number, v: number, out: V3, e
 
 /** Köşeler ve üçgenlerden yüzey: üçgenlerin yönü normallere göre; alanı sıfır olanlar atlanır. */
 function cruMesh(v: CruV[], tris: number[]): Geo {
+  // Eksen çizgisi tam 0: iki yarı orada aynı köşede buluşur
+  for (const p of v) if (Math.abs(p[0]) < 1e-7) p[0] = 0;
   const idx: number[] = [];
   for (let t = 0; t < tris.length; t += 3) {
     const [a, b, c] = [v[tris[t]], v[tris[t + 1]], v[tris[t + 2]]];
@@ -15140,16 +15142,17 @@ function cruWing(H: CruHull): Geo[] {
 
   // Kalkınca görünen iç yüzler: kırmızı ön perde, kaburgalı alt sac, yan etekler, kaldırıcının mili
   const yb = (z: number) => cruLin([[-0.6, 0.57], [0, 0.558], [0.5, 0.56], [1.2, 0.583], [1.9, 0.63], [2.4, 0.685], [2.86, 0.7]], z)[1];
-  const RED = (p: THREE.Vector3) => {
-    const k = Math.sin(p.x * 61 + p.y * 9) * Math.sin(p.x * 23 - p.y * 31);
-    return k > 0.72 ? 0xb9a79c : k > 0.35 ? 0xa2402f : k < -0.6 ? 0x6f1f18 : 0x94291f;
-  };
+  const RED = (p: THREE.Vector3) => (p.y > 1.02 ? 0xb8412f : p.y > 0.86 ? 0xaa3728 : p.y > 0.74 ? 0x9a3023 : 0x7f281e);
   const a0 = humpLow(2.856);
   const nf = D ? 26 : 6;
   wing.push(cruTint(cruGrid(nf, D ? 5 : 1, (i, j) => {
     const p = humpAt(2.856, a0 + (Math.PI - 2 * a0) * (i / nf));
     return [p[0], p[1] + (yb(2.856) - p[1]) * (j / (D ? 5 : 1)), 2.8565, 0, 0, 1];
   }), RED, 0.3));
+  if (D) for (const x of [-0.34, -0.17, 0, 0.17, 0.34]) {
+    const h = humpAt(2.856, Math.PI / 2 + Math.asin(x / 0.62))[1] - 0.05 - yb(2.856);
+    wing.push(cruTint(box(0.022, h, 0.018, x, yb(2.856) + h / 2 + 0.01, 2.862), 0x8a2b20, 0.3));
+  }
   if (D) {
     const pz = cruSpan(2.85, -0.59, 24);
     wing.push(cruTint(cruGrid(24, 6, (i, j) => [0.56 * ((2 * j) / 6 - 1), yb(pz[i]) - (i % 4 ? 0 : 0.02), pz[i], 0, -1, 0]), (p) => (Math.abs(p.x) > 0.42 ? 0x7d7e76 : Math.abs(p.x) < 0.13 ? 0x55564f : 0x6b6c65), 0.4));
