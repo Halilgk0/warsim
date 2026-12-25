@@ -36,6 +36,7 @@ import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
+import { MissileViews } from './missiles';
 import { Clouds } from './clouds';
 import { Snowfall } from './snowfall';
 import { smoothstep } from '../core/math';
@@ -371,6 +372,8 @@ export class GameRenderer {
   private festFx = new FestiveFx();
   private tracers = new Tracers();
   private rockets = new RocketViews();
+  /** Güdümlü füzeler: gövde, motor alevi ve duman (missiles.ts). */
+  private missiles = new MissileViews();
   private debris = new Debris();
   /** Atılmış kalkış roketleri: paraşütle süzülerek düşer (yalnız görüntü). */
   private ratoDrops: { g: THREE.Group; vel: THREE.Vector3; t: number }[] = [];
@@ -443,7 +446,7 @@ export class GameRenderer {
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
-    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.festFx.group);
+    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.festFx.group);
     // İnşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts)
     const rising = archMaterial();
     setArchCut(rising, 0);
@@ -722,6 +725,7 @@ export class GameRenderer {
     this.festFx.clear();
     this.santaFxTill = 0;
     this.contrails.clear();
+    this.missiles.clear();
     this.debris.clear();
     for (const d of this.ratoDrops) this.scene.remove(d.g);
     this.ratoDrops.length = 0;
@@ -842,6 +846,11 @@ export class GameRenderer {
     this.tracers.mesh.visible = settings.map.tracers;
     if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH, this.tracerShift);
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
+    this.missiles.update(w.missiles, this.camera, w.time, this.alpha, {
+      ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
+      pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
+      steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects,
+    });
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
     if (w.santa.current) this.santaFxTill = w.time + 90;
@@ -1491,6 +1500,7 @@ export class GameRenderer {
       return;
     }
     v.root.remove(v.model.root);
+    v.model.rig?.dispose();
     const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail, live: true });
     const stores = buildStoreMeshes(v.ac.spec.model, v.ac.spec, v.ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
@@ -1546,6 +1556,7 @@ export class GameRenderer {
 
   private removeView(v: AircraftView): void {
     this.scene.remove(v.root, v.shadow, v.trail);
+    v.model.rig?.dispose();
     v.santa?.dispose();
     v.trail.geometry.dispose();
     v.label.remove();
@@ -2435,6 +2446,12 @@ export class GameRenderer {
           break;
         case 'rocket':
           this.effects.muzzle(e.pos, vis * 1.5);
+          break;
+        case 'missileLaunch':
+          this.effects.missileLaunch(e.pos, e.vel, vis);
+          break;
+        case 'missileBurst':
+          this.effects.missileBurst(e.pos, e.vel, e.hit, vis);
           break;
         case 'structureDestroyed': {
           const s = w.structureById(e.id);
