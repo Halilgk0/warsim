@@ -1,5 +1,6 @@
 // Uçak yazıları (servis adı, seri numarası) için maske: beyaz harf, siyah zemin → tools/blender/yazi/<ad>.png. doku.py STYLES 'yazi' okur.
 //   node tools/blender/yazi.mjs <ad> "U.S. AIR FORCE" [harf aralığı, harf boyunun kesri; 0.16] [kalınlık, harf boyunun kesri; 0.19]
+//     [kare: küçük pahlı harfler] [yatay çizginin dikeye oranı; 1]   (son ikisi F-84F: "FS-642" 0.062 0.17 kare 0.8)
 // Harfler köşeleri kırık blok harf (ABD uçaklarındaki düz çizgili yazı), çizgi olarak burada tanımlı: yazı tipi dosyası kullanılmaz.
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,31 +20,46 @@ const G = {
   8: [3, 'M.8,2.5L0,1.7V1L1,0H2L3,1V1.7L2.2,2.5H.8L0,3.3V4L1,5H2L3,4V3.3L2.2,2.5'], 9: [3, 'M0,4L1,5H2L3,4V1L2,0H1L0,1V1.9L1,2.8H3'], '-': [2, 'M0,2.5H2'], '/': [2, 'M0,5L2,0'], ' ': [1.6, ''],
   '^': [3, 'M0,5L1.1,0H1.9L3,5M.62,3.35H2.38'], // eğik bacaklı A (F-100'ün servis yazısı): "U.S. ^IR FORCE"
 };
-const [name, text, gapArg, wArg] = process.argv.slice(2);
+/** Küçük pahlı harfler ('kare'); üçüncü değer köşe birleşimi. Eğik bacaklar taban çizgisinin altına iner, maske kenarı keser. */
+const K = {
+  A: [3.2, 'M-.144,5.6L1.2,0H2L3.344,5.6M.65,3.4H2.55'], C: [2.8, 'M2.8,1.1V.7L2.1,0H.7L0,.7V4.3L.7,5H2.1L2.8,4.3V3.9'], E: [2.5, 'M2.5,0H0V5H2.5M0,2.4H2.05'],
+  F: [2.5, 'M2.5,0H0V5M0,2.35H2.2'], O: [2.8, 'M.7,0H2.1L2.8,.7V4.3L2.1,5H.7L0,4.3V.7Z'], R: [2.85, 'M0,5V0H2.15L2.85,.7V2.1L2.15,2.8H0M1.66,3.2L2.9,5.6'],
+  S: [2.9, 'M2.9,.95V.7L2.2,0H.7L0,.7V1.65L.7,2.35H2.2L2.9,3.05V4.3L2.2,5H.7L0,4.3V4.05'], U: [2.8, 'M0,0V4.3L.7,5H2.1L2.8,4.3V0'],
+  0: [3, 'M.9,0H2.1L3,.9V4.1L2.1,5H.9L0,4.1V.9Z'], 2: [2.9, 'M0,.7V.3L.3,0H2.6L2.9,.3V2.1L2.6,2.4H.35L0,2.75V5M0,5H2.9', 'round'],
+  4: [3.05, 'M2.55,5V0M2.53,-.56L0,3.75H3.05', 'round'], 6: [3, 'M3,.7V.3L2.7,0H.3L0,.3V4.7L.3,5H2.7L3,4.7V2.7L2.7,2.4H0', 'round'], '-': [0.6, 'M0,2.4H.6'],
+};
+const [name, text, gapArg, wArg, tarz, yatayArg] = process.argv.slice(2);
 if (!name || !text) {
-  console.error('kullanım: node tools/blender/yazi.mjs <ad> "METİN" [aralık] [kalınlık]');
+  console.error('kullanım: node tools/blender/yazi.mjs <ad> "METİN" [aralık] [kalınlık] [kare] [yatay oranı]');
   process.exit(2);
 }
 const w = Number(wArg ?? 0.19) * 6;
 const gap = Number(gapArg ?? 0.16) * 6;
 const PX = 64;
+// Yatay çizgi ince: yol y'de 1/yatay uzatılır, çizimde yatay ile basılır
+const yatay = Number(yatayArg ?? 1);
+const uzat = (d) => d.replace(/([MLHV])([^MLHVZ]*)/g, (_, c, v) => {
+  const n = v.split(',').map(Number);
+  return c + (c === 'H' ? n[0] : c === 'V' ? n[0] / yatay : `${n[0]},${n[1] / yatay}`);
+});
 let x = w / 2;
 let body = '';
 for (const ch of text) {
   if (ch === '.') {
-    body += `<rect x="${x - w / 2}" y="${5 + w / 2 - w}" width="${w}" height="${w}" fill="#fff"/>`;
+    body += `<rect x="${x - w / 2}" y="${5 + (w * yatay) / 2 - w}" width="${w}" height="${w}" fill="#fff"/>`;
     x += w + gap * 0.8;
     continue;
   }
-  const g = G[ch.toUpperCase()];
+  const g = (tarz === 'kare' && K[ch.toUpperCase()]) || G[ch.toUpperCase()];
   if (!g) throw new Error(`harf yok: ${ch}`);
-  if (g[1]) body += `<path d="${g[1]}" transform="translate(${x} 0)" fill="none" stroke="#fff" stroke-width="${w}" stroke-linejoin="miter" stroke-linecap="square"/>`;
+  if (g[1]) body += `<path d="${uzat(g[1])}" transform="translate(${x} 0) scale(1 ${yatay})" fill="none" stroke="#fff" stroke-width="${w}" stroke-linejoin="${g[2] ?? 'miter'}" stroke-linecap="square"/>`;
   x += g[0] + (ch === ' ' ? 0 : w) + gap;
 }
 const W = x - gap - w / 2 + 0.1;
 // Yükseklik tam harf boyu: üst çizginin üstünden alt çizginin altına
-const H = 5 + w;
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(W * PX)}" height="${Math.ceil(H * PX)}" viewBox="0 ${-w / 2} ${W} ${H}"><rect x="0" y="${-w / 2}" width="${W}" height="${H}" fill="#000"/>${body}</svg>`;
+const H = 5 + w * yatay;
+const Y0 = (-w * yatay) / 2;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(W * PX)}" height="${Math.ceil(H * PX)}" viewBox="0 ${Y0} ${W} ${H}"><rect x="0" y="${Y0}" width="${W}" height="${H}" fill="#000"/>${body}</svg>`;
 const out = join(dirname(fileURLToPath(import.meta.url)), 'yazi', `${name}.png`);
 mkdirSync(dirname(out), { recursive: true });
 await sharp(Buffer.from(svg)).grayscale().png({ palette: true, colours: 16 }).toFile(out);
