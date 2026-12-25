@@ -13819,6 +13819,39 @@ function defineModel(key: string): ModelDef {
         const r = fin(0.62);
         return Math.abs(foilPt(r, SIDE, THREE.MathUtils.clamp((r.le.z - z) / r.c, 0, 1), 1, 0).x);
       };
+      // Dikey kuyruk sırttan dolgusuz çıkar, iki ağ neredeyse teğet kesişir: ek yerlerinde iki yüz ortak normale erir, kırık çizgi görünmez
+      const smooth = THREE.MathUtils.smoothstep;
+      /** Yan yüzlerin normallerini yeniden yazar; f: nokta ve kendi normali (sol yana çevrilmiş) → yeni normal. */
+      const blend = (g: Geo, f: (p: THREE.Vector3, own: THREE.Vector3) => THREE.Vector3 | null): Geo => {
+        if (!DETAIL) return g;
+        const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+        for (let i = 0; i < p.count; i++) {
+          const q = v(p.getX(i), p.getY(i), p.getZ(i));
+          const s = Math.sign(q.x);
+          if (Math.abs(q.x) < 0.012 || s * n.getX(i) < 0.45) continue;
+          const r = f(q, v(s * n.getX(i), n.getY(i), n.getZ(i)));
+          if (r) n.setXYZ(i, s * r.normalize().x, r.y, r.z);
+        }
+        return g;
+      };
+      /** Dikey kuyruğun sol yüzünün normali. */
+      const finN = (y: number, z: number): THREE.Vector3 => {
+        const h = (yy: number, zz: number) => {
+          const r = fin(Math.max(0.62, yy));
+          return foilPt(r, SIDE, THREE.MathUtils.clamp((r.le.z - zz) / r.c, 0.03, 1), 1, 0).x;
+        };
+        return v(1, (h(y - 0.02, z) - h(y + 0.02, z)) / 0.04, (h(y, z - 0.02) - h(y, z + 0.02)) / 0.04).normalize();
+      };
+      /** Kesişme çizgisi (z −3,66, y 1,33) ile (−4,45, 0,6) arasında; onFin: ağ dikey kuyruğun, yoksa gövdenin. */
+      const root = (g: Geo, onFin: boolean): Geo => blend(g, (p, own) => {
+        const [dz, dy] = [p.z + 3.66, p.y - 1.33];
+        const [d, t] = [0.734 * dy - 0.679 * dz, -0.679 * dy - 0.734 * dz];
+        if (t < 0 || p.z < ZT - 0.02 || p.y < 0.5) return null;
+        const hw = THREE.MathUtils.clamp(0.03 + 0.3 * t, 0.03, 0.2);
+        const w = smooth(d, -hw, hw);
+        if (!onFin) return own.lerp(finN(p.y, p.z), w * smooth(p.y, 0.5, 0.62));
+        return w < 1 ? H.spot(p.z, H.aY(p.z, Math.min(p.y, PANTHER.capTop(p.z) - 0.04)), 0, 1).n.lerp(own, w) : null;
+      });
       const boomLow = monoCurve([[-4.2, 0.2], [-4.73, 0.27], [-5, 0.37], [-5.4, 0.435], [-5.85, 0.5], [-6.05, 0.57], [-6.1, 0.62]]);
       const skirt: [number, number][] = [[finHalf(ZT), 0.62], ...[0.5, 0.41, 0.345, 0.3].map((y): [number, number] => [H.pt(ZT, H.aY(ZT, y))[0] - 0.001, y]), [0.1, 0.276], [0, 0.274]];
       const boom = (zs: number[], cap: 0 | 1, half: (z: number) => number) => {
@@ -13834,7 +13867,11 @@ function defineModel(key: string): ModelDef {
         });
         const end = rows[cap ? rows.length - 1 : 0];
         return [
-          gridSheet(rows, () => v(0, -1, 0), { ref: [0, n / 2] }),
+          blend(gridSheet(rows, () => v(0, -1, 0), { ref: [0, n / 2] }), (p, own) => {
+            own.lerp(cap ? finN(0.62, p.z) : v(own.x, 0, own.z), smooth(p.y, 0.5, 0.62));
+            if (cap) own.lerp(H.spot(ZT + 0.02, H.aY(ZT, Math.min(p.y, 0.6)), 0, 1).n, (1 - smooth(ZT - p.z, 0, 0.16)) * smooth(p.y, 0.36, 0.48));
+            return own;
+          }),
           paint(gridSheet([end, end.map((p) => v(p.x, 0.62, p.z))], () => (cap ? BACK : BACK.clone().negate())), 0x14171a, 0.1),
         ];
       };
@@ -13881,7 +13918,7 @@ function defineModel(key: string): ModelDef {
       // ---- Yatay kuyruk: [x, hücum kenarı z, firar kenarı z, kalınlık]
       const TY = 1.43;
       const tailRow = (x: number): FoilRow => {
-        const t: [number, number, number, number][] = [[0.04, -4.46, -6.03, 0.172], [2.14, -5.165, -6.045, 0.102], [2.29, -5.222, -6.04, 0.092], [2.4, -5.295, -6.02, 0.08], [2.47, -5.4, -5.97, 0.06], [2.505, -5.56, -5.86, 0.03]];
+        const t: [number, number, number, number][] = [[0.04, -4.46, -6.03, 0.172], [2.33, -5.229, -6.045, 0.093], [2.4, -5.27, -5.985, 0.082], [2.455, -5.335, -5.85, 0.063], [2.49, -5.42, -5.72, 0.042], [2.508, -5.52, -5.62, 0.018]];
         let i = 0;
         while (i < t.length - 2 && t[i + 1][0] <= x) i++;
         const k = THREE.MathUtils.clamp((x - t[i][0]) / (t[i + 1][0] - t[i][0]), 0, 1);
@@ -13946,10 +13983,10 @@ function defineModel(key: string): ModelDef {
           }), UP, [0, 0], [1, 1], { ends: [false, false], camber: 0.12 / 0.975 }), 0x101316, 0.1),
           ...[1.55, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, () => 0.02, () => LEU)),
           ...[1.55, 3.5, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, hinge, () => 0.985)),
-          // Tankın yanında üst yüzdeki lambalar: biri yanın renginde (solda kırmızı, sağda yeşil), ikisi beyaz
-          ...([[5.02, -0.13, 0.026, 0.05, s > 0 ? 0xc22a22 : 0x1f9a4e], [5.13, 0.06, 0.03, 0.036, 0xcfd6da], [5.13, -0.53, 0.03, 0.036, 0xcfd6da]] as const).map(([x, z, rx, rz, c]) => {
+          // Tankın yanında üst yüzde: yanın renginde lamba (solda kırmızı, sağda yeşil) ve boyalı iki kabartma
+          ...([[5.02, -0.13, 0.026, 0.05, s > 0 ? 0xc22a22 : 0x1f9a4e], [5.13, 0.06, 0.024, 0.032, 0x2b3d4e], [5.13, -0.53, 0.024, 0.032, 0x2b3d4e]] as const).map(([x, z, rx, rz, c]) => {
             const r = wingRow(s, x);
-            return paint(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, 0.019, rz).translate(s * x, foilPt(r, UP, (r.le.z - z) / r.c, 1, 0.12).y - 0.002, z), c, 2);
+            return paint(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, 0.019, rz).translate(s * x, foilPt(r, UP, (r.le.z - z) / r.c, 1, 0.12).y - 0.002, z), c, c === 0x2b3d4e ? 0.7 : 2);
           }),
           ...joint(s > 0 ? 'slat0L' : 'slat0R', [pv[0].x, pv[0].y, pv[0].z], [foilPart(rows, UP, xs.map(() => 0), xs.map(() => LEU - 0.0025), { n: 9 })], true, [ax.x, ax.y, ax.z]),
         );
@@ -14172,7 +14209,7 @@ function defineModel(key: string): ModelDef {
 
       return {
         solids: [
-          H.shell(DETAIL ? [2.1, 0.97] : null),
+          root(H.shell(DETAIL ? [2.1, 0.97] : null), false),
           gridSheet([rim, rim.map((p) => {
             const a = Math.atan2(p.y - PY, p.x);
             return v(0.3 * Math.cos(a), PY + 0.3 * Math.sin(a), ZT);
@@ -14181,19 +14218,19 @@ function defineModel(key: string): ModelDef {
           tube([[ZT, 0.31], [-4.742, 0.304], [-4.738, 0.294], [-4.7, 0.29]], radial),
           tube(DETAIL ? [[-4.62, 0.282], [-4.775, 0.282], [-4.788, 0.277], [-4.79, 0.266], [-4.78, 0.254], [-4.76, 0.25], [-4.55, 0.25]] : [[-4.66, 0.282], [-4.79, 0.276], [-4.785, 0.254], [-4.6, 0.25]], radial),
           ...boom(DETAIL ? [-4.73, -4.79, -4.86, -4.94, -5.04, -5.18, -5.35, -5.52, ZH] : [-4.6, -4.85, -5.2, ZH], 1, finHalf),
-          foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
+          root(foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), true), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
           ...joint('rudder', [0, 0.62, ZH], [...rudLow, ...rudTop, ...rudBits, ...boom([ZH - 0.006, -5.82, -5.95, -6.02, -6.055, -6.08, -6.094, -6.1], 0, rudHalf)], true, [0, 2.02, hingeZ(2.64) - ZH]),
           ...both((s) => {
-            const rows = (DETAIL ? [0.04, 0.14, 1.13, 2.13] : [0.04, 0.14, 2.13]).map((x) => side(s, tailRow(x)));
+            const rows = (DETAIL ? [0.04, 0.14, 1.13, 2.33] : [0.04, 0.14, 2.33]).map((x) => side(s, tailRow(x)));
             const mid = rows.slice(1);
             const uh = mid.map((r) => (r.le.z - ZE) / r.c);
             const a = foilPt(mid[0], UP, uh[0] + HINGE_GAP, 0, 0);
-            const tips = (DETAIL ? [2.13, 2.29, 2.4, 2.47, 2.505] : [2.13, 2.4, 2.505]).map((x) => side(s, tailRow(x)));
+            const tips = (DETAIL ? [2.33, 2.4, 2.455, 2.49, 2.508] : [2.33, 2.44, 2.508]).map((x) => side(s, tailRow(x)));
             return [
               foilPart(rows.slice(0, 2), UP, [0, 0], [1, 1], { camber: 0, ends: [false, true] }),
               foilPart(mid, UP, mid.map(() => 0), uh, { camber: 0 }), foilStrip(mid, UP, uh, 0),
               foilPart(tips, UP, tips.map(() => 0), tips.map(() => 1), { camber: 0 }),
-              ...(DETAIL ? [0.14, 2.13].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
+              ...(DETAIL ? [0.14, 2.33].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
               ...joint(s > 0 ? 'elevatorL' : 'elevatorR', [a.x, a.y, a.z], [foilPart(mid.map((r, i) => (i === mid.length - 1 ? { ...r, le: r.le.clone().setX(r.le.x - s * 0.003) } : r)), UP, uh.map((u) => u + HINGE_GAP), mid.map(() => 1), { camber: 0, n: 5 }), ...(DETAIL ? [
                 body([[-5.735, 0.002], [-5.77, 0.013], [-5.83, 0.017], [-5.89, 0.012], [-5.93, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
                 paint(box(0.012, 0.055, 0.07, s * 0.36, TY - 0.045, -5.87), 0x15181b, 0.3),
