@@ -300,8 +300,10 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     // Borunun ağzı yaprakların iç sacının dışında biraz geriye taşar: menteşede ince kara çizgi kalmaz
     interior(b, r, detail, { r0: 0.912, r1: 0.74, z0: -0.01, z1: 2.7, burner: true });
   } else {
-    // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı
-    b.rev([[0.0, 0.985 * r], [1.1 * r, 0.96 * r]], seg, (z) => ({ color: mul(SOOT, 0.55 * Math.exp((-z / r) * 1.6)), glow: 0.03, shine: 0 }), true);
+    // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı. Sade gövdenin
+    // halkası az köşeli: düz kenarları içeri girdiği için boşluk onda biraz dar
+    const wall = detail ? 0.985 : 0.945;
+    b.rev([[0.0, wall * r], [1.1 * r, (wall - 0.025) * r]], seg, (z) => ({ color: mul(SOOT, 0.55 * Math.exp((-z / r) * 1.6)), glow: 0.03, shine: 0 }), true);
     b.rev([[1.1 * r, 0.97 * r], [1.101 * r, 0.75 * r]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0, shine: 0 }), true);
     const lip = { color: mul(METAL, 0.62), glow: 0.08, shine: 0.6 };
     b.rev([[0.2 * r, 0.845 * r], [0.95 * r, 0.845 * r]], seg, (z) => ({ ...lip, color: mul(METAL, 0.5 * Math.exp((-z / r) * 1.4)) }));
@@ -315,7 +317,8 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
         }
       }
     }
-    interior(b, r, detail, { r0: 0.775, r1: 0.7, z0: 0.4, z1: 2.9, burner: true });
+    // Sade modelde boru yaprakların dışından başlar: köşe sayıları farklı, birbirinin içinden çıkan sivri uçlar olmasın
+    interior(b, r, detail, { r0: detail ? 0.775 : 0.795, r1: 0.7, z0: detail ? 0.4 : 0.45, z1: 2.9, burner: true });
   }
   return b;
 }
