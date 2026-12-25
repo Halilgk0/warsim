@@ -318,6 +318,7 @@ export class MissileViews {
     for (const m of [this.bodies, this.far]) {
       m.count = 0;
       m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.group.add(m);
     }
     this.group.add(this.smoke.mesh, this.glints.points);

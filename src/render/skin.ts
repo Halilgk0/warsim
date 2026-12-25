@@ -142,12 +142,12 @@ const PARS = /* glsl */ `
       SK_FILL( min( bar, d - 1.0 ), ${MK.US_BLUE} )
       SK_FILL( max( abs( abs( q.x ) - 1.28 ) - 0.42, abs( q.y ) - 0.2 ), ${MK.WHITE} )
       SK_FILL( skStar( q, 0.96, 0.46 ), ${MK.WHITE} )
-    } else if ( nat == 11 && kind < 1.5 ) {
+    } else if ( ( nat == 11 || nat == 12 ) && kind < 1.5 ) {
       // ABD, 1947'den sonra (MIL-I-6140 oranları: çubuk boyu yıldızın yarıçapı, eni yarısı; kırmızı şerit çubuğun üçte biri; mavi
       // kenar yarıçapın sekizde biri). q birimi kenarla birlikte diskin yarıçapı
       float bx = abs( q.x ) - 1.778;
       float in1 = 0.889 - d;
-      SK_FILL( min( max( abs( q.x ) - 1.889, abs( q.y ) - 0.333 ), d - 1.0 ), ${MK.US_BLUE} )
+      if ( nat == 11 ) { SK_FILL( min( max( abs( q.x ) - 1.889, abs( q.y ) - 0.333 ), d - 1.0 ), ${MK.US_BLUE} ) }
       SK_FILL( max( max( bx, abs( q.y ) - 0.222 ), in1 ), ${MK.WHITE} )
       SK_FILL( max( max( bx, abs( q.y ) - 0.074 ), in1 ), ${MK.US_RED} )
       SK_FILL( skStar( q, 0.889, 0.4 ), ${MK.WHITE} )
@@ -416,7 +416,7 @@ const COLOR = /* glsl */ `
       // ABD (us, us42): kanatta yıldız üstte yalnız sol (+x), altta yalnız sağ kanatta. Ordu Hava Kuvvetleri savaş boyunca böyle;
       // donanma 1942'de dört yüze koydu, 1 Şubat 1943'te tek kanada döndü (oyunun yıldız-çubuk arması 1943 ortasından sonra)
       int skNk = int( skNat.x + 0.5 );
-      if ( wingMark && ( skNk == 10 || skNk == 3 || skNk == 11 ) && ( mp.x > 0.0 ) != ( facing > 0.0 ) ) continue;
+      if ( wingMark && ( skNk == 10 || skNk == 3 || skNk == 11 || skNk == 12 ) && ( mp.x > 0.0 ) != ( facing > 0.0 ) ) continue;
       // Bombardıman Komutanlığının gece düzeni (skD.w): siyah alt kanatta rozet yok
       if ( wingMark && skD.w > 0.5 && facing < 0.0 ) continue;
       vec3 t = skMarkT[ i ].xyz;
