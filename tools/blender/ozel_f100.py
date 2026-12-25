@@ -597,7 +597,7 @@ if ADIM == 'boya':
     karin = (ny2 < -0.35) & (ax2 < np.select([D2 < 4.48, D2 < 9.63], [0.31, 0.44], 0.34))
     kapak_ = (ny2 > 0.3) & (D2 > 5.0) & (D2 < 9.6) & (ax2 < np.interp(D2, [5.0, 9.6], [0.27, 0.17]))
     kat = kat + 5 * karin + 7 * kapak_
-    kim = (iD.astype(np.int64), kat.astype(np.int64), (yan2 > 0).astype(np.int64) + 3)
+    kim = (iD.astype(np.int64), kat.astype(np.int64), np.where(karin | kapak_, 5, (yan2 > 0) * 1 + 3).astype(np.int64))
     p1, p2 = hash3(*kim), hash3(kim[0] + 11, kim[1] + 5, kim[2] + 23)
     b1 = fbm(x2 * 1.1 + 4, y2 * 1.1, z2 * 0.9, 4) - 0.5
     b2 = fbm(x2 * 3.6, y2 * 3.6 + 7, z2 * 3.6, 3) - 0.5
@@ -851,7 +851,8 @@ if ADIM == 'boya':
     e_, t_, v_ = f1_oluk(D2, y2, ax2, nx2 * yan2, ny2)
     m = gov * np.clip(e_ / 0.005 + 0.5, 0, 1)
     col = kr_(m * 0.8, lin(0xA29E96) * (1 + 0.3 * b2)[..., None])
-    col = kr_(m * np.clip(1.5 * t_ - 0.22 + 0.2 * v_ * np.clip(3 * t_, 0, 1), 0, 1), lin(0x14161B))
+    q = np.clip((t_ + 0.12 * v_ - 0.1) / 0.74, 0, 1)
+    col = kr_(m * q * q * (3 - 2 * q), lin(0x14161B))
     col = kr_(gov * np.clip(1 - np.abs(e_ - 0.001) / 0.005, 0, 1) * (v_ < -0.3) * 0.5, lin(0xD8D6CF))
     yan = np.zeros_like(y2)
     for x0, y0 in ((0.325, None), (None, -0.445)):
