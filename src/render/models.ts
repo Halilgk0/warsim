@@ -13758,8 +13758,8 @@ function defineModel(key: string): ModelDef {
         ],
         props: [],
         markZ: -3.28,
-        markY: 0.035,
-        markR: 0.385,
+        markY: 0.025,
+        markR: 0.362,
         flushGuns: true,
         ownPitot: true,
         lights: [
@@ -14765,8 +14765,8 @@ function streakTailpipe(S: StreakSkin): Geo[] {
   if (!DETAIL) return out;
   const cut: THREE.Vector3[] = [];
   for (const s of [1, -1]) {
-    const [a, b, c, d] = [streakV(s * 0.026, 0.47, -5.86), streakV(s * 0.012, 0.46, -6.2), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
-    const [e, f] = [streakV(s * 0.026, 0.47, -5.58), streakV(s * 0.026, 0.355, -5.58)];
+    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.012, 0.485, -6.2), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
+    const [e, f] = [streakV(s * 0.026, 0.49, -5.58), streakV(s * 0.026, 0.355, -5.58)];
     cut.push(a, b, c, a, c, d, e, a, d, e, d, f);
   }
   out.push(streakTint(facedGeo(cut, (p) => streakV(p.x, 0, 0)), 0x5c4d42, 0.8));
@@ -15188,8 +15188,8 @@ function streakGear(gh: number): Geo[] {
     const back = streakTint(facedGeo(strip(dIn), () => v(-s, 0, 0)), (p) => streakMix(0x33372f, 0x6a6f69, (p.z - MZ + 0.02) * 6), 0.4);
     const legDoor = [skin, back];
     if (DETAIL) legDoor.push(streakTint(facedGeo(gridTris([[-0.07, 0.86], [-0.045, 0.76], [-0.02, 0.58], [0.03, 0.17]].map(([dz, dy]) => [w(doorX(dz, dy) - 0.02, dy, dz), w(doorX(dz - 0.05, dy) - 0.02, dy, dz - 0.05)])), () => v(-s, 0, 0)), 0x959c96, 0.7));
-    // Menteşe kanat kalınlığının içinde: yatan teker kanadın iki yüzünün arasında kalır
-    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, -0.26, top.z], [...parts.map((g) => tag(g, 'dark')), ...bell, ...legDoor], false, [0, 0, 1]));
+    // Menteşe bacağın tepesinde: yatan amortisör ve teker kanadın üst yüzünden çıkmaz
+    out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, top.y, top.z], [...parts.map((g) => tag(g, 'dark')), ...bell, ...legDoor], false, [0, 0, 1]));
 
     // ---- Kanat kökünün altındaki kapak: iç yüzü (dışa bakan) çinko yeşili, dört gömme gözlü; dışa kapanır
     const KX = 1.38;
