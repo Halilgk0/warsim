@@ -10,6 +10,10 @@
 //  Pervane verimi yüksek Mach'ta (kanat ucu sıkışması) düşer: pervaneli uçak dalışta ses hızına yaklaşamaz.
 //  Jet: itki ≈ T0·σ^0.75·(1 − 0,3·M + 0,45·M²): hava girişi direnci net itkiyi orta hızlarda statik değerin altına
 //  indirir, yüksek Mach'ta dinamik basınç toparlar. Motor devri gecikmeli (erken jetlerde gaz tepkisi yavaş).
+//  Art yakıcılı jet (J57 sınıfı) ses üstünde uçtuğu için ayrı eğri: takılı itki (hava girişi kaybıyla) kuru 1 − 0,32·M + 0,25·M²,
+//  art yakıcıyla 1 − 0,15·M + 0,19·M². 11 km'ye dek σ^lapse, sabit sıcaklıklı stratosferde σ ile doğru orantılı (yoksa azami Mach irtifayla
+//  büyüyüp 15 km'de Mach 1,8'i buluyordu). Mach 1'in üstünde sabit ağızlı hava girişinin önündeki dik şok basıncı yer: 1 − 0,28·(M − 1)²
+//  (Mach 1,4'te 0,96, 1,8'de 0,82, 2'de 0,72). F-100D ve F8U-2'nin belgelenen tırmanış ve azami hızları bu eğriyle tutuyor.
 
 import type { AircraftSpec } from './specs';
 import type { ModEffects } from '../mods';
@@ -47,8 +51,9 @@ export function waveCd(s: AircraftSpec, M: number): number {
     return Math.min(s.cdWave, lock + (s.cdWave - lock) * smoothstep(s.mdd, s.mdd + 0.12, m));
   };
   if (M < 1.05) return at(M);
-  // Ses üstünde dalga sürüklemesi tepe yaptıktan sonra yavaşça azalır
-  return at(1.05) * (0.6 + 0.4 * dm.exp(-(M - 1.05) * 3));
+  // Ses üstünde dalga sürüklemesi tepe yaptıktan sonra yavaşça azalır (ses üstü için çizilen uçakta yarısına dek)
+  const k = s.supersonic ? 0.5 : 0.4;
+  return at(1.05) * (1 - k + k * dm.exp(-(M - 1.05) * 3));
 }
 
 /** Mach'a bağlı azami kaldırma katsayısı (buffet). */
@@ -116,14 +121,19 @@ export const JET_LAPSE = 0.75;
 
 const JET_MEMO = new Float64Array([NaN, NaN, 1]);
 
-/** Jet itkisinin irtifa çarpanı (son değer saklanır, bkz. lapseMul). */
+/** Stratosferin başladığı irtifa (m): üstünde sıcaklık sabit, itki yoğunlukla doğru orantılı düşer. */
+const TROPOPAUSE = 11000;
+
+/** Jet itkisinin irtifa çarpanı (son değer saklanır, bkz. lapseMul). Art yakıcılı motorda 11 km'nin üstünde üs 1. */
 function jetAlt(s: AircraftSpec, h: number): number {
-  const k = s.engine.lapse ?? JET_LAPSE;
+  const k0 = s.engine.lapse ?? JET_LAPSE;
+  // Önbellek anahtarında art yakıcılı motor eksi üsle ayrılır (aynı üslü iki motor tipi karışmasın)
+  const k = s.engine.abKn ? -k0 : k0;
   const m = JET_MEMO;
   if (h !== m[0] || k !== m[1]) {
     m[0] = h;
     m[1] = k;
-    m[2] = dm.exp(logSigma(h) * k);
+    m[2] = k < 0 && h > TROPOPAUSE ? dm.exp(logSigma(TROPOPAUSE) * (k0 - 1) + logSigma(h)) : dm.exp(logSigma(h) * k0);
   }
   return m[2];
 }
@@ -135,8 +145,10 @@ export interface ThrustState {
   spool: number;
   /** Acil güç (su-metanol / WEP). */
   wep: boolean;
-  /** Art yakıcı. */
+  /** Art yakıcı yanıyor (ışık, ses, ısı izi, yakıt). */
   afterburner: boolean;
+  /** Art yakıcı alevinin gücü (0..1): yanınca itki ~0,4 sn'de oturur, kesilince sönerken düşer. Yoksa afterburner'dan (türetme). */
+  flame?: number;
 }
 
 
@@ -146,9 +158,15 @@ export function thrustAt(s: AircraftSpec, v: number, h: number, st: ThrustState,
   const M = v / soundSpeed(h);
   if (e.kind === 'jet') {
     const sg = jetAlt(s, h);
-    let T = (e.kn ?? 0) * 1000 * e.count * sg * (1 - 0.3 * M + 0.45 * M * M) * st.spool * mods.jetThrustMul;
-    if (st.afterburner && e.abKn) T += (e.abKn - (e.kn ?? 0)) * 1000 * e.count * sg * (1 + 0.3 * M);
-    return T * engineMul;
+    const kn = e.kn ?? 0;
+    if (e.abKn) {
+      const dry = kn * (1 - 0.32 * M + 0.25 * M * M) * st.spool;
+      const f = st.flame ?? (st.afterburner ? 1 : 0);
+      const T = f > 0 ? dry + (e.abKn * (1 - 0.15 * M + 0.19 * M * M) - dry) * f : dry;
+      const shock = M > 1 ? Math.max(0.3, 1 - 0.28 * (M - 1) * (M - 1)) : 1;
+      return T * shock * 1000 * e.count * sg * mods.jetThrustMul * engineMul;
+    }
+    return kn * 1000 * e.count * sg * (1 - 0.3 * M + 0.45 * M * M) * st.spool * mods.jetThrustMul * engineMul;
   }
   const wep = st.wep ? wepFactor(s, mods) : 1;
   const P = enginePowerKW(s, h, mods) * 1000 * e.count * st.throttle * wep;
@@ -173,7 +191,9 @@ export function dragAt(s: AircraftSpec, v: number, h: number, n: number, mass: n
   const CL = (n * mass * G) / (q * S);
   const M = v / soundSpeed(h);
   const x = Math.max(0, Math.min(Math.abs(CL) / clMaxAt(s, M, flaps), 1.2) - 0.55);
-  return q * S * (s.cd0 * cd0Mul + inducedK(s) * CL * CL + STALL_DRAG * x * x + waveCd(s, M));
+  // Ok kanatta kaldırmaya bağlı sürükleme ses üstünde Mach ile büyür (Mach 1,3'te ~1,5, 1,6'da ~2 kat)
+  const ind = s.supersonic && M > 1 ? 1 + 1.7 * (M - 1) : 1;
+  return q * S * (s.cd0 * cd0Mul + inducedK(s) * ind * CL * CL + STALL_DRAG * x * x + waveCd(s, M));
 }
 
 /** Verilen itkiyle hız kaybetmeden çekilebilecek en büyük yük (G); itki 1 G'ye bile yetmiyorsa 0. */

@@ -86,10 +86,10 @@ function open(r: Research, id: string, nation: NationId | undefined): void {
  */
 export function openEra(r: Research, era: StartEra, fleet: EraFleet, ai: boolean): void {
   if (era === 1) return;
-  const rank = era === 2 ? 2 : era === 3 ? 4 : 6;
+  const rank = era === 2 ? 2 : era === 3 ? 4 : 99;
   for (const t of TECH) {
     if (ai && t.id === 'ac_me262u4') continue;
-    if (t.kind === 'aircraft' ? (t.rank ?? 1) <= rank : t.era < era) open(r, t.id, r.nation);
+    if (t.kind === 'aircraft' ? (t.rank ?? 1) <= rank : era === 4 || t.era < era) open(r, t.id, r.nation);
   }
   for (const [id] of fleetPlanes(fleet)) open(r, `ac_${id}`, r.nation);
   r.version++;

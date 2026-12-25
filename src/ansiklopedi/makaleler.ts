@@ -9,7 +9,12 @@ import { A1940_1941 } from './makale/1940-1941';
 import { A1942_1943 } from './makale/1942-1943';
 import { A1944 } from './makale/1944';
 import { A1945_1952 } from './makale/1945-1952';
+import { F9F2 } from './makale/abd-f9f2';
+import { F84F } from './makale/abd-f84f';
+import { A4B } from './makale/abd-a4b';
+import { F100D } from './makale/abd-f100d';
+import { F8U2 } from './makale/abd-f8u2';
 
 export type { Article, Tx } from './tur';
 
-export const ARTICLES: Article[] = [...A1937_1939, ...A1940_1941, ...A1942_1943, ...A1944, ...A1945_1952];
+export const ARTICLES: Article[] = [...A1937_1939, ...A1940_1941, ...A1942_1943, ...A1944, ...A1945_1952, F9F2, F84F, A4B, F100D, F8U2];

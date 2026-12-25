@@ -51,6 +51,8 @@ const INT_BLUE = 0x50637c;
 const NAVY_WHITE = 0xe2e3de;
 const BLUE_GRAY = 0x5c6f83;
 const LIGHT_GRAY = 0xc7c9c4;
+/** Donanmanın 1955 düzeni: açık martı grisi (FS 36440). */
+const GULL_GRAY = 0xb4b3a6;
 // ABD, Vietnam "SEA" düzeni ve geç dönem griler (FS 595)
 const FS30219 = 0x9b8565;
 const FS34102 = 0x5e6a40;
@@ -187,6 +189,16 @@ export const LIVERIES: Record<string, Livery> = {
   sabre40: metal(),
   p80: metal(),
   f84: metal(),
+  // F9F-2: donanmanın parlak deniz mavisi (1955'e dek)
+  f9f: gloss(GLOSSY_SEA_BLUE),
+  // F-84F: çıplak metal
+  f84f: metal(),
+  // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz
+  a4: { top: [GULL_GRAY], under: NAVY_WHITE, finish: 'gloss' },
+  // F-100D: çıplak metal
+  f100: metal(),
+  // F8U-2: açık martı grisi üst, beyaz alt
+  f8u: { top: [GULL_GRAY], under: NAVY_WHITE, finish: 'gloss' },
   // B-57B: Güneydoğu Asya üç tonu (ten, iki yeşil), gece taarruzu için siyah alt
   b57b: { top: [FS30219, FS34102, FS34079], under: 0x222325, finish: 'matte', camo: 'wavy' },
   // B-25J-1: çıplak metal (parlama önleyiciler Blender boyasında)

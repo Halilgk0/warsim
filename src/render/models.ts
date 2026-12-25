@@ -50,7 +50,7 @@ function tag(g: Geo, part: 'glass' | 'dark'): Geo {
 }
 
 /** Eklem bilgisi: ad, dönme noktası (model ekseninde), gövde siluetinin parçası mı, menteşe ekseni (varsa). */
-interface JointTag { name: string; pivot: V3; big: boolean; axis?: V3 }
+interface JointTag { name: string; pivot: V3; big: boolean; axis?: V3; parent?: string }
 
 /**
  * Hareketli parça (eklem): pervane, taret, kumanda yüzeyi, kapak, değişken açılı kanat. Eklemin parçaları sabit
@@ -58,9 +58,10 @@ interface JointTag { name: string; pivot: V3; big: boolean; axis?: V3 }
  * çizim); grup pivot noktasında durur, oyun onu döndürür (model.joints[ad]). Geometri model ekseninde kalır: boya
  * deseni ve armalar dönen parçada kaymaz. big: siluetin parçası (kanat gibi), uzakta da çizilir; değilse küçük
  * ayrıntı sayılır, ekranda küçük kalan uçakta gizlenir. Yapılardaki dönen top ve antenler de aynı ilkeyle kurulu.
+ * parent: bu eklem başka bir eklemle birlikte döner (F-8'in kalkan kanadındaki flap ve kanatçıklar: 'kanat').
  */
-function joint(name: string, pivot: V3, geos: Geo[], big = false, axis?: V3): Geo[] {
-  const j: JointTag = { name, pivot, big, axis };
+function joint(name: string, pivot: V3, geos: Geo[], big = false, axis?: V3, parent?: string): Geo[] {
+  const j: JointTag = { name, pivot, big, axis, parent };
   for (const g of geos) g.userData.joint = j;
   return geos;
 }
@@ -1774,6 +1775,16 @@ const SKIN_KINDS = new Set([
   'me262', 'me262u4', 'meteor', 'meteor8', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
   'seahurricane', 'hurricane4', 'spitfire14', 'attacker', 'whirlwind', 'beaufighter', 'hornet', 'halifax',
+  // ABD, 1949–1959 (2026-12-25)
+  // 'f9f',
+  //
+  // 'f84f',
+  //
+  // 'a4',
+  //
+  // 'f100',
+  //
+  // 'f8u',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -2933,8 +2944,22 @@ interface ModelDef {
    * Yoksa uçağın boyutundan tahmin edilir (iki motorlu jette kanat açıklığının %20'si).
    */
   emitters?: V3[];
+  /** Jet çıkış ağızları (nozzle.ts): lüle yaprakları, alev halkası, kuyruk borusunun içi ve alev burada çizilir; gövdenin ucu açık bırakılır. */
+  nozzles?: NozzleDef[];
 }
 
+/**
+ * Jet çıkış ağzı. p: gövdenin arka ucundaki açıklığın merkezi (model ekseninde), r: açıklığın iç yarıçapı (m). Gövde kabuğu burada açık
+ * biter; dudağı 2–3 cm kalın, içe en az 15 cm döner. Yaprak, tapa, disk çizilmez: hepsini nozzle.ts kurar.
+ *  - 'pipe': sabit boru (art yakıcısız: J42, J65)
+ *  - 'j57a': F-100D'nin kısa yapraklı, art yakıcıda açılan lülesi
+ *  - 'j57n': F-8'in çift halkalı lülesi (dış ejektör halkası, içte yapraklar)
+ */
+export interface NozzleDef {
+  p: V3;
+  r: number;
+  kind: 'pipe' | 'j57a' | 'j57n';
+}
 
 
 function defineModel(key: string): ModelDef {
@@ -13704,6 +13729,36 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
+    // ================================================================ Grumman F9F-2 Panther (2026-12-25)
+    case 'f9f': {
+      // Yer tutucu (nesil2): model ajanı çizimden kuracak
+      return defineModel('p80');
+    }
+
+    // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
+    case 'f84f': {
+      // Yer tutucu (nesil2): model ajanı çizimden kuracak
+      return defineModel('f84');
+    }
+
+    // ================================================================ Douglas A-4B Skyhawk (2026-12-25)
+    case 'a4': {
+      // Yer tutucu (nesil2): model ajanı çizimden kuracak
+      return defineModel('sabre');
+    }
+
+    // ================================================================ North American F-100D Super Sabre (2026-12-25)
+    case 'f100': {
+      // Yer tutucu (nesil2): model ajanı çizimden kuracak
+      return defineModel('sabre');
+    }
+
+    // ================================================================ Vought F8U-2 Crusader (2026-12-25)
+    case 'f8u': {
+      // Yer tutucu (nesil2): model ajanı çizimden kuracak
+      return defineModel('sabre');
+    }
+
     default:
       return defineModel('spitfire');
   }
@@ -13746,6 +13801,8 @@ function merge(list: Geo[]): Geo {
 /** Eklemin birleşmiş ağları (gövde rengi, cam, küçük parçalar). */
 interface JointModel {
   name: string; pivot: THREE.Vector3; big: boolean; axis: THREE.Vector3 | null; solid: Geo | null; glass: Geo | null; detail: Geo | null;
+  /** Birlikte döndüğü üst eklem (F-8'in kalkan kanadı). */
+  parent?: string;
   /** Blender modelinde uzak görünüş için seyreltilmiş boyalı geometri (aynı UV). */
   solidLod?: Geo | null;
 }
@@ -13770,6 +13827,7 @@ interface CachedModel {
   gear: Geo | null;
   props: PropDef[];
   emitters: THREE.Vector3[];
+  nozzles: NozzleDef[];
   lights: NonNullable<ModelDef['lights']>;
   length: number;
   radius: number;
@@ -14044,6 +14102,17 @@ function airbrakes(): Geo[] {
     return joint(s > 0 ? 'airbrakeL' : 'airbrakeR', [x, y, zf], [brakeShell(s, zf, zf - len, y - h / 2, y + h / 2, 0.012, 0.012 - 0.022)], false, [0, 1, 0]);
   });
 }
+
+// ---- Grumman F9F-2 Panther: iniş takımı ve modele özel yardımcılar (buraya)
+//
+// ---- Republic F-84F Thunderstreak: iniş takımı ve modele özel yardımcılar (buraya)
+//
+// ---- Douglas A-4B Skyhawk: iniş takımı ve modele özel yardımcılar (buraya)
+//
+// ---- North American F-100D Super Sabre: iniş takımı ve modele özel yardımcılar (buraya)
+//
+// ---- Vought F8U-2 Crusader: iniş takımı ve modele özel yardımcılar (buraya)
+//
 
 /**
  * F4F-4'ün Grumman takımı (çizim ve fotoğraflardan): bacak tekerin iç yanından gövdenin yanına, teker yuvasının üstüne
@@ -14556,6 +14625,21 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'ar234c') return blitzCGear(gearHeight(spec));
   if (kind === 'b57b') return martinGear(gearHeight(spec));
   if (kind === 'tu14') return tu14Gear(gearHeight(spec));
+  // F9F-2
+  if (kind === 'f9f') return shootingStarGear(gearHeight(spec));
+  //
+  // F-84F
+  if (kind === 'f84f') return thunderjetGear(gearHeight(spec));
+  //
+  // A-4B
+  if (kind === 'a4') return sabreGear(gearHeight(spec));
+  //
+  // F-100D
+  if (kind === 'f100') return sabreGear(gearHeight(spec));
+  //
+  // F8U-2
+  if (kind === 'f8u') return sabreGear(gearHeight(spec));
+  //
   const gh = spec.span > 25 ? 3.4 : spec.engines > 1 ? 2.6 : 1.9;
   const half = bb.max.x;
   const tricycle = !spec.tailDragger;
@@ -14907,7 +14991,7 @@ function baseModel(kind: string, detail: number): BaseModel {
     const j = jointOf(list[0])!;
     const bp = split(list);
     return {
-      name, pivot: new THREE.Vector3(...j.pivot), big: j.big, axis: j.axis ? new THREE.Vector3(...j.axis).normalize() : null, solid: opt(bp.body), glass: opt(bp.glass),
+      name, parent: j.parent, pivot: new THREE.Vector3(...j.pivot), big: j.big, axis: j.axis ? new THREE.Vector3(...j.axis).normalize() : null, solid: opt(bp.body), glass: opt(bp.glass),
       detail: detailGeo([...gearLooks(bp.dark, dark, detail, paint), { geos: bp.pilot, ...LOOK.pilot }]),
     };
   });
@@ -14928,6 +15012,7 @@ function baseModel(kind: string, detail: number): BaseModel {
     props: def.props,
     emitters: def.emitters ? def.emitters.map((e) => new THREE.Vector3(...e)) : contrailEmitters(bb, spec, def.props),
     lights: def.lights ?? [],
+    nozzles: def.nozzles ?? [],
     length: bb.max.z - bb.min.z,
     radius: all.boundingSphere!.radius,
     probe,
@@ -15688,6 +15773,8 @@ export interface AircraftModel {
   lods: { mesh: THREE.Mesh; full: THREE.BufferGeometry; lod: THREE.BufferGeometry }[];
   /** Yoğuşma izi çıkış noktaları (model ekseninde, gerçek ölçek). */
   emitters: THREE.Vector3[];
+  /** Jet çıkış ağızları (lüle ve alev, nozzle.ts). */
+  nozzles: NozzleDef[];
   /** Katlanır iniş takımı (yerde ve son yaklaşmada görünür). */
   gear: THREE.Object3D | null;
   /** İniş farı (ışıkları tanımlı uçaklarda; takım inikken açılır). */
@@ -15757,7 +15844,9 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
   if (gear) gear.visible = !!opts.gear;
   // Eklemler: dış grup pivotta (döndürülen), iç grup −pivotta (geometri model ekseninde kalır)
   const joints: Record<string, THREE.Object3D> = {};
-  for (const j of c.joints) {
+  const inners: Record<string, THREE.Object3D> = {};
+  // Başka eklemin üstündeki eklemler (parent) sonra: üst eklemin iç grubuna takılır, onunla birlikte döner
+  for (const j of [...c.joints].sort((a, b) => Number(!!a.parent) - Number(!!b.parent))) {
     const outer = new THREE.Group();
     outer.position.copy(j.pivot);
     const inner = new THREE.Group();
@@ -15768,7 +15857,8 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     add(inner, j.glass, GLASS[detail]);
     add(inner, j.detail, DETAIL_MAT[detail]);
     if (j.axis) outer.userData.axis = j.axis;
-    root.add(outer);
+    (j.parent && inners[j.parent] ? inners[j.parent] : root).add(outer);
+    inners[j.name] = inner;
     joints[j.name] = outer;
     if (!j.big && !j.name.startsWith('pervane')) fine.push(outer);
   }
@@ -15807,7 +15897,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     landing.visible = false;
     root.add(landing);
   }
-  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, gear, landing, landingPool, length: c.length, radius: c.radius, base };
+  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, nozzles: c.nozzles, gear, landing, landingPool, length: c.length, radius: c.radius, base };
 }
 
 /** Uçağın kırılabilen parçaları: gövde (burun, kokpit, orta gövde), kuyruk (arka gövde ve kuyruk yüzeyleri), kanatlar. */

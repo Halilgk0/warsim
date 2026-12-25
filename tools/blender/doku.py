@@ -218,6 +218,22 @@ STYLES.update({
     # B-57B: Güneydoğu Asya üç tonu (FS 30219 ten, 34102 orta yeşil, 34079 koyu yeşil), gece taarruzu için siyah alt; ayrım
     # gövde yanının alt üçte birinde (NMUSAF fotoğrafı)
     'b57b': dict(scheme='raf', camo=(0x9B8565, 0x5E6A40, 0x3F4835), camo_w=(0.38, 0.34, 0.28), under=0x222325, demarc=-0.3, ndemarc=-0.25, cell=2.6, walk_both=True),
+    # ---- ABD, 1949–1959 (2026-12-25)
+    # F9F-2
+    'f9f': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, spec=0.55),
+    #
+    # F-84F
+    'f84f': dict(scheme='metal', demarc=-2, spec=0.55),
+    #
+    # A-4B
+    'a4': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
+    #
+    # F-100D
+    'f100': dict(scheme='metal', demarc=-2, spec=0.55),
+    #
+    # F8U-2
+    'f8u': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
+    #
     # Tu-14: Deniz Havacılığında çıplak metal
     'tu14': dict(scheme='metal', demarc=-2, spec=0.55, walk_both=True),
     # Su-9 (1946): deneme uçağı, çıplak metal; dümenler metal
@@ -227,7 +243,8 @@ STYLES.update({
     'kikka': dict(scheme='plain', top=0x2E4034, under=0xA9AD9A, demarc=-0.5, ndemarc=0.05, soft_demarc=True, spec=0.3,
                   le=0xD8A23A, le_span=(0.05, 0.7), le_w=0.05),
 })
-for _k in ('me262', 'he162', 'ar234', 'meteor', 'meteor8', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka', 'su9', 'mig9', 'attacker'):
+for _k in ('me262', 'he162', 'ar234', 'meteor', 'meteor8', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka', 'su9', 'mig9', 'attacker',
+           'f9f', 'f84f', 'a4', 'f100', 'f8u'):
     STYLES[_k]['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
 # F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici
@@ -1580,6 +1597,73 @@ if RK not in LEGACY:
             u_ = (fz1 - z2) / (fz1 - fz0)
             fc = np.where((u_ < 11 / 24)[..., None], lin(0xA8302C), np.where((u_ < 13 / 24)[..., None], lin(0xEEEEE8), lin(0x2B3A64)))
             col = np.where(fm[..., None], fc, col)
+# Boya bölgeleri, metal tonu, ısı rengi ve yazılar (yalnız bunları isteyen uçak; ABD jetleri, 2026-12-25). Solma, kir ve yıpranma üstlerine gelir
+if any(k_ in ST for k_ in ('metal_tone', 'heat', 'zones', 'yazi')):
+    PART2 = {'fus': fus2 & ~fin2, 'fin': fin2, 'wing': down((wing | ail | flp).astype(np.float32)) > 0.5, 'tail': down((tailplane | elev).astype(np.float32)) > 0.5,
+             'nac': nac2, 'all': np.ones_like(fus2)}
+if ST.get('metal_tone'):
+    # Çıplak metal levha levha ayrı alaşım ve cila: her panelin tonu biraz farklı (metal_tone: 0–1), geniş alanlarda hafif sıcak/soğuk kayma
+    mt_ = ST['metal_tone']
+    pn_ = hash3(np.floor(x2 / 0.8).astype(np.int64) + 7, np.floor((y2 + 3) / 0.55).astype(np.int64), np.floor((z2 + 12) / 0.95).astype(np.int64))
+    col *= (1 + 0.34 * mt_ * (pn_ - 0.55))[..., None]
+    wc_ = (fbm(x2 * 0.9 + 3, y2 * 0.9, z2 * 0.5, 3) - 0.5) * mt_
+    col *= np.stack([1 + 0.16 * wc_, 1 + 0.04 * wc_, 1 - 0.14 * wc_], -1).astype(np.float32)
+for h_ in ST.get('heat', ()):
+    # Isıdan renk değiştiren metal (kuyruk, art yakıcı bölgesi): (ön z, arka z, güç[, |x| sınırı]). Arkaya doğru saman, kahve, mor, mavi-gri;
+    # çerçeve hizalarında halka halka, akış yönünde lekeli
+    a_ = np.clip((h_[0] - z2) / (h_[0] - h_[1]), 0, 1)
+    a_ = np.clip(a_ + 0.22 * (fbm(x2 * 2.2, y2 * 2.2, z2 * 1.1 + 9, 3) - 0.5) + 0.06 * np.sin(z2 * 2 * math.pi / 0.42), 0, 1) * (z2 < h_[0])
+    ramp_ = np.stack([lin(c) for c in (0xADB3B8, 0xB3A68A, 0x9A8468, 0x7D6E74, 0x68707F, 0x5F6468)])
+    p_ = a_ * (len(ramp_) - 1)
+    i_ = np.clip(p_.astype(np.int64), 0, len(ramp_) - 2)
+    f_ = (p_ - i_)[..., None]
+    tint_ = ramp_[i_] * (1 - f_) + ramp_[i_ + 1] * f_
+    m_ = np.clip(a_ * 6, 0, 1) * h_[2] * PART2['fus'] * ((np.abs(x2) < h_[3]) if len(h_) > 3 else 1)
+    col = col * (1 - m_[..., None]) + tint_ * m_[..., None]
+for zn in ST.get('zones', ()):
+    # Boya bölgesi: dict(part='fus'|'wing'|'tail' (yatay kuyruk)|'fin'|'nac'|'all', z=(arka, ön), y=(alt, üst), ax=(|x| iç, dış), ny=(en az, en çok), color=0x…,
+    #   mix=1, soft=kenar geçişi (m; 0,004 keskin), le=(veter kesri, iki yüz)): hepsi isteğe bağlı. Eğik kenar: zy=(eğim) ile z sınırları y'ye göre kayar
+    #   (z + zy·y); radom, camın önündeki mat şerit, kırmızı hava girişi dudağı, kuyruk şeritleri, siyah basamak yerleri
+    sf_ = zn.get('soft', 0.004)
+    m_ = PART2[zn.get('part', 'all')].astype(np.float32)
+    zz_ = z2 + zn.get('zy', 0.0) * y2 + zn.get('zx', 0.0) * np.abs(x2)
+    for key_, val_ in (('z', zz_), ('y', y2), ('ax', np.abs(x2)), ('ny', ny2)):
+        if key_ in zn:
+            lo_, hi_ = zn[key_]
+            s2_ = sf_ if key_ != 'ny' else 0.06
+            m_ = m_ * np.clip((val_ - lo_) / s2_ + 0.5, 0, 1) * np.clip((hi_ - val_) / s2_ + 0.5, 0, 1)
+    if 'side' in zn:
+        m_ = m_ * (np.sign(x2) == zn['side'])
+    m_ = (m_ * zn.get('mix', 1.0))[..., None]
+    col = col * (1 - m_) + lin(zn['color']) * m_
+for t_ in ST.get('yazi', ()):
+    # Yazı (tools/blender/yazi.mjs maskesi): dict(png='navy', yer='yan'|'sol'|'sag'|'ust'|'alt', at=(z, y) yanda, (x, z) kanatta, h=harf boyu (m),
+    #   color=0x…, egim=derece, part='fus'|'fin'|'wing'). Yanda iki yüzde de burundan kuyruğa değil, bakana göre soldan sağa okunur;
+    #   'ust' ve 'alt' harflerin tepesi hücum kenarına bakar
+    im_ = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'yazi', t_['png'] + '.png'))
+    im_.colorspace_settings.name = 'Non-Color'
+    W_, H_ = im_.size
+    tex_ = np.array(im_.pixels[:], np.float32).reshape(H_, W_, 4)[..., 0]
+    h_, w_ = t_['h'], t_['h'] * W_ / H_
+    ca_, sa_ = math.cos(math.radians(t_.get('egim', 0))), math.sin(math.radians(t_.get('egim', 0)))
+    yer_ = t_.get('yer', 'yan')
+    jobs_ = []
+    if yer_ in ('yan', 'sol', 'sag'):
+        for sg_ in ((1, -1) if yer_ == 'yan' else (1,) if yer_ == 'sol' else (-1,)):
+            jobs_.append((sg_ * (t_['at'][0] - z2), y2 - t_['at'][1], (nx2 * sg_ > 0.25) & (x2 * sg_ > -0.02) & PART2[t_.get('part', 'fus')]))
+    else:
+        up_ = 1 if yer_ == 'ust' else -1
+        jobs_.append((up_ * (t_['at'][0] - x2), z2 - t_['at'][1], (ny2 * up_ > 0.25) & PART2[t_.get('part', 'wing')]))
+    for du_, dv_, mk_ in jobs_:
+        uu_ = (du_ * ca_ + dv_ * sa_) / w_ + 0.5
+        vv_ = (dv_ * ca_ - du_ * sa_) / h_ + 0.5
+        in_ = mk_ & (uu_ > 0) & (uu_ < 1) & (vv_ > 0) & (vv_ < 1)
+        fx2_, fy2_ = np.clip(uu_ * W_ - 0.5, 0, W_ - 1.001), np.clip(vv_ * H_ - 0.5, 0, H_ - 1.001)
+        ix_, iy_ = fx2_.astype(np.int64), fy2_.astype(np.int64)
+        tx_, ty_ = fx2_ - ix_, fy2_ - iy_
+        s_ = (tex_[iy_, ix_] * (1 - tx_) + tex_[iy_, ix_ + 1] * tx_) * (1 - ty_) + (tex_[iy_ + 1, ix_] * (1 - tx_) + tex_[iy_ + 1, ix_ + 1] * tx_) * ty_
+        s_ = (np.clip((s_ - 0.3) / 0.4, 0, 1) * in_ * t_.get('mix', 0.94))[..., None]
+        col = col * (1 - s_) + lin(t_.get('color', 0x1A1C1E)) * s_
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]

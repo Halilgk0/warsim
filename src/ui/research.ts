@@ -24,18 +24,19 @@ import { lineDone } from '../sim/eras';
 import { NATION_COLOR } from './nationPick';
 
 export type ResearchTab = 'arac' | 'mod' | 'hd';
-/** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler (sonraki nesiller eklenecek). */
-export type ResearchStage = 1 | 2;
+/** Araştırma aşaması: 1 pervaneliler, 2 ilk nesil jetler, 3 ses üstü jetler (yalnız uçağı olan ülkede görünür: stagesOf). */
+export type ResearchStage = 1 | 2 | 3;
 
 export const STAGES: { id: ResearchStage; name: string; years: string }[] = [
   { id: 1, name: L('Pervaneliler', 'Piston aircraft'), years: '1936–1945' },
   { id: 2, name: L('İlk nesil jetler', 'First-generation jets'), years: '1944–1955' },
+  { id: 3, name: L('Ses üstü jetler', 'Supersonic jets'), years: '1955–1965' },
 ];
 
 /** Düğümün aşaması (panonun ülkesinde; ülkesiz panoda ortak ağacınki). */
 export function stageOf(t: TechNode): ResearchStage {
-  if (t.kind === 'aircraft') return (stageIn(t, boardNation) as ResearchStage | undefined) ?? (t.specId && SPECS[t.specId]?.generation.startsWith('J') ? 2 : 1);
-  if (t.kind === 'mod') return t.era >= 3 ? 2 : 1;
+  if (t.kind === 'aircraft') return (stageIn(t, boardNation) as ResearchStage | undefined) ?? (t.specId && SPECS[t.specId]?.generation.startsWith('J') ? (SPECS[t.specId].generation === 'J1' ? 2 : 3) : 1);
+  if (t.kind === 'mod') return t.era >= 4 ? 3 : t.era === 3 ? 2 : 1;
   return 1;
 }
 
@@ -184,17 +185,22 @@ const ORIGIN_SHORT: Record<string, string> = {
   Fransa: L('Fransa', 'France'), Japonya: L('Japonya', 'Japan'), İsveç: L('İsveç', 'Sweden'), İsviçre: L('İsviçre', 'Switz.'),
 };
 
+/** Bu ülkenin panosundaki son aşama (sonraki nesillerin siluetleri orada gösterilir). */
+function lastStage(): ResearchStage {
+  return TECH.some((t) => t.kind === 'aircraft' && !t.future && stageOf(t) === 3 && shown(t)) ? 3 : 2;
+}
+
 function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line: string; y: number; h: number }[]; width: number; height: number } {
-  Y0 = stage === 1 ? 1936 : 1942;
-  Y1 = stage === 1 ? 1945 : 1953;
+  Y0 = stage === 1 ? 1936 : stage === 2 ? 1942 : 1953;
+  Y1 = stage === 1 ? 1945 : stage === 2 ? 1953 : 1960;
   const inStage = TECH.filter((t) => t.kind === 'aircraft' && !t.future && stageOf(t) === stage && shown(t));
   // Yıl ekseni aşamanın en geç uçağına dek uzar (F-86F-40 1955: kart çizelgenin sağından taşıyordu)
   Y1 = Math.max(Y1, ...inStage.map((t) => SPECS[t.specId!]?.year ?? 0));
   // Ülke panosu ülkenin ilk uçağından bir yıl önce başlar (Japonya 1940, ABD 1941: soldaki yıllar boş kalıyordu)
   if (boardOrigin && stage === 1 && inStage.length) Y0 = Math.max(Y0, Math.min(...inStage.map((t) => SPECS[t.specId!].year)) - 1);
   // 2. aşamada önceki aşamadan gelen öncüller şeridin başında soluk gösterilir (soy devamlılığı)
-  const prev = stage === 2
-    ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) === 1 && inStage.some((j) => reqsOf(j).includes(t.id)))
+  const prev = stage >= 2
+    ? TECH.filter((t) => t.kind === 'aircraft' && stageOf(t) < stage && inStage.some((j) => reqsOf(j).includes(t.id)))
     : [];
   const nodes = [...prev, ...inStage];
   // Kartın yeri yıl sütunu. Erken erişimde (ülke yolları) ardıl öncülünün sağında durur, öncül başka şeritte olsa da
@@ -241,7 +247,7 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
       rows += rowsEnd.length;
     }
     // Ülkenin bu aşamada uçağı olmayan şeridi çizilmez (İngiltere'nin pike, SSCB'nin ağır avcı şeridi)
-    if (!list.length && (stage === 2 || boardOrigin)) continue;
+    if (!list.length && (stage >= 2 || boardOrigin)) continue;
     const h = Math.max(1, rows) * (CH + 8) + 12;
     lanes.push({ line, y, h });
     y += h;
@@ -257,7 +263,9 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
   // Dönem şeritleri ve yıl ekseni
   const eras: [number, number, string][] = stage === 1
     ? [[Y0, 1941.5, L('Erken pervaneli', 'Early piston')], [1941.5, Y1 + 1, L('Gelişmiş pervaneli', 'Late piston')]]
-    : [[Y0, 1944, L('Önceki aşamadan', 'From the previous stage')], [1944, Y1 + 1, L('İlk jetler', 'First jets')]];
+    : stage === 2
+      ? [[Y0, 1944, L('Önceki aşamadan', 'From the previous stage')], [1944, Y1 + 1, L('İlk jetler', 'First jets')]]
+      : [[Y0, 1955, L('Önceki aşamadan', 'From the previous stage')], [1955, Y1 + 1, L('Ses üstü ve füzeler', 'Supersonic and missiles')]];
   const bands = eras.map(([a, b, n], i) =>
     `<rect x="${yx(a)}" y="0" width="${yx(b) - yx(a)}" height="${height}" class="era e${i}"/><text x="${yx(a) + 8}" y="14" class="era-t">${n}</text>`).join('');
   let ticks = '';
@@ -310,7 +318,7 @@ function timeline(r: Research, sel: string | null, stage: ResearchStage): string
       <svg width="100%" height="${height}">${LANE_DEFS}${laneSvg}${bands}${ticks}${links}</svg>
       ${laneLabels}${chips}
     </div></div>
-    ${stage === 2 ? `<div class="fut-row"><span class="muted small">${L('Sonraki nesiller — radar ve füzeler:', 'Later generations — radar and missiles:')}</span>${future}</div>` : ''}`;
+    ${stage === lastStage() ? `<div class="fut-row"><span class="muted small">${L('Sonraki nesiller:', 'Later generations:')}</span>${future}</div>` : ''}`;
 }
 
 function statLine(label: string, v: string, delta: number | null, unit: string, better: 'up' | 'down' = 'up'): string {
@@ -407,7 +415,7 @@ function actionRow(r: Research, t: TechNode, st: NodeState, w: World, specId?: s
 
 function modTable(r: Research, sel: string | null, stage: ResearchStage): string {
   const cats: ModCategory[] = ['motor', 'govde', 'silah', 'nisan', 'menzil'];
-  const eras: Era[] = stage === 1 ? [1, 2] : [3];
+  const eras: Era[] = stage === 1 ? [1, 2] : stage === 2 ? [3] : [4];
   const head = `<div class="mt-h"></div>${eras.map((e) => `<div class="mt-h">${esc(ERA_NAMES[e])}</div>`).join('')}`;
   const rows = cats.map((c) => {
     const cells = eras.map((e) => TECH.filter((t) => t.kind === 'mod' && t.era === e && t.cat === c && shown(t)));
@@ -420,8 +428,10 @@ function modTable(r: Research, sel: string | null, stage: ResearchStage): string
 
 /** Aşamalar arası geçiş (sayfa altı). */
 function stageNav(r: Research, stage: ResearchStage, kind: 'aircraft' | 'mod'): string {
-  return `<div class="stage-nav">${STAGES.map((s) => {
-    const nodes = TECH.filter((t) => t.kind === kind && !t.future && stageOf(t) === s.id && shown(t));
+  // Ses üstü aşama yalnız o döneme uçağı ya da mühendisliği olan ülkede
+  const nodesOf = (id: ResearchStage) => TECH.filter((t) => t.kind === kind && !t.future && stageOf(t) === id && shown(t));
+  return `<div class="stage-nav">${STAGES.filter((s) => s.id < 3 || nodesOf(s.id).length).map((s) => {
+    const nodes = nodesOf(s.id);
     const done = nodes.filter((t) => r.done.has(t.id)).length;
     return `<button class="${s.id === stage ? 'active' : ''}" data-act="rstage" data-v="${s.id}">
       <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${s.years} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;

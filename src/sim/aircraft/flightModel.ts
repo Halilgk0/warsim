@@ -218,6 +218,16 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f86f' || spec.id === 'f86f40') return 1.72;
   if (spec.id === 'f84g') return 1.62;
   if (spec.id === 'f80c') return 1.45;
+  // ABD, 1949–1959 (2026-12-25): model ekseninden tekerlerin altına
+  if (spec.id === 'f9f2') return 1.5;
+  // F-84F
+  if (spec.id === 'f84f') return 1.75;
+  // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
+  if (spec.id === 'a4b') return 2.05;
+  // F-100D
+  if (spec.id === 'f100d') return 1.85;
+  // F8U-2
+  if (spec.id === 'f8u2') return 1.75;
   if (spec.id === 'me262' || spec.id === 'me262u4') return 1.88;
   // Kikka: yan görüntülerde gövde ekseni yerden 1,48 m (burun tekeri 0,4 m)
   if (spec.id === 'kikka') return 1.48;

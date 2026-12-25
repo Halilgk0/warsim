@@ -27,6 +27,11 @@ for (const [id, [target, lapse]] of Object.entries(CEILINGS)) {
     continue;
   }
   const now = ceilingOf(deriveSpec(def));
+  // Art yakıcılı ses üstü uçakta üs tavanı belirlemez (aero.ts jetAlt): yalnız bilgi
+  if (def.cd0) {
+    rows.push({ id, hedef: target, tablodaki: lapse, tavan: Math.round(now), bulunan: lapse, sonra: Math.round(now), sinir: 'elle' });
+    continue;
+  }
   // Büyük üs = daha alçak tavan
   let lo = 0.4;
   let hi = 3.5;

@@ -793,6 +793,31 @@ export const NATION_NODES: NationNode[] = [
     effect: L('R-3350 +%12 güç (B-29, AD-4)', 'R-3350 +12% power (B-29, AD-4)'),
     fx: { apply: radialP(1.12), applies: eng(/R-3350/) },
   }),
+  // Ses üstü dönem (2026-12-25). Kimlikler ülkesiz (j2_*): öteki ülkelerin ses üstü uçakları gelince ortak düğüme çevrilebilir
+  node({
+    id: 'j2_ab', nation: 'us', era: 4, cat: 'motor', time: 280, requires: ['j_axial', 'j_nene'],
+    name: L('Art yakıcı (Pratt & Whitney J57)', 'Afterburner (Pratt & Whitney J57)'),
+    desc: L('Türbinden çıkan sıcak gaza yeniden yakıt püskürtülür ve yanar: J57’nin itkisi 4,6 tondan 7,3 tona çıkar, yakıt ise birkaç kat hızlı biter. Yanarken egzoz lülesi genişler. İki milli J57 ile YF-100A 25 Mayıs 1953’te daha ilk uçuşunda ses hızını aştı.',
+      'Fuel is sprayed into the hot gas behind the turbine and burned again: the J57’s thrust rises from 4.6 to 7.3 tonnes, but fuel drains several times faster. The exhaust nozzle opens wider while it burns. With the twin-spool J57 the YF-100A broke the sound barrier on its very first flight, on 25 May 1953.'),
+    effect: L('Ses üstü avcılar: F-100D, F8U-2', 'Supersonic fighters: F-100D, F8U-2'),
+    fx: { apply: () => {}, applies: (s) => !!s.engine.abKn },
+  }),
+  node({
+    id: 'j2_arearule', nation: 'us', era: 4, cat: 'govde', time: 240, requires: ['j_swept'],
+    name: L('Alan kuralı', 'Area rule'),
+    desc: L('NACA’dan Richard Whitcomb’un 1952’de bulduğu kural: uçağın kesit alanı burundan kuyruğa yumuşak değişirse ses hızı yakınındaki sürükleme çok azalır. Gövde kanadın geldiği yerde daraltılır; Crusader böyle çizildi.',
+      'The rule found by NACA’s Richard Whitcomb in 1952: when an aircraft’s cross-section changes smoothly from nose to tail, drag near the speed of sound falls sharply. The fuselage is pinched in where the wing joins it; the Crusader was drawn this way.'),
+    effect: L('F8U-2', 'F8U-2'),
+    fx: { apply: () => {}, applies: (s) => s.supersonic },
+  }),
+  node({
+    id: 'j2_ir', nation: 'us', era: 4, cat: 'silah', time: 300, requires: ['j_radarsight'],
+    name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
+    desc: L('Donanmanın China Lake merkezinde geliştirilen ısı güdümlü füze (1956). Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
+      'The heat-seeking missile developed at the Navy’s China Lake centre (1956). Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
+    effect: L('AIM-9B: F-100D, F8U-2, A-4B', 'AIM-9B: F-100D, F8U-2, A-4B'),
+    fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
+  }),
   node({
     id: 'us_aps13', nation: 'us', era: 2, cat: 'nisan', time: 110, requires: ['n_reflector'],
     name: L('AN/APS-13 kuyruk uyarı radarı', 'AN/APS-13 tail-warning radar'),

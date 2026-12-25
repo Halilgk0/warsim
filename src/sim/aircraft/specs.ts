@@ -49,7 +49,7 @@ export const GENERATIONS: GenerationInfo[] = [
     tech: EN ? ['Turbojet', 'Swept wing', 'Radar-ranging gunsight', 'Ejection seat'] : ['Turbojet', 'Ok kanat', 'Radar telemetreli nişangâh', 'Fırlatma koltuğu'],
   },
   {
-    id: 'J2', label: 'J2', name: L('2. nesil jet', '2nd-gen jet'), era: '1955–1965', playable: false,
+    id: 'J2', label: 'J2', name: L('2. nesil jet', '2nd-gen jet'), era: '1955–1965', playable: true,
     summary: L('Süpersonik hız, ilk ısı güdümlü füzeler (yalnız arka sektör), basit menzil radarı.',
       'Supersonic speed, the first heat-seeking missiles (rear aspect only), a simple ranging radar.'),
     tech: EN ? ['Afterburner', 'IR missile (rear aspect)', 'Ranging radar'] : ['Art yakıcı', 'IR füze (arka sektör)', 'Menzil radarı'],
@@ -141,6 +141,49 @@ export interface RocketDef {
   mass: number;
 }
 
+/**
+ * Güdümlü füze (havadan havaya). Hareketi world.ts updateMissiles, atış kararı ai/missiles.ts: motor yandıkça hızlanır, sonra süzülür;
+ * oransal güdümle döner, dönüş yeteneği hızının karesiyle ve hava yoğunluğuyla azalır.
+ */
+export interface MissileDef {
+  name: string;
+  /** Arayıcı: ısı (yalnız sıcak egzoz). */
+  seeker: 'ir';
+  /** Boy, çap, kanat açıklığı (m; çizim). */
+  length: number;
+  dia: number;
+  span: number;
+  /** Atış kütlesi ve içindeki yakıt (kg). */
+  mass: number;
+  propellant: number;
+  /** İtki (N) ve yanma süresi (s). */
+  thrust: number;
+  burn: number;
+  /** Sıfır kaldırma sürükleme alanı (m², ses üstünde). */
+  cdA: number;
+  /** Deniz seviyesinde Mach 2'de azami dönüş (g). */
+  nMax: number;
+  /** Arayıcının görüş açısı (tam, °), dönebildiği açı (°, gövdeden) ve takip hızı (°/s). */
+  fov: number;
+  gimbal: number;
+  track: number;
+  /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden). */
+  aspect: number;
+  /** En yakın ve en uzak atış mesafesi (m, deniz seviyesinde, arkadan). */
+  rangeMin: number;
+  rangeMax: number;
+  /** Oransal güdüm katsayısı, güdümün başlama gecikmesi (s), ömrü (s). */
+  navGain: number;
+  guideDelay: number;
+  life: number;
+  /** Yakınlık tapası (m), parça yarıçapı (m) ve merkezdeki hasar. */
+  fuse: number;
+  blastRadius: number;
+  damage: number;
+  /** Atış anında izin verilen yük katsayısı (g). */
+  launchG: number;
+}
+
 /** Bir askı noktasına takılan yük: askı başına n adet (çift askıda toplam 2n). */
 export interface Placement {
   hp: string;
@@ -164,6 +207,7 @@ export interface Loadout {
   /** En ağır tek bomba (kg). */
   maxBombKg: number;
   rocketCount: number;
+  missileCount: number;
   /** Atılabilir tanklardaki yakıt (kg). */
   tankFuel: number;
   /** Top gondollarının silahları. */
@@ -334,6 +378,8 @@ export interface AircraftSpec {
    * yüksek; tutunmadan önce sarsıntıyla uyaran, uysal uçak (Spitfire, Hurricane, Hellcat) düşük.
    */
   spinProne: number;
+  /** Düz uçuşta (art yakıcıyla) ses hızını aşar: pilot Mach duvarında frenlemez, dalış sınırı Mach 1,3. */
+  supersonic: boolean;
 
   // --- Türetilmiş performans
   /** Azami hız (gerçek, m/s) ve irtifası. */
@@ -428,6 +474,12 @@ const GT: Record<string, GunType> = {
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
   // M39: beş hazneli döner toplu (revolver) 20 mm; dakikada ~1500 mermi, namlu çıkış hızı 1030 m/s (B-57B, F-86H)
   m39: { name: '20 mm M39', caliber: 'cannon', rpm: 1500, dmg: 5.5, mv: 1030, disp: 0.014, range: 800 },
+  // AN/M3: Hispano'nun ABD'de hızlandırılmış türevi (20 × 110 mm), dakikada ~800 atış (F9F-2, AD-4)
+  anm3: { name: '20 mm AN/M3', caliber: 'cannon', rpm: 800, dmg: 5.5, mv: 840, disp: 0.015, range: 750 },
+  // Colt Mk 12: donanmanın 20 × 110 mm USN fişekli topu; hafif mermi, ~1.010 m/sn, dakikada ~1.000 atış; titreşimle dağılımı geniş (A-4, F-8)
+  mk12: { name: '20 mm Mk 12', caliber: 'cannon', rpm: 1000, dmg: 5.2, mv: 1010, disp: 0.018, range: 780 },
+  // .50 AN/M3: M2'nin dakikada 1.200 atışa çıkarılmış hava sürümü (F-84F)
+  m3: { name: '12,7 mm AN/M3', caliber: 'heavy', rpm: 1200, dmg: 1.4, mv: 870, disp: 0.016, range: 750 },
   // Vickers K (Vickers G.O.): gözcünün el tüfeği, 100 mermilik tavalar
   vgo: { name: '7,7 mm Vickers K', caliber: 'small', rpm: 1000, dmg: 0.62, mv: 745, disp: 0.021, range: 550 },
   mk108: { name: '30 mm MK 108', caliber: 'cannon', rpm: 650, dmg: 22, mv: 540, disp: 0.02, range: 450 },
@@ -561,6 +613,11 @@ interface AircraftDef {
   dive?: DiveProfile;
   buildTime: number;
   cruiseAlt: number;
+  /**
+   * Belgelenen sıfır kaldırma sürüklemesi (Loftin, NASA SP-468). Yalnız düz uçuşta ses hızını aşan uçakta verilir: Cd0 tabloda kalır,
+   * azami hız (art yakıcıyla) dalga sürüklemesinin tepesiyle (cdWave) tutturulur; dalış sınırı da ses üstüne çıkar.
+   */
+  cd0?: number;
   /** Kalibrasyon: bilinen azami hız ve irtifası. */
   vmaxKmh: number;
   vmaxAlt: number;
@@ -2270,6 +2327,71 @@ const DEFS: AircraftDef[] = [
     loadouts: [bombs('fab250x12', '12 × FAB-250', BOMBS.b250, 12, 0)],
     buildTime: 400, cruiseAlt: 9000, vmaxKmh: 845, vmaxAlt: 5000,
   },
+  // ============================================================ ABD: Kore'den ses üstüne (2026-12-25)
+  {
+    // F9F-2 (NHHC; weaponsandwarfare): boş 9.303 lb, kalkış 14.235 lb (gövde yakıtıyla 683 galon), kanat uçlarında atılamayan 2 × 120 galon;
+    // deniz seviyesinde 575 mph, tırmanış 5.140 ft/dk, tavan 44.600 ft. J42 (lisanslı Nene) 5.000 lbf kuru; su püskürtmesi yalnız kalkışta.
+    id: 'f9f2', name: 'Grumman F9F-2 Panther', abbr: 'F9F-2', origin: 'ABD', year: 1949,
+    generation: 'J1', role: 'fighter', model: 'f9f',
+    description: 'ABD Donanması’nın Kore’deki asıl jeti: düz kanatlı ve sağlam, kanat uçlarında sabit yakıt tankları var. Burnundaki dört 20 mm top ağır vurur, bomba ve roketle de işini görür; ok kanatlı rakiplerine hızda ve tırmanışta yetişemez.',
+    hp: 190, armor: 0.12, crew: 1, engine: jet('Pratt & Whitney J42-P-8', 22.2, { spool: 6, tsfc: 0.106 }),
+    massEmpty: 4600, fuelKg: 2510, wingArea: 23.2, span: 11.58, clMax: 1.55, oswald: 0.78, mcrit: 0.72, mdd: 0.77, cdWave: 0.1, machTuck: 0.4, vneKmh: 980, nMax: 7.5,
+    roll: [130, 480, 700], tactic: 'turn', tailDragger: false, rearView: 0.6, gOnset: 7,
+    guns: [gun('anm3', 4, 190, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 230, cruiseAlt: 9000, vmaxKmh: 925, vmaxAlt: 0,
+  },
+  {
+    // F-84F (Wikipedia; Planes of Fame): boş 13.830 lb, iç yakıt ~847 galon, deniz seviyesinde 695 mph, 20.000 ft'te 658 mph, tırmanış 8.200 ft/dk,
+    // tavan 46.000 ft. J65-W-3 (lisanslı Sapphire) 7.220 lbf. Dört makineli burunda, ikisi kanat köklerinde (1.800 mermi).
+    id: 'f84f', name: 'Republic F-84F Thunderstreak', abbr: 'F-84F', origin: 'ABD', year: 1954,
+    generation: 'J1', role: 'fighter', model: 'f84f',
+    description: 'Thunderjet’in ok kanatlı halefi: altı makineli tüfek ve kanat altında 2.700 kg’a kadar yük. Alçakta ve dalışta çok hızlıdır; ağır olduğu için geniş döner ve uzun kalkar.',
+    hp: 200, armor: 0.12, crew: 1, engine: jet('Wright J65-W-3', 32.1, { spool: 5, tsfc: 0.094 }),
+    massEmpty: 6650, fuelKg: 2520, wingArea: 30.2, span: 10.25, clMax: 1.25, oswald: 0.75, mcrit: 0.88, mdd: 0.905, cdWave: 0.055, machTuck: 0.12, vneKmh: 1200, nMax: 8,
+    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5,
+    guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.95)], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0,
+  },
+  {
+    // A-4B (aero-web; skyhawk.org; Pima): boş 9.853 lb, iç yakıt 810 galon, 664 mph, tırmanış ~8.440 ft/dk, tavan 47.900 ft. J65-W-16A 7.700 lbf.
+    // Kanat köklerinde iki Mk 12, namlu başına 100 mermi. 1956'dan başlayarak Sidewinder'la da uçtu (VA-42 tarihçesi; Wikipedia).
+    id: 'a4b', name: 'Douglas A-4B Skyhawk', abbr: 'A-4B', origin: 'ABD', year: 1957,
+    generation: 'J2', role: 'attacker', model: 'a4',
+    description: 'Ed Heinemann’ın küçük, hafif taarruz jeti: boş ağırlığının yarısı kadar bomba taşır ve çok çabuk yuvarlanır. İki 20 mm topu var, gerekince iki Sidewinder da alır; art yakıcısı yoktur, ses hızının altında uçar.',
+    hp: 165, armor: 0.12, crew: 1, engine: jet('Wright J65-W-16A', 34.3, { spool: 5, tsfc: 0.094 }),
+    massEmpty: 4720, fuelKg: 2400, wingArea: 24.2, span: 8.38, clMax: 1.35, oswald: 0.75, mcrit: 0.85, mdd: 0.875, cdWave: 0.07, machTuck: 0.2, vneKmh: 1150, nMax: 7,
+    roll: [260, 520, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8,
+    guns: [gun('mk12', 2, 100, 'wing', 0.7)], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 250, cruiseAlt: 9500, vmaxKmh: 1069, vmaxAlt: 0,
+  },
+  {
+    // F-100D (Wikipedia, Loftin NASA SP-468; NMUSAF; Planes of Fame): boş 21.000 lb, iç yakıt 1.190 galon, azami 924 mph (Mach 1,4), tırmanış 21.500 ft/dk,
+    // tavan 50.000 ft, Cd0 0,0130. J57-P-21A 10.200 lbf, art yakıcıyla 16.000. Dört M39, namlu başına 200 mermi.
+    id: 'f100d', name: 'North American F-100D Super Sabre', abbr: 'F-100D', origin: 'ABD', year: 1956,
+    generation: 'J2', role: 'fighter', model: 'f100',
+    description: 'Düz uçuşta ses hızını aşan ilk ABD avcısının avcı-bombardıman sürümü. Art yakıcısı itkiyi yarıdan fazla artırır ama yakıtı hızla bitirir. Dört 20 mm M39 topu ve dört Sidewinder ısı güdümlü füzesi var; alçak hızda ağır ve affetmezdir.',
+    hp: 215, armor: 0.12, crew: 1, engine: jet('Pratt & Whitney J57-P-21A', 45.4, { abKn: 71.2, spool: 5, tsfc: 0.08 }),
+    massEmpty: 9900, fuelKg: 3530, wingArea: 37.2, span: 11.81, clMax: 1.12, oswald: 0.72, mcrit: 0.89, mdd: 0.92, machTuck: 0.05, vneKmh: 1300, nMax: 7.3,
+    roll: [200, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8,
+    guns: [gun('m39', 4, 200, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 1000 },
+    buildTime: 320, cruiseAlt: 10500, cd0: 0.013, vmaxKmh: 1487, vmaxAlt: 10700,
+  },
+  {
+    // F8U-2 / F-8C (vought.org; Loftin): boş 18.950 lb, iç yakıt 1.348 galon, azami 960 knot (1.105 mph), tırmanış ~27.200 ft/dk, tavan 58.000 ft, Cd0 0,0133.
+    // J57-P-16 10.700 lbf, art yakıcıyla 16.900. Dört Mk 12, namlu başına 144 mermi; gövde yanlarında Y askılarla dört Sidewinder.
+    id: 'f8u2', name: 'Vought F8U-2 Crusader', abbr: 'F8U-2', origin: 'ABD', year: 1959,
+    generation: 'J2', role: 'fighter', model: 'f8u',
+    description: 'Uçak gemilerinin ses üstü avcısı: iniş ve kalkışta bütün kanadı yukarı kalkar. Art yakıcıyla saatte 1.770 km’yi aşar, çok hızlı tırmanır. Dört 20 mm topu ve gövde yanlarında dört Sidewinder ısı güdümlü füzesi taşır.',
+    hp: 205, armor: 0.1, crew: 1, engine: jet('Pratt & Whitney J57-P-16', 47.6, { abKn: 75.2, spool: 5, tsfc: 0.08 }),
+    massEmpty: 8950, fuelKg: 4000, wingArea: 34.8, span: 10.72, clMax: 1.2, oswald: 0.8, mcrit: 0.9, mdd: 0.93, machTuck: 0.05, vneKmh: 1300, nMax: 7,
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8,
+    guns: [gun('mk12', 4, 144, 'nose')], loadouts: [STD],
+    buildTime: 330, cruiseAlt: 11000, cd0: 0.0133, vmaxKmh: 1778, vmaxAlt: 10700,
+  },
   // ============================================================ Sonraki aşama (radar ve füze)
   {
     id: 'mig21', name: 'Mikoyan-Gurevich MiG-21F-13', abbr: 'MiG-21F', origin: 'Sovyetler Birliği', year: 1960,
@@ -2386,6 +2508,8 @@ const SPIN_PRONE: Record<string, number> = {
   mig15: 2.4, mig15ddr: 2.4, i16: 1.8, mig3: 1.5, lagg3: 1.4, yak9p: 1.1, su9: 1.2, fw190a5: 1.6, fw190d9: 1.4, p51d: 1.2, p38j: 0.8, yak3: 1.1, la7: 1.1, me262: 1.2, me262u4: 1.2, he162: 1.6,
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, spitfire14: 0.6, hurricane1: 0.6, seahurricane1c: 0.6, f6f5: 0.6, a6m2: 0.7, f4f4: 0.6, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, meteor8: 0.8, attacker: 0.8, vampire: 0.8, f80c: 0.9,
+  // F-100: "adverse yaw" ve Sabre dansı (alçak hızda affetmez); Panther ve Skyhawk uysal
+  f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2397,6 +2521,7 @@ const LENGTHS: Record<string, number> = {
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
+  f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
 };
 
 /**
@@ -2415,6 +2540,9 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   f8f: [11800, 1.46], f4u4: [12650, 1.19], ki45: [10000, 1.72], j2m3: [11700, 1.08], ki102: [10000, 1.46],
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
+  f9f2: [13600, 0.86], f84f: [14000, 0.86], a4b: [14600, 0.83],
+  // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
+  f100d: [15240, 0.85], f8u2: [17680, 0.6],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {
@@ -2424,13 +2552,13 @@ function derive(dd: AircraftDef): AircraftSpec {
     model: dd.model, description: EN ? DESC_EN[dd.id] ?? dd.description : dd.description, hp: dd.hp, size: Math.max(4.5, dd.span * 0.48), length: LENGTHS[dd.id] ?? dd.span * 0.85, armor: dd.armor,
     crew: dd.crew, engines: dd.engine.count, engine: dd.engine, massEmpty: dd.massEmpty, fuelKg: dd.fuelKg,
     wingArea: dd.wingArea, span: dd.span, clMax: dd.clMax, oswald: dd.oswald ?? 0.8, cd0: 0.02,
-    cdWave: dd.cdWave ?? 0.12, mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
+    cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
     rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
-    family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1,
+    family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,
     vMax: 0, vMaxAlt: dd.vmaxAlt, vMaxSL: 0, vStall: 0, vDive: 0, nSustain: 0, thrust: 0, climbRate: 0, ceiling: 0,
     cruiseSpeed: 0, cruiseThrottle: 0, cruiseFlow: 0, fuelMinutes: 0, turnTime: 0, turnSpeed: 0,
     perf: { alt: [], vmax: [], climb: [] },
@@ -2453,7 +2581,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     const q = 0.5 * RHO0 * sigma(h) * v * v;
     const CL = (m * G) / (q * s.wingArea);
     const cd0 = T / (q * s.wingArea) - inducedK(s) * CL * CL - waveCd(s, v / soundSpeed(h));
-    s.cd0 = clamp(cd0, 0.007, 0.09);
+    s.cd0 = dd.cd0 ?? clamp(cd0, 0.007, 0.09);
     // Belgelenen azami hız, uçağın en hızlı olduğu irtifadaki hızdır. Belgelenen irtifa kritik irtifanın biraz
     // üstündeyse (hücum havası etkisi) ya da jet itkisi irtifayla dik düşüyorsa tepe başka irtifaya kayıp belgeleneni
     // aşabilir: çevredeki irtifalarda tepe hız belgelenene eşitlenene dek Cd0 düzeltilir (pervanelide güç sınırlı,
@@ -2463,11 +2591,26 @@ function derive(dd: AircraftDef): AircraftSpec {
     const alts = [0];
     for (let a = Math.max(500, crit - 1000); a <= top; a += 500) alts.push(a);
     const k = s.engine.kind === 'jet' ? 2 : 3;
-    for (let i = 0; i < 6; i++) {
+    const peakOf = (): number => {
       let peak = 0;
       for (const a of alts) peak = Math.max(peak, levelSpeedNear(s, a, m, st, v));
-      if (Math.abs(peak / v - 1) < 0.002) break;
-      s.cd0 = clamp(s.cd0 * dm.pow(peak / v, k), 0.007, 0.09);
+      return peak;
+    };
+    if (dd.cd0) {
+      // Ses üstü uçakta Cd0 belgeden: tepe hızı belgelenene eşitleyen dalga sürüklemesi tepesi (cdWave) ikiye bölerek bulunur
+      let lo = 0.004;
+      let hi = 0.08;
+      for (let i = 0; i < 14; i++) {
+        s.cdWave = (lo + hi) / 2;
+        if (peakOf() > v) lo = s.cdWave;
+        else hi = s.cdWave;
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const peak = peakOf();
+        if (Math.abs(peak / v - 1) < 0.002) break;
+        s.cd0 = clamp(s.cd0 * dm.pow(peak / v, k), 0.007, 0.09);
+      }
     }
   }
   for (let h = 0; h <= 16000; h += 500) {
@@ -2523,8 +2666,8 @@ function derive(dd: AircraftDef): AircraftSpec {
   s.cruiseSpeed = vc > 0 ? vc : s.vMax * 0.75;
   s.cruiseFlow = fuelFlowAt(s, cruiseAlt, state(s.cruiseThrottle, false), BASE_MODS);
   s.fuelMinutes = s.fuelKg / Math.max(s.cruiseFlow, 1e-4) / 60;
-  // Dalış sınırı: Vne (3000 m'de gerçek hız) ya da sıkışma
-  s.vDive = Math.min(s.vne / Math.sqrt(sigma(3000)), (s.mcrit + 0.12) * soundSpeed(3000));
+  // Dalış sınırı: Vne (3000 m'de gerçek hız) ya da sıkışma (düz uçuşta ses hızını aşan uçakta Mach 1,3)
+  s.vDive = Math.min(s.vne / Math.sqrt(sigma(3000)), (dd.cd0 ? 1.3 : s.mcrit + 0.12) * soundSpeed(3000));
   return s;
 }
 

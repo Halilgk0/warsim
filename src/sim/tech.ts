@@ -65,7 +65,7 @@ export const ERA_NAMES: Record<Era, string> = {
   1: L('Erken pervaneli dönem · 1936–1941', 'Early piston era · 1936–1941'),
   2: L('Gelişmiş pervaneli dönem · 1941–1945', 'Late piston era · 1941–1945'),
   3: L('İlk jetler · 1944–1955', 'First jets · 1944–1955'),
-  4: L('Sonraki aşama · radar ve füze', 'Next stage · radar and missiles'),
+  4: L('Ses üstü ve füzeler · 1955–1965', 'Supersonic and missiles · 1955–1965'),
 };
 
 export const CAT_NAMES: Record<ModCategory, string> = {
@@ -91,7 +91,7 @@ export const LINE_ORDER: AircraftLine[] = ['hafif', 'enerji', 'agir', 'taarruz',
 
 export const RANK_NAMES: Record<number, string> = {
   1: 'I · 1936–40', 2: 'II · 1940–42', 3: 'III · 1942–44', 4: 'IV · 1944–45', 5: L('V · ilk jetler', 'V · first jets'), 6: L('VI · ok kanat', 'VI · swept wing'),
-  7: L('Sonraki aşama', 'Next stage'),
+  7: L('VII · ses üstü', 'VII · supersonic'), 8: L('Sonraki aşama', 'Next stage'),
 };
 
 export const AA_GROUP_NAMES: Record<AAGroup, string> = {
@@ -370,11 +370,20 @@ export const TECH: TechNode[] = [
   ac('ar234c3', 'bombardiman', 5, 300, ['ac_ar234']),
   ac('b57b', 'bombardiman', 6, 340, ['ac_canberra', 'j_axial']),
   ac('tu14', 'bombardiman', 6, 340, ['ac_il28']),
-  ac('f15a', 'hafif', 7, 0, ['future'], { future: true }),
-  ac('f22a', 'hafif', 7, 0, ['future'], { future: true }),
-  ac('mig21', 'enerji', 7, 0, ['future'], { future: true }),
-  ac('rafale', 'enerji', 7, 0, ['future'], { future: true }),
-  ac('f4e', 'agir', 7, 0, ['future'], { future: true }),
+  // ABD'nin Kore'den ses üstüne giden uçakları (2026-12-25). Yol: donanma F8F → F9F-2 → F8U-2, hava kuvvetleri F-84G → F-84F ve F-86F → F-100D,
+  // taarruz AD-4 → A-4B (PATH_PARENT). Füze ve art yakıcı düğümleri nationTech.ts'te (j2_*)
+  ...fresh([
+    ac('f9f2', 'hafif', 5, 250, ['j_centrifugal']),
+    ac('f84f', 'agir', 6, 320, ['j_axial', 'j_swept']),
+    ac('f100d', 'enerji', 7, 400, ['j_swept', 'j2_ab']),
+    ac('a4b', 'taarruz', 7, 360, ['j_axial', 'j_swept']),
+    ac('f8u2', 'hafif', 7, 420, ['j2_ab', 'j2_arearule']),
+  ]),
+  ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
+  ac('f22a', 'hafif', 8, 0, ['future'], { future: true }),
+  ac('mig21', 'enerji', 8, 0, ['future'], { future: true }),
+  ac('rafale', 'enerji', 8, 0, ['future'], { future: true }),
+  ac('f4e', 'agir', 8, 0, ['future'], { future: true }),
 
   // ================================================================ Hava savunma
   { id: 'hd_20', name: '2 cm Flak 38', kind: 'aa', era: 1, group: 'silah', tier: 1, time: 80, requires: [],
@@ -556,6 +565,8 @@ export const PATH_PARENT: Record<string, string> = {
   ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
   ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito', ac_halifax3: 'ac_blenheim',
   ac_b25j: 'ac_sbd3', ac_b17g: 'ac_b25j', ac_b29: 'ac_b17g',
+  // Panther araya girince F-86F'nin öncülü değişmesin; donanma ve hava kuvvetleri kendi soyunda ilerler (2026-12-25)
+  ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_ad4', ac_f8u2: 'ac_f9f2',
 };
 
 function nationPaths(list: TechNode[]): void {

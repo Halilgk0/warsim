@@ -6,7 +6,7 @@
 //
 // Bu modül specs.ts'ten yalnız tür alır (döngüsel bağımlılık olmasın); specs.ts türetmede buradaki tabloları kullanır.
 
-import type { AircraftSpec, BombDef, GunSpec, Loadout, Placement, RocketDef } from './specs';
+import type { AircraftSpec, BombDef, GunSpec, Loadout, MissileDef, Placement, RocketDef } from './specs';
 import { L, terms } from '../../i18n';
 import * as dm from '../dmath';
 
@@ -43,6 +43,9 @@ export const storeName = terms([
   ['Orta tank', 'Medium tank'],
   ['Büyük tank', 'Large tank'],
   ['Jet tankı', 'Jet tank'],
+  ['Büyük jet tankı', 'Large jet tank'],
+  ['Gövde yanı rayları', 'Fuselage side rails'],
+  ['iki tank', 'two tanks'],
   ['gövde tankı', 'belly tank'],
   ['uç tankları', 'tip tanks'],
   ['Avcı-bombardıman', 'Fighter-bomber'],
@@ -70,9 +73,10 @@ export const storeName = terms([
   ['Standart', 'Standard'],
 ]);
 
-export type StoreKind = 'bomb' | 'rocket' | 'tank' | 'gunpod';
+export type StoreKind = 'bomb' | 'rocket' | 'tank' | 'gunpod' | 'missile';
 export type Family = 'de' | 'uk' | 'us' | 'su' | 'fr' | 'jp';
-export type HardpointKind = 'center' | 'wing' | 'rail' | 'bay' | 'tip';
+/** cheek: gövdenin iki yanında, burnun arkasındaki raylar (F-8'in Y askıları). */
+export type HardpointKind = 'center' | 'wing' | 'rail' | 'bay' | 'tip' | 'cheek';
 
 export interface StoreDef {
   id: string;
@@ -91,6 +95,7 @@ export interface StoreDef {
   requires?: string[];
   bomb?: BombDef;
   rocket?: RocketDef;
+  missile?: MissileDef;
   /** Tank yakıtı (kg). */
   fuelKg?: number;
   gun?: GunSpec;
@@ -143,6 +148,18 @@ export const ROCKETS: Record<string, RocketDef> = {
   hvar: { name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, mass: 64 },
 };
 
+/**
+ * AIM-9B Sidewinder (designation-systems.net; Wikipedia; Purdue "Sidewinder" motor sayfası). Soğutmasız kurşun sülfür arayıcı yalnız sıcak
+ * egzozu görür: hedefin arka yarı küresi. Görüş alanı 4°, takip hızı 11°/sn, dönüş sınırı ~25°. Thiokol Mk 17 motoru 17,8 kN ile 2,2 sn yanar;
+ * uçak hızının üstüne ~Mach 1,7 ekler, sonra süzülür. 4,5 kg'lık parça tesirli harp başlığı, ~9 m yakınlık tapası. 0,9–4,8 km.
+ */
+export const AIM9B: MissileDef = {
+  name: 'AIM-9B Sidewinder', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
+  mass: 70, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
+  fov: 4, gimbal: 25, track: 11, aspect: 45, rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
+  fuse: 9, blastRadius: 11, damage: 150, launchG: 2.5,
+};
+
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
 const bomb = (id: string, name: string, short: string, def: BombDef, families: Family[], requires?: string[]): StoreDef => ({
   id, name, short, kind: 'bomb', mass: def.mass, drag: bombDrag(def.mass), families, bomb: def, requires,
@@ -186,11 +203,15 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
+  // Havadan havaya füzeler
+  { id: 'aim9b', name: 'AIM-9B Sidewinder', short: 'AIM-9B', kind: 'missile', mass: AIM9B.mass, drag: 0.012, families: ['us'], missile: AIM9B, requires: ['j2_ir'] },
   // Atılabilir yakıt tankları
   tank('tank150', 'Küçük tank (200 L)', 150, 22, 0.035, ['drop_tanks']),
   tank('tank220', 'Orta tank (300 L)', 220, 28, 0.04, ['drop_tanks']),
   tank('tank300', 'Büyük tank (410 L)', 300, 36, 0.05, ['drop_tanks', 'f_bigtank']),
   tank('tank450', 'Jet tankı (600 L)', 450, 45, 0.045, ['drop_tanks', 'f_bigtank']),
+  // F-100, F-84F ve A-4'ün 275–300 galonluk kanat altı tankları
+  tank('tank890', 'Büyük jet tankı (1.100 L)', 870, 90, 0.055, ['drop_tanks', 'f_bigtank'], ['center', 'wing']),
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -226,6 +247,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
 
 export const STORE_KIND_NAMES: Record<StoreKind, string> = {
   bomb: L('Bomba', 'Bomb'), rocket: L('Roket', 'Rocket'), tank: L('Yakıt tankı', 'Fuel tank'), gunpod: L('Top gondolu', 'Gun pod'),
+  missile: L('Havadan havaya füze', 'Air-to-air missile'),
 };
 
 export function familyOf(origin: string): Family {
@@ -320,6 +342,58 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank450')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
       { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
+    ],
+  },
+  // F9F-2B: iç askılarda birer 1.000 lb, dışta üçer HVAR ya da küçük bomba (yakıt tankları kanat ucunda sabit)
+  f9f2: {
+    maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), R(3, { at: 0.52 })],
+    presets: [
+      { id: 'rk', name: '6 × HVAR roket', place: [P('r', 'hvar', 3)] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'mix', name: '2 × 500 lb + 6 × HVAR', place: [P('w', 'lb500'), P('r', 'hvar', 3)] },
+    ],
+  },
+  // F-84F: içte 450 galonluk tank ya da 2.000 lb'ye dek bomba, dışta 1.000 lb; roketler dış kanatta
+  f84f: {
+    maxLoad: 2720,
+    hardpoints: [W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.52 }), R(4, { at: 0.7 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
+      { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
+      { id: 'rk', name: '8 × HVAR + iki dış tank', place: [P('r', 'hvar', 4), P('w', 'tank890')] },
+    ],
+  },
+  // F-100D: iç askılarda ikişer Sidewinder (çift ray), ortada tank ya da bomba, dışta bomba (7.040 lb)
+  f100d: {
+    maxLoad: 3190,
+    hardpoints: [
+      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.25 }),
+      W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.43 }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.63 }),
+    ],
+    presets: [
+      { id: 'aim9', name: '4 × AIM-9B', place: [P('i', 'aim9b', 2)] },
+      { id: 'aim9t', name: '4 × AIM-9B + iki dış tank', place: [P('i', 'aim9b', 2), P('w', 'tank890')] },
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
+      { id: 'fb4', name: '4 × 1000 lb + iki dış tank', place: [P('i', 'lb1000'), P('o', 'lb1000'), P('w', 'tank890')] },
+    ],
+  },
+  // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu)
+  f8u2: {
+    maxLoad: 400, hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'])],
+    presets: [
+      { id: 'aim9', name: '4 × AIM-9B', place: [P('k', 'aim9b', 2)] },
+      { id: 'aim9x2', name: '2 × AIM-9B', place: [P('k', 'aim9b')] },
+    ],
+  },
+  // A-4B: gövde altı 3.500 lb, kanat altları 1.200 lb (dolu 300 galonluk tank da taşırdı); Sidewinder kanat askılarında
+  a4b: {
+    maxLoad: 2270, hardpoints: [C(960, ['bomb', 'tank'], 2), W(960, ['bomb', 'tank', 'missile'], 1, { at: 0.42 })],
+    presets: [
+      { id: 'lb1000x3', name: '3 × 1000 lb', place: [P('c', 'lb1000'), P('w', 'lb1000')] },
+      { id: 'lb1000t', name: '2 × 1000 lb + Büyük jet tankı', place: [P('w', 'lb1000'), P('c', 'tank890')] },
+      { id: 'lb500x4', name: '4 × 500 lb', place: [P('c', 'lb500', 2), P('w', 'lb500')] },
+      { id: 'aim9', name: '2 × AIM-9B + Büyük jet tankı', place: [P('w', 'aim9b'), P('c', 'tank890')] },
     ],
   },
   bf109e: {
@@ -1115,6 +1189,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
   let bombKg = 0;
   let maxBombKg = 0;
   let rocketCount = 0;
+  let missileCount = 0;
   let tankFuel = 0;
   let mass = 0;
   let drag = 0;
@@ -1137,6 +1212,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
       bombKg += s.mass * total;
       maxBombKg = Math.max(maxBombKg, s.mass);
     } else if (s.kind === 'rocket') rocketCount += total;
+    else if (s.kind === 'missile') missileCount += total;
     else if (s.kind === 'tank') tankFuel += (s.fuelKg ?? 0) * total;
     else if (s.kind === 'gunpod' && s.gun) {
       // Her gondol kendi askısında: iki yana dönüşümlü
@@ -1144,7 +1220,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
     }
   }
   return {
-    id, name: storeName(name), place: clean, replaceGuns, reqs: [...reqs], bombCount, bombKg, maxBombKg, rocketCount, tankFuel,
+    id, name: storeName(name), place: clean, replaceGuns, reqs: [...reqs], bombCount, bombKg, maxBombKg, rocketCount, missileCount, tankFuel,
     extraGuns: extraGuns.length ? extraGuns : undefined, mass, drag,
   };
 }
