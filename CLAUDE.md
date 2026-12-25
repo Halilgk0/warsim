@@ -590,6 +590,35 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         pano görüntüsü `arac/ulke_pano.cjs`.
       - Blender modeli henüz olmayan araç (`aaVehicleGeo.ts`'te ölçüsü yok) Orta ve Yüksek kalitede de kodla kurulan modelle çizilir,
         dosyası istenmez (`gunSkins.ts` `requestGunSkin`).
+  - **2. nesil jetler: art yakıcı, ses duvarı, güdümlü füze** (2026-12-25, dal `nesil2`; kullanıcı: "after burnerlar gerçekten çok önemli
+    görsel ve model olarak", "havadan havaya roketler gelecek … roketli uçakların davranışları … basit olmamalılar"). Eski "füze yok"
+    kuralı kalktı. ABD'nin ilk beşi: F9F-2 (`f9f`), F-84F (`f84f`), A-4B (`a4`), F-100D (`f100`), F8U-2 (`f8u`); veriler ve kaynakları
+    `specs.ts` ve `stores.ts` tanımlarının üstünde. Araştırmada 4. dönem: `j2_ab`, `j2_arearule`, `j2_ir` (`nationTech.ts`).
+    - Art yakıcı (`engine.abKn` veren motor): önce lüle açılır (`engine.nozzle`), sonra alev tutuşur (`engine.flame`), itki ve yakıt alevle
+      artar; kesilince ters sırayla. Karar `ai/burner.ts`: davranış ister (`FlyCommand.afterburner`, yolda `burnerDash`), pilot dönüş
+      yakıtının üstünde 45 sn'lik alev kalıyorsa yakar; kalkıştan sonra tırmanış hızına dek (en çok 60 sn) açık kalır; füzeden kaçarken,
+      gaz kısılınca ve frende keser. En az 3 sn yanar: ağız her saniye açılıp kapanmaz.
+    - Ses üstü: Cd0 kuru azami hızdan, dalga sürüklemesi art yakıcılı azami hızdan ayarlanır; art yakıcı itkisi `aero.ts` başında.
+    - Yalnız yeni uçaklarda: hava freni (`airBrake`, kanat alanına göre ek Cd; dövüşte yaklaşmayı kısar, inişte açılır) ve radarlı
+      nişangâh (`radarSight`: 1.800 m içinde görüş hattının dönüşü öndeliğe eklenir, ateş biraz uzaktan açılır). Onlarsız F-100D topla hiç
+      düşüremiyordu: burnu öndelik noktasının 3–4° gerisinde kalıyor, 160 m/sn ile yaklaşıp geçiyordu (`tools/sim/jet_gecis`).
+      Eski uçakların davranışı bit bit aynı kaldı (8 dalaş ve 30–40 dk harekât, eski kodla yan yana).
+    - Hava görevi alan taarruz uçağı: `airDuty` (A-4B). Rol 'attacker' kalır; devriye, önleme, eskort ve alarmda avcı gibi dövüşür
+      (`missions.ts` `missionFits`, `fightsAir`). Botlar onu yalnız taarruzda kullanır.
+    - AIM-9B: uçuş, arayıcı ve tapa `sim/missiles.ts` (yalnız arka yarıdan, sert dönen hedefi izleyemez, güneşe aldanabilir, ~%14 arıza);
+      kullanma ve kaçma `ai/missiles.ts` (arkaya yerleşme, ton bekleme, 2,5 G altında atış, füzesini izleme, bombardımana ikinci füze; dumanı gören
+      gazı ve alevi kesip füzeye kırar). Askı `Hardpoint.spots` (model ekseninde raylar; +x sol). Yük kimlikleri `aim9`, `aim9t`, `aim9x2`.
+    - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
+      yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
+      yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
+    - Ses duvarı: buhar konisi `render/transonic.ts` (Mach 0,955–1,04; nem irtifa ve yere göre), patlaması Mach konisi kameradan geçince.
+    - Füzenin çizimi `render/missiles.ts`: gövde, alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı.
+    - Sesler: `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`, `missile`, `missile_by`.
+    - Arayüz: planlayıcıda füzeli yükler ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda "Art yakıcı" düğmesi (`.pv-ab`); panelde ses üstü,
+      art yakıcı ve hava freni.
+    - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.
+      Kanat armasının okla dönüşü `ModelDef.wingMarkTurn`.
+    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`.
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:
