@@ -274,7 +274,7 @@ export function machOf(ac: Aircraft): number {
 }
 
 /** Dış yüklerin parazit sürüklemeye etkisi. */
-function storesDrag(ac: Aircraft): number {
+export function storesDrag(ac: Aircraft): number {
   return ac.storesDrag;
 }
 

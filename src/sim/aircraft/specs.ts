@@ -359,6 +359,8 @@ export interface AircraftSpec {
    * noktasının gerisinde kalmaz, ateşi daha uzaktan açar (`combat.ts` `gunSolution`, `tryFire`).
    */
   radarSight: boolean;
+  /** Önlemede önce tırmanış hızına koşar, sonra o hızı tutarak dik tırmanır (ai/intercept.ts jetClimb); 2. nesil jetler. */
+  climbRun: boolean;
   /**
    * Flap ve takım açıkken Clmax çarpanı (yoksa 1,42) ve Cd0 çarpanı (yoksa FLAP_DRAG). Küçük flaplı, sabit takımlı uçakta
    * genel çarpan fazla gelir: takımın sürüklemesi zaten Cd0'da, flap kanadın küçük bir parçası (Hs 123).
@@ -2570,7 +2572,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

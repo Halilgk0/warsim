@@ -598,6 +598,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       artar; kesilince ters sırayla. Karar `ai/burner.ts`: davranış ister (`FlyCommand.afterburner`, yolda `burnerDash`), pilot dönüş
       yakıtının üstünde 45 sn'lik alev kalıyorsa yakar; kalkıştan sonra tırmanış hızına dek (en çok 60 sn) açık kalır; füzeden kaçarken,
       gaz kısılınca ve frende keser. En az 3 sn yanar: ağız her saniye açılıp kapanmaz.
+    - Önleme (`ai/intercept.ts`, yeni jetler: `climbRun`): önce alçakta tırmanış hızına (alevle Mach 0,88, alevsiz 0,78) koşar, sonra o
+      hızı tutarak tırmanır (`jetClimb`); karşıdan gelen bombardıman uçağının yanından açılıp 2,6 km arkasına döner (`sternTurn`, formül
+      dosyanın başında). Eskiden Mach 0,55'te tırmanıyor, burun buruna geçip 100 sn kovalıyordu. 100 km'den gelen 4 Il-28'e 4 F-100D
+      (`tools/sim/onleme_jet`): üsse 19 → 43 km kala düşüyor, kayıp 3 → 0, üs vurulmuyor. Bombardıman uçağından uzaklaşarak tırmanmaz
+      (`combat.ts` `chase`). Eski jetler (F-86F…) hâlâ Mach 0,35'te tırmanıyor: onlara da açmak dengeyi değiştirir, kullanıcıya önerilecek.
+    - Planlayıcı yakıtı (`planner.ts` `flowOver`): jetin tırmanış ve toplanma yakıtı kendi irtifasının akışıyla, iniş sırası bekleme payıyla
+      sayılır (F-86F devriyesi bölgeye varmadan "yakıt azaldı" diye dönüyordu; canlıdaki hata). Deneme: scratchpad
+      `nesil2/araclar/yakit_gorev.cjs`.
     - Ses üstü: Cd0 kuru azami hızdan, dalga sürüklemesi art yakıcılı azami hızdan ayarlanır; art yakıcı itkisi `aero.ts` başında.
     - Yalnız yeni uçaklarda: hava freni (`airBrake`, kanat alanına göre ek Cd; dövüşte yaklaşmayı kısar, inişte açılır) ve radarlı
       nişangâh (`radarSight`: 1.800 m içinde görüş hattının dönüşü öndeliğe eklenir, ateş biraz uzaktan açılır). Onlarsız F-100D topla hiç
@@ -618,7 +626,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       art yakıcı ve hava freni.
     - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.
       Kanat armasının okla dönüşü `ModelDef.wingMarkTurn`.
-    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`.
+    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`.
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:
