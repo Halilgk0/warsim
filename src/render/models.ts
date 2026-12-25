@@ -16121,6 +16121,7 @@ function streakWings(H: JetHull): Geo[] {
   const up = new THREE.Vector3(0, 1, 0);
   const out: Geo[] = [];
   const xh = STREAK_XH;
+  const xf = xh + HINGE_GAP * 0.65; // sabit kısmın sonu: aralığın üçte ikisi kapalı, menteşe ince çizgi
   const surf = (name: string, x0: number, x1: number, s: number, extra: Geo[] = []) => {
     const secs = [rowSec(streakWing(x0), s), rowSec(streakWing(x1), s)];
     const a = chordPt(secs[0], up, xh + HINGE_GAP);
@@ -16130,12 +16131,12 @@ function streakWings(H: JetHull): Geo[] {
   for (const s of [1, -1]) {
     // Sabit kısım kökten uca tek parça (hücum kenarı kesintisiz); menteşenin gerisi flap, kanatçık ve kökün kuyruğu
     const main = [0.3, 0.7, 2.65, 4.896].map((x) => rowSec(streakWing(x), s));
-    out.push(airfoilPart(main, up, 0, xh), hingeStrip(main.slice(1), up, xh));
+    out.push(airfoilPart(main, up, 0, xf), hingeStrip(main.slice(1), up, xh));
     // Kök: firar kenarı gövde boyunca geriye kavisli uzar
     const tail = ([[0.3, 0.34], [0.585, 0.3], [0.615, 0.16], [0.65, 0.06], [0.7, 0]] as [number, number][]).filter((_, i) => DETAIL || i === 0 || i === 4);
     for (const side of [1, -1]) out.push(facedGeo(gridTris(tail.map(([x, e]) => {
       const [, y, z, c] = streakWing(x);
-      return [streakWingPt(x, xh, side, 0, s), streakWingPt(x, 0.91, side, 0, s).add(new THREE.Vector3(0, 0, -e * 0.5)), new THREE.Vector3(s * x, y, z - c - e)];
+      return [streakWingPt(x, xf, side, 0, s), streakWingPt(x, 0.91, side, 0, s).add(new THREE.Vector3(0, 0, -e * 0.5)), new THREE.Vector3(s * x, y, z - c - e)];
     })), () => new THREE.Vector3(0, side, 0), 0.6));
     surf('flap', 0.7, 2.645, s);
     // Ayar kanatçığı: kanatçığın iç ucunda firar kenarından 4 cm taşar
@@ -16218,14 +16219,15 @@ function streakTail(): Geo[] {
     return q[i][1] + ((q[i + 1][1] - q[i][1]) * (y - q[i][0])) / (q[i + 1][0] - q[i][0]);
   };
   const ys = DETAIL ? [0.38, 0.55, 0.585, 0.625, 0.68, 0.75, 0.82, 1.4, 1.98, 2.55] : [0.38, 0.625, 0.82, 2.55];
-  const cf = (y: number) => (le(y) - streakFinHinge(y)) / 0.75;
+  const cf = (y: number) => (le(y) - streakFinHinge(y) + 0.005) / 0.75;
   const fixed: Section[] = ys.map((y) => ({ le: new THREE.Vector3(0, y, le(y)), c: cf(y), t: streakFinT(y) }));
   finSink.push({ x: 0, yTop: 2.8, yRoot: 0.6, zTop: -6.8, zMid: -5.95, chordMid: 1.5 });
   // Dümen: menteşede sabit kısımla aynı kalınlık, kendi veteri 0,25 pay
   const cr = (y: number) => (streakFinHinge(y) - streakFinEdge(y)) / 0.25;
   const lr = (y: number) => streakFinHinge(y) + 0.75 * cr(y);
   const rud: Section[] = [0.47, 1.4, 2.55].map((y) => ({ le: new THREE.Vector3(0, y, lr(y)), c: cr(y), t: streakFinT(y) }));
-  const span = [fixed[0], fixed[fixed.length - 1]].map((q, i) => (i ? q : { le: new THREE.Vector3(0, 0.47, le(0.47)), c: cf(0.47), t: streakFinT(0.47) }));
+  // Menteşenin içi: iki yarının arasında kalan orta düzlemde koyu perde (dümen dönünce de içinde kalır)
+  const core = [1, -1].map((s) => facedGeo(gridTris([0.47, 2.55].map((y) => [0.05, -0.03].map((d) => new THREE.Vector3(0, y, streakFinHinge(y) + d)))), () => new THREE.Vector3(s, 0, 0)));
   const h0 = new THREE.Vector3(0, 0.47, streakFinHinge(0.47));
   const ax = new THREE.Vector3(0, 2.55, streakFinHinge(2.55)).sub(h0);
   // Uç başlığı: [y, hücum kenarı, firar kenarı]
@@ -16251,7 +16253,7 @@ function streakTail(): Geo[] {
   };
   return [
     evenFin(airfoilPart(fixed, side, 0, 0.75), le, cf, streakFinT),
-    hingeStrip(span, side, 0.75),
+    ...core.map((g) => streakTint(g, 0x1c1d1e, 0.2)),
     ...joint('rudder', [h0.x, h0.y, h0.z], [
       evenFin(airfoilPart(rud, side, 0.75 + HINGE_GAP, 1), lr, cr, streakFinT),
       ...(DETAIL ? [facedGeo([...gridTris(tab), ...tab.flatMap((r) => [r[0], r[1], r[2]])], (c) => new THREE.Vector3(c.x * 60, c.y - 1.175, -0.2))] : []),
@@ -16407,7 +16409,7 @@ function streakTailpipe(S: StreakSkin): Geo[] {
   if (!DETAIL) return out;
   const cut: THREE.Vector3[] = [];
   for (const s of [1, -1]) {
-    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.002, 0.48, -6.215), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
+    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.002, 0.48, -6.215), streakV(s * 0.002, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
     const [e, f] = [streakV(s * 0.026, 0.49, -5.58), streakV(s * 0.026, 0.355, -5.58)];
     cut.push(a, b, c, a, c, d, e, a, d, e, d, f);
   }
