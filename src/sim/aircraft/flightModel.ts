@@ -12,7 +12,7 @@
 import { Vector3 } from 'three';
 import type { Aircraft } from './aircraft';
 import type { AircraftSpec } from './specs';
-import { damageEffects } from './damage';
+import { damageEffects, enginesDead } from './damage';
 import { groundLevel } from '../terrain';
 import { sigma, soundSpeed } from '../atmosphere';
 import { dragAt, fuelFlowAt, liftLimitG, pitchAuthority, rollRateAt, stallSpeedAt, sustainableLoad, thrustAt, wepFactor } from './aero';
@@ -47,6 +47,17 @@ export function cornerSpeed(ac: Aircraft): number {
 }
 
 const FULL_POWER = { throttle: 1, spool: 1, wep: true, afterburner: false };
+/** Art yakıcılı uçakta tam güç (pilotun yakıtı yetiyorsa; ai/burner.ts). */
+const FULL_BURNER = { throttle: 1, spool: 1, wep: true, afterburner: true };
+/**
+ * Art yakıcının açılışı (J57): yakıt gelince egzoz ağzının kapakları açılır (~0,8 sn), ağız %70 açılınca alev tutuşur ve ~0,35 sn'de
+ * oturur. Kesilince alev 0,25 sn'de söner, kapaklar sonra kapanır (~1,2 sn). Ağız kapalıyken yanan alev kompresöre geri basardı.
+ */
+const AB_OPEN = 0.8;
+const AB_LIGHT_AT = 0.7;
+const AB_LIGHT = 0.35;
+const AB_OUT = 0.25;
+const AB_CLOSE = 1.2;
 
 /**
  * Şu anki hız ve irtifada tam güçle hız kaybetmeden sürdürülebilen G (itki = parazit + indüklenmiş sürükleme).
@@ -57,7 +68,7 @@ export function sustainedG(ac: Aircraft): number {
   const v = Math.max(ac.speed, 20);
   const h = Math.max(ac.pos.y, 0);
   const fx = damageEffects(ac.damage);
-  const T = thrustAt(s, v, h, FULL_POWER, ac.mods, fx.thrustMul);
+  const T = thrustAt(s, v, h, ac.burner.ok ? FULL_BURNER : FULL_POWER, ac.mods, fx.thrustMul);
   const cd0Mul = (1 + storesDrag(ac)) * fx.dragMul;
   return sustainableLoad(s, v, h, ac.mass, T, cd0Mul, s.nMax);
 }
@@ -285,7 +296,15 @@ function updateEngine(ac: Aircraft, dt: number): void {
     // Erken turbojet: düşük devirde çok yavaş hızlanır
     const rate = (dt / Math.max(e.spool, 0.5)) * (0.35 + st.spool * 1.3);
     st.spool = moveToward(st.spool, ctl.throttle, ctl.throttle > st.spool ? rate : rate * 1.6);
-    st.afterburner = ctl.afterburner && !!e.abKn && st.spool > 0.95;
+    if (e.abKn) {
+      const nz = st.nozzle ?? 0;
+      const fl = st.flame ?? 0;
+      const want = ctl.afterburner && st.spool > 0.95 && engineRunning(ac) && !enginesDead(ac.damage);
+      const open = moveToward(nz, want || fl > 0.05 ? 1 : 0, dt / (want ? AB_OPEN : AB_CLOSE));
+      st.nozzle = open;
+      st.flame = moveToward(fl, want && open >= AB_LIGHT_AT ? 1 : 0, dt / (want ? AB_LIGHT : AB_OUT));
+      st.afterburner = st.flame > 0;
+    }
   } else {
     st.spool = moveToward(st.spool, ctl.throttle, dt / Math.max(e.spool, 0.2));
   }

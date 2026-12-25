@@ -236,7 +236,10 @@ export function defaultLoadout(
   const ord = avail.filter((l) => l.bombCount || l.rocketCount);
   const clean = avail.filter((l) => !l.bombCount && !l.rocketCount && !l.extraGuns && !l.replaceGuns);
   const tanks = clean.filter((l) => l.tankFuel).sort((a, b) => b.tankFuel - a.tankFuel);
-  const std = clean.find((l) => !l.tankFuel) ?? avail[0] ?? spec.loadouts[0];
+  // Araştırıldıysa güdümlü füze: hava görevlerinde hep takılır (tanklı görevde tankla birlikte)
+  const ir = clean.filter((l) => l.missileCount).sort((a, b) => b.missileCount - a.missileCount);
+  const std = ir.find((l) => !l.tankFuel) ?? clean.find((l) => !l.tankFuel && !l.missileCount) ?? avail[0] ?? spec.loadouts[0];
+  if (ir.length) tanks.sort((a, b) => (b.missileCount ? 1 : 0) - (a.missileCount ? 1 : 0) || b.tankFuel - a.tankFuel);
   // Menzilin yaklaşık yarısından uzak hedefe tankla git
   const far = dist > spec.cruiseSpeed * spec.fuelMinutes * 60 * 0.28;
   const best = (list: Loadout[], score: (l: Loadout) => number) =>

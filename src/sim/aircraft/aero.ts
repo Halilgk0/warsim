@@ -149,8 +149,14 @@ export interface ThrustState {
   afterburner: boolean;
   /** Art yakıcı alevinin gücü (0..1): yanınca itki ~0,4 sn'de oturur, kesilince sönerken düşer. Yoksa afterburner'dan (türetme). */
   flame?: number;
+  /** Egzoz ağzının açıklığı (0 dar, 1 art yakıcı konumu): alev yanmadan önce açılır, alev sönünce kapanır (flightModel.ts updateEngine). */
+  nozzle?: number;
 }
 
+/** Art yakıcının eklediği her N itkinin yakıtı, kuru itkininkinin katı (J57: kuru 0,78, art yakıcıyla toplam 2,1 lb/lbf/sa → ek itkide ~4,4). */
+const AB_SFC = 5.6;
+/** Egzoz ağzı açılmış ama alev daha tutuşmamışken kuru itkinin düşen payı (geniş ağızda basınç düşer). */
+const AB_OPEN_LOSS = 0.12;
 
 /** Toplam itki (N). engineMul: hasarlı motorların payı (0..1). */
 export function thrustAt(s: AircraftSpec, v: number, h: number, st: ThrustState, mods: ModEffects, engineMul = 1): number {
@@ -160,8 +166,8 @@ export function thrustAt(s: AircraftSpec, v: number, h: number, st: ThrustState,
     const sg = jetAlt(s, h);
     const kn = e.kn ?? 0;
     if (e.abKn) {
-      const dry = kn * (1 - 0.32 * M + 0.25 * M * M) * st.spool;
       const f = st.flame ?? (st.afterburner ? 1 : 0);
+      const dry = kn * (1 - 0.32 * M + 0.25 * M * M) * st.spool * (st.nozzle ? 1 - AB_OPEN_LOSS * st.nozzle * (1 - f) : 1);
       const T = f > 0 ? dry + (e.abKn * (1 - 0.15 * M + 0.19 * M * M) - dry) * f : dry;
       const shock = M > 1 ? Math.max(0.3, 1 - 0.28 * (M - 1) * (M - 1)) : 1;
       return T * shock * 1000 * e.count * sg * mods.jetThrustMul * engineMul;
@@ -239,7 +245,7 @@ export function fuelFlowAt(s: AircraftSpec, h: number, st: ThrustState, mods: Mo
   if (e.kind === 'jet') {
     const sg = jetAlt(s, h);
     let f = (e.kn ?? 0) * 1000 * e.count * sg * Math.max(st.spool, 0.08) * e.tsfc;
-    if (st.afterburner && e.abKn) f += (e.abKn - (e.kn ?? 0)) * 1000 * e.count * sg * e.tsfc * 2.6;
+    if (st.afterburner && e.abKn) f += (e.abKn - (e.kn ?? 0)) * 1000 * e.count * sg * e.tsfc * AB_SFC * (st.flame ?? 1);
     return f / 3600;
   }
   const wep = st.wep ? wepFactor(s, mods) : 1;

@@ -15,6 +15,8 @@ import { attackCommand } from './attack';
 import { bombRunLeader, stickDrop, straggle } from './levelBomb';
 import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
+import { burnerControl } from './burner';
+import { missileBreak, newIrState, watchMissiles } from './missiles';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
@@ -90,6 +92,10 @@ export class Brain {
   /** Pike bombardımanında tüm bombaları tek seferde bırak. */
   releaseAll = false;
   fireRocket = false;
+  /** Bu adımda güdümlü füze atılacak hedef (−1: yok). */
+  fireMissile = -1;
+  /** Güdümlü füze: ton, yoldaki füzem, bana gelen füze (ai/missiles.ts). */
+  readonly ir = newIrState();
   /** Koldan koptu (hasar, yakıt): tek başına üsse dönüyor. */
   detached = false;
   /** Vurulduysa mürettebatın paraşütle atlayacağı zaman. */
@@ -149,12 +155,14 @@ export class Brain {
 
   groundUpdate(ac: Aircraft, world: World, dt: number): void {
     this.fireGuns = this.releaseBomb = this.releaseAll = this.fireRocket = false;
+    this.fireMissile = -1;
     this.aimRange = 0;
     groundUpdate(ac, this, world, dt);
   }
 
   update(ac: Aircraft, world: World, dt: number): void {
     this.fireGuns = this.releaseBomb = this.releaseAll = this.fireRocket = false;
+    this.fireMissile = -1;
     this.aimRange = 0;
     const fl = ac.flight;
     const contacts = fl ? fl.contacts : this.contacts;
@@ -164,6 +172,7 @@ export class Brain {
       this.perceiveTimer = 0.45 + rnd() * 0.15;
       perceive(ac, world, this.contacts);
       this.threat = findThreat(ac, world, contacts);
+      watchMissiles(ac, world, this.ir);
     }
     if (this.threat && !this.threat.airborne) this.threat = null;
 
@@ -207,6 +216,7 @@ export class Brain {
 
     if (this.ops.mode === 'climbout') {
       climbout(ac, this, cmd);
+      burnerControl(ac, world, cmd);
       fly(ac, cmd, dt);
       return;
     }
@@ -219,6 +229,7 @@ export class Brain {
       const committed = this.ops.stage === 'final' || this.ops.stage === 'flare';
       if (!(threatened && armed && isFighter && !committed)) {
         landing(ac, this, world, dt, cmd);
+        burnerControl(ac, world, cmd);
         fly(ac, cmd, dt);
         return;
       }
@@ -226,7 +237,9 @@ export class Brain {
 
     // Hedef atanan pilot formasyondan kendi tepki süresiyle kopar (kolun hepsi aynı anda kırılmasın)
     const ready = world.time >= this.engageAt;
-    if (threatened) {
+    if (this.ir.threat >= 0 && missileBreak(ac, this, world, cmd)) {
+      // Füzeden kaçış her şeyden önce gelir
+    } else if (threatened) {
       combatCommand(ac, this, world, dt, cmd);
     } else if (ready && isFighter && armed && fl && fl.engaged && !this.detached && fl.plan.doctrine === 'cover' && fl.wingLeaderOf(ac) && !fl.assigned.has(ac.id)) {
       coverCommand(ac, this, fl.wingLeaderOf(ac)!, world, dt, cmd);
@@ -237,6 +250,7 @@ export class Brain {
     } else {
       this.flightBehavior(ac, fl, world, dt, cmd);
     }
+    burnerControl(ac, world, cmd);
     fly(ac, cmd, dt);
   }
 
@@ -488,6 +502,8 @@ export class Brain {
         if (gci) {
           headingWithAlt(cmd.dir, ac, gci.x - ac.pos.x, gci.z - ac.pos.z, Math.max(gci.y + 300, ac.pos.y - 300));
           cmd.speed = s.vMax * 0.9;
+          // Art yakıcılı önleyici temasa koşar (6 km'den uzakken)
+          cmd.afterburner = cmd.burnerDash = gci.distanceToSquared(ac.pos) > 6000 * 6000;
           this.status = L('Yer kontrolü radar temasına yönlendiriyor', 'Ground control vectoring to a radar contact');
         } else {
           orbitDir(cmd.dir, ac, center, p.patrolRadius, p.altitude);
@@ -529,6 +545,7 @@ export class Brain {
         cmd.throttle = 1;
         cmd.speed = null;
         cmd.maxG = 3;
+        cmd.afterburner = cmd.burnerDash = R > 6000 && !turning;
         const src = age < 3 ? '' : age < 20 ? L(' · radar/gözcü izi', ' · radar/observer track') : L(` · son iz ${Math.round(age)} sn önce`, ` · last track ${Math.round(age)} s ago`);
         this.status = `${L('Önleme', 'Intercept')}: ${name} (${(R / 1000).toFixed(1)} km)${src}`;
         break;

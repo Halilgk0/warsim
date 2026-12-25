@@ -317,7 +317,7 @@ export class FlightGroup {
         this.setPhase('egress', world, this.rtbReason);
       } else if (this.isFighterFlight() && p.type !== 'ferry') {
         const inFormation = alive.filter((m) => !m.brain.detached);
-        const armed = inFormation.filter((m) => m.ammoFrac > 0.15);
+        const armed = inFormation.filter((m) => m.ammoFrac > 0.15 || m.missileCount > 0);
         if (armed.length === 0 && inFormation.length > 0) {
           this.rtbReason = L('mühimmat bitti', 'out of ammo');
           this.setPhase('egress', world, this.rtbReason);
@@ -656,7 +656,7 @@ export class FlightGroup {
       const oid = m.brain.order;
       if (oid === null) continue;
       const e = world.aircraftById(oid);
-      if (!e || !e.airborne || e.team === this.team || ending || m.status !== 'flying' || m.brain.detached || m.ammoFrac <= 0.05) {
+      if (!e || !e.airborne || e.team === this.team || ending || m.status !== 'flying' || m.brain.detached || (m.ammoFrac <= 0.05 && m.missileCount === 0)) {
         m.brain.order = null;
         continue;
       }

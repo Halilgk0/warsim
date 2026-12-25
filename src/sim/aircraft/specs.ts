@@ -147,6 +147,7 @@ export interface RocketDef {
  */
 export interface MissileDef {
   name: string;
+  short: string;
   /** Arayıcı: ısı (yalnız sıcak egzoz). */
   seeker: 'ir';
   /** Boy, çap, kanat açıklığı (m; çizim). */
@@ -169,7 +170,7 @@ export interface MissileDef {
   track: number;
   /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden). */
   aspect: number;
-  /** En yakın ve en uzak atış mesafesi (m, deniz seviyesinde, arkadan). */
+  /** En yakın ve (12 km'de, arkadan) en uzak atış mesafesi (m); alçakta en uzak %42'sine düşer (missiles.ts missileRange). */
   rangeMin: number;
   rangeMax: number;
   /** Oransal güdüm katsayısı, güdümün başlama gecikmesi (s), ömrü (s). */
@@ -405,6 +406,8 @@ export interface AircraftSpec {
   turnTime: number;
   turnSpeed: number;
   perf: PerfTable;
+  /** Art yakıcısız tam güçte başarım (art yakıcısı olmayan uçakta null). */
+  perfDry: PerfTable | null;
 }
 
 const d = (deg: number) => (deg * Math.PI) / 180;
@@ -2561,7 +2564,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,
     vMax: 0, vMaxAlt: dd.vmaxAlt, vMaxSL: 0, vStall: 0, vDive: 0, nSustain: 0, thrust: 0, climbRate: 0, ceiling: 0,
     cruiseSpeed: 0, cruiseThrottle: 0, cruiseFlow: 0, fuelMinutes: 0, turnTime: 0, turnSpeed: 0,
-    perf: { alt: [], vmax: [], climb: [] },
+    perf: { alt: [], vmax: [], climb: [] }, perfDry: null,
   };
   // Dış yükler: askı tablosundaki hazır yükler + katalogdaki silah kitleri
   const kits = dd.loadouts.filter((l) => l.replaceGuns).map((l) => ({ id: l.id, name: l.name, replaceGuns: l.replaceGuns!, requires: l.requires }));
@@ -2617,6 +2620,10 @@ function derive(dd: AircraftDef): AircraftSpec {
     s.perf.alt.push(h);
     s.perf.vmax.push(levelSpeed(s, h, m, st));
     s.perf.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
+  }
+  if (s.engine.abKn) {
+    const dry = state(1, false);
+    s.perfDry = { alt: s.perf.alt, vmax: s.perf.alt.map((h) => levelSpeed(s, h, m, dry)), climb: s.perf.alt.map((h) => Math.max(0, climbRateAt(s, h, m, dry))) };
   }
   let best = 0;
   for (let i = 0; i < s.perf.alt.length; i++) {

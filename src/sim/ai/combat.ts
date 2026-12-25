@@ -21,6 +21,7 @@ import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import { cornerSpeed, machOf, stallSpeed, sustainedG } from '../aircraft/flightModel';
+import { missileRun } from './missiles';
 import { isCrippled } from '../aircraft/damage';
 import { groundLevel } from '../terrain';
 import { DEG, G, UP, angleBetween, clamp } from '../../core/math';
@@ -42,7 +43,7 @@ const COMBAT_AGL = 220;
 
 export function combatCommand(ac: Aircraft, brain: Brain, world: World, dt: number, cmd: FlyCommand): void {
   if (brain.threat) defensive(ac, brain, brain.threat, world, dt, cmd);
-  else if (brain.target) offensive(ac, brain, brain.target, dt, cmd);
+  else if (brain.target) offensive(ac, brain, brain.target, world, dt, cmd);
 }
 
 /**
@@ -76,7 +77,8 @@ export function tacticVs(ac: Aircraft, opp: Aircraft): 'turn' | 'energy' {
 
 /** Başarım tablosundan bu irtifadaki değer (azami hız ya da tırmanış, m/s). */
 function perfHere(ac: Aircraft, key: 'vmax' | 'climb'): number {
-  const p = ac.spec.perf;
+  // Yakıtı art yakıcıya yetmeyen pilot kuru güçteki başarımıyla hesap yapar
+  const p = ac.spec.perfDry && !ac.burner.ok ? ac.spec.perfDry : ac.spec.perf;
   const col = p[key];
   const h = ac.pos.y;
   if (!p.alt.length) return key === 'vmax' ? ac.spec.vMax : ac.spec.climbRate;
@@ -190,6 +192,15 @@ function headOnEdge(ac: Aircraft, opp: Aircraft): number {
   return Math.max(0.05, (fp(ac) / Math.max(opp.hpMax, 1)) / Math.max(fp(opp) / Math.max(ac.hpMax, 1), 1e-3));
 }
 
+/**
+ * Dövüşte art yakıcı: kopuşta ve tırmanışta hep; dönerken ve yaklaşırken hız dövüş hızının (köşe hızının ~1,25 katı, rakipten 90 m/sn
+ * fazlası) altındayken. Fazlası yalnız dönüş yarıçapını büyütür: Mach 1,3'te 5 G ile dönüş çapı 7 km'yi geçer.
+ */
+function fightBurner(ac: Aircraft, opp: Aircraft, cmd: FlyCommand, free: boolean): void {
+  if (!ac.spec.engine.abKn) return;
+  cmd.afterburner = free || ac.speed < Math.max(cornerSpeed(ac) * 1.25, opp.speed + 90);
+}
+
 function setPhase(brain: Brain, phase: 'attack' | 'extend' | 'climb'): void {
   brain.combat.phase = phase;
   brain.combat.phaseTime = 0;
@@ -266,7 +277,7 @@ export function gunSolution(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: numbe
     _tmp.subVectors(ac.pos, tgt.pos).normalize();
     const facing = tgt.fwd.dot(_tmp) > 0.6 ? 1.8 : 1;
     // Kritik Mach üstünde gövde yalpalar (MiG-15 Mach 0,86'dan sonra burnunu sağa sola salar): nişan bozulur
-    const buffet = 1 + 8 * Math.max(0, machOf(ac) - ac.spec.mcrit);
+    const buffet = ac.spec.supersonic ? 1 : 1 + 8 * Math.max(0, machOf(ac) - ac.spec.mcrit);
     const k = (wounded * facing * buffet * ac.mods.aimMul * ac.belt.aim) / ac.skill;
     // Takip titremesi (arkadan atışta küçük) + öndelik tahmini hatası (sapmalı atışta büyür): savaşta pilotların
     // çoğu öndeliği yanlış kestirdi; jiroskoplu nişangâh (aimMul) ikisini de azaltır
@@ -287,7 +298,7 @@ export function gunSolution(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: numbe
 /** Nişan konisi içindeyse ateş. */
 function tryFire(ac: Aircraft, brain: Brain, tgt: Aircraft, aimErr: number, R: number, headOn: boolean): boolean {
   const gun = ac.aimGun;
-  if (!gun || !ac.armed) return false;
+  if (!gun || !ac.gunArmed) return false;
   if (headOn && brain.combat.headOnShoot === false) return false;
   // Ateş açma mesafesi pilota bağlı: acemi uzaktan (çoğu ıskalar), usta yakına sokulup açar (savaşta tipik 200–400 m)
   // Uzaktan ateş topu (50 mm MK 214 A): bombardıman uçağına nişancıların menzili (~750 m) dışından, topun menzil sınırında açılır
@@ -371,7 +382,7 @@ function standoffAttack(ac: Aircraft, brain: Brain, tgt: Aircraft, R: number, cl
   return R < 4000 ? clamp(0.75 - (closure - 45) * 0.02, 0.35, 1) : 1;
 }
 
-function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: FlyCommand): void {
+function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: number, cmd: FlyCommand): void {
   const s = ac.spec;
   // Uzaktan ateş topu kutunun en yakın uçağına ateş eder: menzil ve kopuş, kutunun bize bakan kenarına göre ölçülür
   // (asıl hedef kutunun önündeyken arkadaki uçakların nişancı menziline giriliyordu)
@@ -389,6 +400,11 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
   if (!ac.guns.length) return;
   const cs = brain.combat;
   cs.phaseTime += dt;
+  // Güdümlü füzesi olan avcı uygun hedefe önce füzeyle saldırır (geçişten sonra uzaklaşırken değil)
+  if ((cs.phase === 'attack' || brain.ir.shotId >= 0) && missileRun(ac, brain, tgt, world, dt, cmd)) {
+    cs.phaseTime = Math.min(cs.phaseTime, 2);
+    return;
+  }
 
   _rel.subVectors(tgt.pos, ac.pos);
   const R = Math.max(_rel.length(), 1);
@@ -462,10 +478,11 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
   cmd.minAlt = COMBAT_AGL;
   cmd.speed = null;
   cmd.wep = true;
+  fightBurner(ac, tgt, cmd, cs.phase !== 'attack' || R > 4000);
   let throttle = 1;
 
   // Uzaktan ateş topu, nişancıları ateş edebilen bombardıman uçağına: kendi düzeniyle saldırır (savunmasız hedefe olağan saldırı)
-  if (ac.aimGun?.standoff && ac.armed && tgt.spec.role === 'bomber' && tgt.turrets.some((t) => t.ammo > 0)) {
+  if (ac.aimGun?.standoff && ac.gunArmed && tgt.spec.role === 'bomber' && tgt.turrets.some((t) => t.ammo > 0)) {
     throttle = standoffAttack(ac, brain, tgt, R, closure, ata, tailAspect, cmd);
   } else if (energyFighter && cs.phase === 'climb') {
     // Hızı koruyarak tırman: azami hıza yakınken tırmanış açısı, hız düştükçe yataya geç (en iyi tırmanma hızına
@@ -575,7 +592,7 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, dt: number, cmd: F
       _tmp.set(tgt.fwd.x, 0, tgt.fwd.z);
       if (_tmp.lengthSq() < 1e-4) _tmp.set(0, 0, 1);
       _tmp.normalize();
-      _aim.copy(tgt.pos).addScaledVector(_tmp, slashTarget ? -3200 : -1500);
+      _aim.copy(tgt.pos).addScaledVector(_tmp, slashTarget ? -3200 : ac.missileCount > 0 ? -2400 : -1500);
       cmd.dir.set(_aim.x - ac.pos.x, 0, _aim.z - ac.pos.z).normalize();
       // İrtifa üstünlüğü yetmiyorsa giderken hızı koruyarak tırman (dalış için yükseklik)
       if (dh < 800) {
@@ -694,6 +711,7 @@ function defensive(ac: Aircraft, brain: Brain, threat: Aircraft, world: World, d
   cmd.speed = null;
   cmd.wep = true;
   cmd.minAlt = COMBAT_AGL;
+  fightBurner(ac, threat, cmd, cs.phase !== 'attack');
 
   const vCorner = cornerSpeed(ac);
   const tactic = tacticVs(ac, threat);
@@ -856,7 +874,7 @@ export function coverCommand(ac: Aircraft, brain: Brain, lead: Aircraft, world: 
   }
   if (attacker && ac.armed) {
     brain.target = attacker;
-    offensive(ac, brain, attacker, dt, cmd);
+    offensive(ac, brain, attacker, world, dt, cmd);
     if (!brain.fireGuns) brain.status = `${L('Lideri koruyor', 'Covering the leader')}: ${attacker.callsign}`;
     return;
   }
@@ -877,7 +895,7 @@ export function coverCommand(ac: Aircraft, brain: Brain, lead: Aircraft, world: 
   const lt0 = lead.brain.target;
   if (cs.boxRun > 0 && lt0 && lt0.airborne && ac.armed) {
     brain.target = lt0;
-    offensive(ac, brain, lt0, dt, cmd);
+    offensive(ac, brain, lt0, world, dt, cmd);
     if (cs.boxRun > 0) return;
   }
   // Savaş açılımı: liderin arka-yan-üstü
@@ -890,6 +908,8 @@ export function coverCommand(ac: Aircraft, brain: Brain, lead: Aircraft, world: 
   cmd.dir.subVectors(_aim, ac.pos);
   cmd.speed = null;
   cmd.throttle = clamp(0.75 + (_aim.distanceTo(ac.pos) - 300) / 800, 0.3, 1);
+  // Lideri art yakıcıyla uzaklaşan kanat adamı da yakar
+  cmd.afterburner = lead.engine.afterburner || cmd.throttle >= 1;
   cmd.maxG = ac.spec.nMax * 0.85;
   cmd.turnGain = 2.5;
   cmd.minAlt = COMBAT_AGL;

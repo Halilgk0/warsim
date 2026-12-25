@@ -61,7 +61,10 @@ export interface FlyCommand {
   circuit: boolean;
   /** Acil güç (WEP) iste. */
   wep: boolean;
+  /** Art yakıcı iste; pilot yakıtına göre yakar (ai/burner.ts). */
   afterburner: boolean;
+  /** Art yakıcı yolda (önleme, kola yetişme) isteniyor: dövüş için de yakıt kalacaksa yakılır. */
+  burnerDash: boolean;
 }
 
 export function newCommand(): FlyCommand {
@@ -86,6 +89,7 @@ export function newCommand(): FlyCommand {
     circuit: false,
     wep: false,
     afterburner: false,
+    burnerDash: false,
   };
 }
 
@@ -111,6 +115,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.circuit = false;
   c.wep = false;
   c.afterburner = false;
+  c.burnerDash = false;
 }
 
 /** Belirli bir yatay yönde, verilen mesafeye kadar arazinin en yüksek noktası. */
@@ -322,8 +327,8 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   }
 
   // Sıkıştırılabilirlik: kritik Mach aşılınca pilot dalışı yumuşatır ve gazı keser (kumanda ağırlaşmadan)
-  // (Pike bombardımanı hariç: orada pike freni ve gaz kesme zaten devrede)
-  const compress = machOf(ac) > s.mcrit + 0.02 && f.y < -0.15 && !ac.groundAvoid && !cmd.diveBrake;
+  // (Pike bombardımanı hariç: orada pike freni ve gaz kesme zaten devrede. Ses üstü için çizilen uçakta kumanda ağırlaşmaz, sınır Vne'dir)
+  const compress = !s.supersonic && machOf(ac) > s.mcrit + 0.02 && f.y < -0.15 && !ac.groundAvoid && !cmd.diveBrake;
   if (compress && _d.y < -0.25) {
     _d.y = -0.25;
     _d.normalize();

@@ -124,6 +124,8 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
   if (ops.mode === 'takeoff') {
     c.throttle = 1;
     c.brake = false;
+    // Art yakıcılı jet yüklü kalkışı alevle yapar (F-100 ve F8U'nun olağan kalkışı)
+    c.afterburner = true;
     const vr = rotateSpeed(ac);
     stepGround(ac, dt, ac.speed > vr * 0.92);
     brain.status = `${L('Kalkış koşusu', 'Takeoff roll')}: ${Math.round(ac.speed * 3.6)} km/${L('sa', 'h')}`;
@@ -141,6 +143,7 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
   const st = styleOf(ac, ops);
   const rb = world.airbaseById(ops.baseId);
   c.throttle = 0;
+  c.afterburner = false;
   c.brake = ac.speed < st.brakeAt && ((world.time * 0.8 + st.phase) % 1) < st.brakeDuty;
   if (rb) {
     const left = 2 * RUNWAY_HALF - TOUCHDOWN_IN - rb.alongApproach(ac.pos.x, ac.pos.z) - 80;
@@ -175,6 +178,7 @@ export function climbout(ac: Aircraft, brain: Brain, cmd: FlyCommand): void {
   cmd.speed = null;
   cmd.maxG = 2;
   cmd.minAlt = 40;
+  cmd.afterburner = true;
   brain.status = L('Kalkış: ilk tırmanış', 'Takeoff: initial climb');
   const agl = ac.pos.y - groundLevel(ac.pos.x, ac.pos.z);
   if (agl > 220) brain.ops.mode = 'none';
