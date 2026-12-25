@@ -1779,7 +1779,7 @@ const SKIN_KINDS = new Set([
   // ABD, 1949–1959 (2026-12-25)
   // 'f9f',
   //
-  // 'f84f',
+  'f84f',
   //
   // 'a4',
   //
@@ -14740,7 +14740,7 @@ function streakGuns(H: JetHull): Geo[] {
   const out: Geo[] = [];
   const N = DETAIL ? 14 : 6;
   const guns: [number, number, number, number, (x: number, y: number) => number][] = [
-    [0.231, 0.375, 0.026, 0.026, nose], [0.363, 0.355, 0.02, 0.027, nose], [0.706, -0.207, 0.027, 0.0165, edge],
+    [0.231, 0.384, 0.023, 0.022, nose], [0.345, 0.322, 0.02, 0.026, nose], [0.706, -0.207, 0.027, 0.0165, edge],
   ];
   for (const [x, y, rx, ry, zAt] of guns) {
     const e = 0.008;
@@ -15015,18 +15015,20 @@ function streakBits(H: JetHull): Geo[] {
   // Yakıt boşaltma borusu (yalnız sağ altta), geriye ve aşağı eğik
   const root = streakSide(H, -1, -4.11, -0.32, -0.01);
   out.push(streakTint(new THREE.SphereGeometry(1, sg(4), sg(3)).scale(0.024, 0.034, 0.075).rotateX(0.35).translate(root.x - 0.02, root.y - 0.018, root.z - 0.03), 0xd4d6cf, 1.2));
-  // Gömme hava girişleri: rampası yüzeyden içeri iner, arka ucunda koyu ağız
-  const inlet = (z: number, y: number, l: number, h: number, w0: number) => {
+  // Gömme hava girişleri: rampası yüzeyden içeri iner (n: ağza doğru açılan kıvrım), arka ucunda koyu ağız
+  const inlet = (z: number, y: number, l: number, h: number, w0: number, n: number) => {
+    const ts = [0, 0.4, 0.68, 0.86, 1];
     for (const s of [1, -1]) {
-      const p = (dz: number, dy: number, off = 0.0028) => streakSide(H, s, z - dz, y + dy, off);
+      const p = (t: number, k: number, off: number) => streakSide(H, s, z - l * t, y + k * (w0 + (h - w0) * t ** n), off);
+      const row = (t: number, off: number) => [1, 0, -1].map((k) => p(t, k, off));
       out.push(
-        streakTint(facedGeo([p(0, w0), p(l, h), p(l, -h), p(0, w0), p(l, -h), p(0, -w0)], () => streakV(s, 0, 0)), (q) => streakMix(0xa9aea7, 0x3b3d39, (z - q.z) / l), 0.7),
-        streakTint(facedGeo(gridTris([[p(l * 0.82, h * 0.9, 0.0042), p(l * 0.82, -h * 0.9, 0.0042)], [p(l, h, 0.0042), p(l, -h, 0.0042)]]), () => streakV(s, 0, 0)), 0x121312, 0.2),
+        streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0xa3a8a1, 0x34352f, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.7),
+        streakTint(facedGeo(gridTris([row(0.84, 0.0042), row(1, 0.0042)]), () => streakV(s, 0, 0)), 0x121312, 0.2),
       );
     }
   };
-  inlet(-2.62, 0.45, 0.14, 0.024, 0.02);
-  inlet(-0.52, 0.2, 0.17, 0.042, 0.004);
+  inlet(-2.53, 0.367, 0.135, 0.028, 0.026, 1);
+  inlet(-0.6, 0.122, 0.18, 0.052, 0.004, 2.4);
   return out;
 }
 
