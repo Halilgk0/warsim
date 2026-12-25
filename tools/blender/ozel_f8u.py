@@ -402,7 +402,7 @@ if ADIM == 'bolge':
         # Karın yüzgeci: e kökten uca koordinat, d yüzün normali yüzgecin düzlemine ne kadar dik
         e, d = 0.724 * A - 0.69 * Y, 0.69 * NX * S + 0.724 * NY
         # Yüzgeç hücum kenarının çizgisinde başlar; kökün hizasındaki gövde yanı yüzün yönüyle ayrılır
-        kn = (np.abs(d) > 0.45) | (np.abs(NZ_) > 0.5) | (e > 1.03)
+        kn = (np.abs(d) > 0.45) | (np.abs(NZ_) > 0.5) | (e > np.interp(Z, [-4.8, -4.2, -3.6, -3.0, -2.4, -1.8, -1.2], [0.958, 0.984, 1.002, 1.02, 1.036, 1.048, 1.058]))
         duz = np.abs(0.69 * A + 0.724 * Y + 0.168) < 0.078
         m['vent'] = s1 & duz & (Z < np.interp(e, [0.9, 1.0, 1.54], [-1.285, -1.34, -1.63]) + 0.02) & (Z > -5.0) & (Y < -0.6) & ((d > 0.6) & (e > 0.88) | (e > 0.935) & kn | (d < -0.6) & (e > 0.895))
         m['kepce'] = s1 & (Z < -5.46) & (Z > -6.76) & (A > 0.25) & (A < 0.56) & (Y > yt + 0.012)
@@ -973,6 +973,7 @@ if ADIM == 'son':
     zs_ = Z + 0.03 * (n_or - 0.5) + 0.03 * (g_((2.2, 2.2, 0.4), 31) - 0.5)
     mt_ = np.stack([np.interp(-zs_, [-q_[0] for q_ in SER], [float(lin(q_[1])[c_i]) for q_ in SER]) for c_i in range(3)], -1)
     mt_ = mt_ * np.array([0.88, 0.83, 0.745])
+    mt_ = mt_ * (1 - np.clip((NY - 0.12) / 0.6, 0, 1) * np.interp(Z, [-6.7, -6.3, -5.6, -5.36], [0.14, 0.24, 0.34, 0.38]) * (0.7 + 0.6 * n_bu))[:, None]
     mt_ = mt_ * (1 - 0.34 * np.exp(-((Z - ark_ + 0.05) / 0.12) ** 2) * np.clip(0.3 + NY, 0, 1) * (0.6 + 0.8 * n_or))[:, None]
     mt_ = mt_ * (1 - 0.38 * np.exp(-((A - 0.235) / 0.055) ** 2) * (NY > 0.5) * np.clip((Z + 6.62) / 0.25, 0, 1) * np.clip((-5.42 - Z) / 0.08, 0, 1))[:, None]
     us_ = np.clip((Y + 0.06) / 0.04 + 0.5, 0, 1)  # y −0,06 dikişinin üstü açık, altı aşağı doğru kahveye döner
@@ -1160,7 +1161,7 @@ if ADIM == 'son':
     K *= (1 - np.minimum(cz_ * kr, 0.8) * np.where(kara > 0.5, 0.5, 1))[:, None]
     # Vida ve perçin başları kirli koyu; kara boyada başları ovulmuş, açık
     K *= (1 - (pz_ * np.clip(pr * 1.7, 0, 1) + 0.10 * np.clip(hal2 * 3, 0, 1) * kir_) * (1 - kara))[:, None]
-    K += (np.clip(pr * 1.7, 0, 1) * np.maximum(mat * (0.45 + np.clip((n_or - 0.34) / 0.2, 0, 1)), np.maximum(1.5 * tepe, 0.5 * radom)))[:, None] * lin(0x9A9890) * 0.55
+    K += (np.clip(pr * 1.7, 0, 1) * np.maximum(0.7 * mat * (0.45 + np.clip((n_or - 0.34) / 0.2, 0, 1)), np.maximum(1.5 * tepe, 0.5 * radom)))[:, None] * lin(0x9A9890) * 0.55
     # Koyu yazının ve kırmızı okun üstünde perçin başları ovulmuş, seyrek açık noktalar
     K += (np.clip(pr * 1.7, 0, 1) * ISR * np.clip((n_or - 0.36) / 0.2, 0, 1))[:, None] * lin(0xA8A298) * 0.42
 
@@ -1257,8 +1258,8 @@ if ADIM == 'son':
     # Karın: yağ ve toz, sarı kahve; omuzun altından başlar, geriye doğru artar
     kf = yum((oz_ - 0.02 - Y) / 0.35) * (dis | fren) * np.interp(Z, [-5.3, -3, -1, 2, 5, 7.0, 8.4], [0.9, 0.85, 0.8, 0.75, 0.7, 0.5, 0.25])
     kf = kf * (0.45 + 0.9 * np.clip((0.5 * s1 + 0.5 * n_or - 0.38) / 0.25, 0, 1))
-    boya(np.clip(0.21 * kf, 0, 0.40) * (1 - kuy), lin(0x8F8262)[None])
-    boya(np.clip(0.23 * yum((-0.75 - NY) / 0.25) * (dis | fren) * (0.3 + 1.2 * np.clip((s1 - 0.42) / 0.2, 0, 1)) * np.interp(Z, [-5.3, 0, 3, 7], [1, 0.9, 0.5, 0.3]), 0, 0.5) * (1 - kuy), lin(0x5B5342)[None])
+    boya(np.clip(0.17 * kf, 0, 0.36) * (1 - kuy), lin(0x8F856B)[None])
+    boya(np.clip(0.15 * yum((-0.75 - NY) / 0.25) * (dis | fren) * (0.45 + 0.9 * np.clip((0.6 * s1 + 0.4 * n_or - 0.40) / 0.22, 0, 1)) * np.interp(Z, [-5.3, 0, 3, 7], [1, 0.9, 0.5, 0.3]), 0, 0.5) * (1 - kuy), lin(0x605A4D)[None])
     # Kanat: uçuş yönünde ince izler, menteşe ve katlama yerinin arkasında kir; altında yağ
     s3 = fbm(A * 19 + 3 * YAN, Z * 0.8 + 4 + 0.5 * A, Z * 0 + 3, 3).astype(np.float32)
     kwu = (kan & ust | merk) * np.clip((s3 - 0.45) / 0.2, 0, 1) * (0.5 + 0.8 * np.clip((n_bu - 0.42) / 0.2, 0, 1))

@@ -19236,6 +19236,21 @@ function cruBody(H: CruHull): Geo[] {
     const s = Math.sin(AT[j]);
     return [r * c, -0.4 + r * s, z, nx * c, nx * s, nz];
   }), (p) => (p.z > -6.6 ? 0x14120f : Math.hypot(p.x, p.y + 0.4) < 0.508 ? 0x4a433b : 0xa39a8f), 0.8));
+  // Dudağın kaplaması: ince çıplak metal halka ve koyu iç duvar (dokuda bu dar şeritlerin sınırı basamaklı çıkıyor)
+  if (DETAIL) {
+    const rim = (q: [number, number, number, number][], color: (p: THREE.Vector3) => number, shine: number) => both(cruTint(cruGrid(q.length - 1, nj, (i, j) => {
+      const [r, z, nx, nz] = q[i];
+      const c = Math.cos(AT[j]);
+      const s = Math.sin(AT[j]);
+      return [r * c, -0.4 + r * s, z, nx * c, nx * s, nz];
+    }), color, shine));
+    const lip = [0, 1, 2, 3, 4, 5].map((i): [number, number, number, number] => {
+      const b = (Math.PI * i) / 5;
+      return [0.515 + 0.0162 * Math.cos(b), -6.7 - 0.0132 * Math.sin(b), Math.cos(b), -Math.sin(b)];
+    });
+    rim([[0.5311, -6.693, 1, 0], ...lip], (p) => [0xb5aba2, 0xa3988e, 0xbfb6ad, 0xaaa096, 0x978c82][Math.abs(Math.round(Math.sin(p.y * 97.3) * 43)) % 5], 0.9);
+    rim([[0.4988, -6.7, -1, 0], [0.4988, -6.45, -1, 0]], (p) => (p.z < -6.6 ? 0x2a2622 : 0x100e0c), 0.1);
+  }
   return out;
 }
 
@@ -19639,11 +19654,15 @@ function cruWing(H: CruHull): Geo[] {
     // Sırttaki kırmızı çakar
     const cy = ridge.at(2.1)[1];
     wing.push(cruTint(new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, cy - 0.006, 2.1), 0x8f1512, 1.6), cruTint(new THREE.CylinderGeometry(0.06, 0.066, 0.014, 12).translate(0, cy, 2.1), 0x8c8d86, 0.5));
-    // Katlama eklemi: üstte ve altta sıra koyu mafsal aralıkları
-    for (const d of [1, -1]) for (let k = 0; k < 9; k++) {
-      const x = CRU_FOLD - 0.195;
-      const p = cruFoilPt(CRU_FOIL, x, uOf(x, -0.71 - k * 0.1), d);
-      wing.push(...both(cruTint(box(0.045, 0.008, 0.046, p[0], p[1] + d * 0.0005, p[2]), 0x3b3d40, 0.3)));
+    // Katlama eklemi: üstte ve altta iç içe geçen küçük mafsal aralıkları
+    const lug = (x0: number, z0: number, w: number, l: number, d: number) => cruGrid(1, 1, (i, j) => {
+      const x = x0 + (i - 0.5) * w;
+      const p = cruFoilPt(CRU_FOIL, x, uOf(x, z0 + (j - 0.5) * l), d);
+      return [p[0], p[1] + d * 0.0012, p[2], 0, d, 0];
+    });
+    for (const d of [1, -1]) for (let k = 0; k < 10; k++) {
+      const z = -0.71 - k * 0.083;
+      wing.push(...both(cruTint(lug(CRU_FOLD - 0.2, z, 0.034, 0.036, d), 0x5c5e64, 0.2), cruTint(lug(CRU_FOLD - 0.172, z - 0.041, 0.018, 0.026, d), 0x7b7c7d, 0.2)));
     }
   }
 
