@@ -118,7 +118,9 @@ if ADIM == 'uv':
             # Soğutma kepçeleri dikişsiz açılır; kenarlarındaki gövde yüzleri kısmen görünür, gizli sayılmaz
             yakin = (axc > 0.2) & (c[:, 1] > 0) & (c[:, 2] < -5.42) & (c[:, 2] > -6.76)
             kf = ~gv & yakin & (axc < 0.6)
-            acik = np.where(kf | gv & yakin & (axc < 0.64), np.maximum(acik, 0.2), acik)
+            # Yakıt borusu kabarığının kenarındaki gövde yüzleri de kısmen görünür
+            prob_ = (c[:, 0] > 0.5) & (c[:, 1] > 0.2) & (c[:, 1] < 0.78) & (c[:, 2] > 3.2) & (c[:, 2] < 6.1)
+            acik = np.where(kf | gv & yakin & (axc < 0.64) | gv & prob_, np.maximum(acik, 0.2), acik)
             bpy.ops.object.mode_set(mode='EDIT')
             bpy.ops.mesh.select_all(action='DESELECT')
             bpy.ops.object.mode_set(mode='OBJECT')
@@ -416,7 +418,7 @@ if ADIM == 'bolge':
         kn = (np.abs(d) > 0.45) | (np.abs(NZ_) > 0.5) | (e > np.interp(Z, [-4.8, -4.2, -3.6, -3.0, -2.4, -1.8, -1.2], [0.958, 0.984, 1.002, 1.02, 1.036, 1.048, 1.058]))
         duz = np.abs(0.69 * A + 0.724 * Y + 0.168) < 0.078
         m['vent'] = s1 & duz & (Z < np.interp(e, [0.9, 1.0, 1.54], [-1.285, -1.34, -1.63]) + 0.02) & (Z > -5.0) & (Y < -0.6) & ((d > 0.6) & (e > 0.88) | (e > 0.935) & kn | (d < -0.6) & (e > 0.895))
-        m['kepce'] = s1 & (Z < -5.46) & (Z > -6.76) & (A > 0.25) & (A < 0.56) & (Y > yt + 0.012)
+        m['kepce'] = s1 & (Z < -5.46) & (Z > -6.76) & (A > 0.25) & (A < 0.533) & (Y > yt + 0.012)
         m['yat'] = P_ == 3
         m['gov'] = s1 & ~m['dik'] & ~m['vent'] & ~m['kepce']
         # Ağzın tavanı: burun elipsinin kaportanın içinde kalan altı (dış normalli olduğu için yalnız yönüyle ayrılmaz)
@@ -428,7 +430,7 @@ if ADIM == 'bolge':
         nt = np.interp(Z, [7.05, 7.2, 7.38, 7.58, 8.0, 8.4, 8.5], [1.205, 1.163, 1.108, 1.034, 0.858, 0.735, 0.714])
         na = np.interp(Z, [6.9, 7.2, 7.6, 8.0, 8.4, 8.5], [0.1, 0.0, -0.05, -0.03, 0.05, 0.08])
         m['tavan'] = m['gov'] & (Z > 6.85) & (Z < 8.44) & ic_ & (np.abs((A / nw) ** 2 + ((Y - (nt + na) / 2) / ((nt - na) / 2)) ** 2 - 1) < 0.12)
-        m['kanal'] = m['gov'] & (Z > 5.4) & (Z < 8.435) & (NX * X + NY * (Y - hc) < 0) & ~((X > 0) & (Y > 0.32) & (Z < 6.2))
+        m['kanal'] = m['gov'] & (Z > 5.4) & (Z < 8.435) & (NX * X + NY * (Y - hc) < 0) & ~((X > 0) & ((Y > 0.32) | (X > 0.5)) & (Z < 6.2))
         m['kanal'] = (m['kanal'] | m['tavan']) & ~(m['tavan'] & (Z > 8.365))
         return m
 
