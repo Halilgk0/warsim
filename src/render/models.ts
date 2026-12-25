@@ -13912,7 +13912,7 @@ function defineModel(key: string): ModelDef {
         finBits.push(paint(gridSheet([ZH + 0.012, ZH - 0.014].map((z) => range(8).map((k) => v(finHalf(ZH) * 0.94 * Math.cos(k * Math.PI), 0.62 - (0.62 - boomLow(ZH)) * 0.94 * Math.sin(k * Math.PI), z))), () => v(0, -1, 0), { ref: [0, 4] }), 0x101418, 0.1));
         finBits.push(strake([[-4.86, -0.012], [-5, 0.01], [-5.2, 0.012], [-5.4, 0.014], [-5.55, 0.016], [ZH - 0.0005, 0.016]]));
         rudBits.push(strake([[ZH - 0.0055, 0.016], [-5.8, 0.016], [-5.95, 0.014], [-6.03, 0.01], [-6.07, -0.01]]));
-        rudBits.push(body([[-5.9, 0.001], [-5.925, 0.011], [-5.97, 0.0175], [-6.03, 0.013], [-6.095, 0.001]], 6, { x: 0.021, y: 1.686 }));
+        rudBits.push(body([[-6.095, 0.001], [-6.03, 0.013], [-5.97, 0.0175], [-5.925, 0.011], [-5.9, 0.001]], 6, { x: 0.021, y: 1.686 }));
       }
 
       // ---- Yatay kuyruk: [x, hücum kenarı z, firar kenarı z, kalınlık]
@@ -14001,9 +14001,10 @@ function defineModel(key: string): ModelDef {
         const prof: [number, number][] = DETAIL
           ? [...nose, [0.5, 0.26], [0.3, 0.286], [0.1, 0.299], [-0.1, 0.303], [-0.4, 0.299], [-0.7, 0.281], [-1, 0.243], [-1.3, 0.186], [-1.5, 0.138], [-1.66, 0.092], [-1.78, 0.052], [-1.785, 0.034]]
           : [[0.93, 0], [0.8, 0.165], [0.5, 0.26], [-0.1, 0.303], [-0.7, 0.281], [-1.3, 0.186], [-1.78, 0.05]];
-        const out = [body(prof, 10, at), body([[-1.815, 0.03], [-1.82, 0.045], [-1.86, 0.031], [-1.92, 0.002]], DETAIL ? 6 : 5, at)];
+        // Kuyruktan buruna: yüzler dışa baksın (doku bundan pişer)
+        const out = [body(prof.reverse(), 10, at), body([[-1.92, 0.002], [-1.86, 0.031], [-1.82, 0.045], [-1.815, 0.03]], DETAIL ? 6 : 5, at)];
         out.push(dark(rod(v(at.x, at.y, -1.76), v(at.x, at.y, -1.83), 0.028, 5)));
-        if (!DETAIL) out.push(paint(body([[0.935, 0], [0.806, 0.17], [0.67, 0.23]], 10, at), 0xd9dcda));
+        if (!DETAIL) out.push(paint(body([[0.67, 0.23], [0.806, 0.17], [0.935, 0]], 10, at), 0xd9dcda));
         else {
           // Seyir lambası: oval taban, damla biçimli renkli cam (gece parıltısı bunun ortasından)
           out.push(
@@ -14232,7 +14233,7 @@ function defineModel(key: string): ModelDef {
               foilPart(tips, UP, tips.map(() => 0), tips.map(() => 1), { camber: 0 }),
               ...(DETAIL ? [0.14, 2.33].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
               ...joint(s > 0 ? 'elevatorL' : 'elevatorR', [a.x, a.y, a.z], [foilPart(mid.map((r, i) => (i === mid.length - 1 ? { ...r, le: r.le.clone().setX(r.le.x - s * 0.003) } : r)), UP, uh.map((u) => u + HINGE_GAP), mid.map(() => 1), { camber: 0, n: 5 }), ...(DETAIL ? [
-                body([[-5.735, 0.002], [-5.77, 0.013], [-5.83, 0.017], [-5.89, 0.012], [-5.93, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
+                body([[-5.93, 0.002], [-5.89, 0.012], [-5.83, 0.017], [-5.77, 0.013], [-5.735, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
                 paint(box(0.012, 0.055, 0.07, s * 0.36, TY - 0.045, -5.87), 0x15181b, 0.3),
               ] : [])], true, SIDE.toArray()),
             ];

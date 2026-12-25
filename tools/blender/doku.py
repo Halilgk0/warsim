@@ -364,6 +364,24 @@ for part in data:
     objs.append(ob)
 print('PARCA', len(objs), 'UCGEN', sum(len(o.data.polygons) for o in objs))
 
+PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
+OZEL = {}
+
+
+def ozel(adim, *geri):
+    # Uçağın kendi doku yerleşimi, bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle
+    # çalışır, yalnız adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz. 'uv' adımında piksel haritaları daha yoktur:
+    # kendi yerleşimini kurmayan dosya o adımda hiç çalışmaz
+    if ST.get('ozel'):
+        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
+        kod = open(yol, encoding='utf-8').read()
+        if adim == 'uv' and "ADIM == 'uv'" not in kod:
+            return
+        OZEL.update(globals(), ADIM=adim)
+        exec(compile(kod, yol, 'exec'), OZEL)
+        globals().update({k_: OZEL[k_] for k_ in geri})
+
+
 # ---------------------------------------------------------------- UV (bütün parçalar tek dokuda)
 bpy.ops.object.select_all(action='DESELECT')
 for o in objs:
@@ -372,6 +390,7 @@ bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0015, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+ozel('uv')  # kendi yerleşimini kuran uçakta seçim boş kalır: sonraki paketleme bir şey değiştirmez
 bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT')
 for o in objs:
@@ -457,20 +476,6 @@ RS = SW ** 0.5  # vida halkası çarpanı
 RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
 RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
 print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
-
-PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
-OZEL = {}
-
-
-def ozel(adim, *geri):
-    # Uçağın kendi bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle çalışır, yalnız
-    # adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz
-    if ST.get('ozel'):
-        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
-        OZEL.update(globals(), ADIM=adim)
-        exec(compile(open(yol, encoding='utf-8').read(), yol, 'exec'), OZEL)
-        globals().update({k_: OZEL[k_] for k_ in geri})
-
 
 # ---------------------------------------------------------------- bölgeler
 solid = pid == 1
