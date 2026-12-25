@@ -2063,6 +2063,7 @@ function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; nor
   m.aoMap = sk.aos;
   m.aoMapIntensity = 1;
   m.defines = { ...m.defines, SKIN_BAKED: '', SKIN_BAKED_COLOR: '' };
+  if (m.userData.noseLow) m.userData.skin.skB.value.y = 0;
   const key0 = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key0()}-bakedc`;
   return m;
@@ -14086,27 +14087,22 @@ function defineModel(key: string): ModelDef {
         const [out, ys] = [rows[4], [-0.205, -0.25, -0.3, -0.35, -0.4, -0.45]];
         return [m.geo(0.5), hunTint(new HunMesh().grid([out.map((p) => p.clone().setZ(-5.965)), ys.map((y) => v(s * xi(-6, y), y, -5.965))], () => v(0, 0, -1)).geo(), 0x0e0e0f, 0.05)];
       };
-      // Kanat firar kenarının arkasında gövde yanında incelen kaplama
-      const strake = (s: number): Geo => {
-        const xw = (z: number, y: number) => F.sideX(z, y);
-        return hexa([[s * (xw(-2.05, -0.23) - 0.06), -0.225, -2.02], [s * (xw(-2.05, -0.23) + 0.075), -0.222, -2.02], [s * (xw(-3.56, -0.19) + 0.004), -0.2, -3.56], [s * (xw(-3.56, -0.19) - 0.05), -0.2, -3.56],
-          [s * (xw(-2.05, -0.2) - 0.06), -0.17, -2.02], [s * (xw(-2.05, -0.2) + 0.05), -0.19, -2.02], [s * (xw(-3.56, -0.19) + 0.002), -0.185, -3.56], [s * (xw(-3.56, -0.19) - 0.05), -0.17, -3.56]]);
-      };
       const PR = v(-2.01, 0, 0);
       const probe = [[0.7, -0.505, 0.04], [2.35, -0.452, 0.04], [2.58, -0.425, 0.04], [2.8, -0.335, 0.04], [3.98, 0.245, 0.04], [4.2, 0.345, 0.04], [4.42, 0.398, 0.04], [4.62, 0.414, 0.04], [4.68, 0.416, 0.04], [4.685, 0.416, 0.054], [4.75, 0.417, 0.054], [4.76, 0.417, 0.036], [4.8, 0.418, 0.036], [4.825, 0.418, 0.046], [4.86, 0.418, 0.046], [4.885, 0.418, 0.032], [4.895, 0.418, 0.012]];
       const boomAt = (z: number) => v(0, -0.487 - Math.max(0, z - 7.3) * 0.006, z);
       const small: Geo[] = [];
       if (DETAIL) {
         for (const s of [1, -1]) {
-          // Silah ağızları: burnun altında ikişer M39; koyu uzun oyuk, kabarık çerçeve, namlu
-          for (const [z, y, x] of [[5.62, 0, 0.325], [5.6, -0.38, 0]]) {
+          // Silah ağızları: burnun altında ikişer M39; uzun oluğun (önü boyada) dibinde koyu delik, arkasında parlak kenar
+          for (const [z, y, x] of [[5.31, 0, 0.325], [5.31, -0.437, 0]]) {
             const a = x ? F.angDown(z, x) : F.angAt(z, y);
-            const p = v(...F.pt(z + 0.05, a, 0.004, s));
+            const ha = 0.052 / F.arc(z, a);
             small.push(
-              hunTint(hunOval(F, s, z, a, 0.2, 0.052, 0.003, 18, 0.8), 0x121213, 0.1),
-              hunTint(hunRim(F, s, z, a, 0.2, 0.054, 0.008, 18, 0.8), 0x7d7b76, 0.9),
-              hunTint(rod(p.clone().add(v(0, 0.012, -0.12)), p.clone().add(v(0, 0.004, 0.06)), 0.024, 6), 0x3a3937, 0.8),
-              hunTint(rod(p.clone().add(v(0, 0.004, 0.061)), p.clone().add(v(0, 0.004, 0.064)), 0.014, 5), 0x080808, 0),
+              hunTint(hunOval(F, s, z, a, 0.09, 0.05, 0.005, 18, 0.7), 0x101114, 0.1),
+              hunTint(polyTube(steps(10).map((k) => {
+                const t = Math.PI * (0.96 + 1.08 * k);
+                return v(...F.pt(z + 0.092 * spow(Math.sin(t), 0.7), a + ha * spow(Math.cos(t), 0.7), 0.004, s));
+              }), 0.006), 0x8a8780, 0.9),
             );
           }
           // Sırttaki D biçimli gömme hava alıkları ve menfezler
@@ -14147,7 +14143,6 @@ function defineModel(key: string): ModelDef {
           ...finParts,
           ...brake,
           ...corner(1), ...corner(-1),
-          strake(1), strake(-1),
           // Yakıt alma borusu (sağ kanat): kanadın altındaki kaportadan öne, sonra yukarı kıvrılır
           new JetHull([[1.12, 0.005, -0.42, -0.43, -0.425], [1.02, 0.045, -0.36, -0.5, -0.43], [0.7, 0.062, -0.33, -0.565, -0.45], [0.2, 0.062, -0.33, -0.57, -0.45], [-0.25, 0.045, -0.33, -0.53, -0.43], [-0.52, 0.008, -0.345, -0.4, -0.37]], 2.4, 1).geo(8, [true, true]).translate(PR.x, 0, 0),
           hunTube(probe.map(([z, y]) => v(PR.x, y, z)), probe.map((q) => q[2]), DETAIL ? 12 : 5),
