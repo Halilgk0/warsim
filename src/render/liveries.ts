@@ -190,7 +190,7 @@ export const LIVERIES: Record<string, Livery> = {
   p80: metal(),
   f84: metal(),
   // F9F-2: donanmanın parlak deniz mavisi (1955'e dek)
-  f9f: gloss(GLOSSY_SEA_BLUE),
+  f9f: gloss(0x2c3e4d),
   // F-84F: çıplak metal
   f84f: metal(),
   // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz

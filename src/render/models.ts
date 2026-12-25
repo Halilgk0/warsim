@@ -15163,6 +15163,11 @@ function pantherGear(gh: number): Geo[] {
   const GREY = 0xa9ada6;
   const grey = (g: Geo, c = GREY) => painted(g, () => c, 0.5);
   const hubs = (list: Geo[]) => list.map((g) => (g.userData.shade === 'paint' ? painted(g, () => 0x9a9e9a, 0.8) : g));
+  // Lastiğin sırtında dört oluk (wheelParts profilinin hemen üstünde ince koyu şeritler)
+  const tread = (r: number, w: number, x: number, y: number, z: number): Geo[] => (DETAIL ? [-0.27, -0.09, 0.09, 0.27] : []).map((b) => {
+    const at = [b - 0.02, b + 0.02].map((q) => new THREE.Vector2(r * (1 - 0.154 * Math.max(0, Math.abs(q) - 0.12)) + 0.0015, q * w));
+    return painted(new THREE.LatheGeometry(at, sg(18)).rotateZ(Math.PI / 2).translate(x, y, z), () => 0x0a0a0a, 0.05);
+  });
   const out: Geo[] = [];
   const RW = 0.305, TW = 0.19, WX = 1.257, LX = 1.45, MZ = -0.44;
   const AX = -gh + RW;
@@ -15184,7 +15189,7 @@ function pantherGear(gh: number): Geo[] {
       grey(rod(p(LX, -0.87, MZ), p(LX, AX - 0.03, MZ), 0.047, 8)),
       rod(p(LX, AX, MZ), p(WX - 0.02, AX, MZ), 0.034, 6),
       gearShade(rod(p(LX, -0.46, MZ), stay, 0.021, 6), 'chrome'),
-      ...hubs(wheelParts(RW, TW, s * WX, AX, MZ)),
+      ...hubs(wheelParts(RW, TW, s * WX, AX, MZ)), ...tread(RW, TW, s * WX, AX, MZ),
     ];
     if (DETAIL) {
       const ring = (y: number, r: number, h: number, c?: number) => {
@@ -15197,8 +15202,18 @@ function pantherGear(gh: number): Geo[] {
         grey(rod(p(LX - 0.005, -0.43, MZ), p(LX - 0.005, -0.49, MZ), 0.066, 5), 0x3a4048),
         grey(rod(p(LX, -0.79, MZ + 0.05), p(LX, -0.93, MZ + 0.165), 0.017, 4)), grey(rod(p(LX, -0.93, MZ + 0.165), p(LX, -1.07, MZ + 0.05), 0.017, 4)),
         grey(rod(p(LX - 0.02, -0.93, MZ + 0.165), p(LX + 0.02, -0.93, MZ + 0.165), 0.021, 4)),
-        ...[-0.09, 0, 0.09].map((dz) => grey(rod(p(LX - 0.075, AX - 0.095 + Math.abs(dz) * 0.35, MZ + dz), p(LX + 0.012, AX - 0.095 + Math.abs(dz) * 0.35, MZ + dz), 0.036, 5), 0x8e938f)),
-        grey(new THREE.CylinderGeometry(0.165, 0.165, 0.02, sg(9)).rotateZ(Math.PI / 2).translate(s * (LX - 0.085), AX, MZ), 0x7c817d),
+        // Fren: jantın içinde koyu tambur, arkada altta üç pistonlu kaliper; aksın ucunda yuvarlak kapak
+        grey(new THREE.CylinderGeometry(0.172, 0.172, 0.02, sg(9)).rotateZ(Math.PI / 2).translate(s * (LX - 0.085), AX, MZ), 0x2d2520),
+        grey(tailSliver(([[-0.055, 0.05], [-0.185, 0.03], [-0.2, -0.025], [-0.152, -0.118], [-0.07, -0.172], [-0.005, -0.16], [0.05, -0.05], [0.035, 0.045]] as [number, number][]).map(([z, y]) => [MZ + z, AX + y]), 0.03).translate(s * (LX - 0.03), 0, 0), 0x8b908b),
+        ...([[-0.155, -0.011], [-0.115, -0.087], [-0.042, -0.134]] as const).flatMap(([z, y]) => [
+          grey(rod(p(LX - 0.02, AX + y, MZ + z), p(LX + 0.022, AX + y, MZ + z), 0.041, 5), 0xa2a6a0),
+          grey(rod(p(LX + 0.02, AX + y, MZ + z), p(LX + 0.034, AX + y, MZ + z), 0.016, 3), 0xb9bcb6),
+        ]),
+        grey(rod(p(LX - 0.02, AX, MZ), p(LX + 0.06, AX, MZ), 0.066, 9), 0xa2a6a0),
+        // Kapağın alt köşelerinden aksa inen dirsekli iki kol
+        ...([[[0.15, 0.27], [0.2, 0.21], [0.095, 0.04]], [[-0.15, 0.265], [-0.213, 0.203], [-0.185, 0.13], [-0.085, 0.04]]] as [number, number][][]).map((a) =>
+          painted(polyTube(a.map(([z, y], i) => p(LX + 0.074 - (0.045 * i) / (a.length - 1), AX + y, MZ + z)), 0.011), () => GREY, 0.5)),
+        grey(rod(p(LX + 0.005, AX + 0.035, MZ + 0.095), p(LX + 0.045, AX + 0.035, MZ + 0.095), 0.019, 4)), grey(rod(p(LX + 0.02, AX + 0.03, MZ + 0.1), p(LX + 0.02, AX + 0.015, MZ), 0.016, 4)),
         // Fren borusu: silindirin arkasından aksa
         painted(polyTube([p(LX - 0.02, -0.36, MZ - 0.06), p(LX - 0.01, -0.74, MZ - 0.066), p(LX - 0.05, -0.88, MZ - 0.12), p(LX - 0.03, AX + 0.05, MZ - 0.075), p(LX - 0.07, AX - 0.06, MZ - 0.08)], 0.008), () => 0x25262a, 0.3),
         // Kapağı bacağa bağlayan kollar
@@ -15238,10 +15253,13 @@ function pantherGear(gh: number): Geo[] {
   const nose: Geo[] = [
     gearShade(rod(nTop, v(0, -0.86, NZ + 0.01), 0.036, 8), 'chrome'),
     grey(rod(v(0, -0.83, NZ + 0.01), v(0, crown + 0.01, NZ), 0.056, 8)),
-    ...[1, -1].map((sd) => grey(rod(v(sd * FX, crown, NZ), v(sd * (FX + 0.004), NAX - 0.02, NZ), 0.021, 5))),
+    // Çatal: aksa doğru daralan yassı kollar
+    ...[1, -1].map((sd) => grey(DETAIL
+      ? tailSliver([[NZ - 0.05, crown + 0.012], [NZ + 0.075, crown + 0.012], [NZ + 0.086, crown - 0.045], [NZ + 0.035, NAX + 0.025], [NZ - 0.035, NAX + 0.025], [NZ - 0.052, crown - 0.06]], 0.024).translate(sd * FX, 0, 0)
+      : rod(v(sd * FX, crown, NZ), v(sd * (FX + 0.004), NAX - 0.02, NZ), 0.021, 5))),
     grey(rod(v(-FX - 0.012, crown, NZ), v(FX + 0.012, crown, NZ), 0.03, 6)),
     rod(v(-FX - 0.03, NAX, NZ), v(FX + 0.03, NAX, NZ), 0.02, 6),
-    ...hubs(wheelParts(NR, NT, 0, NAX, NZ)),
+    ...hubs(wheelParts(NR, NT, 0, NAX, NZ)), ...tread(NR, NT, 0, NAX, NZ),
   ];
   if (DETAIL) {
     const ring = (y: number, r: number, h: number, c = GREY) => grey(rod(v(0, y + h / 2, NZ + 0.01), v(0, y - h / 2, NZ + 0.01), r, 7), c);
@@ -15259,7 +15277,12 @@ function pantherGear(gh: number): Geo[] {
       grey(rod(v(0.04, SY + 0.08, NZ + 0.02), v(SX, SY + 0.08, NZ + 0.02), 0.016, 4)), grey(rod(v(0.04, SY - 0.08, NZ + 0.02), v(SX, SY - 0.08, NZ + 0.02), 0.016, 4)),
       painted(polyTube([v(SX - 0.01, SY + 0.105, NZ + 0.02), v(SX + 0.06, SY + 0.1, NZ + 0.02), v(SX + 0.072, SY + 0.06, NZ + 0.02), v(SX + 0.072, SY - 0.02, NZ + 0.02)], 0.009), () => GREY, 0.5),
       // Aks başlıkları, yere çekme kulağı, makas (arkada)
-      ...[1, -1].map((sd) => grey(rod(v(sd * (FX + 0.02), NAX, NZ), v(sd * (FX + 0.05), NAX, NZ), 0.03, 5), 0x8e938f)),
+      ...[1, -1].flatMap((sd) => [
+        grey(rod(v(sd * (FX - 0.014), NAX, NZ), v(sd * (FX + 0.02), NAX, NZ), 0.044, 4)),
+        grey(rod(v(sd * (FX + 0.018), NAX, NZ), v(sd * (FX + 0.032), NAX, NZ), 0.024, 3), 0x7c817d),
+        // Jantın hafifletme delikleri
+        ...Array.from({ length: 8 }, (_, i) => [NAX + 0.087 * Math.sin((i * Math.PI) / 4), NZ + 0.087 * Math.cos((i * Math.PI) / 4)]).map(([y, z]) => grey(rod(v(sd * 0.045, y, z), v(sd * 0.0605, y, z), 0.0155, 3), 0x17181a)),
+      ]),
       grey(rod(v(0, -0.86, NZ - 0.05), v(0, -0.96, NZ - 0.13), 0.015, 4)), grey(rod(v(0, -0.96, NZ - 0.13), v(0, crown + 0.03, NZ - 0.045), 0.015, 4)),
       // İniş farı: bacağın önünde
       grey(rod(v(-0.105, -0.9, NZ + 0.015), v(-0.105, -0.9, NZ + 0.075), 0.045, 7), 0x3a4048),
