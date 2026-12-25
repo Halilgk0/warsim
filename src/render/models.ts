@@ -15349,7 +15349,7 @@ function pantherGear(gh: number): Geo[] {
     }
     // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner); bacak önündeki uçtan iner
     const bay = (DETAIL ? [3.12, 3.02, 2.9, 2.7, 2.5, 2.3, 2.1, 1.9] : [3.1, 2.7, 2.3, 1.9]).map((z) =>
-      (DETAIL ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.28, 0.305] : [0, 0.15, 0.305]).map((q) => (z > 2.95 ? q * (0.55 + (3.12 - z) * 1.5) : q)).map((x) => v(s * x, bellyAt(x, z) - 0.006, z)));
+      (DETAIL ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.28, 0.305] : [0, 0.15, 0.305]).map((q) => q * Math.min(1, 0.62 + (3.12 - z) * 1.73)).map((x) => v(s * x, bellyAt(x, z) - 0.006, z)));
     parts.push(tag(painted(gridSheet(bay, () => v(0, -1, 0)), (q) => (Math.abs(q.x) > 0.28 ? 0x33383a : 0x141618), 0.1), 'dark'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * HX, botAt(HX, 2.4) + 0.01, 2.4], parts, false, [0, 0, 1]));
   }
