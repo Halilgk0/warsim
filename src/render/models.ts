@@ -21933,8 +21933,13 @@ export interface WreckPiece {
 
 export interface ModelFracture {
   parts: Partial<Record<WreckPart, WreckPiece>>;
-  /** Eklemin ait olduğu parça (parça kopunca eklemi de gizlenir). */
-  jointPart: Record<string, WreckPart>;
+  /**
+   * Eklemin ait olduğu parça (parça kopunca eklemi de gizlenir). 'split': iki kanada yayılan eklem (F9F'nin uç tankları, F-8'in
+   * kalkan kanadı) parçalara bölündü; kırık uçakta eklem gizlenir, yerine bölünmüş hâli çizilir.
+   */
+  jointPart: Record<string, WreckPart | 'split'>;
+  /** Kanat kökünün eksenden uzaklığı (m): ötesindeki yükler kanatla gider (tearStores). */
+  root: number;
 }
 
 const fractureCache = new Map<string, ModelFracture>();
@@ -21977,7 +21982,8 @@ function splitGeo(geo: Geo, classify: (x: number, z: number) => WreckPart): Part
 /**
  * Parçalanma (2026-11-21): uçağın kendi modeli dört parçaya bölünür. Model ekseninde +x sol kanat, burun +z. Gövdenin
  * yarı genişliği kanat açıklığından kestirilir; kuyruk boyun arka %30'u (yatay kuyruk dahil). Motor naselleri kanatla
- * gider. Hareketli yüzeyler ve pervaneler eklem noktasının düştüğü parçaya katılır. Tür ve ayrıntı başına bir kez.
+ * gider. Hareketli yüzeyler üçgenlerinin çoğunun düştüğü parçaya katılır (menteşesine göre ayrılınca kökten menteşeli flaplar gövdede
+ * kalıyor, kanat kopunca havada asılı duruyordu; 2026-12-25), pervaneler eklem noktasının düştüğüne. Tür ve ayrıntı başına bir kez.
  */
 export function fractureModel(kind: string, detail: number): ModelFracture {
   const key = `${kind}|${detail}|${skinVersion}`;
@@ -22007,11 +22013,32 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
   addSplit(c.glass, GLASS[detail], true);
   addSplit(c.detail, DETAIL_MAT[detail], true);
   addSplit(c.engines, DETAIL_MAT[detail], true);
-  const jointPart: Record<string, WreckPart> = {};
-  for (const j of c.joints) {
+  const jointPart: ModelFracture['jointPart'] = {};
+  // Üst eklem önce: bölünen eklemin üstündekiler de bölünür (F-8'in kanadındaki flap ve kanatçıklar)
+  for (const j of [...c.joints].sort((a, b) => Number(!!a.parent) - Number(!!b.parent))) {
     // İniş takımı uçuşta zaten içeride
-    if (/^(takim|kapak)/.test(j.name)) continue;
-    const part = classify(j.pivot.x, j.pivot.z);
+    if (/^(takim|kapak)/.test(j.name) || GEAR_EXTRA.some(([n]) => n === j.name)) continue;
+    let part = classify(j.pivot.x, j.pivot.z);
+    if (!/^(pervane|rato|taret|bay)/.test(j.name)) {
+      const n: Record<WreckPart, number> = { body: 0, tail: 0, wingL: 0, wingR: 0 };
+      let all = 0;
+      for (const g of [j.solid, j.glass, j.detail]) {
+        const sp = g ? splitGeo(g, classify) : null;
+        for (const q of WRECK_PARTS) {
+          const k = sp?.[q]?.index?.count ?? 0;
+          n[q] += k;
+          all += k;
+        }
+      }
+      part = WRECK_PARTS.reduce((a, b) => (n[b] > n[a] ? b : a), part);
+      if ((j.parent && jointPart[j.parent] === 'split') || n[part] < all * 0.7) {
+        jointPart[j.name] = 'split';
+        addSplit(j.solid, c.skin, false);
+        addSplit(j.glass, GLASS[detail], true);
+        addSplit(j.detail, DETAIL_MAT[detail], true);
+        continue;
+      }
+    }
     jointPart[j.name] = part;
     if (j.solid) add(part, j.solid, c.skin, false, true);
     if (j.glass) add(part, j.glass, GLASS[detail], true, true);
@@ -22029,7 +22056,7 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
     box.getCenter(pc.center);
     pc.radius = box.getSize(new THREE.Vector3()).length() / 2;
   }
-  const f = { parts, jointPart };
+  const f = { parts, jointPart, root: rf };
   fractureCache.set(key, f);
   return f;
 }
@@ -22233,6 +22260,7 @@ function missileMesh(
   };
   const rm = new THREE.InstancedMesh(rack(detail ? 1 : 0), mat, 1);
   rm.userData.lod = rack(2);
+  rm.userData.rack = true;
   rm.setMatrixAt(0, new THREE.Matrix4());
   rm.frustumCulled = false;
   mesh.add(rm);
@@ -22261,7 +22289,11 @@ export function buildStoreMeshes(
     // Uç tankları gövdenin parçası olan modelde (F-84) yük ayrıca çizilmez
     if (h.kind === 'tip' && c.joints.some((j) => j.name === 'ucTank')) return null;
     const st = slot.store;
-    if (st.kind === 'missile') return missileMesh(c, kind, spec, h, slot, col, mat, detail);
+    if (st.kind === 'missile') {
+      const fm = missileMesh(c, kind, spec, h, slot, col, mat, detail);
+      fm.userData.mount = h.kind;
+      return fm;
+    }
     const perPylon = Math.max(1, Math.round(slot.n0 / (slot.side && h.pylons >= 2 ? h.pylons / 2 : h.pylons)));
     let len: number;
     let rad: number;
@@ -22304,6 +22336,7 @@ export function buildStoreMeshes(
     const far = storeGeometry(st, mount, nation, col, 2);
     const mesh = new THREE.InstancedMesh(full.store, mat, pos.length);
     mesh.userData.lod = far.store;
+    mesh.userData.mount = h.kind;
     place(mesh, pos);
     if (full.pylon) {
       const pm = new THREE.InstancedMesh(full.pylon, mat, pos.length);
@@ -22313,6 +22346,68 @@ export function buildStoreMeshes(
     }
     return mesh;
   });
+}
+
+/** Bütün rayları tek ağda olan askının yarısı (kanat başına), geometri başına bir kez. */
+const rackHalves = new WeakMap<THREE.BufferGeometry, Partial<Record<WreckPart, Partial<Record<WreckPart, Geo>>>>>();
+
+/**
+ * Kopan parçayla giden yükler: o kanadın altındaki ve ucundaki yük ve askılar uçaktan gizlenir, düşen parçaya takılacak kopyaları
+ * döner (model ekseninde). Gövdeye bağlı yükler (gövde altı, yanak) kanatla gitmez; `body`: infilakta geriye kalanların hepsi.
+ */
+export function tearStores(model: AircraftModel, stores: (THREE.InstancedMesh | null)[], part: WreckPart, root: number): THREE.InstancedMesh[] {
+  if (part === 'tail') return [];
+  const on = (x: number) => part === 'body' || (part === 'wingL' ? x > root : x < -root);
+  const out: THREE.InstancedMesh[] = [];
+  const m = new THREE.Matrix4();
+  const gone = new THREE.Matrix4().makeScale(0, 0, 0);
+  const copy = (geo: THREE.BufferGeometry, src: THREE.InstancedMesh, at: THREE.Matrix4[]) => {
+    const im = new THREE.InstancedMesh(geo, src.material, at.length);
+    at.forEach((k, i) => im.setMatrixAt(i, k));
+    im.frustumCulled = false;
+    out.push(im);
+  };
+  const halves = (g: THREE.BufferGeometry) => {
+    const byPart = rackHalves.get(g) ?? {};
+    rackHalves.set(g, byPart);
+    // Kopan yan kendi parçasında, kalanı 'tail' adında (yalnız ayırt etmek için)
+    return (byPart[part] ??= splitGeo(g, (x) => (on(x) ? part : 'tail')));
+  };
+  for (const sm of stores) {
+    if (!sm || !sm.visible) continue;
+    const kind = sm.userData.mount as string;
+    if (part !== 'body' && kind !== 'wing' && kind !== 'tip') continue;
+    for (const o of [sm, ...sm.children]) {
+      const im = o as THREE.InstancedMesh;
+      if (!im.isInstancedMesh || !im.visible) continue;
+      if (im.userData.rack) {
+        const cut = halves(im.geometry);
+        if (!cut[part]) continue;
+        copy(cut[part]!, im, [new THREE.Matrix4()]);
+        const rest = (g: THREE.BufferGeometry) => halves(g).tail ?? null;
+        const far = model.lods.find((l) => l.mesh === im);
+        const cur = cut.tail ?? null;
+        if (far) {
+          far.full = rest(far.full) ?? far.full;
+          far.lod = rest(far.lod) ?? far.lod;
+        }
+        if (cur) im.geometry = cur;
+        else im.visible = false;
+        continue;
+      }
+      const at: THREE.Matrix4[] = [];
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        if (m.elements[0] === 0 || !on(m.elements[12])) continue;
+        at.push(m.clone());
+        im.setMatrixAt(i, gone);
+      }
+      if (!at.length) continue;
+      im.instanceMatrix.needsUpdate = true;
+      copy(im.geometry, im, at);
+    }
+  }
+  return out;
 }
 
 /** Yükleri modele tak: kök ağa ekle, uzak görünüşlerini (yük ve askı) seyrek kopyaya geçişe kaydet. */
