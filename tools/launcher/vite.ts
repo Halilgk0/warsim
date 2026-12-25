@@ -13,7 +13,7 @@ import { join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** Listeye girmeyen klasörler (oyun bunları açmaz ya da yalnız bağlantıyla açar) ve kökteki dosyalar. */
-const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'destek', 'indir'];
+const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'zumrut-kaplumbaga-kosullari', 'destek', 'indir'];
 const SKIP_EXT = /\.(mp4|webm|mov)$/i;
 const SKIP_FILES = ['404.html', 'sitemap.xml', 'robots.txt', '_headers', 'sw.js', 'og.jpg'];
 

@@ -26,6 +26,8 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /destekci-paketi-kosullari/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/zumrut-kaplumbaga-kosullari/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /destek/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /indir/*

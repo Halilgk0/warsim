@@ -1,7 +1,7 @@
 // Gizlilik Politikası ve KVKK Aydınlatma Metni (TR/EN). Sayfaları ansiklopedinin çerçevesiyle sayfalar.ts üretir.
 // Oyunun gerçekten yaptığını anlatır: toplanan veri ya da hizmet sağlayıcı değişirse metin de LEGAL_VERSION da değişir.
 
-import { LEGAL_VERSION } from '../net/shared';
+import { LEGAL_VERSION, TURTLE_ITEMS, TURTLE_PACKS, turtleMarket } from '../net/shared';
 import { type LegalKind, legalUrl } from './liste';
 
 /** Veri sorumlusu. */
@@ -521,9 +521,122 @@ const supportEn: LegalText = {
 `,
 };
 
+/** Zümrüt Kaplumbağa Koşulları'nın son değiştiği gün. YAYIN GÜNÜ yazılır (aynı gün LEGAL_VERSION da: gizlilik metnine Xsolla girdi). */
+const TURTLE_DATE = '2026-12-26';
+
+/** Fiyat tablosu oyunun kendi fiyatlarından (shared.ts): mağaza, ödeme sayfası ve bu sayfa hep aynı tutarı yazar. */
+function turtlePrices(lang: 'tr' | 'en'): string {
+  const money = (c: number, currency: string) => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'tr-TR', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(c / 100);
+  const n = (v: number) => v.toLocaleString(lang === 'en' ? 'en-GB' : 'tr-TR');
+  const market = (country: string, tr: string, en: string) => {
+    const m = turtleMarket(country);
+    return `<tr><td>${lang === 'en' ? en : tr}</td>${TURTLE_PACKS.map((p) => `<td>${money(m.cents[p.id], m.currency)}</td>`).join('')}</tr>`;
+  };
+  return `<div class="legal-scroll"><table><thead><tr><th>${lang === 'en' ? 'Country' : 'Ülke'}</th>${TURTLE_PACKS.map((p) => `<th>${n(p.turtles)}</th>`).join('')}</tr></thead><tbody>
+${market('TR', 'Türkiye', 'Türkiye')}
+${market('DE', 'Avro kullanan ülkeler', 'Countries that use the euro')}
+${market('GB', 'Birleşik Krallık', 'United Kingdom')}
+${market('SE', 'İsveç, Norveç, Danimarka, İzlanda, Polonya, Macaristan, Çekya, Romanya', 'Sweden, Norway, Denmark, Iceland, Poland, Hungary, Czechia, Romania')}
+${market('US', 'ABD ve öbür ülkeler', 'USA and all other countries')}
+</tbody></table></div>`;
+}
+
+// Zümrüt Kaplumbağa Koşulları (2026-12-26; avukata gösterilmedi): satıcı Xsolla; paketler, fiyat, harcama, teslim, iade (14 gün,
+// harcanmamış paket). Oyunun yaptığıyla uyuşmalı: iade edilen siparişin kaplumbağaları bakiyeden düşer (worker/index.ts takeBack).
+const turtlesTr: LegalText = {
+  title: 'Zümrüt Kaplumbağa Koşulları',
+  desc: 'WarSimBox oyun içi parası Zümrüt Kaplumbağa: ne alırsın, kim satar, fiyatlar, teslim ve iade.',
+  html: `
+<p class="legal-date">Yürürlük tarihi: ${date('tr', TURTLE_DATE)}</p>
+
+<h2>Ne alıyorsun</h2>
+<p>Zümrüt Kaplumbağa, WarSimBox hesabına eklenen oyun içi paradır. Yalnız oyunda ve yalnız bu hesapta kullanılır, süresi dolmaz. Başka hesaba aktarılamaz, satılamaz, paraya çevrilemez. Tek seferlik alınır, abonelik değildir.</p>
+
+<h2>Fiyat</h2>
+<p>Fiyat bulunduğun ülkeye göredir. Paketlerin kaplumbağa sayısına göre fiyatları:</p>
+${turtlePrices('tr')}
+<p>Türkiye’de ve tabloda adı geçen Avrupa ülkelerinde vergi fiyata dahildir. ABD’de satış vergisi, bulunduğun eyalete göre ödeme sayfasında eklenir. Öbür ülkelerde vergi fiyatın içinde olabilir ya da ödeme sayfasında eklenebilir. Ödeyeceğin son tutarı ödeme sayfasında, onaylamadan önce görürsün.</p>
+
+<h2>Kaplumbağayla ne alınır</h2>
+<ul>
+<li><b>Hangar anahtarı:</b> tanesi ${TURTLE_ITEMS.key.turtles} kaplumbağa. Anahtar günlük görevlerden bedava da kazanılır. Günlük mağazadaki uçak görünümleri anahtarla alınır; hangi görünümü kaç anahtara aldığını almadan önce görürsün, rastgele çıkan bir şey yoktur. Görünümler yalnız süstür: uçağın gücünü, hızını ya da dayanıklılığını değiştirmez.</li>
+<li><b>Ek kayıt yeri kiralama:</b> 1 hafta ${TURTLE_ITEMS.slot7.turtles}, 2 hafta ${TURTLE_ITEMS.slot14.turtles.toLocaleString('tr-TR')}, 1 ay (30 gün) ${TURTLE_ITEMS.slot30.turtles.toLocaleString('tr-TR')} kaplumbağa. Aynı anda bir kiralık yerin olur; yeniden kiralarsan süre uzar. Süre dolunca oradaki kayıt silinmez: yüklenir ama üstüne yazılmaz. Kendiliğinden yenilenmez.</li>
+</ul>
+<p>Kaplumbağayla aldığın anahtar ve kiraladığın yer kaplumbağaya geri çevrilemez.</p>
+
+<h2>Satıcı ve ödeme</h2>
+<p>Satıcı Xsolla’dır (xsolla.com, “merchant of record”). Ödeme Xsolla’nın sayfasında yapılır; Xsolla’nın alıcı koşulları geçerlidir. Kart bilgilerin bize gelmez.</p>
+
+<h2>Teslim</h2>
+<p>Kaplumbağalar ödeme onaylanınca hesabına kendiliğinden eklenir. Birkaç dakika içinde gelmezse sipariş numaranla ${OWNER.email} adresine yaz.</p>
+
+<h2>İade</h2>
+<p>Ödemeden sonraki 14 gün içinde, neden göstermeden iade isteyebilirsin: sipariş numaranla ${OWNER.email} adresine yazman yeterli. Bunun için o paketteki kaplumbağaları harcamamış olman, yani bakiyende en az o paketteki kadar kaplumbağa bulunması gerekir. Harcanan kaplumbağalar iade edilmez, çünkü anahtar ve kiralık yer hesabına hemen teslim edilir.</p>
+<p>Bir ödeme iade edilir ya da bankadan itiraz edilirse o paketin kaplumbağaları bakiyenden düşer. Harcadıysan bakiyen eksiye düşebilir; eksi bakiyeyle alışveriş yapılamaz, yeni paket alınca önce bu eksik kapanır. Yaşadığın ülkenin yasalarının sana tanıdığı, sözleşmeyle kaldırılamayan haklar saklıdır.</p>
+
+<h2>18 yaşından küçüksen</h2>
+<p>Kaplumbağa almadan önce anne, baba ya da vasinden izin al. İzinsiz bir ödeme yapıldıysa velin ${OWNER.email} adresine yazabilir.</p>
+
+<h2>Hesabın silinirse</h2>
+<p>Harcanmamış kaplumbağaların, anahtarların, görünümlerin ve kiralık kayıt yerin hesapla birlikte silinir ve geri getirilemez. İade isteyeceksen hesabını silmeden önce yaz.</p>
+
+<h2>Oyun değişirse</h2>
+<p>Fiyatlar ve kaplumbağayla alınanlar değişebilir; değişiklik daha önce aldıklarını etkilemez. Kaplumbağa satışı durursa bakiyendeki kaplumbağaları harcamaya devam edebilirsin. Oyun kapanırsa kaplumbağa ve onunla aldıkların da kullanılamaz hâle gelir.</p>
+
+<h2>İletişim</h2>
+<p>${OWNER.email}. Kişisel verilerin için <a href="${legalUrl('privacy', false)}">Gizlilik Politikası</a>’na bak.</p>
+`,
+};
+
+const turtlesEn: LegalText = {
+  title: 'Emerald Turtle Terms',
+  desc: 'Emerald Turtles, the WarSimBox in-game currency: what you get, who sells it, prices, delivery and refunds.',
+  html: `
+<p class="legal-date">Effective date: ${date('en', TURTLE_DATE)}. This is a translation; the Turkish text prevails.</p>
+
+<h2>What you get</h2>
+<p>Emerald Turtles are an in-game currency added to your WarSimBox account. They can be used only in the game and only on this account, and they never expire. They cannot be transferred to another account, sold or exchanged for money. Each purchase is a one-time payment, not a subscription.</p>
+
+<h2>Price</h2>
+<p>Prices depend on your country. Price of each pack by its number of turtles:</p>
+${turtlePrices('en')}
+<p>In Türkiye and the European countries named in the table, tax is included in the price. In the USA, sales tax is added on the payment page depending on your state. In other countries, tax may be part of the price or added on the payment page. You always see the final amount on the payment page before you confirm.</p>
+
+<h2>What turtles buy</h2>
+<ul>
+<li><b>Hangar keys:</b> ${TURTLE_ITEMS.key.turtles} turtles each. Keys can also be earned for free from daily quests. The aircraft looks in the daily shop are bought with keys; you see which look you get and how many keys it costs before buying, and nothing is drawn at random. Looks are decoration only: they do not change an aircraft’s power, speed or toughness.</li>
+<li><b>Renting an extra save slot:</b> 1 week ${TURTLE_ITEMS.slot7.turtles}, 2 weeks ${TURTLE_ITEMS.slot14.turtles.toLocaleString('en-GB')}, 1 month (30 days) ${TURTLE_ITEMS.slot30.turtles.toLocaleString('en-GB')} turtles. You can have one rented slot at a time; renting again extends it. When the time runs out, the save in it is not deleted: it can be loaded but not overwritten. It does not renew by itself.</li>
+</ul>
+<p>Keys and rented slots bought with turtles cannot be turned back into turtles.</p>
+
+<h2>Seller and payment</h2>
+<p>The seller is Xsolla (xsolla.com, the “merchant of record”). You pay on Xsolla’s page and Xsolla’s buyer terms apply. Your card details never reach us.</p>
+
+<h2>Delivery</h2>
+<p>Turtles are added to your account automatically once the payment is confirmed. If they have not arrived within a few minutes, write to ${OWNER.email} with your order number.</p>
+
+<h2>Refunds</h2>
+<p>You can request a refund within 14 days of payment without giving a reason: just write to ${OWNER.email} with your order number. For this, the turtles of that pack must be unspent, meaning your balance holds at least as many turtles as the pack. Spent turtles are not refunded, because keys and rented slots are delivered to your account right away.</p>
+<p>If a payment is refunded or disputed through your bank, the turtles of that pack are taken off your balance. If you have spent them, your balance can go below zero; you cannot buy anything with a negative balance, and your next pack covers the shortfall first. Any rights that the law of your country gives you and that a contract cannot remove still apply.</p>
+
+<h2>If you are under 18</h2>
+<p>Ask a parent or guardian before buying turtles. If a payment was made without permission, your parent or guardian can write to ${OWNER.email}.</p>
+
+<h2>If your account is deleted</h2>
+<p>Your unspent turtles, keys, looks and rented save slot are deleted with the account and cannot be restored. If you want a refund, write to us before deleting your account.</p>
+
+<h2>If the game changes</h2>
+<p>Prices and what turtles buy may change; this does not affect what you have already bought. If turtles are no longer sold, you can keep spending the ones in your balance. If the game shuts down, turtles and what you bought with them can no longer be used.</p>
+
+<h2>Contact</h2>
+<p>${OWNER.email}. For your personal data, see the <a href="${legalUrl('privacy', true)}">Privacy Policy</a>.</p>
+`,
+};
+
 export const LEGAL_TEXT: Record<LegalKind, { tr: LegalText; en: LegalText }> = {
   privacy: { tr: privacyTr, en: privacyEn },
   kvkk: { tr: kvkkTr, en: kvkkEn },
   deletion: { tr: deletionTr, en: deletionEn },
   support: { tr: supportTr, en: supportEn },
+  turtles: { tr: turtlesTr, en: turtlesEn },
 };

@@ -292,7 +292,7 @@ export class TurtleShop {
     const body = this.el.querySelector('.zk-body');
     const top = body?.scrollTop ?? 0;
     const left = body?.querySelector('.zk-packs')?.scrollLeft ?? 0;
-    const link = (en: boolean, text: string) => `<a href="${legalUrl('privacy', en)}" target="_blank" rel="noopener">${text}</a>`;
+    const link = (kind: 'privacy' | 'turtles', en: boolean, text: string) => `<a href="${legalUrl(kind, en)}" target="_blank" rel="noopener">${text}</a>`;
     this.el.innerHTML = `<div class="zk-card" tabindex="-1" role="dialog" aria-label="${esc(TURTLE_NAME)}">
       <div class="zk-head">${turtleSvg(44, false)}<div><h2>${esc(TURTLE_NAME)}</h2>
         <p>${L('Oyun içi para: hangar anahtarı ve ek kayıt yeri bununla alınır. Süresi dolmaz.', 'In-game currency for hangar keys and extra save slots. It never expires.')}</p></div>
@@ -304,8 +304,8 @@ export class TurtleShop {
         ${wait}<h3>${L('Kaplumbağa al', 'Get turtles')}</h3>
         <div class="zk-packs">${packs}</div>${this.shop ? `<p class="zk-tax">${TAX_NOTE[this.shop.tax === 'in' && this.shop.currency === 'USD' ? 'inUsd' : this.shop.tax ?? 'page']}</p>` : ''}${test}
         <p class="zk-fine">${L(
-    `Ödeme Xsolla’nın güvenli sayfasında yapılır; satıcı Xsolla’dır. Kart bilgilerin oyuna ve sunucumuza gelmez. 18 yaşından küçüksen önce velinden izin al. ${link(false, 'Gizlilik')}`,
-    `You pay on Xsolla’s secure page, and Xsolla is the seller. Your card details never reach the game or our server. If you are under 18, ask a parent first. ${link(true, 'Privacy')}`,
+    `Ödeme Xsolla’nın güvenli sayfasında yapılır; satıcı Xsolla’dır. Kart bilgilerin oyuna ve sunucumuza gelmez. 18 yaşından küçüksen önce velinden izin al. ${link('turtles', false, 'Koşullar ve iade')} · ${link('privacy', false, 'Gizlilik')}`,
+    `You pay on Xsolla’s secure page, and Xsolla is the seller. Your card details never reach the game or our server. If you are under 18, ask a parent first. ${link('turtles', true, 'Terms and refunds')} · ${link('privacy', true, 'Privacy')}`,
   )}</p>
       </div>
     </div>`;
