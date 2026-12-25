@@ -19,6 +19,7 @@ import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, muzzleDevice, parkedLooks, placeKeyOf, viewRadius } from './structures';
 import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
+import { GEAR_EXTRA } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
@@ -1453,6 +1454,13 @@ export class GameRenderer {
     hinge(j.kapakR, up);
     const show = s.gear > 0.01 && v.fine;
     for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (j[n]) j[n].visible = show;
+    // A-4B: bacağın ucunda burulan teker, katlanan destekler, ek kapaklar ve yuvalar
+    if (j.tekerL) {
+      for (const [n, k] of GEAR_EXTRA) {
+        hinge(j[n], k * up);
+        if (j[n]) j[n].visible = show;
+      }
+    }
     if (v.model.landing) v.model.landing.visible = s.gear > 0.95 && (fly || ac.controls.throttle > 0.3);
     if (v.model.landingPool) v.model.landingPool.visible = !!v.model.landing?.visible && ac.onGround;
   }
