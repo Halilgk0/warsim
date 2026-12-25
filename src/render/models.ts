@@ -16396,13 +16396,13 @@ function streakTailpipe(S: StreakSkin): Geo[] {
       [-5.35, 0.125, -0.2, -0.622, -0.495], [-5.52, 0.122, -0.285, -0.606, -0.49], [-5.65, 0.115, -0.285, -0.567, -0.47], [-5.76, 0.1, -0.285, -0.5, -0.43],
       [-5.84, 0.08, -0.285, -0.42, -0.37], [-5.89, 0.05, -0.285, -0.345, -0.32]], 2, false, 8).geo(DETAIL ? 7 : 6, [false, true]),
   ];
-  // Kaplama ile boru arasındaki koyu basamak
+  // Kaplama ile boru arasındaki basamak (sacın kenarı)
   const end = S.grid[S.grid.length - 1];
   const loop = [...end, ...end.slice(1, -1).reverse().map((p) => streakV(-p.x, p.y, p.z)), end[0]];
   out.push(streakTint(streakRibbon(loop.map((p) => {
     const q = streakV(p.x, p.y - Y, 0).setLength(0.34);
     return [p, streakV(q.x, q.y + Y, p.z)] as [THREE.Vector3, THREE.Vector3];
-  }), () => streakV(0, 0, -1)), 0x2a2826, 0.2));
+  }), () => streakV(0, 0, -1)), 0x4d4844, 0.4));
   if (!DETAIL) return out;
   const cut: THREE.Vector3[] = [];
   for (const s of [1, -1]) {
