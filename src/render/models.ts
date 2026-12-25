@@ -2923,6 +2923,8 @@ interface ModelDef {
   markY?: number;
   /** Gövde armasının yarıçapı (m; yoksa gövde yüksekliğinden). */
   markR?: number;
+  /** Gövde armasının izdüşüm düzlemi yüzeyden bu kadar içeride (m): yuvarlak gövdede büyük armanın üstü ve altı kesilmesin. */
+  markIn?: number;
   /** Kanat armasının yeri ve yarıçapı [x, r] (m; yoksa yarı açıklığın %68'i ve veterden): çitle ya da kumandayla çakışınca verilir. */
   wingMark?: [number, number];
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
@@ -14242,13 +14244,14 @@ function defineModel(key: string): ModelDef {
         markZ: -3.375,
         markY: 0.025,
         markR: 0.42,
+        markIn: 0.14,
         wingMark: [3.61, 0.56],
         flushGuns: true,
         ownPitot: true,
         lights: [
           { p: [5.12, -0.44, -2.4], kind: 'red' },
           { p: [-5.12, -0.44, -2.4], kind: 'green' },
-          { p: [0, 2.6, -7.33], kind: 'white' },
+          { p: [0, 2.708, -7.35], kind: 'white' },
           { p: [0.11, -0.945, 5.32], kind: 'landing' },
         ],
         emitters: [[0, 0.03, -6.07]],
@@ -15062,7 +15065,7 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
     {
       for (const s of [1, -1]) {
         out.push({
-          p: new THREE.Vector3(hit.point.x * s, hit.point.y, hit.point.z), n: new THREE.Vector3(s, 0, 0),
+          p: new THREE.Vector3((hit.point.x - (def.markIn ?? 0)) * s, hit.point.y, hit.point.z), n: new THREE.Vector3(s, 0, 0),
           t: new THREE.Vector3(0, 0, -s), r, fuselage: true,
         });
       }
