@@ -299,6 +299,8 @@ const KEYS = [
 const _ca = new THREE.Color();
 const _cb = new THREE.Color();
 const _cc = new THREE.Color();
+/** Karın yansıttığı ışık (doğrusal renk). */
+const SNOW_ALBEDO = new THREE.Color(0.66, 0.7, 0.76);
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -448,11 +450,13 @@ export class Atmosphere {
     this.syncGround();
   }
 
-  /** Yerin parlaklığı: güneşin (gece ayın) ve göğün aydınlattığı arazi, Lambert. */
+  /** Yerin parlaklığı: güneşin (gece ayın) ve göğün aydınlattığı arazi, Lambert. Karlı haritada çıplak metalin altı otu değil karı yansıtır. */
   private syncGround(): void {
     const sunUp = Math.max(this.lightDir.y, 0) * this.sun.intensity;
     _ca.copy(this.sun.color).multiplyScalar(sunUp).add(_cb.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.6));
-    shared.atmoGround.value.copy(_ca).multiply(this.groundAlbedo).multiplyScalar(1 / Math.PI);
+    _cc.copy(this.groundAlbedo);
+    if (this.snow) _cc.lerp(SNOW_ALBEDO, 0.75);
+    shared.atmoGround.value.copy(_ca).multiply(_cc).multiplyScalar(1 / Math.PI);
   }
 
   /** Güneşin yüksekliği ve pusulası (derece; 0 kuzey, 90 doğu). Harita kuzeyi -Z. */

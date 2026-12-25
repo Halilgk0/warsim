@@ -231,10 +231,10 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f80c') return 1.45;
   // ABD, 1949–1959 (2026-12-25): model ekseninden tekerlerin altına
   if (spec.id === 'f9f2') return 1.5;
-  // F-84F
-  if (spec.id === 'f84f') return 1.75;
+  // F-84F: düz duruşta tekerlerin altı model ekseninin (hava girişinin ortası) 1,72 m altında
+  if (spec.id === 'f84f') return 1.72;
   // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
-  if (spec.id === 'a4b') return 2.05;
+  if (spec.id === 'a4b') return 2.42;
   // F-100D
   if (spec.id === 'f100d') return 1.85;
   // F8U-2
@@ -274,7 +274,7 @@ export function machOf(ac: Aircraft): number {
 }
 
 /** Dış yüklerin parazit sürüklemeye etkisi. */
-function storesDrag(ac: Aircraft): number {
+export function storesDrag(ac: Aircraft): number {
   return ac.storesDrag;
 }
 

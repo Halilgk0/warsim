@@ -22,6 +22,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import { cornerSpeed, machOf, stallSpeed, sustainedG } from '../aircraft/flightModel';
 import { missileRun, missileSnap } from './missiles';
+import { jetClimb, sternTurn } from './intercept';
 import { isCrippled } from '../aircraft/damage';
 import { groundLevel } from '../terrain';
 import { DEG, G, UP, angleBetween, clamp } from '../../core/math';
@@ -421,6 +422,20 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
   // Hedefi füzeye uygun değilken önünde kuyruğunu gösteren başka bir düşman varsa önce ona atar
   if (tgt.pos.distanceToSquared(ac.pos) > 1100 * 1100 && missileSnap(ac, brain, world, dt, cmd)) return;
 
+  // Karşıdan gelen, düz uçan bombardıman uçağı: 2. nesil ya da füzeli jet yanından açılıp arkasına dolanır (ai/intercept.ts). Önünden
+  // geçip dönen, uzaklaşan hedefi yüz saniye kovalıyordu
+  if (cs.phase === 'attack' && (s.climbRun || ac.missileCount > 0) && tgt.spec.role !== 'fighter' && !tgt.santa && Math.abs(tgt.n) < 1.8) {
+    _rel.subVectors(tgt.pos, ac.pos);
+    const d = _rel.length();
+    if (d > 1800 && d < 30000 && tgt.fwd.dot(_rel) < 0.4 * d && sternTurn(ac, tgt.id, tgt.pos, tgt.velocity(_tv), ac.missileCount > 0 ? 2600 : 3200, brain.stern, cmd)) {
+      cs.phaseTime = Math.min(cs.phaseTime, 2);
+      cmd.afterburner = cmd.burnerDash = d > 5000;
+      cmd.minAlt = 220;
+      brain.status = `${L('Hedefin yanından arkasına dolanıyor', 'Swinging around behind the target')}: ${tgt.callsign} (${(d / 1000).toFixed(1)} km)`;
+      return;
+    }
+  }
+
   _rel.subVectors(tgt.pos, ac.pos);
   const R = Math.max(_rel.length(), 1);
   // Saldırı süresi yaklaşma sırasında işlemez (süre sınırı uzayan dönüş savaşından kopmak içindir; uzaktan gelen
@@ -471,8 +486,11 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
   // irtifadan yatay yaklaşan enerji avcısını dönüş avcısı burnunu çevirip kafa kafaya karşılıyordu.
   const dh = ac.pos.y - tgt.pos.y;
   if (prefersEnergy && !helpless && cs.phase === 'attack' && !goodShot && cs.phaseTime > 1) {
-    if (passedNow && eAdv < 400) setPhase(brain, outclimbs ? 'climb' : 'extend');
-    else if (eAdv < 150 && outclimbs && R > 1800 && closure < 5) setPhase(brain, 'climb');
+    // 2. nesil jet bombardıman uçağından uzaklaşarak tırmanmaz: hedef dönmüyor, yoluna gidiyor; ondan 90 sn uzaklaşan avcı bir daha
+    // yetişemiyordu. Peşinde tırmanır
+    const chase = s.climbRun && tgt.spec.role !== 'fighter';
+    if (passedNow && eAdv < 400) setPhase(brain, outclimbs && !chase ? 'climb' : 'extend');
+    else if (eAdv < 150 && outclimbs && R > 1800 && closure < 5 && !chase) setPhase(brain, 'climb');
   }
   // Kafa kafaya geçiş kararı: çoğu avcı pilotu karşılıklı ateş yerine yana açılıp kuyruğa dönmeye çalışır
   if (headOn && R < 2600) {
@@ -626,6 +644,8 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
       const vs = stallSpeed(ac);
       cmd.dir.normalize();
       cmd.dir.y = Math.min(cmd.dir.y, clamp((ac.speed / vs - 1.45) * 0.8, 0, 0.7));
+      // Uzaktaki, belirgin üstteki hedefe tırmanış hızını koruyarak çıkar (ai/intercept.ts)
+      if (s.climbRun && R > 2500) jetClimb(cmd.dir, ac, tgt.pos.y);
       if (energyFighter) {
         // Enerji avcısı uzaktaki hedefe dönerken hız yakmaz (azami G'li 180° dönüş ~700 m enerji yüksekliği
         // yakıyordu): ~3 G ile döner; hızlıysa tırmanarak döner, irtifada saklanan hız dalışta geri gelir

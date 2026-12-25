@@ -8,11 +8,11 @@
 // Göz denetimi için yan görünüş tabakaları (sheet): tam yan görünüş, ana teker ve kuyruk/burun tekeri yakın plan, ana takım 3/4.
 
 import * as THREE from 'three';
-import { buildAircraftModel, doorFixOf, gearRecord, groundLift, isSkinMaterial, type AircraftModel, type GearWheel } from '../../src/render/models';
+import { buildAircraftModel, doorFixOf, GEAR_EXTRA, gearRecord, groundLift, isSkinMaterial, type AircraftModel, type GearWheel } from '../../src/render/models';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import { gearHeight, groundAngle } from '../../src/sim/aircraft/flightModel';
 
-const GEAR_JOINTS = new Set(['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']);
+const GEAR_JOINTS = new Set(['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR', ...GEAR_EXTRA.map(([n]) => n)]);
 
 export interface Kind { kind: string; ids: string[]; td: boolean; gh: number[]; deg: number[] }
 

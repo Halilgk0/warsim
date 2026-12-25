@@ -742,21 +742,26 @@ export class Planner {
    * Paketin hedefe varış süresi (sn): kalkış ve toplanma (kol büyüdükçe uzar) + tırmanış; tırmanırken yatayda seyir hızının ~%70'iyle
    * ilerlenir (ölçüm 2026-11-26: 8 × SC 250 yüklü He 111 5,5 km'ye ~25 dk, 60 m/sn). En yavaş tırmanan tip belirler.
    */
-  private pkgTime(): { t: number; form: number } {
+  private pkgTime(): { t: number; form: number; climb: number } {
     const st = this.st!;
     const { dist, v } = this.trip();
     const to = this.climbTo();
     let t = dist / v;
+    let climb = 0;
     let maxN = 1;
     for (const pk of st.force) {
       if (pk.count <= 0) continue;
       maxN = Math.max(maxN, pk.count);
       const climbT = this.climbTime(SPECS[pk.specId], st.base.s.pos.y, to);
       const cd = climbT * v * 0.7;
-      t = Math.max(t, cd >= dist ? dist / (v * 0.7) : climbT + (dist - cd) / v);
+      const x = cd >= dist ? dist / (v * 0.7) : climbT + (dist - cd) / v;
+      if (x > t) {
+        t = x;
+        climb = Math.min(climbT, x);
+      }
     }
     const form = 120 + 25 * maxN;
-    return { t: form + t, form };
+    return { t: form + t, form, climb };
   }
 
   /** Seyir (önlemede hedefin) irtifası. */
@@ -767,8 +772,8 @@ export class Planner {
     return MISSION_FIELDS[st.type].lowLevel && p.lowLevel ? 300 : p.altitude;
   }
 
-  /** Bir tipin görev için gereken yakıtı (kg), iç deposu ve atılabilir tankı. */
-  private fuelOf(pk: Pick, outT: number, back: number, actionT: number, escort = false): { need: number; internal: number; tank: number } {
+  /** Bir tipin görev için gereken yakıtı (kg), iç deposu, atılabilir tankı ve tank atıldıktan sonra gereken (dövüş + dönüş). */
+  private fuelOf(pk: Pick, outT: number, back: number, actionT: number, escort = false): { need: number; internal: number; tank: number; after?: number } {
     const st = this.st!;
     const p = st.plan;
     const spec = SPECS[pk.specId];
@@ -786,23 +791,34 @@ export class Planner {
     // toplanma ve tırmanışta tam gaz, kalanında seyir; eskort bütün yol boyunca bombardıman uçaklarının çevresinde ~%90 gazla döner
     // (ölçüm: Hurricane 0,075, P-51D 0,11 kg/sn). Yol ve görev %20 paylı; çatışma payı eskortta 3 dk, önlemede 2,5 dk, ötekilerde 1,5 dk;
     // dönüş simin `fuelToReturn`'ü (yakıt eşiği kuralı). Eski hesap süreyi yarı tahmin ediyordu: eskort Hurricane'ler yolda dönüyordu.
+    // Jetler (2026-12-25): yakıt akışı alçakta seyir irtifasındakinin üç katı. Kalkış, toplanma ve tırmanış kendi irtifasının akışıyla
+    // (`flowOver`), dövüş payı biraz alçakta sayılır: hepsi 10 km'nin akışıyla sayılınca F-86F kolu 60 km'deki bölgeye varmadan
+    // "yakıt azaldı" diye dönüyor, %0–2 yakıtla iniyordu. Pervanelide akış irtifayla az değişir, hesap neredeyse aynı kalır.
+    const base = st.base.s.pos.y;
+    const low = Math.min(base + 1200, this.climbTo());
+    // İniş sırası: kol tek tek iner (uçak başına ~70 sn), son jet alçakta beklerken yakar; en çok altı uçaklık sıra sayılır
+    const all = [...st.force, ...st.escort].reduce((n, x) => n + x.count, 0);
+    const queue = spec.engine.kind === 'jet' ? Math.min(Math.max(all - 1, 0), 5) * 70 * this.flowOver(spec, base + 2500, base + 2500, eco) : 0;
     if (FUEL_TYPES.has(st.type) && st.type !== 'cap') {
       const to = this.climbTo();
       const flowAt = (t: number) => fuelFlowAt(spec, to, { throttle: t, spool: t, wep: false, afterburner: false }, mods);
       const pt = this.pkgTime();
       const internal = spec.fuelKg * mods.fuelMul;
       const tank = this.pickLoadout(pk).tankFuel * mods.dropTankMul;
-      const ret = this.game.world.fuelToReturn(spec, back);
+      const ret = this.game.world.fuelToReturn(spec, back) + queue;
+      const fight = this.flowOver(spec, to * 0.6, to * 0.6, 1);
       if (escort) {
-        const need = 1.2 * (pt.t * flowAt(0.9) + actionT * flowAt(0.95)) + 180 * flowAt(1) + this.burnerFuel(spec, to, 90) + ret;
-        return { need, internal, tank };
+        const need = 1.2 * (pt.form * this.flowOver(spec, base, low, 0.9) + pt.climb * this.flowOver(spec, base, to, 0.9)
+          + (pt.t - pt.form - pt.climb) * flowAt(0.9) + actionT * flowAt(0.95)) + 180 * fight + this.burnerFuel(spec, to, 90) + ret;
+        return { need, internal, tank, after: 180 * fight + this.burnerFuel(spec, to, 90, false) + ret };
       }
       const climbT = Math.min(this.climbTime(spec, st.base.s.pos.y, to), pt.t - pt.form);
       const cruiseT = Math.max(0, pt.t - pt.form - climbT);
       const combat = st.type === 'intercept' ? 150 : 90;
-      const need = 1.2 * (pt.form * flowAt(thr) + climbT * flowAt(1) + cruiseT * flowAt(thr) + actionT * flowAt(0.95)) + combat * flowAt(1)
+      const need = 1.2 * (pt.form * this.flowOver(spec, base, low, thr) + climbT * this.flowOver(spec, base, to, 1) + cruiseT * flowAt(thr)
+        + actionT * flowAt(0.95)) + combat * fight
         + this.burnerFuel(spec, to, MISSION_FIELDS[st.type].ordnance ? 0 : 90) + ret;
-      return { need, internal, tank };
+      return { need, internal, tank, after: MISSION_FIELDS[st.type].ordnance ? 0 : combat * fight + this.burnerFuel(spec, to, 90, false) + ret };
     }
     // Devriye: görevin kendisi ekonomik gazla, çatışma payı 1,5 dk
     if (FUEL_TYPES.has(st.type)) {
@@ -813,26 +829,42 @@ export class Planner {
       const climbT = this.climbTime(spec, st.base.s.pos.y, climbTo);
       const fl = (t: number) => (icpt ? fuelFlowAt(spec, climbTo, { throttle: t, spool: t, wep: false, afterburner: false }, mods) : flow(t));
       const combat = escort ? 180 : icpt ? 150 : 90;
-      const need = 1.2 * (outT * fl(thr) + actionT * fl(st.type === 'cap' ? eco : 0.95)) + climbT * Math.max(0, fl(1) - fl(thr)) + 60 * fl(1) + combat * fl(1)
-        + this.burnerFuel(spec, climbTo, 90) + this.game.world.fuelToReturn(spec, back);
-      return { need, internal: spec.fuelKg * mods.fuelMul, tank: this.pickLoadout(pk).tankFuel * mods.dropTankMul };
+      const need = 1.2 * (outT * fl(thr) + actionT * fl(st.type === 'cap' ? eco : 0.95)) + climbT * Math.max(0, this.flowOver(spec, base, climbTo, 1) - fl(thr))
+        + 60 * this.flowOver(spec, base, low, 1) + combat * this.flowOver(spec, climbTo * 0.6, climbTo * 0.6, 1)
+        + this.burnerFuel(spec, climbTo, 90) + this.game.world.fuelToReturn(spec, back) + queue;
+      const after = combat * this.flowOver(spec, climbTo * 0.6, climbTo * 0.6, 1) + this.burnerFuel(spec, climbTo, 90, false) + this.game.world.fuelToReturn(spec, back) + queue;
+      return { need, internal: spec.fuelKg * mods.fuelMul, tank: this.pickLoadout(pk).tankFuel * mods.dropTankMul, after };
     }
     const act = actionT * flow(0.95);
     const need = outT * flow(thr) + act + backT * spec.cruiseFlow + 240 * spec.cruiseFlow + this.burnerFuel(spec, altF, 0);
     return { need, internal: spec.fuelKg * mods.fuelMul, tank: this.pickLoadout(pk).tankFuel * mods.dropTankMul };
   }
 
-  /** Art yakıcının ek yakıtı (kg): alevle kalkış ve ilk tırmanış (~60 sn, ai/burner.ts) + dövüşte combatS saniye. Art yakıcısı olmayanda 0. */
-  private burnerFuel(spec: AircraftSpec, alt: number, combatS: number): number {
+  /** Art yakıcının ek yakıtı (kg): alevle kalkış ve ilk tırmanış (~60 sn, ai/burner.ts; launch) + dövüşte combatS saniye. Art yakıcısı olmayanda 0. */
+  private burnerFuel(spec: AircraftSpec, alt: number, combatS: number, launch = true): number {
     if (!spec.engine.abKn) return 0;
     const mods = this.research.mods;
     const extra = (h: number) => fuelFlowAt(spec, h, { throttle: 1, spool: 1, wep: false, afterburner: true }, mods) - fuelFlowAt(spec, h, { throttle: 1, spool: 1, wep: false, afterburner: false }, mods);
-    return 60 * extra(this.st!.base.s.pos.y) + combatS * extra(alt);
+    return (launch ? 60 * extra(this.st!.base.s.pos.y) : 0) + combatS * extra(alt);
   }
 
-  /** Kalkıştan irtifaya tam gazla tırmanış süresi (sn; tırmanma verisi 500 m dilimlerle, yükle %85). */
+  /** İki irtifa arasındaki ortalama yakıt akışı (kg/sn, art yakıcısız). */
+  private flowOver(spec: AircraftSpec, from: number, to: number, thr: number): number {
+    const n = to - from < 200 ? 1 : 8;
+    let f = 0;
+    for (let i = 0; i < n; i++) {
+      const h = n === 1 ? from : from + ((to - from) * (i + 0.5)) / n;
+      f += fuelFlowAt(spec, h, { throttle: thr, spool: thr, wep: false, afterburner: false }, this.research.mods);
+    }
+    return f / n;
+  }
+
+  /**
+   * Kalkıştan irtifaya tam gazla tırmanış süresi (sn; tırmanma verisi 500 m dilimlerle, yükle %85). Art yakıcılı jet alevi tırmanış
+   * hızında keser (ai/burner.ts): alevsiz tırmanma verisiyle.
+   */
   private climbTime(spec: AircraftSpec, from: number, to: number): number {
-    const { alt, climb } = spec.perf;
+    const { alt, climb } = spec.perfDry ?? spec.perf;
     let t = 0;
     for (let h = Math.max(0, from); h < to; h += 250) {
       const i = Math.min(Math.floor(h / 500), alt.length - 1);
@@ -846,12 +878,15 @@ export class Planner {
     return !!this.st && this.game.world.instant(this.st.base.s.team, 'supply');
   }
 
-  /** Bir tipin görevi yapmaya yetecek en az yakıtı (iç deponun payı; tank düşülür; 1'i aşarsa depo yetmiyor). */
+  /**
+   * Bir tipin görevi yapmaya yetecek en az yakıtı (iç deponun payı; tank düşülür; 1'i aşarsa depo yetmiyor). Dış tank dövüşe girerken
+   * atılır: iç depo dövüşe ve dönüşe de yetmeli (tanklı A-4B %20 iç yakıtla kalkıp ilk temasta dönüyordu, 2026-12-25).
+   */
   private fuelMin(pk: Pick, escort = false): number {
     if (this.unlimitedFuel) return 0;
     const { outT, back } = this.trip();
     const f = this.fuelOf(pk, outT, back, this.actionTime(), escort);
-    return (f.need - f.tank) / Math.max(f.internal, 1);
+    return Math.max(f.need - f.tank, f.tank > 0 ? f.after ?? 0 : 0) / Math.max(f.internal, 1);
   }
 
   /** En az yakıt, kaydırıcı adımına (%5) yukarı yuvarlı; depoyu aşarsa 1. */

@@ -223,13 +223,13 @@ STYLES.update({
     'f9f': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, spec=0.55),
     #
     # F-84F
-    'f84f': dict(scheme='metal', demarc=-2, spec=0.55),
+    'f84f': dict(scheme='plain', top=0xB3B9B2, under=0xB3B9B2, demarc=-2, spec=0.5, frame=99, spars=(), rib=99, ozel='f84f'),
     #
     # A-4B
     'a4': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
     #
     # F-100D
-    'f100': dict(scheme='metal', demarc=-2, spec=0.55),
+    'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100'),
     #
     # F8U-2
     'f8u': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
@@ -299,6 +299,17 @@ META_FIX = {
     # Attacker: sırt yüzgeci dikey kuyruğun satırlarında (z −2,2'den); kuyruk maskesi (Sky) sırtı da alıyordu. Maske asıl kuyruktan
     # (hücum kenarı z −4,42, y 0,66 üstü); sırt yüzgecinin yanları gövde kuralıyla zaten Sky
     'attacker': dict(fins=[dict(x=0, ymin=0.66, ymax=2.04, zmax=-4.42, zmin=-5.73, hz=-5.14, t=0.14)]),
+    # F-84F: gövde, kanat ve kuyruk satırları işlevlerden (models.ts STREAK_BODY, streakWing, streakTail; geo_al okuyamaz). Dikey
+    # kuyruk maskesi sırtın üstünden (y 0,52) ve kavisin bittiği yerden başlar
+    'f84f': dict(
+        hull=[[5.55, 0.33, 0.39, -0.41, -0.01], [5.42, 0.402, 0.441, -0.447, -0.01], [5, 0.455, 0.535, -0.53, -0.02], [4.4, 0.52, 0.65, -0.63, -0.04],
+              [3.7, 0.59, 0.745, -0.705, -0.075], [3, 0.628, 0.845, -0.76, -0.1], [2.5, 0.64, 0.895, -0.79, -0.1], [2, 0.645, 0.92, -0.81, -0.1],
+              [1.5, 0.642, 0.92, -0.825, -0.1], [0.5, 0.63, 0.85, -0.815, -0.1], [-0.5, 0.612, 0.77, -0.785, -0.1], [-1.5, 0.585, 0.665, -0.75, -0.1],
+              [-2.5, 0.53, 0.54, -0.69, -0.07], [-3.5, 0.465, 0.47, -0.56, -0.03], [-4.4, 0.405, 0.45, -0.42, 0.015], [-5, 0.37, 0.43, -0.39, 0.02],
+              [-5.6, 0.355, 0.395, -0.335, 0.03], [-6.07, 0.33, 0.36, -0.3, 0.03]],
+        WR=[[x, -0.13 - 0.0612 * x, 2.934 - 0.9276 * x, 3.825 - 0.3345 * x, 0.318 - 0.0282 * x] for x in (0.3, 0.7, 2.65, 4.896, 5.12)],
+        TR=[[x, 0.98, -4.665 - 0.8391 * x, 1.165, 0.104 - 0.012 * x] for x in (0.15, 1.02, 2.16)],
+        fins=[dict(x=0, ymin=0.6, ymax=2.755, zmax=-3.95, zmin=-7.305, hz=-5.9, t=0.19)]),
     # Halifax: dikey kuyruklar ve naseller değişkenden (FIN/RUD, COWL + IN_TAIL; geo_al okuyamaz). Nasel satırları iç naselin (NY −0,12,
     # dudak z 3,4); dış nasel 0,38 m yukarıda ve 0,6 m geride (kuyruğu kanadın firar kenarında biter, arkasında yüzey yok)
     'halifax': dict(
@@ -442,6 +453,20 @@ RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
 RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
 print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
 
+PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
+OZEL = {}
+
+
+def ozel(adim, *geri):
+    # Uçağın kendi bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle çalışır, yalnız
+    # adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz
+    if ST.get('ozel'):
+        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
+        OZEL.update(globals(), ADIM=adim)
+        exec(compile(open(yol, encoding='utf-8').read(), yol, 'exec'), OZEL)
+        globals().update({k_: OZEL[k_] for k_ in geri})
+
+
 # ---------------------------------------------------------------- bölgeler
 solid = pid == 1
 ail, elev, rud, flp = pid == 2, pid == 3, pid == 4, pid == 6
@@ -568,6 +593,7 @@ else:
         wy_, wle, wch, wt = (np.where(lw_, np.interp(ax, WR2[:, 0], WR2[:, i]), a_) for i, a_ in zip((1, 2, 3, 4), (wy_, wle, wch, wt)))
         wing = solid & (lw_ & (ax > AXW) | ~lw_) & (np.abs(y - wy_) < wt * 0.6 + 0.05) & (z < wle + 0.08) & (z > wle - wch - 0.1) & ~nac & ~tailplane
     fus = solid & ~wing & ~tailplane & ~fin & ~nac
+    ozel('bolge', 'tailplane', 'fin', 'fus')
     fabric = np.zeros_like(solid)
     for p_ in ST.get('fabric', ()):
         fabric |= {'ail': ail, 'elev': elev, 'rud': rud, 'flap': flp}[p_]
@@ -1120,6 +1146,8 @@ if KIND == 'he162':
     H -= 0.0006 * SG * g
     cav = np.maximum(cav, g)
 
+ozel('dikis')
+
 # ---------------------------------------------------------------- normal haritası (teğet uzayı; v ters)
 def nb(a, axis, d):
     return np.roll(a, -d, axis=axis)
@@ -1664,6 +1692,7 @@ for t_ in ST.get('yazi', ()):
         s_ = (tex_[iy_, ix_] * (1 - tx_) + tex_[iy_, ix_ + 1] * tx_) * (1 - ty_) + (tex_[iy_ + 1, ix_] * (1 - tx_) + tex_[iy_ + 1, ix_ + 1] * tx_) * ty_
         s_ = (np.clip((s_ - 0.3) / 0.4, 0, 1) * in_ * t_.get('mix', 0.94))[..., None]
         col = col * (1 - s_) + lin(t_.get('color', 0x1A1C1E)) * s_
+ozel('boya', 'col')
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]
@@ -1745,6 +1774,7 @@ if ST.get('exh'):
         exs = np.clip(exs * (1 + ST['exh_streak'] * (2 * n_ - 1)), 0, 1)
     mx_ = ST.get('exh_mix', 0.9)
     col = col * (1 - mx_ * exs[..., None]) + mx_ * exs[..., None] * lin(0x231F1A)
+ozel('son', 'col')
 col = np.where(cov2[..., None], col, UNDER)
 srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.clip(col, 0, 1), 1 / 2.4) - 0.055)
 save(f'{KIND}_albedo.jpg', np.clip(srgb, 0, 1), 'JPEG', srgb=True)
@@ -1754,6 +1784,7 @@ if ST.get('wear'):
     spec = spec * (0.6 + 0.8 * fbm(x2 * 2.5 + 11, y2 * 2.5, z2 * 2.5, 3)) * (0.85 + 0.3 * pan)
 if ST.get('exh'):
     spec = spec * (1 - 0.8 * exs)  # is mat
+ozel('parlaklik', 'spec', 'PAINT2')
 del camo, n1, streak, hi
 
 # ---------------------------------------------------------------- ortam gölgesi (Cycles AO) + dikiş kiri; parlaklık G'de
@@ -1781,7 +1812,7 @@ jm2 = down((pid >= 2).astype(np.float32)) > 0.5
 aov = np.where(jm2, np.maximum(aov, 0.82), aov)
 aov = np.where(cov2, 0.35 + 0.65 * aov, 1.0)
 spec = np.where(cov2, spec, 0.5)
-save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov)], -1), 'PNG')
+save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov) if PAINT2 is None else PAINT2], -1), 'PNG')
 for o in objs:
     o.data.materials.clear()
 
