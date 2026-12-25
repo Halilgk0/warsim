@@ -44,7 +44,7 @@ export const NEWS_TR: NewsItem[] = [
     id: 'ucaksavar-araclari',
     date: '2026-12-24',
     title: 'Uçaksavar araçları geldi (erken erişim)',
-    summary: 'Wirbelwind, ZSU-23-4M2, M163 ve daha fazlası: 17 uçaksavar aracı ve 12 yeni top erken erişim sunucusunda. İngiltere ve Japonya’nın araçları da yolda.',
+    summary: 'Wirbelwind, ZSU-23-4M2, M163 ve daha fazlası: 29 uçaksavar aracı ve 12 yeni top erken erişim sunucusunda. İngiltere ve Japonya’nın araçları da geldi.',
     cover: img('arac-kapak.webp'),
     images: [
       { src: img('arac-zsu.webp'), caption: 'ZSU-23-4M2: dört namlulu 23 mm.' },
@@ -60,10 +60,12 @@ export const NEWS_TR: NewsItem[] = [
       {
         heading: 'Neler geldi',
         bullets: [
-          'ABD, Almanya ve Sovyetler Birliği’ne toplam 17 uçaksavar aracı geldi.',
+          'Beş ülkeye toplam 29 uçaksavar aracı geldi.',
           'ABD: M13, M16, M19A1, M42 Duster ve M163.',
           'Almanya: Flakpanzer I, Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II ve Kugelblitz.',
           'Sovyetler Birliği: GAZ-MM, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2 ve ZSU-23-4M2.',
+          'İngiltere: Light AA Mk I, Staghound AA, Crusader AA Mk I ve Mk II, Skink ve Falcon.',
+          'Japonya: Type 94, So-Ki, SUB I-2, M16, M19A1 ve M42.',
           '12 yeni uçaksavar topu eklendi, eski 15 top baştan modellendi. Namlu alevi, duman ve iz mermisi artık silaha göre değişiyor.',
           'Her ülkenin kendi hava savunması ağacı var: ülkeni seçince onun toplarını ve araçlarını araştırırsın.',
         ],
@@ -71,8 +73,7 @@ export const NEWS_TR: NewsItem[] = [
       {
         heading: 'Sırada ne var',
         bullets: [
-          'Sırada İngiltere ve Japonya’nın uçaksavar araçları var. Aralarında Crusader AA, Skink ve Falcon da olacak.',
-          'Yeni araçlar da önce erken erişime gelecek. Hepsi ileride ana oyuna da eklenecek; o zaman ayrıca haber vereceğiz.',
+          'Araçların hepsi ileride ana oyuna da eklenecek; o zaman ayrıca haber vereceğiz.',
         ],
       },
       {

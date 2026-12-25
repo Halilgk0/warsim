@@ -390,12 +390,12 @@ export class AdBox {
       <div class="ad-text">
         <h2>${L('Uçaksavar araçları cephede', 'Anti-aircraft vehicles are here')}</h2>
         <p class="ad-lead">${L(
-          'Wirbelwind, ZSU-23-4M2, M163 ve 14 araç daha erken erişim sunucusunda. Üssünü onlarla koru, herkesten önce sen kullan.',
-          'Wirbelwind, ZSU-23-4M2, M163 and 14 more are on the early access server. Defend your base with them before everyone else.',
+          'Wirbelwind, ZSU-23-4M2, M163 ve 26 araç daha erken erişim sunucusunda. Üssünü onlarla koru, herkesten önce sen kullan.',
+          'Wirbelwind, ZSU-23-4M2, M163 and 26 more are on the early access server. Defend your base with them before everyone else.',
         )}</p>
         <ul class="ad-list">
           <li>${L('Yanlarında 12 yeni uçaksavar topu', '12 new anti-aircraft guns alongside them')}</li>
-          <li>${L('Sırada İngiltere ve Japonya’nın araçları var', 'British and Japanese vehicles are next')}</li>
+          <li>${L('İngiltere ve Japonya’nın araçları da geldi', 'British and Japanese vehicles have arrived too')}</li>
         </ul>
         <p class="ad-open">${badgeSvg(3, '1.9em')}<span>${L('Erken erişim <b>3. seviye</b> destekçilere açık. Tek seferlik ödeme.', 'Early access is open to <b>level 3</b> supporters. One-time payment.')}</span></p>
       </div>`;

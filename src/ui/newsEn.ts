@@ -17,7 +17,7 @@ export interface NewsText {
 export const NEWS_EN: Record<string, NewsText> = {
   'ucaksavar-araclari': {
     title: 'Anti-aircraft vehicles are here (early access)',
-    summary: 'Wirbelwind, ZSU-23-4M2, M163 and more: 17 anti-aircraft vehicles and 12 new guns are on the early access server. British and Japanese vehicles are on the way.',
+    summary: 'Wirbelwind, ZSU-23-4M2, M163 and more: 29 anti-aircraft vehicles and 12 new guns are on the early access server. The British and Japanese vehicles have arrived too.',
     files: ['arac-zsu.webp', 'arac-wirbelwind.webp', 'arac-m163.webp', 'arac-agac-en.webp'],
     captions: [
       'ZSU-23-4M2: four 23 mm barrels.',
@@ -33,10 +33,12 @@ export const NEWS_EN: Record<string, NewsText> = {
       {
         heading: 'What’s new',
         bullets: [
-          'The USA, Germany and the Soviet Union get 17 anti-aircraft vehicles in total.',
+          'Five countries get 29 anti-aircraft vehicles in total.',
           'USA: M13, M16, M19A1, M42 Duster and M163.',
           'Germany: Flakpanzer I, Sd.Kfz. 6/2, Sd.Kfz. 251/21, Wirbelwind, Ostwind II and Kugelblitz.',
           'Soviet Union: GAZ-MM, BTR-152A, BTR-152D, BTR-ZD, ZSU-57-2 and ZSU-23-4M2.',
+          'United Kingdom: Light AA Mk I, Staghound AA, Crusader AA Mk I and Mk II, Skink and Falcon.',
+          'Japan: Type 94, So-Ki, SUB I-2, M16, M19A1 and M42.',
           '12 new anti-aircraft guns were added, and the 15 older ones were remodelled from scratch. Muzzle flash, smoke and tracers now depend on the weapon.',
           'Every country has its own air defence tree: pick a country and you research its guns and vehicles.',
         ],
@@ -44,8 +46,7 @@ export const NEWS_EN: Record<string, NewsText> = {
       {
         heading: 'What’s next',
         bullets: [
-          'British and Japanese anti-aircraft vehicles are next, including the Crusader AA, the Skink and the Falcon.',
-          'New vehicles will reach early access first too. All of them will come to the main game later, and we will let you know when they do.',
+          'All of the vehicles will come to the main game later, and we will let you know when they do.',
         ],
       },
       {
