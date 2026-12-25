@@ -34,6 +34,8 @@ export interface FlyCommand {
   /** Hedef hız (m/s). throttle null ise geçerli. */
   speed: number | null;
   diveBrake: boolean;
+  /** Hava freni iste (düz uçuşta ve dalaşta hız kesmek için; dalış kurallarını değiştirmez). */
+  airBrake: boolean;
   /** Yan kayış (inişte hız atma). */
   sideslip: boolean;
   /** Küçük aşağı düzeltmelerde negatif G ile itmeye izin ver. */
@@ -61,7 +63,10 @@ export interface FlyCommand {
   circuit: boolean;
   /** Acil güç (WEP) iste. */
   wep: boolean;
+  /** Art yakıcı iste; pilot yakıtına göre yakar (ai/burner.ts). */
   afterburner: boolean;
+  /** Art yakıcı yolda (önleme, kola yetişme) isteniyor: dövüş için de yakıt kalacaksa yakılır. */
+  burnerDash: boolean;
 }
 
 export function newCommand(): FlyCommand {
@@ -73,6 +78,7 @@ export function newCommand(): FlyCommand {
     throttle: null,
     speed: null,
     diveBrake: false,
+    airBrake: false,
     sideslip: false,
     allowPush: true,
     minAlt: 150,
@@ -86,6 +92,7 @@ export function newCommand(): FlyCommand {
     circuit: false,
     wep: false,
     afterburner: false,
+    burnerDash: false,
   };
 }
 
@@ -97,6 +104,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.throttle = null;
   c.speed = ac.spec.cruiseSpeed;
   c.diveBrake = false;
+  c.airBrake = false;
   c.sideslip = false;
   c.allowPush = true;
   c.minAlt = 150;
@@ -111,6 +119,7 @@ export function resetCommand(c: FlyCommand, ac: Aircraft): void {
   c.circuit = false;
   c.wep = false;
   c.afterburner = false;
+  c.burnerDash = false;
 }
 
 /** Belirli bir yatay yönde, verilen mesafeye kadar arazinin en yüksek noktası. */
@@ -322,8 +331,8 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   }
 
   // Sıkıştırılabilirlik: kritik Mach aşılınca pilot dalışı yumuşatır ve gazı keser (kumanda ağırlaşmadan)
-  // (Pike bombardımanı hariç: orada pike freni ve gaz kesme zaten devrede)
-  const compress = machOf(ac) > s.mcrit + 0.02 && f.y < -0.15 && !ac.groundAvoid && !cmd.diveBrake;
+  // (Pike bombardımanı hariç: orada pike freni ve gaz kesme zaten devrede. Ses üstü için çizilen uçakta kumanda ağırlaşmaz, sınır Vne'dir)
+  const compress = !s.supersonic && machOf(ac) > s.mcrit + 0.02 && f.y < -0.15 && !ac.groundAvoid && !cmd.diveBrake;
   if (compress && _d.y < -0.25) {
     _d.y = -0.25;
     _d.normalize();
@@ -501,6 +510,7 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
   c.nCmd = nCmd;
   c.throttle = clamp(throttle, 0, 1);
   c.diveBrake = (cmd.diveBrake && !ac.groundAvoid) || ((compress || (ac.groundAvoid && fastDive)) && s.diveBrakes);
+  c.airBrake = s.airBrake > 0 && (cmd.airBrake || cmd.diveBrake) && !ac.groundAvoid;
   c.brake = false;
   c.flaps = cmd.flaps && !ac.groundAvoid;
   c.sideslip = cmd.sideslip && !ac.groundAvoid;

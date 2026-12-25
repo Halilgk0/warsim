@@ -116,6 +116,18 @@ export interface Hardpoint {
   accepts: StoreKind[];
   /** Görsel yerleşim: kanat açıklığı oranı (kanat, ray). */
   at?: number;
+  /**
+   * Güdümlü füze rayları: füzenin ortasının modeldeki yeri (+x sol, +y yukarı, +z ileri), çizim sırasıyla (sağ, sol, sağ, sol …). Sim
+   * füzeyi buradan ayırır, çizim rayı ve füzeyi buraya koyar.
+   */
+  spots?: readonly (readonly [number, number, number])[];
+}
+
+/** i. füzenin raydaki yeri; ray tablosu yoksa askının açıklık oranından yaklaşık. */
+export function missileSpot(s: AircraftSpec, h: Hardpoint, i: number): readonly [number, number, number] {
+  if (h.spots?.length) return h.spots[Math.min(i, h.spots.length - 1)];
+  const side = i % 2 ? 1 : -1;
+  return [side * (h.kind === 'cheek' ? 1.05 : s.span * 0.5 * (h.at ?? 0.36)), h.kind === 'cheek' ? 0.1 : -0.6, h.kind === 'cheek' ? 1.5 : 0];
 }
 
 export interface AircraftStores {
@@ -154,10 +166,10 @@ export const ROCKETS: Record<string, RocketDef> = {
  * uçak hızının üstüne ~Mach 1,7 ekler, sonra süzülür. 4,5 kg'lık parça tesirli harp başlığı, ~9 m yakınlık tapası. 0,9–4,8 km.
  */
 export const AIM9B: MissileDef = {
-  name: 'AIM-9B Sidewinder', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
+  name: 'AIM-9B Sidewinder', short: 'AIM-9B', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
   mass: 70, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
   fov: 4, gimbal: 25, track: 11, aspect: 45, rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
-  fuse: 9, blastRadius: 11, damage: 150, launchG: 2.5,
+  fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5,
 };
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);

@@ -151,6 +151,7 @@ export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, c
     limitClimb(ac, cmd.dir);
     cmd.speed = Math.min(s.vMax * 0.95, leader.speed + 40);
     cmd.maxG = 3;
+    cmd.afterburner = cmd.burnerDash = leader.engine.afterburner;
     return dist;
   }
   _aim.copy(_slot).addScaledVector(_fh, Math.max(250, leader.speed * 2.5));
@@ -158,6 +159,8 @@ export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, c
   if (s.role !== 'fighter') limitClimb(ac, cmd.dir);
   const along = _tmp.subVectors(_slot, ac.pos).dot(_fh);
   cmd.speed = clamp(leader.speed + along * 0.07, stallSpeed(ac) * 1.35, s.vMax);
+  // Art yakıcısını yakan lideri izleyen kanat adamı geride kalırsa kendi de yakar
+  cmd.afterburner = cmd.burnerDash = leader.engine.afterburner && along > 60;
   cmd.maxG = 3;
   if (minAgl !== undefined) cmd.minAlt = minAgl;
   return dist;

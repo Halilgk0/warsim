@@ -31,9 +31,13 @@ import type { Circle } from './landcoverGen';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
 import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
+import type { NozzleState } from './nozzle';
+import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
+import { MissileViews } from './missiles';
+import { VaporCones, vaporAmount } from './transonic';
 import { Clouds } from './clouds';
 import { Snowfall } from './snowfall';
 import { smoothstep } from '../core/math';
@@ -102,7 +106,7 @@ interface AircraftView {
    * bu yana süre; bombs: önceki karedeki bomba sayısı. rato: kalkış roketlerinin durumu (0 takılı, 1 yanıyor, 2 atıldı),
    * ratoT yanma süresi.
    */
-  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number };
+  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number; wing: number };
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
   broken?: Set<WreckPart>;
   parts?: Partial<Record<WreckPart, THREE.Group>>;
@@ -150,6 +154,11 @@ const FINE_PX = 10;
  * açıklığı ekranın yüksekliğinin ~beşte biri, telefonda) seyreltme görünmez; kalabalık gökte uçak başına üçgen üçte bire iner.
  */
 const LOD_PX = 45;
+/** Art yakıcı alevinde ışın başına en çok adım (nozzle.ts; ekranda küçük uçakta kendiliğinden azalır). */
+const FLAME_STEPS = { low: 10, medium: 16, high: 26, ultra: 40 } as const;
+/** Buhar konisinin ışın adımları (yarı başına). */
+const VAPOR_STEPS = { low: 9, medium: 14, high: 24, ultra: 36 } as const;
+const _noz: NozzleState = { open: 0, flame: 0, spool: 0, mach: 0, sigma: 1, time: 0, night: 0 };
 
 /** Kurulacak yolun önizlemesi: b yoksa yalnız başlangıç işareti. */
 export interface RoadPreview {
@@ -366,6 +375,10 @@ export class GameRenderer {
   private festFx = new FestiveFx();
   private tracers = new Tracers();
   private rockets = new RocketViews();
+  /** Güdümlü füzeler: gövde, motor alevi ve duman (missiles.ts). */
+  private missiles = new MissileViews();
+  /** Ses duvarındaki buhar konileri (transonic.ts). */
+  private vapor = new VaporCones();
   private debris = new Debris();
   /** Atılmış kalkış roketleri: paraşütle süzülerek düşer (yalnız görüntü). */
   private ratoDrops: { g: THREE.Group; vel: THREE.Vector3; t: number }[] = [];
@@ -438,7 +451,7 @@ export class GameRenderer {
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
-    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.festFx.group);
+    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.vapor.group, this.festFx.group);
     // İnşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts)
     const rising = archMaterial();
     setArchCut(rising, 0);
@@ -717,6 +730,7 @@ export class GameRenderer {
     this.festFx.clear();
     this.santaFxTill = 0;
     this.contrails.clear();
+    this.missiles.clear();
     this.debris.clear();
     for (const d of this.ratoDrops) this.scene.remove(d.g);
     this.ratoDrops.length = 0;
@@ -837,6 +851,11 @@ export class GameRenderer {
     this.tracers.mesh.visible = settings.map.tracers;
     if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH, this.tracerShift);
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
+    this.missiles.update(w.missiles, this.camera, w.time, this.alpha, {
+      ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
+      pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
+      steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects,
+    });
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
     if (w.santa.current) this.santaFxTill = w.time + 90;
@@ -1365,7 +1384,7 @@ export class GameRenderer {
     // Flap: kalkış koşusunda 20° (havalanınca kalkar), inişte 55°
     const takeoffFlap = ac.onGround && c.throttle > 0.6 ? 0.35 : 0;
     s.flap += ((c.flaps ? takeoffFlap || 0.96 : takeoffFlap) - s.flap) * slow;
-    s.brake += ((c.diveBrake ? 0.96 : 0) - s.brake) * slow;
+    s.brake += ((c.diveBrake || c.airBrake ? 0.96 : 0) - s.brake) * slow;
     s.gear = gearDown ? Math.min(1, s.gear + dt / 4) : Math.max(0, s.gear - dt / 4);
     hinge(j.aileronL, -s.ail);
     hinge(j.aileronR, s.ail);
@@ -1419,6 +1438,12 @@ export class GameRenderer {
       _tGoal.setFromUnitVectors(_tRest, _tAim);
       tj.quaternion.slerp(_tGoal, 1 - Math.exp(-dt * 5));
     }
+    // F-8'in kanadı: kalkışta ve inişte arka kirişinden 7° yukarı kalkar (gövde yatay kalır), havalanıp hızlanınca iner
+    if (j.kanat) {
+      const raise = ac.onGround || c.flaps || (fly && ac.speed < 95);
+      s.wing = clampN(s.wing + ((raise ? 1 : -1) * dt) / 3, 0, 1);
+      hinge(j.kanat, -s.wing * s.wing * (3 - 2 * s.wing) * 0.122);
+    }
     if (j.rato) this.rato(v, dt);
     const up = (1 - s.gear) * (Math.PI / 2);
     hinge(j.takimL, -up);
@@ -1437,8 +1462,8 @@ export class GameRenderer {
     // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
     const santa = ac.santa ? new SantaRig() : undefined;
     const model: AircraftModel = santa
-      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], nozzles: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
-      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], rig: null, gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail, live: true });
     const root = new THREE.Group();
     root.add(model.root);
     const stores = santa ? [] : buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
@@ -1464,7 +1489,7 @@ export class GameRenderer {
       label, visible: true, fine: true, lod: false,
       skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
       santa, sparkAcc: 0,
-      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0 },
+      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0, wing: ac.onGround ? 1 : 0 },
     };
   }
 
@@ -1480,7 +1505,8 @@ export class GameRenderer {
       return;
     }
     v.root.remove(v.model.root);
-    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail });
+    v.model.rig?.dispose();
+    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail, live: true });
     const stores = buildStoreMeshes(v.ac.spec.model, v.ac.spec, v.ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
     v.root.add(model.root);
@@ -1535,6 +1561,7 @@ export class GameRenderer {
 
   private removeView(v: AircraftView): void {
     this.scene.remove(v.root, v.shadow, v.trail);
+    v.model.rig?.dispose();
     v.santa?.dispose();
     v.trail.geometry.dispose();
     v.label.remove();
@@ -1562,6 +1589,7 @@ export class GameRenderer {
     parkedLooks.stamp = festKey;
 
     this.contrails.begin();
+    this.vapor.begin();
     // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
     // sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür aynı karede ~0,9 sn donduruyordu)
     let built = false;
@@ -1650,6 +1678,23 @@ export class GameRenderer {
       const gearDown = ac.onGround || (ac.status === 'flying' && ac.controls.flaps && ac.pos.y - g < 350);
       if (v.model.gear) v.model.gear.visible = gearDown;
       this.animateParts(v, simDt, gearDown);
+      // Art yakıcının lülesi ve alevi
+      if (v.model.rig) {
+        const e = ac.engine;
+        _noz.open = e.nozzle ?? 0;
+        _noz.flame = ac.status === 'flying' ? e.flame ?? 0 : 0;
+        _noz.spool = e.spool;
+        _noz.mach = ac.speed / soundSpeed(ac.pos.y);
+        _noz.sigma = sigma(ac.pos.y);
+        _noz.time = w.time;
+        _noz.night = this.atmosphere.night;
+        v.model.rig.group.visible = !v.broken;
+        v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
+      }
+      if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {
+        const { k, g: grow } = vaporAmount(ac.speed / soundSpeed(ac.pos.y), ac.pos.y, v.ip.x, v.ip.z);
+        if (k > 0.01) this.vapor.add(v.ip, v.iq, ac.spec.span * 0.5 * ms, k, grow, ac.id, w.time, this.atmosphere, Math.max(6, Math.min(VAPOR_STEPS[settings.graphics.quality], px * 0.3)));
+      }
       v.shadow.visible = m.shadows && v.visible && !ac.onGround;
       v.shadow.position.set(v.ip.x, g + 1, v.ip.z);
       v.shadow.scale.setScalar(scale * (ac.santa ? 6 : ac.spec.span) * 0.4);
@@ -1704,6 +1749,7 @@ export class GameRenderer {
         this.views.delete(id);
       }
     }
+    this.vapor.end();
     this.contrails.mesh.visible = m.effects;
     if (m.effects) this.contrails.end(this.camera, w.time);
     const dg = this.dropLines.geometry;
@@ -2411,6 +2457,12 @@ export class GameRenderer {
           break;
         case 'rocket':
           this.effects.muzzle(e.pos, vis * 1.5);
+          break;
+        case 'missileLaunch':
+          this.effects.missileLaunch(e.pos, e.vel, vis);
+          break;
+        case 'missileBurst':
+          this.effects.missileBurst(e.pos, e.vel, e.hit, vis);
           break;
         case 'structureDestroyed': {
           const s = w.structureById(e.id);
