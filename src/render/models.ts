@@ -13946,6 +13946,11 @@ function defineModel(key: string): ModelDef {
           }), UP, [0, 0], [1, 1], { ends: [false, false], camber: 0.12 / 0.975 }), 0x101316, 0.1),
           ...[1.55, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, () => 0.02, () => LEU)),
           ...[1.55, 3.5, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, hinge, () => 0.985)),
+          // Tankın yanında üst yüzdeki lambalar: biri yanın renginde (solda kırmızı, sağda yeşil), ikisi beyaz
+          ...([[5.02, -0.13, 0.026, 0.05, s > 0 ? 0xc22a22 : 0x1f9a4e], [5.13, 0.06, 0.03, 0.036, 0xcfd6da], [5.13, -0.53, 0.03, 0.036, 0xcfd6da]] as const).map(([x, z, rx, rz, c]) => {
+            const r = wingRow(s, x);
+            return paint(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, 0.019, rz).translate(s * x, foilPt(r, UP, (r.le.z - z) / r.c, 1, 0.12).y - 0.002, z), c, 2);
+          }),
           ...joint(s > 0 ? 'slat0L' : 'slat0R', [pv[0].x, pv[0].y, pv[0].z], [foilPart(rows, UP, xs.map(() => 0), xs.map(() => LEU - 0.0025), { n: 9 })], true, [ax.x, ax.y, ax.z]),
         );
         return out;
@@ -14156,7 +14161,8 @@ function defineModel(key: string): ModelDef {
           top.push(H.patch(s, z0, z1, H.aX(-1.85, 0.44), H.aX(-1.85, 0.115), 0.0035, -0.006, 8));
         }
         top.push(
-          tag(new THREE.SphereGeometry(0.035, 10, 6).scale(1, 0.8, 1.5).translate(0, P.capTop(-0.62) + 0.012, -0.62), 'glass'),
+          // Sırt ışığı: omurganın sağ yanında, düz beyaz mercek
+          paint(new THREE.SphereGeometry(0.034, 10, 6).scale(0.55, 0.9, 1.5).rotateZ(0.55).translate(...H.spot(-0.86, H.aX(-0.86, 0.105), 0.004, -1).p.toArray()), 0xdfe3e4, 2),
         );
       }
 
@@ -14184,7 +14190,10 @@ function defineModel(key: string): ModelDef {
               foilPart(mid, UP, mid.map(() => 0), uh, { camber: 0 }), foilStrip(mid, UP, uh, 0),
               foilPart(tips, UP, tips.map(() => 0), tips.map(() => 1), { camber: 0 }),
               ...(DETAIL ? [0.14, 2.13].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
-              ...joint(s > 0 ? 'elevatorL' : 'elevatorR', [a.x, a.y, a.z], [foilPart(mid.map((r, i) => (i === mid.length - 1 ? { ...r, le: r.le.clone().setX(r.le.x - s * 0.003) } : r)), UP, uh.map((u) => u + HINGE_GAP), mid.map(() => 1), { camber: 0, n: 5 })], true, SIDE.toArray()),
+              ...joint(s > 0 ? 'elevatorL' : 'elevatorR', [a.x, a.y, a.z], [foilPart(mid.map((r, i) => (i === mid.length - 1 ? { ...r, le: r.le.clone().setX(r.le.x - s * 0.003) } : r)), UP, uh.map((u) => u + HINGE_GAP), mid.map(() => 1), { camber: 0, n: 5 }), ...(DETAIL ? [
+                body([[-5.735, 0.002], [-5.77, 0.013], [-5.83, 0.017], [-5.89, 0.012], [-5.93, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
+                paint(box(0.012, 0.055, 0.07, s * 0.36, TY - 0.045, -5.87), 0x15181b, 0.3),
+              ] : [])], true, SIDE.toArray()),
             ];
           }),
           ...both(pantherRoot), ...both(cheek), ...both(outerWing),
