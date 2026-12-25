@@ -1785,7 +1785,7 @@ const SKIN_KINDS = new Set([
   //
   'f100',
   //
-  // 'f8u',
+  'f8u',
 ]);
 const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
@@ -19507,6 +19507,9 @@ const CRU_FOLD = 3.385;
 /** Kanat menteşesi (arka kiriş). */
 const CRU_PIVOT: V3 = [0, 0.75, -0.7];
 
+/** Kumanda yüzeylerinin aralıklarındaki lastik conta. */
+const CRU_SEAL = 0x383631;
+
 /** Satır tablosundan kanat profili: bakışık 65A serisi, kökte %6, uçta %5. */
 const cruPlan = (rows: readonly (readonly number[])[]): CruFoil => ({
   mid: (x, u) => {
@@ -19554,6 +19557,22 @@ function cruWing(H: CruHull): Geo[] {
     ...cruSkin(CRU_FOIL, D ? [ROOT, 1.27, 1.9, 2.6, CRU_FOLD] : [ROOT, CRU_FOLD], part((x) => uI(x) + gap(x), (x) => uT(x) - gap(x), mid), [false, true]),
     ...cruSkin(CRU_FOIL, D ? [CRU_FOLD, 3.9, 4.6, 5.25] : [CRU_FOLD, 5.25], part((x) => uO(x) + gap(x), () => 1, D ? lin(8) : lin(3)), [true, false]),
     ...cruSkin(TIP, D ? [5.25, 5.285, 5.325, 5.345, 5.36] : [5.25, 5.36], D ? part((x) => (uTip(x) > 1e-3 ? uTip(x) + gap(x) : 0), () => 1, [0, 0.004, 0.02, 0.07, 0.18, 0.4, 0.7, 1]) : () => full, [true, true]),
+  ));
+  // Aralıkların contası, kanadın orta yüzeyinde: köşeler (|x|, u) sırasıyla; aralıktan altı görünmesin
+  const seal = (...q: [number, number][]) => [1, -1].map((s) => cruTint(cruGrid(1, 1, (i, j) => {
+    const p = CRU_FOIL.mid(...q[i * 2 + j]);
+    return [p[0], p[1] + s * 0.001, p[2], 0, s, 0];
+  }), CRU_SEAL, 0.1));
+  const along = (u: (x: number) => number, a: number, b: number) => {
+    const k = (x: number) => gap(x) + 0.012 / chord(x);
+    return seal([a, u(a) - k(a)], [a, u(a) + k(a)], [b, u(b) - k(b)], [b, u(b) + k(b)]);
+  };
+  wing.push(...both(
+    ...along(uI, ROOT, CRU_FOLD), ...along(uO, CRU_FOLD, 5.25), ...along(uT, ROOT, CRU_FOLD),
+    ...seal([ROOT - 0.002, 0.01], [ROOT + 0.008, 0.01], [ROOT - 0.002, uI(ROOT)], [ROOT + 0.008, uI(ROOT)]),
+    ...seal([ROOT - 0.002, uT(ROOT)], [ROOT + 0.008, uT(ROOT)], [ROOT - 0.002, 0.9985], [ROOT + 0.008, 0.9985]),
+    ...seal([CRU_FOLD - 0.01, uO(CRU_FOLD) - 0.004], [CRU_FOLD + 0.002, uO(CRU_FOLD) - 0.004], [CRU_FOLD - 0.01, uI(CRU_FOLD) + 0.004], [CRU_FOLD + 0.002, uI(CRU_FOLD) + 0.004]),
+    ...seal([CRU_FOLD - 0.016, uT(CRU_FOLD)], [CRU_FOLD + 0.002, uT(CRU_FOLD)], [CRU_FOLD - 0.016, 0.9985], [CRU_FOLD + 0.002, 0.9985]),
   ));
   // Uçta sıfır alanlı üçgen: kanat eklemde olduğu için uçağın sınır kutusu açıklığı buradan alır
   const wingTipMark = (s: number) => {
@@ -19656,13 +19675,14 @@ function cruWing(H: CruHull): Geo[] {
   surf('slat1L', 'slat1R', outer, zO, [
     ...cruSkin(dog, outer, () => nose(D ? 7 : 2).map((u) => u * 0.99), [true, !D]), cruRoll(CRU_FOIL, outer, uO, 1),
     ...(D ? cruSkin(TIP, [5.25, 5.285, 5.322], part(() => 0, (x) => uTip(x) * 0.985, nose(5)), [false, true]) : []),
+    ...seal([CRU_FOLD - 0.01, 0.004], [CRU_FOLD + 0.012, 0.004], [CRU_FOLD - 0.01, uO(CRU_FOLD)], [CRU_FOLD + 0.012, uO(CRU_FOLD)]),
   ]);
   const flap = [ROOT + 0.006, 1.23];
   const ail = D ? [1.238, 1.9, 2.6, CRU_FOLD - 0.014] : [1.238, CRU_FOLD - 0.014];
   // Flap ve kanatçık beyaz (1955 düzeni)
   const te = (xs: number[]) => [...cruSkin(CRU_FOIL, xs, part((x) => uT(x) + gap(x), () => 1, lin(D ? 3 : 1)), [true, true]), cruRoll(CRU_FOIL, xs, uT, -1)].map((q) => cruLow(q, 0xe3e4df, 0.5));
   surf('flapL', 'flapR', flap, zT, te(flap));
-  surf('aileronL', 'aileronR', ail, zT, te(ail));
+  surf('aileronL', 'aileronR', ail, zT, [...te(ail), ...seal([1.228, uT(1.234) + gap(1.234)], [1.24, uT(1.234) + gap(1.234)], [1.228, 0.9985], [1.24, 0.9985])]);
   return out;
 }
 
@@ -19739,6 +19759,15 @@ function cruTail(H: CruHull): Geo[] {
   out.push(...joint('rudder', [0, 1.55, zH(1.55)], [
     ...cruSkin(fin, ys, (y) => (D ? [0, 0.25, 0.6, 1] : [0, 1]).map((k) => uH(y) + g(y) + (1 - uH(y) - g(y)) * k), [true, true]), cruRoll(fin, ys, uH, -1),
   ], true, [ax.x, ax.y, ax.z]));
+  // Dümenin çevresindeki aralıkların contası: kuyruğun öbür yanındaki gök görünmesin
+  const zAt = (y: number, u: number) => row(y)[1] + (row(y)[2] - row(y)[1]) * u;
+  const seam = (y: number, k: number) => zAt(y, uH(y) + k * (g(y) + 0.012 / (row(y)[1] - row(y)[2])));
+  for (const s of [0.001, -0.001]) {
+    out.push(...[
+      cruGrid(ys.length - 1, 1, (i, j) => [s, ys[i], seam(ys[i], j ? 1 : -1), Math.sign(s), 0, 0]),
+      ...[y0 + 0.003, y1 - 0.003].map((y) => cruGrid(1, 1, (i, j) => [s, y + (j ? 0.005 : -0.005), i ? zAt(y, 0.9985) : seam(y, -1), Math.sign(s), 0, 0])),
+    ].map((q) => cruTint(q, 0x57544d, 0.1)));
+  }
 
   // Sırt yüzgeci: kanadın arkasından dikey kuyruğun hücum kenarına yükselir
   const ridge = new CruTab([[-0.226, 0.886], [-0.74, 0.868], [-1.37, 0.873], [-1.69, 0.894], [-2.0, 0.913], [-2.32, 0.937], [-2.64, 0.987], [-2.95, 1.049], [-3.18, 1.111], [-3.34, 1.168], [-3.52, 1.238], [-3.9, 1.238]]);
