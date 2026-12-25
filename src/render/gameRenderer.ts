@@ -1492,7 +1492,7 @@ export class GameRenderer {
       const slowOpen = clampN((115 - ac.speed) / 35, 0, 1);
       const pull = fly ? clampN((c.nCmd - 2.5) / 2, 0, 1) * clampN((230 - ac.speed) / 60, 0, 1) : 0;
       s.slat += ((ac.onGround ? 1 : Math.max(slowOpen, pull)) - s.slat) * (1 - Math.exp(-dt * 6));
-      for (const n of ['slat0L', 'slat0R', 'slat1L', 'slat1R']) hinge(j[n], s.slat * 0.2);
+      for (const n of ['slat0L', 'slat0R', 'slat1L', 'slat1R', 'slat2L', 'slat2R']) hinge(j[n], s.slat * 0.2);
     }
     // Parmak frenleri (B-57B iç kanadı) hava frenleriyle birlikte dikilir
     hinge(j.fingerL, -s.brake * 1.5);
