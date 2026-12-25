@@ -378,15 +378,14 @@ def spotlight(g):
     L = (cx, 2.2585, -0.200)
     with g.at(Tr(*L)):       # yerel z ileri (ışık yönü)
         rev(g, [(0.0, -0.0870), (0.020, -0.0855), (0.040, -0.0780), (0.056, -0.0605), (0.0665, -0.0385), (0.0735, -0.0165), (0.0795, -0.0145), (0.0795, 0.0080), (0.0720, 0.0100), (0.0700, 0.0020)], 26, axis='z')
-        rev(g, [(0.0715, 0.0022), (0.0, 0.0022)], 26, 0x5A5B52, GLASS, axis='z')      # camın ardı: camla bilezik arasında boşluk görünmesin
-        # dikey dişli mercek
-        n = 13
-        xs = [-0.0702 + 0.1404 * k / (2 * n) for k in range(2 * n + 1)]
+        # dikey dişli mercek; kenarı bileziğin içine girer (arada boşluk görünmesin)
+        n, Rl = 14, 0.0745
+        xs = [Rl * (k / n - 1) for k in range(2 * n + 1)]
         bm = bmesh.new()
         up, dn = [], []
         for k, x in enumerate(xs):
-            h_ = math.sqrt(max(0.0, 0.0702 ** 2 - x * x)) + 1e-4
-            z = 0.0030 + 0.0045 * (1 - (x / 0.0702) ** 2) + (0.0016 if k % 2 else 0.0)
+            h_ = math.sqrt(max(0.0, Rl ** 2 - x * x)) + 1e-4
+            z = 0.0028 + 0.0045 * (1 - (x / Rl) ** 2) + (0.0016 if k % 2 else 0.0)
             up.append(bm.verts.new((x, h_, z)))
             dn.append(bm.verts.new((x, -h_, z)))
         for k in range(2 * n):
