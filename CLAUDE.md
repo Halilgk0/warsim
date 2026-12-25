@@ -619,6 +619,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
+      Yaprakların rengi, bombesi ve ucu kullanıcının fotoğraflarından (F-100D: çift sac, kaburgalı uç; F8U: gölgede koyu yaprak, çentik,
+      itici çubuklar). Lüle değişince o uçağın ansiklopedi, üretim ve kart görselleri yeniden üretilir.
+    - Namlu alevi (`models.ts` `GUN_PORTS`): bu uçaklarda atışın alevi gerçek namlu ağızlarından sırayla çıkar, uçaksavarın hacimli
+      kareleriyle çizilir ve uçakla birlikte gider (`effects.ts` `airGun`, `FlashHost`). Yeni jette ağızların yerini de yaz; verilmeyen
+      uçakta eski burun parlaması.
     - Ses duvarı: buhar konisi `render/transonic.ts` (Mach 0,955–1,04; nem irtifa ve yere göre), patlaması Mach konisi kameradan geçince.
     - Füzenin çizimi `render/missiles.ts`: gövde, alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı.
     - Sesler: `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`, `missile`, `missile_by`.
