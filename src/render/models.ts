@@ -14645,8 +14645,15 @@ function defineModel(key: string): ModelDef {
         const c = (hinge(y) - z1) / (1 - XF);
         return fsec(y, hinge(y) + XF * c, c, k);
       };
-      const RY = DETAIL ? [0.897, 1.2, 1.581, 1.9, 2.216] : [0.897, 1.581, 2.216];
-      const TY = DETAIL ? [2.226, 2.6, 3.0, 3.3, 3.425] : [2.226, 3.0, 3.425];
+      // Düşükte kesitler kırmızı beyaz kuşakların kenarından geçer: kuşaklar orada geometride (yakında dokuda)
+      const RY = DETAIL ? [0.897, 1.2, 1.581, 1.9, 2.216] : [0.897, 1.324, 1.53, 1.813, 2.216];
+      const TY = DETAIL ? [2.226, 2.6, 3.0, 3.3, 3.425] : [2.226, 2.63, 2.922, 3.147, 3.425];
+      const KIR = 0xb02622;
+      const banded = (g: Geo): Geo[] => {
+        if (DETAIL) return [g];
+        const [bare, paint] = splitTris(g, (p) => p.y > 1.324 && p.y < 3.147);
+        return [bare, tag(paintedFlat(paint, (p) => ((p.y > 1.53 && p.y < 1.813) || (p.y > 2.63 && p.y < 2.922) ? 0xdedcd3 : KIR), 0.5), 'dark')];
+      };
       const rud = RY.map((y) => back(y));
       const rp = chordPt(rud[0], XS1, XF + HINGE_GAP);
       const rax = chordPt(rud[rud.length - 1], XS1, XF + HINGE_GAP).sub(rp);
@@ -14668,12 +14675,12 @@ function defineModel(key: string): ModelDef {
         return row;
       });
       const finParts: Geo[] = [
-        airfoilPart([...[0.5, 0.7], ...RY, ...TY.slice(1)].map((y) => front(y)).concat([front(3.452, -6.0, 0.8), front(3.473, -6.1, 0.6)]), XS1, 0, XF),
+        ...banded(airfoilPart([...[0.5, 0.7], ...RY, ...TY.slice(1)].map((y) => front(y)).concat([front(3.452, -6.0, 0.8), front(3.473, -6.1, 0.6)]), XS1, 0, XF)),
         airfoilPart([0.5, 0.7, 0.887].map((y) => back(y, -5.42)), XS1, XF, 1),
-        airfoilPart(TY.map((y) => back(y)).concat([back(3.452, -6.93, 0.8), back(3.473, -6.88, 0.6)]), XS1, XF, 1),
+        ...banded(airfoilPart(TY.map((y) => back(y)).concat([back(3.452, -6.93, 0.8), back(3.473, -6.88, 0.6)]), XS1, XF, 1)),
         hingeStrip(RY.map((y) => front(y)), XS1, XF),
         ...joint('rudder', [rp.x, rp.y, rp.z], [
-          airfoilPart(rud, XS1, XF + HINGE_GAP, 1),
+          ...banded(airfoilPart(rud, XS1, XF + HINGE_GAP, 1)),
           // Firar kenarındaki takviye kaburgaları
           ...(DETAIL ? Array.from({ length: 11 }, (_, i) => {
             const y = 0.985 + i * 0.116;
@@ -14685,7 +14692,7 @@ function defineModel(key: string): ModelDef {
         new HunMesh().grid(foot.map((r) => [r[r.length - 1], flipX(r[r.length - 1], -1)]), () => v(0, 1, 0.3)).geo(),
         hunTint(new HunMesh().fan([...foot[foot.length - 1].map((p) => p.clone().setZ(-5.408)), ...foot[foot.length - 1].slice().reverse().map((p) => flipX(p, -1).setZ(-5.408))], v(0, 0, -1)).geo(), 0x161617, 0.1),
         // Firar kenarındaki kaporta (yakıt boşaltma borusu ve kuyruk lambası arkasında)
-        new JetHull([[-5.42, 0.012, 2.37, 2.335, 2.35], [-5.47, 0.034, 2.42, 2.28, 2.35], [-5.56, 0.052, 2.53, 2.245, 2.38], [-5.67, 0.064, 2.615, 2.232, 2.42], [-5.8, 0.073, 2.628, 2.228, 2.43], [-6.2, 0.078, 2.63, 2.227, 2.43], [-6.5, 0.077, 2.628, 2.227, 2.43], [-6.555, 0.069, 2.62, 2.236, 2.43], [-6.57, 0.056, 2.606, 2.25, 2.43]], 4.5, false).geo(DETAIL ? 9 : 6, [true, true]),
+        ((fairing: Geo) => (DETAIL ? fairing : hunTint(fairing, KIR, 0.5)))(new JetHull([[-5.42, 0.012, 2.37, 2.335, 2.35], [-5.47, 0.034, 2.42, 2.28, 2.35], [-5.56, 0.052, 2.53, 2.245, 2.38], [-5.67, 0.064, 2.615, 2.232, 2.42], [-5.8, 0.073, 2.628, 2.228, 2.43], [-6.2, 0.078, 2.63, 2.227, 2.43], [-6.5, 0.077, 2.628, 2.227, 2.43], [-6.555, 0.069, 2.62, 2.236, 2.43], [-6.57, 0.056, 2.606, 2.25, 2.43]], 4.5, false).geo(DETAIL ? 9 : 6, [true, true])),
       ];
       if (DETAIL) finParts.push(
         hunTint(rod(v(0, 2.575, -6.54), v(0, 2.575, -6.735), 0.019, 5), 0x8d8f8e, 0.8),
@@ -22023,6 +22030,32 @@ function radialLayout(name: string): RadialLayout {
   if (/r-2800|r-3350|homare|ha-45|nk9h|ha-104|centaurus/.test(s)) return { n: 9, rows: 2, sleeve, front };
   if (/r-1820|bmw 132|m-63|m-62|m-25|mercury/.test(s)) return { n: 9, rows: 1, sleeve, front };
   return { n: 7, rows: 2, sleeve, front };
+}
+
+/** Parçayı üçgen üçgen ikiye ayırır (üçgenin ağırlık merkezine göre): [ötekiler, seçilenler]. */
+function splitTris(g: Geo, take: (p: THREE.Vector3) => boolean): [Geo, Geo] {
+  const n = g.index ? g.toNonIndexed() : g;
+  const pa = n.getAttribute('position');
+  const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  const ids: [number[], number[]] = [[], []];
+  for (let t = 0; t + 2 < pa.count; t += 3) {
+    v.fromBufferAttribute(pa, t).add(w.fromBufferAttribute(pa, t + 1)).add(w.fromBufferAttribute(pa, t + 2)).multiplyScalar(1 / 3);
+    ids[take(v) ? 1 : 0].push(t, t + 1, t + 2);
+  }
+  return ids.map((list) => {
+    const out: Geo = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(n.attributes)) {
+      const s = a.itemSize;
+      const arr = new Float32Array(list.length * s);
+      list.forEach((i, k) => {
+        for (let c = 0; c < s; c++) arr[k * s + c] = a.array[i * s + c];
+      });
+      out.setAttribute(name, new THREE.BufferAttribute(arr, s));
+    }
+    out.userData = { ...n.userData };
+    return out;
+  }) as [Geo, Geo];
 }
 
 /** Üçgen başına tek renk (ağırlık merkezinden): silindir kanatlarının şeritleri keskin kalsın. */
