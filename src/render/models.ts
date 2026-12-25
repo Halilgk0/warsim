@@ -14547,22 +14547,21 @@ function streakWings(H: JetHull): Geo[] {
       }
       out.push(facedGeo(gridTris(rows), () => new THREE.Vector3(s, side, 0), 1));
     }
-    // Spoyler şeridi: önde yuvarlak delikler (4, 9, 3, 7, 4'lü öbekler), arkada dar uzun yarıklar
+    // Spoyler şeridi: önde veter yönünde oval delikler (öbek öbek), arkada açıklık boyunca dar yarıklar; [ilk deliğin x'i, sayı]
     const holes: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
-    const along = streakWingPt(2.4, 0.76, 1, 0, s).sub(streakWingPt(0.8, 0.76, 1, 0, s)).normalize();
-    const back = new THREE.Vector3(0, -0.1, -1).normalize();
-    const mark = (x: number, k: number, ra: number, rb: number) => holes.push([streakWingPt(x, k, 1, 0.003, s), along.clone().multiplyScalar(ra * (s > 0 ? 1 : -1)), back.clone().multiplyScalar(-rb * (s > 0 ? 1 : -1))]);
-    let x = 0.8;
-    for (const n of [4, 9, 3, 7, 4]) {
-      for (let i = 0; i < n; i++, x += 0.052) mark(x, 0.752, 0.0135, 0.0135);
-      x += 0.042;
+    const top = (x: number, z: number) => streakWingPt(x, (streakWing(x)[2] - z) / streakWing(x)[3], 1, 0.003, s);
+    const mark = (x: number, z: number, ra: number, rb: number) => {
+      const c = top(x, z);
+      const u = top(x + 0.05, z - 0.033).sub(c).setLength(ra * s);
+      holes.push([c, u, top(x - 0.033, z - 0.05).sub(c).setLength(rb)]);
+    };
+    for (const [x0, n] of [[0.947, 4], [1.205, 9], [1.756, 3], [1.954, 2], [2.076, 5], [2.374, 4]]) {
+      for (let i = 0, x = x0; i < n; i++, x += 0.055) mark(x, -0.555 - 0.66 * (x - 0.947), 0.0225, 0.029);
     }
-    x = 0.8;
-    for (const n of [16, 12]) {
-      for (let i = 0; i < n; i++, x += 0.0545) mark(x, 0.778, 0.02, 0.01);
-      x += 0.04;
+    for (const [x0, n] of [[0.899, 15], [1.944, 10]]) {
+      for (let i = 0, x = x0; i < n; i++, x += 0.0609) mark(x, -0.632 - 0.655 * (x - 0.899), 0.027, 0.0105);
     }
-    out.push(holeFans(holes, 6));
+    out.push(holeFans(holes, 8, 0x23201d));
   }
   return out;
 }
@@ -14740,7 +14739,7 @@ function streakGuns(H: JetHull): Geo[] {
   const out: Geo[] = [];
   const N = DETAIL ? 14 : 6;
   const guns: [number, number, number, number, (x: number, y: number) => number][] = [
-    [0.231, 0.384, 0.023, 0.022, nose], [0.345, 0.322, 0.02, 0.026, nose], [0.706, -0.207, 0.027, 0.0165, edge],
+    [0.231, 0.384, 0.023, 0.018, nose], [0.345, 0.326, 0.02, 0.018, nose], [0.706, -0.207, 0.027, 0.0165, edge],
   ];
   for (const [x, y, rx, ry, zAt] of guns) {
     const e = 0.008;
@@ -14770,7 +14769,7 @@ function streakGuns(H: JetHull): Geo[] {
 function streakTailpipe(S: StreakSkin): Geo[] {
   const Y = 0.03;
   const out: Geo[] = [
-    body([[-5.54, 0.343], [-5.7, 0.3455], [-5.86, 0.345], [-5.98, 0.339], [-6.052, 0.334], [-6.068, 0.326], [-6.07, 0.316], [-6.064, 0.307], [-5.97, 0.301], [-5.89, 0.299]], DETAIL ? 16 : 12, { y: Y }),
+    body([[-5.89, 0.299], [-5.97, 0.301], [-6.064, 0.307], [-6.07, 0.316], [-6.068, 0.326], [-6.052, 0.334], [-5.98, 0.339], [-5.86, 0.345], [-5.7, 0.3455], [-5.54, 0.343]], DETAIL ? 16 : 12, { y: Y }),
     new JetHull([[-2.95, 0.04, -0.3, -0.622, -0.5], [-3.3, 0.085, -0.25, -0.622, -0.495], [-3.8, 0.115, -0.2, -0.622, -0.495], [-4.4, 0.125, -0.2, -0.622, -0.495],
       [-5.35, 0.125, -0.2, -0.622, -0.495], [-5.52, 0.122, -0.285, -0.606, -0.49], [-5.65, 0.115, -0.285, -0.567, -0.47], [-5.76, 0.1, -0.285, -0.5, -0.43],
       [-5.84, 0.08, -0.285, -0.42, -0.37], [-5.89, 0.05, -0.285, -0.345, -0.32]], 2, false, 8).geo(DETAIL ? 7 : 6, [false, true]),
@@ -14883,9 +14882,12 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
   out.push(streakTint(box(0.4, 0.56, 0.06, 0, 0.76, 1.69), 0x33362f, 0.4));
   for (const s of [1, -1]) out.push(streakTint(box(0.035, 0.44, 0.16, s * 0.2, 0.72, 1.76), 0x3b3e36, 0.4));
   // Arka pencerelerin içi: ortada koyu bölme, tabanı
-  const deck = [1.52, 1.2, 0.76].map((z) => [streakV(0.34, 0.8, z), streakV(-0.34, 0.8, z)]);
+  const deck = [1.52, 1.2, 0.86].map((z) => {
+    const x = Math.min(0.34, streakCabin(H, 1, z, 0.8).x - 0.02);
+    return [streakV(x, 0.8, z), streakV(-x, 0.8, z)];
+  });
   out.push(streakTint(facedGeo(gridTris(deck), () => streakV(0, 1, 0)), 0x242625, 0.2));
-  const wall = ([[1.56, 0.8], [1.33, 1.2], [0.76, 1.12], [0.76, 0.8]] as [number, number][]);
+  const wall = ([[1.56, 0.8], [1.33, 1.2], [0.86, 1.1], [0.86, 0.8]] as [number, number][]);
   for (const s of [1, -1]) {
     const [a, b, c, d] = wall.map(([z, y]) => streakV(s * (y > 1 ? 0.13 : 0.2), y, z));
     out.push(streakTint(facedGeo([a, b, c, a, c, d], () => streakV(s, 0, 0)), 0x3f3d3a, 0.5));
@@ -15022,7 +15024,7 @@ function streakBits(H: JetHull): Geo[] {
       const p = (t: number, k: number, off: number) => streakSide(H, s, z - l * t, y + k * (w0 + (h - w0) * t ** n), off);
       const row = (t: number, off: number) => [1, 0, -1].map((k) => p(t, k, off));
       out.push(
-        streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0xa3a8a1, 0x34352f, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.7),
+        streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0x949991, 0x34352f, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.6),
         streakTint(facedGeo(gridTris([row(0.84, 0.0042), row(1, 0.0042)]), () => streakV(s, 0, 0)), 0x121312, 0.2),
       );
     }
