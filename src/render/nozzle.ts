@@ -253,7 +253,7 @@ function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: nu
     }
     for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.09), glow: 1.4, shine: 0.1 });
     // Difüzör konisi
-    b.rev([[zt - 0.62 * r, 0.02 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.09), glow: 1, shine: 0.1 }));
+    b.rev([[zt - 0.62 * r, 0.001 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.09), glow: 1, shine: 0.1 }));
   } else {
     // Art yakıcısız jet: egzoz konisi ağızdan görünür, dört destek
     const zc = zt - 0.02 * r;
@@ -301,7 +301,7 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   } else {
     // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı
     b.rev([[0.0, 0.985 * r], [1.1 * r, 0.96 * r]], seg, (z) => ({ color: mul(SOOT, 0.55 * Math.exp((-z / r) * 1.6)), glow: 0.03, shine: 0 }), true);
-    b.rev([[1.1 * r, 0.97 * r], [1.101 * r, 0.7 * r]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0, shine: 0 }), true);
+    b.rev([[1.1 * r, 0.97 * r], [1.101 * r, 0.75 * r]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0, shine: 0 }), true);
     const lip = { color: mul(METAL, 0.62), glow: 0.08, shine: 0.6 };
     b.rev([[0.2 * r, 0.845 * r], [0.95 * r, 0.845 * r]], seg, (z) => ({ ...lip, color: mul(METAL, 0.5 * Math.exp((-z / r) * 1.4)) }));
     b.rev([[0.2 * r, 0.845 * r], [0.201 * r, 0.8 * r]], seg, () => lip);
@@ -477,7 +477,8 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
         vec3 nN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
         vec3 nV = normalize( ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz );
         vec3 nR = reflect( nV, nN );
-        vec3 nEnv = mix( atmoSky( normalize( vec3( nR.x, abs( nR.y ) + 0.05, nR.z ) ) ), vec3( 0.12, 0.13, 0.1 ), smoothstep( 0.05, -0.35, nR.y ) );
+        // Yerin yansıması ufkun rengiyle söner (gece sabit renk, alttaki yaprakları sarı parlatıyordu)
+        vec3 nEnv = mix( atmoSky( normalize( vec3( nR.x, abs( nR.y ) + 0.05, nR.z ) ) ), atmoSky( normalize( vec3( nR.x, 0.06, nR.z ) ) ) * vec3( 0.19, 0.18, 0.135 ), smoothstep( 0.05, -0.35, nR.y ) );
         outgoingLight = mix( outgoingLight, diffuseColor.rgb * nEnv * 2.1, vNz.w * 0.62 );
         // Alevin içerideki ışığı: derinde sarı-beyaz, ağza doğru turuncu; ince titreme
         float nG = uN.y * vNz.z * ( 0.92 + 0.08 * sin( uTime * 71.0 + vLoc.z * 9.0 ) );
