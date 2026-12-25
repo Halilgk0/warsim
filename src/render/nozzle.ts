@@ -40,13 +40,16 @@ interface Ring {
   closed: number;
   open: number;
   thick: number;
+  /** Dış sacın bombesi (r) ve komşu yaprakla uçta açılan çentik (yaprağın yarı eninin payı; yalnız iki yaprakta bir). */
+  bulge: number;
+  notch: number;
 }
 
 const RINGS: Record<'j57a' | 'j57n', Ring> = {
-  // F-100D: gövde dudağından arkaya uzanan geniş yapraklar
-  j57a: { n: 24, rh: 0.985, zh: 0.02, len: 0.66, closed: 0.7, open: 0.9, thick: 0.055 },
-  // F-8: gövde halkasının içinde, geride ikinci halkaya menteşeli yapraklar
-  j57n: { n: 16, rh: 0.79, zh: 0.44, len: 0.48, closed: 0.58, open: 0.745, thick: 0.03 },
+  // F-100D: gövde dudağından arkaya uzanan geniş, hafif bombeli yapraklar; ucu çift sac, arası koyu ve ince kaburgalı
+  j57a: { n: 24, rh: 0.985, zh: 0.02, len: 0.68, closed: 0.745, open: 0.915, thick: 0.085, bulge: 0.026, notch: 0 },
+  // F-8: gövde halkasının içinde, geride ikinci halkaya menteşeli yapraklar; ejektörün gölgesinde koyu, yalnız uçları parlak
+  j57n: { n: 16, rh: 0.79, zh: 0.44, len: 0.48, closed: 0.62, open: 0.75, thick: 0.034, bulge: 0, notch: 0.34 },
 };
 
 /** Alevin çıktığı düzlem (açıklıktan arkaya, r) ve oradaki yarıçap. */
@@ -55,7 +58,7 @@ export function flameExit(kind: NozzleDef['kind'], open: number): { z: number; r
   const g = RINGS[kind];
   const r = g.closed + (g.open - g.closed) * open;
   const phi = Math.asin((g.rh - r) / g.len);
-  return { z: g.zh - g.len * Math.cos(phi), r };
+  return { z: g.zh - g.len * Math.cos(phi), r: r - g.thick * 0.5 };
 }
 
 // ---------------------------------------------------------------- geometri
@@ -71,7 +74,10 @@ const METAL = lin(0xa19c94);
 const STRAW = lin(0x9c8a6c);
 const BLUED = lin(0x747b8c);
 const SOOT = lin(0x2b2725);
-const INNER = lin(0x4a4440);
+const INNER = lin(0x43474d);
+// Isıda kararmış yaprak sacı: kahveye çalan ve maviye çalan çelik
+const BROWNED = lin(0x8a7a6c);
+const STEEL = lin(0x868b95);
 
 interface Look {
   color: Rgb;
@@ -149,45 +155,65 @@ class Builder {
     }
   }
 
-  /** Bir yaprak: dış ve iç sac, yan kenarlar, ucunda (ribs) kaburgalı kalın dudak. */
-  petal(th: number, g: Ring, half: number, r: number, look: (t: number, inner: boolean) => Look, na: number, ribs: number): void {
+  /**
+   * Bir yaprak: dış ve iç sac (dışı bulge kadar bombeli), yan kenarlar, ucu. cut: ucunda çentik açılan yan (−1, 1; 0 yok).
+   * tip: 0 düz alın; 1 çift sacın iki parlak kenarı, arası koyu oluk ve ince kaburgalar (F-100); 2 bütün alın parlak (F-8).
+   */
+  petal(th: number, g: Ring, half: number, r: number, look: (t: number, inner: boolean) => Look, na: number, tip: 0 | 1 | 2, cut = 0): void {
     const rh = g.rh * r;
     const zh = g.zh * r;
     const L = g.len * r;
     const T = g.thick * r;
     const v = (dr: number, d: number, a: number, n: Rgb, l: Look) => this.vert([dr, d, a], n, l, th, a / L, rh, zh);
+    // Bombe menteşede ve uçta sıfır; sac kenarı çentikte uca doğru daralır
+    const out = (a: number) => g.bulge * r * 4 * (a / L) * (1 - a / L);
+    const wide = (s: number, a: number) => s * half * (s === cut ? 1 - g.notch * Math.max(0, (a / L - 0.3) / 0.7) ** 1.6 : 1);
+    const nOut = (a: number): Rgb => {
+      const k = (g.bulge * 4 * (1 - (2 * a) / L)) / g.len;
+      const l = Math.hypot(1, k);
+      return [1 / l, 0, -k / l];
+    };
     for (let i = 0; i < na; i++) {
       const a0 = (i / na) * L;
       const a1 = ((i + 1) / na) * L;
       for (const inner of [false, true]) {
-        const dr = inner ? -T : 0;
-        const n: Rgb = [inner ? -1 : 1, 0, 0];
+        const d0 = inner ? -T : out(a0);
+        const d1 = inner ? -T : out(a1);
+        const n0: Rgb = inner ? [-1, 0, 0] : nOut(a0);
+        const n1: Rgb = inner ? [-1, 0, 0] : nOut(a1);
         const l0 = look(a0 / L, inner);
         const l1 = look(a1 / L, inner);
-        v(dr, -half, a0, n, l0); v(dr, half, a0, n, l0); v(dr, half, a1, n, l1);
-        v(dr, -half, a0, n, l0); v(dr, half, a1, n, l1); v(dr, -half, a1, n, l1);
+        v(d0, wide(-1, a0), a0, n0, l0); v(d0, wide(1, a0), a0, n0, l0); v(d1, wide(1, a1), a1, n1, l1);
+        v(d0, wide(-1, a0), a0, n0, l0); v(d1, wide(1, a1), a1, n1, l1); v(d1, wide(-1, a1), a1, n1, l1);
       }
       for (const s of [-1, 1]) {
         const n: Rgb = [0, s, 0];
-        const l = { color: mul(SOOT, 1.4), glow: 0.25, shine: 0 };
-        v(0, s * half, a0, n, l); v(0, s * half, a1, n, l); v(-T, s * half, a1, n, l);
-        v(0, s * half, a0, n, l); v(-T, s * half, a1, n, l); v(-T, s * half, a0, n, l);
+        const l = { color: mul(SOOT, 1.2), glow: 0.25, shine: 0 };
+        v(out(a0), wide(s, a0), a0, n, l); v(out(a1), wide(s, a1), a1, n, l); v(-T, wide(s, a1), a1, n, l);
+        v(out(a0), wide(s, a0), a0, n, l); v(-T, wide(s, a1), a1, n, l); v(-T, wide(s, a0), a0, n, l);
       }
     }
-    // Uç dudağı: koyu alın, üstünde parlak kaburgalar (F-100'ün tırtıklı kenarı)
-    const tip = { color: mul(SOOT, 0.9), glow: 0.5, shine: 0 };
     const nt: Rgb = [0, 0, 1];
-    v(0, -half, L, nt, tip); v(0, half, L, nt, tip); v(-T, half, L, nt, tip);
-    v(0, -half, L, nt, tip); v(-T, half, L, nt, tip); v(-T, -half, L, nt, tip);
-    const rib = { color: mul(METAL, 0.8), glow: 0.35, shine: 0.5 };
-    const e = L + 0.012 * r;
-    for (let k = 0; k < ribs; k++) {
-      const d0 = -half + ((k + 0.28) / ribs) * 2 * half;
-      const d1 = -half + ((k + 0.72) / ribs) * 2 * half;
-      v(0, d0, e, nt, rib); v(0, d1, e, nt, rib); v(-T, d1, e, nt, rib);
-      v(0, d0, e, nt, rib); v(-T, d1, e, nt, rib); v(-T, d0, e, nt, rib);
-      v(0, d0, L, [1, 0, 0], rib); v(0, d1, L, [1, 0, 0], rib); v(0, d1, e, [1, 0, 0], rib);
-      v(0, d0, L, [1, 0, 0], rib); v(0, d1, e, [1, 0, 0], rib); v(0, d0, e, [1, 0, 0], rib);
+    const [h0, h1] = [wide(-1, L), wide(1, L)];
+    /** Uca bakan küçük levha: d0–d1 kalınlıkta, u0–u1 ende. */
+    const face = (d0: number, d1: number, u0: number, u1: number, a: number, l: Look): void => {
+      v(d0, u0, a, nt, l); v(d0, u1, a, nt, l); v(d1, u1, a, nt, l);
+      v(d0, u0, a, nt, l); v(d1, u1, a, nt, l); v(d1, u0, a, nt, l);
+    };
+    const bright = { color: mul(mixc(METAL, STEEL, 0.4), 0.72), glow: 0.3, shine: 0.45 };
+    if (tip !== 1) {
+      face(0, -T, h0, h1, L, tip ? bright : { color: mul(SOOT, 0.9), glow: 0.5, shine: 0 });
+      return;
+    }
+    // Oluğun dibi biraz içeride: iki sacın arası karanlık; dış sacın kenarı parlak, içtekininki isli
+    const e = 0.013 * r;
+    face(-e, -T + e, h0, h1, L - 0.05 * r, { color: mul(SOOT, 0.35), glow: 0.5, shine: 0 });
+    face(0, -e, h0, h1, L, bright);
+    face(-T + e, -T, h0, h1, L, { ...bright, color: mul(bright.color, 0.8) });
+    for (let k = 0; k < 2; k++) {
+      const c = h0 + ((k + 0.5) / 2) * (h1 - h0);
+      const w = (h1 - h0) * 0.035;
+      face(-e, -T + e, c - w, c + w, L - 0.008 * r, { color: mul(METAL, 0.42), glow: 0.35, shine: 0.3 });
     }
   }
 }
@@ -198,7 +224,7 @@ const jitter = (i: number) => 0.9 + 0.2 * (((i * 7919 + 13) % 97) / 97);
 /** Borunun içi, alev tutucu, koni: her tipte. exitZ: borunun başladığı yer (r). */
 function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: number; z0: number; z1: number; burner: boolean }): void {
   const seg = detail ? 48 : 20;
-  const dark = (z: number) => Math.max(0.1, Math.exp(-Math.max(0, z / r - o.z0) * 0.75));
+  const dark = (z: number) => Math.max(0.05, Math.exp(-Math.max(0, z / r - o.z0) * 1.15));
   const steps = detail ? 8 : 3;
   const prof: [number, number][] = [];
   for (let i = 0; i <= steps; i++) {
@@ -213,21 +239,21 @@ function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: nu
   // Türbin / difüzör kanatçıkları
   const blades = o.burner ? 18 : 30;
   for (let i = 0; i < blades; i++) {
-    b.box([0, o.r1 * r * 0.66, zt - 0.03 * r], [0.012 * r, o.r1 * r * 0.32, 0.03 * r], (i / blades) * Math.PI * 2, { color: mul(METAL, 0.14), glow: 0.8, shine: 0.2 });
+    b.box([0, o.r1 * r * 0.66, zt - 0.03 * r], [0.012 * r, o.r1 * r * 0.32, 0.03 * r], (i / blades) * Math.PI * 2, { color: mul(METAL, 0.07), glow: 0.8, shine: 0.08 });
   }
   if (o.burner) {
     // Alev tutucu: iç içe iki V kesitli halka ve ışınsal kolları
     const zf = (o.z0 + (o.z1 - o.z0) * 0.62) * r;
     for (const [rr, w] of [[0.3, 0.05], [0.55, 0.055]] as const) {
-      const g = { color: mul(METAL, 0.2), glow: 1.6, shine: 0.25 };
+      const g = { color: mul(METAL, 0.11), glow: 1.6, shine: 0.12 };
       b.rev([[zf + 0.07 * r, rr * r], [zf - 0.03 * r, (rr + w) * r]], 40, () => g);
       b.rev([[zf - 0.03 * r, (rr - w) * r], [zf + 0.07 * r, rr * r]], 40, () => g, true);
       b.rev([[zf - 0.03 * r, (rr + w) * r], [zf + 0.05 * r, rr * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }), true);
       b.rev([[zf + 0.05 * r, rr * r], [zf - 0.03 * r, (rr - w) * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }));
     }
-    for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.18), glow: 1.4, shine: 0.2 });
+    for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.09), glow: 1.4, shine: 0.1 });
     // Difüzör konisi
-    b.rev([[zt - 0.62 * r, 0.02 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.16), glow: 1, shine: 0.2 }));
+    b.rev([[zt - 0.62 * r, 0.02 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.09), glow: 1, shine: 0.1 }));
   } else {
     // Art yakıcısız jet: egzoz konisi ağızdan görünür, dört destek
     const zc = zt - 0.02 * r;
@@ -249,22 +275,23 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     return b;
   }
   const g = RINGS[kind];
-  const half = (Math.PI / g.n) * 0.972;
   const A = kind === 'j57a';
+  const half = (Math.PI / g.n) * (A ? 0.988 : 0.972);
   for (let i = 0; i < g.n; i++) {
     const th = (i / g.n) * Math.PI * 2;
     const j = jitter(i);
     const blue = ((i * 31) % 11) / 11;
     b.petal(th, g, half, r, (t, inner) => {
       if (inner) return { color: mul(mixc(INNER, SOOT, 0.35 + 0.4 * t), 0.9 * j), glow: 0.75, shine: 0.12 };
-      // Dış sac: menteşede temiz metal, uca doğru samanlaşan, en uçta mavimsi ve isli
-      const heat = mixc(mixc(METAL, STRAW, Math.min(1, t * 1.5) * (0.35 + 0.4 * blue)), BLUED, Math.max(0, t - 0.55) * (1.1 - 0.5 * blue));
-      const edge = 1 - 0.3 * Math.max(0, (t - 0.86) / 0.14);
-      return A ? { color: mul(heat, j * edge), glow: 0.05, shine: 0.72 } : { color: mul(mixc(heat, METAL, 0.35), 0.85 * j * edge), glow: 0.3, shine: 0.6 };
-    }, detail ? 5 : 1, detail && A ? 3 : 0);
+      // Dış sac: ısıda kararmış çelik; kimi yaprak kahveye, kimi maviye çalar, menteşenin dibi ve ucu daha koyu
+      const heat = mixc(mixc(BROWNED, STEEL, 0.05 + 0.6 * blue), BLUED, 0.25 * Math.max(0, t - 0.5));
+      const edge = (0.82 + 0.18 * Math.min(1, t / 0.12)) * (1 - 0.22 * Math.max(0, (t - 0.8) / 0.2));
+      // F-8'inki iki halkanın gölgesinde: menteşede neredeyse kara, uca doğru biraz açılır
+      return A ? { color: mul(heat, 1.2 * j * edge), glow: 0.05, shine: 0.55 } : { color: mul(heat, (0.1 + 0.22 * t * t) * j), glow: 0.3, shine: 0.12 };
+    }, detail ? 5 : 1, detail ? (A ? 1 : 2) : 0, A ? 0 : i % 2 ? 1 : -1);
     if (!detail) continue;
     // Yaprakların arasını kapatan iç contalar (lüle açılınca aralıklarda görünür)
-    b.petal(th + Math.PI / g.n, { ...g, rh: g.rh - g.thick * 0.9, thick: 0.012, len: g.len * 0.97 }, half * 0.42, r,
+    b.petal(th + Math.PI / g.n, { ...g, rh: g.rh - g.thick * 0.9, thick: 0.012, len: g.len * (A ? 0.9 : 0.97), bulge: 0, notch: 0 }, half * 0.42, r,
       () => ({ color: mul(SOOT, 1.1), glow: 0.6, shine: 0.1 }), 1, 0);
   }
   if (A) {
@@ -279,6 +306,14 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     b.rev([[0.2 * r, 0.845 * r], [0.95 * r, 0.845 * r]], seg, (z) => ({ ...lip, color: mul(METAL, 0.5 * Math.exp((-z / r) * 1.4)) }));
     b.rev([[0.2 * r, 0.845 * r], [0.201 * r, 0.8 * r]], seg, () => lip);
     b.rev([[0.2 * r, 0.8 * r], [0.46 * r, 0.8 * r]], seg, () => ({ color: mul(INNER, 0.6), glow: 0.2, shine: 0.1 }), true);
+    // Yaprakları iten çubuklar: halkanın içinde ikişer ikişer, sekiz yerde
+    if (detail) {
+      for (let i = 0; i < 8; i++) {
+        for (const s of [-1, 1]) {
+          b.box([0, 0.752 * r, 0.33 * r], [0.007 * r, 0.036 * r, 0.09 * r], ((i + 0.5) / 8) * Math.PI * 2 + s * 0.035, { color: mul(METAL, 0.32), glow: 0.2, shine: 0.3 });
+        }
+      }
+    }
     interior(b, r, detail, { r0: 0.76, r1: 0.7, z0: 0.42, z1: 2.9, burner: true });
   }
   return b;
@@ -428,7 +463,16 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
         vec2 hf = fract( hq ) - 0.5;
         float hw = max( fwidth( hq.x ), fwidth( hq.y ) );
         float hole = ( 1.0 - smoothstep( 0.13, 0.2 + hw, length( hf ) ) ) * ( 1.0 - smoothstep( 0.25, 0.7, hw ) ) * nIn;
-        diffuseColor.rgb *= 1.0 - 0.75 * hole;`)
+        diffuseColor.rgb *= 1.0 - 0.75 * hole;
+        // Yaprakların dış sacında ısı ve is çizgileri: yaprak boyunca uzanan ince ton farkları (uzakta söner)
+        if ( vNz.x > -9.0 ) {
+          float sa = atan( vLoc.x, vLoc.y ) * 24.0;
+          float s0 = fract( sin( floor( sa ) * 12.9898 ) * 43758.5453 ), s1 = fract( sin( floor( sa + 1.0 ) * 12.9898 ) * 43758.5453 );
+          float sk = mix( s0, s1, smoothstep( 0.0, 1.0, fract( sa ) ) ) - 0.5;
+          float sb = atan( vLoc.x, vLoc.y ) * 71.0;
+          sk += 0.5 * ( mix( fract( sin( floor( sb ) * 78.233 ) * 43758.5453 ), fract( sin( floor( sb + 1.0 ) * 78.233 ) * 43758.5453 ), fract( sb ) ) - 0.5 );
+          diffuseColor.rgb *= 1.0 + sk * ( 0.2 + 0.25 * vNz.y ) * ( 1.0 - smoothstep( 0.4, 1.0, fwidth( sa ) ) );
+        }`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         vec3 nN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
         vec3 nV = normalize( ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz );
@@ -441,7 +485,7 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
         outgoingLight += nHot * nG * ( 1.0 - 0.6 * hole ) * ( 0.7 + 0.5 * clamp( vLoc.z, 0.0, 1.0 ) );
         // Uzun yakışta kızaran yapraklar; kuru güçte türbinin soluk kızıllığı
         outgoingLight += vec3( 0.5, 0.09, 0.012 ) * uN.z * smoothstep( 0.25, 1.0, vNz.y ) * step( -9.0, vNz.x );
-        outgoingLight += vec3( 0.5, 0.12, 0.02 ) * uN.w * vNz.z * vNz.z * 0.35;
+        outgoingLight += vec3( 0.5, 0.12, 0.02 ) * uN.w * vNz.z * vNz.z * 0.35 * smoothstep( 0.25, 1.1, vLoc.z );
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'jetNozzle';
@@ -817,7 +861,7 @@ export class NozzleRig {
     // İnce titreme: alev hiçbir an sabit değil
     const t = s.time;
     const flick = 1 + 0.035 * Math.sin(t * 47) + 0.03 * Math.sin(t * 83 + 1.7) + 0.02 * Math.sin(t * 131 + 0.6);
-    this.metalU.uN.value.set(s.open, s.flame * flick * (0.85 + 0.35 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.15 + 1.2 * s.night));
+    this.metalU.uN.value.set(s.open, s.flame * flick * (0.85 + 0.35 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
     // Gölgelendiricide saat 500 sn'de başa sarar: gürültü tam sayıda kaymış olur, dikiş görünmez (büyük sayıda kayan nokta titrerdi)
     const ts = t % 500;
     this.metalU.uTime.value = ts;
