@@ -19166,7 +19166,13 @@ function cruBody(H: CruHull): Geo[] {
   const nt = DETAIL ? 5 : 2;
   const A0 = [...AF[0], ...cruSpan(AF[0][nc + nu], Math.PI / 2, nt).slice(1)];
   const ZN = DETAIL ? [9.21, 9.195, 9.15, 9.07, 8.96, 8.84, 8.72, 8.61, 8.5, 8.4] : [9.21, 9.08, 8.75, 8.4];
-  both(cruLow(cruGrid(ZN.length - 1, A0.length - 1, (i, j) => H.v(ZN[i], A0[j], 0, 1, true)), 0x35373a, 0.5));
+  both(cruLow(cruGrid(ZN.length - 1, A0.length - 1, (i, j) => {
+    const v = H.v(ZN[i], A0[j], 0, 1, true);
+    if (i < ZN.length - 1 || j < jC) return v;
+    // Son halka kıvrımın üstünde kabuğun köşelerine iner (aralık kalmasın)
+    const [x, y, z] = H.v(CRU_LIP, A0[j]);
+    return [x, y, z, v[3], v[4], v[5]];
+  }), 0x35373a, 0.5));
   const roof = new CruTab([[8.4, 0.05], [8.0, -0.03], [7.6, -0.05], [7.2, 0], [6.9, 0.1]]);
   const under = (z: number): number[] => {
     const [, w, t] = new CruTab(CRU_NOSE).at(z);
@@ -19186,7 +19192,7 @@ function cruBody(H: CruHull): Geo[] {
     return [w * Math.cos(a), c + h * Math.sin(a), zz];
   };
   const ZU = DETAIL ? [8.4, 8.2, 8.0, 7.75, 7.45, 7.15, 6.9] : [8.4, 7.9, 7.5];
-  both(cruLow(cruGrid(ZU.length - 1, jC, (i, j) => cruAt(roofAt, ZU[i], (psi[j] - lo) / (psi[jC] - lo), [Math.cos(psi[j]), Math.sin(psi[j]), 0], 4e-3, 2e-3)), 0x141414, 0));
+  both(cruLow(cruGrid(ZU.length - 1, jC, (i, j) => (i || j < jC ? cruAt(roofAt, ZU[i], (psi[j] - lo) / (psi[jC] - lo), [Math.cos(psi[j]), Math.sin(psi[j]), 0], 4e-3, 2e-3) : H.v(CRU_LIP, A0[jC]))), 0x141414, 0));
 
   // Kanal: dudaktan geriye oval, dibi karanlık
   const duct = new CruTab([
@@ -19210,7 +19216,7 @@ function cruBody(H: CruHull): Geo[] {
     const p = ductAt(zd, AD[i]);
     return [j ? p[0] : 0, j ? p[1] : (duct.at(zd)[2] + duct.at(zd)[3]) / 2, zd, 0, 0, 1];
   }), 0x060606, 0));
-  // Ağzın dudağı: dış yüzle kanal arasında yuvarlak
+  // Ağzın dudağı: dış yüzle kanal arasında yuvarlak; kıvrımda incelip gövdeye karışır
   const nl = DETAIL ? 5 : 2;
   both(cruGrid(nl, jC, (i, j) => {
     const o = H.v(CRU_LIP, A0[j]);
@@ -19218,7 +19224,7 @@ function cruBody(H: CruHull): Geo[] {
     const h = Math.hypot(o[0] - q[0], o[1] - q[1]) / 2 || 1e-4;
     const e = [(o[0] - q[0]) / (2 * h), (o[1] - q[1]) / (2 * h)];
     const b = (Math.PI * i) / nl;
-    return [(o[0] + q[0]) / 2 + e[0] * h * Math.cos(b), (o[1] + q[1]) / 2 + e[1] * h * Math.cos(b), CRU_LIP + h * Math.sin(b), e[0] * Math.cos(b), e[1] * Math.cos(b), Math.sin(b)];
+    return [(o[0] + q[0]) / 2 + e[0] * h * Math.cos(b), (o[1] + q[1]) / 2 + e[1] * h * Math.cos(b), CRU_LIP + h * Math.sin(b) * (j < jC ? 1 : 0.12), e[0] * Math.cos(b), e[1] * Math.cos(b), Math.sin(b)];
   }));
 
   // Kuyruk halkası: dudak dönüp içeri girer, içi açık (lüleyi nozzle.ts kurar)
@@ -19246,10 +19252,10 @@ function cruBody(H: CruHull): Geo[] {
     }), color, shine));
     const lip = [0, 1, 2, 3, 4, 5].map((i): [number, number, number, number] => {
       const b = (Math.PI * i) / 5;
-      return [0.515 + 0.0162 * Math.cos(b), -6.7 - 0.0132 * Math.sin(b), Math.cos(b), -Math.sin(b)];
+      return [0.5132 + 0.018 * Math.cos(b), -6.7 - 0.0132 * Math.sin(b), Math.cos(b), -Math.sin(b)];
     });
     rim([[0.5311, -6.693, 1, 0], ...lip], (p) => [0xb5aba2, 0xa3988e, 0xbfb6ad, 0xaaa096, 0x978c82][Math.abs(Math.round(Math.sin(p.y * 97.3) * 43)) % 5], 0.9);
-    rim([[0.4988, -6.7, -1, 0], [0.4988, -6.45, -1, 0]], (p) => (p.z < -6.6 ? 0x2a2622 : 0x100e0c), 0.1);
+    rim([[0.4952, -6.7, -1, 0], [0.4952, -6.45, -1, 0]], (p) => (p.z < -6.6 ? 0x2a2622 : 0x100e0c), 0.1);
   }
   return out;
 }
@@ -19662,7 +19668,7 @@ function cruWing(H: CruHull): Geo[] {
     });
     for (const d of [1, -1]) for (let k = 0; k < 10; k++) {
       const z = -0.71 - k * 0.083;
-      wing.push(...both(cruTint(lug(CRU_FOLD - 0.2, z, 0.034, 0.036, d), 0x5c5e64, 0.2), cruTint(lug(CRU_FOLD - 0.172, z - 0.041, 0.018, 0.026, d), 0x7b7c7d, 0.2)));
+      wing.push(...both(cruTint(lug(CRU_FOLD - 0.2, z, 0.034, 0.036, d), 0x696b71, 0.2), cruTint(lug(CRU_FOLD - 0.172, z - 0.041, 0.018, 0.026, d), 0x868787, 0.2)));
     }
   }
 
@@ -19889,7 +19895,7 @@ function cruFittings(H: CruHull): Geo[] {
     const a = H.aY(z, lo.at(z)[1]);
     const b = H.aY(z, hi.at(z)[1]);
     const e = Math.abs(2 * t - 1);
-    const p = H.v(z, a + (b - a) * t, -0.008 + (lift.at(z)[1] + 0.008) * (1 - e ** 5) ** 0.5);
+    const p = H.v(z, a + (b - a) * t, -0.015 + (lift.at(z)[1] + 0.015) * (1 - e ** 5) ** 0.5);
     return [p[0], p[1], z];
   };
   const pz = D ? [6.05, 6.04, 6.015, 5.965, 5.88, 5.72, 5.45, 5.15, 4.65, 4.15, 3.8, 3.526, 3.36, 3.24] : [6.05, 5.92, 5.15, 4.1, 3.24];

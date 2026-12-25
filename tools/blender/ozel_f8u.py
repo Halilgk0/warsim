@@ -408,7 +408,17 @@ if ADIM == 'bolge':
         m['kepce'] = s1 & (Z < -5.46) & (Z > -6.76) & (A > 0.25) & (A < 0.56) & (Y > yt + 0.012)
         m['yat'] = P_ == 3
         m['gov'] = s1 & ~m['dik'] & ~m['vent'] & ~m['kepce']
-        m['kanal'] = m['gov'] & (Z > 5.4) & (Z < 8.435) & (NX * X + NY * (Y - hc) < 0)
+        # Ağzın tavanı: burun elipsinin kaportanın içinde kalan altı (dış normalli olduğu için yalnız yönüyle ayrılmaz)
+        kz_ = [7.05, 7.2, 7.37, 7.66, 7.85, 8.0, 8.27, 8.4]
+        kw, kt, kb, ky = (np.interp(Z, kz_, q_) for q_ in ([0.543, 0.534, 0.523, 0.508, 0.505, 0.5, 0.484, 0.462], [0.1, 0.15, 0.22, 0.31, 0.325, 0.32, 0.295, 0.275],
+                                                           [-0.585, -0.57, -0.555, -0.525, -0.51, -0.497, -0.465, -0.435], [-0.2, -0.19, -0.18, -0.17, -0.16, -0.155, -0.125, -0.11]))
+        ic_ = (A / kw) ** 2 + ((Y - ky) / np.where(Y > ky, kt - ky, ky - kb)) ** 2 < 0.94
+        nw = np.interp(Z, [7.05, 7.2, 7.38, 7.58, 8.0, 8.4, 8.5], [0.54, 0.52, 0.494, 0.465, 0.4, 0.342, 0.329])
+        nt = np.interp(Z, [7.05, 7.2, 7.38, 7.58, 8.0, 8.4, 8.5], [1.205, 1.163, 1.108, 1.034, 0.858, 0.735, 0.714])
+        na = np.interp(Z, [6.9, 7.2, 7.6, 8.0, 8.4, 8.5], [0.1, 0.0, -0.05, -0.03, 0.05, 0.08])
+        m['tavan'] = m['gov'] & (Z > 6.85) & (Z < 8.44) & ic_ & (np.abs((A / nw) ** 2 + ((Y - (nt + na) / 2) / ((nt - na) / 2)) ** 2 - 1) < 0.12)
+        m['kanal'] = m['gov'] & (Z > 5.4) & (Z < 8.435) & (NX * X + NY * (Y - hc) < 0) & ~((X > 0) & (Y > 0.32) & (Z < 6.2))
+        m['kanal'] = (m['kanal'] | m['tavan']) & ~(m['tavan'] & (Z > 8.365))
         return m
 
     def yuzler(X, Y, Z, NX, NY, NZ_, P_, m):
@@ -801,6 +811,7 @@ if ADIM == 'son':
     gov, kanal, dik, vent, kepce, kan, merk, yat, kapak, fren = (M[a_] for a_ in ('gov', 'kanal', 'dik', 'vent', 'kepce', 'kan', 'merk', 'yat', 'kapak', 'fren'))
     ust = NY > 0
     dis = gov & ~kanal
+    tavan = M['tavan']
 
     def yum(q):
         q = np.clip(q, 0, 1)
@@ -962,7 +973,7 @@ if ADIM == 'son':
     kn_ = kn_ * (1 - 0.45 * np.clip((g_((9, 9, 1.6), 25) - 0.5) / 0.2, 0, 1))[:, None]
     kn_ = kn_ * (1 - 0.95 * ici[:, None]) + lin(0x1C1C1A) * 0.95 * ici[:, None]
     boya(kanal * 1.0, kn_)
-    boya(kanal * yum((Y - np.interp(Z, HZ[:, 0], HZ[:, 4]) - 0.18) / 0.08) * yum((Z - 8.02) / 0.1), lin(0x1D1E1F))
+    boya(tavan * orta(Z - 8.365, 0.006), lin(0x1D1E1F))
     dudak = gov * orta(8.392 - Z, 0.004) * (Z < 8.46) * (Y < 0.235)
     boya(0.95 * dudak, lin(0xD8D5C8) * (1 + 0.2 * (n_in - 0.5))[:, None])
 
@@ -1056,7 +1067,7 @@ if ADIM == 'son':
         a_ = F[ad_]
         j, sd, _, _ = a_.cokgen(pts_)
         i = a_.i[j]
-        t_ = orta(sd) * (1 - 0.65 * np.clip((0.5 * n_in[i] + 0.5 * n_to[i] - 0.65) / 0.03, 0, 1)) * dis[i]
+        t_ = orta(sd) * (1 - 0.5 * np.clip((0.4 * n_in[i] + 0.6 * n_to[i] - 0.69) / 0.03, 0, 1)) * (dis[i] & ~tavan[i])
         bas_i(i, 0.97 * t_, ky_[i])
         ISR[i] = np.maximum(ISR[i], 0.8 * t_)
     yazi_('YL', 'f8u_jet', 8.005, 0.123, 0.052, AK, 0.94, 0.16, 16.5, 0.15)
