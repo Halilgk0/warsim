@@ -15829,24 +15829,40 @@ function bentLine(pts: [number, number][], z: number): number {
   }
   return pts[pts.length - 1][1];
 }
-/** Kesit: [z, w, T, B, wy, p, sw, S, k] (k: ön camın düz orta yüzü, 0–1). */
+/** Kabinin arkasında gövdenin üst yarısı elipsten dolgun (omuzlu): kesit üssü [z, üs]. */
+const STREAK_SHOULDER: [number, number][] = [[1.2, 2], [0.5, 2.22], [-0.5, 2.22], [-1.5, 2.38], [-2.5, 2.35], [-3.5, 2.2], [-4.4, 2.05], [-5, 2]];
+/** Kesit: [z, w, T, B, wy, p, sw, S, k, pu] (k: ön camın düz orta yüzü, 0–1; pu: üst yarının üssü). */
 function streakSec(z: number): number[] {
   const b = STREAK_BODY(z);
-  return [...b, STREAK_HALF(z)[1], z >= 3.7 ? b[2] : Math.max(b[2], STREAK_TOP(z)[1]), bentLine([[3.7, 0], [3.6, 0.5], [3.5, 1], [2.87, 1], [2.73, 0]], z)];
+  return [...b, STREAK_HALF(z)[1], z >= 3.7 ? b[2] : Math.max(b[2], STREAK_TOP(z)[1]), bentLine([[3.7, 0], [3.6, 0.5], [3.5, 1], [2.87, 1], [2.73, 0]], z),
+    z >= 1.2 ? b[5] : bentLine(STREAK_SHOULDER, z)];
 }
 /** Gövde elipsinin yanal x'teki üst yüzü. */
-const streakOval = (r: number[], x: number) => r[4] + (r[2] - r[4]) * (1 - Math.min(1, x / r[1]) ** r[5]) ** (1 / r[5]);
+const streakOval = (r: number[], x: number) => r[4] + (r[2] - r[4]) * (1 - Math.min(1, x / r[1]) ** r[9]) ** (1 / r[9]);
 /** Kabin kesitinin biçimi: düz orta payı f (ön camda yukarı doğru hafifçe, camın önünde burna doğru daralır) ve köşe üssü q. */
 const streakCab = (r: number[]): [number, number] => {
   const flat = bentLine([[3.5, 0.128], [3.42, 0.142], [3.32, 0.164], [2.9, 0.148]], r[0]);
   return [0.2 * r[6] + (flat - 0.2 * r[6]) * r[8], 2.4 - 0.6 * r[8]];
 };
+/** Kabinin arkasında sırtın kesiti, gövdeye yumuşak etekle oturan çan. [z, değer]: tepenin düz yarısı, eteğin ucu, kavis üssü. */
+const STREAK_BELL: [number, number][][] = [
+  [[0.8, 0.12], [-0.2, 0.05], [-0.487, 0.03], [-1.2, 0]],
+  [[1.3, 0.4], [0.8, 0.38], [0.3, 0.285], [-0.2, 0.207], [-0.487, 0.158], [-1, 0.118], [-1.44, 0.1], [-2, 0.098], [-2.5, 0.095], [-3.4, 0.09]],
+  [[0.8, 2.6], [-0.2, 1.6], [-0.487, 1.6], [-1.44, 0.8], [-2.5, 0.75]],
+];
+const streakEase = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+/** Sırt kesiti z'de: [düz yarı, eteğin ucu, üs, ağırlık]; ağırlık arka pencerede başlar, dikey kuyruğun önünde biter. */
+function streakBell(z: number): [number, number, number, number] {
+  const k = streakEase((1.2 - z) / 0.5) * streakEase((z + 3.4) / 0.4);
+  return k ? [bentLine(STREAK_BELL[0], z), bentLine(STREAK_BELL[1], z), bentLine(STREAK_BELL[2], z), k] : [0, 1, 1, 0];
+}
 /** Üst yüz (kabin ve sırt dahil) yanal x'te. */
 function streakTop(r: number[], x: number): number {
   const e = streakOval(r, x);
-  if (x >= r[6]) return e;
   const [f, q] = streakCab(r);
-  return e + (r[7] - (1 - r[8]) * (r[2] - e) - e) * (1 - (Math.max(0, x - f) / (r[6] - f)) ** q) ** (1 / q);
+  const cab = x >= r[6] ? 0 : (r[7] - (1 - r[8]) * (r[2] - e) - e) * (1 - (Math.max(0, x - f) / (r[6] - f)) ** q) ** (1 / q);
+  const [a, b, g, k] = streakBell(r[0]);
+  return k ? e + cab + ((r[7] - r[2]) * (1 - streakEase(Math.max(0, (x - a) / (b - a)) ** g)) - cab) * k : e + cab;
 }
 
 /** F-84F gövdesinin yama ve ölçüm yüzü: kesit üssü satırdan, üst yarı kabin ve sırtla. */
@@ -15873,8 +15889,8 @@ class StreakHull extends JetHull {
 
   override sideX(z: number, y: number): number {
     const r = this.at(z) as unknown as number[];
-    const h = y >= r[4] ? r[2] - r[4] : r[4] - r[3];
-    return r[1] * (1 - Math.min(1, Math.abs(y - r[4]) / h) ** r[5]) ** (1 / r[5]);
+    const [h, p] = y >= r[4] ? [r[2] - r[4], r[9]] : [r[4] - r[3], r[5]];
+    return r[1] * (1 - Math.min(1, Math.abs(y - r[4]) / h) ** p) ** (1 / p);
   }
 }
 
@@ -15882,7 +15898,7 @@ class StreakHull extends JetHull {
 const STREAK_LIP: number[][] = [
   [5.4, 0.285, 0.355, -0.372], [5.47, 0.288, 0.358, -0.376], [5.52, 0.298, 0.367, -0.386], [5.545, 0.312, 0.378, -0.398],
   [5.55, 0.328, 0.39, -0.41], [5.54, 0.345, 0.401, -0.419], [5.515, 0.362, 0.412, -0.427], [5.47, 0.385, 0.428, -0.438],
-].map(([z, w, t, b]) => [z, w, t, b, -0.005, 2.5, 0.15, t, 0]);
+].map(([z, w, t, b]) => [z, w, t, b, -0.005, 2.5, 0.15, t, 0, 2.5]);
 /** Pencere altı ve üstü (yan ön cam, kapak, arka yan cam). */
 const STREAK_SILL: [number, number][] = [[3.315, 0.785], [2.815, 0.839], [2.66, 0.849], [1.81, 0.849], [1.609, 0.877], [0.879, 0.866]];
 const STREAK_HEAD: [number, number][] = [[3.315, 0.862], [2.815, 1.105], [2.66, 1.165], [1.81, 1.2], [1.609, 1.2], [1.424, 1.19], [0.879, 1.12]];
@@ -15910,11 +15926,18 @@ function streakSkin(): StreakSkin {
   const zones = [nL, nL + nU, nL + nU + nA, nL + nU + nA + nB, nL + nU + nA + nB + nC];
   const J = zones[4] + pane.length;
   const [jS, jW] = [zones[2], zones[3]];
-  /** Kabin eğrisinde t (0 kenar, π/2 düz orta payın ucu). */
+  /** Kabin ya da sırt kesitinin yanal sınırları: [düz orta payın ucu, gövdeye değdiği kenar]. */
+  const span = (r: number[]): [number, number] => {
+    const [f] = streakCab(r);
+    const [a, b, , k] = streakBell(r[0]);
+    return [f + (Math.max(a, 0.05 * b) - f) * k, r[6] + (b - r[6]) * k];
+  };
+  /** Kabin eğrisinde t (0 kenar, π/2 düz orta payın ucu); sırtın çanında sütunlar eşit aralıklı. */
   const cabAt = (r: number[], t: number): [number, number] => {
-    const [f, q] = streakCab(r);
-    const x = f + (r[6] - f) * Math.max(0, Math.cos(t)) ** (2 / q);
-    return [x, streakTop(r, Math.min(x, r[6] * 0.99999))];
+    const [f, e] = span(r);
+    const c = Math.max(0, Math.cos(t)) ** (2 / streakCab(r)[1]);
+    const x = f + (e - f) * (c + (1 - t / (Math.PI / 2) - c) * streakBell(r[0])[3]);
+    return [x, streakTop(r, x)];
   };
   const solve = (r: number[], y: number) => {
     let [a, b] = [0, Math.PI / 2];
@@ -15925,21 +15948,24 @@ function streakSkin(): StreakSkin {
     }
     return (a + b) / 2;
   };
-  const ease = (u: number) => u * u * (3 - 2 * u);
   const edges = [3.315, 0.879].map((z) => {
     const r = streakSec(z);
     return [solve(r, bentLine(STREAK_SILL, z)), solve(r, bentLine(STREAK_HEAD, z))];
   });
-  /** Pencere alt ve üst sütununun t'si: kabinde pencere çizgisinde, dışında sabit. */
+  /** Pencere alt ve üst sütununun t'si: kabinde pencere çizgisinde, sırttaki delikte onun kenarlarında (x 5,5 ve 0,95 cm), dışında sabit. */
   const tsw = (r: number[]): [number, number] => {
     const z = r[0];
     if (z <= 3.315 && z >= 0.879) return [solve(r, bentLine(STREAK_SILL, z)), solve(r, bentLine(STREAK_HEAD, z))];
-    const k = z > 3.315 ? ease(Math.min(1, (z - 3.315) / 0.32)) : ease(Math.min(1, (0.879 - z) / 0.5));
+    const k = streakEase(z > 3.315 ? (z - 3.315) / 0.32 : (0.879 - z) / 0.5);
     const e = edges[z > 3.315 ? 0 : 1];
-    return [e[0] + (0.5 - e[0]) * k, e[1] + (1.05 - e[1]) * k];
+    const [f, w] = span(r);
+    const d = z < 0 ? streakEase(1 - Math.max(0, z + 2.505, -2.78 - z) / 0.42) : 0;
+    const t = (x: number) => (Math.PI / 2) * (1 - (x - f) / (w - f));
+    return [e[0] + (0.5 + (d && (t(0.055) - 0.5) * d) - e[0]) * k, e[1] + (1.05 + (d && (t(0.0095) - 1.05) * d) - e[1]) * k];
   };
   const colOf = (r: number[], j: number, ts: [number, number]): [number, number] => {
-    const [, w, , bot, wy, p, sw] = r;
+    const [, w, , bot, wy, p] = r;
+    const [mid, sw] = span(r);
     if (j <= nL) {
       const a = (-Math.PI / 2) * (1 - j / nL);
       return [w * Math.max(0, Math.cos(a)) ** (2 / p), wy + (wy - bot) * spow(Math.sin(a), 2 / p)];
@@ -15947,13 +15973,13 @@ function streakSkin(): StreakSkin {
     if (j <= zones[1]) {
       const a = (Math.acos((sw / w) ** (p / 2)) * (j - nL)) / nU;
       const x = j === zones[1] ? sw : w * Math.cos(a) ** (2 / p);
-      return [x, streakOval(r, x)];
+      return [x, streakTop(r, x)];
     }
     const H = Math.PI / 2;
     if (j <= zones[2]) return cabAt(r, (ts[0] * (j - zones[1])) / nA);
     if (j <= zones[3]) return cabAt(r, ts[0] + ((ts[1] - ts[0]) * (j - zones[2])) / nB);
     if (j <= zones[4]) return cabAt(r, ts[1] + ((H - ts[1]) * (j - zones[3])) / nC);
-    const x = streakCab(r)[0] * 0.735 * pane[j - zones[4] - 1];
+    const x = mid * 0.735 * pane[j - zones[4] - 1];
     return [x, streakTop(r, x)];
   };
   // Satırlar: [z, kayma]; kayma kabin çerçevelerinin eğimi (y'ye göre z)
@@ -16006,7 +16032,7 @@ function streakSkin(): StreakSkin {
   const row = (z: number) => plan.reduce((m, q, i) => (Math.abs(q[0] - z) < Math.abs(plan[m][0] - z) ? i : m), 0) + lip.length;
   const [in0, in1] = [row(3.49), row(0.7)];
   // Sırtın arkasında iki yana açık dar delik (satır, sütun aralığı)
-  const [h0, hA, hB] = [DETAIL ? at(-2.505) : -1, zones[1] + 1, jS + 2];
+  const [h0, hA, hB] = [DETAIL ? at(-2.505) : -1, jS, jW];
   const idx: number[] = [];
   const cam: number[] = [];
   const kab: number[] = [];
@@ -16058,7 +16084,7 @@ function streakSlot(G: THREE.Vector3[][], i: number, a: number, b: number): Geo 
   const pair = (p: THREE.Vector3) => [p, new THREE.Vector3(-p.x, p.y, p.z)];
   const wall = (list: THREE.Vector3[], x: number, y: number, z: number) => facedGeo(gridTris(list.map(pair)), () => new THREE.Vector3(x, y, z));
   const col = (r: number) => G[r].slice(a, b + 1);
-  return streakTint(mergeGeometries([wall([G[i][a], G[i + 1][a]], 0, 1, 0), wall([G[i][b], G[i + 1][b]], 0, -1, 0), wall(col(i), 0, 0, -1), wall(col(i + 1), 0, 0, 1)])!, 0x80867e, 0.4);
+  return streakTint(mergeGeometries([wall([G[i][a], G[i + 1][a]], 0, 1, 0), wall([G[i][b], G[i + 1][b]], 0, -1, 0), wall(col(i), 0, 0, -1), wall(col(i + 1), 0, 0, 1)])!, 0x6a6443, 0.3);
 }
 
 /** Üçgen listesinden yüzey; want verilirse her üçgen o yöne bakacak biçimde sarılır. Normaller smooth açısına kadar yumuşar. */
