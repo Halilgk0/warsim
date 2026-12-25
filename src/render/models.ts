@@ -2929,6 +2929,8 @@ interface ModelDef {
   finMarkY?: number;
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
   noFuselageMark?: boolean;
+  /** Kanat armasının kanat okuyla dönüşü (derece; çubuklar hücum kenarına paralel). F-100D ve F8U'da böyle; yoksa uçuş yönüne dik. */
+  wingMarkTurn?: number;
   bombs?: Geo[];
   rockets?: Geo[];
   tank?: Geo[];
@@ -14473,10 +14475,11 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
       // Kanat yüzeyine (dihedral eğimine) oturt; yön: armanın "üstü" buruna baksın
       const fn = hit.face.normal.clone();
       if (fn.y < 0) fn.negate();
+      const turn = ((def.wingMarkTurn ?? 0) * Math.PI) / 180;
       for (const s of [1, -1]) {
         out.push({
           p: new THREE.Vector3(hit.point.x * s, hit.point.y, hit.point.z), n: new THREE.Vector3(fn.x * s, fn.y, fn.z),
-          t: new THREE.Vector3(-1, 0, 0), r, fuselage: false,
+          t: new THREE.Vector3(-Math.cos(turn), 0, Math.sin(turn) * s), r, fuselage: false,
         });
       }
     }
@@ -16983,7 +16986,7 @@ function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null;
   const liv = LIVERIES[kind] ?? FALLBACK_LIVERY;
   const nation = MODEL_NATION[kind] ?? nationOf(spec.origin);
   const under = new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
-  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' } };
+  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' } };
 }
 
 /** Bir askıdaki her mühimmatın konumu (çift askıda sıra sol-sağ dönüşümlü: bırakılınca dengeli eksilir). */
