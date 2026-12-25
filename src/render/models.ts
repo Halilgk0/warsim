@@ -15832,12 +15832,15 @@ function bentLine(pts: [number, number][], z: number): number {
 /** Kesit: [z, w, T, B, wy, p, sw, S, k] (k: ön camın düz orta yüzü, 0–1). */
 function streakSec(z: number): number[] {
   const b = STREAK_BODY(z);
-  return [...b, STREAK_HALF(z)[1], z >= 3.7 ? b[2] : Math.max(b[2], STREAK_TOP(z)[1]), bentLine([[3.7, 0], [3.6, 0.5], [3.5, 1], [2.93, 1], [2.73, 0]], z)];
+  return [...b, STREAK_HALF(z)[1], z >= 3.7 ? b[2] : Math.max(b[2], STREAK_TOP(z)[1]), bentLine([[3.7, 0], [3.6, 0.5], [3.5, 1], [2.87, 1], [2.73, 0]], z)];
 }
 /** Gövde elipsinin yanal x'teki üst yüzü. */
 const streakOval = (r: number[], x: number) => r[4] + (r[2] - r[4]) * (1 - Math.min(1, x / r[1]) ** r[5]) ** (1 / r[5]);
-/** Kabin kesitinin biçimi: düz orta payı f ve köşe üssü q. */
-const streakCab = (r: number[]): [number, number] => [0.2 * r[6] + (0.17 - 0.2 * r[6]) * r[8], 2.4 - 0.6 * r[8]];
+/** Kabin kesitinin biçimi: düz orta payı f (ön camda yukarı doğru hafifçe daralır) ve köşe üssü q. */
+const streakCab = (r: number[]): [number, number] => {
+  const flat = 0.148 + 0.025 * Math.min(1, Math.max(0, (r[0] - 2.9) / 0.5));
+  return [0.2 * r[6] + (flat - 0.2 * r[6]) * r[8], 2.4 - 0.6 * r[8]];
+};
 /** Üst yüz (kabin ve sırt dahil) yanal x'te. */
 function streakTop(r: number[], x: number): number {
   const e = streakOval(r, x);
@@ -15881,8 +15884,8 @@ const STREAK_LIP: number[][] = [
   [5.55, 0.328, 0.39, -0.41], [5.54, 0.345, 0.401, -0.419], [5.515, 0.362, 0.412, -0.427], [5.47, 0.385, 0.428, -0.438],
 ].map(([z, w, t, b]) => [z, w, t, b, -0.005, 2.5, 0.15, t, 0]);
 /** Pencere altı ve üstü (yan ön cam, kapak, arka yan cam). */
-const STREAK_SILL: [number, number][] = [[3.342, 0.809], [2.815, 0.839], [2.66, 0.849], [1.81, 0.849], [1.569, 0.877], [0.839, 0.866]];
-const STREAK_HEAD: [number, number][] = [[3.342, 0.862], [2.815, 1.105], [2.66, 1.165], [1.81, 1.2], [1.569, 1.2], [1.384, 1.19], [0.839, 1.139]];
+const STREAK_SILL: [number, number][] = [[3.315, 0.785], [2.815, 0.839], [2.66, 0.849], [1.81, 0.849], [1.569, 0.877], [0.839, 0.866]];
+const STREAK_HEAD: [number, number][] = [[3.315, 0.862], [2.815, 1.105], [2.66, 1.165], [1.81, 1.2], [1.569, 1.2], [1.384, 1.19], [0.839, 1.12]];
 
 /** Gövde ağı: yüzey (cam delikleri açık), camlar ve pervaz çizgileri (kabinin iç kaplaması ve cam çevresi için). */
 interface StreakSkin {
@@ -15901,9 +15904,11 @@ interface StreakSkin {
  */
 function streakSkin(): StreakSkin {
   const [nL, nU] = DETAIL ? [12, 8] : [5, 2];
-  const [nA, nB, nC, nD] = DETAIL ? [2, 4, 4, 1] : [1, 1, 1, 1];
+  const [nA, nB, nC] = DETAIL ? [2, 4, 4] : [1, 1, 1];
+  // Düz ön camın sütunları: yarı genişliğinin payları (kenardan ortaya); üst kenarı bu sütunlarda kemer çizer
+  const pane = DETAIL ? [1, 0.92, 0.74, 0.45, 0] : [1, 0];
   const zones = [nL, nL + nU, nL + nU + nA, nL + nU + nA + nB, nL + nU + nA + nB + nC];
-  const J = zones[4] + nD + 1;
+  const J = zones[4] + pane.length;
   const [jS, jW] = [zones[2], zones[3]];
   /** Kabin eğrisinde t (0 kenar, π/2 düz orta payın ucu). */
   const cabAt = (r: number[], t: number): [number, number] => {
@@ -15921,16 +15926,16 @@ function streakSkin(): StreakSkin {
     return (a + b) / 2;
   };
   const ease = (u: number) => u * u * (3 - 2 * u);
-  const edges = [3.342, 0.839].map((z) => {
+  const edges = [3.315, 0.839].map((z) => {
     const r = streakSec(z);
     return [solve(r, bentLine(STREAK_SILL, z)), solve(r, bentLine(STREAK_HEAD, z))];
   });
   /** Pencere alt ve üst sütununun t'si: kabinde pencere çizgisinde, dışında sabit. */
   const tsw = (r: number[]): [number, number] => {
     const z = r[0];
-    if (z <= 3.342 && z >= 0.839) return [solve(r, bentLine(STREAK_SILL, z)), solve(r, bentLine(STREAK_HEAD, z))];
-    const k = z > 3.342 ? ease(Math.min(1, (z - 3.342) / 0.32)) : ease(Math.min(1, (0.839 - z) / 0.5));
-    const e = edges[z > 3.342 ? 0 : 1];
+    if (z <= 3.315 && z >= 0.839) return [solve(r, bentLine(STREAK_SILL, z)), solve(r, bentLine(STREAK_HEAD, z))];
+    const k = z > 3.315 ? ease(Math.min(1, (z - 3.315) / 0.32)) : ease(Math.min(1, (0.839 - z) / 0.5));
+    const e = edges[z > 3.315 ? 0 : 1];
     return [e[0] + (0.5 - e[0]) * k, e[1] + (1.05 - e[1]) * k];
   };
   const colOf = (r: number[], j: number, ts: [number, number]): [number, number] => {
@@ -15948,17 +15953,16 @@ function streakSkin(): StreakSkin {
     if (j <= zones[2]) return cabAt(r, (ts[0] * (j - zones[1])) / nA);
     if (j <= zones[3]) return cabAt(r, ts[0] + ((ts[1] - ts[0]) * (j - zones[2])) / nB);
     if (j <= zones[4]) return cabAt(r, ts[1] + ((H - ts[1]) * (j - zones[3])) / nC);
-    const f = streakCab(r)[0];
-    const x = j === J ? 0 : f * 0.735 * (1 - (j - zones[4] - 1) / nD);
+    const x = streakCab(r)[0] * 0.735 * pane[j - zones[4] - 1];
     return [x, streakTop(r, x)];
   };
   // Satırlar: [z, kayma]; kayma kabin çerçevelerinin eğimi (y'ye göre z)
   const plan: [number, number][] = DETAIL
     ? [[5.42, 0], [5.3, 0], [5.15, 0], [4.95, 0], [4.7, 0], [4.42, 0], [4.12, 0], [3.87, 0], [3.7, 0], [3.62, 0], [3.56, 0], [3.49, 0], [3.42, 0],
-      [3.342, 0], [3.2, 0], [3.06, 0], [2.93, 0], [2.815, 0.09], [2.73, 0.127], [2.66, 0.125], [2.48, 0.05], [2.27, 0], [2.04, -0.15], [1.81, -0.61],
+      [3.315, 0], [3.19, 0], [3.04, 0], [2.87, 0], [2.815, 0.09], [2.73, 0.127], [2.66, 0.125], [2.48, 0.05], [2.27, 0], [2.04, -0.15], [1.81, -0.61],
       [1.69, -0.61], [1.569, -0.543], [1.4, -0.35], [1.21, -0.18], [1.02, 0], [0.839, 0.062], [0.7, 0], [0.45, 0], [0.15, 0], [-0.17, 0], [-0.55, 0],
       [-0.95, 0], [-1.35, 0], [-1.75, 0], [-2.15, 0], [-2.55, 0], [-2.95, 0], [-3.35, 0], [-3.75, 0], [-4.15, 0], [-4.55, 0], [-4.95, 0], [-5.3, 0], [-5.6, 0]]
-    : [[5.3, 0], [4.7, 0], [4.0, 0], [3.62, 0], [3.342, 0], [2.93, 0], [2.73, 0.127], [2.66, 0.125], [1.81, -0.61], [1.569, -0.543], [0.839, 0.062],
+    : [[5.3, 0], [4.7, 0], [4.0, 0], [3.62, 0], [3.315, 0], [2.87, 0], [2.73, 0.127], [2.66, 0.125], [1.81, -0.61], [1.569, -0.543], [0.839, 0.062],
       [0, 0], [-1, 0], [-2, 0], [-3, 0], [-4, 0], [-5, 0], [-5.6, 0]];
   const lip = DETAIL ? STREAK_LIP : [STREAK_LIP[0], STREAK_LIP[3], STREAK_LIP[5]];
   const half: THREE.Vector3[][] = lip.map((r) => Array.from({ length: J + 1 }, (_, j) => {
@@ -15977,6 +15981,10 @@ function streakSkin(): StreakSkin {
         const r = streakSec(z);
         [x, y] = colOf(r, j, tsw(r));
       }
+      if (DETAIL && z0 === 2.87 && j > zones[4]) {
+        z += 0.08 * (1 - Math.sqrt(1 - pane[j - zones[4] - 1] ** 2));
+        [x, y] = colOf(streakSec(z), j, t0);
+      }
       return new THREE.Vector3(x, y, z);
     }));
   }
@@ -15993,7 +16001,7 @@ function streakSkin(): StreakSkin {
   // Cam gözleri: satır aralığı z'den, sütun aralığı yarım halkadan
   const at = (z: number) => lip.length + plan.findIndex((q) => Math.abs(q[0] - z) < 1e-6);
   const panes: [number, number, number, number][] = [
-    [at(3.342), at(DETAIL ? 2.815 : 2.93), jS, jW], [at(DETAIL ? 3.42 : 3.342), at(2.93), zones[4] + 1, J], [at(2.66), at(1.81), jS, J], [at(1.569), at(0.839), jS, jW],
+    [at(3.315), at(DETAIL ? 2.815 : 2.87), jS, zones[4]], [at(3.315), at(2.87), zones[4] + 1, J], [at(2.66), at(1.81), jS, J], [at(1.569), at(0.839), jS, jW],
   ];
   const row = (z: number) => plan.reduce((m, q, i) => (Math.abs(q[0] - z) < Math.abs(plan[m][0] - z) ? i : m), 0) + lip.length;
   const [in0, in1] = [row(3.49), row(0.7)];
@@ -16530,51 +16538,69 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
     const n = a.cross(b).normalize();
     return n.dot(streakV(G[i][j].x, G[i][j].y - 0.7, 0)) < 0 ? n.negate() : n;
   };
-  /** Pencere kenarı boyunca dış yüze yatan şerit: her düğümde ağdaki komşuya doğru (di, dj) genişler. */
-  const band = (path: [number, number, number, number][], w: number, off: number, color: number, closed = false) => {
-    const pts = path.map(([i, j, di, dj]) => {
-      const p = G[i][j];
+  /** Pencere kenarı boyunca dış yüze yatan şerit: her düğümde ağdaki komşuya doğru (di, dj) genişler; köşeleri rho ile yuvarlanır. */
+  const band = (path: [number, number, number, number][], w: number, off: number, color: number, closed = false, rho = 0) => {
+    const node = path.map(([i, j]) => G[i][j].clone().add(nrm(i, j).multiplyScalar(off)));
+    const pts: [THREE.Vector3, THREE.Vector3][] = [];
+    path.forEach(([i, j, di, dj], k) => {
+      const p = node[k];
+      if (rho && di && dj) {
+        const [A, B] = [node[(k + node.length - 1) % node.length], node[(k + 1) % node.length]].map((q) => q.clone().sub(p).normalize());
+        for (let t = 0; t < 4; t++) {
+          const [s, c] = [Math.sin((t * Math.PI) / 6), Math.cos((t * Math.PI) / 6)];
+          const q = p.clone().addScaledVector(A, rho * (1 - s)).addScaledVector(B, rho * (1 - c));
+          const d = A.clone().multiplyScalar(-s).addScaledVector(B, -c).normalize();
+          pts.push([q, q.clone().addScaledVector(d, Math.max(w, p.clone().sub(q).dot(d)))]);
+        }
+        return;
+      }
       const d = streakV(0, 0, 0);
-      if (di) d.add(G[i + di][j].clone().sub(p).normalize());
-      if (dj) d.add(G[i][j + dj].clone().sub(p).normalize());
-      const o = nrm(i, j).multiplyScalar(off);
-      return [p.clone().add(o), p.clone().addScaledVector(d, w).add(o)] as [THREE.Vector3, THREE.Vector3];
+      if (di) d.add(G[i + di][j].clone().sub(G[i][j]).normalize());
+      if (dj) d.add(G[i][j + dj].clone().sub(G[i][j]).normalize());
+      pts.push([p, p.clone().addScaledVector(d, w)]);
     });
     if (closed) pts.push(pts[0]);
     for (const s of [1, -1]) out.push(streakTint(streakRibbon(pts.map((q) => q.map((p) => streakV(s * p.x, p.y, p.z)) as [THREE.Vector3, THREE.Vector3]), outward), color, 0.7));
   };
   const span = (a: number, b: number) => Array.from({ length: Math.abs(b - a) + 1 }, (_, k) => a + Math.sign(b - a) * k);
   const YEL = 0xb8963b;
-  const [c0, c1, r0, r1, w1, f0, f1] = [S.row(2.66), S.row(1.81), S.row(1.569), S.row(0.839), S.row(2.815), S.row(3.42), S.row(2.93)];
-  const [lo, hi] = [S.sill, S.head];
+  const [c0, c1, r0, r1, w1, f0, f1] = [S.row(2.66), S.row(1.81), S.row(1.569), S.row(0.839), S.row(2.815), S.row(3.315), S.row(2.87)];
+  const [lo, hi, pil] = [S.sill, S.head, S.flat - 1];
   // Kapağın camı: ön kenar, alt, arka kenar
   band([
     ...span(J, lo + 1).map((j) => [c0, j, -1, 0] as [number, number, number, number]), [c0, lo, -1, -1],
     ...span(c0 + 1, c1 - 1).map((i) => [i, lo, 0, -1] as [number, number, number, number]), [c1, lo, 1, -1], ...span(lo + 1, J).map((j) => [c1, j, 1, 0] as [number, number, number, number]),
-  ], 0.021, 0.0024, YEL);
+  ], 0.021, 0.0024, YEL, false, 0.028);
   // Arka pencere: dört kenar
   band([
     ...span(hi - 1, lo + 1).map((j) => [r0, j, -1, 0] as [number, number, number, number]), [r0, lo, -1, -1], ...span(r0 + 1, r1 - 1).map((i) => [i, lo, 0, -1] as [number, number, number, number]),
     [r1, lo, 1, -1], ...span(lo + 1, hi - 1).map((j) => [r1, j, 1, 0] as [number, number, number, number]), [r1, hi, 1, 1], ...span(r1 - 1, r0 + 1).map((i) => [i, hi, 0, 1] as [number, number, number, number]), [r0, hi, -1, 1],
-  ], 0.019, 0.0024, YEL, true);
-  // Yan ön camın arka kenarı; düz ön camın koyu contası
-  band(span(lo, hi).map((j) => [w1, j, 1, 0] as [number, number, number, number]), 0.017, 0.0024, YEL);
+  ], 0.019, 0.0024, YEL, true, 0.045);
+  // Yan ön cam: arka kenarı hardal, öbürleri ince koyu conta; düz ön camın koyu contası
+  band(span(lo, pil).map((j) => [w1, j, 1, 0] as [number, number, number, number]), 0.017, 0.0024, YEL);
+  band([
+    ...span(w1, f0 + 1).map((i) => [i, lo, 0, -1] as [number, number, number, number]), [f0, lo, -1, -1], ...span(lo + 1, pil - 1).map((j) => [f0, j, -1, 0] as [number, number, number, number]),
+    [f0, pil, -1, 1], ...span(f0 + 1, w1).map((i) => [i, pil, 0, 1] as [number, number, number, number]),
+  ], 0.004, 0.002, 0x3a3f40);
   band([...span(J, S.flat + 1).map((j) => [f0, j, -1, 0] as [number, number, number, number]), [f0, S.flat, -1, -1], ...span(f0 + 1, f1 - 1).map((i) => [i, S.flat, 0, -1] as [number, number, number, number]), [f1, S.flat, 1, -1], ...span(S.flat + 1, J).map((j) => [f1, j, 1, 0] as [number, number, number, number])],
-    0.009, 0.002, 0x2b2e2f);
-  // Kapağın çevresindeki ince aralık: ön ve arka kenar ağın satırında, altı y 0,706'da
+    0.004, 0.002, 0x3a3f40);
+  // Kapağın çevresindeki ince aralık: ön ve arka kenar ağın satırında, alt köşeleri yuvarlak, altı y 0,706'da [z, y, dışa yön y, z]
   const [k0, k1] = [S.row(2.73), S.row(1.69)];
-  const seam = (list: THREE.Vector3[], d: THREE.Vector3) => {
-    for (const s of [1, -1]) {
-      out.push(streakTint(streakRibbon(list.map((p) => {
-        const o = streakV(p.x, (p.y - 0.75) * 0.8, 0).normalize().multiplyScalar(0.0016);
-        return [streakV(s * (p.x + o.x), p.y + o.y, p.z), streakV(s * (p.x + o.x), p.y + o.y, p.z).add(streakV(s * d.x, d.y, d.z))] as [THREE.Vector3, THREE.Vector3];
-      }), outward), 0x4d4c47, 0.2));
-    }
-  };
-  const low = (z: number) => streakCabin(H, 1, z, 0.706);
-  seam([low(2.712), ...span(lo, J).map((j) => G[k0][j])], streakV(0, 0, 0.005));
-  seam([low(1.776), ...span(lo, J).map((j) => G[k1][j])], streakV(0, 0, -0.005));
-  seam(Array.from({ length: 9 }, (_, i) => low(2.712 - (0.936 * i) / 8)), streakV(0.001, -0.005, 0));
+  const rim: [number, number, number, number][] = [
+    [2.722, 0.8, 0, 1], [2.717, 0.755, 0, 1], [2.703, 0.72, -0.7, 0.7], [2.668, 0.706, -1, 0], ...[2.55, 2.42, 2.29, 2.16, 2.03, 1.92].map((z) => [z, 0.706, -1, 0] as [number, number, number, number]),
+    [1.832, 0.706, -1, 0], [1.79, 0.72, -0.7, -0.7], [1.752, 0.76, -0.4, -0.9], [1.722, 0.805, -0.4, -0.9],
+  ];
+  const gap: [THREE.Vector3, THREE.Vector3][] = [
+    ...span(J, lo).map((j) => [G[k0][j], streakV(0, 0, 1)] as [THREE.Vector3, THREE.Vector3]), ...rim.map(([z, y, dy, dz]) => [streakCabin(H, 1, z, y), streakV(0, dy, dz)] as [THREE.Vector3, THREE.Vector3]),
+    ...span(lo, J).map((j) => [G[k1][j], streakV(0, 0, -1)] as [THREE.Vector3, THREE.Vector3]),
+  ];
+  for (const s of [1, -1]) {
+    out.push(streakTint(streakRibbon(gap.map(([p, d]) => {
+      const o = streakV(p.x, (p.y - 0.75) * 0.8, 0).normalize().multiplyScalar(0.0018);
+      const q = streakV(s * (p.x + o.x), p.y + o.y, p.z);
+      return [q, q.clone().addScaledVector(d, 0.005)] as [THREE.Vector3, THREE.Vector3];
+    }), outward), 0x4d4c47, 0.2));
+  }
   // Ön camın arkasındaki kemer: iç yüzü koyu, kenarı hardal
   const hoop = (k: number, dz: number) => span(lo, J).map((j) => {
     const p = G[c0][j];
