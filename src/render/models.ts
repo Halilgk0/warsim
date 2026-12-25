@@ -13750,6 +13750,8 @@ function defineModel(key: string): ModelDef {
       const both = (f: (s: number) => Geo[]) => [1, -1].flatMap(f);
       const range = (n: number) => Array.from({ length: n + 1 }, (_, k) => k / n);
       const GREEN = 0x59624a, BLACK = 0x141414;
+      // Düşük modelde (dokusuz) çıplak hücum kenarları ve kuyruğun mavi tepesi ayrı renkte parçalardır
+      const BARE = 0xcfccc4, TIP = 0x4588ac;
 
       // ---- Gövde
       const H = new PantherHull(DETAIL
@@ -13771,7 +13773,7 @@ function defineModel(key: string): ModelDef {
       const hingeZ = (y: number) => -5.545 - (2.65 - y) * 0.064;
       const fin = (y: number): FoilRow => ({ le: v(0, y, finLE(y)), c: finLE(y) - finTE(y), t: finT(y), te: finB(y) });
       const finU = (y: number) => Math.max(0.05, (finLE(y) - hingeZ(y)) / (finLE(y) - finTE(y)));
-      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [0.62, 1.2, 1.4, 1.5, 2.1, 2.5, 2.64];
+      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [0.62, 1.2, 1.4, 2.39, 2.5, 2.64];
       const finRows = finYs.map(fin);
       const finH = finYs.map(finU);
       /** Menteşenin gerisinde bir yanın [x, z] noktaları: düz yan, ucu r yarıçaplı yuvarlak; cut: uç bu kadar önde düz kesik. */
@@ -13811,7 +13813,15 @@ function defineModel(key: string): ModelDef {
       const rudR = monoCurve([[0.62, 0.06], [0.9, 0.057], [1.05, 0.045], [1.2, 0.022], [1.35, 0.005]]);
       // Alt dümenin üst kenarı ve üst dümenin alt kenarı eğik; arada sabit koni, ucu ışık plakası için kesik
       const rudLow = aftPart(DETAIL ? [0.62, 0.8, 0.95, 1.08, 1.2, 1.29, 1.344] : [0.62, 1.344], (y) => wedge(y, rudR(y), 0.006), (y, q) => -0.05 * q * Math.max(0, (y - 1.1) / 0.244), [true, true]);
-      const rudTop = aftPart(DETAIL ? [1.506, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [1.506, 2.1, 2.5, 2.64], (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
+      const rudUp = (ys: number[]) => aftPart(ys, (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
+      const rudTop = DETAIL ? rudUp([1.506, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64])
+        : [...rudUp([1.506, 2.1, 2.39]), ...rudUp([2.39, 2.5, 2.64]).filter((_, i) => i % 2 === 0).map((g) => paint(g, TIP))];
+      const lowFin = (): Geo[] => {
+        const cut = (ys: number[], a: (y: number) => number, b: (y: number) => number, top: boolean, n = 10) => foilPart(ys.map(fin), SIDE, ys.map(a), ys.map(b), { camber: 0, ends: [false, top], n });
+        const zero = () => 0;
+        const band = (y: number) => 0.066 / (finLE(y) - finTE(y));
+        return [cut([0.62, 1.2, 1.4], zero, finU, false), cut([1.4, 2.39], band, finU, false), paint(cut([1.4, 2.39], zero, band, false, 4), BARE), paint(cut([2.39, 2.5, 2.64], zero, finU, true), TIP)];
+      };
       const coneCut: [number, number][] = DETAIL ? [[0, 0], [0.2, 0], [0.3, 0.115], [0.46, 0.125], [0.64, 0.115], [0.75, 0], [1, 0]] : [[0, 0], [1, 0]];
       const cone = aftPart(coneCut.map(([q]) => 1.35 + 0.15 * q), (y) => wedge(y, 0.004, 0, coneCut.find(([q]) => Math.abs(1.35 + 0.15 * q - y) < 1e-6)![1]), (y, q) => q * (-0.05 + (0.16 * (y - 1.35)) / 0.15), [true, true]);
       // Kuyruk kirişi: dikey kuyruğun dibi yuvarlanarak kapanır, borunun üstünden arkaya çıkar; menteşenin arkası dümenle döner
@@ -13956,13 +13966,14 @@ function defineModel(key: string): ModelDef {
         return paint(mergeGeometries([gridSheet(G, () => UP).toNonIndexed(), gridSheet(G, () => v(0, -1, 0)).toNonIndexed()], false)!, 0x101315, 0.1);
       };
       const outerWing = (s: number): Geo[] => {
-        const plain = (x0: number, x1: number) => foilPart([wingRow(s, x0), wingRow(s, x1)], UP, [0, 0], [1, 1]);
-        const main = (xs: number[]) => foilPart(xs.map((x) => wingRow(s, x)), UP, xs.map(() => (DETAIL ? LEU : 0)), xs.map(hinge), { n: DETAIL ? 9 : 10 });
+        const u0 = DETAIL ? 0 : LEU;
+        const plain = (x0: number, x1: number) => foilPart([wingRow(s, x0), wingRow(s, x1)], UP, [u0, u0], [1, 1]);
+        const main = (xs: number[]) => foilPart(xs.map((x) => wingRow(s, x)), UP, xs.map(() => LEU), xs.map(hinge), { n: 9 });
         const out = [
           plain(DETAIL ? 1.534 : 1.53, 1.55), main([1.55, 1.84, 3.5]), main([3.5, 5.15]), plain(5.15, 5.28),
           ...surface(s, 'flap', [1.553, 1.84, 3.4975]), ...surface(s, 'aileron', [3.5025, 5.1475]),
         ];
-        if (!DETAIL) return out;
+        if (!DETAIL) return [...out, paint(foilPart([1.53, 1.84, 3.5, 5.28].map((x) => wingRow(s, x)), UP, [0, 0, 0, 0], [LEU, LEU, LEU, LEU], { n: 5, ends: [false, false] }), BARE)];
         // İnen hücum kenarı: menteşesi alt yüzde; arkasında kanadın yuvarlak kaşı (inince aralık açılmaz)
         const xs = [1.552, 1.84, 3.5, 5.148];
         const rows = xs.map((x) => wingRow(s, x));
@@ -14144,10 +14155,11 @@ function defineModel(key: string): ModelDef {
         };
         const cols = (list: number[]) => ys.map((y) => list.map((d) => at(y, front(y) - d, d)));
         const deep = ys.map((y) => [0.55, 0.35, 0.05, -0.3].map((z) => at(y, z, 1)));
+        const lip = gridSheet(cols(DETAIL ? [0, 0.006, 0.018, 0.035, 0.055, 0.12] : [0, 0.055, 0.17]), () => v(s, 0, 0));
         return [
-          gridSheet(cols(DETAIL ? [0, 0.006, 0.018, 0.035, 0.055, 0.12] : [0, 0.055]), () => v(s, 0, 0)),
+          DETAIL ? lip : paint(lip, TIP),
           gridSheet(ys.map((y) => (DETAIL ? [0, 0.5, 1] : [0, 1]).map((k) => {
-            const z0 = front(y) - (DETAIL ? 0.12 : 0.055);
+            const z0 = front(y) - (DETAIL ? 0.12 : 0.17);
             return at(y, z0 + (0.55 - z0) * k, 1);
           })), () => v(s, 0, 0)),
           dark(painted(gridSheet(deep, () => v(s, 0, 0)), (p) => (p.z > 0.5 ? 0x4a4f54 : p.z > 0.3 ? 0x24272a : 0x0c0c0d), 0.15)),
@@ -14217,9 +14229,9 @@ function defineModel(key: string): ModelDef {
           })], () => BACK, { ref: [0, DETAIL ? 34 : 9] }),
           // Arka uç: gövde sacının içe kıvrılan dudağı ve arasından çıkan motor borusu (ikisi de içe açık)
           tube([[ZT, 0.31], [-4.742, 0.304], [-4.738, 0.294], [-4.7, 0.29]], radial),
-          tube(DETAIL ? [[-4.62, 0.282], [-4.775, 0.282], [-4.788, 0.277], [-4.79, 0.266], [-4.78, 0.254], [-4.76, 0.25], [-4.55, 0.25]] : [[-4.66, 0.282], [-4.79, 0.276], [-4.785, 0.254], [-4.6, 0.25]], radial),
+          DETAIL ? tube([[-4.62, 0.282], [-4.775, 0.282], [-4.788, 0.277], [-4.79, 0.266], [-4.78, 0.254], [-4.76, 0.25], [-4.55, 0.25]], radial) : paint(tube([[-4.66, 0.282], [-4.79, 0.276], [-4.785, 0.254], [-4.6, 0.25]], radial), 0x5a442c, 0.7),
           ...boom(DETAIL ? [-4.73, -4.79, -4.86, -4.94, -5.04, -5.18, -5.35, -5.52, ZH] : [-4.6, -4.85, -5.2, ZH], 1, finHalf),
-          root(foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), true), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
+          ...(DETAIL ? [root(foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), true)] : lowFin()), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
           ...joint('rudder', [0, 0.62, ZH], [...rudLow, ...rudTop, ...rudBits, ...boom([ZH - 0.006, -5.82, -5.95, -6.02, -6.055, -6.08, -6.094, -6.1], 0, rudHalf)], true, [0, 2.02, hingeZ(2.64) - ZH]),
           ...both((s) => {
             const rows = (DETAIL ? [0.04, 0.14, 1.13, 2.33] : [0.04, 0.14, 2.33]).map((x) => side(s, tailRow(x)));
@@ -15117,21 +15129,32 @@ function pantherRoot(s: number): Geo[] {
   const R = PANTHER_ROOT;
   const xs = DETAIL
     ? [0.3, 0.42, 0.52, 0.62, 0.7, 0.76, 0.82, 0.89, 0.96, 1.03, 1.1, 1.17, 1.23, 1.28, 1.305, 1.325, 1.34, 1.35, 1.36, 1.38, 1.41, 1.45, 1.49, 1.53]
-    : [0.3, 0.6, 0.84, 1.1, 1.29, 1.4, 1.53];
-  const us = DETAIL ? [1, 0.93, 0.84, 0.73, 0.62, 0.5, 0.39, 0.29, 0.2, 0.135, 0.09, 0.058, 0.034, 0.017, 0.006, 0.0012, 0] : [1, 0.6, 0.3, 0.1, 0.02, 0];
+    : [0.3, 0.6, 0.78, 1.19, 1.29, 1.4, 1.53];
+  const us = DETAIL ? [1, 0.93, 0.84, 0.73, 0.62, 0.5, 0.39, 0.29, 0.2, 0.135, 0.09, 0.058, 0.034, 0.017, 0.006, 0.0012, 0] : [1, 0.78, 0.4, 0.11, 0.02, 0];
   const ds = DETAIL ? [0.03, 0.12, 0.3, 0.58, 1] : [0.3, 1];
   const v = (x: number, [y, z]: [number, number]) => new THREE.Vector3(s * x, y, z);
+  // Düşük modelde ikinci sıra yürüme şeridinin arka kenarına (z −2,09) oturur
+  const walk = (x: number) => Math.min(0.97, (R.lipZ(x)[0] + 2.09) / (R.lipZ(x)[0] - R.skin(x, 1, 1)[1]));
   const rows = xs.map((x) => [
-    ...us.map((u) => v(x, R.skin(x, u, 1))),
+    ...us.map((u, i) => v(x, R.skin(x, !DETAIL && i === 1 ? walk(x) : u, 1))),
     ...ds.map((q) => v(x, R.duct(x, q * 0.17, 1))),
     ...ds.slice().reverse().map((q) => v(x, R.duct(x, q * 0.14, -1))),
     ...us.slice().reverse().map((u) => v(x, R.skin(x, u, -1))),
   ]);
   const nU = us.length + ds.length;
-  const out: Geo[] = [
+  const out: Geo[] = [];
+  if (DETAIL) {
     // Boğazın tavanı ile tabanı arası boş (kanal)
-    gridSheet(rows, () => new THREE.Vector3(0, 1, 0), { ref: [Math.floor(xs.length * 0.4), 3], skip: (_, j) => j === nU - 1 }),
-  ];
+    out.push(gridSheet(rows, () => new THREE.Vector3(0, 1, 0), { ref: [Math.floor(xs.length * 0.4), 3], skip: (_, j) => j === nU - 1 }));
+  } else {
+    // Düşük model: çıplak metal dudaklar, koyu ağız ve yürüme şeridi ayrı renkte parçalar
+    const part = (i0: number, i1: number, j0: number, j1: number, up: number, ref: [number, number], skip?: (i: number, j: number) => boolean) => gridSheet(rows.slice(i0, i1 + 1).map((r) => r.slice(j0, j1 + 1)), () => new THREE.Vector3(0, up, 0), { ref, skip });
+    const paint = (g: Geo, c: number) => tag(painted(g, () => c, 0.4), 'dark');
+    out.push(
+      part(0, 6, 0, 3, 1, [1, 1], (i, j) => i === 2 && j > 0), part(0, 6, 12, 15, -1, [1, 1]), paint(part(2, 3, 1, 3, 1, [0, 0]), 0x59534b),
+      paint(part(0, 6, 3, 6, 1, [2, 0]), 0xcfccc4), paint(part(0, 6, 9, 12, -1, [2, 2]), 0xcfccc4), paint(part(1, 5, 6, 7, -1, [1, 0]), 0x24272b), paint(part(1, 5, 8, 9, 1, [1, 0]), 0x24272b),
+    );
+  }
   // Kanal: içeri doğru kararan boya, dipte kapalı
   const dx = xs.filter((x) => x >= 0.69 && x <= 1.35);
   const dd = DETAIL ? [0, 0.1, 0.26, 0.75] : [0, 0.7];
