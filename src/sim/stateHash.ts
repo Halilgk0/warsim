@@ -84,6 +84,7 @@ function aircraft(a: Aircraft): void {
   num(a.hp);
   num(a.fuel);
   num(a.tankFuel);
+  num(a.engine.flame ?? 0);
   for (const n of a.gunAmmo) int(n);
   int(a.stores.slots.length);
   for (const t of a.turrets) {
@@ -286,6 +287,14 @@ function shots(w: World): void {
   for (const r of w.rockets) {
     vec(r.pos);
     vec(r.vel);
+  }
+  int(w.missiles.length);
+  for (const m of w.missiles) {
+    int(m.id);
+    vec(m.pos);
+    vec(m.vel);
+    int(m.targetId);
+    num(m.burn);
   }
   int(w.bombs.length);
   for (const b of w.bombs) {

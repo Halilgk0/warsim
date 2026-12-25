@@ -147,6 +147,7 @@ export interface RocketDef {
  */
 export interface MissileDef {
   name: string;
+  short: string;
   /** Arayıcı: ısı (yalnız sıcak egzoz). */
   seeker: 'ir';
   /** Boy, çap, kanat açıklığı (m; çizim). */
@@ -169,7 +170,7 @@ export interface MissileDef {
   track: number;
   /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden). */
   aspect: number;
-  /** En yakın ve en uzak atış mesafesi (m, deniz seviyesinde, arkadan). */
+  /** En yakın ve (12 km'de, arkadan) en uzak atış mesafesi (m); alçakta en uzak %42'sine düşer (missiles.ts missileRange). */
   rangeMin: number;
   rangeMax: number;
   /** Oransal güdüm katsayısı, güdümün başlama gecikmesi (s), ömrü (s). */
@@ -349,6 +350,15 @@ export interface AircraftSpec {
   /** Arka görüş (0 kör … 1 tam). */
   rearView: number;
   diveBrakes: boolean;
+  /** Hava freninin eklediği sürükleme (ΔCd0, kanat alanına göre); 0 = yok ya da simde kullanılmıyor (yalnız görüntü). */
+  airBrake: number;
+  /** Hava savunma görevine de çıkar (devriye, önleme, eskort): bütün avcılar ve füze taşıyan A-4B. */
+  airDuty: boolean;
+  /**
+   * Radarla mesafe ölçen, öndeliği kendisi hesaplayan nişangâh (AN/APG-30 + A-4, AN/APS-67): pilot hedefi izlerken öndelik
+   * noktasının gerisinde kalmaz, ateşi daha uzaktan açar (`combat.ts` `gunSolution`, `tryFire`).
+   */
+  radarSight: boolean;
   /**
    * Flap ve takım açıkken Clmax çarpanı (yoksa 1,42) ve Cd0 çarpanı (yoksa FLAP_DRAG). Küçük flaplı, sabit takımlı uçakta
    * genel çarpan fazla gelir: takımın sürüklemesi zaten Cd0'da, flap kanadın küçük bir parçası (Hs 123).
@@ -405,6 +415,8 @@ export interface AircraftSpec {
   turnTime: number;
   turnSpeed: number;
   perf: PerfTable;
+  /** Art yakıcısız tam güçte başarım (art yakıcısı olmayan uçakta null). */
+  perfDry: PerfTable | null;
 }
 
 const d = (deg: number) => (deg * Math.PI) / 180;
@@ -602,6 +614,9 @@ interface AircraftDef {
   gOnset?: number;
   rearView?: number;
   diveBrakes?: boolean;
+  airBrake?: number;
+  airDuty?: boolean;
+  radarSight?: boolean;
   flapCl?: number;
   flapDrag?: number;
   tactic: Tactic;
@@ -2336,7 +2351,7 @@ const DEFS: AircraftDef[] = [
     description: 'ABD Donanması’nın Kore’deki asıl jeti: düz kanatlı ve sağlam, kanat uçlarında sabit yakıt tankları var. Burnundaki dört 20 mm top ağır vurur, bomba ve roketle de işini görür; ok kanatlı rakiplerine hızda ve tırmanışta yetişemez.',
     hp: 190, armor: 0.12, crew: 1, engine: jet('Pratt & Whitney J42-P-8', 22.2, { spool: 6, tsfc: 0.106 }),
     massEmpty: 4600, fuelKg: 2510, wingArea: 23.2, span: 11.58, clMax: 1.55, oswald: 0.78, mcrit: 0.72, mdd: 0.77, cdWave: 0.1, machTuck: 0.4, vneKmh: 980, nMax: 7.5,
-    roll: [130, 480, 700], tactic: 'turn', tailDragger: false, rearView: 0.6, gOnset: 7,
+    roll: [130, 480, 700], tactic: 'turn', tailDragger: false, rearView: 0.6, gOnset: 7, airBrake: 0.038,
     guns: [gun('anm3', 4, 190, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 230, cruiseAlt: 9000, vmaxKmh: 925, vmaxAlt: 0,
@@ -2349,7 +2364,7 @@ const DEFS: AircraftDef[] = [
     description: 'Thunderjet’in ok kanatlı halefi: altı makineli tüfek ve kanat altında 2.700 kg’a kadar yük. Alçakta ve dalışta çok hızlıdır; ağır olduğu için geniş döner ve uzun kalkar.',
     hp: 200, armor: 0.12, crew: 1, engine: jet('Wright J65-W-3', 32.1, { spool: 5, tsfc: 0.094 }),
     massEmpty: 6650, fuelKg: 2520, wingArea: 30.2, span: 10.25, clMax: 1.25, oswald: 0.75, mcrit: 0.88, mdd: 0.905, cdWave: 0.055, machTuck: 0.12, vneKmh: 1200, nMax: 8,
-    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5,
+    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5, airBrake: 0.044, radarSight: true,
     guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.71)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0,
@@ -2362,7 +2377,7 @@ const DEFS: AircraftDef[] = [
     description: 'Ed Heinemann’ın küçük, hafif taarruz jeti: boş ağırlığının yarısı kadar bomba taşır ve çok çabuk yuvarlanır. İki 20 mm topu var, gerekince iki Sidewinder da alır; art yakıcısı yoktur, ses hızının altında uçar.',
     hp: 165, armor: 0.12, crew: 1, engine: jet('Wright J65-W-16A', 34.3, { spool: 5, tsfc: 0.094 }),
     massEmpty: 4720, fuelKg: 2400, wingArea: 24.2, span: 8.38, clMax: 1.35, oswald: 0.75, mcrit: 0.85, mdd: 0.875, cdWave: 0.07, machTuck: 0.2, vneKmh: 1150, nMax: 7,
-    roll: [260, 520, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8,
+    roll: [260, 520, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.04, airDuty: true,
     guns: [gun('mk12', 2, 100, 'wing', 0.7)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 250, cruiseAlt: 9500, vmaxKmh: 1069, vmaxAlt: 0,
@@ -2375,7 +2390,7 @@ const DEFS: AircraftDef[] = [
     description: 'Düz uçuşta ses hızını aşan ilk ABD avcısının avcı-bombardıman sürümü. Art yakıcısı itkiyi yarıdan fazla artırır ama yakıtı hızla bitirir. Dört 20 mm M39 topu ve dört Sidewinder ısı güdümlü füzesi var; alçak hızda ağır ve affetmezdir.',
     hp: 215, armor: 0.12, crew: 1, engine: jet('Pratt & Whitney J57-P-21A', 45.4, { abKn: 71.2, spool: 5, tsfc: 0.08 }),
     massEmpty: 9900, fuelKg: 3530, wingArea: 37.2, span: 11.81, clMax: 1.12, oswald: 0.72, mcrit: 0.89, mdd: 0.92, machTuck: 0.05, vneKmh: 1300, nMax: 7.3,
-    roll: [200, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8,
+    roll: [200, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.036, radarSight: true,
     guns: [gun('m39', 4, 200, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 1000 },
     buildTime: 320, cruiseAlt: 10500, cd0: 0.013, vmaxKmh: 1487, vmaxAlt: 10700,
@@ -2388,7 +2403,7 @@ const DEFS: AircraftDef[] = [
     description: 'Uçak gemilerinin ses üstü avcısı: iniş ve kalkışta bütün kanadı yukarı kalkar. Art yakıcıyla saatte 1.770 km’yi aşar, çok hızlı tırmanır. Dört 20 mm topu ve gövde yanlarında dört Sidewinder ısı güdümlü füzesi taşır.',
     hp: 205, armor: 0.1, crew: 1, engine: jet('Pratt & Whitney J57-P-16', 47.6, { abKn: 75.2, spool: 5, tsfc: 0.08 }),
     massEmpty: 8950, fuelKg: 4000, wingArea: 34.8, span: 10.72, clMax: 1.2, oswald: 0.8, mcrit: 0.9, mdd: 0.93, machTuck: 0.05, vneKmh: 1300, nMax: 7,
-    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8,
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.036, radarSight: true,
     guns: [gun('mk12', 4, 144, 'nose')], loadouts: [STD],
     buildTime: 330, cruiseAlt: 11000, cd0: 0.0133, vmaxKmh: 1778, vmaxAlt: 10700,
   },
@@ -2555,13 +2570,13 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,
     vMax: 0, vMaxAlt: dd.vmaxAlt, vMaxSL: 0, vStall: 0, vDive: 0, nSustain: 0, thrust: 0, climbRate: 0, ceiling: 0,
     cruiseSpeed: 0, cruiseThrottle: 0, cruiseFlow: 0, fuelMinutes: 0, turnTime: 0, turnSpeed: 0,
-    perf: { alt: [], vmax: [], climb: [] },
+    perf: { alt: [], vmax: [], climb: [] }, perfDry: null,
   };
   // Dış yükler: askı tablosundaki hazır yükler + katalogdaki silah kitleri
   const kits = dd.loadouts.filter((l) => l.replaceGuns).map((l) => ({ id: l.id, name: l.name, replaceGuns: l.replaceGuns!, requires: l.requires }));
@@ -2617,6 +2632,10 @@ function derive(dd: AircraftDef): AircraftSpec {
     s.perf.alt.push(h);
     s.perf.vmax.push(levelSpeed(s, h, m, st));
     s.perf.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
+  }
+  if (s.engine.abKn) {
+    const dry = state(1, false);
+    s.perfDry = { alt: s.perf.alt, vmax: s.perf.alt.map((h) => levelSpeed(s, h, m, dry)), climb: s.perf.alt.map((h) => Math.max(0, climbRateAt(s, h, m, dry))) };
   }
   let best = 0;
   for (let i = 0; i < s.perf.alt.length; i++) {

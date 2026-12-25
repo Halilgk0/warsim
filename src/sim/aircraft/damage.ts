@@ -176,7 +176,7 @@ function blastFactor(caliber: Caliber): number {
 }
 
 export function applyHit(
-  ac: Aircraft, amount: number, bulletDir: Vector3, caliber: Caliber, belt: BeltDef | null = null, zone: HitZone | null = null,
+  ac: Aircraft, amount: number, bulletDir: Vector3, caliber: Caliber, belt: BeltDef | null = null, zone: HitZone | null = null, engine = -1,
 ): HitResult {
   const s = ac.spec;
   const dmg = ac.damage;
@@ -213,7 +213,8 @@ export function applyHit(
       if (ac.bombCount > 0 && rnd() < 0.06 * blast) explode = true;
       break;
     case 'engine': {
-      const i = Math.floor(rnd() * dmg.engines.length);
+      // engine: ısı güdümlü füze tek bir motorun egzozuna gider, parçaları hep o motoru yaralar
+      const i = engine >= 0 ? Math.min(engine, dmg.engines.length - 1) : Math.floor(rnd() * dmg.engines.length);
       const before = dmg.engines[i];
       dmg.engines[i] = clamp(before + a * K.engine, 0, 1);
       ac.hp -= a * 0.45 * K.structure;
