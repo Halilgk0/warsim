@@ -14382,7 +14382,7 @@ function skyFuselage(H: JetHull): Geo[] {
   const KS = DETAIL ? Array.from({ length: 45 }, (_, i) => i / 2) : [0, 1.5, 3, 5, 7, 9, 11, 13, 15, 17, 19, 20.5, 22];
   const hard = (k: number) => k > 14 && k < 17;
   const maxAt = new Map(KS.map((k) => [k, skyK(SKY_MAX, k, hard(k)) as [number, number]]));
-  const lipT: V3[] = [[...pear(2.1, 3), -0.1], ...SKY_LIP, [...pear(2.1, 15), -0.1]];
+  const lipT: V3[] = [[...pear(2.1, 3), 2.1 - SKY_ZL], ...SKY_LIP, [...pear(2.1, 15), 2.1 - SKY_ZL]];
   const lip = (k: number) => skyK(lipT, k - 3) as V3;
   const ring = (half: V3[]): V3[] => [...half, ...half.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z] as V3)];
   const half = (j: number) => (j < KS.length - 1 ? j : 2 * (KS.length - 1) - 1 - j);
@@ -14404,9 +14404,29 @@ function skyFuselage(H: JetHull): Geo[] {
   F.unshift(F[0].map(() => [0, -0.5, 5.8] as V3));
   const open = (i: number, j: number) => {
     if (!DETAIL || i === 0) return false;
+    if (ZF[i - 1] <= 4.471 && ZF[i] >= 2.899 && KS[half(j)] >= 21) return true;
     return ZF[i - 1] <= 3.711 && ZF[i] >= 2.899 && KS[half(j) + 1] <= 3;
   };
   out.push(skyMesh(F, { closed: true, crease: 0.8, skip: open }));
+  // Burun takımının yuvası: karındaki açıklığı takım toplanınca ortuN kapatır (GEAR_COVER); içi koyu, nervürlü kutu
+  if (DETAIL) {
+    const belly = (zs: number[]) => zs.map((z) => {
+      const r = [21, 21.5, 22].map((k) => [...pear(z, k), z] as V3);
+      return [...r, ...r.slice(0, -1).reverse().map(([x, y]) => [-x, y, z] as V3)];
+    });
+    out.push(...joint('ortuN', [0, -0.9, 3.6], [skyMesh(belly(ZF.filter((z) => z <= 4.471 && z >= 2.899)), { out: () => new THREE.Vector3(0, -1, 0), crease: 1.2 })], true));
+    const room = belly(Array.from({ length: 25 }, (_, i) => 4.47 - Math.floor((i + 1) / 2) * 0.1308 - (i % 2 ? -0.03 : 0)).map((z) => Math.max(2.9, Math.min(4.47, z)))).map((r) => {
+      const [a, b] = [r[0], r[4]];
+      return [a, [a[0] * 1.04, -0.68, a[2]], [b[0] * 1.04, -0.68, b[2]], b] as V3[];
+    });
+    const rib = (p: THREE.Vector3) => {
+      const t = (4.47 - p.z) / 0.1308;
+      return t - Math.floor(t) > 0.77 ? 0x6a6c64 : p.y > -0.7 ? 0x1f201e : 0x33352f;
+    };
+    const mid = new THREE.Vector3(0, -0.85, 0);
+    out.push(tag(paintedFlat(skyMesh(room, { out: (p) => new THREE.Vector3(-p.x, mid.y - p.y, 0), crease: 0.3 }), rib, 0.12), 'dark'));
+    for (const [r, d] of [[room[0], -1], [room[room.length - 1], 1]] as [V3[], number][]) out.push(skyInk(skyMesh([[r[0], r[3]], [r[1], r[2]]], { out: () => new THREE.Vector3(0, 0, d) }), 0x2b2c29, 0.12));
+  }
 
   // Orta ve arka gövde: hava ağzının dudağından kuyruk halkasına
   const DEL = DETAIL ? [0, 0.006, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.6] : [0, 0.03, 0.2, 0.6];
@@ -14570,9 +14590,9 @@ function skyFuselage(H: JetHull): Geo[] {
   };
   const oval = (w: number, l: number, off: number): V3[] => Array.from({ length: 28 }, (_, i) => {
     const t = (Math.PI * 2 * i) / 28;
-    return onScreen(w * Math.cos(t), 0.5 + l * Math.sin(t), off);
+    return onScreen(w * Math.cos(t), 0.512 + l * Math.sin(t), off);
   });
-  out.push(skyInk(skyMesh([oval(0.172, 0.496, 0), oval(0.169, 0.492, 0.009), oval(0.145, 0.455, 0.011), oval(0.134, 0.437, 0.003), oval(0.133, 0.436, -0.012)], { closed: true, out: (p) => new THREE.Vector3(p.x * 0.2, 0.7, 0.7), crease: 0.6 }), (p) => (Math.abs(p.x) > 0.15 || p.z > 4.27 ? 0xa9aca4 : FRAME), 0.35));
+  out.push(skyInk(skyMesh([oval(0.172, 0.476, 0), oval(0.169, 0.472, 0.009), oval(0.145, 0.438, 0.011), oval(0.134, 0.42, 0.003), oval(0.133, 0.419, -0.012)], { closed: true, out: (p) => new THREE.Vector3(p.x * 0.2, 0.7, 0.7), crease: 0.6 }), (p) => (Math.abs(p.x) > 0.15 || p.z > 4.27 ? 0xa9aca4 : FRAME), 0.35));
   out.push(skyInk(skyStrip(As.map((a) => {
     const p = screen(a, 0.012);
     return { p: [p[0], p[1] + 0.002, p[2]], w: [Math.cos(a) * 0.01, 0, 0.01 * Math.sin(a)], t: [0, 0.006, 0] };
@@ -14602,6 +14622,24 @@ function skyFuselage(H: JetHull): Geo[] {
   out.push(skyInk(skyMesh([shield, shield.map(([x, , z]) => [x * 0.97, F0, z + 0.015] as V3)], { out: () => new THREE.Vector3(0, 0, -1) }), () => 0x232527, 0.2));
   const back = As.map((a) => arch(rearZ(a) + 0.006, a, -0.006));
   out.push(skyInk(skyCap([...back, [-0.3, F0, 2.94], [0.3, F0, 2.94]], [0, 0, 1]), (p) => (p.y > 0.66 ? 0x2c2f30 : 0x3b403a), 0.15));
+  // Çerçevenin iç yanlarında iki dikiz aynası (yüzü geriye ve yukarı bakar), kollarıyla
+  for (const s of [1, -1]) {
+    const c = new THREE.Vector3(s * 0.198, 0.457, 3.605);
+    const u = new THREE.Vector3(s * 0.135, -0.135, -0.115).normalize();
+    const n = new THREE.Vector3(0, 0.648, -0.761);
+    n.addScaledVector(u, -n.dot(u)).normalize();
+    const w = n.clone().cross(u);
+    const face: [number, number][] = [1, -1].flatMap((e) => [-1, -0.5, 0, 0.5, 1].map((q) => [e * (0.083 + 0.027 * Math.cos((q * Math.PI) / 2)), e * 0.027 * Math.sin((q * Math.PI) / 2)] as [number, number]));
+    out.push(skyInk(skyPlate(face, (a, b, k) => c.clone().addScaledVector(u, a).addScaledVector(w, b).addScaledVector(n, (k - 0.5) * 0.012).toArray() as V3), (p) => (p.clone().sub(c).dot(n) > 0 ? 0xc3cdd0 : 0x26282a), 1.3));
+    out.push(skyInk(skyBeam(c.clone().addScaledVector(n, -0.006), new THREE.Vector3(s * 0.262, 0.462, 3.662), 0.009, 0.005, w), 0x2c2e30, 0.3));
+  }
+  // Nişangâh: siperin önünde A biçimli ayaklar, eğik yansıtma camı ve altında mercek gövdesi
+  const post = (a: V3, b: V3, w = 0.0065) => out.push(skyInk(skyBeam(new THREE.Vector3(...a), new THREE.Vector3(...b), w, 0.0055, new THREE.Vector3(1, 0, 0)), 0x35383a, 0.5));
+  for (const s of [1, -1]) post([s * 0.02, 0.448, 3.815], [s * 0.035, 0.335, 3.8]);
+  post([0, 0.424, 3.843], [0, 0.31, 3.732], 0.012);
+  post([-0.028, 0.45, 3.818], [0.028, 0.45, 3.818], 0.03);
+  out.push(tag(skyMesh([[[-0.045, 0.458, 3.822], [0.045, 0.458, 3.822]], [[-0.045, 0.35, 3.892], [0.045, 0.35, 3.892]]], { out: () => new THREE.Vector3(0, 0.55, 0.85) }), 'glass'));
+  out.push(skyInk(skyTube([{ p: [0, 0.365, 3.775], r: 0.034 }, { p: [0, 0.395, 3.815], r: 0.034 }], 12), 0x202224, 0.5));
   // Fırlatma koltuğu: baş dayaması, yan rayları ve sarı-siyah perde kolu
   out.push(skyInk(box(0.24, 0.2, 0.09, 0, 0.62, 2.93), () => 0x2b2e2f, 0.2));
   out.push(...[0.115, -0.115].map((x) => skyInk(box(0.03, 0.46, 0.07, x, 0.47, 2.91), () => 0x54584f, 0.25)));
@@ -14718,7 +14756,26 @@ function skyWing(WR: WingRow[], s: number): Geo[] {
   if (DETAIL) slat.push(...RX.map((x) => rail(x, 0.09, 0.3, 0.011)));
   out.push(...joint(`slat1${side}`, pv, RX.map((x) => rail(x, 0.22, 0.46, 0.0135)), true, ax));
   out.push(...joint(`slat0${side}`, pv, slat, true, ax, `slat1${side}`));
+  // Takım yuvaları: kanadın alt yüzünü izleyen koyu levhalar (kapakY: yalnız takım açıkken görünür); tekerin yuvası dışta kapağın
+  // menteşesine dek, arkada bacağın dar yuvası
+  const well = (xq: number[], z0: (x: number) => number, z1: number, n: number, pitch: number): Geo => tag(paintedFlat(skyMesh(xq.map((x) => Array.from({ length: n + 1 }, (_, i) => skyFoilPt(sec(x), up, [zf(x, z0(x) + ((z1 - z0(x)) * i) / n), -1, 0, 0.005]))), { out: () => new THREE.Vector3(0, -1, 0), crease: 1.2 }), (p) => {
+    const q = (((p.z + 20) % pitch) + pitch) % pitch;
+    return q < pitch * 0.16 ? 0x53554d : 0x1d1e1c;
+  }, 0.08), 'dark');
+  const wheelFront = (x: number) => Math.min(1.1, 0.97 + (1.455 - x) * 0.376);
+  out.push(...joint('kapakY', [0, -0.9, 0], [well(DETAIL ? [0.72, 0.82, 0.93, 1.05, 1.2, 1.31, 1.44] : [0.72, 0.93, 1.31, 1.44], wheelFront, 0.462, DETAIL ? 10 : 2, 0.16), well(DETAIL ? [0.9, 0.93, 1.05, 1.2] : [0.9, 1.2], () => 0.455, -0.91, DETAIL ? 20 : 3, 0.205)], false));
   if (!DETAIL) return out;
+  const v3 = (x: number, y: number, z: number) => [x, y, z] as V3;
+
+  // Hücum kenarındaki kabartma bantlar: slat bölümlerinin eki, burnu sarar (slatta ikisi, sabit kısımda biri)
+  const band = (x: number, a: number, b: number): Geo => skyStrip(([[a, 1], [0.075, 1], [0.035, 1], [0.012, 1], [0.002, 1], [0.004, -1], [0.018, -1], [b, -1]] as [number, number][]).map(([f, sd], i) => {
+    const w = 0.0075 + 0.0045 * Math.exp(-(((i - 4) / 1.6) ** 2));
+    const p = skyFoilPt(sec(x), up, [f, sd, 0, 0.0015]);
+    const n = i === 4 || i === 5 ? v3(0, sd * 0.002, 0.005) : v3(0, sd * 0.005, i < 3 ? 0.0005 : 0.002);
+    return { p, w: v3(w, 0, 0), t: n };
+  }));
+  out.push(...joint(`slat0${side}`, pv, [2.36, 3.02].map((x) => band(x, 0.13, 0.045)), true, ax, `slat1${side}`));
+  out.push(band(1.47, 0.12, 0.05));
 
   // Kanat üstündeki girdap üreteçleri (z −1,42 hizası, uca doğru geriye kıvrılır): ince, akışa eğik levhalar
   const vg: Geo[] = [];
@@ -14937,13 +14994,27 @@ function skyTopY(H: JetHull, z: number, x: number): number {
 function skyDetails(H: JetHull): Geo[] {
   const out: Geo[] = [];
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  // Ana takımın kanat altındaki uzun kaportası (kapanan bacak ve kapaklar bunun içinde): öne doğru biraz dışa açılır
-  const pod = new JetHull([[1.24, 0.02, -0.79, -0.84, -0.82], [1.12, 0.07, -0.74, -0.915, -0.82], [0.85, 0.12, -0.72, -0.985, -0.82], [0.3, 0.158, -0.72, -1.035, -0.82], [-0.3, 0.168, -0.71, -1.05, -0.81], [-0.9, 0.16, -0.7, -1.03, -0.8], [-1.5, 0.125, -0.69, -0.97, -0.78], [-1.72, 0.105, -0.69, -0.935, -0.77]], 2.1, DETAIL ? 1 : false);
+  // Ana takımın kanat altındaki uzun kaportası: küt ucu ve arkası sabit, ortası takım açılınca kapaklarla gider (ortuL, ortuR:
+  // yalnız takım toplanınca görünür, GEAR_COVER). Satırlar [z, yarı en, orta y, alt y]
+  const PD = [[1.362, 0.012, -0.8, -0.813], [1.31, 0.042, -0.8, -0.842], [1.24, 0.074, -0.8, -0.877], [1.11, 0.112, -0.8, -0.93], [0.85, 0.137, -0.81, -0.985], [0.6, 0.149, -0.815, -1.012], [0.3, 0.158, -0.82, -1.035], [-0.3, 0.168, -0.81, -1.05], [-0.9, 0.16, -0.8, -1.03], [-1.2, 0.144, -0.79, -1.004], [-1.5, 0.125, -0.78, -0.97], [-1.733, 0.104, -0.77, -0.935]];
+  const NP = DETAIL ? 10 : 5;
+  const podRing = (z: number, s: number, d = 0): V3[] => {
+    const [, hw, my, bot] = skyAt(PD, z);
+    return Array.from({ length: NP + 1 }, (_, i) => {
+      const a = 0.16 - ((Math.PI + 0.32) * i) / NP;
+      return [s * (1.055 + 0.044 * (Math.min(z, 0.5) + 0.6) + (hw - d) * spow(Math.cos(a), 0.95)), my + (my - bot - d) * spow(Math.sin(a), 0.95), z] as V3;
+    });
+  };
+  const podSkin = (zs: number[], s: number) => skyMesh(zs.map((z) => podRing(z, s)), { out: (p) => v(p.x - s * 1.08, p.y + 0.8, 0), crease: 1 });
   for (const s of [1, -1]) {
-    const g = pod.geo(DETAIL ? 8 : 6, [true, true]);
-    const p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + s * (1.055 + 0.044 * (p.getZ(i) + 0.6)));
-    out.push(g);
+    out.push(podSkin(DETAIL ? [1.362, 1.31, 1.24, 1.11] : [1.362, 1.11], s), podSkin(DETAIL ? [-0.918, -1.2, -1.5, -1.733] : [-0.918, -1.733], s), skyCap(podRing(-1.733, s), [0, 0, -1]));
+    out.push(...joint(s > 0 ? 'ortuL' : 'ortuR', [s * 1.08, -0.9, 0], [podSkin(DETAIL ? [1.11, 0.85, 0.6, 0.3, 0, -0.3, -0.6, -0.918] : [1.11, 0.3, -0.918], s)], true));
+    // Açık ağızlar: 1 cm'lik kenar, içeride koyu dip
+    for (const [z, d] of [[1.11, 1], [-0.918, -1]]) {
+      const [o, i] = [podRing(z, s), podRing(z, s, 0.01)];
+      if (DETAIL) out.push(skyMesh([o, i], { out: () => v(0, 0, -d) }), skyInk(skyMesh([i, i.map(([x, y]) => [x, y, z + d * 0.07] as V3)], { out: (p) => v(s * 1.08 - p.x, -0.8 - p.y, 0) }), 0x2a2b28, 0.1));
+      out.push(skyInk(skyCap(DETAIL ? i.map(([x, y]) => [x, y, z + d * 0.07] as V3) : o, [0, 0, -d]), 0x171816, 0.05));
+    }
 
     // 20 mm Mk 12 (kanat kökünde, gövdenin alt köşesinde): kaporta, namlu, delikli alev gizleyen
     const [gx, gy] = [s * 0.558, -0.787];
@@ -15024,12 +15095,16 @@ function skyDetails(H: JetHull): Geo[] {
 
 /**
  * Takımın genel eklemlere ek parçaları: [eklem, takım açısının çarpanı]. gameRenderer animateParts bacaklarla birlikte döndürür, takım
- * toplanınca gizler. yuva: takım açıkken görünen koyu yuva levhaları (dönmez); teker: bacağın ucunda kendi ekseninde burulan teker;
- * destek: bacağa mafsallı, katlanan kol; kapak2, kapakN: tekerin öndeki kapakları ve burun kapağı.
+ * toplanınca gizler. kapakY: takım açıkken görünen koyu yuva levhaları (dönmez); takim?T: bacağın ucunda kendi ekseninde burulan
+ * teker; takim?D: bacağa mafsallı, katlanan destek kolu; kapak2, kapakN: tekerin öndeki kapakları ve burun kapağı.
  */
 export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
-  ['yuva', 0], ['kapakN', -1], ['kapak2L', -1], ['kapak2R', 1], ['tekerL', -1], ['tekerR', 1], ['destekL', -0.6], ['destekR', -0.6], ['destekN', 0.68],
+  ['kapakY', 0], ['kapakN', -1], ['kapak2L', -1], ['kapak2R', 1], ['takimLT', -1], ['takimRT', 1], ['takimLD', -0.6], ['takimRD', -0.6], ['takimND', 0.68],
 ];
+/** Yuvaları kapatan kabuk: tersine, yalnız takım toplanınca (ve uzakta küçükken) görünür. */
+export const GEAR_COVER: readonly string[] = ['ortuL', 'ortuR', 'ortuN'];
+/** Park eden uçak (takımı açık): yuvaların kabuğu çizilmez. Kabuğu olmayan modelde aynısı döner. */
+const openWells = (c: CachedModel): CachedModel => (c.joints.some((j) => GEAR_COVER.includes(j.name)) ? { ...c, joints: c.joints.filter((j) => !GEAR_COVER.includes(j.name)) } : c);
 
 /**
  * Skyhawk'ın uzun iniş takımı (resimlerden ölçülü): ana bacak kaportadan iner, öne toplanırken tekeri 90° burulup kanadın içinde yatar;
@@ -15039,10 +15114,11 @@ export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
 function skyhawkGear(gh: number): Geo[] {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const out: Geo[] = [];
-  const paint = (g: Geo) => gearShade(g, 'paint');
-  const chrome = (g: Geo) => gearShade(g, 'chrome');
+  // Bacakların boyası: açık gri, biraz kirli (gövdenin altından koyu)
+  const paint = (g: Geo) => skyInk(g, 0xb7b6ac, 0.4);
+  const chrome = (g: Geo) => skyInk(g, 0x9b988f, 1);
   const [X, Y, Z] = [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)];
-  const RED = 0x9a2025;
+  const RED = 0x7d1b1f;
   const cyl = (a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 14) => skyTube([{ p: a.toArray() as V3, r }, { p: b.toArray() as V3, r }], DETAIL ? seg : 5);
   // Döner profil: a'dan b'ye, satırlar [yolun payı, yarıçap]
   const turn = (a: THREE.Vector3, b: THREE.Vector3, rows: [number, number][], seg = 14) => skyTube(rows.map(([t, r]) => ({ p: a.clone().lerp(b, t).toArray() as V3, r })), DETAIL ? seg : 5, 0.75);
@@ -15051,7 +15127,7 @@ function skyhawkGear(gh: number): Geo[] {
     const std = wheelParts(r, w, x, y, z);
     if (!DETAIL) return std;
     return [std[0], ...faces.map(([sd, prof]) => {
-      const g = new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, w / 2 + b)), 28).rotateZ((-sd * Math.PI) / 2).translate(x, y, z);
+      const g = new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, w / 2 + b)), 20).rotateZ((-sd * Math.PI) / 2).translate(x, y, z);
       return skyInk(g, (p) => {
         const a = Math.hypot(p.y - y, p.z - z) / r;
         let best = prof[0];
@@ -15060,25 +15136,13 @@ function skyhawkGear(gh: number): Geo[] {
       }, 0.45);
     })];
   };
-  const bolts = (n: number, rb: number, x: number, y: number, z: number, sd: number, rr: number, c: number) => Array.from({ length: n }, (_, i) => {
+  const bolts = (n: number, rb: number, x: number, y: number, z: number, sd: number, rr: number, c: number, h = 0.007) => Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + 0.2;
     const [by, bz] = [y + Math.cos(a) * rb, z + Math.sin(a) * rb];
-    return skyInk(skyTube([{ p: [x - sd * 0.004, by, bz], r: rr }, { p: [x + sd * 0.007, by, bz], r: rr * 0.8 }], 6), c, 0.7);
+    const ring = (dx: number, r: number) => Array.from({ length: 6 }, (__, k) => [x + sd * dx, by + Math.cos((k * Math.PI) / 3) * r, bz + Math.sin((k * Math.PI) / 3) * r] as V3);
+    const rim = ring(h, rr * 0.8);
+    return skyInk(mergeGeometries([skyMesh([ring(-0.003, rr), rim], { closed: true, crease: 0.4 }), skyCap(rim, [sd, 0, 0])], false)!, c, 0.7);
   });
-  // Yuvanın koyu içi: gövdenin alt yüzünü izleyen levha (yoklamadan, 7 mm dışarıda), nervür çizgili
-  const bay = (x0: (z: number) => number, x1: (z: number) => number, z0: number, z1: number, step: number): Geo => {
-    const [NZ, NX] = DETAIL ? [14, 6] : [3, 1];
-    const rows = Array.from({ length: NZ + 1 }, (_, i) => {
-      const z = z0 + ((z1 - z0) * i) / NZ;
-      return Array.from({ length: NX + 1 }, (_, k) => {
-        const x = x0(z) + ((x1(z) - x0(z)) * k) / NX;
-        const ys = gearProbe ? gearProbe.column(x, z) : [];
-        return [x, (ys.length ? ys[0] : -0.9) - 0.007, z] as V3;
-      });
-    });
-    return tag(paintedFlat(skyMesh(rows, { out: () => v(0, -1, 0) }), (p) => (Math.abs((((p.z + 20) % step) + step) % step - step / 2) < step * 0.13 ? 0x43443f : 0x1b1c1c), 0.1), 'dark');
-  };
-  const wells: Geo[] = [];
 
   // ---- Ana takım: bacağın ekseni aşağı doğru 6,6° geriye yatık
   const [RW, TW, WX, LX] = [0.303, 0.142, 1.217, 1.043];
@@ -15092,7 +15156,7 @@ function skyhawkGear(gh: number): Geo[] {
     const top = S(-0.84);
     notePoint(top, 'leg');
     const leg: Geo[] = [
-      paint(cyl(top, S(-1.53), 0.07, 18)),
+      paint(cyl(DETAIL ? S(-1.045) : top, S(-1.53), 0.07, 18)),
       paint(cyl(S(-1.58), S(-1.826), 0.0595, 18)),
       chrome(cyl(S(-1.82), S(-2.045), 0.0505, 18)),
     ];
@@ -15108,10 +15172,13 @@ function skyhawkGear(gh: number): Geo[] {
         paint(skyBeam(S(-1.553, 0.045, -0.045), m(1.142, -1.547, -0.69), 0.022, 0.026, Y)),
         paint(turn(m(1.118, B.y, B.z), m(1.2, B.y, B.z), [[0, 0.036], [0.06, 0.039], [0.94, 0.039], [1, 0.036]], 16)),
         skyInk(turn(m(1.199, B.y, B.z), m(1.206, B.y, B.z), [[0, 0.028], [0.6, 0.028], [1, 0.024]], 14), 0xa6a79f, 0.5),
-        // Tepedeki makas: bilezikten dışa, kaportanın içindeki yatağa
-        paint(skyBeam(S(-1.052, 0.03, 0.02), m(1.188, -0.93, -0.53), 0.016, 0.012, Z)),
-        paint(skyBeam(S(-0.955, 0, 0.03), m(1.2, -0.925, -0.53), 0.032, 0.007, Z)),
-        paint(skyBeam(S(-1.052, -0.02, 0.02), m(0.93, -0.92, -0.53), 0.014, 0.011, Z)),
+        // Tepedeki çatal: içte dik kalın kol, dışa eğik ince kol, ikisi kanadın içindeki mile çıkar; arada kısa bağ
+        paint(skyBeam(S(-1.06, -0.03, 0), S(-0.845, -0.072, 0.01), 0.052, 0.034, Z, 0.044)),
+        paint(skyBeam(S(-1.06, 0.018, 0.015), m(1.183, -0.862, -0.535), 0.036, 0.013, Z, 0.03)),
+        paint(cyl(m(0.93, -0.872, -0.548), m(1.215, -0.872, -0.548), 0.026, 10)),
+        skyInk(skyBeam(S(-0.945, -0.02, 0.02), m(1.09, -0.9, -0.54), 0.01, 0.006, Z), 0x8f9088, 0.4),
+        // İçte küçük kilit kancası
+        skyInk(polyTube([m(0.965, -0.965, -0.52), m(0.912, -0.955, -0.52), m(0.9, -0.93, -0.52), m(0.905, -0.86, -0.52)], 0.009), 0x3a3b39, 0.4),
         // Fren hortumu: bacağın iç yanından iner
         skyInk(polyTube([S(-0.9, -0.03, -0.075), S(-1.2, -0.052, -0.06), S(-1.5, -0.062, -0.06), S(-1.6, -0.066, -0.052), S(-1.8, -0.05, -0.05), S(-1.95, -0.02, -0.072), S(-2.06, 0.03, -0.07)], 0.0065), 0x242425, 0.25),
       );
@@ -15128,7 +15195,8 @@ function skyhawkGear(gh: number): Geo[] {
     ];
     if (DETAIL) {
       foot.push(
-        ...bolts(12, RW * 0.6, s * (WX + TW / 2 - 0.002), AX, WZ, s, 0.0125, 0x9c9d94),
+        ...bolts(12, RW * 0.615, s * (WX + TW / 2 - 0.001), AX, WZ, s, 0.019, 0x4c4b45, 0.001),
+        ...bolts(12, RW * 0.62, s * (WX + TW / 2), AX, WZ, s, 0.0115, 0xcfcfc6, 0.006),
         ...bolts(8, RW * 0.61, s * (WX - TW / 2), AX, WZ, -s, 0.009, 0x55564f),
         paint(cyl(m(1.12, AX, WZ), m(1.175, AX, WZ), 0.05, 14)),
         // Pim, fren pistonları (altta ve arkada) ve bağlantı borusu
@@ -15138,12 +15206,12 @@ function skyhawkGear(gh: number): Geo[] {
         skyInk(polyTube([m(1.075, -2.09, WZ - 0.055), m(1.07, -2.16, WZ - 0.02), m(1.079, -2.2, WZ + 0.035), m(1.076, -2.265, WZ + 0.015), m(1.076, -2.29, WZ - 0.055), m(1.076, -2.265, WZ - 0.125)], 0.005), 0x303031, 0.4),
       );
     }
-    out.push(...joint(`teker${D}`, [s * LX, AX, zs(AX)], foot.map((g) => tag(g, 'dark')), false, [0, 0.9933, 0.1157], `takim${D}`));
+    out.push(...joint(`takim${D}T`, [s * LX, AX, zs(AX)], foot.map((g) => tag(g, 'dark')), false, [0, 0.9933, 0.1157], `takim${D}`));
 
     // Çekme kolu: mafsaldan öne yukarı kaportaya giden, altı açık oluk kesitli kol
     if (DETAIL) {
-      const T = m(1.203, -1.05, -0.021);
-      const mid = B.clone().lerp(T, 0.5);
+      const T = m(1.205, -0.905, 0.17);
+      const mid = B.clone().lerp(T, 0.39);
       const d = T.clone().sub(B).normalize();
       const n = v(0, d.z, -d.y).normalize();
       const arm: Geo[] = [];
@@ -15154,10 +15222,10 @@ function skyhawkGear(gh: number): Geo[] {
       arm.push(skyInk(skyBeam(B.clone().addScaledVector(n, 0.014).addScaledVector(d, 0.03), T.clone().addScaledVector(n, 0.02), 0.021, 0.0035, X), 0x5d5344, 0.2));
       arm.push(paint(skyBeam(mid.clone().addScaledVector(d, -0.018), mid.clone().addScaledVector(d, 0.018), 0.0365, 0.0285, n)));
       // Kaportanın altındaki pim
-      const pin = B.clone().lerp(T, 0.6);
+      const pin = B.clone().lerp(T, 0.46);
       arm.push(paint(turn(v(pin.x - 0.036, pin.y, pin.z), v(pin.x + 0.036, pin.y, pin.z), [[0, 0.021], [0.08, 0.026], [0.92, 0.026], [1, 0.021]], 12)));
-      out.push(...joint(`destek${D}`, B.toArray() as V3, arm.map((g) => tag(g, 'dark')), false, [1, 0, 0], `takim${D}`));
-    }
+      out.push(...joint(`takim${D}D`, B.toArray() as V3, arm.map((g) => tag(g, 'dark')), false, [1, 0, 0], `takim${D}`));
+    } else out.push(...joint(`takim${D}D`, B.toArray() as V3, [paint(skyBeam(B, m(1.203, -0.98, 0.08), 0.03, 0.022, X))], false, [1, 0, 0], `takim${D}`));
 
     // Kaporta kapağı: kaportanın alt yarısı, dışa ve aşağı açık kavisli kabuk
     const C: [number, number][] = [[1.205, -0.88], [1.262, -0.935], [1.3, -1.0], [1.31, -1.08], [1.29, -1.165], [1.235, -1.232]];
@@ -15173,9 +15241,10 @@ function skyhawkGear(gh: number): Geo[] {
     })], false)!];
     if (DETAIL) {
       strip.push(skyInk(skyStrip(cs.map(([x, y]) => ({ p: [s * (x - 0.007), y + 0.0015, 0.4515] as V3, w: [s * 0.0085, 0, 0] as V3, t: [0, 0, 0.0035] as V3 }))), RED, 0.25));
-      // İç nervürler ve uzunlamasına iki kiriş
-      for (const z of [0.3, 0.05, -0.2, -0.45, -0.7]) strip.push(skyInk(skyStrip(cs.map(([x, y]) => ({ p: [s * (cx(x, z) - 0.022), y + 0.012, z] as V3, w: [0, 0, 0.007] as V3, t: [s * 0.01, 0, 0] as V3 }))), 0x85867f, 0.2));
-      for (const [x, y] of [[1.281, -1.03], [1.262, -1.17]]) strip.push(skyInk(skyBeam(m(cx(x, 0.43), y, 0.43), m(cx(x, -0.9), y, -0.9), 0.008, 0.008, X), 0x85867f, 0.2));
+      // İçi: kabuğun iç yüzünü izleyen koyu kaplama, ağzında açık renkli flanş, çapraz ince çubuk
+      strip.push(skyInk(skyMesh([0.446, 0.41, 0.0, -0.45, -0.912].map((z) => cs.map(([x, y]) => [s * (cx(x, z) - 0.0165), y + 0.0045, z] as V3)), { out: () => v(-s, 0.3, 0), crease: 1 }), (p) => (p.z > 0.43 ? 0x8c8c84 : p.z > 0.2 ? 0x605f59 : 0x4b4b46), 0.2));
+      strip.push(skyInk(skyBeam(m(cx(1.278, 0.38), -1.02, 0.38), m(cx(1.232, 0.38), -1.205, 0.37), 0.006, 0.006, Z), 0xb3b3ab, 0.4));
+      for (const z of [-0.1, -0.55]) strip.push(skyInk(skyStrip(cs.map(([x, y]) => ({ p: [s * (cx(x, z) - 0.021), y + 0.007, z] as V3, w: [0, 0, 0.012] as V3, t: [s * 0.004, 0, 0] as V3 }))), 0x5f5f59, 0.2));
     }
     out.push(...joint(`kapak${D}`, [s * 1.205, -0.88, 0], strip, false, [0, 0, 1]));
 
@@ -15212,7 +15281,7 @@ function skyhawkGear(gh: number): Geo[] {
       const ed = [...outline.slice(0, 7), [0.46, -0.85] as [number, number]];
       for (let i = 0; i < ed.length - 1; i++) {
         const [p, q] = [ed[i], ed[i + 1]];
-        door.push(skyInk(skyBeam(m(slope(...p) - 0.012, p[1], p[0]), m(slope(...q) - 0.012, q[1], q[0]), 0.0105, 0.0042, X), RED, 0.25));
+        door.push(skyInk(skyBeam(m(slope(...p) - 0.011, p[1], p[0]), m(slope(...q) - 0.011, q[1], q[0]), 0.0085, 0.0034, X), RED, 0.25));
       }
       // Önden görünen perde: C biçimli oyuğun kenarında koyu fitil, altında üçgen ayak, hafifletme delikleri
       const zw = 0.955;
@@ -15245,10 +15314,6 @@ function skyhawkGear(gh: number): Geo[] {
     }
     out.push(...joint(`kapak2${D}`, [s * 1.455, -0.81, 0.8], door, false, [0, 0, 1]));
 
-    // Yuvalar: kaportanın altı ve önünde tekerin yattığı yer
-    const pc = (z: number) => 1.055 + 0.044 * (z + 0.6);
-    wells.push(bay((z) => s * (pc(z) - 0.115), (z) => s * (pc(z) + 0.115), 0.455, -0.9, 0.22));
-    wells.push(bay(() => s * 0.74, (z) => s * Math.min(1.44, 0.9 + (1.5 - z) / 0.895), 1.2, 0.462, 0.19));
   }
 
   // ---- Burun takımı: bilezikli üst silindir, krom piston, öne kaçık boyun ve çatal; yanda yönlendirme silindiri
@@ -15328,8 +15393,8 @@ function skyhawkGear(gh: number): Geo[] {
     for (const sd of [1, -1]) back.push(paint(skyBeam(v(sd * 0.044, kn.y, kn.z), v(sd * 0.062, kt.y, kt.z), 0.022, 0.0045, kq, 0.031)));
     back.push(paint(skyBeam(kn.clone().addScaledVector(kd, 0.07), kt, 0.045, 0.005, X, 0.06)));
     back.push(paint(skyBeam(kn.clone().addScaledVector(kd, 0.14), kn.clone().addScaledVector(kd, 0.165), 0.052, 0.031, X)));
-    out.push(...joint('destekN', kn.toArray() as V3, back.map((g) => tag(g, 'dark')), false, [1, 0, 0], 'takimN'));
-  }
+    out.push(...joint('takimND', kn.toArray() as V3, back.map((g) => tag(g, 'dark')), false, [1, 0, 0], 'takimN'));
+  } else out.push(...joint('takimND', [0, -1.325, 2.791], [paint(skyBeam(v(0, -1.38, 2.9), v(0, -0.93, 2.18), 0.05, 0.02, X))], false, [1, 0, 0], 'takimN'));
   out.push(...joint('takimN', [0, -0.6, LN], nose.map((g) => tag(g, 'dark')), false, [1, 0, 0]));
 
   // Burun yuvasının tek uzun kapağı (solda): dışa bombeli, ucu sivri; içinde yuvarlak kapaklı kutu yapı
@@ -15354,7 +15419,7 @@ function skyhawkGear(gh: number): Geo[] {
     nd.push(skyInk(skyMesh([around(inner), around(sheet(iy, (y) => bulge(y) - 0.009, 2.85, 0.022))], { closed: true, crease: 0.5 }), 0x5b5e61, 0.25));
     // Kırmızı kenar: üst, ön uç, alt ve arka
     const edge = [[2.832, -0.905], [3.6, -0.905], [4.386, -0.905], [4.48, -1.055], [4.379, -1.189], [3.6, -1.2], [2.832, -1.213], [2.832, -1.06], [2.832, -0.907]].map(([z, y]) => v(bulge(y) - 0.001, y, z));
-    for (let i = 0; i < edge.length - 1; i++) nd.push(skyInk(skyBeam(edge[i], edge[i + 1], 0.0085, 0.0045, X), RED, 0.25));
+    for (let i = 0; i < edge.length - 1; i++) nd.push(skyInk(skyBeam(edge[i], edge[i + 1], 0.0078, 0.0042, X), RED, 0.25));
     // Yuvarlak kapaklar (koyu halka, açık iç), sarı etiket, çapraz nervürler, kapağın kolu
     const oval = (z: number, a: number, b: number, c: number, d: number) => skyInk(new THREE.CircleGeometry(1, 18).scale(a, b, 1).rotateY(-Math.PI / 2).translate(ins(-1.055) - d, -1.05, z), c, 0.3);
     for (const [z, a, b] of [[4.331, 0.062, 0.078], [4.115, 0.056, 0.076], [3.866, 0.068, 0.082]]) nd.push(oval(z, a, b, 0x3f4245, 0.0015), oval(z, a - 0.006, b - 0.006, 0x8b8e91, 0.003));
@@ -15365,8 +15430,8 @@ function skyhawkGear(gh: number): Geo[] {
     nd.push(skyInk(turn(v(ins(-1.12) + 0.004, -1.125, 4.31), v(ins(-1.12) - 0.045, -1.135, 4.33), [[0, 0.012], [0.6, 0.012], [0.62, 0.02], [1, 0.018]], 9), 0xb9bab3, 0.5));
   }
   out.push(...joint('kapakN', [0.176, -0.9, 3.6], nd, false, [0, 0, 1]));
-  wells.push(bay(() => -0.15, (z) => (z > 4.3 ? 0.165 - (z - 4.3) * 0.55 : 0.165), 4.44, 2.86, 0.27));
-  out.push(...joint('yuva', [0, -0.9, 0], wells, false, [0, 0, 1]));
+  // Düşük ayrıntıda karın kapalı: yuvanın yerinde koyu levha (yoklamadan, karnın 8 mm altında)
+  if (!DETAIL) out.push(...joint('kapakY', [0, -0.9, 0], [skyInk(skyMesh([4.44, 3.65, 2.88].map((z) => [-0.14, 0, 0.14].map((x) => [x, (gearProbe?.column(x, z)[0] ?? -0.92) - 0.008, z] as V3)), { out: () => v(0, -1, 0) }), 0x1d1e1c, 0.05)], false));
   return out;
 }
 //
@@ -17132,6 +17197,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
   // Katlanır takımın bacakları: takımsız istenirse (uçuşta) gizli; oyunda animateParts açar
   if (!opts.gear) for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (joints[n]) joints[n].visible = false;
   if (!opts.gear) for (const [n] of GEAR_EXTRA) if (joints[n]) joints[n].visible = false;
+  if (opts.gear) for (const n of GEAR_COVER) if (joints[n]) joints[n].visible = false;
   const props = c.props.map((_, i) => joints[`pervane${i}`]);
   const disc = add(root, c.disc, discMaterial(c.props[0]?.blades ?? 3, c.propTip));
   if (disc) {
@@ -17343,7 +17409,7 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
   const key = level ? `${kind}|${detail}|${level}` : `${kind}|${detail}`;
   const hit = parkedCache.get(key);
   if (hit) return hit;
-  const full = cached(kind, detail);
+  const full = openWells(cached(kind, detail));
   // Seyrek kopyası olmayan modelde (Düşük, Blender modeli inmemiş) orta görünüş yakınınkiyle aynı: aynı geometri, kopya yok
   if (level === 1 && !full.solidLod) return parkedParts(kind, detail);
   const thin = (g: Geo | null, lod?: Geo | null) => (level && lod) || g;
