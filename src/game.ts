@@ -95,6 +95,9 @@ import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
+import { PollBox } from './ui/poll';
+import { localVote, pollRunning } from './net/poll';
+import { POLL } from './net/shared';
 import { FriendsBox, MULTI_ON } from './ui/friends';
 import { onFriends, refreshFriends, resetFriends } from './net/friends';
 import { LobbyBox } from './ui/lobby';
@@ -160,6 +163,9 @@ function storeSet(k: string, v: string): void {
   }
 }
 
+/** Anketin kendiliğinden açıldığının izi (hesabın haber izinde). */
+const POLL_NOTICE = `anket-${POLL.id}`;
+
 export class Game {
   world = new World();
   readonly renderer: GameRenderer;
@@ -195,6 +201,8 @@ export class Game {
   readonly shop = new ShopBox();
   /** Günlük görevler (ana menüden ve duraklatma menüsünden; ui/quests.ts). */
   readonly questBox = new QuestBox();
+  /** Oyun içi anket (2026-12-25; yalnız ana menüde). */
+  readonly poll = new PollBox();
   /** Arkadaşlar (ana menünün üst çubuğundan; ui/friends.ts). */
   readonly friends = new FriendsBox();
   /** Oda lobisi (çok oyunculu; ui/lobby.ts): arka planda odanın haritası. */
@@ -313,6 +321,7 @@ export class Game {
         if (acc) void refreshFriends().catch(() => undefined);
       }
       this.questBox.refresh();
+      this.poll.refresh();
       this.shop.accountChanged();
       if (this.mode === 'menu') this.menu.syncWallet();
     });
@@ -322,6 +331,14 @@ export class Game {
       if (this.mode === 'menu') this.menu.loggedIn(a, created);
       this.questBox.refresh();
     });
+    // Anket: misafire giriş (seçtiği levha durur), oy verilince menüdeki düğme yenilenir
+    this.poll.onLogin = () => this.login.open((a, created) => {
+      if (this.mode === 'menu') this.menu.loggedIn(a, created);
+      this.poll.refresh();
+    });
+    this.poll.onChange = () => {
+      if (this.mode === 'menu') this.menu.syncPoll();
+    };
     // Arkadaşlar: misafire giriş; ana menünün üst çubuğundaki sayı (gelen istek ve oda daveti) liste her gelince yenilenir. Ana
     // menü açıkken liste dakikada bir istenir (çevrimiçi işareti de bu isteklerle tazelenir: sunucu seen_at)
     this.friends.onLogin = () => this.login.open((a, created) => {
@@ -978,6 +995,11 @@ export class Game {
   }
 
   /** Kış güncellemesinin yenilikleri gösterilsin mi: kış döneminde, erken erişimde ve eski sitede değil, bir kez. */
+  /** Anket penceresi bu hesaba henüz kendiliğinden açılmadı (oy vermişse hiç açılmaz). */
+  private pollDue(): boolean {
+    return !!currentAccount() && !OLD_SITE && pollRunning() && !this.shownOnce.has(POLL_NOTICE) && !thanksShown(POLL_NOTICE) && !localVote() && !this.winterDue();
+  }
+
   private winterDue(): boolean {
     if (EARLY || OLD_SITE || !xmasSeason() || this.shownOnce.has(WINTER_NOTICE)) return false;
     return currentAccount() ? !thanksShown(WINTER_NOTICE) : !storeGet(WINTER_GUEST);
@@ -2304,6 +2326,10 @@ export class Game {
         if (e.code === 'Escape') this.questBox.escape();
         return;
       }
+      if (this.poll.isOpen) {
+        if (e.code === 'Escape') this.poll.close();
+        return;
+      }
       if (this.customize.isOpen) {
         if (e.code === 'Escape') this.customize.close();
         return;
@@ -2480,6 +2506,7 @@ export class Game {
     else if (this.feedback.isOpen) this.feedback.close();
     else if (this.news.isOpen) this.news.close();
     else if (this.questBox.isOpen) this.questBox.escape();
+    else if (this.poll.isOpen) this.poll.close();
     else if (this.customize.isOpen) this.customize.close();
     else if (this.shop.isOpen) this.shop.back();
     else if (this.nationSwitch.isOpen) this.nationSwitch.close();
@@ -2701,7 +2728,7 @@ export class Game {
 
   /** Ekranı kaplayan pencere: arkadaki oyun iki karede bir çizilir. Arkadaşlar paneli ve lobi kaplamaz (yanda; arkası akar). */
   private get coverOpen(): boolean {
-    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.nationSwitch.isOpen;
+    return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.nationSwitch.isOpen;
   }
 
   private tick(now: number): void {
@@ -2713,7 +2740,8 @@ export class Game {
     // Ülkeye geçiş penceresi de simülasyonu durdurur (karar verilirken oyun akmasın)
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
     // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
-    const still = this.mode === 'menu' && this.shop.isOpen;
+    // Anket de öyle: ekranı kendi sahnesi kaplar
+    const still = this.mode === 'menu' && (this.shop.isOpen || this.poll.isOpen);
     // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor).
     // Lobide izlenen oyun da (arka plandaysa); oyuna geçilirken (dünya yükleniyor) yerel adım yok
     const room = this.mode === 'play' ? this.session
@@ -2807,16 +2835,23 @@ export class Game {
         && $('loading').classList.contains('hidden')) this.showSupportNotice();
       // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
       if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && $('loading').classList.contains('hidden')) {
+        && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) {
         if (this.winterDue()) this.showWinterNotice();
         else if (this.giftDue) this.showGiftNotice();
       }
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
-        && !this.ads.isOpen && !this.feedback.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
+        && !this.ads.isOpen && !this.feedback.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
       // Google Play kapalı test çağrısı: öteki bildirimler ve pencereler kapanınca, bir kez
       else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && !this.feedback.isOpen && !this.news.isOpen && $('loading').classList.contains('hidden') && this.playTestDue()) this.showPlayTestNotice();
+        && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && this.playTestDue()) this.showPlayTestNotice();
+      // Anket (2026-12-25): hesabı olana, öteki bildirimler bitince bir kez kendiliğinden açılır (misafir menüdeki düğmeden açar)
+      else if (this.pollDue() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue && !this.tutorial.busy
+        && $('loading').classList.contains('hidden')) {
+        this.shownOnce.add(POLL_NOTICE);
+        markThanksShown(POLL_NOTICE);
+        this.poll.open();
+      }
       return;
     }
     const visible = document.visibilityState === 'visible';

@@ -71,6 +71,9 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'support_limit': return L('Çok fazla deneme; biraz sonra tekrar dene', 'Too many attempts; try again later');
     case 'support_failed': return L('Ödeme sayfası açılamadı; biraz sonra tekrar dene', 'Could not open the payment page; try again later');
     case 'need_tier': return L('Erken erişim 3. seviye destekçilere açık', 'Early access is open to level 3 supporters');
+    case 'poll_over': return L('Oylama bitti', 'Voting has ended');
+    case 'poll_locked': return L('Oy vermiştin; verilen oylar artık değiştirilemiyor', 'You already voted; votes can no longer be changed');
+    case 'poll_limit': return L('Oyunu çok sık değiştirdin; bir saat sonra tekrar dene', 'You changed your vote too often; try again in an hour');
     case 'bad_quest':
     case 'no_quest': return L('Bu görevin günü geçti', 'This quest has expired');
     case 'quest_open': return L('Görev henüz bitmedi', 'This quest is not finished yet');

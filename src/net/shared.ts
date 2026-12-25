@@ -47,8 +47,20 @@ export function emailKey(e: string): string {
   return domain === 'gmail.com' || domain === 'googlemail.com' ? `${local.replace(/\./g, '')}@gmail.com` : `${local}@${domain}`;
 }
 
+/**
+ * Oyun içi anket (2026-12-25, kullanıcı kararı): uçaksavar araçları ana oyuna şimdi mi gelsin, 2. nesil uçaklarla mı. Oy vermenin tek
+ * şartı hesap; hesap başına bir oy. Verilen oy `locks` anına dek değiştirilebilir (28 Aralık 00.00 TSİ, kullanıcı kararı): ondan sonra
+ * henüz oy vermemiş hesap oy verebilir ama verilmiş hiçbir oy değişmez. Sonuç oy verene, süre bitince herkese görünür. Ana oyun ve
+ * erken erişim aynı oyları sayar (ortak veritabanı). Pencere ui/poll.ts; süre bittikten sonra POLL_SHOW_MS sonuçlar menüde kalır.
+ */
+export const POLL = { id: 'araclar-2026-12', locks: Date.UTC(2026, 11, 27, 21, 0, 0), ends: Date.UTC(2026, 11, 30, 21, 0, 0), choices: ['simdi', 'nesil2'] } as const;
+export type PollChoice = (typeof POLL.choices)[number];
+export const POLL_SHOW_MS = 3 * 86_400_000;
+/** counts: seçeneklerin oyları (POLL.choices sırasıyla); oy vermeyene ve misafire null (süre bitince herkese). */
+export type PollReply = { id: string; ends: number; total: number; mine: PollChoice | null; counts: number[] | null };
+
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-12-24';
+export const LEGAL_VERSION = '2026-12-25';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla

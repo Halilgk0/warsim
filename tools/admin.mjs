@@ -10,6 +10,7 @@
 //   node tools/admin.mjs test-pilotu-kaldir "Oyuncu Adı" rozeti ve indirimi kaldır (testçi olmadığı anlaşılan hesap)
 //   node tools/admin.mjs anahtar "Oyuncu Adı" 2 "neden"         hangar anahtarı ekler (-2: düşer; ör. hatayla gitmeyen görev
 //                                                 anahtarı); nedeni anahtar defterinde kalır, bakiye ve son hareketler "bilgi"de.
+//   node tools/admin.mjs anket                    oyun içi anketin sayımı (yalnız toplamlar)
 //
 // Ortam değişkenleri: WARSIM_ADMIN_KEY (Cloudflare'de worker'ın ADMIN_KEY sırrı; verilmezse ~/.warsimbox-admin-key
 // dosyasından okunur) ve WARSIM_API (varsayılan https://warsimbox.com/api; yerelde http://localhost:8787/api).
@@ -50,6 +51,19 @@ if (cmd === 'geri-bildirim' && KEY) {
     console.log(`  ${f.text.replace(/\s+/g, ' ')}`);
     for (const l of f.links) console.log(`  ${ACT[l.act]}: ${l.url}`);
   }
+  process.exit(0);
+}
+// Oyun içi anket (2026-12-25): yalnız toplamlar
+if (cmd === 'anket' && KEY) {
+  const r = await fetch(`${API}/admin/poll`, { headers: { 'x-admin-key': KEY } });
+  const j = await r.json().catch(() => ({ error: `yanıt okunamadı (${r.status})` }));
+  if (!r.ok) {
+    console.log(j.error === 'forbidden' ? 'Yönetici anahtarı yanlış.' : `Hata: ${j.error}`);
+    process.exit(1);
+  }
+  console.log(`Anket ${j.id}, bitiş ${new Date(j.ends).toLocaleString('tr-TR')}`);
+  if (!j.rows.length) console.log('Henüz oy yok.');
+  for (const x of j.rows) console.log(`  ${x.poll} · ${x.choice}: ${x.n} oy (son oy ${new Date(x.last).toLocaleString('tr-TR')})`);
   process.exit(0);
 }
 // Test pilotları (2026-12-09): Play uygulamasından giren hesaplar kapalı test sürerken kendiliğinden işaretlenir (shared.ts
