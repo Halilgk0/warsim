@@ -539,10 +539,20 @@ function flashShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexS
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.9;\n#include <aomap_fragment>');
 }
 
+/** Alevin bağlı olduğu uçak: çizilen (ara) konumu ve yönü. */
+export interface FlashHost {
+  ip: THREE.Vector3;
+  iq: THREE.Quaternion;
+}
+
 interface Flash {
   pos: THREE.Vector3;
   /** Gazın doğrultusu (namlu ya da frenin yan deliği). */
   dir: THREE.Vector3;
+  /** Uçağın topunda alev uçakla birlikte gider: yeri ve doğrultusu uçağın ekseninde. */
+  host: FlashHost | null;
+  at: THREE.Vector3 | null;
+  to: THREE.Vector3 | null;
   set: BlastSet;
   /** Yandan görünüşteki çeşidin ilk karesi. */
   first: number;
@@ -607,12 +617,17 @@ class MuzzleFlashes {
     this.twin = glowTwin(this.mesh, glowTwinMaterial({ map: tex, side: THREE.DoubleSide, forceSinglePass: true }, (s) => flashShader(s, false), 'muzzle4'));
   }
 
-  add(pos: THREE.Vector3, dir: THREE.Vector3, kind: BlastKind, o: { len: number; wid?: number; fire: number; smoke: number; alpha?: number; heat?: number }): void {
+  add(pos: THREE.Vector3, dir: THREE.Vector3, kind: BlastKind, o: { len: number; wid?: number; fire: number; smoke: number; alpha?: number; heat?: number; host?: FlashHost | null }): void {
     if (this.list.length >= this.max / 2) return;
     const set = BLAST[kind];
+    const host = o.host ?? null;
+    if (host) _fqi.copy(host.iq).invert();
     this.list.push({
       pos: pos.clone(),
       dir: dir.clone().normalize(),
+      host,
+      at: host ? pos.clone().sub(host.ip).applyQuaternion(_fqi) : null,
+      to: host ? dir.clone().normalize().applyQuaternion(_fqi) : null,
       set,
       first: set.side[Math.floor(Math.random() * set.side.length)],
       len: o.len,
@@ -659,6 +674,10 @@ class MuzzleFlashes {
     for (let i = 0; i < w; i++) {
       const f = list[i];
       const s = f.set;
+      if (f.host) {
+        f.pos.copy(f.at!).applyQuaternion(f.host.iq).add(f.host.ip);
+        f.dir.copy(f.to!).applyQuaternion(f.host.iq);
+      }
       // Kare: alevde ve dumanda ayrı hız; duman hızla açılıp ağır ağır dağılır
       const ts = f.smoke > 0 ? Math.max(0, (f.age - f.fire) / f.smoke) : 0;
       const fr = f.age < f.fire ? s.fire * Math.pow(f.age / f.fire, 0.8) : s.fire + (s.n - 1 - s.fire) * Math.pow(ts, 0.75);
@@ -688,6 +707,8 @@ class MuzzleFlashes {
         const sx = L * (0.3 + 0.7 * l);
         // Karenin ortası: namlu ucu hücrenin solundan 0,06'da
         _fpos.addScaledVector(_fx.set(1, 0, 0).applyQuaternion(_fq), sx * 0.44);
+        // Uçağın alevi kameraya doğru geliyorsa derinlikte de öne çıkar: gövdenin yanındaki alev burnun kaplamasında kaybolmaz
+        if (f.host) _fpos.addScaledVector(_fx.set(0, 0, 1).applyQuaternion(cam.quaternion), _fd.z * L * 0.44);
         // Işık hep üstten: sola bakan alevde kare dikey aynalanır
         this.put(k++, sx, L * f.wid * (_fd.x < 0 ? -1 : 1), a * side, f.first + frame, f.heat);
       }
@@ -764,8 +785,10 @@ function muzzleBasis(dir: THREE.Vector3): void {
   _upx.crossVectors(_side, dir).normalize();
 }
 
-/** Bir atışın alevi ve barut dumanı (kareler): önde bir, ağız freninde iki yanda birer. s: büyütme, smokeK: duman süresinin katı. */
-function gunFlash(fl: MuzzleFlashes, pos: THREE.Vector3, dir: THREE.Vector3, bore: number, device: MuzzleDevice, s: number, smokeK: number): void {
+/** Bir atışın alevi ve barut dumanı (kareler): önde bir, ağız freninde iki yanda birer. s: büyütme, smokeK: duman süresinin katı, host: alevi taşıyan uçak. */
+function gunFlash(
+  fl: MuzzleFlashes, pos: THREE.Vector3, dir: THREE.Vector3, bore: number, device: MuzzleDevice, s: number, smokeK: number, host: FlashHost | null = null,
+): void {
   const st = muzzleStyle(bore);
   const hider = device === 'hider';
   const brake = device === 'brake';
@@ -777,7 +800,7 @@ function gunFlash(fl: MuzzleFlashes, pos: THREE.Vector3, dir: THREE.Vector3, bor
   muzzleBasis(dir);
   _fdv.copy(dir).addScaledVector(_side, rand(-0.04, 0.04)).addScaledVector(_upx, rand(-0.04, 0.04));
   fl.add(pos, _fdv, kind, {
-    len: st.len * fwd * rand(0.88, 1.12) * s, wid: rand(0.9, 1.1) * (hider ? 0.85 : 1), fire: st.fire * rand(0.9, 1.1), smoke, alpha: st.smokeA, heat,
+    len: st.len * fwd * rand(0.88, 1.12) * s, wid: rand(0.9, 1.1) * (hider ? 0.85 : 1), fire: st.fire * rand(0.9, 1.1), smoke, alpha: st.smokeA, heat, host,
   });
   if (!brake) return;
   for (const sg of [1, -1]) {
@@ -1405,6 +1428,11 @@ export class Effects {
 
   muzzle(pos: THREE.Vector3, vis: number): void {
     this.spawn(pos, { size: 0.9 * Math.min(vis, 6), life: 0.06, color: PALETTE.fire[0], bright: 1.5, glow: true, opaque: 0.3, soft: true, fadeIn: 0 });
+  }
+
+  /** Uçağın topu: namlu ağzında kısa, yırtık alev; uçakla birlikte gider (host) ve duman bırakmaz. s: modelin büyütmesi. */
+  airGun(pos: THREE.Vector3, dir: THREE.Vector3, bore: number, s: number, host: FlashHost): void {
+    gunFlash(this.flashes, pos, dir, bore, 'plain', s, 0, host);
   }
 
   /**

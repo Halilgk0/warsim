@@ -93,6 +93,8 @@ interface AircraftView {
   trailCount: number;
   lastSample: number;
   lastMuzzle: number;
+  /** Alevin sırası: sonraki namlu ağzı (model.guns). */
+  gunAt: number;
   trailColor: THREE.Color;
   label: HTMLDivElement;
   visible: boolean;
@@ -1556,7 +1558,7 @@ export class GameRenderer {
     // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
     const santa = ac.santa ? new SantaRig() : undefined;
     const model: AircraftModel = santa
-      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], rig: null, gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], guns: [], rig: null, gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
       : buildAircraftModel(ac.spec.model, { detail: this.modelDetail, live: true });
     const root = new THREE.Group();
     root.add(model.root);
@@ -1578,7 +1580,7 @@ export class GameRenderer {
     return {
       ac, root, model, stores, shadow, trail, ip: ac.pos.clone(), iq: ac.quat.clone(),
       trailBuf: new Float32Array(TRAIL_N * 3), trailHead: 0, trailCount: 0,
-      lastSample: -1, lastMuzzle: -1,
+      lastSample: -1, lastMuzzle: -1, gunAt: 0,
       trailColor: santa ? SANTA_TRAIL : this.teamColors[ac.team] ?? this.teamColors[0],
       label, visible: true, fine: true, lod: false,
       skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
@@ -1807,7 +1809,18 @@ export class GameRenderer {
         // Her karede: iz mesafeyle atılır (effects.ts trail), alev titrer
         if (burning || damaged || leak) this.damageSmoke(v, scale, Math.max(ms, Math.min(vis, 8) * 0.6), burning, leak);
         if (w.time - v.lastMuzzle > 0.07) {
-          if (ac.firing) {
+          const ports = v.model.guns;
+          if (ac.firing && ports.length) {
+            // Namlu ağızları bilinen uçak: her seferinde namluların yarısı, iki yan sırayla
+            const bore = ac.guns[0].caliber === 'cannon' ? 20 : 12.7;
+            for (let i = Math.max(1, ports.length >> 1); i > 0; i--) {
+              const gp = ports[v.gunAt++ % ports.length];
+              _v.copy(gp.p).multiplyScalar(scale).applyQuaternion(v.iq).add(v.ip);
+              _aaDir.copy(gp.d).applyQuaternion(v.iq);
+              this.effects.airGun(_v, _aaDir, bore, Math.max(scale, Math.min(vis, 3)), v);
+            }
+            v.lastMuzzle = w.time;
+          } else if (ac.firing) {
             // Çizilen uçağın (ara konum ve yön) burnunda: simülasyon konumu bir adım önde olabilir, alev burnun önünde kalıyordu
             _v.set(0, 0, 1).applyQuaternion(v.iq).multiplyScalar((ac.guns[0]?.muzzle ?? 5) * scale).add(v.ip);
             this.effects.muzzle(_v, vis);

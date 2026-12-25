@@ -228,4 +228,13 @@ export const TECH_EN: Record<string, [string, string, string]> = {
     'Radar contacts are passed to fighters; intercept and patrol flights are vectored to targets they cannot see.', 'GCI'],
   radar_ew2: ['Early-warning radar II',
     '120 km range, the low-altitude blind zone shrinks to ≈120 m.', 'Radars level II'],
+  // Ses üstü dönem (Türkçesi ve oyundaki İngilizcesi nationTech.ts'te; ansiklopedi İngilizce sayfada buradan okur)
+  j2_ab: ['Afterburner (Pratt & Whitney J57)',
+    'Fuel is sprayed into the hot gas behind the turbine and burned again: the J57’s thrust rises from 4.6 to 7.3 tonnes, but fuel drains several times faster. The exhaust nozzle opens wider while it burns. With the twin-spool J57 the YF-100A broke the sound barrier on its very first flight, on 25 May 1953.',
+    'Supersonic fighters: F-100D, F8U-2'],
+  j2_arearule: ['Area rule',
+    'The rule found by NACA’s Richard Whitcomb in 1952: when an aircraft’s cross-section changes smoothly from nose to tail, drag near the speed of sound falls sharply. The fuselage is pinched in where the wing joins it; the Crusader was drawn this way.', 'F8U-2'],
+  j2_ir: ['AIM-9B Sidewinder',
+    'The heat-seeking missile developed at the Navy’s China Lake centre (1956). Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.',
+    'AIM-9B: F-100D, F8U-2, A-4B'],
 };

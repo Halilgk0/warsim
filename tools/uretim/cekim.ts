@@ -165,11 +165,15 @@ function aircraftPlan(id: string, ink: number): string {
   const model = buildAircraftModel(SPECS[id].model, { detail: 0 });
   for (const p of model.props) p.visible = false;
   sc.add(model.root);
-  const r = model.radius * 1.02;
+  // Kadraj model merkezinden; burnu ya da kuyruğu merkeze göre uzun uçakta (F-100D'nin burun borusu) taşan kadar kayar ve büyür
+  const box = new THREE.Box3().setFromObject(model.root);
+  const [half, mid] = [(box.max.z - box.min.z) / 2, (box.max.z + box.min.z) / 2];
+  const r = Math.max(model.radius * 1.02, half * 1.02);
+  const cz = Math.max(0, Math.abs(mid) + half * 1.02 - r) * Math.sign(mid);
   const cam = new THREE.OrthographicCamera(-r, r, r, -r, 0.1, 200);
-  cam.position.set(0, 80, 0);
+  cam.position.set(0, 80, cz);
   cam.up.set(0, 0, 1);
-  cam.lookAt(0, 0, 0);
+  cam.lookAt(0, 0, cz);
   const pr = planCanvas();
   pr.render(sc, cam);
   return pr.domElement.toDataURL('image/webp', 0.9);

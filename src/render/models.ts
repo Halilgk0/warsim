@@ -2969,6 +2969,34 @@ export interface NozzleDef {
   kind: 'pipe' | 'j57a' | 'j57n';
 }
 
+/** Namlu ağzı: yeri ve alevin doğrultusu (model ekseninde). */
+export interface GunPort {
+  p: THREE.Vector3;
+  d: THREE.Vector3;
+}
+
+/**
+ * Namlu ağızları (model anahtarına göre; model ekseninde, yalnız sol yan: sağı aynası) [x, y, z, dışa sapma]. Verilen uçakta atışın
+ * alevi burundan değil sırayla bu ağızlardan çıkar ve uçakla birlikte gider (gameRenderer.ts). Gövdenin yanındaki oluktan çıkan alev
+ * (F8U-2) kaplamanın içinde kalmasın diye biraz dışa açılır.
+ */
+const GUN_PORTS: Record<string, [number, number, number, number?][]> = {
+  f9f: [[0.13, -0.2, 5.3], [0.325, -0.175, 4.9]],
+  f84f: [[0.231, 0.384, 5.45], [0.706, -0.207, 2.28], [0.345, 0.326, 5.22]],
+  a4: [[0.558, -0.787, 2.54]],
+  f100: [[0.335, -0.56, 5.5], [0.575, -0.46, 5.5]],
+  f8u: [[0.63, 0.013, 6.45, 0.2], [0.61, -0.24, 6.69, 0.2]],
+};
+const NO_PORTS: GunPort[] = [];
+const gunPortCache = new Map<string, GunPort[]>();
+function gunPorts(kind: string): GunPort[] {
+  const def = GUN_PORTS[kind];
+  if (!def) return NO_PORTS;
+  let out = gunPortCache.get(kind);
+  if (!out) gunPortCache.set(kind, (out = def.flatMap(([x, y, z, o = 0]) => [1, -1].map((s) => ({ p: new THREE.Vector3(s * x, y, z), d: new THREE.Vector3(s * o, 0, 1).normalize() })))));
+  return out;
+}
+
 
 function defineModel(key: string): ModelDef {
   switch (key) {
@@ -21926,6 +21954,8 @@ export interface AircraftModel {
   lods: { mesh: THREE.Mesh; full: THREE.BufferGeometry; lod: THREE.BufferGeometry }[];
   /** Yoğuşma izi çıkış noktaları (model ekseninde, gerçek ölçek). */
   emitters: THREE.Vector3[];
+  /** Namlu ağızları (model ekseninde; sol ve sağ sırayla): boşsa atışın alevi burundadır. */
+  guns: GunPort[];
   /** Art yakıcılı uçakta hareketli lüle ve alev (nozzle.ts; yalnız live istenince, yoksa duran lüle). */
   rig: NozzleRig | null;
   /** Katlanır iniş takımı (yerde ve son yaklaşmada görünür). */
@@ -22057,7 +22087,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     landing.visible = false;
     root.add(landing);
   }
-  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, rig, gear, landing, landingPool, length: c.length, radius: c.radius, base };
+  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, guns: gunPorts(kind), rig, gear, landing, landingPool, length: c.length, radius: c.radius, base };
 }
 
 /** Uçağın kırılabilen parçaları: gövde (burun, kokpit, orta gövde), kuyruk (arka gövde ve kuyruk yüzeyleri), kanatlar. */
