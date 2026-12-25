@@ -17713,8 +17713,8 @@ function skyWing(WR: WingRow[], s: number): Geo[] {
   const sr = (x: number) => (x < 1.785 ? 0.15 + (0.0105 * (x - SKY_SLAT[0])) / 0.146 : 0.1605);
   const bay = (h: number): SkyPt[] => (DETAIL ? [[h, -1, 0.3], [h + (1 - h) * 0.5, -1, 0.3], [1, -1]] : [[h, -1, 0.3], [1, -1]]);
   const nose = (x: number): SkyPt[] => (DETAIL
-    ? [[sr(x), 1, 0.14], [0.12, 1, 0.22], [0.084, 1, 0.36], [0.055, 1, 0.58], [0.0395, 1, 0.86], [0.0355, -1, 0.6], [0.0385, -1, 0.3], [0.043, -1, 0.14], [0.043, -1], [0.1, -1]]
-    : [[sr(x), 1, 0.14], [0.052, 1, 0.6], [0.043, -1, 0.14], [0.043, -1]]);
+    ? [[sr(x), 1, 0.14], [0.11, 1, 0.19], [0.068, 1, 0.26], [0.034, 1, 0.37], [0.0165, 1, 0.55], [0.0085, 1, 0.97], [0.0115, -1, 0.6], [0.0225, -1, 0.36], [0.043, -1, 0.14], [0.043, -1], [0.1, -1]]
+    : [[sr(x), 1, 0.14], [0.03, 1, 0.45], [0.022, -1, 0.5], [0.043, -1]]);
   const out: Geo[] = [];
   // Slat bölümünün parçası; Düşükte sabit burun (üst yüzün n noktasından sonraki dört nokta) ayrı ve kırmızı
   const part = (x: number[], n: number, caps: [boolean, boolean], prof: (i: number) => SkyPt[], at?: (i: number, f: number) => SkySec | false): Geo[] => {
@@ -17767,8 +17767,8 @@ function skyWing(WR: WingRow[], s: number): Geo[] {
     const r = sr(x) - (DETAIL ? 0.0015 : -0.002);
     return DETAIL
       ? [[[r, 1], [0.115, 1], [0.075, 1], [0.042, 1], [0.018, 1], [0.005, 1], [0, 1], [0.005, -1], [0.016, -1], [0.029, -1], [0.0415, -1]],
-        [[r, 1, 0.05], [0.112, 1, 0.17], [0.074, 1, 0.3], [0.048, 1, 0.5], [0.032, 1, 0.75], [0.0285, 1, 0.99], [0.0285, -1, 0.55], [0.03, -1, 0.35], [0.034, -1, 0.2], [0.038, -1, 0.1], [0.0415, -1, 0.02]]]
-      : [[[r, 1], [0.05, 1], [0, 1], [0.0415, -1]], [[r, 1, 0.08], [0.052, 1, 0.5], [0.0285, 1, 0.99], [0.0415, -1, 0.04]]];
+        [[r, 1, 0.05], [0.112, 1, 0.125], [0.074, 1, 0.17], [0.036, 1, 0.245], [0.013, 1, 0.43], [0.0042, 1, 0.98], [0.0055, -1, 0.55], [0.0115, -1, 0.38], [0.021, -1, 0.24], [0.031, -1, 0.13], [0.0415, -1, 0.02]]]
+      : [[[r, 1], [0.05, 1], [0, 1], [0.0415, -1]], [[r, 1, 0.08], [0.03, 1, 0.3], [0.008, 1, 0.95], [0.0415, -1, 0.04]]];
   };
   const end = (i: number, f: number) => i === xl.length - 1 && sec(SKY_CUT(f) - (DETAIL ? 0.005 : 0));
   const slat: Geo[] = [skyLoft(xl.map(sec), up, (i) => {
@@ -17833,17 +17833,17 @@ function skyWing(WR: WingRow[], s: number): Geo[] {
   out.push(...joint(`slat0${side}`, pv, [2.604, 3.514].map((x) => band(x, 0.13, 0.038)), true, ax, `slat1${side}`));
   out.push(band(1.47, 0.12, 0.05));
 
-  // Kanat üstündeki girdap üreteçleri (yan başına 23: 13'ü z −1,39 hizasında, 10'u uca doğru geriye kıvrılır): ince, akışa eğik levhalar
+  // Kanat üstündeki girdap üreteçleri (yan başına 23: 13'ü z −1,38 hizasında, 10'u uca doğru geriye kıvrılır): ince, akışa eğik levhalar
   const vg: Geo[] = [];
   for (let i = 0; i < 23; i++) {
-    const x = i < 13 ? 2.295 + i * 0.0797 : 3.251 + (i - 12) * 0.0739;
-    const z = i < 13 ? -1.37 - i * 0.0032 : -1.408 - 0.033 * (i - 12);
+    const x = i < 13 ? 2.292 + i * 0.0807 : 3.26 + (i - 12) * 0.0737;
+    const z = i < 13 ? -1.349 - i * 0.0007 : -1.3575 - 0.0335 * (i - 12);
     const c = sec(x);
     const f = zf(x, z);
     const a = new THREE.Vector3(...skyFoilPt(c, up, [f, 1, 0, 0.0055]));
     const b = new THREE.Vector3(...skyFoilPt(c, up, [f + 0.055 / c.c, 1, 0, 0.0055]));
-    a.x -= s * 0.009;
-    b.x += s * 0.009;
+    a.x -= s * 0.011;
+    b.x += s * 0.011;
     vg.push(skyBeam(a, b, 0.0022, 0.0085, new THREE.Vector3(1, 0, 0)));
   }
   out.push(skyInk(mergeGeometries(vg, false)!, 0x8d8f84, 0.2));
