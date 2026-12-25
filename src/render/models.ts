@@ -15989,7 +15989,7 @@ function streakSkin(): StreakSkin {
     ? [[5.42, 0], [5.3, 0], [5.15, 0], [4.95, 0], [4.7, 0], [4.42, 0], [4.12, 0], [3.87, 0], [3.7, 0], [3.62, 0], [3.56, 0], [3.49, 0], [3.42, 0],
       [3.315, 0], [3.19, 0], [3.04, 0], [2.87, 0], [2.815, 0.09], [2.73, 0.127], [2.66, 0.125], [2.48, 0.05], [2.27, 0], [2.04, -0.15], [1.81, -0.61],
       [1.69, -0.61], [1.609, -0.543], [1.43, -0.35], [1.24, -0.18], [1.05, 0], [0.879, 0.062], [0.7, 0], [0.45, 0], [0.15, 0], [-0.17, 0], [-0.55, 0],
-      [-0.95, 0], [-1.35, 0], [-1.75, 0], [-2.12, 0], [-2.49, 0], [-2.71, 0], [-3.0, 0], [-3.35, 0], [-3.75, 0], [-4.15, 0], [-4.55, 0], [-4.95, 0], [-5.3, 0], [-5.6, 0]]
+      [-0.95, 0], [-1.35, 0], [-1.75, 0], [-2.12, 0], [-2.505, 0], [-2.78, 0], [-3.05, 0], [-3.38, 0], [-3.75, 0], [-4.15, 0], [-4.55, 0], [-4.95, 0], [-5.3, 0], [-5.6, 0]]
     : [[5.3, 0], [4.7, 0], [4.0, 0], [3.62, 0], [3.315, 0], [2.87, 0], [2.73, 0.127], [2.66, 0.125], [1.81, -0.61], [1.609, -0.543], [0.879, 0.062],
       [0, 0], [-1, 0], [-2, 0], [-3, 0], [-4, 0], [-5, 0], [-5.6, 0]];
   const lip = DETAIL ? STREAK_LIP : [STREAK_LIP[0], STREAK_LIP[3], STREAK_LIP[5]];
@@ -16034,7 +16034,7 @@ function streakSkin(): StreakSkin {
   const row = (z: number) => plan.reduce((m, q, i) => (Math.abs(q[0] - z) < Math.abs(plan[m][0] - z) ? i : m), 0) + lip.length;
   const [in0, in1] = [row(3.49), row(0.7)];
   // Sırtın arkasında iki yana açık dar delik (satır, sütun aralığı)
-  const [h0, hA, hB] = [DETAIL ? at(-2.49) : -1, zones[1] + 1, jS + 2];
+  const [h0, hA, hB] = [DETAIL ? at(-2.505) : -1, zones[1] + 1, jS + 2];
   const idx: number[] = [];
   const cam: number[] = [];
   const kab: number[] = [];
@@ -16146,6 +16146,7 @@ function streakWings(H: JetHull): Geo[] {
   const up = new THREE.Vector3(0, 1, 0);
   const out: Geo[] = [];
   const xh = STREAK_XH;
+  const xf = xh + HINGE_GAP * 0.65; // sabit kısmın sonu: aralığın üçte ikisi kapalı, menteşe ince çizgi
   const surf = (name: string, x0: number, x1: number, s: number, extra: Geo[] = []) => {
     const secs = [rowSec(streakWing(x0), s), rowSec(streakWing(x1), s)];
     const a = chordPt(secs[0], up, xh + HINGE_GAP);
@@ -16155,12 +16156,12 @@ function streakWings(H: JetHull): Geo[] {
   for (const s of [1, -1]) {
     // Sabit kısım kökten uca tek parça (hücum kenarı kesintisiz); menteşenin gerisi flap, kanatçık ve kökün kuyruğu
     const main = [0.3, 0.7, 2.65, 4.896].map((x) => rowSec(streakWing(x), s));
-    out.push(airfoilPart(main, up, 0, xh), hingeStrip(main.slice(1), up, xh));
+    out.push(airfoilPart(main, up, 0, xf), streakTint(hingeStrip(main.slice(1), up, xh), 0x5d5f58, 0.2));
     // Kök: firar kenarı gövde boyunca geriye kavisli uzar
     const tail = ([[0.3, 0.34], [0.585, 0.3], [0.615, 0.16], [0.65, 0.06], [0.7, 0]] as [number, number][]).filter((_, i) => DETAIL || i === 0 || i === 4);
     for (const side of [1, -1]) out.push(facedGeo(gridTris(tail.map(([x, e]) => {
       const [, y, z, c] = streakWing(x);
-      return [streakWingPt(x, xh, side, 0, s), streakWingPt(x, 0.91, side, 0, s).add(new THREE.Vector3(0, 0, -e * 0.5)), new THREE.Vector3(s * x, y, z - c - e)];
+      return [streakWingPt(x, xf, side, 0, s), streakWingPt(x, 0.91, side, 0, s).add(new THREE.Vector3(0, 0, -e * 0.5)), new THREE.Vector3(s * x, y, z - c - e)];
     })), () => new THREE.Vector3(0, side, 0), 0.6));
     surf('flap', 0.7, 2.645, s);
     // Ayar kanatçığı: kanatçığın iç ucunda firar kenarından 4 cm taşar
@@ -16243,14 +16244,15 @@ function streakTail(): Geo[] {
     return q[i][1] + ((q[i + 1][1] - q[i][1]) * (y - q[i][0])) / (q[i + 1][0] - q[i][0]);
   };
   const ys = DETAIL ? [0.38, 0.55, 0.585, 0.625, 0.68, 0.75, 0.82, 1.4, 1.98, 2.55] : [0.38, 0.625, 0.82, 2.55];
-  const cf = (y: number) => (le(y) - streakFinHinge(y)) / 0.75;
+  const cf = (y: number) => (le(y) - streakFinHinge(y) + 0.005) / 0.75;
   const fixed: Section[] = ys.map((y) => ({ le: new THREE.Vector3(0, y, le(y)), c: cf(y), t: streakFinT(y) }));
   finSink.push({ x: 0, yTop: 2.8, yRoot: 0.6, zTop: -6.8, zMid: -5.95, chordMid: 1.5 });
   // Dümen: menteşede sabit kısımla aynı kalınlık, kendi veteri 0,25 pay
   const cr = (y: number) => (streakFinHinge(y) - streakFinEdge(y)) / 0.25;
   const lr = (y: number) => streakFinHinge(y) + 0.75 * cr(y);
   const rud: Section[] = [0.47, 1.4, 2.55].map((y) => ({ le: new THREE.Vector3(0, y, lr(y)), c: cr(y), t: streakFinT(y) }));
-  const span = [fixed[0], fixed[fixed.length - 1]].map((q, i) => (i ? q : { le: new THREE.Vector3(0, 0.47, le(0.47)), c: cf(0.47), t: streakFinT(0.47) }));
+  // Menteşenin içi: iki yarının arasında kalan orta düzlemde koyu perde (dümen dönünce de içinde kalır)
+  const core = [1, -1].map((s) => facedGeo(gridTris([0.47, 2.55].map((y) => [0.05, -0.03].map((d) => new THREE.Vector3(0, y, streakFinHinge(y) + d)))), () => new THREE.Vector3(s, 0, 0)));
   const h0 = new THREE.Vector3(0, 0.47, streakFinHinge(0.47));
   const ax = new THREE.Vector3(0, 2.55, streakFinHinge(2.55)).sub(h0);
   // Uç başlığı: [y, hücum kenarı, firar kenarı]
@@ -16276,7 +16278,7 @@ function streakTail(): Geo[] {
   };
   return [
     evenFin(airfoilPart(fixed, side, 0, 0.75), le, cf, streakFinT),
-    hingeStrip(span, side, 0.75),
+    ...core.map((g) => streakTint(g, 0x50524c, 0.2)),
     ...joint('rudder', [h0.x, h0.y, h0.z], [
       evenFin(airfoilPart(rud, side, 0.75 + HINGE_GAP, 1), lr, cr, streakFinT),
       ...(DETAIL ? [facedGeo([...gridTris(tab), ...tab.flatMap((r) => [r[0], r[1], r[2]])], (c) => new THREE.Vector3(c.x * 60, c.y - 1.175, -0.2))] : []),
@@ -16323,8 +16325,8 @@ function streakRibbon(list: [THREE.Vector3, THREE.Vector3][], out: (c: THREE.Vec
 function streakIntake(): Geo[] {
   const duct = new JetHull([[4.15, 0.25, 0.3, -0.31, -0.005], [4.55, 0.275, 0.335, -0.35, -0.005], [4.95, 0.287, 0.353, -0.369, -0.005],
     [5.2, 0.288, 0.357, -0.373, -0.005], [5.43, 0.289, 0.359, -0.376, -0.005]], 2.5, false).geo(DETAIL ? 13 : 10, [true, false]);
-  const shade = (z: number) => (z > 5 ? streakMix(0x1c1d1d, 0x5b5d59, (z - 5) / 0.43) : streakMix(0x060607, 0x1c1d1d, (z - 4.4) / 0.6));
-  const wall = (p: THREE.Vector3) => streakMix(0x0a0a0a, 0x9a958c, (p.z - 4.72) / 0.62 - Math.max(0, p.y - 0.05) * 1.1);
+  const shade = (z: number) => (z > 5.15 ? streakMix(0x101111, 0x474844, ((z - 5.15) / 0.28) ** 1.6) : streakMix(0x050506, 0x101111, (z - 4.4) / 0.75));
+  const wall = (p: THREE.Vector3) => streakMix(0x090909, 0x87817a, Math.max(0, (p.z - 4.84) / 0.52) ** 1.5 - Math.max(0, p.y - 0.05) * 1.1);
   const xs: [number, number][] = DETAIL
     ? [[5.36, 0.045], [5.34, 0.06], [5.27, 0.085], [5.12, 0.12], [4.9, 0.155], [4.6, 0.185], [4.2, 0.2]]
     : [[5.36, 0.05], [5.12, 0.12], [4.2, 0.2]];
@@ -16334,7 +16336,7 @@ function streakIntake(): Geo[] {
   const out = [
     streakTint(duct, (p) => shade(p.z), 0.5),
     streakTint(facedGeo(wedge, (c) => streakV(Math.sign(c.x), 0, 0.3)), wall, 1.4),
-    streakTint(facedGeo(face, () => streakV(0, 0, 1)), (p) => streakMix(0x3a3833, 0x9d988e, 1 - Math.max(0, p.y - 0.02) * 2.6), 1.6),
+    streakTint(facedGeo(face, () => streakV(0, 0, 1)), (p) => streakMix(0x34312d, 0x958d82, 1 - Math.max(0, p.y - 0.02) * 2.6 - Math.max(0, -0.2 - p.y) * 0.8), 1.6),
   ];
   if (!DETAIL) return out;
   const sh = new THREE.Shape();
@@ -16350,7 +16352,7 @@ function streakIntake(): Geo[] {
   dot(-0.018, 0.068, 5.3615);
   out.push(
     // Üst yarının koyu kaplaması
-    streakTint(new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }).translate(0, 0, 5.26), (p) => streakMix(0x171818, 0x3f413e, (p.z - 5.26) / 0.14 - Math.max(0, p.y - 0.2) * 1.5), 0.6),
+    streakTint(new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }).translate(0, 0, 5.26), (p) => streakMix(0x0d0e0e, 0x252624, (p.z - 5.26) / 0.14 - Math.max(0, p.y - 0.2) * 1.5), 0.6),
     // Pitot: tabanı, konik boru, ucu
     streakTint(cone(0.028, 0.026, 5.355, 5.37, -0.015, 4), 0x8d887e, 1.4),
     streakTint(cone(0.017, 0.013, 5.36, 5.46, -0.015, 4), 0xb4afa4, 2),
@@ -16400,7 +16402,7 @@ function streakGuns(H: JetHull): Geo[] {
     const hole = (DETAIL ? [0, 0.4, 0.75, 1] : [0, 1]).map((k) => loop(k, 0.0035));
     const zs = hole[hole.length - 1].map((p) => p.z);
     const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
-    const shade = (p: THREE.Vector3) => streakMix(0x050505, 0x8b857b, ((p.z - z0) / (z1 - z0)) * 1.35 - 0.6 - (0.3 * (p.y - y)) / ry);
+    const shade = (p: THREE.Vector3) => streakMix(0x040404, 0x6b655c, ((p.z - z0) / (z1 - z0)) * 1.35 - 0.85 - (0.25 * (p.y - y)) / ry);
     for (const s of [1, -1]) {
       const m = (g: THREE.Vector3[][]) => g.map((r) => r.map((p) => streakV(s * p.x, p.y, p.z)));
       out.push(streakTint(facedGeo(gridTris(m(hole)), () => streakV(s * n.x, n.y, n.z), 0.6), shade, 0.3));
@@ -16422,30 +16424,33 @@ function streakTailpipe(S: StreakSkin): Geo[] {
       [-5.35, 0.125, -0.2, -0.622, -0.495], [-5.52, 0.122, -0.285, -0.606, -0.49], [-5.65, 0.115, -0.285, -0.567, -0.47], [-5.76, 0.1, -0.285, -0.5, -0.43],
       [-5.84, 0.08, -0.285, -0.42, -0.37], [-5.89, 0.05, -0.285, -0.345, -0.32]], 2, false, 8).geo(DETAIL ? 7 : 6, [false, true]),
   ];
-  // Kaplama ile boru arasındaki koyu basamak
+  // Kaplama ile boru arasındaki basamak (sacın kenarı)
   const end = S.grid[S.grid.length - 1];
   const loop = [...end, ...end.slice(1, -1).reverse().map((p) => streakV(-p.x, p.y, p.z)), end[0]];
   out.push(streakTint(streakRibbon(loop.map((p) => {
     const q = streakV(p.x, p.y - Y, 0).setLength(0.34);
     return [p, streakV(q.x, q.y + Y, p.z)] as [THREE.Vector3, THREE.Vector3];
-  }), () => streakV(0, 0, -1)), 0x2a2826, 0.2));
+  }), () => streakV(0, 0, -1)), 0x958d82, 0.6));
   if (!DETAIL) return out;
   const cut: THREE.Vector3[] = [];
   for (const s of [1, -1]) {
-    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.002, 0.48, -6.215), streakV(s * 0.02, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
+    const [a, b, c, d] = [streakV(s * 0.026, 0.49, -5.86), streakV(s * 0.002, 0.48, -6.215), streakV(s * 0.002, 0.35, -5.99), streakV(s * 0.03, 0.37, -5.86)];
     const [e, f] = [streakV(s * 0.026, 0.49, -5.58), streakV(s * 0.026, 0.355, -5.58)];
     cut.push(a, b, c, a, c, d, e, a, d, e, d, f);
   }
-  out.push(streakTint(facedGeo(cut, (p) => streakV(p.x, 0, 0)), 0x74665b, 0.8));
+  out.push(streakTint(facedGeo(cut, (p) => streakV(p.x, 0, 0)), (p) => streakMix(0x6a6057, 0xa89f92, (p.y - 0.36) / 0.12), 0.9));
   // Boruda iki yarık ve dört küçük delik (iki yanda)
   const holes: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
   for (const s of [1, -1]) {
-    for (const [z, y, h, l] of [[-5.71, 0.27, 0.028, 0.011], [-5.71, -0.27, 0.028, 0.011], [-5.8, 0.035, 0.009, 0.009], [-5.8, -0.012, 0.009, 0.009], [-5.8, -0.07, 0.009, 0.009], [-5.7, -0.07, 0.009, 0.009]]) {
+    // Dikdörtgen: köşeleri çevre (h) ve boy (l) yönünün toplamı ve farkı
+    for (const [z, y, h, l] of [[-5.7, 0.232, 0.028, 0.0055], [-5.7, -0.232, 0.028, 0.0055], ...[-5.79, -5.812].flatMap((q) => [0.03, -0.012, -0.054].map((y) => [q, y, 0.0065, 0.0065])),
+      [-5.685, 0.18, 0.0065, 0.0065], [-5.7, -0.054, 0.0065, 0.0065]]) {
       const a = Math.asin(y / 0.347);
-      holes.push([streakV(s * 0.348 * Math.cos(a), Y + 0.348 * Math.sin(a), z), streakV(-s * Math.sin(a) * h, Math.cos(a) * h, 0), streakV(0, 0, -s * l)]);
+      const [u, w] = [streakV(-s * Math.sin(a) * h, Math.cos(a) * h, 0), streakV(0, 0, -s * l)];
+      holes.push([streakV(s * 0.348 * Math.cos(a), Y + 0.348 * Math.sin(a), z), u.clone().add(w), w.clone().sub(u)]);
     }
   }
-  out.push(holeFans(holes, 8, 0x0c0b0b), streakTint(box(0.05, 0.02, 0.36, 0, -0.624, -5.2), 0x6a6c69, 1.2));
+  out.push(holeFans(holes, 4, 0x141210), streakTint(box(0.05, 0.02, 0.36, 0, -0.624, -5.2), 0x6a6c69, 1.2));
   return out;
 }
 
@@ -16489,12 +16494,12 @@ function streakBrakes(H: JetHull): Geo[] {
             const z = Z0 - dz - sh - (c - (n - 1) / 2) * 0.039;
             const y = yc + ((ny - 1) / 2 - r) * 0.0375;
             const p = streakSide(H, s, z, y, 0.0135);
-            const v = streakSide(H, s, z, y + 0.0105, 0.0135).sub(p);
-            holes.push([p, v, streakV(0, 0, -s * 0.0105)]);
+            const v = streakSide(H, s, z, y + 0.0122, 0.0135).sub(p);
+            holes.push([p, v, streakV(0, 0, -s * 0.0122)]);
           }
         }
       }
-      parts.push(holeFans(holes, 6, 0x23261a));
+      parts.push(holeFans(holes, 7, 0x24271b));
       // Ön kenarın ortasındaki mandal
       parts.push(streakTint(facedGeo(gridTris([-1.72, -1.8].map((z) => [0.125, 0.09].map((y) => streakSide(H, s, z, y, 0.016)))), () => streakV(s, 0, 0)), 0xa9aaa4, 1.6));
     }
@@ -16687,10 +16692,10 @@ function streakBits(H: JetHull): Geo[] {
   const root = streakSide(H, -1, -4.11, -0.32, -0.01);
   out.push(streakTint(new THREE.SphereGeometry(1, sg(4), sg(3)).scale(0.024, 0.034, 0.075).rotateX(0.35).translate(root.x - 0.02, root.y - 0.018, root.z - 0.03), 0xd4d6cf, 1.2));
   // Gömme hava girişleri: rampası yüzeyden içeri iner (n: ağza doğru açılan kıvrım), arka ucunda koyu ağız
-  const inlet = (z: number, y: number, l: number, h: number, w0: number, n: number, dark: number, mouth: number) => {
+  const inlet = (z: number, y: number, l: number, h: number, w0: number, n: number, dark: number, mouth: number, sides = [1, -1]) => {
     const ts = [0, 0.4, 0.68, 0.86, 1];
-    for (const s of [1, -1]) {
-      const p = (t: number, k: number, off: number) => streakSide(H, s, z - l * t, y + k * (w0 + (h - w0) * t ** n), off);
+    for (const s of sides) {
+      const p = (t: number, k: number, off: number) => streakSide(H, s, z - l * t - (n > 1 ? 0.02 * k * k * t ** 4 : 0), y + k * (w0 + (h - w0) * t ** n), off);
       const row = (t: number, off: number) => [1, 0, -1].map((k) => p(t, k, off));
       out.push(
         streakTint(facedGeo(gridTris(ts.map((t) => row(t, 0.0028))), () => streakV(s, 0, 0)), (q) => streakMix(0x9ba19a, dark, ((z - q.z) / l) * 1.25 - 0.1 + (0.35 * (q.y - y)) / h), 0.6),
@@ -16698,8 +16703,8 @@ function streakBits(H: JetHull): Geo[] {
       );
     }
   };
-  inlet(-2.53, 0.367, 0.135, 0.028, 0.026, 1, 0x7a7f78, 0.92);
-  inlet(-0.6, 0.122, 0.18, 0.052, 0.004, 2.4, 0x34352f, 0.84);
+  inlet(-2.53, 0.367, 0.135, 0.028, 0.026, 1, 0x7a7f78, 0.92, [1]);
+  inlet(-0.6, 0.122, 0.18, 0.058, 0.004, 3.4, 0x565850, 0.93);
   return out;
 }
 
@@ -16917,9 +16922,9 @@ function streakGear(gh: number): Geo[] {
   const nTop = seatEnd(n(0, -0.11, 1.05), n(0, -0.02, 0.56), true);
   notePoint(nTop, 'nose');
   const nose: Geo[] = [
-    bar(nTop, n(0, -0.02, 0.56), 0.054, DETAIL ? 5 : 8),
-    gearShade(rod(n(0, -0.022, 0.57), n(0, -0.004, 0.46), 0.042, DETAIL ? 4 : 8), 'chrome'),
-    bar(n(0, -0.004, 0.475), n(0, 0.002, 0.3), 0.046, DETAIL ? 4 : 8),
+    bar(nTop, n(0, -0.013, 0.49), 0.054, DETAIL ? 5 : 8),
+    gearShade(rod(n(0, -0.014, 0.5), n(0, -0.004, 0.44), 0.042, DETAIL ? 4 : 8), 'chrome'),
+    bar(n(0, -0.004, 0.45), n(0, 0.002, 0.3), 0.046, DETAIL ? 4 : 8),
     // Öndeki dönme tüpü ve teker kolları
     bar(n(-0.11, 0.185, 0.268), n(0.11, 0.185, 0.268), 0.028, DETAIL ? 4 : 6),
     ...[1, -1].map((s) => bar(n(s * 0.09, 0.185, 0.268), n(s * 0.084, 0, 0), 0.022, DETAIL ? 3 : 5)),
@@ -16950,7 +16955,7 @@ function streakGear(gh: number): Geo[] {
     for (const g of ribs) nose.push(streakTint(g, 0xa3aaa3, 0.8));
     // Çamurluk: tekerin üstünden arkasına, kenarları yuvarlak; dibindeki ince çubuklar aksa
     const guard = Array.from({ length: 13 }, (_, i) => {
-      const a = ((82 + i * 9.6) * Math.PI) / 180;
+      const a = ((56 + i * 11.8) * Math.PI) / 180;
       return ([[-0.069, 0.248], [-0.05, 0.264], [0, 0.27], [0.05, 0.264], [0.069, 0.248]] as [number, number][]).map(([x, r]) => n(x, Math.cos(a) * r, Math.sin(a) * r));
     });
     nose.push(streakTint(facedGeo(gridTris(guard), (c) => v(0, c.y - NY, c.z - NZ), 0.9), (p) => streakMix(0xb0b6b0, 0x8a8f88, (NY + 0.2 - p.y) * 3), 0.9));
@@ -16964,8 +16969,11 @@ function streakGear(gh: number): Geo[] {
     // Öndeki kısa silindir ve başlığı; bilezikler
     nose.push(
       bar(n(0, 0.1, 0.4), n(0, 0.1, 0.28), 0.04, 4), bar(n(0, 0.1, 0.412), n(0, 0.1, 0.385), 0.045, 4, 0x8a918b), bar(n(0, 0.1, 0.425), n(0, 0.1, 0.41), 0.026, 2, 0x7a817b),
-      bar(n(0, -0.02, 0.6), n(0, -0.018, 0.555), 0.064, 4, 0x8c938d), bar(n(0, -0.034, 0.655), n(0, -0.029, 0.6), 0.061, 4, 0x9ba29c),
-      bar(n(0, -0.004, 0.45), n(0, -0.002, 0.425), 0.052, 4, 0x868d87),
+      bar(n(0, -0.0165, 0.52), n(0, -0.013, 0.484), 0.0605, 4, 0x8c938d), bar(n(0, -0.034, 0.655), n(0, -0.029, 0.6), 0.061, 4, 0x9ba29c),
+      bar(n(0, -0.003, 0.44), n(0, -0.002, 0.42), 0.051, 4, 0x868d87),
+      // Bileziğin önündeki dört cıvata; öndeki silindirin yanında kumanda kolu
+      holeFans([[-0.021, 0.639], [0.021, 0.639], [-0.021, 0.616], [0.021, 0.616]].map(([x, y]) => [n(x, -0.0305 + Math.sqrt(0.0622 ** 2 - x * x), y), v(0.0045, 0, 0), v(0, 0.0045, 0)]), 6, 0x4a4e4a),
+      ...([[0.035, 0.375, 0.102, 0.381], [0.1, 0.381, 0.128, 0.338], [0.128, 0.341, 0.114, 0.315], [0.116, 0.317, 0.035, 0.32]] as const).map(([x0, y0, x1, y1]) => bar(n(x0, 0.1, y0), n(x1, 0.1, y1), 0.0095, 2)),
       streakTint(new THREE.BoxGeometry(0.045, 0.035, 0.05).translate(0, NY + 0.268, NZ + 0.2), 0x868d87, 0.7),
     );
     // Titreşim söndürücü: yivli kutu, çerçevesi
@@ -16978,7 +16986,7 @@ function streakGear(gh: number): Geo[] {
     );
     // Makas (sağ yana ve öne katlanır), öndeki ince kumanda çubuğu, destek boyunca hortum
     nose.push(
-      bar(n(-0.05, 0.02, 0.56), n(-0.142, 0.095, 0.437), 0.012), bar(n(-0.142, 0.095, 0.437), n(-0.045, 0.02, 0.44), 0.012), bar(n(-0.142, 0.085, 0.445), n(-0.142, 0.105, 0.43), 0.014, 2, 0x7a817b),
+      bar(n(-0.05, 0.02, 0.538), n(-0.142, 0.095, 0.437), 0.012), bar(n(-0.142, 0.095, 0.437), n(-0.045, 0.02, 0.43), 0.012), bar(n(-0.142, 0.085, 0.445), n(-0.142, 0.105, 0.43), 0.014, 2, 0x7a817b),
       bar(n(0, 0.046, 1.08), n(0, 0.062, 0.86), 0.006), bar(n(0, 0.062, 0.87), n(0, 0.086, 0.575), 0.0125, 2), bar(n(0, 0.086, 0.58), n(0, 0.097, 0.43), 0.006),
       streakTint(polyTube([n(0.02, -0.05, 0.68), n(0.03, -0.12, 0.72), n(0.028, -0.25, 0.82), n(0.02, -0.4, 0.96)], 0.008), 0x3a3d3b, 0.4),
       // Çeki kolu: iki yanda dik pimler
@@ -16992,9 +17000,16 @@ function streakGear(gh: number): Geo[] {
     nose.push(streakTint(new THREE.BoxGeometry(0.068, 0.1, 0.012).translate(0, NY + 0.985, NZ - 0.02), 0xb3b9b3, 0.8));
     // İniş farı: yuvarlak gövde, kenarı, camı; bacağa kolu
     const L = n(0.108, 0.04, 0.545);
-    const lamp = (p: [number, number][], c: number, shine: number) => streakTint(new THREE.LatheGeometry(p.map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(L.x, L.y, L.z), c, shine);
+    const lamp = (p: [number, number][], c: number | ((q: THREE.Vector3) => number), shine: number) => streakTint(new THREE.LatheGeometry(p.map(([r, z]) => new THREE.Vector2(r, z)), 16).rotateX(Math.PI / 2).translate(L.x, L.y, L.z), c, shine);
+    const mirror = (q: THREE.Vector3) => {
+      const r = Math.hypot(q.x - L.x, q.y - L.y);
+      if (r > 0.047) return 0x6f746f;
+      if (r > 0.039) return 0x9db0c4;
+      if (r > 0.028) return streakMix(0x7f7a74, 0xa89c8b, (q.y - L.y) / 0.03);
+      return r < 0.004 ? 0xe6ebee : streakMix(0x9dbce0, 0xb9a48a, 0.5 + (q.y - L.y) / 0.016);
+    };
     nose.push(
-      lamp([[0.0, -0.062], [0.03, -0.055], [0.05, -0.03], [0.057, 0.01], [0.059, 0.05], [0.052, 0.056]], STREAK_GEAR, 0.8), lamp([[0.053, 0.052], [0.035, 0.056], [0, 0.058]], 0xc9d6df, 3),
+      lamp([[0.0, -0.062], [0.03, -0.055], [0.05, -0.03], [0.057, 0.01], [0.059, 0.05], [0.0525, 0.056], [0.0485, 0.053]], STREAK_GEAR, 0.8), lamp([[0.0495, 0.0515], [0.044, 0.0535], [0.036, 0.0555], [0.026, 0.057], [0.013, 0.058], [0, 0.0585]], mirror, 2.6),
       bar(n(0.04, 0.0, 0.625), n(0.108, 0.02, 0.607), 0.012, 2),
     );
   }
@@ -17007,7 +17022,8 @@ function streakGear(gh: number): Geo[] {
     const sec = (z: number, off: number) => {
       const yb = bentLine(line, z);
       const yt = gearProbe ? Math.min(-0.4, (gearProbe.column(s * 0.185, z)[0] ?? -0.6) - 0.004) : -0.6;
-      return [0, 0.5, 1].map((u) => v(s * (0.185 + [0, 0.012, -0.012][Math.round(u * 2)] + off), yt + (yb - yt) * u, z));
+      const bend = 0.05 * Math.max(0, (z - 4.3) / 0.97) ** 2;
+      return [0, 0.5, 1].map((u) => v(s * (0.185 - bend + [0, 0.012, -0.012][Math.round(u * 2)] + off), yt + (yb - yt) * u, z));
     };
     const zs = Array.from({ length: K + 1 }, (_, i) => 5.27 + ((rear - 5.27) * i) / K);
     const [a, b] = [zs.map((z) => sec(z, 0.006)), zs.map((z) => sec(z, -0.006))];

@@ -1,8 +1,100 @@
-# F-84F Thunderstreak'in kendi dikiş ve boya adımları. doku.py 'ozel' anahtarıyla çalıştırır (ADIM: bolge, dikis, boya, son, parlaklik);
+# F-84F Thunderstreak'in kendi dikiş ve boya adımları. doku.py 'ozel' anahtarıyla çalıştırır (ADIM: uv, bolge, dikis, boya, son, parlaklik);
 # değişkenler doku.py ile ortaktır. Yerler model ekseninde (m), çiftler [z, öteki]: yan yüzde y, gövdenin üstünde ve altında x, kanatta ve
 # yatay kuyrukta |x|. z burun, +x sol kanat. Panel, perçin sırası, kapak ve yazı yerleri fotoğraflardan ölçüldü.
-# Boya: 1960'ların açık grisi (FS 16473 Aircraft Grey); hava girişi dudağı, silah levhaları, hava frenleri ve kanat kökünün hücum kenarı çıplak
+# 'uv' adımı doku yerleşimini kurar. Boya: 1960'ların açık grisi (FS 16473 Aircraft Grey); hava girişi dudağı, silah levhaları, hava frenleri ve kanat kökünün hücum kenarı çıplak
 # metal; burnun üstü ve sırttaki anten levhaları siyah. Birlik, filo ve pilot işareti yoktur.
+if ADIM == 'uv':
+    # Doku yerleşimi (smart_project'ten sonra, doku.py'nin paketlemesinden önce): adalar doku eksenine tam oturur; gövde yanı ve dikey kuyruk
+    # boyuna eksenle, kanat menteşe, yatay kuyruk kiriş çizgisiyle. Yanlar dokuda 45° duruyor, yazı, dikiş ve perçin sıraları
+    # basamaklanıyordu. Başka parçanın içinde kalan yüzler küçülür; sağdaki flap, kanatçık ve yatay kuyruk soldakinin dokusunu paylaşır
+    # (üstlerinde yazı yok). Görünen yüzün pikseli 7,2 mm'den ~6,2 mm'ye iner
+    import importlib.util
+    from bpy_extras import mesh_utils
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    sp_ = importlib.util.spec_from_file_location('uv_paket', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uv_paket.py'))
+    uv_paket = importlib.util.module_from_spec(sp_)
+    sp_.loader.exec_module(uv_paket)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    sf_u = {}
+    for o in objs:
+        me = o.data
+        co, lv = np.empty(len(me.vertices) * 3), np.empty(len(me.loops), np.int32)
+        me.vertices.foreach_get('co', co)
+        me.loops.foreach_get('vertex_index', lv)
+        P = (co.reshape(-1, 3)[:, [0, 2, 1]] * [1, 1, -1])[lv].reshape(-1, 3, 3)
+        k = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+        L = np.linalg.norm(k, axis=1)
+        sf_u[o.name] = P, k / np.maximum(L, 1e-12)[:, None], L / 2
+    agac = BVHTree.FromPolygons([tuple(v) for v in sf_u['solid'][0].reshape(-1, 3)], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(sf_u['solid'][0]))])
+    isin = [Vector((math.cos(i * 2.399963) * math.sqrt(1 - h * h), h, math.sin(i * 2.399963) * math.sqrt(1 - h * h))) for i in range(48) for h in [1 - (2 * i + 1) / 48]]
+
+    def sf_acik(p, n):
+        # Yüzün dört noktasından yarım küreye ışınlar: 1,5 m içinde hiçbir yere kaçamayan yüz görünmez
+        n, en = Vector(n), 0
+        yon = [d for d in isin if d.dot(n) > 0.15]
+        for w in ((1 / 3, 1 / 3, 1 / 3), (0.8, 0.1, 0.1), (0.1, 0.8, 0.1), (0.1, 0.1, 0.8)):
+            q = Vector(p[0] * w[0] + p[1] * w[1] + p[2] * w[2]) + n * 0.004
+            en = max(en, sum(agac.ray_cast(q, d, 1.5)[0] is None for d in yon) / len(yon))
+            if en > 0.12:
+                break
+        return en
+
+    ciftler = {o.name: o.name[:-1] + 'L' for o in objs if o.name in ('j:flapR', 'j:aileronR', 'j:elevatorR')}
+    sf_uv, sf_ada, sf_sabit = {}, [], []
+    for o in objs:
+        me, (P, nn, A) = o.data, sf_u[o.name]
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers.active.data.foreach_get('uv', uv)
+        uv = uv.reshape(-1, 3, 2).astype(np.float64)
+        sf_uv[o.name] = uv
+        if o.name in ciftler:
+            continue
+        ac = np.array([sf_acik(p, n) for p, n in zip(P, nn)])
+        gizli = (ac < 0.04) * 1 + (ac < 0.12)
+        uv += (gizli * 3.0)[:, None, None] * np.array([1.0, 0.0])
+        me.uv_layers.active.data.foreach_set('uv', uv.reshape(-1).astype(np.float32))
+        me.update()
+        for ada in mesh_utils.mesh_linked_uv_islands(me):
+            ada = np.array(ada)
+            q, X, a_ = uv[ada].reshape(-1, 2), P[ada].reshape(-1, 3), A[ada] + 1e-12
+            m_, n_ = np.average(P[ada].mean(1), axis=0, weights=a_), np.average(nn[ada], axis=0, weights=a_)
+            knt = o.name.startswith(('j:flap', 'j:aileron')) or (o.name == 'solid' and abs(m_[0]) > 0.8 and abs(n_[1]) > 0.4)
+            yty = o.name.startswith('j:elevator')
+            yn = np.array([math.copysign(1, m_[0]), 0, -0.6557 if knt else -0.8378]) if knt or yty else np.array([0, 0, 1.0])
+            c_, X = q.mean(0), X - X.mean(0)
+            d = yn @ np.linalg.lstsq(X, q - c_, rcond=None)[0]
+            sap = (math.degrees(math.atan2(d[1], d[0])) + 45) % 90 - 45
+            dik_mi = a_.sum() > 0.004 and gizli[ada[0]] < 2 and (knt or yty or abs(sap) < 12 or abs(n_[0]) > 0.6)
+            ca, sa = math.cos(math.radians(-sap * dik_mi)), math.sin(math.radians(-sap * dik_mi))
+            # Az görünen yüz az piksel: kapalı kalan, kanat ve yatay kuyruk altı
+            olc_ = (1.0, 0.6, 0.2)[gizli[ada[0]]] * (0.88 if (knt or yty) and n_[1] < 0 else 1.0)
+            uv[ada] = ((q - c_) @ np.array([[ca, sa], [-sa, ca]])).reshape(-1, 3, 2) * olc_
+            sf_ada.append((o.name, ada))
+            sf_sabit.append(dik_mi)
+        print('YERLEŞİM', o.name, 'yüz', len(P), 'gizli alan', round(float(A[gizli == 2].sum()), 2), 'yarı', round(float(A[gizli == 1].sum()), 2), '/', round(float(A.sum()), 2))
+    for (ad_, ada), q in zip(sf_ada, uv_paket.paketle([sf_uv[a_][i_] for a_, i_ in sf_ada], sf_sabit)):
+        sf_uv[ad_][ada] = q
+    for sag_, sol_ in ciftler.items():
+        # Aynadaki eş yüzün köşeleri; bire bir eşi olmayan yüz en yakın yüzden alır
+        PL, PR, uvl, uvr = sf_u[sol_][0], sf_u[sag_][0] * [-1, 1, 1], sf_uv[sol_], sf_uv[sag_]
+        k_ = lambda v: tuple(np.round(v / 4e-4).astype(int).tolist())
+        dz = {tuple(sorted(k_(v) for v in PL[f])): f for f in range(len(PL))}
+        yok = 0
+        for f in range(len(PR)):
+            b_ = dz.get(tuple(sorted(k_(v) for v in PR[f])))
+            if b_ is None:
+                yok += 1
+                b_ = int(np.abs(np.sort(PL, 1) - np.sort(PR[f], 0)[None]).sum((1, 2)).argmin())
+            for t_ in range(3):
+                uvr[f, t_] = uvl[b_][np.argmin(np.linalg.norm(PL[b_] - PR[f, t_], axis=1))]
+        print('ORTAK DOKU', sag_, '=', sol_, 'yüz', len(PR), 'eşi yaklaşık', yok)
+    for o in objs:
+        o.data.uv_layers.active.data.foreach_set('uv', sf_uv[o.name].reshape(-1).astype(np.float32))
+        o.data.update()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='DESELECT')  # seçim boş: doku.py'nin kendi paketlemesi bir şey değiştirmez
+
 if ADIM == 'bolge':
     class SF:
         """Bir yüzün pikselleri, z'ye göre sıralı tek boyutlu dizilerde (4096² dizide yüzlerce işlem yerine). u = z, v = yandan y / üstten x;
@@ -48,7 +140,7 @@ if ADIM == 'bolge':
             # Perçin ya da vida başı: a boyuna, d enine uzaklık
             q = np.sqrt(a * a + d * d)
             self.h[j] = np.minimum(self.h[j], -0.00016 * RG * k * np.clip(1 - q / (r * RW), 0, 1))
-            self.p[j] = np.maximum(self.p[j], kir * np.clip(1.35 - q / (r * RW), 0, 1))
+            self.p[j] = np.maximum(self.p[j], kir * np.clip(2.7 - q / (r * RW * 0.61), 0, 1))
 
         def cizgi(self, pts, k=1.0, gen=1.0, per=0, offs=(-0.017, 0.017), vida=0, voff=(-0.02,), kir=1.0):
             for a, b in zip(pts[:-1], pts[1:]):
@@ -56,7 +148,7 @@ if ADIM == 'bolge':
                 if k:
                     self.oluk(j, seam(d, 0.0028 * gen) * m, k)
                 for o in (offs if per else ()):
-                    self.nokta(j, np.mod(al, per) - per / 2, np.where(m, d - o, 9), 0.0026, kir=kir)
+                    self.nokta(j, np.mod(al, per) - per / 2, np.where(m, d - o, 9), 0.0026, kir=0.88 * kir)
                 for o in (voff if vida else ()):
                     self.nokta(j, np.mod(al, vida) - vida / 2, np.where(m, d - o, 9), 0.0042, 1.5, kir)
 
@@ -141,12 +233,12 @@ if ADIM == 'bolge':
     def dik_(yuz, zs, a, b, p=0.036, **k):
         # Yalnız perçin: dik sıralar (çerçeveler)
         for z_ in zs:
-            c_(yuz, [(z_, a), (z_, b)], k=0, per=p, offs=(0.0,), **k)
+            c_(yuz, [(z_, a), (z_, b)], k=0, per=p, offs=(0.0,), **{'kir': 0.66, **k})
 
     def yat_(yuz, vs, a, b, p=0.04, **k):
         # Yalnız perçin: boyuna sıralar (kirişler)
         for v_ in vs:
-            c_(yuz, [(a, v_), (b, v_)], k=0, per=p, offs=(0.0,), **k)
+            c_(yuz, [(a, v_), (b, v_)], k=0, per=p, offs=(0.0,), **{'kir': 0.66, **k})
 
     def kap(yuz, sk, ton=0.0, **k):
         # Kapak: sk = ('k', z0, z1, v0, v1, köşe) | ('c', noktalar) | ('d', z, v, yarıçap); ton: levhanın açıklık farkı
@@ -156,8 +248,11 @@ if ADIM == 'bolge':
     c_('G', [(5.3, 0.5), (5.3, -0.5)], per=0.034, offs=(-0.028,))
     c_('G', [(4.77, 0.25), (4.77, -0.62)], per=0.034)
     c_('G', [(4.605, 0.2), (4.605, -0.62)], per=0.034, offs=(0.02,))
-    c_('G', [(3.48, 0.1), (3.48, -0.76)], per=0.03, offs=(-0.017, 0.017))
-    c_('G', [(3.31, 0.1), (3.31, -0.76)], per=0.03, offs=(-0.017, 0.017))
+    for z_, s_ in ((3.48, 1), (3.31, -1)):
+        c_('GR', [(z_, 0.1), (z_, -0.76)], per=0.032, offs=(-0.016, 0.016), kir=0.85)
+        c_('GL', [(z_, 0.1), (z_, -0.39)], per=0.032, offs=(-0.016, 0.016), kir=0.85)
+        c_('GL', [(z_, -0.39), (z_, -0.76)], per=0.032, offs=(-0.016 * s_,), vida=0.042, voff=(0.024 * s_,))
+    c_('YL', [(3.48, -0.39), (3.31, -0.39)], per=0.034, offs=(0.018,), vida=0.04, voff=(-0.022,))
     c_('G', [(3.28, 0.7), (3.28, 0.07)], per=0.036, offs=(-0.02, 0.02))
     c_('GL', [(3.43, 0.62), (3.6, 0.36)], per=0.036)
     c_('GR', [(3.44, 0.62), (3.44, 0.36)], per=0.036)
@@ -197,7 +292,6 @@ if ADIM == 'bolge':
     dik_('G', (4.69, 4.5, 4.41, 4.31, 4.18, 4.05, 3.9, 3.81, 3.7, 3.6), 0.17, -0.74)
     dik_('G', (4.84, 4.7, 4.56, 4.42, 4.3, 4.04, 3.92, 3.66), 0.6, 0.39)
     dik_('G', (5.02, 4.88, 4.72, 4.5, 4.34, 4.1, 3.92, 3.78, 3.62), 0.35, 0.16)
-    dik_('G', (3.455, 3.43, 3.4, 3.36, 3.335), -0.38, -0.74, 0.026)
     # Kokpit çevresi
     dik_('G', (3.12, 2.98, 2.85, 2.72, 2.6, 2.48, 2.37, 2.25, 2.15, 2.05), 0.66, 0.1)
     dik_('G', (3.2, 2.97, 2.5, 2.34), 0.06, -0.78)
@@ -208,14 +302,17 @@ if ADIM == 'bolge':
     # Kokpit arkası, yakıt deposu
     dik_('G', (1.57, 1.42, 1.23, 1.03, 0.9), 0.61, 0.1)
     yat_('Y', (0.215, 0.6), 1.76, 0.86)
-    dik_('G', (0.7, 0.62, 0.54, 0.46, 0.38, 0.3, 0.22, 0.14, 0.06, -0.02, -0.1, -0.19, -0.27, -0.35), 0.62, 0.05, 0.042)
+    dik_('GL', (0.65, 0.515, 0.356, 0.187, 0.018, -0.15, -0.31), 0.62, 0.05, 0.042)
+    dik_('GR', np.arange(0.73, -0.37, -0.039), 0.62, 0.21, 0.039, kir=0.5)
+    dik_('GR', (0.65, 0.515, 0.187, 0.018, -0.15, -0.31), 0.2, 0.05, 0.042)
     yat_('Y', (0.6, 0.215), 0.74, -0.4)
     dik_('G', (1.62, 1.44, 1.24, 1.06, 0.83, 0.6, 0.4, 0.18, -0.02, -0.2), -0.36, -0.86)
     yat_('Y', (-0.45, -0.58, -0.7), 1.74, -0.4)
     # Motor bölmesi: sık, şaşırtmalı perçin
-    for n_, z_ in enumerate(np.arange(-0.53, -1.05, -0.043)):
-        c_('G', [(z_, 0.58), (z_, 0.33 if z_ > -0.8 else 0.4)], k=0, per=0.043, offs=(0.0,), kir=0.7 if n_ % 2 else 0.95)
-    dik_('G', (-0.95, -0.99, -1.03), 0.24, -0.05, 0.04)
+    for n_, z_ in enumerate(np.arange(-0.525, -1.055, -0.0275)):
+        c_('G', [(z_, 0.58 - 0.021 * (n_ % 2)), (z_, 0.33 if z_ > -0.8 else 0.4)], k=0, per=0.042, offs=(0.0,), kir=0.66)
+    for n_, z_ in enumerate(np.arange(-0.93, -1.055, -0.0275)):
+        c_('G', [(z_, 0.26 - 0.021 * (n_ % 2)), (z_, -0.05)], k=0, per=0.042, offs=(0.0,), kir=0.66)
     dik_('G', (-1.16, -1.25, -1.34, -1.47, -1.54, -1.61), 0.57, -0.1, 0.05)
     yat_('Y', (0.5, 0.36, 0.23, -0.0), -1.44, -1.69, 0.055)
     dik_('G', (-0.65, -0.85, -1.28, -1.48), -0.46, -0.8)
@@ -233,11 +330,11 @@ if ADIM == 'bolge':
         c_('T', [(-2.5, 0.1 * s_), (-4.0, 0.1 * s_)], per=0.045)
     dik_('G', (0.62, 0.45, 0.28, 0.12, -0.05), 1.2, 0.7, 0.045)
     dik_('G', (-1.6, -1.8, -2.0, -2.2, -2.4), 0.75, 0.58, 0.045)
-    c_('T', [(-0.2, 0.42), (-0.2, -0.42)], per=0.04)
-    c_('T', [(-1.44, 0.42), (-1.44, -0.42)], per=0.04)
-    c_('T', [(-2.53, 0.3), (-2.53, -0.3)], per=0.04)
-    c_('T', [(-3.05, 0.25), (-3.05, -0.25)], per=0.04)
-    c_('T', [(-3.9, 0.2), (-3.9, -0.2)], per=0.04)
+    c_('T', [(-0.2, 0.42), (-0.2, -0.42)], per=0.04, offs=(-0.02,))
+    c_('T', [(-1.44, 0.42), (-1.44, -0.42)], per=0.04, offs=(-0.02,))
+    c_('T', [(-2.53, 0.3), (-2.53, -0.3)], per=0.04, offs=(-0.02,))
+    c_('T', [(-3.05, 0.25), (-3.05, -0.25)], per=0.04, offs=(-0.02,))
+    c_('T', [(-3.9, 0.2), (-3.9, -0.2)], per=0.04, offs=(-0.02,))
     c_('T', [(4.18, 0.4), (4.18, -0.4)], per=0.04)
     # Karın: takım kapakları kapalıyken çevreleri, boyuna dikişler (alttan)
     for s_ in (1, -1):
@@ -348,9 +445,10 @@ if ADIM == 'bolge':
     c_('F', [(-4.625, 1.223), (-4.769, 1.112)], per=0.036, offs=(-0.017,))
     c_('F', [(-4.573, 1.184), (-4.67, 1.11), (-4.743, 1.034)], per=0.036, offs=(-0.017,))
     c_('F', [(-5.625, 1.158), (-5.625, 1.05)], per=0.034, offs=(-0.017,))
-    kap('F', ('c', [(-4.37, 0.863), (-4.496, 0.999), (-4.628, 0.896), (-4.53, 0.785), (-4.46, 0.785)]), 0.05, vida=0.036)
-    kap('F', ('c', [(-4.156, 0.613), (-4.362, 0.755), (-4.47, 0.652), (-4.318, 0.497)]), 0.03, vida=0.036)
-    c_('F', [(-4.759, 0.952), (-4.59, 0.75), (-4.534, 0.731), (-4.393, 0.581), (-4.393, 0.529), (-4.322, 0.459)], vida=0.04, voff=(-0.02,))
+    kap('FL', ('c', [(-4.37, 0.863), (-4.496, 0.999), (-4.628, 0.896), (-4.53, 0.785), (-4.46, 0.785)]), 0.05, vida=0.036)
+    kap('FL', ('c', [(-4.156, 0.613), (-4.362, 0.755), (-4.47, 0.652), (-4.318, 0.497)]), 0.03, vida=0.036)
+    c_('F', [(-4.759, 0.952), (-4.59, 0.75), (-4.534, 0.731), (-4.393, 0.581)], vida=0.04, voff=(-0.02,))
+    c_('F', [(-4.393, 0.581), (-4.393, 0.529), (-4.322, 0.459)])
     c_('F', [(-4.79, 0.952), (-4.858, 0.872), (-4.919, 0.764), (-4.919, 0.67), (-4.999, 0.543), (-5.037, 0.506), (-5.074, 0.496), (-5.121, 0.506), (-5.173, 0.538),
              (-5.366, 0.712), (-5.455, 0.712), (-5.629, 0.961)], vida=0.04, voff=(-0.021, 0.021))
     c_('F', [(-4.6, 0.727), (-4.915, 0.727)], k=0, vida=0.04, voff=(0.0,))
@@ -362,9 +460,15 @@ if ADIM == 'bolge':
     c_('F', [(-5.572, 0.468), (-5.87, 0.97)], vida=0.045, voff=(-0.02, 0.02))
     c_('F', [(-5.53, 0.722), (-5.67, 0.722)], k=0, vida=0.045, voff=(0.0,))
     c_('F', [(-4.981, 0.94), (-5.037, 0.727), (-5.452, 0.851)], gen=1.7, k=1.2)
-    c_('F', [(-3.9, 0.47), (-3.9, 0.62)], per=0.04)
-    kap('FR', ('d', -4.9, 0.54, 0.035), 0.06)
-    kap('FR', ('d', -4.7, 0.52, 0.03), 0.06)
+    c_('F', [(-3.9, 0.47), (-3.9, 0.62)], per=0.04, offs=(-0.02,))
+    # Sağda kare kapaklar yok: öne kalkan levha dikişi, ona koşut perçin sıraları, iki küçük eğik kapak, yarıklı levhanın önünde dar plaka
+    c_('FR', [(-4.278, 0.474), (-3.99, 0.7)], vida=0.045, voff=(0.02,))
+    for z_, y_ in ((-4.43, 0.6), (-4.55, 0.735), (-4.635, 0.8), (-4.72, 0.9)):
+        c_('FR', [(z_, y_), (z_ + 0.42, y_ + 0.33)], k=0, per=0.036, offs=(0.0,), kir=0.7)
+    kap('FR', ('c', [(-4.799, 0.639), (-4.691, 0.607), (-4.717, 0.533), (-4.829, 0.571)]), 0.05, vida=0.036, ic=0.013)
+    kap('FR', ('c', [(-4.638, 0.592), (-4.549, 0.563), (-4.57, 0.513), (-4.658, 0.539)]), 0.05)
+    c_('FR', [(-4.99, 0.757), (-4.662, 0.747), (-4.611, 0.773)])
+    kap('FR', ('c', [(-4.873, 0.946), (-4.831, 0.946), (-4.88, 0.795), (-4.931, 0.799), (-4.915, 0.871), (-4.89, 0.884)]), 0.03, vida=0.04)
     # Kanat (yerler üstten fotoğraftan; altında aynı kirişler ve kaburgalar). Ön kiriş çift çizgi, arka kiriş spoyler şeridinin önünden geçer
     SF_ONK = [(0.88, 1.56), (0.72, 1.76), (0.497, 2.0), (0.262, 2.28), (0.062, 2.506), (-0.174, 2.8), (-0.479, 3.176), (-0.844, 3.518), (-1.044, 3.753), (-1.4, 4.138), (-1.692, 4.5),
               (-2.108, 4.969)]
@@ -588,6 +692,7 @@ if ADIM == 'son':
     y_al = np.interp(z2, [-5.5, -4.2, -1.7, -0.4, 0.8, 1.78, 3.4, 5.3], [-0.35, -0.39, -0.45, -0.42, -0.36, -0.31, -0.38, -0.45])
     iy_ = (y2 > y_es).astype(np.int64) + (y2 > y_or) + (y2 > y_al)
     h_g = hash3(iz_ + 11, iy_ + 3, sf_yan.astype(np.int64) * (iy_ != 0) * (iy_ != 3) + 5)
+    h_g = np.where(z2 < -5.49, 0.05, h_g).astype(np.float32)
     # Kanat ve yatay kuyruk: hücum kenarı, kirişler arası, dümenler; açıklıkta birkaç levha
     d_on = z2 - np.interp(A2, [0.6] + [p_[1] for p_ in SF_ONK], [0.88] + [p_[0] for p_ in SF_ONK])
     d_ar = z2 - np.interp(A2, [0.6] + [p_[1] for p_ in SF_ARK + SF_ARD], [-0.12] + [p_[0] for p_ in SF_ARK + SF_ARD])
@@ -597,14 +702,22 @@ if ADIM == 'son':
     ix_ = np.where(ik_ == 2, (A2 > 1.03 + 0.406 * (z2 + 0.36)).astype(np.int64) + (A2 > 0.86) + (s_ku > 2.62) + (s_ku > 3.518) + (s_ku > 5.92), np.where(
         ik_ == 3, np.searchsorted([0.76, 1.72, 2.42, 2.95, 3.72, 4.58], A2), np.where(ik_ == 1, (A2 > 0.86).astype(np.int64) + (s_ku > 3.518), np.searchsorted([0.7, 2.65], A2))))
     h_k = hash3(ix_ + 21, ik_ + 7, sf_yan.astype(np.int64) + 2 * (ny2 > 0))
-    d_yk = (np.interp(A2, [0.15, 2.16], [-4.79, -6.478]) - z2) / 1.165
-    h_y = hash3(np.floor(A2 / 0.42 + 3 * d_yk).astype(np.int64), (d_yk > 0.55).astype(np.int64) + (d_yk > 0.12), sf_yan.astype(np.int64) + 2 * (ny2 > 0))
+    # Yatay kuyruk: hücum kenarı, kirişler arası (dışta bir ek), arkada kaburgalar arası, uç
+    z_yk = -4.96 - 0.8378 * (A2 - 0.18)
+    s_yk = A2 - 0.838 * z2  # kirişe dik kaburga boyunca sabit
+    iy_k = np.where(A2 > 2.03, 1, np.where(z2 > z_yk, 2, np.where(z2 > z_yk - 0.5, 3 + (s_yk > 6.728), 5 + np.searchsorted([4.449 + 1.702 * q_ for q_ in (0.43, 0.68, 0.84, 1.12, 1.4, 1.73)], s_yk))))
+    yz_h = sf_yan.astype(np.int64) + 2 * (ny2 > 0)
+    h_y = 0.5 + 0.6 * (hash3(iy_k + 51, iy_k * 0 + 3, yz_h) - 0.5)
     d_k1 = z2 - np.interp(y2, [0.9, 1.37, 2.71], [-4.78, -5.2, -6.42])
     d_k2 = z2 - np.interp(y2, [0.45, 1.1, 2.65], [-5.5, -5.96, -6.78])
-    h_d = hash3((d_k1 > 0).astype(np.int64) + (d_k2 > 0) + 40, np.floor(y2 / 0.62 + 0.4 * z2).astype(np.int64), sf_yan.astype(np.int64))
-    h_ = np.where(kan2, h_k, np.where(yat2, h_y, np.where(dik2, h_d, h_g)))
+    # Dikey kuyruk: hücum kenarı mavimsi, kirişler arası açık, dümen koyuca
+    d_du = (z2 + 5.86 + 0.5 * (y2 - 0.5)) < 0
+    h_d = np.where(d_k1 > 0, 0.22, np.where(d_k2 > 0, 0.72, np.where(d_du, -0.12, 0.55))).astype(np.float32)
+    h_ = np.where(kan2, 0.5 + 0.75 * (h_k - 0.5), np.where(yat2, h_y, np.where(dik2, h_d, h_g)))
+    # Levhanın sıcak ya da soğuk kayması
+    hu_ = np.where(kan2, hash3(ix_ + 61, ik_ + 9, yz_h), np.where(yat2, hash3(iy_k + 71, iy_k * 0 + 5, yz_h), np.where(dik2, np.where((d_k1 > 0) | d_du, 0.14, 0.62), np.where(z2 < -5.49, 0.25, hash3(iz_, iy_ + 9, sf_yan.astype(np.int64))))))
     col3 = GRI * ((1 + 0.12 * n_ge) * (1 + 0.15 * (h_ - 0.5)))[..., None]
-    col3 = col3 * (1 + n_ta[..., None] * np.array([0.05, 0.008, -0.055], np.float32)) * (1 + 0.05 * (hash3(iz_, iy_ + 9, ik_)[..., None] - 0.5) * np.array([1, 0, -1], np.float32) * 2)
+    col3 = col3 * (1 + n_ta[..., None] * np.array([0.05, 0.008, -0.055], np.float32)) * (1 + np.where(kan2 | yat2, 0.03, 0.1)[..., None] * (hu_[..., None] - 0.5) * np.array([1, 0, -1], np.float32))
     K = col3.reshape(-1, 3).astype(np.float32)
     del col3
     # Kapaklar kendi tonunda (sonradan boyanmış, değiştirilmiş levha)
@@ -627,8 +740,8 @@ if ADIM == 'son':
         r_ = np.stack([lin(c__) for c__ in renkler])
         return np.stack([np.interp(q, yerler, r_[:, k_]) for k_ in range(3)], -1)
 
-    mt_ = yansi(g_, [-0.7, -0.1, 0.15, 0.5, 0.85], [0x62574E, 0x9C9189, 0xA8A2A0, 0x808CA3, 0x6E80A2])
-    mt_ = (mt_ * (1 + 0.20 * (fbm(x2 * 5, y2 * 26, z2 * 5, 3) - 0.5) + 0.14 * (n_or - 0.5))[..., None]).reshape(-1, 3).astype(np.float32)
+    mt_ = yansi(g_, [-0.7, -0.1, 0.15, 0.5, 0.85], [0x62574E, 0x9C9189, 0xA8A39F, 0x8A9097, 0x778591])
+    mt_ = (mt_ * (1 + 0.26 * (fbm(x2 * 5, y2 * 26, z2 * 5, 3) - 0.5) + 0.14 * (n_or - 0.5))[..., None]).reshape(-1, 3).astype(np.float32)
 
     def metal_(yuz, sk, koyu=1.0, yum=0.004):
         for ad_ in sf_yuz(yuz):
@@ -643,11 +756,14 @@ if ADIM == 'son':
     m_ = orta(5.3 - zf) * orta(0.045 - yf, 0.006) * govf
     K = K * (1 - m_[:, None]) + mt_ * m_[:, None]
     metal2 = np.maximum(metal2, m_)
-    metal_('Y', ('c', SF_SILAH), 0.74)
-    metal_('K', ('c', SF_KOK), np.array([0.69, 0.64, 0.60], np.float32))
+    # Metalle boyanın sınırı: ince koyu dikiş
+    m_ = orta(np.abs(yf - 0.043) - 0.0012, 0.003) * orta(5.3 - zf) * govf
+    K *= (1 - 0.5 * m_)[:, None]
+    metal_('Y', ('c', SF_SILAH), 0.78)
+    metal_('K', ('c', SF_KOK), np.array([0.70, 0.66, 0.58], np.float32))
     for ad_ in ('KL', 'KR'):
         j, sd, _, _ = Y2[ad_].sekil(('c', SF_KOK))
-        K[Y2[ad_].i[j]] *= (1 + orta(sd) * (np.interp(Y2[ad_].v[j], [-0.29, -0.16, -0.04, 0.08], [0.78, 0.92, 1.16, 1.06]) - 1))[:, None]
+        K[Y2[ad_].i[j]] *= (1 + orta(sd) * (np.interp(Y2[ad_].v[j] + 0.05 * (f_(n_or)[Y2[ad_].i[j]] - 0.5), [-0.29, -0.18, -0.06, 0.07], [0.62, 0.84, 1.10, 1.30]) - 1))[:, None]
     # Kanat kökünün hücum kenarı kaplaması
     m_ = orta(1.97 - zf, 0.005) * orta(Af - 0.87, 0.005) * orta(0.60 - Af, 0.006) * (yf < 0.0) * (f_(kan2) | govf) * (zf < 2.45)
     # Üstü gökten koyu mavi, altı yerden aydınlanır (yoksa gölgede simsiyah kalıyor)
@@ -655,24 +771,39 @@ if ADIM == 'son':
     metal2 = np.maximum(metal2, m_)
     # Hava frenleri: kendi kaplaması metal, üstü mavi, altı kahve
     fr_ = f_(down(sf_fren.astype(np.float32))) * orta(np.abs(zf + 2.14) - 0.42)
-    frr = yansi(yf + 0.05 * f_(n_ta), [-0.38, -0.12, 0.05, 0.3], [0x776C63, 0x9A938B, 0x98999C, 0x74839C])
+    frr = yansi(yf + 0.05 * f_(n_ta), [-0.38, -0.2, 0.0, 0.12, 0.22, 0.31], [0x776B5F, 0x8F8375, 0xC2BCB4, 0xB3B2B2, 0x7F8CA0, 0x65758E])
     frr = frr * (1 + 0.22 * (f_(n_in) - 0.5) + 0.16 * (f_(n_or) - 0.5))[:, None]
     K = K * (1 - fr_[:, None]) + frr * fr_[:, None]
     metal2 = np.maximum(metal2, fr_)
+    SF_FRV = [(-1.823, 0.27), (-1.928, 0.27), (-2.028, 0.265), (-2.132, 0.265), (-2.232, 0.26), (-2.332, 0.26), (-2.432, 0.255), (-2.528, 0.255), (-1.845, 0.166), (-1.932, 0.166), (-2.041, 0.166),
+              (-2.171, 0.166), (-2.406, 0.166), (-2.528, 0.166), (-2.319, 0.118), (-1.85, 0.083), (-2.015, 0.031), (-2.054, 0.066), (-2.419, 0.066), (-2.528, 0.066), (-1.858, 0.009), (-2.11, 0.001),
+              (-2.167, 0.018), (-2.215, 0.001), (-2.315, -0.021), (-2.363, 0.009), (-1.967, -0.047), (-2.054, -0.047), (-2.132, -0.047), (-2.237, -0.047), (-2.415, -0.047), (-2.523, -0.047),
+              (-1.863, -0.073), (-1.867, -0.152), (-1.971, -0.13), (-2.232, -0.13), (-2.315, -0.091), (-2.315, -0.16), (-2.406, -0.125), (-2.502, -0.152), (-1.863, -0.225), (-1.95, -0.225),
+              (-2.041, -0.225), (-2.137, -0.212), (-2.25, -0.204), (-2.432, -0.208), (-2.523, -0.199), (-2.11, -0.26), (-2.21, -0.256), (-2.315, -0.256), (-2.402, -0.252), (-2.467, -0.256),
+              (-1.937, -0.291), (-2.163, -0.295), (-2.437, -0.308), (-2.523, -0.308)]
+    for z0_, y0_ in SF_FRV:
+        for ad_ in ('YL', 'YR'):
+            j, sd, _, _ = Y2[ad_].daire(z0_, y0_, 0.0062, 0.03)
+            i = Y2[ad_].i[j]
+            K[i] *= (1 - 0.26 * np.clip(1 - sd / 0.018, 0, 1) * fr_[i])[:, None]
+            bas(Y2[ad_], j, orta(sd, 0.004) * fr_[i], lin(0x54504C), 0.75)
     # Kuyruk borusunun kaplaması: ısı görmüş çıplak metal. Üstte mavi, arka uçta mor, altta kahve; boyuna dalgalı bantlar ve is
     rb_ = np.hypot(xf, yf - 0.03)
     is_ = orta(zf + 5.492, 0.003) * govf * (rb_ < np.where(zf > -5.605, 0.376, 0.353)) * (1 - orta(np.maximum(-5.63 - zf + 0.25 * (yf - 0.27), 0.27 - yf), 0.003))
     sy_ = (yf - 0.03) / np.maximum(rb_, 0.1) + 0.12 * f_(n_ta)
-    bo_ = yansi(sy_, [-0.8, -0.15, 0.25, 0.62, 0.95], [0x776A5F, 0x94857A, 0x9A8F89, 0x7D829A, 0x727B98])
+    bo_ = yansi(sy_, [-0.9, -0.5, -0.1, 0.2, 0.5, 0.75, 0.97], [0xA99880, 0x94836F, 0x786A5D, 0x928C86, 0x8590A0, 0x748599, 0x5E728A])
     # Isı bantları: ortada açık bej, arka uçta mor; boyuna dalgalı şeritler
     bo_ *= (1 + 0.16 * np.exp(-((zf + 5.78) / 0.07) ** 2) - 0.10 * np.exp(-((zf + 5.68) / 0.035) ** 2))[:, None]
-    mo_ = (np.clip((-5.86 - zf) / 0.14, 0, 1) * np.clip((sy_ + 0.5) / 0.9, 0, 1) * 0.42)[:, None]
-    bo_ = bo_ * (1 - mo_) + lin(0x7B7690) * mo_
+    mo_ = (np.clip((-5.86 - zf) / 0.14, 0, 1) * np.clip((sy_ + 0.5) / 0.9, 0, 1) * 0.36)[:, None]
+    bo_ = bo_ * (1 - mo_) + lin(0x837C8E) * mo_
     b1_ = f_(fbm(z2 * 34, (y2 - 0.03) * 1.3 + 4 * sf_yan, z2 * 0 + 1, 3))
     bo_ = bo_ * (0.92 + 0.55 * (b1_ - 0.45) + 0.18 * (f_(n_or) - 0.5))[:, None]
     # İs: yanda delikler hizasında koyu duman, arka uçta ve üstte yer yer
-    bo_ *= (1 - 0.36 * np.exp(-((yf + 0.02) / 0.075) ** 2) * np.clip((zf + 5.98) / 0.2, 0, 1) * (0.55 + 0.7 * f_(n_or)))[:, None]
+    bo_ *= (1 - 0.42 * np.exp(-((yf + 0.02) / 0.085) ** 2) * np.clip((zf + 5.98) / 0.2, 0, 1) * (0.55 + 0.7 * f_(n_or)))[:, None]
     bo_ *= (1 - 0.30 * np.clip((-5.97 - zf) / 0.09, 0, 1) * (0.5 + 0.9 * f_(n_or)))[:, None]
+    # Ağzın kenarı isten simsiyah
+    ag_ = np.clip((-6.052 - zf) / 0.008, 0, 1)[:, None]
+    bo_ = bo_ * (1 - 0.85 * ag_) + lin(0x1C1A19) * 0.85 * ag_
     K = K * (1 - is_[:, None]) + bo_ * is_[:, None]
     metal2 = np.maximum(metal2, 0.85 * is_)
     # Karın çıkıntısının arka ucu: sıcaktan pembemsi kahve
@@ -690,13 +821,24 @@ if ADIM == 'son':
         K[i] = K[i] * (1 - m[:, None]) + si_[i] * m[:, None]
         siyah2[i] = np.maximum(siyah2[i], m)
 
-    hw_ = np.interp(zf, [3.4, 3.46, 3.6, 4.05, 4.6, 5.0, 5.14, 5.3, 5.5], [0.334, 0.326, 0.306, 0.292, 0.275, 0.236, 0.218, 0.193, 0.155])
+    hw_ = np.interp(zf, [3.4, 3.5, 3.75, 4.05, 4.4, 4.8, 5.1, 5.3, 5.45, 5.52], [0.324, 0.314, 0.294, 0.272, 0.244, 0.206, 0.177, 0.157, 0.143, 0.136])
     siyah_(orta(Af - hw_ - 0.004 * (f_(n_in) - 0.5)) * orta(3.42 - zf) * (nyf > 0.1) * (yf > 0.3) * govf)
     for ad_ in ('GL', 'GR'):
         for sk_ in (('c', [(3.47, 0.72), (3.47, 0.654), (3.0, 0.664), (2.68, 0.688), (3.0, 0.7), (3.41, 0.712)]),
                     ('c', [(-0.2, 1.4), (-0.2, 0.637), (-0.47, 0.626), (-0.47, 1.4)]), ('c', [(-0.503, 1.4), (-0.503, 0.624), (-1.0, 0.606), (-1.44, 0.584), (-1.44, 1.4)])):
             j, sd, _, _ = Y2[ad_].sekil(sk_)
             siyah_(orta(sd), Y2[ad_].i[j])
+    for z0_, x0_, z1_, x1_, h_c, g_c in ((4.352, 0.026, 4.324, 0.076, 0.0028, 0.9), (4.324, 0.076, 4.372, 0.103, 0.0021, 0.8), (4.884, -0.163, 4.908, -0.136, 0.0024, 0.8), (4.92, -0.132, 4.992, -0.108, 0.0016, 0.6),
+                                         (4.844, -0.193, 4.852, -0.177, 0.0017, 0.6), (4.928, -0.091, 4.924, -0.073, 0.0016, 0.55), (4.44, -0.209, 4.456, -0.194, 0.0016, 0.55), (4.992, -0.07, 4.984, -0.058, 0.0016, 0.55),
+                                         (5.088, -0.125, 5.092, -0.088, 0.0016, 0.6), (5.092, -0.064, 5.088, -0.04, 0.0014, 0.55), (5.088, -0.18, 5.108, -0.148, 0.0014, 0.6), (5.044, 0.026, 5.072, 0.069, 0.0016, 0.6),
+                                         (5.072, 0.069, 5.088, 0.112, 0.0021, 0.7), (5.104, 0.046, 5.128, 0.088, 0.0014, 0.5), (5.128, 0.118, 5.14, 0.13, 0.0021, 0.6), (5.108, 0.149, 5.124, 0.164, 0.0021, 0.6),
+                                         (5.272, -0.028, 5.264, -0.005, 0.0016, 0.6), (5.32, 0.011, 5.324, 0.046, 0.0033, 0.95), (5.24, -0.109, 5.252, -0.091, 0.0016, 0.5), (5.24, -0.145, 5.248, -0.135, 0.0017, 0.5),
+                                         (5.364, -0.159, 5.36, -0.121, 0.0028, 0.85), (5.36, -0.121, 5.344, -0.096, 0.0017, 0.7), (5.404, -0.042, 5.404, 0.004, 0.0014, 0.55), (5.412, 0.004, 5.424, 0.016, 0.0017, 0.6),
+                                         (5.224, 0.113, 5.224, 0.127, 0.0017, 0.55), (5.45, 0.085, 5.468, 0.1, 0.0022, 0.6), (5.43, 0.118, 5.442, 0.132, 0.0022, 0.6), (5.45, -0.028, 5.458, -0.018, 0.0022, 0.55),
+                                         (4.676, -0.057, 4.684, -0.05, 0.0031, 0.6), (4.976, 0.124, 4.98, 0.134, 0.0017, 0.55), (5.22, -0.012, 5.24, -0.007, 0.0021, 0.55), (5.064, -0.138, 5.052, -0.13, 0.0017, 0.5),
+                                         (5.26, -0.076, 5.276, -0.066, 0.0016, 0.45), (5.108, -0.13, 5.108, -0.118, 0.0016, 0.45), (4.532, -0.212, 4.544, -0.2, 0.0017, 0.5), (4.448, -0.222, 4.46, -0.211, 0.0017, 0.5)):
+        j, d_, _, m = Y2['T'].dogru((z0_, x0_), (z1_, x1_), pay=0.02)
+        bas(Y2['T'], j, orta(np.abs(d_) - h_c) * m, lin(0xB6AC9A), g_c)
     # Dikey kuyruğun yalıtkan başlığı krem; hücum kenarında siyah koruma şeridi
     ba_ = orta(2.552 - yf, 0.002) * f_(dik2)
     K = K * (1 - ba_[:, None]) + lin(0xCAC5B8) * (1 + 0.12 * (f_(n_or) - 0.5) + 0.10 * f_(n_ge))[:, None] * ba_[:, None]
@@ -705,14 +847,19 @@ if ADIM == 'son':
     siyah_(np.maximum(orta(zi_ - zf), orta(yi_ - yf) * (zf > -6.86)) * ba_)
     doldur('F', ('c', [(-7.1, 2.628), (-7.31, 2.66), (-7.31, 2.6)]), lin(0x9F9788), 0.5, 0.01)
     # Anten levhasındaki hava alma yarığı
-    doldur('Y', ('c', [(-0.56, 0.675), (-0.78, 0.705), (-0.78, 0.655)]), lin(0x0C0C0D))
+    SF_YAR = np.zeros(TEX * TEX, np.float32)
+    for ad_ in ('YL', 'YR'):
+        j, sd, _, _ = Y2[ad_].cokgen([(-0.56, 0.675), (-0.78, 0.705), (-0.78, 0.655)])
+        bas(Y2[ad_], j, orta(sd), lin(0x15110D))
+        SF_YAR[Y2[ad_].i[j]] = np.maximum(SF_YAR[Y2[ad_].i[j]], orta(sd))
+    SF_YAR = SF_YAR.reshape(TEX, TEX)
 
     # ---- Kırmızı ve sarı işaretler, uyarılar (birlik işareti yok)
-    KIRMIZI, SARI, KREM, YAZI = lin(0xAE2A2B), lin(0xCBA236), lin(0xD6D3C4), lin(0x2C2A27)
+    KIRMIZI, SARI, KREM, YAZI = lin(0xAA2524), lin(0xD1A42A), lin(0xD6D3C4), lin(0x2D2924)
     serit('G', [(0.8, 1.35), (0.8, 0.088)], 0.05, KIRMIZI, 0.96)
     serit('G', [(-1.4, 0.59), (-1.4, -0.12)], 0.05, KIRMIZI, 0.96)
     for yz_, sk_ in SF_SARI:
-        cerceve(yz_, sk_, 0.017, SARI, 0.95, -0.004)
+        cerceve(yz_, sk_, 0.023, SARI, 0.96, -0.009)
     oval = ('k', 4.09, 4.24, -0.545, -0.3, 0.07)
     cerceve('Y', oval, 0.016, KIRMIZI, 0.95)
     kap_ic = ('k', 4.13, 4.2, -0.47, -0.37, 0.008)
@@ -736,7 +883,7 @@ if ADIM == 'son':
     satir('YL', 4.02, 4.16, 0.243, 0.018, YAZI, 25)
     satir('YL', 4.86, 5.1, -0.33, 0.016, YAZI, 26)
     # Uyarı üçgenleri
-    for ad_, (cz_, cy0, cy1, yg_) in (('YL', (1.96, 0.43, 0.27, 0.11)), ('YR', (2.65, 0.585, 0.435, 0.105))):
+    for ad_, (cz_, cy0, cy1, yg_) in (('YL', (1.96, 0.435, 0.265, 0.12)), ('YR', (2.65, 0.59, 0.43, 0.125))):
         uc = [(cz_ + yg_, cy0), (cz_ - yg_, cy0), (cz_, cy1)]
         doldur(ad_, ('c', uc), KREM)
         ic_ = 0.014
@@ -774,8 +921,8 @@ if ADIM == 'son':
     yazi_('YL', 'f84f_usaf', 3.879, -0.042, 0.28, YAZI, 0.92, 2.64)
     yazi_('YR', 'f84f_usaf', 3.772, -0.017, 0.28, YAZI, 0.92, 2.64)
     yazi_('Y', 'f84f_fs642', -4.862, 0.066, 0.31, YAZI, 0.92, 1.225)
-    yazi_('Y', 'f84f_jet', -5.13, -0.245, 0.046, KIRMIZI, 0.95, 0.63)
-    yazi_('F', 'f84f_seri', -5.835, 1.47, 0.22, KREM, 0.88, 1.05)
+    yazi_('Y', 'f84f_jet', -5.13, -0.245, 0.048, lin(0xC02A26), 0.97, 0.63)
+    yazi_('F', 'f84f_seri', -5.835, 1.47, 0.22, lin(0xEDE8D8), 0.97, 1.05)
     # Kanat üstü: basılmaz işareti (sol), uçlarda küçük uyarılar; spoyler ızgarası (iki sıra oval delik)
     sol_ = Y2['WU']
     sl_ = xf[sol_.i] > 0
@@ -799,17 +946,19 @@ if ADIM == 'son':
     d_sp = zf - np.interp(Af, [p_[1] for p_ in SF_SPO], [p_[0] for p_ in SF_SPO])
     bn_ = np.clip(d_sp / 0.012, 0, 1) * np.clip((0.085 - d_sp) / 0.04, 0, 1) * (Af > 0.95) * (Af < 2.7) * (nyf > 0.3) * f_(kan2)
     K *= 1 - (1 - np.array([0.86, 0.79, 0.71], np.float32)) * (bn_ * (0.5 + 0.8 * f_(n_or)))[:, None]
-    dk = np.clip(cv * 1.6, 0, 1) * (0.66 + 0.4 * f_(n_or))
-    K = K * (1 - 0.6 * dk[:, None]) + lin(0x3B332A) * 0.35 * dk[:, None]
-    pr = np.clip(f_(P2) * 1.5, 0, 1) * (0.55 + 0.6 * f_(n_or))
-    K = K * (1 - 0.72 * pr[:, None]) + lin(0x35302A) * 0.34 * pr[:, None]
+    dk = np.clip(cv * 1.75, 0, 1) * (0.7 + 0.4 * f_(n_or))
+    K = K * (1 - 0.74 * dk[:, None]) + lin(0x3B332A) * 0.34 * dk[:, None]
+    ph_ = np.clip(f_(bula(P2, 4)) * 3.2, 0, 1) * yum_((f_(fbm(x2 * 6 + 2, y2 * 6, z2 * 6, 3)) - 0.40) / 0.22) * np.where(f_(kan2 | yat2), 1.0, 0.5) * (1 - siyah2) * (1 - 0.6 * metal2)
+    K *= 1 - (1 - np.array([0.80, 0.745, 0.67], np.float32)) * (0.75 * ph_)[:, None]
+    pr = np.clip(f_(P2) * 1.2, 0, 1) * (0.66 + 0.55 * f_(n_or))
+    K = K * (1 - 0.84 * pr[:, None]) + lin(0x35302A) * 0.34 * pr[:, None]
     # Yağmur izleri: yanlarda yukarıdan aşağı ince, kısa çizgiler; yer yer yoğun, çoğu yerde yok
     yn = np.clip(np.abs(nxf) * 1.5 - 0.35, 0, 1) * (govf | f_(dik2)) * (1 - 0.6 * siyah2) * (1 - 0.85 * metal2)
     s1 = f_(fbm(z2 * 25, y2 * 3.6 + 5 * sf_yan, z2 * 0 + 3, 3))
     s2 = f_(fbm(z2 * 58, y2 * 6.5 + 9 * sf_yan, z2 * 0 + 7, 2))
     yg_ = yum_((f_(fbm(z2 * 1.4 + 7, y2 * 1.9 + 3 * sf_yan, z2 * 0 + 2, 3)) - 0.42) / 0.26)
     iz1 = (np.clip((s1 - 0.5) / 0.22, 0, 1) * 0.6 + np.clip((s2 - 0.55) / 0.2, 0, 1) * 0.4) * (0.18 + 0.82 * yg_)
-    K *= 1 - (1 - np.array([0.86, 0.835, 0.80], np.float32)) * (iz1 * yn)[:, None]
+    K *= 1 - (1 - np.array([0.86, 0.835, 0.80], np.float32)) * (0.78 * iz1 * yn)[:, None]
     K *= (1 + 0.035 * np.clip((0.46 - s1) / 0.2, 0, 1) * yn)[:, None]
     # Soluk lekeler: boyanın yamalı matlaşması (birkaç santimden avuç içi kadar)
     lk_ = f_(fbm(x2 * 7.5 + 3, y2 * 7.5, z2 * 6 + 8, 4))
@@ -877,4 +1026,5 @@ if ADIM == 'parlaklik':
     spec = spec * (1 - 0.45 * SF_KIR)
     spec = spec * (1 - SF_MET) + (0.56 + 0.3 * (n_or - 0.5)) * SF_MET
     spec = spec * (1 - SF_SIY) + (0.12 + 0.12 * (n_or - 0.5)) * SF_SIY
-    spec = spec * (1 - 0.35 * np.clip(P2 * 1.5, 0, 1)) + 0.15 * SF_DOK
+    spec = spec * (1 - 0.35 * np.clip(P2, 0, 1)) + 0.15 * SF_DOK
+    spec = spec * (1 - 0.9 * SF_YAR)
