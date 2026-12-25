@@ -37,6 +37,7 @@ import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { MissileViews } from './missiles';
+import { VaporCones, vaporAmount } from './transonic';
 import { Clouds } from './clouds';
 import { Snowfall } from './snowfall';
 import { smoothstep } from '../core/math';
@@ -155,6 +156,8 @@ const FINE_PX = 10;
 const LOD_PX = 45;
 /** Art yakıcı alevinde ışın başına en çok adım (nozzle.ts; ekranda küçük uçakta kendiliğinden azalır). */
 const FLAME_STEPS = { low: 10, medium: 16, high: 26, ultra: 40 } as const;
+/** Buhar konisinin ışın adımları (yarı başına). */
+const VAPOR_STEPS = { low: 9, medium: 14, high: 24, ultra: 36 } as const;
 const _noz: NozzleState = { open: 0, flame: 0, spool: 0, mach: 0, sigma: 1, time: 0, night: 0 };
 
 /** Kurulacak yolun önizlemesi: b yoksa yalnız başlangıç işareti. */
@@ -374,6 +377,8 @@ export class GameRenderer {
   private rockets = new RocketViews();
   /** Güdümlü füzeler: gövde, motor alevi ve duman (missiles.ts). */
   private missiles = new MissileViews();
+  /** Ses duvarındaki buhar konileri (transonic.ts). */
+  private vapor = new VaporCones();
   private debris = new Debris();
   /** Atılmış kalkış roketleri: paraşütle süzülerek düşer (yalnız görüntü). */
   private ratoDrops: { g: THREE.Group; vel: THREE.Vector3; t: number }[] = [];
@@ -446,7 +451,7 @@ export class GameRenderer {
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
-    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.festFx.group);
+    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.vapor.group, this.festFx.group);
     // İnşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts)
     const rising = archMaterial();
     setArchCut(rising, 0);
@@ -1584,6 +1589,7 @@ export class GameRenderer {
     parkedLooks.stamp = festKey;
 
     this.contrails.begin();
+    this.vapor.begin();
     // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
     // sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür aynı karede ~0,9 sn donduruyordu)
     let built = false;
@@ -1685,6 +1691,10 @@ export class GameRenderer {
         v.model.rig.group.visible = !v.broken;
         v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
       }
+      if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {
+        const { k, g: grow } = vaporAmount(ac.speed / soundSpeed(ac.pos.y), ac.pos.y, v.ip.x, v.ip.z);
+        if (k > 0.01) this.vapor.add(v.ip, v.iq, ac.spec.span * 0.5 * ms, k, grow, ac.id, w.time, this.atmosphere, Math.max(6, Math.min(VAPOR_STEPS[settings.graphics.quality], px * 0.3)));
+      }
       v.shadow.visible = m.shadows && v.visible && !ac.onGround;
       v.shadow.position.set(v.ip.x, g + 1, v.ip.z);
       v.shadow.scale.setScalar(scale * (ac.santa ? 6 : ac.spec.span) * 0.4);
@@ -1739,6 +1749,7 @@ export class GameRenderer {
         this.views.delete(id);
       }
     }
+    this.vapor.end();
     this.contrails.mesh.visible = m.effects;
     if (m.effects) this.contrails.end(this.camera, w.time);
     const dg = this.dropLines.geometry;
