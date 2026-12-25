@@ -189,13 +189,14 @@ export class VaporCones {
     c.group.position.copy(pos);
     c.group.quaternion.copy(quat);
     c.group.scale.setScalar(half);
-    c.u.uK.value.set(k, g, time % 300, (seed * 7.31) % 50);
+    // Gece ay ışığında buğu soluk ve mavimsi: beyaz bırakılınca lacivert göğün önünde sarı bir perde gibi duruyordu
+    const nt = atmo.night;
+    c.u.uK.value.set(k * (1 - 0.45 * nt), g, time % 300, (seed * 7.31) % 50);
     c.u.uSteps.value = steps;
     c.u.uSunL.value.copy(atmo.lightDir).applyQuaternion(_q.copy(quat).invert());
     const sky = atmo.skyLight ** 2;
-    const nt = atmo.night;
-    c.u.uLit.value.setRGB(1, 1, 0.995).multiplyScalar(sky * (1 - 0.4 * atmo.glow)).add(_c.copy(atmo.cloudGlow).multiplyScalar(1.15 * (1 - nt)));
-    c.u.uShade.value.setRGB(0.62, 0.68, 0.78).multiplyScalar(sky).add(_c.copy(atmo.cloudGlow).multiplyScalar(0.3 * (1 - nt)));
+    c.u.uLit.value.setRGB(1 - 0.56 * nt, 1 - 0.4 * nt, 0.995).multiplyScalar(sky * (1 - 0.4 * atmo.glow)).add(_c.copy(atmo.cloudGlow).multiplyScalar(1.15 * (1 - nt)));
+    c.u.uShade.value.setRGB(0.62 - 0.36 * nt, 0.68 - 0.28 * nt, 0.78).multiplyScalar(sky).add(_c.copy(atmo.cloudGlow).multiplyScalar(0.3 * (1 - nt)));
   }
 
   end(): void {
