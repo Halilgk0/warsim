@@ -18808,6 +18808,9 @@ function cruMir(g: Geo): Geo {
 const cruTint = (g: Geo, color: number | ((p: THREE.Vector3) => number), shine = 0.25): Geo =>
   tag(painted(g, typeof color === 'number' ? () => color : color, shine), 'dark');
 
+/** Düşük kalitede doku yok: dokuda kara, kırmızı ya da çıplak metal olan yer orada köşe renginden. */
+const cruLow = (g: Geo, color: number | ((p: THREE.Vector3) => number), shine = 0.25): Geo => (DETAIL ? g : cruTint(g, color, shine));
+
 /** Gövdenin yüzeyi: kesitte merkezden (0, cy) uzaklık r(z, a); a −π/2 karın, 0 yan (+x), π/2 sırt. */
 class CruHull {
   private readonly h = new CruTab(CRU_HULL);
@@ -19029,7 +19032,7 @@ function cruBody(H: CruHull): Geo[] {
   const Z = DETAIL
     ? [7.05, 6.96, 6.82, 6.66, 6.5, 6.3, 6.075, 5.88, 5.64, 5.4, 5.1, 4.8, 4.48, 4.1, 3.67, 3.24, 2.86, 2.29, 1.9, 1.42, 0.94, 0.4, -0.1, -0.6, -1.1, -1.63, -2.1, -2.6, -3.05,
       -3.5, -3.9, -4.3, -4.75, -5.18, -5.55, -5.9, -6.2, -6.45, -6.6, -6.7]
-    : [7.05, 6.96, 6.075, 5.4, 4.48, 3.67, 2.86, 2.29, 0.94, -0.6, -2.1, -3.5, -4.75, -5.7, -6.3, -6.7];
+    : [7.05, 6.96, 6.075, 5.4, 4.48, 3.67, 2.86, 2.29, 0.94, -0.6, -2.1, -3.5, -4.75, -5.33, -6.05, -6.7];
   const KEY = DETAIL ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 4, 5, 6, 7];
   const SEG = DETAIL ? [2, 4, 1, 1, 1, 3, 5] : [1, 1, 1, 1, 1, 2];
   const J = (q: number) => SEG.slice(0, KEY.indexOf(q)).reduce((s, v) => s + v, 0);
@@ -19046,7 +19049,10 @@ function cruBody(H: CruHull): Geo[] {
   const jB = J(1);
   const guns = (i: number, j: number) => DETAIL > 0 && Z[i + 1] >= 5.64 && j >= J(2) - 1 && j <= J(5);
   const coarse = Z.map((z, i) => A[i].map((a) => H.v(z, a)));
-  both(cruGrid(Z.length - 1, nj, (i, j) => coarse[i][j], (i, j) => {
+  // Düşükte çıplak metal kuyruk ayrı parça (z −5,33'ten geri)
+  const iT = DETAIL ? Z.length - 1 : Z.indexOf(-5.33);
+  if (!DETAIL) both(cruTint(cruGrid(Z.length - 1 - iT, nj, (i, j) => coarse[iT + i][j]), (p) => (p.y > 0 ? 0xa9a5a6 : p.y > -0.7 ? 0xb9b1a7 : 0x978b7e), 1));
+  both(cruGrid(iT, nj, (i, j) => coarse[i][j], (i, j) => {
     const z = (Z[i] + Z[i + 1]) / 2;
     if (j >= jS && (z > 5.4 || (z < 2.86 && z > -0.6))) return true;
     return (j < jB && z < 2.29 && z > 0.94) || guns(i, j);
@@ -19150,12 +19156,17 @@ function cruBody(H: CruHull): Geo[] {
     }
   }
 
+  // Düşükte hava ağzının kırmızı uyarı oku (yakında dokuda)
+  if (!DETAIL) for (const y of [0.212, -0.372]) {
+    both(cruTint(cruGrid(3, 1, (i, j) => H.at(8.385 - 0.455 * i, y + (-0.163 - y) * i / 3 + (j ? 0.034 : -0.034), 0.007)), 0x9c342e, 0.4));
+  }
+
   // Burun: radomdan ağız düzlemine; ağızdan sonra altı ağzın tavanı olarak geriye ve yukarı sürer
   const jC = nc;
   const nt = DETAIL ? 5 : 2;
   const A0 = [...AF[0], ...cruSpan(AF[0][nc + nu], Math.PI / 2, nt).slice(1)];
   const ZN = DETAIL ? [9.21, 9.195, 9.15, 9.07, 8.96, 8.84, 8.72, 8.61, 8.5, 8.4] : [9.21, 9.08, 8.75, 8.4];
-  both(cruGrid(ZN.length - 1, A0.length - 1, (i, j) => H.v(ZN[i], A0[j], 0, 1, true)));
+  both(cruLow(cruGrid(ZN.length - 1, A0.length - 1, (i, j) => H.v(ZN[i], A0[j], 0, 1, true)), 0x35373a, 0.5));
   const roof = new CruTab([[8.4, 0.05], [8.0, -0.03], [7.6, -0.05], [7.2, 0], [6.9, 0.1]]);
   const under = (z: number): number[] => {
     const [, w, t] = new CruTab(CRU_NOSE).at(z);
@@ -19175,7 +19186,7 @@ function cruBody(H: CruHull): Geo[] {
     return [w * Math.cos(a), c + h * Math.sin(a), zz];
   };
   const ZU = DETAIL ? [8.4, 8.2, 8.0, 7.75, 7.45, 7.15, 6.9] : [8.4, 7.9, 7.5];
-  both(cruGrid(ZU.length - 1, jC, (i, j) => cruAt(roofAt, ZU[i], (psi[j] - lo) / (psi[jC] - lo), [Math.cos(psi[j]), Math.sin(psi[j]), 0], 4e-3, 2e-3)));
+  both(cruLow(cruGrid(ZU.length - 1, jC, (i, j) => cruAt(roofAt, ZU[i], (psi[j] - lo) / (psi[jC] - lo), [Math.cos(psi[j]), Math.sin(psi[j]), 0], 4e-3, 2e-3)), 0x141414, 0));
 
   // Kanal: dudaktan geriye oval, dibi karanlık
   const duct = new CruTab([
@@ -19193,7 +19204,7 @@ function cruBody(H: CruHull): Geo[] {
   };
   const tube = (zs: number[]) => cruGrid(zs.length - 1, AD.length - 1, (i, j) => cruAt(ductAt, zs[i], AD[j], [-Math.cos(AD[j]), -Math.sin(AD[j]), 0], 4e-3, 2e-3));
   const zd = DETAIL ? 5.6 : 7.4;
-  both(tube(DETAIL ? [8.4, 8.25, 8.05, 7.8, 7.5, 7.15] : [8.4, 7.9, 7.4]));
+  both(cruLow(tube(DETAIL ? [8.4, 8.25, 8.05, 7.8, 7.5, 7.15] : [8.4, 8.1, 7.4]), (p) => (p.z > 8.3 ? 0x85837b : p.z > 7.8 ? 0x3b3b38 : 0x080808), 0));
   if (DETAIL) both(cruTint(tube([7.15, 6.95, 6.75, 6.4, 6.0, 5.6]), (p) => new THREE.Color(0x090909).lerp(new THREE.Color(0x3d3e3d), THREE.MathUtils.smoothstep(p.z, 6.4, 7.2)).getHex(), 0));
   both(cruTint(cruGrid(AD.length - 1, 1, (i, j) => {
     const p = ductAt(zd, AD[i]);
@@ -19219,12 +19230,12 @@ function cruBody(H: CruHull): Geo[] {
     ring.push([0.515 + 0.015 * Math.cos(b), -6.7 - 0.012 * Math.sin(b), Math.cos(b), -Math.sin(b)]);
   }
   for (const z of DETAIL ? [-6.6, -6.45] : [-6.45]) ring.push([0.5, z, -1, 0]);
-  both(cruGrid(ring.length - 1, nj, (i, j) => {
+  both(cruLow(cruGrid(ring.length - 1, nj, (i, j) => {
     const [r, z, nx, nz] = ring[i];
     const c = Math.cos(AT[j]);
     const s = Math.sin(AT[j]);
     return [r * c, -0.4 + r * s, z, nx * c, nx * s, nz];
-  }));
+  }), (p) => (p.z > -6.6 ? 0x14120f : Math.hypot(p.x, p.y + 0.4) < 0.508 ? 0x4a433b : 0xa39a8f), 0.8));
   return out;
 }
 
@@ -19301,11 +19312,11 @@ function cruCockpit(H: CruHull): Geo[] {
   const ns = DETAIL ? 5 : 2;
   const noseZ = DETAIL ? [8.4, 8.27, 8.12] : [8.4, 8.12];
   const zNose = (s: number) => 8.12 + 0.07 * s;
-  both(cruGrid(noseZ.length - 1, ns, (i, j) => {
+  both(cruLow(cruGrid(noseZ.length - 1, ns, (i, j) => {
     const t = (8.4 - noseZ[i]) / 0.28;
     const s = j / ns;
     return H.v(lerp(8.4, zNose(s), t), lerp(H.aY(noseZ[i], H.sill(noseZ[i])), top, s), 0, 1, false);
-  }));
+  }), 0x232425, 0.05));
   // Kapağın arkası: cam kenarından sırta
   const aftZ = DETAIL ? [6.075, 5.88, 5.64, 5.4] : [6.075, 5.4];
   const aftAt = (s: number) => {
@@ -19648,7 +19659,8 @@ function cruWing(H: CruHull): Geo[] {
   ]);
   const flap = [ROOT + 0.006, 1.23];
   const ail = D ? [1.238, 1.9, 2.6, CRU_FOLD - 0.014] : [1.238, CRU_FOLD - 0.014];
-  const te = (xs: number[]) => [...cruSkin(CRU_FOIL, xs, part((x) => uT(x) + gap(x), () => 1, lin(D ? 3 : 1)), [true, true]), cruRoll(CRU_FOIL, xs, uT, -1)];
+  // Flap ve kanatçık beyaz (1955 düzeni)
+  const te = (xs: number[]) => [...cruSkin(CRU_FOIL, xs, part((x) => uT(x) + gap(x), () => 1, lin(D ? 3 : 1)), [true, true]), cruRoll(CRU_FOIL, xs, uT, -1)].map((q) => cruLow(q, 0xe3e4df, 0.5));
   surf('flapL', 'flapR', flap, zT, te(flap));
   surf('aileronL', 'aileronR', ail, zT, te(ail));
   return out;
@@ -19719,7 +19731,8 @@ function cruTail(H: CruHull): Geo[] {
   out.push(
     ...cruSkin(fin, [0.02, 0.3, y0], () => full, [false, true]),
     ...cruSkin(fin, D ? [y0, 0.6, 0.85, 1.236, 1.44, 1.735, 2.18, y1] : [y0, 1.236, 1.735, y1], (y) => main.map((u) => u * (uH(y) - g(y)))),
-    ...cruSkin(fin, D ? [y1, 2.81, 3.05, 3.14, 3.185, 3.2] : [y1, 3.05, 3.2], () => full, [true, true]),
+    ...cruSkin(fin, D ? [y1, 2.81, 3.05, 3.14, 3.185, 3.2] : [y1, 2.79], () => full, [true, true]),
+    ...(D ? [] : cruSkin(fin, [2.79, 3.05, 3.2], () => full, [false, true]).map((q) => cruTint(q, 0x4b4946, 0.3))),
   );
   const ys = D ? [y0 + 0.004, 0.6, 0.85, 1.44, 2.0, y1 - 0.004] : [y0 + 0.004, y1 - 0.004];
   const ax = new THREE.Vector3(0, 1, -0.42).normalize();
@@ -19788,12 +19801,12 @@ function cruTail(H: CruHull): Geo[] {
   };
   // Ağız geriye yatık: üst dudak önde
   const rake = (z: number, t: number) => z + (z > -5.6 ? 0.035 * Math.sin(Math.PI * t) - 0.02 : 0);
-  out.push(...both(cruGrid(zs.length - 1, ns, (i, j) => {
+  out.push(...both(cruLow(cruGrid(zs.length - 1, ns, (i, j) => {
     const t = j / ns;
     const q = cruAt((z, tt) => scoop(z, tt), Math.max(-6.7, zs[i]), t, hint(Math.max(-6.7, zs[i]), t), 4e-3, 1e-2);
     const p = scoop(zs[i], t);
     return [p[0], p[1], rake(zs[i], t), q[3], q[4], q[5]];
-  })));
+  }), 0xbdb9b2, 1.2)));
   if (D) {
     // Dudak ve içi
     out.push(...both(
