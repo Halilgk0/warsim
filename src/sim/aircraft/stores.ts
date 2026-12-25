@@ -358,7 +358,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // F9F-2B: iç askılarda birer 1.000 lb, dışta üçer HVAR ya da küçük bomba (yakıt tankları kanat ucunda sabit)
   f9f2: {
-    maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), R(3, { at: 0.52 })],
+    maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.355 }), R(3, { at: 0.52 })],
     presets: [
       { id: 'rk', name: '6 × HVAR roket', place: [P('r', 'hvar', 3)] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
