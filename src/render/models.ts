@@ -17597,7 +17597,7 @@ function skyWing(WR: WingRow[], s: number): Geo[] {
   }
   out.push(skyInk(mergeGeometries(vg, false)!, 0x8d8f84, 0.2));
   // Kanatçığın üç menteşe kolu (üstte küçük yarık ve kol)
-  for (const x of [2.45, 3.2, 3.84]) {
+  for (const x of [2.455, 3.28, 3.885]) {
     const c = sec(x);
     const a = new THREE.Vector3(...skyFoilPt(c, up, [zf(x, SKY_AH + 0.03), 1, 0, 0.001]));
     const b = new THREE.Vector3(...skyFoilPt(c, up, [zf(x, SKY_AH - 0.085), 1, 0, 0.001]));
@@ -17646,7 +17646,7 @@ function skyTail(TR: WingRow[], FIN: [number, number, number][], H: JetHull): Ge
     const list = [lift];
     out.push(...joint(s > 0 ? 'elevatorL' : 'elevatorR', [s * 0.8, TR[0][1], EH - 0.008], list, true, [1, 0, 0]));
     // Menteşe kolları (üst yüzde)
-    if (DETAIL) for (const x of [0.57, 1.02, 1.45]) {
+    if (DETAIL) for (const x of [0.49, 1.005, 1.48]) {
       const a = v(...skyFoilPt(sec(x), up, [zt(x, EH + 0.02), 1, 0, 0.001]));
       const b = v(...skyFoilPt(sec(x), up, [zt(x, EH - 0.06), 1, 0, 0.001]));
       out.push(skyInk(skyBeam(a, b, 0.013, 0.005, v(1, 0, 0), 0.007), (p) => (p.z > EH - 0.015 ? 0x55574f : 0xb9bab0), 0.25));
