@@ -1781,7 +1781,7 @@ const SKIN_KINDS = new Set([
   //
   'f84f',
   //
-  // 'a4',
+  'a4',
   //
   'f100',
   //
