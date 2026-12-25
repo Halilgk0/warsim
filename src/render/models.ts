@@ -14210,9 +14210,14 @@ function defineModel(key: string): ModelDef {
       const top: Geo[] = [];
       if (DETAIL) {
         for (const s of [1, -1]) {
-          // Sırtın iki yanında ek hava kapakları
-          const [z0, z1] = [-1.6, -2.1];
-          top.push(H.patch(s, z0, z1, H.aX(-1.85, 0.44), H.aX(-1.85, 0.115), 0.0035, -0.006, 8));
+          // Sırtın iki yanında ek hava kapakları: üst kirişin üstünde, arkadaki çerçevenin önünde
+          const zs = [-1.605, -1.7, -1.81, -1.92, -2.02];
+          const at = (z: number, k: number, off: number) => {
+            const a = H.aY(z, 0.607);
+            return v(...H.pt(z, a + (H.aX(z, 0.115) - a) * k, off, s));
+          };
+          const edge = (off: number) => [...range(6).map((k) => at(zs[0], k, off)), ...zs.slice(1).map((z) => at(z, 1, off)), ...range(6).reverse().slice(1).map((k) => at(zs[4], k, off)), ...zs.slice(1, 4).reverse().map((z) => at(z, 0, off))];
+          top.push(gridSheet(zs.map((z) => range(6).map((k) => at(z, k, 0.0035))), () => UP), gridSheet([edge(0.0035), edge(-0.006)], () => v(0, 0, 1), { loop: true, crease: 0.6, ref: [0, 2] }));
         }
         top.push(
           // Sırt ışığı: omurganın sağ yanında, düz beyaz mercek
@@ -14873,7 +14878,7 @@ const pantherSec = (z: number): JetSec => [z, Math.max(1e-4, PANTHER.w(z)), PANT
 class PantherHull extends JetHull {
   private readonly memo = new Map<number, (t: number) => [number, number]>();
   /** Yan yüzün sırta (kokpitte eşiğe) kavuştuğu yer: çeyreğin oranı. */
-  static readonly CAP = [3 / 4, 10 / 12];
+  static readonly CAP = [3 / 4, 9 / 12];
 
   constructor(zs: number[]) {
     super(zs.map(pantherSec), 2, false);
