@@ -7,7 +7,7 @@
 //    geniş açıdan ve uzaktan görür). Başlık gövdeden 25°'den çok dönemez, 11°/sn'den hızlı kayan hedefi izleyemez. Güneşe ve alçaktaki
 //    hedefin arkasındaki sıcak zemine aldanabilir. Kilidi kaybeden füze güdümsüz devam eder.
 //  - Güdüm: oransal seyrüsefer (görüş hattının dönme hızıyla orantılı yanal ivme), atıştan 0,5 sn sonra başlar.
-//  - Tapa: hedefin ~9 m yakınından geçerken patlar; parçalar uzaklıkla seyrelir. Atışların ~%10'u motor ya da başlık arızasıyla boşa gider.
+//  - Tapa: hedefin ~9 m yakınından geçerken patlar; parçalar uzaklıkla seyrelir. Atışların ~%14'ü motor ya da başlık arızasıyla boşa gider.
 
 import { Vector3 } from 'three';
 import type { World } from './world';
@@ -114,7 +114,7 @@ function dragK(M: number): number {
 
 /** Atış: füze raydan uçağın hızıyla ayrılır; motor hemen ateşlenir. */
 export function launchMissile(w: World, ac: Aircraft, def: MissileDef, tgt: Aircraft, at: Vector3): Missile {
-  const dud = rnd() < 0.1;
+  const dud = rnd() < 0.14;
   const m: Missile = {
     id: w.nextMissileId(), def, pos: at.clone(), prev: at.clone(), vel: ac.velocity(new Vector3()).addScaledVector(ac.fwd, 12),
     axis: ac.fwd.clone(), t: 0, burn: def.burn, team: ac.team, ownerId: ac.id, flightId: ac.flight?.id ?? 0, sourceName: ac.callsign,
@@ -262,15 +262,19 @@ function detonate(w: World, m: Missile, first: Aircraft, at: Vector3, gap: numbe
     const near = ac === first ? gap : Math.max(0, ac.pos.distanceTo(at) - ac.spec.size * 0.3);
     if (near > d.blastRadius) continue;
     const f = 1 - dm.pow(near / d.blastRadius, 1.2);
-    const total = d.damage * f * rand(0.75, 1.2);
+    // Gövdeye değen füze (tapadan önce çarptı) çok daha ağır yaralar
+    const total = d.damage * f * rand(0.7, 1.25) * (near < 0.8 ? 1.4 : 1);
     const hits = near < 3 ? 5 : near < 6 ? 4 : 2;
+    const pods = ac.spec.engines > 1;
+    const engine = pods ? Math.floor(rnd() * ac.spec.engines) : 0;
     _dir.subVectors(ac.pos, at);
     if (_dir.lengthSq() < 0.01) _dir.copy(m.vel);
     w.markSplash(ac, _dir, hits > 2);
     for (let i = 0; i < hits; i++) {
-      // Yakın patlamada parçalar gövdeye saplanır (kuyruk, motor, kanat kökü); uzakta seyrek serpinti
-      const zone = near < 6 ? (rnd() < 0.45 ? 'rear' : rnd() < 0.5 ? 'tail' : 'wingIn') : null;
-      w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone);
+      // Arayıcı egzoza gider: tek motorlu jette kuyruk ve motor, çok motorluda bir motorun çevresi yaralanır; uzakta seyrek serpinti
+      const r = rnd();
+      const zone = near >= 7 ? null : pods ? (r < 0.5 ? 'nacelle' : r < 0.75 ? 'wingIn' : 'rear') : r < 0.55 ? 'rear' : r < 0.85 ? 'tail' : 'wingIn';
+      w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone, engine);
     }
   }
 }

@@ -21,7 +21,7 @@ import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import { cornerSpeed, machOf, stallSpeed, sustainedG } from '../aircraft/flightModel';
-import { missileRun } from './missiles';
+import { missileRun, missileSnap } from './missiles';
 import { isCrippled } from '../aircraft/damage';
 import { groundLevel } from '../terrain';
 import { DEG, G, UP, angleBetween, clamp } from '../../core/math';
@@ -405,6 +405,9 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     cs.phaseTime = Math.min(cs.phaseTime, 2);
     return;
   }
+
+  // Hedefi füzeye uygun değilken önünde kuyruğunu gösteren başka bir düşman varsa önce ona atar
+  if (tgt.pos.distanceToSquared(ac.pos) > 1100 * 1100 && missileSnap(ac, brain, world, dt, cmd)) return;
 
   _rel.subVectors(tgt.pos, ac.pos);
   const R = Math.max(_rel.length(), 1);
@@ -872,6 +875,7 @@ export function coverCommand(ac: Aircraft, brain: Brain, lead: Aircraft, world: 
       attacker = e;
     }
   }
+  if (!attacker && missileSnap(ac, brain, world, dt, cmd)) return;
   if (attacker && ac.armed) {
     brain.target = attacker;
     offensive(ac, brain, attacker, world, dt, cmd);

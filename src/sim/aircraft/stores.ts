@@ -169,7 +169,7 @@ export const AIM9B: MissileDef = {
   name: 'AIM-9B Sidewinder', short: 'AIM-9B', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
   mass: 70, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
   fov: 4, gimbal: 25, track: 11, aspect: 45, rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
-  fuse: 9, blastRadius: 11, damage: 150, launchG: 2.5,
+  fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5,
 };
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);

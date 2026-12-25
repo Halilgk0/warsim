@@ -2322,14 +2322,14 @@ export class World implements SimCtx {
   /** İsabet: bileşen hasarı, yangın, düşürme kaydı. */
   hitAircraft(
     target: Aircraft, amount: number, caliber: Caliber, dir: Vector3, attacker: Aircraft | null, sourceName: string, sourceTeam: number,
-    belt: BeltDef | null = null, zone: HitZone | null = null,
+    belt: BeltDef | null = null, zone: HitZone | null = null, engine = -1,
   ): void {
     if (target.status !== 'flying') return;
     if (target.santa) {
       santaHit(this, target, amount * (belt?.air ?? 1), attacker, sourceTeam);
       return;
     }
-    const res = applyHit(target, amount * (belt?.air ?? 1), dir, caliber, belt, zone);
+    const res = applyHit(target, amount * (belt?.air ?? 1), dir, caliber, belt, zone, engine);
     target.lastHitTime = this.time;
     target.lastHitFrom = attacker?.id ?? null;
     target.lastHitTeam = sourceTeam;
