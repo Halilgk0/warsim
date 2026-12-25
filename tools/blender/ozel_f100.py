@@ -614,6 +614,14 @@ if ADIM == 'boya':
     km = km * (1 - 0.34 * kb[..., None]) + lin(0x82786A) * 0.34 * kb[..., None]
     col = np.where((knt | tp2 | tkp2)[..., None], km, col)
     col = np.where(fren2[..., None], gm * 0.94, col)
+    # Hücum yarığının, flabın ve kanatçığın aralığında kalan yüzler (kesik uçlar, menteşe burnu, kanadın arka duvarı): gölgede ve kirli
+    ail2, flp2 = down(ail.astype(np.float32)) > 0.5, down(flp.astype(np.float32)) > 0.5
+    xk = xc_2(ax2, z2)
+    aral = slat2 & ~tkp2 & (np.abs(nx2) > 0.9)
+    aral |= (ail2 | flp2) & ((np.abs(nx2) > 0.7) | ((nz2 > 0.35) & (np.abs(ny2) < 0.85) & (xk < 0.8)))
+    aral |= knt & ~slat2 & ~ail2 & ~flp2 & (ax2 < 5.4) & (np.abs(ax2 - 4.59) > 0.06) & (xk > 0.6) & (xk < 0.97) & (np.abs(ny2) < 0.7)
+    col = np.where(aral[..., None], lin(0x1F1D1A) * (1 + 0.4 * b2)[..., None], col)
+    BOYA2 = np.maximum(BOYA2, aral * 1.0)
     pf = hash3(np.floor((y2 * 0.632 - z2 * 0.775) / 0.72).astype(np.int64) + 70, (yan2 > 0).astype(np.int64), (y2 > 2.215).astype(np.int64))
     fm = lin(0xC6C6C1) * (1 + 0.12 * (pf - 0.5) + 0.24 * b1 + 0.16 * b2 + 0.1 * iz)[..., None] * (1 + 0.1 * b2[..., None] * np.array([1, 0, -1], np.float32))
     col = np.where(fin2[..., None], fm, col)
@@ -758,6 +766,16 @@ if ADIM == 'boya':
         du, dv = up * (xm - x2), z2 + 1.24
         f1_yazi('f100_usaf', du * ca + dv * sa, dv * ca - du * sa, 0.54, knt * (ny2 * up > 0.25) * (x2 * up < 0), SIY, 2.12, 0.4)
 
+    # Yakıt alma borusu açık gri boyalı, ek yerleri koyu; kapak kemerinin ince önü ve kuyruk köşesinin dar üst kenarı metal gibi parlamaz
+    prb = (np.abs(x2 + 2.01) < 0.09) & (z2 > -0.6) & ((z2 > 1.32) | (y2 < -0.39))
+    f1_boya(prb * 0.8, lin(0xA6A9A8))
+    f1_boya(prb * (kn_(z2, 4.664, 4.684) + kn_(z2, 2.33, 2.35) + kn_(z2, 2.62, 2.635)) * 0.8, lin(0x393A3A))
+    f1_boya(((y2 > 0.85) & (D2 > 2.5) & (D2 < 4.7) & (ny2 < -0.15) & (np.abs(nz2) > 0.3)) * 0.85, lin(0x8E908D))
+    f1_boya(((D2 > 12.2) & (np.abs(y2 + 0.2085) < 0.012) & (ny2 > 0.7) & (ax2 > 0.4)) * 1.0, lin(0x4A4740))
+    # Burun takımının kapağında öne bakan uyarı: kırmızı başlık, altında küçük yazı
+    kpk = tkp2 * (z2 > 3.7) * (nz2 > 0.5)
+    f1_yazi('f100_dikkat', x2, y2 + 0.873, 0.048, kpk, KIR, None, 0.3)
+
     # ---- Küçük işaretler: sarı kurtarma oku ve etiketler, ters üçgen koltuk uyarısı, bakım yazıları
     SAR = lin(0xD9B41E)
     m = gov * (y2 > 0.55) * (ny2 < 0.93)
@@ -799,6 +817,7 @@ if ADIM == 'boya':
                                 (-1, 8.02, 0.55, 0.3, 8), (-1, 5.6, 0.23, 0.18, 3), (-1, 9.36, 0.6, 0.15, 2), (-1, 9.72, 0.12, 0.2, 7), (-1, 10.4, -0.02, 0.2, 2), (-1, 10.75, 0.0, 0.18, 2)):
         f1_satir(ynl * (yan2 == s_), D2 if s_ > 0 else -D2, y2, d0 if s_ > 0 else -d0 - en, y0, en, sat)
     f1_satir(ynl * (yan2 < 0), -D2, y2, -9.53, 0.55, 0.16, 2, 0x9C2A2A, 0.8)
+    f1_satir(kpk, x2, y2, -0.1, -0.912, 0.2, 2, 0x2A2A2A)
     f1_satir(ynl * (yan2 > 0), D2, y2, 9.38, 0.46, 0.14, 2, 0x9C2A2A, 0.8)
     for up in (1, -1):
         for x0, z0, en, sat in ((1.7, 0.9, 0.3, 2), (1.75, -0.7, 0.3, 2), (4.05, -2.12, 0.24, 2), (2.0, -2.0, 0.25, 1)):
