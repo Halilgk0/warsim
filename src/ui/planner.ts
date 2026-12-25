@@ -155,10 +155,20 @@ function kartImg(specId: string): string {
 const ICO = {
   bomb: '<svg viewBox="0 0 16 16"><path d="M3 8c0-2 2-3 5-3h3l2-2v10l-2-2H8C5 11 3 10 3 8z" fill="currentColor"/></svg>',
   rocket: '<svg viewBox="0 0 16 16"><path d="M2 7h9l3 1-3 1H2z M2 6l2 1v2l-2 1z" fill="currentColor"/></svg>',
+  missile: '<svg viewBox="0 0 16 16"><path d="M1.6 7.2h10.6l2.4.8-2.4.8H1.6z M1.4 4.6h1.7l1.7 2.2v2.4l-1.7 2.2H1.4z M9 5.4l2.2 1.6v2L9 10.6z" fill="currentColor"/></svg>',
   tank: '<svg viewBox="0 0 16 16"><rect x="2" y="6" width="12" height="4.5" rx="2.2" fill="currentColor"/></svg>',
   gun: '<svg viewBox="0 0 16 16"><path d="M2 7h10v1.6H2z M12 6.4h2v2.8h-2z" fill="currentColor"/></svg>',
   clean: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
 };
+
+/** Uçağın en çok füze taşıyan hazır yükündeki sayı (0: füze taşımaz). */
+const maxMissiles = (spec: AircraftSpec): number => Math.max(0, ...spec.loadouts.map((l) => l.missileCount));
+/** Yükteki füzeler: "4 × AIM-9B". */
+function missileText(l: Loadout): string {
+  if (!l.missileCount) return '—';
+  const p = l.place.find((x) => STORES[x.store]?.kind === 'missile');
+  return `${l.missileCount} × ${esc(p ? STORES[p.store].short : L('füze', 'missiles'))}`;
+}
 
 export class Planner {
   isOpen = false;
@@ -783,13 +793,14 @@ export class Planner {
       const tank = this.pickLoadout(pk).tankFuel * mods.dropTankMul;
       const ret = this.game.world.fuelToReturn(spec, back);
       if (escort) {
-        const need = 1.2 * (pt.t * flowAt(0.9) + actionT * flowAt(0.95)) + 180 * flowAt(1) + ret;
+        const need = 1.2 * (pt.t * flowAt(0.9) + actionT * flowAt(0.95)) + 180 * flowAt(1) + this.burnerFuel(spec, to, 90) + ret;
         return { need, internal, tank };
       }
       const climbT = Math.min(this.climbTime(spec, st.base.s.pos.y, to), pt.t - pt.form);
       const cruiseT = Math.max(0, pt.t - pt.form - climbT);
       const combat = st.type === 'intercept' ? 150 : 90;
-      const need = 1.2 * (pt.form * flowAt(thr) + climbT * flowAt(1) + cruiseT * flowAt(thr) + actionT * flowAt(0.95)) + combat * flowAt(1) + ret;
+      const need = 1.2 * (pt.form * flowAt(thr) + climbT * flowAt(1) + cruiseT * flowAt(thr) + actionT * flowAt(0.95)) + combat * flowAt(1)
+        + this.burnerFuel(spec, to, MISSION_FIELDS[st.type].ordnance ? 0 : 90) + ret;
       return { need, internal, tank };
     }
     // Devriye: görevin kendisi ekonomik gazla, çatışma payı 1,5 dk
@@ -802,12 +813,20 @@ export class Planner {
       const fl = (t: number) => (icpt ? fuelFlowAt(spec, climbTo, { throttle: t, spool: t, wep: false, afterburner: false }, mods) : flow(t));
       const combat = escort ? 180 : icpt ? 150 : 90;
       const need = 1.2 * (outT * fl(thr) + actionT * fl(st.type === 'cap' ? eco : 0.95)) + climbT * Math.max(0, fl(1) - fl(thr)) + 60 * fl(1) + combat * fl(1)
-        + this.game.world.fuelToReturn(spec, back);
+        + this.burnerFuel(spec, climbTo, 90) + this.game.world.fuelToReturn(spec, back);
       return { need, internal: spec.fuelKg * mods.fuelMul, tank: this.pickLoadout(pk).tankFuel * mods.dropTankMul };
     }
     const act = actionT * flow(0.95);
-    const need = outT * flow(thr) + act + backT * spec.cruiseFlow + 240 * spec.cruiseFlow;
+    const need = outT * flow(thr) + act + backT * spec.cruiseFlow + 240 * spec.cruiseFlow + this.burnerFuel(spec, altF, 0);
     return { need, internal: spec.fuelKg * mods.fuelMul, tank: this.pickLoadout(pk).tankFuel * mods.dropTankMul };
+  }
+
+  /** Art yakıcının ek yakıtı (kg): alevle kalkış ve ilk tırmanış (~60 sn, ai/burner.ts) + dövüşte combatS saniye. Art yakıcısı olmayanda 0. */
+  private burnerFuel(spec: AircraftSpec, alt: number, combatS: number): number {
+    if (!spec.engine.abKn) return 0;
+    const mods = this.research.mods;
+    const extra = (h: number) => fuelFlowAt(spec, h, { throttle: 1, spool: 1, wep: false, afterburner: true }, mods) - fuelFlowAt(spec, h, { throttle: 1, spool: 1, wep: false, afterburner: false }, mods);
+    return 60 * extra(this.st!.base.s.pos.y) + combatS * extra(alt);
   }
 
   /** Kalkıştan irtifaya tam gazla tırmanış süresi (sn; tırmanma verisi 500 m dilimlerle, yükle %85). */
@@ -839,7 +858,7 @@ export class Planner {
     return Math.min(1, Math.max(0.2, Math.ceil(this.fuelMin(pk, escort) * 20 - 1e-6) / 20));
   }
 
-  /** Her tipin yakıtı en azın altına inmez; kendiliğindeyse tam en az. Yakıt ayarı olmayan görevde dolu depo. */
+  /** Her tipin yakıtı en azın altına inmez; kendiliğindeyse tam en az (önlemede art yakıcılı jette koşu payıyla). Yakıt ayarı olmayan görevde dolu depo. */
   private syncFuel(): void {
     const st = this.st!;
     const on = FUEL_TYPES.has(st.type);
@@ -848,7 +867,9 @@ export class Planner {
         if (!on) { pk.fuel = 1; continue; }
         if (pk.count <= 0) continue;
         const m = this.fuelFloor(pk, esc);
-        if (pk.fuelAuto || pk.fuel < m) pk.fuel = m;
+        // Önlemede art yakıcılı jet hedefe alevle koşar: pilot bunu ancak deponun %30'u dövüşe kalıyorsa yapar (ai/burner.ts)
+        const dash = st.type === 'intercept' && !esc && SPECS[pk.specId].engine.abKn && !this.unlimitedFuel ? 0.35 : 0;
+        if (pk.fuelAuto || pk.fuel < m) pk.fuel = Math.min(1, m + dash);
       }
     }
   }
@@ -1046,6 +1067,7 @@ export class Planner {
     let icons = '';
     if (l.bombCount) icons += ICO.bomb;
     if (l.rocketCount) icons += ICO.rocket;
+    if (l.missileCount) icons += ICO.missile;
     if (l.tankFuel) icons += ICO.tank;
     if (l.extraGuns || l.replaceGuns) icons += ICO.gun;
     const text = loadoutSummary(spec, l);
@@ -1107,7 +1129,7 @@ export class Planner {
         return `<path class="lead ${on ? 'on' : ''}" d="M ${px.toFixed(0)} ${(wy(s.x) + (s.x === 0 ? 40 : 6)).toFixed(0)} C ${px.toFixed(0)} 140, ${sx.toFixed(0)} 130, ${sx.toFixed(0)} 170"/>`;
       }).join('')}
     </svg>`;
-    const icon = (s: StoreDef) => (s.kind === 'bomb' ? ICO.bomb : s.kind === 'rocket' ? ICO.rocket : s.kind === 'tank' ? ICO.tank : ICO.gun);
+    const icon = (s: StoreDef) => (s.kind === 'bomb' ? ICO.bomb : s.kind === 'rocket' ? ICO.rocket : s.kind === 'missile' ? ICO.missile : s.kind === 'tank' ? ICO.tank : ICO.gun);
     const sideName = (side?: number) => (side === 1 ? L('sol', 'left') : side === -1 ? L('sağ', 'right') : '');
     const boxes = slots.map((s) => {
       const cur = curOf(s.h, s.side);
@@ -1125,7 +1147,7 @@ export class Planner {
     if (h) {
       const cur = curOf(h, selSide);
       const cap = capOf(h, this.has);
-      const opts = Object.values(STORES).filter((st) => fits(spec, h, st) && (ordOk || st.kind === 'tank' || st.kind === 'gunpod'));
+      const opts = Object.values(STORES).filter((st) => fits(spec, h, st) && (ordOk || st.kind === 'tank' || st.kind === 'gunpod' || st.kind === 'missile'));
       const store = cur ? STORES[cur.store] : undefined;
       const maxN = store ? Math.max(1, Math.min(h.maxN, Math.floor(cap / store.mass))) : 0;
       const pyl = pylonsOf(h, { hp: h.id, store: '', n: 1, side: selSide });
@@ -1164,10 +1186,12 @@ export class Planner {
     const delta = d ? ` <em class="${(capMission ? -d : d) > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : '';
     const bar = (label: string, frac: number, text: string, cls: string) =>
       `<div class="lbar ${cls}"><span>${label}</span><i><u style="width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%"></u></i><b>${text}</b></div>`;
+    const irMax = maxMissiles(spec);
     const stats = `<div class="hp-stats">
       <div class="hp-odds"><span>${capMission ? L('En az yakıt', 'Minimum fuel') : L('Başarı', 'Success')}</span><b>${P(now)}</b>${delta}<small>${d ? L('boş yüke göre', 'vs. no load') : ''}</small></div>
       <div class="lbars">
-        ${bar(L('Bomba/roket', 'Bombs/rockets'), strike / Math.max(spec.maxLoad, 1), strike ? `${nf.format(lo.bombKg)} kg${lo.rocketCount ? ` · ${lo.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit')}
+        ${ordOk || !irMax ? bar(L('Bomba/roket', 'Bombs/rockets'), strike / Math.max(spec.maxLoad, 1), strike ? `${nf.format(lo.bombKg)} kg${lo.rocketCount ? ` · ${lo.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit') : ''}
+        ${irMax ? bar(L('Füze', 'Missiles'), lo.missileCount / irMax, missileText(lo), 'hit') : ''}
         ${bar(L('Hız kaybı', 'Speed loss'), loss / 80, loss ? `−${loss} ${KMH}` : '—', 'slow')}
         ${bar(L('Menzil', 'Range'), range / 100, range ? `+${P(range)}` : '—', 'far')}
       </div></div>`;
@@ -1245,6 +1269,7 @@ export class Planner {
     const usable = spec.loadouts.filter((l) => ordAllowed || (!l.bombCount && !l.rocketCount));
     const strikeOf = (l: Loadout) => l.bombKg + l.rocketCount * 30;
     const maxStrike = Math.max(1, ...usable.map(strikeOf));
+    const irMax = Math.max(0, ...usable.map((l) => l.missileCount));
     const cap = st.type === 'cap' && !escort;
     const baseImpact = pk.custom ? null : this.loadImpact(pk, pk.loadoutId);
     const bar = (label: string, frac: number, text: string, cls = '') =>
@@ -1269,7 +1294,8 @@ export class Planner {
         <div class="lc-h"><span class="licons">${t.icons}</span><b>${esc(l.name)}</b>${l.id === suggested ? `<em>${L('önerilen', 'suggested')}</em>` : ''}${ok ? `<span class="lc-i">${impact}</span>` : ''}</div>
         ${t.text && t.text.replace(/\s·\s/g, ' + ') !== l.name ? `<small class="lc-t">${esc(t.text)}</small>` : ''}
         ${ok ? `<div class="lbars">
-          ${bar(L('Bomba/roket', 'Bombs/rockets'), strike / maxStrike, strike ? `${nf.format(l.bombKg)} kg${l.rocketCount ? ` · ${l.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit')}
+          ${ordAllowed || !irMax ? bar(L('Bomba/roket', 'Bombs/rockets'), strike / maxStrike, strike ? `${nf.format(l.bombKg)} kg${l.rocketCount ? ` · ${l.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit') : ''}
+          ${irMax ? bar(L('Füze', 'Missiles'), l.missileCount / irMax, missileText(l), 'hit') : ''}
           ${bar(L('Hız kaybı', 'Speed loss'), loss / 80, loss ? `−${loss} ${KMH}` : '—', 'slow')}
           ${bar(L('Menzil', 'Range'), range / 100, range ? `+${P(range)}` : '—', 'far')}
         </div>` : `<small class="lc-lock">🔒 ${L('araştırma', 'research')}: ${esc(reqs)} · <u>${L('Araştırma ağacında aç ›', 'Open in research ›')}</u></small>`}
