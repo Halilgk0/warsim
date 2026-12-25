@@ -367,9 +367,9 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   f100d: {
     maxLoad: 3190,
     hardpoints: [
-      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.25 }),
-      W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.43 }),
-      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.63 }),
+      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.237 }),
+      W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.455 }),
+      hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.667 }),
     ],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('i', 'aim9b', 2)] },
