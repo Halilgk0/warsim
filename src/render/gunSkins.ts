@@ -38,6 +38,12 @@ export type BakedGun = {
   tips: THREE.Vector3[];
 };
 
+/**
+ * Başka bir aracın modelini kendi boyasıyla kullananlar (2026-12-25): Japon ordusunun ABD'den aldığı M16, M19A1 ve M42A1. Geometri,
+ * normal haritası ve ortam gölgesi asıl aracın dosyasından gelir, yalnız boya (_albedo) kendi dosyası (tools/blender/toplar/_jgsdf.py).
+ */
+const SHARED_MODEL: Partial<Record<AAWeaponId, AAWeaponId>> = { m16j: 'm16', m19a1j: 'm19a1', m42j: 'm42' };
+
 const skins = new Map<AAWeaponId, GunSkin>();
 const loads = new Map<AAWeaponId, Promise<void>>();
 let version = 0;
@@ -67,12 +73,25 @@ export async function loadAllGunSkins(): Promise<void> {
   await Promise.all((Object.keys(AA_WEAPONS) as AAWeaponId[]).map(ensureGunSkin));
 }
 
+/** Geometri, normal haritası ve ortam gölgesi: dosya başına bir kez yüklenir (aynı modeli paylaşan araçlar ekran kartında da paylaşır). */
+type GunBody = Omit<GunSkin, 'maps'> & { normal: THREE.Texture; ao: THREE.Texture };
+const bodies = new Map<AAWeaponId, Promise<GunBody>>();
+
 async function load(w: AAWeaponId): Promise<void> {
+  const src = SHARED_MODEL[w] ?? w;
+  let body = bodies.get(src);
+  if (!body) bodies.set(src, (body = loadBody(src)));
+  // Dokular ekran kartına gitmiş olarak döner (models.ts bakedTexture); telefonda yarı boy
+  const [{ normal, ao, ...rest }, albedo] = await Promise.all([body, bakedTexture(`top/${w}_albedo.webp`, true, true)]);
+  skins.set(w, { ...rest, maps: { albedo, normal, ao } });
+  version++;
+}
+
+async function loadBody(src: AAWeaponId): Promise<GunBody> {
   const loader = await gltf();
-  const [g, albedo, normal, ao] = await Promise.all([
-    loader.loadAsync(`${import.meta.env.BASE_URL}top/${w}.glb`),
-    // Dokular ekran kartına gitmiş olarak döner (models.ts bakedTexture); telefonda yarı boy
-    bakedTexture(`top/${w}_albedo.webp`, true, true), bakedTexture(`top/${w}_normal.webp`, false, true), bakedTexture(`top/${w}_aos.webp`, false, true),
+  const [g, normal, ao] = await Promise.all([
+    loader.loadAsync(`${import.meta.env.BASE_URL}top/${src}.glb`),
+    bakedTexture(`top/${src}_normal.webp`, false, true), bakedTexture(`top/${src}_aos.webp`, false, true),
   ]);
   const geos = new Map<string, THREE.BufferGeometry>();
   g.scene.traverse((o) => {
@@ -104,8 +123,7 @@ async function load(w: AAWeaponId): Promise<void> {
     if (!t) break;
     tips.push(t.position.clone().sub(pivot));
   }
-  skins.set(w, { geos, maps: { albedo, normal, ao }, pivot, tip, metal: !!muzzle, links, pars, tips });
-  version++;
+  return { geos, normal, ao, pivot, tip, metal: !!muzzle, links, pars, tips };
 }
 
 /** Yapı malzemesi başına (hasar değeri yapıya özgü) top başına bir dokulu malzeme. */

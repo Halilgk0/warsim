@@ -103,6 +103,37 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   Bir pişirme 7–16 dk, her biri 3–7 GB bellek: 32 GB'ta beşten fazlasını çalıştırma (2026-12-19'da 99 tür ~4,5 saat).
 - Göz denetimi: `node tools/ucak/yakin.mjs <klasör> [tür ...]` (yakın çekim paftası) ve `--karsilastir <önce> <sonra> <çıktı>`.
 
+## Sıfırdan kurulan toplar ve araçlar (2026-12-22)
+
+Model betiği `toplar/<kimlik>.py` (kit `toplar_kit.py`, ortak gövdeler `toplar/_*.py`); `toplar.py` kurar, dokular ve üç görünüşle
+(yakın, `-orta`, `-lod`) dışa aktarır. Kurulum:
+
+```
+blender -t 4 --background --factory-startup --python tools/blender/toplar.py -- <çıktı klasörü> <kimlik> [--onizleme] [--onbellek]
+blender ... --python tools/blender/orta_ayir.py -- <çıktı>/<kimlik>.glb <ayrık>.glb
+node tools/blender/orta_aktar.mjs <çıktı>/<kimlik>.glb <ayrık>.glb <ara>.glb
+blender ... --python tools/blender/anten_cift.py -- <ara>.glb <çift>.glb
+node tools/blender/orta_aktar.mjs <ara>.glb <çift>.glb <ara2>.glb
+blender ... --python tools/blender/orta_normal.py -- <ara2>.glb <geçici>.glb
+node tools/blender/orta_aktar.mjs <ara2>.glb <geçici>.glb public/top/<kimlik>.glb
+node tools/blender/dokular.mjs <çıktı klasörü> public/top <kimlik>
+node tools/blender/arac_veri.mjs <çıktıların üst klasörü> <kimlik>        # yalnız araç: ölü bölge, namlu uçları → aaVehicleGeo.ts
+node tools/uretim/gorseller.mjs gun-<kimlik>, node tools/ansiklopedi/gorseller.mjs gun-<kimlik>, node tools/uretim/kartlar.mjs gun-<kimlik>
+```
+
+- `orta_normal.py` (2026-12-25): seyreltme (COLLAPSE) keskin kenar işaretlerini düşürüyor, orta ve uzak görünüş bütünüyle yumuşak
+  gölgeleniyordu: yüzeyin %30–80'i 45°'den çok sapıyordu, telefonda her zaman görülen görünüş budur. Betik bu ağların normallerini
+  yüzlerin yönünden yeniden hesaplar. `orta_aktar.mjs` yalnız `-orta` ve `-lod` ağlarını değiştirir, yakın ağın verisi aynı kalır
+  (bütün dosyayı yeniden sıkıştırmak 65.535 köşeyi aşan ağda dizinleri bozdu). Bütün toplara ve araçlara uygulandı; dosya %3–4 büyür.
+- `orta_ayir.py` (2026-12-25, bütün araçlara uygulandı, sabit toplara değil): seyreltme ince sacı (kapak, ızgara, köşebent) arkasındaki
+  levhanın düzlemine yapıştırıyor, orta ve uzak görünüşte ikisi titreyebiliyor. Betik hangisinin üstte olduğunu yakın ağdan bulup 3 mm öne
+  alır. `orta_kat.py -- <glb> <albedo.png>` ölçer ("AYNI … gorunur ve renkli": Crusader Mk I'de 1,3 m² → 8 cm²).
+- `anten_cift.py` (2026-12-25, bütün araçlara uygulandı): seyreltme ince anteni tek yüzlü üçgene indiriyor, oyun arka yüzleri çizmediği için
+  anten yarı yönlerden kayboluyordu; tersini ekler. Çıkış dosyası verilmezse yalnız sayar.
+- Denetim yardımcıları: `doku_onar.py` (parçalar sırayla, 8 px payla pişer, UV adaları arası ~3,7 px: sonra pişen parça öncekinin kenarına
+  yazabiliyor; önbellekte onarır, yeniden pişirme gerekmez), `delik_resmi.py` (görünüşlerde delikleri kırmızı çizer), `ters_yuz.py` (ters ya da
+  eksik yüz). `toplar.py`'nin gizli yüz ayıklaması (`cull_hidden`) ince şeritlerin görünen yüzünü de silebiliyor: pişirmeden sonra delik ara.
+
 ## Uçaksavar topu dokuları (2026-11-20)
 
 Oyunun 15 topu da aynı yoldan: kodla kurulan geometri (`structures.ts` `aaGun`) UV açılıp dokulanır, şekil aynı kalır.

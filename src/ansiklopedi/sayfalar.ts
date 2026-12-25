@@ -12,6 +12,7 @@ import { ARTICLES, type Article, type Tx } from './makaleler';
 import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } from './liste';
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
 import { VEHICLE_ARTICLES } from './makale/hava-savunmasi-arac';
+import { VEHICLE_ARTICLES_2 } from './makale/hava-savunmasi-arac2';
 // Silah tablosu saf veri dosyasından: airDefense.ts araziyi de yükler (Node'da harita üretilir), ansiklopediye gerekmez
 import { AA_CLASS_ORDER, AA_NATION_GUNS, AA_STARTER, AA_WEAPONS, flightTime, practicalPerMin, vehicleFloor, type AAClass, type AAWeaponDef } from '../sim/structures/aaWeapons';
 import type { NationId } from '../sim/nations';
@@ -444,7 +445,7 @@ const gunName = (g: GunEntry, l: Lang) => tx(g.art.name, l);
 
 /** Makalesi ve adresi olan silahlar, oyundaki sırayla (hafiften ağıra). */
 function gunEntries(): GunEntry[] {
-  return [...GUN_ARTICLES, ...VEHICLE_ARTICLES].filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
+  return [...GUN_ARTICLES, ...VEHICLE_ARTICLES, ...VEHICLE_ARTICLES_2].filter((a) => AA_ENCYCLOPEDIA[a.id] && AA_WEAPONS[a.id]).map((art) => ({ art, w: AA_WEAPONS[art.id], slug: AA_ENCYCLOPEDIA[art.id] }));
 }
 
 const AA_CLASS: Record<AAClass, { name: Tx; about: Tx }> = {
@@ -515,6 +516,8 @@ const NO_IMG = ` onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg%
 
 /** Silahın türü (başlıkta): makineli ya da top. */
 const gunNoun = (g: GunEntry, l: Lang) => (g.w.vehicle ? T(l, 'uçaksavar aracı', 'self-propelled anti-aircraft gun') : g.w.bore < 20 ? T(l, 'uçaksavar makinelisi', 'anti-aircraft machine gun') : T(l, 'uçaksavar topu', 'anti-aircraft gun'));
+/** Sayfa başlığındaki ad: adında zaten uçaksavar geçen araçta (So-Ki deneme uçaksavar tankı) tür yinelenmez. */
+const gunTitled = (n: string, g: GunEntry, l: Lang) => (/uçaksavar|anti-aircraft/i.test(n) ? n : `${n} ${gunNoun(g, l)}`);
 const km1 = (l: Lang, m: number) => `${num(l, m / 1000, 1)}&nbsp;km`;
 
 function gunCard(g: GunEntry, l: Lang): string {
@@ -623,7 +626,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
   const a = g.art;
   const n = gunName(g, l);
   const path = gunPath(l, g.slug);
-  const title = T(l, `${n} ${gunNoun(g, l)}: tarihçe ve teknik veriler | WarSimBox`, `${n} ${gunNoun(g, l)}: history and specifications | WarSimBox`);
+  const title = T(l, `${gunTitled(n, g, l)}: tarihçe ve teknik veriler | WarSimBox`, `${gunTitled(n, g, l)}: history and specifications | WarSimBox`);
   const desc = snippet(tx(a.lead, l));
   const sec = T(l, 'sn', 's');
   const stats: [string, string][] = [
@@ -679,7 +682,7 @@ function gunPage(l: Lang, g: GunEntry, prev: GunEntry | undefined, next: GunEntr
     ],
   };
   const article = {
-    '@context': 'https://schema.org', '@type': 'Article', headline: T(l, `${n} ${gunNoun(g, l)}: tarihçe ve teknik veriler`, `${n} ${gunNoun(g, l)}: history and specifications`),
+    '@context': 'https://schema.org', '@type': 'Article', headline: T(l, `${gunTitled(n, g, l)}: tarihçe ve teknik veriler`, `${gunTitled(n, g, l)}: history and specifications`),
     description: desc, inLanguage: l, url: `${SITE}${path}`, image: [`${SITE}${IMG}/gun-${w.id}-og.jpg`, `${SITE}${IMG}/gun-${w.id}-kart.webp`],
     about: { '@type': 'Thing', name: n },
     datePublished: AA_PUBLISHED,

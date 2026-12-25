@@ -29,14 +29,14 @@ const M3_HULL = t(
   'Gövde M3 yarı paletlisininkidir: önde iki tekerlek, arkada kauçuk bantlı palet; yolda 72 km/sa’e çıkar. Zırhı ince çelik levhadır: yanlar ve arka 6,35 mm, ön camın kapağı 12,7 mm; tüfek mermisine ve küçük parçalara karşı korur.',
   'The hull is the M3 half-track’s: two wheels at the front and a rubber band track at the rear; it reaches 72 km/h on roads. Its armour is thin steel plate, 6.35 mm on the sides and rear and 12.7 mm on the windscreen cover, enough against rifle bullets and small splinters.',
 );
-const M3_ENGINE = t('White 160AX, 6 silindirli benzinli (128–147 bg)', 'White 160AX six-cylinder petrol engine (128–147 hp)');
-const M50_ROUND = t('12,7 × 99 mm (.50 BMG)', '12.7 × 99 mm (.50 BMG)');
-const M50_MV = t('Yaklaşık 860–890 m/sn', 'About 860–890 m/s');
+export const M3_ENGINE = t('White 160AX, 6 silindirli benzinli (128–147 bg)', 'White 160AX six-cylinder petrol engine (128–147 hp)');
+export const M50_ROUND = t('12,7 × 99 mm (.50 BMG)', '12.7 × 99 mm (.50 BMG)');
+export const M50_MV = t('Yaklaşık 860–890 m/sn', 'About 860–890 m/s');
 // İkiz Bofors araçları (M19A1, M42A1): FM 44-62, TM 9-729, afvdatabase (TM 9-757/761/761A/7218 özetleri), inetres, ABD donanmasının 40 mm verisi.
-const BOFORS_SHELL = t('Yaklaşık 0,9 kg izli, kendini imha eden', 'About 0.9 kg tracer, self-destroying');
-const BOFORS_MV = t('Yaklaşık 880 m/sn', 'About 880 m/s');
-const BOFORS_RATE = t('Namlu başına dakikada 120, ikisinde 240 (seri)', '120 rounds per minute per barrel, 240 from both (cyclic)');
-const MAXSON_SIGHT = t('Yansıtmalı nişangâh (Mk 9 ya da M18); radar ve hesaplayıcı yok', 'Reflector sight (Mk 9 or M18); no radar or predictor');
+export const BOFORS_SHELL = t('Yaklaşık 0,9 kg izli, kendini imha eden', 'About 0.9 kg tracer, self-destroying');
+export const BOFORS_MV = t('Yaklaşık 880 m/sn', 'About 880 m/s');
+export const BOFORS_RATE = t('Namlu başına dakikada 120, ikisinde 240 (seri)', '120 rounds per minute per barrel, 240 from both (cyclic)');
+export const MAXSON_SIGHT = t('Yansıtmalı nişangâh (Mk 9 ya da M18); radar ve hesaplayıcı yok', 'Reflector sight (Mk 9 or M18); no radar or predictor');
 
 // Panzer IV uçaksavarları (Wirbelwind, Kugelblitz): historyofwar.org (J. Rickard), tankarchives.com (P. Samsonov), tank-afv.com,
 // panzerworld.com, achtungpanzer.com, armedconflicts.com (valka.cz); Flakvierling 38 için TM E9-228 ve MIS Special Series No. 10.
@@ -235,8 +235,8 @@ export const VEHICLE_ARTICLES: GunArticle[] = [
         h: t('Kore’de', 'In Korea'),
         p: [
           t(
-            'Araç savaşta çatışmaya yetişmedi; ilk kez 1950’de Kore’de kullanıldı. Düşman uçağı az olduğu için çoğunlukla piyadeyi destekledi; 40 mm’lik topları kalabalık piyade saldırılarına karşı çok etkili oldu. ABD ordusundaki yerini 1950’lerde M41 tankının parçalarıyla kurulan M42 aldı; Hollanda 1951’de, Japonya 1954’te M19 aldı.',
-            'The vehicle arrived too late for combat in the war and was first used in Korea in 1950. With few enemy aircraft about, it mostly supported the infantry, and its 40 mm guns proved very effective against massed infantry attacks. In the US Army it was replaced in the 1950s by the M42, built from M41 tank parts; the Netherlands received M19s in 1951 and Japan in 1954.',
+            'Araç savaşta çatışmaya yetişmedi; ilk kez 1950’de Kore’de kullanıldı. Düşman uçağı az olduğu için çoğunlukla piyadeyi destekledi; 40 mm’lik topları kalabalık piyade saldırılarına karşı çok etkili oldu. ABD ordusundaki yerini 1950’lerde M41 tankının parçalarıyla kurulan M42 aldı; Hollanda 1951’de, Japonya 1950’lerin başında M19 aldı.',
+            'The vehicle arrived too late for combat in the war and was first used in Korea in 1950. With few enemy aircraft about, it mostly supported the infantry, and its 40 mm guns proved very effective against massed infantry attacks. In the US Army it was replaced in the 1950s by the M42, built from M41 tank parts; the Netherlands received M19s in 1951 and Japan in the early 1950s.',
           ),
         ],
       },

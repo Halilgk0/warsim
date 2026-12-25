@@ -78,13 +78,19 @@ const CASES: Case[] = [
   { id: 'pikeM42', guns: 'm42', sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 },
   { id: 'pikeOW2', guns: 'ostwind2', sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 },
   { id: 'pikeZ57', guns: 'zsu57', sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 },
+  // 2026-12-25 İngiltere ve Japonya
+  ...(['lightaa1', 'staghound', 'crusaderaa2', 'skink', 'falcon', 'type94', 'soki', 'subi2', 'm16j'] as const).map((g): Case => (
+    { id: 'taarruz_' + g, guns: g, sensors: [], spec: 'il2m3', n: 8, type: 'attack', alt: 110, secs: 300, low: true })),
+  ...(['crusaderaa1', 'm19a1j', 'm42j'] as const).map((g): Case => (
+    { id: 'pike_' + g, guns: g, sensors: ['rangefinder'], spec: 'ju87b', n: 8, type: 'diveBomb', alt: 3600, secs: 480 })),
 ];
 
 const runs = Number(process.argv[2] ?? 6);
 const only = process.argv[3]?.split(',');
 const TECH = ['hd_m45', 'hd_61k', 'hd_52k', 'hd_37in', 'hd_105', 'hd_oerlikon', 'hd_90', 'hd_flak41', 'hd_20', 'hd_20q', 'hd_37', 'hd_40', 'hd_88', 'hd_128', 'hd_rangefinder', 'hd_predictor', 'hd_gunradar', 'hd_vt', 'hd_fort1', 'hd_fort2', 'hd_fort3', 'radar_ew1',
   'hd_dshk', 'hd_20j', 'hd_88j', 'hd_25j', 'hd_37m', 'hd_57', 'hd_75j', 'hd_76', 'hd_100', 'hd_113', 'hd_120', 'hd_120j',
-  'av_m13', 'av_flakpz1', 'av_gazmm', 'av_btr152a', 'av_m16', 'av_sdkfz251', 'av_btr152d', 'av_wirbelwind', 'av_kugelblitz', 'av_btrzd', 'av_m163', 'av_zsu234', 'av_sdkfz62', 'av_m19a1', 'av_m42', 'av_ostwind2', 'av_zsu57'];
+  'av_m13', 'av_flakpz1', 'av_gazmm', 'av_btr152a', 'av_m16', 'av_sdkfz251', 'av_btr152d', 'av_wirbelwind', 'av_kugelblitz', 'av_btrzd', 'av_m163', 'av_zsu234', 'av_sdkfz62', 'av_m19a1', 'av_m42', 'av_ostwind2', 'av_zsu57',
+  'av_lightaa1', 'av_staghound', 'av_crusaderaa2', 'av_skink', 'av_falcon', 'av_crusaderaa1', 'av_type94', 'av_soki', 'av_subi2', 'av_m16j', 'av_m19a1j', 'av_m42j'];
 
 console.log(`durum        silah    hedef      koşu  mermi/koşu  isabet/koşu  hasarlı/koşu  düşen/koşu  mermi/düşürme  bomba bırakan`);
 for (const c of CASES) {

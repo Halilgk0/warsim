@@ -363,6 +363,7 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
   const od = 0x5a5c38;
   const sov = 0x4e5b33;
   const ija = 0x83724e;
+  const jod = 0x4b4a42;
   return {
     mg: od, mg4: od, aa90: od, aa40: od, aa37m: od, aa120: od,
     aa20: ger, aa20q: ger, aa37: ger, aa88: ger, aa105: ger, aa128: ger,
@@ -372,10 +373,14 @@ const GUN_PAINT: Record<AAWeaponId, number> = (() => {
     aa94: 0x5e5e3e, aa113: 0x5e5e3e,
     aa75j: ija, aa120j: ija, aa20j: ija, aa88j: ija,
     // Araçlar (kodla kurulan modelde; Blender modeli kendi boyasıyla): ABD zeytin yeşili, 1941'e dek Alman koyu gri, 1943'ten sonra
-    // kum sarısı, Sovyet koruma yeşili
+    // kum sarısı, Sovyet koruma yeşili; İngiltere'de Light AA haki yeşili (Khaki Green No. 3), Crusader'lar (solmuş) ve Skink SCC 15, Staghound ABD
+    // zeytin yeşili, Falcon savaş sonrası koyu yeşili (tozlu); Japonya'da Type 94 ot yeşili, So-Ki toprak rengi, JGSDF araçları kendi
+    // zeytin yeşili (NDS Z 8201 no 2314)
     m13: od, m16: od, m19a1: od, m42: od, m163: od,
     flakpz1: ger, sdkfz62: ger, sdkfz251: 0xa89668, wirbelwind: 0xa89668, ostwind2: 0xa89668, kugelblitz: 0xa89668,
     gazmm: sov, btr152a: sov, btr152d: sov, btrzd: sov, zsu57: sov, zsu234: sov,
+    lightaa1: 0x685f42, staghound: 0x57533b, crusaderaa1: 0x73694f, crusaderaa2: 0x73694f, skink: 0x564f32, falcon: 0x484a35,
+    type94: 0x586040, soki: 0x7b5b41, subi2: jod, m16j: jod, m19a1j: jod, m42j: jod,
   };
 })();
 /** Halka nişangâh (uçaksavar "araba tekerleği" nişangâhı): dikme üstünde ileriye bakan halka. */
@@ -571,10 +576,15 @@ const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {
   // M45: dört M2 birlikte tetiklenir, her biri kendi selenoidiyle bağımsız döner (TM 9-2010): çapraz sıra düzenli taramaya benzemesin
   mg4: [0, 3, 1, 2],
   m16: [0, 3, 1, 2],
+  m16j: [0, 3, 1, 2],
   // Flakvierling: sol pedal 1. ve 3. topu (üst sol, alt sağ), sağ pedal 2. ve 4. topu (üst sağ, alt sol) ateşler (TM E9-228):
   // çapraz çiftler sırayla. Kodla kurulan modelin namlu sırası farklı ama bu sıra orada da çapraz çiftler verir.
   aa20q: [0, 3, 2, 1],
   wirbelwind: [0, 3, 2, 1],
+  // Skink: her kolun düğmesi kendi yanındaki iki topu ateşler (alt ve üst); iki yan sırayla
+  skink: [0, 3, 2, 1],
+  // Light AA Mk I: dört Besa birlikte tetiklenir, her biri kendi hızında döner
+  lightaa1: [0, 2, 1, 3],
 };
 
 /** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
@@ -586,9 +596,12 @@ const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
   aa20: 'hider', aa20q: 'hider', oerlikon: 'hider', aa25j: 'hider', aa37: 'hider', aa40: 'hider', aa61k: 'hider',
   flakpz1: 'hider', wirbelwind: 'hider', sdkfz62: 'hider', ostwind2: 'hider', m19a1: 'hider', m42: 'hider', gazmm: 'hider',
   btrzd: 'hider', zsu234: 'hider',
-  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19, Type 98 20 mm (yassı
-  // halka ve delikli kovan)
-  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake', aa20j: 'brake',
+  // Oerlikon, Polsten, Bofors, HSS 831 ve Besa'lı İngiliz araçları, JGSDF'nin Bofors'luları, Rh 202 (SUB I-2)
+  crusaderaa1: 'hider', crusaderaa2: 'hider', skink: 'hider', falcon: 'hider', lightaa1: 'hider', m19a1j: 'hider', m42j: 'hider', subi2: 'hider',
+  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19, Type 98 ve Type 2 20 mm
+  // (yassı halka ve delikli kovan)
+  dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake', aa20j: 'brake', type94: 'brake',
+  soki: 'brake',
 };
 
 export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
@@ -596,7 +609,7 @@ export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
 }
 
 /** shot. atışı (1'den) yapan namlu (n namlu). */
-function barrelOf(w: AAWeaponId, shot: number, n: number): number {
+export function barrelOf(w: AAWeaponId, shot: number, n: number): number {
   const o = FIRE_ORDER[w];
   const k = Math.max(0, shot - 1);
   return o && o.length === n ? o[k % n] : k % n;
