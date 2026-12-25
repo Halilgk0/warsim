@@ -584,7 +584,8 @@ class MuzzleFlashes {
   private glow = 0;
   private glowLife = 1;
 
-  constructor(private readonly max = 512) {
+  /** world: oyun dünyasında (atışın ışığı topun modeline yazılır); hangar vitrininde değil. */
+  constructor(private readonly max = 512, private readonly world = true) {
     // Hücre: namlu ucu soldan 0,06'da, dikey ortada
     const geo = new THREE.PlaneGeometry(1, 0.625);
     this.ff = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
@@ -637,11 +638,11 @@ class MuzzleFlashes {
     this.mesh.count = 0;
     this.twin.count = 0;
     this.glow = 0;
-    muzzleGlow.muzzleLight.value = 0;
+    if (this.world) muzzleGlow.muzzleLight.value = 0;
   }
 
   update(dt: number, cam: THREE.Camera): void {
-    muzzleGlow.muzzleLight.value = this.glow;
+    if (this.world) muzzleGlow.muzzleLight.value = this.glow;
     this.glow = this.glow > 0.02 ? this.glow * Math.exp((-3 * dt) / this.glowLife) : 0;
     const list = this.list;
     let w = 0;
@@ -752,6 +753,66 @@ function muzzleStyle(bore: number): MuzzleStyle {
     return out;
   }
   return T[T.length - 1][1];
+}
+
+/** Atışın yan ve üst doğrultusu (_side, _upx). */
+function muzzleBasis(dir: THREE.Vector3): void {
+  _side.set(dir.z, 0, -dir.x);
+  if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+  _side.normalize();
+  _upx.crossVectors(_side, dir).normalize();
+}
+
+/** Bir atışın alevi ve barut dumanı (kareler): önde bir, ağız freninde iki yanda birer. s: büyütme, smokeK: duman süresinin katı. */
+function gunFlash(fl: MuzzleFlashes, pos: THREE.Vector3, dir: THREE.Vector3, bore: number, device: MuzzleDevice, s: number, smokeK: number): void {
+  const st = muzzleStyle(bore);
+  const hider = device === 'hider';
+  const brake = device === 'brake';
+  const kind: BlastKind = bore >= 45 ? 'heavy' : 'light';
+  const fwd = hider ? 0.68 : brake ? 0.8 : 1;
+  const heat = hider ? 0.85 : 1;
+  const smoke = Math.random() < st.smokeP ? st.smoke * rand(0.85, 1.15) * smokeK : 0;
+  // Her atış biraz başka: çeşit rastgele, boy ve en oynar, doğrultu birkaç derece sapar
+  muzzleBasis(dir);
+  _fdv.copy(dir).addScaledVector(_side, rand(-0.04, 0.04)).addScaledVector(_upx, rand(-0.04, 0.04));
+  fl.add(pos, _fdv, kind, {
+    len: st.len * fwd * rand(0.88, 1.12) * s, wid: rand(0.9, 1.1) * (hider ? 0.85 : 1), fire: st.fire * rand(0.9, 1.1), smoke, alpha: st.smokeA, heat,
+  });
+  if (!brake) return;
+  for (const sg of [1, -1]) {
+    _fdv.copy(_side).multiplyScalar(sg).addScaledVector(dir, rand(-0.35, -0.15)).addScaledVector(_upx, rand(-0.08, 0.08));
+    // Kökü namlu ağzında, öteki jetlerle iç içe: üç ayrı top değil, yanlara taşan tek gaz
+    fl.add(_fp.copy(pos).addScaledVector(_fdv, -0.1 * st.len * s).addScaledVector(dir, 0.04 * st.len * s), _fdv, kind, {
+      len: st.len * 0.62 * rand(0.9, 1.1) * s, wid: rand(1, 1.2), fire: st.fire * 0.95, smoke: smoke * 0.85, alpha: st.smokeA * 0.9, heat,
+    });
+  }
+}
+
+/**
+ * Hangar vitrininin namlu alevi (2026-12-25; eskiden namlu ucunda sarı bir elips): oyundakiyle aynı kareler, vitrine sığacak boyda.
+ * Işığı, tozu ve kıvılcımı yok. Sahnede sis tanımlı olmalı (linkAtmosphere): alev yokken ağ görünmez, gölgelendiricisi derlenmez.
+ */
+export class ShowroomFlash {
+  private readonly flashes = new MuzzleFlashes(96, false);
+  readonly mesh = this.flashes.mesh;
+
+  constructor() {
+    this.mesh.visible = false;
+  }
+
+  fire(pos: THREE.Vector3, dir: THREE.Vector3, bore: number, device: MuzzleDevice): void {
+    gunFlash(this.flashes, pos, dir, bore, device, bore >= 45 ? 0.5 : 0.75, 0.6);
+  }
+
+  update(dt: number, cam: THREE.Camera): void {
+    this.flashes.update(dt, cam);
+    this.mesh.visible = this.mesh.count > 0;
+  }
+
+  clear(): void {
+    this.flashes.clear();
+    this.mesh.visible = false;
+  }
 }
 
 export class Effects {
@@ -1284,30 +1345,9 @@ export class Effects {
     const st = muzzleStyle(bore);
     const s = Math.min(Math.max(vis, 1), 4);
     const hider = device === 'hider';
-    const brake = device === 'brake';
     const heavy = bore >= 75;
-    const kind: BlastKind = bore >= 45 ? 'heavy' : 'light';
-    const fwd = hider ? 0.68 : brake ? 0.8 : 1;
-    const heat = hider ? 0.85 : 1;
-    const smoke = Math.random() < st.smokeP ? st.smoke * rand(0.85, 1.15) * (this.persist >= 1 ? 1 : 0.35 + 0.65 * this.persist) : 0;
-    // Her atış biraz başka: çeşit rastgele, boy ve en oynar, doğrultu birkaç derece sapar
-    _side.set(dir.z, 0, -dir.x);
-    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
-    _side.normalize();
-    _upx.crossVectors(_side, dir).normalize();
-    _fdv.copy(dir).addScaledVector(_side, rand(-0.04, 0.04)).addScaledVector(_upx, rand(-0.04, 0.04));
-    this.flashes.add(pos, _fdv, kind, {
-      len: st.len * fwd * rand(0.88, 1.12) * s, wid: rand(0.9, 1.1) * (hider ? 0.85 : 1), fire: st.fire * rand(0.9, 1.1), smoke, alpha: st.smokeA, heat,
-    });
-    if (brake) {
-      for (const sg of [1, -1]) {
-        _fdv.copy(_side).multiplyScalar(sg).addScaledVector(dir, rand(-0.35, -0.15)).addScaledVector(_upx, rand(-0.08, 0.08));
-        // Kökü namlu ağzında, öteki jetlerle iç içe: üç ayrı top değil, yanlara taşan tek gaz
-        this.flashes.add(_fp.copy(pos).addScaledVector(_fdv, -0.1 * st.len * s).addScaledVector(dir, 0.04 * st.len * s), _fdv, kind, {
-          len: st.len * 0.62 * rand(0.9, 1.1) * s, wid: rand(1, 1.2), fire: st.fire * 0.95, smoke: smoke * 0.85, alpha: st.smokeA * 0.9, heat,
-        });
-      }
-    }
+    gunFlash(this.flashes, pos, dir, bore, device, s, this.persist >= 1 ? 1 : 0.35 + 0.65 * this.persist);
+    muzzleBasis(dir);
     // Ağır topta birkaç kıvılcım: yanan barut taneleri, kısa çizgiler (hafif topta alevden çıkan düz çizgi gibi duruyordu)
     if (heavy && this.persist > 0.5) {
       for (let i = 0; i < 5; i++) {

@@ -9,7 +9,8 @@ import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
 import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
-import { buildAAGun, recoilAt, recoilLenAt } from '../render/structures';
+import { barrelOf, buildAAGun, muzzleDevice, recoilAt, recoilLenAt } from '../render/structures';
+import { ShowroomFlash } from '../render/effects';
 import { ensureGunSkin, requestGunSkin } from '../render/gunSkins';
 import { AA_CLASS_NAMES, AA_CLASS_ORDER, AA_VEHICLE_ORDER, AA_WEAPONS, AA_WEAPON_ORDER, vehicleFloor, type AAWeaponId } from '../sim/structures/airDefense';
 
@@ -29,6 +30,9 @@ import { XM_LIGHTS_HEAD } from './xmas';
 import { QUALITY_RANK, settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/** Vitrindeki atışın namlu ucu ve doğrultusu (geçici). */
+const _mz = new THREE.Vector3();
+const _md = new THREE.Vector3();
 
 const KMH = L('sa', 'h');
 const SN = L('sn', 's');
@@ -143,7 +147,8 @@ export class Hangar {
   private mode: 'ac' | 'aa' = 'ac';
   private gunId: AAWeaponId = 'aa88';
   private readonly guns = new Map<AAWeaponId, THREE.Group>();
-  private readonly flash = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+  /** Namlu alevi (oyundakiyle aynı kareler); ilk top gösterilince kurulur. */
+  private flash: ShowroomFlash | null = null;
   /** Vitrindeki topun ateş ritmi. */
   private shot = { cooldown: 1, rounds: 0, recoilT: 1e9, reloading: false };
   /** Yapı malzemesi sis tanımlarını ister (arch.ts atmoSky); bu kadar yakında sis görünmez. */
@@ -263,6 +268,7 @@ export class Hangar {
     this.el.querySelector('.gens-aa')!.classList.toggle('hidden', !aa);
     this.el.querySelector('.gens-ac')!.classList.toggle('hidden', aa);
     this.stateEl.classList.add('hidden');
+    if (!aa) this.flash?.clear();
     this.scene.fog = aa ? this.aaFog : null;
     this.hemi.color.set(aa ? 0xe4e9ee : 0xffffff);
     this.hemi.groundColor.set(aa ? 0x6b5e4c : 0xd9cfbf);
@@ -398,15 +404,11 @@ export class Hangar {
     // Yerdeki uzun kollar (90 mm) çerçeveyi büyütüp topu küçültmesin: yükseklik ölçü, kollar taşabilir
     // Araç uzun ve alçak: bütün boyu sığsın; uzun namlusu dik kalkan araçta (M19A1) namlu uçları da
     const rad = w.vehicle ? Math.max(size.x, size.y * 1.2, size.z) * 0.9 : Math.min(Math.max(size.x, size.y, size.z), size.y * 1.15);
-    // Çok namlulu araçta parlama sırayla her namlunun ucunda (geri tepen kısımda)
-    const muzzles = u.muzzles as THREE.Object3D[] | undefined;
-    if (muzzles?.length) (u.recoil as THREE.Object3D).add(this.flash);
-    else (u.muzzle as THREE.Object3D).add(this.flash);
-    // Alev namlu doğrultusunda uzanır, çapla büyür (88 mm: ~23 cm yarıçap, 60 cm boy; eskiden 10 cm'lik küre seçilmiyordu)
-    const fr = Math.max(0.05, w.bore / 380);
-    this.flash.scale.set(fr, fr, fr * 2.6);
-    this.flash.userData.reach = fr * 2.2;
-    this.flash.visible = false;
+    if (!this.flash) {
+      this.flash = new ShowroomFlash();
+      this.scene.add(this.flash.mesh);
+    }
+    this.flash.clear();
     const floor = this.scene.getObjectByName('floor')!;
     floor.scale.setScalar(rad * 1.7);
     floor.position.y = 0;
@@ -451,13 +453,16 @@ export class Hangar {
     if (s.cooldown <= 0) {
       s.reloading = false;
       s.recoilT = 0;
-      // Dörtlü ve ikiz topta parlama sırayla namlu uçlarında (modeldeki namlu aralığı; Type 96 ikiz namluları ±0,135–0,15 m)
-      const reach = this.flash.userData.reach as number;
+      // Çok namlulu topta alev, oyundaki ateş sırasıyla namlu uçlarında (paralel parçadaki namlu dahil: dünya konumundan). Kodla
+      // kurulan modelde tek uç var: dörtlü ve ikiz topta modeldeki namlu aralığı (Type 96 ikiz namluları ±0,135–0,15 m)
       const muzzles = u.muzzles as THREE.Object3D[] | undefined;
-      if (muzzles?.length) this.flash.position.copy(muzzles[s.rounds % muzzles.length].position).setZ(muzzles[s.rounds % muzzles.length].position.z + reach);
-      else if (w.barrels === 4) this.flash.position.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, reach);
-      else if (w.barrels === 2) this.flash.position.set(s.rounds % 2 ? 0.14 : -0.14, 0, reach);
-      else this.flash.position.set(0, 0, reach);
+      if (muzzles?.length) muzzles[barrelOf(w.id, w.mag - s.rounds + 1, muzzles.length)].getWorldPosition(_mz);
+      else {
+        if (w.barrels === 4) _mz.set(s.rounds % 2 ? 0.25 : -0.25, s.rounds % 4 < 2 ? 0.2 : -0.18, 0);
+        else _mz.set(w.barrels === 2 ? (s.rounds % 2 ? 0.14 : -0.14) : 0, 0, 0);
+        (u.muzzle as THREE.Object3D).localToWorld(_mz);
+      }
+      this.flash?.fire(_mz, pitch.getWorldDirection(_md), w.bore, muzzleDevice(w.id));
       s.cooldown += 1 / w.rate;
       if (w.mag > 0 && --s.rounds <= 0) {
         s.rounds = w.mag;
@@ -466,7 +471,7 @@ export class Hangar {
       }
     }
     (u.recoil as THREE.Object3D).position.z = -recoilAt(s.recoilT, recoilLenAt(u, -pitch.rotation.x), u.recoilBack as number);
-    this.flash.visible = s.recoilT < 0.045;
+    this.flash?.update(dt, this.camera);
     const busy = s.reloading && s.recoilT > 0.15;
     this.stateEl.classList.toggle('hidden', !busy);
     if (busy) this.stateEl.textContent = w.drum ? L('Tambur değişiyor', 'Changing drum') : w.clip ? L('Tarak değişiyor', 'Changing clip') : L('Şarjör değişiyor', 'Changing magazine');

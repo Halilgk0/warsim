@@ -581,6 +581,10 @@ const FIRE_ORDER: Partial<Record<AAWeaponId, number[]>> = {
   // çapraz çiftler sırayla. Kodla kurulan modelin namlu sırası farklı ama bu sıra orada da çapraz çiftler verir.
   aa20q: [0, 3, 2, 1],
   wirbelwind: [0, 3, 2, 1],
+  // Skink: her kolun düğmesi kendi yanındaki iki topu ateşler (alt ve üst); iki yan sırayla
+  skink: [0, 3, 2, 1],
+  // Light AA Mk I: dört Besa birlikte tetiklenir, her biri kendi hızında döner
+  lightaa1: [0, 2, 1, 3],
 };
 
 /** Ağız düzeneği (namlu alevi biçimi; effects.ts gunFire): fren yanlara, gizleyici kısa koni, düz uzun dil. */
@@ -592,11 +596,12 @@ const MUZZLE_DEVICE: Partial<Record<AAWeaponId, MuzzleDevice>> = {
   aa20: 'hider', aa20q: 'hider', oerlikon: 'hider', aa25j: 'hider', aa37: 'hider', aa40: 'hider', aa61k: 'hider',
   flakpz1: 'hider', wirbelwind: 'hider', sdkfz62: 'hider', ostwind2: 'hider', m19a1: 'hider', m42: 'hider', gazmm: 'hider',
   btrzd: 'hider', zsu234: 'hider',
-  // Oerlikon, Polsten ve Bofors'lu İngiliz araçları, JGSDF'nin Bofors'luları
-  crusaderaa1: 'hider', m19a1j: 'hider', m42j: 'hider',
-  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19, Type 98 20 mm (yassı
-  // halka ve delikli kovan)
+  // Oerlikon, Polsten, Bofors, HSS 831 ve Besa'lı İngiliz araçları, JGSDF'nin Bofors'luları, Rh 202 (SUB I-2)
+  crusaderaa1: 'hider', crusaderaa2: 'hider', skink: 'hider', falcon: 'hider', lightaa1: 'hider', m19a1j: 'hider', m42j: 'hider', subi2: 'hider',
+  // Ağız freni: DŞK, MK 103 (Kugelblitz), S-60 ve S-68 (ZSU-57-2), 52-K (yanlarda altışar yarık), KS-19, Type 98 ve Type 2 20 mm
+  // (yassı halka ve delikli kovan)
   dshk: 'brake', kugelblitz: 'brake', aa57: 'brake', zsu57: 'brake', aa85: 'brake', aa100: 'brake', aa20j: 'brake', type94: 'brake',
+  soki: 'brake',
 };
 
 export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
@@ -604,7 +609,7 @@ export function muzzleDevice(w: AAWeaponId): MuzzleDevice {
 }
 
 /** shot. atışı (1'den) yapan namlu (n namlu). */
-function barrelOf(w: AAWeaponId, shot: number, n: number): number {
+export function barrelOf(w: AAWeaponId, shot: number, n: number): number {
   const o = FIRE_ORDER[w];
   const k = Math.max(0, shot - 1);
   return o && o.length === n ? o[k % n] : k % n;
