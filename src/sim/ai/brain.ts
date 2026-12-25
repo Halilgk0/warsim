@@ -17,7 +17,7 @@ import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { burnerControl } from './burner';
 import { missileBreak, newIrState, watchMissiles } from './missiles';
-import { jetClimb, newSternState, sternTurn } from './intercept';
+import { groupClimb, jetClimb, newSternState, sternTurn } from './intercept';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
@@ -75,6 +75,19 @@ export interface AttackState {
 
 const _p = new Vector3();
 const _lf = new Vector3();
+
+/** Paketin bütün uçakları tırmanış çizelgesiyle uçan jet mi (yavaş tiplerle giden jet onların temposunda tırmanır). */
+function jetsOnly(flights: FlightGroup[]): boolean {
+  for (const f of flights) for (const m of f.formed) if (!m.spec.climbRun) return false;
+  return true;
+}
+
+/** Koldaki en geride kalan uçağın liderden uzaklığı (m). */
+function lagBehind(ac: Aircraft, fl: FlightGroup): number {
+  let far = 0;
+  for (const m of fl.formed) if (m !== ac) far = Math.max(far, m.pos.distanceTo(ac.pos));
+  return far;
+}
 
 export class Brain {
   /** Arayüzde gösterilen anlık davranış. */
@@ -367,7 +380,8 @@ export class Brain {
     }
     this.lagLeader = leader.id;
     this.lagTime = world.time;
-    holdFormation(ac, leader, off, cmd, undefined, this.lagFwd);
+    const cruise = fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'egress' || fl.phase === 'rtb';
+    holdFormation(ac, leader, off, cmd, undefined, this.lagFwd, cruise && !fl.engaged && ac.spec.climbRun && leader.spec.climbRun);
     if (fl.plan.lowLevel && (fl.phase === 'enroute' || fl.phase === 'action')) cmd.minAlt = fl.plan.agl * 0.6;
     this.status = `${L('Formasyonda', 'In formation')}: ${FORMATION_NAMES[fl.plan.formation]} (${leader.callsign})`;
     return true;
@@ -421,7 +435,8 @@ export class Brain {
       const k = Math.max(1, lead!.packageFlights(world).indexOf(fl));
       const row = Math.ceil(k / 2);
       const side = k % 2 === 1 ? 1 : -1;
-      holdFormation(ac, ll, { right: side * 700 * row, back: 650 * row, up: p.lowLevel ? 0 : 60 * row }, cmd, p.lowLevel ? p.agl * 0.6 : undefined);
+      holdFormation(ac, ll, { right: side * 700 * row, back: 650 * row, up: p.lowLevel ? 0 : 60 * row }, cmd, p.lowLevel ? p.agl * 0.6 : undefined, undefined,
+        ac.spec.climbRun && ll.spec.climbRun);
       this.status = L(`Paket: ${lead!.name} kolunu izliyor`, `Package: following ${lead!.name} flight`);
       return;
     }
@@ -442,6 +457,7 @@ export class Brain {
     if (!nearRun) flakWeave(ac, world, cmd.dir);
     cmd.speed = this.flightSpeed(ac, fl, world);
     cmd.maxG = 2.5;
+    if (!p.lowLevel && ac.spec.climbRun && jetsOnly(fl.packageFlights(world))) groupClimb(ac, cmd, p.altitude, lagBehind(ac, fl));
     const km = (dm.hypot2(dx, dz) / 1000).toFixed(1);
     this.status = `${L('İntikal: nokta', 'En route: waypoint')} ${fl.routeIndex + 1}/${fl.route.length} — ${km} km${p.lowLevel ? L(' (alçak uçuş)', ' (low level)') : ''}`;
   }
@@ -462,6 +478,7 @@ export class Brain {
     const dx = base.s.pos.x - ac.pos.x;
     const dz = base.s.pos.z - ac.pos.z;
     const p = fl.plan;
+    let climbTo = -1;
     if (p.lowLevel && fl.phase === 'egress') {
       terrainFollow(cmd.dir, ac, dx, dz, p.agl);
       cmd.minAlt = p.agl * 0.6;
@@ -479,11 +496,13 @@ export class Brain {
         alt = Math.min(alt, Math.max(base.s.pos.y + 1200, stack + Math.max(0, dm.hypot2(dx, dz) - 7000) * 0.1));
       }
       routeTo(cmd.dir, ac, dx, dz, alt);
+      climbTo = alt;
     }
     avoidAA(ac, world, cmd.dir, null, base.s.pos);
     flakWeave(ac, world, cmd.dir);
     cmd.speed = this.flightSpeed(ac, fl);
     cmd.maxG = 2.5;
+    if (climbTo > 0 && ac.spec.climbRun) groupClimb(ac, cmd, climbTo, lagBehind(ac, fl));
     const reason = fl.rtbReason ? ` (${fl.rtbReason})` : '';
     this.status = `${fl.phase === 'egress' ? L('Hedeften çıkış', 'Egress') : L('Üsse dönüş', 'Returning to base')}${reason}: ${(dm.hypot2(dx, dz) / 1000).toFixed(1)} km`;
   }
@@ -512,6 +531,7 @@ export class Brain {
         } else {
           orbitDir(cmd.dir, ac, center, p.patrolRadius, p.altitude);
           cmd.speed = speedFor(s, 'eco');
+          if (s.climbRun) groupClimb(ac, cmd, p.altitude, lagBehind(ac, fl));
           const left = Math.max(0, p.stationTime - (world.time - fl.stationStart));
           const laps = p.laps && p.stationTime > 0 ? Math.ceil((left / p.stationTime) * p.laps - 1e-6) : 0;
           this.status = laps

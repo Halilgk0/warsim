@@ -606,6 +606,12 @@ export class FlightGroup {
     const strike = p.type === 'attack' || p.type === 'diveBomb';
     const carrying = alive.some((m) => m.bombCount > 0 || m.rocketCount > 0);
 
+    // Hızlı ya da füzeli jet kolu (2026-12-25): devriye bölgesine 8 km daha yakın olanı da alır, kovaladığı düşmanı 9 km açılana dek
+    // (bölgenin ortasından en çok 45 km uzağa) bırakmaz. Pervanelinin 2,5 km'siyle devriyedeki Crusader'lar yanlarından geçen Il-28
+    // kolunu dönüşlerini bitirmeden bırakıyor, kol üssü bombalıyordu (tools/sim/devriye_jet)
+    const swift = alive.some((m) => m.spec.climbRun || m.missileCount > 0);
+    const chase = swift ? 9000 : COMMIT_RANGE;
+
     const candidates: Aircraft[] = [];
     for (const c of this.contacts.values()) {
       const e = world.aircraftById(c.id);
@@ -619,7 +625,7 @@ export class FlightGroup {
         switch (p.type) {
           case 'cap': {
             const c0 = p.targetPos;
-            ok = threatening || (!!c0 && dm.hypot2(e.pos.x - c0.x, e.pos.z - c0.z) < p.patrolRadius * 1.8);
+            ok = threatening || (!!c0 && dm.hypot2(e.pos.x - c0.x, e.pos.z - c0.z) < p.patrolRadius * 1.8 + (swift ? 8000 : 0));
             break;
           }
           case 'sweep':
@@ -646,7 +652,8 @@ export class FlightGroup {
       // aday kalır (eskortta korunan kol 7 km içindeyken). Devriye bölgesinin dışına dönüp kaçan düşmanı bırakıp
       // bölgedeki uzak düşmana gidiyordu
       if (!ok && offensivePhase && p.roe !== 'avoid' && p.roe !== 'defensive' && !(strike && carrying) &&
-        alive.some((m) => m.brain.target === e && m.pos.distanceTo(e.pos) < COMMIT_RANGE) &&
+        alive.some((m) => m.brain.target === e && m.pos.distanceTo(e.pos) < chase) &&
+        (!swift || p.type !== 'cap' || !p.targetPos || dm.hypot2(e.pos.x - p.targetPos.x, e.pos.z - p.targetPos.z) < 45000 || distToAny(e, alive) < COMMIT_RANGE) &&
         (p.type !== 'escort' || escortees.length === 0 || distToAny(e, escortees) < 7000)) ok = true;
       if (ok) candidates.push(e);
     }

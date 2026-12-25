@@ -293,6 +293,8 @@ export interface PerfTable {
   alt: number[];
   vmax: number[];
   climb: number[];
+  /** En iyi tırmanmanın uçuş hızı (m/sn). */
+  vy: number[];
 }
 
 export interface AircraftSpec {
@@ -2505,13 +2507,19 @@ function levelSpeedNear(s: AircraftSpec, h: number, mass: number, st: ThrustStat
   return lo;
 }
 
+/** climbRateAt'in bulduğu en iyi tırmanmanın uçuş hızı (m/sn; son çağrı). */
+let climbV = 0;
+
 /** En iyi tırmanma hızı (m/s) bu irtifada. */
 export function climbRateAt(s: AircraftSpec, h: number, mass: number, st: ThrustState = FULL): number {
   const vs = stallSpeedAt(s, h, mass, false);
   let best = -Infinity;
   for (let v = vs * 1.15; v < vs * 6; v += 3) {
     const rc = ((thrustAt(s, v, h, st, BASE_MODS) - dragAt(s, v, h, 1, mass, 1)) * v) / (mass * G);
-    if (rc > best) best = rc;
+    if (rc > best) {
+      best = rc;
+      climbV = v;
+    }
   }
   return best;
 }
@@ -2578,7 +2586,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,
     vMax: 0, vMaxAlt: dd.vmaxAlt, vMaxSL: 0, vStall: 0, vDive: 0, nSustain: 0, thrust: 0, climbRate: 0, ceiling: 0,
     cruiseSpeed: 0, cruiseThrottle: 0, cruiseFlow: 0, fuelMinutes: 0, turnTime: 0, turnSpeed: 0,
-    perf: { alt: [], vmax: [], climb: [] }, perfDry: null,
+    perf: { alt: [], vmax: [], climb: [], vy: [] }, perfDry: null,
   };
   // Dış yükler: askı tablosundaki hazır yükler + katalogdaki silah kitleri
   const kits = dd.loadouts.filter((l) => l.replaceGuns).map((l) => ({ id: l.id, name: l.name, replaceGuns: l.replaceGuns!, requires: l.requires }));
@@ -2634,10 +2642,15 @@ function derive(dd: AircraftDef): AircraftSpec {
     s.perf.alt.push(h);
     s.perf.vmax.push(levelSpeed(s, h, m, st));
     s.perf.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
+    s.perf.vy.push(climbV);
   }
   if (s.engine.abKn) {
     const dry = state(1, false);
-    s.perfDry = { alt: s.perf.alt, vmax: s.perf.alt.map((h) => levelSpeed(s, h, m, dry)), climb: s.perf.alt.map((h) => Math.max(0, climbRateAt(s, h, m, dry))) };
+    s.perfDry = { alt: s.perf.alt, vmax: s.perf.alt.map((h) => levelSpeed(s, h, m, dry)), climb: [], vy: [] };
+    for (const h of s.perf.alt) {
+      s.perfDry.climb.push(Math.max(0, climbRateAt(s, h, m, dry)));
+      s.perfDry.vy.push(climbV);
+    }
   }
   let best = 0;
   for (let i = 0; i < s.perf.alt.length; i++) {

@@ -7,6 +7,7 @@ import { stallSpeed } from '../aircraft/flightModel';
 import { clamp } from '../../core/math';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
+import { limitFollow } from './intercept';
 
 export type FormationType = 'vic' | 'echelonR' | 'echelonL' | 'finger4' | 'lineAbreast' | 'trail' | 'box';
 
@@ -138,7 +139,8 @@ function limitClimb(ac: Aircraft, dir: Vector3): void {
   if (dir.y > max) dir.y = max;
 }
 
-export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, cmd: FlyCommand, minAgl?: number, fwd?: Vector3): number {
+/** climb: 2. nesil jet kolu yolda tırmanıyor (ai/intercept.ts limitFollow). */
+export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, cmd: FlyCommand, minAgl?: number, fwd?: Vector3, climb = false): number {
   slotWorld(leader, off, _slot, fwd);
   const dist = _slot.distanceTo(ac.pos);
   const s = ac.spec;
@@ -152,6 +154,7 @@ export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, c
     cmd.speed = Math.min(s.vMax * 0.95, leader.speed + 40);
     cmd.maxG = 3;
     cmd.afterburner = cmd.burnerDash = leader.engine.afterburner;
+    if (climb) limitFollow(ac, leader, dist, cmd);
     return dist;
   }
   _aim.copy(_slot).addScaledVector(_fh, Math.max(250, leader.speed * 2.5));
@@ -163,5 +166,6 @@ export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, c
   cmd.afterburner = cmd.burnerDash = leader.engine.afterburner && along > 60;
   cmd.maxG = 3;
   if (minAgl !== undefined) cmd.minAlt = minAgl;
+  if (climb) limitFollow(ac, leader, along, cmd);
   return dist;
 }

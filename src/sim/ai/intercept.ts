@@ -3,6 +3,9 @@
 //  - Tırmanış: jet en iyi tırmanmayı ses hızının hemen altında yapar (F-100 ve F8U'da Mach ~0,9). Önce alçakta o hıza koşar, sonra
 //    hızı tutacak diklikte tırmanır. Eskiden burnu hemen hedefin irtifasına kaldırıp Mach 0,55'te asılı kalıyor, 8 km'ye üç
 //    buçuk dakikada çıkıyordu.
+//  - Kol tırmanışı (groupClimb, limitFollow): devriyeye ve dönüşe giden kol da aynı çizelgeyle tırmanır; lider gazın birazını kanat
+//    adamlarına bırakır, geride kalan önce hızlanır. Eskiden F-100D devriyeye 520 km/sa ile çıkıyor, kol 3 km'ye yayılıyor, düşman
+//    gelince hızsız yakalanıyordu.
 //  - Arkaya dolanma: ısı güdümlü füze yalnız arkadan görür; karşıdan gelen bombardıman uçağına burun buruna giden avcı yanından geçip
 //    dönüyor, iki dakika kovalamak zorunda kalıyordu. Yer kontrolü gerçekte avcıyı hedefin yanına açar, uygun anda içe döndürür
 //    (stern conversion): dönüş hedefin 2–3 km arkasında, onunla aynı yönde biter.
@@ -23,31 +26,80 @@ import { groundLevel } from '../terrain';
 import { G, clamp, smoothstep } from '../../core/math';
 import * as dm from '../dmath';
 
-/** En iyi tırmanma hızı (Mach): art yakıcıyla ses hızının hemen altı; alevsiz jette daha yavaş. */
+/** En iyi tırmanma hızı (Mach) art yakıcıyla: ses hızının hemen altı. */
 const CLIMB_MACH = 0.88;
+/** Alevsiz önlemede hız (Mach): en iyi tırmanma hızının üstünde, hedefe yol alarak; düz uçuşta bu hıza çıkamayan jette (Panther) azami
+ *  hızının bu kadarı. */
 const CLIMB_MACH_DRY = 0.78;
+const DRY_TOP = 0.88;
+/** Kol tırmanışı en iyi tırmanma hızının bu kadar üstünde (Mach). */
+const DRY_FAST = 0.06;
+/** Kol tırmanışında liderin gazı: kanat adamlarının yetişme payı. */
+const LEAD_THROTTLE = 0.95;
+
+/** Bu irtifada tutulacak tırmanma hızı (Mach): başarım tablosundan. group: kol yolda, acelesiz tırmanıyor. */
+function climbMach(ac: Aircraft, h: number, group: boolean): number {
+  if (ac.engine.afterburner) return CLIMB_MACH;
+  const t = ac.spec.perfDry ?? ac.spec.perf;
+  const v = group ? t.vy : t.vmax;
+  const x = clamp(h / 500, 0, v.length - 1.001);
+  const i = Math.floor(x);
+  const M = (v[i] + (v[i + 1] - v[i]) * (x - i)) / soundSpeed(h);
+  return group ? Math.min(M + DRY_FAST, CLIMB_MACH) : Math.min(M * DRY_TOP, CLIMB_MACH_DRY);
+}
+
+/** Uçağın şimdiki gazı ve hızıyla sürdürebileceği tırmanma dikliği (sinüs); tutacağı hızın altındaysa payın çoğu hızlanmaya kalır. */
+function climbSin(ac: Aircraft, h: number, best: number): number {
+  const s = ac.spec;
+  const fx = damageEffects(ac.damage);
+  const T = thrustAt(s, ac.speed, h, ac.engine, ac.mods, fx.thrustMul);
+  const D = dragAt(s, ac.speed, h, 1, ac.mass, (1 + storesDrag(ac)) * fx.dragMul);
+  const M = ac.speed / soundSpeed(h);
+  return ((T - D) / (ac.mass * G)) * (0.14 + 0.86 * smoothstep(best * 0.57, best, M)) + Math.max(0, M - best) * 2.5;
+}
 
 /** headingWithAlt'ın verdiği yönün dikliğini jetin tırmanış çizelgesine göre yeniden kurar (alt: çıkılacak irtifa). */
-export function jetClimb(dir: Vector3, ac: Aircraft, alt: number): void {
+export function jetClimb(dir: Vector3, ac: Aircraft, alt: number, group = false): void {
   const h = Math.max(ac.pos.y, 0);
   const up = alt - h;
   const flat = dm.hypot2(dir.x, dir.z);
-  if (up < 500 || flat < 1e-3) return;
-  const s = ac.spec;
+  if (up < (group ? 60 : 500) || flat < 1e-3) return;
   const hx = dir.x / flat;
   const hz = dir.z / flat;
   // Önünde alçaktan aşılamayacak yamaç varsa hızlanmayı bekletmez: olağan tırmanış açısı kalır
   for (let d = 500; d <= 4000; d += 500) if (groundLevel(ac.pos.x + hx * d, ac.pos.z + hz * d) + 200 > h) return;
-  const fx = damageEffects(ac.damage);
-  const T = thrustAt(s, ac.speed, h, ac.engine, ac.mods, fx.thrustMul);
-  const D = dragAt(s, ac.speed, h, 1, ac.mass, (1 + storesDrag(ac)) * fx.dragMul);
-  const grad = (T - D) / (ac.mass * G);
-  const M = ac.speed / soundSpeed(h);
-  const best = ac.engine.afterburner ? CLIMB_MACH : CLIMB_MACH_DRY;
-  const share = 0.14 + 0.86 * smoothstep(best * 0.57, best, M);
-  const sin = clamp(Math.min(grad * share + Math.max(0, M - best) * 2.5, up * 0.0007), 0.02, 0.78);
+  const sin = clamp(Math.min(climbSin(ac, h, climbMach(ac, h, group)), up * 0.0007), 0.02, 0.78);
   const cos = Math.sqrt(1 - sin * sin);
   dir.set(hx * cos, sin, hz * cos);
+}
+
+/**
+ * Kol liderinin yoldaki tırmanışı: tırmanma hızını tutar, gazı kanat adamlarına pay bırakacak kadar açar; kol dağıldıkça (lag:
+ * en gerideki kanat adamının uzaklığı) biraz daha kısar. Son 300 m'de hızı yine davranış belirler.
+ */
+export function groupClimb(ac: Aircraft, cmd: FlyCommand, alt: number, lag: number): void {
+  const up = alt - Math.max(ac.pos.y, 0);
+  if (up < 60) return;
+  jetClimb(cmd.dir, ac, alt, true);
+  if (up < 300) return;
+  cmd.throttle = clamp(LEAD_THROTTLE - Math.max(0, lag - 700) / 12000, 0.78, LEAD_THROTTLE);
+  cmd.speed = null;
+}
+
+/**
+ * Lideri tırmanışta izleyen kanat adamı: yerine doğru liderden dik tırmanmaz, hızını düşürecekse önce hızlanır (along: yerinin ne
+ * kadar gerisinde). Çok geride kalan art yakıcısını yakar.
+ */
+export function limitFollow(ac: Aircraft, leader: Aircraft, along: number, cmd: FlyCommand): void {
+  const dir = cmd.dir;
+  const flat = dm.hypot2(dir.x, dir.z);
+  if (flat > 1e-3 && dir.y > 0) {
+    const h = Math.max(ac.pos.y, 0);
+    const best = leader.speed / soundSpeed(h) + 0.01 + clamp(along / 3000, 0, 1) * 0.08;
+    const sin = clamp(Math.max(leader.fwd.y, climbSin(ac, h, best)), 0.02, 0.9);
+    dir.y = Math.min(dir.y, (flat * sin) / Math.sqrt(1 - sin * sin));
+  }
+  if (along > 900) cmd.afterburner = cmd.burnerDash = true;
 }
 
 export interface SternState {
