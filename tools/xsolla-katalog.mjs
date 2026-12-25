@@ -135,7 +135,7 @@ try {
       continue;
     }
     if (write) {
-      const body = { ...merged({ body: { sku: has.sku, name: has.name, description: has.description, content: has.content, prices: has.prices, order: has.order } }, has), is_enabled: false, is_show_in_store: false, is_free: false, is_paid_randomized_reward: false };
+      const body = { ...merged({ body: { sku: has.sku, name: has.name, description: has.description, content: (has.content ?? []).map((c) => ({ sku: c.sku, quantity: c.quantity })), prices: has.prices, order: has.order } }, has), is_enabled: false, is_show_in_store: false, is_free: false, is_paid_randomized_reward: false };
       await call('PUT', `virtual_currency/package/sku/${has.sku}`, body);
       console.log(`${has.sku}: oyunda yok · kapatıldı`);
     } else {
