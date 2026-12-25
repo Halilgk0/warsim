@@ -216,7 +216,9 @@ export function defaultPlan(type: MissionType, spec: AircraftSpec): MissionPlan 
     formation,
     roe: type === 'ferry' ? 'defensive' : fightsAir(spec, type) ? 'free' : 'avoid',
     doctrine: 'cover',
-    loadoutId: spec.loadouts[0].id,
+    // Füze taşıyabilen uçağın hava görevinde yük kalkışta araştırmaya göre seçilir (boş → defaultLoadout): botların devriye ve
+    // önleme kolları, oyuncunun alarm kolu "Standart" ile füzesiz kalkıyordu (2026-12-25, tools/sim/bot_fuze)
+    loadoutId: AIR_MISSIONS.has(type) && spec.loadouts.some((l) => l.missileCount) ? '' : spec.loadouts[0].id,
     belt: defaultBelt(type),
     fuelFrac: 1,
     patrolRadius: 3000,

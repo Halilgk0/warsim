@@ -626,7 +626,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       art yakıcı ve hava freni.
     - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.
       Kanat armasının okla dönüşü `ModelDef.wingMarkTurn`.
-    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`.
+      Botun ve oyuncunun alarm kolunun hava görevi yükü kalkışta araştırmaya göre seçilir (`defaultPlan` boş yük kimliği; önce hep
+      "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
+      Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
+    - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
+    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`, `bot_fuze`.
   - Diğerleri: `world.ts` (mermi, bomba, flak, olaylar), `terrain.ts` + `maps.ts` (üç harita: Anakara, Takımadalar, Kanyonlar),
     `scenarios.ts` (oyuncuya görünmez; test, video kayıt ve ölçüm için koddan `game.loadScenario`), `campaign.ts`, `commander.ts` (rakip yapay zekâ).
   - **Kanyonlar** (2026-11-25, `mapKanyon.ts`; 2026-12-03'ten beri herkese açık. Erken erişim düzeni yeni haritalar için duruyor:

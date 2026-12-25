@@ -174,6 +174,8 @@ export class Aircraft {
   lastHitFrom: number | null = null;
   /** Son vuran taraf (uçaksavar dahil; çok taraflı oyunda düşürmeyi kime yazacağımız). */
   lastHitTeam = -1;
+  /** Son isabet güdümlü füzedense adı (mermide boş): uçak sonradan yangından ya da motoru durunca düşerse haberde anılır. */
+  lastHitWeapon = '';
   /** Yakına son flak patlaması (zikzak için). */
   flakTime = -1e9;
   /** Hafif uçaksavarın izli mermileriyle son ateş altında kalma (kaçamak için). */
