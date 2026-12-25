@@ -10,6 +10,7 @@ import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
 import type { Hardpoint, StoreDef } from '../sim/aircraft/stores';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
+import { NozzleRig, staticNozzle } from './nozzle';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
@@ -13798,6 +13799,25 @@ function merge(list: Geo[]): Geo {
   return m;
 }
 
+/** Jet lülesinin duran hâli (nozzle.ts): kendi boyasıyla küçük parça ağına; oyunda uçan art yakıcılı uçakta hareketlisi çizilir. */
+function nozzleFaces(defs: NozzleDef[] | undefined): Geo[] {
+  return (defs ?? []).map((d) => {
+    const s = staticNozzle(d, DETAIL ? 1 : 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
+    g.setAttribute('shine', new THREE.Float32BufferAttribute(s.shine, 1));
+    g.userData = { painted: true };
+    return g;
+  });
+}
+
+/** Lülenin dibini kapatan koyu disk: uzakta (lüle çizilmezken) gövdenin içinden gök görünmesin. */
+function nozzlePlugs(defs: NozzleDef[] | undefined): Geo[] {
+  return (defs ?? []).map((d) => new THREE.CircleGeometry(d.r * 1.02, 14).rotateY(Math.PI).translate(d.p[0], d.p[1], d.p[2] + d.r * (d.kind === 'pipe' ? 2.14 : 2.94)));
+}
+
 /** Eklemin birleşmiş ağları (gövde rengi, cam, küçük parçalar). */
 interface JointModel {
   name: string; pivot: THREE.Vector3; big: boolean; axis: THREE.Vector3 | null; solid: Geo | null; glass: Geo | null; detail: Geo | null;
@@ -15003,8 +15023,9 @@ function baseModel(kind: string, detail: number): BaseModel {
       { geos: [...byPart.pilot, ...extra.pilot], ...LOOK.pilot },
       { geos: extra.navRed, ...LOOK.navRed },
       { geos: extra.navGreen, ...LOOK.navGreen },
+      { geos: nozzlePlugs(def.nozzles), color: 0x0d0b0a, glow: 0, shine: 0 },
     ]),
-    engines: detailGeo([{ geos: radialFaces(kind, spec), ...dark }]),
+    engines: detailGeo([{ geos: [...radialFaces(kind, spec), ...nozzleFaces(def.nozzles)], ...dark }]),
     joints,
     disc: discGeo(def.props),
     propTip: ppaint.tip,
@@ -15773,8 +15794,8 @@ export interface AircraftModel {
   lods: { mesh: THREE.Mesh; full: THREE.BufferGeometry; lod: THREE.BufferGeometry }[];
   /** Yoğuşma izi çıkış noktaları (model ekseninde, gerçek ölçek). */
   emitters: THREE.Vector3[];
-  /** Jet çıkış ağızları (lüle ve alev, nozzle.ts). */
-  nozzles: NozzleDef[];
+  /** Art yakıcılı uçakta hareketli lüle ve alev (nozzle.ts; yalnız live istenince, yoksa duran lüle). */
+  rig: NozzleRig | null;
   /** Katlanır iniş takımı (yerde ve son yaklaşmada görünür). */
   gear: THREE.Object3D | null;
   /** İniş farı (ışıkları tanımlı uçaklarda; takım inikken açılır). */
@@ -15813,7 +15834,7 @@ export function doorFixOf(kind: string, detail = 0): string[] {
   return [...cached(kind, detail).doorFix.keys()];
 }
 
-export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?: number } = {}): AircraftModel {
+export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?: number; live?: boolean } = {}): AircraftModel {
   const detail = opts.detail ?? 1;
   const c = cached(kind, detail);
   const root = new THREE.Group();
@@ -15835,10 +15856,15 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
   }
   // Yıldız motor yüzleri ayrı ağda: ekranda küçük uçakta (motor ağzı birkaç piksel) çizilmez; fine'da değil (near gizler)
   const near: THREE.Object3D[] = [];
-  const eng = add(root, c.engines, DETAIL_MAT[detail]);
+  const rig = opts.live && c.nozzles.some((n) => n.kind !== 'pipe') ? new NozzleRig(c.nozzles, detail) : null;
+  const eng = rig ? null : add(root, c.engines, DETAIL_MAT[detail]);
   if (eng) {
     near.push(eng);
     base.push(eng);
+  }
+  if (rig) {
+    root.add(rig.group);
+    near.push(...rig.metals);
   }
   const gear = add(root, c.gear, DARK[detail]);
   if (gear) gear.visible = !!opts.gear;
@@ -15897,7 +15923,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     landing.visible = false;
     root.add(landing);
   }
-  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, nozzles: c.nozzles, gear, landing, landingPool, length: c.length, radius: c.radius, base };
+  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, rig, gear, landing, landingPool, length: c.length, radius: c.radius, base };
 }
 
 /** Uçağın kırılabilen parçaları: gövde (burun, kokpit, orta gövde), kuyruk (arka gövde ve kuyruk yüzeyleri), kanatlar. */

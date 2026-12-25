@@ -31,6 +31,8 @@ import type { Circle } from './landcoverGen';
 import { Debris, Effects, ParachuteViews, RocketViews, Tracers, type TrailKind } from './effects';
 import { PALETTE } from './palette';
 import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
+import type { NozzleState } from './nozzle';
+import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
@@ -102,7 +104,7 @@ interface AircraftView {
    * bu yana süre; bombs: önceki karedeki bomba sayısı. rato: kalkış roketlerinin durumu (0 takılı, 1 yanıyor, 2 atıldı),
    * ratoT yanma süresi.
    */
-  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number };
+  surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number; wing: number };
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
   broken?: Set<WreckPart>;
   parts?: Partial<Record<WreckPart, THREE.Group>>;
@@ -150,6 +152,9 @@ const FINE_PX = 10;
  * açıklığı ekranın yüksekliğinin ~beşte biri, telefonda) seyreltme görünmez; kalabalık gökte uçak başına üçgen üçte bire iner.
  */
 const LOD_PX = 45;
+/** Art yakıcı alevinde ışın başına en çok adım (nozzle.ts; ekranda küçük uçakta kendiliğinden azalır). */
+const FLAME_STEPS = { low: 10, medium: 16, high: 26, ultra: 40 } as const;
+const _noz: NozzleState = { open: 0, flame: 0, spool: 0, mach: 0, sigma: 1, time: 0, night: 0 };
 
 /** Kurulacak yolun önizlemesi: b yoksa yalnız başlangıç işareti. */
 export interface RoadPreview {
@@ -1419,6 +1424,12 @@ export class GameRenderer {
       _tGoal.setFromUnitVectors(_tRest, _tAim);
       tj.quaternion.slerp(_tGoal, 1 - Math.exp(-dt * 5));
     }
+    // F-8'in kanadı: kalkışta ve inişte arka kirişinden 7° yukarı kalkar (gövde yatay kalır), havalanıp hızlanınca iner
+    if (j.kanat) {
+      const raise = ac.onGround || c.flaps || (fly && ac.speed < 95);
+      s.wing = clampN(s.wing + ((raise ? 1 : -1) * dt) / 3, 0, 1);
+      hinge(j.kanat, -s.wing * s.wing * (3 - 2 * s.wing) * 0.122);
+    }
     if (j.rato) this.rato(v, dt);
     const up = (1 - s.gear) * (Math.PI / 2);
     hinge(j.takimL, -up);
@@ -1437,8 +1448,8 @@ export class GameRenderer {
     // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
     const santa = ac.santa ? new SantaRig() : undefined;
     const model: AircraftModel = santa
-      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], nozzles: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
-      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], rig: null, gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail, live: true });
     const root = new THREE.Group();
     root.add(model.root);
     const stores = santa ? [] : buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
@@ -1464,7 +1475,7 @@ export class GameRenderer {
       label, visible: true, fine: true, lod: false,
       skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
       santa, sparkAcc: 0,
-      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0 },
+      surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0, wing: ac.onGround ? 1 : 0 },
     };
   }
 
@@ -1480,7 +1491,7 @@ export class GameRenderer {
       return;
     }
     v.root.remove(v.model.root);
-    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail });
+    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail, live: true });
     const stores = buildStoreMeshes(v.ac.spec.model, v.ac.spec, v.ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
     v.root.add(model.root);
@@ -1650,6 +1661,19 @@ export class GameRenderer {
       const gearDown = ac.onGround || (ac.status === 'flying' && ac.controls.flaps && ac.pos.y - g < 350);
       if (v.model.gear) v.model.gear.visible = gearDown;
       this.animateParts(v, simDt, gearDown);
+      // Art yakıcının lülesi ve alevi
+      if (v.model.rig) {
+        const e = ac.engine;
+        _noz.open = e.nozzle ?? 0;
+        _noz.flame = ac.status === 'flying' ? e.flame ?? 0 : 0;
+        _noz.spool = e.spool;
+        _noz.mach = ac.speed / soundSpeed(ac.pos.y);
+        _noz.sigma = sigma(ac.pos.y);
+        _noz.time = w.time;
+        _noz.night = this.atmosphere.night;
+        v.model.rig.group.visible = !v.broken;
+        v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
+      }
       v.shadow.visible = m.shadows && v.visible && !ac.onGround;
       v.shadow.position.set(v.ip.x, g + 1, v.ip.z);
       v.shadow.scale.setScalar(scale * (ac.santa ? 6 : ac.spec.span) * 0.4);
