@@ -392,7 +392,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   },
   // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu)
   f8u2: {
-    maxLoad: 400, hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'])],
+    maxLoad: 400,
+    hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'], { at: 0.2, spots: [[-1.06, 0.39, 3.22], [1.06, 0.39, 3.22], [-1.06, -0.25, 2.78], [1.06, -0.25, 2.78]] })],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('k', 'aim9b', 2)] },
       { id: 'aim9x2', name: '2 × AIM-9B', place: [P('k', 'aim9b')] },
