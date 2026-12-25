@@ -229,7 +229,7 @@ STYLES.update({
     'a4': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
     #
     # F-100D
-    'f100': dict(scheme='metal', demarc=-2, spec=0.55),
+    'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100'),
     #
     # F8U-2
     'f8u': dict(scheme='plain', top=0xB4B3A6, under=0xE2E3DE, demarc=-0.1, spec=0.5),
@@ -442,6 +442,20 @@ RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
 RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
 print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
 
+PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
+OZEL = {}
+
+
+def ozel(adim, *geri):
+    # Uçağın kendi bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle çalışır, yalnız
+    # adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz
+    if ST.get('ozel'):
+        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
+        OZEL.update(globals(), ADIM=adim)
+        exec(compile(open(yol, encoding='utf-8').read(), yol, 'exec'), OZEL)
+        globals().update({k_: OZEL[k_] for k_ in geri})
+
+
 # ---------------------------------------------------------------- bölgeler
 solid = pid == 1
 ail, elev, rud, flp = pid == 2, pid == 3, pid == 4, pid == 6
@@ -568,6 +582,7 @@ else:
         wy_, wle, wch, wt = (np.where(lw_, np.interp(ax, WR2[:, 0], WR2[:, i]), a_) for i, a_ in zip((1, 2, 3, 4), (wy_, wle, wch, wt)))
         wing = solid & (lw_ & (ax > AXW) | ~lw_) & (np.abs(y - wy_) < wt * 0.6 + 0.05) & (z < wle + 0.08) & (z > wle - wch - 0.1) & ~nac & ~tailplane
     fus = solid & ~wing & ~tailplane & ~fin & ~nac
+    ozel('bolge', 'tailplane', 'fin', 'fus')
     fabric = np.zeros_like(solid)
     for p_ in ST.get('fabric', ()):
         fabric |= {'ail': ail, 'elev': elev, 'rud': rud, 'flap': flp}[p_]
@@ -1120,6 +1135,8 @@ if KIND == 'he162':
     H -= 0.0006 * SG * g
     cav = np.maximum(cav, g)
 
+ozel('dikis')
+
 # ---------------------------------------------------------------- normal haritası (teğet uzayı; v ters)
 def nb(a, axis, d):
     return np.roll(a, -d, axis=axis)
@@ -1664,6 +1681,7 @@ for t_ in ST.get('yazi', ()):
         s_ = (tex_[iy_, ix_] * (1 - tx_) + tex_[iy_, ix_ + 1] * tx_) * (1 - ty_) + (tex_[iy_ + 1, ix_] * (1 - tx_) + tex_[iy_ + 1, ix_ + 1] * tx_) * ty_
         s_ = (np.clip((s_ - 0.3) / 0.4, 0, 1) * in_ * t_.get('mix', 0.94))[..., None]
         col = col * (1 - s_) + lin(t_.get('color', 0x1A1C1E)) * s_
+ozel('boya', 'col')
 # Solma (üst yüzler), levha tonu, kir izleri (akış yönünde), yağ (burun altı), kumaş
 n1 = fbm(x2 * 1.3, y2 * 1.3, z2 * 1.3)
 col *= (1 + 0.07 * upper * (n1 - 0.4))[..., None]
@@ -1754,6 +1772,7 @@ if ST.get('wear'):
     spec = spec * (0.6 + 0.8 * fbm(x2 * 2.5 + 11, y2 * 2.5, z2 * 2.5, 3)) * (0.85 + 0.3 * pan)
 if ST.get('exh'):
     spec = spec * (1 - 0.8 * exs)  # is mat
+ozel('parlaklik', 'spec', 'PAINT2')
 del camo, n1, streak, hi
 
 # ---------------------------------------------------------------- ortam gölgesi (Cycles AO) + dikiş kiri; parlaklık G'de
@@ -1781,7 +1800,7 @@ jm2 = down((pid >= 2).astype(np.float32)) > 0.5
 aov = np.where(jm2, np.maximum(aov, 0.82), aov)
 aov = np.where(cov2, 0.35 + 0.65 * aov, 1.0)
 spec = np.where(cov2, spec, 0.5)
-save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov)], -1), 'PNG')
+save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov) if PAINT2 is None else PAINT2], -1), 'PNG')
 for o in objs:
     o.data.materials.clear()
 
