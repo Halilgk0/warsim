@@ -637,6 +637,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda beş yeni jet, altta
       kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
+    - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
+      - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
+        kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
+        F-100D kolu: 523 → 707 km/sa, dağınıklık 3,0 → 0,5 km. Eskiden düşman gelince Mach 0,4'te yakalanıyordu.
+      - Önlemede alevsiz hız `min(0,78; azami Mach × 0,88)`: en iyi tırmanma hızı denendi, A-4B ve F-84F Il-28'e hiç yetişemedi (16/16 → 0/16).
+      - Hızlı ya da füzeli kol bölgesine 8 km daha yakın olanı da alır, kovaladığını 9 km açılana dek (bölgeden en çok 45 km) bırakmaz
+        (`flightGroup.ts` `swift`). Üsse gelen Il-28'lere karşı Crusader devriyesi 0/12 → 12/12.
+      - Beş jet planlayıcının en az yakıtıyla 25, 60 ve 120 km'deki devriyeyi bitirip %7–14 ile iniyor. Eski uçaklar birebir aynı.
     - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`, `bot_fuze`.
     - Hareket hâlinde ve sesli denetim: kayıt kipi çekimleri `src/rec/jetTakes.ts` (`jet_yakis` havada yakış, `jet_kalkis` gece kalkışı,
       `jet_sesduvari`, `jet_fuze`); çekimde alevi pilotun kararına bakmadan yanık tutan `forceBurner` yalnız kayıt kipindedir.
