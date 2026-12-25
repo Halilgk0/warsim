@@ -793,9 +793,16 @@ export class GameRenderer {
     };
   }
 
-  /** Uçağın ekranda çizildiği (ara değerlenmiş) konum. */
+  /**
+   * Uçağın bu karede çizileceği (ara değerlenmiş) konum. Kamera uçaklardan önce güncellenir; geçen karede çizilen yer verilirse takip
+   * hep bir kare geride kalır (330 m/sn'de 2× hızda 11 m, yavaş telefonda 4×'te 40 m: uçak kadrajın kenarına kayıyordu).
+   */
   viewPos(ac: Aircraft): THREE.Vector3 {
-    return this.views.get(ac.id)?.ip ?? ac.pos;
+    const v = this.views.get(ac.id);
+    if (!v) return ac.pos;
+    if (ac.prevValid && ac.status === 'flying') v.ip.lerpVectors(ac.prevPos, ac.pos, this.alpha);
+    else v.ip.copy(ac.pos);
+    return v.ip;
   }
 
   /** Yeni yüklenen harita için arazi örtüsü, arazi ve süsleri hemen kur (yükleme ekranı açıkken). */
@@ -1710,13 +1717,9 @@ export class GameRenderer {
       v.root.visible = v.visible && !iconified;
       // Yerdeyken gerçek ölçek (pistte devasa görünmesin); kameraya yakın yüksek uçak gereğinden büyümesin
       const scale = ac.onGround ? Math.min(ms, 2) : Math.min(ms, Math.max(1, Math.min(6, need)));
-      if (ac.prevValid && ac.status === 'flying') {
-        v.ip.lerpVectors(ac.prevPos, ac.pos, this.alpha);
-        v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
-      } else {
-        v.ip.copy(ac.pos);
-        v.iq.copy(ac.quat);
-      }
+      this.viewPos(ac);
+      if (ac.prevValid && ac.status === 'flying') v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
+      else v.iq.copy(ac.quat);
       v.root.position.copy(v.ip);
       // Yere yakın uçak: tekerlekler pist betonunun üstünde (pist araziden 1,2 m yüksek çizilir) ve büyütülmüş model
       // de tekerleği üstünde kalsın (büyütme gövde ekseninden); 25 m'nin üstünde etkisi söner. Sim gövde eksenini her burun
