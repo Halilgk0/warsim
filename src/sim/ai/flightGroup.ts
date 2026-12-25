@@ -8,7 +8,7 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { World } from '../world';
 import type { Airbase } from '../structures/airbase';
 import type { Sortie } from '../questNotes';
-import { MISSION_NAMES, type FlightTask, type MissionPlan } from './missions';
+import { MISSION_NAMES, fightsAir, type FlightTask, type MissionPlan } from './missions';
 import { formationSpacing, slotOffset, slotWorld } from './formation';
 import { isCrippled } from '../aircraft/damage';
 import { shotLooksGood } from './missiles';
@@ -146,7 +146,7 @@ export class FlightGroup {
 
   isFighterFlight(): boolean {
     const l = this.members[0];
-    return !!l && l.spec.role === 'fighter';
+    return !!l && fightsAir(l.spec, this.plan.type);
   }
 
   /** Kol içindeki sırasına göre (liderler hariç), kanat adamının eleman lideri. */
@@ -687,7 +687,7 @@ export class FlightGroup {
     // Ateş etmeyen hedefte (yalnız Noel Baba, santa.ts) kollanacak bir şey yok: kanat adamı da saldırır
     const harmless = candidates.length > 0 && candidates.every((e) => !!e.santa);
     const coverWing = (m: Aircraft) => !harmless && p.doctrine === 'cover' && !!this.wingLeaderOf(m);
-    const shooters = alive.filter((m) => m.spec.role === 'fighter' && m.armed && (!coverWing(m) || ordered.has(m)));
+    const shooters = alive.filter((m) => fightsAir(m.spec, p.type) && m.armed && (!coverWing(m) || ordered.has(m)));
     // 1. Oyuncunun emri
     for (const [m, e] of ordered) if (shooters.includes(m)) give(m, e);
     // 2. Bağlılık (2026-11-18): yakın dövüşteki avcı hedefini düşürmeden bırakmaz. Eskiden her saniye baştan seçiliyor,

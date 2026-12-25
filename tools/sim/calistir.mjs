@@ -3,7 +3,7 @@
 //   node tools/sim/calistir.mjs inis canberra 4 yok 4
 // Betikler tools/sim/<ad>.ts (uzantı yazılmaz). esbuild paketi tools/sim/.out'a (git dışı) yazılır.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,8 +19,10 @@ if (!existsSync(src)) {
   process.exit(2);
 }
 mkdirSync(join(ROOT, 'tools/sim/.out'), { recursive: true });
-const out = join(ROOT, 'tools/sim/.out', `${name}.mjs`);
+// Aynı betik aynı anda birkaç kez çalışabilsin: paket adı sürece özel, bitince silinir
+const out = join(ROOT, 'tools/sim/.out', `${name}.${process.pid}.mjs`);
 const b = spawnSync(process.execPath, [join(ROOT, 'node_modules/esbuild/bin/esbuild'), src, '--bundle', '--platform=node', '--format=esm', `--outfile=${out}`, '--log-level=error'], { stdio: 'inherit', cwd: ROOT });
 if (b.status !== 0) process.exit(b.status ?? 1);
 const r = spawnSync(process.execPath, [out, ...rest], { stdio: 'inherit', cwd: ROOT });
+rmSync(out, { force: true });
 process.exit(r.status ?? 0);

@@ -7,14 +7,14 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPEC_LIST, type AircraftSpec } from '../sim/aircraft/specs';
-import type { Hardpoint, StoreDef } from '../sim/aircraft/stores';
+import { missileSpot, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { NozzleRig, staticNozzle } from './nozzle';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
-import { pylonSpan, slipperTank, storeGeometry, type Mount, type StoreColors } from './storeModels';
+import { missileGeometry, missileRackGeometry, pylonSpan, slipperTank, storeGeometry, type Mount, type StoreColors } from './storeModels';
 import type { TexDone, TexJob } from './texWorker';
 
 type V3 = [number, number, number];
@@ -17638,7 +17638,7 @@ function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null;
   const liv = LIVERIES[kind] ?? FALLBACK_LIVERY;
   const nation = MODEL_NATION[kind] ?? nationOf(spec.origin);
   const under = new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
-  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' } };
+  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' } };
 }
 
 /** Bir askıdaki her mühimmatın konumu (çift askıda sıra sol-sağ dönüşümlü: bırakılınca dengeli eksilir). */
@@ -17690,6 +17690,59 @@ function hardpointSlots(c: CachedModel, h: Hardpoint, n: number, len: number, ra
   return out;
 }
 
+/** Füze askılarının geometrisi (model ve yük başına bir kez kurulur). */
+const rackCache = new Map<string, THREE.BufferGeometry>();
+
+/**
+ * Bir askıdaki güdümlü füzelerin yerleri (sim takeMissile ile aynı sıra: sağ, sol, sağ, sol; sondan eksilir) ve askı yönleri. Kanatta x ve z
+ * ray tablosundan (Hardpoint.spots; yoksa askının oranından), y modelin kanat altından ölçülür; F-8'de gövde yanından.
+ */
+function missileSlots(c: CachedModel, spec: AircraftSpec, h: Hardpoint, n: number, side?: 1 | -1): { p: THREE.Vector3; up: THREE.Vector3 }[] {
+  return Array.from({ length: n }, (_, i) => {
+    const [x, y, z] = missileSpot(spec, h, side ? i * 2 + (side > 0 ? 1 : 0) : i);
+    if (h.kind === 'cheek') {
+      const all = h.spots?.length ? h.spots : [[x, y, z] as const];
+      const y0 = (Math.max(...all.map((s) => s[1])) + Math.min(...all.map((s) => s[1]))) / 2;
+      const xs = bodySide(c, y0, z) ?? Math.abs(x) - 0.35;
+      return { p: new THREE.Vector3(x, y, z), up: new THREE.Vector3(Math.sign(x) * (xs + 0.1) - x, y0 - y, 0).normalize() };
+    }
+    const hit = c.probe.vertical(Math.abs(x), z - 0.1, false);
+    return { p: new THREE.Vector3(x, h.spots?.length || !hit ? y : hit.point.y - 0.42, z), up: new THREE.Vector3(0, 1, 0) };
+  });
+}
+
+/** Gövdenin yan yüzünün x'i (y, z'de; dıştan içe ilk yüzey). */
+function bodySide(c: CachedModel, y: number, z: number): number | null {
+  return c.bodyProbe.hull(y, z)?.point.x ?? null;
+}
+
+/** Güdümlü füzeler: ortak füze modeli (örnekli) ve bütün rayları tek parça askı (yükün çocuğu: füze gidince yerinde kalır). */
+function missileMesh(
+  c: CachedModel, kind: string, spec: AircraftSpec, h: Hardpoint, slot: { n0: number; side?: 1 | -1 }, col: StoreColors, mat: THREE.Material, detail: number,
+): THREE.InstancedMesh {
+  const at = missileSlots(c, spec, h, slot.n0, slot.side);
+  const mesh = new THREE.InstancedMesh(missileGeometry(detail ? 1 : 0), mat, at.length);
+  mesh.userData.lod = missileGeometry(2);
+  const m = new THREE.Matrix4();
+  at.forEach((s, i) => mesh.setMatrixAt(i, m.makeRotationZ(-Math.atan2(s.up.x, s.up.y)).setPosition(s.p)));
+  mesh.frustumCulled = false;
+  const rack = (q: number) => {
+    const key = `${kind}|${h.id}|${slot.n0}|${slot.side ?? 0}|${col.under}|${q}`;
+    let g = rackCache.get(key);
+    if (!g) {
+      const surface = h.kind === 'cheek' ? (y: number, z: number) => bodySide(c, y, z) : (x: number, z: number) => c.probe.vertical(x, z, false)?.point.y ?? null;
+      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' ? 'cheek' : 'wing', at, surface }, col, q)));
+    }
+    return g;
+  };
+  const rm = new THREE.InstancedMesh(rack(detail ? 1 : 0), mat, 1);
+  rm.userData.lod = rack(2);
+  rm.setMatrixAt(0, new THREE.Matrix4());
+  rm.frustumCulled = false;
+  mesh.add(rm);
+  return mesh;
+}
+
 /**
  * Uçağın askılarındaki mühimmat (storeModels.ts): askı (yuva) başına örnekli ağ; count kalan adede eşitlenir (gameRenderer).
  * Askısı (pilon, ray, ayak) ayrı örnekli ağ ve yükün çocuğu: yük atılınca askı yerinde kalır. Uzak görünüşleri userData.lod'da
@@ -17712,6 +17765,7 @@ export function buildStoreMeshes(
     // Uç tankları gövdenin parçası olan modelde (F-84) yük ayrıca çizilmez
     if (h.kind === 'tip' && c.joints.some((j) => j.name === 'ucTank')) return null;
     const st = slot.store;
+    if (st.kind === 'missile') return missileMesh(c, kind, spec, h, slot, col, mat, detail);
     const perPylon = Math.max(1, Math.round(slot.n0 / (slot.side && h.pylons >= 2 ? h.pylons / 2 : h.pylons)));
     let len: number;
     let rad: number;

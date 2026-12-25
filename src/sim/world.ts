@@ -14,7 +14,7 @@ import type { BeltDef } from './aircraft/ammo';
 import { updateTurrets } from './ai/gunner';
 import { canTouchDown, touchDown } from './ai/ops';
 import { FlightGroup, midPass, GUIDED_RESERVE } from './ai/flightGroup';
-import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
+import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
@@ -1975,7 +1975,7 @@ export class World implements SimCtx {
   /** Avcı kendi kolunda hava hedefi emri alabilir mi: havada, silahlı, kopmamış, kolu görevde. */
   canOrder(ac: Aircraft): boolean {
     const fl = ac.flight;
-    return ac.spec.role === 'fighter' && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
+    return fightsAir(ac.spec, fl?.plan.type) && ac.status === 'flying' && ac.airborne && ac.armed && !ac.brain.detached && !!fl
       && (fl.phase === 'formup' || fl.phase === 'enroute' || fl.phase === 'action');
   }
 

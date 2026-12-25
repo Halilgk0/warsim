@@ -40,6 +40,10 @@ const GROUPS = {
   whiz: ['whiz1', 'whiz2', 'whiz3', 'whiz4'], hit_metal: ['hit_metal'],
   amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
   amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
+  // İkinci nesil jetler (2026-12-25): art yakıcının gürlemesi ve ateşlenmesi, art yakıcılı geçiş, ses patlaması (uzaktan üç çeşit;
+  // yakından geçen jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi ve yakından geçişi
+  eng_ab: ['eng_ab'], ab_light: ['ab_light'], fly_ab: ['fly_ab1', 'fly_ab2', 'fly_ab3'],
+  boom: ['boom1', 'boom2', 'boom3'], boom_near: ['boom_near'], missile: ['missile'], missile_by: ['missile_by'],
   // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve iki takım koşum çıngırağı (bankalar), ho ho ho (beş çeşit)
   // ve seyrek "Ho ho ho, Merry Christmas!"
   hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], sleigh_jingle: ['sleigh_jingle'],
@@ -92,6 +96,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_merlin_lo: 1, eng_merlin_hi: 1, eng_db_lo: 1, eng_db_hi: 1, eng_rbig_lo: 1, eng_rbig_hi: 1, eng_rsmall_lo: 1, eng_rsmall_hi: 1,
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
+  eng_ab: 1, ab_light: 0.9, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
   hoof: 0.9, sleigh_bell: 1.25, sleigh_jingle: 1.25, hohoho: 1.6, hohoho_mc: 1.6,
 };

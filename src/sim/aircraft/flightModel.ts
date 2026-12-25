@@ -356,6 +356,7 @@ export function stepFlight(ac: Aircraft, dt: number): void {
   const thrust = engineRunning(ac) ? thrustAt(s, v, h, ac.engine, ac.mods, fx.thrustMul) * (ac.carbCut > 0 ? 0.05 : 1) : 0;
   let cd0Mul = (1 + storesDrag(ac)) * fx.dragMul;
   if (ctl.diveBrake && s.diveBrakes) cd0Mul *= DIVE_BRAKE_DRAG;
+  if (ctl.airBrake) cd0Mul += s.airBrake / s.cd0;
   if (ctl.flaps) cd0Mul *= s.flapDrag ?? FLAP_DRAG;
   if (ctl.sideslip) cd0Mul *= SIDESLIP_DRAG;
   // Motoru duran ya da rölantideki pervane yel değirmeni gibi frenler

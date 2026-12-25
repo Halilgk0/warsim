@@ -26,6 +26,8 @@ export interface Controls {
   nCmd: number;
   throttle: number;
   diveBrake: boolean;
+  /** Hava freni (`AircraftSpec.airBrake`). */
+  airBrake: boolean;
   /** Yan kayış: inişte fazla hızı atmak için (sürüklemeyi artırır). */
   sideslip: boolean;
   /** Yerde tekerlek freni. */
@@ -115,15 +117,15 @@ export class Aircraft {
   n = 1;
   rollRate = 0;
   readonly controls: Controls = {
-    rollRate: 0, nCmd: 1, throttle: 0.8, diveBrake: false, sideslip: false, brake: false, flaps: false, wep: false, afterburner: false,
+    rollRate: 0, nCmd: 1, throttle: 0.8, diveBrake: false, airBrake: false, sideslip: false, brake: false, flaps: false, wep: false, afterburner: false,
   };
   readonly engine: ThrustState = { throttle: 0.8, spool: 0.8, wep: false, afterburner: false };
   /** Şamandıralı karbüratörde eksi G sonrası motorun sustuğu kalan süre (s). */
   carbCut = 0;
   /** Pilotun önceki adımdaki yön hatası (rad; −1 = yok): nişan takibinde sönümleme için. */
   pilotTheta = -1;
-  /** Art yakıcı kararı (ai/burner.ts): pilotun yaktığı an, yakıtın dövüşe (ok) ve yolda koşmaya (spare) yetip yetmediği. */
-  readonly burner = { on: false, since: -1e9, checked: -1e9, ok: false, spare: false };
+  /** Art yakıcı kararı (ai/burner.ts): pilotun yaktığı an, yakıtın dövüşe (ok) ve yolda koşmaya (spare) yetip yetmediği, kalkışın son anı (lift). */
+  readonly burner = { on: false, since: -1e9, checked: -1e9, ok: false, spare: false, lift: -1e9 };
   /** Kullanılan acil güç süresi (s). */
   wepTime = 0;
   readonly mods: ModEffects;

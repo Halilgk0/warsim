@@ -1,0 +1,390 @@
+// Güdümlü füzelerin uçuşu (2026-12-25): gövde (storeModels.ts missileGeometry; raydakiyle aynı model), katı yakıtlı motorun alevi
+// (nozzle.ts FlameJet, füze çeşidi) ve arkasında kalan duman.
+//
+// Duman topak topak değil, kameraya dönük tek şerit: motor yandığı sürece (2,2 sn, ~1 km) yol boyunca nokta bırakılır. Şerit hacimli
+// görünür: enine kesiti silindir gibi güneşle aydınlanır, kenarını ve içini gürültü yırtar; yaşlandıkça genişler, kıvrılır, rüzgârla
+// kayar ve seyrelip kaybolur. Uzaktan da okunsun diye ekranda bir pikselden ince olmaz.
+
+import * as THREE from 'three';
+import type { Missile } from '../sim/missiles';
+import { linkAtmosphere, WIND, type Atmosphere } from './atmosphere';
+import { FlameJet } from './nozzle';
+import { NOISE3, noiseU } from './noiseTex';
+import { AIM9, missileGeometry } from './storeModels';
+
+/** Şeridin noktaları arası (m), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
+const GAP = 11;
+const LIFE = 17;
+const TRAILS = 20;
+const PTS = 170;
+const CAP = TRAILS * PTS * 2;
+
+interface Trail {
+  id: number;
+  pos: Float32Array;
+  /** Noktanın doğduğu an, baştan uzaklığı (m) ve kıvrılma yönü. */
+  t: Float32Array;
+  s: Float32Array;
+  w: Float32Array;
+  n: number;
+  /** Motor sürüyor: ucu füzenin arkasında. */
+  live: boolean;
+  tip: THREE.Vector3;
+  seed: number;
+}
+
+const _d = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _z = new THREE.Vector3(0, 0, 1);
+const _one = new THREE.Vector3();
+/** Füzenin kuyruğu ve dumanın başladığı yer (şeridin içindeki geçici vektörlerle karışmasın). */
+const _tail = new THREE.Vector3();
+const _puff = new THREE.Vector3();
+
+class SmokeRibbons {
+  readonly mesh: THREE.Mesh;
+  readonly trails: Trail[] = [];
+  private readonly posA = new Float32Array(CAP * 3);
+  private readonly sideA = new Float32Array(CAP * 4);
+  private readonly rbA = new Float32Array(CAP * 4);
+  private readonly idx = new Uint16Array((CAP / 2) * 6);
+  private readonly geo = new THREE.BufferGeometry();
+  private readonly u = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() } };
+  /** Kalite: dumanın ömür payı. */
+  persist = 1;
+
+  constructor() {
+    const add = (name: string, a: Float32Array, n: number) => this.geo.setAttribute(name, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
+    add('position', this.posA, 3);
+    add('rSide', this.sideA, 4);
+    add('rb', this.rbA, 4);
+    this.geo.setIndex(new THREE.BufferAttribute(this.idx, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setDrawRange(0, 0);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    mat.onBeforeCompile = (shader) => {
+      linkAtmosphere(shader);
+      Object.assign(shader.uniforms, this.u, noiseU);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 rSide;\nattribute vec4 rb;\nvarying vec4 vRb;\nvarying vec4 vSide;\nvarying vec3 vTo;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRb = rb;\nvSide = rSide;\nvTo = cameraPosition - position;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', /* glsl */ `#include <common>
+          ${NOISE3}
+          uniform vec3 uSun;
+          uniform vec3 uLit;
+          uniform vec3 uShade;
+          varying vec4 vRb;
+          varying vec4 vSide;
+          varying vec3 vTo;`)
+        .replace('#include <color_fragment>', /* glsl */ `
+          // rb: x enine yer (−1..1), y boyuna uzaklık (m, tohumlu), z yaş (s), w yoğunluk; vSide: xyz enine vektör (boyu yarı en, m), w motordan uzaklık (m)
+          float hw = max( length( vSide.xyz ), 0.01 );
+          float v = vRb.x;
+          float age = vRb.z;
+          vec3 q = vec3( vRb.y, v * hw, age * 0.4 );
+          // Taze duman ince: küçük, hızlı ve boyuna çekik girdaplar; açıldıkça iri topaklara döner
+          float wide = smoothstep( 0.3, 1.05, hw );
+          float n = 0.0;
+          if ( wide > 0.01 ) n = ( aNoise( q * vec3( 0.42, 0.62, 1.0 ) + 3.7 ) * 0.62 + aNoise( q * vec3( 1.25, 1.7, 1.6 ) + 11.3 ) * 0.38 - 0.5 ) * wide;
+          if ( wide < 0.99 ) n += ( aNoise( q * vec3( 1.5, 3.2, 14.0 ) + 7.1 ) * 0.55 + aNoise( q * vec3( 4.2, 7.0, 22.0 ) + 1.9 ) * 0.45 - 0.5 ) * 1.5 * ( 1.0 - wide );
+          float old = clamp( age / 5.0, 0.0, 1.0 );
+          float near = exp( - vSide.w * 0.32 );
+          float body = 1.0 - v * v;
+          float a = smoothstep( 0.02, mix( 0.62, 0.95, old ), body + n * mix( 0.95, 1.5, old ) - 0.5 * near );
+          // Alevin ucunda duman daha oluşuyor: seyrek başlar
+          a *= vRb.w * smoothstep( 0.0, 5.0, vSide.w + 0.6 );
+          if ( a < 0.004 ) discard;
+          // Silindir gibi aydınlanma: enine yerden yüzey yönü; gürültü yüzeyi kabartır
+          float vv = clamp( v + n * 0.5, -0.98, 0.98 );
+          vec3 N = normalize( vSide.xyz / hw * vv + normalize( vTo ) * sqrt( 1.0 - vv * vv ) );
+          float l = 0.5 + 0.5 * dot( N, uSun );
+          l = l * l * ( 1.0 + 0.5 * n );
+          vec3 c = mix( uShade, uLit, clamp( l * 1.15 + 0.12, 0.0, 1.0 ) );
+          // Motorun hemen arkası alevle aydınlanır (içi daha sıcak)
+          c += vec3( 1.25, 0.55, 0.16 ) * near * ( 0.35 + 0.65 * body ) * ( 1.0 + n );
+          diffuseColor = vec4( c, a );`);
+    };
+    mat.customProgramCacheKey = () => 'missileSmoke';
+    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+  }
+
+  clear(): void {
+    this.trails.length = 0;
+    this.geo.setDrawRange(0, 0);
+  }
+
+  /** Motoru yanan füzenin arkası bu karede burada. */
+  feed(id: number, p: THREE.Vector3, time: number): void {
+    let t = this.trails.find((x) => x.id === id);
+    if (!t) {
+      if (this.trails.length >= TRAILS) this.trails.shift();
+      t = { id, pos: new Float32Array(PTS * 3), t: new Float32Array(PTS), s: new Float32Array(PTS), w: new Float32Array(PTS * 3), n: 0, live: true, tip: p.clone(), seed: (id * 37.31) % 97 };
+      this.trails.push(t);
+      this.push(t, p, time);
+    }
+    t.live = true;
+    // Hızlı füze bir karede birkaç aralık gidebilir: ara noktalar da konur (doğuş anı orantılı)
+    const j = t.n - 1;
+    _a.set(t.pos[j * 3], t.pos[j * 3 + 1], t.pos[j * 3 + 2]);
+    const d = _a.distanceTo(p);
+    const k = Math.floor(d / GAP);
+    const t0 = t.t[j];
+    for (let i = 1; i <= Math.min(k, 40); i++) this.push(t, _c.lerpVectors(_a, p, (i * GAP) / d), t0 + ((time - t0) * i * GAP) / d);
+    t.tip.copy(p);
+  }
+
+  private push(t: Trail, p: THREE.Vector3, time: number): void {
+    if (t.n >= PTS) return;
+    const i = t.n++;
+    t.pos.set([p.x, p.y, p.z], i * 3);
+    t.t[i] = time;
+    t.s[i] = i ? t.s[i - 1] + GAP : t.seed;
+    // Görsel rastgelelik: noktadan (iz her cihazda aynı kalsın diye değil, her karede aynı kalsın diye)
+    const h = (k: number) => {
+      const x = Math.sin((t.seed + i * 7.13 + k * 3.1) * 12.9898) * 43758.5453;
+      return (x - Math.floor(x)) * 2 - 1;
+    };
+    t.w.set([h(1), h(2), h(3)], i * 3);
+  }
+
+  update(cam: THREE.Camera, time: number, atmo: Atmosphere, pxAngle: number, vis: number): void {
+    let v = 0;
+    let q = 0;
+    const life = LIFE * this.persist;
+    const cp = cam.position;
+    const fat = Math.min(Math.max(Math.sqrt(vis), 1), 2.2);
+    for (let i = this.trails.length - 1; i >= 0; i--) {
+      const t = this.trails[i];
+      if (time < t.t[0] - 1 || time - t.t[t.n - 1] > life) {
+        this.trails.splice(i, 1);
+        continue;
+      }
+      const count = t.n + (t.live ? 1 : 0);
+      if (count < 2 || v + count * 2 > CAP) continue;
+      const at = (j: number, out: THREE.Vector3): number => {
+        if (j >= t.n) {
+          out.copy(t.tip);
+          return 0;
+        }
+        const age = Math.max(0, time - t.t[j]);
+        // Rüzgârla kayar, kendi türbülansıyla kıvrılır
+        const bend = Math.min(age * 0.42, 3.4);
+        out.set(t.pos[j * 3] + WIND.x * age * 0.8 + t.w[j * 3] * bend, t.pos[j * 3 + 1] + t.w[j * 3 + 1] * bend + age * 0.12, t.pos[j * 3 + 2] + WIND.z * age * 0.8 + t.w[j * 3 + 2] * bend);
+        return age;
+      };
+      const tipD = t.tip.distanceTo(_p.set(t.pos[(t.n - 1) * 3], t.pos[(t.n - 1) * 3 + 1], t.pos[(t.n - 1) * 3 + 2]));
+      const end = t.live ? t.s[t.n - 1] + tipD : 1e4;
+      const base = v;
+      for (let j = 0; j < count; j++) {
+        const age = at(j, _c);
+        at(Math.max(0, j - 1), _a);
+        at(Math.min(count - 1, j + 1), _b);
+        _d.subVectors(_b, _a);
+        if (_d.lengthSq() < 1e-6) _d.set(0, 0, 1);
+        _s.subVectors(cp, _c);
+        const dist = _s.length();
+        _s.cross(_d).normalize();
+        // Çıkışta hızla açılır (0,2 → ~1 m), sonra yavaş genişler
+        let hw = (0.16 + 0.95 * (1 - Math.exp(-age * 2.2)) + age * 0.17) * fat;
+        let k = 0.96 * (1 - THREE.MathUtils.smoothstep(age, life * 0.3, life)) * (1 / (1 + age * 0.055));
+        // Rayın arkasında birden başlamaz
+        if (j === 0) k = 0;
+        const min = dist * pxAngle * 0.8;
+        if (hw < min) {
+          k *= Math.max(0.35, hw / min);
+          hw = min;
+        }
+        const s = j < t.n ? t.s[j] : t.s[t.n - 1] + tipD;
+        for (const side of [1, -1]) {
+          this.posA.set([_c.x + _s.x * hw * side, _c.y + _s.y * hw * side, _c.z + _s.z * hw * side], v * 3);
+          this.sideA.set([_s.x * hw, _s.y * hw, _s.z * hw, end - s], v * 4);
+          this.rbA.set([side, s, age, k], v * 4);
+          v++;
+        }
+      }
+      for (let j = 0; j < count - 1; j++) {
+        const a = base + j * 2;
+        this.idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], q);
+        q += 6;
+      }
+      t.live = false;
+    }
+    this.geo.setDrawRange(0, q);
+    this.mesh.visible = q > 0;
+    if (!q) return;
+    for (const [name, n] of [['position', v * 3], ['rSide', v * 4], ['rb', v * 4]] as const) {
+      const a = this.geo.getAttribute(name) as THREE.BufferAttribute;
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n);
+      a.needsUpdate = true;
+    }
+    const ix = this.geo.index!;
+    ix.clearUpdateRanges();
+    ix.addUpdateRange(0, q);
+    ix.needsUpdate = true;
+    // Işık: gündüz beyaz, gölgesi gök mavisi; gün batımında bulutlar gibi kızarır, gece söner
+    const sky = atmo.skyLight ** 2;
+    const nt = atmo.night;
+    this.u.uSun.value.copy(atmo.lightDir);
+    this.u.uLit.value.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(1.2 * (1 - nt)));
+    this.u.uShade.value.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.25 * (1 - nt)));
+    // Ay ışığı mavi: gece duman gri-mavi
+    for (const c of [this.u.uLit.value, this.u.uShade.value]) c.multiply(_col.setRGB(1 - 0.5 * nt, 1 - 0.3 * nt, 1 + 0.15 * nt));
+  }
+}
+
+const _col = new THREE.Color();
+
+/** Aynı anda en çok kaç füzenin alevi çizilir (motor 2,2 sn yanar). */
+const FLAMES = 8;
+const GLINTS = 24;
+
+/**
+ * Motorun göz alan parıltısı: yakında alevin çevresinde yumuşak ışık, uzakta ve gece ilk seçilen şey (parlak nokta). Ekranda en az
+ * birkaç piksel; parlama ışığının (bloom) olmadığı kalitelerde de var.
+ */
+class Glints {
+  readonly points: THREE.Points;
+  private readonly pos = new Float32Array(GLINTS * 3);
+  private readonly col = new Float32Array(GLINTS * 4);
+  private readonly geo = new THREE.BufferGeometry();
+  private n = 0;
+
+  constructor() {
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('glint', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setDrawRange(0, 0);
+    const mat = new THREE.PointsMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, sizeAttenuation: false, fog: false, toneMapped: false });
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 glint;\nvarying vec3 vGl;')
+        .replace('gl_PointSize = size;', 'gl_PointSize = glint.w;\nvGl = glint.rgb;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGl;')
+        .replace('#include <color_fragment>', /* glsl */ `
+          float gr = length( gl_PointCoord - 0.5 ) * 2.0;
+          float ga = max( 0.0, 1.0 - gr );
+          // Ortada sıkı çekirdek, çevresinde geniş ve sönük hale
+          diffuseColor = vec4( vGl * ( ga * ga * ga * 0.34 + pow( ga, 8.0 ) * 1.1 ), 1.0 );`)
+        // Işık gibi eklenir: saydamlık yazılmaz (parlama ışığı o kanalı kullanır)
+        .replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a = 0.0;');
+    };
+    mat.customProgramCacheKey = () => 'missileGlint';
+    this.points = new THREE.Points(this.geo, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 4.5;
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  add(p: THREE.Vector3, px: number, k: number): void {
+    if (this.n >= GLINTS) return;
+    this.pos.set([p.x, p.y, p.z], this.n * 3);
+    this.col.set([k, k * 0.6, k * 0.24, Math.min(px, 420)], this.n * 4);
+    this.n++;
+  }
+
+  end(): void {
+    this.geo.setDrawRange(0, this.n);
+    this.points.visible = this.n > 0;
+    if (!this.n) return;
+    for (const a of ['position', 'glint']) (this.geo.getAttribute(a) as THREE.BufferAttribute).needsUpdate = true;
+  }
+}
+
+/** Havadaki füzeler. */
+export class MissileViews {
+  readonly group = new THREE.Group();
+  private readonly bodies: THREE.InstancedMesh;
+  private readonly far: THREE.InstancedMesh;
+  private readonly jets: FlameJet[] = [];
+  private readonly smoke = new SmokeRibbons();
+  private readonly glints = new Glints();
+
+  constructor(private readonly max = 64) {
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.5, side: THREE.DoubleSide });
+    this.bodies = new THREE.InstancedMesh(missileGeometry(1), mat, max);
+    this.far = new THREE.InstancedMesh(missileGeometry(2), mat, max);
+    for (const m of [this.bodies, this.far]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      this.group.add(m);
+    }
+    this.group.add(this.smoke.mesh, this.glints.points);
+  }
+
+  clear(): void {
+    this.smoke.clear();
+    this.glints.begin();
+    this.glints.end();
+    this.bodies.count = this.far.count = 0;
+    for (const j of this.jets) j.hide();
+  }
+
+  /** persist: kalitenin duman ömrü payı; steps: alevin adım sınırı; alpha: simülasyon adımının ara değeri; pxAngle: bir pikselin açısı (radyan). */
+  update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean }): void {
+    let near = 0;
+    let far = 0;
+    let jet = 0;
+    this.glints.begin();
+    // Gövde uçaklarla aynı büyütmede: uçağının yanında oyuncak ya da kütük gibi durmasın
+    const sc = Math.max(o.ms, 1);
+    this.smoke.persist = o.persist;
+    for (const m of list) {
+      if (near + far >= this.max) break;
+      _p.lerpVectors(m.prev, m.pos, alpha);
+      _q.setFromUnitVectors(_z, m.axis);
+      _m.compose(_p, _q, _one.setScalar(sc));
+      const dist = _p.distanceTo(cam.position);
+      const px = (AIM9.L * sc) / Math.max(dist * o.pxAngle, 1e-6);
+      if (px > 60) this.bodies.setMatrixAt(near++, _m);
+      else this.far.setMatrixAt(far++, _m);
+      if (m.burn <= 0) continue;
+      const tail = _tail.copy(_p).addScaledVector(m.axis, (-AIM9.L / 2) * sc);
+      // Duman alevin içinden değil, ucuna yakın yerden başlar
+      if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time);
+      const f = Math.min(1, m.t * 14) * Math.min(1, m.burn * 5 + 0.15);
+      // Parıltı: gündüz küçük ve soluk, gece alevin çevresini aydınlatır; pusta söner
+      const nt = o.atmo.night;
+      // Alevin kendisi seçiliyorsa parıltı geri çekilir (gündüz alevi örtüyordu)
+      const seen = THREE.MathUtils.smoothstep(px, 45, 200) * (0.8 - 0.55 * nt);
+      const size = Math.max(((1.5 + 1.6 * nt) * sc) / Math.max(dist * o.pxAngle, 1e-6), 7 + 6 * nt);
+      this.glints.add(_puff.copy(tail).addScaledVector(m.axis, -0.45 * sc), size * o.pxRatio * (0.94 + 0.1 * Math.sin(time * 61 + m.id)), f * (0.42 + 0.3 * nt) * (1 - seen) * Math.exp(-dist / 16000));
+      if (jet >= FLAMES) continue;
+      const j = (this.jets[jet] ??= this.newJet());
+      jet++;
+      j.mesh.position.copy(tail);
+      j.mesh.quaternion.copy(_q);
+      // Alev birimi 15 cm: ağız 4 cm yarıçap, alev ~1,9 m; tutuşurken büyür, yakıt biterken kısalır
+      j.mesh.scale.setScalar(0.15 * sc);
+      const t = time % 500;
+      j.set({
+        flame: f, len: 12.4 * (0.35 + 0.65 * f) * (1 + 0.05 * Math.sin(t * 57 + m.id) + 0.04 * Math.sin(t * 91)), cell: 2, exitZ: 0.1, exitR: 0.27,
+        gain: (1.15 + 0.5 * o.atmo.night) * (0.94 + 0.08 * Math.sin(t * 77 + m.id * 2)), night: o.atmo.night, time: t, steps: Math.max(6, Math.min(o.steps, px * 0.4)), bloom: o.bloom,
+      });
+    }
+    this.glints.end();
+    for (let i = jet; i < this.jets.length; i++) this.jets[i].hide();
+    for (const [mesh, n] of [[this.bodies, near], [this.far, far]] as const) {
+      mesh.count = n;
+      if (n) mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.smoke.update(cam, time, o.atmo, o.pxAngle, o.vis);
+  }
+
+  private newJet(): FlameJet {
+    const j = new FlameJet(0.15, this.jets.length * 0.43 + 0.2, true);
+    this.group.add(j.mesh);
+    return j;
+  }
+}

@@ -20,7 +20,7 @@ import { missileBreak, newIrState, watchMissiles } from './missiles';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
-import { speedFor } from './missions';
+import { fightsAir, speedFor } from './missions';
 import type { FlightContact, FlightGroup } from './flightGroup';
 import { clamp } from '../../core/math';
 import { habitOf, stationDrift } from './habit';
@@ -185,7 +185,7 @@ export class Brain {
     const cmd = this.cmd;
     resetCommand(cmd, ac);
     const s = ac.spec;
-    const isFighter = s.role === 'fighter';
+    const isFighter = fightsAir(s, fl?.plan.type);
     const armed = ac.armed;
 
     // Kolun atadığı hedef

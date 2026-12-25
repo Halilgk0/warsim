@@ -522,6 +522,9 @@ const FLAME_GLSL = /* glsl */ `
     float s = uB.x - p.z;
     float rho = length( p.xy );
     float Re = uB.y;
+    #ifdef ROCKET
+      if ( s < 0.0 ) return vec4( 0.0 );
+    #endif
     if ( s < 0.0 ) {
       // Borunun içi (yalnız ağızdan bakınca): alev tutucudan ağza dolan gaz
       float w = smoothstep( Re, Re * 0.3, rho );
@@ -540,6 +543,18 @@ const FLAME_GLSL = /* glsl */ `
     float damp = exp( - ci * 0.27 ) * ( 1.0 - smoothstep( 0.45, 0.85, u ) );
     float Rj = Re * ( 1.0 + 0.1 * sin( 3.14159 * f ) * damp );
     // Zarf: ağızda dolu, arkaya doğru sivrilir
+    #ifdef ROCKET
+      // Katı yakıtlı motor: küçük ağızdan çıkan gaz hemen genişler; beyaz-sarı, neredeyse örtücü, ucu yırtık
+      float env = Re * ( 1.0 + 2.3 * smoothstep( 0.0, 0.32, u ) ) * pow( 1.0 - u, 0.5 );
+      float e = rho / max( env, 0.02 );
+      float en = e + ( n.x * 1.1 + n2 * 0.9 ) * mix( 0.12, 0.95, u );
+      float core = exp( - 2.6 * e * e ) * ( 1.0 - smoothstep( 0.1, 0.95, u ) );
+      float bd = smoothstep( 1.0, 0.35, en ) * smoothstep( 1.0, 0.7, u );
+      vec3 rc = mix( vec3( 1.0, 0.2, 0.025 ), vec3( 1.15, 0.52, 0.12 ), smoothstep( 1.0, 0.3, en ) );
+      rc = mix( rc, vec3( 1.7, 1.35, 0.85 ), core );
+      add += vec3( 1.0, 0.5, 0.18 ) * exp( - max( 0.0, e - 0.6 ) * 3.0 ) * smoothstep( 1.0, 0.4, u ) * ( 0.05 + 0.12 * uB.w ) + vec3( 1.2, 0.85, 0.45 ) * core * 0.5;
+      return vec4( rc * ( 1.0 + 0.7 * n2 ), bd * mix( 3.4, 1.1, u ) );
+    #else
     float env = Rj * ( 1.0 + 0.1 * smoothstep( 0.0, 0.3, u ) ) * pow( 1.0 - u, 0.56 );
     float e = rho / max( env, 0.02 );
     float en = e + ( n.x * 0.9 + n2 * 0.55 ) * mix( 0.1, 0.62, u );
@@ -567,6 +582,7 @@ const FLAME_GLSL = /* glsl */ `
     // Çevresindeki ince hale (gece belirgin)
     add += vec3( 1.0, 0.16, 0.02 ) * exp( - max( 0.0, e - 0.7 ) * 5.0 ) * smoothstep( 1.0, 0.5, u ) * ( 0.004 + 0.03 * uB.w );
     return vec4( col, dens );
+    #endif
   }
   // Örtmeden eklenen ışık (çıktı tonlamadan sonra toplanır)
   vec3 flAdd;
@@ -617,7 +633,7 @@ const FLAME_GLSL = /* glsl */ `
   }
 `;
 
-function flamePatch(u: FlameU, twin: boolean): (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => void {
+function flamePatch(u: FlameU, twin: boolean, rocket: boolean): (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => void {
   return (shader) => {
     linkAtmosphere(shader);
     Object.assign(shader.uniforms, u);
@@ -625,7 +641,7 @@ function flamePatch(u: FlameU, twin: boolean): (s: { uniforms: Record<string, TH
       .replace('#include <common>', '#include <common>\nvarying vec3 vP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FLAME_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${rocket ? '#define ROCKET\n' : ''}${FLAME_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec4 fl = flameMarch();
         if ( fl.a + flAdd.r + flAdd.b < 0.004 ) discard;
@@ -683,13 +699,83 @@ function hull(): THREE.BufferGeometry {
 const _cam = new THREE.Vector3();
 const _inv = new THREE.Matrix4();
 
+export interface JetState {
+  /** Alev 0–1; boy, hücre boyu, çıkış düzlemi ve yarıçapı r cinsinden. */
+  flame: number;
+  len: number;
+  cell: number;
+  exitZ: number;
+  exitR: number;
+  gain: number;
+  night: number;
+  time: number;
+  steps: number;
+  bloom: boolean;
+}
+
+/** Tek alev: kılıf ağı, parlama ikizi ve değişkenleri. Art yakıcı ve füzenin katı yakıtlı motoru (rocket) aynı gölgelendiriciyi paylaşır. */
+export class FlameJet {
+  readonly mesh: THREE.Mesh;
+  private readonly twin: THREE.Mesh;
+  private readonly u: FlameU;
+
+  constructor(r: number, seed: number, rocket = false) {
+    const u: FlameU = {
+      uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uSteps: { value: 24 },
+      uSeed: { value: seed }, uCamL: { value: new THREE.Vector3() },
+    };
+    this.u = u;
+    const key = rocket ? 'rocketFlame' : 'jetFlame';
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true });
+    mat.onBeforeCompile = flamePatch(u, false, rocket);
+    mat.customProgramCacheKey = () => key;
+    const mesh = new THREE.Mesh(hull(), mat);
+    mesh.scale.setScalar(r);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    // Bulut ve dumandan sonra değil, uçağın camından sonra
+    mesh.renderOrder = 0.8;
+    const twin = new THREE.Mesh(hull(), glowTwinMaterial({}, flamePatch(u, true, rocket), key));
+    twin.frustumCulled = false;
+    twin.visible = false;
+    twin.renderOrder = 0.85;
+    mesh.add(twin);
+    this.mesh = mesh;
+    this.twin = twin;
+    // Kameranın alev eksenindeki yeri (ışının başı)
+    const setCam = (_r: unknown, _s: unknown, camera: THREE.Camera) => {
+      _inv.copy(mesh.matrixWorld).invert();
+      u.uCamL.value.copy(_cam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inv));
+    };
+    mesh.onBeforeRender = setCam;
+    twin.onBeforeRender = setCam;
+  }
+
+  hide(): void {
+    this.mesh.visible = false;
+  }
+
+  set(s: JetState): void {
+    this.mesh.visible = true;
+    this.twin.visible = s.bloom;
+    this.u.uA.value.set(s.flame, s.len, s.cell, s.time);
+    this.u.uB.value.set(s.exitZ, s.exitR, s.gain, s.night);
+    this.u.uSteps.value = s.steps;
+  }
+
+  dispose(): void {
+    (this.mesh.material as THREE.Material).dispose();
+    (this.twin.material as THREE.Material).dispose();
+  }
+}
+
 /** Bir uçağın lüleleri ve alevleri. group modelin köküne takılır. */
 export class NozzleRig {
   readonly group = new THREE.Group();
   /** Lülenin metali (uçak ekranda küçükken gizlenir; alev kalır). */
   readonly metals: THREE.Mesh[] = [];
   private readonly metalU: MetalU;
-  private readonly parts: { def: NozzleDef; metal: THREE.Mesh; flame: THREE.Mesh | null; twin: THREE.Mesh | null; u: FlameU | null }[] = [];
+  private readonly parts: { def: NozzleDef; metal: THREE.Mesh; jet: FlameJet | null }[] = [];
   /** Yaprakların ısınması (yavaş kızarır, yavaş soğur). */
   private heat = 0;
   private last = 0;
@@ -704,41 +790,13 @@ export class NozzleRig {
       metal.position.set(...def.p);
       this.group.add(metal);
       this.metals.push(metal);
-      let flame: THREE.Mesh | null = null;
-      let twin: THREE.Mesh | null = null;
-      let u: FlameU | null = null;
+      let jet: FlameJet | null = null;
       if (def.kind !== 'pipe') {
-        u = {
-          uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uSteps: { value: 24 },
-          uSeed: { value: i * 0.37 + 0.11 }, uCamL: { value: new THREE.Vector3() },
-        };
-        const fm = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true });
-        fm.onBeforeCompile = flamePatch(u, false);
-        fm.customProgramCacheKey = () => 'jetFlame';
-        flame = new THREE.Mesh(hull(), fm);
-        flame.position.copy(metal.position);
-        flame.scale.setScalar(def.r);
-        flame.frustumCulled = false;
-        flame.visible = false;
-        // Bulut ve dumandan sonra değil, uçağın camından sonra
-        flame.renderOrder = 0.8;
-        twin = new THREE.Mesh(hull(), glowTwinMaterial({}, flamePatch(u, true), 'jetFlame'));
-        twin.frustumCulled = false;
-        twin.visible = false;
-        twin.renderOrder = 0.85;
-        flame.add(twin);
-        this.group.add(flame);
-        // Kameranın alev eksenindeki yeri (ışının başı)
-        const cu = u;
-        const fl = flame;
-        const setCam = (_r: unknown, _s: unknown, camera: THREE.Camera) => {
-          _inv.copy(fl.matrixWorld).invert();
-          cu.uCamL.value.copy(_cam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inv));
-        };
-        flame.onBeforeRender = setCam;
-        twin.onBeforeRender = setCam;
+        jet = new FlameJet(def.r, i * 0.37 + 0.11);
+        jet.mesh.position.copy(metal.position);
+        this.group.add(jet.mesh);
       }
-      this.parts.push({ def, metal, flame, twin, u });
+      this.parts.push({ def, metal, jet });
     });
   }
 
@@ -758,28 +816,28 @@ export class NozzleRig {
     const npr = 2.1 * (1 + 0.2 * s.mach * s.mach) ** 3.2 / Math.max(0.35, s.sigma ** 0.12);
     const mj2 = Math.max(0.12, 5 * (npr ** 0.2857 - 1) - 1);
     for (const p of this.parts) {
-      if (!p.flame || !p.u || !p.twin) continue;
-      const on = s.flame > 0.015;
-      p.flame.visible = on;
-      p.twin.visible = on && bloom;
-      if (!on) continue;
+      if (!p.jet) continue;
+      if (s.flame <= 0.015) {
+        p.jet.hide();
+        continue;
+      }
       const ex = flameExit(p.def.kind, s.open);
       const cell = Math.min(3.4, Math.max(1.15, 1.22 * 2 * ex.r * Math.sqrt(mj2)));
       // Tutuşurken alev ağızdan arkaya büyür; ilk anda yakıt fazlası parlar
       const grow = 0.18 + 0.82 * s.flame ** 0.75;
       const len = Math.min(13.4, (7.4 + 2.4 * Math.min(1.5, s.mach) + 1.8 * (1 - s.sigma)) * grow) * (1 + 0.03 * Math.sin(t * 29) + 0.02 * Math.sin(t * 61 + 2));
       const kick = 1 + 0.7 * Math.sin(Math.PI * Math.min(1, s.flame)) * (s.flame < 0.98 ? 1 : 0);
-      p.u.uA.value.set(s.flame, len, cell, ts);
-      p.u.uB.value.set(ex.z, ex.r, flick * kick * Math.min(1, s.flame * 2.5) * (1 + 0.45 * s.night), s.night);
-      p.u.uSteps.value = Math.max(6, Math.min(steps, px * 0.45));
+      p.jet.set({
+        flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * kick * Math.min(1, s.flame * 2.5) * (1 + 0.45 * s.night), night: s.night,
+        time: ts, steps: Math.max(6, Math.min(steps, px * 0.45)), bloom,
+      });
     }
   }
 
   dispose(): void {
     for (const p of this.parts) {
       (p.metal.material as THREE.Material).dispose();
-      (p.flame?.material as THREE.Material | undefined)?.dispose();
-      (p.twin?.material as THREE.Material | undefined)?.dispose();
+      p.jet?.dispose();
     }
   }
 }
