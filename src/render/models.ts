@@ -13783,6 +13783,8 @@ function defineModel(key: string): ModelDef {
       const both = (f: (s: number) => Geo[]) => [1, -1].flatMap(f);
       const range = (n: number) => Array.from({ length: n + 1 }, (_, k) => k / n);
       const GREEN = 0x59624a, BLACK = 0x141414;
+      // Düşük modelde (dokusuz) çıplak hücum kenarları ve kuyruğun mavi tepesi ayrı renkte parçalardır
+      const BARE = 0xcfccc4, TIP = 0x4588ac;
 
       // ---- Gövde
       const H = new PantherHull(DETAIL
@@ -13804,7 +13806,7 @@ function defineModel(key: string): ModelDef {
       const hingeZ = (y: number) => -5.545 - (2.65 - y) * 0.064;
       const fin = (y: number): FoilRow => ({ le: v(0, y, finLE(y)), c: finLE(y) - finTE(y), t: finT(y), te: finB(y) });
       const finU = (y: number) => Math.max(0.05, (finLE(y) - hingeZ(y)) / (finLE(y) - finTE(y)));
-      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [0.62, 1.2, 1.4, 1.5, 2.1, 2.5, 2.64];
+      const finYs = DETAIL ? [0.62, 0.85, 1.05, 1.2, 1.3, 1.375, 1.4, 1.5, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [0.62, 1.2, 1.4, 2.39, 2.5, 2.64];
       const finRows = finYs.map(fin);
       const finH = finYs.map(finU);
       /** Menteşenin gerisinde bir yanın [x, z] noktaları: düz yan, ucu r yarıçaplı yuvarlak; cut: uç bu kadar önde düz kesik. */
@@ -13844,7 +13846,15 @@ function defineModel(key: string): ModelDef {
       const rudR = monoCurve([[0.62, 0.06], [0.9, 0.057], [1.05, 0.045], [1.2, 0.022], [1.35, 0.005]]);
       // Alt dümenin üst kenarı ve üst dümenin alt kenarı eğik; arada sabit koni, ucu ışık plakası için kesik
       const rudLow = aftPart(DETAIL ? [0.62, 0.8, 0.95, 1.08, 1.2, 1.29, 1.344] : [0.62, 1.344], (y) => wedge(y, rudR(y), 0.006), (y, q) => -0.05 * q * Math.max(0, (y - 1.1) / 0.244), [true, true]);
-      const rudTop = aftPart(DETAIL ? [1.506, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64] : [1.506, 2.1, 2.5, 2.64], (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
+      const rudUp = (ys: number[]) => aftPart(ys, (y) => wedge(y, 0.003, 0.006), (y, q) => 0.11 * q * Math.max(0, 1 - (y - 1.5) / 0.3), [true, false]);
+      const rudTop = DETAIL ? rudUp([1.506, 1.6, 1.75, 1.91, 2.12, 2.3, 2.39, 2.45, 2.5, 2.54, 2.572, 2.598, 2.618, 2.631, 2.638, 2.64])
+        : [...rudUp([1.506, 2.1, 2.39]), ...rudUp([2.39, 2.5, 2.64]).filter((_, i) => i % 2 === 0).map((g) => paint(g, TIP))];
+      const lowFin = (): Geo[] => {
+        const cut = (ys: number[], a: (y: number) => number, b: (y: number) => number, top: boolean, n = 10) => foilPart(ys.map(fin), SIDE, ys.map(a), ys.map(b), { camber: 0, ends: [false, top], n });
+        const zero = () => 0;
+        const band = (y: number) => 0.066 / (finLE(y) - finTE(y));
+        return [cut([0.62, 1.2, 1.4], zero, finU, false), cut([1.4, 2.39], band, finU, false), paint(cut([1.4, 2.39], zero, band, false, 4), BARE), paint(cut([2.39, 2.5, 2.64], zero, finU, true), TIP)];
+      };
       const coneCut: [number, number][] = DETAIL ? [[0, 0], [0.2, 0], [0.3, 0.115], [0.46, 0.125], [0.64, 0.115], [0.75, 0], [1, 0]] : [[0, 0], [1, 0]];
       const cone = aftPart(coneCut.map(([q]) => 1.35 + 0.15 * q), (y) => wedge(y, 0.004, 0, coneCut.find(([q]) => Math.abs(1.35 + 0.15 * q - y) < 1e-6)![1]), (y, q) => q * (-0.05 + (0.16 * (y - 1.35)) / 0.15), [true, true]);
       // Kuyruk kirişi: dikey kuyruğun dibi yuvarlanarak kapanır, borunun üstünden arkaya çıkar; menteşenin arkası dümenle döner
@@ -13852,6 +13862,39 @@ function defineModel(key: string): ModelDef {
         const r = fin(0.62);
         return Math.abs(foilPt(r, SIDE, THREE.MathUtils.clamp((r.le.z - z) / r.c, 0, 1), 1, 0).x);
       };
+      // Dikey kuyruk sırttan dolgusuz çıkar, iki ağ neredeyse teğet kesişir: ek yerlerinde iki yüz ortak normale erir, kırık çizgi görünmez
+      const smooth = THREE.MathUtils.smoothstep;
+      /** Yan yüzlerin normallerini yeniden yazar; f: nokta ve kendi normali (sol yana çevrilmiş) → yeni normal. */
+      const blend = (g: Geo, f: (p: THREE.Vector3, own: THREE.Vector3) => THREE.Vector3 | null): Geo => {
+        if (!DETAIL) return g;
+        const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+        for (let i = 0; i < p.count; i++) {
+          const q = v(p.getX(i), p.getY(i), p.getZ(i));
+          const s = Math.sign(q.x);
+          if (Math.abs(q.x) < 0.012 || s * n.getX(i) < 0.45) continue;
+          const r = f(q, v(s * n.getX(i), n.getY(i), n.getZ(i)));
+          if (r) n.setXYZ(i, s * r.normalize().x, r.y, r.z);
+        }
+        return g;
+      };
+      /** Dikey kuyruğun sol yüzünün normali. */
+      const finN = (y: number, z: number): THREE.Vector3 => {
+        const h = (yy: number, zz: number) => {
+          const r = fin(Math.max(0.62, yy));
+          return foilPt(r, SIDE, THREE.MathUtils.clamp((r.le.z - zz) / r.c, 0.03, 1), 1, 0).x;
+        };
+        return v(1, (h(y - 0.02, z) - h(y + 0.02, z)) / 0.04, (h(y, z - 0.02) - h(y, z + 0.02)) / 0.04).normalize();
+      };
+      /** Kesişme çizgisi (z −3,66, y 1,33) ile (−4,45, 0,6) arasında; onFin: ağ dikey kuyruğun, yoksa gövdenin. */
+      const root = (g: Geo, onFin: boolean): Geo => blend(g, (p, own) => {
+        const [dz, dy] = [p.z + 3.66, p.y - 1.33];
+        const [d, t] = [0.734 * dy - 0.679 * dz, -0.679 * dy - 0.734 * dz];
+        if (t < 0 || p.z < ZT - 0.02 || p.y < 0.5) return null;
+        const hw = THREE.MathUtils.clamp(0.03 + 0.3 * t, 0.03, 0.2);
+        const w = smooth(d, -hw, hw);
+        if (!onFin) return own.lerp(finN(p.y, p.z), w * smooth(p.y, 0.5, 0.62));
+        return w < 1 ? H.spot(p.z, H.aY(p.z, Math.min(p.y, PANTHER.capTop(p.z) - 0.04)), 0, 1).n.lerp(own, w) : null;
+      });
       const boomLow = monoCurve([[-4.2, 0.2], [-4.73, 0.27], [-5, 0.37], [-5.4, 0.435], [-5.85, 0.5], [-6.05, 0.57], [-6.1, 0.62]]);
       const skirt: [number, number][] = [[finHalf(ZT), 0.62], ...[0.5, 0.41, 0.345, 0.3].map((y): [number, number] => [H.pt(ZT, H.aY(ZT, y))[0] - 0.001, y]), [0.1, 0.276], [0, 0.274]];
       const boom = (zs: number[], cap: 0 | 1, half: (z: number) => number) => {
@@ -13867,7 +13910,11 @@ function defineModel(key: string): ModelDef {
         });
         const end = rows[cap ? rows.length - 1 : 0];
         return [
-          gridSheet(rows, () => v(0, -1, 0), { ref: [0, n / 2] }),
+          blend(gridSheet(rows, () => v(0, -1, 0), { ref: [0, n / 2] }), (p, own) => {
+            own.lerp(cap ? finN(0.62, p.z) : v(own.x, 0, own.z), smooth(p.y, 0.5, 0.62));
+            if (cap) own.lerp(H.spot(ZT + 0.02, H.aY(ZT, Math.min(p.y, 0.6)), 0, 1).n, (1 - smooth(ZT - p.z, 0, 0.16)) * smooth(p.y, 0.36, 0.48));
+            return own;
+          }),
           paint(gridSheet([end, end.map((p) => v(p.x, 0.62, p.z))], () => (cap ? BACK : BACK.clone().negate())), 0x14171a, 0.1),
         ];
       };
@@ -13908,13 +13955,13 @@ function defineModel(key: string): ModelDef {
         finBits.push(paint(gridSheet([ZH + 0.012, ZH - 0.014].map((z) => range(8).map((k) => v(finHalf(ZH) * 0.94 * Math.cos(k * Math.PI), 0.62 - (0.62 - boomLow(ZH)) * 0.94 * Math.sin(k * Math.PI), z))), () => v(0, -1, 0), { ref: [0, 4] }), 0x101418, 0.1));
         finBits.push(strake([[-4.86, -0.012], [-5, 0.01], [-5.2, 0.012], [-5.4, 0.014], [-5.55, 0.016], [ZH - 0.0005, 0.016]]));
         rudBits.push(strake([[ZH - 0.0055, 0.016], [-5.8, 0.016], [-5.95, 0.014], [-6.03, 0.01], [-6.07, -0.01]]));
-        rudBits.push(body([[-5.9, 0.001], [-5.925, 0.011], [-5.97, 0.0175], [-6.03, 0.013], [-6.095, 0.001]], 6, { x: 0.021, y: 1.686 }));
+        rudBits.push(body([[-6.095, 0.001], [-6.03, 0.013], [-5.97, 0.0175], [-5.925, 0.011], [-5.9, 0.001]], 6, { x: 0.021, y: 1.686 }));
       }
 
       // ---- Yatay kuyruk: [x, hücum kenarı z, firar kenarı z, kalınlık]
       const TY = 1.43;
       const tailRow = (x: number): FoilRow => {
-        const t: [number, number, number, number][] = [[0.04, -4.46, -6.03, 0.172], [2.14, -5.165, -6.045, 0.102], [2.29, -5.222, -6.04, 0.092], [2.4, -5.295, -6.02, 0.08], [2.47, -5.4, -5.97, 0.06], [2.505, -5.56, -5.86, 0.03]];
+        const t: [number, number, number, number][] = [[0.04, -4.46, -6.03, 0.172], [2.33, -5.229, -6.045, 0.093], [2.4, -5.27, -5.985, 0.082], [2.455, -5.335, -5.85, 0.063], [2.49, -5.42, -5.72, 0.042], [2.508, -5.52, -5.62, 0.018]];
         let i = 0;
         while (i < t.length - 2 && t[i + 1][0] <= x) i++;
         const k = THREE.MathUtils.clamp((x - t[i][0]) / (t[i + 1][0] - t[i][0]), 0, 1);
@@ -13952,13 +13999,14 @@ function defineModel(key: string): ModelDef {
         return paint(mergeGeometries([gridSheet(G, () => UP).toNonIndexed(), gridSheet(G, () => v(0, -1, 0)).toNonIndexed()], false)!, 0x101315, 0.1);
       };
       const outerWing = (s: number): Geo[] => {
-        const plain = (x0: number, x1: number) => foilPart([wingRow(s, x0), wingRow(s, x1)], UP, [0, 0], [1, 1]);
-        const main = (xs: number[]) => foilPart(xs.map((x) => wingRow(s, x)), UP, xs.map(() => (DETAIL ? LEU : 0)), xs.map(hinge), { n: DETAIL ? 9 : 10 });
+        const u0 = DETAIL ? 0 : LEU;
+        const plain = (x0: number, x1: number) => foilPart([wingRow(s, x0), wingRow(s, x1)], UP, [u0, u0], [1, 1]);
+        const main = (xs: number[]) => foilPart(xs.map((x) => wingRow(s, x)), UP, xs.map(() => LEU), xs.map(hinge), { n: 9 });
         const out = [
           plain(DETAIL ? 1.534 : 1.53, 1.55), main([1.55, 1.84, 3.5]), main([3.5, 5.15]), plain(5.15, 5.28),
           ...surface(s, 'flap', [1.553, 1.84, 3.4975]), ...surface(s, 'aileron', [3.5025, 5.1475]),
         ];
-        if (!DETAIL) return out;
+        if (!DETAIL) return [...out, paint(foilPart([1.53, 1.84, 3.5, 5.28].map((x) => wingRow(s, x)), UP, [0, 0, 0, 0], [LEU, LEU, LEU, LEU], { n: 5, ends: [false, false] }), BARE)];
         // İnen hücum kenarı: menteşesi alt yüzde; arkasında kanadın yuvarlak kaşı (inince aralık açılmaz)
         const xs = [1.552, 1.84, 3.5, 5.148];
         const rows = xs.map((x) => wingRow(s, x));
@@ -13979,10 +14027,10 @@ function defineModel(key: string): ModelDef {
           }), UP, [0, 0], [1, 1], { ends: [false, false], camber: 0.12 / 0.975 }), 0x101316, 0.1),
           ...[1.55, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, () => 0.02, () => LEU)),
           ...[1.55, 3.5, 5.15].map((x) => filler((q) => wingRow(s, q), 0.12, x - 0.012, x + 0.012, hinge, () => 0.985)),
-          // Tankın yanında üst yüzdeki lambalar: biri yanın renginde (solda kırmızı, sağda yeşil), ikisi beyaz
-          ...([[5.02, -0.13, 0.026, 0.05, s > 0 ? 0xc22a22 : 0x1f9a4e], [5.13, 0.06, 0.03, 0.036, 0xcfd6da], [5.13, -0.53, 0.03, 0.036, 0xcfd6da]] as const).map(([x, z, rx, rz, c]) => {
+          // Tankın yanında üst yüzde: yanın renginde lamba (solda kırmızı, sağda yeşil) ve boyalı iki kabartma
+          ...([[5.02, -0.13, 0.026, 0.05, s > 0 ? 0xc22a22 : 0x1f9a4e], [5.13, 0.06, 0.024, 0.032, 0x2b3d4e], [5.13, -0.53, 0.024, 0.032, 0x2b3d4e]] as const).map(([x, z, rx, rz, c]) => {
             const r = wingRow(s, x);
-            return paint(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, 0.019, rz).translate(s * x, foilPt(r, UP, (r.le.z - z) / r.c, 1, 0.12).y - 0.002, z), c, 2);
+            return paint(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, 0.019, rz).translate(s * x, foilPt(r, UP, (r.le.z - z) / r.c, 1, 0.12).y - 0.002, z), c, c === 0x2b3d4e ? 0.7 : 2);
           }),
           ...joint(s > 0 ? 'slat0L' : 'slat0R', [pv[0].x, pv[0].y, pv[0].z], [foilPart(rows, UP, xs.map(() => 0), xs.map(() => LEU - 0.0025), { n: 9 })], true, [ax.x, ax.y, ax.z]),
         );
@@ -13997,9 +14045,10 @@ function defineModel(key: string): ModelDef {
         const prof: [number, number][] = DETAIL
           ? [...nose, [0.5, 0.26], [0.3, 0.286], [0.1, 0.299], [-0.1, 0.303], [-0.4, 0.299], [-0.7, 0.281], [-1, 0.243], [-1.3, 0.186], [-1.5, 0.138], [-1.66, 0.092], [-1.78, 0.052], [-1.785, 0.034]]
           : [[0.93, 0], [0.8, 0.165], [0.5, 0.26], [-0.1, 0.303], [-0.7, 0.281], [-1.3, 0.186], [-1.78, 0.05]];
-        const out = [body(prof, 10, at), body([[-1.815, 0.03], [-1.82, 0.045], [-1.86, 0.031], [-1.92, 0.002]], DETAIL ? 6 : 5, at)];
+        // Kuyruktan buruna: yüzler dışa baksın (doku bundan pişer)
+        const out = [body(prof.reverse(), 10, at), body([[-1.92, 0.002], [-1.86, 0.031], [-1.82, 0.045], [-1.815, 0.03]], DETAIL ? 6 : 5, at)];
         out.push(dark(rod(v(at.x, at.y, -1.76), v(at.x, at.y, -1.83), 0.028, 5)));
-        if (!DETAIL) out.push(paint(body([[0.935, 0], [0.806, 0.17], [0.67, 0.23]], 10, at), 0xd9dcda));
+        if (!DETAIL) out.push(paint(body([[0.67, 0.23], [0.806, 0.17], [0.935, 0]], 10, at), 0xd9dcda));
         else {
           // Seyir lambası: oval taban, damla biçimli renkli cam (gece parıltısı bunun ortasından)
           out.push(
@@ -14139,10 +14188,11 @@ function defineModel(key: string): ModelDef {
         };
         const cols = (list: number[]) => ys.map((y) => list.map((d) => at(y, front(y) - d, d)));
         const deep = ys.map((y) => [0.55, 0.35, 0.05, -0.3].map((z) => at(y, z, 1)));
+        const lip = gridSheet(cols(DETAIL ? [0, 0.006, 0.018, 0.035, 0.055, 0.12] : [0, 0.055, 0.17]), () => v(s, 0, 0));
         return [
-          gridSheet(cols(DETAIL ? [0, 0.006, 0.018, 0.035, 0.055, 0.12] : [0, 0.055]), () => v(s, 0, 0)),
+          DETAIL ? lip : paint(lip, TIP),
           gridSheet(ys.map((y) => (DETAIL ? [0, 0.5, 1] : [0, 1]).map((k) => {
-            const z0 = front(y) - (DETAIL ? 0.12 : 0.055);
+            const z0 = front(y) - (DETAIL ? 0.12 : 0.17);
             return at(y, z0 + (0.55 - z0) * k, 1);
           })), () => v(s, 0, 0)),
           dark(painted(gridSheet(deep, () => v(s, 0, 0)), (p) => (p.z > 0.5 ? 0x4a4f54 : p.z > 0.3 ? 0x24272a : 0x0c0c0d), 0.15)),
@@ -14205,30 +14255,30 @@ function defineModel(key: string): ModelDef {
 
       return {
         solids: [
-          H.shell(DETAIL ? [2.1, 0.97] : null),
+          root(H.shell(DETAIL ? [2.1, 0.97] : null), false),
           gridSheet([rim, rim.map((p) => {
             const a = Math.atan2(p.y - PY, p.x);
             return v(0.3 * Math.cos(a), PY + 0.3 * Math.sin(a), ZT);
           })], () => BACK, { ref: [0, DETAIL ? 34 : 9] }),
           // Arka uç: gövde sacının içe kıvrılan dudağı ve arasından çıkan motor borusu (ikisi de içe açık)
           tube([[ZT, 0.31], [-4.742, 0.304], [-4.738, 0.294], [-4.7, 0.29]], radial),
-          tube(DETAIL ? [[-4.62, 0.282], [-4.775, 0.282], [-4.788, 0.277], [-4.79, 0.266], [-4.78, 0.254], [-4.76, 0.25], [-4.55, 0.25]] : [[-4.66, 0.282], [-4.79, 0.276], [-4.785, 0.254], [-4.6, 0.25]], radial),
+          DETAIL ? tube([[-4.62, 0.282], [-4.775, 0.282], [-4.788, 0.277], [-4.79, 0.266], [-4.78, 0.254], [-4.76, 0.25], [-4.55, 0.25]], radial) : paint(tube([[-4.66, 0.282], [-4.79, 0.276], [-4.785, 0.254], [-4.6, 0.25]], radial), 0x5a442c, 0.7),
           ...boom(DETAIL ? [-4.73, -4.79, -4.86, -4.94, -5.04, -5.18, -5.35, -5.52, ZH] : [-4.6, -4.85, -5.2, ZH], 1, finHalf),
-          foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
+          ...(DETAIL ? [root(foilPart(finRows, SIDE, finYs.map(() => 0), finH, { camber: 0, ends: [false, true] }), true)] : lowFin()), foilStrip(finRows, SIDE, finH, 0, 0.006), ...cone, ...finBits,
           ...joint('rudder', [0, 0.62, ZH], [...rudLow, ...rudTop, ...rudBits, ...boom([ZH - 0.006, -5.82, -5.95, -6.02, -6.055, -6.08, -6.094, -6.1], 0, rudHalf)], true, [0, 2.02, hingeZ(2.64) - ZH]),
           ...both((s) => {
-            const rows = (DETAIL ? [0.04, 0.14, 1.13, 2.13] : [0.04, 0.14, 2.13]).map((x) => side(s, tailRow(x)));
+            const rows = (DETAIL ? [0.04, 0.14, 1.13, 2.33] : [0.04, 0.14, 2.33]).map((x) => side(s, tailRow(x)));
             const mid = rows.slice(1);
             const uh = mid.map((r) => (r.le.z - ZE) / r.c);
             const a = foilPt(mid[0], UP, uh[0] + HINGE_GAP, 0, 0);
-            const tips = (DETAIL ? [2.13, 2.29, 2.4, 2.47, 2.505] : [2.13, 2.4, 2.505]).map((x) => side(s, tailRow(x)));
+            const tips = (DETAIL ? [2.33, 2.4, 2.455, 2.49, 2.508] : [2.33, 2.44, 2.508]).map((x) => side(s, tailRow(x)));
             return [
               foilPart(rows.slice(0, 2), UP, [0, 0], [1, 1], { camber: 0, ends: [false, true] }),
               foilPart(mid, UP, mid.map(() => 0), uh, { camber: 0 }), foilStrip(mid, UP, uh, 0),
               foilPart(tips, UP, tips.map(() => 0), tips.map(() => 1), { camber: 0 }),
-              ...(DETAIL ? [0.14, 2.13].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
+              ...(DETAIL ? [0.14, 2.33].map((x) => filler((q) => side(s, tailRow(q)), 0, x - 0.012, x + 0.012, (q) => (tailRow(q).le.z - ZE) / tailRow(q).c, () => 0.985)) : []),
               ...joint(s > 0 ? 'elevatorL' : 'elevatorR', [a.x, a.y, a.z], [foilPart(mid.map((r, i) => (i === mid.length - 1 ? { ...r, le: r.le.clone().setX(r.le.x - s * 0.003) } : r)), UP, uh.map((u) => u + HINGE_GAP), mid.map(() => 1), { camber: 0, n: 5 }), ...(DETAIL ? [
-                body([[-5.735, 0.002], [-5.77, 0.013], [-5.83, 0.017], [-5.89, 0.012], [-5.93, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
+                body([[-5.93, 0.002], [-5.89, 0.012], [-5.83, 0.017], [-5.77, 0.013], [-5.735, 0.002]], 6, { x: s * 1.3, y: TY + 0.03 }),
                 paint(box(0.012, 0.055, 0.07, s * 0.36, TY - 0.045, -5.87), 0x15181b, 0.3),
               ] : [])], true, SIDE.toArray()),
             ];
@@ -15603,21 +15653,32 @@ function pantherRoot(s: number): Geo[] {
   const R = PANTHER_ROOT;
   const xs = DETAIL
     ? [0.3, 0.42, 0.52, 0.62, 0.7, 0.76, 0.82, 0.89, 0.96, 1.03, 1.1, 1.17, 1.23, 1.28, 1.305, 1.325, 1.34, 1.35, 1.36, 1.38, 1.41, 1.45, 1.49, 1.53]
-    : [0.3, 0.6, 0.84, 1.1, 1.29, 1.4, 1.53];
-  const us = DETAIL ? [1, 0.93, 0.84, 0.73, 0.62, 0.5, 0.39, 0.29, 0.2, 0.135, 0.09, 0.058, 0.034, 0.017, 0.006, 0.0012, 0] : [1, 0.6, 0.3, 0.1, 0.02, 0];
+    : [0.3, 0.6, 0.78, 1.19, 1.29, 1.4, 1.53];
+  const us = DETAIL ? [1, 0.93, 0.84, 0.73, 0.62, 0.5, 0.39, 0.29, 0.2, 0.135, 0.09, 0.058, 0.034, 0.017, 0.006, 0.0012, 0] : [1, 0.78, 0.4, 0.11, 0.02, 0];
   const ds = DETAIL ? [0.03, 0.12, 0.3, 0.58, 1] : [0.3, 1];
   const v = (x: number, [y, z]: [number, number]) => new THREE.Vector3(s * x, y, z);
+  // Düşük modelde ikinci sıra yürüme şeridinin arka kenarına (z −2,09) oturur
+  const walk = (x: number) => Math.min(0.97, (R.lipZ(x)[0] + 2.09) / (R.lipZ(x)[0] - R.skin(x, 1, 1)[1]));
   const rows = xs.map((x) => [
-    ...us.map((u) => v(x, R.skin(x, u, 1))),
+    ...us.map((u, i) => v(x, R.skin(x, !DETAIL && i === 1 ? walk(x) : u, 1))),
     ...ds.map((q) => v(x, R.duct(x, q * 0.17, 1))),
     ...ds.slice().reverse().map((q) => v(x, R.duct(x, q * 0.14, -1))),
     ...us.slice().reverse().map((u) => v(x, R.skin(x, u, -1))),
   ]);
   const nU = us.length + ds.length;
-  const out: Geo[] = [
+  const out: Geo[] = [];
+  if (DETAIL) {
     // Boğazın tavanı ile tabanı arası boş (kanal)
-    gridSheet(rows, () => new THREE.Vector3(0, 1, 0), { ref: [Math.floor(xs.length * 0.4), 3], skip: (_, j) => j === nU - 1 }),
-  ];
+    out.push(gridSheet(rows, () => new THREE.Vector3(0, 1, 0), { ref: [Math.floor(xs.length * 0.4), 3], skip: (_, j) => j === nU - 1 }));
+  } else {
+    // Düşük model: çıplak metal dudaklar, koyu ağız ve yürüme şeridi ayrı renkte parçalar
+    const part = (i0: number, i1: number, j0: number, j1: number, up: number, ref: [number, number], skip?: (i: number, j: number) => boolean) => gridSheet(rows.slice(i0, i1 + 1).map((r) => r.slice(j0, j1 + 1)), () => new THREE.Vector3(0, up, 0), { ref, skip });
+    const paint = (g: Geo, c: number) => tag(painted(g, () => c, 0.4), 'dark');
+    out.push(
+      part(0, 6, 0, 3, 1, [1, 1], (i, j) => i === 2 && j > 0), part(0, 6, 12, 15, -1, [1, 1]), paint(part(2, 3, 1, 3, 1, [0, 0]), 0x59534b),
+      paint(part(0, 6, 3, 6, 1, [2, 0]), 0xcfccc4), paint(part(0, 6, 9, 12, -1, [2, 2]), 0xcfccc4), paint(part(1, 5, 6, 7, -1, [1, 0]), 0x24272b), paint(part(1, 5, 8, 9, 1, [1, 0]), 0x24272b),
+    );
+  }
   // Kanal: içeri doğru kararan boya, dipte kapalı
   const dx = xs.filter((x) => x >= 0.69 && x <= 1.35);
   const dd = DETAIL ? [0, 0.1, 0.26, 0.75] : [0, 0.7];
@@ -15650,6 +15711,24 @@ function pantherGear(gh: number): Geo[] {
   const GREY = 0xa9ada6;
   const grey = (g: Geo, c = GREY) => painted(g, () => c, 0.5);
   const hubs = (list: Geo[]) => list.map((g) => (g.userData.shade === 'paint' ? painted(g, () => 0x9a9e9a, 0.8) : g));
+  // Lastiğin sırtında dört oluk (wheelParts profilinin hemen üstünde ince koyu şeritler)
+  const tread = (r: number, w: number, x: number, y: number, z: number): Geo[] => (DETAIL ? [-0.27, -0.09, 0.09, 0.27] : []).map((b) => {
+    const at = [b - 0.02, b + 0.02].map((q) => new THREE.Vector2(r * (1 - 0.154 * Math.max(0, Math.abs(q) - 0.12)) + 0.0015, q * w));
+    return painted(new THREE.LatheGeometry(at, sg(18)).rotateZ(Math.PI / 2).translate(x, y, z), () => 0x0a0a0a, 0.05);
+  });
+  // Karnın ve kanat kökü altının y'si: yuvaların koyu levhaları yüzeyin kendisini izler (gearProbe Düşük modelin düz yüzlerini ölçer;
+  // yuvarlak karın onun 3–4 cm altına iner)
+  const probeAt = (x: number, z: number, no: number) => (gearProbe ? gearProbe.column(x, z) : [])[0] ?? no;
+  const bellyAt = (x: number, z: number) => {
+    if (!DETAIL) return probeAt(x, z, -0.7);
+    const [, w, , bot, wy] = pantherSec(z);
+    return wy - (wy - bot) * Math.sqrt(1 - (x / w) ** (2 / PANTHER.chin(z)));
+  };
+  const rootAt = (x: number, z: number) => {
+    if (!DETAIL) return probeAt(x, z, -0.3);
+    const [z0, z1] = [PANTHER_ROOT.skin(x, 0, -1)[1], PANTHER_ROOT.skin(x, 1, -1)[1]];
+    return PANTHER_ROOT.skin(x, (z0 - z) / (z0 - z1), -1)[0];
+  };
   const out: Geo[] = [];
   const RW = 0.305, TW = 0.19, WX = 1.257, LX = 1.45, MZ = -0.44;
   const AX = -gh + RW;
@@ -15671,7 +15750,7 @@ function pantherGear(gh: number): Geo[] {
       grey(rod(p(LX, -0.87, MZ), p(LX, AX - 0.03, MZ), 0.047, 8)),
       rod(p(LX, AX, MZ), p(WX - 0.02, AX, MZ), 0.034, 6),
       gearShade(rod(p(LX, -0.46, MZ), stay, 0.021, 6), 'chrome'),
-      ...hubs(wheelParts(RW, TW, s * WX, AX, MZ)),
+      ...hubs(wheelParts(RW, TW, s * WX, AX, MZ)), ...tread(RW, TW, s * WX, AX, MZ),
     ];
     if (DETAIL) {
       const ring = (y: number, r: number, h: number, c?: number) => {
@@ -15684,8 +15763,18 @@ function pantherGear(gh: number): Geo[] {
         grey(rod(p(LX - 0.005, -0.43, MZ), p(LX - 0.005, -0.49, MZ), 0.066, 5), 0x3a4048),
         grey(rod(p(LX, -0.79, MZ + 0.05), p(LX, -0.93, MZ + 0.165), 0.017, 4)), grey(rod(p(LX, -0.93, MZ + 0.165), p(LX, -1.07, MZ + 0.05), 0.017, 4)),
         grey(rod(p(LX - 0.02, -0.93, MZ + 0.165), p(LX + 0.02, -0.93, MZ + 0.165), 0.021, 4)),
-        ...[-0.09, 0, 0.09].map((dz) => grey(rod(p(LX - 0.075, AX - 0.095 + Math.abs(dz) * 0.35, MZ + dz), p(LX + 0.012, AX - 0.095 + Math.abs(dz) * 0.35, MZ + dz), 0.036, 5), 0x8e938f)),
-        grey(new THREE.CylinderGeometry(0.165, 0.165, 0.02, sg(9)).rotateZ(Math.PI / 2).translate(s * (LX - 0.085), AX, MZ), 0x7c817d),
+        // Fren: jantın içinde koyu tambur, arkada altta üç pistonlu kaliper; aksın ucunda yuvarlak kapak
+        grey(new THREE.CylinderGeometry(0.172, 0.172, 0.02, sg(9)).rotateZ(Math.PI / 2).translate(s * (LX - 0.085), AX, MZ), 0x2d2520),
+        grey(tailSliver(([[-0.055, 0.05], [-0.185, 0.03], [-0.2, -0.025], [-0.152, -0.118], [-0.07, -0.172], [-0.005, -0.16], [0.05, -0.05], [0.035, 0.045]] as [number, number][]).map(([z, y]) => [MZ + z, AX + y]), 0.03).translate(s * (LX - 0.03), 0, 0), 0x8b908b),
+        ...([[-0.155, -0.011], [-0.115, -0.087], [-0.042, -0.134]] as const).flatMap(([z, y]) => [
+          grey(rod(p(LX - 0.02, AX + y, MZ + z), p(LX + 0.022, AX + y, MZ + z), 0.041, 5), 0xa2a6a0),
+          grey(rod(p(LX + 0.02, AX + y, MZ + z), p(LX + 0.034, AX + y, MZ + z), 0.016, 3), 0xb9bcb6),
+        ]),
+        grey(rod(p(LX - 0.02, AX, MZ), p(LX + 0.06, AX, MZ), 0.066, 9), 0xa2a6a0),
+        // Kapağın alt köşelerinden aksa inen dirsekli iki kol
+        ...([[[0.15, 0.27], [0.2, 0.21], [0.095, 0.04]], [[-0.15, 0.265], [-0.213, 0.203], [-0.185, 0.13], [-0.085, 0.04]]] as [number, number][][]).map((a) =>
+          painted(polyTube(a.map(([z, y], i) => p(LX + 0.074 - (0.045 * i) / (a.length - 1), AX + y, MZ + z)), 0.011), () => GREY, 0.5)),
+        grey(rod(p(LX + 0.005, AX + 0.035, MZ + 0.095), p(LX + 0.045, AX + 0.035, MZ + 0.095), 0.019, 4)), grey(rod(p(LX + 0.02, AX + 0.03, MZ + 0.1), p(LX + 0.02, AX + 0.015, MZ), 0.016, 4)),
         // Fren borusu: silindirin arkasından aksa
         painted(polyTube([p(LX - 0.02, -0.36, MZ - 0.06), p(LX - 0.01, -0.74, MZ - 0.066), p(LX - 0.05, -0.88, MZ - 0.12), p(LX - 0.03, AX + 0.05, MZ - 0.075), p(LX - 0.07, AX - 0.06, MZ - 0.08)], 0.008), () => 0x25262a, 0.3),
         // Kapağı bacağa bağlayan kollar
@@ -15708,10 +15797,7 @@ function pantherGear(gh: number): Geo[] {
     list.push(door, tag(lining, 'dark'));
     if (DETAIL) for (const y of [-0.38, -0.56, -0.74, -0.9]) list.push(tag(grey(box(0.018, 0.02, y < -0.85 ? 0.36 : 0.44, dx - s * 0.021, y, -0.42), 0x94988f), 'dark'));
     // Bacak yuvası: kanadın altında dar koyu yarık (bacakla döner, toplanınca kanadın içinde kalır)
-    const slot = [-0.21, -0.32, -0.44, -0.55, -0.655].map((z) => [LX + 0.045, LX - 0.1, LX - 0.25].map((x) => {
-      const ys = gearProbe ? gearProbe.column(x, z) : [];
-      return p(x, (ys.length ? ys[0] : -0.3) - 0.006, z);
-    }));
+    const slot = [-0.21, -0.32, -0.44, -0.55, -0.655].map((z) => (DETAIL ? [0.045, -0.02, -0.08, -0.14, -0.2, -0.25] : [0.045, -0.1, -0.25]).map((d) => p(LX + d, rootAt(LX + d, z) - 0.006, z)));
     list.push(tag(painted(gridSheet(slot, () => v(0, -1, 0)), () => 0x17191b, 0.1), 'dark'));
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, top.y, top.z], list, false, [0, 0, 1]));
   }
@@ -15725,10 +15811,13 @@ function pantherGear(gh: number): Geo[] {
   const nose: Geo[] = [
     gearShade(rod(nTop, v(0, -0.86, NZ + 0.01), 0.036, 8), 'chrome'),
     grey(rod(v(0, -0.83, NZ + 0.01), v(0, crown + 0.01, NZ), 0.056, 8)),
-    ...[1, -1].map((sd) => grey(rod(v(sd * FX, crown, NZ), v(sd * (FX + 0.004), NAX - 0.02, NZ), 0.021, 5))),
+    // Çatal: aksa doğru daralan yassı kollar
+    ...[1, -1].map((sd) => grey(DETAIL
+      ? tailSliver([[NZ - 0.05, crown + 0.012], [NZ + 0.075, crown + 0.012], [NZ + 0.086, crown - 0.045], [NZ + 0.035, NAX + 0.025], [NZ - 0.035, NAX + 0.025], [NZ - 0.052, crown - 0.06]], 0.024).translate(sd * FX, 0, 0)
+      : rod(v(sd * FX, crown, NZ), v(sd * (FX + 0.004), NAX - 0.02, NZ), 0.021, 5))),
     grey(rod(v(-FX - 0.012, crown, NZ), v(FX + 0.012, crown, NZ), 0.03, 6)),
     rod(v(-FX - 0.03, NAX, NZ), v(FX + 0.03, NAX, NZ), 0.02, 6),
-    ...hubs(wheelParts(NR, NT, 0, NAX, NZ)),
+    ...hubs(wheelParts(NR, NT, 0, NAX, NZ)), ...tread(NR, NT, 0, NAX, NZ),
   ];
   if (DETAIL) {
     const ring = (y: number, r: number, h: number, c = GREY) => grey(rod(v(0, y + h / 2, NZ + 0.01), v(0, y - h / 2, NZ + 0.01), r, 7), c);
@@ -15746,7 +15835,12 @@ function pantherGear(gh: number): Geo[] {
       grey(rod(v(0.04, SY + 0.08, NZ + 0.02), v(SX, SY + 0.08, NZ + 0.02), 0.016, 4)), grey(rod(v(0.04, SY - 0.08, NZ + 0.02), v(SX, SY - 0.08, NZ + 0.02), 0.016, 4)),
       painted(polyTube([v(SX - 0.01, SY + 0.105, NZ + 0.02), v(SX + 0.06, SY + 0.1, NZ + 0.02), v(SX + 0.072, SY + 0.06, NZ + 0.02), v(SX + 0.072, SY - 0.02, NZ + 0.02)], 0.009), () => GREY, 0.5),
       // Aks başlıkları, yere çekme kulağı, makas (arkada)
-      ...[1, -1].map((sd) => grey(rod(v(sd * (FX + 0.02), NAX, NZ), v(sd * (FX + 0.05), NAX, NZ), 0.03, 5), 0x8e938f)),
+      ...[1, -1].flatMap((sd) => [
+        grey(rod(v(sd * (FX - 0.014), NAX, NZ), v(sd * (FX + 0.02), NAX, NZ), 0.044, 4)),
+        grey(rod(v(sd * (FX + 0.018), NAX, NZ), v(sd * (FX + 0.032), NAX, NZ), 0.024, 3), 0x7c817d),
+        // Jantın hafifletme delikleri
+        ...Array.from({ length: 8 }, (_, i) => [NAX + 0.087 * Math.sin((i * Math.PI) / 4), NZ + 0.087 * Math.cos((i * Math.PI) / 4)]).map(([y, z]) => grey(rod(v(sd * 0.045, y, z), v(sd * 0.0605, y, z), 0.0155, 3), 0x17181a)),
+      ]),
       grey(rod(v(0, -0.86, NZ - 0.05), v(0, -0.96, NZ - 0.13), 0.015, 4)), grey(rod(v(0, -0.96, NZ - 0.13), v(0, crown + 0.03, NZ - 0.045), 0.015, 4)),
       // İniş farı: bacağın önünde
       grey(rod(v(-0.105, -0.9, NZ + 0.015), v(-0.105, -0.9, NZ + 0.075), 0.045, 7), 0x3a4048),
@@ -15777,8 +15871,9 @@ function pantherGear(gh: number): Geo[] {
       parts.push(tag(grey(box(0.016, 0.018, 1.0, s * (HX - 0.02), -0.86, 2.42), 0x94988f), 'dark'));
       for (const z of [2.75, 2.42, 2.08]) parts.push(tag(grey(box(0.016, 0.16, 0.02, s * (HX - 0.02), -0.83, z), 0x94988f), 'dark'));
     }
-    // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner)
-    const bay = [2.93, 2.7, 2.45, 2.2, 1.9].map((z) => [0, 0.1, 0.2, HX - 0.02].map((x) => v(s * x, botAt(x, z) - 0.005, z)));
+    // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner); bacak önündeki uçtan iner
+    const bay = (DETAIL ? [3.12, 3.02, 2.9, 2.7, 2.5, 2.3, 2.1, 1.9] : [3.1, 2.7, 2.3, 1.9]).map((z) =>
+      (DETAIL ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.28, 0.305] : [0, 0.15, 0.305]).map((q) => q * Math.min(1, 0.62 + (3.12 - z) * 1.73)).map((x) => v(s * x, bellyAt(x, z) - 0.006, z)));
     parts.push(tag(painted(gridSheet(bay, () => v(0, -1, 0)), (q) => (Math.abs(q.x) > 0.28 ? 0x33383a : 0x141618), 0.1), 'dark'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * HX, botAt(HX, 2.4) + 0.01, 2.4], parts, false, [0, 0, 1]));
   }

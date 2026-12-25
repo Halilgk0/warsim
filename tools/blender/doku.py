@@ -1832,6 +1832,7 @@ aov = np.clip(A, 0, 1) * (1 - 0.4 * np.maximum(cav2, 0.8 * groove2))
 jm2 = down((pid >= 2).astype(np.float32)) > 0.5
 aov = np.where(jm2, np.maximum(aov, 0.82), aov)
 aov = np.where(cov2, 0.35 + 0.65 * aov, 1.0)
+ozel('golge', 'aov')
 spec = np.where(cov2, spec, 0.5)
 save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov) if PAINT2 is None else PAINT2], -1), 'PNG')
 for o in objs:
