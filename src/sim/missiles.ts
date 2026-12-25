@@ -274,7 +274,7 @@ function detonate(w: World, m: Missile, first: Aircraft, at: Vector3, gap: numbe
       // Arayıcı egzoza gider: tek motorlu jette kuyruk ve motor, çok motorluda bir motorun çevresi yaralanır; uzakta seyrek serpinti
       const r = rnd();
       const zone = near >= 7 ? null : pods ? (r < 0.5 ? 'nacelle' : r < 0.75 ? 'wingIn' : 'rear') : r < 0.55 ? 'rear' : r < 0.85 ? 'tail' : 'wingIn';
-      w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone, engine);
+      w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone, engine, d.short);
     }
   }
 }

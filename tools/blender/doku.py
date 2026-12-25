@@ -220,7 +220,7 @@ STYLES.update({
     'b57b': dict(scheme='raf', camo=(0x9B8565, 0x5E6A40, 0x3F4835), camo_w=(0.38, 0.34, 0.28), under=0x222325, demarc=-0.3, ndemarc=-0.25, cell=2.6, walk_both=True),
     # ---- ABD, 1949–1959 (2026-12-25)
     # F9F-2
-    'f9f': dict(scheme='plain', top=0x22304A, under=0x22304A, demarc=-2, spec=0.55),
+    'f9f': dict(scheme='plain', top=0x2B3F56, under=0x2B3F56, demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f9f'),
     #
     # F-84F
     'f84f': dict(scheme='plain', top=0xB3B9B2, under=0xB3B9B2, demarc=-2, spec=0.5, frame=99, spars=(), rib=99, ozel='f84f'),
@@ -294,6 +294,22 @@ META_FIX = {
     # Tempest V: geo_al dikey kuyruğun alt ucunu dümenden okur (gövdenin altına dek iniyor, y −0,43); kuyruk maskesi arka gövdenin orta
     # şeridini kaplayıp Sky bandını üstte ve altta kesiyor, alt yüzü kamuflaja boyuyordu. Alt uç bant hizasında gövdenin üstüne (0,55)
     'tempest': dict(fins=[dict(x=0, ymin=0.64, ymax=1.795, zmax=-3.95, zmin=-6.692, hz=-6.034, t=0.14)]),
+    # F9F-2: gövde, kanat ve kuyruk satırları işlevlerden (models.ts f9f; geo_al okuyamaz). Kanat satırlarının ilki hava ağızlı kökün;
+    # dikey kuyruk maskesi sırtın üstünden başlar
+    'f9f': dict(
+        hull=[[5.3, 0, -0.07, -0.07, -0.07], [5.2, 0.155, 0.091, -0.256, -0.07], [5, 0.268, 0.19, -0.33, -0.07], [4.7, 0.371, 0.317, -0.421, -0.064],
+              [4.4, 0.448, 0.399, -0.481, -0.053], [4, 0.538, 0.475, -0.55, -0.04], [3.5, 0.62, 0.565, -0.63, -0.033], [3, 0.68, 0.635, -0.7, -0.03],
+              [2.5, 0.735, 0.685, -0.745, -0.03], [2, 0.775, 0.706, -0.783, -0.03], [1.5, 0.795, 0.735, -0.809, -0.034],
+              [1, 0.795, 0.745, -0.82, -0.04], [0.5, 0.776, 0.74, -0.824, -0.046], [0, 0.725, 0.73, -0.825, -0.05], [-0.5, 0.725, 0.72, -0.82, -0.044],
+              [-1, 0.725, 0.715, -0.79, -0.03], [-1.5, 0.721, 0.71, -0.76, -0.016], [-2, 0.7, 0.7, -0.725, -0.01], [-2.5, 0.645, 0.675, -0.69, -0.011],
+              [-3, 0.575, 0.62, -0.65, -0.015], [-3.5, 0.505, 0.53, -0.615, -0.04], [-4, 0.43, 0.43, -0.575, -0.07],
+              [-4.4, 0.385, 0.345, -0.542, -0.095], [-4.6, 0.354, 0.3, -0.499, -0.096], [-4.73, 0.31, 0.27, -0.35, -0.04]],
+        WR=[[0.8, -0.157, 0.714, 3.879, 0.773], [0.95, -0.147, 0.698, 3.635, 0.679], [1.1, -0.135, 0.682, 3.39, 0.587],
+            [1.25, -0.123, 0.666, 3.144, 0.498], [1.4, -0.11, 0.65, 2.904, 0.409], [1.53, -0.13, 0.636, 2.721, 0.33],
+            [1.84, -0.112, 0.612, 2.476, 0.297], [3.5, -0.017, 0.4826, 1.941, 0.2333], [5.28, 0.085, 0.344, 1.372, 0.165]],
+        TR=[[0.04, 1.43, -4.46, 1.57, 0.172], [2.14, 1.43, -5.165, 0.88, 0.102], [2.29, 1.43, -5.222, 0.818, 0.092], [2.4, 1.43, -5.295, 0.725, 0.08],
+            [2.47, 1.43, -5.4, 0.57, 0.06], [2.505, 1.43, -5.56, 0.3, 0.03]],
+        fins=[dict(x=0, ymin=0.62, ymax=2.64, zmax=-3.655, zmin=-6.14, hz=-5.6, t=0.2)]),
     # Meteor F.8: dümen gövde ucunun arkasına iner (y 0,4); kuyruk maskesi sırttan (y 0,58) başlasın
     'meteor8': dict(fins=[dict(x=0, ymin=0.58, ymax=2.53, zmax=-5.93, zmin=-8.2, hz=-7.42, t=0.15)]),
     # Attacker: sırt yüzgeci dikey kuyruğun satırlarında (z −2,2'den); kuyruk maskesi (Sky) sırtı da alıyordu. Maske asıl kuyruktan
@@ -359,6 +375,24 @@ for part in data:
     objs.append(ob)
 print('PARCA', len(objs), 'UCGEN', sum(len(o.data.polygons) for o in objs))
 
+PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
+OZEL = {}
+
+
+def ozel(adim, *geri):
+    # Uçağın kendi doku yerleşimi, bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle
+    # çalışır, yalnız adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz. 'uv' adımında piksel haritaları daha yoktur:
+    # kendi yerleşimini kurmayan dosya o adımda hiç çalışmaz
+    if ST.get('ozel'):
+        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
+        kod = open(yol, encoding='utf-8').read()
+        if adim == 'uv' and "ADIM == 'uv'" not in kod:
+            return
+        OZEL.update(globals(), ADIM=adim)
+        exec(compile(kod, yol, 'exec'), OZEL)
+        globals().update({k_: OZEL[k_] for k_ in geri})
+
+
 # ---------------------------------------------------------------- UV (bütün parçalar tek dokuda)
 bpy.ops.object.select_all(action='DESELECT')
 for o in objs:
@@ -367,6 +401,7 @@ bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0015, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+ozel('uv')  # kendi yerleşimini kuran uçakta seçim boş kalır: sonraki paketleme bir şey değiştirmez
 bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT')
 for o in objs:
@@ -452,20 +487,6 @@ RS = SW ** 0.5  # vida halkası çarpanı
 RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
 RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
 print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
-
-PAINT2 = None  # çıplak metal uçakta boyalı yerler (0–1; _aos'un mavi kanalı: gölgelendirici orada metal saymaz)
-OZEL = {}
-
-
-def ozel(adim, *geri):
-    # Uçağın kendi bölge, dikiş ve boya adımları (STYLES 'ozel': ozel_<ad>.py, ADIM sırasıyla). Bu dosyanın değişkenleriyle çalışır, yalnız
-    # adı verilenler geri alınır; anahtarı olmayan uçakta hiçbir şey yapmaz
-    if ST.get('ozel'):
-        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
-        OZEL.update(globals(), ADIM=adim)
-        exec(compile(open(yol, encoding='utf-8').read(), yol, 'exec'), OZEL)
-        globals().update({k_: OZEL[k_] for k_ in geri})
-
 
 # ---------------------------------------------------------------- bölgeler
 solid = pid == 1
