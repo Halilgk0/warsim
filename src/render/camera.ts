@@ -15,6 +15,9 @@ export class CameraRig {
   yaw = 0;
   pitch = 58 * DEG;
   followFn: (() => THREE.Vector3 | null) | null = null;
+  /** Takip edilenin son görülen yeri ve hangi takibe ait olduğu (update). */
+  private readonly followAt = new THREE.Vector3();
+  private followed: (() => THREE.Vector3 | null) | null = null;
   /** Derinlik düz mü (gameRenderer.ts makeRenderer): yakın düzlem yerden yükseklikle büyür. */
   plainDepth = false;
   /** Kayıt kipi (sinematik çekim): kamerayı bu işlev yönetir; klavye, takip ve yörünge devre dışı. */
@@ -188,7 +191,11 @@ export class CameraRig {
     } else if (this.followFn) {
       const p = this.followFn();
       if (p) {
-        // Yakınsa doğrudan kilitlen (titreme olmasın), uzaksa hızla yetiş
+        // Takip edilenin bu karede aldığı yol kadar onunla gider; kalan ara hızla kapanır, yakınsa kilitlenir (titreme olmasın).
+        // Yalnız arayı kapatınca kamera hızla orantılı geride kalıyordu: 320 m/sn'de 30 m, 4×'te 100 m'den fazla
+        if (this.followed === this.followFn) this.target.add(p).sub(this.followAt);
+        this.followed = this.followFn;
+        this.followAt.copy(p);
         if (this.target.distanceToSquared(p) < 4) this.target.copy(p);
         else this.target.lerp(p, 1 - Math.exp(-dt * 10));
       } else this.release();
