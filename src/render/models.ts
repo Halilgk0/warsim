@@ -15192,6 +15192,19 @@ function pantherGear(gh: number): Geo[] {
     const at = [b - 0.02, b + 0.02].map((q) => new THREE.Vector2(r * (1 - 0.154 * Math.max(0, Math.abs(q) - 0.12)) + 0.0015, q * w));
     return painted(new THREE.LatheGeometry(at, sg(18)).rotateZ(Math.PI / 2).translate(x, y, z), () => 0x0a0a0a, 0.05);
   });
+  // Karnın ve kanat kökü altının y'si: yuvaların koyu levhaları yüzeyin kendisini izler (gearProbe Düşük modelin düz yüzlerini ölçer;
+  // yuvarlak karın onun 3–4 cm altına iner)
+  const probeAt = (x: number, z: number, no: number) => (gearProbe ? gearProbe.column(x, z) : [])[0] ?? no;
+  const bellyAt = (x: number, z: number) => {
+    if (!DETAIL) return probeAt(x, z, -0.7);
+    const [, w, , bot, wy] = pantherSec(z);
+    return wy - (wy - bot) * Math.sqrt(1 - (x / w) ** (2 / PANTHER.chin(z)));
+  };
+  const rootAt = (x: number, z: number) => {
+    if (!DETAIL) return probeAt(x, z, -0.3);
+    const [z0, z1] = [PANTHER_ROOT.skin(x, 0, -1)[1], PANTHER_ROOT.skin(x, 1, -1)[1]];
+    return PANTHER_ROOT.skin(x, (z0 - z) / (z0 - z1), -1)[0];
+  };
   const out: Geo[] = [];
   const RW = 0.305, TW = 0.19, WX = 1.257, LX = 1.45, MZ = -0.44;
   const AX = -gh + RW;
@@ -15260,10 +15273,7 @@ function pantherGear(gh: number): Geo[] {
     list.push(door, tag(lining, 'dark'));
     if (DETAIL) for (const y of [-0.38, -0.56, -0.74, -0.9]) list.push(tag(grey(box(0.018, 0.02, y < -0.85 ? 0.36 : 0.44, dx - s * 0.021, y, -0.42), 0x94988f), 'dark'));
     // Bacak yuvası: kanadın altında dar koyu yarık (bacakla döner, toplanınca kanadın içinde kalır)
-    const slot = [-0.21, -0.32, -0.44, -0.55, -0.655].map((z) => [LX + 0.045, LX - 0.1, LX - 0.25].map((x) => {
-      const ys = gearProbe ? gearProbe.column(x, z) : [];
-      return p(x, (ys.length ? ys[0] : -0.3) - 0.006, z);
-    }));
+    const slot = [-0.21, -0.32, -0.44, -0.55, -0.655].map((z) => (DETAIL ? [0.045, -0.02, -0.08, -0.14, -0.2, -0.25] : [0.045, -0.1, -0.25]).map((d) => p(LX + d, rootAt(LX + d, z) - 0.006, z)));
     list.push(tag(painted(gridSheet(slot, () => v(0, -1, 0)), () => 0x17191b, 0.1), 'dark'));
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, top.y, top.z], list, false, [0, 0, 1]));
   }
@@ -15337,8 +15347,9 @@ function pantherGear(gh: number): Geo[] {
       parts.push(tag(grey(box(0.016, 0.018, 1.0, s * (HX - 0.02), -0.86, 2.42), 0x94988f), 'dark'));
       for (const z of [2.75, 2.42, 2.08]) parts.push(tag(grey(box(0.016, 0.16, 0.02, s * (HX - 0.02), -0.83, z), 0x94988f), 'dark'));
     }
-    // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner)
-    const bay = [2.93, 2.7, 2.45, 2.2, 1.9].map((z) => [0, 0.1, 0.2, HX - 0.02].map((x) => v(s * x, botAt(x, z) - 0.005, z)));
+    // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner); bacak önündeki uçtan iner
+    const bay = (DETAIL ? [3.12, 3.02, 2.9, 2.7, 2.5, 2.3, 2.1, 1.9] : [3.1, 2.7, 2.3, 1.9]).map((z) =>
+      (DETAIL ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.28, 0.305] : [0, 0.15, 0.305]).map((q) => (z > 2.95 ? q * (0.55 + (3.12 - z) * 1.5) : q)).map((x) => v(s * x, bellyAt(x, z) - 0.006, z)));
     parts.push(tag(painted(gridSheet(bay, () => v(0, -1, 0)), (q) => (Math.abs(q.x) > 0.28 ? 0x33383a : 0x141618), 0.1), 'dark'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * HX, botAt(HX, 2.4) + 0.01, 2.4], parts, false, [0, 0, 1]));
   }
