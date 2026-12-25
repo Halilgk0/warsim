@@ -629,6 +629,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Botun ve oyuncunun alarm kolunun hava görevi yükü kalkışta araştırmaya göre seçilir (`defaultPlan` boş yük kimliği; önce hep
       "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
+    - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda beş yeni jet, altta
+      kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`, `bot_fuze`.
     - Hareket hâlinde ve sesli denetim: kayıt kipi çekimleri `src/rec/jetTakes.ts` (`jet_yakis` havada yakış, `jet_kalkis` gece kalkışı,
@@ -727,7 +729,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**
   - `gameRenderer.ts`: sahne ve senkron.
-  - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir.
+  - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir. Takip kamerası uçağın o karede aldığı yol kadar onunla
+    gider, kalan arayı kapatır (2026-12-25; önce yalnız arayı kapatıyordu, 320 m/sn'de 31 m, 4×'te 126 m geride kalıyordu).
   - `effects.ts`: iki ponpon katmanı var: ışıkla gölgelenen duman/ateş ve ışıktan etkilenmeyen parlama.
     Gerçekçi duman ve patlama (2026-11-21):
     - Duman izi mesafeyle atılır (`trail(kaynak, yuva, …)`, her karede çağrılır): kaynağın son topağından eşit
@@ -783,7 +786,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kumanda kaybında bazen kuyruk). Uçağın kendi modeli `models.ts` `fractureModel` ile dört parçaya bölünür (gövde,
       kuyruk: boyun arka %30'u, sol ve sağ kanat motorlarıyla; üçgen ağırlık merkezine göre, köşe öznitelikleri paylaşılır:
       Blender dokulu model kendi boyasıyla kırılır). Kanadı ya da kuyruğu kopan uçağın görüntüsü parçalara bölünür, kopan parça
-      ve eklemleri gizlenir (`gameRenderer.ts` `breakView`). Düşen parçalar `wreck.ts`: ağırlık merkezi çevresinde döner,
+      ve eklemleri gizlenir (`gameRenderer.ts` `breakView`). Eklem, menteşesinin değil üçgenlerinin çoğunun düştüğü parçaya aittir;
+      iki kanada birden yayılan eklem (kanat ucu tankları, F8U'nun kalkan kanadı) ikiye bölünür (`jointPart` 'split'). Kopan kanat flabını,
+      ucundaki tankı, askısını, bombasını ve füzesini de götürür (`tearStores`, `WreckView.spawn` `extra`; 2026-12-25'e dek bütün
+      uçaklarda bunlar havada asılı kalıyordu). Denetim scratchpad `nesil2/araclar/kirilma.cjs`, `eklem_liste.cjs`. Düşen parçalar `wreck.ts`: ağırlık merkezi çevresinde döner,
       parçaya göre hava direnci (gövde ~100 m/sn, kanat yaprak gibi), yanarken alev ve duman, yere çarpınca patlama ya da toz.
     - Duman ve alev gerçek yerinden (`gameRenderer.ts` `damageSmoke`): motor yangını ve hasarlı motor kendi egzozundan
       (`emitters`, motor başına), depo yangını ve sızıntı kanat kökünden.
