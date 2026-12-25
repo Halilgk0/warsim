@@ -2367,7 +2367,7 @@ const DEFS: AircraftDef[] = [
     hp: 200, armor: 0.12, crew: 1, engine: jet('Wright J65-W-3', 32.1, { spool: 5, tsfc: 0.094 }),
     massEmpty: 6650, fuelKg: 2520, wingArea: 30.2, span: 10.25, clMax: 1.25, oswald: 0.75, mcrit: 0.88, mdd: 0.905, cdWave: 0.055, machTuck: 0.12, vneKmh: 1200, nMax: 8,
     roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5, airBrake: 0.044, radarSight: true,
-    guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.95)], loadouts: [STD],
+    guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.71)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0,
   },
