@@ -33,6 +33,24 @@ if ADIM == 'uv':
         def uv_(f_, v_):
             return U_[f_, int(np.flatnonzero(T_[f_] == v_)[0])]
 
+        if o_.name == 'solid':
+            # Dikey kuyruğun sol yüzü: akıllı izdüşüm onu üç adaya bölüyor, dikiş 'F9F-2' yazısının altından geçiyordu. Yandan düz izdüşümle tek ada
+            M3 = P3.mean(1)
+            ilk_ = int(np.argmin(np.hypot(M3[:, 1] - 4.7, M3[:, 2] - 1.0) + 9 * ((N3[:, 0] < 0.9) | (M3[:, 0] < 0))))
+            sol_, sira_ = {ilk_}, [ilk_]
+            while sira_:
+                f_ = sira_.pop()
+                for q_ in range(3):
+                    a_, b_ = int(T_[f_, q_]), int(T_[f_, (q_ + 1) % 3])
+                    for g_ in ken_[(min(a_, b_), max(a_, b_))]:
+                        if g_ not in sol_ and N3[g_, 0] > 0.6:
+                            sol_.add(g_)
+                            sira_.append(g_)
+            sol_ = np.array(sorted(sol_))
+            e1_, e2_ = U_[:, 1] - U_[:, 0], U_[:, 2] - U_[:, 0]
+            olc_ = math.sqrt(np.abs(e1_[:, 0] * e2_[:, 1] - e1_[:, 1] * e2_[:, 0]).sum() / 2 / A3.sum())
+            U_[sol_] = P3[sol_][:, :, 1:] * olc_ + 2
+            print('DIKEY KUYRUK SOL', len(sol_), round(float(A3[sol_].sum()), 3))
         ata_ = list(range(nf_))
 
         def bul_(f_):
@@ -291,12 +309,15 @@ if ADIM == 'bolge':
     dik_('G', (4.7,), 0.46, -0.52, 0.03)
     dik_('G', (4.15, 3.86, 3.6, 3.3), 0.66, -0.74)
     dik_('G', (2.77, 2.5, 2.22, 1.95), 0.6, -0.8)
-    dik_('G', (0.8, 0.5, 0.14, -0.2, -0.6, -1.15, -1.36, -1.72), 0.78, 0.18)
+    dik_('G', (0.8, 0.5, 0.14, -0.2, -0.6, -1.15, -1.36), 0.78, 0.18)
+    dik_('G', (-1.72,), 0.56, 0.18)  # üstünde ek hava kapağı
     dik_('G', (-2.32, -2.62, -3.0), 0.8, -0.74)
     dik_('G', (-3.64, -3.84, -4.15), 1.2, -0.66)
     # Boyuna dikişler: üst kiriş (kuyruk kirişine dek), kokpitin altı, arka gövdenin altı
     UST_K = [(4.47, 0.29), (3.04, 0.465), (2.4, 0.52), (1.9, 0.55), (1.2, 0.585), (0.6, 0.6), (-0.7, 0.6), (-1.0, 0.59), (-2.0, 0.585), (-3.4, 0.585), (-4.43, 0.575)]
-    c_('Y', UST_K, per=0.04)
+    c_('Y', UST_K, per=0.04, offs=(-0.017,))
+    for p_ in (UST_K[:8] + [(-1.585, 0.587)], [(-2.04, 0.585)] + UST_K[9:]):  # üst sıra ek hava kapağının önünde ve arkasında
+        c_('Y', p_, k=0, per=0.04, offs=(0.017,))
     c_('Y', [(-4.45, 0.575), (-5.0, 0.56), (-5.5, 0.56)], per=0.04, offs=(0.018,))
     ALT_K = [(4.47, -0.08), (3.04, -0.055), (2.4, -0.06), (2.05, -0.1), (1.74, -0.13), (1.74, -0.62)]
     c_('Y', ALT_K, per=0.04, offs=(-0.017,))
@@ -340,6 +361,14 @@ if ADIM == 'bolge':
     kap('YL', ('d', 0.47, 0.655, 0.035), 0.04)
     kap('YL', ('d', -0.08, 0.66, 0.025), 0.04)
     kap('Y', ('k', -1.57, -1.06, 0.62, 0.79, 0.008), 0.03, vida=0.06)
+    # Ek hava kapağı: levhanın çevresinde derin oluk, önde ve arkada menteşe ve kilit perçinleri
+    kap('Y', ('c', [(-1.605, 0.607), (-1.605, 0.785), (-2.02, 0.805), (-2.02, 0.607)]), 0.05, k=0)
+    for p_ in ([(-1.602, 0.604), (-1.602, 0.786)], [(-2.023, 0.604), (-2.023, 0.806)], [(-1.602, 0.604), (-2.023, 0.604)]):
+        c_('Y', p_, k=1.5, gen=1.4)
+    for s_ in (1, -1):
+        c_('T', [(-1.602, 0.1115 * s_), (-2.023, 0.1115 * s_)], k=1.5, gen=1.4)
+    for z_, y_ in ((-1.624, 0.778), (-2.001, 0.797)):
+        c_('Y', [(z_, 0.622), (z_, y_)], k=0, per=0.03, offs=(0.0,), cek=0.5)
     kap('Y', ('k', -2.55, -2.34, 0.77, 0.86, 0.008), 0.04)
     kap('Y', ('k', -2.53, -2.34, 0.412, 0.462, 0.006), 0.02, gen=1.4, k=1.3)
     kap('Y', ('k', -3.27, -3.07, 0.83, 0.95, 0.055), 0.05, vida=0.034)
