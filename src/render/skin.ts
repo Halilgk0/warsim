@@ -561,6 +561,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },
   };
   m.userData.skin = u;
+  if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     Object.assign(shader.uniforms, u);
