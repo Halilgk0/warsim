@@ -377,15 +377,15 @@ def spotlight(g):
     rev(g, [(0.031, 0.0), (0.031, 0.007), (0.0235, 0.010), (0.0205, 0.030), (0.0225, 0.052), (0.0225, 0.066)], 16, c=(cx, y, cz), axis='y')
     L = (cx, 2.2585, -0.200)
     with g.at(Tr(*L)):       # yerel z ileri (ışık yönü)
-        rev(g, [(0.0, -0.0870), (0.020, -0.0855), (0.040, -0.0780), (0.056, -0.0605), (0.0665, -0.0385), (0.0735, -0.0165), (0.0795, -0.0145), (0.0795, 0.0080), (0.0720, 0.0100), (0.0700, 0.0020)], 26, axis='z')
+        rev(g, [(0.0, -0.0870), (0.020, -0.0855), (0.040, -0.0780), (0.056, -0.0605), (0.0665, -0.0385), (0.0735, -0.0165), (0.0795, -0.0145), (0.0795, 0.0080), (0.0720, 0.0100), (0.0710, 0.0055), (0.0700, -0.0010)], 26, axis='z')
         # dikey dişli mercek; kenarı bileziğin içine girer (arada boşluk görünmesin)
         n, Rl = 14, 0.0745
-        xs = [Rl * (k / n - 1) for k in range(2 * n + 1)]
+        xs = [0.0725 * (k / n - 1) for k in range(2 * n + 1)]
         bm = bmesh.new()
         up, dn = [], []
         for k, x in enumerate(xs):
             h_ = math.sqrt(max(0.0, Rl ** 2 - x * x)) + 1e-4
-            z = 0.0028 + 0.0045 * (1 - (x / Rl) ** 2) + (0.0016 if k % 2 else 0.0)
+            z = 0.0012 + 0.0045 * (1 - (x / Rl) ** 2) + (0.0016 if k % 2 else 0.0)
             up.append(bm.verts.new((x, h_, z)))
             dn.append(bm.verts.new((x, -h_, z)))
         for k in range(2 * n):
@@ -395,7 +395,7 @@ def spotlight(g):
                 f.normal_flip()
         g.put(bm, LENS_C, GLASS)
         with g.lvl(1):
-            cyl(g, (0, 0, 0.0085), 0.0085, 0.004, 'z', LENS_C, GLASS, n=10)
+            cyl(g, (0, 0, 0.0070), 0.0085, 0.004, 'z', LENS_C, GLASS, n=10)
             # üstteki kilit, arkadaki tutamak
             boxr(g, -0.011, 0.011, 0.066, 0.0865, -0.045, 0.004, bev=0.0)
             cylp(g, (0.0, 0.008, -0.080), (0.0, 0.006, -0.128), 0.0085, n=8)
@@ -878,4 +878,4 @@ def build(g):
     with g.part('pitch'):
         rotor(g)
     print(f'ucgen: govde {n0}, kule ve top {g.tris() - n0}')
-    print('gizli yuz:', cull_hidden(g), 'kapali yuz (sayi, m2):', cull_enclosed(g))
+    print('gizli yuz:', cull_hidden(g), 'kapali yuz (sayi, m2):', cull_enclosed(g, keep=[((-0.645, 2.2585, -0.203), 0.084)]))      # ışıldağın bileziği camla iç içe: dokunma
