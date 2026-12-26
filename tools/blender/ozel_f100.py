@@ -344,7 +344,7 @@ if ADIM == 'dikis':
 
         def percin(s, al, d, m=1.0, p=0.036, offs=(0.0,), k=1.0):
             a = np.mod(al, p) - p / 2
-            r_ = 0.0026 * RW
+            r_ = 0.0034 * RW  # fotoğraflarda ~12 mm'lik parlak nokta
             for o in offs:
                 q = np.sqrt(a * a + (d - o) ** 2) / r_
                 s.h -= 0.00016 * RG * np.clip(1 - q, 0, 1) * m * k
@@ -446,9 +446,13 @@ if ADIM == 'dikis':
     G.h = np.where(e > 0.004, 0, G.h) - 0.013 * (0.12 + 0.88 * t) * ic * ic * (3 - 2 * ic)
     G.c, G.r = np.where(e > 0.004, 0, G.c), np.where(e > 0.004, 0, G.r)
     G.dikis(e, (np.abs(e) < 0.03) * 1.0, 0.8)
-    # Arka çerçevede vida merdiveni (kuyruk konisinin sökme yeri) ve çapraz perçin
-    m = (G.D > 12.99) & (G.D < 13.16) & (G.y > -0.2) & (G.y < 0.5)
-    G.dikis(np.mod(G.arc, 0.062) - 0.031, m, 0.9)
+    # Arka çerçevede kuyruk konisinin sökme yeri: yalnız sol yanda, halkayı küçük plakalara bölen düz dikişler, her plakanın ortasında vida
+    # (açıyla bölünür: yay uzunluğu daralan konide kayıyor, çizgiler zikzak oluyordu)
+    m = (G.x > 0) & (G.D > 12.99) & (G.D < 13.16) & (G.y > -0.2) & (G.y < 0.5)
+    t = np.arctan2(G.y, G.ax) * 0.62
+    G.dikis(np.mod(t, 0.062) - 0.031, m, 0.9)
+    G.percin(t + 0.031, G.D - 13.075, m, 0.062)
+    # Çapraz perçin
     G.percin(G.y, (G.D - 11.08) * 0.76 - (G.y - 0.2) * 0.65, (G.D > 10.86) & (G.D < 11.22) & (G.y > 0.05) & (G.y < 0.42), 0.034)
     G.dikis(G.D - 0.17, 1.0, 0.7)
     G.bitir()
@@ -625,7 +629,7 @@ if ADIM == 'boya':
     q = math.sqrt(0.5)
     iz = fbm(x2 * 11, y2 * 3, z2 * 0.55, 3) - 0.5
     pk = hash3(np.floor((ax2 * q - z2 * q) / 0.86).astype(np.int64) + 40, np.floor(np.where(knt, xc_2(ax2, z2), 0.5) * 3.2).astype(np.int64), (yan2 > 0).astype(np.int64) + 9 * (ny2 > 0))
-    km = lin(0xB6B6B4) * (1 + 0.24 * (pk - 0.5) + 0.18 * b1 + 0.13 * b2 + 0.22 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
+    km = lin(0xB6B6B4) * (1 + 0.06 * (pk - 0.5) + 0.18 * b1 + 0.13 * b2 + 0.3 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
     kb = np.clip((fbm(x2 * 1.9 + 3, y2, z2 * 0.7 + 5, 4) - 0.44) / 0.2, 0, 1) * (0.35 + 0.65 * np.exp(-np.clip(ax2 - 1.0, 0, 9) / 1.4) + 0.3 * (xc_2(ax2, z2) < 0.2))
     km = km * (1 - 0.27 * kb[..., None]) + lin(0x82786A) * 0.27 * kb[..., None]
     col = np.where((knt | tp2 | tkp2)[..., None], km, col)
@@ -639,8 +643,14 @@ if ADIM == 'boya':
     col = np.where(aral[..., None], lin(0x1F1D1A) * (1 + 0.4 * b2)[..., None], col)
     BOYA2 = np.maximum(BOYA2, aral * 1.0)
     pf = hash3(np.floor((y2 * 0.632 - z2 * 0.775) / 0.72).astype(np.int64) + 70, (yan2 > 0).astype(np.int64), (y2 > 2.215).astype(np.int64))
-    fm = lin(0xCBCCCA) * (1 + 0.13 * (pf - 0.5) + 0.14 * b1 + 0.1 * b2 + 0.1 * iz)[..., None] * (1 + 0.1 * b2[..., None] * np.array([1, 0, -1], np.float32))
+    fm = lin(0xCBCCCA) * (1 + 0.05 * (pf - 0.5) + 0.14 * b1 + 0.1 * b2 + 0.14 * iz)[..., None] * (1 + 0.1 * b2[..., None] * np.array([1, 0, -1], np.float32))
     col = np.where(fin2[..., None], fm, col)
+    # Dümenin burnu ve uç kapakları, dikey kuyruğun arka duvarı: yalnız menteşe aralığından görünür (açık griyken aralık bembeyaz çizgiydi)
+    rud2 = down(rud.astype(np.float32)) > 0.5
+    mz_ = -4.792 - 0.706 * (y2 - 0.89)
+    afin = rud2 & (np.abs(nx2) < 0.6) & (((nz2 > 0.3) & (z2 > mz_ - 0.06)) | ((np.abs(ny2) > 0.8) & (np.minimum(np.abs(y2 - 0.897), np.abs(y2 - 2.216)) < 0.03)))
+    afin |= fin2 & ~rud2 & (np.abs(nx2) < 0.6) & (z2 < mz_ + 0.03) & (y2 > 0.86) & (y2 < 2.25) & ((nz2 < -0.4) | (np.abs(ny2) > 0.8)) & (z2 > -5.9)
+    col = np.where(afin[..., None], lin(0x1F1D1A) * (1 + 0.4 * b2)[..., None], col)
 
     # ---- Arka gövde: ana birleşimin (D 9,63) ardında sıcak bölmenin çelik ve titanyum levhaları. Isı onları bronz-kahveye boyar, her levha
     # şeridi başka tonda; lülenin önünde küçük mor-mavi meneviş. Sırt dikişinin üstü alüminyumdur, açık kalır (gerçek fotoğraflarda da böyle)
@@ -676,6 +686,14 @@ if ADIM == 'boya':
     KIR, BEY, SIY = lin(0xB02622), lin(0xDEDCD3), lin(0x17181A)
     sol_ = 1 + 0.1 * b1 + 0.08 * b2  # boya da düz değil: solma ve kir
     met = col.copy()
+    # Boyanın aşındığı yerler: perçin başları (hep) ve dikiş ile kapak kenarları (yer yer). Harf, kuşak ve armanın içinden metal görünür
+    prc2 = down(F1_PRC)
+    prb_ = np.clip(prc2 * 1.4, 0, 1)
+    PX = max(1, int(round(0.0074 / TXO)))  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
+    kny = np.clip(cav2 * 1.5, 0, 1)
+    for _ in range(2):
+        kny = (kny + np.roll(kny, PX, 0) + np.roll(kny, -PX, 0) + np.roll(kny, PX, 1) + np.roll(kny, -PX, 1)) / 5
+    asin_ = np.clip(0.9 * prb_ + np.clip(kny * 2.6, 0, 1) * np.clip((fbm(x2 * 38 + 2, y2 * 38, z2 * 38, 3) - 0.53) / 0.06, 0, 1), 0, 1)
 
     def f1_boya(m, c):
         global col, BOYA2
@@ -769,19 +787,19 @@ if ADIM == 'boya':
         s_ = (t_[iy_, ix_] * (1 - ax_) + t_[iy_, ix_ + 1] * ax_) * (1 - ay_) + (t_[iy_ + 1, ix_] * (1 - ax_) + t_[iy_ + 1, ix_ + 1] * ax_) * ay_
         s_ = np.clip((s_ - 0.12) / 0.76, 0, 1) * mk * (np.abs(uu - 0.5) < 0.52) * (np.abs(vv - 0.5) < 0.54)
         # Harfler de aşınmış: perçin ve dikişte, yer yer
-        s_ = s_ * (1 - asn * (1 - np.clip(1.25 - 0.9 * np.clip(cav2 + 0.7 * groove2, 0, 1), 0, 1))) * np.where(fbm(x2 * 34, y2 * 34, z2 * 34, 3) > 0.8, 1 - 0.7 * asn, 1)
+        s_ = s_ * (1 - asn * asin_) * np.where(fbm(x2 * 34, y2 * 34, z2 * 34, 3) > 0.8, 1 - 0.7 * asn, 1)
         f1_boya(s_, c)
 
     for sg in (1, -1):
         # Burnun iki yanında servis adı; alt çizgisi gövdenin altına koşut (geriye 1,1° iner)
         eg = math.radians(1.1) * sg
         f1_yazi('f100_servis', sg * (7.6 - 2.56 - z2), y2 + 0.112 + 0.0192 * (D2 - 2.56), 0.385, ynl * (yan2 == sg), SIY, 3.68)
-        f1_yazi('f100_seri', sg * (-4.065 - z2), y2 - 1.112, 0.29, fin2 * (nx2 * sg > 0.25), SIY)
+        f1_yazi('f100_seri', sg * (-4.065 - z2), y2 - 1.112, 0.29, fin2 * (nx2 * sg > 0.25), SIY, None, 0.35)
     ca, sa = math.cos(math.radians(-47.5)), math.sin(math.radians(-47.5))
     for up, xm in ((1, -3.43), (-1, 3.43)):
         # Kanatta USAF: sağın üstünde, solun altında (yıldızın karşı yanı); harflerin tepesi hücum kenarına bakar
         du, dv = up * (xm - x2), z2 + 1.24
-        f1_yazi('f100_usaf', du * ca + dv * sa, dv * ca - du * sa, 0.54, knt * (ny2 * up > 0.25) * (x2 * up < 0), SIY, 2.12, 0.4)
+        f1_yazi('f100_usaf', du * ca + dv * sa, dv * ca - du * sa, 0.54, knt * (ny2 * up > 0.25) * (x2 * up < 0), SIY, 2.12)
 
     # Yakıt alma borusu açık gri boyalı, ek yerleri koyu; kapak kemerinin ince önü ve kuyruk köşesinin dar üst kenarı metal gibi parlamaz
     prb = (np.abs(x2 + 2.01) < 0.09) & (z2 > -0.6) & ((z2 > 1.32) | (y2 < -0.39))
@@ -847,10 +865,8 @@ if ADIM == 'boya':
     f1_satir(fin2 * (nx2 < -0.3), z2, y2, -3.2, 1.2, 0.14, 2)
 
     # ---- Kir: dikişlerde kahverengi çizgi ve yumuşak hale, kapakların altından akan izler, top ağızlarında yanık, karında yağ
-    prc2 = down(F1_PRC)
     dk = np.clip(np.maximum(cav2 * 1.2, 0.85 * groove2 * np.clip(1 - 2 * prc2, 0, 1)), 0, 1)
     phl = np.clip(prc2 * 1.6, 0, 1)
-    PX = max(1, int(round(0.0074 / TXO)))  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
     for _ in range(3):
         phl = (phl + np.roll(phl, PX, 0) + np.roll(phl, -PX, 0) + np.roll(phl, PX, 1) + np.roll(phl, -PX, 1)) / 5
     hal = np.clip(cav2 * 1.5, 0, 1)
@@ -860,13 +876,17 @@ if ADIM == 'boya':
     KAH = lin(0x4A4136)
     boyali = np.clip(BOYA2, 0, 1)
     col = kr_(np.clip(hal * 1.3, 0, 1) * (0.2 + 0.4 * lek) * (gov * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
-    col = kr_(np.clip(phl * 1.6, 0, 1) * (0.32 + 0.22 * lek) * cov2 * (1 - 0.4 * boyali), KAH * 1.3)
+    col = kr_(np.clip(phl * 1.6, 0, 1) * (0.32 + 0.22 * lek) * cov2 * (1 - 0.4 * boyali) * (1 - 0.6 * fin2), KAH * 1.3)
     col = kr_(dk * (0.44 + 0.34 * lek) * cov2, KAH * 0.9)
     ab = knt | tp2 | tkp2
     kzl = boyali * (col[..., 0] > 2.4 * col[..., 1])
     syh = boyali * (col.sum(-1) < 0.12)
     col = kr_(np.clip(phl * 1.8, 0, 1) * (0.14 + 0.22 * lek) * ab, lin(0x77665C))
-    col = kr_(np.clip(prc2 * 1.4, 0, 1) * np.where(ab, 0.62, np.where(kzl > 0.5, 0.18, np.where(boyali > 0.5, 0.24, 0.62))) * (1 - 0.6 * syh) * cov2, np.where((boyali > 0.5)[..., None] & (kzl < 0.5)[..., None], KAH * 0.85, lin(0xE4E2DD)))
+    acb = (boyali > 0.5) & (kzl < 0.5) & (syh < 0.5)  # beyaz ve açık gri boyada perçin koyu nokta, öbür yerlerde aşınıp parlamış metal
+    pg_ = np.where(ab, 0.74, np.where(kzl > 0.5, 0.5, np.where(acb, 0.3, 0.72 - 0.2 * arka)))
+    pg_ = np.where(fin2, np.where(kzl > 0.5, 0.2, 0.15), pg_)  # kuyruğun boyası kalın: perçin yalnız belli belirsiz
+    col = kr_(prb_ * pg_ * ~((D2 > 5.6) & (D2 < 6.2) & (syh > 0.5)) * cov2, np.where((acb | (fin2 & (kzl < 0.5)))[..., None], KAH * 0.85, lin(0xF0EEE9)))
+    BOYA2 = BOYA2 * (1 - 0.8 * prb_ * ((kzl > 0.5) | (syh > 0.5)))
     # Akıntı: kapak ve sırt dikişinin altından aşağı incelen dikey izler
     ak = fbm(z2 * 21, y2 * 1.1, yan2 * 5 + 3, 3)
     ince = np.clip((ak - 0.5) / 0.16, 0, 1)
@@ -932,8 +952,8 @@ if ADIM == 'boya':
 if ADIM == 'parlaklik':
     # Cila levhadan levhaya ve bulut bulut değişir; kirli yer ve menevişli bölge mat, boya yarı mat
     pr = 0.76 + 0.26 * (p2 - 0.5) + 0.2 * b1 + 0.12 * b2 + 0.1 * cz
-    pr = np.where(knt | tp2, 0.66 + 0.16 * (pk - 0.5) + 0.2 * b1 + 0.12 * b2 + 0.14 * iz, pr)
-    pr = np.where(fin2, 0.66 + 0.14 * (pf - 0.5) + 0.18 * b1 + 0.12 * b2, pr)
+    pr = np.where(knt | tp2, 0.66 + 0.05 * (pk - 0.5) + 0.2 * b1 + 0.12 * b2 + 0.14 * iz, pr)
+    pr = np.where(fin2, 0.66 + 0.05 * (pf - 0.5) + 0.18 * b1 + 0.12 * b2, pr)
     pr = pr * (1 - 0.12 * isi) * (1 - 0.35 * np.clip(hal * 1.6, 0, 1) * lek) * (1 - 0.4 * dk) * (1 - 0.7 * yan) * (1 - 0.35 * altm)
     spec = np.clip(np.where(cov2, pr, spec), 0.05, 0.92)
     # Kanat ve yatay kuyruk alüminyum vernikli: yarı metal, yarı mat (0,6; gölgelendirici 0,45'te metal, 0,75'te boya sayar)

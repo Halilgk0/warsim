@@ -6,7 +6,7 @@
 # hurricane_normal.png (teğet uzayı; three.js türev teğetine ve glTF'nin ters v'sine göre), hurricane_aos.png
 # (R ortam gölgesi + dikiş kiri, G parlaklık çarpanı / 2).
 # Desenler oyun ekseninde (m): x sol kanat, y yukarı, z burun. Blender (X, Y, Z) = (x, -z, y).
-import bpy, bmesh, json, math, os, sys
+import bpy, bmesh, hashlib, json, math, os, sys, time
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
@@ -25,6 +25,36 @@ if KARO:
     TEX = 2048 + 2 * PAY
     RES = 2 * TEX
 rng = np.random.default_rng(1937)
+SAAT = time.time()
+
+
+def sure(ad):
+    # Adımların süresi (sn)
+    global SAAT
+    print('SURE', ad, round(time.time() - SAAT))
+    SAAT = time.time()
+
+
+# DOKU_SAKLA=<klasör>: doku yerleşimi ile konum, normal, kimlik ve ortam gölgesi haritaları saklanır. Geometri ve yerleşim değişmedikçe
+# sonraki pişirme onları yeniden hesaplamaz: boya denemesi yarıdan kısa sürer (uçak ya da karo başına ~0,5 GB)
+SAKLI, SAKLA = {}, None
+if os.environ.get('DOKU_SAKLA'):
+    oz_ = hashlib.sha1(open(SRC, 'rb').read())
+    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'ozel_{KIND}.py')
+    if os.path.exists(yol_):
+        oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
+    os.makedirs(os.environ['DOKU_SAKLA'], exist_ok=True)
+    SAKLA = os.path.join(os.environ['DOKU_SAKLA'], f"{KIND}_{RES}{'' if KARO is None else '_%d%d' % KARO}_{oz_.hexdigest()[:10]}")
+    if os.path.exists(SAKLA + '_kim.npy'):  # kimlik en son yazılır: o varsa ötekiler tamdır (gölge ayrı, yoksa pişer)
+        SAKLI = {k_: np.load(f'{SAKLA}_{k_}.npy') for k_ in ('uv', 'txo', 'pos', 'nrm', 'kim', 'ao') if os.path.exists(f'{SAKLA}_{k_}.npy')}
+        print('SAKLI haritalar', SAKLA)
+
+
+def sakla(**k):
+    if SAKLA:
+        for k_, a_ in k.items():
+            np.save(f'{SAKLA}_{k_}.npy', a_)
+
 
 # ---------------------------------------------------------------- geometri: üçgen çorbası → birleşik ağ, oyunun normalleri
 data = json.load(open(SRC))
@@ -419,14 +449,25 @@ for o in objs:
 bpy.context.view_layer.objects.active = objs[0]
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0015, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
-ozel('uv')  # kendi yerleşimini kuran uçakta seçim boş kalır: sonraki paketleme bir şey değiştirmez
-bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
+if SAKLI:
+    bpy.ops.uv.smart_project()  # yalnız UV katmanı açılsın; köşeler aşağıda saklı yerleşimden
+else:
+    bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=0.0015, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    ozel('uv')  # kendi yerleşimini kuran uçakta seçim boş kalır: sonraki paketleme bir şey değiştirmez
+    bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT')
-for o in objs:
-    for d in o.data.uv_layers.active.data:
-        d.uv = (0.02 + d.uv[0] * 0.98, 0.02 + d.uv[1] * 0.98)
-if KARO:
+if not SAKLI:
+    for o in objs:
+        for d in o.data.uv_layers.active.data:
+            d.uv = (0.02 + d.uv[0] * 0.98, 0.02 + d.uv[1] * 0.98)
+if SAKLI:
+    n_ = 0
+    for o in objs:
+        m_ = len(o.data.loops) * 2
+        o.data.uv_layers.active.data.foreach_set('uv', SAKLI['uv'][n_:n_ + m_])
+        n_ += m_
+    KARO_TXO = float(SAKLI['txo'][0])
+elif KARO:
     # Doku pikselinin yüzeydeki boyu bütün uçaktan (karodan karoya çizgi kalınlığı değişmesin): UV alanıyla ağırlıklı ortanca
     dn_ = []
     for o in objs:
@@ -443,6 +484,12 @@ if KARO:
     for o in objs:
         for d in o.data.uv_layers.active.data:
             d.uv = (m_ + (d.uv[0] * 2 - KARO[0]) * (1 - 2 * m_), m_ + (d.uv[1] * 2 - KARO[1]) * (1 - 2 * m_))
+if SAKLA and not SAKLI:
+    uv_ = [np.empty(len(o.data.loops) * 2, np.float32) for o in objs]
+    for o, a_ in zip(objs, uv_):
+        o.data.uv_layers.active.data.foreach_get('uv', a_)
+    sakla(uv=np.concatenate(uv_), txo=np.array([KARO_TXO if KARO else 0.0]))
+sure('yerleşim')
 
 # ---------------------------------------------------------------- konum, normal, parça kimliği haritaları
 def img(name, res, fill, flt=True):
@@ -499,11 +546,19 @@ def id_fn(o, nt, em):
     em.inputs['Color'].default_value = (part_id(o.name) / 10.0, 0, 0, 1)
 
 
-Pp = bake_emit(img('pos', RES, (0, 0, 0, 0)), geo_fn('Position'))
-Np = bake_emit(img('nrm', RES, (0, 0, 0, 0)), geo_fn('Normal'))
-Ip = bake_emit(img('kimlik', RES, (0, 0, 0, 0)), id_fn)
-cover = Ip[..., 3] > 0.5
-pid = np.rint(Ip[..., 0] * 10).astype(np.int32) * cover
+if SAKLI:
+    Pp, Np = SAKLI.pop('pos'), SAKLI.pop('nrm')
+    pid = SAKLI.pop('kim').astype(np.int32)
+    cover = pid > 0
+    Ip = None
+else:
+    Pp = bake_emit(img('pos', RES, (0, 0, 0, 0)), geo_fn('Position'))
+    Np = bake_emit(img('nrm', RES, (0, 0, 0, 0)), geo_fn('Normal'))
+    Ip = bake_emit(img('kimlik', RES, (0, 0, 0, 0)), id_fn)
+    cover = Ip[..., 3] > 0.5
+    pid = np.rint(Ip[..., 0] * 10).astype(np.int32) * cover
+    sakla(pos=Pp[..., :3], nrm=Np[..., :3], kim=pid.astype(np.uint8))
+sure('konum haritaları')
 x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
 nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
 ax = np.abs(x)
@@ -1863,8 +1918,14 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in objs:
     o.select_set(True)
 bpy.context.view_layer.objects.active = objs[0]
-bpy.ops.object.bake(type='AO', margin=8)
-A = np.array(ao_img.pixels[:], np.float32).reshape(TEX, TEX, 4)[..., 0]
+sure('boya')
+if 'ao' in SAKLI:
+    A = SAKLI.pop('ao')
+else:
+    bpy.ops.object.bake(type='AO', margin=8)
+    A = np.array(ao_img.pixels[:], np.float32).reshape(TEX, TEX, 4)[..., 0]
+    sakla(ao=A)
+sure('ortam gölgesi')
 aov = np.clip(A, 0, 1) * (1 - 0.4 * np.maximum(cav2, 0.8 * groove2))
 # Hareketli yüzeyler menteşede komşusunun içine girer: pişirmede sahte karanlık (alt sınır)
 jm2 = down((pid >= 2).astype(np.float32)) > 0.5

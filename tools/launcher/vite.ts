@@ -1,7 +1,8 @@
 // Masaüstü uygulaması (launcher/, 2026-12-22): derlemede dist/launcher/'a üç dosya yazılır.
 // - manifest.json: oyunun çalışması için gereken dosyalar (yol, bayt, sha256'nın ilk 20 hanesi). Launcher oyunu bu listeyle diske
 //   indirir, sonraki açılışlarda yalnız değişen dosyaları indirir ve oyunu diskten açar. Ansiklopedi, yasal sayfalar ve haber
-//   videoları listede yok (launcher onları ağdan ister); haber görselleri var (menüdeki haber, tanıtım arası ve duyurular
+//   videoları listede yok (launcher onları ağdan ister); 4K uçak dokuları da yok (ucak4k: yalnız Ultra'da, uçağa yakından bakılınca ağdan
+//   iner; herkesin indirmesi büyümesin); haber görselleri var (menüdeki haber, tanıtım arası ve duyurular
 //   bağlantısız da görünsün).
 // - haberler.json: haberlerin son altısı (Türkçe ve İngilizce başlık, özet, kapak); launcher'ın haber bölümü.
 // - surum.json: launcher'ın son sürümü (launcher/package.json) ve indirme adresi; eski launcher yeni sürüm olduğunu söyler.
@@ -13,7 +14,7 @@ import { join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** Listeye girmeyen klasörler (oyun bunları açmaz ya da yalnız bağlantıyla açar) ve kökteki dosyalar. */
-const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'destek', 'indir'];
+const SKIP_DIRS = ['launcher', 'ansiklopedi', 'en', 'gizlilik', 'kvkk', 'hesap-silme', 'destekci-paketi-kosullari', 'destek', 'indir', 'ucak4k'];
 const SKIP_EXT = /\.(mp4|webm|mov)$/i;
 const SKIP_FILES = ['404.html', 'sitemap.xml', 'robots.txt', '_headers', 'sw.js', 'og.jpg'];
 

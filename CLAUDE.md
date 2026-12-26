@@ -654,7 +654,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`, `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
         değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
-        aşıp bilgisayarı doldurdu), karolar birleşir. Launcher `dist`'teki her dosyayı indirir: klasör büyüdükçe indirme de büyür.
+        aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
       - Uçak gölgesi iki kat keskin (`SelfShadows.setTile` 2048).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;

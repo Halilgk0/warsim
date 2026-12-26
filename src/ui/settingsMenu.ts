@@ -11,6 +11,7 @@ import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
 import { L } from '../i18n';
 import { LOOKS } from '../edition';
+import { RICH } from '../platform';
 import { winterOn, xmasSeason } from './xmas';
 
 export type SettingsTab = 'grafik' | 'ses' | 'harita' | 'panel' | 'oyun';
@@ -28,8 +29,10 @@ const QUALITY_DESC: Record<GraphicsQuality, string> = {
   low: L('Sade uçak ve top modelleri, bulut yok. Zemin ve deniz her kalitede ayrıntılı.', 'Simple aircraft and gun models, no clouds. Ground and sea are detailed at every quality.'),
   medium: L('Dokulu uçak ve toplar, ayrıntılı ağaçlar, az bulut; zemin daha net.', 'Textured aircraft and guns, detailed trees, a few clouds; sharper ground.'),
   high: L('Ortadakilere ek olarak tam bulut, yakından güneş gölgesi ve parlama ışığı; zemin en net, ağaç ve köyler daha uzakta.', 'On top of Medium: full clouds, sun shadows up close and glow; the sharpest ground, trees and villages farther out.'),
-  ultra: L('Yalnız bilgisayarda. Yüksek kaliteye ek olarak ağaç, köy ve ayrıntılı modeller daha uzakta, gölge daha keskin ve daha uzağa düşer, zemin daha net, daha çok duman. İndirilen dosyalar aynı; güçlü ekran kartı ister.',
-    'Computer only. On top of High: trees, villages and detailed models farther out, sharper shadows that reach farther, a crisper ground and more smoke. Same downloads; needs a strong graphics card.'),
+  ultra: L('Yalnız bilgisayarda. Yüksek kaliteye ek olarak ağaç, köy ve ayrıntılı modeller daha uzakta, gölge daha keskin ve daha uzağa düşer, zemin daha net, daha çok duman. '
+    + (RICH ? 'Uygulamada bazı uçaklar yakından 4K dokuyla çizilir (gerekince iner); ' : 'İndirilen dosyalar aynı; ') + 'güçlü ekran kartı ister.',
+    'Computer only. On top of High: trees, villages and detailed models farther out, sharper shadows that reach farther, a crisper ground and more smoke. '
+    + (RICH ? 'In the app some aircraft use 4K textures up close (downloaded when needed); ' : 'Same downloads; ') + 'needs a strong graphics card.'),
 };
 /** Seçici düğmelerinin alt yazısı. */
 const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail'), ultra: L('güçlü bilgisayar', 'strong PC') };

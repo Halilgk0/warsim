@@ -163,6 +163,8 @@ const FINE_PX = 10;
 const LOD_PX = 45;
 /** Uçağın ekran yarıçapı bunu geçince 4K dokusu istenir (CSS pikseli; masaüstü uygulamasının Ultra'sı). */
 const RICH_PX = 130;
+/** Masaüstü uygulamasının Ultra'sında takip edilen uçağa en yakın uzaklık: modelin yarıçapının bu katı (kanat ucu ekrana değer). */
+const RICH_CLOSE = 1.25;
 /** Art yakıcı alevinde ışın başına en çok adım (nozzle.ts; ekranda küçük uçakta kendiliğinden azalır). */
 const FLAME_STEPS = { low: 10, medium: 16, high: 26, ultra: 40 } as const;
 /** Buhar konisinin ışın adımları (yarı başına). */
@@ -805,6 +807,12 @@ export class GameRenderer {
       }
       return 0.45;
     };
+  }
+
+  /** Takip edilen uçağa en çok ne kadar yaklaşılır (m): 30; zengin sürümde 4K doku görünsün diye uçağın boyuna göre daha yakın. */
+  closest(id: number): number {
+    const r = this.rich ? this.views.get(id)?.model.radius : 0;
+    return r ? Math.min(30, Math.max(9, r * RICH_CLOSE)) : 30;
   }
 
   /**

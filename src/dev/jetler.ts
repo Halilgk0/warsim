@@ -20,6 +20,8 @@ export async function startJets(game: Game): Promise<void> {
   game.modals.close();
   // Ayrıntılı modeller ve tam alev Düşük kalitede yok: bu sayfada en az Yüksek (oyuncunun ayarı kaydedilmez)
   // `&uygulama` ile masaüstü uygulamasının Ultra'sı
+  // Yeni tarayıcıda harekât başında cihaza göre kalite seçimi (pickQuality) bunu geri almasın
+  settings.graphics.auto = false;
   if (settings.graphics.quality === 'low' || settings.graphics.quality === 'medium' || RICH) {
     settings.graphics.quality = RICH ? 'ultra' : 'high';
     game.renderer.applyGraphics(true);
@@ -40,7 +42,8 @@ export async function startJets(game: Game): Promise<void> {
   const watch = (a: Aircraft | undefined, distance: number, side = 0.5): void => {
     if (!a) return;
     game.follow(a.id);
-    rig.distance = distance;
+    // Uygulamanın Ultra'sında kamera daha yakına gelebilir: 4K doku görünsün
+    rig.distance = RICH ? distance * 0.55 : distance;
     rig.pitch = 0.16;
     const f = a.fwd;
     // Kamera uçağın arkasında, biraz yandan

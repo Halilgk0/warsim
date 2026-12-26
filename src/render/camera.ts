@@ -9,12 +9,19 @@ import { rayTerrain } from './terrain';
 import { groundLevel } from '../sim/terrain';
 import { MAP_HALF } from '../sim/mapData';
 
+/** En yakın bakış uzaklığı (m). */
+const NEAREST = 30;
+
 export class CameraRig {
   readonly target = new THREE.Vector3();
   distance = 30000;
   yaw = 0;
   pitch = 58 * DEG;
   followFn: (() => THREE.Vector3 | null) | null = null;
+  /** Takip edilene en çok ne kadar yaklaşılır (m; game.ts follow). Yoksa NEAREST. */
+  followMin: (() => number) | null = null;
+  /** Uzaklık yeni sınırın altında kaldı (takip bitti ya da daha büyük uçağa geçildi): yumuşakça açılır. */
+  private backOff = false;
   /** Takip edilenin son görülen yeri ve hangi takibe ait olduğu (update). */
   private readonly followAt = new THREE.Vector3();
   private followed: (() => THREE.Vector3 | null) | null = null;
@@ -115,6 +122,10 @@ export class CameraRig {
     return this.followFn !== null;
   }
 
+  private get nearest(): number {
+    return this.followFn && this.followMin ? this.followMin() : NEAREST;
+  }
+
   /**
    * Takibi bırak: hedef noktası bakış doğrultusunda zemine kaydırılır ve uzaklık aynı oranda artar.
    * Kamera yerinden oynamaz; sonra kaydırma ve yakınlaştırma zemine göre çalışır.
@@ -122,6 +133,7 @@ export class CameraRig {
   release(): void {
     if (!this.followFn) return;
     this.followFn = null;
+    this.backOff = true;
     if (this.pitch < 15 * DEG) {
       // Uçağın altından bakarken bırakıldı: kamerayı yukarı al
       this.pitch = 25 * DEG;
@@ -144,7 +156,7 @@ export class CameraRig {
       this.target.x -= ux * s;
       this.target.y -= sp * s;
       this.target.z -= uz * s;
-      this.distance = clamp(this.distance + s, 30, 480000);
+      this.distance = clamp(this.distance + s, NEAREST, 480000);
     }
   }
 
@@ -194,6 +206,7 @@ export class CameraRig {
         // Takip edilenin bu karede aldığı yol kadar onunla gider; kalan ara hızla kapanır, yakınsa kilitlenir (titreme olmasın).
         // Yalnız arayı kapatınca kamera hızla orantılı geride kalıyordu: 320 m/sn'de 30 m, 4×'te 100 m'den fazla
         if (this.followed === this.followFn) this.target.add(p).sub(this.followAt);
+        else this.backOff = true;
         this.followed = this.followFn;
         this.followAt.copy(p);
         if (this.target.distanceToSquared(p) < 4) this.target.copy(p);
@@ -202,6 +215,11 @@ export class CameraRig {
     } else {
       const g = groundLevel(this.target.x, this.target.z);
       this.target.y += (g - this.target.y) * (1 - Math.exp(-dt * 2));
+    }
+    if (this.backOff) {
+      const min = this.nearest;
+      if (this.distance < min) this.distance = Math.min(min, this.distance * Math.exp(dt * 4));
+      else this.backOff = false;
     }
     this.apply();
   }
@@ -302,7 +320,7 @@ export class CameraRig {
     const y = now.my - r.top;
     const before = new THREE.Vector3();
     const anchor = !this.followFn && this.groundAt(x, y, before);
-    this.distance = clamp(this.distance * (prev.d / now.d), 30, 480000);
+    this.distance = clamp(this.distance * (prev.d / now.d), this.nearest, 480000);
     let da = now.a - prev.a;
     if (da > Math.PI) da -= 2 * Math.PI;
     if (da < -Math.PI) da += 2 * Math.PI;
@@ -402,7 +420,7 @@ export class CameraRig {
     const before = new THREE.Vector3();
     this.fly = null;
     const anchor = !this.followFn && this.groundAt(x, y, before);
-    this.distance = clamp(this.distance * factor, 30, 480000);
+    this.distance = clamp(this.distance * factor, this.nearest, 480000);
     this.apply();
     if (anchor) {
       const after = new THREE.Vector3();

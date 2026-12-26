@@ -37,7 +37,7 @@ export const DESKTOP: DesktopApi | null =
 
 /**
  * Zengin sürüm (2026-12-26 kullanıcı kararı): Ultra kalite masaüstü uygulamasında tarayıcıdakinden belirgin daha iyi (4K uçak dokuları,
- * iki kat keskin uçak gölgesi). Dosyaları launcher önceden indirir; tarayıcı bunları hiç istemez. Geliştirmede adrese `uygulama`
+ * iki kat keskin uçak gölgesi). Dosyalar launcher'ın indirme listesinde değil: uygulama Ultra'da uçağa yakından bakılınca ister; tarayıcı hiç istemez. Geliştirmede adrese `uygulama`
  * eklenince tarayıcıda da görünür.
  */
 export const RICH = !!DESKTOP || (typeof location !== 'undefined' && !!import.meta.env?.DEV && new URLSearchParams(location.search).has('uygulama'));

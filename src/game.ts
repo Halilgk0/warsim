@@ -1809,6 +1809,7 @@ export class Game {
       const a = this.world.aircraftById(id);
       return a && a.status !== 'dead' ? this.renderer.viewPos(a) : null;
     };
+    rig.followMin = () => this.renderer.closest(id);
     if (rig.distance > 8000) rig.distance = 1200;
   }
 
