@@ -1567,6 +1567,9 @@ export class GameRenderer {
       s.slat += ((ac.onGround ? 1 : Math.max(slowOpen, pull)) - s.slat) * (1 - Math.exp(-dt * 6));
       for (const n of ['slat0L', 'slat0R', 'slat1L', 'slat1R', 'slat2L', 'slat2R']) hinge(j[n], s.slat * 0.2);
     }
+    // B-66B'nin kanat üstü bozucuları: kanatçıkla birlikte, yalnız alçalan kanatta kalkar
+    hinge(j.spoilL, Math.max(0, -s.ail) * 2);
+    hinge(j.spoilR, Math.max(0, s.ail) * 2);
     // Parmak frenleri (B-57B iç kanadı) hava frenleriyle birlikte dikilir
     hinge(j.fingerL, -s.brake * 1.5);
     hinge(j.fingerR, s.brake * 1.5);
