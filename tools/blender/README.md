@@ -102,6 +102,13 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   ile `public/ucak`'a kurulur. Günlük `<çalışma klasörü>/log/<tür>.log`, ekrana `<tür> tamam N sn` ya da `HATA`, sonda `BITTI`.
   Bir pişirme 7–16 dk, her biri 3–7 GB bellek: 32 GB'ta beşten fazlasını çalıştırma (2026-12-19'da 99 tür ~4,5 saat).
 - Göz denetimi: `node tools/ucak/yakin.mjs <klasör> [tür ...]` (yakın çekim paftası) ve `--karsilastir <önce> <sonra> <çıktı>`.
+- Uçağa özel reçete (`STYLES` `'ozel'`): `ozel_<ad>.py`, `doku.py`'nin değişkenleriyle adım adım çalışır (uv, bolge, dikis, boya, parlaklik).
+  En ayrıntılısı `ozel_f100.py` (2026-12-26: kıvrık dikiş kenarı, perçin çukuru, ton kolonları, dikiş kiri, ısınmış arka gövde).
+- 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle
+  `node tools/blender/dort_k.mjs <geo.json> <çalışma klasörü> <model> [aynı anda kaç karo]` → `public/ucak4k`. `doku.py` her karoda yalnız
+  atlasın dörtte birini 4K yoğunluğunda boyar (`DOKU_KARO=i,j`, 64 piksel payla); dikiş ve perçin 2K'dakinden ince ama bir pikselden kalın kalır.
+  Karo başına ~9 dk ve en çok ~11 GB bellek; yarım kalırsa biten karolar atlanır. Tek parça 4K pişirme 18 GB'ı aştı, kullanma.
+  Tür `models.ts` `RICH_KINDS`'e eklenir.
 
 ## Sıfırdan kurulan toplar ve araçlar (2026-12-22)
 

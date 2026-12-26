@@ -625,8 +625,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kareleriyle çizilir ve uçakla birlikte gider (`effects.ts` `airGun`, `FlashHost`). Yeni jette ağızların yerini de yaz; verilmeyen
       uçakta eski burun parlaması.
     - Ses duvarı: buhar konisi `render/transonic.ts` (Mach 0,955–1,04; nem irtifa ve yere göre), patlaması Mach konisi kameradan geçince.
-    - Füzenin çizimi `render/missiles.ts`: gövde, alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı.
-    - Sesler: `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`, `missile`, `missile_by`.
+    - Füzenin çizimi `render/missiles.ts`: gövde, alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı. Çıkış
+      (2026-12-26, kullanıcının örnek videosuna göre): tutuşma parlaması füzenin kuyruğuyla gider (parçacıkla yapılınca birkaç metre önde
+      kalıyordu: uçaklar ara değerle çizilir), alev yanındaki gövdeyi ve kanadı aydınlatır (`skin.ts` `skinFlash`), duman ilk andan gövde kadar
+      kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir).
+    - Sesler: `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`, `missile`, `missile_by`. `ab_light` patlama değil, çeyrek saniyede
+      kabaran gürleme; `missile` önce tok bir çıkış, sonra uzaklaşan fışkırma (kullanıcı 2026-12-26: "patlama ile başlıyor", "tıss").
     - Arayüz: planlayıcıda füzeli yükler ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda "Art yakıcı" düğmesi (`.pv-ab`); panelde ses üstü,
       art yakıcı ve hava freni.
     - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.
