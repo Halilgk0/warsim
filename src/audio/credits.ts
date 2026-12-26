@@ -97,7 +97,6 @@ export const SOUND_CREDITS: SoundCredit[] = [
   { title: "S20-46 On the receiving end of a 50 cal Browning machine gun.wav", user: "craigsmith", license: "CC0 1.0", url: "https://freesound.org/people/craigsmith/sounds/675602/" },
   { title: "S20-12 Distant cannon fire.wav", user: "craigsmith", license: "CC0 1.0", url: "https://freesound.org/people/craigsmith/sounds/675613/" },
   { title: "S28-15 Old-style fire alarm bell; hand cranked.wav", user: "craigsmith", license: "CC0 1.0", url: "https://freesound.org/people/craigsmith/sounds/675682/" },
-  { title: "S33-17 V2 rocket fires.wav", user: "craigsmith", license: "CC0 1.0", url: "https://freesound.org/people/craigsmith/sounds/675751/" },
   { title: "Jet Engine Start Cart.wav", user: "C-V", license: "CC0 1.0", url: "https://freesound.org/people/C-V/sounds/704945/" },
   { title: "Distant Explosion with echo", user: "TB0Y298", license: "CC BY 4.0", url: "https://freesound.org/people/TB0Y298/sounds/718960/" },
   { title: "hobby rocket blastoff", user: "reg7783", license: "CC0 1.0", url: "https://freesound.org/people/reg7783/sounds/730041/" },

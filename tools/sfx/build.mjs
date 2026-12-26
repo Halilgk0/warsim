@@ -346,17 +346,28 @@ function joined(id, parts, o = {}) {
   });
   return y;
 }
+/** Yavaş düzey değişimini (geçişte yaklaşıp uzaklaşma) düzler, çıtırtının kısa darbelerine dokunmaz: 0,4 sn'lik zarfa böler. */
+function flatten(x, win = 0.4) {
+  const W = Math.round(win * SR), y = new Float32Array(x.length), cum = new Float64Array(x.length + 1);
+  for (let i = 0; i < x.length; i++) cum[i + 1] = cum[i] + x[i] * x[i];
+  for (let i = 0; i < x.length; i++) {
+    const a = Math.max(0, i - W), b = Math.min(x.length, i + W);
+    y[i] = (x[i] * 0.1) / Math.sqrt((cum[b] - cum[a]) / (b - a) + 1e-9);
+  }
+  return y;
+}
 {
-  // Art yakıcı döngüsü: gerçek F-4'ün (J79) kalkışta tam art yakıcısı. Ateşlemeden hemen sonraki pes gürleme + koşunun parlak
-  // bölümü; üstünde F-16 kalkışlarının yırtılır gibi çıtırtısı (ses üstü egzozun ayırt edici sesi).
-  const len = 3.1;
-  const low = loopOf(104883, 7.6, 11.4, len), high = loopOf(104883, 12.2, 18.0, len);
-  const cr = joined(276296, [[41.0, 43.0], [15.55, 17.3]], { hp: 180 });
-  const crackle = makeLoop(cr, 0, Math.min(len, cr.length / SR - 0.36));
+  // Art yakıcı döngüsü (2026-12-26'da yeniden kuruldu): pes gövde gerçek F-4'ün (J79) kalkış koşusunun en canlı yeri, üstü gerçek
+  // CF-18 geçişinin çıtırtısı (ses üstü egzozun yırtılır gibi sesi). Çıtırtı tek kayıttan ve üstte baskın: ilişkisiz birkaç gürültü
+  // üst üste binince darbeler eriyor, geriye şelale gibi düz bir hışırtı kalıyordu (türev basıklığı 3,2; gerçek kayıtlarda 5-24).
+  const len = 5.6;
+  const low = biquad(biquad(makeLoop(biquad(load(104883), 'hp', 35), 23.9, len), 'lp', 420), 'lp', 900);
+  const cr = flatten(joined(349713, [[6.35, 9.75], [12.3, 15.6]], { hp: 220, xf: 0.3 }));
+  const crackle = makeLoop(cr, 0.03, len);
   const y = new Float32Array(Math.round(len * SR));
   const add = (x, db) => { const g = Math.pow(10, (db - rmsDb(x)) / 20); for (let i = 0; i < y.length; i++) y[i] += x[i % x.length] * g; };
-  add(low.y, 0); add(high.y, -4); add(crackle, -5);
-  save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 276296], note: `${low.note} + ${high.note}` });
+  add(low, -1.5); add(crackle, 0);
+  save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 349713], note: 'F-4 gövde + CF-18 çıtırtı' });
 }
 {
   // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an (güm sesi ve ardından gelen gürleme)
@@ -389,12 +400,10 @@ boom('boom3', 134829, 3.55, 3.64, 6.4, { cracks: [[3.68, 0.9], [3.8, 0.8]] });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
 boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15 });
 {
-  // Füze ateşlemesi: gerçek bir katı yakıtlı roketin kalkışı (motor büyüdükçe ses pesleşir: %74 hız), altında V2 motorunun
-  // ateşlenişindeki patlama ve gürleme
-  const r = resample(biquad(cut(load(730041), 4.32, 7.6), 'hp', 90), 0.74);
-  const v = fade(biquad(biquad(cut(load(675751), 7.97, 10.6), 'hp', 45), 'lp', 1500), 0.003, 1.6);
-  const x = mix(4.0, [[levelPeak(r, 0), 0, 1], [levelPeak(v, 0), 0.02, 0.6]]);
-  save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.6), 1.25 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041, 675751], kbps: 80 });
+  // Füze ateşlemesi: gerçek bir katı yakıtlı roketin kalkışı, kendi hızında ve tek başına (2026-12-26). Eskiden %74 hıza
+  // yavaşlatılıp üstüne V2 motorunun patlaması bindiriliyordu: hışırtı boğulup top atışı gibi duyuluyordu.
+  const x = biquad(cut(load(730041), 4.32, 7.9), 'hp', 90);
+  save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.2), 1.25 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041], kbps: 80 });
 }
 {
   // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)

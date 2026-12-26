@@ -89,7 +89,6 @@ WarSimBox ses kayıtları (Freesound.org)
 "S20-46 On the receiving end of a 50 cal Browning machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675602/
 "S20-12 Distant cannon fire.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675613/
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
-"S33-17 V2 rocket fires.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675751/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/
 "hobby rocket blastoff" — reg7783 — CC0 1.0 — https://freesound.org/people/reg7783/sounds/730041/
