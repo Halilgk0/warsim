@@ -3201,7 +3201,8 @@ function desCockpit(H: DesTube): Geo[] {
   const LINING = 0x4d5447;
   const nl = DES_LINES.length - 1;
   const sr = D ? [1, 3, 1, 1, 1, 1, 1, 2, 2] : [1, 1, 1, 1, 0, 1, 1, 1, 0];
-  const sc = D ? [1, 1, 2, 2, 1] : [1, 0, 1, 0, 1];
+  // Sütunlar gövdenin son sırasındakilerle aynı: kabinin arkasında dikiş açılmasın
+  const sc = D ? [1, 1, 2, 2, 1] : [1, 0, 1, 1, 1];
   // Alt bölmeler: çizgi ve sütun kesirleri (düşükte birleşen aralık atlanır)
   const steps = (n: number[]) => {
     const q = [0];
@@ -3747,8 +3748,9 @@ function desTail(): Geo[] {
     half: (s, u) => {
       const [, z0, , z1, , , k] = tab.at(s);
       const c = z0 - z1;
-      const w = THREE.MathUtils.smoothstep(s, 0.95, 2.6);
-      const root = cruLin(DES_ROOT, z0 - c * u)[1] * Math.min(1, Math.sqrt((c * u) / 0.4)) * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      // Sade modelde kök iki düz duvar: uzun üçgenler bükülüp diş diş gölge vermesin
+      const w = D ? THREE.MathUtils.smoothstep(s, 0.95, 2.6) : s < 2 ? 0 : 1;
+      const root = cruLin(D ? DES_ROOT : [[-11.2, 0.06], [-7.6, 0.205], [-1.2, 0.012]], z0 - c * u)[1] * Math.min(1, Math.sqrt((c * u) / 0.4)) * (u > 0.985 ? (1 - u) / 0.015 : 1);
       return (root * (1 - w) + 0.5 * 0.097 * c * cruT(u) * w) * k + 0.003 * u;
     },
     th: [1, 0, 0],
@@ -3765,7 +3767,13 @@ function desTail(): Geo[] {
   const main = D ? [0, 0.003, 0.012, 0.035, 0.08, 0.16, 0.28, 0.44, 0.62, 0.8] : [0, 0.03, 0.16, 0.5];
   const ss = D ? [0.7, 0.85, 1, 1.1, 1.22, 1.36, 1.5, 1.7, 1.93, 2.22, 2.55, 2.95, 3.33, 3.72, 4.07, 4.45] : [0.7, 1, 1.22, 1.5, 1.93, 2.55, 3.33, 4.45];
   // Dip satırları köke yakın: hücum kenarı uzun, noktalar veterin oranında
-  out.push(...cruSkin(fin, ss, (s) => main.map((k) => k * (uh(s) - gap(s))).concat(uh(s) - gap(s))));
+  const cols = (s: number) => {
+    const h = uh(s) - gap(s);
+    const [, z0, , z1] = tab.at(s);
+    // Sade modelin kökünde: 40 cm geride kalınlık tamam, en kalın yer (z −7,6) tek sütun
+    return !D && s < 2 ? [0, 0.4 / (z0 - z1), 0.16 * h, (z0 + 7.6) / (z0 - z1), h] : main.map((k) => k * h).concat(h);
+  };
+  out.push(...cruSkin(fin, ss, cols));
   const cap = D ? [4.45, 4.6, 4.75, 4.86, 4.935, 4.968] : [4.45, 4.75, 4.968];
   const full = D ? [0, 0.004, 0.02, 0.06, 0.15, 0.32, 0.55, 0.78, 1] : [0, 0.05, 0.3, 1];
   out.push(...cruSkin(fin, cap, () => full, [false, true]));
@@ -3783,6 +3791,13 @@ function desTail(): Geo[] {
   const b = new THREE.Vector3(...fin.mid(4.44, uh(4.44)));
   const e = b.clone().sub(a).normalize();
   out.push(...joint('rudder', a.clone().add(b).multiplyScalar(0.5).toArray() as V3, rud, true, [e.x, e.y, e.z]));
+  // Anten paneli (ayrıntılı modelde dokuda): iki yanda kızıl kahve yüz
+  if (!D) for (const w of [1, -1]) out.push(cruTint(cruGrid(2, 4, (i, j) => {
+    const [y, z] = [3.58 + 0.375 * i, -9.71 - 0.145 * j];
+    const [, z0, , z1] = tab.at(y);
+    const p = cruFoilPt(fin, y, (z0 - z) / (z0 - z1), w);
+    return [p[0] + 0.02 * w, p[1], p[2], w, 0, 0];
+  }), 0x9a5a44, 0.3));
 
   // ---- yatay kuyruk: 10° dihedral, irtifa dümeni ucun arka köşesini de taşır
   const T10 = Math.tan((10 * Math.PI) / 180);
@@ -3836,8 +3851,12 @@ function desPods(): Geo[] {
   const pod: Geo[] = [];
   const n = D ? 32 : 14;
   const an = (j: number) => -Math.PI / 2 + (Math.PI * 2 * j) / n;
-  const Z = D ? [4.75, 4.67, 4.56, 4.42, 4.24, 4, 3.7, 3.25, 2.7, 2, 1.3, 0.6, 0, -0.45, -0.8, -1] : [4.75, 4.45, 3.9, 2.6, 0.9, -0.3, -1];
-  pod.push(cruGrid(Z.length - 1, n, (i, j) => P.v(Z[i], an(j))));
+  const Z = D ? [4.75, 4.67, 4.56, 4.42, 4.24, 4, 3.7, 3.25, 2.7, 2, 1.3, 0.6, 0, -0.45, -0.8, -1] : [4.75, 4.45, 3.9, 2.6, 0.9, 0.54, 0.44, 0.35, 0.25, -0.3, -1];
+  // Sade modelde dokudaki iki kırmızı kuşak ve gövdeye bakan üst çeyreğin siyahı köşe renginden
+  const tone = (i: number, j: number) => (D ? 0 : i === 5 || i === 7 ? 1 : i < 3 && (j === 7 || j === 8) ? 2 : 0);
+  const skin = (k: number) => cruGrid(Z.length - 1, n, (i, j) => P.v(Z[i], an(j)), (i, j) => tone(i, j) !== k);
+  pod.push(skin(0));
+  if (!D) pod.push(cruTint(skin(1), 0xa5201f, 0.7), cruTint(skin(2), 0x2a2a28, 0.2));
   if (!D) pod.push(cruTint(cruGrid(1, n, (i, j) => P.v(i ? -1.47 : -1, an(j))), 0x86715c, 1.2));
   // Dudak: dış yüzden kalın, yuvarlak kenarla iç kanala; kırmızı
   const cy = -0.345;
