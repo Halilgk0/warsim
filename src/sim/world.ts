@@ -2297,7 +2297,7 @@ export class World implements SimCtx {
   /** Güdümlü füze atışı: sıradaki raydan, hedefe kilitli başlıkla. */
   private fireMissile(ac: Aircraft, targetId: number): void {
     const tgt = this.aircraftById(targetId);
-    const shot = tgt ? ac.takeMissile(!this.instant(ac.team, 'supply')) : null;
+    const shot = tgt ? ac.takeMissile() : null;
     if (!tgt || !shot) return;
     const [x, y, z] = shot.at;
     // Modelde +x sol kanat: sağ = ileri × yukarı
@@ -2308,6 +2308,13 @@ export class World implements SimCtx {
     ac.brain.ir.shotAt = this.time;
     const km = (ac.pos.distanceTo(tgt.pos) / 1000).toFixed(1);
     this.log(L(`${ac.callsign}: ${shot.def.short} ateşledi, hedef ${tgt.callsign} (${km.replace('.', ',')} km)`, `${ac.callsign}: ${shot.def.short} away at ${tgt.callsign} (${km} km)`), ac.team, 'combat');
+  }
+
+  /** Sandbox ikmali: atılan füze raydan gerçekten gider; raylar boşalıp son füzesi de bitince hepsi yeniden dolar. */
+  private reloadMissiles(ac: Aircraft): void {
+    if (ac.missileCount > 0) return;
+    for (const m of this.missiles) if (m.ownerId === ac.id) return;
+    for (const s of ac.stores.slots) if (s.store.kind === 'missile') s.n = s.n0;
   }
 
   nextMissileId(): number {
@@ -2651,6 +2658,7 @@ export class World implements SimCtx {
         }
         // Sandbox ikmali: yakıt bitmez (sızıntı da)
         if (!this.instant(ac.team, 'supply')) burnFuel(ac, dt);
+        else this.reloadMissiles(ac);
       } else if (ac.status === 'falling') {
         this.stepFalling(ac, dt);
       }

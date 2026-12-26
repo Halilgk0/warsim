@@ -370,9 +370,12 @@ function flatten(x, win = 0.4) {
   save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 349713], note: 'F-4 gövde + CF-18 çıtırtı' });
 }
 {
-  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an (güm sesi ve ardından gelen gürleme)
-  const x = biquad(cut(load(437867), 22.46, 25.3), 'hp', 32);
-  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.7), 1.5 / (peakOf(x) || 1)), 0.95), -1.5), { src: [437867], kbps: 80 });
+  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an. Yarım saniyede kabarır (2026-12-26, kullanıcı:
+  // "patlama ile başlıyor"): eskiden kaydın ortasından 4 ms'de tam güce çıkıyordu.
+  const x = biquad(cut(load(437867), 22.1, 25.3), 'hp', 32);
+  const up = Math.round(0.55 * SR);
+  for (let i = 0; i < up; i++) x[i] *= Math.pow(Math.sin((i / up) * (Math.PI / 2)), 2.2);
+  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.9), 1.3 / (peakOf(x) || 1)), 0.95), -3), { src: [437867], kbps: 80 });
 }
 flyby('fly_ab1', 437867, 18.6, 31.2, { span: 10 }); // F-100: geçerken art yakıcıyı açar
 flyby('fly_ab2', 276296, 10, 24, { span: 9 }); // F-16 art yakıcılı kalkış
@@ -404,11 +407,12 @@ boom('boom3', 134829, 3.55, 3.64, 7.6, { lift: 2.5 });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
 boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15, out: 0.4 });
 {
-  // Füze ateşlemesi: gerçek bir katı yakıtlı roketin kalkışı, kendi hızında ve tek başına (2026-12-26). Eskiden %74 hıza
-  // yavaşlatılıp üstüne V2 motorunun patlaması bindiriliyordu: hışırtı boğulup top atışı gibi duyuluyordu.
-  // Altına HIMARS kaydının pes gövdesi de denendi: gerçek roket kaydından uzaklaştırdı, alınmadı.
-  const x = biquad(cut(load(730041), 4.32, 7.9), 'hp', 90);
-  save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.2), 1.25 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041], kbps: 80 });
+  // Füze ateşlemesi (2026-12-26): gerçek bir katı yakıtlı roketin kalkışı kendi hızında (yırtılan hışırtı), altında gerçek bir
+  // HIMARS fırlatmasının pes gövdesi (kullanıcı: tek başına hışırtı "tıss diyerek gidiyor"). Yavaşlatmak hışırtıyı boğuyordu.
+  const r = biquad(cut(load(730041), 4.32, 7.9), 'hp', 90);
+  const body = fade(biquad(biquad(cut(load(854469), 0, 3.6), 'hp', 45), 'lp', 1300), 0.02, 1.6);
+  const x = mix(3.6, [[levelPeak(r, 0), 0, 0.8], [levelPeak(body, 0), 0, 0.85]]);
+  save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.2), 1.4 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041, 854469], kbps: 80 });
 }
 {
   // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)

@@ -339,13 +339,13 @@ export class Aircraft {
 
   /**
    * Sıradaki güdümlü füzeyi raydan al: türü ve raydaki yeri (gövde ekseni: +x sol, +y yukarı, +z ileri). Sondan başlar: çizimde kalan
-   * adet kadar füze baştan gösterilir (render/models.ts hardpointSlots), ikisi aynı sırayı kullanır. spend: sandbox ikmalinde eksilmez.
+   * adet kadar füze baştan gösterilir (render/models.ts hardpointSlots), ikisi aynı sırayı kullanır.
    */
-  takeMissile(spend = true): { def: MissileDef; at: readonly [number, number, number] } | null {
+  takeMissile(): { def: MissileDef; at: readonly [number, number, number] } | null {
     for (const s of this.stores.slots) {
       if (s.store.kind !== 'missile' || s.n <= 0 || !s.store.missile) continue;
       const i = s.n - 1;
-      if (spend) s.n--;
+      s.n--;
       const h = this.spec.hardpoints.find((x) => x.id === s.hp);
       const side = s.side ?? (i % 2 ? 1 : -1);
       const at = h ? missileSpot(this.spec, h, s.side ? i * 2 + (s.side > 0 ? 1 : 0) : i) : ([side * 2, -0.5, 0] as const);
