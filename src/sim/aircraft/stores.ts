@@ -460,7 +460,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'aim9j', name: '4 × AIM-9J', place: [P('i', 'aim9j', 2)] },
       { id: 'aim9jt', name: '4 × AIM-9J + iki dış tank', place: [P('i', 'aim9j', 2), P('w', 'tank890')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
-      { id: 'fb4', name: '4 × 1000 lb + iki dış tank', place: [P('i', 'lb1000'), P('o', 'lb1000'), P('w', 'tank890')] },
+      { id: 'fb4', name: '4 × 500 lb + iki dış tank', place: [P('i', 'lb500'), P('o', 'lb500'), P('w', 'tank890')] },
     ],
   },
   // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu); B, D ve radar güdümlü C
@@ -741,7 +741,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   la5fn: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
   // F4F-4: kanat altında birer askı (100 lb bomba ya da 58 galonluk tank)
   f4f4: {
-    maxLoad: 320, hardpoints: [W(160, ['bomb', 'tank'], 1, { at: 0.3 })],
+    maxLoad: 360, hardpoints: [W(180, ['bomb', 'tank'], 1, { at: 0.3 })],
     presets: [
       { id: 'fb', name: '2 × 100 lb', place: [P('w', 'lb100')] },
       { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
