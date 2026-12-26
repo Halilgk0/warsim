@@ -666,7 +666,7 @@ export class BattleSound {
         case 'missileLaunch': {
           const own = !!sound.sample('missile');
           if (own) this.used.set('missile', now);
-          else this.need('missile', () => void sound.want(['missile', 'missile_by', 'expl_burst']));
+          else this.need('missile', () => void sound.want(['missile', 'missile_by', 'expl_burst', 'flare', 'chaff']));
           // Yakındaki atış motorun altında kalmasın: kayıt gürleşir, motorlar geri çekilir (art yakıcı yanıyorsa daha çok; AI önlemede
           // hep art yakıcıyla atar) ve füzenin "fouu"su sönerken yavaşça geri gelir. Eskiden motorun yalnız 3-5 dB üstündeydi, geriye
           // tiz bir "tıss" kalıyordu; şimdi ~12 dB (2026-12-26)
@@ -677,6 +677,15 @@ export class BattleSound {
           let lit = false;
           for (const v of this.engines.values()) if (v.lit && v.ac.pos.distanceTo(ear.camPos) < 400) lit = true;
           sound.dip((lit ? 13 : 9) * near * Math.min(1, h.gain / 0.4), base.when, 0.35, 0.45);
+          break;
+        }
+        case 'decoy': {
+          const id = e.flare ? 'flare' : 'chaff';
+          if (sound.sample(id)) this.used.set(id, now);
+          else this.need(id, () => void sound.want(['flare', 'chaff']));
+          // Yarım saniyede bir atılır: motorun üstünden seçilsin ama öne çıkmasın; motor yalnız bir an hafifçe çekilir
+          sound.play(id, 'world', { ...base, gain: Math.min(1.1, h.gain * 1.25), rate: 0.93 + Math.random() * 0.14 });
+          sound.dip(4 * Math.min(1, h.gain / 0.4) * Math.min(1, Math.max(0, 1 - (h.dist - 100) / 500)), base.when, 0.1, 0.25);
           break;
         }
         case 'missileBurst':

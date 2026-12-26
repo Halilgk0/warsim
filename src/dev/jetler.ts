@@ -1,19 +1,22 @@
 // Jet denemesi (yalnız geliştirme sunucusunda, adreste ?jetler): her şeyi açık, yeni ABD jetleri hangarda hazır bir maç açılır; alttaki
 // düğmeler kalkışı, füzeli önlemeyi, tek füze atışını ve ses hızını aşmayı hazır sahnelerle gösterir; ikinci liste jetin gerçekte
-// taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini sabitler. Oyunun kendisi olduğu gibi oynanır.
+// taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini sabitler. "Bize füze at" Crusader'ımızın arkasında
+// beliren düşmana füze attırır (pilot füzeyi hep görür: karşı tedbir denensin), "Flare" ve "Chaff" elle attırır. Oyunun kendisi olduğu
+// gibi oynanır.
 import { Vector3 } from 'three';
 import { sound, type Sample, type SoundId } from '../audio/sound';
 import type { Game } from '../game';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { SPECS } from '../sim/aircraft/specs';
 import { STORES } from '../sim/aircraft/stores';
+import { releaseDecoy } from '../sim/decoys';
 import { plan, sweep } from '../sim/scenarios';
 import { newAirframe } from '../sim/structures/airbase';
 import { groundLevel } from '../sim/terrain';
 import { RICH } from '../platform';
 import { settings } from '../ui/settings';
 
-const JETS = ['f100d', 'f8u2', 'a4b', 'f84f', 'f9f2'];
+const JETS = ['f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startJets(game: Game): Promise<void> {
@@ -42,8 +45,10 @@ export async function startJets(game: Game): Promise<void> {
   });
 
   const rig = game.renderer.rig;
+  let seen = -1;
   const watch = (a: Aircraft | undefined, distance: number, side = 0.5): void => {
     if (!a) return;
+    seen = a.id;
     game.follow(a.id);
     // Uygulamanın Ultra'sında kamera daha yakına gelebilir: 4K doku görünsün
     rig.distance = RICH ? distance * 0.55 : distance;
@@ -115,6 +120,46 @@ export async function startJets(game: Game): Promise<void> {
       (w as unknown as { fireMissile(ac: Aircraft, target: number): void }).fireMissile(jet, foes[0].id);
     });
   };
+  /** İzlenen, flare ve chaff atabilen uçağımız; yoksa düz uçan yeni bir Crusader. */
+  const decoyJet = (): Aircraft => {
+    const now = w.aircraft.find((x) => x.id === seen && x.status === 'flying' && !x.onGround && x.spec.decoys);
+    if (now) return now;
+    const id = SPECS[pick].decoys ? pick : 'f8u2';
+    const at = above(site.pos.x, site.pos.z, 4200);
+    const made = w.run(() => w.spawnAirborneFlight(0, id, 1, at, 90, plan('sweep', id, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
+    watch(made.members[0], 44, 0.55);
+    return made.members[0];
+  };
+  /** Düşman füzesi: listede radar güdümlü seçiliyse AIM-9C'li Crusader, yoksa AIM-9B'li F-100D tam arkamızda belirir ve hemen atar. */
+  const shootUs = async (): Promise<void> => {
+    const fresh = !w.aircraft.some((x) => x.id === seen && x.status === 'flying' && x.spec.decoys);
+    const a = decoyJet();
+    if (fresh) await wait(1800);
+    const radar = SPECS.f8u2.loadouts.find((l) => l.id === loads.value)?.place.some((p) => STORES[p.store]?.missile?.seeker === 'sarh') ?? false;
+    const foeId = radar ? 'f8u2' : 'f100d';
+    const foe = w.run(() => {
+      const f = a.fwd;
+      const from = a.pos.clone().addScaledVector(f, -1500);
+      from.y = Math.max(from.y + 30, groundLevel(from.x, from.z) + 300);
+      const fl = w.spawnAirborneFlight(1, foeId, 1, from, (Math.atan2(f.x, -f.z) * 180) / Math.PI, { ...plan('sweep', foeId, sweep(a.pos.clone(), a.pos.y, 9000)), loadoutId: radar ? 'aim9dc' : 'aim9' }, null);
+      const b = fl.members[0];
+      b.speed = a.speed + 30;
+      if (radar) b.brain.fireWith = 'aim9c';
+      (w as unknown as { fireMissile(ac: Aircraft, target: number): void }).fireMissile(b, a.id);
+      const m = w.missiles[w.missiles.length - 1];
+      if (m?.targetId === a.id) Object.assign(a.brain.ir, { threat: m.id, seenAt: w.time, react: 0.6 });
+      return b;
+    });
+    // Atan gider: sonraki deneme de temiz başlasın
+    setTimeout(() => w.run(() => { if (foe.status === 'flying') foe.status = 'recovered'; }), 9000);
+  };
+  const drop = async (flare: boolean): Promise<void> => {
+    const a = decoyJet();
+    for (let i = 0; i < 4; i++) {
+      w.run(() => releaseDecoy(w, a, flare));
+      await wait(450 / slow);
+    }
+  };
   // Füze sesinin çeşitleri: listeden biri sabitlenir, yoksa oyundaki gibi rastgele
   let shot = '';
   const any = sound.sample.bind(sound);
@@ -146,6 +191,9 @@ export async function startJets(game: Game): Promise<void> {
     button('Füzeyle önleme', () => void intercept()),
     button('Füze ateşle', () => void fire()),
     shots,
+    button('Bize füze at', () => void shootUs()),
+    button('Flare', () => void drop(true)),
+    button('Chaff', () => void drop(false)),
     button('Ses hızını aş', () => {
       const id = burner(pick);
       const at = above(site.pos.x - 6000, site.pos.z, 700);

@@ -41,10 +41,10 @@ const GROUPS = {
   amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
   amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
   // İkinci nesil jetler (2026-12-25): art yakıcının gürlemesi, art yakıcılı geçiş, ses patlaması (uzaktan üç çeşit; yakından geçen
-  // jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi (üç çeşit), yakından geçişi ve harp başlığı
+  // jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi (üç çeşit), yakından geçişi ve harp başlığı; flare ve chaff atışı
   eng_ab: ['eng_ab'], fly_ab: ['fly_ab1', 'fly_ab2', 'fly_ab3'],
   boom: ['boom1', 'boom2', 'boom3'], boom_near: ['boom_near'], missile: ['missile1', 'missile2', 'missile3'], missile_by: ['missile_by'],
-  expl_burst: ['expl_burst1', 'expl_burst2'],
+  expl_burst: ['expl_burst1', 'expl_burst2'], flare: ['flare1', 'flare2', 'flare3'], chaff: ['chaff1', 'chaff2'],
   // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve iki takım koşum çıngırağı (bankalar), ho ho ho (beş çeşit)
   // ve seyrek "Ho ho ho, Merry Christmas!"
   hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], sleigh_jingle: ['sleigh_jingle'],
@@ -97,7 +97,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_merlin_lo: 1, eng_merlin_hi: 1, eng_db_lo: 1, eng_db_hi: 1, eng_rbig_lo: 1, eng_rbig_hi: 1, eng_rsmall_lo: 1, eng_rsmall_hi: 1,
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_jab_lo: 1, eng_jab_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
-  eng_ab: 1, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6, expl_burst: 0.85,
+  eng_ab: 1, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6, expl_burst: 0.85, flare: 0.8, chaff: 0.7,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
   hoof: 0.9, sleigh_bell: 1.25, sleigh_jingle: 1.25, hohoho: 1.6, hohoho_mc: 1.6,
 };

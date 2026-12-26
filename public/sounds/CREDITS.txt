@@ -53,6 +53,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "AIR Lancaster By1.wav" — Geldart — CC BY 4.0 — https://freesound.org/people/Geldart/sounds/325563/
 "Medium Thud 1" — sgrowe — CC0 1.0 — https://freesound.org/people/sgrowe/sounds/342535/
 "Radio transmission morse code @4606.2kHz Poland" — NebulousRoyale — CC0 1.0 — https://freesound.org/people/NebulousRoyale/sounds/343740/
+"road flare ignite burns.wav" — frankelmedico — CC0 1.0 — https://freesound.org/people/frankelmedico/sounds/348767/
 "Canadian CF-18 Vertical Climb with Afterburner" — lonemonk — CC BY 4.0 — https://freesound.org/people/lonemonk/sounds/349713/
 "Circuit Breaker Reverb.wav" — DCElliott — CC BY 3.0 — https://freesound.org/people/DCElliott/sounds/381447/
 "Air raid siren (Prague)" — nooly — CC0 1.0 — https://freesound.org/people/nooly/sounds/382611/
@@ -78,6 +79,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "G43-14-25 Distant Explosions.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438693/
 "G56-28-Continuous Wind.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/438883/
 "typewriter bell" — MasterNavigator — CC0 1.0 — https://freesound.org/people/MasterNavigator/sounds/444813/
+"Balloon Pop / Christmas cracker / Confetti Cannon" — Breviceps — CC0 1.0 — https://freesound.org/people/Breviceps/sounds/458398/
 "R19-41-Rocket Fly By.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/479517/
 "Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482121/
 "Clean Machine Gun Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/482122/
@@ -91,6 +93,7 @@ WarSimBox ses kayıtları (Freesound.org)
 "S20-23 distant sound of a Bren machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675591/
 "S20-46 On the receiving end of a 50 cal Browning machine gun.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675602/
 "S20-12 Distant cannon fire.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675613/
+"S31-25 Flare gun fires.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675635/
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/

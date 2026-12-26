@@ -576,6 +576,29 @@ boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive
   });
 }
 {
+  // Flare ve chaff (2026-12-26): kutudan atılan fişeğin tok "pof"u (işaret fişeği tabancası, boğuk). Flare'de peşinden yanan karışımın
+  // uçağın gerisine düşen "fşşş"ü (yol işaret meşalesi), chaff'ta savrulan liflerin hışırtısı (konfeti topu).
+  const gun = biquad(cut(load(675635), 0.052, 0.6), 'hp', 70);
+  const torch = biquad(load(348767), 'hp', 420);
+  const paper = biquad(cut(load(458398), 0, 0.36), 'hp', 180);
+  const pof = (rate, lp, sec, db) => levelHead(fade(biquad(biquad(cut(resample(gun, rate), 0, sec), 'lp', lp), 'lp', lp), 0.001, sec * 0.75), db, 0.05);
+  const flare = (name, rate, t) => {
+    let h = recede(flatten(cut(torch, t, t + 1.7), 0.2), 1.35, { r0: 16, acc: 190, v0: 6, dop: 0.6, a2: 0.02, a7: 0.05 });
+    h = gain(h, Math.pow(10, (-15.5 - rmsDb(cut(h, 0.05, 0.25))) / 20));
+    const x = fade(mix(1.45, [[pof(rate, 2400, 0.2, -11), 0], [swell(h, 0.07), 0.035]]), 0.0008, 0.5);
+    save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635], kbps: 112 });
+  };
+  flare('flare1', 0.82, 0.02);
+  flare('flare2', 0.92, 2.1);
+  flare('flare3', 0.74, 4.0);
+  const chaff = (name, rate) => {
+    const x = fade(mix(0.62, [[pof(rate, 1500, 0.22, -11), 0], [levelHead(fade(resample(paper, rate), 0.002, 0.2), -13, 0.08), 0.012]]), 0.0008, 0.2);
+    save(name, levelPeak(soft(gain(x, 1.2 / (peakOf(x) || 1)), 0.95), -2), { src: [458398, 675635], kbps: 112 });
+  };
+  chaff('chaff1', 0.8);
+  chaff('chaff2', 0.68);
+}
+{
   // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)
   const x = fade(biquad(cut(load(479517), 0.05, 3.6), 'hp', 120), 0.12, 1.4);
   save('missile_by', levelPeak(x, -1.5), { peak: peakTime(x), src: [479517], kbps: 80 });
