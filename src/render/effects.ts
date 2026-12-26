@@ -1178,6 +1178,39 @@ export class Effects {
     }
   }
 
+  /** Flare ya da chaff kutudan fırlıyor: fişeğin kısa çakması ve gri dumanı; chaff'ta açılan demetin gümüşi pusu. vel: fişeğin hızı. */
+  decoyEject(pos: THREE.Vector3, vel: THREE.Vector3, flare: boolean, vis: number): void {
+    const s = Math.min(Math.max(vis, 1), 5);
+    this.spawn(pos, { vel, size: 0.5 + 0.3 * s, life: 0.06, color: 0xffe2ae, bright: 1.5, glow: true, opaque: 0, soft: true, alpha: 0.8, drag: 1, grow: 0.8, fadeIn: 0, fadeOut: 0.03 });
+    for (let i = 0, n = this.persist >= 0.7 ? 4 : 2; i < n; i++) {
+      const d = randDir();
+      this.spawn(_bp.copy(pos).addScaledVector(d, 0.1), {
+        vel: _bv.copy(vel).multiplyScalar(rand(0.5, 0.9)).addScaledVector(d, rand(0.5, 2)), size: rand(0.18, 0.3) + 0.12 * s, life: rand(0.7, 1.3), color: 0xc9ccd1, bright: 1.6, tint: 0.08,
+        grow: 3, drag: 5, alpha: 0.4, fadeIn: 0.02, fadeOut: 0.7,
+      });
+    }
+    if (flare) return;
+    for (let i = 0, n = this.persist >= 1 ? 6 : 4; i < n; i++) {
+      const d = randDir();
+      this.spawn(_bp.copy(pos).addScaledVector(d, 0.15), {
+        vel: _bv.copy(vel).multiplyScalar(rand(0.35, 1)).addScaledVector(d, rand(1, 4)), size: rand(0.7, 1.1) + 0.3 * s, life: rand(4, 7) * Math.max(this.persist, 0.5), color: 0xdfe4ea, bright: 1.9, tint: 0.05,
+        grow: 4.2, rise: -0.3, drag: 4.2, alpha: 0.2, fadeIn: 0.05, fadeOut: 0.75,
+      });
+    }
+  }
+
+  /** Yanan flare'den bu karede damlayan kıvılcımlar (dt sn'de ~26 tane; k: yanma payı). */
+  flareSparks(pos: THREE.Vector3, vel: THREE.Vector3, k: number, dt: number): void {
+    const want = 26 * k * dt * Math.max(this.persist, 0.35);
+    for (let i = 0, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0); i < n; i++) {
+      const d = randDir();
+      this.spawn(_bp.copy(pos).addScaledVector(vel, -rand(0, dt)), {
+        vel: _bv.copy(vel).multiplyScalar(rand(0.55, 0.85)).addScaledVector(d, rand(2, 9)), size: rand(0.05, 0.1), life: rand(0.25, 0.75), color: 0xfff0cf, end: 0xff7a26, bright: 1.7,
+        glow: true, opaque: 0, soft: true, stretch: rand(3, 8), drag: 1.7, rise: -G * 0.8, grow: 0, fadeIn: 0, fadeOut: 0.55,
+      });
+    }
+  }
+
   /**
    * Füzenin harp başlığı (4,5 kg, parçacıklı): keskin beyaz flaş, bir an süren küçük ateş topu, dört yana iğne gibi parça
    * çizgileri, füzenin gidiş yönünde uzayan kirli gri bulut. Uçağın infilakından belirgin küçük; isabette (hit) kıvılcımı bol.

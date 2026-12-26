@@ -158,6 +158,8 @@ export class Aircraft {
   skill: number;
   /** Pilot yorgunluğu (uzun süre yüksek G): 0 dinç … 1 bitkin. Çekebileceği G'yi düşürür. */
   fatigue = 0;
+  /** Kalan flare ve chaff, sıradaki atışın en erken anı (sim/decoys.ts). */
+  readonly decoy = { flares: 0, chaff: 0, next: -1e9 };
   /** Çekilen G'nin tutunma sınırına oranı (1 = tutunma eşiği). */
   stallRatio = 0;
   /** > 0: tutunma kaybı / vrille, kalan süre (s). */
@@ -238,7 +240,15 @@ export class Aircraft {
       noise: new Vector3(), noiseGoal: new Vector3(), noiseTime: 0, track: 0, aim: new Vector3(), firing: false,
     }));
     this.damage = newDamage(spec.engines);
+    this.fillDecoys();
     this.skill = opts.skill ?? 0.6 + rnd() * 0.8;
+  }
+
+  /** Flare ve chaff kutuları dolar (kalkış; sandbox ikmali). */
+  fillDecoys(): void {
+    if (!this.spec.decoys || !this.mods.decoys) return;
+    this.decoy.flares = this.spec.decoys.flares;
+    this.decoy.chaff = this.spec.decoys.chaff;
   }
 
   syncAxes(): void {

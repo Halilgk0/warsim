@@ -104,6 +104,10 @@ function aircraft(a: Aircraft): void {
   num(a.departure);
   num(a.spin);
   num(a.skill);
+  if (a.spec.decoys) {
+    int(a.decoy.flares);
+    int(a.decoy.chaff);
+  }
   int(a.kills);
   int(a.flight?.id ?? -1);
   int(a.slot);
@@ -295,6 +299,10 @@ function shots(w: World): void {
     vec(m.vel);
     int(m.targetId);
     num(m.burn);
+  }
+  for (const d of w.decoys) {
+    int(d.id);
+    vec(d.pos);
   }
   int(w.bombs.length);
   for (const b of w.bombs) {

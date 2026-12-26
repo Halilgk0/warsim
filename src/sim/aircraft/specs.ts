@@ -8,6 +8,7 @@ import { dragAt, fuelFlowAt, inducedK, liftLimitG, stallSpeedAt, sustainableLoad
 import { G, clamp } from '../../core/math';
 import { BOMBS, ROCKETS, STORE_TABLE, buildLoadouts, familyOf, type Family, type Hardpoint } from './stores';
 import { RADARS, type RadarDef } from './radars';
+import { DECOYS, type DecoyDef } from './dispensers';
 import { EN, L, terms } from '../../i18n';
 import { DESC_EN, NAME_EN, ORIGIN_EN } from './specsEn';
 import * as dm from '../dmath';
@@ -181,6 +182,8 @@ export interface MissileDef {
   sunAngle: number;
   sunRate: number;
   groundRate: number;
+  /** Tek bir flare'in (radar güdümlüde chaff'ın) bu füzeyi kandırma payı; tahmin (sim/decoys.ts). */
+  lure: number;
   /** En yakın ve (12 km'de, arkadan) en uzak atış mesafesi (m); alçakta en uzak %42'sine düşer (missiles.ts missileRange). */
   rangeMin: number;
   rangeMax: number;
@@ -382,6 +385,8 @@ export interface AircraftSpec {
   radarSight: boolean;
   /** Burundaki radar (radars.ts): mesafe radarı nişangâhı besler, arama radarı hedefi izler ve radar güdümlü füzeyi yöneltir. */
   radar: RadarDef | null;
+  /** Flare ve chaff atıcısı (dispensers.ts); araştırılınca takılır (ModEffects.decoys). */
+  decoys: DecoyDef | null;
   /** Önlemede önce tırmanış hızına koşar, sonra o hızı tutarak dik tırmanır (ai/intercept.ts jetClimb); 2. nesil jetler. */
   climbRun: boolean;
   /**
@@ -643,6 +648,7 @@ interface AircraftDef {
   airDuty?: boolean;
   radarSight?: boolean;
   radar?: keyof typeof RADARS;
+  decoys?: keyof typeof DECOYS;
   flapCl?: number;
   flapDrag?: number;
   tactic: Tactic;
@@ -2429,7 +2435,7 @@ const DEFS: AircraftDef[] = [
     description: 'Uçak gemilerinin ses üstü avcısı: iniş ve kalkışta bütün kanadı yukarı kalkar. Art yakıcıyla saatte 1.770 km’yi aşar, çok hızlı tırmanır. Dört 20 mm topu ve gövde yanlarında dört Sidewinder ısı güdümlü füzesi taşır.',
     hp: 205, armor: 0.1, crew: 1, engine: jet('Pratt & Whitney J57-P-16', 47.6, { abKn: 75.2, spool: 5, tsfc: 0.08 }),
     massEmpty: 8950, fuelKg: 4000, wingArea: 34.8, span: 10.72, clMax: 1.2, oswald: 0.8, mcrit: 0.9, mdd: 0.93, machTuck: 0.05, vneKmh: 1300, nMax: 7,
-    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.036, radar: 'apq83',
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.036, radar: 'apq83', decoys: 'ale29',
     guns: [gun('mk12', 4, 144, 'nose')], loadouts: [STD],
     buildTime: 330, cruiseAlt: 11000, cd0: 0.0133, vmaxKmh: 1778, vmaxAlt: 10700,
   },
@@ -2602,7 +2608,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

@@ -6,6 +6,7 @@ import { Aircraft, type AircraftOptions } from './aircraft/aircraft';
 import { CONVERGENCE, SPECS, SPEC_LIST, type AircraftSpec, type Caliber, type GunSpec, type Loadout } from './aircraft/specs';
 import { hitBoxOf, segmentHitsAircraft, type HitZone } from './aircraft/hitbox';
 import { launchMissile, stepMissiles, type Missile } from './missiles';
+import { stepDecoys, type Decoy } from './decoys';
 import { loadoutAllowed } from './aircraft/stores';
 import { fuelFlowAt } from './aircraft/aero';
 import { burnFuel, gearHeight, iasOf, stallSpeed, stepFlight } from './aircraft/flightModel';
@@ -283,6 +284,8 @@ export type SimEvent =
   /** Güdümlü füze raydan ayrıldı; harp başlığı patladı (hit: bir uçağın yakınında). */
   | { kind: 'missileLaunch'; id: number; pos: Vector3; vel: Vector3 }
   | { kind: 'missileBurst'; pos: Vector3; vel: Vector3; hit: boolean }
+  /** Uçak flare ya da chaff attı (decoys.ts). */
+  | { kind: 'decoy'; flare: boolean; pos: Vector3; vel: Vector3 }
   | { kind: 'structureDestroyed'; id: number }
   /** Yılbaşı sürprizi (santa.ts): Noel Baba geldi, vuruldu (kıvılcım), hediye bıraktı, düşürüldü, sabah soluyor. */
   | { kind: 'santaArrive'; pos: Vector3 }
@@ -402,6 +405,8 @@ export class World implements SimCtx {
   rockets: Rocket[] = [];
   /** Havadaki güdümlü füzeler (missiles.ts). */
   missiles: Missile[] = [];
+  /** Havadaki flare'ler ve chaff bulutları (decoys.ts). */
+  decoys: Decoy[] = [];
   bombs: Bomb[] = [];
   parachutes: Parachute[] = [];
   /** Render katmanının tükettiği görsel olaylar. */
@@ -2310,8 +2315,9 @@ export class World implements SimCtx {
     this.log(L(`${ac.callsign}: ${shot.def.short} ateşledi, hedef ${tgt.callsign} (${km.replace('.', ',')} km)`, `${ac.callsign}: ${shot.def.short} away at ${tgt.callsign} (${km} km)`), ac.team, 'combat');
   }
 
-  /** Sandbox ikmali: atılan füze raydan gerçekten gider; raylar boşalıp son füzesi de bitince hepsi yeniden dolar. */
+  /** Sandbox ikmali: atılan füze raydan gerçekten gider; raylar boşalıp son füzesi de bitince hepsi yeniden dolar. Flare ve chaff da. */
   private reloadMissiles(ac: Aircraft): void {
+    if (ac.spec.decoys && (!ac.decoy.flares || !ac.decoy.chaff)) ac.fillDecoys();
     if (ac.missileCount > 0) return;
     for (const m of this.missiles) if (m.ownerId === ac.id) return;
     for (const s of ac.stores.slots) if (s.store.kind === 'missile') s.n = s.n0;
@@ -2672,6 +2678,7 @@ export class World implements SimCtx {
     }
     this.updateBullets(dt);
     this.updateRockets(dt);
+    stepDecoys(this, dt);
     stepMissiles(this, dt);
     this.updateBombs(dt);
     this.updateFlak(dt);

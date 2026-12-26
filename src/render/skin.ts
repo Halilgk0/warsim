@@ -81,6 +81,7 @@ const PARS = /* glsl */ `
   uniform vec4 skD;
   #ifdef SKIN_FINE
   uniform vec4 skFl;
+  uniform vec3 skFc;
   #endif
 
   float skHash3( vec3 c ) { return fract( sin( dot( c, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
@@ -562,7 +563,7 @@ const DIFFUSE = /* glsl */ `
         vec3 fn = inverseTransformDirection( geometryNormal, viewMatrix );
         float fk = max( dot( fn, fd ) * 0.85 + 0.15, 0.0 );
         float fh = max( dot( fn, normalize( fd + inverseTransformDirection( geometryViewDir, viewMatrix ) ) ), 0.0 );
-        vec3 fl = vec3( 1.0, 0.5, 0.18 ) * ( skFl.w * fk / ( 0.7 + f2 ) );
+        vec3 fl = skFc * ( skFl.w * fk / ( 0.7 + f2 ) );
         reflectedLight.directDiffuse += fl * diffuseColor.rgb * ( 1.0 - 0.5 * skMetal );
         reflectedLight.directSpecular += fl * material.specularColor * ( 0.25 + 2.2 * pow( fh, 22.0 ) );
       }
@@ -585,8 +586,8 @@ export function setSkinGround(height: THREE.Texture | null, corners = 0, size = 
   skinGround.skGr.value.set(height ? 1 : 0, snow ? 1 : 0, corners, size);
 }
 
-/** Raydan çıkan füzenin alevi (dünya konumu, güç): yanındaki sacı bir an turuncu aydınlatır (missiles.ts doldurur). */
-export const skinFlash = { skFl: { value: new THREE.Vector4() } };
+/** Raydan çıkan füzenin alevi ya da atılan flare (dünya konumu, güç; renk): yanındaki sacı bir an aydınlatır (missiles.ts, decoys.ts doldurur). */
+export const skinFlash = { skFl: { value: new THREE.Vector4() }, skFc: { value: new THREE.Color(1, 0.5, 0.18) } };
 
 const GROUND_REFL = /* glsl */ `
   #ifdef SKIN_FINE

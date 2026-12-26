@@ -41,6 +41,7 @@ import { RICH } from '../platform';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { MissileViews } from './missiles';
+import { DecoyViews } from './decoys';
 import { BurnerGlow } from './burnerGlow';
 import { VaporCones, vaporAmount } from './transonic';
 import { Clouds } from './clouds';
@@ -396,6 +397,8 @@ export class GameRenderer {
   private rockets = new RocketViews();
   /** Güdümlü füzeler: gövde, motor alevi ve duman (missiles.ts). */
   private missiles = new MissileViews();
+  /** Flare ve chaff (decoys.ts). */
+  private decoys = new DecoyViews();
   /** Ses duvarındaki buhar konileri (transonic.ts). */
   private vapor = new VaporCones();
   /** Jet efektlerinin derlenmeyi bekleyen ağları (prepareJets; null: henüz hızlı jet görülmedi) ve sıradaki bakışa kalan süre. */
@@ -477,7 +480,7 @@ export class GameRenderer {
     this.farms = new FarmLayer(this.scene);
     this.scene.add(this.acWarm, this.structGroup, this.structRings.group, this.effects.mesh, this.tracers.mesh, this.rockets.mesh, this.ghostGroup, this.aaRings);
     this.scene.add(this.roadLayer.mesh, this.roadGhostView.mesh, this.roadMarks.mesh, this.buildGrid.mesh, this.footprint.mesh, this.fireRing.line, this.traffic.group);
-    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.vapor.group, this.burnerGlow.mesh, this.festFx.group);
+    this.scene.add(this.debris.mesh, this.wrecks.group, this.chutes.group, this.contrails.mesh, this.missiles.group, this.decoys.group, this.vapor.group, this.burnerGlow.mesh, this.festFx.group);
     // Yapıların, inşaattaki binanın ve iskelenin malzemesi yükleme ekranında derlensin (warm.ts). Yapı görünümleri ancak yakından
     // kurulur (syncStructures): harekât uzaktan başlayınca sahnede yapı malzemesi olmuyor, üsse ilk yaklaşınca oyun donuyordu
     const rising = archMaterial();
@@ -793,6 +796,7 @@ export class GameRenderer {
     this.santaFxTill = 0;
     this.contrails.clear();
     this.missiles.clear();
+    this.decoys.clear();
     this.debris.clear();
     for (const d of this.ratoDrops) this.scene.remove(d.g);
     this.ratoDrops.length = 0;
@@ -927,11 +931,14 @@ export class GameRenderer {
     this.tracers.mesh.visible = settings.map.tracers;
     if (settings.map.tracers) this.tracers.update(w.bullets, settings.tracerScale, this.camera, this.rig.viewH, this.tracerShift);
     this.rockets.update(w.rockets, vis, this.effects, simDt > 0 && settings.map.effects);
-    this.missiles.update(w.missiles, this.camera, w.time, this.alpha, {
+    const shot = {
       ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
       pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
       steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects, veil: this.veilAt,
-    });
+      sparks: (p: THREE.Vector3, vel: THREE.Vector3, k: number) => this.effects.flareSparks(p, vel, k, simDt),
+    };
+    this.missiles.update(w.missiles, this.camera, w.time, this.alpha, shot);
+    this.decoys.update(w.decoys, this.camera, w.time, this.alpha, shot);
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
     if (w.santa.current) this.santaFxTill = w.time + 90;
@@ -2640,6 +2647,9 @@ export class GameRenderer {
           break;
         case 'missileBurst':
           this.effects.missileBurst(e.pos, e.vel, e.hit, vis);
+          break;
+        case 'decoy':
+          this.effects.decoyEject(e.pos, e.vel, e.flare, vis);
           break;
         case 'structureDestroyed': {
           const s = w.structureById(e.id);

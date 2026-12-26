@@ -852,6 +852,14 @@ export const NATION_NODES: NationNode[] = [
     fx: { apply: () => {}, applies: (s) => s.id === 'f8u2' },
   }),
   node({
+    id: 'us_ale29', nation: 'us', era: 4, cat: 'nisan', time: 260, requires: ['j2_ir'],
+    name: L('AN/ALE-29 flare ve chaff atıcısı', 'AN/ALE-29 flare and chaff dispenser'),
+    desc: L('1966’da Vietnam’a giden Crusader’lara takıldı: karnında 30’ar fişeklik iki kutu. Pilot üzerine gelen füzeyi görünce kaçarken yarım saniyede bir atar: jet egzozundan parlak yanan flare ısı güdümlü füzeyi, radar dalgasını yansıtan ince liflerden chaff bulutu radar güdümlüyü kendine çeker.',
+      'Fitted in 1966 to the Crusaders bound for Vietnam: two boxes of 30 cartridges in the belly. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.'),
+    effect: L('F8U-2: 30 flare + 30 chaff', 'F8U-2: 30 flares + 30 chaff'),
+    fx: { apply: (m) => { m.decoys = true; }, applies: (s) => !!s.decoys },
+  }),
+  node({
     id: 'us_aps13', nation: 'us', era: 2, cat: 'nisan', time: 110, requires: ['n_reflector'],
     name: L('AN/APS-13 kuyruk uyarı radarı', 'AN/APS-13 tail-warning radar'),
     desc: L('Kuyruktaki küçük radar arkadan yaklaşan uçağı ışık ve zille pilota bildirir (1944; P-38, P-47, P-51): sürpriz saldırılar daha erken fark edilir.',

@@ -13,12 +13,29 @@ import { NOISE3, noiseU } from './noiseTex';
 import { skinFlash } from './skin';
 import { AIM9, missileGeometry } from './storeModels';
 
-/** Şeridin noktaları arası (m; uzun yanan motorda açılır), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
-const GAP = 11;
-const LIFE = 15;
-const TRAILS = 20;
-const PTS = 170;
-const CAP = TRAILS * PTS * 2;
+/** Şeridin biçimi: füzenin motor dumanı ya da flare'in izi (decoys.ts). */
+export interface RibbonLook {
+  /** Noktalar arası (m; uzun yanan motorda açılır), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
+  gap: number;
+  life: number;
+  trails: number;
+  pts: number;
+  /** Yarı en (m), dumanın yaşına göre (s). */
+  half: (age: number) => number;
+  /** En yüksek yoğunluk. */
+  dens: number;
+  /** Kaynağın arkasındaki dumana vuran ışık: rengi, metre başına sönüşü; duman kaynaktan kaç metre sonra dolgunlaşır. */
+  hot: readonly [number, number, number];
+  reach: number;
+  root: number;
+}
+const ROCKET: RibbonLook = {
+  gap: 11, life: 15, trails: 20, pts: 170,
+  // Alevin ucunda hemen açılır (atan uçağın yanından geçen duman daha 0,1 sn'liktir ve gövdesi kadar kalındır), sonra yavaş genişler
+  half: (age) => 0.18 + 0.46 * (1 - Math.exp(-age * 45)) + 0.54 * (1 - Math.exp(-age * 4)) + age * 0.155,
+  // 2026-12-26 kullanıcı: "fazla opak ve fazla, azıcık kısılabilir": 0,96 → 0,78, ömür 17 → 15 sn, en %8 dar
+  dens: 0.78, hot: [1.25, 0.55, 0.16], reach: 0.32, root: 5,
+};
 
 interface Trail {
   id: number;
@@ -27,9 +44,13 @@ interface Trail {
   t: Float32Array;
   s: Float32Array;
   w: Float32Array;
+  /** Noktanın yoğunluk payı (hızlı giden flare metre başına az duman bırakır). */
+  k: Float32Array;
   n: number;
   /** Motor sürüyor: ucu füzenin arkasında. */
   live: boolean;
+  /** Kaynağın ışığı söndü mü (0 yanıyor … 1 söndü). */
+  dim: number;
   tip: THREE.Vector3;
   seed: number;
   /** Noktaları arası (m). */
@@ -56,19 +77,33 @@ const _one = new THREE.Vector3();
 const _tail = new THREE.Vector3();
 const _puff = new THREE.Vector3();
 
-class SmokeRibbons {
+export class SmokeRibbons {
   readonly mesh: THREE.Mesh;
   readonly trails: Trail[] = [];
-  private readonly posA = new Float32Array(CAP * 3);
-  private readonly sideA = new Float32Array(CAP * 4);
-  private readonly rbA = new Float32Array(CAP * 4);
-  private readonly idx = new Uint16Array((CAP / 2) * 6);
+  private readonly cap: number;
+  private readonly posA: Float32Array;
+  private readonly sideA: Float32Array;
+  private readonly rbA: Float32Array;
+  private readonly idx: Uint16Array;
   private readonly geo = new THREE.BufferGeometry();
-  private readonly u = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() } };
+  private readonly u: Record<string, THREE.IUniform>;
+  /** Işık renkleri (her karede): güneşli ve gölgeli yüz. */
+  readonly lit = new THREE.Color();
+  readonly shade = new THREE.Color();
+  private readonly sun = new THREE.Vector3(0, 1, 0);
   /** Kalite: dumanın ömür payı. */
   persist = 1;
 
-  constructor() {
+  constructor(private readonly look: RibbonLook = ROCKET) {
+    this.cap = look.trails * look.pts * 2;
+    this.posA = new Float32Array(this.cap * 3);
+    this.sideA = new Float32Array(this.cap * 4);
+    this.rbA = new Float32Array(this.cap * 4);
+    this.idx = new Uint16Array((this.cap / 2) * 6);
+    this.u = {
+      uSun: { value: this.sun }, uLit: { value: this.lit }, uShade: { value: this.shade },
+      uHot: { value: new THREE.Vector4(...look.hot, look.reach) }, uRoot: { value: look.root },
+    };
     const add = (name: string, a: Float32Array, n: number) => this.geo.setAttribute(name, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
     add('position', this.posA, 3);
     add('rSide', this.sideA, 4);
@@ -88,6 +123,8 @@ class SmokeRibbons {
           uniform vec3 uSun;
           uniform vec3 uLit;
           uniform vec3 uShade;
+          uniform vec4 uHot;
+          uniform float uRoot;
           varying vec4 vRb;
           varying vec4 vSide;
           varying vec3 vTo;`)
@@ -103,11 +140,11 @@ class SmokeRibbons {
           if ( wide > 0.01 ) n = ( aNoise( q * vec3( 0.42, 0.62, 1.0 ) + 3.7 ) * 0.62 + aNoise( q * vec3( 1.25, 1.7, 1.6 ) + 11.3 ) * 0.38 - 0.5 ) * wide;
           if ( wide < 0.99 ) n += ( aNoise( q * vec3( 1.5, 3.2, 14.0 ) + 7.1 ) * 0.55 + aNoise( q * vec3( 4.2, 7.0, 22.0 ) + 1.9 ) * 0.45 - 0.5 ) * 1.5 * ( 1.0 - wide );
           float old = clamp( age / 5.0, 0.0, 1.0 );
-          float near = exp( - vSide.w * 0.32 );
+          float near = exp( - vSide.w * uHot.w );
           float body = 1.0 - v * v;
           float a = smoothstep( 0.02, mix( 0.62, 0.95, old ), body + n * mix( 0.95, 1.5, old ) - 0.5 * near );
           // Alevin ucunda duman daha oluşuyor: seyrek başlar
-          a *= vRb.w * smoothstep( 0.0, 5.0, vSide.w + 0.6 );
+          a *= vRb.w * smoothstep( 0.0, uRoot, vSide.w + 0.12 * uRoot );
           if ( a < 0.004 ) discard;
           // Silindir gibi aydınlanma: enine yerden yüzey yönü; gürültü yüzeyi kabartır
           float vv = clamp( v + n * 0.5, -0.98, 0.98 );
@@ -116,7 +153,7 @@ class SmokeRibbons {
           l = l * l * ( 1.0 + 0.5 * n );
           vec3 c = mix( uShade, uLit, clamp( l * 1.15 + 0.12, 0.0, 1.0 ) );
           // Motorun hemen arkası alevle aydınlanır (içi daha sıcak)
-          c += vec3( 1.25, 0.55, 0.16 ) * near * ( 0.35 + 0.65 * body ) * ( 1.0 + n );
+          c += uHot.rgb * near * ( 0.35 + 0.65 * body ) * ( 1.0 + n );
           diffuseColor = vec4( c, a );`);
     };
     mat.customProgramCacheKey = () => 'missileSmoke';
@@ -131,29 +168,35 @@ class SmokeRibbons {
     this.geo.setDrawRange(0, 0);
   }
 
-  /** Motoru yanan füzenin arkası bu karede burada; burn: motorun yanma süresi (s; iz yetsin diye noktaların arası ona göre). */
-  feed(id: number, p: THREE.Vector3, time: number, burn: number): void {
+  /**
+   * Motoru yanan füzenin arkası (ya da yanan flare) bu karede burada; burn: motorun yanma süresi (s; iz yetsin diye noktaların arası ona
+   * göre), dens: burada bıraktığı dumanın yoğunluk payı, dim: ışığı söndü mü (0–1).
+   */
+  feed(id: number, p: THREE.Vector3, time: number, burn: number, dens = 1, dim = 0): void {
     let t = this.trails.find((x) => x.id === id);
     if (!t) {
-      if (this.trails.length >= TRAILS) this.trails.shift();
-      t = { id, pos: new Float32Array(PTS * 3), t: new Float32Array(PTS), s: new Float32Array(PTS), w: new Float32Array(PTS * 3), n: 0, live: true, tip: p.clone(), seed: (id * 37.31) % 97, gap: Math.max(GAP, burn * 4.6), veil: new Float32Array(Math.ceil(PTS / VEIL) + 2).fill(-1), turn: 0 };
+      const { trails, pts, gap } = this.look;
+      if (this.trails.length >= trails) this.trails.shift();
+      t = { id, pos: new Float32Array(pts * 3), t: new Float32Array(pts), s: new Float32Array(pts), w: new Float32Array(pts * 3), k: new Float32Array(pts), n: 0, live: true, dim, tip: p.clone(), seed: (id * 37.31) % 97, gap: Math.max(gap, burn * 4.6), veil: new Float32Array(Math.ceil(pts / VEIL) + 2).fill(-1), turn: 0 };
       this.trails.push(t);
-      this.push(t, p, time);
+      this.push(t, p, time, dens);
     }
     t.live = true;
+    t.dim = dim;
     // Hızlı füze bir karede birkaç aralık gidebilir: ara noktalar da konur (doğuş anı orantılı)
     const j = t.n - 1;
     _a.set(t.pos[j * 3], t.pos[j * 3 + 1], t.pos[j * 3 + 2]);
     const d = _a.distanceTo(p);
     const k = Math.floor(d / t.gap);
     const t0 = t.t[j];
-    for (let i = 1; i <= Math.min(k, 40); i++) this.push(t, _c.lerpVectors(_a, p, (i * t.gap) / d), t0 + ((time - t0) * i * t.gap) / d);
+    for (let i = 1; i <= Math.min(k, 40); i++) this.push(t, _c.lerpVectors(_a, p, (i * t.gap) / d), t0 + ((time - t0) * i * t.gap) / d, dens);
     t.tip.copy(p);
   }
 
-  private push(t: Trail, p: THREE.Vector3, time: number): void {
-    if (t.n >= PTS) return;
+  private push(t: Trail, p: THREE.Vector3, time: number, dens: number): void {
+    if (t.n >= this.look.pts) return;
     const i = t.n++;
+    t.k[i] = dens;
     t.pos.set([p.x, p.y, p.z], i * 3);
     t.t[i] = time;
     t.s[i] = i ? t.s[i - 1] + t.gap : t.seed;
@@ -168,7 +211,7 @@ class SmokeRibbons {
   update(cam: THREE.Camera, time: number, atmo: Atmosphere, pxAngle: number, vis: number, veil: (p: THREE.Vector3) => number): void {
     let v = 0;
     let q = 0;
-    const life = LIFE * this.persist;
+    const life = this.look.life * this.persist;
     const cp = cam.position;
     const fat = Math.min(Math.max(Math.sqrt(vis), 1), 2.2);
     for (let i = this.trails.length - 1; i >= 0; i--) {
@@ -178,7 +221,7 @@ class SmokeRibbons {
         continue;
       }
       const count = t.n + (t.live ? 1 : 0);
-      if (count < 2 || v + count * 2 > CAP) continue;
+      if (count < 2 || v + count * 2 > this.cap) continue;
       const at = (j: number, out: THREE.Vector3): number => {
         if (j >= t.n) {
           out.copy(t.tip);
@@ -191,7 +234,7 @@ class SmokeRibbons {
         return age;
       };
       const tipD = t.tip.distanceTo(_p.set(t.pos[(t.n - 1) * 3], t.pos[(t.n - 1) * 3 + 1], t.pos[(t.n - 1) * 3 + 2]));
-      const end = t.live ? t.s[t.n - 1] + tipD : 1e4;
+      const end = t.live ? t.s[t.n - 1] + tipD + t.dim * 40 : 1e4;
       const base = v;
       // Önündeki bulut her birkaç noktada bir, sırayla sorulur (karede onda biri), arası doğrusal: hepsi her karede sorulunca birkaç
       // iz telefonda milisaniyeler tutuyordu
@@ -214,10 +257,8 @@ class SmokeRibbons {
         _s.subVectors(cp, _c);
         const dist = _s.length();
         _s.cross(_d).normalize();
-        // Alevin ucunda hemen açılır (atan uçağın yanından geçen duman daha 0,1 sn'liktir ve gövdesi kadar kalındır), sonra yavaş genişler
-        let hw = (0.18 + 0.46 * (1 - Math.exp(-age * 45)) + 0.54 * (1 - Math.exp(-age * 4)) + age * 0.155) * fat;
-        // 2026-12-26 kullanıcı: "fazla opak ve fazla, azıcık kısılabilir": 0,96 → 0,78, ömür 17 → 15 sn, en %8 dar
-        let k = 0.78 * (1 - THREE.MathUtils.smoothstep(age, life * 0.25, life)) * (1 / (1 + age * 0.07)) * seen;
+        let hw = this.look.half(age) * fat;
+        let k = this.look.dens * t.k[Math.min(j, t.n - 1)] * (1 - THREE.MathUtils.smoothstep(age, life * 0.25, life)) * (1 / (1 + age * 0.07)) * seen;
         // Rayın arkasında birden başlamaz
         if (j === 0) k = 0;
         const min = dist * pxAngle * 0.8;
@@ -258,11 +299,11 @@ class SmokeRibbons {
     const nt = atmo.night;
     // Akşam kızıllığı bulutlardaki kadar (clouds.ts): alçakta az, yüksekte çok; duman beyaz bulutların arasında pembe kalıyordu
     const red = (0.45 + 0.7 * THREE.MathUtils.smoothstep(cp.y, 1500, 9000)) * (1 - nt);
-    this.u.uSun.value.copy(atmo.lightDir);
-    this.u.uLit.value.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(red));
-    this.u.uShade.value.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.22 * red));
+    this.sun.copy(atmo.lightDir);
+    this.lit.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(red));
+    this.shade.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.22 * red));
     // Ay ışığı mavi: gece duman gri-mavi
-    for (const c of [this.u.uLit.value, this.u.uShade.value]) c.multiply(_col.setRGB(1 - 0.5 * nt, 1 - 0.3 * nt, 1 + 0.15 * nt));
+    for (const c of [this.lit, this.shade]) c.multiply(_col.setRGB(1 - 0.5 * nt, 1 - 0.3 * nt, 1 + 0.15 * nt));
   }
 }
 
@@ -378,6 +419,7 @@ export class MissileViews {
     const sc = Math.max(o.ms, 1);
     this.smoke.persist = o.persist;
     const fl = skinFlash.skFl.value.set(0, 0, 0, 0);
+    skinFlash.skFc.value.setRGB(1, 0.5, 0.18);
     let young = 1.2;
     for (const m of list) {
       if (drawn++ >= this.max) break;

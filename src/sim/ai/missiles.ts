@@ -11,7 +11,8 @@
 // keserse füze kör kalır). Alçaktaki hedefte radar yer yankısına karıştığı için denenmez.
 //
 // Savunan: füzenin dumanını görürse (ya da kol arkadaşı uyarırsa) gazı keser, art yakıcıyı söndürür ve azami G ile füzeye doğru kırar:
-// egzozu saklanır, görüş hattı başlığın izleyebileceğinden (AIM-9B'de 11°/sn) hızlı kayar. Görmeyen pilot düz uçar ve vurulur.
+// egzozu saklanır, görüş hattı başlığın izleyebileceğinden (AIM-9B'de 11°/sn) hızlı kayar. Görmeyen pilot düz uçar ve vurulur. Atıcısı
+// olan uçakta (F8U-2) bir yandan flare ya da chaff atar (sim/decoys.ts).
 
 import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
@@ -20,6 +21,7 @@ import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Brain } from './brain';
 import { illumination, irSignal, lockRange, missileRange, sunDirection, type Missile } from '../missiles';
+import { useDecoys } from '../decoys';
 import { jetClimb } from './intercept';
 import { groundLevel } from '../terrain';
 import { DEG, angleBetween, clamp } from '../../core/math';
@@ -335,7 +337,9 @@ export function missileBreak(ac: Aircraft, brain: Brain, world: World, cmd: FlyC
     ir.threat = -1;
     return false;
   }
-  if (world.time < ir.seenAt + ir.react || ac.spec.nMax <= 4) return false;
+  if (world.time < ir.seenAt + ir.react) return false;
+  const decoying = useDecoys(world, ac, m);
+  if (ac.spec.nMax <= 4) return false;
   _to.subVectors(m.pos, ac.pos);
   const d = Math.max(_to.length(), 1);
   _to.divideScalar(d);
@@ -349,6 +353,7 @@ export function missileBreak(ac: Aircraft, brain: Brain, world: World, cmd: FlyC
   cmd.speed = null;
   cmd.afterburner = false;
   cmd.minAlt = 220;
-  brain.status = `${L('Savunma: füzeden kaçıyor', 'Defensive: breaking into a missile')} (${(d / 1000).toFixed(1)} km)`;
+  const drop = !decoying ? '' : m.def.seeker === 'ir' ? L(', flare atıyor', ', dropping flares') : L(', chaff atıyor', ', dropping chaff');
+  brain.status = `${L('Savunma: füzeden kaçıyor', 'Defensive: breaking into a missile')}${drop} (${(d / 1000).toFixed(1)} km)`;
   return true;
 }

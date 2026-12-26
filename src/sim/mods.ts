@@ -57,6 +57,8 @@ export interface ModEffects {
   ejectSeat: boolean;
   /** G elbisesi: pilot yüksek G'ye daha uzun dayanır (yorgunluk eşiği yüksek, birikim yavaş). */
   gSuit: boolean;
+  /** Flare ve chaff atıcısı takılı (AircraftSpec.decoys). */
+  decoys: boolean;
 }
 
 export const BASE_MODS: ModEffects = {
@@ -91,6 +93,7 @@ export const BASE_MODS: ModEffects = {
   jetRollMul: 1,
   ejectSeat: false,
   gSuit: false,
+  decoys: false,
 };
 
 type Apply = (m: ModEffects) => void;

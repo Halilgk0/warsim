@@ -249,4 +249,7 @@ export const TECH_EN: Record<string, [string, string, string]> = {
   us_aim9c: ['AIM-9C Sidewinder and AN/APQ-83',
     'The only radar-guided Sidewinder, carried by the Crusader alone. It can be fired head-on, but the aircraft’s AN/APQ-83 radar must light up the target until the missile hits: if the pilot turns away, the missile goes blind. Its accuracy depends on the radar and falls when the target is far away or close to the ground.',
     'AIM-9C: F8U-2'],
+  us_ale29: ['AN/ALE-29 flare and chaff dispenser',
+    'Fitted in 1966 to the Crusaders bound for Vietnam: two boxes of 30 cartridges in the belly. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.',
+    'F8U-2: 30 flares + 30 chaff'],
 };

@@ -25,7 +25,7 @@ import * as dm from './dmath';
 import { gauss, rand, rnd } from './rng';
 
 /** Kilidin neden koptuğu (günlük ve durum satırı). */
-export type MissileLoss = 'aspect' | 'track' | 'sun' | 'ground' | 'passed' | 'dud' | 'gone' | 'radar' | 'spent';
+export type MissileLoss = 'aspect' | 'track' | 'sun' | 'ground' | 'passed' | 'dud' | 'gone' | 'radar' | 'spent' | 'flare' | 'chaff';
 
 export interface Missile {
   id: number;
@@ -159,6 +159,8 @@ function lose(m: Missile, why: MissileLoss): void {
   m.targetId = -1;
   m.loss = why;
 }
+/** Flare ya da chaff füzeyi kandırdı (decoys.ts). */
+export const loseTarget = lose;
 
 /** Nişanın gezinme frekansları (rad/s): her eksende yavaş ve hızlı bir dalga. */
 const SWAY = [4.1, 5.3, 4.7, 9.7, 11.9, 10.6];
