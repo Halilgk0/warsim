@@ -2034,6 +2034,7 @@ async function loadSkin(kind: string): Promise<void> {
 const RICH_KINDS = new Set(['f100', 'f8u']);
 const RICH_MAX = 4;
 const rich = new Map<string, { tex: SkinTex | null; used: number }>();
+RICH_KINDS.add('f104');
 
 /** Türün 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(kind: string): void {
