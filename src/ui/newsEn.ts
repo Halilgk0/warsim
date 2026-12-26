@@ -15,6 +15,43 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'zumrut-kaplumbaga': {
+    title: 'New currency: the Emerald Turtle',
+    summary: 'The game has a new currency. Use Emerald Turtles to buy hangar keys or rent an extra save slot.',
+    files: ['kaplumbaga-pencere-en.webp', 'kaplumbaga-anahtar-en.webp', 'kaplumbaga-kayit-en.webp'],
+    captions: [
+      'The turtle window opens from the button at the top of the main menu.',
+      'You buy hangar keys in the daily shop.',
+      'You rent an extra save slot below your list of saves.',
+    ],
+    sections: [
+      {
+        heading: 'Hangar keys',
+        bullets: [
+          'A hangar key costs 400 turtles. Keys buy the festive looks in the daily shop.',
+          'You still earn keys from daily quests, and those need no turtles.',
+        ],
+      },
+      {
+        heading: 'Extra save slot',
+        bullets: [
+          'You can rent one more save slot: 600 turtles for 1 week, 1,100 for 2 weeks or 2,000 for 1 month.',
+          'When it ends your save is not deleted: you can load it, just not overwrite it. You can rent again at any time.',
+        ],
+      },
+      {
+        heading: 'Good to know',
+        buy: 'turtles',
+        bullets: [
+          'Turtles are bought with real money, give no advantage in battle and never expire.',
+          'There are four packs: 800, 1,200, 1,700 and 3,000 turtles. The turtle button at the top of the main menu shows the prices.',
+          'If you have not spent any turtles since your purchase, you can ask for a refund within 5 days.',
+          'If you are under 18, ask a parent first.',
+        ],
+        links: [{ text: 'Emerald Turtle terms and refunds', href: '/en/emerald-turtle-terms/' }],
+      },
+    ],
+  },
   'ucaksavar-araclari': {
     title: 'Anti-aircraft vehicles are here (early access)',
     summary: 'Wirbelwind, ZSU-23-4M2, M163 and more: 17 anti-aircraft vehicles and 12 new guns are on the early access server. British and Japanese vehicles are on the way.',

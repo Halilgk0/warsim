@@ -12,9 +12,10 @@ export interface NewsSection {
   links?: { text: string; href: string }[];
   /**
    * Satın almayı anlatan bölüm (seviye fiyatları, nasıl alınır): Google Play uygulamasında gizlenir (Play kuralı), sitede altında
-   * 3. seviyesi olmayana seviye yükseltme düğmesi çıkar (news.ts). İngilizcesinde de verilir.
+   * 3. seviyesi olmayana seviye yükseltme düğmesi çıkar (news.ts). 'turtles': düğme Zümrüt Kaplumbağa penceresini açar. İngilizcesinde
+   * de verilir.
    */
-  buy?: boolean;
+  buy?: boolean | 'turtles';
   /** Haber videosu: oyunda oynatılır; e-postada kapak görseli videoya bağlantı olur. */
   video?: { src: string; poster: string; caption: string };
 }
@@ -32,6 +33,8 @@ export interface NewsItem {
   sections: NewsSection[];
   /** true: e-postayla duyurulmaz (yalnız oyunda). Yoksa en üstteki haber izin verenlere kendiliğinden gider. */
   noMail?: boolean;
+  /** true: haberin tamamı satın almayı anlatır; Google Play uygulamasında hiç görünmez (Play kuralı). */
+  web?: boolean;
 }
 
 /** Görsel yolu. Oyunda Vite'in taban adresi; sunucuda (worker, haber e-postası) kök. */
@@ -40,6 +43,46 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
+  {
+    id: 'zumrut-kaplumbaga',
+    date: '2026-12-26',
+    web: true,
+    title: 'Yeni para birimi: Zümrüt Kaplumbağa',
+    summary: 'Oyunun yeni para birimi geldi. Zümrüt Kaplumbağayla hangar anahtarı alabilir ya da kendine ek kayıt yeri kiralayabilirsin.',
+    cover: img('kaplumbaga-kapak.webp'),
+    images: [
+      { src: img('kaplumbaga-pencere.webp'), caption: 'Kaplumbağa penceresi: ana menünün üstündeki düğmeden açılır.' },
+      { src: img('kaplumbaga-anahtar.webp'), caption: 'Hangar anahtarı günlük mağazadan alınır.' },
+      { src: img('kaplumbaga-kayit.webp'), caption: 'Ek kayıt yeri kayıt listesinin altından kiralanır.' },
+    ],
+    sections: [
+      {
+        heading: 'Hangar anahtarı',
+        bullets: [
+          'Bir hangar anahtarı 400 kaplumbağa. Anahtarlarla günlük mağazadaki yılbaşı görünümlerini alırsın.',
+          'Günlük görevlerden anahtar kazanmaya devam edersin; onun için kaplumbağa gerekmez.',
+        ],
+      },
+      {
+        heading: 'Ek kayıt yeri',
+        bullets: [
+          'Bir kayıt yeri daha kiralayabilirsin: 1 hafta 600, 2 hafta 1.100, 1 ay 2.000 kaplumbağa.',
+          'Süre dolunca kaydın silinmez: açabilirsin, yalnız üstüne yazamazsın. İstediğin zaman yeniden kiralarsın.',
+        ],
+      },
+      {
+        heading: 'Bilmen gerekenler',
+        buy: 'turtles',
+        bullets: [
+          'Kaplumbağa gerçek parayla alınır, savaşta üstünlük vermez ve süresi dolmaz.',
+          '800, 1.200, 1.700 ve 3.000 kaplumbağalık dört paket var. Fiyatları ana menünün üstündeki kaplumbağa düğmesinde görürsün.',
+          'Aldıktan sonra hiç kaplumbağa harcamadıysan 5 gün içinde iade isteyebilirsin.',
+          '18 yaşından küçüksen önce velinden izin al.',
+        ],
+        links: [{ text: 'Zümrüt Kaplumbağa koşulları ve iade', href: '/zumrut-kaplumbaga-kosullari/' }],
+      },
+    ],
+  },
   {
     id: 'ucaksavar-araclari',
     date: '2026-12-24',

@@ -1094,7 +1094,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     İngilizce görseli `cover` ve `files` ile verilir). Okunmamış işareti kendiliğinden çıkar: açılan haberin kimliği hesaba
     yazılır (`accounts.news_seen`), misafirde işaret yok. `MARK_DAYS`'ten eski haber işaretlenmez. Kapak 1600×900; ana menüdeki kutuda alt
     %40'ına başlık biner (orası sakin ve koyu kalsın), telefonda açık haberde üstten ve alttan kırpılır: görünür kalacak yer `focus`.
-    E-postaya ilk üç bölümün ilk maddesi (yoksa ilk cümlesi) girer: tek başına okununca anlaşılmalı.
+    E-postaya ilk üç bölümün ilk maddesi (yoksa ilk cümlesi) girer: tek başına okununca anlaşılmalı. `web: true` haber Play uygulamasında
+    gösterilmez (satın almaya götüren haber; Play kuralı), `buy: 'turtles'` bölümün altına kaplumbağa penceresini açan düğme koyar.
   - Ayarlar penceresi (2026-11-20, `settingsMenu.ts`; değerler `settings.ts`): sekmeler (Grafik, Ses, Harita, Bilgi paneli, Oyun),
     gruplu satırlar: simge, ad, kısa açıklama, sağda denetim. Kaliteye bağlı seçenek o kalitede yoksa kilitli. Yeni ayar eklerken
     açıklamasını ve simgesini de yaz. `modals.openSettings(sekme, öneri)` belirli sekmeyi açar.
@@ -1122,6 +1123,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (sandbox, geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
+    Zümrüt Kaplumbağa tanıtımları (2026-12-26): `turtles` (yeni para birimi; her cihazda bir kez sıranın önüne geçer, `FRESH`; düğme kaplumbağa
+    penceresini açar; görsel `reklam-kaplumbaga.webp`) ve `slots` (kayıt yeri kiralama; oyuncunun kendi son iki kaydı dolu rafta, kiralık yer kayarak
+    gelir; yalnız girişli, kiralık yeri olmayan oyuncuya, `slotsAd`; düğme menüde Kayıtlar sekmesini, oyunda duraklatma menüsünün kayıt listesini
+    kiralama kutusuna kaydırılmış açar, `showRent`). İkisi de satışın kapalı olduğu yerde (`TURTLES_ON`: Play uygulaması, erken, eski adres) atlanır.
     Uçaksavar araçları tanıtımı (2026-12-24, `vehicles`, erken erişim; sessiz döngü video): her cihazda bir kez sıranın önüne geçer
     (`FRESH`). Araçlar ana oyuna gelince kaldır ya da metnini değiştir. Haberde satın almayı anlatan bölüm (fiyat, nasıl alınır)
     `buy: true` taşır, iki dilde de: Play uygulamasında gizlenir, sitede altında seviye yükseltme düğmesi çıkar (`news.ts`).
@@ -1394,6 +1399,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       yakınken): dükkânın müşterisi evler, parkın kirasını artırdığı evler, evin yararlanacağı park ve dükkân; o sırada şehir binalarının
       adı gizli. Kurallar `world.shopHomes` / `shopTrade`'de, `placing.ts` yalnız gösterir.
     - Öğretici rafın seçicilerine bağlı: `.bcard[data-kind]`, `[data-tab]`, `.active`.
+  - Ana menü üst çubuğu hep tek satır (2026-12-26, `mainMenu.ts` `fitTop`): sığmazsa `.mm-acc.fit1…fit4` adım adım kısaltır (tam ekran; öğretici,
+    arkadaşlar, indir yalnız simge; ansiklopedi; destekçi paketi yalnız simge), en son hesap adı kısalır. Yeni düğme eklenince İngilizcede 1366 px'te de bak.
   - Ana menü de aynı koyu görünümde (2026-12-03, `style.css` "Ana menü koyu": değişkenler `#mainmenu`'de, kartın üst kenarında ince
     soluk ikaz şeridi; kayıt ve skor listeleri yalnız menüde koyu). Hesabı açık oyuncuda komutan adı alanı yok, komutan hesabın adı
     (`mainMenu.ts` `commander`; kutusuz düz yazı, başlığında "hesabının adı": kutulu hâli yazı alanı sanılıp "ad değişmiyor" diye

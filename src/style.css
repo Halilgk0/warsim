@@ -1674,7 +1674,7 @@ button.danger:hover { background: #ecc7bf; }
 .news-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .news-cap {
   position: absolute; left: 0; right: 0; bottom: 0; padding: calc(34px * var(--ui)) calc(14px * var(--ui)) calc(11px * var(--ui)); text-align: center; color: #fff;
-  background: linear-gradient(rgba(34, 32, 44, 0), rgba(34, 32, 44, 0.78)); display: flex; flex-direction: column; gap: calc(2px * var(--ui));
+  background: linear-gradient(rgba(18, 20, 22, 0), rgba(18, 20, 22, 0.62) 38%, rgba(18, 20, 22, 0.88)); display: flex; flex-direction: column; gap: calc(2px * var(--ui));
 }
 .news-cap b { font-size: calc(18px * var(--ui)); font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 .news-cap small { font-size: calc(11px * var(--ui)); font-weight: 700; opacity: 0.85; }
@@ -2398,8 +2398,13 @@ input[name="code"][inputmode="numeric"] { letter-spacing: 4px; text-align: cente
   .mm-map { justify-self: center; }
   .mm-row { flex-direction: column; }
 }
-/* Küçük telefonda (667 px yatay) üst çubuk sığsın: uzun hesap adı kısalır */
+/* Üst çubuk hep tek satır; sığmazsa mainMenu.ts fitTop adım adım kısaltır (fit1–fit4), en son uzun hesap adı kısalır */
+.mm-top > .mm-brand { flex: none; }
 .mm-acc { min-width: 0; }
+.mm-acc > * { white-space: nowrap; flex-shrink: 0; }
+.mm-acc > .mm-user { flex-shrink: 1; }
+.mm-acc.fitting > .mm-user { flex-shrink: 0; }
+.mm-acc.fit1 :is(.mm-fs, .mm-quit) span, .mm-acc.fit2 .tut-btn:not(.sp-btn) span:not(.news-count), .mm-acc.fit3 .mm-link:not(.mm-dl), .mm-acc.fit4 .sp-btn span { display: none; }
 .mm-user { min-width: 0; max-width: calc(170px * var(--ui)); }
 .mm-user b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -2633,9 +2638,7 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
    1060 px'e dek (2026-12-14; önce 860): haber ve geri bildirim düğmeleri de çubuğa geldiği yerde */
 @media (max-width: 1060px) {
   .mm-acc { gap: calc(5px * var(--ui)); }
-  .mm-acc > * { white-space: nowrap; flex-shrink: 0; }
   .mm-acc .mm-login:not(.mm-lang) { padding-left: calc(9px * var(--ui)); padding-right: calc(9px * var(--ui)); }
-  .mm-acc > .mm-user { flex-shrink: 1; }
 }
 
 /* Dar telefonda günün saati gizlenir (oyun süresi kalır): üst çubuktaki düğmelere yer. Ayrı blokta, dosyanın sonunda:
@@ -3290,11 +3293,11 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
 .ad-bar i { display: block; height: 100%; background: #7fc79a; transform-origin: left center; }
 /* Basic sandbox modunun iki tanıtımı (ads.ts order ve era, 2026-12-15). .ad-wait: resimler ve yazı tipleri inene dek hareket durur.
    .ad-open: kimde açık olduğu (seviye rozetleriyle). */
-.ad-order, .ad-era { container-type: size; overflow: hidden; }
+.ad-order, .ad-era, .ad-slots { container-type: size; overflow: hidden; }
 /* Ölçüsünü görsel alanından alan (cqh) tanıtımlarda en az yükseklik metin sütununda: Chrome, boyu yalnız kendi min-height'ından gelen
    kutuda cqh'yi 0 sayıyor (2026-12-15: emir kâğıdı, dikey ekranda radar ekranı ve kar hiç görünmüyordu). */
-.ad-order, .ad-era { min-height: 0; }
-.ad-order ~ .ad-text, .ad-era ~ .ad-text { min-height: min(calc(178px * var(--ui)), calc(var(--vh100) * 0.5)); }
+.ad-order, .ad-era, .ad-slots { min-height: 0; }
+.ad-order ~ .ad-text, .ad-era ~ .ad-text, .ad-slots ~ .ad-text { min-height: min(calc(178px * var(--ui)), calc(var(--vh100) * 0.5)); }
 .ad-wait .ad-art * { animation-play-state: paused !important; }
 .ad-open { display: flex; align-items: center; gap: calc(4px * var(--ui)); margin-top: calc(12px * var(--ui)) !important; }
 .ad-open .sbadge { flex: none; }
@@ -3358,14 +3361,36 @@ button.active, button.active:hover, .seg button.active, .mm-tabs button.active, 
   61%, 75% { transform: translateX(calc(200% + 2 * var(--g))); }
   86%, 100% { transform: translateX(calc(300% + 3 * var(--g))); }
 }
+/* Kayıt yeri kiralama (ads.ts slots, 2026-12-26): çelik raf; iki dolu yer, altındaki boş yuvaya kiralık yer soldan sürülüp oturur.
+   Ölçüler rafın kendi yazı boyundan (em), o da görsel alanından. */
+.ad-slots::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 17, 16, 0.94) 25%, rgba(12, 17, 16, 0.25) 88%); }
+.as-rack { position: absolute; left: 5cqw; right: 5cqw; bottom: 5cqh; font-size: min(4.6cqw, 7.4cqh); }
+.as-row { position: relative; display: flex; align-items: center; gap: 0.7em; height: 3.1em; margin: 0 0 0.4em !important; padding: 0 0.8em 0 0.6em; box-sizing: border-box; overflow: hidden; border-radius: 0.75em 0.25em; background: linear-gradient(90deg, #30503f, #1b2420 70%, #141a18); box-shadow: inset 0 0.07em 0 rgba(255, 255, 255, 0.12); }
+.ad-slots .as-row { font-size: 1em; line-height: 1.2; color: #dfe7e2; }
+.as-row > i { flex: none; display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 0.5em; background: rgba(0, 0, 0, 0.32); color: #cfe3d8; font-style: normal; font-weight: 800; }
+.as-row > span:not(.zk-price) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.as-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.as-row small { font-size: 0.78em; color: #a9b8b0; }
+.as-row em { flex: none; padding: 0.16em 0.6em; border-radius: 0.5em 0.2em; background: rgba(217, 138, 84, 0.2); color: #f0b08a; font-size: 0.82em; font-style: normal; font-weight: 800; animation: as-full 0.3s cubic-bezier(0.3, 0, 0.2, 1) calc(0.5s + var(--k) * 0.4s) both; }
+.as-bay { height: 3.1em; border-radius: 0.75em 0.25em; overflow: hidden; box-shadow: inset 0 0 0 0.09em rgba(214, 170, 100, 0.45); background: rgba(0, 0, 0, 0.35); }
+.as-new { margin: 0 !important; background: linear-gradient(90deg, #0f7a4e, #0d3b29 62%, #14231c); box-shadow: inset 0 0 0 0.1em #c8994f; animation: as-in 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) 1.6s both; }
+.as-new > i { background: #c8994f; color: #1a1006; }
+.as-new small { color: #bfe9d3; }
+.as-new::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 62%); animation: as-shine 0.8s ease-out 2.4s both; }
+.as-new .zk-price { font-size: 1.12em; color: #fff; }
+.as-new .zk-price svg { width: 1.5em; height: 1.5em; }
+@keyframes as-full { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: none; } }
+@keyframes as-in { from { transform: translateX(-104%); } to { transform: none; } }
+@keyframes as-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
-  .ad-order *, .ad-era * { animation: none !important; }
+  .ad-order *, .ad-era *, .ad-slots * { animation: none !important; }
+  .as-new::after { display: none; }
   .er-names b:last-child { opacity: 1; }
 }
 @media (max-aspect-ratio: 1/1) {
   .ad-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
   .ad-art { grid-row: auto; height: calc(var(--vh100) * 0.28); min-height: 0; }
-  .ad-order ~ .ad-text, .ad-era ~ .ad-text { min-height: 0; }
+  .ad-order ~ .ad-text, .ad-era ~ .ad-text, .ad-slots ~ .ad-text { min-height: 0; }
 }
 
 /* Üretim menüsünde satış (2026-11-27): üret satırının altında −, adet kutusu, +, "Sat" (koyu; onay beklerken turuncu). Dokunma

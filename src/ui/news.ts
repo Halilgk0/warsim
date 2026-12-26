@@ -6,6 +6,7 @@ import { EN, L } from '../i18n';
 import { accountTier, markNewsSeen, newsSeenByAccount } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { SUPPORT_ON } from './support';
+import { TURTLES_ON } from './turtles';
 import { NEWS_EN } from './newsEn';
 import { type NewsItem, NEWS_TR, img } from './newsData';
 import { socialLinks } from './social';
@@ -13,9 +14,12 @@ import { XM_LIGHTS_HEAD } from './xmas';
 
 export type { NewsItem, NewsSection } from './newsData';
 
+/** Bu sitede görünen haberler: satın almayı anlatan haber Google Play uygulamasında yok (Play kuralı). */
+const SHOWN = NEWS_TR.filter((n) => !(n.web && IN_PLAY_APP));
+
 /** Geçerli dildeki haberler (İngilizcesi newsEn.ts'te; görsel ve tarih ortak). */
 export const NEWS: NewsItem[] = EN
-  ? NEWS_TR.map((n) => {
+  ? SHOWN.map((n) => {
     const t = NEWS_EN[n.id];
     if (!t) return n;
     return {
@@ -27,7 +31,7 @@ export const NEWS: NewsItem[] = EN
       images: n.images.map((g, i) => ({ src: t.files?.[i] ? img(t.files[i]) : g.src, caption: t.captions?.[i] ?? g.caption })),
     };
   })
-  : NEWS_TR;
+  : SHOWN;
 
 const MONTHS = EN
   ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -77,8 +81,8 @@ export class NewsView {
   private el = $('news');
   private current: string | null = null;
 
-  /** support: destekçi paketi penceresi, verilen seviye seçili (satın almayı anlatan bölümün düğmesi). */
-  constructor(support: (level: number) => void) {
+  /** Satın almayı anlatan bölümün düğmesi: support destekçi paketi penceresi (verilen seviye seçili), turtles kaplumbağa penceresi. */
+  constructor(support: (level: number) => void, turtles: () => void) {
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t === this.el) {
@@ -93,6 +97,9 @@ export class NewsView {
       else if (b.dataset.nw === 'support') {
         this.close();
         support(3);
+      } else if (b.dataset.nw === 'turtles') {
+        this.close();
+        turtles();
       }
     });
     this.el.addEventListener('keydown', (e) => {
@@ -154,12 +161,13 @@ export class NewsView {
     const buyBtn = SUPPORT_ON && tier < 3
       ? `<button class="primary news-buy" data-nw="support">${tier ? L('Seviyeni yükselt', 'Upgrade your level') : L('Destekçi ol', 'Become a supporter')}</button>`
       : '';
+    const turtleBtn = TURTLES_ON ? `<button class="primary news-buy" data-nw="turtles">${L('Kaplumbağalara bak', 'See the turtles')}</button>` : '';
     const sec = n.sections.filter((s) => !(s.buy && IN_PLAY_APP)).map((s) => `
       ${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}
       ${(s.text ?? []).map((p) => `<p>${esc(p)}</p>`).join('')}
       ${s.bullets ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
       ${s.links ? `<ul class="news-links">${s.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a></li>`).join('')}</ul>` : ''}
-      ${s.buy ? buyBtn : ''}
+      ${s.buy === 'turtles' ? turtleBtn : s.buy ? buyBtn : ''}
       ${s.video ? `<figure class="news-video"><video src="${s.video.src}" poster="${s.video.poster}" playsinline controls preload="metadata"></video><figcaption>${esc(s.video.caption)}</figcaption></figure>` : ''}`).join('');
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
     return `<div class="news-head"><button class="news-back" data-nw="back">‹ ${L('Haberler', 'News')}</button><button class="icon" data-nw="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>${XM_LIGHTS_HEAD}</div>

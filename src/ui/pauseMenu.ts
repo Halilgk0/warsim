@@ -69,6 +69,15 @@ export class PauseMenu {
     this.render();
   }
 
+  /** Kayıtlar, kiralama kutusu görünür (kayıt yeri tanıtımından, ads.ts). */
+  openSaves(): void {
+    this.open();
+    if (!this.isOpen) return;
+    this.view = 'saves';
+    this.render();
+    void this.saves.refresh(currentAccount()?.key ?? null).then(() => this.saves.showRent(this.el));
+  }
+
   /** resume: önceki hıza dön (ana menüye çıkarken ya da kayıt yüklenirken false). */
   close(resume = true): void {
     if (!this.isOpen) return;

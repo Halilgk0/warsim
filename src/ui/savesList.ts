@@ -190,6 +190,11 @@ export class SavesPanel {
       <small class="muted">${L('Aynı anda bir kiralık yer olur; yeni kiralama süreyi uzatır. Süre dolunca o yerdeki kayıt silinmez: açılır ama üstüne yazılmaz.', 'You can rent one slot at a time; renting again extends it. When it expires the save in it is not deleted: you can load it but not overwrite it.')}</small></div>`;
   }
 
+  /** Kiralama kutusunu görünür yere kaydır (liste çizildikten sonra). */
+  showRent(root: HTMLElement): void {
+    root.querySelector('.sv-rentbox')?.scrollIntoView({ block: 'nearest' });
+  }
+
   /** Kirala ya da uzat: sunucu kaplumbağayı düşer; yetmezse kaplumbağa mağazası açılır. */
   private async rent(item: TurtleItem): Promise<void> {
     if (this.renting || !this.confirmed(item)) return;

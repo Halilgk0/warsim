@@ -5,7 +5,8 @@
 // kapanır. Ücretsiz oyuncu 5. saniyeden sonra kapatabilir, destekçi hemen.
 // Ne zaman: maça girişte (harekât başlatılınca ya da kaydı açılınca), maçtan ana menüye çıkışta ve oyunda gerçek oynama süresiyle
 // 30 dakikada bir (2. seviye destekçide 45). 3. seviye destekçide ve erken erişim sunucusunda hiç yok. İlk 1 saatlik oyunda (yeni oyuncu) yok. Google Play
-// uygulamasında yalnız satın almaya yönlendirmeyenler (Play kuralı: uygulamada başka ödeme yoluna yönlendirilmez). Sandbox'ın iki
+// uygulamasında yalnız satın almaya yönlendirmeyenler (Play kuralı: uygulamada başka ödeme yoluna yönlendirilmez). Zümrüt Kaplumbağa ve kayıt
+// yeri kiralama tanıtımları yalnız kaplumbağanın satıldığı ana sitede. Sandbox'ın iki
 // tanıtımı orada da çıkar ama yalnız kimde açık olduğunu ve nereden oynandığını söyler (sandboxEnd). Öğreticide, senaryolarda ve
 // kayıt kipinde yok.
 // Süre kalıcı (`warsim.reklam`): oyunu kapatıp açınca sayaç kaldığı yerden sürer. Sayaç yalnız oyun akarken (harekâtta, hız > 0)
@@ -13,7 +14,7 @@
 // Pencere açıkken simülasyon durur (game.ts tick), ama hiçbir şey kapanmaz ya da sıfırlanmaz: planlayıcı, açık pencereler, seçim
 // ve seçilen oyun hızı olduğu gibi kalır; reklam yalnız üstte bir katmandır. Tuşlar, dokunuşlar ve geri tuşu reklamda kalır.
 
-import { accountTier, currentAccount } from '../persist';
+import { accountTier, currentAccount, saveSlotCount } from '../persist';
 import { QUESTS_ON } from '../questTracker';
 import { questView } from '../questStore';
 import { questMarksTitle, questsReady } from './quests';
@@ -26,10 +27,11 @@ import { START_MONEY } from '../sim/economy';
 import { START_ERAS, eraName } from '../sim/eras';
 import { EN, L } from '../i18n';
 import { EARLY } from '../edition';
-import { EARLY_ACCESS_TIER, SANDBOX_TIER, sandboxAccess } from '../net/shared';
+import { EARLY_ACCESS_TIER, SANDBOX_TIER, TURTLE_ITEMS, rentActive, sandboxAccess } from '../net/shared';
 import { SB_MONEY_MAX } from './sandboxMatch';
 import { eraTile } from './sandboxScene';
 import { SUPPORT_ON } from './support';
+import { TURTLES_ON, fmtTurtles, turtlePrice } from './turtles';
 
 /**
  * Reklam türleri (sıra döngüsü). buy: satın almaya yönlendirir (Play uygulamasında gösterilmez).
@@ -39,23 +41,27 @@ import { SUPPORT_ON } from './support';
  * 2026-12-21 (kullanıcı kararı, kış yayını): radar ve soğuk hava kalktı (sandık yok, kış geldi); yerlerine günlük görev hatırlatıcısı
  * (quests) ve arkadaşlarla oyna (friends). Sıra uzunluğu aynı: kayıtlı sıra numarası (`warsim.reklam` next) geçerli kalır.
  * 2026-12-22 (kullanıcı isteği): bilgisayar uygulaması (desktop); yalnız bilgisayardaki tarayıcıda (desktopAd), sıra bir uzadı.
- * 2026-12-24 (kullanıcı isteği): uçaksavar araçları (vehicles, erken erişim); her cihazda ilk fırsatta bir kez öne geçer (FRESH), sonra sırasında.
+ * 2026-12-24 (kullanıcı isteği): uçaksavar araçları (vehicles, erken erişim); her cihazda ilk fırsatta bir kez öne geçti (FRESH), sonra sırasında.
+ * 2026-12-26 (kullanıcı isteği): yeni para birimi (turtles; öne geçen artık bu) ve kayıt yeri kiralama (slots). Satın almaya götürenler
+ * arka arkaya gelmesin diye sıra bir böyle bir öyle dizildi; Basic sandbox'ın iki tanıtımının arasında yine başka tanıtımlar var.
  */
 const KINDS = [
   { id: 'quests', buy: false },
   { id: 'support', buy: true },
   { id: 'friends', buy: false },
   { id: 'vehicles', buy: true },
-  { id: 'desktop', buy: false },
-  { id: 'order', buy: false },
   { id: 'feedback', buy: false },
+  { id: 'turtles', buy: true },
   { id: 'canyon', buy: false },
-  { id: 'era', buy: false },
+  { id: 'order', buy: false },
+  { id: 'desktop', buy: false },
+  { id: 'slots', buy: true },
   { id: 'encyclopedia', buy: false },
+  { id: 'era', buy: false },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'];
 /** Yeni tanıtım: bu cihazda daha çıkmadıysa sıradakinin önüne geçer (sıra yerinde kalır). */
-const FRESH: Kind = 'vehicles';
+const FRESH: Kind = 'turtles';
 
 /** Oyunun reklama verdikleri. */
 export interface AdHooks {
@@ -64,6 +70,12 @@ export interface AdHooks {
   feedback(): void;
   /** Günlük görevler penceresi (misafire giriş orada). */
   quests(): void;
+  /** Zümrüt Kaplumbağa penceresi (misafire giriş orada). */
+  turtles(): void;
+  /** Kayıt listesi, kiralama kutusu görünür. */
+  saves(): void;
+  /** Kayıt listesi şu an açılabilir mi (çok oyunculu oyunda yok). */
+  hasSaves(): boolean;
 }
 
 const KEY = 'warsim.reklam';
@@ -206,7 +218,7 @@ export class AdBox {
     // (görevler yalnız görevlerin açık olduğu sitede)
     const skip = (k: (typeof KINDS)[number]) =>
       (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd())
-      || (k.id === 'vehicles' && !SUPPORT_ON);
+      || (k.id === 'vehicles' && !SUPPORT_ON) || (k.id === 'turtles' && !TURTLES_ON) || (k.id === 'slots' && !this.slotsAd());
     for (let n = 0; n < KINDS.length && skip(KINDS[i]); n++) i = (i + 1) % KINDS.length;
     const fresh = this.state.fresh !== FRESH && !skip(KINDS.find((k) => k.id === FRESH)!);
     if (!fresh) this.state.next = i + 1;
@@ -270,6 +282,8 @@ export class AdBox {
     if (kind === 'vehicles') {
       return { html: this.vehicles(), label: tier() ? L('Seviyeni yükselt', 'Upgrade your level') : buy, run: () => this.hooks.support(EARLY_ACCESS_TIER) };
     }
+    if (kind === 'turtles') return { html: this.turtles(), label: L('Kaplumbağalara bak', 'See the turtles'), run: () => this.hooks.turtles() };
+    if (kind === 'slots') return { html: this.slots(), label: L('Kayıt yeri kirala', 'Rent a save slot'), run: () => this.hooks.saves() };
     if (kind === 'desktop') {
       const url = `${import.meta.env.BASE_URL}indir/`;
       return { html: this.desktop(), label: L('İndirme sayfasını aç', 'Open the download page'), run: () => window.open(url, '_blank', 'noopener') };
@@ -398,6 +412,64 @@ export class AdBox {
           <li>${L('Sırada İngiltere ve Japonya’nın araçları var', 'British and Japanese vehicles are next')}</li>
         </ul>
         <p class="ad-open">${badgeSvg(3, '1.9em')}<span>${L('Erken erişim <b>3. seviye</b> destekçilere açık. Tek seferlik ödeme.', 'Early access is open to <b>level 3</b> supporters. One-time payment.')}</span></p>
+      </div>`;
+  }
+
+  /**
+   * Yeni para birimi (2026-12-26, kullanıcı isteği): Zümrüt Kaplumbağa ve şu an onunla yapılabilenler. Görsel oyunun kendi simgesinin
+   * Blender'da kurulmuş hâli (tools/blender/kaplumbaga.py). Düğme kaplumbağa penceresini açar.
+   */
+  private turtles(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-kaplumbaga.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Yeni para birimi', 'New currency')}</span></div>
+      <div class="ad-text">
+        <h2>${L('Zümrüt Kaplumbağa geldi', 'The Emerald Turtle has landed')}</h2>
+        <p class="ad-lead">${L(
+          'Oyunun yeni para birimi. Kaplumbağayla hangar anahtarı alır ya da kendine ek kayıt yeri kiralarsın.',
+          'It is the game’s new currency. Spend turtles on hangar keys or rent an extra save slot.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L(`Hangar anahtarı ${fmtTurtles(TURTLE_ITEMS.key.turtles)} kaplumbağa: anahtarla günlük mağazadan görünüm alırsın`, `A hangar key costs ${fmtTurtles(TURTLE_ITEMS.key.turtles)} turtles, and keys buy looks in the daily shop`)}</li>
+          <li>${L(`Ek kayıt yeri haftalık ${fmtTurtles(TURTLE_ITEMS.slot7.turtles)} kaplumbağa`, `An extra save slot costs ${fmtTurtles(TURTLE_ITEMS.slot7.turtles)} turtles a week`)}</li>
+          <li>${L('Savaşta üstünlük vermez, süresi dolmaz', 'No advantage in battle, and turtles never expire')}</li>
+        </ul>
+      </div>`;
+  }
+
+  /** Kiralama tanıtımı kime: kayıtları olan (hesaplı), kiralık yeri sürmeyen oyuncuya; kayıt listesi açılabiliyorsa. */
+  private slotsAd(): boolean {
+    const acc = currentAccount();
+    return TURTLES_ON && !!acc && !rentActive(acc.rentUntil) && this.hooks.hasSaves();
+  }
+
+  /**
+   * Ek kayıt yeri kiralama (2026-12-26, kullanıcı isteği). Görselde oyuncunun son iki kayıt yeri dolu, altına kiralık yer oturur
+   * (3,2 sn'de biter: ücretsiz oyuncu 5. saniyede kapatabilir). Düğme kayıt listesini açar: kiralama orada (savesList.ts rentBox).
+   */
+  private slots(): string {
+    const img = `${import.meta.env.BASE_URL}acilis/${1 + Math.floor(Math.random() * 7)}.webp`;
+    const n = saveSlotCount();
+    const row = (no: number, name: string, info: string, k: number) =>
+      `<p class="as-row" style="--k:${k}"><i>${no}</i><span><b>${name}</b><small>${info}</small></span><em>${L('Dolu', 'Full')}</em></p>`;
+    return `<div class="ad-art ad-slots" style="background-image:url('${img}')"><span class="ad-tag">${L('Kayıt yerleri', 'Save slots')}</span><div class="as-rack">
+        ${row(n - 1, L('Anakara', 'Mainland'), L('14. gün', 'Day 14'), 0)}
+        ${row(n, L('Kanyonlar', 'Canyonlands'), L('6. gün', 'Day 6'), 1)}
+        <div class="as-bay"><p class="as-row as-new"><i>${n + 1}</i><span><b>${L('Kiralık yer', 'Rented slot')}</b><small>${L('1 hafta', '1 week')}</small></span>${turtlePrice(TURTLE_ITEMS.slot7.turtles, 22)}</p></div>
+      </div></div>
+      <div class="ad-text">
+        <h2>${L('Kayıt yeri sıkıntısı mı çekiyorsun?', 'Running out of save slots?')}</h2>
+        <p class="ad-lead">${L(
+          'Zümrüt Kaplumbağayla bir kayıt yeri daha kirala. Yeni bir harekâta başlamak için eskisini silmene gerek kalmaz.',
+          'Rent one more save slot with Emerald Turtles. You won’t have to delete an old campaign to start a new one.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L(
+    `1 hafta ${fmtTurtles(TURTLE_ITEMS.slot7.turtles)}, 2 hafta ${fmtTurtles(TURTLE_ITEMS.slot14.turtles)}, 1 ay ${fmtTurtles(TURTLE_ITEMS.slot30.turtles)} kaplumbağa`,
+    `1 week ${fmtTurtles(TURTLE_ITEMS.slot7.turtles)}, 2 weeks ${fmtTurtles(TURTLE_ITEMS.slot14.turtles)}, 1 month ${fmtTurtles(TURTLE_ITEMS.slot30.turtles)} turtles`,
+  )}</li>
+          <li>${L('İstediğin zaman uzatırsın', 'Extend it whenever you like')}</li>
+          <li>${L('Süre dolunca kaydın silinmez: açılır, yalnız üstüne yazılmaz', 'When it ends your save is kept: you can load it, just not overwrite it')}</li>
+        </ul>
       </div>`;
   }
 

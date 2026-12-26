@@ -234,6 +234,8 @@ export class MainMenu {
   constructor(private readonly game: Game) {
     // Başlangıç yeri havuzu her sayfa açılışında başka (havuzun kendisi tohumlu: dilimlense de aynı kurulur)
     setStartSiteSalt(freshSeed());
+    window.addEventListener('resize', () => { if (this.isOpen) this.fitTop(); });
+    void document.fonts?.ready.then(() => { if (this.isOpen) this.fitTop(); });
     if (EARLY) document.title = `WarSimBox · ${L('Erken erişim', 'Early access')}`;
     // Oyuna girerken tam ekran (tıklama anında istenmeli)
     this.saves = new SavesPanel((id) => {
@@ -1040,13 +1042,13 @@ export class MainMenu {
     if (near) near.outerHTML = this.nearHtml();
   }
 
-  /** Kayıtlar sekmesi (fazla kayıt ve yer uyarılarından). */
-  openSaves(): void {
+  /** Kayıtlar sekmesi (fazla kayıt ve yer uyarılarından; rent: kiralama tanıtımından, kiralama kutusu görünür). */
+  openSaves(rent = false): void {
     const acc = currentAccount();
     if (!acc) return;
     this.tab = 'saves';
     this.render();
-    void this.saves.refresh(acc.key);
+    void this.saves.refresh(acc.key).then(() => rent && this.saves.showRent(this.el));
     if (MULTI_ON) void this.rooms.refresh(acc.key);
   }
 
@@ -1347,6 +1349,19 @@ export class MainMenu {
   /** Test pilotu indiriminin bittiği an ana menü yeniden çizilir (düğmedeki indirim işareti kalkar). */
   private dealTimer = 0;
 
+  /**
+   * Üst çubuk tek satırda kalsın (2026-12-26: kaplumbağa düğmesiyle 1366 px'te İngilizcede düğmeler iki satıra kırılıyordu): sığmazsa adım
+   * adım kısalır (style.css fit1–fit4: tam ekran, öğretici/arkadaşlar/indir yalnız simge, ansiklopedi, destekçi paketi yalnız simge).
+   */
+  private fitTop(): void {
+    const acc = this.el.querySelector<HTMLElement>('.mm-acc');
+    if (!acc) return;
+    acc.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
+    acc.classList.add('fitting');
+    for (let i = 1; i <= 4 && acc.scrollWidth > acc.clientWidth + 1; i++) acc.classList.add(`fit${i}`);
+    acc.classList.remove('fitting');
+  }
+
   render(): void {
     if (!this.isOpen) return;
     // Pencere açıkken seviye kalktıysa (oturum başka yerde kapandı, iade) pencere kapanır
@@ -1521,6 +1536,7 @@ export class MainMenu {
     // Yılbaşı süsü (erken erişim): örtünün üstünde, kartların arkasında kar
     this.drawnTab = this.tab;
     if (keepScroll) { const c = this.el.querySelector<HTMLElement>('.mm-card'); if (c) c.scrollTop = keepScroll; }
+    this.fitTop();
     attachSnow(this.el, this.el.querySelector('.mm-veil')?.nextSibling ?? null);
     syncNewsMarks();
     if (EARLY && !this.gated()) this.earlyWelcome(false);

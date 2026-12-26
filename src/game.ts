@@ -194,8 +194,11 @@ export class Game {
     support: (level) => this.support.open(level),
     feedback: () => this.feedback.open(),
     quests: () => this.questBox.open(this.mode !== 'menu'),
+    turtles: () => this.turtles.open(),
+    saves: () => (this.mode === 'menu' ? this.menu.openSaves(true) : this.pause.openSaves()),
+    hasSaves: () => !this.session,
   });
-  readonly news = new NewsView((level) => this.support.open(level));
+  readonly news = new NewsView((level) => this.support.open(level), () => this.turtles.open());
   /** Özelleştirme: yılbaşı görünümleri (erken erişim, ana menüden; ui/customize.ts). */
   readonly customize = new CustomizeBox();
   /** Günlük mağaza (ana menüden; ui/shop.ts). */
