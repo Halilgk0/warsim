@@ -252,6 +252,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'ar234') return 1.6;
   if (spec.id === 'ar234c3') return 1.45;
   if (spec.id === 'b57b') return 1.6;
+  // B-66B: çizimde gövdenin en kalın yerinin ekseni yerden 2,2 m
+  if (spec.id === 'b66b') return 2.2;
   // Tu-14: çizimde gövde ekseni yerden 2,16 m (tekerlek 1150 mm)
   if (spec.id === 'tu14') return 2.16;
   if (spec.id === 'canberra') return 1.6;

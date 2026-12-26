@@ -867,6 +867,15 @@ export const NATION_NODES: NationNode[] = [
     effect: L('ABD avcıları: arka görüş +%10', 'US fighters: rear awareness +10%'),
     fx: { apply: (m) => { m.rearViewAdd += 0.1; }, applies: fighter },
   }),
+  // B-66B'nin bombalama radarı (2026-12-26): Oboe düğümü gibi yalnız yatay bombardıman hatası
+  node({
+    id: 'us_k5', nation: 'us', era: 4, cat: 'nisan', time: 260, requires: ['bombsight2', 'j_axial'],
+    name: L('K-5 radarlı bombalama sistemi', 'K-5 radar bombing system'),
+    desc: L('B-66B’nin siyah burnunun içindeki radar ile bombalama bilgisayarı birlikte çalışır: hedef bulutun altında kalsa da, gece görünmese de radar ekranında seçilir; bilgisayar hızı ve rüzgârı hesaba katıp bırakma anını bulur.',
+      'The radar inside the B-66B’s black nose works together with a bombing computer: the target is picked out on the radar scope even under cloud or in the dark, and the computer allows for speed and wind to find the moment of release.'),
+    effect: L('B-66B: yatay bombardıman hatası −%20', 'B-66B: level-bombing error −20%'),
+    fx: { apply: (m) => { m.bombsightMul *= 0.8; }, applies: (s) => s.id === 'b66b' },
+  }),
   node({
     id: 'de_jumo', nation: 'de', era: 2, cat: 'motor', time: 120, requires: ['m_v12'],
     name: L('Junkers Jumo 211J ve 213', 'Junkers Jumo 211J and 213'),
