@@ -468,18 +468,22 @@ if SAKLI:
         n_ += m_
     KARO_TXO = float(SAKLI['txo'][0])
 elif KARO:
-    # Doku pikselinin yüzeydeki boyu bütün uçaktan (karodan karoya çizgi kalınlığı değişmesin): UV alanıyla ağırlıklı ortanca
-    dn_ = []
-    for o in objs:
-        uv_ = o.data.uv_layers.active.data
-        for p_ in o.data.polygons:
-            a_, b_, c_ = (uv_[i_].uv for i_ in p_.loop_indices)
-            al_ = abs((b_[0] - a_[0]) * (c_[1] - a_[1]) - (c_[0] - a_[0]) * (b_[1] - a_[1])) / 2
-            if al_ > 0 and p_.area > 0:
-                dn_.append((math.sqrt(p_.area / al_) / 4096, al_))
-    dn_.sort()
-    yar_ = np.cumsum([v_[1] for v_ in dn_])
-    KARO_TXO = dn_[int(np.searchsorted(yar_, yar_[-1] / 2))][0]
+    def karo_txo():
+        # Doku pikselinin yüzeydeki boyu bütün uçaktan (karodan karoya çizgi kalınlığı değişmesin): UV alanıyla ağırlıklı ortanca.
+        # İşlevin içinde: genel adlar uçağın reçetesindeki aynı adlı işlevi eziyordu (ozel, OZEL; F8U-2'nin c_'si)
+        dn = []
+        for o in objs:
+            uv = o.data.uv_layers.active.data
+            for p in o.data.polygons:
+                a, b, c = (uv[i].uv for i in p.loop_indices)
+                al = abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+                if al > 0 and p.area > 0:
+                    dn.append((math.sqrt(p.area / al) / 4096, al))
+        dn.sort()
+        yar = np.cumsum([v[1] for v in dn])
+        return dn[int(np.searchsorted(yar, yar[-1] / 2))][0]
+
+    KARO_TXO = karo_txo()
     m_ = PAY / TEX
     for o in objs:
         for d in o.data.uv_layers.active.data:

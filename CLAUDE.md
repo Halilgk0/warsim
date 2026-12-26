@@ -689,9 +689,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         zemini `groundBake.ts`'ten okunur; ek çizim yok; Yüksek ve üstü, yalnız oyun sahnesi çizilirken açık: `setSkinGround`).
       - Uçağın kendi üstüne ve yere düşen gölgesi `selfShadow.ts` (bütün uçaklar; Güneş gölgesi açıkken, ekranda en büyük 4 uçak, her kare).
         Örnekleyiciye hep bir derinlik dokusu bağlı olmalı (`EMPTY`), yoksa WebGL uçağı hiç çizmez.
+      - F8U-2 (2026-12-26): aynı reçetenin boyalı gövde sürümü, `ozel_f8u.py`. Gövde parlak gri ve beyaz boya, metal değil: sac ve perçin aynı, metal yalnız
+        dökülmelerde (karın yüzgeci, kapak kenarı, menteşe) ve ısınmış kuyruk halkasında. Dikiş kiri parça parça: boydan boya aynı koyulukta dikiş 30 m'den
+        fıçı çemberi gibi duruyordu. `SKIN_FINE`'ın parlak boya kolu (`SKIN_GLOSS`): uzakta keskinleştirme 0,25 (metalde 0,8), armanın mavisi donuk (akşam
+        göğünü yansıtıp kahverengi oluyordu), yerden gelen ışık grileşir ama gece kapanır (`HAZE`; gece uçağı kahverengi yapıyordu).
+        AN/ALE-29 flare ve chaff atıcıları karnın altında art arda iki kutu (30'ar yuva), yalnız boya ve normal haritası; tam yeri bulunamadı, yaklaşık.
     - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
       uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
-      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`, `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
+      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
         değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.

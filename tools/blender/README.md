@@ -103,7 +103,8 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   Bir pişirme 7–16 dk, her biri 3–7 GB bellek: 32 GB'ta beşten fazlasını çalıştırma (2026-12-19'da 99 tür ~4,5 saat).
 - Göz denetimi: `node tools/ucak/yakin.mjs <klasör> [tür ...]` (yakın çekim paftası) ve `--karsilastir <önce> <sonra> <çıktı>`.
 - Uçağa özel reçete (`STYLES` `'ozel'`): `ozel_<ad>.py`, `doku.py`'nin değişkenleriyle adım adım çalışır (uv, bolge, dikis, boya, parlaklik).
-  En ayrıntılısı `ozel_f100.py` (2026-12-26: kıvrık dikiş kenarı, perçin çukuru, ton kolonları, dikiş kiri, ısınmış arka gövde).
+  En ayrıntılısı `ozel_f100.py` (2026-12-26: kıvrık dikiş kenarı, perçin çukuru, ton kolonları, dikiş kiri, ısınmış arka gövde); parlak boyalı
+  uçakta örneği `ozel_f8u.py` (dökülen boya, parça parça dikiş kiri, aşınmış arma ve yazı).
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
   `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
 - 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle
