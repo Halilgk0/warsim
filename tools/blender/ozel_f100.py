@@ -600,6 +600,7 @@ if ADIM == 'boya':
     slat2 = down(((pid == 5) & (ax > 1.35) & (np.abs(y - wy_) < 0.2)).astype(np.float32)) > 0.5
     knt = wg2 | slat2
     fren2, tkp2 = down(F1_FREN.astype(np.float32)) > 0.5, down(F1_TKP.astype(np.float32)) > 0.5
+    gvf = gov | fren2  # karındaki hava freni gövdeyle birlikte kirlenir, yoksa altta tertemiz bir levha gibi duruyor
     sirt, kok, yaz_, alt_ = (f1_cizgi(D2, p) for p in (F1_SIRT, F1_KOK, F1_YAZI, F1_ALT))
     kn_ = lambda v, a, b, s=0.006: np.clip((v - a) / s + 0.5, 0, 1) * np.clip((b - v) / s + 0.5, 0, 1)
     kr_ = lambda m, c: col * (1 - m[..., None]) + c * m[..., None]
@@ -875,7 +876,7 @@ if ADIM == 'boya':
     lek = np.clip((fbm(x2 * 1.9 + 8, y2 * 1.9, z2 * 1.9, 3) - 0.3) / 0.35, 0, 1)
     KAH = lin(0x4A4136)
     boyali = np.clip(BOYA2, 0, 1)
-    col = kr_(np.clip(hal * 1.3, 0, 1) * (0.2 + 0.4 * lek) * (gov * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
+    col = kr_(np.clip(hal * 1.3, 0, 1) * (0.2 + 0.4 * lek) * (gvf * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
     col = kr_(np.clip(phl * 1.6, 0, 1) * (0.32 + 0.22 * lek) * cov2 * (1 - 0.4 * boyali) * (1 - 0.6 * fin2), KAH * 1.3)
     col = kr_(dk * (0.44 + 0.34 * lek) * cov2, KAH * 0.9)
     ab = knt | tp2 | tkp2
@@ -904,7 +905,7 @@ if ADIM == 'boya':
     sm = sm * np.clip((fbm(x2 * 2.6 + 9, y2 * 1.7, D2 * 3.1, 4) - 0.42) / 0.22, 0, 1) * np.clip(0.35 + 0.9 * fbm(z2 * 26, y2 * 2.2, yan2 * 3 + 1, 3), 0, 1)
     col = kr_(sm * 0.56 * gov * (1 - 0.6 * boyali), lin(0x544A3E))
     # Yıkama ve silme: geniş, yumuşak koyu bulutlar altta
-    altm = gov * np.clip((-0.1 - y2) / 0.5, 0, 1)
+    altm = gvf * np.clip((-0.1 - y2) / 0.5, 0, 1)
     col = kr_(altm * (0.14 + 0.32 * np.clip((fbm(x2 * 1.4, y2 * 1.4, z2 * 0.5 + 6, 4) - 0.38) / 0.3, 0, 1)) * (1 - 0.6 * boyali), lin(0x5C564E))
     # Top olukları: önü parlak metal, arkaya ve üst kenara doğru kararır; dört M39'un isi ağızdan arkaya akar
     e_, t_, v_ = f1_oluk(D2, y2, ax2, nx2 * yan2, ny2)
@@ -925,7 +926,7 @@ if ADIM == 'boya':
     yan = np.maximum(yan, 0.7 * m * t_)
     # Karında yağ ve hidrolik izleri (takım yuvalarının ve hava freninin ardında), kanat altında yuvanın arkası
     ya = np.clip((fbm(x2 * 13, y2 * 13, z2 * 0.7, 3) - 0.44) / 0.2, 0, 1)
-    ym = gov * (ny2 < -0.45) * np.maximum.reduce([np.clip(1 - np.abs(D2 - d0 - 0.7) / 0.9, 0, 1) * np.exp(-(ax2 / w0) ** 2) for d0, w0 in ((4.65, 0.2), (6.7, 0.4), (8.8, 0.5), (10.2, 0.45), (11.6, 0.4))])
+    ym = gvf * (ny2 < -0.45) * np.maximum.reduce([np.clip(1 - np.abs(D2 - d0 - 0.7) / 0.9, 0, 1) * np.exp(-(ax2 / w0) ** 2) for d0, w0 in ((4.65, 0.2), (6.7, 0.4), (8.8, 0.5), (10.2, 0.45), (11.6, 0.4))])
     col = kr_(ym * ya * 0.6, lin(0x3A3026))
     ym = knt * (ny2 < -0.3) * kn_(ax2, 0.95, 1.95, 0.1) * np.clip((-0.86 - z2) / 0.05, 0, 1) * np.clip(1 - (-0.86 - z2) / 1.4, 0, 1)
     col = kr_(ym * ya * 0.3, lin(0x3A3026))

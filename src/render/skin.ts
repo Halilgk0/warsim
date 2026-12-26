@@ -235,6 +235,20 @@ const PARS = /* glsl */ `
 const COLOR = /* glsl */ `
   // Blender'da pişirilmiş boya (SKIN_BAKED_COLOR): doku rengi (map_fragment) burada saklanır, desen hesabının yerine geçer
   vec3 skBase = diffuseColor.rgb;
+  float skAoK = 0.65;
+  #if defined( SKIN_FINE ) && defined( SKIN_BAKED_COLOR )
+    // Oyunun olağan uzaklığında (30 m ve ötesi: piksel başına 1–12 cm) dikiş ve perçin küçültmede eriyordu, yeni boya eskisinden ayırt
+    // edilmiyordu. Boya bir kat keskin okunur, çizgilerin zeminden farkı artar. Ölçüldü (kamera sabit, uçak dönerken): kenar gücü +%25,
+    // titreşim aynı; daha fazlası titretiyor
+    vec3 skSoft = texture2D( map, vMapUv, 3.0 ).rgb;
+    {
+      float fp = length( fwidth( vSkP ) );
+      float uz = smoothstep( 0.008, 0.02, fp );
+      vec3 shp = texture2D( map, vMapUv, - 0.8 ).rgb;
+      skBase = max( shp + ( shp - skSoft ) * ( 0.8 * uz ), 0.3 * shp );
+      skAoK = mix( 0.65, 0.9, uz );
+    }
+  #endif
   vec3 skP = vSkP;
   // Dönel gövdelerde köşe sarımı ve normali içe dönük (çift yüzlü çizimde ışık yine doğru): görünen yüze göre düzelt
   vec3 skN = normalize( vSkN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
@@ -408,7 +422,7 @@ const COLOR = /* glsl */ `
     c *= skD.y;
     #if defined( SKIN_BAKED ) && defined( USE_AOMAP )
       // Dikiş kiri ve oyuklardaki gölge doğrudan renge de (AO yalnız dolaylı ışığı karartır)
-      c *= mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
+      c *= mix( 1.0, texture2D( aoMap, vAoMapUv ).r, skAoK );
     #endif
     #ifdef SKIN_METAL
       // Metal yalnız boyasız yerde: renkli burun ve parlama önleyici (dokuda koyu boya) boyadır; gümüş vernikli kumaş yarı metal
@@ -439,10 +453,13 @@ const COLOR = /* glsl */ `
 
     // Arma da levhanın üstündedir: dikişler, perçinler ve kir üzerinden okunur (eskiden dümdüz çıkartma gibi duruyordu)
     float skWear = 1.0;
-    #ifdef SKIN_FINE
-      vec3 soft = texture2D( map, vMapUv, 4.0 ).rgb;
+    float skWorn = 0.0;
+    #if defined( SKIN_FINE ) && defined( SKIN_BAKED_COLOR )
       const vec3 LW = vec3( 0.2126, 0.7152, 0.0722 );
-      skWear = clamp( ( dot( skBase, LW ) + 0.03 ) / ( dot( soft, LW ) + 0.03 ), 0.4, 1.12 ) * mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
+      float rt = ( dot( skBase, LW ) + 0.03 ) / ( dot( skSoft, LW ) + 0.03 );
+      skWear = clamp( rt, 0.4, 1.12 ) * mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
+      // Perçin başlarında armanın boyası aşınmıştır, metal görünür
+      skWorn = 0.85 * smoothstep( 1.12, 1.4, rt );
     #endif
     // Ulusal armalar: arma düzlemine izdüşüm; kanat armaları alt yüzde de
     for ( int i = 0; i < ${MAX_MARKS}; i++ ) {
@@ -474,6 +491,7 @@ const COLOR = /* glsl */ `
       float aa = max( fwidth( mq.x ), 0.002 ) * 1.2;
       vec4 ins = skInsignia( mq, mn.w, aa );
       ins.rgb *= skWear;
+      ins.a *= 1.0 - skWorn;
       c = mix( c, ins.rgb, ins.a );
       // Arma boyadır (metal uçakta da)
       skMetal *= 1.0 - ins.a;
@@ -494,7 +512,11 @@ const LIGHT = /* glsl */ `
   {
     float skA = skRough * skRough;
     // Uçak alüminyumu ayna değil: oksit ve ince çizikler ışığın bir kısmını yayar (donuk gümüş)
-    material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.8 * skMetal );
+    #ifdef SKIN_FINE
+      material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.9 * skMetal );
+    #else
+      material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.8 * skMetal );
+    #endif
     // Alüminyum dokudaki gümüş griden parlak yansıtır (renk yayılan ışıklı eski görünüşe göre seçilmişti)
     material.specularColor = mix( vec3( 0.04 ), min( diffuseColor.rgb * 1.45, vec3( 0.95 ) ), skMetal );
     material.specularShininess = clamp( 2.0 / ( skA * skA ) - 2.0, 1.0, 4096.0 );
@@ -634,7 +656,14 @@ const REFL_FN = /* glsl */ `
       if ( skGr.x < 0.5 ) ground *= 1.0 + ( cl - 0.5 ) * 0.5 * ck;
       else if ( R.y < w ) ground = skGround( R, a, dR );
     #endif
-    return mix( ground, sky, smoothstep( -w, w, R.y ) );
+    vec3 e = mix( ground, sky, smoothstep( -w, w, R.y ) );
+    #ifdef SKIN_FINE
+      // Metal çevresini kırarak gösterir: göğün o anki parlaklığına göre açık yer daha açık, koyu yer daha koyu (gece ve akşam aynı oran)
+      const vec3 EW = vec3( 0.3, 0.59, 0.11 );
+      float ep = 0.39 * dot( atmoHorizon + atmoZenith, EW );
+      e *= clamp( 1.05 * sqrt( dot( e, EW ) / ep + 0.04 ), 0.6, 1.45 );
+    #endif
+    return e;
   }
   // Yansımanın bakış açısına göre payı (Karis'in mobil yaklaşımı: Fresnel ve pürüzlülük)
   vec3 skEnvBRDF( vec3 f0, float r, float nv ) {
@@ -658,6 +687,11 @@ const WAVE = /* glsl */ `
   {
     float px = length( fwidth( skP ) );
     float fade = skF.z * ( 1.0 - smoothstep( 0.02, 0.07, px ) );
+    // Gövdenin dışındaki dik levha (kanat çiti, askı) küçük ve serttir: dalgalanmaz, perçininin çukuru da silik kalır; yoksa ufuk
+    // çizgisi üstünde kıvrım kıvrım, boncuk dizisi gibi yansır
+    float cit = smoothstep( 0.75, 0.92, abs( skN.x ) ) * step( 1.2, abs( skP.x ) );
+    normal = normalize( mix( normal, nonPerturbedNormal, 0.88 * cit ) );
+    fade *= 1.0 - cit;
     if ( fade > 0.0 ) {
       float f = ( skP.z - skF.y ) / skF.x;
       float cell = floor( f );

@@ -266,7 +266,7 @@ STYLES.update({
     'a4': dict(scheme='plain', top=0xBDBCB2, under=0xE4E4DE, demarc=-0.1, spec=0.5, frame=99, spars=(), rib=99, ozel='a4'),
     #
     # F-100D
-    'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100'),
+    'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100', chip=False),
     #
     # F8U-2
     'f8u': dict(scheme='plain', top=0xB7B5A9, under=0xDAD8CD, demarc=-0.1, spec=0.5, frame=99, spars=(), rib=99, ozel='f8u'),
@@ -1832,7 +1832,8 @@ walk = wing2 & ((y2 < YSPLIT) if META.get('WR2') else True) & (np.abs(x2) > WALK
 walk = walk * np.clip((fbm(x2 * 2.2 + 7, y2 * 2.2, z2 * 2.2, 2) - 0.48) / 0.18, 0, 1)
 lead = np.clip((nz2 - 0.85) / 0.12, 0, 1) * (wing2 | fin2) * (fbm(x2 * 2, y2 * 2, z2 * 2, 2) > 0.55)
 chip_m = np.maximum.reduce([walk * 0.5, lead * 0.3, (cav2 > 0.3) * (z2 > -1.4) * (fus2 | nac2) * 0.3])
-chip = (hi > 0.8 - 0.12 * chip_m) * (chip_m > 0) * ~fabric2
+# chip=False: boyasız uçakta dökülecek boya yoktur (parlak metalin üstünde koyu benek oluyordu)
+chip = (hi > 0.8 - 0.12 * chip_m) * (chip_m > 0) * ~fabric2 * ST.get('chip', True)
 col = np.where(chip[..., None], ALU * 0.62, col)
 if ST.get('wear'):
     # Yıpranmış servis boyası (wear: 0–1): levhalar ayrı solmuş, üst yüzde geniş solma lekeleri, panel dikişlerinde kir çizgisi;

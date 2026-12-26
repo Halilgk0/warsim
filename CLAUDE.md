@@ -643,7 +643,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
       - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı
-        izleri, kırık yazılar. Çizgi okunurluğu ölçülür (scratchpad `boya/ayrinti.py`: aynı kırpıkta ince ayrıntı ve bembeyaz piksel payı).
+        izleri, kırık yazılar. "Png" hissinin çoğu tertemiz arma ve yazılardandı: perçin başları armanın, yazının ve boyanın üstünde de parlar,
+        arma ve harfler sac kenarında aşınır (kullanıcının başvuru fotoğraflarındaki gibi). Kanatta çapraz ton lekesi yok.
+      - Görünüş oyunun gerçek uzaklığında ayarlanır: kamera tarayıcıda uçağa en çok 30 m yaklaşır (1080p'de piksel ~23 mm, 2K dokunun üç katı);
+        yakın plan resim yanıltır. `SKIN_FINE` uzakta dokuyu keskinleştirir (`uz`) ve metalin yansımasına karşıtlık verir (`skEnv` `ep`: göğün
+        parlaklığına oranla, gece ve alacakaranlık bozulmasın). Titreme uçak döndürülerek ölçüldü: artmadı.
       - Gölgelendirici `skin.ts` `SKIN_FINE` (yalnız `models.ts` `FINE_SKIN`'deki türler): sac dalgası, fırçalı parıltı, yakında parlama sınırı
         (dikiş parlamanın içinde kaybolmasın), armada yıpranma ve gerçek yer yansıması (`skGround`: yansıyan ışının indiği yerin boyanmış
         zemini `groundBake.ts`'ten okunur; ek çizim yok; Yüksek ve üstü, yalnız oyun sahnesi çizilirken açık: `setSkinGround`).
@@ -656,6 +660,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
       - Uçak gölgesi iki kat keskin (`SelfShadows.setTile` 2048).
+      - Kamera uçağa boyuna göre yaklaşır (`gameRenderer.ts` `closest`, `camera.ts` `followMin`): F-100D 10,7 m, B-17E 20 m; tarayıcıda 30 m (`NEAREST`).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
