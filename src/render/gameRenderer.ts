@@ -1904,11 +1904,11 @@ export class GameRenderer {
         _noz.mach = ac.speed / soundSpeed(ac.pos.y);
         _noz.sigma = sigma(ac.pos.y);
         _noz.time = w.time;
-        _noz.night = this.atmosphere.night;
+        _noz.night = this.atmosphere.dim;
         _noz.veil = _noz.flame > 0 ? this.clouds.veil(v.ip) : 1;
         v.model.rig.group.visible = !v.broken?.has('tail');
         v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
-        // Gece alevin ışığı piste vurur
+        // Alacakaranlıkta ve gece alevin ışığı piste vurur
         if (_noz.night > 0.05 && v.root.visible && !v.broken && ac.pos.y - g < 40 && m.effects) this.burnerGlow.add(v.model.rig, v.root, g + RUNWAY_TOP, _noz.night);
       }
       if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {

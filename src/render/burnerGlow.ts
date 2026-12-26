@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { linkAtmosphere } from './atmosphere';
 import { additiveNoGlow } from './bloom';
-import { nearer } from './depthShift';
+import { nearerWide } from './depthShift';
 import { FOG_FADE } from './lamps';
 import type { NozzleRig } from './nozzle';
 
@@ -24,7 +24,7 @@ export class BurnerGlow {
   private n = 0;
 
   constructor() {
-    const geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(2, 2, 6, 1).rotateX(-Math.PI / 2);
     // glowP: alevin yerden yüksekliği, alevin yarı boyu, parlaklık, havuzun yarıçapı (m)
     this.attr = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('glowP', this.attr);
@@ -34,8 +34,8 @@ export class BurnerGlow {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 glowP;\nvarying vec4 vGlow;\nvarying vec2 vAt;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glowP;\nvAt = position.xz * vec2( glowP.w, glowP.w + glowP.y );')
-        // Derinlikte biraz öne alınır: pistin kenarındaki kar ve otlar da aydınlanır
-        .replace(...nearer('1.3'));
+        // Derinlikte biraz öne alınır, uçaktan yana uzaklaştıkça daha çok: pistin kenarındaki yüksek kar da aydınlanır, tekerlekler örtülmez
+        .replace(...nearerWide('1.3 + 5.0 * smoothstep( 0.25, 0.7, abs( position.x ) )', '( projectionMatrix * modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).w'));
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vGlow;\nvarying vec2 vAt;')
         .replace('#include <color_fragment>', /* glsl */ `
@@ -62,7 +62,7 @@ export class BurnerGlow {
     this.n = 0;
   }
 
-  /** root: uçağın kökü (yer, duruş, büyütme); ground: altındaki yüzeyin kotu; night: 0 gündüz, 1 gece. */
+  /** root: uçağın kökü (yer, duruş, büyütme); ground: altındaki yüzeyin kotu; night: 0 gündüz, 1 gece (atmosphere.ts dim). */
   add(rig: NozzleRig, root: THREE.Object3D, ground: number, night: number): void {
     const { at, len, k } = rig.light;
     if (this.n >= MAX || k < 0.02) return;

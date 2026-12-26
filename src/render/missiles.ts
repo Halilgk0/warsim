@@ -484,7 +484,7 @@ export class MissileViews {
   }
 
   private newJet(): FlameJet {
-    const j = new FlameJet(0.15, this.jets.length * 0.43 + 0.2, true);
+    const j = new FlameJet(0.15, this.jets.length * 0.43 + 0.2, 'rocket');
     this.group.add(j.mesh);
     return j;
   }
