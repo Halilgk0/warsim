@@ -19589,7 +19589,7 @@ function cruBody(H: CruHull): Geo[] {
         return [...p, v.x, v.y, v.z];
       }), (p) => {
         const d = Math.min(1, Math.max(0, (zm + L - p.z) / L));
-        const c = new THREE.Color(0x77756d).lerp(new THREE.Color(0x0b0b0b), THREE.MathUtils.smoothstep(d, 0.05, 0.62));
+        const c = new THREE.Color(0xaeaca3).lerp(new THREE.Color(0x0b0b0b), THREE.MathUtils.smoothstep(d, 0.12, 0.86));
         return c.getHex();
       }, 0.1));
       // Namlunun ağzı: dipte çelik halka
@@ -20419,8 +20419,8 @@ function cruFittings(H: CruHull): Geo[] {
   if (!D) return out;
 
   // Burnun yanında dört panjur, sırtın arkasında ikişer ince ızgara
-  const slot = (at: (t: number, dz: number) => CruV, w: number) => cruTint(cruGrid(3, 1, (i, j) => at(i / 3, j ? w / 2 : -w / 2)), 0x171716, 0);
-  for (let k = 0; k < 4; k++) out.push(...both(slot((t, dz) => H.at(8.118 - k * 0.063 - 0.022 * t + dz, 0.362 + 0.138 * t, 0.0022), 0.018)));
+  const slot = (at: (t: number, dz: number) => CruV, w: number) => cruTint(cruGrid(3, 1, (i, j) => at(i / 3, j ? w / 2 : -w / 2)), 0x2a2824, 0);
+  for (let k = 0; k < 4; k++) out.push(...both(slot((t, dz) => H.at(8.118 - k * 0.063 - 0.022 * t + dz, 0.362 + 0.138 * t, 0.0022), 0.01)));
   for (let k = 0; k < 3; k++) out.push(...both(slot((t, dz) => H.v(-2.195 - k * 0.048 + dz, H.aX(-2.24, 0.123 + 0.277 * t, true), 0.0022), 0.016), slot((t, dz) => H.v(-1.822 - k * 0.032 + dz, H.aX(-1.85, 0.572 + 0.05 * t, true), 0.0022), 0.012)));
   // Kuyruğun iki yanında yuvarlak, basamaklı kapak
   for (const s of [1, -1]) {

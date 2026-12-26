@@ -245,7 +245,13 @@ const COLOR = /* glsl */ `
       float fp = length( fwidth( vSkP ) );
       float uz = smoothstep( 0.008, 0.02, fp );
       vec3 shp = texture2D( map, vMapUv, - 0.8 ).rgb;
-      skBase = max( shp + ( shp - skSoft ) * ( 0.8 * uz ), 0.3 * shp );
+      #ifdef SKIN_GLOSS
+        // Açık boyada çizgiler zaten koyu okunur: metaldeki güçte uçak uzaktan kalemle çizilmiş gibi duruyordu
+        const float kes = 0.25;
+      #else
+        const float kes = 0.8;
+      #endif
+      skBase = max( shp + ( shp - skSoft ) * ( kes * uz ), 0.3 * shp );
       skAoK = mix( 0.65, 0.9, uz );
     }
   #endif
@@ -738,7 +744,7 @@ const HAZE = /* glsl */ `
   {
     vec3 al = max( material.diffuseColor, vec3( 0.004 ) );
     vec3 ir = reflectedLight.indirectDiffuse / al;
-    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.72 );
+    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.85 );
   }
   #endif
 `;
