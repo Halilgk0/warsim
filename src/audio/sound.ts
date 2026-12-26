@@ -36,14 +36,14 @@ const GROUPS = {
   eng_merlin_lo: ['eng_merlin_lo'], eng_merlin_hi: ['eng_merlin_hi'], eng_db_lo: ['eng_db_lo'], eng_db_hi: ['eng_db_hi'],
   eng_rbig_lo: ['eng_rbig_lo'], eng_rbig_hi: ['eng_rbig_hi'], eng_rsmall_lo: ['eng_rsmall_lo'], eng_rsmall_hi: ['eng_rsmall_hi'],
   eng_jcf_lo: ['eng_jcf_lo'], eng_jcf_hi: ['eng_jcf_hi'], eng_jax0_lo: ['eng_jax0_lo'], eng_jax0_hi: ['eng_jax0_hi'],
-  eng_jax_lo: ['eng_jax_lo'], eng_jax_hi: ['eng_jax_hi'], eng_bomber4: ['eng_bomber4'], airflow: ['airflow'],
+  eng_jax_lo: ['eng_jax_lo'], eng_jax_hi: ['eng_jax_hi'], eng_jab_lo: ['eng_jab_lo'], eng_jab_hi: ['eng_jab_hi'], eng_bomber4: ['eng_bomber4'], airflow: ['airflow'],
   whiz: ['whiz1', 'whiz2', 'whiz3', 'whiz4'], hit_metal: ['hit_metal'],
   amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
   amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
   // İkinci nesil jetler (2026-12-25): art yakıcının gürlemesi ve ateşlenmesi, art yakıcılı geçiş, ses patlaması (uzaktan üç çeşit;
-  // yakından geçen jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi ve yakından geçişi
+  // yakından geçen jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi (üç çeşit) ve yakından geçişi
   eng_ab: ['eng_ab'], ab_light: ['ab_light'], fly_ab: ['fly_ab1', 'fly_ab2', 'fly_ab3'],
-  boom: ['boom1', 'boom2', 'boom3'], boom_near: ['boom_near'], missile: ['missile'], missile_by: ['missile_by'],
+  boom: ['boom1', 'boom2', 'boom3'], boom_near: ['boom_near'], missile: ['missile1', 'missile2', 'missile3'], missile_by: ['missile_by'],
   // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve iki takım koşum çıngırağı (bankalar), ho ho ho (beş çeşit)
   // ve seyrek "Ho ho ho, Merry Christmas!"
   hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], sleigh_jingle: ['sleigh_jingle'],
@@ -94,7 +94,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   gb_mg: 1, gb_hmg: 1, gb_c20: 1, gb_c30: 1, gb_c37: 1, gf_mg: 1, gf_hmg: 1, gf_c20: 1, gf_c30: 1, gf_c37: 1,
   gt_mg: 0.6, gt_can: 0.7,
   eng_merlin_lo: 1, eng_merlin_hi: 1, eng_db_lo: 1, eng_db_hi: 1, eng_rbig_lo: 1, eng_rbig_hi: 1, eng_rsmall_lo: 1, eng_rsmall_hi: 1,
-  eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_bomber4: 1, airflow: 0.8,
+  eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_jab_lo: 1, eng_jab_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
   eng_ab: 1, ab_light: 0.9, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
@@ -165,6 +165,16 @@ type AudioCtor = typeof AudioContext;
 /** Bankadan rastgele bir ses (bankası yoksa null). */
 const pick = <T>(list: readonly T[] | undefined): T | null => (list?.length ? list[Math.floor(Math.random() * list.length)] : null);
 
+/** Ana çıkışın yumuşak sınırı (WaveShaper eğrisi, giriş yarıya indirilmiş): |x| ≤ 0,8 aynen, üstü tanh ile 1'e yaklaşır. */
+function limitCurve(): Float32Array<ArrayBuffer> {
+  const n = 4097, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 4 - 2, a = Math.abs(x);
+    c[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+  }
+  return c;
+}
+
 class SoundEngine {
   ctx: BaseAudioContext | null = null;
   /** Video kaydı: ses gerçek zamanda değil, kare kare (OfflineAudioContext) üretiliyor. */
@@ -177,6 +187,8 @@ class SoundEngine {
   private readonly buses = {} as Record<Bus, GainNode>;
   /** Savaş kanalını duraklatmada ve ana menüde kısan kapı. */
   private gate: GainNode | null = null;
+  /** Motor ve hava akımı döngülerinin kanalı (savaş kanalına girer): yakındaki çok gür ses onları kısa süre geri çeker (dip). */
+  bed: GainNode | null = null;
   /** Yankı girişi: savaş sesleri buraya da gönderilir. */
   reverbIn: GainNode | null = null;
   private readonly samples = new Map<string, Sample>();
@@ -243,15 +255,22 @@ class SoundEngine {
     comp.attack.value = 0.004;
     comp.release.value = 0.25;
     const makeup = ctx.createGain();
-    makeup.gain.value = 1.4;
+    makeup.gain.value = 1.4 / 2;
     comp.connect(makeup);
-    makeup.connect(ctx.destination);
+    // Son sınır: yakın patlamanın ve füze vuruşunun tepesi 0 dB'yi 1-2 dB aşıp sert kırpılıyordu (çatırtı). 0,8'in altı aynen geçer,
+    // üstü 1'e yumuşakça yaklaşır. Eğri ±2'yi kapsar (makeup yarıya indirildi).
+    const lim = ctx.createWaveShaper();
+    lim.curve = limitCurve();
+    makeup.connect(lim);
+    lim.connect(ctx.destination);
     this.master = ctx.createGain();
     this.master.connect(comp);
     for (const b of ['world', 'alerts', 'ui'] as Bus[]) this.buses[b] = ctx.createGain();
     this.gate = ctx.createGain();
     this.gate.gain.value = 0;
     this.buses.world.connect(this.gate);
+    this.bed = ctx.createGain();
+    this.bed.connect(this.buses.world);
     this.gate.connect(this.master);
     this.buses.alerts.connect(this.master);
     this.buses.ui.connect(this.master);
@@ -417,6 +436,19 @@ class SoundEngine {
   audible(bus: Bus): boolean {
     const s = settings.sound;
     return !!this.ctx && (this.offline || this.ctx.state === 'running') && !s.muted && s.master > 0 && s[bus] > 0;
+  }
+
+  /**
+   * Motor döngülerini at anında db kadar geri çeker, hold saniye sonra yavaşça geri getirir (rec: zaman sabiti). Kulağın gür sese
+   * uyumu gibi: ana kanal zaten dolu olduğu için yakındaki füze motorun altında kalıyordu (2026-12-26).
+   */
+  dip(db: number, at: number, hold = 0.22, rec = 0.35): void {
+    if (!this.ctx || !this.bed || db < 0.5) return;
+    const g = this.bed.gain;
+    const t = Math.max(at, this.ctx.currentTime);
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(Math.pow(10, -db / 20), t, 0.012);
+    g.setTargetAtTime(1, t + hold, rec);
   }
 
   bus(b: Bus): GainNode | null {

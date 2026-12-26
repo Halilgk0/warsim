@@ -379,7 +379,7 @@ export class BattleSound {
         const lit = (ac.engine.flame ?? 0) > 0.04;
         if (lit && !v.lit) {
           sound.play('ab_light', 'world', {
-            gain: Math.min(1, h.gain * 1.15), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
+            gain: Math.min(1, h.gain * 0.95), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
           });
         }
         v.lit = lit;
@@ -672,7 +672,16 @@ export class BattleSound {
           const own = !!sound.sample('missile');
           if (own) this.used.set('missile', now);
           else this.need('missile', () => void sound.want(['missile', 'missile_by']));
-          sound.play(own ? 'missile' : 'rocket', 'world', { ...base, gain: h.gain * 1.25, rate: 0.95 + Math.random() * 0.1 });
+          // Yakındaki atış motorun altında kalmasın: kayıt gürleşir, motorlar çeyrek saniye geri çekilir (art yakıcı yanıyorsa daha
+          // çok; AI önlemede hep art yakıcıyla atar). Eskiden motorun yalnız 3-5 dB üstündeydi, geriye tiz bir "tıss" kalıyordu;
+          // şimdi ~12-14 dB (2026-12-26)
+          const near = Math.min(1, Math.max(0, 1 - (h.dist - 120) / 900));
+          sound.play(own ? 'missile' : 'rocket', 'world', {
+            ...base, gain: own ? Math.min(1.4, h.gain * (0.85 + 1.7 * near)) : h.gain * 1.25, rate: 0.96 + Math.random() * 0.08,
+          });
+          let lit = false;
+          for (const v of this.engines.values()) if (v.lit && v.ac.pos.distanceTo(ear.camPos) < 400) lit = true;
+          sound.dip((lit ? 13 : 9) * near * Math.min(1, h.gain / 0.4), base.when);
           break;
         }
         case 'missileBurst':

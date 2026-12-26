@@ -629,8 +629,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (2026-12-26, kullanıcının örnek videosuna göre): tutuşma parlaması füzenin kuyruğuyla gider (parçacıkla yapılınca birkaç metre önde
       kalıyordu: uçaklar ara değerle çizilir), alev yanındaki gövdeyi ve kanadı aydınlatır (`skin.ts` `skinFlash`), duman ilk andan gövde kadar
       kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir).
-    - Sesler: `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`, `missile`, `missile_by`. `ab_light` patlama değil, çeyrek saniyede
-      kabaran gürleme; `missile` önce tok bir çıkış, sonra uzaklaşan fışkırma (kullanıcı 2026-12-26: "patlama ile başlıyor", "tıss").
+    - Sesler: `eng_jab_lo/hi` (J57 ve J65 ailesi `jet_ab`: B-57B dahil), `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`,
+      `missile1–3` (rastgele biri), `missile_by`. `ab_light` patlama değil, çeyrek saniyede kabaran gürleme.
+      Karışım (2026-12-26, kullanıcı: "içime sinmiyor"; ölçü örnek videosu, araçlar `tools/kulak` `sayfa.cjs`, `sahne.cjs`, `harita.mjs`):
+      kuru motor < art yakıcı (+9–10 dB) < füze (+12–13 dB). Eskiden art yakıcı tavanda çalıyor, füze motorun 3–5 dB üstünde kalıyordu.
+      Bunun için bu ailenin motoru kısık, rüzgâr sesi yarıdan az (motorun orta ve tizini örtüyordu), atışta motor yatağı 9–13 dB geri
+      çekilir (`sound.ts` `bed`, `dip`). Çıkışta yumuşak sınırlayıcı var (`limitCurve`): yakın patlama 0 dB'yi aşıp çatırdıyordu.
+      Füze: kısa vuruş + pes gövde + 0,1 sn'de kabaran gürleme (bir anda patlarsa top gibi duyulur), 160 kbps (112'de çatırtı eziliyor).
+      Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
     - Arayüz: planlayıcıda füzeli yükler ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda "Art yakıcı" düğmesi (`.pv-ab`); panelde ses üstü,
       art yakıcı ve hava freni.
     - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.

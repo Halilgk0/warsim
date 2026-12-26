@@ -55,6 +55,80 @@ function gain(x, g) { const y = new Float32Array(x.length); for (let i = 0; i < 
 /** Ortalama düzeyi hedefe getir, tepe -1 dBFS'i aşarsa yumuşak sınırla. */
 function levelRms(x, target) { return soft(gain(x, Math.pow(10, (target - rmsDb(x)) / 20)), 0.89); }
 function levelPeak(x, target = -1) { return gain(x, Math.pow(10, target / 20) / (peakOf(x) || 1)); }
+/** Kaydın 0,25 sn'lik (t) başındaki ortalama düzeyi hedefe getirir (vuruşlar karşılaştırılabilsin). */
+const levelHead = (x, db, t = 0.25) => gain(x, Math.pow(10, (db - rmsDb(cut(x, 0, t))) / 20));
+// Dik (24 dB/oktav) geçişler: l4 + h4 toplamı düz kalır; lp4/hp4 biraz daha keskin köşeli
+const l4 = (x, f) => biquad(biquad(x, 'lp', f), 'lp', f), h4 = (x, f) => biquad(biquad(x, 'hp', f), 'hp', f);
+const lp4 = (x, f) => biquad(biquad(x, 'lp', f, 0.54), 'lp', f, 1.3), hp4 = (x, f) => biquad(biquad(x, 'hp', f, 0.54), 'hp', f, 1.3);
+/** Altı bant (Hz): karışımların dengesi bunlarla ölçülür ve ayarlanır. */
+const BANDS = [80, 250, 800, 2500, 8000];
+function splitBands(x) {
+  const out = [];
+  let r = x;
+  for (const f of BANDS) { out.push(l4(r, f)); r = h4(r, f); }
+  out.push(r);
+  return out;
+}
+/** Döngünün bant dengesini hedefe getirir (dB, toplama göre). Döngü üç kez dizilip ortası alınır: dikişsiz kalır. */
+function balanceLoop(x, target) {
+  const n = x.length, t = new Float32Array(n * 3), g = target.map(() => 0);
+  for (let k = 0; k < 3; k++) t.set(x, k * n);
+  const bs = splitBands(t);
+  let y = x;
+  for (let r = 0; r < 5; r++) {
+    y = new Float32Array(n);
+    bs.forEach((b, k) => { const a = Math.pow(10, g[k] / 20); for (let j = 0; j < n; j++) y[j] += b[n + j] * a; });
+    const T = rmsDb(y), yy = new Float32Array(n * 2);
+    yy.set(y); yy.set(y, n);
+    splitBands(yy).forEach((b, k) => { g[k] += target[k] - (rmsDb(b.subarray(n)) - T); });
+    const m = g[1];
+    for (let k = 0; k < g.length; k++) g[k] -= m;
+  }
+  return y;
+}
+/** Döngünün yavaş düzey dalgalanmasını düzler (hep aynı yerde öne çıkan kabarma tekrarı belli eder). */
+function evenLoop(x, win = 0.4) {
+  const n = x.length, W = Math.round(win * SR), c = new Float64Array(3 * n + 1), y = new Float32Array(n);
+  for (let i = 0; i < 3 * n; i++) c[i + 1] = c[i] + x[i % n] ** 2;
+  const T = Math.sqrt(c[n] / n);
+  for (let i = 0; i < n; i++) y[i] = (x[i] * T) / Math.sqrt((c[n + i + W] - c[n + i - W]) / (2 * W) + 1e-9);
+  return y;
+}
+/** Döngüleri üst üste koyar: her birinin ortalama düzeyi db. */
+function layerLoops(len, parts) {
+  const y = new Float32Array(Math.round(len * SR));
+  for (const [x, db] of parts) { const g = Math.pow(10, (db - rmsDb(x)) / 20); for (let i = 0; i < y.length; i++) y[i] += x[i % x.length] * g; }
+  return y;
+}
+/** Çatırtıyı öne çıkarır: kısa (1,5 ms) darbe düzeyi uzun (30 ms) düzeyi aştıkça büyür (kaydın kendi darbeleri belirginleşir). */
+function crackleUp(x, k = 0.6) {
+  const y = new Float32Array(x.length), a = Math.exp(-1 / (0.0015 * SR)), b = Math.exp(-1 / (0.03 * SR));
+  let f = 1e-6, s = 1e-6;
+  for (let i = 0; i < x.length; i++) {
+    const e = x[i] * x[i];
+    f = a * f + (1 - a) * e; s = b * s + (1 - b) * e;
+    y[i] = x[i] * Math.min(4, Math.pow((f + 1e-9) / (s + 1e-9), k / 2));
+  }
+  return y;
+}
+/**
+ * Uzaklaşan füze: x düzgün bir roket gürlemesi, r0 kameraya uzaklık (m), acc ivme (m/sn²), v0 raydan çıkış hızı. Düzey r0/r ile
+ * düşer, perde uzaklaşma hızıyla (Doppler, dop payıyla) iner, tiz uzaklıkla yutulur (2,5 ve 7 kHz üstü ayrı ayrı).
+ */
+function recede(x, len, { r0 = 26, acc = 260, v0 = 14, dop = 0.8 } = {}) {
+  const n = Math.round(len * SR), y = new Float32Array(n), dist = new Float32Array(n);
+  let p = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, r = r0 + v0 * t + 0.5 * acc * t * t, k = Math.floor(p), f = p - k;
+    dist[i] = r;
+    y[i] = ((x[k] ?? 0) * (1 - f) + (x[k + 1] ?? 0) * f) * (r0 / r);
+    p += 1 / (1 + (dop * (v0 + acc * t)) / 343);
+  }
+  const lo = lp4(y, 2500), hi = y.map((v, i) => v - lo[i]), hh = hp4(hi, 7000);
+  return y.map((_, i) => lo[i] + (hi[i] - hh[i]) * Math.pow(10, (-0.035 * (dist[i] - r0)) / 20) + hh[i] * Math.pow(10, (-0.11 * (dist[i] - r0)) / 20));
+}
+/** Sesin kendi kabarması: s saniyede dolar. */
+const swell = (x, s) => x.map((v, i) => (i < s * SR ? v * Math.pow(i / (s * SR), 0.7) : v));
 /** Perde kaydırma (yeniden örnekleme; süre de değişir). */
 function resample(x, rate) {
   const n = Math.floor(x.length / rate);
@@ -381,20 +455,26 @@ function bandShape(x, cuts, curves) {
   return y;
 }
 {
-  // Art yakıcı döngüsü (2026-12-26'da yeniden kuruldu): pes gövde gerçek F-4'ün (J79) kalkış koşusunun en canlı yeri, üstü gerçek
-  // CF-18 geçişinin çıtırtısı (ses üstü egzozun yırtılır gibi sesi). Çıtırtı tek kayıttan ve üstte baskın: ilişkisiz birkaç gürültü
-  // üst üste binince darbeler eriyor, geriye şelale gibi düz bir hışırtı kalıyordu (türev basıklığı 3,2; gerçek kayıtlarda 5-24).
+  // İkinci kuşak jetler (J57, J65…; 2026-12-26, ikinci tur). Eski döngü (eng_jax_hi) pesten yoksundu (20-80 Hz toplamın 18 dB
+  // altında) ve tizi fazlaydı: arkadan izlenen jet gürlemiyor, tıslıyordu; art yakıcı da yalnız 4 dB yükseltiyordu. Denge, kullanıcının
+  // örnek videosundaki jetten ölçüldü: pes ağırlıklı, tize doğru düzgün azalan. Pes gerçek F-4 kalkışından ve gösteri geçişinden,
+  // üstü sürekli jet gürlemesinden, en üstte kompresör tonları.
   const len = 5.6;
-  // Gövde pes: 90 Hz altı ayrıca yükseltilir (yakındaki art yakıcı en çok orada; orta bant baskınken gürleme değil uğultu kalıyordu)
-  const base = makeLoop(biquad(load(104883), 'hp', 28), 24.2, len);
-  const deep = biquad(biquad(base, 'lp', 90), 'lp', 110);
-  const low = biquad(biquad(base, 'lp', 360), 'lp', 800).map((v, i) => v + deep[i] * 1.5);
-  const cr = flatten(joined(349713, [[6.35, 9.75], [12.3, 15.6]], { hp: 420, xf: 0.3 }));
-  const crackle = makeLoop(cr, 0.03, len);
-  const y = new Float32Array(Math.round(len * SR));
-  const add = (x, db) => { const g = Math.pow(10, (db - rmsDb(x)) / 20); for (let i = 0; i < y.length; i++) y[i] += x[i % x.length] * g; };
-  add(low, 0); add(crackle, -1.5);
-  save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 349713], note: 'F-4 gövde + CF-18 çıtırtı' });
+  const f4 = makeLoop(biquad(load(104883), 'hp', 24), 24.2, len, 0.5);
+  const show = evenLoop(makeLoop(biquad(load(40625), 'hp', 24), 8.4, 4.2, 0.5));
+  const con = makeLoop(biquad(load(437886), 'hp', 26), 15.6, len, 0.5);
+  const tone = makeLoop(h4(load(437909), 1400), 112, 4.4, 0.5);
+  const deep = evenLoop(layerLoops(len, [[l4(f4, 230), 0], [l4(show, 230), -3]]));
+  const top = h4(con, 230);
+  save('eng_jab_hi', levelRms(balanceLoop(evenLoop(layerLoops(len, [[deep, 0], [top, -4], [tone, -18]])), [-5, -3.5, -8, -12, -17, -36]), -16),
+    { loop: true, src: [40625, 104883, 437886, 437909], note: 'tam güç' });
+  save('eng_jab_lo', levelRms(balanceLoop(evenLoop(layerLoops(len, [[deep, -3], [top, -4], [tone, -8]])), [-8, -4, -6, -9, -12, -30]), -18),
+    { loop: true, src: [40625, 104883, 437886, 437909], note: 'düşük güç' });
+  // Art yakıcı: gerçek F-4'ün (J79) kalkış koşusu ve gösteri geçişi, üstünde gerçek CF-18 geçişinin çıtırtısı (ses üstü egzozun
+  // yırtılır gibi sesi; tek kayıttan, ilişkisiz birkaç gürültü üst üste binince darbeler eriyor).
+  const cr1 = makeLoop(h4(load(349713), 420), 12.4, 2.9, 0.3), cr2 = makeLoop(h4(load(349713), 420), 6.4, 2.9, 0.3);
+  save('eng_ab', levelRms(balanceLoop(evenLoop(layerLoops(len, [[f4, 0], [show, -4], [cr1, -6], [cr2, -9]])), [-4, -3.5, -7.5, -12, -18, -40]), -16),
+    { loop: true, src: [40625, 104883, 349713], note: 'art yakıcı' });
 }
 {
   // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an, altında F-4'ün pes gövdesi. Önce en pes bant kabarır
@@ -440,22 +520,29 @@ boom('boom3', 134829, 3.55, 3.64, 7.6, { lift: 2.5 });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
 boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15, out: 0.4 });
 {
-  // Füze ateşlemesi (2026-12-26): gerçek bir katı yakıtlı roketin kalkışı kendi hızında (yırtılan hışırtı), altında gerçek bir
-  // HIMARS fırlatmasının pes gövdesi (kullanıcı: tek başına hışırtı "tıss diyerek gidiyor"). Yavaşlatmak hışırtıyı boğuyordu.
-  // Örnek videodaki sıra (2026-12-26): ateşlemenin kısa çatlağı, gövdenin pes vuruşu, hışırtı; füze saniyede yüzlerce metre
-  // uzaklaştığı için sonra önce tizi, sonra gövdesi söner. Eskiden hışırtı bir saniye boyunca aynı tizlikte kalıyordu.
-  const r = bandShape(biquad(cut(load(730041), 4.62, 7.8), 'hp', 90), [900, 2600], [
-    [[0, 8], [0.018, 6], [0.05, 0], [0.3, 0], [1, -6], [2, -14], [3.1, -30]],
-    [[0, 9], [0.018, 7], [0.05, -6], [0.2, -5], [0.3, 0], [0.75, -4], [1.2, -11], [2, -22], [3.1, -40]],
-    [[0, 9], [0.018, 7], [0.05, -7], [0.2, -6], [0.3, 0], [0.7, -5], [1.1, -14], [1.7, -28], [3.1, -56]],
-  ]);
-  const body = bandShape(biquad(cut(load(854469), 0.145, 3.3), 'hp', 36), [320, 1500], [
-    [[0, 4], [0.03, 7], [0.2, 5], [0.45, -2], [0.9, -7], [1.6, -10], [2.4, -17], [3.1, -34]],
-    [[0, 3], [0.2, 2], [0.45, -3], [0.9, -7], [1.6, -11], [2.4, -19], [3.1, -36]],
-    [[0, 0], [0.3, -6], [0.9, -16], [3.1, -40]],
-  ]);
-  const x = mix(3.1, [[levelPeak(r, 0), 0, 0.5], [levelPeak(body, 0), 0.012, 1]]);
-  save('missile', levelPeak(soft(gain(fade(x, 0.001, 0.7), 1.5 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041, 854469], kbps: 96 });
+  // Füze ateşlemesi (2026-12-26, ikinci tur; kullanıcı: "tıss diyerek gidiyor", "içime sinmiyor"). Üç çeşit, hepsi gerçek fırlatma
+  // kayıtlarından: tanksavar füzesinin kısa, tok vuruşu, altında aynı vuruşun pesleşmiş gövdesi (bas 0,2 sn dolgun kalır); hemen
+  // arkasından 0,1 sn'de KABARAN gürleme (bir roketin fırlatılışı), üstünde Tomahawk ve Hellfire'ın yırtılan tizi. Gürleme uzaklaşan
+  // füzenin fiziğiyle söner (recede). Ders: gürleme bir anda patlarsa ses top atışı gibi duyuluyor; kısa vuruş + kabarma füze gibi.
+  // Eski ses (hobi roketi + HIMARS) neredeyse yalnız tizdi ve motorun altında kalıyordu. Oranlar art yakıcı yanarken, oyunun
+  // karışımında seçildi (dinleme modeli: %76-88 "füze atışı"; örnek oyunun atışları %66).
+  const hit = biquad(cut(load(184274), 19.988, 21.4), 'hp', 34);
+  const roar = flatten(biquad(cut(load(182794), 19.82, 23.8), 'hp', 38), 0.25);
+  const hell = crackleUp(flatten(biquad(cut(load(162368), 0.05, 1.95), 'hp', 45), 0.25));
+  const toma = crackleUp(flatten(biquad(cut(load(162379), 0.55, 4.4), 'hp', 45), 0.25), 0.7);
+  const body = fade(cut(lp4(resample(hit, 0.7), 230), 0, 0.9), 0.002, 0.5);
+  const launch = (name, len, ph, hitDb, layers) => {
+    const parts = [[levelHead(hit, hitDb), 0], [levelHead(body, -10), 0.002]];
+    for (const [x, db, sw, hp] of layers) {
+      const r = fade(swell(recede(x, Math.min(len - 0.1, x.length / SR - 0.05), ph), sw), 0, 0.3);
+      parts.push([levelHead(hp ? hp4(r, hp) : r, db), hp ? 0.01 : 0.008]);
+    }
+    const x = mix(len, parts);
+    save(name, levelPeak(soft(gain(fade(x, 0.0008, 0.7), 2.4 / (peakOf(x) || 1)), 0.95), -0.5), { src: [162368, 162379, 182794, 184274], kbps: 160 }); // 112'de roketin çatırtısı ezilip ses topa benziyordu
+  };
+  launch('missile1', 2.8, { r0: 20, acc: 273, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [toma, -16.2, 0.16, 1800]]); // dengeli
+  launch('missile2', 2.8, { r0: 21, acc: 520, dop: 1 }, -10.5, [[roar, -9.9, 0.08], [toma, -14.2, 0.1, 1800]]); // kısa ve sert
+  launch('missile3', 3.4, { r0: 20, acc: 240, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [hell, -15, 0.16], [toma, -15, 0.16, 1800]]); // uzun, yırtılan
 }
 {
   // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)

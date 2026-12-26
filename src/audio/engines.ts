@@ -1,13 +1,15 @@
 // Motor sesleri (2026-12-19): motor ailesine göre gerçek kayıt döngüleri.
 // - Aile motor adından: İngiliz/ABD/Sovyet V-12 (Merlin, Allison, Klimov…), Alman ters V-12 (DB, Jumo), büyük yıldız (R-2800,
 //   BMW 801, ASh-82…), küçük yıldız (R-1820, Sakae, Mercury…), merkezkaç jet (Derwent, Nene, VK-1…), ilk eksenel jet (Jumo 004,
-//   BMW 003), eksenel jet (J47, Avon…).
+//   BMW 003), eksenel jet (J47, Avon…), ikinci kuşak eksenel jet (J57, J65; derinden gürler, 2026-12-26).
 // - Ailenin iki katmanı: rölanti/düşük güç ve tam güç; gaza göre biri ötekine geçer, devir perdeyi de biraz kaydırır.
 // - Çok motorlu pervaneli: motorlar tam eş devirde dönmez; ikinci bir kopya hafif farklı devirle çalar, kulağa gelen dalgalı
 //   uğultu (en yakın iki uçakta). Dört motorlu ağır bombardıman için ayrı uğultu kaydı (varsa).
 // - Yön: jet arkasından gürler (boğuk, gür), önünden ince ve kısık; pervaneli yandan biraz gür, arkadan boğuk.
 // - İzlenen uçakta hava akımı (hızla artar).
-// - Art yakıcı (2026-12-25): yandıkça üstüne binen ayrı bir gürleme (gerçek F-4 ve F-16 kalkışlarından); arkadan çok gür, önden kısık.
+// - Art yakıcı (2026-12-25): yandıkça üstüne binen ayrı bir gürleme (gerçek F-4 kalkışından); arkadan çok gür, önden kısık. Kuru
+//   motorun belirgin üstüne çıkar (~9 dB). İkinci kuşağın motoru bu yüzden kısık: kuru < art yakıcı < füze ve top, aralarında
+//   ~8 ve ~12 dB kalır. Eskiden art yakıcı tavanda çalıyordu, füzeye yükselecek yer kalmıyordu.
 //   Ateşlendiği andaki güm sesini battle.ts çalar.
 // Yeni kayıtlar yüklenmemişse eski dört döngüye (eng_inline …) düşer.
 
@@ -17,13 +19,14 @@ import type { AircraftSpec } from '../sim/aircraft/specs';
 import { sound, type Sample, type SoundId } from './sound';
 import type { Ear, Hearing } from './hearing';
 
-export type EngFam = 'merlin' | 'db' | 'radial_big' | 'radial_small' | 'jet_cf' | 'jet_ax0' | 'jet_ax';
+export type EngFam = 'merlin' | 'db' | 'radial_big' | 'radial_small' | 'jet_cf' | 'jet_ax0' | 'jet_ax' | 'jet_ab';
 
 export function engineFamOf(s: AircraftSpec): EngFam {
   const n = s.engine.name;
   if (s.engine.kind === 'jet') {
     if (/Jumo 004|BMW 003|RD-10|RD-20|Ne-20/.test(n)) return 'jet_ax0';
     if (/Derwent|Nene|Goblin|J33|J42|J48|VK-1/.test(n)) return 'jet_cf';
+    if (/J57|J65/.test(n)) return 'jet_ab';
     return 'jet_ax';
   }
   if (s.engine.kind === 'inline') return /Daimler|DB \d|Jumo 21|Ha-40/.test(n) ? 'db' : 'merlin';
@@ -31,10 +34,10 @@ export function engineFamOf(s: AircraftSpec): EngFam {
 }
 
 const LO: Record<EngFam, SoundId> = {
-  merlin: 'eng_merlin_lo', db: 'eng_db_lo', radial_big: 'eng_rbig_lo', radial_small: 'eng_rsmall_lo', jet_cf: 'eng_jcf_lo', jet_ax0: 'eng_jax0_lo', jet_ax: 'eng_jax_lo',
+  merlin: 'eng_merlin_lo', db: 'eng_db_lo', radial_big: 'eng_rbig_lo', radial_small: 'eng_rsmall_lo', jet_cf: 'eng_jcf_lo', jet_ax0: 'eng_jax0_lo', jet_ax: 'eng_jax_lo', jet_ab: 'eng_jab_lo',
 };
 const HI: Record<EngFam, SoundId> = {
-  merlin: 'eng_merlin_hi', db: 'eng_db_hi', radial_big: 'eng_rbig_hi', radial_small: 'eng_rsmall_hi', jet_cf: 'eng_jcf_hi', jet_ax0: 'eng_jax0_hi', jet_ax: 'eng_jax_hi',
+  merlin: 'eng_merlin_hi', db: 'eng_db_hi', radial_big: 'eng_rbig_hi', radial_small: 'eng_rsmall_hi', jet_cf: 'eng_jcf_hi', jet_ax0: 'eng_jax0_hi', jet_ax: 'eng_jax_hi', jet_ab: 'eng_jab_hi',
 };
 /** Eski döngü (yeni kayıtlar yoksa): eskisi gibi çok motorlu pervaneliye dört motorlu kaydı. */
 const legacyOf = (s: AircraftSpec): SoundId =>
@@ -173,7 +176,7 @@ export class EngineVoice {
     const fam = engineFamOf(s);
     this.jet = s.engine.kind === 'jet';
     this.lit = (ac.engine.flame ?? 0) > 0.04;
-    const dest = sound.bus('world')!;
+    const dest = sound.bed!;
     const rev = sound.reverbIn;
     const heavy = !this.jet && s.engines >= 3 ? sound.sample('eng_bomber4') : null;
     const hiS = heavy ?? sound.sample(HI[fam]);
@@ -186,7 +189,7 @@ export class EngineVoice {
     // Eski döngüler tek ya da dört motorlu: iki motorlu uçakta motorlar daha küçük, devri biraz yüksek
     this.baseRate = !hiS && !this.jet && s.engines === 2 ? 1.06 : 1;
     // Yeni jet kayıtları eskisinden koyu (gürleme): aynı gürlük için jet +1,5 dB
-    this.level = this.jet ? 1.05 * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
+    this.level = this.jet ? (fam === 'jet_ab' ? 0.56 : 1.05) * Math.sqrt(s.engines) : s.engines > 1 ? 0.75 * Math.pow(s.engines, 0.4) : 0.85;
     this.detune = 0.006 + ((ac.id * 2654435761) % 1000) / 1000 * 0.01;
     this.tune = 0.98 + (((ac.id * 40503 + 977) % 1009) / 1009) * 0.04;
     this.tone = 0.88 + (((ac.id * 69069 + 331) % 997) / 997) * 0.2;
@@ -199,7 +202,7 @@ export class EngineVoice {
   /** Dalgalı uğultu kopyası (yalnız en yakın çok motorlu uçaklarda; düğüm sayısı az kalsın). */
   setBeat(on: boolean): void {
     if (on && !this.beat && !this.jet && this.ac.spec.engines > 1) {
-      this.beat = new LoopVoice(this.ctx, this.main, sound.bus('world')!, sound.reverbIn, 0.15, 0.4);
+      this.beat = new LoopVoice(this.ctx, this.main, sound.bed!, sound.reverbIn, 0.15, 0.4);
     } else if (!on && this.beat) {
       this.beat.stop(0.3);
       this.beat = null;
@@ -261,11 +264,11 @@ export class EngineVoice {
     if (!this.ab) {
       const smp = sound.sample('eng_ab');
       if (!smp) return;
-      this.ab = new LoopVoice(this.ctx, smp, sound.bus('world')!, sound.reverbIn, 0.25, 0.06);
+      this.ab = new LoopVoice(this.ctx, smp, sound.bed!, sound.reverbIn, 0.25, 0.06);
     }
     // Gürleme egzozun arkasına ve yanına yayılır; önden kısık ve boğuk
     const dir = 0.45 + 0.4 * (1 - Math.max(0, c)) + 0.45 * Math.max(0, -c);
-    this.ab.set(h, this.level * 1.45 * Math.pow(fl, 0.7) * dir * duck, this.tune * (0.93 + 0.07 * fl) * dop, this.tone * (c > 0 ? 1 - 0.4 * c : 1));
+    this.ab.set(h, this.level * 2.8 * Math.pow(fl, 0.7) * dir * duck, this.tune * (0.93 + 0.07 * fl) * dop, this.tone * (c > 0 ? 1 - 0.4 * c : 1));
   }
 
   stop(): void {
@@ -294,11 +297,12 @@ export class AirflowVoice {
         void sound.want(['airflow']);
         return;
       }
-      this.v = new LoopVoice(ctx, smp, sound.bus('world')!, null, 0, 0.6);
+      this.v = new LoopVoice(ctx, smp, sound.bed!, null, 0, 0.6);
     }
     const sp = ac!.speed;
     const near = 1 - clamp((camDist - 150) / 550, 0, 1);
-    const g = Math.pow(clamp((sp - 60) / 190, 0, 1), 1.6) * near * 0.55;
+    // İkinci kuşak jet hep bu hızlarda uçar: tam gür rüzgâr motorun orta ve tizini örtüp her şeyi düz bir hışırtıya çeviriyordu
+    const g = Math.pow(clamp((sp - 60) / 190, 0, 1), 1.6) * near * (engineFamOf(ac!.spec) === 'jet_ab' ? 0.25 : 0.55);
     const dive = ac!.fwd.y < -0.35 ? clamp((sp - 160) / 80, 0, 1) : 0;
     this.v.set({ ...h!, gain: 1, pan: 0, lowpass: 16000 }, g * (1 + 0.4 * dive), 0.7 + sp / 420 + 0.15 * dive);
   }
