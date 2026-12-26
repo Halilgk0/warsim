@@ -231,7 +231,7 @@ export const TECH_EN: Record<string, [string, string, string]> = {
   // Ses üstü dönem (Türkçesi ve oyundaki İngilizcesi nationTech.ts'te; ansiklopedi İngilizce sayfada buradan okur)
   j2_ab: ['Afterburner (Pratt & Whitney J57)',
     'Fuel is sprayed into the hot gas behind the turbine and burned again: the J57’s thrust rises from 4.6 to 7.3 tonnes, but fuel drains several times faster. The exhaust nozzle opens wider while it burns. With the twin-spool J57 the YF-100A broke the sound barrier on its very first flight, on 25 May 1953.',
-    'Supersonic fighters: F-100D, F8U-2'],
+    'Supersonic fighters: F-100D, F-104A, F8U-2'],
   j2_arearule: ['Area rule',
     'The rule found by NACA’s Richard Whitcomb in 1952: when an aircraft’s cross-section changes smoothly from nose to tail, drag near the speed of sound falls sharply. The fuselage is pinched in where the wing joins it; the Crusader was drawn this way.', 'F8U-2'],
   us_j79: ['General Electric J79',
@@ -242,7 +242,7 @@ export const TECH_EN: Record<string, [string, string, string]> = {
     'F-104A: 4,000 rounds a minute'],
   j2_ir: ['AIM-9B Sidewinder',
     'The heat-seeking missile developed at the Navy’s China Lake centre (1956). Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.',
-    'AIM-9B: F-100D, F8U-2, A-4B'],
+    'AIM-9B: F-100D, F-104A, F8U-2, A-4B'],
   us_aim9e: ['AIM-9E Sidewinder',
     'The missile the Air Force developed from its AIM-9Bs in 1967: the seeker in its long conical nose is cooled electrically. It sees the exhaust from farther away and from wider angles, and the sun fools it less often. Above all it can be fired in the middle of a 7 G turn; the AIM-9B was limited to 2.5 G.',
     'AIM-9E: F-100D'],

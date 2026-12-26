@@ -294,7 +294,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
   const vBase = approachSpeed(ac);
   const vApp = vBase * st.speedK;
   // Kanadı çok küçük jet (F-104A: 340 kg/m²) ~360 km/sa ile yaklaşır; dönüşleri geniştir
-  const hot = s.nMax > 4 && s.massEmpty / s.wingArea > 300;
+  const hot = s.wideTurn;
   const rwyY = _t.y + gearHeight(s);
   // Arazi payı azsa sığ süzülüş yok
   const glide = plan.glideTan * (plan.margin < 40 ? Math.max(st.glideK, 1) : st.glideK);

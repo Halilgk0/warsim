@@ -799,7 +799,7 @@ export const NATION_NODES: NationNode[] = [
     name: L('Art yakıcı (Pratt & Whitney J57)', 'Afterburner (Pratt & Whitney J57)'),
     desc: L('Türbinden çıkan sıcak gaza yeniden yakıt püskürtülür ve yanar: J57’nin itkisi 4,6 tondan 7,3 tona çıkar, yakıt ise birkaç kat hızlı biter. Yanarken egzoz lülesi genişler. İki milli J57 ile YF-100A 25 Mayıs 1953’te daha ilk uçuşunda ses hızını aştı.',
       'Fuel is sprayed into the hot gas behind the turbine and burned again: the J57’s thrust rises from 4.6 to 7.3 tonnes, but fuel drains several times faster. The exhaust nozzle opens wider while it burns. With the twin-spool J57 the YF-100A broke the sound barrier on its very first flight, on 25 May 1953.'),
-    effect: L('Ses üstü avcılar: F-100D, F8U-2', 'Supersonic fighters: F-100D, F8U-2'),
+    effect: L('Ses üstü avcılar: F-100D, F-104A, F8U-2', 'Supersonic fighters: F-100D, F-104A, F8U-2'),
     fx: { apply: () => {}, applies: (s) => !!s.engine.abKn },
   }),
   node({
@@ -832,7 +832,7 @@ export const NATION_NODES: NationNode[] = [
     name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
     desc: L('Donanmanın China Lake merkezinde geliştirilen ısı güdümlü füze (1956). Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
       'The heat-seeking missile developed at the Navy’s China Lake centre (1956). Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
-    effect: L('AIM-9B: F-100D, F8U-2, A-4B', 'AIM-9B: F-100D, F8U-2, A-4B'),
+    effect: L('AIM-9B: F-100D, F-104A, F8U-2, A-4B', 'AIM-9B: F-100D, F-104A, F8U-2, A-4B'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
   }),
   // Sidewinder'ın iki kolu (2026-12-26): Hava Kuvvetleri E ve J, Donanma D ve radar güdümlü C. Sayıları stores.ts MISSILES'ta
