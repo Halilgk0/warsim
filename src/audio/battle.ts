@@ -374,6 +374,8 @@ export class BattleSound {
       v.setBeat(beat);
       v.update(h, this.ear);
       if (ac.spec.engine.abKn) {
+        // Motor ailesinin kaydını art yakıcısız bir jet yüklemiş olabilir: art yakıcınınkiler ayrıca istenir
+        if (!sound.sample('eng_ab') || !sound.sample('ab_light')) this.need('ab', () => void sound.want(['eng_ab', 'ab_light', 'fly_ab']));
         const lit = (ac.engine.flame ?? 0) > 0.04;
         if (lit && !v.lit) {
           sound.play('ab_light', 'world', {
