@@ -10,7 +10,7 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { Brain } from './brain';
 import type { World } from '../world';
 import { speedHoldGrad, type FlyCommand } from '../aircraft/pilot';
-import { approachSpeed, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround } from '../aircraft/flightModel';
+import { approachSpeed, availableG, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround } from '../aircraft/flightModel';
 import { RUNWAY_HALF, TOUCHDOWN_IN, type Airbase } from '../structures/airbase';
 import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32, smoothstep } from '../../core/math';
@@ -293,6 +293,8 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
   const cross = -rx * dz + rz * dx;
   const vBase = approachSpeed(ac);
   const vApp = vBase * st.speedK;
+  // Kanadı çok küçük jet (F-104A: 340 kg/m²) ~360 km/sa ile yaklaşır; dönüşleri geniştir
+  const hot = s.nMax > 4 && s.massEmpty / s.wingArea > 300;
   const rwyY = _t.y + gearHeight(s);
   // Arazi payı azsa sığ süzülüş yok
   const glide = plan.glideTan * (plan.margin < 40 ? Math.max(st.glideK, 1) : st.glideK);
@@ -363,7 +365,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       const turnR = (ac.speed * ac.speed) / 14;
       const far = finalLen + 600 + 2.2 * turnR;
       if (st.outbound && along < -far + 400) st.outbound = 0;
-      const wide = s.nMax <= 4 && !weak && finalLen - 1200 < 7.4 * turnR;
+      const wide = (hot || s.nMax <= 4) && !weak && finalLen - 1200 < 7.4 * turnR;
       if (st.outbound) {
         const lat = st.outbound * (lane + turnR * 1.2);
         _hold.set(_t.x - dx * far - dz * lat, iafAlt, _t.z - dz * far + dx * lat);
@@ -475,6 +477,9 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
     && ac.pos.y - groundLevel(ac.pos.x, ac.pos.z) > 60) {
     cmd.dir.y = Math.min(cmd.dir.y, -0.05 * dm.hypot2(cmd.dir.x, cmd.dir.z));
   }
+  // Küçük kanatlı jet paternde kaldırma sınırına dayanmaz: 2,5 G isteyip 70° yatınca seviyeyi tutamıyor, her dönüşte 300 m kaybedip
+  // yaklaşmayı baştan alıyordu (F-104A 15 dakika inemedi, 2026-12-27)
+  if (hot && ops.stage !== 'flare') cmd.maxG = Math.min(cmd.maxG, Math.max(availableG(ac, ac.speed, 1, cmd.flaps) * 0.88, 1.05));
 }
 
 /** Aynı piste inen, önümüzdeki en yakın uçağa eksen boyunca uzaklık (m). */
