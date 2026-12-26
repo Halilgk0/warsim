@@ -7,7 +7,8 @@
 // oy verebilir. Yeşil dolgu yalnız asıl düğmede.
 //
 // Uyarı şeridi (2026-12-26, kullanıcı): oyuncular 2. nesil jetleri hazır sanıp o seçeneğe yönelmişti. Sahnenin altında, oylama
-// sürerken hep görünür; o seçenek seçilince koyulaşır. Aynı metin ana menüde bir kezlik bildirimde de var (game.ts showPollNote).
+// sürerken hep görünür; o seçenek seçilince koyulaşır. Aynı metin sonraki girişte herkese bir kez açılan pencerede de var (game.ts
+// showPollNote); oylama artık kendiliğinden açılmaz, o pencerenin düğmesi açar.
 
 import { ApiError, apiMessage } from '../net/api';
 import { castVote, loadPoll, pollLocked, pollRunning, pollShares } from '../net/poll';
@@ -20,6 +21,9 @@ import { PollScene } from './pollScene';
 
 /** Halka nişangâh (menüdeki düğme ve pencerenin başlığı). */
 export const POLL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4"/><path d="M12 1.8v6.4M12 15.8v6.4M1.8 12h6.4M15.8 12h6.4"/></svg>';
+
+/** Uyarı üçgeni (oylamadaki şerit ve giriş penceresi). */
+export const POLL_WARN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 21.6 20H2.4zM12 9.6v5M12 17v.4"/></svg>';
 
 export const pollTitle = (): string => L('Uçaksavar araçları ne zaman gelsin?', 'When should the anti-aircraft vehicles arrive?');
 
@@ -261,7 +265,7 @@ export class PollBox {
         <div class="ank-opts" role="radiogroup" aria-labelledby="ank-h">${POLL.choices.map(plate).join('')}</div>
         <canvas class="ank-fx" aria-hidden="true"></canvas>
       </div>
-      <p class="ank-note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 21.6 20H2.4zM12 9.6v5M12 17v.4"/></svg><span><b>${pollNote().head}</b> ${pollNote().text}</span></p>
+      <p class="ank-note" role="note">${POLL_WARN}<span><b>${pollNote().head}</b> ${pollNote().text}</span></p>
       <div class="ank-foot"><p aria-live="polite"></p><span class="ank-btns"></span></div>
     </div>`;
   }

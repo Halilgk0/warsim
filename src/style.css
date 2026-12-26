@@ -1128,6 +1128,18 @@ label.st-row.rec { box-shadow: inset calc(3px * var(--ui)) 0 0 #d9ab5f, inset 0 
 .notice-body .nt-gift img { width: calc(76px * var(--ui)); height: auto; flex: none; }
 .notice-body .nt-gift p { margin: 0; font-size: calc(16px * var(--ui)); }
 @media (max-height: 460px) { .notice-body .nt-cover { display: none; } }
+/* Oylama uyarısı (game.ts showPollNote): örtülü jetin resmi üstte, alçak ekranda (telefon) solda; uyarı oylamadaki şeridin renginde */
+.notice-body .nt-poll > img { display: block; width: 100%; height: min(calc(158px * var(--ui)), 28vh); object-fit: cover; object-position: 50% 72%; border-radius: calc(4px * var(--ui)) calc(14px * var(--ui)) calc(4px * var(--ui)) calc(14px * var(--ui)); margin-bottom: calc(10px * var(--ui)); }
+.notice-body .nt-poll p { margin: calc(8px * var(--ui)) 0 0; }
+.notice-body .nt-poll p.nt-ask { margin-top: 0; font-size: calc(15px * var(--ui)); font-weight: 700; line-height: 1.35; color: #ffffff; text-wrap: balance; }
+.notice-body .nt-poll p.nt-warn { display: flex; gap: calc(10px * var(--ui)); padding: calc(9px * var(--ui)) calc(12px * var(--ui)); background: #352c19; border-radius: calc(4px * var(--ui)) calc(10px * var(--ui)) calc(4px * var(--ui)) calc(10px * var(--ui)); color: #e6dcc4; line-height: 1.42; }
+.notice-body .nt-warn b { color: #f0c878; }
+.notice-body .nt-warn svg { flex: none; width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); margin-top: calc(1px * var(--ui)); fill: none; stroke: #f0c878; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-height: 460px) {
+  .modal-card.notice:has(.nt-poll) { width: min(calc(640px * var(--ui)), 96vw); }
+  .notice-body .nt-poll { display: flex; gap: calc(14px * var(--ui)); }
+  .notice-body .nt-poll > img { flex: none; width: 34%; height: auto; min-height: 0; margin: 0; object-position: 34% 50%; }
+}
 .modal-card.thanks .modal-body { font-size: calc(14px * var(--ui)); line-height: 1.55; }
 .modal-card.thanks .modal-body p { margin: calc(10px * var(--ui)) 0; }
 .thanks-lead { font-size: calc(15px * var(--ui)); color: #d3ddd7; }
