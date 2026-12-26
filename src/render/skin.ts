@@ -498,7 +498,8 @@ const COLOR = /* glsl */ `
       vec4 ins = skInsignia( mq, mn.w, aa );
       #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
         // Donanmanın eskimiş parlak boyasında mavi neredeyse lacivert, beyaz hafif krem (kullanıcının görsellerinden)
-        ins.rgb *= mix( vec3( 0.93, 0.92, 0.87 ), vec3( 1.22, 0.6, 0.5 ), smoothstep( 1.5, 3.0, ins.b / ( ins.r + 0.002 ) ) );
+        float mavi = smoothstep( 1.5, 3.0, ins.b / ( ins.r + 0.002 ) );
+        ins.rgb *= mix( vec3( 0.93, 0.92, 0.87 ), vec3( 1.05, 0.66, 0.6 ), mavi );
       #endif
       ins.rgb *= skWear;
       ins.a *= 1.0 - skWorn;
@@ -506,7 +507,8 @@ const COLOR = /* glsl */ `
       // Arma boyadır (metal uçakta da)
       skMetal *= 1.0 - ins.a;
       #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
-        skRough = mix( skRough, min( skRough + 0.05, 0.6 ), ins.a );
+        // Beyazı ve kırmızısı çevredeki boya kadar parlak; mavisi donuk: koyu boya akşam göğünün turuncusunu yansıtıp kahverengi duruyordu
+        skRough = mix( skRough, min( skRough + 0.05 + 0.25 * mavi, 0.62 ), ins.a );
       #else
         skRough = mix( skRough, 0.6, ins.a );
       #endif
@@ -737,14 +739,15 @@ const WAVE = /* glsl */ `
 
 /**
  * Açık renkli boyada yerden gelen ışığın rengi (SKIN_FINE, parlak boya; 2026-12-26): beyaz karın toprağın kahverengisini olduğu gibi alıp
- * hardal rengine dönüyordu. Havada aşağıdan gelen ışığın çoğu puslu ufuktan: rengi griye yaklaşır, parlaklığı aynı kalır.
+ * hardal rengine dönüyordu. Havada aşağıdan gelen ışığın çoğu puslu ufuktan: rengi griye yaklaşır, parlaklığı aynı kalır. Gece kapalı:
+ * ortam ışığı baştan sona mavidir, gri uçak yanında kahverengi duruyordu.
  */
 const HAZE = /* glsl */ `
   #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
   {
     vec3 al = max( material.diffuseColor, vec3( 0.004 ) );
     vec3 ir = reflectedLight.indirectDiffuse / al;
-    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.85 );
+    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.85 * smoothstep( 0.04, 0.22, dot( atmoHorizon, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
   }
   #endif
 `;
