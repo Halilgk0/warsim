@@ -78,5 +78,30 @@ function world(known: boolean) {
   const a = run(), b = run();
   check('ikiz dünyalar', a === b, `${a} ${b}`);
 }
+{
+  // Kendi hâline bırakılan dalaşta pilot füzeyi görünce atıyor mu (oran ölçülmez)
+  let fired = 0, flares = 0, chaff = 0;
+  for (let r = 0; r < 6; r++) {
+    const w = new World(40 + r);
+    w.run(() => theater(w, { forward: false, blueTech: ['us_ale29', 'j2_ir'], redTech: ['hd_20', 'j2_ir'] }));
+    for (const t of w.teams) t.research.setNation('us');
+    w.run(() => {
+      for (const [team, id, x, h] of [[0, 'f8u2', -2500, 90], [1, 'f100d', 2500, 270]] as const) {
+        const p = at(C.x + x, C.z, 6000);
+        w.spawnAirborneFlight(team, id, 4, p, h, { ...plan('sweep', id, sweep(C, p.y, 9000)), loadoutId: 'aim9' }, null);
+      }
+    });
+    for (let i = 0; i < 60 * 240; i++) {
+      w.step(1 / 60);
+      for (const e of w.events) {
+        if (e.kind === 'missileLaunch') fired++;
+        if (e.kind === 'decoy') { if (e.flare) flares++; else chaff++; }
+      }
+      w.events.length = 0;
+    }
+    if (w.aircraft.some((a) => !Number.isFinite(a.pos.x + a.pos.y + a.pos.z + a.speed))) check('dalaşta sayılar sonlu', false);
+  }
+  check('dalaşta pilot flare atıyor', flares > 0 && chaff === 0, `6 dalaş: ${fired} füze, ${flares} flare, ${chaff} chaff (radar güdümlü yok)`);
+}
 console.log(bad ? `${bad} hata` : 'hepsi tamam');
 process.exit(bad ? 1 : 0);
