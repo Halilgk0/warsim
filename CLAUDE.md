@@ -628,7 +628,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Kendiliğinden seçilen yük açık füzelerin en iyisi (`missileRank`); planlayıcıda aynı işi gören yüklerden yalnız en iyisi, sıradaki
         araştırma ve seçili olan görünür (`planner.ts` `currentLoads`). Askı `Hardpoint.spots` (model ekseninde raylar; +x sol). Yük kimlikleri
         kayıtlarda: `aim9`, `aim9t`, `aim9x2`, `aim9e`, `aim9et`, `aim9j`, `aim9jt`, `aim9d`, `aim9dc`.
-      - Işıldak ve radar aldatıcı (flare, chaff) F-100D'de yoktu, eklenmedi; F-8 Crusader AN/ALE-29 taşıdı.
+      - Karşı tedbir (2026-12-26, kullanıcı isteği; F-100D'de yoktu, F8U-2'de var): AN/ALE-29, 30 flare + 30 chaff. Veri `aircraft/dispensers.ts`
+        (`AircraftSpec.decoys`), kural `sim/decoys.ts`, araştırma `us_ale29` (açılmadan kutular boş). Pilot üzerine gelen füzeyi görünce
+        kaçarken yarım saniyede bir atar (`ai/missiles.ts` `missileBreak`): ısı güdümlüye flare, radar güdümlüye chaff. Aldatıcı
+        parlayınca her uygun füze için bir kez zar (`MissileDef.lure`, tahmin; kaynak vermiyor); tutarsa füze hedefini kaybeder. Kutuların
+        gövdedeki tam yeri belgelenmiş değil. Kalkışta ve sandbox ikmalinde dolar. Denetim `tools/sim/aldatici`.
+        Çizim `render/decoys.ts`: alev (gündüz küçük, gece ışınlı), dumanı füzenin şeridiyle (`SmokeRibbons`), chaff parıldayan lifler. Hale
+        ayrı kare ve derinlikte öne alınır; bu iki ekran kartı türünde ayrı yapılır (24 bitlik derinlikte logaritmik derinlik kapalı,
+        telefonda açık), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1–3`, `chaff1–2`.
     - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
@@ -667,7 +674,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda beş yeni jet, altta
-      kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı füzelerden birini takar. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
+      kalkış, füzeyle önleme, "Bize füze at", flare, chaff, ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı
+      füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir). Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
       - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı

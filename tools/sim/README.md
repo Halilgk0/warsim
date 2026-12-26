@@ -32,6 +32,7 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `jet_gecis` | `[koşu] [A] [B] [yük]`: hızlı jetin toplu geçişleri: yaklaşma hızı, en küçük uzaklık ve nişan hatası, hedefin G'si, atılan mermi (neden ateş edemediği) |
 | `fuze` | `[uçak] [rakip] [koşu] [denk\|arka\|bombaci] [irtifa] [yük]`: güdümlü füze karnesi: atılan, patlayan, düşüren; boşa gidenlerin nedeni, atış uzaklığı, uçuş süresi |
 | `fuze_atis` | `[hedef] [atan] [deneme] [füze (aim9b)]`: ısı güdümlü füzenin atış alanı (pilot kararı yok): uzaklık ve açıya göre isabet; düz uçan, 3 G dönen, kıran, gaz kesen hedef |
+| `aldatici` | flare ve chaff kuralının denetimi: araştırma, fişek sayısı, aldatıcı türü başına tutma payı, ikiz dünyalar (hata varsa çıkış kodu 1) |
 | `fuze_teshis` | `[uçak] [rakip] [koşu] [saniye] [yük]`: füzeli avcının dalaşta nerede vakit geçirdiği (evre, uzaklık, hedefin kuyruğuna göre konum) |
 | `devriye_jet` | `[uçak] [koşu] [km] [düşman\|-] [iz] [irtifa=m] [yuk=kimlik]`: devriyeye çıkan dörtlü jet kolunun tırmanışı, dağınıklığı, yakıtı; düşman verilirse karşılaşmanın sonucu |
 | `onleme_jet` | `[önleyici] [hedef] [koşu] [km] [iz\|-] [top] [kos]`: dört önleyici üsse gelen dört bombardımana kalkar; kaç km kala düştükleri, ilk atış, kayıp |
