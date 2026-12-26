@@ -3,7 +3,8 @@
 // AN/ALE-29: 1966'da Vietnam'a giden F-8'lere takıldı (Project Shoehorn). Karnında arka arkaya iki kutu, her birinde 30 fişek; kolay
 // kullanım için birine flare (Mk 46), öbürüne chaff (RR-129) dolduruluyordu. Pilot kanopi kenarındaki düğmeyle tek tek atardı.
 // Kaynaklar: F-8 NATOPS el kitabı (mcthag.blogspot.com), navyaviation.tpub.com (ALE-29A: blokta 30 yuva), hushkit.net. Kutuların gövdedeki
-// tam yeri hiçbir kaynakta yok: yaklaşık (ana takım yuvalarının hemen arkası).
+// tam yeri hiçbir kaynakta yok: yaklaşık (ana takım yuvalarının ardı, karın yüzgeçlerinin arası); boyadaki levhalarla aynı yerde
+// (tools/blender/ozel_f8u.py ALE).
 
 export interface DecoyDef {
   name: string;
@@ -14,5 +15,5 @@ export interface DecoyDef {
 }
 
 export const DECOYS = {
-  ale29: { name: 'AN/ALE-29', flares: 30, chaff: 30, at: { flare: [0, -0.92, -1.5], chaff: [0, -0.92, -1.95] } },
+  ale29: { name: 'AN/ALE-29', flares: 30, chaff: 30, at: { flare: [0, -1.05, -1.12], chaff: [0, -1.06, -1.54] } },
 } as const satisfies Record<string, DecoyDef>;
