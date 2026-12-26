@@ -245,6 +245,7 @@ export const LIVERIES: Record<string, Livery> = {
   il28: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
   tu14: metal(),
+  b66: metal(),
   // Japon: erken Sıfır açık gri (ameiro), yarı parlak
   a6m: { top: [AMEIRO], under: AMEIRO, finish: 'gloss' },
   // A6M5: donanmanın 1943 boyası, üstte koyu yeşil, altı gri-yeşil; kaporta siyah
@@ -325,6 +326,8 @@ export function nationOf(origin: string | undefined): Nation | null {
     default: return null;
   }
 }
+
+MODEL_NATION.b66 = 'us47';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

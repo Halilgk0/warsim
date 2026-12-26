@@ -1120,6 +1120,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'mix', name: '8 × 500 lb + 4 × 500 lb (kanat)', place: [P('b', 'lb500', 8), P('w', 'lb500'), P('o', 'lb500')] },
     ],
   },
+  // B-66B: bütün bombalar gövdedeki bölmede, en çok 15.000 lb (yük bileşimleri bu sınırın içinde seçildi)
+  b66b: {
+    maxLoad: 6810, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 28, 6810, ['bomb'])],
+    presets: [
+      { id: 'lb1000x12', name: '12 × 1000 lb', place: [P('b', 'lb1000', 12)] },
+      { id: 'lb500x24', name: '24 × 500 lb', place: [P('b', 'lb500', 24)] },
+      { id: 'lb1000x15', name: '15 × 1000 lb', place: [P('b', 'lb1000', 15)] },
+      { id: 'lb250x28', name: '28 × 250 lb (alan)', place: [P('b', 'lb250', 28)] },
+    ],
+  },
   // ---------------------------------------------------------- son pervaneliler
   seafury: {
     maxLoad: 1000, hardpoints: [W(454, ['bomb', 'tank'], 1, { at: 0.42 }), R(6, { at: 0.6 })],
