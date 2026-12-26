@@ -298,6 +298,8 @@ export interface EngineSpec {
   spool: number;
   /** Jet özgül yakıt tüketimi (kg / N·saat). */
   tsfc: number;
+  /** Ses üstünde hava girişinin itki kaybı, (Mach − 1)² başına (yoksa 0,28: şok konisiz burun girişi). Yarım konili giriş az kaybeder. */
+  inletLoss?: number;
   /**
    * İrtifa düşüşü üssü: pistonluda kritik irtifanın üstünde güç (σ/σkrit)^lapse, jette itki σ^lapse. Elle yazılmaz:
    * uçağın CEILINGS'te tavanı varsa türetmede o tavana göre bulunur, yoksa varsayılan (aero.ts PISTON_LAPSE, JET_LAPSE).
@@ -516,6 +518,9 @@ const GT: Record<string, GunType> = {
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
   // M39: beş hazneli döner toplu (revolver) 20 mm; dakikada ~1500 mermi, namlu çıkış hızı 1030 m/s (B-57B, F-86H)
   m39: { name: '20 mm M39', caliber: 'cannon', rpm: 1500, dmg: 5.5, mv: 1030, disp: 0.014, range: 800 },
+  // M61 (ilk adı T171E3): altı namlulu döner top, M39'la aynı 20 × 102 mm fişek. F-104A'daki takılışı dakikada 4.000 atış (sonraki
+  // sürümler 6.000); namlu demeti döndüğü için dağılımı dar
+  m61: { name: '20 mm M61 Vulcan', caliber: 'cannon', rpm: 4000, dmg: 5.5, mv: 1030, disp: 0.012, range: 800 },
   // AN/M3: Hispano'nun ABD'de hızlandırılmış türevi (20 × 110 mm), dakikada ~800 atış (F9F-2, AD-4)
   anm3: { name: '20 mm AN/M3', caliber: 'cannon', rpm: 800, dmg: 5.5, mv: 840, disp: 0.015, range: 750 },
   // Colt Mk 12: donanmanın 20 × 110 mm USN fişekli topu; hafif mermi, ~1.010 m/sn, dakikada ~1.000 atış; titreşimle dağılımı geniş (A-4, F-8)
@@ -2415,6 +2420,19 @@ const DEFS: AircraftDef[] = [
     buildTime: 250, cruiseAlt: 9500, vmaxKmh: 1069, vmaxAlt: 0,
   },
   {
+    // F-104A (NASA TN D-6398 ve D-6943; Baugher; Knaack, USAF; Flight, 30 Mayıs 1958): boş 13.184 lb, temiz kalkış ~19.600 lb, iç yakıt 897 galon,
+    // Mach 2, tırmanış 36.000–48.000 ft/dk, tavan 59.600 ft (Swopes; NASA ölçümü de 60.000 ft'te tırmanışı sıfıra yakın verir). J79-GE-3B 9.600 lbf,
+    // art yakıcıyla 14.800. Hücum kenarı da inen, sıcak havayla üflenen flaplar tutunma hızını 12–17 knot düşürür. Cd0 0,0172 (Loftin, F-104G).
+    id: 'f104a', name: 'Lockheed F-104A Starfighter', abbr: 'F-104A', origin: 'ABD', year: 1958,
+    generation: 'J2', role: 'fighter', model: 'f104',
+    description: 'Kelly Johnson’ın “insanlı füzesi”: sivri gövdeye takılmış kısa, jilet gibi ince kanatlar ve bir J79 motoru. Mach 2’ye çıkar ve çok hızlı tırmanır. Dakikada 4.000 mermi atan altı namlulu 20 mm Vulcan topu ve kanat uçlarında iki Sidewinder taşır; küçük kanadı yüzünden geniş döner, hızlı iner.',
+    hp: 185, armor: 0.1, crew: 1, engine: jet('General Electric J79-GE-3B', 42.7, { abKn: 65.8, spool: 4.5, tsfc: 0.086, inletLoss: 0.09 }),
+    massEmpty: 6250, fuelKg: 2645, wingArea: 18.2, span: 6.69, clMax: 0.78, oswald: 0.75, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1390, nMax: 7.3,
+    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'asg14', flapCl: 1.75,
+    guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
+    buildTime: 340, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
+  },
+  {
     // F-100D (Wikipedia, Loftin NASA SP-468; NMUSAF; Planes of Fame): boş 21.000 lb, iç yakıt 1.190 galon, azami 924 mph (Mach 1,4), tırmanış 21.500 ft/dk,
     // tavan 50.000 ft, Cd0 0,0130. J57-P-21A 10.200 lbf, art yakıcıyla 16.000. Dört M39, namlu başına 200 mermi.
     id: 'f100d', name: 'North American F-100D Super Sabre', abbr: 'F-100D', origin: 'ABD', year: 1956,
@@ -2562,6 +2580,8 @@ const SPIN_PRONE: Record<string, number> = {
   spitfire1: 0.6, spitfire5: 0.6, spitfire9: 0.6, spitfire14: 0.6, hurricane1: 0.6, seahurricane1c: 0.6, f6f5: 0.6, a6m2: 0.7, f4f4: 0.6, a6m5: 0.7, ki43: 0.7, bf109e: 0.8, bf109f: 0.8,
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, meteor8: 0.8, attacker: 0.8, vampire: 0.8, f80c: 0.9,
   // F-100: "adverse yaw" ve Sabre dansı (alçak hızda affetmez); Panther ve Skyhawk uysal
+  // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
+  f104a: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
 };
 
@@ -2574,6 +2594,7 @@ const LENGTHS: Record<string, number> = {
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
+  f104a: 16.69,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
 };
 
@@ -2595,6 +2616,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
   f9f2: [13600, 0.87], f84f: [14000, 0.86], a4b: [14600, 0.83],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
+  f104a: [18170, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6],
 };
 

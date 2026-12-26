@@ -169,7 +169,7 @@ export function thrustAt(s: AircraftSpec, v: number, h: number, st: ThrustState,
       const f = st.flame ?? (st.afterburner ? 1 : 0);
       const dry = kn * (1 - 0.32 * M + 0.25 * M * M) * st.spool * (st.nozzle ? 1 - AB_OPEN_LOSS * st.nozzle * (1 - f) : 1);
       const T = f > 0 ? dry + (e.abKn * (1 - 0.15 * M + 0.19 * M * M) - dry) * f : dry;
-      const shock = M > 1 ? Math.max(0.3, 1 - 0.28 * (M - 1) * (M - 1)) : 1;
+      const shock = M > 1 ? Math.max(0.3, 1 - (e.inletLoss ?? 0.28) * (M - 1) * (M - 1)) : 1;
       return T * shock * 1000 * e.count * sg * mods.jetThrustMul * engineMul;
     }
     return kn * 1000 * e.count * sg * (1 - 0.3 * M + 0.45 * M * M) * st.spool * mods.jetThrustMul * engineMul;

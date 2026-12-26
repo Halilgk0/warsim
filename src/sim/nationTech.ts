@@ -810,6 +810,23 @@ export const NATION_NODES: NationNode[] = [
     effect: L('F8U-2', 'F8U-2'),
     fx: { apply: () => {}, applies: (s) => s.supersonic },
   }),
+  // F-104A'nın iki yeniliği (2026-12-26)
+  node({
+    id: 'us_j79', nation: 'us', era: 4, cat: 'motor', time: 320, requires: ['j2_ab'],
+    name: L('General Electric J79', 'General Electric J79'),
+    desc: L('Gerhard Neumann’ın ekibi kompresörün ilk sıralarındaki sabit kanatları oynar yaptı: motor her devirde boğulmadan çalışır, havayı tek milde on iki kat sıkıştırır. J57’den hafif ama ona yakın güçlü J79, art yakıcıyla 6,7 ton iter ve uçağı Mach 2’ye taşır. Küçük yapraklı lülesi yakıcıyla birlikte açılır.',
+      'Gerhard Neumann’s team made the first rows of stator vanes in the compressor movable: the engine runs without stalling at any speed and squeezes the air twelve-fold on a single shaft. Lighter than the J57 but nearly as strong, the J79 gives 6.7 tonnes with afterburner and takes an aircraft to Mach 2. Its many-leaved nozzle opens with the burner.'),
+    effect: L('F-104A', 'F-104A'),
+    fx: { apply: () => {}, applies: jetEng(/J79/) },
+  }),
+  node({
+    id: 'us_m61', nation: 'us', era: 4, cat: 'silah', time: 280, requires: ['w_hispano'],
+    name: L('M61 Vulcan', 'M61 Vulcan'),
+    desc: L('General Electric, 1860’ların elle çevrilen Gatling topunu elektrik motoruyla yeniden kurdu: altı 20 mm namlu birlikte döner, her turda sırayla ateş eder. Hiçbir namlu fazla ısınmaz; F-104A’da dakikada 4.000 mermi atar. Hedefin üstünde bir saniye, tek namlulu bir topun dört saniyesine bedeldir.',
+      'General Electric rebuilt the hand-cranked Gatling gun of the 1860s with an electric drive: six 20 mm barrels turn together, each firing once per turn. No barrel overheats, and in the F-104A it fires 4,000 rounds a minute. One second on target is worth four from a single-barrel cannon.'),
+    effect: L('F-104A: dakikada 4.000 mermi', 'F-104A: 4,000 rounds a minute'),
+    fx: { apply: () => {}, applies: (s) => s.guns.some((g) => g.type === 'm61') },
+  }),
   node({
     id: 'j2_ir', nation: 'us', era: 4, cat: 'silah', time: 300, requires: ['j_radarsight'],
     name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),

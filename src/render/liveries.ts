@@ -195,6 +195,8 @@ export const LIVERIES: Record<string, Livery> = {
   f84f: gloss(0xb3b9b2),
   // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz
   a4: { top: [0xb9b4a5], under: 0xdddacf, finish: 'gloss' },
+  // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
+  f104: metal(),
   // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
   f100: metal({ nose: { color: 0xb02622, len: 0.65, low: true } }),
   // F8U-2: açık martı grisi üst, beyaz alt
@@ -311,6 +313,7 @@ export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, j
 // deniz mavisi boyasında (us47n) armanın mavisi ayrıca boyanmazdı: yalnız beyaz yıldız ve şeritli çubuklar görünür.
 export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn', f9f: 'us47n', f84f: 'us47', a4: 'us47', f100: 'us47', f8u: 'us47' };
 
+MODEL_NATION.f104 = 'us47';
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
     case 'Birleşik Krallık': return 'uk';
