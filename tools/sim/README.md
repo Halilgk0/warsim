@@ -19,6 +19,7 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `inis` | Hasarlı ve kalabalık iniş: `inis <uçak> <adet> <yok\|motor\|kanat\|kumanda\|hepsi\|yara> <koşu> [düşman]` |
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
 | `kalkis` | `[bombaci\|hepsi\|uçak,uçak] [yakıt oranı] [adet]`: varsayılan yükle kalkış; yerden kesildikten sonra 220 m ve 1.000 m'ye süre, havada en düşük hız / tutunma hızı, ilk 12 dk'da düşen. Yüklü bombardımanın tutunma hızında asılı kalıp yere inmesi bununla bulundu |
+| `govde_acisi` | `[uçak,uçak\|hepsi]`: kalkış ve inişte görünen gövde açısı; tek adımlık en büyük atlama (0,3° üstü `!`), en hızlı değişim (°/sn), tekerler kesilirken ve değerken burun, ilk 5 sn'deki en çok G. Uçağın pistten bir anda açı değiştirip kopması bununla ölçüldü |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |
 | `donus_emri` | `[koşu] [bizim] [düşman]`: dönüşteki avcı koluna yeni hava hedefi. 18 denetim (bekleme paterninden çevirme, yakıt, mermi, bomba, ödül) ve süren dövüşe etkisi; denetim kalırsa yazar |

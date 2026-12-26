@@ -297,6 +297,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       irtifa ve bot harekâtı aynı, sim ~%4 yavaş. Kalan ara sıra kazalar kasıtlı bırakıldı (kullanıcı: pilot hatası doğallık katar,
       ileride tecrübe ve modifikasyonla azalacak). Not: alçak uçuş oyunda yalnız taarruzda (`planner.ts`); ölçümdeki alçak yatay
       bombardıman ve pike yalnız zor sınav.
+    - Kalkış ve inişte gövde (2026-12-26, kullanıcı: "sanki piste vakumlanmışlar ve birden çıkıyorlar gibi aniden açı değiştirip
+      kalkıyorlar"): görünen burun, uçuş yolunun eğiminden ayrı tutulur (`ac.tiltDeg`; `ops.ts` `stepTilt`, yalnız görüntü). Kuyruk tekerlekli
+      önce kuyruğunu kaldırır; burun S eğrisiyle birkaç saniyede kalkar (`takeoffStyle`: açı ve süre uçağa ve ağırlığa göre), uçak pistten
+      süzülerek ayrılır, takım ve flap sonra toplanır. İnişte burun yukarıda yaklaşır, teker koyunca burnunu tutup indirir. Ayrılış açısı
+      `flightModel.ts` `LIFTOFF_ANGLE`; kuyruk pistten en az ~1,5° uzak kalmalı: yeni uçakta `takim.mjs --kuyruk` ile ölç. Denetim
+      `tools/sim/govde_acisi` (tek adımda en çok 0,3°): 29 türde burun en hızlı ~4°/sn; eskiden tek adımda 7° atlıyor, tekerler 0,6 m sıçrıyordu.
     - İniş `ops.ts`: her denemenin tarzı `LandingStyle` (yaklaşma uzunluğu, hız, teker koyma, fren), uçak kimliği ve deneme
       sayısından türer; ortak `Math.random` akışına dokunmaz. Pas geçen uçak (`missed`) sırasını bırakır, pistin yanından döner.
       Pas geçme ve iniş tuzakları (2026-11-18; deneme scratchpad `kontrol/pas.ts`, `kontrol/inis.ts`, eski kodla yan yana):
@@ -636,11 +642,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Çizim `render/decoys.ts`: alev (gündüz küçük, gece ışınlı), dumanı füzenin şeridiyle (`SmokeRibbons`), chaff parıldayan lifler. Hale
         ayrı kare ve derinlikte öne alınır (`depthShift.ts` `nearer`: düz ve logaritmik derinlikte ayrı; art yakıcının pistteki ışığı da
         onu kullanır), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1–3`, `chaff1–2`.
-    - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
+    - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `j79` F-104, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
       Yaprakların rengi, bombesi ve ucu kullanıcının fotoğraflarından (F-100D: çift sac, kaburgalı uç; F8U: gölgede koyu yaprak, çentik,
       itici çubuklar). Lüle değişince o uçağın ansiklopedi, üretim ve kart görselleri yeniden üretilir.
+      Alevin görünüşü lüle türüne göre (`LOOKS`, 2026-12-26; kullanıcı: "F8u2 after burner boyu ve rengi F100 ile aynı mı gerçekten?"): renkler,
+      çizgiler, şok elmasları ve boy fotoğraflardan. F-100 ağızda sarı-beyaz, arkaya düzgünce turuncu; F8U-2 krem, sonra somon pembesi ve
+      boyuna çizgili; J79 geniş kuşaklı. İkisinin motoru da J57: boyları yakın (karanlıkta uçağın ~%40'ı). Yazılı bir boy kaynağı bulunamadı.
+      Karanlık payı `atmosphere.ts` `dim`: güneş alçalırken başlar. Gece alev arkasını daha çok örter, yoksa karlı gecenin mavisi rengi
+      beyaza çeviriyordu. Yere vuran ışık geniş bir yüzey: derinlikte `nearerWide` ile öne alınır (`nearer` kameranın yanındaki köşede bozulur).
       Alev iki saniyede büyür, gündüz ince ve saydamdır (kullanıcı: "fazla opak"). Alev, füze dumanı ve ses duvarının buğusu saydam olduğu için
       derinliğe yazmaz: bulutlardan sonra çizilir ve yalnız gerçekten önlerinde kalan bulut kadar söner (`clouds.ts` `veil`); önce çizilince
       kilometrelerce arkadaki bulut öndeymiş gibi duruyordu. Çizim sırası: bulut 1 ya da 2,5; buğu 2,55 ve 2,8; alev 2,6; füze dumanı 2,7.
@@ -654,16 +665,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir; opaklığı 0,78: 0,96 "fazla opak" bulundu). İz boyunca bulut
       perdesi sırayla, karede noktaların onda birinde sorulur (telefonda milisaniyeler tutuyordu).
     - Sesler: `eng_jab_lo/hi` (J57 ve J65 ailesi `jet_ab`: B-57B dahil), `eng_ab`, `fly_ab1–3`, `boom1–3`, `boom_near`,
-      `missile1–3` (tff-fouu, tff-fiyuu, uzun; rastgele biri), `missile_by`. Art yakıcının ayrı ateşleme sesi yok: gürleme alevle birlikte iki saniyede kabarır (ayrı ses
+      `missile1–3` (dengeli, kısa ve sert, uzun ve yırtılan; rastgele biri), `missile_by`. Art yakıcının ayrı ateşleme sesi yok: gürleme alevle birlikte iki saniyede kabarır (ayrı ses
       patlama gibi duyuluyordu). Havada infilak `expl_air1–3`: gerçek büyük patlamalardan beş saniyelik derin ses (kısa ve tiz olan "torpil
       patlatıyor gibi" bulundu); füzenin harp başlığı ayrı ve tok: `expl_burst1–2`.
       Karışım (2026-12-26, kullanıcı: "içime sinmiyor"; ölçü örnek videosu, araçlar `tools/kulak` `sayfa.cjs`, `sahne.cjs`, `harita.mjs`):
       kuru motor < art yakıcı (+9–10 dB) < füze (+12–13 dB). Eskiden art yakıcı tavanda çalıyor, füze motorun 3–5 dB üstünde kalıyordu.
       Bunun için bu ailenin motoru kısık, rüzgâr sesi yarıdan az (motorun orta ve tizini örtüyordu), atışta motor yatağı 9–13 dB geri
       çekilir (`sound.ts` `bed`, `dip`). Çıkışta yumuşak sınırlayıcı var (`limitCurve`): yakın patlama 0 dB'yi aşıp çatırdıyordu.
-      Füze (üçüncü tur, kullanıcının tarifi: "tff-fouu", "fiyu der gibi"): 0,13 sn'lik üfleme, sonra 0,2 sn'de kabaran ve tınısı 2 kHz'ten
-      0,5 kHz'e kayan gövde (`tools/sfx/build.mjs` `launch`, `glide`). Gövde bir anda patlarsa top gibi, kaymazsa "tıss" gibi duyulur; 160 kbps
-      (112'de çatırtı eziliyor). Motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
+      Füze (dördüncü tur; kullanıcı "tff-fouu" turunu beğenmedi: "berbat … war thunder seslerine yakın olmalı yada eski seslerine"): eski
+      beğenilen atışın üstüne gerçek roket ve motor kayıtlarından gövde, sekiz ses bandının zamanla gürlüğü örnek videodaki dört atıştan
+      ölçülen eğriye getirilir (`tools/sfx/build.mjs` `LAUNCH`, `octaves`, `launch`; örnek ses yalnız ölçü, dosyaya girmez). Benzerlik
+      (`harita.mjs --ornek`): 0,56 → 0,77; örnek atışlar kendi aralarında 0,75–0,82. 160 kbps (112'de çatırtı eziliyor).
+      Flare: yumuşak fişek vuruşu + yavaşlatılmış gerçek Roma mumu atışı (1,9 kHz'ten 0,45 kHz'e kayarak uzaklaşır); eskisi bir saniye
+      süren düz 3,3 kHz tıslamaydı. Motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
       Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
     - Arayüz: planlayıcıda füzeli yükler (türü, güdümü, menzili, atış G'si: `missileFacts`) ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda
       "Art yakıcı" düğmesi (`.pv-ab`) ve radar satırı; panelde ses üstü,
