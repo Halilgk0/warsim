@@ -568,10 +568,10 @@ export const PATH_PARENT: Record<string, string> = {
   ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
   ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito', ac_halifax3: 'ac_blenheim',
   ac_b25j: 'ac_sbd3', ac_b17g: 'ac_b25j', ac_b29: 'ac_b17g',
-  ac_f104a: 'ac_f100d',
   ac_b66b: 'ac_b57b',
   // Panther araya girince F-86F'nin öncülü değişmesin; donanma ve hava kuvvetleri kendi soyunda ilerler (2026-12-25)
   ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_ad4', ac_f8u2: 'ac_f9f2',
+  ac_f104a: 'ac_f100d',
 };
 
 function nationPaths(list: TechNode[]): void {

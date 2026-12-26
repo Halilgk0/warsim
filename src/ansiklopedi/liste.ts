@@ -110,6 +110,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   f9f2: 'grumman-f9f-2-panther',
   f84f: 'republic-f-84f-thunderstreak',
   a4b: 'douglas-a-4b-skyhawk',
+  f104a: 'lockheed-f-104a-starfighter',
   f100d: 'north-american-f-100d-super-sabre',
   f8u2: 'vought-f8u-2-crusader',
 };
