@@ -1181,32 +1181,33 @@ export class Effects {
   /** Flare ya da chaff kutudan fırlıyor: fişeğin kısa çakması ve gri dumanı; chaff'ta açılan demetin gümüşi pusu. vel: fişeğin hızı. */
   decoyEject(pos: THREE.Vector3, vel: THREE.Vector3, flare: boolean, vis: number): void {
     const s = Math.min(Math.max(vis, 1), 5);
-    this.spawn(pos, { vel, size: 0.5 + 0.3 * s, life: 0.06, color: 0xffe2ae, bright: 1.5, glow: true, opaque: 0, soft: true, alpha: 0.8, drag: 1, grow: 0.8, fadeIn: 0, fadeOut: 0.03 });
-    for (let i = 0, n = this.persist >= 0.7 ? 4 : 2; i < n; i++) {
+    this.spawn(pos, { vel, size: 0.2 + 0.12 * s, life: 0.05, color: 0xffd9a0, bright: 1.2, glow: true, opaque: 0, soft: true, alpha: 0.6, drag: 3, grow: 0.8, fadeIn: 0, fadeOut: 0.03 });
+    for (let i = 0, n = this.persist >= 0.7 ? 3 : 2; i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(d, 0.1), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.5, 0.9)).addScaledVector(d, rand(0.5, 2)), size: rand(0.18, 0.3) + 0.12 * s, life: rand(0.7, 1.3), color: 0xf1f2f5, bright: 2.2, tint: 0.06,
-        grow: 3, drag: 5, alpha: 0.38, fadeIn: 0.02, fadeOut: 0.7,
+        vel: _bv.copy(vel).multiplyScalar(rand(0.6, 0.95)).addScaledVector(d, rand(0.5, 2)), size: rand(0.25, 0.4) + 0.12 * s, life: rand(0.35, 0.6), color: 0xf6f7f9, bright: 2.7, tint: 0.04,
+        soft: true, grow: 3.4, drag: 4, alpha: 0.3, fadeIn: 0.02, fadeOut: 0.85,
       });
     }
     if (flare) return;
-    for (let i = 0, n = this.persist >= 1 ? 6 : 4; i < n; i++) {
+    // Chaff'ın gümüşi pusu: ince ve yumuşak, demetle birlikte uzar
+    for (let i = 0, n = this.persist >= 1 ? 7 : 4; i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(d, 0.15), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.35, 1)).addScaledVector(d, rand(1, 4)), size: rand(0.7, 1.1) + 0.3 * s, life: rand(4, 7) * Math.max(this.persist, 0.5), color: 0xf2f5f9, bright: 2.4, tint: 0.04,
-        grow: 4.2, rise: -0.3, drag: 4.2, alpha: 0.17, fadeIn: 0.05, fadeOut: 0.75,
+        vel: _bv.copy(vel).multiplyScalar((i + 0.5) / n).addScaledVector(d, rand(0.5, 2.5)), size: rand(1, 1.5) + 0.3 * s, life: rand(3, 5.5) * Math.max(this.persist, 0.5), color: 0xf4f7fb, bright: 2.7, tint: 0.03,
+        soft: true, grow: 2.6, rise: -0.3, drag: 9, alpha: 0.13, fadeIn: 0.05, fadeOut: 0.8,
       });
     }
   }
 
-  /** Yanan flare'den bu karede damlayan kıvılcımlar (dt sn'de ~26 tane; k: yanma payı). */
+  /** Yanan flare'den bu karede damlayan kıvılcımlar (saniyede ~26 tane; k: yanma payı). */
   flareSparks(pos: THREE.Vector3, vel: THREE.Vector3, k: number, dt: number): void {
     const want = 26 * k * dt * Math.max(this.persist, 0.35);
     for (let i = 0, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0); i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(vel, -rand(0, dt)), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.55, 0.85)).addScaledVector(d, rand(2, 9)), size: rand(0.05, 0.1), life: rand(0.25, 0.75), color: 0xfff0cf, end: 0xff7a26, bright: 1.7,
-        glow: true, opaque: 0, soft: true, stretch: rand(3, 8), drag: 1.7, rise: -G * 0.8, grow: 0, fadeIn: 0, fadeOut: 0.55,
+        vel: _bv.copy(vel).multiplyScalar(rand(0.55, 0.85)).addScaledVector(d, rand(2, 9)), size: rand(0.02, 0.045), life: rand(0.2, 0.6), color: 0xffe2b0, end: 0xff7a26, bright: 1.3,
+        glow: true, opaque: 0, soft: true, stretch: rand(7, 16), drag: 1.7, rise: -G * 0.8, grow: 0, fadeIn: 0, fadeOut: 0.55,
       });
     }
   }

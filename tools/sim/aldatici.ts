@@ -1,0 +1,82 @@
+// Flare ve chaff kuralının denetimi (sim/decoys.ts): node tools/sim/calistir.mjs aldatici
+// - Araştırma: AN/ALE-29 bilinmeyen takımın F8U-2'si boş kalkar, bilende 30 flare + 30 chaff; atıcısı olmayan uçak hiç atamaz.
+// - Zar: her aldatıcı yalnız kendi türündeki füzeye bir kez zar atar; tutma payı MissileDef.lure'e uyar.
+// - İkiz: aynı tohumla iki dünya, özetleri (stateHash) eşit; aldatıcılar ömrünün sonunda silinir.
+import { Vector3 } from 'three';
+import { World } from '../../src/sim/world';
+import { landCenter, plan, sweep, theater } from '../../src/sim/scenarios';
+import { MISSILES } from '../../src/sim/aircraft/stores';
+import { releaseDecoy, stepDecoys } from '../../src/sim/decoys';
+import type { Missile } from '../../src/sim/missiles';
+import { stateHash } from '../../src/sim/stateHash';
+import { groundLevel } from '../../src/sim/terrain';
+
+let bad = 0;
+const check = (name: string, ok: boolean, info = ''): void => {
+  if (!ok) bad++;
+  console.log(`${ok ? 'tamam' : 'HATA '} ${name}${info ? ' · ' + info : ''}`);
+};
+const at = (x: number, z: number, agl: number) => new Vector3(x, Math.max(groundLevel(x, z), 0) + agl, z);
+
+const C = landCenter();
+const spawn = (w: World, id: string, x: number, z: number) => {
+  const p = at(C.x + x, C.z + z, 5000);
+  return w.run(() => w.spawnAirborneFlight(0, id, 1, p, 90, plan('sweep', id, sweep(new Vector3(C.x + 60000, 0, C.z), p.y, 9000)), null)).members[0];
+};
+
+function world(known: boolean) {
+  const w = new World(7);
+  w.run(() => theater(w, { forward: false, blueTech: known ? ['us_ale29'] : [] }));
+  w.teams[0].research.setNation('us');
+  return { w, ac: spawn(w, 'f8u2', 0, 0) };
+}
+
+{
+  const a = world(false), b = world(true);
+  check('araştırılmadan boş', a.ac.decoy.flares === 0 && a.ac.decoy.chaff === 0 && !a.w.run(() => releaseDecoy(a.w, a.ac, true)));
+  check('araştırınca dolu', b.ac.decoy.flares === 30 && b.ac.decoy.chaff === 30);
+  const other = spawn(b.w, 'f100d', 3000, 3000);
+  check('atıcısı olmayan uçak atamaz', !b.w.run(() => releaseDecoy(b.w, other, true)));
+  for (let i = 0; i < 32; i++) b.w.run(() => releaseDecoy(b.w, b.ac, true));
+  check('30 fişekten sonra biter', b.ac.decoy.flares === 0 && b.w.decoys.length === 30);
+  for (let i = 0; i < 60 * 12; i++) { b.w.step(1 / 60); b.w.events.length = 0; }
+  check('ömrü dolan silinir', b.w.decoys.length === 0);
+}
+{
+  // Yalnız zar: uçmayan bir füze kaydı, hedefi bizim uçağımız
+  const N = 1500;
+  const { w, ac } = world(true);
+  const ghost = (def: Missile['def']) => ({ def, targetId: ac.id, loss: null, pos: new Vector3(), team: 1 }) as unknown as Missile;
+  for (const [id, flare] of [['aim9b', true], ['aim9b', false], ['aim9d', true], ['aim9c', false], ['aim9c', true]] as const) {
+    const def = MISSILES[id];
+    let hit = 0;
+    for (let i = 0; i < N; i++) {
+      const m = ghost(def);
+      w.missiles.push(m);
+      ac.decoy.flares = ac.decoy.chaff = 30;
+      w.run(() => releaseDecoy(w, ac, flare));
+      w.decoys[0].t = 0.349;
+      w.run(() => stepDecoys(w, 1 / 60));
+      if (m.targetId < 0) hit++;
+      w.missiles.length = w.decoys.length = 0;
+      w.events.length = 0;
+    }
+    const want = (def.seeker === 'ir') === flare ? def.lure : 0;
+    check(`${def.short} · ${flare ? 'flare' : 'chaff'}`, Math.abs(hit / N - want) < 0.04, `${((hit / N) * 100).toFixed(1)}% (beklenen ${want * 100}%)`);
+  }
+}
+{
+  const run = (): string => {
+    const { w, ac } = world(true);
+    for (let i = 0; i < 60 * 15; i++) {
+      if (i % 40 === 0) w.run(() => releaseDecoy(w, ac, i % 80 === 0));
+      w.step(1 / 60);
+      w.events.length = 0;
+    }
+    return String(stateHash(w));
+  };
+  const a = run(), b = run();
+  check('ikiz dünyalar', a === b, `${a} ${b}`);
+}
+console.log(bad ? `${bad} hata` : 'hepsi tamam');
+process.exit(bad ? 1 : 0);

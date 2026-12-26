@@ -54,9 +54,18 @@ class FlareLights {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 flA;\nattribute vec4 flB;\nvarying vec4 vA;\nvarying vec4 vB;\nvarying vec2 vAt;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvA = flA;\nvB = flB;\nvAt = position.xy;')
-        .replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF\nvFragDepth = max( 1.0, vFragDepth - flB.w );\n#endif');
+        // Derinliği flB.w metre öne al (24 bitlik ekran kartında derinlik düz, telefonda logaritmik)
+        .replace('#include <logdepthbuf_vertex>', /* glsl */ `#include <logdepthbuf_vertex>
+          #ifdef USE_LOGDEPTHBUF
+            vFragDepth = max( 1.0, vFragDepth - flB.w );
+          #else
+            if ( flB.w > 0.0 ) {
+              float fd = max( gl_Position.w - flB.w, 1.0 );
+              gl_Position.z = max( projectionMatrix[ 3 ][ 2 ] / fd - projectionMatrix[ 2 ][ 2 ], - 0.999 ) * gl_Position.w;
+            }
+          #endif`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${NOISE3}\nuniform float uT;\nvarying vec4 vA;\nvarying vec4 vB;\nvarying vec2 vAt;`)
+        .replace('#include <common>', `#include <common>\n${NOISE3}\nuniform float uT;\nvarying vec4 vA;\nvarying vec4 vB;\nvarying vec2 vAt;\nfloat cov = 0.0;`)
         .replace('#include <color_fragment>', /* glsl */ `
           float r = length( vAt );
           if ( r >= 1.0 ) discard;
@@ -82,15 +91,20 @@ class FlareLights {
             c = mix( vec3( 1.0, 0.56, 0.2 ), vec3( 1.0, 0.93, 0.78 ), clamp( body * 1.3 - 0.75 * k, 0.0, 1.0 ) ) * body * ( 1.7 - 0.9 * k );
             c += vec3( 1.0, 0.98, 0.94 ) * core * 2.4;
             float cor = exp( - r * r / ( vA.y * vA.y * 3.6 ) ) * ( 1.0 - r * r );
-            c += vec3( 1.0, 0.8, 0.52 ) * cor * ${twin ? '0.35' : '( 0.3 + 0.4 * vA.w )'};
+            c += vec3( 1.0, 0.8, 0.52 ) * cor * ${twin ? '( 0.08 + 0.27 * vA.w )' : '( 0.06 + 0.64 * vA.w )'};
+            cov = clamp( max( body * 0.92, core ), 0.0, 1.0 ) * min( vA.x, 1.0 );
           }
           diffuseColor = vec4( c * vA.x, 1.0 );`);
       // Parlama ışığı yalnız alevden: haleyi zaten kendisi yapar
       if (twin) s.fragmentShader = s.fragmentShader.replace('if ( r >= 1.0 ) discard;', 'if ( r >= 1.0 || vB.w > 0.0 ) discard;');
-      // Işık gibi eklenir: saydamlık yazılmaz (parlama ışığı o kanalı kullanır)
-      if (!twin) s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a = 0.0;');
+      // Alev arkasını örter (gündüz göğünde kenarı turuncu kalır), hale ışık gibi eklenir
+      if (!twin) s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a = cov;');
     };
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, fog: false, toneMapped: false });
+    // Resmin saydamlık kanalına dokunmaz: parlama ışığı onu kullanır
+    const mat = new THREE.MeshBasicMaterial({
+      transparent: true, depthWrite: false, premultipliedAlpha: true, fog: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    });
     mat.onBeforeCompile = patch(false);
     mat.customProgramCacheKey = () => 'flare';
     this.mesh = new THREE.InstancedMesh(geo, mat, FLARES * 2);
@@ -293,8 +307,8 @@ export class DecoyViews {
       if (o.effects) this.smoke.feed(d.id, _p, time, 0, Math.min(1, 0.42 + 65 / Math.max(speed, 40)), 1 - Math.min(1, left));
       const veil = o.veil(_p);
       if (veil < 0.02 || burn < 0.02) continue;
-      // Çekirdek ~0,3 m, alev hızla uzar; kare gece büyür. Uzakta çekirdek en az bir, parıltı en az sekiz piksel
-      const core = Math.max((0.3 + 0.16 * birth) * (0.75 + 0.25 * burn), 1.15 * px);
+      // Çekirdek gündüz ~0,2 m, gece göz kamaşmasıyla ~0,3 m; alev hızla uzar. Uzakta çekirdek en az bir, parıltı en az sekiz piksel
+      const core = Math.max((0.2 + 0.1 * nt + (0.05 + 0.11 * nt) * birth) * (0.75 + 0.25 * burn), 1.15 * px);
       const size = Math.max(3 + 5.5 * nt + 2 * birth, core * 5, (8 + 12 * nt) * px);
       _v.copy(d.vel).multiplyScalar(-1 / Math.max(speed, 1)).applyQuaternion(_q);
       const across = Math.hypot(_v.x, _v.y);
