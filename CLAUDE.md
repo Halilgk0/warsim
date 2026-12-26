@@ -254,6 +254,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Gövde arması (`markZ`): anten teli gövdenin üstünden geçiyorsa `markY` de ver (yükseklik üstten yoklanır, tel yakalanır ve
         arma üst kenara kayar; Ki-61, Ki-84 ve D3A1'de böyle düzeltildi).
       - Üretim ve araştırma görselleri ağaçtan okur: yeni uçak için `VITE_EDITION=erken node tools/uretim/gorseller.mjs ac-<uçak>`.
+        Siluetin kadrajı yalnız görünen parçalardan (gizli iniş farı ışığı sayılınca jetler kartta minicik kalmıştı); üretince ağaçta bak.
       Yeni uçağın dokunduğu yerler: `specs.ts` (tanım, `LENGTHS`, `SPIN_PRONE`, `CEILINGS` + `sim:ceiling`), `specsEn.ts`,
       `stores.ts`, `tech.ts`, `flightModel.ts` (`TAIL_ANGLE`, `gearHeight`), `models.ts` (model, `landingGear`, `SKIN_KINDS`),
       `liveries.ts`, `tools/blender/doku.py` `STYLES`, ansiklopedi makalesi ve `liste.ts`, görseller (ansiklopedi, üretim, kart),
@@ -353,6 +354,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         25 bombardıman türü hasarsız 300/300, bir motoru duran 300'de 276 (eskisi gibi).
       - Kısa pist (2026-12-27, `ops.ts` `SHORT_FIELD`, ölçüm `tools/sim/kalkis_boyu`): tam depo ve en ağır yükle pisti yetmeyen uçak artık
         pistin son ~40 m'sinde ayrılır. Eskiden pist bitince tarlada koşmaya devam ediyordu (B-29 438 m, Ar 234 B 184 m, Lancaster 174 m).
+      - Kalkış flabı (2026-12-27, `AircraftSpec.takeoffCl`, bugün yalnız F-104A): ayrılma hızı temiz kanattan (1,15 Vs) değil flaplı kanattan;
+        435 → 352 km/sa (belgelenen). Uçak temiz hıza gelene dek flabı açık uçar (`climbout`), art yakıcı kesilmez. Öbür jetlerin hızı
+        temiz kanatla da gerçeğine yakın (F-100D 344, F8U-2 303, B-66B 323 km/sa).
       - Küçük kanatlı hızlı jet (`AircraftSpec.wideTurn`: boş ağırlık kanat m²'si başına 300 kg'ı aşan avcı; bugün yalnız F-104A): paternde
         kaldırma sınırının %88'inden sert dönmez, uzaklaşan bacağı uçar. Önce 70° yatıp dönüş başına ~300 m kaybediyor, yaklaşmaya durmadan
         baştan başlıyordu. 28 yönden 112 iniş: pas geçme ve kaza 0.
@@ -728,7 +732,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         AN/ALE-29 flare ve chaff atıcıları karnın altında art arda iki kutu (30'ar yuva), yalnız boya ve normal haritası; tam yeri bulunamadı, yaklaşık.
     - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
       uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
-      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
+      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
         değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
