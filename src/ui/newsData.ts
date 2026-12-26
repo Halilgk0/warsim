@@ -47,6 +47,7 @@ export const NEWS_TR: NewsItem[] = [
     id: 'zumrut-kaplumbaga',
     date: '2026-12-26',
     web: true,
+    noMail: true,
     title: 'Yeni para birimi: Zümrüt Kaplumbağa',
     summary: 'Oyunun yeni para birimi geldi. Zümrüt Kaplumbağayla hangar anahtarı alabilir ya da kendine ek kayıt yeri kiralayabilirsin.',
     cover: img('kaplumbaga-kapak.webp'),
