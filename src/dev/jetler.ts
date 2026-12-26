@@ -224,5 +224,6 @@ export async function startJets(game: Game): Promise<void> {
   );
   document.body.append(box);
   const auto = game.autoFast.update.bind(game.autoFast);
-  game.autoFast.update = (...a) => (slow === 1 ? auto(...a) : slow);
+  // Boş yolda kendiliğinden 2× bu sayfada kapalı: alevler, flare'ler ve sesler gerçek hızında görülsün
+  game.autoFast.update = (w, team, chosen, real) => (slow === 1 ? auto(w, team, chosen, real, false) : slow);
 }
