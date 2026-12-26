@@ -12,9 +12,13 @@ import { A1945_1952 } from './makale/1945-1952';
 import { F9F2 } from './makale/abd-f9f2';
 import { F84F } from './makale/abd-f84f';
 import { A4B } from './makale/abd-a4b';
+import { F104A } from './makale/abd-f104a';
 import { F100D } from './makale/abd-f100d';
 import { F8U2 } from './makale/abd-f8u2';
 
 export type { Article, Tx } from './tur';
+
+// Dizideki yer önemsizdir: sıra uçak katalogundan gelir
+A1945_1952.push(F104A);
 
 export const ARTICLES: Article[] = [...A1937_1939, ...A1940_1941, ...A1942_1943, ...A1944, ...A1945_1952, F9F2, F84F, A4B, F100D, F8U2];
