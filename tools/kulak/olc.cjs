@@ -1,0 +1,9 @@
+// Çıtırtı ve canlılık ölçümü: çarpıklık (gerçek art yakıcı > 0,35: "crackle"), basıklık, 50 ms düzey oynaklığı (dB), bant payları
+const { execFileSync } = require('child_process'); const FF = 'C:/Users/Helss_0/OneDrive/Masaüstü/projeler/warsim/tools/rec/node_modules/ffmpeg-static/ffmpeg.exe';
+const pcm = (f, ss, t, af) => { const b = execFileSync(FF, ['-nostdin', '-loglevel', 'error', ...(ss ? ['-ss', ss] : []), ...(t ? ['-t', t] : []), '-i', f, ...(af ? ['-af', af] : []), '-ac', '1', '-ar', '32000', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - (b.length % 4))); };
+const mom = (a) => { let m = 0; for (const x of a) m += x; m /= a.length; let v = 0, s = 0, k = 0; for (const x of a) { const d = x - m; v += d * d; s += d ** 3; k += d ** 4; } v /= a.length; return [Math.sqrt(v), s / a.length / v ** 1.5, k / a.length / v ** 2]; };
+const db = (x) => 20 * Math.log10(x || 1e-9);
+for (const q of process.argv.slice(2)) { const [f, ss, t] = q.split('@'); const a = pcm(f, ss, t); const [r, sk, ku] = mom(a); const d = new Float32Array(a.length - 1); for (let i = 1; i < a.length; i++) d[i - 1] = a[i] - a[i - 1]; const [, dsk, dku] = mom(d);
+  const w = 1600, L = []; for (let i = 0; i + w <= a.length; i += w) L.push(db(mom(a.subarray(i, i + w))[0])); let o = 0; for (let i = 1; i < L.length; i++) o += Math.abs(L[i] - L[i - 1]); o /= L.length - 1;
+  const bant = [[20, 80], [80, 250], [250, 800], [800, 2500], [2500, 8000]].map(([l, h]) => (db(mom(pcm(f, ss, t, `highpass=f=${l}:p=2,lowpass=f=${h}:p=2`))[0]) - db(r)).toFixed(0)).join('/');
+  console.log((f.split('/').pop() + (ss ? ` ${ss}+${t}` : '')).padEnd(26), `RMS ${db(r).toFixed(0)}  çarpıklık ${sk.toFixed(2)}  türev çarp. ${dsk.toFixed(2)}  türev basık. ${dku.toFixed(1)}  oynaklık ${o.toFixed(2)} dB  bant ${bant}`); }
