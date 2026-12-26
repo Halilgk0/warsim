@@ -49,6 +49,8 @@ interface Ring {
   /** Dış sacın bombesi (r) ve komşu yaprakla uçta açılan çentik (yaprağın yarı eninin payı; yalnız iki yaprakta bir). */
   bulge: number;
   notch: number;
+  /** Rölantide ve park hâlinde açıklık (0–1): J79'un lülesi gaz verilince kapanır, art yakıcıyla yeniden açılır. J57'ninki hep kapalıdır. */
+  idle?: number;
 }
 
 type RingKind = Exclude<NozzleDef['kind'], 'pipe'>;
@@ -58,8 +60,9 @@ const RINGS: Record<RingKind, Ring> = {
   j57a: { n: 24, rh: 0.985, zh: 0.02, len: 0.68, closed: 0.745, open: 0.915, thick: 0.085, bulge: 0.026, notch: 0 },
   // F-8: gövde halkasının içinde, geride ikinci halkaya menteşeli yapraklar; ejektörün gölgesinde koyu, yalnız uçları parlak
   j57n: { n: 16, rh: 0.79, zh: 0.44, len: 0.48, closed: 0.62, open: 0.75, thick: 0.034, bulge: 0, notch: 0.34 },
-  // F-104: J79'un çok yapraklı ıraksak lülesi (gövde halkasının içinden çıkar)
-  j79: { n: 32, rh: 0.965, zh: 0.12, len: 0.6, closed: 0.7, open: 0.93, thick: 0.045, bulge: 0.012, notch: 0 },
+  // F-104: J79'un çok yapraklı ıraksak lülesi. Gövde halkasının içinden 16–27 cm çıkan 24 koyu yaprak, uçları dişli; park hâlinde deliği
+  // halkanın ~%87'si (kullanıcının arkadan ve yandan görselleri)
+  j79: { n: 24, rh: 0.965, zh: 0.12, len: 0.6, closed: 0.7, open: 0.93, thick: 0.03, bulge: 0.01, notch: 0.13, idle: 0.74 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -328,6 +331,7 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   }
   const g = RINGS[kind];
   const A = kind !== 'j57n';
+  const J79 = kind === 'j79';
   const half = (Math.PI / g.n) * (A ? 0.988 : 0.972);
   for (let i = 0; i < g.n; i++) {
     const th = (i / g.n) * Math.PI * 2;
@@ -339,8 +343,9 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
       const heat = mixc(mixc(BROWNED, STEEL, 0.05 + 0.6 * blue), BLUED, 0.25 * Math.max(0, t - 0.5));
       const edge = (0.82 + 0.18 * Math.min(1, t / 0.12)) * (1 - 0.22 * Math.max(0, (t - 0.8) / 0.2));
       // F-8'inki iki halkanın gölgesinde: menteşede neredeyse kara, uca doğru biraz açılır
+      if (J79) return { color: mul(mixc(heat, SOOT, 0.25), 0.5 * j * edge), glow: 0.06, shine: 0.42 };
       return A ? { color: mul(heat, 1.2 * j * edge), glow: 0.05, shine: 0.55 } : { color: mul(heat, (0.1 + 0.22 * t * t) * j), glow: 0.3, shine: 0.12 };
-    }, detail ? 5 : 1, detail ? (A ? 1 : 2) : 0, A ? 0 : i % 2 ? 1 : -1);
+    }, detail ? 5 : 1, detail ? (A && !J79 ? 1 : 2) : 0, A && !J79 ? 0 : i % 2 ? 1 : -1);
     if (!detail) continue;
     // Yaprakların arasını kapatan iç contalar (lüle açılınca aralıklarda görünür)
     b.petal(th + Math.PI / g.n, { ...g, rh: g.rh - g.thick * 0.9, thick: 0.012, len: g.len * (A ? 0.9 : 0.97), bulge: 0, notch: 0 }, half * 0.42, r,
@@ -351,6 +356,14 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     b.rev([[0.03 * r, 1.0 * r], [0.05 * r, 0.915 * r]], seg, () => ({ color: mul(SOOT, 0.6), glow: 0.1, shine: 0 }), true);
     // Borunun ağzı yaprakların iç sacının dışında biraz geriye taşar: menteşede ince kara çizgi kalmaz
     interior(b, r, detail, { r0: 0.912, r1: 0.74, z0: -0.01, z1: 2.7, burner: true });
+    // J79: yaprakları iten kollar deliğin içinde halka gibi dizilir (arkadan bakınca karanlıkta parlayan 24 çift)
+    if (J79 && detail) {
+      for (let i = 0; i < g.n; i++) {
+        for (const s of [-1, 1]) {
+          b.box([0, 0.874 * r, 0.25 * r], [0.01 * r, 0.036 * r, 0.13 * r], ((i + 0.5) / g.n) * Math.PI * 2 + s * 0.045, { color: mul(METAL, 0.36), glow: 0.35, shine: 0.45 });
+        }
+      }
+    }
   } else {
     // Gövde halkasıyla ikinci halkanın arası: karanlık ejektör boşluğu; ikinci halkanın ince parlak dudağı. Sade gövdenin
     // halkası az köşeli: düz kenarları içeri girdiği için boşluk onda biraz dar
@@ -451,13 +464,24 @@ function petalAngles(kind: RingKind): [number, number] {
   return [Math.asin((g.rh - g.closed) / g.len), Math.asin((g.rh - g.open) / g.len)];
 }
 
+/** Lülenin görünen açıklığı: art yakıcının açtığı (open) ya da motor rölantideyken kendi açıklığı (idle); gaz verilince kapanır. */
+function openNow(kind: RingKind, open: number, spool: number): number {
+  const k = Math.min(1, Math.max(0, (spool - 0.62) / 0.3));
+  return Math.max(open, (RINGS[kind].idle ?? 0) * (1 - k * k * (3 - 2 * k)));
+}
+
 /**
- * Lülenin duran hâli (park eden uçak, uzak ve Düşük görünüş, hangar ve ansiklopedi resimleri): yapraklar kapalı, köşeler model
+ * Lülenin duran hâli (park eden uçak, uzak ve Düşük görünüş, hangar ve ansiklopedi resimleri): yapraklar motor dururkenki yerinde, köşeler model
  * ekseninde. Renk köşede, metal parlaklığı nzw'de (models.ts küçük parça malzemesinin dk.y'si).
  */
 export function staticNozzle(d: NozzleDef, detail: number): { pos: number[]; nor: number[]; col: number[]; shine: number[] } {
   const b = fixWinding(build(d.kind, d.r, detail), d.kind);
-  const s = pose(b, d.kind === 'pipe' ? 0 : petalAngles(d.kind)[0]);
+  let phi = 0;
+  if (d.kind !== 'pipe') {
+    const [shut, wide] = petalAngles(d.kind);
+    phi = shut + (wide - shut) * (RINGS[d.kind].idle ?? 0);
+  }
+  const s = pose(b, phi);
   return {
     pos: s.pos.map((v, i) => v + d.p[i % 3]), nor: s.nor, col: b.col,
     shine: Array.from({ length: b.pos.length / 3 }, (_, i) => b.nz[i * 4 + 3]),
@@ -699,12 +723,15 @@ const FLAME_GLSL = /* glsl */ `
     float dia = ( 0.5 * smoothstep( 0.0, 0.3, dm + n2 * 0.1 ) + 0.75 * smoothstep( 0.2, 0.95, dm ) ) * damp;
     // J79 (gemW 1'in üstünde): elmas değil, kesiti dolduran geniş kuşak; kenarı yumuşak, içi çizgili
     float bx = x + 0.1 * e * e + n2 * 0.12;
-    dia = mix( dia, exp( - bx * bx * 26.0 ) * smoothstep( 1.12, 0.35, e ) * ( 0.75 + 0.5 * n.y ) * damp, smoothstep( 1.0, 1.25, uCore.y ) );
+    float band = smoothstep( 1.0, 1.25, uCore.y );
+    dia = mix( dia, exp( - bx * bx * mix( 11.0, 26.0, uB.w ) ) * smoothstep( 1.12, 0.35, e ) * ( 0.75 + 0.5 * n.y ) * damp, band );
     // Dudaktan eksene inen, eksenden dudağa dönen ince şok yüzeyleri (kenara doğru söner: çaprazdan balon çeperi gibi duruyordu)
     float ln = f < 0.6 ? 1.0 - f / 0.6 : ( f - 0.6 ) / 0.4;
     float sh = ( e - ln * 0.88 ) / 0.075;
     float shock = exp( - sh * sh ) * damp * smoothstep( 0.92, 0.25, e );
-    add += uLk.x * uFc[ 4 ] * ( dia * mix( 0.26, 0.5, uB.w ) + 0.8 * shock * mix( 0.07, 0.2, uB.w ) );
+    // Gündüz kuşaklar tek parça alevin içinde hafif parlaklıklar: gece kadar ayrık olunca alev ayrı ayrı toplara benziyordu
+    add += uLk.x * uFc[ 4 ] * ( dia * mix( mix( 0.26, 0.13, band ), 0.5, uB.w ) + 0.8 * shock * mix( 0.07, 0.2, uB.w ) );
+    dens *= 1.0 + 0.55 * band * ( 1.0 - uB.w );
     // Karışım katmanı ağza yakın yerde mavi-mor yanar
     float vx = rho / Rj;
     add += vec3( 0.05, 0.06, 0.62 ) * smoothstep( 0.72, 0.98, vx ) * smoothstep( 1.16, 1.0, vx ) * exp( - s * 0.75 ) * ( 0.03 + 0.04 * uB.w ) * ( 0.25 + 0.45 * uLk.z );
@@ -972,7 +999,9 @@ export class NozzleRig {
     // Tutuşma ve sönme yumuşak: soluk ve kısa başlar, iki saniyede uzayıp parlar. Eskiden ilk anda parlayıp sönüyordu, patlama gibiydi
     // (2026-12-26). Ses de aynı eğriyi izler (audio/engines.ts)
     const fl = s.flame * s.flame * (3 - 2 * s.flame);
-    this.metalU.uN.value.set(s.open, fl * flick * (0.85 + 0.75 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
+    const ab = this.parts.find((p) => p.def.kind !== 'pipe')?.def.kind;
+    const open = ab && ab !== 'pipe' ? openNow(ab, s.open, s.spool) : s.open;
+    this.metalU.uN.value.set(open, fl * flick * (0.85 + 0.75 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
     // Gölgelendiricide saat 500 sn'de başa sarar: gürültü tam sayıda kaymış olur, dikiş görünmez (büyük sayıda kayan nokta titrerdi)
     const ts = t % 500;
     this.metalU.uTime.value = ts;
@@ -986,7 +1015,7 @@ export class NozzleRig {
         p.jet.hide();
         continue;
       }
-      const ex = flameExit(p.def.kind, s.open);
+      const ex = flameExit(p.def.kind, open);
       const lk = LOOKS[p.def.kind];
       const cell = lk.cell * Math.min(3.4, Math.max(1.15, 1.22 * 2 * ex.r * Math.sqrt(mj2)));
       // Tutuşurken alev ağızdan arkaya büyür
