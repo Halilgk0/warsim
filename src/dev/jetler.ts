@@ -174,7 +174,7 @@ export async function startJets(game: Game): Promise<void> {
   sound.sample = (id: SoundId) => (id === 'missile' && shot && bank.get(shot)) || any(id);
   const shots = document.createElement('select');
   shots.style.cssText = css;
-  shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: tff-fouu', 'missile1'), new Option('Füze sesi 2: tff-fiyuu', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'));
+  shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: dengeli', 'missile1'), new Option('Füze sesi 2: kısa, sert', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'));
   shots.onchange = () => { shot = shots.value; shots.blur(); };
   let night = false;
   let slow = 1;

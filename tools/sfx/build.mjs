@@ -619,7 +619,7 @@ const LAUNCH = [
   launch('missile2', 2.3, base(2.8, { r0: 21, acc: 520, dop: 1 }, -10.5, [[roar, -9.9, 0.08], [toma, -14.2, 0.1, 1800]]), { // kısa ve sert
     eq: [-6.6, 2.3, 0.4, 3.8, 1.9, 4.9, -0.9, 2.4, 1], top: [0.3, 0.11, 0.47, 0.15], rise: [0.056, 0.0145], late: [1.6, 4.2], hitDb: -18.7, hitHp: 41, bodyDb: -23.5, drive: 2.6,
   });
-  launch('missile3', 3, base(3.4, { r0: 20, acc: 240, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [hell, -15, 0.16], [toma, -15, 0.16, 1800]]), { // uzun, yırtılan
+  launch('missile3', 3, base(3.4, { r0: 30, acc: 220, dop: 1.2 }, -12, [[roar, -10.5, 0.1], [hell, -17, 0.12, 900], [toma, -14.5, 0.12, 1800]]), { // uzun, yırtılan
     eq: [-6.6, 2.3, 0.4, 3.8, 1.9, 4.9, -0.9, 2.4, 1], top: [0.3, 0.11, 0.47, 0.15], rise: [0.056, 0.0145], late: [2.2, 4.6], hitDb: -18.7, hitHp: 41, bodyDb: -23.5, drive: 2.6,
   });
 }
@@ -650,9 +650,9 @@ const LAUNCH = [
     save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635, 675778], kbps: 112 });
   };
   const DOWN = [[0, 1900], [0.12, 1500], [0.35, 850], [0.8, 450]];
-  flare('flare1', { t0: 5.375, sec: 0.62, slow: 0.8, thump: [0.84, -12.5], fall: { r0: 26, acc: 120 }, slide: [DOWN, 8, 1.1], hiss: [1.2, -27], rise: 0.07 });
-  flare('flare2', { t0: 4.645, sec: 0.7, slow: 0.9, thump: [0.86, -11.5], fall: { r0: 26, acc: 130 }, slide: [[[0, 1600], [0.15, 1250], [0.4, 750], [0.9, 420]], 9, 1.1], hiss: [2.8, -25], rise: 0.05 });
-  flare('flare3', { t0: 5.375, sec: 0.62, slow: 0.7, thump: [0.8, -14], fall: { r0: 30, acc: 100 }, slide: [DOWN, 9, 1.1], hiss: [4.1, -25], rise: 0.1 });
+  flare('flare1', { t0: 5.375, sec: 0.62, slow: 0.8, thump: [0.84, -10.5], fall: { r0: 26, acc: 120 }, slide: [DOWN, 8, 1.1], hiss: [1.2, -27], rise: 0.07 });
+  flare('flare2', { t0: 4.645, sec: 0.7, slow: 0.9, thump: [0.86, -10], fall: { r0: 26, acc: 130 }, slide: [[[0, 1600], [0.15, 1250], [0.4, 750], [0.9, 420]], 9, 1.1], hiss: [2.8, -25], rise: 0.05 });
+  flare('flare3', { t0: 5.375, sec: 0.62, slow: 0.7, thump: [0.8, -11.5], fall: { r0: 30, acc: 100 }, slide: [DOWN, 9, 1.1], hiss: [4.1, -25], rise: 0.1 });
   const chaff = (name, rate) => {
     const x = fade(mix(0.62, [[pof(rate, 1500, 0.22, -11), 0], [levelHead(fade(resample(paper, rate), 0.002, 0.2), -13, 0.08), 0.012]]), 0.0008, 0.2);
     save(name, levelPeak(soft(gain(x, 1.2 / (peakOf(x) || 1)), 0.95), -2), { src: [458398, 675635], kbps: 112 });
