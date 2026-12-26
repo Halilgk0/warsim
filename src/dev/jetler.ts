@@ -41,8 +41,17 @@ export async function startJets(game: Game): Promise<void> {
   const ab = site.airbase!;
   w.run(() => {
     ab.inventory.length = 0;
-    for (const id of JETS) for (let i = 0; i < 4; i++) ab.addAirframe(newAirframe(id, i));
+    for (const id of JETS) for (let i = 0; i < 3; i++) ab.addAirframe(newAirframe(id, i));
   });
+  /** Üste bu türden en az n hazır uçak olsun: hangar doluysa öbür türlerden biri çıkar. */
+  const stock = (id: string, n: number): void => {
+    for (let i = 0; i < 60 && ab.inventory.filter((a) => a.specId === id && a.status === 'ready').length < n; i++) {
+      if (ab.addAirframe(newAirframe(id, 0))) continue;
+      const spare = ab.inventory.find((a) => a.specId !== id && a.status === 'ready');
+      if (!spare) return;
+      ab.removeAirframe(spare);
+    }
+  };
 
   const rig = game.renderer.rig;
   let seen = -1;
@@ -187,7 +196,7 @@ export async function startJets(game: Game): Promise<void> {
     button('Kalkış', () => {
       const before = new Set(w.aircraft.map((a) => a.id));
       w.run(() => {
-        while (ab.inventory.filter((a) => a.specId === pick).length < 2) ab.addAirframe(newAirframe(pick, 0));
+        stock(pick, 2);
         const far = ab.runwayPoint(0, 0).sub(ab.takeoffStart(0)).setY(0).normalize().multiplyScalar(30000).add(site.pos);
         const foe = target();
         const p = isBomber(pick) ? plan('levelBomb', pick, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: 7000 })
