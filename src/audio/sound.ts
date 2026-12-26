@@ -97,7 +97,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_merlin_lo: 1, eng_merlin_hi: 1, eng_db_lo: 1, eng_db_hi: 1, eng_rbig_lo: 1, eng_rbig_hi: 1, eng_rsmall_lo: 1, eng_rsmall_hi: 1,
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_jab_lo: 1, eng_jab_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
-  eng_ab: 1, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6, expl_burst: 0.85, flare: 0.8, chaff: 0.7,
+  eng_ab: 1, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6, expl_burst: 0.85, flare: 0.6, chaff: 0.6,
   amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
   hoof: 0.9, sleigh_bell: 1.25, sleigh_jingle: 1.25, hohoho: 1.6, hohoho_mc: 1.6,
 };

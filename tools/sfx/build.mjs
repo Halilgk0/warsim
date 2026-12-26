@@ -581,16 +581,22 @@ boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive
   const gun = biquad(cut(load(675635), 0.052, 0.6), 'hp', 70);
   const torch = biquad(load(348767), 'hp', 420);
   const paper = biquad(cut(load(458398), 0, 0.36), 'hp', 180);
-  const pof = (rate, lp, sec, db) => levelHead(fade(biquad(biquad(cut(resample(gun, rate), 0, sec), 'lp', lp), 'lp', lp), 0.001, sec * 0.75), db, 0.05);
+  // Vuruş tam başta: yavaşlatılan kayıtta geç kalınca düzey ilk 50 ms'in sessizliğinden ölçülüyor, "fşşş" 30 dB altta kalıyordu
+  const pof = (rate, lp, sec, db) => {
+    const x = biquad(biquad(resample(gun, rate), 'lp', lp), 'lp', lp);
+    const p = peakOf(x);
+    const at = Math.max(0, x.findIndex((v) => Math.abs(v) > p * 0.15) / SR - 0.003);
+    return levelHead(fade(cut(x, at, at + sec), 0.001, sec * 0.75), db, 0.05);
+  };
   const flare = (name, rate, t) => {
     let h = recede(flatten(cut(torch, t, t + 1.7), 0.2), 1.35, { r0: 16, acc: 190, v0: 6, dop: 0.6, a2: 0.02, a7: 0.05 });
-    h = gain(h, Math.pow(10, (-15.5 - rmsDb(cut(h, 0.05, 0.25))) / 20));
+    h = gain(h, Math.pow(10, (-18.5 - rmsDb(cut(h, 0.05, 0.25))) / 20));
     const x = fade(mix(1.45, [[pof(rate, 2400, 0.2, -11), 0], [swell(h, 0.07), 0.035]]), 0.0008, 0.5);
     save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635], kbps: 112 });
   };
-  flare('flare1', 0.82, 0.02);
-  flare('flare2', 0.92, 2.1);
-  flare('flare3', 0.74, 4.0);
+  flare('flare1', 0.82, 1.2);
+  flare('flare2', 0.92, 2.8);
+  flare('flare3', 0.74, 4.1);
   const chaff = (name, rate) => {
     const x = fade(mix(0.62, [[pof(rate, 1500, 0.22, -11), 0], [levelHead(fade(resample(paper, rate), 0.002, 0.2), -13, 0.08), 0.012]]), 0.0008, 0.2);
     save(name, levelPeak(soft(gain(x, 1.2 / (peakOf(x) || 1)), 0.95), -2), { src: [458398, 675635], kbps: 112 });
