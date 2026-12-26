@@ -11,7 +11,7 @@ import * as THREE from 'three';
  * yükseldikçe kenarı yumuşar, 600 m'de söner.
  */
 export const SLOTS = 4;
-/** Bir uçağın karosu (piksel); harita 2 × 2 karo. */
+/** Bir uçağın karosu (piksel); harita 2 × 2 karo. Masaüstü uygulamasının Ultra'sında iki katı (setTile). */
 const TILE = 1024;
 
 /**
@@ -74,7 +74,7 @@ const FAR1 = 600;
 function groundMaterial(slot: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      skShMap: selfShadowUniforms.skShMap, uM: { value: selfShadowUniforms.skShM.value[slot] }, uTile: { value: new THREE.Vector2(slot % 2, Math.floor(slot / 2)) },
+      skShMap: selfShadowUniforms.skShMap, skShI: selfShadowUniforms.skShI, uM: { value: selfShadowUniforms.skShM.value[slot] }, uTile: { value: new THREE.Vector2(slot % 2, Math.floor(slot / 2)) },
       uDark: { value: new THREE.Color(0.5, 0.5, 0.5) }, uSize: { value: 20 }, uFade: { value: 1 }, uBias: { value: 0.25 },
     },
     vertexShader: /* glsl */ `
@@ -91,6 +91,7 @@ function groundMaterial(slot: number): THREE.ShaderMaterial {
       #include <common>
       #include <logdepthbuf_pars_fragment>
       uniform highp sampler2DShadow skShMap;
+      uniform vec2 skShI;
       uniform mat4 uM;
       uniform vec2 uTile;
       uniform vec3 uDark;
@@ -106,7 +107,7 @@ function groundMaterial(slot: number): THREE.ShaderMaterial {
         vec3 c = ( uM * vec4( vView, 1.0 ) ).xyz;
         // Güneşin görünen eni (0,53°): gölgenin kenarı uçağın yere uzaklığıyla yumuşar
         float far = max( ( c.z - 0.5 ) * uSize, 0.0 );
-        float rad = max( far * 0.0047 / uSize, ${(1.1 / TILE).toFixed(6)} );
+        float rad = max( far * 0.0047 / uSize, 1.1 * skShI.y );
         float z = min( c.z, 0.99999 );
         float lit = 0.0;
         for ( int i = 0; i < 16; i ++ ) {
@@ -137,6 +138,7 @@ export class SelfShadows {
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
   private rt: THREE.WebGLRenderTarget | null = null;
+  private tile = TILE;
   /** Gölge düşüren ağların kopyaları: geometri ortak, yalnız dünya konumu taşınır. */
   private readonly pool: THREE.Mesh[] = [];
   private readonly inst = new WeakMap<THREE.InstancedMesh, THREE.InstancedMesh>();
@@ -166,6 +168,14 @@ export class SelfShadows {
       scene.add(m);
       this.ground.push(m);
     }
+  }
+
+  /** Karonun boyu (piksel); değişince harita sonraki karede yeniden kurulur. */
+  setTile(n: number): void {
+    if (n === this.tile) return;
+    this.release();
+    this.tile = n;
+    selfShadowUniforms.skShI.value.y = 1 / n;
   }
 
   /** Karodaki uçağın gölgesi yere düşüyor mu; düşüyorsa ağı altına ser. */
@@ -223,11 +233,12 @@ export class SelfShadows {
     }
     if (!n) return;
     const r = this.renderer;
+    const { tile } = this;
     const rt = (this.rt ??= this.target());
     const was = r.getRenderTarget();
     const clear = r.autoClear;
     r.autoClear = false;
-    rt.viewport.set(0, 0, TILE * 2, TILE * 2);
+    rt.viewport.set(0, 0, tile * 2, tile * 2);
     rt.scissorTest = false;
     r.setRenderTarget(rt);
     r.clear(true, true, false);
@@ -247,12 +258,12 @@ export class SelfShadows {
       cam.updateMatrixWorld();
       cam.updateProjectionMatrix();
       this.collect(c.root);
-      rt.viewport.set((i % 2) * TILE, Math.floor(i / 2) * TILE, TILE, TILE);
+      rt.viewport.set((i % 2) * tile, Math.floor(i / 2) * tile, tile, tile);
       r.setRenderTarget(rt);
       r.render(this.scene, cam);
       // Görüş uzayından karoya: sayılar küçük kalır (dünya koordinatı ekran kartının tek duyarlıklı sayısında santim kaybeder)
       u.skShM.value[i].copy(this.toUv).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(camera.matrixWorld);
-      u.skShW.value[i] = (2 * R) / TILE;
+      u.skShW.value[i] = (2 * R) / tile;
     }
     r.setRenderTarget(was);
     r.autoClear = clear;
@@ -277,7 +288,7 @@ export class SelfShadows {
   }
 
   private target(): THREE.WebGLRenderTarget {
-    const N = TILE * 2;
+    const N = this.tile * 2;
     const depth = new THREE.DepthTexture(N, N, THREE.UnsignedIntType);
     depth.compareFunction = THREE.LessEqualCompare;
     depth.minFilter = depth.magFilter = THREE.LinearFilter;

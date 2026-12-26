@@ -1787,7 +1787,10 @@ const SKIN_KINDS = new Set([
   //
   'f8u',
 ]);
-const glbSkin = new Map<string, { geos: Map<string, Geo>; albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }>();
+interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
+/** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
+interface Skin extends SkinTex { geos: Map<string, Geo>; base: SkinTex; mats: THREE.MeshPhongMaterial[] }
+const glbSkin = new Map<string, Skin>();
 let glbMig: { geo: Geo; part: Part; joint: JointTag | null }[] | null = null;
 let glbMigTex: { normal: THREE.Texture; ao: THREE.Texture } | null = null;
 const skinLoads = new Map<string, Promise<void>>();
@@ -1875,24 +1878,24 @@ const decodeWait: (() => void)[] = [];
  * Safari ve Firefox'ta ve çözülemeyen dosyada eski yol (TextureLoader; resim gönderilirken çözülür).
  * shrink: telefonda yarı boy (uçak ve top dokuları; en az 1024 olanlar).
  */
-export async function bakedTexture(path: string, srgb: boolean, shrink = false): Promise<THREE.Texture> {
+export async function bakedTexture(path: string, srgb: boolean, shrink = false, aniso = 4): Promise<THREE.Texture> {
   const url = `${import.meta.env.BASE_URL}${path}`;
-  const fast = uploader && BITMAPS ? await bitmapTexture(url, srgb, shrink && SMALL_TEX) : null;
+  const fast = uploader && BITMAPS ? await bitmapTexture(url, srgb, shrink && SMALL_TEX, aniso) : null;
   if (fast) return fast;
-  const t = texSetup(await texLoader.loadAsync(url), srgb);
+  const t = texSetup(await texLoader.loadAsync(url), srgb, aniso);
   await uploadTextures([t]);
   return t;
 }
 
-function texSetup(t: THREE.Texture, srgb: boolean): THREE.Texture {
+function texSetup(t: THREE.Texture, srgb: boolean, aniso: number): THREE.Texture {
   t.flipY = false;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = aniso;
   return t;
 }
 
 /** Arka planda çözülen doku, gönderilmiş olarak; çözülemezse null (eski yol). */
-async function bitmapTexture(url: string, srgb: boolean, half: boolean): Promise<THREE.Texture | null> {
+async function bitmapTexture(url: string, srgb: boolean, half: boolean, aniso: number): Promise<THREE.Texture | null> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`doku ${res.status}: ${url}`);
   const blob = await res.blob();
@@ -1901,7 +1904,7 @@ async function bitmapTexture(url: string, srgb: boolean, half: boolean): Promise
   try {
     const bmp = (half ? await decodeInWorker(blob, srgb) : null) ?? await decodeHere(blob, srgb);
     if (!bmp) return null;
-    const t = texSetup(new THREE.Texture(bmp), srgb);
+    const t = texSetup(new THREE.Texture(bmp), srgb, aniso);
     t.needsUpdate = true;
     await uploadTextures([t]);
     retire(t, blob, bmp);
@@ -2011,13 +2014,77 @@ async function loadSkin(kind: string): Promise<void> {
       if (key.endsWith('lod')) matchWinding(geo);
       geos.set(key, geo);
     });
-    glbSkin.set(kind, { geos, albedo, normal, aos });
+    glbSkin.set(kind, { geos, albedo, normal, aos, base: { albedo, normal, aos }, mats: [] });
   }
   // Bu türün önbellekteki ayrıntılı modelleri yeniden kurulsun (sade model Blender'dan etkilenmez)
   const own = (k: string) => skinOf(k.split('|')[0]) === kind && !k.endsWith('|0');
   for (const k of [...geoCache.keys()]) if (own(k)) geoCache.delete(k);
   for (const k of [...parkedCache.keys()]) if (own(k)) parkedCache.delete(k);
   skinVersion++;
+}
+
+/**
+ * Masaüstü uygulamasının Ultra'sı (2026-12-26, platform.ts RICH): yakından bakılan uçağın dokuları iki kat keskin (4096; public/ucak4k, UV
+ * aynı). Uçak ekranda büyüyünce istenir, inince boyanın dokuları yerinde değişir. Tür başına ~190 MB ekran kartı belleği: en çok
+ * RICH_MAX tür durur, en uzun süredir bakılmayan 2K'ya döner.
+ */
+const RICH_KINDS = new Set(['f100']);
+const RICH_MAX = 4;
+const rich = new Map<string, { tex: SkinTex | null; used: number }>();
+
+/** Türün 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
+export function wantRich(kind: string): void {
+  kind = skinOf(kind);
+  const sk = glbSkin.get(kind);
+  if (!sk || !RICH_KINDS.has(kind)) return;
+  const now = performance.now();
+  const old = rich.get(kind);
+  if (old) {
+    old.used = now;
+    return;
+  }
+  const e: { tex: SkinTex | null; used: number } = { tex: null, used: now };
+  rich.set(kind, e);
+  const load = (f: string, srgb: boolean) => bakedTexture(`ucak4k/${kind}_${f}.webp`, srgb, false, 16);
+  void Promise.all([load('albedo', true), load('normal', false), load('aos', false)]).then(([albedo, normal, aos]) => {
+    const tex = { albedo, normal, aos };
+    // Bu sırada kalite düşürüldü
+    if (rich.get(kind) !== e) {
+      dropTex(tex);
+      return;
+    }
+    e.tex = tex;
+    wearTex(sk, tex);
+    const live = [...rich].filter(([, r]) => r.tex).sort((a, b) => a[1].used - b[1].used);
+    if (live.length > RICH_MAX) dropRich(live[0][0]);
+  }).catch((err) => console.warn('4K doku', kind, err));
+}
+
+/** Bütün türler 2K'ya döner (kalite Ultra'dan düşünce). */
+export function releaseRich(): void {
+  for (const k of [...rich.keys()]) dropRich(k);
+}
+
+function dropRich(kind: string): void {
+  const r = rich.get(kind);
+  rich.delete(kind);
+  if (!r?.tex) return;
+  const sk = glbSkin.get(kind);
+  if (sk) wearTex(sk, sk.base);
+  dropTex(r.tex);
+}
+
+function wearTex(sk: Skin, t: SkinTex): void {
+  Object.assign(sk, t);
+  for (const m of sk.mats) {
+    m.map = t.albedo;
+    m.normalMap = t.normal;
+    m.aoMap = t.aos;
+  }
+}
+
+function dropTex(t: SkinTex): void {
+  for (const x of [t.albedo, t.normal, t.aos]) x.dispose();
 }
 
 /**
@@ -2063,7 +2130,8 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1] };
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
-function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }, fine?: V3): THREE.MeshPhongMaterial {
+function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
+  sk.mats?.push(m);
   m.map = sk.albedo;
   m.normalMap = sk.normal;
   m.aoMap = sk.aos;

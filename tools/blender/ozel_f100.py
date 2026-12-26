@@ -850,7 +850,7 @@ if ADIM == 'boya':
     prc2 = down(F1_PRC)
     dk = np.clip(np.maximum(cav2 * 1.2, 0.85 * groove2 * np.clip(1 - 2 * prc2, 0, 1)), 0, 1)
     phl = np.clip(prc2 * 1.6, 0, 1)
-    PX = TEX // 2048  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
+    PX = max(1, int(round(0.0074 / TXO)))  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
     for _ in range(3):
         phl = (phl + np.roll(phl, PX, 0) + np.roll(phl, -PX, 0) + np.roll(phl, PX, 1) + np.roll(phl, -PX, 1)) / 5
     hal = np.clip(cav2 * 1.5, 0, 1)

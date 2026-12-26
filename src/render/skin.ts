@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
+import { BAKE_GLSL, bakeU } from './groundBake';
 import { NATION_ID, type Livery, type MarkSpot, type Nation } from './liveries';
 import { SELF_SHADOW_PARS, selfShadowUniforms } from './selfShadow';
 
@@ -532,8 +533,69 @@ const DIFFUSE = /* glsl */ `
   #endif
 `;
 
+/**
+ * Metalin yansıttığı arazi (SKIN_FINE; 2026-12-26): yansıyan ışın yere iner, orada oyunun boyanmış zemini okunur (groundBake.ts). Tarla,
+ * orman, nehir ve kar uçağın altında akar; pürüzlü yüzey daha geniş bir alanın ortalamasını görür. Ek çizim yok, piksel başına birkaç
+ * doku okuması. Yalnız oyun sahnesi çizilirken açık (setSkinGround): hangarda, küçük resimlerde ve Kanyonlar'da ortalama yer rengi.
+ * skGr: x açık, y kar, zw yükseklik ızgarasının köşe sayısı ve boyu (m).
+ */
+const skinGround = { skGr: { value: new THREE.Vector4() }, skHt: { value: null as THREE.Texture | null } };
+
+/** Oyun sahnesinden önce arazinin yükseklik dokusuyla, sonra null ile çağrılır. */
+export function setSkinGround(height: THREE.Texture | null, corners = 0, size = 1, snow = false): void {
+  skinGround.skHt.value = height;
+  skinGround.skGr.value.set(height ? 1 : 0, snow ? 1 : 0, corners, size);
+}
+
+const GROUND_REFL = /* glsl */ `
+  #ifdef SKIN_FINE
+  ${BAKE_GLSL}
+  uniform vec4 skGr;
+  uniform highp sampler2D skHt;
+  uniform vec3 atmoSunE;
+  uniform vec3 atmoSkyE;
+  uniform vec3 atmoLightDir;
+  float skHat( vec2 wp ) {
+    return max( textureLod( skHt, ( ( clamp( wp, - gBakeP.w, gBakeP.w ) / skGr.w + 0.5 ) * ( skGr.z - 1.0 ) + 0.5 ) / skGr.z, 0.0 ).r, 0.0 );
+  }
+  /** R yönünde (aşağı) görünen arazi: a pürüzlülüğün karesi, dR yansımanın piksel başına değişimi. */
+  vec3 skGround( vec3 R, float a, float dR ) {
+    vec3 P = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+    float dn = max( - R.y, 0.012 );
+    float h0 = max( P.y - skHat( P.xz ), 1.0 );
+    // Önce altındaki düzleme, sonra vardığı yerin kendi yüksekliğine
+    float t = min( h0 / dn, 60000.0 );
+    t = min( max( P.y - skHat( P.xz + R.xz * t ), 1.0 ) / dn, 60000.0 );
+    vec2 wp = P.xz + R.xz * t;
+    float foot = t * max( 0.015 + 0.75 * a, 0.7 * dR );
+    vec4 c;
+    vec4 x;
+    float f;
+    gBakeRead( clamp( wp, - gBakeP.w, gBakeP.w ), vec2( foot, 0.0 ), vec2( 0.0, foot ), c, x, f );
+    float sea = smoothstep( - 0.5, 0.5, gBakeDepth( c.a ) );
+    vec3 n = vec3( x.r * 2.0 - 1.00392, 0.0, x.g * 2.0 - 1.00392 );
+    n.y = sqrt( max( 0.04, 1.0 - dot( n.xz, n.xz ) ) );
+    // Kış: orman koyu, açık yer karlı (groundMaterial.ts'in sadesi)
+    float crown = 1.0 - smoothstep( 0.03, 0.2, x.a );
+    vec3 alb = mix( c.rgb, vec3( 0.66, 0.7, 0.76 ), skGr.y * ( 0.8 - 0.5 * crown ) * ( 1.0 - sea ) );
+    // Pistte ve apronda altı betondur, uçağın kendi gölgesi de orada
+    float low = 1.0 - smoothstep( 5.0, 22.0, h0 );
+    alb = mix( alb, vec3( 0.3, 0.295, 0.28 ), low * ( 1.0 - sea ) );
+    vec3 g = alb * ( atmoSunE * ( max( dot( n, atmoLightDir ), 0.0 ) * x.b ) + atmoSkyE );
+    g *= 1.0 - 0.55 * low * ( 1.0 - smoothstep( 3.0, 12.0, t ) );
+    float f1 = 1.0 - dn;
+    g = mix( g, atmoSky( vec3( R.x, - R.y, R.z ) ), sea * ( 0.02 + 0.98 * f1 * f1 * f1 * f1 * f1 ) );
+    // Pürüzlü sac yerin geniş bir parçasını birden yansıtır: tek ormanın koyu yeşili karnı yeşil boyamasın, rengi ortalamaya ve griye çekilir
+    g = mix( g, atmoGround, 0.2 + 0.45 * smoothstep( 0.02, 0.25, a ) );
+    g = mix( g, vec3( dot( g, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 );
+    return mix( g, atmoFogColor( atmoHorizon, R ), atmoFogAmount( P.y, R, t ) );
+  }
+  #endif
+`;
+
 /** Gök ve yer yansımasının işlevleri (sis parçalarından sonra: atmoSky orada tanımlı). */
 const REFL_FN = /* glsl */ `
+  ${GROUND_REFL}
   // r pürüzlülükte ortamın R yönündeki rengi: ufuk çizgisi pürüzlülükle yumuşar, pürüzlü yüzey göğün ortalamasını görür;
   // aşağısı havadan görünen yer (ufka doğru pus). Güneş burada yok: onun parlaması doğrudan ışıkta
   vec3 skEnv( vec3 R, float r ) {
@@ -548,8 +610,10 @@ const REFL_FN = /* glsl */ `
       // Cilalı metalde yansıyan bulut kümeleri ve yerin lekeleri: tek düze geçiş metali boya gibi gösteriyordu
       float ck = 1.0 - smoothstep( 0.06, 0.3, a );
       float cl = skNoise( vec3( R.xz / ( abs( R.y ) + 0.35 ) * 2.3, 4.0 ) );
+      float dR = length( fwidth( R ) );
       sky = mix( sky, atmoHorizon * 1.3 + 0.05, smoothstep( 0.45, 0.8, cl ) * 0.6 * ck );
-      ground *= 1.0 + ( cl - 0.5 ) * 0.5 * ck;
+      if ( skGr.x < 0.5 ) ground *= 1.0 + ( cl - 0.5 ) * 0.5 * ck;
+      else if ( R.y < w ) ground = skGround( R, a, dR );
     #endif
     return mix( ground, sky, smoothstep( -w, w, R.y ) );
   }
@@ -657,7 +721,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
   if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
-    Object.assign(shader.uniforms, u, fine, selfShadowUniforms);
+    Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');

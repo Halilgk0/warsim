@@ -637,6 +637,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda beş yeni jet, altta
       kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
+    - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
+      - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı
+        izleri, kırık yazılar. Çizgi okunurluğu ölçülür (scratchpad `boya/ayrinti.py`: aynı kırpıkta ince ayrıntı ve bembeyaz piksel payı).
+      - Gölgelendirici `skin.ts` `SKIN_FINE` (yalnız `models.ts` `FINE_SKIN`'deki türler): sac dalgası, fırçalı parıltı, yakında parlama sınırı
+        (dikiş parlamanın içinde kaybolmasın), armada yıpranma ve gerçek yer yansıması (`skGround`: yansıyan ışının indiği yerin boyanmış
+        zemini `groundBake.ts`'ten okunur; ek çizim yok; Yüksek ve üstü, yalnız oyun sahnesi çizilirken açık: `setSkinGround`).
+      - Uçağın kendi üstüne ve yere düşen gölgesi `selfShadow.ts` (bütün uçaklar; Güneş gölgesi açıkken, ekranda en büyük 4 uçak, her kare).
+        Örnekleyiciye hep bir derinlik dokusu bağlı olmalı (`EMPTY`), yoksa WebGL uçağı hiç çizmez.
+    - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
+      uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
+      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`, `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
+        değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Geometri ve UV 2K sürümünkiyle aynı.
+      - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
+        aşıp bilgisayarı doldurdu), karolar birleşir. Launcher `dist`'teki her dosyayı indirir: klasör büyüdükçe indirme de büyür.
+      - Uçak gölgesi iki kat keskin (`SelfShadows.setTile` 2048).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).

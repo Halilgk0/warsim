@@ -7,6 +7,7 @@ import { SPECS } from '../sim/aircraft/specs';
 import { plan, sweep } from '../sim/scenarios';
 import { newAirframe } from '../sim/structures/airbase';
 import { groundLevel } from '../sim/terrain';
+import { RICH } from '../platform';
 import { settings } from '../ui/settings';
 
 const JETS = ['f100d', 'f8u2', 'a4b', 'f84f', 'f9f2'];
@@ -18,8 +19,9 @@ export async function startJets(game: Game): Promise<void> {
   const menuWorld = game.world;
   game.modals.close();
   // Ayrıntılı modeller ve tam alev Düşük kalitede yok: bu sayfada en az Yüksek (oyuncunun ayarı kaydedilmez)
-  if (settings.graphics.quality === 'low' || settings.graphics.quality === 'medium') {
-    settings.graphics.quality = 'high';
+  // `&uygulama` ile masaüstü uygulamasının Ultra'sı
+  if (settings.graphics.quality === 'low' || settings.graphics.quality === 'medium' || RICH) {
+    settings.graphics.quality = RICH ? 'ultra' : 'high';
     game.renderer.applyGraphics(true);
   }
   game.newCampaign('Deneme', 2, undefined, undefined, undefined, {

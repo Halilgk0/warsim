@@ -397,14 +397,18 @@ function bandShape(x, cuts, curves) {
   save('eng_ab', levelRms(y, -16), { loop: true, src: [104883, 349713], note: 'F-4 gövde + CF-18 çıtırtı' });
 }
 {
-  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an. Pesi onda bir saniyede kabarır, biraz taşıp oturur; orta
-  // ve tiz bant yarım saniyede gelir (2026-12-26, kullanıcı: "patlama ile başlıyor"; ölçü onun örnek videosundaki açılışın eğrisi)
-  const x = bandShape(biquad(cut(load(437867), 22.42, 25.6), 'hp', 28), [260, 1800], [
-    [[0, -40], [0.05, -14], [0.13, 5], [0.3, 4], [0.6, 0], [3, 0]],
-    [[0, -40], [0.08, -18], [0.3, -4], [0.5, 0], [3, 0]],
-    [[0, -46], [0.12, -24], [0.35, -8], [0.6, 0], [3, 0]],
+  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an, altında F-4'ün pes gövdesi. Önce en pes bant kabarır
+  // (çeyrek saniye), biraz taşıp oturur; orta ve tiz bant arkasından gelir (2026-12-26, kullanıcı: "patlama ile başlıyor"; ölçü onun
+  // örnek videosundaki açılışın eğrisi). Onda bir saniyede dolan sürüm hâlâ patlama gibiydi.
+  const t = bandShape(biquad(cut(load(437867), 22.42, 25.6), 'hp', 28), [260, 1800], [
+    [[0, -36], [0.1, -17], [0.24, -3], [0.36, 2], [0.7, 0], [3, 0]],
+    [[0, -46], [0.14, -24], [0.35, -7], [0.6, 0], [3, 0]],
+    [[0, -52], [0.2, -26], [0.45, -9], [0.75, 0], [3, 0]],
   ]);
-  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.9), 1.3 / (peakOf(x) || 1)), 0.95), -3), { src: [437867], kbps: 80 });
+  const d = biquad(biquad(cut(load(104883), 24.2, 27.4), 'hp', 26), 'lp', 95);
+  const deep = shape(biquad(d, 'lp', 120), [[0, -30], [0.08, -12], [0.2, 0], [0.32, 3], [0.6, 0], [1.6, -3], [3, -8]]);
+  const x = mix(3.1, [[levelPeak(t, 0), 0, 0.72], [levelPeak(deep, 0), 0, 0.85]]);
+  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.9), 1.2 / (peakOf(x) || 1)), 0.95), -3), { src: [437867, 104883], kbps: 80 });
 }
 flyby('fly_ab1', 437867, 18.6, 31.2, { span: 10 }); // F-100: geçerken art yakıcıyı açar
 flyby('fly_ab2', 276296, 10, 24, { span: 9 }); // F-16 art yakıcılı kalkış

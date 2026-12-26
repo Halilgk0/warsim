@@ -46,6 +46,10 @@ const shared = {
   atmoFog: { value: new THREE.Vector4(FOG_DENSITY, FOG_FALLOFF, 0, FOG_SUN) },
   /** Havadan bakınca yerin ortalama parlaklığı (doğrusal): uçak boyasında yere bakan yansıma (skin.ts). */
   atmoGround: { value: new THREE.Color(0.1, 0.12, 0.06) },
+  /** Yere düşen ışık (Lambert payıyla, 1/π): güneşin ya da ayın dik ışığı, göğün ışığı ve ışığın yönü (skin.ts: yansıyan arazi). */
+  atmoSunE: { value: new THREE.Color(0.8, 0.8, 0.75) },
+  atmoSkyE: { value: new THREE.Color(0.2, 0.22, 0.25) },
+  atmoLightDir: { value: new THREE.Vector3(0, 1, 0) },
 };
 
 export const atmoU = shared;
@@ -453,6 +457,9 @@ export class Atmosphere {
   /** Yerin parlaklığı: güneşin (gece ayın) ve göğün aydınlattığı arazi, Lambert. Karlı haritada çıplak metalin altı otu değil karı yansıtır. */
   private syncGround(): void {
     const sunUp = Math.max(this.lightDir.y, 0) * this.sun.intensity;
+    shared.atmoSunE.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);
+    shared.atmoSkyE.value.copy(this.hemi.color).multiplyScalar((this.hemi.intensity * 0.6) / Math.PI);
+    shared.atmoLightDir.value.copy(this.lightDir);
     _ca.copy(this.sun.color).multiplyScalar(sunUp).add(_cb.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.6));
     _cc.copy(this.groundAlbedo);
     if (this.snow) _cc.lerp(SNOW_ALBEDO, 0.75);

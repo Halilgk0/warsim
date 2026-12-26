@@ -18,7 +18,7 @@ import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, muzzleDevice, parkedLooks, placeKeyOf, viewRadius } from './structures';
-import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, tearStores, type AircraftModel, type WreckPart } from './models';
+import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, releaseRich, requestSkin, setTextureUploader, tearStores, wantRich, type AircraftModel, type WreckPart } from './models';
 import { GEAR_COVER, GEAR_EXTRA } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
@@ -36,6 +36,8 @@ import { warmFlames, type NozzleState } from './nozzle';
 import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { SelfShadows, SLOTS, type SelfShadowCaster } from './selfShadow';
+import { setSkinGround } from './skin';
+import { RICH } from '../platform';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { MissileViews } from './missiles';
@@ -159,6 +161,8 @@ const FINE_PX = 10;
  * açıklığı ekranın yüksekliğinin ~beşte biri, telefonda) seyreltme görünmez; kalabalık gökte uçak başına üçgen üçte bire iner.
  */
 const LOD_PX = 45;
+/** Uçağın ekran yarıçapı bunu geçince 4K dokusu istenir (CSS pikseli; masaüstü uygulamasının Ultra'sı). */
+const RICH_PX = 130;
 /** Art yakıcı alevinde ışın başına en çok adım (nozzle.ts; ekranda küçük uçakta kendiliğinden azalır). */
 const FLAME_STEPS = { low: 10, medium: 16, high: 26, ultra: 40 } as const;
 /** Buhar konisinin ışın adımları (yarı başına). */
@@ -269,6 +273,8 @@ export class GameRenderer {
   /** Güneş gölgesi (yalnız Yüksek kalite). */
   readonly shadows: ShadowRig;
   private readonly selfShadows: SelfShadows;
+  /** Masaüstü uygulamasının Ultra'sı: 4K uçak dokuları, iki kat keskin uçak gölgesi (platform.ts RICH). */
+  private rich = false;
   /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
   private readonly bloom: Bloom;
   readonly clouds: Clouds;
@@ -592,6 +598,9 @@ export class GameRenderer {
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     this.shadows.setMap(q.sun.map);
     if (!this.shadows.enabled) this.selfShadows.release();
+    this.rich = RICH && settings.graphics.quality === 'ultra';
+    this.selfShadows.setTile(this.rich ? 2048 : 1024);
+    if (!this.rich) releaseRich();
     applyAniso(q.aniso);
     const sq = SNOW_Q[settings.graphics.quality] ?? 1;
     if (atOnce || !this.world || this.fixedBuffer) {
@@ -932,6 +941,11 @@ export class GameRenderer {
     this.paintGround(this.paintBudget(realDt));
     skipEmpty(this.mayBeEmpty);
     if (this.shadows.enabled) this.castAircraft();
+    // Çıplak metal altındaki araziyi yansıtır (skin.ts): Yüksek ve üstü, zemini boyalı haritada
+    if (this.terrain.painted && QUALITY_RANK[settings.graphics.quality] >= 2) {
+      const g = this.terrain.painter.uniforms;
+      setSkinGround(g.gHeightTex.value, g.gGrid.value.x, g.gGrid.value.y, snow);
+    }
     const bloomOn = this.glowOn;
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
@@ -942,6 +956,7 @@ export class GameRenderer {
       this.renderer.render(this.scene, this.camera);
     }
     this.selfShadows.end();
+    setSkinGround(null);
   }
 
   /** Uçakların kendi üstüne ve yere düşen gölgesi (selfShadow.ts). */
@@ -1781,6 +1796,7 @@ export class GameRenderer {
       if (v.model.disc) v.model.disc.visible = blur;
       // Ekranda küçük kalan uçakta küçük ayrıntılar çizilmez (gövde, pervane diski ve askılar kalır)
       const px = (v.model.radius * scale * pxPerM) / Math.max(1, this.camera.position.distanceTo(v.ip));
+      if (this.rich && px > RICH_PX && v.root.visible && v.skinReady) wantRich(ac.spec.model);
       const fine = v.fine ? px > finePx : px > finePx * 1.25;
       if (fine !== v.fine) {
         v.fine = fine;

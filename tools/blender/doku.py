@@ -16,7 +16,14 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 RES = 4096
-TEX = int(os.environ.get('DOKU_TEX', 2048))  # çıkış dokusu (4096: masaüstü uygulamasının Ultra'sı)
+TEX = 2048
+# 4K doku (masaüstü uygulamasının Ultra'sı; dort_k.mjs sürer ve birleştirir) dört karoda pişer: tek parçada bellek 18 GB'ı aşıyordu.
+# DOKU_KARO="u,v" (0 ya da 1): karo UV'nin dörtte birini 64 piksel payla kaplar, hesap yine çıkışın iki katında
+KARO = tuple(int(v_) for v_ in os.environ['DOKU_KARO'].split(',')) if os.environ.get('DOKU_KARO') else None
+if KARO:
+    PAY = 64
+    TEX = 2048 + 2 * PAY
+    RES = 2 * TEX
 rng = np.random.default_rng(1937)
 
 # ---------------------------------------------------------------- geometri: üçgen çorbası → birleşik ağ, oyunun normalleri
@@ -419,6 +426,23 @@ bpy.ops.object.mode_set(mode='OBJECT')
 for o in objs:
     for d in o.data.uv_layers.active.data:
         d.uv = (0.02 + d.uv[0] * 0.98, 0.02 + d.uv[1] * 0.98)
+if KARO:
+    # Doku pikselinin yüzeydeki boyu bütün uçaktan (karodan karoya çizgi kalınlığı değişmesin): UV alanıyla ağırlıklı ortanca
+    dn_ = []
+    for o in objs:
+        uv_ = o.data.uv_layers.active.data
+        for p_ in o.data.polygons:
+            a_, b_, c_ = (uv_[i_].uv for i_ in p_.loop_indices)
+            al_ = abs((b_[0] - a_[0]) * (c_[1] - a_[1]) - (c_[0] - a_[0]) * (b_[1] - a_[1])) / 2
+            if al_ > 0 and p_.area > 0:
+                dn_.append((math.sqrt(p_.area / al_) / 4096, al_))
+    dn_.sort()
+    yar_ = np.cumsum([v_[1] for v_ in dn_])
+    KARO_TXO = dn_[int(np.searchsorted(yar_, yar_[-1] / 2))][0]
+    m_ = PAY / TEX
+    for o in objs:
+        for d in o.data.uv_layers.active.data:
+            d.uv = (m_ + (d.uv[0] * 2 - KARO[0]) * (1 - 2 * m_), m_ + (d.uv[1] * 2 - KARO[1]) * (1 - 2 * m_))
 
 # ---------------------------------------------------------------- konum, normal, parça kimliği haritaları
 def img(name, res, fill, flt=True):
@@ -491,12 +515,14 @@ del Ip
 # kalacak kadar artar; dikiş ve perçin kiri boyaya da işlenir (aşağıda "Dikiş kiri").
 _dd = np.linalg.norm(np.roll(Pp[..., :3], -1, 1) - np.roll(Pp[..., :3], 1, 1), axis=-1) / 2
 _ok = cover & np.roll(cover, -1, 1) & np.roll(cover, 1, 1)
-TXO = float(np.median(_dd[_ok])) * (RES // TEX)
+TXO = KARO_TXO if KARO else float(np.median(_dd[_ok])) * (RES // TEX)
 del _dd, _ok
-SW = max(1.0, 0.8 * TXO / 0.0022)  # dikiş genişliği çarpanı
+# 4K dokuda piksel başına daha geniş: çizgi yarıya inerse uzaktan silinir (gerçeğe yakın kalır: dikiş ~4 mm, perçin ~7 mm çap)
+KQ = 1.42 if KARO else 1.0
+SW = max(1.0, 0.8 * KQ * TXO / 0.0022)  # dikiş genişliği çarpanı
 SG = min(SW ** 0.85, 3.6)  # dikiş derinliği çarpanı (büyük uçakta tavan: B-17'de ızgara ağırlaşıyordu)
 RS = SW ** 0.5  # vida halkası çarpanı
-RW = max(1.0, 0.7 * TXO / 0.0026)  # perçin yarıçapı çarpanı
+RW = max(1.0, 0.7 * KQ * TXO / 0.0026)  # perçin yarıçapı çarpanı
 RG = 1.6 * RW ** 0.85  # perçin derinliği çarpanı
 print('DOKU PIKSELI', round(TXO * 1000, 2), 'mm', 'SW', round(SW, 2), 'RW', round(RW, 2))
 
@@ -1810,7 +1836,7 @@ if ST.get('exh'):
 ozel('son', 'col')
 col = np.where(cov2[..., None], col, UNDER)
 srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.clip(col, 0, 1), 1 / 2.4) - 0.055)
-save(f'{KIND}_albedo.jpg', np.clip(srgb, 0, 1), 'JPEG', srgb=True)
+save(f'{KIND}_albedo.png' if KARO else f'{KIND}_albedo.jpg', np.clip(srgb, 0, 1), 'PNG' if KARO else 'JPEG', srgb=True)
 spec = np.where(fabric2, 0.12, ST.get('spec', 0.3)) * (1 - 0.5 * dirt) + chip * 0.7 + oil * 0.25
 if ST.get('wear'):
     # Parlaklık lekeli: cilalı ve tozlu yerler, levha başına farklı (düz parlaklık plastik gibi)
@@ -1851,6 +1877,9 @@ save(f'{KIND}_aos.png', np.stack([aov, np.clip(spec, 0, 1), np.zeros_like(aov) i
 for o in objs:
     o.data.materials.clear()
 
+if KARO:  # geometri ve UV 2K pişirmeninkiyle aynı
+    print('BITTI')
+    sys.exit()
 glb = os.path.join(OUT, f'{KIND}_skin.glb')
 bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_apply=True, export_materials='NONE',
                           export_texcoords=True, export_normals=True, export_vertex_color='NONE')

@@ -379,7 +379,7 @@ export class BattleSound {
         const lit = (ac.engine.flame ?? 0) > 0.04;
         if (lit && !v.lit) {
           sound.play('ab_light', 'world', {
-            gain: Math.min(1, h.gain * 1.6), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
+            gain: Math.min(1, h.gain * 1.15), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
           });
         }
         v.lit = lit;
