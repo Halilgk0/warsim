@@ -402,6 +402,11 @@ export interface AircraftSpec {
    */
   flapCl?: number;
   flapDrag?: number;
+  /**
+   * Kalkış flabının Clmax çarpanı: verilirse tekerler bu flaplı tutunma hızına göre kesilir, uçak temiz hıza gelene dek flabı açık uçar
+   * (F-104A: gerçekte ~352 km/sa; temiz kanatla 435 çıkıyordu). Ötekilerin temiz kanatla bulunan hızı gerçeğine yakın.
+   */
+  takeoffCl?: number;
   tactic: Tactic;
   visualRange: number;
   /** Kuyruk tekerlekli (yerde burnu havada durur). */
@@ -663,6 +668,7 @@ interface AircraftDef {
   decoys?: keyof typeof DECOYS;
   flapCl?: number;
   flapDrag?: number;
+  takeoffCl?: number;
   tactic: Tactic;
   visualRange?: number;
   tailDragger: boolean;
@@ -2452,7 +2458,7 @@ const DEFS: AircraftDef[] = [
     description: 'Kelly Johnson’ın “insanlı füzesi”: sivri gövdeye takılmış kısa, jilet gibi ince kanatlar ve bir J79 motoru. Mach 2’ye çıkar ve çok hızlı tırmanır. Dakikada 4.000 mermi atan altı namlulu 20 mm Vulcan topu ve kanat uçlarında iki Sidewinder taşır; küçük kanadı yüzünden geniş döner, hızlı iner.',
     hp: 185, armor: 0.1, crew: 1, engine: jet('General Electric J79-GE-3B', 42.7, { abKn: 65.8, spool: 4.5, tsfc: 0.086, inletLoss: 0.09 }),
     massEmpty: 6250, fuelKg: 2645, wingArea: 18.2, span: 6.69, clMax: 0.78, oswald: 0.75, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1390, nMax: 7.3,
-    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'asg14', flapCl: 1.75,
+    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'asg14', flapCl: 1.75, takeoffCl: 1.53,
     guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
     buildTime: 340, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
   },
@@ -2655,7 +2661,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, wideTurn: dd.nMax > 4 && dd.massEmpty / dd.wingArea > 300, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, wideTurn: dd.nMax > 4 && dd.massEmpty / dd.wingArea > 300, flapCl: dd.flapCl, flapDrag: dd.flapDrag, takeoffCl: dd.takeoffCl, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

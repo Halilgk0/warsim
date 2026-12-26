@@ -92,7 +92,7 @@ export function climbGradient(ac: Aircraft): number {
 
 /** Kalkışta tekerleklerin yerden kesildiği hız. */
 export function rotateSpeed(ac: Aircraft): number {
-  return stallSpeed(ac) * 1.15;
+  return (stallSpeed(ac) * 1.15) / Math.sqrt(ac.spec.takeoffCl ?? 1);
 }
 
 /** Yaklaşma (iniş) hızı: flaplı tutunma hızının 1,3 katı. */

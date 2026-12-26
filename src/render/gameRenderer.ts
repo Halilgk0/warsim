@@ -1552,7 +1552,7 @@ export class GameRenderer {
     s.ele += ((check ? Math.sin(w - 1.6) * 0.3 : (fly ? clampN((c.nCmd - 1) / 6, -0.5, 1) * 0.35 : 0) + stick) - s.ele) * (ops.mode === 'none' ? k : 1 - Math.exp(-dt * 5));
     s.rud += ((check ? Math.sin(w * 0.7 - 3) * 0.35 : roll * 0.07) - s.rud) * k;
     // Flap: kalkış koşusunda 20° (havalanınca, takım toplanırken kalkar), inişte 55°; motorla ~12°/sn
-    const takeoffFlap = (ac.onGround && c.throttle > 0.6) || (ops.mode === 'climbout' && s.gear > 0.3) ? 0.35 : 0;
+    const takeoffFlap = (ac.onGround && c.throttle > 0.6) || (ops.mode === 'climbout' && (s.gear > 0.3 || c.flaps)) ? 0.35 : 0;
     const flapTo = c.flaps ? takeoffFlap || 0.96 : takeoffFlap;
     s.flap += clampN((flapTo - s.flap) * (1 - Math.exp(-dt * 3)), -dt * 0.22, dt * 0.22);
     s.brake += ((c.diveBrake || c.airBrake ? 0.96 : 0) - s.brake) * slow;
@@ -1895,7 +1895,7 @@ export class GameRenderer {
       // Takım tırmanış belli olunca toplanır (uçağa göre 5–17 m, bombardımanda 12–30 m; toplanmaya başlayan geri inmez)
       const gearUpAt = ac.spec.role === 'bomber' ? 12 + v.own * 18 : 5 + v.own * 12;
       const gearDown = ac.onGround || (ac.status === 'flying'
-        && ((ac.brain.ops.mode === 'climbout' && v.surf.gear >= 1 && wheels < gearUpAt) || (ac.controls.flaps && ac.pos.y - g < 350)));
+        && ((ac.brain.ops.mode === 'climbout' && v.surf.gear >= 1 && wheels < gearUpAt) || (ac.controls.flaps && ac.brain.ops.mode !== 'climbout' && ac.pos.y - g < 350)));
       if (v.model.gear) v.model.gear.visible = gearDown;
       this.animateParts(v, simDt, gearDown, pitchNow, wheelLift);
       // Art yakıcının lülesi ve alevi

@@ -241,7 +241,9 @@ export function climbout(ac: Aircraft, brain: Brain, cmd: FlyCommand): void {
   // sıçrıyor, arazi koruması da (minAlt 40) azami G ile çekiyordu. Koruma payı da yükseklikle büyür: önünde yükselen arazi varsa çalışır.
   const up = Math.max(ac.pos.y - brain.ops.liftY, 0);
   const ease = LIFT_GRAD + (up * LIFT_RATE) / Math.max(ac.speed, 30);
-  cmd.dir.set(dm.sin(h), Math.min(clamp(speedHoldGrad(ac), Math.max(grad, 0) / 3, 0.2), ease), -dm.cos(h));
+  // Kalkış flabı (yalnız AircraftSpec.takeoffCl verilen uçak): temiz kanadın taşıyacağı hıza gelince toplanır
+  cmd.flaps = !!ac.spec.takeoffCl && ac.speed < stallSpeed(ac) * 1.15;
+  cmd.dir.set(dm.sin(h), Math.min(clamp(speedHoldGrad(ac, cmd.flaps), Math.max(grad, 0) / 3, 0.2), ease), -dm.cos(h));
   cmd.throttle = 1;
   cmd.speed = null;
   cmd.maxG = up < 25 ? 1.3 : up < 90 ? 1.6 : 2;

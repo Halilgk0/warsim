@@ -7,6 +7,7 @@ import { newAirframe, RUNWAY_HALF } from '../../src/sim/structures/airbase';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import { stallSpeed } from '../../src/sim/aircraft/flightModel';
 import type { MissionType } from '../../src/sim/ai/missions';
+import { TECH } from '../../src/sim/tech';
 
 const pick = process.argv[2] ?? 'hepsi';
 const fuel = Number(process.argv[3] ?? 1);
@@ -18,6 +19,10 @@ for (const id of ids) {
   const w = new World();
   const t = theater(w, { forward: false, radar: true, redFactoryAA: [] });
   const ab = t.blueMain;
+  // Araştırma açık: izinsiz yükü launchPackage sessizce standartla değiştirir, ağır yükler denenmeden geçerdi
+  const R = w.teams[0].research;
+  for (const x of TECH) R.done.add(x.id);
+  R.version++;
   const type: MissionType = s.role === 'bomber' ? 'levelBomb' : s.role === 'diveBomber' ? 'diveBomb' : s.role === 'attacker' ? 'attack' : 'cap';
   const target = t.redRadar!;
   let worst = { left: Infinity, text: `${id}: kalkmadı` };

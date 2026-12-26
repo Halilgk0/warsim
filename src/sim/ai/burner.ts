@@ -17,7 +17,7 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import { fuelFlowAt } from '../aircraft/aero';
-import { rotateSpeed } from '../aircraft/flightModel';
+import { stallSpeed } from '../aircraft/flightModel';
 
 const MIN_ON = 7;
 const MIN_OFF = 6;
@@ -58,9 +58,9 @@ export function burnerControl(ac: Aircraft, world: World, cmd: FlyCommand): void
   // Beklemeden kesilen haller: fren, flap, dibine kadar kısılan gaz (hedefin üstüne binen avcı, füzeden kaçan uçak). Yeni yanan alev
   // gaz kısmasıyla ilk saniyelerinde kesilmez (füzeden kaçan hariç): iki saniyelik parlamalar olmasın.
   const young = b.on && t - b.since < MIN_YOUNG && ac.brain.ir.threat < 0;
-  const cut = cmd.diveBrake || cmd.airBrake || cmd.flaps || (thr !== null ? thr < 0.45 && !young : cmd.speed !== null && ac.speed > cmd.speed + 45 && !(ac.brain.ops.mode === 'climbout'));
+  const cut = cmd.diveBrake || cmd.airBrake || (cmd.flaps && ac.brain.ops.mode !== 'climbout') || (thr !== null ? thr < 0.45 && !young : cmd.speed !== null && ac.speed > cmd.speed + 45 && !(ac.brain.ops.mode === 'climbout'));
   if (ac.brain.ops.mode === 'climbout') b.lift = t;
-  else if (ac.speed >= rotateSpeed(ac) * LIFT_V) b.lift = -1e9;
+  else if (ac.speed >= stallSpeed(ac) * 1.15 * LIFT_V) b.lift = -1e9;
   const lift = t - b.lift < LIFT_S;
   const want = (cmd.afterburner || lift) && !cut && (lift || !(slow || easy)) && (cmd.burnerDash && !lift ? b.spare : b.ok);
   if (want !== b.want) {
