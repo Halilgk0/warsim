@@ -28,11 +28,11 @@ WarSimBox ses kayıtları (Freesound.org)
 "Air Defense Artillery Avenger Training .50cal (tH4YBTw8vk8).flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/160355/
 "Maxim Russian machinegun distant" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160771/
 "Maxim Russian machinegun" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160773/
-"Bottle Rocket.WAV" — EchoCinematics — CC0 1.0 — https://freesound.org/people/EchoCinematics/sounds/161405/
 "Lancaster flyover" — surrey_film — CC0 1.0 — https://freesound.org/people/surrey_film/sounds/162240/
 "Mk 46 30mm gun - single shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162258/
 "Mk 46 30mm gun - automatic fire" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162259/
 "Firing 25mm from LAVS during training" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162262/
+"AGM-114 Hellfire Rocket Missile Launch.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162368/
 "Tomahawk Missile Rocket Launch 2" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162379/
 "50CaliberOnePigRoast2012.mp3" — kvgarlic — CC0 1.0 — https://freesound.org/people/kvgarlic/sounds/169170/
 "Spitfire 2 passes Military od.wav" — Cheeseheadburger — CC BY 4.0 — https://freesound.org/people/Cheeseheadburger/sounds/170477/
@@ -95,8 +95,10 @@ WarSimBox ses kayıtları (Freesound.org)
 "S20-12 Distant cannon fire.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675613/
 "S31-25 Flare gun fires.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675635/
 "S28-15 Old-style fire alarm bell; hand cranked.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675682/
+"S18-16 Fireworks; roman candle.wav" — craigsmith — CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675778/
 "Jet Engine Start Cart.wav" — C-V — CC0 1.0 — https://freesound.org/people/C-V/sounds/704945/
 "Distant Explosion with echo" — TB0Y298 — CC BY 4.0 — https://freesound.org/people/TB0Y298/sounds/718960/
+"hobby rocket blastoff" — reg7783 — CC0 1.0 — https://freesound.org/people/reg7783/sounds/730041/
 "Field atmosphere in Gizeux, Loire Valley, French countryside" — nomadas — CC0 1.0 — https://freesound.org/people/nomadas/sounds/731819/
 "Fireworks3" — vialgames — CC0 1.0 — https://freesound.org/people/vialgames/sounds/736643/
 "BLLTImpt-Samsung Galaxy Smartphone, CU_On Metal_Nicholas Judy_TDC" — designerschoice — CC BY 4.0 — https://freesound.org/people/designerschoice/sounds/835914/
