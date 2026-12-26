@@ -634,8 +634,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         parlayınca her uygun füze için bir kez zar (`MissileDef.lure`, tahmin; kaynak vermiyor); tutarsa füze hedefini kaybeder. Kutuların
         gövdedeki tam yeri belgelenmiş değil. Kalkışta ve sandbox ikmalinde dolar. Denetim `tools/sim/aldatici`.
         Çizim `render/decoys.ts`: alev (gündüz küçük, gece ışınlı), dumanı füzenin şeridiyle (`SmokeRibbons`), chaff parıldayan lifler. Hale
-        ayrı kare ve derinlikte öne alınır; bu iki ekran kartı türünde ayrı yapılır (24 bitlik derinlikte logaritmik derinlik kapalı,
-        telefonda açık), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1–3`, `chaff1–2`.
+        ayrı kare ve derinlikte öne alınır (`depthShift.ts` `nearer`: düz ve logaritmik derinlikte ayrı; art yakıcının pistteki ışığı da
+        onu kullanır), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1–3`, `chaff1–2`.
     - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).

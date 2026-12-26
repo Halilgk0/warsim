@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { linkAtmosphere } from './atmosphere';
 import { additiveNoGlow } from './bloom';
+import { nearer } from './depthShift';
 import { FOG_FADE } from './lamps';
 import type { NozzleRig } from './nozzle';
 
@@ -33,8 +34,8 @@ export class BurnerGlow {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 glowP;\nvarying vec4 vGlow;\nvarying vec2 vAt;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glowP;\nvAt = position.xz * vec2( glowP.w, glowP.w + glowP.y );')
-        // Derinlikte biraz öne alınır: pistin kenarındaki kar ve otlar da aydınlanır (logaritmik derinlikte polygonOffset işlemez)
-        .replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF\nvFragDepth = max( 1.0, vFragDepth - 1.3 );\n#endif');
+        // Derinlikte biraz öne alınır: pistin kenarındaki kar ve otlar da aydınlanır
+        .replace(...nearer('1.3'));
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vGlow;\nvarying vec2 vAt;')
         .replace('#include <color_fragment>', /* glsl */ `

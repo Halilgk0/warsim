@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { CHAFF_LIFE, FLARE_LIFE, type Decoy } from '../sim/decoys';
 import type { Atmosphere } from './atmosphere';
 import { glowTwin, glowTwinMaterial } from './bloom';
+import { nearer } from './depthShift';
 import { SmokeRibbons } from './missiles';
 import { NOISE3, noiseU } from './noiseTex';
 import { skinFlash } from './skin';
@@ -54,16 +55,7 @@ class FlareLights {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 flA;\nattribute vec4 flB;\nvarying vec4 vA;\nvarying vec4 vB;\nvarying vec2 vAt;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvA = flA;\nvB = flB;\nvAt = position.xy;')
-        // Derinliği flB.w metre öne al (24 bitlik ekran kartında derinlik düz, telefonda logaritmik)
-        .replace('#include <logdepthbuf_vertex>', /* glsl */ `#include <logdepthbuf_vertex>
-          #ifdef USE_LOGDEPTHBUF
-            vFragDepth = max( 1.0, vFragDepth - flB.w );
-          #else
-            if ( flB.w > 0.0 ) {
-              float fd = max( gl_Position.w - flB.w, 1.0 );
-              gl_Position.z = max( projectionMatrix[ 3 ][ 2 ] / fd - projectionMatrix[ 2 ][ 2 ], - 0.999 ) * gl_Position.w;
-            }
-          #endif`);
+        .replace(...nearer('flB.w'));
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${NOISE3}\nuniform float uT;\nvarying vec4 vA;\nvarying vec4 vB;\nvarying vec2 vAt;\nfloat cov = 0.0;`)
         .replace('#include <color_fragment>', /* glsl */ `
