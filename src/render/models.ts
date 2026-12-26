@@ -2030,6 +2030,7 @@ async function loadSkin(kind: string): Promise<void> {
  * RICH_MAX tür durur, en uzun süredir bakılmayan 2K'ya döner.
  */
 const RICH_KINDS = new Set(['f100', 'f8u']);
+RICH_KINDS.add('b66');
 const RICH_MAX = 4;
 const rich = new Map<string, { tex: SkinTex | null; used: number }>();
 
