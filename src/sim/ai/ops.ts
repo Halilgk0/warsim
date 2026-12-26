@@ -58,6 +58,8 @@ export interface LandingStyle {
   missTurn: boolean;
   /** Pas geçmede flaplar toplandı (yeniden açılmaz). */
   missFlapsUp: boolean;
+  /** İlk yaklaşma noktasına piste ters yönden geldi: eksene koşut dışa uçuyor (yanı: 1 ya da −1; 0 değil). */
+  outbound: number;
   /** Teker koyduktan sonra burnu havada tutma süresi (sn) ve kuyruk tekerleklide üç nokta inişi (yoksa ana tekerlere). */
   noseHold: number;
   threePoint: boolean;
@@ -114,6 +116,7 @@ function newStyle(ac: Aircraft, attempt: number): LandingStyle {
     missDist: between(1500, 2600),
     missTurn: false,
     missFlapsUp: false,
+    outbound: 0,
     noseHold: between(0.5, 2.6),
     threePoint: r() < 0.55 && ac.spec.engines === 1,
   };
@@ -336,14 +339,27 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
         cmd.diveBrake = true;
         cmd.sideslip = true;
       }
-      const aligned = ac.fwd.x * dx + ac.fwd.z * dz > 0.92;
+      const facing = ac.fwd.x * dx + ac.fwd.z * dz;
+      const aligned = facing > 0.92;
       const dIaf = dm.hypot2(_iaf.x - ac.pos.x, _iaf.z - ac.pos.z);
       brain.status = L(`Yaklaşma: ilk yaklaşma noktasına ${(dIaf / 1000).toFixed(1)} km`, `Approach: ${(dIaf / 1000).toFixed(1)} km to the initial approach fix`);
       const onLine = aligned && along < -1800 && along > -finalLen - 2500 && Math.abs(cross) < 300;
       // Son yaklaşmaya yüksekte ya da hızlı girilmez: yetişmek için pike yapmak temiz uçağı hızlandırır, inemez
       const altOk = Math.abs(ac.pos.y - iafAlt) < 110;
       const slowOk = ac.speed < vApp * 1.4;
-      if ((dIaf < 1000 || onLine) && altOk && slowOk) ops.stage = 'final';
+      // Yatışı sınırlı hızlı uçak (jet bombardıman) noktaya piste ters yönden varırsa kalan yola dönüşünü sığdıramayıp pas geçiyordu
+      // (B-66B'nin inişlerinin onda biri; Tu-14, Il-28, Ar 234 C daha seyrek): önce eksene koşut dışa uçar, dönüp noktaya önünden gelir
+      const turnR = (ac.speed * ac.speed) / 14;
+      const far = finalLen + 600 + 2.2 * turnR;
+      if (st.outbound && along < -far + 400) st.outbound = 0;
+      const wide = s.nMax <= 4 && !weak && finalLen - 1200 < 7.4 * turnR;
+      if (st.outbound) {
+        const lat = st.outbound * (lane + turnR * 1.2);
+        _hold.set(_t.x - dx * far - dz * lat, iafAlt, _t.z - dz * far + dx * lat);
+        cmd.dir.subVectors(_hold, ac.pos);
+        brain.status = L('Yaklaşma: dışa uçuyor, dönüp eksene girecek', 'Approach: flying outbound, will turn back onto the centreline');
+      } else if (dIaf < 1000 && wide && facing < -0.6 && altOk && slowOk) st.outbound = cross < 0 ? -1 : 1;
+      else if ((dIaf < 1000 || onLine) && altOk && slowOk) ops.stage = 'final';
       else if (dIaf < 2500 && !(altOk && slowOk)) {
         // İlk yaklaşma noktasının gerisinde helezonla irtifa ve hız ayarla
         _hold.set(_iaf.x - dx * 2500, iafAlt, _iaf.z - dz * 2500);

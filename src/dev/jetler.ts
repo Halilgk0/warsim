@@ -16,7 +16,7 @@ import { groundLevel } from '../sim/terrain';
 import { RICH } from '../platform';
 import { settings } from '../ui/settings';
 
-const JETS = ['f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
+const JETS = ['f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startJets(game: Game): Promise<void> {
