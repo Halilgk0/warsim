@@ -135,6 +135,10 @@ export async function startJets(game: Game): Promise<void> {
     const fresh = !w.aircraft.some((x) => x.id === seen && x.status === 'flying' && x.spec.decoys);
     const a = decoyJet();
     if (fresh) await wait(1800);
+    // Kamera önden geriye bakar: arkadan gelen füze, atılan flare ve füzenin sapışı aynı karede
+    rig.yaw = Math.atan2(-a.fwd.x, -a.fwd.z) + 2.92;
+    rig.distance = 85;
+    rig.pitch = 0.1;
     const radar = SPECS.f8u2.loadouts.find((l) => l.id === loads.value)?.place.some((p) => STORES[p.store]?.missile?.seeker === 'sarh') ?? false;
     const foeId = radar ? 'f8u2' : 'f100d';
     const foe = w.run(() => {
