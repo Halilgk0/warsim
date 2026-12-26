@@ -111,10 +111,10 @@ export function groundAngle(spec: AircraftSpec): number {
 
 /**
  * Kalkışta tekerler pistten kesilirken gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; F-8'in kanadı kendisi
- * kalktığı için gövdesi az döner; B-29, Tu-14 ve F-8'de sınır kuyruk (kuyruk pistten en az ~1,5° uzak kalır: tools/ucak/takim.mjs
+ * kalktığı için gövdesi az döner; B-29, Tu-14, B-66 ve F-8'de sınır kuyruk (kuyruk pistten en az ~1,5° uzak kalır: tools/ucak/takim.mjs
  * --kuyruk). Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır.
  */
-const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b29: 6.8 };
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
 }

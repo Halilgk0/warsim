@@ -61,6 +61,9 @@ export async function startJets(game: Game): Promise<void> {
   const burner = (id: string) => (SPECS[id].engine.abKn ? id : 'f8u2');
   const armed = (id: string) => SPECS[id].loadouts.filter((l) => l.missileCount && !l.tankFuel);
   const missiles = (id: string) => (SPECS[id].loadouts.some((l) => l.missileCount) ? id : 'f8u2');
+  const isBomber = (id: string) => SPECS[id].role === 'bomber';
+  /** Üssümüze en yakın düşman yapısı (bombardıman hedefi). */
+  const target = () => w.structures.filter((s) => s.team > 0 && s.active && s.kind !== 'aa').sort((a, b) => a.pos.distanceTo(site.pos) - b.pos.distanceTo(site.pos))[0];
   let pick = JETS[0];
   // Seçili jetin taşıdığı füzeler (listeden)
   const loads = document.createElement('select');
@@ -186,7 +189,10 @@ export async function startJets(game: Game): Promise<void> {
       w.run(() => {
         while (ab.inventory.filter((a) => a.specId === pick).length < 2) ab.addAirframe(newAirframe(pick, 0));
         const far = ab.runwayPoint(0, 0).sub(ab.takeoffStart(0)).setY(0).normalize().multiplyScalar(30000).add(site.pos);
-        w.launchPackage(ab, plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 }), [{ specId: pick, count: 2 }]);
+        const foe = target();
+        const p = isBomber(pick) ? plan('levelBomb', pick, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: 7000 })
+          : plan('cap', pick, { targetPos: far, altitude: groundLevel(far.x, far.z) + 5000, patrolRadius: 3000, stationTime: 300 });
+        w.launchPackage(ab, p, [{ specId: pick, count: 2 }]);
       });
       const look = setInterval(() => {
         const a = w.aircraft.find((x) => !before.has(x.id) && x.team === 0 && x.spec.id === pick);
@@ -201,6 +207,22 @@ export async function startJets(game: Game): Promise<void> {
     button('Bize füze at', () => void shootUs()),
     button('Flare', () => void drop(true)),
     button('Chaff', () => void drop(false)),
+    // Dört uçaklık kol hedefe 14 km kala bomba koşusunda: bölme kapakları açılır, bombalar ~20 sn sonra bırakılır
+    button('Bombala', () => {
+      const id = isBomber(pick) ? pick : 'b66b';
+      const foe = target();
+      const home = site.pos.clone().sub(foe.pos).setY(0).normalize();
+      const from = foe.pos.clone().addScaledVector(home, 14000);
+      from.y = groundLevel(foe.pos.x, foe.pos.z) + 5000;
+      const made = w.run(() => {
+        const fl = w.spawnAirborneFlight(0, id, 4, from, (Math.atan2(-home.x, home.z) * 180) / Math.PI, plan('levelBomb', id, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: from.y }), ab);
+        fl.routeIndex = fl.route.length;
+        fl.setPhase('action', w);
+        return fl;
+      });
+      watch(made.members[0], 58, 0.6);
+      rig.pitch = -0.05;
+    }),
     button('Ses hızını aş', () => {
       const id = burner(pick);
       const at = above(site.pos.x - 6000, site.pos.z, 700);

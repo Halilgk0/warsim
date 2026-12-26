@@ -170,9 +170,17 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
     const acc = stepGround(ac, dt);
     // Pilot burnu, tekerler kesileceği hıza birkaç saniye kala yavaşça kaldırmaya başlar: o hıza gelince burun kalkmış olur
     const st = takeoffStyle(ac, ops);
-    if (ops.rot > 0 || ac.speed >= vr - Math.max(acc, 0) * st.time * 0.92) ops.rot = Math.min(1, ops.rot + dt / st.time);
+    // Pist yetmiyorsa (yüklü B-29, Lancaster, Ar 234 B, B-66B pistin sonunu geçip 100–440 m tarlada koşuyordu) uçak pist biterken kalkış
+    // flabıyla ayrılır: temiz tutunma hızının 1,15 katı yerine en az 1,03 katında. Pisti yeten uçakta hiçbir şey değişmez
+    const base = world.airbaseById(ops.baseId);
+    const way = base && dm.sin(ac.groundHeading) * base.dirX - dm.cos(ac.groundHeading) * base.dirZ < 0 ? -1 : 1;
+    const left = base ? RUNWAY_HALF - 40 - base.toRunway(ac.pos.x, ac.pos.z).u * way : Infinity;
+    const early = vr * SHORT_FIELD;
+    if (ops.rot > 0 || ac.speed >= vr - Math.max(acc, 0) * st.time * 0.92 || (left < ac.speed * st.time && ac.speed > early * 0.9)) {
+      ops.rot = Math.min(1, ops.rot + dt / st.time);
+    }
     brain.status = `${L('Kalkış koşusu', 'Takeoff roll')}: ${Math.round(ac.speed * 3.6)} km/${L('sa', 'h')}`;
-    if (ac.speed >= vr) {
+    if (ac.speed >= vr || (left <= 0 && ac.speed >= early)) {
       // Tekerler kesilir: yol hâlâ yatay, tırmanış birkaç saniyede kendiliğinden artar (climbout)
       ac.onGround = false;
       ac.n = 1;
@@ -214,6 +222,9 @@ export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: numbe
     else world.destroyQuietly(ac);
   }
 }
+
+/** Pisti yetmeyen uçağın ayrılma hızı, olağan ayrılma hızına oranı (1,15 × 0,9 = 1,03 tutunma hızı). */
+const SHORT_FIELD = 0.9;
 
 /** Tekerler kesildiği andaki tırmanış eğimi ve eğimin kazanılan yükseklikle artış hızı (1/sn). */
 const LIFT_GRAD = 0.018;
