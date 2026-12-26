@@ -4224,8 +4224,9 @@ function destroyerGear(): Geo[] {
       const br = (x: number, y: number, z: number) => V(s * x, y, z);
       out.push(...joint('kapakY', [0, -0.9, 0], [paint(cone(br(1.08, -0.3, -0.74), br(1.18, -0.47, -0.74), 0.05, 0.036, 8)), paint(cone(br(1.08, -0.3, -1.22), br(1.18, -0.47, -1.22), 0.05, 0.036, 8))]));
     } else out.push(...joint('kapakY', [0, -0.9, 0], [cruTint(cruGrid(2, 2, (i, j) => {
-      const z = lerp(-0.27, -3.03, i / 2);
-      return H.v(z, lerp(H.aY(z, y0(z)), H.aY(z, y1(z)), j / 2), 0.012, s);
+      // Sade gövdenin kendi sıraları ve sütunları: gövdenin köşesi koyu yüzün önüne çıkmasın
+      const z = [-0.25, -1.7, -3.05][i];
+      return H.v(z, H.spread(z, H.aY(z, y0(z)), H.aY(z, y1(z)), 2)[j], 0.012, s);
     }), 0x1f211d, 0.05)]));
   }
 
@@ -4276,8 +4277,8 @@ function destroyerGear(): Geo[] {
   if (D) {
     out.push(...desRoom([9.2, 7.1], (z) => [[0.33, by(z), z], [0.33, -0.1, z], [-0.33, -0.1, z], [-0.33, by(z), z]], 0.3));
     out.push(hose([V(0.3, -0.35, 9.1), V(0.3, -0.4, 8.3), V(0.3, -0.33, 7.3)], 0.018, 0xa9aca8), hose([V(-0.3, -0.3, 9.1), V(-0.3, -0.26, 8.1), V(-0.3, -0.34, 7.2)], 0.013, 0x7c6f3f), cruTint(box(0.08, 0.2, 0.3, -0.29, -0.42, 8.6), 0x6f746b, 0.3), cruTint(box(0.3, 0.1, 0.24, 0, -0.15, 7.6), 0x2a2e2d, 0.2));
-  } else out.push(...joint('kapakY', [0, -0.9, 0], [cruTint(cruGrid(2, 2, (i, j) => {
-    const z = lerp(9.18, 7.12, i / 2);
+  } else out.push(...joint('kapakY', [0, -0.9, 0], [cruTint(cruGrid(3, 2, (i, j) => {
+    const z = [9.2, 8.6, 8.3, 7.1][i];
     const x = lerp(-0.33, 0.33, j / 2);
     return [x, H.p(z, H.aX(z, Math.abs(x)))[1] - 0.012, z, 0, -1, 0];
   }), 0x1f211d, 0.05)]));
