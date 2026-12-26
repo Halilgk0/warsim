@@ -88,7 +88,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       biçimde ayarlanır.
     - Avcıların servis tavanı `CEILINGS`'teki irtifa düşüşü üssüyle tutturulur. Üsleri `npm run sim:ceiling` bulur;
       açılışta aramak telefonda yavaş olduğu için tabloya yazılır. Motor, ağırlık, sürükleme ya da azami hız
-      değişince aracı yeniden çalıştır.
+      değişince aracı yeniden çalıştır. Bombardıman yok; tek ayrık B-66B, üssü elle: tavan 12,7 km (belge 12,0), yüklü seyir 850 km/sa (belgeyle aynı).
     - Dalga sürüklemesi (`aero.ts` `waveCd`) Lock kuralıyla ıraksama Mach'ına (`mdd`, yoksa mcrit + 0,1) kadar artar,
       ötesinde dik yükselir. Belgelenen hızı Mdd'nin üstünde olan jetin `mdd`'si tanımda verilir; F-86 ve MiG-15'inki,
       gerçekteki gibi deniz seviyesinde en hızlı olacakları biçimde seçildi.
@@ -709,9 +709,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Botun ve oyuncunun alarm kolunun hava görevi yükü kalkışta araştırmaya göre seçilir (`defaultPlan` boş yük kimliği; önce hep
       "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
+    - Yayında yapılacak: `net/looks.ts` `LOOK_TABLE`'a yedi jetin satırları (`gorunum_tablosu` hazır yazar; günlük mağazanın sırası da değişir); migration yok.
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda yedi yeni jet, altta
       kalkış, füzeyle önleme, "Bize füze at", flare, chaff, "Bombala", ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı
-      füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini sabitler. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
+      füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini (ya da karşılaştırmak için eski iki sesten birini: `src/dev/eski-ses`, derlemeye girmez; ses seçilince silinir) sabitler. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
       - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı
@@ -733,7 +734,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
       uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
       - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
-        değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Geometri ve UV 2K sürümünkiyle aynı.
+        değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Hangar vitrini de ister. Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
       - Uçak gölgesi iki kat keskin (`SelfShadows.setTile` 2048).
