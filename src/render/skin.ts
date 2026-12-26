@@ -517,6 +517,12 @@ const DIFFUSE = /* glsl */ `
       // Fırçalanmış sacın geniş parıltısı: keskin güneş yansımasının çevresinde yumuşak, açık bir kuşak
       float nh = max( dot( geometryNormal, normalize( skL + geometryViewDir ) ), 0.0 );
       reflectedLight.directSpecular += directionalLights[ 0 ].color * nl * skMetal * material.specularColor * ( 0.19 * pow( nh, 14.0 ) );
+      // Yakında parlamanın üst sınırı var: bembeyaz patlayan yerde dikiş, perçin ve yazı kayboluyordu. Sınır yüzeyin kendi renginden önce
+      // uygulanır, koyu çizgi parlamanın içinde de koyu kalır. Uzakta sınır kalkar: uçak güneşte çakıp söner
+      vec3 sf = max( material.specularColor, vec3( 0.04 ) );
+      vec3 sq = reflectedLight.directSpecular / sf;
+      float sl = mix( 0.95, 30.0, smoothstep( 0.03, 0.14, length( fwidth( skP ) ) ) );
+      reflectedLight.directSpecular /= 1.0 + max( sq.r, max( sq.g, sq.b ) ) / sl;
     #endif
     // Kanadın, kuyruğun ve askıların gölgesi (selfShadow.ts)
     float sun = skSunLit( nonPerturbedNormal );

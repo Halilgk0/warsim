@@ -16,7 +16,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 RES = 4096
-TEX = 2048
+TEX = int(os.environ.get('DOKU_TEX', 2048))  # çıkış dokusu (4096: masaüstü uygulamasının Ultra'sı)
 rng = np.random.default_rng(1937)
 
 # ---------------------------------------------------------------- geometri: üçgen çorbası → birleşik ağ, oyunun normalleri

@@ -617,14 +617,15 @@ if ADIM == 'boya':
     b1 = fbm(x2 * 1.1 + 4, y2 * 1.1, z2 * 0.9, 4) - 0.5
     b2 = fbm(x2 * 3.6, y2 * 3.6 + 7, z2 * 3.6, 3) - 0.5
     cz = fbm(x2 * 2.0, y2 * 2.0, z2 * 44, 2) - 0.5  # gövde çevresinde ince çizgiler (cila)
-    gm = lin(0xC3C4C5) * (1 + 0.2 * (p1 - 0.5) + 0.12 * b1 + 0.08 * b2 + 0.07 * cz)[..., None]
+    kol = (fbm(z2 * 7.5 + 3, y2 * 0.55, yan2 * 4 + 1, 3) - 0.5) * np.clip(1.25 - np.abs(ny2) * 1.3, 0, 1)  # yanlarda yukarıdan aşağı yumuşak kolonlar
+    gm = lin(0xBABBBB) * (1 + 0.27 * (p1 - 0.5) + 0.2 * b1 + 0.13 * b2 + 0.09 * cz + 0.3 * kol)[..., None]
     gm = gm * (1 + (0.05 * (p2 - 0.45) + 0.05 * b2)[..., None] * np.array([1, 0.15, -1.2], np.float32))
     col = np.where(gov[..., None], gm, col)
     # Kanat ve yatay kuyruk: gövdeden mat ve nötr gri; levha farkı, uçuş yönünde izler, kökte ve hücum kenarında kahverengi kir bulutları
     q = math.sqrt(0.5)
     iz = fbm(x2 * 11, y2 * 3, z2 * 0.55, 3) - 0.5
     pk = hash3(np.floor((ax2 * q - z2 * q) / 0.86).astype(np.int64) + 40, np.floor(np.where(knt, xc_2(ax2, z2), 0.5) * 3.2).astype(np.int64), (yan2 > 0).astype(np.int64) + 9 * (ny2 > 0))
-    km = lin(0xBDBDBB) * (1 + 0.2 * (pk - 0.5) + 0.14 * b1 + 0.1 * b2 + 0.18 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
+    km = lin(0xB6B6B4) * (1 + 0.24 * (pk - 0.5) + 0.18 * b1 + 0.13 * b2 + 0.22 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
     kb = np.clip((fbm(x2 * 1.9 + 3, y2, z2 * 0.7 + 5, 4) - 0.44) / 0.2, 0, 1) * (0.35 + 0.65 * np.exp(-np.clip(ax2 - 1.0, 0, 9) / 1.4) + 0.3 * (xc_2(ax2, z2) < 0.2))
     km = km * (1 - 0.27 * kb[..., None]) + lin(0x82786A) * 0.27 * kb[..., None]
     col = np.where((knt | tp2 | tkp2)[..., None], km, col)
@@ -638,7 +639,7 @@ if ADIM == 'boya':
     col = np.where(aral[..., None], lin(0x1F1D1A) * (1 + 0.4 * b2)[..., None], col)
     BOYA2 = np.maximum(BOYA2, aral * 1.0)
     pf = hash3(np.floor((y2 * 0.632 - z2 * 0.775) / 0.72).astype(np.int64) + 70, (yan2 > 0).astype(np.int64), (y2 > 2.215).astype(np.int64))
-    fm = lin(0xCECFCD) * (1 + 0.1 * (pf - 0.5) + 0.12 * b1 + 0.08 * b2 + 0.08 * iz)[..., None] * (1 + 0.1 * b2[..., None] * np.array([1, 0, -1], np.float32))
+    fm = lin(0xCBCCCA) * (1 + 0.13 * (pf - 0.5) + 0.14 * b1 + 0.1 * b2 + 0.1 * iz)[..., None] * (1 + 0.1 * b2[..., None] * np.array([1, 0, -1], np.float32))
     col = np.where(fin2[..., None], fm, col)
 
     # ---- Arka gövde: ana birleşimin (D 9,63) ardında sıcak bölmenin çelik ve titanyum levhaları. Isı onları bronz-kahveye boyar, her levha
@@ -817,7 +818,7 @@ if ADIM == 'boya':
         f1_boya(ynl * (yan2 > 0) * np.clip((0.045 - q) / 0.005 + 0.5, 0, 1) * np.clip((q - 0.023) / 0.005 + 0.5, 0, 1), KIR)
         f1_boya(ynl * (yan2 > 0) * np.clip((0.011 - q) / 0.005 + 0.5, 0, 1), SIY)
 
-    def f1_satir(m, u, v, u0, v0, en, sat, c=0x3A3A3A, g=0.62):
+    def f1_satir(m, u, v, u0, v0, en, sat, c=0x303030, g=0.8):
         # Okunmayan küçük bakım yazısı: sat satır, her biri kelime kelime kesik (harf boyu ~14 mm)
         global col
         r_ = np.floor((v0 - v) / 0.026).astype(np.int64)
@@ -826,7 +827,7 @@ if ADIM == 'boya':
         kel = np.floor(kf).astype(np.int64)  # kelime ve arasındaki boşluk
         tohum = int(abs(u0 * 977) + abs(v0 * 1313)) % 9973
         son = en * (0.55 + 0.45 * hash3(r_, np.full_like(r_, tohum), np.full_like(r_, 3)))
-        m = m * (r_ >= 0) * (r_ < sat) * (u > u0) * (u < u0 + son) * (ys_((v0 - v) / 0.026) < 0.55) * (0.45 + 0.55 * hash3(k_, r_ + 17, np.full_like(r_, tohum))) * (ys_(kf) > 0.17) * (hash3(kel, r_ + 5, np.full_like(r_, tohum)) > 0.12)
+        m = m * (r_ >= 0) * (r_ < sat) * (u > u0) * (u < u0 + son) * (ys_((v0 - v) / 0.026) < 0.55) * (0.45 + 0.55 * hash3(k_, r_ + 17, np.full_like(r_, tohum))) * (ys_(kf) > 0.13) * (hash3(kel, r_ + 5, np.full_like(r_, tohum)) > 0.06)
         col = kr_(m * g, lin(c))
 
     for s_, d0, y0, en, sat in ((1, 1.99, 0.41, 0.18, 4), (1, 2.45, 0.26, 0.2, 3), (1, 2.5, 0.54, 0.3, 2), (1, 3.4, 0.53, 0.44, 5), (1, 3.88, 0.62, 0.12, 2), (1, 4.74, 0.24, 0.28, 6), (1, 4.8, 0.57, 0.28, 5),
@@ -849,17 +850,18 @@ if ADIM == 'boya':
     prc2 = down(F1_PRC)
     dk = np.clip(np.maximum(cav2 * 1.2, 0.85 * groove2 * np.clip(1 - 2 * prc2, 0, 1)), 0, 1)
     phl = np.clip(prc2 * 1.6, 0, 1)
+    PX = TEX // 2048  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
     for _ in range(3):
-        phl = (phl + np.roll(phl, 1, 0) + np.roll(phl, -1, 0) + np.roll(phl, 1, 1) + np.roll(phl, -1, 1)) / 5
+        phl = (phl + np.roll(phl, PX, 0) + np.roll(phl, -PX, 0) + np.roll(phl, PX, 1) + np.roll(phl, -PX, 1)) / 5
     hal = np.clip(cav2 * 1.5, 0, 1)
     for _ in range(7):
-        hal = (hal + np.roll(hal, 1, 0) + np.roll(hal, -1, 0) + np.roll(hal, 1, 1) + np.roll(hal, -1, 1)) / 5
+        hal = (hal + np.roll(hal, PX, 0) + np.roll(hal, -PX, 0) + np.roll(hal, PX, 1) + np.roll(hal, -PX, 1)) / 5
     lek = np.clip((fbm(x2 * 1.9 + 8, y2 * 1.9, z2 * 1.9, 3) - 0.3) / 0.35, 0, 1)
     KAH = lin(0x4A4136)
     boyali = np.clip(BOYA2, 0, 1)
-    col = kr_(np.clip(hal * 1.3, 0, 1) * (0.07 + 0.24 * lek) * (gov * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
-    col = kr_(np.clip(phl * 1.6, 0, 1) * (0.17 + 0.17 * lek) * cov2 * (1 - 0.4 * boyali), KAH * 1.5)
-    col = kr_(dk * (0.2 + 0.26 * lek) * cov2, KAH)
+    col = kr_(np.clip(hal * 1.3, 0, 1) * (0.2 + 0.4 * lek) * (gov * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
+    col = kr_(np.clip(phl * 1.6, 0, 1) * (0.32 + 0.22 * lek) * cov2 * (1 - 0.4 * boyali), KAH * 1.3)
+    col = kr_(dk * (0.44 + 0.34 * lek) * cov2, KAH * 0.9)
     ab = knt | tp2 | tkp2
     kzl = boyali * (col[..., 0] > 2.4 * col[..., 1])
     syh = boyali * (col.sum(-1) < 0.12)
@@ -874,16 +876,16 @@ if ADIM == 'boya':
         ust_ = (sirt if y1 is None else y0 if y1 > 0 else yat_)
         boy = 0.34 if y1 is not None else 0.5
         iz_ = np.maximum(iz_, ((s_ == 0) | (yan2 * s_ > 0)) * kn_(D2, d0, d1, 0.02) * (y2 < ust_) * np.clip(1 - (ust_ - y2) / boy, 0, 1) ** 1.3)
-    col = kr_(iz_ * ince * 0.32 * ynl * (1 - 0.6 * boyali), lin(0x635644))
+    col = kr_(iz_ * ince * 0.45 * ynl * (1 - 0.6 * boyali), lin(0x635644))
     # Çerçeve dikişlerinin iki yanında yukarıdan aşağı koyu bulaşık (burunda belirgin)
     sm = np.zeros_like(y2)
     for d0, g in ((1.17, 0.8), (1.595, 0.4), (2.06, 0.75), (2.43, 0.9), (3.37, 0.5), (4.48, 0.8), (5.38, 0.75), (9.63, 0.6), (10.83, 0.7), (11.5, 0.6), (12.3, 0.7), (12.99, 0.5)):
         sm = np.maximum(sm, g * np.exp(-(np.abs(D2 - d0 - 0.012) / 0.05) ** 1.5))
     sm = sm * np.clip((fbm(x2 * 2.6 + 9, y2 * 1.7, D2 * 3.1, 4) - 0.42) / 0.22, 0, 1) * np.clip(0.35 + 0.9 * fbm(z2 * 26, y2 * 2.2, yan2 * 3 + 1, 3), 0, 1)
-    col = kr_(sm * 0.36 * gov * (1 - 0.6 * boyali), lin(0x544A3E))
+    col = kr_(sm * 0.56 * gov * (1 - 0.6 * boyali), lin(0x544A3E))
     # Yıkama ve silme: geniş, yumuşak koyu bulutlar altta
     altm = gov * np.clip((-0.1 - y2) / 0.5, 0, 1)
-    col = kr_(altm * (0.06 + 0.24 * np.clip((fbm(x2 * 1.4, y2 * 1.4, z2 * 0.5 + 6, 4) - 0.38) / 0.3, 0, 1)) * (1 - 0.6 * boyali), lin(0x5C564E))
+    col = kr_(altm * (0.14 + 0.32 * np.clip((fbm(x2 * 1.4, y2 * 1.4, z2 * 0.5 + 6, 4) - 0.38) / 0.3, 0, 1)) * (1 - 0.6 * boyali), lin(0x5C564E))
     # Top olukları: önü parlak metal, arkaya ve üst kenara doğru kararır; dört M39'un isi ağızdan arkaya akar
     e_, t_, v_ = f1_oluk(D2, y2, ax2, nx2 * yan2, ny2)
     m = gov * np.clip(e_ / 0.005 + 0.5, 0, 1)
