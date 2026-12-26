@@ -482,6 +482,10 @@ const TANK: Prof = [[0, 0], [0.012, 0.25], [0.035, 0.47], [0.07, 0.66], [0.12, 0
 const JET_TANK: Prof = [[0, 0], [0.01, 0.2], [0.035, 0.42], [0.08, 0.66], [0.15, 0.85], [0.23, 0.96], [0.3, 1], [0.62, 1], [0.7, 0.96], [0.8, 0.82], [0.9, 0.58], [0.97, 0.3], [1, 0.12], [1, 0]];
 const TIP_TANK: Prof = [[0, 0], [0.012, 0.18], [0.04, 0.4], [0.09, 0.64], [0.16, 0.84], [0.25, 0.96], [0.33, 1], [0.66, 1], [0.75, 0.95], [0.85, 0.8], [0.93, 0.56], [0.98, 0.3], [1, 0.1], [1, 0]];
 
+/** F-104'ün kanat ucu (170 galon) ve kanat altı (195 galon) tankı: uzun sivri burun, sivrilen kuyruk (fotoğraftan ölçüldü). */
+const STAR_TANK: Prof = [[0, 0], [0.005, 0.15], [0.038, 0.32], [0.09, 0.55], [0.146, 0.73], [0.222, 0.885], [0.28, 0.96], [0.37, 1], [0.56, 1], [0.656, 0.965], [0.75, 0.84], [0.844, 0.59], [0.89, 0.42], [0.94, 0.25], [1, 0.04], [1, 0]];
+const STAR_TANKS = new Set(['tip500', 'tank575']);
+
 export interface StoreColors {
   /** Uçağın alt rengi (askı, tank, gondol). */
   under: number;
@@ -505,6 +509,7 @@ function tankShape(id: string, slipper = false): { prof: Prof; sx: number; sy: n
   if (id === 'tank850') return { prof: TANK, sx: 1.3, sy: 0.62 };
   if (id === 'tank450') return { prof: JET_TANK, sx: 1, sy: 1 };
   if (id === 'tip550') return { prof: TIP_TANK, sx: 1, sy: 1 };
+  if (STAR_TANKS.has(id)) return { prof: STAR_TANK, sx: 1, sy: 1 };
   return { prof: TANK, sx: 1, sy: 1 };
 }
 
@@ -547,13 +552,24 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
     const zv = -L / 2 + L * 0.1;
     tube(t, V(0, cy + rAt(zv) * sy - 0.01, zv), V(0, cy + rAt(zv) * sy + 0.035, zv - 0.05), 0.008, 0.008, 5, METAL);
     // Yakıt ve hava borusu: askının arkasından tankın sırtına (dirsekli)
-    if (st.id !== 'tip550' && !slipper) {
+    if (st.id !== 'tip550' && st.id !== 'tip500' && !slipper) {
       const zp = L * 0.07 - THREE.MathUtils.clamp(L * 0.3, 0.34, 1.1) * 0.3;
       const y0 = cy + rAt(zp) * sy;
       const a = V(0.035, y0 + 0.1, zp);
       const b = V(0.05, y0 + 0.03, zp - 0.06);
       tube(t, a, b, 0.012, 0.012, 6, METAL);
       tube(t, b, V(0.05, y0 - 0.01, zp - 0.07), 0.016, 0.016, 6, METAL);
+    }
+  }
+  // F-104 tankı: kuyrukta iki yatay kanatçık; uçtakinde ayrıca yüksek dik kanatçık ve altında kısa bir tane
+  if (STAR_TANKS.has(st.id)) {
+    const zt = (f: number) => L / 2 - f * L;
+    const fin = (u: THREE.Vector3, h: number, f0: number, f1: number, f2: number, f3: number) =>
+      plate(t, [[0.03, zt(f3)], [h, zt(f2)], [h, zt(f1)], [0.03, zt(f0)]], V(0, 0, 0), u, V(0, 0, 1), q === 2 ? 0 : 0.016, paint);
+    for (const s of [1, -1]) fin(V(s, 0, 0), 0.36, 0.875, 0.93, 0.985, 0.998);
+    if (st.id === 'tip500') {
+      fin(V(0, 1, 0), 0.48, 0.885, 0.912, 0.985, 1.012);
+      if (q !== 2) fin(V(0, -1, 0), 0.22, 0.89, 0.9, 0.98, 1);
     }
   }
   // Jet tankı: kuyrukta dört küçük kanatçık
@@ -949,7 +965,7 @@ function beam(t: Tris, sec: [number, number][], z0: number, z1: number, look: Lo
 
 /** Füzelerin askısı: raylar, çift raylı ara kiriş ve kanat askısı ya da F-8'in gövde yanındaki Y askısı. Model ekseninde kurulur. */
 export interface MissileMount {
-  kind: 'wing' | 'cheek';
+  kind: 'wing' | 'cheek' | 'tip';
   /** Füzelerin eksen konumları (model ekseni) ve askı yönü (füzeden raya, birim). */
   at: { p: THREE.Vector3; up: THREE.Vector3 }[];
   /** Kanadın alt yüzü (x, z) ya da gövdenin yan yüzü (y, z → |x|). */
@@ -976,6 +992,18 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
     t.place(null);
     return R + 0.012 + 0.08;
   };
+  if (m.kind === 'tip') {
+    // Kanat ucu (F-104): ray doğrudan uca takılı; kökü ucu boydan boya saran ince kaporta
+    for (const s of m.at) {
+      const y = rail(s.p, s.up);
+      t.place(new THREE.Matrix4().makeRotationZ(-Math.atan2(s.up.x, s.up.y)).setPosition(s.p));
+      const c: [number, number][] = [[-0.036, y - 0.012], [0.036, y - 0.012], [0.03, y + 0.075], [-0.03, y + 0.075]];
+      if (q === 2) box(t, 0, y + 0.03, -0.32, 0.06, 0.09, 1.5, paint);
+      else beam(t, c, -1.06, 0.5, paint, [0.45, 0.2], [0.5, 0.14]);
+      t.place(null);
+    }
+    return;
+  }
   if (m.kind === 'cheek') {
     for (const sg of [-1, 1]) {
       const side = m.at.filter((s) => Math.sign(s.p.x) === sg);

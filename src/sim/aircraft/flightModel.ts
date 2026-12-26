@@ -246,6 +246,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f84f') return 1.72;
   // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
   if (spec.id === 'a4b') return 2.42;
+  // F-104A: kısa takım; gövde ekseninden (WL 100) tekerlerin altına
+  if (spec.id === 'f104a') return 1.46;
   // F-100D
   if (spec.id === 'f100d') return 1.85;
   // F8U-2

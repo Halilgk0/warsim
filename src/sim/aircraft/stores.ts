@@ -264,7 +264,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
   // Havadan havaya füzeler
-  missile(MISSILES.aim9b, ['f100d', 'f8u2', 'a4b'], 'j2_ir'),
+  missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b'], 'j2_ir'),
   missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
   missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
   missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
@@ -276,6 +276,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   tank('tank450', 'Jet tankı (600 L)', 450, 45, 0.045, ['drop_tanks', 'f_bigtank']),
   // F-100, F-84F ve A-4'ün 275–300 galonluk kanat altı tankları
   tank('tank890', 'Büyük jet tankı (1.100 L)', 870, 90, 0.055, ['drop_tanks', 'f_bigtank'], ['center', 'wing']),
+  // F-104'ün 170 galonluk kanat ucu ve 195 galonluk kanat altı tankları
+  { ...tank('tip500', 'Kanat ucu tankı (645 L)', 500, 60, 0.03, ['j_tiptank'], ['tip']), carriers: ['f104a'] },
+  { ...tank('tank575', 'Kanat altı jet tankı (740 L)', 575, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['f104a'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -425,6 +428,20 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
       { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
       { id: 'rk', name: '8 × HVAR + iki dış tank', place: [P('r', 'hvar', 4), P('w', 'tank890')] },
+    ],
+  },
+  // F-104A: kanat uçlarında birer Sidewinder rayı ya da 170 galonluk tank, kanat altında 195 galonluk tank (A hizmette bomba taşımadı)
+  f104a: {
+    maxLoad: 2400,
+    hardpoints: [
+      hp('t', 'Kanat ucu', 'tip', 2, 1, 570, ['missile', 'tank'], { at: 1, spots: [[-3.5, -0.33, -1.1], [3.5, -0.33, -1.1]] }),
+      W(660, ['tank'], 1, { at: 0.6 }),
+    ],
+    presets: [
+      { id: 'aim9', name: '2 × AIM-9B', place: [P('t', 'aim9b')] },
+      { id: 'aim9t', name: '2 × AIM-9B + iki dış tank', place: [P('t', 'aim9b'), P('w', 'tank575')] },
+      { id: 'tank', name: 'Kanat ucu tankları', place: [P('t', 'tip500')] },
+      { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
     ],
   },
   // F-100D: iç askılarda ikişer Sidewinder (Type IX çift ray; B, E ve J), ortada tank ya da bomba, dışta bomba (7.040 lb)
@@ -1210,7 +1227,8 @@ export function capOf(h: Hardpoint, has: (id?: string) => boolean): number {
 export function fits(spec: AircraftSpec, h: Hardpoint, s: StoreDef): boolean {
   if (!h.accepts.includes(s.kind)) return false;
   if (s.mounts && !s.mounts.includes(h.kind)) return false;
-  if (!s.mounts && h.kind === 'tip') return false;
+  // Kanat ucuna yalnız ucuna göre tank ya da ray füzesi
+  if (!s.mounts && h.kind === 'tip' && s.kind !== 'missile') return false;
   if (s.families && !s.families.includes(spec.family)) return false;
   if (s.carriers && !s.carriers.includes(spec.id)) return false;
   return (h.heavyCap ?? h.cap) >= s.mass;
