@@ -99,7 +99,7 @@ const LOOKS: Record<RingKind, FlameLook> = {
     colors: [[0.95, 0.11, 0.045], [1.05, 0.27, 0.13], [1.5, 1.05, 0.72], [0.92, 0.17, 0.17], [1, 0.62, 0.5]],
   },
   j79: {
-    len: 11, dusk: 0.42, cell: 1.15, gem: 0.9, gemW: 1, damp: 0.09, tube: 0.25, streak: 1, core: 0.4,
+    len: 11, dusk: 0.42, cell: 0.92, gem: 0.66, gemW: 1.2, damp: 0.075, tube: 0.25, streak: 1.2, core: 0.4,
     colors: [[0.9, 0.1, 0.045], [1, 0.25, 0.12], [1.45, 0.92, 0.36], [0.5, 0.05, 0.05], [1, 0.52, 0.36]],
   },
 };
@@ -697,6 +697,9 @@ const FLAME_GLSL = /* glsl */ `
     float x = f - 0.56;
     float dm = 1.0 - ( x < 0.0 ? - x / 0.3 : x / 0.44 ) - rho / ( Rj * uCore.y );
     float dia = ( 0.5 * smoothstep( 0.0, 0.3, dm + n2 * 0.1 ) + 0.75 * smoothstep( 0.2, 0.95, dm ) ) * damp;
+    // J79 (gemW 1'in üstünde): elmas değil, kesiti dolduran geniş kuşak; kenarı yumuşak, içi çizgili
+    float bx = x + 0.1 * e * e + n2 * 0.12;
+    dia = mix( dia, exp( - bx * bx * 26.0 ) * smoothstep( 1.12, 0.35, e ) * ( 0.75 + 0.5 * n.y ) * damp, smoothstep( 1.0, 1.25, uCore.y ) );
     // Dudaktan eksene inen, eksenden dudağa dönen ince şok yüzeyleri (kenara doğru söner: çaprazdan balon çeperi gibi duruyordu)
     float ln = f < 0.6 ? 1.0 - f / 0.6 : ( f - 0.6 ) / 0.4;
     float sh = ( e - ln * 0.88 ) / 0.075;
