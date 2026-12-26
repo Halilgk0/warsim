@@ -3979,7 +3979,7 @@ function desFittings(H: DesTube): Geo[] {
   if (!D) return out;
   // Radomun arkasında, altta iki küçük giriş
   both(cruTint(cruGrid(1, 2, (i, j) => H.v(i ? 9.03 : 9.11, H.aX(9.07, 0.7 - 0.105 * (j / 2)), 0.004), undefined), 0x070707, 0));
-  // Sırt antenleri, karın antenleri ve kuyruk tamponu: ince kanat biçimli
+  // İnce kanat biçimli ayak (kuyruk tamponu)
   const blade = (x: number, y: number, z: number, h: number, l: number, w: number, up: number, rake: number, col?: number) => {
     const s = (t: number, u: number, d: number): V3 => {
       const c = l * (1 - 0.35 * t);
@@ -3988,8 +3988,6 @@ function desFittings(H: DesTube): Geo[] {
     const g = mergeGeometries([1, -1].map((d) => cruGrid(2, 5, (i, j) => [...s(i / 2, [0, 0.03, 0.15, 0.4, 0.75, 1][j], d), d, 0, 0.1])).concat([cruGrid(5, 1, (i, j) => [...s(1, [0, 0.03, 0.15, 0.4, 0.75, 1][i], j ? 1 : -1), 0, up, 0])]).map((q) => q.toNonIndexed()), false)!;
     return col === undefined ? g : cruTint(g, col, 0.4);
   };
-  out.push(blade(0, H.p(-0.4, Math.PI / 2)[1] - 0.02, -0.25, 0.24, 0.3, 0.035, 1, 0.13, 0x3a3d3c));
-  out.push(blade(0.28, H.p(6.35, H.aX(6.35, 0.28))[1] + 0.02, 6.5, 0.2, 0.28, 0.034, -1, 0.1, 0x3a3d3c), blade(0, H.p(-4.9, -Math.PI / 2)[1] + 0.02, -4.75, 0.22, 0.32, 0.036, -1, 0.12, 0x3a3d3c));
   // Kuyruk tamponu: kısa ayak ve çelik pabuç; burun kalkarken taretin altından önce değer (duruştan ~8° sonra)
   const yb = H.p(-7.95, -Math.PI / 2)[1];
   out.push(cruTint(blade(0, yb + 0.03, -7.82, 0.17, 0.32, 0.07, -1, 0.05), 0x6f7270, 0.5), cruTint(new THREE.CapsuleGeometry(0.03, 0.16, 4, 8).rotateX(Math.PI / 2).scale(1.3, 0.7, 1).translate(0, yb - 0.14, -8.0), 0x4a4c4c, 0.7));
