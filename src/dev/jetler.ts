@@ -127,7 +127,8 @@ export async function startJets(game: Game): Promise<void> {
     const id = SPECS[pick].decoys ? pick : 'f8u2';
     const at = above(site.pos.x, site.pos.z, 4200);
     const made = w.run(() => w.spawnAirborneFlight(0, id, 1, at, 90, plan('sweep', id, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
-    watch(made.members[0], 60, 2.45);
+    // Kamera önden, biraz yandan geriye bakar: atılanlar uçağın arkasında dizilir, panelin altına kaçmaz
+    watch(made.members[0], 52, 2.82);
     return made.members[0];
   };
   /** Düşman füzesi: listede radar güdümlü seçiliyse AIM-9C'li Crusader, yoksa AIM-9B'li F-100D tam arkamızda belirir ve hemen atar. */
