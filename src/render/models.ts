@@ -1784,6 +1784,8 @@ const SKIN_KINDS = new Set([
   //
   'a4',
   //
+  'f104',
+  //
   'f100',
   //
   'f8u',
@@ -2130,6 +2132,8 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
 FINE_SKIN.b66 = [0.42, 5.6, 1];
+
+FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -16299,9 +16303,9 @@ function defineModel(key: string): ModelDef {
           ...small,
         ],
         props: [],
-        markZ: 1.5,
+        markZ: 1.54,
         markY: 0.14,
-        markR: 0.35,
+        markR: 0.335,
         wingMark: [2.2, 0.3],
         wingMarkTurn: 0,
         finMarkY: 9,
