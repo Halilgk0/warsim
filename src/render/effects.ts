@@ -1201,13 +1201,14 @@ export class Effects {
   }
 
   /** Yanan flare'den bu karede damlayan kıvılcımlar (saniyede ~26 tane; k: yanma payı). */
-  flareSparks(pos: THREE.Vector3, vel: THREE.Vector3, k: number, dt: number): void {
+  flareSparks(pos: THREE.Vector3, vel: THREE.Vector3, k: number, dt: number, night: number): void {
     const want = 26 * k * dt * Math.max(this.persist, 0.35);
     for (let i = 0, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0); i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(vel, -rand(0, dt)), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.55, 0.85)).addScaledVector(d, rand(2, 9)), size: rand(0.02, 0.045), life: rand(0.2, 0.6), color: 0xffe2b0, end: 0xff7a26, bright: 1.3,
-        glow: true, opaque: 0, soft: true, stretch: rand(7, 16), drag: 1.7, rise: -G * 0.8, grow: 0, fadeIn: 0, fadeOut: 0.55,
+        vel: _bv.copy(vel).multiplyScalar(rand(0.55, 0.85)).addScaledVector(d, rand(2, 9)), size: rand(0.02, 0.045), life: rand(0.2, 0.6), color: night > 0.5 ? 0xffe2b0 : 0xffa446, end: 0xff7a26, bright: 1 + 0.3 * night,
+        // Gündüz göğe ışık gibi eklenince beyaz çizgi oluyordu: arkasını örter, turuncu kalır
+        glow: true, opaque: 0.8 * (1 - night), soft: true, stretch: rand(7, 16), drag: 1.7, rise: -G * 0.8, grow: 0, fadeIn: 0, fadeOut: 0.55,
       });
     }
   }

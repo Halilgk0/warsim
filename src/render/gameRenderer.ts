@@ -935,7 +935,7 @@ export class GameRenderer {
       ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
       pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
       steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects, veil: this.veilAt,
-      sparks: (p: THREE.Vector3, vel: THREE.Vector3, k: number) => this.effects.flareSparks(p, vel, k, simDt),
+      sparks: (p: THREE.Vector3, vel: THREE.Vector3, k: number) => this.effects.flareSparks(p, vel, k, simDt, this.atmosphere.night),
     };
     this.missiles.update(w.missiles, this.camera, w.time, this.alpha, shot);
     this.decoys.update(w.decoys, this.camera, w.time, this.alpha, shot);

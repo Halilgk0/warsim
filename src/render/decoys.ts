@@ -77,10 +77,12 @@ class FlareLights {
             vec3 q = vec3( ( al / vA.y - uT * 26.0 ) * 0.45, sd / vA.y * 0.8, vB.z + uT * 2.0 );
             float n = aNoise( q ) - 0.5;
             float w = vA.y * ( 1.0 - 0.72 * k );
-            float d = length( vec2( al - k * vA.z, sd + n * k * vA.y * 1.4 ) ) / w + n * 0.7 * k;
-            float body = 1.0 - smoothstep( 0.45, 1.0, d );
+            float d = length( vec2( al - k * vA.z, sd + n * k * vA.y * 0.9 ) ) / w + n * 0.9 * k;
+            // Kuyruğa doğru kenarı dağılır ve alev duman içinde söner (keskin kenarlı dil yakından çizgi film gibi duruyordu)
+            float body = ( 1.0 - smoothstep( 0.45 - 0.75 * k, 1.0, d ) ) * ( 1.0 - 0.85 * k * k );
             float core = 1.0 - smoothstep( 0.2, 0.75, r / vA.y );
-            c = mix( vec3( 1.0, 0.56, 0.2 ), vec3( 1.0, 0.93, 0.78 ), clamp( body * 1.3 - 0.75 * k, 0.0, 1.0 ) ) * body * ( 1.7 - 0.9 * k );
+            // Çekirdeğin yanında sarımsı beyaz, uca doğru koyu turuncu: gündüz göğünde alevin ucu bembeyaz bir dil gibi kalıyordu
+            c = mix( vec3( 1.0, 0.33, 0.06 ), vec3( 1.0, 0.9, 0.7 ), clamp( body * 1.3 - 0.95 * k, 0.0, 1.0 ) ) * body * ( 1.7 - 0.9 * k );
             c += vec3( 1.0, 0.98, 0.94 ) * core * 2.4;
             float cor = exp( - r * r / ( vA.y * vA.y * 3.6 ) ) * ( 1.0 - r * r );
             c += vec3( 1.0, 0.8, 0.52 ) * cor * ${twin ? '( 0.08 + 0.27 * vA.w )' : '( 0.06 + 0.64 * vA.w )'};
