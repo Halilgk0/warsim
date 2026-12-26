@@ -1,6 +1,7 @@
 // Jet denemesi (yalnız geliştirme sunucusunda, adreste ?jetler): her şeyi açık, yeni ABD jetleri hangarda hazır bir maç açılır; alttaki
 // düğmeler kalkışı, füzeli önlemeyi, tek füze atışını ve ses hızını aşmayı hazır sahnelerle gösterir; ikinci liste jetin gerçekte
-// taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini sabitler. "Bize füze at" Crusader'ımızın arkasında
+// taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini (ya da karşılaştırmak için eski iki sesten birini;
+// eski-ses/, oyuna girmez) sabitler. "Bize füze at" Crusader'ımızın arkasında
 // beliren düşmana füze attırır (pilot füzeyi hep görür: karşı tedbir denensin), "Flare" ve "Chaff" elle attırır. Oyunun kendisi olduğu
 // gibi oynanır.
 import { Vector3 } from 'three';
@@ -182,12 +183,24 @@ export async function startJets(game: Game): Promise<void> {
   // Füze sesinin çeşitleri: listeden biri sabitlenir, yoksa oyundaki gibi rastgele
   let shot = '';
   const any = sound.sample.bind(sound);
-  const bank = (sound as unknown as { samples: Map<string, Sample> }).samples;
+  const inner = sound as unknown as { samples: Map<string, Sample>; ctx: AudioContext | null; prepare(b: AudioBuffer, m: { len: number; loop: boolean }): Sample };
+  const bank = inner.samples;
+  // Önceki iki ses, yan yana dinlemek için: seçilince iner
+  const OLD: Record<string, string> = {
+    eski2: new URL('./eski-ses/fuze-ikinci.mp3', import.meta.url).href,
+    eski1: new URL('./eski-ses/fuze-ilk.mp3', import.meta.url).href,
+  };
+  const loadOld = async (id: string): Promise<void> => {
+    if (!OLD[id] || bank.has(id) || !inner.ctx) return;
+    const b = await inner.ctx.decodeAudioData(await (await fetch(OLD[id])).arrayBuffer());
+    bank.set(id, inner.prepare(b, { len: b.duration, loop: false }));
+  };
   sound.sample = (id: SoundId) => (id === 'missile' && shot && bank.get(shot)) || any(id);
   const shots = document.createElement('select');
   shots.style.cssText = css;
-  shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: dengeli', 'missile1'), new Option('Füze sesi 2: kısa, sert', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'));
-  shots.onchange = () => { shot = shots.value; shots.blur(); };
+  shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: dengeli', 'missile1'), new Option('Füze sesi 2: kısa, sert', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'),
+    new Option('Füze sesi: eski, ikinci', 'eski2'), new Option('Füze sesi: eski, ilk', 'eski1'));
+  shots.onchange = () => { shot = shots.value; void loadOld(shot); shots.blur(); };
   let night = false;
   let slow = 1;
   box.append(
