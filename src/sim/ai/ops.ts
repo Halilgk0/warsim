@@ -358,7 +358,7 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
         _hold.set(_t.x - dx * far - dz * lat, iafAlt, _t.z - dz * far + dx * lat);
         cmd.dir.subVectors(_hold, ac.pos);
         brain.status = L('Yaklaşma: dışa uçuyor, dönüp eksene girecek', 'Approach: flying outbound, will turn back onto the centreline');
-      } else if (dIaf < 1000 && wide && facing < -0.6 && altOk && slowOk) st.outbound = cross < 0 ? -1 : 1;
+      } else if (dIaf < 1000 && wide && facing < -0.2 && altOk && slowOk) st.outbound = cross < 0 ? -1 : 1;
       else if ((dIaf < 1000 || onLine) && altOk && slowOk) ops.stage = 'final';
       else if (dIaf < 2500 && !(altOk && slowOk)) {
         // İlk yaklaşma noktasının gerisinde helezonla irtifa ve hız ayarla

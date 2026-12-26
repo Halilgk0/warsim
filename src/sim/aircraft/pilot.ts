@@ -466,6 +466,11 @@ export function fly(ac: Aircraft, cmd: FlyCommand, dt: number): void {
           if (heavy && cosNow > 0.5) {
             nCmd = Math.max(_L.dot(_upP) / (G * cosNow), 1);
             holdVert = true;
+          } else if (cmd.circuit) {
+            // Paternde istenen yön uçağın hep önünde döner; ona en kısa yaydan gitmek dikey yolu bozuyordu: yetişemeyen ağır jet
+            // istenen 7° yerine 19° ile dalıp bekleme katının 800 m altına iniyor, sonra yeniden tırmanıyordu (B-66B, Tu-14, 2026-12-26).
+            // Dönüş yatıştan gelir, çekiş yalnız istenen eğimi tutar
+            nCmd = Math.max((_upP.y * G + clamp((_d.y - f.y) * 0.9, -0.05, 0.05) * v) / (G * cb), 1);
           } else nCmd = nVert < level ? Math.max(nVert, 1) : Math.max(_L.dot(_desUp) / G, level);
         }
       }
