@@ -490,12 +490,20 @@ const COLOR = /* glsl */ `
       }
       float aa = max( fwidth( mq.x ), 0.002 ) * 1.2;
       vec4 ins = skInsignia( mq, mn.w, aa );
+      #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
+        // Donanmanın eskimiş parlak boyasında mavi neredeyse lacivert, beyaz hafif krem (kullanıcının görsellerinden)
+        ins.rgb *= mix( vec3( 0.93, 0.92, 0.87 ), vec3( 1.22, 0.6, 0.5 ), smoothstep( 1.5, 3.0, ins.b / ( ins.r + 0.002 ) ) );
+      #endif
       ins.rgb *= skWear;
       ins.a *= 1.0 - skWorn;
       c = mix( c, ins.rgb, ins.a );
       // Arma boyadır (metal uçakta da)
       skMetal *= 1.0 - ins.a;
-      skRough = mix( skRough, 0.6, ins.a );
+      #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
+        skRough = mix( skRough, min( skRough + 0.05, 0.6 ), ins.a );
+      #else
+        skRough = mix( skRough, 0.6, ins.a );
+      #endif
     }
     diffuseColor.rgb = c;
   }
@@ -547,7 +555,14 @@ const DIFFUSE = /* glsl */ `
       // uygulanır, koyu çizgi parlamanın içinde de koyu kalır. Uzakta sınır kalkar: uçak güneşte çakıp söner
       vec3 sf = max( material.specularColor, vec3( 0.04 ) );
       vec3 sq = reflectedLight.directSpecular / sf;
-      float sl = mix( 0.95, 30.0, smoothstep( 0.03, 0.14, length( fwidth( skP ) ) ) );
+      #ifdef SKIN_GLOSS
+        // Boya ışığın yalnız %4'ünü yansıtır: aynı sınır parlak boyanın güneş çakmasını bütünüyle siliyordu. Eskimiş cilanın çevresinde
+        // geniş, yumuşak bir ağarma da vardır
+        reflectedLight.directSpecular += directionalLights[ 0 ].color * nl * ( 1.0 - skMetal ) * ( 1.0 - skRough ) * ( 0.045 * pow( nh, 10.0 ) );
+        float sl = mix( mix( 12.0, 0.95, skMetal ), 30.0, smoothstep( 0.03, 0.14, length( fwidth( skP ) ) ) );
+      #else
+        float sl = mix( 0.95, 30.0, smoothstep( 0.03, 0.14, length( fwidth( skP ) ) ) );
+      #endif
       reflectedLight.directSpecular /= 1.0 + max( sq.r, max( sq.g, sq.b ) ) / sl;
     #endif
     // Kanadın, kuyruğun ve askıların gölgesi (selfShadow.ts)
@@ -714,6 +729,20 @@ const WAVE = /* glsl */ `
   #endif
 `;
 
+/**
+ * Açık renkli boyada yerden gelen ışığın rengi (SKIN_FINE, parlak boya; 2026-12-26): beyaz karın toprağın kahverengisini olduğu gibi alıp
+ * hardal rengine dönüyordu. Havada aşağıdan gelen ışığın çoğu puslu ufuktan: rengi griye yaklaşır, parlaklığı aynı kalır.
+ */
+const HAZE = /* glsl */ `
+  #if defined( SKIN_FINE ) && defined( SKIN_GLOSS )
+  {
+    vec3 al = max( material.diffuseColor, vec3( 0.004 ) );
+    vec3 ir = reflectedLight.indirectDiffuse / al;
+    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.55 );
+  }
+  #endif
+`;
+
 /** Gök ve yer yansıması (yalıtkanda zayıf, sıyırarak bakınca güçlenir; metalde tek renk kaynağı). */
 const REFL = /* glsl */ `
   {
@@ -786,7 +815,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
       .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\n${LIGHT}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${DIFFUSE}`)
       // Havadaki uçağı gök her yandan aydınlatır: gölgedeki yüz kömür gibi kararmasın
-      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.3;\n#include <aomap_fragment>\n${REFL}`);
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.3;\n${HAZE}\n#include <aomap_fragment>\n${REFL}`);
   };
   m.defines = {};
   if (detail) m.defines.SKIN_DETAIL = '';

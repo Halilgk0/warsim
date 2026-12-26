@@ -2127,7 +2127,7 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  * Yeni boya reçetesiyle pişirilmiş uçaklar (2026-12-26): çizgiler boyadan değil kabartmadan okunur, gölgelendirici sac dalgasını, bulut
  * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
  */
-const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1] };
+const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -2160,8 +2160,8 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
     const make = () => skinMaterial({ livery: { finish, top: [0x808080], under: 0x808080 }, noseZ: 0, span: 10, soot: [], marks: [], nation: null }, detail);
     if (!detail) return [make()];
     const list = [bakedPaint(make(), { albedo, normal: tex, aos: tex }), make()];
+    if (finish !== 'matte') list.push(bakedPaint(make(), { albedo, normal: tex, aos: tex }, [0.25, 0, 1]));
     if (finish === 'metal') {
-      list.push(bakedPaint(make(), { albedo, normal: tex, aos: tex }, [0.25, 0, 1]));
       const m = make();
       m.normalMap = tex;
       m.aoMap = tex;
