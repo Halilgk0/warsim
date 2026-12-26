@@ -32,7 +32,7 @@ import { QUALITY_RANK, settings } from './settings';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 /** Vitrindeki art yakıcı: ağzın açılma, alevin büyüme ve sönme süreleri (sn; oyundaki uçuş modeliyle aynı), alevin ışın adımı. */
-const AB = { open: 0.8, close: 1, light: 0.35, out: 0.25, at: 0.7 };
+const AB = { open: 1.5, close: 1.8, light: 1.8, out: 1.1, at: 0.8 };
 const AB_STEPS = { low: 14, medium: 22, high: 34, ultra: 48 };
 const AB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h7.5l2 1.6v5.8l-2 1.6H3z" fill="currentColor"/><path d="M13.6 9.2C17 9.4 20 10.6 22.6 12 20 13.4 17 14.6 13.6 14.8 14.7 13 14.7 11 13.6 9.2z" fill="#ff9a3c"/><path d="M13.9 10.6c2 .2 3.7.8 5.1 1.4-1.4.6-3.1 1.2-5.1 1.4.5-.9.5-1.9 0-2.8z" fill="#ffe3a3"/></svg>';
 /** Vitrindeki atışın namlu ucu ve doğrultusu (geçici). */
@@ -273,7 +273,7 @@ export class Hangar {
     this.ab.on = on && !!this.rig;
     this.abEl.classList.toggle('active', this.ab.on);
     this.abEl.setAttribute('aria-pressed', String(this.ab.on));
-    if (this.ab.on) void sound.want(['ab_light', 'eng_ab']);
+    if (this.ab.on) void sound.want(['eng_ab']);
     else this.hush();
   }
 
@@ -295,8 +295,7 @@ export class Hangar {
     a.flame = to(a.flame, want && a.open >= AB.at ? 1 : 0, dt / (want ? AB.light : AB.out));
     if (a.on && a.flame > 0 && !a.lit) {
       a.lit = true;
-      sound.play('ab_light', 'ui', { gain: 0.8 });
-      this.abHum = sound.ambience('eng_ab', 'ui', 0.5);
+      this.abHum = sound.ambience('eng_ab', 'ui', 1.4);
     }
     const px = (this.preview.clientHeight || 400) * 0.45 * (this.renderer?.getPixelRatio() ?? 1);
     rig.update({ open: a.open, flame: a.flame, spool: a.spool, mach: 0, sigma: 1, time: now / 1000, night: 0 }, px, AB_STEPS[settings.graphics.quality], false);

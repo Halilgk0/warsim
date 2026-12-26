@@ -7,7 +7,10 @@
 // Alev: egzozun kapladığı hacimde ışın yürütülür (kapalı bir kılıfın ön yüzünden girilir). Yapı gerçek süpersonik jetinki: basınç fazlası
 // dudakta genişler, şok dalgaları eksende birleşip parlak "şok elmasları" kurar, bir sonraki hücrede tekrarlanıp söner; çevresinde
 // türbülanslı turuncu alev, ağza yakın ince mavi-mor örtü. Hücre boyu ve alevin uzunluğu lülenin basınç oranıyla (irtifa, Mach) büyür.
-// Işık yalnız eklenir, turuncu gövdenin küçük bir örtücülüğü var (parlak gökte beyazlamasın).
+// Işık eklenir; turuncu gövde arkasını yalnız biraz örter (parlak gökte beyazlamasın): gündüz arkasındaki yer ve gök seçilir. 2026-12-26'ya
+// kadar ağza yakın yerde neredeyse opaktı (kullanıcı bildirimi).
+//
+// Çizim sırası: bulutlardan sonra. Önündeki bulutun payını (veil) gameRenderer.ts bulutlardan sorar (clouds.ts veil).
 
 import * as THREE from 'three';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
@@ -29,6 +32,8 @@ export interface NozzleState {
   time: number;
   /** 0 gündüz, 1 gece: göz karanlığa alışınca alev daha parlak görünür. */
   night: number;
+  /** Kamera ile uçak arasındaki bulutun geçirdiği ışık payı (yoksa 1). */
+  veil?: number;
 }
 
 /** Yaprak düzeni: menteşe yarıçapı ve yeri, boyu, kapalı ve açık uç yarıçapı (hepsi açıklığın iç yarıçapı r cinsinden). */
@@ -545,6 +550,8 @@ interface FlameU {
   uA: THREE.IUniform<THREE.Vector4>;
   /** x çıkış düzlemi (r, arkaya −), y çıkış yarıçapı (r), z parlaklık, w gece. */
   uB: THREE.IUniform<THREE.Vector4>;
+  /** x öndeki bulutun geçirdiği pay, y gazın yoğunluğu (tutuşurken ve sönerken seyrek). */
+  uV: THREE.IUniform<THREE.Vector2>;
   /** Adım sayısı (ekrandaki boya göre). */
   uSteps: THREE.IUniform<number>;
   uSeed: THREE.IUniform<number>;
@@ -559,6 +566,7 @@ const FLAME_GLSL = /* glsl */ `
   uniform highp sampler3D uNoise;
   uniform vec4 uA;
   uniform vec4 uB;
+  uniform vec2 uV;
   uniform float uSteps;
   uniform float uSeed;
   uniform vec3 uCamL;
@@ -625,7 +633,7 @@ const FLAME_GLSL = /* glsl */ `
     float ln = f < 0.6 ? 1.0 - f / 0.6 : ( f - 0.6 ) / 0.4;
     float sh = ( e - ln * 0.88 ) / 0.075;
     float shock = exp( - sh * sh ) * damp * smoothstep( 0.92, 0.25, e );
-    add += vec3( 1.0, 0.56, 0.33 ) * dia * 0.6 + vec3( 1.0, 0.45, 0.16 ) * shock * 0.26;
+    add += vec3( 1.0, 0.56, 0.33 ) * dia * mix( 0.26, 0.5, uB.w ) + vec3( 1.0, 0.45, 0.16 ) * shock * mix( 0.07, 0.2, uB.w );
     // Karışım katmanı ağza yakın yerde mavi-mor yanar
     float vx = rho / Rj;
     add += vec3( 0.05, 0.06, 0.62 ) * smoothstep( 0.72, 0.98, vx ) * smoothstep( 1.16, 1.0, vx ) * exp( - s * 0.75 ) * ( 0.03 + 0.15 * uB.w );
@@ -634,8 +642,18 @@ const FLAME_GLSL = /* glsl */ `
     return vec4( col, dens );
     #endif
   }
-  // Örtmeden eklenen ışık (çıktı tonlamadan sonra toplanır)
+  // Örtmeden eklenen ışık (çıktı tonlamadan sonra toplanır) ve alevin arkasını örten payı
   vec3 flAdd;
+  float flO;
+  // Gazın yoğunluğundan ışıyan ve örten paylar: alev ışıktır, duman değil; ışıdığından az örter
+  #ifdef ROCKET
+    const float FL_E = 1.0;
+    const float FL_O = 0.85;
+  #else
+    // Gündüz ince, kızıl bir perde (arkası görünür; ağızda ~%45, kuyrukta ~%10 örter), gece ışıyan alev
+    #define FL_E mix( 0.34, 0.8, uB.w )
+    #define FL_O mix( 0.34, 0.22, uB.w )
+  #endif
   vec4 flameMarch() {
     vec3 ro = vP;
     vec3 rd = normalize( vP - uCamL );
@@ -664,6 +682,7 @@ const FLAME_GLSL = /* glsl */ `
     vec3 acc = vec3( 0.0 );
     flAdd = vec3( 0.0 );
     float T = 1.0;
+    float back = 0.0;
     float t = t0 + dt * j;
     // Boyuna bakınca yol uzar: içerideki alev tutucu görünsün diye gaz o yönde daha saydam
     float thin = mix( 1.0, 0.3, rd.z * rd.z );
@@ -671,13 +690,16 @@ const FLAME_GLSL = /* glsl */ `
       if ( float( i ) >= N ) break;
       vec3 add;
       vec4 e = flameAt( ro + rd * t, add );
-      float da = 1.0 - exp( - e.a * thin * dt );
+      float tau = e.a * uV.y * thin * dt;
+      float da = 1.0 - exp( - tau * FL_E );
+      back += tau * FL_O;
       acc += T * e.rgb * da;
       flAdd += T * add * thin * dt;
       T *= 1.0 - da;
       t += dt;
     }
     flAdd *= uB.z;
+    flO = 1.0 - exp( - back );
     float A = 1.0 - T;
     return vec4( acc * uB.z / max( A, 1e-4 ), A );
   }
@@ -695,7 +717,7 @@ function flamePatch(u: FlameU, twin: boolean, rocket: boolean): (s: { uniforms: 
       .replace('#include <color_fragment>', /* glsl */ `
         vec4 fl = flameMarch();
         if ( fl.a + flAdd.r + flAdd.b < 0.004 ) discard;
-        diffuseColor = ${twin ? 'vec4( fl.rgb * fl.a + flAdd, 1.0 )' : 'fl'};`);
+        diffuseColor = ${twin ? 'vec4( ( fl.rgb * fl.a + flAdd ) * uV.x, 1.0 )' : 'fl'};`);
     if (twin) return;
     shader.fragmentShader = shader.fragmentShader
       // Gazın rengi örtücülüğüyle çarpılır, elmasların ışığı üstüne eklenir (ikisi de tonlamadan ve sRGB'den sonra); sis ikisini de söndürür
@@ -705,7 +727,7 @@ function flamePatch(u: FlameU, twin: boolean, rocket: boolean): (s: { uniforms: 
         #if defined( TONE_MAPPING )
           flA.rgb = toneMapping( flA.rgb );
         #endif
-        gl_FragColor.rgb = gl_FragColor.rgb * gl_FragColor.a + linearToOutputTexel( flA ).rgb;
+        gl_FragColor = vec4( gl_FragColor.rgb * gl_FragColor.a + linearToOutputTexel( flA ).rgb, flO ) * uV.x;
         #ifdef USE_FOG
           float fogDist = length( vFogRel );
           vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
@@ -761,6 +783,9 @@ export interface JetState {
   time: number;
   steps: number;
   bloom: boolean;
+  /** Öndeki bulutun geçirdiği pay ve gazın yoğunluğu (yoksa 1). */
+  veil: number;
+  dens?: number;
 }
 
 /** Tek alev: kılıf ağı, parlama ikizi ve değişkenleri. Art yakıcı ve füzenin katı yakıtlı motoru (rocket) aynı gölgelendiriciyi paylaşır. */
@@ -771,7 +796,7 @@ export class FlameJet {
 
   constructor(r: number, seed: number, rocket = false) {
     const u: FlameU = {
-      uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uSteps: { value: 24 },
+      uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uV: { value: new THREE.Vector2(1, 1) }, uSteps: { value: 24 },
       uSeed: { value: seed }, uCamL: { value: new THREE.Vector3() },
     };
     this.u = u;
@@ -783,12 +808,12 @@ export class FlameJet {
     mesh.scale.setScalar(r);
     mesh.frustumCulled = false;
     mesh.visible = false;
-    // Bulut ve dumandan sonra değil, uçağın camından sonra
-    mesh.renderOrder = 0.8;
+    // Bulutlardan sonra (clouds.ts: en çok 2,5), ateş ve dumandan önce; öndeki bulutu perde (uV.x) hesaba katar
+    mesh.renderOrder = 2.6;
     const twin = new THREE.Mesh(hull(), glowTwinMaterial({}, flamePatch(u, true, rocket), key));
     twin.frustumCulled = false;
     twin.visible = false;
-    twin.renderOrder = 0.85;
+    twin.renderOrder = 2.62;
     mesh.add(twin);
     this.mesh = mesh;
     this.twin = twin;
@@ -810,6 +835,7 @@ export class FlameJet {
     this.twin.visible = s.bloom;
     this.u.uA.value.set(s.flame, s.len, s.cell, s.time);
     this.u.uB.value.set(s.exitZ, s.exitR, s.gain, s.night);
+    this.u.uV.value.set(s.veil, s.dens ?? 1);
     this.u.uSteps.value = s.steps;
   }
 
@@ -866,7 +892,10 @@ export class NozzleRig {
     // İnce titreme: alev hiçbir an sabit değil
     const t = s.time;
     const flick = 1 + 0.035 * Math.sin(t * 47) + 0.03 * Math.sin(t * 83 + 1.7) + 0.02 * Math.sin(t * 131 + 0.6);
-    this.metalU.uN.value.set(s.open, s.flame * flick * (0.85 + 0.35 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
+    // Tutuşma ve sönme yumuşak: soluk ve kısa başlar, iki saniyede uzayıp parlar. Eskiden ilk anda parlayıp sönüyordu, patlama gibiydi
+    // (2026-12-26). Ses de aynı eğriyi izler (audio/engines.ts)
+    const fl = s.flame * s.flame * (3 - 2 * s.flame);
+    this.metalU.uN.value.set(s.open, fl * flick * (0.85 + 0.35 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
     // Gölgelendiricide saat 500 sn'de başa sarar: gürültü tam sayıda kaymış olur, dikiş görünmez (büyük sayıda kayan nokta titrerdi)
     const ts = t % 500;
     this.metalU.uTime.value = ts;
@@ -882,15 +911,15 @@ export class NozzleRig {
       }
       const ex = flameExit(p.def.kind, s.open);
       const cell = Math.min(3.4, Math.max(1.15, 1.22 * 2 * ex.r * Math.sqrt(mj2)));
-      // Tutuşurken alev ağızdan arkaya büyür; ilk anda yakıt fazlası parlar
-      const grow = 0.18 + 0.82 * s.flame ** 0.75;
+      // Tutuşurken alev ağızdan arkaya büyür
+      const grow = 0.14 + 0.86 * fl ** 0.8;
       const len = Math.min(13.4, (7.4 + 2.4 * Math.min(1.5, s.mach) + 1.8 * (1 - s.sigma)) * grow) * (1 + 0.03 * Math.sin(t * 29) + 0.02 * Math.sin(t * 61 + 2));
-      const kick = 1 + 0.7 * Math.sin(Math.PI * Math.min(1, s.flame)) * (s.flame < 0.98 ? 1 : 0);
       this.light.at = p.def.p;
       this.light.len = len * p.def.r;
-      this.light.k = s.flame * flick;
+      this.light.k = fl * flick * (s.veil ?? 1);
       p.jet.set({
-        flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * kick * Math.min(1, s.flame * 2.5) * (1 + 0.45 * s.night), night: s.night,
+        flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * (0.25 + 0.75 * fl) * (1 + 0.45 * s.night), night: s.night,
+        veil: s.veil ?? 1, dens: 0.15 + 0.85 * fl,
         time: ts, steps: Math.max(6, Math.min(steps, px * 0.45)), bloom,
       });
     }

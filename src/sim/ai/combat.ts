@@ -202,7 +202,8 @@ function headOnEdge(ac: Aircraft, opp: Aircraft): number {
  */
 function fightBurner(ac: Aircraft, opp: Aircraft, cmd: FlyCommand, free: boolean): void {
   if (!ac.spec.engine.abKn) return;
-  cmd.afterburner = free || ac.speed < Math.max(cornerSpeed(ac) * 1.25, opp.speed + 90);
+  // Yanan alev sınırın biraz üstüne dek açık kalır: eşikte açılıp kapanmaz
+  cmd.afterburner = free || ac.speed < Math.max(cornerSpeed(ac) * 1.25, opp.speed + 90) + (ac.burner.on ? 25 : 0);
 }
 
 function setPhase(brain: Brain, phase: 'attack' | 'extend' | 'climb'): void {
@@ -512,6 +513,8 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
   cmd.speed = null;
   cmd.wep = true;
   fightBurner(ac, tgt, cmd, cs.phase !== 'attack' || R > 4000);
+  // Rakibin arkasında top menziline giren pilot yaklaşıyorsa birazdan gaz kısacaktır: alevi hiç yakmaz
+  if (!ac.burner.on && R < 1300 && closure > (R < 700 ? 0 : 20) && tailAspect > 0) cmd.afterburner = false;
   let throttle = 1;
 
   // Uzaktan ateş topu, nişancıları ateş edebilen bombardıman uçağına: kendi düzeniyle saldırır (savunmasız hedefe olağan saldırı)
@@ -702,7 +705,8 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     // Jet ağır savunmalı bombardıman kutusuna hızını kesmeden dalar, yakından geçip uzaklaşır (Me 262: nişancının
     // izleyemeyeceği yaklaşma hızı; kuyruk nişancısının önünde yavaşlayıp oturmak ölümdü)
     const slashing = jetSlashes(ac, tgt);
-    if (R < 800 && !energyFighter && !(fortress && headOn)) throttle = Math.min(throttle, clamp(0.55 + (R - keep) / 600 - closure * 0.008, 0.15, 1));
+    // Art yakıcılı jet rakibin yanından karşılıklı geçerken gazı kısmaz (geçiş hızı işe yarar, alev iki saniyede sönüp yeniden yanıyordu)
+    if (R < 800 && !energyFighter && !(headOn && fortress) && !(s.engine.abKn && tailAspect < 0.2)) throttle = Math.min(throttle, clamp(0.55 + (R - keep) / 600 - closure * 0.008, 0.15, 1));
     else if (energyFighter && !slashing && R < keep * 2 && tailAspect > 0.3) throttle = Math.min(throttle, clamp(0.55 + (R - keep) / 400 - closure * 0.01, 0.2, 1));
     // Enerji avcısı arkadan saldırıda yaklaşma hızını sınırlar (≈150 km/sa): çok hızlı gelen ateş edecek zaman bulamaz.
     // Jetin motoru yavaş toparlandığı için gazı daha erken ve az keser.
@@ -711,6 +715,9 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     // istenen fark azalır: 1 km'de ~90, 500 m'de ~35 m/sn. Fren yokken F-100D 160 m/sn farkla gelip iki saniyede geçiyordu.
     if (s.airBrake > 0 && !slashing && tailAspect > 0.25 && R < 2200 && R > keep && ata < 50 * DEG) {
       const want = clamp((R - 180) * 0.11, 20, 160);
+      // Art yakıcı burada ancak yetişemezken gerekir: hedefe zaten yaklaşan pilot yakmaz, yakmışsa istenen farka gelince bırakır (yoksa
+      // alev ve fren sırayla açılıp kapanıyordu)
+      if (closure > want * (ac.burner.on ? 0.9 : 0.25)) cmd.afterburner = false;
       if (closure > want) {
         throttle = Math.min(Math.max(throttle, 0.6), 0.8);
         cmd.airBrake = closure > want * 1.15 && ac.speed > stallSpeed(ac) * 1.5;
@@ -952,7 +959,8 @@ export function coverCommand(ac: Aircraft, brain: Brain, lead: Aircraft, world: 
   _aim.addScaledVector(_tmp, 320);
   cmd.dir.subVectors(_aim, ac.pos);
   cmd.speed = null;
-  cmd.throttle = clamp(0.75 + (_aim.distanceTo(ac.pos) - 300) / 800, 0.3, 1);
+  // Art yakıcılı jet yerini bulunca alevi beklemeden kesmez (ai/burner.ts: 0,45'in altı hemen keser)
+  cmd.throttle = clamp(0.75 + (_aim.distanceTo(ac.pos) - 300) / 800, ac.spec.engine.abKn ? 0.5 : 0.3, 1);
   // Lideri art yakıcıyla uzaklaşan kanat adamı da yakar
   cmd.afterburner = lead.engine.afterburner || cmd.throttle >= 1;
   cmd.maxG = ac.spec.nMax * 0.85;

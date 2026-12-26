@@ -51,7 +51,6 @@ export const SOUND_CREDITS: SoundCredit[] = [
   { title: "Artillery Shots.flac", user: "qubodup", license: "CC0 1.0", url: "https://freesound.org/people/qubodup/sounds/182822/" },
   { title: "Launching Anti-Tank Missiles.flac", user: "qubodup", license: "CC0 1.0", url: "https://freesound.org/people/qubodup/sounds/184274/" },
   { title: "Cannon Shot", user: "qubodup", license: "CC0 1.0", url: "https://freesound.org/people/qubodup/sounds/187767/" },
-  { title: "Explosive.flac", user: "qubodup", license: "CC0 1.0", url: "https://freesound.org/people/qubodup/sounds/189778/" },
   { title: "fnk_airplane_texan.wav", user: "f.ink", license: "CC BY 3.0", url: "https://freesound.org/people/f.ink/sounds/191009/" },
   { title: "Tykit, tykistö ampuu, tykistöammunta / Artillery firing further away, cannons shooting at the front, echoing gunshots, mix", user: "YleArkisto", license: "CC BY 4.0", url: "https://freesound.org/people/YleArkisto/sounds/258204/" },
   { title: "Ho ho ho, Merry Christmas!", user: "Intimidated", license: "CC BY 4.0", url: "https://freesound.org/people/Intimidated/sounds/258227/" },

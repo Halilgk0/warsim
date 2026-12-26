@@ -163,7 +163,7 @@ export function holdFormation(ac: Aircraft, leader: Aircraft, off: SlotOffset, c
   const along = _tmp.subVectors(_slot, ac.pos).dot(_fh);
   cmd.speed = clamp(leader.speed + along * 0.07, stallSpeed(ac) * 1.35, s.vMax);
   // Art yakıcısını yakan lideri izleyen kanat adamı geride kalırsa kendi de yakar
-  cmd.afterburner = cmd.burnerDash = leader.engine.afterburner && along > 60;
+  cmd.afterburner = cmd.burnerDash = leader.engine.afterburner && along > (ac.burner.on ? -30 : 60);
   cmd.maxG = 3;
   if (minAgl !== undefined) cmd.minAlt = minAgl;
   if (climb) limitFollow(ac, leader, along, cmd);

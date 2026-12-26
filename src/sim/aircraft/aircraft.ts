@@ -124,8 +124,8 @@ export class Aircraft {
   carbCut = 0;
   /** Pilotun önceki adımdaki yön hatası (rad; −1 = yok): nişan takibinde sönümleme için. */
   pilotTheta = -1;
-  /** Art yakıcı kararı (ai/burner.ts): pilotun yaktığı an, yakıtın dövüşe (ok) ve yolda koşmaya (spare) yetip yetmediği, kalkışın son anı (lift). */
-  readonly burner = { on: false, since: -1e9, checked: -1e9, ok: false, spare: false, lift: -1e9 };
+  /** Art yakıcı kararı (ai/burner.ts): pilotun yaktığı an, isteğin (want) başladığı an, yakıtın dövüşe (ok) ve yolda koşmaya (spare) yetip yetmediği, kalkışın son anı (lift). */
+  readonly burner = { on: false, since: -1e9, want: false, wantAt: -1e9, checked: -1e9, ok: false, spare: false, lift: -1e9 };
   /** Kullanılan acil güç süresi (s). */
   wepTime = 0;
   readonly mods: ModEffects;

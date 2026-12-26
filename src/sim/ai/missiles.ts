@@ -207,7 +207,7 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
   cmd.maxG = Math.min(ac.spec.nMax * 0.8, 5);
   cmd.liftUse = 0.85;
   cmd.throttle = R > open ? 1 : clamp(0.8 - (closure - 40) * 0.012, 0.35, 1);
-  if (R > open && closure < 110) {
+  if (R > open && closure < (ac.burner.on ? 140 : 90)) {
     cmd.afterburner = true;
     cmd.burnerDash = R > 6000;
   } else cmd.afterburner = false;

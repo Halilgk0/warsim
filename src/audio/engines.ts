@@ -10,7 +10,8 @@
 // - Art yakıcı (2026-12-25): yandıkça üstüne binen ayrı bir gürleme (gerçek F-4 kalkışından); arkadan çok gür, önden kısık. Kuru
 //   motorun belirgin üstüne çıkar (~9 dB). İkinci kuşağın motoru bu yüzden kısık: kuru < art yakıcı < füze ve top, aralarında
 //   ~8 ve ~12 dB kalır. Eskiden art yakıcı tavanda çalıyordu, füzeye yükselecek yer kalmıyordu.
-//   Ateşlendiği andaki güm sesini battle.ts çalar.
+//   Ayrı bir ateşleme sesi yok (2026-12-26, kullanıcı: "hızlı ve patlama gibi"): gürleme alevle birlikte iki saniyede kabarır, sönerken
+//   bir saniyede çekilir.
 // Yeni kayıtlar yüklenmemişse eski dört döngüye (eng_inline …) düşer.
 
 import * as THREE from 'three';
@@ -48,7 +49,7 @@ export function engineIds(s: AircraftSpec): SoundId[] {
   const f = engineFamOf(s);
   const ids: SoundId[] = [LO[f], HI[f]];
   if (s.engine.kind !== 'jet' && s.engines >= 3) ids.push('eng_bomber4');
-  if (s.engine.abKn) ids.push('eng_ab', 'ab_light', 'fly_ab');
+  if (s.engine.abKn) ids.push('eng_ab', 'fly_ab');
   return ids;
 }
 
@@ -145,7 +146,7 @@ export class EngineVoice {
   private siren: LoopVoice | null = null;
   /** Art yakıcının gürlemesi (yalnız yanarken). */
   private ab: LoopVoice | null = null;
-  /** Art yakıcı yanıyor (battle.ts ateşlendiği anı bundan bulur). */
+  /** Art yakıcı yanıyor (füze atışında motorun ne kadar geri çekileceği; battle.ts). */
   lit: boolean;
   private readonly level: number;
   private readonly baseRate: number;
@@ -256,19 +257,21 @@ export class EngineVoice {
   /** Art yakıcı katmanı: alevin gücüyle açılır, sönünce kısılıp kapanır. c: 1 kulak önde, −1 arkada. */
   private burner(h: Hearing, duck: number, c: number, dop: number): void {
     const fl = this.ac.engine.flame ?? 0;
-    if (fl <= 0.02) {
-      this.ab?.stop(0.25);
+    if (fl <= 0.01) {
+      this.ab?.stop(0.4);
       this.ab = null;
       return;
     }
     if (!this.ab) {
       const smp = sound.sample('eng_ab');
       if (!smp) return;
-      this.ab = new LoopVoice(this.ctx, smp, sound.bed!, sound.reverbIn, 0.25, 0.06);
+      this.ab = new LoopVoice(this.ctx, smp, sound.bed!, sound.reverbIn, 0.25, 0.2);
     }
+    // Düzey alev büyüdükçe dB olarak düzgün yükselir: başta motorun altında, iki saniyede 9-10 dB üstünde (ani dolunca patlama gibiydi)
+    const sw = Math.min(1, fl / 0.2) * Math.pow(10, (-13 * (1 - fl)) / 20);
     // Gürleme egzozun arkasına ve yanına yayılır; önden kısık ve boğuk
     const dir = 0.45 + 0.4 * (1 - Math.max(0, c)) + 0.45 * Math.max(0, -c);
-    this.ab.set(h, this.level * 2.8 * Math.pow(fl, 0.7) * dir * duck, this.tune * (0.93 + 0.07 * fl) * dop, this.tone * (c > 0 ? 1 - 0.4 * c : 1));
+    this.ab.set(h, this.level * 2.8 * sw * dir * duck, this.tune * (0.93 + 0.07 * sw) * dop, this.tone * (c > 0 ? 1 - 0.4 * c : 1));
   }
 
   stop(): void {

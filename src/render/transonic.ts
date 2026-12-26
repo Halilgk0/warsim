@@ -24,6 +24,7 @@ interface ConeU {
   uLit: { value: THREE.Color };
   uShade: { value: THREE.Color };
   uSteps: { value: number };
+  uVeil: { value: number };
 }
 
 const CONE_GLSL = /* glsl */ `
@@ -33,6 +34,7 @@ const CONE_GLSL = /* glsl */ `
   uniform vec3 uLit;
   uniform vec3 uShade;
   uniform float uSteps;
+  uniform float uVeil;
   varying vec3 vLoc;
   ${NOISE3}
   // Tek koni: r dıştan içe, z burundan geriye. apex koninin ucu, rear arkadaki şok düzlemi, rim en geniş yarıçap
@@ -115,8 +117,8 @@ function conePatch(u: ConeU, back: boolean): (s: { uniforms: Record<string, THRE
           if ( tr < 0.03 ) break;
         }
         float al = 1.0 - tr;
-        if ( al < 0.004 ) discard;
-        diffuseColor = vec4( acc / al, al * 0.92 );`);
+        if ( al * uVeil < 0.004 ) discard;
+        diffuseColor = vec4( acc / al, al * 0.92 * uVeil );`);
   };
 }
 
@@ -124,7 +126,7 @@ class Cone {
   readonly group = new THREE.Group();
   readonly u: ConeU = {
     uK: { value: new THREE.Vector4() }, uCamL: { value: new THREE.Vector3() }, uSunL: { value: new THREE.Vector3() },
-    uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uSteps: { value: 16 },
+    uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uSteps: { value: 16 }, uVeil: { value: 1 },
   };
 
   constructor(geo: THREE.BufferGeometry) {
@@ -134,7 +136,8 @@ class Cone {
       mat.customProgramCacheKey = () => `vaporCone${back ? 'B' : 'F'}`;
       const m = new THREE.Mesh(geo, mat);
       m.frustumCulled = false;
-      m.renderOrder = back ? 0.6 : 2.5;
+      // Bulutlardan sonra, alevin (2,6) iki yanında; öndeki bulutu perde hesaba katar (clouds.ts veil)
+      m.renderOrder = back ? 2.55 : 2.8;
       m.onBeforeRender = (_r, _s, camera) => {
         _inv.copy(m.matrixWorld).invert();
         this.u.uCamL.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inv);
@@ -185,8 +188,8 @@ export class VaporCones {
     this.n = 0;
   }
 
-  /** half: kanat yarı açıklığı (m, büyütmeyle). steps: kalitenin ışın adımı. */
-  add(pos: THREE.Vector3, quat: THREE.Quaternion, half: number, k: number, g: number, seed: number, time: number, atmo: Atmosphere, steps: number): void {
+  /** half: kanat yarı açıklığı (m, büyütmeyle). steps: kalitenin ışın adımı. veil: öndeki bulutun geçirdiği pay. */
+  add(pos: THREE.Vector3, quat: THREE.Quaternion, half: number, k: number, g: number, seed: number, time: number, atmo: Atmosphere, steps: number, veil: number): void {
     if (this.n >= MAX || k <= 0.01) return;
     let c = this.cones[this.n];
     if (!c) {
@@ -202,6 +205,7 @@ export class VaporCones {
     const nt = atmo.night;
     c.u.uK.value.set(k * (1 - 0.45 * nt), g, time % 300, (seed * 7.31) % 50);
     c.u.uSteps.value = steps;
+    c.u.uVeil.value = veil;
     c.u.uSunL.value.copy(atmo.lightDir).applyQuaternion(_q.copy(quat).invert());
     const sky = atmo.skyLight ** 2;
     c.u.uLit.value.setRGB(1 - 0.56 * nt, 1 - 0.4 * nt, 0.995).multiplyScalar(sky * (1 - 0.4 * atmo.glow)).add(_c.copy(atmo.cloudGlow).multiplyScalar(1.15 * (1 - nt)));

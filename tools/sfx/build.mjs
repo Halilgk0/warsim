@@ -476,20 +476,6 @@ function bandShape(x, cuts, curves) {
   save('eng_ab', levelRms(balanceLoop(evenLoop(layerLoops(len, [[f4, 0], [show, -4], [cr1, -6], [cr2, -9]])), [-4, -3.5, -7.5, -12, -18, -40]), -16),
     { loop: true, src: [40625, 104883, 349713], note: 'art yakıcı' });
 }
-{
-  // Art yakıcının ateşlenmesi: gerçek F-100'ün geçişte art yakıcıyı açtığı an, altında F-4'ün pes gövdesi. Önce en pes bant kabarır
-  // (çeyrek saniye), biraz taşıp oturur; orta ve tiz bant arkasından gelir (2026-12-26, kullanıcı: "patlama ile başlıyor"; ölçü onun
-  // örnek videosundaki açılışın eğrisi). Onda bir saniyede dolan sürüm hâlâ patlama gibiydi.
-  const t = bandShape(biquad(cut(load(437867), 22.42, 25.6), 'hp', 28), [260, 1800], [
-    [[0, -36], [0.1, -17], [0.24, -3], [0.36, 2], [0.7, 0], [3, 0]],
-    [[0, -46], [0.14, -24], [0.35, -7], [0.6, 0], [3, 0]],
-    [[0, -52], [0.2, -26], [0.45, -9], [0.75, 0], [3, 0]],
-  ]);
-  const d = biquad(biquad(cut(load(104883), 24.2, 27.4), 'hp', 26), 'lp', 95);
-  const deep = shape(biquad(d, 'lp', 120), [[0, -30], [0.08, -12], [0.2, 0], [0.32, 3], [0.6, 0], [1.6, -3], [3, -8]]);
-  const x = mix(3.1, [[levelPeak(t, 0), 0, 0.72], [levelPeak(deep, 0), 0, 0.85]]);
-  save('ab_light', levelPeak(soft(gain(fade(x, 0.004, 1.9), 1.2 / (peakOf(x) || 1)), 0.95), -3), { src: [437867, 104883], kbps: 80 });
-}
 flyby('fly_ab1', 437867, 18.6, 31.2, { span: 10 }); // F-100: geçerken art yakıcıyı açar
 flyby('fly_ab2', 276296, 10, 24, { span: 9 }); // F-16 art yakıcılı kalkış
 flyby('fly_ab3', 349713, 9, 22, { span: 9 }); // CF-18, art yakıcıyla dik tırmanış
@@ -697,9 +683,30 @@ boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive
   ex('expl_far1', 438693, 19.05, 22.5);
   ex('expl_far2', 438693, 28.8, 32.5);
   ex('expl_far3', 438693, 48.15, 50.6);
-  // Havada infilak eden uçak
-  ex('expl_air1', 189778, 0.03, 1.95, { out: 0.8 });
-  ex('expl_air2', 189778, 1.98, 4.0, { out: 0.8 });
+  // Havada infilak eden uçak (2026-12-26, kullanıcı: "torpil patlatıyor gibi fazla tız ve kısa"; eskisi iki saniyelik tiz tek bir
+  // çatlamaydı). Yakıtı tutuşan uçak: başında yakın patlamanın tok vuruşu, altında büyük patlamanın pes gövdesi, üstünde gerçek büyük
+  // patlamanın yuvarlanan gürlemesi, ardında kısa parça çatırtısı ve dört saniyede sönen yankı. Bant payları gerçek büyük patlamanınki.
+  const air = (name, t0, o) => {
+    const boom = shape(resample(biquad(cut(load(486018), t0, t0 + 4.6), 'hp', 26), o.rate), [[0, 0], [0.35, 0], [1.2, -5], [2.6, -13], [4.2, -24], [5.4, -40]]);
+    const hit = shape(resample(cut(load(o.hit[0]), o.hit[1], o.hit[1] + 2.4), o.hit[2]), [[0, 0], [0.25, 0], [0.7, -8], [1.6, -22], [2.6, -44]]);
+    const low = shape(biquad(biquad(cut(load(182797), 0.45, 5), 'lp', 115), 'lp', 160), [[0, 0], [0.5, 1], [1.6, -6], [3, -18], [4.5, -36]]);
+    const roll = shape(biquad(biquad(cut(load(187767), o.roll, o.roll + 4.8), 'lp', 1500), 'hp', 90), [[0, -30], [0.25, 0], [1.5, -3], [4.7, -14]]);
+    const bits = shape(biquad(cut(load(108641), 0.7, 3.3), 'hp', 420), [[0, -24], [0.2, 0], [1, -2], [2.5, -20]]);
+    const x = mix(o.len, [[levelHead(boom, 0, 0.6), 0, 1], [levelHead(hit, 0, 0.3), 0, 0.85], [levelHead(low, 0, 0.6), 0, 0.8], [levelHead(roll, 0, 1.2), 0.1, 0.34], [levelHead(bits, 0, 1), 0.22, 0.12]]);
+    save(name, levelPeak(soft(gain(fade(x, 0.002, 1.4), 1.7 / (peakOf(x) || 1)), 0.95), -1), { src: [486018, o.hit[0], 182797, 187767, 108641], kbps: 80 });
+  };
+  air('expl_air1', 11.2, { rate: 0.84, hit: [108641, 0.07, 0.9], roll: 6.25, len: 5 });
+  air('expl_air2', 45.1, { rate: 0.8, hit: [182432, 1.05, 0.82], roll: 0.1, len: 5.2 });
+  air('expl_air3', 56, { rate: 0.82, hit: [182432, 1.05, 0.94], roll: 0.1, len: 5 });
+  // Füzenin harp başlığı (4,5 kg): kısa ama tok; düşürdüğü uçağın infilakının altında kalır
+  const burst = (name, id, t0, rate, t1) => {
+    const h = shape(resample(biquad(cut(load(id), t0, t0 + 2.4), 'hp', 32), rate), [[0, 0], [0.2, 0], [0.7, -9], [1.6, -24], [2.4, -44]]);
+    const g = shape(resample(biquad(cut(load(486018), t1, t1 + 2.6), 'lp', 1400), 0.95), [[0, -2], [0.3, 0], [1, -8], [2.4, -30]]);
+    const x = mix(2.4, [[levelHead(h, 0, 0.3), 0, 1], [levelHead(g, 0, 0.5), 0.01, 0.5]]);
+    save(name, levelPeak(soft(gain(fade(x, 0.002, 0.7), 1.4 / (peakOf(x) || 1)), 0.95), -1), { src: [id, 486018] });
+  };
+  burst('expl_burst1', 182432, 1.05, 0.95, 16.2);
+  burst('expl_burst2', 108641, 0.07, 1.02, 50.1);
   // Yapı yıkılması: uzun gürleme
   ex('expl_huge', 182797, 0.45, 9.0, { out: 3.0 });
   // Havada flak mermisi (havai fişek kabuğu: sert çatlama ve yankı)

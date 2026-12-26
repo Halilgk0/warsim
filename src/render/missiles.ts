@@ -15,7 +15,7 @@ import { AIM9, missileGeometry } from './storeModels';
 
 /** Şeridin noktaları arası (m), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
 const GAP = 11;
-const LIFE = 17;
+const LIFE = 15;
 const TRAILS = 20;
 const PTS = 170;
 const CAP = TRAILS * PTS * 2;
@@ -114,7 +114,8 @@ class SmokeRibbons {
     mat.customProgramCacheKey = () => 'missileSmoke';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 2;
+    // Bulutlardan sonra; öndeki bulutu noktaların perdesi hesaba katar (clouds.ts veil)
+    this.mesh.renderOrder = 2.7;
   }
 
   clear(): void {
@@ -156,7 +157,7 @@ class SmokeRibbons {
     t.w.set([h(1), h(2), h(3)], i * 3);
   }
 
-  update(cam: THREE.Camera, time: number, atmo: Atmosphere, pxAngle: number, vis: number): void {
+  update(cam: THREE.Camera, time: number, atmo: Atmosphere, pxAngle: number, vis: number, veil: (p: THREE.Vector3) => number): void {
     let v = 0;
     let q = 0;
     const life = LIFE * this.persist;
@@ -184,7 +185,17 @@ class SmokeRibbons {
       const tipD = t.tip.distanceTo(_p.set(t.pos[(t.n - 1) * 3], t.pos[(t.n - 1) * 3 + 1], t.pos[(t.n - 1) * 3 + 2]));
       const end = t.live ? t.s[t.n - 1] + tipD : 1e4;
       const base = v;
+      // Önündeki bulut her birkaç noktada bir sorulur, arası doğrusal
+      const step = t.tip.distanceToSquared(cp) > 3000 * 3000 ? 24 : 8;
+      let v0 = 1;
+      let v1 = 1;
       for (let j = 0; j < count; j++) {
+        if (j % step === 0) {
+          at(j, _c);
+          v0 = j ? v1 : veil(_c);
+          at(Math.min(count - 1, j + step), _c);
+          v1 = veil(_c);
+        }
         const age = at(j, _c);
         at(Math.max(0, j - 1), _a);
         at(Math.min(count - 1, j + 1), _b);
@@ -194,8 +205,9 @@ class SmokeRibbons {
         const dist = _s.length();
         _s.cross(_d).normalize();
         // Alevin ucunda hemen açılır (atan uçağın yanından geçen duman daha 0,1 sn'liktir ve gövdesi kadar kalındır), sonra yavaş genişler
-        let hw = (0.18 + 0.5 * (1 - Math.exp(-age * 45)) + 0.6 * (1 - Math.exp(-age * 4)) + age * 0.17) * fat;
-        let k = 0.96 * (1 - THREE.MathUtils.smoothstep(age, life * 0.3, life)) * (1 / (1 + age * 0.055));
+        let hw = (0.18 + 0.46 * (1 - Math.exp(-age * 45)) + 0.54 * (1 - Math.exp(-age * 4)) + age * 0.155) * fat;
+        // 2026-12-26 kullanıcı: "fazla opak ve fazla, azıcık kısılabilir": 0,96 → 0,78, ömür 17 → 15 sn, en %8 dar
+        let k = 0.78 * (1 - THREE.MathUtils.smoothstep(age, life * 0.25, life)) * (1 / (1 + age * 0.07)) * (v0 + ((v1 - v0) * (j % step)) / step);
         // Rayın arkasında birden başlamaz
         if (j === 0) k = 0;
         const min = dist * pxAngle * 0.8;
@@ -337,7 +349,7 @@ export class MissileViews {
   }
 
   /** persist: kalitenin duman ömrü payı; steps: alevin adım sınırı; alpha: simülasyon adımının ara değeri; pxAngle: bir pikselin açısı (radyan). */
-  update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean }): void {
+  update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean; veil: (p: THREE.Vector3) => number }): void {
     let near = 0;
     let far = 0;
     let jet = 0;
@@ -361,6 +373,8 @@ export class MissileViews {
       // Duman alevin içinden değil, ucuna yakın yerden başlar
       if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time);
       const f = Math.min(1, m.t * 14) * Math.min(1, m.burn * 5 + 0.15);
+      // Öndeki bulut alevi ve parıltıyı örter, arkadaki örtmez
+      const veil = o.veil(tail);
       // En son atılanın alevi yanından geçtiği gövdeyi aydınlatır; ilk anda rayın dibinde patlar gibi parlak
       if (m.t < young && dist < 900) {
         young = m.t;
@@ -374,8 +388,8 @@ export class MissileViews {
       // Tutuşma: ilk onda bir saniye alev iri ve göz alıcı
       const birth = Math.exp(-m.t * 13) * Math.min(1, m.t * 40 + 0.3);
       const size = Math.max(((1.5 + 1.6 * nt + 4.5 * birth) * sc) / Math.max(dist * o.pxAngle, 1e-6), 7 + 6 * nt + 7 * birth);
-      this.glints.add(_puff.copy(tail).addScaledVector(m.axis, (-0.45 - 1.1 * birth) * sc), size * o.pxRatio * (0.94 + 0.1 * Math.sin(time * 61 + m.id)), (f * (0.42 + 0.3 * nt) * (1 - seen) + 0.95 * birth) * Math.exp(-dist / 16000));
-      if (jet >= FLAMES) continue;
+      this.glints.add(_puff.copy(tail).addScaledVector(m.axis, (-0.45 - 1.1 * birth) * sc), size * o.pxRatio * (0.94 + 0.1 * Math.sin(time * 61 + m.id)), (f * (0.42 + 0.3 * nt) * (1 - seen) + 0.95 * birth) * Math.exp(-dist / 16000) * veil);
+      if (jet >= FLAMES || veil < 0.02) continue;
       const j = (this.jets[jet] ??= this.newJet());
       jet++;
       j.mesh.position.copy(tail);
@@ -385,7 +399,7 @@ export class MissileViews {
       const t = time % 500;
       j.set({
         flame: f, len: 12.4 * (0.35 + 0.65 * f) * (1 + 0.3 * birth) * (1 + 0.05 * Math.sin(t * 57 + m.id) + 0.04 * Math.sin(t * 91)), cell: 2, exitZ: 0.1, exitR: 0.27,
-        gain: (1.15 + 0.5 * o.atmo.night) * (0.94 + 0.08 * Math.sin(t * 77 + m.id * 2)), night: o.atmo.night, time: t, steps: Math.max(6, Math.min(o.steps, px * 0.4)), bloom: o.bloom,
+        gain: (1.15 + 0.5 * o.atmo.night) * (0.94 + 0.08 * Math.sin(t * 77 + m.id * 2)), night: o.atmo.night, time: t, steps: Math.max(6, Math.min(o.steps, px * 0.4)), bloom: o.bloom, veil,
       });
     }
     this.glints.end();
@@ -394,7 +408,7 @@ export class MissileViews {
       mesh.count = n;
       if (n) mesh.instanceMatrix.needsUpdate = true;
     }
-    this.smoke.update(cam, time, o.atmo, o.pxAngle, o.vis);
+    this.smoke.update(cam, time, o.atmo, o.pxAngle, o.vis, o.veil);
   }
 
   private newJet(): FlameJet {

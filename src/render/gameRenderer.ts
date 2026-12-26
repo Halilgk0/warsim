@@ -402,6 +402,8 @@ export class GameRenderer {
   private jetWarm: THREE.Object3D[] | null = null;
   private jetLook = 0;
   private burnerGlow = new BurnerGlow();
+  /** Öndeki bulutun geçirdiği ışık payı (clouds.ts veil). */
+  private readonly veilAt = (p: THREE.Vector3): number => this.clouds.veil(p);
   private debris = new Debris();
   /** Atılmış kalkış roketleri: paraşütle süzülerek düşer (yalnız görüntü). */
   private ratoDrops: { g: THREE.Group; vel: THREE.Vector3; t: number }[] = [];
@@ -928,7 +930,7 @@ export class GameRenderer {
     this.missiles.update(w.missiles, this.camera, w.time, this.alpha, {
       ms, vis, atmo: this.atmosphere, pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.renderer.domElement.clientHeight,
       pxRatio: this.renderer.domElement.height / Math.max(1, this.renderer.domElement.clientHeight),
-      steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects,
+      steps: FLAME_STEPS[settings.graphics.quality], bloom: this.glowOn, persist: this.effects.keep, effects: settings.map.effects, veil: this.veilAt,
     });
     this.effects.mesh.visible = settings.map.effects;
     this.effects.update(simDt, this.camera, simDt > 0 && settings.map.effects, vis);
@@ -1846,6 +1848,7 @@ export class GameRenderer {
         _noz.sigma = sigma(ac.pos.y);
         _noz.time = w.time;
         _noz.night = this.atmosphere.night;
+        _noz.veil = _noz.flame > 0 ? this.clouds.veil(v.ip) : 1;
         v.model.rig.group.visible = !v.broken?.has('tail');
         v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
         // Gece alevin ışığı piste vurur
@@ -1853,7 +1856,7 @@ export class GameRenderer {
       }
       if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {
         const { k, g: grow } = vaporAmount(ac.speed / soundSpeed(ac.pos.y), ac.pos.y, v.ip.x, v.ip.z);
-        if (k > 0.01) this.vapor.add(v.ip, v.iq, ac.spec.span * 0.5 * ms, k, grow, ac.id, w.time, this.atmosphere, Math.max(6, Math.min(VAPOR_STEPS[settings.graphics.quality], px * 0.3)));
+        if (k > 0.01) this.vapor.add(v.ip, v.iq, ac.spec.span * 0.5 * ms, k, grow, ac.id, w.time, this.atmosphere, Math.max(6, Math.min(VAPOR_STEPS[settings.graphics.quality], px * 0.3)), this.clouds.veil(v.ip));
       }
       v.shadow.visible = m.shadows && v.visible && !ac.onGround;
       v.shadow.position.set(v.ip.x, g + 1, v.ip.z);

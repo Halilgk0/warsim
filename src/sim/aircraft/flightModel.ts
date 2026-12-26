@@ -50,14 +50,15 @@ const FULL_POWER = { throttle: 1, spool: 1, wep: true, afterburner: false };
 /** Art yakıcılı uçakta tam güç (pilotun yakıtı yetiyorsa; ai/burner.ts). */
 const FULL_BURNER = { throttle: 1, spool: 1, wep: true, afterburner: true };
 /**
- * Art yakıcının açılışı (J57): yakıt gelince egzoz ağzının kapakları açılır (~0,8 sn), ağız %70 açılınca alev tutuşur ve ~0,35 sn'de
- * oturur. Kesilince alev 0,25 sn'de söner, kapaklar sonra kapanır (~1,2 sn). Ağız kapalıyken yanan alev kompresöre geri basardı.
+ * Art yakıcının açılışı (J57): yakıt gelince egzoz ağzının kapakları açılır, ağız açılınca alev tutuşur ve büyür. F-100D'nin
+ * kullanım kitabı: "olağan çalışmada art yakıcı 2–5 saniyede tutuşur"; burada istekten tam aleve ~3 sn. Kesilince alev bir saniyede
+ * söner, kapaklar sonra kapanır. Ağız kapalıyken yanan alev kompresöre geri basardı.
  */
-const AB_OPEN = 0.8;
-const AB_LIGHT_AT = 0.7;
-const AB_LIGHT = 0.35;
-const AB_OUT = 0.25;
-const AB_CLOSE = 1.2;
+const AB_OPEN = 1.5;
+const AB_LIGHT_AT = 0.8;
+const AB_LIGHT = 1.8;
+const AB_OUT = 1.1;
+const AB_CLOSE = 1.8;
 
 /**
  * Şu anki hız ve irtifada tam güçle hız kaybetmeden sürdürülebilen G (itki = parazit + indüklenmiş sürükleme).

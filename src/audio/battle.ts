@@ -210,7 +210,7 @@ export class BattleSound {
     this.askedAt.set(key, sound.ctx!.currentTime);
     wantEngine(ac.spec);
     if (ac.spec.supersonic) this.need('boom', () => void sound.want(['boom', 'boom_near']));
-    if (ac.missileCount > 0) this.need('missile', () => void sound.want(['missile', 'missile_by']));
+    if (ac.missileCount > 0) this.need('missile', () => void sound.want(['missile', 'missile_by', 'expl_burst']));
     const groups = this.groupsOf(ac, true);
     ac.turrets.forEach((t) => {
       const fam = gunFamOf(t.gun);
@@ -375,14 +375,8 @@ export class BattleSound {
       v.update(h, this.ear);
       if (ac.spec.engine.abKn) {
         // Motor ailesinin kaydını art yakıcısız bir jet yüklemiş olabilir: art yakıcınınkiler ayrıca istenir
-        if (!sound.sample('eng_ab') || !sound.sample('ab_light')) this.need('ab', () => void sound.want(['eng_ab', 'ab_light', 'fly_ab']));
-        const lit = (ac.engine.flame ?? 0) > 0.04;
-        if (lit && !v.lit) {
-          sound.play('ab_light', 'world', {
-            gain: Math.min(1, h.gain * 0.95), rate: 0.95 + Math.random() * 0.1, lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true,
-          });
-        }
-        v.lit = lit;
+        if (!sound.sample('eng_ab')) this.need('ab', () => void sound.want(['eng_ab', 'fly_ab']));
+        v.lit = (ac.engine.flame ?? 0) > 0.3;
       }
       if (!v.fallback) for (const id of engineIds(ac.spec)) this.used.set(id, now);
     }
@@ -596,7 +590,7 @@ export class BattleSound {
       this.passed.add(m.id);
       const smp = sound.sample('missile_by');
       if (!smp) {
-        this.need('missile', () => void sound.want(['missile', 'missile_by']));
+        this.need('missile', () => void sound.want(['missile', 'missile_by', 'expl_burst']));
         continue;
       }
       this.used.set('missile_by', now);
@@ -642,7 +636,8 @@ export class BattleSound {
       const base = { lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true };
       switch (e.kind) {
         case 'airExplosion':
-          sound.play('expl_air', 'world', { ...base, gain: h.gain * Math.min(1, 0.55 + e.size / 14), rate: (e.size > 12 ? 0.82 : 1) * (0.94 + Math.random() * 0.12) });
+          // Büyük uçağın yakıtı çok: daha pes ve uzun
+          sound.play('expl_air', 'world', { ...base, gain: h.gain * Math.min(1, 0.6 + e.size / 14), rate: (e.size > 12 ? 0.86 : 1) * (0.94 + Math.random() * 0.1) });
           break;
         case 'groundExplosion':
           sound.play(far ? 'expl_far' : 'expl_bomb', 'world', { ...base, gain: h.gain * Math.min(1, 0.4 + e.size / 70), rate: Math.min(1.2, Math.max(0.8, 1.25 - e.size / 120)) });
@@ -671,7 +666,7 @@ export class BattleSound {
         case 'missileLaunch': {
           const own = !!sound.sample('missile');
           if (own) this.used.set('missile', now);
-          else this.need('missile', () => void sound.want(['missile', 'missile_by']));
+          else this.need('missile', () => void sound.want(['missile', 'missile_by', 'expl_burst']));
           // Yakındaki atış motorun altında kalmasın: kayıt gürleşir, motorlar çeyrek saniye geri çekilir (art yakıcı yanıyorsa daha
           // çok; AI önlemede hep art yakıcıyla atar). Eskiden motorun yalnız 3-5 dB üstündeydi, geriye tiz bir "tıss" kalıyordu;
           // şimdi ~12-14 dB (2026-12-26)
@@ -685,8 +680,9 @@ export class BattleSound {
           break;
         }
         case 'missileBurst':
-          // Küçük harp başlığı: kısa ve keskin
-          sound.play('expl_air', 'world', { ...base, gain: h.gain * (e.hit ? 0.8 : 0.55), rate: 1.12 + Math.random() * 0.14 });
+          // Küçük harp başlığı: kısa ama tok; uçağı düşürdüyse infilakın altında kalır (2026-12-26: tizleştirilen uçak patlaması
+          // torpil gibi duyuluyordu)
+          sound.play('expl_burst', 'world', { ...base, gain: h.gain * (e.hit ? 0.7 : 0.55), rate: 0.94 + Math.random() * 0.12 });
           break;
         case 'structureDestroyed':
           sound.play('expl_huge', 'world', { ...base, gain: h.gain });

@@ -29,6 +29,8 @@ const SHADOW_H = 2300;
 const VIEW = 55000;
 /** Aday ızgarası (m). */
 const CELL = 3000;
+/** Parçacığın çizilen yarıçapı (boyunun katı; effects.ts puffQuad). */
+const PUFF_R = 1.3;
 /** Kamera bu kadar kayınca seçim ve sıralama yenilenir (m). */
 const RESELECT = 900;
 /** Bulut gölgesi haritasının çözünürlüğü (Yüksek; Orta'da 1536): gölge parçacıklardan çizilir, bulutun biçimini alır. */
@@ -234,6 +236,7 @@ export class Clouds {
   private selTime = -1e9;
   private readonly capacity = 24000;
   private shadowTex: THREE.DataTexture | null = null;
+  private camera: THREE.Camera | null = null;
 
   constructor(scene: THREE.Scene) {
     const quad = puffQuad();
@@ -604,6 +607,7 @@ export class Clouds {
     this.mesh.visible = on && fade > 0.01;
     if (!this.mesh.visible) return;
     const cam = camera.position;
+    this.camera = camera;
     if (cam.distanceToSquared(this.selCam) > RESELECT * RESELECT || Math.abs(time - this.selTime) > 30) {
       this.select(cam, ox, oz);
       this.selCam.copy(cam);
@@ -621,5 +625,68 @@ export class Clouds {
     this.u.cloudAmb.value = 2.2 + 1.8 * smoothstep(0.4, 1, skyLight);
     // Bulut altındayken yoğuşma izinden sonra çizilir (izin üstünü örtsün), üstündeyken önce
     this.mesh.renderOrder = cam.y < 2600 ? 2.5 : 1;
+  }
+
+  /**
+   * Kameradan p noktasına giden yolda bulutların geçirdiği ışık payı (1: arada bulut yok, 0: arkasında kaldı). Art yakıcı ve füze alevi,
+   * füzenin dumanı ve ses duvarının buğusu saydamdır, derinliğe yazmaz. Bulutlardan önce çizildikleri için kilometrelerce arkadaki
+   * bulut da üstlerine biniyor, bulut arada gibi duruyordu (2026-12-26, kullanıcı bildirimi). Şimdi bulutlardan sonra çizilir, yalnız
+   * gerçekten önlerinde kalan bulut kadar sönerler. Parçacık gölgelendiricisinin kuralları (sönme, açılma, düz taban) burada da geçerli.
+   * Parçacıklar uzaktan yakına sıralı: sondan başlanır, noktanın uzaklığı geçilince biter (izlenen uçakta birkaç düzine parçacık).
+   */
+  veil(p: THREE.Vector3): number {
+    const n = this.geo.instanceCount;
+    if (!this.camera || !this.mesh.visible || !n) return 1;
+    const e = this.camera.matrixWorld.elements;
+    const u = this.u;
+    const px = p.x - e[12];
+    const py = p.y - e[13];
+    const pz = p.z - e[14];
+    const zp = -(px * e[8] + py * e[9] + pz * e[10]);
+    if (zp <= 1) return 1;
+    // Seçimden beri kamera ve rüzgâr kaymış olabilir: sıra o kadar şaşar
+    const far = Math.sqrt(px * px + py * py + pz * pz) + RESELECT * 2 + 600;
+    const ca = this.center.array;
+    const da = this.data.array;
+    const ea = this.ext.array;
+    const { x: wx, y: wz } = u.cloudDrift.value;
+    const f = u.cloudFocus.value;
+    const sx = f.x - e[12];
+    const sy = f.y - e[13];
+    const sz = f.z - e[14];
+    const s2 = Math.max(sx * sx + sy * sy + sz * sz, 1);
+    const clear = u.cloudClear.value;
+    let t = 1;
+    for (let j = n - 1; j >= 0; j--) {
+      const x = ca[j * 4] + wx - e[12];
+      const y = ca[j * 4 + 1] - e[13];
+      const z = ca[j * 4 + 2] + wz - e[14];
+      const d = Math.sqrt(x * x + y * y + z * z);
+      if (d > far) break;
+      const zc = -(x * e[8] + y * e[9] + z * e[10]);
+      if (zc <= 1 || zc >= zp) continue;
+      const size = da[j * 4];
+      const asp = Math.min(ea[j * 2], 3);
+      // Işının parçacığın düzlemini kestiği yer (merkezine göre)
+      const k = zc / zp;
+      const ox = px * k - x;
+      const oy = py * k - y;
+      const oz = pz * k - z;
+      const h = (ox * e[0] + oy * e[1] + oz * e[2]) / (size * PUFF_R * asp);
+      const v = (ox * e[4] + oy * e[5] + oz * e[6]) / (size * PUFF_R);
+      const r = Math.sqrt(h * h + v * v);
+      if (r > 0.75) continue;
+      const base = (ca[j * 4 + 1] + oy - ca[j * 4 + 3]) / (0.3 * size);
+      if (base <= 0) continue;
+      let a = (1 - smoothstep(0.3, 0.75, r)) * smoothstep(0, 1, base) * u.cloudFade.value * ea[j * 2 + 1] * smoothstep(size * 0.5, size * 1.8, d);
+      if (clear > 0) {
+        const q = Math.min(1, Math.max(0, (x * sx + y * sy + z * sz) / s2));
+        a *= smoothstep(clear * 0.6, clear + size, Math.hypot(x - sx * q, y - sy * q, z - sz * q));
+      }
+      // Bulutun içine giren uçakta perde birden inmez
+      t *= 1 - a * smoothstep(0, size * 0.8, zp - zc);
+      if (t < 0.02) return 0;
+    }
+    return t;
   }
 }
