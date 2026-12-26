@@ -184,6 +184,7 @@ export interface Ghost {
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _dark = new THREE.Color();
 /** Yapı etiketleri: bu karede görünen üs ve fabrika etiketleri (çakışma denetimi). */
 const _bases: { lbl: HTMLDivElement; x: number; y: number; w: number; h: number }[] = [];
 const _facs: { lbl: HTMLDivElement; x: number; y: number; w: number; h: number }[] = [];
@@ -455,7 +456,7 @@ export class GameRenderer {
     device.hdr = this.bloom.supported;
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
-    this.selfShadows = new SelfShadows(this.renderer);
+    this.selfShadows = new SelfShadows(this.renderer, this.scene, groundLevel);
     this.clouds = new Clouds(this.scene);
     this.snowfall = new Snowfall(this.scene);
 
@@ -930,7 +931,7 @@ export class GameRenderer {
     this.syncGroundShadows();
     this.paintGround(this.paintBudget(realDt));
     skipEmpty(this.mayBeEmpty);
-    if (this.shadows.enabled) this.selfShadows.begin(this.selfCasters(), this.atmosphere.lightDir, this.camera);
+    if (this.shadows.enabled) this.castAircraft();
     const bloomOn = this.glowOn;
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
@@ -943,18 +944,31 @@ export class GameRenderer {
     this.selfShadows.end();
   }
 
-  /** Kendi üstüne gölge düşürecek uçaklar: ekranda en büyük duranlar (yarıçapı 40 CSS pikselini geçen en çok dört). */
-  private selfCasters(): SelfShadowCaster[] {
+  /** Uçakların kendi üstüne ve yere düşen gölgesi (selfShadow.ts). */
+  private castAircraft(): void {
+    const { sun, hemi, lightDir } = this.atmosphere;
+    // Gölgedeki zemine yalnız göğün ışığı düşer; yapı gölgeleriyle aynı koyulukta (shadows.ts: güneşin %82'si kesilir)
+    const h = hemi.intensity;
+    const d = sun.intensity * Math.max(0, lightDir.y);
+    const pay = (a: number, b: number) => (a * h + b * d * 0.18) / Math.max(1e-4, a * h + b * d);
+    _dark.setRGB(pay(hemi.color.r, sun.color.r), pay(hemi.color.g, sun.color.g), pay(hemi.color.b, sun.color.b));
+    const list = this.selfCasters();
+    this.selfShadows.begin(list.map((x) => x.c), lightDir, this.camera, _dark);
+    for (const { c, v } of list) if (c.grounded) v.shadow.visible = false;
+  }
+
+  /** Gölge düşürecek uçaklar: ekranda en büyük duranlar (yarıçapı 40, yere yakınsa 24 CSS pikselini geçen en çok dört). */
+  private selfCasters(): { c: SelfShadowCaster; v: AircraftView; px: number }[] {
     const k = this.renderer.domElement.clientHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
-    const list: { c: SelfShadowCaster; px: number }[] = [];
+    const list: { c: SelfShadowCaster; v: AircraftView; px: number }[] = [];
     for (const v of this.views.values()) {
       if (!v.root.visible) continue;
       const radius = v.model.radius * v.root.scale.x * 1.06;
       const px = (radius * k) / Math.max(1, this.camera.position.distanceTo(v.root.position));
-      if (px > 40) list.push({ c: { root: v.root, center: v.root.position, radius }, px });
+      if (px > (v.ac.onGround ? 24 : 40)) list.push({ c: { root: v.root, center: v.root.position, radius }, v, px });
     }
     list.sort((a, b) => b.px - a.px);
-    return list.slice(0, SLOTS).map((x) => x.c);
+    return list.slice(0, SLOTS);
   }
 
   /** Parlama ışığı çiziliyor mu: Yüksek kalite, ayar açık, cihaz destekliyor; video kaydında yok. */

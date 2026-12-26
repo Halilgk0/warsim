@@ -564,7 +564,7 @@ if ADIM == 'dikis':
     # (2026-12-26, kullanıcı: "png giydirme gibi")
     H -= 0.00024 * SG * np.clip(cav, 0, 1)
     _c = cover.astype(np.float32)
-    for kaynak, tur, derin in ((cav, 9, 0.0009), (F1_PRC, 4, 0.00035)):
+    for kaynak, tur, derin in ((cav, 9, 0.0009), (F1_PRC, 4, 0.0006)):
         q_ = np.clip(kaynak, 0, 1) * _c
         w_ = _c.copy()
         for t_ in range(tur):
@@ -624,9 +624,9 @@ if ADIM == 'boya':
     q = math.sqrt(0.5)
     iz = fbm(x2 * 11, y2 * 3, z2 * 0.55, 3) - 0.5
     pk = hash3(np.floor((ax2 * q - z2 * q) / 0.86).astype(np.int64) + 40, np.floor(np.where(knt, xc_2(ax2, z2), 0.5) * 3.2).astype(np.int64), (yan2 > 0).astype(np.int64) + 9 * (ny2 > 0))
-    km = lin(0xB9BABB) * (1 + 0.1 * (pk - 0.5) + 0.1 * b1 + 0.08 * b2 + 0.14 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
+    km = lin(0xBDBDBB) * (1 + 0.2 * (pk - 0.5) + 0.14 * b1 + 0.1 * b2 + 0.18 * iz)[..., None] * (1 + 0.14 * b2[..., None] * np.array([1, 0, -1], np.float32))
     kb = np.clip((fbm(x2 * 1.9 + 3, y2, z2 * 0.7 + 5, 4) - 0.44) / 0.2, 0, 1) * (0.35 + 0.65 * np.exp(-np.clip(ax2 - 1.0, 0, 9) / 1.4) + 0.3 * (xc_2(ax2, z2) < 0.2))
-    km = km * (1 - 0.17 * kb[..., None]) + lin(0x82786A) * 0.17 * kb[..., None]
+    km = km * (1 - 0.27 * kb[..., None]) + lin(0x82786A) * 0.27 * kb[..., None]
     col = np.where((knt | tp2 | tkp2)[..., None], km, col)
     col = np.where(fren2[..., None], gm * 0.94, col)
     # Hücum yarığının, flabın ve kanatçığın aralığında kalan yüzler (kesik uçlar, menteşe burnu, kanadın arka duvarı): gölgede ve kirli
@@ -654,15 +654,15 @@ if ADIM == 'boya':
     p3 = hash3(iS.astype(np.int64) + 60, (yan2 > 0).astype(np.int64), np.full_like(iS, 2, np.int64))
     # Şeritlerin içinde ısı bulut bulut: kahve ile gri-yeşil arasında gezer, çevre boyunca ince cila izleri
     bu = fbm(x2 * 2.2 + 2, y2 * 2.2, z2 * 1.7, 4) - 0.5
-    ser = ser * 0.72 + ser.mean(-1, keepdims=True) * 0.34  # ısı tonu soluklaşır: asıl görünüş metalin yansıması
-    ser = ser * (1 + 0.1 * (p3 - 0.5) + 0.2 * b1 + 0.14 * b2 + 0.2 * cz)[..., None] * (1 + (0.3 * bu)[..., None] * np.array([1.0, 0.1, -1.1], np.float32))
+    ser = ser * 0.56 + ser.mean(-1, keepdims=True) * 0.52  # ısı tonu soluklaşır: asıl görünüş metalin yansıması
+    ser = ser * (1 + 0.1 * (p3 - 0.5) + 0.2 * b1 + 0.14 * b2 + 0.2 * cz)[..., None] * (1 + (0.2 * bu)[..., None] * np.array([1.0, 0.1, -1.1], np.float32))
     isi = arka * np.interp(D2, [9.63, 10.42, 11.05, 11.8], [0.5, 0.62, 0.85, 0.95]) * (1 - 0.72 * sirt_)
     col = kr_(isi, ser)
     # Meneviş lekeleri [D, y, yarıçap D, yarıçap y, renk, güç]: mor-mavi yan ortada, çevresinde pembe-kahve ve saman sarısı
     for d0, y0, rd, ry, c, g in ((12.61, 0.36, 0.14, 0.25, 0x7D7BAF, 0.62), (12.41, 0.22, 0.12, 0.3, 0x8C7793, 0.5), (12.62, 0.12, 0.13, 0.2, 0x8A6E78, 0.45), (12.2, 0.4, 0.1, 0.22, 0x9A7F8E, 0.35), (12.8, 0.44, 0.1, 0.16, 0x7F8FB4, 0.45),
                                  (11.86, 0.2, 0.16, 0.36, 0x80604C, 0.45), (11.4, 0.42, 0.14, 0.2, 0xA88E62, 0.4), (11.15, 0.1, 0.12, 0.3, 0x8A7356, 0.35), (12.2, -0.42, 0.8, 0.2, 0x564B40, 0.5), (10.55, -0.4, 0.8, 0.22, 0x6A6054, 0.4)):
         m = np.exp(-((D2 - d0) / rd) ** 2 - ((y2 - y0) / ry) ** 2) * g * np.clip(0.4 + 2.6 * (fbm(x2 * 4 + d0, y2 * 4, z2 * 4, 3) - 0.38), 0, 1.35)
-        col = kr_(np.clip(arka * m * (1 - 0.6 * sirt_), 0, 1), lin(c) * (1 + 0.35 * b2)[..., None])
+        col = kr_(np.clip(0.75 * arka * m * (1 - 0.6 * sirt_), 0, 1), lin(c) * (1 + 0.35 * b2)[..., None])
     # Sırtta kuyruğun iki yanında altın-kahve ısı izi
     m = arka * sirt_ * np.interp(D2, [10.6, 11.6, 12.9], [0, 0.5, 0.75]) * np.clip(0.35 + 2.4 * (fbm(x2 * 5, y2 * 3, z2 * 1.6 + 3, 4) - 0.4), 0, 1)
     col = kr_(m, lin(0x94805F) * (1 + 0.3 * b2)[..., None])
@@ -858,13 +858,13 @@ if ADIM == 'boya':
     KAH = lin(0x4A4136)
     boyali = np.clip(BOYA2, 0, 1)
     col = kr_(np.clip(hal * 1.3, 0, 1) * (0.07 + 0.24 * lek) * (gov * 1.0 + 0.6 * (knt | tp2) + 0.55 * fin2) * (1 - 0.5 * boyali), KAH * 1.6)
-    col = kr_(np.clip(phl * 1.5, 0, 1) * (0.03 + 0.12 * lek) * cov2 * (1 - 0.4 * boyali), KAH * 1.5)
+    col = kr_(np.clip(phl * 1.6, 0, 1) * (0.17 + 0.17 * lek) * cov2 * (1 - 0.4 * boyali), KAH * 1.5)
     col = kr_(dk * (0.2 + 0.26 * lek) * cov2, KAH)
     ab = knt | tp2 | tkp2
     kzl = boyali * (col[..., 0] > 2.4 * col[..., 1])
     syh = boyali * (col.sum(-1) < 0.12)
-    col = kr_(np.clip(phl * 1.8, 0, 1) * (0.1 + 0.16 * lek) * ab, lin(0x77665C))
-    col = kr_(np.clip(prc2 * 1.4, 0, 1) * np.where(ab, 0.42, np.where(kzl > 0.5, 0.14, np.where(boyali > 0.5, 0.2, 0.4))) * (1 - 0.6 * syh) * cov2, np.where((boyali > 0.5)[..., None] & (kzl < 0.5)[..., None], KAH * 0.85, lin(0xE4E2DD)))
+    col = kr_(np.clip(phl * 1.8, 0, 1) * (0.14 + 0.22 * lek) * ab, lin(0x77665C))
+    col = kr_(np.clip(prc2 * 1.4, 0, 1) * np.where(ab, 0.62, np.where(kzl > 0.5, 0.18, np.where(boyali > 0.5, 0.24, 0.62))) * (1 - 0.6 * syh) * cov2, np.where((boyali > 0.5)[..., None] & (kzl < 0.5)[..., None], KAH * 0.85, lin(0xE4E2DD)))
     # Akıntı: kapak ve sırt dikişinin altından aşağı incelen dikey izler
     ak = fbm(z2 * 21, y2 * 1.1, yan2 * 5 + 3, 3)
     ince = np.clip((ak - 0.5) / 0.16, 0, 1)

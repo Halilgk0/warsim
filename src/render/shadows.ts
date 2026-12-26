@@ -159,7 +159,8 @@ function mark(root: THREE.Object3D): void {
     if (!m.isMesh) return;
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
     const lit = !!mat && !mat.transparent && ((mat as THREE.MeshLambertMaterial).isMeshLambertMaterial || (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial);
-    m.castShadow = lit && !mat.userData.archRising;
+    // Park eden uçakların boyası (skin.ts) Phong malzemesidir: gölge düşürür, almaz
+    m.castShadow = (lit || (!!mat && !mat.transparent && (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial)) && !mat.userData.archRising;
     m.receiveShadow = lit && !!mat.userData.arch;
   });
 }

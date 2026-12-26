@@ -94,6 +94,31 @@ const PARS = /* glsl */ `
     float k = skHash3( i + vec3( 1.0, 1.0, 1.0 ) );
     return mix( mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y ), mix( mix( e, g, f.x ), mix( h, k, f.x ), f.y ), f.z );
   }
+  #ifdef SKIN_FINE
+  /** skNoise'ın eğimi (p'ye göre). */
+  vec3 skNoiseD( vec3 p ) {
+    vec3 i = floor( p );
+    vec3 f = fract( p );
+    vec3 u = f * f * ( 3.0 - 2.0 * f );
+    vec3 du = 6.0 * f * ( 1.0 - f );
+    float a = skHash3( i );
+    float b = skHash3( i + vec3( 1.0, 0.0, 0.0 ) );
+    float c = skHash3( i + vec3( 0.0, 1.0, 0.0 ) );
+    float d = skHash3( i + vec3( 1.0, 1.0, 0.0 ) );
+    float e = skHash3( i + vec3( 0.0, 0.0, 1.0 ) );
+    float g = skHash3( i + vec3( 1.0, 0.0, 1.0 ) );
+    float h = skHash3( i + vec3( 0.0, 1.0, 1.0 ) );
+    float k = skHash3( i + vec3( 1.0, 1.0, 1.0 ) );
+    float k0 = b - a;
+    float k1 = c - a;
+    float k2 = e - a;
+    float k3 = a - b - c + d;
+    float k4 = a - c - e + h;
+    float k5 = a - b - e + g;
+    float k6 = -a + b + c - d + e - g - h + k;
+    return du * vec3( k0 + k3 * u.y + k5 * u.z + k6 * u.y * u.z, k1 + k3 * u.x + k4 * u.z + k6 * u.z * u.x, k2 + k4 * u.y + k5 * u.x + k6 * u.x * u.y );
+  }
+  #endif
   /** sp aralıklı, w yarı kalınlıklı çizgi (kenar yumuşatmalı); piksel çizgiden çok büyüyünce söner. */
   float skLine( float c, float sp, float w ) {
     float fw = fwidth( c );
@@ -491,10 +516,10 @@ const DIFFUSE = /* glsl */ `
     #ifdef SKIN_FINE
       // Fırçalanmış sacın geniş parıltısı: keskin güneş yansımasının çevresinde yumuşak, açık bir kuşak
       float nh = max( dot( geometryNormal, normalize( skL + geometryViewDir ) ), 0.0 );
-      reflectedLight.directSpecular += directionalLights[ 0 ].color * nl * skMetal * material.specularColor * ( 0.28 * pow( nh, 14.0 ) );
+      reflectedLight.directSpecular += directionalLights[ 0 ].color * nl * skMetal * material.specularColor * ( 0.19 * pow( nh, 14.0 ) );
     #endif
     // Kanadın, kuyruğun ve askıların gölgesi (selfShadow.ts)
-    float sun = skSunLit( normalize( vNormal ) * faceDirection );
+    float sun = skSunLit( nonPerturbedNormal );
     reflectedLight.directDiffuse *= sun;
     reflectedLight.directSpecular *= sun;
   }
@@ -537,6 +562,7 @@ const REFL_FN = /* glsl */ `
  * Sac dalgası (SKIN_FINE; 2026-12-26): çerçevelerin arasında sac birkaç milimetre içe ya da dışa çöker, levhalar hiç dümdüz değildir.
  * Metalin yansıması bununla kırılır; dümdüz yüzeyde uçak resim giydirilmiş karton gibi duruyordu. Normal, yükseklik işlevinin ekran
  * türevinden eğilir (doku yok, basamak yok); piksel 7 cm'yi geçince söner. skF: çerçeve aralığı ve ilk çerçevenin yeri (m), güç.
+ * Eğim modelin ekseninde işlevin kendisinden hesaplanır: yüksekliğin ekran türevi hücre sınırlarında siyah nokta ve beyaz çizgi bırakıyordu.
  */
 const WAVE = /* glsl */ `
   #ifdef SKIN_FINE
@@ -546,11 +572,14 @@ const WAVE = /* glsl */ `
     if ( fade > 0.0 ) {
       float f = ( skP.z - skF.y ) / skF.x;
       float cell = floor( f );
-      float s = sin( 3.14159 * ( f - cell ) );
-      float side = floor( atan( skP.y, skP.x ) * 1.27 );
-      float h = 0.0021 * ( skHash3( vec3( cell, side, 2.0 ) ) * 1.3 - 0.35 ) * s * s * ( 1.0 - abs( skN.z ) );
-      h += 0.0042 * skNoise( skP * vec3( 4.4, 4.4, 3.2 ) + 3.0 ) + 0.011 * skNoise( skP * 1.25 + 11.0 );
-      vec2 dh = vec2( dFdx( h ), dFdy( h ) ) * fade;
+      float an = atan( skP.y, skP.x ) * 1.27;
+      float side = floor( an );
+      an -= side;
+      // Levhanın içi çöker, kenarları (çerçeve ve boyuna dikiş) yerinde kalır
+      float am = 0.0021 * ( skHash3( vec3( cell, side, 2.0 ) ) * 1.3 - 0.35 ) * ( 1.0 - abs( skN.z ) ) * smoothstep( 0.0, 0.25, an ) * smoothstep( 1.0, 0.75, an );
+      vec3 gr = vec3( 0.0, 0.0, am * sin( 6.28318 * ( f - cell ) ) * 3.14159 / skF.x );
+      gr += 0.0042 * vec3( 4.4, 4.4, 3.2 ) * skNoiseD( skP * vec3( 4.4, 4.4, 3.2 ) + 3.0 ) + 0.011 * 1.25 * skNoiseD( skP * 1.25 + 11.0 );
+      vec2 dh = vec2( dot( gr, dFdx( skP ) ), dot( gr, dFdy( skP ) ) ) * fade;
       vec3 sx = -dFdx( vViewPosition );
       vec3 sy = -dFdy( vViewPosition );
       vec3 r1 = cross( sy, normal );

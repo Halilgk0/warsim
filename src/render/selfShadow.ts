@@ -5,6 +5,10 @@ import * as THREE from 'three';
  * (shadows.ts) buna yetmez: hücresi ~10 cm ve her karede çizilmez, uçan uçağın üstünde kayardı. Burada ekranda en büyük duran birkaç
  * uçağın her birine kendi gövdesini saran, her karede çizilen küçük bir derinlik haritası verilir (hücre ~2 cm); boya malzemesi
  * (skin.ts) onu okur. Yalnız güneş gölgesi açıkken (Yüksek ve üstü); öbür sahnelerde (hangar, küçük resim) kapalı.
+ *
+ * Aynı harita uçağın yerdeki gölgesini de verir: pistte, kalkışta, inişte ve alçak uçuşta altına araziye oturan ince bir ağ serilir,
+ * ağın pikseli karoya bakıp zemini karartır (ağ düz değil, köşeleri zeminin yüksekliğinde). Gölge güneşin yönünde kayar, uçak
+ * yükseldikçe kenarı yumuşar, 600 m'de söner.
  */
 export const SLOTS = 4;
 /** Bir uçağın karosu (piksel); harita 2 × 2 karo. */
@@ -37,26 +41,95 @@ export const SELF_SHADOW_PARS = /* glsl */ `
   }
   float skSunLit( vec3 n ) {
     if ( skShI.x < 0.5 ) return 1.0;
+    // Önce noktanın karosu bulunur, örnekleme döngünün dışında: döngüde örnekleme Windows'ta (D3D) türev uyarısı veriyor, uzun derleniyor
+    vec3 c = vec3( 0.5 );
+    float hit = -1.0;
     for ( int i = 0; i < ${SLOTS}; i ++ ) {
-      if ( float( i ) >= skShI.x ) break;
       // Yüzeyden dışarı bir hücre: kendi kendini gölgeleyen benekler olmasın
-      vec3 c = ( skShM[ i ] * vec4( n * skShW[ i ] * 1.6 - vViewPosition, 1.0 ) ).xyz;
-      if ( any( lessThan( c, vec3( 0.0 ) ) ) || any( greaterThan( c, vec3( 1.0 ) ) ) ) continue;
-      vec2 tile = vec2( mod( float( i ), 2.0 ), floor( float( i ) * 0.5 ) );
-      float t = skShI.y;
-      return 0.28 * skTap( c.xy, tile, c.z )
-        + 0.18 * ( skTap( c.xy + vec2( 1.3, 0.5 ) * t, tile, c.z ) + skTap( c.xy + vec2( -0.5, 1.3 ) * t, tile, c.z )
-        + skTap( c.xy + vec2( -1.3, -0.5 ) * t, tile, c.z ) + skTap( c.xy + vec2( 0.5, -1.3 ) * t, tile, c.z ) );
+      vec3 q = ( skShM[ i ] * vec4( n * skShW[ i ] * 1.6 - vViewPosition, 1.0 ) ).xyz;
+      if ( hit < 0.0 && float( i ) < skShI.x && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) {
+        c = q;
+        hit = float( i );
+      }
     }
-    return 1.0;
+    vec2 tile = vec2( mod( max( hit, 0.0 ), 2.0 ), floor( max( hit, 0.0 ) * 0.5 ) );
+    float t = skShI.y;
+    float lit = 0.28 * skTap( c.xy, tile, c.z )
+      + 0.18 * ( skTap( c.xy + vec2( 1.3, 0.5 ) * t, tile, c.z ) + skTap( c.xy + vec2( -0.5, 1.3 ) * t, tile, c.z )
+      + skTap( c.xy + vec2( -1.3, -0.5 ) * t, tile, c.z ) + skTap( c.xy + vec2( 0.5, -1.3 ) * t, tile, c.z ) );
+    return hit < 0.0 ? 1.0 : lit;
   }
 `;
+
+/** Yer gölgesi ağının bölmesi: enine × güneşin yönünde. */
+const GX = 10;
+const GZ = 16;
+/** Zeminden yükseklik: pist betonu araziden 1,2 m yüksek çizilir. */
+const GROUND_LIFT = 1.25;
+/** Gölgenin sönmeye başladığı ve bittiği uzaklık (ışın boyunca, m). */
+const FAR0 = 250;
+const FAR1 = 600;
+
+/** Uçağın yerdeki gölgesi: karodaki siluet ışığın yönünde yere iner. Dört karonun gölgelendiricisi aynıdır (bir kez derlenir). */
+function groundMaterial(slot: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      skShMap: selfShadowUniforms.skShMap, uM: { value: selfShadowUniforms.skShM.value[slot] }, uTile: { value: new THREE.Vector2(slot % 2, Math.floor(slot / 2)) },
+      uDark: { value: new THREE.Color(0.5, 0.5, 0.5) }, uSize: { value: 20 }, uFade: { value: 1 }, uBias: { value: 0.25 },
+    },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 vView;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+        vView = mv.xyz;
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform highp sampler2DShadow skShMap;
+      uniform mat4 uM;
+      uniform vec2 uTile;
+      uniform vec3 uDark;
+      uniform float uSize;
+      uniform float uFade;
+      uniform float uBias;
+      varying vec3 vView;
+      void main() {
+        #ifdef USE_LOGDEPTHBUF
+          // Çizilen arazi benzetim yüksekliğinden biraz sapabilir: ağ kameraya doğru uBias kadar önde sayılır
+          gl_FragDepth = log2( max( vFragDepth - uBias, 1.0 ) ) * logDepthBufFC * 0.5;
+        #endif
+        vec3 c = ( uM * vec4( vView, 1.0 ) ).xyz;
+        // Güneşin görünen eni (0,53°): gölgenin kenarı uçağın yere uzaklığıyla yumuşar
+        float far = max( ( c.z - 0.5 ) * uSize, 0.0 );
+        float rad = max( far * 0.0047 / uSize, ${(1.1 / TILE).toFixed(6)} );
+        float z = min( c.z, 0.99999 );
+        float lit = 0.0;
+        for ( int i = 0; i < 16; i ++ ) {
+          float a = float( i ) * 2.39996;
+          vec2 uv = c.xy + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 16.0 ) * rad;
+          lit += texture( skShMap, vec3( ( uTile + clamp( uv, 0.002, 0.998 ) ) * 0.5, z ) );
+        }
+        float s = ( 1.0 - lit / 16.0 ) * uFade * ( 1.0 - smoothstep( ${FAR0.toFixed(1)}, ${FAR1.toFixed(1)}, far ) );
+        if ( s < 0.004 || any( lessThan( c.xy, vec2( 0.0 ) ) ) || any( greaterThan( c.xy, vec2( 1.0 ) ) ) ) discard;
+        gl_FragColor = vec4( mix( vec3( 1.0 ), uDark, s ), 1.0 );
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, toneMapped: false, side: THREE.DoubleSide,
+  });
+}
 
 export interface SelfShadowCaster {
   root: THREE.Object3D;
   /** Gölge kutusunun ortası (dünya) ve yarıçapı (m; çizim ölçeği dahil). */
   center: THREE.Vector3;
   radius: number;
+  /** begin doldurur: yere de gölgesi düştü (altındaki yuvarlak işaret çizilmesin). */
+  grounded?: boolean;
 }
 
 export class SelfShadows {
@@ -69,16 +142,85 @@ export class SelfShadows {
   private readonly inst = new WeakMap<THREE.InstancedMesh, THREE.InstancedMesh>();
   private readonly toUv = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   private readonly up = new THREE.Vector3();
+  /** Yer gölgeleri (karo başına bir ağ). */
+  private readonly ground: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
+  /** heightAt: zeminin yüksekliği (su dahil). */
+  constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, private readonly heightAt: (x: number, z: number) => number) {
     this.scene.matrixWorldAutoUpdate = false;
+    const idx: number[] = [];
+    for (let j = 0; j < GZ; j++) {
+      for (let i = 0; i < GX; i++) {
+        const a = j * (GX + 1) + i;
+        idx.push(a, a + GX + 1, a + 1, a + 1, a + GX + 1, a + GX + 2);
+      }
+    }
+    for (let k = 0; k < SLOTS; k++) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((GX + 1) * (GZ + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      g.setIndex(idx);
+      const m = new THREE.Mesh(g, groundMaterial(k));
+      m.frustumCulled = false;
+      m.visible = false;
+      m.renderOrder = 0.45;
+      scene.add(m);
+      this.ground.push(m);
+    }
   }
 
-  /** Bu karenin gölgelerini çiz ve boya malzemelerine bağla. list: en büyükten küçüğe, en çok SLOTS uçak. */
-  begin(list: SelfShadowCaster[], lightDir: THREE.Vector3, camera: THREE.Camera): void {
+  /** Karodaki uçağın gölgesi yere düşüyor mu; düşüyorsa ağı altına ser. */
+  private lay(k: number, c: SelfShadowCaster, L: THREE.Vector3, dark: THREE.Color): boolean {
+    const m = this.ground[k];
+    m.visible = false;
+    if (L.y < 0.07) return false;
+    const { x, y, z } = c.center;
+    // Işının yere değdiği yer
+    let t = 0;
+    for (let i = 0; i < 4; i++) t = Math.max(0, (y - this.heightAt(x - L.x * t, z - L.z * t) - GROUND_LIFT) / L.y);
+    if (t > FAR1 + c.radius) return false;
+    const cx = x - L.x * t;
+    const cz = z - L.z * t;
+    const h = Math.hypot(L.x, L.z);
+    const dx = h > 1e-3 ? L.x / h : 1;
+    const dz = h > 1e-3 ? L.z / h : 0;
+    const across = c.radius;
+    const along = Math.min(c.radius / L.y, c.radius * 9);
+    const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const a = pos.array as Float32Array;
+    let n = 0;
+    for (let j = 0; j <= GZ; j++) {
+      const v = ((j / GZ) * 2 - 1) * along;
+      for (let i = 0; i <= GX; i++) {
+        const u = ((i / GX) * 2 - 1) * across;
+        const px = dx * v - dz * u;
+        const pz = dz * v + dx * u;
+        a[n++] = px;
+        a[n++] = this.heightAt(cx + px, cz + pz) + GROUND_LIFT - y;
+        a[n++] = pz;
+      }
+    }
+    pos.needsUpdate = true;
+    m.position.set(cx, y, cz);
+    m.updateMatrixWorld();
+    const s = m.material.uniforms;
+    s.uDark.value.copy(dark);
+    s.uSize.value = 2 * c.radius;
+    s.uFade.value = Math.min(1, (L.y - 0.07) / 0.07);
+    s.uBias.value = Math.min(4, Math.max(0.2, (t - 8) * 0.1));
+    m.visible = true;
+    c.grounded = true;
+    return true;
+  }
+
+  /** Bu karenin gölgelerini çiz ve boya malzemelerine bağla. list: en büyükten küçüğe, en çok SLOTS uçak. dark: gölgedeki zeminin ışık payı. */
+  begin(list: SelfShadowCaster[], lightDir: THREE.Vector3, camera: THREE.Camera, dark: THREE.Color): void {
     const u = selfShadowUniforms;
     const n = Math.min(SLOTS, list.length);
     u.skShI.value.x = 0;
+    for (let i = 0; i < SLOTS; i++) {
+      if (i < n) this.lay(i, list[i], lightDir, dark);
+      else this.ground[i].visible = false;
+    }
     if (!n) return;
     const r = this.renderer;
     const rt = (this.rt ??= this.target());
@@ -120,6 +262,7 @@ export class SelfShadows {
 
   /** Oyun sahnesi çizildi: öbür çiziciler (hangar, küçük resimler) bu haritayı okumasın. */
   end(): void {
+    for (const m of this.ground) m.visible = false;
     selfShadowUniforms.skShI.value.x = 0;
     selfShadowUniforms.skShMap.value = EMPTY;
   }
