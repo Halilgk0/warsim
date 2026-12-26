@@ -22827,11 +22827,12 @@ function bodySide(c: CachedModel, y: number, z: number): number | null {
 
 /** Güdümlü füzeler: ortak füze modeli (örnekli) ve bütün rayları tek parça askı (yükün çocuğu: füze gidince yerinde kalır). */
 function missileMesh(
-  c: CachedModel, kind: string, spec: AircraftSpec, h: Hardpoint, slot: { n0: number; side?: 1 | -1 }, col: StoreColors, mat: THREE.Material, detail: number,
+  c: CachedModel, kind: string, spec: AircraftSpec, h: Hardpoint, slot: { store: StoreDef; n0: number; side?: 1 | -1 }, col: StoreColors, mat: THREE.Material, detail: number,
 ): THREE.InstancedMesh {
   const at = missileSlots(c, spec, h, slot.n0, slot.side);
-  const mesh = new THREE.InstancedMesh(missileGeometry(detail ? 1 : 0), mat, at.length);
-  mesh.userData.lod = missileGeometry(2);
+  const id = slot.store.missile!.id;
+  const mesh = new THREE.InstancedMesh(missileGeometry(id, detail ? 1 : 0), mat, at.length);
+  mesh.userData.lod = missileGeometry(id, 2);
   const m = new THREE.Matrix4();
   at.forEach((s, i) => mesh.setMatrixAt(i, m.makeRotationZ(-Math.atan2(s.up.x, s.up.y)).setPosition(s.p)));
   mesh.frustumCulled = false;

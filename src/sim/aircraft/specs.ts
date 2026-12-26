@@ -7,6 +7,7 @@ import { RHO0, sigma, soundSpeed } from '../atmosphere';
 import { dragAt, fuelFlowAt, inducedK, liftLimitG, stallSpeedAt, sustainableLoad, thrustAt, waveCd, type ThrustState } from './aero';
 import { G, clamp } from '../../core/math';
 import { BOMBS, ROCKETS, STORE_TABLE, buildLoadouts, familyOf, type Family, type Hardpoint } from './stores';
+import { RADARS, type RadarDef } from './radars';
 import { EN, L, terms } from '../../i18n';
 import { DESC_EN, NAME_EN, ORIGIN_EN } from './specsEn';
 import * as dm from '../dmath';
@@ -142,14 +143,18 @@ export interface RocketDef {
 }
 
 /**
- * Güdümlü füze (havadan havaya). Hareketi world.ts updateMissiles, atış kararı ai/missiles.ts: motor yandıkça hızlanır, sonra süzülür;
- * oransal güdümle döner, dönüş yeteneği hızının karesiyle ve hava yoğunluğuyla azalır.
+ * Güdümlü füze (havadan havaya). Bombalar gibi ortak katalogdadır (stores.ts MISSILES): uçağa göre değişmez, her uçağa yalnız gerçekte
+ * taşıdıkları takılır (StoreDef.carriers). Hareketi sim/missiles.ts, atış kararı ai/missiles.ts: motor yandıkça hızlanır, sonra süzülür;
+ * oransal güdümle döner, dönüş yeteneği hızının karesiyle ve hava yoğunluğuyla azalır. Radar güdümlü füzenin isabeti atan uçağın
+ * radarına bağlıdır (radars.ts).
  */
 export interface MissileDef {
+  /** Katalogdaki kimliği (STORES; kayıtlara yazılır, değişmez) ve modelin biçimi (storeModels.ts). */
+  id: string;
   name: string;
   short: string;
-  /** Arayıcı: ısı (yalnız sıcak egzoz). */
-  seeker: 'ir';
+  /** Arayıcı: ısı (yalnız sıcak egzoz) ya da yarı etkin radar (atan uçağın radarı hedefi vuruşa dek aydınlatır). */
+  seeker: 'ir' | 'sarh';
   /** Boy, çap, kanat açıklığı (m; çizim). */
   length: number;
   dia: number;
@@ -168,8 +173,14 @@ export interface MissileDef {
   fov: number;
   gimbal: number;
   track: number;
-  /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden). */
+  /** Hedefin arka yarı küresinde egzozu görebildiği açı (°, kuyruk ekseninden); radar güdümlüde 180. */
   aspect: number;
+  /** Isı arayıcının, tam güçteki (art yakıcısız) jeti tam arkadan gördüğü uzaklık (m); soğutulan arayıcı daha uzağı görür. */
+  sense: number;
+  /** Güneşe aldanma: görüş hattının güneşe yakınlığı (°) ve o açıdayken saniyedeki olasılığı; alçak hedefin altındaki sıcak zemine aldanma (1/s). */
+  sunAngle: number;
+  sunRate: number;
+  groundRate: number;
   /** En yakın ve (12 km'de, arkadan) en uzak atış mesafesi (m); alçakta en uzak %42'sine düşer (missiles.ts missileRange). */
   rangeMin: number;
   rangeMax: number;
@@ -181,8 +192,14 @@ export interface MissileDef {
   fuse: number;
   blastRadius: number;
   damage: number;
+  /** Harp başlığı sürekli çubuk: yakında yapıyı keser, halkanın dışında zararsız (yoksa parça tesirli). */
+  rod?: boolean;
   /** Atış anında izin verilen yük katsayısı (g). */
   launchG: number;
+  /** Motor, başlık ya da tapa arızasıyla boşa giden atışların payı. */
+  dud: number;
+  /** Otomatik yük ve pilotun seçimi: büyük olan yeğlenir. */
+  rank: number;
 }
 
 /** Bir askı noktasına takılan yük: askı başına n adet (çift askıda toplam 2n). */
@@ -209,6 +226,8 @@ export interface Loadout {
   maxBombKg: number;
   rocketCount: number;
   missileCount: number;
+  /** Takılı füzelerin değeri (MissileDef.rank toplamı): otomatik yük en iyisini seçer. */
+  missileRank: number;
   /** Atılabilir tanklardaki yakıt (kg). */
   tankFuel: number;
   /** Top gondollarının silahları. */
@@ -361,6 +380,8 @@ export interface AircraftSpec {
    * noktasının gerisinde kalmaz, ateşi daha uzaktan açar (`combat.ts` `gunSolution`, `tryFire`).
    */
   radarSight: boolean;
+  /** Burundaki radar (radars.ts): mesafe radarı nişangâhı besler, arama radarı hedefi izler ve radar güdümlü füzeyi yöneltir. */
+  radar: RadarDef | null;
   /** Önlemede önce tırmanış hızına koşar, sonra o hızı tutarak dik tırmanır (ai/intercept.ts jetClimb); 2. nesil jetler. */
   climbRun: boolean;
   /**
@@ -621,6 +642,7 @@ interface AircraftDef {
   airBrake?: number;
   airDuty?: boolean;
   radarSight?: boolean;
+  radar?: keyof typeof RADARS;
   flapCl?: number;
   flapDrag?: number;
   tactic: Tactic;
@@ -2368,7 +2390,7 @@ const DEFS: AircraftDef[] = [
     description: 'Thunderjet’in ok kanatlı halefi: altı makineli tüfek ve kanat altında 2.700 kg’a kadar yük. Alçakta ve dalışta çok hızlıdır; ağır olduğu için geniş döner ve uzun kalkar.',
     hp: 200, armor: 0.12, crew: 1, engine: jet('Wright J65-W-3', 32.1, { spool: 5, tsfc: 0.094 }),
     massEmpty: 6650, fuelKg: 2520, wingArea: 30.2, span: 10.25, clMax: 1.25, oswald: 0.75, mcrit: 0.88, mdd: 0.905, cdWave: 0.055, machTuck: 0.12, vneKmh: 1200, nMax: 8,
-    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5, airBrake: 0.044, radarSight: true,
+    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5, airBrake: 0.044, radar: 'apg30',
     guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.71)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0,
@@ -2394,7 +2416,7 @@ const DEFS: AircraftDef[] = [
     description: 'Düz uçuşta ses hızını aşan ilk ABD avcısının avcı-bombardıman sürümü. Art yakıcısı itkiyi yarıdan fazla artırır ama yakıtı hızla bitirir. Dört 20 mm M39 topu ve dört Sidewinder ısı güdümlü füzesi var; alçak hızda ağır ve affetmezdir.',
     hp: 215, armor: 0.12, crew: 1, engine: jet('Pratt & Whitney J57-P-21A', 45.4, { abKn: 71.2, spool: 5, tsfc: 0.08 }),
     massEmpty: 9900, fuelKg: 3530, wingArea: 37.2, span: 11.81, clMax: 1.12, oswald: 0.72, mcrit: 0.89, mdd: 0.92, machTuck: 0.05, vneKmh: 1300, nMax: 7.3,
-    roll: [200, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.036, radarSight: true,
+    roll: [200, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.036, radar: 'apg30',
     guns: [gun('m39', 4, 200, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 1000 },
     buildTime: 320, cruiseAlt: 10500, cd0: 0.013, vmaxKmh: 1487, vmaxAlt: 10700,
@@ -2407,7 +2429,7 @@ const DEFS: AircraftDef[] = [
     description: 'Uçak gemilerinin ses üstü avcısı: iniş ve kalkışta bütün kanadı yukarı kalkar. Art yakıcıyla saatte 1.770 km’yi aşar, çok hızlı tırmanır. Dört 20 mm topu ve gövde yanlarında dört Sidewinder ısı güdümlü füzesi taşır.',
     hp: 205, armor: 0.1, crew: 1, engine: jet('Pratt & Whitney J57-P-16', 47.6, { abKn: 75.2, spool: 5, tsfc: 0.08 }),
     massEmpty: 8950, fuelKg: 4000, wingArea: 34.8, span: 10.72, clMax: 1.2, oswald: 0.8, mcrit: 0.9, mdd: 0.93, machTuck: 0.05, vneKmh: 1300, nMax: 7,
-    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.036, radarSight: true,
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.036, radar: 'apq83',
     guns: [gun('mk12', 4, 144, 'nose')], loadouts: [STD],
     buildTime: 330, cruiseAlt: 11000, cd0: 0.0133, vmaxKmh: 1778, vmaxAlt: 10700,
   },
@@ -2580,7 +2602,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

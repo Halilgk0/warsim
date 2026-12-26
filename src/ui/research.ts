@@ -30,7 +30,7 @@ export type ResearchStage = 1 | 2 | 3;
 export const STAGES: { id: ResearchStage; name: string; years: string }[] = [
   { id: 1, name: L('Pervaneliler', 'Piston aircraft'), years: '1936–1945' },
   { id: 2, name: L('İlk nesil jetler', 'First-generation jets'), years: '1944–1955' },
-  { id: 3, name: L('Ses üstü jetler', 'Supersonic jets'), years: '1955–1965' },
+  { id: 3, name: L('Ses üstü jetler', 'Supersonic jets'), years: '1955–1972' },
 ];
 
 /** Düğümün aşaması (panonun ülkesinde; ülkesiz panoda ortak ağacınki). */

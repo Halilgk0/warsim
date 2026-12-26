@@ -597,7 +597,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Art yakıcı (`engine.abKn` veren motor): önce lüle açılır (`engine.nozzle`), sonra alev tutuşur (`engine.flame`), itki ve yakıt alevle
       artar; kesilince ters sırayla. Karar `ai/burner.ts`: davranış ister (`FlyCommand.afterburner`, yolda `burnerDash`), pilot dönüş
       yakıtının üstünde 45 sn'lik alev kalıyorsa yakar; kalkıştan sonra tırmanış hızına dek (en çok 60 sn) açık kalır; füzeden kaçarken,
-      gaz kısılınca ve frende keser. En az 3 sn yanar: ağız her saniye açılıp kapanmaz.
+      flapta, frende ve gaz dibine kısılınca keser. İstek 0,7 sn sürünce yanar, en az 7 sn yanık kalır, söndükten 6 sn sonra yeniden yanabilir
+      (2026-12-26, kullanıcı: "çok hızlı açılıp kapanıyor"; `tools/sim/yakici_sik`: uçak başına dakikada iki yakış → bir).
     - Önleme (`ai/intercept.ts`, yeni jetler: `climbRun`): önce alçakta tırmanış hızına (alevle Mach 0,88, alevsiz 0,78) koşar, sonra o
       hızı tutarak tırmanır (`jetClimb`); karşıdan gelen bombardıman uçağının yanından açılıp 2,6 km arkasına döner (`sternTurn`, formül
       dosyanın başında). Eskiden Mach 0,55'te tırmanıyor, burun buruna geçip 100 sn kovalıyordu. 100 km'den gelen 4 Il-28'e 4 F-100D
@@ -613,31 +614,50 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Eski uçakların davranışı bit bit aynı kaldı (8 dalaş ve 30–40 dk harekât, eski kodla yan yana).
     - Hava görevi alan taarruz uçağı: `airDuty` (A-4B). Rol 'attacker' kalır; devriye, önleme, eskort ve alarmda avcı gibi dövüşür
       (`missions.ts` `missionFits`, `fightsAir`). Botlar onu yalnız taarruzda kullanır.
-    - AIM-9B: uçuş, arayıcı ve tapa `sim/missiles.ts` (yalnız arka yarıdan, sert dönen hedefi izleyemez, güneşe aldanabilir, ~%14 arıza);
-      kullanma ve kaçma `ai/missiles.ts` (arkaya yerleşme, ton bekleme, 2,5 G altında atış, füzesini izleme, bombardımana ikinci füze; dumanı gören
-      gazı ve alevi kesip füzeye kırar). Askı `Hardpoint.spots` (model ekseninde raylar; +x sol). Yük kimlikleri `aim9`, `aim9t`, `aim9x2`.
+    - Füzeler bombalar gibi ortak katalogdan (2026-12-26, kullanıcı: "gerçekte kullandıkları olmalı ve gerçek veriler olmalı … bombalar gibi
+      olmalılar"): `stores.ts` `MISSILES`, kaynakları tanımların üstünde. Füze uçağa göre değişmez; her uçağa yalnız gerçekte taşıdıkları
+      takılır (`StoreDef.carriers`, `fits`; serbest yüklemede de): F-100D AIM-9B, E, J; F8U-2 AIM-9B, D ve radar güdümlü C; A-4B AIM-9B.
+      - Uçuş, arayıcı ve tapa `sim/missiles.ts`, kullanma ve kaçma `ai/missiles.ts` (arkaya yerleşme, ton bekleme, füzenin izin verdiği G'nin
+        altında atış, füzesini izleme, bombardımana ikinci füze; dumanı gören gazı ve alevi kesip füzeye kırar). İkisi de sayıları katalogdan
+        okur: yeni füzede kod değil tanım yazılır. Karışık yükte pilot duruma uyanı seçer (`brain.fireWith`).
+      - Uçak radarları `radars.ts` (`AircraftSpec.radar`): F-100D ve F-84F'te yalnız nişangâha uzaklık veren AN/APG-30; Crusader'da AN/APQ-83.
+        Radar güdümlü füze kendi radarını taşımaz, atan uçağın radarının hedefteki ışınına gider: isabeti radara, uzaklığa, burnun hedefte
+        kalmasına ve hedefin irtifasına bağlı. İsabet oranı ölçülmedi.
+      - Yeni füze eklerken: `MISSILES`, `missile(…)` satırı (taşıyanlar, araştırma), yük (`HARDPOINTS` hazır yükleri), `storeModels.ts`
+        `MISSILE_SHAPES` (ölçü ve fotoğraftan), araştırma düğümü (`nationTech.ts`, `techEn.ts`: `us_aim9e` → `us_aim9j`, `us_aim9d` → `us_aim9c`).
+      - Kendiliğinden seçilen yük açık füzelerin en iyisi (`missileRank`); planlayıcıda aynı işi gören yüklerden yalnız en iyisi, sıradaki
+        araştırma ve seçili olan görünür (`planner.ts` `currentLoads`). Askı `Hardpoint.spots` (model ekseninde raylar; +x sol). Yük kimlikleri
+        kayıtlarda: `aim9`, `aim9t`, `aim9x2`, `aim9e`, `aim9et`, `aim9j`, `aim9jt`, `aim9d`, `aim9dc`.
+      - Işıldak ve radar aldatıcı (flare, chaff) F-100D'de yoktu, eklenmedi; F-8 Crusader AN/ALE-29 taşıdı.
     - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
       Yaprakların rengi, bombesi ve ucu kullanıcının fotoğraflarından (F-100D: çift sac, kaburgalı uç; F8U: gölgede koyu yaprak, çentik,
       itici çubuklar). Lüle değişince o uçağın ansiklopedi, üretim ve kart görselleri yeniden üretilir.
+      Alev iki saniyede büyür, gündüz ince ve saydamdır (kullanıcı: "fazla opak"). Alev, füze dumanı ve ses duvarının buğusu saydam olduğu için
+      derinliğe yazmaz: bulutlardan sonra çizilir ve yalnız gerçekten önlerinde kalan bulut kadar söner (`clouds.ts` `veil`); önce çizilince
+      kilometrelerce arkadaki bulut öndeymiş gibi duruyordu. Çizim sırası: bulut 1 ya da 2,5; buğu 2,55 ve 2,8; alev 2,6; füze dumanı 2,7.
     - Namlu alevi (`models.ts` `GUN_PORTS`): bu uçaklarda atışın alevi gerçek namlu ağızlarından sırayla çıkar, uçaksavarın hacimli
       kareleriyle çizilir ve uçakla birlikte gider (`effects.ts` `airGun`, `FlashHost`). Yeni jette ağızların yerini de yaz; verilmeyen
       uçakta eski burun parlaması.
     - Ses duvarı: buhar konisi `render/transonic.ts` (Mach 0,955–1,04; nem irtifa ve yere göre), patlaması Mach konisi kameradan geçince.
-    - Füzenin çizimi `render/missiles.ts`: gövde, alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı. Çıkış
+    - Füzenin çizimi `render/missiles.ts`: gövde (tür başına yakın ve uzak ağ), alev, duman şeridi (kameraya dönük, gürültüyle yırtılan), uzakta parıltı. Çıkış
       (2026-12-26, kullanıcının örnek videosuna göre): tutuşma parlaması füzenin kuyruğuyla gider (parçacıkla yapılınca birkaç metre önde
       kalıyordu: uçaklar ara değerle çizilir), alev yanındaki gövdeyi ve kanadı aydınlatır (`skin.ts` `skinFlash`), duman ilk andan gövde kadar
-      kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir).
-    - Sesler: `eng_jab_lo/hi` (J57 ve J65 ailesi `jet_ab`: B-57B dahil), `eng_ab`, `ab_light`, `fly_ab1–3`, `boom1–3`, `boom_near`,
-      `missile1–3` (rastgele biri), `missile_by`. `ab_light` patlama değil, çeyrek saniyede kabaran gürleme.
+      kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir; opaklığı 0,78: 0,96 "fazla opak" bulundu). İz boyunca bulut
+      perdesi sırayla, karede noktaların onda birinde sorulur (telefonda milisaniyeler tutuyordu).
+    - Sesler: `eng_jab_lo/hi` (J57 ve J65 ailesi `jet_ab`: B-57B dahil), `eng_ab`, `fly_ab1–3`, `boom1–3`, `boom_near`,
+      `missile1–3` (rastgele biri), `missile_by`. Art yakıcının ayrı ateşleme sesi yok: gürleme alevle birlikte iki saniyede kabarır (ayrı ses
+      patlama gibi duyuluyordu). Havada infilak `expl_air1–3`: gerçek büyük patlamalardan beş saniyelik derin ses (kısa ve tiz olan "torpil
+      patlatıyor gibi" bulundu); füzenin harp başlığı ayrı ve tok: `expl_burst1–2`.
       Karışım (2026-12-26, kullanıcı: "içime sinmiyor"; ölçü örnek videosu, araçlar `tools/kulak` `sayfa.cjs`, `sahne.cjs`, `harita.mjs`):
       kuru motor < art yakıcı (+9–10 dB) < füze (+12–13 dB). Eskiden art yakıcı tavanda çalıyor, füze motorun 3–5 dB üstünde kalıyordu.
       Bunun için bu ailenin motoru kısık, rüzgâr sesi yarıdan az (motorun orta ve tizini örtüyordu), atışta motor yatağı 9–13 dB geri
       çekilir (`sound.ts` `bed`, `dip`). Çıkışta yumuşak sınırlayıcı var (`limitCurve`): yakın patlama 0 dB'yi aşıp çatırdıyordu.
       Füze: kısa vuruş + pes gövde + 0,1 sn'de kabaran gürleme (bir anda patlarsa top gibi duyulur), 160 kbps (112'de çatırtı eziliyor).
       Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
-    - Arayüz: planlayıcıda füzeli yükler ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda "Art yakıcı" düğmesi (`.pv-ab`); panelde ses üstü,
+    - Arayüz: planlayıcıda füzeli yükler (türü, güdümü, menzili, atış G'si: `missileFacts`) ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda
+      "Art yakıcı" düğmesi (`.pv-ab`) ve radar satırı; panelde ses üstü,
       art yakıcı ve hava freni.
     - 1947 sonrası ABD arması (`liveries.ts` `us47`; deniz mavisi boyada `us47n`): çubuklarda kırmızı şerit. Dokuya pişmez.
       Kanat armasının okla dönüşü `ModelDef.wingMarkTurn`.
@@ -645,7 +665,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda beş yeni jet, altta
-      kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
+      kalkış, füzeyle önleme, ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı füzelerden birini takar. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
       - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı
@@ -675,7 +695,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Hızlı ya da füzeli kol bölgesine 8 km daha yakın olanı da alır, kovaladığını 9 km açılana dek (bölgeden en çok 45 km) bırakmaz
         (`flightGroup.ts` `swift`). Üsse gelen Il-28'lere karşı Crusader devriyesi 0/12 → 12/12.
       - Beş jet planlayıcının en az yakıtıyla 25, 60 ve 120 km'deki devriyeyi bitirip %7–14 ile iniyor. Eski uçaklar birebir aynı.
-    - Ölçümler (`tools/sim`): `yakici`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`, `bot_fuze`.
+    - Ölçümler (`tools/sim`): `yakici`, `yakici_sik`, `fuze`, `fuze_atis`, `fuze_teshis`, `jet_gecis`, `onleme_jet`, `bot_fuze`.
     - Hareket hâlinde ve sesli denetim: kayıt kipi çekimleri `src/rec/jetTakes.ts` (`jet_yakis` havada yakış, `jet_kalkis` gece kalkışı,
       `jet_sesduvari`, `jet_fuze`); çekimde alevi pilotun kararına bakmadan yanık tutan `forceBurner` yalnız kayıt kipindedir.
     - Yer hedefi görevlerinde planlayıcının yakıtı beş tipte de yetti (20 uçağın hepsi indi, %6–27 yakıtla).

@@ -1,11 +1,12 @@
 // Jet denemesi (yalnız geliştirme sunucusunda, adreste ?jetler): her şeyi açık, yeni ABD jetleri hangarda hazır bir maç açılır; alttaki
-// düğmeler kalkışı, füzeli önlemeyi, tek füze atışını ve ses hızını aşmayı hazır sahnelerle gösterir; "Füze sesi" listesi atışın üç
-// çeşidinden birini sabitler. Oyunun kendisi olduğu gibi oynanır.
+// düğmeler kalkışı, füzeli önlemeyi, tek füze atışını ve ses hızını aşmayı hazır sahnelerle gösterir; ikinci liste jetin gerçekte
+// taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini sabitler. Oyunun kendisi olduğu gibi oynanır.
 import { Vector3 } from 'three';
 import { sound, type Sample, type SoundId } from '../audio/sound';
 import type { Game } from '../game';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { SPECS } from '../sim/aircraft/specs';
+import { STORES } from '../sim/aircraft/stores';
 import { plan, sweep } from '../sim/scenarios';
 import { newAirframe } from '../sim/structures/airbase';
 import { groundLevel } from '../sim/terrain';
@@ -53,17 +54,29 @@ export async function startJets(game: Game): Promise<void> {
   };
   const above = (x: number, z: number, agl: number) => new Vector3(x, Math.max(groundLevel(x, z), groundLevel(site.pos.x, site.pos.z)) + agl, z);
   const burner = (id: string) => (SPECS[id].engine.abKn ? id : 'f8u2');
-  const missiles = (id: string) => (SPECS[id].loadouts.some((l) => l.id === 'aim9') ? id : 'f8u2');
+  const armed = (id: string) => SPECS[id].loadouts.filter((l) => l.missileCount && !l.tankFuel);
+  const missiles = (id: string) => (SPECS[id].loadouts.some((l) => l.missileCount) ? id : 'f8u2');
   let pick = JETS[0];
+  // Seçili jetin taşıdığı füzeler (listeden)
+  const loads = document.createElement('select');
+  const fillLoads = () => {
+    const spec = SPECS[missiles(pick)];
+    loads.replaceChildren(...(armed(spec.id).length ? armed(spec.id) : spec.loadouts.filter((l) => l.missileCount)).map((l) => new Option(l.name, l.id)));
+  };
 
   const box = document.createElement('div');
+  // Açık pencerenin (yük, hangar, araştırma) üstünü kapatmasın (CSS :has ile kare başına 2–3 ms stil hesabı ekliyordu)
+  setInterval(() => { box.style.visibility = document.querySelector('.pl-pop, .modal:not(.hidden)') ? 'hidden' : ''; }, 250);
   box.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:58px;z-index:900;display:flex;flex-wrap:wrap;gap:6px;align-items:center;'
     + 'justify-content:center;padding:7px 10px;background:rgba(34,38,40,.9);color:#e8ece8;font:13px Nunito,sans-serif;border-radius:4px 14px 4px 14px';
   const css = 'min-height:32px;padding:0 11px;border:0;border-radius:4px 10px 4px 10px;background:#4a5552;color:#fff;font:inherit;cursor:pointer';
   const sel = document.createElement('select');
   sel.style.cssText = css;
   sel.append(...JETS.map((id) => new Option(SPECS[id].abbr, id)));
-  sel.onchange = () => { pick = sel.value; sel.blur(); };
+  sel.onchange = () => { pick = sel.value; fillLoads(); sel.blur(); };
+  loads.style.cssText = css;
+  loads.onchange = () => { shooter = -1; loads.blur(); };
+  fillLoads();
   const button = (text: string, fn: (b: HTMLButtonElement) => void) => {
     const b = document.createElement('button');
     b.style.cssText = css;
@@ -71,15 +84,17 @@ export async function startJets(game: Game): Promise<void> {
     b.onclick = () => { fn(b); b.blur(); };
     return b;
   };
-  // Füzeli önleme sahnesi: dört Il-28'in arkasında iki füzeli jet; ilkini kamera izler
+  // Füzeli önleme sahnesi: dört Il-28'in arkasında (radar güdümlü yükte karşısında, 14 km ötede) iki füzeli jet; ilkini kamera izler
   let shooter = -1;
   const intercept = (): Aircraft => {
     const id = missiles(pick);
     const at = above(site.pos.x, site.pos.z, 5200);
     const h = 90;
+    const radar = SPECS[id].loadouts.find((l) => l.id === loads.value)?.place.some((p) => STORES[p.store]?.missile?.seeker === 'sarh') ?? false;
     const made = w.run(() => {
-      w.spawnAirborneFlight(1, 'il28', 4, new Vector3(at.x + 1500, at.y, at.z), h, plan('sweep', 'il28', sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), null);
-      return w.spawnAirborneFlight(0, id, 2, new Vector3(at.x - 4500, at.y - 100, at.z), h, { ...plan('sweep', id, sweep(at, at.y, 14000)), loadoutId: 'aim9' }, ab);
+      const far = radar ? 9500 : 1500;
+      w.spawnAirborneFlight(1, 'il28', 4, new Vector3(at.x + far, at.y + (radar ? 500 : 0), at.z), radar ? 270 : h, plan('sweep', 'il28', sweep(new Vector3(at.x + (radar ? -60000 : 60000), at.y + (radar ? 500 : 0), at.z), at.y, 9000)), null);
+      return w.spawnAirborneFlight(0, id, 2, new Vector3(at.x - 4500, at.y - 100, at.z), h, { ...plan('sweep', id, sweep(at, at.y, 14000)), loadoutId: loads.value }, ab);
     });
     shooter = made.members[0].id;
     watch(made.members[0], 46, 0.3);
@@ -113,6 +128,7 @@ export async function startJets(game: Game): Promise<void> {
   let slow = 1;
   box.append(
     sel,
+    loads,
     button('Kalkış', () => {
       const before = new Set(w.aircraft.map((a) => a.id));
       w.run(() => {

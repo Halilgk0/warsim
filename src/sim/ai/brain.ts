@@ -3,6 +3,7 @@
 
 import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
+import type { MissileDef } from '../aircraft/specs';
 import type { World } from '../world';
 import type { Airbase } from '../structures/airbase';
 import { fly, newCommand, resetCommand, type FlyCommand } from '../aircraft/pilot';
@@ -106,8 +107,9 @@ export class Brain {
   /** Pike bombardımanında tüm bombaları tek seferde bırak. */
   releaseAll = false;
   fireRocket = false;
-  /** Bu adımda güdümlü füze atılacak hedef (−1: yok). */
+  /** Bu adımda güdümlü füze atılacak hedef (−1: yok) ve atılacak tür (null: sıradaki). */
   fireMissile = -1;
+  fireWith: MissileDef | null = null;
   /** Güdümlü füze: ton, yoldaki füzem, bana gelen füze (ai/missiles.ts). */
   readonly ir = newIrState();
   /** Karşıdan gelen hedefin arkasına dolanma (ai/intercept.ts). */

@@ -331,19 +331,23 @@ export class Aircraft {
     return n;
   }
 
-  /** Sıradaki güdümlü füzenin türü (yoksa null). */
-  get missileDef(): MissileDef | null {
-    for (const s of this.stores.slots) if (s.store.kind === 'missile' && s.n > 0) return s.store.missile ?? null;
-    return null;
+  /** Kalan güdümlü füzelerden bu arayıcılının en iyisi (yoksa null). */
+  missileOf(seeker: MissileDef['seeker']): MissileDef | null {
+    let best: MissileDef | null = null;
+    for (const s of this.stores.slots) {
+      const d = s.store.missile;
+      if (d && s.n > 0 && d.seeker === seeker && (!best || d.rank > best.rank)) best = d;
+    }
+    return best;
   }
 
   /**
-   * Sıradaki güdümlü füzeyi raydan al: türü ve raydaki yeri (gövde ekseni: +x sol, +y yukarı, +z ileri). Sondan başlar: çizimde kalan
+   * Bu türden sıradaki güdümlü füzeyi raydan al (tür verilmezse ilk askıdan): türü ve raydaki yeri (gövde ekseni: +x sol, +y yukarı, +z ileri). Sondan başlar: çizimde kalan
    * adet kadar füze baştan gösterilir (render/models.ts hardpointSlots), ikisi aynı sırayı kullanır.
    */
-  takeMissile(): { def: MissileDef; at: readonly [number, number, number] } | null {
+  takeMissile(def?: MissileDef | null): { def: MissileDef; at: readonly [number, number, number] } | null {
     for (const s of this.stores.slots) {
-      if (s.store.kind !== 'missile' || s.n <= 0 || !s.store.missile) continue;
+      if (s.store.kind !== 'missile' || s.n <= 0 || !s.store.missile || (def && s.store.missile !== def)) continue;
       const i = s.n - 1;
       s.n--;
       const h = this.spec.hardpoints.find((x) => x.id === s.hp);

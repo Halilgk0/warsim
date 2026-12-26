@@ -2294,10 +2294,10 @@ export class World implements SimCtx {
     if (b.fireMissile >= 0) this.fireMissile(ac, b.fireMissile);
   }
 
-  /** Güdümlü füze atışı: sıradaki raydan, hedefe kilitli başlıkla. */
+  /** Güdümlü füze atışı: pilotun seçtiği türden sıradaki raydan, hedefe kilitli başlıkla. */
   private fireMissile(ac: Aircraft, targetId: number): void {
     const tgt = this.aircraftById(targetId);
-    const shot = tgt ? ac.takeMissile() : null;
+    const shot = tgt ? ac.takeMissile(ac.brain.fireWith) : null;
     if (!tgt || !shot) return;
     const [x, y, z] = shot.at;
     // Modelde +x sol kanat: sağ = ileri × yukarı

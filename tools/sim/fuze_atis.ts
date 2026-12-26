@@ -1,14 +1,15 @@
-// Çalıştırma: node tools/sim/calistir.mjs fuze_atis [hedef] [atan] [atış başına deneme]
+// Çalıştırma: node tools/sim/calistir.mjs fuze_atis [hedef] [atan] [atış başına deneme] [füze]
 // Güdümlü füzenin atış alanı (2026-12-25): pilot kararı yok, füze belirli uzaklık ve açıdan doğrudan atılır; hedef düz uçar, 3 G döner,
 // füzeyi görüp azami G ile kırar ya da gazı keser. Tablo: patlayan (tapa) ve düşen/ağır hasarlı oranı, irtifaya göre.
 import { Vector3 } from 'three';
 import { World } from '../../src/sim/world';
 import { landCenter, plan, sweep, theater } from '../../src/sim/scenarios';
 import { launchMissile, missileRange } from '../../src/sim/missiles';
-import { AIM9B } from '../../src/sim/aircraft/stores';
+import { MISSILES } from '../../src/sim/aircraft/stores';
 import { rnd } from '../../src/sim/rng';
 
-const [TG = 'mig15', SH = 'f100d', NTRY = '16'] = process.argv.slice(2);
+const [TG = 'mig15', SH = 'f100d', NTRY = '16', FUZE = 'aim9b'] = process.argv.slice(2);
+const DEF = MISSILES[FUZE as keyof typeof MISSILES];
 const DEG = Math.PI / 180;
 function shot(alt: number, R: number, aspect: number, mode: string): { burst: boolean; dead: boolean; why: string; mach: number; t: number } {
   const w = new World();
@@ -26,7 +27,7 @@ function shot(alt: number, R: number, aspect: number, mode: string): { burst: bo
   me.pos.copy(sp);
   me.fwd.copy(tg.pos).sub(sp).normalize();
   me.speed = tg.speed + 80;
-  const m = launchMissile(w, me, AIM9B, tg, sp);
+  const m = launchMissile(w, me, DEF, tg, sp);
   let top = 0;
   // Hedefin manevrası: hız vektörü doğrudan çevrilir (pilotun yapay zekâsı değil), motor gücü istenen değerde tutulur
   const axis = new Vector3(0, 1, 0);
@@ -60,7 +61,7 @@ function shot(alt: number, R: number, aspect: number, mode: string): { burst: bo
 const N = Number(NTRY);
 console.log(`${SH} → ${TG}, atış başına ${N} deneme: patlayan% / düşen%`);
 for (const alt of [2000, 6000, 11000]) {
-  const far = missileRange(AIM9B, alt);
+  const far = missileRange(DEF, alt);
   for (const mode of ['düz', '3G', 'kırar', 'gaz']) {
     const cells: string[] = [];
     for (const [R, a] of [[1100, 5], [1800, 5], [Math.round(far * 0.75), 5], [Math.round(far), 5], [1800, 35], [1800, 60]] as const) {

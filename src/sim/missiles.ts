@@ -1,13 +1,17 @@
-// Isı güdümlü havadan havaya füze (2026-12-25; AIM-9B Sidewinder). Uçuş, arayıcı ve tapa burada; kimin ne zaman ateşlediği ve nasıl
-// kaçıldığı ai/missiles.ts'te. Sayılar MissileDef'te (stores.ts, kaynaklar tanımın üstünde).
+// Havadan havaya güdümlü füzeler (2026-12-25; ortak katalog ve radar güdümü 2026-12-26). Uçuş, arayıcı ve tapa burada; kimin ne zaman
+// ateşlediği ve nasıl kaçıldığı ai/missiles.ts'te. Bütün sayılar MissileDef'te (stores.ts MISSILES, kaynaklar üstünde): burada füzeye ya
+// da uçağa özel kod yok.
 //
-//  - Uçuş: katı yakıt 2,2 sn yanar (kütle 70 → 51 kg), sonra füze yalnız süzülür ve yavaşlar. Sürükleme ses hızı çevresinde tepe yapar;
-//    dönüş hız yer. Azami dönüş dinamik basınçla azalır: yüksekte ya da yavaşlamış füze sert dönen uçağı izleyemez.
-//  - Arayıcı: soğutmasız, yalnız sıcak egzozu görür. Hedefin arkasından bakmalıdır (kuyruk ekseninden ~45°; art yakıcı alevini daha
-//    geniş açıdan ve uzaktan görür). Başlık gövdeden 25°'den çok dönemez, 11°/sn'den hızlı kayan hedefi izleyemez. Güneşe ve alçaktaki
-//    hedefin arkasındaki sıcak zemine aldanabilir. Kilidi kaybeden füze güdümsüz devam eder.
-//  - Güdüm: oransal seyrüsefer (görüş hattının dönme hızıyla orantılı yanal ivme), atıştan 0,5 sn sonra başlar.
-//  - Tapa: hedefin ~9 m yakınından geçerken patlar; parçalar uzaklıkla seyrelir. Atışların ~%14'ü motor ya da başlık arızasıyla boşa gider.
+//  - Uçuş: katı yakıt birkaç saniye yanar, sonra füze yalnız süzülür ve yavaşlar. Sürükleme ses hızı çevresinde tepe yapar; dönüş hız yer.
+//    Azami dönüş dinamik basınçla azalır: yüksekte ya da yavaşlamış füze sert dönen uçağı izleyemez.
+//  - Isı arayıcı ('ir'): yalnız sıcak egzozu görür, hedefin arkasından bakmalıdır (art yakıcı alevini daha geniş açıdan ve uzaktan görür).
+//    Başlık gövdeden `gimbal`dan çok dönemez, `track`ten hızlı kayan hedefi izleyemez. Güneşe ve alçaktaki hedefin arkasındaki sıcak
+//    zemine aldanabilir. Kilidi kaybeden füze güdümsüz devam eder.
+//  - Yarı etkin radar ('sarh'): her yönden atılır ama hedefi atan uçağın radarı aydınlatır (`illumination`). Uçak burnunu çevirir ya da
+//    vurulursa füze kör kalır; radarı zayıf, hedef uzak ya da alçaksa nişan daha çok gezinir ve füze ıskalar.
+//  - Güdüm: oransal seyrüsefer (görüş hattının dönme hızıyla orantılı yanal ivme), atıştan `guideDelay` sonra başlar.
+//  - Tapa: hedefin yakınından geçerken patlar; parçalar uzaklıkla seyrelir, sürekli çubuk halkası dışında zararsızdır. Atışların bir kısmı
+//    (`dud`) motor ya da başlık arızasıyla boşa gider.
 
 import { Vector3 } from 'three';
 import type { World } from './world';
@@ -21,7 +25,7 @@ import * as dm from './dmath';
 import { gauss, rand, rnd } from './rng';
 
 /** Kilidin neden koptuğu (günlük ve durum satırı). */
-export type MissileLoss = 'aspect' | 'track' | 'sun' | 'ground' | 'passed' | 'dud' | 'gone';
+export type MissileLoss = 'aspect' | 'track' | 'sun' | 'ground' | 'passed' | 'dud' | 'gone' | 'radar' | 'spent';
 
 export interface Missile {
   id: number;
@@ -46,8 +50,10 @@ export interface Missile {
   loss: MissileLoss | null;
   /** Görüş hattının izin verilenden hızlı kaydığı süre (s): kısa taşma kilidi koparmaz. */
   slip: number;
-  /** Güdümün başlığa göre hız sınırları içinde olmadığı süre: hedefin egzozu görünmüyor (s). */
+  /** Başlığın hedefi görmediği süre (s): egzoz saklandı ya da atan uçağın radarı hedefi aydınlatmıyor. */
   dark: number;
+  /** Radar güdümlüde nişanın hedefin üstünde gezinme evreleri (atışta çekilir; ısı güdümlüde yok). */
+  sway: number[] | null;
 }
 
 /** Hız sınırlarının ölçüldüğü dinamik basınç: deniz seviyesi, Mach 2. */
@@ -102,9 +108,27 @@ export function missileRange(def: MissileDef, h: number): number {
   return def.rangeMax * (0.42 + 0.58 * clamp(h / 12000, 0, 1));
 }
 
-/** Başlığın bu hedefi kilitleyebileceği en uzak mesafe (m). */
+/** Isı başlığının bu hedefi kilitleyebileceği en uzak mesafe (m). */
 export function lockRange(def: MissileDef, signal: number): number {
-  return signal <= 0 ? 0 : def.rangeMax * 1.5 * Math.sqrt(signal);
+  return signal <= 0 ? 0 : def.sense * Math.sqrt(signal);
+}
+
+/**
+ * Uçağın radarının hedefi ne kadar iyi aydınlattığı (0 göremiyor … 1 tam): uzaklık hedefin radar kesitiyle (avcı ~5 m², dört motorlu
+ * ~70 m²) ve radarın gücüyle ölçülür; hedef antenin konisinde olmalı; aşağıdaki, yere yakın hedef darbeli radarda yer yankısına karışır.
+ */
+export function illumination(ac: Aircraft, e: Aircraft): number {
+  const r = ac.spec.radar;
+  if (!r || r.guide === undefined || ac.status !== 'flying') return 0;
+  _b.subVectors(e.pos, ac.pos);
+  const R = Math.max(_b.length(), 1);
+  if (_b.dot(ac.fwd) < R * dm.cos(r.cone * DEG)) return 0;
+  const reach = r.track * Math.sqrt(e.spec.size / 5.5);
+  const near = clamp((reach - R) / (reach * 0.4), 0, 1);
+  if (near <= 0) return 0;
+  // Yer yankısı: hedef ufkun ~4° üstündeyse arkasında gök var; değilse yerden yüksekliği temizler
+  const clear = Math.max(smoothstep(0.03, 0.09, _b.y / R), smoothstep(700, 3000, e.pos.y - groundLevel(e.pos.x, e.pos.z)));
+  return near * (r.lookDown + (1 - r.lookDown) * clear);
 }
 
 /** Sürükleme çarpanı: ses altında az, ses hızında tepe, sonra azalır. */
@@ -114,11 +138,12 @@ function dragK(M: number): number {
 
 /** Atış: füze raydan uçağın hızıyla ayrılır; motor hemen ateşlenir. */
 export function launchMissile(w: World, ac: Aircraft, def: MissileDef, tgt: Aircraft, at: Vector3): Missile {
-  const dud = rnd() < 0.14;
+  const dud = rnd() < def.dud;
   const m: Missile = {
     id: w.nextMissileId(), def, pos: at.clone(), prev: at.clone(), vel: ac.velocity(new Vector3()).addScaledVector(ac.fwd, 12),
     axis: ac.fwd.clone(), t: 0, burn: def.burn, team: ac.team, ownerId: ac.id, flightId: ac.flight?.id ?? 0, sourceName: ac.callsign,
     targetId: dud ? -1 : tgt.id, aimedId: tgt.id, loss: dud ? 'dud' : null, slip: 0, dark: 0,
+    sway: def.seeker === 'sarh' ? Array.from({ length: 6 }, () => rnd() * Math.PI * 2) : null,
   };
   // Raydan çıkışta küçük sapma
   m.axis.x += gauss() * 0.004;
@@ -133,6 +158,27 @@ export function launchMissile(w: World, ac: Aircraft, def: MissileDef, tgt: Airc
 function lose(m: Missile, why: MissileLoss): void {
   m.targetId = -1;
   m.loss = why;
+}
+
+/** Nişanın gezinme frekansları (rad/s): her eksende yavaş ve hızlı bir dalga. */
+const SWAY = [4.1, 5.3, 4.7, 9.7, 11.9, 10.6];
+
+/**
+ * Yarı etkin radarda füzenin gördüğü hedef noktası, uçağın üstünde gezinir (yansıma her an başka yerinden güçlü gelir). Gezinme radarın
+ * kendi isabeti (`RadarDef.guide`) kadardır, aydınlatma zayıfladıkça büyür. Konum ve hız sapması _a ve _b'ye yazılır.
+ */
+function radarSway(m: Missile, amp: number): void {
+  const p = m.sway!;
+  const at = (i: number) => {
+    const u = SWAY[i] * m.t + p[i];
+    const w = SWAY[i + 3] * m.t + p[i + 3];
+    return [(dm.sin(u) * 0.75 + dm.sin(w) * 0.4) * amp, (dm.cos(u) * SWAY[i] * 0.75 + dm.cos(w) * SWAY[i + 3] * 0.4) * amp];
+  };
+  const [x, vx] = at(0);
+  const [y, vy] = at(1);
+  const [z, vz] = at(2);
+  _a.set(x, y, z);
+  _b.set(vx, vy, vz);
 }
 
 /** Bir adım: güdüm, uçuş, tapa. */
@@ -157,12 +203,22 @@ export function stepMissiles(w: World, dt: number): void {
     // --- Arayıcı ve güdüm
     const tgt = m.targetId >= 0 ? w.aircraftById(m.targetId) : undefined;
     if (m.targetId >= 0 && (!tgt || tgt.status === 'dead' || tgt.status === 'recovered')) lose(m, 'gone');
+    else if (tgt && m.t > d.life) lose(m, 'spent');
     else if (tgt) {
       _rv.subVectors(tgt.pos, m.pos);
-      const R = Math.max(_rv.length(), 0.5);
-      _los.copy(_rv).divideScalar(R);
       tgt.velocity(_tv);
       _tv.sub(m.vel);
+      let light = 1;
+      if (m.sway) {
+        // Yarı etkin radar: hedefi atan uçağın radarı görüyor mu, ne kadar iyi
+        const own = w.aircraftById(m.ownerId);
+        light = own ? illumination(own, tgt) : 0;
+        radarSway(m, (own?.spec.radar?.guide ?? 0) / Math.max(light, 0.12));
+        _rv.add(_a);
+        _tv.add(_b);
+      }
+      const R = Math.max(_rv.length(), 0.5);
+      _los.copy(_rv).divideScalar(R);
       const vc = -_tv.dot(_los);
       const tgo = vc > 1 ? R / vc : 9;
       // Görüş hattının dönme hızı (rad/s): ω = (R × V) / R²
@@ -173,12 +229,15 @@ export function stepMissiles(w: World, dt: number): void {
         if (tgo > 0.35) {
           const off = dm.acosFast(clamp(m.axis.dot(_los), -1, 1)) / DEG;
           m.slip = off > d.gimbal || _om.length() > d.track * DEG ? m.slip + dt : Math.max(0, m.slip - dt * 2);
-          const sig = irSignal(tgt, _los, d);
-          m.dark = lockRange(d, sig) < R ? m.dark + dt : Math.max(0, m.dark - dt);
+          const blind = m.sway ? light <= 0.02 : lockRange(d, irSignal(tgt, _los, d)) < R;
+          m.dark = blind ? m.dark + dt : Math.max(0, m.dark - dt);
           if (m.slip > 0.16) lose(m, 'track');
-          else if (m.dark > 0.35) lose(m, 'aspect');
-          else if (sun && sun.dot(_los) > 0.9945 && rnd() < 0.9 * dt) lose(m, 'sun');
-          else if (_los.y < -0.14 && tgt.pos.y - groundLevel(tgt.pos.x, tgt.pos.z) < 1200 && rnd() < 0.16 * dt) lose(m, 'ground');
+          else if (m.sway) {
+            // Kısa kopmayı füze belleğiyle atlatır; sonra kör kalır
+            if (m.dark > 0.9) lose(m, 'radar');
+          } else if (m.dark > 0.35) lose(m, 'aspect');
+          else if (sun && sun.dot(_los) > dm.cos(d.sunAngle * DEG) && rnd() < d.sunRate * dt) lose(m, 'sun');
+          else if (_los.y < -0.14 && tgt.pos.y - groundLevel(tgt.pos.x, tgt.pos.z) < 1200 && rnd() < d.groundRate * dt) lose(m, 'ground');
         }
         if (m.targetId >= 0 && m.t > d.guideDelay) {
           // Oransal seyrüsefer: a = N · Vk · (ω × görüş hattı), hıza dik bileşeni
@@ -219,7 +278,7 @@ export function stepMissiles(w: World, dt: number): void {
       w.events.push({ kind: 'groundHit', pos: m.pos.clone(), water: terrainHeight(m.pos.x, m.pos.z) < 0 });
       continue;
     }
-    if (m.t > 60) continue;
+    if (m.t > Math.max(60, d.life + 10)) continue;
     list[k++] = m;
   }
   list.length = k;
@@ -251,7 +310,10 @@ function fuse(w: World, m: Missile): boolean {
   return false;
 }
 
-/** Harp başlığı: parçalar uzaklıkla seyrelir; arkadan yaklaşan füze çoğunlukla kuyruğun ve motorun yanında patlar. */
+/**
+ * Harp başlığı: parçalar uzaklıkla seyrelir; sürekli çubuk halkası açılırken ulaştığı her yeri keser (az ama ağır isabet). Arkadan
+ * yaklaşan ısı güdümlü füze çoğunlukla kuyruğun ve motorun yanında, radar güdümlü gövdenin ortasında patlar.
+ */
 function detonate(w: World, m: Missile, first: Aircraft, at: Vector3, gap: number): void {
   const d = m.def;
   const owner = w.aircraftById(m.ownerId) ?? null;
@@ -261,19 +323,20 @@ function detonate(w: World, m: Missile, first: Aircraft, at: Vector3, gap: numbe
     if (ac.team === m.team || ac.status !== 'flying' || ac.onGround) continue;
     const near = ac === first ? gap : Math.max(0, ac.pos.distanceTo(at) - ac.spec.size * 0.3);
     if (near > d.blastRadius) continue;
-    const f = 1 - dm.pow(near / d.blastRadius, 1.2);
+    const f = 1 - dm.pow(near / d.blastRadius, d.rod ? 3 : 1.2);
     // Gövdeye değen füze (tapadan önce çarptı) çok daha ağır yaralar
     const total = d.damage * f * rand(0.7, 1.25) * (near < 0.8 ? 1.4 : 1);
-    const hits = near < 3 ? 5 : near < 6 ? 4 : 2;
+    const hits = d.rod ? 3 : near < 3 ? 5 : near < 6 ? 4 : 2;
     const pods = ac.spec.engines > 1;
     const engine = pods ? Math.floor(rnd() * ac.spec.engines) : 0;
     _dir.subVectors(ac.pos, at);
     if (_dir.lengthSq() < 0.01) _dir.copy(m.vel);
     w.markSplash(ac, _dir, hits > 2);
     for (let i = 0; i < hits; i++) {
-      // Arayıcı egzoza gider: tek motorlu jette kuyruk ve motor, çok motorluda bir motorun çevresi yaralanır; uzakta seyrek serpinti
+      // Isı arayıcı egzoza gider: tek motorlu jette kuyruk ve motor, çok motorluda bir motorun çevresi yaralanır; uzakta seyrek serpinti.
+      // Radar yansımasına giden füze uçağın her yerini vurabilir
       const r = rnd();
-      const zone = near >= 7 ? null : pods ? (r < 0.5 ? 'nacelle' : r < 0.75 ? 'wingIn' : 'rear') : r < 0.55 ? 'rear' : r < 0.85 ? 'tail' : 'wingIn';
+      const zone = near >= 7 || m.sway ? null : pods ? (r < 0.5 ? 'nacelle' : r < 0.75 ? 'wingIn' : 'rear') : r < 0.55 ? 'rear' : r < 0.85 ? 'tail' : 'wingIn';
       w.hitAircraft(ac, total / hits, 'cannon', _dir, owner, m.sourceName, m.team, null, zone, engine, d.short);
     }
   }

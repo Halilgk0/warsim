@@ -1,0 +1,27 @@
+// Uçak radarları (2026-12-26): gerçek sistemler, saf veri. Kaynakların vermediği değer yanında "yaklaşık" yazar.
+//
+// Radar güdümlü füze (MissileDef.seeker 'sarh') kendi radarını taşımaz: burnundaki alıcı, atan uçağın radarının hedefte yansıyan ışınına
+// gider. Bu yüzden isabeti füzeden çok uçağa bağlıdır: radar hedefi uzaktan, alçakta (yer yankısı) ya da konisinin dışında göremezse füze
+// de göremez. Hesabı sim/missiles.ts illumination().
+
+export interface RadarDef {
+  name: string;
+  /** Mesafe radarı: yalnız nişangâha uzaklık verir, hedef aramaz ve füze yöneltemez. */
+  ranging?: boolean;
+  /** Avcı boyundaki hedefi (radar kesiti 5 m²) izleyebildiği uzaklık (m); büyük hedefte kesitin dördüncü köküyle uzar. */
+  track: number;
+  /** Antenin bakabildiği yarım açı (°, burundan). */
+  cone: number;
+  /** Radar güdümlü füzeyi yöneltebiliyorsa: iyi koşulda nişanın hedefin üstünde gezindiği yarıçap (m). Küçük olan daha isabetli radardır. */
+  guide?: number;
+  /** Yer yankısının içinden seçme payı (0: alçaktaki hedefi göremez … 1: aşağıyı da temiz görür). */
+  lookDown: number;
+}
+
+export const RADARS = {
+  // A-4 nişangâhını besleyen mesafe radarı: 450–9.000 ft (F-86F uçuş el kitabı). F-100D ve F-84F'te yalnız bu var.
+  apg30: { name: 'AN/APG-30', ranging: true, track: 2740, cone: 9, lookDown: 0 },
+  // Crusader'ın arama ve atış radarı (F-8D'yle geldi, F-8C'lere sonradan takıldı): AIM-9C'yi yöneltir. Avcı boyu hedefe ~20 mil (sonraki
+  // APQ-134'ün değeri; APQ-83 için biraz kısaltıldı, yaklaşık), "kendi irtifasının altındaki hedefi göremez" (hushkit.net, F-8 pilotları)
+  apq83: { name: 'AN/APQ-83', track: 26000, cone: 45, guide: 2.6, lookDown: 0.08 },
+} as const satisfies Record<string, RadarDef>;

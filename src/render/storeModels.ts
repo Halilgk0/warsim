@@ -784,22 +784,81 @@ export const AIM9 = { L: 2.83, R: 0.0635 } as const;
 const MISSILE = {
   body: { color: 0xdbdbd4, shine: 0.6 }, guide: { color: 0x8b8a82, shine: 1.3 }, glass: { color: 0x17201d, shine: 2.6 },
   canard: { color: 0x474845, shine: 0.7 }, wing: { color: 0xd2d2cb, shine: 0.6 }, seam: { color: 0x55554f, shine: 0.7 },
-  brown: { color: 0x5a3b22, shine: 0.45 },
+  brown: { color: 0x5a3b22, shine: 0.45 }, clear: { color: 0x9aa3a0, shine: 2.4 }, radome: { color: 0xe4e0d2, shine: 0.35 },
 } as const;
 
-function missile(t: Tris, q: number): void {
+/**
+ * Türün kendine özgü burnu, kumanda kanatçığı ve kanat açıklığı (2026-12-26; designation-systems.net'in ölçülü çizimi ve China Lake
+ * fotoğrafı: B, D ve C yan yana). s, AIM-9B'nin burnundan geriye metre; bütün türlerin kuyruğu s = 2,83'te, uzun burun eksi s'ye uzar:
+ * ray, askı ve kulakların yeri değişmez. Kanatçık [eksenden uzaklık, s] köşelerinden, dışbükey parçalar hâlinde.
+ */
+interface MissileShape {
+  /** Arayıcının camı ya da radom ve onu tutan halka. */
+  dome: [number, number][];
+  glass: Look;
+  ring: [number, number][];
+  /** Halkadan tam çapa genişleyen güdüm bölümü. */
+  nose: [number, number][];
+  guide: Look;
+  canard: [number, number][][];
+  canardLook: Look;
+  /** Kanatçığın döndüğü mil. */
+  shaft: number;
+  /** Arka kanatların yarı açıklığı. */
+  fin: number;
+}
+
+const AR = AIM9.R;
+const MISSILE_SHAPES: Record<string, MissileShape> = {
+  // Küt burun: neredeyse tam çapta cam kubbe; ok biçimli küçük kanatçıklar
+  aim9b: {
+    dome: [[0, 0], [0.003, 0.018], [0.011, 0.034], [0.025, 0.0475], [0.043, 0.0555], [0.056, 0.058]], glass: MISSILE.glass,
+    ring: [[0.054, 0.0605], [0.074, 0.0625]], nose: [[0.074, 0.0625], [0.12, AR]], guide: MISSILE.guide,
+    canard: [[[0.066, 0.27], [0.188, 0.488], [0.188, 0.508], [0.066, 0.455]]], canardLook: MISSILE.canard, shaft: 0.385, fin: 0.28,
+  },
+  // Hava Kuvvetleri: uzun konik burunda küçük kubbe
+  aim9e: {
+    dome: [[-0.17, 0], [-0.168, 0.012], [-0.162, 0.021], [-0.15, 0.0285], [-0.135, 0.0325]], glass: MISSILE.glass,
+    ring: [[-0.137, 0.0352], [-0.12, 0.0378]], nose: [[-0.12, 0.0378], [-0.04, 0.0485], [0.03, 0.0575], [0.08, 0.0622], [0.11, AR]], guide: MISSILE.guide,
+    canard: [[[0.066, 0.262], [0.195, 0.548], [0.195, 0.571], [0.066, 0.555]]], canardLook: MISSILE.canard, shaft: 0.43, fin: 0.28,
+  },
+  // Kare uçlu çift delta kanatçıklar: türün imzası
+  aim9j: {
+    dome: [[-0.22, 0], [-0.218, 0.016], [-0.21, 0.031], [-0.196, 0.042], [-0.18, 0.0465]], glass: MISSILE.glass,
+    ring: [[-0.182, 0.0488], [-0.166, 0.0505]], nose: [[-0.166, 0.0505], [-0.05, 0.0562], [0.06, 0.061], [0.16, AR]], guide: MISSILE.body,
+    canard: [[[0.066, 0.315], [0.195, 0.622], [0.195, 0.73], [0.066, 0.7]], [[0.195, 0.622], [0.275, 0.654], [0.275, 0.749], [0.195, 0.73]]], canardLook: MISSILE.wing, shaft: 0.55, fin: 0.29,
+  },
+  // Donanma: sivrilen beyaz burun, saydam kubbe, uzun ok kanatçıklar, geniş kanatlar
+  aim9d: {
+    dome: [[-0.04, 0], [-0.038, 0.015], [-0.031, 0.027], [-0.019, 0.0355], [-0.005, 0.0395]], glass: MISSILE.clear,
+    ring: [[-0.007, 0.0418], [0.01, 0.045]], nose: [[0.01, 0.045], [0.11, 0.0535], [0.21, 0.0602], [0.3, AR]], guide: MISSILE.body,
+    canard: [[[0.066, 0.32], [0.19, 0.545], [0.19, 0.566], [0.066, 0.512]]], canardLook: MISSILE.wing, shaft: 0.435, fin: 0.315,
+  },
+  // Radar güdümlü: tam çapta yarım küre radom, kanatçıklar daha geride
+  aim9c: {
+    dome: [[-0.04, 0], [-0.037, 0.019], [-0.027, 0.0375], [-0.01, 0.052], [0.012, 0.061], [0.03, AR]], glass: MISSILE.radome,
+    ring: [[0.03, AR], [0.2, AR]], nose: [[0.2, AR], [0.21, AR]], guide: MISSILE.body,
+    canard: [[[0.066, 0.42], [0.19, 0.64], [0.19, 0.662], [0.066, 0.612]]], canardLook: MISSILE.wing, shaft: 0.535, fin: 0.315,
+  },
+};
+
+function missile(t: Tris, id: string, q: number): void {
   const { L, R } = AIM9;
+  const f = MISSILE_SHAPES[id] ?? MISSILE_SHAPES.aim9b;
   const z = (s: number) => L / 2 - s;
+  const zr = (p: [number, number][]) => p.map(([s, r]): [number, number] => [z(s), r]);
   const seg = q === 1 ? 20 : q === 0 ? 10 : 6;
   if (q === 2) {
-    revolve(t, [[z(0), 0], [z(0.19), R]], { seg, look: MISSILE.guide });
-    revolve(t, [[z(0.19), R], [z(0.62), R]], { seg, look: MISSILE.guide });
+    const full = f.nose[f.nose.length - 1][0];
+    const d = f.dome[f.dome.length - 1];
+    revolve(t, zr([f.dome[0], [d[0], d[1]], [full, R]]), { seg, look: (zz) => (zz > z(d[0]) ? f.glass : f.guide) });
+    revolve(t, [[z(full), R], [z(0.62), R]], { seg, look: f.guide });
     revolve(t, [[z(0.62), R], [z(L), R], [z(L), 0]], { seg, sharp: [1], look: (zz) => (zz < z(L - 0.001) ? NOZZLE : MISSILE.body) });
   } else {
-    // Cam kubbe ve onu tutan çelik halka
-    revolve(t, [[z(0), 0], [z(0.003), 0.011], [z(0.01), 0.02], [z(0.021), 0.0272], [z(0.036), 0.0315]], { seg: q === 1 ? 16 : 8, look: MISSILE.glass });
-    revolve(t, [[z(0.034), 0.034], [z(0.05), 0.0385]], { seg, sharp: [0], look: STEEL });
-    revolve(t, [[z(0.05), 0.0385], [z(0.09), 0.0485], [z(0.13), 0.0562], [z(0.165), 0.0608], [z(0.2), R], [z(0.62), R]], { seg, look: MISSILE.guide });
+    // Cam kubbe (radar güdümlüde radom) ve onu tutan halka, sonra güdüm bölümü
+    revolve(t, zr(f.dome), { seg: q === 1 ? 16 : 8, look: f.glass });
+    revolve(t, zr(f.ring), { seg, sharp: [0], look: id === 'aim9c' ? f.glass : STEEL });
+    revolve(t, zr([...f.nose, [0.62, R]]), { seg, look: f.guide });
     // Bölümler: birleşme çizgileri, sarı harp başlığı bandı, tapanın camları, kahverengi motor bandı, arka halka
     const at: [number, number, Look][] = [
       [0.62, 0.632, MISSILE.seam], [0.632, 0.7, MISSILE.body], [0.7, 0.735, { color: YELLOW, shine: 0.5 }], [0.735, 0.985, MISSILE.body],
@@ -824,23 +883,28 @@ function missile(t: Tris, q: number): void {
     const W = V(0, 0, 1);
     const o = V(0, 0, 0);
     if (q === 2) {
-      plate(t, [[-0.27, z(2.8)], [0.27, z(2.8)], [0.27, z(2.45)], [-0.27, z(2.45)]], o, U, W, 0, MISSILE.wing);
-      plate(t, [[-0.17, z(0.41)], [0.17, z(0.41)], [0.05, z(0.27)], [-0.05, z(0.27)]], o, U, W, 0, MISSILE.canard);
+      const w = f.fin - 0.01;
+      plate(t, [[-w, z(2.8)], [w, z(2.8)], [w, z(2.45)], [-w, z(2.45)]], o, U, W, 0, MISSILE.wing);
+      const all = f.canard.flat();
+      const tip = Math.max(...all.map((p) => p[0])) - 0.015;
+      const back = Math.max(...all.map((p) => p[1])) - 0.02;
+      plate(t, [[-tip, z(back)], [tip, z(back)], [0.05, z(all[0][1])], [-0.05, z(all[0][1])]], o, U, W, 0, f.canardLook);
       continue;
     }
-    // Kumanda kanatçığı: ucu kesik delta, kökünde dönme mili
-    plate(t, [[0.066, z(0.42)], [0.19, z(0.416)], [0.19, z(0.392)], [0.066, z(0.262)]], o, U, W, 0.0065, MISSILE.canard);
+    // Kumanda kanatçığı ve kökünde dönme mili
+    for (const part of f.canard) plate(t, part.map(([r, s]): [number, number] => [r, z(s)]), o, U, W, 0.0065, f.canardLook);
     // Arka kanat: ince sac, hücum kenarı geriye yatık; arka uçta rolleron kapağı ve dışa taşan tırtıklı çark
-    plate(t, [[0.058, z(2.8)], [0.232, z(2.8)], [0.232, z(2.47)], [0.058, z(2.27)]], o, U, W, 0.007, MISSILE.wing);
-    plate(t, [[0.232, z(2.7)], [0.28, z(2.7)], [0.28, z(2.53)], [0.232, z(2.47)]], o, U, W, 0.007, MISSILE.wing);
-    plate(t, [[0.236, z(2.805)], [0.281, z(2.805)], [0.281, z(2.712)], [0.236, z(2.712)]], o, U, W, 0.0125, STEEL);
+    const e = f.fin - 0.28;
+    plate(t, [[0.058, z(2.8)], [0.232 + e, z(2.8)], [0.232 + e, z(2.47 + e)], [0.058, z(2.27)]], o, U, W, 0.007, MISSILE.wing);
+    plate(t, [[0.232 + e, z(2.7)], [0.28 + e, z(2.7)], [0.28 + e, z(2.53 + e)], [0.232 + e, z(2.47 + e)]], o, U, W, 0.007, MISSILE.wing);
+    plate(t, [[0.236 + e, z(2.805)], [0.281 + e, z(2.805)], [0.281 + e, z(2.712)], [0.236 + e, z(2.712)]], o, U, W, 0.0125, STEEL);
     if (q === 1) {
       const nn = V(0, 0, 0).crossVectors(U, W).normalize();
-      const c = U.clone().multiplyScalar(0.259).add(V(0, 0, z(2.716)));
+      const c = U.clone().multiplyScalar(0.259 + e).add(V(0, 0, z(2.716)));
       tube(t, c.clone().addScaledVector(nn, -0.007), c.clone().addScaledVector(nn, 0.007), 0.025, 0.025, 14, METAL);
       tube(t, c.clone().addScaledVector(nn, -0.0105), c.clone().addScaledVector(nn, 0.0105), 0.007, 0.007, 8, STEEL);
       // Kanatçık mili
-      tube(t, U.clone().multiplyScalar(R * 0.96).add(V(0, 0, z(0.362))), U.clone().multiplyScalar(R * 1.16).add(V(0, 0, z(0.362))), 0.016, 0.013, 10, STEEL);
+      tube(t, U.clone().multiplyScalar(R * 0.96).add(V(0, 0, z(f.shaft))), U.clone().multiplyScalar(R * 1.16).add(V(0, 0, z(f.shaft))), 0.016, 0.013, 10, STEEL);
     }
   }
   if (q === 1) {
@@ -966,14 +1030,15 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
   }
 }
 
-const missileGeos: (THREE.BufferGeometry | undefined)[] = [];
-/** Füzenin ortak geometrisi (q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model. */
-export function missileGeometry(q: number): THREE.BufferGeometry {
-  let g = missileGeos[q];
+const missileGeos = new Map<string, THREE.BufferGeometry>();
+/** Türün ortak geometrisi (id: MissileDef.id; q: 1 yakın, 0 Düşük, 2 uzak): askıda ve uçuşta aynı model. */
+export function missileGeometry(id: string, q: number): THREE.BufferGeometry {
+  const key = `${id}|${q}`;
+  let g = missileGeos.get(key);
   if (!g) {
     const t = new Tris();
-    missile(t, q);
-    missileGeos[q] = g = t.geo();
+    missile(t, id, q);
+    missileGeos.set(key, (g = t.geo()));
   }
   return g;
 }

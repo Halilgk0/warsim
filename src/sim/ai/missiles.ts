@@ -1,28 +1,36 @@
-// Isı güdümlü füze taktiği (2026-12-25; AIM-9B dönemi). Uçuşu ve arayıcısı sim/missiles.ts'te.
+// Güdümlü füze taktiği (2026-12-25; türler ve radar güdümü 2026-12-26). Uçuşu ve arayıcısı sim/missiles.ts'te. Pilot takılı füzenin
+// gerçek sınırlarıyla uçar (MissileDef): AIM-9B düz uçan hedefe, 2,5 G'nin altında atılır; soğutulan başlıklı, geniş açılı AIM-9E ve J
+// dönen hedefe ve dönerken de.
 //
-// Saldıran: füze yalnız sıcak egzozu görür, sert dönen hedefi izleyemez. Pilot hedefin arkasına, 1–4 km'ye ve biraz altına yerleşir
-// (egzoz göğün önünde kalsın), burnunu hedefte tutup kulaklığında başlığın tonunu bekler, sonra 2,5 G'nin altında ateşler. Füzesi
-// yoldayken uzaktan izler; bombardıman uçağına ikinciyi hemen arkasından yollar. Hedef sert dönüyorsa ya da 900 m'den yakınsa topla
-// dövüşür (combat.ts). Önünde dost varsa, hedef güneşin yanındaysa atmaz.
+// Isı güdümlü: füze yalnız sıcak egzozu görür. Pilot hedefin arkasına, 1–4 km'ye ve biraz altına yerleşir (egzoz göğün önünde kalsın),
+// burnunu hedefte tutup kulaklığında başlığın tonunu bekler, sonra ateşler. Füzesi yoldayken uzaktan izler; bombardıman uçağına ikinciyi
+// hemen arkasından yollar. Hedef füzenin izleyebileceğinden sert dönüyorsa ya da 900 m'den yakınsa topla dövüşür (combat.ts). Önünde
+// dost varsa, hedef güneşin yanındaysa atmaz.
+//
+// Radar güdümlü (radarRun): karşıdan ve yandan da atılır, ama atan uçak füze vurana dek burnunu hedeften ayıramaz (radarı aydınlatmayı
+// keserse füze kör kalır). Alçaktaki hedefte radar yer yankısına karıştığı için denenmez.
 //
 // Savunan: füzenin dumanını görürse (ya da kol arkadaşı uyarırsa) gazı keser, art yakıcıyı söndürür ve azami G ile füzeye doğru kırar:
-// egzozu saklanır, görüş hattı başlığın izleyebileceğinden (11°/sn) hızlı kayar. Görmeyen pilot düz uçar ve vurulur.
+// egzozu saklanır, görüş hattı başlığın izleyebileceğinden (AIM-9B'de 11°/sn) hızlı kayar. Görmeyen pilot düz uçar ve vurulur.
 
 import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
+import type { MissileDef } from '../aircraft/specs';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
 import type { Brain } from './brain';
-import { irSignal, lockRange, missileRange, sunDirection } from '../missiles';
+import { illumination, irSignal, lockRange, missileRange, sunDirection, type Missile } from '../missiles';
 import { jetClimb } from './intercept';
 import { groundLevel } from '../terrain';
 import { DEG, angleBetween, clamp } from '../../core/math';
 import { L } from '../../i18n';
+import * as dm from '../dmath';
 import { rnd } from '../rng';
 
 export interface IrState {
-  /** Başlığın hedefi kesintisiz gördüğü süre (s): "ton". */
+  /** Başlığın hedefi kesintisiz gördüğü süre (s): "ton"; radar güdümlüde radarın hedefi tuttuğu süre. */
   tone: number;
+  lock: number;
   /** Son atılan füze ve atış anı. */
   shotId: number;
   shotAt: number;
@@ -33,7 +41,7 @@ export interface IrState {
 }
 
 export function newIrState(): IrState {
-  return { tone: 0, shotId: -1, shotAt: -1e9, threat: -1, seenAt: 0, react: 0 };
+  return { tone: 0, lock: 0, shotId: -1, shotAt: -1e9, threat: -1, seenAt: 0, react: 0 };
 }
 
 const _rel = new Vector3();
@@ -54,15 +62,24 @@ function friendAhead(ac: Aircraft, world: World, los: Vector3, R: number): boole
   return false;
 }
 
-/** Bu düşman füzeye uygun duruyor mu: menzilde, kuyruğu bana dönük, sakin uçuyor. Hedef dağıtımı füzeli avcıya önce bunu verir. */
+/** Hedefin dönüşüne dayanma, AIM-9B'ye göre: başlığın takip hızı ve füzenin dönüşü (B 1, E ~1,2, J ~1,7). */
+const agility = (d: MissileDef) => Math.sqrt((d.track / 11) * (d.nMax / 10));
+
+/** Kuyruk açısı eşiği (cos), AIM-9B'nin 45°'lik görüşü için verilen değerden bu füzenin görüşüne ölçeklenir. */
+const astern = (d: MissileDef, cos: number) => dm.cos(dm.acosFast(cos) * (d.aspect / 45));
+
+/** Pilotun nişan alırken çektiği G'nin üst sınırı: füzenin atış sınırı, ama uçağın kendisi de yorulmasın. */
+const shotG = (ac: Aircraft, d: MissileDef) => Math.min(d.launchG, ac.spec.nMax * 0.8);
+
+/** Bu düşman ısı güdümlü füzeye uygun duruyor mu: menzilde, kuyruğu bana dönük, sakin uçuyor. Hedef dağıtımı füzeli avcıya önce bunu verir. */
 export function shotLooksGood(ac: Aircraft, e: Aircraft): boolean {
-  const def = ac.missileDef;
-  if (!def || Math.abs(e.n) > 3) return false;
+  const def = ac.missileOf('ir');
+  if (!def || Math.abs(e.n) > 3 * agility(def)) return false;
   _rel.subVectors(e.pos, ac.pos);
   const R = _rel.length();
   if (R < def.rangeMin || R > missileRange(def, ac.pos.y) * 1.4) return false;
   _los.copy(_rel).divideScalar(R);
-  return e.fwd.dot(_los) > 0.72 && ac.fwd.dot(_los) > 0.5;
+  return e.fwd.dot(_los) > astern(def, 0.72) && ac.fwd.dot(_los) > 0.5;
 }
 
 /** Bu hedefe giden dost füze sayısı: aynı uçağa art arda füze harcanmaz. */
@@ -80,10 +97,12 @@ const toneTime = (ac: Aircraft) => clamp(0.85 / ac.skill, 0.55, 1.7);
  * saniyeliğine burnunu ona çevirir ve füzesini atar. true: bu adımda nişan alıyor.
  */
 export function missileSnap(ac: Aircraft, brain: Brain, world: World, dt: number, cmd: FlyCommand): boolean {
-  const def = ac.missileDef;
+  const def = ac.missileOf('ir');
   if (!def || world.time - brain.ir.shotAt < 3) return false;
   const ir = brain.ir;
-  const far = missileRange(def, ac.pos.y) * 0.9;
+  const far = Math.min(missileRange(def, ac.pos.y) * 0.9, 7000);
+  const quick = agility(def);
+  const side = astern(def, 0.76);
   let best: Aircraft | null = null;
   let bestS = 0;
   for (const e of world.aircraft) {
@@ -93,7 +112,7 @@ export function missileSnap(ac: Aircraft, brain: Brain, world: World, dt: number
     if (R < def.rangeMin || R > far) continue;
     _los.copy(_rel).divideScalar(R);
     const off = angleBetween(ac.fwd, _los);
-    if (off > 24 * DEG || Math.abs(e.n) > 3 || e.fwd.dot(_los) < 0.76 || lockRange(def, irSignal(e, _los, def)) < R) continue;
+    if (off > 24 * DEG || Math.abs(e.n) > 3 * quick || e.fwd.dot(_los) < side || lockRange(def, irSignal(e, _los, def)) < R) continue;
     const s = 2 - off / (24 * DEG) - R / far + (e === brain.target ? 0.6 : 0) - inbound(world, e, ac.team) * 2;
     if (s > bestS) {
       bestS = s;
@@ -106,17 +125,74 @@ export function missileSnap(ac: Aircraft, brain: Brain, world: World, dt: number
   _los.copy(_rel).divideScalar(R);
   if (friendAhead(ac, world, _los, R)) return false;
   const err = angleBetween(ac.fwd, _los);
+  const g = shotG(ac, def);
   cmd.dir.copy(_los);
-  cmd.maxG = def.launchG + 2;
+  cmd.maxG = g + 2;
   cmd.turnGain = 3;
   cmd.speed = null;
   cmd.throttle = 0.9;
   if (err < 4 * DEG) ir.tone += dt;
   brain.status = `${L('Fırsat: füze için nişan alıyor', 'Opportunity: lining up a missile shot')} (${best.callsign}, ${(R / 1000).toFixed(1)} km)`;
-  if (ir.tone > toneTime(ac) && ac.n < def.launchG && err < 2.8 * DEG) {
+  if (ir.tone > toneTime(ac) && ac.n < g && err < 2.8 * DEG) {
     brain.fireMissile = best.id;
+    brain.fireWith = def;
     ir.tone = 0;
     brain.status = `${L('Füze ateşlendi!', 'Missile away!')} ${best.callsign}`;
+  }
+  return true;
+}
+
+/**
+ * Radar güdümlü füzeyle saldırı (AIM-9C). true: pilot radarını hedefte tutuyor (kilit bekliyor ya da yoldaki füzesini yönlendiriyor).
+ * Kuyruktan yaklaşırken ısı güdümlüsü varsa onu yeğler: atıp serbest kalır.
+ */
+function radarRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: number, cmd: FlyCommand, own: Missile | undefined): boolean {
+  const ir = brain.ir;
+  const guiding = !!own && own.def.seeker === 'sarh' && own.targetId === tgt.id;
+  const def = ac.missileOf('sarh');
+  if (!guiding && !def) return false;
+  _rel.subVectors(tgt.pos, ac.pos);
+  const R = Math.max(_rel.length(), 1);
+  _los.copy(_rel).divideScalar(R);
+  const km = `${(R / 1000).toFixed(1)} km`;
+  if (guiding) {
+    // Çok yaklaştıysa çarpışmamak için bırakır
+    if (R < 600) return false;
+    cmd.dir.copy(_los);
+    cmd.maxG = Math.min(ac.spec.nMax, 6);
+    cmd.turnGain = 3;
+    cmd.throttle = 0.8;
+    cmd.speed = null;
+    cmd.afterburner = false;
+    cmd.minAlt = 220;
+    brain.status = `${L('Füzesini radarla yönlendiriyor', 'Guiding its missile by radar')} (${tgt.callsign}, ${km})`;
+    return true;
+  }
+  const tail = tgt.fwd.dot(_los);
+  tgt.velocity(_tv);
+  const closure = ac.speed * ac.fwd.dot(_los) - _tv.dot(_los);
+  // Karşıdan gelen hedefe tam menzil, kaçana beşte ikisi
+  const far = missileRange(def!, Math.min(ac.pos.y, tgt.pos.y)) * (0.4 + 0.3 * (1 - tail));
+  const light = illumination(ac, tgt);
+  if (tail > 0.6 && ac.missileOf('ir')) return false;
+  if (R > far * 1.3 || R < def!.rangeMin + Math.max(0, closure) * 1.6 || light < 0.3 || Math.abs(tgt.n) > 5 || inbound(world, tgt, ac.team) > 0) {
+    ir.lock = Math.max(0, ir.lock - dt * 2);
+    return false;
+  }
+  const err = angleBetween(ac.fwd, _los);
+  cmd.dir.copy(_los);
+  cmd.maxG = shotG(ac, def!) + 1.5;
+  cmd.turnGain = 3;
+  cmd.speed = null;
+  cmd.throttle = 1;
+  cmd.minAlt = 220;
+  if (err < 12 * DEG) ir.lock += dt;
+  brain.status = `${L('Radar kilidi: füze için bekliyor', 'Radar lock: waiting to fire')} (${tgt.callsign}, ${km})`;
+  if (ir.lock > clamp(2 / ac.skill, 1.4, 3) && light > 0.45 && R < far * 0.92 && err < 7 * DEG && ac.n < shotG(ac, def!) && world.time - ir.shotAt > 3 && !friendAhead(ac, world, _los, R)) {
+    brain.fireMissile = tgt.id;
+    brain.fireWith = def;
+    ir.lock = 0;
+    brain.status = `${L('Radar güdümlü füze ateşlendi!', 'Radar-guided missile away!')} ${tgt.callsign}`;
   }
   return true;
 }
@@ -126,11 +202,13 @@ export function missileSnap(ac: Aircraft, brain: Brain, world: World, dt: number
  * brain.fireMissile'a yazılır (world.ts atar).
  */
 export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: number, cmd: FlyCommand): boolean {
-  const def = ac.missileDef;
+  if (tgt.santa) return false;
   const ir = brain.ir;
   const own = ir.shotId >= 0 ? world.missileById(ir.shotId) : undefined;
+  if (radarRun(ac, brain, tgt, world, dt, cmd, own)) return true;
+  const def = ac.missileOf('ir');
   const flying = !!own && own.targetId === tgt.id;
-  if ((!def && !flying) || tgt.santa) return false;
+  if (!def && !flying) return false;
   _rel.subVectors(tgt.pos, ac.pos);
   const R = Math.max(_rel.length(), 1);
   _los.copy(_rel).divideScalar(R);
@@ -149,8 +227,11 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
     cmd.afterburner = false;
     brain.status = `${L('Füzesini izliyor', 'Watching its missile')} (${tgt.callsign})`;
     // Bombardıman uçağına ikinci füze hemen arkasından: tek füzenin düşürme şansı düşük
-    if (def && bomber && own!.t > 1.4 && world.time - ir.shotAt > 1.4 && ac.skill > 0.85 && err < 3 * DEG && ac.n < def.launchG && R > def.rangeMin &&
-      R < missileRange(def, ac.pos.y) * 0.9 && inbound(world, tgt, ac.team) < 2 && !friendAhead(ac, world, _los, R)) brain.fireMissile = tgt.id;
+    if (def && bomber && own!.t > 1.4 && world.time - ir.shotAt > 1.4 && ac.skill > 0.85 && err < 3 * DEG && ac.n < shotG(ac, def) && R > def.rangeMin &&
+      R < missileRange(def, ac.pos.y) * 0.9 && inbound(world, tgt, ac.team) < 2 && !friendAhead(ac, world, _los, R)) {
+      brain.fireMissile = tgt.id;
+      brain.fireWith = def;
+    }
     return true;
   }
   // Hedefe başka bir dostun füzesi gidiyor: sonucu beklenir (füze az)
@@ -158,11 +239,14 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
 
   const low = Math.min(ac.pos.y, tgt.pos.y);
   const far = missileRange(def, low);
-  // Pilotun atış uzaklığı kestirimi: usta erken atmaz, acemi menzilin sınırından atar
-  const open = far * clamp(1.02 - 0.22 * ac.skill, 0.68, 0.95) * (bomber ? 1.1 : 1);
+  const quick = agility(def);
+  const g = shotG(ac, def);
+  // Pilotun atış uzaklığı kestirimi: usta erken atmaz, acemi menzilin sınırından atar. Uzun menzilli füzede de avcıya gözle seçtiği
+  // uzaklıktan atar
+  const open = Math.min(far * clamp(1.02 - 0.22 * ac.skill, 0.68, 0.95), bomber ? 9000 : 6000) * (bomber ? 1.1 : 1);
   const near = def.rangeMin + Math.max(0, closure) * 1.2;
   // Arkasında değilse, çok yakınsa ya da hedef sert dönüyorsa füzeye uygun değil: topla (ya da önce arkasına geçerek) dövüşür
-  const hard = Math.abs(tgt.n) > 3.4 && R < 2600;
+  const hard = Math.abs(tgt.n) > 3.4 * quick && R < 2600;
   if (tail < 0.4 || R < near * 0.85 || R > 12000 || hard) {
     ir.tone = Math.max(0, ir.tone - dt * 2);
     return false;
@@ -170,21 +254,22 @@ export function missileRun(ac: Aircraft, brain: Brain, tgt: Aircraft, world: Wor
   cmd.speed = null;
   cmd.minAlt = 220;
   // Ton 45°'den de gelir ama hedef biraz dönünce kaybolur: usta pilot ~35°'nin içine girmeden atmaz
-  const astern = tail > clamp(0.66 + 0.14 * ac.skill, 0.72, 0.83);
-  const sees = astern && lockRange(def, irSignal(tgt, _los, def)) > R;
+  const sees = tail > astern(def, clamp(0.66 + 0.14 * ac.skill, 0.72, 0.83)) && lockRange(def, irSignal(tgt, _los, def)) > R;
   if (sees && R < open && err < 4 * DEG) {
     // Ton: burun hedefte, yük az; yaklaşma hızı atış penceresini uzatacak kadar
     ir.tone += dt;
     cmd.dir.copy(_los);
     cmd.turnGain = 2.6 + 0.6 * ac.skill;
-    cmd.maxG = def.launchG + 1.5;
+    cmd.maxG = g + 1.5;
     cmd.throttle = clamp(0.75 - (closure - 30) * 0.012, 0.3, 1);
     brain.status = `${L('Füze: başlığın tonunu bekliyor', 'Missile: waiting for the tone')} (${tgt.callsign}, ${(R / 1000).toFixed(1)} km)`;
     const sun = sunDirection(world);
-    const glare = !!sun && sun.dot(_los) > 0.966 && ac.skill > 0.75;
-    if (ir.tone > toneTime(ac) && ac.n < def.launchG && err < 2.8 * DEG && Math.abs(tgt.n) < 2.2 + 1.2 / ac.skill && !glare &&
+    // Güneşin çevresinde aldanma açısının ~2,5 katı pay bırakır
+    const glare = !!sun && sun.dot(_los) > dm.cos(def.sunAngle * 2.5 * DEG) && ac.skill > 0.75;
+    if (ir.tone > toneTime(ac) && ac.n < g && err < 2.8 * DEG && Math.abs(tgt.n) < (2.2 + 1.2 / ac.skill) * quick && !glare &&
       world.time - ir.shotAt > 2.5 && !friendAhead(ac, world, _los, R)) {
       brain.fireMissile = tgt.id;
+      brain.fireWith = def;
       ir.tone = 0;
       brain.status = `${L('Füze ateşlendi!', 'Missile away!')} ${tgt.callsign}`;
     }

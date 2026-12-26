@@ -12,7 +12,7 @@ import { missionOdds } from '../sim/missionResult';
 import type { Game } from '../game';
 import type { Airbase } from '../sim/structures/airbase';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
-import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type Placement } from '../sim/aircraft/specs';
+import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type MissileDef, type Placement } from '../sim/aircraft/specs';
 import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, pylonsOf, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import {
   MISSION_DESCS, MISSION_FIELDS, MISSION_ICONS, MISSION_NAMES, MISSION_ROLES, TASK_SPLIT, defaultFormation, defaultLoadout, defaultPlan, filletPath,
@@ -31,7 +31,7 @@ import { mapPreview, terrainImage, terrainImageCached } from './mapPreview';
 import { REPEATABLE, type HistoryEntry } from '../sim/standing';
 import { $, bar, esc, fmtDur, fmtStamp, nf } from './dom';
 import { pressedIn } from './press';
-import { L } from '../i18n';
+import { L, LOCALE } from '../i18n';
 
 /** Yüzde metni (Türkçede "%40", İngilizcede "40%"). */
 const P = (n: number): string => L(`%${n}`, `${n}%`);
@@ -162,12 +162,54 @@ const ICO = {
 };
 
 /** Uçağın en çok füze taşıyan hazır yükündeki sayı (0: füze taşımaz). */
+const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 const maxMissiles = (spec: AircraftSpec): number => Math.max(0, ...spec.loadouts.map((l) => l.missileCount));
 /** Yükteki füzeler: "4 × AIM-9B". */
 function missileText(l: Loadout): string {
-  if (!l.missileCount) return '—';
-  const p = l.place.find((x) => STORES[x.store]?.kind === 'missile');
-  return `${l.missileCount} × ${esc(p ? STORES[p.store].short : L('füze', 'missiles'))}`;
+  const n = new Map<string, number>();
+  for (const p of l.place) {
+    const s = STORES[p.store];
+    if (s?.kind === 'missile') n.set(s.short, (n.get(s.short) ?? 0) + 1);
+  }
+  if (!l.missileCount || !n.size) return '—';
+  return n.size > 1 ? `${l.missileCount} · ${esc([...n.keys()].join(' + '))}` : `${l.missileCount} × ${esc([...n.keys()][0])}`;
+}
+
+/** Yükteki güdümlü füzelerin nasıl atıldığı, kendi sayılarından (ör. "Isı güdümlü, arkadan · 0,9–4,8 km · en çok 2,5 G"). */
+function missileFacts(l: Loadout): string[] {
+  const seen = new Map<string, MissileDef>();
+  for (const p of l.place) {
+    const d = STORES[p.store]?.missile;
+    if (d) seen.set(d.id, d);
+  }
+  return [...seen.values()].map((d) => {
+    const km = (m: number) => nf1.format(m / 1000);
+    const how = d.seeker === 'sarh' ? L('radar güdümlü, karşıdan da atılır', 'radar-guided, also fired head-on') : L('ısı güdümlü, arkadan atılır', 'heat-seeking, fired from behind');
+    const rule = d.seeker === 'sarh' ? L('vurana dek radar hedefte kalmalı', 'radar must stay on the target until it hits') : L(`atışta en çok ${nf1.format(d.launchG)} G`, `fired at up to ${nf1.format(d.launchG)} G`);
+    return `${d.short}: ${how} · ${km(d.rangeMin)}–${km(d.rangeMax)} km · ${rule}`;
+  });
+}
+
+/**
+ * Aynı işi gören füzeli yüklerden (tankı, bombası, füze sayısı ve güdümü aynı) yalnız açık olanların en iyisi, sıradaki araştırma ve
+ * seçili olan: AIM-9J açılınca AIM-9B ve E'li kartlar listeyi doldurmasın. Serbest yüklemede hepsi takılabilir.
+ */
+function currentLoads(list: Loadout[], has: (id?: string) => boolean, selected: string): Loadout[] {
+  const key = (l: Loadout) => [l.missileCount, l.place.some((p) => STORES[p.store]?.missile?.seeker === 'sarh'), l.tankFuel, l.bombKg, l.rocketCount, !!(l.replaceGuns || l.extraGuns)].join('|');
+  const keep = new Set<Loadout>();
+  for (const k of new Set(list.map(key))) {
+    const g = list.filter((l) => key(l) === k);
+    if (!g[0].missileCount) {
+      g.forEach((l) => keep.add(l));
+      continue;
+    }
+    g.sort((a, b) => a.missileRank - b.missileRank);
+    const open = g.filter((l) => loadoutAllowed(l, has));
+    const next = g.find((l) => !loadoutAllowed(l, has));
+    if (open.length) keep.add(open[open.length - 1]);
+    if (next) keep.add(next);
+  }
+  return list.filter((l) => keep.has(l) || l.id === selected);
 }
 
 export class Planner {
@@ -1235,6 +1277,7 @@ export class Planner {
       ${stats}${pickList}${kitRow}
       <div class="loadbar"><span>${L('Toplam yük', 'Total load')}</span><div class="fuelbar"><i style="width:${pct.toFixed(0)}%" class="${chk.kg > spec.maxLoad ? 'over' : pct > 85 ? 'tight' : ''}"></i></div><b>${nf.format(chk.kg)} / ${nf.format(spec.maxLoad)} kg</b></div>
       <p class="muted small">${esc(this.loadoutEffect(spec, lo))}</p>
+      ${missileFacts(lo).map((x) => `<p class="muted small">${esc(x)}</p>`).join('')}
       ${chk.errors.map((e) => `<p class="warnbox bad">${esc(e)}</p>`).join('')}
       ${chk.missing.length ? `<p class="warnbox">${L('Araştırma gerekli', 'Research required')}: ${esc(chk.missing.map((r) => TECH_BY_ID[r]?.name ?? r).join(', '))}</p>` : ''}
     </div>`;
@@ -1302,7 +1345,7 @@ export class Planner {
     const suggested = this.suggestLoadout(spec, mission);
     const k = escort ? 'e' : 'f';
     const ordAllowed = MISSION_FIELDS[mission].ordnance;
-    const usable = spec.loadouts.filter((l) => ordAllowed || (!l.bombCount && !l.rocketCount));
+    const usable = currentLoads(spec.loadouts.filter((l) => ordAllowed || (!l.bombCount && !l.rocketCount)), this.has, pk.loadoutId);
     const strikeOf = (l: Loadout) => l.bombKg + l.rocketCount * 30;
     const maxStrike = Math.max(1, ...usable.map(strikeOf));
     const irMax = Math.max(0, ...usable.map((l) => l.missileCount));
@@ -1329,6 +1372,7 @@ export class Planner {
       return `<button class="lcard2 ${l.id === pk.loadoutId ? 'active' : ''} ${ok ? '' : 'locked'}" data-act="${ok ? `${k}load` : 'openres'}" data-spec="${spec.id}" data-v="${l.id}">
         <div class="lc-h"><span class="licons">${t.icons}</span><b>${esc(l.name)}</b>${l.id === suggested ? `<em>${L('önerilen', 'suggested')}</em>` : ''}${ok ? `<span class="lc-i">${impact}</span>` : ''}</div>
         ${t.text && t.text.replace(/\s·\s/g, ' + ') !== l.name ? `<small class="lc-t">${esc(t.text)}</small>` : ''}
+        ${missileFacts(l).map((x) => `<small class="lc-t">${esc(x)}</small>`).join('')}
         ${ok ? `<div class="lbars">
           ${ordAllowed || !irMax ? bar(L('Bomba/roket', 'Bombs/rockets'), strike / maxStrike, strike ? `${nf.format(l.bombKg)} kg${l.rocketCount ? ` · ${l.rocketCount} ${L('roket', 'rockets')}` : ''}` : '—', 'hit') : ''}
           ${irMax ? bar(L('Füze', 'Missiles'), l.missileCount / irMax, missileText(l), 'hit') : ''}

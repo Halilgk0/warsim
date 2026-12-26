@@ -14,7 +14,7 @@ Kurulum: bu klasörde `npm i @huggingface/transformers@3`; modeller `model/Xenov
 Oyunun içinde nasıl duyulduğu (2026-12-26; ses tek başına değil, karışımın içinde değerlendirilir):
 
 - `sayfa.cjs <port> <uçak> <çıktı.webm> "<sahne düğmesi>" <bekle sn> '<olaylar>'`: çalışan `?jetler` sayfasının gerçek çıkışını kaydeder,
-  o anki motor, art yakıcı ve rüzgâr kazançlarını yazar.
+  o anki motor, art yakıcı ve rüzgâr kazançlarını yazar. Olaylar: `fuze` (çeşit), `ab` (aç, kapat), `infilak` (kameradan uzaklık, m), `dokum`, `bitir`.
 - `sahne.cjs is.json`: aynı karışımı saniyeler içinde sayfasız çizer (döngüler, atışlar, motorun geri çekilmesi). Tarif aramak için.
 - `harita.mjs --ornek=dosya@an,an,… [--goster] dosya@an …`: her bandın atıştan önceki motorun kaç dB üstüne çıktığı ve örneğe uzaklığı.
 - `acilis.mjs dosya@an@etiket …`: art yakıcı gibi açılan seslerin bantlara göre yükseliş eğrisi.

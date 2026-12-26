@@ -586,6 +586,9 @@ export class Hangar {
       [L('Seyir', 'Cruise'), `${nf.format(spec.cruiseSpeed * 3.6)} km/${KMH} · ${nf.format(spec.cruiseAlt)} m`],
       [L('Dayanıklılık / menzil', 'Endurance / range'), `${nf.format(spec.fuelMinutes)} ${L('dk', 'min')} · ~${nf.format((spec.cruiseSpeed * spec.fuelMinutes * 60) / 1000)} km`],
       [L('Kütle (boş / yakıt)', 'Mass (empty / fuel)'), `${nf.format(spec.massEmpty)} kg / ${nf.format(spec.fuelKg)} kg`],
+      ...(spec.radar ? [[L('Radar', 'Radar'), `${spec.radar.name} · ${spec.radar.ranging
+        ? L(`nişangâha uzaklık verir (${nf1.format(spec.radar.track / 1000)} km)`, `gives the gunsight the range (${nf1.format(spec.radar.track / 1000)} km)`)
+        : L(`avcıyı ~${nf.format(spec.radar.track / 1000)} km’den izler`, `tracks a fighter from ~${nf.format(spec.radar.track / 1000)} km`)}`] as [string, string]] : []),
       [L('Mürettebat / zırh', 'Crew / armour'), `${spec.crew} · ${spec.armor > 0.5 ? L('ağır zırh', 'heavy armour') : spec.armor > 0.12 ? L('hafif zırh', 'light armour') : L('zırh yok', 'no armour')}`],
       [L('Üretim', 'Production'), `${spec.buildTime} ${SN} · ${research}`],
     ];

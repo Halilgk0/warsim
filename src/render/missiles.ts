@@ -1,7 +1,7 @@
 // Güdümlü füzelerin uçuşu (2026-12-25): gövde (storeModels.ts missileGeometry; raydakiyle aynı model), katı yakıtlı motorun alevi
 // (nozzle.ts FlameJet, füze çeşidi) ve arkasında kalan duman.
 //
-// Duman topak topak değil, kameraya dönük tek şerit: motor yandığı sürece (2,2 sn, ~1 km) yol boyunca nokta bırakılır. Şerit hacimli
+// Duman topak topak değil, kameraya dönük tek şerit: motor yandığı sürece (AIM-9B 2,2 sn, ~1 km) yol boyunca nokta bırakılır. Şerit hacimli
 // görünür: enine kesiti silindir gibi güneşle aydınlanır, kenarını ve içini gürültü yırtar; yaşlandıkça genişler, kıvrılır, rüzgârla
 // kayar ve seyrelip kaybolur. Uzaktan da okunsun diye ekranda bir pikselden ince olmaz.
 
@@ -13,7 +13,7 @@ import { NOISE3, noiseU } from './noiseTex';
 import { skinFlash } from './skin';
 import { AIM9, missileGeometry } from './storeModels';
 
-/** Şeridin noktaları arası (m), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
+/** Şeridin noktaları arası (m; uzun yanan motorda açılır), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
 const GAP = 11;
 const LIFE = 15;
 const TRAILS = 20;
@@ -32,7 +32,15 @@ interface Trail {
   live: boolean;
   tip: THREE.Vector3;
   seed: number;
+  /** Noktaları arası (m). */
+  gap: number;
+  /** Önündeki bulutun geçirdiği ışık, her VEIL noktada bir (−1: daha sorulmadı) ve sıradaki yenilenecek. */
+  veil: Float32Array;
+  turn: number;
 }
+
+/** İz boyunca bulutun sorulduğu noktaların arası. */
+const VEIL = 8;
 
 const _d = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -123,12 +131,12 @@ class SmokeRibbons {
     this.geo.setDrawRange(0, 0);
   }
 
-  /** Motoru yanan füzenin arkası bu karede burada. */
-  feed(id: number, p: THREE.Vector3, time: number): void {
+  /** Motoru yanan füzenin arkası bu karede burada; burn: motorun yanma süresi (s; iz yetsin diye noktaların arası ona göre). */
+  feed(id: number, p: THREE.Vector3, time: number, burn: number): void {
     let t = this.trails.find((x) => x.id === id);
     if (!t) {
       if (this.trails.length >= TRAILS) this.trails.shift();
-      t = { id, pos: new Float32Array(PTS * 3), t: new Float32Array(PTS), s: new Float32Array(PTS), w: new Float32Array(PTS * 3), n: 0, live: true, tip: p.clone(), seed: (id * 37.31) % 97 };
+      t = { id, pos: new Float32Array(PTS * 3), t: new Float32Array(PTS), s: new Float32Array(PTS), w: new Float32Array(PTS * 3), n: 0, live: true, tip: p.clone(), seed: (id * 37.31) % 97, gap: Math.max(GAP, burn * 4.6), veil: new Float32Array(Math.ceil(PTS / VEIL) + 2).fill(-1), turn: 0 };
       this.trails.push(t);
       this.push(t, p, time);
     }
@@ -137,9 +145,9 @@ class SmokeRibbons {
     const j = t.n - 1;
     _a.set(t.pos[j * 3], t.pos[j * 3 + 1], t.pos[j * 3 + 2]);
     const d = _a.distanceTo(p);
-    const k = Math.floor(d / GAP);
+    const k = Math.floor(d / t.gap);
     const t0 = t.t[j];
-    for (let i = 1; i <= Math.min(k, 40); i++) this.push(t, _c.lerpVectors(_a, p, (i * GAP) / d), t0 + ((time - t0) * i * GAP) / d);
+    for (let i = 1; i <= Math.min(k, 40); i++) this.push(t, _c.lerpVectors(_a, p, (i * t.gap) / d), t0 + ((time - t0) * i * t.gap) / d);
     t.tip.copy(p);
   }
 
@@ -148,7 +156,7 @@ class SmokeRibbons {
     const i = t.n++;
     t.pos.set([p.x, p.y, p.z], i * 3);
     t.t[i] = time;
-    t.s[i] = i ? t.s[i - 1] + GAP : t.seed;
+    t.s[i] = i ? t.s[i - 1] + t.gap : t.seed;
     // Görsel rastgelelik: noktadan (iz her cihazda aynı kalsın diye değil, her karede aynı kalsın diye)
     const h = (k: number) => {
       const x = Math.sin((t.seed + i * 7.13 + k * 3.1) * 12.9898) * 43758.5453;
@@ -185,17 +193,19 @@ class SmokeRibbons {
       const tipD = t.tip.distanceTo(_p.set(t.pos[(t.n - 1) * 3], t.pos[(t.n - 1) * 3 + 1], t.pos[(t.n - 1) * 3 + 2]));
       const end = t.live ? t.s[t.n - 1] + tipD : 1e4;
       const base = v;
-      // Önündeki bulut her birkaç noktada bir sorulur, arası doğrusal
-      const step = t.tip.distanceToSquared(cp) > 3000 * 3000 ? 24 : 8;
-      let v0 = 1;
-      let v1 = 1;
+      // Önündeki bulut her birkaç noktada bir, sırayla sorulur (karede onda biri), arası doğrusal: hepsi her karede sorulunca birkaç
+      // iz telefonda milisaniyeler tutuyordu
+      const nodes = Math.ceil((count - 1) / VEIL) + 1;
+      const due = Math.ceil(nodes / 10);
+      for (let k = 0; k < nodes; k++) {
+        if (t.veil[k] >= 0 && (k - t.turn + nodes) % nodes >= due) continue;
+        at(Math.min(count - 1, k * VEIL), _c);
+        t.veil[k] = veil(_c);
+      }
+      t.turn = (t.turn + due) % nodes;
       for (let j = 0; j < count; j++) {
-        if (j % step === 0) {
-          at(j, _c);
-          v0 = j ? v1 : veil(_c);
-          at(Math.min(count - 1, j + step), _c);
-          v1 = veil(_c);
-        }
+        const a = Math.min((j / VEIL) | 0, nodes - 2);
+        const seen = t.veil[a] + ((t.veil[a + 1] - t.veil[a]) * (j - a * VEIL)) / Math.min(VEIL, count - 1 - a * VEIL);
         const age = at(j, _c);
         at(Math.max(0, j - 1), _a);
         at(Math.min(count - 1, j + 1), _b);
@@ -207,7 +217,7 @@ class SmokeRibbons {
         // Alevin ucunda hemen açılır (atan uçağın yanından geçen duman daha 0,1 sn'liktir ve gövdesi kadar kalındır), sonra yavaş genişler
         let hw = (0.18 + 0.46 * (1 - Math.exp(-age * 45)) + 0.54 * (1 - Math.exp(-age * 4)) + age * 0.155) * fat;
         // 2026-12-26 kullanıcı: "fazla opak ve fazla, azıcık kısılabilir": 0,96 → 0,78, ömür 17 → 15 sn, en %8 dar
-        let k = 0.78 * (1 - THREE.MathUtils.smoothstep(age, life * 0.25, life)) * (1 / (1 + age * 0.07)) * (v0 + ((v1 - v0) * (j % step)) / step);
+        let k = 0.78 * (1 - THREE.MathUtils.smoothstep(age, life * 0.25, life)) * (1 / (1 + age * 0.07)) * seen;
         // Rayın arkasında birden başlamaz
         if (j === 0) k = 0;
         const min = dist * pxAngle * 0.8;
@@ -320,23 +330,33 @@ class Glints {
 /** Havadaki füzeler. */
 export class MissileViews {
   readonly group = new THREE.Group();
-  private readonly bodies: THREE.InstancedMesh;
-  private readonly far: THREE.InstancedMesh;
+  /** Tür başına yakın ve uzak gövdeler (ilk atışta kurulur). */
+  private readonly bodies = new Map<string, { near: THREE.InstancedMesh; far: THREE.InstancedMesh; n: number; f: number }>();
+  private readonly mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.5, side: THREE.DoubleSide });
   private readonly jets: FlameJet[] = [];
   private readonly smoke = new SmokeRibbons();
   private readonly glints = new Glints();
 
   constructor(private readonly max = 64) {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.5, side: THREE.DoubleSide });
-    this.bodies = new THREE.InstancedMesh(missileGeometry(1), mat, max);
-    this.far = new THREE.InstancedMesh(missileGeometry(2), mat, max);
-    for (const m of [this.bodies, this.far]) {
-      m.count = 0;
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.group.add(m);
-    }
+    // İlk tür baştan: gölgelendirici açılışta derlenir (GameRenderer.warm)
+    this.bodyOf('aim9b');
     this.group.add(this.smoke.mesh, this.glints.points);
+  }
+
+  private bodyOf(id: string) {
+    let b = this.bodies.get(id);
+    if (!b) {
+      const make = (q: number) => {
+        const m = new THREE.InstancedMesh(missileGeometry(id, q), this.mat, this.max);
+        m.count = 0;
+        m.frustumCulled = false;
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.group.add(m);
+        return m;
+      };
+      this.bodies.set(id, (b = { near: make(1), far: make(2), n: 0, f: 0 }));
+    }
+    return b;
   }
 
   clear(): void {
@@ -344,15 +364,15 @@ export class MissileViews {
     this.glints.begin();
     this.glints.end();
     skinFlash.skFl.value.w = 0;
-    this.bodies.count = this.far.count = 0;
+    for (const b of this.bodies.values()) b.near.count = b.far.count = 0;
     for (const j of this.jets) j.hide();
   }
 
   /** persist: kalitenin duman ömrü payı; steps: alevin adım sınırı; alpha: simülasyon adımının ara değeri; pxAngle: bir pikselin açısı (radyan). */
   update(list: readonly Missile[], cam: THREE.Camera, time: number, alpha: number, o: { ms: number; vis: number; atmo: Atmosphere; pxAngle: number; pxRatio: number; steps: number; bloom: boolean; persist: number; effects: boolean; veil: (p: THREE.Vector3) => number }): void {
-    let near = 0;
-    let far = 0;
+    let drawn = 0;
     let jet = 0;
+    for (const b of this.bodies.values()) b.n = b.f = 0;
     this.glints.begin();
     // Gövde uçaklarla aynı büyütmede: uçağının yanında oyuncak ya da kütük gibi durmasın
     const sc = Math.max(o.ms, 1);
@@ -360,18 +380,19 @@ export class MissileViews {
     const fl = skinFlash.skFl.value.set(0, 0, 0, 0);
     let young = 1.2;
     for (const m of list) {
-      if (near + far >= this.max) break;
+      if (drawn++ >= this.max) break;
       _p.lerpVectors(m.prev, m.pos, alpha);
       _q.setFromUnitVectors(_z, m.axis);
       _m.compose(_p, _q, _one.setScalar(sc));
       const dist = _p.distanceTo(cam.position);
       const px = (AIM9.L * sc) / Math.max(dist * o.pxAngle, 1e-6);
-      if (px > 60) this.bodies.setMatrixAt(near++, _m);
-      else this.far.setMatrixAt(far++, _m);
+      const b = this.bodyOf(m.def.id);
+      if (px > 60) b.near.setMatrixAt(b.n++, _m);
+      else b.far.setMatrixAt(b.f++, _m);
       if (m.burn <= 0) continue;
       const tail = _tail.copy(_p).addScaledVector(m.axis, (-AIM9.L / 2) * sc);
       // Duman alevin içinden değil, ucuna yakın yerden başlar
-      if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time);
+      if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time, m.def.burn);
       const f = Math.min(1, m.t * 14) * Math.min(1, m.burn * 5 + 0.15);
       // Öndeki bulut alevi ve parıltıyı örter, arkadaki örtmez
       const veil = o.veil(tail);
@@ -404,7 +425,7 @@ export class MissileViews {
     }
     this.glints.end();
     for (let i = jet; i < this.jets.length; i++) this.jets[i].hide();
-    for (const [mesh, n] of [[this.bodies, near], [this.far, far]] as const) {
+    for (const b of this.bodies.values()) for (const [mesh, n] of [[b.near, b.n], [b.far, b.f]] as const) {
       mesh.count = n;
       if (n) mesh.instanceMatrix.needsUpdate = true;
     }

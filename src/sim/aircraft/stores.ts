@@ -90,6 +90,8 @@ export interface StoreDef {
   drag: number;
   /** Kullanabilen ülke aileleri (yoksa hepsi). */
   families?: Family[];
+  /** Yalnız bu uçaklara takılır (güdümlü füzede hep verilir: gerçekte o füzeyle uçanlar). */
+  carriers?: string[];
   /** Yalnız bu askı türlerine takılır. */
   mounts?: HardpointKind[];
   requires?: string[];
@@ -161,20 +163,66 @@ export const ROCKETS: Record<string, RocketDef> = {
 };
 
 /**
- * AIM-9B Sidewinder (designation-systems.net; Wikipedia; Purdue "Sidewinder" motor sayfası). Soğutmasız kurşun sülfür arayıcı yalnız sıcak
- * egzozu görür: hedefin arka yarı küresi. Görüş alanı 4°, takip hızı 11°/sn, dönüş sınırı ~25°. Thiokol Mk 17 motoru 17,8 kN ile 2,2 sn yanar;
- * uçak hızının üstüne ~Mach 1,7 ekler, sonra süzülür. 4,5 kg'lık parça tesirli harp başlığı, ~9 m yakınlık tapası. 0,9–4,8 km.
+ * Havadan havaya güdümlü füzeler: bombalar gibi tek katalog. Uçağa göre değişen sayı yok; hangi uçağın hangisini taşıdığı STORES'taki
+ * `carriers`. Radar güdümlünün isabeti ayrıca atan uçağın radarına bağlıdır (radars.ts).
+ *
+ * Kaynaklar: designation-systems.net (AIM-9), F-100D el kitabı (Sidewinder türleri), Wikipedia, hushkit.net (F-8 ve AIM-9C). Kaynağın
+ * vermediği uçuş sayıları (cdA, sense, aldanma payları) füzenin belgelenen menzili ve isabetiyle tutacak biçimde seçildi.
+ *
+ *  - AIM-9B (1956): soğutmasız kurşun sülfür arayıcı yalnız sıcak egzozu görür. Görüş alanı 4°, takip 11°/sn, dönüş sınırı 25°. Thiokol
+ *    Mk 17 motoru 17,8 kN ile 2,2 sn yanar, uçak hızının üstüne ~Mach 1,7 ekler. 4,5 kg parça tesirli başlık, atışta en çok ~2 G. 0,9–4,8 km.
+ *  - AIM-9E (Hava Kuvvetleri, 1967): B'nin gövdesi, uzun konik burunda elektrikle (Peltier) soğutulan arayıcı: 16,5°/sn, 40°, 2,5° görüş; 7,33
+ *    G'ye dek atılır. Motor ve başlık aynı.
+ *  - AIM-9J (Hava Kuvvetleri, 1972): E'nin ardılı. Kare uçlu çift delta kanatçıklar dönüşü iki katına çıkarır, güdümün gücü 40 sn yeter, 0,3
+ *    sn'de dönmeye başlar.
+ *  - AIM-9D (Donanma, 1965): azotla soğutulan arayıcı (2,5°, 12°/sn), 5 sn yanan Hercules Mk 36 motoru (12,8 kN), 11 kg'lık sürekli çubuk başlık.
+ *  - AIM-9C (Donanma, 1965): D'nin gövdesinde yarı etkin radar arayıcı; yalnız Crusader'da. Karşıdan da atılır: 3.000 m'de ~6 mil. Kütlesi yaklaşık.
  */
-export const AIM9B: MissileDef = {
-  name: 'AIM-9B Sidewinder', short: 'AIM-9B', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
-  mass: 70, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
-  fov: 4, gimbal: 25, track: 11, aspect: 45, rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
-  fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5,
-};
+export const MISSILES = {
+  aim9b: {
+    id: 'aim9b', name: 'AIM-9B Sidewinder', short: 'AIM-9B', seeker: 'ir', length: 2.83, dia: 0.127, span: 0.56,
+    mass: 70, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
+    fov: 4, gimbal: 25, track: 11, aspect: 45, sense: 7200, sunAngle: 6, sunRate: 0.9, groundRate: 0.16,
+    rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
+    fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5, dud: 0.14, rank: 1,
+  },
+  aim9e: {
+    id: 'aim9e', name: 'AIM-9E Sidewinder', short: 'AIM-9E', seeker: 'ir', length: 3, dia: 0.127, span: 0.56,
+    mass: 74, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0089, nMax: 10,
+    fov: 2.5, gimbal: 40, track: 16.5, aspect: 52, sense: 10500, sunAngle: 4, sunRate: 0.6, groundRate: 0.1,
+    rangeMin: 900, rangeMax: 4800, navGain: 3.3, guideDelay: 0.5, life: 20,
+    fuse: 9, blastRadius: 11, damage: 34, launchG: 7.3, dud: 0.13, rank: 2,
+  },
+  aim9j: {
+    id: 'aim9j', name: 'AIM-9J Sidewinder', short: 'AIM-9J', seeker: 'ir', length: 3.05, dia: 0.127, span: 0.58,
+    mass: 77, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0092, nMax: 19,
+    fov: 2.5, gimbal: 40, track: 16.5, aspect: 55, sense: 11500, sunAngle: 4, sunRate: 0.5, groundRate: 0.08,
+    rangeMin: 800, rangeMax: 7500, navGain: 3.6, guideDelay: 0.3, life: 40,
+    fuse: 9, blastRadius: 11, damage: 34, launchG: 7.3, dud: 0.1, rank: 4,
+  },
+  aim9d: {
+    id: 'aim9d', name: 'AIM-9D Sidewinder', short: 'AIM-9D', seeker: 'ir', length: 2.87, dia: 0.127, span: 0.63,
+    mass: 88, propellant: 27.2, thrust: 12800, burn: 5, cdA: 0.0094, nMax: 15,
+    fov: 2.5, gimbal: 40, track: 12, aspect: 55, sense: 15000, sunAngle: 3.5, sunRate: 0.5, groundRate: 0.08,
+    rangeMin: 900, rangeMax: 11000, navGain: 3.4, guideDelay: 0.5, life: 60,
+    fuse: 8, blastRadius: 9.5, damage: 62, rod: true, launchG: 4, dud: 0.12, rank: 3,
+  },
+  aim9c: {
+    id: 'aim9c', name: 'AIM-9C Sidewinder', short: 'AIM-9C', seeker: 'sarh', length: 2.87, dia: 0.127, span: 0.63,
+    mass: 95, propellant: 27.2, thrust: 12800, burn: 5, cdA: 0.0104, nMax: 15,
+    fov: 12, gimbal: 40, track: 12, aspect: 180, sense: 0, sunAngle: 0, sunRate: 0, groundRate: 0,
+    rangeMin: 1600, rangeMax: 17000, navGain: 3.4, guideDelay: 0.5, life: 60,
+    fuse: 8, blastRadius: 9.5, damage: 62, rod: true, launchG: 4, dud: 0.14, rank: 2.5,
+  },
+} as const satisfies Record<string, MissileDef>;
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
 const bomb = (id: string, name: string, short: string, def: BombDef, families: Family[], requires?: string[]): StoreDef => ({
   id, name, short, kind: 'bomb', mass: def.mass, drag: bombDrag(def.mass), families, bomb: def, requires,
+});
+/** Güdümlü füze: askıya takılan ad, ağırlık ve sürükleme tanımından; carriers: gerçekte taşıyan uçaklar. */
+const missile = (def: MissileDef, carriers: string[], requires: string): StoreDef => ({
+  id: def.id, name: def.name, short: def.short, kind: 'missile', mass: def.mass, drag: 0.012 * (def.span / 0.56), families: ['us'], carriers, missile: def, requires: [requires],
 });
 const tank = (id: string, name: string, fuel: number, empty: number, drag: number, requires: string[], mounts?: HardpointKind[]): StoreDef => ({
   id, name, short: name, kind: 'tank', mass: fuel + empty, drag, fuelKg: fuel, requires, mounts,
@@ -216,7 +264,11 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
   // Havadan havaya füzeler
-  { id: 'aim9b', name: 'AIM-9B Sidewinder', short: 'AIM-9B', kind: 'missile', mass: AIM9B.mass, drag: 0.012, families: ['us'], missile: AIM9B, requires: ['j2_ir'] },
+  missile(MISSILES.aim9b, ['f100d', 'f8u2', 'a4b'], 'j2_ir'),
+  missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
+  missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
+  missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
+  missile(MISSILES.aim9c, ['f8u2'], 'us_aim9c'),
   // Atılabilir yakıt tankları
   tank('tank150', 'Küçük tank (200 L)', 150, 22, 0.035, ['drop_tanks']),
   tank('tank220', 'Orta tank (300 L)', 220, 28, 0.04, ['drop_tanks']),
@@ -279,7 +331,7 @@ const hp = (id: string, name: string, kind: HardpointKind, pylons: number, maxN:
 const C = (cap: number, accepts: StoreKind[], maxN = 1, o: Partial<Hardpoint> = {}) => hp('c', 'Gövde altı', 'center', 1, maxN, cap, accepts, o);
 const W = (cap: number, accepts: StoreKind[], maxN = 1, o: Partial<Hardpoint> = {}) => hp('w', 'Kanat altı', 'wing', 2, maxN, cap, accepts, { at: 0.36, ...o });
 const R = (maxN: number, o: Partial<Hardpoint> = {}) => hp('r', 'Roket rayları', 'rail', 2, maxN, 400, ['rocket'], { at: 0.62, ...o });
-const P = (h: string, store: string, n = 1): Placement => ({ hp: h, store, n });
+const P = (h: string, store: string, n = 1, side?: 1 | -1): Placement => (side ? { hp: h, store, n, side } : { hp: h, store, n });
 
 export const STORE_TABLE: Record<string, AircraftStores> = {
   // ---------------------------------------------------------- avcılar
@@ -375,7 +427,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'rk', name: '8 × HVAR + iki dış tank', place: [P('r', 'hvar', 4), P('w', 'tank890')] },
     ],
   },
-  // F-100D: iç askılarda ikişer Sidewinder (çift ray), ortada tank ya da bomba, dışta bomba (7.040 lb)
+  // F-100D: iç askılarda ikişer Sidewinder (Type IX çift ray; B, E ve J), ortada tank ya da bomba, dışta bomba (7.040 lb)
   f100d: {
     maxLoad: 3190,
     hardpoints: [
@@ -386,17 +438,23 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('i', 'aim9b', 2)] },
       { id: 'aim9t', name: '4 × AIM-9B + iki dış tank', place: [P('i', 'aim9b', 2), P('w', 'tank890')] },
+      { id: 'aim9e', name: '4 × AIM-9E', place: [P('i', 'aim9e', 2)] },
+      { id: 'aim9et', name: '4 × AIM-9E + iki dış tank', place: [P('i', 'aim9e', 2), P('w', 'tank890')] },
+      { id: 'aim9j', name: '4 × AIM-9J', place: [P('i', 'aim9j', 2)] },
+      { id: 'aim9jt', name: '4 × AIM-9J + iki dış tank', place: [P('i', 'aim9j', 2), P('w', 'tank890')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
       { id: 'fb4', name: '4 × 1000 lb + iki dış tank', place: [P('i', 'lb1000'), P('o', 'lb1000'), P('w', 'tank890')] },
     ],
   },
-  // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu)
+  // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu); B, D ve radar güdümlü C
   f8u2: {
     maxLoad: 400,
-    hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 180, ['missile'], { at: 0.2, spots: [[-1.06, 0.39, 3.22], [1.06, 0.39, 3.22], [-1.06, -0.25, 2.78], [1.06, -0.25, 2.78]] })],
+    hardpoints: [hp('k', 'Gövde yanı rayları', 'cheek', 2, 2, 200, ['missile'], { at: 0.2, spots: [[-1.06, 0.39, 3.22], [1.06, 0.39, 3.22], [-1.06, -0.25, 2.78], [1.06, -0.25, 2.78]] })],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('k', 'aim9b', 2)] },
       { id: 'aim9x2', name: '2 × AIM-9B', place: [P('k', 'aim9b')] },
+      { id: 'aim9d', name: '4 × AIM-9D', place: [P('k', 'aim9d', 2)] },
+      { id: 'aim9dc', name: '2 × AIM-9D + 2 × AIM-9C', place: [P('k', 'aim9d', 2, 1), P('k', 'aim9c', 2, -1)] },
     ],
   },
   // A-4B: gövde altı 3.500 lb, kanat altları 1.200 lb (dolu 300 galonluk tank da taşırdı); Sidewinder kanat askılarında
@@ -1154,6 +1212,7 @@ export function fits(spec: AircraftSpec, h: Hardpoint, s: StoreDef): boolean {
   if (s.mounts && !s.mounts.includes(h.kind)) return false;
   if (!s.mounts && h.kind === 'tip') return false;
   if (s.families && !s.families.includes(spec.family)) return false;
+  if (s.carriers && !s.carriers.includes(spec.id)) return false;
   return (h.heavyCap ?? h.cap) >= s.mass;
 }
 
@@ -1203,6 +1262,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
   let maxBombKg = 0;
   let rocketCount = 0;
   let missileCount = 0;
+  let missileRank = 0;
   let tankFuel = 0;
   let mass = 0;
   let drag = 0;
@@ -1225,7 +1285,10 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
       bombKg += s.mass * total;
       maxBombKg = Math.max(maxBombKg, s.mass);
     } else if (s.kind === 'rocket') rocketCount += total;
-    else if (s.kind === 'missile') missileCount += total;
+    else if (s.kind === 'missile') {
+      missileCount += total;
+      missileRank += total * (s.missile?.rank ?? 0);
+    }
     else if (s.kind === 'tank') tankFuel += (s.fuelKg ?? 0) * total;
     else if (s.kind === 'gunpod' && s.gun) {
       // Her gondol kendi askısında: iki yana dönüşümlü
@@ -1233,7 +1296,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
     }
   }
   return {
-    id, name: storeName(name), place: clean, replaceGuns, reqs: [...reqs], bombCount, bombKg, maxBombKg, rocketCount, missileCount, tankFuel,
+    id, name: storeName(name), place: clean, replaceGuns, reqs: [...reqs], bombCount, bombKg, maxBombKg, rocketCount, missileCount, missileRank, tankFuel,
     extraGuns: extraGuns.length ? extraGuns : undefined, mass, drag,
   };
 }

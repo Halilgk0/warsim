@@ -414,7 +414,7 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
   if (!ac.guns.length) return;
   const cs = brain.combat;
   cs.phaseTime += dt;
-  // Güdümlü füzesi olan avcı uygun hedefe önce füzeyle saldırır (geçişten sonra uzaklaşırken değil)
+  // Güdümlü füzesi olan avcı uygun hedefe önce füzeyle saldırır (geçişten sonra uzaklaşırken değil; yoldaki füzesini hep izler)
   if ((cs.phase === 'attack' || brain.ir.shotId >= 0) && missileRun(ac, brain, tgt, world, dt, cmd)) {
     cs.phaseTime = Math.min(cs.phaseTime, 2);
     return;
