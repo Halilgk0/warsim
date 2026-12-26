@@ -265,6 +265,9 @@ STYLES.update({
     # A-4B
     'a4': dict(scheme='plain', top=0xBDBCB2, under=0xE4E4DE, demarc=-0.1, spec=0.5, frame=99, spars=(), rib=99, ozel='a4'),
     #
+    # F-104A
+    'f104': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104', chip=False),
+    #
     # F-100D
     'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100', chip=False),
     #
@@ -283,6 +286,7 @@ STYLES.update({
 for _k in ('me262', 'he162', 'ar234', 'meteor', 'meteor8', 'vampire', 'canberra', 'sabre', 'f84', 'p80', 'il28', 'ar234c', 'b57b', 'tu14', 'kikka', 'su9', 'mig9', 'attacker',
            'f9f', 'f84f', 'a4', 'f100', 'f8u'):
     STYLES[_k]['jet'] = True
+STYLES['f104']['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
 # F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici
 STYLES['sabre40'] = STYLES['sabre']
@@ -392,6 +396,14 @@ META_FIX = {
             [4.73, 0.62, 0.3, -1.08, -0.36], [3.53, 0.5, 0.18, -1.02, -0.38], [2.43, 0.36, 0.04, -0.9, -0.4], [1.53, 0.18, -0.1, -0.68, -0.38], [1.03, 0.04, -0.2, -0.45, -0.34]],
         pods=[dict(x=3.05, dy=0, dz=0), dict(x=6.55, dy=0.32, dz=-0.54)], nacX=3.05),
 }
+# F-104A: gövde kesitleri işlevlerden (models.ts f104 StaHull; geo_al okuyamaz). Bölgeleri ozel_f104.py ayırır
+META_FIX['f104'] = dict(
+    hull=[[9.262, 0.041, -0.047, -0.123, -0.085], [8.5, 0.203, 0.136, -0.255, -0.06], [7.5, 0.381, 0.337, -0.373, -0.018], [7.0, 0.454, 0.434, -0.431, 0.0015], [6.5, 0.515, 0.53, -0.479, 0.022],
+          [6.0, 0.563, 0.622, -0.515, 0.04], [5.5, 0.598, 0.7, -0.541, 0.055], [5.0, 0.612, 0.765, -0.562, 0.066], [4.0, 0.612, 0.795, -0.59, 0.09], [3.0, 0.612, 0.812, -0.59, 0.1],
+          [2.56, 0.6, 0.815, -0.59, 0.1], [2.36, 1.04, 0.815, -0.59, 0.1275], [1.75, 1.081, 0.815, -0.59, 0.153], [1.0, 1.068, 0.815, -0.59, 0.15], [0, 1.024, 0.815, -0.59, 0.142],
+          [-1, 0.976, 0.815, -0.59, 0.13], [-2, 0.952, 0.842, -0.583, 0.135], [-2.62, 0.928, 0.866, -0.55, 0.145], [-2.9, 0.765, 0.88, -0.53, 0.16], [-3.3, 0.73, 0.895, -0.493, 0.2],
+          [-4, 0.711, 0.922, -0.421, 0.25], [-5, 0.648, 0.942, -0.3, 0.321], [-6, 0.578, 0.946, -0.149, 0.398], [-6.87, 0.545, 0.998, -0.07, 0.43]],
+    fins=[dict(x=0, ymin=0.9, ymax=2.67, zmax=-3.1, zmin=-6.9, hz=-6.1, t=0.13)])
 if KIND in META_FIX:
     META = {**META, **META_FIX[KIND]}
 LEGACY = ('hurricane', 'spitfire', 'bf109e', 'ju87b', 'bf110', 'he111')
