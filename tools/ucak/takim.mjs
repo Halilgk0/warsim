@@ -37,6 +37,7 @@ const sheetsDir = opt('--sheets');
 const place = opt('--place') ?? 'both';
 const scale = Number(opt('--scale') ?? 1);
 const jsonOut = opt('--json');
+const tail = flag('--kuyruk');
 const only = argv.length ? argv : null;
 const TOL = 0.03;
 
@@ -115,7 +116,16 @@ try {
   p.on('pageerror', (e) => console.log('HATA', e.message));
   p.on('console', (m) => m.type() === 'error' && console.log('konsol:', m.text()));
   await p.goto(`http://localhost:${PORT}/ansiklopedi/`);
-  for (const detail of [0, 1]) {
+  if (tail) {
+    // Kuyruk payı: kalkışta burun en çok kaç derece kalkabilir (ops.ts liftoffAngle bunun altında kalmalı)
+    const rows = await p.evaluate(async (o) => {
+      const M = await import('/tools/ucak/takim.ts');
+      return M.kinds().filter((k) => !o || o.includes(k.kind)).map((k) => M.tailStrike(k, 1));
+    }, only);
+    for (const r of rows.sort((a, c) => a.strike - c.strike)) console.log(`${r.kind.padEnd(13)} ${(r.td ? 'kuyruk' : 'burun').padEnd(6)} duruş ${r.rest.toFixed(1).padStart(4)}°  kuyruk değer ${r.strike.toFixed(1).padStart(5)}°  (${r.at.map((v) => v.toFixed(2)).join(', ')})  ${r.ids.join(' ')}`);
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify(rows, null, 1));
+  }
+  for (const detail of tail ? [] : [0, 1]) {
     const rows = await p.evaluate(async ([d, o]) => (await import('/tools/ucak/takim.ts')).measureAll(d, o ?? undefined), [detail, only]);
     result[`kod${detail}`] = table(rows, detail ? 'kodla kurulan, Orta/Yüksek ayrıntı' : 'kodla kurulan, Düşük ayrıntı');
   }
