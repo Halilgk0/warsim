@@ -113,9 +113,9 @@ function crackleUp(x, k = 0.6) {
 }
 /**
  * Uzaklaşan füze: x düzgün bir roket gürlemesi, r0 kameraya uzaklık (m), acc ivme (m/sn²), v0 raydan çıkış hızı. Düzey r0/r ile
- * düşer, perde uzaklaşma hızıyla (Doppler, dop payıyla) iner, tiz uzaklıkla yutulur (2,5 ve 7 kHz üstü ayrı ayrı).
+ * düşer, perde uzaklaşma hızıyla (Doppler, dop payıyla) iner, tiz uzaklıkla yutulur (2,5 ve 7 kHz üstü ayrı ayrı: a2, a7 dB/m).
  */
-function recede(x, len, { r0 = 26, acc = 260, v0 = 14, dop = 0.8 } = {}) {
+function recede(x, len, { r0 = 26, acc = 260, v0 = 14, dop = 0.8, a2 = 0.035, a7 = 0.11 } = {}) {
   const n = Math.round(len * SR), y = new Float32Array(n), dist = new Float32Array(n);
   let p = 0;
   for (let i = 0; i < n; i++) {
@@ -125,10 +125,32 @@ function recede(x, len, { r0 = 26, acc = 260, v0 = 14, dop = 0.8 } = {}) {
     p += 1 / (1 + (dop * (v0 + acc * t)) / 343);
   }
   const lo = lp4(y, 2500), hi = y.map((v, i) => v - lo[i]), hh = hp4(hi, 7000);
-  return y.map((_, i) => lo[i] + (hi[i] - hh[i]) * Math.pow(10, (-0.035 * (dist[i] - r0)) / 20) + hh[i] * Math.pow(10, (-0.11 * (dist[i] - r0)) / 20));
+  return y.map((_, i) => lo[i] + (hi[i] - hh[i]) * Math.pow(10, (-a2 * (dist[i] - r0)) / 20) + hh[i] * Math.pow(10, (-a7 * (dist[i] - r0)) / 20));
 }
-/** Sesin kendi kabarması: s saniyede dolar. */
-const swell = (x, s) => x.map((v, i) => (i < s * SR ? v * Math.pow(i / (s * SR), 0.7) : v));
+/**
+ * Kayan tepe: pts'teki ([sn, Hz], logaritmik ara) frekansın çevresini db kadar öne çıkarır. Uzaklaşan roketin tınısı yerden ve
+ * gövdeden yansıyan sesle birlikte aşağı kayar; kayıtlardaki bu kayma (2 kHz'ten 0,8 kHz'e) böyle belirginleşir.
+ */
+function glide(x, pts, db = 9, q = 1.6) {
+  const y = new Float32Array(x.length), A = Math.pow(10, db / 40);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    if (i % 32 === 0) {
+      const t = i / SR;
+      let k = 0;
+      while (k < pts.length - 2 && t > pts[k + 1][0]) k++;
+      const [t0, f0] = pts[k], [t1, f1] = pts[k + 1];
+      const w = (2 * Math.PI * f0 * Math.pow(f1 / f0, Math.max(0, Math.min(1, (t - t0) / (t1 - t0))))) / SR;
+      const al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al / A;
+      b0 = (1 + al * A) / a0; b1 = (-2 * c) / a0; b2 = (1 - al * A) / a0; a1 = b1; a2 = (1 - al / A) / a0;
+    }
+    const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+  }
+  return y;
+}
+/** Sesin kendi kabarması: s saniyede dolar (k büyüdükçe geç açılır). */
+const swell = (x, s, k = 1.3) => x.map((v, i) => (i < s * SR ? v * Math.pow(i / (s * SR), k) : v));
 /** Perde kaydırma (yeniden örnekleme; süre de değişir). */
 function resample(x, rate) {
   const n = Math.floor(x.length / rate);
@@ -506,29 +528,52 @@ boom('boom3', 134829, 3.55, 3.64, 7.6, { lift: 2.5 });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
 boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15, out: 0.4 });
 {
-  // Füze ateşlemesi (2026-12-26, ikinci tur; kullanıcı: "tıss diyerek gidiyor", "içime sinmiyor"). Üç çeşit, hepsi gerçek fırlatma
-  // kayıtlarından: tanksavar füzesinin kısa, tok vuruşu, altında aynı vuruşun pesleşmiş gövdesi (bas 0,2 sn dolgun kalır); hemen
-  // arkasından 0,1 sn'de KABARAN gürleme (bir roketin fırlatılışı), üstünde Tomahawk ve Hellfire'ın yırtılan tizi. Gürleme uzaklaşan
-  // füzenin fiziğiyle söner (recede). Ders: gürleme bir anda patlarsa ses top atışı gibi duyuluyor; kısa vuruş + kabarma füze gibi.
-  // Eski ses (hobi roketi + HIMARS) neredeyse yalnız tizdi ve motorun altında kalıyordu. Oranlar art yakıcı yanarken, oyunun
-  // karışımında seçildi (dinleme modeli: %76-88 "füze atışı"; örnek oyunun atışları %66).
-  const hit = biquad(cut(load(184274), 19.988, 21.4), 'hp', 34);
-  const roar = flatten(biquad(cut(load(182794), 19.82, 23.8), 'hp', 38), 0.25);
-  const hell = crackleUp(flatten(biquad(cut(load(162368), 0.05, 1.95), 'hp', 45), 0.25));
+  // Füze ateşlemesi (2026-12-26, üçüncü tur; kullanıcının tarifi: "tff-fouu", "fiyu der gibi": baştaki tff ateşleme, gerisi roketin
+  // gürlemesi ve gidişi). Yalnız gerçek kayıtlar, üç çeşit:
+  // - tff: havai fişek roketinin fırlayış üflemesi (yavaşlatılmış, 0,13 sn), altında tanksavar füzesinin çıkışından yalnız yumuşak pes.
+  // - fouu: kısa aralıktan sonra 0,2 sn'de KABARAN gövde: roketle atılan mayın temizleme hattı ve bir roketin fırlatılışı, üstünde
+  //   Tomahawk'ın çatırtısı. Uzaklaşan füzenin fiziğiyle söner (recede), tınısı 2 kHz'ten 0,5 kHz'e kayar (glide).
+  // Önceki ses (tanksavar füzesinin tok vuruşu + gürleme) 30 ms'de tam düzeye çıkıyor, 0,4 sn'de sönüyor ve hiç kaymıyordu: patlama
+  // gibi duyuluyordu. Ders: gövde kabarmazsa ses top atışı, kayma çok keskinse (q > 2) bilim kurgu gibi.
+  const tff = fade(biquad(cut(load(161405), 3.352, 3.62), 'hp', 500), 0.003, 0.17);
+  const puf = fade(lp4(cut(load(184274), 19.988, 20.3), 420), 0.004, 0.2);
+  const hat = flatten(biquad(cut(load(854511), 0, 3.2), 'hp', 60), 0.2);
+  const fisek = resample(flatten(biquad(cut(load(840511), 0.12, 2), 'hp', 200), 0.2), 0.6);
+  const roar = flatten(biquad(cut(load(182794), 19.82, 23.8), 'hp', 45), 0.25);
   const toma = crackleUp(flatten(biquad(cut(load(162379), 0.55, 4.4), 'hp', 45), 0.25), 0.7);
-  const body = fade(cut(lp4(resample(hit, 0.7), 230), 0, 0.9), 0.002, 0.5);
-  const launch = (name, len, ph, hitDb, layers) => {
-    const parts = [[levelHead(hit, hitDb), 0], [levelHead(body, -10), 0.002]];
-    for (const [x, db, sw, hp] of layers) {
-      const r = fade(swell(recede(x, Math.min(len - 0.1, x.length / SR - 0.05), ph), sw), 0, 0.3);
-      parts.push([levelHead(hp ? hp4(r, hp) : r, db), hp ? 0.01 : 0.008]);
+  const GAP = 0.075;
+  /** layers: [kayıt, 0,15-0,45 sn arasındaki düzey dB, en alt Hz, en üst Hz]; away: uzaklaşma; slide: kayan tepe [noktalar, dB, q] */
+  const launch = (name, { len, away, slide, layers, rise = 0.2, out = 0.6, src }) => {
+    const parts = [
+      [levelHead(fade(biquad(cut(resample(tff, 0.55), 0, 0.13), 'lp', 5200), 0.0015, 0.08), -11, 0.07), 0],
+      [levelHead(fade(cut(puf, 0, 0.16), 0.003, 0.12), -17, 0.1), 0.002],
+    ];
+    const body = new Float32Array(Math.round((len - GAP) * SR));
+    for (const [x, db, hp, lp] of layers) {
+      let r = recede(x, Math.min(len - GAP, x.length / SR + 0.4), { v0: 12, a2: 0.02, a7: 0.07, ...away });
+      if (hp) r = hp4(r, hp);
+      if (lp) r = lp4(r, lp);
+      r = fade(r, 0, 0.25);
+      r = gain(r, Math.pow(10, (db - rmsDb(cut(r, 0.15, 0.45))) / 20));
+      for (let i = 0; i < r.length && i < body.length; i++) body[i] += r[i];
     }
-    const x = mix(len, parts);
-    save(name, levelPeak(soft(gain(fade(x, 0.0008, 0.7), 2.4 / (peakOf(x) || 1)), 0.95), -0.5), { src: [162368, 162379, 182794, 184274], kbps: 160 }); // 112'de roketin çatırtısı ezilip ses topa benziyordu
+    parts.push([swell(glide(body, ...slide), rise), GAP]);
+    const x = fade(mix(len, parts), 0.0008, out);
+    save(name, levelPeak(soft(gain(x, 1.45 / (peakOf(x) || 1)), 0.95), -1.5), { src, kbps: 160 }); // 112'de roketin çatırtısı eziliyordu
   };
-  launch('missile1', 2.8, { r0: 20, acc: 273, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [toma, -16.2, 0.16, 1800]]); // dengeli
-  launch('missile2', 2.8, { r0: 21, acc: 520, dop: 1 }, -10.5, [[roar, -9.9, 0.08], [toma, -14.2, 0.1, 1800]]); // kısa ve sert
-  launch('missile3', 3.4, { r0: 20, acc: 240, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [hell, -15, 0.16], [toma, -15, 0.16, 1800]]); // uzun, yırtılan
+  const SRC = [161405, 162379, 182794, 184274, 854511];
+  launch('missile1', { // tff-fouu
+    len: 2.7, away: { r0: 45, acc: 170, dop: 1.2 }, slide: [[[0, 1950], [0.25, 1700], [0.7, 850], [1.3, 500], [2.4, 340]], 9, 1.35],
+    layers: [[hat, -13], [roar, -13.5, 0, 900], [toma, -16.5, 1400]], src: SRC,
+  });
+  launch('missile2', { // tff-fiyuu: hızlı uzaklaşır, tizden başlar
+    len: 2.3, away: { r0: 42, acc: 250, dop: 1.15 }, slide: [[[0, 2700], [0.18, 2300], [0.5, 1150], [0.95, 600], [1.8, 400]], 10, 1.6], rise: 0.16,
+    layers: [[fisek, -14.5], [hat, -14], [toma, -16, 1400], [roar, -15, 0, 900]], src: [...SRC, 840511],
+  });
+  launch('missile3', { // uzun, art yakıcı gibi gürleyen
+    len: 3.3, away: { r0: 60, acc: 130, dop: 1.4 }, slide: [[[0, 1700], [0.3, 1500], [0.9, 700], [1.8, 430], [3, 320]], 8, 1.3], rise: 0.24, out: 0.9,
+    layers: [[hat, -13], [roar, -12, 0, 900], [toma, -17, 1500]], src: SRC,
+  });
 }
 {
   // Yakından geçen füze: gerçek bir roketin geçişi (Doppler'le düşen hışırtı)
@@ -980,10 +1025,13 @@ bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // 
 
 // ---------------------------------------------------------------- kaynak listesi
 // Lisanslar sources.json'da (verify.mjs sayfalarından doğrular). Yalnız CC0 ve CC BY: ticari kullanıma açık.
+// Yalnız bir kaç ses üretildiyse (node build.mjs ad1,ad2) öbürlerinin kaydı eski manifestten gelir.
+const all = only ? { ...JSON.parse(readFileSync(`${OUT}/manifest.json`, 'utf8')), ...manifest } : manifest;
+for (const m of Object.values(all)) for (const id of m.src) used.add(id);
 const credits = [...used].sort((a, b) => a - b).map((id) => meta[id]);
 for (const c of credits) if (!/^(CC0 1\.0|CC BY [\d.]+)$/.test(c.license)) throw new Error(`uygun olmayan lisans: ${c.title} ${c.license}`);
-if (!only) {
-  writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 1));
+{
+  writeFileSync(`${OUT}/manifest.json`, JSON.stringify(all, null, 1));
   const lines = credits.map((c) => `"${c.title}" — ${c.user} — ${c.license} — ${c.url}`);
   writeFileSync(`${OUT}/CREDITS.txt`, `WarSimBox ses kayıtları (Freesound.org)\n\n${lines.join('\n')}\n`);
   const ts = credits.map((c) => `  { title: ${JSON.stringify(c.title)}, user: ${JSON.stringify(c.user)}, license: ${JSON.stringify(c.license)}, url: ${JSON.stringify(c.url)} },`).join('\n');

@@ -28,11 +28,11 @@ WarSimBox ses kayıtları (Freesound.org)
 "Air Defense Artillery Avenger Training .50cal (tH4YBTw8vk8).flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/160355/
 "Maxim Russian machinegun distant" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160771/
 "Maxim Russian machinegun" — poissonmort — CC BY 4.0 — https://freesound.org/people/poissonmort/sounds/160773/
+"Bottle Rocket.WAV" — EchoCinematics — CC0 1.0 — https://freesound.org/people/EchoCinematics/sounds/161405/
 "Lancaster flyover" — surrey_film — CC0 1.0 — https://freesound.org/people/surrey_film/sounds/162240/
 "Mk 46 30mm gun - single shot" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162258/
 "Mk 46 30mm gun - automatic fire" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162259/
 "Firing 25mm from LAVS during training" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162262/
-"AGM-114 Hellfire Rocket Missile Launch.flac" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162368/
 "Tomahawk Missile Rocket Launch 2" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/162379/
 "50CaliberOnePigRoast2012.mp3" — kvgarlic — CC0 1.0 — https://freesound.org/people/kvgarlic/sounds/169170/
 "Spitfire 2 passes Military od.wav" — Cheeseheadburger — CC BY 4.0 — https://freesound.org/people/Cheeseheadburger/sounds/170477/
@@ -103,4 +103,5 @@ WarSimBox ses kayıtları (Freesound.org)
 "Autocannon Shot 3" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854185/
 "Autocannon Three Shot Burst" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854186/
 "M142 HIMARS Rocket Launch 1" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854469/
+"Mine Clearing Line Charge Launch" — qubodup — CC0 1.0 — https://freesound.org/people/qubodup/sounds/854511/
 "Bells, handbell, sleigh-bells, jingle-bells, 5, jingle. shake, movement, rhythm" — Oldome — CC0 1.0 — https://freesound.org/people/Oldome/sounds/856786/

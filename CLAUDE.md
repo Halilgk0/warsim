@@ -647,14 +647,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kalın ve beyaz (atan uçağın yanından geçen duman daha 0,1 sn'liktir; opaklığı 0,78: 0,96 "fazla opak" bulundu). İz boyunca bulut
       perdesi sırayla, karede noktaların onda birinde sorulur (telefonda milisaniyeler tutuyordu).
     - Sesler: `eng_jab_lo/hi` (J57 ve J65 ailesi `jet_ab`: B-57B dahil), `eng_ab`, `fly_ab1–3`, `boom1–3`, `boom_near`,
-      `missile1–3` (rastgele biri), `missile_by`. Art yakıcının ayrı ateşleme sesi yok: gürleme alevle birlikte iki saniyede kabarır (ayrı ses
+      `missile1–3` (tff-fouu, tff-fiyuu, uzun; rastgele biri), `missile_by`. Art yakıcının ayrı ateşleme sesi yok: gürleme alevle birlikte iki saniyede kabarır (ayrı ses
       patlama gibi duyuluyordu). Havada infilak `expl_air1–3`: gerçek büyük patlamalardan beş saniyelik derin ses (kısa ve tiz olan "torpil
       patlatıyor gibi" bulundu); füzenin harp başlığı ayrı ve tok: `expl_burst1–2`.
       Karışım (2026-12-26, kullanıcı: "içime sinmiyor"; ölçü örnek videosu, araçlar `tools/kulak` `sayfa.cjs`, `sahne.cjs`, `harita.mjs`):
       kuru motor < art yakıcı (+9–10 dB) < füze (+12–13 dB). Eskiden art yakıcı tavanda çalıyor, füze motorun 3–5 dB üstünde kalıyordu.
       Bunun için bu ailenin motoru kısık, rüzgâr sesi yarıdan az (motorun orta ve tizini örtüyordu), atışta motor yatağı 9–13 dB geri
       çekilir (`sound.ts` `bed`, `dip`). Çıkışta yumuşak sınırlayıcı var (`limitCurve`): yakın patlama 0 dB'yi aşıp çatırdıyordu.
-      Füze: kısa vuruş + pes gövde + 0,1 sn'de kabaran gürleme (bir anda patlarsa top gibi duyulur), 160 kbps (112'de çatırtı eziliyor).
+      Füze (üçüncü tur, kullanıcının tarifi: "tff-fouu", "fiyu der gibi"): 0,13 sn'lik üfleme, sonra 0,2 sn'de kabaran ve tınısı 2 kHz'ten
+      0,5 kHz'e kayan gövde (`tools/sfx/build.mjs` `launch`, `glide`). Gövde bir anda patlarsa top gibi, kaymazsa "tıss" gibi duyulur; 160 kbps
+      (112'de çatırtı eziliyor). Motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
       Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
     - Arayüz: planlayıcıda füzeli yükler (türü, güdümü, menzili, atış G'si: `missileFacts`) ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda
       "Art yakıcı" düğmesi (`.pv-ab`) ve radar satırı; panelde ses üstü,

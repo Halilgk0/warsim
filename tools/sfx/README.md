@@ -7,7 +7,7 @@ Oyundaki bütün sesler gerçek kayıtlardan üretilir (Freesound.org, yalnız C
 cd tools/sfx
 npm install          # ffmpeg-static (yalnız bu klasöre)
 npm run fetch        # ham kayıtlar raw/ altına (~80 MB, depoya girmez)
-npm run build        # sesleri üretir
+npm run build        # sesleri üretir (yalnız birkaçı: node build.mjs missile1,missile2; manifest ve künye yine tamamlanır)
 npm run verify       # lisansları kayıtların sayfasından yeniden doğrular
 ```
 
