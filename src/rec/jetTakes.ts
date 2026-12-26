@@ -117,7 +117,7 @@ export const JET_TAKES: Take[] = [
     setup: lowPass('f8u2', 15.5, 260, 0.9),
     trigger: (w): Subject | null => {
       const a = w.aircraft.find((x) => x.spec.id === 'f8u2');
-      return a && a.speed / soundSpeed(a.pos.y) > 0.935 ? { ids: [a.id] } : null;
+      return a && a.speed / soundSpeed(a.pos.y) > 0.99 ? { ids: [a.id] } : null;
     },
     offset: -1, maxWait: 60, duration: 12,
     shot(c) {

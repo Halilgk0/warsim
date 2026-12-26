@@ -502,6 +502,8 @@ export class BattleSound {
       if (this.shocks.get(ac.id)?.over) continue;
       if ((this.flybys.get(ac.id) ?? 0) > now) continue;
       _p.subVectors(ac.pos, cam);
+      // Zaten yanımızdaki uçak geçmiyor: ondan ayrılan kamera (yakınlaşma, izlemeyi bırakma) onu geçiş sanıyordu
+      if (_p.lengthSq() < 150 * 150) continue;
       ac.velocity(_v).sub(this.camVel);
       const vv = _v.lengthSq();
       if (vv < 40 * 40) continue;

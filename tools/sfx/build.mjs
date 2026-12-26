@@ -379,29 +379,34 @@ flyby('fly_ab2', 276296, 10, 24, { span: 9 }); // F-16 art yakıcılı kalkış
 flyby('fly_ab3', 349713, 9, 22, { span: 9 }); // CF-18, art yakıcıyla dik tırmanış
 /**
  * Ses patlaması: burun ve kuyruk şokunun iki darbesi ve yuvarlanan kuyruğu; kaydın sürekli uğultusu patlamanın sönüşüyle kısılır.
- * cracks: darbelerin yeri (kayıttaki sn). Uzaktan kaydedilen patlama neredeyse yalnız 20-60 Hz: telefon hoparlöründe duyulmuyordu;
- * darbelere yakından kaydedilmiş gerçek bir jet patlamasının çatlağı bindirilir.
+ * lift: uzaktan kaydedilen patlama neredeyse yalnız 20-60 Hz, telefon hoparlöründe duyulmuyordu; kaydın kendi 500 Hz üstü
+ * yükseltilir. Eskiden darbelere başka bir kaydın kısa çatlağı bindiriliyordu: tek örneklik sıçraması kapı çarpması gibi
+ * duyuluyordu (2026-12-26).
  */
-const crack = fade(biquad(cut(load(182050), 0.762, 0.93), 'hp', 110), 0.001, 0.13);
 function boom(name, id, t0, hit, t1, o = {}) {
-  const x = biquad(cut(load(id), t0, t1), 'hp', o.hp ?? 46);
-  const k = o.tail ?? 0.75, at = Math.round((hit - t0 + (o.hold ?? 0.3)) * SR), a = Math.round((hit - t0) * SR);
+  let x = biquad(cut(load(id), t0, t1), 'hp', o.hp ?? 40);
+  if (o.lp) x = biquad(x, 'lp', o.lp);
+  const k = o.tail ?? 1.5, at = Math.round((hit - t0 + (o.hold ?? 0.5)) * SR), a = Math.round((hit - t0) * SR);
   for (let i = 0; i < x.length; i++) {
     if (i < a) x[i] *= Math.pow(i / a, 3);
     else if (i > at) x[i] *= Math.exp(-(i - at) / SR / k);
   }
-  let y = levelPeak(fade(x, 0.001, 0.4), 0);
-  if (o.cracks) y = mix(y.length / SR, [[y, 0], ...o.cracks.map(([t, g]) => [levelPeak(crack, 0), t - t0 - 0.004, g])]);
-  save(name, levelPeak(soft(gain(y, (o.drive ?? 1.35) / (peakOf(y) || 1)), 0.95), -1), { src: o.cracks ? [id, 182050] : [id], kbps: 80 });
+  x = fade(x, 0.004, o.out ?? 0.8);
+  if (o.lift) {
+    const h = biquad(x, 'hp', 500);
+    x = x.map((v, i) => v + h[i] * o.lift);
+  }
+  save(name, levelPeak(soft(gain(x, (o.drive ?? 1.8) / (peakOf(x) || 1)), 0.95), -1), { src: [id], kbps: 80 });
 }
-boom('boom1', 134829, 33.5, 33.57, 36.6, { cracks: [[33.6, 0.95], [33.8, 0.7]] });
-boom('boom2', 134829, 19.02, 19.09, 21.9, { cracks: [[19.13, 0.85], [19.27, 0.75]] });
-boom('boom3', 134829, 3.55, 3.64, 6.4, { cracks: [[3.68, 0.9], [3.8, 0.8]] });
+boom('boom1', 134829, 43.38, 43.44, 47.3, { lift: 2, hold: 0.35, tail: 0.8, lp: 4500, drive: 3.6 }); // iki darbe 0,1 sn arayla: avcı boyunda uçak (sivri tepesi yumuşar)
+boom('boom2', 134829, 19.02, 19.09, 23.0, { lift: 2.5 });
+boom('boom3', 134829, 3.55, 3.64, 7.6, { lift: 2.5 });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
-boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15 });
+boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15, out: 0.4 });
 {
   // Füze ateşlemesi: gerçek bir katı yakıtlı roketin kalkışı, kendi hızında ve tek başına (2026-12-26). Eskiden %74 hıza
   // yavaşlatılıp üstüne V2 motorunun patlaması bindiriliyordu: hışırtı boğulup top atışı gibi duyuluyordu.
+  // Altına HIMARS kaydının pes gövdesi de denendi: gerçek roket kaydından uzaklaştırdı, alınmadı.
   const x = biquad(cut(load(730041), 4.32, 7.9), 'hp', 90);
   save('missile', levelPeak(soft(gain(fade(x, 0.003, 1.2), 1.25 / (peakOf(x) || 1)), 0.95), -1.5), { src: [730041], kbps: 80 });
 }
