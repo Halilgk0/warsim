@@ -165,8 +165,17 @@ function aircraftPlan(id: string, ink: number): string {
   const model = buildAircraftModel(SPECS[id].model, { detail: 0 });
   for (const p of model.props) p.visible = false;
   sc.add(model.root);
-  // Kadraj model merkezinden; burnu ya da kuyruğu merkeze göre uzun uçakta (F-100D'nin burun borusu) taşan kadar kayar ve büyür
-  const box = new THREE.Box3().setFromObject(model.root);
+  // Kadraj model merkezinden; burnu ya da kuyruğu merkeze göre uzun uçakta (F-100D'nin burun borusu) taşan kadar kayar ve büyür.
+  // Yalnız görünen parçalar ölçülür: iniş farının 40 m öndeki gizli ışık havuzu da sayılınca siluet kartta minicik kalıyordu
+  model.root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const part = new THREE.Box3();
+  model.root.traverseVisible((o) => {
+    const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!geo) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    box.union(part.copy(geo.boundingBox!).applyMatrix4(o.matrixWorld));
+  });
   const [half, mid] = [(box.max.z - box.min.z) / 2, (box.max.z + box.min.z) / 2];
   const r = Math.max(model.radius * 1.02, half * 1.02);
   const cz = Math.max(0, Math.abs(mid) + half * 1.02 - r) * Math.sign(mid);
