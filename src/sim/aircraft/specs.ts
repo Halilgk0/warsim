@@ -2382,7 +2382,7 @@ const DEFS: AircraftDef[] = [
     // (37.648 kg), iç yakıt 3.738 galon (JP-4 ile ~11 t); 1.800 m'de 631 mph (1.015 km/h), seyir 528 mph, tırmanış 5.000 ft/dk, tavan 39.400 ft.
     // 2 × J71-A-11 (sonra A-13) 10.200 lbf; özgül yakıt tüketimi tahmin (J65 ile aynı). Bölmede 15.000 lb'ye kadar bomba; radarla ve uzaktan
     // yönetilen kuyruk taretinde iki M24 (toplam 1.000 mermi). Mürettebat üç kişi, hepsi önde. mdd en yüksek hız belgelenen 1.800 m
-    // dolayında çıkacak biçimde seçildi.
+    // dolayında çıkacak biçimde seçildi; irtifa düşüşü CEILINGS'te.
     id: 'b66b', name: 'Douglas B-66B Destroyer', abbr: 'B-66B', origin: 'ABD', year: 1956,
     generation: 'J2', role: 'bomber', model: 'b66',
     description: 'Donanmanın Skywarrior’ından Hava Kuvvetleri için yeniden çizilen ok kanatlı jet bombardıman uçağı: üç kişilik mürettebatı öndeki yüksek camlı kokpitte, iki J71 motoru kanat altındaki nasellerde. Bölmesinde 6,8 tona kadar bomba taşır, alçakta 1.000 km/sa’i aşar. Kuyruğunda nişancı oturmaz: iki 20 mm topu mürettebat önden, radarla yönetir.',
@@ -2635,7 +2635,9 @@ const LENGTHS: Record<string, number> = {
  * avcıları ve erken jetleri 1–3 km fazla yükseltiyordu. Üsler `npm run sim:ceiling` ile bulunur (açılışta her seferinde
  * aramak telefonda yavaş); motor, ağırlık, sürükleme ya da azami hız değişirse yeniden çalıştırıp tabloyu güncelle.
  * Yalnız avcılar: bombardıman ve taarruz uçaklarının tavanı kaynaklarda yüklü ağırlıkta verilir, türetme ise yüksüz
- * ağırlıkla yapılır (karşılaştırılamaz).
+ * ağırlıkla yapılır (karşılaştırılamaz). B-66B ayrık: 39.400 ft'lik tavanı 26,2 t'luk normal ağırlıkta, türetmeninki 27,5 t.
+ * Üssü elle: 0,95'te tavan 12,7 km, yüklü seyir 850 km/h (belgeli), azami hız 2.000 m'de; tavanı tam tutturan 1,02'de tam
+ * bomba yüklü uçak 9 km'ye çıkamıyor, 600 km/h ile sürünüyordu.
  */
 export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   hurricane1: [10400, 1.74], spitfire1: [10000, 1.92], spitfire5: [11100, 1.58], spitfire9: [12800, 1.09], spitfire14: [13260, 1.37], tempest5: [11125, 1.33],
@@ -2646,6 +2648,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
   f9f2: [13600, 0.87], f84f: [14000, 0.86], a4b: [14600, 0.83],
+  b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6],

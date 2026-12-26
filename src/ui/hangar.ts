@@ -7,7 +7,7 @@ import { ENGINE_NAMES, GENERATIONS, ROLE_NAMES, SPEC_LIST, generationInfo, origi
 import { aircraftNode, LINE_ORDER, TECH, TECH_BY_ID, requiresOf, techVisible, type Research } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
 import { modAppliesTo } from '../sim/mods';
-import { buildAircraftModel, ensureSkin, groundLift, requestSkin } from '../render/models';
+import { buildAircraftModel, ensureSkin, groundLift, requestSkin, wantRich } from '../render/models';
 import { groundAngle } from '../sim/aircraft/flightModel';
 import { sound, type Ambience } from '../audio/sound';
 import { barrelOf, buildAAGun, muzzleDevice, recoilAt, recoilLenAt } from '../render/structures';
@@ -29,6 +29,7 @@ import { EN, L, LOCALE } from '../i18n';
 import { ENCYCLOPEDIA, encUrl } from '../ansiklopedi/liste';
 import { XM_LIGHTS_HEAD } from './xmas';
 import { QUALITY_RANK, settings } from './settings';
+import { RICH } from '../platform';
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 /** Vitrindeki art yakıcı: ağzın açılma, alevin büyüme ve sönme süreleri (sn; oyundaki uçuş modeliyle aynı), alevin ışın adımı. */
@@ -707,6 +708,8 @@ export class Hangar {
     // Uçak tekerlekleri üstünde durur, sallanmaz (eskiden havada yana yatıp doğruluyordu)
     if (this.mode === 'aa') this.animateGun(now, dt);
     else if (this.rig) this.animateBurner(now, dt);
+    // Masaüstü uygulamasının Ultra'sı: vitrindeki uçak da 4K dokusuyla (inene dek 2K; dokusu yoksa istek boşa düşer)
+    if (this.mode === 'ac' && RICH && settings.graphics.quality === 'ultra') wantRich(this.spec.model);
     const props = (this.pivot.userData.props ?? []) as THREE.Object3D[];
     for (const p of props) p.rotation.z += dt * 30;
     this.renderer.render(this.scene, this.camera);

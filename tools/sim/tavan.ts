@@ -27,8 +27,8 @@ for (const [id, [target, lapse]] of Object.entries(CEILINGS)) {
     continue;
   }
   const now = ceilingOf(deriveSpec(def));
-  // Art yakıcılı ses üstü uçakta üs tavanı belirlemez (aero.ts jetAlt): yalnız bilgi
-  if (def.cd0) {
+  // Art yakıcılı ses üstü uçakta üs tavanı belirlemez (aero.ts jetAlt), B-66B'ninki seyir hızıyla birlikte elle seçildi (specs.ts): yalnız bilgi
+  if (def.cd0 || id === 'b66b') {
     rows.push({ id, hedef: target, tablodaki: lapse, tavan: Math.round(now), bulunan: lapse, sonra: Math.round(now), sinir: 'elle' });
     continue;
   }
