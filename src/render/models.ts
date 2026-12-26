@@ -2056,8 +2056,14 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   return m;
 }
 
+/**
+ * Yeni boya reçetesiyle pişirilmiş uçaklar (2026-12-26): çizgiler boyadan değil kabartmadan okunur, gölgelendirici sac dalgasını, bulut
+ * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
+ */
+const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1] };
+
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
-function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }): THREE.MeshPhongMaterial {
+function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }, fine?: V3): THREE.MeshPhongMaterial {
   m.map = sk.albedo;
   m.normalMap = sk.normal;
   m.aoMap = sk.aos;
@@ -2065,7 +2071,11 @@ function bakedPaint(m: THREE.MeshPhongMaterial, sk: { albedo: THREE.Texture; nor
   m.defines = { ...m.defines, SKIN_BAKED: '', SKIN_BAKED_COLOR: '' };
   if (m.userData.noseLow) m.userData.skin.skB.value.y = 0;
   const key0 = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => `${key0()}-bakedc`;
+  if (fine) {
+    m.defines.SKIN_FINE = '';
+    (m.userData.skinFine as THREE.Vector3).set(...fine);
+  }
+  m.customProgramCacheKey = () => `${key0()}-bakedc${fine ? '-fine' : ''}`;
   return m;
 }
 
@@ -2083,6 +2093,7 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
     if (!detail) return [make()];
     const list = [bakedPaint(make(), { albedo, normal: tex, aos: tex }), make()];
     if (finish === 'metal') {
+      list.push(bakedPaint(make(), { albedo, normal: tex, aos: tex }, [0.25, 0, 1]));
       const m = make();
       m.normalMap = tex;
       m.aoMap = tex;
@@ -2098,7 +2109,7 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
-  if (sk) return bakedPaint(m, sk);
+  if (sk) return bakedPaint(m, sk, FINE_SKIN[skinOf(kind)]);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
   m.aoMap = glbMigTex.ao;

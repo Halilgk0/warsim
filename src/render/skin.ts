@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { NATION_ID, type Livery, type MarkSpot, type Nation } from './liveries';
+import { SELF_SHADOW_PARS, selfShadowUniforms } from './selfShadow';
 
 export interface SkinInfo {
   livery: Livery;
@@ -407,6 +408,13 @@ const COLOR = /* glsl */ `
     skMetal *= 1.0 - soot;
     skRough = mix( skRough, 0.9, soot );
 
+    // Arma da levhanın üstündedir: dikişler, perçinler ve kir üzerinden okunur (eskiden dümdüz çıkartma gibi duruyordu)
+    float skWear = 1.0;
+    #ifdef SKIN_FINE
+      vec3 soft = texture2D( map, vMapUv, 4.0 ).rgb;
+      const vec3 LW = vec3( 0.2126, 0.7152, 0.0722 );
+      skWear = clamp( ( dot( skBase, LW ) + 0.03 ) / ( dot( soft, LW ) + 0.03 ), 0.4, 1.12 ) * mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
+    #endif
     // Ulusal armalar: arma düzlemine izdüşüm; kanat armaları alt yüzde de
     for ( int i = 0; i < ${MAX_MARKS}; i++ ) {
       if ( float( i ) >= skNat.y ) break;
@@ -436,6 +444,7 @@ const COLOR = /* glsl */ `
       }
       float aa = max( fwidth( mq.x ), 0.002 ) * 1.2;
       vec4 ins = skInsignia( mq, mn.w, aa );
+      ins.rgb *= skWear;
       c = mix( c, ins.rgb, ins.a );
       // Arma boyadır (metal uçakta da)
       skMetal *= 1.0 - ins.a;
@@ -479,6 +488,15 @@ const DIFFUSE = /* glsl */ `
     float t = s > 0.0 ? max( nl, nv ) : 1.0;
     float sig = 0.5 * skRough * ( 1.0 - skMetal );
     reflectedLight.directDiffuse *= clamp( 1.0 + sig * s / t, 0.0, 2.0 );
+    #ifdef SKIN_FINE
+      // Fırçalanmış sacın geniş parıltısı: keskin güneş yansımasının çevresinde yumuşak, açık bir kuşak
+      float nh = max( dot( geometryNormal, normalize( skL + geometryViewDir ) ), 0.0 );
+      reflectedLight.directSpecular += directionalLights[ 0 ].color * nl * skMetal * material.specularColor * ( 0.28 * pow( nh, 14.0 ) );
+    #endif
+    // Kanadın, kuyruğun ve askıların gölgesi (selfShadow.ts)
+    float sun = skSunLit( normalize( vNormal ) * faceDirection );
+    reflectedLight.directDiffuse *= sun;
+    reflectedLight.directSpecular *= sun;
   }
   #endif
 `;
@@ -495,6 +513,13 @@ const REFL_FN = /* glsl */ `
     // Pus ve bulutlar yansımayı soluklaştırır: tepenin koyu mavisi gümüşü mavi boyaya çeviriyordu
     sky = mix( sky, vec3( dot( sky, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 );
     vec3 ground = mix( atmoGround, atmoFogColor( atmoHorizon, R ), exp( 7.0 * min( R.y, 0.0 ) ) * 0.8 );
+    #ifdef SKIN_FINE
+      // Cilalı metalde yansıyan bulut kümeleri ve yerin lekeleri: tek düze geçiş metali boya gibi gösteriyordu
+      float ck = 1.0 - smoothstep( 0.06, 0.3, a );
+      float cl = skNoise( vec3( R.xz / ( abs( R.y ) + 0.35 ) * 2.3, 4.0 ) );
+      sky = mix( sky, atmoHorizon * 1.3 + 0.05, smoothstep( 0.45, 0.8, cl ) * 0.6 * ck );
+      ground *= 1.0 + ( cl - 0.5 ) * 0.5 * ck;
+    #endif
     return mix( ground, sky, smoothstep( -w, w, R.y ) );
   }
   // Yansımanın bakış açısına göre payı (Karis'in mobil yaklaşımı: Fresnel ve pürüzlülük)
@@ -506,6 +531,35 @@ const REFL_FN = /* glsl */ `
     vec2 ab = vec2( -1.04, 1.04 ) * a004 + q.zw;
     return f0 * ab.x + ab.y;
   }
+`;
+
+/**
+ * Sac dalgası (SKIN_FINE; 2026-12-26): çerçevelerin arasında sac birkaç milimetre içe ya da dışa çöker, levhalar hiç dümdüz değildir.
+ * Metalin yansıması bununla kırılır; dümdüz yüzeyde uçak resim giydirilmiş karton gibi duruyordu. Normal, yükseklik işlevinin ekran
+ * türevinden eğilir (doku yok, basamak yok); piksel 7 cm'yi geçince söner. skF: çerçeve aralığı ve ilk çerçevenin yeri (m), güç.
+ */
+const WAVE = /* glsl */ `
+  #ifdef SKIN_FINE
+  {
+    float px = length( fwidth( skP ) );
+    float fade = skF.z * ( 1.0 - smoothstep( 0.02, 0.07, px ) );
+    if ( fade > 0.0 ) {
+      float f = ( skP.z - skF.y ) / skF.x;
+      float cell = floor( f );
+      float s = sin( 3.14159 * ( f - cell ) );
+      float side = floor( atan( skP.y, skP.x ) * 1.27 );
+      float h = 0.0021 * ( skHash3( vec3( cell, side, 2.0 ) ) * 1.3 - 0.35 ) * s * s * ( 1.0 - abs( skN.z ) );
+      h += 0.0042 * skNoise( skP * vec3( 4.4, 4.4, 3.2 ) + 3.0 ) + 0.011 * skNoise( skP * 1.25 + 11.0 );
+      vec2 dh = vec2( dFdx( h ), dFdy( h ) ) * fade;
+      vec3 sx = -dFdx( vViewPosition );
+      vec3 sy = -dFdy( vViewPosition );
+      vec3 r1 = cross( sy, normal );
+      vec3 r2 = cross( normal, sx );
+      float det = dot( sx, r1 ) * faceDirection;
+      normal = normalize( abs( det ) * normal - sign( det ) * ( dh.x * r1 + dh.y * r2 ) );
+    }
+  }
+  #endif
 `;
 
 /** Gök ve yer yansıması (yalıtkanda zayıf, sıyırarak bakınca güçlenir; metalde tek renk kaynağı). */
@@ -562,17 +616,20 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     skNat: { value: new THREE.Vector2(info.nation ? NATION_ID[info.nation] : 0, marks.length) },
     skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },
   };
+  const fine = { skF: { value: new THREE.Vector3(0.25, 0, 1) } };
   m.userData.skin = u;
+  m.userData.skinFine = fine.skF.value;
   if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
-    Object.assign(shader.uniforms, u);
+    Object.assign(shader.uniforms, u, fine, selfShadowUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${ATMO_PARS}\n${PARS}`)
-      .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${REFL_FN}`)
+      .replace('#include <common>', `#include <common>\n#ifdef SKIN_FINE\nuniform vec3 skF;\n#endif\n${ATMO_PARS}\n${PARS}`)
+      .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${REFL_FN}\n${SELF_SHADOW_PARS}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${WAVE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
       .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>\n${LIGHT}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${DIFFUSE}`)

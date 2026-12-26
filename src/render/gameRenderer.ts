@@ -35,6 +35,7 @@ import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
 import { warmFlames, type NozzleState } from './nozzle';
 import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
+import { SelfShadows, SLOTS, type SelfShadowCaster } from './selfShadow';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
 import { MissileViews } from './missiles';
@@ -266,6 +267,7 @@ export class GameRenderer {
   readonly atmosphere: Atmosphere;
   /** Güneş gölgesi (yalnız Yüksek kalite). */
   readonly shadows: ShadowRig;
+  private readonly selfShadows: SelfShadows;
   /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
   private readonly bloom: Bloom;
   readonly clouds: Clouds;
@@ -453,6 +455,7 @@ export class GameRenderer {
     device.hdr = this.bloom.supported;
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
+    this.selfShadows = new SelfShadows(this.renderer);
     this.clouds = new Clouds(this.scene);
     this.snowfall = new Snowfall(this.scene);
 
@@ -587,6 +590,7 @@ export class GameRenderer {
     this.snowfall.setQuality(settings.graphics.quality);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     this.shadows.setMap(q.sun.map);
+    if (!this.shadows.enabled) this.selfShadows.release();
     applyAniso(q.aniso);
     const sq = SNOW_Q[settings.graphics.quality] ?? 1;
     if (atOnce || !this.world || this.fixedBuffer) {
@@ -926,6 +930,7 @@ export class GameRenderer {
     this.syncGroundShadows();
     this.paintGround(this.paintBudget(realDt));
     skipEmpty(this.mayBeEmpty);
+    if (this.shadows.enabled) this.selfShadows.begin(this.selfCasters(), this.atmosphere.lightDir, this.camera);
     const bloomOn = this.glowOn;
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
@@ -935,6 +940,21 @@ export class GameRenderer {
       this.bloom.release();
       this.renderer.render(this.scene, this.camera);
     }
+    this.selfShadows.end();
+  }
+
+  /** Kendi üstüne gölge düşürecek uçaklar: ekranda en büyük duranlar (yarıçapı 40 CSS pikselini geçen en çok dört). */
+  private selfCasters(): SelfShadowCaster[] {
+    const k = this.renderer.domElement.clientHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const list: { c: SelfShadowCaster; px: number }[] = [];
+    for (const v of this.views.values()) {
+      if (!v.root.visible) continue;
+      const radius = v.model.radius * v.root.scale.x * 1.06;
+      const px = (radius * k) / Math.max(1, this.camera.position.distanceTo(v.root.position));
+      if (px > 40) list.push({ c: { root: v.root, center: v.root.position, radius }, px });
+    }
+    list.sort((a, b) => b.px - a.px);
+    return list.slice(0, SLOTS).map((x) => x.c);
   }
 
   /** Parlama ışığı çiziliyor mu: Yüksek kalite, ayar açık, cihaz destekliyor; video kaydında yok. */
