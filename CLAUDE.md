@@ -2003,6 +2003,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `enableSiteSettingsShortcut: true` kalmalı: androidbrowserhelper 2.7 her açılışta o etkinliği açıp kapatıyor, `false` iken
     etkinlik pakete girmiyor ve uygulama açılışta çöküyordu (sürüm 2). assetlinks'te Play'in imza anahtarı da var (Play'den kurulan
     paketten `apksigner verify --print-certs` ile okundu). Telefon USB'yle bağlıysa hata kaydı `android_sdk/platform-tools/adb logcat`.
+    Uygulamada yeni sekmede açılan kendi sayfalarımız Play işaretini taşır (2026-12-26, `platform.ts` `keep`: opener + ?kaynak=play), yoksa oradan
+    oyuna dönünce satın alma düğmeleri görünüyordu. Yeni sekmeyi `<a target="_blank">` ile aç, `window.open` ile değil.
     Play uygulamasında satın almaya götüren her şey gizli; erken erişim satırı yalnız 3. seviyeye görünür (`mainMenu.ts`).
 - **Masaüstü uygulaması (Windows launcher)** (2026-12-22, `launcher/`; kendi `package.json`'u: orada `npm install`, `npm run dist`):
   Electron. İki pencere: launcher (haberler, ayarlar, hesap, indirme, "Oyna"; arayüzü `launcher/ui/`, sitenin adresinde `/__launcher/`
