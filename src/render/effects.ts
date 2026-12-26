@@ -1185,16 +1185,16 @@ export class Effects {
     for (let i = 0, n = this.persist >= 0.7 ? 4 : 2; i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(d, 0.1), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.5, 0.9)).addScaledVector(d, rand(0.5, 2)), size: rand(0.18, 0.3) + 0.12 * s, life: rand(0.7, 1.3), color: 0xc9ccd1, bright: 1.6, tint: 0.08,
-        grow: 3, drag: 5, alpha: 0.4, fadeIn: 0.02, fadeOut: 0.7,
+        vel: _bv.copy(vel).multiplyScalar(rand(0.5, 0.9)).addScaledVector(d, rand(0.5, 2)), size: rand(0.18, 0.3) + 0.12 * s, life: rand(0.7, 1.3), color: 0xf1f2f5, bright: 2.2, tint: 0.06,
+        grow: 3, drag: 5, alpha: 0.38, fadeIn: 0.02, fadeOut: 0.7,
       });
     }
     if (flare) return;
     for (let i = 0, n = this.persist >= 1 ? 6 : 4; i < n; i++) {
       const d = randDir();
       this.spawn(_bp.copy(pos).addScaledVector(d, 0.15), {
-        vel: _bv.copy(vel).multiplyScalar(rand(0.35, 1)).addScaledVector(d, rand(1, 4)), size: rand(0.7, 1.1) + 0.3 * s, life: rand(4, 7) * Math.max(this.persist, 0.5), color: 0xdfe4ea, bright: 1.9, tint: 0.05,
-        grow: 4.2, rise: -0.3, drag: 4.2, alpha: 0.2, fadeIn: 0.05, fadeOut: 0.75,
+        vel: _bv.copy(vel).multiplyScalar(rand(0.35, 1)).addScaledVector(d, rand(1, 4)), size: rand(0.7, 1.1) + 0.3 * s, life: rand(4, 7) * Math.max(this.persist, 0.5), color: 0xf2f5f9, bright: 2.4, tint: 0.04,
+        grow: 4.2, rise: -0.3, drag: 4.2, alpha: 0.17, fadeIn: 0.05, fadeOut: 0.75,
       });
     }
   }

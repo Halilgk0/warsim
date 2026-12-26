@@ -22,8 +22,9 @@ export interface RibbonLook {
   pts: number;
   /** Yarı en (m), dumanın yaşına göre (s). */
   half: (age: number) => number;
-  /** En yüksek yoğunluk. */
+  /** En yüksek yoğunluk; gölgeli yüzün aydınlığa çekilme payı (ince beyaz duman içinden ışık geçirir). */
   dens: number;
+  soft?: number;
   /** Kaynağın arkasındaki dumana vuran ışık: rengi, metre başına sönüşü; duman kaynaktan kaç metre sonra dolgunlaşır. */
   hot: readonly [number, number, number];
   reach: number;
@@ -93,8 +94,10 @@ export class SmokeRibbons {
   private readonly sun = new THREE.Vector3(0, 1, 0);
   /** Kalite: dumanın ömür payı. */
   persist = 1;
+  private readonly hot: THREE.Vector4;
 
   constructor(private readonly look: RibbonLook = ROCKET) {
+    this.hot = new THREE.Vector4(...look.hot, look.reach);
     this.cap = look.trails * look.pts * 2;
     this.posA = new Float32Array(this.cap * 3);
     this.sideA = new Float32Array(this.cap * 4);
@@ -102,7 +105,7 @@ export class SmokeRibbons {
     this.idx = new Uint16Array((this.cap / 2) * 6);
     this.u = {
       uSun: { value: this.sun }, uLit: { value: this.lit }, uShade: { value: this.shade },
-      uHot: { value: new THREE.Vector4(...look.hot, look.reach) }, uRoot: { value: look.root },
+      uHot: { value: this.hot }, uRoot: { value: look.root },
     };
     const add = (name: string, a: Float32Array, n: number) => this.geo.setAttribute(name, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
     add('position', this.posA, 3);
@@ -161,6 +164,11 @@ export class SmokeRibbons {
     this.mesh.frustumCulled = false;
     // Bulutlardan sonra; öndeki bulutu noktaların perdesi hesaba katar (clouds.ts veil)
     this.mesh.renderOrder = 2.7;
+  }
+
+  /** Kaynağın ışığının dumanda metre başına sönüşü. */
+  set reach(k: number) {
+    this.hot.w = k;
   }
 
   clear(): void {
@@ -302,6 +310,7 @@ export class SmokeRibbons {
     this.sun.copy(atmo.lightDir);
     this.lit.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(red));
     this.shade.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.22 * red));
+    if (this.look.soft) this.shade.lerp(this.lit, this.look.soft);
     // Ay ışığı mavi: gece duman gri-mavi
     for (const c of [this.lit, this.shade]) c.multiply(_col.setRGB(1 - 0.5 * nt, 1 - 0.3 * nt, 1 + 0.15 * nt));
   }

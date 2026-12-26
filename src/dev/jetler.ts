@@ -8,7 +8,7 @@ import { sound, type Sample, type SoundId } from '../audio/sound';
 import type { Game } from '../game';
 import type { Aircraft } from '../sim/aircraft/aircraft';
 import { SPECS } from '../sim/aircraft/specs';
-import { STORES } from '../sim/aircraft/stores';
+import { MISSILES, STORES } from '../sim/aircraft/stores';
 import { releaseDecoy } from '../sim/decoys';
 import { plan, sweep } from '../sim/scenarios';
 import { newAirframe } from '../sim/structures/airbase';
@@ -127,7 +127,7 @@ export async function startJets(game: Game): Promise<void> {
     const id = SPECS[pick].decoys ? pick : 'f8u2';
     const at = above(site.pos.x, site.pos.z, 4200);
     const made = w.run(() => w.spawnAirborneFlight(0, id, 1, at, 90, plan('sweep', id, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
-    watch(made.members[0], 44, 0.55);
+    watch(made.members[0], 60, 2.45);
     return made.members[0];
   };
   /** Düşman füzesi: listede radar güdümlü seçiliyse AIM-9C'li Crusader, yoksa AIM-9B'li F-100D tam arkamızda belirir ve hemen atar. */
@@ -144,7 +144,7 @@ export async function startJets(game: Game): Promise<void> {
       const fl = w.spawnAirborneFlight(1, foeId, 1, from, (Math.atan2(f.x, -f.z) * 180) / Math.PI, { ...plan('sweep', foeId, sweep(a.pos.clone(), a.pos.y, 9000)), loadoutId: radar ? 'aim9dc' : 'aim9' }, null);
       const b = fl.members[0];
       b.speed = a.speed + 30;
-      if (radar) b.brain.fireWith = 'aim9c';
+      if (radar) b.brain.fireWith = MISSILES.aim9c;
       (w as unknown as { fireMissile(ac: Aircraft, target: number): void }).fireMissile(b, a.id);
       const m = w.missiles[w.missiles.length - 1];
       if (m?.targetId === a.id) Object.assign(a.brain.ir, { threat: m.id, seenAt: w.time, react: 0.6 });
@@ -155,6 +155,8 @@ export async function startJets(game: Game): Promise<void> {
   };
   const drop = async (flare: boolean): Promise<void> => {
     const a = decoyJet();
+    // Chaff göğün önünde seçilir: kamera biraz alttan bakar
+    if (!flare) rig.pitch = -0.06;
     for (let i = 0; i < 4; i++) {
       w.run(() => releaseDecoy(w, a, flare));
       await wait(450 / slow);
