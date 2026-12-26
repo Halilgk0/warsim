@@ -127,14 +127,5 @@ node tools/ansiklopedi/gorseller.mjs gun-<top>   ve   node tools/uretim/gorselle
   (yüzeyi 12 m²'den küçük toplarda 1024). Draco ile doğrudan dışa aktarır (seyrek kopya yok: top 600–2.300 üçgen).
 - Bir pişirme ~2 dk.
 
-## Zümrüt Kaplumbağa görselleri (`kaplumbaga.py`)
-
-Oyundaki simgenin (`turtles.ts`) üç boyutlusu; haber kapağı ve tanıtım görseli bundan çizilir (Cycles).
-
-```
-blender -b -P tools/blender/kaplumbaga.py -- kapak kapak.png 1600 900 180 <repo>     # → public/news/kaplumbaga-kapak.webp
-blender -b -P tools/blender/kaplumbaga.py -- reklam reklam.png 1000 1000 180 <repo>  # → public/news/reklam-kaplumbaga.webp
-```
-
 Eksen: oyunda x yan, y yukarı, z ileri (burun). Betiklerde `P(x, y, z)` Blender'a çevirir: (x, -z, y).
 Nesne adı `<yüzey ya da parça>-<ad>`: oyun yüzey türünü (`arch.ts` SURF) ya da parça türünü (body, glass, dark) addan alır.
