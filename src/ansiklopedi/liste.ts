@@ -106,6 +106,7 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ar234c3: 'arado-ar-234-c-3',
   tu14: 'tupolev-tu-14',
   b57b: 'martin-b-57b-canberra',
+  b66b: 'douglas-b-66b-destroyer',
   f9f2: 'grumman-f9f-2-panther',
   f84f: 'republic-f-84f-thunderstreak',
   a4b: 'douglas-a-4b-skyhawk',

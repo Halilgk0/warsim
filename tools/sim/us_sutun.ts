@@ -50,7 +50,7 @@ function check(x: number, z: number, hdg: number): { near: number; corridor: num
 const seen = new Map<string, { near: number; corridor: number }>();
 let nulls = 0;
 for (let r = 0; r < ROLLS; r++) {
-  const s = rollStartSites(4);
+  const s = rollStartSites(4, Math.random);
   if (!s) {
     nulls++;
     continue;

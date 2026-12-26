@@ -109,6 +109,16 @@ export function groundAngle(spec: AircraftSpec): number {
   return TAIL_ANGLE[spec.id] ?? 11;
 }
 
+/**
+ * Kalkışta tekerler pistten kesilirken gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; F-8'in kanadı kendisi
+ * kalktığı için gövdesi az döner; B-29, Tu-14, B-66 ve F-8'de sınır kuyruk (kuyruk pistten en az ~1,5° uzak kalır: tools/ucak/takim.mjs
+ * --kuyruk). Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır.
+ */
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8 };
+export function liftoffAngle(spec: AircraftSpec): number {
+  return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
+}
+
 export function gearHeight(spec: AircraftSpec): number {
   // MiG-15 alçak durur (kısa takım; gövde ekseni yerden ~1,55 m)
   if (spec.id === 'mig15' || spec.id === 'mig15ddr') return 1.55;
@@ -254,6 +264,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'ar234') return 1.6;
   if (spec.id === 'ar234c3') return 1.45;
   if (spec.id === 'b57b') return 1.6;
+  // B-66B: çizimde gövdenin en kalın yerinin ekseni yerden 2,2 m
+  if (spec.id === 'b66b') return 2.2;
   // Tu-14: çizimde gövde ekseni yerden 2,16 m (tekerlek 1150 mm)
   if (spec.id === 'tu14') return 2.16;
   if (spec.id === 'canberra') return 1.6;
@@ -372,8 +384,11 @@ export function stepFlight(ac: Aircraft, dt: number): void {
   ac.pos.addScaledVector(ac.fwd, ac.speed * dt);
 }
 
-/** Pistte koşu: itki, yuvarlanma sürtünmesi ve fren. Yön pist yönüne kilitli. */
-export function stepGround(ac: Aircraft, dt: number, rotating: boolean): void {
+/**
+ * Pistte koşu: itki, yuvarlanma sürtünmesi ve fren. Yön pist yönüne kilitli; gövdenin burun açısı ayrı tutulur (ac.tiltDeg, ops.ts
+ * stepTilt). Hızlanmayı (m/s²) döndürür: pilot burnu ne zaman kaldıracağını ondan bilir.
+ */
+export function stepGround(ac: Aircraft, dt: number): number {
   const s = ac.spec;
   const ctl = ac.controls;
   const fx = damageEffects(ac.damage);
@@ -384,17 +399,16 @@ export function stepGround(ac: Aircraft, dt: number, rotating: boolean): void {
   const friction = (ctl.brake ? 0.42 : 0.03) * G * mass;
   // Ağırlığı tekerlekler taşır: indüklenmiş sürükleme yok
   const drag = dragAt(s, Math.max(ac.speed, 0.1), h, 0, mass, ctl.flaps ? s.flapDrag ?? FLAP_DRAG : 1);
-  ac.speed = Math.max(0, ac.speed + ((thrust - friction - drag) / mass) * dt);
+  const acc = (thrust - friction - drag) / mass;
+  ac.speed = Math.max(0, ac.speed + acc * dt);
   const hd = ac.groundHeading;
   ac.pos.x += dm.sin(hd) * ac.speed * dt;
   ac.pos.z -= dm.cos(hd) * ac.speed * dt;
   ac.pos.y = groundLevel(ac.pos.x, ac.pos.z) + gearHeight(s);
-  let pitch = 0;
-  if (s.tailDragger) pitch = groundAngle(s) * (1 - clamp(ac.speed / (stallSpeed(ac) * 0.75), 0, 1));
-  if (rotating) pitch = 7;
-  ac.setAttitude(hd / DEG, pitch);
+  ac.setAttitude(hd / DEG, 0);
   ac.n = 1;
   ac.rollRate = 0;
+  return acc;
 }
 
 /** Şu anki yakıt akışı (kg/s), sızıntı hariç. */

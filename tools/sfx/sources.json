@@ -209,13 +209,6 @@
   "url": "https://freesound.org/people/poissonmort/sounds/160773/",
   "ogg": "https://cdn.freesound.org/previews/160/160773_789068-hq.ogg"
  },
- "161405": {
-  "title": "Bottle Rocket.WAV",
-  "user": "EchoCinematics",
-  "license": "CC0 1.0",
-  "url": "https://freesound.org/people/EchoCinematics/sounds/161405/",
-  "ogg": "https://cdn.freesound.org/previews/161/161405_823769-hq.ogg"
- },
  "162240": {
   "title": "Lancaster flyover",
   "user": "surrey_film",
@@ -726,6 +719,13 @@
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/craigsmith/sounds/675751/",
   "ogg": "https://cdn.freesound.org/previews/675/675751_2524442-hq.ogg"
+ },
+ "675778": {
+  "title": "S18-16 Fireworks; roman candle.wav",
+  "user": "craigsmith",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/craigsmith/sounds/675778/",
+  "ogg": "https://cdn.freesound.org/previews/675/675778_2524442-hq.ogg"
  },
  "704945": {
   "title": "Jet Engine Start Cart.wav",

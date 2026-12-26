@@ -799,7 +799,7 @@ export const NATION_NODES: NationNode[] = [
     name: L('Art yakıcı (Pratt & Whitney J57)', 'Afterburner (Pratt & Whitney J57)'),
     desc: L('Türbinden çıkan sıcak gaza yeniden yakıt püskürtülür ve yanar: J57’nin itkisi 4,6 tondan 7,3 tona çıkar, yakıt ise birkaç kat hızlı biter. Yanarken egzoz lülesi genişler. İki milli J57 ile YF-100A 25 Mayıs 1953’te daha ilk uçuşunda ses hızını aştı.',
       'Fuel is sprayed into the hot gas behind the turbine and burned again: the J57’s thrust rises from 4.6 to 7.3 tonnes, but fuel drains several times faster. The exhaust nozzle opens wider while it burns. With the twin-spool J57 the YF-100A broke the sound barrier on its very first flight, on 25 May 1953.'),
-    effect: L('Ses üstü avcılar: F-100D, F8U-2', 'Supersonic fighters: F-100D, F8U-2'),
+    effect: L('Ses üstü avcılar: F-100D, F-104A, F8U-2', 'Supersonic fighters: F-100D, F-104A, F8U-2'),
     fx: { apply: () => {}, applies: (s) => !!s.engine.abKn },
   }),
   node({
@@ -832,7 +832,7 @@ export const NATION_NODES: NationNode[] = [
     name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
     desc: L('Donanmanın China Lake merkezinde geliştirilen ısı güdümlü füze (1956). Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
       'The heat-seeking missile developed at the Navy’s China Lake centre (1956). Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
-    effect: L('AIM-9B: F-100D, F8U-2, A-4B', 'AIM-9B: F-100D, F8U-2, A-4B'),
+    effect: L('AIM-9B: F-100D, F-104A, F8U-2, A-4B', 'AIM-9B: F-100D, F-104A, F8U-2, A-4B'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
   }),
   // Sidewinder'ın iki kolu (2026-12-26): Hava Kuvvetleri E ve J, Donanma D ve radar güdümlü C. Sayıları stores.ts MISSILES'ta
@@ -883,6 +883,15 @@ export const NATION_NODES: NationNode[] = [
       'A small radar in the tail warns the pilot with a light and a bell when an aircraft closes from behind (1944; P-38, P-47, P-51): surprise attacks are spotted sooner.'),
     effect: L('ABD avcıları: arka görüş +%10', 'US fighters: rear awareness +10%'),
     fx: { apply: (m) => { m.rearViewAdd += 0.1; }, applies: fighter },
+  }),
+  // B-66B'nin bombalama radarı (2026-12-26): Oboe düğümü gibi yalnız yatay bombardıman hatası
+  node({
+    id: 'us_k5', nation: 'us', era: 4, cat: 'nisan', time: 260, requires: ['bombsight2', 'j_axial'],
+    name: L('K-5 radarlı bombalama sistemi', 'K-5 radar bombing system'),
+    desc: L('B-66B’nin siyah burnunun içindeki radar ile bombalama bilgisayarı birlikte çalışır: hedef bulutun altında kalsa da, gece görünmese de radar ekranında seçilir; bilgisayar hızı ve rüzgârı hesaba katıp bırakma anını bulur.',
+      'The radar inside the B-66B’s black nose works together with a bombing computer: the target is picked out on the radar scope even under cloud or in the dark, and the computer allows for speed and wind to find the moment of release.'),
+    effect: L('B-66B: yatay bombardıman hatası −%20', 'B-66B: level-bombing error −20%'),
+    fx: { apply: (m) => { m.bombsightMul *= 0.8; }, applies: (s) => s.id === 'b66b' },
   }),
   node({
     id: 'de_jumo', nation: 'de', era: 2, cat: 'motor', time: 120, requires: ['m_v12'],

@@ -115,6 +115,10 @@ interface AircraftView {
    * ratoT yanma süresi.
    */
   surf: { ail: number; ele: number; rud: number; flap: number; brake: number; slat: number; gear: number; chk: number; bay: number; drop: number; bombs: number; rato: number; ratoT: number; wing: number };
+  /** Yer ölçeğinin payı (1: pistteki ölçek, 0: havadaki): kalkış ve inişte yükseklikle yumuşakça geçer. */
+  low: number;
+  /** Uçağa özgü sayı (0–1; kimlikten): takımın toplandığı yükseklik, bacakların sırası, pistte burnun salınımı. */
+  own: number;
   /** Parçalanmış uçak (kanadı ya da kuyruğu koptu): ana ağlar parçalara bölündü, kopanlar gizli. */
   broken?: Set<WreckPart>;
   parts?: Partial<Record<WreckPart, THREE.Group>>;
@@ -208,6 +212,8 @@ const _sphere = new THREE.Sphere();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+/** Uçağın yan ekseni (sol kanat): gövdenin burun açısı onun etrafında. */
+const _side = new THREE.Vector3(1, 0, 0);
 const _white = new THREE.Color(0xffffff);
 /** Noel Baba'nın simgesi, izi ve etiketi altın. */
 const _santaGold = new THREE.Color(0xffc94a);
@@ -1525,7 +1531,7 @@ export class GameRenderer {
     }
   }
 
-  private animateParts(v: AircraftView, dt: number, gearDown: boolean): void {
+  private animateParts(v: AircraftView, dt: number, gearDown: boolean, pitch: number, lift: number): void {
     const j = v.model.joints;
     if (!j.aileronL && !j.takimL) return;
     const ac = v.ac;
@@ -1540,13 +1546,19 @@ export class GameRenderer {
     s.chk = check ? s.chk + dt : 0;
     const w = s.chk * 2.4;
     s.ail += ((check ? Math.sin(w) * 0.3 : roll * 0.3) - s.ail) * k;
-    s.ele += ((check ? Math.sin(w - 1.6) * 0.3 : fly ? clampN((c.nCmd - 1) / 6, -0.5, 1) * 0.35 : 0) - s.ele) * k;
+    // Kalkış ve inişte pilot burnu kaldırırken lövyeyi çeker, kuyruğu kaldırırken iter (gövde açısının değişiminden)
+    const ops = ac.brain.ops;
+    const stick = ops.mode === 'none' ? 0 : clampN((ac.tiltDeg - ac.prevTiltDeg) * 60 * 0.06, -0.28, 0.32) + clampN(ac.tiltDeg, 0, 12) * 0.012;
+    s.ele += ((check ? Math.sin(w - 1.6) * 0.3 : (fly ? clampN((c.nCmd - 1) / 6, -0.5, 1) * 0.35 : 0) + stick) - s.ele) * (ops.mode === 'none' ? k : 1 - Math.exp(-dt * 5));
     s.rud += ((check ? Math.sin(w * 0.7 - 3) * 0.35 : roll * 0.07) - s.rud) * k;
-    // Flap: kalkış koşusunda 20° (havalanınca kalkar), inişte 55°
-    const takeoffFlap = ac.onGround && c.throttle > 0.6 ? 0.35 : 0;
-    s.flap += ((c.flaps ? takeoffFlap || 0.96 : takeoffFlap) - s.flap) * slow;
+    // Flap: kalkış koşusunda 20° (havalanınca, takım toplanırken kalkar), inişte 55°; motorla ~12°/sn
+    const takeoffFlap = (ac.onGround && c.throttle > 0.6) || (ops.mode === 'climbout' && s.gear > 0.3) ? 0.35 : 0;
+    const flapTo = c.flaps ? takeoffFlap || 0.96 : takeoffFlap;
+    s.flap += clampN((flapTo - s.flap) * (1 - Math.exp(-dt * 3)), -dt * 0.22, dt * 0.22);
     s.brake += ((c.diveBrake || c.airBrake ? 0.96 : 0) - s.brake) * slow;
-    s.gear = gearDown ? Math.min(1, s.gear + dt / 4) : Math.max(0, s.gear - dt / 4);
+    // Takım: hafif uçakta ~4 sn, ağırda 8 sn'ye kadar
+    const gearS = clampN(ac.spec.massEmpty / 2200, 4, 8);
+    s.gear = gearDown ? Math.min(1, s.gear + dt / gearS) : Math.max(0, s.gear - dt / gearS);
     hinge(j.aileronL, -s.ail);
     hinge(j.aileronR, s.ail);
     hinge(j.elevatorL, s.ele);
@@ -1567,6 +1579,9 @@ export class GameRenderer {
       s.slat += ((ac.onGround ? 1 : Math.max(slowOpen, pull)) - s.slat) * (1 - Math.exp(-dt * 6));
       for (const n of ['slat0L', 'slat0R', 'slat1L', 'slat1R', 'slat2L', 'slat2R']) hinge(j[n], s.slat * 0.2);
     }
+    // B-66B'nin kanat üstü bozucuları: kanatçıkla birlikte, yalnız alçalan kanatta kalkar
+    hinge(j.spoilL, Math.max(0, -s.ail) * 2);
+    hinge(j.spoilR, Math.max(0, s.ail) * 2);
     // Parmak frenleri (B-57B iç kanadı) hava frenleriyle birlikte dikilir
     hinge(j.fingerL, -s.brake * 1.5);
     hinge(j.fingerR, s.brake * 1.5);
@@ -1606,24 +1621,41 @@ export class GameRenderer {
       hinge(j.kanat, -s.wing * s.wing * (3 - 2 * s.wing) * 0.122);
     }
     if (j.rato) this.rato(v, dt);
-    const up = (1 - s.gear) * (Math.PI / 2);
-    hinge(j.takimL, -up);
-    hinge(j.takimR, up);
+    // Bacaklar aynı anda kilitlenmez: biri biraz önce (hangisi uçağa göre), hareketin başı ve sonu yumuşak
+    const leg = (late: number) => {
+      const e = clampN(s.gear * 1.16 - 0.16 * late, 0, 1);
+      return (1 - e * e * (3 - 2 * e)) * (Math.PI / 2);
+    };
+    const first = v.own < 0.5 ? 0 : 1;
+    const upL = leg(first ? 1 - v.own : 1);
+    const upR = leg(first ? 1 : v.own);
+    const up = leg(0.5);
+    hinge(j.takimL, -upL);
+    hinge(j.takimR, upR);
     hinge(j.takimN, -up);
-    hinge(j.kapakL, -up);
-    hinge(j.kapakR, up);
+    hinge(j.kapakL, -upL);
+    hinge(j.kapakR, upR);
     const show = s.gear > 0.01 && v.fine;
     for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (j[n]) j[n].visible = show;
     // A-4B: bacağın ucunda burulan teker, katlanan destekler, ek kapaklar ve yuvalar; yuvaların kabuğu yalnız takım toplanınca
     if (j.takimLT) {
       for (const [n, k] of GEAR_EXTRA) {
-        hinge(j[n], k * up);
+        hinge(j[n], k * (/L[TD]?$/.test(n) ? upL : /R[TD]?$/.test(n) ? upR : up));
         if (j[n]) j[n].visible = show;
       }
       for (const n of GEAR_COVER) if (j[n]) j[n].visible = !show;
     }
     if (v.model.landing) v.model.landing.visible = s.gear > 0.95 && (fly || ac.controls.throttle > 0.3);
-    if (v.model.landingPool) v.model.landingPool.visible = !!v.model.landing?.visible && ac.onGround;
+    const pool = v.model.landingPool;
+    if (pool) {
+      // Farın yerdeki ışığı piste yatık kalır (kuyruk üstü duran ve burnu kalkan uçakta havaya kalkıyordu)
+      pool.visible = !!v.model.landing?.visible && ac.onGround;
+      if (pool.visible) {
+        const dy = 1.9 - lift;
+        pool.rotation.x = pitch;
+        pool.position.set(0, dy * Math.cos(pitch), dy * Math.sin(pitch));
+      }
+    }
   }
 
   private createView(ac: Aircraft): AircraftView {
@@ -1655,7 +1687,7 @@ export class GameRenderer {
       trailBuf: new Float32Array(TRAIL_N * 3), trailHead: 0, trailCount: 0,
       lastSample: -1, lastMuzzle: -1, gunAt: 0,
       trailColor: santa ? SANTA_TRAIL : this.teamColors[ac.team] ?? this.teamColors[0],
-      label, visible: true, fine: true, lod: false,
+      label, visible: true, fine: true, lod: false, low: ac.onGround ? 1 : 0, own: ((ac.id * 2654435761) >>> 0) / 4294967296,
       skinReady: santa || !this.modelDetail ? true : requestSkin(ac.spec.model),
       santa, sparkAcc: 0,
       surf: { ail: 0, ele: 0, rud: 0, flap: 0, brake: 0, slat: ac.onGround ? 1 : 0, gear: ac.onGround ? 1 : 0, chk: 0, bay: 0, drop: 99, bombs: ac.bombCount, rato: ac.onGround ? 0 : 2, ratoT: 0, wing: ac.onGround ? 1 : 0 },
@@ -1781,11 +1813,27 @@ export class GameRenderer {
       const need = this.rig.sizeNeedAt(this.camera.position.distanceTo(ac.pos));
       const iconified = need > 14 && settings.map.icons && ac.status === 'flying' && !ac.onGround;
       v.root.visible = v.visible && !iconified;
-      // Yerdeyken gerçek ölçek (pistte devasa görünmesin); kameraya yakın yüksek uçak gereğinden büyümesin
-      const scale = ac.onGround ? Math.min(ms, 2) : Math.min(ms, Math.max(1, Math.min(6, need)));
+      const ground = groundLevel(ac.pos.x, ac.pos.z);
+      const wheels = ac.pos.y - ground - gearHeight(ac.spec);
+      // Yerdeyken gerçek ölçek (pistte devasa görünmesin); kameraya yakın yüksek uçak gereğinden büyümesin. Kalkış ve inişte ölçek
+      // yükseklikle değişir: tekerler kesildiği karede uçak uzaktan bakınca bir anda birkaç kat büyüyordu
+      const low = ac.onGround ? 1 : ac.brain.ops.mode === 'none' ? 0 : 1 - smoothstep(8, 190, wheels);
+      v.low = ac.onGround && v.low > 0.98 ? 1 : v.low + (low - v.low) * (1 - Math.exp(-simDt * 1.6));
+      const airScale = Math.min(ms, Math.max(1, Math.min(6, need)));
+      const scale = airScale + (Math.min(ms, 2) - airScale) * v.low;
       this.viewPos(ac);
-      if (ac.prevValid && ac.status === 'flying') v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
+      const live = ac.prevValid && ac.status === 'flying';
+      if (live) v.iq.slerpQuaternions(ac.prevQuat, ac.quat, this.alpha);
       else v.iq.copy(ac.quat);
+      // Kalkış ve inişte gövdenin burnu uçuş yolunun üstünde (ops.ts stepTilt); pistte hızla burun hafifçe salınır
+      let tilt = live ? ac.prevTiltDeg + (ac.tiltDeg - ac.prevTiltDeg) * this.alpha : ac.tiltDeg;
+      if (ac.onGround && ac.speed > 3) {
+        const t = w.time + v.own * 60;
+        tilt += (Math.sin(t * 5.3) * 0.11 + Math.sin(t * 8.7 + 1.3) * 0.06) * Math.min(1, ac.speed / 35) * (1 - Math.min(1, ac.brain.ops.rot * 2));
+      }
+      if (tilt !== 0) v.iq.multiply(_q.setFromAxisAngle(_side, (-tilt * Math.PI) / 180));
+      let pitchNow = 0;
+      let wheelLift = gearHeight(ac.spec);
       v.root.position.copy(v.ip);
       // Yere yakın uçak: tekerlekler pist betonunun üstünde (pist araziden 1,2 m yüksek çizilir) ve büyütülmüş model
       // de tekerleği üstünde kalsın (büyütme gövde ekseninden); 25 m'nin üstünde etkisi söner. Sim gövde eksenini her burun
@@ -1799,6 +1847,8 @@ export class GameRenderer {
           const q = v.iq;
           const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (q.y * q.z - q.w * q.x))));
           const fit = groundLift(ac.spec.model, pitch, this.modelDetail) ?? gh;
+          pitchNow = pitch;
+          wheelLift = fit;
           v.root.position.y += (RUNWAY_TOP + scale * fit - gh) * near;
         }
       }
@@ -1841,10 +1891,13 @@ export class GameRenderer {
 
       if (v.santa) this.syncSanta(v, w, simDt, scale, Math.max(vis, ms));
 
-      const g = groundLevel(ac.pos.x, ac.pos.z);
-      const gearDown = ac.onGround || (ac.status === 'flying' && ac.controls.flaps && ac.pos.y - g < 350);
+      const g = ground;
+      // Takım tırmanış belli olunca toplanır (uçağa göre 5–17 m, bombardımanda 12–30 m; toplanmaya başlayan geri inmez)
+      const gearUpAt = ac.spec.role === 'bomber' ? 12 + v.own * 18 : 5 + v.own * 12;
+      const gearDown = ac.onGround || (ac.status === 'flying'
+        && ((ac.brain.ops.mode === 'climbout' && v.surf.gear >= 1 && wheels < gearUpAt) || (ac.controls.flaps && ac.pos.y - g < 350)));
       if (v.model.gear) v.model.gear.visible = gearDown;
-      this.animateParts(v, simDt, gearDown);
+      this.animateParts(v, simDt, gearDown, pitchNow, wheelLift);
       // Art yakıcının lülesi ve alevi
       if (v.model.rig) {
         const e = ac.engine;
@@ -1854,11 +1907,11 @@ export class GameRenderer {
         _noz.mach = ac.speed / soundSpeed(ac.pos.y);
         _noz.sigma = sigma(ac.pos.y);
         _noz.time = w.time;
-        _noz.night = this.atmosphere.night;
+        _noz.night = this.atmosphere.dim;
         _noz.veil = _noz.flame > 0 ? this.clouds.veil(v.ip) : 1;
         v.model.rig.group.visible = !v.broken?.has('tail');
         v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
-        // Gece alevin ışığı piste vurur
+        // Alacakaranlıkta ve gece alevin ışığı piste vurur
         if (_noz.night > 0.05 && v.root.visible && !v.broken && ac.pos.y - g < 40 && m.effects) this.burnerGlow.add(v.model.rig, v.root, g + RUNWAY_TOP, _noz.night);
       }
       if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {
@@ -2040,7 +2093,7 @@ export class GameRenderer {
         continue;
       }
       _v.copy(v.ip);
-      _v.y += Math.max((ac.santa ? 7 : ac.spec.span) * 0.45 * (ac.onGround ? Math.min(ms, 2) : ms), iconLift);
+      _v.y += Math.max((ac.santa ? 7 : ac.spec.span) * 0.45 * (ms + (Math.min(ms, 2) - ms) * v.low), iconLift);
       _v.project(this.camera);
       if (_v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) {
         v.label.style.display = 'none';

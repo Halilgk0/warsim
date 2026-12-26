@@ -334,6 +334,8 @@ export class Atmosphere {
   readonly lightDir = new THREE.Vector3(0, 1, 0);
   /** Gece oranı (0 gündüz, 1 tam gece). */
   night = 0;
+  /** Işığın azlığı (0 gündüz, gün batımında ~0,5, karanlıkta 1): art yakıcı alevi güneş alçalırken belirginleşir, gece beklemez. */
+  dim = 0;
   /** Gökyüzü aydınlığı 0..1 (ışıktan etkilenmeyen beyaz şeyler, ör. yoğuşma izi, buna göre kararır). */
   skyLight = 1;
   /** Gün batımı ışıması (bulutların alt yüzü güneşin son ışığıyla); gündüz ve gece siyah. */
@@ -433,6 +435,7 @@ export class Atmosphere {
       this.lightDir.copy(this.moonDir);
     }
     this.night = smooth(-4, -12, e);
+    this.dim = smooth(8, -8, e);
     (this.domeMat.uniforms.night as THREE.IUniform<number>).value = this.night;
     (this.domeMat.uniforms.veil as THREE.IUniform<number>).value = 0.9 * o;
     this.skyLight = (0.4 + 0.6 * smooth(-10, 4, e)) * (1 - 0.12 * o);

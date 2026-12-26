@@ -9,11 +9,11 @@ import { launchMissile, stepMissiles, type Missile } from './missiles';
 import { stepDecoys, type Decoy } from './decoys';
 import { loadoutAllowed } from './aircraft/stores';
 import { fuelFlowAt } from './aircraft/aero';
-import { burnFuel, gearHeight, iasOf, stallSpeed, stepFlight } from './aircraft/flightModel';
+import { burnFuel, gearHeight, groundAngle, iasOf, stallSpeed, stepFlight } from './aircraft/flightModel';
 import { applyHit, hasSealedTanks, isCrippled } from './aircraft/damage';
 import type { BeltDef } from './aircraft/ammo';
 import { updateTurrets } from './ai/gunner';
-import { canTouchDown, touchDown } from './ai/ops';
+import { canTouchDown, stepTilt, touchDown } from './ai/ops';
 import { FlightGroup, midPass, GUIDED_RESERVE } from './ai/flightGroup';
 import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
 import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
@@ -2102,7 +2102,8 @@ export class World implements SimCtx {
     ac.speed = 0;
     base.takeoffStart(lateral, ac.pos);
     ac.pos.y = groundLevel(ac.pos.x, ac.pos.z) + gearHeight(spec);
-    ac.setAttitude((ac.groundHeading * 180) / Math.PI, spec.tailDragger ? 11 : 0);
+    ac.setAttitude((ac.groundHeading * 180) / Math.PI);
+    ac.tiltDeg = ac.prevTiltDeg = spec.tailDragger ? groundAngle(spec) : 0;
     ac.flight = fl;
     ac.slot = req.slot;
     ac.homeBaseId = base.s.id;
@@ -2587,6 +2588,7 @@ export class World implements SimCtx {
     for (const a of this.aircraft) {
       a.prevPos.copy(a.pos);
       a.prevQuat.copy(a.quat);
+      a.prevTiltDeg = a.tiltDeg;
       a.prevValid = true;
     }
     this.time += dt;
@@ -2662,6 +2664,7 @@ export class World implements SimCtx {
           this.checkDeparture(ac, dt);
           this.checkGround(ac);
         }
+        if (ac.brain.ops.mode !== 'none' || ac.tiltDeg !== 0) stepTilt(ac, this.time, dt);
         // Sandbox ikmali: yakıt bitmez (sızıntı da)
         if (!this.instant(ac.team, 'supply')) burnFuel(ac, dt);
         else this.reloadMissiles(ac);

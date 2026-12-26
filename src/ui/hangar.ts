@@ -298,7 +298,7 @@ export class Hangar {
       this.abHum = sound.ambience('eng_ab', 'ui', 1.4);
     }
     const px = (this.preview.clientHeight || 400) * 0.45 * (this.renderer?.getPixelRatio() ?? 1);
-    rig.update({ open: a.open, flame: a.flame, spool: a.spool, mach: 0, sigma: 1, time: now / 1000, night: 0 }, px, AB_STEPS[settings.graphics.quality], false);
+    rig.update({ open: a.open, flame: a.flame, spool: a.spool, mach: 0, sigma: 1, time: now / 1000, night: 0.6 }, px, AB_STEPS[settings.graphics.quality], false);
   }
 
   private setMode(mode: 'ac' | 'aa'): void {

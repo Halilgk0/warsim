@@ -20,7 +20,7 @@ import { CONVERGENCE, type GunSpec } from '../aircraft/specs';
 import type { Brain } from './brain';
 import type { FlyCommand } from '../aircraft/pilot';
 import type { World } from '../world';
-import { cornerSpeed, machOf, stallSpeed, sustainedG } from '../aircraft/flightModel';
+import { availableG, cornerSpeed, machOf, stallSpeed, sustainedG } from '../aircraft/flightModel';
 import { missileRun, missileSnap } from './missiles';
 import { jetClimb, sternTurn } from './intercept';
 import { isCrippled } from '../aircraft/damage';
@@ -206,6 +206,13 @@ function fightBurner(ac: Aircraft, opp: Aircraft, cmd: FlyCommand, free: boolean
   cmd.afterburner = free || ac.speed < Math.max(cornerSpeed(ac) * 1.25, opp.speed + 90) + (ac.burner.on ? 25 : 0);
 }
 
+/** Çok geniş dönen avcının (AircraftSpec.wideTurn) hedefe dönerken çektiği G ve bu dönüşün yarıçapı (m). */
+const SLASH_G = 5.5;
+function slashRadius(ac: Aircraft): number {
+  const n = clamp(availableG(ac) * 0.85, 1.5, SLASH_G);
+  return (ac.speed * ac.speed) / (G * Math.sqrt(n * n - 1));
+}
+
 function setPhase(brain: Brain, phase: 'attack' | 'extend' | 'climb'): void {
   brain.combat.phase = phase;
   brain.combat.phaseTime = 0;
@@ -320,7 +327,7 @@ function tryFire(ac: Aircraft, brain: Brain, tgt: Aircraft, aimErr: number, R: n
   const open = standoff ? gun.range : Math.min(gun.range, (200 + 250 / ac.skill) * (ac.spec.radarSight ? 1.35 : 1));
   // Kafa kafaya avcıya pencere kısa. Büyük bombardıman uçağına önden saldırıda atış ~700 m'de açılır: ~250 m/sn
   // yaklaşmada ateş penceresi zaten iki saniyeyi bulmaz
-  const fireRange = headOn ? (tgt.spec.role === 'bomber' ? Math.min(gun.range, Math.max(open, 700)) : open * 0.65) : open;
+  const fireRange = headOn ? (tgt.spec.role === 'bomber' ? Math.min(gun.range, Math.max(open, 700)) : open * (ac.spec.wideTurn ? 1.25 : 0.65)) : open;
   const cone = Math.max(2.5 * DEG, dm.atan2(tgt.spec.size * 1.2, R));
   if (R < fireRange && !(headOn && R < 150) && aimErr < cone) {
     brain.fireGuns = true;
@@ -498,7 +505,8 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     if (cs.headOnShoot === null) {
       // Avcıya karşı kafa kafaya atış kumardır: çoğu pilot kaçındı. Ateş gücü (rakibi düşürme hızı) ve sağlamlık
       // üstünlüğü olan daha istekliydi (P-47'nin sekiz 12,7 mm'si ve önündeki büyük radyal motor).
-      const bold = fortress ? 1 : tgt.spec.role !== 'fighter' ? 0.85 : clamp(0.1 + 0.12 * ac.skill + 0.15 * dm.log(headOnEdge(ac, tgt)), 0.05, 0.6);
+      // Geniş dönen avcı (F-104) arkaya sığmaz: önünden ya da yanından geçerken eldeki tek atışı kullanır
+      const bold = fortress ? 1 : tgt.spec.role !== 'fighter' || s.wideTurn ? 0.85 : clamp(0.1 + 0.12 * ac.skill + 0.15 * dm.log(headOnEdge(ac, tgt)), 0.05, 0.6);
       cs.headOnShoot = rnd() < bold;
       cs.leadSide = rnd() < 0.5 ? -1 : 1;
     }
@@ -548,7 +556,8 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
     _tmp.subVectors(ac.pos, tgt.pos).normalize();
     const pursued = behind && angleBetween(tgt.fwd, _tmp) < 45 * DEG && R < 3500;
     const zoomDone = wasZoom && !cs.zoom && eAdv > 300;
-    if ((R > 2400 && cs.phaseTime > 5 && !pursued) || cs.phaseTime > 60 || zoomDone) setPhase(brain, 'attack');
+    const back = s.wideTurn ? Math.max(2400, 1.9 * slashRadius(ac)) : 2400;
+    if ((R > back && cs.phaseTime > 5 && !pursued) || cs.phaseTime > 60 || (zoomDone && (!s.wideTurn || R > back * 0.6))) setPhase(brain, 'attack');
   } else {
     const tgtTurning = tgt.n > 3;
     // Önden saldırı üç adımda: (0) kutunun yanından, nişancı menzili dışında 6 km öne geç (yandaki mesafe bir dönüş
@@ -621,7 +630,7 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
       cmd.maxG = Math.min(cmd.maxG, energyG(ac));
       cmd.liftUse = 0.85;
       brain.status = `${L('Bombardıman kutusu: karşıdan saldırıya dönüyor', 'Bomber box: turning in for a head-on attack')} (${tgt.callsign})`;
-    } else if (energyFighter && eAdv > 250 && R > (slashTarget ? 2800 : 1500) && tailAspect < 0.35) {
+    } else if (energyFighter && eAdv > 250 && R > (slashTarget ? 2800 : 1500) && tailAspect < 0.35 && !(s.wideTurn && tgt.spec.role === 'fighter')) {
       // Dal-vur için arkaya dönüş: hedefin 1,5 km arkasına, irtifayı koruyarak. Jet bombardıman kutusuna 3,2 km arkadan
       // girer: 1,5 km'de dönerken kutunun arka uçaklarının nişancı menzilindeydi, ateş edemeden ağır
       // hasar alıp dönüyordu
@@ -652,9 +661,11 @@ function offensive(ac: Aircraft, brain: Brain, tgt: Aircraft, world: World, dt: 
       if (energyFighter) {
         // Enerji avcısı uzaktaki hedefe dönerken hız yakmaz (azami G'li 180° dönüş ~700 m enerji yüksekliği
         // yakıyordu): ~3 G ile döner; hızlıysa tırmanarak döner, irtifada saklanan hız dalışta geri gelir
-        cmd.maxG = Math.min(cmd.maxG, energyG(ac));
+        cmd.maxG = Math.min(cmd.maxG, s.wideTurn ? SLASH_G : energyG(ac));
         if (ata > 60 * DEG && ac.speed > vmaxHere(ac) * 0.85) cmd.dir.y = Math.max(cmd.dir.y, 0.3);
       }
+      // Hedef dönüş çemberimizin içinde kaldı: burun hiçbir zaman ona gelmez, çevresinde boşuna daire çizilir. Uzaklaşıp yeniden gelir
+      if (s.wideTurn && tgt.spec.role === 'fighter' && ata > 75 * DEG && R < 1.7 * slashRadius(ac)) setPhase(brain, 'extend');
       brain.status = `${L('Hedefe yaklaşıyor', 'Closing on target')}: ${tgt.callsign}`;
     } else if (!energyFighter && R < 450 && closure > 35 && ata > 12 * DEG && tailAspect > 0.3) {
       // (Enerji avcısı hızlı geçişte ateş eder, geçince dikine uzaklaşır; yo-yo dönüş savaşçısının işidir)

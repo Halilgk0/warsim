@@ -460,7 +460,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'aim9j', name: '4 × AIM-9J', place: [P('i', 'aim9j', 2)] },
       { id: 'aim9jt', name: '4 × AIM-9J + iki dış tank', place: [P('i', 'aim9j', 2), P('w', 'tank890')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
-      { id: 'fb4', name: '4 × 1000 lb + iki dış tank', place: [P('i', 'lb1000'), P('o', 'lb1000'), P('w', 'tank890')] },
+      { id: 'fb4', name: '4 × 500 lb + iki dış tank', place: [P('i', 'lb500'), P('o', 'lb500'), P('w', 'tank890')] },
     ],
   },
   // F8U-2: gövde yanlarında Y askılar, yanda iki ray (F-8C'nin kanat altı askısı yoktu); B, D ve radar güdümlü C
@@ -741,7 +741,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
   la5fn: { maxLoad: 200, hardpoints: [W(100, ['bomb'], 1, { at: 0.36 })], presets: [{ id: 'fb', name: '2 × FAB-100', place: [P('w', 'fab100')] }] },
   // F4F-4: kanat altında birer askı (100 lb bomba ya da 58 galonluk tank)
   f4f4: {
-    maxLoad: 320, hardpoints: [W(160, ['bomb', 'tank'], 1, { at: 0.3 })],
+    maxLoad: 360, hardpoints: [W(180, ['bomb', 'tank'], 1, { at: 0.3 })],
     presets: [
       { id: 'fb', name: '2 × 100 lb', place: [P('w', 'lb100')] },
       { id: 'tank', name: 'Kanat altı tanklar', place: [P('w', 'tank150')] },
@@ -1118,6 +1118,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'lb500x8', name: '8 × 500 lb', place: [P('b', 'lb500', 8)] },
       { id: 'lb1000x4', name: '4 × 1000 lb', place: [P('b', 'lb1000', 4)] },
       { id: 'mix', name: '8 × 500 lb + 4 × 500 lb (kanat)', place: [P('b', 'lb500', 8), P('w', 'lb500'), P('o', 'lb500')] },
+    ],
+  },
+  // B-66B: bütün bombalar gövdedeki bölmede, en çok 15.000 lb (yük bileşimleri bu sınırın içinde seçildi)
+  b66b: {
+    maxLoad: 6810, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 28, 6810, ['bomb'])],
+    presets: [
+      { id: 'lb1000x12', name: '12 × 1000 lb', place: [P('b', 'lb1000', 12)] },
+      { id: 'lb500x24', name: '24 × 500 lb', place: [P('b', 'lb500', 24)] },
+      { id: 'lb1000x15', name: '15 × 1000 lb', place: [P('b', 'lb1000', 15)] },
+      { id: 'lb250x28', name: '28 × 250 lb (alan)', place: [P('b', 'lb250', 28)] },
     ],
   },
   // ---------------------------------------------------------- son pervaneliler

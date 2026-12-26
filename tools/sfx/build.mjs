@@ -3,7 +3,7 @@
 // Motor: en kararlı bölüm → dikişsiz döngü. Silah: gerçek tek atışlar gerçek ateş hızında üst üste → seri döngüsü.
 // Diğerleri: kesim, yumuşatma, alçak frekans temizliği, düzey eşitleme.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { decode, decodeStereo, encode, encodeStereo, rmsTrack, spectrum } from './audio.mjs';
+import { decode, decodeStereo, encode, encodeStereo, fft, rmsTrack, spectrum } from './audio.mjs';
 
 const SR = 48000;
 const OUT = '../../public/sounds';
@@ -55,6 +55,24 @@ function gain(x, g) { const y = new Float32Array(x.length); for (let i = 0; i < 
 /** Ortalama düzeyi hedefe getir, tepe -1 dBFS'i aşarsa yumuşak sınırla. */
 function levelRms(x, target) { return soft(gain(x, Math.pow(10, (target - rmsDb(x)) / 20)), 0.89); }
 function levelPeak(x, target = -1) { return gain(x, Math.pow(10, target / 20) / (peakOf(x) || 1)); }
+/** Dokuz oktav bandı (30 Hz-15 kHz): sıfır evreli FFT süzgeci, komşular log frekansta yumuşak geçişli; toplamları kaydın kendisi. */
+function octaves(x) {
+  const E = [30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 15360];
+  let n = 1;
+  while (n < x.length + 4096) n *= 2;
+  const R = new Float64Array(n), I = new Float64Array(n);
+  R.set(x); fft(R, I);
+  return E.slice(1).map((e, k) => {
+    const c = Math.sqrt(E[k] * e), re = new Float64Array(n), im = new Float64Array(n);
+    for (let b = 1; b < n / 2; b++) {
+      const l = Math.log2((b * SR) / n / c);
+      const w = (k === 0 && l < 0) || (k === E.length - 2 && l > 0) ? 1 : Math.abs(l) < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * l) : 0;
+      re[b] = R[b] * w; im[b] = -I[b] * w; re[n - b] = R[n - b] * w; im[n - b] = -I[n - b] * w;
+    }
+    fft(re, im); // eşleniğin dönüşümü: ters dönüşümün gerçek kısmı
+    return Float32Array.from({ length: x.length }, (_, i) => re[i] / n);
+  });
+}
 /** Kaydın 0,25 sn'lik (t) başındaki ortalama düzeyi hedefe getirir (vuruşlar karşılaştırılabilsin). */
 const levelHead = (x, db, t = 0.25) => gain(x, Math.pow(10, (db - rmsDb(cut(x, 0, t))) / 20));
 // Dik (24 dB/oktav) geçişler: l4 + h4 toplamı düz kalır; lp4/hp4 biraz daha keskin köşeli
@@ -527,59 +545,93 @@ boom('boom2', 134829, 19.02, 19.09, 23.0, { lift: 2.5 });
 boom('boom3', 134829, 3.55, 3.64, 7.6, { lift: 2.5 });
 // Yakından, ses üstünde geçen jet: çatlak ve peşinden motorun gürlemesi (patlamaya dek hiçbir şey duyulmaz)
 boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive: 1.15, out: 0.4 });
+/**
+ * Füze ateşlemesinin düzey eğrisi: örnek videodaki dört atıştan ölçüldü (motorun üstünde kalan kısım): satır başına [sn, dokuz
+ * oktav bandının dB'si; 30-60 Hz'ten 7,7-15 kHz'e]. Örneğin sesinden örnek alınmaz, yalnız biçimi: 50 ms'de dolan tok gövde,
+ * 0,2-0,3 sn'de yarıya inip iki saniye süren gürleme, orta tizde çatırtı.
+ */
+const LAUNCH = [
+  [0, -75, -75, -75, -75, -75, -75, -75, -75, -75], [0.012, -50, -44, -40, -39, -39, -41, -33, -39, -44], [0.04, -42, -36, -29, -37, -38, -41, -37, -42, -49],
+  [0.07, -32, -30, -32, -36, -40, -44, -42, -44, -49], [0.1, -36, -31, -33, -38, -44, -43, -41, -44, -48], [0.15, -43, -32, -34, -40, -45, -44, -42, -43, -47],
+  [0.2, -45, -35, -37, -43, -46, -45, -43, -44, -48], [0.3, -48, -39, -43, -47, -49, -48, -49, -47, -51], [0.4, -50, -44, -47, -50, -49, -52, -54, -50, -55],
+  [0.5, -52, -47, -50, -53, -52, -55, -56, -54, -59], [0.6, -54, -47, -48, -54, -53, -57, -58, -57, -62], [0.8, -54, -45, -48, -54, -54, -58, -60, -59, -65],
+  [1, -55, -45, -48, -55, -56, -61, -63, -61, -69], [1.25, -57, -47, -51, -58, -59, -64, -67, -69, -76], [1.5, -62, -49, -54, -62, -64, -69, -72, -75, -82],
+  [2.2, -72, -62, -66, -72, -76, -82, -88, -90, -95],
+];
 {
-  // Füze ateşlemesi (2026-12-26, üçüncü tur; kullanıcının tarifi: "tff-fouu", "fiyu der gibi": baştaki tff ateşleme, gerisi roketin
-  // gürlemesi ve gidişi). Yalnız gerçek kayıtlar, üç çeşit:
-  // - tff: havai fişek roketinin fırlayış üflemesi (yavaşlatılmış, 0,13 sn), altında tanksavar füzesinin çıkışından yalnız yumuşak pes.
-  // - fouu: kısa aralıktan sonra 0,2 sn'de KABARAN gövde: roketle atılan mayın temizleme hattı ve bir roketin fırlatılışı, üstünde
-  //   Tomahawk'ın çatırtısı. Uzaklaşan füzenin fiziğiyle söner (recede), tınısı 2 kHz'ten 0,5 kHz'e kayar (glide).
-  // Önceki ses (tanksavar füzesinin tok vuruşu + gürleme) 30 ms'de tam düzeye çıkıyor, 0,4 sn'de sönüyor ve hiç kaymıyordu: patlama
-  // gibi duyuluyordu. Ders: gövde kabarmazsa ses top atışı, kayma çok keskinse (q > 2) bilim kurgu gibi.
-  const tff = fade(biquad(cut(load(161405), 3.352, 3.62), 'hp', 500), 0.003, 0.17);
-  const puf = fade(lp4(cut(load(184274), 19.988, 20.3), 420), 0.004, 0.2);
-  const hat = flatten(biquad(cut(load(854511), 0, 3.2), 'hp', 60), 0.2);
-  const fisek = resample(flatten(biquad(cut(load(840511), 0.12, 2), 'hp', 200), 0.2), 0.6);
-  const roar = flatten(biquad(cut(load(182794), 19.82, 23.8), 'hp', 45), 0.25);
+  // Füze ateşlemesi (2026-12-27, dördüncü tur; kullanıcı: "tff-fouu" sürümü "berbat", "War Thunder seslerine yakın olmalı ya da eski
+  // seslerine"). İkisi birden, yalnız gerçek kayıtlardan, üç çeşit:
+  // - Altta beğenilen ikinci tur: tanksavar füzesinin kısa, tok vuruşu, pes gövdesi ve 0,1 sn'de kabarıp uzaklaşan gürleme (recede).
+  // - Üstünde aynı tür kayıtların bantları, örnekten ölçülen eğriye (LAUNCH) getirilmiş: pes ve orta roketle atılan mayın temizleme
+  //   hattından ve bir roketin fırlatılışından, tiz Tomahawk, Hellfire ve hobi roketinin çatırtısından.
+  // Paylar oyunun karışımında, art yakıcı yanarken binden çok denemeyle seçildi: örnek atışlara ses benzerliği 0,56 (üçüncü tur) ve
+  // 0,74'ten (ikinci tur) 0,77'ye çıktı; örneğin kendi dört atışı birbirine 0,75-0,82 benziyor. Üçüncü turun hatası: pesi ve gövdesi
+  // yoktu, 0,8-8 kHz motorun 20 dB üstünde sert bir hışırtıydı. Vuruş çok öne alınırsa ses top atışına döner.
+  const hit = biquad(cut(load(184274), 19.988, 21.4), 'hp', 34);
+  const roar = flatten(biquad(cut(load(182794), 19.82, 23.8), 'hp', 38), 0.25);
+  const hell = crackleUp(flatten(biquad(cut(load(162368), 0.05, 1.95), 'hp', 45), 0.25));
   const toma = crackleUp(flatten(biquad(cut(load(162379), 0.55, 4.4), 'hp', 45), 0.25), 0.7);
-  const GAP = 0.075;
-  /** layers: [kayıt, 0,15-0,45 sn arasındaki düzey dB, en alt Hz, en üst Hz]; away: uzaklaşma; slide: kayan tepe [noktalar, dB, q] */
-  const launch = (name, { len, away, slide, layers, rise = 0.2, out = 0.6, src }) => {
-    const parts = [
-      [levelHead(fade(biquad(cut(resample(tff, 0.55), 0, 0.13), 'lp', 5200), 0.0015, 0.08), -11, 0.07), 0],
-      [levelHead(fade(cut(puf, 0, 0.16), 0.003, 0.12), -17, 0.1), 0.002],
-    ];
-    const body = new Float32Array(Math.round((len - GAP) * SR));
-    for (const [x, db, hp, lp] of layers) {
-      let r = recede(x, Math.min(len - GAP, x.length / SR + 0.4), { v0: 12, a2: 0.02, a7: 0.07, ...away });
-      if (hp) r = hp4(r, hp);
-      if (lp) r = lp4(r, lp);
-      r = fade(r, 0, 0.25);
-      r = gain(r, Math.pow(10, (db - rmsDb(cut(r, 0.15, 0.45))) / 20));
-      for (let i = 0; i < r.length && i < body.length; i++) body[i] += r[i];
+  const body = fade(cut(lp4(resample(hit, 0.7), 230), 0, 0.9), 0.002, 0.5);
+  /** İkinci turun atışı; layers: [kayıt, düzey dB, kabarma sn, en alt Hz] */
+  const base = (len, ph, hitDb, layers) => {
+    const parts = [[levelHead(hit, hitDb), 0], [levelHead(body, -10), 0.002]];
+    for (const [x, db, sw, hp] of layers) {
+      const r = fade(swell(recede(x, Math.min(len - 0.1, x.length / SR - 0.05), ph), sw), 0, 0.3);
+      parts.push([levelHead(hp ? hp4(r, hp) : r, db), hp ? 0.01 : 0.008]);
     }
-    parts.push([swell(glide(body, ...slide), rise), GAP]);
-    const x = fade(mix(len, parts), 0.0008, out);
-    save(name, levelPeak(soft(gain(x, 1.45 / (peakOf(x) || 1)), 0.95), -1.5), { src, kbps: 160 }); // 112'de roketin çatırtısı eziliyordu
+    const x = mix(len, parts);
+    return levelPeak(soft(gain(fade(x, 0.0008, 0.7), 2.4 / (peakOf(x) || 1)), 0.95), -0.5);
   };
-  const SRC = [161405, 162379, 182794, 184274, 854511];
-  launch('missile1', { // tff-fouu
-    len: 2.7, away: { r0: 45, acc: 170, dop: 1.2 }, slide: [[[0, 1950], [0.25, 1700], [0.7, 850], [1.3, 500], [2.4, 340]], 9, 1.35],
-    layers: [[hat, -13], [roar, -13.5, 0, 900], [toma, -16.5, 1400]], src: SRC,
+  // Eğriye getirilen kayıtlar bant bant düzlenir (kaydın kendi inişi çıkışı eğriyi bozmasın)
+  const flatBands = (x) => octaves(x).map((b, k) => flatten(b, k < 2 ? 0.35 : k < 5 ? 0.22 : 0.16));
+  const hatF = flatBands(biquad(cut(load(854511), 0.05, 3.2), 'hp', 28)), roarF = flatBands(biquad(cut(load(182794), 19.9, 23.8), 'hp', 28));
+  const tomaF = flatBands(crackleUp(biquad(cut(load(162379), 0.55, 4.4), 'hp', 28), 0.7)), hellF = flatBands(crackleUp(biquad(cut(load(162368), 0.2, 3), 'hp', 28), 0.6));
+  const hobiF = flatBands(biquad(cut(load(730041), 0.35, 2.4), 'hp', 60));
+  /**
+   * eq: bant payları (dB); top: tizin kaynakları [Tomahawk, Hellfire, hobi roketi, hat]; late: 0,2-0,4 sn'den sonra [pes, tiz] payı;
+   * hitDb, hitHp: vuruş; bodyDb: gövde; drive: yumuşak sınırlayıcıya giriş.
+   */
+  const launch = (name, len, old, { eq, top, rise, late, hitDb, hitHp, bodyDb, drive }) => {
+    const n = Math.round(len * SR), y = new Float32Array(n);
+    eq.forEach((e, k) => {
+      const srcs = k < 5 ? [[roarF[k], 1], [hatF[k], 0.8]] : [[tomaF[k], top[0]], [hellF[k], top[1]], [hobiF[k], top[2]], [hatF[k], top[3]]];
+      const norm = 1 / Math.sqrt(srcs.reduce((a, [, g]) => a + g * g * 0.01, 0));
+      let r = 0, g = 0;
+      for (let i = 0; i < n; i++) {
+        if (i % 64 === 0) {
+          const t = i / SR, tt = Math.max(t, 0.04);
+          while (r < LAUNCH.length - 2 && tt > LAUNCH[r + 1][0]) r++;
+          const [a, b] = [LAUNCH[r], LAUNCH[r + 1]], db = a[k + 1] + (b[k + 1] - a[k + 1]) * Math.min(1, (tt - a[0]) / (b[0] - a[0]));
+          const lift = Math.max(0, Math.min(1, (t - 0.18) / 0.25)) * late[k < 5 ? 0 : 1];
+          g = norm * Math.pow(10, (db + e + 17 + lift) / 20) * Math.min(1, Math.pow(t / rise[k < 5 ? 0 : 1], 1.4)) * Math.pow(Math.max(0, Math.min(1, (len - t) / 0.5)), 1.3);
+        }
+        let v = 0;
+        for (const [b, w] of srcs) v += b[i % b.length] * w;
+        y[i] += v * g;
+      }
+    });
+    const x = fade(mix(len, [[y, 0], [old, 0, 0.9], [levelHead(biquad(hit, 'hp', hitHp), hitDb), 0], [levelHead(body, bodyDb), 0.002]]), 0.0008, 0.3);
+    save(name, levelPeak(soft(gain(x, drive / (peakOf(x) || 1)), 0.95), -1), { src: [162368, 162379, 182794, 184274, 730041, 854511], kbps: 160 }); // 112'de roketin çatırtısı eziliyor
+  };
+  launch('missile1', 2.5, base(2.8, { r0: 20, acc: 273, dop: 1.35 }, -10.4, [[roar, -12.5, 0.1], [toma, -16.2, 0.16, 1800]]), { // dengeli
+    eq: [-9.7, 3, 0, 3.5, 3.3, 3.4, -0.2, 0.6, 1.3], top: [0.35, 0.09, 0.47, 0.21], rise: [0.053, 0.0206], late: [1.4, 3], hitDb: -26, hitHp: 40, bodyDb: -28, drive: 2.46,
   });
-  launch('missile2', { // tff-fiyuu: hızlı uzaklaşır, tizden başlar
-    len: 2.3, away: { r0: 42, acc: 250, dop: 1.15 }, slide: [[[0, 2700], [0.18, 2300], [0.5, 1150], [0.95, 600], [1.8, 400]], 10, 1.6], rise: 0.16,
-    layers: [[fisek, -14.5], [hat, -14], [toma, -16, 1400], [roar, -15, 0, 900]], src: [...SRC, 840511],
+  launch('missile2', 2.3, base(2.8, { r0: 21, acc: 520, dop: 1 }, -10.5, [[roar, -9.9, 0.08], [toma, -14.2, 0.1, 1800]]), { // kısa ve sert
+    eq: [-6.6, 2.3, 0.4, 3.8, 1.9, 4.9, -0.9, 2.4, 1], top: [0.3, 0.11, 0.47, 0.15], rise: [0.056, 0.0145], late: [1.6, 4.2], hitDb: -18.7, hitHp: 41, bodyDb: -23.5, drive: 2.6,
   });
-  launch('missile3', { // uzun, art yakıcı gibi gürleyen
-    len: 3.3, away: { r0: 60, acc: 130, dop: 1.4 }, slide: [[[0, 1700], [0.3, 1500], [0.9, 700], [1.8, 430], [3, 320]], 8, 1.3], rise: 0.24, out: 0.9,
-    layers: [[hat, -13], [roar, -12, 0, 900], [toma, -17, 1500]], src: SRC,
+  launch('missile3', 3, base(3.4, { r0: 30, acc: 220, dop: 1.2 }, -12, [[roar, -10.5, 0.1], [hell, -17, 0.12, 900], [toma, -14.5, 0.12, 1800]]), { // uzun, yırtılan
+    eq: [-6.6, 2.3, 0.4, 3.8, 1.9, 4.9, -0.9, 2.4, 1], top: [0.3, 0.11, 0.47, 0.15], rise: [0.056, 0.0145], late: [2.2, 4.6], hitDb: -18.7, hitHp: 41, bodyDb: -23.5, drive: 2.6,
   });
 }
 {
-  // Flare ve chaff (2026-12-26): kutudan atılan fişeğin tok "pof"u (işaret fişeği tabancası, boğuk). Flare'de peşinden yanan karışımın
-  // uçağın gerisine düşen "fşşş"ü (yol işaret meşalesi), chaff'ta savrulan liflerin hışırtısı (konfeti topu).
+  // Flare ve chaff (2026-12-26; flare 2026-12-27'de yeniden): kutudan atılan fişeğin tok "pof"u (işaret fişeği tabancası, boğuk).
+  // Flare'de peşinden tutuşan karışımın uçağın gerisine düşen "fuuş"u: gerçek bir Roma mumunun tek atışı, yavaşlatılmış, tınısı 1,9
+  // kHz'ten 0,45 kHz'e kayar (glide), altında yol işaret meşalesinin yalnız hafif cızırtısı. Eskiden "fuuş" yalnız o meşaleydi: 3,3
+  // kHz'te bir saniyeden uzun, hiç değişmeyen ince bir hışırtı (kullanıcı: "berbat"; gaz kaçağı gibi "tıss"). Chaff'ta savrulan
+  // liflerin hışırtısı (konfeti topu).
   const gun = biquad(cut(load(675635), 0.052, 0.6), 'hp', 70);
   const torch = biquad(load(348767), 'hp', 420);
+  const roma = biquad(load(675778), 'hp', 60);
   const paper = biquad(cut(load(458398), 0, 0.36), 'hp', 180);
   // Vuruş tam başta: yavaşlatılan kayıtta geç kalınca düzey ilk 50 ms'in sessizliğinden ölçülüyor, "fşşş" 30 dB altta kalıyordu
   const pof = (rate, lp, sec, db) => {
@@ -588,15 +640,19 @@ boom('boom_near', 182050, 0.72, 0.77, 7.6, { hold: 1.4, tail: 1.9, hp: 30, drive
     const at = Math.max(0, x.findIndex((v) => Math.abs(v) > p * 0.15) / SR - 0.003);
     return levelHead(fade(cut(x, at, at + sec), 0.001, sec * 0.75), db, 0.05);
   };
-  const flare = (name, rate, t) => {
-    let h = recede(flatten(cut(torch, t, t + 1.7), 0.2), 1.35, { r0: 16, acc: 190, v0: 6, dop: 0.6, a2: 0.02, a7: 0.05 });
-    h = gain(h, Math.pow(10, (-18.5 - rmsDb(cut(h, 0.05, 0.25))) / 20));
-    const x = fade(mix(1.45, [[pof(rate, 2400, 0.2, -11), 0], [swell(h, 0.07), 0.035]]), 0.0008, 0.5);
-    save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635], kbps: 112 });
+  /** t0, sec: kayıttaki atış; slow: yavaşlatma; thump: [perde, dB]; fall: uzaklaşma; slide: kayan tepe; hiss: [meşalenin yeri, dB] */
+  const flare = (name, { t0, sec, slow, thump, fall, slide, hiss, rise }) => {
+    let f = fade(resample(cut(roma, t0, t0 + sec), slow), 0.004, 0.25);
+    f = glide(recede(f, f.length / SR, { v0: 10, dop: 0.9, a2: 0.03, a7: 0.09, ...fall }), ...slide);
+    let h = recede(flatten(cut(torch, hiss[0], hiss[0] + 1.3), 0.2), 1, { r0: 16, acc: 190, v0: 6, dop: 0.6, a2: 0.02, a7: 0.05 });
+    h = gain(h, Math.pow(10, (hiss[1] - rmsDb(cut(h, 0.05, 0.25))) / 20));
+    const x = fade(mix(1.1, [[pof(thump[0], 1700, 0.22, thump[1]), 0], [swell(levelHead(f, -10), rise), 0.02], [swell(h, 0.08), 0.05]]), 0.0008, 0.35);
+    save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635, 675778], kbps: 112 });
   };
-  flare('flare1', 0.82, 1.2);
-  flare('flare2', 0.92, 2.8);
-  flare('flare3', 0.74, 4.1);
+  const DOWN = [[0, 1900], [0.12, 1500], [0.35, 850], [0.8, 450]];
+  flare('flare1', { t0: 5.375, sec: 0.62, slow: 0.8, thump: [0.84, -10.5], fall: { r0: 26, acc: 120 }, slide: [DOWN, 8, 1.1], hiss: [1.2, -27], rise: 0.07 });
+  flare('flare2', { t0: 4.645, sec: 0.7, slow: 0.9, thump: [0.86, -10], fall: { r0: 26, acc: 130 }, slide: [[[0, 1600], [0.15, 1250], [0.4, 750], [0.9, 420]], 9, 1.1], hiss: [2.8, -25], rise: 0.05 });
+  flare('flare3', { t0: 5.375, sec: 0.62, slow: 0.7, thump: [0.8, -11.5], fall: { r0: 30, acc: 100 }, slide: [DOWN, 9, 1.1], hiss: [4.1, -25], rise: 0.1 });
   const chaff = (name, rate) => {
     const x = fade(mix(0.62, [[pof(rate, 1500, 0.22, -11), 0], [levelHead(fade(resample(paper, rate), 0.002, 0.2), -13, 0.08), 0.012]]), 0.0008, 0.2);
     save(name, levelPeak(soft(gain(x, 1.2 / (peakOf(x) || 1)), 0.95), -2), { src: [458398, 675635], kbps: 112 });

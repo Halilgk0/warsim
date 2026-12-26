@@ -12,3 +12,15 @@ export const nearer = (metres: string): [string, string] => ['#include <logdepth
       gl_Position.z = max( projectionMatrix[ 3 ][ 2 ] / nearW - projectionMatrix[ 2 ][ 2 ], - 0.999 ) * gl_Position.w;
     }
   #endif`];
+
+/**
+ * Geniş yüzey (köşesi kameranın yanında ya da arkasında kalabilen dörtgen) için: ref uzaklığında metres kadar, yakında ve uzakta aynı oranda
+ * öne alır. Köşe başına yer değiştirmek (nearer) böyle bir yüzeyde kırpmayı ve derinliği bozar; oran doğrusal kaldığı için burada bozulmaz.
+ */
+export const nearerWide = (metres: string, ref: string): [string, string] => ['#include <logdepthbuf_vertex>', /* glsl */ `#include <logdepthbuf_vertex>
+  float nearK = ( ${metres} ) / max( ${ref}, 6.0 );
+  #ifdef USE_LOGDEPTHBUF
+    vFragDepth = 1.0 + gl_Position.w * max( 1.0 - nearK, 0.05 );
+  #else
+    gl_Position.z += projectionMatrix[ 3 ][ 2 ] * nearK;
+  #endif`];

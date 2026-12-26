@@ -17,6 +17,7 @@ let behind = 0;
 let fire = 0;
 let samples = 0;
 let kills = 0;
+const lost = [0, 0];
 for (let r = 0; r < RUNS; r++) {
   const w = new World();
   dogfight(w, [A, 4], [B, 4], { sep: 4000, blueAlt: 4000, redAlt: 4000 });
@@ -51,9 +52,10 @@ for (let r = 0; r < RUNS; r++) {
     if (w.aircraft.every((x) => x.status !== 'flying' || x.team === 0) || w.aircraft.every((x) => x.status !== 'flying' || x.team === 1)) break;
   }
   kills += w.logs.filter((l) => l.cat === 'kill').length;
+  for (const t of [0, 1]) lost[t] += 4 - w.aircraft.filter((x) => x.team === t && x.status === 'flying').length;
 }
 const pct = (n: number) => `${((100 * n) / samples).toFixed(1)}%`;
-console.log(`${A} – ${B}, ${RUNS} koşu, düşürme ${kills} (koşu başına ${(kills / RUNS).toFixed(1)})`);
+console.log(`${A} – ${B}, ${RUNS} koşu, düşürme ${kills} (koşu başına ${(kills / RUNS).toFixed(1)}) | kayıp ${A} ${lost[0]}, ${B} ${lost[1]}`);
 console.log('evre:', [...phase].map(([k, v]) => `${k} ${pct(v)}`).join(', '));
 console.log('en yakın düşman: <600 m', pct(band[0]), '| 600–1500', pct(band[1]), '| 1,5–3 km', pct(band[2]), '| 3–6 km', pct(band[3]), '| >6 km', pct(band[4]));
 console.log('arkasında 600 m içinde ve burnu ona dönük:', pct(behind), '| ateş ederken:', pct(fire));

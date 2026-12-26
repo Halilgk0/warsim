@@ -1774,6 +1774,7 @@ const SKIN_KINDS = new Set([
   'spitfire5', 'spitfire9', 'bf109f', 'bf109g', 'p47', 'il2', 'il2m3', 'typhoon', 'tempest', 'il10', 'sbd', 'ju87d', 'sb2c', 'ju88', 'b25', 'b17',
   'p40', 'pe2', 'yak3', 'la7', 'p38', 'f6f', 'lancaster', 'mosquito', 'seafury', 'f8f', 'f4u', 'ad4', 'a26', 'b29', 'fw190', 'p51d',
   'me262', 'me262u4', 'meteor', 'meteor8', 'sabre', 'sabre40', 'f84', 'he162', 'p80', 'vampire', 'ar234', 'canberra', 'il28', 'ar234c', 'b57b', 'tu14',
+  'b66',
   'ki43', 'ki61', 'ki84', 'd3a', 'g4m', 'd4y', 'ki44', 'b5n', 'b6n', 'yak1', 'ki51', 'ki21', 'ki45', 'n1k2', 'ki67', 'kikka', 'a6m5', 'ki102', 'j2m', 'hs129', 'hs123', 'do217', 'he112', 'fw190d', 'he177', 'me410', 'mig3', 'lagg3', 'il4', 'f4f', 'yak9', 'su9', 'pe8', 'mig9', 'la5fn', 'tu2', 'a20',
   'seahurricane', 'hurricane4', 'spitfire14', 'attacker', 'whirlwind', 'beaufighter', 'hornet', 'halifax',
   // ABD, 1949–1959 (2026-12-25)
@@ -2130,6 +2131,7 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
+FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 
@@ -2931,6 +2933,1357 @@ function blitzCGear(gh: number): Geo[] {
     belly: { x: 0.2, y: -0.62, z0: 3.8, z1: 2.75, h: 0.2 },
   });
 }
+
+//
+// ---- Douglas B-66B Destroyer: iniş takımı ve modele özel yardımcılar
+//
+// Ölçüler hava kuvvetlerinin üç görünüş çiziminden (boy 901,64 inç, takımlar arası 331,1 × 130 inç) ve fotoğraflardan. Uçak yerde burnu
+// 2,6° yukarıda durur, model de öyle çizildi: y = −2,2 yer, gövdenin en kalın yerinin ekseni y ≈ 0. Gövde ve naseller kesit tablosundan
+// (DesTube); takım yuvaları ve bomba bölmesi gerçek açıklık: ana ve burun yuvasını takım toplanınca ortu* kabuğu kapatır (GEAR_COVER).
+
+/** Kesit tablosundan gövde: z, yarı en, üst, alt, en geniş yer, üst ve alt dolgunluk (süper elips üssü). a: −π/2 karın, 0 yan (+x), π/2 sırt. */
+class DesTube {
+  private readonly t: CruTab;
+  constructor(rows: readonly (readonly number[])[]) {
+    this.t = new CruTab(rows);
+  }
+
+  row(z: number): number[] {
+    return this.t.at(z);
+  }
+
+  /** Yüzey noktası (z, açı). */
+  p(z: number, a: number): V3 {
+    const [, w, top, bot, wy, pT, pB] = this.t.at(z);
+    if (w < 1e-5) return [0, wy, z];
+    const cs = Math.cos(a);
+    const sn = Math.sin(a);
+    const q = sn >= 0 ? pT : pB;
+    const r = (Math.abs(cs / w) ** q + Math.abs(sn / (sn >= 0 ? top - wy : wy - bot)) ** q) ** (-1 / q);
+    return [r * cs, wy + r * sn, z];
+  }
+
+  /** Yüzey noktası ve dış normali; off: yüzeyden dışarı pay, s: yan (−1 sağ). */
+  v(z: number, a: number, off = 0, s = 1): CruV {
+    const q = cruAt((zz, aa) => this.p(zz, aa), z, a, [Math.cos(a), Math.sin(a), 0], 2e-3, 1e-3);
+    return [s * (q[0] + q[3] * off), q[1] + q[4] * off, q[2] + q[5] * off, s * q[3], q[4], q[5]];
+  }
+
+  /** y yüksekliğindeki açı. */
+  aY(z: number, y: number): number {
+    const [, w, top, bot, wy, pT, pB] = this.t.at(z);
+    const d = y - wy;
+    const k = Math.min(1, Math.abs(d) / (d >= 0 ? top - wy : wy - bot));
+    const q = d >= 0 ? pT : pB;
+    return Math.atan2(d, w * (1 - k ** q) ** (1 / q));
+  }
+
+  /** Yanal x'teki açı: altta ya da üstte. */
+  aX(z: number, x: number, up = false): number {
+    const [, w, top, bot, wy, pT, pB] = this.t.at(z);
+    const q = up ? pT : pB;
+    const h = (up ? top - wy : wy - bot) * (1 - Math.min(1, x / (w || 1)) ** q) ** (1 / q);
+    return Math.atan2(up ? h : -h, x);
+  }
+
+  /** (z, y) noktası yüzeyde. */
+  at(z: number, y: number, off = 0, s = 1): CruV {
+    return this.v(z, this.aY(z, y), off, s);
+  }
+
+  /** a0–a1 arasını n parçaya böler: yay boyuna ve dönüşe göre, köşelerde sık. */
+  spread(z: number, a0: number, a1: number, n: number): number[] {
+    if (n < 2) return [a0, a1];
+    const M = 16;
+    const pt = Array.from({ length: M + 1 }, (_, i) => this.p(z, a0 + ((a1 - a0) * i) / M));
+    const acc = [0];
+    for (let i = 1; i <= M; i++) {
+      const d = Math.hypot(pt[i][0] - pt[i - 1][0], pt[i][1] - pt[i - 1][1]);
+      const k = Math.min(M - 1, i);
+      const u = Math.atan2(pt[k][1] - pt[k - 1][1], pt[k][0] - pt[k - 1][0]);
+      const w = Math.atan2(pt[k + 1][1] - pt[k][1], pt[k + 1][0] - pt[k][0]);
+      acc.push(acc[i - 1] + d + 0.3 * Math.abs(Math.atan2(Math.sin(w - u), Math.cos(w - u))) + 1e-6);
+    }
+    const out = [a0];
+    for (let k = 1, i = 1; k < n; k++) {
+      const goal = (acc[M] * k) / n;
+      while (acc[i] < goal) i++;
+      out.push(a0 + ((a1 - a0) * (i - 1 + (goal - acc[i - 1]) / (acc[i] - acc[i - 1]))) / M);
+    }
+    out.push(a1);
+    return out;
+  }
+}
+
+/** Gövde: ön camın altında (z 9,35–8,4) üst çizgi burnun güvertesidir, 8,3'ten geride kabinin tavanı. */
+const DES_HULL = [
+  [11.42, 0, 0.16, 0.14, 0.15, 2, 2], [11.38, 0.07, 0.225, 0.07, 0.15, 2, 2], [11.28, 0.155, 0.325, -0.02, 0.145, 2, 2], [11.15, 0.235, 0.41, -0.105, 0.14, 2, 2],
+  [11.0, 0.31, 0.485, -0.195, 0.12, 2, 2], [10.8, 0.39, 0.575, -0.28, 0.09, 2, 2.05], [10.5, 0.51, 0.69, -0.37, 0.06, 2, 2.1], [10.0, 0.675, 0.83, -0.48, 0.03, 2.05, 2.2],
+  [9.5, 0.785, 0.945, -0.56, 0.02, 2.15, 2.4], [9.0, 0.862, 1.03, -0.62, 0.02, 2.4, 2.7], [8.8, 0.888, 1.056, -0.65, 0.02, 2.6, 2.9], [8.55, 0.918, 1.18, -0.68, 0.02, 2.75, 3.1],
+  [8.3, 0.945, 1.64, -0.705, 0.03, 2.8, 3.25], [8.1, 0.962, 1.65, -0.72, 0.03, 2.72, 3.35], [7.5, 1.01, 1.65, -0.78, 0.04, 2.7, 3.6], [7.0, 1.04, 1.62, -0.82, 0.05, 2.7, 3.8],
+  [6.0, 1.07, 1.48, -0.89, 0.05, 2.7, 4.1], [5.0, 1.09, 1.365, -0.945, 0.05, 2.75, 4.3], [4.0, 1.1, 1.33, -1.0, 0.05, 2.9, 4.4], [3.4, 1.105, 1.295, -1.04, 0.05, 3.1, 4.4],
+  [2.7, 1.11, 1.23, -1.09, 0.05, 3.3, 4.4], [2.0, 1.115, 1.225, -1.13, 0.05, 4.6, 4.4], [1.0, 1.12, 1.2, -1.17, 0.05, 6.4, 4.4], [0, 1.125, 1.17, -1.2, 0.05, 6.4, 4.4],
+  [-1, 1.13, 1.135, -1.22, 0.04, 5.2, 4.4], [-2.5, 1.125, 1.078, -1.24, 0.02, 3.5, 4.3], [-3.5, 1.08, 1.035, -1.24, 0, 2.8, 4.1], [-4.5, 1.02, 0.99, -1.23, -0.04, 2.7, 3.8],
+  [-5.5, 0.93, 0.945, -1.2, -0.1, 2.6, 3.4], [-6.25, 0.84, 0.912, -1.165, -0.16, 2.5, 3.1], [-7, 0.755, 0.88, -1.12, -0.23, 2.4, 2.9], [-8, 0.66, 0.835, -1.055, -0.32, 2.3, 2.6],
+  [-9, 0.59, 0.79, -0.98, -0.4, 2.15, 2.35], [-9.5, 0.558, 0.767, -0.94, -0.42, 2.1, 2.25], [-10.2, 0.515, 0.735, -0.89, -0.42, 2.05, 2.15],
+];
+/** Karnın düz bölümünün yarı eni: burun yuvası (z 9,2–7,1) ve bomba bölmesi (5,6–0,4). */
+const DES_BELLY = [[-10.2, 0.2], [-3, 0.42], [0.4, 0.5], [5.6, 0.5], [7.1, 0.33], [9.2, 0.33], [9.8, 0.26], [10.6, 0.16], [11.42, 0]];
+/** Ana takım yuvasının alt ve üst kenarı (y); önde ve arkada yalnız sütun. */
+const DES_SIDE = [[-10.2, -0.72, -0.36], [-6, -1.02, -0.4], [-3.05, -1.09, -0.36], [-0.25, -1.075, -0.36], [5, -0.84, -0.3], [9, -0.48, -0.22], [10.5, -0.22, -0.08], [11.2, 0.03, 0.09], [11.42, 0.142, 0.146]];
+/** Kabinin eşiği ve arkasındaki sütun (y): camların alt kenarı. */
+const DES_SILL = [[-10.2, 0.3], [-6, 0.5], [-3, 0.66], [0, 0.78], [3, 0.92], [5.6, 1], [8.3, 1], [8.6, 0.99], [8.9, 0.93], [9.35, 0.82], [10, 0.66], [10.5, 0.52], [11, 0.34], [11.2, 0.27], [11.42, 0.153]];
+/** Kabin kabuğunun sütunları: eşik, küçük pencerenin üstü, yan camların üstü, tavan camlarının iki kenarı (x), orta. */
+const desRoof = (H: DesTube, z: number): number[] => {
+  const [a, b, d] = [H.aY(z, 1), H.aY(z, 1.22), H.aX(z, 0.6, true)];
+  // Kabinin arkasında tavan alçalır: yan camın üst çizgisi tavan camının kenarını geçmesin (kabuk üst üste katlanıyordu)
+  return [a, b, Math.min(H.aY(z, 1.37), b + (d - b) * 0.6), d, H.aX(z, 0.15, true), Math.PI / 2];
+};
+const DES_Z0 = 8.3;
+const DES_Z1 = 5.6;
+
+/** Gövdenin sütun açıları (yarım kesit): karın, yuvaların kenarları, eşik, kabin sütunları, sırt. */
+function desKeys(H: DesTube, z: number): number[] {
+  const [, y0, y1] = cruLin(DES_SIDE, z);
+  const sill = H.aY(z, cruLin(DES_SILL, z)[1]);
+  const top = Math.PI / 2;
+  let up: number[];
+  if (z <= DES_Z0 && z >= DES_Z1) up = desRoof(H, z);
+  else {
+    const q = desRoof(H, z > DES_Z0 ? DES_Z0 : DES_Z1);
+    up = q.map((a) => sill + ((top - sill) * (a - q[0])) / (top - q[0]));
+  }
+  return [-top, H.aX(z, cruLin(DES_BELLY, z)[1]), H.aY(z, y0), H.aY(z, y1), ...up];
+}
+
+/** Kuyruk ağzının kenarı: y → z (radar kubbesinin yanında geriye boynuz, altta öne eğik). */
+const DES_RIM = [[-1, -9.6], [-0.93, -9.61], [-0.86, -9.66], [-0.78, -9.74], [-0.66, -9.82], [-0.5, -9.87], [-0.2, -9.91], [0.03, -9.92], [0.13, -9.97], [0.24, -10.1], [0.33, -10.12], [0.45, -10.02], [0.6, -9.94], [0.8, -9.9]];
+/** Uzaktan kumandalı taretin küresi: merkez ve yarıçap. */
+const DES_BALL: [number, number, number] = [-0.39, -9.86, 0.476];
+
+/** Gövde kabuğu: burun, güverte, yuvaların ve bölmenin açıklıkları, kuyruk ağzı; yuvaların kabuğu (ortu*) ve bomba kapakları. */
+function desBody(H: DesTube): Geo[] {
+  const D = DETAIL > 0;
+  const out: Geo[] = [];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  const Z = D
+    ? [11.42, 11.4, 11.35, 11.25, 11.12, 11, 10.82, 10.65, 10.48, 10.3, 10.12, 9.95, 9.75, 9.5, 9.2, 8.95, 8.75, 8.6, 8.45, 8.3, 8, 7.55, 7.1, 6.6, 6.1, 5.6, 5, 4.4, 3.82, 3.3, 2.8, 2.2, 1.6, 0.75, 0.4, 0.05, -0.25,
+      -0.8, -1.4, -2, -2.55, -3.05, -3.5, -4, -4.5, -5, -5.5, -6, -6.5, -7, -7.5, -8, -8.5, -9, -9.4]
+    : [11.42, 11.3, 10.9, 10.2, 9.2, 8.6, 8.3, 7.1, 5.6, 3.82, 2.8, 0.75, 0.4, -0.25, -1.7, -3.05, -5, -7, -9.4];
+  const SEG = D ? [2, 3, 4, 5, 1, 1, 2, 2, 1] : [1, 2, 2, 2, 0, 1, 1, 1, 1];
+  const cols = (z: number) => {
+    const k = desKeys(H, z);
+    const a = [k[0]];
+    let from = k[0];
+    SEG.forEach((n, i) => {
+      if (!n) return;
+      a.push(...H.spread(z, from, k[i + 1], n).slice(1));
+      from = k[i + 1];
+    });
+    if (a[a.length - 1] < Math.PI / 2 - 1e-6) a[a.length - 1] = Math.PI / 2;
+    return a;
+  };
+  const J = (q: number) => SEG.slice(0, q).reduce((s, v) => s + v, 0);
+  const A = Z.map(cols);
+  const nj = A[0].length - 1;
+  // Kuyruk ağzı: son sıra kenarı izler. Ayrıntılı modelde ağız üç kat sık sütunlu ve kenarı yumuşak: gövdenin son sırasına cruZip ile bağlanır
+  const end = A[Z.length - 1];
+  const ea = D ? end.flatMap((a, j) => (j ? H.spread(-9.4, end[j - 1], a, 3).slice(1) : [a])) : end;
+  const ne = ea.length - 1;
+  const rim = ea.map((a) => {
+    const y = H.p(-9.85, a)[1];
+    return D ? [-0.045, 0, 0.045].reduce((s, o) => s + cruLin(DES_RIM, y + o)[1] / 3, 0) : cruLin(DES_RIM, y)[1];
+  });
+  const zs = [...Z.map((z) => A[0].map(() => z)), ...(D ? [] : [rim])];
+  const as = [...A, ...(D ? [] : [end])];
+  const at = (i: number, j: number) => {
+    const v = H.v(zs[i][j], as[i][j]);
+    // Burnun ucunda normal öne bakar
+    return i === 0 ? ([v[0], v[1], v[2], 0, 0, 1] as CruV) : v;
+  };
+  const mid = (i: number) => (zs[i][0] + zs[Math.min(zs.length - 1, i + 1)][0]) / 2;
+  const inBay = (i: number, j: number) => j < J(1) && mid(i) < 5.6 && mid(i) > 0.4;
+  const inNose = (i: number, j: number) => j < J(1) && mid(i) < 9.2 && mid(i) > 7.1;
+  const inMain = (i: number, j: number) => j >= J(2) && j < J(3) && mid(i) < -0.25 && mid(i) > -3.05;
+  const inRoof = (i: number, j: number) => j >= J(4) && mid(i) < 8.6 && mid(i) > 5.6;
+  // Kanadın içinde kalan sırt (üstünü kanadın ön kaportası örter)
+  const inWing = (i: number, j: number) => j >= J(4) && mid(i) < 2.8 && mid(i) > 0.75;
+  const open = (i: number, j: number) => inRoof(i, j) || inWing(i, j) || inBay(i, j) || (D && (inNose(i, j) || inMain(i, j)));
+  if (D) {
+    const lip = (t: number) => ea.map((a, j) => H.v(-9.4 + (rim[j] + 9.4) * t, a));
+    const [l0, l1] = [lip(0.5), lip(1)];
+    both(cruGrid(zs.length - 1, nj, at, open), cruZip(end.map((a) => H.v(-9.4, a)), end.map((_, j) => j * 3), l0, ea.map((_, j) => j)), cruGrid(1, ne, (i, j) => (i ? l1 : l0)[j]));
+  } else {
+    // Sade modelde burnun kara radomu ve ön camın önündeki mat güverte ayrı renk
+    const tone = (i: number, j: number) => (mid(i) > 11.05 || (mid(i) > 9.2 && j < J(4) - 1) ? 1 : mid(i) > 8.6 && j >= J(4) ? 2 : 0);
+    [undefined, 0x1d1e20, 0x33352d].forEach((c, k) => {
+      const g = cruGrid(zs.length - 1, nj, at, (i, j) => open(i, j) || tone(i, j) !== k);
+      both(c === undefined ? g : cruTint(g, c, k === 1 ? 0.8 : 0.2));
+    });
+  }
+  // Yuvaların kabuğu ve bomba kapakları: aynı köşeler
+  const part = (test: (i: number, j: number) => boolean) => cruGrid(zs.length - 1, nj, at, (i, j) => !test(i, j));
+  if (D) {
+    out.push(...joint('ortuL', [1, -0.7, -1.6], [part(inMain)], true), ...joint('ortuR', [-1, -0.7, -1.6], [cruMir(part(inMain))], true));
+    const n = part(inNose);
+    out.push(...joint('ortuN', [0, -0.75, 8.1], [n, cruMir(n)], true));
+  }
+  const bay = part(inBay);
+  const e = H.v(3, H.aX(3, 0.5));
+  const inner = cruTint(cruGrid(D ? 12 : 1, 1, (i, j) => {
+    const z = 5.6 - (5.2 * i) / (D ? 12 : 1);
+    const v = H.v(z, j ? H.aX(z, 0.5) : -Math.PI / 2, -0.03);
+    return [v[0], v[1], v[2], -v[3], -v[4], -v[5]];
+  }), (p) => (Math.abs((((p.z + 9) / 0.43) % 1) - 0.5) > 0.42 ? 0x9da09a : 0x83877d), 0.3);
+  out.push(...joint('bayL', [e[0], e[1], 3], [bay, inner], true, [0, 0, 1]), ...joint('bayR', [-e[0], e[1], 3], [cruMir(bay), cruMir(inner)], true, [0, 0, -1]));
+
+  // Kuyruk ağzının içi: ince dudak, koyu iç duvar ve arka perde; altta gövde taretin küresini sarar (yukarı doğru incelen halka)
+  const low = ea.map((a, j) => H.p(rim[j], a)[1] < (D ? 0.1 : 0.02));
+  const hug = (_: number, j: number) => low[j] && low[j + 1];
+  both(cruGrid(1, ne, (i, j) => {
+    const v = H.v(rim[j], ea[j]);
+    if (!i) return [v[0], v[1], v[2], v[3] * 0.6, v[4] * 0.6, -0.8];
+    const [BY, BZ, BR] = DES_BALL;
+    const z = v[2] - 0.012;
+    const r = (Math.sqrt(BR * BR - (z - BZ) ** 2) + 0.013) / Math.hypot(v[0], v[1] - BY);
+    const k = D ? Math.min(1, Math.max(0, (0.1 - v[1]) / 0.3)) : 1;
+    const e = 1 - 0.018 / Math.hypot(v[0], v[1] - BY);
+    const q = e + (r - e) * k * k * (3 - 2 * k);
+    return [v[0] * q, BY + (v[1] - BY) * q, v[2] - 0.012 * k, 0, 0, -1];
+  }, (i, j) => !hug(i, j)));
+  const wall = (o: number, dz: number, j: number, n: number): CruV => {
+    const v = H.v(rim[j] + dz, ea[j], o);
+    return [v[0], v[1], v[2], n * v[3], n * v[4], n * v[5]];
+  };
+  both(cruLow(cruGrid(1, ne, (i, j) => {
+    const v = wall(i ? -0.018 : 0, 0, j, 1);
+    return [v[0], v[1], v[2], 0, 0, -1];
+  }, hug), 0x8f9294, 0.8));
+  both(cruTint(cruGrid(2, ne, (i, j) => wall(-0.018, [0, 0.12, 0.42][i], j, -1), hug), (p) => (p.z < -9.8 ? 0x4a4d4b : 0x232524), 0.2));
+  both(cruTint(cruGrid(1, ne, (i, j) => {
+    const v = H.v(-9.44, ea[j], -0.02);
+    return [i ? v[0] : 0, i ? v[1] : -0.1, -9.46, 0, 0, -1];
+  }), 0x151615, 0));
+  return out;
+}
+
+/** Kabinin arkadan öne çizgileri: her sütunda (desRoof) z. Aralarındaki göz ya metal ya cam. */
+const DES_LINES = [
+  [8.3, 8.21, 8.145, 8.1, 7.99, 7.99], [8.2, 8.115, 8.05, 7.98, 7.92, 7.92], [7.5, 7.5, 7.5, 7.43, 7.42, 7.42], [7.42, 7.42, 7.42, 7.36, 7.35, 7.35], [7.1, 7.08, 7.06, 7, 7, 7],
+  [7.05, 7.03, 7.01, 6.95, 6.95, 6.95], [6.92, 6.85, 6.79, 6.72, 6.72, 6.72], [6.5, 6.5, 6.5, 6.5, 6.5, 6.5], [6, 6, 6, 6, 6, 6], [5.6, 5.6, 5.6, 5.6, 5.6, 5.6],
+];
+/** Camlar: [ilk çizgi, son çizgi, ilk sütun, son sütun, sağda da var mı]. */
+const DES_PANES: [number, number, number, number, boolean][] = [[1, 2, 0, 2, true], [3, 6, 0, 2, false], [1, 2, 3, 4, true], [3, 4, 3, 4, false], [5, 6, 3, 4, false], [7, 8, 0, 1, true]];
+
+/** Mürettebat: kask, siperlik, maske, gövde ve koltuk (koyu parça); y omuz yüksekliği. */
+function desCrew(x: number, y: number, z: number): Geo[] {
+  const t = (g: Geo, c: number, sh = 0.2) => cruTint(g.translate(x, y, z), c, sh);
+  const sph = (r: number, sx: number, sy: number, sz: number) => new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz);
+  /** Kask küresinin önünde şerit: yarı açı w, yükseklik açıları b0–b1. */
+  const front = (r: number, w: number, b0: number, b1: number) => cruGrid(8, 3, (i, j) => {
+    const [a, b] = [w * (i / 4 - 1), b0 + ((b1 - b0) * j) / 3];
+    const n: V3 = [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)];
+    return [r * n[0], 0.27 + r * 1.06 * n[1], 0.01 + r * 1.12 * n[2], ...n];
+  });
+  return [
+    t(new THREE.CapsuleGeometry(0.15, 0.2, 4, 12).scale(1.4, 1, 0.85).translate(0, -0.12, 0), 0x5b6147), t(box(0.34, 0.07, 0.2, 0, -0.02, 0.1), 0x3e4336), t(box(0.05, 0.26, 0.02, 0.09, -0.1, 0.135), 0xc8c2a8),
+    t(box(0.05, 0.26, 0.02, -0.09, -0.1, 0.135), 0xc8c2a8), t(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 10).translate(0, 0.11, 0), 0x8f6f58),
+    t(sph(0.125, 1, 1.06, 1.12).translate(0, 0.27, 0.01), 0xe3e4e0, 0.9), t(front(0.1295, 1.15, -0.1, 0.5), 0x141a1d, 2.2), t(front(0.1275, 0.75, -0.55, -0.1), 0x8f6f58), t(sph(0.056, 1, 1.05, 0.95).translate(0, 0.195, 0.122), 0x2b2e2b, 0.3), t(rod(new THREE.Vector3(0.02, 0.15, 0.16), new THREE.Vector3(0.09, -0.12, 0.15), 0.017, 6), 0x2f322f, 0.3),
+    // Koltuk: arkalık, baş yastığı, yan kanatları ve ray
+    t(box(0.46, 0.62, 0.07, 0, -0.03, -0.2), 0x3a3f3c), t(box(0.3, 0.2, 0.1, 0, 0.31, -0.18), 0x24282a, 0.3), t(box(0.1, 0.95, 0.05, 0, 0, -0.27), 0x7b807e, 0.6),
+    t(box(0.05, 0.18, 0.42, 0.25, -0.18, 0.02), 0x3a3f3c), t(box(0.05, 0.18, 0.42, -0.25, -0.18, 0.02), 0x3a3f3c),
+  ];
+}
+
+/** Kabin: V ön cam, üçgen tepe camı, yan ve tavan camları (solda daha çok), kapaklar, içi ve mürettebat. */
+function desCockpit(H: DesTube): Geo[] {
+  const D = DETAIL > 0;
+  const out: Geo[] = [];
+  const lerp = THREE.MathUtils.lerp;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const vec = (v: CruV | V3) => V(v[0], v[1], v[2]);
+  const LINING = 0x4d5447;
+  const nl = DES_LINES.length - 1;
+  const sr = D ? [1, 3, 1, 1, 1, 1, 1, 2, 2] : [1, 1, 1, 1, 0, 1, 1, 1, 0];
+  const sc = D ? [1, 1, 2, 2, 1] : [1, 0, 1, 0, 1];
+  // Alt bölmeler: çizgi ve sütun kesirleri (düşükte birleşen aralık atlanır)
+  const steps = (n: number[]) => {
+    const q = [0];
+    n.forEach((k, i) => {
+      if (!k) q[q.length - 1] = i + 1;
+      for (let m = 1; m <= k; m++) q.push(i + m / k);
+    });
+    return q;
+  };
+  const rows = steps(sr);
+  const cs = steps(sc);
+  if (!D) cs[0] = 0;
+  /** Kabuğun noktası: çizgi u, sütun c. */
+  const shell = (u: number, c: number, off: number, s: number): CruV => {
+    const i = Math.min(nl - 1, Math.floor(u));
+    const j = Math.min(4, Math.floor(c));
+    const f = c - j;
+    const zAt = (l: number) => lerp(DES_LINES[l][j], DES_LINES[l][j + 1], f);
+    const z = lerp(zAt(i), zAt(i + 1), u - i);
+    const k = desRoof(H, z);
+    return H.v(z, lerp(k[j], k[j + 1], f), off, s);
+  };
+  const inPane = (u: number, c: number, s: number) => DES_PANES.some(([l0, l1, c0, c1, r]) => (s > 0 || r) && u > l0 && u < l1 && c > c0 && c < c1);
+  for (const s of [1, -1]) {
+    const open = (i: number, j: number) => inPane((rows[i] + rows[i + 1]) / 2, (cs[j] + cs[j + 1]) / 2, s);
+    if (D) {
+      out.push(cruGrid(rows.length - 1, cs.length - 1, (i, j) => shell(rows[i], cs[j], 0, s), open));
+      out.push(cruTint(cruGrid(rows.length - 1, cs.length - 1, (i, j) => {
+        const v = shell(rows[i], cs[j], -0.034, s);
+        return [v[0], v[1], v[2], -v[3], -v[4], -v[5]];
+      }, open), LINING, 0.2));
+    } else out.push(cruGrid(rows.length - 1, cs.length - 1, (i, j) => shell(rows[i], cs[j], 0, s)));
+    for (const [l0, l1, c0, c1, r] of DES_PANES) {
+      if (s < 0 && !r) continue;
+      if (!D) {
+        if (l0 === 7) continue;
+        out.push(tag(cruGrid(1, c0 === 3 ? 1 : 2, (i, j) => shell(i ? l1 : l0, lerp(c0, c1, j / (c0 === 3 ? 1 : 2)), 0.006, s), undefined), 'glass'));
+        continue;
+      }
+      const us = rows.filter((u) => u >= l0 && u <= l1);
+      const vs = cs.filter((c) => c >= c0 && c <= c1);
+      out.push(tag(cruGrid(us.length - 1, vs.length - 1, (i, j) => shell(us[i], vs[j], -0.012, s)), 'glass'));
+      // Pencerenin kenar duvarı (kasanın kalınlığı) ve kara fitili
+      const ring: [number, number][] = [...us.map((u): [number, number] => [u, c0]), ...vs.slice(1).map((c): [number, number] => [l1, c]), ...us.slice(0, -1).reverse().map((u): [number, number] => [u, c1]), ...vs.slice(0, -1).reverse().map((c): [number, number] => [l0, c])];
+      const mid = vec(shell((l0 + l1) / 2, (c0 + c1) / 2, 0, s));
+      out.push(cruTint(cruGrid(ring.length - 1, 1, (i, j) => {
+        const v = shell(...ring[i], j ? -0.034 : 0, s);
+        const n = mid.clone().sub(vec(v)).normalize();
+        return [v[0], v[1], v[2], n.x, n.y, n.z];
+      }), (p) => (p.y > 1.3 ? 0x8b8f8d : 0x7d817e), 0.5));
+      out.push(cruTint(polyTube(ring.slice(0, -1).map((q) => vec(shell(...q, -0.008, s))), 0.006, true), 0x1c1d1e, 0.2));
+    }
+  }
+
+  // ---- V ön cam: iki düz levha; köşeleri gövdenin üstünde
+  const A0 = V(0, 1.0, 9.35);
+  const A1 = vec(H.v(8.3, H.aY(8.3, 1)));
+  const B1 = vec(H.v(8.1, H.aX(8.1, 0.6, true)));
+  const B0 = V(0, 1.475, 8.7);
+  const quad = [A0, A1, B1, B0];
+  const nrm = A1.clone().sub(A0).cross(B0.clone().sub(A0)).normalize();
+  if (nrm.z < 0) nrm.negate();
+  const inward = (m: number[]) => {
+    // Her kenar içe m kadar: düzlemde komşu kenarların kesişimi
+    const c = quad.reduce((q, p) => q.add(p), V(0, 0, 0)).multiplyScalar(0.25);
+    const line = quad.map((p, i) => {
+      const d = quad[(i + 1) % 4].clone().sub(p).normalize();
+      const n = nrm.clone().cross(d);
+      if (n.dot(c.clone().sub(p)) < 0) n.negate();
+      return { p: p.clone().addScaledVector(n, m[i]), d };
+    });
+    return line.map((b, i) => {
+      const a = line[(i + 3) % 4];
+      // a.p + a.d t: b doğrusunun üstüne
+      const n = nrm.clone().cross(b.d);
+      return a.p.clone().addScaledVector(a.d, b.p.clone().sub(a.p).dot(n) / a.d.dot(n));
+    });
+  };
+  // Kenar payları: taban, yan dikme, tepe, orta dikme
+  const pane = inward(D ? [0.055, 0.05, 0.05, 0.034] : [0.05, 0.04, 0.04, 0.03]);
+  const lift = (p: THREE.Vector3, o: number): THREE.Vector3 => p.clone().addScaledVector(nrm, o);
+  const face = (p: THREE.Vector3, n: THREE.Vector3): CruV => [p.x, p.y, p.z, n.x, n.y, n.z];
+  const L0 = cruSpan(0, 3, D ? 6 : 2).map((c) => shell(0, c, 0, 1));
+  const wind: Geo[] = [];
+  if (D) {
+    wind.push(cruGrid(4, 1, (i, j) => face(lift((j ? pane : quad)[i % 4], 0.014), nrm)));
+    wind.push(cruTint(cruGrid(4, 1, (i, j) => face(lift((j ? pane : quad)[i % 4], -0.03), nrm.clone().negate())), LINING, 0.2));
+    const c = quad.reduce((q, p) => q.add(p), V(0, 0, 0)).multiplyScalar(0.25);
+    const wall = (q: THREE.Vector3[], k: number, o0: number, o1: number, col?: number) => q.map((p, i) => {
+      const b = q[(i + 1) % 4];
+      const n = p.clone().add(b).multiplyScalar(0.5).sub(c).normalize().multiplyScalar(k);
+      const g = cruGrid(1, 1, (u, v) => face(lift(u ? b : p, v ? o1 : o0), n));
+      return col === undefined ? g : cruTint(g, col, 0.4);
+    });
+    wind.push(...wall(quad, 1, 0.014, -0.03), ...wall(pane, -1, 0.014, -0.03, 0x7d817e));
+    wind.push(cruTint(polyTube(pane.map((p) => lift(p, 0.004)), 0.006, true), 0x1c1d1e, 0.2));
+    // Tabandan gövdeye inen dar etek
+    wind.push(cruGrid(6, 1, (i, j) => {
+      const t = i / 6;
+      const p = lift(A0.clone().lerp(A1, t), 0.014);
+      if (!j) return face(p, nrm);
+      const w = 0.035 * (1 - t ** 5);
+      const q = i ? p.clone().add(V(0.759 * w, 0, 0.651 * w)) : V(0, 0, p.z + w * 1.5);
+      const y = i === 6 ? A1.y - 0.01 : H.p(q.z, H.aX(q.z, q.x, true))[1] - 0.004;
+      return [q.x, y, q.z, nrm.x * 0.5, 0.8, nrm.z * 0.5];
+    }));
+    // Yan dikmenin gövdeye oturan yüzü
+    wind.push(cruZip(L0.map((v) => v), cruSpan(0, 1, L0.length - 1), [face(lift(A1, 0.014), nrm), face(lift(B1, 0.014), nrm)], [0, 1]));
+  } else wind.push(cruZip(L0, cruSpan(0, 1, L0.length - 1), [face(A1, nrm), face(B1, nrm)], [0, 1]));
+  wind.push(tag(cruGrid(1, 1, (i, j) => face(lift(i ? (j ? pane[2] : pane[1]) : j ? pane[3] : pane[0], D ? -0.004 : 0.004), nrm)), 'glass'));
+  // Üçgen tepe camı: ön camın üst kenarından tavan çerçevesine; kenarında metal şerit
+  const tri = (x: number, t: number, o: number): CruV => {
+    const f = (a: number, b: number): V3 => {
+      const F = B0.clone().lerp(B1, a);
+      const k = desRoof(H, 7.99);
+      // Çerçevenin ön çizgisi: ortadan (z 7,99) köşeye (B1)
+      const c = 5 - 2 * a;
+      const j = Math.min(4, Math.floor(c));
+      const zz = lerp(DES_LINES[0][j], DES_LINES[0][Math.min(5, j + 1)], c - j);
+      const kk = Math.abs(zz - 7.99) < 1e-6 ? k : desRoof(H, zz);
+      const R = H.p(zz, lerp(kk[j], kk[Math.min(5, j + 1)], c - j));
+      const crown = 0.22 * b * (1 - b) * (1 - a * a);
+      return [lerp(F.x, R[0], b), lerp(F.y, R[1], b) + crown, lerp(F.z, R[2], b)];
+    };
+    const q = cruAt(f, Math.min(0.995, Math.max(0.002, x)), Math.min(0.998, Math.max(0.002, t)), [0, 1, 0]);
+    const p = f(x, t);
+    return [p[0] + q[3] * o, p[1] + q[4] * o, p[2] + q[5] * o, q[3], q[4], q[5]];
+  };
+  const na = D ? 6 : 2;
+  const nt = D ? 4 : 1;
+  const m0 = (a: number) => Math.min(1, 0.05 / Math.max(0.05, 0.7 * (1 - a)));
+  const sa = cruSpan(0, 0.9, na);
+  if (D) {
+    wind.push(cruGrid(na, 1, (i, j) => tri(sa[i], j ? m0(sa[i]) : 0, 0.006)), cruGrid(2, 2, (i, j) => tri(0.9 + 0.1 * (i / 2), j / 2, 0.006)));
+    wind.push(tag(cruGrid(na, nt, (i, j) => tri(sa[i], lerp(m0(sa[i]), 1, j / nt), -0.006)), 'glass'));
+  } else wind.push(tag(cruGrid(na, nt, (i, j) => tri(i / na, j / nt, 0.004)), 'glass'));
+  out.push(...wind, ...wind.map(cruMir));
+  if (!D) {
+    out.push(...[1, -1].map((s) => cruTint(new THREE.SphereGeometry(0.13, 6, 4).translate(s > 0 ? 0.3 : -0.36, 1.37, s > 0 ? 7.55 : 7.3), 0xdadbd7, 0.6)));
+    return out;
+  }
+
+  // ---- içi: taban, yan duvarlar, siperlik, gösterge tablosu, konsollar, lövye, mürettebat
+  out.push(cruTint(box(1.62, 0.03, 3.1, 0, 0.62, 7.1), 0x40463d, 0.15));
+  out.push(cruTint(cruGrid(1, 8, (i, j) => {
+    const z = 5.72;
+    const k = desRoof(H, z);
+    const a = -0.1 + (Math.PI + 0.2) * (j / 8);
+    const v = H.v(z, Math.max(H.aY(z, 0.62), Math.min(a, Math.PI - H.aY(z, 0.62))), -0.04);
+    return [v[0], i ? v[1] : 0.62, z + 0 * k[0], 0, 0, 1];
+  }), 0x3c4239, 0.15));
+  for (const s of [1, -1]) {
+    out.push(cruTint(cruGrid(8, 2, (i, j) => {
+      const z = lerp(8.62, 5.75, i / 8);
+      const v = H.at(z, lerp(0.985, 0.62, j / 2), -0.03, s);
+      return [v[0], v[1], v[2], -v[3], -v[4], -v[5]];
+    }), LINING, 0.15));
+    out.push(cruTint(box(0.2, 0.2, 1.5, s * 0.72, 0.78, 7.45), 0x5a6152, 0.2), cruTint(box(0.18, 0.012, 1.4, s * 0.72, 0.887, 7.45), 0x1f2223, 0.3));
+    for (let k = 0; k < 7; k++) out.push(cruTint(box(0.12, 0.02, k % 2 ? 0.05 : 0.11, s * 0.72, 0.896, 8.05 - k * 0.19), [0x3b4042, 0x8d918c, 0x2d3133][k % 3], 0.5));
+  }
+  // Siperlik ve gösterge tablosu (pilotun önünde tam, sağda kısa)
+  out.push(cruTint(cruGrid(5, 8, (i, j) => {
+    const z = lerp(8.74, 8.12, i / 5);
+    const y = lerp(1.05, 1.1, i / 5);
+    const x = lerp(-1, 1, j / 8) * Math.min(0.8, 0.857 * (9.35 - 1.37 * (y - 1) - z) - 0.09);
+    return [x, y - 0.09 * (x / 0.8) ** 2, z, 0, 1, 0.1];
+  }), 0x23251f, 0.05));
+  out.push(cruTint(cruGrid(8, 1, (i, j) => {
+    const x = lerp(-0.78, 0.78, i / 8);
+    return [x, j ? 0.66 : 1.1 - 0.09 * (x / 0.8) ** 2, 8.14, 0, 0, -1];
+  }), 0x2a2d2e, 0.2));
+  for (const [x, y, r] of [[0.3, 1.0, 0.055], [0.17, 1.0, 0.045], [0.43, 1.0, 0.045], [0.3, 0.87, 0.05], [0.18, 0.87, 0.04], [0.42, 0.87, 0.04], [0.02, 0.98, 0.035], [0.02, 0.89, 0.035], [-0.1, 0.98, 0.035], [-0.1, 0.89, 0.035], [-0.3, 0.95, 0.07], [-0.47, 0.95, 0.045], [-0.47, 0.84, 0.04], [0.57, 0.95, 0.04]]) {
+    out.push(cruTint(new THREE.CircleGeometry(r, 12).rotateY(Math.PI).translate(x, y, 8.134), 0x0d0f10, 0.9), cruTint(new THREE.RingGeometry(r, r * 1.13, 12).rotateY(Math.PI).translate(x, y, 8.132), 0x777b7c, 0.5));
+  }
+  const yoke = V(0.3, 0.93, 7.95);
+  out.push(cruTint(rod(V(0.3, 0.64, 8.0), V(0.3, 0.93, 7.96), 0.02, 6), 0x2b2e2f, 0.4), cruTint(polyTube([-1, -0.7, 0, 0.7, 1].map((k) => V(yoke.x + 0.14 * k, yoke.y + 0.02 + 0.08 * Math.abs(k) ** 3, yoke.z - 0.02)), 0.014), 0x1d1f20, 0.5));
+  out.push(cruTint(box(0.12, 0.14, 0.3, 0.02, 0.72, 7.75), 0x33383a, 0.3), ...[-0.03, 0.03].map((x) => cruTint(box(0.02, 0.09, 0.03, 0.02 + x, 0.83, 7.8), 0xc9c6b8, 0.5)));
+  // Pilot önde solda; arkasında yan yana iki kişi (kapaklarının altında)
+  out.push(...desCrew(0.3, 1.08, 7.5), ...desCrew(-0.4, 0.96, 6.72), ...desCrew(0.42, 0.9, 6.2));
+  // Kapakların arka kenarında menteşe kaportaları: arkada ikişer, solda pilotun kapağında iki tane
+  const bump = (x: number, z: number, s: number, l = 0.13) => {
+    const a = H.aX(z, x, true);
+    const v = H.v(z, a, 0, s);
+    const n = V(v[3], v[4], v[5]);
+    return new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.026, 0.032, l).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n)).translate(v[0], v[1] - 0.003, v[2]);
+  };
+  for (const s of [1, -1]) for (const x of [0.32, 0.74]) out.push(bump(x, 5.52, s));
+  out.push(bump(0.22, 6.68, 1), bump(0.6, 6.68, 1));
+  return out;
+}
+
+/** Kuyruk ucu: nişan radarının kubbesi, uzaktan kumandalı taretin küresi (taret0) ve iki 20 mm M24. */
+function desTurret(): Geo[] {
+  const D = DETAIL > 0;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const [CY, CZ, R] = DES_BALL;
+  const out: Geo[] = [];
+  // Radar kubbesi: arkası küre, önü silindir (gövde kabuğunun 1–2 cm altından çıkar); altında küçük etek
+  const dome = D ? [[0.306, -9.62], [0.316, -9.93], [0.318, -10.2], [0.3072, -10.2823], [0.2754, -10.359], [0.2249, -10.4249], [0.159, -10.4754], [0.0823, -10.5072], [0, -10.518]] : [[0.306, -9.7], [0.318, -10.2], [0.2249, -10.4249], [0, -10.518]];
+  const nd = D ? 36 : 12;
+  out.push(cruLow(cruGrid(dome.length - 1, nd, (i, j) => {
+    const a = (Math.PI * 2 * j) / nd;
+    const [r, z] = dome[i];
+    const k = Math.max(0, (-10.2 - z) / 0.318);
+    const c = Math.sqrt(Math.max(0, 1 - k * k));
+    return [r * Math.cos(a), 0.41 + r * Math.sin(a), z, c * Math.cos(a), c * Math.sin(a), -k];
+  }), 0xb5975a, 0.5));
+  if (D) out.push(cruGrid(14, 3, (i, j) => {
+    // İki ucu düz devam edip gövdenin içine girer
+    const a = Math.PI * (Math.min(12, Math.max(0, i - 1)) / 12 - 0.5);
+    const [w, dz] = [[0.262, 0.2], [0.234, 0.188], [0.236, 0.192], [0.25, 0.205]][j];
+    return [w * Math.sin(a), [0.26, 0.16, 0.09, 0.04][j], (i % 14 ? -9.94 : -9.46) - dz * Math.cos(a), Math.sin(a), [0.3, 0.05, -0.05, -0.15][j], -Math.cos(a)];
+  }));
+
+  // Taretin küresi (dönen parça)
+  const ball = new THREE.SphereGeometry(R, D ? 30 : 10, D ? 20 : 6).rotateX(Math.PI / 2).translate(0, CY, CZ);
+  const steel = (g: Geo, c = 0x2b2c2d, sh = 1) => cruTint(g, c, sh);
+  /** Küre üstünde boylam şeridi: x0–x1 arası, yükseklik açıları e0–e1; o0 ve o1 iki kenarın kabarıklığı. */
+  const band = (x0: number, x1: number, e0: number, e1: number, o0: number, o1: number, n: number) => {
+    const at = (e: number, x: number, o: number): CruV => {
+      const r = Math.sqrt((R + o) ** 2 - x * x);
+      const nn = V(x, r * Math.sin(e), -r * Math.cos(e)).normalize();
+      return [x, CY + r * Math.sin(e), CZ - r * Math.cos(e), nn.x, nn.y, nn.z];
+    };
+    const es = cruSpan(e0, e1, n);
+    return [
+      cruGrid(n, 1, (i, j) => at(es[i], j ? x1 : x0, j ? o1 : o0)),
+      ...[[x0, o0], [x1, o1]].flatMap(([x, o], k) => (o < 0.005 ? [] : [cruGrid(n, 1, (i, j) => {
+        const v = at(es[i], x, j ? o : -0.01);
+        return [v[0], v[1], v[2], k ? 1 : -1, 0, 0];
+      })])),
+    ];
+  };
+  const [E0, E1] = [-1.03, 1.12];
+  const parts: Geo[] = [ball];
+  const guns: Geo[] = [];
+  if (D) {
+    parts.push(...band(-0.042, 0.042, E0, E1, 0.024, 0.024, 12), ...band(0.156, 0.25, E0, E1, 0.026, 0.003, 12), ...band(-0.25, -0.156, E0, E1, 0.003, 0.026, 12));
+    for (const s of [1, -1]) guns.push(...band(s > 0 ? 0.042 : -0.156, s > 0 ? 0.156 : -0.042, E0, E1, 0.009, 0.009, 12).slice(0, 1).map((g) => cruTint(g, (p) => (p.y > CY ? 0x45423a : 0x565148), 0.5)));
+    // Kürenin altındaki sabit çene: gövdenin dudağından kürenin arkasına yükselen dar kaporta ve ortasındaki takoz
+    out.push(cruGrid(2, 8, (i, j) => {
+      const x = 0.285 * (j / 4 - 1);
+      if (i === 0) return [x, CY - Math.sqrt(0.25 - x * x), -9.62, x, -1, 0.15];
+      if (i === 1) return [x, CY - Math.sqrt((R + 0.014) ** 2 - x * x), CZ, x, -0.42, -0.05];
+      return [x, CY - 0.415, CZ - Math.sqrt(Math.max(0, (R + 0.012) ** 2 - 0.415 ** 2 - x * x)), x, -0.42, -0.25];
+    }), box(0.11, 0.1, 0.14, 0, CY - 0.46, CZ - 0.185));
+  }
+  for (const s of [1, -1]) {
+    const x = s * 0.1;
+    parts.push(box(0.12, 0.27, 0.15, x, CY + 0.005, CZ - R - 0.03));
+    guns.push(steel(box(0.082, 0.185, 0.02, x, CY + 0.005, CZ - R - 0.0965), 0x0c0d0d, 0));
+    guns.push(steel(rod(V(x, CY + 0.018, CZ - R - 0.05), V(x, CY + 0.018, CZ - R - 0.42), 0.022, D ? 12 : 5), 0x35373a, 1.2), steel(rod(V(x, CY + 0.018, CZ - R - 0.4), V(x, CY + 0.018, CZ - R - 1.1), 0.0135, D ? 12 : 4), 0x26282a, 1.3));
+    if (D) {
+      guns.push(
+        steel(rod(V(x, CY + 0.018, CZ - R - 0.24), V(x, CY + 0.018, CZ - R - 0.3), 0.032, 12), 0x1f2021), steel(rod(V(x, CY + 0.018, CZ - R - 1.06), V(x, CY + 0.018, CZ - R - 1.18), 0.0205, 12), 0x1d1e1f),
+        steel(new THREE.CircleGeometry(0.0115, 10).rotateY(Math.PI).translate(x, CY + 0.018, CZ - R - 1.1805), 0x050505, 0), steel(rod(V(x, CY - 0.028, CZ - R - 0.05), V(x, CY - 0.028, CZ - R - 0.31), 0.012, 8), 0x45474a, 1.2),
+        steel(box(0.03, 0.05, 0.03, x, CY - 0.004, CZ - R - 0.29), 0x2a2b2c),
+      );
+    }
+  }
+  out.push(...joint('taret0', [0, CY, CZ], [...parts, ...guns]));
+  return out;
+}
+
+/** Kanat: açıklık x, hücum kenarı z ve y, firar kenarı z ve y, kalınlık oranı. Orta bölüm gövdenin üstünden düz geçer; 10,77'den sonrası uç kapağı. */
+const DES_WING = [
+  [0, 4.05, 1.146, -1.7, 0.69, 0.096], [0.82, 4.05, 1.146, -1.7, 0.69, 0.096], [1.1, 3.82, 1.13, -1.7, 0.69, 0.1], [4.06, 1.443, 0.955, -2.25, 0.66, 0.0855], [6.37, -0.412, 0.782, -3.4, 0.543, 0.0835], [10.77, -3.946, 0.314, -5.591, 0.182, 0.082],
+  [10.87, -4.05, 0.302, -5.64, 0.175, 0.078], [10.96, -4.25, 0.286, -5.68, 0.172, 0.07], [11.02, -4.55, 0.262, -5.7, 0.17, 0.056], [11.05, -5, 0.226, -5.7, 0.17, 0.03],
+];
+const DES_FOIL: CruFoil = {
+  mid: (x, u) => {
+    const [, z0, y0, z1, y1] = cruLin(DES_WING, x);
+    const c = z0 - z1;
+    return [x, y0 + (y1 - y0) * u + 0.045 * Math.min(1, Math.max(0, (x - 1.1) / 2.5)) * c * u * (1 - u), z0 - c * u];
+  },
+  half: (x, u) => {
+    const [, z0, , z1, , t] = cruLin(DES_WING, x);
+    return (z0 - z1) * t * 0.5 * cruT(u) + 0.003 * u;
+  },
+  th: [0, 1, 0],
+};
+/** Kanattaki kesim çizgileri (planda düz): [x0, z0, x1, z1]. */
+const DES_CUT = {
+  slat: [4.42, 0.55, 10.77, -4.32], flapI: [1.2, -0.75, 4.06, -1.656], flapO: [4.06, -1.656, 6.37, -2.9], spoil: [4.06, -1.4, 6.37, -2.7], ail: [6.37, -2.8, 8.85, -4.15],
+};
+
+/** Menteşe yuvarlağının oturduğu oluk: ana yüzeyin kesik kenarında koyu, içe bakan yarım silindir. */
+function desCove(f: CruFoil, ss: number[], uh: (s: number) => number, dir = -1, color = 0x34332f): Geo {
+  const n = DETAIL ? 5 : 2;
+  return cruTint(cruGrid(ss.length - 1, n, (i, j) => {
+    const s = ss[i];
+    const u = uh(s);
+    const m = f.mid(s, u);
+    const q = f.mid(s, Math.min(1, u + 0.02));
+    const c = new THREE.Vector3(q[0] - m[0], q[1] - m[1], q[2] - m[2]).normalize().multiplyScalar(dir);
+    const r = Math.max(0.004, f.half(s, u) + (Math.abs(j / n - 0.5) > 0.45 ? 0 : 0.006));
+    const b = (Math.PI * j) / n;
+    const k = Math.cos(b);
+    const e = Math.sin(b);
+    const v: V3 = [f.th[0] * k + c.x * e, f.th[1] * k + c.y * e, f.th[2] * k + c.z * e];
+    return [m[0] + v[0] * r, m[1] + v[1] * r, m[2] + v[2] * r, -v[0], -v[1], -v[2]];
+  }), color, 0.1);
+}
+
+/** Profilin s kesitinde uh'tan firar kenarına yan duvar (menteşe yuvarlağıyla); side: baktığı yön. */
+function desEnd(f: CruFoil, s: number, uh: number, side: number, round = true): Geo {
+  const a = f.mid(s, 0.5);
+  const b = f.mid(s + side * 0.01, 0.5);
+  const n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], 0).normalize();
+  const us = DETAIL ? [uh, uh + (1 - uh) * 0.3, uh + (1 - uh) * 0.65, 1] : [uh, 1];
+  const m = f.mid(s, uh);
+  const q = f.mid(s, uh + 0.01);
+  const d = new THREE.Vector3(m[0] - q[0], m[1] - q[1], m[2] - q[2]).normalize().multiplyScalar(f.half(s, uh));
+  const rows: [V3, V3][] = us.map((u) => [cruFoilPt(f, s, u, -1), cruFoilPt(f, s, u, 1)]);
+  if (round && DETAIL) for (const e of [0.75, 1]) {
+    const k = Math.sqrt(1 - e * e);
+    const at = (h: number): V3 => {
+      const p = cruFoilPt(f, s, uh, h * k);
+      return [p[0] + d.x * e, p[1] + d.y * e, p[2] + d.z * e];
+    };
+    rows.unshift([at(-1), at(1)]);
+  }
+  return cruGrid(rows.length - 1, 1, (i, j) => [...rows[i][j], n.x, n.y, n.z]);
+}
+
+/** Sırt kaportasının ön parçası: kanadın üstünde yuvarlak burunla başlar, z 0,75'te gövdenin sırtına bağlanır. [z, yarı en, kanattan yükseklik, dolgunluk] */
+const DES_CAP = [[2.42, 0.02, 0.001, 2], [2.38, 0.2, 0.012, 2], [2.28, 0.36, 0.02, 2.1], [2.1, 0.53, 0.028, 2.3], [1.85, 0.7, 0.036, 2.4], [1.5, 0.83, 0.044, 2.6], [1.1, 0.91, 0.053, 2.8], [0.75, 0.928, 0.0605, 2.8], [0.69, 0.9, 0.05, 2.8]];
+function desSpine(): Geo[] {
+  const D = DETAIL > 0;
+  const tab = new CruTab(DES_CAP);
+  const f = DES_FOIL;
+  const wing = (x: number, z: number) => cruFoilPt(f, x, (cruLin(DES_WING, x)[1] - z) / (cruLin(DES_WING, x)[1] - cruLin(DES_WING, x)[3]), 1)[1];
+  const P = (z: number, t: number): V3 => {
+    const [, w, h, p] = tab.at(z);
+    const x = w * t;
+    return [x, wing(x, z) - 0.004 + (h + 0.004) * (1 - t ** p) ** (1 / p), z];
+  };
+  const zs = D ? DES_CAP.map((r) => r[0]) : [2.42, 1.85, 0.69];
+  const ts = D ? [1, 0.985, 0.94, 0.85, 0.65, 0.35, 0] : [1, 0.9, 0];
+  const g = cruGrid(zs.length - 1, ts.length - 1, (i, j) => {
+    const q = cruAt(P, Math.min(2.4, Math.max(0.71, zs[i])), Math.min(0.995, Math.max(0.004, ts[j])), [0, 1, 0], 4e-3, 3e-3);
+    return [...P(zs[i], ts[j]), q[3], q[4], q[5]];
+  });
+  // Arka kenarı gövdenin sırtına inen dar basamak
+  const step = cruGrid(ts.length - 1, 1, (i, j) => {
+    const p = P(0.69, ts[i]);
+    return [p[0], p[1] - (j ? 0.03 : 0), p[2], 0, 0, -1];
+  });
+  return [g, step, cruMir(g), cruMir(step)];
+}
+
+/** Kanat: gövde üstünden geçen orta bölüm, slatlar, bozucular, iç ve dış flap, kanatçık, uç kapağı, menteşe ayakları. */
+function desWing(): Geo[] {
+  const D = DETAIL > 0;
+  const f = DES_FOIL;
+  const out: Geo[] = [];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  const chord = (x: number) => {
+    const r = cruLin(DES_WING, x);
+    return r[1] - r[3];
+  };
+  const cut = (k: keyof typeof DES_CUT) => (x: number) => {
+    const [a, b, c, d] = DES_CUT[k];
+    return (cruLin(DES_WING, x)[1] - (b + ((d - b) * (x - a)) / (c - a))) / chord(x);
+  };
+  const [uS, uI, uO, uP, uA] = [cut('slat'), cut('flapI'), cut('flapO'), cut('spoil'), cut('ail')];
+  const one = () => 1;
+  const gap = (x: number) => 0.0045 / chord(x);
+  const base = D ? [0, 0.004, 0.015, 0.04, 0.09, 0.17, 0.3, 0.46] : [0, 0.03, 0.16, 0.42];
+  const full = D ? [...base, 0.64, 0.83, 1] : [...base, 1];
+  /** Hücum kenarından e'ye; s verilirse s'ten e'ye (slatın arkası, alt dudağın arkası). */
+  const to = (e: (x: number) => number, s?: (x: number) => number) => (x: number) => {
+    const end = e(x) >= 1 ? 1 : e(x) - gap(x);
+    if (!s) return [...base, ...(D ? [0.64] : []), end];
+    const a = s(x) + gap(x);
+    return [a, ...base.filter((u) => u > 0.25), ...(D ? [0.64] : []), end];
+  };
+  const lip = () => 0.045;
+  const toLow = (e: (x: number) => number) => (x: number) => [lip() + gap(x), ...base.filter((u) => u > 0.05), 0.64, e(x) >= 1 ? 1 : e(x) - gap(x)];
+  /** Kanatçığın dışındaki parça kanatçık önündekiyle aynı noktalardan geçer: ek yerinde basamak kalmaz. */
+  const past = (us: (x: number) => number[]) => (x: number) => [...us(x).slice(0, -1), uA(8.85) - gap(8.85), 1];
+  const skin = (d: number, ss: number[], us: (x: number) => number[]) => both(cruSkin(f, ss, us)[d > 0 ? 0 : 1]);
+  const wide = (a: number, b: number, n: number) => (D ? cruSpan(a, b, n) : [a, b]);
+
+  // ---- ana yüzeyler: üst ve alt ayrı kesilir
+  const e0 = uI(1.13) - gap(1.13);
+  const root = D ? [...base, 0.64, e0, 1] : [...base, e0, 1];
+  const inner = (x: number) => (D ? [...base, 0.64, uI(x) - gap(x)] : [...base, uI(x) - gap(x)]);
+  skin(1, [0, 0.82, 1.1, 1.13], () => root);
+  skin(-1, [0.6, 0.82, 1.1, 1.13], () => root);
+  out.push(...desSpine());
+  skin(1, wide(1.13, 4.065, 3), inner);
+  skin(-1, wide(1.13, 4.065, 3), inner);
+  if (D) {
+    skin(1, [4.065, 4.42], to(uP));
+    skin(1, wide(4.42, 6.37, 2), to(uP, uS));
+    skin(1, wide(6.37, 8.85, 2), to(uA, uS));
+    skin(1, wide(8.85, 10.77, 2), past(to(one, uS)));
+    skin(-1, [4.065, 4.42], to(uO));
+    skin(-1, wide(4.42, 6.37, 2), toLow(uO));
+    skin(-1, wide(6.37, 8.85, 2), toLow(uA));
+    skin(-1, wide(8.85, 10.77, 2), past(toLow(one)));
+  } else for (const d of [1, -1]) {
+    skin(d, [4.065, 6.37], to(uO));
+    skin(d, [6.37, 8.85], to(uA));
+    skin(d, [8.85, 10.77], to(one));
+  }
+  for (const d of [1, -1]) skin(d, D ? [10.77, 10.87, 10.96, 11.02, 11.05] : [10.77, 10.96, 11.05], () => full);
+  both(cruSkin(f, [11.04, 11.05], () => full, [false, true])[2]);
+  // Kesiklerin yan duvarları ve olukları
+  both(desEnd(f, 1.13, uI(1.13), 1), desEnd(f, 8.85, uA(8.85), -1));
+  both(desCove(f, D ? [1.13, 2.6, 4.065] : [1.13, 4.065], (x) => uI(x)), desCove(f, D ? [4.065, 5.2, 6.37] : [4.065, 6.37], (x) => uO(x)), desCove(f, D ? [6.37, 7.6, 8.85] : [6.37, 8.85], (x) => uA(x)));
+
+  // ---- kumanda yüzeyleri
+  /** Sol ve sağ eklem: menteşe çizgisi s boyunca uh'ta. */
+  const surf = (nameL: string, nameR: string, x0: number, x1: number, u0: (x: number) => number, geos: Geo[]) => {
+    const a = new THREE.Vector3(...f.mid(x0, u0(x0)));
+    const b = new THREE.Vector3(...f.mid(x1, u0(x1)));
+    const e = b.clone().sub(a).normalize();
+    const p = a.add(b).multiplyScalar(0.5);
+    out.push(...joint(nameR, [-p.x, p.y, p.z], geos.map(cruMir), true, [e.x, -e.y, -e.z]), ...joint(nameL, [p.x, p.y, p.z], geos, true, [e.x, e.y, e.z]));
+  };
+  const flap = (x0: number, x1: number, uh: (x: number) => number) => {
+    const ss = D ? [x0, (x0 + x1) / 2, x1] : [x0, x1];
+    const h = (x: number) => uh(x) + gap(x);
+    const us = (x: number) => (D ? [0, 0.3, 0.65, 1] : [0, 1]).map((k) => h(x) + (1 - h(x)) * k);
+    return [...cruSkin(f, ss, us), cruRoll(f, ss, h, -1), desEnd(f, x0, h(x0), -1), desEnd(f, x1, h(x1), 1)];
+  };
+  surf('flapL', 'flapR', 1.138, 4.056, uI, flap(1.138, 4.056, uI));
+  surf('flapDL', 'flapDR', 4.074, 6.366, uO, flap(4.074, 6.366, uO));
+  surf('aileronL', 'aileronR', 6.374, 8.844, uA, flap(6.374, 8.844, uA));
+
+  if (D) {
+    // Bozucu: dış flabın önündeki dar levha; altında koyu yuva
+    const sp = (x: number, t: number, o: number): V3 => {
+      const u = uP(x) + gap(x) + (uO(x) - uP(x) - 2 * gap(x)) * t;
+      const p = cruFoilPt(f, x, u, 1);
+      return [p[0], p[1] + o, p[2]];
+    };
+    const xs = [4.074, 5.2, 6.366];
+    const plate = [
+      cruGrid(2, 1, (i, j) => cruAt((x, t) => sp(x, t, 0), xs[i], j, [0, 1, 0])),
+      cruTint(cruGrid(2, 1, (i, j) => [...sp(xs[i], j, -0.014), 0, -1, 0]), 0x9d9f98, 0.3),
+      ...[0, 1].map((t) => cruGrid(2, 1, (i, j) => [...sp(xs[i], t, j ? -0.014 : 0), 0, 0, t ? -1 : 1])),
+      ...[0, 2].map((i) => cruGrid(1, 1, (t, j) => [...sp(xs[i], t, j ? -0.014 : 0), i ? 1 : -1, 0, 0])),
+    ];
+    surf('spoilL', 'spoilR', 4.074, 6.366, uP, plate);
+    both(cruTint(cruGrid(2, 2, (i, j) => {
+      const p = sp(xs[i], j === 2 ? 1.02 : -0.02, j === 0 ? 0 : j === 1 ? -0.06 : -0.028);
+      return [...p, 0, j ? 1 : 0.2, j ? 0 : -1];
+    }), 0x2b2b28, 0.1));
+
+    // ---- slatlar: üst kabuk hücum kenarını dönüp alt dudağa iner; arkasında sabit burun
+    /** Slatın arkasındaki burun eğrisi: üst kenardan alt dudağa. */
+    const NOSE = [[1, 1], [0.8, 0.72], [0.58, 0.36], [0.36, -0.12], [0.2, -0.6]];
+    const nose = (x: number, k: number, o: number): V3 => {
+      if (k === NOSE.length) return cruFoilPt(f, x, lip() + (o > 0 ? 0 : gap(x)), -1);
+      const u = uS(x) * NOSE[k][0] + (k ? 0 : o > 0 ? 0 : gap(x));
+      const p = f.mid(x, u);
+      return [p[0], p[1] + f.half(x, u) * NOSE[k][1], p[2] + (k ? o : 0)];
+    };
+    const curve = (xs2: number[], o: number, col: number, sign: number) => cruTint(cruGrid(xs2.length - 1, NOSE.length, (i, k) => {
+      const a = nose(xs2[i], Math.max(0, k - 1), o);
+      const b = nose(xs2[i], Math.min(NOSE.length, k + 1), o);
+      const n = new THREE.Vector3(0, a[2] - b[2], b[1] - a[1]).normalize();
+      if (n.z < 0) n.negate();
+      return [...nose(xs2[i], k, o), 0, n.y * sign, n.z * sign];
+    }), col, 0.6);
+    both(curve([4.42, 7.6, 10.77], 0, 0x6d6f6b, 1));
+    const slatEnd = (x: number, side: number) => cruGrid(NOSE.length, 1, (k, j) => {
+      const p = nose(x, k, 0.004);
+      const u = k === NOSE.length ? lip() : uS(x) * NOSE[k][0];
+      return j ? [...p, side, 0, 0] : [...(k > 2 ? cruFoilPt(f, x, Math.max(0.001, k === NOSE.length ? lip() : u * 0.12), k === NOSE.length ? -1 : 0) : cruFoilPt(f, x, u * (k === 2 ? 0.4 : 1), 1)), side, 0, 0];
+    });
+    const edges = [4.42, 6.78, 9.07, 10.77];
+    for (let k = 0; k < 3; k++) {
+      const [x0, x1] = [edges[k] + 0.006, edges[k + 1] - 0.006];
+      const ss = [x0, (x0 + x1) / 2, x1];
+      const shell = [
+        cruSkin(f, ss, (x) => [0, 0.02, 0.08, 0.2, 0.42, 0.7, 1].map((t) => uS(x) * t))[0], cruSkin(f, ss, () => [0, 0.004, 0.018, lip()])[1],
+        curve([x0, x1], 0.004, 0x858780, -1), slatEnd(x0, -1), slatEnd(x1, 1),
+      ];
+      // Menteşe kanadın içinde, altta: slat öne ve biraz aşağı kayar
+      const a = new THREE.Vector3(...f.mid(x0, 0.1));
+      const b = new THREE.Vector3(...f.mid(x1, 0.1));
+      const e = b.clone().sub(a).normalize();
+      const p = a.add(b).multiplyScalar(0.5);
+      p.y -= 0.42;
+      out.push(...joint(`slat${k}L`, [p.x, p.y, p.z], shell, true, [e.x, e.y, e.z]), ...joint(`slat${k}R`, [-p.x, p.y, p.z], shell.map(cruMir), true, [e.x, -e.y, -e.z]));
+    }
+    // Slatın iki ucunda sabit kenarın yan yüzleri
+    const step = (x: number, side: number) => cruGrid(6, 1, (i, j) => {
+      const u = uS(x) * [0, 0.03, 0.12, 0.3, 0.55, 0.8, 1][i];
+      return [...cruFoilPt(f, x, u, j ? 1 : -1), side, 0, 0];
+    });
+    both(step(4.42, 1), step(10.77, -1));
+
+    // Menteşe ayakları: altta üçgen kulak ve flaba giden kol
+    for (const [x, u, h] of [[2.05, uI, 0.13], [3.38, uI, 0.13], [4.62, uO, 0.12], [5.72, uO, 0.11], [6.95, uA, 0.08], [8.3, uA, 0.07]] as const) {
+      const uh = u(x);
+      const c = chord(x);
+      const a = cruFoilPt(f, x, uh - 0.3 / c, -1);
+      const b = cruFoilPt(f, x, uh - 0.02 / c, -1);
+      const t = cruFoilPt(f, x, Math.min(0.99, uh + 0.16 / c), -1);
+      const tip: V3 = [x, b[1] - h, b[2] - 0.015];
+      const side = (s: number): Geo[] => [
+        cruMesh([[...a, s, 0, 0], [...b, s, 0, 0], [...tip, s, 0, 0]].map((v) => [v[0] + s * 0.014, v[1] + (v[1] === tip[1] ? 0 : 0.02), v[2], s, 0, 0] as CruV), [0, 1, 2]),
+      ];
+      const rim = (p: V3, q: V3) => cruGrid(1, 1, (i, j) => {
+        const r = i ? q : p;
+        const n = new THREE.Vector3(0, p[2] - q[2], q[1] - p[1]).normalize();
+        if (n.y > 0) n.negate();
+        return [x + (j ? 0.014 : -0.014), r[1], r[2], 0, n.y, n.z];
+      });
+      both(...side(1), ...side(-1), rim(a, tip), rim(tip, b), cruTint(rod(new THREE.Vector3(...tip).setY(tip[1] + 0.018), new THREE.Vector3(...t), 0.011, 6), 0x8a8c88, 0.6));
+    }
+  }
+  return out;
+}
+
+/** Dikey kuyruk: s (menteşe yüksekliği), hücum kenarı z ve y, firar kenarı z ve y, menteşe z, kalınlık katsayısı. Sırttan yükselen kama alttaki satırlar. */
+const DES_FIN = [
+  [0.7, -1.2, 1.08, -10.09, 0.7, -8.92, 1], [1, -3, 1.215, -10.215, 1, -9.09, 1], [1.22, -4, 1.4, -10.3, 1.22, -9.21, 1], [1.5, -5, 1.65, -10.4, 1.5, -9.37, 1], [1.93, -6, 2.02, -10.545, 1.93, -9.61, 1],
+  [2.55, -7, 2.6, -10.765, 2.55, -9.95, 1], [3.33, -8, 3.33, -11.04, 3.33, -10.38, 1], [4.07, -9, 4.07, -11.3, 4.07, -10.79, 1], [4.45, -9.545, 4.45, -11.445, 4.45, -11, 1],
+  [4.6, -9.735, 4.6, -11.47, 4.6, -11.08, 0.97], [4.75, -9.94, 4.75, -11.48, 4.75, -11.16, 0.88], [4.86, -10.13, 4.86, -11.44, 4.86, -11.2, 0.72], [4.935, -10.36, 4.935, -11.32, 4.935, -11.2, 0.5], [4.968, -10.62, 4.968, -11.05, 4.968, -11, 0.22],
+];
+/** Kökün yarı kalınlığı (z): sırttaki kamadan yatay kuyruğun kaportasına. */
+const DES_ROOT = [[-11.2, 0.06], [-10.1, 0.105], [-9.3, 0.155], [-8.6, 0.195], [-7.6, 0.205], [-6.75, 0.195], [-5, 0.13], [-4.4, 0.1], [-3, 0.052], [-1.2, 0.012]];
+/** Yatay kuyruk: x, hücum ve firar kenarı z. */
+const DES_STAB = [[0.1, -6.656, -9.271], [3.55, -9.903, -11.272], [3.68, -10.075, -11.35], [3.79, -10.32, -11.32], [3.87, -10.62, -11.2], [3.92, -10.93, -11.07]];
+
+function desTail(): Geo[] {
+  const D = DETAIL > 0;
+  const out: Geo[] = [];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  // ---- dikey kuyruk
+  const tab = new CruTab(DES_FIN);
+  const fin: CruFoil = {
+    mid: (s, u) => {
+      const [, z0, y0, z1, y1] = tab.at(s);
+      return [0, y0 + (y1 - y0) * u, z0 + (z1 - z0) * u];
+    },
+    half: (s, u) => {
+      const [, z0, , z1, , , k] = tab.at(s);
+      const c = z0 - z1;
+      const w = THREE.MathUtils.smoothstep(s, 0.95, 2.6);
+      const root = cruLin(DES_ROOT, z0 - c * u)[1] * Math.min(1, Math.sqrt((c * u) / 0.4)) * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      return (root * (1 - w) + 0.5 * 0.097 * c * cruT(u) * w) * k + 0.003 * u;
+    },
+    th: [1, 0, 0],
+  };
+  const uh = (s: number) => {
+    const [, z0, , z1, , h] = tab.at(s);
+    return (z0 - h) / (z0 - z1);
+  };
+  const gap = (s: number) => {
+    const [, z0, , z1] = tab.at(s);
+    return 0.0045 / (z0 - z1);
+  };
+  const RB = 0.79;
+  const main = D ? [0, 0.003, 0.012, 0.035, 0.08, 0.16, 0.28, 0.44, 0.62, 0.8] : [0, 0.03, 0.16, 0.5];
+  const ss = D ? [0.7, 0.85, 1, 1.1, 1.22, 1.36, 1.5, 1.7, 1.93, 2.22, 2.55, 2.95, 3.33, 3.72, 4.07, 4.45] : [0.7, 1, 1.22, 1.5, 1.93, 2.55, 3.33, 4.45];
+  // Dip satırları köke yakın: hücum kenarı uzun, noktalar veterin oranında
+  out.push(...cruSkin(fin, ss, (s) => main.map((k) => k * (uh(s) - gap(s))).concat(uh(s) - gap(s))));
+  const cap = D ? [4.45, 4.6, 4.75, 4.86, 4.935, 4.968] : [4.45, 4.75, 4.968];
+  const full = D ? [0, 0.004, 0.02, 0.06, 0.15, 0.32, 0.55, 0.78, 1] : [0, 0.05, 0.3, 1];
+  out.push(...cruSkin(fin, cap, () => full, [false, true]));
+  out.push(desCove(fin, D ? [0.7, 1.9, 3.2, 4.45] : [0.7, 4.45], uh, -1));
+  out.push(desEnd(fin, 4.45, uh(4.45), -1, false));
+  const rs = D ? [RB, 1.5, 2.55, 3.5, 4.44] : [RB, 2.55, 4.44];
+  const h1 = (s: number) => uh(s) + gap(s);
+  const rud = [...cruSkin(fin, rs, (s) => (D ? [0, 0.3, 0.65, 1] : [0, 1]).map((k) => h1(s) + (1 - h1(s)) * k)), cruRoll(fin, rs, h1, -1)];
+  // Dümenin alt ve üst yüzü
+  for (const [s, d] of [[RB, -1], [4.44, 1]]) rud.push(cruGrid(3, 1, (i, j) => {
+    const p = cruFoilPt(fin, s, h1(s) + (1 - h1(s)) * (i / 3), j ? 1 : -1);
+    return [...p, 0, d, 0];
+  }));
+  const a = new THREE.Vector3(...fin.mid(RB, uh(RB)));
+  const b = new THREE.Vector3(...fin.mid(4.44, uh(4.44)));
+  const e = b.clone().sub(a).normalize();
+  out.push(...joint('rudder', a.clone().add(b).multiplyScalar(0.5).toArray() as V3, rud, true, [e.x, e.y, e.z]));
+
+  // ---- yatay kuyruk: 10° dihedral, irtifa dümeni ucun arka köşesini de taşır
+  const T10 = Math.tan((10 * Math.PI) / 180);
+  const stab: CruFoil = {
+    mid: (x, u) => {
+      const [, z0, z1] = cruLin(DES_STAB, x);
+      const z = z0 + (z1 - z0) * u;
+      return [x, 1.68 + T10 * (x - 0.2) + 0.0452 * (z + 6.87), z];
+    },
+    half: (x, u) => {
+      const [, z0, z1] = cruLin(DES_STAB, x);
+      return (z0 - z1) * (x > 3.55 ? 0.036 - 0.02 * ((x - 3.55) / 0.37) ** 2 : 0.045 - 0.0026 * x) * cruT(u) + 0.0025 * u;
+    },
+    th: [-0.1736, 0.9848, 0],
+  };
+  const eh = (x: number) => {
+    const [, z0, z1] = cruLin(DES_STAB, x);
+    return (z0 - (-8.45 - 0.7083 * (x - 0.2))) / (z0 - z1);
+  };
+  const eg = (x: number) => 0.004 / (cruLin(DES_STAB, x)[1] - cruLin(DES_STAB, x)[2]);
+  const XE = 3.79;
+  const sm = D ? [0, 0.004, 0.018, 0.055, 0.13, 0.28, 0.48, 0.74] : [0, 0.04, 0.3];
+  both(...cruSkin(stab, D ? [0.12, 1.2, 2.4, 3.55, 3.68, XE] : [0.12, 3.55, XE], (x) => sm.map((k) => k * (eh(x) - eg(x))).concat(eh(x) - eg(x))));
+  both(...cruSkin(stab, D ? [XE, 3.87, 3.92] : [XE, 3.92], () => (D ? [0, 0.004, 0.018, 0.055, 0.13, 0.28, 0.48, 0.74, 1] : [0, 0.04, 0.3, 1]), [false, true]));
+  both(desCove(stab, D ? [0.12, 1.9, XE] : [0.12, XE], eh, -1), desEnd(stab, XE, eh(XE), -1, false));
+  const es = D ? [0.21, 1.9, 3.55, 3.68, XE - 0.008] : [0.21, 3.55, XE - 0.008];
+  const he = (x: number) => eh(x) + eg(x);
+  const el = [...cruSkin(stab, es, (x) => (D ? [0, 0.4, 1] : [0, 1]).map((k) => he(x) + (1 - he(x)) * k)), cruRoll(stab, es, he, -1), desEnd(stab, 0.21, he(0.21), -1), desEnd(stab, XE - 0.008, he(XE - 0.008), 1)];
+  const c = new THREE.Vector3(...stab.mid(0.21, eh(0.21)));
+  const d = new THREE.Vector3(...stab.mid(3.68, eh(3.68)));
+  const g = d.clone().sub(c).normalize();
+  const m = c.clone().add(d).multiplyScalar(0.5);
+  out.push(...joint('elevatorL', [m.x, m.y, m.z], el, true, [g.x, g.y, g.z]), ...joint('elevatorR', [-m.x, m.y, m.z], el.map(cruMir), true, [g.x, -g.y, -g.z]));
+  return out;
+}
+
+/** Motor naseli: z, yarı en, üst, alt, eksen yüksekliği; elips kesit. Merkezi x = 4,153. */
+const DES_POD = [
+  [4.75, 0.43, 0.1, -0.8, -0.345, 2, 2], [4.5, 0.48, 0.17, -0.95, -0.36, 2, 2], [4, 0.54, 0.22, -1.06, -0.39, 2, 2], [3.5, 0.57, 0.215, -1.14, -0.41, 2, 2], [3, 0.595, 0.205, -1.2, -0.42, 2, 2],
+  [2, 0.61, 0.16, -1.25, -0.44, 2, 2], [1, 0.6, 0.1, -1.23, -0.46, 2, 2], [0, 0.565, 0.04, -1.15, -0.49, 2, 2], [-0.5, 0.51, -0.02, -1.07, -0.52, 2, 2], [-1, 0.425, -0.13, -0.99, -0.56, 2, 2],
+  [-1.47, 0.335, -0.26, -0.93, -0.595, 2, 2],
+];
+const DES_PX = 4.153;
+/** Lüle halkasının iç yarıçapı. */
+const DES_PR = 0.31;
+
+function desPods(): Geo[] {
+  const D = DETAIL > 0;
+  const P = new DesTube(DES_POD);
+  const out: Geo[] = [];
+  const pod: Geo[] = [];
+  const n = D ? 32 : 14;
+  const an = (j: number) => -Math.PI / 2 + (Math.PI * 2 * j) / n;
+  const Z = D ? [4.75, 4.67, 4.56, 4.42, 4.24, 4, 3.7, 3.25, 2.7, 2, 1.3, 0.6, 0, -0.45, -0.8, -1] : [4.75, 4.45, 3.9, 2.6, 0.9, -0.3, -1];
+  pod.push(cruGrid(Z.length - 1, n, (i, j) => P.v(Z[i], an(j))));
+  if (!D) pod.push(cruTint(cruGrid(1, n, (i, j) => P.v(i ? -1.47 : -1, an(j))), 0x86715c, 1.2));
+  // Dudak: dış yüzden kalın, yuvarlak kenarla iç kanala; kırmızı
+  const cy = -0.345;
+  const RI = 0.335;
+  const nl = D ? 7 : 2;
+  pod.push(cruLow(cruGrid(nl, n, (i, j) => {
+    const t = (Math.PI * i) / nl;
+    const o = P.v(4.75, an(j));
+    const ro = Math.hypot(o[0], o[1] - cy);
+    const [cs, sn] = [o[0] / ro, (o[1] - cy) / ro];
+    const r = (ro + RI) / 2 + ((ro - RI) / 2) * Math.cos(t);
+    const k = Math.cos(t);
+    return [r * cs, cy + r * sn, 4.75 + 0.115 * Math.sin(t), cs * k, sn * k, Math.sin(t)];
+  }), 0xa5201f, 0.7));
+  // Kanal: parlak sacdan karanlığa; dipte dört destek, giriş kanatçıkları ve göbek
+  const DUCT = D ? [[4.75, 0.335], [4.5, 0.339], [4.2, 0.37], [3.85, 0.4], [3.4, 0.418], [2.95, 0.42]] : [[4.75, 0.335], [3.6, 0.41]];
+  const dz = DUCT[DUCT.length - 1][0];
+  const fade = (p: THREE.Vector3) => new THREE.Color(0x7d7f7a).lerp(new THREE.Color(0x0b0c0c), THREE.MathUtils.smoothstep(4.75 - p.z, 0, 1.15)).getHex();
+  pod.push(cruTint(cruGrid(DUCT.length - 1, n, (i, j) => {
+    const [z, r] = DUCT[i];
+    return [r * Math.cos(an(j)), cy + r * Math.sin(an(j)), z, -Math.cos(an(j)), -Math.sin(an(j)), 0.25];
+  }), fade, 0.5));
+  pod.push(cruTint(new THREE.CircleGeometry(0.43, n).translate(0, cy, dz), 0x0a0b0b, 0));
+  const BUL = D ? [[4.31, 0.018], [4.29, 0.05], [4.2, 0.095], [4, 0.142], [3.7, 0.178], [3.3, 0.198], [2.95, 0.2]] : [[4.3, 0], [3.95, 0.15], [3.6, 0.19]];
+  const nb = D ? 18 : 6;
+  pod.push(cruTint(cruGrid(BUL.length - 1, nb, (i, j) => {
+    const [z, r] = BUL[i];
+    const q = BUL[Math.min(BUL.length - 1, i + 1)];
+    const o = BUL[Math.max(0, i - 1)];
+    const v = new THREE.Vector2(o[0] - q[0], q[1] - o[1]).normalize();
+    const b = (Math.PI * 2 * j) / nb;
+    return [r * Math.cos(b), cy + r * Math.sin(b), z, v.x * Math.cos(b), v.x * Math.sin(b), v.y];
+  }), (p) => new THREE.Color(0x8d9191).lerp(new THREE.Color(0x26282a), THREE.MathUtils.smoothstep(4.25 - p.z, 0, 0.95)).getHex(), 1.3));
+  if (D) {
+    pod.push(cruTint(new THREE.CircleGeometry(0.018, 10).translate(0, cy, 4.3105), 0x060606, 0));
+    // Giriş kanatçıkları: göbekten kanala ince, burulu kanatlar
+    for (let k = 0; k < 22; k++) {
+      const b = (Math.PI * 2 * k) / 22;
+      const [c, s] = [Math.cos(b), Math.sin(b)];
+      const at = (r: number, t: number, z: number): CruV => [r * c - t * s, cy + r * s + t * c, z, -s * 0.8, c * 0.8, 0.6];
+      pod.push(cruTint(cruGrid(1, 1, (i, j) => at(i ? 0.417 : 0.196, j ? 0.024 : -0.012, j ? 2.97 : 3.09)), (p) => (Math.hypot(p.x, p.y - cy) > 0.33 ? 0x1f2122 : 0x34373a), 0.8));
+    }
+    // Göbeği tutan dört kol
+    for (let k = 0; k < 4; k++) {
+      const b = Math.PI / 4 + (Math.PI / 2) * k;
+      const [c, s] = [Math.cos(b), Math.sin(b)];
+      for (const e of [1, -1]) pod.push(cruTint(cruGrid(2, 1, (i, j) => {
+        const z = [3.78, 3.68, 3.4][i];
+        const w = [0, 0.024, 0.006][i] * e;
+        const r = j ? 0.412 : 0.16;
+        return [r * c - w * s, cy + r * s + w * c, z, -s * e, c * e, 0.3];
+      }), 0x3a3d3e, 0.7));
+    }
+  }
+  // Kuyruk borusu: nasel z −1'de ince basamakla biter, içinden ısıdan kararmış boru çıkar; ucu açık halka (lüleyi nozzle.ts çizer)
+  const [, wE, , , yE] = P.row(-1.47);
+  const ring = (r: number, z: number, j: number, nr: number, nz: number): CruV => [r * Math.cos(an(j)), yE + r * Math.sin(an(j)), z, nr * Math.cos(an(j)), nr * Math.sin(an(j)), nz];
+  if (D) {
+    pod.push(cruTint(cruGrid(1, n, (i, j) => {
+      const v = P.v(-1, an(j), i ? -0.016 : 0);
+      return [v[0], v[1], v[2], 0, 0, -1];
+    }), 0x6f7171, 0.6));
+    const pz = [-0.99, -1.12, -1.3, -1.47];
+    pod.push(cruGrid(3, n, (i, j) => {
+      const v = P.v(pz[i], an(j), -0.014 * (1 - i / 3));
+      return v;
+    }));
+  }
+  pod.push(cruTint(cruGrid(1, n, (i, j) => ring(i ? DES_PR : wE, -1.47, j, 0, -1)), 0x5a5049, 0.8), cruTint(cruGrid(1, n, (i, j) => ring(DES_PR, i ? -1.29 : -1.47, j, -1, 0)), 0x2e2a27, 0.5));
+
+  // ---- pilon: öne yatık, burnu yuvarlak; altı naselin, üstü kanadın içinde
+  const pyl: CruFoil = {
+    mid: (s, u) => [0, 0.05 + 0.88 * s + (-0.27 + 0.07 * s) * u, 3.35 - 2.07 * s + (-1.12 - 3.35 + 2.07 * s) * u],
+    half: (s, u) => (0.15 - 0.02 * s) * cruT(u) + 0.006 * u,
+    th: [1, 0, 0],
+  };
+  pod.push(...cruSkin(pyl, D ? [0, 0.35, 0.7, 1] : [0, 1], () => (D ? [0, 0.004, 0.016, 0.05, 0.12, 0.25, 0.45, 0.72, 1] : [0, 0.05, 0.35, 1])));
+  if (D) pod.push(cruGrid(1, 1, (i, j) => [...cruFoilPt(pyl, i, 1, j ? 1 : -1), 0, 0, -1]));
+  const left = pod.map((g) => g.translate(DES_PX, 0, 0));
+  out.push(...left, ...left.map(cruMir));
+  return out;
+}
+
+/** Gövdenin küçük parçaları: burun borusu, girişler, kuyruktaki kabarıklar, antenler, tampon, ışık yuvaları. */
+function desFittings(H: DesTube): Geo[] {
+  const D = DETAIL > 0;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const out: Geo[] = [];
+  const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
+  // Yakıt ikmal borusu sağda, ön camın önünde: koyu taban, ince boru, kalın uç
+  const px = -0.34;
+  const base = H.v(10.32, H.aX(10.32, 0.34, true), 0, -1);
+  const a = V(px, base[1] - 0.02, 10.3);
+  const tip = V(px - 0.01, base[1] + 0.03, 12.02);
+  const tube = (p: THREE.Vector3, q: THREE.Vector3, r0: number, r1: number, seg = 14) => {
+    const d = q.clone().sub(p);
+    return new THREE.CylinderGeometry(r1, r0, d.length(), D ? seg : 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2);
+  };
+  const at = (t: number) => a.clone().lerp(tip, t);
+  out.push(cruTint(tube(at(0), at(0.86), 0.048, 0.04), 0xaeb2b4, 1.4), cruTint(tube(at(0.85), at(0.95), 0.052, 0.052), 0x9b9e9f, 1.2));
+  if (D) {
+    out.push(
+      cruTint(new THREE.SphereGeometry(1, 16, 8).scale(0.13, 0.055, 0.24).translate(px, base[1] - 0.012, 10.34), 0x34363a, 0.4), cruTint(tube(at(0.035), at(0.06), 0.056, 0.056), 0x6d7072, 0.8),
+      cruTint(tube(at(0.95), at(0.985), 0.045, 0.045), 0x2a2c2e, 0.8), cruTint(new THREE.SphereGeometry(0.043, 14, 8).translate(at(0.99).x, at(0.99).y, at(0.99).z), 0x1b1c1e, 1.4),
+      ...[0, 1, 2, 3, 4, 5].map((k) => cruTint(new THREE.SphereGeometry(0.0065, 6, 4).translate(at(0.965).x + 0.046 * Math.cos((k * Math.PI) / 3), at(0.965).y + 0.046 * Math.sin((k * Math.PI) / 3), at(0.965).z), 0xb9a25a, 0.8)),
+    );
+  } else out.push(cruTint(new THREE.SphereGeometry(0.05, 6, 4).translate(tip.x, tip.y, tip.z - 0.03), 0x1b1c1e, 1));
+  /** Yüzeye oturan basık yarım küre. */
+  const blister = (z: number, y: number, l: number, h: number, up: number, col?: number, sh = 0.5) => {
+    const v = H.at(z, y);
+    const n = V(v[3], v[4], v[5]);
+    const g = new THREE.SphereGeometry(1, D ? 18 : 6, D ? 7 : 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(h, up, l);
+    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n);
+    const m = g.applyQuaternion(q).translate(v[0] - n.x * 0.004, v[1] - n.y * 0.004, v[2]);
+    return col === undefined ? m : cruTint(m, col, sh);
+  };
+  // Kuyruğun iki yanında kara, yatık kubbe (anten); çevresinde perçinli çerçeve
+  if (D) both(blister(-9.33, -0.34, 0.47, 0.135, 0.02));
+  both(blister(-9.33, -0.34, 0.43, 0.1, 0.095, 0x232527, 0.9));
+  if (!D) return out;
+  // Radomun arkasında, altta iki küçük giriş
+  both(cruTint(cruGrid(1, 2, (i, j) => H.v(i ? 9.03 : 9.11, H.aX(9.07, 0.7 - 0.105 * (j / 2)), 0.004), undefined), 0x070707, 0));
+  // Sırt antenleri, karın antenleri ve kuyruk tamponu: ince kanat biçimli
+  const blade = (x: number, y: number, z: number, h: number, l: number, w: number, up: number, rake: number, col?: number) => {
+    const s = (t: number, u: number, d: number): V3 => {
+      const c = l * (1 - 0.35 * t);
+      return [x + d * (w / 2) * 2.4 * Math.sqrt(Math.max(0, u)) * (1 - u) * (1.4 - 0.5 * t), y + up * h * t, z - rake * t - c * u + (l * 0.35 * t) / 3];
+    };
+    const g = mergeGeometries([1, -1].map((d) => cruGrid(2, 5, (i, j) => [...s(i / 2, [0, 0.03, 0.15, 0.4, 0.75, 1][j], d), d, 0, 0.1])).concat([cruGrid(5, 1, (i, j) => [...s(1, [0, 0.03, 0.15, 0.4, 0.75, 1][i], j ? 1 : -1), 0, up, 0])]).map((q) => q.toNonIndexed()), false)!;
+    return col === undefined ? g : cruTint(g, col, 0.4);
+  };
+  out.push(blade(0, H.p(-0.4, Math.PI / 2)[1] - 0.02, -0.25, 0.24, 0.3, 0.035, 1, 0.13, 0x3a3d3c));
+  out.push(blade(0.28, H.p(6.35, H.aX(6.35, 0.28))[1] + 0.02, 6.5, 0.2, 0.28, 0.034, -1, 0.1, 0x3a3d3c), blade(0, H.p(-4.9, -Math.PI / 2)[1] + 0.02, -4.75, 0.22, 0.32, 0.036, -1, 0.12, 0x3a3d3c));
+  // Kuyruk tamponu: kısa ayak ve çelik pabuç; burun kalkarken taretin altından önce değer (duruştan ~8° sonra)
+  const yb = H.p(-7.95, -Math.PI / 2)[1];
+  out.push(cruTint(blade(0, yb + 0.03, -7.82, 0.17, 0.32, 0.07, -1, 0.05), 0x6f7270, 0.5), cruTint(new THREE.CapsuleGeometry(0.03, 0.16, 4, 8).rotateX(Math.PI / 2).scale(1.3, 0.7, 1).translate(0, yb - 0.14, -8.0), 0x4a4c4c, 0.7));
+  // Karında dönen işaret ışığının yuvası, sırtta kırmızı ışık; dümenin dibindeki kuyruk ışığı
+  out.push(tag(new THREE.SphereGeometry(0.055, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, H.p(-0.9, Math.PI / 2)[1] - 0.008, -0.95), 'glass'));
+  out.push(cruTint(new THREE.SphereGeometry(0.036, 10, 7).scale(1, 1, 1.2).translate(0, 0.742, -10.1), 0xb32318, 1.6));
+  // Statik basınç ve hava sıcaklığı uçları (burnun sağ yanı)
+  const q = H.at(9.7, 0.05, 0, -1);
+  out.push(cruTint(rod(V(q[0], q[1], q[2]), V(q[0] - 0.07, q[1], q[2]), 0.009, 6), 0x8d9091, 0.8), cruTint(rod(V(q[0] - 0.065, q[1], q[2] - 0.02), V(q[0] - 0.065, q[1], q[2] + 0.12), 0.007, 6), 0x8d9091, 0.8));
+  // Kanat ucu lambaları
+  for (const [s, c] of [[1, 0xa01512], [-1, 0x12701f]]) out.push(cruTint(new THREE.SphereGeometry(0.03, 10, 6).scale(0.8, 0.8, 1.7).translate(s * 10.93, 0.296, -4.13), c, 1.8));
+  // Gövdenin yanında egzoz ve drenaj ağızları: küçük eğik borular
+  for (const [z, y, s] of [[3.1, -0.92, 1], [3.1, -0.92, -1], [-6.9, -0.95, 1]]) {
+    const v = H.at(z, y, 0, s);
+    out.push(cruTint(rod(V(v[0] - v[3] * 0.02, v[1] - v[4] * 0.02, v[2] + 0.02), V(v[0] + v[3] * 0.045, v[1] + v[4] * 0.045, v[2] - 0.06), 0.014, 8), 0x6a6d6d, 0.7));
+  }
+  return out;
+}
+
+/** Yuvanın içi: kenar noktaları z boyunca verilen oluk (parçalar sırayla), iki ucunda duvar; kaburgalar renkten. */
+function desRoom(zs: number[], ring: (z: number) => V3[], rib = 0.36): Geo[] {
+  const n = ring(zs[0]).length;
+  const mid = (z: number) => {
+    const r = ring(z);
+    return new THREE.Vector3(...r[0]).add(new THREE.Vector3(...r[n - 1])).multiplyScalar(0.5).lerp(new THREE.Vector3(...r[1]).add(new THREE.Vector3(...r[n - 2])).multiplyScalar(0.5), 0.5);
+  };
+  // İçeri doğru kararan yeşilimsi gri, kaburgalar açık
+  const col = (k: number) => (p: THREE.Vector3) => {
+    const t = (((p.z + 20) / rib) % 1) - 0.5;
+    return Math.abs(t) > 0.4 ? [0x62665d, 0x54584f, 0x5b5f56][k % 3] : [0x3a3d36, 0x2c2e29, 0x33362f][k % 3];
+  };
+  const out: Geo[] = [];
+  for (let k = 0; k < n - 1; k++) {
+    // Kaburga kenarlarında keskin renk: her aralıkta dört satır
+    const rows: number[] = [];
+    const [z0, z1] = [zs[0], zs[zs.length - 1]];
+    if (DETAIL) {
+      const m = Math.max(1, Math.round((z0 - z1) / rib));
+      const h = (z0 - z1) / m;
+      for (let i = 0; i < m; i++) rows.push(z0 - h * i, z0 - h * (i + 0.09), z0 - h * (i + 0.11), z0 - h * (i + 0.89), z0 - h * (i + 0.91));
+      rows.push(z1);
+    } else rows.push(...zs);
+    const m = rows.length > 6 ? Math.max(1, Math.round((z0 - z1) / rib)) : 1;
+    const h = (z0 - z1) / m;
+    const shade = (p: THREE.Vector3) => {
+      const t = ((z0 - p.z) / h) % 1;
+      return DETAIL && (t < 0.1 || t > 0.9) ? [0x6a6e64, 0x595d54, 0x62665c][k % 3] : col(k)(new THREE.Vector3(0, 0, -20 + rib * 0.5));
+    };
+    out.push(cruTint(cruGrid(rows.length - 1, 1, (i, j) => {
+      const p = ring(rows[i])[k + j];
+      const a = ring(rows[i])[k];
+      const b = ring(rows[i])[k + 1];
+      const v = new THREE.Vector3(b[1] - a[1], a[0] - b[0], 0).normalize();
+      const c = mid(rows[i]).sub(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]));
+      if (v.dot(c) < 0) v.negate();
+      return [...p, v.x, v.y, 0];
+    }), shade, 0.12));
+  }
+  for (const e of [0, zs.length - 1]) {
+    const r = ring(zs[e]);
+    const v = r.map((p) => [...p, 0, 0, e ? 1 : -1] as CruV);
+    const t: number[] = [];
+    for (let i = 1; i < n - 1; i++) t.push(0, i, i + 1);
+    out.push(cruTint(cruMesh(v, t), 0x34372f, 0.12));
+  }
+  return out;
+}
+
+/** Bomba bölmesinin içi (kapaklar açılınca görünür) ve askıdaki bombalar (bayBombs: bomba kalmayınca gizlenir). */
+function desBay(H: DesTube): Geo[] {
+  const y = (z: number) => H.p(z, H.aX(z, 0.5))[1];
+  const out = desRoom([5.6, 0.4], (z) => [[0.5, y(z) + 0.004, z], [0.5, 0.05, z], [-0.5, 0.05, z], [-0.5, y(z) + 0.004, z]], 0.52);
+  if (!DETAIL) return out;
+  const bombs: Geo[] = [];
+  for (const z of [4.6, 2.98, 1.36]) for (const x of [0.24, -0.24]) {
+    const lathe = (pts: number[][], seg: number) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg).rotateX(Math.PI / 2).translate(x, -0.62, z);
+    bombs.push(
+      cruTint(lathe([[0.03, -0.62], [0.1, -0.42], [0.165, -0.12], [0.178, 0.1], [0.17, 0.36], [0.13, 0.52], [0.06, 0.63], [0, 0.65]], 12), (p) => (Math.abs(p.z - z - 0.44) < 0.05 ? 0x9b8433 : 0x4b5139), 0.3),
+      ...[0, 1, 2, 3].map((k) => cruTint(box(0.012, 0.3, 0.26, 0, 0.12, 0).rotateZ((Math.PI / 2) * k + Math.PI / 4).translate(x, -0.62, z - 0.56), 0x454b35, 0.2)),
+      cruTint(box(0.05, 0.28, 0.5, x, -0.32, z), 0x5a5d55, 0.3),
+    );
+  }
+  // Dönmeyen eklem (ekseni sıfır): yalnız görünürlüğü oyundan
+  out.push(...joint('bayBombs', [0, -0.6, 3], bombs, false, [0, 0, 0]));
+  return out;
+}
+
+/** Teker: yivli lastik, kollu jant (dış yüz), fren göbeği (iç yüz). side: dış yüzün baktığı yön. */
+function desWheel(x: number, y: number, z: number, r: number, w: number, side: number, spokes: number): Geo[] {
+  gearSink?.wheels.push({ x, y, z, r, w });
+  const D = DETAIL > 0;
+  const seg = D ? 30 : 12;
+  const h = w / 2;
+  const R0 = r * 0.55;
+  const turn = (p: number[][], n = seg) => new THREE.LatheGeometry(p.map(([a, b]) => new THREE.Vector2(a, b)), n).rotateZ(-Math.PI / 2).translate(x, y, z);
+  const half = D
+    ? [[R0, 0.78], [R0 * 1.06, 0.9], [r * 0.7, 0.99], [r * 0.8, 1], [r * 0.9, 0.92], [r * 0.965, 0.76], [r * 0.992, 0.55], [r * 0.972, 0.5], [r * 0.972, 0.42], [r, 0.38], [r, 0.18], [r * 0.977, 0.14], [r * 0.977, 0.05], [r, 0.02]]
+    : [[R0, 0.8], [r * 0.8, 1], [r * 0.97, 0.7], [r, 0.3]];
+  const prof = [...half.map(([a, b]) => [a, -b * h]), ...half.slice().reverse().map(([a, b]) => [a, b * h])];
+  const tyre = cruTint(turn(prof), (p) => {
+    const q = Math.hypot(p.y - y, p.z - z);
+    return q < r * 0.98 && q > r * 0.968 ? 0x0f0f10 : q > r * 0.94 ? 0x232324 : q < R0 * 1.03 ? 0x1a1a1b : 0x1d1d1f;
+  }, 0.18);
+  const fx = (k: number) => k * side * h;
+  const disc = (rr: number, k: number, c: number, sh: number) => cruTint(new THREE.CircleGeometry(rr, D ? 24 : 10).rotateY((side * Math.PI) / 2).translate(x + fx(k), y, z), c, sh);
+  const out = [tyre, disc(R0 * 1.02, 0.45, 0x1a1b1b, 0.1)];
+  const back = cruTint(new THREE.CircleGeometry(R0 * 1.02, D ? 24 : 10).rotateY((-side * Math.PI) / 2).translate(x - fx(0.62), y, z), 0x2b2c2b, 0.2);
+  out.push(back);
+  const cyl = (r0: number, r1: number, k0: number, k1: number, c: number, sh: number, n = 24) => {
+    const g = new THREE.CylinderGeometry(k1 > k0 ? r1 : r0, k1 > k0 ? r0 : r1, Math.abs(k1 - k0) * h, D ? n : 8).rotateZ(-Math.PI / 2).translate(x + (side * h * (k0 + k1)) / 2, y, z);
+    return cruTint(side > 0 ? g : cruMir(g.translate(-x, 0, 0)).translate(x, 0, 0), c, sh);
+  };
+  out.push(cyl(R0 * 0.3, R0 * 0.24, 0.44, 0.86, 0x9b9d99, 0.9, 16));
+  if (!D) return out;
+  // Jantın kenar halkası, kolları, göbek kapağı; iç yüzde fren tamburu
+  out.push(cruTint(turn([[R0 * 0.86, 0.46], [R0 * 0.88, 0.74], [R0 * 0.95, 0.83], [R0 * 1.03, 0.8]].map(([a, b]) => [a, side * b * h]).sort((a, b) => side * (a[1] - b[1]) || 0)), 0x9a9c98, 0.9));
+  for (let k = 0; k < spokes; k++) {
+    const a = (Math.PI * 2 * k) / spokes;
+    out.push(cruTint(box(h * 0.2, R0 * 0.66, 0.02 * (r / 0.6) ** 0.5 * (15 / spokes) ** 0.6, 0, R0 * 0.57, 0).rotateX(a).translate(x + fx(0.6), y, z), 0x90928e, 0.8));
+  }
+  out.push(cyl(R0 * 0.17, R0 * 0.13, 0.86, 0.95, 0xb0b2ad, 1.2, 12), cyl(R0 * 0.74, R0 * 0.74, -0.66, -0.95, 0x4a4b49, 0.5, 20), disc(R0 * 0.74, -0.951, 0x3d3e3c, 0.4));
+  out[out.length - 1] = cruTint(new THREE.CircleGeometry(R0 * 0.74, 20).rotateY((-side * Math.PI) / 2).translate(x - fx(0.951), y, z), 0x3d3e3c, 0.4);
+  return out;
+}
+
+/**
+ * B-66'nın iniş takımı: ana bacak gövdenin alt köşesinden dışa eğik iner, geriye toplanıp tekeri gövdenin yan yuvasında yatar; yuvanın
+ * uzun kapağı alt kenarından 160° dışa açılır (kapak3). Burun bacağı öne toplanır, tek uzun kapağı solda (kapakN). Yuvalar gerçek
+ * açıklık; takım toplanınca gövdenin ortu* kabuğu kapatır. Tekerler ayrı eklem (takim?T, kendi aksında): GEAR_EXTRA düzenini kullanır.
+ */
+function destroyerGear(): Geo[] {
+  const H = new DesTube(DES_HULL);
+  const D = DETAIL > 0;
+  const out: Geo[] = [];
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const lerp = THREE.MathUtils.lerp;
+  /** Konik boru: a'da ra, b'de rb. */
+  const cone = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, seg: number): Geo => {
+    const d = b.clone().sub(a);
+    const m = a.clone().add(b).multiplyScalar(0.5);
+    return new THREE.CylinderGeometry(rb, ra, d.length(), D ? seg : 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(m.x, m.y, m.z);
+  };
+  const LEG = (p: THREE.Vector3) => (Math.sin(p.x * 41 + p.y * 23 + p.z * 19) > 0.8 ? 0x85888a : 0x989c9d);
+  const paint = (g: Geo) => cruTint(g, LEG, 0.8);
+  const chrome = (g: Geo) => cruTint(g, 0xc8ccd0, 2.4);
+  const steel = (g: Geo) => cruTint(g, 0x4b4d4d, 0.7);
+  const hose = (pts: THREE.Vector3[], r = 0.009, c = 0x1b1c1c) => cruTint(polyTube(pts, r), c, 0.3);
+
+  for (const s of [1, -1]) {
+    // ---- ana bacak: üstte kalın silindir, altta parlak piston, dirsekten dışa kısa aks
+    const W = V(s * 1.651, -1.6, -1.08);
+    const P = V(s * 0.8, -0.4, -0.95);
+    const top = V(s * 0.83, -0.42, -0.97);
+    const elbow = V(s * 1.2, -1.545, -1.08);
+    notePoint(top, 'leg');
+    const u = elbow.clone().sub(top).normalize();
+    const L = elbow.distanceTo(top);
+    const at = (t: number, dx = 0, dz = 0) => top.clone().addScaledVector(u, L * t).add(V(s * dx, 0, dz));
+    const leg: Geo[] = [
+      paint(cone(at(-0.02), at(0.66), 0.094, 0.086, 16)), chrome(cone(at(0.64), at(0.93), 0.064, 0.064, 14)), paint(cone(at(0.9), at(1.05), 0.082, 0.078, 14)),
+      steel(cone(elbow.clone().add(V(-s * 0.04, 0, 0)), V(s * 1.46, W.y, W.z), 0.066, 0.05, 12)),
+    ];
+    if (D) {
+      leg.push(
+        ...[0.16, 0.42, 0.635].map((t, k) => paint(cone(at(t), at(t + (k === 2 ? 0.045 : 0.03)), 0.104, 0.104, 16))),
+        paint(new THREE.SphereGeometry(0.088, 14, 8).translate(elbow.x, elbow.y, elbow.z)),
+        // Üst mafsal: gövdenin içine giren yatay mil
+        steel(cone(P.clone().add(V(-s * 0.14, 0.02, -0.12)), P.clone().add(V(s * 0.12, -0.02, 0.14)), 0.06, 0.06, 12)),
+      );
+      // Dışta üçgen payanda: bacağın üstünden gövdenin yan kenarındaki kulağa
+      const lug = V(s * 1.16, -0.46, -0.72);
+      leg.push(paint(cone(at(0.4, 0.05), lug, 0.034, 0.03, 10)), paint(cone(at(0.4, 0.05, 0.02), V(s * 1.16, -0.46, -1.24), 0.034, 0.03, 10)), steel(cone(V(s * 1.16, -0.46, -0.68), V(s * 1.16, -0.46, -1.28), 0.026, 0.026, 8)));
+      // Makas: silindirin dibinden dirseğe, arkada
+      const k0 = at(0.6, 0, -0.1);
+      const k1 = at(0.99, 0, -0.09);
+      const kn = at(0.8, 0, -0.27);
+      for (const e of [1, -1]) {
+        const o = V(0.045 * e, 0, 0);
+        leg.push(paint(cone(k0.clone().add(o), kn.clone().add(o.clone().multiplyScalar(0.5)), 0.02, 0.016, 7)), paint(cone(k1.clone().add(o), kn.clone().add(o.clone().multiplyScalar(0.5)), 0.02, 0.016, 7)));
+      }
+      leg.push(steel(cone(kn.clone().add(V(-0.045, 0, 0)), kn.clone().add(V(0.045, 0, 0)), 0.018, 0.018, 8)));
+      // Fren hortumları: bacak boyunca iner, dirsekte sarkıp göbeğe girer
+      leg.push(
+        hose([at(0.05, 0.07, 0.07), at(0.3, 0.05, 0.105), at(0.6, 0.06, 0.11), at(0.8, 0.09, 0.1), at(0.97, 0.12, 0.09), V(s * 1.36, -1.66, -1.03), V(s * 1.43, -1.62, -1.04)], 0.011),
+        hose([at(0.08, -0.05, 0.08), at(0.35, -0.07, 0.09), at(0.62, -0.06, 0.11), at(0.85, 0, 0.12), at(1.02, 0.05, 0.08), V(s * 1.31, -1.7, -1.07), V(s * 1.42, -1.58, -1.12)], 0.009),
+        ...[0.3, 0.55].map((t) => steel(cone(at(t), at(t + 0.018), 0.099, 0.099, 14))),
+        // Çekme silindiri: bacağın ortasından arkaya, yuvanın içine
+        paint(cone(at(0.34, -0.06, -0.06), V(s * 0.62, -0.42, -1.95), 0.05, 0.05, 12)), chrome(cone(at(0.28, -0.05, -0.04), at(0.4, -0.08, -0.12), 0.03, 0.03, 10)),
+      );
+    }
+    const tn = s > 0 ? 'takimL' : 'takimR';
+    const axis: V3 = [-s * 0.8529, -0.3584, 0.3797];
+    out.push(...joint(tn, [P.x, P.y, P.z], leg.map((g) => tag(g, 'dark')), false, axis));
+    out.push(...joint(`${tn}T`, [W.x, W.y, W.z], desWheel(W.x, W.y, W.z, 0.6, 0.43, s, 15), false, [1, 0, 0], tn));
+
+    // ---- yan kapak: gövde kabuğunun kendisi, alt kenarındaki menteşeden 160° açık; iç yüzü (dışa bakan) nervürlü
+    const y0 = (z: number) => cruLin(DES_SIDE, z)[1];
+    const y1 = (z: number) => cruLin(DES_SIDE, z)[2];
+    const Z0 = -0.27;
+    const Z1 = -3.03;
+    const ha = V(...H.p(Z0, H.aY(Z0, y0(Z0))));
+    const hb = V(...H.p(Z1, H.aY(Z1, y0(Z1))));
+    const e = ha.clone().sub(hb).normalize();
+    const rot = new THREE.Quaternion().setFromAxisAngle(e, -2.79);
+    const door = (z: number, t: number, off: number, n = 1): CruV => {
+      const a0 = H.aY(z, y0(z));
+      const v = H.v(z, a0 + (H.aY(z, y1(z)) - a0) * (0.02 + 0.98 * t), off);
+      const p = V(v[0], v[1], v[2]).sub(ha).applyQuaternion(rot).add(ha);
+      const q = V(v[3], v[4], v[5]).applyQuaternion(rot).multiplyScalar(n);
+      return [s * p.x, p.y, p.z, s * q.x, q.y, q.z];
+    };
+    const dz = D ? cruSpan(Z0, Z1, 6) : [Z0, Z1];
+    const nt = D ? 5 : 2;
+    const TH = -0.045;
+    const panel: Geo[] = [cruGrid(dz.length - 1, nt, (i, j) => door(dz[i], j / nt, 0))];
+    if (D) {
+      // İç sac: dikey nervürler renkten; kenar çerçevesi ve kilitler
+      const rows = cruSpan(0, 1, 8).flatMap((t, i, a) => (i < a.length - 1 ? [t, t + 0.012, t + 0.013, a[i + 1] - 0.013, a[i + 1] - 0.012] : [t]));
+      panel.push(cruTint(cruGrid(rows.length - 1, 3, (i, j) => door(lerp(Z0, Z1, rows[i]), j / 3, TH, -1)), (p) => {
+        const t = (((Z0 - p.z) / (Z0 - Z1)) * 8) % 1;
+        return t < 0.1 || t > 0.9 ? 0x9a9e98 : 0x7b807a;
+      }, 0.5));
+      for (const t of [0.35, 0.72]) panel.push(cruTint(cruGrid(6, 1, (i, j) => door(lerp(Z0 - 0.04, Z1 + 0.04, i / 6), t + (j ? 0.022 : -0.022), TH - 0.012, -1)), 0x9da19b, 0.5));
+      for (const z of [-0.7, -1.5, -2.3, -2.9]) panel.push(steel(cone(V(...(door(z, 0.96, TH - 0.02).slice(0, 3) as V3)), V(...(door(z, 1.06, TH + 0.01).slice(0, 3) as V3)), 0.017, 0.013, 7)));
+    } else panel.push(cruTint(cruGrid(1, nt, (i, j) => door(dz[i], j / nt, TH, -1)), 0x7b807a, 0.4));
+    const edge = (f: (k: number) => [number, number], n: number, nor: V3) => cruTint(cruGrid(n, 1, (i, j) => {
+      const v = door(...f(i / n), j ? TH : 0);
+      return [v[0], v[1], v[2], ...nor];
+    }), 0x7e8280, 0.5);
+    panel.push(edge((k) => [Z0, k], nt, [0, 0, 1]), edge((k) => [Z1, k], nt, [0, 0, -1]), edge((k) => [lerp(Z0, Z1, k), 1], dz.length - 1, [0, -1, 0]));
+    const pm = ha.clone().add(hb).multiplyScalar(0.5);
+    out.push(...joint(s > 0 ? 'kapak3L' : 'kapak3R', [s * pm.x, pm.y, pm.z], panel, false, [-s * e.x, -e.y, -e.z]));
+
+    // ---- yan yuvanın içi
+    if (D) {
+      const g = desRoom([-0.25, -3.05], (z) => {
+        const b = H.p(z, H.aY(z, y0(z)));
+        const t = H.p(z, H.aY(z, y1(z)));
+        return [[b[0], b[1], z], [0.24, b[1] - 0.02, z], [0.24, -0.16, z], [t[0], t[1], z]];
+      }, 0.35);
+      g.push(
+        hose([V(0.9, -0.42, -0.4), V(0.7, -0.4, -1.2), V(0.72, -0.44, -2), V(0.7, -0.4, -2.9)], 0.016, 0x9da09c), hose([V(0.28, -0.55, -0.3), V(0.28, -0.6, -1.1), V(0.29, -0.52, -1.9), V(0.28, -0.6, -3)], 0.022, 0xb7bab6),
+        hose([V(0.28, -0.8, -0.3), V(0.28, -0.76, -1.4), V(0.28, -0.82, -3)], 0.013, 0x7c6f3f), cruTint(box(0.1, 0.22, 0.34, 0.29, -0.4, -2.55), 0x6f746b, 0.3), cruTint(box(0.09, 0.16, 0.2, 0.29, -0.42, -1.7), 0x24282a, 0.3),
+      );
+      out.push(...(s > 0 ? g : g.map(cruMir)));
+      // Payandanın gövdedeki kulağı: yuvanın üst kenarında üçgen dirsek
+      const br = (x: number, y: number, z: number) => V(s * x, y, z);
+      out.push(...joint('kapakY', [0, -0.9, 0], [paint(cone(br(1.08, -0.3, -0.74), br(1.18, -0.47, -0.74), 0.05, 0.036, 8)), paint(cone(br(1.08, -0.3, -1.22), br(1.18, -0.47, -1.22), 0.05, 0.036, 8))]));
+    } else out.push(...joint('kapakY', [0, -0.9, 0], [cruTint(cruGrid(2, 2, (i, j) => {
+      const z = lerp(-0.27, -3.03, i / 2);
+      return H.v(z, lerp(H.aY(z, y0(z)), H.aY(z, y1(z)), j / 2), 0.012, s);
+    }), 0x1f211d, 0.05)]));
+  }
+
+  // ---- burun bacağı: silindir, piston, tepesinde ışıklı çatal, iki yanda kollar
+  const NP = V(0, -0.2, 7.21);
+  const A = V(0, -1.77, 7.33);
+  const nt = V(0, -0.24, 7.215);
+  const crown = V(0, -1.255, 7.3);
+  notePoint(nt, 'nose');
+  const nose: Geo[] = [paint(cone(nt, V(0, -0.98, 7.27), 0.082, 0.074, 14)), chrome(cone(V(0, -0.95, 7.268), crown, 0.05, 0.05, 12)), steel(cone(V(-0.235, A.y, A.z), V(0.235, A.y, A.z), 0.032, 0.032, 10))];
+  if (D) {
+    nose.push(paint(cone(V(0, -1.19, 7.292), V(0, -1.32, 7.3), 0.078, 0.07, 14)), ...[0.3, 0.6, 0.94].map((t) => paint(cone(nt.clone().lerp(V(0, -0.98, 7.27), t), nt.clone().lerp(V(0, -0.98, 7.27), t + 0.05), 0.093, 0.093, 14))));
+    for (const s of [1, -1]) {
+      // Çatal kolu: tepeden dışa, köşede kıvrılıp aksa iner; yassı kesit
+      const pts = [V(s * 0.03, -1.27, 7.3), V(s * 0.12, -1.265, 7.3), V(s * 0.185, -1.3, 7.302), V(s * 0.208, -1.38, 7.305), V(s * 0.212, -1.56, 7.315), V(s * 0.212, -1.77, 7.33)];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = pts[i + 1].clone().sub(pts[i]);
+        const g = box(0.044, d.length() + 0.02, 0.1 - 0.008 * i, 0, 0, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()));
+        const m = pts[i].clone().add(pts[i + 1]).multiplyScalar(0.5);
+        nose.push(paint(g.translate(m.x, m.y, m.z)));
+      }
+      nose.push(paint(cone(V(s * 0.19, A.y, A.z), V(s * 0.245, A.y, A.z), 0.055, 0.05, 12)), steel(cone(V(s * 0.245, A.y, A.z), V(s * 0.262, A.y, A.z), 0.028, 0.026, 6)));
+      // Makas (önde) ve yön silindirleri (arkada, yatay)
+      nose.push(paint(cone(V(s * 0.05, -0.93, 7.35), V(s * 0.018, -1.07, 7.47), 0.018, 0.015, 7)), paint(cone(V(s * 0.05, -1.2, 7.36), V(s * 0.018, -1.07, 7.47), 0.018, 0.015, 7)));
+      nose.push(paint(cone(V(s * 0.05, -0.86, 7.12), V(s * 0.2, -0.86, 7.12), 0.042, 0.042, 10)), steel(cone(V(s * 0.2, -0.86, 7.12), V(s * 0.225, -0.86, 7.12), 0.03, 0.03, 8)));
+      // Destek kolları: bacağın ortasından öne, yuvanın tavanına
+      nose.push(paint(cone(V(s * 0.06, -0.72, 7.27), V(s * 0.22, -0.3, 7.75), 0.026, 0.026, 8)));
+      nose.push(hose([V(s * 0.09, -0.35, 7.24), V(s * 0.115, -0.6, 7.2), V(s * 0.1, -0.85, 7.22), V(s * 0.12, -1.05, 7.25), V(s * 0.07, -1.24, 7.24)], 0.009));
+    }
+    nose.push(steel(box(0.2, 0.14, 0.2, 0, -0.95, 7.08)), cruTint(box(0.13, 0.1, 0.12, 0.02, -0.98, 6.95), 0x2a2d2e, 0.3), hose([V(0.05, -0.9, 7), V(0.13, -0.99, 6.93), V(0.03, -1.06, 6.97), V(-0.1, -0.98, 7)], 0.012), steel(cone(V(0, -1.07, 7.45), V(0, -1.07, 7.49), 0.024, 0.024, 8)));
+    // Çatalın tepesindeki küçük ışık ve solda büyük iniş farı
+    const lamp = (p: THREE.Vector3, r: number, l: number) => [steel(cone(p.clone().add(V(0, 0, -l)), p, r * 0.7, r, 18)), cruTint(new THREE.TorusGeometry(r, r * 0.1, 6, 22).translate(p.x, p.y, p.z), 0x8c8f8f, 1), cruTint(new THREE.SphereGeometry(r * 1.35, 18, 6, 0, Math.PI * 2, 0, 0.83).rotateX(Math.PI / 2).translate(p.x, p.y, p.z - r * 0.9), (q) => (Math.hypot(q.x - p.x, q.y - p.y) < r * 0.45 ? 0xf0f0ea : 0xc3c8c9), 2.6)];
+    nose.push(...lamp(V(0, -1.24, 7.44), 0.066, 0.1), ...lamp(V(0.25, -0.87, 7.45), 0.125, 0.16), paint(cone(V(0.05, -0.8, 7.27), V(0.25, -0.87, 7.33), 0.028, 0.028, 8)));
+  } else nose.push(paint(box(0.44, 0.06, 0.09, 0, -1.29, 7.3)), ...[1, -1].map((s) => paint(box(0.04, 0.5, 0.08, s * 0.21, -1.52, 7.31))));
+  out.push(...joint('takimN', [NP.x, NP.y, NP.z], [...nose, ...desWheel(0, A.y, A.z, 0.43, 0.28, 1, 10)].map((g) => tag(g, 'dark')), false, [1, 0, 0]));
+
+  // Uzun burun kapağı solda, kenarından asılı; iç yüzü nervürlü
+  const by = (z: number) => H.p(z, H.aX(z, 0.33))[1];
+  const zd = D ? cruSpan(9.18, 7.12, 6) : [9.18, 7.12];
+  const hang = (z: number, t: number, x: number): V3 => [0.33 + x + 0.035 * t, by(z) + 0.012 - 0.56 * t, z];
+  const flapN: Geo[] = [cruGrid(zd.length - 1, 1, (i, j) => [...hang(zd[i], j, 0.012), 1, 0.06, 0])];
+  flapN.push(cruTint(cruGrid(D ? 40 : 1, D ? 2 : 1, (i, j) => [...hang(D ? 9.18 - 2.06 * ((Math.floor(i / 4) + [0, 0.12, 0.13, 0.99][i % 4]) / 10) : zd[i], j / (D ? 2 : 1), -0.012), -1, 0, 0]), (p) => (D && ((((9.18 - p.z) / 2.06) * 10) % 1) < 0.125 ? 0xa9ada8 : 0x8b908b), 0.4));
+  for (const z of [9.18, 7.12]) flapN.push(cruTint(cruGrid(1, 1, (i, j) => [...hang(z, i, j ? 0.012 : -0.012), 0, 0, z > 8 ? 1 : -1]), 0x7e8280, 0.5));
+  flapN.push(cruTint(cruGrid(zd.length - 1, 1, (i, j) => [...hang(zd[i], 1, j ? 0.012 : -0.012), 0, -1, 0]), 0x7e8280, 0.5));
+  if (D) for (const z of [8.9, 8.3, 7.6]) flapN.push(steel(cone(V(0.335, by(z) + 0.02, z), V(0.335, by(z) - 0.03, z), 0.02, 0.02, 7)), steel(cone(V(0.335, by(z) - 0.03, z - 0.05), V(0.335, by(z) - 0.03, z + 0.05), 0.014, 0.014, 7)));
+  out.push(...joint('kapakN', [0.33, by(8.1), 8.15], flapN, false, [0, 0, 1]));
+  // Burun yuvasının içi
+  if (D) {
+    out.push(...desRoom([9.2, 7.1], (z) => [[0.33, by(z), z], [0.33, -0.1, z], [-0.33, -0.1, z], [-0.33, by(z), z]], 0.3));
+    out.push(hose([V(0.3, -0.35, 9.1), V(0.3, -0.4, 8.3), V(0.3, -0.33, 7.3)], 0.018, 0xa9aca8), hose([V(-0.3, -0.3, 9.1), V(-0.3, -0.26, 8.1), V(-0.3, -0.34, 7.2)], 0.013, 0x7c6f3f), cruTint(box(0.08, 0.2, 0.3, -0.29, -0.42, 8.6), 0x6f746b, 0.3), cruTint(box(0.3, 0.1, 0.24, 0, -0.15, 7.6), 0x2a2e2d, 0.2));
+  } else out.push(...joint('kapakY', [0, -0.9, 0], [cruTint(cruGrid(2, 2, (i, j) => {
+    const z = lerp(9.18, 7.12, i / 2);
+    const x = lerp(-0.33, 0.33, j / 2);
+    return [x, H.p(z, H.aX(z, Math.abs(x)))[1] - 0.012, z, 0, -1, 0];
+  }), 0x1f211d, 0.05)]));
+  return out;
+}
+//
 
 /** B-57B takımı: ana bacaklar naselin içinden iner ve dışa toplanır, büyük lastikler; burunda çift tekerlek. */
 function martinGear(gh: number): Geo[] {
@@ -13369,6 +14722,23 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
+    case 'b66': {
+      // B-66B, ölçüler hava kuvvetlerinin üç görünüş çizimi ve fotoğraflardan; yardımcılar (des*) dosyanın takım bölümünde. Gövde yerde
+      // burnu 2,6° yukarıda duran hâliyle: V ön camlı, solda daha çok camlı kabin, karnında 5,2 m bomba bölmesi (bayL, bayR), kuyrukta
+      // radar kubbesi ve uzaktan kumandalı iki 20 mm top (taret0). Kanat gövdenin üstünden geçer: slatlar, bozucular (spoil*), iç ve dış
+      // flap; altında öne uzanan pilonlarda iki nasel, ağızları açık halka: lüleyi nozzle.ts kurar.
+      const H = new DesTube(DES_HULL);
+      return {
+        solids: [...desBody(H), ...desCockpit(H), ...desWing(), ...desTail(), ...desPods(), ...desTurret(), ...desBay(H), ...desFittings(H)],
+        props: [], markZ: -4.5, markY: -0.42, markR: 0.7, wingMark: [7.4, 0.42], wingMarkTurn: 0,
+        lights: [
+          { p: [10.96, 0.29, -4.12], kind: 'red' }, { p: [-10.96, 0.29, -4.12], kind: 'green' }, { p: [0, 0.742, -10.14], kind: 'white' },
+          { p: [0.25, -0.87, 7.5], kind: 'landing' },
+        ],
+        emitters: [[DES_PX, -0.595, -1.47], [-DES_PX, -0.595, -1.47]],
+        nozzles: [{ p: [DES_PX, -0.595, -1.47], r: DES_PR, kind: 'pipe' }, { p: [-DES_PX, -0.595, -1.47], r: DES_PR, kind: 'pipe' }],
+      };
+    }
     case 'tu14': {
       // Tu-14 (Tu-81), üç görünüş çiziminden (29,6 px/m; boy 21,95 m, açıklık 21,69 m). Daire kesitli gövde (1,8 m),
       // ucunda çerçeveli cam nişancı burnu ve yanlarında küçük pencereler, üstte çok camlı pilot kabini ve arkasına inen
@@ -18759,6 +20129,8 @@ function skyDetails(H: JetHull): Geo[] {
  */
 export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
   ['kapakY', 0], ['kapakN', -1], ['kapak2L', -1], ['kapak2R', 1], ['takimLT', -1], ['takimRT', 1], ['takimLD', -0.6], ['takimRD', -0.6], ['takimND', 0.68],
+  // B-66B: alt kenarından 160° açılan yan kapaklar
+  ['kapak3L', -1.776], ['kapak3R', 1.776],
 ];
 /** Yuvaları kapatan kabuk: tersine, yalnız takım toplanınca (ve uzakta küçükken) görünür. */
 export const GEAR_COVER: readonly string[] = ['ortuL', 'ortuR', 'ortuN'];
@@ -22124,6 +23496,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'il28') return beagleGear(gearHeight(spec));
   if (kind === 'ar234c') return blitzCGear(gearHeight(spec));
   if (kind === 'b57b') return martinGear(gearHeight(spec));
+  if (kind === 'b66') return destroyerGear();
   if (kind === 'tu14') return tu14Gear(gearHeight(spec));
   // F9F-2
   if (kind === 'f9f') return pantherGear(gearHeight(spec));

@@ -41,6 +41,7 @@ node tools/ucak/takim.mjs --glb                   ek olarak Blender modelleri (p
 node tools/ucak/takim.mjs --sheets <klasör>       göz denetimi tabakaları (--place game|fit|both)
 node tools/ucak/takim.mjs --sheets <k> --scale 2.5 bf109g p51d   büyük kareler, verilen uçaklar
 node tools/ucak/takim.mjs --json <dosya>          ölçümler JSON'a da
+node tools/ucak/takim.mjs --kuyruk                kalkışta kuyruğun piste değdiği burun açısı (`LIFTOFF_ANGLE` en az ~1,5° altında olmalı)
 ```
 
 Ortam: `PORT` (varsayılan 5348). Tam koşu (üç çizelge) ~1,5 dk, tabakalarla ~5 dk.

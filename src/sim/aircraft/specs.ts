@@ -392,6 +392,11 @@ export interface AircraftSpec {
   /** Önlemede önce tırmanış hızına koşar, sonra o hızı tutarak dik tırmanır (ai/intercept.ts jetClimb); 2. nesil jetler. */
   climbRun: boolean;
   /**
+   * Kanadı ağırlığına göre çok küçük avcı (boş 300 kg/m²'nin üstünde: F-104A 343, F-100D 255, MiG-15 176). Çok geniş döner: dalıp
+   * geçer, uzaklaşıp yeniden gelir (ai/combat.ts); iniş paterninde geniş uçar (ai/ops.ts).
+   */
+  wideTurn: boolean;
+  /**
    * Flap ve takım açıkken Clmax çarpanı (yoksa 1,42) ve Cd0 çarpanı (yoksa FLAP_DRAG). Küçük flaplı, sabit takımlı uçakta
    * genel çarpan fazla gelir: takımın sürüklemesi zaten Cd0'da, flap kanadın küçük bir parçası (Hs 123).
    */
@@ -523,6 +528,8 @@ const GT: Record<string, GunType> = {
   m61: { name: '20 mm M61 Vulcan', caliber: 'cannon', rpm: 4000, dmg: 5.5, mv: 1030, disp: 0.012, range: 800 },
   // AN/M3: Hispano'nun ABD'de hızlandırılmış türevi (20 × 110 mm), dakikada ~800 atış (F9F-2, AD-4)
   anm3: { name: '20 mm AN/M3', caliber: 'cannon', rpm: 800, dmg: 5.5, mv: 840, disp: 0.015, range: 750 },
+  // M24A1: AN/M3'ün elektrikle ateşlenen sürümü; mermisi ve balistiği aynı, dakikada ~750–800 atış (B-66B'nin kuyruk tareti)
+  m24: { name: '20 mm M24', caliber: 'cannon', rpm: 780, dmg: 5.5, mv: 840, disp: 0.015, range: 750 },
   // Colt Mk 12: donanmanın 20 × 110 mm USN fişekli topu; hafif mermi, ~1.010 m/sn, dakikada ~1.000 atış; titreşimle dağılımı geniş (A-4, F-8)
   mk12: { name: '20 mm Mk 12', caliber: 'cannon', rpm: 1000, dmg: 5.2, mv: 1010, disp: 0.018, range: 780 },
   // .50 AN/M3: M2'nin dakikada 1.200 atışa çıkarılmış hava sürümü (F-84F)
@@ -2365,6 +2372,23 @@ const DEFS: AircraftDef[] = [
     buildTime: 380, cruiseAlt: 9000, vmaxKmh: 960, vmaxAlt: 760,
   },
   {
+    // B-66B (1956; Wikipedia, Francillon'dan; aero-web.org; all-aero.com): boş 42.549 lb (19.300 kg), normal 57.800 lb, en çok 83.000 lb
+    // (37.648 kg), iç yakıt 3.738 galon (JP-4 ile ~11 t); 1.800 m'de 631 mph (1.015 km/h), seyir 528 mph, tırmanış 5.000 ft/dk, tavan 39.400 ft.
+    // 2 × J71-A-11 (sonra A-13) 10.200 lbf; özgül yakıt tüketimi tahmin (J65 ile aynı). Bölmede 15.000 lb'ye kadar bomba; radarla ve uzaktan
+    // yönetilen kuyruk taretinde iki M24 (toplam 1.000 mermi). Mürettebat üç kişi, hepsi önde. mdd en yüksek hız belgelenen 1.800 m
+    // dolayında çıkacak biçimde seçildi.
+    id: 'b66b', name: 'Douglas B-66B Destroyer', abbr: 'B-66B', origin: 'ABD', year: 1956,
+    generation: 'J2', role: 'bomber', model: 'b66',
+    description: 'Donanmanın Skywarrior’ından Hava Kuvvetleri için yeniden çizilen ok kanatlı jet bombardıman uçağı: üç kişilik mürettebatı öndeki yüksek camlı kokpitte, iki J71 motoru kanat altındaki nasellerde. Bölmesinde 6,8 tona kadar bomba taşır, alçakta 1.000 km/sa’i aşar. Kuyruğunda nişancı oturmaz: iki 20 mm topu mürettebat önden, radarla yönetir.',
+    hp: 660, armor: 0.14, crew: 3, engine: jet('2 × Allison J71-A-13', 45.4, { count: 2, spool: 6, tsfc: 0.094 }),
+    massEmpty: 19300, fuelKg: 11000, wingArea: 72.5, span: 22.1, clMax: 1.35, oswald: 0.78, mcrit: 0.78, mdd: 0.85, cdWave: 0.08, machTuck: 0.3, vneKmh: 1050, nMax: 4,
+    roll: [65, 460, 560], tactic: 'energy', tailDragger: false, gOnset: 3, visualRange: 5500,
+    guns: [],
+    turrets: [turret('Kuyruk (uzaktan, çift)', [0, -0.39, -10.4], 180, 60, [-40, 40], gun('m24', 2, 500), true)],
+    loadouts: [STD],
+    buildTime: 440, cruiseAlt: 10000, vmaxKmh: 1015, vmaxAlt: 1800,
+  },
+  {
     // Tu-14 (ilk uçuş 1949, hizmette 1952–1959): Deniz Havacılığının jet torpido bombardıman uçağı. 2 × VK-1 (26,48 kN), boş 14.930 kg, kalkış
     // 21.000 kg (en çok 25.350), deniz seviyesinde 800, 5000 m'de 845 km/h, 5000 m'ye 9,5 dk; burunda iki, KDU-81 kuyruk
     // taretinde iki NR-23; 3000 kg bomba, mayın ya da torpido (Gunston 1995; Wikipedia). Nişancı ayrı basınçlı kabinde.
@@ -2594,6 +2618,7 @@ const LENGTHS: Record<string, number> = {
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
+  b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
 };
@@ -2630,7 +2655,7 @@ function derive(dd: AircraftDef): AircraftSpec {
     cdWave: dd.cdWave ?? (dd.cd0 ? 0.02 : 0.12), mcrit: dd.mcrit, mdd: dd.mdd ?? dd.mcrit + 0.1, machTuck: dd.machTuck ?? 0.6, vne: kmh(dd.vneKmh), nMax: dd.nMax,
     rollPeak: d(dd.roll[0]), rollIas: kmh(dd.roll[1]), rollFade: kmh(dd.roll[2]),
     gOnset: dd.gOnset ?? (dd.role === 'bomber' ? 2.5 : 6),
-    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
+    rearView: dd.rearView ?? 0.35, diveBrakes: !!dd.diveBrakes, airBrake: dd.airBrake ?? 0, airDuty: dd.role === 'fighter' || !!dd.airDuty, radarSight: !!dd.radarSight || !!dd.radar, radar: dd.radar ? RADARS[dd.radar] : null, decoys: dd.decoys ? DECOYS[dd.decoys] : null, climbRun: !!dd.airBrake, wideTurn: dd.nMax > 4 && dd.massEmpty / dd.wingArea > 300, flapCl: dd.flapCl, flapDrag: dd.flapDrag, tactic: dd.tactic,
     visualRange: dd.visualRange ?? 5000, tailDragger: dd.tailDragger, guns: dd.guns, turrets: dd.turrets ?? [],
     loadouts: [], hardpoints: STORE_TABLE[dd.id]?.hardpoints ?? [], maxLoad: STORE_TABLE[dd.id]?.maxLoad ?? 0,
     family: dd.family ?? familyOf(dd.origin), dive: dd.dive, buildTime: dd.buildTime, cruiseAlt: dd.cruiseAlt, playable: dd.playable ?? true, spinProne: SPIN_PRONE[dd.id] ?? 1, supersonic: !!dd.cd0,

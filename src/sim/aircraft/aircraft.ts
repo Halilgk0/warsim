@@ -112,6 +112,12 @@ export class Aircraft {
   readonly prevPos = new Vector3();
   readonly prevQuat = new Quaternion();
   prevValid = false;
+  /**
+   * Kalkış ve inişte gövdenin burnunun uçuş yolunun üstündeki açısı (derece; hücum açısı) ve önceki adımdaki değeri. Yalnız
+   * görünüş: simülasyonda hız hep burun yönündedir, yerde yönelim düzdür (ops.ts stepTilt; çizim ekler).
+   */
+  tiltDeg = 0;
+  prevTiltDeg = 0;
   speed: number;
   /** Anlık yük faktörü (G). */
   n = 1;

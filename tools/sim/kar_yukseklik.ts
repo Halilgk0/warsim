@@ -43,7 +43,7 @@ for (const map of ['anakara', 'takimada', 'kanyon']) {
   const sites: number[] = [];
   const sitesZ: string[] = [];
   for (let r = 0; r < 20; r++) {
-    for (const s of rollStartSites(4)) {
+    for (const s of rollStartSites(4, Math.random)) {
       sites.push(terrainHeight(s.x, s.z));
       sitesZ.push(((s.z / H) * 100).toFixed(0));
     }
