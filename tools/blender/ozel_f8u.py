@@ -799,6 +799,9 @@ if ADIM == 'dikis':
     m4 = bolgeler(*d4)
     Y4 = yuzler(*d4, m4)
     for yz_, pts_, k_ in CIZ:
+        # Kanat ve kuyruktaki sık küçük perçinler gövdenin vidalarından silik: 30 m'den kesik çizgi gibi duruyorlardı
+        if yz_[0] in 'WSV' or yz_[0] == 'Y' and pts_[0][0] < -2.3 and min(p_[1] for p_ in pts_) > 0.42:
+            k_ = dict(k_, kir=k_.get('kir', 1.0) * (0.42 if 'per' in k_ else 0.75))
         for ad_ in yuz_(yz_):
             Y4[ad_].cizgi(pts_, **k_)
     for yz_, sk_, _, k_ in KAP:
@@ -982,7 +985,7 @@ if ADIM == 'son':
     n_ge, n_bu, n_ta = g_((0.55, 0.8, 0.55), 2), g_((1.6, 1.9, 1.2), 9), g_((1.1, 1.5, 0.9), 21)
     n_or, n_in, n_to = g_((5, 5, 4), 1), g_((21, 21, 17), 4), g_((52, 52, 44), 13, 2)
 
-    PX = max(1, int(round(0.005 / TXO)))  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
+    PX = max(1, int(round(0.0068 / TXO)))  # 4K dokuda bulanıklık adımı iki piksel: hale metrede aynı kalır
 
     def bula(a_, n):
         for p_ in [1] * (PX > 1) + [PX] * n:
@@ -1026,9 +1029,9 @@ if ADIM == 'son':
 
     # ---- Zemin: üstü ve yanları açık martı grisi, altı kirli beyaz; güneşte sararmış, levhalar ayrı tonda
     # Açıklık kullanıcının görsellerinden: gri, armanın beyazının 0,75–0,8'i (kirden sonra); flap ondan belirgin açık
-    GRI, SICAK, SOGUK = lin(0xCAC8BC), lin(0xD2CDBC), lin(0xC0C2BC)
-    BEYAZ, KREM = lin(0xE3E1D9), lin(0xDAD4C1)
-    AKKY = lin(0xE5E3DC)
+    GRI, SICAK, SOGUK = lin(0xC7C7BE), lin(0xCECBBD), lin(0xBEC1BD)
+    BEYAZ, KREM = lin(0xE1E1DB), lin(0xD8D4C5)
+    AKKY = lin(0xE4E3DE)
     sn_ = np.interp(Z, [-5.3, -3, -1, 1, 2.5, 4, 5.5, 7, 8.3], [-0.74, -0.72, -0.68, -0.58, -0.5, -0.40, -0.35, -0.36, -0.42])
     alt_ = dis * yum((sn_ - Y) / 0.05 + 0.5 + 0.8 * (n_or - 0.5)) + 0.0
     alt_ = np.where(dkap, yum((kd_ - 0.30) / 0.03 + 0.5), alt_)
@@ -1070,7 +1073,7 @@ if ADIM == 'son':
     boya(0.35 * dis * (Z > 7.07) * (Y < np.interp(Z, [q_[0] for q_ in AGIZ[::-1]], [q_[1] for q_ in AGIZ[::-1]])) * (1 - okic) * np.interp(Z, [7.07, 8.4], [0.2, 1.0]), lin(0xDAD9D1))
     # Yanlarda yukarıdan aşağı yumuşak kolonlar, sırtta enine: çerçeve aralarında kir ve güneş ayrı işler
     kol = (fbm(Z * 7.5 + 3, np.where(np.abs(NY) > 0.7, X, Y) * 0.55, YAN * 4 + 1, 3).astype(np.float32) - 0.5) * (dis | dik)
-    K = K * (1 + 0.09 * (n_ge - 0.5) + 0.12 * (n_bu - 0.5) + 0.10 * (h_ - 0.5) * (1 - 0.4 * alt_) + 0.20 * kol)[:, None]
+    K = K * (1 + 0.09 * (n_ge - 0.5) + 0.12 * (n_bu - 0.5) + 0.10 * (h_ - 0.5) * (1 - 0.4 * alt_) + 0.15 * kol)[:, None]
     K = K * (1 + (n_ta - 0.5)[:, None] * np.array([0.03, 0.0, -0.05], np.float32) + (hr_ - 0.5)[:, None] * np.array([0.015, 0.0, -0.022], np.float32))
     # Güneş gören üst yüzler sararıp açılır, yanlar biraz soğuk
     K = K * (1 + 0.05 * np.clip(NY, 0, 1) * (1 - alt_))[:, None]
@@ -1107,7 +1110,7 @@ if ADIM == 'son':
     mt_ = mt_ * (1 - 0.38 * np.exp(-((A - 0.235) / 0.055) ** 2) * (NY > 0.5) * np.clip((Z + 6.62) / 0.25, 0, 1) * np.clip((-5.42 - Z) / 0.08, 0, 1))[:, None]
     us_ = np.clip((Y + 0.06) / 0.04 + 0.5, 0, 1)  # y −0,06 dikişinin üstü açık, altı aşağı doğru kahveye döner
     al_ = yum((-0.18 - Y) / 0.6)
-    mt_ = mt_ * (1 + us_[:, None] * np.array([0.0, 0.0, 0.03]) - np.clip((0.1 - Y) / 0.4, 0, 1)[:, None] * np.array([0.10, 0.12, 0.14])) * (1 - al_[:, None] * np.array([0.30, 0.34, 0.38]))
+    mt_ = mt_ * (1 + us_[:, None] * np.array([0.0, 0.0, 0.03]) - np.clip((0.1 - Y) / 0.4, 0, 1)[:, None] * np.array([0.10, 0.12, 0.14])) * (1 - al_[:, None] * np.array([0.22, 0.26, 0.31]))
     ince = fbm(Z * 34, np.arctan2(Y + 0.4, A) * 1.4 + 3 * YAN, Z * 0 + 2, 3)
     mt_ = mt_ * (1 + 0.42 * (ince - 0.5) + 0.34 * (n_bu - 0.5) + 0.24 * (n_or - 0.5) + 0.10 * (n_in - 0.5))[:, None]
     # Isı lekeleri: [z, açı y, yarıçap z, yarıçap y, renk, güç]
@@ -1228,11 +1231,11 @@ if ADIM == 'son':
     # ---- Yazılar ve işaretler: NAVY, bakım uyarıları
     yazi_('YL', 'f8u_navy', -3.39, -0.232, 0.336, lin(0x35322C), 0.97, 1.16, 2.0, 0.34)
     yazi_('YR', 'f8u_navy', -3.428, -0.23, 0.336, lin(0x35322C), 0.97, 1.16, 2.0, 0.34)
-    yazi_('YR', 'f8u_fuel', 3.472, -0.107, 0.036, SIYAH, 0.85, 0.305, -1.0)
-    yazi_('YR', 'f8u_vent', 3.472, -0.152, 0.036, SIYAH, 0.85, 0.3, -1.0)
+    yazi_('YR', 'f8u_fuel', 3.472, -0.107, 0.036, SIYAH, 0.9, 0.305, -1.0, 0.1)
+    yazi_('YR', 'f8u_vent', 3.472, -0.152, 0.036, SIYAH, 0.9, 0.3, -1.0, 0.1)
     cerceve('YR', ('d', 3.475, -0.245, 0.057), 0.011, lin(0xB4412F), 0.9)
-    yazi_('YR', 'f8u_lower', 1.695, -0.115, 0.036, SIYAH, 0.85, 0.185)
-    yazi_('YR', 'f8u_missile', 1.7, -0.16, 0.036, SIYAH, 0.85, 0.2)
+    yazi_('YR', 'f8u_lower', 1.695, -0.115, 0.036, SIYAH, 0.9, 0.185, asin=0.1)
+    yazi_('YR', 'f8u_missile', 1.7, -0.16, 0.036, SIYAH, 0.9, 0.2, asin=0.1)
     yazi_('YR', 'f8u_warning', -3.87, -0.606, 0.05, lin(0xB8372E), 0.97, 0.28, 1.5, 0.05)
     # Kanadın üstünde katlama yerinin iki yanında kırmızı WARNING: harflerin tepesi öne, okunuş yönü sağa (−x)
     if 'f8u_warning' not in YZ_:
@@ -1279,37 +1282,37 @@ if ADIM == 'son':
         j, sd, _, _, r_, q_ = ale_(a_, z0_, x0_)
         i = a_.i[j]
         ALEM[i] = np.maximum(ALEM[i], orta(sd))
-        bas_i(i, 0.92 * orta(sd), lin(0xA9A79D) * (1 + 0.2 * (n_in[i] - 0.5))[:, None])
-        bas_i(i, 0.95 * orta(sd + 0.018, 0.003), lin(0x72716B) * (1 + 0.3 * (n_or[i] - 0.5))[:, None])
-        bas_i(i, 0.85 * orta(np.abs(r_ - ALE_C - 0.0012) - 0.0022, 0.0026), lin(0xAEACA3))
-        bas_i(i, 0.95 * orta(r_ - ALE_C + 0.0022, 0.0026), lin(0x4A4944) * (0.8 + 0.4 * q_)[:, None])
+        bas_i(i, 0.92 * orta(sd), lin(0xBDBBB2) * (1 + 0.2 * (n_in[i] - 0.5))[:, None])
+        bas_i(i, 0.95 * orta(sd + 0.018, 0.003), lin(0x918F87) * (1 + 0.3 * (n_or[i] - 0.5))[:, None])
+        bas_i(i, 0.85 * orta(np.abs(r_ - ALE_C - 0.0012) - 0.0022, 0.0026), lin(0xB9B7AE))
+        bas_i(i, 0.95 * orta(r_ - ALE_C + 0.0022, 0.0026), lin(0x6B6962) * (0.8 + 0.4 * q_)[:, None])
 
     # ---- Dikiş ve perçin: ortası koyu, çevresi kirli (2026-12-26, F-100D'nin reçetesi: çizgi boyanın içinde kaybolmaz, kir ona yaslanır)
     kara = np.maximum(np.maximum(radom, mat), tepe)
     gvd_ = dis | kapak | fren | merk
     # Kanat ve kuyrukta çizgiler daha belirsiz (görsellerde güneş gören levhalarda ince, kahve gri)
-    cz_ = np.where(kuy_m > 0.5, 0.46, np.where(gvd_, 0.76, np.where(dik, 0.60, 0.50))).astype(np.float32)
-    pz_ = np.where(kuy_m > 0.5, 0.50, np.where(gvd_, 0.82, np.where(dik, 0.72, 0.50))).astype(np.float32)
+    cz_ = np.where(kuy_m > 0.5, 0.42, np.where(gvd_, 0.58, np.where(dik, 0.46, 0.40))).astype(np.float32)
+    pz_ = np.where(kuy_m > 0.5, 0.46, np.where(gvd_, 0.72, np.where(dik, 0.62, 0.46))).astype(np.float32)
     acik = np.clip(1 - kara - ISR, 0, 1) * ~MAVI  # açık boya: perçin başı kirli koyu; kara boyada, yazıda ve armanın mavisinde ovulmuş açık
     # Perçin sırasının çukurunda kir: çerçeve aralığınca yumuşak koyu kolonlar; dümende ve ağzın kaportasında en belirgin
-    boya(np.clip(cek * np.where(kuy_m > 0.5, 0.16, np.where(dis & (Z > 7.0), 0.17, np.where(gvd_, 0.13, np.where(dik, 0.17, 0.10)))) * (0.45 + 0.9 * np.clip((0.6 * n_or + 0.4 * n_bu - 0.32) / 0.3, 0, 1)), 0, 0.4) * (1 - kara), KAH * 1.9)
-    boya(np.clip(halo * 1.35, 0, 1) * (0.15 + 0.33 * lek) * (1 - kara) * np.where(gvd_, 1.0, 0.62) * (1 - 0.4 * kuy_m), KAH * 1.7)
-    boya(np.clip(hal2 * 1.6, 0, 1) * (0.16 + 0.22 * lek) * acik * np.where(gvd_, 1.0, 0.7), KAH * 1.4)
-    boya(np.clip(cv * 1.5, 0, 1) * np.clip(cz_ * (0.72 + 0.55 * n_or), 0, 0.9) * np.where(kara > 0.5, 0.6, 1), KAH * np.where(gvd_, 0.72, 1.1)[:, None])
+    boya(np.clip(cek * np.where(kuy_m > 0.5, 0.15, np.where(dis & (Z > 7.0), 0.16, np.where(gvd_, 0.10, np.where(dik, 0.14, 0.08)))) * (0.45 + 0.9 * np.clip((0.6 * n_or + 0.4 * n_bu - 0.32) / 0.3, 0, 1)), 0, 0.4) * (1 - kara), KAH * 1.9)
+    boya(np.clip(halo * 1.35, 0, 1) * (0.10 + 0.25 * lek) * (1 - kara) * np.where(gvd_, 1.0, 0.62) * (1 - 0.4 * kuy_m), KAH * 1.7)
+    boya(np.clip(hal2 * 1.6, 0, 1) * (0.12 + 0.18 * lek) * acik * np.where(gvd_, 1.0, 0.6), KAH * 1.5)
+    boya(np.clip(cv * 1.5, 0, 1) * np.clip(cz_ * (0.72 + 0.55 * n_or), 0, 0.9) * np.where(kara > 0.5, 0.6, 1), KAH * np.where(gvd_, 0.8, 1.25)[:, None])
     # Çerçevelerin ardında yukarıdan aşağı bulaşık: rüzgâr ve yağmur dikişin kirini geriye sürer
     sm_ = np.zeros(len(X), np.float32)
     for z0_, gu_ in ((7.07, 0.7), (6.28, 0.45), (5.4, 1.0), (4.965, 0.7), (4.515, 0.9), (3.685, 0.9), (2.88, 0.45), (2.615, 1.0), (0.92, 0.7), (-0.72, 0.5), (-1.34, 0.8), (-1.9, 0.5), (-2.62, 0.5), (-3.3, 0.45), (-3.97, 0.6), (-4.3, 0.9), (-5.0, 0.8)):
         sm_ = np.maximum(sm_, gu_ * np.exp(-(np.abs(Z - z0_ + 0.012) / 0.05) ** 1.5))
     sm_ = sm_ * np.clip((g_((2.6, 1.7, 3.1), 9, 4) - 0.40) / 0.22, 0, 1) * np.clip(0.35 + 0.9 * fbm(Z * 26, Y * 2.2, YAN * 3 + 1, 3).astype(np.float32), 0, 1)
-    boya(0.46 * sm_ * dis * (1 - kara) * (1 - kuy), lin(0x5A5144)[None])
+    boya(0.32 * sm_ * dis * (1 - kara) * (1 - kuy), lin(0x5F584B)[None])
     # Vida ve perçin başları: açık boyada kirli koyu nokta, kara boyada, yazıda, kırmızı okta ve armanın mavisinde ovulmuş açık metal
     nk_ = np.clip(pr * 1.75, 0, 1)
     boya(nk_ * np.clip(pz_ * (0.70 + 0.6 * n_or), 0, 0.95) * acik * (1 - 0.6 * ALEM), KAH * 0.8)
     boya(nk_ * np.maximum.reduce([0.62 * mat * (0.4 + np.clip((n_or - 0.34) / 0.2, 0, 1)), 0.75 * tepe, 0.30 * radom, 0.72 * ISR * np.clip((n_or - 0.30) / 0.2, 0, 1)]), lin(0xBDBBB2)[None])
-    boya(nk_ * 0.9 * MAVI * np.clip((n_or - 0.26) / 0.2, 0, 1), lin(0xF4F2EC)[None])
+    boya(nk_ * np.where(kan, 0.62, 0.9) * MAVI * np.clip((n_or - 0.26) / 0.2, 0, 1), lin(0xF4F2EC)[None])
 
     # ---- Dökülmüş boya: altından mavimsi parlak metal; alt gövdede koyu, yağlı
-    DOK, DOKK = lin(0x787A83), lin(0x4B4841)
+    DOK, DOKK = lin(0x7F828C), lin(0x4B4841)
     chip = np.zeros(len(X), np.float32)
 
     def siyrik(yuz, pts, gen=0.006, guc=0.9, koyu=False):
@@ -1394,15 +1397,15 @@ if ADIM == 'son':
     # Kanattaki armada katlama yerinin cıvata sırası ve kirişe koşut ince sıyrıklar
     for z0_, z1_, x_ in ((-0.74, -1.48, 3.18), (-0.9, -1.36, 3.215)):
         ovuk('WU', [(z0_, x_), (z1_, x_)], 0.011, 0.85, 0.55, 0x8B8D95)
-    cz2_ = np.clip((fbm((X * 0.6157 + Z * 0.788 * YAN) * 46, (X * 0.788 - Z * 0.6157 * YAN) * 5.5, Z * 0 + 17, 2).astype(np.float32) - 0.70) / 0.05, 0, 1)
-    boya(0.75 * cz2_ * MAVI * kan * np.clip((n_bu - 0.42) / 0.12, 0, 1), lin(0xF4F2EC)[None])
+    cz2_ = np.clip((fbm((X * 0.6157 + Z * 0.788 * YAN) * 74, (X * 0.788 - Z * 0.6157 * YAN) * 9, Z * 0 + 17, 2).astype(np.float32) - 0.72) / 0.05, 0, 1)
+    boya(0.55 * cz2_ * MAVI * kan * np.clip((n_bu - 0.42) / 0.12, 0, 1), lin(0xF4F2EC)[None])
     # Levha ve kapak kenarlarında kendiliğinden dökülme: köşelerde daha çok, öbek öbek; üstte mavimsi metal, altta koyu ve yağlı, çevresi kirli
     yp_ = np.where(dis, np.interp(Z, [-5.3, -1.5, 2.4, 3.2, 8.4], [0.66, 0.6, 0.72, 1.0, 1.0]), np.where(merk, 0.8, np.where(vent | dkap, 0.8, np.where(dik, 0.42, np.where(kan & ust, 0.52, 0.4)))))
     yp_ = yp_ * (0.25 + 0.85 * np.clip((g_((1.3, 1.3, 1.1), 57) - 0.40) / 0.16, 0, 1)) * (1 - kara) * (1 - met) * (1 - kuy) * (1 - ALEM) * (1 - 0.75 * ARMA)
     kd_q = np.clip((0.42 * ken * yp_ + 1.5 * (n_in - 0.5) + 0.9 * (n_to - 0.5) - 0.50) / 0.07, 0, 1) * (ken > 0.06) * (yp_ > 0.05)
     kd_q = kd_q.astype(np.float32)
     alt_k = np.clip((oz_ + 0.03 - Y) / 0.05, 0, 1) * dis + 1.0 * (vent | (fren > 0))
-    K *= (1 - 0.4 * np.clip(4 * kd_q * (1 - kd_q), 0, 1))[:, None]
+    K *= (1 - 0.2 * np.clip(4 * kd_q * (1 - kd_q), 0, 1))[:, None]
     boya(0.93 * kd_q, DOK * (1 - alt_k[:, None]) * (1 + 0.5 * (n_to - 0.5))[:, None] + DOKK * alt_k[:, None])
     chip = np.maximum(chip, kd_q * (1 - alt_k))
     # Serpilmiş küçük dökülmeler: basılan ve sürtünen yerlerde öbek öbek
@@ -1421,19 +1424,19 @@ if ADIM == 'son':
     s1 = fbm(en_ * 24 + 3 * YAN, Z * 0.9 + 4, Z * 0 + 1, 3).astype(np.float32)
     s2 = fbm(en_ * 62 + 5 * YAN, Z * 1.6 + 9, Z * 0 + 7, 2).astype(np.float32)
     iz = np.clip((0.6 * s1 + 0.4 * s2 - 0.47) / 0.16, 0, 1) * yum((g_((1.3, 1.3, 0.7), 70) - 0.36) / 0.3)
-    K = K * (1 - 0.06 * iz[:, None] * (1 - kara)[:, None] * np.array([0.92, 1.0, 1.14], np.float32))
+    K = K * (1 - (0.045 * iz * np.where(kan | yat, 0.6, 1.0))[:, None] * (1 - kara)[:, None] * np.array([0.92, 1.0, 1.14], np.float32))
     # Gövde yanlarında çerçeve aralığınca sık düşey kir şeritleri (yağmur ve yıkama)
     d1 = fbm(Z * 13.0 + 2 * YAN, cev_ * 1.1 + 5, Z * 0 + 4, 3).astype(np.float32)
     d2 = fbm(Z * 31.0 + 7 * YAN, cev_ * 1.9 + 1, Z * 0 + 8, 2).astype(np.float32)
     dus = np.clip((0.62 * d1 + 0.38 * d2 - 0.45) / 0.2, 0, 1) * (dis & (Z < 8.4)) * np.clip(1 - np.abs(NY) * 0.55, 0, 1)
     dus = dus * np.interp(Z, [-5.3, -3, 0, 2.6, 5.2, 7.0, 7.2, 8.4], [0.8, 0.85, 1.0, 0.9, 0.7, 0.7, 1.0, 0.9])
-    K = K * (1 - (0.17 * dus * (1 - kara) * (1 - 0.7 * kuy) * (1 - 0.6 * ISR))[:, None] * np.array([0.93, 1.0, 1.10], np.float32))
+    K = K * (1 - (0.115 * dus * (1 - kara) * (1 - 0.7 * kuy) * (1 - 0.6 * ISR))[:, None] * np.array([0.93, 1.0, 1.10], np.float32))
     # Kapakların ve dikişlerin altından süzülen ince kir çizgileri
     ak_ = np.clip((fbm(Z * 21, Y * 1.1, YAN * 5 + 3, 3).astype(np.float32) - 0.5) / 0.16, 0, 1)
     sz_ = np.zeros(len(X), np.float32)
     for y0_, z0_, z1_, bo_ in ((0.8, 2.95, 5.4, 0.34), (0.56, 2.59, 2.92, 0.3), (-0.2, -4.0, -1.33, 0.3), (0.02, -5.3, -4.3, 0.36), (-0.55, -3.97, -3.3, 0.18), (0.42, -4.3, -1.4, 0.34), (0.45, 5.45, 6.9, 0.3), (-0.05, 5.45, 6.4, 0.22), (0.62, 0.1, 2.5, 0.3)):
         sz_ = np.maximum(sz_, np.clip((y0_ - Y) / 0.012, 0, 1) * np.clip(1 - (y0_ - Y) / bo_, 0, 1) * np.clip((Z - z0_) / 0.05, 0, 1) * np.clip((z1_ - Z) / 0.05, 0, 1))
-    boya(0.30 * sz_ * ak_ * dis * (np.abs(NX) > 0.25) * (1 - 0.6 * ISR) * (1 - 0.7 * ARMA), lin(0x6B6050)[None])
+    boya(0.22 * sz_ * ak_ * dis * (np.abs(NX) > 0.25) * (1 - 0.6 * ISR) * (1 - 0.7 * ARMA), lin(0x6B6050)[None])
     # Sırtta çerçeve hizalarında enine koyu bantlar
     bant = np.zeros(len(X), np.float32)
     for z_, ge_, gu_ in ((-1.95, 0.05, 0.5), (-2.06, 0.03, 0.6), (-2.5, 0.05, 0.35), (-2.85, 0.06, 0.4), (-3.25, 0.035, 0.75), (-3.46, 0.03, 0.4), (-3.73, 0.035, 0.75), (-3.96, 0.04, 0.45), (-4.32, 0.035, 0.85), (-4.6, 0.05, 0.4), (-4.94, 0.03, 0.95), (-5.1, 0.05, 0.5), (4.51, 0.04, 0.8), (3.69, 0.035, 0.6),
@@ -1446,8 +1449,8 @@ if ADIM == 'son':
     # Karın: yağ ve toz, sarı kahve; omuzun altından başlar, geriye doğru artar
     kf = yum((oz_ - 0.02 - Y) / 0.35) * (dis | fren) * np.interp(Z, [-5.3, -3, -1, 2, 5, 7.0, 8.4], [0.9, 0.85, 0.8, 0.75, 0.7, 0.5, 0.25])
     kf = kf * (0.45 + 0.9 * np.clip((0.5 * s1 + 0.5 * n_or - 0.38) / 0.25, 0, 1))
-    boya(np.clip(0.19 * kf, 0, 0.4) * (1 - kuy) * (1 - 0.6 * ALEM), lin(0x837B6B)[None])
-    boya(np.clip(0.15 * yum((-0.75 - NY) / 0.25) * (dis | fren) * (0.45 + 0.9 * np.clip((0.6 * s1 + 0.4 * n_or - 0.40) / 0.22, 0, 1)) * np.interp(Z, [-5.3, 0, 3, 7], [1, 0.9, 0.5, 0.3]), 0, 0.5) * (1 - kuy), lin(0x5F5B53)[None])
+    boya(np.clip(0.15 * kf, 0, 0.32) * (1 - kuy) * (1 - 0.6 * ALEM), lin(0x857F73)[None])
+    boya(np.clip(0.12 * yum((-0.75 - NY) / 0.25) * (dis | fren) * (0.45 + 0.9 * np.clip((0.6 * s1 + 0.4 * n_or - 0.40) / 0.22, 0, 1)) * np.interp(Z, [-5.3, 0, 3, 7], [1, 0.9, 0.5, 0.3]), 0, 0.5) * (1 - kuy), lin(0x5F5B53)[None])
     # Atıcıların ardında dümdüz geriye zayıf gri is
     for z0_, x0_ in ALE:
         ge = z0_ - 0.146 - Z
@@ -1455,15 +1458,15 @@ if ADIM == 'son':
     # Kanat: uçuş yönünde ince izler, menteşe ve katlama yerinin arkasında kir; altında yağ
     s3 = fbm(A * 19 + 3 * YAN, Z * 0.8 + 4 + 0.5 * A, Z * 0 + 3, 3).astype(np.float32)
     kwu = (kan & ust | merk) * np.clip((s3 - 0.45) / 0.2, 0, 1) * (0.5 + 0.8 * np.clip((n_bu - 0.42) / 0.2, 0, 1))
-    K = K * (1 - (0.08 * kwu)[:, None] * np.array([0.9, 1.0, 1.2], np.float32))
+    K = K * (1 - (0.05 * kwu)[:, None] * np.array([0.9, 1.0, 1.2], np.float32))
     mz_ = np.where(A < 3.39, -on_i, -on_d)
     K = K * (1 - (0.26 * (kan & ust & (PI2 == 5)) * np.clip(1 - np.abs(mz_ - 0.03) / 0.07, 0, 1) * (0.3 + 1.1 * n_or))[:, None])
     K = K * (1 - (0.30 * (kan & ust) * np.exp(-((A - 3.392) / 0.02) ** 2) * (Z > -2.9))[:, None])
     # Menteşelerden ve flap yarığından geriye sızan yağ: ince, akış yönünde
     gz_ = np.where(A < 3.39, np.minimum(mz_ - 0.02, 9), 9.0)
-    boya(0.24 * (kan & ust & (PI2 == 5)) * np.clip(gz_ / 0.02, 0, 1) * np.clip(1 - gz_ / 0.32, 0, 1) * np.clip((fbm(A * 26 + 7 * YAN, Z * 0.7, Z * 0 + 29, 3).astype(np.float32) - 0.55) / 0.12, 0, 1), lin(0x6A604E)[None])
+    boya(0.18 * (kan & ust & (PI2 == 5)) * np.clip(gz_ / 0.02, 0, 1) * np.clip(1 - gz_ / 0.32, 0, 1) * np.clip((fbm(A * 26 + 7 * YAN, Z * 0.7, Z * 0 + 29, 3).astype(np.float32) - 0.55) / 0.12, 0, 1), lin(0x6A604E)[None])
     kwl = (kan & ~ust) * np.clip((s3 - 0.45) / 0.2, 0, 1) * 0.13 + (yat & ~ust) * np.clip((s3 - 0.45) / 0.2, 0, 1) * 0.10
-    boya(kwl * (1 - 0.5 * met), lin(0x837D70)[None])
+    boya(kwl * (1 - 0.5 * met), lin(0x87837A)[None])
     # Kanat kökü ve kapağın üstü: basılan yer, ayak izleri
     kok_ = (kan & ust & (A < 1.25) | merk & (A > 0.5)) * np.clip((g_((3.1, 3.1, 2.2), 33) - 0.46) / 0.2, 0, 1) * np.interp(Z, [-1.8, -0.8, 1.2, 2.4], [0.8, 1, 0.8, 0.3])
     boya(0.20 * kok_, lin(0x8C8878)[None])

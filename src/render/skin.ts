@@ -738,7 +738,7 @@ const HAZE = /* glsl */ `
   {
     vec3 al = max( material.diffuseColor, vec3( 0.004 ) );
     vec3 ir = reflectedLight.indirectDiffuse / al;
-    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.55 );
+    reflectedLight.indirectDiffuse = al * mix( ir, vec3( dot( ir, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.72 );
   }
   #endif
 `;
