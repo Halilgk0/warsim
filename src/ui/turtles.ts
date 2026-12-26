@@ -318,10 +318,13 @@ export class TurtleShop {
     return DESKTOP ? L('Ödeme sayfası tarayıcında açıldı', 'The payment page is open in your browser') : L('Ödeme sayfası yeni sekmede açıldı', 'The payment page is open in a new tab');
   }
 
-  /** Düğmedeki fiyat: oyuncunun ülkesinin parasıyla (sunucudan; gelene dek boş). Vergi üstüne geliyorsa yanında yazar. */
+  /**
+   * Düğmedeki fiyat: oyuncunun ülkesinin parasıyla (sunucudan; gelene dek boş). Yanında "+ vergi" yazmaz (2026-12-26, kullanıcı);
+   * ABD'de verginin ödeme sayfasında ekleneceğini paketlerin altındaki satır söyler (TAX_NOTE).
+   */
   private price(id: TurtlePackId): string {
     const s = this.shop;
-    return s ? `${fmtMoney(s.prices[id], s.currency)}${s.tax === 'top' ? `<small>${L('+ vergi', '+ tax')}</small>` : ''}` : '…';
+    return s ? fmtMoney(s.prices[id], s.currency) : '…';
   }
 
   /** Paketi seç: ödeme sayfası yeni sekmede. Sekme dokunuşun içinde açılır; adresi beklenirse tarayıcı açılır pencere diye engelliyor. */

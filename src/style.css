@@ -4700,7 +4700,6 @@ html.xmas.xmas-still .xm-lights::after { animation: none; }
 .zk-pi svg { display: block; }
 .zk-amt { font-size: calc(21px * var(--ui)); font-weight: 900; margin: calc(2px * var(--ui)) 0 calc(6px * var(--ui)); }
 .zk-pack button { width: 100%; min-height: max(32px, calc(36px * var(--ui))); font-weight: 900; }
-.zk-pack button small { margin-left: calc(5px * var(--ui)); font-size: calc(11.5px * var(--ui)); font-weight: 700; opacity: 0.85; }
 .zk-tax { margin: calc(8px * var(--ui)) 0 0; font-size: calc(12.5px * var(--ui)); line-height: 1.4; }
 .zk-dev { margin: calc(6px * var(--ui)) 0 0; color: #e0bd7c; font-size: calc(11.5px * var(--ui)); }
 /* Ödeme sayfası yeni sekmede açıkken: ne yapılacağı, sayfanın bağlantısı ve vazgeçme */
