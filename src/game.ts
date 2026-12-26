@@ -96,8 +96,8 @@ import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
-import { PollBox } from './ui/poll';
-import { localVote, pollRunning } from './net/poll';
+import { PollBox, dayBefore, pollNote } from './ui/poll';
+import { localVote, pollLocked, pollRunning } from './net/poll';
 import { POLL } from './net/shared';
 import { FriendsBox, MULTI_ON } from './ui/friends';
 import { onFriends, refreshFriends, resetFriends } from './net/friends';
@@ -166,6 +166,8 @@ function storeSet(k: string, v: string): void {
 
 /** Anketin kendiliğinden açıldığının izi (hesabın haber izinde). */
 const POLL_NOTICE = `anket-${POLL.id}`;
+/** Anketteki uyarının (2. nesil jetler hazır değil) bir kezlik bildiriminin izi. */
+const POLL_NOTE = `anket-not-${POLL.id}`;
 
 export class Game {
   world = new World();
@@ -343,6 +345,8 @@ export class Game {
       this.poll.refresh();
     });
     this.poll.onChange = () => {
+      // Pencereyi menüden kendisi açan da uyarıyı görmüştür: ayrıca bildirim çıkmaz
+      if (currentAccount() && !thanksShown(POLL_NOTE)) this.markPollNote();
       if (this.mode === 'menu') this.menu.syncPoll();
     };
     // Arkadaşlar: misafire giriş; ana menünün üst çubuğundaki sayı (gelen istek ve oda daveti) liste her gelince yenilenir. Ana
@@ -1008,6 +1012,36 @@ export class Game {
   /** Anket penceresi bu hesaba henüz kendiliğinden açılmadı (oy vermişse hiç açılmaz). */
   private pollDue(): boolean {
     return !!currentAccount() && !OLD_SITE && pollRunning() && !this.shownOnce.has(POLL_NOTICE) && !thanksShown(POLL_NOTICE) && !localVote() && !this.winterDue();
+  }
+
+  /** Uyarı bildirimi: anketi uyarı eklenmeden görmüş ya da oylamış hesaba bir kez; "hemen gelsin" demiş ya da oyu kesinleşmiş olana değil. */
+  private pollNoteDue(): boolean {
+    if (!currentAccount() || OLD_SITE || !pollRunning() || this.shownOnce.has(POLL_NOTE) || thanksShown(POLL_NOTE) || this.winterDue()) return false;
+    const v = localVote();
+    return v ? v !== 'simdi' && !pollLocked() : thanksShown(POLL_NOTICE);
+  }
+
+  /** Oylama uyarısı (2026-12-26, kullanıcı): oyuncular 2. nesil jetleri hazır sanıyordu. */
+  private showPollNote(): void {
+    this.markPollNote();
+    const n = pollNote();
+    const vote = localVote();
+    const last = dayBefore(POLL.ends);
+    this.modals.openNotice(
+      L('Oylama hakkında kısa bir not', 'A quick note about the vote'),
+      `<p><b>${n.head}</b> ${n.text}</p>
+      <p>${vote ? L(`Fikrin değiştiyse oyunu ${dayBefore(POLL.locks)} sonuna dek değiştirebilirsin.`, `If you have changed your mind, you can change your vote until the end of ${dayBefore(POLL.locks)}.`)
+        : L(`Oy vermek için son gün ${last}.`, `The last day to vote is ${last}.`)}</p>`,
+      [
+        { label: L('Tamam', 'OK'), run: () => {} },
+        { label: L('Oylamaya bak', 'See the vote'), primary: true, run: () => this.poll.open() },
+      ],
+    );
+  }
+
+  private markPollNote(): void {
+    this.shownOnce.add(POLL_NOTE);
+    markThanksShown(POLL_NOTE);
   }
 
   private winterDue(): boolean {
@@ -2861,11 +2895,15 @@ export class Game {
       else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
         && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && this.playTestDue()) this.showPlayTestNotice();
       // Anket (2026-12-25): hesabı olana, öteki bildirimler bitince bir kez kendiliğinden açılır (misafir menüdeki düğmeden açar)
-      else if (this.pollDue() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue && !this.tutorial.busy
-        && $('loading').classList.contains('hidden')) {
-        this.shownOnce.add(POLL_NOTICE);
-        markThanksShown(POLL_NOTICE);
-        this.poll.open();
+      else if ((this.pollDue() || this.pollNoteDue()) && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue
+        && !this.tutorial.busy && $('loading').classList.contains('hidden')) {
+        if (this.pollDue()) {
+          this.shownOnce.add(POLL_NOTICE);
+          markThanksShown(POLL_NOTICE);
+          // Uyarı pencerenin içinde: ayrıca bildirim çıkmaz
+          this.markPollNote();
+          this.poll.open();
+        } else this.showPollNote();
       }
       return;
     }
