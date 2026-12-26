@@ -1162,21 +1162,12 @@ export class Effects {
   }
 
   /**
-   * Füze raydan çıkıyor: motorun ilk alevi rayın arkasını aydınlatır, ağır beyaz duman öbeği uçağın arkasında asılı kalır
-   * (öbek hızla yavaşlar, uçak onu geride bırakır). vel: uçağın hızı.
+   * Füze raydan çıkıyor: ağır beyaz duman öbeği uçağın arkasında asılı kalır (öbek hızla yavaşlar, uçak onu geride bırakır).
+   * İlk alevin parlaması füzeyle gider: missiles.ts. vel: uçağın hızı.
    */
   missileLaunch(pos: THREE.Vector3, vel: THREE.Vector3, vis: number): void {
     const s = Math.min(Math.max(vis, 1), 6);
     const back = _bd.copy(vel).normalize().multiplyScalar(-1);
-    this.spawn(_bp.copy(pos).addScaledVector(back, 1.5), {
-      vel: _bv.copy(vel).multiplyScalar(0.92), size: 0.25 + 0.4 * s, life: 0.09, color: 0xffe2b0, end: 0xff9a40, bright: 1.1, glow: true, opaque: 0, soft: true,
-      alpha: 0.5, grow: 0.5, drag: 0.5, fadeIn: 0, fadeOut: 0.1,
-    });
-    // Geriye püsküren kısa alev dili
-    this.spawn(_bp.copy(pos).addScaledVector(back, 2.4), {
-      vel: _bv.copy(vel).multiplyScalar(0.8), size: 0.2 + 0.25 * s, life: 0.12, color: 0xffd9a0, end: 0xff7a2a, bright: 1.4, glow: true, opaque: 0.35,
-      dir: back, stretch: 3.4, grow: 0.4, drag: 1, fadeIn: 0, fadeOut: 0.2,
-    });
     const n = this.persist >= 1 ? 9 : this.persist >= 0.7 ? 6 : 4;
     for (let i = 0; i < n; i++) {
       const d = randDir();

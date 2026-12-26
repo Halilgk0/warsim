@@ -79,6 +79,9 @@ const PARS = /* glsl */ `
   uniform vec2 skNat;
   /** x yıpranma, y ton çarpanı, z yan benek yoğunluğu */
   uniform vec4 skD;
+  #ifdef SKIN_FINE
+  uniform vec4 skFl;
+  #endif
 
   float skHash3( vec3 c ) { return fract( sin( dot( c, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
   float skNoise( vec3 p ) {
@@ -529,6 +532,19 @@ const DIFFUSE = /* glsl */ `
     float sun = skSunLit( nonPerturbedNormal );
     reflectedLight.directDiffuse *= sun;
     reflectedLight.directSpecular *= sun;
+    #ifdef SKIN_FINE
+      if ( skFl.w > 0.0 ) {
+        vec3 fd = skFl.xyz - cameraPosition + ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+        float f2 = dot( fd, fd );
+        fd /= sqrt( f2 );
+        vec3 fn = inverseTransformDirection( geometryNormal, viewMatrix );
+        float fk = max( dot( fn, fd ) * 0.85 + 0.15, 0.0 );
+        float fh = max( dot( fn, normalize( fd + inverseTransformDirection( geometryViewDir, viewMatrix ) ) ), 0.0 );
+        vec3 fl = vec3( 1.0, 0.5, 0.18 ) * ( skFl.w * fk / ( 0.7 + f2 ) );
+        reflectedLight.directDiffuse += fl * diffuseColor.rgb * ( 1.0 - 0.5 * skMetal );
+        reflectedLight.directSpecular += fl * material.specularColor * ( 0.25 + 2.2 * pow( fh, 22.0 ) );
+      }
+    #endif
   }
   #endif
 `;
@@ -546,6 +562,9 @@ export function setSkinGround(height: THREE.Texture | null, corners = 0, size = 
   skinGround.skHt.value = height;
   skinGround.skGr.value.set(height ? 1 : 0, snow ? 1 : 0, corners, size);
 }
+
+/** Raydan çıkan füzenin alevi (dünya konumu, güç): yanındaki sacı bir an turuncu aydınlatır (missiles.ts doldurur). */
+export const skinFlash = { skFl: { value: new THREE.Vector4() } };
 
 const GROUND_REFL = /* glsl */ `
   #ifdef SKIN_FINE
@@ -721,7 +740,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
   if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
-    Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround);
+    Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround, skinFlash);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');

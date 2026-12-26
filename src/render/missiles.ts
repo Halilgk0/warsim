@@ -10,6 +10,7 @@ import type { Missile } from '../sim/missiles';
 import { linkAtmosphere, WIND, type Atmosphere } from './atmosphere';
 import { FlameJet } from './nozzle';
 import { NOISE3, noiseU } from './noiseTex';
+import { skinFlash } from './skin';
 import { AIM9, missileGeometry } from './storeModels';
 
 /** Şeridin noktaları arası (m), dumanın ömrü (s), aynı anda en çok iz ve iz başına nokta. */
@@ -192,8 +193,8 @@ class SmokeRibbons {
         _s.subVectors(cp, _c);
         const dist = _s.length();
         _s.cross(_d).normalize();
-        // Çıkışta hızla açılır (0,2 → ~1 m), sonra yavaş genişler
-        let hw = (0.16 + 0.95 * (1 - Math.exp(-age * 2.2)) + age * 0.17) * fat;
+        // Alevin ucunda hemen açılır (atan uçağın yanından geçen duman daha 0,1 sn'liktir ve gövdesi kadar kalındır), sonra yavaş genişler
+        let hw = (0.18 + 0.5 * (1 - Math.exp(-age * 45)) + 0.6 * (1 - Math.exp(-age * 4)) + age * 0.17) * fat;
         let k = 0.96 * (1 - THREE.MathUtils.smoothstep(age, life * 0.3, life)) * (1 / (1 + age * 0.055));
         // Rayın arkasında birden başlamaz
         if (j === 0) k = 0;
@@ -233,9 +234,11 @@ class SmokeRibbons {
     // Işık: gündüz beyaz, gölgesi gök mavisi; gün batımında bulutlar gibi kızarır, gece söner
     const sky = atmo.skyLight ** 2;
     const nt = atmo.night;
+    // Akşam kızıllığı bulutlardaki kadar (clouds.ts): alçakta az, yüksekte çok; duman beyaz bulutların arasında pembe kalıyordu
+    const red = (0.45 + 0.7 * THREE.MathUtils.smoothstep(cp.y, 1500, 9000)) * (1 - nt);
     this.u.uSun.value.copy(atmo.lightDir);
-    this.u.uLit.value.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(1.2 * (1 - nt)));
-    this.u.uShade.value.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.25 * (1 - nt)));
+    this.u.uLit.value.setRGB(0.97, 0.965, 0.95).multiplyScalar(sky * (1 - 0.45 * atmo.glow)).add(_col.copy(atmo.cloudGlow).multiplyScalar(red));
+    this.u.uShade.value.setRGB(0.43, 0.47, 0.54).multiplyScalar(sky).add(_col.copy(atmo.cloudGlow).multiplyScalar(0.22 * red));
     // Ay ışığı mavi: gece duman gri-mavi
     for (const c of [this.u.uLit.value, this.u.uShade.value]) c.multiply(_col.setRGB(1 - 0.5 * nt, 1 - 0.3 * nt, 1 + 0.15 * nt));
   }
@@ -328,6 +331,7 @@ export class MissileViews {
     this.smoke.clear();
     this.glints.begin();
     this.glints.end();
+    skinFlash.skFl.value.w = 0;
     this.bodies.count = this.far.count = 0;
     for (const j of this.jets) j.hide();
   }
@@ -341,6 +345,8 @@ export class MissileViews {
     // Gövde uçaklarla aynı büyütmede: uçağının yanında oyuncak ya da kütük gibi durmasın
     const sc = Math.max(o.ms, 1);
     this.smoke.persist = o.persist;
+    const fl = skinFlash.skFl.value.set(0, 0, 0, 0);
+    let young = 1.2;
     for (const m of list) {
       if (near + far >= this.max) break;
       _p.lerpVectors(m.prev, m.pos, alpha);
@@ -355,22 +361,30 @@ export class MissileViews {
       // Duman alevin içinden değil, ucuna yakın yerden başlar
       if (o.effects) this.smoke.feed(m.id, _puff.copy(tail).addScaledVector(m.axis, -0.9 * sc), time);
       const f = Math.min(1, m.t * 14) * Math.min(1, m.burn * 5 + 0.15);
+      // En son atılanın alevi yanından geçtiği gövdeyi aydınlatır; ilk anda rayın dibinde patlar gibi parlak
+      if (m.t < young && dist < 900) {
+        young = m.t;
+        _puff.copy(tail).addScaledVector(m.axis, -0.8 * sc);
+        fl.set(_puff.x, _puff.y, _puff.z, (12 + 30 * Math.exp(-m.t * 13)) * Math.min(1, m.t * 40 + 0.2) * sc * sc);
+      }
       // Parıltı: gündüz küçük ve soluk, gece alevin çevresini aydınlatır; pusta söner
       const nt = o.atmo.night;
       // Alevin kendisi seçiliyorsa parıltı geri çekilir (gündüz alevi örtüyordu)
       const seen = THREE.MathUtils.smoothstep(px, 45, 200) * (0.8 - 0.55 * nt);
-      const size = Math.max(((1.5 + 1.6 * nt) * sc) / Math.max(dist * o.pxAngle, 1e-6), 7 + 6 * nt);
-      this.glints.add(_puff.copy(tail).addScaledVector(m.axis, -0.45 * sc), size * o.pxRatio * (0.94 + 0.1 * Math.sin(time * 61 + m.id)), f * (0.42 + 0.3 * nt) * (1 - seen) * Math.exp(-dist / 16000));
+      // Tutuşma: ilk onda bir saniye alev iri ve göz alıcı
+      const birth = Math.exp(-m.t * 13) * Math.min(1, m.t * 40 + 0.3);
+      const size = Math.max(((1.5 + 1.6 * nt + 4.5 * birth) * sc) / Math.max(dist * o.pxAngle, 1e-6), 7 + 6 * nt + 7 * birth);
+      this.glints.add(_puff.copy(tail).addScaledVector(m.axis, (-0.45 - 1.1 * birth) * sc), size * o.pxRatio * (0.94 + 0.1 * Math.sin(time * 61 + m.id)), (f * (0.42 + 0.3 * nt) * (1 - seen) + 0.95 * birth) * Math.exp(-dist / 16000));
       if (jet >= FLAMES) continue;
       const j = (this.jets[jet] ??= this.newJet());
       jet++;
       j.mesh.position.copy(tail);
       j.mesh.quaternion.copy(_q);
       // Alev birimi 15 cm: ağız 4 cm yarıçap, alev ~1,9 m; tutuşurken büyür, yakıt biterken kısalır
-      j.mesh.scale.setScalar(0.15 * sc);
+      j.mesh.scale.setScalar(0.15 * sc * (1 + 0.75 * birth));
       const t = time % 500;
       j.set({
-        flame: f, len: 12.4 * (0.35 + 0.65 * f) * (1 + 0.05 * Math.sin(t * 57 + m.id) + 0.04 * Math.sin(t * 91)), cell: 2, exitZ: 0.1, exitR: 0.27,
+        flame: f, len: 12.4 * (0.35 + 0.65 * f) * (1 + 0.3 * birth) * (1 + 0.05 * Math.sin(t * 57 + m.id) + 0.04 * Math.sin(t * 91)), cell: 2, exitZ: 0.1, exitR: 0.27,
         gain: (1.15 + 0.5 * o.atmo.night) * (0.94 + 0.08 * Math.sin(t * 77 + m.id * 2)), night: o.atmo.night, time: t, steps: Math.max(6, Math.min(o.steps, px * 0.4)), bloom: o.bloom,
       });
     }
