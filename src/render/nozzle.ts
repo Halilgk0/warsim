@@ -50,11 +50,15 @@ interface Ring {
   notch: number;
 }
 
-const RINGS: Record<'j57a' | 'j57n', Ring> = {
+type RingKind = Exclude<NozzleDef['kind'], 'pipe'>;
+
+const RINGS: Record<RingKind, Ring> = {
   // F-100D: gövde dudağından arkaya uzanan geniş, hafif bombeli yapraklar; ucu çift sac, arası koyu ve ince kaburgalı
   j57a: { n: 24, rh: 0.985, zh: 0.02, len: 0.68, closed: 0.745, open: 0.915, thick: 0.085, bulge: 0.026, notch: 0 },
   // F-8: gövde halkasının içinde, geride ikinci halkaya menteşeli yapraklar; ejektörün gölgesinde koyu, yalnız uçları parlak
   j57n: { n: 16, rh: 0.79, zh: 0.44, len: 0.48, closed: 0.62, open: 0.75, thick: 0.034, bulge: 0, notch: 0.34 },
+  // F-104: J79'un çok yapraklı ıraksak lülesi (gövde halkasının içinden çıkar)
+  j79: { n: 32, rh: 0.965, zh: 0.12, len: 0.6, closed: 0.7, open: 0.93, thick: 0.045, bulge: 0.012, notch: 0 },
 };
 
 /** Alevin çıktığı düzlem (açıklıktan arkaya, r) ve oradaki yarıçap. */
@@ -280,7 +284,7 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     return b;
   }
   const g = RINGS[kind];
-  const A = kind === 'j57a';
+  const A = kind !== 'j57n';
   const half = (Math.PI / g.n) * (A ? 0.988 : 0.972);
   for (let i = 0; i < g.n; i++) {
     const th = (i / g.n) * Math.PI * 2;
@@ -399,7 +403,7 @@ function liveGeo(kind: NozzleDef['kind'], r: number, detail: number): THREE.Buff
 }
 
 /** Yaprağın eğimi (radyan, içe): kapalı ve açık. */
-function petalAngles(kind: 'j57a' | 'j57n'): [number, number] {
+function petalAngles(kind: RingKind): [number, number] {
   const g = RINGS[kind];
   return [Math.asin((g.rh - g.closed) / g.len), Math.asin((g.rh - g.open) / g.len)];
 }

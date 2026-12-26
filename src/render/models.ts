@@ -3041,11 +3041,12 @@ interface ModelDef {
  *  - 'pipe': sabit boru (art yakıcısız: J42, J65)
  *  - 'j57a': F-100D'nin kısa yapraklı, art yakıcıda açılan lülesi
  *  - 'j57n': F-8'in çift halkalı lülesi (dış ejektör halkası, içte yapraklar)
+ *  - 'j79': F-104'ün çok yapraklı lülesi
  */
 export interface NozzleDef {
   p: V3;
   r: number;
-  kind: 'pipe' | 'j57a' | 'j57n';
+  kind: 'pipe' | 'j57a' | 'j57n' | 'j79';
 }
 
 /** Namlu ağzı: yeri ve alevin doğrultusu (model ekseninde). */
