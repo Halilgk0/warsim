@@ -18,6 +18,8 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `jet_donus` | Jet bombardıman kolunun hedefe gidişi, bombalaması, dönüşü ve inişi (dakikada bir durum). Canberra hatası bununla bulundu |
 | `inis` | Hasarlı ve kalabalık iniş: `inis <uçak> <adet> <yok\|motor\|kanat\|kumanda\|hepsi\|yara> <koşu> [düşman]` |
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
+| `inis_yon` | `[uçak,uçak] [adet] [yön sayısı] [km] [irtifa m]`: üsse her yönden dönen kollar; pas geçme (nedeniyle), kaza, inemeyen, son inişe dek süre |
+| `kalkis_boyu` | `[hepsi\|bombaci\|uçak,uçak] [yakıt oranı]`: her hazır yükle kalkış koşusu; tekerlerin kesildiği yerden pistin sonuna kalan yol (eksi: pisti aşmış) |
 | `kalkis` | `[bombaci\|hepsi\|uçak,uçak] [yakıt oranı] [adet]`: varsayılan yükle kalkış; yerden kesildikten sonra 220 m ve 1.000 m'ye süre, havada en düşük hız / tutunma hızı, ilk 12 dk'da düşen. Yüklü bombardımanın tutunma hızında asılı kalıp yere inmesi bununla bulundu |
 | `govde_acisi` | `[uçak,uçak\|hepsi]`: kalkış ve inişte görünen gövde açısı; tek adımlık en büyük atlama (0,3° üstü `!`), en hızlı değişim (°/sn), tekerler kesilirken ve değerken burun, ilk 5 sn'deki en çok G. Uçağın pistten bir anda açı değiştirip kopması bununla ölçüldü |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |
@@ -27,7 +29,7 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `ucaksavar_halka` | `[koşu] [uçak] [görev] [yarıçap m] [batarya]`: üssü saran ağır uçaksavar halkası; kol halkayı geçip vuruyor mu, dönüş, kayıp (IZ=1: dakika dakika evre ve dolanma) |
 | `yatay_bukum` | `[uçak] [adet] [irtifa m] [kırık °] [kırık km] [koşu] [yok\|halka]`: yatay bombardıman kolu hedefe 70 km'den; yaklaşma kırığı ve uçaksavar halkasıyla IP'ye gelirken ve koşuda sapma, bırakmada açı, bombaların hedefe uzaklığı, kayıp (TOHUM, IZ=1) |
 | `yatay_harekat` | `[dakika] [bot] [tohum]`: bot harekâtında her yatay bombardıman kolunun koşusu (sapma, dönme, bırakma, isabet; 25°'yi aşan sapmanın durum satırı) |
-| `jet_dalas` | `[koşu] [A] [B]`: 4'e 4 dalaşta evre payı, en yakın düşmana uzaklık, arkada ve ateşte geçen süre (jetleri pervaneliyle karşılaştır) |
+| `jet_dalas` | `[koşu] [A] [B]`: 4'e 4 dalaşta evre payı, en yakın düşmana uzaklık, arkada ve ateşte geçen süre, iki yanın kaybı (jetleri pervaneliyle karşılaştır) |
 | `yakici` | `[uçak] [rakip] [koşu]`: art yakıcı. Kalkışta lüle, alev ve hız çizelgesi; 11 km'de Mach 0,85'ten hızlanma; 4'e 4 dalaşta alevin yandığı süre, en yüksek Mach, yakılan yakıt |
 | `yakici_sik` | `[uçak] [rakip] [koşu] [--neden]`: 4'e 4 dalaşta alevin ne sıklıkta yanıp söndüğü: uçak başına dakikada yakış, yanış ve ara süreleri (`--neden`: 5 sn'den kısa yanışlarda pilotun ne yaptığı) |
 | `jet_gecis` | `[koşu] [A] [B] [yük]`: hızlı jetin toplu geçişleri: yaklaşma hızı, en küçük uzaklık ve nişan hatası, hedefin G'si, atılan mermi (neden ateş edemediği) |
