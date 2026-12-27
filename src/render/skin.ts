@@ -689,7 +689,9 @@ const GROUND_REFL = /* glsl */ `
     vec4 x;
     float f;
     gBakeRead( clamp( wp, - gBakeP.w, gBakeP.w ), vec2( foot, 0.0 ), vec2( 0.0, foot ), c, x, f );
-    float sea = smoothstep( - 0.5, 0.5, gBakeDepth( c.a ) );
+    // Kıyı, yansımanın gördüğü alan kadar geniş bir geçiştir: ince su çizgisi yatan kanadın altında sert kenarlı leke bırakıyordu (2026-12-27)
+    float sw = mix( 0.04, 0.5, smoothstep( 40.0, 500.0, foot ) );
+    float sea = smoothstep( 0.5 - sw, 0.5 + sw, c.a );
     vec3 n = vec3( x.r * 2.0 - 1.00392, 0.0, x.g * 2.0 - 1.00392 );
     n.y = sqrt( max( 0.04, 1.0 - dot( n.xz, n.xz ) ) );
     // Kış: orman koyu, açık yer karlı (groundMaterial.ts'in sadesi)
@@ -702,8 +704,9 @@ const GROUND_REFL = /* glsl */ `
     g *= 1.0 - 0.55 * low * ( 1.0 - smoothstep( 3.0, 12.0, t ) );
     float f1 = 1.0 - dn;
     g = mix( g, atmoSky( vec3( R.x, - R.y, R.z ) ), sea * ( 0.02 + 0.98 * f1 * f1 * f1 * f1 * f1 ) );
-    // Pürüzlü sac yerin geniş bir parçasını birden yansıtır: tek ormanın koyu yeşili karnı yeşil boyamasın, rengi ortalamaya ve griye çekilir
-    g = mix( g, atmoGround, 0.2 + 0.45 * smoothstep( 0.02, 0.25, a ) );
+    // Pürüzlü sac yerin geniş bir parçasını birden yansıtır: tek ormanın koyu yeşili karnı yeşil boyamasın, rengi ortalamaya ve griye çekilir;
+    // uzağı (ufka yakını) yansıtan yüzeyde alan kilometreyi bulur, desen bütünüyle ortalamaya karışır
+    g = mix( g, atmoGround, max( 0.2 + 0.45 * smoothstep( 0.02, 0.25, a ), smoothstep( 120.0, 900.0, foot ) ) );
     g = mix( g, vec3( dot( g, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 );
     return mix( g, atmoFogColor( atmoHorizon, R ), atmoFogAmount( P.y, R, t ) );
   }
