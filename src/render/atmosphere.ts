@@ -105,7 +105,7 @@ const FOG_FN = /* glsl */ `
     float h = max( ( p.y - m.r ) / ( 90.0 + 90.0 * fine ), 0.0 );
     float d = m.g * smoothstep( 0.16, 0.62, fine + m.g * 0.3 ) * max( 1.0 - h, 0.0 );
     float path = min( 1.0 / max( - dir.y, 0.16 ), 5.0 ) * min( dist * 0.002, 1.0 );
-    return 1.0 - exp( - atmoMist.x * d * path * 0.62 );
+    return 0.74 * ( 1.0 - exp( - atmoMist.x * d * path * 0.8 ) );
   }
   /** Sisin ve ufkun rengi: güneşe doğru ısınır. */
   vec3 atmoFogColor( vec3 base, vec3 dir ) {

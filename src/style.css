@@ -942,14 +942,14 @@ button.link.prd-more { font-size: calc(11px * var(--ui)); padding: 10px 8px; mar
 }
 label.st-row { cursor: pointer; }
 label.st-row:hover { filter: brightness(1.1); }
-label.st-row:has(.sw:not(:checked)) {
+label.st-row:has(.sw:not(:checked)), .st-pick.dis {
   color: #b4b7bb; border-top-color: #474b4e;
   background:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 3px),
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 38%, rgba(0, 0, 0, 0.28)),
     linear-gradient(90deg, #303234 0%, #1d1e20 60%, #111213 100%);
 }
-label.st-row.dis { cursor: default; opacity: 0.55; filter: none; }
+label.st-row.dis, .st-pick.dis { cursor: default; opacity: 0.55; filter: none; }
 .st-t { flex: 1 1 calc(200px * var(--ui)); min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .st-t b { font-size: calc(13.5px * var(--ui)); font-weight: 700; color: inherit; }
 .st-t small { font-size: calc(11px * var(--ui)); line-height: 1.35; color: #a8bab0; }
