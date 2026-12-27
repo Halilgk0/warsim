@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { BAY_SHOT, BAY_TINT, BAY_YAW, HangarBay } from '../../src/render/bay';
-import { ensureSkin } from '../../src/render/models';
+import { ensurePaint, ensureSkin } from '../../src/render/models';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import { SKINS } from '../../src/skins';
 import { LOOK_TABLE } from '../../src/net/looks';
@@ -28,8 +28,8 @@ export async function shot(name: string, w = W, h = H, fit = W, dx = 0): Promise
     bay = new HangarBay({ shadows: true, shadowSize: 4096 });
   }
   renderer.setSize(w, h, false);
-  await ensureSkin(SPECS[spec].model);
   const look = SKINS[skin];
+  await Promise.all([ensureSkin(SPECS[spec].model), look.paint ? ensurePaint(SPECS[spec].model, look.paint) : null]);
   bay!.show(SPECS[spec], look, BAY_TINT[look.rarity]);
   bay!.frame(w, h, fit, dx, w > h ? h * 0.04 : w * BAY_SHOT.down);
   // Ampuller: hepsinin yandığı bir an
