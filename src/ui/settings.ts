@@ -99,30 +99,32 @@ export interface QualityPreset {
   sun: { map: number; reach: number };
   /** Zemin dokularının yönlü süzmesi (anisotropy; render/aniso.ts). */
   aniso: number;
+  /** Küçük canlılık: kuşlar, baca dumanı, gece göğünün ayrıntısı (render/birds.ts, hearth.ts, atmosphere.ts): 0 az, 1, 2. */
+  life: number;
 }
 
 export const QUALITY: Record<GraphicsQuality, QualityPreset> = {
   low: {
     name: L('Düşük', 'Low'), ground: { ring: 1000, n: 1024, tn: 1024, bias: 0.5, taps: 1, mix: 0.65, mesh: 1.7 }, plants: 0, cut: 0.8,
     treeNear: 500, treeThin: 1200, treeFade: [2500, 4500], settle: 6000, puffs: 1500, clouds: 0, models: 0, shadows: false, bloom: false,
-    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4, life: 0,
   },
   medium: {
     name: L('Orta', 'Medium'), ground: { ring: 1250, n: 1536, tn: 1280, bias: 0.25, taps: 2, mix: 0.55, mesh: 2 }, plants: 1, cut: 0.6,
     treeNear: 800, treeThin: 1600, treeFade: [3500, 5500], settle: 7000, puffs: 2500, clouds: 0.5, models: 1, shadows: false, bloom: false,
-    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4, life: 1,
   },
   high: {
     name: L('Yüksek', 'High'), ground: { ring: 1500, n: 2048, tn: 1536, bias: 0, taps: 3, mix: 0.4, mesh: 2.4 }, plants: 2, cut: 0.45,
     treeNear: 1300, treeThin: 2500, treeFade: [5500, 8500], settle: 10000, puffs: 5000, clouds: 1, models: 1, shadows: true, bloom: true,
-    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4,
+    lod: 1, sun: { map: 2048, reach: 1 }, aniso: 4, life: 2,
   },
   // Ultra (2026-12-23): yalnız bilgisayarda (dokunmatikte seçilemez). Aynı dosyalar, indirme büyümez; ağırlaşan yalnız çizim: daha
   // uzağa ağaç, köy, yakın model ve gölge, keskin gölge (4096) ve zemin (3072, 16× süzme), daha çok duman. 4K dokular sonra.
   ultra: {
     name: L('Ultra', 'Ultra'), ground: { ring: 1800, n: 3072, tn: 1536, bias: 0, taps: 4, mix: 0.35, mesh: 2.8 }, plants: 2, cut: 0.3,
     treeNear: 1800, treeThin: 3500, treeFade: [7500, 11500], settle: 13000, puffs: 8000, clouds: 1, models: 1, shadows: true, bloom: true,
-    lod: 1.6, sun: { map: 4096, reach: 1.5 }, aniso: 16,
+    lod: 1.6, sun: { map: 4096, reach: 1.5 }, aniso: 16, life: 2,
   },
 };
 

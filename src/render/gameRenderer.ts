@@ -7,6 +7,8 @@ import { FIRE_RADIUS } from '../sim/structures/fireStation';
 import { SHOPS } from '../sim/economy';
 import { fireVehicle } from './fireVehicles';
 import { Traffic } from './traffic';
+import { Birds } from './birds';
+import { Hearth } from './hearth';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
 import { detectProbabilityAt } from '../sim/structures/radar';
 import { RUNWAY_HALF, corridorMargin } from '../sim/structures/airbase';
@@ -400,6 +402,12 @@ export class GameRenderer {
   private fireViews = new Map<string, THREE.Mesh>();
   /** Yollardaki sivil araçlar (yalnız görüntü). */
   private traffic = new Traffic();
+  /** Küçük canlılık (2026-12-27; yalnız görüntü, updateLife): kuşlar ve baca dumanı; saati, kaç saniyedir durduğu, köy ve çiftlik modelleri. */
+  private readonly birds = new Birds(this.scene);
+  private readonly hearth = new Hearth(this.scene);
+  private lifeT = 0;
+  private lifeIdle = 0;
+  private readonly lifeRoots: THREE.Object3D[] = [];
   private corridorMat = new THREE.LineBasicMaterial({ color: 0x4a4857, transparent: true, opacity: 0.6 });
   private coverage: THREE.InstancedMesh | null = null;
   private coverageKey = '';
@@ -562,6 +570,9 @@ export class GameRenderer {
     this.festFx.setQuality(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
     this.snowfall.setQuality(settings.graphics.quality);
+    this.birds.setQuality(q.life);
+    this.hearth.setQuality(q.life);
+    this.atmosphere.setNightDetail(q.life);
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     this.shadows.setMap(q.sun.map);
     applyAniso(q.aniso);
@@ -829,6 +840,7 @@ export class GameRenderer {
     this.roadLayer.update(w, this.rig.distance);
     this.syncFire(w);
     this.traffic.update(w, simDt, this.rig.distance);
+    this.updateLife(w, simDt, realDt);
     this.syncAircraft(w, simDt, vis, ms, draw && !this.fixedBuffer);
     this.syncIcons(w);
     this.syncBombs(w, ms);
@@ -875,6 +887,23 @@ export class GameRenderer {
       this.renderer.render(this.scene, this.camera);
     }
     this.mist.show(false);
+  }
+
+  /** Kuşlar, baca dumanı, gece göğü. Kendi saatleri: oyun duruyorken durur, hızlandırmada gerçek hızda akar (kuşlar 4×'te vızıldamasın). */
+  private updateLife(w: World, simDt: number, realDt: number): void {
+    this.lifeIdle = simDt > 0 ? 0 : this.lifeIdle + realDt;
+    const dt = this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0;
+    const t = (this.lifeT += dt);
+    const px = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.rig.viewH;
+    const winter = winterOn();
+    this.lifeRoots.length = 0;
+    if (settings.map.scenery) {
+      this.farms.roots(this.lifeRoots);
+      this.decor.roots(this.lifeRoots);
+    }
+    this.hearth.update(t, this.camera, px, this.atmosphere.hour, winter, this.structViews.values(), this.lifeRoots, settings.map.effects);
+    this.birds.update(t, dt, this.camera, this.rig.distance, px, this.atmosphere.sunDir.y, winter, w, settings.map.scenery);
+    this.atmosphere.setNight(t, dt, w.time, winter);
   }
 
   /** Parlama ışığı çiziliyor mu: Yüksek ya da Ultra, ışık ayarı açık, cihaz destekliyor; video kaydında yok. */
@@ -2422,9 +2451,11 @@ export class GameRenderer {
           break;
         case 'groundExplosion':
           this.effects.groundExplosion(e.pos, e.size, vis);
+          this.birds.boom(e.pos);
           break;
         case 'crash':
           this.effects.crash(e.pos, vis);
+          this.birds.boom(e.pos);
           if (LOOKS) this.festiveBoom(e.spec, e.team, e.pos, undefined, true, vis);
           break;
         case 'flak':
