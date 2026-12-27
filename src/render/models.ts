@@ -1791,6 +1791,7 @@ const SKIN_KINDS = new Set([
   'f8u',
   // Almanya, 1957–1959 (2026-12-27)
   // (cl13)
+  'cl13',
   //
   // (f84fde)
 ]);
@@ -2040,6 +2041,7 @@ RICH_KINDS.add('b66');
 const RICH_MAX = 4;
 const rich = new Map<string, { tex: SkinTex | null; used: number }>();
 RICH_KINDS.add('f104');
+RICH_KINDS.add('cl13');
 
 /** Türün 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(kind: string): void {
@@ -2140,6 +2142,7 @@ const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
+FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -4388,6 +4391,8 @@ interface ModelDef {
   markIn?: number;
   /** Kanat armasının yeri ve yarıçapı [x, r] (m; yoksa yarı açıklığın %68'i ve veterden): çitle ya da kumandayla çakışınca verilir. */
   wingMark?: [number, number];
+  /** Kanat armasının z'si (yoksa o açıklıktaki veterin ortası). */
+  wingMarkZ?: number;
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
   finMarkY?: number;
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
@@ -17093,7 +17098,7 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
   const x = def.wingMark?.[0] ?? half * 0.68;
   const ch = probe.chord(x, bb.max.z, bb.min.z);
   if (ch) {
-    const z = (ch[0] + ch[1]) / 2;
+    const z = def.wingMarkZ ?? (ch[0] + ch[1]) / 2;
     const hit = probe.vertical(x, z, true);
     if (hit && hit.face) {
       const r = def.wingMark?.[1] ?? Math.min((ch[0] - ch[1]) * 0.36, half * 0.11);
@@ -18030,10 +18035,11 @@ function ornModel(): ModelDef {
   return {
     solids: [...ornBody(H), ...ornCanopy(H), ...ornWings(H), ...ornEmpennage(H), ...ornSmall(H)],
     props: [],
-    markZ: -2.18,
-    markY: -0.04,
+    markZ: -2.095,
+    markY: -0.06,
     markR: 0.4,
-    wingMark: [4.0, 0.46],
+    wingMark: [3.98, 0.46],
+    wingMarkZ: -1.035,
     wingMarkTurn: 0,
     finMarkY: 9,
     ownPitot: true,
