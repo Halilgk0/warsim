@@ -129,6 +129,8 @@ interface AircraftView {
   /** Yılbaşı görünümü (erken erişim, oyuncunun uçağında; festive.ts) ve takılı görünümün kimliği ('' yok). */
   fest?: FestiveView | null;
   festKey?: string;
+  /** Boya görünümüyle parçalanan uçağın kaplaması (kırık parçalar da o boyayla). */
+  coat?: ((m: THREE.Material) => THREE.Material) | null;
   /** Noel Baba'nın kızağı (sim/santa.ts; render/santa.ts) ve sim tozunun birikmiş kıvılcım payı. */
   santa?: SantaRig;
   sparkAcc?: number;
@@ -1921,7 +1923,7 @@ export class GameRenderer {
       if (v.model.disc) v.model.disc.visible = blur;
       // Ekranda küçük kalan uçakta küçük ayrıntılar çizilmez (gövde, pervane diski ve askılar kalır)
       const px = (v.model.radius * scale * pxPerM) / Math.max(1, this.camera.position.distanceTo(v.ip));
-      if (this.rich && px > RICH_PX && v.root.visible && v.skinReady) wantRich(ac.spec.model);
+      if (this.rich && px > RICH_PX && v.root.visible && v.skinReady) wantRich(ac.spec.model, v.fest?.paint?.name);
       const fine = v.fine ? px > finePx : px > finePx * 1.25;
       if (fine !== v.fine) {
         v.fine = fine;
@@ -2615,15 +2617,17 @@ export class GameRenderer {
     const spinOf = (part: WreckPart, k: number) => new THREE.Vector3(r(), r(), r()).normalize().multiplyScalar((part === 'body' ? 0.5 + Math.random() : 1.5 + 2.5 * Math.random()) * k);
     // Yükler ve uç tankları bağlı oldukları parçayla gider (gövdedekiler infilakta en son, kalanlar olarak)
     const load = (part: WreckPart) => (v ? tearStores(v.model, v.stores, part, fr.root) : []);
+    // Boya görünümündeki uçak kendi süslü boyasıyla parçalanır (süsler ve kar ise kalmaz)
+    const paint = (v && (v.fest?.paint?.of ?? v.coat)) || null;
     if (e.mode === 'explode') {
       for (const part of [...WRECK_PARTS].sort((a, b) => (a === 'body' ? 1 : 0) - (b === 'body' ? 1 : 0))) {
-        this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 6 + Math.random() * 12), spinOf(part, 1), part === 'body' ? 6 + Math.random() * 6 : 2 + Math.random() * 5, load(part));
+        this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 6 + Math.random() * 12), spinOf(part, 1), part === 'body' ? 6 + Math.random() * 6 : 2 + Math.random() * 5, load(part), paint);
       }
       return;
     }
     const part: WreckPart = e.mode === 'tail' ? 'tail' : e.side > 0 ? 'wingL' : 'wingR';
     if (v) this.breakView(v, part);
-    this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 3 + Math.random() * 4), spinOf(part, 1.3), e.fire ? 4 + Math.random() * 4 : 0, load(part));
+    this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 3 + Math.random() * 4), spinOf(part, 1.3), e.fire ? 4 + Math.random() * 4 : 0, load(part), paint);
   }
 
   /** Uçağın görüntüsünden bir parçayı çıkar: ana ağlar parçalara bölünür (ilk kırılmada), kopan parça ve eklemleri gizlenir. */
@@ -2631,11 +2635,12 @@ export class GameRenderer {
     if (v.broken?.has(lost)) return;
     const m = v.model;
     const fr = fractureModel(v.ac.spec.model, this.modelDetail);
-    // Yılbaşı süsleri parçalanan uçakta kalmaz (kar da: kırık parçalar kendi boyasıyla)
+    // Yılbaşı süsleri parçalanan uçakta kalmaz (kar da: kırık parçalar kendi boyasıyla); boya görünümü kalır
     if (v.fest) {
       const gone = new Set<THREE.Object3D>(v.fest.fine);
       m.fine = m.fine.filter((o) => !gone.has(o));
-      removeFestive(m, v.fest);
+      if (v.fest.paint) v.coat = v.fest.paint.of;
+      else removeFestive(m, v.fest);
       v.fest = null;
       v.festKey = '';
     }
@@ -2652,7 +2657,7 @@ export class GameRenderer {
         const g = new THREE.Group();
         for (const mm of pc.meshes) {
           if (mm.joint) continue;
-          const mesh = new THREE.Mesh(mm.geo, mm.mat);
+          const mesh = new THREE.Mesh(mm.geo, v.coat ? v.coat(mm.mat) : mm.mat);
           if (mm.fine) {
             mesh.visible = v.fine;
             m.fine.push(mesh);

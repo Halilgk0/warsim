@@ -2,6 +2,8 @@
 # zeytin yeşili burun üstü, siyah sırt levhaları, iki kırmızı halka, kırmızı uçlar ve flap dipleri, kuyrukta bayrak, bumerang, yıldızlar ve
 # çizgiler). Geometri, doku yerleşimi, bölgeler ve dikişler ABD'nin F-84F'iyle bir: 'uv' ve 'bolge' adımları ozel_f84f.py'den okunur (kendi
 # adımları doku.py'nin ADIM sırasıyla: dikis, son, parlaklik, golge). Metalin işlenişi ozel_f104.py ve ozel_f100.py'nin onaylanan reçetesi.
+# Süsler (kırmızı uçlar, halkalar, flap dipleri, ağız, göz, bumerang, yıldızlar, dümen çizgileri) yalnız DOKU_SUS=1 ile çizilir: o boya oyunda
+# ayrı bir görünümdür (skins.ts 'boya'); uçağın kendi boyası süssüzdür. İkisinin geometrisi, doku yerleşimi ve kabartması aynıdır.
 # Haçları gölgelendirici çizer (models.ts 'f84fde': markZ, wingMark). Yerler model ekseninde (m), çiftler [z, öteki]: yanda y, kanatta |x|.
 _yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ozel_f84f.py')
 if ADIM == 'uv' or ADIM == 'bolge':
@@ -84,6 +86,7 @@ if ADIM == 'dikis':
     del q_, w_, _c
 
 if ADIM == 'son':
+    SUS = 1.0 if os.environ.get('DOKU_SUS') == '1' else 0.0  # süslü boya mı
     P2, C2, E2 = down(PER), down(CEK), down(KEN)
     del PER, CEK, KEN
     ci2 = np.flatnonzero(cov2)
@@ -384,19 +387,19 @@ if ADIM == 'son':
 
     # ---- Kırmızılar: kanat ve kuyruk uçları, flap dipleri, gövde halkaları
     kir = KIRMIZI * (1 + 0.16 * (n_bu - 0.5) + 0.10 * (sur_ - 0.5))[:, None]
-    boyali(np.maximum(orta(4.97 - A) * kan, orta(2.03 - A) * yat), kir)
+    boyali(SUS * np.maximum(orta(4.97 - A) * kan, orta(2.03 - A) * yat), kir)
     fl_ = sekil_m('WU', ('c', [(-0.54, 1.457), (-0.18, 0.90), (-0.58, 0.895), (-0.62, 0.85), (-1.45, 0.85), (-1.9, 1.465)]))
     # Ön kenarı ayakla ve spoylerle aşınmış
     d_fl = Z - np.interp(A, [0.9, 1.457], [-0.18, -0.54])
-    boyali(fl_ * (1 - np.clip((n_to + 0.5 * n_or - 0.95 - 0.35 * np.clip(-d_fl / 0.05, 0, 1)) / 0.05, 0, 1)), kir)
+    boyali(SUS * fl_ * (1 - np.clip((n_to + 0.5 * n_or - 0.95 - 0.35 * np.clip(-d_fl / 0.05, 0, 1)) / 0.05, 0, 1)), kir)
     # Flap dibindeki levhada birkaç ince, kesik çizik
-    for p0_, p1_, k_ in (((-1.20, 1.01), (-1.525, 1.227), 0.6), ((-1.50, 1.245), (-1.55, 1.205), 0.5), ((-1.3625, 1.022), (-1.481, 0.985), 0.45), ((-1.3625, 1.195), (-1.725, 1.332), 0.4)):
+    for p0_, p1_, k_ in (((-1.20, 1.01), (-1.525, 1.227), 0.6), ((-1.50, 1.245), (-1.55, 1.205), 0.5), ((-1.3625, 1.022), (-1.481, 0.985), 0.45), ((-1.3625, 1.195), (-1.725, 1.332), 0.4)) if SUS else ():
         for ad_ in sf_yuz('WU'):
             j, d, _, ic_ = F[ad_].dogru(p0_, p1_, pay=0.03)
             i_ = F[ad_].i[j]
             bas(F[ad_], j, orta(np.abs(d) - 0.0024) * ic_ * np.clip((n_to[i_] - 0.36) / 0.16, 0, 1) * k_, lin(0xA9A49D))
-    serit('G', [(0.8, 1.35), (0.8, 0.088)], 0.05, KIRMIZI, 0.97)
-    serit('G', [(-1.4, 0.59), (-1.4, -0.12)], 0.05, KIRMIZI, 0.97)
+    serit('G', [(0.8, 1.35), (0.8, 0.088)], 0.05, KIRMIZI, 0.97 * SUS)
+    serit('G', [(-1.4, 0.59), (-1.4, -0.12)], 0.05, KIRMIZI, 0.97 * SUS)
     # Spoylerin menteşesi: deliklerin önünde açık renkli, boncuk boncuk
     d_sp = Z - np.interp(A, [p_[1] for p_ in SF_SPO], [p_[0] for p_ in SF_SPO])
     boya(orta(np.abs(d_sp + 0.042) * 0.84 - 0.0055) * kanU * orta(A - 2.62) * orta(0.90 - A) * (0.20 + 0.45 * np.clip(np.cos(2 * np.pi * A * 1.19 / 0.034), 0, 1)) * (1 - 0.8 * BOY), lin(0xBDB3A0)[None])
@@ -436,11 +439,11 @@ if ADIM == 'son':
     GOZL = dict(dis=[(4.414, 0.322), (4.418, 0.333), (4.426, 0.344), (4.436, 0.356), (4.45, 0.367), (4.466, 0.377), (4.483, 0.386), (4.502, 0.393), (4.522, 0.4), (4.541, 0.407), (4.561, 0.413), (4.583, 0.417), (4.606, 0.419), (4.628, 0.42), (4.65, 0.419), (4.672, 0.418), (4.692, 0.414), (4.711, 0.408), (4.728, 0.4), (4.741, 0.39), (4.752, 0.378), (4.762, 0.364), (4.769, 0.35), (4.773, 0.336), (4.776, 0.322), (4.776, 0.308), (4.774, 0.294), (4.768, 0.28), (4.759, 0.267), (4.747, 0.257), (4.733, 0.25), (4.718, 0.244), (4.7, 0.239), (4.681, 0.236), (4.661, 0.234), (4.639, 0.234), (4.617, 0.234), (4.594, 0.236), (4.572, 0.24), (4.55, 0.246), (4.528, 0.253), (4.508, 0.261), (4.489, 0.269), (4.472, 0.277), (4.456, 0.286), (4.44, 0.294), (4.428, 0.302), (4.419, 0.312)], iris=(4.647, 0.326), r=(0.056, 0.042), ust=[(4.651, 0.373), (4.668, 0.373), (4.679, 0.413), (4.661, 0.413)], alt=[(4.633, 0.278), (4.663, 0.278), (4.663, 0.239), (4.633, 0.239)], kal=0.013)
 
     # ---- Köpekbalığı ağzı: burnun iki yanında elle çizilmiş, dişler iki yanda farklı (sağda 11, solda 14); dudağın önünde kırmızı sürer
-    cerceve('Y', ('k', 4.09, 4.24, -0.545, -0.3, 0.07), 0.016, KIRMIZI, 0.95)  # ağzın köşesindeki kapağın eski kırmızı halkası altta görünür
+    cerceve('Y', ('k', 4.09, 4.24, -0.545, -0.3, 0.07), 0.016, KIRMIZI, 0.95 * SUS)  # ağzın köşesindeki kapağın eski kırmızı halkası altta görünür
     ns_ = np.sqrt(NX * NX + NZ2 * NZ2)
     y_du = Y + np.clip((Z - 5.40) / 0.06, 0, 1) * (Y < -0.2) * np.interp(A, [0.17, 0.315], [-0.014, 0.022])
     AGIZ = np.zeros(N_, np.float32)
-    for yn, ag_, on_, disler, goz in ((-1, AGIZR, [(5.46, -0.364), (5.66, -0.385)], DISR, GOZR), (1, AGIZL, [(5.5, -0.38), (5.66, -0.385)], DISL, GOZL)):
+    for yn, ag_, on_, disler, goz in ((-1, AGIZR, [(5.46, -0.364), (5.66, -0.385)], DISR, GOZR), (1, AGIZL, [(5.5, -0.38), (5.66, -0.385)], DISL, GOZL)) if SUS else ():
         a_ = SF(gov & (X * yn > 0) & ((np.abs(NX) > 0.2) | (Z > 5.36)), Z, y_du, ns_)
         j, sd, _, _ = a_.cokgen([p_ for p_ in ag_ if p_[0] < 5.45 or p_[1] > 0] + on_ + [(5.66, 0.19)])
         i = a_.i[j]
@@ -469,7 +472,7 @@ if ADIM == 'son':
         bb(a_, j, orta(np.abs(sd) - goz['kal'] / 2), SIYAH, 0.97)
     # Ağzın köşesindeki kapak: solda çevresi çıplak metal, sağda ince koyu aralık
     j, sd, _, _ = F['YL'].sekil(('k', 4.094, 4.236, -0.478, -0.362, 0.008))
-    m_ = orta(np.abs(sd + 0.005) - 0.005) * (0.35 + 0.65 * np.clip((n_or[F['YL'].i[j]] - 0.35) / 0.12, 0, 1))
+    m_ = orta(np.abs(sd + 0.005) - 0.005) * (0.35 + 0.65 * np.clip((n_or[F['YL'].i[j]] - 0.35) / 0.12, 0, 1)) * SUS
     bas(F['YL'], j, m_, lin(0x9B9891), 0.85)
     BOY[F['YL'].i[j]] *= 1 - 0.8 * m_
     cerceve('YR', ('k', 4.1, 4.23, -0.472, -0.368, 0.006), 0.005, YAZI, 0.55)
@@ -480,13 +483,13 @@ if ADIM == 'son':
                                ('YR', [(1203, 600), (1212, 596), (1218, 640), (1214, 682), (1205, 676)], 0.8, 0.006), ('YR', [(1205, 533), (1224, 538), (1222, 562), (1208, 556)], 0.7, 0.006),
                                ('YR', [(728, 698), (741, 700), (740, 716), (730, 714)], 0.7, 0.005), ('YR', [(582, 728), (592, 732), (594, 762), (584, 756)], 0.65, 0.005),
                                ('YL', [(724, 733), (736, 735), (734, 766), (726, 764)], 0.75, 0.005), ('YL', [(725, 779), (735, 780), (734, 792), (726, 790)], 0.6, 0.005),
-                               ('YL', [(795, 742), (804, 748), (803, 772), (796, 768)], 0.7, 0.005)):
+                               ('YL', [(795, 742), (804, 748), (803, 772), (796, 768)], 0.7, 0.005)) if SUS else ():
         j, sd, _, _ = F[ad_].cokgen(pz_(P_))
         i = F[ad_].i[j]
         m_ = orta(sd + 0.010 * (n_to[i] - 0.5) + 0.006 * (n_in[i] - 0.5), pay_) * gu_
         bas(F[ad_], j, m_, SOYUL[i])
         BOY[i] *= 1 - m_
-    for x0_, y0_, bx_, by_ in ((-0.26, -0.31, 0.019, 0.009), (-0.33, -0.075, 0.006, 0.006)):  # dudağın ön yüzünde iki döküntü
+    for x0_, y0_, bx_, by_ in ((-0.26, -0.31, 0.019, 0.009), (-0.33, -0.075, 0.006, 0.006)) if SUS else ():  # dudağın ön yüzünde iki döküntü
         m_ = orta((np.hypot((X - x0_) / bx_, (Y - y0_) / by_) - 1 + 0.9 * (n_to - 0.5)) * by_, 0.004) * (Z > 5.42) * (NZ2 > 0.3)
         boya(m_, SOYUL)
         BOY = BOY * (1 - m_)
@@ -502,11 +505,11 @@ if ADIM == 'son':
            (-6.173, 1.8996), (-6.139, 1.925), (-6.106, 1.9504), (-6.072, 1.9722), (-6.037, 1.994), (-6.003, 2.0147), (-5.97, 2.0289), (-5.936, 2.0418), (-5.918, 2.0477), (-5.901, 2.0436), (-5.895, 2.0389), (-5.901, 2.033), (-5.918, 2.0171),
            (-5.936, 2.0023), (-5.97, 1.9769), (-6.003, 1.951), (-6.037, 1.9244), (-6.072, 1.8973), (-6.106, 1.8701), (-6.139, 1.8465), (-6.173, 1.8223), (-6.208, 1.7999), (-6.233, 1.7875), (-6.25, 1.784), (-6.267, 1.7864), (-6.292, 1.7934),
            (-6.327, 1.8135), (-6.361, 1.8294), (-6.394, 1.8524), (-6.428, 1.8707), (-6.463, 1.8926), (-6.497, 1.9138), (-6.53, 1.9268), (-6.564, 1.9504), (-6.582, 1.9681), (-6.603, 1.9976), (-6.59, 2.0188)]
-    doldur('F', ('c', BUM), KIRMIZI, 0.98)
-    for z0_, y0_ in ((-7.067, 2.437), (-6.80, 2.379), (-6.757, 2.250), (-6.956, 2.19), (-6.675, 2.124), (-6.801, 1.965), (-6.602, 1.762)):
+    doldur('F', ('c', BUM), KIRMIZI, 0.98 * SUS)
+    for z0_, y0_ in ((-7.067, 2.437), (-6.80, 2.379), (-6.757, 2.250), (-6.956, 2.19), (-6.675, 2.124), (-6.801, 1.965), (-6.602, 1.762)) if SUS else ():
         doldur('F', ('c', [(z0_ + 0.0735 * (1 if n_ % 2 == 0 else 0.4) * math.cos(math.radians(90 + 36 * n_)), y0_ + 0.0735 * (1 if n_ % 2 == 0 else 0.4) * math.sin(math.radians(90 + 36 * n_))) for n_ in range(10)]), KIRMIZI, 0.98)
     dum = dik * orta(Z - np.interp(Y, [0.468, 1.1, 2.55], [-5.572, -5.96, -6.727]))  # dümen
-    dum = np.maximum(dum, gov * (A < 0.1) * (Y > 0.41) * (Z < -5.6))  # altındaki sabit kama
+    dum = np.maximum(dum, gov * (A < 0.1) * (Y > 0.41) * (Z < -5.6)) * SUS  # altındaki sabit kama
     s_ = 4.3055 - (Y - 0.42 * Z)
     q_ = np.mod(s_, 0.142)
     ciz = orta(np.maximum(-q_, q_ - 0.0758) * 0.922) + orta((0.142 - q_) * 0.922) * (s_ > -0.03)
@@ -569,9 +572,9 @@ if ADIM == 'son':
             yo_ = float(F[ad_].v[j].min() + F[ad_].v[j].max()) / 2
             for k_ in range(n_):
                 satir(ad_, z0_ + 0.02 * (k_ % 2), z1_ - 0.015 * (k_ == n_ - 1), yo_ + 0.027 * ((n_ - 1) / 2 - k_), 0.017, YAZI, 90 + k_, 0.9)
-    # Kanat üstü: sol kökte elle çizilmiş kırmızı işaret, uçlarda küçük yazılar
+    # Kanat üstü: sol kökte elle çizilmiş kırmızı işaret (süs), uçlarda küçük yazılar
     sol_ = F['WU']
-    sl_ = X[sol_.i] > 0
+    sl_ = (X[sol_.i] > 0) * SUS
     el_ = [(0.49, 1.455), (0.47, 1.52), (0.44, 1.58), (0.44, 1.655), (0.47, 1.73), (0.49, 1.79), (0.32, 1.79), (0.22, 1.755), (0.07, 1.745), (0.07, 1.475), (0.2, 1.48), (0.34, 1.455)]
     j, sd, _, _ = sol_.sekil(('c', el_))
     bb(sol_, j, orta(np.abs(sd) - 0.009) * sl_[j], KIRMIZI, 0.95)

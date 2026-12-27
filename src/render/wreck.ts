@@ -48,16 +48,16 @@ export class Wrecks {
   /**
    * Parçayı uçağın o anki yerinde ve yönünde çıkar. pos/quat: uçağın çizilen konumu ve yönü; scale: modelin o anki
    * büyütmesi (uzaktan bakışta modeller büyütülür); vel ve spin dünya ekseninde. extra: parçayla giden yükler (models.ts
-   * tearStores; model ekseninde).
+   * tearStores; model ekseninde). paint: boya görünümünün kaplaması (festive.ts; yoksa uçağın kendi boyası).
    */
-  spawn(kind: string, detail: number, part: WreckPart, pos: THREE.Vector3, quat: THREE.Quaternion, scale: number, vel: THREE.Vector3, spin: THREE.Vector3, burn: number, extra: THREE.Object3D[] = []): void {
+  spawn(kind: string, detail: number, part: WreckPart, pos: THREE.Vector3, quat: THREE.Quaternion, scale: number, vel: THREE.Vector3, spin: THREE.Vector3, burn: number, extra: THREE.Object3D[] = [], paint: ((m: THREE.Material) => THREE.Material) | null = null): void {
     const piece = fractureModel(kind, detail).parts[part];
     if (!piece) return;
     if (this.list.length >= MAX) this.drop(0);
     const outer = new THREE.Group();
     const inner = new THREE.Group();
     inner.position.copy(piece.center).negate();
-    for (const m of piece.meshes) inner.add(new THREE.Mesh(m.geo, m.mat));
+    for (const m of piece.meshes) inner.add(new THREE.Mesh(m.geo, paint ? paint(m.mat) : m.mat));
     for (const o of extra) inner.add(o);
     outer.add(inner);
     outer.position.copy(piece.center).multiplyScalar(scale).applyQuaternion(quat).add(pos);

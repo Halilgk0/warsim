@@ -102,6 +102,8 @@ export interface Livery {
   highSides?: boolean;
   /** Burun üstünde parlama önleyici bant ya da renkli burun. `low`: yalnız kodla boyanan modelde (dokulu burun çıplak metal kalır). */
   nose?: { color: number; len: number; top?: boolean; low?: boolean };
+  /** Sade modelde (Düşük) gölgelendiriciyle çizilen süslü boya (skin.ts skPaint): 1 kızıl diş, 2 yaban arısı. */
+  paint?: 1 | 2;
   /** Üç tonlu ABD Donanması düzeni: üst, yan, alt ayrı. */
   sides?: number;
   /** Yapı malzemesi (doku): varsayılan metal. */
@@ -193,8 +195,9 @@ export const LIVERIES: Record<string, Livery> = {
   f9f: gloss(0x2c3e4d),
   // F-84F: hava kuvvetlerinin 1960'lardaki açık gri boyası (FS 16473); silah levhaları ve hava girişi dudağı dokuda çıplak metal
   f84f: gloss(0xb3b9b2),
-  // Batı Almanya'nın F-84F'i ve Sabre Mk.6'sı: çıplak metal; süslemeler Blender boyasında
-  f84fde: metal({ nose: { color: 0xb02622, len: 0.4, low: true } }),
+  // Batı Almanya'nın F-84F'i ve Sabre Mk.6'sı: çıplak metal; F-84F'in burun üstünde zeytin yeşili parlama önleyici (Sabre'ınki modelde).
+  // Süslü boyaları ayrı görünüm (PAINT_LIVERIES; Blender boyasında ayrı doku)
+  f84fde: metal({ nose: { color: 0x777053, len: 2.05, top: true, low: true } }),
   cl13: metal(),
   // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz
   a4: { top: [0xb9b4a5], under: 0xdddacf, finish: 'gloss' },
@@ -322,6 +325,11 @@ MODEL_NATION.f104 = 'us47';
 // Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
 // yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2).
 Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2' } satisfies Record<string, Nation>);
+/** Boya görünümlerinin (skins.ts 'boya') sade modeldeki boyası, "<model>-<boya>" adıyla. Ayrıntılı modelde Blender dokusu (models.ts paintMaterial). */
+export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
+  'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },
+  'cl13-yabanarisi': { ...LIVERIES.cl13, paint: 2 },
+};
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
     case 'Birleşik Krallık': return 'uk';

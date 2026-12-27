@@ -83,6 +83,73 @@ const PARS = /* glsl */ `
   uniform vec4 skFl;
   uniform vec3 skFc;
   #endif
+  #ifndef SKIN_DETAIL
+  /** Sade modelde süslü boya (liveries.ts paint): 0 yok, 1 kızıl diş, 2 yaban arısı */
+  uniform float skPaint;
+  // Renk (rgb) ve payı (a): tabanı skP.z = zb'de y0..y1, ucu (za, ya)'da olan üçgen diş; kenarı beyaz
+  float skTooth( vec2 q, float zb, float y0, float y1, float za, float ya, float e ) {
+    float t = ( q.x - za ) / ( zb - za );
+    return min( t * abs( zb - za ), 0.5 * ( y1 - y0 ) * t - abs( q.y - mix( ya, 0.5 * ( y0 + y1 ), t ) ) - e );
+  }
+  vec3 skPainted( vec3 c, vec3 n, vec3 p ) {
+    float ax = abs( p.x );
+    vec3 white = vec3( 0.68, 0.66, 0.6 );
+    bool fin = ax < 0.2 && n.y < 0.75;
+    if ( skPaint < 1.5 ) {
+      // Kızıl diş (Batı Alman F-84F'i): köpekbalığı ağzı, göz, halkalar, uçlar, flap dipleri, dümen çizgileri. Yerler ozel_f84fde.py'den
+      vec3 red = vec3( 0.42, 0.024, 0.022 );
+      if ( p.z > 4.05 && ax > 0.02 ) {
+        float k = clamp( ( p.z - 4.1 ) / 1.36, 0.0, 1.0 );
+        float top = mix( -0.31, 0.215, sqrt( k ) * 0.55 + k * 0.45 );
+        float low = mix( -0.5, -0.37, k );
+        if ( p.y < top && p.y > low ) {
+          c = red;
+          // Dişler üstten ve alttan, burna doğru iri; dudakta yok
+          float tw = mix( 0.13, 0.2, k );
+          float s = abs( fract( p.z / tw ) - 0.5 ) * 2.0;
+          float len = ( top - low ) * 0.42;
+          if ( p.z < 5.44 && ( top - p.y < len * ( 1.0 - s ) || p.y - low < len * ( 1.0 - abs( fract( p.z / tw + 0.5 ) - 0.5 ) * 2.0 ) ) ) c = white;
+        }
+        float eye = length( ( p.zy - vec2( 4.62, 0.36 ) ) * vec2( 0.5, 1.0 ) );
+        if ( n.y < 0.9 && eye < 0.062 ) c = eye < 0.022 ? vec3( 0.03 ) : white;
+      }
+      if ( abs( p.z - 0.8 ) < 0.03 && ax < 0.75 && p.y > 0.088 ) c = red;
+      if ( abs( p.z + 1.4 ) < 0.03 && ax < 0.75 && p.y > -0.12 && p.y < 0.59 ) c = red;
+      if ( ax > 4.97 || ( p.z < -5.2 && ax > 2.03 ) ) c = red;
+      if ( n.y > 0.5 && ax > 0.85 && ax < 1.46 && p.z > -1.9 && p.z < -0.36 - 0.3 * ( ax - 0.9 ) ) c = red;
+      if ( fin && p.y > 0.45 && p.z < -5.5 ) {
+        float s = 4.3055 - ( p.y - 0.42 * p.z );
+        if ( p.z < -5.572 - 0.55 * ( p.y - 0.468 ) && s > 0.0 && s < 1.56 && mod( s, 0.142 ) < 0.0758 ) c = red;
+        // Yıldızların yerine küçük üçgenler
+        vec2 q = vec2( p.z + 6.35 + 0.42 * ( p.y - 1.76 ) * 1.45, mod( p.y, 0.17 ) - 0.085 );
+        if ( p.y > 1.74 && p.y < 2.46 && abs( q.x ) + abs( q.y ) < 0.062 ) c = red;
+      }
+    } else {
+      // Yaban arısı (CL-13): sarı burun halkası, beyaz kenarlı kara dişler, kuyruğun önü sarı, ardında beş diş. Yerler ozel_cl13.py'den
+      vec3 yellow = vec3( 0.83, 0.46, 0.012 );
+      vec3 black = vec3( 0.017 );
+      if ( p.z > 3.5 && ax > 0.02 ) {
+        vec2 q = p.zy;
+        float d = max( max( skTooth( q, 4.716, 0.0575, 0.404, 3.616, 0.2785, 0.0 ), skTooth( q, 4.716, -0.3085, 0.0805, 3.545, -0.232, 0.0 ) ),
+          skTooth( q, 4.716, -0.70, -0.2995, 3.56, -0.6225, 0.0 ) );
+        if ( d > 0.0 ) c = d > 0.031 ? black : white;
+        if ( p.z > 4.69 ) c = p.z > 4.715 ? yellow : white;
+      }
+      // Kuyruk: önü ve dibindeki dolgu sarı; ardında dibi yamuk, ucu üst köşesinde beş diş, dişlerin ardı koyu metal
+      if ( ax < 0.13 && p.y > 0.45 && p.y < 2.26 && p.z < -3.655 && n.y < 0.9 ) {
+        float r = ( 2.24 - p.y ) / 0.348;
+        float kn = -5.353 + 0.70 * ( 2.24 - p.y );
+        if ( p.z > min( kn, -4.15 ) ) c = p.z > kn || p.z > -4.15 ? yellow : c;
+        else {
+          float t = ( kn - p.z ) / ( 0.737 + 0.13 * floor( r ) );
+          float d = 0.92 * ( 1.0 - t ) - fract( r );
+          c = d > 0.05 ? black : ( d > -0.05 || p.z > kn - 0.03 ? white : c * 0.42 );
+        }
+      }
+    }
+    return c;
+  }
+  #endif
 
   float skHash3( vec3 c ) { return fract( sin( dot( c, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
   float skNoise( vec3 p ) {
@@ -365,6 +432,9 @@ const COLOR = /* glsl */ `
       c = skNose;
       skNoseHit = 1.0;
     }
+    #ifndef SKIN_DETAIL
+    if ( skPaint > 0.5 ) c = skPainted( c, skN, skP );
+    #endif
 
     // Malzeme: arka gövde ayrı kaplama olabilir (Hurricane kumaş, Il-2 ahşap)
     float mat = skC.x;
@@ -871,6 +941,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     skMarkT: { value: vec4s(marks.map((s) => new THREE.Vector4(s.t.x, s.t.y, s.t.z, 0)), MAX_MARKS) },
     skNat: { value: new THREE.Vector2(info.nation ? NATION_ID[info.nation] : 0, marks.length) },
     skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },
+    skPaint: { value: lv.paint ?? 0 },
   };
   const fine = { skF: { value: new THREE.Vector3(0.25, 0, 1) }, skFr: { value: 0 } };
   m.userData.skin = u;

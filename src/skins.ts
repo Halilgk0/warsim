@@ -18,6 +18,11 @@
 //   - Noel Baba'nın kızağı (efsanevi): yalnız büyük bombardıman uçaklarında (kanat açıklığı 24 m ve üstü); sırtta kızıl-altın
 //     kızak, hediye çuvalı, fenerler, çanlar; hücum kenarında sıcak ışıklar. Uçağın altına bir şey konmaz (park, kalkış, bomba
 //     bölmesi, taretler serbest). Düşerken patlamasından hediyeler ve altın yıldız tozu saçılır.
+// Boya görünümleri (2026-12-27, kullanıcı isteği: "bunlar birer skin olsunlar"; sıradışı): uçağın kendi boyası süssüz, süslü boyası ayrı bir
+// görünüm. Süs, ışık ve kar yok; yalnız kaplamanın dokusu değişir (models.ts paintMaterial, dosyası <tür>-<paint>), yılbaşıyla ilgisi yok:
+//   - Kızıl diş (Batı Alman F-84F'i): köpekbalığı ağzı ve göz, kırmızı halkalar, uçlar ve kuyruk çizgileri.
+//   - Yaban arısı (CL-13 Sabre): sarı burun ve kuyruk önü, beyaz kenarlı kara dişler.
+// Yalnız kendi uçağında bulunur (`PAINT`).
 
 import { SPEC_LIST, type AircraftSpec } from './sim/aircraft/specs';
 import { aircraftNode } from './sim/tech';
@@ -25,7 +30,7 @@ import { L } from './i18n';
 import { LOOK_RARITY, LOOK_TABLE, RARITIES, lookKey, type Rarity } from './net/looks';
 
 export { RARITIES, type Rarity };
-export type SkinType = 'kiragi' | 'kurdele' | 'kar' | 'isik' | 'sus' | 'gece' | 'geyik' | 'kizak';
+export type SkinType = 'kiragi' | 'kurdele' | 'kar' | 'isik' | 'sus' | 'gece' | 'geyik' | 'kizak' | 'boya';
 
 export interface SkinDef {
   id: string;
@@ -42,6 +47,8 @@ export interface SkinDef {
   tinsel: number;
   /** Kurdele rengi ve kenar şeridi (yalnız kurdelede). */
   ribbon?: [number, number];
+  /** Boya görünümünde boyanın dosya eki (models.ts paintMaterial); öbürlerinde yok. */
+  paint?: string;
 }
 
 /** Basamakların adı, sırası ve rengi (kartta ve künyede). */
@@ -95,6 +102,18 @@ const DEFS: Record<string, Omit<SkinDef, 'rarity'>> = {
     id: 'kar', type: 'kar', name: L('Karlı sabah', 'Snowy morning'), variant: L('Kar ve buz', 'Snow and ice'),
     desc: KAR_DESC, bulbs: [], balls: [], tinsel: 0,
   },
+  'boya-kizildis': {
+    id: 'boya-kizildis', type: 'boya', paint: 'kizildis', name: L('Kızıl diş', 'Red fang'), variant: L('Köpekbalığı ağzı', 'Shark mouth'),
+    desc: L('Burnunda iri dişli kırmızı bir köpekbalığı ağzı ve mavi gözler; gövdesinde iki kırmızı halka, kanat ve kuyruk uçları kırmızı, dikey kuyruğunda yıldızlar, bir kuş ve çizgiler.',
+      'A red shark mouth full of teeth and blue eyes on the nose; two red bands round the fuselage, red wing and tail tips, and stars, a bird and stripes on the fin.'),
+    bulbs: [], balls: [], tinsel: 0,
+  },
+  'boya-yabanarisi': {
+    id: 'boya-yabanarisi', type: 'boya', paint: 'yabanarisi', name: L('Yaban arısı', 'Wasp'), variant: L('Sarı ve siyah', 'Yellow and black'),
+    desc: L('Hava girişinin çevresinde sarı halka, arkasına uzanan beyaz kenarlı kara dişler; dikey kuyruğun önü sarı, ardında aynı dişler sıralanıyor.',
+      'A yellow ring round the intake with white-edged black teeth sweeping back from it; the fin has a yellow leading edge with the same teeth lined up behind it.'),
+    bulbs: [], balls: [], tinsel: 0,
+  },
   'isik-renkli': {
     id: 'isik-renkli', type: 'isik', name: L('Işık zinciri', 'String lights'), variant: L('Renkli', 'Multicolour'),
     desc: ISIK_DESC, bulbs: MULTI, balls: [], tinsel: 0,
@@ -145,6 +164,9 @@ const REINDEER = new Set([
   'a6m5', 'f86f40', 'kikka',
 ]);
 
+/** Boya görünümü olan uçaklar: kendi boyası süssüz, süslüsü burada (dokusu yalnız o uçak için pişmiş). */
+const PAINT: Readonly<Record<string, string>> = { f84fde: 'boya-kizildis', cl13: 'boya-yabanarisi' };
+
 /** Noel Baba'nın kızağını taşıyabilecek büyük bombardıman uçağı (kanat açıklığı 24 m ve üstü). */
 export function sleighFits(spec: AircraftSpec): boolean {
   return spec.role === 'bomber' && spec.span >= 24;
@@ -186,7 +208,7 @@ export function ruleLooks(spec: AircraftSpec): string[] {
   else if (spec.role === 'bomber' || spec.engine.count >= 2) high = r < 0.25 ? 'gece' : r < 0.75 ? sus : isik;
   else if (spec.role === 'attacker' || spec.role === 'diveBomber') high = r < 0.22 ? 'gece' : r < 0.72 ? sus : isik;
   else high = r < 0.2 ? 'gece' : r < 0.48 ? sus : isik;
-  return [low, high, ...(REINDEER.has(spec.id) ? ['geyik'] : []), ...(sleighFits(spec) ? ['kizak'] : [])];
+  return [low, ...(PAINT[spec.id] ? [PAINT[spec.id]] : []), high, ...(REINDEER.has(spec.id) ? ['geyik'] : []), ...(sleighFits(spec) ? ['kizak'] : [])];
 }
 
 /** Araştırma ağacındaki uçurulabilen uçaklar (görünümü olanlar). */
@@ -197,9 +219,9 @@ export function skinPlanes(): AircraftSpec[] {
   });
 }
 
-/** Görünümün kaç uçakta bulunduğu (türüne göre; nadirlik değeri olarak kartta). */
-export function skinCount(type: SkinType): number {
-  return SPEC_LIST.filter((s) => s.playable && skinsFor(s).some((k) => k.type === type)).length;
+/** Görünümün kaç uçakta bulunduğu (türüne göre, boya görünümünde kendisi; nadirlik değeri olarak kartta). */
+export function skinCount(skin: SkinDef): number {
+  return SPEC_LIST.filter((s) => s.playable && skinsFor(s).some((k) => (skin.paint ? k.id === skin.id : k.type === skin.type))).length;
 }
 
 // ------------------------------------------------------------------ sahiplik ve seçimler
@@ -226,7 +248,7 @@ export function ownsSkin(specId: string, skinId: string): boolean {
   return owned.has(lookKey(specId, skinId));
 }
 
-/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki, kiminde üç). */
+/** Sahip olunan görünüm sayısı ve bütün görünümlerin sayısı (uçak başına iki ya da üç). */
 export function collection(): { have: number; total: number } {
   const planes = skinPlanes();
   let have = 0;

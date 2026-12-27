@@ -11,7 +11,7 @@ import { missileSpot, type Hardpoint, type StoreDef } from '../sim/aircraft/stor
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { NozzleRig, staticNozzle } from './nozzle';
-import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, nationOf, type MarkSpot, type Nation } from './liveries';
+import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
 import { missileGeometry, missileRackGeometry, pylonSpan, slipperTank, storeGeometry, type Mount, type StoreColors } from './storeModels';
@@ -2046,11 +2046,12 @@ const rich = new Map<string, { tex: SkinTex | null; used: number }>();
 RICH_KINDS.add('f104');
 RICH_KINDS.add('cl13');
 
-/** Türün 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
-export function wantRich(kind: string): void {
-  kind = skinOf(kind);
-  const sk = glbSkin.get(kind);
-  if (!sk || !RICH_KINDS.has(kind)) return;
+/** Türün (boya görünümü takılıysa o boyanın) 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
+export function wantRich(model: string, paint?: string): void {
+  const plane = skinOf(model);
+  const kind = paint ? `${plane}-${paint}` : plane;
+  const sk = skinSet(kind);
+  if (!sk || !RICH_KINDS.has(plane)) return;
   const now = performance.now();
   const old = rich.get(kind);
   if (old) {
@@ -2059,7 +2060,7 @@ export function wantRich(kind: string): void {
   }
   const e: { tex: SkinTex | null; used: number } = { tex: null, used: now };
   rich.set(kind, e);
-  const load = (f: string, srgb: boolean) => bakedTexture(`ucak4k/${kind}_${f}.webp`, srgb, false, 16);
+  const load = (f: string, srgb: boolean) => bakedTexture(`ucak4k/${f === 'normal' ? plane : kind}_${f}.webp`, srgb, false, 16);
   void Promise.all([load('albedo', true), load('normal', false), load('aos', false)]).then(([albedo, normal, aos]) => {
     const tex = { albedo, normal, aos };
     // Bu sırada kalite düşürüldü
@@ -2083,10 +2084,13 @@ function dropRich(kind: string): void {
   const r = rich.get(kind);
   rich.delete(kind);
   if (!r?.tex) return;
-  const sk = glbSkin.get(kind);
+  const sk = skinSet(kind);
   if (sk) wearTex(sk, sk.base);
   dropTex(r.tex);
 }
+
+/** Türün ("f84fde") ya da boya görünümünün ("f84fde-kizildis") yüklenmiş dokuları. */
+const skinSet = (key: string): Skin | undefined => glbSkin.get(key) ?? paintSkins.get(key);
 
 function wearTex(sk: Skin, t: SkinTex): void {
   Object.assign(sk, t);
@@ -2143,14 +2147,11 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
 FINE_SKIN.f84fde = [0.17, 5.22, 0.8];
-/** Çıplak metalde büyük kırmızı bezemesi olanlar: uzak keskinleştirme renk sınırında söner (skin.ts skFr). */
-const TRIM_SKIN = new Set(['f84fde']);
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 FINE_SKIN.il28 = [0.2045, 7.085, 0.8];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
-TRIM_SKIN.add('cl13');
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -2200,7 +2201,6 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(skinOf(kind)) : undefined;
-  if (sk && TRIM_SKIN.has(skinOf(kind))) (m.userData.skinTrim as { value: number }).value = 1;
   if (sk) return bakedPaint(m, sk, FINE_SKIN[skinOf(kind)]);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
@@ -2209,6 +2209,63 @@ function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): TH
   m.defines = { ...m.defines, SKIN_BAKED: '' };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}-baked`;
+  return m;
+}
+
+/**
+ * Boya görünümleri (2026-12-27; skins.ts 'boya'): uçağın geometrisi, kabartması, armaları ve isleri aynı, yalnız boyası başka. Dosyaları
+ * public/ucak/<tür>-<boya>_albedo.webp ve _aos.webp (tools/blender ozel_<tür>.py, DOKU_SUS=1), masaüstü uygulamasının Ultra'sı için ucak4k'da
+ * aynı adlarla; normal haritası uçağın kendi dosyası. İlk istenince yüklenir, inene dek uçak kendi boyasıyla. Sade modelde (Düşük) ve uçağın
+ * Blender dokusu inmeden kodla boyanır (liveries.ts PAINT_LIVERIES).
+ */
+const paintSkins = new Map<string, Skin>();
+const paintLoads = new Map<string, Promise<void>>();
+const paintMats = new Map<string, THREE.MeshPhongMaterial>();
+
+/** Boyanın dokuya girmeyen küçük parçası (F-84F'in dümen dibindeki kırmızı kama); model kurulurken konur, yalnız ayrıntılıda. */
+const paintTrims = new Map<string, Geo>();
+export const paintTrim = (model: string, paint: string): THREE.BufferGeometry | null => paintTrims.get(`${model}-${paint}`) ?? null;
+
+/** Boyanın dokuları hazır mı; değilse yüklemeyi başlatır (inince skinStamp artar). */
+export function requestPaint(model: string, paint: string): boolean {
+  const kind = skinOf(model);
+  const key = `${kind}-${paint}`;
+  if (paintSkins.has(key)) return true;
+  if (!paintLoads.has(key)) paintLoads.set(key, loadPaint(kind, key).catch((e) => console.warn('uçak boyası', key, e)));
+  return false;
+}
+
+/** Boyanın dokuları inene dek bekle (vitrinler, görsel araçları). */
+export async function ensurePaint(model: string, paint: string): Promise<void> {
+  if (!requestPaint(model, paint)) await paintLoads.get(`${skinOf(model)}-${paint}`);
+}
+
+async function loadPaint(kind: string, key: string): Promise<void> {
+  const [, albedo, aos] = await Promise.all([ensureSkin(kind), skinTexture(`${key}_albedo.webp`, true), skinTexture(`${key}_aos.webp`, false)]);
+  const sk = glbSkin.get(kind);
+  if (!sk) return;
+  const base = { albedo, normal: sk.base.normal, aos };
+  paintSkins.set(key, { ...base, geos: sk.geos, base, mats: [] });
+  skinVersion++;
+}
+
+/** Uçağın bu boyadaki kaplaması. Dokusu daha inmediyse null: uçak kendi boyasıyla kalır (yükleme başlar). */
+export function paintMaterial(model: string, paint: string, detail: number): THREE.Material | null {
+  const kind = skinOf(model);
+  const baked = detail > 0 && glbSkin.has(kind);
+  if (baked && !requestPaint(model, paint)) return null;
+  const id = `${model}-${paint}|${detail}|${baked ? 1 : 0}`;
+  let m = paintMats.get(id);
+  if (!m) {
+    const { info } = cached(model, detail);
+    m = markSkin(skinMaterial({ ...info, livery: PAINT_LIVERIES[`${model}-${paint}`] ?? info.livery }, detail));
+    if (baked) {
+      // Çıplak metalde büyük renkli bezeme: uzak keskinleştirme renk sınırında söner (skin.ts skFr)
+      (m.userData.skinTrim as { value: number }).value = 1;
+      bakedPaint(m, paintSkins.get(`${kind}-${paint}`)!, FINE_SKIN[kind]);
+    }
+    paintMats.set(id, m);
+  }
   return m;
 }
 
@@ -16831,6 +16888,8 @@ interface CachedModel {
   propTip: number | null;
   /** Kaplama malzemesi (boya, doku, armalar; model başına). */
   skin: THREE.Material;
+  /** Kaplamanın tarifi: boya görünümü aynı armalar ve islerle başka boya kurar (paintMaterial). */
+  info: SkinInfo;
   gear: Geo | null;
   props: PropDef[];
   emitters: THREE.Vector3[];
@@ -17148,7 +17207,6 @@ const ORN_SILL: [number, number][] = [[-4.3, 0.2], [-3.87, 0.24], [-3.4, 0.3], [
 const ORN_PIT: [number, number] = [3.4, 1.05];
 
 /** Düşük kalitede (dokusuz) boyanın sarısı ve karası; ayrıntılı modelde boya dokuda. */
-const ORN_YELLOW = 0xe9b21c;
 const ORN_BLACK = 0x191a1c;
 
 /** Kuyruk borusunun ağzı hafif eğik kesik: üstü altından geride. */
@@ -17311,9 +17369,7 @@ function ornBody(H: OrnHull): Geo[] {
   };
   const guns = DETAIL ? ORN_GUNS.map((g) => ornGun(H, g, qs.map(zOf), n, at)) : [];
   const out: Geo[] = guns.flatMap((g) => g.geo.flatMap(ornBoth));
-  // Düşükte doku yok: burun halkası (ilk üç sıra) sarı ayrı parça
-  const nr = DETAIL ? 0 : 3;
-  const shell = cruGrid(qs.length - 1 - nr, n, (i, j) => at(i + nr, j), (i, j) => hole(i, j) || guns.some((g) => i >= g.i[0] && i < g.i[1] && j >= g.j[0] && j < g.j[1]));
+  const shell = cruGrid(qs.length - 1, n, at, (i, j) => hole(i, j) || guns.some((g) => i >= g.i[0] && i < g.i[1] && j >= g.j[0] && j < g.j[1]));
   // Dudağın içi: ağız çizgisinden boğaza çeyrek yay
   const throat = (a: number): V3 => {
     const y = -0.133 + 0.294 * spow(Math.sin(a), 0.96);
@@ -17330,10 +17386,9 @@ function ornBody(H: OrnHull): Geo[] {
     if (i === 0) return [...H.lip(a), ...H.lipNormal(a)];
     return cruAt(inner, i / ni, a, [-Math.cos(a), -Math.sin(a), 0.2], 1e-3, 1e-3);
   });
-  if (DETAIL) out.push(...ornBoth(shell), ...ornBoth(lip));
-  else {
-    // Camın önü ve silahların çevresi siyah
-    out.push(...ornBoth(shell), ...ornBoth(cruTint(cruGrid(nr, n, at), ORN_YELLOW, 0.4)), ...ornBoth(cruTint(lip, ORN_YELLOW, 0.4)));
+  out.push(...ornBoth(shell), ...ornBoth(lip));
+  if (!DETAIL) {
+    // Düşükte doku yok: camın önü siyah
     const black = (rows: [number, number, number][], m: number) => ornBoth(hunTint(hunPlate(H, rows.map(([z, y0, y1]) => [z, H.angAt(z, y0), y1 > 9 ? ORN_HALF : H.angAt(z, y1)]), 0.012, 0.004, m), ORN_BLACK, 0.25));
     // Arka gövdenin kızıl halkası: haçın kolunun altından geçer, orada kesilir
     for (const [a0, a1] of [[-ORN_HALF, H.angAt(-2.39, -0.23)], [H.angAt(-2.39, 0.11), ORN_HALF]]) {
@@ -17341,7 +17396,6 @@ function ornBody(H: OrnHull): Geo[] {
       out.push(...ornBoth(hunTint(new HunMesh().grid(ring, (p) => ornP(p.x, p.y - H.at(p.z)[4], 0)).geo(1.2), 0xb82b27, 0.3)));
     }
     out.push(...black([[4.78, 0.45, 99], [4.62, 0.37, 99], [4.28, 0.375, 99], [3.8, 0.385, 99], [3.2, 0.39, 99], [2.86, 0.385, 99]], 5));
-    for (const [y0, y1, yt, b] of [[0.05, 0.37, 0.278, 0], [-0.33, 0.03, -0.222, 0], [-0.555, -0.35, -0.61, 0.045]]) out.push(...black([0, 0.35, 0.7, 1].map((t) => [4.6 - 1.01 * t, y0 + (yt - 0.006 - y0) * t - b * Math.sin(Math.PI * t), y1 + (yt + 0.006 - y1) * t]), 3));
   }
   // Hava kanalı: boğazdan geriye kararır, kokpitin altına iner
   const nd = DETAIL ? 7 : 2;
@@ -17888,42 +17942,14 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const YS = N([0.42, 0.6, 0.713, 0.75, 0.8, 0.87, 0.96, 1.08, 1.3, 1.55, 1.8, 2.05, 2.3, 2.5, Y1], [0.42, 0.75, 0.95, 1.7, 2.26, Y1]);
   const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
   const col = (p: [Geo[], Geo[]], color = 0x6b6e70) => [...p[0], ...p[1].map((g) => hunTint(g, color, 0.2))];
-  // Düşükte doku yok: hücum kenarının sarısı köşe renginden
-  const yellow = (l: Geo[]) => (D ? l : l.flatMap((g) => {
-    if (partOf(g) === 'dark') return [g];
-    const [rest, lead] = splitTris(g, (p) => p.y < 2.26 && (p.z - hunAt(ORN_FIN_LE, p.y)) / (hunAt(ORN_FIN_TE, p.y) - hunAt(ORN_FIN_LE, p.y)) < 0.22);
-    return [rest, cruTint(lead, ORN_YELLOW, 0.4)];
-  }));
-  // Düşükte dümenin koyu gri levhası da köşe renginden (uç kapağı parlak metal kalır)
-  const dark = (l: Geo[]) => (D ? l : l.flatMap((g) => {
-    if (partOf(g) === 'dark') return [g];
-    const [cap, plate] = splitTris(g, (p) => p.y < 2.26);
-    return [cap, cruTint(plate, 0x83857f, 0.5)];
-  }));
-  // Düşükte beş kara diş: dümen menteşesinde bölünür, arkadaki uç dümenle döner. [dip üst z, y, dip alt z, y, uç z, y]
-  const teeth: [Geo[], Geo[]] = [[], []];
-  for (const [az, ay, bz, by, tz, ty] of D ? [] : [[-5.353, 2.24, -5.083, 1.92, -6.09, 2.25], [-5.083, 1.89, -4.816, 1.56, -5.97, 1.893], [-4.816, 1.53, -4.567, 1.205, -5.85, 1.54], [-4.566, 1.172, -4.341, 0.84, -5.71, 1.17], [-4.34, 0.807, -4.134, 0.5, -5.59, 0.8]]) {
-    const row = (z0: number, y0: number) => {
-      const th = (ornFinH(y0) - z0) / (tz - z0 + 0.5023 * (ty - y0));
-      return [0, th / 2, th, 1].map((t) => {
-        const [y, z] = [y0 + (ty - y0) * t, z0 + (tz - z0) * t];
-        return ornP(ORN_FIN.half(y, (hunAt(ORN_FIN_LE, y) - z) / (hunAt(ORN_FIN_LE, y) - hunAt(ORN_FIN_TE, y))) + 0.01, y, z);
-      });
-    };
-    const [a, b] = [row(az, ay), row(bz, by)];
-    const side = ornP(1, 0, 0);
-    teeth[0].push(...ornBoth(hunTint(new HunMesh().grid([a.slice(0, 3), b.slice(0, 3)], () => side).geo(1.2), ORN_BLACK, 0.25)));
-    teeth[1].push(...ornBoth(hunTint(new HunMesh().fan([a[2], a[3], b[2]], side).geo(1.2), ORN_BLACK, 0.25)));
-  }
-  out.push(...teeth[0]);
-  out.push(...yellow(col(ornPiece(ORN_FIN, { ...span(YS), us: (y) => [...fr, uh(y)], back: 'cove' }))));
+  out.push(...col(ornPiece(ORN_FIN, { ...span(YS), us: (y) => [...fr, uh(y)], back: 'cove' })));
   // Tepe: dümenin üstünde bütün veter
   const top = N([Y1, 2.625, 2.6436, 2.66, 2.675, 2.686, 2.694, 2.6985, 2.7], [Y1, 2.66, 2.7]);
   out.push(...col(ornPiece(ORN_FIN, { ...span(top), us: (y) => [...fr, Math.min(0.97, uh(Math.min(y, Y1))), 1], ribs: [true, false] })));
   const ry = N([0.445, 0.6, 0.8, 1.05, 1.3, 1.55, 1.8, 2.05, 2.3, 2.45, Y1 - 0.008], [0.445, 1.5, 2.26, Y1 - 0.008]);
   const [p, q] = [ornV(ORN_FIN.mid(0.445, uh(0.445))), ornV(ORN_FIN.mid(Y1, uh(Y1)))];
   const ax = q.sub(p).normalize();
-  out.push(...joint('rudder', [p.x, p.y, p.z], dark(col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x85888a)).concat(teeth[1]), true, [ax.x, ax.y, ax.z]));
+  out.push(...joint('rudder', [p.x, p.y, p.z], col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x85888a), true, [ax.x, ax.y, ax.z]));
   finSink.push({ x: 0, yTop: 2.7, yRoot: 0.7, zTop: -5.9, zMid: -5.05, chordMid: 1.5 });
 
   // Sırt yüzgeci ve dikey kuyruğun dibi: önde ince bıçak, arkaya doğru iki yana kavisle açılır
@@ -17941,11 +17967,7 @@ function ornEmpennage(H: OrnHull): Geo[] {
     return ornSteps(nf).map((k) => ornP(xt + Math.max(0, w - xt) * (1 - k) ** 2.4, yb + Math.max(0.004, yt - yb) * k, z));
   });
   const skirt = new HunMesh().grid(foot, () => ornP(1, 0.35, 0)).geo(0.9);
-  if (D) out.push(...ornBoth(skirt));
-  else {
-    const [rest, lead] = splitTris(skirt, (p) => p.z < -3.655 && p.z > -4.15);
-    out.push(...ornBoth(rest), ...ornBoth(cruTint(lead, ORN_YELLOW, 0.4)));
-  }
+  out.push(...ornBoth(skirt));
   out.push(new HunMesh().grid(foot.filter((_, i) => FZ[i] > -3.75).map((r) => [r[nf], r[nf].clone().setX(-r[nf].x)]), () => ornP(0, 1, 0.3)).geo());
   out.push(...ornBoth(hunTint(new HunMesh().fan([...foot[foot.length - 1], ornP(0, foot[foot.length - 1][nf].y, -5.5), ornP(0, foot[foot.length - 1][0].y, -5.5)], ornP(0, 0, -1)).geo(), 0x1a1a1b, 0.1)));
 
@@ -21674,7 +21696,8 @@ function streakBrd(solids: Geo[]): Geo[] {
     g.computeBoundingSphere();
     const { center: c, radius: r } = g.boundingSphere!;
     if (r < 0.1 && c.distanceTo(boru) < 0.04) return [];
-    if (r < 0.34 && c.distanceTo(kama) < 0.02) return [streakTint(g, 0xa52624, 0.9)];
+    // Dümenin dibindeki kama süslü boyada kırmızı (paintTrim)
+    if (r < 0.34 && c.distanceTo(kama) < 0.02) paintTrims.set('f84fde-kizildis', new THREE.BufferGeometry().copy(g));
     if (r < 1.1 && g.getAttribute('position').count === 936 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x6b8478 : p.z > -0.609 - 0.6575 * (Math.abs(p.x) - 0.947) ? 0x8f8770 : 0x7c7266), 0.8)];
     return [g];
   });
@@ -26779,7 +26802,7 @@ function smallParts(
  * takılma). Dokulu model türetilince silinir (kodla kurulan gövde bellekte kalmasın). MiG-15 burada değil: gövdesi Blender'da
  * kurulu, tanımı (defineModel) glb'ye bağlı.
  */
-type BaseModel = { c: Omit<CachedModel, 'skin'>; info: SkinInfo };
+type BaseModel = { c: Omit<CachedModel, 'skin' | 'info'>; info: SkinInfo };
 const bases = new Map<string, BaseModel>();
 
 /** Türün modeli kurulu mu (yoksa ilk kurulum pahalı: gameRenderer.ts yeni türleri kare başına bir kurar). */
@@ -26794,7 +26817,7 @@ function cached(kind: string, detail: number): CachedModel {
   if (c) return c;
   const base = bases.get(key) ?? baseModel(kind, detail);
   bases.delete(key);
-  c = { ...base.c, skin: markSkin(bakedSkin(kind, detail, skinMaterial(base.info, detail))) };
+  c = { ...base.c, info: base.info, skin: markSkin(bakedSkin(kind, detail, skinMaterial(base.info, detail))) };
   // Blender'da dokulanmış uçak: boyalı geometri UV'li olanla değişir (aynı şekil; yalnız yüksek ayrıntıda)
   const sk = detail ? glbSkin.get(skinOf(kind)) : undefined;
   if (sk) {
@@ -26886,7 +26909,7 @@ function baseModel(kind: string, detail: number): BaseModel {
       detail: detailGeo([...gearLooks(bp.dark, dark, detail, paint), { geos: bp.pilot, ...LOOK.pilot }]),
     };
   });
-  const c: Omit<CachedModel, 'skin'> = {
+  const c: Omit<CachedModel, 'skin' | 'info'> = {
     solid,
     glass: opt(byPart.glass),
     detail: detailGeo([

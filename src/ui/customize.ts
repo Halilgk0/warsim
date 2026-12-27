@@ -425,7 +425,7 @@ export class CustomizeBox {
       </div>`;
     };
     const tag = (s: SkinDef) => `<span class="cz-rar r-${s.rarity}"><i>${stars(RARITY[s.rarity].rank)}</i>${esc(RARITY[s.rarity].name)}</span>`
-      + `<span class="cz-n">${L(`${skinCount(s.type)} uçakta`, `on ${skinCount(s.type)} aircraft`)}</span>`;
+      + `<span class="cz-n">${L(`${skinCount(s)} uçakta`, `on ${skinCount(s)} aircraft`)}</span>`;
     box.innerHTML = card('', L('Standart', 'Standard'), '', L('Uçağın kendi boyası, süssüz.', 'The aircraft’s own paint, no decorations.'), `<span class="cz-rar r-std">${L('Boya', 'Paint')}</span>`, 'std')
       + skinsFor(spec).map((s) => card(s.id, s.name, s.variant, s.desc, tag(s), `r-${s.rarity}`)).join('');
   }

@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { isSkinMaterial, modelShape, type AircraftModel, type ModelShape } from './models';
+import { ensurePaint, isSkinMaterial, modelShape, paintMaterial, paintTrim, requestPaint, type AircraftModel, type ModelShape } from './models';
 import { linkAtmosphere } from './atmosphere';
 import { FOG_FADE, LampSet } from './lamps';
 import { archU } from './arch';
@@ -2050,6 +2050,8 @@ function snowMaterial(base: THREE.Material, kind: 'kar' | 'kiragi'): THREE.Mater
 // ------------------------------------------------------------------ uçağa takma
 
 export interface FestiveView {
+  /** Boya görünümünde boyanın adı ve kaplamayı değiştiren (parçalanan uçakta da kalır); öbürlerinde null. */
+  paint: { name: string; of: (m: THREE.Material) => THREE.Material } | null;
   group: THREE.Group;
   /** Küçük ayrıntılar (uçak ekranda küçülünce gizlenir). */
   fine: THREE.Object3D[];
@@ -2061,6 +2063,7 @@ export interface FestiveView {
 
 /** Süs takımı kurulu mu (tür, görünüm, ampul ayrıntısı ve model ayrıntısı başına bir kez ölçülür ve kurulur). */
 export function festiveReady(kind: string, skin: SkinDef, fine: boolean, detail: number): boolean {
+  if (skin.paint) return true;
   return decoCache.has(`${kind}|${skin.id}|${fine ? 1 : 0}|${detail}`);
 }
 
@@ -2079,6 +2082,7 @@ function decoOf(kind: string, skin: SkinDef, fine: boolean, detail: number): Dec
  * ampuller (oyunda kaba); detail: modelin ayrıntısı (yerleşim o modelden ölçülür).
  */
 export function applyFestive(model: AircraftModel, kind: string, skin: SkinDef, fine: boolean, detail: number): FestiveView {
+  if (skin.paint) return applyPaint(model, kind, skin.paint, detail);
   const d = decoOf(kind, skin, fine, detail);
   const group = new THREE.Group();
   group.name = 'yilbasi';
@@ -2105,15 +2109,54 @@ export function applyFestive(model: AircraftModel, kind: string, skin: SkinDef, 
     ls.build(lamps);
     model.root.add(lamps);
   }
-  if (d.snow) {
-    model.root.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || Array.isArray(mesh.material) || !isSkinMaterial(mesh.material)) return;
-      mesh.userData.preSnow = mesh.material;
-      mesh.material = snowMaterial(mesh.material, d.snow!);
-    });
+  if (d.snow) wearCoat(model, (m) => snowMaterial(m, d.snow!));
+  return { paint: null, group, fine: fineList, lamps, glow: d.glow };
+}
+
+/** Uçağın kaplaması yerine coat'unki (kar örtülü kopyası ya da başka boya); çıkınca eskisi döner (removeFestive). */
+function wearCoat(model: AircraftModel, coat: (m: THREE.Material) => THREE.Material): void {
+  model.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material) || !isSkinMaterial(mesh.material)) return;
+    mesh.userData.preSnow ??= mesh.material;
+    mesh.material = coat(mesh.material);
+  });
+}
+
+/** Kaplamayı boya görünümünün malzemesine çevirir; dokusu yoldaysa uçağın kendi boyası kalır. */
+const paintOf = (kind: string, paint: string, detail: number) => (m: THREE.Material): THREE.Material =>
+  (isSkinMaterial(m) ? paintMaterial(kind, paint, detail) ?? m : m);
+
+/** Boyanın dokuya girmeyen parçası: aynı yerdeki metal parçanın 3 mm dışında kırmızı kopyası (tür başına bir kez). */
+const trims = new Map<string, THREE.BufferGeometry>();
+const TRIM_MAT = new THREE.MeshPhongMaterial({ color: 0xa52624, shininess: 50, specular: 0x333333 });
+function trimOf(kind: string, paint: string): THREE.BufferGeometry | null {
+  const src = paintTrim(kind, paint);
+  if (!src) return null;
+  const key = `${kind}-${paint}`;
+  let g = trims.get(key);
+  if (!g) {
+    g = src.clone();
+    g.deleteAttribute('color');
+    const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * 0.003, p.getY(i) + n.getY(i) * 0.003, p.getZ(i) + n.getZ(i) * 0.003);
+    trims.set(key, g);
   }
-  return { group, fine: fineList, lamps, glow: d.glow };
+  return g;
+}
+
+/** Boya görünümü (skins.ts 'boya'): süs, ışık ve kar yok, yalnız kaplama değişir. Dokusu inmediyse inince yerinde değişir. */
+function applyPaint(model: AircraftModel, kind: string, name: string, detail: number): FestiveView {
+  const group = new THREE.Group();
+  group.name = 'yilbasi';
+  model.root.add(group);
+  const trim = detail ? trimOf(kind, name) : null;
+  if (trim) group.add(new THREE.Mesh(trim, TRIM_MAT));
+  const v: FestiveView = { paint: { name, of: paintOf(kind, name, detail) }, group, fine: [], lamps: null, glow: [] };
+  wearCoat(model, v.paint!.of);
+  // Grup çıkarıldıysa görünüm değişmiştir (removeFestive)
+  if (detail && !requestPaint(kind, name)) void ensurePaint(kind, name).then(() => { if (group.parent === model.root) wearCoat(model, v.paint!.of); });
+  return v;
 }
 
 /** Görünümü modelden çıkar (kaplama eski hâline döner). */
@@ -2140,11 +2183,13 @@ export interface ParkedFestive {
   parts: { im: THREE.InstancedMesh; sub: THREE.Matrix4[] | null }[];
   /** Gece ampulleri (park grubunun ekseninde). */
   lamps: THREE.Group | null;
-  /** Uçağın kaplamasıysa karlı kopyası, değilse aynısı. */
+  /** Uçağın kaplamasıysa karlı kopyası ya da başka boyası, değilse aynısı. */
   paint: (m: THREE.Material) => THREE.Material;
 }
 
 export function parkedFestive(kind: string, skin: SkinDef, detail: number, ms: THREE.Matrix4[]): ParkedFestive {
+  // Boya görünümü: doku inince skinStamp artar, uçaklar yeni boyayla yeniden yerleşir (structures.ts)
+  if (skin.paint) return { parts: [], lamps: null, paint: paintOf(kind, skin.paint, detail) };
   const d = decoOf(kind, skin, false, detail);
   const parts = d.meshes.map((m) => {
     const sub = m.instanced ? m.instanced.m : null;
