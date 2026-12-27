@@ -4396,7 +4396,7 @@ interface ModelDef {
   markIn?: number;
   /** Kanat armasının yeri ve yarıçapı [x, r] (m; yoksa yarı açıklığın %68'i ve veterden): çitle ya da kumandayla çakışınca verilir. */
   wingMark?: [number, number];
-  /** Kanat armasının z'si (yoksa o açıklıktaki veterin ortası). */
+  /** Kanat armasının z'si (yoksa kanadın o yerdeki veter ortası): dümen dikişinin önünde kalsın diye verilir. */
   wingMarkZ?: number;
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
   finMarkY?: number;
