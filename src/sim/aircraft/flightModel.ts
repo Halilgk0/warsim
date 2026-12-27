@@ -270,7 +270,8 @@ export function gearHeight(spec: AircraftSpec): number {
   // Tu-14: çizimde gövde ekseni yerden 2,16 m (tekerlek 1150 mm)
   if (spec.id === 'tu14') return 2.16;
   if (spec.id === 'canberra') return 1.6;
-  if (spec.id === 'il28' || spec.id === 'il28ddr') return 2.48;
+  // Il-28: ana teker 1150 mm, gövdenin ekseni yerden 2,2 m; yerde düz durur
+  if (spec.id === 'il28' || spec.id === 'il28ddr') return 2.3;
   return spec.span > 25 ? 3.4 : spec.engines > 1 ? 2.6 : 1.9;
 }
 
