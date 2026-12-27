@@ -17209,6 +17209,10 @@ const ORN_SILL: [number, number][] = [[-4.3, 0.2], [-3.87, 0.24], [-3.4, 0.3], [
 /** Kokpit ağzının önü ve arkası. */
 const ORN_PIT: [number, number] = [3.4, 1.05];
 
+/** Düşük kalitede (dokusuz) boyanın sarısı ve karası; ayrıntılı modelde boya dokuda. */
+const ORN_YELLOW = 0xe9b21c;
+const ORN_BLACK = 0x191a1c;
+
 /** Kuyruk borusunun ağzı hafif eğik kesik: üstü altından geride. */
 const ornTail = (y: number, z: number) => z - 0.14 * (y + 0.15) * THREE.MathUtils.smoothstep(-z, 5, 5.45);
 
@@ -17336,8 +17340,13 @@ function ornBody(H: OrnHull): Geo[] {
   if (DETAIL) out.push(...ornBoth(shell), ...ornBoth(lip));
   else {
     // Camın önü ve silahların çevresi siyah
-    out.push(...ornBoth(shell), ...ornBoth(cruTint(cruGrid(nr, n, at), 0xd8a21c, 0.4)), ...ornBoth(cruTint(lip, 0xd8a21c, 0.4)));
-    const black = (rows: [number, number, number][], m: number) => ornBoth(hunTint(hunPlate(H, rows.map(([z, y0, y1]) => [z, H.angAt(z, y0), y1 > 9 ? ORN_HALF : H.angAt(z, y1)]), 0.012, 0.004, m), 0x191a1c, 0.25));
+    out.push(...ornBoth(shell), ...ornBoth(cruTint(cruGrid(nr, n, at), ORN_YELLOW, 0.4)), ...ornBoth(cruTint(lip, ORN_YELLOW, 0.4)));
+    const black = (rows: [number, number, number][], m: number) => ornBoth(hunTint(hunPlate(H, rows.map(([z, y0, y1]) => [z, H.angAt(z, y0), y1 > 9 ? ORN_HALF : H.angAt(z, y1)]), 0.012, 0.004, m), ORN_BLACK, 0.25));
+    // Arka gövdenin kızıl halkası: haçın kolunun altından geçer, orada kesilir
+    for (const [a0, a1] of [[-ORN_HALF, H.angAt(-2.39, -0.23)], [H.angAt(-2.39, 0.11), ORN_HALF]]) {
+      const ring = [-2.365, -2.415].map((z) => ornSteps(4, a0, a1).map((a) => new THREE.Vector3(...H.pt(z, a, 0.012))));
+      out.push(...ornBoth(hunTint(new HunMesh().grid(ring, (p) => ornP(p.x, p.y - H.at(p.z)[4], 0)).geo(1.2), 0xb82b27, 0.3)));
+    }
     out.push(...black([[4.78, 0.45, 99], [4.62, 0.37, 99], [4.28, 0.375, 99], [3.8, 0.385, 99], [3.2, 0.39, 99], [2.86, 0.385, 99]], 5));
     for (const [y0, y1, yt] of [[0.05, 0.37, 0.278], [-0.33, 0.03, -0.222], [-0.58, -0.35, -0.6]]) out.push(...black([0, 0.35, 0.7, 1].map((t) => [4.6 - 0.98 * t, y0 + (yt - 0.006 - y0) * t, y1 + (yt + 0.006 - y1) * t]), 3));
   }
@@ -17880,17 +17889,33 @@ function ornEmpennage(H: OrnHull): Geo[] {
     const [a, b] = [hunAt(ORN_FIN_LE, y), hunAt(ORN_FIN_TE, y)];
     return (a - ornFinH(y)) / (a - b);
   };
-  const fr = N([0, 0.0035, 0.013, 0.032, 0.065, 0.12, 0.19, 0.28, 0.38, 0.49, 0.6], [0, 0.04, 0.3, 0.6]);
+  const fr = N([0, 0.0035, 0.013, 0.032, 0.065, 0.12, 0.19, 0.28, 0.38, 0.49, 0.6], [0, 0.04, 0.22, 0.6]);
   const Y1 = 2.6;
-  const YS = N([0.42, 0.6, 0.713, 0.75, 0.8, 0.87, 0.96, 1.08, 1.3, 1.55, 1.8, 2.05, 2.3, 2.5, Y1], [0.42, 0.75, 0.95, 1.7, Y1]);
+  const YS = N([0.42, 0.6, 0.713, 0.75, 0.8, 0.87, 0.96, 1.08, 1.3, 1.55, 1.8, 2.05, 2.3, 2.5, Y1], [0.42, 0.75, 0.95, 1.7, 2.26, Y1]);
   const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
   const col = (p: [Geo[], Geo[]], color = 0x232425) => [...p[0], ...p[1].map((g) => hunTint(g, color, 0.2))];
   // Düşükte doku yok: hücum kenarının sarısı köşe renginden
   const yellow = (l: Geo[]) => (D ? l : l.flatMap((g) => {
     if (partOf(g) === 'dark') return [g];
-    const [rest, lead] = splitTris(g, (p) => p.y < 2.35 && p.z > hunAt(ORN_FIN_LE, p.y) - 0.42);
-    return [rest, cruTint(lead, 0xd8a21c, 0.4)];
+    const [rest, lead] = splitTris(g, (p) => p.y < 2.26 && (p.z - hunAt(ORN_FIN_LE, p.y)) / (hunAt(ORN_FIN_TE, p.y) - hunAt(ORN_FIN_LE, p.y)) < 0.22);
+    return [rest, cruTint(lead, ORN_YELLOW, 0.4)];
   }));
+  // Düşükte beş kara diş: dümen menteşesinde bölünür, arkadaki uç dümenle döner. [dip üst z, y, dip alt z, y, uç z, y]
+  const teeth: [Geo[], Geo[]] = [[], []];
+  for (const [az, ay, bz, by, tz, ty] of D ? [] : [[-5.353, 2.24, -5.083, 1.92, -6.09, 2.25], [-5.083, 1.89, -4.816, 1.56, -5.97, 1.893], [-4.816, 1.53, -4.567, 1.205, -5.85, 1.54], [-4.566, 1.172, -4.341, 0.84, -5.71, 1.17], [-4.34, 0.807, -4.134, 0.5, -5.59, 0.8]]) {
+    const row = (z0: number, y0: number) => {
+      const th = (ornFinH(y0) - z0) / (tz - z0 + 0.5023 * (ty - y0));
+      return [0, th / 2, th, 1].map((t) => {
+        const [y, z] = [y0 + (ty - y0) * t, z0 + (tz - z0) * t];
+        return ornP(ORN_FIN.half(y, (hunAt(ORN_FIN_LE, y) - z) / (hunAt(ORN_FIN_LE, y) - hunAt(ORN_FIN_TE, y))) + 0.01, y, z);
+      });
+    };
+    const [a, b] = [row(az, ay), row(bz, by)];
+    const side = ornP(1, 0, 0);
+    teeth[0].push(...ornBoth(hunTint(new HunMesh().grid([a.slice(0, 3), b.slice(0, 3)], () => side).geo(1.2), ORN_BLACK, 0.25)));
+    teeth[1].push(...ornBoth(hunTint(new HunMesh().fan([a[2], a[3], b[2]], side).geo(1.2), ORN_BLACK, 0.25)));
+  }
+  out.push(...teeth[0]);
   out.push(...yellow(col(ornPiece(ORN_FIN, { ...span(YS), us: (y) => [...fr, uh(y)], back: 'cove' }))));
   // Tepe: dümenin üstünde bütün veter
   const top = N([Y1, 2.625, 2.6436, 2.66, 2.675, 2.686, 2.694, 2.6985, 2.7], [Y1, 2.66, 2.7]);
@@ -17898,11 +17923,11 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const ry = N([0.445, 0.6, 0.8, 1.05, 1.3, 1.55, 1.8, 2.05, 2.3, 2.45, Y1 - 0.008], [0.445, 1.5, Y1 - 0.008]);
   const [p, q] = [ornV(ORN_FIN.mid(0.445, uh(0.445))), ornV(ORN_FIN.mid(Y1, uh(Y1)))];
   const ax = q.sub(p).normalize();
-  out.push(...joint('rudder', [p.x, p.y, p.z], col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x4a4b4b), true, [ax.x, ax.y, ax.z]));
+  out.push(...joint('rudder', [p.x, p.y, p.z], col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x4a4b4b).concat(teeth[1]), true, [ax.x, ax.y, ax.z]));
   finSink.push({ x: 0, yTop: 2.7, yRoot: 0.7, zTop: -5.9, zMid: -5.05, chordMid: 1.5 });
 
   // Sırt yüzgeci ve dikey kuyruğun dibi: önde ince bıçak, arkaya doğru iki yana kavisle açılır
-  const FZ = N([-1.93, -2.02, -2.15, -2.35, -2.6, -2.9, -3.2, -3.45, -3.6, -3.8, -4.05, -4.3, -4.6, -4.85, -4.98, -5.1, -5.22, -5.34, -5.44, -5.5], [-1.93, -2.6, -3.6, -4.6, -5.0, -5.5]);
+  const FZ = N([-1.93, -2.02, -2.15, -2.35, -2.6, -2.9, -3.2, -3.45, -3.6, -3.8, -4.05, -4.3, -4.6, -4.85, -4.98, -5.1, -5.22, -5.34, -5.44, -5.5], [-1.93, -2.6, -3.655, -4.15, -5.0, -5.5]);
   const base: [number, number][] = [[1.93, 0.008], [2.3, 0.055], [3.0, 0.085], [3.64, 0.1], [4.2, 0.115], [4.8, 0.115], [5.1, 0.1], [5.3, 0.068], [5.44, 0.03], [5.5, 0.008]];
   const ridge = (z: number) => 0.582 + 0.13 * Math.min(1, Math.max(0, (-1.932 - z) / 1.71)) - 0.265 * THREE.MathUtils.smoothstep(-z, 4.93, 5.2);
   const beakTop = (z: number) => hunAt([[4.02, H.topY(-4.02, 0)], [4.45, 0.422], [4.82, 0.392], [5.14, 0.362], [5.45, 0.334], [5.53, 0.326], [5.66, 0.313], [5.78, 0.303], [5.83, 0.298]], -z);
@@ -17918,8 +17943,8 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const skirt = new HunMesh().grid(foot, () => ornP(1, 0.35, 0)).geo(0.9);
   if (D) out.push(...ornBoth(skirt));
   else {
-    const [rest, lead] = splitTris(skirt, (p) => p.z < -2.6 && p.z > -4.1 && p.y > 0.55);
-    out.push(...ornBoth(rest), ...ornBoth(cruTint(lead, 0xd8a21c, 0.4)));
+    const [rest, lead] = splitTris(skirt, (p) => p.z < -3.655 && p.z > -4.15);
+    out.push(...ornBoth(rest), ...ornBoth(cruTint(lead, ORN_YELLOW, 0.4)));
   }
   out.push(new HunMesh().grid(foot.filter((_, i) => FZ[i] > -3.75).map((r) => [r[nf], r[nf].clone().setX(-r[nf].x)]), () => ornP(0, 1, 0.3)).geo());
   out.push(...ornBoth(hunTint(new HunMesh().fan([...foot[foot.length - 1], ornP(0, foot[foot.length - 1][nf].y, -5.5), ornP(0, foot[foot.length - 1][0].y, -5.5)], ornP(0, 0, -1)).geo(), 0x1a1a1b, 0.1)));
