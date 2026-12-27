@@ -27,10 +27,10 @@ const PLANT = 3;
  * topak sayısı (Yüksek), rengi (doğrusal). Renk tam beyaz değil: karın üstünde de seçilsin.
  */
 const KINDS = [
-  { r0: 0.34, r1: 2.7, rise: 10, life: 11, wind: 0.36, alpha: 0.4, n: 9, col: [0.5, 0.54, 0.6] },
-  { r0: 0.2, r1: 1.7, rise: 6.5, life: 8, wind: 0.32, alpha: 0.34, n: 7, col: [0.5, 0.52, 0.56] },
-  { r0: 1.3, r1: 8.5, rise: 26, life: 19, wind: 0.6, alpha: 0.4, n: 12, col: [0.5, 0.5, 0.51] },
-  { r0: 2.7, r1: 18, rise: 44, life: 30, wind: 0.72, alpha: 0.42, n: 17, col: [0.47, 0.465, 0.46] },
+  { r0: 0.42, r1: 3.2, rise: 12, life: 13, wind: 0.4, alpha: 0.78, n: 11, col: [0.4, 0.43, 0.48] },
+  { r0: 0.26, r1: 2, rise: 7.5, life: 9, wind: 0.34, alpha: 0.62, n: 8, col: [0.4, 0.42, 0.45] },
+  { r0: 1.5, r1: 10, rise: 30, life: 22, wind: 0.65, alpha: 0.62, n: 14, col: [0.41, 0.41, 0.42] },
+  { r0: 3.1, r1: 23, rise: 58, life: 38, wind: 0.85, alpha: 0.66, n: 22, col: [0.39, 0.385, 0.38] },
 ] as const;
 
 /** Kaliteye göre: en çok ev bacası, topak çarpanı, ev dumanının görüldüğü uzaklık (m; büyük bacalar BIG katı). */
@@ -208,7 +208,7 @@ export class Hearth {
           mat2 hR = mat2( cos( hAng ), sin( hAng ), - sin( hAng ), cos( hAng ) );
           vec3 transformedNormal = vec3( hR * objectNormal.xy, objectNormal.z );`)
         .replace('#include <project_vertex>', /* glsl */ `
-          vec4 mvPosition = viewMatrix * vec4( hSrc.xyz + hOff, 1.0 );
+          vec4 mvPosition = vec4( mat3( viewMatrix ) * ( ( hSrc.xyz - cameraPosition ) + hOff ), 1.0 );
           float hDist = length( mvPosition.xyz );
           // Uzakta bir pikselden ince kalmasın: biraz irileşir, o oranda soluklaşır
           float hSize = mix( hShape.x, hShape.y, pow( hA, 0.75 ) );
@@ -233,7 +233,7 @@ export class Hearth {
           reflectedLight.indirectDiffuse *= 2.2;
           #include <aomap_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'hearth1';
+    mat.customProgramCacheKey = () => 'hearth3';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     // Bulut ve çatışma dumanının altında (effects.ts 3)
@@ -339,10 +339,13 @@ export class Hearth {
       }
       n++;
     }
-    this.write(edge);
+    // Dumanın açıklığı, arkasındakinden ayrılsın diye: karın üstünde hep koyuca, yazın soluk (karanlıkta daha soluk); yüksek
+    // bacaların arkası karanlıkta koyu gök ve uzak arazi
+    const dark = 1 - smoothstep(5.2, 7, hour) * (1 - smoothstep(17.3, 18.8, hour));
+    this.write(edge, winter ? 1 - 0.15 * dark : 1.45 + 0.3 * dark, winter ? 1 + 0.6 * dark : 1.45 + 0.3 * dark);
   }
 
-  private write(edge: number): void {
+  private write(edge: number, pale: number, paleBig: number): void {
     const src = this.src.array as Float32Array;
     const shape = this.shape.array as Float32Array;
     const rnd = this.rnd.array as Float32Array;
@@ -357,6 +360,7 @@ export class Hearth {
       // Az topakta her biri daha koyu ve uzun: duman kopuk görünmesin
       const fill = Math.pow(K.n / n, 0.7);
       const s = c.seed;
+      const tone = c.kind >= BOILER ? paleBig : pale;
       const vary = 0.8 + 0.45 * ((s * 13.7) % 1);
       for (let i = 0; i < n; i++, w++) {
         const o = w * 4;
@@ -372,9 +376,9 @@ export class Hearth {
         rnd[o + 1] = i % 3;
         rnd[o + 2] = K.wind * (0.85 + 0.3 * ((s * 3.1) % 1));
         rnd[o + 3] = far;
-        col[o] = K.col[0];
-        col[o + 1] = K.col[1];
-        col[o + 2] = K.col[2];
+        col[o] = K.col[0] * tone;
+        col[o + 1] = K.col[1] * tone;
+        col[o + 2] = K.col[2] * tone;
         col[o + 3] = Math.min(0.9, K.alpha * fill * c.k * (0.75 + 0.5 * ((s * 11.9) % 1)));
       }
     }

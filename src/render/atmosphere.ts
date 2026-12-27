@@ -261,7 +261,7 @@ const NIGHT_PARS = /* glsl */ `
     vec3 e = d - normalize( s );
     // Çoğu sönük, azı parlak
     float mag = k.x * k.x * k.x;
-    float r = max( px * mix( 0.8, wide, mag ), 4.0e-4 );
+    float r = max( px, 7.5e-4 ) * mix( 0.8, wide, mag );
     float b = mix( lo, hi, mag ) * exp( - dot( e, e ) / ( r * r ) );
     b *= smoothstep( 0.72 * ( 1.0 - mag ), 0.72 * ( 1.0 - mag ) + 0.28, nv );
     b *= 1.0 + mix( 0.1, 0.5, low ) * sin( skyTime * ( 2.0 + 5.0 * k.y ) + k.z * 60.0 );
@@ -350,23 +350,23 @@ const DOME_FS = /* glsl */ `
         float band = dot( q, vec3( 0.3853, -0.4504, -0.8054 ) );
         float heart = pow( max( dot( q, vec3( -0.7790, 0.3090, -0.5455 ) ), 0.0 ), 4.0 );
         float n1 = aNoise( q * 4.3 + 11.0 );
-        float n2 = aNoise( q * 9.7 + 5.0 );
+        float n2 = aNoise( q * 10.7 + 5.0 );
         #if NIGHT_DETAIL > 1
-          float n3 = aNoise( q * 23.0 );
+          float n3 = 0.62 * aNoise( q * 25.0 ) + 0.38 * aNoise( q * 57.0 + 3.0 );
         #else
-          float n3 = 0.5;
+          float n3 = aNoise( q * 25.0 );
         #endif
         float mwW = mix( 0.1, 0.17, heart );
         float mw = exp( - band * band / ( mwW * mwW ) ) * ( 0.3 + 0.9 * heart );
-        float rift = smoothstep( 0.0, 0.06, abs( band + ( n2 - 0.5 ) * 0.1 + 0.012 ) );
-        mw *= smoothstep( 0.26, 0.74, n1 * 0.5 + n2 * 0.32 + n3 * 0.18 ) * mix( 1.0, 0.3 + 0.7 * rift, 0.35 + 0.65 * heart );
-        sky += mix( vec3( 0.5, 0.6, 0.9 ), vec3( 0.95, 0.82, 0.74 ), heart * 0.6 ) * ( mw * 0.075 * nv * nv * dark );
+        float rift = smoothstep( 0.0, 0.055, abs( band + ( n2 - 0.5 ) * 0.09 + ( n3 - 0.5 ) * 0.05 + 0.012 ) );
+        mw *= smoothstep( 0.3, 0.72, n1 * 0.34 + n2 * 0.33 + n3 * 0.33 ) * mix( 1.0, 0.25 + 0.75 * rift, 0.35 + 0.65 * heart );
+        sky += mix( vec3( 0.52, 0.64, 0.95 ), vec3( 0.86, 0.82, 0.86 ), heart * 0.55 ) * ( mw * 0.09 * nv * nv * dark );
         if ( aurora.x > 0.0 ) sky += auroraLight( d ) * ( nv * smoothstep( -0.01, 0.05, d.y ) );
         if ( dark > 0.0 ) {
           float low = 1.0 - smoothstep( 0.05, 0.6, d.y );
           vec3 st = starLayer( q, 13.0, 0.6, 0.22, 1.35, 2.1, px, nv, low ) + starLayer( q, 44.0, 0.55, 0.07, 0.4, 1.35, px, nv, low );
           #if NIGHT_DETAIL > 1
-            st += starLayer( q, 112.0, 0.2 + 1.1 * mw, 0.035, 0.16, 1.0, px, nv, low );
+            st += starLayer( q, 112.0, 0.2 + 1.3 * mw, 0.04, 0.17, 1.0, px, nv, low );
           #endif
           sky += st * ( dark * nv );
         }
@@ -380,17 +380,20 @@ const DOME_FS = /* glsl */ `
         }
         // Ay: yüzünde soluk denizler (dolunay: güneşin karşısında), kenarında dar ve geniş hale
         const float MOON_R = 0.0224;
-        sky += vec3( 0.20, 0.24, 0.34 ) * ( pow( max( 1.0 - 0.5 * mr * mr, 0.0 ), 180.0 ) + 0.55 * exp( - max( mr - MOON_R, 0.0 ) * 42.0 ) + 0.1 * exp( - mr * 5.0 ) ) * nv;
+        float mh = max( mr - MOON_R, 0.0 );
+        sky += vec3( 0.20, 0.24, 0.34 ) * ( 0.75 * exp( - mh * 38.0 ) + 0.42 * exp( - mh * 13.0 ) + 0.1 * exp( - mh * 4.5 ) ) * nv;
         if ( mr < MOON_R + 2.0 * px ) {
           vec3 mx = normalize( vec3( moonDir.z, 0.0, - moonDir.x ) );
-          vec2 p = vec2( dot( md, mx ), dot( md, cross( moonDir, mx ) ) ) / MOON_R;
-          float sea = max( max( moonSea( p, vec2( -0.28, 0.46 ), 0.36 ), moonSea( p, vec2( 0.26, 0.42 ), 0.22 ) ), max( moonSea( p, vec2( 0.42, 0.12 ), 0.27 ), moonSea( p, vec2( -0.62, 0.12 ), 0.34 ) ) );
-          sea = max( sea, max( max( moonSea( p, vec2( 0.7, -0.1 ), 0.18 ), moonSea( p, vec2( 0.8, 0.27 ), 0.11 ) ), max( moonSea( p, vec2( -0.26, -0.32 ), 0.25 ), moonSea( p, vec2( -0.56, -0.36 ), 0.15 ) ) ) );
+          vec2 p0 = vec2( dot( md, mx ), dot( md, cross( moonDir, mx ) ) ) / MOON_R;
+          // Denizlerin kıyısı girintili çıkıntılı, komşular birbirine karışır
+          vec2 p = p0 + 0.42 * ( vec2( aNoise( vec3( p0 * 2.6, 31.0 ) ), aNoise( vec3( p0 * 2.6, 57.0 ) ) ) - 0.5 );
+          float sea = max( max( moonSea( p, vec2( -0.28, 0.46 ), 0.44 ), moonSea( p, vec2( 0.26, 0.42 ), 0.3 ) ), max( moonSea( p, vec2( 0.42, 0.12 ), 0.34 ), moonSea( p, vec2( -0.62, 0.1 ), 0.42 ) ) );
+          sea = max( sea, max( max( moonSea( p, vec2( 0.7, -0.1 ), 0.18 ), moonSea( p, vec2( 0.8, 0.27 ), 0.11 ) ), max( moonSea( p, vec2( -0.26, -0.3 ), 0.3 ), moonSea( p, vec2( -0.56, -0.34 ), 0.2 ) ) ) );
           sea *= 0.75 + 0.5 * aNoise( vec3( p * 5.0 + 20.0, 3.0 ) );
-          float ground = 1.0 - 0.2 * sea + 0.08 * ( aNoise( vec3( p * 11.0 + 50.0, 9.0 ) ) - 0.5 );
+          float ground = 1.0 - 0.46 * sea + 0.16 * ( aNoise( vec3( p * 9.0 + 50.0, 9.0 ) ) - 0.5 );
           // Güneydeki genç kraterin ışınları
-          ground += 0.07 * ( 1.0 - smoothstep( 0.03, 0.4, length( p - vec2( -0.12, -0.66 ) ) ) );
-          vec3 face = mix( vec3( 0.86, 0.88, 0.94 ), vec3( 0.93, 0.92, 0.88 ), 0.4 ) * ground * ( 1.0 - 0.12 * dot( p, p ) );
+          ground += 0.14 * ( 1.0 - smoothstep( 0.03, 0.4, length( p0 - vec2( -0.12, -0.66 ) ) ) );
+          vec3 face = vec3( 0.68, 0.685, 0.68 ) * ground * ( 1.0 - 0.14 * dot( p0, p0 ) );
           sky = mix( sky, face, ( 1.0 - smoothstep( MOON_R - px, MOON_R + px, mr ) ) * nv );
         }
       }

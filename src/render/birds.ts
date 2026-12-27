@@ -8,7 +8,8 @@
 //   taşır. Bütün kuşlar tek çizim çağrısı, kuş başına 32 üçgen.
 // - Alçaktan geçen uçak ve yakındaki patlama sürüyü ürkütür: dağılıp yükselir, uzaklaşır, sonra toplanır. Ormanda patlayan bomba
 //   ağaçlardaki kargaları kaldırır.
-// - Yakında gerçek boyda; uzaklaşınca birkaç piksellik benek kalacak kadar irileşir, ~2 km'de kaybolur. Strateji görünümünde yok.
+// - Yakında gerçeğinden biraz iri; uzaklaşınca birkaç piksellik benek kalacak kadar irileşir, ~2 km'de kaybolur. Strateji
+//   görünümünde yok.
 
 import * as THREE from 'three';
 import type { World } from '../sim/world';
@@ -70,7 +71,7 @@ const LEVELS = [
 ];
 /** Gölgelendiricideki sürü yuvası (kaz katarı ve patlamanın kaldırdıkları dahil). */
 const SLOTS = 11;
-const CAP = 560;
+const CAP = 720;
 /** Sürü yerlerinin ızgarası (m). */
 const CELL = 1500;
 
@@ -106,7 +107,6 @@ interface Flock {
   /** Geçici sürü (kaz katarı, patlamanın kaldırdığı kargalar): başladığı an ve ömrü (sn); yerleşikte 0. */
   born: number;
   life: number;
-  shown: boolean;
 }
 
 function flock(kind: number, x: number, z: number, n: number, seed: number, r: number, h: number, amp: number, drift: number): Flock {
@@ -123,7 +123,7 @@ function flock(kind: number, x: number, z: number, n: number, seed: number, r: n
   }
   return {
     kind, n, hx: x, hz: z, amp, drift, r, h, seed, birds, x, y: 0, z, vx: 0, vz: 0, ground: 0, groundAt: -1e9,
-    panic: 0, fx: 0, fz: 0, ox: 0, oz: 0, spread: 0, born: 0, life: 0, shown: false,
+    panic: 0, fx: 0, fz: 0, ox: 0, oz: 0, spread: 0, born: 0, life: 0,
   };
 }
 
@@ -244,10 +244,11 @@ const VS_NORMAL = /* glsl */ `
   float bOuter = bInner + bG.y + bF.z * 0.75 * bBeat * sin( bPh - 1.0 );
   vec3 bQ = bK == 0 ? position : bK == 1 ? bAt1 : bK == 2 ? bAt2 : bK == 3 ? bAt3 : bAt4;
   vec3 bNr = objectNormal;
-  // Uzaklık: gerçek boy; uzakta bir benek kalsın diye en çok bSee.x katı, görüş sınırında küçülüp kaybolur
+  // Uzaklık: yakında gerçeğin 1,3 katı, uzakta ~12 piksel genişlikte kalana dek (en çok 4 kat) irileşir; görüş sınırında küçülüp kaybolur
   float bDist = length( bC.xyz + bP );
-  float bSpan = bK == 0 ? 0.92 : bK == 1 ? 1.4 : bK == 2 ? 1.64 : bK == 3 ? 2.36 : 0.68;
-  float bGrow = clamp( bDist * bSee.x * 4.2 / bSpan, 1.0, 3.6 );
+  // Göze gelen boy (m): martı ve güvercin açık renk ve ince, biraz daha iri tutulur
+  float bSpan = bK == 0 ? 0.92 : bK == 1 ? 0.95 : bK == 2 ? 1.5 : bK == 3 ? 2.2 : 0.56;
+  float bGrow = clamp( bDist * bSee.x * 12.0 / bSpan, 1.3, 2.0 + 2.2 * smoothstep( 120.0, 900.0, bDist ) );
   if ( bPart.y > 0.5 ) {
     float bs = sign( bQ.x );
     float bx = abs( bQ.x );
@@ -258,7 +259,7 @@ const VS_NORMAL = /* glsl */ `
     bQ.y += bi * sin( bInner ) + bo * sin( bOuter );
     bQ.x = bs * ( bG.z + bi * cos( bInner ) + bo * cos( bOuter ) );
     // Benek hâlinde kanat bir pikselden ince kalmasın
-    bQ.z *= 1.0 + 0.22 * ( bGrow - 1.0 );
+    bQ.z *= 1.0 + 0.2 * ( bGrow - 1.3 );
     bNr = vec3( - bs * sin( bAng ), cos( bAng ), 0.0 );
   }
   bQ.y -= 0.05 * bSpan * bBeat * sin( bPh );
@@ -285,10 +286,11 @@ function kindAt(x: number, z: number): number {
     if (terrainHeight(x + Math.cos(a) * 420, z + Math.sin(a) * 420) < 0.5) wet++;
     else dry++;
   }
-  if (wet && dry) return GULL;
-  if (wet) return -1;
+  // Martı suyun ve kumsalın üstünde; karada, içeride değil
+  if (wet && dry && h < 6) return GULL;
+  if (h < 0.5) return -1;
   const wood = sampleGrid(forestGrid, x, z);
-  return h < 900 && ((wood > 0.12 && wood < 0.8) || sampleGrid(fieldGrid, x, z) > 0.3) ? ROOK : -1;
+  return h < 900 && ((wood > 0.08 && wood < 0.5) || sampleGrid(fieldGrid, x, z) > 0.3) ? ROOK : -1;
 }
 
 export class Birds {
@@ -338,9 +340,14 @@ export class Birds {
           gl_Position = projectionMatrix * mvPosition;`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vBird;')
-        .replace('#include <map_fragment>', 'diffuseColor.rgb = vBird;');
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = vBird;')
+        // İnce kanat iki yüzlü: ışık bakılan yüzün normaline göre (üçgenin sarımına göre değil)
+        .replace('#include <normal_fragment_begin>', /* glsl */ `
+          vec3 normal = normalize( vNormal );
+          if ( dot( normal, vViewPosition ) < 0.0 ) normal = - normal;
+          vec3 nonPerturbedNormal = normal;`);
     };
-    mat.customProgramCacheKey = () => 'birds1';
+    mat.customProgramCacheKey = () => 'birds5';
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -479,7 +486,7 @@ export class Birds {
     } else {
       f.panic *= Math.exp(-dt / 7);
       if (f.panic < 0.01) f.panic = 0;
-      f.spread += (Math.min(1, f.panic * 1.5) - f.spread) * (1 - Math.exp(-dt / (f.panic > 0.3 ? 0.9 : 6)));
+      f.spread += (Math.min(1, f.panic * 1.5) - f.spread) * (1 - Math.exp(-dt / (f.panic > 0.3 ? 1.5 : 6)));
       const run = 9 * f.panic;
       f.ox = (f.ox + f.fx * run * dt) * Math.exp(-dt / 60);
       f.oz = (f.oz + f.fz * run * dt) * Math.exp(-dt / 60);
@@ -528,7 +535,7 @@ export class Birds {
       const k = -1 - s.id;
       let e = this.spots.get(k);
       if (!e || e.f.hx !== s.pos.x || e.f.hz !== s.pos.z) {
-        e = { p: 0, f: flock(PIGEON, s.pos.x, s.pos.z, Math.round(24 * this.level.k), 7919 + s.id * 131, 46, 40, 70, 2.5) };
+        e = { p: 0, f: flock(PIGEON, s.pos.x, s.pos.z, Math.round(30 * this.level.k), 7919 + s.id * 131, 34, 33, 28, 2) };
         this.spots.set(k, e);
       }
       add(e.f);
@@ -559,8 +566,8 @@ export class Birds {
       const q = this.level.k * (this.winter ? 0.75 : 1);
       const u = rng();
       const v = rng();
-      const f = kind === GULL ? flock(GULL, x, z, Math.round((9 + u * 15) * q), s, 45 + v * 40, 18 + u * 26, 190, 3.2)
-        : kind === ROOK ? flock(ROOK, x, z, Math.round((22 + u * u * 34) * q), s, 38 + v * 30, 26 + v * 30, 230, 3.4)
+      const f = kind === GULL ? flock(GULL, x, z, Math.round((18 + u * 20) * q), s, 32 + v * 30, 16 + u * 24, 180, 3.2)
+        : kind === ROOK ? flock(ROOK, x, z, Math.round((28 + u * u * 34) * q), s, 30 + v * 24, 24 + v * 30, 210, 3.4)
           : flock(RAPTOR, x, z, 2 + Math.floor(u * 2.2), s, 48 + v * 30, 110 + u * 120, 260, 2.2);
       out = { f, p };
     }
