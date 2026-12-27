@@ -82,14 +82,15 @@ export const RAYS_FS = /* glsl */ `
         float s = ( float( i ) + n ) * ${(1 / STEPS).toFixed(6)};
         float t = t0 + span * s;
         vec3 p = camPos + rd * t;
-        ray += beam( skyAt( p ) ) * exp( - max( p.y, 0.0 ) * ${(1 / 2600).toFixed(8)} - ( t - t0 ) * ${(1 / 9000).toFixed(8)} );
+        // Kameranın dibindeki huzme sayılmaz: bütün ekranı boz bir perde gibi kaplıyordu
+        ray += beam( skyAt( p ) ) * smoothstep( 400.0, 4000.0, t ) * exp( - max( p.y, 0.0 ) * ${(1 / 2600).toFixed(8)} - ( t - t0 ) * ${(1 / 9000).toFixed(8)} );
       }
       ray *= ${(1 / STEPS).toFixed(6)} * ( 1.0 - exp( - span * ${(1 / 2600).toFixed(8)} ) ) * open;
       // Güneşe doğru bakınca pus çok daha parlak (ileri saçılma); yandan ve yukarıdan bakınca da görünür kalır. Güneş ufka
       // yakınken yukarıdan bakışta söner: neredeyse yatay huzme yerde uzun kahverengi bir şerit gibi duruyordu
       float c = max( dot( rd, sun ), 0.0 );
-      ray *= 1.2 * smoothstep( 0.1, 0.34, sun.y ) + 2.0 * c * c * c;
-      ray /= 1.0 + 3.0 * abs( ray );
+      ray *= mix( 0.5, 1.3, smoothstep( 0.12, 0.6, - rd.y ) ) * smoothstep( 0.1, 0.34, sun.y ) + 2.2 * c * c * c;
+      ray /= 1.0 + 1.6 * abs( ray );
     }
     // Huzmenin yerdeki ucu: zemin orada biraz daha aydınlık, aralarda biraz koyu (gökte yok)
     float spot = dist < ${REACH.toFixed(1)} * 1.6 && camPos.y + rd.y * dist < ${TOP.toFixed(1)} ? beam( skyAt( camPos + rd * dist ) ) * open * smoothstep( 0.1, 0.34, sun.y ) : 0.0;

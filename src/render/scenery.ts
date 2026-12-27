@@ -25,7 +25,7 @@ const fbmGrove = makeFbm(6151, 3);
 /** Ağaç konmayacak yerler ızgarası: yollar, köyler, çiftlikler, şehirler (KEEP_CELL m'lik hücreler). */
 const KEEP_CELL = 40;
 import { broadleafFarGeo, broadleafGeo, coniferFarGeo, coniferGeo, freeze, rockGeos } from './props';
-import { linkAtmosphere } from './atmosphere';
+import { linkAtmosphere, softSun } from './atmosphere';
 import type { FarmSpot } from './farms';
 import { linkCloudShadow } from './clouds';
 import { linkRingSnow, linkSnow } from './snow';
@@ -257,6 +257,7 @@ export class Scenery {
       linkCloudShadow(shader);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => 'treeNearLeaf';
     return m;
@@ -375,6 +376,7 @@ export class Scenery {
       linkCloudShadow(shader);
       ringShader(shader, this.ringU);
       linkRingSnow(shader);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => 'groundTree';
     return m;
@@ -421,6 +423,7 @@ export class Scenery {
           transformed *= keep;`);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => (dense ? 'treeDenseLeaf' : 'treeFarLeaf');
     return m;

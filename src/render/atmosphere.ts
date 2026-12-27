@@ -223,6 +223,17 @@ export function linkAtmosphere(shader: CompiledShader): void {
   Object.assign(shader.uniforms, shared);
 }
 
+/**
+ * Ağaç taçlarında alçak güneş (2026-12-27): dik yüzler ufuktaki güneşi tam karşıdan alıp fosforlu sarı-yeşil parlıyor, yatık
+ * güneşi süpüren zemin yanında koyu kalıyordu. Yaprağın yarısı öbürünü gölgeler: güneş ufka yaklaştıkça doğrudan ışık azalır.
+ */
+export function softSun(shader: CompiledShader): void {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_fragment_end>',
+    '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 - 0.5 * smoothstep( -0.05, 0.05, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.1, 0.5, atmoSunDir.y ) );',
+  );
+}
+
 THREE.Material.prototype.onBeforeCompile = function onBeforeCompile(shader: CompiledShader): void {
   linkAtmosphere(shader);
 };
