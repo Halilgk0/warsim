@@ -2647,7 +2647,7 @@ export class Game {
     const what = h.set === 'quality' ? `${L('Kalite', 'Quality')}: ${QUALITY[h.v as GraphicsQuality].name}`
       : h.set === 'floraDist' ? `${L('Ağaç ve bitki uzaklığı', 'Tree and plant distance')}: ${FLORA_DIST[h.v as FloraDist].name}`
       : h.set === 'resolution' ? `${L('Çözünürlük', 'Resolution')}: ${L('%50', '50%')}`
-        : h.set === 'bloom' ? `${L('Parlama ışığı', 'Glow')}: ${L('kapalı', 'off')}`
+        : h.set === 'light' ? `${L('Işık efektleri', 'Light effects')}: ${L('kapalı', 'off')}`
           : `${MAP_LAYERS.find((l) => l.id === h.k)?.name ?? ''}: ${L('kapalı', 'off')}`;
     const why = h.stutter
       ? L('Son 20 saniyede kareler sık sık takıldı: her dört kareden birinden fazlası gecikti.', 'Over the last 20 seconds the picture kept hitching: more than one frame in four was late.')

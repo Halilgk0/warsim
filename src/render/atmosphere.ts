@@ -46,7 +46,11 @@ const shared = {
   atmoFog: { value: new THREE.Vector4(FOG_DENSITY, FOG_FALLOFF, 0, FOG_SUN) },
   /** Havadan bakınca yerin ortalama parlaklığı (doğrusal): uçak boyasında yere bakan yansıma (skin.ts). */
   atmoGround: { value: new THREE.Color(0.1, 0.12, 0.06) },
+  /** Sabah pusu (mist.ts): x güç (0 yok), y 1 / harita boyu, zw rüzgâr kayması (m); dokuda taban, yoğunluk, desen. */
+  atmoMist: { value: new THREE.Vector4(0, 1, 0, 0) },
+  atmoMistMap: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
 };
+shared.atmoMistMap.value.needsUpdate = true;
 
 export const atmoU = shared;
 
@@ -90,6 +94,17 @@ const FOG_FN = /* glsl */ `
     float tau = atmoFog.x * exp( - max( camY, - 200.0 ) * b ) * dist * k;
     return 1.0 - exp( - tau );
   }
+  uniform vec4 atmoMist;
+  uniform sampler2D atmoMistMap;
+  /** Noktanın önündeki yere yakın pus (mist.ts): vadi tabanından 130 m yukarıya dek incelir; yatık bakışta kalın. */
+  float atmoMistAmount( vec3 p, vec3 dir, float dist ) {
+    vec3 m = texture2D( atmoMistMap, p.xz * atmoMist.y + 0.5 ).rgb;
+    float fine = texture2D( atmoMistMap, ( p.xz - atmoMist.zw ) * ( atmoMist.y * 23.0 ) ).b;
+    float h = max( ( p.y - m.r ) / ( 90.0 + 90.0 * fine ), 0.0 );
+    float d = m.g * smoothstep( 0.16, 0.62, fine + m.g * 0.3 ) * max( 1.0 - h, 0.0 );
+    float path = min( 1.0 / max( - dir.y, 0.16 ), 5.0 ) * min( dist * 0.002, 1.0 );
+    return 1.0 - exp( - atmoMist.x * d * path * 0.62 );
+  }
   /** Sisin ve ufkun rengi: güneşe doğru ısınır. */
   vec3 atmoFogColor( vec3 base, vec3 dir ) {
     float s = max( dot( dir, atmoSunDir ), 0.0 );
@@ -130,6 +145,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
   float fogDist = length( vFogRel );
   vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
   float fogFactor = max( atmoFogAmount( cameraPosition.y, fogDir, fogDist ), smoothstep( fogNear, fogFar, fogDist ) );
+  if ( atmoMist.x > 0.0 ) fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - atmoMistAmount( cameraPosition + vFogRel, fogDir, fogDist ) );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( fogColor, fogDir ), fogFactor );
   #if defined( TONE_MAPPING ) && defined( OPAQUE )
     gl_FragColor.a -= max( gl_FragColor.a - 1.0, 0.0 ) * fogFactor;
@@ -294,8 +310,8 @@ export const KEYS = [
   { e: -2.5, zen: 0x304d8a, hor: 0xd8705a, glow: 0xff6a44, light: 0xff7a48, li: 0, hs: 0x9a86aa, hg: 0x4a3a40, hi: 0.72 },
   // Gün batımı: koyu turuncu ufuk, derin mavi tepe
   { e: 0.5, zen: 0x3f62a2, hor: 0xff9a5e, glow: 0xff7a36, light: 0xff8a48, li: 1.9, hs: 0xb49ab0, hg: 0x5e4840, hi: 0.84 },
-  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 3.3, hs: 0xc8c4d6, hg: 0x8a7860, hi: 0.98 },
-  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe2be, li: 3.5, hs: 0xcbd9ef, hg: 0x9e9078, hi: 1.02 },
+  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 3.7, hs: 0xc8c4d6, hg: 0xa08a68, hi: 1.14 },
+  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe2be, li: 3.8, hs: 0xcbd9ef, hg: 0xb09c78, hi: 1.18 },
   { e: 25, zen: SKY.zenith, hor: SKY.horizon, glow: SKY.sunGlow, light: SKY.sunLight, li: 3.05, hs: SKY.hemiSky, hg: SKY.hemiGround, hi: 1.05 },
 ];
 const _ca = new THREE.Color();

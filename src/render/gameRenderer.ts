@@ -34,7 +34,8 @@ import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
-import { Clouds } from './clouds';
+import { Clouds, cloudU } from './clouds';
+import { Mist } from './mist';
 import { Snowfall } from './snowfall';
 import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
@@ -253,8 +254,10 @@ export class GameRenderer {
   readonly atmosphere: Atmosphere;
   /** Güneş gölgesi (yalnız Yüksek kalite). */
   readonly shadows: ShadowRig;
-  /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
+  /** Parlama ışığı ve ışık huzmeleri (yalnız Yüksek ve Ultra, ışık ayarıyla; bloom.ts, shafts.ts). */
   private readonly bloom: Bloom;
+  /** Sabah pusu (ışık ayarı Tam). */
+  private readonly mist = new Mist();
   readonly clouds: Clouds;
   /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
   readonly snowfall: Snowfall;
@@ -424,7 +427,7 @@ export class GameRenderer {
     // Ton eşleme: renkler pastel kalır (Neutral orta tonlara dokunmaz), yalnız parlaklar yumuşakça sıkışır
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.bloom = new Bloom(this.renderer);
+    this.bloom = new Bloom(this.renderer, cloudU);
     device.hdr = this.bloom.supported;
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
@@ -860,16 +863,38 @@ export class GameRenderer {
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
     setFxNight(this.atmosphere.night);
-    if (bloomOn) this.bloom.render(this.scene, this.camera);
-    else {
+    this.mist.aim(this.airOn, this.atmosphere.hour, this.rig.distance, w.time, this.atmosphere.overcast);
+    this.mist.show(true);
+    if (bloomOn) {
+      const a = this.atmosphere;
+      this.bloom.air = this.airOn;
+      this.bloom.shafts.aim(this.camera, a.sunDir, a.sun.color, this.airOn ? this.shaftStrength(w.time) : 0);
+      this.bloom.render(this.scene, this.camera);
+    } else {
       this.bloom.release();
       this.renderer.render(this.scene, this.camera);
     }
+    this.mist.show(false);
   }
 
-  /** Parlama ışığı çiziliyor mu: Yüksek kalite, ayar açık, cihaz destekliyor; video kaydında yok. */
+  /** Parlama ışığı çiziliyor mu: Yüksek ya da Ultra, ışık ayarı açık, cihaz destekliyor; video kaydında yok. */
   get glowOn(): boolean {
-    return !this.fixedBuffer && this.bloom.supported && settings.graphics.bloom && quality().bloom;
+    return !this.fixedBuffer && this.bloom.supported && settings.graphics.light !== 'off' && quality().bloom;
+  }
+
+  /** Işık ayarı Tam: huzmeler ve pus da çizilir. */
+  get airOn(): boolean {
+    return this.glowOn && settings.graphics.light === 'full';
+  }
+
+  /**
+   * Işık huzmelerinin gücü: güneş ufuktan biraz yükselince belirir, öğlede yarıya iner; kar yağarken ve uzaktan bakınca
+   * söner. Hep aynı durmasın: havanın pusu gibi dakikalar içinde güçlenip zayıflar.
+   */
+  private shaftStrength(time: number): number {
+    const y = this.atmosphere.sunDir.y;
+    const beat = 0.5 + 0.28 * Math.sin(time / 211) + 0.22 * Math.sin(time / 83 + 1.7);
+    return 3.4 * smoothstep(0.01, 0.12, y) * (1 - 0.45 * smoothstep(0.55, 0.93, y)) * (1 - this.atmosphere.overcast) * this.clouds.shown * (0.35 + 0.65 * beat);
   }
 
   /**
@@ -890,6 +915,7 @@ export class GameRenderer {
     // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
     const seen = compileVisible(this.renderer, this.scene, this.camera);
     this.renderer.compile(this.scene, this.camera);
+    this.bloom.air = this.airOn;
     if (this.glowOn) this.bloom.prepare();
     this.prepareShadows();
     await Promise.all([ground, seen]);

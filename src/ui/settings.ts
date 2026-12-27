@@ -91,7 +91,7 @@ export interface QualityPreset {
   models: number;
   /** Yakın güneş gölgesi (yapılar, çiftlikler, park eden uçaklar, ağaçlar; render/shadows.ts). Zemindeki gölgeler her kalitede. */
   shadows: boolean;
-  /** Parlama ışığı (render/bloom.ts; ayarla kapanır). */
+  /** Işık efektleri: parlama (render/bloom.ts), huzmeler (render/shafts.ts), sabah pusu; ışık ayarıyla azalır (LightFx). */
   bloom: boolean;
   /** Model uzaklık eşiklerinin böleni: ayrıntılı uçak, top ve park eden uçak bu kat uzakta da çizilir (Ultra 1,6). */
   lod: number;
@@ -150,6 +150,17 @@ export function rateDevice(msPerMpx: number, software: boolean): void {
   const medium = msPerMpx * (0.3 + 0.11 * mpx);
   device.quality = !TOUCH && high <= 7 ? 'high' : medium <= (TOUCH ? 7 : 9) ? 'medium' : 'low';
 }
+
+/**
+ * Işık efektleri (2026-12-27; eskiden yalnız "Parlama ışığı" anahtarı): kapalı, sade (parlama), tam (parlama, bulutların arasından
+ * inen huzmeler, sabah pusu). Yalnız Yüksek ve Ultra'da çizilir; telefon ve tablette kapalı başlar.
+ */
+export type LightFx = 'off' | 'glow' | 'full';
+export const LIGHT_FX: Record<LightFx, { name: string; sub: string }> = {
+  off: { name: L('Kapalı', 'Off'), sub: L('en hızlı', 'fastest') },
+  glow: { name: L('Sade', 'Simple'), sub: L('parlama', 'glow only') },
+  full: { name: L('Tam', 'Full'), sub: L('huzme ve pus', 'rays and mist') },
+};
 
 /** Kare hızı sınırı (2026-12-09, oyuncu isteği #64): telefonda pil ve ısınma. '60' eski davranış (yüksek Hz ekranda ~60). */
 export type FpsCap = '30' | '60' | 'max';
@@ -218,8 +229,8 @@ export interface Settings {
   graphics: {
     quality: GraphicsQuality; resolution: Resolution; dayCycle: boolean; clouds: boolean; shadows: boolean; floraDist: FloraDist;
     fps: FpsCap;
-    /** Parlama ışığı (yalnız Yüksek'te çizilir; telefon ve tablette kapalı başlar). */
-    bloom: boolean;
+    /** Işık efektleri (yalnız Yüksek ve Ultra'da çizilir). */
+    light: LightFx;
     /** Kare hızı göstergesi (sol altta). */
     showFps: boolean;
     /**
@@ -267,7 +278,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; bilgisayarda ilk harekâtta ölçülen hıza göre yükselir (auto)
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', bloom: !TOUCH, showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true, snowfall: true },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', light: TOUCH ? 'off' : 'full', showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true, snowfall: true },
     game: { autoFast: true },
   };
 }
@@ -291,7 +302,10 @@ function load(): Settings {
         dayCycle: typeof s.graphics?.dayCycle === 'boolean' ? s.graphics.dayCycle : d.graphics.dayCycle,
         clouds: typeof s.graphics?.clouds === 'boolean' ? s.graphics.clouds : d.graphics.clouds,
         shadows: typeof s.graphics?.shadows === 'boolean' ? s.graphics.shadows : d.graphics.shadows,
-        bloom: typeof s.graphics?.bloom === 'boolean' ? s.graphics.bloom : d.graphics.bloom,
+        // 2026-12-27'den önce açık/kapalı "bloom": açık olan bilgisayarda Tam'a, telefonda Sade'ye geçer
+        light: s.graphics?.light && s.graphics.light in LIGHT_FX ? (s.graphics.light as LightFx)
+          : typeof (s.graphics as { bloom?: boolean } | undefined)?.bloom === 'boolean'
+            ? ((s.graphics as { bloom?: boolean }).bloom ? (TOUCH ? 'glow' : 'full') : 'off') : d.graphics.light,
         floraDist: s.graphics?.floraDist && s.graphics.floraDist in FLORA_DIST ? s.graphics.floraDist : d.graphics.floraDist,
         festive: typeof s.graphics?.festive === 'boolean' ? s.graphics.festive : d.graphics.festive,
         xmasDecor: typeof s.graphics?.xmasDecor === 'boolean' ? s.graphics.xmasDecor : d.graphics.xmasDecor,
