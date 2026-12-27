@@ -2139,10 +2139,14 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
+FINE_SKIN.f84fde = [0.17, 5.22, 0.8];
+/** Çıplak metalde büyük kırmızı bezemesi olanlar: uzak keskinleştirme renk sınırında söner (skin.ts skFr). */
+const TRIM_SKIN = new Set(['f84fde']);
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
+TRIM_SKIN.add('cl13');
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -2192,6 +2196,7 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
+  if (sk && TRIM_SKIN.has(skinOf(kind))) (m.userData.skinTrim as { value: number }).value = 1;
   if (sk) return bakedPaint(m, sk, FINE_SKIN[skinOf(kind)]);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
@@ -26257,7 +26262,7 @@ function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null;
   const liv = LIVERIES[kind] ?? FALLBACK_LIVERY;
   const nation = MODEL_NATION[kind] ?? nationOf(spec.origin);
   const under = new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
-  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' || nation === 'brd' } };
+  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' || nation === 'brd' || nation === 'brd2' } };
 }
 
 /** Bir askıdaki her mühimmatın konumu (çift askıda sıra sol-sağ dönüşümlü: bırakılınca dengeli eksilir). */
