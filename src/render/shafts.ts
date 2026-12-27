@@ -89,7 +89,7 @@ export const RAYS_FS = /* glsl */ `
       // Güneşe doğru bakınca pus çok daha parlak (ileri saçılma); yandan ve yukarıdan bakınca da görünür kalır. Güneş ufka
       // yakınken yukarıdan bakışta söner: neredeyse yatay huzme yerde uzun kahverengi bir şerit gibi duruyordu
       float c = max( dot( rd, sun ), 0.0 );
-      ray *= mix( 0.5, 1.3, smoothstep( 0.12, 0.6, - rd.y ) ) * smoothstep( 0.1, 0.34, sun.y ) + 2.2 * c * c * c;
+      ray *= mix( 0.5, 1.3, smoothstep( 0.12, 0.6, - rd.y ) ) * smoothstep( 0.1, 0.34, sun.y ) + mix( 2.2, 6.0, smoothstep( -0.1, 0.04, rd.y ) ) * c * c * c;
       ray /= 1.0 + 1.6 * abs( ray );
     }
     // Huzmenin yerdeki ucu: zemin orada biraz daha aydınlık, aralarda biraz koyu (gökte yok)
