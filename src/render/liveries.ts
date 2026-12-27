@@ -305,10 +305,10 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
@@ -320,8 +320,8 @@ export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 
 
 MODEL_NATION.f104 = 'us47';
 // Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
-// yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada).
-Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd' } satisfies Record<string, Nation>);
+// yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2).
+Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2' } satisfies Record<string, Nation>);
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
     case 'Birleşik Krallık': return 'uk';

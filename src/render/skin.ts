@@ -247,6 +247,12 @@ const PARS = /* glsl */ `
       vec2 w = 0.2 + 0.23 * a * a;
       SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.095 ), max( a.y - 1.0, a.x - w.y - 0.095 ) ), ${MK.WHITE} )
       SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
+    } else if ( nat == 15 && kind < 1.5 ) {
+      // Batı Almanya, Sabre'larda (brd2): kolları daha dar, beyazı kolun ucundaki siyahın yarısından kalın (kullanıcının görsellerinden ölçüldü)
+      vec2 a = abs( q );
+      vec2 w = 0.16 + 0.145 * a * a;
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.18 ), max( a.y - 1.0, a.x - w.y - 0.18 ) ), ${MK.WHITE} )
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
     } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {
       // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
       // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok
@@ -511,6 +517,8 @@ const COLOR = /* glsl */ `
       skWear = clamp( rt, 0.4, 1.12 ) * mix( 1.0, texture2D( aoMap, vAoMapUv ).r, 0.65 );
       // Perçin başlarında armanın boyası aşınmıştır, metal görünür
       skWorn = 0.85 * smoothstep( 1.12, 1.4, rt );
+      // Uzakta perçin zaten seçilmez; bulanık okuma dokuda yandaki kara dişleri de katıp haçın kolunu aşınmış gösteriyordu (skFr 0 iken aynı)
+      skWorn *= 1.0 - skFr * smoothstep( 0.008, 0.02, length( fwidth( vSkP ) ) );
     #endif
     // Ulusal armalar: arma düzlemine izdüşüm; kanat armaları alt yüzde de
     for ( int i = 0; i < ${MAX_MARKS}; i++ ) {
