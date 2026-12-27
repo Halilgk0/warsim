@@ -2138,6 +2138,7 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
 FINE_SKIN.b66 = [0.42, 5.6, 1];
+FINE_SKIN.il28 = [0.2045, 7.085, 0.8];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 
