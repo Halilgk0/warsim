@@ -44,7 +44,7 @@ const GROUPS = {
   // jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi (üç çeşit), yakından geçişi ve harp başlığı; flare ve chaff atışı
   eng_ab: ['eng_ab'], fly_ab: ['fly_ab1', 'fly_ab2', 'fly_ab3'],
   boom: ['boom1', 'boom2', 'boom3'], boom_near: ['boom_near'], missile: ['missile1', 'missile2', 'missile3'], missile_by: ['missile_by'],
-  expl_burst: ['expl_burst1', 'expl_burst2'], flare: ['flare1', 'flare2', 'flare3'], chaff: ['chaff1', 'chaff2'],
+  expl_burst: ['expl_burst1', 'expl_burst2'], flare: ['flare1', 'flare3'], chaff: ['chaff1', 'chaff2'],
   // Noel Baba'nın kızağı (sleigh.ts): sert toprakta toynak vuruşları ve iki takım koşum çıngırağı (bankalar), ho ho ho (beş çeşit)
   // ve seyrek "Ho ho ho, Merry Christmas!"
   hoof: ['hoof'], sleigh_bell: ['sleigh_bell'], sleigh_jingle: ['sleigh_jingle'],

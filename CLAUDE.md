@@ -661,7 +661,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         gövdedeki tam yeri belgelenmiş değil. Kalkışta ve sandbox ikmalinde dolar. Denetim `tools/sim/aldatici`.
         Çizim `render/decoys.ts`: alev (gündüz küçük, gece ışınlı), dumanı füzenin şeridiyle (`SmokeRibbons`), chaff parıldayan lifler. Hale
         ayrı kare ve derinlikte öne alınır (`depthShift.ts` `nearer`: düz ve logaritmik derinlikte ayrı; art yakıcının pistteki ışığı da
-        onu kullanır), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1–3`, `chaff1–2`.
+        onu kullanır), yoksa parıltı gövdenin kenarında düz çizgiyle kesiliyor. Sesler `flare1`, `flare3`, `chaff1–2`.
     - Lüle ve alev `render/nozzle.ts`: modelde yalnız `nozzles` verilir (yer, iç yarıçap, tür: `j57a` F-100, `j57n` F8U, `j79` F-104, `pipe` art
       yakıcısız) ve gövdenin arkası açık bırakılır. Uçanda `NozzleRig`: yapraklar menteşeden döner ve kızarır; alev, şok elmaslarıyla ışın
       yürütme (`FLAME_STEPS` kaliteye göre). Park edende durağan ağ (`staticNozzle`). Gece alevin ışığı piste vurur (`burnerGlow.ts`).
@@ -700,7 +700,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       (`harita.mjs --ornek`): 0,56 → 0,77; örnek atışlar kendi aralarında 0,75–0,82. 160 kbps (112'de çatırtı eziliyor).
       Flare (2026-12-27, üçüncü tur; kullanıcı iki uçaktan flare atışı kaydetti: "ona benzetmeye çalışalım"): gerçek kayıtlar 13 atıştan
       ölçülen düzey eğrisine getirilir (`build.mjs` `FLARE`; örnek ses yalnız ölçü): 30 ms'lik tok vuruş, kısa boşluk, iki küçük parlama,
-      bir saniyede sönen hafif "fşş". Eskisi tek parça bir üflemeydi (benzerlik 0,47 → 0,89; örnek atışlar kendi aralarında 0,85–0,98).
+      bir saniyede sönen hafif "fşş". Üç çeşitten kullanıcı ikisini seçti (`flare1`, `flare3`; rastgele çalar). Eskisi tek parça bir üflemeydi (benzerlik 0,47 → 0,89; örnek atışlar kendi aralarında 0,85–0,98).
       Gövdesi pes olduğu için yakında motor 5–8 dB çekilir (`battle.ts` `nearLit`), yoksa art yakıcının altında kayboluyor. Füzede motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
       Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
     - Arayüz: planlayıcıda füzeli yükler (türü, güdümü, menzili, atış G'si: `missileFacts`) ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda

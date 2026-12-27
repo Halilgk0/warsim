@@ -626,11 +626,11 @@ const LAUNCH = [
 {
   // Flare ve chaff (2026-12-26). Flare 2026-12-27'de üçüncü kez: kullanıcı iki uçaktan flare atışı kaydetti ("ona benzetmeye
   // çalışalım"). Örneğin sesinden örnek alınmaz; 13 atıştan yalnız düzey eğrisi ölçüldü (FLARE: satır oktav bandı, 30-60 Hz'ten
-  // 7,7-15 kHz'e; sütun FT anı, dB; iki uçak ayrı) ve gerçek kayıtlar o eğriye getirildi. Eskisinin hatası: vuruşla "fuuş" tek parça,
+  // 7,7-15 kHz'e; sütun FT anı, dB; F-16'nın atışları) ve gerçek kayıtlar o eğriye getirildi. Eskisinin hatası: vuruşla "fuuş" tek parça,
   // 1-4 kHz'te sürekli bir üflemeydi. Örnekte önce 30 ms'lik tok bir vuruş, kısa boşluk, sonra art arda iki küçük parlama ve bir
   // saniyede sönen hafif, geniş bir "fşş" var; gövdesi pes.
   const FT = [0, 0.01, 0.02, 0.03, 0.045, 0.06, 0.08, 0.1, 0.125, 0.15, 0.18, 0.21, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 1, 1.2, 1.4, 1.65];
-  const FLARE = [[ // F-16
+  const FLARE = [ // F-16
     [-46, -38, -52, -55, -50, -53, -61, -49, -52, -51, -54, -61, -49, -46, -48, -51, -48, -49, -52, -54, -56, -58, -62],
     [-35, -40, -50, -53, -47, -49, -42, -44, -41, -42, -49, -53, -49, -51, -48, -48, -49, -49, -51, -53, -57, -59, -62],
     [-35, -43, -48, -51, -54, -43, -39, -46, -50, -49, -53, -52, -49, -51, -53, -55, -56, -59, -61, -63, -65, -67, -69],
@@ -640,17 +640,7 @@ const LAUNCH = [
     [-54, -65, -64, -63, -61, -64, -66, -60, -54, -57, -62, -59, -59, -61, -59, -61, -62, -63, -65, -70, -74, -77, -81],
     [-60, -69, -69, -68, -66, -69, -70, -66, -60, -61, -62, -57, -57, -59, -60, -61, -63, -62, -64, -70, -73, -75, -77],
     [-68, -77, -77, -75, -73, -78, -80, -72, -65, -70, -69, -65, -64, -68, -67, -69, -71, -71, -73, -75, -77, -81, -84],
-  ], [ // Su-30
-    [-47, -42, -43, -55, -60, -52, -72, -72, -75, -50, -47, -47, -73, -63, -52, -48, -48, -48, -51, -54, -56, -71, -73],
-    [-35, -33, -41, -55, -50, -44, -47, -42, -43, -40, -44, -46, -52, -51, -57, -52, -50, -52, -56, -58, -60, -62, -64],
-    [-44, -44, -48, -54, -55, -57, -53, -43, -47, -50, -52, -53, -57, -52, -55, -52, -58, -55, -57, -59, -61, -63, -65],
-    [-43, -47, -53, -57, -57, -58, -57, -49, -54, -49, -48, -53, -58, -58, -57, -54, -60, -64, -68, -70, -72, -74, -76],
-    [-52, -54, -64, -63, -64, -62, -64, -60, -62, -57, -58, -60, -65, -63, -62, -63, -68, -72, -76, -78, -83, -85, -87],
-    [-57, -63, -69, -70, -67, -65, -69, -70, -72, -61, -59, -63, -66, -65, -64, -66, -69, -68, -70, -73, -75, -77, -79],
-    [-57, -66, -82, -74, -66, -64, -70, -69, -70, -59, -56, -60, -58, -59, -59, -60, -61, -61, -64, -68, -72, -74, -82],
-    [-65, -68, -72, -76, -69, -69, -71, -73, -82, -64, -61, -63, -61, -59, -61, -61, -63, -65, -67, -71, -76, -78, -80],
-    [-79, -81, -80, -79, -78, -77, -76, -75, -74, -73, -72, -78, -74, -71, -72, -75, -77, -80, -82, -84, -86, -88, -90],
-  ]];
+  ];
   const pw = (v) => Math.pow(10, v / 10);
   const lev = (x, t0, t1) => rmsDb(cut(x, t0, t1));
   /** Kaynak [kayıt, baş, süre, perde, düzleme sn, çatırtı, pay]: bantlarına ayrılıp düzlenir (kaydın kendi inişi çıkışı eğriyi bozmasın). */
@@ -662,8 +652,8 @@ const LAUNCH = [
    * hit: vuruş [kayıt, baş, süre, perde]; low, mid, high: 30-480 Hz, 480-1920 Hz ve üstünün kaynakları; pops: parlamalar [sn, dB, sönme sn];
    * air: 0,5-3,8 kHz'in ve üstünün payı (dB; oyunda motorun üstünden seçilsin); drive: yumuşak sınırlayıcıya giriş.
    */
-  const flare = (name, { curve, hit, low, mid, high, pops, air, drive }) => {
-    const LEN = 1.6, n = Math.round(LEN * SR), c = FLARE[curve], N = FT.length - 1, eq = c.map((q) => q.map(() => 0));
+  const flare = (name, { hit, low, mid, high, pops, air, drive }) => {
+    const LEN = 1.6, n = Math.round(LEN * SR), c = FLARE, N = FT.length - 1, eq = c.map((q) => q.map(() => 0));
     const mids = FT.slice(0, -1).map((q, i) => (q + FT[i + 1]) / 2);
     const h = cut(resample(cut(load(hit[0]), hit[1], hit[1] + 0.12), hit[3]), 0, hit[2]), H = new Float32Array(h.length);
     octaves(h).forEach((q, k) => {
@@ -707,15 +697,11 @@ const LAUNCH = [
   // Oyunun karışımında, art yakıcı yanarken seçildi: daha azında motorun altında kalıyor, daha çoğunda örnekten uzaklaşıp tıslıyor
   const AIR = [3, 3], DRIVE = 3.2;
   flare('flare1', { // işaret tabancası, Roma mumu, hobi roketinin kuyruğu
-    curve: 0, hit: [675635, 0.098, 0.05, 1.2], low: [[675778, 3.5, 1.05, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 0.85, 0.15, 0.6, 0.6], [675778, 6.05, 0.5, 0.85, 0.08, 0, 0.4]],
+    hit: [675635, 0.098, 0.05, 1.2], low: [[675778, 3.5, 1.05, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 0.85, 0.15, 0.6, 0.6], [675778, 6.05, 0.5, 0.85, 0.08, 0, 0.4]],
     high: [[730041, 5.4, 2.2, 0.9, 0.25, 0, 0.8], [730041, 4.7, 0.8, 0.75, 0.06, 0.5, 0.55]], pops: [[0.12, 7, 0.02], [0.215, 6, 0.03]], air: AIR, drive: DRIVE,
   });
-  flare('flare2', { // yol meşalesinin çatırtısı
-    curve: 1, hit: [736643, 2.862, 0.08, 1.2], low: [[675778, 3.5, 1.05, 1, 0.35, 0, 1]], mid: [[854511, 0.3, 2.4, 0.7, 0.08, 0, 1]],
-    high: [[348767, 1.4, 3, 1, 0.12, 0.9, 0.85], [348767, 1.4, 3, 0.9, 0.12, 0.9, 0.6]], pops: [[0.15, 6, 0.025], [0.27, 8, 0.03]], air: AIR, drive: DRIVE,
-  });
   flare('flare3', { // meşale ve roket çatırtısı, daha geniş
-    curve: 0, hit: [675635, 0.098, 0.035, 1.05], low: [[854511, 0.3, 2.4, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 1, 0.15, 0, 0.8], [730041, 4.7, 1.6, 0.7, 0.15, 0.6, 0.95]],
+    hit: [675635, 0.098, 0.035, 1.05], low: [[854511, 0.3, 2.4, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 1, 0.15, 0, 0.8], [730041, 4.7, 1.6, 0.7, 0.15, 0.6, 0.95]],
     high: [[348767, 1.4, 3, 1, 0.25, 0.5, 0.7], [162379, 0.55, 3, 1, 0.12, 0, 0.3]], pops: [[0.14, 6, 0.02], [0.2, 5, 0.02], [0.31, 7, 0.03]], air: AIR, drive: DRIVE,
   });
   // Chaff'ta savrulan liflerin hışırtısı (konfeti topu), önünde işaret fişeği tabancasının boğuk "pof"u

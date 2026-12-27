@@ -203,10 +203,10 @@ export async function startJets(game: Game): Promise<void> {
   shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: dengeli', 'missile1'), new Option('Füze sesi 2: kısa, sert', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'),
     new Option('Füze sesi: eski, ikinci', 'eski2'), new Option('Füze sesi: eski, ilk', 'eski1'));
   shots.onchange = () => { shot = shots.value; void loadOld(shot); shots.blur(); };
-  // Flare sesi: 2026-12-27'de kullanıcının iki kaydına göre yeniden yapılan üç çeşit, yanında eskisi
+  // Flare sesi: 2026-12-27'de kullanıcının iki kaydına göre yeniden yapılan çeşitler (üçten kullanıcının seçtiği ikisi, 1 ve 3), yanında eskisi
   const flares = document.createElement('select');
   flares.style.cssText = css;
-  flares.append(new Option('Flare sesi: karışık (yeni)', ''), new Option('Flare sesi 1', 'flare1'), new Option('Flare sesi 2', 'flare2'), new Option('Flare sesi 3', 'flare3'), new Option('Flare sesi: eski', 'flareEski'));
+  flares.append(new Option('Flare sesi: karışık (1 ve 3)', ''), new Option('Flare sesi 1', 'flare1'), new Option('Flare sesi 3', 'flare3'), new Option('Flare sesi: eski', 'flareEski'));
   flares.onchange = () => { flareSnd = flares.value; void loadOld(flareSnd); flares.blur(); };
   let night = false;
   let slow = 1;
