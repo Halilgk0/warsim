@@ -106,7 +106,8 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   En ayrıntılısı `ozel_f100.py` (2026-12-26: kıvrık dikiş kenarı, perçin çukuru, ton kolonları, dikiş kiri, ısınmış arka gövde); parlak boyalı
   uçakta örneği `ozel_f8u.py` (dökülen boya, parça parça dikiş kiri, aşınmış arma ve yazı). Çıplak metalde büyük renkli süs (köpekbalığı ağzı,
   halkalar, çizgiler) örneği `ozel_f84fde.py`: süsler görsellerin kamerası çözülüp model eksenine açılarak yerleştirildi; geometrisi ortak uçakta
-  'uv' ve 'bolge' adımları temel reçeteden okunur.
+  'uv' ve 'bolge' adımları temel reçeteden okunur. Süssüz çıplak metal örneği `ozel_il28.py`: gövde, nasel ve kanat adaları dikişlere koşut
+  açılır (çizgi doku eksenine oturur, basamaklanmaz), ara kaburgalar bölge bölge kaybolur; kanat kökü kaplaması kendi adasında, çizgisiz.
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
   `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
 - 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle

@@ -741,7 +741,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         AN/ALE-29 flare ve chaff atıcıları karnın altında art arda iki kutu (30'ar yuva), yalnız boya ve normal haritası; tam yeri bulunamadı, yaklaşık.
     - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
       uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
-      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
+      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B, CL-13, Batı Alman F-84F, Il-28; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
         değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Hangar vitrini de ister. Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
@@ -754,7 +754,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Armalar (`liveries.ts`, `skin.ts` çizer, dokuya pişmez): `ddr59` (çekiç, pergel, başaklı eşkenar dörtgen), `brd` (beyaz kenarlı haç), `brd2`
         (CL-13: kolları dar, beyazı kalın). Kanattaki yeri gerekirse `ModelDef.wingMarkZ`.
       - Batı Alman F-84F'in geometrisi ABD'ninkiyle bir, boyası kendi (`ozel_f84fde.py`); kanat uçlarının altında açılır iniş ışığı
-        (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda. Il-28'in iki ülkesi aynı modeli ve dokuyu kullanır (`ozel_il28.py`).
+        (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda.
+      - Il-28 sıfırdan (`ILY_HULL`, `ilyWing`, `ilyTail`…; çıplak alüminyum `ozel_il28.py`; Düşük'te aynı oranlarla sade hâli). İki ülke aynı modeli
+        ve dokuyu paylaşır: `bakedSkin` ve `cached` da `skinOf` okur, yoksa ortak dokulu uçak (Doğu Alman Il-28) oyunda boyasız kalıyordu. Takım
+        gerçek boyda (`gearHeight` 2,48 → 2,30), kuyruk topunun yeri modele uydu. Bomba kapakları `bayL/R`, içindeki bombalar `bayBombs`, taret
+        `taret0`. Kuyruğun çapraz izi bilerek soluk: oyunun gölgelendiricisi 30 m'de çizgileri ~1,6 kat keskinleştirir, boyayı vitrinde değil oyunda yargıla.
+      - Sıradaki uçaklarda düzen (kullanıcı, 2026-12-27: "neden bu kadar uzun sürdü"): model ve 2K boya bitince yerel sayfada gösterilir, 4K ancak o
+        beğenince pişer (tür başına ~25 dk; her düzeltmede baştan).
       - Çıplak metalde büyük renkli süsü olan uçak `models.ts` `TRIM_SKIN`'e eklenir (`skin.ts` `skFr`): uzaktaki keskinleştirme doygun rengin
         kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu. Bu uçaklarda arma uzaktan aşınmış
         da görünmez (`skWorn`): uzak okuma haçın kolunu dokudaki komşu parçayla karıştırıp griye çeviriyordu.
@@ -1066,7 +1072,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       birleştiği yere halka (`rings`) konur, yoksa gövdenin koyu kapağı görünür. Burun üçgeni +300–700, B-29 +3 bin; çerçeveler gövde
       parçası olduğu için Blender dokusu yeniden pişirilir.
       2026-12-10: Blenheim IV (burnun üçte ikisi camdı; alt yarı metal, üstte çerçeveli şerit, önde iki pencere: `jetCanopy`
-      `frames: []` + iki `glazedNose`), Il-28 ve Tu-14 (eski `glassFrames`: dört çubuk, iki halka → sık kafes, metal uç). Halifax
+      `frames: []` + iki `glazedNose`), Il-28 ve Tu-14 (eski `glassFrames`: dört çubuk, iki halka → sık kafes, metal uç; Il-28 2026-12-27'de baştan kuruldu, `ilyNose`). Halifax
       ve B-17'nin burnu gerçekte tek parça pleksiglas koni, öyle kaldı.
     - Gövde arması (2026-12-09, `markSpots`): gövdenin yalnız gövde parçalarından kurulan ışın hedefinde (`bodyProbe`; anten teli, kuyruk
       kökü sayılmaz) dikey ölçülen yüksekliğin ortasında, eksene en yakın dış yüzde (`Probe.hull`). `markY` verilirse yandan dış ışın
