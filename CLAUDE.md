@@ -713,7 +713,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
     - Mağaza: `net/looks.ts` `LOOK_TABLE`'a yedi jetin satırları ve mağaza resimleri (`tools/uretim/magaza.mjs`) erken'de eklendi (2026-12-27; ikisini de `gorunum_tablosu`
       denetler). Ana oyuna alınırken `LOOK_FROM`'a o yayından sonraki gün yazılır: günün mağazası oyuncunun önünde değişmesin. Migration yok.
-    - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda yedi yeni jet, altta
+    - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda yeni jetler (`JETS`; Almanya'nınkiler başta), altta
       kalkış, füzeyle önleme, "Bize füze at", flare, chaff, "Bombala", ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı
       füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini (ya da karşılaştırmak için eski iki sesten birini: `src/dev/eski-ses`, derlemeye girmez; ses seçilince silinir) sabitler. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
@@ -747,6 +747,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.
       - Uçak gölgesi iki kat keskin (`SelfShadows.setTile` 2048).
       - Kamera uçağa boyuna göre yaklaşır (`gameRenderer.ts` `closest`, `camera.ts` `followMin`): F-100D 10,7 m, B-17E 20 m; tarayıcıda 30 m (`NEAREST`).
+    - Almanya'nın ilk üçü ve yenilenen Il-28 (2026-12-27; kullanıcının görsellerinden, renk, yazı ve süsler onlardan): CL-13 Sabre Mk.6 (`cl13`),
+      Batı Alman F-84F (`f84fde`), Doğu Alman Il-28 (`il28ddr`). Eski uçakların yükseltilmesi Sovyet Il-28'iyle başladı. Veriler ve kaynakları
+      `specs.ts` tanımlarının üstünde.
+      - Araştırma: `il28ddr` ← `j_nene`; `f84fde` ← `j_axial`, `j_swept`; `cl13` ← `ac_f84fde` ve ikisi; Sabre'nin AIM-9B'si `de_aim9b`.
+      - Armalar (`liveries.ts`, `skin.ts` çizer, dokuya pişmez): `ddr59` (çekiç, pergel, başaklı eşkenar dörtgen), `brd` (beyaz kenarlı haç), `brd2`
+        (CL-13: kolları dar, beyazı kalın). Kanattaki yeri gerekirse `ModelDef.wingMarkZ`.
+      - Batı Alman F-84F'in geometrisi ABD'ninkiyle bir, boyası kendi (`ozel_f84fde.py`); kanat uçlarının altında açılır iniş ışığı
+        (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda. Il-28'in iki ülkesi aynı modeli ve dokuyu kullanır (`ozel_il28.py`).
+      - Çıplak metalde büyük renkli süsü olan uçak `models.ts` `TRIM_SKIN`'e eklenir (`skin.ts` `skFr`): uzaktaki keskinleştirme doygun rengin
+        kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu.
+      - Bot sırası (`commander.ts` `nextNationVehicle`): en iyi jetinden hızlı ve boş ağırlık başına itkisi en az %25 çok olan jet avcı sırayı atlar.
+        Kural olmadan Alman botu iyi dalaş avcısına 116 bin yerine 176 bin puanda varıyordu; öteki ülkelerin sırası aynı kaldı.
+      - Park eden uçakların birleşmesi (`parkedParts`): camlardan yalnız kimisinde `uv` varsa o atılır, yoksa parçalar birleşmiyor (Tu-14).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
