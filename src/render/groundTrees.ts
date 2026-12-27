@@ -8,6 +8,8 @@
 
 import * as THREE from 'three';
 import { mulberry32, smoothstep } from '../core/math';
+import { leafMap } from './leafSurface';
+import { winterOn } from '../ui/xmas';
 import { MAP_HALF } from '../sim/mapData';
 import { groundLevel } from '../sim/terrain';
 import {
@@ -274,19 +276,29 @@ export interface RingUniforms {
 
 /** Yaprak öbeği dokusu (ilk kullanımda üretilir). */
 const clumpU = { gtClump: { value: null as THREE.Texture | null } };
+let leafyClump: THREE.Texture | null = null;
+
+/**
+ * Kışın yaprak öbeği yerine ince dallar (2026-12-27): karlı taçta öbek dokusu yuvarlak beneklere dönüşüyor, tepeden bakınca
+ * ağaçlar benekli top gibi duruyordu. Yapraklı ağaçta dal araları boştur (vBare).
+ */
+function clumpFor(winter: boolean): THREE.Texture {
+  return winter ? leafMap('twig') : (leafyClump ??= clumpTexture());
+}
 
 /** Halkadaki taçların gölgelendiricisi: küçülme ve yaprak öbekleri. scenery.ts'in malzemesine eklenir. */
 export function ringShader(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, u: RingUniforms): void {
-  clumpU.gtClump.value ??= clumpTexture();
+  clumpU.gtClump.value ??= clumpFor(winterOn());
   Object.assign(shader.uniforms, u, clumpU);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float gtRing;\nuniform vec4 gtLeaf;\nuniform float snowOn;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
+    .replace('#include <common>', '#include <common>\nuniform float gtRing;\nuniform vec4 gtLeaf;\nuniform float snowOn;\nvarying vec2 vClump;\nvarying vec2 vClumpX;\nvarying float vBare;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RING_VERTEX}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D gtClump;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
+    .replace('#include <common>', '#include <common>\nuniform sampler2D gtClump;\nvarying vec2 vClump;\nvarying vec2 vClumpX;\nvarying float vBare;')
     .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       // Biraz keskin düzeyden (bias): orta uzaklıkta kubbe çakıl gibi düz durmasın
       vec4 clump = texture2D( gtClump, vClump, - 0.9 );
+      if ( clump.a < 0.24 * vBare ) discard;
       diffuseColor.rgb *= ( 0.3 + 1.4 * clump.b ) * mix( vec3( 1.0 ), vec3( 1.2, 1.0, 0.62 ), ( clump.a - 0.5 ) * ( 0.5 - 0.35 * snowOn ) );`)
     .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
       // Öbeklerin kabarıklığı: kutupsal doku ekseni tepede dünya x/z'siyle, yanlarda yukarı-aşağı ile örtüşür
@@ -304,6 +316,8 @@ const RING_VERTEX = /* glsl */ `
   vColor.r -= color.r * gtKind * 4.0;
   // Gövdenin köşe rengi yeşil tacı kahveye çevirir (stem); kışın dal rengi örnekte kızıla kaçıyordu
   if ( snowOn > 0.0 && color.g < color.r * 0.7 ) vColor.rgb = vec3( 0.07, 0.058, 0.05 );
+  // Kışın yaprağını dökmüş ağaç: örnek rengi yeşil değil
+  vBare = snowOn > 0.0 && instanceColor.g < instanceColor.r - gtKind * 4.0 ? 1.0 : 0.0;
   // Halkanın dış dörtte birinde her ağaç kendi uzaklığında, kısa yolda küçülüp boyalı tacına karışır
   float gtE = gtRing * ( 0.76 + 0.24 * fract( iPos.x * 0.731 + iPos.z * 0.417 ) );
   float gtK = 1.0 - smoothstep( gtE - gtRing * 0.06, gtE, gtD );
@@ -360,6 +374,7 @@ export class GroundTrees {
 
   /** Karoları kameraya göre üret, göster, bırak. ms: bu karede üretime ayrılan süre (Infinity: hepsi). */
   update(cam: THREE.Vector3, show: boolean, ms: number): void {
+    if (clumpU.gtClump.value) clumpU.gtClump.value = clumpFor(winterOn());
     this.group.visible = show;
     if (!show) return;
     const R = this.ring;

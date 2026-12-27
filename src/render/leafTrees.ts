@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import { gltf } from './models';
 import { linkAtmosphere, softSun } from './atmosphere';
 import { linkCloudShadow } from './clouds';
-import { leafSurface } from './leafSurface';
+import { leafSeason, leafSurface } from './leafSurface';
 import { linkSnow } from './snow';
 import { groundLevel } from '../sim/terrain';
 import { FLORA_DIST, settings } from '../ui/settings';
+import { winterOn } from '../ui/xmas';
 import { ShadowProxies, plantShadow } from './plantShadow';
 
 const KINDS = ['mese', 'ihlamur', 'karaagac', 'ladin'] as const;
@@ -212,6 +213,7 @@ export class LeafTrees {
   /** Her kare: kamera yeterince kayınca örnekler tam/seyrek/sade olarak yeniden dağıtılır. */
   update(cam: THREE.Vector3): void {
     if (!this.active) return;
+    leafSeason(winterOn());
     const mul = this.mul;
     if (mul !== this.lastMul) {
       this.lastMul = mul;
