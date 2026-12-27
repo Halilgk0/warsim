@@ -753,6 +753,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Araştırma: `il28ddr` ← `j_nene`; `f84fde` ← `j_axial`, `j_swept`; `cl13` ← `ac_f84fde` ve ikisi; Sabre'nin AIM-9B'si `de_aim9b`.
       - Armalar (`liveries.ts`, `skin.ts` çizer, dokuya pişmez): `ddr59` (çekiç, pergel, başaklı eşkenar dörtgen), `brd` (beyaz kenarlı haç), `brd2`
         (CL-13: kolları dar, beyazı kalın). Kanattaki yeri gerekirse `ModelDef.wingMarkZ`.
+      - Süslü boyalar görünüm oldu (kullanıcı, 2026-12-27): iki uçağın olağan boyası süssüz; görsellerdeki süsler sıradışı görünüm: F-84F'te
+        Kızıl diş (`boya-kizildis`: köpekbalığı ağzı, göz, kırmızı çizgiler), CL-13'te Yaban arısı (`boya-yabanarisi`: sarı halka, kara dişler).
+        Aşağıda "Boya görünümü". Sıradaki uçakların görsellerinde büyük süs varsa aynı yol: süssüzü olağan, süslüsü görünüm.
       - Batı Alman F-84F'in geometrisi ABD'ninkiyle bir, boyası kendi (`ozel_f84fde.py`); kanat uçlarının altında açılır iniş ışığı
         (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda.
       - Il-28 sıfırdan (`ILY_HULL`, `ilyWing`, `ilyTail`…; çıplak alüminyum `ozel_il28.py`; Düşük'te aynı oranlarla sade hâli). İki ülke aynı modeli
@@ -2028,7 +2031,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     üç renk), Karlı sabah (sıradışı; kar gölgelendiricisi + buz sarkıtları), Işık zinciri (nadir; renkli, sıcak beyaz, kırmızı), Yılbaşı süsleri
     (destansı; sim, toplar, yıldız, çelenk), Yılbaşı gecesi (efsanevi; hepsi bir arada); `skinsFor` uçağın türüne göre iki tanesini verir. Sahiplik ve seçim hesapta (`/looks`, `/looks/worn`; `looksSync.ts`, son
     bilinen liste cihazda `warsim.gorunum.hesap`); görünüm yalnız sahip olunduysa kuşanılır, kilitli kartta "Günlük mağazada çıkar". Pencere `ui/customize.ts` (ana menüde haberlerin
-    altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, karlı zemin, gece/gündüz). Ülke sekmeleri başlığın yanında tek satır,
+    altında kart, dar ekranda üst çubukta düğme; kendi çizicisi, sergi hangarı, gece/gündüz; aşağıda). Ülke sekmeleri başlığın yanında tek satır,
     önlerinde uçakların ulusal işareti (`NATION_MARK`, elle SVG), açıklama altta tek satır (2026-12-18, kullanıcı: geniş ekranda sağ
     üstte iki satıra kırılıyordu). Uçak satırının sağında (aynı gün): bugün mağazada (dükkân simgesi), sende olan görünüm sayısı (yeşil),
     kuşanılan görünüm (nadirlik renginde onay). Kilitli görünüm bugünkü dörtlüdeyse (`shop.ts` `todayOffers`) kartta "Bugün mağazada" ve
@@ -2042,6 +2045,24 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     Sığmazsa çelenk yok (He 111, Hs 129, He 162). Ölçüm (104 uçak; köşe altı yönde de gövdeye çarpıyorsa içeride): içeride kalan süsü
     olan uçak çelenk 59, kurdele ucu 69, bant 47, sim 62 → 0–1. Süs kurulumu (tür başına bir kez) masaüstünde ortanca 15 → 20 ms.
     Denetim betiği `festivePieces` ile parçaları adıyla alır (scratchpad `yilbasi2/olc.cjs`).
+  - **Sergi hangarı** (2026-12-27, kullanıcı: "uçaklar boşlukta havada duruyorlar, kapalı bir hangarda showroom gibi bir yerde duruyor olmalılar;
+    skin açılışındaki gibi ama orası olmasın"; `render/showroom.ts`, `showroomShaders.ts`, dosyalar `public/vitrin`): özelleştirme penceresinin sahnesi.
+    Aydınlık kapalı salon: ahşap kemerler, boydan boya tepe penceresi, iki uçta kemerli pencere, yeşil sürme kapılar, zeminde pusula gülü. Uçak
+    tekerlekleri üstünde durur, kıpırdamaz; sürükleyince çevresinde kamera döner ve hep salonun içinde kalır.
+    - Salon uçağın yarıçapına göre ölçeklenir (I-16'dan B-29'a), uçağın çevresindeki beş eşya öbeği (motor arabası, merdiven, dolaplar…) gerçek
+      boyda kalır. Kamera ile uçak arasına giren eşya ve kameraya yakın lamba ile kemer noktalı desenle soluklaşır (`clearView`, `uNear`).
+    - Işık üç kanalda pişmiş (gün ışığı, tavan lambaları, kemer dipleri); gece/gündüz düğmesi kanalların karışımını değiştirir. Zeminde gerçek
+      yansıma ve uçağın yumuşak gölgesi; Düşük'te yansıma yok, telefonda yarı boy dokular (toplam ~0,7 MB).
+    - Yalnız bir şey kıpırdarken çizilir (sürükleme, ışık geçişi, süslerin ampulleri); boşta çizim yok. Uçak hazırlanırken ya da salon
+      inmezse uçağın kart resmi (`.cz-wait`), sonraki seçimde yeniden dener. Çizici, süren derleme bitince bırakılır (`busy`: three.js bitmemiş
+      derlemenin üstüne bırakılınca hata veriyordu).
+    - Yeniden üretim `tools/blender/README.md` "Sergi hangarı". Denemeler scratchpad `vitrin/pencere.mjs` (sahne listesiyle resim),
+      `vitrin/etkilesim.mjs` (sürükleme, boşta çizim, hızlı değişim, kapat-aç, dosya inmezse).
+  - **Boya görünümü** (2026-12-27; `SkinDef.paint`): uçağın kendi dokusunun yerine geçen boya; üstüne süs eklenmez. Dosyalar
+    `public/ucak` ve `ucak4k` içinde `<tür>-<boya>_albedo` ve `_aos` (geometri, normal ve seyrek kopya uçağın kendisinden). Yüklenmesi
+    `models.ts` `requestPaint` / `ensurePaint`; kırılan parçalar ve park eden uçaklar da onunla boyanır. Düşük kalitede ve dokusu inene dek
+    kodla boyanan karşılığı `PAINT_LIVERIES` (`liveries.ts`). Yeni boya: `DOKU_SUS=1` ile pişirme (README), `skins.ts` `SKINS`, `net/looks.ts`
+    (`LOOK_FROM`: mağazaya gireceği gün), mağaza resmi (`tools/uretim/magaza.ts`), sonra `tools/sim/gorunum_tablosu`.
   - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; kış yayınıyla ana oyunda). Ren geyiği (destansı, `geyik`): destansı ya da
     efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz
@@ -2062,8 +2083,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     fırlar, dumanın dışına). Kıvılcımlar ekran kartında (`Sparks`: 6.000'lik halka, yol kapalı biçimden), önceden çarpılmış alfa: gece
     eklemeli gibi parlar, gündüz arka planı örter (`archNight`; eklemeli renk açık gökte beyaza kaçıyordu). Büyüklük kamera uzaklığıyla
     (`sparkScale`: efekt ve model büyütmesinin büyüğü; yoksa 1 km'den büyütülen ateş topunun içinde kayboluyordu), hediyelerin çizimi ve
-    hareketi model büyütmesiyle. Ayar: "Yılbaşı görünümleri" ve harita efektleri; kalite sayıyı azaltır (`setQuality`). Önizlemede
-    (`customize.ts`) burun ve fenerler gerçek nokta ışık (4'lük sabit havuz: ışık sayısı değişince gölgelendiriciler yeniden derlenmesin),
+    hareketi model büyütmesiyle. Ayar: "Uçak görünümleri" ve harita efektleri; kalite sayıyı azaltır (`setQuality`). Önizlemede
+    (`render/showroom.ts`) burun ve fenerler gerçek nokta ışık (4'lük sabit havuz: ışık sayısı değişince gölgelendiriciler yeniden derlenmesin),
     anahtar ışık gölge düşürür (Düşük kalitede yok). Denemeler (scratchpad `yilbasi2/`): `patlama.cjs` (oyunda zorla patlatma; görünüm sayfa
     açılmadan kayıttan verilir: betikten içe aktarılan `skins.ts` Vite'te ayrı modül kopyası olabiliyor), `oyun_dene_kis.cjs` (derlenmiş
     sürüm), `sandik_yeni.cjs` (sandıktan kızak ve ren geyiği), `cek.cjs`, `kizak_dbg.cjs`.
@@ -2161,7 +2182,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     örneklenir (yakın ve orta görünüşte, `fillParkedDeco`), ampuller park grubunda tek takım (uçak başına evre kayık), karlıda kaplama
     karlı kopyasıyla; görünüm, ayar ya da odanın görünümleri değişince park yerleri yeniden kurulur. Yük (6 türden 14 süslü park
     uçağı, aşırı durum): Orta +53 bin üçgen (+%6), +18 çağrı; Düşük +17 bin, +10 çağrı. Deneme: scratchpad `park/park_bak.cjs`,
-    `park_olc.cjs`. Ayarlar → Grafik → "Yılbaşı görünümleri" (`graphics.festive`). Oyunda ampuller kaba (5 dilim), önizlemede ince. Ölçüm ve
+    `park_olc.cjs`. Ayarlar → Grafik → "Uçak görünümleri" (`graphics.festive`). Oyunda ampuller kaba (5 dilim), önizlemede ince. Ölçüm ve
     çekim: scratchpad `yilbasi/olc.cjs` (tür başına bulunan parçalar ve üçgen), `bak.cjs` (pencere ve görünümler), `oyun.cjs`
     (senaryoda oyuncu/düşman, ayar aç-kapa).
   Not: eski oturumdan kalan `wrangler dev`/`vite` portu tutarsa yenisi sessizce başka porta kayar; denemeden önce portları denetle.

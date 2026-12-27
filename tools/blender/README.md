@@ -110,6 +110,9 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   açılır (çizgi doku eksenine oturur, basamaklanmaz), ara kaburgalar bölge bölge kaybolur; kanat kökü kaplaması kendi adasında, çizgisiz.
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
   `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
+- Süslü boya (2026-12-27): `ozel_f84fde.py` ve `ozel_cl13.py` olağan hâlde süssüz pişirir; `DOKU_SUS=1` süslü boyayı verir. Çıkan `_albedo` ve
+  `_aos` `public/ucak/<tür>-<boya>_*` adıyla konur (normal haritası ve geometri aynı, yeniden kopyalanmaz); 4K'sı da `DOKU_SUS=1` ile `dort_k.mjs`,
+  dosyalar `public/ucak4k`. Oyundaki karşılığı `skins.ts` `SkinDef.paint`.
 - 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle
   `node tools/blender/dort_k.mjs <geo.json> <çalışma klasörü> <model> [aynı anda kaç karo]` → `public/ucak4k`. `doku.py` her karoda yalnız
   atlasın dörtte birini 4K yoğunluğunda boyar (`DOKU_KARO=i,j`, 64 piksel payla); dikiş ve perçin 2K'dakinden ince ama bir pikselden kalın kalır.
@@ -146,6 +149,22 @@ node tools/uretim/gorseller.mjs gun-<kimlik>, node tools/ansiklopedi/gorseller.m
 - Denetim yardımcıları: `doku_onar.py` (parçalar sırayla, 8 px payla pişer, UV adaları arası ~3,7 px: sonra pişen parça öncekinin kenarına
   yazabiliyor; önbellekte onarır, yeniden pişirme gerekmez), `delik_resmi.py` (görünüşlerde delikleri kırmızı çizer), `ters_yuz.py` (ters ya da
   eksik yüz). `toplar.py`'nin gizli yüz ayıklaması (`cull_hidden`) ince şeritlerin görünen yüzünü de silebiliyor: pişirmeden sonra delik ara.
+
+## Sergi hangarı (2026-12-27)
+
+Özelleştirme penceresinin salonu (`src/render/showroom.ts`). `vitrin.py` geometriyi kurar (kit `hangar.py`, eşya `hangar_esya.py`),
+`vitrin_pisir.py` ışığı üç kanalda pişirir (R gün ışığı, G tavan lambaları, B kemer dipleri; oyun karışımı ayarlar), `vitrin_paket.py` dışa aktarır.
+
+```
+blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> bak --px 960 --ornek 48 --kukla 8 --cekim "ad:göz:hedef;…"   # hızlı bakış
+blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> pisir --boy 2048 --zemin 1024 --ornek 256 --kose 256          # ~2 dk
+blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> paket
+node tools/blender/vitrin_doku.mjs <çıktı>                                                                                                   # public/vitrin
+```
+
+- Kapalı parçaların yüzü dışa bakmalı: pişirme ışını yüzün önünden atar, içe bakan çubuk kapkara çıkar. `vitrin.py` `add()` bunu kendisi düzeltir;
+  `hangar.py`'nin `beam`'i içe bakar (açılış hangarının koyu makasları bundan), orada dokunulmadı.
+- Salonun dışında kalan yüzler atılır (`dis_yuz`); günlükteki "ters yüz" alanı sıfıra yakın olmalı.
 
 ## Uçaksavar topu dokuları (2026-11-20)
 
