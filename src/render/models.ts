@@ -2138,6 +2138,8 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
 FINE_SKIN.f84fde = [0.17, 5.22, 0.8];
+/** Çıplak metalde büyük kırmızı bezemesi olanlar: uzak keskinleştirme renk sınırında söner (skin.ts skFr). */
+const TRIM_SKIN = new Set(['f84fde']);
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
@@ -2190,6 +2192,7 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
+  if (sk && TRIM_SKIN.has(skinOf(kind))) (m.userData.skinTrim as { value: number }).value = 1;
   if (sk) return bakedPaint(m, sk, FINE_SKIN[skinOf(kind)]);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
@@ -18791,7 +18794,7 @@ function streakBrd(solids: Geo[]): Geo[] {
     const { center: c, radius: r } = g.boundingSphere!;
     if (r < 0.1 && c.distanceTo(boru) < 0.04) return [];
     if (r < 0.34 && c.distanceTo(kama) < 0.02) return [streakTint(g, 0xa52624, 0.9)];
-    if (r < 1.1 && g.getAttribute('position').count === 1248 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x66786f : 0x7d7565), 0.6)];
+    if (r < 1.1 && g.getAttribute('position').count === 936 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x66786f : 0x7d7565), 0.6)];
     return [g];
   });
   const H = new StreakHull();
