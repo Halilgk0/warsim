@@ -9,7 +9,9 @@
 // Güneş yönü setSun ile değişir; gün döngüsü bu işlevin üstüne kurulabilir.
 
 import * as THREE from 'three';
-import { DAY_START, sunAt } from '../sim/daylight';
+import { mulberry32 } from '../core/math';
+import { DAY_LENGTH, DAY_START, sunAt } from '../sim/daylight';
+import { NOISE3, noiseU } from './noiseTex';
 
 /** Gök ve sis renkleri (sRGB onaltılık; malzemelere doğrusal uzayda gider). */
 export const SKY = {
@@ -50,7 +52,11 @@ const shared = {
   atmoSunE: { value: new THREE.Color(0.8, 0.8, 0.75) },
   atmoSkyE: { value: new THREE.Color(0.2, 0.22, 0.25) },
   atmoLightDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** Sabah pusu (mist.ts): x güç (0 yok), y 1 / harita boyu, zw rüzgâr kayması (m); dokuda taban, yoğunluk, desen. */
+  atmoMist: { value: new THREE.Vector4(0, 1, 0, 0) },
+  atmoMistMap: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
 };
+shared.atmoMistMap.value.needsUpdate = true;
 
 export const atmoU = shared;
 
@@ -94,6 +100,17 @@ const FOG_FN = /* glsl */ `
     float tau = atmoFog.x * exp( - max( camY, - 200.0 ) * b ) * dist * k;
     return 1.0 - exp( - tau );
   }
+  uniform vec4 atmoMist;
+  uniform sampler2D atmoMistMap;
+  /** Noktanın önündeki yere yakın pus (mist.ts): vadi tabanından 130 m yukarıya dek incelir; yatık bakışta kalın. */
+  float atmoMistAmount( vec3 p, vec3 dir, float dist ) {
+    vec3 m = texture2D( atmoMistMap, p.xz * atmoMist.y + 0.5 ).rgb;
+    float fine = texture2D( atmoMistMap, ( p.xz - atmoMist.zw ) * ( atmoMist.y * 23.0 ) ).b;
+    float h = max( ( p.y - m.r ) / ( 90.0 + 90.0 * fine ), 0.0 );
+    float d = m.g * smoothstep( 0.16, 0.62, fine + m.g * 0.3 ) * max( 1.0 - h, 0.0 );
+    float path = min( 1.0 / max( - dir.y, 0.16 ), 5.0 ) * min( dist * 0.002, 1.0 );
+    return 0.74 * ( 1.0 - exp( - atmoMist.x * d * path * 0.8 ) );
+  }
   /** Sisin ve ufkun rengi: güneşe doğru ısınır. */
   vec3 atmoFogColor( vec3 base, vec3 dir ) {
     float s = max( dot( dir, atmoSunDir ), 0.0 );
@@ -134,6 +151,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
   float fogDist = length( vFogRel );
   vec3 fogDir = vFogRel / max( fogDist, 1e-3 );
   float fogFactor = max( atmoFogAmount( cameraPosition.y, fogDir, fogDist ), smoothstep( fogNear, fogFar, fogDist ) );
+  if ( atmoMist.x > 0.0 ) fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - atmoMistAmount( cameraPosition + vFogRel, fogDir, fogDist ) );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, atmoFogColor( fogColor, fogDir ), fogFactor );
   #if defined( TONE_MAPPING ) && defined( OPAQUE )
     gl_FragColor.a -= max( gl_FragColor.a - 1.0, 0.0 ) * fogFactor;
@@ -211,6 +229,17 @@ export function linkAtmosphere(shader: CompiledShader): void {
   Object.assign(shader.uniforms, shared);
 }
 
+/**
+ * Ağaç taçlarında alçak güneş (2026-12-27): dik yüzler ufuktaki güneşi tam karşıdan alıp fosforlu sarı-yeşil parlıyor, yatık
+ * güneşi süpüren zemin yanında koyu kalıyordu. Yaprağın yarısı öbürünü gölgeler: güneş ufka yaklaştıkça doğrudan ışık azalır.
+ */
+export function softSun(shader: CompiledShader): void {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_fragment_end>',
+    '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 - 0.5 * smoothstep( -0.05, 0.05, atmoSunDir.y ) * ( 1.0 - smoothstep( 0.1, 0.5, atmoSunDir.y ) );',
+  );
+}
+
 THREE.Material.prototype.onBeforeCompile = function onBeforeCompile(shader: CompiledShader): void {
   linkAtmosphere(shader);
 };
@@ -226,12 +255,94 @@ const DOME_VS = /* glsl */ `
   }
 `;
 
+/**
+ * Ayrıntılı gece göğü (2026-12-27; Orta ve üstü, NIGHT_DETAIL 1 ve 2; Düşük'te eski yıldızlar ve ay). Yalnız gök piksellerinde ve
+ * yalnız geceleyin hesaplanır.
+ * - Yıldızlar küpün yüzlerinde hücre hücre: hücrede en çok bir yıldız, yeri rastgele, yuvarlaklığı gerçek açıdan. Boyları,
+ *   parlaklıkları ve renkleri farklı; hafifçe kırpışır (ufka yakında daha çok). Alacakaranlıkta önce parlaklar çıkar.
+ * - Samanyolu: yumuşak bir kuşak, ortası parlak ve toz şeritli. Gök geceyle birlikte döner (starTurn).
+ * - Ayın yüzünde soluk denizler, çevresinde hale. Arada bir kayan yıldız. Kışın bazı geceler kuzeyde alçakta kutup ışığı.
+ */
+const NIGHT_PARS = /* glsl */ `
+#if NIGHT_DETAIL > 0
+  uniform float skyTime;
+  uniform mat3 starTurn;
+  uniform vec4 aurora;
+  uniform vec4 meteorHead;
+  uniform vec3 meteorTail;
+  ${NOISE3}
+  vec4 skyHash( vec3 p ) {
+    vec4 q = fract( p.xyzx * vec4( 0.1031, 0.1030, 0.0973, 0.1099 ) );
+    q += dot( q, q.wzxy + 33.33 );
+    return fract( ( q.xxyz + q.yzzw ) * q.zywx );
+  }
+  /** Bir yıldız katı: yüz başına n × n hücre, doluluk, en sönük ve en parlak, en parlağın yarıçapı (piksel). low: ufka yakınlık. */
+  vec3 starLayer( vec3 d, float n, float fill, float lo, float hi, float wide, float px, float nv, float low ) {
+    vec3 a = abs( d );
+    vec3 f = a.x >= a.y && a.x >= a.z ? vec3( d.yz / a.x, d.x > 0.0 ? 0.0 : 1.0 )
+      : a.y >= a.z ? vec3( d.xz / a.y, d.y > 0.0 ? 2.0 : 3.0 ) : vec3( d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0 );
+    vec2 c = floor( ( f.xy * 0.5 + 0.5 ) * n );
+    vec4 h = skyHash( vec3( c + 0.5, f.z * 17.0 + n ) );
+    // Yüzün köşesinde hücre gökte daha küçük: yıldız o oranda seyrek, yoksa küpün köşeleri kalabalık görünür
+    float area = 1.0 + dot( f.xy, f.xy );
+    if ( h.x * area * sqrt( area ) > fill ) return vec3( 0.0 );
+    vec4 k = skyHash( vec3( c.yx + 3.5, f.z * 29.0 + n ) );
+    vec2 o = ( c + 0.12 + 0.76 * h.yz ) / n * 2.0 - 1.0;
+    vec3 s = f.z < 1.5 ? vec3( sign( d.x ), o ) : f.z < 3.5 ? vec3( o.x, sign( d.y ), o.y ) : vec3( o, sign( d.z ) );
+    vec3 e = d - normalize( s );
+    // Çoğu sönük, azı parlak
+    float mag = k.x * k.x * k.x;
+    float r = max( px, 7.5e-4 ) * mix( 0.8, wide, mag );
+    float b = mix( lo, hi, mag ) * exp( - dot( e, e ) / ( r * r ) );
+    b *= smoothstep( 0.72 * ( 1.0 - mag ), 0.72 * ( 1.0 - mag ) + 0.28, nv );
+    b *= 1.0 + mix( 0.1, 0.5, low ) * sin( skyTime * ( 2.0 + 5.0 * k.y ) + k.z * 60.0 );
+    vec3 tint = k.w < 0.62 ? mix( vec3( 0.74, 0.85, 1.0 ), vec3( 1.0 ), k.w / 0.62 ) : mix( vec3( 1.0, 0.95, 0.84 ), vec3( 1.0, 0.7, 0.46 ), ( k.w - 0.62 ) / 0.38 );
+    return mix( vec3( 1.0 ), tint, 0.4 + 0.6 * mag ) * b;
+  }
+  /** Ayın bir denizi: merkez, yarıçap (ayın yarıçapına göre). */
+  float moonSea( vec2 p, vec2 c, float r ) {
+    return 1.0 - smoothstep( r * 0.45, r * 1.15, length( p - c ) );
+  }
+  /** Kutup ışığı: ufka yakın, birbirinin ardında perdeler. Alt kenarı keskin ve kıvrımlı, yukarı doğru ışın ışın söner. */
+  vec3 auroraLight( vec3 d ) {
+    float az = atan( d.x, - d.z ) - aurora.z;
+    az -= 6.2832 * floor( az / 6.2832 + 0.5 );
+    float env = 1.0 - smoothstep( 0.5, 1.4, abs( az ) );
+    if ( env <= 0.0 || d.y > 0.7 ) return vec3( 0.0 );
+    float t = aurora.y;
+    vec3 sum = vec3( 0.03, 0.2, 0.1 ) * exp( - d.y * 6.0 );
+    #if NIGHT_DETAIL > 1
+      const int CURTAINS = 3;
+    #else
+      const int CURTAINS = 2;
+    #endif
+    for ( int i = 0; i < CURTAINS; i ++ ) {
+      float k = float( i );
+      float x = az * ( 1.5 + 0.45 * k ) + k * 5.3;
+      float n0 = aNoise( vec3( x * 1.3 + t * 0.018, k * 7.0, t * 0.02 ) );
+      float n1 = aNoise( vec3( x * 4.1 - t * 0.03, k * 3.0 + 40.0, t * 0.05 ) );
+      float foot = 0.05 + 0.055 * k + 0.16 * ( n0 - 0.5 ) + 0.05 * ( n1 - 0.5 );
+      float u = ( d.y - foot ) / ( aurora.w * ( 0.5 + 0.9 * n1 ) );
+      if ( u < -0.1 || u > 4.0 ) continue;
+      float ray = aNoise( vec3( az * 34.0 + n1 * 5.0 + u * 0.35, k * 11.0, t * 0.22 ) );
+      ray = 0.35 + 0.95 * ray * ( 0.65 + 0.7 * aNoise( vec3( az * 95.0 + n1 * 9.0, k * 13.0, t * 0.4 ) ) );
+      // Parlak kümeler perde boyunca yavaşça yer değiştirir
+      float lit = smoothstep( 0.28, 0.78, aNoise( vec3( x * 2.2 + t * 0.04, 60.0 + k, t * 0.03 ) ) );
+      float body = smoothstep( -0.07, 0.1, u ) * exp( -1.7 * max( u, 0.0 ) );
+      sum += mix( vec3( 0.1, 0.85, 0.38 ), vec3( 0.44, 0.16, 0.74 ), smoothstep( 0.3, 1.7, u ) ) * ( body * ray * lit * ( 1.0 - 0.22 * k ) );
+    }
+    return sum * env * aurora.x;
+  }
+#endif
+`;
+
 const DOME_FS = /* glsl */ `
   uniform vec3 sunDisc;
   uniform vec3 moonDir;
   uniform float night;
   uniform float veil;
   ${FOG_FN}
+  ${NIGHT_PARS}
   varying vec3 vDir;
   void main() {
     vec3 d = normalize( vDir );
@@ -255,8 +366,69 @@ const DOME_FS = /* glsl */ `
     // Alçalan güneşin diski turuncuya döner
     vec3 disc = mix( sunDisc * 1.6, atmoSunColor * 2.2, dusk );
     sky = mix( sky, disc, smoothstep( 0.99955, 0.99975, c ) * up );
-    // Gece: yıldızlar (yön ızgarasında rastgele hücreler) ve ay
+    // Gece: yıldızlar ve ay
     float nv = night * ( 1.0 - veil );
+    #if NIGHT_DETAIL > 0
+      float px = 0.7071 * length( vec2( length( dFdx( d ) ), length( dFdy( d ) ) ) );
+      if ( nv > 0.0 && d.y > -0.02 ) {
+        // Ufukta hava kalın: yıldız ve Samanyolu söner; ayın çevresinde ışığında kaybolur
+        float air = smoothstep( 0.0, 0.11, d.y );
+        vec3 md = d - moonDir;
+        float mr = length( md );
+        float dark = air * ( 1.0 - 0.8 * exp( - mr * 5.5 ) );
+        vec3 q = starTurn * d;
+        // Samanyolu: kuşağın düzlemine uzaklık, parlak ortası, bulut bulut dokusu, ortasından geçen toz şeridi
+        float band = dot( q, vec3( 0.3853, -0.4504, -0.8054 ) );
+        float heart = pow( max( dot( q, vec3( -0.7790, 0.3090, -0.5455 ) ), 0.0 ), 4.0 );
+        float n1 = aNoise( q * 4.3 + 11.0 );
+        float n2 = aNoise( q * 10.7 + 5.0 );
+        #if NIGHT_DETAIL > 1
+          float n3 = 0.62 * aNoise( q * 25.0 ) + 0.38 * aNoise( q * 57.0 + 3.0 );
+        #else
+          float n3 = aNoise( q * 25.0 );
+        #endif
+        float mwW = mix( 0.1, 0.17, heart );
+        float mw = exp( - band * band / ( mwW * mwW ) ) * ( 0.3 + 0.9 * heart );
+        float rift = smoothstep( 0.0, 0.055, abs( band + ( n2 - 0.5 ) * 0.09 + ( n3 - 0.5 ) * 0.05 + 0.012 ) );
+        mw *= smoothstep( 0.3, 0.72, n1 * 0.34 + n2 * 0.33 + n3 * 0.33 ) * mix( 1.0, 0.25 + 0.75 * rift, 0.35 + 0.65 * heart );
+        sky += mix( vec3( 0.52, 0.64, 0.95 ), vec3( 0.86, 0.82, 0.86 ), heart * 0.55 ) * ( mw * 0.09 * nv * nv * dark );
+        if ( aurora.x > 0.0 ) sky += auroraLight( d ) * ( nv * smoothstep( -0.01, 0.05, d.y ) );
+        if ( dark > 0.0 ) {
+          float low = 1.0 - smoothstep( 0.05, 0.6, d.y );
+          vec3 st = starLayer( q, 13.0, 0.6, 0.22, 1.35, 2.1, px, nv, low ) + starLayer( q, 44.0, 0.55, 0.07, 0.4, 1.35, px, nv, low );
+          #if NIGHT_DETAIL > 1
+            st += starLayer( q, 112.0, 0.2 + 1.3 * mw, 0.04, 0.17, 1.0, px, nv, low );
+          #endif
+          sky += st * ( dark * nv );
+        }
+        // Kayan yıldız: parlak baş, incelip sönen kuyruk
+        if ( meteorHead.w > 0.0 ) {
+          vec3 ab = meteorTail - meteorHead.xyz;
+          float s = clamp( dot( d - meteorHead.xyz, ab ) / dot( ab, ab ), 0.0, 1.0 );
+          vec3 e = d - meteorHead.xyz - ab * s;
+          float w = max( px, 5.0e-4 ) * ( 1.35 - 0.85 * s );
+          sky += vec3( 0.85, 0.94, 1.0 ) * ( exp( - dot( e, e ) / ( w * w ) ) * ( 1.0 - s ) * ( 1.0 - s ) * meteorHead.w * air * nv );
+        }
+        // Ay: yüzünde soluk denizler (dolunay: güneşin karşısında), kenarında dar ve geniş hale
+        const float MOON_R = 0.0224;
+        float mh = max( mr - MOON_R, 0.0 );
+        sky += vec3( 0.20, 0.24, 0.34 ) * ( 0.75 * exp( - mh * 38.0 ) + 0.42 * exp( - mh * 13.0 ) + 0.1 * exp( - mh * 4.5 ) ) * nv;
+        if ( mr < MOON_R + 2.0 * px ) {
+          vec3 mx = normalize( vec3( moonDir.z, 0.0, - moonDir.x ) );
+          vec2 p0 = vec2( dot( md, mx ), dot( md, cross( moonDir, mx ) ) ) / MOON_R;
+          // Denizlerin kıyısı girintili çıkıntılı, komşular birbirine karışır
+          vec2 p = p0 + 0.42 * ( vec2( aNoise( vec3( p0 * 2.6, 31.0 ) ), aNoise( vec3( p0 * 2.6, 57.0 ) ) ) - 0.5 );
+          float sea = max( max( moonSea( p, vec2( -0.28, 0.46 ), 0.44 ), moonSea( p, vec2( 0.26, 0.42 ), 0.3 ) ), max( moonSea( p, vec2( 0.42, 0.12 ), 0.34 ), moonSea( p, vec2( -0.62, 0.1 ), 0.42 ) ) );
+          sea = max( sea, max( max( moonSea( p, vec2( 0.7, -0.1 ), 0.18 ), moonSea( p, vec2( 0.8, 0.27 ), 0.11 ) ), max( moonSea( p, vec2( -0.26, -0.3 ), 0.3 ), moonSea( p, vec2( -0.56, -0.34 ), 0.2 ) ) ) );
+          sea *= 0.75 + 0.5 * aNoise( vec3( p * 5.0 + 20.0, 3.0 ) );
+          float ground = 1.0 - 0.46 * sea + 0.16 * ( aNoise( vec3( p * 9.0 + 50.0, 9.0 ) ) - 0.5 );
+          // Güneydeki genç kraterin ışınları
+          ground += 0.14 * ( 1.0 - smoothstep( 0.03, 0.4, length( p0 - vec2( -0.12, -0.66 ) ) ) );
+          vec3 face = vec3( 0.68, 0.685, 0.68 ) * ground * ( 1.0 - 0.14 * dot( p0, p0 ) );
+          sky = mix( sky, face, ( 1.0 - smoothstep( MOON_R - px, MOON_R + px, mr ) ) * nv );
+        }
+      }
+    #else
     if ( nv > 0.0 && d.y > 0.0 ) {
       vec3 q = d * 320.0;
       vec3 cell = floor( q );
@@ -267,8 +439,13 @@ const DOME_FS = /* glsl */ `
       sky += vec3( 0.20, 0.24, 0.34 ) * pow( max( m, 0.0 ), 180.0 ) * nv;
       sky = mix( sky, vec3( 0.86, 0.88, 0.94 ), smoothstep( 0.99968, 0.99982, m ) * nv );
     }
+    #endif
     gl_FragColor = vec4( sky, 1.0 );
     #include <tonemapping_fragment>
+    #if NIGHT_DETAIL > 0
+      // Karanlık gökte renk geçişi 8 bitte basamak basamak görünüyordu: yarım basamaklık kum
+      gl_FragColor.rgb += ( skyHash( vec3( gl_FragCoord.xy, 7.0 ) ).xyz - 0.5 ) * ( nv / 255.0 );
+    #endif
     #if defined( TONE_MAPPING ) && defined( OPAQUE )
       // Parlama ışığı (bloom.ts): güneş diski ve hemen çevresi ışır, gece ay hafifçe (ekranda 1'de kırpılır)
       gl_FragColor.a += ( smoothstep( 0.9993, 0.99975, c ) * 2.2 + pow( max( c, 0.0 ), 2000.0 ) * 0.6 ) * up
@@ -287,20 +464,28 @@ const DEG = Math.PI / 180;
 /**
  * Güneş yüksekliğine göre renk durakları (derece): gece, alacakaranlık, gün batımı, altın saat, öğle.
  * zen/hor gök, glow güneş halesi ve ufuktaki sıcak sis, light/li güneş ışığı, hs/hg/hi yarım küre ışığı.
+ * Alçak güneşte ışık güçlü (2026-12-27; göz akşam ışığına alışır): yatık ışık düz yere az düşer, eski değerlerde (1,0 / 1,9 / 2,6)
+ * gök altın rengiyken yer donuk ve koyu kalıyor, yamaç ve duvarlarda altın saat hiç okunmuyordu.
  */
-const KEYS = [
+export const KEYS = [
   { e: -14, zen: 0x15244c, hor: 0x2c3c5e, glow: 0x2c3c60, light: 0xffa070, li: 0, hs: 0x6276a6, hg: 0x2a3446, hi: 0.85 },
   // Mavi saat: tepe lacivert, ufuk mor-pembe
   { e: -7, zen: 0x1f2f5c, hor: 0x7a5682, glow: 0xb0607a, light: 0xffa070, li: 0, hs: 0x6f74a2, hg: 0x34323e, hi: 0.8 },
   // Güneş ufkun hemen altında: ufuk kızıl, ışıma pembe-turuncu
   { e: -2.5, zen: 0x304d8a, hor: 0xd8705a, glow: 0xff6a44, light: 0xff7a48, li: 0, hs: 0x9a86aa, hg: 0x4a3a40, hi: 0.72 },
   // Gün batımı: koyu turuncu ufuk, derin mavi tepe
-  { e: 0.5, zen: 0x3f62a2, hor: 0xff9a5e, glow: 0xff7a36, light: 0xff8a48, li: 1.0, hs: 0xb49ab0, hg: 0x5e4840, hi: 0.7 },
-  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 1.9, hs: 0xc8c4d6, hg: 0x8a7860, hi: 0.88 },
-  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe6c8, li: 2.6, hs: 0xcbd9ef, hg: 0x9e9078, hi: 1.0 },
-  { e: 25, zen: SKY.zenith, hor: SKY.horizon, glow: SKY.sunGlow, light: SKY.sunLight, li: 2.9, hs: SKY.hemiSky, hg: SKY.hemiGround, hi: 1.05 },
+  { e: 0.5, zen: 0x3f62a2, hor: 0xff9a5e, glow: 0xff7a36, light: 0xff8a48, li: 1.9, hs: 0xb49ab0, hg: 0x5e4840, hi: 0.84 },
+  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 3.7, hs: 0xc8c4d6, hg: 0xa08a68, hi: 1.14 },
+  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe2be, li: 3.8, hs: 0xcbd9ef, hg: 0xb09c78, hi: 1.18 },
+  { e: 25, zen: SKY.zenith, hor: SKY.horizon, glow: SKY.sunGlow, light: SKY.sunLight, li: 3.05, hs: SKY.hemiSky, hg: SKY.hemiGround, hi: 1.05 },
 ];
 const _ca = new THREE.Color();
+/** Göğün döndüğü kutup: güneyde, enlem kadar yüksekte. */
+const _pole = new THREE.Vector3(0, Math.sin(40 * DEG), Math.cos(40 * DEG));
+const _turn = new THREE.Matrix4();
+const _ms = new THREE.Vector3();
+const _mt = new THREE.Vector3();
+const _md = new THREE.Vector3();
 const _cb = new THREE.Color();
 const _cc = new THREE.Color();
 /** Karın yansıttığı ışık (doğrusal renk). */
@@ -359,8 +544,11 @@ export class Atmosphere {
         moonDir: { value: this.moonDir },
         night: { value: 0 },
         veil: { value: 0 },
+        ...this.nightU,
+        ...noiseU,
         ...shared,
       },
+      defines: { NIGHT_DETAIL: 0 },
       vertexShader: DOME_VS,
       fragmentShader: DOME_FS,
       side: THREE.BackSide,
@@ -444,6 +632,80 @@ export class Atmosphere {
     this.glow = gk;
     this.cloudGlow.copy(shared.atmoSunColor.value).multiplyScalar(gk * 1.0);
     this.syncGround();
+  }
+
+  /** Ayrıntılı gece göğü (NIGHT_PARS). aurora: güç, evre (sn), yön (radyan; 0 kuzey), perdenin boyu. */
+  private readonly nightU = {
+    skyTime: { value: 0 },
+    starTurn: { value: new THREE.Matrix3() },
+    aurora: { value: new THREE.Vector4(0, 0, 0, 0.16) },
+    meteorHead: { value: new THREE.Vector4() },
+    meteorTail: { value: new THREE.Vector3() },
+  };
+
+  /** Gece göğünün ayrıntısı (QUALITY.life): 0 eski yıldızlar ve ay, 1 Orta, 2 Yüksek ve Ultra. */
+  setNightDetail(n: number): void {
+    if (this.domeMat.defines.NIGHT_DETAIL === n) return;
+    this.domeMat.defines.NIGHT_DETAIL = n;
+    this.domeMat.needsUpdate = true;
+  }
+
+  /**
+   * Her kare: gökyüzünün dönüşü, kırpışma, kayan yıldız, kutup ışığı. t: görüntünün saati (sn), dt: bu karede geçen. worldTime
+   * dünya zamanı: kutup ışığının hangi gece, hangi saatlerde görüneceği ondan (her cihazda aynı gece).
+   */
+  setNight(t: number, dt: number, worldTime: number, winter: boolean): void {
+    if (!this.night || !this.domeMat.defines.NIGHT_DETAIL) {
+      this.nightU.aurora.value.x = 0;
+      return;
+    }
+    const u = this.nightU;
+    u.skyTime.value = t % 3600;
+    // Gök, güneş gibi güneydeki kutbun çevresinde döner (haritaların enlemi: sim/daylight.ts)
+    u.starTurn.value.setFromMatrix4(_turn.makeRotationAxis(_pole, (-this.hour / 24) * Math.PI * 2));
+    // Kutup ışığı: kışın gecelerin yarıya yakınında, birkaç saat; yavaşça belirir ve söner
+    let want = 0;
+    if (winter) {
+      const rng = mulberry32(Math.floor(worldTime / DAY_LENGTH + DAY_START / 24 + 0.5) * 7919 + 101);
+      if (rng() < 0.45) {
+        const h = this.hour < 12 ? this.hour + 24 : this.hour;
+        const from = 20.4 + rng() * 2.2;
+        const to = from + 2.6 + rng() * 3;
+        want = smooth(from, from + 0.7, h) * (1 - smooth(to - 0.9, to, h)) * (0.7 + 0.3 * rng());
+        u.aurora.value.z = (rng() - 0.5) * 0.7;
+        u.aurora.value.w = 0.12 + rng() * 0.08;
+      }
+    }
+    u.aurora.value.x += (want * 0.2 - u.aurora.value.x) * (1 - Math.exp(-dt / 10));
+    if (u.aurora.value.x < 0.002 && !want) u.aurora.value.x = 0;
+    u.aurora.value.y = t % 20000;
+    // Kayan yıldız: 17 saniyelik dilimlerin yarısında bir tane, bir saniyeden kısa; saatten bulunur (durum tutulmaz)
+    const slot = Math.floor(t / 17);
+    const m = mulberry32(slot * 104729 + 13);
+    u.meteorHead.value.w = 0;
+    if (m() < 0.55) {
+      const len = 0.45 + m() * 0.6;
+      const p = (t - slot * 17 - m() * 15.5) / len;
+      const az = m() * Math.PI * 2;
+      const el = (10 + m() * 42) * DEG;
+      const lean = (m() - 0.5) * 2.2;
+      const arc = 0.2 + m() * 0.24;
+      if (p > 0 && p < 1) {
+        _ms.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+        // Teğet: çoğunlukla aşağı doğru, yana yatık
+        _mt.set(Math.cos(az), 0, Math.sin(az)).multiplyScalar(Math.sin(lean));
+        _md.set(Math.sin(az) * Math.sin(el), -Math.cos(el), -Math.cos(az) * Math.sin(el)).multiplyScalar(Math.cos(lean)).add(_mt);
+        const at = (s: number, out: { x: number; y: number; z: number }) => {
+          _mt.copy(_ms).addScaledVector(_md, s * arc).normalize();
+          out.x = _mt.x;
+          out.y = _mt.y;
+          out.z = _mt.z;
+        };
+        at(p, u.meteorHead.value);
+        at(Math.max(0, p - 0.45), u.meteorTail.value);
+        u.meteorHead.value.w = Math.sin(Math.PI * Math.min(1, p * 1.05)) * (0.6 + 0.6 * m());
+      }
+    }
   }
 
   private groundMap = '';

@@ -7,8 +7,9 @@
 // çok sade kopya ('<tür>far'); hepsi Ayarlar → Bitki uzaklığı ile büyür.
 import * as THREE from 'three';
 import { gltf } from './models';
-import { linkAtmosphere } from './atmosphere';
+import { linkAtmosphere, softSun } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { leafSurface } from './leafSurface';
 import { linkSnow } from './snow';
 import { groundLevel } from '../sim/terrain';
 import { FLORA_DIST, settings } from '../ui/settings';
@@ -92,16 +93,25 @@ export class LeafTrees {
   private lastShadowR = 0;
   /** Gölge vekilleri (plantShadow.ts). */
   private readonly shadow = new ShadowProxies();
-  readonly mat = ((): THREE.MeshLambertMaterial => {
+  /** Yapraklılar ve ladin: aynı gölgelendirici, başka yüzey dokusu (leafSurface.ts). */
+  private readonly mats = [false, true].map((needle) => {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     m.onBeforeCompile = (shader) => {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
-      linkSnow(shader, 0.92, true);
+      leafSurface(shader, needle);
+      // Renk kışın zaten dal ve çam rengi (groundTrees.ts)
+      linkSnow(shader, 0.92, true, false, 0.15);
+      softSun(shader);
     };
-    m.customProgramCacheKey = () => 'leafTrees';
+    m.customProgramCacheKey = () => (needle ? 'leafTreesNeedle' : 'leafTrees');
     return m;
-  })();
+  });
+
+  /** Önden derlemek için (gameRenderer.ts warm): yapraklıların malzemesi. */
+  get mat(): THREE.Material {
+    return this.mats[0];
+  }
 
   constructor() {
     this.group.name = 'leafTrees';
@@ -161,7 +171,7 @@ export class LeafTrees {
           this.radii.set(k, Math.max(0.02, (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4));
           this.shadow.add(k, fa);
           for (const [ti, [map, geo]] of ([[this.full, f], [this.lod, l], [this.far, fa]] as const).entries()) {
-            const m = new THREE.InstancedMesh(geo, this.mat, TIER_CAP[ti]);
+            const m = new THREE.InstancedMesh(geo, this.mats[k === 'ladin' ? 1 : 0], TIER_CAP[ti]);
             m.count = 0;
             m.visible = false;
             m.frustumCulled = false;
@@ -260,7 +270,7 @@ export class LeafTrees {
       m.geometry.dispose();
       m.dispose();
     }
-    this.mat.dispose();
+    for (const m of this.mats) m.dispose();
     this.shadow.dispose();
   }
 }

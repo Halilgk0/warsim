@@ -95,8 +95,8 @@ import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
-import { PollBox } from './ui/poll';
-import { localVote, pollRunning } from './net/poll';
+import { POLL_WARN, PollBox, dayBefore, pollNote } from './ui/poll';
+import { loadPoll, localVote, pollLocked, pollRunning } from './net/poll';
 import { POLL } from './net/shared';
 import { FriendsBox, MULTI_ON } from './ui/friends';
 import { onFriends, refreshFriends, resetFriends } from './net/friends';
@@ -163,8 +163,9 @@ function storeSet(k: string, v: string): void {
   }
 }
 
-/** Anketin kendiliğinden açıldığının izi (hesabın haber izinde). */
-const POLL_NOTICE = `anket-${POLL.id}`;
+/** Oylama uyarısının (2. nesil jetler hazır değil) bir kezlik penceresinin izi: hesapta haber izi, misafirde bu tarayıcıda. */
+const POLL_NOTE = `anket-uyari-${POLL.id}`;
+const POLL_NOTE_GUEST = `warsim.${POLL_NOTE}`;
 
 export class Game {
   world = new World();
@@ -337,6 +338,8 @@ export class Game {
       this.poll.refresh();
     });
     this.poll.onChange = () => {
+      // Oylamayı kendisi açan (ya da uyarıdan geçip giriş yapan) uyarıyı görmüştür: sonraki girişte ayrıca çıkmaz
+      if (currentAccount() ? !thanksShown(POLL_NOTE) : !storeGet(POLL_NOTE_GUEST)) this.markPollNote();
       if (this.mode === 'menu') this.menu.syncPoll();
     };
     // Arkadaşlar: misafire giriş; ana menünün üst çubuğundaki sayı (gelen istek ve oda daveti) liste her gelince yenilenir. Ana
@@ -995,9 +998,55 @@ export class Game {
   }
 
   /** Kış güncellemesinin yenilikleri gösterilsin mi: kış döneminde, erken erişimde ve eski sitede değil, bir kez. */
-  /** Anket penceresi bu hesaba henüz kendiliğinden açılmadı (oy vermişse hiç açılmaz). */
-  private pollDue(): boolean {
-    return !!currentAccount() && !OLD_SITE && pollRunning() && !this.shownOnce.has(POLL_NOTICE) && !thanksShown(POLL_NOTICE) && !localVote() && !this.winterDue();
+  /**
+   * Oylama uyarısı herkese bir kez (2026-12-26, kullanıcı: "herkesin görmesi için sonraki girişlerde pop-up"): misafire ve oyunu vermiş
+   * olana da. İlk kez gelen misafir o girişte kış yeniliklerini görür, uyarı bir sonraki girişine kalır.
+   */
+  private pollNoteDue(): boolean {
+    if (OLD_SITE || !pollRunning() || this.shownOnce.has(POLL_NOTE) || this.winterDue()) return false;
+    return currentAccount() ? !thanksShown(POLL_NOTE) : !storeGet(POLL_NOTE_GUEST) && !this.shownOnce.has(WINTER_NOTICE);
+  }
+
+  /** Uyarının son satırı oyuncunun durumuna göre: oyu başka cihazda verilmiş olabilir, önce sunucuya sorulur (en çok 4 sn beklenir). */
+  private pollNoteAsk: 'no' | 'wait' | 'ready' = 'no';
+  private pollNoteReady(): boolean {
+    if (this.pollNoteAsk === 'no') {
+      this.pollNoteAsk = currentAccount() ? 'wait' : 'ready';
+      const ready = (): void => { this.pollNoteAsk = 'ready'; };
+      if (this.pollNoteAsk === 'wait') {
+        void loadPoll().then(ready, ready);
+        setTimeout(ready, 4000);
+      }
+    }
+    return this.pollNoteAsk === 'ready';
+  }
+
+  private showPollNote(): void {
+    this.markPollNote();
+    const n = pollNote();
+    const last = dayBefore(POLL.ends);
+    const status = localVote()
+      ? pollLocked() ? L('Verdiğin oy kesinleşti. Katıldığın için teşekkürler.', 'Your vote is final. Thanks for taking part.')
+        : L(`Verdiğin oyu ${dayBefore(POLL.locks)} sonuna dek değiştirebilirsin.`, `You can change your vote until the end of ${dayBefore(POLL.locks)}.`)
+      : currentAccount() ? L(`Oy vermek için son gün ${last}.`, `The last day to vote is ${last}.`)
+        : L(`Oy vermek için ücretsiz bir hesap yeterli. Son gün ${last}.`, `A free account is all you need to vote. The last day is ${last}.`);
+    this.modals.openNotice(
+      L('Oylama hakkında kısa bir not', 'A quick note about the vote'),
+      `<div class="nt-poll"><img src="${import.meta.env.BASE_URL}anket/nesil.webp" alt="" draggable="false"><div>
+        <p class="nt-ask">${L('Uçaksavar araçları hemen mi gelsin, 2. nesil uçaklarla mı?', 'Should the anti-aircraft vehicles arrive now, or together with the 2nd-gen aircraft?')}</p>
+        <p class="nt-warn">${POLL_WARN}<span><b>${n.head}</b> ${n.text}</span></p>
+        <p>${status}</p></div></div>`,
+      [
+        { label: L('Tamam', 'OK'), run: () => {} },
+        { label: L('Oylamaya bak', 'See the vote'), primary: true, run: () => this.poll.open() },
+      ],
+    );
+  }
+
+  private markPollNote(): void {
+    this.shownOnce.add(POLL_NOTE);
+    if (currentAccount()) markThanksShown(POLL_NOTE);
+    else storeSet(POLL_NOTE_GUEST, '1');
   }
 
   private winterDue(): boolean {
@@ -2599,7 +2648,7 @@ export class Game {
     const what = h.set === 'quality' ? `${L('Kalite', 'Quality')}: ${QUALITY[h.v as GraphicsQuality].name}`
       : h.set === 'floraDist' ? `${L('Ağaç ve bitki uzaklığı', 'Tree and plant distance')}: ${FLORA_DIST[h.v as FloraDist].name}`
       : h.set === 'resolution' ? `${L('Çözünürlük', 'Resolution')}: ${L('%50', '50%')}`
-        : h.set === 'bloom' ? `${L('Parlama ışığı', 'Glow')}: ${L('kapalı', 'off')}`
+        : h.set === 'light' ? `${L('Işık efektleri', 'Light effects')}: ${L('kapalı', 'off')}`
           : `${MAP_LAYERS.find((l) => l.id === h.k)?.name ?? ''}: ${L('kapalı', 'off')}`;
     const why = h.stutter
       ? L('Son 20 saniyede kareler sık sık takıldı: her dört kareden birinden fazlası gecikti.', 'Over the last 20 seconds the picture kept hitching: more than one frame in four was late.')
@@ -2843,16 +2892,12 @@ export class Game {
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
+      // Oylama uyarısı (2026-12-26): herkese bir kez; süreli olduğu için Play çağrısından önce
+      else if (this.pollNoteDue() && this.pollNoteReady() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue
+        && !this.tutorial.busy && $('loading').classList.contains('hidden')) this.showPollNote();
       // Google Play kapalı test çağrısı: öteki bildirimler ve pencereler kapanınca, bir kez
       else if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
-        && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && this.playTestDue()) this.showPlayTestNotice();
-      // Anket (2026-12-25): hesabı olana, öteki bildirimler bitince bir kez kendiliğinden açılır (misafir menüdeki düğmeden açar)
-      else if (this.pollDue() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue && !this.tutorial.busy
-        && $('loading').classList.contains('hidden')) {
-        this.shownOnce.add(POLL_NOTICE);
-        markThanksShown(POLL_NOTICE);
-        this.poll.open();
-      }
+        && !this.feedback.isOpen && !this.news.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden') && !this.shownOnce.has(POLL_NOTE) && this.playTestDue()) this.showPlayTestNotice();
       return;
     }
     const visible = document.visibilityState === 'visible';

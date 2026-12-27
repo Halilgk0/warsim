@@ -5,6 +5,10 @@
 // Oy vermenin tek şartı hesap: misafir levhayı seçebilir, düğmesi giriş penceresini açar, girince seçimi durur. Sonuç oy verince
 // (ya da süre bitince) görünür. Oy POLL.locks anına dek değiştirilebilir; sonra levhalar kilitlenir, yalnız henüz oy vermemiş olan
 // oy verebilir. Yeşil dolgu yalnız asıl düğmede.
+//
+// Uyarı şeridi (2026-12-26, kullanıcı): oyuncular 2. nesil jetleri hazır sanıp o seçeneğe yönelmişti. Sahnenin altında, oylama
+// sürerken hep görünür; o seçenek seçilince koyulaşır. Aynı metin sonraki girişte herkese bir kez açılan pencerede de var (game.ts
+// showPollNote); oylama artık kendiliğinden açılmaz, o pencerenin düğmesi açar.
 
 import { ApiError, apiMessage } from '../net/api';
 import { castVote, loadPoll, pollLocked, pollRunning, pollShares } from '../net/poll';
@@ -18,6 +22,9 @@ import { PollScene } from './pollScene';
 /** Halka nişangâh (menüdeki düğme ve pencerenin başlığı). */
 export const POLL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4"/><path d="M12 1.8v6.4M12 15.8v6.4M1.8 12h6.4M15.8 12h6.4"/></svg>';
 
+/** Uyarı üçgeni (oylamadaki şerit ve giriş penceresi). */
+export const POLL_WARN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 21.6 20H2.4zM12 9.6v5M12 17v.4"/></svg>';
+
 export const pollTitle = (): string => L('Uçaksavar araçları ne zaman gelsin?', 'When should the anti-aircraft vehicles arrive?');
 
 const TEXT: Readonly<Record<PollChoice, () => { title: string; line: string }>> = {
@@ -27,13 +34,20 @@ const TEXT: Readonly<Record<PollChoice, () => { title: string; line: string }>> 
   }),
   nesil2: () => ({
     title: L('2. nesil uçaklarla gelsin', 'Bring them with 2nd-gen aircraft'),
-    line: L('Hepsi süpersonik jetlerle birlikte tek büyük güncellemede. Daha uzun beklersin.', 'Everything comes with the supersonic jets in one big update. A longer wait.'),
+    line: L('Hepsi süpersonik jetlerle birlikte tek büyük güncellemede. Jetler daha hazır değil.', 'Everything comes with the supersonic jets in one big update. The jets are not ready yet.'),
   }),
 };
 
+/** 2. nesil jetler hazır değil: uyarının başı ve gerisi (pencerede ve bir kezlik bildirimde). */
+export const pollNote = (): { head: string; text: string } => ({
+  head: L('2. nesil jetler henüz hazır değil.', 'The 2nd-gen jets are not ready yet.'),
+  text: L('O güncellemede yalnız jetler değil, çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
+    'That update brings far more than jets, so if that option wins there will be no major update for a long time.'),
+});
+
 const DAY = 86_400_000;
 /** O andan önceki son gün (oyuncunun kendi saatinde). */
-const dayBefore = (at: number): string => new Intl.DateTimeFormat(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' }).format(new Date(at - 1000));
+export const dayBefore = (at: number): string => new Intl.DateTimeFormat(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' }).format(new Date(at - 1000));
 
 /** Kalan süre: "5 gün kaldı", son günde saat, bitince "Oylama bitti". */
 export function pollLeft(): string {
@@ -251,6 +265,7 @@ export class PollBox {
         <div class="ank-opts" role="radiogroup" aria-labelledby="ank-h">${POLL.choices.map(plate).join('')}</div>
         <canvas class="ank-fx" aria-hidden="true"></canvas>
       </div>
+      <p class="ank-note" role="note">${POLL_WARN}<span><b>${pollNote().head}</b> ${pollNote().text}</span></p>
       <div class="ank-foot"><p aria-live="polite"></p><span class="ank-btns"></span></div>
     </div>`;
   }
@@ -267,6 +282,7 @@ export class PollBox {
     const shares = counts ? pollShares(counts) : null;
     card.classList.toggle('res', !!shares);
     card.classList.toggle('over', over);
+    card.querySelector('.ank-note')!.classList.toggle('on', this.pick === 'nesil2');
     card.querySelector('.ank-sub')!.textContent = over
       ? L('Oylama bitti. Katılan herkese teşekkürler.', 'Voting has ended. Thanks to everyone who took part.')
       : L(`Oy vermek için son gün ${dayBefore(POLL.ends)}, ${pollLeft()}.`, `Last day to vote: ${dayBefore(POLL.ends)}, ${pollLeft()}.`);

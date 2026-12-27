@@ -11,7 +11,7 @@ import { mulberry32, smoothstep } from '../core/math';
 import { MAP_HALF } from '../sim/mapData';
 import { groundLevel } from '../sim/terrain';
 import {
-  CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, WOOD_PAD, cell, coverLin, farmed, hedgeGap, noise, openWobble, parcel, pineShare, wood,
+  CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, WOOD_PAD, cell, coverLin, farmed, hedgeGap, noise, openWobble, parcel, pineSeason, pineShare, wood,
 } from './groundFn';
 import { clearCircles } from './landcover';
 import { freeze, still } from './props';
@@ -40,14 +40,24 @@ interface Tile {
   stale: boolean;
 }
 
-const BROAD_A = new THREE.Color(0x527039);
-const BROAD_B = new THREE.Color(0x6c8a48);
-const FIR = new THREE.Color(0x44644a);
-const LONE_A = new THREE.Color(0x547339);
-const LONE_B = new THREE.Color(0x6b8a47);
-const HEDGE_A = new THREE.Color(0x486634);
-const HEDGE_B = new THREE.Color(0x5c7a40);
-const ORCHARD = new THREE.Color(0x5b7a3f);
+/** Renkler (boyacınınkiyle aynı: groundPaint.ts): yapraklı orman, çam, tek ağaç, çit, meyve bahçesi. */
+interface Hues {
+  broadA: THREE.Color;
+  broadB: THREE.Color;
+  fir: THREE.Color;
+  loneA: THREE.Color;
+  loneB: THREE.Color;
+  hedgeA: THREE.Color;
+  hedgeB: THREE.Color;
+  orchard: THREE.Color;
+}
+const hues = (...h: number[]): Hues => {
+  const [broadA, broadB, fir, loneA, loneB, hedgeA, hedgeB, orchard] = h.map((x) => new THREE.Color(x));
+  return { broadA, broadB, fir, loneA, loneB, hedgeA, hedgeB, orchard };
+};
+const SUMMER = hues(0x527039, 0x6c8a48, 0x44644a, 0x547339, 0x6b8a47, 0x486634, 0x5c7a40, 0x5b7a3f);
+/** Kış: yapraksız dal kümesi kahve-gri, çam koyu; karı gölgelendirici koyar (snow.ts linkRingSnow). */
+const WINTER = hues(0x4e4843, 0x655f59, 0x2c463a, 0x544f4a, 0x6d6762, 0x544e48, 0x6d6761, 0x5e5953);
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -270,13 +280,14 @@ export function ringShader(shader: { uniforms: Record<string, THREE.IUniform>; v
   clumpU.gtClump.value ??= clumpTexture();
   Object.assign(shader.uniforms, u, clumpU);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float gtRing;\nuniform vec4 gtLeaf;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
+    .replace('#include <common>', '#include <common>\nuniform float gtRing;\nuniform vec4 gtLeaf;\nuniform float snowOn;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RING_VERTEX}`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform sampler2D gtClump;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
     .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-      vec4 clump = texture2D( gtClump, vClump );
-      diffuseColor.rgb *= ( 0.3 + 1.4 * clump.b ) * mix( vec3( 1.0 ), vec3( 1.2, 1.0, 0.62 ), ( clump.a - 0.5 ) * 0.5 );`)
+      // Biraz keskin düzeyden (bias): orta uzaklıkta kubbe çakıl gibi düz durmasın
+      vec4 clump = texture2D( gtClump, vClump, - 0.9 );
+      diffuseColor.rgb *= ( 0.3 + 1.4 * clump.b ) * mix( vec3( 1.0 ), vec3( 1.2, 1.0, 0.62 ), ( clump.a - 0.5 ) * ( 0.5 - 0.35 * snowOn ) );`)
     .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
       // Öbeklerin kabarıklığı: kutupsal doku ekseni tepede dünya x/z'siyle, yanlarda yukarı-aşağı ile örtüşür
       vec2 cs = ( clump.rg - 0.5 ) * 1.5;
@@ -291,6 +302,8 @@ const RING_VERTEX = /* glsl */ `
   // Örneğin türü renginde taşınır (LONE, BUSH)
   float gtKind = floor( instanceColor.r * 0.25 );
   vColor.r -= color.r * gtKind * 4.0;
+  // Gövdenin köşe rengi yeşil tacı kahveye çevirir (stem); kışın dal rengi örnekte kızıla kaçıyordu
+  if ( snowOn > 0.0 && color.g < color.r * 0.7 ) vColor.rgb = vec3( 0.07, 0.058, 0.05 );
   // Halkanın dış dörtte birinde her ağaç kendi uzaklığında, kısa yolda küçülüp boyalı tacına karışır
   float gtE = gtRing * ( 0.76 + 0.24 * fract( iPos.x * 0.731 + iPos.z * 0.417 ) );
   float gtK = 1.0 - smoothstep( gtE - gtRing * 0.06, gtE, gtD );
@@ -437,6 +450,7 @@ export class GroundTrees {
       }
       return tile;
     };
+    const hue = pineSeason.winter ? WINTER : SUMMER;
     const lim = MAP_HALF - 20;
     if (x0 > lim || z0 > lim || x0 + TILE < -lim || z0 + TILE < -lim) return done();
     const circles = clearCircles(x0 - 20, z0 - 20, x0 + TILE + 20, z0 + TILE + 20);
@@ -472,14 +486,16 @@ export class GroundTrees {
           const top = 0.65 + 0.35 * cell(i, j, 3);
           const tx = cell(i + 37, j + 11, 2);
           const ty = cell(i + 37, j + 11, 3);
-          if (con) _c.copy(FIR);
-          else _c.copy(BROAD_A).lerp(BROAD_B, smoothstep(0.25, 0.8, noise(x / 340 + 3, z / 340 + 3, 0) * 0.55 + noise(x / 70, z / 70, 2) * 0.45));
+          if (con) _c.copy(hue.fir);
+          else _c.copy(hue.broadA).lerp(hue.broadB, smoothstep(0.25, 0.8, noise(x / 340 + 3, z / 340 + 3, 0) * 0.55 + noise(x / 70, z / 70, 2) * 0.45));
           // Boyacının tonu; kubbenin yan yüzleri karanlıkta kaldığı için açılır (ton.cjs ile ölçüldü)
           _c.multiplyScalar((0.74 + 0.36 * ty) * (con ? 1.2 : 1.35));
           if (!con && tx > 0.78) {
-            _c.r *= 1.14;
-            _c.g *= 1.03;
-            _c.b *= 0.8;
+            // Kışın: yaprağını dökmemiş meşe, biraz sıcak
+            const k = hue === WINTER ? 0.6 : 1;
+            _c.r *= 1 + 0.14 * k;
+            _c.g *= 1 + 0.03 * k;
+            _c.b *= 1 - 0.2 * k;
           }
           const R = (con ? 0.34 + 0.2 * hz : 0.44 + 0.4 * hz * hz) * CROWN_CELL;
           const H = (con ? 23 : 19) * top;
@@ -501,22 +517,22 @@ export class GroundTrees {
         const R = LONE_CELL * (0.11 + 0.07 * cell(i + 21, j + 5, 1));
         const con = cell(i + 9, j + 1, 2) < pineShare(h, x, z);
         const ton = cell(i + 21, j + 5, 2);
-        if (con) _c.copy(FIR).multiplyScalar(1.1 + 0.3 * ton);
-        else _c.copy(LONE_A).lerp(LONE_B, ton).multiplyScalar(1.3);
+        if (con) _c.copy(hue.fir).multiplyScalar(1.1 + 0.3 * ton);
+        else _c.copy(hue.loneA).lerp(hue.loneB, ton).multiplyScalar(1.3);
         const H = (con ? 3.4 : 2.5) * R * (0.9 + 0.25 * cell(i + 9, j + 1, 3));
         const yaw = ton * 6.283;
         put(con ? 1 : 0, LONE, x, z, con ? R * 0.75 : R, H, yaw, _c, 0.2);
         tile.lone.push({ x, z, yaw, height: H, radius: con ? R * 0.75 : R, conifer: con, r: _c.r, g: _c.g, b: _c.b });
       }
     }
-    if (anyField) this.farmland(x0, z0, put, free, tile);
+    if (anyField) this.farmland(x0, z0, put, free, tile, hue);
     return done();
   }
 
   /** Tarlalar: çit boyunca çalılar ve ağaçlar, meyve bahçeleri. */
   private farmland(
     x0: number, z0: number, put: (k: number, kind: number, x: number, z: number, r: number, h: number, yaw: number, c: THREE.Color, sink?: number) => void,
-    free: (x: number, z: number, pad: number) => boolean, tile: Tile,
+    free: (x: number, z: number, pad: number) => boolean, tile: Tile, hue: Hues,
   ): void {
     const S = 6.5;
     const trees = new Set<number>();
@@ -543,7 +559,7 @@ export class GroundTrees {
           const oz = p.dx * ou + p.dz * ov;
           if (!free(ox, oz, 2)) continue;
           const R = (0.26 + 0.1 * cell(a, b, 0)) * ORCHARD_CELL;
-          put(2, BUSH, ox, oz, R, 4.2 + 1.6 * cell(a, b, 3), u * 6.283, _c.copy(ORCHARD).multiplyScalar(1.15 + 0.35 * cell(a, b, 3)), 0.1);
+          put(2, BUSH, ox, oz, R, 4.2 + 1.6 * cell(a, b, 3), u * 6.283, _c.copy(hue.orchard).multiplyScalar(1.15 + 0.35 * cell(a, b, 3)), 0.1);
           continue;
         }
         if (p.dOut > 4.5 || p.eid < TRACK_MAX || p.eid > HEDGE_MAX || hedgeGap(x, z) < 0.36) continue;
@@ -560,12 +576,12 @@ export class GroundTrees {
           // Çitin içinden yükselen ağaç
           const R = 3.6 + 2.2 * ton;
           const H = R * (2.4 + 0.4 * v);
-          _c.copy(LONE_A).lerp(LONE_B, ton).multiplyScalar(1.3);
+          _c.copy(hue.loneA).lerp(hue.loneB, ton).multiplyScalar(1.3);
           put(0, LONE, bx, bz, R, H, u * 6.283, _c, 0.2);
           tile.lone.push({ x: bx, z: bz, yaw: u * 6.283, height: H, radius: R, conifer: false, r: _c.r, g: _c.g, b: _c.b });
         } else if (w < 0.8) {
           const R = 2 + 1.5 * ton;
-          put(2, BUSH, bx, bz, R, R * (0.95 + 0.5 * v), u * 6.283, _c.copy(HEDGE_A).lerp(HEDGE_B, ton).multiplyScalar(1.3), 0.2);
+          put(2, BUSH, bx, bz, R, R * (0.95 + 0.5 * v), u * 6.283, _c.copy(hue.hedgeA).lerp(hue.hedgeB, ton).multiplyScalar(1.3), 0.2);
         }
       }
     }

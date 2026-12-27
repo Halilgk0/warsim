@@ -230,8 +230,7 @@ const LAND_FS = /* glsl */ `
       vec4 sf = texture2D( snowTex, slp.yx / 102.4 + 0.37 ) - 0.5;
       snG.y = sf.g * 0.3 + sf.b * 0.25;
       if ( sFoot < 1.4 ) snG.w = ( texture2D( snowTex, slp / 23.0 + 0.19 ).b - 0.5 ) * ( 1.0 - smoothstep( 0.7, 1.4, sFoot ) );
-      float bare = sw.r * 0.75 + sw.g * 0.35;
-      float d = snowDepth( vCloudW, rn.z ) + snG.x * 0.45 + bare + snG.y * 0.75 + snG.z * 0.5 + snG.w * 0.32;
+      float d = snowDepth( vCloudW, rn.z ) + snG.x * 0.45 + snowBare( sw.rg, snG.x ) + snG.y * 0.75 + snG.z * 0.5 + snG.w * 0.32;
       // Yamanın kenarı keskin; ince karda (eşiğe yakın) yakında toprak ve çalı uçları karın içinden çıkar
       float cover = snCut( d, 0.6, 0.03 );
       float thin = 1.0 - smoothstep( 0.62, 0.92, d );
@@ -241,7 +240,7 @@ const LAND_FS = /* glsl */ `
       diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - cover ) * smoothstep( 0.4, 0.58, d );
       // Kar dalgaları ve topaklar kabartmadır (güneşi alan sırt, gölgede mavimsi çukur); renkte yalnız hafif ton
       vec3 sRel = snowRelief( vCloudW.xz, sFoot );
-      vec3 sc = snowShade( 0.8 + sRel.z * 0.16 + snG.y * 0.3 + snG.x * 0.12 );
+      vec3 sc = snowShade( 0.76 + sRel.z * 0.22 + snG.y * 0.3 + snG.x * 0.4 );
       sSnow = snK * 0.96;
       diffuseColor.rgb = mix( diffuseColor.rgb, sc, sSnow );
       rockNw += vec3( - sRel.x, 0.0, - sRel.y ) * sSnow;
@@ -720,6 +719,13 @@ export class TerrainView {
   /** Orman tabanının boyandığı en kaba piksel (m): 3B ağaç halkasının yarıçapına ve ekranın netliğine göre. */
   setFloor(texel: number): void {
     if (this.painter.setFloor(texel) && this.baked) this.bake.invalidate();
+  }
+
+  /** Mevsim (her kare): kış haritasının zemini ayrı boyanır (groundPaint.ts gWinter). Değiştiyse true. */
+  setWinter(on: boolean): boolean {
+    if (!this.painter.setWinter(on)) return false;
+    if (this.baked) this.bake.invalidate();
+    return true;
   }
 
   /** Arazi ağının sıklığı (düğüm boyunun katı; kaliteye göre). */

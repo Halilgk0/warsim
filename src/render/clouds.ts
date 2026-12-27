@@ -143,13 +143,15 @@ function noiseVolume(): THREE.Data3DTexture {
   return t;
 }
 
-/** Bulut gölgesi değerleri: arazi ve ağaç malzemeleri paylaşır (linkCloudShadow). */
+/** Bulut gölgesi değerleri: arazi ve ağaç malzemeleri (linkCloudShadow), ışık huzmeleri (shafts.ts cloudU) paylaşır. */
 const shadowU = {
   cloudMap: { value: null as THREE.Texture | null },
   /** x, z: rüzgâr kayması (m), z: 1 / alan, w: gölge gücü (0 kapalı) */
   cloudShadow: { value: new THREE.Vector4(0, 0, 1 / SPAN, 0) },
   cloudSun: { value: new THREE.Vector3(0, 1, 0) },
 };
+/** Aynı değerler ve bulut katının yüksekliği (shafts.ts CloudU). */
+export const cloudU = { ...shadowU, cloudH: { value: SHADOW_H } };
 
 /**
  * Bulut gölgesini bir Lambert gölgelendiricisine ekle: yalnız doğrudan güneş ışığı azalır (gökten gelen ışık kalır).
@@ -237,6 +239,8 @@ export class Clouds {
   private readonly capacity = 24000;
   private shadowTex: THREE.DataTexture | null = null;
   private camera: THREE.Camera | null = null;
+  /** Bulutların bu karedeki görünürlüğü 0..1 (kapalıysa ya da uzaktan sönmüşse 0; ışık huzmeleri buna uyar). */
+  shown = 0;
 
   constructor(scene: THREE.Scene) {
     const quad = puffQuad();
@@ -605,6 +609,7 @@ export class Clouds {
     shadowU.cloudSun.value.copy(sunDir);
     this.u.cloudSunDir.value.copy(sunDir);
     this.mesh.visible = on && fade > 0.01;
+    this.shown = this.mesh.visible ? fade : 0;
     if (!this.mesh.visible) return;
     const cam = camera.position;
     this.camera = camera;
