@@ -1792,7 +1792,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1957–1959 (2026-12-27)
   // (cl13)
   //
-  // (f84fde)
+  'f84fde',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -2036,6 +2036,7 @@ async function loadSkin(kind: string): Promise<void> {
  * RICH_MAX tür durur, en uzun süredir bakılmayan 2K'ya döner.
  */
 const RICH_KINDS = new Set(['f100', 'f8u']);
+RICH_KINDS.add('f84fde');
 RICH_KINDS.add('b66');
 const RICH_MAX = 4;
 const rich = new Map<string, { tex: SkinTex | null; used: number }>();
@@ -2137,6 +2138,9 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
+FINE_SKIN.f84fde = [0.17, 5.22, 0.8];
+/** Çıplak metalde büyük kırmızı bezemesi olanlar: uzak keskinleştirme renk sınırında söner (skin.ts skFr). */
+const TRIM_SKIN = new Set(['f84fde']);
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
@@ -2189,6 +2193,7 @@ function skinWarmMaterials(detail: number): THREE.Material[] {
 /** Pişirilmiş dokular boya malzemesine (Blender modeli olan tür, ayrıntılı modelde). */
 function bakedSkin(kind: string, detail: number, m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
   const sk = detail ? glbSkin.get(kind) : undefined;
+  if (sk && TRIM_SKIN.has(skinOf(kind))) (m.userData.skinTrim as { value: number }).value = 1;
   if (sk) return bakedPaint(m, sk, FINE_SKIN[skinOf(kind)]);
   if (skinOf(kind) !== 'mig15' || !glbMig || !glbMigTex || !detail) return m;
   m.normalMap = glbMigTex.normal;
@@ -4388,6 +4393,8 @@ interface ModelDef {
   markIn?: number;
   /** Kanat armasının yeri ve yarıçapı [x, r] (m; yoksa yarı açıklığın %68'i ve veterden): çitle ya da kumandayla çakışınca verilir. */
   wingMark?: [number, number];
+  /** Kanat armasının z'si (yoksa kanadın o yerdeki veter ortası): dümen dikişinin önünde kalsın diye verilir. */
+  wingMarkZ?: number;
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
   finMarkY?: number;
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
@@ -15798,7 +15805,11 @@ function defineModel(key: string): ModelDef {
 
     // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
     // Batı Almanya'nın F-84F'i: aynı geometri, kendi boyası
-    case 'f84fde':
+    case 'f84fde': {
+      // Haçlar kullanıcının görsellerindeki yerinde: gövdede frenin ardında, kanatta kanatçık dikişinin önünde
+      const d = defineModel('f84f');
+      return { ...d, solids: streakBrd(d.solids), markZ: -3.41, markY: 0, markR: 0.36, wingMark: [4.21, 0.4], wingMarkZ: -2.04 };
+    }
     case 'f84f': {
       // F-84F, ölçüler NACA'nın ölçülü üç görünüş çiziminden (98 piksel/m), panel çizgileri ve kabin üreticinin çiziminden; ayrıntılar
       // fotoğraflardan. Burunda yanı köşeli oval hava girişi, içinde dikey ayırıcı; öne eğik ön camdan kuyruğa dek inen sırt; ortadan
@@ -17092,7 +17103,7 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
   const x = def.wingMark?.[0] ?? half * 0.68;
   const ch = probe.chord(x, bb.max.z, bb.min.z);
   if (ch) {
-    const z = (ch[0] + ch[1]) / 2;
+    const z = def.wingMarkZ ?? (ch[0] + ch[1]) / 2;
     const hit = probe.vertical(x, z, true);
     if (hit && hit.face) {
       const r = def.wingMark?.[1] ?? Math.min((ch[0] - ch[1]) * 0.36, half * 0.11);
@@ -18772,6 +18783,82 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
   return out;
 }
 
+/**
+ * Batı Almanya'nın F-84F'inde kodla çizilen ayrıntıların görsellerdeki farkları: dümenin altındaki sabit kama çizgilerle kırmızı, spoyler
+ * delikleri siyah değil astar renginde, sağ arkadaki boyalı boşaltma borusu yerine ağzı aşağı bakan çıplak metal kepçe,
+ * kanat uçlarının altında takımla açılan iniş farları.
+ */
+function streakBrd(solids: Geo[]): Geo[] {
+  if (!DETAIL) return solids;
+  const [boru, kama] = [streakV(-0.316, -0.334, -4.14), streakV(0, 0.42, -5.8975)];
+  const kalan = solids.flatMap((g) => {
+    g.computeBoundingSphere();
+    const { center: c, radius: r } = g.boundingSphere!;
+    if (r < 0.1 && c.distanceTo(boru) < 0.04) return [];
+    if (r < 0.34 && c.distanceTo(kama) < 0.02) return [streakTint(g, 0xa52624, 0.9)];
+    if (r < 1.1 && g.getAttribute('position').count === 936 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x6b8478 : p.z > -0.609 - 0.6575 * (Math.abs(p.x) - 0.947) ? 0x8f8770 : 0x7c7266), 0.8)];
+    return [g];
+  });
+  const H = new StreakHull();
+  const p = (z: number, y: number, off: number) => streakSide(H, -1, z, y, off);
+  const ust = [p(-4.045, -0.318, 0.001), p(-4.092, -0.322, 0.001), p(-4.138, -0.332, 0.001)];
+  const sirt = [p(-4.047, -0.334, 0.022), p(-4.1, -0.344, 0.033), p(-4.164, -0.362, 0.024)];
+  const agiz = [p(-4.05, -0.353, 0.03), p(-4.116, -0.373, 0.042), p(-4.192, -0.401, 0.03)];
+  const dip = [p(-4.05, -0.356, 0.001), p(-4.116, -0.378, 0.001), p(-4.192, -0.406, 0.001)];
+  const dudak = [p(-4.053, -0.366, 0.004), p(-4.118, -0.39, 0.012), p(-4.192, -0.412, 0.006)];
+  return [
+    ...kalan,
+    streakTint(facedGeo(gridTris([ust, sirt, agiz]), () => streakV(-0.8, -0.4, 0), 1), 0xa6a5a2, 1.4),
+    streakTint(facedGeo([ust[0], sirt[0], dip[0], sirt[0], agiz[0], dip[0]], () => streakV(0, 0, 1)), 0x9d9b97, 1.2),
+    streakTint(facedGeo([ust[2], sirt[2], dip[2], sirt[2], agiz[2], dip[2]], () => streakV(0, 0, -1)), 0x8b8883, 1.2),
+    streakTint(facedGeo(gridTris([agiz.map((q) => q.clone().add(streakV(0.004, 0.003, 0))), dip]), () => streakV(-0.3, -1, 0)), 0x24211e, 0.2),
+    streakTint(facedGeo(gridTris([dip, dudak]), () => streakV(-0.7, -0.7, 0)), 0xb0aea9, 1.4),
+    ...streakTipLamps(),
+  ];
+}
+
+/**
+ * Batı Almanya'nın F-84F'inde kanat uçlarının altındaki açılır iniş farları (görsellerden ölçülü): arka kenarından menteşeli, dışı kırmızı
+ * kapak aşağı iner; önünde zeytin yeşili kovanında 14 cm'lik mercek. Takımla açılır, kanadın içine kapanır (GEAR_EXTRA: kapakFL,
+ * kapakFR); yuvasının koyu ağzı kapakY.
+ */
+function streakTipLamps(): Geo[] {
+  const out: Geo[] = [];
+  const well: Geo[] = [];
+  const [X, HY, HZ] = [5, -0.484, -2.406];
+  const [st, ct] = [Math.sin(0.19), Math.cos(0.19)];
+  for (const s of [1, -1]) {
+    // Kapak düzlemi: u açıklık boyunca, t menteşeden aşağı, d öne (iç yüzden)
+    const q = (u: number, t: number, d: number) => streakV(s * X + u, HY - t * ct + d * st, HZ + t * st + d * ct);
+    const rim: [number, number][] = [[-0.042, -0.012], [0.042, -0.012], [0.08, 0.045], [0.08, 0.152], [0.046, 0.196], [-0.046, 0.196], [-0.08, 0.152], [-0.08, 0.045]];
+    const plate = (d: number) => rim.slice(1, -1).flatMap((p, i) => [q(...rim[0], d), q(...p, d), q(...rim[i + 2], d)]);
+    const edge = gridTris([[...rim, rim[0]].map((p) => q(...p, -0.007)), [...rim, rim[0]].map((p) => q(...p, 0.006))]);
+    const mid = q(0, 0.1, 0);
+    // Mercek ve kovan: eksen öne ve 7° aşağı
+    const c0 = streakV(s * X, HY - 0.084, -2.303);
+    const n = 16;
+    const ring = (r: number, h: number) => Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      return streakV(c0.x + Math.cos(a) * r, c0.y + Math.sin(a) * r * 0.993 - 0.118 * h, c0.z + Math.sin(a) * r * 0.118 + 0.993 * h);
+    });
+    const turn = (rows: [number, number][]) => gridTris(rows.map(([r, h]) => ring(r, h)));
+    const kol = (u: number) => [q(u, 0.012, 0), q(u, 0.055, 0.04), q(u, 0.112, 0.04), q(u, 0.105, 0)];
+    const [k0, k1] = [kol(-0.014), kol(0.014)];
+    out.push(...joint(s > 0 ? 'kapakFL' : 'kapakFR', [s * X, HY, HZ], [
+      streakTint(facedGeo(plate(-0.007), () => streakV(0, 0, -1)), 0xa52624, 0.9),
+      streakTint(facedGeo(plate(0.006), () => streakV(0, 0, 1)), 0x5b5d35, 0.5),
+      streakTint(facedGeo(edge, (p) => p.clone().sub(mid).setX((p.x - mid.x) * 1.3)), 0x8f8d84, 1.2),
+      streakTint(facedGeo(turn([[0.07, 0], [0.054, 0.0055], [0.03, 0.0095], [0.0005, 0.011]]), () => streakV(0, 0, 1), 0.6), 0xaca89f, 2.6),
+      streakTint(facedGeo(turn([[0.07, 0.001], [0.0735, -0.001], [0.073, -0.008], [0.066, -0.021], [0.052, -0.038], [0.03, -0.05], [0.0005, -0.055]]), (p) => p.clone().sub(c0), 0.6), (p) => (p.z - c0.z > -0.0145 + (p.y - c0.y) * 0.118 ? 0x99978e : 0x73743f), 0.8),
+      streakTint(facedGeo([...gridTris([k0, k1]), k0[0], k0[1], k0[2], k0[0], k0[2], k0[3], k1[0], k1[1], k1[2], k1[0], k1[2], k1[3]], (p) => p.clone().sub(q(0, 0.07, 0.015))), 0x4f5130, 0.5),
+    ], false, [s, 0, 0]));
+    // Yuvanın ağzı: kanat ucunun kıvrılan alt yüzünü izler
+    const alt: [number, number][] = [[4.93, -0.5005], [4.97, -0.4965], [5, -0.4895], [5.03, -0.4825], [5.07, -0.47]];
+    well.push(streakTint(facedGeo(gridTris([-2.214, -2.3, -2.396].map((z) => alt.map(([x, y]) => streakV(s * x, y + (-2.25 - z) * 0.027 - 0.004, z)))), () => streakV(0, -1, 0)), 0x16170f, 0.1));
+  }
+  return [...out, ...joint('kapakY', [0, -0.5, 0], well)];
+}
+
 /** Küçük ayrıntılar: kuyruk ucundaki lambalar, yatay kuyruk kökünün levhaları, boşaltma borusu, yandaki gömme hava girişleri. */
 function streakBits(H: JetHull): Geo[] {
   if (!DETAIL) return [];
@@ -20174,6 +20261,8 @@ export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
   ['kapakY', 0], ['kapakN', -1], ['kapak2L', -1], ['kapak2R', 1], ['takimLT', -1], ['takimRT', 1], ['takimLD', -0.6], ['takimRD', -0.6], ['takimND', 0.68],
   // B-66B: alt kenarından 160° açılan yan kapaklar
   ['kapak3L', -1.776], ['kapak3R', 1.776],
+  // Batı Alman F-84F: kanat uçlarının altındaki iniş farları (79° ile kapanır)
+  ['kapakFL', -0.879], ['kapakFR', 0.879],
 ];
 /** Yuvaları kapatan kabuk: tersine, yalnız takım toplanınca (ve uzakta küçükken) görünür. */
 export const GEAR_COVER: readonly string[] = ['ortuL', 'ortuR', 'ortuN'];

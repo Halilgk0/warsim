@@ -287,7 +287,11 @@ const COLOR = /* glsl */ `
         // (0,8'di: yansıma kısılınca çizgiler öne çıkmasın diye onlar da kısıldı; ölçüldü, çizgi gücü eskisinin biraz altında)
         const float kes = 0.58;
       #endif
-      skBase = max( shp + ( shp - skSoft ) * ( kes * uz ), 0.3 * shp );
+      // skFr (isteğe bağlı, models.ts TRIM_SKIN): doygun bezemenin kıyısında keskinleştirme söner; kanal kanal çıkarma kırmızının
+      // çevresindeki metalde camgöbeği hale bırakıyordu. 0 iken sonuç eskisiyle aynı
+      vec3 dk = shp - skSoft;
+      float renk = ( max( max( dk.r, dk.g ), dk.b ) - min( min( dk.r, dk.g ), dk.b ) ) / ( abs( dk.r + dk.g + dk.b ) / 3.0 + 0.02 );
+      skBase = max( shp + dk * ( kes * uz * ( 1.0 - skFr * smoothstep( 0.25, 0.7, renk ) ) ), 0.3 * shp );
       skAoK = mix( 0.65, 0.9, uz );
     }
   #endif
@@ -857,9 +861,10 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     skNat: { value: new THREE.Vector2(info.nation ? NATION_ID[info.nation] : 0, marks.length) },
     skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },
   };
-  const fine = { skF: { value: new THREE.Vector3(0.25, 0, 1) } };
+  const fine = { skF: { value: new THREE.Vector3(0.25, 0, 1) }, skFr: { value: 0 } };
   m.userData.skin = u;
   m.userData.skinFine = fine.skF.value;
+  m.userData.skinTrim = fine.skFr;
   if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
@@ -868,7 +873,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n#ifdef SKIN_FINE\nuniform vec3 skF;\n#endif\n${ATMO_PARS}\n${PARS}`)
+      .replace('#include <common>', `#include <common>\n#ifdef SKIN_FINE\nuniform vec3 skF;\nuniform float skFr;\n#endif\n${ATMO_PARS}\n${PARS}`)
       .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${REFL_FN}\n${SELF_SHADOW_PARS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${WAVE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
