@@ -756,7 +756,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Batı Alman F-84F'in geometrisi ABD'ninkiyle bir, boyası kendi (`ozel_f84fde.py`); kanat uçlarının altında açılır iniş ışığı
         (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda. Il-28'in iki ülkesi aynı modeli ve dokuyu kullanır (`ozel_il28.py`).
       - Çıplak metalde büyük renkli süsü olan uçak `models.ts` `TRIM_SKIN`'e eklenir (`skin.ts` `skFr`): uzaktaki keskinleştirme doygun rengin
-        kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu.
+        kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu. Bu uçaklarda arma uzaktan aşınmış
+        da görünmez (`skWorn`): uzak okuma haçın kolunu dokudaki komşu parçayla karıştırıp griye çeviriyordu.
+      - CL-13'ün modeli sıfırdan (`ornModel`; boyası `ozel_cl13.py`), F-86F ve F-86F-40'ın eski modellerine dokunulmadı. Hücum kenarı yarıkları
+        (`slat0L/R`) yavaş uçuşta ve sert dönüşte açılır (277 km/sa'te 0,98; 6,8 G'de 0,91; düz uçuşta kapalı).
+      - Metalde yer yansıması (`skin.ts` `skGround`): kıyı geçişi ve arazinin deseni yansımanın gördüğü alan kadar yumuşar. Tek örnekten okunan
+        su çizgisi, dik yatan uçağın düz kanat altında sert kenarlı leke bırakıyordu.
       - Bot sırası (`commander.ts` `nextNationVehicle`): en iyi jetinden hızlı ve boş ağırlık başına itkisi en az %25 çok olan jet avcı sırayı atlar.
         Kural olmadan Alman botu iyi dalaş avcısına 116 bin yerine 176 bin puanda varıyordu; öteki ülkelerin sırası aynı kaldı.
       - Park eden uçakların birleşmesi (`parkedParts`): camlardan yalnız kimisinde `uv` varsa o atılır, yoksa parçalar birleşmiyor (Tu-14).
