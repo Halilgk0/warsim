@@ -956,6 +956,21 @@ const DEFS: AircraftDef[] = [
     guns: [gun('n37', 1, 40, 'nose'), gun('nr23', 2, 80, 'nose')], loadouts: [STD, tank(480)],
     buildTime: 250, cruiseAlt: 10000, vmaxKmh: 1060, vmaxAlt: 1000, lapseOf: 'mig15',
   },
+  {
+    // Canadair CL-13B Sabre Mk.6 (Wikipedia, Canadair Sabre): boş 4.825 kg, yüklü 6.628 kg, açıklık 11,31 m, uzunluk 11,44 m, alan 28,08 m²;
+    // Orenda 14 7.275 lbf (32,4 kN), seyirde ~1,0 lb/(lbf·sa); deniz seviyesinde 1.122 km/sa, tırmanış 61 m/sn, tavan 16.490 m, tutunma
+    // yüklü ağırlıkta 96 knot (clMax 1,55 bundan; 6-3 kanada yarıklar geri geldi). Altı .50 M3, AN/APG-30 mesafe radarı, yalnız Mk.6'da iki
+    // AIM-9B. 655 yapıldı; Batı Almanya 225 aldı (JG 71, 72 ve 73; 1959'dan). İç yakıt F-86F ile aynı. ABD bombaları ve tankları (family).
+    id: 'cl13', name: 'Canadair CL-13B Sabre Mk.6', abbr: 'CL-13 Mk.6', origin: 'Almanya', year: 1959,
+    generation: 'J1', role: 'fighter', model: 'cl13', family: 'us',
+    description: 'Kanada yapımı Sabre’ların sonuncusu ve en güçlüsü: Orenda 14 motoru F-86F’inkinden yaklaşık dörtte bir daha fazla iter, hücum kenarındaki yarıklar sıkı dönüşte kanadı tutundurur. Altı makineli tüfek; araştırılınca kanat altında iki Sidewinder. Batı Almanya 225 tane aldı.',
+    hp: 175, armor: 0.1, crew: 1, engine: jet('Avro Canada Orenda 14', 32.4, { spool: 5, tsfc: 0.1 }),
+    massEmpty: 4825, fuelKg: 1310, wingArea: 28.08, span: 11.31, clMax: 1.55, oswald: 0.75, mcrit: 0.9, mdd: 0.9, cdWave: 0.06, machTuck: 0.15, vneKmh: 1150, nMax: 8,
+    roll: [180, 480, 900], tactic: 'energy', tailDragger: false, rearView: 0.65, gOnset: 8, airBrake: 0.036, radar: 'apg30',
+    guns: [gun('m3', 6, 267, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1122, vmaxAlt: 0,
+  },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
     id: 'bf110c', name: 'Messerschmitt Bf 110 C-4', abbr: 'Bf 110 C', origin: 'Almanya', year: 1939,
@@ -2349,6 +2364,21 @@ const DEFS: AircraftDef[] = [
     buildTime: 380, cruiseAlt: 10000, vmaxKmh: 902, vmaxAlt: 4500,
   },
   {
+    // Doğu Almanya'nın Il-28'i: 10–13 uçak. İlk ikisi (1958 baharı ve 1959) "152" yolcu uçağının Pirna 014 motorunun uçan deneme tezgâhıydı,
+    // sonra ordunun ötekileriyle birlikte 1982'ye dek hedef çekti; hiçbiri bomba atmadı (Wikipedia; de.wikipedia "Iljuschin Il-28"). Uçak
+    // Sovyet Il-28'iyle aynı, farkı arma: 1959'dan sonraki amblemli baklava (liveries.ts MODEL_NATION).
+    id: 'il28ddr', name: 'Ilyushin Il-28 (Doğu Almanya)', abbr: 'Il-28 DDR', origin: 'Almanya', year: 1958,
+    generation: 'J1', role: 'bomber', model: 'il28ddr', family: 'su',
+    description: 'Doğu Almanya’nın Il-28’i: düz kanatlı, ok kuyruklu, üç kişilik jet bombardıman. Kuyruk taretinde iki 23 mm top, burunda iki sabit 23 mm, 3 tona kadar bomba. Gerçekte işi başkaydı: ilk ikisi Doğu Alman yapımı bir jet motorunu havada denedi, ordununkiler topçu talimlerinde hedef çekti.',
+    hp: 520, armor: 0.12, crew: 3, engine: jet('2 × Klimov VK-1A', 26.5, { count: 2, spool: 5, tsfc: 0.11 }),
+    massEmpty: 12890, fuelKg: 6300, wingArea: 60.8, span: 21.45, clMax: 1.3, mcrit: 0.76, cdWave: 0.08, machTuck: 0.35, vneKmh: 950, nMax: 4,
+    roll: [55, 450, 480], tactic: 'energy', tailDragger: false, gOnset: 3, visualRange: 5500,
+    guns: [gun('nr23', 2, 100, 'nose')],
+    turrets: [turret('Kuyruk (Il-K6, çift)', [0, 0.6, -9.5], 180, 70, [-40, 40], gun('nr23', 2, 225), true)],
+    loadouts: [bombs('fab250x12', '12 × FAB-250', BOMBS.b250, 12, 0)],
+    buildTime: 380, cruiseAlt: 10000, vmaxKmh: 902, vmaxAlt: 4500,
+  },
+  {
     // Ar 234 C-3 (1945; ~19 adet): dört BMW 003A-1 (800 kp) iki çift naselde, B serisinin motor bağlantılarında. Boş
     // 6530 kg, yüklü 11.050 kg, 6000 m'de 873 km/h, 10.000 m'ye 10,3 dk; burun altında iki MG 151/20 (airpages.ru
     // tablosu; Wikipedia). Kanat ve gövde B-2'ninki, kokpit kabarık ve 8 camlı.
@@ -2435,6 +2465,19 @@ const DEFS: AircraftDef[] = [
     guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.71)], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0,
+  },
+  {
+    // Batı Almanya'nın F-84F'i: 450 uçak (108 RF-84F keşif uçağından ayrı), 1957'den 1966'ya avcı-bombardıman alaylarında (Wikipedia; de.wikipedia
+    // "Republic F-84"). Veriler ABD'nin F-84F'inden; farkı arma ve boya. Füze taşıdığına dair kaynak yok.
+    id: 'f84fde', name: 'Republic F-84F Thunderstreak (Batı Almanya)', abbr: 'F-84F BRD', origin: 'Almanya', year: 1957,
+    generation: 'J1', role: 'fighter', model: 'f84fde', family: 'us',
+    description: 'Batı Almanya’nın yeni hava kuvvetlerinin ilk avcı-bombardıman jeti; 450 Thunderstreak uçurdu. Altı makineli tüfek ve kanat altında 2.700 kg’a kadar yük: alçakta ve dalışta çok hızlıdır, ağır olduğu için geniş döner ve uzun kalkar.',
+    hp: 200, armor: 0.12, crew: 1, engine: jet('Wright J65-W-3', 32.1, { spool: 5, tsfc: 0.094 }),
+    massEmpty: 6650, fuelKg: 2520, wingArea: 30.2, span: 10.25, clMax: 1.25, oswald: 0.75, mcrit: 0.88, mdd: 0.905, cdWave: 0.055, machTuck: 0.12, vneKmh: 1200, nMax: 8,
+    roll: [170, 480, 880], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 7.5, airBrake: 0.044, radar: 'apg30',
+    guns: [gun('m3', 4, 300, 'nose'), gun('m3', 2, 300, 'wing', 0.71)], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1118, vmaxAlt: 0, lapseOf: 'f84f',
   },
   {
     // A-4B (aero-web; skyhawk.org; Pima): boş 9.853 lb, iç yakıt 810 galon, 664 mph, tırmanış ~8.440 ft/dk, tavan 47.900 ft. J65-W-16A 7.700 lbf.
@@ -2613,6 +2656,7 @@ const SPIN_PRONE: Record<string, number> = {
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
   f104a: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
+  cl13: 0.7, f84fde: 1.1,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2627,6 +2671,7 @@ const LENGTHS: Record<string, number> = {
   b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
+  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44,
 };
 
 /**
@@ -2648,6 +2693,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   meteor3: [13400, 0.83], meteor8: [13100, 1.04], attacker: [13716, 0.98], me262: [11450, 1.08], su9: [12800, 0.91], mig9: [13000, 0.93], kikka: [12000, 0.92], he162: [12000, 0.81], f80c: [14200, 0.96], vampire: [13000, 1],
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
   f9f2: [13600, 0.87], f84f: [14000, 0.86], a4b: [14600, 0.83],
+  cl13: [16490, 0.95],
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65],

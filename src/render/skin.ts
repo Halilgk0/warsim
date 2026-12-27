@@ -143,6 +143,12 @@ const PARS = /* glsl */ `
     float h = clamp( dot( p, ba ) / dot( ba, ba ), 0.0, r );
     return length( p - ba * h ) * sign( p.y * ba.x - p.x * ba.y );
   }
+  /** a–b doğru parçasına uzaklık. */
+  float skSeg( vec2 p, vec2 a, vec2 b ) {
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    return length( pa - ba * clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 ) );
+  }
   /** Arma rengi ve örtüsü (a): q arma düzleminde yarıçap birimi, kind 0 kanat, 1 gövde, 2 kuyruk; aa kenar genişliği. */
   vec4 skInsignia( vec2 q, float kind, float aa ) {
     float d = length( q );
@@ -213,6 +219,34 @@ const PARS = /* glsl */ `
       SK_FILL( max( inner, q.x + 0.41 ), ${MK.BLACK} )
       SK_FILL( max( inner, abs( q.x ) - 0.33 ), ${MK.DDR_RED} )
       SK_FILL( max( inner, 0.41 - q.x ), ${MK.DDR_GOLD} )
+    } else if ( nat == 13 && abs( kind - 1.0 ) > 0.5 ) {
+      // Doğu Almanya (1959'dan): aynı baklava, geniş kırmızı şeridin üstünde altın çelenk içinde çekiç ve pergel. Gövdede yok
+      float ax = abs( q.x ) + abs( q.y );
+      float inner = ( ax - 0.89 ) * 0.7071;
+      SK_FILL( ( ax - 1.0 ) * 0.7071, ${MK.BLACK} )
+      SK_FILL( ( ax - 0.95 ) * 0.7071, ${MK.WHITE} )
+      SK_FILL( max( inner, q.x + 0.42 ), ${MK.BLACK} )
+      SK_FILL( max( inner, abs( q.x ) - 0.385 ), ${MK.DDR_RED} )
+      SK_FILL( max( inner, 0.42 - q.x ), ${MK.DDR_GOLD} )
+      // Uzakta (kenar payı çizgisinden kalınken) amblem söner: kırmızı şerit turuncuya dönmesin
+      float ek = 1.0 - smoothstep( 0.04, 0.14, aa );
+      if ( ek > 0.0 ) {
+        vec2 e = q + vec2( 0.0, 0.01 );
+        float yay = abs( atan( e.x, e.y ) );
+        // Çelenk (başakların dişleri, tepesi açık), altında kurdele, içinde pergelin iki bacağı ve çekiç
+        float em = max( abs( length( e ) - 0.272 ) - 0.052 - 0.014 * cos( yay * 22.0 ), ( 0.42 - yay ) * length( e ) );
+        em = min( em, max( abs( e.y + 0.315 ) - 0.035, abs( e.x ) - 0.15 ) );
+        em = min( em, skSeg( vec2( abs( e.x ), e.y ), vec2( 0.012, 0.15 ), vec2( 0.115, -0.15 ) ) - 0.02 );
+        em = min( em, max( abs( e.x ) - 0.017, abs( e.y + 0.02 ) - 0.16 ) );
+        em = min( em, max( abs( e.x ) - 0.085, abs( e.y - 0.045 ) - 0.03 ) );
+        c.rgb = mix( c.rgb, ${MK.DDR_GOLD}, ( 1.0 - smoothstep( -aa, aa, em ) ) * ek );
+      }
+    } else if ( nat == 14 && kind < 1.5 ) {
+      // Batı Almanya (1956'dan): kolları uca doğru içe kavisle genişleyen siyah haç; beyaz yalnız kolların yanlarında, uçlar açık
+      vec2 a = abs( q );
+      vec2 w = 0.2 + 0.23 * a * a;
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.095 ), max( a.y - 1.0, a.x - w.y - 0.095 ) ), ${MK.WHITE} )
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
     } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {
       // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
       // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok
@@ -496,7 +530,7 @@ const COLOR = /* glsl */ `
       if ( b.y < -0.3 ) b = -b;
       vec2 mq = vec2( dot( dd, t ), dot( dd, b ) ) / mp.w;
       // Doğu Alman baklavası yönlü (siyah bakanın solunda): kanatta burun yukarıda üstten, kuyrukta yandan bakış
-      if ( int( skNat.x + 0.5 ) == 7 ) {
+      if ( skNk == 7 || skNk == 13 ) {
         vec3 up = wingMark ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0, 1.0, 0.0 );
         vec3 rt = normalize( cross( up, mn.xyz ) );
         mq = vec2( dot( dd, rt ), dot( dd, normalize( cross( mn.xyz, rt ) ) ) ) / mp.w;

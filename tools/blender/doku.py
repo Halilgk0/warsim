@@ -249,7 +249,8 @@ STYLES.update({
     'sabre': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(4.1, 4.8)),
     'f84': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.98, 4.6)),
     'p80': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.48, 4.6)),
-    'il28': dict(scheme='metal', demarc=-2, spec=0.55, walk_both=True),
+    # Il-28 (Sovyet ve Doğu Alman; 2026-12-27'de baştan): dikiş, levha tonu, yazı ve kir ozel_il28.py'den
+    'il28': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='il28', chip=False),
     # Ar 234 C-3: savaşın son ayları, 81/82 üstü 76; nacelle ayrımı motor ekseninin biraz altında
     'ar234c': dict(scheme='soft', camo=(0x5C5644, 0x4B5B3C), under=0xB7C4CC, demarc=0.3, ndemarc=-0.15, sy=0.0, feather=0.06, cell=1.5, walk_both=True),
     # B-57B: Güneydoğu Asya üç tonu (FS 30219 ten, 34102 orta yeşil, 34079 koyu yeşil), gece taarruzu için siyah alt; ayrım
@@ -272,6 +273,12 @@ STYLES.update({
     #
     # F-100D
     'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100', chip=False),
+    #
+    # CL-13 Sabre Mk.6 (Batı Almanya)
+    'cl13': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='cl13', chip=False, jet=True),
+    #
+    # F-84F (Batı Almanya): çıplak metal, kendi süslemeleri
+    'f84fde': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f84fde', chip=False, jet=True),
     #
     # F8U-2
     'f8u': dict(scheme='plain', top=0xB7B5A9, under=0xDAD8CD, demarc=-0.1, spec=0.5, frame=99, spars=(), rib=99, ozel='f8u'),

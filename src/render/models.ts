@@ -24,7 +24,7 @@ type Geo = THREE.BufferGeometry;
 let DETAIL = 1;
 /** Yüksek ayrıntıda ek çözünürlük çarpanı (videosu çekilen uçaklarda daha çok kenar ve profil noktası). */
 let RES = 1;
-const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, halifax: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, whirlwind: 1.4, beaufighter: 1.25, hornet: 1.2, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, meteor8: 1.6, attacker: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
+const HIRES: Record<string, number> = { b29: 1.25, a26: 1.35, lancaster: 1.25, halifax: 1.25, b17: 1.25, b25: 1.3, ju88: 1.3, he111: 1.3, blenheim: 1.4, pe2: 1.4, p38: 1.4, mosquito: 1.4, whirlwind: 1.4, beaufighter: 1.25, hornet: 1.2, bf110: 1.4, ad4: 1.5, sb2c: 1.5, sbd: 1.5, ju87d: 1.5, ju87b: 1.5, hs123: 1.5, il10: 1.5, il2m3: 1.5, il2: 1.5, seafury: 1.5, a6m: 1.5, a6m5: 1.5, i16: 1.5, f8f: 1.5, f4u: 1.5, f6f: 1.5, p40: 1.5, la7: 1.5, yak3: 1.5, p47: 1.5, typhoon: 1.5, fw190: 1.5, p51d: 1.5, bf109g: 1.5, bf109f: 1.5, bf109e: 1.5, hurricane: 1.5, seahurricane: 1.5, hurricane4: 1.5, spitfire: 1.5, spitfire5: 1.5, spitfire9: 1.5, spitfire14: 1.5, tempest: 1.5, mig15: 2.4, mig15ddr: 2.4, sabre: 1.6, sabre40: 1.6, cl13: 1.6, f84fde: 1.5, il28ddr: 1.5, f84: 1.6, p80: 1.6, me262: 1.6, me262u4: 1.6, kikka: 1.6, meteor: 1.6, meteor8: 1.6, attacker: 1.6, vampire: 1.6, he162: 1.6, ar234: 1.25, canberra: 1.5, il28: 1.5, ar234c: 1.5, b57b: 1.5, tu14: 1.5 };
 /** Dönel parçaların kenar sayısı ayrıntıya göre. */
 const sg = (n: number) => (DETAIL ? Math.round(n * 2.25 * RES) : n);
 
@@ -1789,6 +1789,10 @@ const SKIN_KINDS = new Set([
   'f100',
   //
   'f8u',
+  // Almanya, 1957–1959 (2026-12-27)
+  // (cl13)
+  //
+  // (f84fde)
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -1817,9 +1821,9 @@ export async function ensureSkin(kind: string): Promise<void> {
   if (!requestSkin(kind)) await skinLoads.get(skinOf(kind));
 }
 
-/** Blender modelini başka türle paylaşan model (Doğu Almanya'nın MiG-15'i: aynı glb, arması gölgelendiricide). */
+/** Blender modelini başka türle paylaşan model (Doğu Almanya'nın MiG-15'i ve Il-28'i: aynı glb, arması gölgelendiricide). */
 function skinOf(kind: string): string {
-  return kind === 'mig15ddr' ? 'mig15' : kind;
+  return kind === 'mig15ddr' ? 'mig15' : kind === 'il28ddr' ? 'il28' : kind;
 }
 
 /** Bütün Blender modelleri (ansiklopedi ve üretim görselleri). */
@@ -4440,10 +4444,14 @@ export interface GunPort {
 const GUN_PORTS: Record<string, [number, number, number, number?, number?][]> = {
   f9f: [[0.13, -0.2, 5.3], [0.325, -0.175, 4.9]],
   f84f: [[0.231, 0.384, 5.45], [0.706, -0.207, 2.28], [0.345, 0.326, 5.22]],
+  f84fde: [[0.231, 0.384, 5.45], [0.706, -0.207, 2.28], [0.345, 0.326, 5.22]],
   a4: [[0.558, -0.787, 2.54]],
   f104: [[0.49, -0.315, 6.02, 0.12, 1]],
   f100: [[0.335, -0.56, 5.5], [0.575, -0.46, 5.5]],
   f8u: [[0.63, 0.013, 6.45, 0.2], [0.61, -0.24, 6.69, 0.2]],
+  // (cl13)
+  //
+  // (il28, il28ddr)
 };
 const NO_PORTS: GunPort[] = [];
 const gunPortCache = new Map<string, GunPort[]>();
@@ -14904,6 +14912,8 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
+    // Doğu Almanya'nın Il-28'i: aynı model, arması gölgelendiricide (liveries.ts MODEL_NATION)
+    case 'il28ddr':
     case 'il28': {
       // Il-28, boyutlar gerçek ölçülerde, biçim üç görünüş çiziminden. Silindirik gövde, ucunda camlı nişancı burnu,
       // karnında radar kubbesi, önde damla kanopi ve anten direği. Kanat düz hücum kenarlı ve omuzda; altında derin
@@ -15782,7 +15792,13 @@ function defineModel(key: string): ModelDef {
       };
     }
 
+    // ================================================================ Canadair CL-13B Sabre Mk.6 (2026-12-27)
+    case 'cl13':
+      return defineModel('sabre');
+
     // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
+    // Batı Almanya'nın F-84F'i: aynı geometri, kendi boyası
+    case 'f84fde':
     case 'f84f': {
       // F-84F, ölçüler NACA'nın ölçülü üç görünüş çiziminden (98 piksel/m), panel çizgileri ve kabin üreticinin çiziminden; ayrıntılar
       // fotoğraflardan. Burunda yanı köşeli oval hava girişi, içinde dikey ayırıcı; öne eğik ön camdan kuyruğa dek inen sırt; ortadan
@@ -17065,6 +17081,9 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 5): Geo {
   return g;
 }
 
+/** Kokpitinin iç boyası menşe ülkesininkinden başka olan modeller (Almanya'nın yabancı yapımı jetleri). */
+const COCKPIT_NATION: Record<string, Nation> = { cl13: 'us', f84fde: 'us', il28ddr: 'su' };
+
 /** Arma yerleri: kanat üstü (alt yüzde de çizilir), gövde yanları, ortadaki dikey kuyruğun iki yüzü. */
 function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], def: ModelDef): (MarkSpot & { fin?: boolean })[] {
   const { markZ, markY, markR } = def;
@@ -17145,6 +17164,8 @@ function airbrakes(): Geo[] {
     return joint(s > 0 ? 'airbrakeL' : 'airbrakeR', [x, y, zf], [brakeShell(s, zf, zf - len, y - h / 2, y + h / 2, 0.012, 0.012 - 0.022)], false, [0, 1, 0]);
   });
 }
+
+// ---- Canadair Sabre Mk.6: iniş takımı ve modele özel yardımcılar (buraya)
 
 // ---- Grumman F9F-2 Panther: iniş takımı ve modele özel yardımcılar (buraya)
 //
@@ -17845,6 +17866,8 @@ function pantherGear(gh: number): Geo[] {
   return out;
 }
 //
+// ---- Ilyushin Il-28: iniş takımı ve modele özel yardımcılar (buraya)
+
 // ---- Republic F-84F Thunderstreak: iniş takımı ve modele özel yardımcılar (buraya)
 HIRES.f84f = 1.5;
 
@@ -23499,6 +23522,8 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   });
   if (kind === 'mig15' || kind === 'mig15ddr') return migGear(gearHeight(spec));
   if (kind === 'sabre' || kind === 'sabre40') return sabreGear(gearHeight(spec));
+  // CL-13 Sabre Mk.6
+  if (kind === 'cl13') return sabreGear(gearHeight(spec));
   if (kind === 'f84') return thunderjetGear(gearHeight(spec));
   if (kind === 'p80') return shootingStarGear(gearHeight(spec));
   if (kind === 'me262' || kind === 'me262u4') return schwalbeGear(gearHeight(spec));
@@ -23513,7 +23538,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'he162') return salamanderGear(gearHeight(spec));
   if (kind === 'ar234') return blitzGear(gearHeight(spec));
   if (kind === 'canberra') return canberraGear(gearHeight(spec));
-  if (kind === 'il28') return beagleGear(gearHeight(spec));
+  if (kind === 'il28' || kind === 'il28ddr') return beagleGear(gearHeight(spec));
   if (kind === 'ar234c') return blitzCGear(gearHeight(spec));
   if (kind === 'b57b') return martinGear(gearHeight(spec));
   if (kind === 'b66') return destroyerGear();
@@ -23522,7 +23547,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'f9f') return pantherGear(gearHeight(spec));
   //
   // F-84F
-  if (kind === 'f84f') return streakGear(gearHeight(spec));
+  if (kind === 'f84f' || kind === 'f84fde') return streakGear(gearHeight(spec));
   //
   // A-4B
   if (kind === 'a4') return skyhawkGear(gearHeight(spec));
@@ -23711,7 +23736,7 @@ function smallParts(
   const c0 = canopies[0];
   // Kokpit iç boyası: RAF iç gri-yeşil, ABD iç yeşil (çinko kromat), Luftwaffe RLM 66, Sovyet gri, Japon ordusu haki, donanması
   // zeytin yeşili
-  const nat = nationOf(spec.origin);
+  const nat = COCKPIT_NATION[spec.model] ?? nationOf(spec.origin);
   const inner = nat === 'uk' ? 0x7a826c : nat === 'us' ? 0x66713f : nat === 'de' ? 0x3c3f41 : nat === 'su' ? 0x6e7270
     : nat === 'jp' ? (spec.model.startsWith('ki') ? 0x75694a : 0x666b42) : 0x55585a;
   for (const c0 of canopies.filter((c, i) => i === 0 || c.crew)) {
@@ -25085,7 +25110,7 @@ function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null;
   const liv = LIVERIES[kind] ?? FALLBACK_LIVERY;
   const nation = MODEL_NATION[kind] ?? nationOf(spec.origin);
   const under = new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
-  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' } };
+  return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' || nation === 'brd' } };
 }
 
 /** Bir askıdaki her mühimmatın konumu (çift askıda sıra sol-sağ dönüşümlü: bırakılınca dengeli eksilir). */

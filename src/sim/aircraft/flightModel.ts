@@ -114,7 +114,7 @@ export function groundAngle(spec: AircraftSpec): number {
  * kalktığı için gövdesi az döner; B-29, Tu-14, B-66 ve F-8'de sınır kuyruk (kuyruk pistten en az ~1,5° uzak kalır: tools/ucak/takim.mjs
  * --kuyruk). Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır.
  */
-const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8 };
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
 }
@@ -238,12 +238,13 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'spitfire1' || spec.id === 'spitfire5' || spec.id === 'spitfire9' || spec.id === 'spitfire14') return 1.77;
   // Çizimden: F-86 ve F-84 de kısa takımlı (karın yerden ~0,85 m)
   if (spec.id === 'f86f' || spec.id === 'f86f40') return 1.72;
+  if (spec.id === 'cl13') return 1.72;
   if (spec.id === 'f84g') return 1.62;
   if (spec.id === 'f80c') return 1.45;
   // ABD, 1949–1959 (2026-12-25): model ekseninden tekerlerin altına
   if (spec.id === 'f9f2') return 1.5;
   // F-84F: düz duruşta tekerlerin altı model ekseninin (hava girişinin ortası) 1,72 m altında
-  if (spec.id === 'f84f') return 1.72;
+  if (spec.id === 'f84f' || spec.id === 'f84fde') return 1.72;
   // A-4B: uzun bacaklı takım (gövde altı bomba yeri)
   if (spec.id === 'a4b') return 2.42;
   // F-104A: kısa takım; gövde ekseninden (WL 100) tekerlerin altına
@@ -269,7 +270,7 @@ export function gearHeight(spec: AircraftSpec): number {
   // Tu-14: çizimde gövde ekseni yerden 2,16 m (tekerlek 1150 mm)
   if (spec.id === 'tu14') return 2.16;
   if (spec.id === 'canberra') return 1.6;
-  if (spec.id === 'il28') return 2.48;
+  if (spec.id === 'il28' || spec.id === 'il28ddr') return 2.48;
   return spec.span > 25 ? 3.4 : spec.engines > 1 ? 2.6 : 1.9;
 }
 

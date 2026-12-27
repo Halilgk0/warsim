@@ -264,7 +264,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
   // Havadan havaya füzeler
-  missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b'], 'j2_ir'),
+  missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13'], 'j2_ir'),
   missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
   missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
   missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
@@ -411,6 +411,21 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
     ],
   },
+  // CL-13 Mk.6: F-86F'nin dört askısı, iç askının içinde iki Sidewinder rayı
+  cl13: {
+    maxLoad: 1600,
+    hardpoints: [
+      hp('m', 'Kanat altı (füze)', 'wing', 2, 1, 120, ['missile'], { at: 0.22 }),
+      W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.36 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 }),
+    ],
+    presets: [
+      { id: 'aim9', name: '2 × AIM-9B', place: [P('m', 'aim9b')] },
+      { id: 'aim9t', name: '2 × AIM-9B + iki dış tank', place: [P('m', 'aim9b'), P('w', 'tank450')] },
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank450')] },
+      { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },
+      { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
+    ],
+  },
   // F9F-2B: iç askılarda birer 1.000 lb, dışta üçer HVAR ya da küçük bomba (yakıt tankları kanat ucunda sabit)
   f9f2: {
     maxLoad: 1360, hardpoints: [W(454, ['bomb'], 1, { name: 'Kanat altı (iç)', at: 0.355 }), R(3, { at: 0.52 })],
@@ -428,6 +443,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
       { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
       { id: 'rk', name: '8 × HVAR + iki dış tank', place: [P('r', 'hvar', 4), P('w', 'tank890')] },
+    ],
+  },
+  // Batı Almanya'nın F-84F'i: aynı askılar (roket düğümü Almanya'nın ağacında yok)
+  f84fde: {
+    maxLoad: 2720,
+    hardpoints: [W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.37 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.72 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank890')] },
+      { id: 'fb4', name: '4 × 1000 lb', place: [P('w', 'lb1000'), P('o', 'lb1000')] },
     ],
   },
   // F-104A: kanat uçlarında birer Sidewinder rayı ya da 170 galonluk tank, kanat altında 195 galonluk tank (A hizmette bomba taşımadı)
@@ -816,6 +840,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   il28: {
+    maxLoad: 3000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 12, 3000, ['bomb'])],
+    presets: [
+      { id: 'fab250x12', name: '12 × FAB-250', place: [P('b', 'fab250', 12)] },
+      { id: 'fab500x4', name: '4 × FAB-500', place: [P('b', 'fab500', 4)] },
+      { id: 'fab100x12', name: '12 × FAB-100', place: [P('b', 'fab100', 12)] },
+    ],
+  },
+  // Doğu Almanya'nın Il-28'i: Sovyet uçağıyla aynı bölme
+  il28ddr: {
     maxLoad: 3000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 12, 3000, ['bomb'])],
     presets: [
       { id: 'fab250x12', name: '12 × FAB-250', place: [P('b', 'fab250', 12)] },
@@ -1253,6 +1286,14 @@ export interface LoadCheck {
   errors: string[];
 }
 
+/** Aynı mühimmatın düğümü ülkenin ağacında başkaysa (Almanya'nın lisansla yaptığı AIM-9B): menşe → { ortak düğüm: ülkenin düğümü }. */
+const ORIGIN_REQ: Record<string, Record<string, string>> = { Almanya: { j2_ir: 'de_aim9b' } };
+/** Mühimmatın bu uçakta istediği araştırma düğümleri. */
+export function storeReqs(spec: AircraftSpec, s: StoreDef): string[] {
+  const own = ORIGIN_REQ[spec.origin];
+  return (s.requires ?? []).map((r) => own?.[r] ?? r);
+}
+
 /** Yerleşimi doğrula: askı sınırları, azami yük, araştırma. */
 export function checkPlacement(spec: AircraftSpec, place: Placement[], has: (id?: string) => boolean): LoadCheck {
   const errors: string[] = [];
@@ -1276,7 +1317,7 @@ export function checkPlacement(spec: AircraftSpec, place: Placement[], has: (id?
       if (h.heavyCap && s.mass * p.n <= h.heavyCap) missing.add('w_heavybomb');
       else errors.push(`${h.name}: ${L('askı başına en fazla', 'at most per pylon:')} ${capOf(h, has)} kg`);
     }
-    for (const r of s.requires ?? []) if (!has(r)) missing.add(r);
+    for (const r of storeReqs(spec, s)) if (!has(r)) missing.add(r);
     kg += s.mass * p.n * pylonsOf(h, p);
   }
   if (kg > spec.maxLoad) errors.push(`${L('Azami yük aşıldı', 'Maximum load exceeded')} (${Math.round(kg)} / ${spec.maxLoad} kg)`);
@@ -1306,7 +1347,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
     const total = p.n * pylonsOf(h, p);
     mass += s.mass * total;
     if (h.kind !== 'bay') drag += s.drag * total;
-    for (const r of s.requires ?? []) reqs.add(r);
+    for (const r of storeReqs(spec, s)) reqs.add(r);
     if (h.heavyCap && s.mass * p.n > h.cap) reqs.add('w_heavybomb');
     if (s.kind === 'bomb') {
       bombCount += total;

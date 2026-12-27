@@ -193,6 +193,9 @@ export const LIVERIES: Record<string, Livery> = {
   f9f: gloss(0x2c3e4d),
   // F-84F: hava kuvvetlerinin 1960'lardaki açık gri boyası (FS 16473); silah levhaları ve hava girişi dudağı dokuda çıplak metal
   f84f: gloss(0xb3b9b2),
+  // Batı Almanya'nın F-84F'i ve Sabre Mk.6'sı: çıplak metal; süslemeler Blender boyasında
+  f84fde: metal(),
+  cl13: metal(),
   // A-4B: donanmanın 1955 düzeni, üstte açık martı grisi (FS 36440), altta beyaz
   a4: { top: [0xb9b4a5], under: 0xdddacf, finish: 'gloss' },
   // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
@@ -243,6 +246,7 @@ export const LIVERIES: Record<string, Livery> = {
   // Doğu Almanya'nın MiG-15bis'i (1956–): çıplak metal
   mig15ddr: metal(),
   il28: metal(),
+  il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
   tu14: metal(),
   b66: metal(),
@@ -301,10 +305,10 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
@@ -315,6 +319,9 @@ export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, j
 export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 'ukd', attacker: 'ukn', hornet: 'ukd', b17: 'us42', seafury: 'ukn', f9f: 'us47n', f84f: 'us47', a4: 'us47', f100: 'us47', f8u: 'us47' };
 
 MODEL_NATION.f104 = 'us47';
+// Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
+// yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada).
+Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd' } satisfies Record<string, Nation>);
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
     case 'Birleşik Krallık': return 'uk';

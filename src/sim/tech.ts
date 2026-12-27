@@ -382,6 +382,13 @@ export const TECH: TechNode[] = [
     ac('a4b', 'taarruz', 7, 360, ['j_axial', 'j_swept']),
     ac('f8u2', 'hafif', 7, 420, ['j2_ab', 'j2_arearule']),
   ]),
+  // Almanya'nın 1950'ler jetleri (2026-12-27). Doğu'nun Il-28'i bombardıman şeridinde Ar 234 C-3'ün ardından; Batı'nın yolu F-84F → Sabre Mk.6
+  // (PATH_PARENT), Doğu'nunki MiG-15 (kural). Sabre'ın füzesi nationTech.ts'te (de_aim9b)
+  ...fresh([
+    ac('il28ddr', 'bombardiman', 6, 320, ['j_nene']),
+    ac('f84fde', 'agir', 6, 320, ['j_axial', 'j_swept']),
+    ac('cl13', 'enerji', 6, 360, ['j_axial', 'j_swept']),
+  ]),
   ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
   ac('f22a', 'hafif', 8, 0, ['future'], { future: true }),
   ac('mig21', 'enerji', 8, 0, ['future'], { future: true }),
@@ -572,6 +579,8 @@ export const PATH_PARENT: Record<string, string> = {
   // Panther araya girince F-86F'nin öncülü değişmesin; donanma ve hava kuvvetleri kendi soyunda ilerler (2026-12-25)
   ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_ad4', ac_f8u2: 'ac_f9f2',
   ac_f104a: 'ac_f100d',
+  // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
+  ac_cl13: 'ac_f84fde',
 };
 
 function nationPaths(list: TechNode[]): void {

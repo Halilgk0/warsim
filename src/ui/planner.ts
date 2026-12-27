@@ -13,7 +13,7 @@ import type { Game } from '../game';
 import type { Airbase } from '../sim/structures/airbase';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
 import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type MissileDef, type Placement } from '../sim/aircraft/specs';
-import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, pylonsOf, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
+import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, pylonsOf, storeReqs, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import {
   MISSION_DESCS, MISSION_FIELDS, MISSION_ICONS, MISSION_NAMES, MISSION_ROLES, TASK_SPLIT, defaultFormation, defaultLoadout, defaultPlan, filletPath,
   missionFits, speedFor, targetKind, type FlightTask, type MissionPlan, type MissionType,
@@ -1238,7 +1238,7 @@ export class Planner {
         <div class="hp-opts">
           <button class="hp-opt ${store ? '' : 'active'}" data-act="${k}hpset" ${data} data-v=""><b>${L('Boş', 'Empty')}</b><small>${L('askı boş', 'nothing fitted')}</small></button>
           ${opts.map((st) => {
-            const locked = (st.requires ?? []).filter((r) => !this.has(r));
+            const locked = storeReqs(spec, st).filter((r) => !this.has(r));
             const fitN = Math.max(1, Math.min(h.maxN, Math.floor(cap / st.mass)));
             return `<button class="hp-opt ${cur?.store === st.id ? 'active' : ''}" data-act="${k}hpset" ${data} data-v="${st.id}" ${locked.length || st.mass > cap ? 'disabled' : ''}>
               <span class="licons">${icon(st)}</span><b>${esc(st.name)}</b>

@@ -7,6 +7,8 @@ export const NAME_EN: Record<string, string> = {
   a6m2: 'Mitsubishi A6M2 Zero (Model 21)',
   a6m5: 'Mitsubishi A6M5 Zero (Model 52)',
   mig15ddr: 'Mikoyan-Gurevich MiG-15bis (East Germany)',
+  il28ddr: 'Ilyushin Il-28 (East Germany)',
+  f84fde: 'Republic F-84F Thunderstreak (West Germany)',
 };
 
 export const ORIGIN_EN: Record<string, string> = {
@@ -104,6 +106,9 @@ export const DESC_EN: Record<string, string> = {
   p40e: 'A sturdy fighter, fast in a dive and well armed, but its Allison engine is weak up high. Six 12.7 mm guns; a fighter-bomber everywhere from North Africa to the Pacific.',
   pe2: 'A fast twin-engine dive bomber: it dives at 70° with air brakes and is as fast as a fighter. The Red Army\'s most produced bomber; weak defensive armament.',
   mig15ddr: 'The first jet fighter of the East German air force (LSK): the MiG-15bis supplied by the Soviet Union. Light, with a tremendous climb; its 37 mm and two 23 mm cannons were built for bombers, and handling gets hard near the speed of sound. It wears the black-red-gold rhombus without an emblem used from 1956 to 1959.',
+  cl13: 'The last and most powerful of the Canadian-built Sabres: its Orenda 14 pushes about a quarter harder than the F-86F’s engine, and leading-edge slats keep the wing flying in tight turns. Six machine guns and, once researched, two Sidewinders under the wings. West Germany bought 225.',
+  f84fde: 'The first fighter-bomber jet of West Germany’s new air force, which flew 450 Thunderstreaks. Six machine guns and up to 2,700 kg under the wings: very fast down low and in a dive, but its weight means wide turns and a long take-off run.',
+  il28ddr: 'East Germany’s Il-28: a three-seat jet bomber with a straight wing and a swept tail. Two 23 mm cannon in the tail turret, two fixed 23 mm in the nose and up to 3 tonnes of bombs. Its real work was different: the first two flight-tested an East German jet engine, and the army’s towed targets for gunnery practice.',
   mig9: 'MiG’s first jet fighter: it flew in 1946 on the same day as the Yak-15, and 610 were built. Its two RD-20 engines sit side by side in the lower fuselage; the nose carries one 37 mm and two 23 mm cannons. It is fast, but its engines are slow to spool up.',
   su9: 'Sukhoi’s first jet fighter: a twin-engined prototype that flew in 1946; it was built only as a test aircraft and never entered production. It resembles the Me 262 but has a straight wing. It carries one 37 mm and two 23 mm cannons in the nose; its RD-10 engines are slow to spool up.',
   la5fn: 'A Soviet fighter born when a powerful radial was fitted to the LaGG-3’s wooden airframe: fast down low, quick to climb and sturdy in a dive. It has two 20 mm ShVAK cannon in the cowling.',

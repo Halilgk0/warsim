@@ -480,15 +480,15 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
     },
     j_nene: {
       name: L('Klimov VK-1 (Doğu Almanya)', 'Klimov VK-1 (East Germany)'),
-      desc: L('Nene’den türetilen Sovyet VK-1: Doğu Almanya’nın MiG-15’lerinin motoru.', 'The Soviet VK-1, derived from the Nene: the engine of East Germany’s MiG-15s.'),
+      desc: L('Nene’den türetilen Sovyet VK-1: Doğu Almanya’nın MiG-15 ve Il-28’lerinin motoru.', 'The Soviet VK-1, derived from the Nene: the engine of East Germany’s MiG-15s and Il-28s.'),
       effect: L('VK-1 +%5 itki', 'VK-1 +5% thrust'),
       fx: { apply: jetT(1.05), applies: jetEng(/VK-1/) },
     },
     j_swept: {
       name: L('Ok kanat (Busemann)', 'Swept wing (Busemann)'),
-      desc: L('Adolf Busemann’ın 1935 Volta kongresinde sunduğu ok kanat kuramı; Alman savaş araştırmaları savaştan sonra MiG-15’e de yol açtı.',
-        'The swept-wing theory Adolf Busemann presented at the 1935 Volta conference; German wartime research later fed into the MiG-15 too.'),
-      effect: L('MiG-15 (Doğu Almanya)', 'MiG-15 (East Germany)'),
+      desc: L('Adolf Busemann’ın 1935 Volta kongresinde sunduğu ok kanat kuramı; Alman savaş araştırmaları savaştan sonra MiG-15’e ve Sabre’a da yol açtı.',
+        'The swept-wing theory Adolf Busemann presented at the 1935 Volta conference; German wartime research later fed into the MiG-15 and the Sabre too.'),
+      effect: L('MiG-15, F-84F ve Sabre', 'MiG-15, F-84F and Sabre'),
     },
     j_eject: {
       name: L('Heinkel fırlatma koltuğu', 'Heinkel ejection seat'),
@@ -908,6 +908,15 @@ export const NATION_NODES: NationNode[] = [
       'Nitrous oxide is sprayed into the supercharger so the engine gets extra oxygen at height (Bf 109 G-6/U2, Ju 88 S). Raises the rated altitude of Daimler-Benz engines further.'),
     effect: L('Daimler-Benz: +500 m kritik irtifa', 'Daimler-Benz: +500 m rated altitude'),
     fx: { apply: critAdd(500), applies: and(DB, single) },
+  }),
+  // Sabre Mk.6'nın füzesi (2026-12-27): NATO'nun AIM-9B'si Almanya'da lisansla yapıldı (en ve de wikipedia, AIM-9 Sidewinder)
+  node({
+    id: 'de_aim9b', nation: 'de', era: 4, cat: 'silah', time: 300, requires: ['w_30mm', 'j_swept'],
+    name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
+    desc: L('Isı güdümlü Sidewinder’ın Avrupa üretimi: Bodenseewerk, NATO ülkeleri için binlercesini Bodensee kıyısında lisansla yaptı. Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
+      'The heat-seeking Sidewinder as built in Europe: Bodenseewerk made thousands of them under licence on the shore of Lake Constance for the NATO countries. Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
+    effect: L('AIM-9B: Sabre Mk.6', 'AIM-9B: Sabre Mk.6'),
+    fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
   }),
   node({
     id: 'su_mikulin', nation: 'su', era: 1, cat: 'motor', time: 110, requires: ['m_vp_prop'],
