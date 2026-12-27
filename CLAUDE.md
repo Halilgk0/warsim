@@ -767,14 +767,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Huzmeler (`shafts.ts`): ekranın en çok 300 satırlık küçük kopyasında 36 adım, bulut gölgesinin haritasından. Sonuç çevresinden
       farktır (ortalaması sıfıra yakın): açık gökte ve uzakta perde gibi pus eklemez. Bulut aralığı tül gibi ince bulutla bölünür
       (yoksa havada yalnız koyu sütunlar kalıyordu). Güneşe bakınca yelpaze, yukarıdan bakınca yere inen şerit; kameranın dibindeki
-      4 km ve alçak güneşte yukarıdan bakış sayılmaz (ekranı boz perde kaplıyordu). Gücü dakikalar içinde artıp azalır
-      (`shaftStrength`). `clouds.ts`'i içe aktarmaz (döngüsel): `cloudU` `Bloom` ile verilir.
+      4 km ve alçak güneşte yukarıdan bakış sayılmaz (ekranı boz perde kaplıyordu). Yarıklar 0,5–2 km (`GAP`): dar olunca uzağa
+      bakan ışın onlarcasını kesip huzmeleri siliyordu. Gücü dakikalar içinde 1,8 ile 5,8 arasında gidip gelir (`shaftStrength`):
+      ara ara belirgin, çoğu zaman hafif. Denerken gücü `shaftStrength` ezilerek en yüksek anında bak. `clouds.ts`'i içe aktarmaz (döngüsel): `cloudU` `Bloom` ile verilir.
     - Sabah pusu (`mist.ts`): harita başına 256² doku (vadi tabanı, yoğunluk, desen); 3.00–8.24 arası, akşam ve gece hafif. Bütün
       sisli malzemelerde (`atmosphere.ts` `atmoMistAmount`), en çok dörtte üç örter, kamera uzaklaşınca azalır. Hangar sahneleri aynı
       malzemeleri çizdiği için yalnız oyun karesinde açılır (`show`).
     - Alçak güneş (`atmosphere.ts` `KEYS` 6° ve 15°): sabah ve akşam zemin daha aydınlık. Ağaç taçlarında `softSun`: dik yüz ufuktaki
       güneşte fosforlu yeşil parlıyordu.
     - Maliyet (masaüstü kartı, 1920×1080): Sade +0,25 ms, Tam +0,2 ms daha.
+  - **Rüzgâr** (2026-12-27, `groundMaterial.ts` `gWind`; `QUALITY.life` 2: Yüksek ve Ultra): yazın çayır ve ekinde esintiyle yürüyen
+    açık dalgalar, kışın karın üstünde akan ince kar tülleri. Kum ve sürülmüş tarlada yok; 5 m'lik pikselden uzakta söner.
   - **Canlılık** (2026-12-27; `QUALITY.life` 0 / 1 / 2): `birds.ts` kuşlar (tarlada karga, kıyıda martı, kanyonda kartal, kaz katarı,
     belediyede güvercin; patlama ve alçak uçak ürkütür; "Ağaç, kaya ve yerleşimler" kapalıysa yok), `hearth.ts` baca dumanı ("Duman ve
     patlamalar" kapalıysa yok; yeni ev modelinin bacası kendiliğinden tüter), gece göğü (`DOME_FS`: Samanyolu, ay, kayan yıldız; kış

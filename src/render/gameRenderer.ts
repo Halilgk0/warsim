@@ -920,12 +920,12 @@ export class GameRenderer {
 
   /**
    * Işık huzmelerinin gücü: güneş ufuktan biraz yükselince belirir, öğlede yarıya iner; kar yağarken ve uzaktan bakınca
-   * söner. Hep aynı durmasın: havanın pusu gibi dakikalar içinde güçlenip zayıflar.
+   * söner. Hep aynı durmasın: havanın pusu gibi dakikalar içinde güçlenip zayıflar (ara ara belirgin, çoğu zaman hafif).
    */
   private shaftStrength(time: number): number {
     const y = this.atmosphere.sunDir.y;
     const beat = 0.5 + 0.28 * Math.sin(time / 211) + 0.22 * Math.sin(time / 83 + 1.7);
-    return 3.4 * smoothstep(0.01, 0.12, y) * (1 - 0.45 * smoothstep(0.55, 0.93, y)) * (1 - this.atmosphere.overcast) * this.clouds.shown * (0.35 + 0.65 * beat);
+    return 4 * smoothstep(0.01, 0.12, y) * (1 - 0.45 * smoothstep(0.55, 0.93, y)) * (1 - this.atmosphere.overcast) * this.clouds.shown * (0.45 + smoothstep(0.35, 0.85, beat));
   }
 
   /**

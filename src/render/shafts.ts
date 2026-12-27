@@ -16,6 +16,9 @@ import * as THREE from 'three';
 const TOP = 1950;
 /** Bakış ışını katın içinde en çok bu kadar yürünür (m). */
 const REACH = 24000;
+/** İnce bulutun yarık karosu (m): yarıklar 0,5–2 km (içleri ikinci, dar örnekle bölünür). Yalnız dar olsalar uzağa bakan ışın onlarcasını
+ *  keser, huzmeler birbirini siler. */
+const GAP = 19000;
 /** Yürüyüşün adım sayısı. */
 const STEPS = 36;
 /** Küçük hedefin en çok satırı (ekran yüksekliği bölünür). */
@@ -47,14 +50,14 @@ export const RAYS_FS = /* glsl */ `
   }
   /**
    * O noktaya inen ışığın çevresinden farkı: artı huzme, eksi gölge. Bulutların arasındaki açıklık tül gibi ince bulutla da
-   * bölünür (gaps: 150–600 m'lik yarıklar): yalnız kümülüslerin gölgesiyle havada koyu sütunlar kalıyor, parlak huzme çıkmıyordu.
+   * bölünür (gaps: 0,5–2 km'lik yarıklar): yalnız kümülüslerin gölgesiyle havada koyu sütunlar kalıyor, parlak huzme çıkmıyordu.
    * Ortalaması sıfıra yakın: açık gökte ve uzun yolda perde gibi pus eklenmez.
    */
   float beam( vec2 q ) {
     vec2 cp = q * cloudShadow.z + 0.5;
     float cover = textureLod( cloudMap, cp, 0.6 ).r;
     float around = textureLod( cloudMap, cp, 4.6 ).r;
-    float gap = smoothstep( 0.5, 0.78, textureLod( gaps, q * ${(1 / 7000).toFixed(8)}, 0.0 ).r );
+    float gap = smoothstep( 0.5, 0.76, textureLod( gaps, q * ${(1 / GAP).toFixed(8)}, 0.0 ).r * 0.58 + textureLod( gaps, q.yx * ${(1 / 6400).toFixed(8)} + 0.3, 0.0 ).r * 0.42 );
     float lit = ( 1.0 - smoothstep( 0.05, 0.5, cover ) ) * ( 0.12 + 0.88 * gap );
     return ( lit - 0.27 * ( 1.0 - around ) ) * smoothstep( 0.03, 0.2, around );
   }
@@ -89,7 +92,8 @@ export const RAYS_FS = /* glsl */ `
       // Güneşe doğru bakınca pus çok daha parlak (ileri saçılma); yandan ve yukarıdan bakınca da görünür kalır. Güneş ufka
       // yakınken yukarıdan bakışta söner: neredeyse yatay huzme yerde uzun kahverengi bir şerit gibi duruyordu
       float c = max( dot( rd, sun ), 0.0 );
-      ray *= mix( 0.5, 1.3, smoothstep( 0.12, 0.6, - rd.y ) ) * smoothstep( 0.1, 0.34, sun.y ) + mix( 2.2, 6.0, smoothstep( -0.1, 0.04, rd.y ) ) * c * c * c;
+      float high = smoothstep( 0.2, 0.6, sun.y );
+      ray *= mix( 0.5, 1.3, smoothstep( 0.12, 0.6, - rd.y ) ) * smoothstep( 0.1, 0.34, sun.y ) + mix( mix( 1.3, 3.2, high ), 7.0, smoothstep( -0.14, 0.04, rd.y ) ) * mix( c * c * c, c * c, high );
       ray /= 1.0 + 1.6 * abs( ray );
     }
     // Huzmenin yerdeki ucu: zemin orada biraz daha aydınlık, aralarda biraz koyu (gökte yok)
