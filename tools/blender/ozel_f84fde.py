@@ -330,7 +330,7 @@ if ADIM == 'son':
 
     # ---- Boyalar: zeytin yeşili burun üstü, siyah sırt levhaları, krem kuyruk başlığı, kırmızı işaretler
     KIRMIZI, BEYAZ, SARI, KREM, YAZI = lin(0xB42625), lin(0xDEDBD0), lin(0xD1A42A), lin(0xD6D3C4), lin(0x2D2924)
-    ZEYTIN, SIYAH = lin(0x71674F), lin(0x34322F)
+    ZEYTIN, SIYAH = lin(0x777053), lin(0x34322F)
     MATB = np.zeros(N_, np.float32)  # mat boya (zeytin yeşili)
 
     def bb(a_, j, m, renk, mix=1.0):
@@ -360,7 +360,7 @@ if ADIM == 'son':
     hw_ = np.interp(Z, [3.4, 3.5, 3.75, 4.05, 4.4, 4.8, 5.1, 5.3, 5.45, 5.52], [0.324, 0.314, 0.294, 0.272, 0.244, 0.206, 0.177, 0.157, 0.143, 0.136])
     zey = np.maximum(orta(A - hw_ - 0.004 * (n_in - 0.5)) * orta(3.42 - Z) * (NY > 0.1) * (Y > 0.3) * gov, sekil_m('G', ('c', [(3.47, 0.72), (3.47, 0.654), (3.0, 0.664), (2.68, 0.688), (3.0, 0.7), (3.41, 0.712)]))) * ~dud_ic
     sur_ = fbm(X * 46, Y * 46, Z * 6 + 3, 3).astype(np.float32)  # sürtünme: boyuna ince izler
-    asz = 0.4 * np.clip((sur_ - 0.69) / 0.05, 0, 1) * np.clip((n_or - 0.44) / 0.12, 0, 1) * np.clip(0.35 + 0.8 * np.clip((Z - 4.6) / 0.8, 0, 1) + 0.9 * np.clip(1 - np.abs(A - hw_ + 0.02) / 0.03, 0, 1), 0, 1)
+    asz = 0.13 * np.clip((sur_ - 0.69) / 0.05, 0, 1) * np.clip((n_or - 0.44) / 0.12, 0, 1) * np.clip(0.35 + 0.8 * np.clip((Z - 4.6) / 0.8, 0, 1) + 0.9 * np.clip(1 - np.abs(A - hw_ + 0.02) / 0.03, 0, 1), 0, 1)
     boyali(zey * (1 - 0.75 * asz), ZEYTIN * (1 + 0.20 * (sur_ - 0.5) + 0.12 * (n_bu - 0.5) + 0.10 * np.clip((Z - 4.2) / 1.2, 0, 1))[:, None])
     MATB = np.maximum(MATB, zey * (1 - asz))
     # Sırttaki anten levhaları: yarı parlak siyah, kenarları ve sırtı açılmış
@@ -389,11 +389,17 @@ if ADIM == 'son':
     # Ön kenarı ayakla ve spoylerle aşınmış
     d_fl = Z - np.interp(A, [0.9, 1.457], [-0.18, -0.54])
     boyali(fl_ * (1 - np.clip((n_to + 0.5 * n_or - 0.95 - 0.35 * np.clip(-d_fl / 0.05, 0, 1)) / 0.05, 0, 1)), kir)
+    # Flap dibindeki levhada birkaç ince, kesik çizik
+    for p0_, p1_, k_ in (((-1.20, 1.01), (-1.525, 1.227), 0.6), ((-1.50, 1.245), (-1.55, 1.205), 0.5), ((-1.3625, 1.022), (-1.481, 0.985), 0.45), ((-1.3625, 1.195), (-1.725, 1.332), 0.4)):
+        for ad_ in sf_yuz('WU'):
+            j, d, _, ic_ = F[ad_].dogru(p0_, p1_, pay=0.03)
+            i_ = F[ad_].i[j]
+            bas(F[ad_], j, orta(np.abs(d) - 0.0024) * ic_ * np.clip((n_to[i_] - 0.36) / 0.16, 0, 1) * k_, lin(0xA9A49D))
     serit('G', [(0.8, 1.35), (0.8, 0.088)], 0.05, KIRMIZI, 0.97)
     serit('G', [(-1.4, 0.59), (-1.4, -0.12)], 0.05, KIRMIZI, 0.97)
     # Spoylerin menteşesi: deliklerin önünde açık renkli, boncuk boncuk
     d_sp = Z - np.interp(A, [p_[1] for p_ in SF_SPO], [p_[0] for p_ in SF_SPO])
-    boya(orta(np.abs(d_sp + 0.042) * 0.84 - 0.0055) * kanU * orta(A - 2.62) * orta(0.90 - A) * (0.30 + 0.45 * np.clip(np.cos(2 * np.pi * A * 1.19 / 0.034), 0, 1)) * (1 - 0.8 * BOY), lin(0xCFC8B8)[None])
+    boya(orta(np.abs(d_sp + 0.042) * 0.84 - 0.0055) * kanU * orta(A - 2.62) * orta(0.90 - A) * (0.20 + 0.45 * np.clip(np.cos(2 * np.pi * A * 1.19 / 0.034), 0, 1)) * (1 - 0.8 * BOY), lin(0xBDB3A0)[None])
     # Sarı çerçeveli bakım kapakları
     for yz_, sk_ in SF_SARI:
         cerceve(yz_, sk_, 0.023, SARI, 0.96, -0.009)
@@ -702,8 +708,8 @@ if ADIM == 'son':
     col = tasir(np.clip(K, 0, 1), lin(0xB5B3AD))
     cov2[...] = True
     # ---- Parlaklık: cila levhadan levhaya ve bulut bulut değişir; kir ve mat boya söndürür (kullanıcı: "ayna gibi" olmasın)
-    g1 = 0.67 + 0.16 * (hr_ - 0.5) + 0.18 * b1 + 0.11 * b2 + 0.08 * cz
-    g1 = np.where(kuy, 0.52 + 0.10 * (hr_ - 0.5) + 0.14 * b1 + 0.10 * b2 + 0.10 * iz, np.where(dik, 0.55 + 0.10 * (hr_ - 0.5) + 0.14 * b1 + 0.10 * b2, g1))
+    g1 = 0.68 + 0.16 * (hr_ - 0.5) + 0.18 * b1 + 0.11 * b2 + 0.08 * cz
+    g1 = np.where(kuy, 0.555 + 0.10 * (hr_ - 0.5) + 0.14 * b1 + 0.10 * b2 + 0.10 * iz, np.where(dik, 0.58 + 0.10 * (hr_ - 0.5) + 0.14 * b1 + 0.10 * b2, g1))
     g1 = np.where(kapak, 0.42 + 0.14 * b1 + 0.12 * b2, g1)
     g1 = g1 * (1 - is_) + (0.58 + 0.2 * b1 + 0.2 * (ban_ - 0.45)) * is_
     g1 = g1 * (1 - 0.40 * KIR1)
