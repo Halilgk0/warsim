@@ -21,7 +21,7 @@ import { CameraRig } from './camera';
 import { TerrainView, setRockDetail, waterU } from './terrain';
 import { AutoResolution } from './autoRes';
 import { StructureRings, StructureView, parkedLooks, placeKeyOf, viewRadius } from './structures';
-import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, type AircraftModel, type WreckPart } from './models';
+import { WRECK_PARTS, aircraftMaterials, attachStores, buildAircraftModel, buildStoreMeshes, fractureModel, groundLift, modelBuilt, parkedParts, propU, requestSkin, setTextureUploader, tearStores, type AircraftModel, type WreckPart } from './models';
 import { Wrecks } from './wreck';
 import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
@@ -2389,15 +2389,17 @@ export class GameRenderer {
       return e.vel.clone().multiplyScalar(0.85).addScaledVector(dir, out).add(new THREE.Vector3(r(), r(), r()).multiplyScalar(4));
     };
     const spinOf = (part: WreckPart, k: number) => new THREE.Vector3(r(), r(), r()).normalize().multiplyScalar((part === 'body' ? 0.5 + Math.random() : 1.5 + 2.5 * Math.random()) * k);
+    // Yükler ve uç tankları bağlı oldukları parçayla gider (gövdedekiler infilakta en son, kalanlar olarak)
+    const load = (part: WreckPart) => (v ? tearStores(v.stores, part, fr.root) : []);
     if (e.mode === 'explode') {
-      for (const part of WRECK_PARTS) {
-        this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 6 + Math.random() * 12), spinOf(part, 1), part === 'body' ? 6 + Math.random() * 6 : 2 + Math.random() * 5);
+      for (const part of [...WRECK_PARTS].sort((a, b) => (a === 'body' ? 1 : 0) - (b === 'body' ? 1 : 0))) {
+        this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 6 + Math.random() * 12), spinOf(part, 1), part === 'body' ? 6 + Math.random() * 6 : 2 + Math.random() * 5, load(part));
       }
       return;
     }
     const part: WreckPart = e.mode === 'tail' ? 'tail' : e.side > 0 ? 'wingL' : 'wingR';
     if (v) this.breakView(v, part);
-    this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 3 + Math.random() * 4), spinOf(part, 1.3), e.fire ? 4 + Math.random() * 4 : 0);
+    this.wrecks.spawn(e.model, detail, part, pos, quat, scale, kick(part, 3 + Math.random() * 4), spinOf(part, 1.3), e.fire ? 4 + Math.random() * 4 : 0, load(part));
   }
 
   /** Uçağın görüntüsünden bir parçayı çıkar: ana ağlar parçalara bölünür (ilk kırılmada), kopan parça ve eklemleri gizlenir. */
@@ -2449,7 +2451,7 @@ export class GameRenderer {
     const gone = new Set<THREE.Object3D>();
     for (const [name, part] of Object.entries(fr.jointPart)) {
       const j = m.joints[name];
-      if (part === lost && j) {
+      if (j && (part === lost || part === 'split')) {
         j.visible = false;
         gone.add(j);
       }

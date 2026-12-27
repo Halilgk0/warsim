@@ -649,7 +649,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       kumanda kaybında bazen kuyruk). Uçağın kendi modeli `models.ts` `fractureModel` ile dört parçaya bölünür (gövde,
       kuyruk: boyun arka %30'u, sol ve sağ kanat motorlarıyla; üçgen ağırlık merkezine göre, köşe öznitelikleri paylaşılır:
       Blender dokulu model kendi boyasıyla kırılır). Kanadı ya da kuyruğu kopan uçağın görüntüsü parçalara bölünür, kopan parça
-      ve eklemleri gizlenir (`gameRenderer.ts` `breakView`). Düşen parçalar `wreck.ts`: ağırlık merkezi çevresinde döner,
+      ve eklemleri gizlenir (`gameRenderer.ts` `breakView`). Eklem, menteşesinin değil üçgenlerinin çoğunun düştüğü parçaya aittir;
+      iki kanada birden yayılan eklem (kanat ucu tankları) ikiye bölünür (`jointPart` 'split'). Kopan kanat flabını, ucundaki tankı,
+      askısını ve bombasını da götürür (`tearStores`, `WreckView.spawn` `extra`; 2026-12-25'e dek bunlar havada asılı kalıyordu).
+      Düşen parçalar `wreck.ts`: ağırlık merkezi çevresinde döner,
       parçaya göre hava direnci (gövde ~100 m/sn, kanat yaprak gibi), yanarken alev ve duman, yere çarpınca patlama ya da toz.
     - Duman ve alev gerçek yerinden (`gameRenderer.ts` `damageSmoke`): motor yangını ve hasarlı motor kendi egzozundan
       (`emitters`, motor başına), depo yangını ve sızıntı kanat kökünden.

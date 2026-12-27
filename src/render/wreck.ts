@@ -42,15 +42,15 @@ export class Wrecks {
   private list: Wreck[] = [];
 
   clear(): void {
-    for (const w of this.list) this.group.remove(w.outer);
-    this.list.length = 0;
+    while (this.list.length) this.drop(0);
   }
 
   /**
    * Parçayı uçağın o anki yerinde ve yönünde çıkar. pos/quat: uçağın çizilen konumu ve yönü; scale: modelin o anki
-   * büyütmesi (uzaktan bakışta modeller büyütülür); vel ve spin dünya ekseninde.
+   * büyütmesi (uzaktan bakışta modeller büyütülür); vel ve spin dünya ekseninde. extra: parçayla giden yükler (models.ts
+   * tearStores; model ekseninde).
    */
-  spawn(kind: string, detail: number, part: WreckPart, pos: THREE.Vector3, quat: THREE.Quaternion, scale: number, vel: THREE.Vector3, spin: THREE.Vector3, burn: number): void {
+  spawn(kind: string, detail: number, part: WreckPart, pos: THREE.Vector3, quat: THREE.Quaternion, scale: number, vel: THREE.Vector3, spin: THREE.Vector3, burn: number, extra: THREE.Object3D[] = []): void {
     const piece = fractureModel(kind, detail).parts[part];
     if (!piece) return;
     if (this.list.length >= MAX) this.drop(0);
@@ -58,6 +58,7 @@ export class Wrecks {
     const inner = new THREE.Group();
     inner.position.copy(piece.center).negate();
     for (const m of piece.meshes) inner.add(new THREE.Mesh(m.geo, m.mat));
+    for (const o of extra) inner.add(o);
     outer.add(inner);
     outer.position.copy(piece.center).multiplyScalar(scale).applyQuaternion(quat).add(pos);
     outer.quaternion.copy(quat);
@@ -67,7 +68,11 @@ export class Wrecks {
   }
 
   private drop(i: number): void {
-    this.group.remove(this.list[i].outer);
+    const { outer } = this.list[i];
+    this.group.remove(outer);
+    outer.traverse((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    });
     this.list.splice(i, 1);
   }
 
