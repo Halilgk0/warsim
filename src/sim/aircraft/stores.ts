@@ -411,12 +411,12 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb4', name: '2 × 1000 lb + 2 × 500 lb', place: [P('w', 'lb1000'), P('o', 'lb500')] },
     ],
   },
-  // CL-13 Mk.6: F-86F'nin dört askısı, iç askının içinde iki Sidewinder rayı
+  // CL-13 Mk.6: F-86F'nin dört askısı; takımla iç askı arasında iki kısa Sidewinder rayı (füzenin burnu hücum kenarının önünde)
   cl13: {
     maxLoad: 1600,
     hardpoints: [
-      hp('m', 'Kanat altı (füze)', 'wing', 2, 1, 120, ['missile'], { at: 0.22 }),
-      W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.36 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 }),
+      hp('m', 'Kanat altı (füze)', 'wing', 2, 1, 120, ['missile'], { at: 0.304, spots: [[-1.72, -0.97, 1.35], [1.72, -0.97, 1.35]] }),
+      W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.4 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.57 }),
     ],
     presets: [
       { id: 'aim9', name: '2 × AIM-9B', place: [P('m', 'aim9b')] },
