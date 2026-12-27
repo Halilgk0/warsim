@@ -2367,9 +2367,9 @@ const DEFS: AircraftDef[] = [
     // Doğu Almanya'nın Il-28'i: 10–13 uçak. İlk ikisi (1958 baharı ve 1959) "152" yolcu uçağının Pirna 014 motorunun uçan deneme tezgâhıydı,
     // sonra ordunun ötekileriyle birlikte 1982'ye dek hedef çekti; hiçbiri bomba atmadı (Wikipedia; de.wikipedia "Iljuschin Il-28"). Uçak
     // Sovyet Il-28'iyle aynı, farkı arma: 1959'dan sonraki amblemli baklava (liveries.ts MODEL_NATION).
-    id: 'il28ddr', name: 'Ilyushin Il-28 (Doğu Almanya)', abbr: 'Il-28 DDR', origin: 'Almanya', year: 1958,
+    id: 'il28ddr', name: 'Ilyushin Il-28 (Doğu Almanya)', abbr: 'Il-28 DDR', origin: 'Almanya', year: 1959,
     generation: 'J1', role: 'bomber', model: 'il28ddr', family: 'su',
-    description: 'Doğu Almanya’nın Il-28’i: düz kanatlı, ok kuyruklu, üç kişilik jet bombardıman. Kuyruk taretinde iki 23 mm top, burunda iki sabit 23 mm, 3 tona kadar bomba. Gerçekte işi başkaydı: ilk ikisi Doğu Alman yapımı bir jet motorunu havada denedi, ordununkiler topçu talimlerinde hedef çekti.',
+    description: 'Doğu Almanya’nın Il-28’i: düz kanatlı, ok kuyruklu, üç kişilik jet bombardıman. Kuyruk taretinde iki 23 mm top, burunda iki sabit 23 mm, 3 tona kadar bomba. Gerçekte işi başkaydı: ikisi Doğu Alman yapımı bir jet motorunu havada denedi, ordununkiler atış talimlerinde hedef çekti.',
     hp: 520, armor: 0.12, crew: 3, engine: jet('2 × Klimov VK-1A', 26.5, { count: 2, spool: 5, tsfc: 0.11 }),
     massEmpty: 12890, fuelKg: 6300, wingArea: 60.8, span: 21.45, clMax: 1.3, mcrit: 0.76, cdWave: 0.08, machTuck: 0.35, vneKmh: 950, nMax: 4,
     roll: [55, 450, 480], tactic: 'energy', tailDragger: false, gOnset: 3, visualRange: 5500,

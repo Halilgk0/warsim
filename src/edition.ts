@@ -42,8 +42,8 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-jetler',
-    tr: 'İkinci nesil jetlerin ilk yedisi, ABD araştırma ağacında: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter ve B-66B Destroyer. Art yakıcı, ses duvarını aşma, güdümlü füzeler, onlardan kaçmak için flare ve chaff. Öteki ülkelerin jetleri sonra gelecek.',
-    en: 'The first seven second-generation jets, in the US research tree: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter and B-66B Destroyer. Afterburners, breaking the sound barrier, guided missiles, and flares and chaff to escape them. Jets for the other countries come later.',
+    tr: 'İkinci nesil jetlerin ilk onu. ABD’de F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter ve B-66B Destroyer; Almanya’da F-84F Thunderstreak, CL-13 Sabre Mk.6 ve Il-28. Art yakıcı, ses duvarını aşma, güdümlü füzeler, onlardan kaçmak için flare ve chaff. Sovyetler Birliği’nin Il-28’i de baştan yapıldı. Öteki jetler sonra gelecek.',
+    en: 'The first ten second-generation jets. In the US tree the F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter and B-66B Destroyer; in the German tree the F-84F Thunderstreak, CL-13 Sabre Mk.6 and Il-28. Afterburners, breaking the sound barrier, guided missiles, and flares and chaff to escape them. The Soviet Il-28 has been rebuilt too. The other jets come later.',
   },
 ];
 

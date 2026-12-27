@@ -16,6 +16,9 @@ import { F104A } from './makale/abd-f104a';
 import { F100D } from './makale/abd-f100d';
 import { F8U2 } from './makale/abd-f8u2';
 import { B66B } from './makale/abd-b66b';
+import { IL28_DDR } from './makale/almanya-il28';
+import { F84F_DE } from './makale/almanya-f84f';
+import { CL13 } from './makale/almanya-cl13';
 
 export type { Article, Tx } from './tur';
 
@@ -24,3 +27,4 @@ A1945_1952.push(F104A);
 
 export const ARTICLES: Article[] = [...A1937_1939, ...A1940_1941, ...A1942_1943, ...A1944, ...A1945_1952, F9F2, F84F, A4B, F100D, F8U2];
 ARTICLES.push(B66B);
+ARTICLES.push(IL28_DDR, F84F_DE, CL13);
