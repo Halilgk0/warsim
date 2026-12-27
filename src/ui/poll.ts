@@ -41,13 +41,13 @@ const TEXT: Readonly<Record<PollChoice, () => { title: string; line: string }>> 
 };
 
 /**
- * 2. nesil jetler hazır değil: uyarının başı ve gerisi (pencerede ve bir kezlik bildirimde). Erken erişimde ABD'nin ilk yedi jeti var
+ * 2. nesil jetler hazır değil: uyarının başı ve gerisi (pencerede ve bir kezlik bildirimde). Erken erişimde ilk jetler var
  * (2026-12-27): orada güncellemenin hazır olmadığı yazar.
  */
 export const pollNote = (): { head: string; text: string } => (EARLY ? {
   head: L('2. nesil güncellemesi henüz hazır değil.', 'The 2nd-gen update is not ready yet.'),
-  text: L('Erken erişimdeki yedi jet onun yalnız ilk parçası; çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
-    'The seven jets in early access are only its first part; it brings far more, so if that option wins there will be no major update for a long time.'),
+  text: L('Erken erişimdeki jetler onun yalnız ilk parçası; çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
+    'The jets in early access are only its first part; it brings far more, so if that option wins there will be no major update for a long time.'),
 } : {
   head: L('2. nesil jetler henüz hazır değil.', 'The 2nd-gen jets are not ready yet.'),
   text: L('O güncellemede yalnız jetler değil, çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
