@@ -5,14 +5,14 @@
 // (arkadaki oyun iki karede bir çizilir), sekme gizliyken, öğretici adım gösterirken. Önerildikten sonra 10 dk susar;
 // "Bir daha sorma" bu tarayıcıda kalır (warsim.perfHint). Önerecek bir şey kalmadıysa (her şey en düşükte) sormaz.
 
-import { device, settings, type GraphicsQuality } from './ui/settings';
+import { device, settings, type GraphicsQuality, type LightFx } from './ui/settings';
 
 /**
  * Önerilen ayar: kalite, ağaç uzaklığı ya da çözünürlük basamağı, ya da kapatılacak katman (k). fps: ölçülen ortalama; stutter:
  * ortalama yeterli ama kareler sık sık takılıyor.
  */
 export interface PerfHint {
-  set: 'quality' | 'floraDist' | 'resolution' | 'map' | 'bloom';
+  set: 'quality' | 'floraDist' | 'resolution' | 'map' | 'light';
   v?: string;
   k?: 'scenery' | 'effects';
   fps: number;
@@ -98,7 +98,7 @@ function silenced(): boolean {
 }
 
 /**
- * Bir basamak aşağısı: "Çok uzak" ağaçlar → Uzak; Yüksek'te önce parlama ışığı kapalı (çok yavaş değilse), sonra Yüksek → Orta
+ * Bir basamak aşağısı: "Çok uzak" ağaçlar → Uzak; Yüksek'te önce ışık efektleri kapalı (çok yavaş değilse), sonra Yüksek → Orta
  * (çok yavaşsa Düşük), Orta → Düşük; Düşükte ağaçlar Yakın, çözünürlük %50, sonra ağaç ve yerleşimler, sonra duman ve patlamalar
  * kapalı. Hepsi en düşükteyse öneri yok.
  */
@@ -106,7 +106,7 @@ function suggest(fps: number, stutter: boolean): PerfHint | null {
   const g = settings.graphics;
   const q: GraphicsQuality = g.quality;
   if (g.floraDist === 'vfar') return { set: 'floraDist', v: 'far', fps, stutter };
-  if (q === 'high' && g.bloom && device.hdr && fps >= 18) return { set: 'bloom', fps, stutter };
+  if (q === 'high' && g.light !== 'off' && device.hdr && fps >= 18) return { set: 'light', v: 'off' satisfies LightFx, fps, stutter };
   if (q === 'high') return { set: 'quality', v: fps < 15 ? 'low' : 'medium', fps, stutter };
   if (q === 'medium') return { set: 'quality', v: 'low', fps, stutter };
   if (g.floraDist === 'far') return { set: 'floraDist', v: 'near', fps, stutter };

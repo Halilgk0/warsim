@@ -356,9 +356,21 @@ export const SNOW_PARS = /* glsl */ `
     float line = snowLine + wp.z * snowGradZ;
     return mix( snowBase, 1.25, smoothstep( line - snowBand, line + snowBand, wp.y ) ) + 0.18 * nz;
   }
-  /** Kar rengi (doğrusal): t 0 çukur ve gölge (mavimsi), 1 rüzgârın parlattığı sırt; ışığı malzeme verir. */
+  /**
+   * Kar rengi (doğrusal): t 0 çukur ve gölge (mavimsi), 1 rüzgârın parlattığı sırt; ışığı malzeme verir. Düz karın (t ~0,75) güneşteki
+   * hâli beyazın altında kalır (2026-12-27; eskiden 0,8: öğlen bütün ova tek düze beyaza yanıyor, tepe ve dalga seçilmiyordu):
+   * güneşe bakan yamaç parlar, düzlük ve sırt altı ayrılır.
+   */
   vec3 snowShade( float t ) {
-    return mix( vec3( 0.5, 0.58, 0.72 ), vec3( 0.83, 0.85, 0.885 ), clamp( t, 0.0, 1.0 ) );
+    return mix( vec3( 0.36, 0.44, 0.59 ), vec3( 0.78, 0.79, 0.81 ), clamp( t, 0.0, 1.0 ) );
+  }
+  /**
+   * Rüzgârın süpürdüğü, karın ince kaldığı açık yerler. w: ~960 × 320 m'lik karo (rüzgâr boyunca uzar), big: haritanın büyük
+   * dalgası (−0,5..0,5). Yalnız büyük dalganın karı incelttiği bölgelerde (2026-12-27; eskiden her karoda aynı yerde: strateji
+   * yüksekliğinden duvar kâğıdı gibi ızgara okunuyordu).
+   */
+  float snowBare( vec2 w, float big ) {
+    return ( w.x * 0.75 + w.y * 0.35 ) * mix( 1.5, 0.3, smoothstep( - 0.2, 0.06, big ) );
   }
   /**
    * Bitki, kaya ve sütunda kar: rgb renk, a örtü (0–1). n görünen yüzün dünya normali; lo, hi: karın tutunduğu eğim aralığı
@@ -379,20 +391,21 @@ export const SNOW_PARS = /* glsl */ `
 /**
  * Bitki, kaya ve sütun malzemelerine kar (renk işlemlerinden sonra): yukarı bakan yüz (ekran türeviyle yüz normali; görünen
  * yüz). vCloudW (bulut gölgesinin dünya konumu) malzemede tanımlı olmalı. k: örtünün en çoğu. leaf: taç; dik yüzde de kar
- * tutar, yaz yeşili solar (yaprağını dökmüş ya da donmuş ağaç: parlak yeşil taç karın içinde yabancı duruyordu).
+ * tutar, yaz yeşili solar (yaprağını dökmüş ya da donmuş ağaç: parlak yeşil taç karın içinde yabancı duruyordu; fade, rengi
+ * zaten kış rengi olan ağaçlarda az).
  * geo: yüz normali yerine modelin kendi köşe normali (ışıklı malzemede nonPerturbedNormal). Dünya konumu float'ta üssün
  * uzaklığında ~4 mm adımlı: yakından bakınca ekran türeviyle bulunan normal pürüzlenir, dik yüzde beyaz benek deseni çıkıyordu
  * (araç ve top, 2026-12-18). Keskin kenarı ayrık, eğrisi yumuşak modellerde (Blender dokulu) doğru yüzü verir. Boyalı sacda
  * kar yalnız yataya yakın yüzde tutar (n.y 0,62–0,9; kayanınki 0,3–0,74: çamurluğun yuvarlak önü bütünüyle beyazdı).
  */
-export function snowOnTop(k: number, leaf = false, lit = false, geo = false): string {
+export function snowOnTop(k: number, leaf = false, lit = false, geo = false, fade = 0.62): string {
   return /* glsl */ `
     float snAmt = 0.0;
     if ( snowOn > 0.0 ) {
-      vec3 snN = ${geo ? 'normalize( ( vec4( nonPerturbedNormal, 0.0 ) * viewMatrix ).xyz )' : 'normalize( cross( dFdx( vCloudW ), dFdy( vCloudW ) ) )'};
+      vec3 snN = ${geo ? 'normalize( ( vec4( nonPerturbedNormal, 0.0 ) * viewMatrix ).xyz )' : leaf && lit ? 'normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz )' : 'normalize( cross( dFdx( vCloudW ), dFdy( vCloudW ) ) )'};
       ${leaf ? `float snL = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, snL * vec3( 1.0, 0.93, 0.8 ), 0.62 );` : ''}
-      vec4 snC = snowTop( vCloudW, snN, ${leaf ? '0.05, 0.62' : geo ? '0.62, 0.9' : '0.3, 0.74'} );
+      diffuseColor.rgb = mix( diffuseColor.rgb, snL * vec3( 1.0, 0.93, 0.8 ), ${fade.toFixed(2)} );` : ''}
+      vec4 snC = snowTop( vCloudW, snN, ${leaf ? (lit ? '0.22, 0.8' : '0.05, 0.62') : geo ? '0.62, 0.9' : '0.3, 0.74'} );
       snAmt = snC.a * ${k.toFixed(2)};
       diffuseColor.rgb = mix( diffuseColor.rgb, snC.rgb, snAmt );
       ${lit && !leaf ? `// Karla örtülen kayanın köşeleri yumuşar (kar köşeli taşı yuvarlar; eskiden karlı kaya beyaz kristal gibi duruyordu)
@@ -401,18 +414,42 @@ export function snowOnTop(k: number, leaf = false, lit = false, geo = false): st
   `;
 }
 
+/**
+ * Boyalı zeminin 3B ağaçlarında kar (groundTrees.ts; renkleri kışın dal ve çam rengi). Kar yapıştırma örtü değil: tacın göğe
+ * bakan tepesine ve yaprak öbeklerinin sırtına konar, öbek araları ve yanlar dal rengi kalır (2026-12-27; eskiden kubbenin hepsi
+ * beyazdı, orman pamuk yığını gibi duruyordu). normal: öbeklerle bükülmüş görünür normal (ringShader); clump: öbek dokusu.
+ */
+const RING_SNOW = /* glsl */ `
+    float snAmt = 0.0;
+    if ( snowOn > 0.0 ) {
+      float snUp = ( vec4( normal, 0.0 ) * viewMatrix ).y;
+      float snR = clump.b - 0.5;
+      snAmt = smoothstep( 0.4, 0.86, snUp + snR * 1.3 ) * smoothstep( 0.2, 0.52, snowDepth( vCloudW, 0.0 ) ) * ( 0.86 - 0.3 * vBare );
+      diffuseColor.rgb = mix( diffuseColor.rgb, snowShade( 0.62 + snR * 0.8 ), snAmt );
+    }
+`;
+
 type Shader = { uniforms: Record<string, unknown>; fragmentShader: string };
+
+/** Halka ağaçlarına kar (linkCloudShadow ve ringShader'dan sonra). */
+export function linkRingSnow(shader: Shader): void {
+  Object.assign(shader.uniforms, snowU);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${SNOW_PARS}`)
+    .replace('#include <emissivemap_fragment>', `${RING_SNOW}\n#include <emissivemap_fragment>`)
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nsnowLight( reflectedLight, snAmt, 0.0 );');
+}
 
 /**
  * Bitki ve kaya malzemesine kar ekle (linkCloudShadow'dan sonra çağır). Renk işlemlerinin hepsinden sonra (ışıktan önce):
  * yaprak ve taş dokusu karın üstüne binmesin. Işıklı malzemede gölgedeki kar mavimsi (snowLight). geo: snowOnTop (yalnız ışıklı
  * malzemede geçerli).
  */
-export function linkSnow(shader: Shader, k = 0.9, leaf = false, geo = false): void {
+export function linkSnow(shader: Shader, k = 0.9, leaf = false, geo = false, fade?: number): void {
   Object.assign(shader.uniforms, snowU);
   const lit = shader.fragmentShader.includes('#include <normal_fragment_begin>') && shader.fragmentShader.includes('#include <lights_fragment_end>');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${SNOW_PARS}`)
-    .replace('#include <emissivemap_fragment>', `${snowOnTop(k, leaf, lit, geo && lit)}\n#include <emissivemap_fragment>`);
+    .replace('#include <emissivemap_fragment>', `${snowOnTop(k, leaf, lit, geo && lit, fade)}\n#include <emissivemap_fragment>`);
   if (lit) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nsnowLight( reflectedLight, snAmt, 0.0 );');
 }

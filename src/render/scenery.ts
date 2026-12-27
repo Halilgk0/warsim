@@ -25,10 +25,10 @@ const fbmGrove = makeFbm(6151, 3);
 /** Ağaç konmayacak yerler ızgarası: yollar, köyler, çiftlikler, şehirler (KEEP_CELL m'lik hücreler). */
 const KEEP_CELL = 40;
 import { broadleafFarGeo, broadleafGeo, coniferFarGeo, coniferGeo, freeze, rockGeos } from './props';
-import { linkAtmosphere } from './atmosphere';
+import { linkAtmosphere, softSun } from './atmosphere';
 import type { FarmSpot } from './farms';
 import { linkCloudShadow } from './clouds';
-import { linkSnow } from './snow';
+import { linkRingSnow, linkSnow } from './snow';
 import { shownHeight } from './groundMesh';
 import { groundU } from './groundTex';
 
@@ -257,6 +257,7 @@ export class Scenery {
       linkCloudShadow(shader);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => 'treeNearLeaf';
     return m;
@@ -374,7 +375,8 @@ export class Scenery {
       linkAtmosphere(shader);
       linkCloudShadow(shader);
       ringShader(shader, this.ringU);
-      linkSnow(shader, 0.92, true);
+      linkRingSnow(shader);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => 'groundTree';
     return m;
@@ -421,6 +423,7 @@ export class Scenery {
           transformed *= keep;`);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      softSun(shader);
     };
     m.customProgramCacheKey = () => (dense ? 'treeDenseLeaf' : 'treeFarLeaf');
     return m;
@@ -543,6 +546,11 @@ export class Scenery {
     this.treeU.treeParams.value.set(near, thin);
     this.treeU.treeFade.value.set(fade[0], fade[1]);
     this.nearDirty = true;
+  }
+
+  /** Mevsim değişti (terrain.ts setWinter): halka ağaçları yeni türleri ve renkleriyle yeniden dikilir. */
+  reseason(): void {
+    this.ground.clear();
   }
 
   /** Yollar, yerleşimler ve ağaç parçaları yüklü haritaya göre (harita değişince) yeniden kurulur. */

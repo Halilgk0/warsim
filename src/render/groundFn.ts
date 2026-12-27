@@ -113,10 +113,28 @@ export function openWobble(x: number, z: number, r: number): number {
   return (noise(x / 38 + 7, z / 38 + 7, 2) - 0.5) * Math.min(22, r * 0.24);
 }
 
-/** İğne yapraklı payı (0..1). */
+/**
+ * İğne yapraklı payı (0..1; gölgelendiricide aynısı). Yükseklikle artar; alçakta meşcere meşcere (~340 m'lik öbekler): yapraklı
+ * ormanın içinde koyu çam kümeleri (2026-12-27; eskiden ovada her on altı ağaçtan biri, ağaç ağaç serpili). Kışın yapraklı
+ * ağaç yapraksız: çam kümeleri geniş, orman beyazın içinde koyu yeşil ve kahve okunur.
+ */
 export function pineShare(h: number, x: number, z: number): number {
-  return 0.06 + 0.9 * smoothstep(420, 950, ragged(h, x, z));
+  return pineAt(noise(x / 420 + 3, z / 420 + 3, 1) * 0.66 + noise(x / 130 + 7, z / 130 + 7, 1) * 0.34, smoothstep(420, 950, ragged(h, x, z)), pineSeason.winter);
 }
+/** Meşcere gürültüsü (0..1) ve yayla payından iğne yapraklı payı; PINE_GLSL ile aynı. */
+const pineAt = (n: number, high: number, winter: boolean): number => {
+  const e = winter ? 0.4 : 0.62;
+  return Math.max(0.05 + 0.85 * smoothstep(e - 0.16, e + 0.16, n), 0.06 + 0.9 * high);
+};
+/** Mevsim (terrain.ts setWinter): kışın çam kümeleri geniş. */
+export const pineSeason = { winter: false };
+/** pineAt'in gölgelendiricideki eşi (gWinter 0/1). */
+export const PINE_GLSL = /* glsl */ `
+  float gPine( float n, float high ) {
+    float e = mix( 0.62, 0.4, gWinter );
+    return max( 0.05 + 0.85 * smoothstep( e - 0.16, e + 0.16, n ), 0.06 + 0.9 * high );
+  }
+`;
 
 export interface Parcel {
   /** Ürün, ton, tarla eşiği, tür. */

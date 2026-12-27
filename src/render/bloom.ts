@@ -1,5 +1,5 @@
-// Parlama ışığı (bloom; 2026-12-13). Yalnız Yüksek kalitede ve ayar açıkken (Ayarlar → Grafik → Parlama ışığı; telefon ve
-// tablette kapalı başlar). Video kaydında yok.
+// Parlama ışığı (bloom; 2026-12-13). Yalnız Yüksek ve Ultra kalitede, ışık ayarı Sade ya da Tam iken (Ayarlar → Grafik → Işık
+// efektleri; telefon ve tablette kapalı başlar). Tam'da ışık huzmeleri de bu yoldan geçer (shafts.ts). Video kaydında yok.
 //
 // Sahne ekrana değil, ekranla aynı boyda, yarım kayan noktalı ve ekran gibi 4 örnekli bir hedefe çizilir. Hedef three.js'e
 // XR hedefi diye tanıtılır: malzemeler ton eşlemesini ve renk uzayını ekrandaki gibi kendileri yapar, gölgelendiriciler
@@ -14,6 +14,7 @@
 // 1/32'ye dek küçültülüp yeniden büyütülerek yayılır; ekrana yazılırken karanlık yere yumuşakça eklenir, beyaz yer değişmez.
 
 import * as THREE from 'three';
+import { SHAFT_PARS, Shafts, type CloudU } from './shafts';
 
 /**
  * Küçültme basamakları: yarım çözünürlükten 1/32'ye (en geniş hale ekranın ~1/32'si; her basamak yarıya indiği için oran
@@ -115,13 +116,27 @@ const COMPOSITE_FS = /* glsl */ `
   uniform sampler2D glow;
   uniform float strength;
   varying vec2 vUv;
+  #ifdef RAYS
+    ${SHAFT_PARS}
+  #endif
   void main() {
     vec3 base = min( texelFetch( scene, ivec2( gl_FragCoord.xy ), 0 ).rgb, 1.0 );
+    #ifdef RAYS
+      // Işık huzmesi doğrusal uzayda eklenir (ekran rengi ≈ karekök); aydınlık yer az değişir
+      vec2 sh = shaftAt( vUv );
+      float ray = max( sh.x, 0.0 );
+      vec3 lin = base * base * ( 1.0 + rayDark * ( 0.5 * sh.y + max( min( sh.x, 0.0 ), -0.12 ) * 1.5 ) );
+      base = sqrt( lin + rayColor * ray * ( 1.0 - lin ) );
+    #endif
     vec3 g = texture2D( glow, vUv ).rgb * strength;
     float m = max( g.r, max( g.g, g.b ) );
     vec3 c = base + ( 1.0 - base ) * g * ( m > 1e-4 ? ( 1.0 - exp( -m ) ) / m : 1.0 );
     float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-    c += ( n - 0.5 ) * ( 1.0 / 255.0 ) * step( 0.004, g.r + g.g + g.b );
+    #ifdef RAYS
+      c += ( n - 0.5 ) * ( 1.0 / 255.0 ) * step( 0.002, g.r + g.g + g.b + ray * rayColor.r );
+    #else
+      c += ( n - 0.5 ) * ( 1.0 / 255.0 ) * step( 0.004, g.r + g.g + g.b );
+    #endif
     gl_FragColor = vec4( c, 1.0 );
   }
 `;
@@ -203,6 +218,10 @@ function passMaterial(fragmentShader: string, uniforms: Record<string, THREE.IUn
 export class Bloom {
   /** Yarım kayan noktalı hedefe çizilebiliyor mu (EXT_color_buffer_float; yoksa ayar kilitli). */
   readonly supported: boolean;
+  /** Işık huzmeleri (ışık ayarı Tam): sahnenin derinliği de çözülür, huzmeler birleştirmede eklenir. */
+  readonly shafts: Shafts;
+  air = false;
+  private readonly compositeRays: THREE.ShaderMaterial;
   private target: THREE.WebGLRenderTarget | null = null;
   private mips: THREE.WebGLRenderTarget[] = [];
   private readonly scene = new THREE.Scene();
@@ -214,8 +233,12 @@ export class Bloom {
   private readonly up = passMaterial(UP_FS, { src: { value: null }, texel: { value: new THREE.Vector2() }, gain: { value: SPREAD } }, THREE.AdditiveBlending);
   private readonly composite = passMaterial(COMPOSITE_FS, { scene: { value: null }, glow: { value: null }, strength: { value: STRENGTH } });
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, clouds: CloudU) {
     this.supported = renderer.extensions.has('EXT_color_buffer_float');
+    const logz = renderer.capabilities.logarithmicDepthBuffer;
+    this.shafts = new Shafts(passMaterial, clouds, logz);
+    this.compositeRays = passMaterial(COMPOSITE_FS, { ...this.composite.uniforms, ...this.shafts.out });
+    this.compositeRays.defines = { RAYS: 1, ...(logz ? { LOGZ: 1 } : {}) };
     const geo = new THREE.BufferGeometry();
     // Ekranı kaplayan tek üçgen
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -226,7 +249,7 @@ export class Bloom {
 
   /** Geçişlerin gölgelendiricilerini derlemeye başla (yükleme ekranında; ilk parlamalı kare beklemesin). */
   prepare(): void {
-    for (const m of [this.prefilter, this.down, this.up, this.composite]) {
+    for (const m of [this.prefilter, this.down, this.up, this.composite, ...(this.air ? [this.compositeRays, ...this.shafts.materials] : [])]) {
       this.quad.material = m;
       this.renderer.compile(this.scene, this.cam);
     }
@@ -267,13 +290,17 @@ export class Bloom {
     this.composite.uniforms.glow.value = mips[0].texture;
     // Ağırlıklar 1, SPREAD, SPREAD², …: toplamına bölünür (basamak sayısı değişse de güç aynı)
     this.composite.uniforms.strength.value = (STRENGTH * (1 - SPREAD)) / (1 - SPREAD ** n);
-    this.pass(this.composite, null, true);
+    const rays = this.air && this.shafts.strength > 0;
+    if (rays) this.shafts.draw((m, out, clear) => this.pass(m, out, clear), target.depthTexture!, target.width, target.height);
+    this.pass(rays ? this.compositeRays : this.composite, null, true);
     info.autoReset = true;
   }
 
   /** Hedefleri bırak (parlama kapanınca; ekran kartı belleği). */
   release(): void {
     if (!this.target) return;
+    this.shafts.release();
+    this.target.depthTexture?.dispose();
     this.target.dispose();
     for (const m of this.mips) m.dispose();
     this.target = null;
@@ -292,6 +319,8 @@ export class Bloom {
 
   /** Ekran boyunda sahne hedefi ve küçültme basamakları (boy değişince yeniden). */
   private fit(w: number, h: number): THREE.WebGLRenderTarget {
+    // Derinlik dokusu yalnız huzmeler için: ayar değişince hedef baştan kurulur
+    if (this.target && !!this.target.depthTexture !== this.air) this.release();
     let t = this.target;
     if (t && t.width === w && t.height === h) return t;
     if (!t) {
@@ -303,7 +332,9 @@ export class Bloom {
         minFilter: THREE.NearestFilter,
         magFilter: THREE.NearestFilter,
         colorSpace: THREE.SRGBColorSpace,
+        resolveDepthBuffer: this.air,
       });
+      if (this.air) t.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       // Malzemeler ekrana çizer gibi ton eşler ve sRGB'ye çevirir (three.js yalnız ekranda ve XR hedefinde yapar)
       (t as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
       this.target = t;

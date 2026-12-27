@@ -1,11 +1,11 @@
 // Ayarlar penceresi (2026-11-20, çelik tema): başlık sacında sekmeler, altta koyu kuyuda gruplanmış satırlar. Her satırda
 // solda simge plakası, ad, kısa açıklama ve sağda denetim (anahtar, bölümlü seçici ya da kaydırıcı). Açık satır yeşilden
-// siyaha, kapalı satır soğuk gri. Kaliteye bağlı seçenekler (bulut, güneş gölgesi, parlama ışığı) o kalitede yoksa soluk ve kilitli.
+// siyaha, kapalı satır soğuk gri. Kaliteye bağlı seçenekler (bulut, güneş gölgesi, ışık efektleri) o kalitede yoksa soluk ve kilitli.
 // Takılma önerisiyle açılınca (perfWatch.ts) önerilen seçenek işaretli. Ayarların kendisi settings.ts.
 
 import {
-  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, device, dropBatterySaver, markQualityOffered,
-  setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type MapLayer, type Resolution, type SoundLevel,
+  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LIGHT_FX, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, device, dropBatterySaver, markQualityOffered,
+  setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type LightFx, type MapLayer, type Resolution, type SoundLevel,
 } from './settings';
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
@@ -27,7 +27,13 @@ export const SETTINGS_TABS: { id: SettingsTab; name: string }[] = [
 const QUALITY_DESC: Record<GraphicsQuality, string> = {
   low: L('Sade uçak ve top modelleri, bulut yok. Zemin ve deniz her kalitede ayrıntılı.', 'Simple aircraft and gun models, no clouds. Ground and sea are detailed at every quality.'),
   medium: L('Dokulu uçak ve toplar, ayrıntılı ağaçlar, az bulut; zemin daha net.', 'Textured aircraft and guns, detailed trees, a few clouds; sharper ground.'),
-  high: L('Ortadakilere ek olarak tam bulut, yakından güneş gölgesi ve parlama ışığı; zemin en net, ağaç ve köyler daha uzakta.', 'On top of Medium: full clouds, sun shadows up close and glow; the sharpest ground, trees and villages farther out.'),
+  high: L('Ortadakilere ek olarak tam bulut, yakından güneş gölgesi, parlama, ışık huzmeleri ve sabah pusu; zemin en net, ağaç ve köyler daha uzakta.', 'On top of Medium: full clouds, sun shadows up close, glow, light rays and morning mist; the sharpest ground, trees and villages farther out.'),
+};
+/** Işık efektleri basamağının kısa anlatımı. */
+const LIGHT_DESC: Record<LightFx, string> = {
+  off: L('Parlama, ışık huzmesi ve sabah pusu yok', 'No glow, light rays or morning mist'),
+  glow: L('Güneş, ateş, patlamalar, lambalar ve parlak metal çevresine hafifçe ışır', 'The sun, fire, explosions, lamps and shiny metal glow softly around them'),
+  full: L('Parlamaya ek olarak bulutların arasından inen ışık huzmeleri ve sabahları vadilerde pus', 'On top of the glow: rays of light coming down between the clouds and morning mist in the valleys'),
 };
 /** Seçici düğmelerinin alt yazısı. */
 const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail') };
@@ -94,10 +100,10 @@ function sw(set: string, k: string | null, on: boolean, name: string, desc?: str
   return `<label class="st-row${off ? ' dis' : ''}${rec ? ' rec' : ''}">${ic ? icon(ic) : ''}${text(name, desc)}${rec ? recTag() : ''}<input type="checkbox" class="sw" data-set="${set}"${k ? ` data-k="${k}"` : ''}${on && !off ? ' checked' : ''}${off ? ' disabled' : ''}></label>`;
 }
 
-/** Bölümlü seçici satırı; seçeneklerin alt yazısı olabilir. */
-function seg(set: string, cur: string, opts: { v: string; name: string; sub?: string }[], name: string, desc: string, ic: string): string {
-  return `<div class="st-row st-pick">${icon(ic)}${text(name, desc)}<div class="st-seg${opts.some((o) => o.sub) ? ' two' : ''}">${opts.map((o) =>
-    `<button class="${o.v === cur ? 'active' : ''}${recSeg(set, o.v) ? ' rec' : ''}" data-act="sset" data-set="${set}" data-v="${o.v}"><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${recSeg(set, o.v) ? recTag() : ''}</button>`).join('')}</div></div>`;
+/** Bölümlü seçici satırı; seçeneklerin alt yazısı olabilir. off: kilitli. */
+function seg(set: string, cur: string, opts: { v: string; name: string; sub?: string }[], name: string, desc: string, ic: string, off = false): string {
+  return `<div class="st-row st-pick${off ? ' dis' : ''}">${icon(ic)}${text(name, desc)}<div class="st-seg${opts.some((o) => o.sub) ? ' two' : ''}">${opts.map((o) =>
+    `<button class="${o.v === cur && !off ? 'active' : ''}${recSeg(set, o.v) ? ' rec' : ''}" data-act="sset" data-set="${set}" data-v="${o.v}"${off ? ' disabled' : ''}><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${recSeg(set, o.v) ? recTag() : ''}</button>`).join('')}</div></div>`;
 }
 
 /** Kaydırıcı satırı; değer yanında. */
@@ -132,9 +138,9 @@ function graphics(): string {
       q.clouds ? L('Uzaktan bakınca söner', 'They fade when zoomed out') : L('Düşük kalitede yok', 'Not on Low quality'), 'clouds', !q.clouds),
     sw('shadows', null, g.shadows, L('Güneş gölgesi', 'Sun shadows'),
       q.shadows ? L('Yakından bakınca binalar, park eden uçaklar ve ağaçlar birbirinin üstüne de gölge düşürür', 'Up close, buildings, parked aircraft and trees also cast shadows on each other') : L('Yalnız Yüksek kalitede', 'High quality only'), 'shadows', !q.shadows),
-    sw('bloom', null, g.bloom, L('Parlama ışığı', 'Glow'),
+    seg('light', g.light, (Object.keys(LIGHT_FX) as LightFx[]).map((v) => ({ v, name: LIGHT_FX[v].name, sub: LIGHT_FX[v].sub })), L('Işık efektleri', 'Light effects'),
       !device.hdr ? L('Bu cihazda yok', 'Not available on this device')
-        : q.bloom ? L('Güneş, ateş, patlamalar, lambalar ve parlak metal çevresine hafifçe ışır', 'The sun, fire, explosions, lamps and shiny metal glow softly around them')
+        : q.bloom ? LIGHT_DESC[g.light]
           : L('Yalnız Yüksek kalitede', 'High quality only'), 'bloom', !q.bloom || !device.hdr),
     head(L('Sahne', 'Scene')),
     mapRow('scenery'),
@@ -260,7 +266,7 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   } else if (set === 'shadows') {
     dropBatterySaver();
     settings.graphics.shadows = on;
-  } else if (set === 'bloom') settings.graphics.bloom = on;
+  } else if (set === 'light') settings.graphics.light = v as LightFx;
   else if (set === 'festive') settings.graphics.festive = on;
   else if (set === 'xmasDecor') settings.graphics.xmasDecor = on;
   else if (set === 'winter') settings.graphics.winter = on;
@@ -271,5 +277,5 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);
-  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows' || set === 'winter' || set === 'snowfall';
+  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows' || set === 'light' || set === 'winter' || set === 'snowfall';
 }

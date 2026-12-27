@@ -551,6 +551,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     renk `scenery.ts` `gatherNear`'dan; uzak kopyalar seyreltmeyle değil ayrı kurulur (kalın kollar + yaprak kitlesi: seyreltme
     yaprakları yok edip kuru dal bırakıyordu). Ötesinde ve Düşük'te `props.ts` basit ağaçları. Telefon ölçümü (4×, orman): Orta
     8–12 ms, Yüksek 10–15 ms; üçgen +0,3/+1 M.
+    - Yüzey (2026-12-27, `leafSurface.ts`): yaprak kitlesi düz yeşil balon gibi duruyordu; modelin kendi ekseninde üç yönden okunan
+      yaprak, iğne ya da çıplak dal dokusu (açılışta üretilir), normali büker, tacın kenarını deler. Kışın yapraklılar çıplak dallı
+      (`leafSeason`; halkadaki uzak taçlarda `groundTrees.ts` `vBare`), kar bükülmüş normale konar: yuvarlak öbek dokusu karla
+      benekli top gibi görünüyordu.
   - **Rastgele başlangıç yerleri** (2026-11-10, `startSites.ts`): harekâtta ana üsler haritanın sabit yerlerinde değil,
     yüklü haritada uygun rastgele noktalarda (karada, pist sığar, koridor açık, şehir ve kenardan uzak; arazi değişmez).
     Her tarafın en yakın rakibi sabit yerlerdeki ortalamanın 0,6–1,5 katı, ortalama ±%15. Harita `startZones` verirse
@@ -647,7 +651,30 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     gibi kalıyordu). Yer gölgesi parçacıklardan çizilir (`buildShadow`, Yüksek 2048, Orta 1536). Yük eskisinden az (telefon boyunda
     bulutun payı 0,25–0,80 → 0,13–0,45 ms, masaüstü kartı). Denetim scratchpad `grafik/bulut_bak.cjs` (yukarıdan, alttan, akşam),
     `bulut_olc.cjs` (bulutlu/bulutsuz kare).
-  - `bloom.ts` (2026-12-13, parlama ışığı): yalnız Yüksek'te ve Ayarlar → Grafik → Parlama ışığı açıkken (dokunmatik cihazda kapalı
+  - **Işık efektleri** (2026-12-27, kullanıcı: "bulutların arasından gelen god rays gibi şeyler … orta grafikte kalkması ya da ışık
+    seçeneğini düşürenlerde kalkması gibi"): Ayarlar → Grafik → Işık efektleri (`settings.graphics.light`; eski `bloom` ayarı çevrilir):
+    Kapalı / Sade (yalnız parlama) / Tam (parlama, huzme, pus). Yalnız Yüksek ve Ultra'da; Orta ve Düşük'te kendiliğinden yok, ayrı
+    "huzmeyi kaldır" düğmesi yok. Bilgisayarda Tam, dokunmatikte Kapalı başlar. Yeni ışık ya da hava efekti de bu ayara bağlansın
+    (`gameRenderer.ts` `glowOn`, `airOn`).
+    - Huzmeler (`shafts.ts`): ekranın en çok 300 satırlık küçük kopyasında 36 adım, bulut gölgesinin haritasından. Sonuç çevresinden
+      farktır (ortalaması sıfıra yakın): açık gökte ve uzakta perde gibi pus eklemez. Bulut aralığı tül gibi ince bulutla bölünür
+      (yoksa havada yalnız koyu sütunlar kalıyordu). Güneşe bakınca yelpaze, yukarıdan bakınca yere inen şerit; kameranın dibindeki
+      4 km ve alçak güneşte yukarıdan bakış sayılmaz (ekranı boz perde kaplıyordu). Yarıklar 0,5–2 km (`GAP`): dar olunca uzağa
+      bakan ışın onlarcasını kesip huzmeleri siliyordu. Gücü dakikalar içinde 1,8 ile 5,8 arasında gidip gelir (`shaftStrength`):
+      ara ara belirgin, çoğu zaman hafif. Denerken gücü `shaftStrength` ezilerek en yüksek anında bak. `clouds.ts`'i içe aktarmaz (döngüsel): `cloudU` `Bloom` ile verilir.
+    - Sabah pusu (`mist.ts`): harita başına 256² doku (vadi tabanı, yoğunluk, desen); 3.00–8.24 arası, akşam ve gece hafif. Bütün
+      sisli malzemelerde (`atmosphere.ts` `atmoMistAmount`), en çok dörtte üç örter, kamera uzaklaşınca azalır. Hangar sahneleri aynı
+      malzemeleri çizdiği için yalnız oyun karesinde açılır (`show`).
+    - Alçak güneş (`atmosphere.ts` `KEYS` 6° ve 15°): sabah ve akşam zemin daha aydınlık. Ağaç taçlarında `softSun`: dik yüz ufuktaki
+      güneşte fosforlu yeşil parlıyordu.
+    - Maliyet (masaüstü kartı, 1920×1080): Sade +0,25 ms, Tam +0,2 ms daha.
+  - **Rüzgâr** (2026-12-27, `groundMaterial.ts` `gWind`; `QUALITY.life` 2: Yüksek ve Ultra): yazın çayır ve ekinde esintiyle yürüyen
+    açık dalgalar, kışın karın üstünde akan ince kar tülleri. Kum ve sürülmüş tarlada yok; 5 m'lik pikselden uzakta söner.
+  - **Canlılık** (2026-12-27; `QUALITY.life` 0 / 1 / 2): `birds.ts` kuşlar (tarlada karga, kıyıda martı, kanyonda kartal, kaz katarı,
+    belediyede güvercin; patlama ve alçak uçak ürkütür; "Ağaç, kaya ve yerleşimler" kapalıysa yok), `hearth.ts` baca dumanı ("Duman ve
+    patlamalar" kapalıysa yok; yeni ev modelinin bacası kendiliğinden tüter), gece göğü (`DOME_FS`: Samanyolu, ay, kayan yıldız; kış
+    gecelerinin ~%45'inde kuzey ışığı). Yalnız görüntü, simülasyon bilmez. En çok iki çizim çağrısı.
+  - `bloom.ts` (2026-12-13, parlama ışığı): yalnız Yüksek ve Ultra'da, Işık efektleri Sade ya da Tam iken (dokunmatik cihazda kapalı
     başlar; `EXT_color_buffer_float` yoksa kilitli: `device.hdr`; video kaydında yok). Sahne ekran boyunda, 4 örnekli, yarım kayan
     noktalı hedefe çizilir. Hedef three.js'e XR hedefi diye tanıtılır (`isXRRenderTarget`): malzemeler ton eşlemeyi ve sRGB'yi ekrandaki
     gibi kendileri yapar, gölgelendiriciler aynı kalır, parlama kapalıyken görüntü birebir aynı. Işık alfada taşınır ("1 + fazla"):

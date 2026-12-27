@@ -15,7 +15,7 @@ import { mulberry32, smoothstep } from '../core/math';
 import { MAP_HALF, MAP_SIZE } from '../sim/mapData';
 import { TERRAIN_CELL, TERRAIN_N, TERRAIN_W, heights, terrainMap } from '../sim/terrain';
 import type { GroundBake, GroundPainter } from './groundBake';
-import { CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, TRACK_MAX, WOOD_EDGE, WOOD_PAD, coverData, noiseData } from './groundFn';
+import { CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, PINE_GLSL, TRACK_MAX, WOOD_EDGE, WOOD_PAD, coverData, noiseData, pineSeason } from './groundFn';
 import { groundU } from './groundTex';
 import { clearFactorIn, clearingsIn, clearingsVersion, fieldGrid, forestGrid, woodCircles } from './landcover';
 import type { Circle } from './landcoverGen';
@@ -50,6 +50,8 @@ const U = {
   gSun: { value: new THREE.Vector3(0, 1, 0) },
   /** Pikseli bundan ince düzeylerde orman tabanı boyanır (üstünde 3B ağaçlar durur), kabada taçlar (m). */
   gFloor: { value: 1.5 },
+  /** Kış haritası (0/1): karın altındaki zemin, yapraksız orman; dördüncü kanal ot payı yerine karı tutma payı. */
+  gWinter: { value: 0 },
   gHeightTex: { value: null as THREE.Texture | null },
   gWideTex: { value: null as THREE.Texture | null },
   gCoverTex: { value: null as THREE.Texture | null },
@@ -84,6 +86,7 @@ const FS = /* glsl */ `
   uniform float gTexel;
   uniform vec3 gSun;
   uniform float gFloor;
+  uniform float gWinter;
   uniform highp sampler2D gHeightTex;
   uniform highp sampler2D gWideTex;
   uniform sampler2D gCoverTex;
@@ -163,6 +166,18 @@ const FS = /* glsl */ `
          + ( textureLod( t, vec2( h0.x, h1.y ), 0.0 ) * g0.x + textureLod( t, h1, 0.0 ) * g1.x ) * g1.y;
   }
 
+${PINE_GLSL}
+  /**
+   * Kışın tarla (karın altından görünen): rgb renk, a karı tutma payı (1: tam örtülü). Filizlenmiş güz ekini, anız, sürülmüş
+   * toprak, mera; sürülmüş toprakta kar karıklara oturur, sırtlar görünür.
+   */
+  vec4 gCropW( float t ) {
+    if ( t < 0.24 ) return vec4( ${C(0x76834f)}, 0.9 );
+    if ( t < 0.5 ) return vec4( ${C(0xa8946a)}, 0.84 );
+    if ( t < 0.74 ) return vec4( ${C(0x6b5643)}, 0.86 );
+    if ( t < 0.86 ) return vec4( ${C(0x574639)}, 0.8 );
+    return vec4( ${C(0x8f8d63)}, 0.97 );
+  }
   // Ürün renkleri: yumuşak, birbirine yakın tonlar (olgun ekin ve sürülmüş toprak azınlıkta)
   vec3 gCrop( float t ) {
     if ( t < 0.2 ) return ${C(0x92a768)};
@@ -383,6 +398,8 @@ const FS = /* glsl */ `
       bed = mix( bed, vec3( 0.045, 0.19, 0.31 ), smoothstep( 9.0, 95.0, w + ( sb - 0.5 ) * 14.0 ) );
       // Karaya değen ilk karışta dibin kumu görünür
       bed = mix( vec3( 0.62, 0.55, 0.36 ), bed, smoothstep( 0.0, 0.9, w ) );
+      // Kış: soğuk su, donuk kum
+      if ( gWinter > 0.5 ) bed = mix( bed, dot( bed, vec3( 0.3, 0.59, 0.11 ) ) * vec3( 0.72, 0.98, 1.16 ), 0.62 );
       if ( w > 1.0 ) {
         oCol = vec4( bed, 0.5 + 0.5 * w / ( w + 6.0 ) );
         oAux = vec4( 0.5, 0.5, seen, foam );
@@ -456,6 +473,11 @@ const FS = /* glsl */ `
     soft += bushG * bushK * 0.8;
     sv *= 1.0 - 0.6 * bushS;
     float grassK = 1.0;
+    // Kışın karı tutma payı: 1 örtülü, 0 kar tutmaz (taç; onun karı kendi renginde). Rüzgâra açık sırtlarda ve çalıda az
+    float hold = 1.0 - 0.55 * bushK;
+
+    // Kış: karın altındaki çayır solgun saman rengi (orman kenarında ve ince karda yeşil sızmasın)
+    if ( gWinter > 0.5 ) c = mix( c, dot( c, vec3( 0.3, 0.59, 0.11 ) ) * vec3( 1.22, 1.08, 0.88 ), 0.88 );
 
     // --- tarlalar ---
     float hedge = 0.0;
@@ -475,7 +497,9 @@ const FS = /* glsl */ `
       if ( fk > 0.0 ) {
         // Bölgeden bölgeye ürün karışımı değişir: kimi yer otlak, kimi yer ekin
         float id = pow( p.id.x, mix( 0.75, 1.7, p.reg ) );
-        vec3 f = gCrop( id ) * ( 0.92 + 0.16 * p.id.y );
+        vec4 fw = gWinter > 0.5 ? gCropW( id ) : vec4( gCrop( id ), 1.0 );
+        vec3 f = fw.rgb * ( 0.92 + 0.16 * p.id.y );
+        float fh = fw.a + ( p.id.y - 0.5 ) * 0.12;
         f *= 1.0 + ( m3 - 0.5 ) * 0.14 + ( m4 - 0.5 ) * 0.08 * fine;
         float u = dot( wp, vec2( - p.dir.y, p.dir.x ) );
         float v = dot( wp, p.dir );
@@ -491,24 +515,34 @@ const FS = /* glsl */ `
           vec2 so = fract( o + vec2( dot( s2, vec2( - p.dir.y, p.dir.x ) ), dot( s2, p.dir ) ) * 0.36 * cot ) - 0.5;
           f = mix( lush, ${C(0x8b9d63)}, 0.4 );
           sv *= 1.0 - 0.7 * on * ( 1.0 - tr ) * ( 1.0 - smoothstep( rr, rr + 0.12, length( so ) ) );
-          f = mix( f, ${C(0x5b7a3f)} * ( 0.85 + 0.3 * oh.w ), mix( 0.42, tr, on ) );
+          f = mix( f, ( gWinter > 0.5 ? ${C(0x6d5f52)} : ${C(0x5b7a3f)} ) * ( 0.85 + 0.3 * oh.w ), mix( 0.42, tr, on ) );
+          fh = mix( 0.72, 1.0 - 0.8 * tr, on );
           g += ( vec2( - p.dir.y, p.dir.x ) * oc.x + p.dir * oc.y ) * -3.0 * tr * on;
         } else {
           // Ekim sıraları ve traktör izleri (şeridin yönünde)
           f *= 1.0 - 0.13 * ( 0.5 + 0.5 * cos( u * 2.4544 ) ) * ( 1.0 - smoothstep( 0.5, 1.4, t ) );
           float tl = abs( fract( u / 22.0 ) - 0.5 ) * 22.0;
           f *= 1.0 - 0.12 * ( 1.0 - smoothstep( 0.6, 0.6 + max( t, 0.5 ), tl ) ) * ( 1.0 - smoothstep( 1.5, 5.0, t ) );
+          if ( gWinter > 0.5 ) {
+            // Karıkların sırtı karın içinden çıkar; daha uzaktan sıra boyunca uzayan ince ve kalın şeritler
+            fh -= ( 1.0 - fw.a ) * 1.6 * cos( u * 2.4544 ) * ( 1.0 - smoothstep( 0.5, 1.4, t ) );
+            fh += ( gN( vec2( u / 5.0, v / 130.0 ) ).z - 0.5 ) * 0.34 * ( 1.0 - smoothstep( 1.5, 4.5, t ) );
+            fh += ( gN( vec2( u / 24.0, v / 260.0 ) ).x - 0.5 ) * 0.26 * ( 1.0 - smoothstep( 8.0, 20.0, t ) );
+          }
           // Toprak farkı: şeride çapraz soluk lekeler
           f *= 1.0 + ( gN( vec2( u / 60.0, v / 140.0 ) ).w - 0.5 ) * 0.12;
         }
         // Şerit sınırı: ince ot çizgisi
-        f = mix( f, lush * 0.82, ( 1.0 - smoothstep( 1.2, 1.2 + aa, p.dIn ) ) * min( 1.0, 2.6 / aa ) * 0.8 );
+        float rim = ( 1.0 - smoothstep( 1.2, 1.2 + aa, p.dIn ) ) * min( 1.0, 2.6 / aa );
+        f = mix( f, lush * 0.82, rim * 0.8 );
+        fh -= 0.3 * rim;
         // Uzakta tonlar bölgenin ortalamasına yaklaşır (konfeti gibi durmasın)
-        f = mix( f, mix( ${C(0x9aa870)}, ${C(0xb0a877)}, 1.0 - p.reg ), 0.5 * smoothstep( 5.0, 34.0, t ) );
+        if ( gWinter < 0.5 ) f = mix( f, mix( ${C(0x9aa870)}, ${C(0xb0a877)}, 1.0 - p.reg ), 0.5 * smoothstep( 5.0, 34.0, t ) );
         c = mix( c, f, fk * ( 1.0 - smoothstep( 40.0, 60.0, t ) * 0.6 ) );
         soft = ( soft - bushG * bushK * 0.8 ) * 0.6;
         sv /= 1.0 - 0.6 * bushS;
         grassK = 0.45;
+        hold = mix( hold, fh, fk * ( 1.0 - smoothstep( 40.0, 60.0, t ) * 0.6 ) );
       }
       if ( ek > 0.0 ) {
         float hw = 3.2 + 3.6 * gN( wp / 26.0 ).x;
@@ -516,19 +550,24 @@ const FS = /* glsl */ `
           // Toprak yol, iki yanı ot
           float tr = ( 1.0 - smoothstep( 2.6, 2.6 + aa, p.dOut ) ) * min( 1.0, 4.4 / aa ) * ek;
           c = mix( c, lush * 0.8, smoothstep( 2.6, 3.2 + aa, p.dOut ) * ( 1.0 - smoothstep( 5.0, 5.0 + aa, p.dOut ) ) * 0.6 * ek );
-          c = mix( c, ${C(0xc8b893)}, tr * 0.9 );
+          c = mix( c, gWinter > 0.5 ? ${C(0x7a6a58)} : ${C(0xc8b893)}, tr * 0.9 );
+          // Karlı yolda iki teker izi
+          float rut = 1.0 - smoothstep( 0.4, 0.4 + max( t, 0.35 ), abs( p.dOut - 1.15 ) );
+          hold = mix( hold, mix( 0.62, 0.86 - 0.62 * rut, 1.0 - smoothstep( 0.6, 1.6, t ) ), tr );
         } else if ( p.eid < ${N(HEDGE_MAX)} ) {
           float gap = smoothstep( 0.28, 0.42, gN( wp / 44.0 + 19.0 ).x ) * ek;
           hedge = ( 1.0 - smoothstep( hw, hw + aa, p.dOut ) ) * min( 1.0, 2.0 * hw / aa ) * gap;
           // Çitin gölgesi güneşin karşı yanında; yamacı güneşe göre aydınlanır
           float sh = max( 0.0, dot( p.en, s2 ) ) * 5.0 * cot;
           sv *= 1.0 - 0.85 * ( 1.0 - smoothstep( hw + sh * 0.7, hw + sh + aa, p.dOut ) ) * step( 0.01, sh ) * gap * min( 1.0, ( hw + sh ) / aa ) * ( 1.0 - hedge );
-          c = mix( c, mix( ${C(0x486634)}, ${C(0x5c7a40)}, m4 ), hedge );
+          c = mix( c, gWinter > 0.5 ? mix( ${C(0x645950)}, ${C(0x9a928c)}, m4 * 0.7 ) : mix( ${C(0x486634)}, ${C(0x5c7a40)}, m4 ), hedge );
+          hold = mix( hold, 0.12 + 0.2 * smoothstep( 2.0, 9.0, t ), hedge );
           g += p.en * hedge * 0.75 * ( 1.0 - smoothstep( 2.0, 7.0, t ) );
         }
       }
     } else if ( cov.r > 0.012 ) {
       c = mix( c, ${C(0xa5a873)}, smoothstep( 0.1, 0.5, cov.r ) * 0.75 );
+      hold = mix( hold, 0.78, smoothstep( 0.1, 0.5, cov.r ) );
     }
 
     // --- hava üssü: biçilmiş çim, kaplama kenarlarında aşınmış toprak ---
@@ -555,6 +594,8 @@ const FS = /* glsl */ `
       wear = max( wear, smoothstep( 0.62, 0.8, n70.w * 0.5 + nz * 0.5 ) * ( 1.0 - smoothstep( 20.0, 95.0, pd ) ) * ( 1.0 - fly ) * 0.7 );
       c = mix( c, mix( ${C(0xa39770)}, ${C(0xb5a67f)}, n18.y ) * ( 0.92 + 0.16 * m4 ), wear * 0.72 * in1 );
       grassK = mix( grassK, 0.8, in1 );
+      // Kışın üs: kaplamaların çevresinde ezilmiş, çamurlu kar
+      hold = mix( hold, 1.0 - 0.42 * wear, in1 );
       soft *= 1.0 - 0.8 * in1;
     }
 
@@ -562,7 +603,7 @@ const FS = /* glsl */ `
     float wd = gWoodCut( wp );
     float ks = 0.02 + t * 0.0014;
     float fo = smoothstep( ${N(WOOD_EDGE)} - ks, ${N(WOOD_EDGE)} + ks, wd );
-    float pine = 0.06 + 0.9 * smoothstep( 420.0, 950.0, hj );
+    float pine = gPine( gNs( wp, 420.0, vec2( 3.0 ) ).y * 0.66 + gNs( wp, 130.0, vec2( 7.0 ) ).y * 0.34, smoothstep( 420.0, 950.0, hj ) );
     // Ağaçların yere düşen gölgesi: güneşe doğru taç yüksekliği kadar kaydırılan noktada taç var mı
     // Boyanan taç (malzeme 3B ağaçların altında bunu gölgeye çevirir: groundMaterial.ts)
     float crown = 0.0;
@@ -596,9 +637,11 @@ const FS = /* glsl */ `
       float lr = length( ld );
       float lm = ( 1.0 - smoothstep( LR - t * 0.5, LR + t * 0.5, lr ) ) * la * la * ( 1.0 - fk );
       // Yakında ağacın dibi: gölgeli, seyrek ot
-      c = mix( c, ${C(0x5d6e42)}, 0.4 * nearK * ( 1.0 - smoothstep( LR * 0.3, LR * 1.1, lr ) ) * ( 1.0 - fk ) );
+      float foot = nearK * ( 1.0 - smoothstep( LR * 0.3, LR * 1.1, lr ) ) * ( 1.0 - fk );
+      c = mix( c, ${C(0x5d6e42)}, 0.4 * foot );
+      hold -= 0.35 * foot;
       float far = lm * ( 1.0 - nearK );
-      c = mix( c, mix( ${C(0x547339)}, ${C(0x6b8a47)}, li.x ), far );
+      c = mix( c, gWinter > 0.5 ? mix( ${C(0x5e5046)}, ${C(0x9a928c)}, li.x * 0.8 ) : mix( ${C(0x547339)}, ${C(0x6b8a47)}, li.x ), far );
       crown = far;
       soft = mix( soft, ld / LR * -0.75, far );
       sv = mix( sv, 1.0, far );
@@ -612,12 +655,20 @@ const FS = /* glsl */ `
       ground = mix( ground, ${C(0x6d6444)}, smoothstep( 0.55, 0.8, gN( wp / 5.0 ).y * 0.6 + n18.y * 0.4 ) * 0.5 );
       // Ağaçların altına az ışık iner
       ground *= mix( 1.0, 0.62, smoothstep( 0.0, 0.2, wd - ${N(WOOD_EDGE)} ) );
+      // Kış: yapraksız dallar kahve-gri, çam koyu; kar taçların tepesinde (renkte), tabanda gölgeli
+      vec3 snowC = vec3( 0.62, 0.65, 0.71 );
+      if ( gWinter > 0.5 ) {
+        broad = mix( ${C(0x625c56)}, ${C(0x7c756e)}, smoothstep( 0.25, 0.8, mix1 * 0.55 + n70.z * 0.45 ) );
+        fir = ${C(0x2c463a)};
+        ground = vec3( 0.2, 0.235, 0.3 ) * ( 0.8 + 0.4 * n18.w );
+      }
       // Uzak görünüş: tek tek taçlar (k1), daha uzakta öbekler (k2), en uzakta düz ton
-      float k1 = 1.0 - smoothstep( 3.6, 7.0, t );
+      float k1 = 1.0 - smoothstep( 3.6 + 1.6 * gWinter, 7.0 + 3.0 * gWinter, t );
       float k2 = smoothstep( 2.6, 5.0, t ) * ( 1.0 - smoothstep( 11.0, 22.0, t ) );
       // Düz ton tek tek taçların ortalaması (arası karanlık; ton.cjs ile ölçüldü): iğne yapraklıda boşluk daha çok
       float pk = smoothstep( 0.1, 0.9, pine );
       vec3 f = mix( broad, fir * vec3( 1.2, 1.0, 0.86 ), pk * 0.9 ) * mix( 0.66, 0.53, pk );
+      if ( gWinter > 0.5 ) f = mix( mix( broad * 0.66, fir * vec3( 1.25, 1.05, 1.0 ), pk ), snowC, mix( 0.23, 0.26, pk ) );
       vec2 fg = vec2( 0.0 );
       float on = fo;
       float fsv = 1.0;
@@ -629,6 +680,9 @@ const FS = /* glsl */ `
         vec3 tc = mix( broad, fir, cn ) * ( 0.74 + 0.36 * cr.y );
         tc = mix( tc, tc * vec3( 1.14, 1.03, 0.8 ), step( 0.78, cr.x ) * ( 1.0 - cn ) );
         tc *= mix( 0.7, 1.06, smoothstep( 0.0, 0.55, v ) );
+        // Tacın karı: güneşe ve göğe bakan tepede, ağaçtan ağaca farklı
+        // (halka halka durmasın diye benekli ve güneşe bakan yana kayık)
+        if ( gWinter > 0.5 ) tc = mix( tc, snowC, smoothstep( 0.2, 0.8, v + ( cr.x - 0.5 ) * 0.4 + ( gN( wp / 4.7 ).x - 0.5 ) * 0.9 + clamp( dot( - cg, s2 ), -1.0, 1.0 ) * 0.16 ) * mix( 0.56, 0.66, cn ) );
         // Taçların arası: orman içinde karanlık, kenarda çayır
         tc = mix( ground * 0.9, tc, c1 );
         f = mix( f, tc, k1 );
@@ -650,6 +704,8 @@ const FS = /* glsl */ `
           if ( v2 > v ) { v = v2; cg = - 2.0 * d2; tone = h2.w; }
         }
         f *= mix( 1.0, ( 0.88 + 0.24 * tone ) * mix( 0.8, 1.05, smoothstep( -0.3, 0.6, v ) ), k2 * 0.8 );
+        // Kışın uzak orman da benekli: öbekten öbeğe karlı ve koyu
+        if ( gWinter > 0.5 ) f = mix( f, snowC, max( 0.0, ( tone - 0.45 ) * 0.42 * smoothstep( 0.0, 0.7, v ) ) * k2 );
         fg += cg * 0.16 * k2;
       }
       // Büyük ölçekte dalgalı tepe örtüsü
@@ -660,10 +716,13 @@ const FS = /* glsl */ `
       soft = mix( soft * ( 1.0 - 0.5 * fo ), fg, cn );
       sv = mix( sv, sv * fsv, cn );
       grassK = mix( grassK, 0.5, max( fo * nearK, cn ) );
+      hold = mix( hold, 0.8, fo * nearK );
       crown = max( crown, cn );
     }
     // Uzakta seyrek ağaçların ortalama tonu
-    c = mix( c, ${C(0x64803f)}, smoothstep( 9.0, 17.0, t ) * ( 1.0 - fo ) * smoothstep( 0.05, 0.4, cov.g ) * 0.4 );
+    float thinW = smoothstep( 9.0, 17.0, t ) * ( 1.0 - fo ) * smoothstep( 0.05, 0.4, cov.g ) * 0.4;
+    c = mix( c, gWinter > 0.5 ? ${C(0x5e5046)} : ${C(0x64803f)}, thinW );
+    hold -= 0.6 * thinW;
 
     // --- kaya, moloz, kar ---
     float s1 = length( hg.yz );
@@ -702,12 +761,15 @@ const FS = /* glsl */ `
       c = mix( c, rk, k );
       soft = mix( soft, rg, k );
       grassK = mix( grassK, 0.3, k );
+      // Kar kayanın çıkıntılarında ve oluklarında kalır, sırtlar çıplak
+      hold = mix( hold, clamp( 0.72 - ( r3.b - 0.5 ) * 0.9 - ( gul - 0.5 ) * 0.7 * steep, 0.12, 1.0 ), k );
       // Zirve karı: düz yerde kalır, dik yüzde ve sırtlarda kaya görünür
       float bare = slope * 900.0 + ( gul - 0.5 ) * 300.0 * steep + ( re2.b - 0.5 ) * 420.0 + ( r3.b - 0.5 ) * 160.0;
       float sk = smoothstep( 1980.0, 2240.0, h + ( m2 - 0.5 ) * 420.0 - bare );
       c = mix( c, ${C(0xeef1f5)}, sk * 0.96 );
       soft = mix( soft, soft * 0.6, sk );
       grassK = mix( grassK, 0.25, sk );
+      hold = mix( hold, 1.0, sk );
       crown *= 1.0 - k;
     }
 
@@ -716,6 +778,7 @@ const FS = /* glsl */ `
     float beach = ( 1.0 - smoothstep( 5.0, 9.5, bj ) ) * ( 1.0 - smoothstep( 0.28, 0.4, slope ) ) * ( 1.0 - cov.b ) * ( 1.0 - smoothstep( 40.0, 105.0, shore + ( m3 - 0.5 ) * 50.0 + ( m4 - 0.5 ) * 16.0 ) );
     if ( beach > 0.0 ) {
       vec3 sand = mix( ${C(0xdccda2)}, ${C(0xcdbb8d)}, m3 ) * ( 0.95 + 0.1 * m4 );
+      if ( gWinter > 0.5 ) sand *= vec3( 0.62, 0.66, 0.78 );
       // Suyun kıyısında ıslak koyu kum
       sand = mix( sand, ${C(0xa8946a)}, ( 1.0 - smoothstep( 0.2, 1.6, - w ) ) * 0.75 );
       c = mix( c, sand, beach * ( 1.0 - fo * 0.5 ) );
@@ -731,7 +794,7 @@ const FS = /* glsl */ `
     vec3 n = normalize( vec3( - g.x, 1.0, - g.y ) );
     n = mix( n, vec3( 0.0, 1.0, 0.0 ), smoothstep( -0.2, 0.2, w ) );
     oCol = vec4( c, 0.5 + 0.5 * w / ( abs( w ) + 6.0 ) );
-    oAux = vec4( clamp( n.xz * 0.5 + 0.5 + ( dith.xy - 0.5 ) / 255.0, 0.0, 1.0 ), seen * sv, w > 0.0 ? foam : mix( grassK, 0.0, crown ) );
+    oAux = vec4( clamp( n.xz * 0.5 + 0.5 + ( dith.xy - 0.5 ) / 255.0, 0.0, 1.0 ), seen * sv, w > 0.0 ? foam : mix( gWinter > 0.5 ? clamp( hold, 0.0, 1.0 ) : grassK, 0.0, crown ) );
   }
 `;
 
@@ -902,6 +965,14 @@ export class MeadowPainter implements GroundPainter {
   private repaint(bake: GroundBake, x0: number, z0: number, x1: number, z1: number): void {
     bake.touch(x0, z0, x1, z1);
     this.changed.push([x0, z0, x1, z1]);
+  }
+
+  /** Mevsim: kışın zemin karın altındaki hâliyle, orman yapraksız boyanır. Değiştiyse true (yeniden boyanmalı). */
+  setWinter(on: boolean): boolean {
+    if (U.gWinter.value === (on ? 1 : 0)) return false;
+    U.gWinter.value = on ? 1 : 0;
+    pineSeason.winter = on;
+    return true;
   }
 
   /** Orman tabanının boyandığı en kaba piksel (m): 3B ağaç halkasının yarıçapına göre. Değiştiyse true (yeniden boyanmalı). */

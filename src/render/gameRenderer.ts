@@ -7,6 +7,9 @@ import { FIRE_RADIUS } from '../sim/structures/fireStation';
 import { SHOPS } from '../sim/economy';
 import { fireVehicle } from './fireVehicles';
 import { Traffic } from './traffic';
+import { Birds } from './birds';
+import { Hearth } from './hearth';
+import { groundMatU } from './groundMaterial';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
 import { detectProbabilityAt } from '../sim/structures/radar';
 import { RUNWAY_HALF, corridorMargin } from '../sim/structures/airbase';
@@ -34,7 +37,8 @@ import { Atmosphere, WIND, sunAt, worldHour } from './atmosphere';
 import { ShadowRig } from './shadows';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
-import { Clouds } from './clouds';
+import { Clouds, cloudU } from './clouds';
+import { Mist } from './mist';
 import { Snowfall } from './snowfall';
 import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
@@ -248,8 +252,10 @@ export class GameRenderer {
   readonly atmosphere: Atmosphere;
   /** Güneş gölgesi (yalnız Yüksek kalite). */
   readonly shadows: ShadowRig;
-  /** Parlama ışığı (yalnız Yüksek kalite, ayarla; bloom.ts). */
+  /** Parlama ışığı ve ışık huzmeleri (yalnız Yüksek ve Ultra, ışık ayarıyla; bloom.ts, shafts.ts). */
   private readonly bloom: Bloom;
+  /** Sabah pusu (ışık ayarı Tam). */
+  private readonly mist = new Mist();
   readonly clouds: Clouds;
   /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
   readonly snowfall: Snowfall;
@@ -364,6 +370,12 @@ export class GameRenderer {
   private fireViews = new Map<string, THREE.Mesh>();
   /** Yollardaki sivil araçlar (yalnız görüntü). */
   private traffic = new Traffic();
+  /** Küçük canlılık (2026-12-27; yalnız görüntü, updateLife): kuşlar ve baca dumanı; saati, kaç saniyedir durduğu, köy ve çiftlik modelleri. */
+  private readonly birds = new Birds(this.scene);
+  private readonly hearth = new Hearth(this.scene);
+  private lifeT = 0;
+  private lifeIdle = 0;
+  private readonly lifeRoots: THREE.Object3D[] = [];
   private corridorMat = new THREE.LineBasicMaterial({ color: 0x4a4857, transparent: true, opacity: 0.6 });
   private coverage: THREE.InstancedMesh | null = null;
   private coverageKey = '';
@@ -391,7 +403,7 @@ export class GameRenderer {
     // Ton eşleme: renkler pastel kalır (Neutral orta tonlara dokunmaz), yalnız parlaklar yumuşakça sıkışır
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.bloom = new Bloom(this.renderer);
+    this.bloom = new Bloom(this.renderer, cloudU);
     device.hdr = this.bloom.supported;
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
@@ -524,6 +536,10 @@ export class GameRenderer {
     this.festFx.setQuality(q.puffs);
     this.clouds.setDensity(settings.graphics.clouds ? q.clouds : 0);
     this.snowfall.setQuality(settings.graphics.quality);
+    this.birds.setQuality(q.life);
+    this.hearth.setQuality(q.life);
+    this.atmosphere.setNightDetail(q.life);
+    groundMatU.gWind.value.z = q.life >= 2 ? 1 : 0;
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     if (this.world) this.prepareShadows();
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
@@ -730,6 +746,7 @@ export class GameRenderer {
     this.updateClearings(w);
     // Harita değiştiyse önce arazi örtüsü, sonra arazi ve süs yeniden kurulur
     computeLandcover();
+    if (this.terrain.setWinter(winterOn())) this.scenery.reseason();
     this.terrain.update(this.camera, !!this.fixedBuffer || !draw);
     this.scenery.rebuild();
     for (const c of this.terrain.painter.changed) this.scenery.touchGround(c[0], c[1], c[2], c[3]);
@@ -788,6 +805,7 @@ export class GameRenderer {
     this.roadLayer.update(w, this.rig.distance);
     this.syncFire(w);
     this.traffic.update(w, simDt, this.rig.distance);
+    this.updateLife(w, simDt, realDt);
     this.syncAircraft(w, simDt, vis, ms, draw && !this.fixedBuffer);
     this.syncIcons(w);
     this.syncBombs(w, ms);
@@ -822,16 +840,55 @@ export class GameRenderer {
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
     setFxNight(this.atmosphere.night);
-    if (bloomOn) this.bloom.render(this.scene, this.camera);
-    else {
+    this.mist.aim(this.airOn, this.atmosphere.hour, this.rig.distance, w.time, this.atmosphere.overcast);
+    this.mist.show(true);
+    if (bloomOn) {
+      const a = this.atmosphere;
+      this.bloom.air = this.airOn;
+      this.bloom.shafts.aim(this.camera, a.sunDir, a.sun.color, this.airOn ? this.shaftStrength(w.time) : 0);
+      this.bloom.render(this.scene, this.camera);
+    } else {
       this.bloom.release();
       this.renderer.render(this.scene, this.camera);
     }
+    this.mist.show(false);
   }
 
-  /** Parlama ışığı çiziliyor mu: Yüksek kalite, ayar açık, cihaz destekliyor; video kaydında yok. */
+  /** Kuşlar, baca dumanı, gece göğü. Kendi saatleri: oyun duruyorken durur, hızlandırmada gerçek hızda akar (kuşlar 4×'te vızıldamasın). */
+  private updateLife(w: World, simDt: number, realDt: number): void {
+    this.lifeIdle = simDt > 0 ? 0 : this.lifeIdle + realDt;
+    const dt = this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0;
+    const t = (this.lifeT += dt);
+    const px = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.rig.viewH;
+    const winter = winterOn();
+    this.lifeRoots.length = 0;
+    if (settings.map.scenery) {
+      this.farms.roots(this.lifeRoots);
+      this.decor.roots(this.lifeRoots);
+    }
+    this.hearth.update(t, this.camera, px, this.atmosphere.hour, winter, this.structViews.values(), this.lifeRoots, settings.map.effects);
+    this.birds.update(t, dt, this.camera, this.rig.distance, px, this.atmosphere.sunDir.y, winter, w, settings.map.scenery);
+    this.atmosphere.setNight(t, dt, w.time, winter);
+  }
+
+  /** Parlama ışığı çiziliyor mu: Yüksek ya da Ultra, ışık ayarı açık, cihaz destekliyor; video kaydında yok. */
   get glowOn(): boolean {
-    return !this.fixedBuffer && this.bloom.supported && settings.graphics.bloom && quality().bloom;
+    return !this.fixedBuffer && this.bloom.supported && settings.graphics.light !== 'off' && quality().bloom;
+  }
+
+  /** Işık ayarı Tam: huzmeler ve pus da çizilir. */
+  get airOn(): boolean {
+    return this.glowOn && settings.graphics.light === 'full';
+  }
+
+  /**
+   * Işık huzmelerinin gücü: güneş ufuktan biraz yükselince belirir, öğlede yarıya iner; kar yağarken ve uzaktan bakınca
+   * söner. Hep aynı durmasın: havanın pusu gibi dakikalar içinde güçlenip zayıflar (ara ara belirgin, çoğu zaman hafif).
+   */
+  private shaftStrength(time: number): number {
+    const y = this.atmosphere.sunDir.y;
+    const beat = 0.5 + 0.28 * Math.sin(time / 211) + 0.22 * Math.sin(time / 83 + 1.7);
+    return 4 * smoothstep(0.01, 0.12, y) * (1 - 0.45 * smoothstep(0.55, 0.93, y)) * (1 - this.atmosphere.overcast) * this.clouds.shown * (0.45 + smoothstep(0.35, 0.85, beat));
   }
 
   /**
@@ -852,6 +909,7 @@ export class GameRenderer {
     // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
     const seen = compileVisible(this.renderer, this.scene, this.camera);
     this.renderer.compile(this.scene, this.camera);
+    this.bloom.air = this.airOn;
     if (this.glowOn) this.bloom.prepare();
     this.prepareShadows();
     await Promise.all([ground, seen]);
@@ -2351,9 +2409,11 @@ export class GameRenderer {
           break;
         case 'groundExplosion':
           this.effects.groundExplosion(e.pos, e.size, vis);
+          this.birds.boom(e.pos);
           break;
         case 'crash':
           this.effects.crash(e.pos, vis);
+          this.birds.boom(e.pos);
           if (LOOKS) this.festiveBoom(e.spec, e.team, e.pos, undefined, true, vis);
           break;
         case 'flak':

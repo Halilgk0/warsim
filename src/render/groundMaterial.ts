@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
-import { linkAtmosphere } from './atmosphere';
+import { WIND, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { noiseU } from './groundPaint';
@@ -20,6 +20,8 @@ export const groundMatU = {
   /** Dalga zamanı (dünya zamanı, sn) ve gücü (0: düz su). */
   waterTime: { value: 0 },
   waterQ: { value: 1 },
+  /** Zeminde rüzgâr (yazın otta dalga, kışın savrulan kar; Yüksek ve Ultra): x, z esiş yönü, güç (0 kapalı). */
+  gWind: { value: new THREE.Vector3(WIND.x, WIND.z, 0).normalize() },
   /** 3B ağaç halkasının yarıçapı (m; 0: ağaç çizilmiyor, scenery.ts). */
   gtRing: { value: 0 },
   /** Arazi ağının köşe yükseklikleri: düğüm başına bir satır (groundMesh.ts). */
@@ -34,6 +36,7 @@ ${BAKE_GLSL}
   uniform float waterTime;
   uniform float waterQ;
   uniform float gtRing;
+  uniform vec3 gWind;
 ${SNOW_PARS}
 `;
 
@@ -68,10 +71,10 @@ const LAND = /* glsl */ `
   }
   vec3 gNw = vec3( gX.r * 2.0 - 1.00392, 0.0, gX.g * 2.0 - 1.00392 );
   gNw.y = sqrt( max( 0.04, 1.0 - dot( gNw.xz, gNw.xz ) ) );
-  // Kış görünümü (snow.ts): karanın her yerinde kar; derinlik yere göre. İnce yerde kuru ot ve toprak görünür; ağaç taçlarında
-  // kar az (orman uzaktan koyu okunur), dik yüz ve su kıyısı karsız. Büyük dalga gürültü dokusundan (~900 ve ~215 m), ince doku
-  // yakın ot dokusundan; kar dokusundan iki örnek (rüzgâr boyunca uzayan ~960 × 320 m'lik karo: açık yerlerin öbekleri; 102 m'lik
-  // karo). 2026-12-18: yamaların kenarı keskin (snCut; eskiden geniş geçişli, bulanık lekeler), kar dalgaları renge boyanmıyor,
+  // Kış görünümü (snow.ts): karanın her yerinde kar; derinlik yere göre. gX.a: boyacının karı tutma payı (groundPaint.ts hold;
+  // 2026-12-27): taç ve çit 0 (karı boyanmış renginde: orman koyu, tepesi karlı), sürülmüş tarla ve toprak yol arada, çayır 1.
+  // İnce yerde kuru ot ve toprak görünür; dik yüz ve su kıyısı karsız. Büyük dalga gürültü dokusundan (~900 ve ~215 m), ince
+  // doku yakın ot dokusundan; kar dokusundan iki örnek (rüzgâr boyunca uzayan ~960 × 320 m'lik karo: snowBare; 102 m'lik karo). 2026-12-18: yamaların kenarı keskin (snCut; eskiden geniş geçişli, bulanık lekeler), kar dalgaları renge boyanmıyor,
   // kabartmayla ışık alıyor (snowRelief; gSnow ve gRel ışık ve normal aşamasında da okunur)
   float gSnow = 0.0;
   vec3 gRel = vec3( 0.0 );
@@ -85,36 +88,54 @@ const LAND = /* glsl */ `
     vec4 sf = texture2D( snowTex, slp.yx / 102.4 + 0.37 ) - 0.5;
     snG.y = sf.g * 0.3 + sf.b * 0.25;
     if ( gFoot < 1.4 ) snG.w = ( texture2D( snowTex, slp / 23.0 + 0.19 ).b - 0.5 ) * ( 1.0 - smoothstep( 0.7, 1.4, gFoot ) );
-    // Orman payı haritanın en kaba düzeyinden (~100–200 m'lik doku; taçta a ≈ 0): kenarı yumuşak, tek ağaçlar sayılmaz. Piksel
-    // başına taçla orman karın içinde keskin kenarlı gri lekeler oluyordu. Tarla (a ≈ 0,45) piksel başına: parseller ince karın
-    // altından seçilir
-    float forest = 1.0 - smoothstep( 0.03, 0.2, textureLod( gBakeAux, vec3( vCloudW.xz * gBakeP.y * exp2( - gBakeP.z ), gBakeP.z ), 0.0 ).a );
-    float field = smoothstep( 0.35, 0.42, gX.a ) * ( 1.0 - smoothstep( 0.5, 0.7, gX.a ) );
-    // Eğim: boyanmış taçların tümsekleri sayılmaz (yüzey normaline giren taç kabartması karı dik yamaç gibi siliyor, orman karsız
-    // gri lekeler oluyordu)
-    float crownPx = 0.8 * ( 1.0 - smoothstep( 0.03, 0.2, gX.a ) );
-    vec3 sN = normalize( vec3( gNw.x * ( 1.0 - crownPx ), gNw.y, gNw.z * ( 1.0 - crownPx ) ) );
-    float bare = sw.r * 0.75 + sw.g * 0.35;
-    float d = snowDepth( vCloudW, sN.z ) + snG.x * 0.45 + bare + snG.y * 0.75 + snG.z * 0.5 + snG.w * 0.32;
+    // Taç payı ve açıkta karı tutma payı
+    float crownPx = 1.0 - smoothstep( 0.04, 0.34, gX.a );
+    float hold = smoothstep( 0.02, 0.98, gX.a );
+    vec3 sN = normalize( vec3( gNw.x * ( 1.0 - 0.8 * crownPx ), gNw.y, gNw.z * ( 1.0 - 0.8 * crownPx ) ) );
+    float d = snowDepth( vCloudW, sN.z ) + snG.x * 0.45 + snowBare( sw.rg, snG.x ) + snG.y * 0.75 + snG.z * 0.5 + snG.w * 0.32 - ( 1.0 - hold ) * 0.15;
     // Yamanın kenarı keskin; ince karda (eşiğe yakın) yakında ot uçları karın içinden çıkar
     float cover = snCut( d, 0.6, 0.03 );
     float thin = 1.0 - smoothstep( 0.62, 0.92, d );
     cover *= 1.0 - thin * ( 0.1 + 0.45 * smoothstep( 0.5, 0.68, gNt ) * gNear );
     // Kıyı: boyanmış kıyı çizgisiyle aynı yerde (karada −gW yükseklik, kıyıda kıvrımlı)
     float snK = cover * smoothstep( 0.5, 0.82, sN.y + snG.y * 0.6 ) * smoothstep( 0.3, 2.6, - gW + snG.y * 4.0 );
-    // Karın altından görünen zemin: solmuş kış otu; karın eridiği kenarda ıslak, koyu toprak şeridi
+    // Karın altından görünen zemin: solmuş, bej kış otu (doygun sarı lekeler yapıştırma gibi duruyordu); karın eridiği kenarda ıslak,
+    // koyu toprak şeridi
     float sl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, sl * vec3( 1.22, 0.96, 0.68 ), 0.75 * ( 1.0 - 0.6 * forest ) );
-    diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - cover ) * smoothstep( 0.4, 0.58, d ) * ( 1.0 - forest );
+    diffuseColor.rgb = mix( diffuseColor.rgb, sl * vec3( 1.06, 0.97, 0.84 ), 0.8 * ( 1.0 - crownPx ) );
+    diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - cover ) * smoothstep( 0.4, 0.58, d ) * ( 1.0 - crownPx );
     // Kar dalgaları ve topaklar kabartmadır (güneşi alan sırt, gölgede mavimsi çukur); renkte yalnız hafif ton
     gRel = snowRelief( vCloudW.xz, gFoot );
-    vec3 sc = snowShade( 0.8 + gRel.z * 0.16 + snG.y * 0.3 + snG.x * 0.12 );
-    // Orman uzaktan koyu okunur (taçlar), yakında tabanı karlı
-    float fk = mix( 0.72, 0.34, smoothstep( 3.0, 18.0, gFoot * 1.5 ) );
-    gSnow = snK * mix( 0.96 - 0.07 * field, fk, forest );
+    vec3 sc = snowShade( 0.76 + gRel.z * 0.22 + snG.y * 0.3 + snG.x * 0.4 );
+    gSnow = snK * hold * 0.97;
     diffuseColor.rgb = mix( diffuseColor.rgb, sc, gSnow );
-    float rk = gSnow * ( 1.0 - 0.75 * forest );
-    gNw = normalize( vec3( gNw.x - gRel.x * rk, gNw.y, gNw.z - gRel.y * rk ) );
+    gNw = normalize( vec3( gNw.x - gRel.x * gSnow, gNw.y, gNw.z - gRel.y * gSnow ) );
+    // Tacın boyanmış karı da kar gibi ışık alır (gölgede mavimsi)
+    gSnow = max( gSnow, crownPx * smoothstep( 0.1, 0.45, sl ) * 0.8 );
+  }
+  // Rüzgâr (2026-12-27): yazın ot ve ekinde esintiyle yürüyen açık dalgalar, kışın karın üstünde akan ince kar tülleri. Esinti öbekleri
+  // (~1 km) alanda gezer: her yer aynı anda dalgalanmaz. Yalnız yakında (uzakta dalga pikselden küçük)
+  if ( gWind.z > 0.0 && gW < - 0.6 && gFoot < 5.0 ) {
+    vec2 wq = vec2( dot( vCloudW.xz, gWind.xy ), dot( vCloudW.xz, vec2( - gWind.y, gWind.x ) ) );
+    float wGust = smoothstep( 0.36, 0.66, textureLod( gNoise, ( wq - vec2( 5.0 * waterTime, 0.0 ) ) / vec2( 163840.0, 102400.0 ), 0.0 ).g );
+    if ( wGust > 0.0 ) {
+      if ( snowOn > 0.0 ) {
+        // Tül, rüzgâr boyunca uzun; hafifçe kıvrılarak akar
+        float wBend = textureLod( gNoise, wq / 25600.0 + 0.4, 0.0 ).r * 26.0;
+        float v1 = textureLod( gNoise, vec2( wq.x - 15.0 * waterTime, wq.y + wBend ) / vec2( 15360.0, 1792.0 ), 0.0 ).r;
+        float v2 = textureLod( gNoise, vec2( wq.x - 19.0 * waterTime, wq.y + wBend * 0.7 ) / vec2( 6144.0, 768.0 ) + 0.3, 0.0 ).g;
+        float veil = smoothstep( 0.42, 0.86, v1 * 0.6 + v2 * 0.4 ) * wGust * gWind.z * ( 1.0 - smoothstep( 1.6, 4.0, gFoot ) ) * smoothstep( 0.03, 0.4, gX.a );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.96, 1.0 ), veil * mix( 0.42, 0.3, gSnow ) );
+        diffuseColor.rgb *= 1.0 - 0.05 * wGust * gSnow * ( 1.0 - veil );
+      } else {
+        // Dalganın önü rüzgâra dik; ot yatınca açık yüzü görünür
+        float v1 = textureLod( gNoise, vec2( wq.x - 9.0 * waterTime, wq.y ) / vec2( 6656.0, 14336.0 ), 0.0 ).r;
+        float v2 = textureLod( gNoise, vec2( wq.x - 11.0 * waterTime, wq.y ) / vec2( 2816.0, 5632.0 ) + 0.3, 0.0 ).g;
+        float grass = smoothstep( 0.35, 0.8, gX.a ) * smoothstep( - 0.03, 0.01, diffuseColor.g - diffuseColor.r * 0.95 );
+        float wave = ( smoothstep( 0.35, 0.8, v1 * 0.62 + v2 * 0.38 ) - 0.3 ) * wGust * gWind.z * grass * ( 1.0 - smoothstep( 2.0, 5.0, gFoot ) );
+        diffuseColor.rgb *= 1.0 + wave * vec3( 0.52, 0.46, 0.5 );
+      }
+    }
   }
 `;
 
