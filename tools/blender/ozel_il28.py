@@ -755,17 +755,22 @@ if ADIM == 'dikis':
             a_.b[j] = np.maximum(a_.b[j], (0.0009 if k_.get('vida') else 0.0005) * q_ * q_ * (3 - 2 * q_))
             kose = np.clip((np.abs(al) - yb + 0.05) / 0.05, 0, 1) if sk_[0] != 'd' else 0
             a_.e[j] = np.maximum(a_.e[j], np.clip(1 - np.abs(sd + 0.009) / 0.009, 0, 1) * (0.7 + 0.5 * kose))
-    # Dikey kuyrukta ve dümende çapraz perçin sıraları: hücum kenarından firar kenarına, 17 cm arayla iki yöne; sac yorgan gibi hafif kabarık
+    # Dikey kuyrukta ve dümende çapraz perçin sıraları: hücum kenarından firar kenarına, 17 cm arayla iki yöne; sac yorgan gibi hafif kabarık.
+    # Ton üstüne ton: geniş ve sığ, başları silik, metre ölçeğinde bölge bölge kaybolur; güneşe ters yüzde koyu kareli ağ gibi okunmasın
     for ad_ in ('FL', 'FR'):
         a_ = Y4[ad_]
         zl_, zf_ = np.interp(a_.v, IL_FIN[:, 0], IL_FIN[:, 1]), np.interp(a_.v, IL_FIN[:, 0], IL_FIN[:, 2])
         dh_ = a_.u + 7.472 + 0.698 * (a_.v - 1.438)
         kp_ = (a_.u < -8.13) & (a_.u > -8.53) & (a_.v > 3.22) & (a_.v < 3.76)
         j = np.flatnonzero((a_.u < zl_ - 0.1) & (a_.u > zf_ + 0.05) & (a_.v < 4.07) & (a_.v > np.interp(-a_.u, [5.2, 5.7, 8.0], [1.22, 1.30, 1.30])) & ((dh_ > 0.05) | (dh_ < -0.11)) & ~kp_)
+        if not len(j):
+            continue
+        ag_ = 0.40 + 0.60 * np.clip((fbm(a_.u[j] * 0.95 + (3 if ad_ == 'FL' else 12), a_.v[j] * 1.15, a_.u[j] * 0 + 2, 3).astype(np.float32) - 0.385) / 0.17, 0, 1)
+        print('IL28 kuyruk ağı', ad_, 'ortalama güç', round(float(ag_.mean()), 3), 'tam güçte', round(float((ag_ > 0.95).mean()), 3))
         for s_ in (1, -1):
             d = np.mod((a_.u[j] + s_ * a_.v[j]) * 0.70711, 0.17) - 0.085
-            a_.nokta(j, np.mod((a_.u[j] - s_ * a_.v[j]) * 0.70711, 0.036) - 0.018, d, 0.0026, kir=0.48)
-            a_.g[j] = np.minimum(a_.g[j], -0.00040 * 0.45 * np.exp(-(d / 0.018) ** 2))
+            a_.nokta(j, np.mod((a_.u[j] - s_ * a_.v[j]) * 0.70711, 0.036) - 0.018, d, 0.0026, k=0.6 * ag_, kir=0.24 * ag_)
+            a_.g[j] = np.minimum(a_.g[j], -0.00040 * 0.36 * ag_ * np.exp(-(d / 0.024) ** 2))
     h4, g4, c4, p4, b4, e4 = (np.zeros(len(ci4), np.float32) for _ in range(6))
     for a_ in Y4.values():
         h4[a_.i], g4[a_.i] = np.minimum(h4[a_.i], a_.h), np.minimum(g4[a_.i], a_.g)
@@ -976,9 +981,9 @@ if ADIM == 'son':
     # Kapaklar kendi tonunda (değiştirilmiş levha)
     for yz_, sk_, ton_, _ in IL_KAP:
         if ton_:
-            K *= (1 + 0.8 * ton_ * sekil_m(yz_, sk_))[:, None]
+            K *= (1 + 0.8 * ton_ * sekil_m(yz_, sk_) * (1 - KOK))[:, None]
         if _.get('k', 1.0) >= 0.8:
-            boya(0.30 * cerceve_m(yz_, sk_, 0.007), KAH)  # kapağın çevresinde ince çizgi
+            boya(0.30 * cerceve_m(yz_, sk_, 0.007) * (1 - KOK), KAH)  # kapağın çevresinde ince çizgi
 
     # ---- Isı ve is: nasel arkasında saman sarısı, mavi ve kahve halkalar, lülenin dibi kararmış
     lul = nas * orta(Z + 3.32, 0.004)
@@ -1045,7 +1050,7 @@ if ADIM == 'son':
     yer_ = 0.36 + 0.64 * np.clip((0.6 * g_((0.7, 1.1, 0.6), 41) + 0.4 * n_ta - 0.38) / 0.22, 0, 1)
     kir_g = np.where(gvd, 0.95, np.where(nas, 1.0, np.where(dik, 0.75, np.where(NY > 0, 0.95, 0.8)))).astype(np.float32) * (1 - 0.4 * boyl) * arm
     # Perçin sırasının çukurunda kir: ince karelerin sınırı
-    boya(np.clip(yer_ * cek * np.where(dik, 0.048, np.where(kuy, 0.030, 0.044)) * (0.75 + 0.5 * np.clip((0.6 * n_or + 0.4 * n_bu - 0.32) / 0.3, 0, 1)), 0, 0.4) * (1 - 0.5 * boyl) * arm, KAH * 1.8)
+    boya(np.clip(yer_ * cek * np.where(dik, 0.030, np.where(kuy, 0.030, 0.044)) * (0.75 + 0.5 * np.clip((0.6 * n_or + 0.4 * n_bu - 0.32) / 0.3, 0, 1)), 0, 0.4) * (1 - 0.5 * boyl) * arm, KAH * 1.8)
     boya(np.clip(halo * 1.3, 0, 1) * (0.015 + 0.050 * lek) * (0.45 + 0.55 * ky_) * kir_g, lin(0x5C5245) * 1.35)
     # Dikişlerin çevresinde geniş ve yumuşak kahverengi
     gh = cav2.reshape(TEX // 4, 4, TEX // 4, 4).mean((1, 3))
