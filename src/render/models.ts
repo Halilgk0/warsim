@@ -1792,7 +1792,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1957–1959 (2026-12-27)
   // (cl13)
   //
-  // (f84fde)
+  'f84fde',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -2137,6 +2137,7 @@ function markSkin(m: THREE.MeshPhongMaterial): THREE.MeshPhongMaterial {
  * yansımasını ve armanın yıpranmasını ekler (skin.ts SKIN_FINE). Çerçeve aralığı ve ilk çerçevenin z'si (m), dalganın gücü.
  */
 const FINE_SKIN: Record<string, V3> = { f100: [0.237, 1.98, 1], f8u: [0.224, 2.5, 0.8] };
+FINE_SKIN.f84fde = [0.17, 5.22, 0.8];
 FINE_SKIN.b66 = [0.42, 5.6, 1];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
@@ -4388,6 +4389,8 @@ interface ModelDef {
   markIn?: number;
   /** Kanat armasının yeri ve yarıçapı [x, r] (m; yoksa yarı açıklığın %68'i ve veterden): çitle ya da kumandayla çakışınca verilir. */
   wingMark?: [number, number];
+  /** Kanat armasının z'si (yoksa kanadın o yerdeki veter ortası): dümen dikişinin önünde kalsın diye verilir. */
+  wingMarkZ?: number;
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
   finMarkY?: number;
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
@@ -15799,6 +15802,8 @@ function defineModel(key: string): ModelDef {
     // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
     // Batı Almanya'nın F-84F'i: aynı geometri, kendi boyası
     case 'f84fde':
+      // Haçlar kullanıcının görsellerindeki yerinde: gövdede frenin ardında, kanatta kanatçık dikişinin önünde
+      return { ...defineModel('f84f'), markZ: -3.41, markY: 0, markR: 0.36, wingMark: [4.21, 0.4], wingMarkZ: -2.04 };
     case 'f84f': {
       // F-84F, ölçüler NACA'nın ölçülü üç görünüş çiziminden (98 piksel/m), panel çizgileri ve kabin üreticinin çiziminden; ayrıntılar
       // fotoğraflardan. Burunda yanı köşeli oval hava girişi, içinde dikey ayırıcı; öne eğik ön camdan kuyruğa dek inen sırt; ortadan
@@ -17092,7 +17097,7 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
   const x = def.wingMark?.[0] ?? half * 0.68;
   const ch = probe.chord(x, bb.max.z, bb.min.z);
   if (ch) {
-    const z = (ch[0] + ch[1]) / 2;
+    const z = def.wingMarkZ ?? (ch[0] + ch[1]) / 2;
     const hit = probe.vertical(x, z, true);
     if (hit && hit.face) {
       const r = def.wingMark?.[1] ?? Math.min((ch[0] - ch[1]) * 0.36, half * 0.11);
