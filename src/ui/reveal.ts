@@ -10,7 +10,7 @@
 
 import type * as THREE from 'three';
 import { originName, type AircraftSpec } from '../sim/aircraft/specs';
-import { ensureSkin, requestSkin } from '../render/models';
+import { ensurePaint, ensureSkin, requestSkin } from '../render/models';
 import { BAY_TINT, BAY_YAW } from '../render/bay';
 import { OWN_AT, REVEAL_END, ROW_AT, RevealScene, canReveal, dropHall, loadHall, strike } from '../render/reveal';
 import { RARITY, equipSkin, equippedSkin, type Rarity, type SkinDef } from '../skins';
@@ -119,7 +119,11 @@ export class RevealBox {
     });
     late.catch(() => undefined);
     try {
-      const files = Promise.all([loadHall(small()), requestSkin(look.spec.model) ? null : ensureSkin(look.spec.model)]);
+      const files = Promise.all([
+        loadHall(small()),
+        requestSkin(look.spec.model) ? null : ensureSkin(look.spec.model),
+        look.skin.paint ? ensurePaint(look.spec.model, look.skin.paint) : null,
+      ]);
       const [hall] = await Promise.race([files, late]);
       await Promise.race([heard, sleep(SOUND_WAIT)]);
       await dark;

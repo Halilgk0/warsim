@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { SPECS, ROLE_NAMES, originName, type AircraftSpec } from '../sim/aircraft/specs';
-import { ensureSkin, requestSkin } from '../render/models';
+import { ensurePaint, ensureSkin } from '../render/models';
 import { BAY_SHOT, BAY_TINT, BAY_YAW, HangarBay } from '../render/bay';
 import { RARITIES, RARITY, SKINS, equipSkin, equippedSkin, ownsSkin, skinVersion, type SkinDef } from '../skins';
 import { KEY_COST, dailyOffers, shopDay, shopDayEnd, type ShopOffer } from '../net/shop';
@@ -793,7 +793,7 @@ export class ShopBox {
       if (turn === this.turn) this.start();
     };
     // Önce pencere çizilsin (model kurmak telefonda birkaç yüz milisaniye), sonra sahne
-    const ready = requestSkin(spec.model) ? Promise.resolve() : ensureSkin(spec.model);
+    const ready = Promise.all([ensureSkin(spec.model), skin.paint ? ensurePaint(spec.model, skin.paint) : null]);
     void ready.then(() => requestAnimationFrame(() => setTimeout(() => void put(), 0)));
   }
 

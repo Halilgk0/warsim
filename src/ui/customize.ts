@@ -1,23 +1,24 @@
-// Özelleştirme (2026-12-10): ana menüden açılan yılbaşı görünümleri penceresi. Hangara benzer ama aynısı değil:
-// gece mavisi sahne, kar yağar, uçak karlı zeminin üstünde süzülür; solda ülke sekmeleri ve uçaklar, sağda uçağın iki ya da üç görünümü
-// ve standart boya (nadirlik, kaç uçakta bulunduğu). Karta dokunmak önizler, "Kuşan" seçer (skins.ts; seçim hesaba yazılır, looksSync.ts).
-// Görünümler günlük mağazada hangar anahtarıyla alınır (ui/shop.ts): sahip olunmayan kilitli, önizlenir ama kuşanılmaz.
-// Önizlemede gece kipinde yapı ışıkları da yanar (archNight 1, yalnız bu pencerenin çiziminde). Sürükleyerek döner.
-// Süslerin ışıkları (ren geyiğinin kırmızı burnu, kızağın fenerleri) gerçek nokta ışık; anahtar ışık gölge düşürür (Düşük kalitede yok).
+// Özelleştirme (2026-12-10; sahnesi 2026-12-27): ana menüden açılan uçak görünümleri penceresi. Solda ülke sekmeleri ve uçaklar, ortada
+// uçağın durduğu kapalı sergi hangarı (render/showroom.ts: uçak tekerlekleri üstünde, sürükleyince çevresinde kamera döner), sağda uçağın
+// görünümleri ve standart boya (nadirlik, kaç uçakta bulunduğu). Karta dokunmak önizler, "Kuşan" seçer (skins.ts; seçim hesaba yazılır,
+// looksSync.ts). Görünümler günlük mağazada hangar anahtarıyla alınır (ui/shop.ts): sahip olunmayan kilitli, önizlenir ama kuşanılmaz.
+// Gece kipinde hangarın lambaları ve süslerin ışıkları yanar. Görüntü değişmiyorken çizilmez (telefon ısınmasın); süslerin ampulleri
+// kıpırdıyorsa saniyede 30 kare. Hangar çizilemezse (internet yok, eski ekran kartı) uçağın hazır resmi durur.
 
 import * as THREE from 'three';
 import { SPEC_LIST, originName, type AircraftSpec } from '../sim/aircraft/specs';
 import { aircraftNode } from '../sim/tech';
 import { NATIONS, nationOf, type NationId } from '../sim/nations';
-import { buildAircraftModel, ensureSkin, requestSkin, type AircraftModel } from '../render/models';
-import { applyFestive, festiveTick } from '../render/festive';
-import { archU } from '../render/arch';
-import { updateLamps } from '../render/lamps';
+import { ensurePaint, ensureSkin, wantRich } from '../render/models';
+import { canReveal } from '../render/reveal';
+import { SHOW_TILT, Showroom, dropRoom, loadRoom } from '../render/showroom';
+import { RICH } from '../platform';
 import { RARITY, SKINS, collection, equipSkin, equippedCount, equippedSkin, ownsSkin, skinCount, skinsFor, type SkinDef } from '../skins';
 import { KEY_COST, type ShopOffer } from '../net/shop';
 import { KEY_ICON } from '../hangarKeys';
-import { saveSettings, settings } from './settings';
+import { frameGap, saveSettings, settings } from './settings';
 import { SHOP_ICON, SHOP_ON, todayOffers } from './shop';
+import { Turntable } from './turn';
 import { esc } from './dom';
 import { L } from '../i18n';
 
@@ -50,72 +51,12 @@ const inTree = (s: AircraftSpec): boolean => {
   return !!node && !node.future && s.playable;
 };
 
-/** Yumuşak beyaz nokta (kar tanesi). */
-export function flakeTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const x = c.getContext('2d')!;
-  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 32, 32);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** Karlı zemin: ortası dolu, kenara doğru sönen, ince parıltılı. */
-export function snowFloor(): THREE.CanvasTexture {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const x = c.getContext('2d')!;
-  const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, 'rgba(246, 250, 255, 0.95)');
-  g.addColorStop(0.55, 'rgba(226, 236, 250, 0.7)');
-  g.addColorStop(1, 'rgba(210, 224, 245, 0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, S, S);
-  // Rüzgârın bıraktığı hafif dalgalar ve parıltılar (yalnız dolu yerde)
-  x.globalCompositeOperation = 'source-atop';
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  x.strokeStyle = 'rgba(150, 172, 210, 0.16)';
-  x.lineWidth = 3;
-  for (let i = 0; i < 14; i++) {
-    const y = rnd() * S;
-    x.beginPath();
-    x.moveTo(0, y);
-    x.bezierCurveTo(S * 0.3, y + (rnd() - 0.5) * 60, S * 0.7, y + (rnd() - 0.5) * 60, S, y + (rnd() - 0.5) * 40);
-    x.stroke();
-  }
-  for (let i = 0; i < 260; i++) {
-    x.fillStyle = `rgba(255,255,255,${0.35 + rnd() * 0.6})`;
-    x.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-/** Uçağın altında yumuşak gölge. */
-export function blobTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const x = c.getContext('2d')!;
-  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(20, 30, 60, 0.55)');
-  g.addColorStop(1, 'rgba(20, 30, 60, 0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-}
-
-const FLAKES = 460;
-const TAU = Math.PI * 2;
+/** Çizilecek en çok nokta (Düşük, Orta, Yüksek): pencere büyüdükçe çözünürlük buna göre iner. */
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const PIXELS = TOUCH ? [0.7e6, 1.1e6, 1.6e6] : [1.0e6, 2.0e6, 3.0e6];
+const level = (): 0 | 1 | 2 => ({ low: 0, medium: 1, high: 2, ultra: 2 } as const)[settings.graphics.quality];
+/** Pencere açılınca kameranın uçağa yaklaşma süresi (sn). */
+const APPROACH = 1.1;
 
 /** Nadirlik yıldızları (yaygın bir, efsanevi beş): dolu ve sönük (☆ kimi yazı tiplerinde ★ gibi dolu çiziliyor). */
 export const stars = (n: number) => '★'.repeat(n) + (n < 5 ? `<span class="cz-off">${'★'.repeat(5 - n)}</span>` : '');
@@ -129,36 +70,29 @@ export class CustomizeBox {
   nation: NationId | undefined;
   private readonly el: HTMLElement;
   private renderer: THREE.WebGLRenderer | null = null;
-  private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.3, 3000);
-  private readonly pivot = new THREE.Group();
-  // Sahne ilk açılışta kurulur (setup)
-  private floor!: THREE.Mesh;
-  private blob!: THREE.Mesh;
-  private snow!: THREE.Points;
-  private readonly flake = { speed: new Float32Array(FLAKES), phase: new Float32Array(FLAKES) };
-  private lights!: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight; rim: THREE.DirectionalLight };
-  /** Gölge alan zemin (anahtar ışığın gölgesi). */
-  private shade!: THREE.Mesh;
-  /**
-   * Süs ışıkları havuzu (kırmızı burun, fenerler): sayısı sabit, kullanılmayan söner; ışık sayısı değişse bütün gölgelendiriciler
-   * yeniden derlenirdi (uçak değiştirirken takılma).
-   */
-  private readonly glowLights: THREE.PointLight[] = [];
-  private model: AircraftModel | null = null;
+  private room: Showroom | null = null;
+  private readonly table = new Turntable({ tilt: SHOW_TILT, zoom: [0.85, 2.8] });
   private spec: AircraftSpec | null = null;
   /** Önizlenen görünüm ('' standart boya). */
   private look = '';
   private origin = '';
   private night = true;
+  /** Işığın şimdiki yeri (0 gündüz, 1 gece): düğmeye basınca yumuşak geçer. */
+  private nightNow = 1;
   private raf = 0;
   private last = 0;
-  private t0 = performance.now();
-  private radius = 6;
-  private yaw = 0.6;
-  private tilt = 0;
-  private drag: { x: number; y: number; yaw: number; tilt: number } | null = null;
-  private zoom = 1;
+  private lastRaf = 0;
+  private readonly t0 = performance.now();
+  /** Sahneye konan her uçak ya da görünüm: geç gelen eskisi atlanır. */
+  private turn = 0;
+  /** Görüntü değişti: durağan sahne de bir kez çizilir. */
+  private dirty = true;
+  private opened = 0;
+  private size = '';
+  private ratio = 1;
+  private slow = 0;
+  /** Süren derlemeler: pencere kapanınca çizici ancak onlar bitince bırakılır (three.js yoklarken malzemeyi bulamayıp hata veriyordu). */
+  private busy: Promise<unknown> = Promise.resolve();
   private readonly list: AircraftSpec[];
   private readonly origins: string[];
 
@@ -176,44 +110,7 @@ export class CustomizeBox {
       if (e.key === 'Escape') this.close();
       e.stopPropagation();
     });
-    window.addEventListener('resize', () => this.isOpen && this.resize());
-  }
-
-  /** Işıklar, karlı zemin, gölge ve kar taneleri (ilk açılışta bir kez). */
-  private setup(): void {
-    const hemi = new THREE.HemisphereLight(0x8aa6e0, 0x1c2840, 1.2);
-    const key = new THREE.DirectionalLight(0xffd9a8, 1.2);
-    key.position.set(3, 2.5, 4);
-    const rim = new THREE.DirectionalLight(0xbfd2ff, 0.9);
-    rim.position.set(-3, 5, -3);
-    // Gölge: boynuz, çan, kızak ve hediyeler gövdeye ve kara gölge düşürür (çerçeve modelin boyuna göre, placeModel)
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.bias = -0.0005;
-    key.shadow.normalBias = 0.03;
-    this.lights = { hemi, key, rim };
-    this.scene.add(hemi, key, rim, this.pivot);
-    for (let i = 0; i < 4; i++) this.glowLights.push(new THREE.PointLight(0xffffff, 0, 3, 1.6));
-
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: snowFloor(), transparent: true, depthWrite: false }));
-    this.floor.renderOrder = -2;
-    this.blob = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
-    this.blob.renderOrder = -1;
-    this.shade = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x0b1630, opacity: 0.3, depthWrite: false }));
-    this.shade.receiveShadow = true;
-    this.shade.renderOrder = -1;
-    this.scene.add(this.floor, this.blob, this.shade);
-
-    const pos = new Float32Array(FLAKES * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.snow = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, map: flakeTexture(), transparent: true, depthWrite: false, color: 0xffffff, sizeAttenuation: true }));
-    this.snow.frustumCulled = false;
-    this.scene.add(this.snow);
-    for (let i = 0; i < FLAKES; i++) {
-      this.flake.speed[i] = 0.35 + Math.random() * 0.65;
-      this.flake.phase[i] = Math.random() * TAU;
-    }
+    window.addEventListener('resize', () => (this.dirty = true));
   }
 
   /** nation: ana menüde seçili ülke (pencere ilk açılışta o ülkenin sekmesiyle ve avcısıyla açılır); focus: açılınca gösterilecek uçak. */
@@ -229,24 +126,10 @@ export class CustomizeBox {
     }
     if (!this.origin) this.origin = own?.origin && this.origins.includes(own.origin) ? own.origin : this.origins[0];
     this.el.innerHTML = this.html();
-    if (!this.renderer) {
-      this.setup();
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      this.renderer.setClearColor(0x000000, 0);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      // Gölge yalnız Orta ve Yüksek kalitede (pencere ilk açılırken)
-      this.renderer.shadowMap.enabled = settings.graphics.quality !== 'low';
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      this.bindDrag(this.renderer.domElement);
-    }
-    this.el.querySelector('.cz-stage')!.prepend(this.renderer.domElement);
-    this.resize();
+    this.openStage();
     const first = this.spec && this.spec.origin === this.origin ? this.spec : (own ? SPEC_LIST.find((s) => s.id === own.fighter && s.origin === this.origin) : undefined) ?? this.list.find((s) => s.origin === this.origin)!;
     this.show(first);
     if (fs && focus) this.setLook(focus.look);
-    this.last = performance.now();
-    cancelAnimationFrame(this.raf);
-    this.raf = requestAnimationFrame(this.animate);
     this.el.querySelector<HTMLElement>('.cz-card')?.focus({ preventScroll: true });
   }
 
@@ -254,8 +137,7 @@ export class CustomizeBox {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.el.classList.add('hidden');
-    cancelAnimationFrame(this.raf);
-    this.drag = null;
+    this.dropStage();
   }
 
   private html(): string {
@@ -274,11 +156,12 @@ export class CustomizeBox {
       <div class="cz-body">
         <div class="cz-list"></div>
         <div class="cz-stage">
+          <img class="cz-wait" alt="" onerror="this.removeAttribute('src')">
           <div class="cz-cap"><b></b><small></small></div>
           <div class="cz-tools">
             <button data-cz="night" title="${L('Gece ve gündüz', 'Night and day')}"></button>
           </div>
-          <span class="cz-hint">${L('↔ Sürükleyerek çevir', '↔ Drag to turn')}</span>
+          <span class="cz-hint"></span>
         </div>
         <div class="cz-side">
           <div class="cz-skins"></div>
@@ -337,7 +220,7 @@ export class CustomizeBox {
         return;
       case 'night':
         this.night = !this.night;
-        this.applyLight();
+        this.nightButton();
         return;
       case 'show': {
         const on = (b as HTMLInputElement).checked;
@@ -358,23 +241,19 @@ export class CustomizeBox {
     for (const b of this.el.querySelectorAll<HTMLElement>('[data-cz="nat"]')) b.classList.toggle('active', b.dataset.v === this.origin);
     this.renderList();
     this.renderSkins();
-    this.placeModel();
+    this.nightButton();
+    this.stage();
     const cap = this.el.querySelector('.cz-cap');
     if (cap) {
       cap.querySelector('b')!.textContent = spec.abbr;
       cap.querySelector('small')!.textContent = spec.name;
     }
-    this.applyLight();
-    // Blender dokusu henüz inmediyse kodla boyanmış model; inince yenilenir
-    if (!requestSkin(spec.model)) void ensureSkin(spec.model).then(() => {
-      if (this.isOpen && this.spec === spec) this.placeModel();
-    });
   }
 
   private setLook(id: string): void {
     this.look = id;
     this.renderSkins();
-    this.placeModel();
+    this.stage();
   }
 
   private renderList(): void {
@@ -430,168 +309,164 @@ export class CustomizeBox {
       + skinsFor(spec).map((s) => card(s.id, s.name, s.variant, s.desc, tag(s), `r-${s.rarity}`)).join('');
   }
 
-  /** Modeli kur (görünümüyle); çerçeve ve zemin modelin boyuna göre. */
-  private placeModel(): void {
-    const spec = this.spec;
-    if (!spec) return;
-    this.pivot.clear();
-    const model = buildAircraftModel(spec.model, { gear: false });
-    // Takım toplanmış (uçak karın üstünde süzülür)
-    for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (model.joints[n]) model.joints[n].visible = false;
-    const skin = skinsFor(spec).find((s) => s.id === this.look);
-    const view = skin ? applyFestive(model, spec.model, skin, true, 1) : null;
-    // Uçak ve süsleri (saydam olmayan parçalar) kendine ve zemine gölge düşürür
-    model.root.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || Array.isArray(m.material) || m.material.transparent) return;
-      m.castShadow = true;
-      m.receiveShadow = true;
-    });
-    this.pivot.add(model.root);
-    this.model = model;
-    const r = model.radius;
-    this.radius = r;
-    const fy = -r * 0.5;
-    // Süs ışıkları modelle döner; fazlası söner
-    const glow = view?.glow ?? [];
-    this.glowLights.forEach((l, i) => {
-      const g = glow[i];
-      l.userData.k = g ? g.k : 0;
-      if (g) {
-        l.color.setHex(g.color);
-        l.position.copy(g.p);
-      }
-      l.distance = Math.max(2.5, r * 0.45);
-      this.pivot.add(l);
-    });
-    this.applyGlow();
-    // Gölge çerçevesi modelin boyunda (ışık yönü aynı)
-    const key = this.lights.key;
-    key.position.set(3, 2.5, 4).normalize().multiplyScalar(r * 3);
-    const sc = key.shadow.camera;
-    sc.left = sc.bottom = -r * 1.4;
-    sc.right = sc.top = r * 1.4;
-    sc.near = r * 0.5;
-    sc.far = r * 6;
-    sc.updateProjectionMatrix();
-    this.shade.scale.setScalar(r * 2.6);
-    this.shade.position.y = fy + r * 0.004;
-    this.floor.scale.setScalar(r * 2.6);
-    this.floor.position.y = fy;
-    this.blob.scale.set(spec.span * 0.5, 1, model.length * 0.5);
-    this.blob.position.y = fy + r * 0.005;
-    (this.snow.material as THREE.PointsMaterial).size = Math.max(0.05, r * 0.016);
-    const pos = this.snow.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < FLAKES; i++) {
-      const a = Math.random() * TAU;
-      const d = Math.sqrt(Math.random()) * r * 2.4;
-      pos.setXYZ(i, Math.cos(a) * d, fy + Math.random() * r * 2.2, Math.sin(a) * d);
+  // ---------------------------------------------------------------- sergi hangarı
+
+  /** Çizim alanını kur ve hangarın dosyalarını iste (pencere açılınca). */
+  private openStage(): void {
+    this.dropStage();
+    this.opened = 0;
+    this.nightNow = this.night ? 1 : 0;
+    let r: THREE.WebGLRenderer;
+    try {
+      r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    } catch {
+      return;                   // ikinci 3B sahne açılamadı (bellek): hazır resim kalır
     }
-    pos.needsUpdate = true;
-    this.frame();
+    if (!canReveal(r)) {
+      r.dispose();
+      return;
+    }
+    r.shadowMap.enabled = level() > 0;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer = r;
+    this.size = '';
+    this.slow = 0;
+    this.table.reset(0);
+    this.table.bind(r.domElement);
+    r.domElement.style.touchAction = 'none';
+    this.el.querySelector('.cz-stage')!.prepend(r.domElement);
   }
 
-  private applyLight(): void {
-    const n = this.night;
-    const { hemi, key, rim } = this.lights;
-    hemi.color.setHex(n ? 0x8aa6e0 : 0xffffff);
-    hemi.groundColor.setHex(n ? 0x1c2840 : 0xd5deea);
-    hemi.intensity = n ? 1.15 : 1.75;
-    key.color.setHex(n ? 0xffd2a0 : 0xffffff);
-    key.intensity = n ? 1.15 : 1.6;
-    rim.intensity = n ? 0.9 : 0.5;
-    (this.floor.material as THREE.MeshBasicMaterial).color.setHex(n ? 0x9fb3d9 : 0xffffff);
-    this.el.querySelector('.cz-stage')?.classList.toggle('day', !n);
+  private dropStage(): void {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.turn++;
+    this.table.release();
+    const { renderer: r, room } = this;
+    this.room = null;
+    this.renderer = null;
+    dropRoom();
+    r?.domElement.remove();
+    // Ana sahnenin yanında ikinci bağlam telefonda bellek tutar: pencereyle birlikte bırakılır
+    void this.busy.then(() => {
+      room?.dispose();
+      r?.dispose();
+      r?.forceContextLoss();
+    });
+  }
+
+  /** Seçili uçağı görünümüyle hangara koy. Dokuları inene dek eldeki görüntü durur (ilk açılışta uçağın hazır resmi). */
+  private stage(): void {
+    const { spec, renderer: r } = this;
+    if (!spec) return;
+    const box = this.el.querySelector<HTMLElement>('.cz-stage')!;
+    const wait = box.querySelector<HTMLImageElement>('.cz-wait')!;
+    wait.src = `${import.meta.env.BASE_URL}uretim/kart-${spec.id}.webp`;
+    const hint = box.querySelector<HTMLElement>('.cz-hint')!;
+    if (!r) {
+      hint.textContent = '';
+      return;
+    }
+    const skin = skinsFor(spec).find((s) => s.id === this.look) ?? null;
+    const turn = ++this.turn;
+    const here = () => this.isOpen && turn === this.turn;
+    const late = setTimeout(() => {
+      if (here()) hint.textContent = L('Uçak hazırlanıyor…', 'Getting the aircraft ready…');
+    }, 250);
+    void (async () => {
+      try {
+        const [files] = await Promise.all([loadRoom(TOUCH || !level()), ensureSkin(spec.model), skin?.paint ? ensurePaint(spec.model, skin.paint) : null]);
+        // Önce pencere çizilsin: model kurmak telefonda birkaç yüz milisaniye
+        await new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+        if (!here()) return;
+        const first = !this.room;
+        const room = (this.room ??= new Showroom(files, level()));
+        room.show(spec, skin);
+        this.fit();
+        // Gölgelendiriciler arka planda derlensin: ilk kare pencereyi dondurmasın
+        const built = room.compile(r);
+        this.busy = Promise.all([this.busy, built]);
+        await built;
+        if (!here()) return;
+        this.dirty = true;
+        if (first) this.opened = performance.now();
+        hint.textContent = L('Sürükleyerek çevir', 'Drag to turn');
+        if (!this.raf) {
+          this.lastRaf = performance.now();
+          this.raf = requestAnimationFrame(this.animate);
+        }
+      } catch (e) {
+        console.warn('sergi hangarı', e);
+        if (here()) hint.textContent = '';
+      } finally {
+        clearTimeout(late);
+      }
+    })();
+  }
+
+  private nightButton(): void {
     const b = this.el.querySelector<HTMLElement>('[data-cz="night"]');
-    if (b) b.innerHTML = n ? `☾ <span>${L('Gece', 'Night')}</span>` : `☀ <span>${L('Gündüz', 'Day')}</span>`;
-    this.applyGlow();
+    if (b) b.innerHTML = this.night ? `☾ <span>${L('Gece', 'Night')}</span>` : `☀ <span>${L('Gündüz', 'Day')}</span>`;
   }
 
-  /** Süs ışıkları: gece çevresini aydınlatır (kırmızı burun gövdenin ucunu kızıla boyar), gündüz soluk. */
-  private applyGlow(): void {
-    for (const l of this.glowLights) l.intensity = (l.userData.k as number ?? 0) * (this.night ? 2.6 : 0.6);
+  /** Çizim alanı kutuyla birlikte; nokta bütçesi ekran boyuna bölünür (düz ekranda 1,5 kata kadar keskin). */
+  private fit(): { w: number; h: number } {
+    const box = this.el.querySelector<HTMLElement>('.cz-stage')!;
+    const w = Math.max(1, box.clientWidth);
+    const h = Math.max(1, box.clientHeight);
+    const size = `${w}x${h}`;
+    if (size !== this.size) {
+      this.size = size;
+      const want = level() ? Math.min(Math.max(devicePixelRatio, 1.5), 2.5) : Math.min(devicePixelRatio, 1.5);
+      this.ratio = Math.min(want, Math.sqrt(PIXELS[level()] / (w * h)));
+      this.resize(w, h);
+    }
+    return { w, h };
   }
 
-  private bindDrag(cv: HTMLCanvasElement): void {
-    cv.style.touchAction = 'none';
-    cv.addEventListener('pointerdown', (e) => {
-      cv.setPointerCapture(e.pointerId);
-      this.drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, tilt: this.tilt };
-    });
-    cv.addEventListener('pointermove', (e) => {
-      if (!this.drag) return;
-      this.yaw = this.drag.yaw + (e.clientX - this.drag.x) * 0.011;
-      this.tilt = Math.max(-0.35, Math.min(0.55, this.drag.tilt + (e.clientY - this.drag.y) * 0.006));
-    });
-    const end = () => {
-      this.drag = null;
-    };
-    cv.addEventListener('pointerup', end);
-    cv.addEventListener('pointercancel', end);
-    cv.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.zoom = Math.max(0.6, Math.min(1.5, this.zoom * (e.deltaY > 0 ? 1.08 : 1 / 1.08)));
-    }, { passive: false });
-  }
-
-  private resize(): void {
-    if (!this.renderer) return;
-    const st = this.el.querySelector<HTMLElement>('.cz-stage');
-    const w = st?.clientWidth || 600;
-    const h = st?.clientHeight || 400;
-    this.renderer.setSize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-  }
-
-  private frame(): void {
-    const r = this.radius;
-    // Uçağın sınır küresi dar yöndeki görüş açısına sığsın (dar sahnede yatay, geniş sahnede dikey); döndükçe kanat ucu kesilmesin
-    const vf = (this.camera.fov * Math.PI) / 360;
-    const half = Math.min(vf, Math.atan(Math.tan(vf) * this.camera.aspect));
-    const d = ((r * 0.98) / Math.sin(half)) * this.zoom;
-    const el = 0.32 + this.tilt;
-    this.camera.position.set(Math.sin(0.62) * d * Math.cos(el), Math.sin(el) * d, Math.cos(0.62) * d * Math.cos(el));
-    this.camera.lookAt(0, -r * 0.12, 0);
+  private resize(w: number, h: number): void {
+    this.renderer!.setPixelRatio(this.ratio);
+    this.renderer!.setSize(w, h, false);
+    this.dirty = true;
   }
 
   private animate = (now: number): void => {
-    if (!this.isOpen || !this.renderer) return;
-    const dt = Math.min((now - this.last) / 1000, 0.1);
-    this.last = now;
-    const t = (now - this.t0) / 1000;
-    this.pivot.rotation.y = this.yaw;
-    // Süzülme: hafif yatış ve iniş çıkış
-    this.pivot.rotation.z = Math.sin(t * 0.55) * 0.07;
-    this.pivot.position.y = Math.sin(t * 0.8) * this.radius * 0.018;
-    if (this.model) for (const p of this.model.props) p.rotation.z += dt * 2.2;
-    (this.blob.material as THREE.MeshBasicMaterial).opacity = 0.85 - this.pivot.position.y / this.radius;
-    this.stepSnow(dt, t);
-    this.frame();
-    festiveTick(t);
-    const nightWas = archU.archNight.value;
-    archU.archNight.value = this.night ? 1 : 0;
-    updateLamps(this.camera, this.renderer.domElement.clientHeight, t);
-    this.renderer.render(this.scene, this.camera);
-    archU.archNight.value = nightWas;
+    const { room, renderer: r } = this;
+    if (!this.isOpen || !r || !room) {
+      this.raf = 0;
+      return;
+    }
     this.raf = requestAnimationFrame(this.animate);
+    const { w, h } = this.fit();
+    const to = this.night ? 1 : 0;
+    const into = Math.min(1, (now - this.opened) / 1000 / APPROACH);
+    const moving = this.table.moving || this.nightNow !== to || into < 1 || this.dirty;
+    const rich = RICH && settings.graphics.quality === 'ultra';
+    if (moving) this.adapt(now - this.lastRaf, w, h);
+    this.lastRaf = now;
+    // Durağan sahne çizilmez; süslerin ampulleri kıpırdıyorsa 30 kare yeter
+    if (now - this.last < (moving ? frameGap() : room.lively || rich ? 30 : Infinity)) return;
+    const dt = Math.min((now - this.last) / 1000, 0.05);
+    this.last = now;
+    this.table.step(dt);
+    if (this.nightNow !== to) {
+      this.nightNow += (to - this.nightNow) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(to - this.nightNow) < 0.01) this.nightNow = to;
+    }
+    // Masaüstü uygulamasının Ultra'sı: uçak 4K dokusuyla (inene dek 2K)
+    if (rich && this.spec) wantRich(this.spec.model, skinsFor(this.spec).find((s) => s.id === this.look)?.paint);
+    this.dirty = false;
+    room.frame(w, h, this.table.yaw, this.table.tilt, this.table.zoomNow, 1 - (1 - into) ** 3);
+    room.render(r, this.nightNow, (now - this.t0) / 1000, h);
+    this.el.querySelector('.cz-stage')!.classList.add('ready');
   };
 
-  private stepSnow(dt: number, t: number): void {
-    const r = this.radius;
-    const pos = this.snow.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const a = pos.array as Float32Array;
-    const fy = -r * 0.5;
-    const top = fy + r * 2.2;
-    const fall = r * 0.16;
-    for (let i = 0; i < FLAKES; i++) {
-      const k = i * 3;
-      const ph = this.flake.phase[i];
-      a[k] += Math.sin(t * 0.9 + ph) * r * 0.012 * dt;
-      a[k + 2] += Math.cos(t * 0.7 + ph) * r * 0.01 * dt;
-      a[k + 1] -= fall * this.flake.speed[i] * dt;
-      if (a[k + 1] < fy) a[k + 1] = top;
-    }
-    pos.needsUpdate = true;
+  /** Kareler sürekli gecikiyorsa (28 kare/sn altı) çözünürlük bir basamak düşer. */
+  private adapt(ms: number, w: number, h: number): void {
+    this.slow = ms > 36 && ms < 400 ? this.slow + 1 : Math.max(0, this.slow - 1);
+    if (this.slow < 10 || this.ratio <= 0.8) return;
+    this.slow = 0;
+    this.ratio = Math.max(0.8, this.ratio * 0.8);
+    this.resize(w, h);
   }
 }

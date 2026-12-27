@@ -867,6 +867,9 @@ export class RevealScene {
   }
 }
 
+/** Sergi hangarı (render/showroom.ts) da aynı yardımcıları kullanır. */
+export { texture as plainTexture, compact as compactGeo, concreteTile, planar, Film };
+
 /** Hangar sahnesi çizilebilir mi (yarım kayan noktalı hedef; çok eski telefonlarda yok). */
 export function canReveal(r: THREE.WebGLRenderer): boolean {
   return r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');

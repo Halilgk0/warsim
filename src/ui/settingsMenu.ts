@@ -152,8 +152,8 @@ function graphics(): string {
     seg('floraDist', g.floraDist, (Object.keys(FLORA_DIST) as FloraDist[]).map((v) => ({ v, name: FLORA_DIST[v].name, sub: FLORA_SUB[v] })), L('Ağaç ve bitki uzaklığı', 'Tree and plant distance'),
       L('Ağaç, çalı ve gölgelerin ne kadar uzağa dek üç boyutlu çizileceği; ötesi zemine boyalı görünür', 'How far trees, shrubs and shadows are drawn in 3D; beyond that they are painted on the ground'), 'flora'),
     mapRow('effects'),
-    LOOKS ? sw('festive', null, g.festive, L('Yılbaşı görünümleri', 'Holiday looks'),
-      L('Özelleştirmede seçtiğin süsler, ışıklar ve kar kendi uçaklarında görünür', 'The ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
+    LOOKS ? sw('festive', null, g.festive, L('Uçak görünümleri', 'Aircraft looks'),
+      L('Özelleştirmede seçtiğin boyalar, süsler, ışıklar ve kar kendi uçaklarında görünür', 'The paints, ornaments, lights and snow you pick in Customise appear on your own aircraft'), 'festive') : '',
     sw('xmasDecor', null, g.xmasDecor, L('Yılbaşı süsleri', 'Holiday decorations'),
       xmasSeason()
         ? L('Menülerde ve pencerelerde ışık zinciri ve şeker çubuğu şeritleri; ana menüde ve duraklatmada kar yağar (pil tasarrufunda yağmaz)', 'String lights and candy-cane stripes in menus and windows; snow falls in the main menu and the pause menu (not in battery saver)')
