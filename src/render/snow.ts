@@ -452,7 +452,7 @@ const RING_SNOW = /* glsl */ `
     if ( snowOn > 0.0 ) {
       float snUp = ( vec4( normal, 0.0 ) * viewMatrix ).y;
       float snR = clump.b - 0.5;
-      snAmt = smoothstep( 0.4, 0.86, snUp + snR * 1.3 ) * smoothstep( 0.2, 0.52, snowDepth( vCloudW, 0.0 ) ) * 0.86;
+      snAmt = smoothstep( 0.4, 0.86, snUp + snR * 1.3 ) * smoothstep( 0.2, 0.52, snowDepth( vCloudW, 0.0 ) ) * ( 0.86 - 0.3 * vBare );
       diffuseColor.rgb = mix( diffuseColor.rgb, snowShade( 0.62 + snR * 0.8 ), snAmt );
     }
 `;

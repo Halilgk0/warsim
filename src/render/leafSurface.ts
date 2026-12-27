@@ -2,15 +2,18 @@
 // Modelin kendi ekseninde (metre) üç yönden okunan karo doku: yaprakta üst üste binen sivri yapraklar, ladinde iğneli sürgünler.
 // İki boyda: tek tek yaprak (2,4 m'lik karo) ve dal ucu öbekleri (11 m'lik karo). Eğim normali büker (kar da bu normale konar),
 // ton rengi koyultup açar, kenardaki yaprak araları kesilir (taç çizgisi pürüzlü olur). Kabukta boyuna çatlak, rengi daha az kızıl.
+// Kışın yapraklı ağacın dokusu çıplak dallara döner (leafSeason): dal araları her yerde boş, içeriden gövde ve kollar görünür.
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
 
 type TreeShader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
-/** Karo: rg eğim, b ton (ortalaması 0,5), a örtü (0 yaprak arası). needle: iğneli ince sürgünler, yoksa sivri yapraklar. */
-function leafTexture(needle: boolean): THREE.DataTexture {
+/** Karo: rg eğim, b ton (ortalaması 0,5), a örtü (0 yaprak arası). leaf sivri yapraklar, needle iğneli ince sürgünler, twig çıplak dallar. */
+export function leafTexture(kind: 'leaf' | 'needle' | 'twig'): THREE.DataTexture {
   const S = 256;
-  const rng = mulberry32(needle ? 90417 : 71233);
+  const needle = kind !== 'leaf';
+  const twig = kind === 'twig';
+  const rng = mulberry32(twig ? 33091 : needle ? 90417 : 71233);
   const sx = new Float32Array(S * S);
   const sy = new Float32Array(S * S);
   const tone = new Float32Array(S * S);
@@ -36,7 +39,7 @@ function leafTexture(needle: boolean): THREE.DataTexture {
       }
     }
   };
-  const n = needle ? 330 : 1050;
+  const n = twig ? 105 : needle ? 330 : 1050;
   for (let i = 0; i < n; i++) {
     const top = 0.22 + 0.78 * Math.pow(i / n, 0.8) * (0.8 + 0.2 * rng());
     const cx = rng() * S;
@@ -44,7 +47,24 @@ function leafTexture(needle: boolean): THREE.DataTexture {
     const tx = (rng() - 0.5) * 1.1;
     const ty = (rng() - 0.5) * 1.1;
     if (!needle) blade(cx, cy, rng() * Math.PI * 2, 8 + rng() * 6, 4 + rng() * 2.6, tx, ty, top);
-    else {
+    else if (twig) {
+      // Dal: kıvrılan ince eksen, ucuna doğru incelen yan dallar
+      let an = rng() * Math.PI * 2;
+      let x = cx;
+      let y = cy;
+      const seg = 5 + Math.floor(rng() * 3);
+      for (let j = 0; j < seg; j++) {
+        an += (rng() - 0.5) * 0.5;
+        const w = 2.3 - (1.2 * j) / seg;
+        x += Math.cos(an) * 8;
+        y += Math.sin(an) * 8;
+        blade(x, y, an, 9, w, tx, ty, top);
+        const s = j % 2 ? 1 : -1;
+        const b = an + s * (0.6 + rng() * 0.4);
+        const l = 7 + rng() * 6;
+        blade(x + Math.cos(b) * l, y + Math.sin(b) * l, b, l, 1.25, tx + s * 0.2, ty, top);
+      }
+    } else {
       // Sürgün: eksen boyunca iki yana eğik iğneler
       const an = rng() * Math.PI * 2;
       const len = 14 + rng() * 10;
@@ -77,12 +97,28 @@ function leafTexture(needle: boolean): THREE.DataTexture {
   return t;
 }
 
-const tex: { leaf: THREE.Texture | null; needle: THREE.Texture | null } = { leaf: null, needle: null };
+const cache = new Map<string, THREE.Texture>();
+/** Bir kez üretilir (leafTrees.ts ve groundTrees.ts ortak kullanır). */
+export function leafMap(kind: 'leaf' | 'needle' | 'twig'): THREE.Texture {
+  let t = cache.get(kind);
+  if (!t) cache.set(kind, (t = leafTexture(kind)));
+  return t;
+}
+
+/** Yapraklıların dokusu ve çıplaklığı mevsimle değişir; ladininki hep aynı. */
+const broadU = { leafMap: { value: null as THREE.Texture | null }, leafBare: { value: 0 } };
+
+/** Mevsim (leafTrees.ts her karede): kışın yapraklı ağaç çıplak dal dokusuna geçer. */
+export function leafSeason(winter: boolean): void {
+  if (!broadU.leafMap.value) return;
+  broadU.leafMap.value = leafMap(winter ? 'twig' : 'leaf');
+  broadU.leafBare.value = winter ? 1 : 0;
+}
 
 /** Ağaç gölgelendiricisine yüzey ayrıntısı (linkSnow'dan önce çağır: kar bükülmüş normale konar). */
 export function leafSurface(shader: TreeShader, needle: boolean): void {
-  const map = needle ? (tex.needle ??= leafTexture(true)) : (tex.leaf ??= leafTexture(false));
-  shader.uniforms.leafMap = { value: map };
+  if (!needle) broadU.leafMap.value ??= leafMap('leaf');
+  Object.assign(shader.uniforms, needle ? { leafMap: { value: leafMap('needle') }, leafBare: { value: 0 } } : broadU);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLeafP;\nvarying vec3 vLeafN;\nvarying vec2 vLeafX;\nvarying float vLeafK;')
     .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -94,6 +130,7 @@ export function leafSurface(shader: TreeShader, needle: boolean): void {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', /* glsl */ `#include <common>
       uniform sampler2D leafMap;
+      uniform float leafBare;
       varying vec3 vLeafP;
       varying vec3 vLeafN;
       varying vec2 vLeafX;
@@ -113,6 +150,7 @@ export function leafSurface(shader: TreeShader, needle: boolean): void {
         leafBend = vec3( 0.0, sx.y, sx.x ) * w.x + vec3( sy.x, 0.0, sy.y ) * w.y + vec3( sz.x, sz.y, 0.0 ) * w.z;
         leafBend *= vLeafK > 0.5 ? 1.25 : 0.5;
         leafCut = mix( 1.0, fine.a, vLeafK );
+        if ( leafCut < 0.24 * leafBare ) discard;
         vec3 leafy = diffuseColor.rgb;
         // Tek tonlu zümrüt yeşili yerine: hafif solgun, öbekten öbeğe sarıya çalan
         float l = dot( leafy, vec3( 0.299, 0.587, 0.114 ) );
