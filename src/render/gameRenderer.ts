@@ -767,6 +767,7 @@ export class GameRenderer {
     this.updateClearings(w);
     // Harita değiştiyse önce arazi örtüsü, sonra arazi ve süs yeniden kurulur
     computeLandcover();
+    if (this.terrain.setWinter(winterOn())) this.scenery.reseason();
     this.terrain.update(this.camera, !!this.fixedBuffer || !draw);
     this.scenery.rebuild();
     for (const c of this.terrain.painter.changed) this.scenery.touchGround(c[0], c[1], c[2], c[3]);
