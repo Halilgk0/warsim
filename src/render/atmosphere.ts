@@ -283,18 +283,20 @@ const DEG = Math.PI / 180;
 /**
  * Güneş yüksekliğine göre renk durakları (derece): gece, alacakaranlık, gün batımı, altın saat, öğle.
  * zen/hor gök, glow güneş halesi ve ufuktaki sıcak sis, light/li güneş ışığı, hs/hg/hi yarım küre ışığı.
+ * Alçak güneşte ışık güçlü (2026-12-27; göz akşam ışığına alışır): yatık ışık düz yere az düşer, eski değerlerde (1,0 / 1,9 / 2,6)
+ * gök altın rengiyken yer donuk ve koyu kalıyor, yamaç ve duvarlarda altın saat hiç okunmuyordu.
  */
-const KEYS = [
+export const KEYS = [
   { e: -14, zen: 0x15244c, hor: 0x2c3c5e, glow: 0x2c3c60, light: 0xffa070, li: 0, hs: 0x6276a6, hg: 0x2a3446, hi: 0.85 },
   // Mavi saat: tepe lacivert, ufuk mor-pembe
   { e: -7, zen: 0x1f2f5c, hor: 0x7a5682, glow: 0xb0607a, light: 0xffa070, li: 0, hs: 0x6f74a2, hg: 0x34323e, hi: 0.8 },
   // Güneş ufkun hemen altında: ufuk kızıl, ışıma pembe-turuncu
   { e: -2.5, zen: 0x304d8a, hor: 0xd8705a, glow: 0xff6a44, light: 0xff7a48, li: 0, hs: 0x9a86aa, hg: 0x4a3a40, hi: 0.72 },
   // Gün batımı: koyu turuncu ufuk, derin mavi tepe
-  { e: 0.5, zen: 0x3f62a2, hor: 0xff9a5e, glow: 0xff7a36, light: 0xff8a48, li: 1.0, hs: 0xb49ab0, hg: 0x5e4840, hi: 0.7 },
-  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 1.9, hs: 0xc8c4d6, hg: 0x8a7860, hi: 0.88 },
-  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe6c8, li: 2.6, hs: 0xcbd9ef, hg: 0x9e9078, hi: 1.0 },
-  { e: 25, zen: SKY.zenith, hor: SKY.horizon, glow: SKY.sunGlow, light: SKY.sunLight, li: 2.9, hs: SKY.hemiSky, hg: SKY.hemiGround, hi: 1.05 },
+  { e: 0.5, zen: 0x3f62a2, hor: 0xff9a5e, glow: 0xff7a36, light: 0xff8a48, li: 1.9, hs: 0xb49ab0, hg: 0x5e4840, hi: 0.84 },
+  { e: 6, zen: 0x5c8ac6, hor: 0xf8c592, glow: 0xffb468, light: 0xffc07e, li: 3.3, hs: 0xc8c4d6, hg: 0x8a7860, hi: 0.98 },
+  { e: 15, zen: 0x77a7de, hor: 0xe0dcd6, glow: 0xffe2b8, light: 0xffe2be, li: 3.5, hs: 0xcbd9ef, hg: 0x9e9078, hi: 1.02 },
+  { e: 25, zen: SKY.zenith, hor: SKY.horizon, glow: SKY.sunGlow, light: SKY.sunLight, li: 3.05, hs: SKY.hemiSky, hg: SKY.hemiGround, hi: 1.05 },
 ];
 const _ca = new THREE.Color();
 const _cb = new THREE.Color();

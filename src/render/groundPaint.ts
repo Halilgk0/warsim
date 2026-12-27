@@ -476,6 +476,9 @@ ${PINE_GLSL}
     // Kışın karı tutma payı: 1 örtülü, 0 kar tutmaz (taç; onun karı kendi renginde). Rüzgâra açık sırtlarda ve çalıda az
     float hold = 1.0 - 0.55 * bushK;
 
+    // Kış: karın altındaki çayır solgun saman rengi (orman kenarında ve ince karda yeşil sızmasın)
+    if ( gWinter > 0.5 ) c = mix( c, dot( c, vec3( 0.3, 0.59, 0.11 ) ) * vec3( 1.22, 1.08, 0.88 ), 0.88 );
+
     // --- tarlalar ---
     float hedge = 0.0;
     float fk = 0.0;

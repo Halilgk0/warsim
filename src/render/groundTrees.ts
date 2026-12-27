@@ -57,7 +57,7 @@ const hues = (...h: number[]): Hues => {
 };
 const SUMMER = hues(0x527039, 0x6c8a48, 0x44644a, 0x547339, 0x6b8a47, 0x486634, 0x5c7a40, 0x5b7a3f);
 /** Kış: yapraksız dal kümesi kahve-gri, çam koyu; karı gölgelendirici koyar (snow.ts linkRingSnow). */
-const WINTER = hues(0x625c56, 0x7c756e, 0x2c463a, 0x665f59, 0x837c75, 0x645c55, 0x7f7871, 0x6e6761);
+const WINTER = hues(0x4e4843, 0x655f59, 0x2c463a, 0x544f4a, 0x6d6762, 0x544e48, 0x6d6761, 0x5e5953);
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -285,8 +285,9 @@ export function ringShader(shader: { uniforms: Record<string, THREE.IUniform>; v
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform sampler2D gtClump;\nvarying vec2 vClump;\nvarying vec2 vClumpX;')
     .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-      vec4 clump = texture2D( gtClump, vClump );
-      diffuseColor.rgb *= ( 0.3 + 1.4 * clump.b ) * mix( vec3( 1.0 ), vec3( 1.2, 1.0, 0.62 ), ( clump.a - 0.5 ) * 0.5 );`)
+      // Biraz keskin düzeyden (bias): orta uzaklıkta kubbe çakıl gibi düz durmasın
+      vec4 clump = texture2D( gtClump, vClump, - 0.9 );
+      diffuseColor.rgb *= ( 0.3 + 1.4 * clump.b ) * mix( vec3( 1.0 ), vec3( 1.2, 1.0, 0.62 ), ( clump.a - 0.5 ) * ( 0.5 - 0.35 * snowOn ) );`)
     .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
       // Öbeklerin kabarıklığı: kutupsal doku ekseni tepede dünya x/z'siyle, yanlarda yukarı-aşağı ile örtüşür
       vec2 cs = ( clump.rg - 0.5 ) * 1.5;

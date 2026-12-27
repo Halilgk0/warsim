@@ -123,7 +123,7 @@ export function pineShare(h: number, x: number, z: number): number {
 }
 /** Meşcere gürültüsü (0..1) ve yayla payından iğne yapraklı payı; PINE_GLSL ile aynı. */
 const pineAt = (n: number, high: number, winter: boolean): number => {
-  const e = winter ? 0.46 : 0.62;
+  const e = winter ? 0.4 : 0.62;
   return Math.max(0.05 + 0.85 * smoothstep(e - 0.16, e + 0.16, n), 0.06 + 0.9 * high);
 };
 /** Mevsim (terrain.ts setWinter): kışın çam kümeleri geniş. */
@@ -131,7 +131,7 @@ export const pineSeason = { winter: false };
 /** pineAt'in gölgelendiricideki eşi (gWinter 0/1). */
 export const PINE_GLSL = /* glsl */ `
   float gPine( float n, float high ) {
-    float e = mix( 0.62, 0.46, gWinter );
+    float e = mix( 0.62, 0.4, gWinter );
     return max( 0.05 + 0.85 * smoothstep( e - 0.16, e + 0.16, n ), 0.06 + 0.9 * high );
   }
 `;
