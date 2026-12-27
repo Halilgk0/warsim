@@ -433,8 +433,10 @@ function stageNav(r: Research, stage: ResearchStage, kind: 'aircraft' | 'mod'): 
   return `<div class="stage-nav">${STAGES.filter((s) => s.id < 3 || nodesOf(s.id).length).map((s) => {
     const nodes = nodesOf(s.id);
     const done = nodes.filter((t) => r.done.has(t.id)).length;
+    // Yıl aralığı ülkenin o aşamadaki en yeni uçağına uzanır (Almanya'nın ilk nesli 1959'a dek sürer)
+    const last = Math.max(+s.years.slice(-4), ...nodes.map((t) => (t.specId && SPECS[t.specId]?.year) || 0));
     return `<button class="${s.id === stage ? 'active' : ''}" data-act="rstage" data-v="${s.id}">
-      <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${s.years} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;
+      <span class="sn">${s.id}</span><span><b>${s.name}</b><small>${s.years.slice(0, 5)}${last} · ${done}/${nodes.length} ${L('tamam', 'done')}</small></span></button>`;
   }).join('<span class="stage-arrow">›</span>')}</div>`;
 }
 
