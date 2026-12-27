@@ -250,7 +250,8 @@ const COLOR = /* glsl */ `
         // Açık boyada çizgiler zaten koyu okunur: metaldeki güçte uçak uzaktan kalemle çizilmiş gibi duruyordu
         const float kes = 0.25;
       #else
-        const float kes = 0.8;
+        // (0,8'di: yansıma kısılınca çizgiler öne çıkmasın diye onlar da kısıldı; ölçüldü, çizgi gücü eskisinin biraz altında)
+        const float kes = 0.58;
       #endif
       skBase = max( shp + ( shp - skSoft ) * ( kes * uz ), 0.3 * shp );
       skAoK = mix( 0.65, 0.9, uz );
@@ -418,6 +419,11 @@ const COLOR = /* glsl */ `
       float skG = texture2D( aoMap, vAoMapUv ).g;
       #if defined( SKIN_METAL )
         skRough = clamp( 0.78 - 0.7 * skG, 0.18, 0.75 );
+        #ifdef SKIN_FINE
+          // Servisteki alüminyum ayna değildir (2026-12-27, kullanıcı: "çok iyiler ama biraz ayna gibiler"): en cilalı levha matlaşır,
+          // mat yer aynı kalır, levhalar arası fark korunur
+          skRough = mix( skRough, 0.54, 0.42 );
+        #endif
       #elif defined( SKIN_GLOSS )
         skRough = clamp( 0.55 - 0.5 * skG, 0.12, 0.6 );
         // Cilalı boyalı uçakta çıplak metal (F9F-2'nin hücum kenarları, dökülmüş boya): AO dokusunun mavisinde (öbür uçaklarda 0)
@@ -529,7 +535,7 @@ const LIGHT = /* glsl */ `
   {
     float skA = skRough * skRough;
     // Uçak alüminyumu ayna değil: oksit ve ince çizikler ışığın bir kısmını yayar (donuk gümüş)
-    #ifdef SKIN_FINE
+    #if defined( SKIN_FINE ) && !defined( SKIN_METAL )
       material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.9 * skMetal );
     #else
       material.diffuseColor = diffuseColor.rgb * ( 1.0 - 0.8 * skMetal );
@@ -676,7 +682,12 @@ const REFL_FN = /* glsl */ `
       float ck = 1.0 - smoothstep( 0.06, 0.3, a );
       float cl = skNoise( vec3( R.xz / ( abs( R.y ) + 0.35 ) * 2.3, 4.0 ) );
       float dR = length( fwidth( R ) );
-      sky = mix( sky, atmoHorizon * 1.3 + 0.05, smoothstep( 0.45, 0.8, cl ) * 0.6 * ck );
+      #ifdef SKIN_METAL
+        const float skCl = 0.4;
+      #else
+        const float skCl = 0.6;
+      #endif
+      sky = mix( sky, atmoHorizon * 1.3 + 0.05, smoothstep( 0.45, 0.8, cl ) * skCl * ck );
       if ( skGr.x < 0.5 ) ground *= 1.0 + ( cl - 0.5 ) * 0.5 * ck;
       else if ( R.y < w ) ground = skGround( R, a, dR );
     #endif
@@ -685,7 +696,12 @@ const REFL_FN = /* glsl */ `
       // Metal çevresini kırarak gösterir: göğün o anki parlaklığına göre açık yer daha açık, koyu yer daha koyu (gece ve akşam aynı oran)
       const vec3 EW = vec3( 0.3, 0.59, 0.11 );
       float ep = 0.39 * dot( atmoHorizon + atmoZenith, EW );
-      e *= clamp( 1.05 * sqrt( dot( e, EW ) / ep + 0.04 ), 0.6, 1.45 );
+      #ifdef SKIN_METAL
+        // Kırılma ve payı biraz kısık (2026-12-27): çevre okunur ama ayna gibi durmaz; eksilen ışık yayılan payla döner (LIGHT)
+        e *= 1.03 * clamp( pow( dot( e, EW ) / ep + 0.04, 0.36 ), 0.6, 1.45 );
+      #else
+        e *= clamp( 1.05 * sqrt( dot( e, EW ) / ep + 0.04 ), 0.6, 1.45 );
+      #endif
     #endif
     return e;
   }

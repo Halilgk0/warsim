@@ -721,6 +721,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Görünüş oyunun gerçek uzaklığında ayarlanır: kamera tarayıcıda uçağa en çok 30 m yaklaşır (1080p'de piksel ~23 mm, 2K dokunun üç katı);
         yakın plan resim yanıltır. `SKIN_FINE` uzakta dokuyu keskinleştirir (`uz`) ve metalin yansımasına karşıtlık verir (`skEnv` `ep`: göğün
         parlaklığına oranla, gece ve alacakaranlık bozulmasın). Titreme uçak döndürülerek ölçüldü: artmadı.
+      - Yansıma ölçüsü (2026-12-27, kullanıcı: "çok iyiler ama biraz ayna gibiler, azıcık düşür; sonraki modellerde de dikkat et"): çıplak metalde
+        (`SKIN_FINE` + `SKIN_METAL`) pürüzlülük 0,54'e %42 çekilir (en cilalı levha 0,2 → 0,33), ortamın kırılması (`skEnv` üs 0,5 → 0,36) ve
+        yansıyan bulut (0,6 → 0,4) azalır, eksilen ışık yayılan payla (0,1 → 0,2) döner: ortalama parlaklık aynı kalır. Yansıma azalınca çizgiler
+        öne çıkıp uçak yine "resim giydirilmiş" durmasın diye uzaktaki keskinleştirme de 0,8 → 0,58. Ölçü (aynı kare, gövde kırpığı): çizgi gücü
+        eskisinin üstüne çıkmamalı (F-104A 23,1 → 21,9; F-100D 29,8 → 26,9). Yeni uçağın parlaklık dokusunda `G` ortancası 0,6–0,7'yi geçmesin.
       - Gölgelendirici `skin.ts` `SKIN_FINE` (yalnız `models.ts` `FINE_SKIN`'deki türler): sac dalgası, fırçalı parıltı, yakında parlama sınırı
         (dikiş parlamanın içinde kaybolmasın), armada yıpranma ve gerçek yer yansıması (`skGround`: yansıyan ışının indiği yerin boyanmış
         zemini `groundBake.ts`'ten okunur; ek çizim yok; Yüksek ve üstü, yalnız oyun sahnesi çizilirken açık: `setSkinGround`).
