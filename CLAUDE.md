@@ -698,8 +698,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       beğenilen atışın üstüne gerçek roket ve motor kayıtlarından gövde, sekiz ses bandının zamanla gürlüğü örnek videodaki dört atıştan
       ölçülen eğriye getirilir (`tools/sfx/build.mjs` `LAUNCH`, `octaves`, `launch`; örnek ses yalnız ölçü, dosyaya girmez). Benzerlik
       (`harita.mjs --ornek`): 0,56 → 0,77; örnek atışlar kendi aralarında 0,75–0,82. 160 kbps (112'de çatırtı eziliyor).
-      Flare: yumuşak fişek vuruşu + yavaşlatılmış gerçek Roma mumu atışı (1,9 kHz'ten 0,45 kHz'e kayarak uzaklaşır); eskisi bir saniye
-      süren düz 3,3 kHz tıslamaydı. Motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
+      Flare (2026-12-27, üçüncü tur; kullanıcı iki uçaktan flare atışı kaydetti: "ona benzetmeye çalışalım"): gerçek kayıtlar 13 atıştan
+      ölçülen düzey eğrisine getirilir (`build.mjs` `FLARE`; örnek ses yalnız ölçü): 30 ms'lik tok vuruş, kısa boşluk, iki küçük parlama,
+      bir saniyede sönen hafif "fşş". Eskisi tek parça bir üflemeydi (benzerlik 0,47 → 0,89; örnek atışlar kendi aralarında 0,85–0,98).
+      Gövdesi pes olduğu için yakında motor 5–8 dB çekilir (`battle.ts` `nearLit`), yoksa art yakıcının altında kayboluyor. Füzede motorlar 0,35 sn geride kalır, "fouu" sönerken yavaşça gelir.
       Eski jetler ve F9F-2 (J42) eski, daha gür dengede: kullanıcı beğenirse onlar da bu dengeye getirilir.
     - Arayüz: planlayıcıda füzeli yükler (türü, güdümü, menzili, atış G'si: `missileFacts`) ve art yakıcılı görevin yakıtı (`burnerFuel`); hangarda
       "Art yakıcı" düğmesi (`.pv-ab`) ve radar satırı; panelde ses üstü,

@@ -624,14 +624,102 @@ const LAUNCH = [
   });
 }
 {
-  // Flare ve chaff (2026-12-26; flare 2026-12-27'de yeniden): kutudan atılan fişeğin tok "pof"u (işaret fişeği tabancası, boğuk).
-  // Flare'de peşinden tutuşan karışımın uçağın gerisine düşen "fuuş"u: gerçek bir Roma mumunun tek atışı, yavaşlatılmış, tınısı 1,9
-  // kHz'ten 0,45 kHz'e kayar (glide), altında yol işaret meşalesinin yalnız hafif cızırtısı. Eskiden "fuuş" yalnız o meşaleydi: 3,3
-  // kHz'te bir saniyeden uzun, hiç değişmeyen ince bir hışırtı (kullanıcı: "berbat"; gaz kaçağı gibi "tıss"). Chaff'ta savrulan
-  // liflerin hışırtısı (konfeti topu).
+  // Flare ve chaff (2026-12-26). Flare 2026-12-27'de üçüncü kez: kullanıcı iki uçaktan flare atışı kaydetti ("ona benzetmeye
+  // çalışalım"). Örneğin sesinden örnek alınmaz; 13 atıştan yalnız düzey eğrisi ölçüldü (FLARE: satır oktav bandı, 30-60 Hz'ten
+  // 7,7-15 kHz'e; sütun FT anı, dB; iki uçak ayrı) ve gerçek kayıtlar o eğriye getirildi. Eskisinin hatası: vuruşla "fuuş" tek parça,
+  // 1-4 kHz'te sürekli bir üflemeydi. Örnekte önce 30 ms'lik tok bir vuruş, kısa boşluk, sonra art arda iki küçük parlama ve bir
+  // saniyede sönen hafif, geniş bir "fşş" var; gövdesi pes.
+  const FT = [0, 0.01, 0.02, 0.03, 0.045, 0.06, 0.08, 0.1, 0.125, 0.15, 0.18, 0.21, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 1, 1.2, 1.4, 1.65];
+  const FLARE = [[ // F-16
+    [-46, -38, -52, -55, -50, -53, -61, -49, -52, -51, -54, -61, -49, -46, -48, -51, -48, -49, -52, -54, -56, -58, -62],
+    [-35, -40, -50, -53, -47, -49, -42, -44, -41, -42, -49, -53, -49, -51, -48, -48, -49, -49, -51, -53, -57, -59, -62],
+    [-35, -43, -48, -51, -54, -43, -39, -46, -50, -49, -53, -52, -49, -51, -53, -55, -56, -59, -61, -63, -65, -67, -69],
+    [-43, -49, -52, -57, -54, -52, -48, -55, -49, -52, -55, -57, -56, -54, -53, -61, -61, -61, -67, -69, -71, -73, -76],
+    [-51, -57, -62, -65, -61, -57, -54, -57, -54, -56, -62, -63, -60, -59, -62, -64, -71, -75, -79, -83, -85, -87, -89],
+    [-56, -64, -67, -67, -63, -63, -65, -60, -59, -60, -65, -66, -65, -65, -67, -69, -72, -71, -73, -76, -80, -84, -86],
+    [-54, -65, -64, -63, -61, -64, -66, -60, -54, -57, -62, -59, -59, -61, -59, -61, -62, -63, -65, -70, -74, -77, -81],
+    [-60, -69, -69, -68, -66, -69, -70, -66, -60, -61, -62, -57, -57, -59, -60, -61, -63, -62, -64, -70, -73, -75, -77],
+    [-68, -77, -77, -75, -73, -78, -80, -72, -65, -70, -69, -65, -64, -68, -67, -69, -71, -71, -73, -75, -77, -81, -84],
+  ], [ // Su-30
+    [-47, -42, -43, -55, -60, -52, -72, -72, -75, -50, -47, -47, -73, -63, -52, -48, -48, -48, -51, -54, -56, -71, -73],
+    [-35, -33, -41, -55, -50, -44, -47, -42, -43, -40, -44, -46, -52, -51, -57, -52, -50, -52, -56, -58, -60, -62, -64],
+    [-44, -44, -48, -54, -55, -57, -53, -43, -47, -50, -52, -53, -57, -52, -55, -52, -58, -55, -57, -59, -61, -63, -65],
+    [-43, -47, -53, -57, -57, -58, -57, -49, -54, -49, -48, -53, -58, -58, -57, -54, -60, -64, -68, -70, -72, -74, -76],
+    [-52, -54, -64, -63, -64, -62, -64, -60, -62, -57, -58, -60, -65, -63, -62, -63, -68, -72, -76, -78, -83, -85, -87],
+    [-57, -63, -69, -70, -67, -65, -69, -70, -72, -61, -59, -63, -66, -65, -64, -66, -69, -68, -70, -73, -75, -77, -79],
+    [-57, -66, -82, -74, -66, -64, -70, -69, -70, -59, -56, -60, -58, -59, -59, -60, -61, -61, -64, -68, -72, -74, -82],
+    [-65, -68, -72, -76, -69, -69, -71, -73, -82, -64, -61, -63, -61, -59, -61, -61, -63, -65, -67, -71, -76, -78, -80],
+    [-79, -81, -80, -79, -78, -77, -76, -75, -74, -73, -72, -78, -74, -71, -72, -75, -77, -80, -82, -84, -86, -88, -90],
+  ]];
+  const pw = (v) => Math.pow(10, v / 10);
+  const lev = (x, t0, t1) => rmsDb(cut(x, t0, t1));
+  /** Kaynak [kayıt, baş, süre, perde, düzleme sn, çatırtı, pay]: bantlarına ayrılıp düzlenir (kaydın kendi inişi çıkışı eğriyi bozmasın). */
+  const flat = ([id, t0, sec, rate, win, cr, g]) => {
+    const x = resample(cut(load(id), t0, t0 + sec), rate);
+    return [octaves(cr ? crackleUp(x, cr) : x).map((q, k) => flatten(q, k < 2 ? Math.max(0.3, win) : win)), g];
+  };
+  /**
+   * hit: vuruş [kayıt, baş, süre, perde]; low, mid, high: 30-480 Hz, 480-1920 Hz ve üstünün kaynakları; pops: parlamalar [sn, dB, sönme sn];
+   * air: 0,5-3,8 kHz'in ve üstünün payı (dB; oyunda motorun üstünden seçilsin); drive: yumuşak sınırlayıcıya giriş.
+   */
+  const flare = (name, { curve, hit, low, mid, high, pops, air, drive }) => {
+    const LEN = 1.6, n = Math.round(LEN * SR), c = FLARE[curve], N = FT.length - 1, eq = c.map((q) => q.map(() => 0));
+    const mids = FT.slice(0, -1).map((q, i) => (q + FT[i + 1]) / 2);
+    const h = cut(resample(cut(load(hit[0]), hit[1], hit[1] + 0.12), hit[3]), 0, hit[2]), H = new Float32Array(h.length);
+    octaves(h).forEach((q, k) => {
+      const g = Math.pow(10, (10 * Math.log10((pw(c[k][0]) + pw(c[k][1])) / 2) - lev(q, 0, 0.02)) / 20);
+      for (let i = 0; i < H.length; i++) H[i] += q[i] * g;
+    });
+    const head = fade(H, 0.0006, hit[2] * 0.7);
+    const srcs = [low, mid, high].map((l) => l.map(flat));
+    const beds = c.map((_, k) => {
+      const l = srcs[k < 4 ? 0 : k < 6 ? 1 : 2], nm = 1 / Math.sqrt(l.reduce((s, [, g]) => s + g * g, 0)), y = new Float32Array(n);
+      for (const [q, g] of l) for (let i = 0; i < n; i++) y[i] += q[k][i % q[k].length] * g * nm;
+      return y;
+    });
+    const render = (last) => {
+      const y = new Float32Array(n);
+      beds.forEach((q, k) => {
+        let j = 0, g = 0;
+        for (let i = 0; i < n; i++) {
+          if (i % 32 === 0) {
+            const t = i / SR;
+            while (j < N - 2 && t > mids[j + 1]) j++;
+            const f = Math.max(0, Math.min(1, (t - mids[j]) / (mids[j + 1] - mids[j]))), a = c[k][j] + eq[k][j], b = c[k][j + 1] + eq[k][j + 1];
+            let d = a + (b - a) * f + 20;
+            if (last && k > 4) { d += k < 7 ? air[0] : air[1]; for (const [at, up, dec] of pops) if (t >= at - 0.004) d += up * Math.min(1, (t - at + 0.004) / 0.004) * Math.exp(-Math.max(0, t - at) / dec); }
+            g = Math.pow(10, d / 20) * Math.pow(Math.min(1, t / 0.012), 1.5) * Math.min(1, (LEN - t) / 0.35);
+          }
+          y[i] += q[i] * g;
+        }
+      });
+      for (let i = 0; i < head.length; i++) y[i] += head[i];
+      return y;
+    };
+    for (let r = 0; r < 4; r++) {
+      const p = new Float32Array(n + SR);
+      p.set(render(false), SR / 2);
+      octaves(p).forEach((q, k) => { for (let i = 1; i < N; i++) eq[k][i] = Math.max(-30, Math.min(14, eq[k][i] + 0.7 * Math.max(-12, Math.min(8, c[k][i] - lev(q, 0.5 + FT[i], 0.5 + FT[i + 1]))))); });
+    }
+    const x = render(true);
+    save(name, levelPeak(soft(gain(x, drive / (peakOf(x) || 1)), 0.95), -2), { src: [...new Set([hit[0], ...[...low, ...mid, ...high].map((q) => q[0])])].sort((p, q) => p - q), kbps: 128 });
+  };
+  // Oyunun karışımında, art yakıcı yanarken seçildi: daha azında motorun altında kalıyor, daha çoğunda örnekten uzaklaşıp tıslıyor
+  const AIR = [3, 3], DRIVE = 3.2;
+  flare('flare1', { // işaret tabancası, Roma mumu, hobi roketinin kuyruğu
+    curve: 0, hit: [675635, 0.098, 0.05, 1.2], low: [[675778, 3.5, 1.05, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 0.85, 0.15, 0.6, 0.6], [675778, 6.05, 0.5, 0.85, 0.08, 0, 0.4]],
+    high: [[730041, 5.4, 2.2, 0.9, 0.25, 0, 0.8], [730041, 4.7, 0.8, 0.75, 0.06, 0.5, 0.55]], pops: [[0.12, 7, 0.02], [0.215, 6, 0.03]], air: AIR, drive: DRIVE,
+  });
+  flare('flare2', { // yol meşalesinin çatırtısı
+    curve: 1, hit: [736643, 2.862, 0.08, 1.2], low: [[675778, 3.5, 1.05, 1, 0.35, 0, 1]], mid: [[854511, 0.3, 2.4, 0.7, 0.08, 0, 1]],
+    high: [[348767, 1.4, 3, 1, 0.12, 0.9, 0.85], [348767, 1.4, 3, 0.9, 0.12, 0.9, 0.6]], pops: [[0.15, 6, 0.025], [0.27, 8, 0.03]], air: AIR, drive: DRIVE,
+  });
+  flare('flare3', { // meşale ve roket çatırtısı, daha geniş
+    curve: 0, hit: [675635, 0.098, 0.035, 1.05], low: [[854511, 0.3, 2.4, 1, 0.2, 0, 1]], mid: [[736643, 2.95, 1.4, 1, 0.15, 0, 0.8], [730041, 4.7, 1.6, 0.7, 0.15, 0.6, 0.95]],
+    high: [[348767, 1.4, 3, 1, 0.25, 0.5, 0.7], [162379, 0.55, 3, 1, 0.12, 0, 0.3]], pops: [[0.14, 6, 0.02], [0.2, 5, 0.02], [0.31, 7, 0.03]], air: AIR, drive: DRIVE,
+  });
+  // Chaff'ta savrulan liflerin hışırtısı (konfeti topu), önünde işaret fişeği tabancasının boğuk "pof"u
   const gun = biquad(cut(load(675635), 0.052, 0.6), 'hp', 70);
-  const torch = biquad(load(348767), 'hp', 420);
-  const roma = biquad(load(675778), 'hp', 60);
   const paper = biquad(cut(load(458398), 0, 0.36), 'hp', 180);
   // Vuruş tam başta: yavaşlatılan kayıtta geç kalınca düzey ilk 50 ms'in sessizliğinden ölçülüyor, "fşşş" 30 dB altta kalıyordu
   const pof = (rate, lp, sec, db) => {
@@ -640,19 +728,6 @@ const LAUNCH = [
     const at = Math.max(0, x.findIndex((v) => Math.abs(v) > p * 0.15) / SR - 0.003);
     return levelHead(fade(cut(x, at, at + sec), 0.001, sec * 0.75), db, 0.05);
   };
-  /** t0, sec: kayıttaki atış; slow: yavaşlatma; thump: [perde, dB]; fall: uzaklaşma; slide: kayan tepe; hiss: [meşalenin yeri, dB] */
-  const flare = (name, { t0, sec, slow, thump, fall, slide, hiss, rise }) => {
-    let f = fade(resample(cut(roma, t0, t0 + sec), slow), 0.004, 0.25);
-    f = glide(recede(f, f.length / SR, { v0: 10, dop: 0.9, a2: 0.03, a7: 0.09, ...fall }), ...slide);
-    let h = recede(flatten(cut(torch, hiss[0], hiss[0] + 1.3), 0.2), 1, { r0: 16, acc: 190, v0: 6, dop: 0.6, a2: 0.02, a7: 0.05 });
-    h = gain(h, Math.pow(10, (hiss[1] - rmsDb(cut(h, 0.05, 0.25))) / 20));
-    const x = fade(mix(1.1, [[pof(thump[0], 1700, 0.22, thump[1]), 0], [swell(levelHead(f, -10), rise), 0.02], [swell(h, 0.08), 0.05]]), 0.0008, 0.35);
-    save(name, levelPeak(soft(gain(x, 1.3 / (peakOf(x) || 1)), 0.95), -2), { src: [348767, 675635, 675778], kbps: 112 });
-  };
-  const DOWN = [[0, 1900], [0.12, 1500], [0.35, 850], [0.8, 450]];
-  flare('flare1', { t0: 5.375, sec: 0.62, slow: 0.8, thump: [0.84, -10.5], fall: { r0: 26, acc: 120 }, slide: [DOWN, 8, 1.1], hiss: [1.2, -27], rise: 0.07 });
-  flare('flare2', { t0: 4.645, sec: 0.7, slow: 0.9, thump: [0.86, -10], fall: { r0: 26, acc: 130 }, slide: [[[0, 1600], [0.15, 1250], [0.4, 750], [0.9, 420]], 9, 1.1], hiss: [2.8, -25], rise: 0.05 });
-  flare('flare3', { t0: 5.375, sec: 0.62, slow: 0.7, thump: [0.8, -11.5], fall: { r0: 30, acc: 100 }, slide: [DOWN, 9, 1.1], hiss: [4.1, -25], rise: 0.1 });
   const chaff = (name, rate) => {
     const x = fade(mix(0.62, [[pof(rate, 1500, 0.22, -11), 0], [levelHead(fade(resample(paper, rate), 0.002, 0.2), -13, 0.08), 0.012]]), 0.0008, 0.2);
     save(name, levelPeak(soft(gain(x, 1.2 / (peakOf(x) || 1)), 0.95), -2), { src: [458398, 675635], kbps: 112 });

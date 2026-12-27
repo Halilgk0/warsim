@@ -620,6 +620,12 @@ export class BattleSound {
     }
   }
 
+  /** Kameranın 400 m yakınında art yakıcısı yanan uçak var mı (motor o kadar gürken yakındaki atış için daha çok çekilir). */
+  private nearLit(): boolean {
+    for (const v of this.engines.values()) if (v.lit && v.ac.pos.distanceTo(this.ear.camPos) < 400) return true;
+    return false;
+  }
+
   /** Dünya olayları (patlama, flak, isabet, roket, yıkılan yapı). */
   private consume(events: SimEvent[], w: World): void {
     const ear = this.ear;
@@ -674,18 +680,20 @@ export class BattleSound {
           sound.play(own ? 'missile' : 'rocket', 'world', {
             ...base, gain: own ? Math.min(1.4, h.gain * (0.85 + 1.7 * near)) : h.gain * 1.25, rate: 0.96 + Math.random() * 0.08,
           });
-          let lit = false;
-          for (const v of this.engines.values()) if (v.lit && v.ac.pos.distanceTo(ear.camPos) < 400) lit = true;
-          sound.dip((lit ? 13 : 9) * near * Math.min(1, h.gain / 0.4), base.when, 0.35, 0.45);
+          sound.dip((this.nearLit() ? 13 : 9) * near * Math.min(1, h.gain / 0.4), base.when, 0.35, 0.45);
           break;
         }
         case 'decoy': {
           const id = e.flare ? 'flare' : 'chaff';
           if (sound.sample(id)) this.used.set(id, now);
           else this.need(id, () => void sound.want(['flare', 'chaff']));
-          // Yarım saniyede bir atılır: motorun üstünden seçilsin ama öne çıkmasın; motor yalnız bir an hafifçe çekilir
+          // Yarım saniyede bir atılır. Flare'in vuruşu ve parlaması motorun üstünde duyulsun diye yakında motor geri çekilir, art yakıcı
+          // yanıyorsa daha çok (AI füzeden kaçarken hep yakar): yeni flare'in gövdesi pes, çekilmezse motorun altında kayboluyordu
+          // (2026-12-27). Chaff'ta motor bir an hafifçe çekilir
           sound.play(id, 'world', { ...base, gain: Math.min(1.1, h.gain * 1.25), rate: 0.93 + Math.random() * 0.14 });
-          sound.dip(4 * Math.min(1, h.gain / 0.4) * Math.min(1, Math.max(0, 1 - (h.dist - 100) / 500)), base.when, 0.1, 0.25);
+          const close = Math.min(1, h.gain / 0.4) * Math.min(1, Math.max(0, 1 - (h.dist - 100) / 500));
+          if (e.flare) sound.dip((this.nearLit() ? 8 : 5) * close, base.when, 0.32, 0.45);
+          else sound.dip(4 * close, base.when, 0.1, 0.25);
           break;
         }
         case 'missileBurst':
