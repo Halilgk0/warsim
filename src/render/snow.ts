@@ -211,12 +211,43 @@ export const SNOW_Q: Record<string, number> = { low: 0, medium: 1, high: 2 };
  * malzeme atlanıyordu).
  */
 let qRev = 0;
+/** Kar kalitesini ayarla: bundan sonra derlenen gölgelendiriciler bu kaliteyle. */
+export function setSnowQ(q: number): void {
+  if (snowU.snowQ.value === q) return;
+  snowU.snowQ.value = q;
+  qRev++;
+}
 /** Kar kalitesinin değişim sayacı. */
 export const snowQRev = (): number => qRev;
 /** Derlenen gölgelendiricinin kar kalitesi (common'dan önce, SNOW_PARS'tan önce). Malzemeyi kar malzemesi diye işaretler. */
 export function snowQDefine(m: THREE.Material): string {
   m.userData.snowQ = true;
   return `#define SNOW_Q ${snowU.snowQ.value}`;
+}
+/**
+ * Kar malzemelerinin q kalitesindeki programlarını derlemeye başla; ekrandaki malzemelere dokunulmaz, eski programlarıyla çizilirler
+ * (2026-12-25: kalite oyun içinde değişince yapı gölgelendiricisi o karede derleniyor, bilgisayarda oyun ilk seferinde ~10–30 sn
+ * donuyordu). Malzemenin yerine ondan türeyen bir gölge nesne derletilir: three.js onu ayrı malzeme sayar, özellikleri aynıdır.
+ */
+export function compileSnowQ(root: THREE.Object3D, q: number, compile: (list: THREE.Object3D) => void): void {
+  const old = snowU.snowQ.value;
+  const seen = new Set<string>();
+  const list: THREE.Object3D[] = [];
+  snowU.snowQ.value = q;
+  root.traverse((o) => {
+    const mesh = o as THREE.InstancedMesh;
+    if (!mesh.material) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!m.userData.snowQ) continue;
+      const c = mesh.geometry.attributes.color as THREE.BufferAttribute | undefined;
+      const key = `${m.type}|${m.customProgramCacheKey()}|${m.side}|${m.transparent}|${m.vertexColors}|${!!mesh.isInstancedMesh}|${!!mesh.instanceColor}|${c?.itemSize ?? 0}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(Object.create(mesh, { material: { value: Object.create(m) } }) as THREE.Object3D);
+    }
+  });
+  if (list.length) compile({ traverse: (cb: (o: THREE.Object3D) => void) => list.forEach(cb), traverseVisible: () => undefined } as unknown as THREE.Object3D);
+  snowU.snowQ.value = old;
 }
 /** Kalite değişince sahnedeki kar malzemelerinin programı yeni kaliteye göre yeniden seçilir. */
 export function markSnowQ(root: THREE.Object3D): void {
@@ -237,10 +268,7 @@ export const snowMap = (id: string) => SNOW_MAPS[id] ?? SNOW_MAPS.anakara;
 export function setSnowMap(id: string, on: boolean, q = 1, sun?: THREE.Vector3): void {
   const m = snowMap(id);
   snowU.snowOn.value = on ? 1 : 0;
-  if (snowU.snowQ.value !== q) {
-    snowU.snowQ.value = q;
-    qRev++;
-  }
+  setSnowQ(q);
   // Işık yönünün kendisi (atmosphere.lightDir yerinde güncellenir: gün döngüsünü kendiliğinden izler)
   if (sun) snowU.snowSun.value = sun;
   if (on) {
