@@ -15801,9 +15801,11 @@ function defineModel(key: string): ModelDef {
 
     // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
     // Batı Almanya'nın F-84F'i: aynı geometri, kendi boyası
-    case 'f84fde':
+    case 'f84fde': {
       // Haçlar kullanıcının görsellerindeki yerinde: gövdede frenin ardında, kanatta kanatçık dikişinin önünde
-      return { ...defineModel('f84f'), markZ: -3.41, markY: 0, markR: 0.36, wingMark: [4.21, 0.4], wingMarkZ: -2.04 };
+      const d = defineModel('f84f');
+      return { ...d, solids: streakBrd(d.solids), markZ: -3.41, markY: 0, markR: 0.36, wingMark: [4.21, 0.4], wingMarkZ: -2.04 };
+    }
     case 'f84f': {
       // F-84F, ölçüler NACA'nın ölçülü üç görünüş çiziminden (98 piksel/m), panel çizgileri ve kabin üreticinin çiziminden; ayrıntılar
       // fotoğraflardan. Burunda yanı köşeli oval hava girişi, içinde dikey ayırıcı; öne eğik ön camdan kuyruğa dek inen sırt; ortadan
@@ -18775,6 +18777,38 @@ function streakCockpit(S: StreakSkin, H: JetHull): Geo[] {
     );
   }
   return out;
+}
+
+/**
+ * Batı Almanya'nın F-84F'inde kodla çizilen ayrıntıların görsellerdeki farkları: dümenin altındaki sabit kama çizgilerle kırmızı, spoyler
+ * delikleri siyah değil astar renginde, sağ arkadaki boyalı boşaltma borusu yerine ağzı aşağı bakan çıplak metal kepçe.
+ */
+function streakBrd(solids: Geo[]): Geo[] {
+  if (!DETAIL) return solids;
+  const [boru, kama] = [streakV(-0.316, -0.334, -4.14), streakV(0, 0.42, -5.8975)];
+  const kalan = solids.flatMap((g) => {
+    g.computeBoundingSphere();
+    const { center: c, radius: r } = g.boundingSphere!;
+    if (r < 0.1 && c.distanceTo(boru) < 0.04) return [];
+    if (r < 0.34 && c.distanceTo(kama) < 0.02) return [streakTint(g, 0xa52624, 0.9)];
+    if (r < 1.1 && g.getAttribute('position').count === 1248 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x66786f : 0x7d7565), 0.6)];
+    return [g];
+  });
+  const H = new StreakHull();
+  const p = (z: number, y: number, off: number) => streakSide(H, -1, z, y, off);
+  const ust = [p(-4.045, -0.318, 0.001), p(-4.092, -0.322, 0.001), p(-4.138, -0.332, 0.001)];
+  const sirt = [p(-4.047, -0.334, 0.022), p(-4.1, -0.344, 0.033), p(-4.164, -0.362, 0.024)];
+  const agiz = [p(-4.05, -0.353, 0.03), p(-4.116, -0.373, 0.042), p(-4.192, -0.401, 0.03)];
+  const dip = [p(-4.05, -0.356, 0.001), p(-4.116, -0.378, 0.001), p(-4.192, -0.406, 0.001)];
+  const dudak = [p(-4.053, -0.366, 0.004), p(-4.118, -0.39, 0.012), p(-4.192, -0.412, 0.006)];
+  return [
+    ...kalan,
+    streakTint(facedGeo(gridTris([ust, sirt, agiz]), () => streakV(-0.8, -0.4, 0), 1), 0xa6a5a2, 1.4),
+    streakTint(facedGeo([ust[0], sirt[0], dip[0], sirt[0], agiz[0], dip[0]], () => streakV(0, 0, 1)), 0x9d9b97, 1.2),
+    streakTint(facedGeo([ust[2], sirt[2], dip[2], sirt[2], agiz[2], dip[2]], () => streakV(0, 0, -1)), 0x8b8883, 1.2),
+    streakTint(facedGeo(gridTris([agiz.map((q) => q.clone().add(streakV(0.004, 0.003, 0))), dip]), () => streakV(-0.3, -1, 0)), 0x24211e, 0.2),
+    streakTint(facedGeo(gridTris([dip, dudak]), () => streakV(-0.7, -0.7, 0)), 0xb0aea9, 1.4),
+  ];
 }
 
 /** Küçük ayrıntılar: kuyruk ucundaki lambalar, yatay kuyruk kökünün levhaları, boşaltma borusu, yandaki gömme hava girişleri. */
