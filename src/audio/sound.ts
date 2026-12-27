@@ -23,7 +23,7 @@ const GROUPS = {
   tail_mg: ['gun_tail_mg'], tail_can: ['gun_tail_can'],
   aa_pom: ['aa_pom1', 'aa_pom2'], aa_heavy: ['aa_heavy1', 'aa_heavy2', 'aa_heavy3'],
   expl_bomb: ['expl_bomb1', 'expl_bomb2', 'expl_bomb3'], expl_far: ['expl_far1', 'expl_far2', 'expl_far3'],
-  expl_air: ['expl_air1', 'expl_air2'], expl_huge: ['expl_huge'], flak: ['flak1', 'flak2', 'flak3'], hit: ['hit1', 'hit2'],
+  expl_air: ['expl_air1', 'expl_air2', 'expl_air3'], expl_huge: ['expl_huge'], flak: ['flak1', 'flak2', 'flak3'], hit: ['hit1', 'hit2'],
   rocket: ['rocket'],
   fly_inline: ['fly_inline1', 'fly_inline2', 'fly_inline3', 'fly_inline4'], fly_radial: ['fly_radial1', 'fly_radial2', 'fly_radial3'],
   fly_bomber: ['fly_bomber1', 'fly_bomber2', 'fly_bomber3'], fly_jet: ['fly_jet1', 'fly_jet2', 'fly_jet3'],
@@ -160,6 +160,16 @@ type AudioCtor = typeof AudioContext;
 /** Bankadan rastgele bir ses (bankası yoksa null). */
 const pick = <T>(list: readonly T[] | undefined): T | null => (list?.length ? list[Math.floor(Math.random() * list.length)] : null);
 
+/** Ana çıkışın yumuşak sınırı (WaveShaper eğrisi, giriş yarıya indirilmiş): |x| ≤ 0,8 aynen, üstü tanh ile 1'e yaklaşır. */
+function limitCurve(): Float32Array<ArrayBuffer> {
+  const n = 4097, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 4 - 2, a = Math.abs(x);
+    c[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+  }
+  return c;
+}
+
 class SoundEngine {
   ctx: BaseAudioContext | null = null;
   /** Video kaydı: ses gerçek zamanda değil, kare kare (OfflineAudioContext) üretiliyor. */
@@ -238,9 +248,14 @@ class SoundEngine {
     comp.attack.value = 0.004;
     comp.release.value = 0.25;
     const makeup = ctx.createGain();
-    makeup.gain.value = 1.4;
+    makeup.gain.value = 1.4 / 2;
     comp.connect(makeup);
-    makeup.connect(ctx.destination);
+    // Son sınır: yakın patlamanın tepesi 0 dB'yi 1-2 dB aşıp sert kırpılıyordu (çatırtı). 0,8'in altı aynen geçer, üstü 1'e yumuşakça
+    // yaklaşır. Eğri ±2'yi kapsar (makeup yarıya indirildi).
+    const lim = ctx.createWaveShaper();
+    lim.curve = limitCurve();
+    makeup.connect(lim);
+    lim.connect(ctx.destination);
     this.master = ctx.createGain();
     this.master.connect(comp);
     for (const b of ['world', 'alerts', 'ui'] as Bus[]) this.buses[b] = ctx.createGain();

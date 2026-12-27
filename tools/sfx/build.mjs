@@ -53,8 +53,22 @@ function soft(x, ceil = 0.95) {
 }
 function gain(x, g) { const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * g; return y; }
 /** Ortalama düzeyi hedefe getir, tepe -1 dBFS'i aşarsa yumuşak sınırla. */
+/** Zamana göre düzey (dB): [[sn, dB], …] noktaları arasında doğrusal. */
+function shape(x, pts) {
+  const y = new Float32Array(x.length);
+  let k = 0;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / SR;
+    while (k < pts.length - 2 && t > pts[k + 1][0]) k++;
+    const [t0, a] = pts[k], [t1, b] = pts[k + 1];
+    y[i] = x[i] * Math.pow(10, (a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))) / 20);
+  }
+  return y;
+}
 function levelRms(x, target) { return soft(gain(x, Math.pow(10, (target - rmsDb(x)) / 20)), 0.89); }
 function levelPeak(x, target = -1) { return gain(x, Math.pow(10, target / 20) / (peakOf(x) || 1)); }
+/** İlk t saniyesi db düzeyinde. */
+const levelHead = (x, db, t = 0.25) => gain(x, Math.pow(10, (db - rmsDb(cut(x, 0, t))) / 20));
 /** Perde kaydırma (yeniden örnekleme; süre de değişir). */
 function resample(x, rate) {
   const n = Math.floor(x.length / rate);
@@ -475,9 +489,21 @@ flyby('fly_jet3', 437899, 12.8, 30.4); // jet, yüksekten
   ex('expl_far1', 438693, 19.05, 22.5);
   ex('expl_far2', 438693, 28.8, 32.5);
   ex('expl_far3', 438693, 48.15, 50.6);
-  // Havada infilak eden uçak
-  ex('expl_air1', 189778, 0.03, 1.95, { out: 0.8 });
-  ex('expl_air2', 189778, 1.98, 4.0, { out: 0.8 });
+  // Havada infilak eden uçak (2026-12-26, kullanıcı: "torpil patlatıyor gibi fazla tız ve kısa"; eskisi iki saniyelik tiz tek bir
+  // çatlamaydı). Yakıtı tutuşan uçak: başında yakın patlamanın tok vuruşu, altında büyük patlamanın pes gövdesi, üstünde gerçek büyük
+  // patlamanın yuvarlanan gürlemesi, ardında kısa parça çatırtısı ve dört saniyede sönen yankı. Bant payları gerçek büyük patlamanınki.
+  const air = (name, t0, o) => {
+    const boom = shape(resample(biquad(cut(load(486018), t0, t0 + 4.6), 'hp', 26), o.rate), [[0, 0], [0.35, 0], [1.2, -5], [2.6, -13], [4.2, -24], [5.4, -40]]);
+    const hit = shape(resample(cut(load(o.hit[0]), o.hit[1], o.hit[1] + 2.4), o.hit[2]), [[0, 0], [0.25, 0], [0.7, -8], [1.6, -22], [2.6, -44]]);
+    const low = shape(biquad(biquad(cut(load(182797), 0.45, 5), 'lp', 115), 'lp', 160), [[0, 0], [0.5, 1], [1.6, -6], [3, -18], [4.5, -36]]);
+    const roll = shape(biquad(biquad(cut(load(187767), o.roll, o.roll + 4.8), 'lp', 1500), 'hp', 90), [[0, -30], [0.25, 0], [1.5, -3], [4.7, -14]]);
+    const bits = shape(biquad(cut(load(108641), 0.7, 3.3), 'hp', 420), [[0, -24], [0.2, 0], [1, -2], [2.5, -20]]);
+    const x = mix(o.len, [[levelHead(boom, 0, 0.6), 0, 1], [levelHead(hit, 0, 0.3), 0, 0.85], [levelHead(low, 0, 0.6), 0, 0.8], [levelHead(roll, 0, 1.2), 0.1, 0.34], [levelHead(bits, 0, 1), 0.22, 0.12]]);
+    save(name, levelPeak(soft(gain(fade(x, 0.002, 1.4), 1.7 / (peakOf(x) || 1)), 0.95), -1), { src: [486018, o.hit[0], 182797, 187767, 108641], kbps: 80 });
+  };
+  air('expl_air1', 11.2, { rate: 0.84, hit: [108641, 0.07, 0.9], roll: 6.25, len: 5 });
+  air('expl_air2', 45.1, { rate: 0.8, hit: [182432, 1.05, 0.82], roll: 0.1, len: 5.2 });
+  air('expl_air3', 56, { rate: 0.82, hit: [182432, 1.05, 0.94], roll: 0.1, len: 5 });
   // Yapı yıkılması: uzun gürleme
   ex('expl_huge', 182797, 0.45, 9.0, { out: 3.0 });
   // Havada flak mermisi (havai fişek kabuğu: sert çatlama ve yankı)

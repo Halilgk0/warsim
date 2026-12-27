@@ -486,7 +486,8 @@ export class BattleSound {
       const base = { lowpass: h.lowpass, pan: h.pan, reverb: h.reverb, when: now + h.delay, important: true };
       switch (e.kind) {
         case 'airExplosion':
-          sound.play('expl_air', 'world', { ...base, gain: h.gain * Math.min(1, 0.55 + e.size / 14), rate: (e.size > 12 ? 0.82 : 1) * (0.94 + Math.random() * 0.12) });
+          // Büyük uçağın yakıtı çok: daha pes ve uzun
+          sound.play('expl_air', 'world', { ...base, gain: h.gain * Math.min(1, 0.6 + e.size / 14), rate: (e.size > 12 ? 0.86 : 1) * (0.94 + Math.random() * 0.1) });
           break;
         case 'groundExplosion':
           sound.play(far ? 'expl_far' : 'expl_bomb', 'world', { ...base, gain: h.gain * Math.min(1, 0.4 + e.size / 70), rate: Math.min(1.2, Math.max(0.8, 1.25 - e.size / 120)) });

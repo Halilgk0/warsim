@@ -263,6 +263,44 @@ export function measure(k: Kind, detail: number): Row {
   };
 }
 
+/**
+ * Kalkışta burun kalkarken kuyruk payı (derece): ana tekerlekler yerdeyken gövdenin (kapalı parçalar, dış yük hariç) ana tekerin
+ * arkasındaki köşelerinden yere ilk değenin açısı; at: o köşe. Kuyruk tekerleklide kuyruk tekeri de (groundAngle'a yakın çıkar).
+ */
+export function tailStrike(k: Kind, detail: number): { kind: string; ids: string[]; td: boolean; rest: number; strike: number; at: [number, number, number] } {
+  const m = buildAircraftModel(k.kind, { gear: true, detail });
+  const P = parts(m);
+  const rec = gearRecord(k.kind, detail);
+  const rl = roles(rec.wheels);
+  const mains = rec.wheels.filter((_, i) => rl[i] === 'main');
+  const rest = rec.wheels.filter((_, i) => rl[i] !== 'main');
+  let best = Infinity;
+  const at: [number, number, number] = [0, 0, 0];
+  // Açı arttıkça yükseklik: teker altı −(y·c + z·s) + r; köşe y·c + z·s. İkili arama yerine köşe başına kapalı çözüm (en arka ana teker)
+  const test = (x: number, y: number, z: number, r: number) => {
+    for (const w of mains) {
+      const dy = y - w.y, dz = w.z - z;
+      if (dz < 0.5) continue;
+      // (dy·cosθ − dz·sinθ) + w.r − r = 0
+      const R = Math.hypot(dy, dz);
+      const a = Math.atan2(dy, dz) + Math.asin(Math.max(-1, Math.min(1, (w.r - r) / R)));
+      if (a < best) {
+        best = a;
+        at[0] = x; at[1] = y; at[2] = z;
+      }
+    }
+  };
+  for (const x of P.all) {
+    const q = x.geometry.getAttribute('position');
+    for (let i = 0; i < q.count; i++) {
+      const vx = q.getX(i), vy = q.getY(i), vz = q.getZ(i);
+      if (rest.some((w) => Math.abs(vx - w.x) < Math.max(w.w, 0.2) && Math.hypot(vy - w.y, vz - w.z) < w.r * 1.3)) continue;
+      test(vx, vy, vz, 0);
+    }
+  }
+  return { kind: k.kind, ids: k.ids, td: k.td, rest: k.deg[0], strike: best / DEG, at };
+}
+
 /** Bir noktanın dikeyindeki yüzeyler (hata ayıklama): model gövdesi ve eklemlerin boyalı parçaları. */
 export function probeColumn(kind: string, detail: number, x: number, z: number): number[] {
   const P = parts(buildAircraftModel(kind, { gear: true, detail }));

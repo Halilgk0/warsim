@@ -297,6 +297,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       irtifa ve bot harekâtı aynı, sim ~%4 yavaş. Kalan ara sıra kazalar kasıtlı bırakıldı (kullanıcı: pilot hatası doğallık katar,
       ileride tecrübe ve modifikasyonla azalacak). Not: alçak uçuş oyunda yalnız taarruzda (`planner.ts`); ölçümdeki alçak yatay
       bombardıman ve pike yalnız zor sınav.
+    - Kalkış ve inişte gövde (2026-12-26, kullanıcı: "sanki piste vakumlanmışlar ve birden çıkıyorlar gibi aniden açı değiştirip
+      kalkıyorlar"): görünen burun, uçuş yolunun eğiminden ayrı tutulur (`ac.tiltDeg`; `ops.ts` `stepTilt`, yalnız görüntü). Kuyruk tekerlekli
+      önce kuyruğunu kaldırır; burun S eğrisiyle birkaç saniyede kalkar (`takeoffStyle`: açı ve süre uçağa ve ağırlığa göre), uçak pistten
+      süzülerek ayrılır, takım ve flap sonra toplanır. İnişte burun yukarıda yaklaşır, teker koyunca burnunu tutup indirir. Ayrılış açısı
+      `flightModel.ts` `LIFTOFF_ANGLE`; kuyruk pistten en az ~1,5° uzak kalmalı: yeni uçakta `takim.mjs --kuyruk` ile ölç. Denetim
+      `tools/sim/govde_acisi` (tek adımda en çok 0,3°): 29 türde burun en hızlı ~4°/sn; eskiden tek adımda 7° atlıyor, tekerler 0,6 m sıçrıyordu.
     - İniş `ops.ts`: her denemenin tarzı `LandingStyle` (yaklaşma uzunluğu, hız, teker koyma, fren), uçak kimliği ve deneme
       sayısından türer; ortak `Math.random` akışına dokunmaz. Pas geçen uçak (`missed`) sırasını bırakır, pistin yanından döner.
       Pas geçme ve iniş tuzakları (2026-11-18; deneme scratchpad `kontrol/pas.ts`, `kontrol/inis.ts`, eski kodla yan yana):
@@ -340,6 +346,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Dönüş irtifası (2026-12-04, oyuncu bildirimi #54): bombardıman görev irtifasında (en çok o anki irtifasında) kalır, yalnız
         üsse yaklaşırken süzülür; eskiden hedefin üstünde 3.500 m'ye inip düşman uçaksavarına giriyordu. B-17 6 km'den 90 km: 60 km'de
         3.432 → 5.930 m, 20 km'den sonrası aynı; `bombaci_donus` inişleri aynı (Lancaster yeniden tırmanma 6 → 1).
+      - Jet bombardıman paterni (2026-12-27; Tu-14 ve B-57B): ilk yaklaşma noktasına piste ters yönden gelen
+        geniş dönen uçak son yaklaşmada toparlayamayıp pas geçiyordu. Artık önce pistten uzaklaşan bir bacak uçar (`LandingStyle.outbound`),
+        sonra döner: 28 yön × 6 tür, 672 iniş (`tools/sim/inis_yon`), pas geçme 17 → 0. Paternde yatarken istenen alçalma eğimini tutar
+        (`pilot.ts` `cmd.circuit`): ağır jet 19° dalıp bekleme katının altına taşıyor, geri tırmanıyordu.
+        25 bombardıman türü hasarsız 300/300, bir motoru duran 300'de 276 (eskisi gibi).
+      - Kısa pist (2026-12-27, `ops.ts` `SHORT_FIELD`, ölçüm `tools/sim/kalkis_boyu`): tam depo ve en ağır yükle pisti yetmeyen uçak artık
+        pistin son ~40 m'sinde ayrılır. Eskiden pist bitince tarlada koşmaya devam ediyordu (B-29 438 m, Ar 234 B 184 m, Lancaster 174 m).
       Sonuç: zorla pas geçirilen 14 türün neredeyse hepsi iniyor (Lancaster 0/6 → 6/6); tek motorlu He 111 ve B-25, hasarlı Ju 88 0/6 → 6/6.
     - Avcı hedef dağıtımı (2026-11-18, `flightGroup.ts` `assignTargets`), sırayla:
       1. Oyuncunun emri (`brain.order`).
@@ -598,7 +611,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**
   - `gameRenderer.ts`: sahne ve senkron.
-  - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir.
+  - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir. Takip kamerası uçağın o karede aldığı yol kadar onunla
+    gider, kalan arayı kapatır (2026-12-25; önce yalnız arayı kapatıyordu, 320 m/sn'de 31 m, 4×'te 126 m geride kalıyordu).
   - `effects.ts`: iki ponpon katmanı var: ışıkla gölgelenen duman/ateş ve ışıktan etkilenmeyen parlama.
     Gerçekçi duman ve patlama (2026-11-21):
     - Duman izi mesafeyle atılır (`trail(kaynak, yuva, …)`, her karede çağrılır): kaynağın son topağından eşit
