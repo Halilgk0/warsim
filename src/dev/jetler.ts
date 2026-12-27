@@ -239,15 +239,17 @@ export async function startJets(game: Game): Promise<void> {
     button('Bize füze at', () => void shootUs()),
     button('Flare', () => void drop(true)),
     button('Chaff', () => void drop(false)),
-    // Dört uçaklık kol hedefe 14 km kala bomba koşusunda: bölme kapakları açılır, bombalar ~20 sn sonra bırakılır
+    // Dört uçaklık kol hedefe 14 km kala bomba koşusunda: bölme kapakları açılır, bombalar ~20 sn sonra bırakılır. Avcı-bombardıman
+    // seçiliyse kendi bombalarıyla dalar; bomba taşımayan jette B-66B
     button('Bombala', () => {
-      const id = isBomber(pick) ? pick : 'b66b';
+      const load = isBomber(pick) ? undefined : SPECS[pick].loadouts.find((l) => l.bombCount > 0 && !l.rocketCount);
+      const id = isBomber(pick) || load ? pick : 'b66b';
       const foe = target();
       const home = site.pos.clone().sub(foe.pos).setY(0).normalize();
       const from = foe.pos.clone().addScaledVector(home, 14000);
-      from.y = groundLevel(foe.pos.x, foe.pos.z) + 5000;
+      from.y = groundLevel(foe.pos.x, foe.pos.z) + (load ? 3000 : 5000);
       const made = w.run(() => {
-        const fl = w.spawnAirborneFlight(0, id, 4, from, (Math.atan2(-home.x, home.z) * 180) / Math.PI, plan('levelBomb', id, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: from.y }), ab);
+        const fl = w.spawnAirborneFlight(0, id, 4, from, (Math.atan2(-home.x, home.z) * 180) / Math.PI, { ...plan(load ? 'attack' : 'levelBomb', id, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: from.y }), ...(load ? { loadoutId: load.id } : {}) }, ab);
         fl.routeIndex = fl.route.length;
         fl.setPhase('action', w);
         return fl;
