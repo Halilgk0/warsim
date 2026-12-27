@@ -237,9 +237,14 @@ function nextNationVehicle(r: Research, nation: NationId, reach = NATION_REACH):
     } else open.push(t);
   }
   if (!open.length) return undefined;
-  // Jet önce (2026-12-14, #88): ufka giren, en iyi avcıdan hızlı jet avcısı sınıf sırasını beklemez; zinciri en ucuz olan seçilir
+  // Jet önce (2026-12-14, #88): ufka giren, en iyi avcıdan hızlı jet avcısı sınıf sırasını beklemez; zinciri en ucuz olan seçilir.
+  // Yalnız biraz hızlı ama ağırlığına göre itkisi en az dörtte bir fazla olan da (2026-12-27): F-84F ile CL-13'ün azami hızı 4 km/sa
+  // ayrı; Alman botu iyi dövüşen avcısına (eskiden MiG-15) 116 yerine 176 bin kr'lik araştırmada varıyordu. Öteki ülkelerin sırası aynı
+  const push = (sp: AircraftSpec) => ((sp.engine.abKn ?? sp.engine.kn ?? 0) * sp.engines) / sp.massEmpty;
+  const better = (sp: AircraftSpec, b: AircraftSpec | null) =>
+    sp.vMax > (b?.vMax ?? 0) * 1.02 || (!!b && b.engine.kind === 'jet' && sp.vMax > b.vMax && push(sp) > push(b) * 1.25);
   const jets = open
-    .filter((t) => SPECS[t.specId!].role === 'fighter' && SPECS[t.specId!].engine.kind === 'jet' && SPECS[t.specId!].vMax > (best[0]?.vMax ?? 0) * 1.02)
+    .filter((t) => SPECS[t.specId!].role === 'fighter' && SPECS[t.specId!].engine.kind === 'jet' && better(SPECS[t.specId!], best[0]))
     .map((t) => ({ t, cost: Math.max(1, chainCost(t.id, r, nation, new Set())) }))
     .filter((x) => x.cost <= reach);
   if (jets.length) return jets.sort((a, b) => a.cost - b.cost)[0].t.id;
