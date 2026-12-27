@@ -17754,7 +17754,8 @@ function ornWings(H: OrnHull): Geo[] {
   const box1 = (x: number, h: (x: number) => number) => bx.map((v) => ornSL(x) + (h(x) - ornSL(x)) * v);
   const GAP = 0.0035;
   const st = (n: number) => ornSteps(D ? n : Math.max(1, Math.round(n / 3)));
-  const put = (p: [Geo[], Geo[]], color = 0x232425) => {
+  // Parça aralarının iç yüzleri orta gri: koyu olunca uzaktan menteşe boyunca kesik kesik kara nokta okunuyor
+  const put = (p: [Geo[], Geo[]], color = 0x6b6e70) => {
     const [l, r] = ornPair(p, color);
     out.push(...l, ...r);
   };
@@ -17793,7 +17794,7 @@ function ornWings(H: OrnHull): Geo[] {
     L.push(...l);
     R.push(...r);
   };
-  for (const [a, b] of SL) add(ornPair(ornPiece(F, { ps: st(a === null ? 4 : 5), a: a === null ? flat(1.389) : cut(a, 0.005), b: cut(b, -0.005), us: front, back: 'cove', ribs: [true, true] }), 0x3c3d3d, 0.4));
+  for (const [a, b] of SL) add(ornPair(ornPiece(F, { ps: st(a === null ? 4 : 5), a: a === null ? flat(1.389) : cut(a, 0.005), b: cut(b, -0.005), us: front, back: 'cove', ribs: [true, true] }), 0x7b7e80, 0.4));
   const hingeOf = (x0: number, x1: number, u: (x: number) => number) => {
     const [p, q] = [ornV(F.mid(x0, u(x0))), ornV(F.mid(x1, u(x1)))];
     return { p, d: q.sub(p).normalize() };
@@ -17807,10 +17808,10 @@ function ornWings(H: OrnHull): Geo[] {
   // Flap ve kanatçık: aralarındaki kesik eğik
   const ends = (g: number) => (u: number) => XA - 0.005 + g - 0.265 * Math.max(0, (u - 0.79) / 0.21);
   const rear = (h: (x: number) => number, n: number) => (x: number) => ornSteps(D ? n : 2).map((t) => h(x) + GAP + (1 - h(x) - GAP) * (1 - (1 - t) ** 1.15));
-  const fl = ornPair(ornPiece(F, { ps: st(8), a: flat(XF + 0.005), b: ends(-0.005), us: rear(ornFlapH, 5), nose: true, ribs: [true, true] }), 0x4a4b4b, 0.4);
+  const fl = ornPair(ornPiece(F, { ps: st(8), a: flat(XF + 0.005), b: ends(-0.005), us: rear(ornFlapH, 5), nose: true, ribs: [true, true] }), 0x85888a, 0.4);
   const hf = hingeOf(XF + 0.005, XA - 0.01, ornFlapH);
   both('flap', [hf.p.x, hf.p.y, hf.p.z], hf.d, fl[0], fl[1]);
-  const al = ornPair(ornPiece(F, { ps: st(9), a: ends(0.005), b: flat(ORN_WX - 0.004), us: rear(ornAilH, 5), nose: true, ribs: [true, true] }), 0x4a4b4b, 0.4);
+  const al = ornPair(ornPiece(F, { ps: st(9), a: ends(0.005), b: flat(ORN_WX - 0.004), us: rear(ornAilH, 5), nose: true, ribs: [true, true] }), 0x85888a, 0.4);
   const ha = hingeOf(XA, ORN_WX - 0.004, ornAilH);
   both('aileron', [ha.p.x, ha.p.y, ha.p.z], ha.d, al[0], al[1]);
   // Kanat kökü: gövdeyle üst yüz arasında dar iç bükey geçiş; üst kenarı gövdenin 3 mm dışında ince levha
@@ -17893,7 +17894,7 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const Y1 = 2.6;
   const YS = N([0.42, 0.6, 0.713, 0.75, 0.8, 0.87, 0.96, 1.08, 1.3, 1.55, 1.8, 2.05, 2.3, 2.5, Y1], [0.42, 0.75, 0.95, 1.7, 2.26, Y1]);
   const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
-  const col = (p: [Geo[], Geo[]], color = 0x232425) => [...p[0], ...p[1].map((g) => hunTint(g, color, 0.2))];
+  const col = (p: [Geo[], Geo[]], color = 0x6b6e70) => [...p[0], ...p[1].map((g) => hunTint(g, color, 0.2))];
   // Düşükte doku yok: hücum kenarının sarısı köşe renginden
   const yellow = (l: Geo[]) => (D ? l : l.flatMap((g) => {
     if (partOf(g) === 'dark') return [g];
@@ -17923,7 +17924,7 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const ry = N([0.445, 0.6, 0.8, 1.05, 1.3, 1.55, 1.8, 2.05, 2.3, 2.45, Y1 - 0.008], [0.445, 1.5, Y1 - 0.008]);
   const [p, q] = [ornV(ORN_FIN.mid(0.445, uh(0.445))), ornV(ORN_FIN.mid(Y1, uh(Y1)))];
   const ax = q.sub(p).normalize();
-  out.push(...joint('rudder', [p.x, p.y, p.z], col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x4a4b4b).concat(teeth[1]), true, [ax.x, ax.y, ax.z]));
+  out.push(...joint('rudder', [p.x, p.y, p.z], col(ornPiece(ORN_FIN, { ...span(ry), us: (y) => ornSteps(D ? 5 : 2).map((t) => uh(y) + 0.005 + (0.995 - uh(y)) * t), nose: true, ribs: [true, true] }), 0x85888a).concat(teeth[1]), true, [ax.x, ax.y, ax.z]));
   finSink.push({ x: 0, yTop: 2.7, yRoot: 0.7, zTop: -5.9, zMid: -5.05, chordMid: 1.5 });
 
   // Sırt yüzgeci ve dikey kuyruğun dibi: önde ince bıçak, arkaya doğru iki yana kavisle açılır
