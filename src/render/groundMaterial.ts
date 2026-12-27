@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/math';
-import { linkAtmosphere } from './atmosphere';
+import { WIND, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { noiseU } from './groundPaint';
@@ -21,6 +21,8 @@ export const groundMatU = {
   /** Dalga zamanı (dünya zamanı, sn) ve gücü (0: düz su). */
   waterTime: { value: 0 },
   waterQ: { value: 1 },
+  /** Zeminde rüzgâr (yazın otta dalga, kışın savrulan kar; Yüksek ve Ultra): x, z esiş yönü, güç (0 kapalı). */
+  gWind: { value: new THREE.Vector3(WIND.x, WIND.z, 0).normalize() },
   /** 3B ağaç halkasının yarıçapı (m; 0: ağaç çizilmiyor, scenery.ts). */
   gtRing: { value: 0 },
   /** Arazi ağının köşe yükseklikleri: düğüm başına bir satır (groundMesh.ts). */
@@ -35,6 +37,7 @@ ${BAKE_GLSL}
   uniform float waterTime;
   uniform float waterQ;
   uniform float gtRing;
+  uniform vec3 gWind;
 ${SNOW_PARS}
 `;
 
@@ -110,6 +113,30 @@ const LAND = /* glsl */ `
     gNw = normalize( vec3( gNw.x - gRel.x * gSnow, gNw.y, gNw.z - gRel.y * gSnow ) );
     // Tacın boyanmış karı da kar gibi ışık alır (gölgede mavimsi)
     gSnow = max( gSnow, crownPx * smoothstep( 0.1, 0.45, sl ) * 0.8 );
+  }
+  // Rüzgâr (2026-12-27): yazın ot ve ekinde esintiyle yürüyen açık dalgalar, kışın karın üstünde akan ince kar tülleri. Esinti öbekleri
+  // (~1 km) alanda gezer: her yer aynı anda dalgalanmaz. Yalnız yakında (uzakta dalga pikselden küçük)
+  if ( gWind.z > 0.0 && gW < - 0.6 && gFoot < 5.0 ) {
+    vec2 wq = vec2( dot( vCloudW.xz, gWind.xy ), dot( vCloudW.xz, vec2( - gWind.y, gWind.x ) ) );
+    float wGust = smoothstep( 0.36, 0.66, textureLod( gNoise, ( wq - vec2( 5.0 * waterTime, 0.0 ) ) / vec2( 163840.0, 102400.0 ), 0.0 ).g );
+    if ( wGust > 0.0 ) {
+      if ( snowOn > 0.0 ) {
+        // Tül, rüzgâr boyunca uzun; hafifçe kıvrılarak akar
+        float wBend = textureLod( gNoise, wq / 25600.0 + 0.4, 0.0 ).r * 26.0;
+        float v1 = textureLod( gNoise, vec2( wq.x - 15.0 * waterTime, wq.y + wBend ) / vec2( 15360.0, 1792.0 ), 0.0 ).r;
+        float v2 = textureLod( gNoise, vec2( wq.x - 19.0 * waterTime, wq.y + wBend * 0.7 ) / vec2( 6144.0, 768.0 ) + 0.3, 0.0 ).g;
+        float veil = smoothstep( 0.42, 0.86, v1 * 0.6 + v2 * 0.4 ) * wGust * gWind.z * ( 1.0 - smoothstep( 1.6, 4.0, gFoot ) ) * smoothstep( 0.03, 0.4, gX.a );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.96, 1.0 ), veil * mix( 0.42, 0.3, gSnow ) );
+        diffuseColor.rgb *= 1.0 - 0.05 * wGust * gSnow * ( 1.0 - veil );
+      } else {
+        // Dalganın önü rüzgâra dik; ot yatınca açık yüzü görünür
+        float v1 = textureLod( gNoise, vec2( wq.x - 9.0 * waterTime, wq.y ) / vec2( 6656.0, 14336.0 ), 0.0 ).r;
+        float v2 = textureLod( gNoise, vec2( wq.x - 11.0 * waterTime, wq.y ) / vec2( 2816.0, 5632.0 ) + 0.3, 0.0 ).g;
+        float grass = smoothstep( 0.35, 0.8, gX.a ) * smoothstep( - 0.03, 0.01, diffuseColor.g - diffuseColor.r * 0.95 );
+        float wave = ( smoothstep( 0.35, 0.8, v1 * 0.62 + v2 * 0.38 ) - 0.3 ) * wGust * gWind.z * grass * ( 1.0 - smoothstep( 2.0, 5.0, gFoot ) );
+        diffuseColor.rgb *= 1.0 + wave * vec3( 0.52, 0.46, 0.5 );
+      }
+    }
   }
 `;
 

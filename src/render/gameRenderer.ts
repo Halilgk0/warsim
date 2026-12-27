@@ -9,6 +9,7 @@ import { fireVehicle } from './fireVehicles';
 import { Traffic } from './traffic';
 import { Birds } from './birds';
 import { Hearth } from './hearth';
+import { groundMatU } from './groundMaterial';
 import { AA_WEAPONS, AASite } from '../sim/structures/airDefense';
 import { detectProbabilityAt } from '../sim/structures/radar';
 import { RUNWAY_HALF, corridorMargin } from '../sim/structures/airbase';
@@ -573,6 +574,7 @@ export class GameRenderer {
     this.birds.setQuality(q.life);
     this.hearth.setQuality(q.life);
     this.atmosphere.setNightDetail(q.life);
+    groundMatU.gWind.value.z = q.life >= 2 ? 1 : 0;
     this.shadows.setEnabled(settings.graphics.shadows && q.shadows);
     this.shadows.setMap(q.sun.map);
     applyAniso(q.aniso);
