@@ -23,7 +23,7 @@ Math.random = () => {
 };
 loadMap(MAP, KM * 1000);
 buildStartSitePool();
-const sites = rollStartSites(BOTS + 1);
+const sites = rollStartSites(BOTS + 1, Math.random);
 if (!sites) console.log('UYARI: başlangıç yeri bulunamadı, sabit yerler');
 const w = new World();
 setupCampaign(w, { enemies: BOTS, playerName: 'Deneme', demo: true, sites: sites ?? undefined });
