@@ -17771,7 +17771,7 @@ function ornWings(H: OrnHull): Geo[] {
   const tn = ornSteps(2 * nk, -1, 1);
   out.push(...ornBoth(cruGrid(xsN.length - 1, tn.length - 1, (i, j) => cruAt(nose, xsN[i], Math.min(0.999, Math.max(-0.999, tn[j])), [0, -tn[j], 0.4], 1e-3, 1e-3))));
   // Yarık: dört parça tek eklemde; ara kesikler hücum kenarına dik
-  const cut = (x0: number, g: number) => (u: number) => x0 + g - (x0 === XS ? 0.49 : 0.7) * u * ornC(x0);
+  const cut = (x0: number, g: number) => (u: number) => x0 + g - 0.49 * u * ornC(x0);
   const SL: [number | null, number][] = D ? [[null, 2.2], [2.2, 3.28], [3.28, 4.37], [4.37, XS]] : [[null, XS]];
   const L: Geo[] = [];
   const R: Geo[] = [];
