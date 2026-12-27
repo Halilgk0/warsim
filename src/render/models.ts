@@ -25176,7 +25176,14 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
   const add = (list: (Geo | null)[], mat: THREE.Material) => {
     const geos = list.filter((g): g is Geo => !!g);
     if (!geos.length) return;
-    const m = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
+    // Doku ekseni yalnız bazılarında varsa (Tu-14'ün camı) atılır: karışık geometriler birleşmiyor
+    const uvs = geos.filter((g) => !!g.getAttribute('uv')).length;
+    const plain = (g: Geo) => {
+      const p = new THREE.BufferGeometry();
+      for (const [n, a] of Object.entries(g.attributes)) if (n !== 'uv') p.setAttribute(n, a);
+      return p.setIndex(g.index);
+    };
+    const m = geos.length > 1 ? mergeGeometries(uvs && uvs < geos.length ? geos.map(plain) : geos, false) : geos[0];
     if (m) out.push({ geo: m, mat });
     else for (const g of geos) out.push({ geo: g, mat });
   };
