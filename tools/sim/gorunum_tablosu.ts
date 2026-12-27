@@ -1,6 +1,7 @@
 // Görünümlerin sabit tablosunu (src/net/looks.ts LOOK_TABLE) uçak katalogu ile karşılaştırır, günlük mağazanın dörtlülerini denetler.
 //   node tools/sim/calistir.mjs gorunum_tablosu [gün sayısı (730)]
 // Ağaca yeni uçak eklenince çalıştır: eksik satırı yazar, LOOK_TABLE'a yapıştırılır. Hata varsa çıkış kodu 1.
+import { existsSync } from 'node:fs';
 import { NATIONS } from '../../src/sim/nations';
 import { SKINS, ruleLooks, skinPlanes } from '../../src/skins';
 import { LOOK_FROM, LOOK_RARITY, LOOK_TABLE, LOOK_TOTAL, RARITIES, isLook, lookKey } from '../../src/net/looks';
@@ -33,6 +34,10 @@ check(isLook('f80c', 'geyik') && !isLook('f80c', 'us') && !isLook('f80c', 'gece'
 const count: Record<string, number> = {};
 for (const row of Object.values(LOOK_TABLE)) for (const l of row.slice(1)) count[LOOK_RARITY[l]] = (count[LOOK_RARITY[l]] ?? 0) + 1;
 console.log(`      ${Object.keys(LOOK_TABLE).length} uçak, ${LOOK_TOTAL} görünüm: ${RARITIES.map((r) => `${r} ${count[r]}`).join(', ')}`);
+
+// Mağazadaki her görünümün hazır resmi olmalı, yoksa bölmesi boş kalır
+const noImg = Object.entries(LOOK_TABLE).flatMap(([id, row]) => row.slice(1).map((l) => `${id}-${l}`)).filter((n) => !existsSync(`public/magaza/${n}.webp`));
+check(!noImg.length, `her görünümün mağaza resmi var${noImg.length ? `; eksik, tools/uretim/magaza.mjs ile üret: ${noImg.join(', ')}` : ''}`);
 
 // ---- günlük mağaza: her gün dört ayrı uçak, ikisi üst basamaktan, yenileme başka dörtlü; bütün görünümler sırayla gelir
 check(KEY_COST.yaygin === 1 && KEY_COST.siradisi === 2 && KEY_COST.nadir === 3 && KEY_COST.destansi === 3 && KEY_COST.efsanevi === 4, 'fiyatlar 1 / 2 / 3 / 3 / 4 anahtar');

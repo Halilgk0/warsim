@@ -709,7 +709,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Botun ve oyuncunun alarm kolunun hava görevi yükü kalkışta araştırmaya göre seçilir (`defaultPlan` boş yük kimliği; önce hep
       "Standart"tı, devriye ve önleme füzesiz kalkıyordu). Yaralı uçak sonradan düşse de haberde füze anılır (`Aircraft.lastHitWeapon`).
       Yeni jetli dört botla 45 dk × 3 (`tools/sim/bot_fuze`): 83 atış, 70 düşürmenin 33'ü füzeyle.
-    - Yayında yapılacak: `net/looks.ts` `LOOK_TABLE`'a yedi jetin satırları (`gorunum_tablosu` hazır yazar; günlük mağazanın sırası da değişir); migration yok.
+    - Mağaza: `net/looks.ts` `LOOK_TABLE`'a yedi jetin satırları ve mağaza resimleri (`tools/uretim/magaza.mjs`) erken'de eklendi (2026-12-27; ikisini de `gorunum_tablosu`
+      denetler). Ana oyuna alınırken `LOOK_FROM`'a o yayından sonraki gün yazılır: günün mağazası oyuncunun önünde değişmesin. Migration yok.
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda yedi yeni jet, altta
       kalkış, füzeyle önleme, "Bize füze at", flare, chaff, "Bombala", ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı
       füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini (ya da karşılaştırmak için eski iki sesten birini: `src/dev/eski-ses`, derlemeye girmez; ses seçilince silinir) sabitler. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
