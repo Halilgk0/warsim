@@ -15,6 +15,7 @@ import { castVote, loadPoll, pollLocked, pollRunning, pollShares } from '../net/
 import { POLL, type PollChoice, type PollReply } from '../net/shared';
 import { currentAccount } from '../persist';
 import { sound } from '../audio/sound';
+import { EARLY } from '../edition';
 import { LANG, L } from '../i18n';
 import { $, esc } from './dom';
 import { PollScene } from './pollScene';
@@ -34,12 +35,20 @@ const TEXT: Readonly<Record<PollChoice, () => { title: string; line: string }>> 
   }),
   nesil2: () => ({
     title: L('2. nesil uçaklarla gelsin', 'Bring them with 2nd-gen aircraft'),
-    line: L('Hepsi süpersonik jetlerle birlikte tek büyük güncellemede. Jetler daha hazır değil.', 'Everything comes with the supersonic jets in one big update. The jets are not ready yet.'),
+    line: EARLY ? L('Hepsi süpersonik jetlerle birlikte tek büyük güncellemede. O güncelleme daha hazır değil.', 'Everything comes with the supersonic jets in one big update. That update is not ready yet.')
+      : L('Hepsi süpersonik jetlerle birlikte tek büyük güncellemede. Jetler daha hazır değil.', 'Everything comes with the supersonic jets in one big update. The jets are not ready yet.'),
   }),
 };
 
-/** 2. nesil jetler hazır değil: uyarının başı ve gerisi (pencerede ve bir kezlik bildirimde). */
-export const pollNote = (): { head: string; text: string } => ({
+/**
+ * 2. nesil jetler hazır değil: uyarının başı ve gerisi (pencerede ve bir kezlik bildirimde). Erken erişimde ABD'nin ilk yedi jeti var
+ * (2026-12-27): orada güncellemenin hazır olmadığı yazar.
+ */
+export const pollNote = (): { head: string; text: string } => (EARLY ? {
+  head: L('2. nesil güncellemesi henüz hazır değil.', 'The 2nd-gen update is not ready yet.'),
+  text: L('Erken erişimdeki yedi jet onun yalnız ilk parçası; çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
+    'The seven jets in early access are only its first part; it brings far more, so if that option wins there will be no major update for a long time.'),
+} : {
   head: L('2. nesil jetler henüz hazır değil.', 'The 2nd-gen jets are not ready yet.'),
   text: L('O güncellemede yalnız jetler değil, çok daha fazla yenilik olacak. Bu yüzden o seçenek kazanırsa uzun bir süre önemli bir güncelleme gelmeyecek.',
     'That update brings far more than jets, so if that option wins there will be no major update for a long time.'),

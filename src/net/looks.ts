@@ -27,7 +27,7 @@ export const LOOK_RARITY: Readonly<Record<string, Rarity>> = {
  * Bütün görünümler: uçak → [ülke, görünümler (basitten ayrıntılıya)]. İlk hâlini skins.ts'in kuralı üretti (uçağın kimliğinden); artık
  * sabittir, satılan görünüm kural değişince değişmesin. Araştırma ağacına yeni uçak eklenince satırını
  * `node tools/sim/calistir.mjs gorunum_tablosu` yazar (tablo eksik ya da katalogla uyuşmazsa hata verir). Tablo değişince mağazanın
- * sırası da değişir (net/shop.ts).
+ * sırası da değişir: yayındaki siteye eklenen satır LOOK_FROM'a da yazılır (net/shop.ts).
  */
 export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>> = {
   hurricane1: ['uk', 'kiragi', 'isik-renkli', 'geyik'],
@@ -134,6 +134,21 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   ar234c3: ['de', 'kiragi', 'isik-sicak'],
   b57b: ['us', 'kiragi', 'isik-sicak'],
   tu14: ['su', 'kiragi', 'isik-renkli'],
+  f9f2: ['us', 'kar', 'isik-kirmizi'],
+  f84f: ['us', 'kar', 'isik-renkli'],
+  a4b: ['us', 'kar', 'isik-sicak'],
+  f104a: ['us', 'kurdele-altin', 'isik-sicak'],
+  f100d: ['us', 'kar', 'isik-kirmizi'],
+  f8u2: ['us', 'kurdele-altin', 'isik-sicak'],
+  b66b: ['us', 'kurdele-altin', 'isik-kirmizi'],
+};
+
+/**
+ * Yayından sonra eklenen uçakların görünümleri mağazaya hangi gün katılır (Türkiye günü, YYYY-AA-GG): önceki günlerin ve bugünün
+ * dörtlüleri değişmesin. Gün ileri bir tarih olmalı; bir kez yayınlandıktan sonra değiştirilmez.
+ */
+export const LOOK_FROM: Readonly<Record<string, string>> = {
+  f9f2: '2026-12-28', f84f: '2026-12-28', a4b: '2026-12-28', f104a: '2026-12-28', f100d: '2026-12-28', f8u2: '2026-12-28', b66b: '2026-12-28',
 };
 
 /** Bütün görünümlerin sayısı. */

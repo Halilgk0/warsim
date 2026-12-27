@@ -10,10 +10,10 @@
 //  - Bütün görünümler bir kez gelmeden hiçbiri yeniden gelmez (üst ve alt basamaklar ayrı döner).
 //  - Gün Türkiye saatiyle döner (günlük görevlerle aynı an).
 //
-// Sıra ilk günden (EPOCH) başlayarak tek tek yürütülür: tabloya (looks.ts LOOK_TABLE) uçak eklenince bugünün dördü de değişebilir.
-// Yayındayken tabloyu değiştiren sürüm bu yüzden gün dönümüne yakın çıkarılmalı.
+// Sıra ilk günden (EPOCH) başlayarak tek tek yürütülür. Yayından sonra tabloya (looks.ts LOOK_TABLE) eklenen uçak, LOOK_FROM'daki günü
+// gelince desteye karışır; önceki günlerin dörtlüleri aynı kalır.
 
-import { LOOK_RARITY, LOOK_TABLE, RARITIES, type Rarity } from './looks';
+import { LOOK_FROM, LOOK_RARITY, LOOK_TABLE, RARITIES, type Rarity } from './looks';
 
 export const SHOP_SLOTS = 4;
 /** Günde bedava yenileme sayısı. */
@@ -91,6 +91,12 @@ class Deck {
     return o;
   }
 
+  /** Yeni görünümleri desteye kat: bu turda sırası gelmemişlerin arasına dağılır. */
+  add(cards: ShopOffer[], rnd: () => number): void {
+    this.all.push(...cards);
+    if (this.queue.length) for (const c of cards) this.queue.splice(Math.floor(rnd() * (this.queue.length + 1)), 0, c);
+  }
+
   /** Yeni tur: son günlerde görünenler ve sırası henüz gelmeyen bekleyenler destenin sonuna gider (kısa arayla yeniden gelmesin). */
   private refill(): void {
     const deck = [...this.all];
@@ -108,16 +114,28 @@ const HIGH: readonly Rarity[] = ['nadir', 'destansi', 'efsanevi'];
 /** Deste gün gün yürütülür ve sonuç saklanır: aynı oturumda sonraki günler kaldığı yerden sürer. */
 const days: ShopOffer[][][] = [];
 let decks: { high: Deck; low: Deck } | null = null;
+/** Uçağın görünümleri. */
+const cardsOf = (spec: string): ShopOffer[] => LOOK_TABLE[spec].slice(1).map((skin): ShopOffer => ({ spec, skin, rarity: LOOK_RARITY[skin] }));
+const isHigh = (o: ShopOffer): boolean => HIGH.includes(o.rarity);
+/** YYYY-AA-GG → gün sayısı (shopDay ile aynı). */
+const dayOf = (s: string): number => Date.parse(`${s}T00:00:00Z`) / DAY;
 
 /** O günün dörtlüsü, en nadirden en yaygına. roll: 0 günün ilk dörtlüsü, 1 yenilenince gelen. */
 export function dailyOffers(day = shopDay(), roll = 0): ShopOffer[] {
   if (!decks) {
-    const all = Object.entries(LOOK_TABLE).flatMap(([spec, [, ...skins]]) => skins.map((skin): ShopOffer => ({ spec, skin, rarity: LOOK_RARITY[skin] })));
+    const all = Object.keys(LOOK_TABLE).filter((spec) => !LOOK_FROM[spec]).flatMap(cardsOf);
     const rnd = seeded(0x57a7e);
-    decks = { high: new Deck(all.filter((o) => HIGH.includes(o.rarity)), rnd), low: new Deck(all.filter((o) => !HIGH.includes(o.rarity)), rnd) };
+    decks = { high: new Deck(all.filter(isHigh), rnd), low: new Deck(all.filter((o) => !isHigh(o)), rnd) };
   }
   const n = Math.max(0, day - EPOCH);
   while (days.length <= n) {
+    const d = EPOCH + days.length;
+    const fresh = Object.keys(LOOK_FROM).filter((spec) => LOOK_TABLE[spec] && Math.max(dayOf(LOOK_FROM[spec]), EPOCH) === d).flatMap(cardsOf);
+    if (fresh.length) {
+      const mix = seeded(d);
+      decks.high.add(fresh.filter(isHigh), mix);
+      decks.low.add(fresh.filter((o) => !isHigh(o)), mix);
+    }
     const today: ShopOffer[] = [];
     const sets: ShopOffer[][] = [];
     for (let r = 0; r <= SHOP_ROLLS; r++) {

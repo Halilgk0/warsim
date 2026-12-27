@@ -40,6 +40,11 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
     tr: 'İki yeni yılbaşı görünümü: destansı Ren geyiği (geyik boynuzları, küçük altın çanlar, parlayan kırmızı burun; destansı ya da efsanevi görünümü olmayan 24 avcı ve jete) ve efsanevi Noel Baba’nın kızağı (sırtta hediye çuvallı, fenerli kızak; yalnız büyük bombardıman uçaklarına; taretlere ve bomba kapaklarına engel olmaz). Efsanevi görünümlü kendi uçağın düşünce patlamanın içinde havai fişekler (Yılbaşı gecesi) ya da altın yıldız ve paraşütlü hediyeler (kızak) açılır.',
     en: 'Two new holiday looks: the epic Reindeer (antlers, little golden bells and a glowing red nose; for the 24 fighters and jets that had no epic or legendary look) and the legendary Santa’s sleigh (a lantern-lit sleigh with a sack of presents on the back; heavy bombers only, clear of turrets and bomb doors). When one of your own aircraft in a legendary look goes down, fireworks (New Year’s Eve) or a golden star and presents on parachutes (sleigh) burst inside the explosion.',
   },
+  {
+    id: 'nesil2-jetler',
+    tr: 'İkinci nesil jetlerin ilk yedisi, ABD araştırma ağacında: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter ve B-66B Destroyer. Art yakıcı, ses duvarını aşma, güdümlü füzeler, onlardan kaçmak için flare ve chaff. Öteki ülkelerin jetleri sonra gelecek.',
+    en: 'The first seven second-generation jets, in the US research tree: F9F-2 Panther, F-84F Thunderstreak, A-4B Skyhawk, F-100D Super Sabre, F8U-2 Crusader, F-104A Starfighter and B-66B Destroyer. Afterburners, breaking the sound barrier, guided missiles, and flares and chaff to escape them. Jets for the other countries come later.',
+  },
 ];
 
 /** Ana oyunun adresi (erken erişimden dönüş). */
