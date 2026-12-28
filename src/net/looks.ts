@@ -15,6 +15,7 @@ export const LOOK_RARITY: Readonly<Record<string, Rarity>> = {
   kar: 'siradisi',
   'boya-kizildis': 'siradisi',
   'boya-yabanarisi': 'siradisi',
+  'boya-ormansisi': 'siradisi',
   'isik-renkli': 'nadir',
   'isik-sicak': 'nadir',
   'isik-kirmizi': 'nadir',
@@ -144,17 +145,19 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   f8u2: ['us', 'kurdele-altin', 'isik-sicak'],
   b66b: ['us', 'kurdele-altin', 'isik-kirmizi'],
   f84fde: ['de', 'kar', 'boya-kizildis', 'isik-sicak'],
-  cl13: ['de', 'kurdele-altin', 'boya-yabanarisi', 'isik-renkli'],
+  cl13: ['de', 'kurdele-altin', 'boya-yabanarisi', 'boya-ormansisi', 'isik-renkli'],
   il28ddr: ['de', 'kiragi', 'isik-renkli'],
 };
 
 /**
  * Yayından sonra eklenen uçakların görünümleri mağazaya hangi gün katılır (Türkiye günü, YYYY-AA-GG): önceki günlerin ve bugünün
- * dörtlüleri değişmesin. Gün ileri bir tarih olmalı; bir kez yayınlandıktan sonra değiştirilmez.
+ * dörtlüleri değişmesin. Gün ileri bir tarih olmalı; bir kez yayınlandıktan sonra değiştirilmez. Tabloda duran uçağa sonradan eklenen
+ * tek görünüm "uçak:görünüm" anahtarıyla yazılır (uçağın öteki görünümleri yerinde kalır).
  */
 export const LOOK_FROM: Readonly<Record<string, string>> = {
   f9f2: '2026-12-28', f84f: '2026-12-28', a4b: '2026-12-28', f104a: '2026-12-28', f100d: '2026-12-28', f8u2: '2026-12-28', b66b: '2026-12-28',
   f84fde: '2026-12-29', cl13: '2026-12-29', il28ddr: '2026-12-29',
+  'cl13:boya-ormansisi': '2026-12-30',
 };
 
 /** Bütün görünümlerin sayısı. */

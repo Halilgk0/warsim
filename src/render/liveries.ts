@@ -102,8 +102,8 @@ export interface Livery {
   highSides?: boolean;
   /** Burun üstünde parlama önleyici bant ya da renkli burun. `low`: yalnız kodla boyanan modelde (dokulu burun çıplak metal kalır). */
   nose?: { color: number; len: number; top?: boolean; low?: boolean };
-  /** Sade modelde (Düşük) gölgelendiriciyle çizilen süslü boya (skin.ts skPaint): 1 kızıl diş, 2 yaban arısı. */
-  paint?: 1 | 2;
+  /** Sade modelde (Düşük) gölgelendiriciyle çizilen süslü boya (skin.ts skPaint): 1 kızıl diş, 2 yaban arısı, 3 orman sisi. */
+  paint?: 1 | 2 | 3;
   /** Üç tonlu ABD Donanması düzeni: üst, yan, alt ayrı. */
   sides?: number;
   /** Yapı malzemesi (doku): varsayılan metal. */
@@ -329,6 +329,7 @@ Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2' } sa
 export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },
   'cl13-yabanarisi': { ...LIVERIES.cl13, paint: 2 },
+  'cl13-ormansisi': { top: [0x868c8d], under: 0xa1a5a5, finish: 'matte', paint: 3 },
 };
 export function nationOf(origin: string | undefined): Nation | null {
   switch (origin) {
@@ -343,6 +344,7 @@ export function nationOf(origin: string | undefined): Nation | null {
 }
 
 MODEL_NATION.b66 = 'us47';
+MODEL_NATION.sabre = 'us47';
 
 /** Armanın yeri: yüzey noktası, normal, yüzeydeki "yatay" yön (kanatta açıklık, gövdede boy), yarıçap. */
 export interface MarkSpot {

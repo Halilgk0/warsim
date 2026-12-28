@@ -2152,6 +2152,7 @@ FINE_SKIN.il28 = [0.2045, 7.085, 0.8];
 
 FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
+FINE_SKIN.sabre = FINE_SKIN.cl13;
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -4513,6 +4514,7 @@ const GUN_PORTS: Record<string, [number, number, number, number?, number?][]> = 
   f8u: [[0.63, 0.013, 6.45, 0.2], [0.61, -0.24, 6.69, 0.2]],
   // (cl13)
   cl13: [[0.567, 0.263, 4.08, 0.1], [0.603, 0.127, 4.19, 0.1], [0.635, -0.041, 4.155, 0.1]],
+  sabre: [[0.567, 0.263, 4.08, 0.1], [0.603, 0.127, 4.19, 0.1], [0.635, -0.041, 4.155, 0.1]],
   //
   il28: [[0.473, -0.49, 7.46, 0.05]],
   il28ddr: [[0.473, -0.49, 7.46, 0.05]],
@@ -5150,7 +5152,6 @@ function defineModel(key: string): ModelDef {
         ],
       };
     }
-    case 'sabre':
     case 'sabre40': {
       // F-86F, ölçüler üç görünüş çiziminden. Yumurta kesitli derin gövde, üst dudağında siyah radar kubbesi olan oval
       // burun girişi, burun yanlarında üçer silah ağzı, damla kanopi. 6-3 kanat (35° ok, 3° dihedral, açıklığın
@@ -15797,6 +15798,9 @@ function defineModel(key: string): ModelDef {
     // ================================================================ Canadair CL-13B Sabre Mk.6 (2026-12-27)
     case 'cl13':
       return ornModel();
+    // ABD'nin F-86F'i: aynı gövde, kendi farkları ve boyası (2026-12-28)
+    case 'sabre':
+      return ornModel(true);
 
     // ================================================================ Republic F-84F Thunderstreak (2026-12-25)
     // Batı Almanya'nın F-84F'i: aynı geometri, kendi boyası
@@ -17194,6 +17198,8 @@ const ORN_HULL: readonly (readonly number[])[] = [
 /** Burun parçasının bittiği kesit. */
 const ORN_Z0 = 4.3;
 const ORN_HALF = Math.PI / 2;
+/** Kurulan uçak F-86F mi (yalnız ornModel sırasında). */
+let ornUS = false;
 /** Dudağın en öndeki çizgisinin z'si, yüksekliğe göre: üst dudak öne taşar, aşağı doğru yumuşakça geriler (iki yan fotoğraftaki kenara oturtuldu). */
 const ORN_LIP: [number, number][] = [[-0.44, 4.822], [-0.42, 4.833], [-0.36, 4.848], [-0.28, 4.855], [-0.2, 4.863], [-0.13, 4.8755], [-0.07, 4.8925], [-0.02, 4.9135], [0.03, 4.942], [0.08, 4.976], [0.125, 5.009], [0.16, 5.038], [0.185, 5.063], [0.21, 5.1]];
 /** Dudaktan gövdeye geçiş: boy payına göre genişleme payı; üstte ve yanlarda, altta. */
@@ -17395,7 +17401,8 @@ function ornBody(H: OrnHull): Geo[] {
       const ring = [-2.365, -2.415].map((z) => ornSteps(4, a0, a1).map((a) => new THREE.Vector3(...H.pt(z, a, 0.012))));
       out.push(...ornBoth(hunTint(new HunMesh().grid(ring, (p) => ornP(p.x, p.y - H.at(p.z)[4], 0)).geo(1.2), 0xb82b27, 0.3)));
     }
-    out.push(...black([[4.78, 0.45, 99], [4.62, 0.37, 99], [4.28, 0.375, 99], [3.8, 0.385, 99], [3.2, 0.39, 99], [2.86, 0.385, 99]], 5));
+    if (ornUS) out.push(...black([4.93, 4.88, 4.82, 4.76].map((z, i): [number, number, number] => [z, H.topY(z, [0.085, 0.125, 0.12, 0.075][i]), 99]), 3));
+    else out.push(...black([[4.78, 0.45, 99], [4.62, 0.37, 99], [4.28, 0.375, 99], [3.8, 0.385, 99], [3.2, 0.39, 99], [2.86, 0.385, 99]], 5));
   }
   // Hava kanalı: boğazdan geriye kararır, kokpitin altına iner
   const nd = DETAIL ? 7 : 2;
@@ -17479,7 +17486,8 @@ function ornCanopy(H: OrnHull): Geo[] {
     return { C: v(0, cy, z), E: v(e, cy, z), S: v(sx, sy, z), L: v(lx, ly, z), B: v(bx, H.topY(z, bx) + 0.001, z) };
   };
   const away = (y: number) => (p: THREE.Vector3) => v(p.x, p.y - y, 0);
-  const ink = (g: Geo) => cruLow(g, BLACK, 0.3);
+  // Ön camın çerçevesi ve önündeki burun: CL-13'te siyah, F-86'da çıplak metal
+  const ink = (g: Geo) => (ornUS ? g : cruLow(g, BLACK, 0.3));
   // Camın önündeki siyah burun
   const zf = D ? [3.87, 3.835, 3.8, 3.75, 3.7, 3.66, 3.62, 3.585, 3.55] : [3.87, 3.7, 3.55];
   const nose = zf.map((z) => {
@@ -17764,7 +17772,9 @@ const ornPair = ([skin, dark]: [Geo[], Geo[]], color: number, shine = 0.2): [Geo
 };
 
 /** Kanat: hücum ve firar kenarının z'si, veter. */
-const ornLE = (x: number) => 2.28 - 0.8 * (x - 0.79);
+const ornLE = (x: number) => 2.28 - 0.8 * (x - 0.79) - (ornUS ? ornNarrow(x) : 0);
+/** F-86'da hücum kenarının CL-13'ünkinden geride kaldığı pay: kökte 11 cm, uçta 0 (kökte genişletilmemiş kanat). */
+const ornNarrow = (x: number) => 0.11 * Math.max(0, (5.385 - x) / 4.595);
 const ornTE = (x: number) => -0.785 - 0.49 * (x - 0.8);
 const ornC = (x: number) => ornLE(x) - ornTE(x);
 const ORN_WING: CruFoil = {
@@ -17786,7 +17796,7 @@ const ornU = (x: number, z: number) => (ornLE(x) - z) / ornC(x);
 const ornFlapH = (x: number) => ornU(x, ornTE(x) + 0.485);
 const ornAilH = (x: number) => ornU(x, -1.355 - 0.5595 * (x - 2.985));
 /** Yarığın veter payı: boyu uca doğru az kısalır. */
-const ornSL = (x: number) => (0.54 - 0.026 * (x - 1.385)) / ornC(x);
+const ornSL = (x: number) => (0.54 - 0.026 * (x - 1.385) - (ornUS ? ornNarrow(x) : 0)) / ornC(x);
 
 /** Kanatlar: sabit gövde, beş parçalı yarık (tek eklem), oluklu flap, kanatçık, uç, kökün kaplaması. */
 function ornWings(H: OrnHull): Geo[] {
@@ -17954,8 +17964,13 @@ function ornEmpennage(H: OrnHull): Geo[] {
 
   // Sırt yüzgeci ve dikey kuyruğun dibi: önde ince bıçak, arkaya doğru iki yana kavisle açılır
   const FZ = N([-1.93, -2.02, -2.15, -2.35, -2.6, -2.9, -3.2, -3.45, -3.6, -3.8, -4.05, -4.3, -4.6, -4.85, -4.98, -5.1, -5.22, -5.34, -5.44, -5.5], [-1.93, -2.6, -3.655, -4.15, -5.0, -5.5]);
-  const base: [number, number][] = [[1.93, 0.008], [2.3, 0.055], [3.0, 0.085], [3.64, 0.1], [4.2, 0.115], [4.8, 0.115], [5.1, 0.1], [5.3, 0.068], [5.44, 0.03], [5.5, 0.008]];
-  const ridge = (z: number) => 0.582 + 0.13 * Math.min(1, Math.max(0, (-1.932 - z) / 1.71)) - 0.265 * THREE.MathUtils.smoothstep(-z, 4.93, 5.2);
+  // F-86: dikey kuyruğun dibi dümenin altından lambalara dek ince bir sırt olarak sürer
+  if (ornUS) FZ.push(...N([-5.56, -5.62, -5.69, -5.76, -5.83], [-5.64, -5.83]));
+  const zEnd = FZ[FZ.length - 1];
+  const base: [number, number][] = ornUS
+    ? [[1.93, 0.008], [2.3, 0.055], [3.0, 0.085], [3.64, 0.1], [4.2, 0.115], [4.8, 0.12], [5.1, 0.124], [5.3, 0.112], [5.44, 0.084], [5.56, 0.058], [5.69, 0.042], [5.83, 0.035]]
+    : [[1.93, 0.008], [2.3, 0.055], [3.0, 0.085], [3.64, 0.1], [4.2, 0.115], [4.8, 0.115], [5.1, 0.1], [5.3, 0.068], [5.44, 0.03], [5.5, 0.008]];
+  const ridge = (z: number) => 0.582 + 0.13 * Math.min(1, Math.max(0, (-1.932 - z) / 1.71)) - 0.265 * THREE.MathUtils.smoothstep(-z, 4.93, 5.2) - (ornUS ? 0.082 * THREE.MathUtils.smoothstep(-z, 5.35, 5.9) : 0);
   const beakTop = (z: number) => hunAt([[4.02, H.topY(-4.02, 0)], [4.45, 0.422], [4.82, 0.392], [5.14, 0.362], [5.45, 0.334], [5.53, 0.326], [5.66, 0.313], [5.78, 0.303], [5.83, 0.298]], -z);
   const seat = (z: number, x: number) => Math.max(H.topY(z, x), z < -4.02 ? beakTop(z) - 0.004 : -9);
   const nf = D ? 7 : 3;
@@ -17963,17 +17978,24 @@ function ornEmpennage(H: OrnHull): Geo[] {
     const w = hunAt(base, -z);
     const yb = seat(z, w) - 0.004;
     const yt = ridge(z);
-    const xt = z > -3.6 ? 0.006 + 0.012 * Math.min(1, (-1.93 - z) / 1.7) : cruFoilPt(ORN_FIN, yt, Math.max(0.02, Math.min(0.999, (hunAt(ORN_FIN_LE, yt) - z) / (hunAt(ORN_FIN_LE, yt) - hunAt(ORN_FIN_TE, yt)))), 1)[0] + 0.002;
+    const xt = z > -3.6 ? 0.006 + 0.012 * Math.min(1, (-1.93 - z) / 1.7) : z < -5.4 && ornUS ? 0.016 : cruFoilPt(ORN_FIN, yt, Math.max(0.02, Math.min(0.999, (hunAt(ORN_FIN_LE, yt) - z) / (hunAt(ORN_FIN_LE, yt) - hunAt(ORN_FIN_TE, yt)))), 1)[0] + 0.002;
     return ornSteps(nf).map((k) => ornP(xt + Math.max(0, w - xt) * (1 - k) ** 2.4, yb + Math.max(0.004, yt - yb) * k, z));
   });
   const skirt = new HunMesh().grid(foot, () => ornP(1, 0.35, 0)).geo(0.9);
   out.push(...ornBoth(skirt));
   out.push(new HunMesh().grid(foot.filter((_, i) => FZ[i] > -3.75).map((r) => [r[nf], r[nf].clone().setX(-r[nf].x)]), () => ornP(0, 1, 0.3)).geo());
-  out.push(...ornBoth(hunTint(new HunMesh().fan([...foot[foot.length - 1], ornP(0, foot[foot.length - 1][nf].y, -5.5), ornP(0, foot[foot.length - 1][0].y, -5.5)], ornP(0, 0, -1)).geo(), 0x1a1a1b, 0.1)));
+  if (ornUS) out.push(new HunMesh().grid(foot.filter((_, i) => FZ[i] < -4.9).map((r) => [r[nf], r[nf].clone().setX(-r[nf].x)]), () => ornP(0, 1, -0.2)).geo());
+  const back = new HunMesh().fan([...foot[foot.length - 1], ornP(0, foot[foot.length - 1][nf].y, zEnd), ornP(0, foot[foot.length - 1][0].y, zEnd)], ornP(0, 0, -1)).geo();
+  out.push(...ornBoth(ornUS ? back : hunTint(back, 0x1a1a1b, 0.1)));
 
   // Gaga: kuyruk borusunun üstünde geriye uzanan kaporta; yatay kuyruk yanlarından çıkar, ucunda iki lamba
   // Satırlar [z, üst kenarın yarı eni, dipteki yarı en, dibin y'si (boru bittikten sonra alt yüz)]
-  const BK: [number, number, number, number][] = D
+  // F-86'da omuzlar yatay kuyruğun ardında birden daralır, ucu ince; lambalar üst üste
+  const BK: [number, number, number, number][] = ornUS
+    ? (D
+      ? [[-3.98, 0.15, 0.2, 9], [-4.1, 0.17, 0.26, 9], [-4.28, 0.19, 0.29, 9], [-4.45, 0.202, 0.3, 9], [-4.63, 0.198, 0.3, 9], [-4.82, 0.19, 0.295, 9], [-4.98, 0.178, 0.29, 9], [-5.14, 0.167, 0.283, 9], [-5.3, 0.154, 0.272, 9], [-5.4, 0.144, 0.26, 9], [-5.44, 0.136, 0.248, 9], [-5.475, 0.124, 0.232, 0.075], [-5.51, 0.107, 0.21, 0.1], [-5.55, 0.088, 0.182, 0.128], [-5.6, 0.069, 0.15, 0.155], [-5.65, 0.057, 0.12, 0.18], [-5.71, 0.049, 0.09, 0.203], [-5.77, 0.044, 0.066, 0.218], [-5.83, 0.041, 0.05, 0.226]]
+      : [[-3.98, 0.15, 0.2, 9], [-4.45, 0.202, 0.3, 9], [-5.0, 0.178, 0.29, 9], [-5.45, 0.133, 0.245, 0.06], [-5.6, 0.069, 0.15, 0.155], [-5.83, 0.041, 0.05, 0.226]])
+    : D
     ? [[-3.98, 0.15, 0.2, 9], [-4.1, 0.17, 0.26, 9], [-4.28, 0.19, 0.29, 9], [-4.45, 0.205, 0.3, 9], [-4.63, 0.204, 0.3, 9], [-4.82, 0.197, 0.295, 9], [-4.98, 0.184, 0.29, 9], [-5.14, 0.17, 0.283, 9], [-5.3, 0.163, 0.272, 9], [-5.42, 0.159, 0.262, 9], [-5.475, 0.157, 0.235, 0.075], [-5.52, 0.155, 0.196, 0.112], [-5.58, 0.146, 0.165, 0.145], [-5.66, 0.13, 0.138, 0.193], [-5.74, 0.114, 0.118, 0.226], [-5.8, 0.098, 0.102, 0.238], [-5.83, 0.088, 0.092, 0.243]]
     : [[-3.98, 0.15, 0.2, 9], [-4.45, 0.205, 0.3, 9], [-5.0, 0.182, 0.29, 9], [-5.45, 0.158, 0.25, 0.06], [-5.66, 0.13, 0.138, 0.193], [-5.83, 0.088, 0.092, 0.243]];
   const beak = BK.map(([z, w, xb, yu]) => {
@@ -17990,9 +18012,10 @@ function ornEmpennage(H: OrnHull): Geo[] {
   const open = beak.filter((_, i) => BK[i][3] < 1);
   out.push(...ornBoth(new HunMesh().grid(open.map((r) => [r[r.length - 1], r[r.length - 1].clone().setX(0)]), () => ornP(0, -1, -0.3)).geo()));
   out.push(...ornBoth(new HunMesh().fan([...last, ornP(0, last[last.length - 1].y, -5.83)], ornP(0, 0, -1)).geo()));
+  const lamps: [number, number, number][] = ornUS ? [[0, 0.33, 0xb3241c], [0, 0.272, 0xe6e4da]] : [[0.03, 0.271, 0xb3241c], [-0.03, 0.271, 0xe6e4da]];
   if (D) out.push(
-    ...([[0.03, 0xb3241c], [-0.03, 0xe6e4da]] as [number, number][]).map(([x, c]) => hunTint(new THREE.SphereGeometry(0.016, 12, 8).scale(1, 1, 0.6).translate(x, 0.271, -5.833), c, 1.8)),
-    ...[0.03, -0.03].map((x) => hunTint(new THREE.TorusGeometry(0.018, 0.004, 5, 14).translate(x, 0.271, -5.831), 0x4b4b4a, 0.5)),
+    ...lamps.map(([x, y, c]) => hunTint(new THREE.SphereGeometry(ornUS ? 0.0185 : 0.016, 12, 8).scale(1, 1, ornUS ? 0.9 : 0.6).translate(x, y, -5.833), c, 1.8)),
+    ...lamps.map(([x, y]) => hunTint(new THREE.TorusGeometry(ornUS ? 0.0205 : 0.018, 0.004, 5, 14).translate(x, y, -5.831), 0x4b4b4a, 0.5)),
   );
   return out;
 }
@@ -18035,10 +18058,10 @@ function ornSmall(H: OrnHull): Geo[] {
       hunTint(hunRim(H, s, z, a, 0.084, 0.076, 0.0042, 24), 0x4a4a47, 0.5),
     );
   }
-  // Burnun üstündeki bıçak anten: geniş, alçak, öne yatık
+  // Burnun üstündeki bıçak anten: geniş, alçak, öne yatık (yalnız CL-13)
   const yn = (z: number) => H.pt(z, ORN_HALF)[1] - 0.006;
+  if (!ornUS) out.push(hunTint(hexa([[-0.007, yn(4.892), 4.892], [0.007, yn(4.892), 4.892], [0.007, yn(4.806), 4.806], [-0.007, yn(4.806), 4.806], [-0.0045, 0.466, 4.909], [0.0045, 0.466, 4.909], [0.0045, 0.484, 4.857], [-0.0045, 0.484, 4.857]]), 0xa9a9a1, 0.7));
   out.push(
-    hunTint(hexa([[-0.007, yn(4.892), 4.892], [0.007, yn(4.892), 4.892], [0.007, yn(4.806), 4.806], [-0.007, yn(4.806), 4.806], [-0.0045, 0.466, 4.909], [0.0045, 0.466, 4.909], [0.0045, 0.484, 4.857], [-0.0045, 0.484, 4.857]]), 0xa9a9a1, 0.7),
     // Sırttaki hava alığı: koyu ağız, metal kenar
     hunTint(box(0.19, 0.012, 0.09, 0, H.topY(-1.41, 0) + 0.002, -1.41), 0x0d0e0f, 0.05),
     hunTint(polyTube([ornP(-0.098, H.topY(-1.365, 0.098) + 0.006, -1.365), ornP(0.098, H.topY(-1.365, 0.098) + 0.006, -1.365), ornP(0.098, H.topY(-1.455, 0.098) + 0.006, -1.455), ornP(-0.098, H.topY(-1.455, 0.098) + 0.006, -1.455)], 0.005, true), 0x85888a, 1),
@@ -18062,18 +18085,24 @@ function ornSmall(H: OrnHull): Geo[] {
   return out;
 }
 
-/** Canadair CL-13B Sabre Mk.6. */
-function ornModel(): ModelDef {
+/**
+ * Canadair CL-13B Sabre Mk.6; us: North American F-86F (2026-12-28, kullanıcının görsellerinden). İkisi aynı gövde, takım ve kuyruk;
+ * F-86'da kanat kökte dar, ön camın çevresi ve burun çıplak metal, burunda bıçak anten yok, kuyruk ucu ince ve lambaları üst üste.
+ */
+function ornModel(us = false): ModelDef {
   if (DETAIL) RES = 1.4;
+  ornUS = us;
   const H = ornHull();
+  const solids = [...ornBody(H), ...ornCanopy(H), ...ornWings(H), ...ornEmpennage(H), ...ornSmall(H)];
+  ornUS = false;
   return {
-    solids: [...ornBody(H), ...ornCanopy(H), ...ornWings(H), ...ornEmpennage(H), ...ornSmall(H)],
+    solids,
     props: [],
-    markZ: -2.095,
-    markY: -0.06,
-    markR: 0.4,
-    wingMark: [3.98, 0.46],
-    wingMarkZ: -1.035,
+    markZ: us ? -2.38 : -2.095,
+    markY: us ? 0.01 : -0.06,
+    markR: us ? 0.36 : 0.4,
+    wingMark: us ? [3.47, 0.39] : [3.98, 0.46],
+    wingMarkZ: us ? -1.02 : -1.035,
     wingMarkTurn: 0,
     finMarkY: 9,
     ownPitot: true,
@@ -18082,7 +18111,7 @@ function ornModel(): ModelDef {
     lights: [
       { p: [5.665, -0.35, -1.96], kind: 'red' },
       { p: [-5.665, -0.35, -1.96], kind: 'green' },
-      { p: [-0.03, 0.271, -5.845], kind: 'white' },
+      { p: us ? [0, 0.272, -5.85] : [-0.03, 0.271, -5.845], kind: 'white' },
       { p: [0.131, -0.62, 4.5], kind: 'landing' },
     ],
     emitters: [[0, -0.15, -5.45]],
@@ -18299,13 +18328,13 @@ function cl13Gear(gh: number): Geo[] {
   const y0 = under(0.1, 4.355, -0.6) + 0.004;
   const fN = v(0, 0.53, 0.848).normalize();
   const F = [nv(-0.13, y0, 4.385), nv(0.158, y0, 4.385), nv(0.158, -0.868, 4.545), nv(-0.13, -0.868, 4.545)];
-  // Öndeki levha: önü koyu metal, çevresinde ince açık çerçeve; arkası koyu kenarlı, ortasında zeytin grisi levha
+  // Öndeki levha: önü mavimsi gri metal, çevresinde ince açık çerçeve; arkası koyu kenarlı, ortasında zeytin grisi levha
   nose.push(metal(slab(F, fN, 0.012), D ? 0xa6abae : 0x5c6165, 0.9));
   if (D) {
     const h = F[0].distanceTo(F[3]);
     const frame = (d: number, o: number, n: THREE.Vector3) => new HunMesh().fan(([[d / 0.288, d / h], [1 - d / 0.288, d / h], [1 - d / 0.288, 1 - d / h], [d / 0.288, 1 - d / h]] as [number, number][]).map(([a, b]) => F[0].clone().lerp(F[1], a).lerp(F[3].clone().lerp(F[2], a), b).addScaledVector(fN, o)), n).geo();
     const bN = fN.clone().negate();
-    nose.push(hunTint(frame(0.0055, 0.0012, fN), 0x2f3640, 1.1), hunTint(frame(0.002, -0.0132, bN), 0x1d2123, 0.4), hunTint(frame(0.034, -0.0165, bN), 0x67645a, 0.5));
+    nose.push(hunTint(frame(0.0055, 0.0012, fN), 0x6c767f, 1.1), hunTint(frame(0.002, -0.0132, bN), 0x1d2123, 0.4), hunTint(frame(0.034, -0.0165, bN), 0x67645a, 0.5));
   }
   // Altındaki yaprak: öne doğru yükselen kavisli sac
   const leafN: [number, number, number, number][] = [[4.535, -0.9, -0.14, 0.168], [4.43, -0.925, -0.125, 0.152], [4.33, -0.938, -0.108, 0.136], [4.22, -0.932, -0.09, 0.12]];
@@ -26514,9 +26543,9 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
     stays: [{ k: 0.5, to: [0.66, -0.75, 0.3] }],
   });
   if (kind === 'mig15' || kind === 'mig15ddr') return migGear(gearHeight(spec));
-  if (kind === 'sabre' || kind === 'sabre40') return sabreGear(gearHeight(spec));
-  // CL-13 Sabre Mk.6
-  if (kind === 'cl13') return cl13Gear(gearHeight(spec));
+  if (kind === 'sabre40') return sabreGear(gearHeight(spec));
+  // CL-13 Sabre Mk.6 ve F-86F
+  if (kind === 'cl13' || kind === 'sabre') return cl13Gear(gearHeight(spec));
   if (kind === 'f84') return thunderjetGear(gearHeight(spec));
   if (kind === 'p80') return shootingStarGear(gearHeight(spec));
   if (kind === 'me262' || kind === 'me262u4') return schwalbeGear(gearHeight(spec));

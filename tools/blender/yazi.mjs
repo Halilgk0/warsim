@@ -1,5 +1,6 @@
 // Uçak yazıları (servis adı, seri numarası) için maske: beyaz harf, siyah zemin → tools/blender/yazi/<ad>.png. doku.py STYLES 'yazi' okur.
 //   node tools/blender/yazi.mjs <ad> "U.S. AIR FORCE" [harf aralığı, harf boyunun kesri; 0.16] [kalınlık, harf boyunun kesri; 0.19]
+//     (yatay oranı 1 değilken yalnız düz çizgili harfler; 'yuvarlak' tarzı F-86: "USAF" 0.25 0.145 yuvarlak)
 //     [kare: küçük pahlı harfler] [yatay çizginin dikeye oranı; 1]   (son ikisi F-84F: "FS-642" 0.062 0.17 kare 0.8)
 // Harfler köşeleri kırık blok harf (ABD uçaklarındaki düz çizgili yazı), çizgi olarak burada tanımlı: yazı tipi dosyası kullanılmaz.
 import { mkdirSync } from 'node:fs';
@@ -28,6 +29,13 @@ const K = {
   0: [3, 'M.9,0H2.1L3,.9V4.1L2.1,5H.9L0,4.1V.9Z'], 2: [2.9, 'M0,.7V.3L.3,0H2.6L2.9,.3V2.1L2.6,2.4H.35L0,2.75V5M0,5H2.9', 'round'],
   4: [3.05, 'M2.55,5V0M2.53,-.56L0,3.75H3.05', 'round'], 6: [3, 'M3,.7V.3L2.7,0H.3L0,.3V4.7L.3,5H2.7L3,4.7V2.7L2.7,2.4H0', 'round'], '-': [0.6, 'M0,2.4H.6'],
 };
+/** Yuvarlak köşeli ince harfler ('yuvarlak'): F-86'nın kanat ve kuyruk yazısı. */
+const Y = {
+  A: [3.2, 'M-.144,5.6L1.3,0H1.9L3.344,5.6M.62,3.4H2.58'], C: [3, 'M3,1.3C2.9,.45 2.3,0 1.5,0C.6,0 0,.5 0,1.5V3.5C0,4.5 .6,5 1.5,5C2.3,5 2.9,4.55 3,3.7'], E: [2.5, 'M2.5,0H0V5H2.5M0,2.4H2.1'],
+  F: [2.6, 'M2.6,0H0V5M0,2.4H2.1'], L: [2.4, 'M0,0V5H2.4'], O: [3, 'M1.5,0C2.4,0 3,.5 3,1.5V3.5C3,4.5 2.4,5 1.5,5C.6,5 0,4.5 0,3.5V1.5C0,.5 .6,0 1.5,0Z'],
+  R: [3, 'M0,5V0H1.8C2.6,0 3,.5 3,1.3C3,2.1 2.6,2.6 1.8,2.6H0M1.95,3.05L3.1,5.4'], S: [3, 'M2.95,1.25C2.9,.4 2.3,0 1.5,0C.6,0 .05,.45 .05,1.25C.05,3.1 3,1.9 3,3.7C3,4.55 2.4,5 1.5,5C.6,5 0,4.5 0,3.65'],
+  U: [3, 'M0,0V3.6C0,4.6 .6,5 1.5,5C2.4,5 3,4.6 3,3.6V0'],
+};
 const [name, text, gapArg, wArg, tarz, yatayArg] = process.argv.slice(2);
 if (!name || !text) {
   console.error('kullanım: node tools/blender/yazi.mjs <ad> "METİN" [aralık] [kalınlık] [kare] [yatay oranı]');
@@ -38,7 +46,7 @@ const gap = Number(gapArg ?? 0.16) * 6;
 const PX = 64;
 // Yatay çizgi ince: yol y'de 1/yatay uzatılır, çizimde yatay ile basılır
 const yatay = Number(yatayArg ?? 1);
-const uzat = (d) => d.replace(/([MLHV])([^MLHVZ]*)/g, (_, c, v) => {
+const uzat = (d) => yatay === 1 ? d : d.replace(/([MLHV])([^MLHVZ]*)/g, (_, c, v) => {
   const n = v.split(',').map(Number);
   return c + (c === 'H' ? n[0] : c === 'V' ? n[0] / yatay : `${n[0]},${n[1] / yatay}`);
 });
@@ -50,7 +58,7 @@ for (const ch of text) {
     x += w + gap * 0.8;
     continue;
   }
-  const g = (tarz === 'kare' && K[ch.toUpperCase()]) || G[ch.toUpperCase()];
+  const g = (tarz === 'kare' && K[ch.toUpperCase()]) || (tarz === 'yuvarlak' && Y[ch.toUpperCase()]) || G[ch.toUpperCase()];
   if (!g) throw new Error(`harf yok: ${ch}`);
   if (g[1]) body += `<path d="${uzat(g[1])}" transform="translate(${x} 0) scale(1 ${yatay})" fill="none" stroke="#fff" stroke-width="${w}" stroke-linejoin="${g[2] ?? 'miter'}" stroke-linecap="square"/>`;
   x += g[0] + (ch === ' ' ? 0 : w) + gap;

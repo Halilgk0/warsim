@@ -42,12 +42,13 @@ check(!noImg.length, `her görünümün mağaza resmi var${noImg.length ? `; eks
 // ---- günlük mağaza: her gün dört ayrı uçak, ikisi üst basamaktan, yenileme başka dörtlü; bütün görünümler sırayla gelir
 check(KEY_COST.yaygin === 1 && KEY_COST.siradisi === 2 && KEY_COST.nadir === 3 && KEY_COST.destansi === 3 && KEY_COST.efsanevi === 4, 'fiyatlar 1 / 2 / 3 / 3 / 4 anahtar');
 const HIGH = new Set(['nadir', 'destansi', 'efsanevi']);
-// Yayından sonra eklenen uçak kendi gününden önce gelmez (LOOK_FROM)
+// Yayından sonra eklenen uçak ya da görünüm kendi gününden önce gelmez (LOOK_FROM)
 for (const [id, from] of Object.entries(LOOK_FROM)) {
   const d1 = shopDay(Date.parse(`${from}T09:00:00Z`));
   let early = 0;
-  for (let d = shopDay(Date.UTC(2026, 11, 17, 12)); d < d1; d++) for (let k = 0; k <= SHOP_ROLLS; k++) if (dailyOffers(d, k).some((o) => o.spec === id)) early++;
-  if (early || !LOOK_TABLE[id]) fail(`${id}: ${from} gününden önce mağazada (${early}) ya da tabloda yok`);
+  for (let d = shopDay(Date.UTC(2026, 11, 17, 12)); d < d1; d++) for (let k = 0; k <= SHOP_ROLLS; k++) if (dailyOffers(d, k).some((o) => o.spec === id || lookKey(o.spec, o.skin) === id)) early++;
+  const [spec, look] = id.split(':');
+  if (early || !LOOK_TABLE[spec] || (look && !isLook(spec, look))) fail(`${id}: ${from} gününden önce mağazada (${early}) ya da tabloda yok`);
 }
 const DAYS = Number(process.argv[2]) || 730;
 const day0 = shopDay(Date.UTC(2026, 11, 17, 12));

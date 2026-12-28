@@ -13,7 +13,7 @@
 // Sıra ilk günden (EPOCH) başlayarak tek tek yürütülür. Yayından sonra tabloya (looks.ts LOOK_TABLE) eklenen uçak, LOOK_FROM'daki günü
 // gelince desteye karışır; önceki günlerin dörtlüleri aynı kalır.
 
-import { LOOK_FROM, LOOK_RARITY, LOOK_TABLE, RARITIES, type Rarity } from './looks';
+import { LOOK_FROM, LOOK_RARITY, LOOK_TABLE, RARITIES, lookKey, type Rarity } from './looks';
 
 export const SHOP_SLOTS = 4;
 /** Günde bedava yenileme sayısı. */
@@ -114,8 +114,11 @@ const HIGH: readonly Rarity[] = ['nadir', 'destansi', 'efsanevi'];
 /** Deste gün gün yürütülür ve sonuç saklanır: aynı oturumda sonraki günler kaldığı yerden sürer. */
 const days: ShopOffer[][][] = [];
 let decks: { high: Deck; low: Deck } | null = null;
-/** Uçağın görünümleri. */
-const cardsOf = (spec: string): ShopOffer[] => LOOK_TABLE[spec].slice(1).map((skin): ShopOffer => ({ spec, skin, rarity: LOOK_RARITY[skin] }));
+/** Uçağın görünümleri; kendi günü olan görünüm (LOOK_FROM "uçak:görünüm") bunlara girmez, o anahtarla tek başına gelir. */
+const cardsOf = (id: string): ShopOffer[] => {
+  const [spec, only] = id.split(':');
+  return LOOK_TABLE[spec].slice(1).filter((skin) => (only ? skin === only : !LOOK_FROM[lookKey(spec, skin)])).map((skin): ShopOffer => ({ spec, skin, rarity: LOOK_RARITY[skin] }));
+};
 const isHigh = (o: ShopOffer): boolean => HIGH.includes(o.rarity);
 /** YYYY-AA-GG → gün sayısı (shopDay ile aynı). */
 const dayOf = (s: string): number => Date.parse(`${s}T00:00:00Z`) / DAY;
@@ -130,7 +133,7 @@ export function dailyOffers(day = shopDay(), roll = 0): ShopOffer[] {
   const n = Math.max(0, day - EPOCH);
   while (days.length <= n) {
     const d = EPOCH + days.length;
-    const fresh = Object.keys(LOOK_FROM).filter((spec) => LOOK_TABLE[spec] && Math.max(dayOf(LOOK_FROM[spec]), EPOCH) === d).flatMap(cardsOf);
+    const fresh = Object.keys(LOOK_FROM).filter((id) => LOOK_TABLE[id.split(':')[0]] && Math.max(dayOf(LOOK_FROM[id]), EPOCH) === d).flatMap(cardsOf);
     if (fresh.length) {
       const mix = seeded(d);
       decks.high.add(fresh.filter(isHigh), mix);

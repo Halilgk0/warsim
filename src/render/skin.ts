@@ -84,7 +84,7 @@ const PARS = /* glsl */ `
   uniform vec3 skFc;
   #endif
   #ifndef SKIN_DETAIL
-  /** Sade modelde süslü boya (liveries.ts paint): 0 yok, 1 kızıl diş, 2 yaban arısı */
+  /** Sade modelde süslü boya (liveries.ts paint): 0 yok, 1 kızıl diş, 2 yaban arısı, 3 orman sisi */
   uniform float skPaint;
   // Renk (rgb) ve payı (a): tabanı skP.z = zb'de y0..y1, ucu (za, ya)'da olan üçgen diş; kenarı beyaz
   float skTooth( vec2 q, float zb, float y0, float y1, float za, float ya, float e ) {
@@ -124,7 +124,7 @@ const PARS = /* glsl */ `
         vec2 q = vec2( p.z + 6.35 + 0.42 * ( p.y - 1.76 ) * 1.45, mod( p.y, 0.17 ) - 0.085 );
         if ( p.y > 1.74 && p.y < 2.46 && abs( q.x ) + abs( q.y ) < 0.062 ) c = red;
       }
-    } else {
+    } else if ( skPaint < 2.5 ) {
       // Yaban arısı (CL-13): sarı burun halkası, beyaz kenarlı kara dişler, kuyruğun önü sarı, ardında beş diş. Yerler ozel_cl13.py'den
       vec3 yellow = vec3( 0.83, 0.46, 0.012 );
       vec3 black = vec3( 0.017 );
@@ -146,6 +146,48 @@ const PARS = /* glsl */ `
           c = d > 0.05 ? black : ( d > -0.05 || p.z > kn - 0.03 ? white : c * 0.42 );
         }
       }
+    } else {
+      // Orman sisi (CL-13): yeşil-gri örtme, altı açık gri. Sınırlar ozel_cl13.py'deki eğrilerin sadesi (a: tepeden açı / pi, sol artı)
+      float a = atan( p.x, p.y + 0.05 ) / 3.14159;
+      float g = 0.0;
+      if ( ax < 0.2 && p.y > 0.47 && p.z < -3.6 ) {
+        // Dikey kuyruk: ardı yeşil, önü ve uçtaki levha gri; bayrak ve mavi arma
+        float b = p.x > 0.0
+          ? ( p.y < 1.55 ? -5.37 : p.y < 1.94 ? -5.37 + 0.85 * ( p.y - 1.55 ) : -5.04 - 0.7 * ( p.y - 1.94 ) )
+          : ( p.y < 0.85 ? -4.93 + 1.2 * ( 0.85 - p.y ) : p.y < 1.75 ? -4.95 + 0.1 * ( p.y - 0.85 ) : -4.86 - 0.86 * ( p.y - 1.75 ) );
+        g = step( p.z, p.y > 2.37 ? -5.72 : b );
+        if ( g > 0.5 ) c = vec3( 0.0887, 0.0802, 0.0409 );
+        float u = p.z + 5.255 - 0.08 * ( p.y - 1.72 );
+        if ( abs( u ) < 0.28 && p.y > 1.55 && p.y < 1.9 ) c = p.y > 1.79 ? vec3( 0.014 ) : p.y > 1.67 ? vec3( 0.55, 0.015, 0.014 ) : vec3( 0.79, 0.54, 0.012 );
+        vec2 s = vec2( p.z + 4.84, p.y - 1.24 );
+        if ( abs( s.x ) < 0.13 && s.y < 0.19 && s.y > -0.25 + abs( s.x ) * 0.9 ) {
+          c = vec3( 0.62, 0.55, 0.58 );
+          if ( abs( s.x ) < 0.045 || abs( s.y ) < 0.035 ) c = vec3( 0.023, 0.053, 0.39 );
+          if ( abs( s.x + s.y * 0.35 ) < 0.018 && abs( s.y ) < 0.12 ) c = vec3( 0.77, 0.63, 0.023 );
+        }
+        return c;
+      }
+      if ( p.y < -0.74 ) return skUnder; // takım ve karın
+      if ( p.z < -4.2 && ax > 0.55 ) g = p.x < 0.0 || ax < 1.0 ? 1.0 : 0.0; // yatay kuyruk: sağı bütün, solu dibi yeşil
+      else if ( ax > 0.8 && p.z < 2.4 && p.z > -3.6 ) {
+        // Kanat: sol dışta ve dipte, sağda ortada ve uçta yeşil
+        float k = max( 0.0, 0.54 - p.z );
+        if ( p.x > 0.0 ) g = ax > 3.9 + 0.32 * max( 0.0, - p.z - 0.85 ) || ax < min( 1.56 + ( p.z > 0.54 ? 0.85 * ( p.z - 0.54 ) : 0.78 * k ), 3.0 ) ? 1.0 : 0.0;
+        else g = ax > 4.25 + 0.42 * max( 0.0, - p.z - 1.0 ) || ( ax > 1.18 + 0.95 * p.z && ax < 3.65 + 0.85 * min( p.z, 0.0 ) ) ? 1.0 : 0.0;
+      } else {
+        // Gövde: önde geniş, ortada eğik kuşak, arkada sağ yan
+        c = abs( a ) < 0.722 ? vec3( 0.238, 0.262, 0.266 ) : skUnder;
+        float ap = max( a, 0.0 );
+        float an = max( - a, 0.0 );
+        if ( p.z > ( a > 0.0 ? 0.52 - 0.35 * a : 0.52 + 2.7 * pow( an, 1.15 ) ) && p.z < ( a > 0.0 ? 4.05 - 3.4 * a * a : 4.05 + 0.9 * a * a ) ) g = 1.0;
+        if ( p.z > ( a > 0.0 ? -2.82 - 1.6 * min( ap, 0.22 ) : -2.82 + 0.85 * an ) && p.z < ( a > 0.0 ? -1.28 - 1.5 * min( ap, 0.3 ) : -1.28 + 1.25 * an ) ) g = 1.0;
+        if ( a < 0.02 && p.z < -4.34 + 0.92 * a * a && p.z > -5.05 ) g = 1.0;
+        if ( abs( a ) > 0.722 ) g = 0.0;
+        if ( g > 0.5 ) c = vec3( 0.0887, 0.0802, 0.0409 );
+        if ( p.z > 2.93 && abs( a ) < 0.243 && n.y > 0.2 ) c = vec3( 0.045, 0.041, 0.036 );
+        return c;
+      }
+      c = n.y > -0.05 ? ( g > 0.5 ? vec3( 0.0887, 0.0802, 0.0409 ) : vec3( 0.238, 0.262, 0.266 ) ) : skUnder;
     }
     return c;
   }

@@ -40,7 +40,7 @@ def sure(ad):
 SAKLI, SAKLA = {}, None
 if os.environ.get('DOKU_SAKLA'):
     oz_ = hashlib.sha1(open(SRC, 'rb').read())
-    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'ozel_{KIND}.py')
+    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{'cl13' if KIND == 'sabre' else KIND}.py")
     if os.path.exists(yol_):
         oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
     os.makedirs(os.environ['DOKU_SAKLA'], exist_ok=True)
@@ -246,7 +246,8 @@ STYLES.update({
     # Canberra B.2: Slate Grey / Dark Green üst, Night alt ve gövde yanlarının altı
     'canberra': dict(scheme='raf', camo=(0x5C6468, 0x435038), under=0x232427, demarc=0.0, ndemarc=-0.1, cell=2.2, walk_both=True),
     # Çıplak metal: F-86F, F-84G, F-80C (ön camın önünde zeytin yeşili parlama önleyici), Il-28
-    'sabre': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(4.1, 4.8)),
+    # F-86F: CL-13 ile aynı gövde ve reçete (ozel_cl13.py'de US)
+    'sabre': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='cl13', chip=False, jet=True),
     'f84': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.98, 4.6)),
     'p80': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.48, 4.6)),
     # Il-28 (Sovyet ve Doğu Alman; 2026-12-27'de baştan): dikiş, levha tonu, yazı ve kir ozel_il28.py'den
@@ -298,7 +299,7 @@ for _k in ('me262', 'he162', 'ar234', 'meteor', 'meteor8', 'vampire', 'canberra'
 STYLES['f104']['jet'] = True
 STYLES['me262u4'] = STYLES['me262']
 # F-86F-40 (Japon Hava Öz Savunma Kuvvetleri): F-86F gibi çıplak metal, burnun üstünde siyah parlama önleyici
-STYLES['sabre40'] = STYLES['sabre']
+STYLES['sabre40'] = dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(4.1, 4.8))
 STYLES['fw190'] = dict(scheme='soft', camo=(0x4A5158, 0x6F7276), under=0xB7C4CC, demarc=0.45, sy=0.0, feather=0.05, cell=1.3, cowl=0.75,
                        fin_upper=0.0, mottle=(0x4A5158, 0x6F7276, 0x7A7B6C), spinner=0x3B4737)
 # Fw 190 D-9 (1944–45): üstte RLM 81 / 82 püskürtme, alt ve yanlar RLM 76, yanlarda ve dikey kuyrukta 81/82 benekleri; kaporta
@@ -428,6 +429,8 @@ META_FIX['cl13'] = dict(
     WR=[[x_, -0.598 + 0.0527 * (x_ - 0.79), 2.28 - 0.8 * (x_ - 0.79), 3.065 - 0.8 * (x_ - 0.79) + 0.49 * (x_ - 0.8), 0.238 - 0.0308 * (x_ - 0.79)] for x_ in (0.48, 0.8, 1.4, 3.0, 5.385, 5.655)],
     TR=[[x_, 0.29 + 0.176 * (x_ - 0.2), -4.31 - 0.745 * (x_ - 0.2), 1.18 - 0.745 * (x_ - 0.2) + 0.378 * (x_ - 0.18), 0.105 - 0.0345 * (x_ - 0.1)] for x_ in (0.1, 1.0, 1.8, 1.94)],
     fins=[dict(x=0, ymin=0.42, ymax=2.70, zmax=-3.66, zmin=-6.23, hz=-5.8, t=0.17)])
+# F-86F: kanadın hücum kenarı kökte 11 cm geride (models.ts ornNarrow)
+META_FIX['sabre'] = dict(META_FIX['cl13'], WR=[[a_, y_, z_ - 0.11 * max(0, (5.385 - a_) / 4.595), c_ - 0.11 * max(0, (5.385 - a_) / 4.595), t_] for a_, y_, z_, c_, t_ in META_FIX['cl13']['WR']])
 # F-104A: gövde kesitleri işlevlerden (models.ts f104 StaHull; geo_al okuyamaz). Bölgeleri ozel_f104.py ayırır
 META_FIX['f104'] = dict(
     hull=[[9.262, 0.041, -0.047, -0.123, -0.085], [8.5, 0.203, 0.136, -0.255, -0.06], [7.5, 0.381, 0.337, -0.373, -0.018], [7.0, 0.454, 0.434, -0.431, 0.0015], [6.5, 0.515, 0.53, -0.479, 0.022],

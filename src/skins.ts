@@ -114,6 +114,12 @@ const DEFS: Record<string, Omit<SkinDef, 'rarity'>> = {
       'A yellow ring round the intake with white-edged black teeth sweeping back from it; the fin has a yellow leading edge with the same teeth lined up behind it.'),
     bulbs: [], balls: [], tinsel: 0,
   },
+  'boya-ormansisi': {
+    id: 'boya-ormansisi', type: 'boya', paint: 'ormansisi', name: L('Orman sisi', 'Forest mist'), variant: L('Yeşil ve gri', 'Green and grey'),
+    desc: L('Üstü zeytin yeşili ve gri iri lekeli, altı açık gri örtme boyası; burnun üstü koyu, dikey kuyruğunda bayrak ve sarı yıldırımlı mavi haç arması.',
+      'Camouflage in large olive green and grey patches above and light grey below; the top of the nose is dark, and the fin carries the flag and a blue cross badge with a yellow lightning bolt.'),
+    bulbs: [], balls: [], tinsel: 0,
+  },
   'isik-renkli': {
     id: 'isik-renkli', type: 'isik', name: L('Işık zinciri', 'String lights'), variant: L('Renkli', 'Multicolour'),
     desc: ISIK_DESC, bulbs: MULTI, balls: [], tinsel: 0,
@@ -165,7 +171,7 @@ const REINDEER = new Set([
 ]);
 
 /** Boya görünümü olan uçaklar: kendi boyası süssüz, süslüsü burada (dokusu yalnız o uçak için pişmiş). */
-const PAINT: Readonly<Record<string, string>> = { f84fde: 'boya-kizildis', cl13: 'boya-yabanarisi' };
+const PAINT: Readonly<Record<string, readonly string[]>> = { f84fde: ['boya-kizildis'], cl13: ['boya-yabanarisi', 'boya-ormansisi'] };
 
 /** Noel Baba'nın kızağını taşıyabilecek büyük bombardıman uçağı (kanat açıklığı 24 m ve üstü). */
 export function sleighFits(spec: AircraftSpec): boolean {
@@ -208,7 +214,7 @@ export function ruleLooks(spec: AircraftSpec): string[] {
   else if (spec.role === 'bomber' || spec.engine.count >= 2) high = r < 0.25 ? 'gece' : r < 0.75 ? sus : isik;
   else if (spec.role === 'attacker' || spec.role === 'diveBomber') high = r < 0.22 ? 'gece' : r < 0.72 ? sus : isik;
   else high = r < 0.2 ? 'gece' : r < 0.48 ? sus : isik;
-  return [low, ...(PAINT[spec.id] ? [PAINT[spec.id]] : []), high, ...(REINDEER.has(spec.id) ? ['geyik'] : []), ...(sleighFits(spec) ? ['kizak'] : [])];
+  return [low, ...(PAINT[spec.id] ?? []), high, ...(REINDEER.has(spec.id) ? ['geyik'] : []), ...(sleighFits(spec) ? ['kizak'] : [])];
 }
 
 /** Araştırma ağacındaki uçurulabilen uçaklar (görünümü olanlar). */
