@@ -1,6 +1,6 @@
 // Sergi hangarının gölgelendiricileri (render/showroom.ts). Işık pişmiş, üç kanal: gün ışığı (tepe penceresi, yan pencereler, güneş),
-// tavan lambaları, kemer dipleri; o anki ağırlıklarla toplanır (gündüz ↔ gece yumuşak geçer). Salon uçağın boyuna göre ölçeklenir
-// (uK); pusula gülü ve boya çizgileri buna göre, betonun dokusu gerçek boydadır.
+// tavan lambaları, kemer dipleri; o anki ağırlıklarla toplanır (gündüz ↔ gece yumuşak geçer). Yüzeylerin ayrıntısı (tuğla, tahta, çelik,
+// beton) ışıktan ayrı, yinelenen kat kat dokudan gelir (tools/blender/vitrin_yuzey.py): renk çarpanı ve kabartma. Bütün ölçüler metre.
 
 const LIGHT = /* glsl */ `
   uniform vec3 uDay;
@@ -12,9 +12,14 @@ const LIGHT = /* glsl */ `
   }
 `;
 
-/** Salonun parlak yüzeyde görünen kaba hâli: duvarın rengi, tepe penceresi, lambalar (uK ölçekli). */
+/** Yüzey katları ve bir karonun gerçekteki boyu (m); sıra vitrin_yuzey.py ile aynı: sıva, tuğla, kemer, tahta, çelik, metal, beton, kereste. */
+const DETAIL = /* glsl */ `
+  uniform sampler2DArray uDet;
+  const vec2 TILE[ 8 ] = vec2[ 8 ]( vec2( 3.0 ), vec2( 2.25 ), vec2( 3.0, 1.0 ), vec2( 4.0, 1.12 ), vec2( 2.0 ), vec2( 1.2 ), vec2( 3.6 ), vec2( 1.5, 0.75 ) );
+`;
+
+/** Salonun parlak yüzeyde görünen kaba hâli: duvarın rengi, tepe penceresi, lambalar. */
 const ROOM = /* glsl */ `
-  uniform float uK;
   uniform vec3 uWallUp;
   uniform vec3 uWallDn;
   uniform vec3 uSkyRef;
@@ -22,16 +27,17 @@ const ROOM = /* glsl */ `
   vec3 roomAt( vec3 P, vec3 R, float blur ) {
     vec3 c = mix( uWallDn, uWallUp, smoothstep( - 0.35, 0.45, R.y ) );
     if ( R.y < 0.02 ) return c;
-    float t = ( 18.2 * uK - P.y ) / R.y;
-    vec2 q = ( P.xz + R.xz * t ) / uK;
-    float b = blur * ( 0.5 + t * 0.10 / uK );
-    float sky = ( 1.0 - smoothstep( 3.1 - b, 3.1 + b, abs( q.x ) ) ) * ( 1.0 - smoothstep( 20.2 - b, 20.2 + b, abs( q.y ) ) );
+    float t = ( 20.4 - P.y ) / R.y;
+    vec2 q = P.xz + R.xz * t;
+    float b = blur * ( 0.5 + t * 0.10 );
+    float sky = ( 1.0 - smoothstep( 3.7 - b, 3.7 + b, abs( q.x ) ) ) * ( 1.0 - smoothstep( 27.0 - b, 27.0 + b, abs( q.y ) ) );
     c += uSkyRef * sky / ( 1.0 + b * 0.35 );
-    t = ( 11.4 * uK - P.y ) / R.y;
-    q = ( P.xz + R.xz * t ) / uK;
+    t = ( 13.0 - P.y ) / R.y;
+    if ( t < 0.0 ) return c;
+    q = P.xz + R.xz * t;
     float ax = abs( q.x );
-    vec2 d = vec2( min( abs( ax - 6.6 ), abs( ax - 16.4 ) ), q.y - clamp( floor( q.y / 10.125 + 0.5 ), - 2.0, 2.0 ) * 10.125 );
-    float s = 0.55 + blur * t * 0.05 / uK;
+    vec2 d = vec2( min( abs( ax - 8.6 ), abs( ax - 21.6 ) ), q.y - clamp( floor( q.y / 13.5 + 0.5 ), - 2.0, 2.0 ) * 13.5 );
+    float s = 0.6 + blur * t * 0.05;
     c += uLampRef * exp( - dot( d, d ) / ( s * s ) ) / ( s * s );
     return c;
   }
@@ -57,12 +63,15 @@ const GONE = /* glsl */ `
 
 export const ROOM_VS = /* glsl */ `
   attribute vec4 color;
+  attribute vec4 color_1;
   #ifdef VERTEX_LIT
-    attribute vec4 color_1;
     varying vec3 vLit;
   #else
+    attribute vec2 uv1;
     varying vec2 vMap;
   #endif
+  varying vec2 vTex;
+  flat varying int vMat;
   varying vec4 vCol;
   varying vec3 vPos;
   varying vec3 vNor;
@@ -72,10 +81,13 @@ export const ROOM_VS = /* glsl */ `
     vPos = w.xyz;
     vNor = mat3( modelMatrix ) * normal;
     vCol = color;
+    vMat = int( color_1.a * 15.0 + 0.5 );
     #ifdef VERTEX_LIT
       vLit = baked( color_1.rgb );
+      vTex = uv;
     #else
       vMap = uv;
+      vTex = uv1;
     #endif
     gl_Position = projectionMatrix * viewMatrix * w;
   }
@@ -83,8 +95,11 @@ export const ROOM_VS = /* glsl */ `
 
 export const ROOM_FS = /* glsl */ `
   ${LIGHT}
+  ${DETAIL}
   ${ROOM}
   uniform sampler2D uTile;
+  varying vec2 vTex;
+  flat varying int vMat;
   #ifdef VERTEX_LIT
     varying vec3 vLit;
   #else
@@ -110,16 +125,34 @@ export const ROOM_FS = /* glsl */ `
     vec3 N = normalize( vNor );
     if ( ! gl_FrontFacing ) N = - N;
     vec3 a = abs( N );
-    // Boyanın ve ahşabın ince lekesi: yüzeyin düzlemine göre tek doku okuması
+    vec3 det = texture( uDet, vec3( vTex / TILE[ vMat ], float( vMat ) ) ).rgb;
+    float l = det.r * 2.0;
+    // Büyük lekeler: yüzeyin düzlemine göre tek okuma; duvar dibinde kir
     vec2 u = a.x > max( a.y, a.z ) ? vPos.zy : a.z > a.y ? vPos.xy : vPos.xz;
-    vec3 alb = vCol.rgb * ( 0.93 + 0.13 * texture2D( uTile, u / ( 5.0 * uK ) ).r );
+    float big = 0.90 + 0.19 * texture2D( uTile, u / 11.0 ).r;
+    big *= 1.0 - 0.22 * exp( - vPos.y * 2.2 ) * ( 1.0 - a.y );
+    // Ahşabın koyu damarı daha kızıl
+    vec3 alb = vCol.rgb * big * ( vMat == 2 || vMat == 7 ? pow( vec3( l ), vec3( 0.85, 1.15, 1.5 ) ) : vec3( l ) );
+    #ifdef RELIEF
+      // Kabartma: dokunun yönleri ekrandaki değişimden; ışık haritasının yönü yok, gelen ışık tepe penceresinden sayılır
+      vec3 q1 = dFdx( vPos ), q2 = dFdy( vPos );
+      vec2 w1 = dFdx( vTex ), w2 = dFdy( vTex );
+      vec3 r2 = cross( q2, N ), r1 = cross( N, q1 );
+      vec3 T = r2 * w1.x + r1 * w2.x;
+      vec3 B = r2 * w1.y + r1 * w2.y;
+      float inv = inversesqrt( max( max( dot( T, T ), dot( B, B ) ), 1e-20 ) );
+      vec3 M = normalize( N + ( T * ( det.g * 2.0 - 1.0 ) + B * ( det.b * 2.0 - 1.0 ) ) * inv );
+      vec3 L = N.y < - 0.15 ? vec3( - vPos.x, - 3.0, - vPos.z * 0.3 ) : vec3( - vPos.x * 0.8, max( 17.0 - vPos.y, 3.0 ), - vPos.z * 0.25 );
+      lit *= clamp( 1.0 + 1.25 * dot( M - N, normalize( L ) ), 0.35, 1.8 );
+      N = M;
+    #endif
     vec3 col = alb * lit;
-    float g = vCol.a;
+    float g = vCol.a * clamp( 0.35 + 0.65 * l, 0.3, 1.1 );
     if ( g > 0.12 ) {
       vec3 V = normalize( vPos - cameraPosition );
       vec3 R = reflect( V, N );
       float f = 0.04 + 0.45 * pow( 1.0 - max( dot( - V, N ), 0.0 ), 5.0 );
-      vec3 spec = mix( vec3( f ), vCol.rgb * 0.6 + 0.05, smoothstep( 0.45, 0.9, g ) );
+      vec3 spec = mix( vec3( f ), alb * 0.6 + 0.05, smoothstep( 0.45, 0.9, vCol.a ) );
       col += spec * g * roomAt( vPos, R, 1.6 - g );
     }
     gl_FragColor = vec4( col, 1.0 );
@@ -173,19 +206,21 @@ export const PLAIN_VS = /* glsl */ `
 // ------------------------------------------------------------------ zemin
 
 /**
- * Cilalı açık beton: derzler kemerlerin hizasında; uçağın altında boyalı pusula gülü (hava alanlarındaki pusula ayar dairesi: 5°, 10° ve
- * 30°'lik çentikler, sekiz kollu yıldız). Uçağın gölgesi dört tavan noktasından düşer (uShadow) ve yalnız tepeden gelen ışığı keser.
+ * Perdahlı beton: derzler kemerlerin hizasında; lekeler, teker izleri ve cila bütün zemini kaplayan tek dokuda (uIz). Uçağın altında boyalı
+ * pusula gülü (hava alanlarındaki pusula ayar dairesi: 5°, 10° ve 30°'lik çentikler, sekiz kollu yıldız); boyu hiçbir uçakta değişmez.
+ * Uçağın gölgesi dört tavan noktasından düşer (uShadow) ve yalnız tepeden gelen ışığı keser.
  */
 export const GROUND_FS = /* glsl */ `
   ${LIGHT}
+  ${DETAIL}
   ${ROOM}
   varying vec2 vMap;
   varying vec3 vPos;
   uniform sampler2D uMap;
   uniform sampler2D uTile;
+  uniform sampler2D uIz;
   uniform sampler2D uShadow;
   uniform float uShadowExt;
-  uniform float uR;
   uniform vec3 uBlob[ 5 ];
   #ifdef MIRROR
     uniform sampler2D uMirror;
@@ -193,7 +228,8 @@ export const GROUND_FS = /* glsl */ `
   #endif
   const vec3 CREAM = vec3( 0.70, 0.66, 0.55 );
   const vec3 SAGE = vec3( 0.170, 0.300, 0.250 );
-  const vec3 SLATE = vec3( 0.105, 0.150, 0.150 );
+  /** Pusula gülünün ölçüsü (m): çentikli bandın içi 9,6, dışı 10,7. */
+  const float uR = 8.7;
 
   /** Kenarı piksele göre yumuşak çizgi: d merkezden uzaklık, w yarı en. */
   float line( float d, float w ) {
@@ -210,23 +246,33 @@ export const GROUND_FS = /* glsl */ `
   }
   void main() {
     vec2 p = vPos.xz;
-    vec2 h = p / uK;
     vec3 V = normalize( vPos - cameraPosition );
     float dist = length( vPos - cameraPosition );
     float r = length( p );
 
     // ---- beton
     vec4 t1 = texture2D( uTile, p / 7.0 );
-    vec4 t2 = texture2D( uTile, vec2( p.y, - p.x ) / ( 24.0 * uK ) + 0.31 );
-    vec3 alb = vec3( 0.475, 0.462, 0.428 ) * ( 0.80 + 0.36 * t1.r * ( 0.55 + 0.9 * t2.r ) );
-    float gl = clamp( 0.52 + 0.45 * t2.g + 0.25 * ( t1.g - 0.5 ), 0.0, 1.0 );
-    vec2 cell = floor( h / 6.75 );
-    alb *= 0.95 + 0.09 * fract( sin( dot( cell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-    vec2 jp = abs( fract( h / 6.75 + 0.5 ) - 0.5 ) * 6.75;
-    float joint = max( line( jp.x, 0.017 ), line( jp.y, 0.017 ) );
+    vec4 t2 = texture2D( uTile, vec2( p.y, - p.x ) / 24.0 + 0.31 );
+    vec3 iz = texture2D( uIz, vMap ).rgb;
+    // Aynı katın iki okuması (biri dönük ve başka boyda): karo yinelenmesi görünmesin
+    vec3 d1 = texture( uDet, vec3( p / 3.6, 6.0 ) ).rgb;
+    vec3 d2 = texture( uDet, vec3( mat2( 0.79, 0.61, - 0.61, 0.79 ) * p / 5.3 + 0.37, 6.0 ) ).rgb;
+    float mixD = smoothstep( 0.42, 0.58, t2.r );
+    vec3 d = mix( d1, d2, mixD );
+    float base = d.r * 2.0 * iz.r * 2.0;
+    vec3 alb = vec3( 0.445, 0.432, 0.400 ) * base * ( 0.94 + 0.12 * t2.r );
+    float gl = clamp( iz.b + 0.35 * ( d.r - 0.5 ) + 0.18 * ( t1.g - 0.5 ), 0.0, 1.0 );
+    vec2 jp = abs( fract( p / 6.75 + 0.5 ) - 0.5 ) * 6.75;
+    // Kesik derz: koyu yarık, aşınmış kenarları yer yer kopuk
+    float chip = 0.010 + 0.022 * smoothstep( 0.56, 0.80, t1.r );
+    float joint = max( line( jp.x, chip ), line( jp.y, chip ) );
+    float lip = max( line( jp.x, 0.045 ), line( jp.y, 0.045 ) );
 
     // ---- boya
-    float wear = smoothstep( 0.16, 0.44, t1.r * 0.6 + t2.r * 0.5 + 0.1 * t1.b );
+    float wear = smoothstep( 0.16, 0.44, t1.r * 0.6 + t2.r * 0.5 + 0.1 * t1.b ) * ( 1.0 - 0.75 * smoothstep( 0.12, 0.6, iz.g ) );
+    wear *= smoothstep( 0.28, 0.44, d.r );
+    float dirt = 0.62 + 0.38 * base;
+    vec3 bare = alb;
     float R1 = uR * 1.10;
     float R2 = uR * 1.23;
     float ang = degrees( atan( p.x, - p.y ) );
@@ -238,10 +284,10 @@ export const GROUND_FS = /* glsl */ `
     float hw = uR * mix( 0.105, 0.075, main8 ) * ( 1.0 - r / tip );
     float side = sin( da ) * r;
     float arm = inside( abs( side ) - hw ) * step( r, tip );
-    alb = mix( alb, side > 0.0 ? CREAM : SAGE, arm * wear * 0.78 );
+    alb = mix( alb, ( side > 0.0 ? CREAM : SAGE ) * dirt, arm * wear * 0.82 );
     // Derece bandı
     float band = inside( abs( r - ( R1 + R2 ) * 0.5 ) - ( R2 - R1 ) * 0.5 );
-    alb = mix( alb, SAGE, band * wear );
+    alb = mix( alb, SAGE * dirt, band * wear );
     float a5 = abs( fract( ang / 5.0 + 0.5 ) - 0.5 ) * 0.0872665 * r;
     float a10 = abs( fract( ang / 10.0 + 0.5 ) - 0.5 ) * 0.174533 * r;
     float a30 = abs( fract( ang / 30.0 + 0.5 ) - 0.5 ) * 0.523599 * r;
@@ -250,15 +296,23 @@ export const GROUND_FS = /* glsl */ `
     float tick = line( a5, w ) * step( R2 - e * 0.34, r );
     tick = max( tick, line( a10, w * 1.3 ) * step( R2 - e * 0.56, r ) );
     tick = max( tick, line( a30, w * 2.6 ) * step( R1 + e * 0.12, r ) );
-    alb = mix( alb, CREAM, tick * step( r, R2 - e * 0.06 ) * band * wear );
-    alb = mix( alb, CREAM, max( line( r - R2 - uR * 0.018, uR * 0.0055 ), line( r - R1 + uR * 0.018, uR * 0.0035 ) ) * wear );
+    alb = mix( alb, CREAM * dirt, tick * step( r, R2 - e * 0.06 ) * band * wear );
+    float rim = max( line( r - R2 - uR * 0.018, uR * 0.0055 ), line( r - R1 + uR * 0.018, uR * 0.0035 ) );
+    alb = mix( alb, CREAM * dirt, rim * wear );
     // Kapıya ve ön duvara giden kılavuz çizgisi, duvar diplerinde yürüme yolu
     float guide = line( p.x, 0.0095 * uR ) * step( R2 + uR * 0.10, r );
-    alb = mix( alb, CREAM, guide * wear );
-    float walk = max( line( abs( h.x ) - 21.4, 0.07 ) * step( abs( h.y ), 23.0 ), line( abs( h.y ) - 23.0, 0.07 ) * step( abs( h.x ), 21.4 ) );
-    alb = mix( alb, SAGE, walk * wear );
-    alb *= 1.0 - 0.42 * joint;
-    gl *= 1.0 - 0.7 * joint;
+    alb = mix( alb, CREAM * dirt, guide * wear );
+    // Yürüme yolu: duvar dibindeki atölyenin önünde açık yeşil şerit, iki kenarı sarı çizgili
+    vec2 ap = abs( p );
+    float ring = max( ap.x - 25.2, ap.y - 26.6 );
+    float walk = inside( abs( ring ) - 0.60 ) * step( ap.x, 25.8 ) * step( ap.y, 27.2 );
+    alb = mix( alb, SAGE * 1.15 * dirt, walk * wear * 0.72 );
+    alb = mix( alb, vec3( 0.62, 0.42, 0.09 ) * dirt, max( line( ring - 0.60, 0.045 ), line( ring + 0.60, 0.045 ) ) * step( ap.x, 25.9 ) * step( ap.y, 27.3 ) * wear );
+    float paint = clamp( ( arm * 0.82 + band + rim + guide + walk ) * wear, 0.0, 1.0 );
+    // Teker izleri boyanın da üstünde
+    alb *= 1.0 - 0.50 * iz.g;
+    alb *= 1.0 - 0.16 * lip - 0.55 * joint;
+    gl = mix( gl, 0.72, paint * 0.6 ) * ( 1.0 - 0.8 * joint );
 
     // ---- ışık
     vec3 a = texture2D( uMap, vMap ).rgb;
@@ -274,17 +328,20 @@ export const GROUND_FS = /* glsl */ `
     }
     float cut = mix( 0.16, 1.0, soft );
     vec3 lit = ( uDay * a.x + uLamp * a.y ) * cut + uFoot * a.z;
+    vec2 tilt = ( mix( d1.gb, d2.gb, mixD ) * 2.0 - 1.0 ) * ( 1.0 - 0.5 * paint );
+    // Kabartma yandan gelen pencere ışığıyla seçilir
+    lit *= clamp( 1.0 + 1.6 * dot( tilt, normalize( vec2( - 0.8, 0.6 ) ) ), 0.6, 1.4 );
     vec3 col = alb * lit * ao;
 
     // ---- cila
-    vec3 N = normalize( vec3( ( t1.b - 0.5 ) * 0.022, 1.0, ( t2.b - 0.5 ) * 0.022 ) );
+    vec3 N = normalize( vec3( ( t1.b - 0.5 ) * 0.022 + tilt.x * 0.10, 1.0, ( t2.b - 0.5 ) * 0.022 + tilt.y * 0.10 ) );
     vec3 R = reflect( V, N );
     float nv = max( - V.y, 0.0 );
     float f = ( 0.045 + 0.62 * pow( 1.0 - nv, 4.0 ) ) * mix( 0.35, 1.0, gl );
     #ifdef MIRROR
       vec4 mp = uMirrorM * vec4( vPos, 1.0 );
       // Cila pürüzlü: yansıma düşey uzar (lambalar benek değil şerit)
-      vec2 mu = mp.xy / mp.w + vec2( t1.b - 0.5, 0.0 ) * 0.004;
+      vec2 mu = mp.xy / mp.w + vec2( ( t1.b - 0.5 ) * 0.004 + tilt.x * 0.030, tilt.y * 0.045 );
       float lod = mix( 3.6, 2.3, gl ) + smoothstep( 1.5, 6.0, dist / uR );
       vec2 up = vec2( 0.0, mix( 0.021, 0.012, gl ) );
       vec3 m = textureLod( uMirror, mu, lod ).rgb * 0.30

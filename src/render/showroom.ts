@@ -2,8 +2,10 @@
 // orası olmasın"): özelleştirme penceresinin sahnesi. Aydınlık, kapalı bir salon: ahşap kemerler, boydan boya tepe penceresi, sürme kapı;
 // uçak tekerlekleri üstünde, zemindeki pusula gülünün ortasında durur. Uçak kıpırdamaz, çevresinde kamera döner ve hep salonun içinde kalır.
 //
-// Salon Blender'da kurulur ve pişirilir (tools/blender/vitrin.py → public/vitrin). Uçağın boyuna göre ölçeklenir (B-29 da sığar);
-// çevresindeki eşya gerçek boyda kalır. Yöntem açılış hangarıyla ortak (render/reveal.ts): pişmiş ışık, yansıma, gölge, son geçişler.
+// Salon Blender'da kurulur ve pişirilir (tools/blender/vitrin.py → public/vitrin). Ölçüleri gerçektir (66 × 67,5 m, mahya 20,6 m) ve hiçbir
+// uçakta değişmez (kullanıcı, 12-28: "P-51, F-104'ten büyük duruyor, boyutları korumalıyız"): bütün avcılara aynı kamera, aynı uzaklıktan
+// bakar, büyükler ekranda da büyük durur; yalnız bombardıman uçağında kamera geri çekilir, salonun içinde kalır. Yöntem açılış hangarıyla
+// ortak (render/reveal.ts): pişmiş ışık, yansıma, gölge, son geçişler.
 
 import * as THREE from 'three';
 import { buildAircraftModel, gltf, groundLift, propU, type AircraftModel } from './models';
@@ -21,9 +23,12 @@ interface Room {
   geos: Map<string, THREE.BufferGeometry>;
   govde: THREE.Texture;
   zemin: THREE.Texture;
+  /** Yüzeylerin ayrıntısı, kat kat (tuğla, tahta, çelik…) ve zeminin izleri. */
+  yuzey: THREE.DataArrayTexture;
+  iz: THREE.Texture;
   /** Kanal ölçekleri: gün, lamba, kemer dibi. */
   scale: [number, number, number];
-  /** Uçağın çevresindeki eşya: açı (derece), uçağın ucundan uzaklık (m). */
+  /** Uçağın çevresindeki eşya: açı (derece), kadraj dairesinden uzaklık (m). */
   kume: [number, number][];
 }
 
@@ -42,44 +47,71 @@ export function loadRoom(small: boolean): Promise<Room> {
 export function dropRoom(): void {
   void room?.then((h) => {
     for (const g of h.geos.values()) g.dispose();
-    h.govde.dispose();
-    h.zemin.dispose();
+    for (const t of [h.govde, h.zemin, h.yuzey, h.iz]) t.dispose();
   }, () => undefined);
   room = null;
+}
+
+/** Alt alta duran kare katlardan dizi doku: her kat kendi içinde yinelenir ve süzülür. */
+async function layers(url: string): Promise<THREE.DataArrayTexture> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const S = img.naturalWidth;
+  const n = Math.round(img.naturalHeight / S);
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S * n;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, S, S * n).data.buffer), S, S, n);
+  c.width = c.height = 1;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
 }
 
 async function fetchRoom(small: boolean): Promise<Room> {
   const base = `${import.meta.env.BASE_URL}vitrin/`;
   const k = small ? '-k' : '';
-  const [glb, meta, govde, zemin] = await Promise.all([
+  const [glb, meta, govde, zemin, yuzey, iz] = await Promise.all([
     gltf().then((l) => l.loadAsync(`${base}vitrin.glb`)),
     fetch(`${base}vitrin.json`).then((r) => {
       if (!r.ok) throw new Error(`vitrin.json ${r.status}`);
       return r.json() as Promise<{ olcek: [number, number, number]; kume: [number, number][] }>;
     }),
     plainTexture(`${base}govde${k}.jpg`), plainTexture(`${base}zemin${k}.jpg`),
+    layers(`${base}yuzey${k}.jpg`), plainTexture(`${base}iz${k}.jpg`),
   ]);
+  iz.anisotropy = 8;
   const geos = new Map<string, THREE.BufferGeometry>();
   glb.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) geos.set(m.name || m.parent?.name || '', compactGeo(m.geometry));
   });
-  return { geos, govde, zemin, scale: meta.olcek, kume: meta.kume };
+  return { geos, govde, zemin, yuzey, iz, scale: meta.olcek, kume: meta.kume };
 }
 
-// ---------------------------------------------------------------- salonun ölçüleri (vitrin.py)
+// ---------------------------------------------------------------- salonun ölçüleri (vitrin.py, metre)
 
-const HALF_W = 26;
-const EAVE = 7.8;
-const RISE = 10.6;
-/** Salonun ölçeklendiği uçak yarıçapı (m). */
-const NOM_R = 8;
+const HALF_W = 33;
+const EAVE = 8.6;
+const RISE = 12;
+/** Kameranın salonda kalabileceği daire: duvarların ve atölyenin önünde. */
+const REACH = 31;
+/** Kadraj dairesi (m): bundan küçük her uçağa aynı kamera bakar (en uzun avcılar F-104 ve F8U buna sığar), büyüğünde kamera geri çekilir. */
+const FIGHTER = 9.3;
+const FIGHTER_AIM = 1.85;
 /** Süs ışığı (kırmızı burun, fener) sayısı sabit: değişse gölgelendiriciler yeniden derlenirdi. */
 const GLOWS = 4;
 const AIR = 1;
-/** Kameranın uzaklığı (uçağın yarıçapı katı) ve uçağın sahnede kapladığı pay. */
-const DIST = 2.75;
-const FILL = 0.88;
+/** Kameranın uzaklığı (kadraj dairesinin katı) ve kadrajın sahnede kapladığı pay. */
+const DIST = 2.6;
+const FILL = 0.92;
 /** Kameranın ilk yeri: burnun sağ önü, uçaktan biraz yukarıda. */
 const AZIMUTH = 0.66;
 const ELEVATION = 0.2;
@@ -96,7 +128,9 @@ export class Showroom {
   /** Süslerin ampulleri kıpırdıyor: pencere boştayken de (daha seyrek) çizilir. */
   lively = false;
   /** Uçağın yatay yarıçapı (m). */
-  R = NOM_R;
+  R = FIGHTER;
+  /** Kadraj dairesi: avcılarda hep aynı. */
+  private F = FIGHTER;
 
   private readonly film: Film;
   private readonly holder = new THREE.Group();
@@ -126,8 +160,8 @@ export class Showroom {
   /** Uçağın uç noktaları (kadraj): her yöne en uzak köşeler. */
   private readonly ends: THREE.Vector3[] = [];
   private aimY = 1;
-  /** Kadrajın ölçüsü: yükselme açısı → uçağın gereken yarı genişliği ve yüksekliği (uzaklığın oranı). */
-  private need: { h: number; v: number }[] = [];
+  /** Kadrajın ölçüsü: yükselme açısı → gereken yarı genişlik ve yükseklik (uzaklığın oranı), kameranın durduğu yer. */
+  private need: { h: number; v: number; d: number }[] = [];
   private night = 1;
 
   /** fine: 0 Düşük (yansıma ve öz gölge yok), 1 Orta, 2 Yüksek. */
@@ -141,7 +175,8 @@ export class Showroom {
       uDay: { value: new THREE.Vector3() },
       uLamp: { value: new THREE.Vector3() },
       uFoot: { value: new THREE.Vector3() },
-      uK: { value: 1 },
+      uDet: { value: room.yuzey },
+      uIz: { value: room.iz },
       uNear: { value: new THREE.Vector2(1, 2) },
       uWallUp: { value: new THREE.Vector3() },
       uWallDn: { value: new THREE.Vector3() },
@@ -149,7 +184,6 @@ export class Showroom {
       uLampRef: { value: new THREE.Vector3() },
       uNight: { value: 1 },
       uTile: { value: concreteTile(fine ? 512 : 256) },
-      uR: { value: NOM_R },
       uBlob: { value: room.kume.map(() => new THREE.Vector3(0, 0, 1)) },
       uShadow: { value: this.shadowRT.texture },
       uShadowExt: { value: 14 },
@@ -158,8 +192,9 @@ export class Showroom {
     };
     this.U = U;
     const side = THREE.DoubleSide;
-    const vertex = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: U, defines: { VERTEX_LIT: '', NEAR_FADE: '' }, side });
-    const body = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: { ...U, uMap: { value: room.govde } }, side });
+    const relief: Record<string, string> = fine ? { RELIEF: '' } : {};
+    const vertex = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: U, defines: { VERTEX_LIT: '', NEAR_FADE: '', ...relief }, side });
+    const body = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: { ...U, uMap: { value: room.govde } }, defines: relief, side });
     const floor = new THREE.ShaderMaterial({ vertexShader: GL.PLAIN_VS, fragmentShader: GL.GROUND_FS, uniforms: { ...U, uMap: { value: room.zemin } }, defines: this.mirror ? { MIRROR: '' } : {}, side });
     const glass = new THREE.ShaderMaterial({ vertexShader: GL.PLAIN_VS, fragmentShader: GL.GLASS_FS, uniforms: U, side });
     const gain = (v: THREE.Vector3) => new THREE.ShaderMaterial({ vertexShader: GL.PLAIN_VS, fragmentShader: GL.GLOW_FS, uniforms: { ...U, uGain: { value: v } }, defines: { NEAR_FADE: '' }, side });
@@ -173,6 +208,8 @@ export class Showroom {
     };
     put('govde', body);
     put('ince', vertex);
+    // Somunlar, borular, radyatörler: Düşük'te yok, yansımada da çizilmez
+    if (fine) this.hidden.push(put('ayrinti', vertex));
     put('cam', glass);
     put('lamba', gain(this.lampGain));
     put('dip', gain(this.footGain));
@@ -180,7 +217,7 @@ export class Showroom {
     s.add(this.hall);
     room.kume.forEach((_, i) => {
       const fade = { value: 1 };
-      const m = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: { ...U, uFade: fade }, defines: { VERTEX_LIT: '', FADE: '' }, side });
+      const m = new THREE.ShaderMaterial({ vertexShader: GL.ROOM_VS, fragmentShader: GL.ROOM_FS, uniforms: { ...U, uFade: fade }, defines: { VERTEX_LIT: '', FADE: '', ...relief }, side });
       this.near.push({ o: put(`yakin${i}`, m, s), fade, blob: i === 1 ? 2.6 : 2 });
     });
 
@@ -288,7 +325,18 @@ export class Showroom {
     this.ends.length = 0;
     for (const b of best) if (b.d > -Infinity) this.ends.push(b.p);
     this.aimY = top * 0.42;
-    // Kadraj: uçak hangi yandan bakılırsa bakılsın sığsın; çevresinde dönerken büyüyüp küçülmesin (yükselme açısı başına bir ölçü)
+    // Avcıların hepsinde aynı kadraj: uçağın kendi uçları değil, ortak dairenin uçları sığar. Gerçek boylar ekranda da korunur
+    this.F = Math.max(FIGHTER, this.R);
+    if (this.R <= FIGHTER) {
+      this.aimY = FIGHTER_AIM;
+      this.ends.length = 0;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        for (const y of [0, 2.4]) this.ends.push(new THREE.Vector3(Math.sin(a) * FIGHTER, y, Math.cos(a) * FIGHTER));
+      }
+      this.ends.push(new THREE.Vector3(0, 5.2, 0));
+    }
+    // Uçağa hangi yandan bakılırsa bakılsın sığsın; çevresinde dönerken büyüyüp küçülmesin (yükselme açısı başına bir ölçü)
     const cam = new THREE.PerspectiveCamera();
     const q = new THREE.Vector3();
     this.need = [];
@@ -296,8 +344,9 @@ export class Showroom {
       const el = (EL_MAX * e) / 5;
       let h = 0;
       let u = 0;
+      let d = 0;
       for (let a = 0; a < 24; a++) {
-        this.place(cam, (a / 24) * Math.PI * 2, el, DIST * this.R);
+        d = this.place(cam, (a / 24) * Math.PI * 2, el, DIST * this.F);
         cam.updateMatrixWorld();
         for (const p of this.ends) {
           q.copy(p).applyMatrix4(cam.matrixWorldInverse);
@@ -305,23 +354,19 @@ export class Showroom {
           u = Math.max(u, Math.abs(q.y / q.z));
         }
       }
-      this.need.push({ h, v: u });
+      this.need.push({ h, v: u, d });
     }
   }
 
-  /** Uçağın boyuna göre: salonun ölçeği, çevredeki eşya, gölge noktaları ve ışıkların yeri. */
+  /** Uçağın boyuna göre: çevredeki eşya, gölge noktaları ve ışıkların yeri (salon hep aynı). */
   private arrange(): void {
     const { R, U, room } = this;
-    const k = this.scaleOf();
-    U.uK.value = k;
-    this.hall.scale.setScalar(k);
     room.kume.forEach(([deg, m], i) => {
       const a = (deg * Math.PI) / 180;
-      const d = R + m;
+      const d = this.F + m;
       this.near[i].o.position.set(Math.cos(a) * d, 0, -Math.sin(a) * d);
       U.uBlob.value[i].set(Math.cos(a) * d, -Math.sin(a) * d, this.near[i].blob);
     });
-    U.uR.value = R;
     const e = R * 2.1 + 2;
     U.uShadowExt.value = e;
     Object.assign(this.shadowCam, { left: -e, right: e, top: e, bottom: -e });
@@ -344,30 +389,22 @@ export class Showroom {
     c.updateProjectionMatrix();
     this.left.position.set(-1, 0.42, 0.15);
     this.right.position.set(1, 0.42, -0.15);
-    this.camera.near = Math.max(0.2, R * 0.05);
-    this.camera.far = 9 * NOM_R * k;
-  }
-
-  private scaleOf(): number {
-    return Math.max(0.72, this.R / NOM_R);
+    this.camera.near = 0.4;
+    this.camera.far = 140;
   }
 
   // ---------------------------------------------------------------- kadraj
 
   /** Kamerayı uçağın çevresine koy; uzaklık salonun içinde kalacak kadar kısalır. */
   private place(cam: THREE.PerspectiveCamera, az: number, el: number, dist: number): number {
-    const k = this.scaleOf();
     const x = Math.sin(az) * Math.cos(el);
     const z = Math.cos(az) * Math.cos(el);
     const y = Math.sin(el);
-    const fits = (d: number): boolean => {
-      const px = Math.abs(x * d) / k;
-      const pz = Math.abs(z * d) / k;
-      if (px > HALF_W - 1.6 || pz > HALF_W - 0.6) return false;
-      return (this.aimY + y * d) / k < EAVE + RISE * Math.sqrt(1 - (px / HALF_W) ** 2) - 1.7;
-    };
+    // Yandaki duvara göre değil daireye göre: uçağın çevresinde dönerken uzaklık değişmesin
+    const flat = Math.cos(el);
+    const fits = (d: number): boolean => flat * d <= REACH && this.aimY + y * d < EAVE + RISE * Math.sqrt(1 - ((flat * d) / HALF_W) ** 2) - 2.2;
     let d = dist;
-    for (let i = 0; i < 24 && !fits(d); i++) d *= 0.97;
+    for (let i = 0; i < 80 && !fits(d); i++) d *= 0.985;
     cam.position.set(x * d, this.aimY + y * d, z * d);
     cam.lookAt(0, this.aimY, 0);
     return d;
@@ -379,16 +416,16 @@ export class Showroom {
     const el = Math.min(EL_MAX, Math.max(EL_MIN, ELEVATION + tilt));
     const near = Math.sqrt(zoom);
     const back = 1 - ease;
-    const want = DIST * this.R;
-    const d = this.place(cam, AZIMUTH - yaw - 0.32 * back, el + 0.05 * back, want / near);
+    const d = this.place(cam, AZIMUTH - yaw - 0.32 * back, el + 0.05 * back, (DIST * this.F) / near);
     const f = (el / EL_MAX) * 5;
     const i = Math.min(4, Math.floor(f));
     const t = f - i;
     const [a, b] = [this.need[i], this.need[i + 1]];
     const nh = a.h + (b.h - a.h) * t;
     const nv = a.v + (b.v - a.v) * t;
+    const at = a.d + (b.d - a.d) * t;
     const aspect = w / h;
-    const tan = (Math.max(nv, nh / aspect) / FILL) * (want / d) / zoom * (1 + 0.16 * back);
+    const tan = (Math.max(nv, nh / aspect) / FILL) * (at / d) / zoom * (1 + 0.16 * back);
     cam.fov = (Math.atan(Math.min(1.3, tan)) * 360) / Math.PI;
     cam.aspect = aspect;
     cam.updateProjectionMatrix();
@@ -404,9 +441,9 @@ export class Showroom {
     const { smoothstep } = THREE.MathUtils;
     this.near.forEach((n, i) => {
       const p = n.o.position;
-      const front = (p.x * x + p.z * z) / (flat * this.R);
+      const front = (p.x * x + p.z * z) / (flat * this.F);
       // Uçağın yakın ucuna bakan çizginin eşyanın üstünden geçtiği yükseklik
-      const over = (y * (Math.hypot(p.x, p.z) - this.R)) / Math.max(flat - this.R, 0.1);
+      const over = (y * (Math.hypot(p.x, p.z) - this.F)) / Math.max(flat - this.F, 0.1);
       const f = 1 - smoothstep(front, 0.3, 0.62) * (1 - smoothstep(over, 2.6, 3.6));
       n.fade.value = f;
       n.o.visible = f > 0.01;
@@ -418,7 +455,7 @@ export class Showroom {
 
   /** Bütün gölgelendiriciler ilk kareden önce, arka planda derlenir; dokular ekran kartına gider. */
   async compile(r: THREE.WebGLRenderer): Promise<void> {
-    for (const t of [this.room.govde, this.room.zemin, this.U.uTile.value]) r.initTexture(t);
+    for (const t of [this.room.govde, this.room.zemin, this.room.yuzey, this.room.iz, this.U.uTile.value]) r.initTexture(t);
     r.getDrawingBufferSize(this.size);
     r.setRenderTarget(this.film.compile(r, Math.max(2, Math.floor(this.size.x)), Math.max(2, Math.floor(this.size.y))));
     const done = r.compileAsync(this.scene, this.camera);

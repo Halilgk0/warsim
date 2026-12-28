@@ -30,6 +30,18 @@ for k in ('govde', 'zemin'):
     im.file_format = 'PNG'
     im.save()
 
+
+
+
+def yuzeyler(me):
+    """Köşe başına yüzeyin katı (COLOR_1 alfası): kat / 15."""
+    f = np.empty(len(me.polygons), dtype=np.int32)
+    me.attributes['malz'].data.foreach_get('value', f)
+    t = np.empty(len(me.polygons), dtype=np.int32)
+    me.polygons.foreach_get('loop_total', t)
+    return np.repeat(f, t) / 15
+
+
 # Köşe ışığı: aynı köşenin aynı yöne bakan yüzleri ortalanır (gürültü ve köşe sayısı azalır)
 for key in ham.files:
     if not key.startswith('v_'): continue
@@ -47,9 +59,16 @@ for key in ham.files:
     for c in range(CH):
         m = (np.bincount(inv, weights=ham[key][c].astype(np.float64)) / cnt)[inv]
         a[:, c] = np.round(enc(m, c) * 63) / 63
+    a[:, 3] = yuzeyler(me)
     if 'Pis' in me.color_attributes: me.color_attributes.remove(me.color_attributes['Pis'])
     me.color_attributes.new('Isik0', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', a.ravel())
+me = bpy.data.objects['govde'].data
+a = np.ones((len(me.loops), 4), dtype=np.float32)
+a[:, 3] = yuzeyler(me)
+me.color_attributes.new('Isik0', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', a.ravel())
 AT = [o for o in bpy.data.objects if o.type == 'MESH']
+for ob in AT:
+    for n in ('sik', 'malz'): ob.data.attributes.remove(ob.data.attributes[n])
 for ob in AT:
     ob.data.color_attributes.active_color = ob.data.color_attributes['Col']
     ob.data.color_attributes.render_color_index = list(ob.data.color_attributes.keys()).index('Col')
@@ -61,6 +80,6 @@ path = os.path.join(OUT, 'vitrin.glb')
 bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_attributes=False, export_vertex_color='ACTIVE', export_all_vertex_colors=True,
                           export_active_vertex_color_when_no_material=True, export_normals=True, export_apply=False, export_texcoords=True, export_materials='NONE', export_yup=True,
                           export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14,
-                          export_draco_normal_quantization=7, export_draco_color_quantization=8, export_draco_texcoord_quantization=13)
+                          export_draco_normal_quantization=7, export_draco_color_quantization=8, export_draco_texcoord_quantization=14)
 json.dump({'olcek': S, 'r': info['r'], 'kume': info['kume']}, open(os.path.join(OUT, 'vitrin.json'), 'w'), separators=(',', ':'))
 print('paket', os.path.getsize(path), info['ucgen'])
