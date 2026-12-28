@@ -437,7 +437,9 @@ export class Showroom {
     const { x, y, z } = this.camera.position;
     const flat = Math.hypot(x, z);
     const far = this.camera.position.length();
-    this.U.uNear.value.set(far * 0.34, far * 0.5);
+    // Büyük uçakta kamera duvara yakın durur: orada yalnız burnunun dibindeki silinir, vinç rayı bütün kalır
+    const near = far * (FIGHTER / this.F) ** 1.6;
+    this.U.uNear.value.set(near * 0.34, near * 0.5);
     const { smoothstep } = THREE.MathUtils;
     this.near.forEach((n, i) => {
       const p = n.o.position;

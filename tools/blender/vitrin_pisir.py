@@ -280,7 +280,8 @@ if MODE == 'pisir':
 
     def kopya(o):
         """Köşe ışığı köşenin kendisinde değil yüzün biraz içinde ölçülür: çıtanın altında kalan köşe bütün panoyu karartıyordu.
-        Yüzler ayrı, köşeleri ortaya çekik, 4 mm önde; asıl parça gölge vermek için yerinde durur."""
+        Yüzler ayrı, köşeleri ortaya çekik ve çıtanın kalınlığı kadar önde (çapraz çıta köşeden köşeye gider: çekmek yetmez);
+        asıl parça gölge vermek için yerinde durur."""
         me = o.data
         nl, nf = len(me.loops), len(me.polygons)
         vi, st, tt = np.empty(nl, dtype=np.int32), np.empty(nf, dtype=np.int32), np.empty(nf, dtype=np.int32)
@@ -294,7 +295,7 @@ if MODE == 'pisir':
         P = co.reshape(-1, 3)[vi]
         C = np.repeat(np.add.reduceat(P, st, axis=0) / tt[:, None], tt, axis=0)
         d = np.linalg.norm(C - P, axis=1, keepdims=True) + 1e-6
-        P = P + (C - P) * np.minimum(0.5, (0.05 + 0.05 * d) / d) + np.repeat(fn.reshape(-1, 3), tt, axis=0) * 0.004
+        P = P + (C - P) * np.minimum(0.5, (0.06 + 0.06 * d) / d) + np.repeat(fn.reshape(-1, 3), tt, axis=0) * np.clip(0.08 * d, 0.004, 0.035)
         m2 = bpy.data.meshes.new(o.name + '_k')
         m2.from_pydata(P.tolist(), [], [list(range(a, a + b)) for a, b in zip(st, tt)])
         c2 = m2.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')

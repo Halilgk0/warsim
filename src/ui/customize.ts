@@ -44,7 +44,7 @@ const offerFor = (offers: ShopOffer[], spec: string): ShopOffer | undefined => o
 /** Kilitli görünüm bugün mağazadaysa kartta "Bugün mağazada" ve fiyatı: mağazayı o görünümün bölmesinde açar (2026-12-18). */
 const saleButton = (o: ShopOffer): string =>
   `<button class="cz-sale" data-cz="sale" data-v="${esc(o.skin)}" title="${L('Günlük mağazada bu görünümün bölmesini aç', 'Open this look in the daily shop')}">`
-  + `${SHOP_ICON}<span>${L('Bugün mağazada', 'In the shop today')}</span><em><img src="${KEY_ICON}" alt="${L('anahtar', 'keys')}">${KEY_COST[o.rarity]}</em></button>`;
+  + `${SHOP_ICON}<span>${L('Bugün mağazada', 'In shop today')}</span><em><img src="${KEY_ICON}" alt="${L('anahtar', 'keys')}">${KEY_COST[o.rarity]}</em></button>`;
 
 const inTree = (s: AircraftSpec): boolean => {
   const node = aircraftNode(s.id);
@@ -300,7 +300,7 @@ export class CustomizeBox {
         <div class="cz-sk-top">${tag}${on ? `<em class="cz-pv">${L('Önizleme', 'Preview')}</em>` : ''}</div>
         <b>${esc(title)}</b>${sub ? `<small class="cz-var">${esc(sub)}</small>` : ''}
         <p>${esc(desc)}</p>
-        ${worn ? `<span class="cz-worn">✓ ${L('Kuşanıldı', 'Equipped')}</span>` : sale ? saleButton(sale) : locked ? `<span class="cz-lock">🔒 ${L('Günlük mağazada çıkar', 'Comes up in the daily shop')}</span>` : `<button class="primary cz-equip" data-cz="equip" data-v="${id}">${L('Kuşan', 'Equip')}</button>`}
+        ${worn ? `<span class="cz-worn">✓ ${L('Kuşanıldı', 'Equipped')}</span>` : sale ? saleButton(sale) : locked ? `<span class="cz-lock">🔒 ${L('Günlük mağazada çıkar', 'Daily shop item')}</span>` : `<button class="primary cz-equip" data-cz="equip" data-v="${id}">${L('Kuşan', 'Equip')}</button>`}
       </div>`;
     };
     const tag = (s: SkinDef) => `<span class="cz-rar r-${s.rarity}"><i>${stars(RARITY[s.rarity].rank)}</i>${esc(RARITY[s.rarity].name)}</span>`

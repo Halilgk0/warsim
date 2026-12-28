@@ -2049,10 +2049,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     skin açılışındaki gibi ama orası olmasın"; `render/showroom.ts`, `showroomShaders.ts`, dosyalar `public/vitrin`): özelleştirme penceresinin sahnesi.
     Aydınlık kapalı salon: ahşap kemerler, boydan boya tepe penceresi, iki uçta kemerli pencere, yeşil sürme kapılar, zeminde pusula gülü. Uçak
     tekerlekleri üstünde durur, kıpırdamaz; sürükleyince çevresinde kamera döner ve hep salonun içinde kalır.
-    - Salon uçağın yarıçapına göre ölçeklenir (I-16'dan B-29'a), uçağın çevresindeki beş eşya öbeği (motor arabası, merdiven, dolaplar…) gerçek
-      boyda kalır. Kamera ile uçak arasına giren eşya ve kameraya yakın lamba ile kemer noktalı desenle soluklaşır (`clearView`, `uNear`).
+    - Gerçek ölçü (2026-12-28, kullanıcı: "boyutları korumalıyız, P-51 F-104'ten büyük duruyor; hangar yeni uçakların yanında basit kalıyor"):
+      salon 66 × 67,5 m, mahya 20,6 m ve hiçbir uçakta ölçeklenmez. Yarıçapı 9,3 m'ye dek bütün uçaklara aynı kamera bakar (`FIGHTER`): I-16
+      küçük, F-104 büyük durur. Yalnız daha büyükte (bombardıman) kamera geri çekilir, 31 m'lik daire içinde kalır (`REACH`), mercek açılır.
+      Uçağı ekrana sığdırmak için boyunu ya da kamerayı uçağa göre ayarlama. Yakınlaştırma oyuncuda.
+    - Yüzeyler sekiz katlı ayrıntı dokusundan (`yuzey.jpg`: sıva, tuğla, kemer, tahta, çelik, metal, beton, kereste; metre cinsinden UV, kat
+      köşe renginin alfasında) ve bütün zemini kaplayan iz dokusundan (`iz.jpg`: leke, teker izi, cila); kabartma Orta ve üstünde. Köprü
+      vinç, galeri, atölyeler; küçük parçalar (`ayrinti`: somun, boru, radyatör) Düşük'te yok, yansımada çizilmez.
+    - Kamera ile uçak arasına giren eşya ve kameranın burnunun dibindeki lamba ile kemer noktalı desenle soluklaşır (`clearView`, `uNear`).
+    - Pencere düzeni (aynı gün, kullanıcı): hangar ekranı büyük (kart 1640×980), görünüm sütunu dar; açıklama yalnız önizlenen kartta.
     - Işık üç kanalda pişmiş (gün ışığı, tavan lambaları, kemer dipleri); gece/gündüz düğmesi kanalların karışımını değiştirir. Zeminde gerçek
-      yansıma ve uçağın yumuşak gölgesi; Düşük'te yansıma yok, telefonda yarı boy dokular (toplam ~0,7 MB).
+      yansıma ve uçağın yumuşak gölgesi; Düşük'te yansıma yok, telefonda yarı boy dokular (toplam ~2,9 MB, geometri 1,8; bilgisayarda ~6,8).
     - Yalnız bir şey kıpırdarken çizilir (sürükleme, ışık geçişi, süslerin ampulleri); boşta çizim yok. Uçak hazırlanırken ya da salon
       inmezse uçağın kart resmi (`.cz-wait`), sonraki seçimde yeniden dener. Çizici, süren derleme bitince bırakılır (`busy`: three.js bitmemiş
       derlemenin üstüne bırakılınca hata veriyordu).

@@ -150,20 +150,27 @@ node tools/uretim/gorseller.mjs gun-<kimlik>, node tools/ansiklopedi/gorseller.m
   yazabiliyor; önbellekte onarır, yeniden pişirme gerekmez), `delik_resmi.py` (görünüşlerde delikleri kırmızı çizer), `ters_yuz.py` (ters ya da
   eksik yüz). `toplar.py`'nin gizli yüz ayıklaması (`cull_hidden`) ince şeritlerin görünen yüzünü de silebiliyor: pişirmeden sonra delik ara.
 
-## Sergi hangarı (2026-12-27)
+## Sergi hangarı (2026-12-27, 12-28'de gerçek ölçüyle baştan)
 
-Özelleştirme penceresinin salonu (`src/render/showroom.ts`). `vitrin.py` geometriyi kurar (kit `hangar.py`, eşya `hangar_esya.py`),
+Özelleştirme penceresinin salonu (`src/render/showroom.ts`). `vitrin.py` geometriyi kurar (kit `hangar.py`, eşya `hangar_esya.py`
+ve `vitrin_esya.py`: köprü vinç, galeri, atölyeler, uçağın çevresindeki kümeler), `vitrin_yuzey.py` yüzeylerin döşenen ayrıntı dokusunu ve
+zeminin izlerini üretir (numpy; pişirme değil),
 `vitrin_pisir.py` ışığı üç kanalda pişirir (R gün ışığı, G tavan lambaları, B kemer dipleri; oyun karışımı ayarlar), `vitrin_paket.py` dışa aktarır.
 
 ```
 blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> bak --px 960 --ornek 48 --kukla 8 --cekim "ad:göz:hedef;…"   # hızlı bakış
 blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> pisir --boy 2048 --zemin 1024 --ornek 256 --kose 256          # ~2 dk
+blender --background --factory-startup --python tools/blender/vitrin_yuzey.py -- <çıktı>                                                        # ~25 sn
 blender --background --factory-startup --python tools/blender/vitrin.py -- <çıktı> paket
 node tools/blender/vitrin_doku.mjs <çıktı>                                                                                                   # public/vitrin
 ```
 
 - Kapalı parçaların yüzü dışa bakmalı: pişirme ışını yüzün önünden atar, içe bakan çubuk kapkara çıkar. `vitrin.py` `add()` bunu kendisi düzeltir;
   `hangar.py`'nin `beam`'i içe bakar (açılış hangarının koyu makasları bundan), orada dokunulmadı.
+- Ölçüler metre ve gerçek; oyun salonu ölçeklemez. Her yüzün yüzey katı `malz(M_…)` ile ya da renginden (`bul`) gelir; sıra `vitrin_yuzey.py`
+  ve `showroomShaders.ts` `TILE` ile aynı olmalı.
+- Köşe ışığı (`ince`, `yakin…`) kopya üstünde ölçülür (`kopya`): köşeler yüzün içine çekilir ve çıta kalınlığı kadar öne alınır. Çekilmezse
+  çıtanın altındaki köşe bütün panoyu karartır (sandıklar, takım panoları kapkara çıkıyordu).
 - Salonun dışında kalan yüzler atılır (`dis_yuz`); günlükteki "ters yüz" alanı sıfıra yakın olmalı.
 
 ## Uçaksavar topu dokuları (2026-11-20)

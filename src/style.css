@@ -4497,13 +4497,15 @@ html.xmas .mm-quests::before { background: var(--candy); }
 /* Kilitli görünüm bugün mağazada (customize.ts saleButton): kartın kenarı ve düğmesi mağazanın sıcak renginde */
 .cz-skin.sale { box-shadow: inset 0 0 0 1px rgba(241, 217, 166, 0.34); }
 .cz button.cz-sale {
-  display: inline-flex; align-items: center; gap: calc(7px * var(--ui)); min-height: 32px; margin-top: calc(2px * var(--ui));
-  padding: calc(5px * var(--ui)) calc(11px * var(--ui)) calc(5px * var(--ui)) calc(9px * var(--ui)); border-radius: var(--wing-s);
+  display: inline-flex; align-items: center; gap: calc(5px * var(--ui)); min-height: 32px; margin-top: calc(2px * var(--ui));
+  padding: calc(5px * var(--ui)) calc(7px * var(--ui)) calc(5px * var(--ui)) calc(9px * var(--ui)); border-radius: var(--wing-s);
   font-size: calc(12.5px * var(--ui)); font-weight: 800; color: #f6e5bf; background: rgba(241, 217, 166, 0.12); box-shadow: inset 0 0 0 1px rgba(241, 217, 166, 0.42);
+  white-space: nowrap;
 }
 .cz button.cz-sale:hover { background: rgba(241, 217, 166, 0.2); }
+@media (max-width: 1450px) { .cz button.cz-sale svg { display: none; } }
 .cz button.cz-sale svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); fill: none; stroke: #f1d9a6; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; flex: none; }
-.cz-sale em { display: inline-flex; align-items: center; gap: calc(3px * var(--ui)); font-style: normal; margin-left: calc(2px * var(--ui)); padding-left: calc(8px * var(--ui)); border-left: 1px solid rgba(241, 217, 166, 0.3); font-variant-numeric: tabular-nums; }
+.cz-sale em { display: inline-flex; align-items: center; gap: calc(3px * var(--ui)); font-style: normal; margin-left: calc(1px * var(--ui)); padding-left: calc(5px * var(--ui)); border-left: 1px solid rgba(241, 217, 166, 0.3); font-variant-numeric: tabular-nums; }
 .cz-sale em img { height: calc(15px * var(--ui)); width: auto; }
 .cz button.cz-boxbtn {
   display: flex; align-items: center; justify-content: center; gap: calc(7px * var(--ui)); width: 100%; min-height: 32px; margin-top: calc(6px * var(--ui));
@@ -4511,6 +4513,11 @@ html.xmas .mm-quests::before { background: var(--candy); }
   background: var(--chip); box-shadow: inset 0 0 0 1px rgba(241, 217, 166, 0.28);
 }
 .cz button.cz-boxbtn:hover { filter: brightness(1.1); }
+@media (max-width: 900px), (max-height: 480px) {
+  .cz button.cz-boxbtn { margin-top: calc(2px * var(--ui)); padding: calc(4px * var(--ui)); font-size: calc(12px * var(--ui)); white-space: nowrap; }
+  .cz button.cz-boxbtn svg { display: none; }
+  .cz-lock { gap: calc(3px * var(--ui)); font-size: calc(11px * var(--ui)); white-space: nowrap; }
+}
 .cz button.cz-boxbtn svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); fill: none; stroke: #f1d9a6; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; flex: none; }
 /* Yılbaşı süsleri (2026-12-10, erken erişim; ui/xmas.ts): <html class="xmas"> iken. İkaz şeritleri şeker çubuğu (Özelleştirme
    penceresindeki gibi); kartların üst şeridinden (.xm-lights) ve çelik başlık sacının altından (.xm-lights.hd) ışık zinciri sarkar,

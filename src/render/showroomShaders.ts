@@ -130,6 +130,11 @@ export const ROOM_FS = /* glsl */ `
     // Büyük lekeler: yüzeyin düzlemine göre tek okuma; duvar dibinde kir
     vec2 u = a.x > max( a.y, a.z ) ? vPos.zy : a.z > a.y ? vPos.xy : vPos.xz;
     float big = 0.90 + 0.19 * texture2D( uTile, u / 11.0 ).r;
+    // Badana açık ve temiz kalır: doku yakında seçilir, uzakta duvarı lekelemez
+    if ( vMat < 2 ) {
+      big = 1.03 + 0.09 * big;
+      l = mix( 1.0, l, 0.72 );
+    }
     big *= 1.0 - 0.22 * exp( - vPos.y * 2.2 ) * ( 1.0 - a.y );
     // Ahşabın koyu damarı daha kızıl
     vec3 alb = vCol.rgb * big * ( vMat == 2 || vMat == 7 ? pow( vec3( l ), vec3( 0.85, 1.15, 1.5 ) ) : vec3( l ) );
@@ -259,8 +264,8 @@ export const GROUND_FS = /* glsl */ `
     vec3 d2 = texture( uDet, vec3( mat2( 0.79, 0.61, - 0.61, 0.79 ) * p / 5.3 + 0.37, 6.0 ) ).rgb;
     float mixD = smoothstep( 0.42, 0.58, t2.r );
     vec3 d = mix( d1, d2, mixD );
-    float base = d.r * 2.0 * iz.r * 2.0;
-    vec3 alb = vec3( 0.445, 0.432, 0.400 ) * base * ( 0.94 + 0.12 * t2.r );
+    float base = mix( 1.0, d.r * 2.0 * iz.r * 2.0, 0.82 );
+    vec3 alb = vec3( 0.482, 0.472, 0.446 ) * base * ( 0.94 + 0.12 * t2.r );
     float gl = clamp( iz.b + 0.35 * ( d.r - 0.5 ) + 0.18 * ( t1.g - 0.5 ), 0.0, 1.0 );
     vec2 jp = abs( fract( p / 6.75 + 0.5 ) - 0.5 ) * 6.75;
     // Kesik derz: koyu yarık, aşınmış kenarları yer yer kopuk
