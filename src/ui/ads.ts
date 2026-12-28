@@ -44,6 +44,7 @@ import { TURTLES_ON, fmtTurtles, turtlePrice } from './turtles';
  * 2026-12-24 (kullanıcı isteği): uçaksavar araçları (vehicles, erken erişim); her cihazda ilk fırsatta bir kez öne geçti (FRESH), sonra sırasında.
  * 2026-12-26 (kullanıcı isteği): yeni para birimi (turtles; öne geçen artık bu) ve kayıt yeri kiralama (slots). Satın almaya götürenler
  * arka arkaya gelmesin diye sıra bir böyle bir öyle dizildi; Basic sandbox'ın iki tanıtımının arasında yine başka tanıtımlar var.
+ * 2026-12-28 (kullanıcı isteği): F-100D Super Sabre (sabre, erken erişim; öne geçen artık bu). Sona eklendi: kayıtlı sıra numarası geçerli kalır.
  */
 const KINDS = [
   { id: 'quests', buy: false },
@@ -58,10 +59,11 @@ const KINDS = [
   { id: 'slots', buy: true },
   { id: 'encyclopedia', buy: false },
   { id: 'era', buy: false },
+  { id: 'sabre', buy: true },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'];
 /** Yeni tanıtım: bu cihazda daha çıkmadıysa sıradakinin önüne geçer (sıra yerinde kalır). */
-const FRESH: Kind = 'turtles';
+const FRESH: Kind = 'sabre';
 
 /** Oyunun reklama verdikleri. */
 export interface AdHooks {
@@ -218,7 +220,7 @@ export class AdBox {
     // (görevler yalnız görevlerin açık olduğu sitede)
     const skip = (k: (typeof KINDS)[number]) =>
       (IN_PLAY_APP && k.buy) || (k.id === 'quests' && !QUESTS_ON) || (k.id === 'desktop' && !desktopAd())
-      || (k.id === 'vehicles' && !SUPPORT_ON) || (k.id === 'turtles' && !TURTLES_ON) || (k.id === 'slots' && !this.slotsAd());
+      || ((k.id === 'vehicles' || k.id === 'sabre') && !SUPPORT_ON) || (k.id === 'turtles' && !TURTLES_ON) || (k.id === 'slots' && !this.slotsAd());
     for (let n = 0; n < KINDS.length && skip(KINDS[i]); n++) i = (i + 1) % KINDS.length;
     const fresh = this.state.fresh !== FRESH && !skip(KINDS.find((k) => k.id === FRESH)!);
     if (!fresh) this.state.next = i + 1;
@@ -279,8 +281,8 @@ export class AdBox {
     if (kind === 'support') return { html: this.support(), label: buy, run: () => this.hooks.support() };
     if (kind === 'quests') return { html: this.quests(), label: L('Görevlere bak', 'See my quests'), run: () => this.hooks.quests() };
     if (kind === 'friends') return { html: this.friends(), label: L('Sonraki harekâtta dene', 'Try it in your next campaign'), run: () => {} };
-    if (kind === 'vehicles') {
-      return { html: this.vehicles(), label: tier() ? L('Seviyeni yükselt', 'Upgrade your level') : buy, run: () => this.hooks.support(EARLY_ACCESS_TIER) };
+    if (kind === 'vehicles' || kind === 'sabre') {
+      return { html: kind === 'sabre' ? this.sabre() : this.vehicles(), label: tier() ? L('Seviyeni yükselt', 'Upgrade your level') : buy, run: () => this.hooks.support(EARLY_ACCESS_TIER) };
     }
     if (kind === 'turtles') return { html: this.turtles(), label: L('Kaplumbağalara bak', 'See the turtles'), run: () => this.hooks.turtles() };
     if (kind === 'slots') return { html: this.slots(), label: L('Kayıt yeri kirala', 'Rent a save slot'), run: () => this.hooks.saves() };
@@ -410,6 +412,28 @@ export class AdBox {
         <ul class="ad-list">
           <li>${L('Yanlarında 12 yeni uçaksavar topu', '12 new anti-aircraft guns alongside them')}</li>
           <li>${L('Sırada İngiltere ve Japonya’nın araçları var', 'British and Japanese vehicles are next')}</li>
+        </ul>
+        <p class="ad-open">${badgeSvg(3, '1.9em')}<span>${L('Erken erişim <b>3. seviye</b> destekçilere açık. Tek seferlik ödeme.', 'Early access is open to <b>level 3</b> supporters. One-time payment.')}</span></p>
+      </div>`;
+  }
+
+  /**
+   * F-100D Super Sabre (2026-12-28, kullanıcı isteği; erken erişim). Görselde gece üssün üstünde iki F-100D; video yok (kullanıcı kararı).
+   * Öteki yeni jetlerin adı bilerek geçmez (kullanıcı: "F100 dışında eklenen uçaklar gizli kalmalı"). Düğme destekçi paketini 3. seviye
+   * seçili açar. 2. nesil ana oyuna gelince kaldırılmalı ya da metni değişmeli.
+   */
+  private sabre(): string {
+    const img = `${import.meta.env.BASE_URL}news/reklam-sabre.webp`;
+    return `<div class="ad-art" style="background-image:url('${img}')"><span class="ad-tag">${L('Erken erişim', 'Early access')}</span></div>
+      <div class="ad-text">
+        <h2>${L('Sabre’dan Super Sabre’a', 'From Sabre to Super Sabre')}</h2>
+        <p class="ad-lead">${L(
+          'F-100D Super Sabre erken erişim sunucusunda: art yakıcısı, ses duvarını aşan hızı ve dört güdümlü füzesiyle. Herkesten önce sen uçur.',
+          'The F-100D Super Sabre is on the early access server, with an afterburner, supersonic speed and four guided missiles. Fly it before everyone else.',
+        )}</p>
+        <ul class="ad-list">
+          <li>${L('Şimdilik sır olan öteki yeni jetleri de ilk sen görürsün', 'Be the first to see our other, still secret jets')}</li>
+          <li>${L('F-86F Sabre’ın baştan yapılan modeli de orada', 'The rebuilt F-86F Sabre is there too')}</li>
         </ul>
         <p class="ad-open">${badgeSvg(3, '1.9em')}<span>${L('Erken erişim <b>3. seviye</b> destekçilere açık. Tek seferlik ödeme.', 'Early access is open to <b>level 3</b> supporters. One-time payment.')}</span></p>
       </div>`;

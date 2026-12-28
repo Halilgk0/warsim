@@ -1179,12 +1179,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     (sandbox, geri bildirim, Kanyonlar, ansiklopedi). Açıkken simülasyon durur (`game.ts`
     tick: `scale` 0), seçilen hız, planlayıcı ve açık pencereler olduğu gibi kalır; tuş, dokunuş ve geri tuşu reklamda kalır (`keyGuard`,
     `onBack`). Destekçi tablosunda "Tanıtım arası" satırı. Deneme: scratchpad `reklam_dene.cjs`.
-    Zümrüt Kaplumbağa tanıtımları (2026-12-26): `turtles` (yeni para birimi; her cihazda bir kez sıranın önüne geçer, `FRESH`; düğme kaplumbağa
+    Zümrüt Kaplumbağa tanıtımları (2026-12-26): `turtles` (yeni para birimi; düğme kaplumbağa
     penceresini açar; görsel `reklam-kaplumbaga.webp`) ve `slots` (kayıt yeri kiralama; oyuncunun kendi son iki kaydı dolu rafta, kiralık yer kayarak
     gelir; yalnız girişli, kiralık yeri olmayan oyuncuya, `slotsAd`; düğme menüde Kayıtlar sekmesini, oyunda duraklatma menüsünün kayıt listesini
     kiralama kutusuna kaydırılmış açar, `showRent`). İkisi de satışın kapalı olduğu yerde (`TURTLES_ON`: Play uygulaması, erken, eski adres) atlanır.
-    Uçaksavar araçları tanıtımı (2026-12-24, `vehicles`, erken erişim; sessiz döngü video): her cihazda bir kez sıranın önüne geçer
-    (`FRESH`). Araçlar ana oyuna gelince kaldır ya da metnini değiştir. Haberde satın almayı anlatan bölüm (fiyat, nasıl alınır)
+    F-100D tanıtımı (2026-12-28, `sabre`, erken erişim; görsel `reklam-sabre.webp`, video yok: kullanıcı kararı) ve haberi `super-sabre`: her cihazda bir kez
+    sıranın önüne geçer (`FRESH` artık bu). F-100D dışındaki yeni jetlerin adı ikisinde de bilerek geçmez (kullanıcı kararı). 2. nesil ana
+    oyuna gelince kaldır ya da metnini değiştir.
+    Uçaksavar araçları tanıtımı (2026-12-24, `vehicles`, erken erişim; sessiz döngü video). Araçlar ana oyuna gelince kaldır ya da metnini değiştir. Haberde satın almayı anlatan bölüm (fiyat, nasıl alınır)
     `buy: true` taşır, iki dilde de: Play uygulamasında gizlenir, sitede altında seviye yükseltme düğmesi çıkar (`news.ts`).
     - Sandbox tanıtımları (2026-12-15, kullanıcı kararı): harekât emri (`order`: daktilo yazılı kâğıtta üstü çizilip elle değiştirilen değerler,
       "Onaylandı" damgası; tutarlar `START_MONEY`, `SB_MONEY_MAX`, `MAX_ENEMIES`'ten) ve "Ya ilk günden jetlerin olsaydı?" (`era`: aynı apronda

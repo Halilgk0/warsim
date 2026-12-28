@@ -15,6 +15,58 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'super-sabre': {
+    title: 'From Sabre to Super Sabre (early access)',
+    summary: 'The F-100D Super Sabre, the first 2nd-generation jet we are ready to show, is flying on the early access server with its afterburner, supersonic speed and four guided missiles. The F-86F Sabre has been rebuilt too.',
+    captions: [
+      'An F-100D fires its first Sidewinder.',
+      'Two Super Sabres over the base at night, afterburners lit.',
+      'The rebuilt F-86F Sabre.',
+    ],
+    sections: [
+      {
+        heading: 'F-100D Super Sabre',
+        bullets: [
+          'The F-100D was modelled from scratch after real photos. It has four 20 mm cannons and reaches Mach 1.4.',
+          'When the afterburner comes on, the nozzle opens first, then the flame lights and thrust rises by more than half. At night the flame lights up the runway.',
+          'A vapour cone forms around the aircraft as it nears the speed of sound. You hear the sonic boom after it has passed you.',
+          'It carries four Sidewinders. You start with the AIM-9B, and research unlocks the AIM-9E and AIM-9J.',
+        ],
+      },
+      {
+        heading: 'Rebuilt aircraft',
+        bullets: [
+          'Counting the Sabre, 14 aircraft have been rebuilt so far with new models and new paint. Most of them are already in the main game, so see how many you can spot.',
+          'We will keep working through the rest.',
+        ],
+      },
+      {
+        heading: 'Fly it before everyone else',
+        buy: true,
+        bullets: [
+          'The early access server is open to level 3 supporters. Level 3 costs $10 or €10, a one-time payment, not a subscription.',
+          'The F-100D is not alone there: you will also be the first to see the other new jets, which we are not naming yet.',
+          'If you are already a supporter, you pay only the difference.',
+          'Open it with the Early access server button below “Start game” in the main menu, using the same account. Your saves there are separate from the ones in the main game.',
+          'Level 3 also gives you the gold badge, 2 extra save slots and sandbox mode, and it removes the promo breaks.',
+        ],
+      },
+      {
+        heading: 'Also new in the main game',
+        bullets: [
+          'Every aircraft lifts off the runway more naturally.',
+          'The maps now have morning mist, light shafts and birds.',
+        ],
+      },
+      {
+        heading: 'What comes next',
+        bullets: [
+          'The 2nd-generation update is not finished. More jets, more rebuilt aircraft and more improvements are on the way.',
+          'All of it will come to the main game when it is ready, and we will let you know when it does.',
+        ],
+      },
+    ],
+  },
   'zumrut-kaplumbaga': {
     title: 'New currency: the Emerald Turtle',
     summary: 'The game has a new currency. Use Emerald Turtles to buy hangar keys or rent an extra save slot.',
