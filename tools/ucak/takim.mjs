@@ -8,7 +8,7 @@
 //   node tools/ucak/takim.mjs --json <dosya> bf109g   yalnız verilen uçaklar, ölçümler JSON'a da
 // Ortam: PORT (varsayılan 5348). Eşikler: teker yere ±3 cm, bacak/destek ucu gövdeye ≤ 3 cm boşluk, kapak üst kenarı ≤ 3 cm.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -37,6 +37,7 @@ const sheetsDir = opt('--sheets');
 const place = opt('--place') ?? 'both';
 const scale = Number(opt('--scale') ?? 1);
 const jsonOut = opt('--json');
+const pay = opt('--pay');
 const tail = flag('--kuyruk');
 const only = argv.length ? argv : null;
 const TOL = 0.03;
@@ -116,16 +117,25 @@ try {
   p.on('pageerror', (e) => console.log('HATA', e.message));
   p.on('console', (m) => m.type() === 'error' && console.log('konsol:', m.text()));
   await p.goto(`http://localhost:${PORT}/ansiklopedi/`);
+  if (pay) {
+    // Kalkış ve inişte kuyruk ile egzozun pistten en az yüksekliği: node tools/sim/calistir.mjs govde_acisi hepsi seri=a.json (parça parça), sonra --pay a.json,b.json
+    const seri = Object.assign({}, ...pay.split(',').map((f) => JSON.parse(readFileSync(f, 'utf8'))));
+    const rows = await p.evaluate(async (s) => {
+      const M = await import('/tools/ucak/takim.ts');
+      return Object.entries(s).map(([id, v]) => M.tailClear(id, v, 1)).filter(Boolean);
+    }, seri);
+    for (const r of rows.sort((a, c) => Math.min(a.up, a.dn) - Math.min(c.up, c.dn))) console.log(`${Math.min(r.up, r.dn) < 0.3 ? '!' : ' '} ${r.id.padEnd(14)} kalkış ${r.up.toFixed(2).padStart(5)} m (${r.upAng.toFixed(1)}°, ${r.upT.toFixed(1)} sn)  iniş ${r.dn.toFixed(2).padStart(5)} m (${r.dnAng.toFixed(1)}°)${r.flame === null ? '' : `  alevin ucu ${r.flame.toFixed(2)} m`}`);
+  }
   if (tail) {
     // Kuyruk payı: kalkışta burun en çok kaç derece kalkabilir (ops.ts liftoffAngle bunun altında kalmalı)
     const rows = await p.evaluate(async (o) => {
       const M = await import('/tools/ucak/takim.ts');
-      return M.kinds().filter((k) => !o || o.includes(k.kind)).map((k) => M.tailStrike(k, 1));
+      return M.kinds().filter((k) => !o || o.includes(k.kind)).map((k) => ({ ...M.tailStrike(k, 1), pay: M.tailStrike(k, 1, 0.42).strike }));
     }, only);
-    for (const r of rows.sort((a, c) => a.strike - c.strike)) console.log(`${r.kind.padEnd(13)} ${(r.td ? 'kuyruk' : 'burun').padEnd(6)} duruş ${r.rest.toFixed(1).padStart(4)}°  kuyruk değer ${r.strike.toFixed(1).padStart(5)}°  (${r.at.map((v) => v.toFixed(2)).join(', ')})  ${r.ids.join(' ')}`);
+    for (const r of rows.sort((a, c) => a.strike - c.strike)) console.log(`${r.kind.padEnd(13)} ${(r.td ? 'kuyruk' : 'burun').padEnd(6)} duruş ${r.rest.toFixed(1).padStart(4)}°  kuyruk değer ${r.strike.toFixed(1).padStart(5)}°  42 cm payla ${r.pay.toFixed(1).padStart(5)}°  (${r.at.map((v) => v.toFixed(2)).join(', ')})  ${r.ids.join(' ')}`);
     if (jsonOut) writeFileSync(jsonOut, JSON.stringify(rows, null, 1));
   }
-  for (const detail of tail ? [] : [0, 1]) {
+  for (const detail of tail || pay ? [] : [0, 1]) {
     const rows = await p.evaluate(async ([d, o]) => (await import('/tools/ucak/takim.ts')).measureAll(d, o ?? undefined), [detail, only]);
     result[`kod${detail}`] = table(rows, detail ? 'kodla kurulan, Orta/Yüksek ayrıntı' : 'kodla kurulan, Düşük ayrıntı');
   }

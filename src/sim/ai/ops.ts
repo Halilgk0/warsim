@@ -10,7 +10,7 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { Brain } from './brain';
 import type { World } from '../world';
 import { speedHoldGrad, type FlyCommand } from '../aircraft/pilot';
-import { approachSpeed, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround } from '../aircraft/flightModel';
+import { approachSpeed, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround, wheelsOffAngle } from '../aircraft/flightModel';
 import { RUNWAY_HALF, TOUCHDOWN_IN, type Airbase } from '../structures/airbase';
 import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32, smoothstep } from '../../core/math';
@@ -67,15 +67,18 @@ export interface LandingStyle {
   threePoint: boolean;
 }
 
-/** Kalkışın tarzı: burnun kalkacağı açı (derece) ve süre (sn). */
+/** Kalkışın tarzı: tekerler kesilirken burnun açısı ve ilk tırmanıştaki açısı (derece); burnun pistte kalkma süresi (sn). */
 export interface TakeoffStyle {
   angle: number;
+  climb: number;
   time: number;
 }
 
 /** Burnun ortalama kalkış hızı (derece/sn; hafif, orta, ağır uçak) ve en kısa süre (sn). */
-const NOSE_RATE = [3.1, 2.6, 2.1];
-const NOSE_MIN_S = 1.7;
+const NOSE_RATE = [2.5, 2.2, 1.9];
+const NOSE_MIN_S = 2;
+/** Burun ilk tırmanıştaki açısına bu yüksekliğe (m) dek kalkar: tekerler pistteyken kuyruk ve egzoz betona yaklaşmasın. */
+const NOSE_UP_BY = 4;
 /** Kuyruğu kalkmış koşuda gövde açısı (derece). */
 const TAIL_UP = 1.4;
 
@@ -83,10 +86,11 @@ function takeoffStyle(ac: Aircraft, ops: OpsState): TakeoffStyle {
   if (ops.takeoff) return ops.takeoff;
   const r = mulberry32((ac.id * 2654435761 + 777) >>> 0);
   const s = ac.spec;
-  const angle = liftoffAngle(s) * (0.94 + 0.12 * r());
+  const k = 0.94 + 0.12 * r();
+  const angle = wheelsOffAngle(s) * k;
   const rate = NOSE_RATE[ac.mass < 9000 ? 0 : ac.mass < 22000 ? 1 : 2];
   const time = Math.max((angle - (s.tailDragger ? TAIL_UP : 0)) / rate, NOSE_MIN_S) * (0.88 + 0.3 * r());
-  return (ops.takeoff = { angle, time });
+  return (ops.takeoff = { angle, climb: liftoffAngle(s) * k, time });
 }
 
 /** Uçak kimliği ve deneme sayısından: kayıt kipinde tekrarlanabilir, ortak rastgele akışı bozmaz. */
@@ -563,8 +567,8 @@ function goAround(ac: Aircraft, brain: Brain, world: World, why: string): void {
 
 /**
  * Gövdenin burun açısı (ac.tiltDeg: uçuş yolunun üstünde; yerde pist düzleminin). Yalnız görünüş, uçuşu etkilemez. Kalkışta kuyruk
- * tekerlekli önce kuyruğunu kaldırır, sonra herkes burnunu S eğrisiyle birkaç saniyede kaldırır; tekerler kesilince burun yerinde kalır,
- * yol yükseldikçe fark kapanır, hız arttıkça hücum açısı azalır. İnişte flaplar açıkken burun biraz yukarıda, düzleştirmede kalkar;
+ * tekerlekli önce kuyruğunu kaldırır, sonra herkes burnunu S eğrisiyle birkaç saniyede kaldırır (kuyruk pistten uzak kalacak kadar);
+ * tekerler kesilince burun yükseklikle biraz daha kalkar, yol yükseldikçe fark kapanır, hız arttıkça hücum açısı azalır. İnişte flaplar açıkken burun biraz yukarıda, düzleştirmede kalkar;
  * teker koyunca burun tekerlekli uçak burnunu bir süre tutup indirir, kuyruk tekerlekli kuyruğunu hız düştükçe bırakır.
  */
 export function stepTilt(ac: Aircraft, now: number, dt: number): void {
@@ -584,7 +588,7 @@ export function stepTilt(ac: Aircraft, now: number, dt: number): void {
   } else if (ops.mode === 'climbout') {
     const st = takeoffStyle(ac, ops);
     ops.rot = Math.min(1, ops.rot + dt / st.time);
-    const a = st.angle * smoothstep(0, 1, ops.rot);
+    const a = (st.angle + (st.climb - st.angle) * smoothstep(0, NOSE_UP_BY, ac.pos.y - ops.liftY)) * smoothstep(0, 1, ops.rot);
     // Hücum açısı hızın karesiyle azalır (kaldırma sabit): tekerlerin kesildiği hızın iki katında 0
     const x = ac.speed / rotateSpeed(ac);
     const aoa = a * clamp((1 / (x * x) - 0.25) / 0.75, 0, 1);
@@ -600,7 +604,7 @@ export function stepTilt(ac: Aircraft, now: number, dt: number): void {
       } else if (now - ops.downAt < styleOf(ac, ops).noseHold && x > 0.7) want = ac.tiltDeg;
     } else if (ops.stage === 'flare') {
       const st = styleOf(ac, ops);
-      want = s.tailDragger && st.threePoint ? groundAngle(s) * 0.92 : lift * 0.92;
+      want = s.tailDragger && st.threePoint ? groundAngle(s) * 0.92 : Math.min(lift * 0.92, wheelsOffAngle(s));
       // Süzülüşten düzelirken yolun kendisi de kalkar: görünen burun ikisinin toplamıyla ~4°/sn'yi geçmez
       rate = clamp(4 - rise, 0.3, 3.2);
     } else if (ac.controls.flaps) want = lift * 0.5;

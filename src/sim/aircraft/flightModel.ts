@@ -98,13 +98,22 @@ export function groundAngle(spec: AircraftSpec): number {
 }
 
 /**
- * Kalkışta tekerler pistten kesilirken gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; B-29 ve
- * Tu-14'te sınır kuyruk (kuyruk pistten en az ~1,5° uzak kalır: tools/ucak/takim.mjs --kuyruk). Kuyruk tekerlekli uçak
- * kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır.
+ * İlk tırmanışta gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar. Kuyruk tekerlekli uçak kuyruğu kalkmış
+ * koşudan burnunu biraz çekerek ayrılır. Tekerler pistteyken burun buraya dek kalkmaz: wheelsOffAngle.
  */
 const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, tu14: 5.5, b29: 6.8 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
+}
+
+/**
+ * Tekerler pistten kesilirken (ve inişte değerken) burun açısı: kuyruk ve egzoz pistten ~40 cm ya da daha yukarıda kalır (2026-12-28,
+ * kullanıcı: "burunlarını hemen kaldırıyorlar, motor çıkış yerleri yerin altına giriyor"; eskiden burun tekerlekli jetlerde 15–30 cm kalıyordu).
+ * Kalanı uçak yükseldikçe (ops.ts). Tablodakiler alçak duran ya da uzun kuyruklu jetler: tools/ucak/takim.mjs --kuyruk ve --pay ile ölçülür.
+ */
+const WHEELS_OFF: Record<string, number> = { he162: 6.2, f9f2: 6.3 };
+export function wheelsOffAngle(spec: AircraftSpec): number {
+  return WHEELS_OFF[spec.id] ?? liftoffAngle(spec) * (spec.tailDragger ? 1 : 0.76);
 }
 
 export function gearHeight(spec: AircraftSpec): number {
