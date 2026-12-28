@@ -110,7 +110,9 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   açılır (çizgi doku eksenine oturur, basamaklanmaz), ara kaburgalar bölge bölge kaybolur; kanat kökü kaplaması kendi adasında, çizgisiz.
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
   `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
-- Süslü boya (2026-12-27): `ozel_f84fde.py` ve `ozel_cl13.py` olağan hâlde süssüz pişirir; `DOKU_SUS=1` süslü boyayı verir. Çıkan `_albedo` ve
+- Süslü boya (2026-12-27): `ozel_f84fde.py` ve `ozel_cl13.py` olağan hâlde süssüz pişirir; `DOKU_SUS=1` süslü boyayı verir (CL-13'te
+  `DOKU_SUS=2` yeşil-gri "Orman sisi"; aynı reçete `sabre` türünde F-86F'yi boyar). CL-13'te yatay kuyruğun, yarığın ve hava freninin iki yanı
+  ayrı dokuda (yeşil-gri boyanın iki yanı farklı). Çıkan `_albedo` ve
   `_aos` `public/ucak/<tür>-<boya>_*` adıyla konur (normal haritası ve geometri aynı, yeniden kopyalanmaz); 4K'sı da `DOKU_SUS=1` ile `dort_k.mjs`,
   dosyalar `public/ucak4k`. Oyundaki karşılığı `skins.ts` `SkinDef.paint`.
 - 4K doku (2026-12-26, masaüstü uygulamasının Ultra'sı; `platform.ts` `RICH`): önce 2K sürümü pişir, sonra aynı geometriyle

@@ -2053,6 +2053,8 @@ export interface FestiveView {
   /** Boya görünümünde boyanın adı ve kaplamayı değiştiren (parçalanan uçakta da kalır); öbürlerinde null. */
   paint: { name: string; of: (m: THREE.Material) => THREE.Material } | null;
   group: THREE.Group;
+  /** Modelin ekleminde duran parçalar (boya görünümünün takım kapağındaki numarası). */
+  held?: THREE.Object3D[];
   /** Küçük ayrıntılar (uçak ekranda küçülünce gizlenir). */
   fine: THREE.Object3D[];
   /** Gece parıltısı (lambalar; uzakta da görünür). */
@@ -2127,22 +2129,24 @@ function wearCoat(model: AircraftModel, coat: (m: THREE.Material) => THREE.Mater
 const paintOf = (kind: string, paint: string, detail: number) => (m: THREE.Material): THREE.Material =>
   (isSkinMaterial(m) ? paintMaterial(kind, paint, detail) ?? m : m);
 
-/** Boyanın dokuya girmeyen parçası: aynı yerdeki metal parçanın 3 mm dışında kırmızı kopyası (tür başına bir kez). */
-const trims = new Map<string, THREE.BufferGeometry>();
-const TRIM_MAT = new THREE.MeshPhongMaterial({ color: 0xa52624, shininess: 50, specular: 0x333333 });
-function trimOf(kind: string, paint: string): THREE.BufferGeometry | null {
-  const src = paintTrim(kind, paint);
-  if (!src) return null;
+/** Boyanın dokuya girmeyen parçaları (models.ts paintTrim), tür başına bir kez kurulur. joint: bağlı olduğu eklem (yoksa modelin kökü). */
+const trims = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material; joint?: string }[]>();
+function trimOf(kind: string, paint: string): { geo: THREE.BufferGeometry; mat: THREE.Material; joint?: string }[] {
   const key = `${kind}-${paint}`;
-  let g = trims.get(key);
-  if (!g) {
-    g = src.clone();
-    g.deleteAttribute('color');
-    const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * 0.003, p.getY(i) + n.getY(i) * 0.003, p.getZ(i) + n.getZ(i) * 0.003);
-    trims.set(key, g);
+  let l = trims.get(key);
+  if (!l) {
+    l = paintTrim(kind, paint).map((t) => {
+      const geo = t.geo.clone();
+      geo.deleteAttribute('color');
+      const o = t.off ?? 0;
+      const c = t.pivot ?? [0, 0, 0];
+      const [p, n] = [geo.getAttribute('position'), geo.getAttribute('normal')];
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * o - c[0], p.getY(i) + n.getY(i) * o - c[1], p.getZ(i) + n.getZ(i) * o - c[2]);
+      return { geo, mat: new THREE.MeshPhongMaterial({ color: t.color, shininess: t.shine, specular: 0x333333 }), joint: t.joint };
+    });
+    if (l.length) trims.set(key, l);
   }
-  return g;
+  return l;
 }
 
 /** Boya görünümü (skins.ts 'boya'): süs, ışık ve kar yok, yalnız kaplama değişir. Dokusu inmediyse inince yerinde değişir. */
@@ -2150,9 +2154,14 @@ function applyPaint(model: AircraftModel, kind: string, name: string, detail: nu
   const group = new THREE.Group();
   group.name = 'yilbasi';
   model.root.add(group);
-  const trim = detail ? trimOf(kind, name) : null;
-  if (trim) group.add(new THREE.Mesh(trim, TRIM_MAT));
-  const v: FestiveView = { paint: { name, of: paintOf(kind, name, detail) }, group, fine: [], lamps: null, glow: [] };
+  const held: THREE.Object3D[] = [];
+  for (const t of detail ? trimOf(kind, name) : []) {
+    const mesh = new THREE.Mesh(t.geo, t.mat);
+    const at = t.joint ? model.joints[t.joint] : null;
+    (at ?? group).add(mesh);
+    if (at) held.push(mesh);
+  }
+  const v: FestiveView = { paint: { name, of: paintOf(kind, name, detail) }, group, held, fine: [], lamps: null, glow: [] };
   wearCoat(model, v.paint!.of);
   // Grup çıkarıldıysa görünüm değişmiştir (removeFestive)
   if (detail && !requestPaint(kind, name)) void ensurePaint(kind, name).then(() => { if (group.parent === model.root) wearCoat(model, v.paint!.of); });
@@ -2162,6 +2171,7 @@ function applyPaint(model: AircraftModel, kind: string, name: string, detail: nu
 /** Görünümü modelden çıkar (kaplama eski hâline döner). */
 export function removeFestive(model: AircraftModel, v: FestiveView): void {
   model.root.remove(v.group);
+  for (const o of v.held ?? []) o.removeFromParent();
   if (v.lamps) model.root.remove(v.lamps);
   model.root.traverse((o) => {
     const mesh = o as THREE.Mesh;

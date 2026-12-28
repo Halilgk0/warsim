@@ -762,7 +762,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Armalar (`liveries.ts`, `skin.ts` çizer, dokuya pişmez): `ddr59` (çekiç, pergel, başaklı eşkenar dörtgen), `brd` (beyaz kenarlı haç), `brd2`
         (CL-13: kolları dar, beyazı kalın). Kanattaki yeri gerekirse `ModelDef.wingMarkZ`.
       - Süslü boyalar görünüm oldu (kullanıcı, 2026-12-27): iki uçağın olağan boyası süssüz; görsellerdeki süsler sıradışı görünüm: F-84F'te
-        Kızıl diş (`boya-kizildis`: köpekbalığı ağzı, göz, kırmızı çizgiler), CL-13'te Yaban arısı (`boya-yabanarisi`: sarı halka, kara dişler).
+        Kızıl diş (`boya-kizildis`: köpekbalığı ağzı, göz, kırmızı çizgiler), CL-13'te Yaban arısı (`boya-yabanarisi`: sarı halka, kara dişler) ve
+        Orman sisi (`boya-ormansisi`, 2026-12-28: yeşil-gri örtme, bayrak, kalkan arma; ad geçici, kullanıcı bakacak).
         Aşağıda "Boya görünümü". Sıradaki uçakların görsellerinde büyük süs varsa aynı yol: süssüzü olağan, süslüsü görünüm.
       - Batı Alman F-84F'in geometrisi ABD'ninkiyle bir, boyası kendi (`ozel_f84fde.py`); kanat uçlarının altında açılır iniş ışığı
         (`streakTipLamps`, eklemler `kapakFL`, `kapakFR`) yalnız onda.
@@ -775,8 +776,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Çıplak metalde büyük renkli süsü olan uçak `models.ts` `TRIM_SKIN`'e eklenir (`skin.ts` `skFr`): uzaktaki keskinleştirme doygun rengin
         kıyısında söner. Kanal kanal keskinleştirme kırmızının çevresindeki metalde camgöbeği hale bırakıyordu. Bu uçaklarda arma uzaktan aşınmış
         da görünmez (`skWorn`): uzak okuma haçın kolunu dokudaki komşu parçayla karıştırıp griye çeviriyordu.
-      - CL-13'ün modeli sıfırdan (`ornModel`; boyası `ozel_cl13.py`), F-86F ve F-86F-40'ın eski modellerine dokunulmadı. Hücum kenarı yarıkları
-        (`slat0L/R`) yavaş uçuşta ve sert dönüşte açılır (277 km/sa'te 0,98; 6,8 G'de 0,91; düz uçuşta kapalı).
+      - CL-13'ün modeli sıfırdan (`ornModel`; boyası `ozel_cl13.py`). Hücum kenarı yarıkları (`slat0L/R`) yavaş uçuşta ve sert dönüşte açılır
+        (277 km/sa'te 0,98; 6,8 G'de 0,91; düz uçuşta kapalı).
+      - F-86F (2026-12-28, kullanıcının F-86A-5 görsellerinden; ad ve uçuş verisi F-86F'nin): aynı model (`ornModel(true)`: kanat kökü önde dar,
+        ek renksiz cam çerçevesi), aynı reçete (`ozel_cl13.py`, tür `sabre`): sade çıplak metal, ABD yazıları, burun kapağında 129. Sarı kuşaklar
+        bilerek yok (kullanıcı), ayrı görünüm olarak da eklenmez. Askılar ana bacağın dışına alındı (0,4 ve 0,57). Japon F-86F-40 (`sabre40`)
+        eski modelinde.
       - Metalde yer yansıması (`skin.ts` `skGround`): kıyı geçişi ve arazinin deseni yansımanın gördüğü alan kadar yumuşar. Tek örnekten okunan
         su çizgisi, dik yatan uçağın düz kanat altında sert kenarlı leke bırakıyordu.
       - Bot sırası (`commander.ts` `nextNationVehicle`): en iyi jetinden hızlı ve boş ağırlık başına itkisi en az %25 çok olan jet avcı sırayı atlar.
@@ -2078,8 +2083,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - **Boya görünümü** (2026-12-27; `SkinDef.paint`): uçağın kendi dokusunun yerine geçen boya; üstüne süs eklenmez. Dosyalar
     `public/ucak` ve `ucak4k` içinde `<tür>-<boya>_albedo` ve `_aos` (geometri, normal ve seyrek kopya uçağın kendisinden). Yüklenmesi
     `models.ts` `requestPaint` / `ensurePaint`; kırılan parçalar ve park eden uçaklar da onunla boyanır. Düşük kalitede ve dokusu inene dek
-    kodla boyanan karşılığı `PAINT_LIVERIES` (`liveries.ts`). Yeni boya: `DOKU_SUS=1` ile pişirme (README), `skins.ts` `SKINS`, `net/looks.ts`
-    (`LOOK_FROM`: mağazaya gireceği gün), mağaza resmi (`tools/uretim/magaza.ts`), sonra `tools/sim/gorunum_tablosu`.
+    kodla boyanan karşılığı `PAINT_LIVERIES` (`liveries.ts`). Yeni boya: `DOKU_SUS=1` ile pişirme (README), `skins.ts` `SKINS` ve `PAINT`
+    (uçak başına birden çok olabilir), `net/looks.ts` (`LOOK_FROM`: mağazaya gireceği gün; tabloda duran uçağa sonradan eklenen görünüm
+    `uçak:görünüm` anahtarıyla), mağaza resmi (`tools/uretim/magaza.ts`), sonra `tools/sim/gorunum_tablosu`. Dokuya girmeyen küçük parçası
+    (numara, perde, kırmızı kama) `models.ts` `paintTrims`: kökte ya da bir eklemde durur, yalnız o boyada görünür.
   - **Ren geyiği ve Noel Baba'nın kızağı** (2026-12-11/12, kullanıcı isteği; kış yayınıyla ana oyunda). Ren geyiği (destansı, `geyik`): destansı ya da
     efsanevi görünümü olmayan 24 avcı ve jete (`skins.ts` `REINDEER`): dallı boynuzlar (`festiveGeo.ts` `antlerGeo`; deri koşum yok,
     kullanıcı), küçük altın çanlar, kırmızı burun (pervanelide göbeğin ucunda, jette burun ucunda; lamba çekirdeği küçük, yoksa burun beyaz

@@ -2223,9 +2223,14 @@ const paintSkins = new Map<string, Skin>();
 const paintLoads = new Map<string, Promise<void>>();
 const paintMats = new Map<string, THREE.MeshPhongMaterial>();
 
-/** Boyanın dokuya girmeyen küçük parçası (F-84F'in dümen dibindeki kırmızı kama); model kurulurken konur, yalnız ayrıntılıda. */
-const paintTrims = new Map<string, Geo>();
-export const paintTrim = (model: string, paint: string): THREE.BufferGeometry | null => paintTrims.get(`${model}-${paint}`) ?? null;
+/**
+ * Boyanın dokuya girmeyen küçük parçaları (F-84F'in dümen dibindeki kırmızı kama; CL-13'ün yeşil-gri uçağında burun kapağındaki numara ve
+ * kanat perdeleri); model kurulurken konur, yalnız ayrıntılıda. off: normal yönünde kayma (modeldeki parçanın kopyasıysa); joint: bağlı
+ * olduğu eklem ve menteşesi (geo model ekseninde).
+ */
+export interface PaintTrim { geo: THREE.BufferGeometry; color: number; shine: number; off?: number; joint?: string; pivot?: V3 }
+const paintTrims = new Map<string, PaintTrim[]>();
+export const paintTrim = (model: string, paint: string): PaintTrim[] => paintTrims.get(`${model}-${paint}`) ?? [];
 
 /** Boyanın dokuları hazır mı; değilse yüklemeyi başlatır (inince skinStamp artar). */
 export function requestPaint(model: string, paint: string): boolean {
@@ -18089,12 +18094,37 @@ function ornSmall(H: OrnHull): Geo[] {
  * Canadair CL-13B Sabre Mk.6; us: North American F-86F (2026-12-28, kullanıcının görsellerinden). İkisi aynı gövde, takım ve kuyruk;
  * F-86'da kanat kökte dar, ön camın çevresi ve burun çıplak metal, burunda bıçak anten yok, kuyruk ucu ince ve lambaları üst üste.
  */
+/** Yeşil-gri uçağın (boya görünümü) dokuya girmeyen parçası; model yeniden kurulunca yenisiyle değişir. */
+function ornTrim(geo: THREE.BufferGeometry, color: number, shine: number, at?: string, pivot?: V3): void {
+  const old = (paintTrims.get('cl13-ormansisi') ?? []).filter((t) => t.joint !== at);
+  paintTrims.set('cl13-ormansisi', [...old, { geo, color, shine, joint: at, pivot }]);
+}
+
+/** Kanat perdeleri (fotoğraflardan): x = ±3,74'te hücum kenarından geriye 50 cm'lik, 11 cm yüksek, önü eğri ince sac. */
+function ornFences(): THREE.BufferGeometry {
+  const alt: [number, number][] = [[-0.1, -0.45], [-0.36, -0.42], [-0.615, -0.4]];
+  const ust: [number, number][] = [[-0.1, -0.312], [-0.14, -0.3], [-0.22, -0.284], [-0.33, -0.27], [-0.46, -0.263], [-0.615, -0.261]];
+  const m = new HunMesh();
+  for (const s of [1, -1]) {
+    const hat = (o: number) => [...alt, ...ust.slice().reverse()].map(([z, y]) => ornP(s * 3.74 + o, y, z));
+    const [a, b] = [hat(0.003), hat(-0.003)];
+    m.fan(a, ornP(1, 0, 0)).fan(b, ornP(-1, 0, 0));
+    const c = ornP(s * 3.74, -0.35, -0.36);
+    a.forEach((p, i) => {
+      const k = (i + 1) % a.length;
+      m.quad(p, a[k], b[k], b[i], p.clone().add(a[k]).multiplyScalar(0.5).sub(c));
+    });
+  }
+  return m.geo();
+}
+
 function ornModel(us = false): ModelDef {
   if (DETAIL) RES = 1.4;
   ornUS = us;
   const H = ornHull();
   const solids = [...ornBody(H), ...ornCanopy(H), ...ornWings(H), ...ornEmpennage(H), ...ornSmall(H)];
   ornUS = false;
+  if (DETAIL && !us) ornTrim(ornFences(), 0xb2b2ae, 30);
   return {
     solids,
     props: [],
@@ -18124,17 +18154,17 @@ function ornModel(us = false): ModelDef {
  * büyük iç kapaklar açık kalır. Bacaklar içe toplanır. Burun bacağı tek kollu, tekerin solundan iner, geriye toplanır; önünde eğik
  * levha, solunda aşağı sarkan büyük kapak.
  */
-function cl13Gear(gh: number): Geo[] {
+function cl13Gear(gh: number, us = false): Geo[] {
   const v = ornP;
   const D = DETAIL > 0;
   const out: Geo[] = [];
   const STEEL = 0x8d9092;
   const GREY = 0x9a9d9c;
   const DARK = 0x1a1b1c;
-  // Kapakların iç yüzü: sıcak açık gri levha, koyu gri yarıklar, açık kenarlı kabartmalar, çevrede koyu fitil
-  const INNER = 0xa8a499;
+  // Kapakların iç yüzü: kirli gri levha, koyu gri yarıklar, açık kenarlı kabartmalar, çevrede koyu fitil
+  const INNER = 0x85857f;
   const SLOT = 0x3a3934;
-  const RIM = 0xc2bfb5;
+  const RIM = 0xa9a8a0;
   const SEAL = 0x3b3a37;
   const metal = (g: Geo, c = GREY, s = 0.7) => hunTint(g, c, s);
   const under = (x: number, z: number, or: number) => (gearProbe ? gearProbe.column(x, z)[0] ?? or : or);
@@ -18335,6 +18365,29 @@ function cl13Gear(gh: number): Geo[] {
     const frame = (d: number, o: number, n: THREE.Vector3) => new HunMesh().fan(([[d / 0.288, d / h], [1 - d / 0.288, d / h], [1 - d / 0.288, 1 - d / h], [d / 0.288, 1 - d / h]] as [number, number][]).map(([a, b]) => F[0].clone().lerp(F[1], a).lerp(F[3].clone().lerp(F[2], a), b).addScaledVector(fN, o)), n).geo();
     const bN = fN.clone().negate();
     nose.push(hunTint(frame(0.0055, 0.0012, fN), 0x6c767f, 1.1), hunTint(frame(0.002, -0.0132, bN), 0x1d2123, 0.4), hunTint(frame(0.034, -0.0165, bN), 0x67645a, 0.5));
+    // Levhadaki numara (fotoğraflardan): F-86F'de hep, CL-13'te yalnız yeşil-gri boyada. u soldan sağa, w yukarıdan aşağı (önden)
+    const no = new HunMesh();
+    const S = 0.0088;
+    const yaz = (u0: number, u1: number, hat: [number, number][][]) => {
+      const nokta = ([a, b]: [number, number]) => {
+        const u = u0 + (u1 - u0) * a;
+        const w = 0.545 + 0.345 * b;
+        return F[0].clone().lerp(F[1], u).lerp(F[3].clone().lerp(F[2], u), w).addScaledVector(fN, 0.003);
+      };
+      for (const l of hat) for (let i = 0; i < l.length - 1; i++) {
+        const [a, b] = [nokta(l[i]), nokta(l[i + 1])];
+        const d = b.clone().sub(a).normalize();
+        const e = d.clone().cross(fN).normalize().multiplyScalar(S);
+        a.addScaledVector(d, -S * 0.42);
+        b.addScaledVector(d, S * 0.42);
+        no.quad(a.clone().add(e), b.clone().add(e), b.clone().sub(e), a.clone().sub(e), fN);
+      }
+    };
+    yaz(0.16, 0.2, [[[0, 0.16], [1, 0], [1, 1]]]);
+    yaz(0.33, 0.53, [[[0, 0.24], [0, 0.12], [0.2, 0], [0.8, 0], [1, 0.12], [1, 0.34], [0.8, 0.48], [0.2, 0.6], [0, 0.76], [0, 1], [1, 1]]]);
+    yaz(0.665, 0.865, [[[1, 0.5], [0.2, 0.5], [0, 0.38], [0, 0.12], [0.2, 0], [0.8, 0], [1, 0.12], [1, 0.88], [0.8, 1], [0.2, 1], [0, 0.88], [0, 0.78]]]);
+    if (us) nose.push(hunTint(no.geo(), 0x1a1d20, 0.3));
+    else ornTrim(no.geo(), 0x1a1d20, 10, 'takimN', [nTop.x, nTop.y, nTop.z]);
   }
   // Altındaki yaprak: öne doğru yükselen kavisli sac
   const leafN: [number, number, number, number][] = [[4.535, -0.9, -0.14, 0.168], [4.43, -0.925, -0.125, 0.152], [4.33, -0.938, -0.108, 0.136], [4.22, -0.932, -0.09, 0.12]];
@@ -21726,7 +21779,7 @@ function streakBrd(solids: Geo[]): Geo[] {
     const { center: c, radius: r } = g.boundingSphere!;
     if (r < 0.1 && c.distanceTo(boru) < 0.04) return [];
     // Dümenin dibindeki kama süslü boyada kırmızı (paintTrim)
-    if (r < 0.34 && c.distanceTo(kama) < 0.02) paintTrims.set('f84fde-kizildis', new THREE.BufferGeometry().copy(g));
+    if (r < 0.34 && c.distanceTo(kama) < 0.02) paintTrims.set('f84fde-kizildis', [{ geo: new THREE.BufferGeometry().copy(g), color: 0xa52624, shine: 50, off: 0.003 }]);
     if (r < 1.1 && g.getAttribute('position').count === 936 && Math.abs(c.z + 1.11) < 0.1) return [streakTint(g, (p) => (Math.abs(p.x) < 1.457 ? 0x6b8478 : p.z > -0.609 - 0.6575 * (Math.abs(p.x) - 0.947) ? 0x8f8770 : 0x7c7266), 0.8)];
     return [g];
   });
@@ -26545,7 +26598,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
   if (kind === 'mig15' || kind === 'mig15ddr') return migGear(gearHeight(spec));
   if (kind === 'sabre40') return sabreGear(gearHeight(spec));
   // CL-13 Sabre Mk.6 ve F-86F
-  if (kind === 'cl13' || kind === 'sabre') return cl13Gear(gearHeight(spec));
+  if (kind === 'cl13' || kind === 'sabre') return cl13Gear(gearHeight(spec), kind === 'sabre');
   if (kind === 'f84') return thunderjetGear(gearHeight(spec));
   if (kind === 'p80') return shootingStarGear(gearHeight(spec));
   if (kind === 'me262' || kind === 'me262u4') return schwalbeGear(gearHeight(spec));

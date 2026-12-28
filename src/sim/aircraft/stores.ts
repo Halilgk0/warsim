@@ -395,7 +395,8 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     ],
   },
   f86f: {
-    maxLoad: 1600, hardpoints: [W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.3 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.55 })],
+    // Askılar ana bacağın dışında (CL-13'teki gibi): 0,3'te tank bacağın içinden geçiyordu
+    maxLoad: 1600, hardpoints: [W(500, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.4 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 240, ['bomb'], { at: 0.57 })],
     presets: [
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank450')] },
       { id: 'fb', name: '2 × 1000 lb', place: [P('w', 'lb1000')] },

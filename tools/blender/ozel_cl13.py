@@ -1085,22 +1085,25 @@ if ADIM == 'son':
         for ad_, KN in (('DR', [(-6.9, 0.30), (-6.9, 2.9), (-5.70, 2.9), (-5.70, 2.225), (-5.42, 2.205)] + egri([(-5.42, 2.12), (-5.25, 1.99), (-5.10, 1.89), (-4.99, 1.83), (-4.94, 1.74), (-4.92, 1.60), (-4.95, 1.40), (-4.97, 1.20), (-4.97, 1.02), (-4.93, 0.90), (-4.85, 0.78), (-4.73, 0.65), (-4.60, 0.55), (-4.50, 0.50), (-4.38, 0.45), (-4.31, 0.30)])),
                         ('DL', [(-6.9, 0.30), (-6.9, 2.9), (-5.71, 2.9), (-5.70, 2.225), (-5.33, 2.195)] + egri([(-5.28, 2.10), (-5.17, 1.96), (-5.10, 1.82), (-5.16, 1.66), (-5.30, 1.52), (-5.345, 1.40), (-5.33, 1.27), (-5.28, 1.10), (-5.25, 0.98), (-5.25, 0.85), (-5.29, 0.70), (-5.30, 0.55), (-5.31, 0.30)]))):
             a_ = Yuz(dik & (X * (1 if ad_ == 'DL' else -1) > 0) & (Z < -3.55), Z, Y, NX)
-            yes[a_.i] = yesil_(a_, [s6_f(KN)])
+            yes[a_.i] = yesil_(a_, [[(-7.2, 0.30), (-7.2, 3.2), (s6_kuy(-5.70, 2.225)[0], 3.2)] + s6_f(KN[3:])])
         # Alt yüzler açık gri: gövdede yanların dibinden, kanat ve yatay kuyrukta kenardan
         alt3 = np.where(dis | fren, np.clip((np.abs(TH) + 0.02 * (n_or - 0.5) - 0.722) / 0.014 + 0.5, 0, 1), np.where(kan | yat, np.clip(0.5 - (NY + 0.10 * (n_or - 0.5)) / 0.16, 0, 1), kapa * 1.0)).astype(np.float32)
         yes = yes * (1 - alt3)
         sol3 = 0.55 * b1 + 0.45 * (n_bu - 0.5) + 0.30 * (n_or - 0.5)  # güneşte solma: öbek öbek
         ak3 = fbm(Z * 1.1 + 3, X * 9 + 5 * YAN, Y * 9, 3).astype(np.float32) - 0.5  # uçuş yönünde ince izler
-        R3 = lin(0x868C8D) * (1 + 0.24 * sol3 + 0.10 * ak3)[:, None]
-        R3 = R3 * (1 - yes)[:, None] + (lin(0x545039) * (1 + 0.34 * sol3 + 0.14 * ak3)[:, None]) * yes[:, None]
-        R3 = R3 * (1 - alt3)[:, None] + (lin(0xA1A5A5) * (1 + 0.16 * sol3 + 0.10 * ak3)[:, None]) * alt3[:, None]
+        ko3 = (g_((0.7, 0.7, 5.5), 83, 3) - 0.5) * (dis | dik)  # gövdede çerçeve çerçeve dik solma kuşakları
+        R3 = lin(0x868C8D) * (1 + 0.30 * sol3 + 0.12 * ak3 + 0.42 * ko3)[:, None]
+        R3 = R3 * (1 - yes)[:, None] + (lin(0x534F36) * (1 + 0.36 * sol3 + 0.14 * ak3 + 0.30 * ko3)[:, None]) * yes[:, None]
+        R3 = R3 * (1 - alt3)[:, None] + (lin(0xA1A5A5) * (1 + 0.20 * sol3 + 0.10 * ak3 + 0.25 * ko3)[:, None]) * alt3[:, None]
         boyali(~ic_h * (1 - 0.55 * asinm), R3, 0.6)
         # Aşınma: dikey kuyruğun ve kanadın hücum kenarında pul pul açılmış boya, kanat dibinde basılan yerde altındaki metal
         on3 = np.where(dik & (Z < -3.55), s6_ara(Y, S6_KH) - Z, np.where(kan, np.interp(A, WR[:, 0], WR[:, 2]) - Z, 9)).astype(np.float32)
         pu3 = g_((13, 13, 13), 71, 4)
-        as3 = np.clip((pu3 - 0.50 - 0.55 * np.clip(on3 - 0.02, 0, 1) - 0.10 * kan) / 0.03, 0, 1) * (on3 < 0.30)
+        pu3 = 0.62 * pu3 + 0.38 * g_((46, 46, 46), 77, 3)
+        ye3 = np.where(dik, 0.05 * np.clip((Y - 1.05) / 0.3, 0, 1) - 0.02, -0.085)  # en çok dikey kuyruğun üst yarısında
+        as3 = np.clip((pu3 - 0.485 + ye3 - 1.15 * np.clip(on3 - 0.015, 0, 1)) / 0.05, 0, 1) * (on3 < 0.20)
         ba3 = kanU * (A < 1.40) * np.clip((A - 0.80) / 0.06, 0, 1) * np.clip((Z + 0.05) / 0.3, 0, 1) * np.clip((g_((9, 9, 7), 73, 4) + 0.12 * (n_bu - 0.5) - 0.53) / 0.04, 0, 1)
-        boya(np.clip(0.75 * as3, 0, 1), lin(0xAEB2B1) * (1 + 0.3 * b2)[:, None])
+        boya(np.clip(0.62 * as3, 0, 1), lin(0xAEB2B1) * (1 + 0.3 * b2)[:, None])
         boya(np.clip(0.62 * ba3, 0, 1), lin(0x868F98) * (1 + 0.4 * b2)[:, None])
         BOY = BOY * (1 - 0.55 * ba3 - 0.3 * as3)
 
@@ -1168,7 +1171,7 @@ if ADIM == 'son':
     KARA = np.maximum(dis * orta(kb_ - Y) * orta(2.929 - Z) * (Z < (4.72 if SUS else 5.05)), cam * orta(2.945 - Z)).astype(np.float32)
     KARA = KARA * (not US)
     if ORMAN:  # burnun üstü koyu kahve: öne doğru daralır, radoma iner
-        kb3 = s6_ara(Z, [(2.9, 0.250), (3.4, 0.246), (4.1, 0.243), (4.45, 0.225), (4.7, 0.185), (4.88, 0.13), (5.1, 0.11)])
+        kb3 = s6_ara(Z, [(2.9, 0.250), (3.4, 0.246), (4.1, 0.243), (4.45, 0.230), (4.7, 0.200), (4.88, 0.150), (4.96, 0.115), (5.1, 0.11)])
         KARA = np.maximum(dis * orta((np.abs(TH) - kb3) * 1.4 + 0.02 * (n_or - 0.5), 0.007) * orta(2.929 - Z), cam * orta(2.945 - Z)).astype(np.float32)
     boyali(KARA * (1 - 0.16 * asinm), lin(0x3C3935) * (1 + 0.3 * sol3)[:, None] if ORMAN else SIYAH, 0.9)
     # Kara dişler: üçü yanda (alttaki karnın altına döner), tepedeki ince üçgen ön cama uzanır
@@ -1208,6 +1211,11 @@ if ADIM == 'son':
     boya(icd * 1.0, lin(0x2B2926) * (1 + 0.3 * b2)[:, None])
     BOY[icd] = 0.7
     boya(icd * orta(der - 0.088, 0.004) * 1.0, lin(0xB5B2AA) * (1 + 0.2 * b2)[:, None])
+    if ORMAN:  # dudağın içi de boyalı; kenarında yer yer metale inen döküntü
+        boyali(icd * orta(der - 0.088, 0.004), lin(0x868C8D) * (1 - alt3)[:, None] + lin(0xA1A5A5) * alt3[:, None], 1.0)
+        du3 = np.clip((0.6 * g_((17, 17, 17), 87, 3) + 0.4 * g_((60, 60, 60), 88, 2) - 0.565 - 0.9 * np.abs(der - 0.03)) / 0.04, 0, 1) * (icd | dis & (Z > 4.6))
+        boya(0.6 * du3, lin(0xB3B0A4)[None])
+        BOY = BOY * (1 - 0.35 * du3)
     boyali(SUS * icd * orta(der - 0.072, 0.004), SARI, 0.9)
     # Üst dudakta koyu radom: önden görünüşte yuvarlak köşeli yarım ay, çevresi beyaz
     a_ = Yuz((gov & (Z > 4.55) & (Y > 0.1) & (NZ2 > -0.2)), X, Y)
@@ -1216,12 +1224,16 @@ if ADIM == 'son':
     r1_, r2_ = sifir(), sifir()
     r1_[a_.i[j]], r2_[a_.i[j]] = orta(sd - 0.024), orta(sd)
     boyali(SUS * r1_ * (1 - 0.3 * asinm), BEYAZ, 0.8)
+    if ORMAN:  # çevresinde ince ek yeri
+        r3_ = sifir()
+        r3_[a_.i[j]] = orta(np.abs(sd - 0.030) - 0.0015, 0.003)
+        boya(0.6 * r3_, lin(0x3A3632)[None])
     if US:  # alt kenarı uçuşta aşınmış: diş diş biter, altında metal kalır; çevresinde ince ek yeri
         r2_ = r2_ * np.clip((Y - 0.176 - 0.075 * np.clip(g_((52, 9, 9), 17, 3) - 0.42, 0, 0.4)) / 0.0035 + 0.5, 0, 1)
         r3_ = sifir()
         r3_[a_.i[j]] = orta(np.abs(sd - 0.036) - 0.0015, 0.003)
         boya(0.55 * r3_, lin(0x4A4844)[None])
-    boyali(r2_, lin(0x242322) if US else lin(0x2B2B2A), 1.4)
+    boyali(r2_, lin(0x242322) if US else lin(0x231F1D) if ORMAN else lin(0x2B2B2A), 1.4)
     # Arka gövdede kızıl halka: sırt dolgusunun üstünden ve karnın altından geçer, haçın altında kalır
     hz_ = np.where(dik, -2.365, s6_ara(Y, [(0.60, -2.372), (0.55, -2.405), (0.4, -2.398), (0.2, -2.392), (-0.27, -2.372), (-0.66, -2.34), (-0.80, -2.335)]))
     boyali((dis | dik) * orta(np.abs(Z - hz_) - 0.025) * ~HAC * (1 - 0.35 * asinm), KIZIL, 0.9)
@@ -1465,9 +1477,11 @@ if ADIM == 'son':
     K *= (1 + 0.13 * cx_)[:, None]
     # Dökülme: boyalı yerin kenarında ve perçinlerde altındaki metal görünür
     hx_ = g_((30, 30, 30), 5)
-    dok = boyl * (1 - oy_m) * (hx_ > (0.91 if ORMAN else 0.86) + 0.15 * (koyu_b > 0.4) - 0.07 * np.clip(cv * 1.4, 0, 1) - 0.05 * np.clip(ken, 0, 1)) * ~icd
-    boya(dok * 0.8, lin(0xA9A8A4) * (1 + 0.2 * b2)[:, None])
-    BOY = BOY * (1 - dok)
+    if ORMAN:  # küçük pullar: çizgilerin çevresinde seyrek, bazı kapak köşelerinde öbek
+        hx_ = 0.55 * hx_ + 0.45 * g_((95, 95, 95), 6, 2) + 0.16 * (g_((2.6, 2.6, 2.6), 89, 2) - 0.5)
+    dok = boyl * (1 - oy_m) * (hx_ > (0.79 if ORMAN else 0.86) + 0.15 * (koyu_b > 0.4) - (0.045 if ORMAN else 0.07) * np.clip(cv * 1.4, 0, 1) - 0.05 * np.clip(ken, 0, 1)) * ~icd
+    boya(dok * (0.44 if ORMAN else 0.8), lin(0xA9A8A4) * (1 + 0.2 * b2)[:, None])
+    BOY = BOY * (1 - dok * (0.6 if ORMAN else 1))
 
     # Parça aralarının iç yüzleri (kanat-flap, kanat-yarık, dikey kuyruk-dümen): koyuca donuk metal; kapkara olunca uzaktan kesik çizgi oluyor
     ARALIK = ((kan & ((np.isin(PI2, (2, 6)) & (NZ2 > 0.3)) | ((PI2 == 1) & (NZ2 < -0.5) & (Z > s6_te(A) + 0.12)) | (slat & (NZ2 < -0.3)) | ((np.abs(NX) > 0.6) & (A < 5.35))))
@@ -1520,6 +1534,8 @@ if ADIM == 'son':
     g1 = np.where(ark > 0.5, 0.56 + 0.14 * b1 + 0.14 * ince, g1)
     g1 = g1 * (1 - 0.42 * KIR1)
     bp_ = 0.46 + 0.16 * b1 + 0.12 * (n_or - 0.5) + 0.05 * (n_in - 0.5)
+    if ORMAN:  # yarı parlak örtme: görsellerde gövdenin üstünde ışık çizgisi belirgin
+        bp_ = bp_ + 0.12 * np.clip(boyl, 0, 1) * (dis | dik | cam) + 0.05 * (kan | yat)
     bp_ = np.where(koyu_b > 0.5, 0.36 + 0.12 * (n_or - 0.5) + 0.1 * b1, bp_)
     bp_ = np.where(oy_m > 0.5, 0.40 + 0.10 * b2, bp_)
     b0_ = np.clip(BOY, 0, 1)
