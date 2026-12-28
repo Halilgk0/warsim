@@ -1410,7 +1410,7 @@ if ADIM == 'son':
     acikb = yat | kan  # kanatta ve kuyrukta perçin başları açık renk, çukurları koyu
     boya(nk_ * np.clip(np.where(gvd, 0.34, np.where(dik, 0.36, 0.14)) * (0.55 + 0.8 * n_or), 0, 0.9) * np.clip(1 - koyu_b - ISR, 0, 1), KAH * 0.95)
     boya(nk_ * acikb * metal * np.where(yat, 0.80, 0.30) * np.clip((n_or - 0.30) / 0.2, 0, 1), lin(0xE4E3DE)[None])
-    boya(nk_ * np.where(dik | (dis & (Z > 3.5)), 0.07, 0.34) * (0.5 if ORMAN else 1) * koyu_b * (1 - oy_m) * (0.4 + np.clip((n_or - 0.34) / 0.2, 0, 1)), lin(0xBDBBB2)[None])
+    boya(nk_ * np.where(dik | (dis & (Z > 3.5)), 0.07, 0.34) * (0.3 if ORMAN else 1) * koyu_b * (1 - oy_m) * (0.4 + np.clip((n_or - 0.34) / 0.2, 0, 1)), lin(0xBDBBB2)[None])
     boya(nk_ * dum * metal * 0.75 * np.clip((n_or - 0.26) / 0.2, 0, 1), lin(0xB9B5A8)[None])
     # Kokpit eşiğindeki sık perçinler açık başlı
     esk_ = (dis | cam) & (Z > 0.5) & (Z < 2.93) & (Y > 0.50)
@@ -1479,8 +1479,10 @@ if ADIM == 'son':
     hx_ = g_((30, 30, 30), 5)
     if ORMAN:  # küçük pullar: çizgilerin çevresinde seyrek, bazı kapak köşelerinde öbek
         hx_ = 0.55 * hx_ + 0.45 * g_((95, 95, 95), 6, 2) + 0.16 * (g_((2.6, 2.6, 2.6), 89, 2) - 0.5)
-    dok = boyl * (1 - oy_m) * (hx_ > (0.79 if ORMAN else 0.86) + 0.15 * (koyu_b > 0.4) - (0.045 if ORMAN else 0.07) * np.clip(cv * 1.4, 0, 1) - 0.05 * np.clip(ken, 0, 1)) * ~icd
-    boya(dok * (0.44 if ORMAN else 0.8), lin(0xA9A8A4) * (1 + 0.2 * b2)[:, None])
+        # Ek yerleri baştan başa değil, birkaç yerde dökülür: boydan boya kesik çizgi uzaktan boyayı 'giydirilmiş' gösteriyordu
+        obek = np.clip((g_((1.9, 1.9, 1.9), 131, 2) - 0.54) / 0.08, 0, 1)
+    dok = boyl * (1 - oy_m) * (hx_ > (0.79 if ORMAN else 0.86) + 0.15 * (koyu_b > 0.4) - (0.05 * obek - 0.03 * (1 - obek) if ORMAN else 0.07) * np.clip(cv * 1.4, 0, 1) - 0.05 * np.clip(ken, 0, 1)) * ~icd
+    boya(dok * (0.44 if ORMAN else 0.8), lin(0x9C9B94 if ORMAN else 0xA9A8A4) * (1 + 0.2 * b2)[:, None])
     BOY = BOY * (1 - dok * (0.6 if ORMAN else 1))
 
     # Parça aralarının iç yüzleri (kanat-flap, kanat-yarık, dikey kuyruk-dümen): koyuca donuk metal; kapkara olunca uzaktan kesik çizgi oluyor

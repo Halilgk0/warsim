@@ -151,7 +151,7 @@ export class CustomizeBox {
         <div class="cz-title"><h2>${L('Özelleştirme', 'Customise')}</h2></div>
         <div class="cz-nats">${tabs}</div>
         <button class="close" data-cz="close" title="${L('Kapat (Esc)', 'Close (Esc)')}">✕</button>
-        <p class="cz-desc">${L('Her uçağa iki ya da üç görünüm; günlük mağazada her gün dördü çıkar. Kuşandığın görünüm oyunda kendi uçaklarında görünür.', 'Two or three looks for every aircraft; the daily shop offers four of them each day. The one you equip appears on your own aircraft in game.')}</p>
+        <p class="cz-desc">${L('Her uçağın kendi görünümleri var; günlük mağazada her gün dördü çıkar. Kuşandığın görünüm oyunda kendi uçaklarında görünür.', 'Every aircraft has its own looks; the daily shop offers four of them each day. The one you equip appears on your own aircraft in game.')}</p>
       </div>
       <div class="cz-body">
         <div class="cz-list"></div>
