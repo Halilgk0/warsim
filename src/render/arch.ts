@@ -230,6 +230,14 @@ const ARCH_SNOW = /* glsl */ `
         float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
         c = mix( c, lum * ( fir ? vec3( 0.62, 0.95, 0.66 ) : vec3( 1.0, 0.93, 0.8 ) ), fir ? 0.75 : 0.62 );
       }
+      // Çim örtülü toprak set ve sığınak: alnı ve dik eteği karsız, yaz yeşili kalıyordu (2026-12-28). Rüzgârın yapıştırdığı kar
+      // çoğunu örter, arasından solgun kuru ot görünür
+      bool sod = s == 12 && vPS.y > 0.45 && min( vPS.x, vPS.z ) >= 1.0 && vAP.y - vPL.y + vPS.y > 1.35;
+      float sodK = 0.0;
+      if ( sod ) {
+        c = mix( c, dot( c, vec3( 0.299, 0.587, 0.114 ) ) * vec3( 1.12, 1.0, 0.8 ), 0.85 );
+        sodK = snCut( d * 0.6 + n1 * 0.5 + n2 * 0.45 + n3 * 0.2, 0.27, 0.05 );
+      }
       if ( s >= 32 ) {
         // Kar parçasının kendisi (yığın, set, rüzgâr birikintisi, çatı karı): köşe rengi ton ve dipteki gölge (snowPile.ts);
         // yüzey arazideki karla aynı kabartmayla ışık alır (rüzgâr dalgaları, topaklar), renkte yalnız hafif ton
@@ -401,6 +409,7 @@ const ARCH_SNOW = /* glsl */ `
           sDirt = 0.12;
         } else if ( s == 12 || s == 20 ) {
           sk = snCut( d * 0.8 + big * 0.4 + n1 * 0.55 + n2 * 0.22 + n3 * 0.1, 0.3, 0.02 ) * smoothstep( 0.3, 0.6, wn.y );
+          sk = max( sk, sodK );
         } else if ( s == 30 ) {
           // Taç: üstü kalın karlı, yan dalları yeşil kalır; yakında öbek öbek keskin, uzakta yumuşak
           float cf = aFade( vAP.xz + vAP.y, 1.2 );
@@ -417,7 +426,10 @@ const ARCH_SNOW = /* glsl */ `
         }
       } else if ( side && s != 30 && s != 31 ) {
         float baseY = vAP.y - vPL.y;
-        if ( s == 12 && vPS.y > 0.5 && min( vPS.x, vPS.z ) < 1.0 ) {
+        if ( sod ) {
+          sk = sodK;
+          aBump += ( vec3( 0.0, 1.0, 0.0 ) - wn ) * sk * 0.45;
+        } else if ( s == 12 && vPS.y > 0.5 && min( vPS.x, vPS.z ) < 1.0 ) {
           // Çalı çit: kar üstünde kalın, kenarından 8–30 cm sarkar; sarkma yumuşak dalgalı (eskiden testere dişi gibi kırıktı)
           c = base * ( 1.0 + n2 * 0.4 + n3 * 0.2 );
           float lip = 0.16 + n2 * 0.32 + n3 * 0.1;
