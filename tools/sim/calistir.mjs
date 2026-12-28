@@ -25,4 +25,6 @@ const b = spawnSync(process.execPath, [join(ROOT, 'node_modules/esbuild/bin/esbu
 if (b.status !== 0) process.exit(b.status ?? 1);
 const r = spawnSync(process.execPath, [out, ...rest], { stdio: 'inherit', cwd: ROOT });
 rmSync(out, { force: true });
-process.exit(r.status ?? 0);
+// Süreç başlayamadıysa ya da öldürüldüyse sessizce başarılı sayılmasın
+if (r.status === null) console.error(`çalışmadı: ${r.error?.message ?? r.signal}`);
+process.exit(r.status ?? 1);

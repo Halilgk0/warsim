@@ -301,8 +301,11 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     - Kalkış ve inişte gövde (2026-12-26, kullanıcı: "sanki piste vakumlanmışlar ve birden çıkıyorlar gibi aniden açı değiştirip
       kalkıyorlar"): görünen burun, uçuş yolunun eğiminden ayrı tutulur (`ac.tiltDeg`; `ops.ts` `stepTilt`, yalnız görüntü). Kuyruk tekerlekli
       önce kuyruğunu kaldırır; burun S eğrisiyle birkaç saniyede kalkar (`takeoffStyle`: açı ve süre uçağa ve ağırlığa göre), uçak pistten
-      süzülerek ayrılır, takım ve flap sonra toplanır. İnişte burun yukarıda yaklaşır, teker koyunca burnunu tutup indirir. Ayrılış açısı
-      `flightModel.ts` `LIFTOFF_ANGLE`; kuyruk pistten en az ~1,5° uzak kalmalı: yeni uçakta `takim.mjs --kuyruk` ile ölç. Denetim
+      süzülerek ayrılır, takım ve flap sonra toplanır. İnişte burun yukarıda yaklaşır, teker koyunca burnunu tutup indirir. Tekerler
+      pistteyken burun yalnız `flightModel.ts` `wheelsOffAngle`'a kadar kalkar, `LIFTOFF_ANGLE`'a uçak 4 m yükselene dek ulaşır (2026-12-28,
+      kullanıcı: "burunlarını hemen kaldırıyorlar, motor çıkış yerleri yerin altına giriyor": F-100'de egzozla beton arası 17 → 44 cm, F-86'da
+      30 → 58; iniş düzleştirmesi de bununla sınırlı). Yeni burun tekerlekli uçakta `takim.mjs --kuyruk` ("42 cm payla") ve oyunun kendi
+      kalkışından `govde_acisi <uçaklar> seri=a.json` → `takim.mjs --pay a.json` ile ölç; alçak duran jet `WHEELS_OFF` tablosuna girer. Denetim
       `tools/sim/govde_acisi` (tek adımda en çok 0,3°): 29 türde burun en hızlı ~4°/sn; eskiden tek adımda 7° atlıyor, tekerler 0,6 m sıçrıyordu.
     - İniş `ops.ts`: her denemenin tarzı `LandingStyle` (yaklaşma uzunluğu, hız, teker koyma, fren), uçak kimliği ve deneme
       sayısından türer; ortak `Math.random` akışına dokunmaz. Pas geçen uçak (`missed`) sırasını bırakır, pistin yanından döner.

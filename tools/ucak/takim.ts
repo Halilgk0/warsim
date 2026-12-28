@@ -265,9 +265,9 @@ export function measure(k: Kind, detail: number): Row {
 
 /**
  * Kalkışta burun kalkarken kuyruk payı (derece): ana tekerlekler yerdeyken gövdenin (kapalı parçalar, dış yük hariç) ana tekerin
- * arkasındaki köşelerinden yere ilk değenin açısı; at: o köşe. Kuyruk tekerleklide kuyruk tekeri de (groundAngle'a yakın çıkar).
+ * arkasındaki köşelerinden yere (gap verilirse yerin o kadar metre üstüne) ilk değenin açısı; at: o köşe. Kuyruk tekerleklide kuyruk tekeri de (groundAngle'a yakın çıkar).
  */
-export function tailStrike(k: Kind, detail: number): { kind: string; ids: string[]; td: boolean; rest: number; strike: number; at: [number, number, number] } {
+export function tailStrike(k: Kind, detail: number, gap = 0): { kind: string; ids: string[]; td: boolean; rest: number; strike: number; at: [number, number, number] } {
   const m = buildAircraftModel(k.kind, { gear: true, detail });
   const P = parts(m);
   const rec = gearRecord(k.kind, detail);
@@ -283,7 +283,7 @@ export function tailStrike(k: Kind, detail: number): { kind: string; ids: string
       if (dz < 0.5) continue;
       // (dy·cosθ − dz·sinθ) + w.r − r = 0
       const R = Math.hypot(dy, dz);
-      const a = Math.atan2(dy, dz) + Math.asin(Math.max(-1, Math.min(1, (w.r - r) / R)));
+      const a = Math.atan2(dy, dz) + Math.asin(Math.max(-1, Math.min(1, (w.r - r - gap) / R)));
       if (a < best) {
         best = a;
         at[0] = x; at[1] = y; at[2] = z;
@@ -299,6 +299,55 @@ export function tailStrike(k: Kind, detail: number): { kind: string; ids: string
     }
   }
   return { kind: k.kind, ids: k.ids, td: k.td, rest: k.deg[0], strike: best / DEG, at };
+}
+
+/** Art yakıcılı uçakların lülesi: y, z, yarıçap (models.ts nozzles); alev ~9,6 yarıçap boyunda (nozzle.ts LOOKS). */
+const NOZZLES: Record<string, [number, number, number]> = { f100: [-0.008, -5.93, 0.488], f8u: [-0.4, -6.71, 0.5], f104: [0.43, -6.312, 0.49] };
+
+/** Kalkış ve iniş serisinden (tools/sim/govde_acisi seri=) ana tekerin arkasındaki gövdenin pistten en az yüksekliği (m); art yakıcılıda alevin ucu da. */
+export function tailClear(id: string, s: { up: [number, number, number][]; dn: [number, number, number][] }, detail: number): { id: string; up: number; upAng: number; upT: number; dn: number; dnAng: number; flame: number | null } | null {
+  const k = kinds().find((x) => x.ids.includes(id));
+  if (!k) return null;
+  const m = buildAircraftModel(k.kind, { gear: true, detail });
+  const rec = gearRecord(k.kind, detail);
+  const rl = roles(rec.wheels);
+  const mains = rec.wheels.filter((_, i) => rl[i] === 'main');
+  const rest = rec.wheels.filter((_, i) => rl[i] !== 'main');
+  const zm = Math.min(...mains.map((w) => w.z)) - 0.5;
+  // Boyun her 10 cm'sinde en alçak köşe yeter
+  const low = new Map<number, [number, number]>();
+  for (const x of parts(m).all) {
+    const q = x.geometry.getAttribute('position');
+    for (let i = 0; i < q.count; i++) {
+      const vx = q.getX(i), vy = q.getY(i), vz = q.getZ(i);
+      if (vz > zm || rest.some((w) => Math.abs(vx - w.x) < Math.max(w.w, 0.2) && Math.hypot(vy - w.y, vz - w.z) < w.r * 1.3)) continue;
+      const b = Math.round(vz * 10);
+      const o = low.get(b);
+      if (!o || vy < o[0]) low.set(b, [vy, vz]);
+    }
+  }
+  const pts = [...low.values()];
+  const min = (l: [number, number, number][]): [number, number, number] => {
+    let best: [number, number, number] = [Infinity, 0, 0];
+    for (const [t, deg, h] of l) {
+      const a = deg * DEG;
+      const c = Math.cos(a), sn = Math.sin(a);
+      const base = h + (groundLift(k.kind, a, detail) ?? 0);
+      for (const [y, z] of pts) {
+        const v = base + y * c + z * sn;
+        if (v < best[0]) best = [v, deg, t];
+      }
+    }
+    return best;
+  };
+  const u = min(s.up), d = min(s.dn);
+  let flame: number | null = null;
+  const n = NOZZLES[k.kind];
+  if (n) for (const [, deg, h] of s.up) {
+    const a = deg * DEG;
+    flame = Math.min(flame ?? Infinity, h + (groundLift(k.kind, a, detail) ?? 0) + (n[0] - n[2] * 0.5) * Math.cos(a) + (n[1] - n[2] * 9.6) * Math.sin(a));
+  }
+  return { id, up: u[0], upAng: u[1], upT: u[2], dn: d[0], dnAng: d[1], flame };
 }
 
 /** Bir noktanın dikeyindeki yüzeyler (hata ayıklama): model gövdesi ve eklemlerin boyalı parçaları. */
