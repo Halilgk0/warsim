@@ -1228,11 +1228,28 @@ if ADIM == 'son':
         r3_ = sifir()
         r3_[a_.i[j]] = orta(np.abs(sd - 0.030) - 0.0015, 0.003)
         boya(0.6 * r3_, lin(0x3A3632)[None])
-    if US:  # alt kenarı uçuşta aşınmış: diş diş biter, altında metal kalır; çevresinde ince ek yeri
-        r2_ = r2_ * np.clip((Y - 0.176 - 0.075 * np.clip(g_((52, 9, 9), 17, 3) - 0.42, 0, 0.4)) / 0.0035 + 0.5, 0, 1)
-        r3_ = sifir()
-        r3_[a_.i[j]] = orta(np.abs(sd - 0.036) - 0.0015, 0.003)
+    if US:  # yayı düzgün, alt kenarı dudakta düz biter; yalnız köşelerinde boya pul pul dökülmüş. Çevresinde perçinli ince çerçeve
+        pn_ = [(0.137 * math.cos(t_), 0.235 + 0.099 * math.sin(t_)) for t_ in np.linspace(0, math.pi, 33)]
+        pn_ += [(math.copysign(0.137 * abs(math.cos(t_)) ** 0.55, math.cos(t_)), 0.235 - 0.048 * abs(math.sin(t_)) ** 0.55) for t_ in np.linspace(math.pi, 2 * math.pi, 33)[1:-1]]
+        j, sd, _, _ = a_.sekil(('c', pn_))
+        U_, V_, S_ = a_.u[j], a_.v[j], a_.s[j]
+        # Alt kenar dudağın en öndeki köşe çizgisinde biter: doku parçalarının ek yeri de orada, kenar basamaklanmaz
+        DUDAK_X, DUDAK_Y = (0, 0.021, 0.0409, 0.0602, 0.0791, 0.0975, 0.1155, 0.1499), (0.2215, 0.2208, 0.2188, 0.2155, 0.2110, 0.2054, 0.1988, 0.1786)
+        ko_ = np.clip((np.abs(U_) - 0.05) / 0.04, 0, 1)
+        pul = np.clip(g_((70, 18, 18), 17, 3)[a_.i[j]] - 0.53, 0, 0.3) * 0.15 * ko_
+        dol = orta(sd, 0.0032) * np.clip((V_ - np.interp(np.abs(U_), DUDAK_X, DUDAK_Y) - pul) / 0.0016 + 0.5, 0, 1)
+        r2_, r3_, r4_ = sifir(), sifir(), sifir()
+        r2_[a_.i[j]] = dol
+        r3_[a_.i[j]] = orta(np.abs(sd - 0.027) - 0.0012, 0.0024)
+        # Perçinler: çerçevenin ortasında, eşit aralıkla
+        cv_ = np.array([(x_ * 1.095, 0.232 + (y_ - 0.232) * (1.15 if y_ > 0.232 else 1.27)) for x_, y_ in pn_ + pn_[:1]])
+        bo_ = np.r_[0, np.cumsum(np.hypot(*np.diff(cv_, axis=0).T))]
+        pc_ = np.full(len(j), 9.0, np.float32)
+        for q_ in np.arange(0, 26) / 26 * bo_[-1]:
+            pc_ = np.minimum(pc_, np.hypot(U_ - np.interp(q_, bo_, cv_[:, 0]), (V_ - np.interp(q_, bo_, cv_[:, 1])) * S_))
+        r4_[a_.i[j]] = orta(np.abs(pc_ - 0.0042) - 0.0006, 0.0016)
         boya(0.55 * r3_, lin(0x4A4844)[None])
+        boya(0.42 * r4_, lin(0x4A4844)[None])
     boyali(r2_, lin(0x242322) if US else lin(0x231F1D) if ORMAN else lin(0x2B2B2A), 1.4)
     # Arka gövdede kızıl halka: sırt dolgusunun üstünden ve karnın altından geçer, haçın altında kalır
     hz_ = np.where(dik, -2.365, s6_ara(Y, [(0.60, -2.372), (0.55, -2.405), (0.4, -2.398), (0.2, -2.392), (-0.27, -2.372), (-0.66, -2.34), (-0.80, -2.335)]))
