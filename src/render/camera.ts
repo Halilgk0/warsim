@@ -77,7 +77,19 @@ export class CameraRig {
       if (!(e.target instanceof HTMLInputElement)) this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.dropTouches();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.dropTouches();
+    });
+    // Ekranda parmak kalmadı: kalkışı bildirilmeyen de bırakılmış sayılır (parmak olayları pointer olaylarından sonra gelir)
+    for (const ev of ['touchend', 'touchcancel'] as const) {
+      window.addEventListener(ev, (e) => {
+        if (!e.touches.length && this.touches.size) this.dropTouches();
+      }, { passive: true });
+    }
   }
 
   /** Hedef noktasında 1 metrenin ekrandaki piksel karşılığı. */
@@ -272,10 +284,21 @@ export class CameraRig {
     return this.raycaster.ray.intersectPlane(this.plane, out) !== null;
   }
 
+  /** Bütün parmaklar bırakılmış sayılır (yarım kalan sürükleme, iki parmak hareketi ve uzun basış biter). */
+  private dropTouches(): void {
+    this.touches.clear();
+    this.pinch = null;
+    this.drag = null;
+    window.clearTimeout(this.pressTimer);
+  }
+
   private onDown = (e: PointerEvent): void => {
     const touch = e.pointerType === 'touch';
     this.lastTouch = touch;
     if (touch) {
+      // Birincil parmak ekrandaki tek parmaktır. Telefon bazen parmağın kalktığını bildirmiyor (uygulama değişimi, sistem hareketi,
+      // avuç); kalan kayıtla sonraki her tek dokunuş iki parmak sayılıp kamerayı savuruyordu (2026-12-28, oyuncu bildirimi #111)
+      if (e.isPrimary) this.dropTouches();
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.touches.size >= 2) {
         // İkinci parmak: kaydırma ve dokunuş biter, iki parmak hareketi başlar
@@ -339,8 +362,7 @@ export class CameraRig {
   }
 
   private onCancel = (e: PointerEvent): void => {
-    this.touches.delete(e.pointerId);
-    if (this.touches.size < 2) this.pinch = null;
+    if (this.touches.delete(e.pointerId)) this.pinch = this.pinchState();
     this.drag = null;
     window.clearTimeout(this.pressTimer);
   };
@@ -386,8 +408,9 @@ export class CameraRig {
     if (e.pointerType === 'touch') {
       this.touches.delete(e.pointerId);
       if (this.pinch) {
-        // İki parmak hareketinden sonra kalan parmak dokunuş ya da kaydırma sayılmaz
-        if (this.touches.size < 2) this.pinch = null;
+        // İki parmak hareketinden sonra kalan parmak dokunuş ya da kaydırma sayılmaz. Üç parmaktan biri kalkınca hareket kalan ikisinin
+        // yerinden sürer: eski çiftin uzaklığı ve açısı kalınca kamera sıçrıyordu
+        this.pinch = this.pinchState();
         this.drag = null;
         return;
       }

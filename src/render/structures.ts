@@ -19,7 +19,7 @@ import { FESTIVE_KINDS, doorWreaths, eaveLights, festiveSink, garlands, xmasTree
 import { winterOn } from '../ui/xmas';
 import { PALETTE } from './palette';
 import { mulberry32 } from '../core/math';
-import { ArchBatch, SURF, archMaterial, archView, cutList, cutParts, disposeOwned, setArchCut, setArchDamage, type Surf } from './arch';
+import { ArchBatch, SURF, archMaterial, archView, cutList, cutParts, disposeOwned, setArchCut, setArchDamage, setArchLit, type Surf } from './arch';
 import { GABLE } from './props';
 import { LAMP, LampSet } from './lamps';
 import { groundStructure } from './ground';
@@ -88,7 +88,6 @@ const TOOTH = (() => {
   return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.5, 0, -0.5);
 })();
 const RING = new THREE.RingGeometry(0.965, 1, 96).rotateX(-Math.PI / 2);
-const CRATER = new THREE.CylinderGeometry(1, 0.7, 1, 12).translate(0, -0.5, 0);
 const SANDBAG = new THREE.TorusGeometry(1, 0.22, 6, 20).rotateX(Math.PI / 2);
 /**
  * Toprak set (birim: 1 m yüksek, 1 m uzun, z boyunca): dışa doğru yatık yamaç, yuvarlak sırt, içe (araca) dik yüz; uçlar yuvarlanarak
@@ -2186,6 +2185,66 @@ function airfieldExtras(b: B, l: LampSet, winter = false): Bay[] {
   return bays;
 }
 
+/** Yıkılan üssün çukurları: pist boyunca, bağlantı yollarında ve apronda; yerler üssün kimliğinden (her çizimde aynı). */
+function ruinCraters(b: B, id: number): void {
+  const r = mulberry32(id * 131 + 7);
+  for (let i = 0; i < 16; i++) bombCrater(b, (r() - 0.5) * 46, 1.25, -RUNWAY_HALF + 90 + ((i + r() * 0.8) / 16) * (RUNWAY_HALF * 2 - 180), 6 + r() * 6, r);
+  for (let i = 0; i < 6; i++) bombCrater(b, -150 + (r() - 0.5) * 12, 1, -1000 + ((i + r() * 0.7) / 6) * 2000, 4.5 + r() * 3, r);
+  for (let i = 0; i < 9; i++) bombCrater(b, -215 - r() * 120, 0.9, -290 + ((i + r() * 0.6) / 9) * 580, 5 + r() * 6, r);
+}
+
+/** Çukurun halkaları içten dışa: yarıçap (çukurun katı), yükseklik (m), renk. Dibi ıslak koyu toprak, kabarık ağız açık, savrulan toprak kaplamaya karışır. */
+const CRATER_RINGS: readonly [number, number, number][] = [
+  [0.4, 0.16, 0x17130f], [0.74, 0.42, 0x2b231b], [1, 1.35, 0x7a664c], [1.28, 0.5, 0x655541], [1.75, 0.14, 0x4b443a],
+];
+/**
+ * Bomba çukuru (2026-12-28): koyu çukur, çevresinde kabarmış düzensiz toprak ağız, dışa savrulan toprak dilleri ve kırık beton parçaları.
+ * x, z: üs ekseninde yer; y: kaplamanın üst kotu; k: ağzın yarıçapı (m). ~190 üçgen (eski disk ve halka 290).
+ */
+function bombCrater(b: B, x: number, y: number, z: number, k: number, r: () => number): void {
+  const N = 14;
+  const pos: number[] = [0, 0.12, 0];
+  const col: number[] = [];
+  const c = new THREE.Color(0x100d0a);
+  col.push(c.r, c.g, c.b);
+  const lip = Array.from({ length: N }, () => 0.86 + r() * 0.28);
+  CRATER_RINGS.forEach(([q, h, color], j) => {
+    for (let i = 0; i < N; i++) {
+      const a = ((i + (j % 2) * 0.5) / N) * Math.PI * 2;
+      // Savrulan toprak: dış halka yer yer dil gibi uzar
+      const far = j === CRATER_RINGS.length - 1 ? 0.78 + r() * r() * 0.75 : 1;
+      const d = k * q * lip[i] * far;
+      pos.push(Math.cos(a) * d, j === 2 ? h * (0.7 + r() * 0.6) : h, Math.sin(a) * d);
+      c.setHex(color).multiplyScalar(0.88 + r() * 0.24);
+      col.push(c.r, c.g, c.b);
+    }
+  });
+  const idx: number[] = [];
+  const at = (j: number, i: number) => 1 + j * N + (i % N);
+  for (let i = 0; i < N; i++) idx.push(0, at(0, i + 1), at(0, i));
+  for (let j = 0; j + 1 < CRATER_RINGS.length; j++) {
+    for (let i = 0; i < N; i++) {
+      // Halkalar yarım adım kaymalı: üçgenler şaşırtmalı dizilir
+      if (j % 2) idx.push(at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j, i), at(j + 1, i + 1), at(j + 1, i));
+      else idx.push(at(j, i), at(j, i + 1), at(j + 1, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  // Yere yatan geniş parça gibi bölünmesin (arch.ts drape)
+  g.userData.draped = true;
+  b.push(g, null, SURF.earth, 0, x, y, z);
+  for (let i = 0; i < 5; i++) {
+    const a = r() * Math.PI * 2;
+    const d = k * (1.05 + r() * 0.7);
+    const w = 0.9 + r() * 1.7;
+    const slab = new THREE.BoxGeometry(w, 0.35, w * (0.6 + r() * 0.5)).rotateX((r() - 0.5) * 0.9).rotateZ((r() - 0.5) * 0.9);
+    b.push(slab, 0x9c978c, SURF.plain, r() * 3, x + Math.cos(a) * d, y + 0.45, z + Math.sin(a) * d);
+  }
+}
+
 /**
  * Hava üssünün ışıkları: pist kenarı (60 m'de bir), eşikte yeşil ve pist sonunda kırmızı sıra, yaklaşma orta hattı ve
  * çapraz barı, taksi yollarında mavi kenar lambaları, kule tepesinde yanıp sönen yeşil işaret, telsiz direği ve su
@@ -2721,6 +2780,8 @@ export class StructureView {
   private towerLevel = 0;
   private craterGroup = new THREE.Group();
   private craterCount = -1;
+  /** Çukurların malzemesi (ilk çukurda kurulur). */
+  private craterMat: THREE.MeshLambertMaterial | null = null;
   private parkedGroup = new THREE.Group();
   private parkedSets: ParkedSet[] = [];
   /** Yer personeli (erken erişim, Orta ve Yüksek kalite; groundCrew.ts): park eden ilk uçakların yanında. */
@@ -2791,6 +2852,7 @@ export class StructureView {
     if (this.scaffold) this.scaffold.geometry.dispose();
     this.scaffold = null;
     this.mat.dispose();
+    this.craterMat?.dispose();
   }
 
   constructor(readonly s: Structure) {
@@ -3581,7 +3643,8 @@ export class StructureView {
     }
     // Hasar: yanık ve kurum lekeleri; yıkılınca çöker
     const ratio = s.hp / s.maxHp;
-    if (Math.abs(ratio - this.ratio) > 1e-3) {
+    // Sıfıra iniş her zaman işlenir: canı binde birin altından biten yapı yıkılmış sayılıyor ama ayakta çiziliyordu (oyuncu bildirimi #116)
+    if (Math.abs(ratio - this.ratio) > 1e-3 || (ratio <= 0 && this.ratio > 0)) {
       this.ratio = ratio;
       setArchDamage(mt, 1 - ratio);
       if (ratio <= 0) {
@@ -3591,6 +3654,8 @@ export class StructureView {
         // yer personeli syncAirbase'de kalkar
         for (const o of this.decorParts) o.visible = false;
         for (const o of [this.modelCode, this.upgradeGroup, ...this.models.map((m) => m.group)]) if (o) o.scale.y = RUIN_Y;
+        setArchLit(mt, 0);
+        this.darken();
       }
     }
     if (s.aa) this.syncAA(s.aa, simDt);
@@ -3852,20 +3917,29 @@ export class StructureView {
     if (this.rangefinder && aa.mounts[0]) this.rangefinder.rotation.y = Math.PI / 2 - aa.mounts[0].yaw;
   }
 
+  /** Yıkıntıda ışık yanmaz: pist, kapı ve direk lambaları söner (yıkık üssün pist ışıkları gece yanmaya devam ediyordu). */
+  private darken(): void {
+    this.group.traverse((o) => {
+      if (o.userData.lamp) o.visible = false;
+    });
+  }
+
   private syncAirbase(): void {
     const ab = this.s.airbase!;
-    if (ab.craters.length !== this.craterCount) {
-      this.craterCount = ab.craters.length;
+    // Yıkık üs: pist, taksi yolu ve apron çukurlarla delik deşik (yalnız görünüş); az canlı üsle karışmasın
+    const dead = this.s.hp <= 0;
+    const craters = ab.craters.length + (dead ? 1000 : 0);
+    if (craters !== this.craterCount) {
+      this.craterCount = craters;
       this.cuts = null;
       disposeOwned(this.craterGroup);
       this.craterGroup.clear();
       // Bomba çukurları: içi koyu toprak, çevresinde fışkırmış toprak halkası
       const cb = new ArchBatch();
-      for (const c of ab.craters) {
-        A(cb, CRATER, 9, 1.6, 9, -c.v, 1.45, c.u, 0x4a3f33, SURF.earth);
-        A(cb, SANDBAG, 10, 1.2, 10, -c.v, 1.2, c.u, 0x7a6a52, SURF.earth);
-      }
-      cb.build(this.craterGroup, this.mat);
+      for (const c of ab.craters) bombCrater(cb, -c.v, 1.25, c.u, 8.5, mulberry32(Math.round(c.u * 7 + c.v * 131) >>> 0));
+      if (dead) ruinCraters(cb, this.s.id);
+      // Kendi malzemesi: yapının kurum lekesi (setArchDamage) çukuru da kaplayıp düz gri diske çeviriyordu; taze toprakta kar az
+      if (craters) cb.build(this.craterGroup, (this.craterMat ??= archMaterial(0.12)));
     }
     // Tesisler: bakım atölyesi, ek hangarlar, toprak siperler
     const usig = [...ab.upgrades].sort().join(',');
@@ -3900,6 +3974,8 @@ export class StructureView {
       if (this.winter) addSnow(ub, { ...this.snowOpt(this.upgradeBays), bodies: [] });
       ub.build(this.upgradeGroup, this.mat);
       ul.build(this.upgradeGroup);
+      // Yıkık üs kayıttan yüklenince tesisler lambalar söndükten sonra kuruluyor
+      if (dead) this.darken();
     }
     // Yerde bekleyen uçaklar (gerçek ölçekte): en yenisi önce, sığdığı ilk park yerine (hangar ağızları, T2 hangarlar,
     // çadır hangarlar, sığınaklar, siperler), kalanlar aprona

@@ -1648,6 +1648,11 @@ export class Planner {
     const m = (e.target as HTMLElement).closest<HTMLElement>('.pl-map');
     if (!m || !this.st || (e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
+    // Tek parmak: kalkışı bildirilmeyen eski parmak kalmasın (render/camera.ts onDown)
+    if (e.isPrimary) {
+      this.gest = null;
+      this.bendDrag = null;
+    }
     m.setPointerCapture?.(e.pointerId);
     // Düzenlemede tutamağa basılırsa onu sürükle (harita kaymaz)
     const st = this.st;

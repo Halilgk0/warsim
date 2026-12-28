@@ -20,6 +20,8 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
 | `inis_yon` | `[uçak,uçak] [adet] [yön sayısı] [km] [irtifa m]`: üsse her yönden dönen kollar; pas geçme (nedeniyle), kaza, inemeyen, son inişe dek süre |
 | `kalkis_boyu` | `[hepsi\|bombaci\|uçak,uçak] [yakıt oranı]`: her hazır yükle kalkış koşusu; tekerlerin kesildiği yerden pistin sonuna kalan yol (eksi: pisti aşmış) |
+| `inis_yer` | `[harita (anakara)] [uçak,uçak (p51d,p40e)] [km (200)] [tuz (0)] [dilim/adet (0/1)] [yakıt (0,4)]`: başlangıç yeri havuzundaki her yere üs kurar, dörtlü kol görevden döner; 25 dakikada inemeyen, kaza yapan uçak ve yeri. `YER=<no>` tek yer, `IZ=<sn>` o saniyeden sonra iz |
+| `yikinti` | Yıkık üs, fabrika ve belediyenin yıkıntısını kaldırma: havada, pistte ve iniş sırasında uçak varken; kayıt açılıp sürer, uçaklar öteki üsse iner |
 | `kalkis` | `[bombaci\|hepsi\|uçak,uçak] [yakıt oranı] [adet]`: varsayılan yükle kalkış; yerden kesildikten sonra 220 m ve 1.000 m'ye süre, havada en düşük hız / tutunma hızı, ilk 12 dk'da düşen. Yüklü bombardımanın tutunma hızında asılı kalıp yere inmesi bununla bulundu |
 | `govde_acisi` | `[uçak,uçak\|hepsi]`: kalkış ve inişte görünen gövde açısı; tek adımlık en büyük atlama (0,3° üstü `!`), en hızlı değişim (°/sn), tekerler kesilirken ve değerken burun, ilk 5 sn'deki en çok G. Uçağın pistten bir anda açı değiştirip kopması bununla ölçüldü |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |

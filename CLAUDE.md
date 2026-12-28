@@ -316,6 +316,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Düzleştirmede (`flare`) hız tutunma hızının %115'inin altına inince alçalma dikleşir (eğime +0,06'ya dek; 2026-12-06): kanat
         yükü düşük, yavaş uçak (Ki-43-I, tutunma ~100 km/sa) gazı kapalı sığ süzülüşte hızını yitirip pistin üstünde düşüyordu
         (32 inişte 6 → 1 kaza; Sıfır 2/24 → 0/32, Hurricane 1/24 → 0/32; bombardıman ve jet inişleri aynı).
+      - Tepenin yanındaki üs (2026-12-28, oyuncu bildirimi #117: P-40 ve P-51 tepenin çevresinde dönüp yakıtı bitene dek inemiyordu):
+        ilk yaklaşma noktasının arkasındaki tepe o noktadan yüksekse (`airbase.ts` `hillOver`) ya da bir uçak oraya 4 km'den yakınken
+        120 sn'de giremezse (`longFinal`, kayda yazılmaz) uçak pist ekseninde uzaktan düz gelir (`farFinal` uzunluğu, `ops.ts`
+        `longApproach`) ve bekleme katları tepenin üstüne kalkar. Üslerin %3–5'i; ötekilerde iniş aynı. Ölçüm `tools/sim/inis_yer`
+        (başlangıç yeri havuzunun tamamı): inemeyen 7 → 0, ağır uçaklarla 4 → 0. Küçük kanatlı jet (`wideTurn`, F-104A) yakın paternde
+        kalır, ancak kendisi 120 sn'de giremezse uzaktan gelir: uzaktaki dönüşte yüksekliğini tutamayıp yamaca giriyordu.
       - Bekleme çemberinin yarıçapı uçağın hızında 2,2 g ile uçulabilir olmalı (`ops.ts` hold: en az v²/(g·√(n²−1))·1,5). Stil yarıçapı (1,4–2,3 km)
         pervaneli içindi: Canberra, Ar 234 ve Il-28 çemberi tutamayıp alçalmak yerine 11 km'ye tırmanıyor, yakıtı bitene dek dönüyordu
         (2026-11-21, oyuncu bildirimi). Yüksekten dönen jet bombardıman kolu ve 4'lü iniş: eski 0/16'ya yakın, yeni 16/16 (scratchpad `kontrol/inis.ts`, `canberra.ts`).
@@ -476,8 +482,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         (`game.beginMove`, `world.checkMove` / `moveStructure`). Bedel kuruluşun beşte biri; durum aynen kalır. Taşırken R
         tam tur döner. Görünüm yer ya da yön değişince yeniden kurulur (`render/structures.ts` `placeKeyOf`).
     - Yıkım (2026-11-23, `world.demolishStructure`, panelde iki dokunuşla "Yık" / "Yıkıntıyı kaldır"): hava üssü, fabrika ve
-      belediye dışındaki kendi yapısı listeden çıkar, yeri boşalır; sağlamsa bedelin dörtte biri (inşaat ve sağlamlık oranıyla)
-      döner (`demolishRefund`). Kimlikle tutulan bağlar yapıyı bulamayınca bırakır; görünüm, halka ve etiketi `syncStructures` temizler.
+      belediye dışındaki kendi yapısı (bu üçü yalnız yıkıntıyken, 2026-12-28, #112) listeden çıkar, yeri boşalır; sağlamsa bedelin dörtte biri (inşaat ve sağlamlık oranıyla)
+      döner (`demolishRefund`). Yıkık üsten havadaki uçakların hangar kaydı en yakın öteki üsse geçer (`clearBase`; yoksa kayıtta
+      kaybolurlar), hangardakiler yıkıntıyla gider (düğme sayısını söyler). Deneme `tools/sim/yikinti`. Yıkılan üs çöker, ışıkları söner,
+      pisti çukurlarla dolar (`render/structures.ts` `ruinCraters`); ayaktaki yapı en az %1 yazar (`dom.ts` `hpPct`; #116). Kimlikle tutulan bağlar yapıyı bulamayınca bırakır; görünüm, halka ve etiketi `syncStructures` temizler.
       Yeni kurulan ya da taşınan yapının tabanına giren yıkıntılar kendiliğinden kalkar (2026-12-16, `world.clearRuinsUnder`,
       `structure.ts` `footprintsOverlap`): yıkıntıyı vuran kolun görev sonucu önce yazılır, ona giden düşman kolu yeni yapıyı hedef alır.
     - Fabrika teslim üssü (2026-11-20, `factory.ts` `deliverTo`, kayda yazılır): üretim penceresinde fabrika başına seçilir
@@ -883,7 +891,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `motorlar.mjs` (Node, Chromium, Firefox, WebKit) ve `dmath_dene`. Simülasyona yeni bir hesap eklenince ikisi koşturulur.
 - **`src/render/`: Three.js.**
   - `gameRenderer.ts`: sahne ve senkron.
-  - `camera.ts`: strateji kamerası; `director` kancası sinematik kayıt içindir. Takip kamerası uçağın o karede aldığı yol kadar onunla
+  - `camera.ts`: strateji kamerası (dokunuş: tarayıcı parmağın kalktığını her zaman bildirmez; ilk parmak basınca, ekranda parmak
+    kalmayınca ve sekme gizlenince eski parmaklar silinir, `dropTouches`; `turn.ts` ve `planner.ts` haritası da; 2026-12-28, oyuncu
+    bildirimi #111: tek dokunuş haritayı döndürüyordu); `director` kancası sinematik kayıt içindir. Takip kamerası uçağın o karede aldığı yol kadar onunla
     gider, kalan arayı kapatır (2026-12-25; önce yalnız arayı kapatıyordu, 320 m/sn'de 31 m, 4×'te 126 m geride kalıyordu).
   - `effects.ts`: iki ponpon katmanı var: ışıkla gölgelenen duman/ateş ve ışıktan etkilenmeyen parlama.
     Gerçekçi duman ve patlama (2026-11-21):

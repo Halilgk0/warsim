@@ -194,6 +194,9 @@ export class Airbase {
   private approachCache: { version: number; plan: ApproachPlan } | null = null;
   private holdCache: { version: number; floor: number } | null = null;
   private departureCache: { version: number; sign: 1 | -1 } | null = null;
+  private hemCache: { version: number; far: number; over: number } | null = null;
+  /** Yaklaşmaya giremeyen uçak oldu: bundan sonra herkes uzaktan düz gelir (farFinal). Kayda yazılmaz, gerekince yeniden öğrenilir. */
+  longFinal = false;
   private rendezvousCache: { version: number; pos: Vector3; floor: number } | null = null;
 
   constructor(readonly s: Structure) {}
@@ -395,6 +398,51 @@ export class Airbase {
     if (i >= 0) this.landingQueue.splice(i, 1);
     const j = this.approaching.indexOf(acId);
     if (j >= 0) this.approaching.splice(j, 1);
+  }
+
+  /**
+   * Yamaçların arasındaki üs (2026-12-28, oyuncu bildirimi #117: P-40 ve P-51 tepenin çevresinde yakıtı bitene dek dönüyordu): ilk
+   * yaklaşma noktasının gerisindeki yamaç, arazi payı yüzünden uçağı noktanın üstünde tutuyorsa iniş ekseninde uzaktan başlayan düz
+   * yaklaşmanın uzunluğu (m; süzülüş yolu ve dönüş alanı araziyi aşar), değilse 0.
+   */
+  farFinal(): number {
+    if (this.hemCache && this.hemCache.version === terrainEdits.version) return this.hemCache.far;
+    const p = this.approach();
+    const td = this.touchdownPoint();
+    const dx = this.dirX * p.sign;
+    const dz = this.dirZ * p.sign;
+    const elev = this.s.pos.y;
+    /** Eksende a m geride, v m yanda zemin kotu. */
+    const at = (a: number, v: number) => groundLevel(td.x - dx * a - dz * v, td.z - dz * a + dx * v);
+    let far = 0;
+    let top = -Infinity;
+    const iaf = elev + p.finalDist * p.glideTan;
+    for (let a = p.finalDist; a <= p.finalDist + 4000; a += 250) for (let v = -2000; v <= 2000; v += 250) top = Math.max(top, at(a, v));
+    if (top + 140 > iaf) {
+      let best = -Infinity;
+      /** Süzülüş yolunun şimdiye dek taranan en küçük payı. */
+      let path = Infinity;
+      for (let l = p.finalDist + 500; l <= 13000; l += 500) {
+        for (const a of [l - 250, l]) for (const v of [-250, 0, 250]) path = Math.min(path, elev + a * p.glideTan - at(a, v) - 90);
+        if (l < p.finalDist + 1500) continue;
+        let turn = Infinity;
+        for (let a = l; a <= l + 2400; a += 300) for (let v = -1200; v <= 1200; v += 300) turn = Math.min(turn, elev + l * p.glideTan - at(a, v) - 150);
+        const m = Math.min(path, turn);
+        if (m > best) {
+          best = m;
+          far = l;
+        }
+        if (m >= 0) break;
+      }
+    }
+    this.hemCache = { version: terrainEdits.version, far, over: top - iaf };
+    return far;
+  }
+
+  /** İlk yaklaşma noktasının gerisindeki en yüksek yamacın noktadan yüksekliği (m; negatif: altında). */
+  hillOver(): number {
+    this.farFinal();
+    return this.hemCache!.over;
   }
 
   /** Bekleme paterni: ilk yaklaşma noktasının ötesinde, iniş ekseninin yanında. */

@@ -58,6 +58,8 @@ export class Turntable {
     box.addEventListener('pointerdown', (e) => {
       this.onGrab?.();
       if (!this.enabled) return;
+      // Tek parmak: kalkışı bildirilmeyen eski parmak kalmasın (render/camera.ts onDown)
+      if (e.isPrimary) this.fingers.clear();
       box.setPointerCapture(e.pointerId);
       this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.spin = 0;
