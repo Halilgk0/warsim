@@ -1,6 +1,7 @@
 // Destekçi paketi penceresi (2026-11-21; çelik görünüm, ana menünün ve profilin üstünde açılır). Üç seviye yan yana
 // karşılaştırılır. Tek seferlik ve kalıcı (2026-12-02 ile 12-06 arasında aylık abonelikti; kullanıcı kararıyla geri döndü): seviye
-// hesabın tek seferlik ödemelerinin toplamından, birikir; üst seviyeye geçerken yalnız fark ödenir (shared.ts levelCost). Sunucu
+// hesabın tek seferlik ödemelerinin toplamından, birikir; üst seviyeye geçerken yalnız fark ödenir (shared.ts levelCost). Avro
+// ülkelerinde fiyat avro (supportCurrency). Sunucu
 // Polar'da ödeme oturumu açar, ödeme Polar'ın gömülü sayfasında oyunun üstünde yapılır (embed): kart alanları Polar'ın çerçevesinde
 // kalır, kart bilgisi oyuna ve sunucuya gelmez. Ödeme bitince Polar sunucuya bildirir (worker supportWebhook); pencere kapanır, hesap
 // yenilenir, seviye gelince teşekkür penceresi açılır (yeni sekmede ödenirse sekmeye dönünce). Rozetler sende olmadan gösterilmez:
@@ -10,7 +11,7 @@
 import type { Game } from '../game';
 import { L, LANG } from '../i18n';
 import { api, OLD_SITE } from '../net/api';
-import { EARLY_ACCESS_TIER, LEVEL_PRICES, SANDBOX_TIER, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice } from '../net/shared';
+import { EARLY_ACCESS_TIER, LEVEL_PRICES, SANDBOX_TIER, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice, type SupportCurrency } from '../net/shared';
 import { accountTier, currentAccount, isFounder, refreshSession, testerUntil } from '../persist';
 import { IN_PLAY_APP } from '../platform';
 import { EARLY } from '../edition';
@@ -54,12 +55,20 @@ function supportKey(): string {
   return `${accountTier(acc)}:${acc?.support ?? 0}`;
 }
 
-const dollars = (cents: number) => `${(cents / 100).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })} $`;
+/**
+ * Fiyatların para birimi (2026-12-28: avro ülkelerinde avro; shared.ts supportCurrency). Ülkeyi sunucu bilir: pencere açılınca bir kez
+ * sorulur. Cevap gelene dek fiyat simgesiz yazılır (rakamlar iki para biriminde aynı), bağlantı yoksa dolar.
+ */
+let currency: SupportCurrency | null = null;
+let asked = false;
+const SIGN = { usd: '$', eur: '€' } as const;
+
+const money = (cents: number) => `${(cents / 100).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}${currency ? ` ${SIGN[currency]}` : ''}`;
 
 /** Fiyat; test pilotu indirimi varsa tam fiyat üstü çizili, yanında ödenecek. */
 const priced = (cost: number, deal: boolean): string => {
   const pay = deal ? testerPrice(cost) : cost;
-  return pay < cost ? `<s>${dollars(cost)}</s> ${dollars(pay)}` : dollars(cost);
+  return pay < cost ? `<s>${money(cost)}</s> ${money(pay)}` : money(cost);
 };
 
 /** Kalan süre: "13 gün 4 saat"; clock: geri sayım ("13 gün 04:12:33"). */
@@ -122,6 +131,19 @@ export class SupportBox {
     // Arkadaki yazı alanı (komutan adı) odakta kalırsa Esc oraya gider, pencere kapanmaz
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.game.modals.openSupport();
+    this.askCurrency();
+  }
+
+  /** Para birimi sunucudan (sayfa başına bir kez; cevap gelmezse bu açılışta dolar, sonraki açılışta yeniden sorulur). */
+  private askCurrency(): void {
+    if (asked) return;
+    asked = true;
+    api<{ currency?: string }>('GET', '/support').then((r) => {
+      currency = r.currency === 'eur' ? 'eur' : 'usd';
+    }, () => {
+      asked = false;
+      currency ??= 'usd';
+    }).finally(() => this.game.modals.rerender('support'));
   }
 
   title(): string {
@@ -167,8 +189,10 @@ export class SupportBox {
       ${row(L('Basic sandbox mode: kendi kurallarınla maç', 'Basic sandbox mode: matches with your own rules'), (t) => (t >= SANDBOX_TIER ? yes : no))}
       ${row('Sandbox mode: Video Creator mode', (t) => (t >= 3 ? `<span class="sp-soon">${L('Yakında', 'Coming soon')}</span>` : no))}
     </tbody></table>`;
+    // Toplam yalnız dolarda yazılır: avro ülkesindeki oyuncu önceden dolarla ödemiş olabilir
+    const sum = currency === 'usd' ? L(` (toplam ${money(cents)})`, ` (total ${money(cents)})`) : '';
     const now = tier
-      ? `<p class="sp-total">${L(`Şu an <b>${tier}. seviye</b> sendesin (toplam ${dollars(cents)}). Üst seviyeye geçerken yalnız fark ödenir.`, `You are at <b>level ${tier}</b> (total ${dollars(cents)}). Moving up, you pay only the difference.`)}</p>`
+      ? `<p class="sp-total">${L(`Şu an <b>${tier}. seviye</b> sendesin${sum}. Üst seviyeye geçerken yalnız fark ödenir.`, `You are at <b>level ${tier}</b>${sum}. Moving up, you pay only the difference.`)}</p>`
       : `<p class="sp-total muted">${L('Tek seferlik ödeme, abonelik değil. Seviyeler birikir: sonra üst seviyeye geçerken yalnız fark ödenir.', 'A one-time payment, not a subscription. Levels add up: moving up later, you pay only the difference.')}</p>`;
     let action: string;
     const lv = this.level;
@@ -264,8 +288,10 @@ export class SupportBox {
     this.link = '';
     this.game.modals.rerender('support');
     try {
-      const r = await api<{ url: string }>('POST', '/support/checkout', { level: this.level, lang: LANG });
+      const r = await api<{ url: string; currency?: string }>('POST', '/support/checkout', { level: this.level, lang: LANG });
       if (!/^https:\/\//.test(r.url)) throw new Error(L('Ödeme sayfası açılamadı', 'Could not open the payment page'));
+      // Avro oturumu açılamadıysa ödeme sayfası dolarla açılır: arkadaki pencere de öyle yazsın
+      if (r.currency === 'usd' || r.currency === 'eur') currency = r.currency;
       this.pendingAt = Date.now();
       this.before = supportKey();
       this.beforeTier = accountTier();

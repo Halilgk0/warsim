@@ -60,7 +60,7 @@ export const POLL_SHOW_MS = 3 * 86_400_000;
 export type PollReply = { id: string; ends: number; total: number; mine: PollChoice | null; counts: number[] | null };
 
 /** Gizlilik Politikası ve KVKK metninin sürümü (yürürlük günü): metin değişince bu da değişir, hesapta saklanır. */
-export const LEGAL_VERSION = '2026-12-26';
+export const LEGAL_VERSION = '2026-12-28';
 
 /**
  * Kayıt yerleri (2026-11-10; 2026-11-21'de 4 → 3, 2026-11-25'te 3 → 2): hesap başına SAVE_SLOTS_BASE yer, destekçi paketiyle bir ya da iki fazla
@@ -104,6 +104,9 @@ export const TURTLE_PACKS = [
 ] as const;
 export type TurtlePackId = (typeof TURTLE_PACKS)[number]['id'];
 
+/** Avro kullanan ülkeler (kaplumbağa paketleri ve destekçi paketi orada avro). */
+export const EURO_COUNTRIES: readonly string[] = ['AT', 'BE', 'BG', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK'];
+
 /**
  * Paketlerin ülkeye göre fiyatı (2026-12-12, kullanıcı: oyunda görünen fiyat ödeme sayfasındakiyle aynı olmalı). Burada yazan ülkeler
  * vergisi içinde fiyat görür (Türkiye ₺, avro ülkeleri €, İngiltere £, avro dışı Avrupa $), öbürleri dolar. Ödeme sayfası da aynı
@@ -119,7 +122,7 @@ export const TURTLE_MARKETS: readonly TurtleMarket[] = [
   { currency: 'TRY', countries: ['TR'], cents: { t800: 14999, t1200: 19999, t1700: 24999, t3000: 39999 } },
   {
     currency: 'EUR',
-    countries: ['AT', 'BE', 'BG', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK'],
+    countries: EURO_COUNTRIES,
     cents: { t800: 319, t1200: 429, t1700: 529, t3000: 849 },
   },
   { currency: 'GBP', countries: ['GB'], cents: { t800: 269, t1200: 359, t1700: 449, t3000: 719 } },
@@ -171,6 +174,13 @@ export const validSlot = (s: unknown, n = SAVE_SLOTS_MAX): s is number => typeof
 export const SUPPORT_TIERS = [100, 700, 1000] as const;
 /** Seviyelerin fiyatı (sent; tek seferlik, toplam): 3, 7, 10 $ (2026-12-06 kullanıcı kararı). */
 export const LEVEL_PRICES = [300, 700, 1000] as const;
+/**
+ * Destekçi paketinin para birimi (2026-12-28, oyuncu isteği #115; kullanıcı kararı): avro kullanan ülkelerde avro, başka her yerde
+ * dolar. Rakamlar aynı (3, 7, 10 €) ve toplamda 1 € = 1 $ sayılır: dolarla başlayan avroyla yükseltebilir, kimsenin seviyesi değişmez.
+ * Ülkeyi sunucu bulur (worker countryOf); Polar'daki ürünün iki para biriminde de serbest fiyatı olmalı.
+ */
+export type SupportCurrency = 'usd' | 'eur';
+export const supportCurrency = (country: string): SupportCurrency => (EURO_COUNTRIES.includes(country) ? 'eur' : 'usd');
 /** Tek ödemenin en az ve en çok tutarı (sent; Polar'daki serbest fiyatlı ürünün sınırlarıyla uyumlu olmalı). */
 export const SUPPORT_MIN = 100;
 export const SUPPORT_MAX = 5000;

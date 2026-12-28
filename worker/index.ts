@@ -35,7 +35,7 @@
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
+import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, supportCurrency, type SupportCurrency, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
 import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
@@ -1834,10 +1834,10 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
   // listelenmiş olmalı
   const origin = req.headers.get('origin') ?? '';
   const embed = origin === new URL(site).origin || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : new URL(site).origin;
-  const r = await polar(env, 'POST', '/checkouts/', {
+  const open = (currency: SupportCurrency) => polar(env, 'POST', '/checkouts/', {
     products: [env.POLAR_PRODUCT_ID],
     amount,
-    currency: 'usd',
+    currency,
     metadata: { account: a.id, level, ...(credit > 0 ? { credit } : {}) },
     embed_origin: embed,
     success_url: `${site}/destek/?durum=tamam&l=${l}`,
@@ -1845,11 +1845,21 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
     // Vergi ve para birimi için alıcının ülkesi (Polar'ın önerisi: Worker'da CF-Connecting-IP)
     ...(ip !== 'yerel' ? { customer_ip_address: ip } : {}),
   });
-  if (r.status < 200 || r.status >= 300 || typeof r.out?.url !== 'string') {
-    console.error('polar checkout', r.status, JSON.stringify(r.out).slice(0, 500));
+  // Avro ülkelerinde avro (2026-12-28). Avro oturumu açılamazsa (ör. Polar'daki üründe avro fiyatı yok) aynı tutar dolarla denenir:
+  // oyuncu ödemesiz kalmasın. Gerçekten açılan para birimi pencereye döner
+  let currency = supportCurrency(countryOf(req, env));
+  let r = await open(currency);
+  const opened = () => r.status >= 200 && r.status < 300 && typeof r.out?.url === 'string';
+  if (!opened() && currency !== 'usd') {
+    console.error('polar checkout', currency, r.status, JSON.stringify(r.out).slice(0, 500));
+    currency = 'usd';
+    r = await open(currency);
+  }
+  if (!opened()) {
+    console.error('polar checkout', currency, r.status, JSON.stringify(r.out).slice(0, 500));
     return fail(502, 'support_failed');
   }
-  return json({ url: r.out.url, amount, credit });
+  return json({ url: r.out?.url, amount, credit, currency });
 }
 
 /**
@@ -2392,7 +2402,7 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
   }
   if (!accountId) return { ok: true, skip: 'account' };
   const currency = String(o.currency ?? '').toLowerCase();
-  if (currency !== 'usd') console.error('polar order currency', o.id, currency);
+  if (currency !== 'usd' && currency !== 'eur') console.error('polar order currency', o.id, currency);
   // Tutar oyuncunun ödediğinden (vergi dahil): Türkiye'de KDV fiyatın içinde, vergi öncesi tutar (net_amount) 1 $'lık ödemede
   // 0,83 $ kalıyordu. İade de vergisiyle birlikte düşülür. (Sütun adı net_cents eski.)
   const paid = o.total_amount !== undefined ? cents(o.total_amount) : cents(o.net_amount);
@@ -2410,15 +2420,15 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
        ON CONFLICT (id) DO UPDATE SET net_cents = excluded.net_cents, refunded_cents = MAX(refunded_cents, excluded.refunded_cents),
          status = excluded.status, updated = excluded.updated, credit_cents = excluded.credit_cents`,
     ).bind(o.id, accountId, paid, refunded, currency, status, now, now, subId, credit),
-    // Kurucu seviyesi yalnız tek seferlik siparişlerden, dolar üzerinden (oturum hep USD açılırdı): toplam tutar ve sayılan
+    // Kalıcı seviye yalnız tek seferlik siparişlerden: toplam tutar (dolar ve avro bire bir, shared.ts supportCurrency) ve sayılan
     // ödeme sayısı (iadesi tam yapılmamış ödemeler). İndirim payı ödemenin iade edilmeyen oranında sayılır
     env.DB.prepare(
       `UPDATE accounts SET
          support_cents = (SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)
              + CASE WHEN net_cents > 0 THEN credit_cents * MAX(0, net_cents - refunded_cents) / net_cents ELSE 0 END), 0) FROM support_orders
-           WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded', 'refunded')),
+           WHERE account_id = ?1 AND sub_id IS NULL AND currency IN ('usd', 'eur') AND status IN ('paid', 'partially_refunded', 'refunded')),
          support_count = (SELECT COUNT(*) FROM support_orders
-           WHERE account_id = ?1 AND sub_id IS NULL AND currency = 'usd' AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
+           WHERE account_id = ?1 AND sub_id IS NULL AND currency IN ('usd', 'eur') AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
        WHERE id = ?1`,
     ).bind(accountId),
   ]);
@@ -2705,7 +2715,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
       support: { tier: accountTier(a), founderCents: a.support_cents ?? 0, founderTier: a.support_tier ?? 0, peak: supportPeak(a), count: a.support_count ?? 0,
         subs: subs.results.map((r) => ({ id: r.id, level: r.level, status: r.status, started: iso(r.started), periodEnd: iso(r.period_end), until: iso(r.until), cancelAtEnd: !!r.cancel_at_end, ended: iso(r.ended), refunded: !!r.refunded })),
         orders: orders.results.map((o) => ({
-        id: o.id, monthly: !!o.sub_id, usd: o.net_cents / 100, refundedUsd: o.refunded_cents / 100, currency: o.currency, status: o.status,
+        id: o.id, monthly: !!o.sub_id, amount: o.net_cents / 100, refunded: o.refunded_cents / 100, currency: o.currency, status: o.status,
         paidAt: new Date(o.created).toISOString(), daysSince: Math.floor((Date.now() - o.created) / DAY_MS),
         playedSinceMin: o.play_sec_at === null ? null : Math.round(((stats?.play_sec ?? 0) - o.play_sec_at) / 60),
       })) },
@@ -2798,6 +2808,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/admin') return admin(req, env, url);
   // Polar'ın bildirimi yalnız ana sunucuya (erken erişim aynı veritabanını kullanır, sipariş iki kez yazılmasın)
   if (m === 'POST' && path === '/support/webhook') return isEarly(env) ? fail(404, 'not_found') : supportWebhook(req, env);
+  // Destekçi paketinin para birimi (oturum istemez): pencere fiyatları buna göre yazar, ödemede yine sunucu seçer
+  if (m === 'GET' && path === '/support') return isEarly(env) ? fail(404, 'not_found') : json({ currency: supportCurrency(countryOf(req, env)) });
   if (m === 'GET' && path === '/turtles') return isEarly(env) ? fail(404, 'not_found') : turtleSales(req, env);
   if (m === 'POST' && path === '/turtles/webhook') return isEarly(env) ? fail(404, 'not_found') : xsollaWebhook(req, env);
   if (m === 'GET' && path === '/leaderboard') return leaderboard(url, env, await authed(req, env));

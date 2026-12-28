@@ -1505,8 +1505,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     pencere, ana menü üst çubuğu ve Profil), sunucu Polar'da ödeme oturumu açar (`/api/support/checkout`; hesap numarası
     siparişin `metadata.account`'unda), ödeme oyunun üstünde Polar'ın gömülü sayfasında (satıcı Polar; kart bilgisi bize gelmez).
     Polar'ın imzalı bildirimi (`/api/support/webhook`, Standard Webhooks; `order.paid` / `order.refunded` / `order.updated`)
-    siparişi `support_orders`'a yazar (migration 0009), `accounts.support_cents` iadeler düşülerek yeniden hesaplanır; yalnız
-    USD sayılır. İade kuralı: ödemeden sonra 7 gün içinde ve toplam 2,5 saatten az oynandıysa; sipariş ilk yazılınca hesabın
+    siparişi `support_orders`'a yazar (migration 0009), `accounts.support_cents` iadeler düşülerek yeniden hesaplanır; USD ve
+    EUR bire bir sayılır, başka para birimi sayılmaz. İade kuralı: ödemeden sonra 7 gün içinde ve toplam 2,5 saatten az oynandıysa; sipariş ilk yazılınca hesabın
     toplam oynama süresi `play_sec_at`'e girer (migration 0010), `tools/admin.mjs` bilgi çıktısı `support.orders[].playedSinceMin`
     verir. Ödeme oyunun üstünde Polar'ın gömülü sayfasında (`support.ts` `embed`, iframe + `POLAR_CHECKOUT` mesajları; oturum
     `embed_origin` ile açılır, site Polar'da Settings → Embedding listesinde olmalı). Üç seviye (`shared.ts` `LEVEL_PRICES`):
@@ -1514,6 +1514,12 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `earlyAccess`); tek seferlik, toplamdan (2026-12-04 – 06 arası aylık 3 / 5 / 6 $ idi). Pencerede seviyeler yan yana karşılaştırılır (`support.ts`, `.sp-cmp`;
     "Sandbox mode: Video Creator mode" satırı yalnız 3. seviyede "Yakında": 2026-12-15 kullanıcı kararı, oyunda böyle bir mod henüz yok, koşullarda da
     böyle yazar). Polar'daki ürün açıklaması elle güncellenir.
+    - **Avro** (2026-12-28, oyuncu isteği #115, kullanıcı kararı): avro kullanan ülkelerde (`shared.ts` `EURO_COUNTRIES`, `supportCurrency`)
+      fiyatlar 3 / 7 / 10 €, başka her yerde (Türkiye dahil) dolar. 1 € = 1 $ sayılır (dolarla başlayan avroyla yükseltir). Ülkeyi sunucu bulur
+      (`countryOf`; yerelde `--var DEV_COUNTRY:DE`), pencere para birimini `GET /api/support`'tan öğrenir, cevap gelene dek fiyatı simgesiz
+      yazar. Avro oturumu açılamazsa aynı tutar dolarla açılır (`supportCheckout`). Polar'daki üründe iki para biriminin de serbest fiyatı
+      olmalı (1–50); ana para birimi dolar kalır. Fiyat değişirse Destekçi Paketi Koşulları da (`yasal/metin.ts`, `SUPPORT_DATE`).
+      Deneme: scratchpad `avro/sunucu_dene.mjs` (19 deneme, sahte Polar), `avro/arayuz.cjs`.
     - **Yine tek seferlik** (2026-12-06, kullanıcı kararı): 3 / 7 / 10 $, toplam ödeme seviyeyi belirler, yükseltmede fark ödenir
       (`shared.ts` `LEVEL_PRICES`, `levelCost`; worker `supportCheckout` serbest fiyatlı tek ürün `POLAR_PRODUCT_ID`, `amount`). Kalıcı seviye
       `support_cents`'ten; `support_tier` sütunu artık yalnız kurucu rozeti (`FOUNDER_UNTIL`'den önceki tek seferlik siparişler; istemcide
