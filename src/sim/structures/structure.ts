@@ -23,7 +23,10 @@ export type StructureCategory = 'military' | 'city' | 'economy';
  * madenin damarı, bataryanın yuvaları ve üssün pisti yerine bağlı olduğu için onlar taşınmaz.
  */
 export const MOVABLE_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['firestation', 'smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'park']);
-/** Oyuncunun yıkamayacağı yapılar (2026-11-23): hava üssü, fabrika ve kasabanın kökü belediye. Ötekiler yıkılıp kaldırılır. */
+/**
+ * Oyuncunun yıkamayacağı yapılar (2026-11-23): hava üssü, fabrika ve kasabanın kökü belediye. Ötekiler yıkılıp kaldırılır; bunların da
+ * yıkıntısı kaldırılabilir (2026-12-28, oyuncu bildirimi #112).
+ */
 export const KEEP_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['airbase', 'factory', 'townhall']);
 export const ROAD_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>(['smallhouse', 'midhouse', 'house', 'apartment', 'cornershop', 'store', 'firestation']);
 

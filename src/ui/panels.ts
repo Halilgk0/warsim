@@ -15,7 +15,7 @@ import { aircraftThumb } from '../render/thumbs';
 import { BASE_UPGRADE_COST, SHOP_CAP, STRUCTURE_COST, fmtMoney, richnessName, richnessTier } from '../sim/economy';
 import { skillName } from './hud';
 import { settings, saveSettings } from './settings';
-import { $, bar, esc, fmtDur, hpColor, jobDur, nf, pct } from './dom';
+import { $, bar, esc, fmtDur, hpColor, hpPct, jobDur, nf, pct } from './dom';
 import { pressedIn } from './press';
 import { structDesc } from './structText';
 import { L, LOCALE, count, lower } from '../i18n';
@@ -263,7 +263,7 @@ export class LeftPanel {
   }
 
   private head(s: Structure): string {
-    const st = s.destroyed ? `<span class="bad">${L('yıkık', 'destroyed')}</span>` : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : L(`sağlam ${pct(s.hp / s.maxHp)}`, `${pct(s.hp / s.maxHp)} intact`);
+    const st = s.destroyed ? `<span class="bad">${L('yıkık', 'destroyed')}</span>` : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : L(`sağlam ${hpPct(s)}`, `${hpPct(s)} intact`);
     // Çok oyunculu: sahibi oyundan ayrıldı, o dönene dek hasar almaz
     const left = !s.destroyed && this.game.world.teams[s.team]?.shield ? this.game.session?.shieldLeft(s.team) ?? -1 : null;
     const hrs = (ms: number) => ms >= 3600000 ? L(`${Math.ceil(ms / 3600000)} sa`, `${Math.ceil(ms / 3600000)} h`)
@@ -286,14 +286,16 @@ export class LeftPanel {
       ${this.demolishRow(s)}`;
   }
 
-  /** Yık / kaldır (hava üssü, fabrika ve belediye hariç): ilk dokunuş sorar, ikincisi yıkar; sağlam binada bedelin bir kısmı döner. */
+  /** Yık / kaldır (hava üssü, fabrika ve belediye yalnız yıkıntıyken): ilk dokunuş sorar, ikincisi yıkar; sağlam binada bedelin bir kısmı döner. */
   private demolishRow(s: Structure): string {
-    if (s.team !== this.game.playerTeam || KEEP_KINDS.has(s.kind)) return '';
+    if (s.team !== this.game.playerTeam || (KEEP_KINDS.has(s.kind) && !s.destroyed)) return '';
     const back = this.game.world.demolishRefund(s);
+    // Yıkık üssün hangarında kalan uçaklar yıkıntıyla gider: baştan söylenir
+    const gone = s.destroyed ? this.game.world.ruinLosses(s) : 0;
     const ask = this.demolishAsk?.id === s.id;
     const label = s.destroyed ? L('Yıkıntıyı kaldır', 'Clear the ruins') : L('Yık', 'Demolish');
     const money = back > 0 ? ` · +${fmtMoney(back)}` : '';
-    return `<button class="wide ${ask ? 'danger' : ''}" data-act="demolish" title="${L('Yapıyı kaldırır, yeri boşalır. Geri alınamaz.', 'Removes the structure and frees its spot. Cannot be undone.')}">${ask ? L('Emin misin? Yeniden dokun', 'Sure? Tap again') : `✕ ${label}${money}`}</button>`;
+    return `<button class="wide ${ask ? 'danger' : ''}" data-act="demolish" title="${L('Yapıyı kaldırır, yeri boşalır. Geri alınamaz.', 'Removes the structure and frees its spot. Cannot be undone.')}">${ask ? (gone ? L(`Hangardaki ${gone} uçak da gider. Yeniden dokun`, `${count(gone, 'aircraft', 'aircraft')} in the hangar will be lost too. Tap again`) : L('Emin misin? Yeniden dokun', 'Sure? Tap again')) : `✕ ${label}${money}`}</button>`;
   }
 
   /** Kendi hasarlı yapımız: onarım düğmesi ya da sürüp giden onarımın durumu. */
@@ -350,7 +352,7 @@ export class LeftPanel {
     const cityPop = city.filter((s) => s.active).reduce((a, s) => a + (s.def.population ?? 0), 0);
     const cityBuilding = city.filter((s) => s.build < 1 && !s.destroyed).length;
     const otherRows = others.map((s) => {
-      let sub = s.destroyed ? L('yıkık', 'destroyed') : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : pct(s.hp / s.maxHp);
+      let sub = s.destroyed ? L('yıkık', 'destroyed') : s.build < 1 ? `${L('inşaat', 'building')} ${pct(s.build)}` : hpPct(s);
       if (s.aa && s.active) sub += ` · ${s.aa.mounts.map((m) => AA_WEAPONS[m.weapon].short).join(', ')}${s.aa.job ? ` · <i>${L('yükseltiliyor', 'upgrading')}</i>` : ''}`;
       if (s.factory && s.active) sub += s.factory.queue.length ? ` · ${L('üretimde', 'building')} ${esc(SPECS[s.factory.queue[0].specId].abbr)}` : ` · ${L('boşta', 'idle')}`;
       if (s.radar && s.active) sub += ` · ${L(`${s.radar.lastCount} temas`, count(s.radar.lastCount, 'contact'))}`;
@@ -361,7 +363,7 @@ export class LeftPanel {
     // Elenen tarafların yıkıntıları listelenmez
     const enemy = w.structures.filter((s) => s.team !== me && !w.teams[s.team]?.eliminated);
     const enemyRows = enemy.map((s) =>
-      `<button class="row-btn enemy" data-act="sel-struct" data-id="${s.id}"><span>${KIND_ICON[s.kind]} ${esc(s.name)}</span><small>${s.destroyed ? L('yıkık', 'destroyed') : pct(s.hp / s.maxHp)}</small></button>`,
+      `<button class="row-btn enemy" data-act="sel-struct" data-id="${s.id}"><span>${KIND_ICON[s.kind]} ${esc(s.name)}</span><small>${s.destroyed ? L('yıkık', 'destroyed') : hpPct(s)}</small></button>`,
     ).join('');
 
     const tm = w.teams[me];
@@ -394,7 +396,16 @@ export class LeftPanel {
 
   // ------------------------------------------------------------------ hava üssü
 
+  /** Yıkık üs ve fabrika: yalnız başlık, ne yapılacağı ve kaldırma düğmesi (hangar, tesis ve alarm satırları artık işe yaramaz). */
+  private ruin(s: Structure): string {
+    const why = s.airbase
+      ? L('Üs yıkıldı ve onarılamaz. Yıkıntıyı kaldırıp yerine yeni üs kurabilirsin.', 'This base is destroyed and cannot be repaired. Clear the ruins to build a new base here.')
+      : L('Fabrika yıkıldı ve onarılamaz. Yıkıntıyı kaldırıp yerine yenisini kurabilirsin.', 'This factory is destroyed and cannot be repaired. Clear the ruins to build a new one here.');
+    return `${this.head(s)}<p class="muted ruin-why">${why}</p>`;
+  }
+
   private airbase(s: Structure): string {
+    if (s.destroyed) return this.ruin(s);
     const ab = s.airbase!;
     const w = this.game.world;
     const t = w.time;
@@ -565,6 +576,7 @@ export class LeftPanel {
   // ------------------------------------------------------------------ fabrika
 
   private factory(s: Structure): string {
+    if (s.destroyed) return this.ruin(s);
     const f = s.factory!;
     const w = this.game.world;
     const target = f.target(w, s);

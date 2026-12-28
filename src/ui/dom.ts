@@ -29,6 +29,9 @@ export function fmtTime(t: number): string {
 export const nf = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 export const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
+/** Yapının sağlamlığı: ayaktayken en az %1 (binde birkaçı kalan üs "%0" yazıp yıkılmış sanılmasın). */
+export const hpPct = (s: { hp: number; maxHp: number }): string => pct(s.hp > 0 ? Math.max(0.01, s.hp / s.maxHp) : 0);
+
 /** Oran → yüzde: Türkçede "%40", İngilizcede "40%". */
 export function pct(f: number): string {
   const n = Math.round(f * 100);

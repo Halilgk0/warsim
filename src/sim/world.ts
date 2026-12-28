@@ -1522,20 +1522,50 @@ export class World implements SimCtx {
   }
 
   canDemolish(s: Structure): boolean {
-    return !KEEP_KINDS.has(s.kind) && this.structures.includes(s);
+    return (s.destroyed || !KEEP_KINDS.has(s.kind)) && this.structures.includes(s);
+  }
+
+  /** Yıkıntıyla birlikte gidecek uçaklar: yıkık üssün hangarında ve kalkış sırasında kalanlar (havadakiler başka üsse iner). */
+  ruinLosses(s: Structure): number {
+    return s.airbase ? s.airbase.inventory.filter((a) => a.status !== 'airborne').length + s.airbase.takeoffQueue.length : 0;
   }
 
   /**
-   * Yapıyı yık ve kaldır (2026-11-23; hava üssü, fabrika ve belediye hariç): listeden çıkar, yeri boşalır (arazi düz
+   * Kaldırılan yıkık üsten geriye kalanlar: havadaki uçakların hangar kaydı en yakın öteki üsse geçer (kayıt havadaki uçağı üssünün
+   * hangarından yazıyor: üs gidince uçaklar kayıtta kayboluyordu); kalkış sırasında bekleyenlerin ayrılmış mürettebatı boşa çıkar.
+   */
+  private clearBase(s: Structure): void {
+    const ab = s.airbase;
+    if (!ab) return;
+    const p = this.teams[s.team]?.personnel;
+    for (const r of ab.takeoffQueue) if (p && r.crew) p.reserved = Math.max(0, p.reserved - r.crew);
+    ab.takeoffQueue.length = 0;
+    for (const af of [...ab.inventory]) {
+      const ac = af.aircraftId !== null ? this.aircraftById(af.aircraftId) : undefined;
+      if (af.status !== 'airborne' || !ac) continue;
+      const to = this.nearestAirbase(s.team, ac.pos, (b) => b !== ab && b.usable) ?? this.nearestAirbase(s.team, ac.pos, (b) => b !== ab && !b.s.destroyed);
+      if (!to) continue;
+      ab.removeAirframe(af);
+      to.inventory.push(af);
+      ac.homeBaseId = to.s.id;
+    }
+  }
+
+  /**
+   * Yapıyı yık ve kaldır (2026-11-23; hava üssü, fabrika ve belediye yalnız yıkıntıyken): listeden çıkar, yeri boşalır (arazi düz
    * kalır). Kimlikle tutulan bağlar (görev hedefi, itfaiye ekibi) yapıyı bulamayınca kendiliğinden bırakır; ev kapasitesi
    * ve kadro her adımda yapılardan sayılır.
    */
   demolishStructure(s: Structure): boolean {
     if (!this.canDemolish(s)) return false;
     const back = this.demolishRefund(s);
+    const ruin = s.destroyed;
+    // Yıkıntıyı vuran kolun sonucu önce yazılır: yapı listeden çıkınca "imha edildi" diyemiyordu
+    if (ruin) for (const fl of this.flights) if (fl.plan.targetStructureId === s.id && fl.stats.targetDamage > 0) this.finishMission(fl);
+    if (ruin) this.clearBase(s);
     this.structures.splice(this.structures.indexOf(s), 1);
     if (back > 0) this.earn(s.team, back, `${L('Yıkım', 'Demolition')}: ${s.def.name}`, 'refund');
-    this.log(L(`${s.name} yıkıldı`, `${s.name} demolished`), s.team, 'build');
+    this.log(ruin ? L(`${s.name}: yıkıntı kaldırıldı`, `${s.name}: ruins cleared`) : L(`${s.name} yıkıldı`, `${s.name} demolished`), s.team, 'build');
     return true;
   }
 
@@ -1553,6 +1583,7 @@ export class World implements SimCtx {
         if (fl.stats.targetDamage > 0) this.finishMission(fl);
         if (fl.team !== s.team) fl.plan.targetStructureId = s.id;
       }
+      this.clearBase(o);
       this.structures.splice(i, 1);
     }
   }
@@ -3083,7 +3114,9 @@ export class World implements SimCtx {
     const last = this.hitLogTimes.get(s.id) ?? -1e9;
     if (this.time - last > 6) {
       this.hitLogTimes.set(s.id, this.time);
-      this.log(L(`${s.name} vuruldu (%${Math.round((s.hp / s.maxHp) * 100)} sağlam)`, `${s.name} hit (${Math.round((s.hp / s.maxHp) * 100)}% intact)`), team, 'strike');
+      // Ayaktaki yapı en az %1 yazar: binde birkaçı kalan üs "%0" görünüyor, yıkıldı sanılıyordu (2026-12-28, oyuncu bildirimi #116)
+      const left = Math.max(1, Math.round((s.hp / s.maxHp) * 100));
+      this.log(L(`${s.name} vuruldu (%${left} sağlam)`, `${s.name} hit (${left}% intact)`), team, 'strike');
     }
   }
 

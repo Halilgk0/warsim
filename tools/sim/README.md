@@ -18,6 +18,8 @@ Determinizm denemeleri (çok oyunculu kilit adım: aynı tohum ve komutlarla her
 | `jet_donus` | Jet bombardıman kolunun hedefe gidişi, bombalaması, dönüşü ve inişi (dakikada bir durum). Canberra hatası bununla bulundu |
 | `inis` | Hasarlı ve kalabalık iniş: `inis <uçak> <adet> <yok\|motor\|kanat\|kumanda\|hepsi\|yara> <koşu> [düşman]` |
 | `inis_pas` | Zorla pas geçirilen uçakların yeniden inişi |
+| `inis_yer` | `[harita (anakara)] [uçak,uçak (p51d,p40e)] [km (200)] [tuz (0)] [dilim/adet (0/1)] [yakıt (0,4)]`: başlangıç yeri havuzundaki her yere üs kurar, dörtlü kol görevden döner; 25 dakikada inemeyen, kaza yapan uçak ve yeri. `YER=<no>` tek yer, `IZ=<sn>` o saniyeden sonra iz |
+| `yikinti` | Yıkık üs, fabrika ve belediyenin yıkıntısını kaldırma: havada, pistte ve iniş sırasında uçak varken; kayıt açılıp sürer, uçaklar öteki üsse iner |
 | `kalkis` | `[bombaci\|hepsi\|uçak,uçak] [yakıt oranı] [adet]`: varsayılan yükle kalkış; yerden kesildikten sonra 220 m ve 1.000 m'ye süre, havada en düşük hız / tutunma hızı, ilk 12 dk'da düşen. Yüklü bombardımanın tutunma hızında asılı kalıp yere inmesi bununla bulundu |
 | `hazir_yuk` | Hazır yükler askı sınırlarına ve azami yüke uyuyor mu (yeni uçak ya da yük eklenince; hata varsa çıkış 1) |
 | `onleme_donus` | Önlemeden sonra kol: evre değişimleri, dönüş nedenleri, koldan tek başına ayrılan (yakıtı azalan) uçaklar, 3 dk devriye |

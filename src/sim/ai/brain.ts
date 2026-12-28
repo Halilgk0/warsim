@@ -136,6 +136,7 @@ export class Brain {
     ops.queue = 99;
     ops.requestTimer = 0;
     ops.goArounds = 0;
+    ops.iafTime = 0;
     ops.style = null;
   }
 

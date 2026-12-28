@@ -304,8 +304,8 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
     },
     w_power_turret: {
       name: L('Sperry ve Martin elektrikli taretleri', 'Sperry and Martin electric turrets'),
-      desc: L('B-17’nin Sperry top ve sırt taretleri, B-25’in Martin tareti, B-29’un uzaktan kumandalı General Electric taretleri: nişancı hedefi çok daha iyi izler.',
-        'The B-17’s Sperry ball and top turrets, the B-25’s Martin turret and the B-29’s remotely controlled General Electric turrets: the gunner tracks the target far better.'),
+      desc: L('B-17’nin Sperry küre ve sırt taretleri, A-20G’nin Martin tareti, B-25’in Bendix tareti, B-29’un uzaktan kumandalı General Electric taretleri: nişancı hedefi çok daha iyi izler.',
+        'The B-17’s Sperry ball and top turrets, the A-20G’s Martin turret, the B-25’s Bendix turret and the B-29’s remotely controlled General Electric turrets: the gunner tracks the target far better.'),
     },
     n_reflector: {
       name: L('N-3B ve Mk 8 refleks nişangâhları', 'N-3B and Mk 8 reflector sights'),

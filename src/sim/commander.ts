@@ -3,7 +3,7 @@
 import type { World } from './world';
 import type { Airbase } from './structures/airbase';
 import type { Aircraft } from './aircraft/aircraft';
-import { STRUCTURE_DEFS, type Structure } from './structures/structure';
+import { KEEP_KINDS, STRUCTURE_DEFS, type Structure } from './structures/structure';
 import { SPECS, SPEC_LIST, type AircraftSpec, type Role } from './aircraft/specs';
 import { defaultPlan, type MissionPlan } from './ai/missions';
 import type { LaunchGroup } from './world';
@@ -1081,7 +1081,7 @@ export class Commander {
     let cleared = 0;
     for (const s of [...world.structures]) {
       if (cleared >= 3) break;
-      if (s.team !== this.team || !s.destroyed || s.def.category !== 'city' || world.time - s.lastHit < 300) continue;
+      if (s.team !== this.team || !s.destroyed || s.def.category !== 'city' || KEEP_KINDS.has(s.kind) || world.time - s.lastHit < 300) continue;
       if (world.demolishStructure(s)) cleared++;
     }
     this.peakHousing = Math.max(this.peakHousing, p.capacity);

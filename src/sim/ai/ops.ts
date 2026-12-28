@@ -14,7 +14,7 @@ import { approachSpeed, climbGradient, gearHeight, groundAngle, liftoffAngle, ro
 import { RUNWAY_HALF, TOUCHDOWN_IN, type Airbase } from '../structures/airbase';
 import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32, smoothstep } from '../../core/math';
-import { headingWithAlt, orbitDir } from './nav';
+import { headingWithAlt, orbitDir, routeTo } from './nav';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
 
@@ -60,6 +60,8 @@ export interface LandingStyle {
   missFlapsUp: boolean;
   /** İlk yaklaşma noktasına piste ters yönden geldi: eksene koşut dışa uçuyor (yanı: 1 ya da −1; 0 değil). */
   outbound: number;
+  /** Uzun son yaklaşma (Airbase.farFinal): 0 eksenin gerisine uçuyor, 1 eksene dönüyor. */
+  farLeg: number;
   /** Teker koyduktan sonra burnu havada tutma süresi (sn) ve kuyruk tekerleklide üç nokta inişi (yoksa ana tekerlere). */
   noseHold: number;
   threePoint: boolean;
@@ -117,6 +119,7 @@ function newStyle(ac: Aircraft, attempt: number): LandingStyle {
     missTurn: false,
     missFlapsUp: false,
     outbound: 0,
+    farLeg: 0,
     noseHold: between(0.5, 2.6),
     threePoint: r() < 0.55 && ac.spec.engines === 1,
   };
@@ -134,6 +137,8 @@ export interface OpsState {
   queue: number;
   requestTimer: number;
   goArounds: number;
+  /** Bu inişte ilk yaklaşma noktasının çevresinde (IAF_NEAR) geçen toplam süre (sn). */
+  iafTime: number;
   /** Bu denemenin tarzı (ilk kullanımda seçilir). */
   style: LandingStyle | null;
   /** Kalkış: tarz (ilk kullanımda seçilir), burnun kalkışındaki ilerleme (0 başlamadı … 1 bitti) ve tekerlerin kesildiği kot (m). */
@@ -147,13 +152,16 @@ export interface OpsState {
 }
 
 export function newOps(): OpsState {
-  return { mode: 'none', baseId: -1, stage: 'hold', queue: 99, requestTimer: 0, goArounds: 0, style: null, takeoff: null, rot: 0, liftY: 0, downAt: -1e9, pathWas: 0 };
+  return { mode: 'none', baseId: -1, stage: 'hold', queue: 99, requestTimer: 0, goArounds: 0, iafTime: 0, style: null, takeoff: null, rot: 0, liftY: 0, downAt: -1e9, pathWas: 0 };
 }
 
 const _t = new Vector3();
 const _iaf = new Vector3();
 const _carrot = new Vector3();
 const _hold = new Vector3();
+/** Yaklaşma noktasının bu kadar yakınında (m) bu süreden (sn) uzun kalan uçak takılmış sayılır (ölçüm tools/sim/inis_yer). */
+const IAF_NEAR = 4000;
+const IAF_STUCK_S = 120;
 /** Frenle yavaşlama (m/s²), durma mesafesi denetimi için. */
 const BRAKE_DECEL = 3.5;
 
@@ -301,8 +309,15 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
   const iafAlt = rwyY + finalLen * glide;
   // İniş izni çıksa da önce bekleme paterninde uygun irtifaya alçalınır, alçaktaysa tırmanılır: flap ve takım açıkken ağır uçak
   // ilk yaklaşma noktasına tırmanamıyordu (pas geçen B-17 arazi yüzünden 700 m'deki noktanın 500 m altında inişsiz dönüp durdu)
-  if (ops.stage === 'hold' && ops.queue === 0 && ac.pos.y < base.holdAltitude(0) + 350 && (weak || ac.pos.y > iafAlt - 60)) ops.stage = 'toIaf';
-  if (ops.stage === 'toIaf' && !weak && ac.pos.y < iafAlt - 200) ops.stage = 'hold';
+  // Yamaçların arasındaki üste (Airbase.farFinal) uçak uzaktan düz gelir, bekleme çemberi de o yolun başındaki yüksekliğe çıkar: yamaç
+  // ilk yaklaşma noktasından yüksekse baştan, değilse noktanın çevresinden çıkamayan ilk uçaktan sonra
+  const farL = weak || !(base.longFinal || ops.iafTime > IAF_STUCK_S || base.hillOver() > 0) ? 0 : base.farFinal();
+  if (farL > 0) base.longFinal = true;
+  const entryAlt = farL > 0 ? rwyY + farL * plan.glideTan : iafAlt;
+  /** Bekleme katları da bu kadar yükselir: jetin geniş dairesi alçak katta platoya değiyordu. */
+  const lift = farL > 0 ? Math.max(0, entryAlt + 20 - base.holdAltitude(0)) : 0;
+  if (ops.stage === 'hold' && ops.queue === 0 && ac.pos.y < base.holdAltitude(0) + lift + 350 && (weak || ac.pos.y > entryAlt - 60)) ops.stage = 'toIaf';
+  if (ops.stage === 'toIaf' && !weak && ac.pos.y < entryAlt - 200 && !(farL > 0 && st.farLeg)) ops.stage = 'hold';
   if (ops.stage !== 'hold' && ops.stage !== 'missed' && ops.queue > 0) {
     // Sırasını yaklaşmada kaybeden uçak alçaktan doğrudan bekleme paternine atılmaz, pas geçer
     if (ops.stage === 'final' || ops.stage === 'flare') goAround(ac, brain, world, L('iniş izni düştü', 'clearance lost'));
@@ -324,12 +339,17 @@ export function landing(ac: Aircraft, brain: Brain, world: World, dt: number, cm
       // Çember uçağın hızında 2,2 g ile uçulabilir olmalı: yarıçap v²/(g·√(n²−1)) en az; jet bekleme hızında pervanelinin 1,4–2,3 km'lik
       // çemberini tutamayıp alçalmak yerine tırmanıyordu (Canberra, yüksekten dönüşte)
       const holdR = Math.max(st.holdR, (cmd.speed * cmd.speed) / (9.81 * Math.sqrt(2.2 * 2.2 - 1)) * 1.5);
-      orbitDir(cmd.dir, ac, _hold, holdR, Math.max(base.holdAltitude(ops.queue - 1) + st.holdAlt, ops.queue === 0 ? iafAlt + 20 : -Infinity));
+      orbitDir(cmd.dir, ac, _hold, holdR, Math.max(base.holdAltitude(ops.queue - 1) + lift + st.holdAlt, ops.queue === 0 ? entryAlt + 20 : -Infinity));
       cmd.maxG = 2.2;
       brain.status = `${L('Bekleme paterni: iniş sırası', 'Holding pattern: landing order')} ${ops.queue}`;
       break;
     }
     case 'toIaf': {
+      if (dm.hypot2(along + finalLen, cross) < IAF_NEAR) ops.iafTime += dt;
+      if (farL > 0) {
+        longApproach(ac, ops, st, cmd, farL, along, cross, dx, dz, rwyY, plan.glideTan, vApp);
+        break;
+      }
       // Eksene herkes aynı noktadan girmez; kısa son yaklaşmada kayma az (eksene oturacak yer kalsın)
       const lane = st.lane * clamp((finalLen - 1500) / 3000, 0, 1);
       _iaf.set(_t.x - dx * finalLen - dz * lane, iafAlt, _t.z - dz * finalLen + dx * lane);
@@ -485,6 +505,51 @@ function gapAhead(ac: Aircraft, base: Airbase, world: World): number {
     if (d > 0 && d < gap) gap = d;
   }
   return gap;
+}
+
+/**
+ * Uzun son yaklaşma (Airbase.farFinal): uçak süzülüş yolunun len m gerideki yüksekliğinde eksenin gerisine uçar, dönüp eksene oturur, düz
+ * giderken süzülüş yolu ona inince son yaklaşmaya geçer. İlk yaklaşma noktasının gerisinde helezonla alçalmaz.
+ */
+function longApproach(
+  ac: Aircraft, ops: OpsState, st: LandingStyle, cmd: FlyCommand, len: number, along: number, cross: number,
+  dx: number, dz: number, rwyY: number, glide: number, vApp: number,
+): void {
+  const alt = rwyY + len * glide;
+  const turnR = (ac.speed * ac.speed) / 14;
+  const far = len + 700 + 1.6 * turnR;
+  const side = (cross < 0 ? -1 : 1) * turnR * 1.2;
+  cmd.speed = vApp * 1.25;
+  cmd.maxG = 2.5;
+  cmd.pushTheta = 1.2;
+  const facing = ac.fwd.x * dx + ac.fwd.z * dz;
+  const err = ac.pos.y - (rwyY + Math.max(0, -along) * glide);
+  // Alçaktaysa flapsız tırmanır: flap açıkken ağır uçak bu yüksekliğe çıkamıyor, yamaca giriyordu (Lancaster)
+  if (ac.pos.y < alt - 60 && err < 0 && ac.speed > stallSpeed(ac) * 1.15) {
+    cmd.flaps = false;
+    cmd.speed = Math.max(cmd.speed, stallSpeed(ac) * 1.45);
+  }
+  if (!st.farLeg) {
+    // Eksenin gerisindeki dönüş noktası; geriden gelen uçak doğrudan eksene döner
+    const ax = -far - along;
+    const cx = side - cross;
+    if (along < -far + 500 || (along < -len && Math.abs(cross) < 700 && facing > 0.5)) st.farLeg = 1;
+    routeTo(cmd.dir, ac, dx * ax - dz * cx, dz * ax + dx * cx, alt);
+  } else {
+    const ahead = clamp(Math.abs(cross) * 1.5, 900, 2500);
+    // Süzülüş yolunun altında düz uçar, yol ona inince birlikte alçalır
+    const line = Math.min(alt, rwyY + Math.max(0, -along) * glide);
+    headingWithAlt(cmd.dir, ac, dx * ahead + dz * cross, dz * ahead - dx * cross, line, 0.0025, 80);
+    if (facing > 0.92 && Math.abs(cross) < 300 && ac.speed < vApp * 1.4 && err > -70 && err < 130) ops.stage = 'final';
+    // Yüksek, hızlı ya da yolun çok altında kaldı: bir tur daha
+    else if (along > -len + 2000 || (along > -len && err < -100)) st.farLeg = 0;
+  }
+  if (ac.speed > cmd.speed * 1.05) cmd.throttle = 0;
+  if (ac.speed > vApp * 1.5) {
+    cmd.diveBrake = true;
+    cmd.sideslip = true;
+  }
+  ac.brain.status = L(`Yaklaşma: uzaktan düz geliyor, piste ${(-along / 1000).toFixed(1)} km`, `Approach: long straight-in, ${(-along / 1000).toFixed(1)} km to the runway`);
 }
 
 function goAround(ac: Aircraft, brain: Brain, world: World, why: string): void {

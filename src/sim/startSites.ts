@@ -92,6 +92,11 @@ export function startSitesReady(): boolean {
   return pool?.key === poolKey() && (pool.tries >= POOL_TRIES || pool.spots.length >= POOL_SIZE);
 }
 
+/** Ölçümler için: yüklü haritanın bütün uygun noktaları (yön radyan). */
+export function startSitePool(): readonly { x: number; z: number; heading: number }[] {
+  return spots();
+}
+
 function spots(): Spot[] {
   buildStartSitePool();
   return pool!.spots;

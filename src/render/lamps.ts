@@ -174,6 +174,7 @@ export class LampSet {
       mesh.boundingSphere!.radius += 150;
       // Saydamlardan sonra (duman ve bulutun önünde kalmasın diye derinlikle sınanır)
       mesh.renderOrder = 4;
+      mesh.userData.lamp = true;
       into.add(mesh);
     }
     if (this.pools.length) {
@@ -184,6 +185,7 @@ export class LampSet {
       });
       mesh.computeBoundingSphere();
       mesh.renderOrder = 2;
+      mesh.userData.lamp = true;
       into.add(mesh);
     }
   }
