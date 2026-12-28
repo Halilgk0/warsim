@@ -654,6 +654,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       olmalılar"): `stores.ts` `MISSILES`, kaynakları tanımların üstünde. Füze uçağa göre değişmez; her uçağa yalnız gerçekte taşıdıkları
       takılır (`StoreDef.carriers`, `fits`; serbest yüklemede de): F-100D AIM-9B, E, J; F8U-2 AIM-9B, D ve radar güdümlü C; A-4B ve
       F-104A (kanat ucu raylarında) AIM-9B.
+      F-100D'nin iç askısı ters Y çift ray (2026-12-28, kullanıcının üç görselinden; `Hardpoint.fork`, `storeModels.ts` `forkRack`): füzeler
+      41 cm arayla, dıştaki 7 cm yukarıda, artı duruşta; önce dıştakiler ateşlenir. Eskiden aynı yandaki ikisi iç içeydi: askı başına birden
+      çok füze taşıyan her uçakta `spots` her füze için ayrı yer vermeli.
       - Uçuş, arayıcı ve tapa `sim/missiles.ts`, kullanma ve kaçma `ai/missiles.ts` (arkaya yerleşme, ton bekleme, füzenin izin verdiği G'nin
         altında atış, füzesini izleme, bombardımana ikinci füze; dumanı gören gazı ve alevi kesip füzeye kırar). İkisi de sayıları katalogdan
         okur: yeni füzede kod değil tanım yazılır. Karışık yükte pilot duruma uyanı seçer (`brain.fireWith`).

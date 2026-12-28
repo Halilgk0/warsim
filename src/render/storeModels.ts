@@ -970,6 +970,89 @@ export interface MissileMount {
   at: { p: THREE.Vector3; up: THREE.Vector3 }[];
   /** Kanadın alt yüzü (x, z) ya da gövdenin yan yüzü (y, z → |x|). */
   surface: (a: number, z: number) => number | null;
+  /** Ters Y çift rayın kollara ayrıldığı yer (|x|, y). */
+  fork?: readonly [number, number];
+}
+
+/**
+ * Yassı askı gövdesi: a'dan b'ye (xy düzleminde; z'leri sıfır) uzanan, boyuna (z) levha. Ön kenarı yuvarlak, yanları düz, arkası incelir.
+ * za, zb: iki uçtaki [arka, ön] z; ya: a ucunun yüksekliği z'ye göre değişiyorsa (kanadın alt yüzünü izler).
+ */
+function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number], zb: [number, number], w: number, look: Look, q: number, ya?: (z: number) => number): void {
+  const side = V(0, 0, 0).crossVectors(b.clone().sub(a), V(0, 0, 1)).normalize();
+  // Kesit: önden arkaya oran ve yarı kalınlık oranı
+  const half: [number, number][] = q === 1 ? [[0, 0], [0.006, 0.5], [0.02, 0.82], [0.045, 1], [0.78, 1], [1, 0.16]] : [[0, 0.4], [0.035, 1], [0.8, 1], [1, 0.16]];
+  const ring = [...half.map(([u, s]) => [u, s] as const), ...half.slice().reverse().filter(([, s]) => s > 0).map(([u, s]) => [u, -s] as const)];
+  const n = ring.length;
+  const at = (i: number, end: 0 | 1) => {
+    const [u, s] = ring[i % n];
+    const [z0, z1] = end ? zb : za;
+    const z = z1 + (z0 - z1) * u;
+    const p = (end ? b : a).clone().addScaledVector(side, (s * w) / 2).setZ(z);
+    if (!end && ya) p.y = ya(z);
+    return p;
+  };
+  const len = (za[1] - za[0] + zb[1] - zb[0]) / 2;
+  const en = ring.map(([u, s], i) => {
+    const [v, r] = ring[(i + 1) % n];
+    // Kenarın dış normali (yan, z): halka önden +yana, arkadan −yana döner
+    const ds = ((r - s) * w) / 2;
+    const dz = -(v - u) * len;
+    return side.clone().multiplyScalar(-dz).add(V(0, 0, ds)).normalize();
+  });
+  const mid = half.length;
+  // Arka kenar keskin, gerisi yumuşak
+  const vn = (i: number, e: number) => (i % n === mid - 1 || i % n === mid ? en[e % n] : en[(i + n - 1) % n].clone().add(en[i % n]).normalize());
+  for (let i = 0; i < n; i++) {
+    const [a0, a1, b0, b1] = [at(i, 0), at(i + 1, 0), at(i, 1), at(i + 1, 1)];
+    const na = vn(i, i);
+    const nb = vn(i + 1, i);
+    t.tri(a0, a1, b1, na, nb, nb, look);
+    t.tri(a0, b1, b0, na, nb, na, look);
+  }
+  // Alt uç kapağı (üst uç kanadın içinde)
+  const out = b.clone().sub(a).normalize();
+  for (let i = 1; i < n - 1; i++) t.tri(at(0, 1), at(i, 1), at(i + 1, 1), out, out, out, look);
+}
+
+/** F-100D'nin ters Y çift rayı (Type IX): kanat altından inen askı, iki kola ayrılıp füzelere uzanır; kolun dibinde perçinli flanş. */
+function forkRack(t: Tris, m: MissileMount, fork: readonly [number, number], col: StoreColors, q: number): void {
+  const { L, R } = AIM9;
+  const metal = { color: darker(col.under, 0.97), shine: col.metalTanks ? 1.1 : 0.6 };
+  const seam = { color: darker(col.under, 0.66), shine: 0.6 };
+  for (const sg of [-1, 1]) {
+    const side = m.at.filter((s) => Math.sign(s.p.x) === sg);
+    if (!side.length) continue;
+    const zc = side[0].p.z;
+    const z = (s: number) => zc + L / 2 - s;
+    const knee = V(sg * fork[0], fork[1], 0);
+    // Dikey askı: ön kenarı kanadın hücum kenarında, arka kenarı aşağı doğru geriye uzar
+    let front = z(0.7);
+    while (front > z(1.6) && m.surface(fork[0], front) === null) front -= 0.02;
+    const under = (zz: number) => (m.surface(fork[0], Math.min(zz, front)) ?? fork[1] + 0.3) + 0.04;
+    const top = V(knee.x, 0, 0);
+    vane(t, top, V(knee.x, knee.y - 0.012, 0), [z(1.75), front], [z(2.06), z(0.63)], 0.075, metal, q, under);
+    for (const s of side) {
+      // Füzenin sırtındaki ray: kanatçıkların arasında, arka kanatların önünde biter
+      const y = R + 0.006;
+      const a = Math.atan2(s.up.x, s.up.y);
+      const r0 = z(2.12) - zc;
+      const r1 = z(0.6) - zc;
+      t.place(new THREE.Matrix4().makeRotationZ(-a).setPosition(s.p));
+      if (q === 2) box(t, 0, y + 0.02, (r0 + r1) / 2, 0.06, 0.045, r1 - r0, metal);
+      else beam(t, [[-0.032, y], [0.032, y], [0.036, y + 0.02], [0.03, y + 0.046], [-0.03, y + 0.046], [-0.036, y + 0.02]], r0, r1, metal, [0.45, 0.1], [0.5, 0.12]);
+      if (q === 1) {
+        // Füzeyi tutan iki kulak ve rayın iki yanında perçin sırası
+        for (const k of [0.95, 1.85]) box(t, 0, R + 0.004, z(k) - zc, 0.03, 0.016, 0.07, METAL);
+        for (const e of [-1, 1]) for (let i = 0; i < 12; i++) plate(t, [[-0.005, -0.005], [0.005, -0.005], [0.005, 0.005], [-0.005, 0.005]], V(e * 0.0365, y + 0.021, r1 - 0.14 - i * ((r1 - r0 - 0.28) / 11)), V(0, 1, 0), V(0, 0, 1), 0, seam);
+      }
+      t.place(null);
+      const end = s.p.clone().addScaledVector(s.up, y + 0.03).setZ(0);
+      vane(t, knee, end, [z(2.04), z(0.64)], [z(2.1), z(0.62)], 0.07, metal, q);
+    }
+    // Askıdaki bağlantı kapağının derzleri
+    if (q === 1) for (const e of [-1, 1]) for (const [y, a, b] of [[knee.y + 0.17, 1.0, 1.62], [knee.y + 0.05, 1.0, 1.62]]) box(t, knee.x + e * 0.0378, y, (z(a) + z(b)) / 2, 0.0015, 0.005, z(a) - z(b), seam);
+  }
 }
 
 function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
@@ -1023,6 +1106,10 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
         plate(t, [[0, -0.48], [len, -0.42], [len, 0.24], [0, 0.34]], V(knee.x, knee.y, zc), d, V(0, 0, 1), 0.06, paint);
       }
     }
+    return;
+  }
+  if (m.fork) {
+    forkRack(t, m, m.fork, col, q);
     return;
   }
   // Kanat altı: aynı yandaki füzeler ortak askıda (ikiyse yatay ara kirişle)

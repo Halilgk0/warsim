@@ -28273,6 +28273,8 @@ function missileSlots(c: CachedModel, spec: AircraftSpec, h: Hardpoint, n: numbe
       const [a, b] = [0.6, 0.92].map((k) => c.probe.vertical(half * k, z, false)?.point.y ?? y);
       return { p: new THREE.Vector3(x, y, z), up: new THREE.Vector3(-Math.sign(x) * half * 0.32, a - b, 0).normalize() };
     }
+    // Ters Y çift ray: kol füzeye 45° iner (kanatçıklar artı durur)
+    if (h.fork) return { p: new THREE.Vector3(x, y, z), up: new THREE.Vector3(Math.sign(h.fork[0] - Math.abs(x)) * Math.sign(x), 1, 0).normalize() };
     const hit = c.probe.vertical(Math.abs(x), z - 0.1, false);
     return { p: new THREE.Vector3(x, h.spots?.length || !hit ? y : hit.point.y - 0.42, z), up: new THREE.Vector3(0, 1, 0) };
   });
@@ -28299,7 +28301,9 @@ function missileMesh(
     let g = rackCache.get(key);
     if (!g) {
       const surface = h.kind === 'cheek' ? (y: number, z: number) => bodySide(c, y, z) : (x: number, z: number) => c.probe.vertical(x, z, false)?.point.y ?? null;
-      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' ? h.kind : 'wing', at, surface }, col, q)));
+      // Çift ray tek füzeyle de iki koluyla takılı
+      const rails = h.fork ? missileSlots(c, spec, h, slot.side ? h.maxN : h.pylons * h.maxN, slot.side) : at;
+      rackCache.set(key, (g = missileRackGeometry({ kind: h.kind === 'cheek' || h.kind === 'tip' ? h.kind : 'wing', at: rails, surface, fork: h.fork }, col, q)));
     }
     return g;
   };

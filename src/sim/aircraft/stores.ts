@@ -123,6 +123,8 @@ export interface Hardpoint {
    * füzeyi buradan ayırır, çizim rayı ve füzeyi buraya koyar.
    */
   spots?: readonly (readonly [number, number, number])[];
+  /** Ters Y çift ray (F-100D): dikey askının iki kola ayrıldığı yer (|x|, y); kollar füzelere 45° iner, füzeler artı duruşta. */
+  fork?: readonly [number, number];
 }
 
 /** i. füzenin raydaki yeri; ray tablosu yoksa askının açıklık oranından yaklaşık. */
@@ -469,11 +471,12 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
     ],
   },
-  // F-100D: iç askılarda ikişer Sidewinder (Type IX çift ray; B, E ve J), ortada tank ya da bomba, dışta bomba (7.040 lb)
+  // F-100D: iç askılarda ikişer Sidewinder (Type IX çift ray; B, E ve J), ortada tank ya da bomba, dışta bomba (7.040 lb). Rayların yeri
+  // fotoğraftan: iki füze 41 cm arayla, dıştaki 7 cm yukarıda (yan yana kanatçıklar üst üste geçer, değmez); önce dıştakiler ateşlenir
   f100d: {
     maxLoad: 3190,
     hardpoints: [
-      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.237 }),
+      hp('i', 'Kanat altı (iç)', 'wing', 2, 2, 454, ['bomb', 'missile'], { at: 0.237, fork: [1.4, -0.6], spots: [[-1.158, -0.825, 1.26], [1.158, -0.825, 1.26], [-1.572, -0.755, 1.26], [1.572, -0.755, 1.26]] }),
       W(960, ['bomb', 'tank'], 1, { name: 'Kanat altı (orta)', at: 0.455 }),
       hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 454, ['bomb'], { at: 0.667 }),
     ],
