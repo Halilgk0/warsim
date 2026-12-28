@@ -2517,6 +2517,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sayıları katalogdan (`specs.ts`) gelir. "Oyunda" metni yalnız oyunda gerçekten modellenmiş davranışı anlatır;
     araştırma yolunu sayfa kendisi ekler, metinde tekrarlama. Yalnız araştırma ağacındaki uçakların sayfası olur;
     uçurulamayanlar (`future`) girmez.
+  - Gizli uçaklar (2026-12-28, kullanıcı kararı): duyurulmayan yeni jetler `liste.ts` `ENCYCLOPEDIA_SECRET`'ta durur. Sayfaları üretilmez, adları
+    listede, site haritasında, "Ardından gelen" satırında ve hangar bağlantısında çıkmaz (ansiklopedi erken sitede de herkese açık).
+    Duyurulunca satır `ENCYCLOPEDIA`'ya taşınır. Yeni jetin makalesi yazılınca adresi önce buraya.
   - `liste.ts` adresleri tutar; oyun da okur (menüde Ansiklopedi düğmesi, hangarda bağlantı). Makale metni oyun
     paketine girmez.
   - Sayfaları `sayfalar.ts` üretir. Vite eklentisi `tools/ansiklopedi/vite.ts` derlemede dist/'e yazar, geliştirmede

@@ -38,7 +38,7 @@ try {
     ? named
     : await p.evaluate(async () => {
       const m = await import('/src/ansiklopedi/liste.ts');
-      return [...Object.keys(m.ENCYCLOPEDIA), ...Object.keys(m.AA_ENCYCLOPEDIA).map((k) => `gun-${k}`)];
+      return [...Object.keys(m.ENCYCLOPEDIA), ...Object.keys(m.ENCYCLOPEDIA_SECRET), ...Object.keys(m.AA_ENCYCLOPEDIA).map((k) => `gun-${k}`)];
     });
   for (const id of ids) {
     const gun = id.startsWith('gun-');

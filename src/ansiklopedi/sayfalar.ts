@@ -9,7 +9,7 @@ import { TECH, TECH_BY_ID, aircraftNode, requiresOf } from '../sim/tech';
 import { TECH_EN } from '../sim/techEn';
 import { SOCIAL } from '../ui/social';
 import { ARTICLES, type Article, type Tx } from './makaleler';
-import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA } from './liste';
+import { AA_ENCYCLOPEDIA, ENC_AA_EN, ENC_AA_TR, ENC_EN, ENC_TR, ENCYCLOPEDIA, ENCYCLOPEDIA_SECRET } from './liste';
 import { GUN_ARTICLES, type GunArticle } from './makale/hava-savunmasi';
 import { VEHICLE_ARTICLES } from './makale/hava-savunmasi-arac';
 import { VEHICLE_ARTICLES_2 } from './makale/hava-savunmasi-arac2';
@@ -343,7 +343,7 @@ function unlock(s: AircraftSpec, l: Lang): string {
   const how = node.starting
     ? T(l, 'Başlangıçta açık; araştırma gerekmez.', 'Available from the start; no research needed.')
     : T(l, `Araç ağacında açılır: önce ${list(node.requires)} araştırılmalı.`, `Unlocked in the aircraft tree after researching ${list(node.requires)}.`);
-  const next = TECH.filter((t) => t.kind === 'aircraft' && t.requires.includes(`ac_${s.id}`) && t.specId)
+  const next = TECH.filter((t) => t.kind === 'aircraft' && t.requires.includes(`ac_${s.id}`) && t.specId && !ENCYCLOPEDIA_SECRET[t.specId])
     .map((t) => {
       const sp = SPEC_LIST.find((x) => x.id === t.specId)!;
       const slug = ENCYCLOPEDIA[sp.id];

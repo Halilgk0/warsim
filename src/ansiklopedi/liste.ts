@@ -95,7 +95,6 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   mig15: 'mikoyan-gurevich-mig-15',
   mig15ddr: 'mikoyan-gurevich-mig-15bis-dogu-almanya',
   il28: 'ilyushin-il-28',
-  il28ddr: 'ilyushin-il-28-dogu-almanya',
   f84g: 'republic-f-84g-thunderjet',
   canberra: 'english-electric-canberra',
   f86f: 'north-american-f-86f-sabre',
@@ -107,6 +106,16 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   ar234c3: 'arado-ar-234-c-3',
   tu14: 'tupolev-tu-14',
   b57b: 'martin-b-57b-canberra',
+  f100d: 'north-american-f-100d-super-sabre',
+};
+
+/**
+ * Şimdilik gizli uçaklar (2026-12-28, kullanıcı: "F100 dışında eklenen uçaklar gizli kalmalı", "ansiklopediden gizle"): makalesi ve
+ * görselleri hazır, ama ansiklopedi herkese açık olduğu için sayfası üretilmez, adı öteki sayfalarda ve site haritasında geçmez, hangarda
+ * bağlantısı çıkmaz. Duyurulunca satırı ENCYCLOPEDIA'ya taşı.
+ */
+export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
+  il28ddr: 'ilyushin-il-28-dogu-almanya',
   b66b: 'douglas-b-66b-destroyer',
   f9f2: 'grumman-f9f-2-panther',
   f84f: 'republic-f-84f-thunderstreak',
@@ -114,7 +123,6 @@ export const ENCYCLOPEDIA: Record<string, string> = {
   cl13: 'canadair-cl-13b-sabre-mk-6',
   a4b: 'douglas-a-4b-skyhawk',
   f104a: 'lockheed-f-104a-starfighter',
-  f100d: 'north-american-f-100d-super-sabre',
   f8u2: 'vought-f8u-2-crusader',
 };
 
