@@ -749,7 +749,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         AN/ALE-29 flare ve chaff atıcıları karnın altında art arda iki kutu (30'ar yuva), yalnız boya ve normal haritası; tam yeri bulunamadı, yaklaşık.
     - Zengin sürüm (2026-12-26 kullanıcı kararı: Ultra masaüstü uygulamasında tarayıcıdakinden belirgin iyi olacak; yeni jetlerin ayrıntısı eski
       uçaklara yaklaşsın diye düşürülmez, eskiler zamanla yükseltilir): `platform.ts` `RICH` (uygulama; geliştirmede adrese `uygulama`) + Ultra:
-      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B, CL-13, Batı Alman F-84F, Il-28; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
+      - 4K uçak dokusu `public/ucak4k` (`models.ts` `RICH_KINDS`: F-100D, F8U-2, F-104A, B-66B, CL-13, F-86F, Batı Alman F-84F, Il-28; `wantRich`): uçak ekranda 130 px yarıçapı geçince iner, boyanın dokuları yerinde
         değişir; en çok 4 tür (tür başına ~190 MB ekran kartı belleği). Hangar vitrini de ister. Geometri ve UV 2K sürümünkiyle aynı.
       - Üretim `node tools/blender/dort_k.mjs <geo json> <klasör> <tür>`: `doku.py` dört karoda çalışır (`DOKU_KARO`; tek parçada bellek 18 GB'ı
         aşıp bilgisayarı doldurdu), karolar birleşir. Launcher'ın otomatik indirme listesinde yok (`tools/launcher/vite.ts` `SKIP_DIRS`): Ultra'da gerekince ağdan iner.

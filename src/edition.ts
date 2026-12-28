@@ -47,13 +47,13 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-almanya',
-    tr: 'Almanya’nın ilk üç ikinci nesil jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i de baştan yapıldı. Öteki ülkelerin jetleri sonra gelecek.',
-    en: 'Germany’s first three second-generation jets: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 has been rebuilt too. Jets for the other countries come later.',
+    tr: 'Almanya’nın ilk üç ikinci nesil jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i ve ABD’nin F-86F Sabre’ı da baştan yapıldı. Öteki ülkelerin jetleri sonra gelecek.',
+    en: 'Germany’s first three second-generation jets: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 and the American F-86F Sabre have been rebuilt too. Jets for the other countries come later.',
   },
   {
     id: 'sergi-hangari',
-    tr: 'Özelleştirme yenilendi: uçaklar artık kapalı bir sergi hangarında, tekerlekleri üstünde duruyor. Sürükleyip çevrelerinde dolaş, gündüz ve gece ışığında bak. İki yeni sıradışı boya: F-84F’e köpekbalığı ağızlı Kızıl diş, CL-13 Sabre’a sarı-siyah Yaban arısı.',
-    en: 'Customise has a new home: aircraft now stand on their wheels in a closed showroom hangar. Drag to walk around them and see them by day or by night. Two new uncommon paints: Red fang, with a shark mouth, for the F-84F, and the yellow-and-black Wasp for the CL-13 Sabre.',
+    tr: 'Özelleştirme yenilendi: uçaklar artık kapalı bir sergi hangarında, tekerlekleri üstünde duruyor. Sürükleyip çevrelerinde dolaş, gündüz ve gece ışığında bak. Üç yeni sıradışı boya: F-84F’e köpekbalığı ağızlı Kızıl diş, CL-13 Sabre’a sarı-siyah Yaban arısı ve yeşil-gri Orman sisi.',
+    en: 'Customise has a new home: aircraft now stand on their wheels in a closed showroom hangar. Drag to walk around them and see them by day or by night. Three new uncommon paints: Red fang, with a shark mouth, for the F-84F, and the yellow-and-black Wasp and green-and-grey Forest mist for the CL-13 Sabre.',
   },
 ];
 

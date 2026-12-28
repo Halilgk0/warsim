@@ -2045,6 +2045,7 @@ const RICH_MAX = 4;
 const rich = new Map<string, { tex: SkinTex | null; used: number }>();
 RICH_KINDS.add('f104');
 RICH_KINDS.add('cl13');
+RICH_KINDS.add('sabre');
 
 /** Türün (boya görünümü takılıysa o boyanın) 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(model: string, paint?: string): void {
