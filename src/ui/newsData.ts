@@ -41,6 +41,62 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
   {
+    id: 'super-sabre',
+    date: '2026-12-29',
+    title: 'Sabre’dan Super Sabre’a: F-100D erken erişimde',
+    summary: '2. nesil uçaklardan ilk gösterdiğimiz jet F-100D Super Sabre, erken erişim sunucusunda uçuyor: art yakıcısı, ses duvarını aşan hızı ve dört güdümlü füzesiyle. F-86F Sabre de baştan yapıldı.',
+    cover: img('sabre-kapak.webp'),
+    focus: '50% 45%',
+    images: [
+      { src: img('sabre-fuze.webp'), caption: 'F-100D ilk Sidewinder’ını ateşliyor.' },
+      { src: img('sabre-gece.webp'), caption: 'İki Super Sabre gece üssün üstünde, art yakıcılar açık.' },
+      { src: img('sabre-kol.webp'), caption: 'Baştan yapılan F-86F Sabre.' },
+    ],
+    sections: [
+      {
+        heading: 'F-100D Super Sabre',
+        bullets: [
+          'F-100D gerçek fotoğraflara bakılarak sıfırdan modellendi. Dört adet 20 mm topu var, hızı Mach 1,4’e ulaşıyor.',
+          'Art yakıcıda önce egzoz açılıyor, sonra alev tutuşuyor ve itki yarıdan fazla artıyor. Gece alevin ışığı piste vuruyor.',
+          'Uçak ses hızına yaklaşırken çevresinde buhar konisi oluşuyor. Ses patlamasını, uçak yanından geçtikten sonra duyuyorsun.',
+          'Dört Sidewinder taşıyor. AIM-9B ile başlıyor, araştırdıkça AIM-9E ve AIM-9J’yi de takabiliyorsun.',
+        ],
+      },
+      {
+        heading: 'Yenilenen uçaklar',
+        bullets: [
+          'Sabre dahil şu ana kadar 14 uçağın modeli ve boyası baştan yapıldı. Çoğu ana oyunda da uçuyor; hangileri olduğunu bulmayı sana bırakıyoruz.',
+          'Kalan uçakları da sırayla yeniliyoruz.',
+        ],
+      },
+      {
+        heading: 'Herkesten önce uçurmak istersen',
+        buy: true,
+        bullets: [
+          'Erken erişim sunucusu 3. seviye destekçilere açık. 3. seviye 10 $ ya da 10 €; tek seferlik ödeme, abonelik değil.',
+          'F-100D orada yalnız değil: adını şimdilik söylemediğimiz öteki yeni jetleri de ilk sen görürsün.',
+          'Zaten destekçiysen yalnız aradaki farkı ödersin.',
+          'Ana menüde “Oyuna başla”nın altındaki Erken erişim sunucusu düğmesinden, aynı hesapla girersin. Oradaki kayıtların ana oyundakilerden ayrıdır.',
+          '3. seviyede ayrıca altın rozet, +2 kayıt yeri ve sandbox modu var, tanıtım araları da kalkar.',
+        ],
+      },
+      {
+        heading: 'Ana oyunda da yeni',
+        bullets: [
+          'Bütün uçaklar pistten daha doğal kalkıyor.',
+          'Haritalara sabah pusu, ışık huzmeleri ve kuşlar eklendi.',
+        ],
+      },
+      {
+        heading: 'Sırada ne var',
+        bullets: [
+          '2. nesil güncellemesi henüz bitmedi. Yeni jetler, yenilenen uçaklar ve başka geliştirmeler gelmeye devam edecek.',
+          'Hazır olunca hepsi ana oyuna da eklenecek; o zaman ayrıca haber vereceğiz.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'ucaksavar-araclari',
     date: '2026-12-24',
     title: 'Uçaksavar araçları geldi (erken erişim)',
