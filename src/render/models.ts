@@ -2157,6 +2157,7 @@ FINE_SKIN.f104 = [0.236, 6.7, 0.8];
 FINE_SKIN.f104g = FINE_SKIN.f104;
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
 FINE_SKIN.sabre = FINE_SKIN.cl13;
+FINE_SKIN.g91 = [0.21, 3.35, 0.6];
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {
@@ -27285,17 +27286,17 @@ function ginSmall(H: GinHull): Geo[] {
     const ring = [0.0285, 0.037, 0.046, 0.055, 0.062];
     both(hunTint(new HunMesh().grid(ring.map((r) => ornSteps(16, -ORN_HALF, ORN_HALF).map((a) => cam0(r * Math.cos(a), eye + r * Math.sin(a), 0.0022))), () => v(0, 0, 1)).geo(1), 0x3b3c3b, 0.5));
     out.push(
-      hunTint(new THREE.CircleGeometry(0.0278, 26).translate(0, eye, 5.2522), 0x3c4043, 2.4),
-      hunTint(new THREE.TorusGeometry(0.0288, 0.0019, 6, 28).translate(0, eye, 5.2522), 0x9a9c9c, 0.9),
+      hunTint(new THREE.CircleGeometry(0.0278, 20).translate(0, eye, 5.2522), 0x3c4043, 2.4),
+      hunTint(new THREE.TorusGeometry(0.0288, 0.0019, 4, 20).translate(0, eye, 5.2522), 0x9a9c9c, 0.9),
     );
     // Yan kamera pencereleri: kare çerçevede yuvarlak cam; sağdaki 17 cm geride
     for (const [s, cz] of [[1, 4.72], [-1, 4.55]] as [number, number][]) {
       // Yandan bakınca dik kare: noktalar (z, y) düzleminde alınıp yüzeye indirilir
-      const line = (hz: number, hy: number, q: number, k: number, off: number) => Array.from({ length: 33 }, (_, i) => (i / 32) * Math.PI * 2).map((a) => P(cz + k * hz * spow(Math.cos(a), q), 0.108 + k * hy * spow(Math.sin(a), q), off, s));
+      const line = (hz: number, hy: number, q: number, k: number, off: number) => Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2).map((a) => P(cz + k * hz * spow(Math.cos(a), q), 0.108 + k * hy * spow(Math.sin(a), q), off, s));
       const patch = (hz: number, hy: number, q: number, off: number) => new HunMesh().grid([1, 0.72, 0.4, 0.001].map((k) => line(hz, hy, q, k, off)), () => v(s, 0, 0)).geo(1);
       out.push(
         hunTint(patch(0.0535, 0.0645, 0.22, 0.0016), 0x5f5f5b, 0.45), hunTint(patch(0.0475, 0.0475, 1, 0.0032), 0x8a8683, 1.4),
-        hunTint(polyTube(line(0.0485, 0.0485, 1, 1, 0.0018).slice(0, 32), 0.0028, true), 0x3f3f3b, 0.6),
+        hunTint(polyTube(line(0.0485, 0.0485, 1, 1, 0.0018).slice(0, 24), 0.0028, true), 0x3f3f3b, 0.6),
       );
     }
   } else out.push(hunTint(new THREE.CircleGeometry(0.0278, 8).translate(0, eye, 5.2512), 0x17191c, 2.2));
@@ -27310,9 +27311,9 @@ function ginSmall(H: GinHull): Geo[] {
   if (D) {
     const fair: [number, number, number][] = [[-1.352, -0.313, 0.0145], [-1.356, -0.313, 0.0195], [-1.372, -0.315, 0.0255], [-1.4, -0.317, 0.0295], [-1.45, -0.32, 0.0325], [-1.52, -0.3245, 0.034], [-1.62, -0.3275, 0.0345], [-1.74, -0.329, 0.033]];
     const mesh = new HunMesh();
-    const ring = ([z, y, r]: [number, number, number]) => ornSteps(18, 0, Math.PI * 2).map((a) => v(-4.075 + r * Math.cos(a), y + r * Math.sin(a), z));
+    const ring = ([z, y, r]: [number, number, number]) => ornSteps(14, 0, Math.PI * 2).map((a) => v(-4.075 + r * Math.cos(a), y + r * Math.sin(a), z));
     for (let i = 0; i < fair.length - 1; i++) mesh.grid([ring(fair[i]), ring(fair[i + 1])], (p) => v(p.x + 4.075, p.y - (fair[i][1] + fair[i + 1][1]) / 2, 0.2));
-    out.push(mesh.fan(ring(fair[0]).slice(0, 18), v(0, 0, 1)).geo(0.9));
+    out.push(mesh.fan(ring(fair[0]).slice(0, 14), v(0, 0, 1)).geo(0.9));
   }
 
   // Dümenin altında yan yana iki puro lamba yuvası: solda kırmızı, sağda gri cam; ortada kırmızı çubuk, altında kara oyuk
@@ -27320,15 +27321,15 @@ function ginSmall(H: GinHull): Geo[] {
     [-4.405, 0.052, 0.628, 0.003, 0.003], [-4.418, 0.0515, 0.626, 0.013, 0.014], [-4.442, 0.05, 0.622, 0.0195, 0.024], [-4.47, 0.047, 0.6185, 0.0225, 0.0295], [-4.51, 0.042, 0.617, 0.0235, 0.033], [-4.56, 0.0345, 0.6155, 0.0235, 0.0355],
     [-4.6, 0.0285, 0.616, 0.0225, 0.0335], [-4.622, 0.0255, 0.6175, 0.021, 0.031], [-4.632, 0.0245, 0.6185, 0.018, 0.0265],
   ];
-  const np = D ? 16 : 5;
+  const np = D ? 14 : 5;
   const rows3 = D ? pod : [pod[0], pod[3], pod[5], pod[8]];
   for (const [s, c] of [[1, 0xb3241c], [-1, 0x6a6d6b]] as [number, number][]) {
     const ringOf = ([z, cx, cy, hx, hy]: [number, number, number, number, number]) => ornSteps(np, 0, Math.PI * 2).map((a) => v(s * (cx + hx * Math.cos(a)), cy + hy * Math.sin(a), z));
     const mesh = new HunMesh();
     for (let i = 0; i < rows3.length - 1; i++) mesh.grid([ringOf(rows3[i]), ringOf(rows3[i + 1])], (p) => v(p.x - (s * (rows3[i][1] + rows3[i + 1][1])) / 2, p.y - (rows3[i][2] + rows3[i + 1][2]) / 2, 0));
     out.push(mesh.geo(1.1), hunTint(new HunMesh().fan(ringOf(rows3[rows3.length - 1]).slice(0, np), v(0, 0, -1)).geo(), 0x2a2b2b, 0.4));
-    out.push(hunTint(new THREE.SphereGeometry(0.0172, D ? 14 : 5, D ? 10 : 4).translate(s * 0.0238, 0.6235, -4.636), c, 1.9));
-    if (D) out.push(hunTint(new THREE.TorusGeometry(0.0178, 0.0028, 5, 16).translate(s * 0.0238, 0.6235, -4.633), 0x55575a, 0.6));
+    out.push(hunTint(new THREE.SphereGeometry(0.0172, D ? 12 : 5, D ? 8 : 4).translate(s * 0.0238, 0.6235, -4.636), c, 1.9));
+    if (D) out.push(hunTint(new THREE.TorusGeometry(0.0178, 0.0028, 4, 14).translate(s * 0.0238, 0.6235, -4.633), 0x55575a, 0.6));
   }
   if (D) out.push(
     hunTint(new HunMesh().quad(v(-0.045, 0.602, -4.6025), v(0.045, 0.602, -4.6025), v(0.047, 0.558, -4.5875), v(-0.047, 0.558, -4.5875), v(0, -0.2, -1)).geo(), 0x15171a, 0.1),
@@ -27345,7 +27346,7 @@ function ginSmall(H: GinHull): Geo[] {
     const p = H.v(z, a0 + a * (0.116 * t + 0.004), h - 0.002);
     return [p[0], p[1], p[2]];
   };
-  both(cruGrid(18, 10, (i, j) => cruAt(bump, 0.002 + (0.996 * i) / 18, -1 + j / 5, [0.8, -0.6, 0], 2e-3, 2e-3)));
+  both(cruGrid(14, 8, (i, j) => cruAt(bump, 0.002 + (0.996 * i) / 14, -1 + j / 4, [0.8, -0.6, 0], 2e-3, 2e-3)));
 
   // Burnun altı: bıçak anten, sağda L biçimli çubuk anten, küçük kutu
   const blade = (y: number, z0: number, z1: number, t: number) => [v(0, y, z0), v(t / 2, y, z0 - 0.014), v(t / 2, y, z1 + 0.012), v(0, y, z1), v(-t / 2, y, z1 + 0.012), v(-t / 2, y, z0 - 0.014), v(0, y, z0)];
@@ -27480,9 +27481,9 @@ function ginTyre(r: number, w: number, k: number, x: number, y: number, z: numbe
   const crown = (b: number) => 1 - 0.04 * Math.min(1, Math.max(0, (Math.abs(b) - 0.13) / 0.23));
   // Sırt: oluklar profilin parçası, lastiğin kendi dilimleriyle döner
   const tread = [0.36, 0.13, -0.13, -0.36].map((b): [number, number] => [crown(b), b]);
-  if (DETAIL) for (const c of ribs) for (const [o, d] of [[0.0034, 0], [0.002, 0.0034], [-0.002, 0.0034], [-0.0034, 0]]) tread.push([crown((c + o) / w) - d / r, (c + o) / w]);
+  if (DETAIL) for (const c of ribs) for (const [o, d] of [[0.004, 0], [0, 0.0038], [-0.004, 0]]) tread.push([crown((c + o) / w) - d / r, (c + o) / w]);
   const prof = [...side, ...tread.sort((p, q) => q[1] - p[1]), ...side.slice().reverse().map(([a, b]): [number, number] => [a, -b])];
-  return gearShade(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, b * w)), DETAIL ? 40 : 12).rotateZ(Math.PI / 2).translate(x, y, z), 'tyre');
+  return gearShade(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, b * w)), DETAIL ? 36 : 12).rotateZ(Math.PI / 2).translate(x, y, z), 'tyre');
 }
 
 /**
@@ -27502,12 +27503,12 @@ function ginGear(gh: number): Geo[] {
   const ARM = 0x6a6b66;
   const metal = (g: Geo, c = LEG, s = 0.6) => hunTint(g, c, s);
   const under = (x: number, z: number, or: number) => (gearProbe ? gearProbe.column(x, z)[0] ?? or : or);
-  const pipe = (a: THREE.Vector3, b: THREE.Vector3, r: number, n = 12): Geo => {
+  const pipe = (a: THREE.Vector3, b: THREE.Vector3, r: number, n = 10): Geo => {
     const d = b.clone().sub(a);
     const c = a.clone().add(b).multiplyScalar(0.5);
     return new THREE.CylinderGeometry(r, r, d.length(), D ? n : 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), d.clone().normalize())).translate(c.x, c.y, c.z);
   };
-  const pin = (x0: number, x1: number, y: number, z: number, r: number, n = 14) => pipe(v(x0, y, z), v(x1, y, z), r, n);
+  const pin = (x0: number, x1: number, y: number, z: number, r: number, n = 12) => pipe(v(x0, y, z), v(x1, y, z), r, n);
   /** İki ucu yuvarlak düz kol: a ve b [z, y], uç yarıçapları, x0–x1 kalınlık. */
   const bar = (a: [number, number], ra: number, b: [number, number], rb: number, x0: number, x1: number, n = D ? 9 : 2): Geo => {
     const t = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -27603,7 +27604,7 @@ function ginGear(gh: number): Geo[] {
     ];
     const wheel = [ginTyre(RW, TW, 0.47, s * WX, AY, WZ, [-0.054, -0.018, 0.018, 0.054], true)];
     // Jant: dış yüzde dışbükey açık renk çanak, iç yüzde lastikten taşan açık halka ve kara fren yuvası
-    const dish = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RW, b * TW)), D ? 32 : 10).rotateZ((-k * Math.PI) / 2).translate(s * WX, AY, WZ), c, sh);
+    const dish = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RW, b * TW)), D ? 26 : 10).rotateZ((-k * Math.PI) / 2).translate(s * WX, AY, WZ), c, sh);
     wheel.push(
       dish(s, [[0.475, 0.37], [0.47, 0.44], [0.44, 0.43], [0.4, 0.36], [0.22, 0.33], [0.16, 0.38], [0, 0.4]], 0xa6a79f, 0.7),
       dish(-s, [[0.475, 0.37], [0.47, 0.44], [0.452, 0.44], [0.45, 0.615], [0.444, 0.625], [0.408, 0.62], [0.402, 0.5]], 0xa2a49d, 0.8), dish(-s, [[0.404, 0.51], [0.2, 0.52], [0, 0.52]], 0x1b1d1e, 0.2),
@@ -27625,7 +27626,7 @@ function ginGear(gh: number): Geo[] {
         metal(pin(s * 1.12, s * 1.168, ra.y, ra.z, 0.0075, 10), STEEL, 0.9), metal(pin(s * 1.104, s * 1.142, rb.y, rb.z, 0.0245, 14), 0x2b3036, 0.5), metal(bar([WZ + 0.03, AY - 0.062], 0.026, [rb.z, rb.y], 0.0165, s * 1.13, s * 1.142), 0x35383a, 0.4),
         metal(pipe(m(1.153, AY - 0.045, WZ - 0.006), m(1.153, AY - 0.135, WZ + 0.002), 0.0165, 12), 0x30363c, 0.5),
         // Hortum bacağın arkasından iner, kolun üstünden geçip aks yuvasının arkasından frene döner
-        hunTint(hose([m(1.106, -0.47, -0.292), m(1.103, -0.7, -0.092), m(1.098, -0.9, 0.078), m(1.088, -1.0, 0.1), m(1.082, -1.052, 0.076), m(1.08, -1.094, 0.02), m(1.086, -1.124, -0.032), m(1.11, -1.131, -0.088), m(1.146, -1.165, -0.134), m(1.17, -1.225, -0.151), m(1.183, -1.288, -0.142), m(1.185, -1.335, -0.12)], 0.0085, 40), DARK, 0.2),
+        hunTint(hose([m(1.106, -0.47, -0.292), m(1.103, -0.7, -0.092), m(1.098, -0.9, 0.078), m(1.088, -1.0, 0.1), m(1.082, -1.052, 0.076), m(1.08, -1.094, 0.02), m(1.086, -1.124, -0.032), m(1.11, -1.131, -0.088), m(1.146, -1.165, -0.134), m(1.17, -1.225, -0.151), m(1.183, -1.288, -0.142), m(1.185, -1.335, -0.12)], 0.0085, 26), DARK, 0.2),
         // Mafsalı kapağa bağlayan koyu yassı kol
         ...([[[1.222, 0, 0.02], [1.29, 0.046, 0.017]], [[1.29, 0.046, 0.017], [1.408, 0.078, 0.014]]] as [V3, V3][]).map(([[x0, y0, h0], [x1, y1, h1]]) => metal(hexa([
           [s * x0, KY + y0 - h0, KZ - 0.012], [s * x1, KY + y1 - h1, KZ - 0.012], [s * x1, KY + y1 - h1, KZ + 0.004], [s * x0, KY + y0 - h0, KZ + 0.004],
@@ -27748,7 +27749,7 @@ function ginGear(gh: number): Geo[] {
     metal(pin(-0.1, 0.05, NY, NZ, 0.018, 12), STEEL, 0.8),
   ];
   nose.push(ginTyre(RN, TN, 0.47, 0, NY, NZ, [-0.045, -0.015, 0.015, 0.045]));
-  const lathe = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RN, b * TN)), D ? 30 : 10).rotateZ((-k * Math.PI) / 2).translate(0, NY, NZ), c, sh);
+  const lathe = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RN, b * TN)), D ? 24 : 10).rotateZ((-k * Math.PI) / 2).translate(0, NY, NZ), c, sh);
   for (const k of [1, -1]) nose.push(lathe(k, [[0.475, 0.37], [0.47, 0.45], [0.445, 0.465], [0.385, 0.45], [0.37, 0.37]], 0xa9aba4, 0.8), lathe(k, D ? [[0.374, 0.375], [0.19, 0.365]] : [[0.374, 0.4], [0, 0.42]], D ? 0x2b2d2d : 0x8f918d, 0.3));
   if (D) {
     // Jant yüzü: koyu çukurda dört çift koşut açık kaburga, aralarında gri yamuk ayaklar; ortada delikli göbek
@@ -27810,12 +27811,12 @@ function ginGear(gh: number): Geo[] {
   if (D) {
     nose.push(
       // Çanak: üstü bejimsi, altı mavimsi yansır; ortasında parlak küçük kubbe, çevresinde koyu bilezik
-      cruTint(lampAt(new THREE.RingGeometry(0.0005, 0.0765, 28, 5), 0.004), (p) => {
+      cruTint(lampAt(new THREE.RingGeometry(0.0005, 0.0765, 24, 4), 0.004), (p) => {
         const t = THREE.MathUtils.smoothstep(p.y - LMY, -0.05, 0.05);
         const k = 0.9 + 0.14 * Math.cos(Math.hypot(p.x - LMX, p.y - LMY) * 52);
         return new THREE.Color(0x7f8a94).lerp(new THREE.Color(0x8e887b), t).multiplyScalar(k).getHex();
       }, 1.7),
-      hunTint(lampAt(new THREE.SphereGeometry(0.0165, 16, 7, 0, Math.PI * 2, 0, ORN_HALF).scale(1, 0.55, 1).rotateX(ORN_HALF), 0.004), 0xd9dddd, 2.6), hunTint(lampAt(new THREE.TorusGeometry(0.078, 0.0045, 6, 30), 0.003), 0x4b463b, 0.8),
+      hunTint(lampAt(new THREE.SphereGeometry(0.0165, 16, 7, 0, Math.PI * 2, 0, ORN_HALF).scale(1, 0.55, 1).rotateX(ORN_HALF), 0.004), 0xd9dddd, 2.6), hunTint(lampAt(new THREE.TorusGeometry(0.078, 0.0045, 5, 26), 0.003), 0x4b463b, 0.8),
       metal(new THREE.CylinderGeometry(0.075, 0.045, 0.08, 20).rotateX(ORN_HALF - TILT).translate(LMX, LMY - 0.007, fz(LMY) - 0.047), 0x3d4442, 0.5),
       ...[-0.07, 0.07].map((x) => metal(pipe(v(x, -0.945, fz(-0.945) - 0.006), v(x * 0.6, -0.975, 3.026), 0.0095, 8), 0x3a3e3b, 0.4)),
     );

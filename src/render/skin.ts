@@ -46,6 +46,7 @@ const MK = {
   WHITE: lin(0xeeeee8),
   YELLOW: lin(0xd8b63c),
   BLACK: lin(0x1c1c1e),
+  WORN_BLACK: lin(0x474649),
   US_BLUE: lin(0x223a6a),
   // FS 31136 (Insignia Red)
   US_RED: lin(0xa92b2f),
@@ -363,6 +364,13 @@ const PARS = /* glsl */ `
       vec2 w = nat == 16 ? 0.175 + 0.2 * a * a : 0.16 + 0.145 * a * a;
       SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.18 ), max( a.y - 1.0, a.x - w.y - 0.18 ) ), ${MK.WHITE} )
       SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
+    } else if ( nat == 17 && kind < 1.5 ) {
+      // Batı Almanya, G.91'de (brd4): kollar geniş, beyaz kalın ve uca doğru hafif incelir; siyahı solmuş (görsellerden ölçüldü)
+      vec2 a = abs( q );
+      vec2 w = 0.2 + 0.26 * a * a;
+      vec2 e = 0.17 - 0.035 * a;
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x - e.x ), max( a.y - 1.0, a.x - w.y - e.y ) ), ${MK.WHITE} )
+      SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.WORN_BLACK} )
     } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {
       // Savaş sonrası RAF (1947'den): D tipi rozet gövdede ve kanatta aynı (mavi, beyaz, kırmızı; çaplar 3 : 2 : 1, sarı halka
       // yok); kuyruk bayrağı eşit şeritli. Donanma (9): kuyruk bayrağı yok
@@ -646,7 +654,7 @@ const COLOR = /* glsl */ `
       // ABD (us, us42): kanatta yıldız üstte yalnız sol (+x), altta yalnız sağ kanatta. Ordu Hava Kuvvetleri savaş boyunca böyle;
       // donanma 1942'de dört yüze koydu, 1 Şubat 1943'te tek kanada döndü (oyunun yıldız-çubuk arması 1943 ortasından sonra)
       int skNk = int( skNat.x + 0.5 );
-      if ( wingMark && ( skNk == 10 || skNk == 3 || skNk == 11 || skNk == 12 ) && ( mp.x > 0.0 ) != ( facing > 0.0 ) ) continue;
+      if ( wingMark && ( skNk == 10 || skNk == 3 || skNk == 11 || skNk == 12 || skNk == 17 ) && ( mp.x > 0.0 ) != ( facing > 0.0 ) ) continue;
       // Bombardıman Komutanlığının gece düzeni (skD.w): siyah alt kanatta rozet yok
       if ( wingMark && skD.w > 0.5 && facing < 0.0 ) continue;
       vec3 t = skMarkT[ i ].xyz;
