@@ -11,6 +11,7 @@ import { missileSpot, type Hardpoint, type StoreDef } from '../sim/aircraft/stor
 import { gearHeight, groundAngle } from '../sim/aircraft/flightModel';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { NozzleRig, staticNozzle } from './nozzle';
+import { GEAR_COVER, GEAR_EXTRA, GearRig, isGearJoint, tagWheels, type GearMeshes, type GearWheel, type GeoCut, type StayTag } from './gearMotion';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
@@ -50,6 +51,9 @@ function tag(g: Geo, part: 'glass' | 'dark'): Geo {
   return g;
 }
 
+export { GEAR_COVER, GEAR_EXTRA };
+export type { GearWheel };
+
 /** Eklem bilgisi: ad, dönme noktası (model ekseninde), gövde siluetinin parçası mı, menteşe ekseni (varsa). */
 interface JointTag { name: string; pivot: V3; big: boolean; axis?: V3; parent?: string }
 
@@ -67,8 +71,7 @@ function joint(name: string, pivot: V3, geos: Geo[], big = false, axis?: V3, par
   return geos;
 }
 
-/** İniş takımı kaydı (yere oturtma ve ölçüm): tekerlekler (aks X ekseninde) ve bacakların gövdeye bağlandığı uçlar, model ekseninde. */
-export interface GearWheel { x: number; y: number; z: number; r: number; w: number }
+/** İniş takımı kaydı (yere oturtma, ölçüm ve oyundaki hareket): tekerlekler ve bacakların gövdeye bağlandığı uçlar, model ekseninde. */
 export interface GearPoint { x: number; y: number; z: number; what: 'leg' | 'stay' | 'nose' | 'tail' }
 export interface GearRec { wheels: GearWheel[]; points: GearPoint[] }
 /** baseModel kurarken açık: tekerlek ve takım kurucuları buraya yazar. */
@@ -943,7 +946,7 @@ function propGear(o: PropGearOpts): Geo[] {
     const parts = [
       ...strut,
       ...(o.twin ? [1, -1].flatMap((k) => wheelParts(o.rw, o.tw, wx + k * o.twin!, axle.y, axle.z)) : wheelParts(o.rw, o.tw, wx, axle.y, axle.z)),
-      ...(o.stays ?? []).map((q, i) => gearShade(rod(at0(q.k), stayEnds[i], r * 0.42, 5), 'paint')),
+      ...(o.stays ?? []).map((q, i) => stayRod(at0(q.k), stayEnds[i], r * 0.42, 5)),
     ];
     // Kapak çizimdeki bacağa göre kurulur, oturan bacağın yatay kaymasıyla gider (Yak-3, P-51D: bacak hücum kenarının arkasına)
     const top0 = v(s * o.top[0], o.top[1], o.top[2]);
@@ -1591,6 +1594,20 @@ function gearShade(g: Geo, s: GearShade): Geo {
   return g;
 }
 
+/** Ayrıntı ağının adlı dilimi (gearMotion.ts Flap testi: 'yuva' kapakların arasındaki koyu iç). */
+function gearCut(g: Geo, key: string): Geo {
+  g.userData.cut = key;
+  return g;
+}
+
+/** Destek çubuğu: a bacaktaki ucu, b gövdedeki ucu. Oyunda bacak toplanırken gövdedeki ucundan bacağa yeniden uzanır (gearMotion.ts). */
+function stayRod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg: number, shade: GearShade | null = 'paint'): Geo {
+  const g = rod(a, b, r, seg);
+  if (shade) gearShade(g, shade);
+  g.userData.stay = { a: a.toArray(), b: b.toArray(), r } satisfies StayTag;
+  return g;
+}
+
 /**
  * Lastikli tekerlek (aks X ekseninde): yuvarlak omuzlu kara lastik, jant ve göbek. Ayrıntılı modelde jantın iki yüzü profilden:
  * kenar dudağı, çanak, göbek, aks kapağı; dış yüz boyalı, ana tekerin iç yüzü koyu (fren). Ortadaki teker (kuyruk, burun) iki
@@ -1660,7 +1677,7 @@ function migGear(gh: number): Geo[] {
       new THREE.CylinderGeometry(0.045, 0.045, 0.2, sg(8)).rotateZ(Math.PI / 2).translate(x - s * 0.1, axle, z),
       gearShade(bar([x, -0.92, z - 0.06], [x, -1.18, z - 0.17], 0.022), 'paint'),
       gearShade(bar([x, -1.18, z - 0.17], [x, axle + 0.05, z - 0.05], 0.022), 'paint'),
-      gearShade(bar([x, -0.7, z], [x - s * 0.4, -0.16, z + 0.04], 0.03), 'paint'),
+      stayRod(new THREE.Vector3(x, -0.7, z), new THREE.Vector3(x - s * 0.4, -0.16, z + 0.04), 0.03, 6),
       ...wheelParts(RW, 0.16, x - s * 0.17, axle, z),
     ];
     // Kapak gövde boyasında (gümüş), bacak ve tekerlek koyu
@@ -2640,7 +2657,7 @@ function jetGear(o: JetGearOpts): Geo[] {
       gearShade(rod(v(x, low - 0.22, m.z - 0.16), v(x, m.axle + 0.05, m.z - 0.05), 0.02, 4), 'paint'),
       // Destek: içe katlanan bacakta arkaya (menteşe ekseni boyunca); içe giden destek toplanınca 0,4 m yukarı dönüp
       // kanadın üstünden çıkıyordu (F-86, 2026-11-22). Dışa ve öne katlananlarda eskisi gibi içe
-      gearShade(rod(mir(stayFrom), mir(stay1), 0.028, 5), 'paint'),
+      stayRod(mir(stayFrom), mir(stay1), 0.028, 5),
       ...wheelParts(m.rw, m.tw, x - s * m.dx, m.axle, m.z),
     ];
     const top0 = v(x, m.top, m.z);
@@ -2702,8 +2719,8 @@ function hurricaneGear(): Geo[] {
     const parts = [
       ...oleo(mir(top1), v(x, AX, 0.75), 0.058, pistonLen(1.06)),
       rod(v(x, AX, 0.75), v(s * 1.03, AX, 0.75), 0.034, 6),
-      gearShade(rod(v(x, -1.22, 0.64), mir(inner), 0.024, 5), 'paint'),
-      gearShade(rod(v(x, -1.28, 0.66), mir(rear), 0.024, 5), 'paint'),
+      stayRod(v(x, -1.22, 0.64), mir(inner), 0.024, 5),
+      stayRod(v(x, -1.28, 0.66), mir(rear), 0.024, 5),
       ...wheelParts(0.335, 0.22, s * 1.14, AX, 0.75),
     ];
     const door = legFairing(s * 1.37, [[0.69, -0.86], [0.5, -0.86], [0.44, -1.55], [0.42, -1.83], [1.28, -1.91]]);
@@ -2972,9 +2989,9 @@ function salamanderGear(gh: number): Geo[] {
   };
   for (const s of [1, -1]) {
     const pivot: V3 = [s * sideAt(-0.3), HY, -0.3];
-    const parts = [...flap(s), bay(() => s * 0.16, (z) => s * (sideAt(z) - 0.02), 0.22, -1.1)];
+    const parts = [...flap(s), gearCut(bay(() => s * 0.16, (z) => s * (sideAt(z) - 0.02), 0.22, -1.1), 'yuva')];
     // Burun yuvası (sol kapakla içe döner)
-    if (s > 0) parts.push(noseDoor, bay(() => -0.07, () => 0.12, 3.56, 2.7));
+    if (s > 0) parts.push(noseDoor, gearCut(bay(() => -0.07, () => 0.12, 3.56, 2.7), 'burunyuva'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', pivot, parts, false, [0, 0, 1]));
   }
   return out;
@@ -6272,7 +6289,7 @@ function defineModel(key: string): ModelDef {
           const hx = s * 2.58 + k * 0.46;
           return legFairing(hx, [[5.28, -0.68], [2.97, -0.68], [3.0, -1.62], [5.25, -1.64]]).translate(-hx, 0.68, 0).rotateZ(k * 0.33).translate(hx, -0.68, 0);
         }),
-        tag(TUB.patch(1, 5.28, 2.97, -Math.PI + 0.2, -0.2, 0.014, null, 3).translate(s * 2.58, 0, 0), 'dark'),
+        gearCut(tag(TUB.patch(1, 5.28, 2.97, -Math.PI + 0.2, -0.2, 0.014, null, 3).translate(s * 2.58, 0, 0), 'dark'), 'yuva'),
       ], false, [0, 0, 1]));
       // ---- Ana takım: dış bacak landingGear'da (propGear, tekerin dışında); iç bacak, aks, iki bacak arasında çapraz bağlar ve
       // iç destek burada, aynı eklemde (aynı menteşe ve eksen)
@@ -6289,7 +6306,7 @@ function defineModel(key: string): ModelDef {
           rod(v(s * 2.58, -2.22, 4.854), axle, 0.054, 6),
           gearShade(rod(on(0.47), on(0.47, true), 0.04, 5), 'paint'),
           ...(DETAIL ? [gearShade(rod(on(0.47), on(0.6, true), 0.026, 5), 'paint'), gearShade(rod(on(0.6), on(0.47, true), 0.026, 5), 'paint')] : []),
-          gearShade(rod(on(0.82), brace, 0.038, 5), 'paint'),
+          stayRod(on(0.82), brace, 0.038, 5),
         ];
         return [...gearMark(top, 'leg'), ...gearMark(brace, 'stay'), ...joint(s > 0 ? 'takimL' : 'takimR', [s * 2.8, -0.6, 4.754], parts.map((g) => tag(g, 'dark')), false, [-s, 0, 0])];
       });
@@ -6674,7 +6691,7 @@ function defineModel(key: string): ModelDef {
             const hx = bx + k * HW;
             return legFairing(hx, [[4.5, -1.2], [3.45, -1.2], [3.47, -1.75], [4.45, -1.75]]).translate(-hx, 1.2, 0).rotateZ(k * 0.35).translate(hx, -1.2, 0);
           }),
-          tag(BELLY.patch(1, 4.5, 3.45, -Math.PI + 0.8, -0.8, 0.012, null, 3).translate(bx, 0, 0), 'dark'),
+          gearCut(tag(BELLY.patch(1, 4.5, 3.45, -Math.PI + 0.8, -0.8, 0.012, null, 3).translate(bx, 0, 0), 'dark'), 'yuva'),
         ], false, [0, 0, 1]);
       });
       // ---- Pike frenleri: kanat altında motorların dışında, merdiven biçimli; menteşe önde, açılınca arkası aşağı döner
@@ -7791,7 +7808,7 @@ function defineModel(key: string): ModelDef {
           ...retractTailWheel(-5.63, -0.8, 0.13, 0.08, -0.19, -5.535),
           // Kuyruk tekeri: bacaktan öne, gövdeye çapraz destek; yuvanın iki kenarında dışa açık iki kapak (tekerle toplanır)
           ...joint('takimN', [0, -0.19, -5.535], [
-            tag(rod(v(0, -0.434, -5.573), v(0, -0.22, -5.2), 0.017, 4), 'dark'),
+            tag(stayRod(v(0, -0.434, -5.573), v(0, -0.22, -5.2), 0.017, 4, null), 'dark'),
             ...[1, -1].map((s) => slantX(plate(s * 0.1, [[-5.3, -0.3], [-5.82, -0.2], [-5.82, -0.4], [-5.36, -0.48]]), s * 0.8, -0.25)),
           ], false, [-1, 0, 0]),
           // Bacağın önündeki levha (dalış freni de): üstte geniş, altta dar; teker toplanınca yuvayı örter (gövde boyasında)
@@ -10296,7 +10313,7 @@ function defineModel(key: string): ModelDef {
           scoop.geo(8, [false, true]).translate(x + out * 0.3, 0, 0),
           tag(scoop.disc(2.37, 1, 8).translate(x + out * 0.3, 0, 0), 'dark'),
           // Teker yuvası (kapakların arasında)
-          tag(pod.patch(1, 0.6, -0.8, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45, 0.004).translate(x, 0, 0), 'dark'),
+          gearCut(tag(pod.patch(1, 0.6, -0.8, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45, 0.004).translate(x, 0, 0), 'dark'), 'yuva'),
         ];
       };
       // Kanadın alt yüzü (satırdaki profilden): soğutucu teknelerinin yeri
@@ -19144,7 +19161,7 @@ function pantherGear(gh: number): Geo[] {
       gearShade(rod(p(LX, -0.74, MZ), p(LX, -0.9, MZ), 0.036, 8), 'chrome'),
       grey(rod(p(LX, -0.87, MZ), p(LX, AX - 0.03, MZ), 0.047, 8)),
       rod(p(LX, AX, MZ), p(WX - 0.02, AX, MZ), 0.034, 6),
-      gearShade(rod(p(LX, -0.46, MZ), stay, 0.021, 6), 'chrome'),
+      stayRod(p(LX, -0.46, MZ), stay, 0.021, 6, 'chrome'),
       ...hubs(wheelParts(RW, TW, s * WX, AX, MZ)), ...tread(RW, TW, s * WX, AX, MZ),
     ];
     if (DETAIL) {
@@ -19269,7 +19286,7 @@ function pantherGear(gh: number): Geo[] {
     // Yuvanın koyu içi: gövdenin altını izleyen ince levha, kapakla aynı eklemde (toplanınca içeri döner); bacak önündeki uçtan iner
     const bay = (DETAIL ? [3.12, 3.02, 2.9, 2.7, 2.5, 2.3, 2.1, 1.9] : [3.1, 2.7, 2.3, 1.9]).map((z) =>
       (DETAIL ? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.28, 0.305] : [0, 0.15, 0.305]).map((q) => q * Math.min(1, 0.62 + (3.12 - z) * 1.73)).map((x) => v(s * x, bellyAt(x, z) - 0.006, z)));
-    parts.push(tag(painted(gridSheet(bay, () => v(0, -1, 0)), (q) => (Math.abs(q.x) > 0.28 ? 0x33383a : 0x141618), 0.1), 'dark'));
+    parts.push(gearCut(tag(painted(gridSheet(bay, () => v(0, -1, 0)), (q) => (Math.abs(q.x) > 0.28 ? 0x33383a : 0x141618), 0.1), 'dark'), 'yuva'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * HX, botAt(HX, 2.4) + 0.01, 2.4], parts, false, [0, 0, 1]));
   }
   return out;
@@ -23333,26 +23350,6 @@ function skyDetails(H: JetHull): Geo[] {
   return out;
 }
 
-/**
- * Takımın genel eklemlere ek parçaları: [eklem, takım açısının çarpanı]. gameRenderer animateParts bacaklarla birlikte döndürür, takım
- * toplanınca gizler. kapakY: takım açıkken görünen koyu yuva levhaları (dönmez); takim?T: bacağın ucunda kendi ekseninde burulan
- * teker; takim?D: bacağa mafsallı, katlanan destek kolu; kapak2, kapakN: tekerin öndeki kapakları ve burun kapağı.
- */
-export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
-  ['kapakY', 0], ['kapakN', -1], ['kapak2L', -1], ['kapak2R', 1], ['takimLT', -1], ['takimRT', 1], ['takimLD', -0.6], ['takimRD', -0.6], ['takimND', 0.68],
-  // B-66B: alt kenarından 160° açılan yan kapaklar
-  ['kapak3L', -1.776], ['kapak3R', 1.776],
-  // Batı Alman F-84F: kanat uçlarının altındaki iniş farları (79° ile kapanır)
-  ['kapakFL', -0.879], ['kapakFR', 0.879],
-  // Il-28: naselin iki büyük alt kapağı (menteşeden 48°) ve sağ burun kapağı
-  ['kapak4L', -0.53], ['kapak4R', 0.53], ['kapak5L', 0.53], ['kapak5R', -0.53], ['kapak2N', 1],
-  // G.91: karındaki teker kapakları (144°)
-  ['kapak6L', -1.6], ['kapak6R', 1.6],
-  // MiG-19: öne eğik bacak yatık eksende 112° döner
-  ['takimLC', -1.247], ['takimRC', 1.247],
-];
-/** Yuvaları kapatan kabuk: tersine, yalnız takım toplanınca (ve uzakta küçükken) görünür. */
-export const GEAR_COVER: readonly string[] = ['ortuL', 'ortuR', 'ortuN'];
 /** Park eden uçak (takımı açık): yuvaların kabuğu çizilmez. Kabuğu olmayan modelde aynısı döner. */
 const openWells = (c: CachedModel): CachedModel => (c.joints.some((j) => GEAR_COVER.includes(j.name)) ? { ...c, joints: c.joints.filter((j) => !GEAR_COVER.includes(j.name)) } : c);
 
@@ -24120,7 +24117,7 @@ function starGear(gh: number, G = false): Geo[] {
       const a0 = top(z);
       return F.v(z, a0 + ((F.aX(z, x1, false) - a0) * j) / m, 0.004, s);
     }), dark, 0.1);
-    doors.push(bay(0.85, -0.8, (z) => F.aY(z, YT - 0.012), 0.1, D ? 13 : 2, D ? 6 : 2, () => 0x141412));
+    doors.push(gearCut(bay(0.85, -0.8, (z) => F.aY(z, YT - 0.012), 0.1, D ? 13 : 2, D ? 6 : 2, () => 0x141412), 'yuva'));
 
     if (D) {
       // Yuvanın içindeki borular, kaburgalar ve tekerin yatağı
@@ -24128,13 +24125,13 @@ function starGear(gh: number, G = false): Geo[] {
         const a0 = F.aY(z, YT - 0.012);
         return F.pt(z, a0 + (F.aX(z, 0.1, false) - a0) * u, off, s);
       };
-      const run = (u: number, z0: number, z1: number, r: number, c: number) => doors.push(cruTint(polyTube(span(7, z0, z1).map((z, i) => inWell(z, u + 0.05 * Math.sin(i * 1.7 + u * 9), 0.014)), r), c, 0.5));
+      const run = (u: number, z0: number, z1: number, r: number, c: number) => doors.push(gearCut(cruTint(polyTube(span(7, z0, z1).map((z, i) => inWell(z, u + 0.05 * Math.sin(i * 1.7 + u * 9), 0.014)), r), c, 0.5), 'yuva'));
       run(0.14, 0.8, -0.24, 0.011, 0x8d9095);
       run(0.34, 0.8, -0.72, 0.008, 0x20211f);
       run(0.52, 0.8, -0.5, 0.013, 0x7a7d80);
       run(0.72, 0.78, -0.74, 0.0075, 0x9a7a3a);
       run(0.88, 0.8, -0.74, 0.012, 0x5f6266);
-      for (const z of [0.66, 0.4, 0.14, -0.12, -0.38, -0.62]) doors.push(cruTint(polyTube(span(6, 0.02, 0.97).map((u) => inWell(z, u, 0.007)), 0.011), 0x55602a, 0.25));
+      for (const z of [0.66, 0.4, 0.14, -0.12, -0.38, -0.62]) doors.push(gearCut(cruTint(polyTube(span(6, 0.02, 0.97).map((u) => inWell(z, u, 0.007)), 0.011), 0x55602a, 0.25), 'yuva'));
     }
 
     // ---- burun yuvası: iki yanda sarkan kapak ve karanlık yuva
@@ -24148,7 +24145,7 @@ function starGear(gh: number, G = false): Geo[] {
       doors.push(cruTint(hunDoor([[5.37, top(5.37) - 0.006], [3.95, top(3.95) - 0.006], [3.95, top(3.95) - 0.232], [5.175, top(5.175) - 0.232]], (y) => xd(y) - s * 0.0105, 0.004), (p) => (Math.abs((((p.z + 9) / 0.21) % 1) - 0.5) > 0.42 ? 0x59622a : GREEN(p)), 0.25));
       for (const z of [4.3, 4.85]) doors.push(steel(pipe(V(s * 0.09, -0.5, z), V(xd(-0.68) - s * 0.012, -0.68, z + 0.05), 0.01, 0.01, 6)));
     }
-    doors.push(bay(5.4, 3.86, (z) => F.aX(z, 0.205, false), 0, D ? 11 : 1, D ? 3 : 1, (p) => (Math.abs((((p.z + 9) / 0.22) % 1) - 0.5) > 0.42 ? 0x3c401f : 0x161613)));
+    doors.push(gearCut(bay(5.4, 3.86, (z) => F.aX(z, 0.205, false), 0, D ? 11 : 1, D ? 3 : 1, (p) => (Math.abs((((p.z + 9) / 0.22) % 1) - 0.5) > 0.42 ? 0x3c401f : 0x161613)), 'burunyuva'));
     if (G) for (const g of doors.slice(iN)) g.translate(0, 0, -0.112);
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * 0.72, -0.262, 0.3], doors, false, [0, 0, 1]));
   }
@@ -26312,13 +26309,13 @@ function f8uGear(): Geo[] {
       const a0 = H.aY(z, ya(z));
       return H.v(z, a0 + ((-Math.PI / 2 - a0) * j) / (D ? 6 : 2), 0.004, s);
     }), dark, 0.1);
-    doors.push(bay(0.965, -0.72, (z) => yTop(z) - 0.012, D ? 14 : 2, (p) => (Math.abs((((p.z + 9) / 0.42) % 1) - 0.5) > 0.44 ? 0x4c4d49 : p.y < -0.88 ? 0x232322 : 0x171716)));
-    doors.push(bay(-0.72, -1.3, () => -0.95, D ? 5 : 1, () => 0x1b1b1a));
+    doors.push(gearCut(bay(0.965, -0.72, (z) => yTop(z) - 0.012, D ? 14 : 2, (p) => (Math.abs((((p.z + 9) / 0.42) % 1) - 0.5) > 0.44 ? 0x4c4d49 : p.y < -0.88 ? 0x232322 : 0x171716)), 'yuva'));
+    doors.push(gearCut(bay(-0.72, -1.3, () => -0.95, D ? 5 : 1, () => 0x1b1b1a), 'yuva'));
     if (D) for (const [y, r, col] of [[-0.42, 0.011, 0x8d8e87], [-0.55, 0.016, 0x55564f], [-0.7, 0.012, 0x7d6f45]] as const) {
-      doors.push(cruTint(polyTube(cruSpan(0.93, -0.69, 5).map((z, i) => {
+      doors.push(gearCut(cruTint(polyTube(cruSpan(0.93, -0.69, 5).map((z, i) => {
         const p = H.at(z, y + (i % 2 ? 0.014 : 0), 0.012, s);
         return V(p[0], p[1], p[2]);
-      }), r), col, 0.4));
+      }), r), col, 0.4), 'yuva'));
     }
     // Karın kapağı: orta çizginin yanında asılı levha, delikleri ve dikmesi; ön ve alt kenarı kırmızı
     const KX = 0.236;
@@ -26344,11 +26341,11 @@ function f8uGear(): Geo[] {
     // ---- burun yuvası: iki yanda sarkan kapak, arkada koyu perde, karanlık yuva
     doors.push(plate(s, [[5.226, -0.64], [3.794, -0.72], [3.793, -0.952], [5.224, -0.868]], 0.2, 0.09, -0.66, 0.018));
     if (D) doors.push(plate(s, [[5.23, -0.858], [3.79, -0.942], [3.79, -0.956], [5.23, -0.872]], 0.198, 0.09, -0.66, 0.022, RED));
-    if (s > 0) doors.push(cruTint(box(0.38, 0.2, 0.05, 0, -0.84, 3.79), 0x4b2a24, 0.2));
-    doors.push(cruTint(cruGrid(D ? 8 : 1, D ? 3 : 1, (i, j) => {
+    if (s > 0) doors.push(gearCut(cruTint(box(0.38, 0.2, 0.05, 0, -0.84, 3.79), 0x4b2a24, 0.2), 'perde'));
+    doors.push(gearCut(cruTint(cruGrid(D ? 8 : 1, D ? 3 : 1, (i, j) => {
       const z = 5.42 - (1.65 * i) / (D ? 8 : 1);
       return H.v(z, H.aX(z, 0.2) + (-Math.PI / 2 - H.aX(z, 0.2)) * (j / (D ? 3 : 1)), 0.004, s);
-    }), (p) => (Math.abs((((p.z + 9) / 0.36) % 1) - 0.5) > 0.42 ? 0x454642 : 0x191918), 0.1));
+    }), (p) => (Math.abs((((p.z + 9) / 0.36) % 1) - 0.5) > 0.42 ? 0x454642 : 0x191918), 0.1), 'burunyuva'));
     out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * 0.66, -0.3, 0.1], doors, false, [0, 0, 1]));
   }
 
@@ -29135,9 +29132,9 @@ function f4fGear(): Geo[] {
       rod(foot, wheel, 0.03, 6),
       // Makas bağlantısı pistonun önünde
       ...(DETAIL ? [rod(at(0.47).add(v(0, 0, 0.07)), at(0.27).add(v(0, 0, 0.1)), 0.012, 4), rod(at(0.27).add(v(0, 0, 0.1)), at(0.06).add(v(0, 0, 0.05)), 0.012, 4)].map((g) => gearShade(g, 'paint')) : []),
-      gearShade(rod(at(0.55), flank, 0.022, 5), 'paint'),
-      gearShade(rod(foot.clone().add(v(-s * 0.02, 0.03, 0)), belly, 0.024, 5), 'paint'),
-      gearShade(rod(at(0.55), belly.clone().add(v(0, 0, 0.03)), 0.022, 5), 'paint'),
+      stayRod(at(0.55), flank, 0.022, 5),
+      stayRod(foot.clone().add(v(-s * 0.02, 0.03, 0)), belly, 0.024, 5),
+      stayRod(at(0.55), belly.clone().add(v(0, 0, 0.03)), 0.022, 5),
       ...wheelParts(RW, TW, wheel.x, wheel.y, wheel.z),
     ];
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * 0.32, -1.11, 0.47], parts.map((g) => tag(g, 'dark')), false, [0, 0, -1]));
@@ -29387,7 +29384,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
       for (const q of legs) {
         notePoint(mir(q.top), 'leg');
         notePoint(mir(q.stay), 'stay');
-        parts.push(...(DETAIL ? oleo(mir(q.top), mir(q.axle), 0.045, pistonLen(q.top.distanceTo(q.axle))) : [gearShade(rod(mir(q.top), mir(q.axle), 0.045, 5), 'paint')]), gearShade(rod(mir(q.from), mir(q.stay), 0.022, 5), 'paint'));
+        parts.push(...(DETAIL ? oleo(mir(q.top), mir(q.axle), 0.045, pistonLen(q.top.distanceTo(q.axle))) : [gearShade(rod(mir(q.top), mir(q.axle), 0.045, 5), 'paint')]), stayRod(mir(q.from), mir(q.stay), 0.022, 5));
       }
       parts.push(rod(v(s * 2.17, -1.27, 1.06), v(s * 2.67, -1.27, 1.06), 0.025, 6), ...wheelParts(0.45, 0.3, s * 2.42, -1.27, 1.06));
       const plate = underPaint(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }).translate(s * 2.42, 0, 1.095));
@@ -29482,7 +29479,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
         ...wheelParts(0.76, 0.42, s * X, AY, AZ),
         gearShade(rod(on(0, -1.31), on(1, -1.31), 0.05, 6), 'paint'),
         // Toplama dikmeleri yalnız ayrıntılı modelde
-        ...(DETAIL ? [0, 1].map((i) => gearShade(rod(on(i, -1.85), ends[i], 0.035, 5), 'paint')) : []),
+        ...(DETAIL ? [0, 1].map((i) => stayRod(on(i, -1.85), ends[i], 0.035, 5)) : []),
       ];
       out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * X, TOP, TZ], parts.map((g) => tag(g, 'dark')), false, [-s, 0, 0]));
     }
@@ -29579,7 +29576,7 @@ function landingGear(probe: Probe, bb: THREE.Box3, spec: AircraftSpec | undefine
         ...wheelParts(0.76, 0.4, s * X, AY, AZ),
         gearShade(rod(on(0, -2.1), on(1, -2.1), 0.038, 6), 'paint'),
         // Çatı desteği ve yarıçap kolları yalnız ayrıntılı modelde
-        ...(DETAIL ? [0, 1].flatMap((i) => [gearShade(rod(on(i, -2.0), ap, 0.032, 5), 'paint'), gearShade(rod(on(i, -2.15), ends[i], 0.036, 5), 'paint')]) : []),
+        ...(DETAIL ? [0, 1].flatMap((i) => [stayRod(on(i, -2.0), ap, 0.032, 5), stayRod(on(i, -2.15), ends[i], 0.036, 5)]) : []),
       ];
       out.push(...joint(s > 0 ? 'takimL' : 'takimR', [s * X, TOP, AZ], parts.map((g) => tag(g, 'dark')), false, [-s, 0, 0]));
       out.push(...joint(s > 0 ? 'kapakL' : 'kapakR', [s * (X + 0.46), -1.12, 0], [-1, 1].map((d) => door(s * X + d * 0.46, d)), false, [0, 0, 1]));
@@ -29995,11 +29992,14 @@ function baseModel(kind: string, detail: number): BaseModel {
     const list = jointGeos.filter((g) => jointOf(g)!.name === name);
     const j = jointOf(list[0])!;
     const bp = split(list);
+    if (isGearJoint(name)) tagWheels(bp.dark, gearRec.wheels);
     return {
       name, parent: j.parent, pivot: new THREE.Vector3(...j.pivot), big: j.big, axis: j.axis ? new THREE.Vector3(...j.axis).normalize() : null, solid: opt(bp.body), glass: opt(bp.glass),
       detail: detailGeo([...gearLooks(bp.dark, dark, detail, paint), { geos: bp.pilot, ...LOOK.pilot }]),
     };
   });
+  // Sabit tekerler (kuyruk tekeri, katlanmayan takım)
+  tagWheels(byPart.dark, gearRec.wheels);
   const c: Omit<CachedModel, 'skin' | 'info'> = {
     solid,
     glass: opt(byPart.glass),
@@ -30193,7 +30193,7 @@ function gearLooks(geos: Geo[], dark: { color: number; glow: number; shine: numb
 
 /** Ayrıntı ağı: parça kümeleri görünüşleriyle (renk ve dk köşelere yazılır), boşsa null. */
 function detailGeo(sets: { geos: Geo[]; color: number; glow: number; shine: number }[]): Geo | null {
-  const parts: Geo[] = [];
+  const parts: { c: Geo; cut: string; stay: (StayTag & { color: number; shine: number }) | null }[] = [];
   for (const s of sets) {
     const col = new THREE.Color(s.color);
     for (const g of s.geos) {
@@ -30214,12 +30214,31 @@ function detailGeo(sets: { geos: Geo[]; color: number; glow: number; shine: numb
       }
       c.setAttribute('color', new THREE.BufferAttribute(ca, 3));
       c.setAttribute('dk', new THREE.BufferAttribute(dk, 2));
-      parts.push(c);
+      const st = g.userData.stay as StayTag | undefined;
+      parts.push({ c, cut: (g.userData.cut as string | undefined) ?? '', stay: st ? { ...st, color: s.color, shine: s.shine } : null });
     }
   }
   if (!parts.length) return null;
-  const m = mergeGeometries(parts, false);
+  // Oyundaki takım için dilimler (gearMotion.ts GearRig): önce destekler, sonra kalanı, en sonda tekerler
+  const cutting = parts.some((p) => p.stay || p.cut);
+  const rank = (p: { cut: string; stay: unknown }) => (p.stay ? 0 : /^w\d/.test(p.cut) ? 2 : 1);
+  if (cutting) parts.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 && a.cut !== b.cut ? (a.cut < b.cut ? -1 : 1) : 0));
+  const m = mergeGeometries(parts.map((p) => p.c), false);
   if (!m) throw new Error('ayrıntı birleştirilemedi');
+  if (cutting) {
+    const cuts: GeoCut[] = [];
+    const stays = parts.filter((p) => p.stay).map((p) => p.stay);
+    let at = 0;
+    parts.forEach((p, i) => {
+      const key = p.stay ? `s${i}` : p.cut;
+      const count = p.c.getAttribute('position').count;
+      const last = cuts[cuts.length - 1];
+      if (last?.key === key) last.count += count;
+      else cuts.push({ key, start: at, count });
+      at += count;
+    });
+    m.userData = { cuts, stays };
+  }
   m.computeBoundingSphere();
   return m;
 }
@@ -30813,6 +30832,8 @@ export interface AircraftModel {
   rig: NozzleRig | null;
   /** Katlanır iniş takımı (yerde ve son yaklaşmada görünür). */
   gear: THREE.Object3D | null;
+  /** Takımın hareketi ve dönen tekerler (gearMotion.ts; yalnız moving istenince: oyunda uçan uçak). */
+  gearRig: GearRig | null;
   /** İniş farı (ışıkları tanımlı uçaklarda; takım inikken açılır). */
   landing: THREE.Object3D | null;
   /** İniş farının yerdeki ışığı (yalnız yerde). */
@@ -30849,7 +30870,7 @@ export function doorFixOf(kind: string, detail = 0): string[] {
   return [...cached(kind, detail).doorFix.keys()];
 }
 
-export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?: number; live?: boolean } = {}): AircraftModel {
+export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?: number; live?: boolean; moving?: boolean } = {}): AircraftModel {
   const detail = opts.detail ?? 1;
   const c = cached(kind, detail);
   const root = new THREE.Group();
@@ -30865,7 +30886,8 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     return mesh;
   };
   const base: THREE.Mesh[] = [body];
-  for (const m of [add(root, c.glass, GLASS[detail]), add(root, c.detail, DETAIL_MAT[detail])]) if (m) {
+  const small = add(root, c.detail, DETAIL_MAT[detail]);
+  for (const m of [add(root, c.glass, GLASS[detail]), small]) if (m) {
     fine.push(m);
     base.push(m);
   }
@@ -30886,6 +30908,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
   // Eklemler: dış grup pivotta (döndürülen), iç grup −pivotta (geometri model ekseninde kalır)
   const joints: Record<string, THREE.Object3D> = {};
   const inners: Record<string, THREE.Object3D> = {};
+  const meshes: Record<string, GearMeshes> = {};
   // Başka eklemin üstündeki eklemler (parent) sonra: üst eklemin iç grubuna takılır, onunla birlikte döner
   for (const j of [...c.joints].sort((a, b) => Number(!!a.parent) - Number(!!b.parent))) {
     const outer = new THREE.Group();
@@ -30895,18 +30918,19 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     outer.add(inner);
     const jm = add(inner, j.solid, c.skin);
     if (jm && j.solid && j.solidLod) lods.push({ mesh: jm, full: j.solid, lod: j.solidLod });
-    add(inner, j.glass, GLASS[detail]);
-    add(inner, j.detail, DETAIL_MAT[detail]);
+    meshes[j.name] = { solid: jm, glass: add(inner, j.glass, GLASS[detail]), detail: add(inner, j.detail, DETAIL_MAT[detail]) };
     if (j.axis) outer.userData.axis = j.axis;
     (j.parent && inners[j.parent] ? inners[j.parent] : root).add(outer);
     inners[j.name] = inner;
     joints[j.name] = outer;
-    if (!j.big && !j.name.startsWith('pervane')) fine.push(outer);
+    if (!j.big && !j.name.startsWith('pervane') && !(opts.moving && isGearJoint(j.name))) fine.push(outer);
   }
-  // Katlanır takımın bacakları: takımsız istenirse (uçuşta) gizli; oyunda animateParts açar
+  // Katlanır takımın bacakları: takımsız istenirse (uçuşta) gizli; oyunda gearRig açar
   if (!opts.gear) for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (joints[n]) joints[n].visible = false;
   if (!opts.gear) for (const [n] of GEAR_EXTRA) if (joints[n]) joints[n].visible = false;
   if (opts.gear) for (const n of GEAR_COVER) if (joints[n]) joints[n].visible = false;
+  const gearRig = opts.moving
+    ? new GearRig({ kind, root, joints, inners, meshes, parents: Object.fromEntries(c.joints.map((j) => [j.name, j.parent])), lods, wheels: c.gearRec.wheels, detail: small }) : null;
   const props = c.props.map((_, i) => joints[`pervane${i}`]);
   const disc = add(root, c.disc, discMaterial(c.props[0]?.blades ?? 3, c.propTip));
   if (disc) {
@@ -30940,7 +30964,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
     landing.visible = false;
     root.add(landing);
   }
-  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, guns: gunPorts(kind), rig, gear, landing, landingPool, length: c.length, radius: c.radius, base };
+  return { root, props, disc, joints, fine, near, lods, emitters: c.emitters, guns: gunPorts(kind), rig, gear, gearRig, landing, landingPool, length: c.length, radius: c.radius, base };
 }
 
 /** Uçağın kırılabilen parçaları: gövde (burun, kokpit, orta gövde), kuyruk (arka gövde ve kuyruk yüzeyleri), kanatlar. */
@@ -31058,9 +31082,12 @@ export function fractureModel(kind: string, detail: number): ModelFracture {
   const jointPart: ModelFracture['jointPart'] = {};
   // Üst eklem önce: bölünen eklemin üstündekiler de bölünür (F-8'in kanadındaki flap ve kanatçıklar)
   for (const j of [...c.joints].sort((a, b) => Number(!!a.parent) - Number(!!b.parent))) {
-    // İniş takımı uçuşta zaten içeride
-    if (/^(takim|kapak)/.test(j.name) || GEAR_EXTRA.some(([n]) => n === j.name)) continue;
     let part = classify(j.pivot.x, j.pivot.z);
+    // İniş takımı uçuşta içeride: kopan parçada çizilmez, menteşesi o parçadaysa uçakta da kalmaz
+    if (/^(takim|kapak)/.test(j.name) || GEAR_EXTRA.some(([n]) => n === j.name)) {
+      jointPart[j.name] = (j.parent && jointPart[j.parent]) || part;
+      continue;
+    }
     if (!/^(pervane|rato|taret|bay)/.test(j.name)) {
       const n: Record<WreckPart, number> = { body: 0, tail: 0, wingL: 0, wingR: 0 };
       for (const g of [j.solid, j.glass, j.detail]) if (g) tallyParts(g, classify, n);

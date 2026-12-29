@@ -1187,6 +1187,23 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         Orta/Yüksek +1–2 bin üçgen/uçak (ortalama +%3), Düşük ~aynı.
       - Kalan: duruşta B-17'nin küre tareti (−9 cm), Lancaster'ın dikey kuyrukları (−4 cm), Sea Fury'nin kuyruğu (−5 cm) yere gömülü
         (model ya da `TAIL_ANGLE` incelenmeli); He 162, Ar 234 B/C'nin bacak kaportası yüksek kanadın 30–47 cm altında (bilerek).
+    - Takımın hareketi ve dönen tekerler (2026-12-30, kullanıcı: "kapaklar kapandığında tekerlekler hâlâ dışarıda, tekerlekler bir anda
+      kayboluyor", "yerdeyken dönmüyor"; `gearMotion.ts` `GearRig`, çizelge `gearTuck.ts`). Yalnız oyunda uçan modelde
+      (`buildAircraftModel` `moving`): park eden uçak, hangar, mağaza ve ansiklopedi görselleri aynı, doku yeniden pişmez.
+      - Sıra: önce bacak ve teker yuvaya girer (`LEG_TILL`), sonra ayrı kapaklar kapanır (`DOOR_FROM`), en son yuvayı örten kabuk
+        (`ortu*`) içeriden yerine oturur; açılırken tersi. Süre kapaklı uçakta 1,45, kapaksızda 1,1 kat (`pace`; yalnız görüntü, sim aynı).
+      - Oyunun kanatları gerçekteki gibi ince, yuvaları oyuk değil: teker yuvaya girerken son anda birkaç santim kayar ve yassılaşır.
+        Her uçağın açısı, burulması, kayması ve basıklığı `gearTuck.ts`'te; `node tools/ucak/yuva.mjs --yaz <tür>` bulur. Takımı, kanadı
+        ya da gövdesi değişen (ve yeni) uçakta yeniden çalıştır, `--tabaka <klasör> <tür>` ile toplanma karelerine bak.
+        Ayrıca birleşik duran kapaklar ve koyu yuva ağızları oyunda ayrı parçalara bölünür (`FLAPS`, `PAIR`, `NOSE_PAIR`, `MOUTH`: F-104, F-8, F-86,
+        A-4, MiG-19, G.91, B-66, Il-28, He 162; kesilecek dilimi kurucu `userData.cut` ile ayırır).
+      - Gerçekte yarı açıkta kalan teker uçuşta da görünür (`HALF_OUT`: B-17, Il-2, Blenheim, Halifax, Pe-8, Hs 129, Ki-21, F4F).
+      - Tekerin dönen parçalarını kurulumda `tagWheels` bulur (akstan ortalı ve yuvarlak olan ya da aksın çevresinde eşit aralıkla dizilen);
+        kaliper, çatal ve makas durur. Yuvarlanma hızıyla döner: yavaşken jant ve lastikteki izler, hızlıyken bulanığı (`wheelGeo`); havada
+        yavaşlar, takım toplanırken frenlenir. Denetim `yuva.mjs --teker`.
+      - Destek gövdedeki ucundan bacağa her karede uzanır. Uzak görünüşte bacak ve teker tek ağdır (çizim çağrısı artmaz). Menteşesi
+        kopan kanatta olan bacak ve kapak kanatla gider (`fractureModel` `jointPart`, `GearRig.lose`).
+      - Ölçüm (telefon benzetimi, işlemci 4× yavaş): uçuşta kare 8,7 → 8,5 ms, takım hareket ederken 8,5 → 8,8 ms.
     - Hareketli parçalar eklemdir. Modeli değiştirince ansiklopedi görsellerini ve üretim listesi resimlerini de yeniden üret.
       - Kanat ve kuyruk `controlWing` / `controlFin` ile kurulur: ana yüzey ve kumanda yüzeyi aynı profilden kesilir
         (`airfoilPart`), aralarında yalnız menteşe çizgisi kalır.
@@ -2580,7 +2597,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
 - `tools/ucak/` (2026-12-19): uçak modeli denetimi, model ya da doku değişince önce ve sonra çalıştırılır (bkz. README). `yakin.mjs`:
   yakın çekim paftası (tam, burun, yan, kanat, takım, motor, park; Blender dokulu model), `--karsilastir` önce/sonra yan yana, `--ucgen`
   üçgen bütçesi (ayrıntılı, detay ağı, sade ve park eden uçağın üç görünüşü), `--motor-olc` yıldız motor yerleşimi. `takim.mjs`: iniş
-  takımı (tekerlekler yere, bacaklar ve kapaklar gövdeye; göz denetimi tabakaları). Her araç kendi vite'ını ve geçici tarayıcı profilini açar.
+  takımı (tekerlekler yere, bacaklar ve kapaklar gövdeye; göz denetimi tabakaları). `yuva.mjs`: toplanan takımın yuvaya oturması
+  (`gearTuck.ts` çizelgesi, toplanma kareleri, dönen tekerler). Her araç kendi vite'ını ve geçici tarayıcı profilini açar.
 - `tools/uretim/`: üretim listesi resimleri (`public/uretim/ac-*.webp`, `gun-*.webp`), araştırma siluetleri (`plan/`) ve inşa menüsünün maketleri (`raf-*.webp`, `yapilar.mjs`), oyunun modellerinden.
 - `release/` (git dışı):
   - itch.io paketi;
