@@ -1194,7 +1194,8 @@ export class Planner {
     // Önden görünüş (viewBox 1000 × 170): kanat hafif dihedralli, gövde ortada, motor sayısına göre motorlar
     const big = spec.role === 'bomber';
     const wy = (x: number) => 92 - Math.abs(x) * 16;
-    const engines: number[] = spec.engine.count >= 4 ? [-0.42, -0.22, 0.22, 0.42] : spec.engine.count >= 2 ? [-0.3, 0.3] : [];
+    // MiG-9 ve MiG-19'un iki motoru da gövdenin içinde: kanatta kaporta çizilmez
+    const engines: number[] = /^mig(9|19)/.test(spec.model) ? [] : spec.engine.count >= 4 ? [-0.42, -0.22, 0.22, 0.42] : spec.engine.count >= 2 ? [-0.3, 0.3] : [];
     const svg = `<svg viewBox="0 0 1000 170" class="hp-view" preserveAspectRatio="none">
       <path class="wing" d="M 40 ${wy(-1) - 3} L 500 ${wy(0) - 5} L 960 ${wy(1) - 3} L 960 ${wy(1) + 3} L 500 ${wy(0) + 8} L 40 ${wy(-1) + 3} Z"/>
       ${engines.map((e) => `<ellipse class="eng" cx="${500 + e * 460}" cy="${wy(e) + 8}" rx="${big ? 20 : 16}" ry="${big ? 22 : 18}"/>`).join('')}
