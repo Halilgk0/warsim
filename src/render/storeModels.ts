@@ -673,6 +673,8 @@ export interface Mount {
   kind: HardpointKind;
   /** Gövdeye yaslı yassı tank (slipperTank): askı yok. */
   slipper?: boolean;
+  /** Direk uçağın modelinde (G.91): yalnız kilit ve direğin altından inen yalpa destekleri çizilir. */
+  own?: boolean;
   /** Yükle yüzey arası (models.ts hardpointSlots: gövde altı 0,12, kanat altı ve ray 0,1 m). */
   gap: number;
   /** Yerleşimdeki yarıçap (yükün zarfı). */
@@ -768,6 +770,21 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   const cy = st.kind === 'tank' ? (1 - sy) * m.R : 0;
   const topY = cy + m.R * sy;
   const { c, zc } = pylonChord(st, m);
+  if (m.own) {
+    // Direğin alt kenarı ince (22 mm): kilit bloğu onu sarar
+    const y1 = topY + m.gap + 0.03;
+    box(t, 0, (topY - 0.012 + y1) / 2, zc, 0.052, y1 - topY + 0.012, c * 0.8, METAL);
+    if (q !== 1) return;
+    const an = (46 * Math.PI) / 180;
+    for (const dz of [c * 0.3, -c * 0.3]) {
+      for (const sg of [-1, 1]) {
+        const b = V(sg * m.R * sx * Math.sin(an) * 1.02, cy + m.R * sy * Math.cos(an) * 1.02, zc + dz);
+        tube(t, V(sg * 0.022, topY + m.gap + 0.014, zc + dz), b, 0.011, 0.011, 6, METAL);
+        tube(t, b, b.clone().add(V(sg * Math.sin(an), Math.cos(an), 0).multiplyScalar(-0.012)), 0.022, 0.022, 8, METAL);
+      }
+    }
+    return;
+  }
   const th = THREE.MathUtils.clamp(c * 0.11, 0.045, 0.1);
   const yBot = topY - 0.012;
   if (q === 2) {
@@ -1185,7 +1202,7 @@ const geoCache = new Map<string, { store: THREE.BufferGeometry; pylon: THREE.Buf
 
 /** Bir yükün ve askısının geometrisi (q: 1 yakın, 0 Düşük, 2 uzak); nation: uçağın ülkesi (bomba boyası). */
 export function storeGeometry(st: StoreDef, m: Mount, nation: string | null, col: StoreColors, q: number): { store: THREE.BufferGeometry; pylon: THREE.BufferGeometry | null } {
-  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
+  const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
   const t = new Tris();

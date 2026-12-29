@@ -29956,7 +29956,7 @@ function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null;
 }
 
 /** Bir askıdaki her mühimmatın konumu (çift askıda sıra sol-sağ dönüşümlü: bırakılınca dengeli eksilir). */
-function hardpointSlots(c: CachedModel, h: Hardpoint, n: number, len: number, rad: number, side?: 1 | -1, gap = h.kind === 'center' ? 0.12 : 0.1): THREE.Vector3[] {
+function hardpointSlots(c: CachedModel, h: Hardpoint, n: number, len: number, rad: number, side?: 1 | -1, gap = h.kind === 'center' ? 0.12 : 0.1, own?: number): THREE.Vector3[] {
   const sides = side ? [side] : [-1, 1];
   const out: THREE.Vector3[] = [];
   const half = c.bb.max.x;
@@ -30004,11 +30004,20 @@ function hardpointSlots(c: CachedModel, h: Hardpoint, n: number, len: number, ra
     for (const sgn of sides) {
       const x = sgn * (half * at + dx);
       const w = wingAt(x);
+      if (own !== undefined) {
+        // Direği modelde olan askı: yük direğin alt kenarının ortasına asılır
+        const bot = c.probe.vertical(Math.abs(x), own, false);
+        out.push(new THREE.Vector3(x, (bot ? bot.point.y : w.y) - rad - gap, own));
+        continue;
+      }
       out.push(new THREE.Vector3(x, w.y - rad - gap, w.z + len * 0.12 + dz));
     }
   }
   return out;
 }
+
+/** Kanat altı direkleri modelin parçası olan uçaklar: askı kimliği başına yükün asıldığı z (direğin alt kenarının ortası). */
+const OWN_PYLON: Record<string, Record<string, number>> = { g91: { w: 0.1, o: -0.6 } };
 
 /** Füze askılarının geometrisi (model ve yük başına bir kez kurulur). */
 const rackCache = new Map<string, THREE.BufferGeometry>();
@@ -30128,11 +30137,12 @@ export function buildStoreMeshes(
     // altında (kısa ayaklar), HVAR'ın sıfır boylu rampası ~18 cm
     // İngiliz gövde altı tankı askısız, gövdeye yaslı (slipperTank)
     const slipper = slipperTank(st, h.kind, nation);
-    const gap = slipper ? 0.015 : st.kind === 'rocket' && st.id !== 'hvar' ? 0.06 : h.kind === 'center' ? 0.12 : 0.1;
-    const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side, gap);
+    const own = OWN_PYLON[kind]?.[h.id];
+    const gap = slipper ? 0.015 : own !== undefined ? 0.035 : st.kind === 'rocket' && st.id !== 'hvar' ? 0.06 : h.kind === 'center' ? 0.12 : 0.1;
+    const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side, gap, own);
     if (!pos.length) return null;
-    const mount: Mount = { kind: h.kind, gap, R: rad, L: len, slipper };
-    const span = pylonSpan(st, mount);
+    const mount: Mount = { kind: h.kind, gap, R: rad, L: len, slipper, own: own !== undefined };
+    const span = mount.own ? null : pylonSpan(st, mount);
     if (span) {
       let top = -Infinity;
       for (const p of pos) {

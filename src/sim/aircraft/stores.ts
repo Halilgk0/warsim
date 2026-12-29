@@ -483,7 +483,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     hardpoints: [W(250, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.47 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 120, ['bomb'], { at: 0.654 })],
     presets: [
       { id: 'fb4', name: '2 × 500 lb + 2 × 250 lb', place: [P('w', 'lb500'), P('o', 'lb250')] },
-      { id: 'fbt', name: '2 × 250 lb + iki dış tank', place: [P('o', 'lb250'), P('w', 'tank220')] },
+      { id: 'fbt', name: '2 × 250 lb + iki dış tank', place: [P('o', 'lb250'), P('w', 'tank150')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
     ],
   },
