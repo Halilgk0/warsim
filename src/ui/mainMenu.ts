@@ -31,7 +31,7 @@ import { SHOP_ICON, SHOP_ON, shopCard } from './shop';
 import { keyCount } from '../hangarKeys';
 import { QUEST_ICON, questMarks, questMarksTitle, questsReady } from './quests';
 import { POLL_ICON, pollLeft, pollTitle } from './poll';
-import { localVote, pollRunning, pollShown } from '../net/poll';
+import { localVote, pollRunning } from '../net/poll';
 import { FRIENDS_ICON, MULTI_ON } from './friends';
 import { createRoom, friendsPending } from '../net/friends';
 import { RoomsPanel } from './roomsList';
@@ -1544,10 +1544,10 @@ export class MainMenu {
 
   /**
    * Anket (2026-12-25): geniş ekranda sağda Günlük görevler'in altında resimli kart, dar ekranda ana kartın başında satır (ikisi de
-   * çizilir, ekrana göre biri görünür). Oylama bittikten sonra sonuçlar için birkaç gün daha durur.
+   * çizilir, ekrana göre biri görünür). Oylama bittikten sonra da sonuçlarla durur.
    */
   private pollBtn(cls: 'mm-poll' | 'mm-pollrow'): string {
-    if (!pollShown() || this.gated() || OLD_SITE) return '';
+    if (this.gated() || OLD_SITE) return '';
     const state = pollRunning() ? (localVote() ? L('Oy verdin, sonuçlara bak', 'You voted, see the results') : pollLeft()) : L('Sonuçlar belli oldu', 'The results are in');
     const pic = cls === 'mm-poll' ? `<img src="${import.meta.env.BASE_URL}anket/nesil.webp" alt="" loading="lazy">` : '';
     return `<button class="${cls}" data-mm="poll">${pic}<span>${POLL_ICON}<span><b>${pollTitle()}</b><small>${state}</small></span></span></button>`;
