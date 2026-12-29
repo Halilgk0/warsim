@@ -1,9 +1,9 @@
 // Jet denemesi (yalnız geliştirme sunucusunda, adreste ?jetler): her şeyi açık, yeni ABD jetleri hangarda hazır bir maç açılır; alttaki
 // düğmeler kalkışı, füzeli önlemeyi, tek füze atışını ve ses hızını aşmayı hazır sahnelerle gösterir; ikinci liste jetin gerçekte
 // taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini (ya da karşılaştırmak için eski iki sesten birini;
-// eski-ses/, oyuna girmez) sabitler; "Flare sesi" listesi de öyle. "Bize füze at" Crusader'ımızın arkasında
-// beliren düşmana füze attırır (pilot füzeyi hep görür: karşı tedbir denensin), "Flare" ve "Chaff" elle attırır. Oyunun kendisi olduğu
-// gibi oynanır.
+// eski-ses/, oyuna girmez) sabitler; "Flare sesi" listesi de öyle. "Bize füze at" seçili jetimizin arkasında beliren düşmana füze
+// attırır (pilot füzeyi hep görür: karşı tedbir denensin), "Flare" ve "Chaff" elle attırır. Seçili jetin taşımadığı şeyin (füze, roket,
+// flare, chaff) düğmesi kapalıdır, listesinde "taşımaz" yazar. Oyunun kendisi olduğu gibi oynanır.
 import { Vector3 } from 'three';
 import { sound, type Sample, type SoundId } from '../audio/sound';
 import type { Game } from '../game';
@@ -77,15 +77,28 @@ export async function startJets(game: Game): Promise<void> {
   /** Üssümüze en yakın düşman yapısı (bombardıman hedefi). */
   const target = () => w.structures.filter((s) => s.team > 0 && s.active && s.kind !== 'aa').sort((a, b) => a.pos.distanceTo(site.pos) - b.pos.distanceTo(site.pos))[0];
   let pick = JETS[0];
-  // Seçili jetin taşıdığı füzeler (listeden); taşımayanda füze düğmeleri kapalı, roketi yoksa roket düğmesi
+  // Seçili jetin taşıdığı füzeler (listeden); taşımayanda füze düğmeleri kapalı; roketi, flare'i ya da chaff'ı yoksa onların düğmeleri de
   const loads = document.createElement('select');
   let guided: HTMLButtonElement[] = [];
   let salvo: HTMLButtonElement | null = null;
+  let dropFlare: HTMLButtonElement | null = null;
+  let dropChaff: HTMLButtonElement | null = null;
+  const able = (b: HTMLButtonElement | null, ok: boolean): void => { if (b) Object.assign(b, { disabled: !ok }).style.opacity = ok ? '' : '.4'; };
   const rocketLoad = (id: string) => SPECS[id].loadouts.find((l) => l.rocketCount > 0);
+  // Flare sesi: 2026-12-27'de kullanıcının iki kaydına göre yeniden yapılan çeşitler (üçten kullanıcının seçtiği ikisi, 1 ve 3), yanında eskisi
+  const flares = document.createElement('select');
+  const FLARE_SOUNDS = [['Flare sesi: karışık (1 ve 3)', ''], ['Flare sesi 1', 'flare1'], ['Flare sesi 3', 'flare3'], ['Flare sesi: eski', 'flareEski']];
+  let flareSnd = '';
   const fillLoads = () => {
     const none = missiles(pick) !== pick;
-    for (const b of guided) Object.assign(b, { disabled: none }).style.opacity = none ? '.4' : '';
-    if (salvo) Object.assign(salvo, { disabled: !rocketLoad(pick) }).style.opacity = rocketLoad(pick) ? '' : '.4';
+    for (const b of guided) able(b, !none);
+    able(salvo, !!rocketLoad(pick));
+    const box = SPECS[pick].decoys;
+    able(dropFlare, !!box?.flares);
+    able(dropChaff, !!box?.chaff);
+    flares.disabled = !box?.flares;
+    flares.replaceChildren(...(box?.flares ? FLARE_SOUNDS.map(([text, id]) => new Option(text, id, false, id === flareSnd))
+      : [new Option(box?.chaff ? 'flare taşımaz' : 'flare ve chaff taşımaz', '')]));
     loads.disabled = none;
     if (none) {
       loads.replaceChildren(new Option('füze taşımaz', ''));
@@ -146,21 +159,21 @@ export async function startJets(game: Game): Promise<void> {
       (w as unknown as { fireMissile(ac: Aircraft, target: number): void }).fireMissile(jet, foes[0].id);
     });
   };
-  /** İzlenen, flare ve chaff atabilen uçağımız; yoksa düz uçan yeni bir Crusader. */
-  const decoyJet = (): Aircraft => {
-    const now = w.aircraft.find((x) => x.id === seen && x.status === 'flying' && !x.onGround && x.spec.decoys);
+  /** İzlenen uçağımız, seçili türdense; yoksa bu türden düz uçan yeni bir uçak. */
+  const flown = () => w.aircraft.find((x) => x.id === seen && x.status === 'flying' && !x.onGround && x.spec.id === pick);
+  const ours = (): Aircraft => {
+    const now = flown();
     if (now) return now;
-    const id = SPECS[pick].decoys ? pick : 'f8u2';
     const at = above(site.pos.x, site.pos.z, 4200);
-    const made = w.run(() => w.spawnAirborneFlight(0, id, 1, at, 90, plan('sweep', id, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
+    const made = w.run(() => w.spawnAirborneFlight(0, pick, 1, at, 90, plan('sweep', pick, sweep(new Vector3(at.x + 60000, at.y, at.z), at.y, 9000)), ab));
     // Kamera önden, biraz yandan geriye bakar: atılanlar uçağın arkasında dizilir, panelin altına kaçmaz
     watch(made.members[0], 52, 2.82);
     return made.members[0];
   };
   /** Düşman füzesi: listede radar güdümlü seçiliyse AIM-9C'li Crusader, yoksa AIM-9B'li F-100D tam arkamızda belirir ve hemen atar. */
   const shootUs = async (): Promise<void> => {
-    const fresh = !w.aircraft.some((x) => x.id === seen && x.status === 'flying' && x.spec.decoys);
-    const a = decoyJet();
+    const fresh = !flown();
+    const a = ours();
     if (fresh) await wait(1800);
     // Kamera önden geriye bakar: arkadan gelen füze, atılan flare ve füzenin sapışı aynı karede
     rig.yaw = Math.atan2(-a.fwd.x, -a.fwd.z) + 2.92;
@@ -185,7 +198,7 @@ export async function startJets(game: Game): Promise<void> {
     setTimeout(() => w.run(() => { if (foe.status === 'flying') foe.status = 'recovered'; }), 9000);
   };
   const drop = async (flare: boolean): Promise<void> => {
-    const a = decoyJet();
+    const a = ours();
     // Chaff göğün önünde seçilir: kamera biraz alttan bakar
     if (!flare) rig.pitch = -0.06;
     for (let i = 0; i < 4; i++) {
@@ -195,7 +208,6 @@ export async function startJets(game: Game): Promise<void> {
   };
   // Füze sesinin çeşitleri: listeden biri sabitlenir, yoksa oyundaki gibi rastgele
   let shot = '';
-  let flareSnd = '';
   const any = sound.sample.bind(sound);
   const inner = sound as unknown as { samples: Map<string, Sample>; ctx: AudioContext | null; prepare(b: AudioBuffer, m: { len: number; loop: boolean }): Sample };
   const bank = inner.samples;
@@ -216,10 +228,7 @@ export async function startJets(game: Game): Promise<void> {
   shots.append(new Option('Füze sesi: karışık', ''), new Option('Füze sesi 1: dengeli', 'missile1'), new Option('Füze sesi 2: kısa, sert', 'missile2'), new Option('Füze sesi 3: uzun, gürleyen', 'missile3'),
     new Option('Füze sesi: eski, ikinci', 'eski2'), new Option('Füze sesi: eski, ilk', 'eski1'));
   shots.onchange = () => { shot = shots.value; void loadOld(shot); shots.blur(); };
-  // Flare sesi: 2026-12-27'de kullanıcının iki kaydına göre yeniden yapılan çeşitler (üçten kullanıcının seçtiği ikisi, 1 ve 3), yanında eskisi
-  const flares = document.createElement('select');
   flares.style.cssText = css;
-  flares.append(new Option('Flare sesi: karışık (1 ve 3)', ''), new Option('Flare sesi 1', 'flare1'), new Option('Flare sesi 3', 'flare3'), new Option('Flare sesi: eski', 'flareEski'));
   flares.onchange = () => { flareSnd = flares.value; void loadOld(flareSnd); flares.blur(); };
   let night = false;
   let slow = 1;
@@ -263,8 +272,8 @@ export async function startJets(game: Game): Promise<void> {
     shots,
     flares,
     button('Bize füze at', () => void shootUs()),
-    button('Flare', () => void drop(true)),
-    button('Chaff', () => void drop(false)),
+    (dropFlare = button('Flare', () => void drop(true))),
+    (dropChaff = button('Chaff', () => void drop(false))),
     // Dört uçaklık kol hedefe 14 km kala bomba koşusunda: bölme kapakları açılır, bombalar ~20 sn sonra bırakılır. Avcı-bombardıman
     // seçiliyse kendi bombalarıyla dalar; bomba taşımayan jette B-66B
     button('Bombala', () => strike(false)),

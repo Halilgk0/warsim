@@ -734,7 +734,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       denetler). Ana oyuna alınırken `LOOK_FROM`'a o yayından sonraki gün yazılır: günün mağazası oyuncunun önünde değişmesin. Migration yok.
     - Yerel deneme sayfası `http://localhost:5173/?jetler` (`src/dev/jetler.ts`, yalnız geliştirmede): hangarda yeni jetler (`JETS`; Almanya'nınkiler başta), altta
       kalkış, füzeyle önleme, "Bize füze at", flare, chaff, "Bombala", ses hızını aşma, gece ve ağır çekim düğmeleri; ikinci liste jetin taşıdığı
-      füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini (ya da karşılaştırmak için eski iki sesten birini: `src/dev/eski-ses`, derlemeye girmez; ses seçilince silinir) sabitler. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
+      füzelerden birini takar (radar güdümlüyse bize atılan füze de öyledir), "Füze sesi" listesi üç atış sesinden birini (ya da karşılaştırmak için eski iki sesten birini: `src/dev/eski-ses`, derlemeye girmez; ses seçilince silinir) sabitler.
+      Seçili jetin taşımadığı şeyin (füze, roket, flare, chaff) düğmesi kapalıdır, listesinde "taşımaz" yazar (`fillLoads`); başka jete sessizce geçilmez. Denemesi scratchpad `nesil2/araclar/jetler_dene.cjs`.
     - Karlı haritada çıplak metal karı yansıtır (`atmosphere.ts` `syncGround`, `SNOW_ALBEDO`; altı yeşil kalıyordu).
     - Boya ve gölge örneği (2026-12-26, F-100D; kullanıcı: "png giydirme gibi duruyor", örnek onaylanınca öbür jetlere):
       - Reçete `tools/blender/ozel_f100.py`: dikişin kenarı kıvrık sac, perçin çukuru ve açık başı, dikey ton kolonları, dikiş kiri ve akıntı
