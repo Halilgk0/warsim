@@ -228,8 +228,11 @@ export function diveBombCommand(ac: Aircraft, brain: Brain, world: World, _dt: n
       // bombayı %70 irtifada zorla, hedefin ~190 m ötesine bırakıyordu (2026-12-01, oyuncu bildirimi). Sınıra yaklaşan jet, sapma
       // zaten küçükse bırakma irtifasının 1,4 katında bırakır.
       const ias = ac.speed * Math.sqrt(sigma(Math.max(ac.pos.y, 0)));
-      const relAlt = ac.spec.engine.kind === 'jet' && ias > ac.spec.vne * 0.86 ? dive.releaseAlt * 1.4 : dive.releaseAlt;
-      if (h <= relAlt && ((miss < tol && steep) || h <= dive.releaseAlt * 0.7)) {
+      // Ses üstü jet 330 m/sn ile dalıyor: 25 m'lik payı beklerken zeminden kaçış bombadan önce araya giriyor, bombalar 200 m öteye
+      // savruluyordu (MiG-19S, 2026-12-29). Onda pay 45 m, bırakma irtifası her hızda yüksek.
+      const fast = ac.spec.vMax > 330;
+      const relAlt = ac.spec.engine.kind === 'jet' && (fast || ias > ac.spec.vne * 0.86) ? dive.releaseAlt * 1.4 : dive.releaseAlt;
+      if (h <= relAlt && ((miss < (fast ? Math.max(tol, 45) : tol) && steep) || h <= dive.releaseAlt * 0.7)) {
         brain.releaseBomb = true;
         brain.releaseAll = true;
         st.phase = 'pullout';

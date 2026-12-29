@@ -124,6 +124,9 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   a4b: 'douglas-a-4b-skyhawk',
   f104a: 'lockheed-f-104a-starfighter',
   f8u2: 'vought-f8u-2-crusader',
+  f104g: 'lockheed-f-104g-starfighter',
+  g91r3: 'fiat-g-91-r-3',
+  mig19ddr: 'mikoyan-gurevich-mig-19s-dogu-almanya',
 };
 
 export const ENC_TR = '/ansiklopedi/';

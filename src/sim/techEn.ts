@@ -262,7 +262,7 @@ export const TECH_EN: Record<string, [string, string, string]> = {
     'General Electric’s J79: movable vanes in its compressor keep it from stalling at any speed. In the afterburner fuel is sprayed into the hot gas behind the turbine once more: thrust rises from 4.5 to 7 tonnes, but fuel drains several times faster. The F-104G’s engines were built under licence in Europe by BMW/MAN Turbo and by FN in Belgium.',
     'F-104G'],
   de_rd9: ['RD-9B and afterburner',
-    'The Mikulin bureau’s slim axial engine: narrow enough for two to sit side by side in the MiG-19’s fuselage. The afterburner sprays fuel into the hot gas behind the turbine once more; thrust per engine rises from 2.6 to 3.25 tonnes, but fuel drains several times faster. With these engines East German pilots first flew faster than sound in level flight.',
+    'The Mikulin bureau’s slim axial engine: narrow enough for two to sit side by side in the MiG-19’s fuselage. The afterburner sprays fuel into the hot gas behind the turbine once more; thrust per engine rises from 2.6 to 3.25 tonnes, but fuel drains several times faster. East Germany’s first supersonic fighter flew on these engines.',
     'MiG-19S'],
   us_ale29: ['AN/ALE-29 flare and chaff dispenser',
     'Fitted in 1966 to the Crusaders bound for Vietnam: two boxes of 30 cartridges in the belly. When the pilot sees a missile coming, they break and fire one every half second: a flare burning brighter than the jet’s exhaust draws off a heat-seeker, a cloud of thin radar-reflecting chaff draws off a radar-guided missile.',

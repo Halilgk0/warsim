@@ -34,8 +34,8 @@ export const MIG19_DDR: Article = {
           'The single large engine of the MiG-15 and MiG-17 made for a thick fuselage. For the new fighter Mikoyan’s bureau put two engines of small diameter side by side instead, and swept the wing back much further than before, to 55 degrees. The prototype flew on 5 January 1954 and passed the speed of sound on its second flight. The order to build it came only six weeks later, before it had been properly tested.',
         ),
         t(
-          'Acelenin bedeli ağır oldu. Motorların ısısı hemen önlerindeki yakıt depolarını kızdırıyor, bazı uçaklar havada patlıyordu; araya metal bir ısı kalkanı kondu. Yüksek hızda yatay kuyruğun dümenleri etkisiz kalıyordu. MiG-19S’de yatay kuyruğun tamamı dönecek biçimde yeniden yapıldı: addaki S bu “stabilizatör”den gelir. Aynı sürüm üç yeni 30 mm topu da getirdi.',
-          'The haste had its price. Heat from the engines warmed the fuel tanks just ahead of them, and some aircraft exploded in the air until a metal heat shield was fitted in between. At high speed the elevators lost their effect, so on the MiG-19S the whole tailplane was made to move: the S in the name stands for this “stabiliser”. The same version brought the three new 30 mm cannon.',
+          'Acelenin bedeli ağır oldu. Motorların ısısı arka gövdedeki yakıt depolarını kızdırıyor, bazı uçaklar havada patlıyordu; araya metal bir ısı kalkanı kondu. Yüksek hızda yatay kuyruğun dümenleri etkisiz kalıyordu. MiG-19S’de yatay kuyruğun tamamı dönecek biçimde yeniden yapıldı: addaki S bu “stabilizatör”den gelir. Aynı sürüm üç yeni 30 mm topu da getirdi.',
+          'The haste had its price. Heat from the engines warmed the fuel tanks in the rear fuselage, and some aircraft exploded in the air until a metal heat shield was fitted in between. At high speed the elevators lost their effect, so on the MiG-19S the whole tailplane was made to move: the S in the name stands for this “stabiliser”. The same version brought the three new 30 mm cannon.',
         ),
       ],
     },
@@ -43,12 +43,12 @@ export const MIG19_DDR: Article = {
       h: t('Preschen’deki “yaban domuzu”', 'The “warthog” of Preschen'),
       p: [
         t(
-          'Doğu Almanya’ya gelen yirmi dört uçak, Sovyet hava kuvvetlerinin artık almak istemediği bir partidendi; onlar çoktan MiG-21’i bekliyordu. On iki MiG-19S Preschen’deki 3. avcı kanadının birinci filosuna verildi, radarlı ve füzeli MiG-19PM’ler ikinci filoya. Teknisyenler gövdedeki çok sayıda hava kepçesinden ötürü uçağa “Warzenschwein”, yani yaban domuzu dedi.',
-          'The twenty-four aircraft that came to East Germany were from a batch the Soviet air force no longer wanted, as it was already waiting for the MiG-21. The twelve MiG-19S went to the first squadron of the 3rd fighter wing at Preschen, and the MiG-19PMs, with radar and missiles, to the second. The many air scoops on the fuselage earned the aircraft the nickname “Warzenschwein”, the warthog.',
+          'Doğu Almanya’ya gelen yirmi dört uçak, Sovyet hava kuvvetlerinin artık almak istemediği bir partidendi; onlar çoktan MiG-21’i bekliyordu. On iki MiG-19S Preschen’deki 3. avcı kanadının birinci filosuna verildi, radarlı ve füzeli MiG-19PM’ler ikinci filoya. Gövdesindeki çok sayıda hava kepçesinden ötürü uçağın adı havacıların dilinde “Warzenschwein”, yani siğilli yaban domuzu oldu.',
+          'The twenty-four aircraft that came to East Germany were from a batch the Soviet air force no longer wanted, as it was already waiting for the MiG-21. The twelve MiG-19S went to the first squadron of the 3rd fighter wing at Preschen, and the MiG-19PMs, with radar and missiles, to the second. The many air scoops on its fuselage earned the aircraft the nickname “Warzenschwein”, the warthog, among airmen.',
         ),
         t(
-          'Pilotlar tırmanışını ve hızlanışını severdi, ama uçak bakım istiyordu: motor yangınları ve hidrolik arızaları yüzünden, pilot hatalarıyla birlikte, dokuz MiG-19 kaybedildi. İkisi 1968’de Magdeburg’daki dünya akrobasi şampiyonasının açılışı için kırmızıya boyanmıştı ve provalarda düştü. Kalanlar 1969’da hizmetten çekildi. Uçağın öbür ucunda ise uzun bir ömür vardı: Çin aynı avcıyı J-6 adıyla binlerce yaptı ve onlarca yıl uçurdu.',
-          'Pilots liked its climb and acceleration, but it needed a great deal of care: engine fires and hydraulic failures, together with pilot errors, cost nine MiG-19s. Two of them had been painted red for the opening of the 1968 world aerobatic championship at Magdeburg and crashed during rehearsals. The rest were retired in 1969. Elsewhere the design had a long life: China built the same fighter by the thousand as the J-6 and flew it for decades.',
+          'Uçak çok bakım istiyordu: motor yangınları ve hidrolik arızaları yüzünden, pilot hatalarıyla birlikte, dokuz MiG-19 kaybedildi. İkisi 1968’de Magdeburg’daki dünya akrobasi şampiyonasının açılışı için kırmızı süslerle boyanmıştı ve provalarda düştü. Kalanlar 1969’da hizmetten çekildi. Uçağın öbür ucunda ise uzun bir ömür vardı: Çin aynı avcıyı J-6 adıyla binlerce yaptı ve onlarca yıl uçurdu.',
+          'The aircraft needed a great deal of care: engine fires and hydraulic failures, together with pilot errors, cost nine MiG-19s. Two of them had been given red markings for the opening of the 1968 world aerobatic championship at Magdeburg and crashed during rehearsals. The rest were retired in 1969. Elsewhere the design had a long life: China built the same fighter by the thousand as the J-6 and flew it for decades.',
         ),
       ],
     },
@@ -59,8 +59,8 @@ export const MIG19_DDR: Article = {
       'In the game it lights the afterburners of both engines together: it climbs very fast, accelerates quickly and reaches 1,452 km/h high up. Being light, it is one of the better-turning supersonic jets. Its weak point is fuel: the afterburners drain the tanks quickly, and a distant mission needs the two drop tanks.',
     ),
     t(
-      'Üç 30 mm NR-30’un mermisi yaklaşık 400 gramdır ve birkaç isabet bir avcıyı düşürmeye yeter; ama toplam 201 mermi beş saniyeden kısa sürede biter. Radarı yalnız nişangâha uzaklık verir, uzaktaki hedefi aramaz. Füze, flare ve chaff taşımaz. Kanat altına iki FAB-250 bombası ya da iki dış tank alır; yer hedefine alçaktan girip sığ dalışla vurur.',
-      'The shells of its three 30 mm NR-30s weigh about 400 grams, and a few hits bring down a fighter; but its 201 rounds are gone in less than five seconds. Its radar only gives the gunsight the range and does not search for distant targets. It carries no missiles, flares or chaff. Under the wings it takes two FAB-250 bombs or two drop tanks, and it attacks ground targets from low level in a shallow dive.',
+      'Üç 30 mm NR-30’un mermisi yaklaşık 400 gramdır ve birkaç isabet bir avcıyı düşürmeye yeter; ama toplam 201 mermi yaklaşık beş saniyede biter. Radarı yalnız nişangâha uzaklık verir, uzaktaki hedefi aramaz. Füze, flare ve chaff taşımaz. Kanat altına iki FAB-250 bombası ya da iki dış tank alır; yer hedefine alçaktan girip sığ dalışla vurur.',
+      'The shells of its three 30 mm NR-30s weigh about 400 grams, and a few hits bring down a fighter; but its 201 rounds are gone in about five seconds. Its radar only gives the gunsight the range and does not search for distant targets. It carries no missiles, flares or chaff. Under the wings it takes two FAB-250 bombs or two drop tanks, and it attacks ground targets from low level in a shallow dive.',
     ),
   ],
 };

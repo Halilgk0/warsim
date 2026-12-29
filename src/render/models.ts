@@ -28226,9 +28226,21 @@ function ninCanopy(H: NinHull): Geo[] {
   const zg = D ? [3.952, 3.944, 3.925, 3.9, 3.87, 3.835, 3.784, 3.68, 3.544, 3.4, 3.259, 3.1, 2.975, 2.84, 2.74, 2.667, 2.635, 2.605, 2.576, 2.55, 2.525, 2.505, 2.49, 2.482] : [3.952, 3.884, 3.7, 3.3, 2.9, 2.667, 2.55, 2.482];
   out.push(tag(new HunMesh().grid(zg.map((z) => ornSteps(NA, foot(z), Math.PI - foot(z)).map((a) => arch(z, a))), away(0.7)).geo(1.2), 'glass'));
   // Çerçeve: camın altından gövdeye kadar; arkada camın eğik kenarını izleyip tepede kapanır
-  out.push(...ornBoth(new HunMesh().grid(zg.map((z) => ornSteps(D ? 5 : 2).map((t) => arch(z, foot(z) * t, 0.003))), away(0.7)).geo(1)));
-  const back = (zz: number[]) => new HunMesh().grid(zz.map((z) => arcs.map((a) => arch(z, a, 0.003))), away(0.7)).geo(1);
-  out.push(back(D ? [2.482, 2.42, 2.34, 2.25, 2.16, 2.08, 2.01, 1.93] : [2.482, 2.2, 1.93]));
+  const tube = ninSpineSec(H);
+  const skin = (z: number, a: number): V3 => {
+    const p = arch(z, a, 0.003);
+    const s = 1 - THREE.MathUtils.smoothstep(z, 1.94, 2.2);
+    if (s <= 0) return [p.x, p.y, p.z];
+    const t = Math.abs(1 - a / ORN_HALF) * 2;
+    const [x, y] = tube(z, t);
+    const [ox, oy] = [Math.sin(Math.min(1, t) * ORN_HALF), Math.cos(Math.min(1, t) * ORN_HALF)];
+    return [p.x + (Math.sign(ORN_HALF - a) * (x + 0.003 * ox) - p.x) * s, p.y + (y + 0.003 * oy - p.y) * s, z];
+  };
+  const FT = ornSteps(D ? 5 : 2);
+  out.push(...ornBoth(cruGrid(zg.length - 1, FT.length - 1, (i, j) => cruAt((z, t) => { const p = arch(z, foot(Math.min(3.952, Math.max(2.482, z))) * t, 0.003); return [p.x, p.y, p.z]; }, zg[i], FT[j], [Math.cos(foot(zg[i]) * FT[j]), Math.sin(foot(zg[i]) * FT[j]), 0], 2e-3, 2e-3))));
+  // Arka ucu fotoğraftaki gibi hafif eğik: tepede z 1,90, dipte 1,925
+  const zk = D ? [2.482, 2.42, 2.34, 2.27, 2.2, 2.13, 2.06, 1.99, 1.94, 1.9] : [2.482, 2.2, 1.92];
+  out.push(cruGrid(zk.length - 1, NA, (i, j) => cruAt(skin, i === zk.length - 1 ? zk[i] + 0.025 * Math.abs(1 - arcs[j] / ORN_HALF) : zk[i], arcs[j], [Math.cos(arcs[j]), Math.sin(arcs[j]) + 1e-3, 0], 2e-3, 2e-3)));
   canopySink.push({ z: 3.52, len: 1.45, h: 0.36, y: 0.7, w: 0.37, bubble: true });
   if (!D) return out;
 
@@ -28290,18 +28302,23 @@ const NIN_SPINE = [
   [-1.88, 0.93, 0.076, 0.2], [-2.34, 0.99, 0.086, 0.232], [-2.6, 1.03, 0.09, 0.248], [-2.82, 1.062, 0.09, 0.26], [-3.0, 1.03, 0.084, 0.268], [-3.2, 0.93, 0.076, 0.264], [-3.4, 0.81, 0.067, 0.252], [-3.8, 0.66, 0.05, 0.236], [-4.4, 0.51, 0.033, 0.21],
 ];
 
-function ninSpine(H: NinHull): Geo[] {
-  const D = DETAIL > 0;
+const ninSpineSec = (H: NinHull) => {
   const tab = new CruTab(NIN_SPINE);
-  const zs = D ? [2.12, 1.84, 1.5, 1.1, 0.7, 0.3, 0, -0.35, -0.55, -0.75, -1.0, -1.3, -1.6, -1.9, -2.15, -2.4, -2.6, -2.75, -2.85, -2.95, -3.1, -3.25, -3.4, -3.6, -3.8, -4.05, -4.25, -4.4] : [2.12, 0.9, -0.35, -1.0, -1.9, -2.82, -3.2, -3.8, -4.4];
-  const f = (z: number, t: number): V3 => {
+  /** t: 0 tepe, 1 borunun yanı, 2 gövdeye değdiği yer. */
+  return (z: number, t: number): V3 => {
     const [, top, w, x1] = tab.at(z);
     if (t <= 1) return [w * Math.sin(t * ORN_HALF), top - w * (1 - Math.cos(t * ORN_HALF)), z];
     const q = (t - 1) * ORN_HALF;
     const y0 = top - w;
-    const y1 = H.topY(z, x1) + 0.001;
+    const y1 = H.topY(z, x1) + (z < -2.7 ? 0.004 : 0.001);
     return [w + (x1 - w) * (1 - Math.cos(q)), y1 + (y0 - y1) * Math.max(0, 1 - Math.sin(q)) ** 1.6, z];
   };
+};
+
+function ninSpine(H: NinHull): Geo[] {
+  const D = DETAIL > 0;
+  const f = ninSpineSec(H);
+  const zs = D ? [1.96, 1.84, 1.5, 1.1, 0.7, 0.3, 0, -0.35, -0.55, -0.75, -1.0, -1.3, -1.6, -1.9, -2.15, -2.4, -2.6, -2.75, -2.85, -2.95, -3.1, -3.25, -3.4, -3.6, -3.8, -4.05, -4.25, -4.4] : [1.96, 0.9, -0.35, -1.0, -1.9, -2.82, -3.2, -3.8, -4.4];
   const ts = D ? [0, 0.25, 0.5, 0.75, 1, 1.16, 1.29, 1.41, 1.53, 1.67, 1.83, 2] : [0, 1, 1.4, 2];
   return ornBoth(cruGrid(zs.length - 1, ts.length - 1, (i, j) => cruAt(f, zs[i], ts[j], [0.6, 0.8, 0], 3e-3, 2e-3)));
 }
@@ -28713,7 +28730,7 @@ function ninSmall(H: NinHull): Geo[] {
   // ---- Antenler: kapağın sağında dışa ve geriye yatık bıçak; kanat altında iki ayaklı yatay çubuklar
   {
     const a = H.on(2.932, 0.62, -0.012, -1);
-    out.push(hunTint(web([v(a[0], a[1], 2.99), v(a[0], a[1], 2.875), v(-0.835, 0.992, 2.705), v(-0.835, 0.992, 2.755)], v(-0.65, 0.76, 0), 0.0055), 0x3a3d3e, 0.4));
+    out.push(hunTint(web([v(a[0], a[1], 2.99), v(a[0], a[1], 2.875), v(-0.835, 0.992, 2.705), v(-0.835, 0.992, 2.755)], v(-0.65, 0.76, 0), 0.0055), 0x77736a, 0.4));
   }
   const under = (x: number, z: number) => cruFoilPt(NIN_WING, x, Math.min(0.98, Math.max(0.02, (ninLE(x) - z) / ninC(x))), -1)[1];
   /** x, iki ayağın z'si, çubuğun önü ve arkası, çubuğun y'si. */
