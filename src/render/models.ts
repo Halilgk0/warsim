@@ -16145,7 +16145,7 @@ function defineModel(key: string): ModelDef {
           ...[1, -1].flatMap((s) => Array.from({ length: 12 }, (_, i) => {
             const at = (k: number) => {
               const a = (k / 12) * Math.PI * 2;
-              return v(s * (0.055 + 0.04 * Math.cos(a)), 0.893 - 0.028 * (1 + Math.sin(a)) * 0.5, 5.42 + dS + 0.055 * Math.sin(a));
+              return v(s * (0.055 + 0.04 * Math.cos(a)), 0.89 - 0.03 * (1 + Math.sin(a)) * 0.5, 5.345 + dS + 0.055 * Math.sin(a));
             };
             return hunTint(rod(at(i), at(i + 1), 0.0068, 5), i % 2 ? 0x1b1a17 : 0xc79a24, 0.4);
           })),
@@ -17167,7 +17167,7 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 5): Geo {
 }
 
 /** Kokpitinin iç boyası menşe ülkesininkinden başka olan modeller (Almanya'nın yabancı yapımı jetleri). */
-const COCKPIT_NATION: Record<string, Nation> = { cl13: 'us', f84fde: 'us', il28ddr: 'su', f104g: 'us' };
+const COCKPIT_NATION: Record<string, Nation> = { cl13: 'us', f84fde: 'us', il28ddr: 'su' };
 
 /** Arma yerleri: kanat üstü (alt yüzde de çizilir), gövde yanları, ortadaki dikey kuyruğun iki yüzü. */
 function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], def: ModelDef): (MarkSpot & { fin?: boolean })[] {

@@ -484,7 +484,7 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
     hardpoints: [
       hp('t', 'Kanat ucu', 'tip', 2, 1, 570, ['missile', 'tank'], { at: 1, spots: [[-3.5, -0.33, -1.1], [3.5, -0.33, -1.1]] }),
       W(660, ['bomb', 'tank'], 1, { at: 0.6 }),
-      C(910, ['bomb', 'missile'], 2, { single: 'bomb', spots: [[-0.37, -1.02, 2.3], [0.37, -1.02, 2.3]] }),
+      C(910, ['bomb', 'missile'], 2, { single: 'bomb', spots: [[-0.37, -0.93, 2.15], [0.37, -0.93, 2.15]] }),
     ],
     presets: [
       { id: 'aim9', name: '4 × AIM-9B', place: [P('t', 'aim9b'), P('c', 'aim9b', 2)] },
