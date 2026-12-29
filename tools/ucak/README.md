@@ -68,6 +68,23 @@ modeller (`doorFixOf`).
 Satır başına bir uçak, dört kare: tam yan görünüş, ana teker yakın plan (yandan), kuyruk/burun tekeri yakın plan, ana
 takım 3/4 önden alttan. Kırmızı çizgi yer. `--place game` eski yerleşim, `fit` oyunun şimdiki yerleşimi.
 
+## yuva.mjs — takımın yuvaya oturması ve dönen tekerler
+
+Oyunda toplanan takım (`src/render/gearMotion.ts`) her uçakta yuvasına tam girsin, kapaklar kapanınca dışarıda bir şey
+kalmasın diye toplanmış hâli arar: açı, burulma, kayma (cm), basıklık ve sapma. Sonuç `src/render/gearTuck.ts` çizelgesidir;
+elle değiştirilmez. Vite'ı (port 5347) ve başsız Chrome'u geçici profille kendisi açar, bitince kapatır.
+
+```
+node tools/ucak/yuva.mjs [tür ...]                     hesap: önce → sonra dışarıda kalan (en derin nokta, pay); dosyaya yazmaz
+node tools/ucak/yuva.mjs --yaz [tür ...]               sonucu gearTuck.ts'e yazar (yalnız verilen türlerin satırları değişir)
+node tools/ucak/yuva.mjs --tabaka <klasör> [tür ...]   toplanma kareleri: önden, alttan, arkadan; tabaka başına 6 uçak
+node tools/ucak/yuva.mjs --teker [tür ...]             dönen tekerler: sayısı, yuvarlaklığı, aksı (iki ayrıntı düzeyinde)
+```
+
+`tür` modelin adıdır (`p51d`, `b17`…); verilmezse katalogdaki bütün modeller. Takımı, kanadı ya da gövdesi değişen ve yeni
+eklenen uçakta `--yaz <tür>`, sonra `--tabaka` ile bak. Uçağa özgü istisnalar `gearMotion.ts`'in başındaki çizelgelerde: yarı
+açıkta kalan tekerler `HALF_OUT`, bölünen kapaklar `FLAPS`, `PAIR`, `NOSE_PAIR`, yükseltilen menteşe `LIFT`.
+
 ### Takımın kuralları (src/render/models.ts)
 
 - Yerdeki uçağın yüksekliği modelin tekerleklerinden: `groundLift(kind, burun açısı)` (uçuştaki çizim yere yakınken, park,

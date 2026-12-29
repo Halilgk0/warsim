@@ -1447,8 +1447,8 @@ export class GameRenderer {
     const flapTo = c.flaps ? takeoffFlap || 0.96 : takeoffFlap;
     s.flap += clampN((flapTo - s.flap) * (1 - Math.exp(-dt * 3)), -dt * 0.22, dt * 0.22);
     s.brake += ((c.diveBrake ? 0.96 : 0) - s.brake) * slow;
-    // Takım: hafif uçakta ~4 sn, ağırda 8 sn'ye kadar
-    const gearS = clampN(ac.spec.massEmpty / 2200, 4, 8);
+    // Takım: hafif uçakta ~4 sn, ağırda 8 sn'ye kadar; kapakları tekerden sonra kapanan uçakta yarısı kadar daha uzun
+    const gearS = clampN(ac.spec.massEmpty / 2200, 4, 8) * (v.model.gearRig?.pace ?? 1);
     s.gear = gearDown ? Math.min(1, s.gear + dt / gearS) : Math.max(0, s.gear - dt / gearS);
     hinge(j.aileronL, -s.ail);
     hinge(j.aileronR, s.ail);
@@ -1503,22 +1503,11 @@ export class GameRenderer {
       tj.quaternion.slerp(_tGoal, 1 - Math.exp(-dt * 5));
     }
     if (j.rato) this.rato(v, dt);
-    // Bacaklar aynı anda kilitlenmez: biri biraz önce (hangisi uçağa göre), hareketin başı ve sonu yumuşak
-    const leg = (late: number) => {
-      const e = clampN(s.gear * 1.16 - 0.16 * late, 0, 1);
-      return (1 - e * e * (3 - 2 * e)) * (Math.PI / 2);
-    };
-    const first = v.own < 0.5 ? 0 : 1;
-    const upL = leg(first ? 1 - v.own : 1);
-    const upR = leg(first ? 1 : v.own);
-    const up = leg(0.5);
-    hinge(j.takimL, -upL);
-    hinge(j.takimR, upR);
-    hinge(j.takimN, -up);
-    hinge(j.kapakL, -upL);
-    hinge(j.kapakR, upR);
-    const show = s.gear > 0.01 && v.fine;
-    for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (j[n]) j[n].visible = show;
+    // Bacaklar, kapaklar ve destekler; yerde dönen tekerler (gearMotion.ts)
+    if (v.model.gearRig) {
+      v.model.gearRig.update(s.gear, v.own, v.fine, v.lod);
+      v.model.gearRig.spin(dt, ac.onGround ? ac.speed : null, s.gear);
+    }
     if (v.model.landing) v.model.landing.visible = s.gear > 0.95 && (fly || ac.controls.throttle > 0.3);
     const pool = v.model.landingPool;
     if (pool) {
@@ -1537,8 +1526,8 @@ export class GameRenderer {
     // (render/santa.ts; yüklenene dek boş, simgesi ve sim tozu görünür)
     const santa = ac.santa ? new SantaRig() : undefined;
     const model: AircraftModel = santa
-      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], gear: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
-      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail });
+      ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], gear: null, gearRig: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
+      : buildAircraftModel(ac.spec.model, { detail: this.modelDetail, moving: true });
     const root = new THREE.Group();
     root.add(model.root);
     const stores = santa ? [] : buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
@@ -1580,7 +1569,7 @@ export class GameRenderer {
       return;
     }
     v.root.remove(v.model.root);
-    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail });
+    const model = buildAircraftModel(v.ac.spec.model, { detail: this.modelDetail, moving: true });
     const stores = buildStoreMeshes(v.ac.spec.model, v.ac.spec, v.ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
     v.root.add(model.root);
@@ -2416,6 +2405,7 @@ export class GameRenderer {
       v.festKey = '';
     }
     if (!v.broken) {
+      m.gearRig?.release();
       const base = new Set<THREE.Object3D>(m.base);
       for (const b of m.base) m.root.remove(b);
       m.fine = m.fine.filter((o) => !base.has(o));
@@ -2458,6 +2448,7 @@ export class GameRenderer {
     }
     m.props = m.props.filter((p) => !gone.has(p));
     m.fine = m.fine.filter((o) => !gone.has(o));
+    m.gearRig?.lose(gone);
   }
 
   /**
