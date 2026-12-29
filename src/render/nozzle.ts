@@ -53,7 +53,9 @@ interface Ring {
   idle?: number;
 }
 
-type RingKind = Exclude<NozzleDef['kind'], 'pipe'>;
+type RingKind = Exclude<NozzleDef['kind'], 'pipe' | 'tube'>;
+/** Art yakıcısız sabit boru. */
+const plain = (k: NozzleDef['kind']): k is 'pipe' | 'tube' => k === 'pipe' || k === 'tube';
 
 const RINGS: Record<RingKind, Ring> = {
   // F-100D: gövde dudağından arkaya uzanan geniş, hafif bombeli yapraklar; ucu çift sac, arası koyu ve ince kaburgalı
@@ -109,7 +111,7 @@ const LOOKS: Record<RingKind, FlameLook> = {
 
 /** Alevin çıktığı düzlem (açıklıktan arkaya, r) ve oradaki yarıçap. */
 export function flameExit(kind: NozzleDef['kind'], open: number): { z: number; r: number } {
-  if (kind === 'pipe') return { z: 0, r: 0.9 };
+  if (plain(kind)) return { z: 0, r: 0.9 };
   const g = RINGS[kind];
   const r = g.closed + (g.open - g.closed) * open;
   const phi = Math.asin((g.rh - r) / g.len);
@@ -321,6 +323,13 @@ function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: nu
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
+  if (kind === 'tube') {
+    // Uzun kuyruk borusu: ağız dudağa kadar gelir, içi kara; derinde borunun ek yerinin soluk halkası
+    b.rev([[0, r], [0.35 * r, 0.985 * r], [2.1 * r, 0.93 * r]], seg, (z) => ({ color: mul(SOOT, 0.34 * Math.exp((-z / r) * 2.2)), glow: 0.5, shine: 0.04 }), true);
+    b.rev([[2.1 * r, 0.93 * r], [2.101 * r, 0.01]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0.8, shine: 0 }), true);
+    if (detail) b.rev([[0.9 * r, 0.962 * r], [0.915 * r, 0.945 * r]], seg, () => ({ color: mul(METAL, 0.17), glow: 0.4, shine: 0.12 }), true);
+    return b;
+  }
   if (kind === 'pipe') {
     // Boru ağzı gövde dudağının biraz içinde: ince metal halka, arada karanlık boşluk
     b.rev([[0.0, 0.985 * r], [0.16 * r, 0.985 * r], [0.17 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.5), glow: 0, shine: 0 }), true);
@@ -390,7 +399,7 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
 
 /** Üçgenlerin sarımını köşe normaline uydur (çift yüzlü malzemede ters sarımlı üçgen ters aydınlanır). Yapraklar kapalı hâlde ölçülür. */
 function fixWinding(b: Builder, kind: NozzleDef['kind']): Builder {
-  const phi = kind === 'pipe' ? 0 : petalAngles(kind)[0];
+  const phi = plain(kind) ? 0 : petalAngles(kind)[0];
   const s = pose(b, phi);
   const swap = (l: number[], w: number, i: number, j: number) => {
     for (let k = 0; k < w; k++) [l[i * w + k], l[j * w + k]] = [l[j * w + k], l[i * w + k]];
@@ -477,7 +486,7 @@ function openNow(kind: RingKind, open: number, spool: number): number {
 export function staticNozzle(d: NozzleDef, detail: number): { pos: number[]; nor: number[]; col: number[]; shine: number[] } {
   const b = fixWinding(build(d.kind, d.r, detail), d.kind);
   let phi = 0;
-  if (d.kind !== 'pipe') {
+  if (!plain(d.kind)) {
     const [shut, wide] = petalAngles(d.kind);
     phi = shut + (wide - shut) * (RINGS[d.kind].idle ?? 0);
   }
@@ -969,8 +978,8 @@ export class NozzleRig {
   private last = 0;
 
   constructor(defs: readonly NozzleDef[], detail: number) {
-    const ab = defs.find((d) => d.kind !== 'pipe');
-    const phi = ab && ab.kind !== 'pipe' ? petalAngles(ab.kind) : [0, 0];
+    const ab = defs.find((d) => !plain(d.kind));
+    const phi = ab && !plain(ab.kind) ? petalAngles(ab.kind) : [0, 0];
     this.metalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2(phi[0], phi[1]) }, uTime: { value: 0 } };
     const mat = metalMaterial(this.metalU);
     defs.forEach((def, i) => {
@@ -979,7 +988,7 @@ export class NozzleRig {
       this.group.add(metal);
       this.metals.push(metal);
       let jet: FlameJet | null = null;
-      if (def.kind !== 'pipe') {
+      if (!plain(def.kind)) {
         jet = new FlameJet(def.r, i * 0.37 + 0.11, LOOKS[def.kind]);
         jet.mesh.position.copy(metal.position);
         this.group.add(jet.mesh);
@@ -999,8 +1008,8 @@ export class NozzleRig {
     // Tutuşma ve sönme yumuşak: soluk ve kısa başlar, iki saniyede uzayıp parlar. Eskiden ilk anda parlayıp sönüyordu, patlama gibiydi
     // (2026-12-26). Ses de aynı eğriyi izler (audio/engines.ts)
     const fl = s.flame * s.flame * (3 - 2 * s.flame);
-    const ab = this.parts.find((p) => p.def.kind !== 'pipe')?.def.kind;
-    const open = ab && ab !== 'pipe' ? openNow(ab, s.open, s.spool) : s.open;
+    const ab = this.parts.find((p) => !plain(p.def.kind))?.def.kind;
+    const open = ab && !plain(ab) ? openNow(ab, s.open, s.spool) : s.open;
     this.metalU.uN.value.set(open, fl * flick * (0.85 + 0.75 * s.night), this.heat * (0.35 + 0.65 * s.night), Math.max(0, s.spool - 0.55) * (0.03 + 1.2 * s.night));
     // Gölgelendiricide saat 500 sn'de başa sarar: gürültü tam sayıda kaymış olur, dikiş görünmez (büyük sayıda kayan nokta titrerdi)
     const ts = t % 500;
@@ -1010,7 +1019,7 @@ export class NozzleRig {
     const mj2 = Math.max(0.12, 5 * (npr ** 0.2857 - 1) - 1);
     this.light.k = 0;
     for (const p of this.parts) {
-      if (!p.jet || p.def.kind === 'pipe') continue;
+      if (!p.jet || plain(p.def.kind)) continue;
       if (s.flame <= 0.015) {
         p.jet.hide();
         continue;

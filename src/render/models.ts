@@ -4492,6 +4492,7 @@ interface ModelDef {
  * Jet çıkış ağzı. p: gövdenin arka ucundaki açıklığın merkezi (model ekseninde), r: açıklığın iç yarıçapı (m). Gövde kabuğu burada açık
  * biter; dudağı 2–3 cm kalın, içe en az 15 cm döner. Yaprak, tapa, disk çizilmez: hepsini nozzle.ts kurar.
  *  - 'pipe': sabit boru (art yakıcısız: J42, J65)
+ *  - 'tube': uzun kuyruk borusu; ağızdan yalnız karanlık görünür (Orpheus, G.91)
  *  - 'j57a': F-100D'nin kısa yapraklı, art yakıcıda açılan lülesi
  *  - 'j57n': F-8'in çift halkalı lülesi (dış ejektör halkası, içte yapraklar)
  *  - 'j79': F-104'ün çok yapraklı lülesi
@@ -4499,7 +4500,7 @@ interface ModelDef {
 export interface NozzleDef {
   p: V3;
   r: number;
-  kind: 'pipe' | 'j57a' | 'j57n' | 'j79';
+  kind: 'pipe' | 'tube' | 'j57a' | 'j57n' | 'j79';
 }
 
 /** Namlu ağzı: yeri ve alevin doğrultusu (model ekseninde). */
@@ -16948,7 +16949,7 @@ function nozzleFaces(defs: NozzleDef[] | undefined): Geo[] {
 
 /** Lülenin dibini kapatan koyu disk: uzakta (lüle çizilmezken) gövdenin içinden gök görünmesin. */
 function nozzlePlugs(defs: NozzleDef[] | undefined): Geo[] {
-  return (defs ?? []).map((d) => new THREE.CircleGeometry(d.r * 1.02, 14).rotateY(Math.PI).translate(d.p[0], d.p[1], d.p[2] + d.r * (d.kind === 'pipe' ? 2.14 : 2.94)));
+  return (defs ?? []).map((d) => new THREE.CircleGeometry(d.r * 1.02, 14).rotateY(Math.PI).translate(d.p[0], d.p[1], d.p[2] + d.r * (d.kind === 'pipe' || d.kind === 'tube' ? 2.14 : 2.94)));
 }
 
 /** Eklemin birleşmiş ağları (gövde rengi, cam, küçük parçalar). */
@@ -26394,41 +26395,44 @@ function f8uGear(): Geo[] {
 // ağzının kaportasıyla kutupsal birleşir, ağzın kıvrımı ve kokpit kenarı birer sütun; parçalar aynı köşeleri paylaşır.
 
 /** Hava ağzının dudağının düzlemi. */
-const GIN_LIP = 4.398;
+const GIN_LIP = 4.285;
 /** Gövde kesitleri [z, yarı en, üst, alt, en geniş yer, dolgunluk üst, alt]. */
 const GIN_HULL: readonly (readonly number[])[] = [
-  [4.0, 0.463, 0.525, -0.577, -0.24, 2.4, 2.75], [3.86, 0.487, 0.557, -0.592, -0.238, 2.9, 2.85], [3.6, 0.512, 0.612, -0.617, -0.235, 3.0, 2.95], [3.3, 0.542, 0.647, -0.645, -0.23, 2.95, 3.0],
-  [3.0, 0.572, 0.672, -0.67, -0.23, 2.95, 3.05], [2.7, 0.597, 0.685, -0.688, -0.23, 3.05, 3.1], [2.3, 0.624, 0.69, -0.708, -0.228, 3.08, 3.15], [1.9, 0.652, 0.69, -0.721, -0.222, 3.0, 3.15],
-  [1.4, 0.683, 0.686, -0.727, -0.21, 2.8, 3.2], [0.9, 0.69, 0.684, -0.73, -0.195, 2.65, 3.2], [0.2, 0.672, 0.684, -0.7305, -0.17, 2.55, 3.2], [-0.6, 0.654, 0.675, -0.7275, -0.13, 2.55, 3.2],
-  [-1.21, 0.645, 0.667, -0.7, -0.09, 2.5, 3.2], [-1.58, 0.622, 0.655, -0.676, -0.06, 2.5, 3.15], [-1.8, 0.608, 0.643, -0.659, -0.05, 2.4, 3.1], [-2.2, 0.58, 0.615, -0.625, -0.035, 2.25, 3.0],
-  [-2.6, 0.538, 0.567, -0.585, -0.032, 2.3, 2.95], [-3.07, 0.474, 0.5, -0.535, -0.032, 2.45, 2.85], [-3.4, 0.43, 0.455, -0.5, -0.032, 2.5, 2.75], [-3.85, 0.38, 0.385, -0.443, -0.032, 2.55, 2.55],
-  [-4.15, 0.335, 0.33, -0.395, -0.032, 2.55, 2.35], [-4.36, 0.302, 0.302, -0.362, -0.032, 2.5, 2.15], [-4.5, 0.287, 0.29, -0.325, -0.032, 2.4, 2.05],
+  [4.0, 0.463, 0.525, -0.577, -0.24, 2.5, 2.75], [3.86, 0.487, 0.557, -0.592, -0.238, 2.58, 2.85], [3.6, 0.512, 0.612, -0.611, -0.235, 2.55, 2.95], [3.3, 0.542, 0.647, -0.637, -0.23, 2.7, 3.0],
+  [3.0, 0.572, 0.672, -0.658, -0.23, 2.92, 3.05], [2.7, 0.597, 0.685, -0.677, -0.23, 3.05, 3.1], [2.3, 0.624, 0.69, -0.698, -0.228, 3.08, 3.15], [1.9, 0.652, 0.69, -0.713, -0.222, 3.0, 3.15],
+  [1.4, 0.683, 0.686, -0.7235, -0.21, 2.8, 3.2], [0.9, 0.69, 0.684, -0.7225, -0.195, 2.65, 3.25], [0.2, 0.672, 0.684, -0.7065, -0.17, 2.55, 3.5], [-0.6, 0.654, 0.675, -0.684, -0.13, 2.55, 3.85],
+  [-1.21, 0.645, 0.667, -0.66, -0.09, 2.5, 3.9], [-1.58, 0.622, 0.655, -0.642, -0.06, 2.5, 3.5], [-1.8, 0.608, 0.643, -0.63, -0.05, 2.4, 3.3], [-2.2, 0.58, 0.615, -0.604, -0.035, 2.25, 3.1],
+  [-2.6, 0.538, 0.567, -0.57, -0.032, 2.3, 2.95], [-3.07, 0.474, 0.5, -0.517, -0.032, 2.45, 2.85], [-3.4, 0.43, 0.455, -0.485, -0.032, 2.5, 2.75], [-3.85, 0.38, 0.385, -0.434, -0.032, 2.55, 2.55],
+  [-4.15, 0.335, 0.335, -0.39, -0.032, 2.5, 2.35], [-4.36, 0.304, 0.322, -0.36, -0.032, 2.0, 2.15], [-4.5, 0.287, 0.336, -0.332, -0.032, 1.55, 2.05],
 ];
 /** Burun (ağzın önünde ve üstünde) ve ağız kaportası; sütunlar aynı. */
 const GIN_NOSE: readonly (readonly number[])[] = [
   [5.25, 0.001, 0.119, 0.117, 0.118, 2, 2], [5.243, 0.053, 0.165, 0.075, 0.12, 2, 2], [5.22, 0.083, 0.195, 0.057, 0.125, 2, 2], [5.19, 0.102, 0.215, 0.022, 0.118, 2, 2], [5.15, 0.122, 0.228, -0.006, 0.112, 1.95, 2.05],
   [5.1, 0.14, 0.241, -0.025, 0.11, 1.9, 2.1], [5.02, 0.162, 0.262, -0.042, 0.11, 1.85, 2.15], [4.93, 0.185, 0.29, -0.066, 0.112, 1.82, 2.2], [4.83, 0.21, 0.317, -0.092, 0.113, 1.8, 2.25],
   [4.74, 0.235, 0.344, -0.115, 0.115, 1.8, 2.3], [4.63, 0.262, 0.373, -0.138, 0.115, 1.8, 2.3], [4.54, 0.287, 0.397, -0.157, 0.115, 1.8, 2.3], [4.45, 0.31, 0.42, -0.172, 0.115, 1.82, 2.3],
-  [4.42, 0.318, 0.428, -0.178, 0.115, 1.83, 2.3], [4.25, 0.36, 0.467, -0.19, 0.11, 1.9, 2.2], [4.1, 0.395, 0.502, -0.19, 0.1, 2.1, 2.1], [3.9, 0.437, 0.547, -0.19, 0.09, 2.6, 2],
-  [3.6, 0.49, 0.605, -0.19, 0.07, 3.0, 2], [3.3, 0.535, 0.645, -0.19, 0.05, 2.95, 2],
+  [4.42, 0.318, 0.428, -0.178, 0.115, 1.83, 2.3], [4.25, 0.36, 0.467, -0.19, 0.11, 1.9, 2.2], [4.1, 0.398, 0.505, -0.19, 0.1, 2.08, 2.1], [3.9, 0.45, 0.548, -0.19, 0.09, 2.16, 2],
+  [3.6, 0.488, 0.612, -0.19, 0.07, 2.22, 2], [3.3, 0.523, 0.647, -0.19, 0.05, 2.36, 2],
 ];
 const GIN_COWL: readonly (readonly number[])[] = [
-  [4.398, 0.356, 0.05, -0.508, -0.27, 2, 2.6], [4.38, 0.364, 0.06, -0.516, -0.266, 2, 2.6], [4.29, 0.392, 0.085, -0.537, -0.26, 2, 2.6], [4.1, 0.438, 0.12, -0.566, -0.25, 2, 2.7],
-  [3.97, 0.47, 0.15, -0.581, -0.245, 2, 2.75], [3.86, 0.487, 0.17, -0.592, -0.24, 2, 2.85], [3.6, 0.512, 0.2, -0.617, -0.235, 2.2, 2.95], [3.3, 0.542, 0.25, -0.645, -0.23, 2.4, 3.0],
+  [4.285, 0.37, 0.06, -0.512, -0.265, 2, 2.6], [4.25, 0.385, 0.075, -0.53, -0.262, 2, 2.6], [4.2, 0.405, 0.09, -0.549, -0.258, 2, 2.62], [4.1, 0.436, 0.12, -0.566, -0.25, 2, 2.7],
+  [3.97, 0.469, 0.15, -0.582, -0.245, 2, 2.75], [3.86, 0.487, 0.17, -0.592, -0.24, 2, 2.85], [3.6, 0.512, 0.2, -0.611, -0.235, 2.2, 2.95], [3.3, 0.542, 0.25, -0.637, -0.23, 2.4, 3.0],
 ];
 /** Hava kanalı (kendi merkezinden); üstünü burnun altı kapatır. */
 const GIN_DUCT: readonly (readonly number[])[] = [
-  [4.398, 0.306, -0.118, -0.466, -0.3, 2.6, 2.6], [4.3, 0.304, -0.115, -0.466, -0.3, 2.6, 2.6], [4.1, 0.3, -0.11, -0.467, -0.3, 2.6, 2.6], [3.8, 0.29, -0.105, -0.47, -0.295, 2.6, 2.6],
+  [4.285, 0.326, -0.112, -0.476, -0.28, 2.6, 2.6], [4.24, 0.314, -0.112, -0.469, -0.285, 2.6, 2.6], [4.18, 0.308, -0.11, -0.466, -0.29, 2.6, 2.6], [4.0, 0.3, -0.108, -0.467, -0.298, 2.6, 2.6], [3.8, 0.29, -0.105, -0.47, -0.295, 2.6, 2.6],
   [3.4, 0.28, -0.11, -0.48, -0.29, 2.6, 2.6], [2.9, 0.27, -0.11, -0.49, -0.29, 2.5, 2.5],
 ];
-/** Dudağın alta doğru geride kalan payı [y, m] ve kuyruk ağzının eğik kesiği [y, z]. */
-const GIN_CHIN: [number, number][] = [[-0.6, 0.1], [-0.51, 0.095], [-0.489, 0.085], [-0.45, 0.05], [-0.405, 0.02], [-0.36, 0.004], [-0.33, 0], [1, 0]];
-const GIN_SCARF: [number, number][] = [[-0.337, -4.355], [-0.3, -4.412], [-0.245, -4.465], [-0.145, -4.494], [-0.03, -4.507], [0.08, -4.518], [0.16, -4.56], [0.23, -4.62], [0.28, -4.707], [0.3, -4.757]];
+/** Dudağın geride kalan payı [y, m]: yanları 2 cm önde. Kuyruk ağzının kesiği [y, z] (altı düz, üstü geriye uzanır) ve üstünün anahtar deliği biçimi [açı, yarıçap]. */
+const GIN_CHIN: [number, number][] = [[-0.6, 0.01], [-0.5, 0.008], [-0.46, 0.004], [-0.43, -0.001], [-0.4, -0.005], [-0.36, -0.0095], [-0.31, -0.013], [-0.25, -0.0165], [-0.2, -0.017], [-0.15, -0.011], [-0.1, 0], [1, 0]];
+const GIN_SCARF: [number, number][] = [[-0.34, -4.426], [-0.2, -4.42], [-0.05, -4.42], [0, -4.426], [0.037, -4.436], [0.093, -4.46], [0.15, -4.502], [0.19, -4.558], [0.23, -4.615], [0.26, -4.664], [0.283, -4.718], [0.3, -4.74], [0.336, -4.757]];
+const GIN_KEY: [number, number][] = [
+  [0, 0.287], [0.187, 0.28], [0.371, 0.281], [0.547, 0.2845], [0.766, 0.291], [1.019, 0.305], [1.2095, 0.328], [1.3325, 0.36], [1.359, 0.3764], [1.45, 0.3707], [ORN_HALF, 0.368],
+];
 /** Kokpit teknesinin boyu ve kenarının yarı eni [−z, x]; geride sırtın sütunu. */
 const GIN_PIT = [3.5, 1.8] as const;
 const GIN_SILL: [number, number][] = [
   [-4.4, 0.17], [-4.1, 0.18], [-3.9, 0.2], [-3.75, 0.225], [-3.6, 0.265], [-3.5, 0.3], [-3.3, 0.345], [-3.05, 0.368], [-2.9, 0.374], [-2.5, 0.385], [-2.2, 0.385], [-2.0, 0.372], [-1.8, 0.345], [-1.6, 0.315],
-  [-1.35, 0.26], [-1.1, 0.2], [-0.9, 0.15], [-0.6, 0.11], [0, 0.1], [4.5, 0.1],
+  [-1.35, 0.26], [-1.1, 0.2], [-0.9, 0.15], [-0.6, 0.11], [0, 0.1], [4.1, 0.1], [4.5, 0.079],
 ];
 
 /** Gövdenin yüzeyi kutupsal: merkezden (0, cy) uzaklık r(z, a); a −π/2 karın, 0 yan, π/2 sırt. */
@@ -26466,7 +26470,9 @@ class GinHull extends HunHull {
     const [, w, top, bot, wy, pT, pB] = this.h.at(z);
     if (z <= 3.3) {
       const p = sn >= 0 ? pT : pB;
-      return (Math.abs(cs / w) ** p + Math.abs(sn / (sn >= 0 ? top - wy : wy - bot)) ** p) ** (-1 / p);
+      const q = (Math.abs(cs / w) ** p + Math.abs(sn / (sn >= 0 ? top - wy : wy - bot)) ** p) ** (-1 / p);
+      // Kuyruk ağzının üstü kirişin altına doğru daralır
+      return z > -4.15 || a <= 0 ? q : q + (hunAt(GIN_KEY, a) - q) * THREE.MathUtils.smoothstep(-z, 4.15, 4.5);
     }
     const [ra, rb] = this.pair(z, cs, sn);
     const k = 0.03 + 0.07 * Math.min(1, (GIN_LIP - z) / 0.6);
@@ -26564,9 +26570,9 @@ function ginBody(H: GinHull): Geo[] {
   const out: Geo[] = [];
   const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
   const Z = D
-    ? [GIN_LIP, 4.375, 4.33, 4.27, 4.18, 4.07, 3.95, 3.82, 3.68, GIN_PIT[0], 3.34, 3.16, 3.0, 2.8, 2.55, 2.3, 2.05, GIN_PIT[1], 1.6, 1.35, 1.05, 0.7, 0.3, -0.1, -0.5, -0.9, -1.25, -1.55, -1.85, -2.15, -2.45, -2.75, -3.05,
+    ? [GIN_LIP, 4.265, 4.23, 4.18, 4.1, 4.02, 3.93, 3.82, 3.68, GIN_PIT[0], 3.34, 3.16, 3.0, 2.8, 2.55, 2.3, 2.05, GIN_PIT[1], 1.6, 1.35, 1.05, 0.7, 0.3, -0.1, -0.5, -0.9, -1.25, -1.55, -1.85, -2.15, -2.45, -2.75, -3.05,
       -3.35, -3.65, -3.9, -4.1, -4.2, -4.3, -4.4, -4.5]
-    : [GIN_LIP, 4.2, 3.85, 3.5, 2.9, 2.3, 1.8, 1.1, 0.2, -0.9, -1.7, -2.5, -3.3, -4.1, -4.5];
+    : [GIN_LIP, 4.15, 3.85, 3.5, 2.9, 2.3, 1.8, 1.1, 0.2, -0.9, -1.7, -2.5, -3.3, -4.1, -4.5];
   const [nc, nu, nt] = D ? [20, 9, 5] : [7, 3, 2];
   const nj = nc + nu + nt;
   const jS = nc + nu;
@@ -26584,14 +26590,14 @@ function ginBody(H: GinHull): Geo[] {
 
   // Burun: uçtan ağız düzlemine; altı ağzın tavanı olarak geriye sürer
   const A0 = A[0];
-  const ZN = D ? [5.25, 5.247, 5.24, 5.225, 5.2, 5.165, 5.12, 5.05, 4.96, 4.86, 4.75, 4.63, 4.5, GIN_LIP] : [5.25, 5.22, 5.1, 4.8, GIN_LIP];
+  const ZN = D ? [5.25, 5.247, 5.24, 5.225, 5.2, 5.165, 5.12, 5.05, 4.96, 4.86, 4.75, 4.63, 4.5, 4.39, GIN_LIP] : [5.25, 5.22, 5.1, 4.8, GIN_LIP];
   both(cruGrid(ZN.length - 1, nj, (i, j) => {
     const v = H.v(ZN[i], A0[j], 0, 1, true);
     if (i < ZN.length - 1 || j < nc) return v;
     // Son halka kıvrımın üstünde kabuğun köşelerine iner (aralık kalmasın)
     return [P[0][j][0], P[0][j][1], P[0][j][2], v[3], v[4], v[5]];
   }));
-  const roof = new CruTab([[GIN_LIP, -0.181], [4.2, -0.205], [4.0, -0.213], [3.7, -0.205], [3.4, -0.19]]);
+  const roof = new CruTab([[GIN_LIP, -0.188], [4.2, -0.2], [4.0, -0.21], [3.7, -0.205], [3.4, -0.19]]);
   const PR = 2.3;
   const under = (z: number): number[] => {
     const q = H.nose(z);
@@ -26607,7 +26613,7 @@ function ginBody(H: GinHull): Geo[] {
     const a = -ORN_HALF + (top + ORN_HALF) * t;
     return [w * spow(Math.cos(a), 2 / PR), c + h * spow(Math.sin(a), 2 / PR), zz];
   };
-  const ZU = D ? [GIN_LIP, 4.3, 4.18, 4.04, 3.88, 3.7, 3.4] : [GIN_LIP, 4.0, 3.4];
+  const ZU = D ? [GIN_LIP, 4.25, 4.2, 4.14, 4.05, 3.9, 3.7, 3.4] : [GIN_LIP, 4.15, 3.4];
   const deep = (a: number, b: number) => (p: THREE.Vector3) => new THREE.Color(0x070707).lerp(new THREE.Color(0x6d6f6b), THREE.MathUtils.smoothstep(p.z, a, b) ** 1.5).getHex();
   both(cruTint(cruGrid(ZU.length - 1, nc, (i, j) => {
     const t = Math.min(1, (psi[j] + ORN_HALF) / (psi[nc] + ORN_HALF));
@@ -26615,7 +26621,7 @@ function ginBody(H: GinHull): Geo[] {
     if (i) return q;
     const p = H.v(GIN_LIP, A0[j], 0, 1, true);
     return [p[0], p[1], p[2], q[3], q[4], q[5]];
-  }), deep(3.6, 4.5), 0.15));
+  }), deep(4.13, 4.31), 0.15));
 
   // Kanal: kendi merkezinden; sütunlar dudağın dış noktalarına bakan açılarda
   const duct = new CruTab(GIN_DUCT);
@@ -26632,8 +26638,8 @@ function ginBody(H: GinHull): Geo[] {
     return [r * Math.cos(a), y, H.slant(zz, y)];
   };
   const tube = (zs: number[]) => cruGrid(zs.length - 1, AD.length - 1, (i, j) => cruAt(ductAt, zs[i], AD[j], [-Math.cos(AD[j]), -Math.sin(AD[j]), 0], 4e-3, 2e-3));
-  if (D) both(tube([GIN_LIP, 4.34, 4.26, 4.16]));
-  both(cruTint(tube(D ? [4.16, 4.05, 3.9, 3.7, 3.4, 2.9] : [GIN_LIP, 4.0, 2.9]), deep(3.3, 4.2), 0.15));
+  if (D) both(tube([GIN_LIP, 4.265, 4.245]));
+  both(cruTint(tube(D ? [4.245, 4.21, 4.17, 4.1, 3.9, 3.5, 2.9] : [GIN_LIP, 4.15, 2.9]), deep(4.12, 4.255), 0.15));
   both(cruTint(cruGrid(AD.length - 1, 1, (i, j) => {
     const p = ductAt(2.9, AD[i]);
     return [j ? p[0] : 0, j ? p[1] : -0.3, 2.9, 0, 0, 1];
@@ -26656,9 +26662,10 @@ function ginBody(H: GinHull): Geo[] {
     return [(o[0] + q[0]) / 2 + e.x * h * c, (o[1] + q[1]) / 2 + e.y * h * c, o[2] + ((q[2] - o[2]) * (1 - c)) / 2 + bulge * s, n.x, n.y, n.z];
   }));
 
-  // Kuyruk ağzı: 8 mm'lik dudak, içeride yuvarlak boruya dönen huni (borunun içini nozzle.ts kurar)
+  // Kuyruk ağzı: 8 mm'lik dudak; altta ve yanlarda hemen boru başlar, üstte kirişin altından boruya inen ısı görmüş sac
   const AT = A[A.length - 1];
   const E = P[P.length - 1];
+  const [PY, PR0, PZ] = [-0.034, 0.281, -4.335];
   const rim = (i: number, j: number): CruV => {
     const [x, y, z] = E[j];
     const cs = Math.cos(AT[j]);
@@ -26668,12 +26675,18 @@ function ginBody(H: GinHull): Geo[] {
       const d = 0.004 * (1 - Math.cos(b));
       return [x - cs * d, y - sn * d, z - 0.004 * Math.sin(b), cs * Math.cos(b), sn * Math.cos(b), -Math.sin(b)];
     }
-    const t = (i - 2) / 3;
+    const t = (i - 2) / 4;
     const [x0, y0] = [x - cs * 0.008, y - sn * 0.008];
-    return [x0 + (0.264 * cs - x0) * t, y0 + (-0.034 + 0.264 * sn - y0) * t, z + (-4.26 - z) * t, -cs, -sn, -0.15];
+    const d = Math.hypot(x0, y0 - PY) || 1;
+    const [ux, uy] = [x0 / d, (y0 - PY) / d];
+    const n = new THREE.Vector3(-ux, -uy, -Math.max(0, d - PR0) / Math.max(0.05, PZ - z)).normalize();
+    return [x0 + (PR0 * ux - x0) * t, y0 + (PY + PR0 * uy - y0) * t, z + (PZ - z) * t, n.x, n.y, n.z];
   };
   both(cruGrid(2, nj, rim));
-  both(cruTint(cruGrid(3, nj, (i, j) => rim(i + 2, j)), (p) => new THREE.Color(0x3b322b).lerp(new THREE.Color(0x8d8278), THREE.MathUtils.smoothstep(-p.z, 4.27, 4.6)).getHex(), 0.7));
+  both(cruTint(cruGrid(4, nj, (i, j) => rim(i + 2, j)), (p) => {
+    const k = THREE.MathUtils.smoothstep(Math.hypot(p.x, p.y - PY), 0.286, 0.312);
+    return new THREE.Color(0x080809).lerp(new THREE.Color(0x7b625b).multiplyScalar(0.5 + 0.5 * THREE.MathUtils.smoothstep(-p.z, 4.38, 4.62)), k).getHex();
+  }, 0.4));
 
   if (D) {
     // Kokpit teknesi: ağzın kenarından aşağı duvarlar, taban, ön ve arka bölme
@@ -26712,28 +26725,41 @@ const GIN_BOOM: readonly (readonly number[])[] = [
   [-3.36, 0, 0.95, 0.04, 0.945, 0.083, 0.9, 0.086, 0.87, 0.091, 0.83, 0.1, 0.77, 0.118, 0.7, 0.15, 0.632, 0.198, 0.575, 0.25, 0.542, 0.296, 0.516, 0.31, 0.495, 0.318, 0.42, 0.318, 0.32],
   [-3.72, 0, 0.9, 0.04, 0.895, 0.0975, 0.855, 0.1, 0.825, 0.104, 0.785, 0.112, 0.735, 0.127, 0.675, 0.153, 0.617, 0.192, 0.565, 0.232, 0.527, 0.262, 0.482, 0.276, 0.455, 0.284, 0.39, 0.285, 0.296],
   [-4.0, 0, 0.84, 0.04, 0.835, 0.0895, 0.8, 0.0925, 0.765, 0.097, 0.72, 0.105, 0.668, 0.115, 0.615, 0.135, 0.57, 0.162, 0.53, 0.192, 0.49, 0.222, 0.45, 0.24, 0.418, 0.25, 0.36, 0.247, 0.288],
-  [-4.2, 0, 0.77, 0.04, 0.765, 0.081, 0.735, 0.085, 0.7, 0.09, 0.665, 0.096, 0.62, 0.104, 0.575, 0.12, 0.543, 0.141, 0.51, 0.166, 0.475, 0.19, 0.442, 0.207, 0.41, 0.217, 0.355, 0.216, 0.286],
-  [-4.41, 0, 0.662, 0.03, 0.661, 0.05, 0.656, 0.062, 0.645, 0.07, 0.628, 0.078, 0.605, 0.088, 0.578, 0.101, 0.55, 0.118, 0.52, 0.138, 0.487, 0.16, 0.452, 0.177, 0.415, 0.184, 0.36, 0.179, 0.284],
+  [-4.13, 0, 0.795, 0.04, 0.79, 0.084, 0.758, 0.0876, 0.723, 0.0925, 0.684, 0.099, 0.637, 0.108, 0.589, 0.125, 0.552, 0.148, 0.517, 0.175, 0.48, 0.201, 0.445, 0.2185, 0.413, 0.2285, 0.357, 0.227, 0.287],
+  [-4.155, 0, 0.66, 0.04, 0.66, 0.072, 0.659, 0.083, 0.654, 0.0915, 0.642, 0.099, 0.615, 0.107, 0.577, 0.123, 0.546, 0.145, 0.513, 0.172, 0.477, 0.196, 0.443, 0.213, 0.411, 0.223, 0.356, 0.222, 0.287],
+  [-4.22, 0, 0.66, 0.036, 0.66, 0.065, 0.659, 0.076, 0.654, 0.085, 0.64, 0.092, 0.61, 0.1, 0.573, 0.116, 0.541, 0.138, 0.508, 0.163, 0.474, 0.187, 0.441, 0.204, 0.409, 0.214, 0.355, 0.213, 0.286],
+  [-4.41, 0, 0.657, 0.03, 0.657, 0.05, 0.6555, 0.062, 0.647, 0.07, 0.63, 0.078, 0.605, 0.088, 0.578, 0.101, 0.55, 0.118, 0.52, 0.138, 0.487, 0.16, 0.452, 0.177, 0.415, 0.184, 0.36, 0.179, 0.284],
   [-4.6, 0, 0.64, 0.025, 0.639, 0.04, 0.634, 0.049, 0.624, 0.055, 0.61, 0.061, 0.59, 0.068, 0.567, 0.076, 0.54, 0.086, 0.51, 0.099, 0.475, 0.113, 0.44, 0.125, 0.4, 0.133, 0.35, 0.135, 0.282],
 ];
 /** Kirişin eğik arka ucu [x, y, z]. */
 const GIN_BOOM_END: V3[] = [
   [0, 0.61, -4.66], [0.025, 0.61, -4.66], [0.036, 0.605, -4.655], [0.042, 0.595, -4.65], [0.046, 0.58, -4.63], [0.05, 0.56, -4.62], [0.056, 0.54, -4.645], [0.064, 0.515, -4.66], [0.072, 0.488, -4.675], [0.077, 0.465, -4.685],
-  [0.079, 0.43, -4.7], [0.079, 0.39, -4.714], [0.08, 0.345, -4.738], [0.084, 0.29, -4.757],
+  [0.079, 0.43, -4.7], [0.079, 0.39, -4.716], [0.079, 0.355, -4.736], [0.079, 0.334, -4.75],
 ];
 
 function ginBoom(H: GinHull): Geo[] {
   const D = DETAIL > 0;
   const T = new CruTab(GIN_BOOM);
   const zs = D
-    ? [-1.37, -1.47, -1.58, -1.69, -1.8, -2.0, -2.2, -2.4, -2.6, -2.8, -2.95, -3.07, -3.13, -3.2, -3.28, -3.36, -3.54, -3.72, -3.86, -4.0, -4.1, -4.2, -4.3, -4.41, -4.5, -4.6]
-    : [-1.37, -1.8, -2.4, -3.07, -3.2, -3.72, -4.2, -4.6];
+    ? [-1.37, -1.47, -1.58, -1.69, -1.8, -2.0, -2.2, -2.4, -2.6, -2.8, -2.95, -3.07, -3.13, -3.2, -3.28, -3.36, -3.54, -3.72, -3.86, -4.0, -4.07, -4.13, -4.155, -4.22, -4.31, -4.41, -4.5, -4.6]
+    : [-1.37, -1.8, -2.4, -3.07, -3.2, -3.72, -4.12, -4.16, -4.6];
   const pick = D ? GIN_BOOM_END.map((_, i) => i) : [0, 2, 4, 6, 8, 10, 11, 13];
+  // Eğik kesik kuyrukta gövdenin (z, x) noktasındaki yüksekliği: kesit düz olmadığı için arayarak
+  const seat = (z: number, x: number) => {
+    let [lo, hi] = [-4.5, -4.0];
+    if (z > hi) return H.topY(z, x);
+    for (let k = 0; k < 24; k++) {
+      const m = (lo + hi) / 2;
+      if (H.slant(m, H.topY(m, x)) < z) lo = m;
+      else hi = m;
+    }
+    return H.topY(hi, x);
+  };
   const rows = zs.map((z) => {
     const r = T.at(z);
     return pick.map((i) => {
       const [x, y] = [r[1 + 2 * i], r[2 + 2 * i]];
-      return ornP(x, i === 13 && z > -4.3 ? H.topY(z, x) - 0.01 : y, z);
+      return ornP(x, i === 13 ? seat(z, x) - 0.01 : y, z);
     });
   });
   const end = pick.map((i) => ornP(...GIN_BOOM_END[i]));
@@ -26747,15 +26773,15 @@ function ginBoom(H: GinHull): Geo[] {
 
 /** Kokpit kapağı [−z, …]: tepe çizgisi, ayağın yarı eni ve yüksekliği, etek çerçevesinin gövdedeki yarı eni, camın alt kenarı (köşeleri yuvarlak). */
 const GIN_CROWN: [number, number][] = [
-  [-3.055, 0.963], [-2.99, 0.985], [-2.89, 1.013], [-2.79, 1.036], [-2.69, 1.056], [-2.59, 1.07], [-2.49, 1.08], [-2.34, 1.088], [-2.19, 1.083], [-2.09, 1.069], [-1.99, 1.052], [-1.89, 1.03], [-1.8, 1.005], [-1.69, 0.986],
+  [-3.1, 0.9535], [-3.055, 0.9655], [-3.042, 0.969], [-2.99, 0.985], [-2.89, 1.013], [-2.79, 1.036], [-2.69, 1.056], [-2.59, 1.07], [-2.49, 1.08], [-2.34, 1.088], [-2.19, 1.083], [-2.09, 1.069], [-1.99, 1.052], [-1.89, 1.03], [-1.8, 1.005], [-1.69, 0.986],
   [-1.6, 0.963], [-1.48, 0.935], [-1.3, 0.877], [-1.064, 0.808], [-0.963, 0.774], [-0.862, 0.745], [-0.762, 0.713], [-0.64, 0.692], [-0.6, 0.684],
 ];
 const GIN_FOOTX: [number, number][] = [
-  [-3.05, 0.345], [-2.95, 0.352], [-2.88, 0.358], [-2.7, 0.374], [-2.46, 0.384], [-2.2, 0.384], [-2.05, 0.379], [-1.8, 0.352], [-1.6, 0.328], [-1.49, 0.31], [-1.3, 0.25], [-1.07, 0.178], [-0.84, 0.12], [-0.7, 0.078],
+  [-3.1, 0.342], [-3.05, 0.3455], [-2.95, 0.352], [-2.88, 0.358], [-2.7, 0.374], [-2.46, 0.384], [-2.2, 0.384], [-2.05, 0.379], [-1.8, 0.352], [-1.6, 0.328], [-1.49, 0.31], [-1.3, 0.25], [-1.07, 0.178], [-0.84, 0.12], [-0.7, 0.078],
   [-0.64, 0.045], [-0.61, 0],
 ];
 const GIN_FOOTY: [number, number][] = [
-  [-3.055, 0.613], [-3.0, 0.622], [-2.89, 0.632], [-2.78, 0.64], [-2.59, 0.654], [-2.4, 0.667], [-2.21, 0.681], [-2.02, 0.694], [-1.93, 0.698], [-1.8, 0.7], [-1.6, 0.69], [-1.3, 0.68], [-1.07, 0.675], [-0.84, 0.675], [-0.64, 0.68],
+  [-3.1, 0.607], [-3.055, 0.613], [-3.0, 0.622], [-2.89, 0.632], [-2.78, 0.64], [-2.59, 0.654], [-2.4, 0.667], [-2.21, 0.681], [-2.02, 0.694], [-1.93, 0.698], [-1.8, 0.7], [-1.6, 0.69], [-1.3, 0.68], [-1.07, 0.675], [-0.84, 0.675], [-0.64, 0.68],
 ];
 const GIN_RAIL: [number, number][] = [
   [-3.05, 0.39], [-2.9, 0.395], [-2.6, 0.41], [-2.3, 0.412], [-2.05, 0.405], [-1.8, 0.385], [-1.6, 0.355], [-1.4, 0.3], [-1.1, 0.2], [-0.84, 0.13], [-0.64, 0.055], [-0.6, 0],
@@ -26764,50 +26790,66 @@ const GIN_PANE: [number, number][] = [
   [-2.988, 0.82], [-2.985, 0.8], [-2.972, 0.74], [-2.952, 0.69], [-2.926, 0.65], [-2.89, 0.632], [-2.78, 0.64], [-2.59, 0.654], [-2.4, 0.667], [-2.21, 0.681], [-2.02, 0.694], [-1.926, 0.699], [-1.87, 0.714], [-1.835, 0.745],
   [-1.81, 0.79], [-1.795, 0.85],
 ];
-/** Ön cam [z, orta çizgi y, düz camın yarı eni, direğin dışı x, y, yan camın alt kenarı x, y, çerçevenin gövdedeki x'i]. */
-const GIN_CAM: readonly (readonly number[])[] = [
-  [3.742, 0.612, 0.168, 0.212, 0.594, 0.245, 0.575, 0.285], [3.65, 0.671, 0.172, 0.22, 0.65, 0.275, 0.58, 0.31], [3.572, 0.721, 0.176, 0.226, 0.7, 0.295, 0.585, 0.328], [3.48, 0.778, 0.18, 0.23, 0.755, 0.313, 0.59, 0.342],
-  [3.38, 0.836, 0.182, 0.2305, 0.81, 0.328, 0.594, 0.353], [3.28, 0.882, 0.184, 0.229, 0.852, 0.339, 0.598, 0.362], [3.18, 0.919, 0.185, 0.225, 0.882, 0.347, 0.602, 0.37], [3.12, 0.9405, 0.17, 0.221, 0.9, 0.351, 0.604, 0.375],
-  [3.085, 0.952, 0.12, 0.215, 0.912, 0.353, 0.605, 0.378], [3.055, 0.963, 0, 0.205, 0.922, 0.354, 0.606, 0.38],
-];
+/** Ön cam, −z'ye göre: düz orta camın orta çizgisi (y) ve yarı eni (üstü kavse dayanır), direğin dış kenarı, yan yüzünün altı ve yan camın alt kenarı [x, y], çerçevenin gövdedeki x'i. */
+const GIN_CAM: Record<'c' | 'e' | 'sx' | 'sy' | 'wx' | 'wy' | 'lx' | 'ly' | 'b', [number, number][]> = {
+  c: [[-3.722, 0.605], [-3.69, 0.6235], [-3.55, 0.704], [-3.45, 0.762], [-3.4, 0.791], [-3.35, 0.82], [-3.3, 0.849], [-3.25, 0.8775], [-3.2, 0.904], [-3.17, 0.92], [-3.15, 0.931], [-3.13, 0.9405], [-3.1, 0.9535], [-3.055, 0.9655]],
+  e: [[-3.722, 0.169], [-3.69, 0.169], [-3.55, 0.1775], [-3.45, 0.181], [-3.4, 0.182], [-3.33, 0.179], [-3.26, 0.1715], [-3.2, 0.16], [-3.15, 0.149], [-3.12, 0.1415], [-3.086, 0.133]],
+  sx: [[-3.722, 0.2255], [-3.55, 0.2255], [-3.45, 0.225], [-3.354, 0.219], [-3.258, 0.1995], [-3.2, 0.187], [-3.13, 0.173], [-3.09, 0.158]],
+  sy: [[-3.722, 0.592], [-3.69, 0.61], [-3.55, 0.692], [-3.45, 0.751], [-3.354, 0.806], [-3.258, 0.861], [-3.2, 0.887], [-3.13, 0.913], [-3.09, 0.929]],
+  wx: [[-3.722, 0.2365], [-3.62, 0.262], [-3.605, 0.25], [-3.57, 0.238], [-3.42, 0.234], [-3.34, 0.2335], [-3.26, 0.232], [-3.17, 0.229], [-3.087, 0.2235]],
+  wy: [[-3.722, 0.558], [-3.62, 0.592], [-3.605, 0.612], [-3.57, 0.638], [-3.42, 0.726], [-3.34, 0.774], [-3.26, 0.8175], [-3.17, 0.8645], [-3.087, 0.8945]],
+  lx: [[-3.722, 0.2365], [-3.62, 0.262], [-3.605, 0.268], [-3.59, 0.27], [-3.4, 0.307], [-3.2, 0.332], [-3.04, 0.349], [-2.985, 0.353]],
+  ly: [[-3.722, 0.556], [-3.62, 0.588], [-3.605, 0.573], [-3.59, 0.5705], [-3.4, 0.5765], [-3.2, 0.586], [-3.04, 0.5935], [-2.985, 0.598]],
+  b: [[-3.722, 0.244], [-3.7, 0.25], [-3.65, 0.272], [-3.34, 0.344], [-2.985, 0.392]],
+};
+/** Ön kavsin arka kenarı [y, z]: yanlarda dik, tepede öne kayar. */
+const GIN_HOOP: [number, number][] = [[0.6, 2.985], [0.82, 2.988], [0.87, 2.996], [0.93, 3.018], [0.966, 3.042]];
 
 /** Ön cam, kapak, arkasındaki kaporta ve kokpitin içi. */
 function ginCanopy(H: GinHull): Geo[] {
   const D = DETAIL > 0;
   const v = ornP;
   const out: Geo[] = [];
-  const cam = new CruTab(GIN_CAM);
-  const row = (z: number) => {
-    const [, cy, e, sx, sy, lx, ly, bx] = cam.at(z);
-    return { C: v(0, cy, z), E: v(e, cy, z), S: v(sx, sy, z), L: v(lx, ly, z), B: v(bx, H.topY(z, bx) + 0.001, z) };
-  };
+  const at = (k: keyof typeof GIN_CAM, z: number) => hunAt(GIN_CAM[k], -z);
+  const C = (z: number) => v(0, at('c', z), z);
+  const S = (z: number) => v(at('sx', z), at('sy', z), z);
+  const E0 = (z: number) => v(at('e', z), at('c', z) - (at('c', z) - at('sy', z)) * (at('e', z) / at('sx', z)) ** 2, z);
+  const W = (z: number) => v(at('wx', z), at('wy', z), z);
+  const L = (z: number) => v(at('lx', z), at('ly', z), z);
+  const B = (z: number) => v(at('b', z), H.topY(z, at('b', z)) + 0.001, z);
   const away = (y: number) => (p: THREE.Vector3) => v(p.x, p.y - y, 0);
 
-  // ---- Ön cam: önünde eğik levha, düz orta cam, iki yan cam; köşenin önü dolu çerçeve
-  const r0 = row(3.742);
+  // ---- Ön cam: önünde eğik levha, düz orta cam, köşeli iki direk, iki yan cam; yan camın önü dolu köşe
+  const ZF = 3.722;
   const f0 = [v(0, H.topY(3.875, 0) + 0.002, 3.875), v(0.147, H.topY(3.87, 0.147) + 0.002, 3.87)];
-  out.push(...ornBoth(new HunMesh().quad(f0[0], f0[1], r0.E, r0.C, v(0, 1, 0.4)).fan([f0[1], r0.E, r0.S, r0.L, r0.B], v(0.6, 0.6, 0.4)).geo(0.35)));
-  const pane = (p: THREE.Vector3) => p.clone().add(v(0, -0.004, -0.003));
-  const zc = D ? [3.712, 3.62, 3.53, 3.44, 3.35, 3.26, 3.18, 3.12, 3.095, 3.075, 3.055] : [3.712, 3.4, 3.12, 3.055];
-  out.push(...ornBoth(tag(new HunMesh().grid(zc.map((z) => [pane(row(z).C), pane(row(z).E)]), () => v(0, 1, 0.6)).geo(1), 'glass')));
-  out.push(...ornBoth(hunStrip([row(3.744).C, row(3.744).E], [row(3.708).C, row(3.708).E], 0.003, 0.012, () => v(0, 1, 0.6))));
+  out.push(...ornBoth(new HunMesh().quad(f0[0], f0[1], E0(ZF), C(ZF), v(0, 1, 0.4)).fan([f0[1], E0(ZF), S(ZF), W(ZF), B(ZF)], v(0.6, 0.6, 0.4)).geo(0.35)));
+  const pane = (p: THREE.Vector3) => p.add(v(0, -0.004, -0.003));
+  const zc = D ? [3.693, 3.62, 3.54, 3.46, 3.4, 3.35, 3.3, 3.26, 3.22, 3.18, 3.15, 3.125, 3.104] : [3.693, 3.4, 3.25, 3.104];
+  out.push(...ornBoth(tag(new HunMesh().grid(zc.map((z) => [pane(C(z)), pane(C(z).lerp(E0(z), 0.5)), pane(E0(z))]), () => v(0, 1, 0.6)).geo(1), 'glass')));
+  out.push(...ornBoth(hunStrip([C(ZF), E0(ZF)], [C(3.69), E0(3.69)], 0.003, 0.014, () => v(0, 1, 0.6))));
+  // Direk: üstü yassı, dışa bakan yüzü ~5 cm; tepede iki direk birleşip camın üstünü çevirir
+  const zp = D ? [ZF, 3.65, 3.55, 3.45, 3.4, 3.35, 3.3, 3.25, 3.2, 3.17, 3.15, 3.12, 3.086] : [ZF, 3.4, 3.25, 3.15, 3.086];
+  const post = new HunMesh();
+  for (const sd of [1, -1]) {
+    const sec = zp.map((z) => {
+      const [e, q, w] = [E0(z), S(z), W(z)];
+      return [e, e.clone().lerp(q, 0.5).add(v(0, 0.0015, 0)), q, w, w.clone().add(v(-0.02, -0.007, 0)), e.clone().add(v(0, -0.018, 0)), e].map((p) => v(sd * p.x, p.y, p.z));
+    });
+    [v(0, 1, 0.3), v(0, 1, 0.3), v(sd, 0.3, 0), v(-sd * 0.3, -1, 0), v(-sd * 0.4, -1, -0.2), v(-sd, 0, 0)].forEach((n, k) => post.grid(sec.map((r) => [r[k], r[k + 1]]), () => n));
+  }
+  out.push(post.geo(0.6));
+  // Yan cam: arkada kapağın kavsine uyan bombe, önde sivri köşe; altındaki çerçeve gövdeye iner
   const bow = (z: number, t: number) => {
-    const { S, L } = row(z);
-    const w = Math.hypot(S.x - L.x, S.y - L.y) || 1;
-    const b = w * (0.14 - 0.08 * Math.min(1, Math.max(0, (z - 3.055) / 0.485))) * 4 * t * (1 - t);
-    return S.clone().lerp(L, t).add(v((b * (S.y - L.y)) / w, (b * (L.x - S.x)) / w, 0));
+    const [a, b] = [W(z), L(z)];
+    const w = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const k = w * (0.118 - 0.08 * Math.min(1, Math.max(0, (z - 3.06) / 0.5))) * 4 * t * (1 - t);
+    const n = v((a.y - b.y) / w, (b.x - a.x) / w, 0);
+    return a.lerp(b, t).addScaledVector(n, k);
   };
-  const ZK = 3.54;
-  const zl = D ? [ZK, 3.52, 3.48, 3.42, 3.35, 3.28, 3.21, 3.15, 3.1, 3.055] : [ZK, 3.3, 3.055];
-  const nv = D ? 6 : 2;
-  out.push(...ornBoth(tag(new HunMesh().grid(zl.map((z) => ornSteps(nv).map((t) => bow(z, t))), away(0.6)).geo(1), 'glass')));
-  const zp = D ? [3.744, 3.65, 3.55, 3.45, 3.35, 3.26, 3.18, 3.12, 3.095, 3.075, 3.055] : [3.744, 3.4, 3.12, 3.055];
-  out.push(...ornBoth(hunStrip(zp.map((z) => row(z).E), zp.map((z) => row(z).S), 0.004, 0.02, (p) => v(p.x, 0.35, 0.1))));
-  const zb = D ? [3.744, 3.65, 3.55, 3.45, 3.35, 3.26, 3.18, 3.1, 3.04, 2.99] : [3.744, 3.35, 2.99];
-  out.push(...ornBoth(hunStrip(zb.map((z) => row(z).L), zb.map((z) => row(z).B), 0.003, 0.02, (p) => v(p.x, 0.35, 0))));
-  // Direğin altında camın önündeki dolu köşe
-  const zk = D ? [3.744, 3.68, 3.61, ZK] : [3.744, ZK];
-  out.push(...ornBoth(new HunMesh().grid(zk.map((z) => ornSteps(D ? 3 : 1).map((t) => bow(z, t).add(v(0.0015, 0.001, 0)))), (p) => v(p.x, 0.35, 0)).geo(1)));
+  const [nq, nv] = D ? [11, 6] : [3, 2];
+  out.push(...ornBoth(tag(new HunMesh().grid(ornSteps(nq).map((q) => ornSteps(nv).map((t) => bow(3.617 - (0.53 + 0.051 * t) * q ** 0.9, t))), away(0.6)).geo(1), 'glass')));
+  const zb = D ? [ZF, 3.67, 3.62, 3.605, 3.585, 3.5, 3.4, 3.3, 3.2, 3.1, 3.03, 2.985] : [ZF, 3.6, 3.3, 2.985];
+  out.push(...ornBoth(hunStrip(zb.map((z) => L(z)), zb.map((z) => B(z)), 0.003, 0.02, (p) => v(p.x, 0.35, 0))));
 
   // ---- Kapak: süper elips kavisler
   const E = 2 / 2.4;
@@ -26823,11 +26865,19 @@ function ginCanopy(H: GinHull): Geo[] {
     return Math.asin(Math.min(1, Math.max(0, (hunAt(GIN_PANE, -z) - ys) / (hunAt(GIN_CROWN, -z) - ys))) ** (1 / E));
   };
   const zg = D ? [2.988, 2.972, 2.952, 2.926, 2.89, 2.8, 2.69, 2.57, 2.45, 2.32, 2.19, 2.06, 1.97, 1.926, 1.87, 1.835, 1.81, 1.795] : [2.988, 2.926, 2.7, 2.4, 2.1, 1.9, 1.795];
-  out.push(tag(new HunMesh().grid(zg.map((z) => ornSteps(NA, foot(z), Math.PI - foot(z)).map((a) => arch(z, a))), away(0.7)).geo(1.2), 'glass'));
+  // Ön kavis: ön kenarı aşağı doğru geriye yatık; arka kenarı yanlarda dik, tepede öne kayar
+  const hoop = (a: number, line: (y: number) => number): THREE.Vector3 => {
+    let p = arch(3.04, a, 0.002);
+    for (let k = 0; k < 4; k++) p = arch(line(p.y), a, 0.002);
+    return p;
+  };
+  const aft = (y: number) => hunAt(GIN_HOOP, y);
+  const leg = (z: number) => [v(0.354, 0.588, z), v(-0.354, 0.588, z)];
+  const [h0, h1] = [leg(3.034), leg(2.985)];
+  out.push(hunStrip([h0[0], ...arcs.map((a) => hoop(a, (y) => 3.038 + 0.17 * (y - 0.6))), h0[1]], [h1[0], ...arcs.map((a) => hoop(a, aft)), h1[1]], 0.004, 0.018, away(0.7)));
+  out.push(tag(new HunMesh().grid(zg.map((z, i) => ornSteps(NA, foot(z), Math.PI - foot(z)).map((a) => (i ? arch(z, a) : hoop(a, (y) => aft(y) + 0.008)))), away(0.7)).geo(1.2), 'glass'));
   // Köşelerin dolu yeri ve camın çevresindeki fitil
   out.push(...ornBoth(new HunMesh().grid(zg.map((z) => ornSteps(D ? 4 : 1).map((t) => arch(z, foot(z) * t, 0.002))), away(0.7)).geo(1)));
-  // Ön kavis: ön camın arka çerçevesi
-  out.push(hunStrip(arcs.map((a) => arch(3.055, a, 0.002)), arcs.map((a) => arch(2.988, a, 0.002)), 0.004, 0.018, away(0.7)));
   // Etek: camın altından gövdeye iner, arkada kaportayla birlikte sivrilir
   const zs = D ? [2.99, 2.85, 2.65, 2.45, 2.25, 2.05, 1.8, 1.6, 1.4, 1.2, 1.0, 0.84, 0.72, 0.62] : [2.99, 2.4, 1.8, 1.4, 1.0, 0.62];
   const top = zs.map((z) => v(hunAt(GIN_FOOTX, -z) + 0.003, hunAt(GIN_FOOTY, -z) + 0.008, z));
@@ -26847,14 +26897,14 @@ function ginCanopy(H: GinHull): Geo[] {
   if (!D) return out;
 
   // ---- Ayrıntılar
-  const RUB = 0x202122;
-  const pane2 = (z: number, grow: number) => ornSteps(24, foot(z), Math.PI - foot(z)).map((a) => arch(z, a, grow));
+  const RUB = 0x5b5d52;
   const seal = zg.map((z) => arch(z, foot(z), 0.003));
+  const sink = (p: THREE.Vector3, d: number) => v(p.x * (1 - d / 0.35), p.y - d, p.z);
   out.push(
-    hunTint(polyTube(pane2(2.986, 0.003), 0.004), RUB, 0.2), hunTint(polyTube(pane2(1.797, 0.004), 0.0045), RUB, 0.2),
-    ...ornBoth(hunTint(polyTube(seal, 0.004), RUB, 0.2)),
+    hunTint(polyTube(ornSteps(24, foot(1.797), Math.PI - foot(1.797)).map((a) => arch(1.797, a, 0.004)), 0.0035), RUB, 0.2),
+    ...ornBoth(hunTint(polyTube(seal, 0.0025), RUB, 0.2)),
     // Kapağın içindeki koyu ön ve arka çerçeve, eşiğin iç yanındaki ray
-    hunTint(hunStrip(arcs.map((a) => arch(2.984, a, -0.012)), arcs.map((a) => arch(2.935, a, -0.016)), 0.001, 0.016, away(0.7)), 0x232527, 0.3),
+    hunTint(hunStrip(arcs.map((a) => sink(hoop(a, (y) => aft(y) - 0.003), 0.014)), arcs.map((a) => sink(hoop(a, (y) => aft(y) - 0.045), 0.018)), 0.001, 0.016, away(0.7)), 0x2b2d2e, 0.3),
     hunTint(hunStrip(arcs.map((a) => arch(1.86, a, -0.012)), arcs.map((a) => arch(1.81, a, -0.014)), 0.001, 0.016, away(0.7)), 0x232527, 0.3),
   );
   for (const s of [1, -1]) out.push(hunTint(polyTube(zs.filter((z) => z >= 1.8).map((z) => v(s * (hunAt(GIN_FOOTX, -z) - 0.018), hunAt(GIN_FOOTY, -z) - 0.004, z)), 0.012), 0x3a3b3a, 0.3));
@@ -26962,7 +27012,7 @@ const GIN_FENCE: [number, number][] = [
 /** Kanat altı direkleri: x, ön kenar, alt kenarın y'si ve arka ucu, arka kenar [z, y]. */
 const GIN_PYLON: { x: number; front: [number, number][]; back: [number, number][]; notch: [number, number][] }[] = [
   { x: 2.8, front: [[-0.135, -0.385], [-0.1, -0.41], [-0.047, -0.45], [-0.002, -0.493], [0.03, -0.534], [0.046, -0.556]], back: [[-1.183, -0.56], [-1.212, -0.539], [-1.276, -0.486], [-1.364, -0.413]], notch: [[-0.285, -0.34], [-0.815, -0.86]] },
-  { x: 2.01, front: [[0.434, -0.303], [0.609, -0.336], [0.694, -0.403], [0.793, -0.48], [0.892, -0.559], [0.823, -0.655]], back: [[-0.66, -0.654], [-0.72, -0.61], [-0.79, -0.5], [-0.83, -0.4]], notch: [[0.644, 0.598], [0.118, 0.081]] },
+  { x: 2.01, front: [[0.434, -0.303], [0.56, -0.322], [0.61, -0.3475], [0.695, -0.42], [0.805, -0.509], [0.868, -0.558], [0.938, -0.611], [0.966, -0.652]], back: [[-0.661, -0.656], [-0.712, -0.617], [-0.79, -0.5], [-0.83, -0.4]], notch: [[0.636, 0.585], [0.118, 0.081]] },
 ];
 
 /** Direk: kenarları pahlı düz levha, üstü kanadın içinde. */
@@ -27083,7 +27133,7 @@ const GIN_FIN_LE: [number, number][] = [
   [0.6, -2.95], [1.05, -2.97], [1.09, -3.04], [1.109, -3.08], [1.155, -3.185], [1.218, -3.29], [1.285, -3.388], [1.345, -3.45], [1.495, -3.616], [1.655, -3.785], [1.76, -3.9], [1.885, -4.035], [2.002, -4.17], [2.13, -4.31], [2.222, -4.41],
   [2.265, -4.475], [2.298, -4.552], [2.315, -4.63], [2.3175, -4.668],
 ];
-const GIN_FIN_TE: [number, number][] = [[0.6, -4.487], [0.666, -4.512], [2.12, -5.0616], [2.17, -5.01], [2.245, -4.91], [2.296, -4.8], [2.315, -4.71], [2.3175, -4.672]];
+const GIN_FIN_TE: [number, number][] = [[0.6, -4.482], [0.668, -4.508], [1.0, -4.633], [1.4, -4.784], [1.8, -4.935], [2.0, -5.01], [2.1, -5.049], [2.122, -5.057], [2.17, -5.01], [2.245, -4.91], [2.296, -4.8], [2.315, -4.71], [2.3175, -4.672]];
 const GIN_FIN_T: [number, number][] = [[0.5, 0.108], [0.8, 0.094], [0.9, 0.0895], [1.148, 0.0785], [1.255, 0.0735], [1.6, 0.059], [2.07, 0.04], [2.2, 0.031], [2.27, 0.022], [2.305, 0.012], [2.3175, 0]];
 const GIN_FIN: CruFoil = {
   mid: (y, u) => {
@@ -27095,7 +27145,7 @@ const GIN_FIN: CruFoil = {
 };
 const ginFinU = (y: number) => {
   const [a, b] = [hunAt(GIN_FIN_LE, y), hunAt(GIN_FIN_TE, y)];
-  return (a + 4.127 + 0.5196 * (y - 0.714)) / (a - b);
+  return (a + 4.156 + 0.5135 * (y - 0.711)) / (a - b);
 };
 /** Yatay kuyruk: gövdeye yakın düz; dümeninin dış ucu eğik kesik. */
 const GIN_TAIL: CruFoil = {
@@ -27140,17 +27190,23 @@ function ginEmpennage(): Geo[] {
   const d = q.sub(p).normalize();
   out.push(...joint('elevatorL', [p.x, p.y, p.z], el[0], true, [d.x, d.y, d.z]), ...joint('elevatorR', [-p.x, p.y, p.z], el[1], true, [d.x, -d.y, -d.z]));
 
-  // Dikey kuyruk: menteşenin önü, dümenin altındaki dip, dümen, bütün veter uç
+  // Dikey kuyruk: menteşenin önü, dümen (altının önü yukarı kırık), bütün veter uç
   const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
   const col = (g: [Geo[], Geo[]], color = 0x5c5f60) => [...g[0], ...g[1].map((k) => hunTint(k, color, 0.2))];
-  const [Y0, Y1] = [0.675, 2.07];
-  out.push(...col(ornPiece(GIN_FIN, { ...span(N([0.6, 0.85, 1.05, 1.09, 1.12, 1.16, 1.22, 1.29, 1.4, 1.6, 1.8, 1.95, Y1], [0.6, 1.05, 1.16, 1.4, Y1])), us: front(ginFinU), back: 'cove' })));
-  out.push(...col(ornPiece(GIN_FIN, { ...span([0.6, Y0]), us: (y) => ornSteps(D ? 4 : 1).map((t) => ginFinU(y) + (0.997 - ginFinU(y)) * t), ribs: [false, true] })));
-  out.push(...col(ornPiece(GIN_FIN, { ...span(N([Y1, 2.12, 2.17, 2.222, 2.265, 2.29, 2.306, 2.314, 2.3175], [Y1, 2.17, 2.28, 2.3175])), us: all((y) => ginFinU(Math.min(y, 2.1))), ribs: [true, false] })));
-  const ys = N([Y0 + 0.006, 0.85, 1.05, 1.25, 1.45, 1.65, 1.85, 1.96, Y1 - 0.006], [Y0 + 0.006, 1.4, Y1 - 0.006]);
+  const [Y0, Y1] = [0.671, 1.957];
+  out.push(...col(ornPiece(GIN_FIN, { ...span(N([0.6, 0.85, 1.05, 1.09, 1.12, 1.16, 1.22, 1.29, 1.4, 1.6, 1.8, Y1], [0.6, 1.05, 1.16, 1.4, Y1])), us: front(ginFinU), back: 'cove' })));
+  out.push(...col(ornPiece(GIN_FIN, { ...span(N([Y1, 2.05, 2.122, 2.17, 2.222, 2.265, 2.29, 2.306, 2.314, 2.3175], [Y1, 2.122, 2.25, 2.3175])), us: all((y) => ginFinU(Math.min(y, 2.1))), ribs: [true, false] })));
   const [m, n] = [ornV(GIN_FIN.mid(Y0, ginFinU(Y0))), ornV(GIN_FIN.mid(Y1, ginFinU(Y1)))];
   const ax = n.sub(m).normalize();
-  out.push(...joint('rudder', [m.x, m.y, m.z], col(ornPiece(GIN_FIN, { ...span(ys), us: (y) => ornSteps(D ? 5 : 1).map((t) => ginFinU(y) + 0.005 + (0.992 - ginFinU(y)) * t), nose: true, ribs: [true, true] }), 0x7d8082), true, [ax.x, ax.y, ax.z]));
+  const TS = N([0, 0.17, 0.38, 0.6, 0.8, 1], [0, 0.17, 1]);
+  const heel = (u: number) => {
+    const h = ginFinU(Y0);
+    return Y0 + 0.042 * Math.max(0, 1 - Math.max(0, u - h) / ((1 - h) * 0.17));
+  };
+  out.push(...joint('rudder', [m.x, m.y, m.z], col(ornPiece(GIN_FIN, {
+    ps: N([0, 0.14, 0.29, 0.45, 0.6, 0.76, 0.9, 1], [0, 0.55, 1]), a: heel, b: () => Y1 - 0.007,
+    us: (y) => TS.map((t) => ginFinU(y) + 0.005 + (0.992 - ginFinU(y)) * t), nose: true, ribs: [true, true],
+  }), 0x7d8082), true, [ax.x, ax.y, ax.z]));
   finSink.push({ x: 0, yTop: 2.3175, yRoot: 0.9, zTop: -4.66, zMid: -4.1, chordMid: 1.2 });
 
   // Karın yüzgeci
@@ -27161,12 +27217,14 @@ function ginEmpennage(): Geo[] {
 }
 
 
-/** Gövdedeki ve kanattaki küçük parçalar: kameralar, toplar, hava frenleri, girdap tırnakları, alıklar, lambalar, pitot, anten teli. */
+/** Gövdedeki ve kanattaki küçük parçalar: kameralar, toplar, hava frenleri, girdap tırnakları, alıklar, lambalar, antenler, pitot. */
 function ginSmall(H: GinHull): Geo[] {
   const D = DETAIL > 0;
   const v = ornP;
   const out: Geo[] = [];
   const both = (...g: Geo[]) => { for (const q of g) out.push(...ornBoth(q)); };
+  /** Yan yüzeyde (z, y) noktası; off dışarı pay, s yan. */
+  const P = (z: number, y: number, off = 0, s = 1) => ornV(H.on(z, y, off, s));
 
   // Hava frenleri: karında iki levha, ön kenarından menteşeli
   const zb = D ? [0.2, 0.06, -0.1, -0.26, -0.42, -0.58, -0.66] : [0.2, -0.66];
@@ -27179,37 +27237,61 @@ function ginSmall(H: GinHull): Geo[] {
   const hy = H.botY(0.2, 0.2) + 0.006;
   out.push(...joint('airbrakeL', [0.23, hy, 0.2], [plate], false, [1, 0, 0]), ...joint('airbrakeR', [-0.23, hy, 0.2], [cruMir(plate)], false, [-1, 0, 0]));
 
-  // Toplar: yanda birer 30 mm, yatağı ve arkasındaki sivri kaporta
+  // Toplar: yanda birer 30 mm; namlu gövdenin yanındaki sivri koyu yuvadan çıkar, arkasını gövde renginde yarım mermi kaporta örter
   const [gx, gy] = [0.522, -0.163];
+  both(hunTint(hunTube(D
+    ? [v(gx, gy, 3.885), v(gx, gy, 3.8825), v(gx, gy, 3.876), v(gx, gy, 3.86), v(gx, gy, 3.45)]
+    : [v(gx, gy, 3.885), v(gx, gy, 3.45)], D ? [0.0165, 0.0195, 0.0215, 0.022, 0.022] : [0.022, 0.022], D ? 16 : 5), 0x3d3e3f, 0.9));
+  const bay: [number, number, number][] = [[3.66, -0.178, -0.172], [3.62, -0.197, -0.152], [3.575, -0.218, -0.127], [3.525, -0.237, -0.106], [3.486, -0.237, -0.103], [3.447, -0.237, -0.102]];
+  both(hunTint(new HunMesh().grid((D ? bay : [bay[0], bay[3], bay[5]]).map(([z, a, b]) => ornSteps(D ? 4 : 1, a, b).map((y) => P(z, y, 0.0022))), () => v(1, 0, 0)).geo(1), 0x1c1b1a, 0.15));
+  const ogive = (t: number, a: number) => {
+    const k = 1 - t ** 1.5;
+    return P(3.447 - 0.275 * t, -0.169 - 0.0075 * t + 0.0675 * k * a, 0.039 * k ** 0.7 * Math.max(0, 1 - a * a) ** 0.55 + 0.001);
+  };
+  const na = D ? 12 : 4;
   both(
-    hunTint(hunTube([v(gx, gy, 3.87), v(gx, gy, 3.72), v(gx, gy, 3.45)], [0.0205, 0.0205, 0.024], D ? 14 : 5), 0x4c4d4e, 0.9),
-    hunTint(new THREE.CircleGeometry(0.0145, D ? 12 : 5).translate(gx, gy, 3.8705), 0x060606, 0),
+    new HunMesh().grid((D ? [0, 0.08, 0.18, 0.3, 0.44, 0.58, 0.72, 0.86, 0.96, 1] : [0, 0.5, 1]).map((t) => ornSteps(na, -1, 1).map((a) => ogive(t, a))), () => v(1, 0, 0)).geo(1),
+    hunTint(new HunMesh().fan(ornSteps(na, -1, 1).map((a) => ogive(0, a)), v(0, 0, 1)).geo(), 0x141414, 0.1),
   );
   if (D) both(
-    // Namlu yatağı: koyu oluk, çevresinde açık gri çerçeve
-    hunTint(hunOval(H, 1, 3.55, H.angAt(3.55, -0.17), 0.112, 0.062, 0.0035, 24, 0.55), 0x2b2a29, 0.2),
-    hunTint(hunRim(H, 1, 3.55, H.angAt(3.55, -0.17), 0.112, 0.062, 0.005, 24, 0.55), 0x8c8e8b, 0.5),
-    // Namlunun önündeki oluk ve arkada sivrilen kaporta
-    hunTint(hunOval(H, 1, 3.76, H.angAt(3.76, -0.163), 0.13, 0.026, 0.0025, 18), 0x3b3a38, 0.2),
-    hunTube([v(H.sideX(3.46, gy) - 0.012, gy, 3.46), v(H.sideX(3.36, gy) - 0.014, gy, 3.36), v(H.sideX(3.2, gy) - 0.012, gy, 3.2), v(H.sideX(3.05, gy) - 0.006, gy, 3.05)], [0.036, 0.032, 0.02, 0.004], 14),
+    hunTint(new THREE.CircleGeometry(0.0125, 14).translate(gx, gy, 3.8854), 0x050505, 0),
+    hunTint(new THREE.CylinderGeometry(0.031, 0.031, 0.045, 18).rotateX(ORN_HALF).translate(gx, gy, 3.4685), 0x8f918e, 0.8),
+    // Arkasındaki halkalı küçük delik (boş kovan)
+    hunTint(hunOval(H, 1, 3.073, H.angAt(3.073, -0.177), 0.019, 0.019, 0.002, 16), 0x0e0e0e, 0.1),
+    hunTint(hunRim(H, 1, 3.073, H.angAt(3.073, -0.177), 0.0215, 0.0215, 0.0042, 18), 0x73756f, 0.6),
   );
-  else both(hunTint(hunOval(H, 1, 3.55, H.angAt(3.55, -0.17), 0.11, 0.06, 0.016, 8), 0x2b2a29, 0.2));
 
-  // Burun kamerası: uçta yuvarlak cam ve cıvatalı bilezik
-  const lens = (r: number, z: number, c: number, sh: number) => hunTint(new THREE.CircleGeometry(r, D ? 20 : 8).translate(0, 0.112, z), c, sh);
-  out.push(lens(0.034, 5.2545, 0x0a0d12, 2.6));
+  // Burun kamerası: uçta yuvarlak cam, ince parlak bilezik, burnun ucunu saran koyu halka
+  const cam0 = (x: number, y: number, off: number) => {
+    const a = Math.atan2(y - 0.118, Math.max(x, 1e-6));
+    const d = Math.hypot(x, y - 0.118);
+    let [lo, hi] = [5.15, 5.25];
+    for (let k = 0; k < 26; k++) {
+      const m = (lo + hi) / 2;
+      if (H.r(m, a) > d) lo = m;
+      else hi = m;
+    }
+    return ornV(H.v((lo + hi) / 2, a, off));
+  };
+  const eye = 0.107;
   if (D) {
+    const ring = [0.0285, 0.037, 0.046, 0.055, 0.062];
+    both(hunTint(new HunMesh().grid(ring.map((r) => ornSteps(16, -ORN_HALF, ORN_HALF).map((a) => cam0(r * Math.cos(a), eye + r * Math.sin(a), 0.0022))), () => v(0, 0, 1)).geo(1), 0x3b3c3b, 0.5));
     out.push(
-      hunTint(new THREE.TorusGeometry(0.0365, 0.006, 6, 22).translate(0, 0.112, 5.2515), 0x3a3c3d, 0.7),
-      hunTint(new THREE.CircleGeometry(0.012, 10).translate(-0.006, 0.118, 5.255), 0x31405a, 3),
+      hunTint(new THREE.CircleGeometry(0.0278, 26).translate(0, eye, 5.2522), 0x3c4043, 2.4),
+      hunTint(new THREE.TorusGeometry(0.0288, 0.0019, 6, 28).translate(0, eye, 5.2522), 0x9a9c9c, 0.9),
     );
-    // Yan kamera camı: kare cıvatalı çerçevede yuvarlak
-    const [cz, ca] = [4.722, H.angAt(4.722, 0.106)];
-    both(
-      hunTint(hunOval(H, 1, cz, ca, 0.058, 0.058, 0.0028, 24, 0.25), 0x77796f, 0.45), hunTint(hunOval(H, 1, cz, ca, 0.044, 0.044, 0.0045, 24), 0x0b0e13, 2.4),
-      hunTint(hunRim(H, 1, cz, ca, 0.045, 0.045, 0.0045, 24), 0x55574f, 0.6),
-    );
-  }
+    // Yan kamera pencereleri: kare çerçevede yuvarlak cam; sağdaki 17 cm geride
+    for (const [s, cz] of [[1, 4.72], [-1, 4.55]] as [number, number][]) {
+      const ca = H.angAt(cz, 0.11);
+      out.push(
+        hunTint(hunOval(H, s, cz, ca, 0.0585, 0.0585, 0.0026, 28, 0.22), 0x5f5f5b, 0.45),
+        hunTint(hunOval(H, s, cz, ca, 0.046, 0.046, 0.0042, 28), 0x8a8683, 1.4),
+        hunTint(hunRim(H, s, cz, ca, 0.0465, 0.0465, 0.0028, 28), 0x3f3f3b, 0.6),
+      );
+    }
+  } else out.push(hunTint(new THREE.CircleGeometry(0.0278, 8).translate(0, eye, 5.2512), 0x17191c, 2.2));
+
   // Uç seyir lambaları: kanat ucunun kenarında damla cam
   for (const [s, c] of [[1, 0xb02018], [-1, 0x1c7a52]] as [number, number][]) {
     const prof: [number, number][] = [[0, 0.036], [0.01, 0.032], [0.017, 0.02], [0.02, 0.004], [0.018, -0.012], [0.013, -0.028], [0, -0.042]];
@@ -27217,42 +27299,49 @@ function ginSmall(H: GinHull): Geo[] {
   }
   // Sağ kanattaki pitot
   out.push(hunTint(hunTube([v(-4.09, -0.331, -1.36), v(-4.086, -0.33, -1.2), v(-4.076, -0.33, -0.62), v(-4.073, -0.33, -0.6), v(-4.073, -0.33, -0.444)], [0.013, 0.0125, 0.0115, 0.0075, 0.0065], D ? 12 : 4), 0xa9aaa6, 0.8));
-  // Kuyruk kirişinin ucundaki lambalar: solda kırmızı, sağda açık
-  const lamp: [number, number][] = [[-4.434, 0.622], [-4.459, 0.644], [-4.602, 0.647], [-4.653, 0.629], [-4.653, 0.604], [-4.62, 0.569], [-4.502, 0.585]];
-  const slab = new HunMesh();
-  const hat = (x: number, k: number) => lamp.map(([z, y]) => v(x, 0.612 + (y - 0.612) * k, -4.55 + (z + 4.55) * k));
-  const [l0, l1, l2, l3] = [hat(0.045, 0.9), hat(0.036, 1), hat(-0.036, 1), hat(-0.045, 0.9)];
-  slab.fan(l0, v(1, 0, 0)).fan(l3, v(-1, 0, 0));
-  for (const [a, b] of [[l0, l1], [l1, l2], [l2, l3]]) a.forEach((p, i) => {
-    const k = (i + 1) % a.length;
-    slab.quad(p, a[k], b[k], b[i], v((p.x + b[i].x) * 4, (p.y + a[k].y) / 2 - 0.612, (p.z + a[k].z) / 2 + 4.55));
-  });
-  out.push(slab.geo(0.6));
-  for (const [s, c] of [[1, 0xb3241c], [-1, 0xd8d8d0]] as [number, number][]) {
-    out.push(hunTint(new THREE.SphereGeometry(0.0195, D ? 14 : 5, D ? 10 : 4).scale(1, 1, 1.25).translate(s * 0.0225, 0.612, -4.668), c, 1.9));
-    if (D) out.push(hunTint(new THREE.TorusGeometry(0.0205, 0.004, 5, 14).translate(s * 0.0225, 0.612, -4.655), 0x454645, 0.5));
+
+  // Dümenin altındaki lamba yuvası: puro biçiminde, arka yüzünde solda kırmızı, sağda koyu cam
+  const pod: [number, number, number, number][] = [
+    [-4.416, 0.632, 0.004, 0.004], [-4.423, 0.628, 0.017, 0.017], [-4.442, 0.622, 0.031, 0.029], [-4.495, 0.6145, 0.0425, 0.0375], [-4.555, 0.611, 0.0455, 0.041], [-4.61, 0.612, 0.045, 0.0395], [-4.637, 0.6155, 0.042, 0.034], [-4.644, 0.617, 0.036, 0.028],
+  ];
+  const np = D ? 18 : 6;
+  const ringOf = ([z, cy, hx, hy]: [number, number, number, number]) => ornSteps(np, 0, Math.PI * 2).map((a) => v(hx * Math.cos(a), cy + hy * Math.sin(a), z));
+  out.push(new HunMesh().grid((D ? pod : [pod[0], pod[2], pod[4], pod[7]]).map(ringOf), (p) => v(p.x, p.y - 0.614, 0)).geo(1.1), hunTint(new HunMesh().fan(ringOf(pod[7]).slice(0, np), v(0, 0, -1)).geo(), 0x2a2b2b, 0.4));
+  for (const [s, c] of [[1, 0xb3241c], [-1, 0x5c5f5e]] as [number, number][]) {
+    out.push(hunTint(new THREE.SphereGeometry(0.0185, D ? 14 : 5, D ? 10 : 4).translate(s * 0.0235, 0.622, -4.655), c, 1.9));
+    if (D) out.push(hunTint(new THREE.TorusGeometry(0.0195, 0.0035, 5, 14).translate(s * 0.0235, 0.622, -4.646), 0x6a6b69, 0.6));
   }
   if (!D) return out;
 
   // Karın kabartıları: burun takımının iki yanında alçak uzun kaportalar
   const bump = (k: number, a: number): V3 => {
     const z = 2.84 - 1.12 * k;
-    const a0 = H.angAt(z, -0.6);
+    const a0 = H.angAt(z, -0.585);
     const t = Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 0.55;
-    const h = 0.034 * t * Math.max(0, Math.cos(a * ORN_HALF)) ** 0.8;
-    const p = H.v(z, a0 + a * (0.07 * t + 0.004), h - 0.002);
+    const h = 0.046 * t * Math.max(0, Math.cos(a * ORN_HALF)) ** 0.8;
+    const p = H.v(z, a0 + a * (0.116 * t + 0.004), h - 0.002);
     return [p[0], p[1], p[2]];
   };
-  both(cruGrid(16, 8, (i, j) => cruAt(bump, 0.002 + (0.996 * i) / 16, -1 + j / 4, [0.8, -0.6, 0], 2e-3, 2e-3)));
-  // Girdap tırnakları: lülenin çevresinde ve kuyruk kirişinde küçük dik saclar
-  const tabAt = (p: CruV, l: number, h: number, yaw: number) => {
+  both(cruGrid(18, 10, (i, j) => cruAt(bump, 0.002 + (0.996 * i) / 18, -1 + j / 5, [0.8, -0.6, 0], 2e-3, 2e-3)));
+
+  // Burnun altı: bıçak anten, sağda L biçimli çubuk anten, küçük kutu
+  const blade = (y: number, z0: number, z1: number, t: number) => [v(0, y, z0), v(t / 2, y, z0 - 0.014), v(t / 2, y, z1 + 0.012), v(0, y, z1), v(-t / 2, y, z1 + 0.012), v(-t / 2, y, z0 - 0.014), v(0, y, z0)];
+  const [b0, b1] = [blade(-0.568, 3.985, 3.915, 0.019), blade(-0.655, 3.974, 3.924, 0.01)];
+  out.push(hunTint(new HunMesh().grid([b0, b1], (p) => v(p.x, 0, (p.z - 3.95) * 0.35)).fan(b1.slice(0, 6), v(0, -1, 0)).geo(0.5), 0x6d706b, 0.4));
+  out.push(
+    hunTint(hunTube([v(-0.26, -0.585, 3.585), v(-0.26, -0.6, 3.572), v(-0.26, -0.643, 3.538), v(-0.26, -0.653, 3.52), v(-0.26, -0.6775, 3.17)], [0.0065, 0.0062, 0.006, 0.006, 0.0045], 8), 0x55585a, 0.6),
+    hunTint(box(0.05, 0.03, 0.09, -0.02, H.botY(3.455, 0.02) - 0.006, 3.455), 0x5d605c, 0.4),
+  );
+
+  // Girdap tırnakları: lülenin çevresinde ve kuyruk kirişinde bir o yana bir bu yana dönük küçük dik saclar
+  const tabAt = (p: CruV, yaw: number) => {
     const n = v(p[3], p[4], p[5]).normalize();
-    const f = v(0, 0, -1).addScaledVector(n, -n.z * -1).normalize();
+    const f = v(0, 0, -1).addScaledVector(n, n.z).normalize();
     const w = n.clone().cross(f);
     const u = f.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(w, Math.sin(yaw));
     const c = v(p[0], p[1], p[2]).addScaledVector(n, -0.004);
-    const q = (a: number, b: number, o: number) => c.clone().addScaledVector(u, a * l).addScaledVector(n, b * h).addScaledVector(n.clone().cross(u), o * 0.0022).toArray() as V3;
-    return hunTint(hexa([q(-0.5, 0, 1), q(0.5, 0, 1), q(0.5, 0, -1), q(-0.5, 0, -1), q(-0.38, 1, 1), q(0.42, 1, 1), q(0.42, 1, -1), q(-0.38, 1, -1)]), 0x3b3d39, 0.4);
+    const q = (a: number, b: number, o: number) => c.clone().addScaledVector(u, a * 0.04).addScaledVector(n, b * 0.039).addScaledVector(n.clone().cross(u), o * 0.0018).toArray() as V3;
+    return hunTint(hexa([q(-0.5, 0, 1), q(0.5, 0, 1), q(0.5, 0, -1), q(-0.5, 0, -1), q(-0.42, 1, 1), q(0.46, 1, 1), q(0.46, 1, -1), q(-0.42, 1, -1)]), 0x25282a, 0.35);
   };
   const T = new CruTab(GIN_BOOM);
   /** Kuyruk kirişinin yüzeyi (z, y). */
@@ -27267,15 +27356,46 @@ function ginSmall(H: GinHull): Geo[] {
     }
     return H.on(z, y);
   };
-  for (const [z, y, w] of [[-3.7, 0.69, 0.35], [-3.76, 0.63, 0.35], [-3.782, 0.537, 0.3], [-4.137, 0.52, 0.25], [-4.146, 0.42, 0.2], [-4.15, 0.373, 0.15], [-4.15, 0.311, 0.1]]) both(tabAt(boom(z, y), 0.07, 0.024, w));
-  for (const [z, y] of [[-3.683, 0.172], [-3.737, 0.101], [-3.709, 0.025], [-3.753, -0.046], [-3.715, -0.125], [-3.76, -0.2], [-3.72, -0.275], [-3.765, -0.34]]) both(tabAt(H.on(z, y), 0.075, 0.026, 0.3));
-  // Kuyruğun yanındaki sivri hava alığı ve arkasındaki yuvarlak köşeli kapak
-  const scoop: [number, number][] = [[-2.779, -0.034], [-2.874, -0.007], [-2.957, 0.015], [-2.959, -0.081], [-2.876, -0.058]];
-  both(hunTint(new HunMesh().fan(scoop.map(([z, y]) => ornV(H.on(z, y, 0.003))), v(1, 0, 0)).geo(), 0x131415, 0.1));
-  both(new HunMesh().grid([[-2.779, 0.004, 0.006], [-2.874, 0.012, 0.03], [-2.957, 0.02, 0.05]].map(([z, o, h]) => [-1, -0.5, 0, 0.5, 1].map((k) => ornV(H.on(z, -0.034 + k * h, o + 0.012 * (1 - k * k))))), () => v(1, 0, 0)).geo(1));
-  // Gövdenin solundaki kare alık ve sağ, sol sırt kepçeleri
+  ([[-3.79, 0.816], [-3.708, 0.743], [-3.802, 0.661], [-3.706, 0.591], [-3.8, 0.545], [-4.17, 0.43], [-4.17, 0.376], [-4.17, 0.32]] as [number, number][]).forEach(([z, y], i) => both(tabAt(boom(z, y), i % 2 ? -0.3 : 0.3)));
+  ([[-4.178, 0.558], [-4.172, 0.5]] as [number, number][]).forEach(([z, y], i) => out.push(tabAt(boom(z, y), i ? -0.3 : 0.3)));
+  ([[-3.681, 0.17], [-3.737, 0.101], [-3.695, 0.021], [-3.742, -0.05]] as [number, number][]).forEach(([z, y], i) => both(tabAt(H.on(z, y), i % 2 ? -0.3 : 0.3)));
+
+  /** Yüzeyden h kadar kabarık, köşeleri verilen [z, y] levha. */
+  const pad = (pts: [number, number][], h: number, s: number) => {
+    const m = new HunMesh();
+    const top = pts.map(([z, y]) => P(z, y, h, s));
+    const low = pts.map(([z, y]) => P(z, y, -0.002, s));
+    const c = top.reduce((q, p) => q.add(p), v(0, 0, 0)).divideScalar(top.length);
+    top.forEach((p, i) => {
+      const k = (i + 1) % top.length;
+      m.tri(c, p, top[k], v(s, 0, 0)).quad(p, top[k], low[k], low[i], p.clone().add(top[k]).multiplyScalar(0.5).sub(c).setX(0));
+    });
+    return m.geo(0.5);
+  };
+  /** Gövdeye yatık yarım gövde: satırlar [z, orta y, yarı en, kabarıklık]; önü ya da arkası açık (kara). */
+  const pod2 = (rows2: [number, number, number, number][], s: number, open: 0 | 1, n = 8) => {
+    const g = rows2.map(([z, y, w, h]) => ornSteps(n, -1, 1).map((a) => P(z, y + w * a, h * Math.sqrt(Math.max(0, 1 - a * a)), s)));
+    const end = g[open ? g.length - 1 : 0];
+    return [new HunMesh().grid(g, () => v(s, 0, 0)).geo(1), hunTint(new HunMesh().fan(end, v(0, 0, open ? -1 : 1)).geo(), 0x0d0d0e, 0.05)] as const;
+  };
+  // İki yanda gövdeye gömülü sivri hava alığının (rampası boyada) ağzı: yuvarlak köşeli kabarık kapağın kara önü
+  for (const s of [1, -1]) {
+    const arc = (cz: number, cy: number, a0: number): [number, number][] => ornSteps(4, a0, a0 + ORN_HALF).map((a) => [cz - 0.034 * Math.cos(a), cy + 0.034 * Math.sin(a)]);
+    out.push(pad([[-2.958, 0.034], [-2.958, -0.096], [-3.05, -0.098], ...arc(-3.199, -0.064, -ORN_HALF), ...arc(-3.199, 0.002, 0), [-3.05, 0.036]], 0.013, s), hunTint(new HunMesh().quad(P(-2.957, 0.021, 0.0004, s), P(-2.957, 0.021, 0.0105, s), P(-2.957, -0.078, 0.0105, s), P(-2.957, -0.078, 0.0004, s), v(0, 0, 1)).geo(), 0x0c0c0d, 0.05));
+    // Düz önlü, arkası yuvarlak iki kapak (D biçimi): çift koyu çizgi
+    for (const [z0, z1, y0, y1] of [[-2.12, -2.21, 0.215, 0.144], [-3.27, -3.36, 0.2, 0.125]]) {
+      const [cy, h] = [(y0 + y1) / 2, (y0 - y1) / 2];
+      const line = (k: number) => [P(z0 - k, y1 + k, 0.0014, s), P(z0 - k, y0 - k, 0.0014, s), ...ornSteps(10, ORN_HALF, -ORN_HALF).map((a) => P(z1 + h - (h - k) * Math.cos(a), cy + (h - k) * Math.sin(a), 0.0014, s))];
+      out.push(hunTint(polyTube(line(0), 0.0021, true), 0x33352f, 0.2), hunTint(polyTube(line(0.013), 0.0014, true), 0x3b3d38, 0.2));
+    }
+  }
+  // Solda kare plakanın üstünde damla alık; sağda ince kara alık
+  out.push(hunTint(pad([[-1.427, 0.024], [-1.427, -0.078], [-1.529, -0.078], [-1.529, 0.024]], 0.003, 1), 0x6b6f6b, 0.5));
+  out.push(...pod2([[-1.447, -0.028, 0.027, 0.041], [-1.462, -0.03, 0.028, 0.041], [-1.485, -0.036, 0.0245, 0.034], [-1.512, -0.045, 0.0155, 0.021], [-1.532, -0.051, 0.007, 0.009], [-1.545, -0.055, 0.001, 0.001]], 1, 0));
+  out.push(...pod2([[-1.396, 0.2405, 0.0155, 0.035], [-1.41, 0.2405, 0.0155, 0.034], [-1.445, 0.2405, 0.0125, 0.026], [-1.485, 0.2405, 0.0065, 0.013], [-1.517, 0.2405, 0.001, 0.001]], -1, 0, 6).map((g) => hunTint(g, 0x1b1c1c, 0.3)));
+  // Sırttaki kepçeler
   const inlet = (z0: number, z1: number, y0: number, y1: number, s: number) => {
-    const p = (z: number, y: number, o: number) => ornV(H.on(z, y, o, s));
+    const p = (z: number, y: number, o: number) => P(z, y, o, s);
     const m = new HunMesh();
     const h = 0.045;
     const cz = v(s, 0, 0);
@@ -27283,18 +27403,22 @@ function ginSmall(H: GinHull): Geo[] {
     m.tri(p(z0, y0, h), p(z0, y0, 0), p(z1, y0, 0), v(0, y0 - y1, 0)).tri(p(z0, y1, h), p(z0, y1, 0), p(z1, y1, 0), v(0, y1 - y0, 0));
     return [m.geo(0.3), hunTint(new HunMesh().quad(p(z0, y0, h), p(z0, y1, h), p(z0, y1, 0), p(z0, y0, 0), v(0, 0, 1)).geo(), 0x0c0d0e, 0.05), hunTint(polyTube([p(z0, y0, 0), p(z0, y0, h), p(z0, y1, h), p(z0, y1, 0)], 0.004), 0x6d706b, 0.5)];
   };
-  out.push(...inlet(-1.436, -1.543, 0.022, -0.083, 1), ...inlet(-1.44, -1.6, 0.605, 0.56, 1), ...inlet(-1.62, -1.69, 0.578, 0.544, -1));
-  // Kuyruk dibinin sağındaki boru
-  out.push(hunTint(hunTube([v(-0.086, 0.72, -3.985), v(-0.118, 0.665, -4.0), v(-0.124, 0.65, -4.06), v(-0.118, 0.665, -4.12), v(-0.088, 0.71, -4.135)], [0.012, 0.0125, 0.0125, 0.0125, 0.012], 8), 0x8d908a, 0.6));
-  // Burnun altındaki drenaj borusu; hücum kenarının üstündeki küçük kulak
-  out.push(hunTint(hunTube([v(0, H.botY(3.98, 0) + 0.01, 3.985), v(0, -0.655, 3.905)], [0.009, 0.007], 8), 0x5a5b58, 0.5));
+  out.push(...inlet(-1.44, -1.6, 0.605, 0.56, 1), ...inlet(-1.62, -1.69, 0.578, 0.544, -1));
+  // Dümenin sağındaki itme çubuğu: gözü ve altındaki koyu takoz
+  out.push(
+    hunTint(hunTube([v(-0.096, 0.712, -3.964), v(-0.112, 0.707, -3.977), v(-0.112, 0.662, -4.088)], [0.0065, 0.0065, 0.0065], 8), 0xb3b4ae, 0.8),
+    hunTint(new THREE.CylinderGeometry(0.0175, 0.0175, 0.012, 16).rotateZ(ORN_HALF).translate(-0.112, 0.648, -4.114), 0x9a9c98, 0.8), hunTint(new THREE.CylinderGeometry(0.011, 0.011, 0.0135, 12).rotateZ(ORN_HALF).translate(-0.112, 0.648, -4.114), 0x4a4c48, 0.4),
+    hunTint(hunDoor([[-4.133, 0.638], [-4.085, 0.65], [-4.04, 0.645], [-4.057, 0.623], [-4.101, 0.602], [-4.12, 0.6], [-4.131, 0.62]], (y) => -0.104 - (0.65 - y) * 0.16, 0.02), 0x1b1c1d, 0.3),
+  );
+  // Hücum kenarının üstündeki küçük kulak
   both(hunTint(box(0.012, 0.03, 0.05, 2.01, -0.327, ginLE(2.01) + 0.012), 0x5d605d, 0.5));
-  // Anten teli: dikey kuyruktan kapağın arkasına, ucunda iki yalıtkan
-  const [wa, wb] = [v(0, 1.62, -3.755), v(0, 0.752, 0.86)];
-  const on = (t: number) => wa.clone().lerp(wb, t).add(v(0, -0.02 * 4 * t * (1 - t), 0));
-  out.push(hunTint(polyTube(ornSteps(6).map(on), 0.0028), 0x2b2c2b, 0.3), ...[0.04, 0.075, 0.95].map((t) => hunTint(hunTube([on(t - 0.007), on(t), on(t + 0.007)], [0.006, 0.0105, 0.006], 8), 0xcfcdc2, 0.5)));
-  // Yan lombozlar
-  both(hunTint(hunRim(H, 1, -2.164, H.angAt(-2.164, 0.174), 0.042, 0.032, 0.003, 16, 0.6), 0x4a4c47, 0.4));
+  // Anten teli: dikey kuyruğun önünden kapağın arkasına gergin; iki yalıtkan
+  const [wa, wb] = [v(0, 1.62, -3.73), v(0, 0.776, 0.985)];
+  const on = (t: number) => wa.clone().lerp(wb, t).add(v(0, -0.004 * 4 * t * (1 - t), 0));
+  out.push(
+    hunTint(hunTube([v(0, 1.622, -3.76), v(0, 1.62, -3.712)], [0.009, 0.0055], 8), 0x2a2b2a, 0.4), hunTint(polyTube(ornSteps(4).map(on), 0.0024), 0x2b2c2b, 0.3),
+    ...[0.079, 0.936].map((t) => hunTint(hunTube([on(t - 0.007), on(t), on(t + 0.007)], [0.006, 0.0105, 0.006], 8), 0xcfcdc2, 0.5)),
+  );
   return out;
 }
 
@@ -27322,8 +27446,16 @@ function ginModel(): ModelDef {
       { p: [0.165, -0.807, 3.08], kind: 'landing' },
     ],
     emitters: [[0, -0.034, -4.5]],
-    nozzles: [{ p: [0, -0.034, -4.26], r: 0.255, kind: 'pipe' }],
+    nozzles: [{ p: [0, -0.034, -4.335], r: 0.281, kind: 'tube' }],
   };
+}
+
+/** G.91'in tekeri: küçük jantlı balon lastik (k: jantın lastiğe oranı); jantın iki yüzünü çağıran kurar. */
+function ginTyre(r: number, w: number, k: number, x: number, y: number, z: number): Geo {
+  gearSink?.wheels.push({ x, y, z, r, w });
+  const half: [number, number][] = [[k, 0.38], [k + 0.05, 0.45], [0.7, 0.5], [0.87, 0.475], [0.96, 0.36], [1, 0.13]];
+  const prof = [...half, ...half.slice().reverse().map(([a, b]): [number, number] => [a, -b])];
+  return gearShade(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, b * w)), DETAIL ? 40 : 12).rotateZ(Math.PI / 2).translate(x, y, z), 'tyre');
 }
 
 /**
@@ -27335,7 +27467,7 @@ function ginGear(gh: number): Geo[] {
   const v = ornP;
   const D = DETAIL > 0;
   const out: Geo[] = [];
-  const LEG = 0x55606a;
+  const LEG = 0x3f484f;
   const STEEL = 0x8b9092;
   const INNER = 0x5e6a68;
   const LIGHT = 0xb0b2ac;
@@ -27356,7 +27488,8 @@ function ginGear(gh: number): Geo[] {
   const damp0 = seatEnd(v(1.157, -0.42, -0.43), v(1.13, -1.03, -0.02));
   // Tekeri dıştan örten kapak [z, y]; x yüksekliğe ve boya göre kavisli
   const leaf: [number, number][] = [
-    [0.44, -0.84], [0.3, -0.835], [0.112, -0.809], [-0.05, -0.8], [-0.19, -0.8], [-0.29, -0.841], [-0.387, -0.917], [-0.462, -1.051], [-0.479, -1.197], [-0.196, -1.231], [-0.008, -1.248], [0.05, -1.235], [0.231, -1.161], [0.38, -1.1],
+    [0.403, -0.866], [0.3, -0.853], [0.2, -0.838], [0.031, -0.812], [-0.161, -0.806], [-0.212, -0.821], [-0.268, -0.845], [-0.377, -0.939], [-0.435, -1.01], [-0.472, -1.114], [-0.479, -1.212], [-0.365, -1.232], [-0.195, -1.246],
+    [0.017, -1.269], [0.231, -1.191], [0.37, -1.119], [0.39, -0.993],
   ];
   const doorX = (z: number, y: number) => {
     const k = THREE.MathUtils.smoothstep(z, 0.12, 0.42);
@@ -27386,7 +27519,10 @@ function ginGear(gh: number): Geo[] {
       ])),
       metal(pin(s * 1.07, s * (WX + 0.09), AY, WZ, 0.034, 12), STEEL, 0.8),
     ];
-    const wheel = wheelParts(RW, TW, s * WX, AY, WZ);
+    const wheel = [ginTyre(RW, TW, 0.47, s * WX, AY, WZ)];
+    // Jant: dış yüzde dışbükey açık renk çanak, iç yüzde fren yuvası
+    const dish = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RW, b * TW)), D ? 32 : 10).rotateZ((-k * Math.PI) / 2).translate(s * WX, AY, WZ), c, sh);
+    wheel.push(dish(s, [[0.475, 0.37], [0.47, 0.44], [0.44, 0.43], [0.4, 0.36], [0.22, 0.33], [0.16, 0.38], [0, 0.4]], 0xa6a79f, 0.7), dish(-s, [[0.475, 0.37], [0.47, 0.44], [0.44, 0.43], [0.42, 0.3], [0, 0.28]], 0x85888a, 0.6));
     if (D) {
       const band = (p: THREE.Vector3, d: THREE.Vector3, t: number, r: number) => metal(pipe(p.clone().addScaledVector(d, t - 0.011), p.clone().addScaledVector(d, t + 0.011), r, 16), 0x3e474e, 0.5);
       const L = top.distanceTo(knee);
@@ -27402,13 +27538,13 @@ function ginGear(gh: number): Geo[] {
         hunTint(polyTube([top.clone().addScaledVector(u, 0.12).add(m(0.055, 0, 0.012)), top.clone().addScaledVector(u, L * 0.6).add(m(0.062, 0, 0.014)), m(1.232, KY + 0.06, KZ - 0.03), m(1.19, KY - 0.03, KZ - 0.09), m(1.18, AY + 0.075, WZ + 0.05)], 0.0075), DARK, 0.2),
         hunTint(polyTube([top.clone().addScaledVector(u, 0.12).add(m(-0.054, 0, 0.01)), top.clone().addScaledVector(u, L * 0.7).add(m(-0.057, 0, 0.012)), m(1.075, KY + 0.075, KZ - 0.05), m(1.075, KY - 0.04, KZ - 0.12), m(1.075, AY + 0.06, WZ + 0.04)], 0.0055), 0xb9b4a4, 0.4),
         // Bacağı kapağa bağlayan kollar
-        metal(pipe(m(KX + 0.05, KY + 0.19, KZ - 0.16), m(1.392, -0.905, 0.1), 0.013, 8), STEEL, 0.8), metal(pipe(m(1.205, KY, KZ), m(1.425, -1.03, 0.31), 0.013, 8), STEEL, 0.8),
+        metal(pipe(m(KX + 0.05, KY + 0.19, KZ - 0.16), m(1.392, -0.905, 0.1), 0.013, 8), STEEL, 0.8), metal(pipe(m(1.205, KY, KZ), m(1.4, -1.03, 0.3), 0.013, 8), STEEL, 0.8),
       );
       const drum = (r: number, a: number, b: number, c: number, sh = 0.8) => metal(new THREE.CylinderGeometry(r, r, b - a, 22).rotateZ(ORN_HALF).translate(s * (a + b) * 0.5, AY, WZ), c, sh);
-      wheel.push(drum(0.165, 1.196, 1.226, 0x6f7476), drum(0.145, 1.17, 1.198, 0x9ba0a0), drum(0.105, 1.15, 1.172, 0x60666a), drum(0.062, 1.05, 1.152, 0x7b8183), drum(0.03, 1.036, 1.052, 0xb4b7b7));
+      wheel.push(drum(0.142, 1.215, 1.25, 0x6f7476), drum(0.126, 1.178, 1.217, 0x9ba0a0), drum(0.094, 1.15, 1.18, 0x60666a), drum(0.058, 1.05, 1.152, 0x7b8183), drum(0.03, 1.036, 1.052, 0xb4b7b7));
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        wheel.push(metal(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 6).rotateZ(ORN_HALF).translate(s * 1.164, AY + Math.cos(a) * 0.124, WZ + Math.sin(a) * 0.124), 0x4c5256, 0.9));
+        wheel.push(metal(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 6).rotateZ(ORN_HALF).translate(s * 1.172, AY + Math.cos(a) * 0.11, WZ + Math.sin(a) * 0.11), 0x4c5256, 0.9));
       }
       // Lastiğin olukları
       for (const x of [-0.05, 0, 0.05]) wheel.push(hunTint(new THREE.TorusGeometry(RW - 0.0005, 0.0032, 4, 36).rotateY(ORN_HALF).translate(s * (WX + x), AY, WZ), 0x0c0c0d, 0.05));
@@ -27450,10 +27586,14 @@ function ginGear(gh: number): Geo[] {
           return m(doorX(a, b) - 0.016, Y(b), a);
         }), 0.008, true), 0x7a8684, 0.4),
         hunTint(new THREE.CircleGeometry(0.026, 16).rotateY(s * ORN_HALF).translate(s * (doorX(-0.066, -1.15) + 0.0085), AY + 0.001, -0.066), 0x0e0f10, 0.1),
-        // Kapağın ön kenarındaki dar dik flanş
-        metal(hunStrip([m(1.158, -0.695, 0.42), m(1.163, -0.814, 0.42), m(1.214, -0.848, 0.42)], [m(1.202, -0.618, 0.3), m(1.21, -0.79, 0.3), m(1.258, -0.838, 0.3)], 0.004, 0.004, () => v(s, 0.2, 0.2)), INNER, 0.35),
+        // Mafsalın iç yüzündeki açık renk halka ve deliği
+        metal(pin(s * 1.043, s * 1.05, KY, KZ, 0.034, 20), 0xb4b6af, 0.8), hunTint(pin(s * 1.041, s * 1.05, KY, KZ, 0.0145, 14), DARK, 0.2),
       );
     }
+    // Bacağın dışındaki kaplama levhası: önü ve arkası bacağa paralel, arkası dışa açık
+    const [p0, p1, p2, p3] = [m(1.168, -0.69, 0.167), m(1.178, -0.862, 0.244), m(1.231, -0.862, -0.074), m(1.219, -0.617, -0.172)];
+    const back = (p: THREE.Vector3) => p.clone().add(m(-0.008, 0, 0));
+    parts.push(metal(new HunMesh().quad(p0, p1, p2, p3, v(s, 0, 0)).quad(back(p0), back(p1), back(p2), back(p3), v(-s, 0, 0)).quad(p0, p1, back(p1), back(p0), v(0, 0, 1)).quad(p2, p3, back(p3), back(p2), v(0, 0, -1)).quad(p3, p0, back(p0), back(p3), v(0, 1, 0)).quad(p1, p2, back(p2), back(p1), v(0, -1, 0)).geo(0.3), 0x5c6266, 0.4));
     out.push(...joint(s > 0 ? 'takimL' : 'takimR', [top.x, top.y, top.z], [...parts.map((g) => tag(g, 'dark')), ...door], false, [0, 0, 1]));
     out.push(...joint(s > 0 ? 'takimLT' : 'takimRT', [s * WX, AY, WZ], wheel.map((g) => tag(g, 'dark')), false, [1, 0, 0], s > 0 ? 'takimL' : 'takimR'));
 
@@ -27493,18 +27633,16 @@ function ginGear(gh: number): Geo[] {
     metal(pin(-0.075, 0.078, ky, kz, 0.034, 14)),
     // Tek yanlı çatal: dizden sağa geçip aksa iner
     metal(hunTube([v(0, ky, kz), v(-0.045, ky - 0.05, kz - 0.03), v(-0.105, ky - 0.09, kz - 0.09), v(-0.12, (ky + NY) / 2, (kz + NZ) / 2 - 0.005), v(-0.112, NY, NZ)], [0.036, 0.037, 0.034, 0.03, 0.036], D ? 14 : 6)),
-    metal(pin(-0.132, 0.095, NY, NZ, 0.02, 10), STEEL, 0.8),
+    metal(pin(-0.132, 0.06, NY, NZ, 0.02, 10), STEEL, 0.8),
   ];
-  const [tyre, ...rims] = wheelParts(RN, TN, 0, NY, NZ);
-  nose.push(tyre);
+  nose.push(ginTyre(RN, TN, 0.43, 0, NY, NZ));
+  const lathe = (k: number, prof: [number, number][], c: number, sh: number) => metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RN, b * TN)), D ? 30 : 10).rotateZ((-k * Math.PI) / 2).translate(0, NY, NZ), c, sh);
+  for (const k of [1, -1]) nose.push(lathe(k, [[0.435, 0.37], [0.43, 0.45], [0.4, 0.46], [0.355, 0.44], [0.345, 0.36]], 0xa9aba6, 0.8), lathe(k, D ? [[0.35, 0.37], [0.17, 0.35]] : [[0.35, 0.4], [0, 0.42]], D ? 0x34373a : 0x8f918d, 0.3));
   if (D) {
+    // Jant yüzü: koyu çukurda sekiz açık renk ayak, ortada delikli göbek
     for (const k of [1, -1]) {
-      const prof: [number, number][] = [[0.62, 0.42], [0.67, 0.478], [0.635, 0.468], [0.6, 0.4], [0.26, 0.36], [0.2, 0.44], [0.12, 0.47], [0, 0.47]];
-      nose.push(metal(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * RN, b * TN)), 26).rotateZ((-k * Math.PI) / 2).translate(0, NY, NZ), 0xb3b4ae, 0.7));
-      for (let i = 0; i < 8; i++) {
-        const a = ((i + 0.5) / 8) * Math.PI * 2;
-        nose.push(hunTint(new THREE.CircleGeometry(1, 12).scale(0.0115, 0.027, 1).rotateY(k * ORN_HALF).translate(0, RN * 0.43, 0).rotateX(a).translate(k * TN * 0.386, NY, NZ), 0x1a1b1c, 0.1));
-      }
+      nose.push(lathe(k, [[0.175, 0.35], [0.17, 0.45], [0.1, 0.46], [0.085, 0.42]], 0xb1b3ae, 0.8), lathe(k, [[0.087, 0.425], [0, 0.42]], 0x0d0e0f, 0.1));
+      for (let i = 0; i < 8; i++) nose.push(metal(box(0.012, 0.034, 0.026, k * TN * 0.405, RN * 0.262, 0).rotateX(((i + 0.5) / 8) * Math.PI * 2).translate(0, NY, NZ), 0x9da09b, 0.7));
     }
     for (const x of [-0.028, 0.028]) nose.push(hunTint(new THREE.TorusGeometry(RN - 0.0005, 0.0028, 4, 30).rotateY(ORN_HALF).translate(x, NY, NZ), 0x0c0c0d, 0.05));
     nose.push(
@@ -27516,7 +27654,7 @@ function ginGear(gh: number): Geo[] {
       hunTint(polyTube([v(0.052, -0.68, 2.99), v(0.06, -0.86, 3.0), v(0.066, -1.0, 3.03), v(0.05, ky + 0.045, kz - 0.005)], 0.0065), DARK, 0.2),
       hunTint(polyTube([v(-0.052, -0.68, 2.99), v(-0.06, -0.9, 2.99), v(-0.12, ky + 0.06, 3.02), v(-0.142, ky - 0.05, 3.0), v(-0.145, NY + 0.05, NZ + 0.05)], 0.0055), 0xb9b4a4, 0.4),
     );
-  } else nose.push(...rims);
+  }
   // Öndeki kapak: solunda iniş lambasının yuvarlak yuvası
   const fz = (y: number) => 3.045 + ((-0.637 - y) / 0.34) * 0.055;
   const yT = under(0.05, 3.06, -0.66) + 0.004;
@@ -27540,23 +27678,10 @@ function ginGear(gh: number): Geo[] {
       metal(new THREE.CylinderGeometry(0.075, 0.045, 0.08, 20).rotateX(ORN_HALF).translate(0.165, -0.807, lz - 0.055), 0x4b5155, 0.5),
       ...[-0.07, 0.07].map((x) => metal(pipe(v(x, -0.95, fz(-0.95) - 0.006), v(x * 0.6, -0.975 + dn * 0.4, 3.03), 0.011, 8), STEEL, 0.8)),
     );
-    // İki öbek kısa koyu yazı satırı
-    const txt = new HunMesh();
-    const dash = (x0: number, x1: number, y: number) => txt.quad(...([[x0, y + 0.004], [x1, y + 0.004], [x1, y - 0.004], [x0, y - 0.004]].map(([x, yy]) => v(x, yy, fz(yy) + 0.0085)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]), v(0, 0, 1));
-    for (const [y0, w] of [[-0.735, 0.105], [-0.885, 0.13]]) for (let i = 0; i < 4; i++) {
-      const y = y0 - i * 0.018;
-      let x = -0.09;
-      for (let k = 0; x < -0.09 + w; k++) {
-        const l = 0.012 + 0.018 * Math.abs(Math.sin(i * 7.3 + k * 3.1 + y0 * 50));
-        dash(x, Math.min(-0.09 + w, x + l), y);
-        x += l + 0.007;
-      }
-    }
-    nose.push(hunTint(txt.geo(), 0x23272a, 0.2));
   }
   out.push(...joint('takimN', [nTop.x, nTop.y, nTop.z], nose.map((g) => tag(g, 'dark')), false, [-1, 0, 0]));
 
-  // ---- Burun yuvasının iki yan kapağı: önünde içe dönük flanş, dışında yazı satırları
+  // ---- Burun yuvasının iki yan kapağı: önünde içe dönük flanş (yazılar boyada)
   for (const s of [1, -1]) {
     const x0 = 0.337;
     const yb = (z: number) => -0.96 - (0.04 * (2.745 - z)) / 0.865;
@@ -27572,23 +27697,6 @@ function ginGear(gh: number): Geo[] {
     kap.push(hunTint(polyTube(loop.slice(0, zz.length + nt + 1), 0.0075), 0x7e8785, 0.4));
     kap.push(metal(new HunMesh().fan([v(s * x0, yt(2.745), 2.747), v(s * 0.28, yt(2.745), 2.755), v(s * 0.28, -0.9, 2.755), v(s * xs(1), yb(2.745), 2.747)], v(0, 0, 1)).fan([v(s * x0, yt(2.745), 2.741), v(s * 0.28, yt(2.745), 2.749), v(s * 0.28, -0.9, 2.749), v(s * xs(1), yb(2.745), 2.741)], v(0, 0, -1)).geo(), INNER, 0.35));
     if (D) {
-      const txt = new HunMesh();
-      const at = (z: number, y: number) => {
-        const t = (y - yt(z)) / (yb(z) - yt(z));
-        return v(s * (xs(t) + 0.0075), y, z);
-      };
-      for (let i = 0; i < 8; i++) {
-        const y = -0.73 - i * 0.021;
-        let z = 2.62;
-        const w = 0.42 - 0.12 * Math.abs(Math.sin(i * 2.7));
-        for (let k = 0; z > 2.62 - w; k++) {
-          const l = 0.018 + 0.03 * Math.abs(Math.sin(i * 5.1 + k * 2.3));
-          const z1 = Math.max(2.62 - w, z - l);
-          txt.quad(at(z, y + 0.0042), at(z1, y + 0.0042), at(z1, y - 0.0042), at(z, y - 0.0042), v(s, 0, 0));
-          z -= l + 0.009;
-        }
-      }
-      kap.push(hunTint(txt.geo(), 0x2a2e30, 0.2));
       // İç yüzdeki kaburgalar ve menteşe kolları
       kap.push(...[2.5, 2.2, 1.98].map((z) => metal(box(0.012, 0.22, 0.03, s * (x0 - 0.008), -0.83, z), 0x73807d, 0.4)), ...[2.62, 2.02].map((z) => metal(pipe(v(s * 0.325, -0.72, z), v(s * 0.22, -0.655, z), 0.012, 8), STEEL, 0.7)));
     }
@@ -29366,7 +29474,7 @@ export function buildAircraftModel(kind: string, opts: { gear?: boolean; detail?
   }
   // Yıldız motor yüzleri ayrı ağda: ekranda küçük uçakta (motor ağzı birkaç piksel) çizilmez; fine'da değil (near gizler)
   const near: THREE.Object3D[] = [];
-  const rig = opts.live && c.nozzles.some((n) => n.kind !== 'pipe') ? new NozzleRig(c.nozzles, detail) : null;
+  const rig = opts.live && c.nozzles.some((n) => n.kind !== 'pipe' && n.kind !== 'tube') ? new NozzleRig(c.nozzles, detail) : null;
   const eng = rig ? null : add(root, c.engines, DETAIL_MAT[detail]);
   if (eng) {
     near.push(eng);
