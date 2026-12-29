@@ -204,6 +204,8 @@ export const LIVERIES: Record<string, Livery> = {
   // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
   f104: metal(),
   f104g: metal(),
+  // G.91 R/3: üstte dalgalı sarı zeytin ve bazalt gri, altta açık gri (Luftwaffe'nin 1960'lar boyası)
+  g91: { top: [0x57583f, 0x55585a], under: 0x9ea3a2, finish: 'matte', camo: 'wavy' },
   // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
   f100: metal({ nose: { color: 0xb02622, len: 0.65, low: true } }),
   // F8U-2: açık martı grisi üst, beyaz alt
@@ -326,7 +328,7 @@ MODEL_NATION.f104 = 'us47';
 // Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
 // yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2);
 // F-104G'de arası (brd3).
-Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2', f104g: 'brd3' } satisfies Record<string, Nation>);
+Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2', f104g: 'brd3', g91: 'brd2' } satisfies Record<string, Nation>);
 /** Boya görünümlerinin (skins.ts 'boya') sade modeldeki boyası, "<model>-<boya>" adıyla. Ayrıntılı modelde Blender dokusu (models.ts paintMaterial). */
 export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },

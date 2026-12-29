@@ -526,6 +526,9 @@ const GT: Record<string, GunType> = {
   vya: { name: '23 mm VYa', caliber: 'cannon', rpm: 600, dmg: 7.5, mv: 905, disp: 0.016, range: 750 },
   ns23: { name: '23 mm NS-23', caliber: 'cannon', rpm: 550, dmg: 7, mv: 690, disp: 0.017, range: 700 },
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
+  // DEFA 552: Mauser MG 213C'den türetilen Fransız revolver topu, 30 × 113 mm; dakikada 1.100–1.500 atış, 765–815 m/sn, ~270 g'lık mermi (en
+  // wikipedia, DEFA cannon). Hasarı MK 108'inkiyle Tip 5'inki arasında
+  defa552: { name: '30 mm DEFA 552', caliber: 'cannon', rpm: 1300, dmg: 14, mv: 800, disp: 0.016, range: 750 },
   // M39: beş hazneli döner toplu (revolver) 20 mm; dakikada ~1500 mermi, namlu çıkış hızı 1030 m/s (B-57B, F-86H)
   m39: { name: '20 mm M39', caliber: 'cannon', rpm: 1500, dmg: 5.5, mv: 1030, disp: 0.014, range: 800 },
   // M61 (ilk adı T171E3): altı namlulu döner top, M39'la aynı 20 × 102 mm fişek. F-104A'daki takılışı dakikada 4.000 atış (sonraki
@@ -985,6 +988,21 @@ const DEFS: AircraftDef[] = [
     guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 340, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
+  },
+  {
+    // G.91 R/3 (Apostolo, Profile Publications 1966, en wikipedia'dan; de.wikipedia; warbirdsresourcegroup.org): boş 3.100 kg, brüt 5.440, azami
+    // 5.500 kg; açıklık 8,56 m, boy 10,30 m, alan 16,42 m²; Orpheus 803 22,2 kN; yer düzeyinde 1.075 km/sa, 1.500 m'de 1.086; tavan 13.100 m. Yanda
+    // birer 30 mm DEFA 552, 125'er mermi (R/1'in dört makineli tüfeği yerine), kanat altında dört askı, toplam 680 kg. NATO'nun hafif taarruz uçağı
+    // yarışmasını kazandı; 344 R/3'ün 270'i Almanya'da yapıldı, Luftwaffe'de 1961'den 1980'lerin başına. Yakıt ~1.600 L (1.250 kg) yaklaşık.
+    id: 'g91r3', name: 'Fiat G.91 R/3', abbr: 'G.91 R/3', origin: 'Almanya', year: 1961,
+    generation: 'J2', role: 'attacker', model: 'g91', family: 'us',
+    description: 'NATO’nun hafif taarruz uçağı yarışmasını kazanan küçük İtalyan jetinin Almanya için yapılan sürümü. Burnunun iki yanında birer 30 mm top, kanat altında dört askı var; küçük, çevik ve bakımı kolay, kısa ve bozuk pistlerden de kalkar. Hafif olduğu için az bomba taşır, ses hızının altında kalır.',
+    hp: 150, armor: 0.12, crew: 1, engine: jet('Bristol Siddeley Orpheus 803', 22.2, { spool: 4.5, tsfc: 0.11 }),
+    massEmpty: 3330, fuelKg: 1250, wingArea: 16.42, span: 8.56, clMax: 1.2, oswald: 0.75, mcrit: 0.86, mdd: 0.885, cdWave: 0.06, machTuck: 0.2, vneKmh: 1140, nMax: 8,
+    roll: [200, 480, 850], tactic: 'energy', tailDragger: false, rearView: 0.45, gOnset: 8, airBrake: 0.04, airDuty: true,
+    guns: [gun('defa552', 2, 125, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 230, cruiseAlt: 9500, vmaxKmh: 1086, vmaxAlt: 1500,
   },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
@@ -2671,7 +2689,7 @@ const SPIN_PRONE: Record<string, number> = {
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
   f104a: 1.7, f104g: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
-  cl13: 0.7, f84fde: 1.1,
+  cl13: 0.7, f84fde: 1.1, g91r3: 0.8,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2686,7 +2704,7 @@ const LENGTHS: Record<string, number> = {
   b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
-  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66,
+  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3,
 };
 
 /**

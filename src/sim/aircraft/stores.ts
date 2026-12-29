@@ -477,6 +477,16 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
     ],
   },
+  // G.91 R/3: kanat altında dört askı, toplam 680 kg (1.500 lb; en wikipedia). İçte 500 lb'lik bomba ya da tank, dışta 250 lb'lik bomba
+  g91r3: {
+    maxLoad: 680,
+    hardpoints: [W(250, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.47 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 120, ['bomb'], { at: 0.654 })],
+    presets: [
+      { id: 'fb4', name: '2 × 500 lb + 2 × 250 lb', place: [P('w', 'lb500'), P('o', 'lb250')] },
+      { id: 'fbt', name: '2 × 250 lb + iki dış tank', place: [P('o', 'lb250'), P('w', 'tank220')] },
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
+    ],
+  },
   // F-104G: beş askı (de.wikipedia: 5 × 500 lb ya da 2 × 1.000 lb, dört Sidewinder rayı, dört 645–740 L tank). Kanat uçlarında füze ya da tank, gövde
   // altında tek bomba ya da "katamaran" denen iki füzelik ray, kanat altında bomba ya da tank
   f104g: {

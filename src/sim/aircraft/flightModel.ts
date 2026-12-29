@@ -260,6 +260,8 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'f104a' || spec.id === 'f104g') return 1.46;
   // F-100D
   if (spec.id === 'f100d') return 1.85;
+  // G.91 R/3: görsellerden, iki takımın tekeri de gövde ortasının 1,505 m altında
+  if (spec.id === 'g91r3') return 1.505;
   // F8U-2
   if (spec.id === 'f8u2') return 1.82;
   if (spec.id === 'me262' || spec.id === 'me262u4') return 1.88;
