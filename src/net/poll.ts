@@ -3,7 +3,7 @@
 
 import { api } from './api';
 import { currentAccount } from '../persist';
-import { POLL, POLL_SHOW_MS, type PollChoice, type PollReply } from './shared';
+import { POLL, type PollChoice, type PollReply } from './shared';
 
 const KEY = 'warsim.anket';
 
@@ -11,8 +11,6 @@ const KEY = 'warsim.anket';
 export const pollRunning = (): boolean => Date.now() < POLL.ends;
 /** Verilmiş oy artık değişmez (yeni oy verilebilir). */
 export const pollLocked = (): boolean => Date.now() >= POLL.locks;
-/** Menüde yeri var: sürerken ve bittikten sonra sonuçlar için birkaç gün. */
-export const pollShown = (): boolean => Date.now() < POLL.ends + POLL_SHOW_MS;
 
 /** Bu cihazda, bu hesapla verilmiş oy. */
 export function localVote(): PollChoice | null {
