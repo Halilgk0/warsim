@@ -229,7 +229,7 @@ export class Aircraft {
       const h = spec.hardpoints.find((x) => x.id === p.hp);
       const st = STORES[p.store];
       if (!h || !st || p.n <= 0) continue;
-      const n = p.n * pylonsOf(h, p);
+      const n = p.n * pylonsOf(h, p) * (st.rounds ?? 1);
       slots.push({ hp: p.hp, store: st, n, n0: n, internal: h.kind === 'bay', side: p.side });
     }
     // Ağır bombalar önce bırakılır (pike ve taarruzda asıl yük)
@@ -317,14 +317,19 @@ export class Aircraft {
   /** Anlık kütle (kg): boş + yakıt + kalan yük (tank yakıtı ayrı sayılır). */
   get mass(): number {
     let m = this.spec.massEmpty + this.fuel + this.tankFuel;
-    for (const s of this.stores.slots) m += s.n * (s.store.kind === 'tank' ? s.store.mass - (s.store.fuelKg ?? 0) : s.store.mass);
+    for (const s of this.stores.slots) {
+      const pod = s.store.rounds;
+      // Roket gondolu: roketler gittikçe hafifler, boş gondol kalır
+      if (pod) m += (s.n0 / pod) * (s.store.mass - pod * s.store.rocket!.mass) + s.n * s.store.rocket!.mass;
+      else m += s.n * (s.store.kind === 'tank' ? s.store.mass - (s.store.fuelKg ?? 0) : s.store.mass);
+    }
     return m;
   }
 
   /** Dış yüklerin parazit sürükleme katkısı (bölmedekiler hariç). */
   get storesDrag(): number {
     let d = 0;
-    for (const s of this.stores.slots) if (!s.internal) d += s.store.drag * s.n;
+    for (const s of this.stores.slots) if (!s.internal) d += s.store.drag * (s.store.rounds ? s.n0 / s.store.rounds : s.n);
     return d;
   }
 
@@ -390,6 +395,11 @@ export class Aircraft {
     return null;
   }
 
+  /** Sıradaki roketin askısı. */
+  get rocketSlot(): StoreSlot | undefined {
+    return this.stores.slots.find((s) => s.store.kind === 'rocket' && s.n > 0);
+  }
+
   takeRocket(): RocketDef | null {
     for (const s of this.stores.slots) {
       if (s.store.kind === 'rocket' && s.n > 0 && s.store.rocket) {
@@ -419,6 +429,7 @@ export class Aircraft {
     for (const s of this.stores.slots) {
       if ((s.store.kind === 'bomb' || s.store.kind === 'rocket') && s.n > 0) {
         s.n = 0;
+        if (s.store.rounds) s.n0 = 0;
         any = true;
       }
     }

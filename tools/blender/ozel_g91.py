@@ -1568,6 +1568,8 @@ if ADIM == 'son':
     G9_PARLAK, G9_BOYA = tasir(np.clip(g1, 0.03, 0.92).astype(np.float32), 0.5), tasir(PAY1.astype(np.float32), 0.0)
     print('PARLAKLIK ortanca gövde', round(float(np.median(g1[dis])), 3), 'kanat', round(float(np.median(g1[kan])), 3), 'hepsi', round(float(np.median(g1)), 3))
     for ad_, m_ in (('gri', dis & (gri > 0.9) & (alt < 0.1)), ('zeytin', dis & (gri < 0.1) & (alt < 0.1) & (koy3 < 0.1)), ('alt', dis & (alt > 0.9)), ('kanat gri', kanU & (gri > 0.9)), ('kanat zeytin', kanU & (gri < 0.1)), ('koyu', koy3 > 0.9), ('gömlek', gom > 0.9)):
+        if not m_.any():
+            continue  # 4K karosunda o bölge hiç olmayabilir
         q_ = np.clip(np.median(K[m_], 0), 0, 1)
         print('RENK', ad_, [int(round(255 * (1.055 * c_9 ** (1 / 2.4) - 0.055 if c_9 > 0.0031308 else 12.92 * c_9))) for c_9 in q_.tolist()], int(m_.sum()))
 

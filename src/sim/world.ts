@@ -227,6 +227,8 @@ export interface Rocket {
   sourceName: string;
   /** Atan kol (görev sonucu için; 0 = yok). */
   flightId: number;
+  /** Gondoldan atılan küçük roket (ince iz, küçük gövde; yalnız görüntü). */
+  pod?: boolean;
 }
 
 export interface Bomb {
@@ -280,7 +282,7 @@ export type SimEvent =
   | { kind: 'flak'; pos: Vector3; size: number }
   | { kind: 'hit'; pos: Vector3 }
   | { kind: 'groundHit'; pos: Vector3; water: boolean }
-  | { kind: 'rocket'; pos: Vector3 }
+  | { kind: 'rocket'; pos: Vector3; pod?: boolean }
   /** Güdümlü füze raydan ayrıldı; harp başlığı patladı (hit: bir uçağın yakınında). */
   | { kind: 'missileLaunch'; id: number; pos: Vector3; vel: Vector3 }
   | { kind: 'missileBurst'; pos: Vector3; vel: Vector3; hit: boolean }
@@ -2310,11 +2312,15 @@ export class World implements SimCtx {
       if (b.releaseAll) this.log(`${ac.callsign} ${L('bombasını bıraktı', 'released its bombs')} (${Math.round(ac.pos.y - groundLevel(ac.pos.x, ac.pos.z))} m)`, ac.team, 'strike');
     }
     if (b.fireRocket && ac.rocketCount > 0) {
+      // Roket gondolu kendi askısından salvo atar
+      const from = ac.rocketSlot;
+      const pod = !!from?.store.rounds;
+      const lat = pod ? (ac.spec.hardpoints.find((x) => x.id === from!.hp)?.at ?? 0.36) * ac.spec.span * 0.5 : 3;
       for (const side of [-1, 1]) {
         const rdef = ac.takeRocket();
         if (!rdef) break;
         _dir.crossVectors(ac.fwd, ac.upv);
-        const pos = ac.pos.clone().addScaledVector(_dir, side * 3).addScaledVector(ac.upv, -0.8);
+        const pos = ac.pos.clone().addScaledVector(_dir, side * lat).addScaledVector(ac.upv, -0.8);
         const vel = ac.velocity(new Vector3()).addScaledVector(ac.fwd, 40);
         const spread = 4 * ac.mods.rocketSpreadMul;
         vel.x += gauss() * spread;
@@ -2322,10 +2328,10 @@ export class World implements SimCtx {
         vel.z += gauss() * spread;
         this.rockets.push({
           pos, vel, burn: 0.7, life: 10, team: ac.team, damage: rdef.damage,
-          blastRadius: rdef.blastRadius, sourceName: ac.callsign, flightId: ac.flight?.id ?? 0,
+          blastRadius: rdef.blastRadius, sourceName: ac.callsign, flightId: ac.flight?.id ?? 0, ...(pod ? { pod } : {}),
         });
         if (ac.flight) ac.flight.stats.struck = true;
-        this.events.push({ kind: 'rocket', pos: pos.clone() });
+        this.events.push({ kind: 'rocket', pos: pos.clone(), pod });
       }
     }
     if (b.fireMissile >= 0) this.fireMissile(ac, b.fireMissile);

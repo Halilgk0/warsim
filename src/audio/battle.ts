@@ -100,6 +100,7 @@ export class BattleSound {
   private running = false;
   private lastWorldTime = -1;
   private lastHit = 0;
+  private lastSalvo = 0;
   private lastWhiz = 0;
   private frameNo = 0;
   /** Motor ve silah seslerinin son güncellendiği an (bağlam saati): saniyede ~30 kez yeterli. */
@@ -667,7 +668,10 @@ export class BattleSound {
           break;
         }
         case 'rocket':
-          sound.play('rocket', 'world', { ...base, gain: h.gain, when: now });
+          // Gondol salvosu: roket başına değil, saniyede en çok on kısık vuruş
+          if (e.pod && now - this.lastSalvo < 0.1) break;
+          if (e.pod) this.lastSalvo = now;
+          sound.play('rocket', 'world', { ...base, gain: h.gain * (e.pod ? 0.6 : 1), when: now, ...(e.pod ? { rate: 0.94 + Math.random() * 0.14 } : {}) });
           break;
         case 'missileLaunch': {
           const own = !!sound.sample('missile');

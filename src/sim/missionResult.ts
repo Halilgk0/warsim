@@ -214,7 +214,7 @@ export function expectedStrikeDamage(
       if (!h || !st || p.n <= 0) continue;
       const n = p.n * pylonsOf(h, p);
       if (st.bomb) per += n * st.bomb.damage * hitYield(sigBomb, R, st.bomb.blastRadius);
-      if (st.rocket) per += n * st.rocket.damage * hitYield(sigRocket, R, st.rocket.blastRadius);
+      if (st.rocket) per += n * (st.rounds ?? 1) * st.rocket.damage * hitYield(sigRocket, R, st.rocket.blastRadius);
     }
     const flak = g.split && g.split > 0 ? Math.min(g.split, g.count) : 0;
     total += per * (g.count - flak * 0.6);

@@ -21,7 +21,7 @@ export const G91R3: Article = {
     { k: K.built, v: t('344 R/3 (270’i Almanya’da)', '344 R/3s (270 of them in Germany)') },
     { k: K.engine, v: t('Bristol Siddeley Orpheus 803, eksenel akışlı turbojet, 22,2 kN', 'Bristol Siddeley Orpheus 803 axial-flow turbojet, 22.2 kN') },
     { k: K.speed, v: t('Yaklaşık 1.085 km/sa, 1.500 metrede', 'About 1,085 km/h at 1,500 m') },
-    { k: K.guns, v: t('2 × 30 mm DEFA 552 (125’er mermi); dört askıda 680 kg’a kadar bomba', '2 × 30 mm DEFA 552 (125 rounds each); up to 1,500 lb of bombs on four pylons') },
+    { k: K.guns, v: t('2 × 30 mm DEFA 552 (125’er mermi); dört askıda 680 kg’a kadar bomba ya da 19’lu iki roket gondolu', '2 × 30 mm DEFA 552 (125 rounds each); up to 1,500 lb of bombs on four pylons, or two 19-round rocket pods') },
     { k: K.crew, v: t('1', '1') },
     { k: K.size, v: t('8,6 m / 10,3 m', '8.6 m / 10.3 m') },
   ],
@@ -55,8 +55,8 @@ export const G91R3: Article = {
   ],
   inGame: [
     t(
-      'Oyunda Almanya’nın küçük taarruz jetidir. Yer hedefine alçaktan yaklaşır, tırmanıp sığ dalışla iner ve iki 30 mm topuyla vurur: mermileri ağırdır, birkaç isabet bir yapıya büyük hasar verir. Dört askısına küçük bombalar ya da yakıt tankı alır, ama toplam yükü azdır. İyi döner ve yavaş iner; ses hızını aşmaz, art yakıcısı ve radarı yoktur.',
-      'In the game it is Germany’s small attack jet. It approaches a ground target low, climbs, tips into a shallow dive and strikes with its two 30 mm cannon: the shells are heavy, and a few hits do great damage to a structure. Its four pylons take small bombs or fuel tanks, though the total load is light. It turns well and lands slowly; it does not break the sound barrier and has neither afterburner nor radar.',
+      'Oyunda Almanya’nın küçük taarruz jetidir. Yer hedefine alçaktan yaklaşır, tırmanıp sığ dalışla iner ve iki 30 mm topuyla vurur: mermileri ağırdır, birkaç isabet bir yapıya büyük hasar verir. Dört askısına küçük bombalar, yakıt tankı ya da on dokuzar güdümsüz roketlik iki gondol alır, ama toplam yükü azdır. İyi döner ve yavaş iner; ses hızını aşmaz, art yakıcısı ve radarı yoktur.',
+      'In the game it is Germany’s small attack jet. It approaches a ground target low, climbs, tips into a shallow dive and strikes with its two 30 mm cannon: the shells are heavy, and a few hits do great damage to a structure. Its four pylons take small bombs, fuel tanks or two pods of nineteen unguided rockets each, though the total load is light. It turns well and lands slowly; it does not break the sound barrier and has neither afterburner nor radar.',
     ),
   ],
 };

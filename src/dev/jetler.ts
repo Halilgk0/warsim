@@ -77,9 +77,20 @@ export async function startJets(game: Game): Promise<void> {
   /** Üssümüze en yakın düşman yapısı (bombardıman hedefi). */
   const target = () => w.structures.filter((s) => s.team > 0 && s.active && s.kind !== 'aa').sort((a, b) => a.pos.distanceTo(site.pos) - b.pos.distanceTo(site.pos))[0];
   let pick = JETS[0];
-  // Seçili jetin taşıdığı füzeler (listeden)
+  // Seçili jetin taşıdığı füzeler (listeden); taşımayanda füze düğmeleri kapalı, roketi yoksa roket düğmesi
   const loads = document.createElement('select');
+  let guided: HTMLButtonElement[] = [];
+  let salvo: HTMLButtonElement | null = null;
+  const rocketLoad = (id: string) => SPECS[id].loadouts.find((l) => l.rocketCount > 0);
   const fillLoads = () => {
+    const none = missiles(pick) !== pick;
+    for (const b of guided) Object.assign(b, { disabled: none }).style.opacity = none ? '.4' : '';
+    if (salvo) Object.assign(salvo, { disabled: !rocketLoad(pick) }).style.opacity = rocketLoad(pick) ? '' : '.4';
+    loads.disabled = none;
+    if (none) {
+      loads.replaceChildren(new Option('füze taşımaz', ''));
+      return;
+    }
     const spec = SPECS[missiles(pick)];
     loads.replaceChildren(...(armed(spec.id).length ? armed(spec.id) : spec.loadouts.filter((l) => l.missileCount)).map((l) => new Option(l.name, l.id)));
   };
@@ -212,6 +223,22 @@ export async function startJets(game: Game): Promise<void> {
   flares.onchange = () => { flareSnd = flares.value; void loadOld(flareSnd); flares.blur(); };
   let night = false;
   let slow = 1;
+  const strike = (rockets: boolean): void => {
+    const load = isBomber(pick) ? undefined : SPECS[pick].loadouts.find((l) => (rockets ? l.rocketCount > 0 && !l.bombCount : l.bombCount > 0 && !l.rocketCount));
+    const id = isBomber(pick) || load ? pick : 'b66b';
+    const foe = target();
+    const home = site.pos.clone().sub(foe.pos).setY(0).normalize();
+    const from = foe.pos.clone().addScaledVector(home, 14000);
+    from.y = groundLevel(foe.pos.x, foe.pos.z) + (load ? 3000 : 5000);
+    const made = w.run(() => {
+      const fl = w.spawnAirborneFlight(0, id, 4, from, (Math.atan2(-home.x, home.z) * 180) / Math.PI, { ...plan(load ? 'attack' : 'levelBomb', id, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: from.y }), ...(load ? { loadoutId: load.id } : {}) }, ab);
+      fl.routeIndex = fl.route.length;
+      fl.setPhase('action', w);
+      return fl;
+    });
+    watch(made.members[0], 58, 0.6);
+    rig.pitch = -0.05;
+  };
   box.append(
     sel,
     loads,
@@ -232,8 +259,7 @@ export async function startJets(game: Game): Promise<void> {
         watch(a, 42, 0.35);
       }, 200);
     }),
-    button('Füzeyle önleme', () => void intercept()),
-    button('Füze ateşle', () => void fire()),
+    ...(guided = [button('Füzeyle önleme', () => void intercept()), button('Füze ateşle', () => void fire())]),
     shots,
     flares,
     button('Bize füze at', () => void shootUs()),
@@ -241,22 +267,8 @@ export async function startJets(game: Game): Promise<void> {
     button('Chaff', () => void drop(false)),
     // Dört uçaklık kol hedefe 14 km kala bomba koşusunda: bölme kapakları açılır, bombalar ~20 sn sonra bırakılır. Avcı-bombardıman
     // seçiliyse kendi bombalarıyla dalar; bomba taşımayan jette B-66B
-    button('Bombala', () => {
-      const load = isBomber(pick) ? undefined : SPECS[pick].loadouts.find((l) => l.bombCount > 0 && !l.rocketCount);
-      const id = isBomber(pick) || load ? pick : 'b66b';
-      const foe = target();
-      const home = site.pos.clone().sub(foe.pos).setY(0).normalize();
-      const from = foe.pos.clone().addScaledVector(home, 14000);
-      from.y = groundLevel(foe.pos.x, foe.pos.z) + (load ? 3000 : 5000);
-      const made = w.run(() => {
-        const fl = w.spawnAirborneFlight(0, id, 4, from, (Math.atan2(-home.x, home.z) * 180) / Math.PI, { ...plan(load ? 'attack' : 'levelBomb', id, { targetStructureId: foe.id, targetPos: foe.pos.clone(), altitude: from.y }), ...(load ? { loadoutId: load.id } : {}) }, ab);
-        fl.routeIndex = fl.route.length;
-        fl.setPhase('action', w);
-        return fl;
-      });
-      watch(made.members[0], 58, 0.6);
-      rig.pitch = -0.05;
-    }),
+    button('Bombala', () => strike(false)),
+    (salvo = button('Roket at', () => strike(true))),
     button('Ses hızını aş', () => {
       const id = burner(pick);
       const at = above(site.pos.x - 6000, site.pos.z, 700);
@@ -279,6 +291,7 @@ export async function startJets(game: Game): Promise<void> {
       b.textContent = slow === 1 ? 'Ağır çekim' : 'Normal hız';
     }),
   );
+  fillLoads();
   document.body.append(box);
   const auto = game.autoFast.update.bind(game.autoFast);
   // Boş yolda kendiliğinden 2× bu sayfada kapalı: alevler, flare'ler ve sesler gerçek hızında görülsün

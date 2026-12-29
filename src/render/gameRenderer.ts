@@ -1946,7 +1946,8 @@ export class GameRenderer {
       // Askılardaki mühimmat: kalan adet kadar
       ac.stores.slots.forEach((sl, i) => {
         const sm = v.stores[i];
-        if (sm) sm.count = sl.n;
+        // (roket gondolu boşalınca da yerinde kalır)
+        if (sm) sm.count = sl.store.rounds ? sl.n0 / sl.store.rounds : sl.n;
       });
 
       if (v.santa) this.syncSanta(v, w, simDt, scale, Math.max(vis, ms));
@@ -2758,7 +2759,7 @@ export class GameRenderer {
           if (Math.random() < 0.6) this.effects.groundHit(e.pos, vis, e.water);
           break;
         case 'rocket':
-          this.effects.muzzle(e.pos, vis * 1.5);
+          this.effects.muzzle(e.pos, vis * (e.pod ? 0.6 : 1.5));
           break;
         case 'missileLaunch':
           this.effects.missileLaunch(e.pos, e.vel, vis);

@@ -21,7 +21,7 @@ export const MIG19_DDR: Article = {
     { k: K.built, v: t('Doğu Almanya’ya 12 MiG-19S (yanında 12 MiG-19PM)', '12 MiG-19S for East Germany (with 12 MiG-19PMs)') },
     { k: K.engine, v: t('2 × Tumanski RD-9B, eksenel akışlı turbojet; her biri 25,5 kN, art yakıcıyla 31,8 kN', '2 × Tumansky RD-9B axial-flow turbojets; 25.5 kN each, 31.8 kN with afterburner') },
     { k: K.speed, v: t('1.452 km/sa (yaklaşık Mach 1,35), 10.000 metrede', '1,452 km/h (about Mach 1.35) at 10,000 m') },
-    { k: K.guns, v: t('3 × 30 mm NR-30 (ikisi kanat köklerinde, biri burnun sağ altında); iki 250 kg’lık bomba ya da iki dış tank', '3 × 30 mm NR-30 (two in the wing roots, one low on the right of the nose); two 250 kg bombs or two drop tanks') },
+    { k: K.guns, v: t('3 × 30 mm NR-30 (ikisi kanat köklerinde, biri burnun sağ altında); iki 250 kg’lık bomba ya da iki dış tank, 8’li iki roket gondolu', '3 × 30 mm NR-30 (two in the wing roots, one low on the right of the nose); two 250 kg bombs or two drop tanks, two 8-round rocket pods') },
     { k: K.crew, v: t('1', '1') },
     { k: K.size, v: t('9,0 m / 12,5 m (burun borusu hariç)', '9.0 m / 12.5 m (without the nose probe)') },
   ],
@@ -59,8 +59,8 @@ export const MIG19_DDR: Article = {
       'In the game it lights the afterburners of both engines together: it climbs very fast, accelerates quickly and reaches 1,452 km/h high up. Being light, it is one of the better-turning supersonic jets. Its weak point is fuel: the afterburners drain the tanks quickly, and a distant mission needs the two drop tanks.',
     ),
     t(
-      'Üç 30 mm NR-30’un mermisi yaklaşık 400 gramdır ve birkaç isabet bir avcıyı düşürmeye yeter; ama toplam 201 mermi yaklaşık beş saniyede biter. Radarı yalnız nişangâha uzaklık verir, uzaktaki hedefi aramaz. Füze, flare ve chaff taşımaz. Kanat altına iki FAB-250 bombası ya da iki dış tank alır; yer hedefine alçaktan girip sığ dalışla vurur.',
-      'The shells of its three 30 mm NR-30s weigh about 400 grams, and a few hits bring down a fighter; but its 201 rounds are gone in about five seconds. Its radar only gives the gunsight the range and does not search for distant targets. It carries no missiles, flares or chaff. Under the wings it takes two FAB-250 bombs or two drop tanks, and it attacks ground targets from low level in a shallow dive.',
+      'Üç 30 mm NR-30’un mermisi yaklaşık 400 gramdır ve birkaç isabet bir avcıyı düşürmeye yeter; ama toplam 201 mermi yaklaşık beş saniyede biter. Radarı yalnız nişangâha uzaklık verir, uzaktaki hedefi aramaz. Güdümlü füze, flare ve chaff taşımaz. Kanat altına iki FAB-250 bombası ya da iki dış tank, yanlarına da sekizer güdümsüz roketlik iki gondol alır; yer hedefine alçaktan girip sığ dalışla vurur.',
+      'The shells of its three 30 mm NR-30s weigh about 400 grams, and a few hits bring down a fighter; but its 201 rounds are gone in about five seconds. Its radar only gives the gunsight the range and does not search for distant targets. It carries no guided missiles, flares or chaff. Under the wings it takes two FAB-250 bombs or two drop tanks, plus two pods of eight unguided rockets each, and it attacks ground targets from low level in a shallow dive.',
     ),
   ],
 };

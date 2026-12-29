@@ -14,7 +14,7 @@ import { NozzleRig, staticNozzle } from './nozzle';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
-import { missileGeometry, missileRackGeometry, pylonSpan, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors } from './storeModels';
+import { missileGeometry, missileRackGeometry, pylonSpan, rocketPodSize, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors } from './storeModels';
 import type { TexDone, TexJob } from './texWorker';
 
 type V3 = [number, number, number];
@@ -2048,6 +2048,9 @@ const rich = new Map<string, { tex: SkinTex | null; used: number }>();
 RICH_KINDS.add('f104');
 RICH_KINDS.add('cl13');
 RICH_KINDS.add('sabre');
+RICH_KINDS.add('f104g');
+RICH_KINDS.add('g91');
+RICH_KINDS.add('mig19');
 
 /** Türün (boya görünümü takılıysa o boyanın) 4K dokularını iste (yakından bakılan uçak için her kare çağrılabilir). */
 export function wantRich(model: string, paint?: string): void {
@@ -31361,7 +31364,7 @@ export function buildStoreMeshes(
       fm.userData.mount = h.kind;
       return fm;
     }
-    const perPylon = Math.max(1, Math.round(slot.n0 / (slot.side && h.pylons >= 2 ? h.pylons / 2 : h.pylons)));
+    const perPylon = Math.max(1, Math.round(slot.n0 / (st.rounds ?? 1) / (slot.side && h.pylons >= 2 ? h.pylons / 2 : h.pylons)));
     let len: number;
     let rad: number;
     if (st.kind === 'bomb') {
@@ -31378,6 +31381,8 @@ export function buildStoreMeshes(
       // MiG-19'un 760 litresi, F-100 ve F-84F'nin 275 galonu: uzun ince
       if (st.id === 'tank890') [len, rad] = h.kind === 'center' ? [4.3, 0.355] : [4.85, 0.335];
       if (st.id === 'tank590') [len, rad] = [4.2, 0.3];
+    } else if (st.rounds) {
+      [len, rad] = rocketPodSize(st.id);
     } else if (st.kind === 'rocket') {
       len = 0.85 + st.mass / 70;
       rad = 0.07 + st.mass / 900;
@@ -31391,7 +31396,7 @@ export function buildStoreMeshes(
     // İngiliz gövde altı tankı askısız, gövdeye yaslı (slipperTank)
     const slipper = slipperTank(st, h.kind, nation);
     const own = OWN_PYLON[kind]?.[h.id];
-    const gap = slipper ? 0.015 : own !== undefined ? 0.035 : st.kind === 'rocket' && st.id !== 'hvar' ? 0.06 : h.kind === 'center' ? 0.12 : 0.1;
+    const gap = slipper ? 0.015 : own !== undefined ? 0.035 : st.kind === 'rocket' && !st.rounds && st.id !== 'hvar' ? 0.06 : h.kind === 'center' ? 0.12 : 0.1;
     const pos = hardpointSlots(c, h, perPylon, len, rad, slot.side, gap, own);
     if (!pos.length) return null;
     const mount: Mount = { kind: h.kind, gap, R: rad, L: len, slipper, own: own !== undefined };

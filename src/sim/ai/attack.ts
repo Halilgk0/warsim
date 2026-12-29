@@ -162,7 +162,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       const slant = _to.length();
       const err = angleBetween(ac.fwd, _to.normalize());
       brain.status = `${L('Taarruz dalışı', 'Attack dive')}: ${Math.round(slant)} m`;
-      if (st.rocketsPass > 0 && slant < 1500 * k && slant > 550 * k && err < 3 * DEG && t - st.lastShot > 0.3) {
+      if (st.rocketsPass > 0 && slant < 1500 * k && slant > 550 * k && err < 3 * DEG && t - st.lastShot > (ac.rocketSlot?.store.rounds ? 0.1 : 0.3)) {
         brain.fireRocket = true;
         st.rocketsPass -= 2;
         st.lastShot = t;

@@ -105,6 +105,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 // ---------------------------------------------------------------- yakın görünüşün malzemesi
 
 const STEN = 512;
+const STEN_H = 768;
 const STEN_ROW = 24;
 let stenCv: CanvasRenderingContext2D | null = null;
 let stenTex: THREE.CanvasTexture | null = null;
@@ -114,7 +115,8 @@ const stenRows = new Map<string, { row: number; w: number } | null>();
 function stencilTexture(): THREE.Texture {
   if (stenTex) return stenTex;
   const cv = document.createElement('canvas');
-  cv.width = cv.height = STEN;
+  cv.width = STEN;
+  cv.height = STEN_H;
   stenCv = cv.getContext('2d')!;
   stenTex = new THREE.CanvasTexture(cv);
   stenTex.anisotropy = 4;
@@ -124,7 +126,7 @@ function stencilTexture(): THREE.Texture {
 function stencilRow(text: string): { row: number; w: number } | null {
   const have = stenRows.get(text);
   if (have !== undefined) return have;
-  if (typeof document === 'undefined' || stenRows.size >= Math.floor(STEN / STEN_ROW)) return null;
+  if (typeof document === 'undefined' || stenRows.size >= Math.floor(STEN_H / STEN_ROW)) return null;
   stencilTexture();
   const g = stenCv!;
   const row = stenRows.size;
@@ -156,7 +158,7 @@ function stencil(t: Tris, text: string, sg: 1 | -1, zc: number, dy: number, hMax
     const s = Math.min(0.98, Math.max(-0.98, y / b));
     const x = a * Math.sqrt(1 - s * s);
     const n = V((sg * x) / (a * a), y / (b * b), 0).normalize();
-    return { p: V(sg * x, cy + y, z).addScaledVector(n, 0.0016), n, uv: [(i / NZ) * (c.w / STEN), 1 - (c.row * STEN_ROW + (j / NA) * STEN_ROW) / STEN] as [number, number] };
+    return { p: V(sg * x, cy + y, z).addScaledVector(n, 0.0016), n, uv: [(i / NZ) * (c.w / STEN), 1 - (c.row * STEN_ROW + (j / NA) * STEN_ROW) / STEN_H] as [number, number] };
   };
   for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) {
     const a = P(i, j);
@@ -840,6 +842,61 @@ function rocket(t: Tris, st: StoreDef, q: number): void {
   fins(t, d.fin.r, z(d.L - d.fin.c - 0.03), z(d.L - 0.03), d.fin.sweep, 0.004, d.motorLook, q, d.bodyR * 0.8);
 }
 
+/**
+ * Roket gondolları (2026-12-29): ORO-57K (ortada bir, çevresinde yedi boru), Matra 116M (1 + 6 + 12). Önü düz, boruların ağzı koyu; arkaya
+ * doğru daralır, ucu açık. rings: [yarıçap, boru sayısı].
+ */
+interface RocketPodDef { L: number; R: number; tube: number; rings: [number, number][]; prof: Prof; look: Look; seams: number[]; text: string }
+const ROCKET_PODS: Record<string, RocketPodDef> = {
+  oro57k: {
+    L: 1.22, R: 0.12, tube: 0.03, rings: [[0, 1], [0.079, 7]],
+    prof: [[0, 0], [0, 0.11], [0.012, 0.12], [0.92, 0.12], [1.08, 0.104], [1.22, 0.078], [1.22, 0.062], [1.1, 0.055], [1.1, 0]],
+    look: { color: 0x8d918d, shine: 0.85, k: 2 }, seams: [0.07, 0.5, 0.9], text: 'ОРО-57К',
+  },
+  matra116: {
+    L: 1.5, R: 0.197, tube: 0.0355, rings: [[0, 1], [0.077, 6], [0.152, 12]],
+    prof: [[0, 0], [0, 0.186], [0.014, 0.197], [1.12, 0.197], [1.32, 0.158], [1.5, 0.098], [1.5, 0.08], [1.36, 0.07], [1.36, 0]],
+    look: { color: 0xb4b7b0, shine: 0.6, k: 2 }, seams: [0.09, 0.56, 1.06], text: 'MATRA 116M  19 × 68 MM',
+  },
+};
+/** Gondolun boyu ve yarıçapı (yerleşim ve askı için). */
+export const rocketPodSize = (id: string): [number, number] => [ROCKET_PODS[id].L, ROCKET_PODS[id].R];
+
+function rocketPod(t: Tris, st: StoreDef, q: number): void {
+  const d = ROCKET_PODS[st.id];
+  const z = (s: number) => d.L / 2 - s;
+  const seg = q === 1 ? 26 : q === 0 ? 9 : 6;
+  let prof: Prof = d.prof.map(([s, r]) => [z(s), r]);
+  t.seams = d.seams.map(z);
+  if (q === 2) prof = [[z(0), 0], [z(0), d.R], [z(d.prof[3][0]), d.R], [z(d.L), d.prof[5][1]], [z(d.L), 0]];
+  else if (q === 1) prof = cut(prof, t.seams.slice(1).map((v, i) => (v + t.seams[i]) / 2));
+  const back = z(d.L) + 0.001;
+  // Ön yüz ve arka ağzın içi koyu (is); gövde sac
+  const face: Look = { color: darker(d.look.color, 0.42), shine: 0.4 };
+  revolve(t, prof, { seg, sharp: q === 2 ? [1, 3] : [1, prof.length - 4, prof.length - 3], look: (zz, a) => (zz > z(0.006) ? face : zz < back + (q === 2 ? 0 : 0.12) && a < 0 ? NOZZLE : d.look) });
+  if (q === 2) return;
+  const hole: Look = { color: 0x0b0b0c, shine: 0.1 };
+  for (const [r, n] of d.rings) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.sin(a) * r;
+    const y = Math.cos(a) * r;
+    if (q === 1) tube(t, V(x, y, z(0) - 0.004), V(x, y, z(0) + 0.007), d.tube, d.tube, 9, METAL);
+    tube(t, V(x, y, z(0) - 0.002), V(x, y, z(0) + (q === 1 ? 0.0085 : 0.004)), d.tube * 0.86, d.tube * 0.86, q === 1 ? 9 : 5, hole);
+  }
+  // Arka ağız: gazın çıktığı koyu açıklık
+  tube(t, V(0, 0, back + 0.02), V(0, 0, back - 0.003), d.prof[5][1] * 0.8, d.prof[5][1] * 0.8, q === 1 ? 14 : 6, hole);
+  if (q !== 1) return;
+  // İki çember (kuşak), tepede askı kulakları, altta boşaltma deliği
+  for (const s of [0.18, 0.62]) {
+    const zb = z(d.L * s);
+    revolve(t, [[zb + 0.014, d.R * 0.998], [zb + 0.012, d.R + 0.004], [zb - 0.012, d.R + 0.004], [zb - 0.014, d.R * 0.998]], { seg, look: { color: darker(d.look.color, 0.86), shine: d.look.shine } });
+  }
+  lug(t, z(d.L * 0.3), d.R, q);
+  lug(t, z(d.L * 0.52), d.R, q);
+  const h = d.R * 0.24;
+  for (const sg of [1, -1] as const) stencil(t, d.text, sg, z(d.L * 0.4), d.R * 0.1, h, 0x26282a, () => [d.R, d.R], 0, d.L * 0.4);
+}
+
 /** Top gondolları: kaporta, namlu, ağız freni ya da alev gizleyici, kovan atma oluğu. */
 interface PodDef { L: number; prof: Prof; sx: number; barrel: { len: number; r: number }; muzzle: { len: number; r: number; brake: boolean } }
 const POD_DEFS: Record<string, PodDef> = {
@@ -921,7 +978,7 @@ export interface Mount {
 /** Askının boyu ve yükün ortasına göre yeri (z): yoklama da bunu kullanır. */
 export function pylonSpan(st: StoreDef, m: Mount): { z0: number; z1: number } | null {
   if (m.kind === 'tip' || m.kind === 'bay') return null;
-  if (st.kind === 'rocket') {
+  if (st.kind === 'rocket' && !st.rounds) {
     const d = rocketDef(st.id);
     if (st.id === 'hvar') return { z0: d.L / 2 - 1.32 - 0.08, z1: d.L / 2 - 0.52 + 0.08 };
     const r0 = st.id === 'rs82' ? -0.12 : 0.1;
@@ -950,7 +1007,7 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
   if (m.kind === 'tip' || m.kind === 'bay' || m.slipper) return;
   const yTop = m.top ?? m.R + m.gap + 0.05;
   const paint: Look = { color: darker(col.under, 0.94), shine: 0.55, k: 3 };
-  if (st.kind === 'rocket') {
+  if (st.kind === 'rocket' && !st.rounds) {
     const d = rocketDef(st.id);
     const z = (s: number) => d.L / 2 - s;
     if (st.id === 'hvar') {
@@ -1445,6 +1502,7 @@ export function storeGeometry(st: StoreDef, m: Mount, nation: string | null, col
   const t = new Tris(q === 1);
   if (st.kind === 'bomb') bomb(t, st.id, bombStyle(st.id, nation), m.L, m.R, q);
   else if (st.kind === 'tank') tank(t, st, m.L, m.R, q, col, nation, m.slipper);
+  else if (st.rounds) rocketPod(t, st, q);
   else if (st.kind === 'rocket') rocket(t, st, q);
   else gunpod(t, st, m.R, q, col);
   const p = new Tris(q === 1);

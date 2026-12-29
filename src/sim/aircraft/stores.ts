@@ -27,6 +27,7 @@ export const storeName = terms([
   ['Gövde altı', 'Centreline'],
   ['Kanat altı', 'Underwing'],
   ['Roket rayları', 'Rocket rails'],
+  ['roket gondolu', 'rocket pod'],
   ['Motor naseli bölmeleri', 'Nacelle bays'],
   ['Kanat bomba bölmeleri', 'Wing bomb cells'],
   ['Ön bomba bölmesi', 'Forward bomb bay'],
@@ -98,6 +99,8 @@ export interface StoreDef {
   requires?: string[];
   bomb?: BombDef;
   rocket?: RocketDef;
+  /** Roket gondolu: içindeki roket sayısı (mass dolu gondolun). Roketler bitince boş gondol askıda kalır. */
+  rounds?: number;
   missile?: MissileDef;
   /** Tank yakıtı (kg). */
   fuelKg?: number;
@@ -168,6 +171,9 @@ export const ROCKETS: Record<string, RocketDef> = {
   r82: { name: 'RS-82', damage: 60, blastRadius: 16, speed: 360, mass: 7 },
   rp3: { name: 'RP-3 (60 lb)', damage: 110, blastRadius: 22, speed: 430, mass: 36 },
   hvar: { name: L('HVAR (5 inç)', 'HVAR (5 in)'), damage: 95, blastRadius: 20, speed: 420, mass: 64 },
+  // Gondoldan salvo atılan küçük kanatlı roketler: 57 mm S-5 (~4 kg), 68 mm SNEB (6,8 kg)
+  s5: { name: 'S-5', damage: 32, blastRadius: 10, speed: 450, mass: 4 },
+  sneb: { name: 'SNEB', damage: 40, blastRadius: 12, speed: 450, mass: 6.8 },
 };
 
 /**
@@ -271,6 +277,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rs82', name: 'RS-82 roketi', short: 'RS-82', kind: 'rocket', mass: 7, drag: 0.003, families: SU, rocket: ROCKETS.r82, requires: ['rockets'] },
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
+  // Roket gondolları (2026-12-29): MiG-19'un 8 borulu ORO-57K'sı, G.91'in 19 borulu Matra 116M'i. Boş gondolların ağırlığı yaklaşık (~35 kg)
+  { id: 'oro57k', name: 'ORO-57K roket gondolu (8 × S-5)', short: 'ORO-57K', kind: 'rocket', rounds: 8, mass: 67, drag: 0.016, carriers: ['mig19ddr'], mounts: ['wing'], rocket: ROCKETS.s5 },
+  { id: 'matra116', name: 'Matra 116M roket gondolu (19 × SNEB)', short: 'Matra 116M', kind: 'rocket', rounds: 19, mass: 162, drag: 0.022, carriers: ['g91r3'], mounts: ['wing'], rocket: ROCKETS.sneb },
   // Havadan havaya füzeler
   missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g'], 'j2_ir'),
   missile(MISSILES.aim9e, ['f100d'], 'us_aim9e'),
@@ -479,23 +488,27 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'tank4', name: 'Kanat ucu tankları + iki dış tank', place: [P('t', 'tip500'), P('w', 'tank575')] },
     ],
   },
-  // G.91 R/3: kanat altında dört askı, toplam 680 kg (1.500 lb; en wikipedia). İçte 500 lb'lik bomba ya da tank, dışta 250 lb'lik bomba
+  // G.91 R/3: kanat altında dört askı, toplam 680 kg (1.500 lb; en wikipedia). İçte 500 lb'lik bomba, tank ya da 19'lu roket gondolu, dışta 250 lb'lik bomba
   g91r3: {
     maxLoad: 680,
-    hardpoints: [W(250, ['bomb', 'tank'], 1, { name: 'Kanat altı (iç)', at: 0.47 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 120, ['bomb'], { at: 0.654 })],
+    hardpoints: [W(250, ['bomb', 'tank', 'rocket'], 1, { name: 'Kanat altı (iç)', at: 0.47 }), hp('o', 'Kanat altı (dış)', 'wing', 2, 1, 120, ['bomb'], { at: 0.654 })],
     presets: [
       { id: 'fb4', name: '2 × 500 lb + 2 × 250 lb', place: [P('w', 'lb500'), P('o', 'lb250')] },
+      { id: 'rk', name: '2 × Matra 116M (38 roket) + 2 × 250 lb', place: [P('w', 'matra116'), P('o', 'lb250')] },
+      { id: 'rkt', name: '2 × Matra 116M (38 roket)', place: [P('w', 'matra116')] },
       { id: 'fbt', name: '2 × 250 lb + iki dış tank', place: [P('o', 'lb250'), P('w', 'tank150')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
     ],
   },
-  // MiG-19S: kanat altında, ana takımın dışında birer askı: 250 kg'lık bomba ya da 760 L tank
+  // MiG-19S: kanat altında, ana takımın dışında birer askı: 250 kg'lık bomba ya da 760 L tank. Onun iç yanında 8'li ORO-57K roket gondolu
   mig19ddr: {
     maxLoad: 1320,
-    hardpoints: [W(660, ['bomb', 'tank'], 1, { at: 0.62 })],
+    hardpoints: [W(660, ['bomb', 'tank'], 1, { at: 0.62 }), hp('r', 'Kanat altı (iç)', 'wing', 2, 1, 100, ['rocket'], { at: 0.52 })],
     presets: [
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank590')] },
       { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
+      { id: 'rk', name: '2 × ORO-57K (16 roket) + 2 × FAB-250', place: [P('r', 'oro57k'), P('w', 'fab250')] },
+      { id: 'rkt', name: '2 × ORO-57K (16 roket)', place: [P('r', 'oro57k')] },
     ],
   },
   // F-104G: beş askı (de.wikipedia: 5 × 500 lb ya da 2 × 1.000 lb, dört Sidewinder rayı, dört 645–740 L tank). Kanat uçlarında füze ya da tank, gövde
@@ -1402,7 +1415,7 @@ export function makeLoadout(spec: AircraftSpec, id: string, name: string, place:
       bombCount += total;
       bombKg += s.mass * total;
       maxBombKg = Math.max(maxBombKg, s.mass);
-    } else if (s.kind === 'rocket') rocketCount += total;
+    } else if (s.kind === 'rocket') rocketCount += total * (s.rounds ?? 1);
     else if (s.kind === 'missile') {
       missileCount += total;
       missileRank += total * (s.missile?.rank ?? 0);

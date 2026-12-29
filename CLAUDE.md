@@ -1205,6 +1205,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       değiyordu). Yakında (Orta, Yüksek; 2026-12-29) boyanın ince işi gölgelendiricide (`storeMaterial`, `STORE_MAT`): ton farkı, akıntı, kir;
       bombada kaynak dikişi, tankta perçin sırası, askıda gömme vida, çıplak metalde gök yansıması. Köşe türünü `Look.k`, en yakın dikişi
       `Tris.seams` ile taşır (`sd`); yazılar tek dokudan (`stencil`: bombanın ve tankın gerçek adı). Yeni yük eklerken `k` ve `seams` ver.
+      Roket gondolu (2026-12-29; ORO-57K, Matra 116): `StoreDef.rounds` gondoldaki roket sayısıdır; yuva `n` roketi, `n0 / rounds`
+      gondolu sayar (`aircraft.ts` `rocketSlot`, model `ROCKET_PODS` / `rocketPod`, boş gondol askıda kalır). 0,1 sn'de bir çift
+      (`attack.ts`; rayda 0,3): gondol erken boşalsın, bomba nişanına süre kalsın. İz `effects.ts` `streak` (ince şerit; raydaki
+      roketin topaklı dumanı salvoda uçağı örtüyordu), ses saniyede en çok 10 (`battle.ts` `lastSalvo`). Deneme sayfasında "Roket at".
       Uzakta seyrek kopya (`model.lods`). Denetim: `tools/ucak/yakin.mjs --yuk` (görüntü), `--yer` (duruşta ve kuyruk
       kalkınca yerden yükseklik, 5 cm altı işaretli).
     - Soğutucu yüzleri (2026-12-19, `radFace`, elips ağızlarda `ellipseRad`): kanalın dibindeki koyu disk yerine petek: dikey

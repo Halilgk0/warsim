@@ -985,6 +985,30 @@ export class Effects {
     st.t = this.clock;
   }
 
+  /**
+   * Gondoldan atılan küçük roketin izi (2026-12-29): motoru yanarken uçuş yönünde uzayan tek ince şerit. Raydan atılan roketin
+   * topaklı dumanı (`trail`) onlarca roketlik salvoda uçağı bütünüyle örtüyordu.
+   */
+  streak(src: object, pos: THREE.Vector3, vis: number): void {
+    let slots = this.trails.get(src);
+    if (!slots) this.trails.set(src, (slots = []));
+    const st = slots[0];
+    if (!st || this.clock - st.t > 0.5) {
+      slots[0] = { p: pos.clone(), t: this.clock };
+      return;
+    }
+    const size = 0.17 * vis;
+    const d = st.p.distanceTo(pos);
+    if (d < (this.persist >= 1 ? 8 : this.persist >= 0.7 ? 14 : 20)) return;
+    _tv.subVectors(pos, st.p);
+    this.spawn(_tp.copy(st.p).addScaledVector(_tv, 0.5), {
+      size: size * rand(0.85, 1.15), life: rand(0.5, 0.75), color: 0xf0eeee, tint: 0.05, stretch: (d * 0.8) / size, dir: _tv,
+      grow: 1.1, drag: 1.5, rise: 0.3, alpha: 0.34, fadeIn: 0.03, fadeOut: 0.25,
+    });
+    st.p.copy(pos);
+    st.t = this.clock;
+  }
+
   /** İzin tek topağı. Yanan izin dumanı ateşin aydınlattığı kahverengiden bir saniyede koyu griye döner. */
   private smokePuff(pos: THREE.Vector3, vis: number, kind: TrailKind, vel?: THREE.Vector3): void {
     const burn = kind === 'burning';
@@ -1647,9 +1671,39 @@ export class Tracers {
   }
 }
 
-/** Roketler: RP-3 gövdesi (munitions.ts) + duman izi. */
+/** Küçük roketin motor alevi: kuyruktan geriye uzanan, ucunda sönen dar dil (roketle aynı ölçüde, z = uçuş yönü). */
+function rocketFlameGeometry(): THREE.BufferGeometry {
+  const rows = [
+    [-0.92, 0.07, 2.0, 1.75, 1.2, 1],
+    [-1.5, 0.19, 1.9, 1.25, 0.6, 0.95],
+    [-2.8, 0.15, 1.6, 0.75, 0.24, 0.75],
+    [-5.2, 0.03, 1.1, 0.4, 0.12, 0],
+  ];
+  const N = 6;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  rows.forEach(([z, r, cr, cg, cb, a], i) => {
+    for (let j = 0; j < N; j++) {
+      const t = (j / N) * Math.PI * 2;
+      pos.push(Math.cos(t) * r, Math.sin(t) * r, z);
+      col.push(cr, cg, cb, a);
+      if (i === 0) continue;
+      const p = (i - 1) * N + j, q = (i - 1) * N + ((j + 1) % N);
+      idx.push(p, p + N, q, q, p + N, q + N);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Roketler: RP-3 gövdesi (munitions.ts) + duman izi; gondoldan atılanlar küçük, motoru yanarken kuyruğunda alev. */
 export class RocketViews {
   readonly mesh: THREE.InstancedMesh;
+  private readonly flame: THREE.InstancedMesh;
 
   constructor(private readonly max = 400) {
     this.mesh = new THREE.InstancedMesh(
@@ -1659,22 +1713,38 @@ export class RocketViews {
     );
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
+    this.flame = new THREE.InstancedMesh(
+      rocketFlameGeometry(),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      max,
+    );
+    this.flame.count = 0;
+    this.flame.frustumCulled = false;
+    this.flame.visible = false;
+    this.mesh.add(this.flame);
   }
 
   update(rockets: Rocket[], vis: number, effects: Effects, emit: boolean): void {
+    let fl = 0;
     const n = Math.min(rockets.length, this.max);
     for (let i = 0; i < n; i++) {
       const r = rockets[i];
       _dir.copy(r.vel).normalize();
       _q.setFromUnitVectors(_z, _dir);
-      const sc = Math.min(Math.max(vis, 1), 12);
+      const sc = Math.min(Math.max(vis, 1), 12) * (r.pod ? 0.65 : 1);
       _s.set(sc, sc, sc);
       _m.compose(r.pos, _q, _s);
       this.mesh.setMatrixAt(i, _m);
-      if (emit) effects.trail(r, 0, r.pos, Math.min(vis, 5), 'rocket', r.vel);
+      if (r.pod && r.burn > 0) this.flame.setMatrixAt(fl++, _m);
+      if (!emit) continue;
+      if (!r.pod) effects.trail(r, 0, r.pos, Math.min(vis, 5), 'rocket', r.vel);
+      else if (r.burn > 0) effects.streak(r, r.pos, Math.min(vis, 4));
     }
     this.mesh.count = n;
     markUsed(this.mesh, n);
+    this.flame.count = fl;
+    this.flame.visible = fl > 0;
+    if (fl) markUsed(this.flame, fl);
   }
 }
 

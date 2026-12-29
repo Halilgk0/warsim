@@ -329,7 +329,7 @@ export class Hud {
     const burn = currentFuelFlow(ac) + d.fuelLeak * s.cruiseFlow;
     const fuelMin = ac.totalFuel / Math.max(burn, 1e-4) / 60;
     const stores: string[] = [];
-    for (const sl of ac.stores.slots) if (sl.n > 0) stores.push(`${sl.n} × ${sl.store.short}`);
+    for (const sl of ac.stores.slots) if (sl.n > 0) stores.push(`${sl.n} × ${sl.store.rounds ? sl.store.rocket!.name : sl.store.short}`);
     if (ac.spec.decoys && ac.mods.decoys) stores.push(`${ac.decoy.flares} flare`, `${ac.decoy.chaff} chaff`);
     const turretAmmo = ac.turrets.reduce((a, t) => a + t.ammo, 0);
     const ammo = [
