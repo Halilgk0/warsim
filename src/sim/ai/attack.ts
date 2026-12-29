@@ -23,6 +23,9 @@ const _p = new Vector3();
 
 const POPUP_DIST = 4500;
 const POPUP_AGL = 850;
+// Ses üstü jetin hedefe giriş hızı, m/sn (~970 km/sa; 2026-12-29): azami hızının %92'siyle girince (MiG-19S 1.180 km/sa) 4 G'lik
+// dalış dönüşü hedefin dibinde bitiyor, bombalar 100 m öteye düşüyordu. Ses altı jetler ve pervaneliler eskisi gibi. Ölçüm tools/sim/jet_yer
+const RUN_IN = 270;
 
 function startPass(ac: Aircraft, brain: Brain): void {
   const st = brain.attack;
@@ -113,7 +116,7 @@ export function attackCommand(ac: Aircraft, brain: Brain, world: World, dt: numb
       // Hedefe giderken yoldaki (hedefin dibinde olmayan) bataryaları dolan
       // Son yaklaşma: evre 320 sn'de biter; sıkı halkada dakikalarca dolanmasın (AVOID_FINAL)
       avoidAA(ac, world, cmd.dir, tp, null, AVOID_FINAL);
-      cmd.speed = ac.spec.vMax * 0.92;
+      cmd.speed = ac.spec.vMax > 330 ? RUN_IN : ac.spec.vMax * 0.92;
       cmd.minAlt = Math.min(agl * 0.7, 120);
       brain.status = `${L('Alçaktan sızma', 'Low-level ingress')}: ${(dh / 1000).toFixed(1)} km`;
       if (dh < POPUP_DIST * k) st.phase = 'popup';

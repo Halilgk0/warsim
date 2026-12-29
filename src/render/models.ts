@@ -1796,7 +1796,7 @@ const SKIN_KINDS = new Set([
   //
   'f84fde',
   // Almanya, 1961 (2026-12-29)
-  'f104g', 'g91',
+  'f104g', 'g91', 'mig19',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -2158,6 +2158,7 @@ FINE_SKIN.f104g = FINE_SKIN.f104;
 FINE_SKIN.cl13 = [0.24, 2.8, 0.8];
 FINE_SKIN.sabre = FINE_SKIN.cl13;
 FINE_SKIN.g91 = [0.21, 3.35, 0.6];
+FINE_SKIN.mig19 = [0.26, 2.01, 0.6];
 
 /** Boya malzemesi Blender'da pişirilmiş dokularla. */
 function bakedPaint(m: THREE.MeshPhongMaterial, sk: SkinTex & { mats?: THREE.MeshPhongMaterial[] }, fine?: V3): THREE.MeshPhongMaterial {

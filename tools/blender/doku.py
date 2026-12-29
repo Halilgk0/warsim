@@ -275,6 +275,9 @@ STYLES.update({
     # F-104G (Batı Almanya)
     'f104g': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104g', chip=False, jet=True),
     #
+    # MiG-19S (Doğu Almanya): çıplak metal
+    'mig19': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
+    #
     # G.91 R/3 (Batı Almanya): zeytin yeşili ve gri, altı açık gri
     'g91': dict(scheme='plain', top=0x6E6F55, under=0x9EA3A2, demarc=-0.1, spec=0.4, frame=99, spars=(), rib=99, ozel='g91', chip=False, jet=True),
     #
@@ -460,6 +463,15 @@ META_FIX['g91'] = dict(
     WR=[[x_, -0.327 - 0.0052 * (2.464 - 0.3443 * (x_ - 0.69)), 1.615 - 0.853 * (x_ - 0.691), 2.464 - 0.3443 * (x_ - 0.69), 2 * (0.105 - 0.0186 * (x_ - 0.69))] for x_ in (0.42, 0.69, 1.5, 2.8, 4.02, 4.26)],
     TR=[[x_, 0.385 + 0.007 * (x_ - 0.36), -3.1 - 0.723 * (x_ - 0.357), 1.02 - 0.1527 * (x_ - 0.36), 2 * (0.0435 - 0.009 * x_)] for x_ in (0.2, 0.36, 1.0, 1.58, 1.82)],
     fins=[dict(x=0, ymin=0.6, ymax=2.32, zmax=-2.95, zmin=-5.06, hz=-4.5, t=0.1)])
+# MiG-19S: gövde kesitleri, kanat ve kuyruklar işlevlerden (models.ts NIN_HULL, NIN_WING, NIN_TAIL, NIN_FIN; geo_al okuyamaz). Bölgeleri ozel_mig19.py ayırır
+META_FIX['mig19'] = dict(
+    hull=[[6.035, 0.453, 0.441, -0.446, 0], [5.7, 0.527, 0.534, -0.546, 0], [5.22, 0.598, 0.617, -0.592, 0], [4.71, 0.66, 0.712, -0.645, 0], [4.1, 0.706, 0.72, -0.688, 0], [3.3, 0.745, 0.727, -0.713, 0],
+          [2.62, 0.76, 0.73, -0.722, 0], [2.26, 0.763, 0.737, -0.768, 0], [1.72, 0.766, 0.749, -0.803, 0], [1.03, 0.768, 0.748, -0.777, 0], [0.23, 0.768, 0.738, -0.727, 0], [-0.45, 0.765, 0.724, -0.704, 0],
+          [-1.6, 0.743, 0.703, -0.704, 0], [-2.6, 0.735, 0.645, -0.664, 0], [-3.27, 0.728, 0.59, -0.612, 0], [-3.8, 0.718, 0.494, -0.475, 0], [-4.22, 0.703, 0.387, -0.368, 0], [-4.45, 0.701, 0.362, -0.343, 0]],
+    WR=[[x_, -0.063 - 0.0781 * (x_ - 0.8), 2.83 - 1.466 * (x_ - 1.32), 2.83 - 1.466 * (x_ - 1.32) - te_, 0.099 * (2.83 - 1.466 * (x_ - 1.32) - te_)]
+        for x_, te_ in ((0.5, 0.38), (0.8, 0.104), (1.5, -0.54), (2.6, -1.552), (2.66, -1.6462), (3.5, -2.3887), (4.42, -3.202), (4.53, -3.2992))],
+    TR=[[x_, 0.34 - 0.0314 * (x_ - 0.7), -2.62 - 1.55 * (x_ - 0.793), -2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675), 0.07 * (-2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675))] for x_ in (0.5, 0.8, 1.5, 2.29, 2.33)],
+    fins=[dict(x=0, ymin=0.76, ymax=2.24, zmax=-2.81, zmin=-6.45, hz=-5.0, t=0.19)])
 # Il-28 (Sovyet ve Doğu Alman): gövde DesTube kesitlerinden, kanat ve yatay kuyruk profil işlevlerinden (models.ts ILY_HULL, ilyWing, ilyTail;
 # geo_al okuyamaz). Bölgeleri ozel_il28.py ayırır
 META_FIX['il28'] = dict(
@@ -630,6 +642,12 @@ def geo_fn(socket):
 
 
 def id_fn(o, nt, em):
+    if 'parca' in o.data.attributes:
+        # Uçağın tarifi ('uv' adımı) yüzlere kendi parça numarasını yazdıysa: 10–29 sabit gövdenin parçaları, 30 ve üstü takım kapakları
+        a_ = nt.nodes.new('ShaderNodeAttribute')
+        a_.attribute_name = 'parca'
+        nt.links.new(a_.outputs['Fac'], em.inputs['Color'])
+        return
     em.inputs['Color'].default_value = (part_id(o.name) / 10.0, 0, 0, 1)
 
 
@@ -646,6 +664,10 @@ else:
     pid = np.rint(Ip[..., 0] * 10).astype(np.int32) * cover
     sakla(pos=Pp[..., :3], nrm=Np[..., :3], kim=pid.astype(np.uint8))
 sure('konum haritaları')
+PARCA = pid  # uçağın tarifi için ham parça numaraları; bu dosyanın geri kalanı yalnız genel numaraları bilir
+if pid.max() >= 10:
+    PARCA = pid.astype(np.uint8)
+    pid = np.where(pid >= 30, 5, np.where(pid >= 10, 1, pid)).astype(np.int32)
 x, y, z = Pp[..., 0], Pp[..., 2], -Pp[..., 1]
 nx, ny, nz = Np[..., 0], Np[..., 2], -Np[..., 1]
 ax = np.abs(x)

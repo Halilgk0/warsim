@@ -1015,7 +1015,7 @@ const DEFS: AircraftDef[] = [
     generation: 'J2', role: 'fighter', model: 'mig19ddr', family: 'su',
     description: 'Sovyetler Birliği’nin düz uçuşta ses hızını aşan ilk avcısının Doğu Almanya’da uçan sürümü. İki motoru art yakıcıyla onu çok hızlı tırmandırır; 55° geri çekik kanadına rağmen iyi döner. Üç 30 mm topu tek seride ağır hasar verir ama mermisi ve yakıtı azdır, hızlı iner.',
     hp: 185, armor: 0.12, crew: 1, engine: jet('2 × Tumansky RD-9B', 25.5, { count: 2, abKn: 31.8, spool: 5, tsfc: 0.092 }),
-    massEmpty: 5760, fuelKg: 1800, wingArea: 25, span: 9, clMax: 1.12, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.05, vneKmh: 1260, nMax: 8,
+    massEmpty: 5760, fuelKg: 1800, wingArea: 25, span: 9, clMax: 1.02, flapCl: 1.56, takeoffCl: 1.1, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.05, vneKmh: 1260, nMax: 8,
     roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.036, radar: 'srd3',
     guns: [gun('nr30', 1, 55, 'nose'), gun('nr30', 2, 73, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
