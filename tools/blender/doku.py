@@ -272,6 +272,9 @@ STYLES.update({
     # F-104A
     'f104': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104', chip=False),
     #
+    # F-104G (Batı Almanya)
+    'f104g': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f104g', chip=False, jet=True),
+    #
     # F-100D
     'f100': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='f100', chip=False),
     #
@@ -439,6 +442,10 @@ META_FIX['f104'] = dict(
           [-1, 0.976, 0.815, -0.59, 0.13], [-2, 0.952, 0.842, -0.583, 0.135], [-2.62, 0.928, 0.866, -0.55, 0.145], [-2.9, 0.765, 0.88, -0.53, 0.16], [-3.3, 0.73, 0.895, -0.493, 0.2],
           [-4, 0.711, 0.922, -0.421, 0.25], [-5, 0.648, 0.942, -0.3, 0.321], [-6, 0.578, 0.946, -0.149, 0.398], [-6.87, 0.545, 0.998, -0.07, 0.43]],
     fins=[dict(x=0, ymin=0.9, ymax=2.67, zmax=-3.1, zmin=-6.9, hz=-6.1, t=0.13)])
+# F-104G: kuyruk halkasının arkasında dümenin altına uzanan kaporta; bölgeleri ozel_f104g.py ayırır
+META_FIX['f104g'] = dict(
+    hull=[r_ for r_ in META_FIX['f104']['hull'] if r_[0] > -6.1] + [[-6.21, 0.56, 0.948, -0.109, 0.4], [-6.3, 0.413, 0.95, 0.4, 0.43], [-6.6, 0.178, 0.973, 0.8, 0.43], [-7.0, 0.044, 1.027, 0.95, 0.43], [-7.3, 0.004, 1.076, 1.0, 0.43]],
+    fins=[dict(x=0, ymin=0.9, ymax=2.67, zmax=-3.1, zmin=-7.3, hz=-6.65, t=0.13)])
 META_FIX['f84fde'] = META_FIX['f84f']  # aynı geometri
 # Il-28 (Sovyet ve Doğu Alman): gövde DesTube kesitlerinden, kanat ve yatay kuyruk profil işlevlerinden (models.ts ILY_HULL, ilyWing, ilyTail;
 # geo_al okuyamaz). Bölgeleri ozel_il28.py ayırır
