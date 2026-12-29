@@ -915,8 +915,17 @@ export const NATION_NODES: NationNode[] = [
     name: L('AIM-9B Sidewinder', 'AIM-9B Sidewinder'),
     desc: L('Isı güdümlü Sidewinder’ın Avrupa üretimi: Bodenseewerk, NATO ülkeleri için binlercesini Bodensee kıyısında lisansla yaptı. Arayıcısı yalnız sıcak egzozu görür: hedefin arkasından, düz uçarken ve 1–4 km’den atılır. Sert dönen hedefi ve güneşe kaçanı kaybeder.',
       'The heat-seeking Sidewinder as built in Europe: Bodenseewerk made thousands of them under licence on the shore of Lake Constance for the NATO countries. Its seeker sees only hot exhaust: it is fired from behind the target, in steady flight, from 1–4 km. It loses targets that turn hard or run towards the sun.'),
-    effect: L('AIM-9B: Sabre Mk.6', 'AIM-9B: Sabre Mk.6'),
+    effect: L('AIM-9B: Sabre Mk.6, F-104G', 'AIM-9B: Sabre Mk.6, F-104G'),
     fx: { apply: () => {}, applies: (s) => s.hardpoints.some((h) => h.accepts.includes('missile')) },
+  }),
+  // F-104G'nin motoru (2026-12-29): Avrupa üretimi (de.wikipedia, F-104: Almanya'da BMW/MAN Turbo, Belçika'da FN)
+  node({
+    id: 'de_j79', nation: 'de', era: 4, cat: 'motor', time: 320, requires: ['j_axial', 'j_nene'],
+    name: L('J79-GE-11A ve art yakıcı', 'J79-GE-11A and afterburner'),
+    desc: L('General Electric’in J79’u: kompresörünün oynar kanatları sayesinde her devirde boğulmadan çalışır. Art yakıcıda türbinden çıkan sıcak gaza yeniden yakıt püskürtülür: itki 4,5 tondan 7 tona çıkar, yakıt birkaç kat hızlı biter. F-104G’nin motorlarını Avrupa’da BMW/MAN Turbo ve Belçika’nın FN’si lisansla yaptı.',
+      'General Electric’s J79: movable vanes in its compressor keep it from stalling at any speed. In the afterburner fuel is sprayed into the hot gas behind the turbine once more: thrust rises from 4.5 to 7 tonnes, but fuel drains several times faster. The F-104G’s engines were built under licence in Europe by BMW/MAN Turbo and by FN in Belgium.'),
+    effect: L('F-104G', 'F-104G'),
+    fx: { apply: () => {}, applies: jetEng(/J79/) },
   }),
   node({
     id: 'su_mikulin', nation: 'su', era: 1, cat: 'motor', time: 110, requires: ['m_vp_prop'],

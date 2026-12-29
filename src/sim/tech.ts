@@ -388,6 +388,7 @@ export const TECH: TechNode[] = [
     ac('il28ddr', 'bombardiman', 6, 320, ['j_nene']),
     ac('f84fde', 'agir', 6, 320, ['j_axial', 'j_swept']),
     ac('cl13', 'enerji', 6, 360, ['j_axial', 'j_swept']),
+    ac('f104g', 'enerji', 7, 440, ['j_swept', 'de_j79']),
   ]),
   ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
   ac('f22a', 'hafif', 8, 0, ['future'], { future: true }),
@@ -580,7 +581,7 @@ export const PATH_PARENT: Record<string, string> = {
   ac_f9f2: 'ac_f8f', ac_f86f: 'ac_f84g', ac_f84f: 'ac_f84g', ac_f100d: 'ac_f86f', ac_a4b: 'ac_ad4', ac_f8u2: 'ac_f9f2',
   ac_f104a: 'ac_f100d',
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
-  ac_cl13: 'ac_f84fde',
+  ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13',
 };
 
 function nationPaths(list: TechNode[]): void {

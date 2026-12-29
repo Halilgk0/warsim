@@ -13,7 +13,7 @@ import type { Game } from '../game';
 import type { Airbase } from '../sim/structures/airbase';
 import { STRUCTURE_DEFS, type Structure, type StructureKind } from '../sim/structures/structure';
 import { ROLE_NAMES, SPECS, loadoutMass, type AircraftSpec, type Loadout, type MissileDef, type Placement } from '../sim/aircraft/specs';
-import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, pylonsOf, storeReqs, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
+import { STORES, capOf, checkPlacement as checkStores, fits, loadoutAllowed, loadoutSummary, makeLoadout, maxOn, pylonsOf, storeReqs, type Hardpoint, type StoreDef } from '../sim/aircraft/stores';
 import {
   MISSION_DESCS, MISSION_FIELDS, MISSION_ICONS, MISSION_NAMES, MISSION_ROLES, TASK_SPLIT, defaultFormation, defaultLoadout, defaultPlan, filletPath,
   missionFits, speedFor, targetKind, type FlightTask, type MissionPlan, type MissionType,
@@ -1227,7 +1227,7 @@ export class Planner {
       const cap = capOf(h, this.has);
       const opts = Object.values(STORES).filter((st) => fits(spec, h, st) && (ordOk || st.kind === 'tank' || st.kind === 'gunpod' || st.kind === 'missile'));
       const store = cur ? STORES[cur.store] : undefined;
-      const maxN = store ? Math.max(1, Math.min(h.maxN, Math.floor(cap / store.mass))) : 0;
+      const maxN = store ? Math.max(1, Math.min(maxOn(h, store), Math.floor(cap / store.mass))) : 0;
       const pyl = pylonsOf(h, { hp: h.id, store: '', n: 1, side: selSide });
       const other = selSide ? curOf(h, -selSide) : undefined;
       const data = `data-spec="${spec.id}" data-hp="${keyOf(h, selSide)}"`;
@@ -1239,7 +1239,7 @@ export class Planner {
           <button class="hp-opt ${store ? '' : 'active'}" data-act="${k}hpset" ${data} data-v=""><b>${L('Boş', 'Empty')}</b><small>${L('askı boş', 'nothing fitted')}</small></button>
           ${opts.map((st) => {
             const locked = storeReqs(spec, st).filter((r) => !this.has(r));
-            const fitN = Math.max(1, Math.min(h.maxN, Math.floor(cap / st.mass)));
+            const fitN = Math.max(1, Math.min(maxOn(h, st), Math.floor(cap / st.mass)));
             return `<button class="hp-opt ${cur?.store === st.id ? 'active' : ''}" data-act="${k}hpset" ${data} data-v="${st.id}" ${locked.length || st.mass > cap ? 'disabled' : ''}>
               <span class="licons">${icon(st)}</span><b>${esc(st.name)}</b>
               <small>${nf.format(st.mass)} kg${fitN > 1 ? L(` · askıya ${fitN}`, ` · ${fitN} per pylon`) : ''}${locked.length ? ` · 🔒 ${esc(locked.map((r) => TECH_BY_ID[r]?.name ?? r).join(', '))}` : st.mass > cap ? L(' · ağır askı gerekli', ' · needs heavy racks') : ''}</small></button>`;
@@ -2219,7 +2219,7 @@ export class Planner {
         pk.custom = pk.custom.filter((x) => !same(x, side));
         const h = SPECS[sid].hardpoints.find((x) => x.id === hpId);
         if (v && h) {
-          const maxN = Math.max(1, Math.min(h.maxN, Math.floor(capOf(h, this.has) / STORES[v].mass)));
+          const maxN = Math.max(1, Math.min(maxOn(h, STORES[v]), Math.floor(capOf(h, this.has) / STORES[v].mass)));
           pk.custom.push(side ? { hp: hpId, store: v, n: Math.min(prevN, maxN), side } : { hp: hpId, store: v, n: Math.min(prevN, maxN) });
         }
         pk.manual = true;

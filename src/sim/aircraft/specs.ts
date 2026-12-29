@@ -971,6 +971,21 @@ const DEFS: AircraftDef[] = [
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 270, cruiseAlt: 10000, vmaxKmh: 1122, vmaxAlt: 0,
   },
+  {
+    // F-104G (Loftin, NASA SP-468; de ve en wikipedia; aerospaceweb): boş 6.350 kg, normal kalkış 9.365, azami 13.170 kg, iç yakıt 897 galon,
+    // Mach 2 (11 km'de), ilk tırmanış 244 m/sn, tavan 15.240 m, Cd0 0,0172. J79-GE-11A 10.000 lbf (44,5 kN), art yakıcıyla 15.600 (69,4 kN).
+    // A'dan farkı: güçlendirilmiş gövde ve kanat, dövüşte de açılan flaplar, büyük dikey kuyruk, NASARR F15A-41B radarı, beş askı (500–1.000 lb'lik
+    // bombalar) ve dört Sidewinder. Almanya'da eğitim 1960, alaylar 1961–62.
+    id: 'f104g', name: 'Lockheed F-104G Starfighter', abbr: 'F-104G', origin: 'Almanya', year: 1961,
+    generation: 'J2', role: 'fighter', model: 'f104g', family: 'us',
+    description: 'Starfighter’ın Almanya için baştan güçlendirilen sürümü: daha sağlam gövde ve kanat, büyük dümen, art yakıcıyla 7 ton iten bir J79. Mach 2’ye çıkar ve çok hızlı tırmanır; altı namlulu 20 mm Vulcan topunun yanında dört Sidewinder ya da bomba taşır. Küçük kanadı yüzünden geniş döner, hızlı iner.',
+    hp: 195, armor: 0.1, crew: 1, engine: jet('General Electric J79-GE-11A', 44.5, { abKn: 69.4, spool: 4.5, tsfc: 0.086, inletLoss: 0.09 }),
+    massEmpty: 6350, fuelKg: 2645, wingArea: 18.22, span: 6.68, clMax: 0.8, oswald: 0.75, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1390, nMax: 7.3,
+    roll: [230, 620, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 8, airBrake: 0.034, radar: 'nasarr', flapCl: 1.75, takeoffCl: 1.53,
+    guns: [gun('m61', 1, 725, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 340, cruiseAlt: 11000, cd0: 0.0172, vmaxKmh: 2125, vmaxAlt: 10700,
+  },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
     id: 'bf110c', name: 'Messerschmitt Bf 110 C-4', abbr: 'Bf 110 C', origin: 'Almanya', year: 1939,
@@ -2654,7 +2669,7 @@ const SPIN_PRONE: Record<string, number> = {
   bf109g: 0.9, p47d: 0.8, f86f: 0.8, f86f40: 0.7, meteor3: 0.8, meteor8: 0.8, attacker: 0.8, vampire: 0.8, f80c: 0.9,
   // F-100: "adverse yaw" ve Sabre dansı (alçak hızda affetmez); Panther ve Skyhawk uysal
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
-  f104a: 1.7,
+  f104a: 1.7, f104g: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
   cl13: 0.7, f84fde: 1.1,
 };
@@ -2671,7 +2686,7 @@ const LENGTHS: Record<string, number> = {
   b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
-  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44,
+  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66,
 };
 
 /**
@@ -2696,7 +2711,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   cl13: [16490, 0.95],
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
-  f104a: [18170, 0.65],
+  f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6],
 };
 

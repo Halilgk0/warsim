@@ -356,10 +356,11 @@ const PARS = /* glsl */ `
       vec2 w = 0.2 + 0.23 * a * a;
       SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.095 ), max( a.y - 1.0, a.x - w.y - 0.095 ) ), ${MK.WHITE} )
       SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
-    } else if ( nat == 15 && kind < 1.5 ) {
-      // Batı Almanya, Sabre'larda (brd2): kolları daha dar, beyazı kolun ucundaki siyahın yarısından kalın (kullanıcının görsellerinden ölçüldü)
+    } else if ( ( nat == 15 || nat == 16 ) && kind < 1.5 ) {
+      // Batı Almanya, Sabre'larda (brd2): kolları daha dar, beyazı kolun ucundaki siyahın yarısından kalın (kullanıcının görsellerinden ölçüldü);
+      // F-104G'de (brd3) kollar uca doğru biraz daha açılır
       vec2 a = abs( q );
-      vec2 w = 0.16 + 0.145 * a * a;
+      vec2 w = nat == 16 ? 0.175 + 0.2 * a * a : 0.16 + 0.145 * a * a;
       SK_FILL( min( max( a.x - 1.0, a.y - w.x - 0.18 ), max( a.y - 1.0, a.x - w.y - 0.18 ) ), ${MK.WHITE} )
       SK_FILL( min( max( a.x - 1.0, a.y - w.x ), max( a.y - 1.0, a.x - w.y ) ), ${MK.BLACK} )
     } else if ( nat == 8 || ( nat == 9 && kind < 1.5 ) ) {

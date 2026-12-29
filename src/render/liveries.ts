@@ -203,6 +203,7 @@ export const LIVERIES: Record<string, Livery> = {
   a4: { top: [0xb9b4a5], under: 0xdddacf, finish: 'gloss' },
   // F-104A: çıplak metal (beyaz kanat üstü, gri kuyruk ve siyah burun üstü Blender boyasında; Düşükte modelin parça renkleri)
   f104: metal(),
+  f104g: metal(),
   // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
   f100: metal({ nose: { color: 0xb02622, len: 0.65, low: true } }),
   // F8U-2: açık martı grisi üst, beyaz alt
@@ -308,10 +309,10 @@ export const FALLBACK_LIVERY: Livery = { top: [NEUTRAL_GREY], under: LIGHT_GRAY,
 
 // ------------------------------------------------------------------------------------------------ ulusal armalar
 
-export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2';
+export type Nation = 'uk' | 'de' | 'us' | 'su' | 'jp' | 'fr' | 'ddr' | 'ukd' | 'ukn' | 'us42' | 'us47' | 'us47n' | 'ddr59' | 'brd' | 'brd2' | 'brd3';
 
 /** Gölgelendiricideki arma çizim kodu. */
-export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15 };
+export const NATION_ID: Record<Nation, number> = { uk: 1, de: 2, us: 3, su: 4, jp: 5, fr: 6, ddr: 7, ukd: 8, ukn: 9, us42: 10, us47: 11, us47n: 12, ddr59: 13, brd: 14, brd2: 15, brd3: 16 };
 
 /** Ülkesinden başka arma taşıyan model (Doğu Almanya'nın MiG-15'i Almanya ağacında, arması Balkenkreuz değil). */
 // Savaş sonrası RAF (1947'den): D tipi rozet (ukd: sarı halkasız, kanatta da beyazlı). Donanma (ukn): aynı rozet, kuyruk bayrağı
@@ -323,8 +324,9 @@ export const MODEL_NATION: Record<string, Nation> = { mig15ddr: 'ddr', meteor8: 
 
 MODEL_NATION.f104 = 'us47';
 // Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
-// yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2).
-Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2' } satisfies Record<string, Nation>);
+// yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2);
+// F-104G'de arası (brd3).
+Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2', f104g: 'brd3' } satisfies Record<string, Nation>);
 /** Boya görünümlerinin (skins.ts 'boya') sade modeldeki boyası, "<model>-<boya>" adıyla. Ayrıntılı modelde Blender dokusu (models.ts paintMaterial). */
 export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },

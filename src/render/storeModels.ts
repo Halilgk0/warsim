@@ -965,7 +965,7 @@ function beam(t: Tris, sec: [number, number][], z0: number, z1: number, look: Lo
 
 /** Füzelerin askısı: raylar, çift raylı ara kiriş ve kanat askısı ya da F-8'in gövde yanındaki Y askısı. Model ekseninde kurulur. */
 export interface MissileMount {
-  kind: 'wing' | 'cheek' | 'tip';
+  kind: 'wing' | 'cheek' | 'tip' | 'center';
   /** Füzelerin eksen konumları (model ekseni) ve askı yönü (füzeden raya, birim). */
   at: { p: THREE.Vector3; up: THREE.Vector3 }[];
   /** Kanadın alt yüzü (x, z) ya da gövdenin yan yüzü (y, z → |x|). */
@@ -1110,6 +1110,22 @@ function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): voi
   }
   if (m.fork) {
     forkRack(t, m, m.fork, col, q);
+    return;
+  }
+  if (m.kind === 'center') {
+    // F-104'ün gövde altındaki "katamaran"ı: karından inen kısa ayak, iki yana uzanan yassı kol, kolun uçlarında raylar
+    let y = -Infinity;
+    for (const s of m.at) y = Math.max(y, s.p.y + rail(s.p, s.up));
+    y += 0.016;
+    const z = m.at[0].p.z - 0.05;
+    const h = Math.max(...m.at.map((s) => Math.abs(s.p.x))) + 0.055;
+    if (q === 2) box(t, 0, y, z - 0.05, h * 2, 0.05, 1.1, paint);
+    else plate(t, [[-h, -0.6], [-0.13, -0.84], [0.13, -0.84], [h, -0.6], [h, 0.34], [0.13, 0.74], [-0.13, 0.74], [-h, 0.34]], V(0, y, z), V(1, 0, 0), V(0, 0, 1), 0.05, paint);
+    let up = -Infinity;
+    for (const dz of [0.6, 0, -0.7]) up = Math.max(up, m.surface(0, z + dz) ?? -Infinity);
+    if (!Number.isFinite(up)) up = y + 0.2;
+    if (q === 2) box(t, 0, (y + up) / 2 + 0.02, z - 0.05, 0.15, up - y + 0.05, 1.5, paint);
+    else prism(t, airfoil(1.62, 0.17, q, z - 0.05), y + 0.01, up + 0.05, paint);
     return;
   }
   // Kanat altı: aynı yandaki füzeler ortak askıda (ikiyse yatay ara kirişle)
