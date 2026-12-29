@@ -39,7 +39,7 @@ import { warmFlames, type NozzleState } from './nozzle';
 import { sigma, soundSpeed } from '../sim/atmosphere';
 import { ShadowRig } from './shadows';
 import { SelfShadows, SLOTS, type SelfShadowCaster } from './selfShadow';
-import { setSkinGround } from './skin';
+import { setSkinGround, skinBurn } from './skin';
 import { RICH } from '../platform';
 import { Bloom, setFxNight } from './bloom';
 import { Contrails, contrailAmount } from './contrails';
@@ -1852,6 +1852,8 @@ export class GameRenderer {
     this.contrails.begin();
     this.vapor.begin();
     this.burnerGlow.begin();
+    skinBurn.skAb.value[0].w = skinBurn.skAb.value[1].w = 0;
+    let burnPx = 20;
     // Yeni türün modeli ilk kurulumda pahalı (telefonda tür başına 0,1–0,3 sn): aynı karede gelen öbür yeni türlerin görünümü
     // sonraki karelere kalır (2026-12-13; büyük akında üç yeni tür aynı karede ~0,9 sn donduruyordu)
     let built = false;
@@ -1974,6 +1976,11 @@ export class GameRenderer {
         v.model.rig.update(_noz, px * this.renderer.getPixelRatio(), FLAME_STEPS[settings.graphics.quality], this.glowOn);
         // Alacakaranlıkta ve gece alevin ışığı piste vurur
         if (_noz.night > 0.05 && v.root.visible && !v.broken && ac.pos.y - g < 40 && m.effects) this.burnerGlow.add(v.model.rig, v.root, g + RUNWAY_TOP, _noz.night);
+        if (v.model.rig.light.rose && v.model.rig.light.k > 0.02 && _noz.night > 0.05 && px > burnPx && v.root.visible) {
+          burnPx = px;
+          v.model.rig.lightTail(skinBurn.skAb.value, v.root, _noz.night);
+          skinBurn.skAbFade.value = 0.13 / v.root.scale.x ** 2;
+        }
       }
       if (m.effects && px > 5 && ac.spec.engine.kind === 'jet' && !v.broken && ac.status !== 'dead') {
         const { k, g: grow } = vaporAmount(ac.speed / soundSpeed(ac.pos.y), ac.pos.y, v.ip.x, v.ip.z);

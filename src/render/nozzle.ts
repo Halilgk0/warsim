@@ -117,7 +117,7 @@ const LOOKS: Record<RingKind, FlameLook> = {
   },
   rd9: {
     len: 10.4, dusk: 0.12, cell: 1.15, gem: 0.05, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.42,
-    colors: [[1.35, 0.44, 0.15], [0.84, 0.225, 0.215], [1.45, 0.82, 0.52], [0.56, 0.12, 0.16], [0.5, 0.16, 0.34]],
+    colors: [[1.3, 0.38, 0.21], [0.84, 0.215, 0.27], [1.2, 0.56, 0.47], [0.56, 0.12, 0.16], [0.5, 0.16, 0.34]],
     plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
   },
 };
@@ -741,7 +741,7 @@ const FLAME_GLSL = /* glsl */ `
         return vec4( vec3( 1.0, 0.4, 0.08 ), w * 0.2 );
       #else
         // Karanlıkta ağız akkor bir disk; gündüz alev tutucu seçilir
-        return vec4( mix( vec3( 1.0, 0.4, 0.08 ), uFc[ 2 ], max( uPl, 0.75 * uB.w ) ), w * ( 0.2 + 0.7 * uB.w + 0.25 * uPl * ( 1.0 - uB.w ) ) );
+        return vec4( mix( vec3( 1.0, 0.4, 0.08 ), uFc[ 2 ] * ( 1.0 - 0.72 * uPl * uB.w ), max( uPl, 0.75 * uB.w ) ), w * ( 0.2 + 0.7 * uB.w + 0.25 * uPl * ( 1.0 - uB.w ) ) );
       #endif
     }
     float u = s / uA.y;
@@ -792,7 +792,8 @@ const FLAME_GLSL = /* glsl */ `
       vec3 col = mix( uFc[ 1 ], uFc[ 3 ], smoothstep( 0.25, 0.9, u ) );
       col = mix( col, mix( uFc[ 0 ], uFc[ 3 ] * 1.5, smoothstep( 0.3, 0.95, u ) ), skin );
       col = mix( col, uFc[ 2 ], max( dome, 0.5 * cool ) );
-      col *= ( 1.0 + 0.55 * fil ) * mix( 1.0, 0.54 + 0.2 * skin, uB.w );
+      // Gece sönük: kırmızı kanal doyunca pembe turuncuya kayıyordu (kaynak görsellerin renkleri ölçülerek)
+      col *= ( 1.0 + 0.55 * fil ) * mix( 1.0, 0.34 + 0.14 * skin, uB.w );
       // Kılıfın eflatun parıltısı, kubbenin yayı ve hücrelerin eksendeki hafif aydınlığı örtmeden eklenir
       float cellLit = exp( - pow( ( f - 0.5 ) / 0.22, 2.0 ) ) * smoothstep( 0.75, 0.1, rho / Rc ) * exp( - ci * 0.17 ) * smoothstep( 0.03, 0.12, u );
       add += uFc[ 4 ] * ( 0.5 * skin * ( 0.35 + 0.65 * exp( - s * 0.22 ) ) + 0.12 * exp( - max( 0.0, e - 0.9 ) * 6.0 ) * step( 0.9, e ) ) * tail * mix( 0.1, 0.035, uB.w );
@@ -1056,18 +1057,32 @@ export function warmFlames(): THREE.Object3D[] {
   return [warmMesh(metalMaterial(u), 'tek'), new FlameJet(1, 0, LOOKS.j57a).mesh, new FlameJet(1, 0, 'rocket').mesh];
 }
 
+const _at = new THREE.Vector3();
+
 /** Bir uçağın lüleleri ve alevleri. group modelin köküne takılır. */
 export class NozzleRig {
   readonly group = new THREE.Group();
   /** Lülenin metali (uçak ekranda küçükken gizlenir; alev kalır). */
   readonly metals: THREE.Mesh[] = [];
-  /** Alevin o anki ışığı (yere vuran parıltı için, burnerGlow.ts): lülenin yeri ve alevin boyu (m, model), parlaklık 0–1. */
-  readonly light: { at: readonly [number, number, number]; len: number; k: number } = { at: [0, 0, 0], len: 0, k: 0 };
+  /** Alevin o anki ışığı (yere vuran parıltı için, burnerGlow.ts): lülenin yeri ve alevin boyu (m, model), parlaklık 0–1; rose: plazma sütunu. */
+  readonly light: { at: readonly [number, number, number]; len: number; k: number; rose: boolean } = { at: [0, 0, 0], len: 0, k: 0, rose: false };
   private readonly metalU: MetalU;
   private readonly parts: { def: NozzleDef; metal: THREE.Mesh; jet: FlameJet | null }[] = [];
   /** Yaprakların ısınması (yavaş kızarır, yavaş soğur). */
   private heat = 0;
   private last = 0;
+
+  /** Alevin ışığı kuyruğa vursun diye lülelerin hemen arkası (dünya konumu, güç; en çok iki). root: uçağın kökü. */
+  lightTail(out: THREE.Vector4[], root: THREE.Object3D, night: number): void {
+    const s = root.scale.x;
+    const w = 2.6 * this.light.k * THREE.MathUtils.smoothstep(night, 0.05, 0.75) * s * s;
+    out.forEach((o, i) => {
+      const d = this.parts[i]?.def;
+      if (!d) return void (o.w = 0);
+      _at.set(d.p[0], d.p[1], d.p[2] - d.r * 0.9).multiplyScalar(s).applyQuaternion(root.quaternion).add(root.position);
+      o.set(_at.x, _at.y, _at.z, w);
+    });
+  }
 
   constructor(defs: readonly NozzleDef[], detail: number) {
     const ab = defs.find((d) => !plain(d.kind));
@@ -1126,6 +1141,7 @@ export class NozzleRig {
       this.light.at = p.def.p;
       this.light.len = len * p.def.r;
       this.light.k = fl * flick * (s.veil ?? 1);
+      this.light.rose = !!lk.plasma;
       p.jet.set({
         flame: s.flame, len, cell, exitZ: ex.z, exitR: ex.r, gain: flick * (0.25 + 0.75 * fl) * (1 + 0.45 * s.night), night: s.night,
         veil: s.veil ?? 1, dens: 0.15 + 0.85 * fl,

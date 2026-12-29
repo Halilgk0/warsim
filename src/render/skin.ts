@@ -83,6 +83,8 @@ const PARS = /* glsl */ `
   #ifdef SKIN_FINE
   uniform vec4 skFl;
   uniform vec3 skFc;
+  uniform vec4 skAb[ 2 ];
+  uniform float skAbFade;
   #endif
   #ifndef SKIN_DETAIL
   /** Sade modelde süslü boya (liveries.ts paint): 0 yok, 1 kızıl diş, 2 yaban arısı, 3 orman sisi */
@@ -763,6 +765,15 @@ const DIFFUSE = /* glsl */ `
         reflectedLight.directDiffuse += fl * diffuseColor.rgb * ( 1.0 - 0.5 * skMetal );
         reflectedLight.directSpecular += fl * material.specularColor * ( 0.25 + 2.2 * pow( fh, 22.0 ) );
       }
+      // Plazma alevinin (MiG-19) dümene ve kuyruğa vuran gül rengi ışığı
+      for ( int i = 0; i < 2; i ++ ) {
+        if ( skAb[ i ].w <= 0.0 ) continue;
+        vec3 fd = skAb[ i ].xyz - cameraPosition + ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+        float f2 = dot( fd, fd );
+        float fk = max( dot( inverseTransformDirection( geometryNormal, viewMatrix ), fd / sqrt( f2 ) ) * 0.88 + 0.12, 0.0 );
+        // Yalnız kuyruk: gövdenin önüne ve kanatlara varmadan söner
+        reflectedLight.directDiffuse += vec3( 1.0, 0.52, 0.51 ) * ( skAb[ i ].w * fk * exp( - skAbFade * f2 ) / ( 0.35 + f2 ) ) * diffuseColor.rgb;
+      }
     #endif
   }
   #endif
@@ -784,6 +795,9 @@ export function setSkinGround(height: THREE.Texture | null, corners = 0, size = 
 
 /** Raydan çıkan füzenin alevi ya da atılan flare (dünya konumu, güç; renk): yanındaki sacı bir an aydınlatır (missiles.ts, decoys.ts doldurur). */
 export const skinFlash = { skFl: { value: new THREE.Vector4() }, skFc: { value: new THREE.Color(1, 0.5, 0.18) } };
+
+/** Gece art yakıcısı açık, ekrandaki en büyük plazma alevli uçağın iki lülesi (dünya konumu, güç): kuyruğunu aydınlatır (NozzleRig.lightTail). */
+export const skinBurn = { skAb: { value: [new THREE.Vector4(), new THREE.Vector4()] }, skAbFade: { value: 0.13 } };
 
 const GROUND_REFL = /* glsl */ `
   #ifdef SKIN_FINE
@@ -1001,7 +1015,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
   if (lv.nose?.low) m.userData.noseLow = true;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
-    Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround, skinFlash);
+    Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround, skinFlash, skinBurn);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');

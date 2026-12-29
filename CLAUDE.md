@@ -688,7 +688,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       verilince kapanır, art yakıcıda yeniden açılır (`RINGS` `idle`, `openNow`). Gündüz alevi geniş kuşaklı tek parça; önce ayrı toplar gibiydi.
       RD-9B (MiG-19; 2026-12-29, kullanıcı: "plazma gibi durmuyor, normal alev gibi duruyor"): `LOOKS` `plasma`, `flameAt`'te ayrı kol (`uPl`):
       eni değişmeyen düz dolgulu gül rengi sütun, ince turuncu kenar, ağızda yaylı krem kubbe. Renk kullanıcının gece görsellerinden ölçüldü
-      (gövde sRGB 155,85,78). Eklenen ışık (`flAdd`) sRGB'den sonra toplanır: küçük bir mavi pay bile alevi fuşyaya çevirir.
+      (gövde sRGB 155,85,78). Eklenen ışık (`flAdd`) sRGB'den sonra toplanır: küçük bir mavi pay bile alevi fuşyaya çevirir. Gece parlaklığı
+      kısık tutulur: kırmızı doyunca gül rengi turuncuya kayar. Yere vuran ışığı da gül rengi (`light.rose`); gece Yüksek ve Ultra'da dümeni ve
+      kuyruğu aydınlatır (`lightTail`, `skin.ts` `skinBurn`; yalnız ekrandaki en büyük plazma alevli uçakta).
       Karanlık payı `atmosphere.ts` `dim`: güneş alçalırken başlar. Gece alev arkasını daha çok örter, yoksa karlı gecenin mavisi rengi
       beyaza çeviriyordu. Yere vuran ışık geniş bir yüzey: derinlikte `nearerWide` ile öne alınır (`nearer` kameranın yanındaki köşede bozulur).
       Alev iki saniyede büyür, gündüz ince ve saydamdır (kullanıcı: "fazla opak"). Alev, füze dumanı ve ses duvarının buğusu saydam olduğu için
