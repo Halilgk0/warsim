@@ -325,9 +325,9 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const seg = detail ? 48 : 20;
   if (kind === 'tube') {
     // Uzun kuyruk borusu: ağız dudağa kadar gelir, içi kara; derinde borunun ek yerinin soluk halkası
-    b.rev([[0, r], [0.35 * r, 0.985 * r], [2.1 * r, 0.93 * r]], seg, (z) => ({ color: mul(SOOT, 0.34 * Math.exp((-z / r) * 2.2)), glow: 0.5, shine: 0.04 }), true);
-    b.rev([[2.1 * r, 0.93 * r], [2.101 * r, 0.01]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0.8, shine: 0 }), true);
-    if (detail) b.rev([[0.9 * r, 0.962 * r], [0.915 * r, 0.945 * r]], seg, () => ({ color: mul(METAL, 0.17), glow: 0.4, shine: 0.12 }), true);
+    b.rev([[0, r], [0.35 * r, 0.985 * r], [0.9 * r, 0.965 * r]], seg, (z) => ({ color: mul(SOOT, 0.34 * Math.exp((-z / r) * 2.2)), glow: 0.5, shine: 0.04 }), true);
+    b.rev([[0.9 * r, 0.965 * r], [0.94 * r, 0.862 * r], [2.1 * r, 0.82 * r], [2.101 * r, 0.01]], seg, () => ({ color: mul(SOOT, 0.1), glow: 0.8, shine: 0 }), true);
+    if (detail) b.rev([[0.925 * r, 0.868 * r], [0.94 * r, 0.85 * r]], seg, () => ({ color: mul(METAL, 0.12), glow: 0.4, shine: 0.12 }), true);
     return b;
   }
   if (kind === 'pipe') {
