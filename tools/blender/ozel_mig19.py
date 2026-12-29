@@ -106,7 +106,7 @@ if ADIM == 'uv':
                     t_ = 11
                 elif z0_ < -6.3 and y0_ < 1.5:
                     t_ = 12
-                elif z1_ > 2.0 and z0_ < -4.2 and x1_ < 0.4:
+                elif z1_ > 1.9 and z0_ < -4.2 and x1_ < 0.4:
                     t_ = 13
                 elif x0_ > 2.55 and x1_ < 2.75 and z1_ - z0_ > 1:
                     t_ = 14
@@ -1284,7 +1284,7 @@ if ADIM == 'son':
     boya(np.clip(hal2 * 1.6, 0, 1) * (0.12 + 0.19 * lek) * (1 - koyu_b) * kir_g, KAH * 1.5)
     boya(np.clip(cv * 1.4, 0, 1) * np.clip((0.36 * ky_ + 0.08) * (0.72 + 0.55 * n_or), 0, 0.6) * np.where(koyu_b > 0.5, 0.5, 1), KAH * np.where(gvd, 0.9, 1.15)[:, None])
     nk_ = np.clip(pr * 1.7, 0, 1)
-    boya(nk_ * np.clip(np.where(gvd, 0.55 * (0.25 + 0.75 * onb), np.where(dik, 0.31, np.where(kanU | yat, 0.34, 0.36))) * (0.55 + 0.8 * n_or), 0, 0.9) * np.clip(1 - koyu_b, 0, 1) * (1 - 0.6 * ARMA), KAH * 0.95)
+    boya(nk_ * np.clip(np.where(gvd, 0.55 * (0.25 + 0.75 * onb), np.where(dik, 0.31, np.where(kanU | yat, 0.34, 0.24))) * (0.55 + 0.8 * n_or), 0, 0.9) * np.clip(1 - koyu_b, 0, 1) * (1 - 0.6 * ARMA), KAH * 0.95)
     # Levha kenarı sürtünmeden parlar
     K *= (1 + 0.06 * np.clip(ken, 0, 1) * (1 - boyl) * np.clip((n_bu - 0.35) / 0.2, 0, 1))[:, None]
 

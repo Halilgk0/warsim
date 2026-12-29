@@ -814,6 +814,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
         F-100D kolu: 523 → 707 km/sa, dağınıklık 3,0 → 0,5 km. Eskiden düşman gelince Mach 0,4'te yakalanıyordu.
+      - Devriye çemberi (2026-12-29, `intercept.ts` `patrolCircle`): jet, seçilen çemberi alevsiz güçle hız ve irtifa kaybetmeden dönemiyorsa
+        daha geniş döner. F-104A/G ve F-100D 9 km'lik devriyede dönerken 5 km'ye ve 500 km/sa'e iniyordu (irtifaya varış 0/4 → 2/2).
       - Önlemede alevsiz hız `min(0,78; azami Mach × 0,88)`: en iyi tırmanma hızı denendi, A-4B ve F-84F Il-28'e hiç yetişemedi (16/16 → 0/16).
       - Hızlı ya da füzeli kol bölgesine 8 km daha yakın olanı da alır, kovaladığını 9 km açılana dek (bölgeden en çok 45 km) bırakmaz
         (`flightGroup.ts` `swift`). Üsse gelen Il-28'lere karşı Crusader devriyesi 0/12 → 12/12.

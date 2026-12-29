@@ -18,7 +18,7 @@ import { perceive, findThreat } from './perception';
 import { climbout, groundUpdate, landing, newOps, type OpsState } from './ops';
 import { burnerControl } from './burner';
 import { missileBreak, newIrState, watchMissiles } from './missiles';
-import { groupClimb, jetClimb, newSternState, sternTurn } from './intercept';
+import { groupClimb, jetClimb, newSternState, patrolCircle, sternTurn } from './intercept';
 import { FORMATION_NAMES, escortWeave, holdFormation, slotOffset } from './formation';
 import { headingWithAlt, orbitDir, routeTo, terrainFollow } from './nav';
 import { avoidAA, flakWeave } from './aaEvade';
@@ -532,8 +532,8 @@ export class Brain {
           cmd.afterburner = cmd.burnerDash = gci.distanceToSquared(ac.pos) > 6000 * 6000;
           this.status = L('Yer kontrolü radar temasına yönlendiriyor', 'Ground control vectoring to a radar contact');
         } else {
-          orbitDir(cmd.dir, ac, center, p.patrolRadius, p.altitude);
           cmd.speed = speedFor(s, 'eco');
+          orbitDir(cmd.dir, ac, center, s.climbRun ? patrolCircle(ac, p.patrolRadius, cmd.speed) : p.patrolRadius, p.altitude);
           if (s.climbRun) groupClimb(ac, cmd, p.altitude, lagBehind(ac, fl));
           const left = Math.max(0, p.stationTime - (world.time - fl.stationStart));
           const laps = p.laps && p.stationTime > 0 ? Math.ceil((left / p.stationTime) * p.laps - 1e-6) : 0;

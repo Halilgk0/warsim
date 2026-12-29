@@ -19,7 +19,7 @@ import { Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { FlyCommand } from '../aircraft/pilot';
 import { storesDrag, sustainedG } from '../aircraft/flightModel';
-import { dragAt, thrustAt } from '../aircraft/aero';
+import { dragAt, sustainableLoad, thrustAt } from '../aircraft/aero';
 import { damageEffects } from '../aircraft/damage';
 import { soundSpeed } from '../atmosphere';
 import { groundLevel } from '../terrain';
@@ -56,6 +56,22 @@ function climbSin(ac: Aircraft, h: number, best: number): number {
   const D = dragAt(s, ac.speed, h, 1, ac.mass, (1 + storesDrag(ac)) * fx.dragMul);
   const M = ac.speed / soundSpeed(h);
   return ((T - D) / (ac.mass * G)) * (0.14 + 0.86 * smoothstep(best * 0.57, best, M)) + Math.max(0, M - best) * 2.5;
+}
+
+const DRY = { throttle: 1, spool: 1, wep: false, afterburner: false };
+
+/**
+ * Devriye çemberinin yarıçapı (2026-12-29): yüksekte alevsiz jet dar çemberi hız ve irtifa kaybetmeden dönemez (F-104 ve F-100 kolları
+ * 9 km'lik devriyede dönerek 5 km'ye ve 500 km/sa'e iniyordu). Kuru güçte sürdürebileceği dönüşün yarısıyla döner; seçilen çember
+ * yetiyorsa o kalır.
+ */
+export function patrolCircle(ac: Aircraft, radius: number, speed: number): number {
+  const h = Math.max(ac.pos.y, 0);
+  const fx = damageEffects(ac.damage);
+  const T = thrustAt(ac.spec, speed, h, DRY, ac.mods, fx.thrustMul);
+  const n = sustainableLoad(ac.spec, speed, h, ac.mass, T, (1 + storesDrag(ac)) * fx.dragMul, ac.spec.nMax);
+  const g = clamp(1 + (n - 1) * 0.45, 1.06, 2);
+  return Math.max(radius, (speed * speed) / (G * Math.sqrt(g * g - 1)));
 }
 
 /** headingWithAlt'ın verdiği yönün dikliğini jetin tırmanış çizelgesine göre yeniden kurar (alt: çıkılacak irtifa). */

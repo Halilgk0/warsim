@@ -17748,6 +17748,8 @@ interface OrnPart {
   back?: 'flat' | 'cove';
   /** Kök ve uç kaburgaları. */
   ribs?: [boolean, boolean];
+  /** Kaburga parçanın bu kadar içinde (m): bitişen iki parçanın dikişinde kaburganın koyu kenarı kıl gibi görünmesin. */
+  inset?: number;
 }
 
 /** Parçanın yüzleri: [0] boyalı yüzler, [1] görünmeyen yerlerin koyu kapakları. Yalnız sol yan. */
@@ -17822,7 +17824,9 @@ function ornPiece(f: CruFoil, o: OrnPart): [Geo[], Geo[]] {
     const span = mid(s1, 0.5).sub(mid(s0, 0.5));
     if (n.dot(span) * (k ? 1 : -1) < 0) n.negate();
     dark.push(cruGrid(nu, 1, (j, m) => {
-      const p = ornV(cruFoilPt(f, R[j][0], R[j][1], m ? 1 : -1));
+      const s = R[j][0] + (o.inset ?? 0) * (k ? -1 : 1) * Math.sign(s1 - s0);
+      const p = ornV(cruFoilPt(f, s, R[j][1], m ? 1 : -1));
+      if (o.inset) p.lerp(mid(s, R[j][1]), 0.04);
       return [p.x, p.y, p.z, n.x, n.y, n.z];
     }));
   });
@@ -28543,14 +28547,16 @@ function ninEmpennage(): Geo[] {
   const span = (ys: number[]) => ({ ps: ys.map((y) => (y - ys[0]) / (ys[ys.length - 1] - ys[0])), a: () => ys[0], b: () => ys[ys.length - 1] });
   const col = (g: [Geo[], Geo[]], color = 0x5c5f60) => [...g[0], ...g[1].map((k) => hunTint(k, color, 0.2))];
   const [Y0, Y1] = [0.76, 2.155];
-  out.push(...col(ornPiece(NIN_FIN, { ...span(N([0.3, 0.5, Y0], [0.3, Y0])), us: () => all, ribs: [false, true] })));
+  // Dümenin altındaki ve üstündeki parça, orta parçayla aynı noktalarda birleşir (yoksa dikişte kıl gibi boşluk kalıyordu)
+  const full = (y: number) => [...front(ninFinU)(y), ...N([0.25, 0.5, 0.75, 1], [1]).map((t) => ninFinU(y) + (1 - ninFinU(y)) * t)];
+  out.push(...col(ornPiece(NIN_FIN, { ...span(N([0.3, 0.5, Y0], [0.3, Y0])), us: full, ribs: [false, true], inset: 0.005 })));
   out.push(...col(ornPiece(NIN_FIN, { ...span(N([Y0, 0.95, 1.06, 1.085, 1.105, 1.13, 1.17, 1.22, 1.3, 1.45, 1.65, 1.85, 2.02, Y1], [Y0, 1.06, 1.15, 1.45, Y1])), us: front(ninFinU), back: 'cove' })));
-  out.push(...col(ornPiece(NIN_FIN, { ...span([Y1, 2.24]), us: () => all, ribs: [true, true] })));
+  out.push(...col(ornPiece(NIN_FIN, { ...span([Y1, 2.24]), us: full, ribs: [true, true], inset: 0.005 })));
   const [m, n] = [ornV(NIN_FIN.mid(Y0, ninFinU(Y0))), ornV(NIN_FIN.mid(Y1, ninFinU(Y1)))];
   const ax = n.sub(m).normalize();
   const TS = N([0, 0.17, 0.38, 0.6, 0.8, 1], [0, 0.3, 1]);
   const rud = col(ornPiece(NIN_FIN, {
-    ps: N([0, 0.12, 0.27, 0.42, 0.57, 0.72, 0.87, 1], [0, 0.5, 1]), a: () => Y0 + 0.006, b: () => Y1 - 0.007,
+    ps: N([0, 0.12, 0.27, 0.42, 0.57, 0.72, 0.87, 1], [0, 0.5, 1]), a: () => Y0 + 0.003, b: () => Y1 - 0.005,
     us: (y) => TS.map((t) => ninFinU(y) + 0.005 + (0.994 - ninFinU(y)) * t), nose: true, ribs: [true, true],
   }), 0x7d8082);
   out.push(...joint('rudder', [m.x, m.y, m.z], rud, true, [ax.x, ax.y, ax.z]));
