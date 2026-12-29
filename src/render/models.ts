@@ -26640,7 +26640,7 @@ function ginBody(H: GinHull): Geo[] {
   };
   const tube = (zs: number[]) => cruGrid(zs.length - 1, AD.length - 1, (i, j) => cruAt(ductAt, zs[i], AD[j], [-Math.cos(AD[j]), -Math.sin(AD[j]), 0], 4e-3, 2e-3));
   if (D) both(tube([GIN_LIP, 4.265, 4.245]));
-  both(cruTint(tube(D ? [4.245, 4.21, 4.17, 4.1, 3.9, 3.5, 2.9] : [GIN_LIP, 4.15, 2.9]), deep(4.12, 4.255), 0.15));
+  both(cruTint(tube(D ? [4.245, 4.21, 4.17, 4.1, 3.9, 3.5, 2.9] : [GIN_LIP, 4.15, 2.9]), deep(4.14, 4.275), 0.15));
   both(cruTint(cruGrid(AD.length - 1, 1, (i, j) => {
     const p = ductAt(2.9, AD[i]);
     return [j ? p[0] : 0, j ? p[1] : -0.3, 2.9, 0, 0, 1];
@@ -27284,19 +27284,19 @@ function ginSmall(H: GinHull): Geo[] {
   const eye = 0.107;
   if (D) {
     const ring = [0.0285, 0.037, 0.046, 0.055, 0.062];
-    both(hunTint(new HunMesh().grid(ring.map((r) => ornSteps(16, -ORN_HALF, ORN_HALF).map((a) => cam0(r * Math.cos(a), eye + r * Math.sin(a), 0.0022))), () => v(0, 0, 1)).geo(1), 0x3b3c3b, 0.5));
+    both(hunTint(new HunMesh().grid(ring.map((r) => ornSteps(16, -ORN_HALF, ORN_HALF).map((a) => cam0(r * Math.cos(a), eye + r * Math.sin(a), 0.0022))), () => v(0, 0, 1)).geo(1), 0x5f6062, 0.5));
     out.push(
-      hunTint(new THREE.CircleGeometry(0.0278, 20).translate(0, eye, 5.2522), 0x3c4043, 2.4),
-      hunTint(new THREE.TorusGeometry(0.0288, 0.0019, 4, 20).translate(0, eye, 5.2522), 0x9a9c9c, 0.9),
+      hunTint(new THREE.CircleGeometry(0.0278, 20).translate(0, eye, 5.2522), 0x74726f, 1.1),
+      hunTint(new THREE.TorusGeometry(0.0288, 0.0019, 4, 20).translate(0, eye, 5.2522), 0x8b8c8e, 0.8),
     );
-    // Yan kamera pencereleri: kare çerçevede yuvarlak cam; sağdaki 17 cm geride
-    for (const [s, cz] of [[1, 4.72], [-1, 4.55]] as [number, number][]) {
+    // Yan kamera pencereleri: koyu kare çerçevede yuvarlak cam; sağdaki 17 cm geride, camı ortada, soldaki öne kayık
+    for (const [s, cf, cc, r, fc] of [[1, 4.735, 4.724, 0.041, 0x3e3c39], [-1, 4.5585, 4.5515, 0.045, 0x55504a]] as [number, number, number, number, number][]) {
       // Yandan bakınca dik kare: noktalar (z, y) düzleminde alınıp yüzeye indirilir
-      const line = (hz: number, hy: number, q: number, k: number, off: number) => Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2).map((a) => P(cz + k * hz * spow(Math.cos(a), q), 0.108 + k * hy * spow(Math.sin(a), q), off, s));
+      const line = (hz: number, hy: number, q: number, k: number, off: number) => Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2).map((a) => P((q < 1 ? cf : cc) + k * hz * spow(Math.cos(a), q), 0.107 + k * hy * spow(Math.sin(a), q), off, s));
       const patch = (hz: number, hy: number, q: number, off: number) => new HunMesh().grid([1, 0.72, 0.4, 0.001].map((k) => line(hz, hy, q, k, off)), () => v(s, 0, 0)).geo(1);
       out.push(
-        hunTint(patch(0.0535, 0.0645, 0.22, 0.0016), 0x5f5f5b, 0.45), hunTint(patch(0.0475, 0.0475, 1, 0.0032), 0x8a8683, 1.4),
-        hunTint(polyTube(line(0.0485, 0.0485, 1, 1, 0.0018).slice(0, 24), 0.0028, true), 0x3f3f3b, 0.6),
+        hunTint(patch(0.0625, 0.0615, 0.26, 0.0016), fc, 0.45), hunTint(patch(r, r, 1, 0.0032), 0x99938b, 1.4),
+        hunTint(polyTube(line(r + 0.001, r + 0.001, 1, 1, 0.0018).slice(0, 24), 0.0024, true), 0xa9a69c, 0.6),
       );
     }
   } else out.push(hunTint(new THREE.CircleGeometry(0.0278, 8).translate(0, eye, 5.2512), 0x17191c, 2.2));
@@ -27337,16 +27337,14 @@ function ginSmall(H: GinHull): Geo[] {
   );
   if (!D) return out;
 
-  // Karın kabartıları: burun takımının iki yanında alçak uzun kaportalar
-  const bump = (k: number, a: number): V3 => {
-    const z = 2.84 - 1.12 * k;
-    const a0 = H.angAt(z, -0.585);
-    const t = Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 0.55;
-    const h = 0.046 * t * Math.max(0, Math.cos(a * ORN_HALF)) ** 0.8;
-    const p = H.v(z, a0 + a * (0.116 * t + 0.004), h - 0.002);
-    return [p[0], p[1], p[2]];
-  };
-  both(cruGrid(14, 8, (i, j) => cruAt(bump, 0.002 + (0.996 * i) / 14, -1 + j / 4, [0.8, -0.6, 0], 2e-3, 2e-3)));
+  // Karın kaportaları: burun takımının iki yanında, küt önünde koyu camlı lamba, arkaya incelir. Satırlar [z, orta y, yarı en, kabarıklık]
+  const lampPod: [number, number, number, number][] = [
+    [2.846, -0.5555, 0.036, 0.074], [2.839, -0.554, 0.0385, 0.083], [2.82, -0.552, 0.0405, 0.09], [2.79, -0.5505, 0.042, 0.094], [2.667, -0.5515, 0.0425, 0.095], [2.5, -0.556, 0.042, 0.092], [2.36, -0.563, 0.039, 0.084],
+    [2.24, -0.572, 0.035, 0.07], [2.116, -0.583, 0.029, 0.053], [1.993, -0.592, 0.023, 0.036], [1.85, -0.598, 0.015, 0.018], [1.72, -0.602, 0.004, 0.002],
+  ];
+  const podRing = lampPod.map(([z, y, w, h]) => ornSteps(9, -1, 1).map((a) => P(z, y + w * a, h * Math.sqrt(Math.max(0, 1 - a * a)) - 0.001)));
+  both(new HunMesh().grid(podRing, () => v(1, -1, 0)).geo(1));
+  both(hunTint(new HunMesh().fan(podRing[0], v(0, 0, 1)).geo(), 0x39434f, 1.7), hunTint(polyTube(podRing[0], 0.0035), 0xb4b5b0, 0.5));
 
   // Burnun altı: bıçak anten, sağda L biçimli çubuk anten, küçük kutu
   const blade = (y: number, z0: number, z1: number, t: number) => [v(0, y, z0), v(t / 2, y, z0 - 0.014), v(t / 2, y, z1 + 0.012), v(0, y, z1), v(-t / 2, y, z1 + 0.012), v(-t / 2, y, z0 - 0.014), v(0, y, z0)];

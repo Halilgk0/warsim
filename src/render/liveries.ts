@@ -205,7 +205,7 @@ export const LIVERIES: Record<string, Livery> = {
   f104: metal(),
   f104g: metal(),
   // G.91 R/3: üstte dalgalı sarı zeytin ve bazalt gri, altta açık gri (Luftwaffe'nin 1960'lar boyası)
-  g91: { top: [0x57583f, 0x55585a], under: 0x9ea3a2, finish: 'matte', camo: 'wavy' },
+  g91: { top: [0x64614a, 0x6d6e67], under: 0xaeafa9, finish: 'matte', camo: 'wavy' },
   // F-100D: çıplak metal, kırmızı burun kuşağı (Düşük; çizgiler ve yazılar Blender boyasında)
   f100: metal({ nose: { color: 0xb02622, len: 0.65, low: true } }),
   // F8U-2: açık martı grisi üst, beyaz alt
