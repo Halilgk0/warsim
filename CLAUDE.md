@@ -793,6 +793,23 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       - Bot sırası (`commander.ts` `nextNationVehicle`): en iyi jetinden hızlı ve boş ağırlık başına itkisi en az %25 çok olan jet avcı sırayı atlar.
         Kural olmadan Alman botu iyi dalaş avcısına 116 bin yerine 176 bin puanda varıyordu; öteki ülkelerin sırası aynı kaldı.
       - Park eden uçakların birleşmesi (`parkedParts`): camlardan yalnız kimisinde `uv` varsa o atılır, yoksa parçalar birleşmiyor (Tu-14).
+    - Almanya'nın sonraki üçü (2026-12-29; kullanıcının görsellerinden, veri kaynakları `specs.ts` tanımlarının üstünde): F-104G (`f104g`), G.91 R/3
+      (`g91r3`), Doğu Alman MiG-19S (`mig19ddr`, model anahtarı `mig19`: Sovyet MiG-19S gelince aynısı). Almanya'ya MiG-21 yok (kullanıcı);
+      Gepard görsellerini bekliyor. Ansiklopedide gizliler (`ENCYCLOPEDIA_SECRET`).
+      - F-104G F-104A'nın `case`'ini paylaşır (`G` bayrağı: `STA_HULL_G`, geniş dümen, buz çözücülü burun borusu); motoru ve alevi aynı J79. Gövde
+        askısında füze yan yana iki ray. Boyası `ozel_f104g.py`.
+      - G.91 kendi askılarını taşır (`storeModels.ts` `Mount.own`, `models.ts` `OWN_PYLON`): yük takılınca ortak askı çizilmez. Boyası `ozel_g91.py`.
+      - MiG-19S `nin*` işlevlerinden: ana bacak eğik eksende 112° katlanır (`takimLC/RC`; 90° ile kanada girmiyor), kanopinin arka kaportası sırt
+        borusunun kesitine döner (`ninSpineSec`). İki RD-9B'nin alevi `nozzle.ts` `rd9`: ince, uzun, somon rengi. Boyası `ozel_mig19.py`: soluk satine
+        alüminyum; haddeleme izleri güçlü olunca burun ahşap damarı gibi duruyordu.
+      - Azami hızı belgelenen irtifada değil tropopozda tutturulan uçakta `vmaxAlt` 11.000 verilir (MiG-19S 10.000 m ile %1,7 hızlı çıkıyordu).
+      - Dalaşta MiG-19S güçlü (4'e 4, 6 koşu: F-100D'ye 17–1, MiG-15'e 20–0, F8U-2'ye 9–2, F-104G'ye 4–2): itkisi ağırlığına göre çok yüksek,
+        kanat yükü hafif. `clMax` 1,02 (kalkış ve iniş tutunması ayrı: `takeoffCl`, `flapCl`).
+      - Ses üstü jetin yer hedefine saldırısı: taarruza en çok 270 m/sn ile girer (`attack.ts` `RUN_IN`; azami hızının %92'siyle 4 G'lik dalış dönüşü
+        hedefin dibinde bitiyordu), pikede bombayı bırakma irtifasının 1,4 katında ve 45 m payla bırakır (`strike.ts` `fast`; zeminden kaçış
+        bombadan önce araya giriyordu). `jet_yer` 6 koşu, taarruz: MiG-19S %23 → %100, F-104G %85 → %100; pike: bombalar MiG-19S'te 219 → 47 m,
+        F-104G'de 491 → 44 m. Ses altı jetler ve pervaneliler aynı kaldı.
+      - Araştırma panosunda (3. aşama) halef, yeri boşsa öncülünün satırında durur (`research.ts` `own`): çizgisi başka kartın ardından geçmesin.
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).
