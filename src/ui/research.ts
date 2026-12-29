@@ -234,14 +234,19 @@ function layoutTimeline(stage: ResearchStage): { placed: Placed[]; lanes: { line
     let rows = 0;
     for (const group of groups) {
       const rowsEnd: number[] = [];
+      const rowOf = new Map<string, number>();
       for (const e of group) {
         const x = xOf.get(e.t.id)!;
-        let row = rowsEnd.findIndex((end) => end <= x);
+        // Ses üstü aşamada halef, yeri boşsa öncülünün satırında durur: çizgisi araya giren kartın arkasından geçip başka uçağa
+        // bağlıymış gibi görünmesin (F-104G'nin CL-13 çizgisi MiG-19S'in ardından geçiyordu, 2026-12-29)
+        const own = stage === 3 ? reqsOf(e.t).map((q) => rowOf.get(q)).find((q) => q !== undefined && rowsEnd[q] <= x) : undefined;
+        let row = own ?? rowsEnd.findIndex((end) => end <= x);
         if (row < 0) {
           row = rowsEnd.length;
           rowsEnd.push(0);
         }
         rowsEnd[row] = x + CW + 8;
+        rowOf.set(e.t.id, row);
         placed.push({ t: e.t, sp: e.sp, x, y: y + 8 + (rows + row) * (CH + 8) });
       }
       rows += rowsEnd.length;

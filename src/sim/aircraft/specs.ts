@@ -1019,7 +1019,8 @@ const DEFS: AircraftDef[] = [
     roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.036, radar: 'srd3',
     guns: [gun('nr30', 1, 55, 'nose'), gun('nr30', 2, 73, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
-    buildTime: 310, cruiseAlt: 10500, cd0: 0.0148, vmaxKmh: 1452, vmaxAlt: 10000,
+    // Belgede 1.452 km/sa 10.000 m'de; oyundaki uçağın en hızlı olduğu irtifa tropopoz (11 km), azami hız orada tutturulur
+    buildTime: 310, cruiseAlt: 10500, cd0: 0.0148, vmaxKmh: 1452, vmaxAlt: 11000,
   },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
@@ -2747,7 +2748,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65], f104g: [15240, 0.65],
-  f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.7],
+  f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {
