@@ -86,6 +86,10 @@ interface FlameLook {
   core: number;
   /** Kenar, gövde, akkor öz, kuyruk, elmas. */
   colors: readonly [Rgb, Rgb, Rgb, Rgb, Rgb];
+  /** Düzgün ışıyan, kenarı keskin gaz sütunu (plazma): iç tüplerin açıklığı dar, türbülansı az jet. */
+  plasma?: boolean;
+  /** Alevin lülenin içine vurduğu ışık: zayıfken ve en güçlüyken (yoksa turuncudan sarıya). */
+  hot?: readonly [Rgb, Rgb];
 }
 
 /**
@@ -95,8 +99,8 @@ interface FlameLook {
  *   gündüz soluk turuncu ince bir perde.
  * - F-8 (uçak gemisinden kalkış): ağızda krem, sonra somon pembesi ve mora çalan kuyruk; kenarları iki parlak çizgi, çizgi çizgi.
  * - F-104 (J79, gece kalkışları): ağızda sarı-beyaz, sonra somon rengi alevde eşit aralı 8–10 parlak elmas, ucu koyu kızıl.
- * - MiG-19 (iki RD-9B, kullanıcının gece görselleri): ağızda krem-şeftali disk, sonra ince uzun, kenarı yırtık somon pembesi iki ayrı alev;
- *   elması seçilmez, ucu morumsu söner.
+ * - MiG-19 (iki RD-9B, kullanıcının gece görselleri): ağızda krem-şeftali kubbe, sonra eni neredeyse değişmeyen, içi düz, kenarı ince ve
+ *   parlak iki ayrı pembe sütun; ucu morumsu söner. Dumanlı alev değil, ışıyan gaz (2026-12-29; kullanıcı: "plazma gibi durmuyor").
  */
 const LOOKS: Record<RingKind, FlameLook> = {
   j57a: {
@@ -112,8 +116,9 @@ const LOOKS: Record<RingKind, FlameLook> = {
     colors: [[0.9, 0.1, 0.045], [1, 0.25, 0.12], [1.45, 0.92, 0.36], [0.5, 0.05, 0.05], [1, 0.52, 0.36]],
   },
   rd9: {
-    len: 13.5, dusk: 0.4, cell: 1, gem: 0.05, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.42,
-    colors: [[0.92, 0.14, 0.06], [1.02, 0.3, 0.17], [1.45, 0.94, 0.5], [0.78, 0.17, 0.15], [1, 0.6, 0.45]],
+    len: 10.4, dusk: 0.12, cell: 1.15, gem: 0.05, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.42,
+    colors: [[1.35, 0.44, 0.15], [0.84, 0.225, 0.215], [1.45, 0.82, 0.52], [0.56, 0.12, 0.16], [0.5, 0.16, 0.34]],
+    plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
   },
 };
 
@@ -551,6 +556,8 @@ export function staticNozzle(d: NozzleDef, detail: number): { pos: number[]; nor
 // ---------------------------------------------------------------- lülenin malzemesi
 
 interface MetalU {
+  /** Alevin lülenin içine vurduğu ışık: zayıfken, güçlüyken. */
+  uHot: THREE.IUniform<THREE.Vector3[]>;
   /** x açıklık, y alevin içerideki ışığı, z yaprakların ısı parlaması, w türbinin kuru güçteki soluk ışığı. */
   uN: THREE.IUniform<THREE.Vector4>;
   uPhi: THREE.IUniform<THREE.Vector2>;
@@ -593,6 +600,7 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
         ${ATMO_PARS}
         uniform vec4 uN;
         uniform float uTime;
+        uniform vec3 uHot[ 2 ];
         varying vec4 vNz;
         varying vec3 vLoc;`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
@@ -620,9 +628,9 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
         // Yerin yansıması ufkun rengiyle söner (gece sabit renk, alttaki yaprakları sarı parlatıyordu)
         vec3 nEnv = mix( atmoSky( normalize( vec3( nR.x, abs( nR.y ) + 0.05, nR.z ) ) ), atmoSky( normalize( vec3( nR.x, 0.06, nR.z ) ) ) * vec3( 0.19, 0.18, 0.135 ), smoothstep( 0.05, -0.35, nR.y ) );
         outgoingLight = mix( outgoingLight, diffuseColor.rgb * nEnv * 2.1, vNz.w * 0.62 );
-        // Alevin içerideki ışığı: derinde sarı-beyaz, ağza doğru turuncu; ince titreme
+        // Alevin içerideki ışığı: derinde sarı-beyaz, ağza doğru turuncu (plazmada krem ve pembe); ince titreme
         float nG = uN.y * vNz.z * ( 0.92 + 0.08 * sin( uTime * 71.0 + vLoc.z * 9.0 ) );
-        vec3 nHot = mix( vec3( 1.0, 0.17, 0.018 ), vec3( 1.25, 0.7, 0.2 ), clamp( nG * 0.5 - 0.1, 0.0, 1.0 ) );
+        vec3 nHot = mix( uHot[ 0 ], uHot[ 1 ], clamp( nG * 0.5 - 0.1, 0.0, 1.0 ) );
         outgoingLight += nHot * nG * ( 1.0 - 0.6 * hole ) * ( 0.7 + 0.5 * clamp( vLoc.z, 0.0, 1.0 ) );
         // Uzun yakışta kızaran yapraklar; kuru güçte türbinin soluk kızıllığı
         outgoingLight += vec3( 0.5, 0.09, 0.012 ) * uN.z * smoothstep( 0.25, 1.0, vNz.y ) * step( -9.0, vNz.x );
@@ -636,8 +644,8 @@ function metalMaterial(u: MetalU): THREE.MeshPhongMaterial {
 // ---------------------------------------------------------------- alev
 
 let noise: THREE.Data3DTexture | null = null;
-/** Döşenebilen 32³ gürültü: kırmızıda iri, yeşilde ince lekeler (türbülans). */
-function noiseTexture(): THREE.Data3DTexture {
+/** Döşenebilen 32³ gürültü: kırmızıda iri, yeşilde ince lekeler (türbülans; dış yüklerin boyasındaki kir ve ton farkı da bunu okur). */
+export function noiseTexture(): THREE.Data3DTexture {
   if (noise) return noise;
   const N = 32;
   let seed = 4177;
@@ -687,6 +695,8 @@ interface FlameU {
   uSteps: THREE.IUniform<number>;
   uSeed: THREE.IUniform<number>;
   uCamL: THREE.IUniform<THREE.Vector3>;
+  /** 1: plazma sütunu (FlameLook.plasma). */
+  uPl: THREE.IUniform<number>;
   /** Tipin görünüşü: elmasın parlaklığı, hücre başına sönmesi, boru payı, çizgi payı; akkor özün boyu ve elmasın eni; beş renk (FlameLook). */
   uLk: THREE.IUniform<THREE.Vector4>;
   uCore: THREE.IUniform<THREE.Vector2>;
@@ -709,6 +719,7 @@ const FLAME_GLSL = /* glsl */ `
   uniform vec3 uCamL;
   uniform vec4 uLk;
   uniform vec2 uCore;
+  uniform float uPl;
   uniform vec3 uFc[ 5 ];
   varying vec3 vP;
   /*
@@ -730,7 +741,7 @@ const FLAME_GLSL = /* glsl */ `
         return vec4( vec3( 1.0, 0.4, 0.08 ), w * 0.2 );
       #else
         // Karanlıkta ağız akkor bir disk; gündüz alev tutucu seçilir
-        return vec4( mix( vec3( 1.0, 0.4, 0.08 ), uFc[ 2 ], 0.75 * uB.w ), w * ( 0.2 + 0.7 * uB.w ) );
+        return vec4( mix( vec3( 1.0, 0.4, 0.08 ), uFc[ 2 ], max( uPl, 0.75 * uB.w ) ), w * ( 0.2 + 0.7 * uB.w + 0.25 * uPl * ( 1.0 - uB.w ) ) );
       #endif
     }
     float u = s / uA.y;
@@ -762,6 +773,33 @@ const FLAME_GLSL = /* glsl */ `
       add += vec3( 1.0, 0.5, 0.18 ) * exp( - max( 0.0, e - 0.6 ) * 3.0 ) * smoothstep( 1.0, 0.4, u ) * ( 0.05 + 0.12 * uB.w ) + vec3( 1.2, 0.85, 0.45 ) * core * 0.5;
       return vec4( rc * ( 1.0 + 0.7 * n2 ), bd * mix( 3.4, 1.1, u ) );
     #else
+    if ( uPl > 0.5 ) {
+      // Plazma sütunu: içi düz ve saydam, kenarı ince parlak bir kabuk, ağızda akkor kubbe. Türbülans yalnız kenarı dalgalandırır ve ucu yırtar
+      float wav = n.x * 0.6 + n2 * 0.8;
+      float taper = mix( 1.0, 0.6, smoothstep( 0.05, 1.0, u ) );
+      float Rc = Re * taper * ( 1.0 + 0.05 * sin( 3.14159 * f ) * exp( - ci * 0.2 ) );
+      float e = rho / Rc + wav * mix( 0.07, 0.44, u );
+      float tail = 1.0 - smoothstep( 0.42, 1.0, u + n.x * 0.3 * u );
+      float fill = smoothstep( 1.0, 0.84, e );
+      float skin = smoothstep( 1.02, 0.95, e ) * smoothstep( 0.76, 0.93, e );
+      // Akış boyunca çok ince iplikler
+      float fil = texture( uNoise, vec3( p.xy * 0.42 + uSeed, s * 0.022 - uA.w * 2.0 ) ).g - 0.5;
+      // Ağızdaki kubbe (şok diski): dışbükey, kenarı parlak bir yay
+      float dl = length( vec2( rho / ( Re * 1.02 ), s / ( Re * 1.35 ) ) );
+      float dome = smoothstep( 1.0, 0.72, dl );
+      float arc = exp( - pow( ( dl - 0.97 ) / 0.07, 2.0 ) ) * smoothstep( 1.05, 0.7, rho / Re );
+      float cool = exp( - s * 0.62 );
+      vec3 col = mix( uFc[ 1 ], uFc[ 3 ], smoothstep( 0.25, 0.9, u ) );
+      col = mix( col, mix( uFc[ 0 ], uFc[ 3 ] * 1.5, smoothstep( 0.3, 0.95, u ) ), skin );
+      col = mix( col, uFc[ 2 ], max( dome, 0.5 * cool ) );
+      col *= ( 1.0 + 0.55 * fil ) * mix( 1.0, 0.54 + 0.2 * skin, uB.w );
+      // Kılıfın eflatun parıltısı, kubbenin yayı ve hücrelerin eksendeki hafif aydınlığı örtmeden eklenir
+      float cellLit = exp( - pow( ( f - 0.5 ) / 0.22, 2.0 ) ) * smoothstep( 0.75, 0.1, rho / Rc ) * exp( - ci * 0.17 ) * smoothstep( 0.03, 0.12, u );
+      add += uFc[ 4 ] * ( 0.5 * skin * ( 0.35 + 0.65 * exp( - s * 0.22 ) ) + 0.12 * exp( - max( 0.0, e - 0.9 ) * 6.0 ) * step( 0.9, e ) ) * tail * mix( 0.1, 0.035, uB.w );
+      add += uFc[ 2 ] * arc * mix( 0.1, 0.24, uB.w );
+      add += ( uFc[ 1 ] + vec3( 0.12, 0.1, 0.12 ) ) * cellLit * tail * mix( 0.03, 0.006, uB.w );
+      return vec4( col, ( fill * 0.62 + skin * 0.8 + dome * 0.9 ) * tail * mix( 1.15, 0.85, u ) * mix( 0.72, 1.6, uB.w ) );
+    }
     float env = Rj * ( 1.0 + 0.12 * smoothstep( 0.0, 0.3, u ) ) * pow( 1.0 - u, 0.32 );
     float e = rho / max( env, 0.02 );
     float en = e + ( n.x * 0.9 + n2 * 0.55 ) * mix( 0.1, 0.62, u );
@@ -811,7 +849,7 @@ const FLAME_GLSL = /* glsl */ `
     // Gündüz ince, kızıl bir perde (arkası görünür; ağızda ~%50, kuyrukta ~%10 örter), gece ışıyan alev. Gece daha çok örter: karlı
     // gecenin mavisi alevin rengine karışıp turuncuyu pembe-beyaza çeviriyordu
     #define FL_E mix( 0.42, 0.95, uB.w )
-    #define FL_O mix( 0.38, 0.62, uB.w )
+    #define FL_O mix( 0.38, 0.62 + 0.4 * uPl, uB.w )
   #endif
   vec4 flameMarch() {
     vec3 ro = vP;
@@ -960,7 +998,7 @@ export class FlameJet {
     const u: FlameU = {
       uNoise: { value: noiseTexture() }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uV: { value: new THREE.Vector2(1, 1) }, uSteps: { value: 24 },
       uSeed: { value: seed }, uCamL: { value: new THREE.Vector3() },
-      uLk: { value: new THREE.Vector4(lk.gem, lk.damp, lk.tube, lk.streak) }, uCore: { value: new THREE.Vector2(lk.core, lk.gemW) }, uFc: { value: lk.colors.map((c) => new THREE.Vector3(...c)) },
+      uLk: { value: new THREE.Vector4(lk.gem, lk.damp, lk.tube, lk.streak) }, uCore: { value: new THREE.Vector2(lk.core, lk.gemW) }, uPl: { value: !rocket && lk.plasma ? 1 : 0 }, uFc: { value: lk.colors.map((c) => new THREE.Vector3(...c)) },
     };
     this.u = u;
     const key = rocket ? 'rocketFlame' : 'jetFlame';
@@ -1009,9 +1047,12 @@ export class FlameJet {
   }
 }
 
+/** Lülenin içindeki ışığın iki rengi; tipin kendi rengi yoksa turuncudan sarıya. */
+const hotOf = (hot: FlameLook['hot']): THREE.IUniform<THREE.Vector3[]> => ({ value: (hot ?? ([[1, 0.17, 0.018], [1.25, 0.7, 0.2]] as const)).map((c) => new THREE.Vector3(...c)) });
+
 /** Önceden derlenecekler (gameRenderer.ts prepareJets): görünmeyen bir lüle, art yakıcı alevi ve füze motorunun alevi. */
 export function warmFlames(): THREE.Object3D[] {
-  const u: MetalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2() }, uTime: { value: 0 } };
+  const u: MetalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2() }, uTime: { value: 0 }, uHot: hotOf(undefined) };
   return [warmMesh(metalMaterial(u), 'tek'), new FlameJet(1, 0, LOOKS.j57a).mesh, new FlameJet(1, 0, 'rocket').mesh];
 }
 
@@ -1031,7 +1072,8 @@ export class NozzleRig {
   constructor(defs: readonly NozzleDef[], detail: number) {
     const ab = defs.find((d) => !plain(d.kind));
     const phi = ab && !plain(ab.kind) ? petalAngles(ab.kind) : [0, 0];
-    this.metalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2(phi[0], phi[1]) }, uTime: { value: 0 } };
+    const hot = ab && !plain(ab.kind) ? LOOKS[ab.kind].hot : undefined;
+    this.metalU = { uN: { value: new THREE.Vector4() }, uPhi: { value: new THREE.Vector2(phi[0], phi[1]) }, uTime: { value: 0 }, uHot: hotOf(hot) };
     const mat = metalMaterial(this.metalU);
     defs.forEach((def, i) => {
       const metal = new THREE.Mesh(liveGeo(def.kind, def.r, detail), mat);

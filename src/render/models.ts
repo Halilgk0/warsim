@@ -14,7 +14,7 @@ import { NozzleRig, staticNozzle } from './nozzle';
 import { FALLBACK_LIVERY, LIVERIES, MODEL_NATION, PAINT_LIVERIES, nationOf, type MarkSpot, type Nation } from './liveries';
 import { skinMaterial, type SkinInfo } from './skin';
 import { LAMP, LampSet } from './lamps';
-import { missileGeometry, missileRackGeometry, pylonSpan, slipperTank, storeGeometry, type Mount, type StoreColors } from './storeModels';
+import { missileGeometry, missileRackGeometry, pylonSpan, slipperTank, storeGeometry, storeMaterial, type Mount, type StoreColors } from './storeModels';
 import type { TexDone, TexJob } from './texWorker';
 
 type V3 = [number, number, number];
@@ -30162,6 +30162,8 @@ function detailMaterial(detail: number): THREE.Material {
   return m;
 }
 const DETAIL_MAT = [detailMaterial(0), detailMaterial(1)];
+/** Dış yüklerin malzemesi (bomba, tank, gondol, askı): Düşükte küçük parçalarınki, Orta ve Yüksekte boyanın ince işi de çizilir. */
+const STORE_MAT = [DETAIL_MAT[0], storeMaterial()];
 
 /** Ayrıntı ağındaki görünüşler: koyu metal (ayrıntı düzeyine göre ton), pilot, seyir lambaları. */
 const LOOK = {
@@ -31133,9 +31135,8 @@ const parkedCache = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Mate
  * (warm.ts).
  */
 export function aircraftMaterials(detail: number): { shared: THREE.Material[]; disc: THREE.Material } {
-  // Dış yükler (bomba, roket, tank) küçük parçaların malzemesiyle örnekli çizilir (ikisi de burada): roketli Il-2 ilk kalkınca
-  // derlenip oyunu ~60 ms donduruyordu
-  return { shared: [GLASS[detail], DETAIL_MAT[detail], DARK[detail], ...skinWarmMaterials(detail)], disc: discMaterial(3) };
+  // Dış yükler (bomba, roket, tank) örnekli çizilir (malzemeleri de burada): roketli Il-2 ilk kalkınca derlenip oyunu ~60 ms donduruyordu
+  return { shared: [GLASS[detail], DETAIL_MAT[detail], ...(detail ? [STORE_MAT[1]] : []), DARK[detail], ...skinWarmMaterials(detail)], disc: discMaterial(3) };
 }
 
 /**
@@ -31193,11 +31194,14 @@ export function parkedParts(kind: string, detail: number, level = 0): { geo: THR
 
 // ---------------------------------------------------------------- dış yükler
 
+/** Alt rengi Blender dokusunda koddakinden farklı uçaklar: tank ve askı dokunun rengiyle boyanır. */
+const STORE_UNDER: Record<string, number> = { mig19ddr: 0xb0afab };
+
 /** Yükün ülkesi ve renkleri: bomba boyası ülkeden; askı, tank ve gondol uçağın alt renginde (ABD tankları çıplak metal). */
 function storeColors(kind: string, spec: AircraftSpec): { nation: Nation | null; col: StoreColors } {
   const liv = LIVERIES[kind] ?? FALLBACK_LIVERY;
   const nation = MODEL_NATION[kind] ?? nationOf(spec.origin);
-  const under = new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
+  const under = STORE_UNDER[kind] ?? new THREE.Color(liv.under).multiplyScalar(liv.tone ?? 1).getHex();
   return { nation, col: { under, metalTanks: nation === 'us' || nation === 'us42' || nation === 'us47' || nation === 'us47n' || nation === 'brd' || nation === 'brd2' || nation === 'brd3' } };
 }
 
@@ -31321,7 +31325,7 @@ function missileMesh(
     }
     return g;
   };
-  const rm = new THREE.InstancedMesh(rack(detail ? 1 : 0), mat, 1);
+  const rm = new THREE.InstancedMesh(rack(detail ? 1 : 0), STORE_MAT[detail ? 1 : 0], 1);
   rm.userData.lod = rack(2);
   rm.userData.rack = true;
   rm.setMatrixAt(0, new THREE.Matrix4());
@@ -31333,14 +31337,14 @@ function missileMesh(
 /**
  * Uçağın askılarındaki mühimmat (storeModels.ts): askı (yuva) başına örnekli ağ; count kalan adede eşitlenir (gameRenderer).
  * Askısı (pilon, ray, ayak) ayrı örnekli ağ ve yükün çocuğu: yük atılınca askı yerinde kalır. Uzak görünüşleri userData.lod'da
- * (attachStores seyrek kopyaya geçişe kaydeder). Malzeme küçük parçalarınki (köşe renkli): ayrıca derlenmez.
+ * (attachStores seyrek kopyaya geçişe kaydeder). Malzeme STORE_MAT (füzelerde küçük parçalarınki).
  */
 export function buildStoreMeshes(
   kind: string, spec: AircraftSpec, slots: { hp: string; store: StoreDef; n0: number; side?: 1 | -1 }[], detail = 1,
 ): (THREE.InstancedMesh | null)[] {
   const c = cached(kind, detail);
   const { nation, col } = storeColors(kind, spec);
-  const mat = DETAIL_MAT[detail ? 1 : 0];
+  const mat = STORE_MAT[detail ? 1 : 0];
   const m = new THREE.Matrix4();
   const place = (mesh: THREE.InstancedMesh, pos: THREE.Vector3[]) => {
     pos.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
@@ -31353,7 +31357,7 @@ export function buildStoreMeshes(
     if (h.kind === 'tip' && c.joints.some((j) => j.name === 'ucTank')) return null;
     const st = slot.store;
     if (st.kind === 'missile') {
-      const fm = missileMesh(c, kind, spec, h, slot, col, mat, detail);
+      const fm = missileMesh(c, kind, spec, h, slot, col, DETAIL_MAT[detail ? 1 : 0], detail);
       fm.userData.mount = h.kind;
       return fm;
     }
@@ -31371,6 +31375,9 @@ export function buildStoreMeshes(
       // F-104'ün uzun ince tankları: 170 galon uçta, 195 galon kanat altında
       if (st.id === 'tip500') [len, rad] = [5.2, 0.26];
       if (st.id === 'tank575') [len, rad] = [5.35, 0.275];
+      // MiG-19'un 760 litresi, F-100 ve F-84F'nin 275 galonu: uzun ince
+      if (st.id === 'tank890') [len, rad] = h.kind === 'center' ? [4.3, 0.355] : [4.85, 0.335];
+      if (st.id === 'tank590') [len, rad] = [4.2, 0.3];
     } else if (st.kind === 'rocket') {
       len = 0.85 + st.mass / 70;
       rad = 0.07 + st.mass / 900;

@@ -10,12 +10,18 @@
 //  - Roket gerçek ölçüsünde (RS-82, RP-3, HVAR): harp başlığı, motor borusu, lüle, dört kanatçık; rayı ülkesine göre (RS-82
 //    ve RP-3 uzun ray, HVAR sıfır boylu iki ayak).
 //  - Askı (pilon) profilli, altında kilit ve yalpa destekleri; yük atılınca askı yerinde kalır (ayrı örnekli ağ).
+//  - Yakın görünüşte (2026-12-29; kullanıcı: "detaylı uçağın altında o kadar iyi durmuyorlar") boyalı yüzeyin ince işi gölgelendiricide
+//    (storeMaterial): ton farkı, akıntı ve kir, soyulan boya; bombada kaynak dikişi, tankta perçin sırası, askıda gömme vida. Köşe
+//    Look.k ile türünü, sd ile en yakın dikişe uzaklığını taşır. Şablon yazılar ortak küçük bir dokudan (stencilTexture).
 // Ayrıntı: 1 yakın (Orta, Yüksek), 0 Düşük kalite, 2 uzak (uçak seyrek kopyaya geçince; birkaç düzine üçgen).
 
 import * as THREE from 'three';
 import type { HardpointKind, StoreDef } from '../sim/aircraft/stores';
+import { ATMO_PARS, linkAtmosphere } from './atmosphere';
+import { noiseTexture } from './nozzle';
 
-export interface Look { color: number; shine: number }
+/** k: boyalı yüzeyin ince işi (yalnız yakın görünüşte): 1 çelik gövde (kaynak dikişi), 2 sac (perçin), 3 askı (gömme vida), 4 şablon yazı. */
+export interface Look { color: number; shine: number; k?: 1 | 2 | 3 | 4 }
 type Prof = [number, number][];
 
 const _e1 = new THREE.Vector3();
@@ -29,11 +35,19 @@ class Tris {
   private readonly n: number[] = [];
   private readonly c: number[] = [];
   private readonly k: number[] = [];
+  /** Yakın görünüşte: en yakın dikişe uzaklık (z, m) ve yükseklik; yazıda doku koordinatı. */
+  private readonly s: number[] = [];
+  /** Çevre dikişlerinin z'leri (yüzeyin türü 1–3 olan üçgenler en yakınını taşır). */
+  seams: number[] = [];
+  /** Sıradaki üçgenlerin doku koordinatı (şablon yazı). */
+  uv: [number, number][] | null = null;
   private readonly col = new THREE.Color();
   private m: THREE.Matrix4 | null = null;
   private readonly nm = new THREE.Matrix3();
   private readonly v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   private readonly w = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+  constructor(private readonly fine = false) {}
 
   place(m: THREE.Matrix4 | null): void {
     this.m = m;
@@ -55,13 +69,22 @@ class Tris {
     const flip = _fn.dot(_av.copy(n0).add(n1).add(n2)) < 0;
     const order = flip ? [0, 2, 1] : [0, 1, 2];
     this.col.setHex(look.color);
+    const kind = this.fine ? (look.k ?? 0) : 0;
+    let zs = 1e3;
+    if (kind > 0 && kind < 4) {
+      const zc = (p0.z + p1.z + p2.z) / 3;
+      for (const z of this.seams) if (Math.abs(z - zc) < Math.abs(zs - zc)) zs = z;
+    }
     for (const i of order) {
       const p = this.v[i];
       const n = this.w[i];
       this.p.push(p.x, p.y, p.z);
       this.n.push(n.x, n.y, n.z);
       this.c.push(this.col.r, this.col.g, this.col.b);
-      this.k.push(0, look.shine);
+      this.k.push(kind, look.shine);
+      if (!this.fine) continue;
+      if (kind === 4 && this.uv) this.s.push(...this.uv[i]);
+      else this.s.push(p.z - zs, p.y);
     }
   }
 
@@ -71,12 +94,162 @@ class Tris {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('dk', new THREE.Float32BufferAttribute(this.k, 2));
+    if (this.fine) g.setAttribute('sd', new THREE.Float32BufferAttribute(this.s, 2));
     g.computeBoundingSphere();
     return g;
   }
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+// ---------------------------------------------------------------- yakın görünüşün malzemesi
+
+const STEN = 512;
+const STEN_ROW = 24;
+let stenCv: CanvasRenderingContext2D | null = null;
+let stenTex: THREE.CanvasTexture | null = null;
+const stenRows = new Map<string, { row: number; w: number } | null>();
+
+/** Bütün yüklerin şablon yazıları tek dokuda, satır başına bir yazı (saydam zeminde beyaz). */
+function stencilTexture(): THREE.Texture {
+  if (stenTex) return stenTex;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = STEN;
+  stenCv = cv.getContext('2d')!;
+  stenTex = new THREE.CanvasTexture(cv);
+  stenTex.anisotropy = 4;
+  return stenTex;
+}
+
+function stencilRow(text: string): { row: number; w: number } | null {
+  const have = stenRows.get(text);
+  if (have !== undefined) return have;
+  if (typeof document === 'undefined' || stenRows.size >= Math.floor(STEN / STEN_ROW)) return null;
+  stencilTexture();
+  const g = stenCv!;
+  const row = stenRows.size;
+  g.font = '700 20px "Arial Narrow", "Roboto Condensed", Arial, sans-serif';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  const w = Math.min(STEN - 6, Math.ceil(g.measureText(text).width));
+  g.fillText(text, 3, row * STEN_ROW + STEN_ROW / 2 + 1, STEN - 6);
+  stenTex!.needsUpdate = true;
+  const out = { row, w: w + 6 };
+  stenRows.set(text, out);
+  return out;
+}
+
+/** Gövdenin yanına (sg: +1 sol, −1 sağ) sarılan bir satır yazı: zc ortası, y ekseninden kayma, h harf yüksekliği (wMax'a sığacak kadar küçülür); at(z): o z'de kesitin yarı eni ve yarı yüksekliği. */
+function stencil(t: Tris, text: string, sg: 1 | -1, zc: number, dy: number, hMax: number, color: number, at: (z: number) => [number, number], cy = 0, wMax = Infinity): void {
+  const c = stencilRow(text);
+  if (!c) return;
+  const h = Math.min(hMax, (wMax * STEN_ROW) / c.w);
+  const w = (c.w / STEN_ROW) * h;
+  const look: Look = { color, shine: 0.3, k: 4 };
+  const NZ = 5;
+  const NA = 2;
+  const P = (i: number, j: number) => {
+    // Bakana göre soldan sağa: sol yanda önden arkaya, sağ yanda arkadan öne
+    const z = zc + sg * (0.5 - i / NZ) * w;
+    const [a, b] = at(z);
+    const y = dy + (0.5 - j / NA) * h;
+    const s = Math.min(0.98, Math.max(-0.98, y / b));
+    const x = a * Math.sqrt(1 - s * s);
+    const n = V((sg * x) / (a * a), y / (b * b), 0).normalize();
+    return { p: V(sg * x, cy + y, z).addScaledVector(n, 0.0016), n, uv: [(i / NZ) * (c.w / STEN), 1 - (c.row * STEN_ROW + (j / NA) * STEN_ROW) / STEN] as [number, number] };
+  };
+  for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) {
+    const a = P(i, j);
+    const b = P(i + 1, j);
+    const d = P(i, j + 1);
+    const e = P(i + 1, j + 1);
+    t.uv = [a.uv, d.uv, e.uv];
+    t.tri(a.p, d.p, e.p, a.n, d.n, e.n, look);
+    t.uv = [a.uv, e.uv, b.uv];
+    t.tri(a.p, e.p, b.p, a.n, e.n, b.n, look);
+  }
+  t.uv = null;
+}
+
+/**
+ * Dış yüklerin yakın görünüşü (Orta, Yüksek): küçük parçaların malzemesi (models.ts detailMaterial) ve boyalı yüzeyin ince işi. Uzak görünüşte ve
+ * küçük parçalarda (dk.x 0) o malzemeyle aynıdır.
+ */
+export function storeMaterial(): THREE.Material {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a3a, shininess: 36, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    linkAtmosphere(shader);
+    shader.uniforms.uNoise = { value: noiseTexture() };
+    shader.uniforms.uSten = { value: stencilTexture() };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 dk;\nattribute vec2 sd;\nvarying vec2 vDk;\nvarying vec2 vSd;\nvarying vec3 vPs;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDk = dk;\nvSd = sd;\nvPs = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        ${ATMO_PARS}
+        uniform highp sampler3D uNoise;
+        uniform sampler2D uSten;
+        varying vec2 vDk;
+        varying vec2 vSd;
+        varying vec3 vPs;
+        // Bir sıra yuvarlak baş (perçin, vida): u sıra boyunca, v sıradan uzaklık (m); aralık ve yarıçap. Uzakta söner
+        float headRow( float u, float v, float gap, float r ) {
+          float s = u / gap;
+          float on = 1.0 - smoothstep( 0.22, 0.6, fwidth( s ) );
+          float d = length( vec2( ( fract( s ) - 0.5 ) * gap, v ) );
+          return on * ( ( 1.0 - smoothstep( r, r * 1.5, d ) ) * 0.24 - 0.3 * ( 1.0 - smoothstep( r * 0.2, r * 0.62, length( vec2( ( fract( s ) - 0.5 ) * gap, v - r * 0.3 ) ) ) ) );
+        }`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        float sk = floor( vDk.x + 0.5 );
+        float skSpec = 1.0;
+        if ( sk > 3.5 ) {
+          if ( texture2D( uSten, vSd ).a < 0.4 ) discard;
+        } else if ( sk > 0.5 ) {
+          vec2 nA = texture( uNoise, vPs * vec3( 0.9, 0.9, 0.5 ) ).rg - 0.5;
+          vec2 nB = texture( uNoise, vPs * 4.3 + 0.37 ).rg - 0.5;
+          float ang = atan( vPs.x, vPs.y );
+          // Boyanın ton farkı, akış boyunca uzanan ince izler, altta toz ve yağ
+          float run = texture( uNoise, vec3( ang * 0.31831, vPs.z * 0.17, 0.2 ) ).g - 0.5;
+          vec3 c = diffuseColor.rgb * ( 1.0 + 0.2 * nA.r + 0.13 * nB.g + 0.16 * run );
+          c *= 1.0 - 0.16 * smoothstep( 0.1, -1.0, vPs.y / max( length( vPs.xy ), 0.02 ) ) * ( 0.7 + nA.g );
+          float d = abs( vSd.x );
+          float fw = fwidth( vSd.x );
+          float thinl = min( 1.0, 0.0035 / max( fw, 1e-5 ) );
+          if ( sk < 1.5 ) {
+            // Çelik gövde: halka kaynak dikişi, dibinde kir, yer yer soyulup çeliği gösteren boya
+            float bead = 1.0 - smoothstep( 0.0045, 0.007, d );
+            c *= 1.0 + bead * thinl * 0.12 * sin( ang * length( vPs.xy ) * 620.0 ) * ( 1.0 - smoothstep( 0.6, 1.6, fw * 620.0 ) );
+            c *= 1.0 - 0.3 * thinl * ( 1.0 - smoothstep( 0.0, 0.0025 + fw, abs( d - 0.0075 ) ) );
+            c *= 1.0 - 0.2 * exp( - d * 26.0 ) * ( 0.75 + nB.r );
+            vec2 nC = texture( uNoise, vPs * 11.0 + 0.61 ).rg - 0.5;
+            float chip = smoothstep( 0.455, 0.49, nC.r * 0.72 + nC.g * 0.38 + nA.g * 0.34 );
+            c = mix( c, vec3( 0.17, 0.155, 0.135 ), chip * 0.7 );
+            skSpec += chip;
+          } else {
+            // Sac: ek yeri, iki yanında baş sıraları, ekten geriye akan kir
+            c *= 1.0 - 0.5 * thinl * ( 1.0 - smoothstep( 0.0008, 0.0017 + fw, d ) );
+            c *= 1.0 - 0.17 * exp( - d * 24.0 ) * ( 0.75 + nB.r ) - 0.14 * step( vSd.x, 0.0 ) * exp( vSd.x * 7.0 ) * smoothstep( 0.0, 0.3, run + nB.r * 0.5 );
+            if ( d < 0.03 ) c *= 1.0 - ( sk < 2.5 ? headRow( ang * length( vPs.xy ), d - 0.012, 0.026, 0.003 ) : headRow( vSd.y, d - 0.014, 0.045, 0.0036 ) );
+          }
+          diffuseColor.rgb = c;
+          skSpec *= 1.0 + 0.7 * nB.r - 0.5 * nA.g;
+        }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vDk.y * skSpec;')
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        // Çıplak metal tank göğü ve ufkun altındaki yeri yansıtır (yanındaki kaplama gibi)
+        if ( sk > 1.5 && sk < 2.5 && vDk.y > 1.2 ) {
+          vec3 tN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+          vec3 tV = normalize( ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz );
+          vec3 tR = reflect( tV, tN );
+          vec3 env = mix( atmoSky( normalize( vec3( tR.x, abs( tR.y ) + 0.05, tR.z ) ) ), atmoSky( normalize( vec3( tR.x, 0.06, tR.z ) ) ) * vec3( 0.34, 0.32, 0.27 ), smoothstep( 0.28, -0.6, tR.y ) );
+          env = mix( vec3( dot( env, vec3( 0.3, 0.59, 0.11 ) ) ), env, 0.4 );
+          outgoingLight = mix( outgoingLight, diffuseColor.rgb * env * 1.8, 0.42 );
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'acStore';
+  return m;
+}
 
 interface RevOpt {
   seg: number;
@@ -368,12 +541,23 @@ function lug(t: Tris, z: number, R: number, q: number): void {
   box(t, 0, R + 0.002, z, r * 0.9, r * 0.5, r * 2.6, METAL);
 }
 
+/** Bombanın yanındaki şablon yazı (iki satır) ve rengi: türü ve patlayıcısı. */
+function bombText(id: string, style: BombStyle): { a: string; b: string; color: number } | null {
+  const n = /^(lb|fab)(\d+)$/.exec(id);
+  if (!n) return null;
+  if (n[1] === 'fab') return { a: `ФАБ-${n[2]}`, b: 'ТРОТИЛ', color: 0x23261f };
+  if (style === 'uk') return { a: `G.P. ${n[2]} LB MK IV`, b: 'AMATOL', color: 0xb9b29a };
+  const an: Record<string, string> = { 100: 'AN-M30A1', 250: 'AN-M57A1', 500: 'AN-M64A1', 1000: 'AN-M65A1' };
+  return { a: `BOMB GP ${n[2]} LB ${an[n[2]] ?? ''}`, b: 'TRITONAL', color: YELLOW };
+}
+
 /** Bomba (askısız): gövde, tapa, kuyruk, askı kulakları ya da kuşakları. */
-function bomb(t: Tris, style: BombStyle, L: number, R: number, q: number): void {
+function bomb(t: Tris, id: string, style: BombStyle, L: number, R: number, q: number): void {
   const s = BOMB[style];
-  const seg = q === 1 ? 20 : q === 0 ? 8 : 6;
-  const paint = { color: s.body, shine: 0.45 };
+  const seg = q === 1 ? 24 : q === 0 ? 8 : 6;
+  const paint: Look = { color: s.body, shine: 0.45, k: 1 };
   const zOf = (f: number) => L / 2 - f * L;
+  t.seams = [zOf(0.235), zOf(0.605)];
   const bandAt = (z: number) => s.bands.find(([b0, b1]) => z <= zOf(b0) && z >= zOf(b1));
   let prof = scaleProf(s.prof, L, R);
   const tailEnd = prof[prof.length - 1];
@@ -388,11 +572,11 @@ function bomb(t: Tris, style: BombStyle, L: number, R: number, q: number): void 
     seg, sharp: s.nose === 'fuze' ? [1, prof.length - 3] : [prof.length - 3],
     look: (z, a) => {
       const b = q === 1 ? bandAt(z) : undefined;
-      if (b) return { color: b[2], shine: 0.45 };
+      if (b) return { color: b[2], shine: 0.45, k: 1 };
       // Alman SC: kuyruk konisinde tepe, alt ve yanlarda sarı şerit (kanatçıklar 45°'de)
       if (style === 'de' && q === 1 && z < coneStart && z > tailEnd[0]) {
         const m = a % (Math.PI / 2);
-        if (m < 0.2 || m > Math.PI / 2 - 0.2) return { color: YELLOW, shine: 0.45 };
+        if (m < 0.2 || m > Math.PI / 2 - 0.2) return { color: YELLOW, shine: 0.45, k: 1 };
       }
       return paint;
     },
@@ -426,7 +610,7 @@ function bomb(t: Tris, style: BombStyle, L: number, R: number, q: number): void 
   const wFin = Math.max(0.004, R * 0.025);
   const zf0 = zOf(style === 'de' ? 0.58 : 0.62);
   const zf1 = zOf(1);
-  const finLook = { color: s.body, shine: 0.4 };
+  const finLook: Look = { color: s.body, shine: 0.4, k: 1 };
   if (s.tail === 'box') {
     const h = R * 0.95;
     fins(t, h * Math.SQRT2, zf0, zf1, L * 0.06, wFin, finLook, q);
@@ -457,6 +641,15 @@ function bomb(t: Tris, style: BombStyle, L: number, R: number, q: number): void 
     tube(t, V(0, 0, tailEnd[0] - R * 0.1), V(0, 0, zt), R * 0.14, R * 0.12, 8, BRASS);
     if (s.nose === 'fuze') for (const sg of [-1, 1]) plate(t, [[R * 0.08, -R * 0.03], [R * 0.36, -R * 0.04], [R * 0.36, R * 0.04], [R * 0.08, R * 0.03]], V(0, 0, zt - R * 0.03), V(0, sg, 0), V(0.4 * sg, 0, 0.92), 0.002, STEEL);
   }
+  const txt = q === 1 ? bombText(id, style) : null;
+  if (txt) {
+    const h = THREE.MathUtils.clamp(R * 0.27, 0.022, 0.06);
+    const at = (z: number): [number, number] => [profR(prof, z), profR(prof, z)];
+    for (const sg of [1, -1] as const) {
+      stencil(t, txt.a, sg, zOf(0.385), h * 0.6, h, txt.color, at, 0, L * 0.27);
+      stencil(t, txt.b, sg, zOf(0.385), -h * 0.6, h * 0.8, txt.color, at, 0, L * 0.2);
+    }
+  }
   // Askı: kulaklar ya da kuşak(lar)
   if (s.hang === 'lugs') {
     const d = THREE.MathUtils.clamp(L * 0.11, 0.17, 0.38);
@@ -485,6 +678,8 @@ const TIP_TANK: Prof = [[0, 0], [0.012, 0.18], [0.04, 0.4], [0.09, 0.64], [0.16,
 /** F-104'ün kanat ucu (170 galon) ve kanat altı (195 galon) tankı: uzun sivri burun, sivrilen kuyruk (fotoğraftan ölçüldü). */
 const STAR_TANK: Prof = [[0, 0], [0.005, 0.15], [0.038, 0.32], [0.09, 0.55], [0.146, 0.73], [0.222, 0.885], [0.28, 0.96], [0.37, 1], [0.56, 1], [0.656, 0.965], [0.75, 0.84], [0.844, 0.59], [0.89, 0.42], [0.94, 0.25], [1, 0.04], [1, 0]];
 const STAR_TANKS = new Set(['tip500', 'tank575']);
+/** MiG-19'un 760 litresi, F-100 ve F-84F'nin 275 galonu: silindire yakın uzun gövde, sivrilen iki uç. */
+const LONG_TANK: Prof = [[0, 0], [0.008, 0.16], [0.03, 0.36], [0.075, 0.6], [0.13, 0.79], [0.2, 0.92], [0.28, 0.985], [0.34, 1], [0.6, 1], [0.68, 0.965], [0.77, 0.85], [0.86, 0.64], [0.93, 0.4], [0.98, 0.17], [1, 0.05], [1, 0]];
 
 export interface StoreColors {
   /** Uçağın alt rengi (askı, tank, gondol). */
@@ -508,26 +703,36 @@ function tankShape(id: string, slipper = false): { prof: Prof; sx: number; sy: n
   if (slipper) return { prof: TANK, sx: 1.4, sy: 0.5 };
   if (id === 'tank850') return { prof: TANK, sx: 1.3, sy: 0.62 };
   if (id === 'tank450') return { prof: JET_TANK, sx: 1, sy: 1 };
+  if (id === 'tank590' || id === 'tank890') return { prof: LONG_TANK, sx: 1, sy: 1 };
   if (id === 'tip550') return { prof: TIP_TANK, sx: 1, sy: 1 };
   if (STAR_TANKS.has(id)) return { prof: STAR_TANK, sx: 1, sy: 1 };
   return { prof: TANK, sx: 1, sy: 1 };
 }
 
-function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: StoreColors, slipper = false): void {
+/** Jet tankının yanındaki yazı: yakıtı ve hacmi (adından); eski uçaklarda yok. */
+function tankText(st: StoreDef, nation: string | null): string | null {
+  const l = /\(([\d.]+) L\)/.exec(st.name)?.[1];
+  const v = l ? Number(l.replace('.', '')) : 0;
+  if (v < 580 && nation !== 'brd4') return null;
+  if (nation?.startsWith('brd')) return `KRAFTSTOFF JP-4  ${v} L`;
+  if (nation?.startsWith('ddr')) return `KRAFTSTOFF T-1  ${v} L`;
+  if (nation?.startsWith('us')) return `FUEL JP-4  ${Math.round(v / 18.927) * 5} US GAL`;
+  return null;
+}
+
+function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: StoreColors, nation: string | null, slipper = false): void {
   const { prof: p0, sx, sy } = tankShape(st.id, slipper);
   const cy = (1 - sy) * R;
   const metal = col.metalTanks;
-  const paint = metal ? { color: 0xb3b7bb, shine: 1.5 } : { color: col.under, shine: 0.6 };
-  const seam = metal ? { color: 0x83878c, shine: 1.2 } : { color: darker(col.under, 0.82), shine: 0.5 };
-  const seg = q === 1 ? 22 : q === 0 ? 8 : 6;
+  const paint: Look = metal ? { color: 0xb3b7bb, shine: 1.5, k: 2 } : { color: col.under, shine: 0.6, k: 2 };
+  const seam: Look = metal ? { color: 0x83878c, shine: 1.2 } : { color: darker(col.under, 0.82), shine: 0.5 };
+  const seg = q === 1 ? 28 : q === 0 ? 8 : 6;
   let prof = scaleProf(p0, L, R);
   if (q === 2) prof = thinProf(prof);
-  const girth = [0.3, 0.64].map((f) => L / 2 - f * L);
-  if (q === 1 && metal) prof = cut(prof, girth.flatMap((z) => [z + 0.012, z - 0.012]));
-  revolve(t, prof, {
-    seg, sx, sy, cy, sharp: [prof.length - 2],
-    look: (z) => (q === 1 && metal && girth.some((g) => Math.abs(z - g) < 0.012) ? seam : paint),
-  });
+  // Sac halkaların ekleri (perçinli; gölgelendirici çizer): aralarının ortasından bölünür, her parça kendi ekine en yakın
+  t.seams = [0.085, 0.27, 0.46, 0.65, 0.85].map((f) => L / 2 - f * L);
+  if (q === 1) prof = cut(prof, t.seams.slice(1).map((z, i) => (z + t.seams[i]) / 2));
+  revolve(t, prof, { seg, sx, sy, cy, sharp: [prof.length - 2], look: paint });
   if (q === 2) return;
   const rAt = (z: number) => profR(prof, z);
   if (q === 1) {
@@ -547,7 +752,16 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
     // Dolum kapağı (tepede, önde) ve havalandırma borusu (arkada)
     const zc = L / 2 - L * 0.24;
     const top = cy + rAt(zc) * sy;
+    // Kapağın çevresinde kırmızı halka, altta boşaltma tapası
+    tube(t, V(0, top - 0.006, zc), V(0, top + 0.002, zc), 0.064, 0.064, 18, { color: 0x9c2f27, shine: 0.5 });
     tube(t, V(0, top - 0.01, zc), V(0, top + 0.022, zc), 0.045, 0.04, 12, seam);
+    const low = cy - rAt(0) * sy;
+    tube(t, V(0, low + 0.008, 0), V(0, low - 0.006, 0), 0.03, 0.026, 10, seam);
+    const txt = tankText(st, nation);
+    if (txt) {
+      const h = THREE.MathUtils.clamp(R * 0.2, 0.034, 0.055);
+      for (const sg of [1, -1] as const) stencil(t, txt, sg, L * 0.13, R * 0.3 * sy, h, 0x26282a, (z) => [rAt(z) * sx, rAt(z) * sy], cy);
+    }
     tube(t, V(0, top + 0.022, zc), V(0, top + 0.03, zc), 0.028, 0.02, 10, METAL);
     const zv = -L / 2 + L * 0.1;
     tube(t, V(0, cy + rAt(zv) * sy - 0.01, zv), V(0, cy + rAt(zv) * sy + 0.035, zv - 0.05), 0.008, 0.008, 5, METAL);
@@ -571,6 +785,11 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
       fin(V(0, 1, 0), 0.48, 0.885, 0.912, 0.985, 1.012);
       if (q !== 2) fin(V(0, -1, 0), 0.22, 0.89, 0.9, 0.98, 1);
     }
+  }
+  // MiG-19 tankı: kuyrukta iki yatay kanatçık
+  if (st.id === 'tank590') {
+    const zt = (f: number) => L / 2 - f * L;
+    for (const s of [1, -1]) plate(t, [[0.03, zt(0.985)], [R * 1.25, zt(0.97)], [R * 1.25, zt(0.9)], [0.03, zt(0.82)]], V(0, 0, 0), V(s, 0, 0), V(0, 0, 1), q === 2 ? 0 : 0.012, paint);
   }
   // Jet tankı: kuyrukta dört küçük kanatçık
   if (st.id === 'tank450' && !slipper) fins(t, R * 1.35, -L / 2 + L * 0.2, -L / 2 + L * 0.01, L * 0.08, Math.max(0.006, R * 0.025), paint, q);
@@ -616,8 +835,8 @@ function rocket(t: Tris, st: StoreDef, q: number): void {
   }
   const band = d.band;
   if (band && q === 1) head = cut(head, [z(band[0]), z(band[1])]);
-  revolve(t, head, { seg, sharp: [1], look: (zz) => (band && q === 1 && zz <= z(band[0]) && zz >= z(band[1]) ? { color: band[2], shine: 0.45 } : d.headLook) });
-  revolve(t, motor, { seg, sharp: [motor.length - 4, motor.length - 3, motor.length - 2], look: (zz) => (zz < z(d.L - 0.03) ? NOZZLE : d.motorLook) });
+  revolve(t, head, { seg, sharp: [1], look: (zz) => (band && q === 1 && zz <= z(band[0]) && zz >= z(band[1]) ? { color: band[2], shine: 0.45 } : { ...d.headLook, k: 1 }) });
+  revolve(t, motor, { seg, sharp: [motor.length - 4, motor.length - 3, motor.length - 2], look: (zz) => (zz < z(d.L - 0.03) ? NOZZLE : { ...d.motorLook, k: 1 }) });
   fins(t, d.fin.r, z(d.L - d.fin.c - 0.03), z(d.L - 0.03), d.fin.sweep, 0.004, d.motorLook, q, d.bodyR * 0.8);
 }
 
@@ -638,14 +857,16 @@ function gunpod(t: Tris, st: StoreDef, R: number, q: number, col: StoreColors): 
   const k = R / Math.max(...d.prof.map((p) => p[1]));
   const total = d.L + d.barrel.len + d.muzzle.len;
   const z0 = -total / 2 + d.L;
-  const paint = { color: col.under, shine: 0.6 };
-  const seg = q === 1 ? 18 : q === 0 ? 8 : 6;
+  const paint: Look = { color: col.under, shine: 0.6, k: 2 };
+  const seg = q === 1 ? 24 : q === 0 ? 8 : 6;
   let prof: Prof = [[z0, 0], ...d.prof.map(([s, r]): [number, number] => [z0 - s, r * k])];
-  const seams = [z0 - d.L * 0.2, z0 - d.L * 0.7];
+  t.seams = [0.07, 0.2, 0.42, 0.68, 0.9].map((f) => z0 - d.L * f);
   if (q === 2) prof = thinProf(prof);
-  else if (q === 1) prof = cut(prof, seams.flatMap((z) => [z + 0.006, z - 0.006]));
-  const seamLook = { color: darker(col.under, 0.72), shine: 0.5 };
-  revolve(t, prof, { seg, sx: d.sx, sharp: [1, prof.length - 2], look: (z) => (q === 1 && seams.some((s) => Math.abs(z - s) < 0.006) ? seamLook : paint) });
+  else if (q === 1) prof = cut(prof, t.seams.slice(1).map((z, i) => (z + t.seams[i]) / 2));
+  // Namlunun çevresi barut isiyle koyu
+  const soot: Look = { color: darker(col.under, 0.62), shine: 0.35, k: 2 };
+  const near: Look = { color: darker(col.under, 0.84), shine: 0.5, k: 2 };
+  revolve(t, prof, { seg, sx: d.sx, sharp: [1, prof.length - 2], look: (z) => (q !== 1 ? paint : z > z0 - d.L * 0.03 ? soot : z > z0 - d.L * 0.09 ? near : paint) });
   // Namlu ve ağzı
   const zm = z0 + d.barrel.len;
   if (q === 2) {
@@ -664,7 +885,17 @@ function gunpod(t: Tris, st: StoreDef, R: number, q: number, col: StoreColors): 
     tube(t, V(0, 0, z0 + 0.01), V(0, 0, z0 - 0.03), d.barrel.r * 1.7, d.barrel.r * 1.7, 12, METAL);
     const zs = z0 - d.L * 0.55;
     box(t, 0, -R * 0.97, zs, R * 0.32, R * 0.12, d.L * 0.14, NOZZLE);
-    for (const sg of [-1, 1]) plate(t, [[-d.L * 0.12, -R * 0.2], [d.L * 0.12, -R * 0.2], [d.L * 0.12, R * 0.18], [-d.L * 0.12, R * 0.18]], V(sg * R * d.sx * 0.99, 0, z0 - d.L * 0.42), V(0, 0, 1), V(0, 1, 0), 0.005, { color: darker(col.under, 0.88), shine: 0.6 });
+    for (const sg of [-1, 1]) plate(t, [[-d.L * 0.12, -R * 0.2], [d.L * 0.12, -R * 0.2], [d.L * 0.12, R * 0.18], [-d.L * 0.12, R * 0.18]], V(sg * R * d.sx * 0.99, 0, z0 - d.L * 0.42), V(0, 0, 1), V(0, 1, 0), 0.005, { color: darker(col.under, 0.9), shine: 0.6, k: 2 });
+    // Kapağın mandalları, namlu gazının çıktığı yarıklar, altta kaportayı tutan menteşe
+    for (const sg of [-1, 1]) {
+      for (const f of [0.32, 0.42, 0.52]) box(t, sg * R * d.sx * 1.0, -R * 0.23, z0 - d.L * f, 0.008, 0.014, 0.03, METAL);
+      for (let i = 0; i < 4; i++) {
+        const zv = z0 - d.L * (0.11 + i * 0.022);
+        const rv = profR(prof, zv);
+        plate(t, [[-0.007, -rv * 0.34], [0.007, -rv * 0.34], [0.007, rv * 0.34], [-0.007, rv * 0.34]], V(sg * rv * d.sx * 0.985, 0, zv), V(0, 0, 1), V(0, 1, 0), 0.004, NOZZLE);
+      }
+    }
+    box(t, 0, -R * 1.0, z0 - d.L * 0.3, 0.014, 0.012, d.L * 0.16, METAL);
   }
 }
 
@@ -718,7 +949,7 @@ function pylonChord(st: StoreDef, m: Mount): { c: number; zc: number } {
 function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): void {
   if (m.kind === 'tip' || m.kind === 'bay' || m.slipper) return;
   const yTop = m.top ?? m.R + m.gap + 0.05;
-  const paint = { color: darker(col.under, 0.94), shine: 0.55 };
+  const paint: Look = { color: darker(col.under, 0.94), shine: 0.55, k: 3 };
   if (st.kind === 'rocket') {
     const d = rocketDef(st.id);
     const z = (s: number) => d.L / 2 - s;
@@ -762,7 +993,10 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
     const zc = z0 - d.L * 0.48;
     const y0 = m.R * 0.75;
     if (q === 2) box(t, 0, (y0 + yTop) / 2, zc, m.R * 0.9, yTop - y0, c, paint);
-    else prism(t, airfoil(c, m.R * 0.95, q, zc), y0, yTop, { color: col.under, shine: 0.6 });
+    else {
+      t.seams = [zc + c * 0.24, zc - c * 0.22];
+      prism(t, airfoil(c, m.R * 0.95, q, zc), y0, yTop, { color: col.under, shine: 0.6, k: 3 });
+    }
     return;
   }
   // Bomba ve tank askısı: profilli gövde; altında kilit, önünde ve arkasında yalpa destekleri
@@ -791,6 +1025,7 @@ function pylon(t: Tris, st: StoreDef, m: Mount, q: number, col: StoreColors): vo
     box(t, 0, (yBot + yTop) / 2, zc, th, yTop - yBot, c, paint);
     return;
   }
+  t.seams = [zc + c * 0.24, zc - c * 0.22];
   prism(t, airfoil(c, th, q, zc), yBot, yTop, paint);
   if (q !== 1) return;
   // Kilit (bomba rafı): askının altında koyu blok
@@ -1035,8 +1270,9 @@ function vane(t: Tris, a: THREE.Vector3, b: THREE.Vector3, za: [number, number],
 /** F-100D'nin ters Y çift rayı (Type IX): kanat altından inen askı, iki kola ayrılıp füzelere uzanır; kolun dibinde perçinli flanş. */
 function forkRack(t: Tris, m: MissileMount, fork: readonly [number, number], col: StoreColors, q: number): void {
   const { L, R } = AIM9;
-  const metal = { color: darker(col.under, 0.97), shine: col.metalTanks ? 1.1 : 0.6 };
+  const metal: Look = { color: darker(col.under, 0.97), shine: col.metalTanks ? 1.1 : 0.6, k: 3 };
   const seam = { color: darker(col.under, 0.66), shine: 0.6 };
+  t.seams = m.at.flatMap((s) => [s.p.z + L / 2 - 1.0, s.p.z + L / 2 - 1.62]);
   for (const sg of [-1, 1]) {
     const side = m.at.filter((s) => Math.sign(s.p.x) === sg);
     if (!side.length) continue;
@@ -1073,10 +1309,11 @@ function forkRack(t: Tris, m: MissileMount, fork: readonly [number, number], col
 }
 
 function missileRack(t: Tris, m: MissileMount, col: StoreColors, q: number): void {
-  const paint = { color: darker(col.under, 0.97), shine: 0.6 };
+  const paint: Look = { color: darker(col.under, 0.97), shine: 0.6, k: 3 };
   const { L, R } = AIM9;
   const z0 = L / 2 - 2.74;
   const z1 = L / 2 - 0.64;
+  t.seams = m.at.flatMap((s) => [s.p.z + z0 + 0.34, s.p.z + z1 - 0.46]);
   // Ray: füzenin üstünde boylu boyunca; altında kulakların kaydığı koyu yarık
   const rail = (p: THREE.Vector3, up: THREE.Vector3) => {
     const a = Math.atan2(up.x, up.y);
@@ -1193,7 +1430,7 @@ export function missileGeometry(id: string, q: number): THREE.BufferGeometry {
 
 /** Füze askısının geometrisi (model ekseninde, önbelleksiz: çağıran saklar). */
 export function missileRackGeometry(m: MissileMount, col: StoreColors, q: number): THREE.BufferGeometry {
-  const t = new Tris();
+  const t = new Tris(q === 1);
   missileRack(t, m, col, q);
   return t.geo();
 }
@@ -1205,12 +1442,12 @@ export function storeGeometry(st: StoreDef, m: Mount, nation: string | null, col
   const key = `${st.id}|${m.kind}|${m.slipper ? 'y' : m.own ? 'd' : ''}${m.gap}|${m.R.toFixed(3)}|${m.L.toFixed(3)}|${(m.top ?? 0).toFixed(3)}|${nation}|${col.under}|${col.metalTanks}|${q}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
-  const t = new Tris();
-  if (st.kind === 'bomb') bomb(t, bombStyle(st.id, nation), m.L, m.R, q);
-  else if (st.kind === 'tank') tank(t, st, m.L, m.R, q, col, m.slipper);
+  const t = new Tris(q === 1);
+  if (st.kind === 'bomb') bomb(t, st.id, bombStyle(st.id, nation), m.L, m.R, q);
+  else if (st.kind === 'tank') tank(t, st, m.L, m.R, q, col, nation, m.slipper);
   else if (st.kind === 'rocket') rocket(t, st, q);
   else gunpod(t, st, m.R, q, col);
-  const p = new Tris();
+  const p = new Tris(q === 1);
   pylon(p, st, m, q, col);
   const pg = p.geo();
   const out = { store: t.geo(), pylon: pg.getAttribute('position').count ? pg : null };

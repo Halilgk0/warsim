@@ -686,6 +686,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       boyuna çizgili; J79 geniş kuşaklı. İkisinin motoru da J57: boyları yakın (karanlıkta uçağın ~%40'ı). Yazılı bir boy kaynağı bulunamadı.
       J79 (F-104A; kullanıcının görsellerinden, 2026-12-27): 24 koyu, yanık yaprak, uçları çentikli. Lüle park hâlinde ve boşta açıktır, gaz
       verilince kapanır, art yakıcıda yeniden açılır (`RINGS` `idle`, `openNow`). Gündüz alevi geniş kuşaklı tek parça; önce ayrı toplar gibiydi.
+      RD-9B (MiG-19; 2026-12-29, kullanıcı: "plazma gibi durmuyor, normal alev gibi duruyor"): `LOOKS` `plasma`, `flameAt`'te ayrı kol (`uPl`):
+      eni değişmeyen düz dolgulu gül rengi sütun, ince turuncu kenar, ağızda yaylı krem kubbe. Renk kullanıcının gece görsellerinden ölçüldü
+      (gövde sRGB 155,85,78). Eklenen ışık (`flAdd`) sRGB'den sonra toplanır: küçük bir mavi pay bile alevi fuşyaya çevirir.
       Karanlık payı `atmosphere.ts` `dim`: güneş alçalırken başlar. Gece alev arkasını daha çok örter, yoksa karlı gecenin mavisi rengi
       beyaza çeviriyordu. Yere vuran ışık geniş bir yüzey: derinlikte `nearerWide` ile öne alınır (`nearer` kameranın yanındaki köşede bozulur).
       Alev iki saniyede büyür, gündüz ince ve saydamdır (kullanıcı: "fazla opak"). Alev, füze dumanı ve ses duvarının buğusu saydam olduğu için
@@ -1199,7 +1202,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       çıplak metal), roket (RS-82, RP-3, HVAR; ray ya da sıfır boylu rampa) ve top gondolu; askıda kilit ve yalpa destekleri. Yük
       yüzeyden 10–12 cm (RS-82 ve RP-3 rayı 6 cm) aşağıda, askı yüzeye yoklanarak uzanır; askı yük atılınca yerinde kalır (yük ağının
       çocuğu). İngiliz gövde altı tankı askısız, gövdeye yaslı yassı tank (`slipperTank`; yuvarlak tank Spitfire'da duruşta yere
-      değiyordu). Uzakta seyrek kopya (`model.lods`). Denetim: `tools/ucak/yakin.mjs --yuk` (görüntü), `--yer` (duruşta ve kuyruk
+      değiyordu). Yakında (Orta, Yüksek; 2026-12-29) boyanın ince işi gölgelendiricide (`storeMaterial`, `STORE_MAT`): ton farkı, akıntı, kir;
+      bombada kaynak dikişi, tankta perçin sırası, askıda gömme vida, çıplak metalde gök yansıması. Köşe türünü `Look.k`, en yakın dikişi
+      `Tris.seams` ile taşır (`sd`); yazılar tek dokudan (`stencil`: bombanın ve tankın gerçek adı). Yeni yük eklerken `k` ve `seams` ver.
+      Uzakta seyrek kopya (`model.lods`). Denetim: `tools/ucak/yakin.mjs --yuk` (görüntü), `--yer` (duruşta ve kuyruk
       kalkınca yerden yükseklik, 5 cm altı işaretli).
     - Soğutucu yüzleri (2026-12-19, `radFace`, elips ağızlarda `ellipseRad`): kanalın dibindeki koyu disk yerine petek: dikey
       kanatçıklar, yarı derinlikte yatay borular, ayırıcılar ve çerçeve (ayrıntı ağı, pişirilmez). Gövdeden geçen ağızda petek gövdenin
