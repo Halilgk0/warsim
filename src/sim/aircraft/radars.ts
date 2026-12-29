@@ -21,6 +21,8 @@ export interface RadarDef {
 export const RADARS = {
   // A-4 nişangâhını besleyen mesafe radarı: 450–9.000 ft (F-86F uçuş el kitabı). F-100D ve F-84F'te yalnız bu var.
   apg30: { name: 'AN/APG-30', ranging: true, track: 2740, cone: 9, lookDown: 0 },
+  // MiG-19S'lerin çoğundaki mesafe radarı (en wikipedia); nişangâhı besler, uzaklığı APG-30'a yakın alındı
+  srd3: { name: 'SRD-3M', ranging: true, track: 2500, cone: 9, lookDown: 0 },
   // F-104A'nın atış kontrol sistemi: 20 deniz mili arama, 10 deniz milinden yakında kilitlenme (Flight, 1958; Baugher), 45° yana bakış; aşağıya
   // bakış payı yaklaşık. Füze yöneltmez, yalnız topu ve Sidewinder'ı besler.
   asg14: { name: 'AN/ASG-14T-1', track: 15000, cone: 45, lookDown: 0.06 },

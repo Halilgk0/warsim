@@ -65,6 +65,8 @@ const RINGS: Record<RingKind, Ring> = {
   // F-104: J79'un çok yapraklı ıraksak lülesi. Gövde halkasının içinden 16–27 cm çıkan 24 koyu yaprak, uçları dişli; park hâlinde deliği
   // halkanın ~%87'si (kullanıcının arkadan ve yandan görselleri)
   j79: { n: 24, rh: 0.965, zh: 0.12, len: 0.6, closed: 0.7, open: 0.93, thick: 0.03, bulge: 0.01, notch: 0.13, idle: 0.74 },
+  // MiG-19: RD-9B. Gövde halkasının içinde, geride sekiz geniş koyu levha; aralarında dikdörtgen kertikler (kullanıcının arkadan görseli)
+  rd9: { n: 8, rh: 0.915, zh: 0.42, len: 0.4, closed: 0.775, open: 0.875, thick: 0.03, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -93,6 +95,8 @@ interface FlameLook {
  *   gündüz soluk turuncu ince bir perde.
  * - F-8 (uçak gemisinden kalkış): ağızda krem, sonra somon pembesi ve mora çalan kuyruk; kenarları iki parlak çizgi, çizgi çizgi.
  * - F-104 (J79, gece kalkışları): ağızda sarı-beyaz, sonra somon rengi alevde eşit aralı 8–10 parlak elmas, ucu koyu kızıl.
+ * - MiG-19 (iki RD-9B, kullanıcının gece görselleri): ağızda krem-şeftali disk, sonra ince uzun, kenarı yırtık somon pembesi iki ayrı alev;
+ *   elması seçilmez, ucu morumsu söner.
  */
 const LOOKS: Record<RingKind, FlameLook> = {
   j57a: {
@@ -106,6 +110,10 @@ const LOOKS: Record<RingKind, FlameLook> = {
   j79: {
     len: 11, dusk: 0.42, cell: 0.92, gem: 0.66, gemW: 1.2, damp: 0.075, tube: 0.25, streak: 1.2, core: 0.4,
     colors: [[0.9, 0.1, 0.045], [1, 0.25, 0.12], [1.45, 0.92, 0.36], [0.5, 0.05, 0.05], [1, 0.52, 0.36]],
+  },
+  rd9: {
+    len: 13.5, dusk: 0.4, cell: 1, gem: 0.05, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.42,
+    colors: [[0.92, 0.14, 0.06], [1.02, 0.3, 0.17], [1.45, 0.94, 0.5], [0.78, 0.17, 0.15], [1, 0.6, 0.45]],
   },
 };
 
@@ -279,8 +287,9 @@ class Builder {
 const jitter = (i: number) => 0.9 + 0.2 * (((i * 7919 + 13) % 97) / 97);
 
 /** Borunun içi, alev tutucu, koni: her tipte. exitZ: borunun başladığı yer (r). */
-function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: number; z0: number; z1: number; burner: boolean }): void {
+function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: number; z0: number; z1: number; burner: boolean; tone?: number }): void {
   const seg = detail ? 48 : 20;
+  const tone = o.tone ?? 1;
   const dark = (z: number) => Math.max(0.05, Math.exp(-Math.max(0, z / r - o.z0) * 1.15));
   const steps = detail ? 8 : 3;
   const prof: [number, number][] = [];
@@ -288,29 +297,29 @@ function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: nu
     const k = i / steps;
     prof.push([(o.z0 + (o.z1 - o.z0) * k) * r, (o.r0 + (o.r1 - o.r0) * Math.min(1, k * 2.2)) * r]);
   }
-  b.rev(prof, seg, (z) => ({ color: mul(mixc(INNER, SOOT, Math.min(1, z / r / o.z1)), dark(z)), glow: 0.55 + 0.45 * Math.min(1, Math.max(0, z / r / o.z1)), shine: 0.12 }), true);
+  b.rev(prof, seg, (z) => ({ color: mul(mixc(INNER, SOOT, Math.min(1, z / r / o.z1)), dark(z) * tone), glow: 0.55 + 0.45 * Math.min(1, Math.max(0, z / r / o.z1)), shine: 0.12 }), true);
   // Borunun dibi (türbin): koyu disk
   const zt = o.z1 * r;
-  b.rev([[zt, o.r1 * r], [zt + 0.001, 0.01]], seg, () => ({ color: mul(SOOT, 0.22), glow: 0.9, shine: 0 }), true);
+  b.rev([[zt, o.r1 * r], [zt + 0.001, 0.01]], seg, () => ({ color: mul(SOOT, 0.22 * tone), glow: 0.9, shine: 0 }), true);
   if (!detail) return;
   // Türbin / difüzör kanatçıkları
   const blades = o.burner ? 18 : 30;
   for (let i = 0; i < blades; i++) {
-    b.box([0, o.r1 * r * 0.66, zt - 0.03 * r], [0.012 * r, o.r1 * r * 0.32, 0.03 * r], (i / blades) * Math.PI * 2, { color: mul(METAL, 0.07), glow: 0.8, shine: 0.08 });
+    b.box([0, o.r1 * r * 0.66, zt - 0.03 * r], [0.012 * r, o.r1 * r * 0.32, 0.03 * r], (i / blades) * Math.PI * 2, { color: mul(METAL, 0.07 * tone), glow: 0.8, shine: 0.08 });
   }
   if (o.burner) {
     // Alev tutucu: iç içe iki V kesitli halka ve ışınsal kolları
     const zf = (o.z0 + (o.z1 - o.z0) * 0.62) * r;
     for (const [rr, w] of [[0.3, 0.05], [0.55, 0.055]] as const) {
-      const g = { color: mul(METAL, 0.11), glow: 1.6, shine: 0.12 };
+      const g = { color: mul(METAL, 0.11 * tone), glow: 1.6, shine: 0.12 };
       b.rev([[zf + 0.07 * r, rr * r], [zf - 0.03 * r, (rr + w) * r]], 40, () => g);
       b.rev([[zf - 0.03 * r, (rr - w) * r], [zf + 0.07 * r, rr * r]], 40, () => g, true);
-      b.rev([[zf - 0.03 * r, (rr + w) * r], [zf + 0.05 * r, rr * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }), true);
-      b.rev([[zf + 0.05 * r, rr * r], [zf - 0.03 * r, (rr - w) * r]], 40, () => ({ color: mul(SOOT, 0.4), glow: 2, shine: 0 }));
+      b.rev([[zf - 0.03 * r, (rr + w) * r], [zf + 0.05 * r, rr * r]], 40, () => ({ color: mul(SOOT, 0.4 * tone), glow: 2, shine: 0 }), true);
+      b.rev([[zf + 0.05 * r, rr * r], [zf - 0.03 * r, (rr - w) * r]], 40, () => ({ color: mul(SOOT, 0.4 * tone), glow: 2, shine: 0 }));
     }
-    for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.09), glow: 1.4, shine: 0.1 });
+    for (let i = 0; i < 8; i++) b.box([0, 0.42 * r, zf + 0.04 * r], [0.014 * r, 0.32 * r, 0.05 * r], (i / 8) * Math.PI * 2, { color: mul(METAL, 0.09 * tone), glow: 1.4, shine: 0.1 });
     // Difüzör konisi
-    b.rev([[zt - 0.62 * r, 0.001 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.09), glow: 1, shine: 0.1 }));
+    b.rev([[zt - 0.62 * r, 0.001 * r], [zt - 0.35 * r, 0.14 * r], [zt - 0.02 * r, 0.26 * r]], 24, () => ({ color: mul(METAL, 0.09 * tone), glow: 1, shine: 0.1 }));
   } else {
     // Art yakıcısız jet: egzoz konisi ağızdan görünür, dört destek
     const zc = zt - 0.02 * r;
@@ -318,6 +327,44 @@ function interior(b: Builder, r: number, detail: number, o: { r0: number; r1: nu
     b.rev([[zc - len, 0.03 * r], [zc - len * 0.86, 0.12 * r], [zc - len * 0.5, 0.29 * r], [zc, 0.43 * r]], 28, (z) => ({ color: mul(mixc(STRAW, METAL, 0.5), 0.5 * dark(z) + 0.05), glow: 0.4, shine: 0.45 }));
     for (let i = 0; i < 4; i++) b.box([0, 0.58 * r, zc - len * 0.3], [0.016 * r, 0.27 * r, 0.12 * r], (i / 4) * Math.PI * 2 + 0.4, { color: mul(METAL, 0.22), glow: 0.4, shine: 0.3 });
   }
+}
+
+/**
+ * MiG-19'un lülesi (kullanıcının arkadan görseli): gövde halkasının karanlık içinde ince bir çember, arkasında sekiz geniş levha ve aralarında
+ * sekiz dikdörtgen kertik. Hepsi neredeyse kara; levhaların kenarı, kertiklerin dibi ve içlerindeki ikişer kol ince, kahverengi parlar.
+ */
+function rd9(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.rd9;
+  const line = { color: mul(BROWNED, 0.42), glow: 0.16, shine: 0.3 };
+  const sheet = { color: mul(SOOT, 0.2), glow: 0.14, shine: 0.04 };
+  // Gövde halkasından lüleye karanlık boşluk, içinde ince çember
+  b.rev([[0, 0.99 * r], [0.46 * r, 0.955 * r]], seg, (z) => ({ color: mul(SOOT, 0.3 * Math.exp((-z / r) * 1.9)), glow: 0.05, shine: 0 }), true);
+  b.rev([[0.44 * r, 0.96 * r], [0.441 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.16), glow: 0.05, shine: 0 }), true);
+  if (detail) b.rev([[0.3 * r, 0.957 * r], [0.301 * r, 0.944 * r]], seg, () => line);
+  const step = (Math.PI * 2) / g.n;
+  const half = 0.2;
+  const [rh, zh, L] = [g.rh * r, g.zh * r, g.len * r];
+  for (let i = 0; i < g.n; i++) {
+    const th = (i + 0.5) * step;
+    b.petal(th, g, half, r, (t, inner) => (inner ? { color: mul(SOOT, 0.5), glow: 0.75, shine: 0.05 } : { ...sheet, color: mul(sheet.color, (0.7 + 0.3 * t) * jitter(i)) }), 1, 0);
+    if (!detail) continue;
+    // Levhanın ince parlayan kenarları: iki yanı ve ucu
+    const strip = (a0: number, a1: number, y0: number, y1: number) => {
+      const v = (a: number, y: number) => b.vert([0.004 * r, y, a], [1, 0, 0], line, th, a / L, rh, zh);
+      v(a0, y0); v(a0, y1); v(a1, y1); v(a0, y0); v(a1, y1); v(a1, y0);
+    };
+    strip(0, L, half - 0.009, half);
+    strip(0, L, -half, -half + 0.009);
+    strip(L - 0.013 * r, L, -half, half);
+    // Kertiğin dibi (kısa iki kiriş) ve içindeki iki kol
+    const c = i * step;
+    for (const s of [-1, 1]) {
+      b.box([0, 0.906 * r, zh - 0.012 * r], [0.088 * r, 0.0055 * r, 0.004 * r], c + s * 0.098, line);
+      b.box([0, 0.842 * r, zh - 0.07 * r], [0.0045 * r, 0.062 * r, 0.02 * r], c + s * 0.066, { ...line, color: mul(METAL, 0.24) });
+    }
+  }
+  interior(b, r, detail, { r0: 0.925, r1: 0.76, z0: 0.43, z1: 3.1, burner: true, tone: 0.16 });
 }
 
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
@@ -336,6 +383,10 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
     b.rev([[0.02 * r, 0.93 * r], [0.2 * r, 0.93 * r]], seg, () => ({ color: mixc(METAL, STRAW, 0.6), glow: 0.1, shine: 0.6 }));
     b.rev([[0.02 * r, 0.93 * r], [0.021 * r, 0.9 * r]], seg, () => ({ color: mixc(METAL, BLUED, 0.4), glow: 0.1, shine: 0.6 }));
     interior(b, r, detail, { r0: 0.9, r1: 0.8, z0: 0.02, z1: 2.1, burner: false });
+    return b;
+  }
+  if (kind === 'rd9') {
+    rd9(b, r, detail);
     return b;
   }
   const g = RINGS[kind];

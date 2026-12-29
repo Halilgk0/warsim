@@ -287,6 +287,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   // F-104'ün 170 galonluk kanat ucu ve 195 galonluk kanat altı tankları
   { ...tank('tip500', 'Kanat ucu tankı (645 L)', 500, 60, 0.03, ['j_tiptank'], ['tip']), carriers: ['f104a', 'f104g'] },
   { ...tank('tank575', 'Kanat altı jet tankı (740 L)', 575, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['f104a', 'f104g'] },
+  // MiG-19'un kanat altı tankı
+  { ...tank('tank590', 'Kanat altı tankı (760 L)', 590, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['mig19ddr'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -485,6 +487,15 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb4', name: '2 × 500 lb + 2 × 250 lb', place: [P('w', 'lb500'), P('o', 'lb250')] },
       { id: 'fbt', name: '2 × 250 lb + iki dış tank', place: [P('o', 'lb250'), P('w', 'tank150')] },
       { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank220')] },
+    ],
+  },
+  // MiG-19S: kanat altında, ana takımın dışında birer askı: 250 kg'lık bomba ya da 760 L tank
+  mig19ddr: {
+    maxLoad: 1320,
+    hardpoints: [W(660, ['bomb', 'tank'], 1, { at: 0.62 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank590')] },
+      { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
     ],
   },
   // F-104G: beş askı (de.wikipedia: 5 × 500 lb ya da 2 × 1.000 lb, dört Sidewinder rayı, dört 645–740 L tank). Kanat uçlarında füze ya da tank, gövde

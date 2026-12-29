@@ -927,6 +927,15 @@ export const NATION_NODES: NationNode[] = [
     effect: L('F-104G', 'F-104G'),
     fx: { apply: () => {}, applies: jetEng(/J79/) },
   }),
+  // MiG-19S'in motoru (2026-12-29; en ve de wikipedia, Tumansky RD-9)
+  node({
+    id: 'de_rd9', nation: 'de', era: 4, cat: 'motor', time: 300, requires: ['j_axial', 'j_nene'],
+    name: L('RD-9B ve art yakıcı', 'RD-9B and afterburner'),
+    desc: L('Mikulin bürosunun ince eksenel motoru: çapı küçük olduğu için iki tanesi MiG-19’un gövdesine yan yana sığar. Art yakıcı türbinden çıkan sıcak gaza yeniden yakıt püskürtür; motor başına itki 2,6 tondan 3,25 tona çıkar, yakıt birkaç kat hızlı biter. Doğu Alman pilotları ses hızını düz uçuşta ilk kez bu motorlarla aştı.',
+      'The Mikulin bureau’s slim axial engine: narrow enough for two to sit side by side in the MiG-19’s fuselage. The afterburner sprays fuel into the hot gas behind the turbine once more; thrust per engine rises from 2.6 to 3.25 tonnes, but fuel drains several times faster. With these engines East German pilots first flew faster than sound in level flight.'),
+    effect: L('MiG-19S', 'MiG-19S'),
+    fx: { apply: () => {}, applies: jetEng(/RD-9/) },
+  }),
   node({
     id: 'su_mikulin', nation: 'su', era: 1, cat: 'motor', time: 110, requires: ['m_vp_prop'],
     name: L('Mikulin AM-35A ve AM-38', 'Mikulin AM-35A and AM-38'),

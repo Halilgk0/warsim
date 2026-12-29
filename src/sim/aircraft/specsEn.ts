@@ -8,6 +8,7 @@ export const NAME_EN: Record<string, string> = {
   a6m5: 'Mitsubishi A6M5 Zero (Model 52)',
   mig15ddr: 'Mikoyan-Gurevich MiG-15bis (East Germany)',
   il28ddr: 'Ilyushin Il-28 (East Germany)',
+  mig19ddr: 'Mikoyan-Gurevich MiG-19S (East Germany)',
   f84fde: 'Republic F-84F Thunderstreak (West Germany)',
 };
 
@@ -107,6 +108,7 @@ export const DESC_EN: Record<string, string> = {
   pe2: 'A fast twin-engine dive bomber: it dives at 70° with air brakes and is as fast as a fighter. The Red Army\'s most produced bomber; weak defensive armament.',
   mig15ddr: 'The first jet fighter of the East German air force (LSK): the MiG-15bis supplied by the Soviet Union. Light, with a tremendous climb; its 37 mm and two 23 mm cannons were built for bombers, and handling gets hard near the speed of sound. It wears the black-red-gold rhombus without an emblem used from 1956 to 1959.',
   cl13: 'The last and most powerful of the Canadian-built Sabres: its Orenda 14 pushes about a quarter harder than the F-86F’s engine, and leading-edge slats keep the wing flying in tight turns. Six machine guns and, once researched, two Sidewinders under the wings. West Germany bought 225.',
+  mig19ddr: 'The first Soviet fighter to break the sound barrier in level flight, as flown in East Germany. Its two afterburning engines give it a tremendous climb, and it turns well in spite of a wing swept back 55°. Three 30 mm cannon do heavy damage in a single burst, but rounds and fuel run out quickly and it lands fast.',
   g91r3: 'The small Italian jet that won NATO’s light strike fighter contest, in the version made for Germany. One 30 mm cannon on each side of the nose and four pylons under the wings; small, nimble, easy to keep flying, and able to use short, rough airstrips. Being light, it carries few bombs and stays below the speed of sound.',
   f104g: 'The Starfighter rebuilt stronger for Germany: a tougher fuselage and wing, a larger rudder and a J79 that pushes with 7 tonnes on afterburner. It reaches Mach 2 and climbs very fast; besides its six-barrel 20 mm Vulcan it carries four Sidewinders or bombs. The tiny wing means wide turns and fast landings.',
   f84fde: 'The first fighter-bomber jet of West Germany’s new air force, which flew 450 Thunderstreaks. Six machine guns and up to 2,700 kg under the wings: very fast down low and in a dive, but its weight means wide turns and a long take-off run.',

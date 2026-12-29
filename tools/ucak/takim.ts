@@ -302,7 +302,7 @@ export function tailStrike(k: Kind, detail: number, gap = 0): { kind: string; id
 }
 
 /** Art yakıcılı uçakların lülesi: y, z, yarıçap (models.ts nozzles); alev ~9,6 yarıçap boyunda (nozzle.ts LOOKS). */
-const NOZZLES: Record<string, [number, number, number]> = { f100: [-0.008, -5.93, 0.488], f8u: [-0.4, -6.71, 0.5], f104: [0.43, -6.312, 0.49], f104g: [0.43, -6.212, 0.49] };
+const NOZZLES: Record<string, [number, number, number]> = { f100: [-0.008, -5.93, 0.488], f8u: [-0.4, -6.71, 0.5], f104: [0.43, -6.312, 0.49], f104g: [0.43, -6.212, 0.49], mig19ddr: [0, -4.27, 0.337] };
 
 /** Kalkış ve iniş serisinden (tools/sim/govde_acisi seri=) ana tekerin arkasındaki gövdenin pistten en az yüksekliği (m); art yakıcılıda alevin ucu da. */
 export function tailClear(id: string, s: { up: [number, number, number][]; dn: [number, number, number][] }, detail: number): { id: string; up: number; upAng: number; upT: number; dn: number; dnAng: number; flame: number | null } | null {

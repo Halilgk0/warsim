@@ -251,6 +251,9 @@ export const LIVERIES: Record<string, Livery> = {
   mig15: metal(),
   // Doğu Almanya'nın MiG-15bis'i (1956–): çıplak metal
   mig15ddr: metal(),
+  // MiG-19S (Doğu Almanya, 1959): boyasız alüminyum
+  mig19: metal(),
+  mig19ddr: metal(),
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
@@ -328,7 +331,7 @@ MODEL_NATION.f104 = 'us47';
 // Doğu Almanya 1959'dan sonra baklavanın ortasına çelenk içinde çekiç ve pergel koydu (ddr59). Batı Almanya'nın 1956'dan beri arması beyaz
 // yanlı, uçları açık siyah haç (brd): kanatta ve gövdede, kuyrukta bayrak (boyada). Sabre'larda haçın kolları daha dar, beyazı kalın (brd2);
 // F-104G'de arası (brd3). G.91'in solmuş haçında kollar geniş, kanat üstünde yalnız solda (brd4).
-Object.assign(MODEL_NATION, { il28ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2', f104g: 'brd3', g91: 'brd4' } satisfies Record<string, Nation>);
+Object.assign(MODEL_NATION, { il28ddr: 'ddr59', mig19ddr: 'ddr59', f84fde: 'brd', cl13: 'brd2', f104g: 'brd3', g91: 'brd4' } satisfies Record<string, Nation>);
 /** Boya görünümlerinin (skins.ts 'boya') sade modeldeki boyası, "<model>-<boya>" adıyla. Ayrıntılı modelde Blender dokusu (models.ts paintMaterial). */
 export const PAINT_LIVERIES: Readonly<Record<string, Livery>> = {
   'f84fde-kizildis': { ...LIVERIES.f84fde, paint: 1 },

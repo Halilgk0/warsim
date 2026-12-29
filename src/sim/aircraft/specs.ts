@@ -525,6 +525,8 @@ const GT: Record<string, GunType> = {
   b20: { name: '20 mm B-20', caliber: 'cannon', rpm: 800, dmg: 4.5, mv: 790, disp: 0.017, range: 700 },
   vya: { name: '23 mm VYa', caliber: 'cannon', rpm: 600, dmg: 7.5, mv: 905, disp: 0.016, range: 750 },
   ns23: { name: '23 mm NS-23', caliber: 'cannon', rpm: 550, dmg: 7, mv: 690, disp: 0.017, range: 700 },
+  // MiG-19'un topu: 30 × 155 mm, ~410 g mermi, 780–800 m/sn, dakikada 850–1.000 atış (en wikipedia, NR-30)
+  nr30: { name: '30 mm NR-30', caliber: 'cannon', rpm: 900, dmg: 16, mv: 790, disp: 0.016, range: 800 },
   nr23: { name: '23 mm NR-23', caliber: 'cannon', rpm: 850, dmg: 6, mv: 680, disp: 0.016, range: 750 },
   // DEFA 552: Mauser MG 213C'den türetilen Fransız revolver topu, 30 × 113 mm; dakikada 1.100–1.500 atış, 765–815 m/sn, ~270 g'lık mermi (en
   // wikipedia, DEFA cannon). Hasarı MK 108'inkiyle Tip 5'inki arasında
@@ -1003,6 +1005,21 @@ const DEFS: AircraftDef[] = [
     guns: [gun('defa552', 2, 125, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
     buildTime: 230, cruiseAlt: 9500, vmaxKmh: 1086, vmaxAlt: 1500,
+  },
+  {
+    // MiG-19S (Belyakov ve Marmain, Gunston: en wikipedia; de wikipedia; airwar.ru; aerospaceweb): boş 5.172 kg, normal 7.560, azami 8.832 kg; iç
+    // yakıt 2.170 L (1.800 kg); 9,0 m açıklık, 12,54 m boy (pitotsuz), 25 m² alan. 2 × RD-9B 25,5 kN, art yakıcıyla 31,8 kN. 10 km'de 1.452 km/sa
+    // (Mach 1,35), tavan 17.500 m, yük sınırı 8 G. Üç NR-30: kanat köklerinde 73'er, burnun sağ altında 55 mermi. Kanat altında 2 × 250 kg bomba
+    // ya da 2 × 760 L tank. Çoğunda SRD-3M mesafe radarı. Doğu Almanya 1959'da 12 MiG-19S aldı (yanında 12 MiG-19PM), 1968–69'a dek uçurdu.
+    id: 'mig19ddr', name: 'Mikoyan-Gurevich MiG-19S (Doğu Almanya)', abbr: 'MiG-19S DDR', origin: 'Almanya', year: 1959,
+    generation: 'J2', role: 'fighter', model: 'mig19ddr', family: 'su',
+    description: 'Sovyetler Birliği’nin düz uçuşta ses hızını aşan ilk avcısının Doğu Almanya’da uçan sürümü. İki motoru art yakıcıyla onu çok hızlı tırmandırır; 55° geri çekik kanadına rağmen iyi döner. Üç 30 mm topu tek seride ağır hasar verir ama mermisi ve yakıtı azdır, hızlı iner.',
+    hp: 185, armor: 0.12, crew: 1, engine: jet('2 × Tumansky RD-9B', 25.5, { count: 2, abKn: 31.8, spool: 5, tsfc: 0.092 }),
+    massEmpty: 5760, fuelKg: 1800, wingArea: 25, span: 9, clMax: 1.12, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.05, vneKmh: 1260, nMax: 8,
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.036, radar: 'srd3',
+    guns: [gun('nr30', 1, 55, 'nose'), gun('nr30', 2, 73, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 310, cruiseAlt: 10500, cd0: 0.0148, vmaxKmh: 1452, vmaxAlt: 10000,
   },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
@@ -2689,7 +2706,7 @@ const SPIN_PRONE: Record<string, number> = {
   // F-104: T kuyruk yüksek hücum açısında kanadın izine girer, burnu kaldırıp savrulur
   f104a: 1.7, f104g: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
-  cl13: 0.7, f84fde: 1.1, g91r3: 0.8,
+  cl13: 0.7, f84fde: 1.1, g91r3: 0.8, mig19ddr: 1.4,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2704,7 +2721,7 @@ const LENGTHS: Record<string, number> = {
   b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
-  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3,
+  il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
 };
 
 /**
@@ -2730,7 +2747,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   b66b: [12010, 0.95],
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65], f104g: [15240, 0.65],
-  f100d: [15240, 0.85], f8u2: [17680, 0.6],
+  f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.7],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {

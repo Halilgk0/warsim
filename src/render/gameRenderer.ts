@@ -1698,9 +1698,9 @@ export class GameRenderer {
     const show = s.gear > 0.01 && v.fine;
     for (const n of ['takimL', 'takimR', 'takimN', 'kapakL', 'kapakR']) if (j[n]) j[n].visible = show;
     // A-4B: bacağın ucunda burulan teker, katlanan destekler, ek kapaklar ve yuvalar; yuvaların kabuğu yalnız takım toplanınca
-    if (j.takimLT || j.kapakFL) {
+    if (j.takimLT || j.takimLC || j.kapakFL) {
       for (const [n, k] of GEAR_EXTRA) {
-        hinge(j[n], k * (/L[TD]?$/.test(n) ? upL : /R[TD]?$/.test(n) ? upR : up));
+        hinge(j[n], k * (/L[TDC]?$/.test(n) ? upL : /R[TDC]?$/.test(n) ? upR : up));
         if (j[n]) j[n].visible = show;
       }
       for (const n of GEAR_COVER) if (j[n]) j[n].visible = !show;
