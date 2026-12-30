@@ -31132,10 +31132,12 @@ const SU7_WING: CruFoil = {
   th: [0, 1, 0],
 };
 const su7U = (x: number, z: number) => (su7LE(x) - z) / su7C(x);
-const SU7_FL: [number, number] = [0.83, 2.762];
-const SU7_AI: [number, number] = [2.8, 4.46];
-const su7FlU = (x: number) => su7U(x, -0.64 - 1.14 * (x - 0.78));
-const su7AiU = (x: number) => su7U(x, -2.76 - 1.226 * (x - 2.9));
+const SU7_FL: [number, number] = [0.83, 2.776];
+const SU7_AI: [number, number] = [2.786, 4.46];
+// Flabın kökte, kanatçığın iç ucunda önü kırık (üst görselde ölçüldü)
+const su7FlU = (x: number) => su7U(x, x < 0.894 ? -0.6 + (0.894 - x) * 0.1 : 0.507 - 1.2381 * x);
+const su7AiZ = (x: number) => -2.778 - 1.2594 * (x - 2.916);
+const su7AiU = (x: number) => su7U(x, x < 2.916 ? -2.885 + 0.787 * (x - 2.78) : su7AiZ(x));
 const SU7_WT = 4.532;
 
 function su7Wings(H: SovHull): Geo[] {
@@ -31152,8 +31154,8 @@ function su7Wings(H: SovHull): Geo[] {
   };
   const [f0, f1] = SU7_FL;
   const [a0, a1] = SU7_AI;
-  const FX = D ? [f0, 0.88, 0.95, 1.05, 1.18, 1.4, 1.65, 1.92, 2.2, 2.48, f1] : [f0, 1.05, 1.4, 2.1, f1];
-  const AX = D ? [a0, 3.05, 3.35, 3.7, 4.08, a1] : [a0, 3.6, a1];
+  const FX = D ? [f0, 0.894, 0.95, 1.05, 1.18, 1.4, 1.65, 1.92, 2.2, 2.48, f1] : [f0, 0.894, 1.4, 2.1, f1];
+  const AX = D ? [a0, 2.916, 3.05, 3.35, 3.7, 4.08, a1] : [a0, 2.916, 3.6, a1];
   const gap = (x: number) => su7FlU(f1) + ((su7AiU(a0) - su7FlU(f1)) * (x - f1)) / (a0 - f1);
   put(ornPiece(F, { ...span([0.5, 0.66, 0.75, f0]), us: whole(su7FlU), ribs: [false, true], inset: 0.004 }));
   put(ornPiece(F, { ...span(FX), us: front(su7FlU), back: 'cove' }));
@@ -31161,17 +31163,17 @@ function su7Wings(H: SovHull): Geo[] {
   put(ornPiece(F, { ...span(AX), us: front(su7AiU), back: 'cove' }));
   put(ornPiece(F, { ...span([a1, SU7_WT]), us: whole(su7AiU), ribs: [true, true], inset: 0.004 }));
   const back = (h: (x: number) => number) => (x: number) => ornSteps(D ? 5 : 1).map((t) => h(x) + 0.0015 + (1 - h(x) - 0.0015) * (1 - (1 - t) ** 1.15));
-  const twin = (name: string, xs: number[], h: (x: number) => number, k = 1) => {
+  const twin = (name: string, xs: number[], h: (x: number) => number, eks: (x: number) => number, k = 1) => {
     const q = xs.map((x, i) => x + (i === 0 ? 0.004 : i === xs.length - 1 ? -0.004 : 0));
     const g = ornPair(ornPiece(F, { ...span(q), us: back(h), nose: true, ribs: [true, true] }), 0x7d8082, 0.4);
-    const p = (x: number) => ornV(F.mid(x, h(x)));
+    const p = (x: number) => ornV(F.mid(x, su7U(x, eks(x))));
     const q2 = sovTwin(name, p(xs[0]), p(xs[xs.length - 1]), g[0], g[1]);
     if (k !== 1) for (const e of q2) (e.userData.joint as JointTag).k = k;
     out.push(...q2);
   };
   // Geniş veterli flap gerçekte 25° açılır
-  twin('flap', FX, su7FlU, 0.46);
-  twin('aileron', AX, su7AiU);
+  twin('flap', FX, su7FlU, (x) => 0.507 - 1.2381 * x, 0.46);
+  twin('aileron', AX, su7AiU, su7AiZ);
 
   // ---- Perdeler: ortadaki büyük, uçtaki küçük; ikisi de hücum kenarını öne sarar, kanadın üstünde ve altında
   const fence = (x: number, up: [number, number][], dn: [number, number][], t: number, y0: number) => {
@@ -31209,10 +31211,9 @@ function su7Wings(H: SovHull): Geo[] {
   for (const s of [1, -1]) {
     // Kökün altında kovan çıkışının eğik kaması, kanatçığın menteşesindeki küçük kaporta
     out.push(hunTint(hexa([[s * 0.92, -0.3, 1.83], [s * 0.98, -0.3, 1.83], [s * 0.98, -0.352, 2.148], [s * 0.92, -0.352, 2.148], [s * 0.92, -0.27, 1.83], [s * 0.98, -0.27, 1.83], [s * 0.98, -0.24, 2.148], [s * 0.92, -0.24, 2.148]]), 0x6e7376, 0.5));
-    const hx = 3.62;
-    const u = su7AiU(hx);
-    const top = cruFoilPt(F, hx, u, 1);
-    out.push(hunTint(box(0.05, 0.022, 0.17, s * hx, top[1] + 0.006, top[2] - 0.02), 0xa4a8a7, 0.7));
+    // Menteşenin üstünde duran küçük eğik kapak
+    const kol = ([[3.62, -3.718], [3.669, -3.672], [3.701, -3.771], [3.653, -3.817]] as [number, number][]).map(([x, z]): V3 => [s * x, cruFoilPt(F, x, su7U(x, z), 1)[1], z]);
+    out.push(hunTint(hexa([...kol.map(([x, y, z]): V3 => [x, y - 0.004, z]), ...kol.map(([x, y, z]): V3 => [x, y + 0.013, z])]), 0xa4a8a7, 0.7));
   }
   return out;
 }
@@ -31412,8 +31413,10 @@ function su7Model(): ModelDef {
     markZ: -2.6,
     markR: 0.34,
     noFuselageMark: true,
-    finMark: [-6.49, 0.41],
-    finMarkY: 2.18,
+    finMark: [-6.433, 0.425],
+    finMarkY: 2.165,
+    wingMark: [3.369, 0.355],
+    wingMarkZ: -2.711,
     ownPitot: true,
     ownMast: true,
     flushGuns: true,
