@@ -23,6 +23,11 @@ export const RADARS = {
   apg30: { name: 'AN/APG-30', ranging: true, track: 2740, cone: 9, lookDown: 0 },
   // MiG-19S'lerin çoğundaki mesafe radarı (en wikipedia); nişangâhı besler, uzaklığı APG-30'a yakın alındı
   srd3: { name: 'SRD-3M', ranging: true, track: 2500, cone: 9, lookDown: 0 },
+  // MiG-19P'nin arama ve atış radarı RP-5 (en wikipedia, RP-1 Izumrud ailesi): bombardıman uçağını ~12, avcıyı ~4 km'den izler (yaklaşık); biri hava
+  // girişinin üst dudağında, biri ortasında iki anteni var. Füze yöneltmez
+  izumrud: { name: 'RP-5 Izumrud', track: 4000, cone: 30, lookDown: 0.03 },
+  // MiG-21F-13 ve Su-7B'nin konisindeki mesafe radarı; uzaklığı yaklaşık
+  srd5: { name: 'SRD-5M', ranging: true, track: 3000, cone: 9, lookDown: 0 },
   // F-104A'nın atış kontrol sistemi: 20 deniz mili arama, 10 deniz milinden yakında kilitlenme (Flight, 1958; Baugher), 45° yana bakış; aşağıya
   // bakış payı yaklaşık. Füze yöneltmez, yalnız topu ve Sidewinder'ı besler.
   asg14: { name: 'AN/ASG-14T-1', track: 15000, cone: 45, lookDown: 0.06 },

@@ -393,9 +393,17 @@ export const TECH: TechNode[] = [
     // Doğu Almanya'nın MiG-19S'i (1959): MiG-15bis'in ardından
     ac('mig19ddr', 'enerji', 7, 420, ['j_swept', 'de_rd9']),
   ]),
+  // Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30): MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Il-10 → Su-7B (PATH_PARENT);
+  // motor ve füze düğümleri nationTech.ts'te (su_*)
+  ...fresh([
+    ac('yak23', 'hafif', 5, 250, ['j_centrifugal']),
+    ac('mig17', 'enerji', 6, 350, ['j_swept', 'su_vk1f']),
+    ac('mig19pt', 'enerji', 7, 420, ['j_swept', 'su_rd9']),
+    ac('mig21', 'enerji', 7, 460, ['j_swept', 'su_r11']),
+    ac('su7b', 'taarruz', 7, 440, ['j_swept', 'su_al7']),
+  ]),
   ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
   ac('f22a', 'hafif', 8, 0, ['future'], { future: true }),
-  ac('mig21', 'enerji', 8, 0, ['future'], { future: true }),
   ac('rafale', 'enerji', 8, 0, ['future'], { future: true }),
   ac('f4e', 'agir', 8, 0, ['future'], { future: true }),
 
@@ -585,6 +593,7 @@ export const PATH_PARENT: Record<string, string> = {
   ac_f104a: 'ac_f100d',
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
   ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13', ac_g91r3: 'ac_f84fde', ac_mig19ddr: 'ac_mig15ddr',
+  ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10',
 };
 
 function nationPaths(list: TechNode[]): void {

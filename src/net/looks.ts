@@ -150,6 +150,11 @@ export const LOOK_TABLE: Readonly<Record<string, readonly [string, ...string[]]>
   f104g: ['de', 'kar', 'isik-renkli'],
   g91r3: ['de', 'kar', 'isik-sicak'],
   mig19ddr: ['de', 'kiragi', 'isik-kirmizi'],
+  yak23: ['su', 'kar', 'isik-sicak'],
+  mig17: ['su', 'kiragi', 'isik-kirmizi'],
+  mig19pt: ['su', 'kar', 'isik-renkli'],
+  mig21: ['su', 'kurdele-altin', 'isik-sicak'],
+  su7b: ['su', 'kiragi', 'isik-renkli'],
 };
 
 /**
@@ -162,6 +167,7 @@ export const LOOK_FROM: Readonly<Record<string, string>> = {
   f84fde: '2026-12-29', cl13: '2026-12-29', il28ddr: '2026-12-29',
   'cl13:boya-ormansisi': '2026-12-30',
   f104g: '2027-01-02', g91r3: '2027-01-02', mig19ddr: '2027-01-02',
+  yak23: '2027-01-06', mig17: '2027-01-06', mig19pt: '2027-01-06', mig21: '2027-01-06', su7b: '2027-01-06',
 };
 
 /** Bütün görünümlerin sayısı. */

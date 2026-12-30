@@ -254,6 +254,12 @@ export const LIVERIES: Record<string, Livery> = {
   // MiG-19S (Doğu Almanya, 1959): boyasız alüminyum
   mig19: metal(),
   mig19ddr: metal(),
+  // Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30): baştan sona boyasız alüminyum
+  mig17: metal(),
+  mig19pt: metal(),
+  mig21: metal(),
+  su7b: metal(),
+  yak23: metal(),
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal

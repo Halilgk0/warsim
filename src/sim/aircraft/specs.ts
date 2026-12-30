@@ -1022,6 +1022,50 @@ const DEFS: AircraftDef[] = [
     // Belgede 1.452 km/sa 10.000 m'de; oyundaki uçağın en hızlı olduğu irtifa tropopoz (11 km), azami hız orada tutturulur
     buildTime: 310, cruiseAlt: 10500, cd0: 0.0148, vmaxKmh: 1452, vmaxAlt: 11000,
   },
+  // ============================================================ Sovyetler Birliği'nin 1950'ler jetleri (2026-12-30, kullanıcının listesi)
+  {
+    // Yak-23 (en wikipedia; airwar.ru): boş 1.980, normal 3.384 kg; iç yakıt 910 L; 8,73 m açıklık, 8,13 m boy, 13,5 m² alan. RD-500 (Derwent
+    // V'in Sovyet üretimi) 15,6 kN. Deniz seviyesinde 925 km/sa, tırmanış 47 m/sn, tavan 14.800 m. İki NR-23, 90'ar mermi; kanat uçlarında iki
+    // 195 L tank ya da kanat altında iki 60 kg bomba. Birliklere 1949'un sonunda girdi, 310 yapıldı.
+    id: 'yak23', name: 'Yakovlev Yak-23', abbr: 'Yak-23', origin: 'Sovyetler Birliği', year: 1949,
+    generation: 'J1', role: 'fighter', model: 'yak23',
+    description: 'Motoru burnunun altında, egzozu kanadın hemen arkasında olan küçücük bir jet avcısı. Yalnız iki ton ağırlığıyla döneminin en hızlı tırmanan uçaklarındandır ve çevik döner. Düz kanadı ses hızına yaklaşınca sarsılır, iki 23 mm topunun mermisi azdır.',
+    hp: 135, armor: 0.1, crew: 1, engine: jet('Klimov RD-500', 15.6, { spool: 5.5, tsfc: 0.108 }),
+    massEmpty: 1980, fuelKg: 750, wingArea: 13.5, span: 8.73, clMax: 1.3, oswald: 0.78, mcrit: 0.76, mdd: 0.8, cdWave: 0.09, machTuck: 0.4, vneKmh: 960, nMax: 8,
+    roll: [150, 450, 650], tactic: 'energy', tailDragger: false, rearView: 0.6, gOnset: 8, airBrake: 0.02,
+    guns: [gun('nr23', 2, 90, 'nose')], loadouts: [STD],
+    buildTime: 190, cruiseAlt: 9000, vmaxKmh: 925, vmaxAlt: 0,
+  },
+  {
+    // MiG-17F (en wikipedia; airwar.ru): boş 3.919, normal 5.340, azami 6.069 kg; iç yakıt ~1.170 kg; 9,63 m açıklık, 11,26 m boy, 22,6 m² alan,
+    // içte 45°, dışta 42° geri çekik kanat. VK-1F 26,5 kN, art yakıcıyla 33,8 kN. 3.000 m'de 1.145, deniz seviyesinde 1.100 km/sa; tavan 16.600 m;
+    // tırmanış 65 m/sn; 8 G. Bir N-37 (40 mermi) ve iki NR-23 (80'er). Kanat altında iki 400 L tank ya da iki 250 kg bomba. 1953 başında üretimde.
+    id: 'mig17', name: 'Mikoyan-Gurevich MiG-17F', abbr: 'MiG-17F', origin: 'Sovyetler Birliği', year: 1953,
+    generation: 'J1', role: 'fighter', model: 'mig17',
+    description: 'MiG-15’in daha geri çekik ve ince kanatla yeniden çizilmiş ardılı: ses hızının hemen altında MiG-15 gibi savrulmaz, daha sıkı döner. F sürümünün motoruna Sovyetler’in ilk seri art yakıcısı eklendi; onunla çok hızlı tırmanır. Üç topu ağır vurur ama yavaş atar.',
+    hp: 172, armor: 0.12, crew: 1, engine: jet('Klimov VK-1F', 26.5, { abKn: 33.8, spool: 5, tsfc: 0.11 }),
+    massEmpty: 3919, fuelKg: 1170, wingArea: 22.6, span: 9.63, clMax: 1.17, oswald: 0.75, mcrit: 0.89, mdd: 0.93, cdWave: 0.05, machTuck: 0.2, vneKmh: 1160, nMax: 8,
+    roll: [150, 480, 560], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.034,
+    guns: [gun('n37', 1, 40, 'nose'), gun('nr23', 2, 80, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    buildTime: 265, cruiseAlt: 10500, vmaxKmh: 1145, vmaxAlt: 3000,
+  },
+  {
+    // MiG-19PT (en wikipedia; War Thunder wiki; airwar.ru MiG-19P): tek bir MiG-19P'nin R-3S (K-13) füzesi taşıyacak biçimde değiştirilmiş deneme
+    // uçağı; seriye girmedi. MiG-19P: 13,02 m boy, 9,0 m açıklık, 25 m² alan, boş 5.673 kg (füze rayları ve donanımıyla ~5.850 kg), iç yakıt
+    // 1.800 kg. 2 × RD-9B 25,5 kN, art yakıcıyla 31,8 kN. 1.432 km/sa, tavan 17.250 m, 8 G. Burun topu yok: kanat köklerinde iki NR-30, toplam 140
+    // mermi. RP-5 Izumrud radarı. Yıl R-3S'inki (yaklaşık).
+    id: 'mig19pt', name: 'Mikoyan-Gurevich MiG-19PT', abbr: 'MiG-19PT', origin: 'Sovyetler Birliği', year: 1960,
+    generation: 'J2', role: 'fighter', model: 'mig19pt',
+    description: 'Radarlı MiG-19P’nin ısı güdümlü R-3S füzesi taşıyacak biçimde değiştirilmiş deneme uçağı; gerçekte yalnız bir tane yapıldı. Burnundaki radar için burun topundan vazgeçildi, kanat köklerindeki iki 30 mm top kaldı. İki motoru art yakıcıyla onu çok hızlı tırmandırır; yakıtı azdır, hızlı iner.',
+    hp: 185, armor: 0.12, crew: 1, engine: jet('2 × Tumansky RD-9B', 25.5, { count: 2, abKn: 31.8, spool: 5, tsfc: 0.092 }),
+    massEmpty: 5850, fuelKg: 1800, wingArea: 25, span: 9, clMax: 1.02, flapCl: 1.56, takeoffCl: 1.1, oswald: 0.72, mcrit: 0.91, mdd: 0.94, machTuck: 0.05, vneKmh: 1260, nMax: 8,
+    roll: [190, 560, 1050], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.036, radar: 'izumrud',
+    guns: [gun('nr30', 2, 70, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 900 },
+    // Belgede azami hız 10.000 m'de; oyundaki uçağın en hızlı olduğu irtifa tropopoz (11 km), azami hız orada tutturulur
+    buildTime: 315, cruiseAlt: 10500, cd0: 0.0151, vmaxKmh: 1432, vmaxAlt: 11000,
+  },
   // ============================================================ Ağır avcı / avcı-bombardıman
   {
     id: 'bf110c', name: 'Messerschmitt Bf 110 C-4', abbr: 'Bf 110 C', origin: 'Almanya', year: 1939,
@@ -2583,14 +2627,33 @@ const DEFS: AircraftDef[] = [
   },
   // ============================================================ Sonraki aşama (radar ve füze)
   {
+    // MiG-21F-13 (en wikipedia; airwar.ru): boş 4.871, kalkış ~7.100 kg; iç yakıt 2.280 L (~1.900 kg, yaklaşık); 7,15 m açıklık, 13,46 m boy
+    // (pitotsuz), 23 m² delta kanat. R-11F-300 38,3 kN, art yakıcıyla 56,4 kN. Yüksekte 2.125, deniz seviyesinde 1.100 km/sa; tavan 19.000 m;
+    // 7 G. Gövdenin sağında bir NR-30, 60 mermi. Kanat altında iki R-3S, iki UB-16-57U roket gondolu ya da iki bomba (500 kg'a dek); gövde
+    // altında 490 L tank. SRD-5 mesafe radarı. 1960'ta üretimde.
     id: 'mig21', name: 'Mikoyan-Gurevich MiG-21F-13', abbr: 'MiG-21F', origin: 'Sovyetler Birliği', year: 1960,
-    generation: 'J2', role: 'fighter', model: 'jetDelta', playable: false,
-    description: 'Delta kanatlı, iki Mach yapabilen hafif önleyici. Art yakıcı ve ilk ısı güdümlü füzeler.',
-    hp: 160, armor: 0.1, crew: 1, engine: jet('Tumansky R-11F-300', 38.7, { abKn: 56.4, spool: 4, tsfc: 0.095 }),
-    massEmpty: 5600, fuelKg: 2000, wingArea: 23, span: 7.15, clMax: 1.0, oswald: 0.6, mcrit: 0.92, cdWave: 0.045, machTuck: 0.1, vneKmh: 1300, nMax: 7,
-    roll: [200, 550, 900], tactic: 'energy', tailDragger: false, rearView: 0.4, gOnset: 9,
-    guns: [gun('n37', 1, 30)], loadouts: [STD],
-    buildTime: 300, cruiseAlt: 10000, vmaxKmh: 2125, vmaxAlt: 12500,
+    generation: 'J2', role: 'fighter', model: 'mig21',
+    description: 'Küçük, hafif ve ses hızının iki katına çıkan üçgen kanatlı önleyici. Art yakıcıyla dakikalar içinde 11 kilometreye tırmanır; arkadan iki ısı güdümlü füze atar. Tek topunun mermisi ve yakıtı azdır, sert dönüşte üçgen kanadı hızını çabuk yer.',
+    hp: 165, armor: 0.1, crew: 1, engine: jet('Tumansky R-11F-300', 38.3, { abKn: 56.4, spool: 4.5, tsfc: 0.095, inletLoss: 0.09 }),
+    massEmpty: 4871, fuelKg: 1900, wingArea: 23, span: 7.15, clMax: 1.0, flapCl: 1.25, oswald: 0.62, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1300, nMax: 7,
+    roll: [210, 580, 1050], tactic: 'energy', tailDragger: false, rearView: 0.4, gOnset: 9, airBrake: 0.032, radar: 'srd5',
+    guns: [gun('nr30', 1, 60, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 1000 },
+    buildTime: 330, cruiseAlt: 11000, cd0: 0.0152, vmaxKmh: 2125, vmaxAlt: 11000,
+  },
+  {
+    // Su-7B (ru ve en wikipedia): boş 8.370, normal 11.983, azami 13.043 kg; iç yakıt 3.415 L (~2.760 kg); 9,31 m açıklık, 16,8 m boy, 34 m² alan,
+    // 60° geri çekik kanat. AL-7F-1 66,7 kN, art yakıcıyla 94,1 kN. Yüksekte 2.120, deniz seviyesinde 1.150 km/sa. Kanat köklerinde iki NR-30,
+    // 70'er mermi; 2.000 kg'a dek bomba ya da S-5 gondolu, gövde altında yan yana iki 640 L tank. İlk alay Haziran 1960'ta aldı.
+    id: 'su7b', name: 'Sukhoi Su-7B', abbr: 'Su-7B', origin: 'Sovyetler Birliği', year: 1961,
+    generation: 'J2', role: 'attacker', model: 'su7b',
+    description: 'Dev bir motorun çevresine kurulmuş avcı-bombardıman: alçakta ses hızını aşar, yüksekte bu hızın iki katına çıkar. İki tona dek bomba ya da roket taşır, kanat köklerinde iki 30 mm topu vardır. Çok yakıt yakar, uzun pist ister ve ağır döner; vurup hızla uzaklaşmak için yapıldı.',
+    hp: 225, armor: 0.15, crew: 1, engine: jet('Lyulka AL-7F-1', 66.7, { abKn: 94.1, spool: 5.5, tsfc: 0.092, inletLoss: 0.09 }),
+    massEmpty: 8370, fuelKg: 2760, wingArea: 34, span: 9.31, clMax: 0.95, flapCl: 1.2, oswald: 0.68, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1350, nMax: 7.5,
+    roll: [180, 600, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 7, airBrake: 0.034, airDuty: true, radar: 'srd5',
+    guns: [gun('nr30', 2, 70, 'nose')], loadouts: [STD],
+    dive: { diveAngle: 45, releaseAlt: 1000 },
+    buildTime: 350, cruiseAlt: 10500, cd0: 0.0175, vmaxKmh: 2120, vmaxAlt: 11000,
   },
   {
     id: 'f4e', name: 'McDonnell Douglas F-4E Phantom II', abbr: 'F-4E', origin: 'ABD', year: 1967,
@@ -2708,6 +2771,8 @@ const SPIN_PRONE: Record<string, number> = {
   f104a: 1.7, f104g: 1.7,
   f9f2: 0.7, f84f: 1.1, a4b: 0.8, f100d: 1.6, f8u2: 1.3,
   cl13: 0.7, f84fde: 1.1, g91r3: 0.8, mig19ddr: 1.4,
+  // MiG-17 MiG-15'ten uysal; delta kanatlı MiG-21 dik hücum açısında geç, ama birden bırakır; Su-7 alçak hızda affetmez
+  yak23: 0.9, mig17: 1.5, mig19pt: 1.4, mig21: 1.2, su7b: 1.6,
 };
 
 /** Gerçek gövde uzunlukları (m). Me 262 A-1a/U4: burundan taşan ~2 m'lik namlu sayılmaz (isabet kutusu gövdedir). */
@@ -2718,11 +2783,12 @@ const LENGTHS: Record<string, number> = {
   typhoon: 9.73, tempest5: 10.26, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
-  he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 14.5, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
+  he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 13.46, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
   b66b: 22.91,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,
+  yak23: 8.13, mig17: 11.26, mig19pt: 13.02, su7b: 16.8,
 };
 
 /**
@@ -2749,6 +2815,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
+  yak23: [14800, 0.9], mig17: [16600, 0.9], mig19pt: [17250, 0.75], mig21: [19000, 0.65],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {

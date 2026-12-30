@@ -228,6 +228,14 @@ export const MISSILES = {
     rangeMin: 1600, rangeMax: 17000, navGain: 3.4, guideDelay: 0.5, life: 60,
     fuse: 8, blastRadius: 9.5, damage: 62, rod: true, launchG: 4, dud: 0.14, rank: 2.5,
   },
+  // R-3S (K-13; 1960): Çin'de ele geçen bir AIM-9B'nin kopyası (en wikipedia, K-13). Sayıları AIM-9B'nin aynısı; yalnız boyu, açıklığı ve ağırlığı kendisinin
+  r3s: {
+    id: 'r3s', name: 'R-3S (K-13)', short: 'R-3S', seeker: 'ir', length: 2.84, dia: 0.127, span: 0.53,
+    mass: 75, propellant: 18.6, thrust: 17800, burn: 2.2, cdA: 0.0095, nMax: 10,
+    fov: 4, gimbal: 25, track: 11, aspect: 45, sense: 7200, sunAngle: 6, sunRate: 0.9, groundRate: 0.16, lure: 0.5,
+    rangeMin: 900, rangeMax: 4800, navGain: 3.2, guideDelay: 0.5, life: 20,
+    fuse: 9, blastRadius: 11, damage: 34, launchG: 2.5, dud: 0.14, rank: 1,
+  },
 } as const satisfies Record<string, MissileDef>;
 
 const bombDrag = (kg: number) => 0.006 + 0.05 * dm.pow(kg / 1000, 0.75);
@@ -278,7 +286,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'rp3', name: 'RP-3 roketi (60 lb)', short: 'RP-3', kind: 'rocket', mass: 36, drag: 0.006, families: ['uk'], rocket: ROCKETS.rp3, requires: ['rockets'] },
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
   // Roket gondolları (2026-12-29): MiG-19'un 8 borulu ORO-57K'sı, G.91'in 19 borulu Matra 116M'i. Boş gondolların ağırlığı yaklaşık (~35 kg)
-  { id: 'oro57k', name: 'ORO-57K roket gondolu (8 × S-5)', short: 'ORO-57K', kind: 'rocket', rounds: 8, mass: 67, drag: 0.016, carriers: ['mig19ddr'], mounts: ['wing'], rocket: ROCKETS.s5 },
+  { id: 'oro57k', name: 'ORO-57K roket gondolu (8 × S-5)', short: 'ORO-57K', kind: 'rocket', rounds: 8, mass: 67, drag: 0.016, carriers: ['mig19ddr', 'mig19pt', 'mig17'], mounts: ['wing'], rocket: ROCKETS.s5 },
+  // 16 borulu UB-16-57U (boş ~57 kg): MiG-21 ve Su-7
+  { id: 'ub16', name: 'UB-16-57U roket gondolu (16 × S-5)', short: 'UB-16-57U', kind: 'rocket', rounds: 16, mass: 121, drag: 0.018, carriers: ['mig21', 'su7b'], mounts: ['wing'], rocket: ROCKETS.s5 },
   { id: 'matra116', name: 'Matra 116M roket gondolu (19 × SNEB)', short: 'Matra 116M', kind: 'rocket', rounds: 19, mass: 162, drag: 0.022, carriers: ['g91r3'], mounts: ['wing'], rocket: ROCKETS.sneb },
   // Havadan havaya füzeler
   missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g'], 'j2_ir'),
@@ -286,6 +296,7 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   missile(MISSILES.aim9j, ['f100d'], 'us_aim9j'),
   missile(MISSILES.aim9d, ['f8u2'], 'us_aim9d'),
   missile(MISSILES.aim9c, ['f8u2'], 'us_aim9c'),
+  { ...missile(MISSILES.r3s, ['mig19pt', 'mig21'], 'su_r3s'), families: SU },
   // Atılabilir yakıt tankları
   tank('tank150', 'Küçük tank (200 L)', 150, 22, 0.035, ['drop_tanks']),
   tank('tank220', 'Orta tank (300 L)', 220, 28, 0.04, ['drop_tanks']),
@@ -297,7 +308,11 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { ...tank('tip500', 'Kanat ucu tankı (645 L)', 500, 60, 0.03, ['j_tiptank'], ['tip']), carriers: ['f104a', 'f104g'] },
   { ...tank('tank575', 'Kanat altı jet tankı (740 L)', 575, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['f104a', 'f104g'] },
   // MiG-19'un kanat altı tankı
-  { ...tank('tank590', 'Kanat altı tankı (760 L)', 590, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['mig19ddr'] },
+  { ...tank('tank590', 'Kanat altı tankı (760 L)', 590, 65, 0.05, ['drop_tanks', 'f_bigtank'], ['wing']), carriers: ['mig19ddr', 'mig19pt'] },
+  // MiG-21'in PTB-490'ı, Su-7'nin gövde altında yan yana duran iki tankı, Yak-23'ün kanat ucu tankları
+  { ...tank('tank400', 'Gövde altı tankı (490 L)', 400, 45, 0.035, ['drop_tanks'], ['center']), carriers: ['mig21'] },
+  { ...tank('tank510', 'Gövde altı jet tankı (640 L)', 515, 60, 0.03, ['drop_tanks'], ['center']), carriers: ['su7b'] },
+  { ...tank('tip150', 'Kanat ucu tankı (195 L)', 155, 20, 0.018, ['drop_tanks'], ['tip']), carriers: ['yak23'] },
   // Attacker'ın 250 galonluk karın tankı: geniş, yassı, gövdenin altına oturur
   tank('tank850', 'Karın tankı (1140 L)', 850, 85, 0.06, ['drop_tanks', 'f_bigtank']),
   tank('tip550', 'Kanat ucu tankı (870 L)', 550, 60, 0.025, ['j_tiptank'], ['tip']),
@@ -509,6 +524,63 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
       { id: 'rk', name: '2 × ORO-57K (16 roket) + 2 × FAB-250', place: [P('r', 'oro57k'), P('w', 'fab250')] },
       { id: 'rkt', name: '2 × ORO-57K (16 roket)', place: [P('r', 'oro57k')] },
+    ],
+  },
+  // MiG-19PT: MiG-19S'in askıları; içteki askıda R-3S rayı
+  mig19pt: {
+    maxLoad: 1500,
+    hardpoints: [W(660, ['bomb', 'tank'], 1, { at: 0.62 }), hp('r', 'Kanat altı (iç)', 'wing', 2, 1, 110, ['missile', 'rocket'], { at: 0.52 })],
+    presets: [
+      { id: 'r3', name: '2 × R-3S', place: [P('r', 'r3s')] },
+      { id: 'r3t', name: '2 × R-3S + iki dış tank', place: [P('r', 'r3s'), P('w', 'tank590')] },
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank590')] },
+      { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
+      { id: 'rkt', name: '2 × ORO-57K (16 roket)', place: [P('r', 'oro57k')] },
+    ],
+  },
+  // MiG-17F: ana takımın dışında birer askı: 400 L tank, 250 kg'lık bomba ya da ORO-57K
+  mig17: {
+    maxLoad: 720,
+    hardpoints: [W(360, ['bomb', 'tank', 'rocket'], 1, { at: 0.44 })],
+    presets: [
+      { id: 'tank', name: 'İki dış tank', place: [P('w', 'tank300')] },
+      { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
+      { id: 'rkt', name: '2 × ORO-57K (16 roket)', place: [P('w', 'oro57k')] },
+    ],
+  },
+  // MiG-21F-13: kanat altında birer askı (R-3S, roket gondolu ya da bomba), gövde altında tank
+  mig21: {
+    maxLoad: 1450,
+    hardpoints: [W(500, ['missile', 'rocket', 'bomb'], 1, { at: 0.55 }), C(450, ['tank'])],
+    presets: [
+      { id: 'r3', name: '2 × R-3S', place: [P('w', 'r3s')] },
+      { id: 'r3t', name: '2 × R-3S + gövde altı tank', place: [P('w', 'r3s'), P('c', 'tank400')] },
+      { id: 'tank', name: 'Gövde altı tank', place: [P('c', 'tank400')] },
+      { id: 'fb', name: '2 × FAB-250', place: [P('w', 'fab250')] },
+      { id: 'fb5', name: '2 × FAB-500', place: [P('w', 'fab500')] },
+      { id: 'rkt', name: '2 × UB-16-57U (32 roket)', place: [P('w', 'ub16')] },
+    ],
+  },
+  // Su-7B: kanat altında iki, gövde altında yan yana iki askı; toplam 2.000 kg (ru ve en wikipedia)
+  su7b: {
+    maxLoad: 2000,
+    hardpoints: [W(500, ['bomb', 'rocket'], 1, { at: 0.56 }), C(580, ['bomb', 'tank'], 2)],
+    presets: [
+      { id: 'fbt', name: '2 × FAB-500 + iki gövde tankı', place: [P('w', 'fab500'), P('c', 'tank510', 2)] },
+      { id: 'fb4', name: '4 × FAB-500', place: [P('w', 'fab500'), P('c', 'fab500', 2)] },
+      { id: 'fb2', name: '4 × FAB-250', place: [P('w', 'fab250'), P('c', 'fab250', 2)] },
+      { id: 'rk', name: '2 × UB-16-57U (32 roket) + 2 × FAB-500', place: [P('w', 'ub16'), P('c', 'fab500', 2)] },
+      { id: 'rkt', name: '2 × UB-16-57U + iki gövde tankı', place: [P('w', 'ub16'), P('c', 'tank510', 2)] },
+      { id: 'tank', name: 'İki gövde tankı', place: [P('c', 'tank510', 2)] },
+    ],
+  },
+  // Yak-23: kanat uçlarında birer 195 L tank; kanat altında birer küçük bomba (60 kg; oyunda FAB-50)
+  yak23: {
+    maxLoad: 460,
+    hardpoints: [hp('t', 'Kanat ucu', 'tip', 2, 1, 180, ['tank'], { at: 1 }), W(60, ['bomb'], 1, { at: 0.5 })],
+    presets: [
+      { id: 'tank', name: 'Kanat ucu tankları', place: [P('t', 'tip150')] },
+      { id: 'fb', name: '2 × FAB-50', place: [P('w', 'fab50')] },
     ],
   },
   // F-104G: beş askı (de.wikipedia: 5 × 500 lb ya da 2 × 1.000 lb, dört Sidewinder rayı, dört 645–740 L tank). Kanat uçlarında füze ya da tank, gövde
