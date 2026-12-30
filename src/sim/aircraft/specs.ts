@@ -11,6 +11,7 @@ import { RADARS, type RadarDef } from './radars';
 import { DECOYS, type DecoyDef } from './dispensers';
 import { EN, L, terms } from '../../i18n';
 import { DESC_EN, NAME_EN, ORIGIN_EN } from './specsEn';
+import { DERIVED, unpackDerived } from './derived';
 import * as dm from '../dmath';
 
 export type GenerationId = 'P1' | 'P2' | 'J1' | 'J2' | 'J3' | 'J4' | 'J45' | 'J5';
@@ -2846,6 +2847,12 @@ function derive(dd: AircraftDef): AircraftSpec {
   // İrtifa düşüşü: bilinen servis tavanına göre bulunmuş üs (Cd0'dan önce: azami hız düşüş bölgesinde olabilir)
   const ceil = CEILINGS[dd.lapseOf ?? dd.id];
   s.engine.lapse = ceil ? ceil[1] : undefined;
+  // Derlemede hesaplanmış tablo (derived.ts): açılışta yeniden hesaplanmaz
+  const row = DERIVED[dd.id];
+  if (row) {
+    unpackDerived(s, row);
+    return s;
+  }
   // Cd0: bilinen azami hızda itki = sürükleme
   {
     const h = dd.vmaxAlt;

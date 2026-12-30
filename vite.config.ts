@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { encyclopedia } from './tools/ansiklopedi/vite';
 import { serviceWorker } from './tools/sw/vite';
 import { launcherFiles } from './tools/launcher/vite';
+import { derivedSpecs } from './tools/turetim/vite';
 
 // Göreli adresler: oyun bir alt klasörde de açılabilsin (itch.io).
 // Geliştirmede /api istekleri yerel sunucuya (npm run serve, wrangler dev: 8787) gider.
@@ -34,7 +35,8 @@ export default defineConfig(({ mode }) => {
       : { proxy: { '/api': { target: process.env.WSB_API ?? 'http://localhost:8787', ws: true } } },
     // launcherFiles: masaüstü uygulamasının dosya listesi ve haberleri (dist/launcher/; erken erişimde dist-erken/launcher/, onu
     // "WarSimBox Erken" uygulaması okur)
-    plugins: [...(early ? [noIndex()] : []), launcherFiles(early), encyclopedia(), serviceWorker()],
+    // derivedSpecs: uçakların türetilen başarımı derlemede hesaplanır (tools/turetim/vite.ts)
+    plugins: [derivedSpecs(), ...(early ? [noIndex()] : []), launcherFiles(early), encyclopedia(), serviceWorker()],
   };
 });
 
