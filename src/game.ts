@@ -96,7 +96,7 @@ import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
 import { QuestBox, watchQuestDone } from './ui/quests';
 import { POLL_WARN, PollBox, dayBefore, pollNote } from './ui/poll';
-import { loadPoll, localVote, pollLocked, pollRunning } from './net/poll';
+import { loadPoll, localVote, pollRunning } from './net/poll';
 import { POLL } from './net/shared';
 import { FriendsBox, MULTI_ON } from './ui/friends';
 import { onFriends, refreshFriends, resetFriends } from './net/friends';
@@ -164,7 +164,7 @@ function storeSet(k: string, v: string): void {
 }
 
 /** Oylama uyarısının (2. nesil jetler hazır değil) bir kezlik penceresinin izi: hesapta haber izi, misafirde bu tarayıcıda. */
-const POLL_NOTE = `anket-uyari-${POLL.id}`;
+const POLL_NOTE = `anket-uzadi-${POLL.id}`;
 const POLL_NOTE_GUEST = `warsim.${POLL_NOTE}`;
 
 export class Game {
@@ -1000,7 +1000,7 @@ export class Game {
   /** Kış güncellemesinin yenilikleri gösterilsin mi: kış döneminde, erken erişimde ve eski sitede değil, bir kez. */
   /**
    * Oylama uyarısı herkese bir kez (2026-12-26, kullanıcı: "herkesin görmesi için sonraki girişlerde pop-up"): misafire ve oyunu vermiş
-   * olana da. İlk kez gelen misafir o girişte kış yeniliklerini görür, uyarı bir sonraki girişine kalır.
+   * olana da. 2026-12-30'da oylama uzayınca yeni metinle herkese bir kez daha (yeni kimlik). İlk kez gelen misafir o girişte kış yeniliklerini görür, uyarı bir sonraki girişine kalır.
    */
   private pollNoteDue(): boolean {
     if (OLD_SITE || !pollRunning() || this.shownOnce.has(POLL_NOTE) || this.winterDue()) return false;
@@ -1026,16 +1026,15 @@ export class Game {
     const n = pollNote();
     const last = dayBefore(POLL.ends);
     const status = localVote()
-      ? pollLocked() ? L('Verdiğin oy kesinleşti. Katıldığın için teşekkürler.', 'Your vote is final. Thanks for taking part.')
-        : L(`Verdiğin oyu ${dayBefore(POLL.locks)} sonuna dek değiştirebilirsin.`, `You can change your vote until the end of ${dayBefore(POLL.locks)}.`)
-      : currentAccount() ? L(`Oy vermek için son gün ${last}.`, `The last day to vote is ${last}.`)
-        : L(`Oy vermek için ücretsiz bir hesap yeterli. Son gün ${last}.`, `A free account is all you need to vote. The last day is ${last}.`);
+      ? L('Daha önce verdiğin oyu artık değiştirebilirsin.', 'You can now change the vote you already cast.')
+      : currentAccount() ? L('Henüz oy vermedin, sonucu senin oyun belirleyebilir.', 'You have not voted yet, and your vote could decide it.')
+        : L('Oy vermek için ücretsiz bir hesap yeterli.', 'A free account is all you need to vote.');
     this.modals.openNotice(
-      L('Oylama hakkında kısa bir not', 'A quick note about the vote'),
+      L('Oylama bir gün uzadı', 'Voting extended by one day'),
       `<div class="nt-poll"><img src="${import.meta.env.BASE_URL}anket/nesil.webp" alt="" draggable="false"><div>
         <p class="nt-ask">${L('Uçaksavar araçları hemen mi gelsin, 2. nesil uçaklarla mı?', 'Should the anti-aircraft vehicles arrive now, or together with the 2nd-gen aircraft?')}</p>
-        <p class="nt-warn">${POLL_WARN}<span><b>${n.head}</b> ${n.text}</span></p>
-        <p>${status}</p></div></div>`,
+        <p>${L(`Oylar başa baş gidiyor, bu yüzden oylama ${last} sonuna dek sürecek.`, `The vote is neck and neck, so it now runs until the end of ${last}.`)} ${status}</p>
+        <p class="nt-warn">${POLL_WARN}<span><b>${n.head}</b> ${n.text}</span></p></div></div>`,
       [
         { label: L('Tamam', 'OK'), run: () => {} },
         { label: L('Oylamaya bak', 'See the vote'), primary: true, run: () => this.poll.open() },
