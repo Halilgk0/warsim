@@ -1219,6 +1219,19 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     bildirim. Sayfa görünürken 5 sn'de gelmezse yeniden yükleme: hesapla harekâttaysa "Kaydet ve yeniden yükle" (otomatik kayıt yerine;
     kimliği `sessionStorage` `warsim.devam`, açılışta hazırlıktan sonra o kayıt açılır: `takeResumeId`), misafire yalnız "Yeniden
     yükle". Deneme: scratchpad `gb/gl_dene.cjs` (`WEBGL_lose_context`, bütün `/api` 503 ve sahte belirteçle çevrimdışı hesap).
+  - Ekran kartı çökmesi (2026-12-30, oyuncu bildirimi: telefonda pencere her açılışta geliyor, yeniden yüklemek düzeltmiyor; `src/glGuard.ts`).
+    Zayıf telefonda sürücü uzun süren tek işi çökmüş sayıp keser; ikinci kesilmede Chrome grafiği sayfaya ~2 dakika kapatır. Koruma:
+    - Yükleme ekranında zemin parça parça boyanır, her parçanın bitmesi beklenir (`gameRenderer.ts` `paintSliced`, `warm.ts` `gpuDone`);
+      telefonda önce hız ölçülür (`probe`), yavaşsa zemin dokusu 512, piksel oranı en çok 1,25. **Ekran kartına yeni bir büyük iş
+      (doku pişirme, toplu boyama) eklerken onu da parçala, hepsini tek karede verme.**
+    - Çökünce düzey `warsim.gl`'de saklanır: 1 hafif çizim (pil tasarrufu ayarları, kenar yumuşatma yok), 2 ayrıca ana menünün
+      arkasında 3B yok, açılış resmi (`game.ts` `flatMenu`). Menüde ya da açılıştan sonraki 20 sn'de çökerse doğrudan 2 ve sayfa
+      kendiliğinden yenilenir. Arka plandan dönerken kopma bellek içindir, sayılmaz. Oyuncu pil tasarrufunu kapatır ya da kaliteyi
+      Düşük'ün üstüne alırsa sıfırlanır (`clearGlGuard`).
+    - Chrome'un engeli sürerken geri sayımlı bekleme (`main.ts` `waitForGl`), açılınca oyun kendiliğinden başlar; kayıtlı çökme yoksa
+      hata yazısının arkasında sessizce yeniden denenir (`retryGl`).
+    - Pencerede kısa kod: `G2Z1 · ARM Mali…` = düzey, o anki iş (A açılış, Z zemin, D derleme, C çizim), çökme sayısı, ekran kartı.
+      Oyuncunun ekran görüntüsünden okunur; sunucuya bir şey gönderilmez. Deneme: CDP `Browser.crashGpuProcess` (scratchpad `gl30/akis.cjs`).
   - İnşa çubuğu tek sıra (2026-12-11, oyuncu bildirimi #86): telefonda solda sekmeler, ortada yana kayan kartlar, sağda kapat (bilgi
     satırı ve açıklamalar gizli); masaüstünde Şehir kartları tek sırada, sığmayanlar yana kayar (tekerlek de; `build.ts`). Çubuk
     yarım saniyede bir yalnız değişen kısmı yazar (kaydırma yerinde kalır). Şehir sekmesi telefonda ekranın %55'i → %24–31'i,

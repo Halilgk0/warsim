@@ -1,5 +1,6 @@
 import './style.css';
 import { Game } from './game';
+import { glBlockLeft, glCode } from './glGuard';
 import { EN, L, LANG } from './i18n';
 import { loadMapParallel } from './render/mapLoad';
 import { MAPS } from './sim/maps';
@@ -48,11 +49,14 @@ function webgl2(): boolean {
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('rec')) {
   // Video kaydı (yalnız geliştirme sunucusunda; tools/rec)
   void import('./rec/recorder').then((m) => m.startRecorder());
+} else if (!webgl2() && glBlockLeft()) {
+  void waitForGl();
 } else if (!webgl2()) {
   fail(L(
     'Bu tarayıcı 3B grafiği (WebGL 2) desteklemiyor ya da grafik hızlandırması kapalı. Güncel Chrome, Safari, Edge ya da Firefox ile dene.',
     'This browser does not support 3D graphics (WebGL 2), or hardware acceleration is turned off. Try an up-to-date Chrome, Safari, Edge or Firefox.',
   ));
+  void retryGl();
 } else {
   void start();
   registerOfflineCache();
@@ -69,6 +73,36 @@ function registerOfflineCache(): void {
   const go = () => setTimeout(() => void navigator.serviceWorker.register('./sw.js').catch(() => {}), 4000);
   if (document.readyState === 'complete') go();
   else window.addEventListener('load', go, { once: true });
+}
+
+/**
+ * Ekran kartı az önce iki kez çöktü (glGuard.ts): Chrome grafiği sayfaya ~2 dakika kapatır, sayfayı yenilemek açmaz. Geri sayımla
+ * beklenir, açılınca oyun hafif çizimle kendiliğinden başlar.
+ */
+async function waitForGl(): Promise<void> {
+  const el = document.getElementById('loading');
+  const span = el?.querySelector('span');
+  for (let i = 0; ; i++) {
+    const left = Math.ceil(glBlockLeft() / 1000);
+    if (left <= 0 || (i % 5 === 4 && webgl2())) break;
+    if (span) span.textContent = L(`Ekran kartı toparlanıyor, oyun ${left} sn içinde daha hafif çizimle açılacak…`, `The graphics chip is recovering; the game opens with lighter graphics within ${left} s…`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (!webgl2()) {
+    fail(`${L('Tarayıcı grafiği geri vermedi. Tarayıcıyı ya da uygulamayı tamamen kapatıp yeniden aç.', 'The browser did not give the graphics back. Close the browser or the app completely and open it again.')}<br><small>${L('Kod', 'Code')}: ${glCode().replace(/[<&]/g, '')}</small>`);
+    return;
+  }
+  if (span) span.textContent = L('Yükleniyor…', 'Loading…');
+  void start();
+  registerOfflineCache();
+}
+
+/** Grafik yok ama kayıtlı çökme de yok (engel eski sürümden ya da başka sayfadan kalmış olabilir): geri gelirse sayfa kendiliğinden açılır. */
+async function retryGl(): Promise<void> {
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 5000));
+    if (webgl2()) return location.reload();
+  }
 }
 
 /** İki kare sonra (tarayıcı arada çizsin). */

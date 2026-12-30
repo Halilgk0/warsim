@@ -44,7 +44,8 @@ import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
-import { compileVisible, emptyable, skipEmpty, warmMesh, warmShadowDepth } from './warm';
+import { glLevel, glStep } from '../glGuard';
+import { compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth } from './warm';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
 import { FestiveFx } from './festiveFx';
@@ -69,6 +70,10 @@ const MAX_AC = 256;
  * bakışta evin önünü kapatıyordu (2026-12-17, oyuncu bildirimi #96).
  */
 const WOOD_GAP = 50;
+/** Yükleme ekranında ekran kartına bir kerede verilecek zemin boyası (ms). */
+const SLICE_MS = 30;
+/** Bu hızın altında (piksel / ms) ekran kartı zayıf: zeminin tamamı Düşük'te bile 2 sn'den uzun sürerdi. */
+const WEAK_RATE = 1200;
 /** Telefon ve tablet: bellek dar (fitGround). */
 const LOW_MEMORY = window.matchMedia('(pointer: coarse)').matches;
 
@@ -210,9 +215,11 @@ function makeRenderer(record: boolean): THREE.WebGLRenderer {
   const powerPreference = 'high-performance';
   if (!record && !(import.meta.env.DEV && /[?&]logz/.test(location.search))) {
     const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, powerPreference });
+    // Ekran kartı daha önce çöktüyse kenar yumuşatma yok (glGuard.ts): çizim yüzeyi dörtte bire iner
+    const antialias = glLevel() === 0;
+    const context = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias, premultipliedAlpha: true, powerPreference });
     if (context) {
-      return new THREE.WebGLRenderer({ canvas, context, antialias: true, powerPreference, logarithmicDepthBuffer: (context.getParameter(context.DEPTH_BITS) as number) < 24 });
+      return new THREE.WebGLRenderer({ canvas, context, antialias, powerPreference, logarithmicDepthBuffer: (context.getParameter(context.DEPTH_BITS) as number) < 24 });
     }
   }
   return new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: record, powerPreference });
@@ -272,10 +279,13 @@ export class GameRenderer {
    */
   private get baseRatio(): number {
     const { quality: q, resolution: r } = settings.graphics;
+    if (this.weak || glLevel() > 0) return Math.min(window.devicePixelRatio, 1.25);
     return Math.min(window.devicePixelRatio, q !== 'low' || r === '1' || (r === 'auto' && this.sharpLow) ? 2 : 1.5);
   }
   /** Düşük kalitede de 2× keskinliğe yetecek kadar hızlı ekran kartı (warm ölçer). */
   private sharpLow = false;
+  /** Zayıf ekran kartı (paintSliced ölçer; giriş seviyesi telefonlar): küçük zemin dokusu, düşük piksel oranı. */
+  private weak = false;
   private readonly resAuto = new AutoResolution();
   /** Video kaydı: çözünürlük sabit. */
   private fixedBuffer = false;
@@ -675,7 +685,7 @@ export class GameRenderer {
     const edge = 0.36 * g.ring * far * px * 2 ** g.bias;
     this.terrain.setFloor(edge * 1.01);
     this.terrain.setDetail(g.mesh);
-    const n = Math.min(LOW_MEMORY ? g.tn : g.n, Math.max(768, Math.ceil(want / 128) * 128));
+    const n = this.weak || glLevel() > 0 ? 512 : Math.min(LOW_MEMORY ? g.tn : g.n, Math.max(768, Math.ceil(want / 128) * 128));
     this.terrain.setGround({ n, finest: far > 1.3 ? edge / 2 : edge, taps: g.taps, bias, mix: g.mix });
   }
 
@@ -950,27 +960,73 @@ export class GameRenderer {
     this.frame(0, 1, false, false);
     this.syncGroundShadows();
     // Zemin, boyacısı hazır olur olmaz boyanır: ekran kartı onu ilk kullanımda kendi diline çevirirken öbürleri derlenmeyi sürdürür
-    const ground = this.terrain.bake.compile().then(() => {
-      this.paintGround(Infinity);
-      this.renderer.getContext().flush();
-    });
+    glStep('Z');
+    const ready = this.terrain.bake.compile();
+    // Telefonda önce hız ölçülür (öbür derlemeler ölçümü bozmasın), yavaşsa zemin dokusu küçülür
+    if (LOW_MEMORY && !this.fixedBuffer) {
+      await ready;
+      if (!(await this.probe())) return;
+    }
+    const ground = ready.then(() => this.paintSliced()).then(() => glStep('D'));
     // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
     const seen = compileVisible(this.renderer, this.scene, this.camera);
-    this.renderer.compile(this.scene, this.camera);
+    if (glLevel() === 0) this.renderer.compile(this.scene, this.camera);
     this.bloom.air = this.airOn;
     if (this.glowOn) this.bloom.prepare();
     this.prepareShadows();
     await Promise.all([ground, seen]);
+    glStep('C');
     this.terrain.bake.measure();
     const { rate } = this.terrain.bake;
     if (!rate || this.fixedBuffer) return;
     rateDevice(1e6 / rate, this.gpu.software);
     // Düşük'te 2× keskinlik: ekran pikseli boyama pikselinin ~0,06'sı kadar sürüyor (ölçüm); tam ekran 5 ms'ye sığıyorsa
-    const sharp = !this.gpu.software && (window.innerWidth * window.innerHeight * 4 * 0.06) / rate < 5;
+    const sharp = !this.gpu.software && !this.weak && (window.innerWidth * window.innerHeight * 4 * 0.06) / rate < 5;
     if (sharp === this.sharpLow) return;
     this.sharpLow = sharp;
     this.applyResolution();
     this.fitGround();
+  }
+
+  /** Boyama hızı (telefonda, zemin boyanmadan önce): ~0,1 sn'lik birkaç küçük parça. false: bağlantı koptu. */
+  private async probe(): Promise<boolean> {
+    if (!(await this.paintSliced(6))) return false;
+    const { rate } = this.terrain.bake;
+    if (!rate || rate >= WEAK_RATE || this.weak) return true;
+    this.weak = true;
+    this.applyResolution();
+    this.groundFit = 0;
+    this.fitGround();
+    return true;
+  }
+
+  /**
+   * Yükleme ekranında zemini boya: parça parça, her parçanın ekran kartında bitmesi beklenerek. Hepsi birden verilince iş zayıf
+   * telefonda ~10 sn sürüyor, sürücü çökmüş sayıp kesiyordu (glGuard.ts). Parça ~30 ms'ye göre büyür ya da küçülür: hızlı kartta
+   * birkaç parçada biter. false: bağlantı koptu.
+   */
+  private async paintSliced(max = 5000): Promise<boolean> {
+    const { bake } = this.terrain;
+    if (this.fixedBuffer || !this.terrain.painted) {
+      this.paintGround(Infinity);
+      this.renderer.getContext().flush();
+      return true;
+    }
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    let budget = bake.rate ? Math.max(8192, bake.rate * SLICE_MS) : 8192;
+    for (let i = 0; i < max; i++) {
+      const before = bake.painted;
+      const t = performance.now();
+      this.paintGround(budget);
+      const px = bake.painted - before;
+      if (!(await gpuDone(gl))) return false;
+      const ms = Math.max(0.5, performance.now() - t);
+      // İlk parça sürücünün bekleyen işini de taşır: sayılmaz
+      if (i > 0 && px >= 4096) bake.rate = Math.max(bake.rate, px / ms);
+      if (bake.ready || !px) break;
+      budget = Math.min(1048576, Math.max(8192, budget * Math.min(4, Math.max(0.25, SLICE_MS / ms))));
+    }
+    return true;
   }
 
   /**
@@ -981,7 +1037,7 @@ export class GameRenderer {
     if (this.fixedBuffer) return Infinity;
     const rate = this.terrain.bake.rate;
     if (!rate) return settings.graphics.quality === 'high' ? 262144 : 98304;
-    return Math.min(524288, Math.max(16384, rate * Math.min(5, Math.max(2, realDt * 200))));
+    return Math.min(524288, Math.max(this.weak || glLevel() > 0 ? 4096 : 16384, rate * Math.min(5, Math.max(2, realDt * 200))));
   }
 
   /** Güneş gölgesinin gölgelendiricileri arka planda derlenir; bitince gölge açılır (shadows.ts ready). */

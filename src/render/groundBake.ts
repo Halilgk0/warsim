@@ -24,6 +24,10 @@ const SNAP = 16;
 const MARGIN = 2;
 /** Güneş bu kadar dönünce (radyan) gölgeler yenilenir: alçak güneşte gölge hızlı kayar. */
 const SUN_STEP = 0.06;
+/** Tek çizimde verilecek iş (ms, ölçülen hıza göre): zayıf telefonun sürücüsü uzun süren işi çökmüş sayıp keser (glGuard.ts). */
+const CHUNK_MS = 80;
+/** Bu hızın altındaki (piksel / ms) ekran kartı zayıf sayılır: ölçüm geçişi yapılmaz, parçalardan bulunan hız kullanılır. */
+export const SLOW_RATE = 4000;
 /** Ekrana atılan ışınlar: sütun ve sıra. */
 const COLS = 9;
 const ROWS = 12;
@@ -443,6 +447,7 @@ export class GroundBake {
     const k = this.levels.length - 1;
     const l = this.levels[k];
     if (!this.painter || !l || l.x1 - l.x0 < 512 || l.z1 - l.z0 < 512) return;
+    if (this.rate && this.rate < SLOW_RATE) return;
     const r = this.renderer;
     const gl = r.getContext() as WebGL2RenderingContext;
     const one = new Uint8Array(4);
@@ -702,12 +707,17 @@ export class GroundBake {
         if (zm < z1) l.dirty.push([x0, zm, x1, z1]);
       }
     }
-    // Görünen yerler, kabadan inceye. En kaba düzey (haritanın tamamı) boşsa bütçeye bakılmaz: kalite değişince ya da ekran kartı
-    // bağlamı dönünce zemin bir an kara görünmesin
+    // Görünen yerler, kabadan inceye. En kaba düzey (haritanın tamamı) boşsa bütçeye bakılmaz: kalite değişince zemin bir an kara
+    // görünmesin. Yine de ekran kartına parça parça gider; hız daha ölçülmediyse (yükleme ekranı) bütçe kadar
     for (let k = L - 1; k >= 0; k--) {
       if (!this.aim(k, 0)) continue;
-      const all = k === L - 1 && levels[k].x1 <= levels[k].x0;
-      if (left > 0) left -= this.grow(k, sun, all ? Infinity : left);
+      if (k === L - 1 && levels[k].x1 <= levels[k].x0 && budget !== Infinity && this.rate > 0) {
+        const chunk = Math.max(16384, this.rate * CHUNK_MS);
+        for (let i = 0; i < 8 && !this.covers(k); i++) {
+          left -= this.grow(k, sun, chunk);
+          r.getContext().flush();
+        }
+      } else if (left > 0) left -= this.grow(k, sun, left);
       if (!this.covers(k)) this.ready = false;
     }
     // Kalan bütçeyle: güneş döndükçe gölgeler (şerit şerit), sonra çevredeki pay (kaydırınca hazır olsun)

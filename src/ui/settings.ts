@@ -179,6 +179,20 @@ export function setBatterySaver(on: boolean): void {
     g.saverPrev = null;
   }
 }
+/** Ekran kartı çökünce hafif çizim (glGuard.ts): pil tasarrufu ayarları. quiet: çiziciye uygulanmaz (sayfa yenilenecek). */
+export function goLight(quiet: boolean): void {
+  setBatterySaver(true);
+  settings.graphics.auto = false;
+  if (!quiet) {
+    saveSettings();
+    return;
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    /* depolama kapalı */
+  }
+}
 /** Pil tasarrufu açıkken oyuncu ayarlarından birini değiştirirse tasarruf biter (önceki ayarlar geri gelmez). */
 export function dropBatterySaver(): void {
   settings.graphics.saverPrev = null;

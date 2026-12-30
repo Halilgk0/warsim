@@ -84,6 +84,7 @@ import { Tutorial } from './ui/tutorial';
 import { MAP_BASE, MAP_SCALE } from './sim/mapData';
 import { AutoFast } from './autoFast';
 import { diagText, setDiagProvider } from './diag';
+import { glLevel, takeGlTold } from './glGuard';
 import { GlLost, takeResumeId } from './ui/glLost';
 import { QUESTS_ON, QuestTracker } from './questTracker';
 import { claimSanta, flushQuests, onQuests, onWelcomeGift } from './questStore';
@@ -503,11 +504,13 @@ export class Game {
     if (text) el.querySelector('span')!.textContent = text;
     if (!quiet) el.classList.remove('hidden');
     this.warming = true;
-    void this.renderer.warm()
+    void (this.flatMenu ? Promise.resolve() : this.renderer.warm())
       .catch((e) => this.reportError(e))
       .finally(() => {
         this.warming = false;
+        this.warmedAt = performance.now();
         if (!this.mapLoading) el.classList.add('hidden');
+        if (this.flatMenu && takeGlTold()) this.toast(this.lightText());
         if (picked) {
           const name = QUALITY[settings.graphics.quality].name;
           this.toast(L(`Grafik kalitesi bilgisayarına göre seçildi: ${name}. Ayarlar → Grafik’ten değiştirebilirsin.`, `Graphics quality picked for your computer: ${name}. You can change it in Settings → Graphics.`));
@@ -1523,7 +1526,32 @@ export class Game {
 
   /** Grafik bağlantısı geri geldi (three.js her şeyi yeniden yükler): oyun kaldığı yerden akar. */
   glRestored(): void {
-    this.toast(L('Grafik bağlantısı geri geldi', 'Graphics connection restored'));
+    const light = takeGlTold();
+    if (light) this.renderer.applyGraphics(true);
+    // Harekât açılırken koptuysa onun bekleyen işi de çalışır
+    const next = this.afterWarm;
+    this.afterWarm = () => {
+      next?.();
+      this.toast(light ? this.lightText() : L('Grafik bağlantısı geri geldi', 'Graphics connection restored'));
+    };
+    // Gölgelendiriciler ve zemin yükleme ekranında yeniden hazırlanır: hepsi tek karede verilince zayıf telefon yine çöküyordu
+    this.warmUp(L('Grafik geri geliyor…', 'Bringing the graphics back…'));
+  }
+
+  private lightText(): string {
+    return L('Ekran kartı oyuna yetişemedi, oyun hafif çizime geçti. Ayarlar → Grafik’ten değiştirebilirsin.',
+      'The graphics chip could not keep up, so the game switched to lighter graphics. You can change it in Settings → Graphics.');
+  }
+
+  /** Yükleme ekranı kalkalı 20 sn olmadı (glLost.ts: açılışta çöken cihaz doğrudan en hafif çizime geçer). */
+  get justStarted(): boolean {
+    return this.warming || performance.now() - this.warmedAt < 20000;
+  }
+  private warmedAt = 0;
+
+  /** En hafif çizimde (glGuard.ts) ana menünün arkasında harita çizilmez, resim durur. */
+  private get flatMenu(): boolean {
+    return this.mode === 'menu' && glLevel() === 2;
   }
 
   /** Oyuncunun kollarının evresi: dönüşe geçen kol kısa bildirimle söylenir (neden panelde de yazar; 2026-11-21 oyuncu bildirimi). */
@@ -2750,6 +2778,14 @@ export class Game {
     return this.modals.isOpen || this.hangar.isOpen || this.pause.isOpen || this.news.isOpen || this.feedback.isOpen || this.login.isOpen || this.profile.isOpen || this.player.isOpen || this.ads.isOpen || this.customize.isOpen || this.shop.isOpen || this.questBox.isOpen || this.poll.isOpen || this.turtles.isOpen || this.nationSwitch.isOpen;
   }
 
+  private flatShown = false;
+  private showFlat(on: boolean): void {
+    this.flatShown = on;
+    const img = (window as unknown as { __acilis?: string }).__acilis ?? 'yukleme.jpg';
+    $('app').style.background = on ? `#2a3439 url("${import.meta.env.BASE_URL}${img}") center 40% / cover` : '';
+    this.renderer.dom.style.visibility = on ? 'hidden' : '';
+  }
+
   private tick(now: number): void {
     const raw = (now - this.last) / 1000;
     const real = Math.min(raw, 0.1);
@@ -2760,7 +2796,9 @@ export class Game {
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
     // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
     // Anket de öyle: ekranı kendi sahnesi kaplar
-    const still = this.mode === 'menu' && (this.shop.isOpen || this.poll.isOpen);
+    const flat = this.flatMenu;
+    if (flat !== this.flatShown) this.showFlat(flat);
+    const still = this.mode === 'menu' && (this.shop.isOpen || this.poll.isOpen || flat);
     // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor).
     // Lobide izlenen oyun da (arka plandaysa); oyuna geçilirken (dünya yükleniyor) yerel adım yok
     const room = this.mode === 'play' ? this.session
@@ -2845,7 +2883,9 @@ export class Game {
       // Arka plan: harita yavaşça döner; oyun arayüzü gizli
       if (!still) rig.yaw += real * 0.025;
       this.drawDebt = 0;
-      this.renderer.frame(real, Math.min(this.acc / STEP, 1));
+      // Çizilmeyen dünyanın olayları birikmesin (olayları çizim siler)
+      if (flat) this.world.events.length = 0;
+      else this.renderer.frame(real, Math.min(this.acc / STEP, 1));
       this.tutorial.update();
       // Fazla kayıt uyarısı: e-posta penceresi ya da öğretici açıksa onlar kapanınca
       if (this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy) this.showCleanup();
