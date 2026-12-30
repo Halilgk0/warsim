@@ -205,6 +205,11 @@ export function levelCost(cents: number, level: number): number {
 export const PLAY_TEST_UNTIL = Date.UTC(2026, 11, 18, 21);
 export const TESTER_DAYS = 14;
 export const TESTER_OFF = 0.2;
+/**
+ * Test pilotlarına teşekkür hediyesi (2026-12-30, kullanıcı): rozetli her hesaba bir kez bu kadar Zümrüt Kaplumbağa, oyuna girince
+ * (worker/index.ts testerGift; penceresi game.ts showTesterGift). Google Play ve Discord duyurusunda söz verildi.
+ */
+export const TESTER_TURTLES = 1000;
 
 /** Testçi indiriminin bittiği an (ms; başlamadıysa 0). */
 export const testerEnds = (from: number | null | undefined): number => (from ? from + TESTER_DAYS * 86400000 : 0);

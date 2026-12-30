@@ -35,7 +35,7 @@
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
-import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, supportCurrency, type SupportCurrency, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
+import { FEEDBACK_ACTS, TESTER_TURTLES, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, supportCurrency, type SupportCurrency, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
 import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
@@ -1934,30 +1934,42 @@ const questPath = (id: string): string => `$."${id}"`;
  */
 async function questsReply(env: Env, a: AccountRow, welcome = false): Promise<Response> {
   const gift = welcome ? await welcomeGift(env, a) : null;
-  // welcome: hesap hediyeyi aldı (şimdi ya da önce; oyun pencereyi hesap başına bir kez açar), gift: bu istek verdi
-  return json({ ...(await questsBody(env, a)), ...(gift ? { welcome: WELCOME_KEYS } : {}), ...(gift === 'new' ? { gift: WELCOME_KEYS } : {}) });
+  const tester = welcome ? await testerGift(env, a) : null;
+  // welcome, testerGift: hesap hediyeyi aldı (şimdi ya da önce; oyun pencereyi hesap başına bir kez açar), gift: bu istek verdi
+  return json({
+    ...(await questsBody(env, a)), ...(gift ? { welcome: WELCOME_KEYS } : {}), ...(gift === 'new' ? { gift: WELCOME_KEYS } : {}),
+    ...(tester ? { testerGift: TESTER_TURTLES } : {}),
+  });
 }
 
 /**
  * Hoş geldin hediyesi (net/shop.ts WELCOME_KEYS; 2026-12-21): ana oyunda her hesaba bir kez, görevler ilk istendiğinde (oyun açılınca).
- * quest_claims'teki gün 0 'hosgeldin' satırı bir kez yazılır; anahtar ve defter satırı (reason 'gift'), görev anahtarı gibi, yalnız bu
- * işlemde yazılan satıra bağlı: aynı anda gelen iki istek iki kez vermez. Erken erişimin cüzdanına verilmez (null). 'new': bu istek
- * verdi, 'had': daha önce verilmişti.
+ * Erken erişimin cüzdanına verilmez (null).
  */
-async function welcomeGift(env: Env, a: AccountRow): Promise<'new' | 'had' | null> {
-  if (isEarly(env)) return null;
+const welcomeGift = async (env: Env, a: AccountRow): Promise<'new' | 'had' | null> =>
+  (isEarly(env) ? null : giftOnce(env, a, 'hosgeldin', WELCOME_KEYS, 'key_ledger', wallet.keys));
+
+/** Test pilotlarına teşekkür (shared.ts TESTER_TURTLES; 2026-12-30): rozetli hesaba bir kez, oyun açılınca. Yalnız ana sunucuda. */
+const testerGift = async (env: Env, a: AccountRow): Promise<'new' | 'had' | null> =>
+  (isEarly(env) || !a.tester_at ? null : giftOnce(env, a, 'test-pilotu', TESTER_TURTLES, 'turtle_ledger', 'turtles'));
+
+/**
+ * Hesaba bir kezlik hediye. quest_claims'teki gün 0 satırı bir kez yazılır; bakiye (accounts'taki sütun) ve defter satırı (reason 'gift',
+ * ref hediyenin adı), görev anahtarı gibi, yalnız bu işlemde yazılan satıra bağlı: aynı anda gelen iki istek iki kez vermez. 'new': bu
+ * istek verdi, 'had': daha önce verilmişti.
+ */
+async function giftOnce(env: Env, a: AccountRow, id: string, n: number, ledger: 'key_ledger' | 'turtle_ledger', col: string): Promise<'new' | 'had'> {
   const w = wid(a);
-  if (await env.DB.prepare("SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w).first()) return 'had';
-  const fresh = "EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = 0 AND quest = 'hosgeldin' AND credited = 0)";
-  const K = wallet.keys;
+  if (await env.DB.prepare('SELECT 1 AS x FROM quest_claims WHERE account_id = ? AND day = 0 AND quest = ?').bind(w, id).first()) return 'had';
+  const fresh = 'EXISTS (SELECT 1 FROM quest_claims WHERE account_id = ?1 AND day = 0 AND quest = ?2 AND credited = 0)';
   const now = Date.now();
   const done = await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO quest_claims (account_id, day, quest, at) VALUES (?1, 0, 'hosgeldin', ?2)").bind(w, now),
+    env.DB.prepare('INSERT OR IGNORE INTO quest_claims (account_id, day, quest, at) VALUES (?1, 0, ?2, ?3)').bind(w, id, now),
     env.DB.prepare(
-      `INSERT INTO key_ledger (account_id, delta, balance, reason, ref, at) SELECT ?1, ?2, ${K} + ?2, 'gift', 'hosgeldin', ?3 FROM accounts WHERE id = ?4 AND ${fresh}`,
-    ).bind(w, WELCOME_KEYS, now, a.id),
-    env.DB.prepare(`UPDATE accounts SET ${K} = ${K} + ?2 WHERE id = ?3 AND ${fresh}`).bind(w, WELCOME_KEYS, a.id),
-    env.DB.prepare("UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = 0 AND quest = 'hosgeldin'").bind(w),
+      `INSERT INTO ${ledger} (account_id, delta, balance, reason, ref, at) SELECT ?1, ?3, ${col} + ?3, 'gift', ?2, ?4 FROM accounts WHERE id = ?5 AND ${fresh}`,
+    ).bind(w, id, n, now, a.id),
+    env.DB.prepare(`UPDATE accounts SET ${col} = ${col} + ?3 WHERE id = ?4 AND ${fresh}`).bind(w, id, n, a.id),
+    env.DB.prepare('UPDATE quest_claims SET credited = 1 WHERE account_id = ? AND day = 0 AND quest = ?').bind(w, id),
   ]);
   return (done[2]?.meta.changes ?? 0) > 0 ? 'new' : 'had';
 }

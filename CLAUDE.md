@@ -1608,6 +1608,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       normale döner), ana menüdeki destekçi düğmesinde %20 işareti. Bir kez bildirim (`warsim.testpilotu.<ad>`); Play uygulamasında
       indirim anılmaz (Play kuralı), sitede ilk girişte ayrıca indirim bildirimi (`warsim.testpilotu.indirim.<ad>`). Deneme: scratchpad
       `pilot/sunucu_dene.mjs` (28 deneme, sahte Polar), `pilot/arayuz_dene.cjs`.
+      Teşekkür hediyesi (2026-12-30): rozetli her hesaba bir kez 1.000 Zümrüt Kaplumbağa (`shared.ts` `TESTER_TURTLES`), oyun açılınca görevlerle birlikte sunucu
+      verir (`worker/index.ts` `testerGift` → `giftOnce`, hoş geldin hediyesiyle ortak; yalnız ana sunucu). Penceresi `game.ts` `showTesterGift`: Play uygulamasında
+      kaplumbağa ekranı olmadığı için "tarayıcıda harcayabilirsin" der (kullanıcı); orada bağlantı, düğme ya da satın alma sözü olmaz (Play kuralı düz yazıya izin verir).
 - **Erken erişim sunucusu** (2026-12-03, `src/edition.ts`; erken.warsimbox.com): aynı oyunun ayrı derlemesi (`npm run build:erken`,
   `vite --mode erken`, `.env.erken`, çıktı `dist-erken/`) ve ayrı Worker'ı (`wrangler.erken.jsonc`, `EDITION=erken`, aynı D1). Hesaplar
   ve oturumlar ortak; kayıtlar `saves_erken` (migration 0015), yalnız 3. seviye (`need_tier`); skorda yalnız oynama süresi sayılır

@@ -50,6 +50,8 @@ interface Reply {
   gift?: number;
   /** Hesap hoş geldin hediyesini aldı (şimdi ya da önce; yalnız ana oyunda): anahtar sayısı. */
   welcome?: number;
+  /** Test pilotu teşekkür hediyesini aldı (şimdi ya da önce; yalnız ana oyunda): kaplumbağa sayısı. */
+  testerGift?: number;
 }
 
 let store: Store | null = null;
@@ -61,6 +63,7 @@ let sending: Promise<void> | null = null;
 let fetching: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const giftListeners = new Set<(keys: number) => void>();
+const testerListeners = new Set<(turtles: number) => void>();
 
 const whoOf = (a: Account): string => `${a.key}:${a.created}`;
 
@@ -196,6 +199,12 @@ export function onWelcomeGift(f: (keys: number) => void): () => void {
   return () => giftListeners.delete(f);
 }
 
+/** Test pilotu teşekkür hediyesini aldı (net/shared.ts TESTER_TURTLES): hoş geldin hediyesi gibi her görev yanıtında. */
+export function onTesterGift(f: (turtles: number) => void): () => void {
+  testerListeners.add(f);
+  return () => testerListeners.delete(f);
+}
+
 /** Görevler değişince (sayaç, sunucu yanıtı, gün). Dinlemeyi bırakan işlev döner. */
 export function onQuests(f: () => void): () => void {
   listeners.add(f);
@@ -299,6 +308,7 @@ export function refreshQuests(): Promise<void> {
       if (store === s) adopt(s, r);
       const gift = r.welcome ?? r.gift;
       if (gift) for (const f of giftListeners) f(gift);
+      if (r.testerGift) for (const f of testerListeners) f(r.testerGift);
     } catch {
       /* bağlantı yok: cihazdaki hâl */
     } finally {

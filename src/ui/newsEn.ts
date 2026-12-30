@@ -35,7 +35,8 @@ export const NEWS_EN: Record<string, NewsText> = {
         heading: 'Thank you, test pilots',
         bullets: [
           'We could not have done this without the players who joined our closed test on Google Play.',
-          'We have added 1,000 Emerald Turtles to the account of everyone with the “Test pilot” badge.',
+          'Everyone with the “Test pilot” badge gets 1,000 Emerald Turtles. They are added to your account when you enter the game.',
+          'If you play in the app, you can spend your turtles in the browser: log in to warsimbox.com with the same account.',
         ],
       },
       {

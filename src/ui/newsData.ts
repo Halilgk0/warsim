@@ -70,7 +70,8 @@ export const NEWS_TR: NewsItem[] = [
         heading: 'Test pilotlarına teşekkür',
         bullets: [
           'Google Play’deki kapalı testimize katılan oyuncular olmasa bunu yapamazdık.',
-          '“Test pilotu” rozeti olan herkesin hesabına 1.000 Zümrüt Kaplumbağa ekledik.',
+          '“Test pilotu” rozeti olan herkese 1.000 Zümrüt Kaplumbağa hediye ediyoruz. Oyuna girince hesabına eklenir.',
+          'Uygulamadan oynuyorsan kaplumbağalarını tarayıcıda harcayabilirsin: warsimbox.com’a aynı hesapla gir.',
         ],
       },
       {

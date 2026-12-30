@@ -1126,7 +1126,7 @@ label.st-row.rec { box-shadow: inset calc(3px * var(--ui)) 0 0 #d9ab5f, inset 0 
 .notice-body .nt-list li { margin: calc(4px * var(--ui)) 0; }
 .notice-body .nt-hint { margin: 0; opacity: 0.8; font-style: italic; }
 .notice-body .nt-gift { display: flex; align-items: center; gap: calc(14px * var(--ui)); margin-top: calc(8px * var(--ui)); }
-.notice-body .nt-gift img { width: calc(76px * var(--ui)); height: auto; flex: none; }
+.notice-body .nt-gift img, .notice-body .nt-gift svg { width: calc(76px * var(--ui)); height: auto; flex: none; }
 .notice-body .nt-gift p { margin: 0; font-size: calc(16px * var(--ui)); }
 @media (max-height: 460px) { .notice-body .nt-cover { display: none; } }
 /* Oylama uyarısı (game.ts showPollNote): örtülü jetin resmi üstte, alçak ekranda (telefon) solda; uyarı oylamadaki şeridin renginde */

@@ -19,7 +19,7 @@ import { Modals } from './ui/modals';
 import { Hangar } from './ui/hangar';
 import { CustomizeBox } from './ui/customize';
 import { ShopBox } from './ui/shop';
-import { TurtleShop } from './ui/turtles';
+import { TURTLES_ON, TurtleShop, fmtTurtles, turtleSvg } from './ui/turtles';
 import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar, buildTabOf } from './ui/build';
@@ -56,6 +56,8 @@ const WINTER_NOTICE = 'bildiri-kis-2026';
 const WINTER_GUEST = 'warsim.kisyenilik';
 /** Hoş geldin hediyesinin penceresi (net/shop.ts WELCOME_KEYS; yalnız hesapta). */
 const GIFT_NOTICE = 'bildiri-hosgeldin-hediyesi';
+/** Test pilotlarına teşekkür hediyesinin penceresi (net/shared.ts TESTER_TURTLES). */
+const TESTER_GIFT = 'bildiri-test-hediyesi';
 import { IN_PLAY_APP } from './platform';
 import { EARLY, SHOP } from './edition';
 import { ApiError, OLD_SITE } from './net/api';
@@ -87,7 +89,7 @@ import { diagText, setDiagProvider } from './diag';
 import { glLevel, takeGlTold } from './glGuard';
 import { GlLost, takeResumeId } from './ui/glLost';
 import { QUESTS_ON, QuestTracker } from './questTracker';
-import { claimSanta, flushQuests, onQuests, onWelcomeGift } from './questStore';
+import { claimSanta, flushQuests, onQuests, onTesterGift, onWelcomeGift } from './questStore';
 import { SANTA_KEYS } from './net/quests';
 import type { Airbase } from './sim/structures/airbase';
 import { dayHour } from './render/atmosphere';
@@ -381,6 +383,9 @@ export class Game {
     // Hoş geldin hediyesi (ana oyunda her hesaba bir kez, net/shop.ts WELCOME_KEYS): penceresi ana menüde, hesap başına bir kez
     onWelcomeGift((n) => {
       if (!thanksShown(GIFT_NOTICE) && !this.shownOnce.has(GIFT_NOTICE)) this.giftDue = n;
+    });
+    onTesterGift((n) => {
+      if (!thanksShown(TESTER_GIFT) && !this.shownOnce.has(TESTER_GIFT)) this.testerGiftDue = n;
     });
     // Oyunun içinde görev bitince kısa bildirim (anahtarı duraklatma menüsünden alınır)
     watchQuestDone((title) => {
@@ -1094,6 +1099,44 @@ export class Game {
         { label: L('Sonra', 'Later'), run: () => {} },
         { label: L('Mağazayı aç', 'Open the shop'), primary: true, run: () => this.shop.open() },
       ],
+    );
+  }
+
+  /** Test pilotunun hediyesi (sunucu söyledi, pencere henüz açılmadı); 0: yok. */
+  private testerGiftDue = 0;
+
+  /**
+   * Test pilotlarına teşekkür hediyesi: hesap başına bir kez. Google Play uygulamasında kaplumbağa ekranı yok (ui/turtles.ts TURTLES_ON):
+   * nerede harcanacağını düz yazı söyler (kullanıcı, 2026-12-30); bağlantı ya da düğme olmaz, satın alma anılmaz (Play kuralı).
+   */
+  private showTesterGift(): void {
+    const n = this.testerGiftDue;
+    this.testerGiftDue = 0;
+    if (!currentAccount() || thanksShown(TESTER_GIFT) || this.shownOnce.has(TESTER_GIFT)) return;
+    this.shownOnce.add(TESTER_GIFT);
+    markThanksShown(TESTER_GIFT);
+    const num = fmtTurtles(n);
+    const how = TURTLES_ON
+      ? L(
+        'Kaplumbağayla hangar anahtarı alıp günlük mağazadan yeni görünümler açabilir ya da ek kayıt yeri kiralayabilirsin. Süresi dolmaz.',
+        'Use turtles to get hangar keys for new looks in the daily shop, or to rent an extra save slot. They never expire.',
+      )
+      : L(
+        'Kaplumbağalarını tarayıcıda harcayabilirsin: <b>warsimbox.com</b>’a aynı hesapla gir. Orada açtığın görünümler bu uygulamada da senin olur.',
+        'You can spend your turtles in the browser: go to <b>warsimbox.com</b> and log in with the same account. The looks you unlock there are yours in this app too.',
+      );
+    this.modals.openNotice(
+      L('Teşekkürler, test pilotu', 'Thank you, test pilot'),
+      `<div class="nt-gift">${turtleSvg(76)}<p>${L(
+        `Google Play kapalı testimize katıldığın için hesabına <b>${num} Zümrüt Kaplumbağa</b> ekledik.`,
+        `You joined our closed test on Google Play, so we have added <b>${num} Emerald Turtles</b> to your account.`,
+      )}</p></div><p>${how}</p>`,
+      TURTLES_ON
+        ? [
+          { label: L('Sonra', 'Later'), run: () => {} },
+          { label: L('Mağazayı aç', 'Open the shop'), primary: true, run: () => this.shop.open() },
+        ]
+        : [{ label: L('Tamam', 'OK'), primary: true, run: () => {} }],
     );
   }
 
@@ -2892,17 +2935,18 @@ export class Game {
       // Destekçi bildirimi (abonelik bitti, kurucu destekçi): yükleme ekranı ve öteki pencereler kapanınca
       if (this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
         && $('loading').classList.contains('hidden')) this.showSupportNotice();
-      // Kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi (2026-12-21): öteki pencereler kapanınca, birer kez
+      // Test pilotunun hediyesi, kış güncellemesinin yenilikleri, sonra hoş geldin hediyesi: öteki pencereler kapanınca, birer kez
       if (!this.supportDue && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy && !this.ads.isOpen
         && !this.feedback.isOpen && !this.news.isOpen && !this.shop.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) {
-        if (this.winterDue()) this.showWinterNotice();
+        if (this.testerGiftDue) this.showTesterGift();
+        else if (this.winterDue()) this.showWinterNotice();
         else if (this.giftDue) this.showGiftNotice();
       }
       // Geri bildirim teşekkürü (2026-12-01): hesabı olana ana menüde bir kez (hesabın haber izi; geri bildirim hesap ister)
       if (currentAccount() && !thanksShown(FEEDBACK_NOTICE) && !this.cleanupDue && !this.login.isOpen && !this.modals.isOpen && !this.tutorial.busy
         && !this.ads.isOpen && !this.feedback.isOpen && !this.poll.isOpen && $('loading').classList.contains('hidden')) this.showFeedbackNotice();
       // Oylama uyarısı (2026-12-26): herkese bir kez
-      else if (this.pollNoteDue() && this.pollNoteReady() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue
+      else if (this.pollNoteDue() && this.pollNoteReady() && !this.coverOpen && !this.friends.isOpen && !this.lobby.isOpen && !this.supportDue && !this.cleanupDue && !this.giftDue && !this.testerGiftDue
         && !this.tutorial.busy && $('loading').classList.contains('hidden')) this.showPollNote();
       return;
     }
