@@ -4,7 +4,7 @@
 import { $, esc } from './dom';
 import { EN, L } from '../i18n';
 import { accountTier, markNewsSeen, newsSeenByAccount } from '../persist';
-import { IN_PLAY_APP } from '../platform';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { SUPPORT_ON } from './support';
 import { TURTLES_ON } from './turtles';
 import { NEWS_EN } from './newsEn';
@@ -16,6 +16,12 @@ export type { NewsItem, NewsSection } from './newsData';
 
 /** Bu sitede görünen haberler: satın almayı anlatan haber Google Play uygulamasında yok (Play kuralı). */
 const SHOWN = NEWS_TR.filter((n) => !(n.web && IN_PLAY_APP));
+
+/**
+ * Bölüm düğmesi (`go`) bulunulan yerde gereksiz mi: Google Play uygulamasında mağaza ve bilgisayara indirme, launcher'da indirme düğmesi
+ * gösterilmez (ana menüdeki İndir düğmesiyle aynı kural).
+ */
+const goHere = (href: string): boolean => !(IN_PLAY_APP && /^(\/indir\/|https:\/\/play\.google\.com\/)/.test(href)) && !(DESKTOP && href.startsWith('/indir/'));
 
 /** Geçerli dildeki haberler (İngilizcesi newsEn.ts'te; görsel ve tarih ortak). */
 export const NEWS: NewsItem[] = EN
@@ -167,7 +173,7 @@ export class NewsView {
       ${(s.text ?? []).map((p) => `<p>${esc(p)}</p>`).join('')}
       ${s.bullets ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
       ${s.links ? `<ul class="news-links">${s.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a></li>`).join('')}</ul>` : ''}
-      ${s.go ? `<a class="news-go" href="${esc(s.go.href)}" target="_blank" rel="noopener">${esc(s.go.text)}</a>` : ''}
+      ${s.go && goHere(s.go.href) ? `<a class="news-go" href="${esc(s.go.href)}" target="_blank" rel="noopener">${esc(s.go.text)}</a>` : ''}
       ${s.buy === 'turtles' ? turtleBtn : s.buy ? buyBtn : ''}
       ${s.video ? `<figure class="news-video"><video src="${s.video.src}" poster="${s.video.poster}" playsinline controls preload="metadata"></video><figcaption>${esc(s.video.caption)}</figcaption></figure>` : ''}`).join('');
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
