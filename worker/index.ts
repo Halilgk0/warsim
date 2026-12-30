@@ -29,12 +29,16 @@
 //   Dörtlüyü istek değil bu kod hesaplar. Anahtar bakiyesi ve görünümler hesapta; her değişiklik deftere yazılır (key_ledger).
 // - Erken erişim (2026-12-18): anahtar, görünümler ve görevler ana oyundan ayrı (`wallet`): hesapta erken_* sütunları (her hesaba
 //   30 anahtar), tablolarda eksi hesap numarası. Orada alınan ana oyuna geçmez; anahtar satın alınmaz, yalnız görevlerden gelir.
+// - Discord (2026-12-31, /discord; migration 0027): oyuncu Profil'de kısa bir kod alır, Discord sunucusundaki bota yazınca hesabı
+//   bağlanır. Bot ayrı bir Worker'dır (warsimbox-discord) ve buraya yalnız Cloudflare içinden, DiscordGate ile gelir: kodu kullanır
+//   ve bağlı oyuncunun herkese açık profilini okur. İnternetten açılan bir ucu yok.
 
+import { WorkerEntrypoint } from 'cloudflare:workers';
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
 import { FEEDBACK_ACTS, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice } from '../src/net/shared';
-import { BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
+import { DISCORD_CODE_MS, makeDiscordCode, normDiscordCode, type DiscordLink, BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
 import { latestNewsMail, newsMail, unsubPage, unsubUrl } from './newsMail';
@@ -169,6 +173,8 @@ const DAY_MS = 86400000;
 const LIMIT_ADDRESS = { max: 6, ms: DAY_MS };
 const LIMIT_IP = { max: 20, ms: 60 * 60 * 1000 };
 const LIMIT_ALL = { max: 400, ms: DAY_MS };
+/** Discord bağlama kodu: hesap başına saatte (her basışta yenisi). */
+const LIMIT_DISCORD = { max: 20, ms: 60 * 60 * 1000 };
 /** Geri bildirim sınırları: hesap (günde shared.ts FEEDBACK_PER_DAY) ve misafir (IP) başına, toplam. Kodlarla birlikte Gmail'in
  * günlük sınırının altında kalır. */
 const LIMIT_FB_GUEST = { max: 5, ms: 60 * 60 * 1000 };
@@ -600,6 +606,8 @@ async function eraseAccount(env: Env, a: AccountRow): Promise<{ sessions: number
   // Anket oyu (migration 0025): tablo yoksa hesap silme yine sürer
   await env.DB.prepare('DELETE FROM poll_votes WHERE account_id = ?').bind(a.id).run().catch(() => undefined);
   for (const t of ['looks', 'key_ledger', 'quest_days', 'quest_claims']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id IN (?1, -?1)`).bind(a.id).run().catch(() => undefined);
+  // Discord bağlantısı ve kodu (migration 0027)
+  for (const t of ['discord_links', 'discord_codes']) await env.DB.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(a.id).run().catch(() => undefined);
   // Arkadaşlar ve odalar (migration 0020): kurduğu odalar herkesten silinir (kuranın silmesi gibi), üyelikleri ve davetleri gider.
   // Öteki üyelerin kaydındaki tarafı oyunda kalır (adı oda kaydında). Tablo yoksa hesap silme yine sürer
   await eraseSocial(env, a.id).catch(() => undefined);
@@ -816,11 +824,13 @@ async function profile(env: Env, a: AccountRow): Promise<Response> {
   } catch {
     /* migration 0017 uygulanmadı: alanlar gönderilmez, Profil bölümü çizmez */
   }
+  // Bağlı Discord hesabı (migration 0027): tablo yoksa alan gönderilmez, Profil satırı çizmez
+  const discord = await discordLink(env, a.id).catch(() => undefined);
   return json({
     account: publicAccount(a), all: all.results[0] ?? null, week: wk.results[0] ?? null, ranks: rank.results[0] ?? null,
     saves: (saves.results[0] as { n: number } | undefined)?.n ?? 0,
     email: a.email, news: !!a.news_opt, accepted: !!a.legal_version, scorePublic: !!a.score_public,
-    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0, nations, aircraft, sandbox,
+    feedback: fb.results, maps: maps.results, campaigns: (camps.results[0] as { n: number } | undefined)?.n ?? 0, nations, aircraft, sandbox, discord,
   });
 }
 
@@ -1120,19 +1130,23 @@ async function leaderboard(url: URL, env: Env, a: AccountRow | null): Promise<Re
  * aynı kuralla (eşit değerde ada göre) ve yalnız değeri olan ölçütte sayılır.
  */
 async function playerProfile(url: URL, env: Env): Promise<Response> {
-  const cols = 'id, name, name_key, tag, score_public, support_cents, support_tier, sub_level, sub_until, contrib, tester_at';
-  type Row = Pick<AccountRow, 'id' | 'name' | 'name_key' | 'tag' | 'score_public' | 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>;
   // Etiketle (arkadaş listesinden, 2026-12-20): skorunu gizleyenin de adı, etiketi ve rozetleri gelir (arama da bunları verir), skoru gelmez
   const tag = normTag(url.searchParams.get('tag') ?? '');
   const key = nameKey(url.searchParams.get('name') ?? '');
   const a = isTag(tag)
-    ? await env.DB.prepare(`SELECT ${cols} FROM accounts WHERE tag = ?`).bind(tag).first<Row>()
-    : key ? await env.DB.prepare(`SELECT ${cols} FROM accounts WHERE name_key = ? AND score_public = 1`).bind(key).first<Row>() : null;
-  if (!a) return fail(404, 'no_player');
+    ? await env.DB.prepare(`SELECT ${CARD_COLS} FROM accounts WHERE tag = ?`).bind(tag).first<CardRow>()
+    : key ? await env.DB.prepare(`SELECT ${CARD_COLS} FROM accounts WHERE name_key = ? AND score_public = 1`).bind(key).first<CardRow>() : null;
+  return a ? json(await playerCard(env, a)) : fail(404, 'no_player');
+}
+
+/** Herkese gösterilebilen profilin okuduğu hesap sütunları (yalnız bunlar). */
+const CARD_COLS = 'id, name, name_key, tag, score_public, support_cents, support_tier, sub_level, sub_until, contrib, tester_at';
+type CardRow = Pick<AccountRow, 'id' | 'name' | 'name_key' | 'tag' | 'score_public' | 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until' | 'contrib' | 'tester_at'>;
+
+/** Hesabın herkese gösterilebilen profili: başka oyuncunun baktığı pencere ve Discord'daki /profil kartı (DiscordGate). */
+async function playerCard(env: Env, a: CardRow): Promise<PlayerProfile> {
   const own = (await ensureTag(env, a)) ?? undefined;
-  if (!a.score_public) {
-    return json({ name: a.name, tag: own, hidden: true, ...badgeFields(a, Date.now()), all: null, week: null, ranks: null, campaigns: 0, maps: [] } satisfies PlayerProfile);
-  }
+  if (!a.score_public) return { name: a.name, tag: own, hidden: true, ...badgeFields(a, Date.now()), all: null, week: null, ranks: null, campaigns: 0, maps: [] };
   const ranks = METRICS.map((m) => `CASE WHEN s.${m} > 0 THEN 1 + (SELECT COUNT(*) FROM stats x JOIN accounts b ON b.id = x.account_id
     WHERE x.period = 'all' AND b.score_public = 1 AND x.${m} >= s.${m} AND (x.${m} > s.${m} OR b.name_key < ?2)) ELSE 0 END AS ${m}`).join(', ');
   const [all, wk, maps, camps, rank] = await env.DB.batch([
@@ -1154,7 +1168,65 @@ async function playerProfile(url: URL, env: Env): Promise<Response> {
   } catch {
     /* migration 0017 uygulanmadı: ülkeler ve uçaklar gönderilmez */
   }
-  return json(out);
+  return out;
+}
+
+// ---------------------------------------------------------------- Discord bağlantısı (2026-12-31, migration 0027)
+
+const discordLink = (env: Env, id: number): Promise<DiscordLink | null> =>
+  env.DB.prepare('SELECT name, at FROM discord_links WHERE account_id = ?').bind(id).first<DiscordLink>();
+
+/** Yeni bağlama kodu: hesabın önceki kodu ve süresi geçmiş bütün kodlar gider. */
+async function discordCode(env: Env, a: AccountRow): Promise<Response> {
+  const now = Date.now();
+  if (await limited(env, [{ key: `dc:${a.id}`, ...LIMIT_DISCORD }], now)) return fail(429, 'discord_limit');
+  const expires = now + DISCORD_CODE_MS;
+  for (let i = 0; i < 4; i++) {
+    const code = makeDiscordCode(randInt);
+    try {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM discord_codes WHERE account_id = ? OR expires <= ?').bind(a.id, now),
+        env.DB.prepare('INSERT INTO discord_codes (account_id, code, expires) VALUES (?, ?, ?)').bind(a.id, code, expires),
+      ]);
+      return json({ code, expires });
+    } catch (e) {
+      // Kod başka bir hesabınkiyle çakıştı (yok denecek kadar az): yeniden üret
+      if (!/UNIQUE/i.test(String(e))) throw e;
+    }
+  }
+  return fail(500, 'server');
+}
+
+/**
+ * Discord servisinin (warsimbox-discord) oyun sunucusuna açılan tek kapısı: yalnız Cloudflare'in servis bağlantısıyla çağrılır
+ * (o Worker'ın wrangler.jsonc'si: services → GAME), adresi yoktur. Kodu kullanıp hesabı bağlar ve bağlı oyuncunun herkese
+ * gösterilebilen profilini verir; başka hiçbir şeye erişmez.
+ */
+export class DiscordGate extends WorkerEntrypoint<Env> {
+  /** Kodu kullanır: hesap bu Discord hesabına bağlanır (ikisinin de eski bağlantısı kalkar). Kod yanlışsa ya da süresi geçtiyse null. */
+  async link(code: string, discordId: string, name: string): Promise<{ name: string } | null> {
+    const c = normDiscordCode(String(code));
+    if (!c || !/^\d{5,25}$/.test(discordId)) return null;
+    const now = Date.now();
+    const DB = this.env.DB;
+    const used = await DB.prepare('DELETE FROM discord_codes WHERE code = ? AND expires > ? RETURNING account_id').bind(c, now).first<{ account_id: number }>();
+    const a = used && await DB.prepare('SELECT id, name FROM accounts WHERE id = ?').bind(used.account_id).first<{ id: number; name: string }>();
+    if (!a) return null;
+    await DB.batch([
+      DB.prepare('DELETE FROM discord_links WHERE account_id = ? OR discord_id = ?').bind(a.id, discordId),
+      DB.prepare('INSERT INTO discord_links (account_id, discord_id, name, at) VALUES (?, ?, ?, ?)').bind(a.id, discordId, String(name).slice(0, 80), now),
+    ]);
+    return { name: a.name };
+  }
+
+  /** Bağlı oyuncunun profili (skorlarını gizleyende yalnız ad ve rozetler); bağlı değilse null. Discord'daki ad değiştiyse yenilenir. */
+  async card(discordId: string, name?: string): Promise<PlayerProfile | null> {
+    const DB = this.env.DB;
+    const a = await DB.prepare(`SELECT ${CARD_COLS} FROM accounts WHERE id = (SELECT account_id FROM discord_links WHERE discord_id = ?)`).bind(discordId).first<CardRow>();
+    if (!a) return null;
+    if (name) this.ctx.waitUntil(DB.prepare('UPDATE discord_links SET name = ?1 WHERE account_id = ?2 AND name <> ?1').bind(name.slice(0, 80), a.id).run().catch(() => undefined));
+    return playerCard(this.env, a);
+  }
 }
 
 // ---------------------------------------------------------------- arkadaşlar (2026-12-20, migration 0020)
@@ -2636,6 +2708,13 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/me') return m === 'PATCH' ? updateMe(req, env, a) : m === 'DELETE' ? deleteMe(req, env, a) : json({ account: publicAccount(a) });
   if (m === 'GET' && path === '/profile') return profile(env, a);
   if (m === 'POST' && path === '/password') return changePassword(req, env, a);
+  // Discord bağlantısı (2026-12-31; migration 0027)
+  if (m === 'POST' && path === '/discord/code') return discordCode(env, a);
+  if (m === 'GET' && path === '/discord') return json({ link: await discordLink(env, a.id) });
+  if (m === 'DELETE' && path === '/discord') {
+    await env.DB.prepare('DELETE FROM discord_links WHERE account_id = ?').bind(a.id).run();
+    return json({ ok: true });
+  }
   if (m === 'POST' && path === '/email') return setEmail(req, env, a);
   if (m === 'POST' && path === '/session/fork') return forkSession(env, a);
   const save = /^\/saves\/([\w:.-]{1,120})$/.exec(path);

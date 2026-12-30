@@ -34,6 +34,26 @@ export function makeTag(rand: (n: number) => number): string {
   }
 }
 
+// ---------------------------------------------------------------- Discord bağlantısı
+
+/**
+ * Bağlama kodu (2026-12-31; Profil → Discord): etiketle aynı karakterler (karışan harf ve rakam yok), dörder dörder yazılır
+ * ("K7PQ-2M9X"). Kısa süre geçerli, bir kez kullanılır; oyuncu onu Discord sunucusundaki bota yazar.
+ */
+export const DISCORD_CODE_LEN = 8;
+export const DISCORD_CODE_MS = 10 * 60 * 1000;
+export const makeDiscordCode = (rand: (n: number) => number): string => {
+  const s = Array.from({ length: DISCORD_CODE_LEN }, () => TAG_CHARS[rand(TAG_CHARS.length)]).join('');
+  return `${s.slice(0, 4)}-${s.slice(4)}`;
+};
+/** Yazılan kodu saklanan biçime çevirir (küçük harf, boşluk ve tire fark etmez); biçimi bozuksa null. */
+export function normDiscordCode(s: string): string | null {
+  const c = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return c.length === DISCORD_CODE_LEN && [...c].every((x) => TAG_CHARS.includes(x)) ? `${c.slice(0, 4)}-${c.slice(4)}` : null;
+}
+/** Bağlı Discord hesabı (Profil). */
+export interface DiscordLink { name: string; at: number }
+
 // ---------------------------------------------------------------- arkadaşlar
 
 /** Arkadaş sayısı ve yanıt bekleyen isteklerin sınırı (hesap başına). */

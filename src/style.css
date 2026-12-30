@@ -3745,8 +3745,14 @@ button.mm-ea:hover { background: #ecc47f; }
 .pf-cols.one { grid-template-columns: 1fr; }
 .pf-line { display: flex; align-items: center; gap: calc(8px * var(--ui)); min-height: 32px; }
 .pf-k { flex: none; font-size: calc(12px * var(--ui)); font-weight: 800; color: var(--muted); }
-.pf-email > span.small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.pf-email > span.small { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .pf-acts { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ui)); }
+/* Discord bağlama kodu (2026-12-31): kod ve kopyala düğmesi yan yana, altında üç adım */
+.pf-dc { display: flex; flex-direction: column; gap: calc(8px * var(--ui)); }
+.pf-dccode { display: flex; align-items: center; gap: calc(8px * var(--ui)); }
+.pf-dccode > :first-child { flex: 1; }
+.pf-dc ol { margin: 0; padding-left: calc(20px * var(--ui)); display: flex; flex-direction: column; gap: calc(5px * var(--ui)); font-size: calc(12.5px * var(--ui)); }
+.pf-dc a { color: #b5d6c4; }
 .login button.mini { min-height: max(32px, calc(30px * var(--ui))); padding: 0 calc(12px * var(--ui)); font-size: calc(12px * var(--ui)); font-weight: 800; background: var(--chip); color: var(--ink); box-shadow: none; }
 .login button.mini:hover { background: var(--chip-hover); }
 .login button.mini.on { background: var(--accent-soft); }
