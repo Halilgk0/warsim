@@ -12,6 +12,7 @@ export const THANKS_PLAY_SEC = 6 * 3600;
 
 /** src/ui/social.ts ile aynı adresler. */
 const SOCIAL = [
+  { name: 'Discord', url: 'https://discord.gg/FbKjFuB5wY' },
   { name: 'Instagram', url: 'https://www.instagram.com/warsimbox/' },
   { name: 'YouTube', url: 'https://www.youtube.com/@Warsimbox' },
   { name: 'TikTok', url: 'https://www.tiktok.com/@warsimbox0' },

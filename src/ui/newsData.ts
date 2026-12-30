@@ -10,6 +10,8 @@ export interface NewsSection {
   bullets?: string[];
   /** Bağlantılı liste (yeni sekmede açılır): kaynak künyeleri. */
   links?: { text: string; href: string }[];
+  /** Bölümün altındaki bağlantı düğmesi (yeni sekmede açılır). */
+  go?: { text: string; href: string };
   /**
    * Satın almayı anlatan bölüm (seviye fiyatları, nasıl alınır): Google Play uygulamasında gizlenir (Play kuralı), sitede altında
    * 3. seviyesi olmayana seviye yükseltme düğmesi çıkar (news.ts). 'turtles': düğme Zümrüt Kaplumbağa penceresini açar. İngilizcesinde
@@ -43,6 +45,47 @@ export const img = (file: string): string => `${BASE}news/${file}`;
 
 /** En yeni en üstte. */
 export const NEWS_TR: NewsItem[] = [
+  {
+    id: 'google-play-discord',
+    date: '2026-12-30',
+    title: 'Google Play’deyiz, Discord sunucumuz da açıldı',
+    summary: 'WarSimBox artık Google Play’de. Discord sunucumuz da açık: klibini paylaş, hata bildir, bir sonraki rakibini bul. Kapalı testimize katılanlara teşekkür için 1.000 Zümrüt Kaplumbağa hediye ediyoruz.',
+    cover: img('play-discord-kapak.webp'),
+    focus: '50% 22%',
+    images: [],
+    sections: [
+      {
+        heading: 'Google Play',
+        bullets: [
+          'Android telefonunda Google Play’i aç, WarSimBox diye ara ve ücretsiz indir.',
+          'Aynı hesapla girince kayıtların, skorların ve görünümlerin telefonda da bilgisayarda da aynı. Otobüste başladığın harekâta evde bilgisayardan devam edebilirsin.',
+        ],
+        go: { text: 'Google Play’de aç', href: 'https://play.google.com/store/apps/details?id=com.warsimbox.app' },
+      },
+      {
+        heading: 'Test pilotlarına teşekkür',
+        bullets: [
+          'Google Play’deki kapalı testimize katılan oyuncular olmasa bunu yapamazdık.',
+          '“Test pilotu” rozeti olan herkesin hesabına 1.000 Zümrüt Kaplumbağa ekledik.',
+        ],
+      },
+      {
+        heading: 'Discord sunucumuz',
+        bullets: [
+          'Klip ve ekran görüntüsü paylaşabilir, hata bildirebilir, önerilerini yazabilirsin. Türkçe sohbet kanalı da var.',
+          'İki ile beş kişilik ses odası açıp arkadaşlarınla aynı harekâtta kapışabilirsin.',
+        ],
+        go: { text: 'Discord sunucusuna katıl', href: 'https://discord.gg/FbKjFuB5wY' },
+      },
+      {
+        heading: 'Bilgisayarda oynuyorsan',
+        bullets: [
+          'Windows ve Linux için launcher’ımız oyunu kendi penceresinde açar, güncellemeleri kendisi indirir ve internet yokken de çalışır.',
+        ],
+        go: { text: 'Bilgisayarına indir', href: '/indir/' },
+      },
+    ],
+  },
   {
     id: 'super-sabre',
     date: '2026-12-29',

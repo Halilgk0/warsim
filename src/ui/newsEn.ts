@@ -15,6 +15,42 @@ export interface NewsText {
 }
 
 export const NEWS_EN: Record<string, NewsText> = {
+  'google-play-discord': {
+    title: 'We are on Google Play, and our Discord server is open',
+    summary: 'WarSimBox is now on Google Play. Our Discord server is open too: share your clips, report bugs and find your next rival. To thank the players who joined our closed test, we are giving them 1,000 Emerald Turtles.',
+    sections: [
+      {
+        heading: 'Google Play',
+        bullets: [
+          'Open Google Play on your Android phone, search for WarSimBox and install it for free.',
+          'With the same account your saves, scores and looks are the same on your phone and your computer. You can start a campaign on the bus and continue it on your computer at home.',
+        ],
+        go: { text: 'Open in Google Play', href: 'https://play.google.com/store/apps/details?id=com.warsimbox.app' },
+      },
+      {
+        heading: 'Thank you, test pilots',
+        bullets: [
+          'We could not have done this without the players who joined our closed test on Google Play.',
+          'We have added 1,000 Emerald Turtles to the account of everyone with the “Test pilot” badge.',
+        ],
+      },
+      {
+        heading: 'Our Discord server',
+        bullets: [
+          'Share clips and screenshots, report bugs and send us your ideas.',
+          'Open a voice room for two to five players and take on your friends in the same campaign.',
+        ],
+        go: { text: 'Join the Discord server', href: 'https://discord.gg/FbKjFuB5wY' },
+      },
+      {
+        heading: 'If you play on a computer',
+        bullets: [
+          'Our launcher for Windows and Linux opens the game in its own window, downloads updates by itself and works without an internet connection.',
+        ],
+        go: { text: 'Download for your computer', href: '/indir/' },
+      },
+    ],
+  },
   'super-sabre': {
     title: 'From Sabre to Super Sabre (early access)',
     summary: 'The F-100D Super Sabre, the first 2nd-generation jet we are ready to show, is flying on the early access server with its afterburner, supersonic speed and four guided missiles. The F-86F Sabre has been rebuilt too.',

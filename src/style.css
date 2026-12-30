@@ -1563,6 +1563,7 @@ button.link { background: none; padding: 0; color: #5b6fa8; font-size: calc(11px
   border-radius: 50%; background: var(--line); color: var(--ink); transition: background 0.15s, color 0.15s;
 }
 .soc svg { width: 50%; height: 50%; fill: currentColor; }
+#mainmenu .soc-dc, .news-sheet.steel .soc-dc { color: #fff; }
 .soc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
   .soc:hover { background: var(--accent-soft); color: var(--accent-ink); }
@@ -1726,6 +1727,8 @@ button.danger:hover { background: #ecc7bf; }
 .news-article .news-buy { min-height: max(32px, calc(36px * var(--ui))); margin: calc(6px * var(--ui)) 0; padding: 0 calc(18px * var(--ui)); font-size: calc(14px * var(--ui)); font-weight: 700; }
 .news-article .news-links li { font-size: calc(12px * var(--ui)); line-height: 1.45; }
 .news-links a { color: var(--muted); text-decoration: none; }
+.news-go { display: inline-flex; align-items: center; min-height: max(34px, calc(36px * var(--ui))); padding: 0 calc(16px * var(--ui)); margin-top: calc(4px * var(--ui)); border-radius: calc(10px * var(--ui)); background: #2c3733; box-shadow: inset 0 0 0 1px #5d6a64; color: #e8ede9; font-weight: 800; text-decoration: none; }
+.news-go:hover { background: #37443f; }
 .news-links a:hover { color: var(--accent-ink); text-decoration: underline; }
 .news-hero { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(16px * var(--ui)); display: block; margin-bottom: calc(12px * var(--ui)); }
 .news-date { font-size: calc(11px * var(--ui)); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
