@@ -132,18 +132,18 @@ const LOOKS: Record<RingKind, FlameLook> = {
     colors: [[1.3, 0.4, 0.2], [0.88, 0.235, 0.25], [1.22, 0.6, 0.46], [0.58, 0.13, 0.14], [0.55, 0.18, 0.32]],
     plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
   },
-  // MiG-21 (R-11F, kullanıcının gece görselleri): tek, ince uzun, somon rengi sütun; eşit aralı soluk elmaslar, ucu sönük kızıl. Arkadan
-  // soluk pembe-beyaz, taç yapraklı disk
+  // MiG-21 (R-11F, kullanıcının gece görselleri): tek, ince uzun, turuncu sütun; içinde eşit aralı soluk halkalar, ucu sönük kızıl. Arkadan
+  // soluk şeftali, taç yapraklı disk (2026-12-30, kullanıcı: "rengi fazla pembemsi", halkalar "çok değil az")
   r11: {
     len: 13.5, dusk: 0.14, cell: 0.95, gem: 0.17, gemW: 0.95, damp: 0.1, tube: 0.4, streak: 1.3, core: 0.4,
-    colors: [[1.2, 0.33, 0.19], [0.78, 0.2, 0.2], [1.3, 0.72, 0.55], [0.46, 0.085, 0.09], [0.95, 0.42, 0.4]],
-    plasma: true, hot: [[1, 0.32, 0.2], [1, 0.66, 0.52]],
+    colors: [[1.23, 0.375, 0.135], [0.83, 0.225, 0.13], [1.34, 0.79, 0.49], [0.48, 0.092, 0.055], [1, 0.8, 0.68]],
+    plasma: true, hot: [[1, 0.32, 0.14], [1, 0.69, 0.46]],
   },
   // Su-7B (AL-7F, kullanıcının gece görselleri): kalın, düz kenarlı somon-turuncu sütun; içinde soluk dik kuşaklar ve boyuna çizgiler, ucu
   // kızıl. Arkadan taç yapraklı pembe-beyaz disk
   al7: {
     len: 11.5, dusk: 0.14, cell: 0.8, gem: 0.13, gemW: 1, damp: 0.1, tube: 0.45, streak: 1.5, core: 0.45,
-    colors: [[1.24, 0.4, 0.22], [0.86, 0.26, 0.2], [1.34, 0.76, 0.56], [0.5, 0.105, 0.08], [1, 0.48, 0.38]],
+    colors: [[1.25, 0.41, 0.17], [0.86, 0.255, 0.145], [1.35, 0.8, 0.53], [0.5, 0.105, 0.065], [1, 0.8, 0.66]],
     plasma: true, hot: [[1, 0.36, 0.22], [1, 0.7, 0.56]],
   },
 };
@@ -899,6 +899,12 @@ const FLAME_GLSL = /* glsl */ `
       add += uFc[ 4 ] * ( 0.5 * skin * ( 0.35 + 0.65 * exp( - s * 0.22 ) ) + 0.12 * exp( - max( 0.0, e - 0.9 ) * 6.0 ) * step( 0.9, e ) ) * tail * mix( 0.1, 0.035, uB.w );
       add += uFc[ 2 ] * arc * mix( 0.1, 0.24, uB.w );
       add += ( uFc[ 1 ] + vec3( 0.12, 0.1, 0.12 ) ) * cellLit * tail * mix( 0.03, 0.006, uB.w );
+      // Soluk halkalar: şokların eksende birleştiği yerde gaz yeniden parlar, araları hafif koyu (uLk.x; MiG-19 ve MiG-17'de yok)
+      float gem = max( 0.0, uLk.x - 0.06 );
+      float hx = ( f - 0.52 + 0.05 * wav ) / 0.2;
+      float hal = exp( - hx * hx ) * smoothstep( 0.98, 0.35, rho / Rc ) * exp( - ci * uLk.y ) * smoothstep( 0.03, 0.12, u );
+      col *= 1.0 - gem * 1.7 * ( 1.0 - hal ) * smoothstep( 0.04, 0.16, u ) * ( 1.0 - 0.8 * skin );
+      add += uFc[ 4 ] * hal * tail * gem * mix( 0.55, 0.5, uB.w );
       return vec4( col, ( fill * 0.62 + skin * 0.8 + dome * 0.9 ) * tail * mix( 1.15, 0.85, u ) * mix( 0.72, 1.6, uB.w ) );
     }
     float env = Rj * ( 1.0 + 0.12 * smoothstep( 0.0, 0.3, u ) ) * pow( 1.0 - u, 0.32 );
