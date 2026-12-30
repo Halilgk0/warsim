@@ -31387,9 +31387,9 @@ function su7Small(H: SovHull): Geo[] {
   out.push(...ornBoth(hunTint(hole.geo(1), 0x0b0c0d, 0.05)));
   if (D) for (const z0 of [-1.3, -1.385, -1.47, -1.555]) {
     // Kanat: öne kavisli, arkası içeride; üstte ve altta kısalır
-    const ys = ornSteps(8, 0.445, 0.662);
-    const e = (y: number) => Math.sqrt(Math.max(0, 1 - ((y - 0.553) / 0.125) ** 2));
-    const g = new HunMesh().grid([0, 0.35, 0.7, 1].map((t) => ys.map((y) => pt(z0 - 0.045 * (1 - e(y)) - 0.07 * t, y, 0.0125 - 0.0105 * t ** 1.4))), () => v(1, 0, 0.6)).geo(1);
+    const ys = ornSteps(9, 0.404, 0.68);
+    const e = (y: number) => Math.sqrt(Math.max(0, 1 - ((y - 0.542) / 0.152) ** 2));
+    const g = new HunMesh().grid([0, 0.35, 0.7, 1].map((t) => ys.map((y) => pt(z0 - 0.03 * (1 - e(y)) - 0.058 * t, y, 0.0125 - 0.0105 * t ** 1.4))), () => v(1, 0, 0.6)).geo(1);
     out.push(...ornBoth(hunTint(g, 0x8e9395, 0.7)));
   }
 
@@ -33895,6 +33895,10 @@ export function buildStoreMeshes(
       // MiG-19'un 760 litresi, F-100 ve F-84F'nin 275 galonu: uzun ince
       if (st.id === 'tank890') [len, rad] = h.kind === 'center' ? [4.3, 0.355] : [4.85, 0.335];
       if (st.id === 'tank590') [len, rad] = [4.2, 0.3];
+      // MiG-21'in 490, Su-7'nin 640 litresi; Yak-23'ün 195 litrelik uç tankı (hacimden)
+      if (st.id === 'tank400') [len, rad] = [4.25, 0.225];
+      if (st.id === 'tank510') [len, rad] = [4.5, 0.25];
+      if (st.id === 'tip150') [len, rad] = [2.7, 0.18];
     } else if (st.rounds) {
       [len, rad] = rocketPodSize(st.id);
     } else if (st.kind === 'rocket') {

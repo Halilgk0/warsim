@@ -705,8 +705,8 @@ function tankShape(id: string, slipper = false): { prof: Prof; sx: number; sy: n
   if (slipper) return { prof: TANK, sx: 1.4, sy: 0.5 };
   if (id === 'tank850') return { prof: TANK, sx: 1.3, sy: 0.62 };
   if (id === 'tank450') return { prof: JET_TANK, sx: 1, sy: 1 };
-  if (id === 'tank590' || id === 'tank890') return { prof: LONG_TANK, sx: 1, sy: 1 };
-  if (id === 'tip550') return { prof: TIP_TANK, sx: 1, sy: 1 };
+  if (id === 'tank590' || id === 'tank890' || id === 'tank400' || id === 'tank510') return { prof: LONG_TANK, sx: 1, sy: 1 };
+  if (id === 'tip550' || id === 'tip150') return { prof: TIP_TANK, sx: 1, sy: 1 };
   if (STAR_TANKS.has(id)) return { prof: STAR_TANK, sx: 1, sy: 1 };
   return { prof: TANK, sx: 1, sy: 1 };
 }
@@ -718,6 +718,7 @@ function tankText(st: StoreDef, nation: string | null): string | null {
   if (v < 580 && nation !== 'brd4') return null;
   if (nation?.startsWith('brd')) return `KRAFTSTOFF JP-4  ${v} L`;
   if (nation?.startsWith('ddr')) return `KRAFTSTOFF T-1  ${v} L`;
+  if (nation === 'su50') return `ТОПЛИВО Т-1  ${v} Л`;
   if (nation?.startsWith('us')) return `FUEL JP-4  ${Math.round(v / 18.927) * 5} US GAL`;
   return null;
 }
@@ -768,7 +769,7 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
     const zv = -L / 2 + L * 0.1;
     tube(t, V(0, cy + rAt(zv) * sy - 0.01, zv), V(0, cy + rAt(zv) * sy + 0.035, zv - 0.05), 0.008, 0.008, 5, METAL);
     // Yakıt ve hava borusu: askının arkasından tankın sırtına (dirsekli)
-    if (st.id !== 'tip550' && st.id !== 'tip500' && !slipper) {
+    if (st.id !== 'tip550' && st.id !== 'tip500' && st.id !== 'tip150' && !slipper) {
       const zp = L * 0.07 - THREE.MathUtils.clamp(L * 0.3, 0.34, 1.1) * 0.3;
       const y0 = cy + rAt(zp) * sy;
       const a = V(0.035, y0 + 0.1, zp);
@@ -793,6 +794,23 @@ function tank(t: Tris, st: StoreDef, L: number, R: number, q: number, col: Store
     const zt = (f: number) => L / 2 - f * L;
     for (const s of [1, -1]) plate(t, [[0.03, zt(0.985)], [R * 1.25, zt(0.97)], [R * 1.25, zt(0.9)], [0.03, zt(0.82)]], V(0, 0, 0), V(s, 0, 0), V(0, 0, 1), q === 2 ? 0 : 0.012, paint);
   }
+  // Su-7'nin tankları: kuyrukta iki kısa yatay kanatçık, ortada iki kırmızı kuşak ve aralarında ince sarı şerit
+  if (st.id === 'tank510') {
+    const zt = (f: number) => L / 2 - f * L;
+    for (const s of [1, -1]) plate(t, [[0.03, zt(0.985)], [R * 1.15, zt(0.975)], [R * 1.15, zt(0.915)], [0.03, zt(0.85)]], V(0, 0, 0), V(s, 0, 0), V(0, 0, 1), q === 2 ? 0 : 0.012, paint);
+    if (q === 1) {
+      const ring = (f: number, w: number, color: number) => {
+        const zb = zt(f);
+        const r = rAt(zb);
+        revolve(t, [[zb + w, r * 0.998], [zb + w * 0.94, r + 0.0025], [zb - w * 0.94, r + 0.0025], [zb - w, r * 0.998]], { seg, look: { color, shine: 0.5 } });
+      };
+      ring(0.37, 0.035, 0x9c2f27);
+      ring(0.57, 0.035, 0x9c2f27);
+      ring(0.47, 0.012, YELLOW);
+    }
+  }
+  // MiG-21'in PTB-490'ı: kuyrukta X düzeninde dört kanatçık
+  if (st.id === 'tank400') fins(t, R * 1.6, -L / 2 + L * 0.17, -L / 2 + L * 0.015, L * 0.07, 0.01, paint, q);
   // Jet tankı: kuyrukta dört küçük kanatçık
   if (st.id === 'tank450' && !slipper) fins(t, R * 1.35, -L / 2 + L * 0.2, -L / 2 + L * 0.01, L * 0.08, Math.max(0.006, R * 0.025), paint, q);
 }
@@ -857,6 +875,12 @@ const ROCKET_PODS: Record<string, RocketPodDef> = {
     L: 1.5, R: 0.197, tube: 0.0355, rings: [[0, 1], [0.077, 6], [0.152, 12]],
     prof: [[0, 0], [0, 0.186], [0.014, 0.197], [1.12, 0.197], [1.32, 0.158], [1.5, 0.098], [1.5, 0.08], [1.36, 0.07], [1.36, 0]],
     look: { color: 0xb4b7b0, shine: 0.6, k: 2 }, seams: [0.09, 0.56, 1.06], text: 'MATRA 116M  19 × 68 MM',
+  },
+  // 5 + 11 boru
+  ub16: {
+    L: 1.88, R: 0.16, tube: 0.0305, rings: [[0.056, 5], [0.117, 11]],
+    prof: [[0, 0], [0, 0.148], [0.03, 0.16], [1.3, 0.16], [1.6, 0.128], [1.88, 0.085], [1.88, 0.07], [1.72, 0.06], [1.72, 0]],
+    look: { color: 0x9a9e99, shine: 0.75, k: 2 }, seams: [0.1, 0.64, 1.27], text: 'УБ-16-57У',
   },
 };
 /** Gondolun boyu ve yarıçapı (yerleşim ve askı için). */

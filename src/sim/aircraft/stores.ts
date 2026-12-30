@@ -12,6 +12,17 @@ import * as dm from '../dmath';
 
 /** Askı, mühimmat ve hazır yük adları İngilizcede (uzun ifadeler önce). */
 export const storeName = terms([
+  ['Gövde altı jet tankı', 'Belly jet tank'],
+  ['Kanat altı jet tankı', 'Underwing jet tank'],
+  ['Gövde altı tankı', 'Belly tank'],
+  ['Kanat altı tankı', 'Underwing tank'],
+  ['İki gövde tankı', 'Two belly tanks'],
+  ['iki gövde tankı', 'two belly tanks'],
+  ['gövde altı tank', 'belly tank'],
+  ['karın tankı', 'belly tank'],
+  ['(füze)', '(missile)'],
+  ['(orta)', '(middle)'],
+  ['(küçük)', '(small)'],
   ['Gövde altı (dalış çatalı)', 'Centreline (bomb crutch)'],
   ['Kanat altı (dış, 6 askı)', 'Outer wing (6 pylons)'],
   ['Kanat altı top gondolları', 'Underwing gun pods'],
@@ -287,8 +298,8 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   { id: 'hvar', name: 'HVAR roketi (5 inç)', short: 'HVAR', kind: 'rocket', mass: 64, drag: 0.006, families: ['us', 'fr'], rocket: ROCKETS.hvar, requires: ['rockets'] },
   // Roket gondolları (2026-12-29): MiG-19'un 8 borulu ORO-57K'sı, G.91'in 19 borulu Matra 116M'i. Boş gondolların ağırlığı yaklaşık (~35 kg)
   { id: 'oro57k', name: 'ORO-57K roket gondolu (8 × S-5)', short: 'ORO-57K', kind: 'rocket', rounds: 8, mass: 67, drag: 0.016, carriers: ['mig19ddr', 'mig19pt', 'mig17'], mounts: ['wing'], rocket: ROCKETS.s5 },
-  // 16 borulu UB-16-57U (boş ~57 kg): MiG-21 ve Su-7
-  { id: 'ub16', name: 'UB-16-57U roket gondolu (16 × S-5)', short: 'UB-16-57U', kind: 'rocket', rounds: 16, mass: 121, drag: 0.018, carriers: ['mig21', 'su7b'], mounts: ['wing'], rocket: ROCKETS.s5 },
+  // 16 borulu UB-16-57U (boş 54, dolu 117 kg): MiG-21 ve Su-7
+  { id: 'ub16', name: 'UB-16-57U roket gondolu (16 × S-5)', short: 'UB-16-57U', kind: 'rocket', rounds: 16, mass: 117, drag: 0.018, carriers: ['mig21', 'su7b'], mounts: ['wing'], rocket: ROCKETS.s5 },
   { id: 'matra116', name: 'Matra 116M roket gondolu (19 × SNEB)', short: 'Matra 116M', kind: 'rocket', rounds: 19, mass: 162, drag: 0.022, carriers: ['g91r3'], mounts: ['wing'], rocket: ROCKETS.sneb },
   // Havadan havaya füzeler
   missile(MISSILES.aim9b, ['f104a', 'f100d', 'f8u2', 'a4b', 'cl13', 'f104g'], 'j2_ir'),
