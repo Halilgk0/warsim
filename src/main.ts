@@ -1,10 +1,12 @@
 import './style.css';
 import { Game } from './game';
-import { glBlockLeft, glCode } from './glGuard';
+import { gpuInfo } from './diag';
+import { glBlockLeft, glCode, presumeWeak } from './glGuard';
 import { EN, L, LANG } from './i18n';
 import { loadMapParallel } from './render/mapLoad';
 import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
+import { goLight } from './ui/settings';
 import { initXmas } from './ui/xmas';
 import { setSimGuard } from './sim/rng';
 import { DESKTOP } from './platform';
@@ -40,7 +42,10 @@ function fail(text: string): void {
 /** Three.js WebGL 2 ister (eski ya da grafik hızlandırması kapalı tarayıcılarda yok). */
 function webgl2(): boolean {
   try {
-    return !!document.createElement('canvas').getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    // Boyamayı kaldıramadığı bilinen ekran kartı: çökmeden baştan hafif çizimle açılır
+    if (gl && presumeWeak(gpuInfo(gl).name)) goLight(true);
+    return !!gl;
   } catch {
     return false;
   }

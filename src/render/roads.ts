@@ -12,6 +12,7 @@ import { linkAtmosphere } from './atmosphere';
 import { SNOW_PARS, snowU } from './snow';
 import { linkCloudShadow } from './clouds';
 import { BAKE_SUN_GLSL, bakeU } from './groundBake';
+import { glPlain } from '../glGuard';
 
 const ASPHALT = new THREE.Color(0x7f7a72);
 const VERGE = new THREE.Color(0xb9b0a0);
@@ -89,6 +90,13 @@ function roadMaterial(): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
+    if (glPlain()) {
+      Object.assign(shader.uniforms, snowU);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float snowOn;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif ( snowOn > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.63, 0.69 ), 0.55 );');
+      return;
+    }
     Object.assign(shader.uniforms, snowU, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 road;\nvarying vec2 vRoad;\nvarying vec3 vRW;')
@@ -115,7 +123,7 @@ function roadMaterial(): THREE.MeshLambertMaterial {
           diffuseColor.rgb = mix( diffuseColor.rgb * vec3( 0.8, 0.8, 0.84 ), snowShade( 0.58 + r * 0.9 ), k * 0.96 );
         }`);
   };
-  m.customProgramCacheKey = () => 'roadRibbon';
+  m.customProgramCacheKey = () => (glPlain() ? 'roadPlain' : 'roadRibbon');
   return m;
 }
 

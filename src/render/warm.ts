@@ -42,8 +42,19 @@ export function skipEmpty(list: THREE.Object3D[]): void {
   }
 }
 
-/** Verilen iş ekran kartında bitince true; bağlantı koptuysa false. */
-export async function gpuDone(gl: WebGL2RenderingContext): Promise<boolean> {
+const _px = new Uint8Array(4);
+
+/**
+ * Verilen iş ekran kartında bitince true; bağlantı koptuysa false. read: tek piksel okunarak beklenir (fenceSync PowerVR'ın bazı
+ * sürücülerinde çöküyor).
+ */
+export async function gpuDone(gl: WebGL2RenderingContext, read = false): Promise<boolean> {
+  if (read) {
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px);
+    // Kopma olayı ve yükleme ekranı araya girebilsin
+    await new Promise((k) => setTimeout(k, 0));
+    return !gl.isContextLost();
+  }
   const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   const until = performance.now() + 15000;

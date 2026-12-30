@@ -18,6 +18,9 @@ import { GroundBake, type BakeQuality, type GroundShape } from './groundBake';
 import { groundMatU, groundMaterial } from './groundMaterial';
 import { GROUND_ORDER, GroundMesh } from './groundMesh';
 import { MeadowPainter } from './groundPaint';
+import { PlainGround, barestGroundMaterial, plainGroundMaterial } from './plainGround';
+import { winterOn } from '../ui/xmas';
+import { glBare, glPlain } from '../glGuard';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { anisoTexture } from './aniso';
@@ -684,9 +687,16 @@ export class TerrainView {
   private readonly mesh: GroundMesh;
   private readonly surface: DesertSurface;
   private baked = false;
+  /** Sade zemin (plainGround.ts): ekran kartı çöken telefonda zemin ekran kartında boyanmaz. Yoksa null. */
+  private plain: PlainGround | null = null;
+  private plainMat: THREE.Material | null = null;
   /** Zemin dokulara boyanıyor (çöl dışındaki haritalar). */
   get painted(): boolean {
     return this.baked;
+  }
+  /** Sahnedeki ağları (gameRenderer.ts warmPlain). */
+  get roots(): THREE.Object3D[] {
+    return this.outer ? [this.mesh.group, this.outer] : [this.mesh.group];
   }
   private groundQ: BakeQuality = { n: 1024, finest: 0.8, taps: 1, bias: 0.5, mix: 0.4 };
   /** Kalitenin istediği ağ sıklığı (setDetail). */
@@ -696,7 +706,7 @@ export class TerrainView {
   private outer: THREE.Mesh | null = null;
   private outerKey = '';
 
-  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+  constructor(scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer) {
     this.scene = scene;
     this.bake = new GroundBake(renderer);
     this.painter = new MeadowPainter(renderer);
@@ -724,6 +734,7 @@ export class TerrainView {
   /** Mevsim (her kare): kış haritasının zemini ayrı boyanır (groundPaint.ts gWinter). Değiştiyse true. */
   setWinter(on: boolean): boolean {
     if (!this.painter.setWinter(on)) return false;
+    this.plain?.season(on);
     if (this.baked) this.bake.invalidate();
     return true;
   }
@@ -746,7 +757,7 @@ export class TerrainView {
 
   /** Harita dışı açık deniz: harita kadar delikli büyük düzlem (harita büyüklüğü değişince yeniden kurulur). */
   private buildOuter(): void {
-    const key = `${MAP_SIZE}|${terrainMap.version}`;
+    const key = `${MAP_SIZE}|${terrainMap.version}|${this.plain ? 1 : 0}`;
     if (this.outerKey === key) return;
     this.outerKey = key;
     if (this.outer) {
@@ -779,28 +790,39 @@ export class TerrainView {
     const flat = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2).translate(0, -2, 0);
     // Zeminin gölgelendiricisi ağın düğümünü bekler: burada köşeler olduğu gibi
     flat.setAttribute('node', new THREE.Float32BufferAttribute(new Float32Array(flat.getAttribute('position').count * 4), 4));
-    this.outer = new THREE.Mesh(flat, this.ground);
+    this.outer = new THREE.Mesh(flat, this.plainMat ?? this.ground);
     this.outer.renderOrder = GROUND_ORDER;
     this.scene.add(this.outer);
   }
 
   /** Yüklü harita değiştiyse baştan kur: malzeme, dokular, ağın süzülmüş düzeyleri. */
   private rebuild(): void {
-    if (this.mapVersion === terrainMap.version) return;
+    const plain = glPlain();
+    if (this.mapVersion === terrainMap.version && plain === !!this.plain) return;
     this.mapVersion = terrainMap.version;
+    if (plain && !this.plain) {
+      this.plain = new PlainGround(this.renderer);
+      this.plainMat = glBare('terrain') ? barestGroundMaterial() : plainGroundMaterial();
+    } else if (!plain && this.plain) {
+      this.plain.dispose();
+      this.plainMat?.dispose();
+      this.plain = null;
+      this.plainMat = null;
+    }
     terrainEdits.dirty.length = 0;
     const desert = isDesert();
-    this.baked = !desert;
+    this.baked = !desert && !plain;
     if (this.baked) this.bake.configure(this.painter, MAP_SIZE, this.groundQ);
     else this.bake.off();
     this.buildOuter();
     this.mesh.clear();
-    this.mesh.style(desert ? this.desertGround : this.ground, desert);
+    this.mesh.style(this.plainMat ?? (desert ? this.desertGround : this.ground), desert, plain);
     this.setDetail(this.detail);
     // Yapı yerleri de yüklensin: kaba düzeyler pist ve yolların altına iner
     this.painter.sync(this.bake);
     this.painter.changed.length = 0;
-    if (desert) this.surface.load();
+    if (this.plain) this.plain.load(terrainMap.id, winterOn(), desert ? desertColor : null);
+    if (desert && !plain) this.surface.load();
     else this.surface.off();
     this.mesh.load();
   }
@@ -818,7 +840,10 @@ export class TerrainView {
     }
     terrainEdits.dirty.length = 0;
     this.surface.sync();
-    for (const c of this.painter.changed) this.mesh.touch(c[0], c[1], c[2], c[3]);
+    for (const c of this.painter.changed) {
+      this.mesh.touch(c[0], c[1], c[2], c[3]);
+      this.plain?.touch(c[0], c[1], c[2], c[3]);
+    }
     this.mesh.update(camera, all);
   }
 }

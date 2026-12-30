@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { BAKE_SUN_GLSL, bakeU } from './groundBake';
+import { glBare, glPlain } from '../glGuard';
 import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { NOISE3, noiseU } from './noiseTex';
@@ -985,13 +986,42 @@ vec3 muzzleLit( vec3 p, vec3 n ) {
  * parça içi konum ve parça boyu köşe özniteliklerinde (ArchBatch). snow: kış haritasında kar payı (gezen araçta az; hangar
  * vitrininde 0: kapalı yer).
  */
+/**
+ * Sade çizim (glGuard.ts 2. düzey): yalnız köşe rengi, üst yüzlerde kar, hasarda karartma. Asıl gölgelendirici (pencere, tuğla,
+ * leke, boyalı gölge) en uzun olanı; ekran kartı çöken telefonda derlenmez.
+ */
+function plainArch(shader: THREE.WebGLProgramParametersWithUniforms, rising: boolean): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float surf;\nvarying vec4 vAS;\nvarying float vAY;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vAS = vec4( ( modelMatrix * vec4( objectNormal, 0.0 ) ).xyz, surf );
+      vAY = position.y;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec4 vAS;\nvarying float vAY;\nuniform float archDamage;\nuniform float archSnow;\nuniform float archCut;\nuniform float snowOn;')
+    .replace('#include <clipping_planes_fragment>', rising ? 'if ( vCloudW.y > archCut ) discard;' : '')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.04, 0.036 ), archDamage * 0.6 );
+      if ( snowOn > 0.0 && archSnow > 0.0 ) {
+        // Yerde yalnız çimler ve tarhlar karlı (yollar ve pistler açık), yüksekte bütün üst yüzler
+        float low = smoothstep( 1.02, 1.2, diffuseColor.g / max( max( diffuseColor.r, diffuseColor.b ), 0.001 ) );
+        float k = vAS.w > 31.5 ? 1.0 : smoothstep( 0.55, 0.85, normalize( vAS.xyz ).y ) * max( smoothstep( 1.6, 2.6, vAY ), low ) * 0.92 * archSnow;
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.66, 0.69, 0.75 ), k );
+      }`);
+}
+
 export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: false });
   const own = { archDamage: { value: 0 }, archLit: { value: 1 }, archSnow: { value: snow }, archCut: { value: 0 } };
   m.userData.arch = own;
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
+    // En yalını: three.js'in kendi gölgelendiricisi
+    if (glBare('structGroup')) return;
     linkCloudShadow(shader);
+    if (glPlain()) {
+      Object.assign(shader.uniforms, own, snowU);
+      return plainArch(shader, !!m.userData.archRising);
+    }
     Object.assign(shader.uniforms, archU, noiseU, own, snowU, muzzleGlow, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float snowOn;\nuniform float archSnow;')
@@ -1041,7 +1071,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
         'if ( aSnow > 0.0 ) normal = snowWrap( normal, 0.14 * aSnow );',
       ].join('\n'));
   };
-  m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch') + snowU.snowQ.value;
+  m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch') + (glBare('structGroup') ? 'B' : glPlain() ? 'P' : snowU.snowQ.value);
   return m;
 }
 
