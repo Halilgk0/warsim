@@ -42,7 +42,7 @@ export const NEWS_EN: Record<string, NewsText> = {
       {
         heading: 'Our Discord server',
         bullets: [
-          'Share clips and screenshots, report bugs and send us your ideas.',
+          'Share clips and screenshots on our Discord server, report bugs and send us your ideas.',
           'Open a voice room for two to five players and take on your friends in the same campaign.',
         ],
         go: { text: 'Join the Discord server', href: 'https://discord.gg/FbKjFuB5wY' },
