@@ -67,6 +67,8 @@ const RINGS: Record<RingKind, Ring> = {
   j79: { n: 24, rh: 0.965, zh: 0.12, len: 0.6, closed: 0.7, open: 0.93, thick: 0.03, bulge: 0.01, notch: 0.13, idle: 0.74 },
   // MiG-19: RD-9B. Gövde halkasının içinde, geride sekiz geniş koyu levha; aralarında dikdörtgen kertikler (kullanıcının arkadan görseli)
   rd9: { n: 8, rh: 0.915, zh: 0.42, len: 0.4, closed: 0.775, open: 0.875, thick: 0.03, bulge: 0, notch: 0 },
+  // MiG-17F: VK-1F. Gövdenin kenarı halkayı örter; içeride dar, kara yapraklar
+  vk1f: { n: 12, rh: 0.95, zh: 0.3, len: 0.36, closed: 0.8, open: 0.9, thick: 0.03, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -118,6 +120,12 @@ const LOOKS: Record<RingKind, FlameLook> = {
   rd9: {
     len: 10.4, dusk: 0.12, cell: 1.15, gem: 0.05, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.42,
     colors: [[1.3, 0.38, 0.21], [0.84, 0.215, 0.27], [1.2, 0.56, 0.47], [0.56, 0.12, 0.16], [0.5, 0.16, 0.34]],
+    plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
+  },
+  // Fotoğrafı yok: kendi kuşağının (RD-9B) ışıyan sütunu, daha kısa ve tek
+  vk1f: {
+    len: 9.2, dusk: 0.12, cell: 1.1, gem: 0.06, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.44,
+    colors: [[1.3, 0.4, 0.2], [0.88, 0.235, 0.25], [1.22, 0.6, 0.46], [0.58, 0.13, 0.14], [0.55, 0.18, 0.32]],
     plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
   },
 };
@@ -372,6 +380,24 @@ function rd9(b: Builder, r: number, detail: number): void {
   interior(b, r, detail, { r0: 0.925, r1: 0.76, z0: 0.43, z1: 3.1, burner: true, tone: 0.16 });
 }
 
+/** MiG-17F: gövdenin eğik kesilmiş kenarının içinde ince bir çember, arkasında on iki dar, neredeyse kara yaprak. */
+function vk1f(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.vk1f;
+  const line = { color: mul(BROWNED, 0.4), glow: 0.16, shine: 0.3 };
+  b.rev([[0, 0.995 * r], [0.34 * r, 0.97 * r]], seg, (z) => ({ color: mul(SOOT, 0.3 * Math.exp((-z / r) * 1.9)), glow: 0.05, shine: 0 }), true);
+  b.rev([[0.33 * r, 0.975 * r], [0.331 * r, 0.93 * r]], seg, () => ({ color: mul(SOOT, 0.16), glow: 0.05, shine: 0 }), true);
+  if (detail) b.rev([[0.12 * r, 0.985 * r], [0.121 * r, 0.955 * r]], seg, () => line);
+  const step = (Math.PI * 2) / g.n;
+  const half = (step / 2) * 0.955;
+  for (let i = 0; i < g.n; i++) {
+    b.petal(i * step, g, half, r, (t, inner) => (inner ? { color: mul(SOOT, 0.5), glow: 0.75, shine: 0.05 } : { color: mul(mixc(SOOT, BROWNED, 0.2), (0.12 + 0.05 * t) * jitter(i)), glow: 0.14, shine: 0.03 }), detail ? 3 : 1, 0);
+    // Yaprakların arasından görünen ince kollar
+    if (detail) b.box([0, 0.885 * r, (g.zh - 0.17) * r], [0.006 * r, 0.03 * r, 0.13 * r], (i + 0.5) * step, { ...line, color: mul(METAL, 0.1) });
+  }
+  interior(b, r, detail, { r0: 0.94, r1: 0.76, z0: 0.31, z1: 3.1, burner: true, tone: 0.16 });
+}
+
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
@@ -392,6 +418,10 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   }
   if (kind === 'rd9') {
     rd9(b, r, detail);
+    return b;
+  }
+  if (kind === 'vk1f') {
+    vk1f(b, r, detail);
     return b;
   }
   const g = RINGS[kind];

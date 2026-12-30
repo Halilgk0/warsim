@@ -658,6 +658,8 @@ const COLOR = /* glsl */ `
       float h = dot( dd, mn.xyz );
       float facing = dot( skN, mn.xyz );
       bool wingMark = mn.w < 0.5;
+      // Yalnız kanat altında (savaş sonrasının ilk Sovyet jetleri: gövde, kuyruk ve kanat altı)
+      if ( mn.w < -0.5 && facing > 0.0 ) continue;
       if ( abs( h ) > mp.w * ( wingMark ? 0.9 : 0.5 ) || ( wingMark ? abs( facing ) : facing ) < 0.35 ) continue;
       // ABD (us, us42): kanatta yıldız üstte yalnız sol (+x), altta yalnız sağ kanatta. Ordu Hava Kuvvetleri savaş boyunca böyle;
       // donanma 1942'de dört yüze koydu, 1 Şubat 1943'te tek kanada döndü (oyunun yıldız-çubuk arması 1943 ortasından sonra)
@@ -1008,7 +1010,7 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
     },
     skSoot: { value: vec4s(info.soot, MAX_SOOT) },
     skMarkP: { value: vec4s(marks.map((s) => new THREE.Vector4(s.p.x, s.p.y, s.p.z, s.r)), MAX_MARKS) },
-    skMarkN: { value: vec4s(marks.map((s) => new THREE.Vector4(s.n.x, s.n.y, s.n.z, s.fin ? 2 : s.fuselage ? 1 : 0)), MAX_MARKS) },
+    skMarkN: { value: vec4s(marks.map((s) => new THREE.Vector4(s.n.x, s.n.y, s.n.z, s.fin ? 2 : s.fuselage ? 1 : s.low ? -1 : 0)), MAX_MARKS) },
     skMarkT: { value: vec4s(marks.map((s) => new THREE.Vector4(s.t.x, s.t.y, s.t.z, 0)), MAX_MARKS) },
     skNat: { value: new THREE.Vector2(info.nation ? NATION_ID[info.nation] : 0, marks.length) },
     skD: { value: new THREE.Vector4(lv.worn ?? 0, lv.tone ?? 1, lv.mottle ?? 0, lv.noUnderMarks ? 1 : 0) },

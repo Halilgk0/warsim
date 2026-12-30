@@ -43,6 +43,8 @@ if os.environ.get('DOKU_SAKLA'):
     yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19'}.get(KIND, KIND)}.py")
     if os.path.exists(yol_):
         oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
+        if 'metal_ortak' in open(yol_, encoding='utf-8').read():  # çıplak metal jetlerin ortak adımları
+            oz_.update(open(os.path.join(os.path.dirname(yol_), 'metal_ortak.py'), encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
     os.makedirs(os.environ['DOKU_SAKLA'], exist_ok=True)
     SAKLA = os.path.join(os.environ['DOKU_SAKLA'], f"{KIND}_{RES}{'' if KARO is None else '_%d%d' % KARO}_{oz_.hexdigest()[:10]}")
     if os.path.exists(SAKLA + '_kim.npy'):  # kimlik en son yazılır: o varsa ötekiler tamdır (gölge ayrı, yoksa pişer)
@@ -278,6 +280,7 @@ STYLES.update({
     # MiG-19S (Doğu Almanya): çıplak metal
     'mig19': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
     'mig19pt': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
+    'mig17': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig17', chip=False, jet=True),
     #
     # G.91 R/3 (Batı Almanya): zeytin yeşili ve gri, altı açık gri
     'g91': dict(scheme='plain', top=0x6E6F55, under=0x9EA3A2, demarc=-0.1, spec=0.4, frame=99, spars=(), rib=99, ozel='g91', chip=False, jet=True),
@@ -474,6 +477,15 @@ META_FIX['mig19'] = dict(
     TR=[[x_, 0.34 - 0.0314 * (x_ - 0.7), -2.62 - 1.55 * (x_ - 0.793), -2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675), 0.07 * (-2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675))] for x_ in (0.5, 0.8, 1.5, 2.29, 2.33)],
     fins=[dict(x=0, ymin=0.76, ymax=2.24, zmax=-2.81, zmin=-6.45, hz=-5.0, t=0.19)])
 # MiG-19PT: yalnız burnu ayrı (models.ts NIN_HULL_PT)
+# MiG-17F: models.ts M17_HULL, M17_LE, m17TE, m17Empennage
+M17L_ = lambda x_: float(np.interp(x_, [0.4, 0.62, 0.68, 0.74, 0.82, 0.95, 1.375, 2.0, 2.58, 3.19, 3.7, 4.2, 4.6], [2.72, 2.5, 2.405, 2.3, 2.17, 2.02, 1.57, 0.905, 0.262, -0.352, -0.863, -1.362, -1.762]))
+M17T_ = lambda x_: -0.945 - 0.879 * max(0, x_ - 1.395)
+META_FIX['mig17'] = dict(
+    hull=[[4.075, 0.445, 0.487, -0.42, 0], [3.8, 0.507, 0.553, -0.49, 0], [3.4, 0.585, 0.625, -0.578, 0], [2.9, 0.647, 0.692, -0.685, 0], [2.2, 0.71, 0.735, -0.703, 0], [1.5, 0.735, 0.762, -0.71, 0], [0.3, 0.736, 0.757, -0.71, 0],
+          [-0.5, 0.729, 0.742, -0.7, 0], [-1.55, 0.703, 0.714, -0.654, 0], [-2.35, 0.64, 0.668, -0.598, 0], [-3.3, 0.54, 0.594, -0.522, 0], [-4.2, 0.468, 0.482, -0.422, 0], [-4.84, 0.372, 0.338, -0.342, 0]],
+    WR=[[x_, -0.078 - 0.066 * (x_ - 1.358), M17L_(x_), M17L_(x_) - M17T_(x_), 0.1 * (M17L_(x_) - M17T_(x_))] for x_ in (0.5, 0.95, 1.395, 2.0, 2.866, 3.7, 4.24, 4.6)],
+    TR=[[x_, 1.683 - 0.018 * x_, z_, z_ - t_, 0.08 * (z_ - t_)] for x_, z_, t_ in ((0.11, -4.78, -6.04), (0.9, -5.62, -6.64), (1.57, -6.34, -7.11))],
+    fins=[dict(x=0, ymin=0.45, ymax=2.62, zmax=-2.23, zmin=-6.9, hz=-5.0, t=0.13)])
 META_FIX['mig19pt'] = dict(META_FIX['mig19'], hull=[[6.405, 0.49, 0.494, -0.486, 0], [6.1, 0.558, 0.573, -0.558, 0], [5.65, 0.606, 0.624, -0.61, 0], [5.15, 0.64, 0.66, -0.64, 0], [4.71, 0.667, 0.7, -0.66, 0]] + META_FIX['mig19']['hull'][4:])
 # Il-28 (Sovyet ve Doğu Alman): gövde DesTube kesitlerinden, kanat ve yatay kuyruk profil işlevlerinden (models.ts ILY_HULL, ilyWing, ilyTail;
 # geo_al okuyamaz). Bölgeleri ozel_il28.py ayırır

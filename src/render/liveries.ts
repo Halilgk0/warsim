@@ -368,4 +368,6 @@ export interface MarkSpot {
   t: THREE.Vector3;
   r: number;
   fuselage: boolean;
+  /** Kanat arması yalnız alt yüzde. */
+  low?: boolean;
 }
