@@ -21,6 +21,13 @@ const G = {
   8: [3, 'M.8,2.5L0,1.7V1L1,0H2L3,1V1.7L2.2,2.5H.8L0,3.3V4L1,5H2L3,4V3.3L2.2,2.5'], 9: [3, 'M0,4L1,5H2L3,4V1L2,0H1L0,1V1.9L1,2.8H3'], '-': [2, 'M0,2.5H2'], '/': [2, 'M0,5L2,0'], ' ': [1.6, ''],
   '^': [3, 'M0,5L1.1,0H1.9L3,5M.62,3.35H2.38'], // eğik bacaklı A (F-100'ün servis yazısı): "U.S. ^IR FORCE"
 };
+// Kiril harfleri (Yak-23'ün bakım yazıları): Latin eşi olanlar aynı çizgiyi alır
+for (const [k, l] of [...'АВЕКМНОРСТХ'].map((c, i) => [c, 'ABEKMHOPCTX'[i]])) G[k] = G[l];
+Object.assign(G, {
+  Б: [3, 'M2.7,0H0V5H2L3,4V3.2L2,2.3H0'], Г: [2.6, 'M0,5V0H2.6'], Д: [3.6, 'M0,5.5V4.7H3.6V5.5M.55,4.7L1,0H3V4.7'], Ж: [4.4, 'M2.2,0V5M0,0L2.2,2.5L4.4,0M0,5L2.2,2.5L4.4,5'],
+  З: G[3], И: [3, 'M0,0V5L3,0V5'], Л: [3, 'M0,5H.35L.85,4.3L1.1,0H3V5'], П: [3, 'M0,5V0H3V5'], У: [3, 'M0,0L1.6,3M3,0L1.15,4.4L.65,5H.1'], Ч: [3, 'M0,0V1.8L1,2.8H3M3,0V5'],
+  Щ: [4.3, 'M0,0V4.7H4.3V5.5M1.9,0V4.7M3.8,0V4.7'], Ы: [4.1, 'M0,0V5H1.6L2.5,4.1V3.1L1.6,2.2H0M4.1,0V5'], Э: [3, 'M0,1L1,0H2L3,1V4L2,5H1L0,4M1.1,2.5H3'], Я: [3, 'M3,5V0H1L0,1V1.8L1,2.8H3M1.6,2.8L0,5'],
+});
 /** Küçük pahlı harfler ('kare'); üçüncü değer köşe birleşimi. Eğik bacaklar taban çizgisinin altına iner, maske kenarı keser. */
 const K = {
   A: [3.2, 'M-.144,5.6L1.2,0H2L3.344,5.6M.65,3.4H2.55'], C: [2.8, 'M2.8,1.1V.7L2.1,0H.7L0,.7V4.3L.7,5H2.1L2.8,4.3V3.9'], E: [2.5, 'M2.5,0H0V5H2.5M0,2.4H2.05'],

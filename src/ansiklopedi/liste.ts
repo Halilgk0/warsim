@@ -127,6 +127,11 @@ export const ENCYCLOPEDIA_SECRET: Record<string, string> = {
   f104g: 'lockheed-f-104g-starfighter',
   g91r3: 'fiat-g-91-r-3',
   mig19ddr: 'mikoyan-gurevich-mig-19s-dogu-almanya',
+  yak23: 'yakovlev-yak-23',
+  mig17: 'mikoyan-gurevich-mig-17f',
+  mig19pt: 'mikoyan-gurevich-mig-19pt',
+  mig21: 'mikoyan-gurevich-mig-21f-13',
+  su7b: 'sukhoi-su-7b',
 };
 
 export const ENC_TR = '/ansiklopedi/';

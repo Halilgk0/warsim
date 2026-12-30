@@ -1031,7 +1031,7 @@ const DEFS: AircraftDef[] = [
     generation: 'J1', role: 'fighter', model: 'yak23',
     description: 'Motoru burnunun altında, egzozu kanadın hemen arkasında olan küçücük bir jet avcısı. Yalnız iki ton ağırlığıyla döneminin en hızlı tırmanan uçaklarındandır ve çevik döner. Düz kanadı ses hızına yaklaşınca sarsılır, iki 23 mm topunun mermisi azdır.',
     hp: 135, armor: 0.1, crew: 1, engine: jet('Klimov RD-500', 15.6, { spool: 5.5, tsfc: 0.108 }),
-    massEmpty: 1980, fuelKg: 750, wingArea: 13.5, span: 8.73, clMax: 1.3, oswald: 0.78, mcrit: 0.76, mdd: 0.8, cdWave: 0.09, machTuck: 0.4, vneKmh: 960, nMax: 8,
+    massEmpty: 1980, fuelKg: 750, wingArea: 13.5, span: 8.73, clMax: 1.3, oswald: 0.78, mcrit: 0.7, mdd: 0.75, cdWave: 0.09, machTuck: 0.4, vneKmh: 960, nMax: 8,
     roll: [150, 450, 650], tactic: 'energy', tailDragger: false, rearView: 0.6, gOnset: 8, airBrake: 0.02,
     guns: [gun('nr23', 2, 90, 'nose')], loadouts: [STD],
     buildTime: 190, cruiseAlt: 9000, vmaxKmh: 925, vmaxAlt: 0,
@@ -1044,7 +1044,7 @@ const DEFS: AircraftDef[] = [
     generation: 'J1', role: 'fighter', model: 'mig17',
     description: 'MiG-15’in daha geri çekik ve ince kanatla yeniden çizilmiş ardılı: ses hızının hemen altında MiG-15 gibi savrulmaz, daha sıkı döner. F sürümünün motoruna Sovyetler’in ilk seri art yakıcısı eklendi; onunla çok hızlı tırmanır. Üç topu ağır vurur ama yavaş atar.',
     hp: 172, armor: 0.12, crew: 1, engine: jet('Klimov VK-1F', 26.5, { abKn: 33.8, spool: 5, tsfc: 0.11 }),
-    massEmpty: 3919, fuelKg: 1170, wingArea: 22.6, span: 9.63, clMax: 1.17, oswald: 0.75, mcrit: 0.89, mdd: 0.93, cdWave: 0.05, machTuck: 0.2, vneKmh: 1160, nMax: 8,
+    massEmpty: 3919, fuelKg: 1170, wingArea: 22.6, span: 9.63, clMax: 1.17, oswald: 0.75, mcrit: 0.9, mdd: 0.95, cdWave: 0.05, machTuck: 0.2, vneKmh: 1160, nMax: 8,
     roll: [150, 480, 560], tactic: 'energy', tailDragger: false, rearView: 0.5, gOnset: 8, airBrake: 0.034,
     guns: [gun('n37', 1, 40, 'nose'), gun('nr23', 2, 80, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 900 },
@@ -2649,7 +2649,7 @@ const DEFS: AircraftDef[] = [
     generation: 'J2', role: 'attacker', model: 'su7b',
     description: 'Dev bir motorun çevresine kurulmuş avcı-bombardıman: alçakta ses hızını aşar, yüksekte bu hızın iki katına çıkar. İki tona dek bomba ya da roket taşır, kanat köklerinde iki 30 mm topu vardır. Çok yakıt yakar, uzun pist ister ve ağır döner; vurup hızla uzaklaşmak için yapıldı.',
     hp: 225, armor: 0.15, crew: 1, engine: jet('Lyulka AL-7F-1', 66.7, { abKn: 94.1, spool: 5.5, tsfc: 0.092, inletLoss: 0.09 }),
-    massEmpty: 8370, fuelKg: 2760, wingArea: 34, span: 9.31, clMax: 0.95, flapCl: 1.2, oswald: 0.68, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1350, nMax: 7.5,
+    massEmpty: 8370, fuelKg: 2760, wingArea: 34, span: 9.31, clMax: 0.95, flapCl: 1.2, oswald: 0.68, mcrit: 0.92, mdd: 0.95, machTuck: 0.05, vneKmh: 1300, nMax: 7.5,
     roll: [180, 600, 1100], tactic: 'energy', tailDragger: false, rearView: 0.35, gOnset: 7, airBrake: 0.034, airDuty: true, radar: 'srd5',
     guns: [gun('nr30', 2, 70, 'nose')], loadouts: [STD],
     dive: { diveAngle: 45, releaseAlt: 1000 },
@@ -2815,7 +2815,7 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   // Art yakıcılı: üs deniz seviyesi hızına ve tırmanışa göre seçildi (11 km'nin üstünde itki yoğunlukla orantılı, tavanı üs belirlemiyor)
   f104a: [18170, 0.65], f104g: [15240, 0.65],
   f100d: [15240, 0.85], f8u2: [17680, 0.6], mig19ddr: [17500, 0.75],
-  yak23: [14800, 0.9], mig17: [16600, 0.9], mig19pt: [17250, 0.75], mig21: [19000, 0.65],
+  yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
 };
 
 function derive(dd: AircraftDef): AircraftSpec {

@@ -4,15 +4,16 @@
 // yapıştırılacak biçimde yazar. Motor, ağırlık, sürükleme ya da azami hız değişince çalıştır.
 import { AIRCRAFT_DEFS, CEILINGS, climbRateAt, deriveSpec, type AircraftSpec } from '../../src/sim/aircraft/specs';
 
-/** Sürekli tavan (m): türetmedeki tablo 500 m adımlı, ayar için ince arama. */
+/** Sürekli tavan (m): türetmedeki tablo 500 m adımlı, ayar için ince arama. Art yakıcılı uçakta türetmedeki gibi alev açık. */
 function ceilingOf(s: AircraftSpec): number {
   const m = s.massEmpty + s.fuelKg * 0.75;
+  const st = { throttle: 1, spool: 1, wep: false, afterburner: !!s.engine.abKn };
   let lo = 0;
   let hi = 20000;
-  if (climbRateAt(s, hi, m) >= 0.5) return hi;
+  if (climbRateAt(s, hi, m, st) >= 0.5) return hi;
   for (let i = 0; i < 15; i++) {
     const mid = (lo + hi) / 2;
-    if (climbRateAt(s, mid, m) >= 0.5) lo = mid;
+    if (climbRateAt(s, mid, m, st) >= 0.5) lo = mid;
     else hi = mid;
   }
   return lo;
