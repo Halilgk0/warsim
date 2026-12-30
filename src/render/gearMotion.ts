@@ -179,7 +179,8 @@ const NOSE_PAIR: Record<string, readonly [number, number, number]> = {
 /**
  * Koyu yuva ağızları (kapakY; takım açıkken gövdenin altındaki levhalar): [x başı, x sonu, z başı, z sonu, hangi x'e doğru, başı, sonu,
  * bacağın kapağı mı]. x başı eksi olmayan satır iki yanda da var. Ağız, üstünü örten kapağın boş kenarına doğru daralır (yer verilmezse
- * daralmaz) ve kapak kapanırken gövdenin içine çekilir: kapanan kapağın arkasında koyu yer kalmaz.
+ * daralmaz) ve kapak kapanırken gövdenin içine çekilir: kapanan kapağın arkasında koyu yer kalmaz. Ağız iki parçaya x'te bölünüyorsa
+ * ağın o x'te bir satırı olmalı (yoksa kenarı testere dişi olur) ya da parçalar gearCut ile 'bacak' ve 'karin' diye adlanır.
  */
 const MOUTH: Record<string, readonly (readonly [number, number, number, number, number | null, number, number, 1?])[]> = {
   sabre: [[0, 0.665, -0.6, 0.6, null, 0, 1], [0.665, 1.7, -0.6, 0.6, 0.66, 0.45, 1, 1], [-0.5, 0.5, 3.58, 4.6, 0.01, 0.45, 1, 1], [-0.5, 0.5, 2.5, 3.58, -0.2, 0, 1]],
@@ -188,6 +189,7 @@ const MOUTH: Record<string, readonly (readonly [number, number, number, number, 
   mig17: [[-0.5, 0.5, 2.8, 4.1, 0, 0, 1], [0.5, 1.33, -0.6, 1.2, 1.36, 0, 1], [1.33, 2.4, -0.6, 1.2, 1.36, 0.45, 1, 1]],
   mig21: [[-0.4, 0.4, 3.9, 5.8, 0, 0, 1], [0.3, 0.63, -0.3, 1.2, null, 0, 1], [0.63, 2.0, -1.0, 1.0, 0.7, 0.45, 1, 1]],
   mig19pt: [[-0.5, 0.5, 4.3, 5.8, 0, 0, 1], [0.8, 1.75, 0, 2.2, 1.75, 0, 1], [1.75, 2.5, 0, 2.2, 1.75, 0.45, 1, 1]],
+  yak23: [[-0.3, 0.3, 2.1, 3.1, 0, 0, 1], [0.04, 0.42, -0.7, 0.1, 0.345, 0, 1], [0.335, 0.75, -0.7, 0.1, 0.35, 0.45, 1, 1]],
   su7b: [[-0.5, 0.5, 4.0, 5.7, 0, 0, 1], [0.3, 1.2, -1.2, 0.7, 0.55, 0, 1], [1.2, 2.4, -0.6, 0.7, 1.42, 0.45, 1, 1]],
   a4: [[0.6, 1.5, 0.46, 1.2, 0.72, 0, 1], [0.6, 1.5, -1, 0.46, 0.9, 0, 1], [-0.2, 0.2, 1.8, 2.4, 0, 0.45, 1, 1], [-0.3, 0.3, 2.4, 4.7, -0.14, 0, 1]],
   b66: [[-0.5, 0.5, 6.8, 9.5, -0.33, 0, 1]],
@@ -200,7 +202,7 @@ function flapsOf(kind: string): Flap[] {
   const out: Flap[] = [];
   (MOUTH[kind] ?? []).forEach(([x0, x1, z0, z1, to, a, b, leg], i) => {
     for (const s of x0 < 0 ? [0] : [1, -1]) {
-      out.push({ of: 'kapakY', name: `agiz${i}${s}`, test: (x, _y, z) => (s ? x * s : x) >= x0 && (s ? x * s : x) < x1 && z >= z0 && z < z1, shrink: [to === null ? null : (s || 1) * to, a, b], leg: !!leg });
+      out.push({ of: 'kapakY', name: `agiz${i}${s}`, test: (x, _y, z, key) => { const q = s ? x * s : x; return z >= z0 && z < z1 && (key === 'bacak' ? !!leg && q > 0 : !(leg && key === 'karin') && q >= x0 && q < x1); }, shrink: [to === null ? null : (s || 1) * to, a, b], leg: !!leg });
     }
   });
   const p = PAIR[kind];
