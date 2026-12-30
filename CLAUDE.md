@@ -1517,6 +1517,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     yazılır (`accounts.news_seen`), misafirde işaret yok. `MARK_DAYS`'ten eski haber işaretlenmez. Kapak 1600×900; ana menüdeki kutuda alt
     %40'ına başlık biner (orası sakin ve koyu kalsın), telefonda açık haberde üstten ve alttan kırpılır: görünür kalacak yer `focus`.
     E-postaya ilk üç bölümün ilk maddesi (yoksa ilk cümlesi) girer: tek başına okununca anlaşılmalı.
+    `go: { text, href }` bölümün altına bağlantı düğmesi (2026-12-30; Play uygulamasında mağaza ve indirme, launcher'da indirme düğmesi
+    gizli: `goHere`). Sosyal simgeler `social.ts` `SOCIAL` (ilk sırada Discord; teşekkür e-postası `worker/thanksMail.ts` kendi listesinde).
   - Ayarlar penceresi (2026-11-20, `settingsMenu.ts`; değerler `settings.ts`): sekmeler (Grafik, Ses, Harita, Bilgi paneli, Oyun),
     gruplu satırlar: simge, ad, kısa açıklama, sağda denetim. Kaliteye bağlı seçenek o kalitede yoksa kilitli. Yeni ayar eklerken
     açıklamasını ve simgesini de yaz. `modals.openSettings(sekme, öneri)` belirli sekmeyi açar.
