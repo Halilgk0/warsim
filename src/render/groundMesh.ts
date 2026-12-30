@@ -10,9 +10,11 @@
 // - Yapı ve yolların altında kaba düzey çevrenin en alçak noktasına iner: pist ve yollar uzaktan bakınca toprağa gömülmez.
 // - Bütün düğümler tek çizimdir: aynı ızgara her görünen düğüme bir örnek olarak serilir; köşelerin yüksekliği bir dokudan
 //   okunur (düğüm başına bir satır). Düğüm başına ayrı çizim telefonda işlemciyi yoruyordu (karede ~60 çağrı).
+// - Sade zeminde (plainGround.ts; ekran kartı çöken telefon) yine düğüm başına ayrı, sıradan bir ağ var: köşede doku okuma ve
+//   örnekleme bazı sürücülerin zayıf yanı.
 
 import * as THREE from 'three';
-import { MAP_HALF } from '../sim/mapData';
+import { MAP_HALF, MAP_SIZE } from '../sim/mapData';
 import { TERRAIN_CELL, TERRAIN_N, TERRAIN_W, heights } from '../sim/terrain';
 import { coverData } from './groundFn';
 import { groundMatU } from './groundMaterial';
@@ -94,6 +96,11 @@ export class GroundMesh {
   private changed = false;
   private readonly tall = new Float32Array(VERTS * ROWS);
   private readonly tex: THREE.DataTexture;
+  /** Sade zemin: satır başına sıradan ağ (ilk gerektiğinde kurulur) ve bu karede görünenleri. */
+  private simple = false;
+  private readonly plain: (THREE.Mesh | undefined)[] = [];
+  private lit: THREE.Mesh[] = [];
+  private index: THREE.BufferAttribute | null = null;
   private readonly free: number[] = [];
   /** Bölünme uzaklığı (düğüm boyunun katı; kaliteye göre). */
   k = 2;
@@ -131,8 +138,19 @@ export class GroundMesh {
    * keskin kalır, bitkiler ve yapılar simülasyonun zeminiyle aynı yüzeyde durur. Etekler üç kat derin: yarlarda iki düzeyin
    * kenarı arasındaki fark yüzlerce metre (sığ etekte gök görünürdü).
    */
-  style(material: THREE.Material, desert: boolean): void {
+  style(material: THREE.Material, desert: boolean, simple = false): void {
     this.mesh.material = material;
+    if (this.simple && !simple) {
+      for (const m of this.plain) {
+        if (!m) continue;
+        this.group.remove(m);
+        m.geometry.dispose();
+      }
+      this.plain.length = 0;
+      this.lit.length = 0;
+    }
+    this.simple = simple;
+    for (const m of this.plain) if (m) m.material = material;
     this.exact = desert;
     this.skirtK = desert ? 3 : 1;
   }
@@ -163,6 +181,8 @@ export class GroundMesh {
     this.nodes.clear();
     this.geo.instanceCount = 0;
     this.mesh.visible = false;
+    for (const m of this.lit) m.visible = false;
+    this.lit.length = 0;
   }
 
   /** Düğümü bırak: satırı boşalır. */
@@ -284,6 +304,13 @@ export class GroundMesh {
     const ox = Math.round(cam.x / 1024) * 1024;
     const oz = Math.round(cam.z / 1024) * 1024;
     const p = this.mesh.position;
+    if (this.simple) {
+      const was = this.lit;
+      this.lit = [];
+      this.visit(this.node(TOP, 0, 0, true)!, cam);
+      for (const m of was) if (!this.lit.includes(m)) m.visible = false;
+      return;
+    }
     if (p.x !== ox || p.z !== oz || !this.mesh.visible) {
       p.set(ox, 0, oz);
       this.mesh.visible = true;
@@ -312,6 +339,12 @@ export class GroundMesh {
     _sphere.center.set(x + size / 2, n.top / 2, z + size / 2);
     _sphere.radius = Math.hypot(size * Math.SQRT1_2, n.top / 2 + this.skirt(n.level));
     if (this.count >= SHOWN || !_frustum.intersectsSphere(_sphere)) return;
+    if (this.simple) {
+      const m = this.plain[n.row]!;
+      m.visible = true;
+      this.lit.push(m);
+      return;
+    }
     const a = this.spots.array as Float32Array;
     const o = this.count++ * 4;
     const p = this.mesh.position;
@@ -389,9 +422,52 @@ export class GroundMesh {
       out[o++] = skirt ? h - drop : h;
     });
     n.top = top;
+    if (this.simple) return this.build(n);
     texRect(this.renderer, this.tex, out, VERTS, 0, n.row, VERTS, 1, 'r');
   }
+
+  /** Sade zemin: düğümün kendi ağı (köşeler düğümün köşesine göre; normal ve renk dokudan). */
+  private build(n: Node): void {
+    const cell = TERRAIN_CELL * (1 << n.level);
+    const x = -MAP_HALF + n.i * Q * cell;
+    const z = -MAP_HALF + n.j * Q * cell;
+    let m = this.plain[n.row];
+    if (!m) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(VERTS * 3), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(VERTS * 2), 2, true));
+      g.setIndex(this.index ??= indexOf());
+      m = new THREE.Mesh(g, this.mesh.material);
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+      m.renderOrder = GROUND_ORDER;
+      m.visible = false;
+      this.plain[n.row] = m;
+      this.group.add(m);
+    }
+    const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const uv = m.geometry.getAttribute('uv') as THREE.BufferAttribute;
+    const p = pos.array as Float32Array;
+    const u = uv.array as Uint16Array;
+    let k = 0;
+    each((a, b) => {
+      p[k * 3] = a * cell;
+      p[k * 3 + 1] = this.tall[n.row * VERTS + k];
+      p[k * 3 + 2] = b * cell;
+      u[k * 2] = uvOf(x + a * cell);
+      u[k * 2 + 1] = uvOf(z + b * cell);
+      k++;
+    });
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
+    m.position.set(x, 0, z);
+    m.updateMatrix();
+    m.matrixWorld.copy(m.matrix);
+  }
 }
+
+/** Dünyadaki metre → sade zeminin renk dokusu (plainGround.ts; 0..1, 16 bit). */
+const uvOf = (m: number): number => Math.min(65535, Math.max(0, Math.round((m / MAP_SIZE + 0.5) * 65535)));
 
 /** Düğümün köşeleri sırayla: yüzey, sonra kenarı dolanan etek. */
 function each(vert: (a: number, b: number, skirt: boolean) => void): void {

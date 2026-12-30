@@ -1230,6 +1230,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       Düşük'ün üstüne alırsa sıfırlanır (`clearGlGuard`).
     - Chrome'un engeli sürerken geri sayımlı bekleme (`main.ts` `waitForGl`), açılınca oyun kendiliğinden başlar; kayıtlı çökme yoksa
       hata yazısının arkasında sessizce yeniden denenir (`retryGl`).
+    - **Sade çizim** (2026-12-30, aynı oyuncu: kod `G2Z2 · PowerVR Rogue GE8320`; zemini boyayan gölgelendirici parça parça da çöküyor).
+      2. düzeyde (`glPlain`) zemin ekran kartında boyanmaz: `plainGround.ts` köşe renklerini ve normallerini işlemcide hesaplar (yaz,
+      kış, çöl; 2048² iki sıradan doku), `groundMesh.ts` düğüm başına sıradan ağ çizer (köşede doku okuma, örnekleme yok). Yapı ve
+      yolların gölgelendiricisi kısadır (`arch.ts` `plainArch`: pencere, tuğla, boyalı gölge yok). Dizi doku, dokuya çizim ve
+      `fenceSync` kullanılmaz (`gpuDone` tek piksel okur). **Zemine, yapılara ya da yollara yeni görünüm eklerken sade yolu da dene.**
+      - Hazırlık parça parça (`gameRenderer.ts` `warmPlain`): sahnenin her parçası tek başına derlenip çizilir. Çökerten parçanın adı
+        kodda (`G2C:scenery.near 3`) ve `warsim.gl` `skip`'te: sonraki açılışta çizilmez; zemin ve yapılar en yalın malzemeyle çizilir.
+        Oyun sırasında çökerse çözünürlük bir basamak iner (`thin`).
+      - PowerVR GE8xxx çökmesi beklenmeden bu düzeyde açılır (`presumeWeak`, `main.ts`); oyuncu ayarlardan çıkarsa yeniden uygulanmaz (`own`).
+      - Deneme: scratchpad `gl30/sade.cjs` (ekran kartı adını taklit eder; `YAZ=1` yaz görünümü), `gl30/parca.cjs` (parçada çökme).
     - Pencerede kısa kod: `G2Z1 · ARM Mali…` = düzey, o anki iş (A açılış, Z zemin, D derleme, C çizim), çökme sayısı, ekran kartı.
       Oyuncunun ekran görüntüsünden okunur; sunucuya bir şey gönderilmez. Deneme: CDP `Browser.crashGpuProcess` (scratchpad `gl30/akis.cjs`).
   - İnşa çubuğu tek sıra (2026-12-11, oyuncu bildirimi #86): telefonda solda sekmeler, ortada yana kayan kartlar, sağda kapat (bilgi

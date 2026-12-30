@@ -1100,10 +1100,10 @@ export class MeadowPainter implements GroundPainter {
 
 /**
  * Dokunun yalnız bir dikdörtgenini yükle (bütün doku 8–16 MB: her yapıda telefonda takılma olurdu). data: dokunun tamamı
- * (satır boyu stride); kind: tek kanallı kesirli ya da dört kanallı bayt.
+ * (satır boyu stride); kind: tek kanallı kesirli, iki ya da dört kanallı bayt.
  */
 export function texRect(
-  renderer: THREE.WebGLRenderer, tex: THREE.Texture, data: Float32Array | Uint8Array, stride: number, x: number, y: number, w: number, h: number, kind: 'r' | 'rgba',
+  renderer: THREE.WebGLRenderer, tex: THREE.Texture, data: Float32Array | Uint8Array, stride: number, x: number, y: number, w: number, h: number, kind: 'r' | 'rg' | 'rgba',
 ): void {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const id = (renderer.properties.get(tex) as { __webglTexture?: WebGLTexture }).__webglTexture;
@@ -1117,7 +1117,7 @@ export function texRect(
   gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
   gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
   if (kind === 'r') gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RED, gl.FLOAT, data as Float32Array);
-  else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data as Uint8Array);
+  else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, kind === 'rg' ? gl.RG : gl.RGBA, gl.UNSIGNED_BYTE, data as Uint8Array);
   gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
   gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
   gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);

@@ -44,7 +44,7 @@ import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
-import { glLevel, glStep } from '../glGuard';
+import { glBare, glLevel, glPlain, glStep, glThin } from '../glGuard';
 import { compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth } from './warm';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
@@ -279,7 +279,7 @@ export class GameRenderer {
    */
   private get baseRatio(): number {
     const { quality: q, resolution: r } = settings.graphics;
-    if (this.weak || glLevel() > 0) return Math.min(window.devicePixelRatio, 1.25);
+    if (this.weak || glLevel() > 0) return Math.min(window.devicePixelRatio, [1.25, 1, 0.75, 0.6][Math.min(3, glThin())]);
     return Math.min(window.devicePixelRatio, q !== 'low' || r === '1' || (r === 'auto' && this.sharpLow) ? 2 : 1.5);
   }
   /** Düşük kalitede de 2× keskinliğe yetecek kadar hızlı ekran kartı (warm ölçer). */
@@ -958,6 +958,7 @@ export class GameRenderer {
     // Kalite değişince hazırlanmakta olan modeller: yükleme ekranı açıkken hemen geçilir
     this.setDetail(quality().models);
     this.frame(0, 1, false, false);
+    if (glPlain() && !this.fixedBuffer) return this.warmPlain();
     this.syncGroundShadows();
     // Zemin, boyacısı hazır olur olmaz boyanır: ekran kartı onu ilk kullanımda kendi diline çevirirken öbürleri derlenmeyi sürdürür
     glStep('Z');
@@ -986,6 +987,51 @@ export class GameRenderer {
     this.sharpLow = sharp;
     this.applyResolution();
     this.fitGround();
+  }
+
+  /**
+   * Sade çizimin hazırlığı (glGuard.ts 2. düzey): sahnenin parçaları sırayla, her biri tek başına derlenip bir kez çizilir ve ekran
+   * kartının bitirmesi beklenir. Ekran kartı yine çökerse hangisinde çöktüğü saklanır; o parça sonraki açılışta çizilmez (zemin ve
+   * yapılar en yalın malzemeyle çizilir).
+   */
+  private async warmPlain(): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const names = new Map<THREE.Object3D, string>();
+    for (const o of this.terrain.roots) names.set(o, 'terrain');
+    for (const [key, v] of Object.entries(this) as [string, { mesh?: unknown; group?: unknown; line?: unknown } | null][]) {
+      for (const o of [v, v?.mesh, v?.group, v?.line]) if (o instanceof THREE.Object3D && o.parent === this.scene && !names.has(o)) names.set(o, key);
+    }
+    // Katmanların sahneye doğrudan eklediği ağlar (scenery, clouds, atmosphere…)
+    for (const [key, v] of Object.entries(this)) {
+      if (!v || typeof v !== 'object' || v instanceof THREE.Object3D) continue;
+      for (const [k2, w] of Object.entries(v as object)) {
+        for (const o of Array.isArray(w) ? w : [w]) if (o instanceof THREE.Object3D && o.parent === this.scene && !names.has(o)) names.set(o, `${key}.${k2}`);
+      }
+    }
+    for (const [o, name] of names) if (name !== 'terrain' && name !== 'structGroup' && glBare(name)) this.scene.remove(o);
+    const kids = this.scene.children.filter((c) => !(c as THREE.Light).isLight);
+    const was = kids.map((c) => c.visible);
+    kids.forEach((c) => (c.visible = false));
+    let k = 0;
+    for (; k < kids.length; k++) {
+      const c = kids[k] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+      // Yakınlaşınca gereken yapı malzemeleri (warm.ts boş ağlar): yalnız derlenir; Blender dokulu olanlar bu kalitede yok
+      const only = c.name === 'hazırlık' && !c.material.map && (c.material as THREE.Material) !== plantShadowMaterial;
+      if (!was[k] && !only) continue;
+      const name = names.get(c) ?? `${c.name || c.type}${k}`;
+      c.visible = true;
+      if (only) c.frustumCulled = false;
+      glStep(`D:${name}`);
+      await compileVisible(this.renderer, this.scene, this.camera);
+      if (!only) {
+        glStep(`C:${name}`);
+        this.renderer.render(this.scene, this.camera);
+      }
+      if (!(await gpuDone(gl, true))) break;
+      c.visible = false;
+    }
+    kids.forEach((c, i) => (c.visible = was[i]));
+    if (k === kids.length) glStep('C');
   }
 
   /** Boyama hızı (telefonda, zemin boyanmadan önce): ~0,1 sn'lik birkaç küçük parça. false: bağlantı koptu. */
