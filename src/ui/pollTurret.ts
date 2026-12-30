@@ -5,6 +5,8 @@
 //
 // Kendi küçük WebGL2 çizicisi: oyunun çizicisi ana menünün haritasında kalır. Kurulamazsa sahne 2B kareleri çizer (pollScene.ts).
 
+import { glLevel } from '../glGuard';
+
 /** Hazır karelerin sayfası ve kutusu (1280×720'lik çekimde), arka planın yan payı. */
 export interface TurretSheet { x: number; y: number; w: number; h: number; cols: number; keys: number; side: number }
 /** Çekimin tuvaldeki yeri: çekim pikseli × k + (ox, oy), CSS px; tuvalin boyu da CSS px. */
@@ -139,6 +141,7 @@ export class PollTurret {
 
   /** WebGL2 yoksa ya da dosya açılamazsa null: sahne 2B karelerle sürer (tuval o zaman henüz bağlanmamıştır). */
   static async create(el: HTMLCanvasElement, url: string, plate: HTMLImageElement, sheet: HTMLImageElement, s: TurretSheet): Promise<PollTurret | null> {
+    if (glLevel() > 0) return null;
     try {
       const r = await fetch(url);
       if (!r.ok || !r.body) return null;

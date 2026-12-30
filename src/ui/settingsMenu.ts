@@ -9,6 +9,7 @@ import {
 } from './settings';
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
+import { clearGlGuard } from '../glGuard';
 import { L } from '../i18n';
 import { LOOKS } from '../edition';
 import { RICH } from '../platform';
@@ -245,11 +246,14 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'tracerScale') settings.tracerScale = Number(v);
   else if (set === 'saver') {
     setBatterySaver(on);
+    if (!on) clearGlGuard();
     return true;
   } else if (set === 'quality') {
     dropBatterySaver();
     settings.graphics.quality = v as GraphicsQuality;
     settings.graphics.auto = false;
+    // Hafif çizimden (glGuard.ts) oyuncu kendisi çıkıyor
+    if (v !== 'low') clearGlGuard();
     // Elle seçen oyuncuya kalite önerisi yapılmaz (game.ts offerQualityUp)
     markQualityOffered();
     return true;

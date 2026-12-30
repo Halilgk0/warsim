@@ -42,6 +42,22 @@ export function skipEmpty(list: THREE.Object3D[]): void {
   }
 }
 
+/** Verilen iş ekran kartında bitince true; bağlantı koptuysa false. */
+export async function gpuDone(gl: WebGL2RenderingContext): Promise<boolean> {
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  const until = performance.now() + 15000;
+  for (;;) {
+    if (!s || gl.isContextLost()) return false;
+    const r = gl.clientWaitSync(s, 0, 0);
+    if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED || performance.now() > until) break;
+    if (r === gl.WAIT_FAILED) return false;
+    await new Promise((k) => setTimeout(k, 1));
+  }
+  gl.deleteSync(s);
+  return true;
+}
+
 type Program = { isReady(): boolean };
 const _frustum = new THREE.Frustum();
 const _m = new THREE.Matrix4();
