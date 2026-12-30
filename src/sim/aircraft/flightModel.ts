@@ -264,6 +264,7 @@ export function gearHeight(spec: AircraftSpec): number {
   if (spec.id === 'mig19ddr' || spec.id === 'mig19pt') return 1.46;
   // MiG-17F: görsellerden
   if (spec.id === 'mig17') return 1.27;
+  if (spec.id === 'mig21') return 1.53;
   // G.91 R/3: görsellerden, iki takımın tekeri de gövde ortasının 1,505 m altında
   if (spec.id === 'g91r3') return 1.505;
   // F8U-2

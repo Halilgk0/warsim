@@ -248,7 +248,7 @@ const FIXED: Record<string, Record<string, number[]>> = {
 
 /** Kayma sınırları (m) ve en küçük en-boy payı (k): naseli tekerin önünde ya da gövdesi, hücum kenarı dar olanlar. */
 const LOOSE: Record<string, { x?: number; y?: number; z?: number; k?: number }> = {
-  b29: { z: 1.5, k: 0.65 }, me410: { y: 0.8, z: 0.25, k: 0.65 }, do217: { k: 0.6 }, he177: { z: 0.35, k: 0.7 }, f8f: { z: 0.25, k: 0.75 }, yak3: { z: 0.25, k: 0.75 }, ki84: { z: 0.25, k: 0.75 }, ad4: { z: 0.25, k: 0.7 },
+  mig21: { x: 0.4, z: 0.4 }, b29: { z: 1.5, k: 0.65 }, me410: { y: 0.8, z: 0.25, k: 0.65 }, do217: { k: 0.6 }, he177: { z: 0.35, k: 0.7 }, f8f: { z: 0.25, k: 0.75 }, yak3: { z: 0.25, k: 0.75 }, ki84: { z: 0.25, k: 0.75 }, ad4: { z: 0.25, k: 0.7 },
 };
 
 export interface Fit { base: string; t: number[]; out: [number, number, number, number]; was: [number, number, number, number] }

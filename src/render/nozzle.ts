@@ -69,6 +69,8 @@ const RINGS: Record<RingKind, Ring> = {
   rd9: { n: 8, rh: 0.915, zh: 0.42, len: 0.4, closed: 0.775, open: 0.875, thick: 0.03, bulge: 0, notch: 0 },
   // MiG-17F: VK-1F. Gövdenin kenarı halkayı örter; içeride dar, kara yapraklar
   vk1f: { n: 12, rh: 0.95, zh: 0.3, len: 0.36, closed: 0.8, open: 0.9, thick: 0.03, bulge: 0, notch: 0 },
+  // MiG-21: R-11F-300. Geniş, kara ağız; gövde kenarının içinde iki ince çember, geride halkanın itildiği kısa yapraklar (kullanıcının görselleri)
+  r11: { n: 24, rh: 0.925, zh: 0.34, len: 0.34, closed: 0.8, open: 0.9, thick: 0.025, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -127,6 +129,13 @@ const LOOKS: Record<RingKind, FlameLook> = {
     len: 9.2, dusk: 0.12, cell: 1.1, gem: 0.06, gemW: 0.8, damp: 0.25, tube: 0.35, streak: 1.2, core: 0.44,
     colors: [[1.3, 0.4, 0.2], [0.88, 0.235, 0.25], [1.22, 0.6, 0.46], [0.58, 0.13, 0.14], [0.55, 0.18, 0.32]],
     plasma: true, hot: [[1, 0.3, 0.17], [1, 0.58, 0.38]],
+  },
+  // MiG-21 (R-11F, kullanıcının gece görselleri): tek, ince uzun, somon rengi sütun; eşit aralı soluk elmaslar, ucu sönük kızıl. Arkadan
+  // soluk pembe-beyaz, taç yapraklı disk
+  r11: {
+    len: 13.5, dusk: 0.14, cell: 0.95, gem: 0.17, gemW: 0.95, damp: 0.1, tube: 0.4, streak: 1.3, core: 0.4,
+    colors: [[1.2, 0.33, 0.19], [0.78, 0.2, 0.2], [1.3, 0.72, 0.55], [0.46, 0.085, 0.09], [0.95, 0.42, 0.4]],
+    plasma: true, hot: [[1, 0.32, 0.2], [1, 0.66, 0.52]],
   },
 };
 
@@ -398,6 +407,23 @@ function vk1f(b: Builder, r: number, detail: number): void {
   interior(b, r, detail, { r0: 0.94, r1: 0.76, z0: 0.31, z1: 3.1, burner: true, tone: 0.16 });
 }
 
+/** MiG-21: gövde kenarının içinde kara boşluk, iki ince soluk çember, geride yirmi dört kısa kara yaprak. */
+function r11(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.r11;
+  const line = { color: mul(BROWNED, 0.3), glow: 0.2, shine: 0.2 };
+  b.rev([[0, 0.995 * r], [0.37 * r, 0.975 * r]], seg, (z) => ({ color: mul(SOOT, 0.26 * Math.exp((-z / r) * 2.2)), glow: 0.08, shine: 0 }), true);
+  b.rev([[0.36 * r, 0.98 * r], [0.361 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.12), glow: 0.1, shine: 0 }), true);
+  if (detail) {
+    b.rev([[0.1 * r, 0.992 * r], [0.101 * r, 0.968 * r]], seg, () => line);
+    b.rev([[0.23 * r, 0.955 * r], [0.231 * r, 0.922 * r]], seg, () => ({ ...line, color: mul(BROWNED, 0.42) }));
+  }
+  const step = (Math.PI * 2) / g.n;
+  const half = (step / 2) * 0.97;
+  for (let i = 0; i < g.n; i++) b.petal(i * step, g, half, r, (t, inner) => (inner ? { color: mul(SOOT, 0.45), glow: 0.8, shine: 0.05 } : { color: mul(mixc(SOOT, BROWNED, 0.15), (0.1 + 0.04 * t) * jitter(i)), glow: 0.16, shine: 0.02 }), detail ? 2 : 1, 0);
+  interior(b, r, detail, { r0: 0.915, r1: 0.78, z0: 0.35, z1: 3.3, burner: true, tone: 0.14 });
+}
+
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
@@ -422,6 +448,10 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   }
   if (kind === 'vk1f') {
     vk1f(b, r, detail);
+    return b;
+  }
+  if (kind === 'r11') {
+    r11(b, r, detail);
     return b;
   }
   const g = RINGS[kind];
