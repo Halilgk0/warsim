@@ -243,6 +243,8 @@ const FIXED: Record<string, Record<string, number[]>> = {
   f104: { kapak: [51.2, 0, -0.016, 0.026, -0.001, 1, 1, 1, 0.3] },
   f104g: { kapak: [24.8, 0, -0.011, 0.015, 0.001, 1, 1, 1, -0.2] },
   f8u: { kapak: [40.4, 0, -0.003, 0.028, 0, 1, 1, 1, -1.9] },
+  // İniş farları takımla döner, camı deliğin ağzında kalır
+  su7b: { kapakF: [90, 0, 0, 0, 0, 1, 1, 1, 0] },
   b66: { kapak3: [159.8, 0, -0.005, 0, 0, 1, 1, 1, 0], kapakN: [91.5, 0, 0, 0.005, 0, 1.17, 1, 1, 0] },
 };
 

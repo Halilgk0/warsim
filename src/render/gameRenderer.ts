@@ -159,7 +159,7 @@ const RATO_NOZZLE: [number, number, number][] = [[3.85, -0.12, -1.05], [-3.85, -
 const RATO_BURN = 30;
 
 function hinge(j: THREE.Object3D | undefined, a: number): void {
-  if (j) j.quaternion.setFromAxisAngle((j.userData.axis as THREE.Vector3 | undefined) ?? _jq, a);
+  if (j) j.quaternion.setFromAxisAngle((j.userData.axis as THREE.Vector3 | undefined) ?? _jq, a * ((j.userData.k as number | undefined) ?? 1));
 }
 const clampN = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** Pist betonunun araziden yüksekliği (structures.ts: pist kutusu 1,2 m). */
@@ -1732,6 +1732,9 @@ export class GameRenderer {
     hinge(j.rudderR, s.rud);
     hinge(j.airbrakeL, -s.brake);
     hinge(j.airbrakeR, s.brake);
+    // Su-7B: gövdenin iki yanında altta birer levha daha
+    hinge(j.airbrake2L, -s.brake);
+    hinge(j.airbrake2R, s.brake);
     // Hücum kenarı yarıkları (F-86F-40): hava akımıyla kendiliğinden açılır. Yerde açık durur; uçuşta ~410 km/sa altında
     // açılmaya başlar, ~290 km/sa altında tam açık; orta hızda sert dönüşte (hücum açısı büyüyünce) de açılır
     if (j.slat0L) {

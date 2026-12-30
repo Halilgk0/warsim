@@ -71,6 +71,8 @@ const RINGS: Record<RingKind, Ring> = {
   vk1f: { n: 12, rh: 0.95, zh: 0.3, len: 0.36, closed: 0.8, open: 0.9, thick: 0.03, bulge: 0, notch: 0 },
   // MiG-21: R-11F-300. Geniş, kara ağız; gövde kenarının içinde iki ince çember, geride halkanın itildiği kısa yapraklar (kullanıcının görselleri)
   r11: { n: 24, rh: 0.925, zh: 0.34, len: 0.34, closed: 0.8, open: 0.9, thick: 0.025, bulge: 0, notch: 0 },
+  // Su-7B: AL-7F. Geniş gövde halkasının dibinde kara çember; ondan içeri daralan yirmi dört levha, biri açık biri koyu (kullanıcının görselleri)
+  al7: { n: 48, rh: 0.905, zh: 0.17, len: 0.7, closed: 0.71, open: 0.755, thick: 0.02, bulge: 0, notch: 0 },
 };
 
 /** Art yakıcı alevinin tipe göre görünüşü; renkler doğrusal. */
@@ -136,6 +138,13 @@ const LOOKS: Record<RingKind, FlameLook> = {
     len: 13.5, dusk: 0.14, cell: 0.95, gem: 0.17, gemW: 0.95, damp: 0.1, tube: 0.4, streak: 1.3, core: 0.4,
     colors: [[1.2, 0.33, 0.19], [0.78, 0.2, 0.2], [1.3, 0.72, 0.55], [0.46, 0.085, 0.09], [0.95, 0.42, 0.4]],
     plasma: true, hot: [[1, 0.32, 0.2], [1, 0.66, 0.52]],
+  },
+  // Su-7B (AL-7F, kullanıcının gece görselleri): kalın, düz kenarlı somon-turuncu sütun; içinde soluk dik kuşaklar ve boyuna çizgiler, ucu
+  // kızıl. Arkadan taç yapraklı pembe-beyaz disk
+  al7: {
+    len: 11.5, dusk: 0.14, cell: 0.8, gem: 0.13, gemW: 1, damp: 0.1, tube: 0.45, streak: 1.5, core: 0.45,
+    colors: [[1.24, 0.4, 0.22], [0.86, 0.26, 0.2], [1.34, 0.76, 0.56], [0.5, 0.105, 0.08], [1, 0.48, 0.38]],
+    plasma: true, hot: [[1, 0.36, 0.22], [1, 0.7, 0.56]],
   },
 };
 
@@ -424,6 +433,33 @@ function r11(b: Builder, r: number, detail: number): void {
   interior(b, r, detail, { r0: 0.915, r1: 0.78, z0: 0.35, z1: 3.3, burner: true, tone: 0.14 });
 }
 
+/** Su-7B: gövde halkasının içinde kara basamak, ondan içeri daralan levhalar (biri açık biri koyu), ortası kara. */
+function al7(b: Builder, r: number, detail: number): void {
+  const seg = detail ? 48 : 20;
+  const g = RINGS.al7;
+  const line = { color: mul(METAL, 0.42), glow: 0.3, shine: 0.35 };
+  b.rev([[-0.08 * r, r], [0.17 * r, 0.985 * r]], seg, () => ({ color: mul(SOOT, 0.34), glow: 0.1, shine: 0.02 }), true);
+  b.rev([[0.165 * r, 0.99 * r], [0.17 * r, 0.9 * r]], seg, () => ({ color: mul(SOOT, 0.42), glow: 0.14, shine: 0.05 }), true);
+  if (detail) b.rev([[0.02 * r, 0.997 * r], [0.021 * r, 0.982 * r]], seg, () => ({ ...line, color: mul(BROWNED, 0.3) }));
+  const step = (Math.PI * 2) / g.n;
+  for (let i = 0; i < g.n; i++) {
+    const lit = i % 2 === 0;
+    b.petal(i * step, g, (step / 2) * (lit ? 0.96 : 1.02), r, (t, inner) => {
+      if (inner) return { color: mul(SOOT, (lit ? 0.4 : 0.14) * jitter(i)), glow: 0.8, shine: lit ? 0.1 : 0.01 };
+      return { color: mul(mixc(SOOT, METAL, lit ? 0.3 : 0), (lit ? 0.13 + 0.05 * t : 0.05) * jitter(i)), glow: 0.3, shine: lit ? 0.14 : 0.01 };
+    }, detail ? 2 : 1, lit ? 2 : 0);
+    // Açık levhaların menteşesindeki ince parlak çerçeveli toka
+    if (detail && lit) {
+      const at = (a: number, o: number) => g.rh - ((g.rh - 0.72) * a) / g.len + o;
+      for (const a of [0.012, 0.115]) b.box([0, at(a, 0.007) * r, (g.zh - a) * r], [0.042 * r, 0.0045 * r, 0.0045 * r], i * step, line);
+      for (const k of [-1, 1]) b.box([k * 0.04 * r, at(0.064, 0.009) * r, (g.zh - 0.064) * r], [0.004 * r, 0.006 * r, 0.052 * r], i * step, line);
+    }
+  }
+  // Levhaların menteşesinden derindeki boruya: arada gövdenin içi görünmesin
+  b.rev([[(g.zh + 0.002) * r, (g.rh - 0.004) * r], [0.4 * r, 0.85 * r], [0.73 * r, 0.762 * r]], seg, () => ({ color: mul(SOOT, 0.12), glow: 0.8, shine: 0.04 }), true);
+  interior(b, r, detail, { r0: 0.76, r1: 0.7, z0: 0.72, z1: 3, burner: true, tone: 0.12 });
+}
+
 function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   const b = new Builder();
   const seg = detail ? 48 : 20;
@@ -452,6 +488,10 @@ function build(kind: NozzleDef['kind'], r: number, detail: number): Builder {
   }
   if (kind === 'r11') {
     r11(b, r, detail);
+    return b;
+  }
+  if (kind === 'al7') {
+    al7(b, r, detail);
     return b;
   }
   const g = RINGS[kind];
