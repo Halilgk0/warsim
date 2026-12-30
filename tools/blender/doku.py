@@ -40,7 +40,7 @@ def sure(ad):
 SAKLI, SAKLA = {}, None
 if os.environ.get('DOKU_SAKLA'):
     oz_ = hashlib.sha1(open(SRC, 'rb').read())
-    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{'cl13' if KIND == 'sabre' else KIND}.py")
+    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19'}.get(KIND, KIND)}.py")
     if os.path.exists(yol_):
         oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
     os.makedirs(os.environ['DOKU_SAKLA'], exist_ok=True)
@@ -277,6 +277,7 @@ STYLES.update({
     #
     # MiG-19S (Doğu Almanya): çıplak metal
     'mig19': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
+    'mig19pt': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='mig19', chip=False, jet=True),
     #
     # G.91 R/3 (Batı Almanya): zeytin yeşili ve gri, altı açık gri
     'g91': dict(scheme='plain', top=0x6E6F55, under=0x9EA3A2, demarc=-0.1, spec=0.4, frame=99, spars=(), rib=99, ozel='g91', chip=False, jet=True),
@@ -472,6 +473,8 @@ META_FIX['mig19'] = dict(
         for x_, te_ in ((0.5, 0.38), (0.8, 0.104), (1.5, -0.54), (2.6, -1.552), (2.66, -1.6462), (3.5, -2.3887), (4.42, -3.202), (4.53, -3.2992))],
     TR=[[x_, 0.34 - 0.0314 * (x_ - 0.7), -2.62 - 1.55 * (x_ - 0.793), -2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675), 0.07 * (-2.62 - 1.55 * (x_ - 0.793) + 4.52 + 0.918 * (x_ - 0.675))] for x_ in (0.5, 0.8, 1.5, 2.29, 2.33)],
     fins=[dict(x=0, ymin=0.76, ymax=2.24, zmax=-2.81, zmin=-6.45, hz=-5.0, t=0.19)])
+# MiG-19PT: yalnız burnu ayrı (models.ts NIN_HULL_PT)
+META_FIX['mig19pt'] = dict(META_FIX['mig19'], hull=[[6.405, 0.49, 0.494, -0.486, 0], [6.1, 0.558, 0.573, -0.558, 0], [5.65, 0.606, 0.624, -0.61, 0], [5.15, 0.64, 0.66, -0.64, 0], [4.71, 0.667, 0.7, -0.66, 0]] + META_FIX['mig19']['hull'][4:])
 # Il-28 (Sovyet ve Doğu Alman): gövde DesTube kesitlerinden, kanat ve yatay kuyruk profil işlevlerinden (models.ts ILY_HULL, ilyWing, ilyTail;
 # geo_al okuyamaz). Bölgeleri ozel_il28.py ayırır
 META_FIX['il28'] = dict(

@@ -17,7 +17,7 @@ import { groundLevel } from '../sim/terrain';
 import { RICH } from '../platform';
 import { settings } from '../ui/settings';
 
-const JETS = ['mig19ddr', 'g91r3', 'f104g', 'cl13', 'il28ddr', 'f84fde', 'il28', 'f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
+const JETS = ['mig19pt', 'mig19ddr', 'g91r3', 'f104g', 'cl13', 'il28ddr', 'f84fde', 'il28', 'f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startJets(game: Game): Promise<void> {
@@ -44,6 +44,7 @@ export async function startJets(game: Game): Promise<void> {
     ab.inventory.length = 0;
     // Almanya'nın füze düğümü ABD'nin ağacında yok: Sabre Mk.6 burada da füzeli denensin
     w.teams[0].research.done.add('de_aim9b');
+    w.teams[0].research.done.add('su_r3s');
     for (const id of JETS) for (let i = 0; i < 3; i++) ab.addAirframe(newAirframe(id, i));
   });
   /** Üste bu türden en az n hazır uçak olsun: hangar doluysa öbür türlerden biri çıkar. */

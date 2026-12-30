@@ -4487,6 +4487,8 @@ interface ModelDef {
   wingMarkZ?: number;
   /** Kuyruk armasının yüksekliği (yoksa dikey kuyruğun ortası; yatay kuyruk ortada olunca altına iner). */
   finMarkY?: number;
+  /** Kuyruk armasının z'si ve yarıçapı (yoksa kuyruğun orta çizgisi ve boyundan). */
+  finMark?: [number, number];
   /** Gövde yanında arma yok (ülkesinin o dönemdeki kuralı; yalnız kanatta ve kuyrukta). */
   noFuselageMark?: boolean;
   /** Kanat armasının kanat okuyla dönüşü (derece; çubuklar hücum kenarına paralel). F-100D ve F8U'da böyle; yoksa uçuş yönüne dik. */
@@ -17267,9 +17269,9 @@ function markSpots(probe: Probe, body: Probe, bb: THREE.Box3, fins: FinRec[], de
   const f = fins.find((q) => Math.abs(q.x) < 0.3);
   if (f) {
     const y = def.finMarkY ?? f.yRoot + (f.yTop - f.yRoot) * 0.5;
-    const hit = probe.across(3, y, f.zMid, -1);
+    const hit = probe.across(3, y, def.finMark?.[0] ?? f.zMid, -1);
     if (hit && Math.abs(hit.point.x) < 0.5) {
-      const r = Math.min((f.yTop - f.yRoot) * 0.3, f.chordMid * 0.3);
+      const r = def.finMark?.[1] ?? Math.min((f.yTop - f.yRoot) * 0.3, f.chordMid * 0.3);
       for (const s of [1, -1]) {
         out.push({
           p: new THREE.Vector3(hit.point.x * s, hit.point.y, hit.point.z), n: new THREE.Vector3(s, 0, 0),
@@ -28859,10 +28861,11 @@ function ninModel(pt = false): ModelDef {
     solids: [...ninBody(H), ...ninCanopy(H), ...ninSpine(H), ...ninWings(H), ...ninEmpennage(), ...ninSmall(H)],
     props: [],
     noFuselageMark: true,
-    wingMark: [3.28, 0.39],
-    wingMarkZ: -0.86,
+    wingMark: pt ? [3.27, 0.42] : [3.28, 0.39],
+    wingMarkZ: pt ? -0.865 : -0.86,
     wingMarkTurn: 0,
-    finMarkY: 1.4,
+    finMarkY: pt ? 1.39 : 1.4,
+    ...(pt ? { finMark: [-4.33, 0.436] as [number, number] } : {}),
     ownPitot: true,
     ownMast: true,
     flushGuns: true,

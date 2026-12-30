@@ -238,6 +238,7 @@ const FIXED: Record<string, Record<string, number[]>> = {
   // Gövdenin yanından alt kenarı menteşeli büyük kapak kurulduğu açıyla kapanır; burnun tek kapağı yuvanın öbür kenarına dek
   // Teker kapağının bombesi (7 cm) kapanınca kanadın içine yassılır
   mig19ddr: { kapak: [90, 0, 0, 0, 0, 1, 0.2, 1, 0] },
+  mig19pt: { kapak: [90, 0, 0, 0, 0, 1, 0.2, 1, 0] },
   // Yandaki büyük kapak kurucunun açtığı açıyla kapanır
   f104: { kapak: [51.2, 0, -0.016, 0.026, -0.001, 1, 1, 1, 0.3] },
   f104g: { kapak: [24.8, 0, -0.011, 0.015, 0.001, 1, 1, 1, -0.2] },

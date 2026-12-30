@@ -309,6 +309,12 @@ const PARS = /* glsl */ `
       // Beyaz kenarlı kırmızı yıldız (kuyrukta da)
       SK_FILL( skStar( q, 1.0, 0.46 ), ${MK.WHITE} )
       SK_FILL( skStar( q, 0.8, 0.46 ) , ${MK.SOV_RED} )
+    } else if ( nat == 18 ) {
+      // Savaş sonrası Sovyet yıldızı: sivri kollu; beyaz kenarın dışında ince kırmızı çizgi
+      float st = skStar( q, 1.0, 0.385 );
+      SK_FILL( st, ${MK.SOV_RED} )
+      SK_FILL( st + 0.019, ${MK.WHITE} )
+      SK_FILL( st + 0.084, ${MK.SOV_RED} )
     } else if ( nat == 5 && kind < 1.5 ) {
       if ( kind > 0.5 ) { SK_FILL( d - 1.0, ${MK.WHITE} ) SK_FILL( d - 0.8, ${MK.HINO_RED} ) }
       else { SK_FILL( d - 0.85, ${MK.HINO_RED} ) }
