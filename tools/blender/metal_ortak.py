@@ -3,6 +3,7 @@
 #   MO['kes']: gövde kesitleri [z, yarı en, üst, alt]; MO['cy']: kesitin ortası [z, y]; MO['kol']: çerçeve aralığı (m)
 #   MO['parca']: gövdeye kaynaklı öbeklerin numarası [(no, kutu ölçütü)]: 11 kanat, 12 dikey kuyruk, 13 kuyruk eteği ya da sırt borusu, 14 çit,
 #     15 yatay kuyruk, 16 karın yüzgeci, 17 top kaportası, 18 boru ve direk, 20 kokpit çerçeveleri, 23 kanat kökü, 24 ve 25 küçük parçalar; kabuk 10
+#   MO['bolme']: öbeğin bir bölümünü başka parçaya ayırır [(no, yüz merkezi, normal ve numaradan maske)]
 #   MO['govz'], MO['bol']: dış kabuğun arka sınırı, öne ve arkaya bölündüğü z'ler; MO['cift']: aynadaki eşinin dokusunu paylaşan eklemler
 #   MO['ic'](X, Y, Z, NX, NY): kabuğun içi (hava ağzı, lüle)
 
@@ -95,6 +96,8 @@ if ADIM == 'uv':
                 y0_, y1_, z0_, z1_ = q_[..., 1].min(), q_[..., 1].max(), q_[..., 2].min(), q_[..., 2].max()
                 t_ = 10 if kab[f_][0] else next((no_ for no_, olc_ in MO['parca'] if olc_(x0_, x1_, y0_, y1_, z0_, z1_)), 25)
                 prc[f_] = t_
+            for no_, olc_ in MO.get('bolme', ()):  # kaynaklı öbeğin bir bölümü başka parça sayılır (ör. kuyrukla tek parça sırt borusu)
+                prc[olc_(c, nn, prc)] = no_
             for t_ in np.unique(prc):
                 f_ = prc == t_
                 print('PARCA', t_, 'öbek', len(np.unique(pk_[f_])), 'yüz', int(f_.sum()), 'alan', round(float(A[f_].sum()), 2), 'z', round(float(P[f_][..., 2].min()), 2), round(float(P[f_][..., 2].max()), 2))
