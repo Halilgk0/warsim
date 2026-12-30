@@ -159,6 +159,7 @@ export class NewsView {
       ${(s.text ?? []).map((p) => `<p>${esc(p)}</p>`).join('')}
       ${s.bullets ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
       ${s.links ? `<ul class="news-links">${s.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a></li>`).join('')}</ul>` : ''}
+      ${s.go ? `<a class="news-go" href="${esc(s.go.href)}" target="_blank" rel="noopener">${esc(s.go.text)}</a>` : ''}
       ${s.buy ? buyBtn : ''}
       ${s.video ? `<figure class="news-video"><video src="${s.video.src}" poster="${s.video.poster}" playsinline controls preload="metadata"></video><figcaption>${esc(s.video.caption)}</figcaption></figure>` : ''}`).join('');
     const gallery = n.images.map((g) => `<figure><img src="${g.src}" alt="" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join('');
