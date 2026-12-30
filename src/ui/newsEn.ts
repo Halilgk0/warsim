@@ -20,6 +20,10 @@ export const NEWS_EN: Record<string, NewsText> = {
     summary: 'WarSimBox is now on Google Play. Our Discord server is open too: share your clips, report bugs and find your next rival. To thank the players who joined our closed test, we are giving them 1,000 Emerald Turtles.',
     sections: [
       {
+        heading: 'Announcement video',
+        video: { src: img('play-discord-video.mp4'), poster: img('play-discord-video.webp'), caption: 'Our Google Play and Discord announcement.' },
+      },
+      {
         heading: 'Google Play',
         bullets: [
           'Open Google Play on your Android phone, search for WarSimBox and install it for free.',

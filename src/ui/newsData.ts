@@ -52,6 +52,10 @@ export const NEWS_TR: NewsItem[] = [
     images: [],
     sections: [
       {
+        heading: 'Duyuru videosu',
+        video: { src: img('play-discord-video.mp4'), poster: img('play-discord-video.webp'), caption: 'Google Play ve Discord duyurumuz.' },
+      },
+      {
         heading: 'Google Play',
         bullets: [
           'Android telefonunda Google Play’i aç, WarSimBox diye ara ve ücretsiz indir.',
