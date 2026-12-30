@@ -31828,7 +31828,7 @@ function yakBody(F: SovHull, G: SovHull): Geo[] {
     const p = s.clone().multiplyScalar((1 - t) ** 2).addScaledVector(m, 2 * t * (1 - t)).addScaledVector(e, t * t);
     return j === SJ.length - 1 ? ornP(p.x, G.botY(p.z, p.x) - 0.001, p.z) : p;
   }));
-  both(cruTint(new HunMesh().grid(ramp, (p) => ornP(p.x, p.y + 0.53, -0.9)).geo(0.8), (p) => new THREE.Color(0x6d675f).lerp(new THREE.Color(0x4a4540), THREE.MathUtils.smoothstep(-p.z, 1.5, 1.75)).getHex(), 0.5));
+  both(cruTint(new HunMesh().grid(ramp, (p) => ornP(p.x, p.y + 0.53, -0.9)).geo(0.8), (p) => new THREE.Color(0xa39c90).lerp(new THREE.Color(0x6e675e), THREE.MathUtils.smoothstep(-p.z, 1.5, 1.75)).getHex(), 0.5));
   const RT = [...TJ, ...(D ? [62, 71, 80, 90] : [90])];
   const merkez = (t: number, r: number, z: number) => ornP(r * Math.cos((t * Math.PI) / 180), -0.553 + r * Math.sin((t * Math.PI) / 180), z);
   const duct = (D ? [0, 0.02, 0.05, 0.1, 0.3, 0.6, 1] : [0, 1]).map((t, i) => RT.map((q) => {
@@ -31837,11 +31837,12 @@ function yakBody(F: SovHull, G: SovHull): Geo[] {
     // Kenar içe yuvarlanır
     const p = e.clone().lerp(c, t);
     if (i > 0 && q <= 53.8) p.add(ornP(-(e.x || 0) * 0.05 * (1 - t), -(e.y + 0.53) * 0.05 * (1 - t), 0));
+    if (q > 45) p.y = Math.min(p.y, G.botY(p.z, p.x) - 0.004);
     return p;
   }));
   both(cruTint(new HunMesh().grid(duct, (p) => ornP(-p.x, -(p.y + 0.55), -0.05)).geo(0.8), (p) => new THREE.Color(0x070707).lerp(new THREE.Color(0x3d3833), THREE.MathUtils.smoothstep(-p.z, 1.5, 1.56) ** 1.5 * (1 - THREE.MathUtils.smoothstep(-p.z, 1.6, 1.9))).getHex(), 0.3));
   // Borunun çevresini kapatan kara halka
-  both(hunTint(new HunMesh().grid([RT.map((q) => merkez(q, 0.226, -1.421)), RT.map((q) => merkez(q, 0.29, -1.421))], () => ornP(0, 0, -1)).geo(1), 0x050505, 0));
+  both(hunTint(new HunMesh().grid([RT.map((q) => merkez(q, 0.226, -1.421)), RT.map((q) => merkez(q, 0.236, -1.421))], () => ornP(0, 0, -1)).geo(1), 0x050505, 0));
 
   if (D) {
     const zz = [...Z, ...ZB.slice(1)];
@@ -32213,8 +32214,8 @@ function yakEmpennage(G: SovHull): Geo[] {
   finSink.push({ x: 0, yTop: 2.07, yRoot: 0.7, zTop: -4.55, zMid: -4.3, chordMid: 1.25 });
 
   // ---- Dibin iki yanındaki iç bükey etek
-  const SK = [[-3.44, 0.69, 0.03], [-3.5, 0.705, 0.04], [-3.6, 0.72, 0.075], [-3.75, 0.705, 0.115], [-4.0, 0.69, 0.135], [-4.3, 0.66, 0.125], [-4.5, 0.62, 0.108], [-4.7, 0.56, 0.088], [-4.735, 0.55, 0.084]];
-  out.push(...ornBoth(sovSkirt(G, SK, (z, y) => Math.max(0.008, YAK_FIN.half(y, Math.min(0.995, Math.max(0, yakFinU(y, z))))), N([-3.45, -3.5, -3.57, -3.66, -3.77, -3.9, -4.05, -4.2, -4.35, -4.5, -4.62, -4.732], [-3.45, -3.7, -4.1, -4.732]), 1.6)));
+  const SK = [[-3.44, 0.69, 0.03], [-3.5, 0.705, 0.04], [-3.6, 0.72, 0.075], [-3.75, 0.705, 0.115], [-4.0, 0.69, 0.135], [-4.3, 0.66, 0.125], [-4.5, 0.62, 0.109], [-4.62, 0.585, 0.0995], [-4.69, 0.56, 0.0935], [-4.735, 0.55, 0.0877]];
+  out.push(...ornBoth(sovSkirt(G, SK, (z, y) => Math.max(0.008, YAK_FIN.half(y, Math.min(0.995, Math.max(0, yakFinU(y, z))))), N([-3.45, -3.5, -3.57, -3.66, -3.77, -3.9, -4.05, -4.2, -4.35, -4.5, -4.62, -4.69, -4.732], [-3.45, -3.7, -4.1, -4.732]), 1.6)));
 
   // ---- Yatay kuyruğun kökünü saran kaporta: üstte ve altta iç bükey, önü yuvarlak
   const fx = (y: number, z: number) => YAK_FIN.half(y, Math.min(0.995, Math.max(0.002, yakFinU(y, z))));

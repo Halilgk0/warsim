@@ -555,6 +555,22 @@ if ADIM == 'dikis':
                 a_.b[j] = np.maximum(a_.b[j], (0.001 if k_.get('vida') else 0.0006) * q_ * q_ * (3 - 2 * q_))
                 kose = np.clip((np.abs(al) - yb + 0.05) / 0.05, 0, 1) if sk_[0] != 'd' else 0
                 a_.e[j] = np.maximum(a_.e[j], np.clip(1 - np.abs(sd + 0.009) / 0.009, 0, 1) * (0.7 + 0.5 * kose))
+        # Yuvarlak başlı perçin (KUBBE: başın yüksekliği, m; yoksa perçinler gömme): baş gövdeden çıkar
+        kub_ = globals().get('KUBBE', 0)
+        k4 = np.zeros(len(ci4), np.float32) if kub_ else None
+        for yz_, pts_, k_ in CIZ if kub_ else ():
+            vd_, vr_ = k_.get('vida', 0), k_.get('vr', 0.0062)
+            if not vd_ or vr_ < 0.003 or vr_ > 0.0068:
+                continue
+            for ad_ in yuz_(yz_):
+                a_ = Y4[ad_]
+                for p0_, p1_ in zip(pts_[:-1], pts_[1:]):
+                    if math.hypot(p0_[0] - p1_[0], p0_[1] - p1_[1]) < 1e-6:
+                        continue
+                    j, d, al, m = a_.dogru(p0_, p1_, pay=0.03)
+                    for o_ in k_.get('voff', (0.0,)):
+                        q_ = np.hypot(np.mod(al, vd_) - vd_ / 2, np.where(m, d - o_, 9)) / vr_
+                        k4[a_.i[j]] = np.maximum(k4[a_.i[j]], np.sqrt(np.clip(1 - q_ * q_, 0, 1)))
         h4, g4, c4, p4, b4, e4 = (np.zeros(len(ci4), np.float32) for _ in range(6))
         for a_ in Y4.values():
             h4[a_.i], g4[a_.i] = np.minimum(h4[a_.i], a_.h), np.minimum(g4[a_.i], a_.g)
@@ -564,6 +580,8 @@ if ADIM == 'dikis':
         # İnce kaplama çerçeveler arasında hafif dalgalı: parlama düz plastik gibi kaymasın; motorun çevresindeki ince çelik daha çok
         ds_ = m4['gov'] & (d4[2] < -2.857)
         h4 += g4 + b4 + ((0.0010 + 0.0011 * ds_) * (fbm(d4[0] * 2.6, d4[1] * 2.6, d4[2] * 2.6, 2) - 0.5)).astype(np.float32) * ~(m4['kan'] | m4['yat'])
+        if kub_:
+            h4 += (kub_ + 0.00026 * RG) * k4
         H.reshape(-1)[ci4], cav.reshape(-1)[ci4] = h4, c4
         PER, CEK, KEN = (np.zeros((RES, RES), np.float32) for _ in range(3))  # perçin izi, perçin sırasının çukuru (kaburga), levha kenarı
         PER.reshape(-1)[ci4], CEK.reshape(-1)[ci4], KEN.reshape(-1)[ci4] = p4, np.clip(-g4 / 0.00042, 0, 1.5), e4
@@ -870,6 +888,27 @@ if ADIM == 'son':
                 j, sd, al, yb = F[ad_].sekil(sk_)
                 p = 2 * yb / np.maximum(np.rint(2 * yb / vd_), 1)
                 vida_bas(F[ad_], j, np.hypot(np.mod(al + yb, p) - p / 2, sd + ic_), r_, g_9)
+
+    def perc_basi(guc=0.6, haric=None):
+        # Yuvarlak perçin başı: koyu halkanın ortasında ışığı tutan açık nokta
+        for yz_, pts_, k_ in CIZ:
+            vd_, vr_ = k_.get('vida', 0), k_.get('vr', 0.0062)
+            if not vd_ or vr_ < 0.003 or vr_ > 0.0068:
+                continue
+            for ad_ in yuz_(yz_):
+                a_ = F[ad_]
+                for p0_, p1_ in zip(pts_[:-1], pts_[1:]):
+                    if math.hypot(p0_[0] - p1_[0], p0_[1] - p1_[1]) < 1e-6:
+                        continue
+                    j, d, al, m = a_.dogru(p0_, p1_, pay=0.03)
+                    for o_ in k_.get('voff', (0.0,)):
+                        q_ = np.hypot(np.mod(al, vd_) - vd_ / 2, np.where(m, d - o_, 9))
+                        s_ = q_ < vr_
+                        i = a_.i[j[s_]]
+                        w = orta(q_[s_] - 0.55 * vr_, 0.0013) * guc * np.clip(0.5 + 1.0 * n_or[i], 0.4, 1.1) * (1 - 0.7 * ARMA[i])
+                        if haric is not None:
+                            w = w * np.where(haric[i], 0.35, 1)
+                        bas_i(i, np.clip(w, 0, 0.92), np.clip(K[i] * 0.35 + lin(0xD2CEC5)[None] * 0.65, 0, 1))
 
     def dikis_kiri():
         # Dikiş ve perçin: ortası koyu ama ince, çevresi kirli; metalde çizgi asıl ışıktan okunur (kullanıcı: kalın koyu çizgi "png yapıştırılmış" gibi)
