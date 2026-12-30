@@ -545,7 +545,7 @@ def ozel(adim, *geri):
     if ST.get('ozel'):
         yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ST['ozel']}.py")
         kod = open(yol, encoding='utf-8').read()
-        if adim == 'uv' and "ADIM == 'uv'" not in kod:
+        if adim == 'uv' and "ADIM == 'uv'" not in kod and 'metal_ortak.py' not in kod:  # ortak dosya yerleşimi kendisi kurar
             return
         OZEL.update(globals(), ADIM=adim)
         exec(compile(kod, yol, 'exec'), OZEL)

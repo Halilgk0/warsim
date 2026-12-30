@@ -347,6 +347,8 @@ if ADIM == 'bolge':
             # k: dikişin derinliği, per: sık perçin aralığı, vida: iri vida aralığı (vr yarıçap), cek: iki yandaki sığ çukur
             cek = (1.0 if per or vida else 0.0) if cek is None else cek
             for a, b in zip(pts[:-1], pts[1:]):
+                if math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6:
+                    continue
                 j, d, al, m = self.dogru(a, b)
                 if k:
                     self.oluk(j, seam(d, 0.0022 * gen) * m, k)
