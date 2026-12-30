@@ -35,13 +35,13 @@ export const NEWS_EN: Record<string, NewsText> = {
         heading: 'Thank you, test pilots',
         bullets: [
           'We could not have done this without the players who joined our closed test on Google Play.',
-          'We have added 1,000 Emerald Turtles to the account of everyone with the “Test pilot” badge.',
+          'Everyone with the “Test pilot” badge gets 1,000 Emerald Turtles. They are added to your account when you enter the main game.',
         ],
       },
       {
         heading: 'Our Discord server',
         bullets: [
-          'Share clips and screenshots, report bugs and send us your ideas.',
+          'Share clips and screenshots on our Discord server, report bugs and send us your ideas.',
           'Open a voice room for two to five players and take on your friends in the same campaign.',
         ],
         go: { text: 'Join the Discord server', href: 'https://discord.gg/FbKjFuB5wY' },

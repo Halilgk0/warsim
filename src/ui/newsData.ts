@@ -67,13 +67,13 @@ export const NEWS_TR: NewsItem[] = [
         heading: 'Test pilotlarına teşekkür',
         bullets: [
           'Google Play’deki kapalı testimize katılan oyuncular olmasa bunu yapamazdık.',
-          '“Test pilotu” rozeti olan herkesin hesabına 1.000 Zümrüt Kaplumbağa ekledik.',
+          '“Test pilotu” rozeti olan herkese 1.000 Zümrüt Kaplumbağa hediye ediyoruz. Ana oyuna girince hesabına eklenir.',
         ],
       },
       {
         heading: 'Discord sunucumuz',
         bullets: [
-          'Klip ve ekran görüntüsü paylaşabilir, hata bildirebilir, önerilerini yazabilirsin. Türkçe sohbet kanalı da var.',
+          'Discord sunucumuzda klip ve ekran görüntüsü paylaşabilir, hata bildirebilir ve önerilerini yazabilirsin. Türkçe sohbet kanalı da var.',
           'İki ile beş kişilik ses odası açıp arkadaşlarınla aynı harekâtta kapışabilirsin.',
         ],
         go: { text: 'Discord sunucusuna katıl', href: 'https://discord.gg/FbKjFuB5wY' },
