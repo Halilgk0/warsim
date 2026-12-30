@@ -49,12 +49,12 @@ export function emailKey(e: string): string {
 
 /**
  * Oyun içi anket (2026-12-25, kullanıcı kararı): uçaksavar araçları ana oyuna şimdi mi gelsin, 2. nesil uçaklarla mı. Oy vermenin tek
- * şartı hesap; hesap başına bir oy. Verilen oy `locks` anına dek değiştirilebilir (28 Aralık 00.00 TSİ, kullanıcı kararı): ondan sonra
- * henüz oy vermemiş hesap oy verebilir ama verilmiş hiçbir oy değişmez. Sonuç oy verene, süre bitince herkese görünür. Ana oyun ve
+ * şartı hesap; hesap başına bir oy. Verilen oy `locks` anına dek değiştirilebilir. 2026-12-30'da oylar yarı yarıya çıkınca oylama bir
+ * gün uzadı (31 Aralık sonu, TSİ) ve 28 Aralık'tan beri kilitli olan oylar yeniden açıldı: değiştirme bitişe dek serbest (kullanıcı). Sonuç oy verene, süre bitince herkese görünür. Ana oyun ve
  * erken erişim aynı oyları sayar (ortak veritabanı). Pencere ui/poll.ts; süre bitince oy verilemez ama menüdeki
  * düğme ve pencere sonuçlarla kalır (2026-12-29, kullanıcı; kaldırılması yine kullanıcının sözüyle).
  */
-export const POLL = { id: 'araclar-2026-12', locks: Date.UTC(2026, 11, 27, 21, 0, 0), ends: Date.UTC(2026, 11, 30, 21, 0, 0), choices: ['simdi', 'nesil2'] } as const;
+export const POLL = { id: 'araclar-2026-12', locks: Date.UTC(2026, 11, 31, 21, 0, 0), ends: Date.UTC(2026, 11, 31, 21, 0, 0), choices: ['simdi', 'nesil2'] } as const;
 export type PollChoice = (typeof POLL.choices)[number];
 /** counts: seçeneklerin oyları (POLL.choices sırasıyla); oy vermeyene ve misafire null (süre bitince herkese). */
 export type PollReply = { id: string; ends: number; total: number; mine: PollChoice | null; counts: number[] | null };
