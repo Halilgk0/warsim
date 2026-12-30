@@ -42,6 +42,7 @@ export function apiMessage(code: string, extra: Record<string, unknown> = {}): s
     case 'bad_pack': case 'bad_item': return L('Bu ürün bulunamadı', 'This item was not found');
     case 'bad_price': return L('Fiyat 0 ile 1.000.000 arasında bir sayı olmalı', 'The price must be a number between 0 and 1,000,000');
     case 'feedback_limit': return L('Günlük geri bildirim hakkın doldu; 24 saat sonra tekrar dene', "You've used today's feedback limit; try again in 24 hours");
+    case 'discord_limit': return L('Çok fazla kod istedin; bir saat sonra tekrar dene', 'You asked for too many codes; try again in an hour');
     case 'email_taken': return L('Bu e-posta başka bir hesapta kayıtlı; o hesapla giriş yap ya da başka bir adres yaz', 'This email is already on another account; log in to it or enter another address');
     case 'code_wrong': {
       const left = Number(extra.left ?? 0);

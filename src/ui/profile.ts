@@ -5,8 +5,10 @@
 // altında ve oyuncu penceresiyle aynı genişlikte: bilgisayarda ülkeler ve uçaklar yan yana, kaydırmadan görünür).
 // Sandbox (2026-12-15): sandbox harekâtlarının sonuçları ayrı bölümde; skorlara yalnız oynama süreleri girer.
 // Skor kutucukları, ülkeler ve uçaklar profileStats.ts'te: skor tablosundan açılan başka oyuncunun profili de onları kullanır.
+// Discord (2026-12-31): hesap kısa bir kodla Discord'daki hesaba bağlanır; kod Discord sunucusundaki bota yazılır, burası bağlandığını
+// birkaç saniyede bir sorup görür. Bağlı oyuncu sohbette /profil yazınca herkese açık oyuncu profili kart olarak gelir.
 
-import { type Profile, accountTier, changePassword, deleteAccount, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
+import { type Profile, accountTier, changePassword, deleteAccount, discordCode, discordStatus, discordUnlink, fetchProfile, isFounder, requestEmailCode, saveEmail, saveScorePublic } from '../persist';
 import { apiMessage } from '../net/api';
 import { CONTRIB_RANKS, METRICS, PASS_MAX, PASS_MIN, type FeedbackStatus, type Metric, cleanEmail, contribRank, slotsFor, validEmail } from '../net/shared';
 import { $, esc, focusField } from './dom';
@@ -19,6 +21,7 @@ import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from
 import { SUPPORT_ON } from './support';
 import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { sandboxAccess } from '../net/shared';
+import { SOCIAL } from './social';
 import { XM_LIGHTS } from './xmas';
 
 /** Bekleyen skorun kısa dökümü: "3 düşürme, 12.400 kr, 1 zafer, 25 dk". */
@@ -57,6 +60,11 @@ export class ProfileBox {
   private mailCode: { email: string; news: boolean } | null = null;
   private delOpen = false;
   private busy = false;
+  /** Gösterilen Discord kodu; bağlantıyı kaldırma ilk dokunuşta onay ister. */
+  private dc: { code: string; expires: number } | null = null;
+  private dcAsk = false;
+  private dcErr = '';
+  private dcTimer = 0;
   /** Skorlarda seçili sekme: 'all' ya da harita kimliği. */
   private scoreTab = 'all';
 
@@ -72,7 +80,12 @@ export class ProfileBox {
       const t = e.target as HTMLElement;
       if (t === this.el) return this.close();
       const act = t.closest<HTMLElement>('[data-pf]')?.dataset.pf;
+      // Başka bir form açılınca Discord kodu kapanır
+      if (act === 'pw' || act === 'mail' || act === 'del') this.dropDiscord();
       if (act === 'close') this.close();
+      else if (act === 'dc' || act === 'dcnew') void this.linkDiscord(act === 'dcnew');
+      else if (act === 'dccopy') void this.copyDiscord(t as HTMLButtonElement);
+      else if (act === 'dcoff') void this.unlinkDiscord();
       else if (act === 'support') this.onSupport();
       else if (act === 'tab') {
         // Yalnız skor bölümü yeniden çizilir: açık formlarda yazılanlar silinmesin
@@ -122,6 +135,8 @@ export class ProfileBox {
       e.stopPropagation();
     });
     dropMissingCards(this.el);
+    // Discord'dan oyuna dönünce beklemeden sor
+    document.addEventListener('visibilitychange', () => { if (this.dc && !document.hidden) void this.pollDiscord(); });
   }
 
   async open(): Promise<void> {
@@ -132,6 +147,7 @@ export class ProfileBox {
     this.mailOpen = false;
     this.mailCode = null;
     this.delOpen = false;
+    this.dropDiscord();
     this.scoreTab = 'all';
     this.pwMsg = '';
     this.pwErr = '';
@@ -149,7 +165,124 @@ export class ProfileBox {
 
   close(): void {
     this.isOpen = false;
+    this.dropDiscord();
     this.el.classList.add('hidden');
+  }
+
+  private dropDiscord(): void {
+    this.dc = null;
+    this.dcAsk = false;
+    this.dcErr = '';
+    clearTimeout(this.dcTimer);
+  }
+
+  /** "Bağla": kod ister ve gösterir (ikinci basış kapatır); `fresh`: süresi dolunca yenisi. */
+  private async linkDiscord(fresh: boolean): Promise<void> {
+    const p = this.profile;
+    if (this.busy || !p) return;
+    if (this.dc && !fresh) {
+      this.dropDiscord();
+      return this.render();
+    }
+    this.pwOpen = this.mailOpen = this.delOpen = false;
+    this.mailCode = null;
+    this.pwMsg = '';
+    this.dropDiscord();
+    this.busy = true;
+    try {
+      const c = await discordCode();
+      if (this.isOpen && this.profile === p) {
+        this.dc = c;
+        this.waitDiscord();
+      }
+    } catch (e) {
+      this.dcErr = (e as Error).message;
+    }
+    this.busy = false;
+    if (!this.isOpen || this.profile !== p) return;
+    this.render();
+    this.el.querySelector('.pf-dc')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  /** Kod görünürken: süresi dolana dek 4 saniyede bir sorulur (sekme arkadayken sorulmaz, dönünce hemen). */
+  private waitDiscord(): void {
+    clearTimeout(this.dcTimer);
+    this.dcTimer = window.setTimeout(() => {
+      if (!this.dc) return;
+      if (document.hidden && Date.now() < this.dc.expires) this.waitDiscord();
+      else void this.pollDiscord();
+    }, 4000);
+  }
+
+  private async pollDiscord(): Promise<void> {
+    const c = this.dc;
+    const p = this.profile;
+    if (!c || !p) return;
+    const before = p.discord?.at ?? 0;
+    const link = await discordStatus().catch(() => null);
+    // Yanıt gelene dek pencere kapandı ya da kod değişti
+    if (this.dc !== c || this.profile !== p) return;
+    if (!link || link.at === before) return Date.now() >= c.expires ? this.render() : this.waitDiscord();
+    p.discord = link;
+    this.dropDiscord();
+    this.pwMsg = L(`Discord hesabın bağlandı: ${link.name}. Sohbette /profil yazınca kartın gelir.`, `Your Discord account is linked: ${link.name}. Type /profile in the chat to show your card.`);
+    this.render();
+  }
+
+  private async copyDiscord(btn: HTMLButtonElement): Promise<void> {
+    if (!this.dc) return;
+    try {
+      await navigator.clipboard.writeText(this.dc.code);
+      btn.textContent = L('Kopyalandı', 'Copied');
+    } catch {
+      /* pano kapalı: kod seçilebilir */
+    }
+  }
+
+  private async unlinkDiscord(): Promise<void> {
+    const p = this.profile;
+    if (this.busy || !p) return;
+    if (!this.dcAsk) {
+      this.dropDiscord();
+      this.dcAsk = true;
+      return this.render();
+    }
+    this.busy = true;
+    this.dropDiscord();
+    try {
+      await discordUnlink();
+      p.discord = null;
+      this.pwMsg = L('Discord bağlantısı kaldırıldı.', 'Your Discord account is no longer linked.');
+    } catch (e) {
+      this.dcErr = (e as Error).message;
+    }
+    this.busy = false;
+    if (this.isOpen && this.profile === p) this.render();
+  }
+
+  /** Discord satırı ve açıksa bağlama kodu. Sunucu bağlantıyı bilmiyorsa (eski sunucu) ve internetsizken çizilmez. */
+  private discordRow(p: Profile): string {
+    if (p.offline || p.discord === undefined) return '';
+    const link = p.discord;
+    const btn = link ? this.dcAsk ? L('Kaldırmak için yeniden dokun', 'Tap again to unlink') : L('Bağlantıyı kaldır', 'Unlink') : this.dc ? L('Vazgeç', 'Cancel') : L('Bağla', 'Link');
+    const row = `<div class="pf-line pf-email"><span class="pf-k">Discord</span><span class="small ${link ? '' : 'muted'}"${link ? ` title="${esc(link.name)}"` : ''}>${link ? esc(link.name) : L('Bağlı değil', 'Not linked')}</span>
+          <button type="button" class="mini${this.dcAsk ? ' pf-delbtn' : ''}" data-pf="${link ? 'dcoff' : 'dc'}">${btn}</button></div>`;
+    const err = this.dcErr ? `<div class="login-err">${esc(this.dcErr)}</div>` : '';
+    if (!this.dc) return row + err;
+    const server = SOCIAL.find((s) => s.name === 'Discord')!.url;
+    const over = Date.now() >= this.dc.expires;
+    const code = over
+      ? `<p class="small">${L('Kodun süresi doldu.', 'This code has expired.')}</p><button type="button" class="mini" data-pf="dcnew">${L('Yeni kod al', 'Get a new code')}</button>`
+      : `<div class="login-code">${esc(this.dc.code)}</div><button type="button" class="mini" data-pf="dccopy">${L('Kopyala', 'Copy')}</button>`;
+    return `${row}<div class="pf-dc">
+          <div class="pf-dccode">${code}</div>
+          <ol>
+            <li><a href="${server}" target="_blank" rel="noopener">${L('Discord sunucumuzu aç', 'Open our Discord server')}</a></li>
+            <li>${L('Bir sohbet kanalına <b>/profil</b> yazıp gönder', 'Send <b>/profile</b> in a chat channel')}</li>
+            <li>${L('Gelen yanıtta <b>Kodu gir</b> düğmesine bas ve bu kodu yaz', 'Press <b>Enter code</b> in the reply and type this code')}</li>
+          </ol>
+          <p class="muted small">${L('Kod 10 dakika geçerli; kimseyle paylaşma. Sohbette yalnız herkese açık oyuncu profilin görünür: e-postan ve kayıtların görünmez.', 'The code works for 10 minutes; do not share it with anyone. The chat only ever sees your public player profile, never your email or saves.')}</p>
+        </div>`;
   }
 
   /** Yerinde güncellenir: açık formlarda yazılanlar silinmesin. */
@@ -508,6 +641,7 @@ export class ProfileBox {
         ${p.offline ? '' : `<div class="pf-line pf-email"><span class="pf-k">${L('E-posta', 'Email')}</span><span class="small ${p.email ? '' : 'muted'}"${p.email ? ` title="${esc(p.email)}"` : ''}>${p.email ? esc(p.email) : L('Eklenmemiş', 'Not added')}</span>
           <button type="button" class="mini" data-pf="mail">${this.mailOpen ? L('Vazgeç', 'Cancel') : p.email ? L('Düzenle', 'Edit') : L('Ekle', 'Add')}</button></div>`}
         ${mail}
+        ${this.discordRow(p)}
         ${this.supportRow(p)}
         ${this.pwMsg ? `<div class="mm-note">${esc(this.pwMsg)}</div>` : ''}
         <div class="pf-acts">
@@ -533,6 +667,6 @@ export class ProfileBox {
       </div>
     </div>`;
     // Yeniden çizilince odak pencerede kalsın (klavye, ekran okuyucu)
-    if (!this.pwOpen && !this.mailOpen && !this.delOpen) this.el.querySelector<HTMLButtonElement>('[data-pf="close"]')?.focus();
+    if (!this.pwOpen && !this.mailOpen && !this.delOpen) this.el.querySelector<HTMLButtonElement>('[data-pf="close"]')?.focus({ preventScroll: true });
   }
 }

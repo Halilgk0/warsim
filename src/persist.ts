@@ -8,6 +8,7 @@
 import type { SaveData } from './sim/save';
 import { L, LANG } from './i18n';
 import { ApiError, api, authToken, clientHash, gunzip, gzip, storeAuth, storedAccount } from './net/api';
+import type { DiscordLink } from './net/social';
 import { NAME_MAX, PLAY_TEST_UNTIL, SAVE_SLOTS_BASE, RENT_SLOTS, cleanName, keepFor, nameKey, nameProblem, rentActive, slotsFor, tierOf, type TurtleItem, type TurtlePackId, type TurtleTax, type FeedbackKind, type FeedbackStatus, type MapStats, type Tier, type NationStats, type AircraftStats, type SandboxStats } from './net/shared';
 import { EARLY } from './edition';
 import { legacyCampaign } from './saveSlots';
@@ -272,6 +273,8 @@ export interface Profile {
   aircraft?: AircraftStats[];
   /** Sandbox harekâtları (2026-12-15): öbür skorlardan ayrı. Hiç oynanmadıysa ve eski sunucuda yok. */
   sandbox?: SandboxStats;
+  /** Bağlı Discord hesabı (2026-12-31; migration 0027); bağlı değilse null, sunucu bilmiyorsa yok (satır çizilmez). */
+  discord?: DiscordLink | null;
 }
 
 export interface FeedbackItem {
@@ -319,6 +322,17 @@ export async function fetchProfile(): Promise<Profile> {
 /** Skorların herkese açık tabloda görünüp görünmeyeceği. */
 export async function saveScorePublic(on: boolean): Promise<void> {
   await api('PATCH', '/me', { scorePublic: on });
+}
+
+/** Discord bağlama kodu (Profil → Discord): 10 dakika geçerli, yenisi eskisini siler. */
+export const discordCode = (): Promise<{ code: string; expires: number }> => api('POST', '/discord/code');
+
+/** Bağlı Discord hesabı; değilse null (kod gösterilirken arada bir sorulur). */
+export const discordStatus = async (): Promise<DiscordLink | null> => (await api<{ link: DiscordLink | null }>('GET', '/discord')).link;
+
+/** Discord bağlantısını kaldırır. */
+export async function discordUnlink(): Promise<void> {
+  await api('DELETE', '/discord');
 }
 
 export async function saveEmail(email: string, news: boolean, code?: string): Promise<{ email: string; news: boolean }> {
