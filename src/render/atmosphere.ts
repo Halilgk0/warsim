@@ -506,6 +506,11 @@ export class Atmosphere {
    */
   overcast = 0;
   haze = 1;
+  /**
+   * Yağmur bulutunun altındaki karanlık 0..1 (weather.ts; 2026-12-31): gök kar yağışındakinden koyu, yerden ışık yansımaz. Güneş
+   * ışığı burada az kısılır: bulutun gölgesi (clouds.ts) onu zaten yer yer keser, uzaktaki güneşli yama güneşli kalır.
+   */
+  gloom = 0;
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
   readonly fog: THREE.Fog;
@@ -573,6 +578,7 @@ export class Atmosphere {
   setTime(hour: number): void {
     this.hour = hour;
     const o = this.overcast;
+    const g = this.gloom;
     const { elevation: e, azimuth } = sunAt(hour);
     this.setSun(e, azimuth);
     let i = 0;
@@ -587,14 +593,15 @@ export class Atmosphere {
     // Kar yağışı: gök ve ufuk ufkun parlaklığında soğuk griye döner, güneşin sisteki halesi söner; pus koyulaşır
     if (o > 0) {
       const h = shared.atmoHorizon.value;
-      const lum = (h.r * 0.3 + h.g * 0.59 + h.b * 0.11) * (1 - 0.14 * o);
+      const lum = (h.r * 0.3 + h.g * 0.59 + h.b * 0.11) * (1 - 0.14 * o - 0.3 * g);
       _cc.setRGB(lum * 0.96, lum * 0.99, lum * 1.04);
       shared.atmoZenith.value.lerp(_cc, 0.75 * o);
       h.lerp(_cc, 0.5 * o);
       shared.atmoSunColor.value.lerp(_cc, 0.6 * o);
     }
     shared.atmoFog.value.x = FOG_DENSITY * this.haze;
-    shared.atmoFog.value.w = FOG_SUN * (1 - 0.7 * o);
+    this.glare = FOG_SUN * (1 - 0.7 * o);
+    shared.atmoFog.value.w = this.glare;
     this.fog.color.copy(shared.atmoHorizon.value);
     (this.scene.background as THREE.Color).copy(shared.atmoHorizon.value);
     mix(this.hemi.color, a.hs, b.hs);
@@ -604,12 +611,12 @@ export class Atmosphere {
       const l = (g.r * 0.3 + g.g * 0.59 + g.b * 0.11) * 1.8;
       g.lerp(_ca.setRGB(l * 0.96, l, l * 1.07), 0.85);
     }
-    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o);
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o - 0.38 * g);
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);
     if (this.moonDir.lengthSq() < 1e-6) this.moonDir.set(0, 0, 1);
     this.moonDir.normalize().multiplyScalar(Math.cos(Math.max(25, -e) * DEG)).setY(Math.sin(Math.max(25, -e) * DEG));
-    const sunI = (a.li + (b.li - a.li) * t) * smooth(-3, 1, e) * (1 - 0.45 * o);
+    const sunI = (a.li + (b.li - a.li) * t) * smooth(-3, 1, e) * (1 - 0.45 * o + 0.27 * g);
     const moonI = 0.65 * smooth(-3, -10, e) * (1 - 0.55 * o);
     if (sunI >= moonI) {
       mix(this.sun.color, a.light, b.light);
@@ -632,6 +639,13 @@ export class Atmosphere {
     this.glow = gk;
     this.cloudGlow.copy(shared.atmoSunColor.value).multiplyScalar(gk * 1.0);
     this.syncGround();
+  }
+
+  private glare = FOG_SUN;
+
+  /** Güneş bulutun arkasındayken pusta güneşin halesi söner (her kare, setTime'dan sonra). sun: güneşin görünen payı 0..1. */
+  setSunSeen(sun: number): void {
+    shared.atmoFog.value.w = this.glare * (0.4 + 0.6 * sun);
   }
 
   /** Ayrıntılı gece göğü (NIGHT_PARS). aurora: güç, evre (sn), yön (radyan; 0 kuzey), perdenin boyu. */

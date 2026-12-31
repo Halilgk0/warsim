@@ -34,7 +34,7 @@ import { loadMapParallel, mapBusy, mapSettled } from './render/mapLoad';
 import { pixelsReady } from './render/pixelLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
-import { forceSeason, xmasSeason } from './ui/xmas';
+import { forceSeason, winterOn, xmasSeason } from './ui/xmas';
 import { KEY_IMG } from './hangarKeys';
 import type { NationId } from './sim/nations';
 import { deserializeWorld, serializeWorld } from './sim/save';
@@ -1114,6 +1114,8 @@ export class Game {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('noel')) setTimeout(() => this.noel(), 4000);
     // Deneme (yalnız geliştirmede, adreste ?kar): kar hemen yağmaya başlar
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('kar')) this.renderer.snowfall.startNow();
+    // Deneme (?yagmur): üssümüzün üstüne sağanak gelir
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('yagmur')) this.renderer.bringRain();
   }
 
   /**
@@ -3051,6 +3053,8 @@ export class Game {
       (settings.graphics.dayCycle || !!this.world.rules?.clock);
     // Kar yağışı (render/snowfall.ts): yalnız harekâtta ve çok oyunculu oyunda (ana menüde ve senaryolarda yağmaz; video kaydı kendisi ister)
     this.renderer.snowfall.allowed = (this.mode === 'play' || this.watchShown()) && (this.scenarioId === 'kampanya' || this.scenarioId === ROOM_SCENARIO);
+    // Hava olayları (render/weather.ts) normal haritada; kış etkinliği sürerken yalnız sandbox'ta (kullanıcı 2026-12-31)
+    this.renderer.weather.allowed = this.renderer.snowfall.allowed && !winterOn() && (!!this.world.teams[this.playerTeam]?.sandbox || !xmasSeason());
     if (room) {
       steps = room.advance(real);
       this.acc = room.frac * STEP;

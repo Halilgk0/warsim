@@ -4,8 +4,9 @@
 // Takılma önerisiyle açılınca (perfWatch.ts) önerilen seçenek işaretli. Ayarların kendisi settings.ts.
 
 import {
-  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LIGHT_FX, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, device, dropBatterySaver, markQualityOffered,
-  qualityLevels, setBatterySaver, settings, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type LightFx, type MapLayer, type Resolution, type SoundLevel,
+  FLORA_DIST, FPS_CAPS, INFO_FIELDS, LIGHT_FX, LOG_CATEGORIES, MAP_LAYERS, QUALITY, RESOLUTIONS, SOUND_LEVELS, WEATHER_FX, device, dropBatterySaver, markQualityOffered,
+  qualityLevels, setBatterySaver, settings, weatherAllowed, weatherLevel, type FloraDist, type FpsCap, type GraphicsQuality, type InfoField, type LightFx, type MapLayer, type Resolution,
+  type SoundLevel, type WeatherFx,
 } from './settings';
 import type { LogCategory } from '../sim/world';
 import type { PerfHint } from '../perfWatch';
@@ -41,6 +42,14 @@ const LIGHT_DESC: Record<LightFx, string> = {
   glow: L('Güneş, ateş, patlamalar, lambalar ve parlak metal çevresine hafifçe ışır', 'The sun, fire, explosions, lamps and shiny metal glow softly around them'),
   full: L('Parlamaya ek olarak bulutların arasından inen ışık huzmeleri ve sabahları vadilerde pus', 'On top of the glow: rays of light coming down between the clouds and morning mist in the valleys'),
 };
+/** Hava olayları basamağının kısa anlatımı (çizilen basamağın: kalite üstünü çizdirmez). */
+const WEATHER_DESC: Record<WeatherFx, string> = {
+  off: L('Gök her yerde ve her zaman aynı; yağmur yok', 'The sky is the same everywhere, all the time; no rain'),
+  simple: L('Bulutlar ve güneş yerden yere, zamanla değişir; koyu bulutların altında ince yağmur yağar', 'Clouds and sunlight change from place to place and over time; fine rain falls under the dark clouds'),
+  medium: L('Sadeye ek olarak zemin, pist ve yapılar ıslanır, su birikintileri oluşur, damlaların çarptığı görülür', 'On top of Simple: ground, runway and buildings get wet, puddles form and you see the drops hit'),
+  high: L('Ortaya ek olarak uçaklardan, toplardan ve binalardan su akar, damlalar modellere çarpar, uzakta yağmur perdeleri görünür',
+    'On top of Medium: water runs down aircraft, guns and buildings, drops hit the models and curtains of rain show in the distance'),
+};
 /** Seçici düğmelerinin alt yazısı. */
 const QUALITY_SUB: Record<GraphicsQuality, string> = { low: L('akıcı', 'smooth'), medium: L('dengeli', 'balanced'), high: L('en ayrıntılı', 'most detail'), ultra: L('güçlü bilgisayar', 'strong PC') };
 const FLORA_SUB: Record<FloraDist, string> = { near: L('hızlı', 'faster'), far: L('dengeli', 'balanced'), vfar: L('güçlü cihaz', 'strong device') };
@@ -59,6 +68,8 @@ const ICONS: Record<string, string> = {
   shadows: '<path d="M7 4h5v14H7z"/><path d="M3 20h18"/><path d="M12 18l8 2"/><path d="M16 4l2-2"/>',
   // Bulut ve altında düşen kar taneleri
   snowfall: '<path d="M7 13.5h10.5a3.6 3.6 0 0 0 .4-7.2A5.7 5.7 0 0 0 6.5 7.4 3 3 0 0 0 7 13.5z"/><path d="M8 16.6v.1M12 17.6v.1M16 16.6v.1M10 20.4v.1M14 20.4v.1" stroke-width="2.4" stroke-linecap="round"/>',
+  // Bulut ve altında eğik yağmur çizgileri
+  weather: '<path d="M7 13.5h10.5a3.6 3.6 0 0 0 .4-7.2A5.7 5.7 0 0 0 6.5 7.4 3 3 0 0 0 7 13.5z"/><path d="M8.6 16.2l-1.3 4M12.6 16.2l-1.3 4M16.6 16.2l-1.3 4"/>',
   // Dört kollu ışıltı ve küçüğü
   bloom: '<path d="M10.5 3.5c.7 4.4 2.1 5.8 6.5 6.5-4.4.7-5.8 2.1-6.5 6.5-.7-4.4-2.1-5.8-6.5-6.5 4.4-.7 5.8-2.1 6.5-6.5z"/><path d="M18 15.5c.3 1.9.9 2.5 2.8 2.8-1.9.3-2.5.9-2.8 2.8-.3-1.9-.9-2.5-2.8-2.8 1.9-.3 2.5-.9 2.8-2.8z"/>',
   scenery: '<path d="M12 3l6 8.5h-3.5l4.5 6H5l4.5-6H6z"/><path d="M12 17.5V21"/>',
@@ -107,10 +118,10 @@ function sw(set: string, k: string | null, on: boolean, name: string, desc?: str
   return `<label class="st-row${off ? ' dis' : ''}${rec ? ' rec' : ''}">${ic ? icon(ic) : ''}${text(name, desc)}${rec ? recTag() : ''}<input type="checkbox" class="sw" data-set="${set}"${k ? ` data-k="${k}"` : ''}${on && !off ? ' checked' : ''}${off ? ' disabled' : ''}></label>`;
 }
 
-/** Bölümlü seçici satırı; seçeneklerin alt yazısı olabilir. off: kilitli. */
-function seg(set: string, cur: string, opts: { v: string; name: string; sub?: string }[], name: string, desc: string, ic: string, off = false): string {
+/** Bölümlü seçici satırı; seçeneklerin alt yazısı olabilir. off: kilitli (seçenekte: yalnız o seçilemez). */
+function seg(set: string, cur: string, opts: { v: string; name: string; sub?: string; off?: boolean }[], name: string, desc: string, ic: string, off = false): string {
   return `<div class="st-row st-pick${off ? ' dis' : ''}">${icon(ic)}${text(name, desc)}<div class="st-seg${opts.some((o) => o.sub) ? ' two' : ''}">${opts.map((o) =>
-    `<button class="${o.v === cur && !off ? 'active' : ''}${recSeg(set, o.v) ? ' rec' : ''}" data-act="sset" data-set="${set}" data-v="${o.v}"${off ? ' disabled' : ''}><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${recSeg(set, o.v) ? recTag() : ''}</button>`).join('')}</div></div>`;
+    `<button class="${o.v === cur && !off ? 'active' : ''}${recSeg(set, o.v) ? ' rec' : ''}" data-act="sset" data-set="${set}" data-v="${o.v}"${off || o.off ? ' disabled' : ''}><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${recSeg(set, o.v) ? recTag() : ''}</button>`).join('')}</div></div>`;
 }
 
 /** Kaydırıcı satırı; değer yanında. */
@@ -120,6 +131,16 @@ function range(set: string, k: string | null, v: number, min: number, max: numbe
 
 const layer = (id: MapLayer) => MAP_LAYERS.find((l) => l.id === id)!;
 const mapRow = (id: MapLayer, ic: string = id) => sw('map', id, settings.map[id], layer(id).name, layer(id).desc || undefined, ic);
+
+/** Hava olayları: kalitenin çizmediği basamaklar seçilemez, çizilen basamak seçili görünür. */
+function weatherRow(): string {
+  const ids = Object.keys(WEATHER_FX) as WeatherFx[];
+  const cur = ids[weatherLevel()];
+  const capped = ids.some((v) => !weatherAllowed(v));
+  return seg('weather', cur, ids.map((v) => ({ v, ...WEATHER_FX[v], off: !weatherAllowed(v) })), L('Hava olayları', 'Weather'),
+    `${WEATHER_DESC[cur]}${cur === 'off' ? '' : xmasSeason() ? L('. Kış etkinliği sürerken yalnız sandbox modunda, mevsim Yaz seçilince', '. While the winter event is on: only in sandbox mode, with the season set to Summer') : winterOn() ? L('. Kış haritasında yok', '. Not on the winter map') : ''}`
+    + (capped ? L('. Daha ayrıntılısı için kaliteyi yükselt', '. Raise the quality for more detail') : '') + '.', 'weather');
+}
 
 function graphics(): string {
   const g = settings.graphics;
@@ -143,6 +164,7 @@ function graphics(): string {
     sw('dayCycle', null, g.dayCycle, L('Gün döngüsü', 'Day cycle'), L('Oyunda 48 dakikada bir gün; kapalıyken hep gündüz', 'One day every 48 minutes in game; always daytime when off'), 'dayCycle'),
     sw('clouds', null, g.clouds, L('Bulutlar', 'Clouds'),
       q.clouds ? L('Uzaktan bakınca söner', 'They fade when zoomed out') : L('Düşük kalitede yok', 'Not on Low quality'), 'clouds', !q.clouds),
+    weatherRow(),
     sw('shadows', null, g.shadows, L('Güneş gölgesi', 'Sun shadows'),
       q.shadows ? L('Yakından bakınca binalar, park eden uçaklar ve ağaçlar birbirinin üstüne de gölge düşürür', 'Up close, buildings, parked aircraft and trees also cast shadows on each other') : L('Yalnız Yüksek kalitede', 'High quality only'), 'shadows', !q.shadows),
     seg('light', g.light, (Object.keys(LIGHT_FX) as LightFx[]).map((v) => ({ v, name: LIGHT_FX[v].name, sub: LIGHT_FX[v].sub })), L('Işık efektleri', 'Light effects'),
@@ -273,6 +295,9 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'clouds') {
     dropBatterySaver();
     settings.graphics.clouds = on;
+  } else if (set === 'weather') {
+    dropBatterySaver();
+    settings.graphics.weather = v as WeatherFx;
   } else if (set === 'shadows') {
     dropBatterySaver();
     settings.graphics.shadows = on;
@@ -287,5 +312,5 @@ export function applySetting(set: string, k: string | undefined, v: string | boo
   else if (set === 'autoFast') settings.game.autoFast = on;
   else if (set === 'muted') settings.sound.muted = on;
   else if (set === 'sound') settings.sound[k as SoundLevel] = Number(v);
-  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows' || set === 'light' || set === 'winter' || set === 'snowfall';
+  return set === 'radarAgl' || set === 'resolution' || set === 'floraDist' || set === 'fps' || set === 'clouds' || set === 'shadows' || set === 'light' || set === 'winter' || set === 'snowfall' || set === 'weather';
 }

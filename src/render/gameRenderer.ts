@@ -52,6 +52,7 @@ import { VaporCones, vaporAmount } from './transonic';
 import { Clouds, cloudU } from './clouds';
 import { Mist } from './mist';
 import { Snowfall } from './snowfall';
+import { Weather } from './weather';
 import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
@@ -66,7 +67,7 @@ import { SANTA } from '../sim/santa';
 import { equippedSkin, skinVersion, skinsFor, type SkinDef } from '../skins';
 import { SPECS, type AircraftSpec } from '../sim/aircraft/specs';
 import { LOOKS } from '../edition';
-import { FLORA_DIST, QUALITY_RANK, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings } from '../ui/settings';
+import { FLORA_DIST, QUALITY_RANK, device, modelDetail, onSettingsChange, quality, rateDevice, setModelDetail, settings, weatherLevel } from '../ui/settings';
 import { applyAniso } from './aniso';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
@@ -318,6 +319,10 @@ export class GameRenderer {
   readonly clouds: Clouds;
   /** Kar yağışı (kış haritasında ara sıra; snowfall.ts). */
   readonly snowfall: Snowfall;
+  /** Hava olayları (weather.ts): yerden yere değişen bulut, güneş ve yağmur. */
+  readonly weather = new Weather();
+  /** Çizilen hava basamağı (ui/settings.ts weatherLevel; 0: hava olayı yok). */
+  private wx = 0;
   /**
    * Taban piksel oranı (çözünürlük ayarı bunun katı): cihazınki, en çok 2. Düşük kalitede 1,5 (telefonda sahne piksel sayısı
    * ~%44 azalır, keskinlik az düşer; arayüz yazıları DOM'da, etkilenmez); ekran kartı hızlıysa (sharpLow) ya da oyuncu "Tam"
@@ -526,7 +531,7 @@ export class GameRenderer {
     this.atmosphere = new Atmosphere(this.scene);
     this.shadows = new ShadowRig(this.renderer, this.atmosphere.sun, this.scene);
     this.selfShadows = new SelfShadows(this.renderer, this.scene, groundLevel);
-    this.clouds = new Clouds(this.scene);
+    this.clouds = new Clouds(this.scene, this.renderer);
     this.snowfall = new Snowfall(this.scene);
 
     computeLandcover();
@@ -941,17 +946,28 @@ export class GameRenderer {
     const hour = worldHour(w.time, w.rules?.clock, settings.graphics.dayCycle, this.clockShift);
     this.nightNow = sunAt(hour).elevation < -6;
     const snow = winterOn();
+    // Hava olayları (weather.ts): kameranın bulunduğu yerin bulutu, yağışı ve güneşi
+    const recording = !!this.rig.director || this.fixedBuffer;
+    this.wx = this.weather.allowed && !recording && glLevel() === 0 ? weatherLevel() : 0;
+    this.weather.setKey(`${terrainMap.key}:${w.campaignId}`);
+    this.weather.sync(w.time, this.wx > 0);
+    const eye = this.camera.position;
+    const wx = this.weather.look(eye, this.clouds.ceiling(eye.x, eye.z), this.wx ? this.clouds.lightAt(eye, this.atmosphere.sunDir, this.weather, w.time) : 1, realDt);
     // Kar yağışı (snowfall.ts): yağış güçlendikçe gök kapanır; pusun artışı uzaktan bakınca azalır (harita okunur kalsın)
-    const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, !!this.rig.director || this.fixedBuffer);
-    const overcast = Math.round(fall * 250) / 250;
-    const haze = Math.round((1 + 2.2 * fall * (1 - smoothstep(1500, 9000, this.rig.distance))) * 100) / 100;
-    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow || overcast !== this.atmosphere.overcast || haze !== this.atmosphere.haze) {
+    const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, recording);
+    const overcast = Math.round(Math.max(fall, wx.storm * 0.92) * 250) / 250;
+    const gloom = Math.round(wx.storm * 100) / 100;
+    const haze = Math.round((1 + 2.2 * fall * (1 - smoothstep(1500, 9000, this.rig.distance)) + 0.8 * wx.storm + 4.5 * wx.rain) * 100) / 100;
+    if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow || overcast !== this.atmosphere.overcast || haze !== this.atmosphere.haze
+      || gloom !== this.atmosphere.gloom) {
       this.atmosphere.snow = snow;
       this.atmosphere.overcast = overcast;
+      this.atmosphere.gloom = gloom;
       this.atmosphere.haze = haze;
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
     }
+    this.atmosphere.setSunSeen(wx.sun);
     this.atmosphere.setGroundFor(terrainMap.id);
     this.atmosphere.update(this.camera);
     this.snowfall.place(this.camera, this.rig.distance, realDt, this.atmosphere, this.rig.viewH, this.renderer.domElement.height);
@@ -969,7 +985,7 @@ export class GameRenderer {
     }
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
-      this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds,
+      this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds, this.weather, wx.on ? 1 - wx.under : 0,
     );
     // Yoğuşma izi ışıksız: gök kararınca o da kararır (gece yalnız ay ışığında soluk görünür). Gün batımında yüksek
     // bulutlar gibi güneşin son ışığını alır: beyazdan turuncu-pembeye döner
@@ -1077,6 +1093,23 @@ export class GameRenderer {
     }
     list.sort((a, b) => b.px - a.px);
     return list.slice(0, SLOTS);
+  }
+
+  /**
+   * Deneme: oyuncunun ilk üssünün (ya da verilen yerin) üstüne istenen hava gelir, sonra kendiliğinden değişir. want: hava değeri
+   * (0,72 sağanak, 0,5 parçalı bulutlu, 0,3 açık); null: harekâtın kendi havası.
+   */
+  bringRain(want: number | null = 0.72, x?: number, z?: number): void {
+    this.clouds.refresh();
+    if (want === null) {
+      this.weather.setKey('');
+      return;
+    }
+    const w = this.world;
+    const s = w?.structures.find((q) => q.team === this.playerTeam && q.kind === 'airbase');
+    if (!w || (x === undefined && !s)) return;
+    this.weather.setKey(`${terrainMap.key}:${w.campaignId}`);
+    this.weather.bring(x ?? s!.pos.x, z ?? s!.pos.z, w.time, want);
   }
 
   /** Kuşlar, baca dumanı, gece göğü. Kendi saatleri: oyun duruyorken durur, hızlandırmada gerçek hızda akar (kuşlar 4×'te vızıldamasın). */

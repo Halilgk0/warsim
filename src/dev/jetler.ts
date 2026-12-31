@@ -3,7 +3,8 @@
 // taşıdığı füzelerden birini takar, "Füze sesi" listesi atışın üç çeşidinden birini (ya da karşılaştırmak için eski iki sesten birini;
 // eski-ses/, oyuna girmez) sabitler; "Flare sesi" listesi de öyle. "Bize füze at" seçili jetimizin arkasında beliren düşmana füze
 // attırır (pilot füzeyi hep görür: karşı tedbir denensin), "Flare" ve "Chaff" elle attırır. Seçili jetin taşımadığı şeyin (füze, roket,
-// flare, chaff) düğmesi kapalıdır, listesinde "taşımaz" yazar. Oyunun kendisi olduğu gibi oynanır.
+// flare, chaff) düğmesi kapalıdır, listesinde "taşımaz" yazar. Sayfa normal haritada açılır; "Hava" listesi üssün üstüne istenen havayı
+// getirir (sonra kendiliğinden değişir) ya da kış haritasına geçer. Oyunun kendisi olduğu gibi oynanır.
 import { Vector3 } from 'three';
 import { sound, type Sample, type SoundId } from '../audio/sound';
 import type { Game } from '../game';
@@ -16,6 +17,7 @@ import { newAirframe } from '../sim/structures/airbase';
 import { groundLevel } from '../sim/terrain';
 import { RICH } from '../platform';
 import { settings } from '../ui/settings';
+import { forceSeason } from '../ui/xmas';
 
 const JETS = ['tu4', 'b29', 'yak28b', 'yak23', 'su7b', 'mig21', 'mig17', 'mig19pt', 'mig19ddr', 'g91r3', 'f104g', 'cl13', 'il28ddr', 'f84fde', 'il28', 'f104a', 'b66b', 'f8u2', 'f100d', 'a4b', 'f84f', 'f9f2'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +37,7 @@ export async function startJets(game: Game): Promise<void> {
     game.renderer.applyGraphics(true);
   }
   game.newCampaign('Deneme', 2, undefined, undefined, undefined, {
-    money: 500_000, era: 4, build: true, research: true, produce: true, repair: true, supply: true, noCrew: true, endless: true,
+    money: 500_000, era: 4, build: true, research: true, produce: true, repair: true, supply: true, noCrew: true, endless: true, season: 'summer',
   }, 'us', ['su', 'de']);
   while (game.world === menuWorld || !ready()) await wait(200);
   const w = game.world;
@@ -234,6 +236,18 @@ export async function startJets(game: Game): Promise<void> {
   shots.onchange = () => { shot = shots.value; void loadOld(shot); shots.blur(); };
   flares.style.cssText = css;
   flares.onchange = () => { flareSnd = flares.value; void loadOld(flareSnd); flares.blur(); };
+  // Hava: değer weather.ts'in hava değeri; kendiliğinden: harekâtın kendi havası
+  const sky = document.createElement('select');
+  sky.style.cssText = css;
+  sky.append(new Option('Hava: kendiliğinden', ''), new Option('Hava: açık', '0.3'), new Option('Hava: parçalı bulutlu', '0.5'), new Option('Hava: ince yağmur', '0.63'),
+    new Option('Hava: sağanak', '0.72'), new Option('Kış haritası', 'kar'));
+  sky.onchange = () => {
+    const season = sky.value === 'kar' ? 'winter' : 'summer';
+    w.rules = Object.assign(w.rules ?? {}, { season });
+    forceSeason(season);
+    game.renderer.bringRain(sky.value && sky.value !== 'kar' ? +sky.value : null);
+    sky.blur();
+  };
   let night = false;
   let slow = 1;
   const strike = (rockets: boolean): void => {
@@ -294,6 +308,7 @@ export async function startJets(game: Game): Promise<void> {
       Object.defineProperty(a.burner, 'on', { get: () => true, set: () => {}, configurable: true });
       watch(a, 40, 1.1);
     }),
+    sky,
     button('Gece', (b) => {
       night = !night;
       w.rules = Object.assign(w.rules ?? {}, { clock: { start: night ? 21.5 : 15, rate: 0 } });

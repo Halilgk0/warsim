@@ -11,9 +11,14 @@ import { mulberry32 } from '../core/math';
 
 const S = 256;
 
-function build(): THREE.DataTexture {
+/** Dokunun birinci kanalı (noiseAt aynı deseni işlemcide okur). */
+const cells = (() => {
   const rng = mulberry32(4711);
-  const v = Uint8Array.from({ length: S * S }, () => Math.floor(rng() * 256));
+  return Uint8Array.from({ length: S * S }, () => Math.floor(rng() * 256));
+})();
+
+function build(): THREE.DataTexture {
+  const v = cells;
   const d = new Uint8Array(S * S * 2);
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
@@ -28,6 +33,22 @@ function build(): THREE.DataTexture {
 
 /** Malzemenin değerlerine eklenir (NOISE2 ve NOISE3 bunu okur). */
 export const noiseU = { noiseTex: { value: build() } };
+
+/** Aynı desenin işlemcideki değeri (0..1): x, y hücre cinsinden; gölgelendiricideki iki boyutlu okumayla aynı sonuç. */
+export function noiseAt(x: number, y: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const fx = x - i;
+  const fy = y - j;
+  const u = fx * fx * (3 - 2 * fx);
+  const w = fy * fy * (3 - 2 * fy);
+  const at = (a: number, b: number) => cells[(((b % S) + S) % S) * S + (((a % S) + S) % S)];
+  const p = at(i, j);
+  const q = at(i, j + 1);
+  const a = p + (at(i + 1, j) - p) * u;
+  const b = q + (at(i + 1, j + 1) - q) * u;
+  return (a + (b - a) * w) / 255;
+}
 
 /** aNoise: üç boyutlu değer gürültüsü (0..1); p hücre cinsinden. */
 export const NOISE3 = /* glsl */ `

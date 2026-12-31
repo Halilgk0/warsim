@@ -165,6 +165,30 @@ export const LIGHT_FX: Record<LightFx, { name: string; sub: string }> = {
   full: { name: L('Tam', 'Full'), sub: L('huzme ve pus', 'rays and mist') },
 };
 
+/**
+ * Hava olayları (2026-12-31, kullanıcı isteği; render/weather.ts): yok (hep aynı gök), sade (değişen bulutlar ve ışık, yağmur
+ * çizgileri, ses), orta (ıslak zemin ve yapılar, su birikintisi, çarpan damlalar), yüksek (uçaklardan, toplardan ve binalardan akan su,
+ * modelin üstüne çarpan damlalar, uzaktan görünen yağmur perdeleri). Çizilen basamağı kalite de sınırlar (weatherLevel).
+ */
+export type WeatherFx = 'off' | 'simple' | 'medium' | 'high';
+export const WEATHER_FX: Record<WeatherFx, { name: string; sub: string }> = {
+  off: { name: L('Yok', 'None'), sub: L('hep açık', 'always clear') },
+  simple: { name: L('Sade', 'Simple'), sub: L('en hafif', 'lightest') },
+  medium: { name: L('Orta', 'Medium'), sub: L('ıslak zemin', 'wet ground') },
+  high: { name: L('Yüksek', 'High'), sub: L('akan su', 'running water') },
+};
+const WEATHER_IDS = Object.keys(WEATHER_FX) as WeatherFx[];
+/** Kalitenin izin verdiği en yüksek hava basamağı: Düşük'te modeller sade, su izleri çizilmez. */
+const WEATHER_MAX: Record<GraphicsQuality, number> = { low: 1, medium: 2, high: 3, ultra: 3 };
+/** Basamak bu kalitede seçilebilir mi. */
+export function weatherAllowed(v: WeatherFx, q: GraphicsQuality = settings.graphics.quality): boolean {
+  return WEATHER_IDS.indexOf(v) <= WEATHER_MAX[q];
+}
+/** Çizilecek hava basamağı: 0 yok, 1 sade, 2 orta, 3 yüksek. */
+export function weatherLevel(): number {
+  return Math.min(WEATHER_IDS.indexOf(settings.graphics.weather), WEATHER_MAX[settings.graphics.quality]);
+}
+
 /** Kare hızı sınırı (2026-12-09, oyuncu isteği #64): telefonda pil ve ısınma. '60' eski davranış (yüksek Hz ekranda ~60). */
 export type FpsCap = '30' | '60' | 'max';
 export const FPS_CAPS: { id: FpsCap; name: string; sub: string }[] = [
@@ -179,17 +203,17 @@ export function frameGap(): number {
 }
 
 /** Pil tasarrufu (#64): tek dokunuşla bu değerler; kapatınca önceki ayarlar döner. */
-type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows' | 'floraDist' | 'snowfall'>;
-const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false, floraDist: 'near', snowfall: false };
+type SaverKeys = Pick<Settings['graphics'], 'quality' | 'resolution' | 'fps' | 'clouds' | 'shadows' | 'floraDist' | 'snowfall' | 'weather'>;
+const SAVER: SaverKeys = { quality: 'low', resolution: '0.75', fps: '30', clouds: false, shadows: false, floraDist: 'near', snowfall: false, weather: 'off' };
 export function setBatterySaver(on: boolean): void {
   const g = settings.graphics;
   if (on === !!g.saverPrev) return;
   if (on) {
-    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows, floraDist: g.floraDist, snowfall: g.snowfall };
+    g.saverPrev = { quality: g.quality, resolution: g.resolution, fps: g.fps, clouds: g.clouds, shadows: g.shadows, floraDist: g.floraDist, snowfall: g.snowfall, weather: g.weather };
     Object.assign(g, SAVER);
   } else {
-    // 2026-12-13'ten önce açılmış tasarrufta bitki uzaklığı, 2026-12-20'den önce kar yağışı yok: varsayılana
-    Object.assign(g, { floraDist: 'far', snowfall: true }, g.saverPrev);
+    // 2026-12-13'ten önce açılmış tasarrufta bitki uzaklığı, 2026-12-20'den önce kar yağışı, 2026-12-31'den önce hava yok: varsayılana
+    Object.assign(g, { floraDist: 'far', snowfall: true, weather: 'high' }, g.saverPrev);
     g.saverPrev = null;
   }
 }
@@ -262,6 +286,8 @@ export interface Settings {
     winter: boolean;
     /** Kış haritasında kar ara sıra yağar, diner (render/snowfall.ts; 2026-12-20). */
     snowfall: boolean;
+    /** Hava olayları: değişen bulut ve ışık, yağmur, ıslaklık (render/weather.ts; 2026-12-31). */
+    weather: WeatherFx;
   };
   /** Oyun: boş yolda otomatik 2× (autoFast.ts). */
   game: { autoFast: boolean };
@@ -295,7 +321,7 @@ function defaults(): Settings {
     radarAgl: 300,
     tracerScale: 1,
     // Varsayılan düşük kalite: zayıf telefonda da akıcı açılır; bilgisayarda ilk harekâtta ölçülen hıza göre yükselir (auto)
-    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', light: TOUCH ? 'off' : 'full', showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true, snowfall: true },
+    graphics: { quality: 'low', resolution: 'auto', dayCycle: true, clouds: true, shadows: true, floraDist: 'far', fps: '60', light: TOUCH ? 'off' : 'full', showFps: false, auto: true, saverPrev: null, festive: true, xmasDecor: true, winter: true, snowfall: true, weather: 'high' },
     game: { autoFast: true },
   };
 }
@@ -328,6 +354,9 @@ function load(): Settings {
         xmasDecor: typeof s.graphics?.xmasDecor === 'boolean' ? s.graphics.xmasDecor : d.graphics.xmasDecor,
         winter: typeof s.graphics?.winter === 'boolean' ? s.graphics.winter : d.graphics.winter,
         snowfall: typeof s.graphics?.snowfall === 'boolean' ? s.graphics.snowfall : d.graphics.snowfall,
+        weather: s.graphics?.weather && s.graphics.weather in WEATHER_FX ? s.graphics.weather
+          // Pil tasarrufu bu ayardan önce açılmışsa hava da kapalı (kapanınca varsayılan döner)
+          : s.graphics?.saverPrev ? 'off' : d.graphics.weather,
         fps: FPS_CAPS.some((f) => f.id === s.graphics?.fps) ? s.graphics!.fps : d.graphics.fps,
         showFps: s.graphics?.showFps === true,
         // Alan yoksa eski oyuncu: kalitesine dokunulmaz
