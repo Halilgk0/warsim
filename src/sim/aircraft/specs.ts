@@ -2819,6 +2819,18 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   yak23: [14800, 1.03], mig17: [16600, 0.87], mig19pt: [17250, 0.75], mig21: [19000, 0.55], su7b: [17600, 0.55],
 };
 
+/** 500 m arayla azami hız, tırmanma ve tırmanma hızı (tam gaz ya da kuru itki). */
+function perfCurve(s: AircraftSpec, m: number, st: ThrustState): PerfTable {
+  const p: PerfTable = { alt: [], vmax: [], climb: [], vy: [] };
+  for (let h = 0; h <= 16000; h += 500) {
+    p.alt.push(h);
+    p.vmax.push(levelSpeed(s, h, m, st));
+    p.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
+    p.vy.push(climbV);
+  }
+  return p;
+}
+
 function derive(dd: AircraftDef): AircraftSpec {
   const ab = !!dd.engine.abKn;
   const s: AircraftSpec = {
@@ -2851,6 +2863,13 @@ function derive(dd: AircraftDef): AircraftSpec {
   const row = DERIVED[dd.id];
   if (row) {
     unpackDerived(s, row);
+    // İrtifa eğrileri tabloda yok (paketi 60 KB büyütüyordu): o uçağın eğrisine ilk bakılınca hesaplanır (~1 ms)
+    const lazy = (key: 'perf' | 'perfDry', at: ThrustState): void => {
+      let curve: PerfTable | undefined;
+      Object.defineProperty(s, key, { enumerable: true, configurable: true, get: () => (curve ??= perfCurve(s, m, at)) });
+    };
+    lazy('perf', st);
+    if (s.engine.abKn) lazy('perfDry', state(1, false));
     return s;
   }
   // Cd0: bilinen azami hızda itki = sürükleme
@@ -2893,20 +2912,8 @@ function derive(dd: AircraftDef): AircraftSpec {
       }
     }
   }
-  for (let h = 0; h <= 16000; h += 500) {
-    s.perf.alt.push(h);
-    s.perf.vmax.push(levelSpeed(s, h, m, st));
-    s.perf.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
-    s.perf.vy.push(climbV);
-  }
-  if (s.engine.abKn) {
-    const dry = state(1, false);
-    s.perfDry = { alt: s.perf.alt, vmax: s.perf.alt.map((h) => levelSpeed(s, h, m, dry)), climb: [], vy: [] };
-    for (const h of s.perf.alt) {
-      s.perfDry.climb.push(Math.max(0, climbRateAt(s, h, m, dry)));
-      s.perfDry.vy.push(climbV);
-    }
-  }
+  s.perf = perfCurve(s, m, st);
+  if (s.engine.abKn) s.perfDry = perfCurve(s, m, state(1, false));
   let best = 0;
   for (let i = 0; i < s.perf.alt.length; i++) {
     if (s.perf.vmax[i] > best) {
@@ -2968,6 +2975,18 @@ export { derive as deriveSpec };
 export type { AircraftDef };
 
 export const SPEC_LIST: readonly AircraftSpec[] = LIST;
+
+/** İrtifa eğrilerini oyun açıldıktan sonra tek tek hazırla: ilk dalaşta ya da planlamada beklenmesin (perfCurve). */
+export function readyCurves(): void {
+  const list = [...LIST];
+  const next = (): void => {
+    const s = list.pop();
+    void s?.perf;
+    void s?.perfDry;
+    if (list.length) setTimeout(next, 50);
+  };
+  setTimeout(next, 2500);
+}
 export const SPECS: Record<string, AircraftSpec> = Object.fromEntries(LIST.map((s) => [s.id, s]));
 
 export const ROLE_NAMES: Record<Role, string> = {
