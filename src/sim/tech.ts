@@ -281,6 +281,8 @@ export const TECH: TechNode[] = [
     ac('pe8', 'bombardiman', 4, 280, ['m_v12']),
     // Tu-2 (1944): Sovyet bombardıman şeridinde Pe-8'in ardından hızlı orta bombardıman (Il-28'in öncülü; B-17E ve He 177 ile aynı basamak)
     ac('tu2', 'bombardiman', 4, 260, ['m_radial2']),
+    // Tu-4 (1949): Sovyet bombardıman şeridinde Pe-8'in ardından, B-29'un kopyası (B-29 ile aynı basamak)
+    ac('tu4', 'bombardiman', 5, 360, ['m_radial2', 'm_turbo']),
     // Yak-9P (1946): dönüş avcısı şeridinde Yak-3'ün ardından (Sea Fury ve Vampire ile aynı basamak)
     ac('yak9p', 'hafif', 5, 230, ['m_v12']),
     // Su-9 (1946 prototipi): Sovyet enerji şeridinde La-7'nin ardından, ilk Sovyet jetlerinden (Me 262 ile aynı basamak); MiG-15'in öncülü değil
@@ -585,7 +587,7 @@ for (const t of TECH) {
 // ABD bombardıman yolu SBD-3 → B-25J → B-17 → B-29 (2026-12-21): B-17 B-17E olunca yılı 1943'ten 1941'e indi, kural onu B-25J'nin önüne
 // alıyordu (ağır bombardıman orta bombardımandan önce, botların sırası da değişiyordu); yol eskisi gibi kalır.
 export const PATH_PARENT: Record<string, string> = {
-  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
+  ac_il4: 'ac_pe2', ac_pe8: 'ac_il4', ac_su9: 'ac_la7', ac_mig9: 'ac_la7', ac_mig15: 'ac_mig9', ac_la5fn: 'ac_lagg3', ac_la7: 'ac_la5fn', ac_tu2: 'ac_pe8', ac_tu4: 'ac_pe8', ac_f6f5: 'ac_f4f4', ac_a20g: 'ac_b25j',
   ac_seahurricane1c: 'ac_hurricane1', ac_hurricane4: 'ac_seahurricane1c', ac_mosquito: 'ac_beaufighter6c', ac_tempest5: 'ac_typhoon', ac_seafury: 'ac_tempest5', ac_meteor8: 'ac_meteor3', ac_attacker: 'ac_spitfire14', ac_whirlwind1: 'ac_hurricane1',
   ac_beaufighter6c: 'ac_blenheim', ac_hornet3: 'ac_mosquito', ac_halifax3: 'ac_blenheim',
   ac_b25j: 'ac_sbd3', ac_b17g: 'ac_b25j', ac_b29: 'ac_b17g',

@@ -1314,6 +1314,19 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'lb250x28', name: '28 × 250 lb (alan)', place: [P('b', 'lb250', 28)] },
     ],
   },
+  // Tu-4: iki bölme; en çok 6 × 1.000 kg
+  tu4: {
+    maxLoad: 6000,
+    hardpoints: [hp('a', 'Ön bomba bölmesi', 'bay', 1, 20, 3000, ['bomb']), hp('b', 'Arka bomba bölmesi', 'bay', 1, 20, 3000, ['bomb'])],
+    presets: [
+      { id: 'fab100x40', name: '40 × FAB-100 (alan)', place: [P('a', 'fab100', 20), P('b', 'fab100', 20)] },
+      { id: 'fab250x24', name: '24 × FAB-250', place: [P('a', 'fab250', 12), P('b', 'fab250', 12)] },
+      { id: 'fab500x12', name: '12 × FAB-500', place: [P('a', 'fab500', 6), P('b', 'fab500', 6)] },
+      { id: 'fab1000x6', name: '6 × FAB-1000', place: [P('a', 'fab1000', 3), P('b', 'fab1000', 3)] },
+      { id: 'fab1500x4', name: '4 × FAB-1500', place: [P('a', 'fab1500', 2), P('b', 'fab1500', 2)] },
+      { id: 'fab3000x2', name: '2 × FAB-3000', place: [P('a', 'fab3000', 1), P('b', 'fab3000', 1)] },
+    ],
+  },
   // Yak-28B: gövdedeki bölmede en çok 3.000 kg
   yak28b: {
     maxLoad: 3000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 8, 3000, ['bomb'])],

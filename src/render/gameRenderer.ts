@@ -149,6 +149,8 @@ const _jq = new THREE.Vector3(0, 1, 0);
 const _tAim = new THREE.Vector3();
 const _tLoc = new THREE.Vector3();
 const _tRest = new THREE.Vector3(0, 0, -1);
+const KULE = ['kule0', 'kule1', 'kule2', 'kule3', 'kule4'];
+const NAMLU = ['namlu0', 'namlu1', 'namlu2', 'namlu3', 'namlu4'];
 const _tInv = new THREE.Quaternion();
 const _tGoal = new THREE.Quaternion();
 const _rp = new THREE.Vector3();
@@ -1806,6 +1808,8 @@ export class GameRenderer {
       const e = s.bay * s.bay * (3 - 2 * s.bay);
       hinge(j.bayL, e * 1.5);
       hinge(j.bayR, e * 1.5);
+      hinge(j.bay2L, e * 1.5);
+      hinge(j.bay2R, e * 1.5);
       hinge(j.bayRot, e * Math.PI);
       hinge(j.bayBombs, e * Math.PI);
       if (j.bayBombs) j.bayBombs.visible = ac.bombCount > 0 && v.fine;
@@ -1821,6 +1825,25 @@ export class GameRenderer {
       }
       _tGoal.setFromUnitVectors(_tRest, _tAim);
       tj.quaternion.slerp(_tGoal, 1 - Math.exp(-dt * 5));
+    }
+    // B-29 ve Tu-4'ün uzaktan kumandalı taretleri: kubbe döner, namlular yükselir (kuyruktaki tek eklemde); hedef yokken geriye bakar
+    if (j.namlu0 && v.fine) for (let i = 0; i < NAMLU.length; i++) {
+      const nj = j[NAMLU[i]];
+      const t = ac.turrets[i];
+      if (!nj) continue;
+      const kj = j[KULE[i]];
+      _tAim.set(0, 0, -1);
+      if (t && t.targetId !== null && fly) {
+        _tLoc.copy(t.aim).applyQuaternion(_tInv.copy(v.iq).invert()).normalize();
+        if (kj || _tLoc.z < 0.1) _tAim.copy(_tLoc);
+      }
+      const k = 1 - Math.exp(-dt * 4);
+      if (kj) {
+        const yaw = Math.atan2(-_tAim.x, -_tAim.z) - kj.rotation.y;
+        kj.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * k;
+        const up = Math.asin(clampN(_tAim.y, -1, 1));
+        nj.rotation.x += ((i < 2 ? Math.max(0, up) : Math.min(0, up)) - nj.rotation.x) * k;
+      } else nj.quaternion.slerp(_tGoal.setFromUnitVectors(_tRest, _tAim), k);
     }
     // F-8'in kanadı: kalkışta ve inişte arka kirişinden 7° yukarı kalkar (gövde yatay kalır), havalanıp hızlanınca iner
     if (j.kanat) {

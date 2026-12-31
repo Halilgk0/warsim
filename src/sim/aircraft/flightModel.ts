@@ -113,7 +113,7 @@ export function groundAngle(spec: AircraftSpec): number {
  * İlk tırmanışta gövdenin burun açısı (derece). Ok kanatlı jet büyük hücum açısıyla kalkar; F-8'in kanadı kendisi kalktığı için gövdesi az
  * döner. Kuyruk tekerlekli uçak kuyruğu kalkmış koşudan burnunu biraz çekerek ayrılır. Tekerler pistteyken burun buraya dek kalkmaz: wheelsOffAngle.
  */
-const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, yak28b: 5 };
+const LIFTOFF_ANGLE: Record<string, number> = { f86f: 10, f86f40: 10, mig15: 10, mig15ddr: 10, f84f: 10, f84fde: 10, cl13: 10, f100d: 9.2, a4b: 11, f8u2: 5.5, tu14: 5.5, b66b: 6.5, b29: 6.8, tu4: 6.8, yak28b: 5 };
 export function liftoffAngle(spec: AircraftSpec): number {
   return LIFTOFF_ANGLE[spec.id] ?? (spec.tailDragger ? clamp(groundAngle(spec) * 0.5, 2.6, 6.5) : spec.role === 'bomber' ? 7.5 : 8.5);
 }
@@ -233,7 +233,7 @@ export function gearHeight(spec: AircraftSpec): number {
   // A-20G çizimden: düz duruşta tekerlerin altı model ekseninin 2,14 m altında
   if (spec.id === 'a20g') return 2.14;
   if (spec.id === 'a26b') return 2.16;
-  if (spec.id === 'b29') return 2.95;
+  if (spec.id === 'b29' || spec.id === 'tu4') return 2.95;
   if (spec.id === 'hurricane1' || spec.id === 'seahurricane1c' || spec.id === 'hurricane4') return 2.06;
   // Whirlwind çizimden: ana teker düz duruşta model ekseninin 2,18 m, 11,5° kuyruk üstü duruşta 1,89 m altında (ikisinin ortası)
   if (spec.id === 'whirlwind1') return 2.03;

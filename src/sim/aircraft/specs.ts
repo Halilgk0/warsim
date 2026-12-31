@@ -2385,14 +2385,36 @@ const DEFS: AircraftDef[] = [
     roll: [15, 280, 280], tactic: 'turn', tailDragger: false, gOnset: 1.8, visualRange: 6500,
     guns: [],
     turrets: [
-      turret('Ön sırt (çift)', [0, 1.78, 10], 0, 180, [3, 85], gun('mg127', 2, 500), true),
-      turret('Arka sırt (çift)', [0, 1.78, -3.72], 180, 180, [3, 85], gun('mg127', 2, 500), true),
-      turret('Ön karın (çift)', [0, -2.0, 7.0], 0, 180, [-85, -3], gun('mg127', 2, 500), true),
-      turret('Arka karın (çift)', [0, -2.0, -5.0], 180, 180, [-85, -3], gun('mg127', 2, 500), true),
-      turret('Kuyruk (çift)', [0, 1.0, -14.5], 180, 40, [-35, 35], gun('mg127', 2, 500), true),
+      // Yerler yeni modelden (2026-12-31); B-29A'nın ön sırt taretinde dört makineli
+      turret('Ön sırt (dörtlü)', [0, 1.6, 10.45], 0, 180, [3, 85], gun('mg127', 4, 500), true),
+      turret('Arka sırt (çift)', [0, 1.55, -3.72], 180, 180, [3, 85], gun('mg127', 2, 500), true),
+      turret('Ön karın (çift)', [0, -1.6, 9.67], 0, 180, [-85, -3], gun('mg127', 2, 500), true),
+      turret('Arka karın (çift)', [0, -0.4, -9.07], 180, 180, [-85, -3], gun('mg127', 2, 500), true),
+      turret('Kuyruk (çift)', [0, 1.09, -14.86], 180, 40, [-35, 35], gun('mg127', 2, 500), true),
     ],
     loadouts: [STD],
     buildTime: 600, cruiseAlt: 8500, vmaxKmh: 574, vmaxAlt: 7600,
+  },
+  {
+    // Tu-4 (en wikipedia): B-29'un Sovyet kopyası; ilk uçuş 19 Mayıs 1947, 1949'da hizmette. Boş 36.850, normal 47.850, azami 63.600 kg; açıklık
+    // 43,05, boy 30,18 m, kanat 161,7 m². Dört Shvetsov ASh-73TK (kalkışta 2.400 bg, 1.790 kW). 10.250 m'de 558 km/sa, tavan 11.200 m, menzil
+    // 5.400 km; 1.000 m'de 4,6 m/sn, 5.000 m'ye 18,2 dk. On NS-23, 6 × 1.000 kg'a dek bomba. İç yakıt B-29'unki gibi (menzile göre eksiltilmiş yük).
+    id: 'tu4', name: 'Tupolev Tu-4', abbr: 'Tu-4', origin: 'Sovyetler Birliği', year: 1949,
+    generation: 'P2', role: 'bomber', model: 'tu4',
+    description: 'Uzak Doğu’ya zorunlu iniş yapan B-29’ların incelenip birebir kopyalanmasıyla doğan Sovyet stratejik bombardıman uçağı. Basınçlı kabini, uzaktan kumandalı taretleri ve turbo beslemeli dört yıldız motoru vardır; taretlerinde ikişer 23 mm top taşır. İki bölmesinde 6 tona kadar bomba.',
+    hp: 1300, armor: 0.2, crew: 11, engine: radial('4 × Shvetsov ASh-73TK', 1790, 9000, { count: 4, twoStage: true, propEff: 0.7, sl: 1.0 }),
+    massEmpty: 36850, fuelKg: 9000, wingArea: 161.7, span: 43.05, clMax: 1.6, oswald: 0.8, mcrit: 0.6, vneKmh: 520, nMax: 3,
+    roll: [15, 280, 280], tactic: 'turn', tailDragger: false, gOnset: 1.8, visualRange: 6500,
+    guns: [],
+    turrets: [
+      turret('Ön sırt (çift)', [0, 1.6, 10.45], 0, 180, [3, 85], gun('ns23', 2, 300), true),
+      turret('Arka sırt (çift)', [0, 1.55, -3.72], 180, 180, [3, 85], gun('ns23', 2, 300), true),
+      turret('Ön karın (çift)', [0, -1.6, 9.67], 0, 180, [-85, -3], gun('ns23', 2, 300), true),
+      turret('Arka karın (çift)', [0, -0.4, -9.07], 180, 180, [-85, -3], gun('ns23', 2, 300), true),
+      turret('Kuyruk (çift)', [0, 1.09, -14.86], 180, 40, [-35, 35], gun('ns23', 2, 300), true),
+    ],
+    loadouts: [STD],
+    buildTime: 600, cruiseAlt: 8500, vmaxKmh: 558, vmaxAlt: 10250,
   },
   // ============================================================ Çeşitlilik: diğer ilk nesil jetler
   {
@@ -2804,7 +2826,7 @@ const LENGTHS: Record<string, number> = {
   bf109g: 9.02, p51d: 9.83, me262: 10.6, mig15: 10.1, mig15ddr: 10.1, bf110c: 12.1, whirlwind1: 9.83, beaufighter6c: 12.6, fw190a5: 8.95, fw190d9: 10.2, p47d: 11.0, f84g: 11.6, il2: 11.6, il2m3: 11.6,
   typhoon: 9.73, tempest5: 10.26, il10: 11.12, ki51: 9.21, ju87b: 11.0, d3a1: 10.2, d4y3: 10.22, sbd3: 10.09, ju87d: 11.5, sb2c: 11.18, he111: 16.4, ju88a4: 14.36, b25j: 16.13,
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
-  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
+  f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18, tu4: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 13.46, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
   b66b: 22.91, yak28b: 20.02,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
