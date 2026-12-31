@@ -816,6 +816,21 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
         bombadan önce araya giriyordu). `jet_yer` 6 koşu, taarruz: MiG-19S %23 → %100, F-104G %85 → %100; pike: bombalar MiG-19S'te 219 → 47 m,
         F-104G'de 491 → 44 m. Ses altı jetler ve pervaneliler aynı kaldı.
       - Araştırma panosunda (3. aşama) halef, yeri boşsa öncülünün satırında durur (`research.ts` `own`): çizgisi başka kartın ardından geçmesin.
+    - Sovyetler'in beşi (2026-12-31; kullanıcının listesi ve görselleri, kaynaklar `specs.ts` ve `stores.ts` tanımlarının üstünde): Yak-23 (`yak23`),
+      MiG-17F (`mig17`), MiG-19PT (`mig19pt`), MiG-21F-13 (`mig21`, eski uçurulamayan taslağın yerine), Su-7B (`su7b`). Listede kalanlar Tu-4 ve
+      Yak-28B, görsellerini bekliyor. Ansiklopedide gizliler (`ENCYCLOPEDIA_SECRET`, makaleler `makale/sovyet-jet.ts`); 4K'ları tamam.
+      - Araştırma: MiG-15bis → MiG-17F → MiG-19PT → MiG-21F-13, Yak-9P → Yak-23, Il-10 → Su-7B; motor ve füze düğümleri `nationTech.ts` `su_*`
+        (VK-1F, RD-9B, R-11F, AL-7F, R-3S). R-3S, AIM-9B'nin aynı sayılarıyla (gerçekte kopyası).
+      - Modeller `models.ts` "sovyet ortak" bölümündeki işlevleri paylaşır (kesitten gövde, kökten uca kanat, içe katlanan takım). MiG-19PT, MiG-19S'in
+        `case`'inden: yeşil radar başlığı, burun topu yok. Su-7B'de dört hava freni levhası (`airbrake2L/R`), eklemde `userData.k` açı çarpanı.
+      - Lüle ve alev `nozzle.ts`: `vk1f`, `r11`, `al7`. MiG-21 ve Su-7'nin alevi turuncu, içinde birkaç soluk halka (kullanıcı pembemsi hâlini
+        beğenmedi); MiG-19'un somon rengi onaylı, değişmez.
+      - Arma: savaş sonrası yıldızı (`liveries.ts` ulus `su50`: beyaz kenarın dışında ince kırmızı çizgi); MiG-17F ve Yak-23'te kanat yıldızı yalnız
+        altta (`lowerWingMark`, `MarkSpot.low`). Boyalar çıplak metal: ortak adımlar `tools/blender/metal_ortak.py`, uçağa özeli `ozel_mig17/19/21.py`,
+        `ozel_su7b.py`, `ozel_yak23.py` (Kiril yazılar `yazi.mjs` → `yazi/yak_*.png`).
+      - Hız ve tavan belgeye göre; art yakıcılı uçağın tavanı artık alevle hesaplanır (`tools/sim/tavan.ts`). Dalaş (4'e 4, 16 koşu): MiG-17F–F-86F 24–0,
+        MiG-15'e 20–8, F-100D ile 2–3; MiG-19PT–F-104A 4–1, F8U-2'ye 3–38; MiG-21–F-104A 3–11, F8U-2 ile 16–14, F-100D'ye 13–24; Yak-23–F-80C 0–10,
+        F-84G'ye 0–14 (iki 23 mm topu, 90'ar mermi). CL-13'ün füzeleri flare'i olmayan her jete ~60–3 (eskiden beri).
     - Kolun yoldaki tırmanışı ve devriye (2026-12-25, yeni jetler; ölçüm `tools/sim/devriye_jet`):
       - Lider en iyi tırmanma hızının biraz üstünde tırmanır (`perf.vy` + 0,06 Mach; `groupClimb`), gazı %95'te tutar ve kol dağılınca kısar;
         kanat adamı liderden dik tırmanmaz, önce hızlanır (`limitFollow`). Yavaş tiplerle giden jet onların temposunda tırmanır (`jetsOnly`).

@@ -110,6 +110,10 @@ node tools/ansiklopedi/gorseller.mjs <uçak>   ve   node tools/uretim/gorseller.
   açılır (çizgi doku eksenine oturur, basamaklanmaz), ara kaburgalar bölge bölge kaybolur; kanat kökü kaplaması kendi adasında, çizgisiz.
   Reçeteyi denerken `DOKU_SAKLA=<klasör>` ver: UV, konum, normal, parça ve gölge haritaları orada saklanır; geometri ve reçetenin
   `dikis` adımından önceki kısmı değişmedikçe yeniden kullanılır (2K ~9,5 → ~4,5 dk). Tür başına ~0,5 GB (4K karoları da saklanırsa ~3 GB): iş bitince klasörü sil.
+- Çıplak metal jetlerin ortak adımları (2026-12-30): `metal_ortak.py`. `ozel_mig17/19/21.py`, `ozel_su7b.py` ve `ozel_yak23.py` onu çağırır, yalnız
+  kendi dikişlerini, kapaklarını, yazılarını ve lekelerini verir. Parçalar sayıyla (10 kabuk, 11 kanat, 12 dikey kuyruk, 13 kuyruk kökü, 14 kanat
+  perdesi, 15 yatay kuyruk, 20 kanopi çerçevesi, 23 kanat kökü…). `KUBBE`: başı dışarıda kalan yarım küre perçin sıraları (Yak-23); `perc_basi(güç, hariç)`.
+  Kiril yazılar `yazi.mjs` ile maske olarak çizilir (`yazi/yak_*.png`).
 - Süslü boya (2026-12-27): `ozel_f84fde.py` ve `ozel_cl13.py` olağan hâlde süssüz pişirir; `DOKU_SUS=1` süslü boyayı verir (CL-13'te
   `DOKU_SUS=2` yeşil-gri "Orman sisi"; aynı reçete `sabre` türünde F-86F'yi boyar). CL-13'te yatay kuyruğun, yarığın ve hava freninin iki yanı
   ayrı dokuda (yeşil-gri boyanın iki yanı farklı). Çıkan `_albedo` ve
