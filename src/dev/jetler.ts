@@ -21,7 +21,8 @@ const JETS = ['yak23', 'su7b', 'mig21', 'mig17', 'mig19pt', 'mig19ddr', 'g91r3',
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startJets(game: Game): Promise<void> {
-  const ready = () => document.getElementById('loading')!.classList.contains('hidden');
+  // Menü sahneden önce açılır: yükleme ekranının kalkması yetmez
+  const ready = () => game.ready && document.getElementById('loading')!.classList.contains('hidden');
   while (!ready()) await wait(200);
   const menuWorld = game.world;
   game.modals.close();

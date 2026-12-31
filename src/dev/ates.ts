@@ -10,7 +10,7 @@ const MIX: AAWeaponId[] = ['aa88', 'aa20q', 'aa85', 'aa40'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function startRange(game: Game): Promise<void> {
-  const ready = () => document.getElementById('loading')!.classList.contains('hidden');
+  const ready = () => game.ready && document.getElementById('loading')!.classList.contains('hidden');
   while (!ready()) await wait(200);
   const menuWorld = game.world;
   game.loadScenario('attack_aa');

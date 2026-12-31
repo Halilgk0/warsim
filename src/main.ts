@@ -140,7 +140,7 @@ async function start(): Promise<void> {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('magaza')) {
       // Geliştirmede mağazayı doğrudan aç (anahtar seçim sayfası: tools/uretim/anahtar/)
       const wait = setInterval(() => {
-        if (!document.getElementById('loading')!.classList.contains('hidden')) return;
+        if (!game.ready || !document.getElementById('loading')!.classList.contains('hidden')) return;
         clearInterval(wait);
         game.modals.close();
         game.shop.open();
