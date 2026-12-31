@@ -27,7 +27,11 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __SOUNDS_REV__: JSON.stringify(soundsRev) },
-    build: early ? { outDir: 'dist-erken' } : {},
+    build: {
+      ...(early ? { outDir: 'dist-erken' } : {}),
+      // Three.js ayrı parçada: sürümden sürüme değişmez, güncellemede yeniden inmez (tools/sw/vite.ts)
+      rollupOptions: { output: { manualChunks: (id) => (id.includes('/node_modules/three/build/') ? 'three' : undefined) } },
+    },
     // ws: oda bağlantısı (çok oyunculu, /api/rooms/<oda>/ws) da yerel sunucuya geçer. WSB_API: başka bir yerel sunucu (ör. ikinci
     // çalışma kopyası 127.0.0.1:8790)
     server: early

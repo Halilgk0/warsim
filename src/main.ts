@@ -9,6 +9,7 @@ import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
 import { goLight } from './ui/settings';
 import { initXmas } from './ui/xmas';
+import { readyCurves } from './sim/aircraft/specs';
 import { setSimGuard } from './sim/rng';
 import { DESKTOP } from './platform';
 
@@ -64,21 +65,21 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('rec')) {
   ));
   void retryGl();
 } else {
-  void start();
-  registerOfflineCache();
+  void start().finally(registerOfflineCache);
 }
 
 /**
  * İnternetsiz oyun (2026-11-19): service worker oyunun dosyalarını önbelleğe alır, sonraki açılışlar bağlantısız da çalışır
- * (dist/sw.js derlemede üretilir: tools/sw/vite.ts). Geliştirme sunucusunda yok. Oyun açıldıktan sonra kaydedilir: ilk açılışın
- * indirmesiyle yarışmasın.
+ * (dist/sw.js derlemede üretilir: tools/sw/vite.ts). Geliştirme sunucusunda yok. Sahne hazır olunca kaydedilir: ilk açılışın
+ * indirmesiyle ve hazırlığıyla yarışmasın. Kurulumda kod iner; sesler ve görseller `fill` iletisiyle arkada tamamlanır.
  */
 function registerOfflineCache(): void {
   // Masaüstü uygulaması oyunu kendi indirdiği dosyalardan açar (launcher/): service worker gerekmez
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || DESKTOP) return;
-  const go = () => setTimeout(() => void navigator.serviceWorker.register('./sw.js').catch(() => {}), 4000);
-  if (document.readyState === 'complete') go();
-  else window.addEventListener('load', go, { once: true });
+  const sw = navigator.serviceWorker;
+  const fill = () => setTimeout(() => sw.controller?.postMessage('fill'), 2000);
+  sw.addEventListener('controllerchange', fill);
+  setTimeout(() => void sw.register('./sw.js').then(fill).catch(() => {}), 3000);
 }
 
 /**
@@ -99,8 +100,7 @@ async function waitForGl(): Promise<void> {
     return;
   }
   if (span) span.textContent = L('Yükleniyor…', 'Loading…');
-  void start();
-  registerOfflineCache();
+  void start().finally(registerOfflineCache);
 }
 
 /** Grafik yok ama kayıtlı çökme de yok (engel eski sürümden ya da başka sayfadan kalmış olabilir): geri gelirse sayfa kendiliğinden açılır. */
@@ -132,6 +132,7 @@ async function start(): Promise<void> {
     // Konsoldan inceleme kolaylığı için
     (window as unknown as { game: Game }).game = game;
     await game.start();
+    readyCurves();
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('magaza')) {
       // Geliştirmede mağazayı doğrudan aç (anahtar seçim sayfası: tools/uretim/anahtar/)
       const wait = setInterval(() => {

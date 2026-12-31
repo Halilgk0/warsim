@@ -12,16 +12,12 @@ const KEYS = [
   'cruiseAlt', 'cruiseThrottle', 'cruiseSpeed', 'cruiseFlow', 'fuelMinutes', 'vDive',
 ] as const satisfies readonly (keyof AircraftSpec)[];
 
-/** Türetilen değerler tek dizide: tek sayılar, sonra 500 m arayla azami hız ve tırmanma. */
+/** Türetilen değerler tek dizide (irtifa eğrileri dışında: onlar gerekince hesaplanır, specs.ts perfCurve). */
 export function packDerived(s: AircraftSpec): number[] {
-  return [...KEYS.map((k) => s[k]), ...s.perf.vmax, ...s.perf.climb];
+  return KEYS.map((k) => s[k]);
 }
 
 /** Tablodaki değerleri uçağa yaz. */
 export function unpackDerived(s: AircraftSpec, row: readonly number[]): void {
   KEYS.forEach((k, i) => (s[k] = row[i]));
-  const n = (row.length - KEYS.length) / 2;
-  s.perf.alt = Array.from({ length: n }, (_, i) => i * 500);
-  s.perf.vmax = row.slice(KEYS.length, KEYS.length + n);
-  s.perf.climb = row.slice(KEYS.length + n);
 }

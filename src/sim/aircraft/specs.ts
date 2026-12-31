@@ -2418,6 +2418,17 @@ export const CEILINGS: Record<string, [ceiling: number, lapse: number]> = {
   mig15: [15500, 0.93], f84g: [12350, 1.03], f86f: [15100, 0.91], f86f40: [15100, 0.93],
 };
 
+/** 500 m arayla azami hız ve tırmanma (tam gaz). */
+function perfCurve(s: AircraftSpec, m: number, st: ThrustState): AircraftSpec['perf'] {
+  const p: AircraftSpec['perf'] = { alt: [], vmax: [], climb: [] };
+  for (let h = 0; h <= 16000; h += 500) {
+    p.alt.push(h);
+    p.vmax.push(levelSpeed(s, h, m, st));
+    p.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
+  }
+  return p;
+}
+
 function derive(dd: AircraftDef): AircraftSpec {
   const ab = !!dd.engine.abKn;
   const s: AircraftSpec = {
@@ -2450,6 +2461,9 @@ function derive(dd: AircraftDef): AircraftSpec {
   const row = DERIVED[dd.id];
   if (row) {
     unpackDerived(s, row);
+    // İrtifa eğrileri tabloda yok (paketi 60 KB büyütüyordu): o uçağın eğrisine ilk bakılınca hesaplanır (~1 ms)
+    let curve: AircraftSpec['perf'] | undefined;
+    Object.defineProperty(s, 'perf', { enumerable: true, configurable: true, get: () => (curve ??= perfCurve(s, m, st)) });
     return s;
   }
   // Cd0: bilinen azami hızda itki = sürükleme
@@ -2477,11 +2491,7 @@ function derive(dd: AircraftDef): AircraftSpec {
       s.cd0 = clamp(s.cd0 * dm.pow(peak / v, k), 0.007, 0.09);
     }
   }
-  for (let h = 0; h <= 16000; h += 500) {
-    s.perf.alt.push(h);
-    s.perf.vmax.push(levelSpeed(s, h, m, st));
-    s.perf.climb.push(Math.max(0, climbRateAt(s, h, m, st)));
-  }
+  s.perf = perfCurve(s, m, st);
   let best = 0;
   for (let i = 0; i < s.perf.alt.length; i++) {
     if (s.perf.vmax[i] > best) {
@@ -2543,6 +2553,16 @@ export { derive as deriveSpec };
 export type { AircraftDef };
 
 export const SPEC_LIST: readonly AircraftSpec[] = LIST;
+
+/** İrtifa eğrilerini oyun açıldıktan sonra tek tek hazırla: ilk dalaşta ya da planlamada beklenmesin (perfCurve). */
+export function readyCurves(): void {
+  const list = [...LIST];
+  const next = (): void => {
+    void list.pop()?.perf;
+    if (list.length) setTimeout(next, 50);
+  };
+  setTimeout(next, 2500);
+}
 export const SPECS: Record<string, AircraftSpec> = Object.fromEntries(LIST.map((s) => [s.id, s]));
 
 export const ROLE_NAMES: Record<Role, string> = {
