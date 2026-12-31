@@ -1058,6 +1058,8 @@ bedLoop('amb_sea', 426074, 32, 62, 20, { hp: 40, kbps: 96 }); // uzak dalgalar (
 bedLoop('amb_winter', 117513, 181.5, 211.5, 16, { hp: 80, kbps: 96 }); // kış: ıslıklı soğuk rüzgâr
 bedLoop('amb_desert', 156414, 65.5, 95.5, 16, { hp: 60, kbps: 96 }); // çöl: kuru rüzgâr, kaya ve dikenlerde (Atacama)
 bedLoop('amb_rumble', 258204, 9.7, 47.9, 20, { hp: 30, lp: 700, kbps: 80 }); // uzak topçu (arşiv kaydı; mermi ıslığı alçak geçişle kesildi)
+bedLoop('amb_rain', 512334, 12, 112, 20, { hp: 110, kbps: 96 }); // ince yağmur: yaprakta ve toprakta tıpırtı (render/rain.ts)
+bedLoop('amb_rain_metal', 322579, 4, 37, 16, { hp: 140, kbps: 96 }); // sacda damlalar: uçağa, hangara, topa yakınken
 
 // ---------------------------------------------------------------- Noel Baba'nın kızağı (yalnız noel-ucak dalı; audio/sleigh.ts)
 {

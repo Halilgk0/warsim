@@ -3,14 +3,16 @@
 //   kıyıda dalga (kulağın çevresindeki su payına göre).
 // - Yüksekte (izlenen uçak irtifada ya da kamera yüksekte): irtifa rüzgârı.
 // - Uzaktan bakarken savaş sürüyorsa: uzak top gürlemesi (son patlama ve flak sayısına göre).
+// - Yağarken (2026-12-31, render/rain.ts): damlaların çarptığı yere yakınlığa göre. Kamera uzaklaştıkça ve bulutun üstünde susar;
+//   uçağın, hangarın, topun yanında sacda tıpırtı eklenir. Yağmurda kuş ve cırcır böceği susar.
 // Döngüler yalnız gerekince yüklenir, bir dakika susan bırakılır (bellek).
 
 import { isWater, groundLevel } from '../sim/terrain';
 import { sound, type SoundId } from './sound';
 import type { Ear } from './hearing';
 
-type Bed = 'amb_wind_high' | 'amb_day' | 'amb_night' | 'amb_sea' | 'amb_winter' | 'amb_desert' | 'amb_rumble';
-const BEDS: Bed[] = ['amb_wind_high', 'amb_day', 'amb_night', 'amb_sea', 'amb_winter', 'amb_desert', 'amb_rumble'];
+type Bed = 'amb_wind_high' | 'amb_day' | 'amb_night' | 'amb_sea' | 'amb_winter' | 'amb_desert' | 'amb_rumble' | 'amb_rain' | 'amb_rain_metal';
+const BEDS: Bed[] = ['amb_wind_high', 'amb_day', 'amb_night', 'amb_sea', 'amb_winter', 'amb_desert', 'amb_rumble', 'amb_rain', 'amb_rain_metal'];
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -29,6 +31,9 @@ export interface AmbienceEnv {
   sunElev: number;
   winter: boolean;
   desert: boolean;
+  /** Kulağa gelen yağmur (0..1): yerde ve bitkide, sacda (gameRenderer.ts rainHeard). */
+  rain: number;
+  metal: number;
 }
 
 export class AmbienceBeds {
@@ -73,13 +78,16 @@ export class AmbienceBeds {
     // Yükseklik: izlenen uçağın yerden yüksekliği, yoksa kameranın
     const agl = listenerAlt ?? ear.camPos.y - groundLevel(ear.camPos.x, ear.camPos.z);
     const high = smooth(1200, 3500, agl);
+    const wet = Math.min(1, env.rain * 1.6);
     const target: Record<Bed, number> = {
       amb_wind_high: 0.32 * high * (listenerAlt !== null ? 1 : 0.6) * (1 - smooth(20000, 40000, cd)),
-      amb_day: !env.winter && !env.desert ? 0.3 * ground * day * (1 - high) * (1 - this.water) : 0,
-      amb_night: !env.winter ? 0.3 * ground * (1 - day) * (1 - high) * (1 - this.water) : 0,
+      amb_day: !env.winter && !env.desert ? 0.3 * ground * day * (1 - high) * (1 - this.water) * (1 - 0.85 * wet) : 0,
+      amb_night: !env.winter ? 0.3 * ground * (1 - day) * (1 - high) * (1 - this.water) * (1 - 0.95 * wet) : 0,
       amb_winter: env.winter ? 0.32 * ground * (1 - high) : 0,
       amb_desert: env.desert && !env.winter ? 0.3 * ground * (1 - high) * (0.5 + 0.5 * day) : 0,
       amb_sea: 0.38 * ground * this.water * (1 - high),
+      amb_rain: 0.62 * env.rain,
+      amb_rain_metal: 0.5 * env.metal,
       amb_rumble: 0.34 * Math.min(1, this.activity / 6) * smooth(2500, 8000, cd) * (1 - smooth(40000, 90000, cd)),
     };
     for (const b of BEDS) {

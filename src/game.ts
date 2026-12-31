@@ -3076,6 +3076,7 @@ export class Game {
       const playing = this.mode === 'play' && !this.pause.isOpen && this.timeScale > 0 && !this.ads.isOpen;
       const listener = rig.following && this.followId !== null ? this.world.aircraftById(this.followId) ?? null : null;
       if (draw) {
+        this.battle.setRain(this.renderer.rainHeard.rain, this.renderer.rainHeard.metal);
         this.battle.frame(this.world, this.renderer.camera, rig.distance, playing, scale, listener, (ac) => this.renderer.isVisible(ac),
           { focus: rig.target, clockShift: this.renderer.clockShift });
       }

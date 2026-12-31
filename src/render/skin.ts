@@ -1001,10 +1001,10 @@ const WET_SKIN = /* glsl */ `
     #endif
     wtF = wetK.x * open * mix( 1.0, 0.35, smoothstep( 0.2, 0.9, dot( skN, vWtG.xyz ) ) );
     vec2 wo = wtBody( skP, skN, vWtG, wtF, length( abs( wtDx ) + abs( wtDy ) ), wtGr );
-    wtGr *= mix( 0.5, 0.35, skMetal );
-    diffuseColor.rgb *= 1.0 - ( mix( 0.2, 0.05, skMetal ) * smoothstep( 0.2, 0.7, skRough ) + 0.04 ) * wtF - 0.12 * wo.x;
-    skRough = mix( skRough, mix( 0.24, max( 0.3, skRough * 0.8 ), skMetal ), 0.75 * wtF );
-    skRough = mix( skRough, 0.12, wo.x * 0.6 );
+    wtGr *= mix( 0.9, 0.7, skMetal );
+    diffuseColor.rgb *= 1.0 - ( mix( 0.24, 0.1, skMetal ) * smoothstep( 0.2, 0.7, skRough ) + 0.04 ) * wtF - mix( 0.26, 0.2, skMetal ) * wo.x;
+    skRough = mix( skRough, mix( 0.22, max( 0.24, skRough * 0.66 ), skMetal ), 0.8 * wtF );
+    skRough = mix( skRough, 0.1, wo.x * 0.7 );
     // Çarpan damlanın sıçrattığı ince su: bir an beyazlar
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55 ), wo.y * 0.45 );
     skMetal *= 1.0 - wo.y * 0.4;
@@ -1075,6 +1075,9 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
         .replace('#include <common>', '#include <common>\nvarying vec4 vWtG;')
         .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${wetPars()}`)
         .replace('/* sk:renk */', `${WET_SKIN}\n/* sk:renk */`)
+        // Altındaki beton ıslak ve koyu: karnına vuran yansıma da
+        .replace('alb = mix( alb, vec3( 0.3, 0.295, 0.28 ),', 'alb = mix( alb, vec3( 0.3, 0.295, 0.28 ) * ( 1.0 - 0.5 * wetK.x ),')
+        .replace('g = mix( g, vec3( dot( g, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 );', 'g = mix( g, vec3( dot( g, vec3( 0.3, 0.59, 0.11 ) ) ), 0.3 + 0.45 * wetK.x ) * ( 1.0 - 0.22 * wetK.x );')
         .replace('#include <lights_phong_fragment>', 'if ( wtF > 0.0 ) normal = wtBend( normal, wtGr, wtDx, wtDy, faceDirection );\n#include <lights_phong_fragment>');
     }
   };

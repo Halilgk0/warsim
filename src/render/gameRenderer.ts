@@ -735,6 +735,7 @@ export class GameRenderer {
     if (this.wetWait < 8 || this.snowQNext !== this.snowQ) return;
     this.wetWait = 0;
     this.wetWarm = ahead;
+    this.rainMap.warm();
     const sun = this.atmosphere.sun;
     const was = sun.castShadow;
     for (const on of this.shadows.ready ? [false, true] : [false]) {
@@ -1083,7 +1084,7 @@ export class GameRenderer {
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (this.wx > 0 || this.rain.shown || this.wetWant) this.pour(realDt);
-    else this.wetNow.x = 0;
+    else this.wetNow.x = this.rainHeard.rain = this.rainHeard.metal = 0;
     if (!draw) return;
     this.unsettled = moved(this.drawnFrom, this.camera.matrixWorld, this.rig.distance) || this.uploading || this.viewsLeft > 0 || this.decor.busy || this.farms.busy
       || this.terrain.bake.painted !== this.paintSeen;
@@ -1172,6 +1173,34 @@ export class GameRenderer {
     this.weather.bring(x ?? s!.pos.x, z ?? s!.pos.z, w.time, want);
   }
 
+  /** Yağmurun duyulan payları (0..1): x yerde ve bitkide, y sacda (uçak, top, hangar). Çarptığı yer uzaklaştıkça azalır (audio/ambience.ts). */
+  readonly rainHeard = { rain: 0, metal: 0 };
+
+  private hearRain(rain: number): void {
+    const { rig, weather } = this;
+    const h = this.rainHeard;
+    const e = this.camera.position;
+    const agl = Math.max(0, e.y - groundLevel(e.x, e.z));
+    const near = (d: number) => Math.min(1, Math.max(0, 1.3 / (1 + d / 90) - 0.13));
+    // İzlenen uçakta damla uçağa çarpar; yer ayrıca kameranın altında
+    const fall = weather.here.rain;
+    const ground = near(rig.following ? agl * 1.2 : Math.min(rig.distance, agl * 1.4));
+    h.rain = Math.max(fall, rig.following ? 0 : rain) * ground;
+    let sheet = rig.following ? 1 : 0;
+    if (!sheet && rain > 0 && rig.distance < 900) {
+      const t = rig.target;
+      for (const v of this.views.values()) {
+        if (v.ac.onGround && v.root.visible) sheet = Math.max(sheet, 1 - smoothstep(12, 60, Math.hypot(v.root.position.x - t.x, v.root.position.z - t.z)));
+      }
+      for (const s of this.world?.structures ?? []) {
+        const d = Math.hypot(s.pos.x - t.x, s.pos.z - t.z);
+        // Üste apron ve hangarlar pistin yanındadır: park eden uçaklar, sac çatılar
+        if (d < 700) sheet = Math.max(sheet, s.kind === 'airbase' ? 0.75 * (1 - smoothstep(350, 650, d)) : s.kind === 'aa' || s.kind === 'radar' || s.kind === 'factory' ? 1 - smoothstep(20, 90, d) : 0);
+      }
+    }
+    h.metal = Math.max(fall, rig.following ? 0 : rain) * sheet * near(rig.distance * 1.3);
+  }
+
   /** Yağmur: damlaların çarpacağı yüzeylerin haritası, yağan ve sıçrayan damlalar, saçaktan akan su. */
   private pour(realDt: number): void {
     const { rig, weather } = this;
@@ -1180,9 +1209,11 @@ export class GameRenderer {
     const low = t.y - gy < 25;
     const rain = this.wx ? weather.rainAt(t.x, t.z) : 0;
     const wet = this.wx ? weather.wetAt(t.x, t.z) : 0;
+    this.hearRain(rain);
     // Yalnız yere bakarken ve yakındayken; ıslaklık sürerken saçaklar damlar
     const on = this.wx >= 2 && low && rig.distance < 220 && wet > 0.2;
     _rainAt.set(t.x, gy, t.z);
+    this.rainMap.setLevel(this.wx);
     this.rainMap.update(on, _rainAt, rig.distance, this.camera, realDt, this.rainMoving, (at, r) => {
       const out: THREE.Object3D[] = [];
       this.rainMoving = false;

@@ -1831,5 +1831,19 @@
    458398,
    675635
   ]
+ },
+ "amb_rain": {
+  "len": 20,
+  "loop": true,
+  "src": [
+   512334
+  ]
+ },
+ "amb_rain_metal": {
+  "len": 16,
+  "loop": true,
+  "src": [
+   322579
+  ]
  }
 }

@@ -39,6 +39,7 @@ export const wetKey = (): string => (wetLevel() ? `~w${wetLevel()}` : '');
 export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   uniform vec4 wetK;
   ${lv >= 2 ? RAIN_MAP_PARS : ''}
+  ${lv >= 3 ? 'uniform sampler2D rmShade;' : ''}
   float wtHash( vec2 p ) {
     vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
     q += dot( q, q.yzx + 33.33 );
@@ -49,39 +50,82 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
     q += dot( q, q.yzx + 33.33 );
     return fract( ( q.xx + q.yz ) * q.zy );
   }
+  float wtNoise( vec2 p ) {
+    vec2 i = floor( p );
+    vec2 f = p - i;
+    f = f * f * ( 3.0 - 2.0 * f );
+    return mix( mix( wtHash( i ), wtHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wtHash( i + vec2( 0.0, 1.0 ) ), wtHash( i + 1.0 ), f.x ), f.y );
+  }
   float wtFres( float c ) {
     float f = 1.0 - clamp( c, 0.0, 1.0 );
     float g = f * f;
     return 0.02 + 0.98 * g * g * f;
   }
-  /** Üstü kapalı mı: p kameraya göre konum; yukarıdaki yüzey lo..hi metreden yüksekteyse kuru (1). */
-  float wtCover( vec3 p, float lo, float hi ) {
-    ${lv >= 2 ? /* glsl */ `
-    vec2 uv = ( p.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
-    if ( wetK.w <= 0.0 || any( lessThan( uv, vec2( 0.004 ) ) ) || any( greaterThan( uv, vec2( 0.996 ) ) ) ) return 0.0;
+  ${lv >= 2 ? /* glsl */ `
+  float wtRoof( vec2 p, float y, float lo, float hi ) {
+    vec2 uv = ( p - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
+    if ( any( lessThan( uv, vec2( 0.004 ) ) ) || any( greaterThan( uv, vec2( 0.996 ) ) ) ) return 0.0;
     vec2 q = uv * ( rmDim.w / rmDim.z ) - 0.5;
     vec2 f = fract( q );
     ivec2 a = ivec2( floor( q ) );
     vec4 d = vec4( texelFetch( rmTex, a, 0 ).r, texelFetch( rmTex, a + ivec2( 1, 0 ), 0 ).r, texelFetch( rmTex, a + ivec2( 0, 1 ), 0 ).r,
       texelFetch( rmTex, a + ivec2( 1, 1 ), 0 ).r );
-    vec4 c = smoothstep( vec4( lo ), vec4( hi ), rmAt.w - d * rmDim.x - p.y );
-    return mix( mix( c.x, c.y, f.x ), mix( c.z, c.w, f.x ), f.y ) * wetK.w;` : 'return 0.0;'}
+    vec4 c = smoothstep( vec4( lo ), vec4( hi ), rmAt.w - d * rmDim.x - y );
+    return mix( mix( c.x, c.y, f.x ), mix( c.z, c.w, f.x ), f.y );
+  }` : ''}
+  /**
+   * Üstü kapalı mı: p kameraya göre konum; yukarıdaki yüzey lo..hi metreden yüksekteyse kuru (1). Yağmur rüzgârla yatık gelir: örtü
+   * yukarıda değil, yağmurun geldiği yönde aranır. Alçak örtünün (kanat) altına serpinti ve sıçrayan su girer: hiç bütünüyle kurumaz,
+   * kenarı da düz çizgi değildir. Hangarın içi kuru.
+   */
+  float wtCover( vec3 p, float lo, float hi ) {
+    ${lv >= 2 ? /* glsl */ `
+    if ( wetK.w <= 0.0 ) return 0.0;
+    const vec2 UP = vec2( - 0.43, 0.14 );
+    float h = rmTop( p.xz + UP * 3.0 ).x - p.y;
+    h = h > lo ? min( h, 18.0 ) : 3.0;
+    vec2 g = ( p.xz + cameraPosition.xz ) * 1.1;
+    vec2 q = p.xz + UP * h + ( vec2( wtNoise( g ), wtNoise( g + 37.0 ) ) - 0.5 ) * ( 0.35 + 0.16 * h );
+    float c = ${lv >= 3 ? '0.5 * ( wtRoof( q + UP * h * 0.16, p.y, lo, hi ) + wtRoof( q - UP * h * 0.16, p.y, lo, hi ) )' : 'wtRoof( q, p.y, lo, hi )'};
+    return c * mix( 0.68, 1.0, smoothstep( 6.0, 10.0, h ) ) * wetK.w;` : 'return 0.0;'}
+  }
+  /** Zemin noktasının gördüğü gök (x, 1 açık) ve yağmurdan korunan payı (y). */
+  vec2 wtGround( vec3 p ) {
+    ${lv >= 3 ? /* glsl */ `
+    vec2 g = ( p.xz + cameraPosition.xz ) * 1.1;
+    vec2 q = p.xz + ( vec2( wtNoise( g ), wtNoise( g + 37.0 ) ) - 0.5 ) * 0.7;
+    vec4 uv = ( vec4( p.xz, q ) - rmAt.xyxy ) * vec2( rmAt.z, - rmAt.z ).xyxy + 0.5;
+    if ( wetK.w <= 0.0 || any( lessThan( uv, vec4( 0.004 ) ) ) || any( greaterThan( uv, vec4( 0.996 ) ) ) ) return vec2( 1.0, 0.0 );
+    return vec2( mix( 1.0, textureLod( rmShade, uv.xy, 0.0 ).r, wetK.w * wetK.x ), textureLod( rmShade, uv.zw, 0.0 ).g * wetK.w );` : 'return vec2( 1.0, wtCover( p, 0.4, 0.85 ) );'}
   }
   ${lv >= 3 ? /* glsl */ `
-  /** Birikintiden yansıyan ışın bir uçağa ya da yapıya çarpıyor mu (yağmur haritasının yüksekliğinde yürür): 0 gök, 1 gövde. */
-  float wtHit( vec3 p, vec3 r ) {
-    if ( wetK.w <= 0.0 ) return 0.0;
+  /**
+   * Birikintiden yansıyan ışın bir uçağa ya da yapıya çarpıyor mu: yağmur haritasında nesnenin alt ve üst yüzeyi arasından geçerse.
+   * Dönüş: x yansımanın payı (0 gök), y gövdenin açıklığı (altı koyu, üstü açık). Işının iki adım arasındaki yüksekliği de sayılır:
+   * ince kanat arada kaçmaz.
+   */
+  vec2 wtHit( vec3 p, vec3 r ) {
+    if ( wetK.w <= 0.0 ) return vec2( 0.0 );
     float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-    float s = 0.4;
-    float t = s * ( 0.4 + 0.6 * j );
-    for ( int i = 0; i < 11; i ++ ) {
+    float s = 0.3;
+    float t = s * ( 0.25 + 0.75 * j );
+    float y0 = p.y;
+    for ( int i = 0; i < 14; i ++ ) {
       vec3 q = p + r * t;
-      vec2 top = rmTop( q.xz );
-      if ( top.y > 0.75 && q.y < top.x - 0.12 ) return wetK.w * ( 1.0 - smoothstep( 22.0, 42.0, t ) );
-      s *= 1.36;
+      vec2 uv = ( q.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
+      if ( any( lessThan( uv, vec2( 0.003 ) ) ) || any( greaterThan( uv, vec2( 0.997 ) ) ) ) break;
+      vec4 k = textureLod( rmKind, uv, 0.0 );
+      if ( k.g > 0.0 ) {
+        float top = rmAt.w - textureLod( rmTex, uv, 0.0 ).r * rmDim.x;
+        float low = rmAt.w - k.g * rmDim.x - 0.06;
+        if ( y0 < top && q.y > low )
+          return vec2( wetK.w * ( 1.0 - smoothstep( 24.0, 46.0, t ) ), k.b * mix( 0.3, 0.75, clamp( ( q.y - low ) / max( top - low, 0.4 ), 0.0, 1.0 ) ) + 0.02 );
+      }
+      y0 = q.y;
+      s *= 1.3;
       t += s;
     }
-    return 0.0;
+    return vec2( 0.0 );
   }
   /** Suya düşen damlaların halkaları: yüzey eğimi (p metre). */
   vec2 wtRipple( vec2 p ) {
@@ -134,8 +178,10 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
     float s = fract( ( p.y - sp * ( 0.55 + 0.9 * h.x ) * wetK.z ) / L + h.x * 7.0 );
     float head = smoothstep( 0.84, 0.92, s ) * ( 1.0 - smoothstep( 0.95, 1.0, s ) );
     float tail = s * s * ( 1.0 - smoothstep( 0.88, 0.96, s ) );
-    float w = mix( 0.085, 0.17, head );
-    float a = exp( - dx * dx / ( w * w ) ) * max( head, tail * 0.6 );
+    // Pikselden ince şerit genişler ve solar: uzakta kıpırdamasın
+    float w0 = mix( 0.08, 0.16, head );
+    float w = max( w0, 0.8 * foot / lane );
+    float a = exp( - dx * dx / ( w * w ) ) * max( head, tail * 0.65 ) * w0 / w;
     a *= ( 1.0 - smoothstep( lane * 0.3, lane * 0.8, foot ) ) * smoothstep( 0.05, 0.5, wetK.y * 0.7 + wetK.x * 0.3 );
     return vec3( - 1.5 * dx / w * a, ( tail - head ) * a * 0.35, a );
   }
@@ -153,7 +199,7 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
     bool ax = fly ? an.x < an.y : an.x < an.z;
     float down = dot( n, g.xyz );
     float k = fly ? 0.85 * ( 1.0 - smoothstep( 0.75, 0.98, an.z ) ) : smoothstep( 0.45, 0.8, sqrt( max( 1.0 - down * down, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.35, 0.75, down ) );
-    vec3 r = wtRun( vec2( fly ? ( ax ? p.x : p.y ) : ( ax ? p.x : p.z ), fly ? - p.z : - p.y ), fly ? 0.11 : 0.13, fly ? 4.5 : 0.42, fly ? 2.6 : 0.8, foot ) * ( k * w );
+    vec3 r = wtRun( vec2( fly ? ( ax ? p.x : p.y ) : ( ax ? p.x : p.z ), fly ? - p.z : - p.y ), fly ? 0.14 : 0.18, fly ? 4.5 : 0.38, fly ? 2.6 : 0.95, foot ) * ( k * w );
     vec3 la = fly ? ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) : ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
     gr = la * r.x + ( fly ? vec3( 0.0, 0.0, - 1.0 ) : vec3( 0.0, - 1.0, 0.0 ) ) * r.y;
     o.x = r.z;` : ''}
@@ -216,12 +262,14 @@ export const archWet = (lv = wetLevel()): string => /* glsl */ `
       vec3 rp = vAPw - cameraPosition;
       wtN = wn;
       if ( wn.y > 0.45 ) {
-        float w = wetK.x * ( 1.0 - wtCover( rp, 0.4, 0.85 ) );
         // Yerdeki levha (pist, apron, yol ve üstündeki boyalar): su tutar. x ıslakken renk çarpanı, y su tabakası, z birikinti payı
         bool low = vAP.y < 1.8 && vPS.y < 1.6;
+        vec2 sh = low ? wtGround( rp ) : vec2( 1.0, wtCover( rp, 0.4, 0.85 ) );
+        wtV = sh.x;
+        float w = wetK.x * ( 1.0 - sh.y );
         vec3 k = s >= 13 && s <= 15 || s == 5 ? vec3( 0.56, 0.42, 1.0 )
           : s == 9 || s == 10 ? vec3( 0.7, 0.45, 0.8 )
-          : s == 12 ? vec3( 0.76, 0.0, 0.0 )
+          : s == 12 ? vec3( 0.64, 0.0, 0.0 )
           : s == 20 ? vec3( 0.62, 0.15, 1.0 )
           : s == 24 ? vec3( 0.7, 0.35, 0.45 )
           : s == 8 ? vec3( 0.66, 0.4, 0.0 )
@@ -231,7 +279,8 @@ export const archWet = (lv = wetLevel()): string => /* glsl */ `
         vec2 pl2 = wtPool( vAP.xz, w, k.z * smoothstep( 0.975, 0.995, wn.y ), wtFoot );
         float dk = mix( 1.0, k.x, pl2.x ) * ( 1.0 - 0.28 * pl2.y );
         float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
-        c = max( mix( vec3( lum ), c, 1.0 + 0.18 * pl2.x ), vec3( 0.0 ) ) * dk;
+        // Islak beton ve toprağın rengi biraz doyar; ot kapalı havada solgunlaşır
+        c = max( mix( vec3( lum ), c, 1.0 + ( s == 12 ? - 0.2 : 0.15 ) * pl2.x ), vec3( 0.0 ) ) * dk;
         wtA = vec2( k.y * pl2.x, pl2.y );
         ${lv >= 3 ? /* glsl */ `
         float near = 1.0 - smoothstep( 0.03, 0.12, wtFoot );
@@ -240,6 +289,11 @@ export const archWet = (lv = wetLevel()): string => /* glsl */ `
           vec2 rough = vec2( aNoise( vAP * 7.0 ), aNoise( vAP * 7.0 + 19.0 ) ) - 0.5;
           wtS = ( rough * 0.16 * ( 1.0 - pl2.y ) + wtRipple( vAP.xz ) * ( 0.05 + 0.2 * pl2.y ) * ( 1.0 - smoothstep( 0.02, 0.06, wtFoot ) ) ) * near;
         }` : ''}
+      } else if ( vAP.y - vPL.y < 0.7 && ( vPS.y < 0.32 && vAP.y - vPL.y + vPS.y < 0.75
+        || vAP.y - vPL.y + vPS.y < 1.35 && max( vPS.x, vPS.z ) > 3.0 && ( vPS.y < 0.5 || min( vPS.x, vPS.z ) > 1.0 ) ) ) {
+        // Yerdeki levhanın (pist, apron) kenarı: ıslak toprak banket; dik ve gölgede kalınca açık yansımanın yanında kara şerit gibi duruyordu
+        c = mix( c, vec3( 0.1, 0.105, 0.062 ), 0.85 * wetK.x );
+        aBump += vec3( 0.0, 1.8 * wetK.x, 0.0 );
       } else {
         // Rüzgâra bakan duvar daha çok ıslanır; saçağın altı kuru
         float w = wetK.x * ( 1.0 - wtCover( rp + wn * 0.6, 0.5, 1.2 ) ) * clamp( 0.72 - 0.35 * dot( wn, vec3( 0.949, 0.0, 0.316 ) ), 0.0, 1.0 );
@@ -266,6 +320,7 @@ export const ARCH_WET_VARS = /* glsl */ `
   vec2 wtS = vec2( 0.0 );
   vec3 wtN = vec3( 0.0, 1.0, 0.0 );
   float wtR = 0.0;
+  float wtV = 1.0;
   float wtFoot = max( length( fwidth( vAP ) ) * 0.7, 1e-4 );
 `;
 
@@ -281,7 +336,10 @@ export const wetLook = (P: string, N: string, A: string, lv = wetLevel()): strin
     float wF = wtFres( - dot( wV, wNn ) ) * mix( ${A}.x, 1.0, ${A}.y );
     vec3 wUp = atmoSky( vec3( 0.0, 1.0, 0.0 ) );
     vec3 wSky = mix( wUp * 0.16, ${lv >= 2 ? 'atmoSky( normalize( vec3( wRr.x, abs( wRr.y ) + 0.02, wRr.z ) ) )' : 'wUp'}, smoothstep( - 0.12, 0.08, wRr.y ) );
-    ${lv >= 3 ? `if ( ${A}.x + ${A}.y > 0.0 && wNn.y > 0.7 ) wSky = mix( wSky, wUp * 0.13, wtHit( ${P} + vec3( 0.0, 0.06, 0.0 ), wRr ) * mix( 0.75, 1.0, ${A}.y ) );` : ''}
+    ${lv >= 3 ? `if ( wF > 0.012 && wNn.y > 0.7 ) {
+      vec2 wH = wtHit( ${P} + vec3( 0.0, 0.03, 0.0 ), wRr );
+      wSky = mix( wSky, wUp * wH.y, wH.x * mix( 0.8, 1.0, ${A}.y ) );
+    }` : ''}
     reflectedLight.indirectDiffuse += wSky * wF;
   }
 `;
@@ -300,12 +358,14 @@ export const wetSun = (P: string, N: string, A: string): string => /* glsl */ `
   #endif
 `;
 
-/** Zemin (groundMaterial.ts LAND'in sonunda): ıslak ot biraz koyu ve doygun, çıplak toprak ve sürülmüş tarla belirgin koyu. */
+/** Zemin (groundMaterial.ts LAND'in sonunda): ıslak ot koyulaşır ve solar, çıplak toprak ve sürülmüş tarla belirgin koyu. */
 export const GROUND_WET = /* glsl */ `
+  float wtV = 1.0;
   if ( wetK.x > 0.0 && gW < 0.5 ) {
+    wtV = wtGround( vCloudW - cameraPosition ).x;
     float wl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
     float bare = smoothstep( - 0.01, 0.04, diffuseColor.r - diffuseColor.g );
-    diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + 0.14 * wetK.x ), vec3( 0.0 ) ) * ( 1.0 - wetK.x * mix( 0.14, 0.34, bare ) );
+    diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + wetK.x * mix( - 0.16, 0.1, bare ) ), vec3( 0.0 ) ) * ( 1.0 - wetK.x * mix( 0.24, 0.38, bare ) );
   }
 `;
 
@@ -320,12 +380,15 @@ export const DESERT_WET = /* glsl */ `
 /** Şehir yolu: asfalt koyulaşır, su tekerlek izlerinde ve kenarda birikir. */
 export const ROAD_WET = /* glsl */ `
   vec2 wtA = vec2( 0.0 );
+  float wtV = 1.0;
   float wtFoot = max( length( fwidth( vRW.xz ) ) * 0.7, 1e-4 );
   if ( wetK.x > 0.0 ) {
+    vec2 sh = wtGround( vCloudW - cameraPosition );
+    wtV = sh.x;
     float u = abs( vRoad.x );
     float tar = 1.0 - smoothstep( 3.5, 3.7, u );
     float rut = max( 1.0 - smoothstep( 0.3, 0.9, abs( u - 1.5 ) ), smoothstep( 2.7, 3.4, u ) );
-    vec2 pl = wtPool( vRW.xz, wetK.x * ( 1.0 - wtCover( vCloudW - cameraPosition, 0.8, 1.6 ) ), tar * ( 0.35 + 0.65 * rut ), wtFoot );
+    vec2 pl = wtPool( vRW.xz, wetK.x * ( 1.0 - sh.y ), tar * ( 0.35 + 0.65 * rut ), wtFoot );
     float wl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
     diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + 0.15 * pl.x ), vec3( 0.0 ) ) * mix( 1.0, 0.6, pl.x ) * ( 1.0 - 0.25 * pl.y );
     wtA = vec2( 0.4 * tar * pl.x, pl.y );

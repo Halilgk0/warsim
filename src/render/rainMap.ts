@@ -19,18 +19,27 @@ const GRID = 40;
 const ABOVE = 90;
 const BELOW = 60;
 
+/** Zemin sayılan yapı parçaları (arch.ts SURF; yerdeki levha): altlarında boşluk yok, yansımaya girmez. */
+const PAVED = /* glsl */ `position.y < 2.0 && ( s == 5 || s == 12 || s == 20 || s == 24 || s >= 13 && s <= 15 )`;
+
 const empty = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 empty.needsUpdate = true;
 const emptyKind = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat);
 emptyKind.needsUpdate = true;
+const emptyShade = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+emptyShade.needsUpdate = true;
 
 /**
  * Gölgelendiricilerin okuduğu değerler. rmAt: xy haritanın ortası (kameraya göre x, z), z 1 / kenar, w üst yükseklik (kameraya göre).
  * rmDim: x yükseklik aralığı (m), y harita açık mı, z bir hücre (m), w kenar (m).
+ * rmKind: R tür; Yüksek'te G nesnenin en alt yüzeyinin derinliği (0: nesne yok, yalnız zemin), B gövdenin açıklığı (yansıma, wet.ts),
+ * A zeminin (arazi ve levhalar) 1 − derinliği.
+ * rmShade (Yüksek): R zeminin gördüğü gök (1 açık; uçağın altında azalır), G yağmurdan korunan pay.
  */
 export const rainMapU = {
   rmTex: { value: empty as THREE.Texture },
   rmKind: { value: emptyKind as THREE.Texture },
+  rmShade: { value: emptyShade as THREE.Texture },
   rmAt: { value: new THREE.Vector4(0, 0, 1, 0) },
   rmDim: { value: new THREE.Vector4(1, 0, 1, 1) },
 };
@@ -38,7 +47,7 @@ export const rainMapU = {
 /** rmTop( p ): kameraya göre (x, z) noktasındaki en üst yüzey: x yüksekliği (kameraya göre), y türü (0 toprak, 0,5 su, 1 yapı). */
 export const RAIN_MAP_PARS = /* glsl */ `
   uniform highp sampler2D rmTex;
-  uniform sampler2D rmKind;
+  uniform highp sampler2D rmKind;
   uniform highp vec4 rmAt;
   uniform highp vec4 rmDim;
   vec2 rmTop( vec2 p ) {
@@ -48,14 +57,99 @@ export const RAIN_MAP_PARS = /* glsl */ `
   }
 `;
 
+/** Gövdenin ortalama açıklığı (doğrusal): uçağın karnı ya da yanı, dokulu araç ve top koyu; yapı parçası köşe renginden (-1). */
+function toneOf(mat: THREE.Material, geo: THREE.BufferGeometry): number {
+  if (geo.getAttribute('surf')) return -1;
+  if (mat.userData.arch) return 0.08;
+  const sk = mat.userData.skin as { skSides?: THREE.IUniform<THREE.Color> } | undefined;
+  const c = sk?.skSides?.value ?? (mat as THREE.MeshPhongMaterial).color;
+  return c ? Math.min(0.5, Math.max(0.04, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)) : 0.2;
+}
+
 export class RainMap {
   private readonly scene = new THREE.Scene();
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, ABOVE + BELOW);
-  /** Yapı, araç, uçak: beyaz (tür 1). */
-  private readonly solid = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false });
+  /** Yapı, araç, uçak: tür 1. Yalnız R yazılır (saydamlık 0, karıştırma yok): öteki kanallar ikinci geçişin. */
+  private readonly solid = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, blending: THREE.NoBlending });
   private readonly ground: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /**
+   * İkinci geçiş (Yüksek): her noktada nesnenin en alttaki yüzeyi kalır (en derin olan kazanır). Yansıyan ışın kanadın altından
+   * geçebilsin: yalnız üst yüzey bilinince kanat yere kadar dolu bir duvar gibi yansıyordu. tone < 0: açıklık köşe renginden.
+   */
+  private readonly under = new THREE.ShaderMaterial({
+    uniforms: { tone: { value: 0.2 } },
+    vertexShader: /* glsl */ `
+      attribute float surf;
+      attribute vec3 color;
+      uniform float tone;
+      varying vec2 vU;
+      #include <common>
+      void main() {
+        #include <begin_vertex>
+        #include <project_vertex>
+        int s = int( surf );
+        // tone -1: yapı parçası, -2: arazi
+        vU = vec2( tone < - 1.5 || tone < 0.0 && ( ${PAVED} ) ? 1.0 : 0.0, tone < 0.0 ? dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) : tone );
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vU;
+      void main() {
+        gl_FragColor = vU.x > 0.5 ? vec4( 0.0, 0.0, 0.0, 1.0 - gl_FragCoord.z ) : vec4( 0.0, gl_FragCoord.z, vU.y, 0.0 );
+      }`,
+    side: THREE.DoubleSide, depthTest: false, depthWrite: false, fog: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  });
+  /**
+   * Üçüncü geçiş (Yüksek): zeminin her noktası için, üstündeki nesnelerin kapattığı gök payı (altta yumuşak gölge: kapalı havada güneş
+   * gölgesi yok, uçak bu olmadan havada duruyor gibi görünür) ve yatık gelen yağmurdan korunan pay (esintiyle yönü oynar, kenarı yumuşak).
+   */
+  private readonly shade = new THREE.ShaderMaterial({
+    uniforms: { kind: { value: null as THREE.Texture | null }, top: { value: null as THREE.Texture | null }, dim: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform highp sampler2D kind;
+      uniform highp sampler2D top;
+      uniform highp vec2 dim;
+      void main() {
+        // dim: x yükseklik aralığı (m), y haritanın kenarı (m)
+        float base = 1.0 - textureLod( kind, vUv, 0.0 ).a;
+        vec2 m = vec2( 1.0, - 1.0 ) / dim.y;
+        float occ = 0.0;
+        for ( int i = 0; i < 40; i ++ ) {
+          float r = ( float( i ) + 0.5 ) * 0.175;
+          float a = float( i ) * 2.39996;
+          float g = textureLod( kind, vUv + r * vec2( cos( a ), sin( a ) ) * m, 0.0 ).g;
+          if ( g <= 0.0 ) continue;
+          float h = max( ( base - g ) * dim.x, 0.2 );
+          float q = h * h + r * r;
+          occ += 2.0 * r * 0.175 * h * h / ( q * q );
+        }
+        float dry = 0.0;
+        for ( int k = 0; k < 4; k ++ ) {
+          // Yağmurun geldiği yön; esintiyle eğimi ve yönü değişir
+          vec2 up = vec2( - 0.43, 0.14 ) * ( 0.7 + 0.2 * float( k ) ) + vec2( 0.14, 0.43 ) * ( k == 1 ? 0.22 : k == 2 ? - 0.22 : 0.0 );
+          float y0 = 0.15;
+          for ( int i = 0; i < 12; i ++ ) {
+            float y1 = y0 * 1.36 + 0.2;
+            vec2 q = vUv + up * ( y0 + y1 ) * 0.5 * m;
+            float g = textureLod( kind, q, 0.0 ).g;
+            if ( g > 0.0 && ( base - g ) * dim.x < y1 && ( base - textureLod( top, q, 0.0 ).r ) * dim.x > y0 ) {
+              dry += 0.25 * mix( 0.72, 1.0, smoothstep( 6.0, 10.0, y0 ) );
+              break;
+            }
+            y0 = y1;
+          }
+        }
+        gl_FragColor = vec4( 1.0 - min( occ, 1.0 ), dry, 0.0, 1.0 );
+      }`,
+    depthTest: false, depthWrite: false, fog: false,
+  });
+  private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.shade);
   private rt: THREE.WebGLRenderTarget | null = null;
+  private srt: THREE.WebGLRenderTarget | null = null;
   private n = 512;
+  private deep = false;
   private readonly pool: THREE.Mesh[] = [];
   private readonly inst = new WeakMap<THREE.InstancedMesh, THREE.InstancedMesh>();
   /** Haritanın ortası (dünya) ve kenarı. */
@@ -80,16 +174,40 @@ export class RainMap {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(idx);
-    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, blending: THREE.NoBlending }));
     this.ground.frustumCulled = false;
+    this.ground.onBeforeRender = (r, s, c, h, q) => {
+      this.toneNow = -2;
+      this.before(r, s, c, h, q);
+    };
+    this.quad.frustumCulled = false;
     this.cam.up.set(0, 0, -1);
   }
 
-  /** Haritanın boyu (piksel); 0: harita yok (Basit). */
-  setSize(n: number): void {
-    if (n === this.n) return;
+  /** Hava olayları ayarına göre (0 yok, 1 basit: harita yok; 2 orta; 3 yüksek: yansıma için ikinci geçiş). */
+  setLevel(level: number): void {
+    const n = level >= 3 ? 512 : level === 2 ? 320 : 0;
+    const x = this.renderer.extensions;
+    const deep = level >= 3 && (x.has('EXT_color_buffer_float') || x.has('EXT_color_buffer_half_float'));
+    if (n === this.n && deep === this.deep) return;
     this.release();
     this.n = n;
+    this.deep = deep;
+  }
+
+  /** Haritanın gölgelendiricilerini arka planda derle (ilk yağmurda kare takılmasın). */
+  warm(): void {
+    if (!this.n) return;
+    const s = new THREE.Scene();
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    for (const m of this.deep ? [this.solid, this.under] : [this.solid]) s.add(new THREE.Mesh(g, m), new THREE.InstancedMesh(g, m, 1));
+    s.add(new THREE.Mesh(this.ground.geometry, this.ground.material));
+    if (this.deep) s.add(new THREE.Mesh(this.quad.geometry, this.shade));
+    const was = this.renderer.getRenderTarget();
+    this.rt ??= this.target();
+    this.renderer.setRenderTarget(this.rt);
+    this.renderer.compile(s, this.cam);
+    this.renderer.setRenderTarget(was);
   }
 
   /**
@@ -138,6 +256,22 @@ export class RainMap {
     r.shadowMap.needsUpdate = false;
     r.setRenderTarget(rt);
     r.render(this.scene, c);
+    if (this.deep) {
+      const auto = r.autoClear;
+      r.autoClear = false;
+      this.scene.overrideMaterial = this.under;
+      r.render(this.scene, c);
+      this.scene.overrideMaterial = null;
+      const su = this.shade.uniforms;
+      su.kind.value = rt.texture;
+      su.top.value = rt.depthTexture;
+      su.dim.value.set(ABOVE + BELOW, side);
+      this.srt ??= new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: false });
+      r.setRenderTarget(this.srt);
+      r.render(this.quad, c);
+      r.autoClear = auto;
+      rainMapU.rmShade.value = this.srt.texture;
+    }
     r.setRenderTarget(was);
     r.shadowMap.needsUpdate = shadow;
     rainMapU.rmTex.value = rt.depthTexture!;
@@ -159,7 +293,7 @@ export class RainMap {
         p.setXYZ(k, x, groundLevel(at.x + x, at.z + z) - at.y, z);
         // Doğrusal renk: hedef sRGB değil
         const w = isWater(at.x + x, at.z + z) ? 0.5 : 0;
-        c.setXYZ(k, w, w, w);
+        c.setXYZ(k, w, 0, 0);
         k++;
       }
     }
@@ -168,6 +302,21 @@ export class RainMap {
   }
 
   private used = 0;
+
+  /** İkinci geçişte nesnenin açıklığı. */
+  private readonly before = (_r: unknown, _s: unknown, _c: unknown, _g: unknown, m: THREE.Material): void => {
+    if (m !== this.under) return;
+    this.under.uniforms.tone.value = this.toneNow;
+    this.under.uniformsNeedUpdate = true;
+  };
+  private toneNow = 0.2;
+  private toned(m: THREE.Mesh, src: THREE.Mesh, mat: THREE.Material): void {
+    const t = this.deep ? toneOf(mat, src.geometry) : 0;
+    m.onBeforeRender = (r, s, c, g, q) => {
+      this.toneNow = t;
+      this.before(r, s, c, g, q);
+    };
+  }
 
   /** Kökün haritaya düşen opak ağları (cam, alev, halka ve etiket sayılmaz). */
   private collect(root: THREE.Object3D, reach: number): void {
@@ -185,6 +334,7 @@ export class RainMap {
           q = new THREE.InstancedMesh(im.geometry, this.solid, 1);
           q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false;
           q.frustumCulled = false;
+          this.toned(q, im, mat);
           this.inst.set(im, q);
         }
         q.geometry = im.geometry;
@@ -204,6 +354,7 @@ export class RainMap {
         p.frustumCulled = false;
       }
       this.used++;
+      this.toned(p, m, mat);
       p.geometry = m.geometry;
       p.matrixWorld.copy(m.matrixWorld);
       this.scene.children.push(p);
@@ -214,7 +365,7 @@ export class RainMap {
     const depth = new THREE.DepthTexture(this.n, this.n, THREE.UnsignedIntType);
     depth.minFilter = depth.magFilter = THREE.NearestFilter;
     return new THREE.WebGLRenderTarget(this.n, this.n, {
-      format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: depth, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+      ...(this.deep ? { format: THREE.RGBAFormat, type: THREE.HalfFloatType } : { format: THREE.RedFormat, type: THREE.UnsignedByteType }), depthTexture: depth, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
     });
   }
 
@@ -224,6 +375,9 @@ export class RainMap {
     rainMapU.rmDim.value.y = 0;
     rainMapU.rmTex.value = empty;
     rainMapU.rmKind.value = emptyKind;
+    rainMapU.rmShade.value = emptyShade;
+    this.srt?.dispose();
+    this.srt = null;
     if (!this.rt) return;
     this.rt.depthTexture?.dispose();
     this.rt.dispose();

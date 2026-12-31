@@ -130,7 +130,7 @@ function roadMaterial(): THREE.MeshLambertMaterial {
         .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${NOISE3}\n${wetPars('aNoise')}`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 wtNn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${wetSun('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}`)
-        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}`);
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wtV;\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}`);
     }
   };
   wetMark(m);

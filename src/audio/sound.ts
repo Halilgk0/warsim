@@ -40,6 +40,7 @@ const GROUPS = {
   whiz: ['whiz1', 'whiz2', 'whiz3', 'whiz4'], hit_metal: ['hit_metal'],
   amb_wind_high: ['amb_wind_high'], amb_day: ['amb_day'], amb_night: ['amb_night'], amb_sea: ['amb_sea'],
   amb_winter: ['amb_winter'], amb_desert: ['amb_desert'], amb_rumble: ['amb_rumble'],
+  amb_rain: ['amb_rain'], amb_rain_metal: ['amb_rain_metal'],
   // İkinci nesil jetler (2026-12-25): art yakıcının gürlemesi, art yakıcılı geçiş, ses patlaması (uzaktan üç çeşit; yakından geçen
   // jetin patlaması ve peşinden gelen gürlemesi), füzenin ateşlenmesi (üç çeşit), yakından geçişi ve harp başlığı; flare ve chaff atışı
   eng_ab: ['eng_ab'], fly_ab: ['fly_ab1', 'fly_ab2', 'fly_ab3'],
@@ -98,7 +99,7 @@ const BASE_GAIN: Record<SoundId, number> = {
   eng_jcf_lo: 1, eng_jcf_hi: 1, eng_jax0_lo: 1, eng_jax0_hi: 1, eng_jax_lo: 1, eng_jax_hi: 1, eng_jab_lo: 1, eng_jab_hi: 1, eng_bomber4: 1, airflow: 0.8,
   whiz: 0.55, hit_metal: 0.5,
   eng_ab: 1, fly_ab: 0.95, boom: 1.25, boom_near: 1, missile: 1, missile_by: 0.6, expl_burst: 0.85, flare: 0.6, chaff: 0.6,
-  amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9,
+  amb_wind_high: 0.8, amb_day: 0.7, amb_night: 0.7, amb_sea: 0.75, amb_winter: 0.8, amb_desert: 0.75, amb_rumble: 0.9, amb_rain: 0.9, amb_rain_metal: 0.9,
   hoof: 0.9, sleigh_bell: 1.25, sleigh_jingle: 1.25, hohoho: 1.6, hohoho_mc: 1.6,
 };
 

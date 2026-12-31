@@ -114,7 +114,12 @@ export class BattleSound {
   /** Yeni kayıtların son duyulduğu an. */
   private readonly used = new Map<SoundId, number>();
   private lastSweep = 0;
-  private readonly env: AmbienceEnv = { sunElev: 30, winter: false, desert: false };
+  private readonly env: AmbienceEnv = { sunElev: 30, winter: false, desert: false, rain: 0, metal: 0 };
+  /** Yağmurun kulağa gelen payları (gameRenderer.ts rainHeard; game.ts verir). */
+  setRain(rain: number, metal: number): void {
+    this.env.rain = rain;
+    this.env.metal = metal;
+  }
   private envAt = -1e9;
 
   /** Dünya değişti (yeni oyun, kayıt yükleme, ana menü) ya da oyun durdu: bütün sürekli sesler susar. */

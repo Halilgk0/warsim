@@ -240,6 +240,7 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
       `)
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         reflectedLight.directDiffuse *= gX.b;
+        ${wet ? 'reflectedLight.indirectDiffuse *= wtV;' : ''}
         if ( gSnow > 0.0 ) snowLight( reflectedLight, gSnow, snowGlint( vCloudW, gNw, gFoot ) );`)
       .replace('#include <opaque_fragment>', `${water}\n#include <opaque_fragment>`);
   };
