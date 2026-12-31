@@ -31,6 +31,7 @@ import { SPECS } from './sim/aircraft/specs';
 import { fmtMoney } from './sim/economy';
 import { groundLevel, mapKey, terrainMap } from './sim/terrain';
 import { loadMapParallel, mapBusy, mapSettled } from './render/mapLoad';
+import { pixelsReady } from './render/pixelLoad';
 import { mapById } from './sim/maps';
 import { setupCampaign, type MaintGift, type SandboxSetup } from './sim/campaign';
 import { forceSeason, xmasSeason } from './ui/xmas';
@@ -506,6 +507,7 @@ export class Game {
    * açarsa yükleme ekranı açılır, menünün sahnesi hazırlanmadan onunkine geçilir.
    */
   async start(): Promise<void> {
+    await pixelsReady();
     // Harita bu arada menüden değişebilir: yarım haritayla kurulmasın
     do {
       await mapSettled();

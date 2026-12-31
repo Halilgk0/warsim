@@ -11,7 +11,7 @@
 // okunur, ızgaranın köşeli izi kalmaz. Gürültü ve kabartma küçük, tekrarlı iki dokudan (telefonda hesaplamaktan ucuz).
 
 import * as THREE from 'three';
-import { mulberry32, smoothstep } from '../core/math';
+import { smoothstep } from '../core/math';
 import { MAP_HALF, MAP_SIZE } from '../sim/mapData';
 import { TERRAIN_CELL, TERRAIN_N, TERRAIN_W, heights, terrainMap } from '../sim/terrain';
 import type { GroundBake, GroundPainter } from './groundBake';
@@ -19,6 +19,7 @@ import { CROWN_CELL, HEDGE_MAX, LONE_CELL, ORCHARD_CELL, ORCHARD_MIN, PINE_GLSL,
 import { groundU } from './groundTex';
 import { clearFactorIn, clearingsIn, clearingsVersion, fieldGrid, forestGrid, woodCircles } from './landcover';
 import type { Circle } from './landcoverGen';
+import { pixelTexture } from './pixelLoad';
 
 /** Hava üslerinin tel örgü dikdörtgeni (gameRenderer.updateClearings): tarla ve orman üssün dibine kadar gelir. */
 export const baseRects: { x: number; z: number; hw: number; hl: number; h: number }[] = [];
@@ -809,82 +810,6 @@ function noiseTexture(): THREE.DataTexture {
 }
 
 /**
- * Kabartma dokusu (256², kenarları birbirine oturur): sivri sırtlı, aşınmış yamaç. rg eğim, b yükseklik. Kaya, orman tepesi ve
- * çayırın engebesi bunu üç ölçekte okur.
- */
-function reliefTexture(): THREE.DataTexture {
-  const S = 256;
-  const rng = mulberry32(7723);
-  const lat = (k: number) => Float32Array.from({ length: k * k }, () => rng());
-  const at = (l: Float32Array, k: number, x: number, y: number): number => {
-    const fx = ((x / S) * k + k * 4) % k;
-    const fy = ((y / S) * k + k * 4) % k;
-    const ix = Math.floor(fx);
-    const iy = Math.floor(fy);
-    let tx = fx - ix;
-    let ty = fy - iy;
-    tx = tx * tx * tx * (tx * (tx * 6 - 15) + 10);
-    ty = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
-    const jx = (ix + 1) % k;
-    const jy = (iy + 1) % k;
-    const a = l[iy * k + ix];
-    const b = l[iy * k + jx];
-    const c = l[jy * k + ix];
-    const d = l[jy * k + jx];
-    return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
-  };
-  const wx = lat(5);
-  const wy = lat(5);
-  const oct = [5, 10, 21, 43, 85].map((k) => ({ k, l: lat(k) }));
-  const h = new Float32Array(S * S);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      // Bükülmüş koordinat: sırtlar kıvrılır
-      const qx = x + (at(wx, 5, x, y) - 0.5) * 60;
-      const qy = y + (at(wy, 5, x, y) - 0.5) * 60;
-      let sum = 0;
-      let amp = 1;
-      let w = 1;
-      for (const o of oct) {
-        const r = 1 - Math.abs(2 * at(o.l, o.k, qx, qy) - 1);
-        const v = r * r * w;
-        sum += v * amp;
-        w = Math.min(1, Math.max(0, v * 1.7));
-        amp *= 0.52;
-      }
-      h[y * S + x] = sum;
-    }
-  }
-  let lo = 1e9;
-  let hi = -1e9;
-  for (const v of h) {
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
-  }
-  const d = new Uint8Array(S * S * 4);
-  const hAt = (x: number, y: number) => (h[((y + S) % S) * S + ((x + S) % S)] - lo) / (hi - lo);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const gx = (hAt(x + 1, y) - hAt(x - 1, y)) * 4.5;
-      const gy = (hAt(x, y + 1) - hAt(x, y - 1)) * 4.5;
-      const k = (y * S + x) * 4;
-      d[k] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + gx * 0.5)));
-      d[k + 1] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + gy * 0.5)));
-      d[k + 2] = Math.round(255 * hAt(x, y));
-      d[k + 3] = 255;
-    }
-  }
-  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
-/**
  * Haritanın girdi dokuları ve boyayıcı malzeme. Harita değişince sync hepsini yeniden kurar; yapı, yol ya da arazi değişince
  * yalnız o yerin pikselleri yüklenir ve boyacıya bildirilir.
  */
@@ -984,7 +909,7 @@ export class MeadowPainter implements GroundPainter {
 
   private load(): void {
     U.gNoise.value ??= noiseTexture();
-    U.gRelief.value ??= reliefTexture();
+    U.gRelief.value ??= pixelTexture('relief', 256);
     const W = TERRAIN_W;
     // Yükseklikler kopyalanmadan yüklenir; kart yarım duyarlığa kendisi çevirir
     U.gHeightTex.value?.dispose();
@@ -1017,12 +942,9 @@ export class MeadowPainter implements GroundPainter {
     U.gGrid.value.set(W, MAP_SIZE, top + 60, WIDE);
     this.top = top + 1;
     const c = this.cover;
-    for (let k = 0, o = 0; k < W * W; k++, o += 4) {
-      c[o] = fieldGrid[k];
-      c[o + 1] = forestGrid[k];
-      c[o + 2] = 0;
-      c[o + 3] = 255;
-    }
+    // R tarla, G orman, B yapı yeri (reclear), A dolu; dört bayt birden (cihazların hepsi küçük uçlu)
+    const cells = new Uint32Array(c.buffer, c.byteOffset, W * W);
+    for (let k = 0; k < W * W; k++) cells[k] = 0xff000000 | (forestGrid[k] << 8) | fieldGrid[k];
     this.circles.clear();
     this.rects.clear();
     U.gCoverTex.value?.dispose();

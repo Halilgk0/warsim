@@ -41,6 +41,7 @@ import { canopyGeometry, jumperGeometry, rocketGeometry } from './munitions';
 import { GroundGlow, Scorch } from './scorch';
 import { glowTwin, glowTwinMaterial } from './bloom';
 import flameAtlasUrl from './doku/namlu_alevi.webp';
+import { pixelAtlas } from './pixelLoad';
 
 interface Puff {
   pos: THREE.Vector3;
@@ -181,30 +182,6 @@ function markUsed(m: THREE.InstancedMesh, n: number): void {
   }
 }
 
-/** Basit değer gürültüsü (doku üretimi için, tohumlu). */
-function valueNoise(seed: number, cells: number): (u: number, v: number) => number {
-  const g: number[] = [];
-  let s = seed;
-  for (let i = 0; i < (cells + 1) * (cells + 1); i++) {
-    s = (s * 16807) % 2147483647;
-    g.push(s / 2147483647);
-  }
-  const at = (x: number, y: number) => g[y * (cells + 1) + x];
-  return (u, v) => {
-    const x = Math.min(Math.max(u, 0), 0.9999) * cells;
-    const y = Math.min(Math.max(v, 0), 0.9999) * cells;
-    const ix = Math.floor(x);
-    const iy = Math.floor(y);
-    const fx = x - ix;
-    const fy = y - iy;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const a = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
-    const b = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
-    return a + (b - a) * sy;
-  };
-}
-
 let atlas: THREE.Texture | null = null;
 
 /**
@@ -212,64 +189,8 @@ let atlas: THREE.Texture | null = null;
  * yuvarlak (parlama). Renk beyaz (ton örnek renginden gelir), saydamlık hücre kenarında sıfır. Bulutlar da kullanır.
  */
 export function puffTexture(): THREE.Texture {
-  atlas ??= puffAtlas();
+  atlas ??= pixelAtlas('puff', 512);
   return atlas;
-}
-
-function puffAtlas(): THREE.Texture {
-  const N = 256;
-  const cv = document.createElement('canvas');
-  cv.width = N * 2;
-  cv.height = N * 2;
-  const g = cv.getContext('2d')!;
-  const img = g.createImageData(N * 2, N * 2);
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let cell = 0; cell < 4; cell++) {
-    // Doku dikey çevrilir: uv'de (c % 2, ⌊c / 2⌋) hücresi tuvalde alttan yukarı
-    const ox = (cell % 2) * N;
-    const oy = (1 - Math.floor(cell / 2)) * N;
-    const blobs: { x: number; y: number; r: number }[] = [];
-    if (cell < 3) {
-      blobs.push({ x: (rnd() - 0.5) * 0.1, y: (rnd() - 0.5) * 0.1, r: 0.42 });
-      for (let i = 0; i < 9; i++) {
-        const a = rnd() * Math.PI * 2;
-        const d = 0.18 + rnd() * 0.24;
-        blobs.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.16 + rnd() * 0.14 });
-      }
-    }
-    const n1 = valueNoise(37 + cell * 101, 6);
-    const n2 = valueNoise(91 + cell * 57, 14);
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        const u = ((x + 0.5) / N) * 2 - 1;
-        const v = ((y + 0.5) / N) * 2 - 1;
-        const r = Math.hypot(u, v);
-        let a: number;
-        let shade = 1;
-        if (cell === 3) a = Math.exp(-r * r * 4.5);
-        else {
-          let sum = 0;
-          for (const b of blobs) sum += Math.exp(-(((u - b.x) ** 2 + (v - b.y) ** 2) / (b.r * b.r)) * 2.2);
-          const n = 0.6 * n1((u + 1) / 2, (v + 1) / 2) + 0.4 * n2((u + 1) / 2, (v + 1) / 2);
-          a = (1 - Math.exp(-sum * 2.6)) * (0.7 + 0.3 * n);
-          // Lekelerin iç kısımları biraz koyu: topak topak hacim
-          shade = 0.78 + 0.22 * n;
-        }
-        a *= 1 - smoothstep(0.8, 1, r);
-        const i = ((oy + y) * N * 2 + ox + x) * 4;
-        const c = Math.round(255 * shade);
-        img.data[i] = c;
-        img.data[i + 1] = c;
-        img.data[i + 2] = c;
-        img.data[i + 3] = Math.round(255 * Math.min(1, a));
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 /**

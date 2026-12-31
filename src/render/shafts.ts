@@ -11,6 +11,7 @@
 // Kamera bulutların üstündeyse huzme bulutun önüne geçmez: ışının bulut katını kestiği yerdeki örtü kadar azalır.
 
 import * as THREE from 'three';
+import { pixelTexture } from './pixelLoad';
 
 /** Bulut tabanı (m): huzme bunun altındaki havada görünür (kümülüs tabanı 1,5–2,3 km). */
 const TOP = 1950;
@@ -161,42 +162,9 @@ export interface CloudU {
 
 /** Döşenebilir yumuşak gürültü (128², üç oktav): ince bulutun yarıkları. */
 function gapTexture(): THREE.DataTexture {
-  const N = 128;
-  let s = 20261227;
-  const rnd = () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const sum = new Float32Array(N * N);
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const [P, a] of [[8, 1], [16, 0.7], [32, 0.35]] as const) {
-    const g = Float32Array.from({ length: P * P }, rnd);
-    const c = N / P;
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
-        const x = i / c;
-        const y = j / c;
-        const i0 = Math.floor(x);
-        const j0 = Math.floor(y);
-        const fx = x - i0;
-        const fy = y - j0;
-        const u = fx * fx * (3 - 2 * fx);
-        const v = fy * fy * (3 - 2 * fy);
-        const at = (p: number, q: number) => g[(q % P) * P + (p % P)];
-        sum[j * N + i] += a * ((at(i0, j0) * (1 - u) + at(i0 + 1, j0) * u) * (1 - v) + (at(i0, j0 + 1) * (1 - u) + at(i0 + 1, j0 + 1) * u) * v);
-      }
-    }
-  }
-  for (const v of sum) {
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
-  }
-  const t = new THREE.DataTexture(Uint8Array.from(sum, (v) => Math.round((255 * (v - lo)) / (hi - lo))), N, N, THREE.RedFormat, THREE.UnsignedByteType);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.unpackAlignment = 1;
-  t.needsUpdate = true;
+  const t = pixelTexture('gap', 128, THREE.RedFormat);
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
   return t;
 }
 

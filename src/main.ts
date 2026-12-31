@@ -4,6 +4,7 @@ import { gpuInfo } from './diag';
 import { glBlockLeft, glCode, presumeWeak } from './glGuard';
 import { EN, L, LANG } from './i18n';
 import { loadMapParallel } from './render/mapLoad';
+import { startPixels } from './render/pixelLoad';
 import { MAPS } from './sim/maps';
 import { savedSize } from './ui/mainMenu';
 import { goLight } from './ui/settings';
@@ -114,7 +115,7 @@ async function retryGl(): Promise<void> {
 const nextPaint = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
 /**
- * Açılış: harita işçilerde yüklenmeye başlar (cihazda saklıysa okunur), yükleme ekranı arka görseliyle çizilir, sonra oyun kurulur:
+ * Açılış: harita ve üretilen dokular işçilerde hazırlanmaya başlar (harita cihazda saklıysa okunur), yükleme ekranı arka görseliyle çizilir, sonra oyun kurulur:
  * ana menü hemen kullanılır, 3B sahne harita gelince arkada hazırlanır (game.ts start; 2026-12-31). Eskiden menü haritayı ve sahneyi
  * bekliyordu: yavaş telefonda 10 sn'den uzun.
  */
@@ -122,6 +123,7 @@ async function start(): Promise<void> {
   try {
     // Oyuncunun seçtiği büyüklükte (varsayılan 200 km): yeni harekât haritayı yeniden üretmeden başlar
     void loadMapParallel(MAPS[0].id, savedSize());
+    startPixels();
     const bg = new Image();
     bg.src = `${import.meta.env.BASE_URL}${(window as unknown as { __acilis?: string }).__acilis ?? 'yukleme.jpg'}`;
     await Promise.race([bg.decode().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);

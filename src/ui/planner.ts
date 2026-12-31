@@ -1544,7 +1544,7 @@ export class Planner {
   private areaMap(big: boolean): string {
     const v = this.viewOf();
     const desert = mapById(terrainMap.id).biome === 'desert';
-    const img = big ? terrainImage(desert) : terrainImageCached() ?? mapPreview(mapById(terrainMap.id), 160);
+    const img = big ? terrainImage(desert) : terrainImageCached() ?? mapPreview(mapById(terrainMap.id));
     const zoom = big ? `<div class="pl-zoom">
         <button data-act="zin" title="${L('Yakınlaştır', 'Zoom in')}">+</button>
         <button data-act="zout" title="${L('Uzaklaştır', 'Zoom out')}">−</button>

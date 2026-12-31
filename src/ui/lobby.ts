@@ -581,7 +581,7 @@ export class LobbyBox {
       const ty = y - (i < n ? 10 : 8) < fs ? y + (i < n ? 17 : 14) : y - (i < n ? 10 : 8);
       return `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="${fs}"${i < n ? ' class="pl"' : ''}>${esc(text)}</text>`;
     }).join('');
-    return `<div class="oda-map"><img src="${mapPreview(mapById(set.map), 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}<g class="oda-maplab">${labels}</g></svg></div>`;
+    return `<div class="oda-map"><img src="${mapPreview(mapById(set.map))}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}<g class="oda-maplab">${labels}</g></svg></div>`;
   }
 
   /**

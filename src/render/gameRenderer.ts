@@ -54,7 +54,7 @@ import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './
 import { VEHICLE_SNOW } from './vehicleModels';
 import { scaffoldMaterial } from './construction';
 import { glBare, glLevel, glPlain, glStep, glThin } from '../glGuard';
-import { compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth } from './warm';
+import { compileAll, compileVisible, emptyable, gpuDone, skipEmpty, warmMesh, warmShadowDepth } from './warm';
 import { updateLamps } from './lamps';
 import { applyFestive, festiveTick, removeFestive, type FestiveView } from './festive';
 import { FestiveFx } from './festiveFx';
@@ -1111,12 +1111,13 @@ export class GameRenderer {
     }
     const ground = ready.then(() => this.paintSliced()).then(() => glStep('D'));
     // Yalnız şimdi çizilecekler beklenir; yakınlaşınca, ilk inşaatta ya da uçak kalkınca gelenler arka planda derlenir
-    const seen = compileVisible(this.renderer, this.scene, this.camera, () => this.hurry);
-    if (glLevel() === 0) this.renderer.compile(this.scene, this.camera);
+    const stop = () => this.hurry;
+    const seen = compileVisible(this.renderer, this.scene, this.camera, stop);
+    const rest = glLevel() === 0 ? compileAll(this.renderer, this.scene, this.camera, stop) : null;
     this.bloom.air = this.airOn;
     if (this.glowOn) this.bloom.prepare();
     this.prepareShadows();
-    await Promise.all([ground, seen]);
+    await Promise.all([ground, seen, rest]);
     if (this.hurry) return;
     glStep('C');
     this.terrain.bake.measure();

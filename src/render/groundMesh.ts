@@ -54,6 +54,20 @@ export const GROUND_ORDER = 500;
 
 const key = (l: number, i: number, j: number) => l * 0x100000 + j * 0x400 + i;
 
+/** Yapı yeri aramanın karosu: 2^TILE hücre; kenar başına karo. */
+const TILE = 5;
+const TILES = (TERRAIN_N >> TILE) + 1;
+
+/** Örtüde yapı yeri olan karolar: haritanın çoğunda yok, süzgeç oralarda aramasın. */
+function builtTiles(): Uint8Array {
+  const out = new Uint8Array(TILES * TILES);
+  for (let j = 0, o = 2; j < TERRAIN_W; j++) {
+    const row = (j >> TILE) * TILES;
+    for (let i = 0; i < TERRAIN_W; i++, o += 4) if (coverData[o] > 24) out[row + (i >> TILE)] = 1;
+  }
+  return out;
+}
+
 /**
  * En ince düzeyin görünen kotu: ızgaranın bir köşesi sivri sırtın üstüne, komşusu yamacına düşünce sırt testere dişi gibi
  * çıkıyordu. Çevresinin ortalamasından çok ayrılan köşe ortalamaya yaklaşır (yalnız görüntü; düz yerde ve yapıların
@@ -164,11 +178,13 @@ export class GroundMesh {
   load(): void {
     this.clear();
     this.level[0] = heights;
+    this.near = builtTiles();
     for (let l = 1; l <= TOP; l++) {
       const w = (TERRAIN_N >> l) + 1;
       this.level[l] = new Float32Array(w * w);
       this.filter(l, 0, 0, w - 1, w - 1);
     }
+    this.near = null;
     for (let l = 0; l <= TOP; l++) {
       const n = TERRAIN_N / Q >> l;
       this.high[l] = new Float32Array(n * n);
@@ -212,21 +228,43 @@ export class GroundMesh {
       const jm = Math.max(0, 2 * j - 1) * wa;
       const jc = 2 * j * wa;
       const jp = Math.min(wa - 1, 2 * j + 1) * wa;
+      // Sütun toplamı (1 2 1); sağdaki, sonraki köşenin soldakidir. Deniz dibinin derinliği kıyıyı aşağı çekmesin: en az −12
+      let left = 0;
       for (let i = i0; i <= i1; i++) {
-        const im = Math.max(0, 2 * i - 1);
-        const ic = 2 * i;
-        const ip = Math.min(wa - 1, 2 * i + 1);
-        // Deniz dibinin derinliği kıyıyı aşağı çekmesin
-        const f = (v: number) => (v < -12 ? -12 : v);
-        out[j * w + i] = (f(a[jm + im]) + f(a[jm + ip]) + f(a[jp + im]) + f(a[jp + ip]) + 2 * (f(a[jm + ic]) + f(a[jp + ic]) + f(a[jc + im]) + f(a[jc + ip])) + 4 * f(a[jc + ic])) / 16;
+        if (i === i0) {
+          const x = Math.max(0, 2 * i - 1);
+          left = Math.max(-12, a[jm + x]) + 2 * Math.max(-12, a[jc + x]) + Math.max(-12, a[jp + x]);
+        }
+        const c = 2 * i;
+        const r = Math.min(wa - 1, c + 1);
+        const right = Math.max(-12, a[jm + r]) + 2 * Math.max(-12, a[jc + r]) + Math.max(-12, a[jp + r]);
+        out[j * w + i] = (left + 2 * (Math.max(-12, a[jm + c]) + 2 * Math.max(-12, a[jc + c]) + Math.max(-12, a[jp + c])) + right) / 16;
+        left = right;
+      }
+      if (this.near && !this.nearBuilt(0, j << l, TERRAIN_N, j << l, 1 << l)) continue;
+      for (let i = i0; i <= i1; i++) {
         const low = this.lowest(i << l, j << l, 1 << l);
         if (low < out[j * w + i]) out[j * w + i] = low;
       }
     }
   }
 
+  /** Yapı yeri olan karolar (builtTiles); yalnız bütün harita süzülürken. */
+  private near: Uint8Array | null = null;
+
+  /** Dikdörtgenin (hücre) ±r çevresindeki karolarda yapı yeri var mı. */
+  private nearBuilt(i0: number, j0: number, i1: number, j1: number, r: number): boolean {
+    const near = this.near!;
+    const a = Math.max(0, i0 - r) >> TILE;
+    const b = Math.min(TERRAIN_N, i1 + r) >> TILE;
+    const d = Math.min(TERRAIN_N, j1 + r) >> TILE;
+    for (let j = Math.max(0, j0 - r) >> TILE; j <= d; j++) for (let i = a; i <= b; i++) if (near[j * TILES + i]) return true;
+    return false;
+  }
+
   /** Köşenin ±r hücre çevresinde yapı yeri varsa oradaki en alçak yükseklik, yoksa sonsuz. */
   private lowest(ci: number, cj: number, r: number): number {
+    if (this.near && !this.nearBuilt(ci, cj, ci, cj, r)) return Infinity;
     // Seyrek bakış yeter: yapı yerinin kenarı örtüde yumuşak yayılır
     const s = Math.max(1, r >> 2);
     const a = Math.max(0, ci - r);
