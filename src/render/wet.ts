@@ -118,52 +118,54 @@ export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
   ${lv >= 3 ? /* glsl */ `
   /**
    * Birikintiden yansıyan ışın bir uçağa ya da yapıya çarpıyor mu: yağmur haritasında nesnenin alt ve üst yüzeyi arasından geçerse.
-   * Dönüş: x yansımanın payı (0 gök), y gövdenin açıklığı (altı koyu, üstü açık). Boş yerde uzun, nesnenin yakınında (rmShade B) hücre
-   * boyu adımlarla yürür: eşit adımlarla ince gövde atlanıyor, uçağın yansıması şerit şerit çıkıyordu. Işının iki adım arasındaki
-   * yüksekliği de sayılır: ince kanat arada kaçmaz.
+   * Dönüş: x yansımanın payı (0 gök), y gövdenin açıklığı (altı koyu, üstü açık). Nesnenin yerini gösteren
+   * katmanlarda (rmShade B) hücre hücre yürür: boş iri hücre tek adımda geçilir, dolu olanda ince katmana inilir; hiçbir hücre atlanmaz
+   * (eşit adımlarla ince gövde atlanıyor, yansıma şerit şerit çıkıyordu). Hücreye giriş ve çıkış yüksekliği birlikte sayılır: ince kanat
+   * arada kaçmaz.
    */
   vec2 wtHit( vec3 p, vec3 r ) {
     if ( wetK.w <= 0.0 ) return vec2( 0.0 );
-    // Işının yolunda hiç nesne yoksa yürünmez (rmShade B: nesnenin yeri; hücresi ~12 m olan katman): açık betonun çoğu
-    vec4 w0 = ( p.xzxz + r.xzxz * vec4( 4.0, 4.0, 14.0, 14.0 ) - rmAt.xyxy ) * vec2( rmAt.z, - rmAt.z ).xyxy + 0.5;
-    vec4 w1 = ( p.xzxz + r.xzxz * vec4( 25.0, 25.0, 37.0, 37.0 ) - rmAt.xyxy ) * vec2( rmAt.z, - rmAt.z ).xyxy + 0.5;
-    float lod = log2( 3072.0 * rmAt.z );
-    if ( textureLod( rmShade, w0.xy, lod ).b + textureLod( rmShade, w0.zw, lod ).b + textureLod( rmShade, w1.xy, lod ).b + textureLod( rmShade, w1.zw, lod ).b <= 0.0 ) return vec2( 0.0 );
     float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-    float t = rmDim.z * ( 0.4 + j );
-    float s = 0.0;
-    float y0 = p.y;
-    bool fine = true;
-    for ( int i = 0; i < 28; i ++ ) {
-      vec3 q = p + r * t;
-      vec2 uv = ( q.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
-      if ( t > 46.0 || q.y - p.y > 24.0 || any( lessThan( uv, vec2( 0.003 ) ) ) || any( greaterThan( uv, vec2( 0.997 ) ) ) ) break;
-      float c = 1.6 + 0.12 * t;
-      if ( textureLod( rmShade, uv, log2( 256.0 * c * rmAt.z ) ).b <= 0.0 ) {
-        y0 = q.y;
-        s = c * ( 0.85 + 0.15 * j );
-        t += s;
-        fine = false;
+    // Hücre hücre (rmShade 256²): o ışının başı, d metre başına ilerleme (hücre); tm haritadan, 24 m yükseklikten ya da 46 m'den çıkış
+    vec2 o = ( ( p.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5 ) * 256.0;
+    vec2 d = r.xz * vec2( rmAt.z, - rmAt.z ) * 256.0;
+    d = mix( d, vec2( 1e-5 ), lessThan( abs( d ), vec2( 1e-5 ) ) );
+    vec2 di = 1.0 / d;
+    vec2 st = step( 0.0, d );
+    vec2 ex = ( st * 254.0 + 1.0 - o ) * di;
+    float tm = min( min( 46.0, 24.0 / max( r.y, 0.02 ) ), min( ex.x, ex.y ) );
+    float s0 = 1.0 / ( 256.0 * rmAt.z );
+    float t = s0 * 0.3;
+    int l = 4;
+    for ( int i = 0; i < 32; i ++ ) {
+      if ( t > tm ) break;
+      ivec2 c = ivec2( o + d * t ) >> l;
+      vec2 e = ( vec2( ( c + ivec2( st ) ) << l ) - o ) * di;
+      float n = min( e.x, e.y ) + s0 * 0.002;
+      if ( texelFetch( rmShade, c, l ).b <= 0.0 ) {
+        t = n;
+        // Üst hücrenin dışına çıkınca iri katmana dönülür
+        if ( l < 4 && any( notEqual( ivec2( o + d * t ) >> ( l + 1 ), c >> 1 ) ) ) l ++;
         continue;
       }
-      if ( ! fine ) {
-        // Uzun adım nesnenin içine düşmüş olabilir: yarım adım geri dönülür
-        fine = true;
-        t -= s * 0.6;
-        y0 = p.y + r.y * t;
+      if ( l > 0 ) {
+        l --;
         continue;
       }
+      vec2 uv = ( o + d * mix( t, n, j ) ) / 256.0;
       vec4 k = textureLod( rmKind, uv, 0.0 );
       if ( k.g > 0.0 ) {
         // Yapı içi dolu sayılır (B ≥ 2): hangarın ince duvarını atlayan ışın çatının altından geçip göğü göstermesin
         bool full = k.b >= 2.0;
-        float top = rmAt.w - textureLod( rmTex, uv, 0.0 ).r * rmDim.x;
         float low = full ? p.y - 0.1 : rmAt.w - k.g * rmDim.x - 0.06;
-        if ( y0 < top && q.y > low )
-          return vec2( wetK.w * ( 1.0 - smoothstep( 24.0, 46.0, t ) ), ( full ? k.b - 2.0 : k.b ) * mix( 0.3, 0.75, clamp( ( q.y - low ) / max( top - low, 0.4 ), 0.0, 1.0 ) ) + 0.02 );
+        float y1 = p.y + r.y * n;
+        if ( y1 > low ) {
+          float top = rmAt.w - textureLod( rmTex, uv, 0.0 ).r * rmDim.x;
+          if ( p.y + r.y * t < top )
+            return vec2( wetK.w * ( 1.0 - smoothstep( 24.0, 46.0, t ) ), ( full ? k.b - 2.0 : k.b ) * mix( 0.3, 0.75, clamp( ( y1 - low ) / max( top - low, 0.4 ), 0.0, 1.0 ) ) + 0.02 );
+        }
       }
-      y0 = q.y;
-      t += max( rmDim.z * 1.3, t * 0.045 );
+      t = n;
     }
     return vec2( 0.0 );
   }
