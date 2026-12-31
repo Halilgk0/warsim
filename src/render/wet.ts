@@ -430,6 +430,19 @@ export const GROUND_WET = /* glsl */ `
   }
 `;
 
+/**
+ * Ağaç, çalı ve kaya: ıslanınca altındaki otla birlikte koyulaşır, rengi biraz solar (yoksa yağmurda orman parlıyordu). Ayrı sürümü yok,
+ * tek çarpım: kuruyken etkisiz. linkSnow gibi renk işlemlerinden sonra çağrılır.
+ */
+export function wetPlant(shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, dark = 0.26): void {
+  shader.uniforms.wetK = wetU.wetK;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec4 wetK;')
+    .replace('#include <alphamap_fragment>', /* glsl */ `
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), 0.16 * wetK.x ) * ( 1.0 - ${dark.toFixed(2)} * wetK.x );
+      #include <alphamap_fragment>`);
+}
+
 /** Çöl zemini: kum ve kaya ıslanınca koyulaşır, rengi doyar. */
 export const DESERT_WET = /* glsl */ `
   if ( wetK.x > 0.0 ) {

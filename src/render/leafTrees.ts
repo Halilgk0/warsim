@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { gltf } from './models';
 import { linkAtmosphere, softSun } from './atmosphere';
 import { linkCloudShadow } from './clouds';
+import { wetPlant } from './wet';
 import { leafSeason, leafSurface } from './leafSurface';
 import { linkSnow } from './snow';
 import { groundLevel } from '../sim/terrain';
@@ -103,6 +104,7 @@ export class LeafTrees {
       leafSurface(shader, needle);
       // Renk kışın zaten dal ve çam rengi (groundTrees.ts)
       linkSnow(shader, 0.92, true, false, 0.15);
+      wetPlant(shader);
       softSun(shader);
     };
     m.customProgramCacheKey = () => (needle ? 'leafTreesNeedle' : 'leafTrees');

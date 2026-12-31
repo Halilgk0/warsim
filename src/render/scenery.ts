@@ -28,6 +28,7 @@ import { broadleafFarGeo, broadleafGeo, coniferFarGeo, coniferGeo, freeze, rockG
 import { linkAtmosphere, softSun } from './atmosphere';
 import type { FarmSpot } from './farms';
 import { linkCloudShadow } from './clouds';
+import { wetPlant } from './wet';
 import { linkRingSnow, linkSnow } from './snow';
 import { shownHeight } from './groundMesh';
 import { groundU } from './groundTex';
@@ -244,6 +245,7 @@ export class Scenery {
       linkCloudShadow(shader);
       stony(shader);
       linkSnow(shader);
+      wetPlant(shader, 0.3);
     };
     m.customProgramCacheKey = () => 'rockStone';
     return m;
@@ -257,6 +259,7 @@ export class Scenery {
       linkCloudShadow(shader);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      wetPlant(shader);
       softSun(shader);
     };
     m.customProgramCacheKey = () => 'treeNearLeaf';
@@ -376,6 +379,7 @@ export class Scenery {
       linkCloudShadow(shader);
       ringShader(shader, this.ringU);
       linkRingSnow(shader);
+      wetPlant(shader);
       softSun(shader);
     };
     m.customProgramCacheKey = () => 'groundTree';
@@ -423,6 +427,7 @@ export class Scenery {
           transformed *= keep;`);
       leafy(shader);
       linkSnow(shader, 0.92, true);
+      wetPlant(shader);
       softSun(shader);
     };
     m.customProgramCacheKey = () => (dense ? 'treeDenseLeaf' : 'treeFarLeaf');
