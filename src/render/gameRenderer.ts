@@ -54,7 +54,8 @@ import { Mist } from './mist';
 import { Snowfall } from './snowfall';
 import { Rain } from './rain';
 import { RainMap } from './rainMap';
-import { Weather } from './weather';
+import { Weather, rainOf } from './weather';
+import { wetU } from './wet';
 import { smoothstep } from '../core/math';
 import { archBakedMaterial, archMaterial, archU, archView, setArchCut } from './arch';
 import { VEHICLE_SNOW } from './vehicleModels';
@@ -389,6 +390,13 @@ export class GameRenderer {
   private warmFor = -1;
   /** Çizilen kar ayrıntısı (SNOW_Q) ve arka planda hazırlanan. */
   private snowQ = SNOW_Q[settings.graphics.quality] ?? 1;
+  /** Islak yüzey sürümü (wet.ts; 0 kuru, 1–3 hava olayları düzeyi), kuru geçen süre ve arka planda önceden derlenen sürüm. */
+  private wetWant = 0;
+  private dryFor = 0;
+  private wetWarm = -1;
+  private wetWait = 0;
+  private readonly wetNow = new THREE.Vector4();
+  private mapSure = 0;
   private snowQNext = this.snowQ;
   /** Görülen kar kalitesi sayacı (snow.ts snowQRev). */
   private snowQSeen = 0;
@@ -684,7 +692,7 @@ export class GameRenderer {
     this.selfShadows.setTile(this.rich ? 2048 : 1024);
     if (!this.rich) releaseRich();
     applyAniso(q.aniso);
-    const sq = SNOW_Q[settings.graphics.quality] ?? 1;
+    const sq = this.surfaceQ();
     if (atOnce || !this.world || this.fixedBuffer) {
       // Yükleme ekranında (yeni oyuncunun kalitesi ilk harekâtta kendiliğinden seçilir): yeni kalitenin gölgeli sürümleri de baştan
       // derlensin. Kar ayrıntısı aşağıdaki prepareShadows'tan önce değişmeli: gölgeli sürümler eski ayrıntıyla derleniyor, üsse ilk
@@ -698,6 +706,42 @@ export class GameRenderer {
     if (sq !== this.snowQNext) void this.prepareSnow(sq);
     else if (this.world && sq === this.snowQ) this.prepareShadows();
     this.applyResolution();
+  }
+
+  /** Yüzeylerin gölgelendirici sürümü (snow.ts snowQ): kar ayrıntısı ve yağmurda ıslaklık düzeyi. */
+  private surfaceQ(): number {
+    return (SNOW_Q[settings.graphics.quality] ?? 1) + 10 * this.wetWant;
+  }
+
+  /**
+   * Islak sürüme geçiş: baktığı yer ıslaksa ya da birkaç dakikaya yağmur geliyorsa; kuruyunca bir süre sonra geri. Sürüm arka planda
+   * derlenir (prepareSnow). Harekât açıldıktan biraz sonra, yağmur beklemeden bir kez hazırlanır: kamera yağmurlu bir yere atlayınca
+   * yüzeyler hemen ıslak görünsün.
+   */
+  private aimWet(wet: number, realDt: number): void {
+    const t = this.rig.target;
+    const w = this.weather;
+    const soon = this.wx > 0 && (wet > 0 || [60, 120, 180].some((s) => rainOf(w.at(t.x, t.z, w.time + s)) > 0));
+    this.dryFor = soon ? 0 : this.dryFor + realDt;
+    const want = !this.wx ? 0 : soon ? this.wx : this.dryFor > 25 ? 0 : this.wetWant;
+    if (want !== this.wetWant) {
+      this.wetWant = want;
+      const q = this.surfaceQ();
+      if (q !== this.snowQNext) void this.prepareSnow(q);
+    }
+    const ahead = (SNOW_Q[settings.graphics.quality] ?? 1) + 10 * this.wx;
+    if (!this.wx || this.wetWarm === ahead) return;
+    this.wetWait += realDt;
+    if (this.wetWait < 8 || this.snowQNext !== this.snowQ) return;
+    this.wetWait = 0;
+    this.wetWarm = ahead;
+    const sun = this.atmosphere.sun;
+    const was = sun.castShadow;
+    for (const on of this.shadows.ready ? [false, true] : [false]) {
+      sun.castShadow = on;
+      compileSnowQ(this.scene, ahead, (list) => this.renderer.compile(list, this.camera, this.scene));
+    }
+    sun.castShadow = was;
   }
 
   /** Oyun akarken kar ayrıntısını değiştir: yeni gölgelendiriciler arka planda derlenir, hazır olunca geçilir (snow.ts compileSnowQ). */
@@ -1038,7 +1082,8 @@ export class GameRenderer {
     else this.festFx.group.visible = false;
     this.syncOverlays(w);
     this.updateLabels(ms);
-    if (this.wx > 0 || this.rain.shown) this.pour(realDt);
+    if (this.wx > 0 || this.rain.shown || this.wetWant) this.pour(realDt);
+    else this.wetNow.x = 0;
     if (!draw) return;
     this.unsettled = moved(this.drawnFrom, this.camera.matrixWorld, this.rig.distance) || this.uploading || this.viewsLeft > 0 || this.decor.busy || this.farms.busy
       || this.terrain.bake.painted !== this.paintSeen;
@@ -1060,6 +1105,8 @@ export class GameRenderer {
       const g = this.terrain.painter.uniforms;
       setSkinGround(g.gHeightTex.value, g.gGrid.value.x, g.gGrid.value.y, snow);
     }
+    // Yüzeyler yalnız oyun sahnesinde ıslak (vitrin ve küçük resimler aynı malzemeleri çizer)
+    wetU.wetK.value.copy(this.wetNow);
     const bloomOn = this.glowOn;
     this.effects.bloom = bloomOn;
     this.tracers.bloom = bloomOn;
@@ -1078,6 +1125,7 @@ export class GameRenderer {
     this.mist.show(false);
     this.selfShadows.end();
     setSkinGround(null);
+    wetU.wetK.value.x = 0;
   }
 
   /** Uçakların kendi üstüne ve yere düşen gölgesi (selfShadow.ts). */
@@ -1152,8 +1200,24 @@ export class GameRenderer {
       if (settings.map.scenery) out.push(this.farms.group, this.decor.group);
       return out;
     });
+    const dt = this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0;
+    // Islak yüzeyler (wet.ts): uzaktan bakınca söner; haritanın okunduğu yerde saçak altı kuru
+    const sure = this.rainMap.ready ? 1 - smoothstep(170, 215, rig.distance) : 0;
+    this.mapSure = this.rainMap.ready ? this.mapSure + (sure - this.mapSure) * (1 - Math.exp(-realDt / 0.3)) : 0;
+    this.wetNow.set(wet * (1 - smoothstep(6000, 14000, rig.distance)), rain, (this.wetNow.z + dt) % 4096, this.mapSure);
+    this.aimWet(wet, realDt);
+    // Yakındaki uçakların hızı: su yerde aşağı, havada kuyruğa süzülür
+    const near = wetU.wetAc.value;
+    for (const q of near) q.set(0, -1e6, 0, 0);
+    if (this.wetWant >= 2 && wet > 0) {
+      let n = 0;
+      const e = this.camera.position;
+      const list = [...this.views.values()].filter((v) => v.root.visible && v.ac.speed > 1 && v.root.position.distanceToSquared(e) < 9e4);
+      list.sort((a, b) => a.root.position.distanceToSquared(e) - b.root.position.distanceToSquared(e));
+      for (const v of list.slice(0, near.length)) near[n++].set(v.root.position.x, v.root.position.y, v.root.position.z, v.ac.speed);
+    }
     this.rain.place({
-      cam: this.camera, target: t, dist: rig.distance, following: rig.following, dt: this.lifeIdle < 0.25 ? Math.min(realDt, 0.1) : 0, realDt,
+      cam: this.camera, target: t, dist: rig.distance, following: rig.following, dt, realDt,
       wx: weather.here, level: this.wx, rain, wet, mapped: this.rainMap.ready, atmo: this.atmosphere, bufferH: this.renderer.domElement.height,
     });
   }

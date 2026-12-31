@@ -1,0 +1,333 @@
+// Islak yüzeyler (2026-12-31, kullanıcı isteği: "hava üssünde, uçaksavarlarda akan yağmur suyu gerçekçi olmalı"). Yağmur başlayınca
+// beton koyulaşır, üstünde su birikir; birikinti göğü, uçağı ve yapıyı yansıtır, düşen damla halka açar. Uçağın, topun, sac duvarın
+// üstünden su süzülür: yerde aşağı, havada kuyruğa doğru. Çatının, kanadın altı kuru kalır (rainMap.ts).
+//
+// Ne kadar ıslak olduğunu hava alanı söyler (weather.ts wetAt): yağmurla yarım dakikada ıslanır, dinince ~4 dakikada kurur.
+//
+// Maliyet yalnız yağmurda: ıslak görünüm malzemelerin ayrı bir sürümüdür (derleme sabiti). Kar ayrıntısının değişme düzeni kullanılır
+// (snow.ts snowQ): onlar basamağı ıslaklık düzeyi, birler basamağı kar ayrıntısı. Sürüm arka planda derlenir, yağmur yaklaşınca geçilir,
+// kuruyunca geri dönülür; kuru havada gölgelendiricide tek satır fazla iş yok.
+// Düzey 1 (Basit): koyulaşma ve ufuk parıltısı. 2 (Orta): birikinti, gök yansıması, süzülen su, kuru saçak altı. 3 (Yüksek): halkalar,
+// uçağın ve yapının birikintideki yansıması, yüzeye çarpan damlalar.
+
+import * as THREE from 'three';
+import { RAIN_MAP_PARS, rainMapU } from './rainMap';
+import { snowU } from './snow';
+
+export const wetU = {
+  /** x ıslaklık (0..1; oyun sahnesi dışında 0), y yağış (0..1), z zaman (sn; oyun durunca durur), w yağmur haritasına güven (0..1). */
+  wetK: { value: new THREE.Vector4() },
+  /** Kameraya en yakın uçaklar: dünya konumu ve hızı (m/sn): suyun yönü yerde aşağı, havada kuyruğa. */
+  wetAc: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
+  ...rainMapU,
+};
+
+/** Şimdi derlenen gölgelendiricilerin ıslaklık düzeyi (0 kuru). */
+export const wetLevel = (): number => Math.floor(snowU.snowQ.value / 10);
+
+/** Malzemenin ıslak sürümü var: hava değişince gölgelendiricisi değişir (snow.ts markSnowQ, compileSnowQ). Anahtara `wetKey()` eklenmeli. */
+export function wetMark(m: THREE.Material): void {
+  m.userData.snowQ = true;
+}
+/** Program anahtarına eklenen parça (kuruyken boş). */
+export const wetKey = (): string => (wetLevel() ? `~w${wetLevel()}` : '');
+
+/**
+ * Ortak işlevler (ışık parçalarından sonra: atmoSky ve vViewPosition orada tanımlı). noise: malzemenin kendi üç boyutlu gürültüsünün
+ * adı (0..1; hücre cinsinden); boşsa birikinti işlevi (wtPool) yok.
+ */
+export const wetPars = (noise = '', lv = wetLevel()): string => /* glsl */ `
+  uniform vec4 wetK;
+  ${lv >= 2 ? RAIN_MAP_PARS : ''}
+  float wtHash( vec2 p ) {
+    vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+    q += dot( q, q.yzx + 33.33 );
+    return fract( ( q.x + q.y ) * q.z );
+  }
+  vec2 wtHash2( vec2 p ) {
+    vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+    q += dot( q, q.yzx + 33.33 );
+    return fract( ( q.xx + q.yz ) * q.zy );
+  }
+  float wtFres( float c ) {
+    float f = 1.0 - clamp( c, 0.0, 1.0 );
+    float g = f * f;
+    return 0.02 + 0.98 * g * g * f;
+  }
+  /** Üstü kapalı mı: p kameraya göre konum; yukarıdaki yüzey lo..hi metreden yüksekteyse kuru (1). */
+  float wtCover( vec3 p, float lo, float hi ) {
+    ${lv >= 2 ? /* glsl */ `
+    vec2 uv = ( p.xz - rmAt.xy ) * vec2( rmAt.z, - rmAt.z ) + 0.5;
+    if ( wetK.w <= 0.0 || any( lessThan( uv, vec2( 0.004 ) ) ) || any( greaterThan( uv, vec2( 0.996 ) ) ) ) return 0.0;
+    vec2 q = uv * ( rmDim.w / rmDim.z ) - 0.5;
+    vec2 f = fract( q );
+    ivec2 a = ivec2( floor( q ) );
+    vec4 d = vec4( texelFetch( rmTex, a, 0 ).r, texelFetch( rmTex, a + ivec2( 1, 0 ), 0 ).r, texelFetch( rmTex, a + ivec2( 0, 1 ), 0 ).r,
+      texelFetch( rmTex, a + ivec2( 1, 1 ), 0 ).r );
+    vec4 c = smoothstep( vec4( lo ), vec4( hi ), rmAt.w - d * rmDim.x - p.y );
+    return mix( mix( c.x, c.y, f.x ), mix( c.z, c.w, f.x ), f.y ) * wetK.w;` : 'return 0.0;'}
+  }
+  ${lv >= 3 ? /* glsl */ `
+  /** Birikintiden yansıyan ışın bir uçağa ya da yapıya çarpıyor mu (yağmur haritasının yüksekliğinde yürür): 0 gök, 1 gövde. */
+  float wtHit( vec3 p, vec3 r ) {
+    if ( wetK.w <= 0.0 ) return 0.0;
+    float j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+    float s = 0.4;
+    float t = s * ( 0.4 + 0.6 * j );
+    for ( int i = 0; i < 11; i ++ ) {
+      vec3 q = p + r * t;
+      vec2 top = rmTop( q.xz );
+      if ( top.y > 0.75 && q.y < top.x - 0.12 ) return wetK.w * ( 1.0 - smoothstep( 22.0, 42.0, t ) );
+      s *= 1.36;
+      t += s;
+    }
+    return 0.0;
+  }
+  /** Suya düşen damlaların halkaları: yüzey eğimi (p metre). */
+  vec2 wtRipple( vec2 p ) {
+    vec2 g = vec2( 0.0 );
+    for ( int k = 0; k < 2; k ++ ) {
+      vec2 q = k == 0 ? p / 0.3 : vec2( p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8 ) / 0.42 + 7.3;
+      vec2 c = floor( q );
+      float h = wtHash( c + float( k ) * 31.7 );
+      float tt = wetK.z * ( 1.3 + 0.7 * h ) + h * 17.0;
+      float n = floor( tt );
+      float a = tt - n;
+      vec2 o = 0.3 + 0.4 * wtHash2( c + mod( n, 997.0 ) * 0.73 );
+      vec2 d = q - c - o;
+      float r = max( length( d ), 1e-3 );
+      float w = ( r - a * 0.42 ) / 0.055;
+      // Her hücrede her an damla yok: yağış azaldıkça seyrekleşir
+      float on = step( fract( h * 7.7 + n * 0.618 ), 0.25 + 0.75 * wetK.y );
+      g += d / r * w * exp( - w * w ) * ( 1.0 - a ) * ( 1.0 - smoothstep( 0.3, 0.5, max( abs( d.x ), abs( d.y ) ) ) ) * on;
+    }
+    return g * min( wetK.y * 2.0, 1.0 );
+  }` : ''}
+  ${noise ? /* glsl */ `
+  /**
+   * Düz yüzeyde su. q: yapıyla birlikte duran konum (m), w: ıslaklık, hold: su tutma payı, foot: pikselin yerdeki boyu (m).
+   * Dönüş: x ıslanma (önce benek benek, sonra bütünüyle), y birikinti.
+   */
+  vec2 wtPool( vec2 q, float w, float hold, float foot ) {
+    ${lv >= 2 ? /* glsl */ `
+    float n = ${noise}( vec3( q / 9.0, 2.3 ) ) * 0.58 + ${noise}( vec3( q / 2.3 + 11.0, 5.7 ) ) * 0.28;
+    n += 0.14 * ( foot < 0.4 ? mix( ${noise}( vec3( q / 0.55, 8.1 ) ), 0.5, smoothstep( 0.15, 0.4, foot ) ) : 0.5 );
+    float damp = smoothstep( 0.0, 0.22, w - 0.3 * ( 1.0 - n ) );
+    float th = mix( 0.8, 0.585, smoothstep( 0.3, 1.0, w ) );
+    float pud = hold * smoothstep( th, th + 0.035 + foot * 0.05, n ) * step( 0.3, w );
+    return vec2( damp, mix( pud, hold * 0.16 * smoothstep( 0.4, 1.0, w ), smoothstep( 0.9, 3.5, foot ) ) );` : /* glsl */ `
+    return vec2( smoothstep( 0.05, 0.6, w ), 0.0 );`}
+  }` : ''}
+  /**
+   * Süzülen su: p.x yola dik, p.y suyun gittiği yöne artan konum (m); lane şeritlerin aralığı, sp hızı. Her şeritte yer yer bir damla
+   * iner, arkasında incelen iz bırakır. Dönüş: x yana eğim, y boyuna eğim, z su payı.
+   */
+  vec3 wtRun( vec2 p, float lane, float sp, float len, float foot ) {
+    float id = floor( p.x / lane );
+    vec2 h = wtHash2( vec2( id, 3.7 ) );
+    float by = p.y * 3.1;
+    float bi = floor( by );
+    float bf = by - bi;
+    float bend = ( mix( wtHash( vec2( id, bi ) ), wtHash( vec2( id, bi + 1.0 ) ), bf * bf * ( 3.0 - 2.0 * bf ) ) - 0.5 ) * 0.5 + ( h.x - 0.5 ) * 0.3;
+    float dx = fract( p.x / lane ) - 0.5 - bend * 0.7;
+    float L = len * ( 0.6 + 0.9 * h.y );
+    float s = fract( ( p.y - sp * ( 0.55 + 0.9 * h.x ) * wetK.z ) / L + h.x * 7.0 );
+    float head = smoothstep( 0.84, 0.92, s ) * ( 1.0 - smoothstep( 0.95, 1.0, s ) );
+    float tail = s * s * ( 1.0 - smoothstep( 0.88, 0.96, s ) );
+    float w = mix( 0.085, 0.17, head );
+    float a = exp( - dx * dx / ( w * w ) ) * max( head, tail * 0.6 );
+    a *= ( 1.0 - smoothstep( lane * 0.3, lane * 0.8, foot ) ) * smoothstep( 0.05, 0.5, wetK.y * 0.7 + wetK.x * 0.3 );
+    return vec3( - 1.5 * dx / w * a, ( tail - head ) * a * 0.35, a );
+  }
+  /**
+   * Uçağın, topun, aracın üstündeki su. p, n cismin kendi ekseninde (m; burun +z, üst +y), g: xyz aynı eksende aşağısı, w hız (m/sn).
+   * gr: su yüksekliğinin cisim eksenindeki eğimi. Dönüş: x süzülen su, y çarpan damla.
+   */
+  vec2 wtBody( vec3 p, vec3 n, vec4 g, float w, float foot, out vec3 gr ) {
+    gr = vec3( 0.0 );
+    vec2 o = vec2( 0.0 );
+    ${lv >= 2 ? /* glsl */ `
+    vec3 an = abs( n );
+    bool fly = g.w > 28.0;
+    // Yerde yan yüzden aşağı süzülür (şerit boyuna eksende); havada akışla kuyruğa gider (şerit enine ya da dikey)
+    bool ax = fly ? an.x < an.y : an.x < an.z;
+    float down = dot( n, g.xyz );
+    float k = fly ? 0.85 * ( 1.0 - smoothstep( 0.75, 0.98, an.z ) ) : smoothstep( 0.45, 0.8, sqrt( max( 1.0 - down * down, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.35, 0.75, down ) );
+    vec3 r = wtRun( vec2( fly ? ( ax ? p.x : p.y ) : ( ax ? p.x : p.z ), fly ? - p.z : - p.y ), fly ? 0.11 : 0.13, fly ? 4.5 : 0.42, fly ? 2.6 : 0.8, foot ) * ( k * w );
+    vec3 la = fly ? ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) : ( ax ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ) );
+    gr = la * r.x + ( fly ? vec3( 0.0, 0.0, - 1.0 ) : vec3( 0.0, - 1.0, 0.0 ) ) * r.y;
+    o.x = r.z;` : ''}
+    ${lv >= 3 ? /* glsl */ `
+    // Çarpan damla: üst yüze, havada burna ve hücum kenarına; küçük leke açılıp halkayla söner
+    float hit = ( fly ? max( smoothstep( 0.1, 0.7, n.z ), 0.7 * smoothstep( 0.3, 0.9, n.y ) ) : smoothstep( 0.35, 0.75, - down ) ) * ( 1.0 - smoothstep( 0.012, 0.045, foot ) ) * wetK.y;
+    if ( hit > 0.0 ) {
+      vec2 q = ( an.z > an.y && an.z > an.x ? p.xy : an.x > an.y ? p.zy : p.xz ) / 0.17;
+      vec2 c = floor( q );
+      float h = wtHash( c + 5.3 );
+      float tt = wetK.z * ( 1.6 + 1.2 * h ) + h * 23.0;
+      float m = floor( tt );
+      float a = ( tt - m ) * 3.2;
+      vec2 e = q - c - ( 0.2 + 0.6 * wtHash2( c + mod( m, 997.0 ) * 0.61 ) );
+      float rr = length( e );
+      float ring = exp( - pow( ( rr - 0.24 * sqrt( a ) ) / 0.05, 2.0 ) ) * ( 1.0 - a );
+      float dot0 = exp( - rr * rr / 0.006 ) * ( 1.0 - smoothstep( 0.0, 0.3, a ) );
+      o.y = a < 1.0 ? hit * clamp( ring * 0.55 + dot0, 0.0, 1.0 ) * step( fract( h * 9.1 + m * 0.618 ), 0.4 + 0.6 * wetK.y ) : 0.0;
+    }` : ''}
+    return o;
+  }
+  /** Yüksekliğin cisim eksenindeki eğimiyle görüş uzayındaki normali eğ (dp: konumun ekran türevleri). */
+  vec3 wtBend( vec3 nrm, vec3 gr, vec3 dpx, vec3 dpy, float face ) {
+    vec2 dh = vec2( dot( gr, dpx ), dot( gr, dpy ) );
+    vec3 sx = - dFdx( vViewPosition );
+    vec3 sy = - dFdy( vViewPosition );
+    vec3 r1 = cross( sy, nrm );
+    vec3 r2 = cross( nrm, sx );
+    float det = dot( sx, r1 ) * face;
+    return normalize( abs( det ) * nrm - sign( det ) * ( dh.x * r1 + dh.y * r2 ) );
+  }
+`;
+
+/** Cismin ekseninde aşağısı ve hızı (vWtG) köşe gölgelendiricisinde: ortak satırlar ve atama (M: dünya dönüşümü). */
+export const WET_BODY_VS_PARS = /* glsl */ `
+  varying vec4 vWtG;
+  uniform vec4 wetAc[ 4 ];
+`;
+export const WET_BODY_VS = /* glsl */ `
+  {
+    mat4 wtM = modelMatrix;
+    #ifdef USE_INSTANCING
+      wtM = modelMatrix * instanceMatrix;
+    #endif
+    vWtG = vec4( - normalize( vec3( wtM[ 0 ].y, wtM[ 1 ].y, wtM[ 2 ].y ) ), 0.0 );
+    for ( int i = 0; i < 4; i ++ ) {
+      vec3 wd = wtM[ 3 ].xyz - wetAc[ i ].xyz;
+      if ( dot( wd, wd ) < 900.0 ) vWtG.w = wetAc[ i ].w;
+    }
+  }
+`;
+
+/**
+ * Yapı yüzeyleri (arch.ts COLOR'ın sonunda, hasar lekesinden önce; oradaki değişkenlerle). Yatay yüz: koyulaşma, su tabakası, birikinti;
+ * dik yüz: duvar ıslanır, sacdan su süzülür. wtA: x su tabakası, y birikinti; wtN dünya normali, wtS eğim.
+ */
+export const archWet = (lv = wetLevel()): string => /* glsl */ `
+    if ( wetK.x > 0.0 && archSnow > 0.0 && !roofed && s != 19 && s < 30 ) {
+      vec3 wn = normalize( vAWN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+      vec3 rp = vAPw - cameraPosition;
+      wtN = wn;
+      if ( wn.y > 0.45 ) {
+        float w = wetK.x * ( 1.0 - wtCover( rp, 0.4, 0.85 ) );
+        // Yerdeki levha (pist, apron, yol ve üstündeki boyalar): su tutar. x ıslakken renk çarpanı, y su tabakası, z birikinti payı
+        bool low = vAP.y < 1.8 && vPS.y < 1.6;
+        vec3 k = s >= 13 && s <= 15 || s == 5 ? vec3( 0.56, 0.42, 1.0 )
+          : s == 9 || s == 10 ? vec3( 0.7, 0.45, 0.8 )
+          : s == 12 ? vec3( 0.76, 0.0, 0.0 )
+          : s == 20 ? vec3( 0.62, 0.15, 1.0 )
+          : s == 24 ? vec3( 0.7, 0.35, 0.45 )
+          : s == 8 ? vec3( 0.66, 0.4, 0.0 )
+          : s == 7 || s == 17 || s == 21 ? vec3( 0.85, 0.55, 0.0 )
+          : s == 16 || s == 18 || s == 23 ? vec3( 0.66, 0.12, 0.0 )
+          : vec3( low ? 0.66 : 0.78, 0.35, low ? 1.0 : 0.0 );
+        vec2 pl2 = wtPool( vAP.xz, w, k.z * smoothstep( 0.975, 0.995, wn.y ), wtFoot );
+        float dk = mix( 1.0, k.x, pl2.x ) * ( 1.0 - 0.28 * pl2.y );
+        float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+        c = max( mix( vec3( lum ), c, 1.0 + 0.18 * pl2.x ), vec3( 0.0 ) ) * dk;
+        wtA = vec2( k.y * pl2.x, pl2.y );
+        ${lv >= 3 ? /* glsl */ `
+        float near = 1.0 - smoothstep( 0.03, 0.12, wtFoot );
+        if ( near > 0.0 ) {
+          // Pürüzlü ıslak beton yansımayı kırar, birikinti düzdür; ikisinde de damla halkaları
+          vec2 rough = vec2( aNoise( vAP * 7.0 ), aNoise( vAP * 7.0 + 19.0 ) ) - 0.5;
+          wtS = ( rough * 0.16 * ( 1.0 - pl2.y ) + wtRipple( vAP.xz ) * ( 0.05 + 0.2 * pl2.y ) * ( 1.0 - smoothstep( 0.02, 0.06, wtFoot ) ) ) * near;
+        }` : ''}
+      } else {
+        // Rüzgâra bakan duvar daha çok ıslanır; saçağın altı kuru
+        float w = wetK.x * ( 1.0 - wtCover( rp + wn * 0.6, 0.5, 1.2 ) ) * clamp( 0.72 - 0.35 * dot( wn, vec3( 0.949, 0.0, 0.316 ) ), 0.0, 1.0 );
+        bool sheet = s == 7 || s == 17 || s == 21 || s == 11 || s == 0;
+        float edge = ${lv >= 2 ? 'aNoise( vec3( ( xFace ? vAP.z : vAP.x ) * 1.1, vAP.y * 0.45, 6.0 ) )' : '0.5'};
+        float dm = smoothstep( 0.1, 0.4, w - 0.25 * edge );
+        c *= mix( 1.0, win.x > 0.5 ? 1.0 : sheet ? 0.88 : 0.74, dm );
+        wtA.x = ( sheet || win.x > 0.5 ? 0.5 : 0.1 ) * dm;
+        ${lv >= 2 ? /* glsl */ `
+        if ( sheet || win.x > 0.5 ) {
+          vec3 r = wtRun( vec2( xFace ? vAP.z : vAP.x, - vAP.y ), 0.16, 0.5, 1.1, wtFoot ) * dm;
+          wtR = r.z;
+          vec3 la = normalize( cross( wn, vec3( 0.0, 1.0, 0.0 ) ) );
+          aBump += - la * r.x * 0.5 * ( dot( la, xFace ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 ) ) < 0.0 ? -1.0 : 1.0 );
+          c *= 1.0 - 0.12 * r.z;
+        }` : ''}
+      }
+    }
+`;
+
+/** archWet'ten önce, dalların dışında: ışık aşamasında da okunan değerler ve pikselin boyu. */
+export const ARCH_WET_VARS = /* glsl */ `
+  vec2 wtA = vec2( 0.0 );
+  vec2 wtS = vec2( 0.0 );
+  vec3 wtN = vec3( 0.0, 1.0, 0.0 );
+  float wtR = 0.0;
+  float wtFoot = max( length( fwidth( vAP ) ) * 0.7, 1e-4 );
+`;
+
+/**
+ * Islak yüzeyin yansıması. P: dünya konumu (kameraya göre), N: dünya normali (eğimli), A: su tabakası ve birikinti. Dönen renk dolaylı
+ * ışığa eklenir. Güneşin parıltısı ayrı (wetSun): gölge ve bulut onu keser.
+ */
+export const wetLook = (P: string, N: string, A: string, lv = wetLevel()): string => /* glsl */ `
+  {
+    vec3 wV = normalize( ${P} );
+    vec3 wNn = ${N};
+    vec3 wRr = reflect( wV, wNn );
+    float wF = wtFres( - dot( wV, wNn ) ) * mix( ${A}.x, 1.0, ${A}.y );
+    vec3 wUp = atmoSky( vec3( 0.0, 1.0, 0.0 ) );
+    vec3 wSky = mix( wUp * 0.16, ${lv >= 2 ? 'atmoSky( normalize( vec3( wRr.x, abs( wRr.y ) + 0.02, wRr.z ) ) )' : 'wUp'}, smoothstep( - 0.12, 0.08, wRr.y ) );
+    ${lv >= 3 ? `if ( ${A}.x + ${A}.y > 0.0 && wNn.y > 0.7 ) wSky = mix( wSky, wUp * 0.13, wtHit( ${P} + vec3( 0.0, 0.06, 0.0 ), wRr ) * mix( 0.75, 1.0, ${A}.y ) );` : ''}
+    reflectedLight.indirectDiffuse += wSky * wF;
+  }
+`;
+
+/** Güneşin ıslak yüzeydeki parıltısı: doğrudan ışığa eklenir (gölgeden önce). */
+export const wetSun = (P: string, N: string, A: string): string => /* glsl */ `
+  #if NUM_DIR_LIGHTS > 0
+    if ( ${A}.x + ${A}.y > 0.0 ) {
+      vec3 wV = normalize( ${P} );
+      vec3 wL = normalize( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );
+      vec3 wNn = ${N};
+      float wSh = mix( 40.0, 420.0, ${A}.y );
+      reflectedLight.directDiffuse += directionalLights[ 0 ].color * ( pow( max( dot( reflect( wV, wNn ), wL ), 0.0 ), wSh ) * wSh * 0.02
+        * wtFres( - dot( wV, wNn ) ) * mix( ${A}.x, 1.0, ${A}.y ) );
+    }
+  #endif
+`;
+
+/** Zemin (groundMaterial.ts LAND'in sonunda): ıslak ot biraz koyu ve doygun, çıplak toprak ve sürülmüş tarla belirgin koyu. */
+export const GROUND_WET = /* glsl */ `
+  if ( wetK.x > 0.0 && gW < 0.5 ) {
+    float wl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+    float bare = smoothstep( - 0.01, 0.04, diffuseColor.r - diffuseColor.g );
+    diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + 0.14 * wetK.x ), vec3( 0.0 ) ) * ( 1.0 - wetK.x * mix( 0.14, 0.34, bare ) );
+  }
+`;
+
+/** Çöl zemini: kum ve kaya ıslanınca koyulaşır, rengi doyar. */
+export const DESERT_WET = /* glsl */ `
+  if ( wetK.x > 0.0 ) {
+    float wl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+    diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + 0.15 * wetK.x ), vec3( 0.0 ) ) * ( 1.0 - 0.32 * wetK.x );
+  }
+`;
+
+/** Şehir yolu: asfalt koyulaşır, su tekerlek izlerinde ve kenarda birikir. */
+export const ROAD_WET = /* glsl */ `
+  vec2 wtA = vec2( 0.0 );
+  float wtFoot = max( length( fwidth( vRW.xz ) ) * 0.7, 1e-4 );
+  if ( wetK.x > 0.0 ) {
+    float u = abs( vRoad.x );
+    float tar = 1.0 - smoothstep( 3.5, 3.7, u );
+    float rut = max( 1.0 - smoothstep( 0.3, 0.9, abs( u - 1.5 ) ), smoothstep( 2.7, 3.4, u ) );
+    vec2 pl = wtPool( vRW.xz, wetK.x * ( 1.0 - wtCover( vCloudW - cameraPosition, 0.8, 1.6 ) ), tar * ( 0.35 + 0.65 * rut ), wtFoot );
+    float wl = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+    diffuseColor.rgb = max( mix( vec3( wl ), diffuseColor.rgb, 1.0 + 0.15 * pl.x ), vec3( 0.0 ) ) * mix( 1.0, 0.6, pl.x ) * ( 1.0 - 0.25 * pl.y );
+    wtA = vec2( 0.4 * tar * pl.x, pl.y );
+  }
+`;

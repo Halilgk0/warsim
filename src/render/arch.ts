@@ -17,6 +17,7 @@ import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { NOISE3, noiseU } from './noiseTex';
 import { SNOW_PARS, linkSnow, snowQDefine, snowU } from './snow';
+import { ARCH_WET_VARS, WET_BODY_VS, WET_BODY_VS_PARS, archWet, wetKey, wetLevel, wetLook, wetMark, wetPars, wetSun, wetU } from './wet';
 
 /** Yüzey türleri (gölgelendiricideki kodlar). */
 export const SURF = {
@@ -944,6 +945,8 @@ const COLOR = /* glsl */ `
     diffuseColor.rgb = aBurn( c );
   }
 `;
+/** COLOR'ın son satırı: ıslaklık (wet.ts) bundan önce girer. */
+const ARCH_END = '    diffuseColor.rgb = aBurn( c );\n';
 
 /**
  * Kar parçası olan yapı ağının güneş gölgesi malzemesi: kar üçgenleri (yüzey ≥ 32: set, yığın, çatı karı, sarkıt) gölge haritasına
@@ -1023,6 +1026,9 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
       return plainArch(shader, !!m.userData.archRising);
     }
     Object.assign(shader.uniforms, archU, noiseU, own, snowU, muzzleGlow, { gBakeAux: bakeU.gBakeAux, gBakeRect: bakeU.gBakeRect, gBakeP: bakeU.gBakeP, gBakeQ: bakeU.gBakeQ });
+    // Yağmurda ıslak sürüm (wet.ts)
+    const wet = wetLevel();
+    if (wet) Object.assign(shader.uniforms, wetU);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float surf;\nattribute vec3 pl;\nattribute vec3 ps;\nattribute vec3 pn;\nvarying float vSurf;\nvarying vec3 vPL;\nvarying vec3 vPS;\nvarying vec3 vAN;\nvarying vec3 vAP;\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float snowOn;\nuniform float archSnow;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1049,7 +1055,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
       .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}\n${WINDOWS}\nvarying vec3 vAPw;\nvarying vec3 vAWN;\nuniform float archCut;\n${MUZZLE_GLSL}\n${SNOW_PARS}\n${BAKE_SUN_GLSL}`)
       // İnşaat: kesme yüksekliğinin üstü çizilmez (setArchCut)
       .replace('#include <clipping_planes_fragment>', m.userData.archRising ? 'if ( vAPw.y > archCut ) discard;' : '')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${wet ? ARCH_WET_VARS + COLOR.replace(ARCH_END, () => archWet() + ARCH_END) : COLOR}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += aEmit;\nif ( muzzleLight > 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * muzzleLit( vAPw, normalize( vAWN ) );')
       // Pist, apron, avlu: yapıların ve ağaçların gölgesi altındaki boyalı zeminden okunur (groundShadow.ts). Yerdeki kar
       // parçası (yığın, set) her yüzüyle okur; yüksekteki noktası gölgenin yerde düştüğü yerden (güneşin karşı yanı)
@@ -1057,6 +1063,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
         '#include <lights_fragment_end>',
         'vec2 aDw = fwidth( vAPw.xz );',
         'bool aPile = vSurf > 31.5;',
+        wet ? wetSun('vAPw - cameraPosition', 'wtNn', 'wtA') : '',
         'if ( vPS.y < 1.6 && ( vAWN.y > 0.9 || aPile ) && abs( vAP.y ) < 1.8 )',
         '  reflectedLight.directDiffuse *= gBakeSun( aPile ? vAPw.xz - snowSun.xz * ( max( vAP.y, 0.0 ) / max( snowSun.y, 0.25 ) ) : vAPw.xz, aDw );',
         // Kar parçası gökyüzünü yönüne göre görür (dik yüz yarısını): setin ve yığının biçimi gölgesiz kalitede de seçilsin
@@ -1069,8 +1076,15 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
         '#include <normal_fragment_maps>',
         'normal = normalize( normal + ( viewMatrix * vec4( aBump, 0.0 ) ).xyz );',
         'if ( aSnow > 0.0 ) normal = snowWrap( normal, 0.14 * aSnow );',
+        wet ? 'vec3 wtNn = normalize( wtN + ( wtN.y > 0.45 ? vec3( - wtS.x, 0.0, - wtS.y ) : aBump ) );' : '',
       ].join('\n'));
+    if (wet) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${wetPars('aNoise')}`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vAPw - cameraPosition )', 'wtNn', 'wtA')}`);
+    }
   };
+  wetMark(m);
   m.customProgramCacheKey = () => (m.userData.archRising ? 'archRising' : 'arch') + (glBare('structGroup') ? 'B' : glPlain() ? 'P' : snowU.snowQ.value);
   return m;
 }
@@ -1093,7 +1107,11 @@ export function archBakedMaterial(src: THREE.Material, maps: { albedo: THREE.Tex
   m.userData.arch = own;
   const snow = snowK > 0 && own.archSnow.value > 0;
   const night = glow > 0 || windows;
+  // Vitrindeki top (archSnow 0) hep kuru
+  const outdoors = own.archSnow.value > 0;
+  if (outdoors) wetMark(m);
   m.onBeforeCompile = (shader) => {
+    const wet = outdoors ? wetLevel() : 0;
     linkAtmosphere(shader);
     linkCloudShadow(shader);
     Object.assign(shader.uniforms, noiseU, own);
@@ -1168,12 +1186,43 @@ void RE_Direct_Metal( const in IncidentLight directLight, const in vec3 geometry
           totalEmissiveRadiance += vec3( 1.0, 0.72, 0.4 ) * 0.9 * aw.b * archNight * archLit * glassOk;
         }`);
     }
+    if (wet) {
+      Object.assign(shader.uniforms, wetU);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWtN;\n${WET_BODY_VS_PARS}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWtN = objectNormal;\n${WET_BODY_VS}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWtN;\nvarying vec4 vWtG;${windows || metal ? '' : `\n${ATMO_PARS}`}`)
+        .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${wetPars()}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bakedWet()}`)
+        .replace('aGloss = aos_.g * dmg;', 'aGloss = mix( aos_.g * dmg, 0.82, 0.6 * wtF );')
+        .replace('#include <aomap_fragment>', metal ? '#include <aomap_fragment>' : `#include <aomap_fragment>\nif ( wtF > 0.0 ) {\n  vec3 wtNn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );\n  vec2 wtA = vec2( 0.45 * wtF, 0.0 );\n  ${wetLook('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}\n}`);
+    }
     // Kış: yalnız üst yüzlerde kar (snowK kadar); yüzün yönü modelin köşe normalinden (ekran türevi uzak üste benek yapıyordu)
     if (snow) linkSnow(shader, snowK, false, true);
   };
-  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M3' : '');
+  m.customProgramCacheKey = () => (snow ? `archBaked${snowK}` : 'archBakedDry') + (glow > 0 ? `G${glow}` : '') + (windows ? 'W' : '') + (metal ? 'M3' : '') + (outdoors ? wetKey() : '');
   return m;
 }
+
+/** Dokulu parçada su: üst yüz parlar, yanlardan süzülür (wet.ts wtBody). Boyayı normal haritasından sonra ıslatır; gölgedeki alt yüz az. */
+const bakedWet = (): string => /* glsl */ `
+  float wtF = 0.0;
+  {
+    vec3 dpx = dFdx( vAP );
+    vec3 dpy = dFdy( vAP );
+    float foot = length( abs( dpx ) + abs( dpy ) );
+    if ( wetK.x > 0.0 ) {
+      vec3 wn = normalize( vWtN ) * ( gl_FrontFacing ? 1.0 : - 1.0 );
+      wtF = wetK.x * ( 1.0 - wtCover( vCloudW - cameraPosition, 1.8, 2.6 ) ) * mix( 1.0, 0.3, smoothstep( 0.2, 0.9, dot( wn, vWtG.xyz ) ) );
+      vec3 gr;
+      vec2 o = wtBody( vAP, wn, vWtG, wtF, foot, gr );
+      if ( wtF > 0.0 ) normal = wtBend( normal, gr * 0.5, dpx, dpy, faceDirection );
+      diffuseColor.rgb *= 1.0 - 0.22 * wtF - 0.1 * o.x;
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5 ), o.y * 0.5 );
+    }
+  }
+`;
 
 /**
  * İnşaattaki bina: y'nin (dünya kotu) üstü çizilmez, null: bina bitti. three.js'in kırpma düzlemi yerine kendi sürümümüz:

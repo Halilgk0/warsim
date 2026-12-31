@@ -13,6 +13,8 @@ import { SNOW_PARS, snowU } from './snow';
 import { linkCloudShadow } from './clouds';
 import { BAKE_SUN_GLSL, bakeU } from './groundBake';
 import { glPlain } from '../glGuard';
+import { NOISE3, noiseU } from './noiseTex';
+import { ROAD_WET, wetKey, wetLevel, wetLook, wetMark, wetPars, wetSun, wetU } from './wet';
 
 const ASPHALT = new THREE.Color(0x7f7a72);
 const VERGE = new THREE.Color(0xb9b0a0);
@@ -121,9 +123,18 @@ function roadMaterial(): THREE.MeshLambertMaterial {
           float k = smoothstep( 0.16, 0.62, d + r * 0.55 - t * 1.05 );
           if ( u > 3.6 ) k = max( k, 0.94 );
           diffuseColor.rgb = mix( diffuseColor.rgb * vec3( 0.8, 0.8, 0.84 ), snowShade( 0.58 + r * 0.9 ), k * 0.96 );
-        }`);
+        }${wetLevel() ? ROAD_WET : ''}`);
+    if (wetLevel()) {
+      Object.assign(shader.uniforms, wetU, noiseU);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${NOISE3}\n${wetPars('aNoise')}`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 wtNn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${wetSun('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vCloudW - cameraPosition )', 'wtNn', 'wtA')}`);
+    }
   };
-  m.customProgramCacheKey = () => (glPlain() ? 'roadPlain' : 'roadRibbon');
+  wetMark(m);
+  m.customProgramCacheKey = () => (glPlain() ? 'roadPlain' : `roadRibbon${wetKey()}`);
   return m;
 }
 

@@ -36,7 +36,7 @@ export const snowU = {
   snowNrm: { value: null as THREE.DataTexture | null },
   /**
    * Kalite: 0 Düşük (kabartma tek ölçek), 1 Orta (iki ölçek), 2 Yüksek (üç ölçek ve pırıltı). Gölgelendiriciye tekdüze değer olarak
-   * değil, derlemede sabit olarak girer (snowQDefine); bkz. snowQRev.
+   * değil, derlemede sabit olarak girer (snowQDefine); bkz. snowQRev. Onlar basamağı yağmurda yüzeylerin ıslaklık düzeyi (wet.ts).
    */
   snowQ: { value: 1 },
   /** Yönlü ışığın geldiği yön (dünya ekseninde, birim; gündüz güneş, gece ay): pırıltı ve yumuşak gölge sınırı. */
@@ -79,7 +79,7 @@ export const snowQRev = (): number => qRev;
 /** Derlenen gölgelendiricinin kar kalitesi (common'dan önce, SNOW_PARS'tan önce). Malzemeyi kar malzemesi diye işaretler. */
 export function snowQDefine(m: THREE.Material): string {
   m.userData.snowQ = true;
-  return `#define SNOW_Q ${snowU.snowQ.value}`;
+  return `#define SNOW_Q ${snowU.snowQ.value % 10}`;
 }
 /**
  * Kar malzemelerinin q kalitesindeki programlarını derlemeye başla; ekrandaki malzemelere dokunulmaz, eski programlarıyla çizilirler
@@ -97,7 +97,7 @@ export function compileSnowQ(root: THREE.Object3D, q: number, compile: (list: TH
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (!m.userData.snowQ) continue;
       const c = mesh.geometry.attributes.color as THREE.BufferAttribute | undefined;
-      const key = `${m.type}|${m.customProgramCacheKey()}|${m.side}|${m.transparent}|${m.vertexColors}|${!!mesh.isInstancedMesh}|${!!mesh.instanceColor}|${c?.itemSize ?? 0}`;
+      const key = `${m.type}|${m.customProgramCacheKey()}|${m.defines ? Object.keys(m.defines).join() : ''}|${m.side}|${m.transparent}|${m.vertexColors}|${!!mesh.isInstancedMesh}|${!!mesh.instanceColor}|${c?.itemSize ?? 0}`;
       if (seen.has(key)) continue;
       seen.add(key);
       list.push(Object.create(mesh, { material: { value: Object.create(m) } }) as THREE.Object3D);

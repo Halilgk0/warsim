@@ -24,6 +24,7 @@ import { glBare, glPlain } from '../glGuard';
 import { linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { anisoTexture } from './aniso';
+import { DESERT_WET, wetLevel, wetU } from './wet';
 
 /** Renkler doğrusal uzayda olmalı (tonlar sRGB). */
 function toLinear(c: number): number {
@@ -404,13 +405,13 @@ function desertMaterial(): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, waterU, snowU, noiseU, groundU);
+    Object.assign(shader.uniforms, waterU, snowU, noiseU, groundU, wetLevel() ? wetU : {});
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float water;\nvarying float vWater;\nattribute vec2 land;\nvarying vec2 vLand;\nvarying vec3 vTN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = water;\nvLand = land;\nvTN = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\nvarying float vWater;\n${LAND_PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND_FS}`)
+      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${wetLevel() ? 'uniform vec4 wetK;' : ''}\nvarying float vWater;\n${LAND_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND_FS}${wetLevel() ? DESERT_WET : ''}`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         float faceDirection = 1.0;
         vec3 normal = normalize( vNormal );
@@ -488,7 +489,7 @@ function desertGroundMaterial(height: { value: THREE.Texture | null }): THREE.Me
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
-    Object.assign(shader.uniforms, waterU, snowU, noiseU, groundU, desertU, { gTall: groundMatU.gTall, dzHeight: height });
+    Object.assign(shader.uniforms, waterU, snowU, noiseU, groundU, desertU, wetLevel() ? wetU : {}, { gTall: groundMatU.gTall, dzHeight: height });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 node;\nuniform sampler2D gTall;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
@@ -499,8 +500,8 @@ function desertGroundMaterial(height: { value: THREE.Texture | null }): THREE.Me
           transformed.y = texelFetch( gTall, ivec2( int( position.y + 0.5 ), int( node.w + 0.5 ) ), 0 ).r;
         }`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${WATER_UNIFORMS}\n${LAND_UNIFORMS}\n${DZ_PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${DZ_FS}\n${LAND_FS}`)
+      .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${wetLevel() ? 'uniform vec4 wetK;' : ''}\n${WATER_UNIFORMS}\n${LAND_UNIFORMS}\n${DZ_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${DZ_FS}\n${LAND_FS}${wetLevel() ? DESERT_WET : ''}`)
       .replace('#include <opaque_fragment>', `${WATER_FS}\n#include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         float faceDirection = 1.0;

@@ -14,6 +14,7 @@ import { ATMO_PARS, linkAtmosphere } from './atmosphere';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { NATION_ID, type Livery, type MarkSpot, type Nation } from './liveries';
 import { SELF_SHADOW_PARS, selfShadowUniforms } from './selfShadow';
+import { WET_BODY_VS, WET_BODY_VS_PARS, wetKey, wetLevel, wetMark, wetPars, wetU } from './wet';
 
 export interface SkinInfo {
   livery: Livery;
@@ -984,6 +985,32 @@ const REFL = /* glsl */ `
   }
 `;
 
+/**
+ * Islak boya (wet.ts; COLOR'ın sonunda): su tabakası yüzeyi parlatır, mat boya koyulaşır; süzülen su ve çarpan damla normali eğer.
+ * Yalnız üstü 3 m'den yüksek bir çatıyla örtülüyse kuru (hangardaki uçak; kendi kanadının altı sayılmaz).
+ */
+const WET_SKIN = /* glsl */ `
+  float wtF = 0.0;
+  vec3 wtGr = vec3( 0.0 );
+  vec3 wtDx = dFdx( vSkP );
+  vec3 wtDy = dFdy( vSkP );
+  if ( wetK.x > 0.0 ) {
+    float open = 1.0;
+    #ifdef USE_FOG
+      if ( vWtG.w < 1.0 ) open = 1.0 - wtCover( vFogRel, 3.4, 4.2 );
+    #endif
+    wtF = wetK.x * open * mix( 1.0, 0.35, smoothstep( 0.2, 0.9, dot( skN, vWtG.xyz ) ) );
+    vec2 wo = wtBody( skP, skN, vWtG, wtF, length( abs( wtDx ) + abs( wtDy ) ), wtGr );
+    wtGr *= mix( 0.5, 0.35, skMetal );
+    diffuseColor.rgb *= 1.0 - ( mix( 0.2, 0.05, skMetal ) * smoothstep( 0.2, 0.7, skRough ) + 0.04 ) * wtF - 0.12 * wo.x;
+    skRough = mix( skRough, mix( 0.24, max( 0.3, skRough * 0.8 ), skMetal ), 0.75 * wtF );
+    skRough = mix( skRough, 0.12, wo.x * 0.6 );
+    // Çarpan damlanın sıçrattığı ince su: bir an beyazlar
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55 ), wo.y * 0.45 );
+    skMetal *= 1.0 - wo.y * 0.4;
+  }
+`;
+
 const CAMO_ID = { wavy: 1, splinter: 2, soft: 3 } as const;
 
 /** Modelin kaplama malzemesi (model başına bir tane; gölgelendirici programı boya türü ve ayrıntıya göre paylaşılır). */
@@ -1021,9 +1048,11 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
   m.userData.skinFine = fine.skF.value;
   m.userData.skinTrim = fine.skFr;
   if (lv.nose?.low) m.userData.noseLow = true;
+  wetMark(m);
   m.onBeforeCompile = (shader) => {
     linkAtmosphere(shader);
     Object.assign(shader.uniforms, u, fine, selfShadowUniforms, bakeU, skinGround, skinFlash, skinBurn);
+    const wet = wetLevel();
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkP;\nvarying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = position;\nvSkN = objectNormal;');
@@ -1036,12 +1065,24 @@ export function skinMaterial(info: SkinInfo, detail: number): THREE.MeshPhongMat
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${DIFFUSE}`)
       // Havadaki uçağı gök her yandan aydınlatır: gölgedeki yüz kömür gibi kararmasın
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.3;\n${HAZE}\n#include <aomap_fragment>\n${REFL}`);
+    // Yağmurda ıslak sürüm (wet.ts): su üst yüzden yanlara, havada kuyruğa süzülür
+    if (wet) {
+      Object.assign(shader.uniforms, wetU);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${WET_BODY_VS_PARS}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WET_BODY_VS}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vWtG;')
+        .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>\n${wetPars()}`)
+        .replace('/* sk:renk */', `${WET_SKIN}\n/* sk:renk */`)
+        .replace('#include <lights_phong_fragment>', 'if ( wtF > 0.0 ) normal = wtBend( normal, wtGr, wtDx, wtDy, faceDirection );\n#include <lights_phong_fragment>');
+    }
   };
   // Bulut gölgesi DIFFUSE'da (güneşin bütün parlamalarıyla birlikte)
   m.defines = { CLOUD_SHADE_LATE: '' };
   if (detail) m.defines.SKIN_DETAIL = '';
   if (f === 'metal') m.defines.SKIN_METAL = '';
   if (f === 'gloss') m.defines.SKIN_GLOSS = '';
-  m.customProgramCacheKey = () => `skin-${f}-${detail}`;
+  m.customProgramCacheKey = () => `skin-${f}-${detail}${wetKey()}`;
   return m;
 }

@@ -14,6 +14,7 @@ import { nearGrass } from './groundTex';
 import { pixelTexture } from './pixelLoad';
 import { SNOW_PARS, snowQDefine, snowU } from './snow';
 import { anisoTexture } from './aniso';
+import { GROUND_WET, wetLevel, wetPars, wetU } from './wet';
 
 export const groundMatU = {
   /** Dalga dokusu: rg eğim. */
@@ -213,6 +214,10 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
     linkAtmosphere(shader);
     linkCloudShadow(shader);
     Object.assign(shader.uniforms, bakeU, groundMatU, nearGrass(), noiseU, snowU);
+    // Yağmurda ıslak sürüm (wet.ts)
+    const wet = wetLevel();
+    if (wet) Object.assign(shader.uniforms, wetU);
+    const water = wet >= 3 ? WATER.replace('vec3 wn = normalize(', () => 'if ( gFoot < 0.1 && wetK.y > 0.0 ) wg += wtRipple( wp ) * 0.22 * ( 1.0 - smoothstep( 0.03, 0.1, gFoot ) );\n    vec3 wn = normalize(') : WATER;
     // node: düğümün köşesi (xz), kare boyu, dokudaki satırı; kare boyu 0 ise köşe olduğu gibi (haritanın ötesindeki deniz)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 node;\nuniform sampler2D gTall;')
@@ -225,7 +230,8 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
         }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${snowQDefine(m)}\n${PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND}`)
+      .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>${wet ? `\n${wetPars()}` : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${LAND}${wet ? GROUND_WET : ''}`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         float faceDirection = 1.0;
         vec3 normal = normalize( ( viewMatrix * vec4( gNw, 0.0 ) ).xyz );
@@ -235,7 +241,7 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         reflectedLight.directDiffuse *= gX.b;
         if ( gSnow > 0.0 ) snowLight( reflectedLight, gSnow, snowGlint( vCloudW, gNw, gFoot ) );`)
-      .replace('#include <opaque_fragment>', `${WATER}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${water}\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `groundBaked${snowU.snowQ.value}`;
   return m;
