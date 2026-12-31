@@ -605,7 +605,7 @@ const COLOR = /* glsl */ `
       if ( fgr > 0.01 ) {
         float gh = aHash( floor( vAP * vec3( 7.0, 1.0, 7.0 ) ) );
         c *= 1.0 + ( gh - 0.5 ) * 0.22 * fgr;
-        c = mix( c, gh > 0.994 ? vec3( 0.85, 0.8, 0.35 ) : vec3( 0.86, 0.86, 0.8 ), step( 0.988, gh ) * 0.8 * fgr );
+        c = mix( c, gh > 0.994 ? vec3( 0.85, 0.8, 0.35 ) : vec3( 0.86, 0.86, 0.8 ), step( 0.988, gh ) * 0.8 * fgr * smoothstep( 0.86, 0.95, n.y ) );
       }
     } else if ( s == 13 ) {
       // Kaldırım taşı: 0,6 m plakalar. Derzler ince ve uzakta söner (2026-11-17: koyu ve her mesafede keskin derzler
