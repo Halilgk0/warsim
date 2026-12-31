@@ -401,6 +401,8 @@ export const TECH: TechNode[] = [
     ac('mig19pt', 'enerji', 7, 420, ['j_swept', 'su_rd9']),
     ac('mig21', 'enerji', 7, 460, ['j_swept', 'su_r11']),
     ac('su7b', 'taarruz', 7, 440, ['j_swept', 'su_al7']),
+    // Yak-28B Il-28'in ardından; motoru MiG-21F-13'ünkünün kardeşi
+    ac('yak28b', 'bombardiman', 7, 430, ['j_swept', 'su_r11']),
   ]),
   ac('f15a', 'hafif', 8, 0, ['future'], { future: true }),
   ac('f22a', 'hafif', 8, 0, ['future'], { future: true }),
@@ -593,7 +595,7 @@ export const PATH_PARENT: Record<string, string> = {
   ac_f104a: 'ac_f100d',
   // Batı Almanya'nın yolu Doğu'nun MiG-15'inden ayrı ilerler
   ac_cl13: 'ac_f84fde', ac_f104g: 'ac_cl13', ac_g91r3: 'ac_f84fde', ac_mig19ddr: 'ac_mig15ddr',
-  ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10',
+  ac_yak23: 'ac_yak9p', ac_mig17: 'ac_mig15', ac_mig19pt: 'ac_mig17', ac_mig21: 'ac_mig19pt', ac_su7b: 'ac_il10', ac_yak28b: 'ac_il28',
 };
 
 function nationPaths(list: TechNode[]): void {

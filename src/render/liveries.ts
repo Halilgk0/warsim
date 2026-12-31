@@ -260,6 +260,7 @@ export const LIVERIES: Record<string, Livery> = {
   mig21: metal(),
   su7b: metal(),
   yak23: metal(),
+  yak28: metal(),
   il28: metal(),
   il28ddr: metal(),
   // Tu-14: Deniz Havacılığında çıplak metal
@@ -357,7 +358,7 @@ export function nationOf(origin: string | undefined): Nation | null {
 }
 
 // Savaş sonrası Sovyet jetleri: beyaz kenarın dışında ince kırmızı çizgi (su50; kullanıcının görsellerinden ölçüldü)
-Object.assign(MODEL_NATION, { yak23: 'su50', mig17: 'su50', mig19pt: 'su50', mig21: 'su50', su7b: 'su50' } satisfies Record<string, Nation>);
+Object.assign(MODEL_NATION, { yak23: 'su50', yak28: 'su50', mig17: 'su50', mig19pt: 'su50', mig21: 'su50', su7b: 'su50' } satisfies Record<string, Nation>);
 MODEL_NATION.b66 = 'us47';
 MODEL_NATION.sabre = 'us47';
 

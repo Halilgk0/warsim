@@ -176,6 +176,8 @@ export const BOMBS: Record<string, BombDef> = {
   b500: { name: '500 kg', mass: 500, blastRadius: 55, damage: 160 },
   b800: { name: '800 kg', mass: 800, blastRadius: 68, damage: 240 },
   b1000: { name: '1000 kg', mass: 1000, blastRadius: 75, damage: 290 },
+  b1500: { name: '1500 kg', mass: 1500, blastRadius: 90, damage: 410 },
+  b3000: { name: '3000 kg', mass: 3000, blastRadius: 122, damage: 740 },
 };
 
 export const ROCKETS: Record<string, RocketDef> = {
@@ -278,6 +280,9 @@ export const STORES: Record<string, StoreDef> = Object.fromEntries([
   bomb('fab250', 'FAB-250 (250 kg)', 'FAB-250', BOMBS.b250, SU),
   bomb('fab500', 'FAB-500 (500 kg)', 'FAB-500', BOMBS.b500, SU),
   bomb('fab1000', 'FAB-1000 (1000 kg)', 'FAB-1000', BOMBS.b1000, SU, ['w_heavybomb']),
+  // Büyük FAB'lar yalnız gerçekte taşıyan yeni bombardımanlarda (ötekilerin dengesi değişmesin)
+  { ...bomb('fab1500', 'FAB-1500 (1500 kg)', 'FAB-1500', BOMBS.b1500, SU, ['w_heavybomb']), carriers: ['yak28b', 'tu4'] },
+  { ...bomb('fab3000', 'FAB-3000 (3000 kg)', 'FAB-3000', BOMBS.b3000, SU, ['w_heavybomb']), carriers: ['yak28b', 'tu4'] },
   // İngiliz / Amerikan libre serisi
   bomb('lb100', 'AN-M30 (100 lb)', '100 lb', BOMBS.lb100, LB),
   bomb('lb250', 'GP 250 lb (113 kg)', '250 lb', BOMBS.lb250, LB),
@@ -1306,6 +1311,18 @@ export const STORE_TABLE: Record<string, AircraftStores> = {
       { id: 'lb500x24', name: '24 × 500 lb', place: [P('b', 'lb500', 24)] },
       { id: 'lb1000x15', name: '15 × 1000 lb', place: [P('b', 'lb1000', 15)] },
       { id: 'lb250x28', name: '28 × 250 lb (alan)', place: [P('b', 'lb250', 28)] },
+    ],
+  },
+  // Yak-28B: gövdedeki bölmede en çok 3.000 kg
+  yak28b: {
+    maxLoad: 3000, hardpoints: [hp('b', 'Bomba bölmesi', 'bay', 1, 8, 3000, ['bomb'])],
+    presets: [
+      { id: 'fab250x8', name: '8 × FAB-250', place: [P('b', 'fab250', 8)] },
+      { id: 'fab500x4', name: '4 × FAB-500', place: [P('b', 'fab500', 4)] },
+      { id: 'fab500x6', name: '6 × FAB-500', place: [P('b', 'fab500', 6)] },
+      { id: 'fab100x8', name: '8 × FAB-100', place: [P('b', 'fab100', 8)] },
+      { id: 'fab1500', name: '2 × FAB-1500', place: [P('b', 'fab1500', 2)] },
+      { id: 'fab3000', name: 'FAB-3000', place: [P('b', 'fab3000', 1)] },
     ],
   },
   // ---------------------------------------------------------- son pervaneliler

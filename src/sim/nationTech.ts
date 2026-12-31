@@ -594,7 +594,7 @@ const VARIANTS: Record<NationId, Record<string, Variant>> = {
     },
     w_heavybomb: {
       name: L('FAB-1000 bombası', 'FAB-1000 bomb'),
-      desc: L('1.000 kg’lık FAB-1000 ve 500 kg’lık FAB-500 için güçlendirilmiş askılar.', 'Strengthened racks for the 1,000 kg FAB-1000 and the 500 kg FAB-500.'),
+      desc: L('1.000 kg’lık FAB-1000 ve 500 kg’lık FAB-500 için güçlendirilmiş askılar; en büyük bombardımanlarda FAB-1500 ve FAB-3000 de.', 'Strengthened racks for the 1,000 kg FAB-1000 and the 500 kg FAB-500; the biggest bombers can also take the FAB-1500 and FAB-3000.'),
     },
     f_bigtank: {
       name: L('Büyük atılabilir tanklar', 'Larger drop tanks'),

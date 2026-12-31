@@ -2521,6 +2521,21 @@ const DEFS: AircraftDef[] = [
     buildTime: 440, cruiseAlt: 10000, vmaxKmh: 1015, vmaxAlt: 1800,
   },
   {
+    // Yak-28B (ru ve en wikipedia): boş 9.970, normal 14.600, azami 16.500 kg; 11,78 m açıklık, 20,02 m boy, 35,25 m² alan, 45° geri çekik kanat.
+    // İki R-11AF2-300, her biri 46,0 kN, art yakıcıyla 59,8 kN. En çok 1.830 km/sa, tavan 15.300 m, menzil 2.070 km. Sağda tek NR-23 (50 mermi),
+    // bölmede 3.000 kg'a dek bomba. İç yakıt tahmin (normal kalkış ağırlığından boş uçak, iki kişi ve 1.000 kg bomba düşülerek); özgül yakıt
+    // tüketimi MiG-21F-13'ün aynı aileden motoruyla aynı.
+    id: 'yak28b', name: 'Yakovlev Yak-28B', abbr: 'Yak-28B', origin: 'Sovyetler Birliği', year: 1960,
+    generation: 'J2', role: 'bomber', model: 'yak28',
+    description: 'Ses hızını aşan ilk Sovyet cephe bombardıman uçağı: navigatör camlı burunda, pilot kabarcık kanopinin altında oturur. Kanat altındaki art yakıcılı iki motoruyla yüksekte saatte 1.800 km’yi geçer. Gövdesinin altında önde ve arkada birer takım, kanat uçlarında küçük destek tekerleri vardır. 3 tona kadar bomba taşır; tareti yok, tek 23 mm topu ileri bakar.',
+    hp: 430, armor: 0.12, crew: 2, engine: jet('2 × Tumansky R-11AF2-300', 46.0, { count: 2, abKn: 59.8, spool: 4.5, tsfc: 0.095, inletLoss: 0.09 }),
+    massEmpty: 9970, fuelKg: 3400, wingArea: 35.25, span: 11.78, clMax: 1.1, flapCl: 1.35, oswald: 0.7, mcrit: 0.88, mdd: 0.92, machTuck: 0.05, vneKmh: 1150, nMax: 4,
+    roll: [85, 560, 850], tactic: 'energy', tailDragger: false, gOnset: 3.5, visualRange: 5500,
+    guns: [gun('nr23', 1, 50, 'nose')],
+    loadouts: [STD],
+    buildTime: 410, cruiseAlt: 10500, cd0: 0.019, vmaxKmh: 1830, vmaxAlt: 11000,
+  },
+  {
     // Tu-14 (ilk uçuş 1949, hizmette 1952–1959): Deniz Havacılığının jet torpido bombardıman uçağı. 2 × VK-1 (26,48 kN), boş 14.930 kg, kalkış
     // 21.000 kg (en çok 25.350), deniz seviyesinde 800, 5000 m'de 845 km/h, 5000 m'ye 9,5 dk; burunda iki, KDU-81 kuyruk
     // taretinde iki NR-23; 3000 kg bomba, mayın ya da torpido (Gunston 1995; Wikipedia). Nişancı ayrı basınçlı kabinde.
@@ -2785,7 +2800,7 @@ const LENGTHS: Record<string, number> = {
   b17g: 22.5, canberra: 19.96, i16: 6.13, he112b1: 9.3, yak1: 8.48, mig3: 8.25, lagg3: 8.81, la5fn: 8.67, il4: 14.76, pe8: 23.2, tu2: 13.8, yak9p: 8.55, su9: 10.546, mig9: 9.75, a6m2: 9.06, a6m5: 9.121, ki43: 8.83, ki44: 8.84, ki61: 8.75, ki84: 9.92, n1k2: 9.346, ki45: 10.6, ki102: 11.45, j2m3: 9.695, g4m2: 19.97, ki67: 18.7, b5n2: 10.3, b6n2: 10.865, hs129b2: 9.75, hs123a1: 8.33, do217e2: 17.2, he177a5: 22.0, me410a1: 12.48, blenheim: 12.98, p40e: 9.66, pe2: 12.66, yak3: 8.5, la7: 8.6, p38j: 11.53,
   f6f5: 10.24, f4f4: 8.76, lancaster: 21.11, halifax3: 21.82, mosquito: 12.47, hornet3: 11.18, seafury: 10.57, f8f: 8.61, f4u4: 10.27, ad4: 11.84, a26b: 15.24, a20g: 14.63, b29: 30.18,
   he162: 9.05, kikka: 9.25, f80c: 10.49, vampire: 9.37, ar234: 12.64, il28: 17.65, ar234c3: 12.84, b57b: 19.96, tu14: 21.95, mig21: 13.46, f4e: 19.2, f15a: 19.43, rafale: 15.27, f22a: 18.92,
-  b66b: 22.91,
+  b66b: 22.91, yak28b: 20.02,
   f9f2: 11.41, f84f: 13.23, a4b: 12.01, f100d: 15.24, f8u2: 16.84,
   f104a: 16.69,
   il28ddr: 17.65, f84fde: 13.23, cl13: 11.44, f104g: 16.66, g91r3: 10.3, mig19ddr: 12.54,

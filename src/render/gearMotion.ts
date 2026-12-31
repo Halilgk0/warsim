@@ -35,6 +35,8 @@ export const GEAR_EXTRA: readonly (readonly [string, number])[] = [
   ['takimLC', -1.247], ['takimRC', 1.247],
   // Il-28: burun bacağının önündeki levha (bacakla döner, yuvada yüzeye kayar)
   ['takimNP', 0],
+  // Yak-28: gövdenin arkasındaki çift tekerlekli takım (geriye katlanır)
+  ['takimA', 1],
 ];
 /** Yuvaları kapatan kabuk: tersine, yalnız takım toplanınca (ve uzakta küçükken) görünür. */
 export const GEAR_COVER: readonly string[] = ['ortuL', 'ortuR', 'ortuN'];
@@ -190,6 +192,7 @@ const MOUTH: Record<string, readonly (readonly [number, number, number, number, 
   mig21: [[-0.4, 0.4, 3.9, 5.8, 0, 0, 1], [0.3, 0.63, -0.3, 1.2, null, 0, 1], [0.63, 2.0, -1.0, 1.0, 0.7, 0.45, 1, 1]],
   mig19pt: [[-0.5, 0.5, 4.3, 5.8, 0, 0, 1], [0.8, 1.75, 0, 2.2, 1.75, 0, 1], [1.75, 2.5, 0, 2.2, 1.75, 0.45, 1, 1]],
   yak23: [[-0.3, 0.3, 2.1, 3.1, 0, 0, 1], [0.04, 0.42, -0.7, 0.1, 0.345, 0, 1], [0.335, 0.75, -0.7, 0.1, 0.35, 0.45, 1, 1]],
+  yak28: [[-0.5, 0.5, 2.9, 5.2, 0, 0, 1], [-0.5, 0.5, -6.2, -4.3, 0, 0, 1]],
   su7b: [[-0.5, 0.5, 4.0, 5.7, 0, 0, 1], [0.3, 1.2, -1.2, 0.7, 0.55, 0, 1], [1.2, 2.4, -0.6, 0.7, 1.42, 0.45, 1, 1]],
   a4: [[0.6, 1.5, 0.46, 1.2, 0.72, 0, 1], [0.6, 1.5, -1, 0.46, 0.9, 0, 1], [-0.2, 0.2, 1.8, 2.4, 0, 0.45, 1, 1], [-0.3, 0.3, 2.4, 4.7, -0.14, 0, 1]],
   b66: [[-0.5, 0.5, 6.8, 9.5, -0.33, 0, 1]],
