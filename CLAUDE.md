@@ -1970,13 +1970,17 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       normale döner), ana menüdeki destekçi düğmesinde %20 işareti. Bir kez bildirim (`warsim.testpilotu.<ad>`); Play uygulamasında
       indirim anılmaz (Play kuralı), sitede ilk girişte ayrıca indirim bildirimi (`warsim.testpilotu.indirim.<ad>`). Deneme: scratchpad
       `pilot/sunucu_dene.mjs` (28 deneme, sahte Polar), `pilot/arayuz_dene.cjs`.
-- **Discord bağlantısı ve `/profil` kartı** (2026-12-31; yayını kullanıcının "gönder" sözünü bekliyor): Profil → Discord satırı "Bağla" 8 karakterlik,
+- **Discord bağlantısı, `/profil` kartı ve destekçi rolleri** (2026-12-31): Profil → Discord satırı "Bağla" 8 karakterlik,
   10 dakikalık kod verir (`src/ui/profile.ts` `discordRow`, `net/social.ts` `makeDiscordCode`; `/api/discord`, `/api/discord/code`; migration 0027
   `discord_links`, `discord_codes`). Oyuncu Discord'da `/profil` yazar, bağlı değilse yanıttaki "Kodu gir" düğmesiyle kodu yazar (düğmenin adı oyundaki
-  adımlarla aynı kalmalı). Bot ayrı Worker'dır (`warsimbox-discord`; kodu git dışında, `release/discord/bekleyen-profil/oda`, yayınlanınca `oda`): oyuna yalnız
-  Cloudflare'in servis bağlantısıyla, `worker/index.ts` `DiscordGate` (`link`, `card`) üzerinden gelir; internete açık ucu yok. Kart herkese açık profille aynı
+  adımlarla aynı kalmalı). Bot ayrı Worker'dır (`warsimbox-discord`; kodu git dışında, `release/discord/oda`): oyuna yalnız
+  Cloudflare'in servis bağlantısıyla, `worker/index.ts` `DiscordGate` (`link`, `card`, `supporters`) üzerinden gelir; internete açık ucu yok. Kart herkese açık profille aynı
   veriyi (`playerCard`) gösterir: skorunu gizleyende yalnız ad ve rozetler; duyurulmamış uçaklar yazılmaz (`ucak.json` yalnız ana oyunun ansiklopedisinden).
   Sohbet seviyesi oyunda değil, o serviste sayılır (Discord hesabı başına mesaj sayısı; içerik okunmaz, dakikada en çok bir mesaj, bir yıl yazmayanınki silinir).
+  - Destekçi rolleri (kullanıcı, 2026-12-31): bağlı destekçi, seviyesinin rolünü (kurucuysa onu da) kendiliğinden alır (servis `oda/roller.js`; oyundan
+    `supporters`: Discord numarası, seviye, kurucu; tutar gitmez). Hesap bağlanınca hemen, sonra 5 dakikada bir eşitlenir: seviye değişince, iadede,
+    bağlantı ya da hesap silinince rol değişir. Yalnız servisin verdiği rol geri alınır, elle verilene dokunulmaz. Sunucudan çıkıp dönen, `/profil` yazınca
+    ya da en geç bir günde rolünü geri alır.
   - Yayın sırası: migration 0027 (canlı, push'tan önce) → oyun (iki site) → Discord servisi (`yayinla.mjs`: simgeler, servis, komut) → `kur.mjs kur` (sık
     sorulanlar). `LEGAL_VERSION` yayın gününe çekilir (gizlilik, KVKK ve hesap silme metinleri Discord'u anlatır). Denemeler: `oda/profil_dene.mjs <kök>`
     (oyunun yerel sunucusu + servis + sahte Discord), `oda/yerel_dene.mjs` (ses odaları).
