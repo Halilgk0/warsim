@@ -169,6 +169,11 @@ export class ProfileBox {
     this.el.classList.add('hidden');
   }
 
+  /** Destekçi mi: hesap bağlanınca Discord'daki rolü de kendiliğinden gelir (servis verir). */
+  private get supporter(): boolean {
+    return !!this.profile && accountTier(this.profile.account) > 0;
+  }
+
   private dropDiscord(): void {
     this.dc = null;
     this.dcAsk = false;
@@ -225,7 +230,8 @@ export class ProfileBox {
     if (!link || link.at === before) return Date.now() >= c.expires ? this.render() : this.waitDiscord();
     p.discord = link;
     this.dropDiscord();
-    this.pwMsg = L(`Discord hesabın bağlandı: ${link.name}. Sohbette /profil yazınca kartın gelir.`, `Your Discord account is linked: ${link.name}. Type /profile in the chat to show your card.`);
+    this.pwMsg = L(`Discord hesabın bağlandı: ${link.name}. Sohbette /profil yazınca kartın gelir.`, `Your Discord account is linked: ${link.name}. Type /profile in the chat to show your card.`)
+      + (this.supporter ? L(' Destekçi rolün de Discord’da birazdan gelir.', ' Your supporter role arrives in Discord in a moment.') : '');
     this.render();
   }
 
@@ -281,7 +287,7 @@ export class ProfileBox {
             <li>${L('Bir sohbet kanalına <b>/profil</b> yazıp gönder', 'Send <b>/profile</b> in a chat channel')}</li>
             <li>${L('Gelen yanıtta <b>Kodu gir</b> düğmesine bas ve bu kodu yaz', 'Press <b>Enter code</b> in the reply and type this code')}</li>
           </ol>
-          <p class="muted small">${L('Kod 10 dakika geçerli; kimseyle paylaşma. Sohbette yalnız herkese açık oyuncu profilin görünür: e-postan ve kayıtların görünmez.', 'The code works for 10 minutes; do not share it with anyone. The chat only ever sees your public player profile, never your email or saves.')}</p>
+          <p class="muted small">${L('Kod 10 dakika geçerli; kimseyle paylaşma. Sohbette yalnız herkese açık oyuncu profilin görünür: e-postan ve kayıtların görünmez.', 'The code works for 10 minutes; do not share it with anyone. The chat only ever sees your public player profile, never your email or saves.')}${this.supporter ? L(' Destekçi seviyenin rolü Discord’da kendiliğinden verilir; rolü sunucudaki herkes görür.', ' You also get the role of your supporter level in Discord; everyone in the server can see it.') : ''}</p>
         </div>`;
   }
 

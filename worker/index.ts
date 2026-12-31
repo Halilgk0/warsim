@@ -32,8 +32,8 @@
 // - Zümrüt Kaplumbağa (2026-12-12): oyun parası, satıcı Xsolla (xsolla.ts); bakiyeyi yalnız Xsolla'nın imzalı bildirimi artırır.
 //   Kaplumbağayla hangar anahtarı ve ek kayıt yeri alınır. Yalnız ana sunucuda.
 // - Discord (2026-12-31, /discord; migration 0027): oyuncu Profil'de kısa bir kod alır, Discord sunucusundaki bota yazınca hesabı
-//   bağlanır. Bot ayrı bir Worker'dır (warsimbox-discord) ve buraya yalnız Cloudflare içinden, DiscordGate ile gelir: kodu kullanır
-//   ve bağlı oyuncunun herkese açık profilini okur. İnternetten açılan bir ucu yok.
+//   bağlanır. Bot ayrı bir Worker'dır (warsimbox-discord) ve buraya yalnız Cloudflare içinden, DiscordGate ile gelir: kodu kullanır,
+//   bağlı oyuncunun herkese açık profilini ve bağlı destekçilerin seviyesini okur (Discord'daki destekçi rolü). İnternetten açılan bir ucu yok.
 
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
@@ -1187,6 +1187,11 @@ async function playerCard(env: Env, a: CardRow): Promise<PlayerProfile> {
 
 // ---------------------------------------------------------------- Discord bağlantısı (2026-12-31, migration 0027)
 
+/** Destekçi seviyesinin okunduğu sütunlar; Discord'daki rol için yalnız seviye ve kurucu işareti çıkar, tutar çıkmaz. */
+const LEVEL_COLS = 'support_cents, support_tier, sub_level, sub_until';
+type LevelRow = Pick<AccountRow, 'support_cents' | 'support_tier' | 'sub_level' | 'sub_until'>;
+const supporterOf = (a: LevelRow, now: number): { badge: Tier; founder: boolean } => ({ badge: accountTier(a, now), founder: (a.support_tier ?? 0) > 0 });
+
 const discordLink = (env: Env, id: number): Promise<DiscordLink | null> =>
   env.DB.prepare('SELECT name, at FROM discord_links WHERE account_id = ?').bind(id).first<DiscordLink>();
 
@@ -1214,23 +1219,32 @@ async function discordCode(env: Env, a: AccountRow): Promise<Response> {
 /**
  * Discord servisinin (warsimbox-discord) oyun sunucusuna açılan tek kapısı: yalnız Cloudflare'in servis bağlantısıyla çağrılır
  * (o Worker'ın wrangler.jsonc'si: services → GAME), adresi yoktur. Kodu kullanıp hesabı bağlar ve bağlı oyuncunun herkese
- * gösterilebilen profilini verir; başka hiçbir şeye erişmez.
+ * gösterilebilen profilini, rolleri için bağlı destekçilerin seviyesini verir; başka hiçbir şeye erişmez.
  */
 export class DiscordGate extends WorkerEntrypoint<Env> {
   /** Kodu kullanır: hesap bu Discord hesabına bağlanır (ikisinin de eski bağlantısı kalkar). Kod yanlışsa ya da süresi geçtiyse null. */
-  async link(code: string, discordId: string, name: string): Promise<{ name: string } | null> {
+  async link(code: string, discordId: string, name: string): Promise<{ name: string; badge: Tier; founder: boolean } | null> {
     const c = normDiscordCode(String(code));
     if (!c || !/^\d{5,25}$/.test(discordId)) return null;
     const now = Date.now();
     const DB = this.env.DB;
     const used = await DB.prepare('DELETE FROM discord_codes WHERE code = ? AND expires > ? RETURNING account_id').bind(c, now).first<{ account_id: number }>();
-    const a = used && await DB.prepare('SELECT id, name FROM accounts WHERE id = ?').bind(used.account_id).first<{ id: number; name: string }>();
+    const a = used && await DB.prepare(`SELECT id, name, ${LEVEL_COLS} FROM accounts WHERE id = ?`).bind(used.account_id).first<LevelRow & { id: number; name: string }>();
     if (!a) return null;
     await DB.batch([
       DB.prepare('DELETE FROM discord_links WHERE account_id = ? OR discord_id = ?').bind(a.id, discordId),
       DB.prepare('INSERT INTO discord_links (account_id, discord_id, name, at) VALUES (?, ?, ?, ?)').bind(a.id, discordId, String(name).slice(0, 80), now),
     ]);
-    return { name: a.name };
+    return { name: a.name, ...supporterOf(a, now) };
+  }
+
+  /** Discord hesabını bağlamış destekçiler: Discord numarası, etkin seviye, kurucu işareti (servis rolleri bununla verir ve geri alır). */
+  async supporters(): Promise<{ id: string; badge: Tier; founder: boolean }[]> {
+    const now = Date.now();
+    const { results } = await this.env.DB.prepare(
+      `SELECT l.discord_id, ${LEVEL_COLS} FROM discord_links l JOIN accounts a ON a.id = l.account_id WHERE a.support_cents > 0 OR a.support_tier > 0 OR a.sub_until > ?`,
+    ).bind(now).all<LevelRow & { discord_id: string }>();
+    return results.map((r) => ({ id: r.discord_id, ...supporterOf(r, now) }));
   }
 
   /** Bağlı oyuncunun profili (skorlarını gizleyende yalnız ad ve rozetler); bağlı değilse null. Discord'daki ad değiştiyse yenilenir. */
