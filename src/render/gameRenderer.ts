@@ -75,7 +75,7 @@ import { FLORA_DIST, QUALITY_RANK, device, modelDetail, onSettingsChange, qualit
 import { applyAniso } from './aniso';
 import { winterOn } from '../ui/xmas';
 import { crewCam, crewView } from './groundCrew';
-import { SNOW_Q, compileSnowQ, markSnowQ, setSnowMap, setSnowQ, snowQRev } from './snow';
+import { SNOW_Q, compileAs, markSnowQ, setSnowMap, setSnowQ, snowQMeshes, snowQRev } from './snow';
 import { plantShadow, plantShadowMaterial } from './plantShadow';
 import { L } from '../i18n';
 import { gpuInfo, type GpuInfo } from '../diag';
@@ -419,6 +419,10 @@ export class GameRenderer {
   private dryFor = 0;
   private wetWarm = -1;
   private wetWait = 0;
+  /** Kameranın yerine inen güneşin payı (clouds.ts lightAt), hesaplandığı yer ve sonraki hesaba kalan süre. */
+  private sunShare = 1;
+  private sunIn = 0;
+  private readonly sunEye = new THREE.Vector3(0, -1e9, 0);
   private readonly wetNow = new THREE.Vector4();
   private mapSure = 0;
   private snowQNext = this.snowQ;
@@ -727,7 +731,8 @@ export class GameRenderer {
     }
     if (atOnce || !this.world || this.fixedBuffer) this.setDetail(q.models);
     else if (q.models !== (this.detailNext ?? this.modelDetail)) void this.prepareModels(q.models);
-    if (sq !== this.snowQNext) void this.prepareSnow(sq);
+    // Ayar penceresi açık: çabuk geçilsin
+    if (sq !== this.snowQNext) void this.prepareSnow(sq, 8);
     else if (this.world && sq === this.snowQ) this.prepareShadows();
     this.applyResolution();
   }
@@ -760,27 +765,53 @@ export class GameRenderer {
     this.wetWait = 0;
     this.wetWarm = ahead;
     this.rainMap.warm();
-    const sun = this.atmosphere.sun;
-    const was = sun.castShadow;
-    for (const on of this.shadows.ready ? [false, true] : [false]) {
-      sun.castShadow = on;
-      compileSnowQ(this.scene, ahead, (list) => this.renderer.compile(list, this.camera, this.scene));
-    }
-    sun.castShadow = was;
+    const map = this.world;
+    void this.compileSurfaces(ahead, 3, () => this.wetWarm !== ahead || this.world !== map || this.snowQNext !== this.snowQ);
   }
 
-  /** Oyun akarken kar ayrıntısını değiştir: yeni gölgelendiriciler arka planda derlenir, hazır olunca geçilir (snow.ts compileSnowQ). */
-  private async prepareSnow(q: number): Promise<void> {
-    this.snowQNext = q;
+  /**
+   * Yüzeylerin q sürümünü oyun akarken derletir (2026-12-31): bir seferde birkaç milisaniyelik iş, ardından dört katı ara; sürücüde
+   * aynı anda en çok lanes derleme. Hepsi tek karede istenince telefon benzetiminde (işlemci 4× yavaş) oyun 1–2 sn donuyor, sonraki
+   * beş saniye de sürücünün derlemeleri yüzünden takılıyordu. Güneş gölgesi hazırsa gölgeli sürümler de. false: yarıda kaldı.
+   */
+  private async compileSurfaces(q: number, lanes: number, stale: () => boolean): Promise<boolean> {
+    // Işıklar bir kez toplanır: three.js her derleme isteğinde onları bulmak için bütün sahneyi gezer
+    const lights: THREE.Object3D[] = [];
+    this.scene.traverseVisible((o) => {
+      if ((o as THREE.Light).isLight) lights.push(o);
+    });
+    const scene = Object.create(this.scene, { traverseVisible: { value: (cb: (o: THREE.Object3D) => void) => lights.forEach(cb) } }) as THREE.Scene;
+    const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(() => requestAnimationFrame(() => r()), ms));
+    const programs = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+    let busy: { isReady(): boolean }[] = [];
+    let from = performance.now();
+    const list = snowQMeshes(this.scene, q);
     const sun = this.atmosphere.sun;
-    const was = sun.castShadow;
-    // Gölge zaten hazırsa gölgeli sürümler de; değilse gölge yeni kaliteyle sonra hazırlanır
-    const lit = this.shadows.ready;
-    for (const on of lit ? [false, true] : [false]) {
-      sun.castShadow = on;
-      compileSnowQ(this.scene, q, (list) => this.renderer.compile(list, this.camera, this.scene));
+    for (const lit of this.shadows.ready ? [false, true] : [false]) {
+      for (const mesh of list) {
+        while (busy.length >= lanes || performance.now() - from > 3) {
+          await pause(Math.min(200, 4 * (performance.now() - from)));
+          if (stale()) return false;
+          busy = busy.filter((p) => !p.isReady());
+          from = performance.now();
+        }
+        const n = programs.length;
+        const was = sun.castShadow;
+        sun.castShadow = lit;
+        compileAs(mesh, q, (root) => this.renderer.compile(root, this.camera, scene));
+        sun.castShadow = was;
+        busy.push(...programs.slice(n));
+      }
     }
-    sun.castShadow = was;
+    return true;
+  }
+
+  /** Oyun akarken kar ayrıntısını değiştir: yeni gölgelendiriciler arka planda derlenir (compileSurfaces), hazır olunca geçilir. */
+  private async prepareSnow(q: number, lanes = 3): Promise<void> {
+    this.snowQNext = q;
+    // Gölge zaten hazırsa gölgeli sürümler de derlenir; değilse gölge yeni kaliteyle sonra hazırlanır
+    const lit = this.shadows.ready;
+    if (!(await this.compileSurfaces(q, lanes, () => this.snowQNext !== q))) return;
     const list = (this.renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
     while (this.snowQNext === q && !list.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 100));
     if (this.snowQNext !== q) return;
@@ -1031,7 +1062,14 @@ export class GameRenderer {
     this.weather.setKey(`${terrainMap.key}:${w.campaignId}`);
     this.weather.sync(w.time, this.wx > 0);
     const eye = this.camera.position;
-    const wx = this.weather.look(eye, this.clouds.ceiling(eye.x, eye.z), this.wx ? this.clouds.lightAt(eye, this.atmosphere.sunDir, this.weather, w.time) : 1, realDt);
+    // Güneşin payı saniyede on kez hesaplanır: geçişi look() zaten 0,7 saniyeye yayıyor
+    this.sunIn -= realDt;
+    if (this.sunIn <= 0 || this.sunEye.distanceToSquared(eye) > 3600) {
+      this.sunIn = 0.1;
+      this.sunEye.copy(eye);
+      this.sunShare = this.wx ? this.clouds.lightAt(eye, this.atmosphere.sunDir, this.weather, w.time) : 1;
+    }
+    const wx = this.weather.look(eye, this.clouds.ceiling(eye.x, eye.z), this.sunShare, realDt);
     // Kar yağışı (snowfall.ts): yağış güçlendikçe gök kapanır; pusun artışı uzaktan bakınca azalır (harita okunur kalsın)
     const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, recording);
     const overcast = Math.round(Math.max(fall, wx.storm * 0.92) * 250) / 250;

@@ -86,8 +86,9 @@ export class AmbienceBeds {
       amb_winter: env.winter ? 0.32 * ground * (1 - high) : 0,
       amb_desert: env.desert && !env.winter ? 0.3 * ground * (1 - high) * (0.5 + 0.5 * day) : 0,
       amb_sea: 0.38 * ground * this.water * (1 - high),
-      amb_rain: 0.62 * env.rain,
-      amb_rain_metal: 0.5 * env.metal,
+      // En sert yağmur yakından yaklaşık -23 LUFS: taksi yapan ve kalkan uçağın altında kalır
+      amb_rain: 0.44 * env.rain,
+      amb_rain_metal: 0.34 * env.metal,
       amb_rumble: 0.34 * Math.min(1, this.activity / 6) * smooth(2500, 8000, cd) * (1 - smooth(40000, 90000, cd)),
     };
     for (const b of BEDS) {

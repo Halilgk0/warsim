@@ -85,8 +85,9 @@ export function snowQDefine(m: THREE.Material): string {
  * Kar malzemelerinin q kalitesindeki programlarını derlemeye başla; ekrandaki malzemelere dokunulmaz, eski programlarıyla çizilirler
  * (2026-12-25: kalite oyun içinde değişince yapı gölgelendiricisi o karede derleniyor, bilgisayarda oyun ilk seferinde ~10–30 sn
  * donuyordu). Malzemenin yerine ondan türeyen bir gölge nesne derletilir: three.js onu ayrı malzeme sayar, özellikleri aynıdır.
+ * Dönen liste: program başına bir ağ. Derleme işi karelere yayılır (gameRenderer.ts compileSurfaces, compileAs ile tek tek).
  */
-export function compileSnowQ(root: THREE.Object3D, q: number, compile: (list: THREE.Object3D) => void): void {
+export function snowQMeshes(root: THREE.Object3D, q: number): THREE.Object3D[] {
   const old = snowU.snowQ.value;
   const seen = new Set<string>();
   const list: THREE.Object3D[] = [];
@@ -103,7 +104,14 @@ export function compileSnowQ(root: THREE.Object3D, q: number, compile: (list: TH
       list.push(Object.create(mesh, { material: { value: Object.create(m) } }) as THREE.Object3D);
     }
   });
-  if (list.length) compile({ traverse: (cb: (o: THREE.Object3D) => void) => list.forEach(cb), traverseVisible: () => undefined } as unknown as THREE.Object3D);
+  snowU.snowQ.value = old;
+  return list;
+}
+/** Ağın q sürümünü derlet: yalnız kendisi (alt nesneleri değil), snowQ yalnız bu sırada q. */
+export function compileAs(mesh: THREE.Object3D, q: number, compile: (root: THREE.Object3D) => void): void {
+  const old = snowU.snowQ.value;
+  snowU.snowQ.value = q;
+  compile({ traverse: (cb: (o: THREE.Object3D) => void) => cb(mesh), traverseVisible: () => undefined } as unknown as THREE.Object3D);
   snowU.snowQ.value = old;
 }
 /** Kalite değişince sahnedeki kar malzemelerinin programı yeni kaliteye göre yeniden seçilir. */
