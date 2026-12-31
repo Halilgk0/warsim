@@ -6,12 +6,12 @@
 // dümdüzdü). Uzakta doku kendi küçük düzeylerinden düzleşir. Gök yansıması, güneş parıltısı ve derinliği izleyen köpük.
 
 import * as THREE from 'three';
-import { mulberry32 } from '../core/math';
 import { WIND, linkAtmosphere } from './atmosphere';
 import { linkCloudShadow } from './clouds';
 import { BAKE_GLSL, bakeU } from './groundBake';
 import { noiseU } from './groundPaint';
 import { nearGrass } from './groundTex';
+import { pixelTexture } from './pixelLoad';
 import { SNOW_PARS, snowQDefine, snowU } from './snow';
 
 export const groundMatU = {
@@ -199,63 +199,13 @@ const WATER = /* glsl */ `
   }
 `;
 
-/** Dalga normalleri (256², tekrarlı): rastgele yönlü 36 dalga; boyu büyük olan yüksek. rg eğim (0,5 düz). */
-function waveTexture(): THREE.DataTexture {
-  const S = 256;
-  const rng = mulberry32(3391);
-  const gx = new Float32Array(S * S);
-  const gy = new Float32Array(S * S);
-  // Tam sayı dalga sayıları: doku kenarları birbirine oturur. Rüzgâr yönünde (+x) yoğun
-  const tab = new Float32Array(S);
-  for (let i = 0; i < 36; i++) {
-    const m = 3 + Math.floor(rng() ** 1.6 * 26);
-    const a = (rng() - 0.5) * 2.4;
-    const kx = Math.round(Math.cos(a) * m);
-    const ky = Math.round(Math.sin(a) * m);
-    const kl = Math.hypot(kx, ky);
-    if (!kl) continue;
-    const ph = rng() * Math.PI * 2;
-    const s = 1 / Math.sqrt(kl);
-    // Dalga dokuda tam sayıda döner: değerleri S girişli tablodan. Sivri tepe: ikinci uyum biraz eklenir
-    for (let q = 0; q < S; q++) {
-      const p = (q / S) * Math.PI * 2 + ph;
-      tab[q] = (Math.cos(p) + 0.35 * Math.cos(2 * p)) * s;
-    }
-    const ux = kx / kl;
-    const uy = ky / kl;
-    for (let y = 0, o = 0; y < S; y++) {
-      let q = (ky * y) & (S - 1);
-      for (let x = 0; x < S; x++, o++) {
-        gx[o] += ux * tab[q];
-        gy[o] += uy * tab[q];
-        q = (q + kx) & (S - 1);
-      }
-    }
-  }
-  let r = 0;
-  for (let i = 0; i < S * S; i++) r += gx[i] ** 2 + gy[i] ** 2;
-  const k = 0.19 / Math.sqrt(r / (S * S));
-  const d = new Uint8Array(S * S * 4);
-  for (let i = 0; i < S * S; i++) {
-    d[i * 4] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + gx[i] * k)));
-    d[i * 4 + 1] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + gy[i] * k)));
-    d[i * 4 + 2] = 128;
-    d[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
 /** Zemin malzemesi (tek: bütün ayrıntı düzeyleri ve haritanın ötesindeki deniz). */
 export function groundMaterial(): THREE.MeshLambertMaterial {
-  groundMatU.gWaves.value ??= waveTexture();
+  if (!groundMatU.gWaves.value) {
+    const w = pixelTexture('wave', 256);
+    w.anisotropy = 4;
+    groundMatU.gWaves.value = w;
+  }
   // Etekler iki yandan görünür
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {

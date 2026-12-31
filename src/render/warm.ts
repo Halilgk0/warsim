@@ -73,38 +73,66 @@ type Program = { isReady(): boolean };
 const _frustum = new THREE.Frustum();
 const _m = new THREE.Matrix4();
 
+/** Derleme başlatmanın bir dilimi (ms): arada sayfa çizilir, dokunuşlar işlenir. */
+const SLICE = 8;
+/** Bekleyen iş varsa sırayı ona ver (iç içe setTimeout her seferinde en az 4 ms bekletir). */
+const yieldNow = (): Promise<void> => new Promise((r) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = () => r();
+  c.port2.postMessage(0);
+});
+
+/** Ağların gölgelendiricilerini dilim dilim derlemeye başla; each: her ağdan sonra. Işıklar sahneden okunur. */
+async function compileList(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, list: THREE.Mesh[], each?: (q: THREE.Mesh) => void, stop?: () => boolean): Promise<void> {
+  for (let i = 0; i < list.length && !stop?.();) {
+    const until = performance.now() + SLICE;
+    const some = {
+      traverse(cb: (o: THREE.Object3D) => void): void {
+        do {
+          cb(list[i]);
+          each?.(list[i]);
+        } while (++i < list.length && performance.now() < until);
+      },
+      traverseVisible(): void { /* ışıklar sahneden */ },
+    };
+    renderer.compile(some as unknown as THREE.Object3D, camera, scene);
+    if (i < list.length) await yieldNow();
+  }
+}
+
+const drawn = (o: THREE.Object3D): o is THREE.Mesh => {
+  const q = o as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+  return !!(q.isMesh || q.isPoints || q.isLine || q.isSprite) && !!q.material;
+};
+
+/** Sahnedeki her ağın (görünmeyenler dahil) gölgelendiricilerini derlemeye başla; bitmeleri beklenmez. */
+export function compileAll(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, stop?: () => boolean): Promise<void> {
+  const list: THREE.Mesh[] = [];
+  scene.traverse((o) => { if (drawn(o)) list.push(o); });
+  return compileList(renderer, scene, camera, list, undefined, stop);
+}
+
 /**
  * Şimdi çizilecek ağların (görünen ve kameranın görüşündeki) gölgelendiricilerini derlemeye başla; hepsi hazır olunca biter.
  * three.js'in compileAsync'i görünmeyenleri de bekler: ana menü, orada hiç çizilmeyen yapı gölgelendiricisini 3–4 sn bekliyordu.
  * stop: true dönünce beklemeyi bırakır (derleme arka planda sürer).
  */
-export function compileVisible(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, stop?: () => boolean): Promise<void> {
+export async function compileVisible(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, stop?: () => boolean): Promise<void> {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const list: THREE.Mesh[] = [];
-  scene.traverseVisible((o) => {
-    const q = o as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
-    if (!(q.isMesh || q.isPoints || q.isLine || q.isSprite) || !q.material) return;
-    if (!q.frustumCulled || _frustum.intersectsObject(q)) list.push(q);
-  });
+  scene.traverseVisible((o) => { if (drawn(o) && (!o.frustumCulled || _frustum.intersectsObject(o))) list.push(o); });
   const need = new Set<Program>();
-  const seen = {
-    traverse(cb: (o: THREE.Object3D) => void): void {
-      for (const q of list) {
-        cb(q);
-        for (const m of Array.isArray(q.material) ? q.material : [q.material]) {
-          const p = renderer.properties.get(m) as { currentProgram?: Program; programs?: Map<string, Program> };
-          if (p.currentProgram) need.add(p.currentProgram);
-          // İki yüzlü saydam malzeme iki geçişte çizilir (arka, ön): ikisi de gerekli
-          if (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass) p.programs?.forEach((v) => need.add(v));
-        }
-      }
-    },
-    traverseVisible(): void { /* ışıklar sahneden */ },
-  };
-  renderer.compile(seen as unknown as THREE.Object3D, camera, scene);
-  return new Promise((done) => {
+  await compileList(renderer, scene, camera, list, (q) => {
+    for (const m of Array.isArray(q.material) ? q.material : [q.material]) {
+      const p = renderer.properties.get(m) as { currentProgram?: Program; programs?: Map<string, Program> };
+      if (p.currentProgram) need.add(p.currentProgram);
+      // İki yüzlü saydam malzeme iki geçişte çizilir (arka, ön): ikisi de gerekli
+      if (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass) p.programs?.forEach((v) => need.add(v));
+    }
+  }, stop);
+  await new Promise<void>((done) => {
     const until = performance.now() + 60000;
     const poll = (): void => {
       for (const p of need) if (p.isReady()) need.delete(p);

@@ -11,11 +11,12 @@
 import * as THREE from 'three';
 import { groundLevel, terrainHeight, terrainMap } from '../sim/terrain';
 import { mapById } from '../sim/maps';
-import { rand, smoothstep } from '../core/math';
+import { rand } from '../core/math';
 import { linkAtmosphere } from './atmosphere';
 import { archU } from './arch';
 import { FOG_FADE } from './lamps';
 import { additiveNoGlow } from './bloom';
+import { pixelAtlas } from './pixelLoad';
 
 /** Izgara: G × G köşe. */
 const G = 5;
@@ -26,96 +27,9 @@ const MAX = 240;
 
 export type ScorchKind = 'crater' | 'burn';
 
-/** Basit değer gürültüsü (tohumlu; effects.ts'deki gibi). */
-function valueNoise(seed: number, cells: number): (u: number, v: number) => number {
-  const g: number[] = [];
-  let s = seed;
-  for (let i = 0; i < (cells + 1) * (cells + 1); i++) {
-    s = (s * 16807) % 2147483647;
-    g.push(s / 2147483647);
-  }
-  const at = (x: number, y: number) => g[y * (cells + 1) + x];
-  return (u, v) => {
-    const x = Math.min(Math.max(u, 0), 0.9999) * cells;
-    const y = Math.min(Math.max(v, 0), 0.9999) * cells;
-    const ix = Math.floor(x);
-    const iy = Math.floor(y);
-    const fx = x - ix;
-    const fy = y - iy;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const a = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
-    const b = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
-    return a + (b - a) * sy;
-  };
-}
-
-/**
- * 2×2 hücre: üçü krater (çukur, dudak, ışınsal saçılma; kenar düzensiz), dördüncüsü is lekesi (düzensiz kara leke,
- * kül benekleri). Renk gri değer (ton malzeme renginden: toprak ya da çöl), saydamlık kapsama.
- */
+/** Krater ve is lekesi dokusu (pixels.ts scorch). */
 function scorchAtlas(): THREE.Texture {
-  const N = 256;
-  const cv = document.createElement('canvas');
-  cv.width = N * 2;
-  cv.height = N * 2;
-  const g = cv.getContext('2d')!;
-  const img = g.createImageData(N * 2, N * 2);
-  for (let cell = 0; cell < 4; cell++) {
-    const ox = (cell % 2) * N;
-    const oy = (1 - Math.floor(cell / 2)) * N;
-    const n1 = valueNoise(13 + cell * 71, 5);
-    const n2 = valueNoise(57 + cell * 29, 16);
-    // Açıya bağlı gürültü: ışınlar (0–1 açı ekseni, 28 hücre: krater başına ~10 belirgin ışın)
-    const n3 = valueNoise(101 + cell * 43, 28);
-    const n4 = valueNoise(211 + cell * 17, 40);
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        const u = ((x + 0.5) / N) * 2 - 1;
-        const v = ((y + 0.5) / N) * 2 - 1;
-        const r = Math.hypot(u, v);
-        const ang = Math.atan2(v, u) / (Math.PI * 2) + 0.5;
-        const m1 = n1((u + 1) / 2, (v + 1) / 2);
-        const m2 = n2((u + 1) / 2, (v + 1) / 2);
-        let a: number;
-        let val: number;
-        if (cell < 3) {
-          // Işın: açı gürültüsünün tepeleri; uzakta incelir
-          const ray = Math.pow(n3(ang, 0.5), 3) * 1.6;
-          const edge = 0.42 + 0.18 * m1 + 0.42 * Math.min(ray, 1);
-          a = 1 - smoothstep(edge * 0.55, edge, r);
-          // Çukur koyu, dudak açık (yeni atılmış toprak), saçılan toprak orta; çukurun çevresi isli
-          const pit = 1 - smoothstep(0.02, 0.24, r);
-          const rim = Math.exp(-(((r - 0.27) / 0.1) ** 2)) * (0.75 + 0.5 * m1);
-          const soot = 1 - smoothstep(0.12, 0.55, r);
-          val = (0.6 + 0.24 * rim) * (1 - 0.8 * pit) * (1 - 0.3 * soot * (1 - rim));
-          val *= 0.8 + 0.3 * m2;
-          // Saçılmış topaklar: dış kenarda seyrek koyu benekler
-          if (n4((u + 1) / 2, (v + 1) / 2) > 0.72 && r > 0.3) {
-            val *= 0.7;
-            a = Math.max(a, 0.55 * (1 - smoothstep(0.75, 0.95, r)));
-          }
-          a *= 0.92;
-        } else {
-          // Is lekesi: düzensiz kara leke, ortası daha koyu, kül benekleri
-          const d = r + 0.38 * (m1 - 0.5);
-          a = (1 - smoothstep(0.35, 0.85, d)) * (0.75 + 0.25 * m2);
-          val = 0.16 + 0.22 * smoothstep(0.1, 0.7, d) + 0.12 * m2;
-          if (n4((u + 1) / 2, (v + 1) / 2) > 0.78) val += 0.25;
-        }
-        a *= 1 - smoothstep(0.9, 1, r);
-        const i = ((oy + y) * N * 2 + ox + x) * 4;
-        const c = Math.round(255 * Math.min(1, Math.max(0, val)));
-        img.data[i] = c;
-        img.data[i + 1] = c;
-        img.data[i + 2] = c;
-        img.data[i + 3] = Math.round(255 * Math.min(1, Math.max(0, a)));
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = pixelAtlas('scorch', 512);
   t.anisotropy = 4;
   return t;
 }

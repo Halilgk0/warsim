@@ -135,7 +135,7 @@ function siteMap(mapId: string, sites: SiteDef[] | null, size: number, pick = fa
       ${i === 0 ? `<text x="${x.toFixed(1)}" y="${(y + (y > S / 2 ? -11 : 18)).toFixed(1)}" text-anchor="middle">${L('Sen', 'You')}</text>` : ''}</g>`;
   }).join('');
   const tip = pick ? ` title="${L('Üssünün yerini seçmek için dokun', 'Tap to choose where your base starts')}"` : '';
-  return `<div class="mm-map${pick ? ' pick' : ''}"${tip}><img src="${mapPreview(def, 150)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
+  return `<div class="mm-map${pick ? ' pick' : ''}"${tip}><img src="${mapPreview(def)}" alt=""><svg viewBox="0 0 ${S} ${S}" aria-hidden="true">${dots}</svg></div>`;
 }
 
 /**
@@ -1425,7 +1425,7 @@ export class MainMenu {
     const foes = TEAM_SITES.slice(1, this.enemies + 1)
       .map((t) => `<span class="mm-foe"><i style="background:${t.color}"></i>${t.name}</span>`).join('');
     const maps = MAPS.map((m) => `<button class="mm-mapcard ${m.id === this.mapId ? 'active' : ''}" data-mm="map" data-v="${m.id}" title="${esc(m.desc)}">
-        <img src="${mapPreview(m, 96)}" alt="" width="96" height="96"><span><b>${esc(m.name)}${m.earlyAccess ? ` <i class="mm-early">${L('Erken erişim', 'Early access')}</i>` : ''}</b><small>${esc(m.desc)}</small></span></button>`).join('');
+        <img src="${mapPreview(m)}" alt="" width="96" height="96"><span><b>${esc(m.name)}${m.earlyAccess ? ` <i class="mm-early">${L('Erken erişim', 'Early access')}</i>` : ''}</b><small>${esc(m.desc)}</small></span></button>`).join('');
     const enemyBtns = Array.from({ length: MAX_ENEMIES }, (_, i) => i + 1)
       .map((n) => `<button class="${n === this.enemies ? 'active' : ''}" data-mm="enemies" data-v="${n}">${n}</button>`).join('');
     // Sekmeler: herkese yeni harekât ve skorlar; hesapla kayıtlar

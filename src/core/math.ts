@@ -1,23 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import * as dm from '../sim/dmath';
+import { clamp } from './pure';
+
+export { clamp, lerp, mulberry32, smoothstep } from './pure';
 
 export const G = 9.81;
 export const DEG = Math.PI / 180;
 /** Dünya yukarı ekseni. Değiştirme! */
 export const UP = new Vector3(0, 1, 0);
-
-export function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-export function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-export function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1);
-  return t * t * (3 - 2 * t);
-}
 
 export function moveToward(cur: number, target: number, maxDelta: number): number {
   if (Math.abs(target - cur) <= maxDelta) return target;
@@ -50,13 +40,3 @@ export function rotateByAngularVelocity(q: Quaternion, w: Vector3, dt: number): 
   q.premultiply(_dq).normalize();
 }
 
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

@@ -9,161 +9,18 @@
 // Burada ortak parçalar: haritanın değerleri, derinlik, bitki ve kaya örtüsü, kar rengi.
 
 import * as THREE from 'three';
-import { mulberry32 } from '../core/math';
 import { MAP_HALF } from '../sim/mapData';
+import { pixelTexture } from './pixelLoad';
 
-const TEX = 128;
-
-/**
- * Kar gürültüsü: döşenen 128 × 128 doku, bir kez (kış haritası ilk açılınca). Ortalama 0,5: uzakta küçültülmüş düzeyler
- * nötre döner, kıpırtı olmaz. R büyük dalga (karede 4–16 tepe), G orta (12–40), B ince (40–64), A boyuna çizgi (enine ~35, boyuna
- * 3; küreme ve teker izi). Rastgele yerlere serpilen yumuşak lekelerden: kafes gürültüsünün ızgarası eğik bakışta karda
- * kareli desen olarak görünüyordu. Hesaplanan gürültü hem pahalı hem de hücre sınırında sert kenar veriyordu.
- */
-function snowTexture(): THREE.DataTexture {
-  const rng = mulberry32(271828);
-  const data = new Uint8Array(TEX * TEX * 4);
-  const acc = new Float32Array(TEX * TEX);
-  // Yumuşak lekeler (yarıçap sx, sy piksel; kenarda sarar): alanı beş kat örtecek sayıda, ağırlık w
-  const add = (sx: number, sy: number, w: number): void => {
-    const n = Math.round((TEX * TEX * 1.6) / (sx * sy));
-    const rx = Math.ceil(sx * 2.2);
-    const ry = Math.ceil(sy * 2.2);
-    const ex = new Float32Array(rx * 2 + 1);
-    const ey = new Float32Array(ry * 2 + 1);
-    const amp = w / Math.sqrt(1.6);
-    for (let k = 0; k < n; k++) {
-      const cx = rng() * TEX;
-      const cy = rng() * TEX;
-      const ix = Math.floor(cx);
-      const iy = Math.floor(cy);
-      const a = (rng() < 0.5 ? -1 : 1) * amp;
-      for (let i = -rx; i <= rx; i++) ex[i + rx] = Math.exp(-(((ix + i - cx) / sx) ** 2));
-      for (let j = -ry; j <= ry; j++) ey[j + ry] = a * Math.exp(-(((iy + j - cy) / sy) ** 2));
-      for (let j = -ry; j <= ry; j++) {
-        const row = ((iy + j) & (TEX - 1)) * TEX;
-        const q = ey[j + ry];
-        for (let i = -rx; i <= rx; i++) acc[row + ((ix + i) & (TEX - 1))] += q * ex[i + rx];
-      }
-    }
-  };
-  // Ortalama 0,5, standart sapma 0,19 (uçlar kırpılır): bütün kanallar aynı güçte
-  const put = (ch: number): void => {
-    let m = 0;
-    for (const v of acc) m += v;
-    m /= acc.length;
-    let d = 0;
-    for (const v of acc) d += (v - m) ** 2;
-    d = Math.sqrt(d / acc.length);
-    for (let i = 0; i < acc.length; i++) data[i * 4 + ch] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + (0.19 * (acc[i] - m)) / d)));
-    acc.fill(0);
-  };
-  add(12, 12, 1);
-  add(5.5, 5.5, 0.5);
-  add(2.8, 2.8, 0.25);
-  put(0);
-  add(4.2, 4.2, 1);
-  add(2.1, 2.1, 0.6);
-  put(1);
-  add(1.35, 1.35, 1);
-  put(2);
-  add(1.5, 17, 1);
-  add(0.9, 10, 0.5);
-  put(3);
-  const t = new THREE.DataTexture(data, TEX, TEX, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
+/** Yere yatan dokular eğik bakışta da net. */
+function sharp(name: 'snow' | 'snowRelief', size: number): THREE.DataTexture {
+  const t = pixelTexture(name, size);
   t.anisotropy = 4;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
-/**
- * Kar yüzeyinin kabartması (2026-12-18; kullanıcı: "kar çok basit duruyor, açık alanlardaki kar tepeleri ve gölgeleri jpeg gibi"):
- * eskiden tümsekler renge boyanmış mavi lekelerdi, güneşle ilgisi yoktu. Bu doku yükseklik alanıdır, gölgelendirici eğimini
- * normale katar: sırtı güneş aydınlatır, arkası gökyüzünün mavisinde kalır. 256 × 256, döşenir; u (x) rüzgâr boyunca.
- * - Rüzgâra dik sırtlar (kar dalgaları): rüzgârın geldiği yüz yatık, arkası dik; üç boyda.
- * - Rüzgâr boyunca ince oluklar (sastrugi) ve yuvarlak topaklar.
- * rg eğim (0,5 düz; standart sapma ~0,17), b yükseklik (0,5 orta). Küçültülmüş düzeyler düzleşir: uzakta kıpırtı yok.
- */
-function reliefTexture(): THREE.DataTexture {
-  const S = 256;
-  const rng = mulberry32(161803);
-  const h = new Float32Array(S * S);
-  const ex = new Float32Array(S);
-  const ey = new Float32Array(S);
-  /** lu, lv: u ve v yarıçapı (piksel); lee: rüzgâraltı yüzün oranı (1 bakışımlı); cover: alanı kaç kat örtsün; w ağırlık. */
-  const blobs = (lu: number, lv: number, lee: number, cover: number, w: number): void => {
-    const n = Math.round((S * S * cover) / (Math.PI * lu * lv * (1 + lee) * 0.5));
-    const ru = Math.min(S / 2 - 1, Math.ceil(lu * 2.6));
-    const rv = Math.min(S / 2 - 1, Math.ceil(lv * 2.6));
-    for (let k = 0; k < n; k++) {
-      const cu = rng() * S;
-      const cv = rng() * S;
-      const iu = Math.floor(cu);
-      const iv = Math.floor(cv);
-      const a = w * (0.45 + 1.1 * rng()) * (rng() < 0.18 ? -0.6 : 1);
-      for (let i = -ru; i <= ru; i++) {
-        const du = iu + i - cu;
-        ex[i + ru] = Math.exp(-((du / (du > 0 ? lu * lee : lu)) ** 2));
-      }
-      for (let j = -rv; j <= rv; j++) ey[j + rv] = a * Math.exp(-(((iv + j - cv) / lv) ** 2));
-      for (let j = -rv; j <= rv; j++) {
-        const row = ((iv + j) & (S - 1)) * S;
-        const q = ey[j + rv];
-        for (let i = -ru; i <= ru; i++) h[row + ((iu + i) & (S - 1))] += q * ex[i + ru];
-      }
-    }
-  };
-  // Yumuşak kar dalgaları (rüzgâra dik biraz uzun, rüzgâraltı yüzü dik) ve yuvarlak topaklar. İnce uzun sastrugi denendi:
-  // uzaktan fırçalanmış metal gibi çizgi çizgi görünüyordu
-  blobs(9, 15, 0.5, 2.0, 1);
-  blobs(4.6, 7.5, 0.5, 2.0, 0.46);
-  blobs(2.3, 3.6, 0.55, 2.0, 0.2);
-  blobs(6, 6, 1, 1.2, 0.34);
-  blobs(1.4, 1.4, 1, 1.2, 0.06);
-  const gx = new Float32Array(S * S);
-  const gy = new Float32Array(S * S);
-  let m = 0;
-  let r = 0;
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const o = y * S + x;
-      gx[o] = (h[y * S + ((x + 1) & (S - 1))] - h[y * S + ((x - 1) & (S - 1))]) * 0.5;
-      gy[o] = (h[((y + 1) & (S - 1)) * S + x] - h[((y - 1) & (S - 1)) * S + x]) * 0.5;
-      m += h[o];
-      r += gx[o] ** 2 + gy[o] ** 2;
-    }
-  }
-  m /= S * S;
-  let d = 0;
-  for (let i = 0; i < S * S; i++) d += (h[i] - m) ** 2;
-  d = Math.sqrt(d / (S * S)) || 1;
-  const k = 0.17 / (Math.sqrt(r / (2 * S * S)) || 1);
-  const data = new Uint8Array(S * S * 4);
-  const u8 = (v: number): number => Math.round(255 * Math.min(1, Math.max(0, v)));
-  for (let i = 0; i < S * S; i++) {
-    data[i * 4] = u8(0.5 + gx[i] * k);
-    data[i * 4 + 1] = u8(0.5 + gy[i] * k);
-    data[i * 4 + 2] = u8(0.5 + (0.19 * (h[i] - m)) / d);
-    data[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
   return t;
 }
 
 export const snowU = {
-  /** Kar gürültüsü (snowTexture); kış haritası açılana dek boş. */
+  /** Kar gürültüsü (pixels.ts snow); kış haritası açılana dek boş. */
   snowTex: { value: null as THREE.DataTexture | null },
   /** 0 kapalı, 1 açık (ayar ve mevsim; winterOn). */
   snowOn: { value: 0 },
@@ -175,7 +32,7 @@ export const snowU = {
   snowBand: { value: 200 },
   /** Çizginin z boyunca değişimi (m / m): eksi, güneye (+z) doğru alçalır. */
   snowGradZ: { value: 0 },
-  /** Kabartma dokusu (reliefTexture): rg eğim, b yükseklik; kış haritası açılana dek boş. */
+  /** Kabartma dokusu (pixels.ts snowRelief): rg eğim, b yükseklik; kış haritası açılana dek boş. */
   snowNrm: { value: null as THREE.DataTexture | null },
   /**
    * Kalite: 0 Düşük (kabartma tek ölçek), 1 Orta (iki ölçek), 2 Yüksek (üç ölçek ve pırıltı). Gölgelendiriciye tekdüze değer olarak
@@ -272,8 +129,8 @@ export function setSnowMap(id: string, on: boolean, q = 1, sun?: THREE.Vector3):
   // Işık yönünün kendisi (atmosphere.lightDir yerinde güncellenir: gün döngüsünü kendiliğinden izler)
   if (sun) snowU.snowSun.value = sun;
   if (on) {
-    snowU.snowTex.value ??= snowTexture();
-    snowU.snowNrm.value ??= reliefTexture();
+    snowU.snowTex.value ??= sharp('snow', 128);
+    snowU.snowNrm.value ??= sharp('snowRelief', 256);
   }
   snowU.snowBase.value = m.base;
   snowU.snowLine.value = m.line;
@@ -306,7 +163,7 @@ export const SNOW_PARS = /* glsl */ `
     return smoothstep( t - w, t + w, x );
   }
   /**
-   * Kar yüzeyinin kabartması (reliefTexture): dünya ekseninde yükseklik eğimi (x: dh/dx, y: dh/dz) ve sırt payı (z, −0,5..0,5;
+   * Kar yüzeyinin kabartması (pixels.ts snowRelief): dünya ekseninde yükseklik eğimi (x: dh/dx, y: dh/dz) ve sırt payı (z, −0,5..0,5;
    * sırt açık, çukur koyu). foot: pikselin yerdeki boyu (m). Ölçekler: 150 m'lik karoda kar tepeleri (her kalitede), 36 m'de
    * dalgalar (Orta ve Yüksek), 6 m'de dalgacıklar (Yüksek, yakında). Desen rüzgâr yönüne döner (snowPile.ts WIND).
    */
