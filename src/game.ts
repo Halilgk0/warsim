@@ -545,6 +545,8 @@ export class Game {
     // Sahne kurulurken menüde başka harita seçildi (harekât başlatılmadıysa)
     if (!todo.length) later?.();
     for (const fn of todo) fn();
+    // Kendi hazırlığını (warmUp) başlatmayan iş (koddan açılan senaryo): yükleme ekranı burada kalkar
+    if (todo.length && !this.warming && !this.mapLoading) $('loading').classList.add('hidden');
   }
 
   /** Sahne kurulduktan sonra, hazır olmadan menüde seçilen harita (previewMap). */
