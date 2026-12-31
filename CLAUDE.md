@@ -1601,7 +1601,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       oyuna girerken uyarı (`game.ts` `openSaveFrom`), abonelik bitince bir kez bildirim (`warsim.abonelik.<ad>`, `checkSupportNotice`). Rozetler `ui/badges.ts` (sınıf `sbadge`; `.badge` panel etiketidir). Ödemeden önce pencerede
     rozetler kilitli "Özel rozet". Skor tablosuna yalnız basamak gider, tutar gitmez. Ödeme penceresi kapanınca oyun hesabı
     yeniler, rozet gelince teşekkür penceresi açar (yeni sekmede ödenirse `public/destek/`'e dönülür). Google Play uygulamasında
-    (`platform.ts` `IN_PLAY_APP`) ve eski adreste düğmeler yok (Play kuralı). Sırlar Cloudflare'de: `POLAR_TOKEN`,
+    (`platform.ts` `IN_PLAY_APP`) ve eski adreste düğmeler yok (Play kuralı); 3. seviyenin altındaki oyuncuya Profil'de paketin sitede alındığını söyleyen
+    bağlantısız satır var (`profile.ts` `supportRow`, 2026-12-31; adres yazdırılır, çünkü dokunulan bağlantı uygulamada açılır). Sırlar Cloudflare'de: `POLAR_TOKEN`,
     `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_ID` (eski tek seferlik ürün; iadeleri için), `POLAR_SUB_PRODUCTS`; deneme için `POLAR_API` sandbox adresi ve `SITE_URL`. Yerel denemede
     `wrangler dev --var POLAR_WEBHOOK_SECRET:...` ve imzalı sahte bildirim.
     - **Test pilotu** (2026-12-09, kullanıcı kararı; migration 0016): Google Play kapalı testine katılanlara "Test pilotu" rozeti

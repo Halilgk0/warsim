@@ -19,6 +19,8 @@ import { type PendingSummary, pendingSummary } from '../net/statsOutbox';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, lockedRankSvg, rankName, rankSvg, testerSvg } from './badges';
 import { SUPPORT_ON } from './support';
+import { IN_PLAY_APP } from '../platform';
+import { EARLY } from '../edition';
 import { dropMissingCards, flownBox, hasNations, scoreBox } from './profileStats';
 import { sandboxAccess } from '../net/shared';
 import { SOCIAL } from './social';
@@ -475,21 +477,27 @@ export class ProfileBox {
   }
 
   /**
-   * Destekçi satırı: rozet, kalıcı seviye (tek seferlik), kurucu destekçi, kayıt yeri; paket düğmesi (Play uygulamasında yok,
-   * rozet yine görünür).
+   * Destekçi satırı: rozet, kalıcı seviye (tek seferlik), kurucu destekçi, kayıt yeri; paket düğmesi. Play uygulamasında düğme yok (rozet
+   * yine görünür), yerine paketin nereden alındığını söyleyen düz yazı: Play, içinde hiçbir şey satmayan uygulamada bağlantısız bilgiye izin
+   * verir (support.google.com/googleplay/android-developer/answer/10281818). Bağlantı, düğme, fiyat ya da övgü eklenmez. "Adres çubuğuna
+   * yaz" bilerek: uygulama yüklüyken dokunulan warsimbox.com bağlantısı tarayıcıda değil uygulamada açılır.
    */
   private supportRow(p: Profile): string {
     const a = p.account;
+    const info = IN_PLAY_APP && !EARLY && accountTier(a) < 3 ? `<p class="muted small pf-playinfo">${L(
+      'Destekçi paketi bu uygulamada satılmaz. Tarayıcının adres çubuğuna warsimbox.com yazıp bu hesapla girince oradan alabilirsin; seviyen burada da geçerli olur.',
+      'The supporter pack is not sold in this app. Type warsimbox.com into your browser’s address bar and sign in with this account to get it there; your level works here too.',
+    )}</p>` : '';
     const btn = SUPPORT_ON && !p.offline ? `<button type="button" class="link" data-pf="support">${L('Destekçi paketi', 'Supporter pack')}</button>` : '';
     const tier = accountTier(a);
     const founder = isFounder(a);
-    if (!tier) return btn ? `<div class="pf-sup">${btn}</div>` : '';
+    if (!tier) return btn ? `<div class="pf-sup">${btn}</div>` : info;
     const parts: string[] = [];
     if (founder) parts.push(L('Kurucu destekçi', 'Founding supporter'));
     parts.push(L(`${tier}. seviye kalıcı`, `Level ${tier} for good`));
     parts.push(L(`${slotsFor(tier)} kayıt yeri`, `${slotsFor(tier)} save slots`));
     const badge = badgeSvg(tier, '2.2em', founder);
-    return `<div class="pf-sup">${badge}<span><b>${tier ? badgeName(tier) : L('Destekçi', 'Supporter')}</b><span class="muted small">${parts.join(' · ')}</span></span>${btn}</div>`;
+    return `<div class="pf-sup">${badge}<span><b>${tier ? badgeName(tier) : L('Destekçi', 'Supporter')}</b><span class="muted small">${parts.join(' · ')}</span></span>${btn}</div>${info}`;
   }
 
   /**
