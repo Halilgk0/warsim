@@ -546,6 +546,7 @@ export class Game {
     this.scene = r;
     this.glLost = new GlLost(this, r.renderer.domElement);
     if (this.flatShown) r.dom.style.visibility = 'hidden';
+    r.setTeamLooks(this.roomLooks);
     try {
       this.gpuWarnDue = r.gpu.software && !localStorage.getItem('warsim.gpuWarn');
     } catch {
@@ -737,10 +738,17 @@ export class Game {
       // Gösterge odanın hızına eşitlenir (setTimeScale çok oyunculuda odanın hızını okur)
       speed: (s) => this.setTimeScale(s),
       status: (text) => this.roomBar.set(text),
-      looks: (m) => this.renderer.setTeamLooks(m),
+      looks: (m) => this.setRoomLooks(m),
       // Oturum yalnız oynarken ve kurucuyken dolu liste verir (izlerken istekler lobinin listesinde)
       asks: (list) => this.roomAsks.set(list, (id, allow) => ref.s?.answer(id, allow) ?? false),
     };
+  }
+
+  /** Odadaki oyuncuların uçak görünümleri; lobi açılışta sahneden önce gelebilir (sayfa yenilenince), sahne kurulunca verilir. */
+  private roomLooks: Parameters<GameRenderer['setTeamLooks']>[0] = null;
+  private setRoomLooks(m: Parameters<GameRenderer['setTeamLooks']>[0]): void {
+    this.roomLooks = m;
+    this.scene?.setTeamLooks(m);
   }
 
   /** Oyuncunun emirleri odaya gider (turla döner, her cihazda aynı adımda çalışır). */
@@ -803,7 +811,7 @@ export class Game {
   private closeSession(): void {
     this.session = null;
     this.sendCommand = null;
-    this.scene?.setTeamLooks(null);
+    this.setRoomLooks(null);
     this.roomBar.set('');
   }
 
@@ -918,7 +926,7 @@ export class Game {
     const shown = this.watchShown();
     this.watched = null;
     void s.leave();
-    this.scene?.setTeamLooks(null);
+    this.setRoomLooks(null);
     if (rebuild && shown && this.mode === 'menu') this.buildBackdrop();
   }
 
@@ -927,7 +935,7 @@ export class Game {
     if (this.watched !== s) return;
     const shown = this.watchShown();
     this.watched = null;
-    this.scene?.setTeamLooks(null);
+    this.setRoomLooks(null);
     if (shown && this.mode === 'menu') this.buildBackdrop();
   }
 
