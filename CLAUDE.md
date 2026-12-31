@@ -726,6 +726,10 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     gibi yansıtır ama gece pencere gibi yanmaz (2026-12-16; suyun bir kısmı sarı parlıyordu).
   - `lamps.ts`: yapı ışıkları (kameraya dönük lambalar, yerde ışık havuzları). Akşam `archNight` ile yanar; gündüz
     üçgenleri çöker, maliyeti yok.
+    - Uçak ışıkları (2027-01-01, kullanıcı: "fazla göze batıyor"): `lampB` uçak lambasını ayırır. İniş farı yönlü (önden yumuşak ışır, yandan
+      pırıltı, üstten ve arkadan yok), yerde ileri uzanan sönük huzme (`LampSet.beam`; gücü `lampU.beamK`; araları 4 m'yi aşan farların her
+      birine ayrı huzme). Huzme eklemeli: alttaki rengi çarpan karışım gece asfaltında koyu mavi çıktı. Seyir lambasının camı gündüz söner
+      (`propU.navLit`). Eskiden far her yönden, kanadın içinden de görünen beyaz bir top, yerdeki ışık kopuk bir daireydi.
   - `structures.ts`: hava üssü, uçaksavar, radar, fabrika.
     - Görünümler ertelenir (2026-11-21, `gameRenderer.ts` `syncStructures`): ağır görünüm (`StructureView`) yalnız görüşteki ve
       ekranda `viewMinPx`'ten (CSS px yarıçap; ana menüde 8, oyunda 3) büyük yapıya kurulur, yakından uzağa, kare başına ~6 ms

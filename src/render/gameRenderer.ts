@@ -857,6 +857,7 @@ export class GameRenderer {
     this.snowfall.place(this.camera, this.rig.distance, realDt, this.atmosphere, this.rig.viewH, this.renderer.domElement.height);
     waterU.waterTime.value = w.time;
     archU.archNight.value = this.atmosphere.night;
+    propU.navLit.value = 0.15 + 0.85 * this.atmosphere.night;
     updateLamps(this.camera, this.rig.viewH, w.time);
     // Süs ampulleri gerçek saatle yanıp söner (oyun durunca da)
     if (LOOKS) festiveTick(performance.now() / 1000);
@@ -1648,7 +1649,7 @@ export class GameRenderer {
     const pool = v.model.landingPool;
     if (pool) {
       // Farın yerdeki ışığı piste yatık kalır (kuyruk üstü duran ve burnu kalkan uçakta havaya kalkıyordu)
-      pool.visible = !!v.model.landing?.visible && ac.onGround;
+      pool.visible = !!v.model.landing?.visible && ac.onGround && archU.archNight.value > 0.3;
       if (pool.visible) {
         const dy = 1.9 - lift;
         pool.rotation.x = pitch;
