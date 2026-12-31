@@ -1054,6 +1054,36 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     belediyede güvercin; patlama ve alçak uçak ürkütür; "Ağaç, kaya ve yerleşimler" kapalıysa yok), `hearth.ts` baca dumanı ("Duman ve
     patlamalar" kapalıysa yok; yeni ev modelinin bacası kendiliğinden tüter), gece göğü (`DOME_FS`: Samanyolu, ay, kayan yıldız; kış
     gecelerinin ~%45'inde kuzey ışığı). Yalnız görüntü, simülasyon bilmez. En çok iki çizim çağrısı.
+  - **Hava olayları: yağmur ve değişen gök** (2026-12-31, kullanıcı isteği: kış etkinliği kalkınca ambiyans; "ince ince yağacak, bulutların
+    rengi yoğunluğu her yerde aynı olmayacak"). Yalnız görüntü ve ses, simülasyon bilmez:
+    - Hava alanı `weather.ts`: haritanın üstünde rüzgârla akan üç gürültü katmanı (60, 21 ve 8 km'lik hücreler, 8–18 m/sn). Bir yerin 0..1
+      değeri oradaki bulutun doluluğunu, boyunu ve koyuluğunu, yağışı (`rainOf`) ve ıslaklığı (`wetAt`: yarım dakikada ıslanır, ~4 dakikada
+      kurur) verir; eşikler `WX`. Yağmur bu yüzden hep koyu bulutun altında. Dünya zamanından ve harekâtın kimliğinden hesaplanır: kayda
+      yazılmaz, odada herkes aynı havayı görür. Ekran kartı aynı alanı kendisi okur (`WX_PARS`, `CLOUD_STATE`): işlemcideki karşılıklarıyla
+      (`at`, `cloudState`) birlikte değişmeli. Bir yerde zamanın ~%22'si yağmurlu, bir yağış ortanca 11 dk.
+    - Nerede yağar (`game.ts`, `weather.allowed`): harekâtta ve kış görünümü olmayan haritada; mevsim (`xmasSeason`) sürerken yalnız sandbox
+      maçında (kullanıcı kararı 12-31: "kış haritalarında yağmur olmasın"; mevsim bitince bütün normal haritalarda). Ana menü, senaryo ve
+      video kaydında yok; deneme için `renderer.bringRain(0.72)` (sağanak; 0,63 çise, 0,57 yağmursuz kapalı).
+    - Bulutlar `clouds.ts`: dördüncü tür yağmur bulutu (taban 1–1,4 km). Kamera tabanın 900 m üstüne çıkınca yağmur ve kapalı gök kalkar
+      (`look`), yağmur bulutları seyrelir: harita okunur kalır. Güneş kameranın üstündeki bulutun boşluğuna göre açılıp kapanır (`lightAt`,
+      saniyede on kez). Bulutların yere gölgesi tek dokuda (`cloudShade.ts`, 2,5 sn'de bir çizilir; çizim başına ekran kartında 1–3 ms).
+    - Damlalar `rain.ts`: dünyaya oturmuş iki kutuda ince çizgiler (yakında çarpacak bir şey yoksa çok soluk: kullanıcı kuralı), yüzeyde sıçrayan
+      damlacık ve halkalar, saçaktan ve kanat ucundan damlayan su, yalnız Yüksek'te uzaktaki yağmur perdeleri. Hepsi gölgelendiricide; zaman
+      gerçek saat (4×'te hızlanmaz).
+    - Yağmur haritası `rainMap.ts`: bakılan yerin tepeden derinlik haritası (kenar 70–300 m; Yüksek 512², Orta 320²): damla neye çarpar, neresi
+      kuru, saçak nerede. Her karede çizilmez: bakış kayınca, yerde uçak yürürken saniyede ~4–6, yoksa 3 sn'de bir.
+    - Islak yüzey `wet.ts`: zemin, yapı, uçak, top, ağaç malzemelerinin ayrı sürümü (`snowQ` onlar basamağı 1–3). Yeni malzeme `wetMark` ve
+      `wetKey` ister. Kuru havada gölgelendiricide fazladan iş yok; yağmur yaklaşınca geçilir, kuruyunca dönülür. Islak sürümler maç
+      başladıktan 8 sn sonra arka planda hazırlanır (`gameRenderer.ts` `compileSurfaces`): bir seferde birkaç ms'lik iş, aynı anda en çok üç
+      derleme. Hepsi tek karede istenince telefon benzetiminde 1,2 sn (Orta) ve 2,3 sn (Yüksek) donuyordu, şimdi en uzun kare 44 ms. Kalite
+      değişince kar ayrıntısı da aynı yolla geçer: yeni yüzey sürümü topluca derletilmemeli.
+    - Ayar Grafik → "Hava olayları" (`WEATHER_FX`: Yok / Sade / Orta / Yüksek; kalitenin izin verdiği en çok `WEATHER_MAX`): Sade yalnız çizgiler,
+      bulut ve koyulaşma; Orta birikinti, sıçrama, akan su; Yüksek yansıma, halkalar, uzak perdeler. Pil tasarrufunda kapalı.
+    - Maliyet (telefon benzetimi, ana iş parçacığı kare başına, yok → sağanak): Düşük 4,0 → 4,3 ms, Orta ~9,5 → 10,3 ms, Yüksek ~7 → 8,2 ms; 8
+      uçak yağmurda takside 7,9 → 8,9 ms. Ekran kartı (3376×1560): Yüksek 3,4 → 4,3 ms, Orta 2,3 → 2,6, Düşük +0,05. Kullanıcı kuralı: maliyet
+      görüntüden kısarak değil, boşa giden iş bulunarak düşürülür.
+    - Denemeler scratchpad `yagmur/`: `gor.cjs` (sayfa ve çekim), `tel2.cjs` (telefon: profil, harita çizimi, taksi), `basolay.cjs` (maç başındaki
+      yavaş kareler), `ses_kayit.cjs` (oyunun ses çıkışı ve düzeyi).
   - `bloom.ts` (2026-12-13, parlama ışığı): yalnız Yüksek ve Ultra'da, Işık efektleri Sade ya da Tam iken (dokunmatik cihazda kapalı
     başlar; `EXT_color_buffer_float` yoksa kilitli: `device.hdr`; video kaydında yok). Sahne ekran boyunda, 4 örnekli, yarım kayan
     noktalı hedefe çizilir. Hedef three.js'e XR hedefi diye tanıtılır (`isXRRenderTarget`): malzemeler ton eşlemeyi ve sRGB'yi ekrandaki
@@ -1482,7 +1512,9 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `gunMixWorker.ts`; kayıt kipinde ana iş parçacığında). Dakikada 420 atıştan yavaş silah atış atış.
     - Motorlar `engines.ts`: aileler (merlin, db, büyük ve küçük yıldız, jetler), alçak ve yüksek katman, 3+ pervaneli bombardımana
       `eng_bomber4`, en yakın iki çok motorlu uçağa vuru kopyası; uçak başına ±%2 devir ve ton.
-    - Ortam `ambience.ts`: yüksek rüzgâr, gündüz, gece, deniz, kış, çöl ve uzak gürleme yatakları.
+    - Ortam `ambience.ts`: yüksek rüzgâr, gündüz, gece, deniz, kış, çöl ve uzak gürleme yatakları. Yağarken iki yatak daha (2026-12-31):
+      yerde ve bitkide `amb_rain`, sacda `amb_rain_metal` (park eden ve izlenen uçak, hangar çatısı, top). Düzeyleri damlanın çarptığı yere
+      yakınlıktan (`gameRenderer.ts` `hearRain`): kamera uzaklaştıkça azalır, bulutun üstünde susar.
     - Düzey eskiyle ±2,5 LU içinde (8 kayıt çekimi); `battle.frame` 4× yavaş işlemcide ortalama ~0,4 ms. Ses dosyaları 3 → 6,6 MB.
 - **`src/ui/`:** DOM arayüzü: HUD, paneller, planlayıcı, araştırma, pazar, inşa, ana menü, haberler, geri bildirim
   (`feedback.ts`; sunucudan warsimbox@gmail.com'a e-posta, e-postalı hesap gerekir, ad hesaptan; `worker/index.ts` `sendFeedback`), hesap penceresi (`loginBox.ts`), skor tablosu (`leaderboard.ts`, ana menüde Skorlar sekmesi; ilk 5, "Tüm oyuncuları göster" ile kaydırmalı liste (sunucu ilk 200), oyuncunun kendi satırı sırasına göre renkli), profil
@@ -1795,7 +1827,7 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `kar2/prof.cjs` (üs görünümünün kurulum süresi, işlev başına), `kar2/ozet.cjs` (yapıların geometri özeti: iki kod aynı mı).
   - Takılma önerisi (2026-11-20, `perfWatch.ts`): harekâtta 20 sn'lik dilimde ortalama 24 kare/sn altı ya da karelerin dörtte
     birinden fazlası 70 ms üstüyse grafik ayarını bir basamak düşürmeyi önerir (`game.ts` `offerPerfHint`; sıra `suggest`: bitki çok
-    uzak → uzak, Yüksek → Orta ya da Düşük, Orta → Düşük, bitki yakın, çözünürlük %50, süsler, efektler); kabul edilince ayarlar
+    uzak → uzak, Yüksek → Orta ya da Düşük, Orta → Düşük, bitki yakın, çözünürlük %50, süsler, efektler; yağarken önce Hava olayları → Sade); kabul edilince ayarlar
     Grafik sekmesinde, önerilen seçenek işaretli açılır, oyuncu istediğini seçer. İlk 30 sn, pencere açıkken, sekme gizliyken,
     öğreticide ve 4×'te sayılmaz; öneriden sonra 10 dk susar; "Bir daha sorma" `warsim.perfHint`. Senaryolarda kapalı (testler).
   - Görev planlayıcı (2026-11-25, `planner.ts`; koyu yarı saydam `.slate`, çelik temanın sadesi): ana sayfada yalnız görev, uçak sayısı, hedef ve
