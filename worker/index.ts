@@ -39,7 +39,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { CLAIM_DAYS, QUEST_BY_ID, QUEST_KEYS, SANTA_KEYS, cleanProgress, dailyPicks, questDay, questSeed, rerollPick, type QuestDayState } from '../src/net/quests';
 import { LOOK_TOTAL, isLook, lookKey } from '../src/net/looks';
 import { KEY_COST, WELCOME_KEYS, dailyOffers, shopDay, shopDayEnd } from '../src/net/shop';
-import { FEEDBACK_ACTS, TESTER_TURTLES, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, levelCost, supportCurrency, type SupportCurrency, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
+import { FEEDBACK_ACTS, TESTER_TURTLES, FEEDBACK_MAX, LEGAL_VERSION, POLL, type PollReply, feedbackStep, type FeedbackAct, type FeedbackKind, type FeedbackStatus, METRICS, PRICE_MAX, SAVE_CLEANUP_DAYS, keepFor, validSlot, type LeaderRow, type Metric, type PlayerBadges, type PlayerProfile, type MapStats, type NationStats, type AircraftStats, type SandboxStats, type StatsReport, NATION_IDS, cleanEmail, cleanName, emailKey, nameKey, nameProblem, slotsFor, supportTier, validEmail, FEEDBACK_PER_DAY, contribMul, tierOf, type Tier, SUB_GRACE_MS, SUB_PAST_DUE_MS, REFUND_DAYS, REFUND_PLAY_SEC, EARLY_ACCESS_TIER, LEVEL_PRICES, levelCost, supportCurrency, type SupportCurrency, SUPPORT_MIN, SUPPORT_MAX, FOUNDER_UNTIL, PLAY_TEST_UNTIL, testerEnds, testerPrice, KEY_BUY_MAX, RENT_SLOTS, TURTLE_ITEMS, TURTLE_PACKS, isTurtleItem, rentActive, rentExtend, turtleMarket, turtleTax } from '../src/net/shared';
 import { DISCORD_CODE_MS, makeDiscordCode, normDiscordCode, type DiscordLink, BLOCKS_MAX, REPORTS_PER_DAY, REPORT_REASONS, FRIENDS_MAX, FRIEND_REQUESTS_MAX, HERE_MS, ONLINE_MS, ROOMS_MAX, ROOM_ONLINE_STALE_MS, ROOM_SEATS_MAX, ROOM_SEATS_MIN, SEARCH_MAX, SEARCH_MIN, SEARCH_PREFIX_MIN, SEEN_EVERY_MS, cleanRoomName, cleanRoomSettings, isTag, makeTag, normTag, roomSlotsFor, type FoundPlayer, type FriendRoom, type FriendRow, type FriendState, type FriendsReply, type RoomInfo, type RoomInvite, type RoomMember } from '../src/net/social';
 import { codeMail } from './codeMail';
 import { RoomServer } from './room';
@@ -1924,7 +1924,7 @@ async function supportCheckout(req: Request, env: Env, a: AccountRow): Promise<R
     products: [env.POLAR_PRODUCT_ID],
     amount,
     currency,
-    metadata: { account: a.id, level, ...(credit > 0 ? { credit } : {}) },
+    metadata: { account: a.id, level, full, ...(credit > 0 ? { credit } : {}) },
     embed_origin: embed,
     success_url: `${site}/destek/?durum=tamam&l=${l}`,
     return_url: `${site}/destek/?durum=geri&l=${l}`,
@@ -2378,6 +2378,8 @@ async function webhookSigned(secret: string, h: Headers, raw: string): Promise<b
 interface PolarOrder {
   id?: unknown;
   status?: unknown;
+  subtotal_amount?: unknown;
+  discount_amount?: unknown;
   net_amount?: unknown;
   total_amount?: unknown;
   refunded_amount?: unknown;
@@ -2479,6 +2481,23 @@ async function subscriptionEvent(env: Env, s: PolarSub): Promise<Record<string, 
 }
 
 /**
+ * Polar'daki indirim kodunun payı (sent; 2026-12-31): seviye indirimli alışta da tam fiyatla sayılır. Eskiden yalnız ödenen
+ * sayılıyordu: %100 indirimle alan oyuncunun siparişi geldi ama seviyesi 0 kaldı. Ara toplam ve indirim vergisiz ya da vergili
+ * gelebilir, pay ödenenle orantılanır; bedava siparişte ödenen olmadığı için ara toplamdan. Yuvarlama ya da vergi yüzünden seviye
+ * birkaç sentle kaçmasın: sonuç oturumun tam fiyatına (metadata.full; eski oturumda seviyenin fiyatı) yakınsa ona oturur.
+ * credit: aynı siparişte test pilotu indiriminin payı.
+ */
+function discountShare(o: PolarOrder, paid: number, credit: number): number {
+  const sub = cents(o.subtotal_amount);
+  const off = Math.min(cents(o.discount_amount), sub);
+  if (!off) return 0;
+  const full = cents(Number(o.metadata?.full)) || (LEVEL_PRICES[Number(o.metadata?.level) - 1] ?? 0);
+  if (!paid) return full > sub && full <= sub * 1.3 ? full : sub;
+  const share = sub > off ? Math.round((paid * off) / (sub - off)) : 0;
+  return Math.abs(paid + credit + share - full) <= full * 0.02 ? full - paid - credit : share;
+}
+
+/**
  * Sipariş bildirimi: sipariş yazılır (aynı bildirim yeniden gelirse üstüne), iade edilen kısım hiç azalmaz (bildirimler sırasız
  * gelebilir). Tek seferlik siparişler kalıcı seviyeyi verir (toplam iadeler düşülerek yeniden hesaplanır; abonelikten önce
  * olanlar ayrıca kurucu destekçi rozetini);
@@ -2505,28 +2524,33 @@ async function orderEvent(env: Env, o: PolarOrder): Promise<Record<string, unkno
   // 0,83 $ kalıyordu. İade de vergisiyle birlikte düşülür. (Sütun adı net_cents eski.)
   const paid = o.total_amount !== undefined ? cents(o.total_amount) : cents(o.net_amount);
   const refunded = cents(o.refunded_amount) + (o.total_amount !== undefined ? cents(o.refunded_tax_amount) : 0);
-  // Test pilotu indiriminin payı (ödeme oturumunun metadata'sından; Polar siparişe kopyalar): seviye tam fiyatla sayılsın diye
-  // toplama eklenir. Ödenenin yarısından büyük olamaz (%20 indirimde payı ödenenin dörtte biri)
-  const credit = Math.min(cents(Number(o.metadata?.credit)), Math.round(paid / 2));
+  // İndirimin payı: seviye tam fiyatla sayılsın diye toplama eklenir. Test pilotu indiriminde ödeme oturumunun metadata'sından (Polar
+  // siparişe kopyalar; ödenenin yarısından büyük olamaz: %20 indirimde payı ödenenin dörtte biri), indirim kodunda siparişin kendisinden
+  const pilot = Math.min(cents(Number(o.metadata?.credit)), Math.round(paid / 2));
+  const credit = pilot + discountShare(o, paid, pilot);
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare(
       // play_sec_at: ilk bildirimdeki toplam oynama süresi (iade kuralı: ödemeden sonra 2,5 saat ve üstü oynandıysa iade yok);
-      // sonraki bildirimler değiştirmez
+      // sonraki bildirimler değiştirmez. Bedava siparişin payı da ilk yazıldığı gibi kalır (elle verilen seviye bozulmasın)
       `INSERT INTO support_orders (id, account_id, net_cents, refunded_cents, currency, status, created, updated, play_sec_at, sub_id, credit_cents)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT play_sec FROM stats WHERE account_id = ?2 AND period = 'all'), 0), ?, ?)
        ON CONFLICT (id) DO UPDATE SET net_cents = excluded.net_cents, refunded_cents = MAX(refunded_cents, excluded.refunded_cents),
-         status = excluded.status, updated = excluded.updated, credit_cents = excluded.credit_cents`,
+         status = excluded.status, updated = excluded.updated,
+         credit_cents = CASE WHEN net_cents = 0 AND credit_cents > 0 THEN credit_cents ELSE excluded.credit_cents END`,
     ).bind(o.id, accountId, paid, refunded, currency, status, now, now, subId, credit),
     // Kalıcı seviye yalnız tek seferlik siparişlerden: toplam tutar (dolar ve avro bire bir, shared.ts supportCurrency) ve sayılan
-    // ödeme sayısı (iadesi tam yapılmamış ödemeler). İndirim payı ödemenin iade edilmeyen oranında sayılır
+    // ödeme sayısı (iadesi tam yapılmamış ödemeler). İndirim payı ödemenin iade edilmeyen oranında sayılır; bedava siparişte (%100
+    // indirim) tamamı
     env.DB.prepare(
       `UPDATE accounts SET
          support_cents = (SELECT COALESCE(SUM(MAX(0, net_cents - refunded_cents)
-             + CASE WHEN net_cents > 0 THEN credit_cents * MAX(0, net_cents - refunded_cents) / net_cents ELSE 0 END), 0) FROM support_orders
+             + CASE WHEN net_cents > 0 THEN credit_cents * MAX(0, net_cents - refunded_cents) / net_cents WHEN status = 'refunded' THEN 0 ELSE credit_cents END), 0)
+           FROM support_orders
            WHERE account_id = ?1 AND sub_id IS NULL AND currency IN ('usd', 'eur') AND status IN ('paid', 'partially_refunded', 'refunded')),
          support_count = (SELECT COUNT(*) FROM support_orders
-           WHERE account_id = ?1 AND sub_id IS NULL AND currency IN ('usd', 'eur') AND status IN ('paid', 'partially_refunded') AND net_cents > refunded_cents)
+           WHERE account_id = ?1 AND sub_id IS NULL AND currency IN ('usd', 'eur') AND status IN ('paid', 'partially_refunded')
+             AND (net_cents > refunded_cents OR net_cents = 0 AND credit_cents > 0))
        WHERE id = ?1`,
     ).bind(accountId),
   ]);
@@ -2800,8 +2824,8 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
     const saves = await env.DB.prepare('SELECT meta FROM saves WHERE account_id = ? ORDER BY created DESC LIMIT 5').bind(a.id).all<{ meta: string }>();
     const stats = await env.DB.prepare("SELECT * FROM stats WHERE account_id = ? AND period = 'all'").bind(a.id).first<{ play_sec?: number }>();
     // Destekçi paketi siparişleri ve iade kuralı için ödemeden sonra oynanan süre
-    const orders = await env.DB.prepare('SELECT id, net_cents, refunded_cents, currency, status, created, play_sec_at, sub_id FROM support_orders WHERE account_id = ? ORDER BY created DESC')
-      .bind(a.id).all<{ id: string; net_cents: number; refunded_cents: number; currency: string; status: string; created: number; play_sec_at: number | null; sub_id: string | null }>();
+    const orders = await env.DB.prepare('SELECT id, net_cents, credit_cents, refunded_cents, currency, status, created, play_sec_at, sub_id FROM support_orders WHERE account_id = ? ORDER BY created DESC')
+      .bind(a.id).all<{ id: string; net_cents: number; credit_cents: number; refunded_cents: number; currency: string; status: string; created: number; play_sec_at: number | null; sub_id: string | null }>();
     const subs = await env.DB.prepare('SELECT * FROM support_subs WHERE account_id = ? ORDER BY started DESC').bind(a.id).all<SubRow>();
     const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
     const keys = await keyInfo(env, a);
@@ -2813,7 +2837,7 @@ async function admin(req: Request, env: Env, url: URL): Promise<Response> {
       support: { tier: accountTier(a), founderCents: a.support_cents ?? 0, founderTier: a.support_tier ?? 0, peak: supportPeak(a), count: a.support_count ?? 0,
         subs: subs.results.map((r) => ({ id: r.id, level: r.level, status: r.status, started: iso(r.started), periodEnd: iso(r.period_end), until: iso(r.until), cancelAtEnd: !!r.cancel_at_end, ended: iso(r.ended), refunded: !!r.refunded })),
         orders: orders.results.map((o) => ({
-        id: o.id, monthly: !!o.sub_id, amount: o.net_cents / 100, refunded: o.refunded_cents / 100, currency: o.currency, status: o.status,
+        id: o.id, monthly: !!o.sub_id, amount: o.net_cents / 100, discount: o.credit_cents / 100, refunded: o.refunded_cents / 100, currency: o.currency, status: o.status,
         paidAt: new Date(o.created).toISOString(), daysSince: Math.floor((Date.now() - o.created) / DAY_MS),
         playedSinceMin: o.play_sec_at === null ? null : Math.round(((stats?.play_sec ?? 0) - o.play_sec_at) / 60),
       })) },

@@ -1580,6 +1580,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       `pioneer` / `isFounder`). Aşağıdaki abonelik kodu (sub_* sütunları, bildirimler, iptal ve portal uçları) duruyor ama arayüzde abonelik
       yok, yeni abonelik açılmaz. Destekçi Paketi Koşulları eski tek seferlik metne döndü (kurucu ve sandbox satırlarıyla; kendi tarihi
       `metin.ts` `SUPPORT_DATE`: yalnız bu metin değişince ilerler, `LEGAL_VERSION` aynı kalır).
+    - **İndirim kodu** (2026-12-31, oyuncu bildirimi): Polar'da açılan kodla (tek kullanımlık aç) alınan pakette seviye tam fiyatla sayılır
+      (`worker/index.ts` `discountShare`; payı `support_orders.credit_cents`, test pilotu payıyla aynı sütun; oturumun metadata'sında
+      `full`). Eskiden yalnız ödenen sayılıyordu: %100 indirimli sipariş 0 $ gelip seviye vermedi. Bedava siparişin payı ilk yazıldığı gibi
+      kalır: elle verilen seviye sonraki bildirimde bozulmaz. `tools/admin.mjs bilgi` siparişte `discount` gösterir. Deneme: scratchpad
+      `odeme/indirim_dene.mjs` (yerel worker, sahte Polar).
+    - Masaüstü uygulamasında (launcher) ödeme sayfası oyunun üstünde değil bilgisayarın tarayıcısında açılır (2026-12-31, `support.ts`
+      `DESKTOP`; kaplumbağa ödemesi de öyle): launcher bütün https isteklerini kendisi taşır (`main.cjs` `handle`), Polar'ın adres
+      yönlendirmesi çerçevede görünmez, betikleri yanlış adresten istenir ve beyaz ekran kalır. Launcher'da başka site gömme.
     - Eski: **Aylık abonelik** (2026-12-02 – 12-06; migration 0013): seviye başına Polar'da aylık ürün (`POLAR_SUB_PRODUCTS`: virgülle 3 kimlik,
       sırayla 1–3; jetonun kapsamları `checkouts:write`, `subscriptions:write`, `customer_sessions:write`). Bildirimler
       `subscription.*` → `support_subs` (eskimiş bildirim `modified` ile atlanır), hesapta `sub_level`, `sub_until` (dönem sonu + 12 sa
