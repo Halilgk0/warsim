@@ -47,8 +47,13 @@ export const EARLY_FEATURES: { id: string; tr: string; en: string }[] = [
   },
   {
     id: 'nesil2-almanya',
-    tr: 'Almanya’nın ilk üç ikinci nesil jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i ve ABD’nin F-86F Sabre’ı da baştan yapıldı. Öteki ülkelerin jetleri sonra gelecek.',
-    en: 'Germany’s first three second-generation jets: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 and the American F-86F Sabre have been rebuilt too. Jets for the other countries come later.',
+    tr: 'Almanya’nın ilk üç ikinci nesil jeti: Batı Almanya’dan F-84F Thunderstreak ve CL-13 Sabre Mk.6, Doğu Almanya’dan Il-28. Sovyetler Birliği’nin Il-28’i ve ABD’nin F-86F Sabre’ı da baştan yapıldı.',
+    en: 'Germany’s first three second-generation jets: the F-84F Thunderstreak and CL-13 Sabre Mk.6 from West Germany and the Il-28 from East Germany. The Soviet Il-28 and the American F-86F Sabre have been rebuilt too.',
+  },
+  {
+    id: 'nesil2-sovyet',
+    tr: 'Sovyetler Birliği’nin yedi yeni uçağı: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B ve dört motorlu Tu-4. Almanya’ya da F-104G Starfighter, G.91 R/3 ve MiG-19S geldi. ABD’nin B-29’u baştan yapıldı; füzelerin ve roketlerin artık kendi modelleri var, füzenin kilit alanı ekranda görünür. Sırada İngiltere ve Japonya var.',
+    en: 'Seven new aircraft for the Soviet Union: Yak-23, MiG-17F, MiG-19PT, MiG-21F-13, Su-7B, Yak-28B and the four-engined Tu-4. Germany also gets the F-104G Starfighter, G.91 R/3 and MiG-19S. The American B-29 has been rebuilt; missiles and rockets now have models of their own, and a missile’s lock zone is drawn on the screen. The United Kingdom and Japan are next.',
   },
   {
     id: 'sergi-hangari',
