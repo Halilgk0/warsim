@@ -279,7 +279,7 @@ export const archWet = (lv = wetLevel()): string => /* glsl */ `
         vec2 sh = low ? wtGround( rp ) : vec2( 1.0, wtCover( rp, 0.4, 0.85 ) );
         wtV = sh.x;
         float w = wetK.x * ( 1.0 - sh.y );
-        vec3 k = s >= 13 && s <= 15 || s == 5 ? vec3( 0.56, 0.42, 1.0 )
+        vec3 k = s >= 13 && s <= 15 || s == 5 ? vec3( 0.64, 0.44, 1.0 )
           : s == 9 || s == 10 ? vec3( 0.7, 0.45, 0.8 )
           : s == 12 ? vec3( 0.78, 0.05, 0.0 )
           : s == 20 ? vec3( 0.86, 0.42, 1.0 )
