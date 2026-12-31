@@ -98,6 +98,12 @@ export class DecorLayer {
   private winter = false;
   private key = '';
   private clearVer = -1;
+  /** Kurulmakta olan süs: ev ev, karelere bölünür (tek karede kurulunca telefon takılıyordu). */
+  private job: Generator<void, void> | null = null;
+
+  get busy(): boolean {
+    return !!this.job;
+  }
 
   constructor(scene: THREE.Scene, private readonly labelLayer?: HTMLElement) {
     setArchDamage(this.ruinMat, 0.5);
@@ -112,6 +118,7 @@ export class DecorLayer {
     if (winter !== this.winter) {
       // Kış haritası açıldı ya da kapandı: modeller biriken karla ya da karsız yeniden kurulur (yerler aynı)
       this.winter = winter;
+      this.job = null;
       for (const it of this.items) this.drop(it);
     }
     const key = w.setup && bases.length ? `${w.mapId}:${w.mapSize}:${bases.map((b) => `${Math.round(b.x)},${Math.round(b.z)}`).join(';')}` : '';
@@ -134,6 +141,10 @@ export class DecorLayer {
     // Kurulum: kameraya en yakın kurulmamış süsler, kare başına BUDGET ms
     const t0 = performance.now();
     while (performance.now() - t0 < BUDGET) {
+      if (this.job) {
+        if (this.job.next().done) this.job = null;
+        continue;
+      }
       let best: Item | null = null;
       let bd = Infinity;
       for (const it of this.items) {
@@ -145,7 +156,7 @@ export class DecorLayer {
         }
       }
       if (!best || bd > SHOW * 1.5) break;
-      this.build(best);
+      this.job = this.build(best);
     }
     for (const it of this.items) {
       if (!it.group) continue;
@@ -203,6 +214,7 @@ export class DecorLayer {
   }
 
   private clear(): void {
+    this.job = null;
     for (const it of this.items) {
       it.label?.remove();
       this.drop(it);
@@ -264,7 +276,7 @@ export class DecorLayer {
     return items;
   }
 
-  private build(it: Item): void {
+  private *build(it: Item): Generator<void, void> {
     const rng = mulberry32(it.seed);
     const g = new THREE.Group();
     const y0 = groundLevel(it.x, it.z);
@@ -288,6 +300,7 @@ export class DecorLayer {
         const kind = HOUSES[Math.floor(rng() * HOUSES.length)];
         b.setOrigin(0, 0, yaw);
         buildCityModel(kind, rng, b);
+        yield;
         if (rng() < 0.7) {
           const [ox, oz] = rot((PLOT[kind] ?? 12) + 12, -3, yaw);
           b.setOrigin(ox, oz, yaw + Math.PI / 2);
@@ -296,17 +309,20 @@ export class DecorLayer {
         break;
       }
       case 'village':
-        this.village(it, rng, b, ruin, lit ? lamps : null, y0);
+        yield* this.village(it, rng, b, ruin, lit ? lamps : null, y0);
         break;
     }
+    yield;
     if (this.winter) {
       const o = { yaw: 0, y: y0, z: it.z, seed: it.seed % 997 };
       addSnow(b, o);
       addSnow(ruin, o);
+      yield;
     }
     // Aydınlık köy ve evde gece pencereler yanar, köyde sokak lambaları; ötekiler karartmada
     b.build(g, lit ? this.mat : this.darkMat);
     if (lit) lamps.build(g);
+    yield;
     ruin.build(g, this.ruinMat);
     groundStructure(g, y0);
     g.updateMatrixWorld(true);
@@ -319,7 +335,7 @@ export class DecorLayer {
    * Köy: ortadan geçen toprak yol (yerel z boyunca), iki yanında yola bakan evler, ortada kuyu, bazen bir ahır; evlerden
    * biri bazen yıkık. Yol boyu = ev sırası.
    */
-  private village(it: Item, rng: () => number, b: ArchBatch, ruin: ArchBatch, lamps: LampSet | null, y0: number): void {
+  private *village(it: Item, rng: () => number, b: ArchBatch, ruin: ArchBatch, lamps: LampSet | null, y0: number): Generator<void, void> {
     const yaw = it.yaw;
     const rows = Math.ceil(it.n / 2);
     const L = rows * 30 + 30;
@@ -346,6 +362,7 @@ export class DecorLayer {
         b.setOrigin(ox, oz, hy);
         buildCityModel(kind, rng, b);
       }
+      yield;
     }
     // Kuyu yolun başında (evlerin önünde), bazen köyün öbür ucunda ahır
     const [wx, wz] = rot(0, -L / 2 - 5, yaw);

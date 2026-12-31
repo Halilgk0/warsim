@@ -67,6 +67,12 @@ export class FarmLayer {
   private version = -1;
   /** Uzak kutular: duvarlar (ahır, ev), çatılar (ahır, ev), silolar; çiftlik başına sabit sırada. */
   private far: { mesh: THREE.InstancedMesh; per: number; mats: THREE.Matrix4[] }[] = [];
+  /** Kurulmakta olan çiftlik: parça parça, karelere bölünür (tek karede kurulunca telefon takılıyordu). */
+  private job: Generator<void, void> | null = null;
+
+  get busy(): boolean {
+    return !!this.job;
+  }
 
   constructor(scene: THREE.Scene) {
     setArchLit(this.darkMat, 0);
@@ -83,12 +89,17 @@ export class FarmLayer {
     if (winter !== this.winter) {
       // Kış haritası açıldı ya da kapandı: yakın modeller biriken karla ya da karsız yeniden kurulur
       this.winter = winter;
+      this.job = null;
       for (const f of this.farms) this.dispose(f);
     }
     this.group.visible = enabled && camDist < 20000;
     if (!this.group.visible || !this.farms.length) return;
     const t0 = performance.now();
     while (performance.now() - t0 < BUDGET) {
+      if (this.job) {
+        if (this.job.next().done) this.job = null;
+        continue;
+      }
       let best: Farm | null = null;
       let bd = Infinity;
       for (const f of this.farms) {
@@ -100,7 +111,7 @@ export class FarmLayer {
         }
       }
       if (!best || bd > NEAR * 1.25) break;
-      this.build(best);
+      this.job = this.build(best);
     }
     let dirty = false;
     this.farms.forEach((f, i) => {
@@ -134,6 +145,7 @@ export class FarmLayer {
 
   /** Yeni liste: aynı tohumlu çiftliğin modeli korunur, ötekiler atılır; uzak kutular baştan. */
   private reset(spots: readonly FarmSpot[]): void {
+    this.job = null;
     const old = new Map(this.farms.map((f) => [f.spot.seed, f]));
     this.farms = spots.map((s) => {
       const o = old.get(s.seed);
@@ -205,7 +217,7 @@ export class FarmLayer {
    * ahır (kapısı avluya), ahırın arkasında silo, güneyde kümes, avluda kuyu; önde (+z) inekli otlak ve sebze bahçesiyle
    * meyvelik; çevrede birkaç büyük ağaç. Kaplanan alan ~110 × 80 m.
    */
-  private build(f: Farm): void {
+  private *build(f: Farm): Generator<void, void> {
     const s = f.spot;
     const rng = mulberry32(s.seed);
     const g = new THREE.Group();
@@ -219,30 +231,41 @@ export class FarmLayer {
     };
     put(0, 0, 0);
     buildDecorModel('farmyard', rng, b);
+    yield;
     const [kind, P] = HOUSES[Math.floor(rng() * HOUSES.length)];
     put(-(23 + P + 1), 2, Math.PI / 2);
     buildCityModel(kind, rng, b);
+    yield;
     put(32, -4, -Math.PI / 2);
     buildDecorModel('farmbarn', rng, b);
+    yield;
     put(29, -24, 0);
     buildDecorModel('silo', rng, b);
     put(-6, -27, 0);
     buildDecorModel('coop', rng, b);
     put(-12, -10, 0);
     buildDecorModel('well', rng, b);
+    yield;
     put(16, 38, 0);
     buildDecorModel('paddock', rng, b);
+    yield;
     put(-36, 36, 0);
     buildDecorModel('orchard', rng, b);
+    yield;
     // Çevrede büyük ağaçlar (rüzgâr kıranı)
     put(0, 0, 0);
     for (const [tx, tz] of [[-30, -30], [44, 16], [-58, 8], [46, -26], [-20, 56]] as const) {
       if (rng() < 0.75) cityParts.tree(b, rng, tx + (rng() - 0.5) * 6, tz + (rng() - 0.5) * 6, 10 + rng() * 6);
     }
+    yield;
     // Çiftliklerin yarısında gece pencereler yanar (modelin rastgele akışından ayrı)
     const lit = mulberry32(s.seed ^ 0x51ed27)() < 0.5;
-    if (this.winter) addSnow(b, { yaw: 0, y: y0, z: s.z, seed: s.seed % 997 });
+    if (this.winter) {
+      addSnow(b, { yaw: 0, y: y0, z: s.z, seed: s.seed % 997 });
+      yield;
+    }
     b.build(g, lit ? this.mat : this.darkMat);
+    yield;
     groundStructure(g, y0);
     g.updateMatrixWorld(true);
     f.cuts = cutList(g);

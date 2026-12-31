@@ -27,6 +27,7 @@ import type { SimEvent } from '../sim/world';
 import { Scenery } from './scenery';
 import { baseRects } from './groundPaint';
 import { DecorLayer } from './decor';
+import { skipHidden } from './props';
 import { FarmLayer } from './farms';
 import { bombGeometry } from './munitions';
 import { clearHook, computeLandcover, setClearings } from './landcover';
@@ -144,8 +145,16 @@ const RATO_NOZZLE: [number, number, number][] = [[3.85, -0.12, -1.05], [-3.85, -
 /** Walter HWK 109-500'ün yanma süresi (sn). */
 const RATO_BURN = 30;
 
-function hinge(j: THREE.Object3D | undefined, a: number): void {
+function hingeTo(j: THREE.Object3D | undefined, a: number): void {
   if (j) j.quaternion.setFromAxisAngle((j.userData.axis as THREE.Vector3 | undefined) ?? _jq, a);
+}
+const noHinge = (): void => undefined;
+
+/** Kamera gözle görülür kadar oynadı mı (yumuşatma son hanelerde sonsuza dek kıpırdar). */
+function moved(a: THREE.Matrix4, b: THREE.Matrix4, dist: number): boolean {
+  const slack = dist * 3e-5;
+  for (let i = 0; i < 15; i++) if (Math.abs(a.elements[i] - b.elements[i]) > (i < 12 ? 1e-5 : slack)) return true;
+  return false;
 }
 const clampN = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** Pist betonunun araziden yüksekliği (structures.ts: pist kutusu 1,2 m). */
@@ -256,6 +265,8 @@ export class GameRenderer {
   private teamLooksVer = 0;
   /** Yapıların takım halkaları (sinematik kayıtta kapalı). */
   rings = true;
+  /** Tuvalin ekrandaki yeri: etiketler her karede okur, tarayıcıya sormak düzeni yeniden hesaplatıyordu. */
+  private domRect = new DOMRect();
 
   private world: World | null = null;
   private lastTime = 0;
@@ -317,6 +328,12 @@ export class GameRenderer {
   get uploading(): boolean {
     return this.uploads.length > 0;
   }
+  /** Son iki çizim arasında kamera oynadı ya da hazırlık sürüyor (boyanan zemin, kurulan yapı, süs, çiftlik): duran oyun seyrek çizilir, game.ts. */
+  unsettled = true;
+  private readonly drawnFrom = new THREE.Matrix4();
+  private paintSeen = 0;
+  /** Bu karede kurulmayı bekleyen yapı görünümü. */
+  private viewsLeft = 0;
   /** Arka planda hazırlanan ayrıntı (prepareModels); yoksa null. */
   private detailNext: number | null = null;
   /** Hazırlık ağlarının (acWarm) ayrıntısı. */
@@ -721,6 +738,7 @@ export class GameRenderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    this.domRect = new DOMRect(0, 0, w, h);
     this.rig.viewH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -884,6 +902,10 @@ export class GameRenderer {
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (!draw) return;
+    this.unsettled = moved(this.drawnFrom, this.camera.matrixWorld, this.rig.distance) || this.uploading || this.viewsLeft > 0 || this.decor.busy || this.farms.busy
+      || this.terrain.bake.painted !== this.paintSeen;
+    this.drawnFrom.copy(this.camera.matrixWorld);
+    this.paintSeen = this.terrain.bake.painted;
     const reach = FLORA_DIST[settings.graphics.floraDist].shadow;
     this.shadows.reach = reach;
     this.shadows.update(this.rig.target, this.camera, this.rig.distance, this.atmosphere.lightDir, realDt, [this.structGroup, this.farms.group, this.decor.group]);
@@ -1347,6 +1369,7 @@ export class GameRenderer {
       }
     }
     this.structRings.sync(w.structures, this.rings);
+    this.viewsLeft = missing.length;
     if (missing.length) {
       const t0 = performance.now();
       missing.sort((a, b) => cam.position.distanceToSquared(a.pos) - cam.position.distanceToSquared(b.pos));
@@ -1561,6 +1584,8 @@ export class GameRenderer {
     // Takım: hafif uçakta ~4 sn, ağırda 8 sn'ye kadar; kapakları tekerden sonra kapanan uçakta yarısı kadar daha uzun
     const gearS = clampN(ac.spec.massEmpty / 2200, 4, 8) * (v.model.gearRig?.pace ?? 1);
     s.gear = gearDown ? Math.min(1, s.gear + dt / gearS) : Math.max(0, s.gear - dt / gearS);
+    // Çizilmeyen uçakta yalnız kumandaların hâli yürür, eklemler görününce o hâle döner
+    const hinge = v.root.visible ? hingeTo : noHinge;
     hinge(j.aileronL, -s.ail);
     hinge(j.aileronR, s.ail);
     hinge(j.elevatorL, s.ele);
@@ -1615,7 +1640,7 @@ export class GameRenderer {
     }
     if (j.rato) this.rato(v, dt);
     // Bacaklar, kapaklar ve destekler; yerde dönen tekerler (gearMotion.ts)
-    if (v.model.gearRig) {
+    if (v.model.gearRig && v.root.visible) {
       v.model.gearRig.update(s.gear, v.own, v.fine, v.lod);
       v.model.gearRig.spin(dt, ac.onGround ? ac.speed : null, s.gear);
     }
@@ -1640,6 +1665,7 @@ export class GameRenderer {
       ? { root: santa.root, props: [], disc: null, joints: {}, fine: [], near: [], lods: [], emitters: [], gear: null, gearRig: null, landing: null, landingPool: null, length: 14.5, radius: SANTA_RADIUS, base: [] }
       : buildAircraftModel(ac.spec.model, { detail: this.modelDetail, moving: true });
     const root = new THREE.Group();
+    skipHidden(root);
     root.add(model.root);
     const stores = santa ? [] : buildStoreMeshes(ac.spec.model, ac.spec, ac.stores.slots, this.modelDetail);
     attachStores(model, stores);
@@ -2014,7 +2040,7 @@ export class GameRenderer {
     const w = this.world!;
     const show = settings.map.labels && this.rig.distance < 90000;
     const iconLift = this.rig.iconMode ? 12 / this.rig.pixelsPerMeter : 0;
-    const r = this.dom.getBoundingClientRect();
+    const r = this.domRect;
     const intel = w.teams[this.playerTeam].intel;
     for (const v of this.views.values()) {
       const ac = v.ac;
@@ -2376,6 +2402,8 @@ export class GameRenderer {
     j.visible = s.rato !== 2;
     if (s.rato !== 1 || dt <= 0) return;
     s.ratoT += dt;
+    // Ekran dışındaki uçağın kökü her karede hesaplanmaz (skipHidden)
+    v.root.updateWorldMatrix(true, false);
     const m = v.root.matrixWorld;
     const vel = ac.velocity(_acVel);
     if (s.ratoT < RATO_BURN && settings.map.effects) {
