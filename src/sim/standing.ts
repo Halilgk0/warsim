@@ -54,6 +54,18 @@ export function standingOfFlight(w: World, flightId: number): StandingOrder | un
   return w.standing.find((o) => o.flightIds.includes(flightId));
 }
 
+/**
+ * Kol kalkmadan geri alındı (world.cancelTakeoffs). Paketin bütün kolları böyle geri alındıysa tekrar da biter: uçaklar hazır olduğu için
+ * görev birkaç saniye sonra yeniden kalkıyor, "Geri çağır" işe yaramamış görünüyordu. Oyundan ayrılan oyuncununki onu bekler; üssü
+ * yıkılanı updateStanding kendi nedeniyle bitirir.
+ */
+export function calledOff(w: World, flightId: number): void {
+  const o = standingOfFlight(w, flightId);
+  if (!o || w.teams[o.team]?.shield || w.structureById(o.baseId)?.destroyed) return;
+  o.flightIds.splice(o.flightIds.indexOf(flightId), 1);
+  if (!o.flightIds.length) stopStanding(w, o.id, L('kol kalkmadan geri alındı', 'the flight was called off before takeoff'));
+}
+
 /** Birkaç saniyede bir: biten tekrarları yeniden kaldırır. */
 export function updateStanding(w: World): void {
   for (const o of [...w.standing]) {

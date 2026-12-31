@@ -4,6 +4,7 @@ import { plan, sweep, theater } from '../../src/sim/scenarios';
 import { newAirframe } from '../../src/sim/structures/airbase';
 import { SPECS } from '../../src/sim/aircraft/specs';
 import { phaseName } from '../../src/sim/ai/flightGroup';
+import { addStanding } from '../../src/sim/standing';
 
 const ne = process.argv[2] ?? 'hepsi';
 const kur = (seed = 7) => {
@@ -187,6 +188,25 @@ const D: Record<string, () => void> = {
       adim(k, 620);
       console.log(`geri ${sn} sn: ${a} → 1 sn sonra ${b}; 7 dk sonra ${f.phase}, inen ${f.landed}/${f.expected}, sayaç ${tipler}→${JSON.stringify(k.w.teams[0].typeStats['p51d'])}; ${durum(k)}; ${log(k, /kol/).slice(-2).join(' | ')} · rapor ${k.w.missionReports.length}`);
       void once;
+    }
+  },
+  // Tekrarlanan görev takside geri çağrılırsa: bütün kollar → tekrar da biter; tek kol → öteki uçar, tekrar sürer; koruma → bekler;
+  // havalandıktan sonra → iner, tekrar sürer
+  tekrar() {
+    for (const [ad, sn, hangisi, kalkan] of [['hepsi', 30, 9, false], ['tek kol', 30, 1, false], ['koruma', 30, 9, true], ['havada', 200, 9, false]] as [string, number, number, boolean][]) {
+      const k = kur();
+      k.w.personnelEnabled = false;
+      for (let i = 0; i < 12; i++) k.base.addAirframe(newAirframe('p51d', 0, 1));
+      const p = cap('p51d', k.base, k.target);
+      const g = [{ specId: 'p51d', count: 8 }];
+      const fl = k.w.launchPackage(k.base, p, g);
+      addStanding(k.w, k.base.s.id, p, g, [], fl.map((f) => f.id), 0);
+      adim(k, sn);
+      if (kalkan) k.w.teams[0].shield = true;
+      for (const f of fl.slice(0, hangisi)) k.w.recallFlight(f);
+      adim(k, 60);
+      const o = k.w.standing[0];
+      console.log(`tekrar ${ad}: ${fl.length} kol, 60 sn sonra tekrar ${o ? `sürüyor (${o.runs}. tur, ${o.waitSince === null ? 'havada' : 'bekliyor'})` : 'bitti'}, kollar ${k.w.flights.filter((f) => f.team === 0).map((f) => f.phase).join(',') || 'yok'}; ${durum(k)}; ${log(k, /geri alındı|[Tt]ekrarlanan/).join(' | ')}`);
     }
   },
   // Üs yıkılırsa

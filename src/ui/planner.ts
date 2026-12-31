@@ -1932,7 +1932,7 @@ export class Planner {
     const rows = list.map((e) => {
       const c = this.histCheck(e);
       const reps = w.missionReports.filter((r) => r.team === e.team && e.flights.includes(r.flight));
-      const res = reps.length ? reps.map((r) => (r.outcome === 'success' ? '<b class="pos">✓</b>' : r.outcome === 'fail' ? '<b class="bad">✗</b>' : '–')).join(' ') : `<span class="muted">${L('sürüyor', 'in progress')}</span>`;
+      const res = reps.length ? reps.map((r) => (r.outcome === 'success' ? '<b class="pos">✓</b>' : r.outcome === 'fail' ? '<b class="bad">✗</b>' : '–')).join(' ') : `<span class="muted">${w.flights.some((f) => f.team === e.team && e.flights.includes(f.name)) ? L('sürüyor', 'in progress') : L('sonuç yok', 'no result')}</span>`;
       const acs = [...e.force.map((p) => `${p.count} × ${SPECS[p.specId]?.abbr ?? p.specId}`), ...e.escort.map((p) => `${p.count} × ${SPECS[p.specId]?.abbr ?? p.specId} ${L('eskort', 'escort')}`)].join(', ');
       const base = e.baseId !== st.base.s.id ? ` · ${esc(w.structureById(e.baseId)?.name ?? '')}` : '';
       return `<button class="hs-row" data-act="histgo" data-v="${e.id}" ${c.ok ? '' : 'disabled'}>

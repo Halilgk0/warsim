@@ -1274,7 +1274,9 @@ export class Commander {
     const plan = defaultPlan('cap', spec);
     plan.targetPos = factory.pos.clone();
     plan.patrolRadius = 5000;
-    plan.stationTime = 600;
+    // Yeni kol taksi süresi kadar önce çağrıldığı için nöbet o kadar uzun: yoksa devriyeler %9 sıklaşıyor, avcılar eskort uçuşlarından
+    // eksiliyordu (%15). 900 sn denendi: kalkışlar %25 seyreliyor (tools/sim/bot_taksi)
+    plan.stationTime = 600 + (world.taxi ? TAXI_TIME : 0);
     plan.altitude = factory.pos.y + Math.min(spec.cruiseAlt, 5000);
     world.launch(pick.base, pick.specId, 2, plan);
     this.capCooldown = 90;

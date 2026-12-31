@@ -17,7 +17,7 @@ import { updateTurrets } from './ai/gunner';
 import { canTouchDown, stepTilt, touchDown } from './ai/ops';
 import { FlightGroup, midPass, GUIDED_RESERVE } from './ai/flightGroup';
 import { MISSION_NAMES, TASK_NAMES, TASK_SPLIT, defaultLoadout, fightsAir, filletPath, type FlightTask, type MissionPlan, type MissionType, type Roe } from './ai/missions';
-import { updateStanding, type HistoryEntry, type StandingOrder } from './standing';
+import { calledOff, updateStanding, type HistoryEntry, type StandingOrder } from './standing';
 import type { FormationType } from './ai/formation';
 import type { BeltId } from './aircraft/ammo';
 import { KEEP_KINDS, MOVABLE_KINDS, ROAD_KINDS, Structure, STRUCTURE_DEFS, flattenStructure, footprintsOverlap, type StructureKind } from './structures/structure';
@@ -2727,6 +2727,7 @@ export class World implements SimCtx {
         if (fl.expected <= 0) {
           // Bütün uçakları kalkmadan geri alındı (cancelTakeoffs): görev sayılmaz
           this.log(L(`${fl.name} kolu kalkmadan geri alındı`, `${fl.name} flight was called off before takeoff`), fl.team, 'ops');
+          calledOff(this, fl.id);
         } else {
           if (fl.landed > 0 || fl.members.length > 0) {
             this.log(L(`${fl.name} kolu görevi bitirdi: ${fl.landed}/${fl.expected} uçak döndü`, `${fl.name} flight finished its mission: ${fl.landed}/${fl.expected} aircraft returned`), fl.team, 'ops');
