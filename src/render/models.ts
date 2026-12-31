@@ -1779,7 +1779,7 @@ const SKIN_KINDS = new Set([
   // Almanya, 1961 (2026-12-29)
   'f104g', 'g91', 'mig19',
   // Sovyetler Birliği, 1950'ler (2026-12-30)
-  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28',
+  'mig19pt', 'mig17', 'mig21', 'su7b', 'yak23', 'yak28', 'tu4',
 ]);
 interface SkinTex { albedo: THREE.Texture; normal: THREE.Texture; aos: THREE.Texture }
 /** Yüklenmiş tür: parçaları, şimdiki dokuları (4K gelince o), kendi 2K dokuları ve bu dokuları takan malzemeler. */
@@ -33787,7 +33787,15 @@ function sfPod(k: number): Geo[] {
   for (const s of [1, -1]) {
     const an = (z: number, y: number) => Q.angAt(z + dz, y + dy + SF_Y);
     const cup = sovBump(Q, s, (t) => [5.7 - 0.62 * t + dz, an(5.7 - 0.62 * t, -0.44)], 0.17, 0.16, (t) => Math.max(0.04, Math.sin(ORN_HALF * Math.min(1, t * 1.25)) ** 0.8), 1, D ? 12 : 4, D ? 10 : 4);
-    one.push(hunTint(cup[0], 0x7b3f26, 0.5), ...cup.slice(1));
+    // Pas: önde kızıl kahve, ağza doğru isten kararır, benekli
+    const rust = (p: THREE.Vector3) => {
+      const e = Math.min(1, Math.max(0, (5.62 + dz - p.z) / 0.52));
+      const m = 0.5 + 0.28 * Math.sin(p.z * 31 + p.y * 17) + 0.22 * Math.sin(p.z * 13 - p.y * 43 + 1.7);
+      const g = (1 - 0.6 * e * e) * (0.78 + 0.34 * m);
+      const q = (c: number) => Math.round(Math.min(255, c * g));
+      return (q(0x70) << 16) | (q(0x3c + 6 * e) << 8) | q(0x26 + 8 * e);
+    };
+    one.push(tag(painted(cup[0], rust, 0.22), 'dark'), ...cup.slice(1), hunTint(cup[1].clone().translate(0, 0, -0.004), 0x33211a, 0.15));
     // Oyuk: kahverengi ağzın arkasında kara, uzun oval
     const pit = cruGrid(D ? 5 : 2, D ? 24 : 8, (i, j) => { const [g, t] = [i / (D ? 5 : 2), (j / (D ? 24 : 8)) * Math.PI * 2]; const z = 5.0 + 0.5 * g * Math.cos(t); return Q.v(z + dz, an(z, -0.4 + 0.13 * g * Math.sin(t)), 0.0035, s); });
     one.push(hunTint(pit, 0x14100e, 0.1));
@@ -33871,8 +33879,10 @@ function sfWings(H: SovHull): Geo[] {
     const xs = ornSteps(N(n, Math.max(1, Math.round(n / 3))), x0, x1);
     both(sfFace(F, xs, whole(uF), 1), sfFace(F, xs, front(uF), -1));
     // Oyuk: ön duvar, tavan (üst sacın altı)
-    const pt = (x: number, u: number, k: number): V3 => { const p = cruFoilPt(F, x, u, k); return [p[0], p[1] - (k > 0 ? (D ? 0.012 * (1 - Math.max(0, (u - 0.93) / 0.07)) : 0.04) : 0), p[2]]; };
-    both(hunTint(new HunMesh().grid(xs.map((x) => [ornP(...pt(x, uF(x), -1)), ornP(...pt(x, uF(x), 1))]), () => ornP(0, 0, -1)).grid(xs.map((x) => ornSteps(N(5, 1)).map((t) => ornP(...pt(x, uF(x) + (0.999 - uF(x)) * t, 1)))), () => ornP(0, -1, 0)).geo(0.5), 0x4d524c, 0.2));
+    const pt = (x: number, u: number, k: number): V3 => { const p = cruFoilPt(F, x, u, k); return [p[0], p[1] - (k > 0 ? N(0.012, 0.04) : 0), p[2]]; };
+    // Tavan üst sacın kendi köşelerinden: firar kenarına varmadan biter, sacın üstüne taşmaz
+    const roof = (x: number): V3[] => { const r = whole(uF)(x).slice(-N(4, 2)).map((u) => pt(x, u, 1)); const [a, b] = r.slice(-2); r[r.length - 1] = [x, a[1] + (b[1] - a[1]) * 0.9, a[2] + (b[2] - a[2]) * 0.9]; return r; };
+    both(hunTint(new HunMesh().grid(xs.map((x) => [ornP(...pt(x, uF(x), -1)), ornP(...pt(x, uF(x), 1))]), () => ornP(0, 0, -1)).grid(xs.map((x) => roof(x).map((r) => ornP(...r))), () => ornP(0, -1, 0)).geo(0.5), 0x4d524c, 0.2));
     const ts = N([0, 0.015, 0.05, 0.12, 0.25, 0.45, 0.7, 1], [0, 0.12, 0.5, 1]);
     const q = xs.map((x, i) => x + (i === 0 ? 0.012 : i === xs.length - 1 ? -0.012 : 0));
     const lo = (x: number, t: number) => ornP(...cruFoilPt(F, x, uF(x) + 0.005 + (0.99 - uF(x)) * t, -1));
@@ -33934,7 +33944,7 @@ function sfEmpennage(H: SovHull): Geo[] {
   const col = (g: [Geo[], Geo[]], color = 0x5c5f60) => [...g[0], ...g[1].map((q) => hunTint(q, color, 0.2))];
   const both = (...g: Geo[]) => out.push(...g, ...g.map(cruMir));
 
-  // ---- Dikey kuyruk: arkası z −12,35'te düz biter, dümenle arasında geniş koyu yarık
+  // ---- Dikey kuyruk: arkası z −12,35'te düz biter; dümenle arasında içeride kalan açık metal şerit, üstünde iki koyu menteşe yarığı
   const [Y0, Y1] = [2.2 + SF_Y, 5.67 + SF_Y];
   const uH = (y: number) => sfFinU(y, -12.35);
   const nz = (y: number) => -13.0 + (0.23 * (y - SF_Y - 2.6)) / 3;
@@ -33942,8 +33952,11 @@ function sfEmpennage(H: SovHull): Geo[] {
   const Yl = N([1.02, 1.12, 1.27, 1.42, 1.6, 1.8, 2.0, 2.2], [1.02, 1.4, 1.8, 2.2]).map((y) => y + SF_Y);
   const Yu = N([2.2, 2.45, 2.7, 3.0, 3.4, 3.9, 4.5, 5.1, 5.67], [2.2, 2.9, 4.0, 5.67]).map((y) => y + SF_Y);
   out.push(...col(ornPiece(SF_FIN, { ...span(Yl), us: front(uH), back: 'flat' })), ...col(ornPiece(SF_FIN, { ...span(Yu), us: front(uH), back: 'flat' })));
-  const core = (d: number) => cruGrid(N(8, 1), 1, (i, j) => { const y = Y0 + ((Y1 - Y0) * i) / N(8, 1); const u = j ? uR(y) + 0.02 : uH(y) - 0.005; const p = SF_FIN.mid(y, u); return [d * 0.45 * SF_FIN.half(y, u), y, p[2], d, 0, 0]; });
-  out.push(hunTint(core(1), 0x2f3334, 0.2), hunTint(core(-1), 0x2f3334, 0.2));
+  const strip = (d: number, a: number, b: number, z1: ((y: number) => number) | null, off: number, n: number) => cruGrid(n, 1, (i, j) => { const y = a + ((b - a) * i) / n; const u = j ? (z1 ? sfFinU(y, z1(y)) : uR(y) + 0.02) : uH(y) - (z1 ? -0.002 : 0.005); const p = SF_FIN.mid(y, u); return [d * (0.76 * SF_FIN.half(y, u) + off), y, p[2], d, 0, 0]; });
+  for (const d of [1, -1]) {
+    out.push(strip(d, Y0, Y1, null, 0, N(8, 1)));
+    if (D) for (const [y, dz] of [[2.93, 0.06], [4.55, 0.1]]) out.push(hunTint(strip(d, y - 0.022, y + 0.056, (q) => nz(q) + dz, 0.0035, 1), 0x1b1c1c, 0.1));
+  }
   const top: V3[] = ([[-11.0, 5.67], [-11.2, 5.91], [-11.43, 6.1], [-11.73, 6.23], [-12.1, 6.32], [-12.47, 6.25], [-12.8, 6.1], [-13.07, 5.9], [-13.27, 5.67]] as [number, number][]).map(([z, y]) => [0, y + SF_Y, z]);
   out.push(...col(sovCap(SF_FIN, Y1, top, whole(uR)(Y1))));
   const rib = (y: number) => ornSteps(N(4, 1)).map((t) => uR(y) + (0.996 - uR(y)) * t);
@@ -33951,7 +33964,6 @@ function sfEmpennage(H: SovHull): Geo[] {
   const ax = n.clone().sub(m).normalize();
   const yr = N([2.25, 2.8, 3.4, 4.0, 4.6, 5.2, 5.655], [2.25, 3.9, 5.655]).map((y) => y + SF_Y);
   out.push(...joint('rudder', [m.x, m.y, m.z], col(ornPiece(SF_FIN, { ...span(yr), us: rib, nose: true, ribs: [true, true] }), 0x7d8082), true, [ax.x, ax.y, ax.z]));
-  if (D) for (const y of [2.66, 4.3]) out.push(hunTint(box(0.16, 0.07, 0.75, 0, y + SF_Y, -12.62), 0x9a9ea0, 0.7));
   finSink.push({ x: 0, yTop: 6.3 + SF_Y, yRoot: 1.4 + SF_Y, zTop: -12.1, zMid: -11.2, chordMid: 3.6 });
 
   // ---- Yatay kuyruk

@@ -40,7 +40,7 @@ def sure(ad):
 SAKLI, SAKLA = {}, None
 if os.environ.get('DOKU_SAKLA'):
     oz_ = hashlib.sha1(open(SRC, 'rb').read())
-    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19'}.get(KIND, KIND)}.py")
+    yol_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"ozel_{ {'sabre': 'cl13', 'mig19pt': 'mig19', 'b29': 'tu4'}.get(KIND, KIND)}.py")
     if os.path.exists(yol_):
         oz_.update(open(yol_, encoding='utf-8').read().split("if ADIM == 'dikis':")[0].encode())
         if 'metal_ortak' in open(yol_, encoding='utf-8').read():  # çıplak metal jetlerin ortak adımları
@@ -218,7 +218,8 @@ STYLES = {
     'p38': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(2.1, 4.5)),
     'a26': dict(scheme='metal', demarc=-2, spec=0.55, antiglare=(3.5, 5.0), walk_both=True),
     'b17': dict(scheme='plain', top=0x4B4C35, under=0x8E9090, demarc=-0.35, soft_demarc=True, fabric=('ail', 'elev', 'rud'), walk_both=True),
-    'b29': dict(scheme='metal', demarc=-2, spec=0.55, fabric=('elev', 'rud'), walk_both=True),
+    'b29': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='tu4', chip=False, jet=True),  # B-29 ve Tu-4 aynı model, aynı reçete (2026-12-31)
+    'tu4': dict(scheme='metal', demarc=-2, spec=0.55, frame=99, spars=(), rib=99, ozel='tu4', chip=False, jet=True),
     # ABD donanması: SBD-3 mavi-gri / açık gri; SB2C üç ton; F6F, F4U, F8F, AD-4 baştan sona parlak lacivert
     'sbd': dict(scheme='plain', top=0x5C6F83, under=0xC7C9C4, demarc=-0.15, soft_demarc=True, cowl=1.3, fabric=('elev', 'rud')),
     'sb2c': dict(scheme='plain', top=0x2D3B58, sides=0x50637C, under=0xE2E3DE, demarc=0.45, sdemarc=-0.45, cowl=1.0, fin_upper=0.0),
@@ -503,6 +504,12 @@ META_FIX['yak28'] = dict(
     WR=[[0.5, 0.30, 2.282, 5.077, 0.18], [0.9, 0.27, 1.7, 4.495, 0.16], [1.93, 0.16, 0.201, 2.996, 0.12], [2.65, 0.10, -0.745, 2.507, 0.11], [2.9, 0.07, -0.97, 2.496, 0.12], [4.0, -0.06, -1.96, 2.449, 0.115], [5.42, -0.19, -3.238, 2.388, 0.11]],
     TR=[[0.1, 1.616, -7.66, 1.614, 0.09], [0.5, 1.616, -8.313, 1.702, 0.09], [1.0, 1.616, -9.129, 1.428, 0.077], [1.65, 1.616, -10.19, 1.071, 0.058]],
     fins=[dict(x=0, ymin=0.45, ymax=3.15, zmax=-5.8, zmin=-11.22, hz=-8.9, t=0.16)])
+# B-29 ve Tu-4: models.ts SF_RAW, SF_LE, SF_TE, SF_TLE, SF_TTE, SF_FLE (geo_al ortak gövdeyi okuyamaz; motor gövdeleri ozel_tu4.py MO['tup'])
+META_FIX['tu4'] = META_FIX['b29'] = dict(
+    hull=[[14.93, 0.37, 0.45, -0.285, 0], [14.5, 0.845, 0.86, -0.78, 0], [14, 1.065, 1.1, -1.01, 0], [13, 1.305, 1.38, -1.235, 0], [12, 1.405, 1.456, -1.355, 0], [10, 1.46, 1.462, -1.46, 0], [2, 1.46, 1.46, -1.448, 0], [0, 1.43, 1.435, -1.42, 0], [-2, 1.31, 1.425, -1.23, 0], [-4, 1.195, 1.415, -0.99, 0], [-6, 1.03, 1.39, -0.71, 0], [-8, 0.888, 1.36, -0.43, 0], [-10, 0.765, 1.335, -0.15, 0], [-12, 0.63, 1.32, 0.14, 0], [-14, 0.5, 1.3, 0.417, 0], [-15, 0.3, 1.17, 0.68, 0]],
+    WR=[[0.9, -0.22, 6.14, 5.45, 1.0], [3.4, -0.08, 5.87, 5.1, 0.95], [5.4, 0.06, 5.61, 4.66, 0.84], [8.65, 0.27, 5.25, 4.21, 0.7], [13, 0.56, 4.69, 3.53, 0.48], [17, 0.85, 4.21, 2.94, 0.34], [21.5, 1.18, 3.7, 2.3, 0.23]],
+    TR=[[0.1, 1.21, -10.31, 3.5, 0.36], [3.5, 1.25, -11.16, 2.31, 0.24], [6.5, 1.28, -11.85, 1.4, 0.15]],
+    fins=[dict(x=0, ymin=1.3, ymax=6.44, zmax=-3.71, zmin=-14.6, hz=-12.9, t=0.25)], NR=None, pods=None, nacX=None)
 # Su-7B: models.ts SU7_HULL, su7LE, su7Tail
 META_FIX['su7b'] = dict(
     hull=[[7.3, 0.503, 0.474, -0.487, 0], [6.9, 0.564, 0.538, -0.54, 0], [6.41, 0.618, 0.627, -0.599, 0], [5.8, 0.666, 0.699, -0.639, 0], [5.0, 0.709, 0.755, -0.648, 0], [4.0, 0.738, 0.79, -0.664, 0], [3.0, 0.75, 0.814, -0.673, 0], [1.5, 0.767, 0.81, -0.677, 0],

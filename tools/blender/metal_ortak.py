@@ -365,10 +365,11 @@ if ADIM == 'bolge':
             self.c[j] = np.maximum(self.c[j], g * min(1.0, k))
 
         def nokta(self, j, a, d, r, k=1.0, kir=1.0):
-            # Perçin ya da vida başı: a boyuna, d enine uzaklık
+            # Perçin ya da vida başı: a boyuna, d enine uzaklık (MO['percin']: büyük uçakta piksel perçinden iri, izi o oranda soluk)
             q = np.sqrt(a * a + d * d) / r
-            self.h[j] = np.minimum(self.h[j], -0.00016 * RG * k * np.clip(1 - q, 0, 1))
-            self.p[j] = np.maximum(self.p[j], kir * np.clip((1.55 if k > 1.4 else 1.35) - q, 0, 1))
+            k_p = MO.get('percin', 1.0)
+            self.h[j] = np.minimum(self.h[j], -0.00016 * RG * k * k_p * np.clip(1 - q, 0, 1))
+            self.p[j] = np.maximum(self.p[j], kir * k_p * np.clip((1.55 if k > 1.4 else 1.35) - q, 0, 1))
 
         def cizgi(self, pts, k=1.0, gen=1.0, per=0, offs=(-0.017, 0.017), vida=0, voff=(0.0,), vr=0.0062, kir=1.0, cek=None):
             # k: dikişin derinliği, per: sık perçin aralığı, vida: iri vida aralığı (vr yarıçap), cek: iki yandaki sığ çukur
