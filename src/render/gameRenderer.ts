@@ -1084,7 +1084,10 @@ export class GameRenderer {
     this.syncOverlays(w);
     this.updateLabels(ms);
     if (this.wx > 0 || this.rain.shown || this.wetWant) this.pour(realDt);
-    else this.wetNow.x = this.rainHeard.rain = this.rainHeard.metal = 0;
+    else {
+      this.wetNow.x = this.rainHeard.rain = this.rainHeard.metal = 0;
+      this.rainMap.setLevel(0);
+    }
     if (!draw) return;
     this.unsettled = moved(this.drawnFrom, this.camera.matrixWorld, this.rig.distance) || this.uploading || this.viewsLeft > 0 || this.decor.busy || this.farms.busy
       || this.terrain.bake.painted !== this.paintSeen;

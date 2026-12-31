@@ -256,7 +256,9 @@ export class RainMap {
     this.age += dt;
     const far = Math.hypot(focus.x - this.at.x, focus.z - this.at.z) > this.side * 0.07 || Math.abs(focus.y - this.at.y) > 20;
     const zoomed = Math.abs(side - this.side) > this.side * 0.12;
-    if (!this.ready || far || zoomed ? this.age > 0.12 || !this.ready : this.age > (moving ? 0.16 : 3)) this.draw(focus, side, roots);
+    // Orta kalitede (telefon) daha seyrek
+    const slow = this.deep ? 1 : 1.8;
+    if (!this.ready || far || zoomed ? this.age > 0.12 * slow || !this.ready : this.age > (moving ? 0.16 * slow : 3)) this.draw(focus, side, roots);
     const e = camera.position;
     u.rmAt.value.set(this.at.x - e.x, this.at.z - e.z, 1 / this.side, this.at.y + ABOVE - e.y);
     u.rmDim.value.set(ABOVE + BELOW, 1, this.side / this.n, this.side);

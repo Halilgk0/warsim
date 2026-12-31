@@ -1,5 +1,5 @@
 // Yağmur (2026-12-31, kullanıcı isteği: "ince ince yağacak… çarpan damlalar gerçekçi, fizikli olmalı"). Yalnız görsel; nerede ve ne
-// kadar yağdığını hava alanı söyler (weather.ts). Üç parça, hepsi gölgelendiricide hesaplanır (işlemciye kare başına iş düşmez):
+// kadar yağdığını hava alanı söyler (weather.ts). Dört parça, hepsi gölgelendiricide hesaplanır (işlemciye kare başına iş düşmez):
 //
 // 1. Yağan damlalar: kameranın önünde, dünyaya oturmuş iki kutuda ince çizgiler (yakın 34 m, uzak 110 m). Damla gerçek hızıyla düşer
 //    (7–9,5 m/sn, rüzgârla yatık); çizginin yönü ve boyu damlanın kameraya göre hızından (1/40 sn'lik poz): uçağı izlerken yağmur
@@ -8,6 +8,8 @@
 //    düşer) ve yüzeye yatan halkalar. Beton, kanat, çatı, namlu sert sıçratır; çimende zayıf, suda halka büyük.
 // 3. Saçaktan akan su: haritada yüksekliğin birden düştüğü yer (kanat ucu, çatı kenarı, namlu) bulunur, damla oradan serbest düşer.
 //    Yağmur dinince yüzey kuruyana dek seyrek sürer.
+// 4. Uzaktaki yağmur (yalnız Yüksek): yağan yerin üstünde buluttan yere inen soluk perdeler. Yerleri dünyaya oturmuş 3 km'lik ızgara;
+//    her köşenin yağışını ekran kartı hava alanından kendisi okur. Kamera bulutların üstüne çıkınca söner.
 //
 // Çizgi ve damlaların eni gerçek (birkaç mm), ekranda en az ~1 piksel; o zaman saydamlık artar. Renk göğün ışığından: gece koyu.
 // Zaman gerçek saatle akar (hızlandırınca hızlanmaz), oyun durunca durur.
@@ -17,7 +19,7 @@ import { clamp, smoothstep } from '../core/math';
 import { groundLevel } from '../sim/terrain';
 import { WIND, type Atmosphere } from './atmosphere';
 import { RAIN_MAP_PARS, rainMapU } from './rainMap';
-import type { WxHere } from './weather';
+import { WX_PARS, wxU, type WxHere } from './weather';
 
 /** Hava olayları ayarına göre (0 yok, 1 basit, 2 orta, 3 yüksek): çizgi, sıçrama takımı (üç damlacık + halka), saçak damlası. */
 const COUNT = [
@@ -218,6 +220,49 @@ const HIT_FS = /* glsl */ `
   diffuseColor.a = vRs.w * sh;
 `;
 
+/** Uzak perde: ızgara aralığı (m), bir yandaki hücre sayısı, perdenin tepesi (m; yağmur bulutunun tabanı). */
+const VEIL = { cell: 3000, n: 26, top: 1330 };
+
+const VEIL_VS = /* glsl */ `
+  attribute vec2 rvC;
+  uniform vec2 rvOrg;
+  uniform vec3 rvSlant;
+  uniform float rvShow;
+  varying vec4 vRv;
+  ${WX_PARS}
+  vec2 rvHash( vec2 p ) {
+    vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+    q += dot( q, q.yzx + 33.33 );
+    return fract( ( q.xx + q.yz ) * q.zy );
+  }
+`;
+
+// Perde kameraya döner (yalnız yana), rüzgârla yatık iner. Yakında damlalar ve pus var: 4 km'den yakındaki perde söner
+const VEIL_POS = /* glsl */ `
+  vec2 rc = rvOrg + rvC;
+  vec2 rh = rvHash( mod( rc, 1024.0 ) );
+  vec2 rp = ( rc + 0.5 + ( rh - 0.5 ) * 0.8 ) * ${VEIL.cell.toFixed(1)};
+  vec2 rd = rp - cameraPosition.xz;
+  float rl = max( length( rd ), 1.0 );
+  float rA = rvShow * wxRain( wxAt( rp ) ) * smoothstep( 3500.0, 7000.0, rl ) * ( 1.0 - smoothstep( 27000.0, 37000.0, rl ) );
+  vec2 rs = vec2( - rd.y, rd.x ) / rl;
+  float rw = ${(VEIL.cell * 0.95).toFixed(1)} * ( 0.75 + 0.6 * rh.y );
+  vec3 rq = vec3( rp.x + rs.x * position.x * rw, position.y * ${VEIL.top.toFixed(1)}, rp.y + rs.y * position.x * rw ) - rvSlant * ( position.y - 0.5 );
+  vRv = vec4( position.x * 2.0, position.y, rA, position.x * rw + rh.x * 9000.0 );
+  vec4 mvPosition = viewMatrix * vec4( rq, 1.0 );
+  gl_Position = rA < 0.004 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * mvPosition;
+`;
+
+const VEIL_FS = /* glsl */ `
+  // Buluttan inen kollar: ince ve kalın iki boy, aşağı doğru yavaşça akar; uzakta ince olan söner
+  float ry = vRv.y * 2.2 + rvT;
+  float ra = texture2D( noiseTex, vec2( vRv.w / 420.0, ry * 0.55 ) / 256.0 ).r;
+  float rb = texture2D( noiseTex, vec2( vRv.w / 95.0 + 31.0, ry * 1.4 ) / 256.0 ).g;
+  float rk = 0.42 + 0.8 * ra + 0.4 * ( rb - 0.5 ) * ( 1.0 - smoothstep( 20.0, 60.0, fwidth( vRv.w ) ) );
+  float re = 1.0 - vRv.x * vRv.x;
+  diffuseColor.a = clamp( vRv.z * rk * re * re * ( 1.0 - smoothstep( 0.72, 1.0, vRv.y ) ), 0.0, 1.0 );
+`;
+
 const _dir = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -249,6 +294,7 @@ export class Rain {
   readonly group = new THREE.Group();
   private readonly line: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicMaterial>;
   private readonly hit: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly veil: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicMaterial>;
   private readonly u = {
     rnPx: { value: new THREE.Vector2(0.001, 1.1) },
     rnBox: { value: BOX },
@@ -261,7 +307,12 @@ export class Rain {
     rsOrg: { value: new THREE.Vector2() },
     rsShow: { value: new THREE.Vector3() },
     rsWind: { value: new THREE.Vector3() },
+    rvOrg: { value: new THREE.Vector2() },
+    rvSlant: { value: new THREE.Vector3() },
+    rvShow: { value: 0 },
+    rvT: { value: 0 },
     ...rainMapU,
+    ...wxU,
   };
   private readonly was = new THREE.Vector3();
   private readonly ctrWas = [new THREE.Vector3(), new THREE.Vector3()];
@@ -314,7 +365,15 @@ export class Rain {
     };
     this.line = new THREE.Mesh(line, mat('yagmur-cizgi', LINE_VS, LINE_POS, LINE_FS, 'vec3 vRn'));
     this.hit = new THREE.Mesh(hit, mat('yagmur-carpma', HIT_VS, HIT_POS, HIT_FS, 'vec4 vRs'));
-    for (const m of [this.line, this.hit]) {
+    const veil = new THREE.InstancedBufferGeometry();
+    veil.setIndex(quad.index);
+    veil.setAttribute('position', quad.getAttribute('position'));
+    const at = new Float32Array(VEIL.n * VEIL.n * 2);
+    for (let i = 0; i < VEIL.n * VEIL.n; i++) at.set([(i % VEIL.n) - VEIL.n / 2, Math.floor(i / VEIL.n) - VEIL.n / 2], i * 2);
+    veil.setAttribute('rvC', new THREE.InstancedBufferAttribute(at, 2));
+    veil.instanceCount = VEIL.n * VEIL.n;
+    this.veil = new THREE.Mesh(veil, mat('yagmur-perde', VEIL_VS, VEIL_POS, VEIL_FS, 'vec4 vRv;\nuniform sampler2D noiseTex;\nuniform float rvT'));
+    for (const m of [this.line, this.hit, this.veil]) {
       m.frustumCulled = false;
       m.visible = false;
       this.group.add(m);
@@ -322,13 +381,15 @@ export class Rain {
     // Duman ve patlamaların önünde, simgelerin (8) arkasında (kar yağışı gibi)
     this.line.renderOrder = 7;
     this.hit.renderOrder = 6;
+    // Bulutların hemen ardından: perde hep bulut tabanının altında, önünde bulut olmaz (kamera yukarıdayken çizilmez)
+    this.veil.renderOrder = 2.55;
     this.group.name = 'yağmur';
     scene.add(this.group);
   }
 
   /** Bir şey çiziliyor mu (duran oyunda kareler seyrekleşebilsin). */
   get shown(): boolean {
-    return this.line.visible || this.hit.visible;
+    return this.line.visible || this.hit.visible || this.veil.visible;
   }
 
   place(f: RainFrame): void {
@@ -382,6 +443,16 @@ export class Rain {
       u.rnShow.value.set(0.25 + 0.75 * rain, (0.16 + 0.42 * close) * far * smoothstep(0, 0.12, rain), 0);
       this.line.geometry.instanceCount = n.line;
       this.tint(this.line.material.color, f.atmo, wx, 1.15);
+    }
+
+    const veil = f.level >= 3 && wx.on ? wx.under : 0;
+    this.veil.visible = veil > 0.01;
+    if (this.veil.visible) {
+      u.rvOrg.value.set(Math.floor(e.x / VEIL.cell + 0.5), Math.floor(e.z / VEIL.cell + 0.5));
+      u.rvSlant.value.copy(WIND).multiplyScalar((VEIL.top / FALL) * 0.5).setY(0);
+      u.rvShow.value = 0.62 * veil;
+      u.rvT.value = (this.time * 0.02) % 256;
+      this.tint(this.veil.material.color, f.atmo, wx, 0.62);
     }
 
     // Çarpma ve saçak: harita çiziliyken, kamera yakınken
