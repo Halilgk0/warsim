@@ -20,8 +20,6 @@ export const fieldGrid = new Uint8Array(TERRAIN_W * TERRAIN_W);
 export const fieldKind = new Uint8Array(TERRAIN_W * TERRAIN_W);
 /** Köşe başına eğim (yükselti / yatay). */
 export const slopeGrid = new Float32Array(TERRAIN_W * TERRAIN_W);
-/** Köşe başına şehir zemini (0..255, dekor şehirleri). */
-export const urbanGrid = new Uint8Array(TERRAIN_W * TERRAIN_W);
 
 type Grid = Float32Array | Uint8Array;
 const unit = (g: Grid) => (g instanceof Uint8Array ? 1 / 255 : 1);
@@ -154,7 +152,7 @@ export function landcoverMap(): LandcoverMap {
   };
 }
 
-const GRIDS: LandcoverGrids = { forest: forestGrid, field: fieldGrid, kind: fieldKind, slope: slopeGrid, urban: urbanGrid };
+const GRIDS: LandcoverGrids = { forest: forestGrid, field: fieldGrid, kind: fieldKind, slope: slopeGrid };
 
 /** Yüklü haritanın arazi örtüsünü hesapla (harita değişince bir kez). */
 export function computeLandcover(): void {
@@ -165,7 +163,6 @@ export function computeLandcover(): void {
   forestGrid.fill(0);
   fieldGrid.fill(0);
   fieldKind.fill(0);
-  urbanGrid.fill(0);
   fillLandcover(heights, 0, 0, TERRAIN_W, map, GRIDS);
 }
 
@@ -176,7 +173,6 @@ export function adoptLandcoverRows(j0: number, part: LandcoverGrids): void {
   fieldGrid.set(part.field, at);
   fieldKind.set(part.kind, at);
   slopeGrid.set(part.slope, at);
-  urbanGrid.set(part.urban, at);
 }
 
 /** İşçilerden gelen arazi örtüsü yüklü haritanın: computeLandcover yeniden hesaplamaz. */

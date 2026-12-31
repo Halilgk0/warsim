@@ -16,7 +16,7 @@ import { warmMesh } from './warm';
 import { GroundTrees, ringShader, type RingUniforms } from './groundTrees';
 import { chunkCells } from './terrain';
 import { clamp, mulberry32, smoothstep } from '../core/math';
-import { cleared, clearingsVersion, fieldGrid, forestGrid, sampleGrid, sampleSmooth, slopeGrid, urbanGrid } from './landcover';
+import { cleared, clearingsVersion, fieldGrid, forestGrid, sampleGrid, sampleSmooth, slopeGrid } from './landcover';
 import { makeFbm } from '../core/noise';
 
 /** Açık arazideki ağaç kümeleri (koru, ağaç öbeği): eşit serpiştirme yerine öbek öbek. */
@@ -747,7 +747,7 @@ export class Scenery {
           } else if (r > p) continue;
           if (pass >= 4 && !sage && !riparian) continue;
           const h = terrainHeight(px, pz);
-          if (h < 6 || cleared(px, pz, 60) || this.keptOut(px, pz) || sampleGrid(urbanGrid, px, pz) > 0.05) continue;
+          if (h < 6 || cleared(px, pz, 60) || this.keptOut(px, pz)) continue;
           // Açık arazinin ağaçları ağaç sınırının (≈1,7 km) üstüne ve uçurumlara çıkmaz
           if (forest <= 0.06 && (h > 1700 || sampleGrid(slopeGrid, px, pz) > 0.7)) continue;
           // Çölde platoda yalnız ardıç; yapraklı (kavak) yalnız kanyon dibinde, nehir boyunda

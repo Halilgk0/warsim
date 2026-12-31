@@ -18,7 +18,6 @@ export interface LandcoverGrids {
   field: Uint8Array;
   kind: Uint8Array;
   slope: Float32Array;
-  urban: Uint8Array;
 }
 
 /** Izgara ve harita bilgisi (terrain.ts / mapData canlı değerleri). */
@@ -79,7 +78,6 @@ export function fillLandcover(heights: Float32Array, hRow0: number, j0: number, 
         cityClear = Math.min(cityClear, smoothstep(c.r * 1.05, c.r * 2.4, d));
         urban = Math.max(urban, 1 - smoothstep(c.r * 0.75, c.r * 1.15, d));
       }
-      out.urban[k] = Math.round(urban * 255);
       let site = 1;
       for (const c of statics) {
         if (Math.abs(x - c.x) > c.r * 1.6 || Math.abs(z - c.z) > c.r * 1.6) continue;

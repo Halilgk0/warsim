@@ -15,7 +15,7 @@ import { linkSnow } from './snow';
 import { groundLevel, terrainHeight } from '../sim/terrain';
 import { MAP_SCALE } from '../sim/mapData';
 import { monumentShare } from '../sim/mapKanyon';
-import { cleared, forestGrid, sampleGrid, slopeGrid, urbanGrid } from './landcover';
+import { cleared, forestGrid, sampleGrid, slopeGrid } from './landcover';
 import { makeFbm } from '../core/noise';
 import { FLORA_DIST, settings } from '../ui/settings';
 import { ShadowProxies, plantShadow } from './plantShadow';
@@ -110,7 +110,7 @@ function hash(x: number, z: number, k: number): number {
 
 /** Bitebilir yer mi (su, dik yamaç, yerleşim, yapı açıklığı değil). */
 function plantable(x: number, z: number, slope: number, clear: number): boolean {
-  return terrainHeight(x, z) >= 6 && sampleGrid(slopeGrid, x, z) <= slope && sampleGrid(urbanGrid, x, z) <= 0.05 && !cleared(x, z, clear);
+  return terrainHeight(x, z) >= 6 && sampleGrid(slopeGrid, x, z) <= slope && !cleared(x, z, clear);
 }
 
 /**

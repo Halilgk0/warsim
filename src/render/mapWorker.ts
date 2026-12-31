@@ -10,7 +10,7 @@ import { mapById } from '../sim/maps';
 import { TERRAIN_N, TERRAIN_W, fillRows, prepareMap } from '../sim/terrainGen';
 import { type LandcoverGrids, fillLandcover } from './landcoverGen';
 
-/** make: dilimi üret (keep: depoya da yaz). load: haritayı depodan oku. end: yazmalar bitsin. seal: harita tamam, eskileri sil. */
+/** make: dilimi üret (keep: depoya da yaz). load: haritayı depodan oku, dilim dilim yolla. end: yazmalar bitsin. seal: harita tamam, eskileri sil. */
 export type MapJob =
   | { op: 'make'; id: string; size: number; j0: number; j1: number; keep: string | null }
   | { op: 'load'; id: string; size: number; key: string }
@@ -18,7 +18,7 @@ export type MapJob =
   | { op: 'seal'; key: string };
 /** Üretilen ya da okunan satırlar. */
 export interface MapPart { j0: number; j1: number; heights: Float32Array; lc: LandcoverGrids }
-export type MapReply = { part: MapPart | null } | { stored: boolean } | { sealed: string[] };
+export type MapReply = { part: MapPart } | { loaded: boolean } | { stored: boolean } | { sealed: string[] };
 
 /** Depoda en çok bu kadar harita kalır (200 km'lik harita ~29 MB). */
 const KEEP_MAPS = 2;
@@ -71,47 +71,68 @@ const slicesOf = (key: string): IDBKeyRange => IDBKeyRange.bound([key, -1], [key
 let writes: Promise<void>[] = [];
 let failed = false;
 
+/** Dilimi depoya ver. put içeriği kopyalayınca döner (diziler artık sayfaya aktarılabilir); yazma arkada sürer (writes). */
 async function store(key: string, s: Omit<Slice, 'sum'>): Promise<void> {
-  const t = (await db()).transaction('dilim', 'readwrite');
-  const done = ended(t);
-  t.objectStore('dilim').put({ ...s, sum: sumOf(s) } satisfies Slice, [`${VERSION}|${key}`, s.j0]);
-  await done;
+  try {
+    const t = (await db()).transaction('dilim', 'readwrite');
+    writes.push(ended(t).catch(() => { failed = true; }));
+    t.objectStore('dilim').put({ ...s, sum: sumOf(s) } satisfies Slice, [`${VERSION}|${key}`, s.j0]);
+  } catch {
+    failed = true;
+  }
 }
 
-async function load(id: string, size: number, key: string): Promise<MapPart | null> {
-  if (!VERSION) return null;
-  const k = `${VERSION}|${key}`;
-  const d = await db();
-  if (!(await got(d.transaction('harita').objectStore('harita').get(k)))) return null;
-  const list = (await got(d.transaction('dilim').objectStore('dilim').getAll(slicesOf(k)))) as Slice[];
+/** Eğim saklanmaz: yüksekliklerden, üretimdeki hesapla (landcoverGen.ts). above, below: komşu satırlar (haritanın kenarında yok). */
+function slopeOf(h: Float32Array, above: Float32Array | null, below: Float32Array | null, cell: number): Float32Array {
   const W = TERRAIN_W;
-  const heights = new Float32Array(W * W);
-  const lc: LandcoverGrids = { forest: new Uint8Array(W * W), field: new Uint8Array(W * W), kind: new Uint8Array(W * W), slope: new Float32Array(W * W), urban: new Uint8Array(0) };
-  let row = 0;
-  for (const s of list) {
-    if (s.j0 !== row || s.heights.length !== (s.j1 - s.j0) * W || sumOf(s) !== s.sum) return null;
-    heights.set(s.heights, row * W);
-    lc.forest.set(s.forest, row * W);
-    lc.field.set(s.field, row * W);
-    lc.kind.set(s.kind, row * W);
-    row = s.j1;
-  }
-  if (row !== W) return null;
-  // Eğim saklanmaz: yüksekliklerden, üretimdeki hesapla (landcoverGen.ts)
-  const cell = prepareMap(mapById(id), size);
   const N = TERRAIN_N;
-  for (let j = 0; j < W; j++) {
+  const rows = h.length / W;
+  const out = new Float32Array(h.length);
+  for (let j = 0; j < rows; j++) {
     const at = j * W;
-    const up = Math.max(j - 1, 0) * W;
-    const down = Math.min(j + 1, N) * W;
+    const up = j > 0 ? h.subarray(at - W, at) : above ?? h.subarray(0, W);
+    const down = j < rows - 1 ? h.subarray(at + W, at + 2 * W) : below ?? h.subarray(at, at + W);
     for (let i = 0; i < W; i++) {
-      lc.slope[at + i] = Math.hypot(heights[at + Math.min(i + 1, N)] - heights[at + Math.max(i - 1, 0)], heights[down + i] - heights[up + i]) / (2 * cell);
+      out[at + i] = Math.hypot(h[at + Math.min(i + 1, N)] - h[at + Math.max(i - 1, 0)], down[i] - up[i]) / (2 * cell);
     }
   }
+  return out;
+}
+
+/**
+ * Depodaki haritayı dilim dilim yolla: bellekte en çok üç dilim durur (bütünü 45 MB, iki kopyası zayıf telefonda çoktu). Eksik ya da
+ * bozuk çıkarsa false: sayfa haritayı baştan ürettirir, yollanan satırların üstüne yazılır.
+ */
+async function load(id: string, size: number, key: string): Promise<boolean> {
+  if (!VERSION) return false;
+  const k = `${VERSION}|${key}`;
+  const d = await db();
+  if (!(await got(d.transaction('harita').objectStore('harita').get(k)))) return false;
+  const W = TERRAIN_W;
+  const cell = prepareMap(mapById(id), size);
+  const keys = await got(d.transaction('dilim').objectStore('dilim').getAllKeys(slicesOf(k)));
+  const read = async (n: number): Promise<Slice | null> => (n < keys.length
+    ? ((await got(d.transaction('dilim').objectStore('dilim').get(keys[n]))) as Slice | undefined) ?? null : null);
+  let row = 0;
+  let above: Float32Array | null = null;
+  let s = await read(0);
+  let coming = read(1);
+  for (let n = 0; s; n++) {
+    const next: Slice | null = await coming;
+    coming = read(n + 2);
+    if (s.j0 !== row || s.heights.length !== (s.j1 - s.j0) * W || sumOf(s) !== s.sum) return false;
+    const { j0, j1, heights, forest, field, kind } = s;
+    const slope = slopeOf(heights, above, next && next.heights.subarray(0, W), cell);
+    above = heights.slice(-W);
+    post({ part: { j0, j1, heights, lc: { forest, field, kind, slope } } }, [heights.buffer, forest.buffer, field.buffer, kind.buffer, slope.buffer]);
+    row = j1;
+    s = next;
+  }
+  if (row !== W) return false;
   const t = d.transaction('harita', 'readwrite');
   t.objectStore('harita').put({ key: k, at: Date.now() } satisfies Meta);
   await ended(t);
-  return { j0: 0, j1: W, heights, lc };
+  return true;
 }
 
 /** Harita bütün dilimleriyle yazıldı: okunabilir. En son kullanılan KEEP_MAPS dışındakiler ve eski sürümler silinir. */
@@ -130,7 +151,7 @@ async function seal(key: string): Promise<string[]> {
   return keep.map((k) => k.slice(VERSION.length + 1));
 }
 
-function make(job: Extract<MapJob, { op: 'make' }>): void {
+async function make(job: Extract<MapJob, { op: 'make' }>): Promise<void> {
   const { id, size, j0, j1, keep } = job;
   const def = mapById(id);
   const cell = prepareMap(def, size);
@@ -142,7 +163,7 @@ function make(job: Extract<MapJob, { op: 'make' }>): void {
   const rows = (j1 - j0) * TERRAIN_W;
   const lc: LandcoverGrids = {
     forest: new Uint8Array(rows), field: new Uint8Array(rows), kind: new Uint8Array(rows),
-    slope: new Float32Array(rows), urban: new Uint8Array(rows),
+    slope: new Float32Array(rows),
   };
   fillLandcover(h, a, j0, j1, {
     n: TERRAIN_N, w: TERRAIN_W, cell, half: MAP_HALF,
@@ -153,20 +174,16 @@ function make(job: Extract<MapJob, { op: 'make' }>): void {
     desert: def.biome === 'desert',
   }, lc);
   const heights = h.slice((j0 - a) * TERRAIN_W, (j1 - a) * TERRAIN_W);
-  // Depoya: put'un kopyası alınana dek diziler sayfaya aktarılmaz
-  if (keep && VERSION && !failed) {
-    const s = { j0, j1, heights: heights.slice(), forest: lc.forest.slice(), field: lc.field.slice(), kind: lc.kind.slice() };
-    writes.push(store(keep, s).catch(() => { failed = true; }));
-  }
-  post({ part: { j0, j1, heights, lc } }, [heights.buffer, lc.forest.buffer, lc.field.buffer, lc.kind.buffer, lc.slope.buffer, lc.urban.buffer]);
+  if (keep && VERSION && !failed) await store(keep, { j0, j1, heights, forest: lc.forest, field: lc.field, kind: lc.kind });
+  post({ part: { j0, j1, heights, lc } }, [heights.buffer, lc.forest.buffer, lc.field.buffer, lc.kind.buffer, lc.slope.buffer]);
 }
 
 self.onmessage = (e: MessageEvent<MapJob>) => {
   const job = e.data;
-  if (job.op === 'make') make(job);
+  // Hata sayfaya gitsin (işçinin onerror'u): sayfa haritayı tek seferde yükler
+  if (job.op === 'make') void make(job).catch((err) => setTimeout(() => { throw err; }));
   else if (job.op === 'load') {
-    void load(job.id, job.size, job.key).catch(() => null).then((part) => post({ part },
-      part ? [part.heights.buffer, part.lc.forest.buffer, part.lc.field.buffer, part.lc.kind.buffer, part.lc.slope.buffer] : []));
+    void load(job.id, job.size, job.key).catch(() => false).then((loaded) => post({ loaded }));
   } else if (job.op === 'end') {
     const wait = writes;
     writes = [];
