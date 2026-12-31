@@ -1981,6 +1981,8 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     `supporters`: Discord numarası, seviye, kurucu; tutar gitmez). Hesap bağlanınca hemen, sonra 5 dakikada bir eşitlenir: seviye değişince, iadede,
     bağlantı ya da hesap silinince rol değişir. Yalnız servisin verdiği rol geri alınır, elle verilene dokunulmaz. Sunucudan çıkıp dönen, `/profil` yazınca
     ya da en geç bir günde rolünü geri alır.
+  - `/report` ve `/suggestion` (kullanıcı, 2026-12-31): Discord'da hata bildirimi ve öneri; önce yetkililerin kanalına düşer, onaylanınca durumuyla herkese
+    açılır (servis `oda/bildirim.js`). Oyuna ve veritabanına uğramaz, yalnız Discord mesajlarında durur; gizlilik, KVKK ve hesap silme metinleri anlatır.
   - Yayın sırası: migration 0027 (canlı, push'tan önce) → oyun (iki site) → Discord servisi (`yayinla.mjs`: simgeler, servis, komut) → `kur.mjs kur` (sık
     sorulanlar). `LEGAL_VERSION` yayın gününe çekilir (gizlilik, KVKK ve hesap silme metinleri Discord'u anlatır). Denemeler: `oda/profil_dene.mjs <kök>`
     (oyunun yerel sunucusu + servis + sahte Discord), `oda/yerel_dene.mjs` (ses odaları).
