@@ -1081,7 +1081,7 @@ export function archMaterial(snow = 1): THREE.MeshLambertMaterial {
     if (wet) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${wetPars('aNoise')}`)
-        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wtV;\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vAPw - cameraPosition )', 'wtNn', 'wtA')}`);
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wtV;\nif ( wtA.x + wtA.y > 0.0 ) ${wetLook('( vAPw - cameraPosition )', 'wtNn', 'wtA', 'wtLow > 0.5')}`);
     }
   };
   wetMark(m);

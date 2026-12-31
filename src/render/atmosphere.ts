@@ -656,7 +656,7 @@ export class Atmosphere {
       const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
       c.lerp(_cc.setRGB(l * 0.97, l, l * 1.04), 0.7 * g);
     }
-    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o + 0.3 * g);
+    this.hemi.intensity = (a.hi + (b.hi - a.hi) * t) * this.fill * (1 + 0.1 * o + 0.45 * g);
     // Ay: güneşin karşısında, ufkun en az 25° üstünde
     this.moonDir.set(-this.sunDir.x, 0, -this.sunDir.z);
     if (this.moonDir.lengthSq() < 1e-6) this.moonDir.set(0, 0, 1);

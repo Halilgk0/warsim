@@ -1181,7 +1181,7 @@ export class GameRenderer {
     const h = this.rainHeard;
     const e = this.camera.position;
     const agl = Math.max(0, e.y - groundLevel(e.x, e.z));
-    const near = (d: number) => Math.min(1, Math.max(0, 1.3 / (1 + d / 90) - 0.13));
+    const near = (d: number) => Math.min(1, Math.max(0, 1.15 / (1 + d / 160) - 0.07));
     // İzlenen uçakta damla uçağa çarpar; yer ayrıca kameranın altında
     const fall = weather.here.rain;
     const ground = near(rig.following ? agl * 1.2 : Math.min(rig.distance, agl * 1.4));

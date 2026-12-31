@@ -19,8 +19,11 @@ const GRID = 40;
 const ABOVE = 90;
 const BELOW = 60;
 
-/** Zemin sayılan yapı parçaları (arch.ts SURF; yerdeki levha): altlarında boşluk yok, yansımaya girmez. */
-const PAVED = /* glsl */ `position.y < 2.0 && ( s == 5 || s == 12 || s == 20 || s == 24 || s >= 13 && s <= 15 )`;
+/**
+ * Zemin sayılan yapı parçaları (arch.ts SURF; yerdeki levha, üstündeki boya ve patika): altlarında boşluk yok, yansımaya girmez. ps parçanın
+ * boyu. wet.ts archWet'teki `flat0` ile aynı.
+ */
+const PAVED = /* glsl */ `position.y < 2.0 && ps.y < 1.6 && ( ps.y < 0.35 || s == 5 || s == 12 || s == 20 || s == 24 || s >= 13 && s <= 15 )`;
 
 const empty = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 empty.needsUpdate = true;
@@ -77,16 +80,25 @@ export class RainMap {
    * geçebilsin: yalnız üst yüzey bilinince kanat yere kadar dolu bir duvar gibi yansıyordu. tone < 0: açıklık köşe renginden.
    */
   private readonly under = new THREE.ShaderMaterial({
-    uniforms: { tone: { value: 0.2 } },
+    uniforms: { tone: { value: 0.2 }, half0: { value: 0 } },
     vertexShader: /* glsl */ `
       attribute float surf;
       attribute vec3 color;
+      attribute vec3 ps;
       uniform float tone;
+      uniform float half0;
       varying vec2 vU;
       #include <common>
       void main() {
         #include <begin_vertex>
         #include <project_vertex>
+        // Yarım hücre dışa: ince duvar (hangarın sacı) hücre aralarına düşüp kaybolmasın
+        vec3 wn = normal;
+        #ifdef USE_INSTANCING
+          wn = mat3( instanceMatrix ) * wn;
+        #endif
+        wn = mat3( modelMatrix ) * wn;
+        gl_Position.xy += vec2( wn.x, - wn.z ) / max( length( wn ), 1e-4 ) * half0;
         int s = int( surf );
         // tone -1: yapı parçası, -2: arazi
         vU = vec2( tone < - 1.5 || tone < 0.0 && ( ${PAVED} ) ? 1.0 : 0.0, tone < 0.0 ? dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) : tone );
@@ -104,15 +116,15 @@ export class RainMap {
    * gölgesi yok, uçak bu olmadan havada duruyor gibi görünür) ve yatık gelen yağmurdan korunan pay (esintiyle yönü oynar, kenarı yumuşak).
    */
   private readonly shade = new THREE.ShaderMaterial({
-    uniforms: { kind: { value: null as THREE.Texture | null }, top: { value: null as THREE.Texture | null }, dim: { value: new THREE.Vector2(1, 1) } },
+    uniforms: { kind: { value: null as THREE.Texture | null }, top: { value: null as THREE.Texture | null }, dim: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
       uniform highp sampler2D kind;
       uniform highp sampler2D top;
-      uniform highp vec2 dim;
+      uniform highp vec3 dim;
       void main() {
-        // dim: x yükseklik aralığı (m), y haritanın kenarı (m)
+        // dim: x yükseklik aralığı (m), y haritanın kenarı (m), z bir hücre (m)
         float base = 1.0 - textureLod( kind, vUv, 0.0 ).a;
         vec2 m = vec2( 1.0, - 1.0 ) / dim.y;
         float occ = 0.0;
@@ -129,17 +141,21 @@ export class RainMap {
         for ( int k = 0; k < 4; k ++ ) {
           // Yağmurun geldiği yön; esintiyle eğimi ve yönü değişir
           vec2 up = vec2( - 0.43, 0.14 ) * ( 0.7 + 0.2 * float( k ) ) + vec2( 0.14, 0.43 ) * ( k == 1 ? 0.22 : k == 2 ? - 0.22 : 0.0 );
+          // Işın hücre hücre: ince duvar atlanmaz. Alçak örtü (kanat) serpintiyi kesmez; çatı ve duvar keser
+          float dy = max( dim.z / length( up ), 0.5 );
           float y0 = 0.15;
-          for ( int i = 0; i < 12; i ++ ) {
-            float y1 = y0 * 1.36 + 0.2;
+          float d = 0.0;
+          for ( int i = 0; i < 30; i ++ ) {
+            float y1 = y0 + dy;
             vec2 q = vUv + up * ( y0 + y1 ) * 0.5 * m;
             float g = textureLod( kind, q, 0.0 ).g;
             if ( g > 0.0 && ( base - g ) * dim.x < y1 && ( base - textureLod( top, q, 0.0 ).r ) * dim.x > y0 ) {
-              dry += 0.25 * mix( 0.72, 1.0, smoothstep( 6.0, 10.0, y0 ) );
-              break;
+              d = max( d, mix( 0.72, 1.0, smoothstep( 5.0, 8.0, ( base - textureLod( top, q, 0.0 ).r ) * dim.x ) ) );
+              if ( d > 0.99 ) break;
             }
             y0 = y1;
           }
+          dry += 0.25 * d;
         }
         gl_FragColor = vec4( 1.0 - min( occ, 1.0 ), dry, 0.0, 1.0 );
       }`,
@@ -259,13 +275,14 @@ export class RainMap {
     if (this.deep) {
       const auto = r.autoClear;
       r.autoClear = false;
+      this.under.uniforms.half0.value = 1 / this.n;
       this.scene.overrideMaterial = this.under;
       r.render(this.scene, c);
       this.scene.overrideMaterial = null;
       const su = this.shade.uniforms;
       su.kind.value = rt.texture;
       su.top.value = rt.depthTexture;
-      su.dim.value.set(ABOVE + BELOW, side);
+      su.dim.value.set(ABOVE + BELOW, side, side / this.n);
       this.srt ??= new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false, generateMipmaps: false });
       r.setRenderTarget(this.srt);
       r.render(this.quad, c);
