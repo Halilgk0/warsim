@@ -1248,6 +1248,13 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     satırı ve açıklamalar gizli); masaüstünde Şehir kartları tek sırada, sığmayanlar yana kayar (tekerlek de; `build.ts`). Çubuk
     yarım saniyede bir yalnız değişen kısmı yazar (kaydırma yerinde kalır). Şehir sekmesi telefonda ekranın %55'i → %24–31'i,
     1366×768'de 399 → 252 px. Deneme: scratchpad `gb/yol_tel.cjs` (telefon, dokunuşla), `gb/masa.cjs` (masaüstü).
+  - Duran oyun seyrek çizilir (2026-12-31, telefonda pil ve ısınma; `game.ts` `rest`, `stirAt`; `gameRenderer.ts` `unsettled`):
+    duraklatılmış tek kişilik oyunda telefonda 1,5 sn dokunulmayınca, her cihazda da ekran pencereyle örtülüyken saniyede ~8 kare.
+    Dokununca, kamera oynayınca, yapı görünümü, süs ya da zemin boyası kurulurken tam hız. Telefonda ana menü 30 kare, üstünde pencere
+    varken 1 kare. Duraklatılmışken kendi kendine değişen yeni bir görüntü eklenirse `unsettled`'a yazılır, yoksa takılarak görünür.
+    - Görünmeyen uçağın eklemleri ve parça matrisleri hesaplanmaz (`props.ts` `skipHidden`): gizli uçağın `matrixWorld`'ü eskidir,
+      onu okuyan önce `updateWorldMatrix(true, false)` çağırır.
+    - Çiftlikler ve süs köyleri karelere bölünerek kurulur (`farms.ts`, `decor.ts` üreteçleri; `busy`).
   - Kare hızı sınırı ve pil tasarrufu (2026-12-09, oyuncu isteği #64; `settings.ts` `FPS_CAPS`, `frameGap`, `setBatterySaver`):
     Grafik sekmesinde 30 / 60 / Sınırsız (varsayılan 60 = eski davranış; `game.ts` `loop`). Pil tasarrufu tek düğme: Düşük, %75,
     30 kare/sn, bulut ve gölge kapalı, bitki uzaklığı Yakın (2026-12-13); öncesi `graphics.saverPrev`'de, kapatınca döner; bu ayarlardan biri elle değişirse tasarruf
@@ -2085,11 +2092,14 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
     sekmede bağlantı) `game.leavePage` ile gider: önce nöbetçi geri alınır, yoksa dönüşte geri tuşu oyunu yeniden yükler. Yeni
     açılır pencere eklenince `onBack`'e de ekle. Deneme: scratchpad `geri.cjs`.
 - **İnternetsiz oyun** (2026-11-19):
-  - Service worker derlemede üretilir (`tools/sw/vite.ts` → `dist/sw.js`; `main.ts` yalnız derlenmiş sürümde, açılıştan 4 sn
+  - Service worker derlemede üretilir (`tools/sw/vite.ts` → `dist/sw.js`; `main.ts` yalnız derlenmiş sürümde, sahne kurulduktan
     sonra kaydeder; `public/_headers` `no-cache`). Önbelleğe oyunun sayfası, `assets`, `sounds`, `uretim`, `ogretici`, `acilis` ve
-    kökteki simgeler girer (~6 MB); ansiklopedi, haber görselleri, yasal sayfalar ve `/api` girmez. Oyunun sayfası önce ağdan
-    (4 sn), öbürleri önce önbellekten. Önbellek adı dosyaların özeti; en son iki sürüm kalır. Oyunun çalışması için yeni bir
-    klasör gerekirse `DIRS`'e ekle.
+    kökteki simgeler girer (~15 MB); ansiklopedi, haber görselleri, yasal sayfalar ve `/api` girmez. Oyunun sayfası önce ağdan
+    (4 sn), öbürleri önce önbellekten. Oyunun çalışması için yeni bir klasör gerekirse `DIRS`'e ekle.
+  - Güncelleme yalnız değişen dosyaları indirir (2026-12-31): tek önbellek `warsimbox-dosya`, anahtar adres ve içeriğin özeti
+    (`<adres>?h=<özet>`), sürümün listesi `__liste/<sürüm>`. Kurulumda yalnız sayfa ve kod iner; sesler ve görseller oyun hazır olunca
+    sayfanın `fill` iletisiyle arkada (veri tasarrufu açıksa kullanıldıkça). Son iki sürüm kalır. Eskiden her sürüm 900 dosyayı (15 MB)
+    baştan indiriyordu; şimdi yalnız kod değişince ~1,3 MB (sıkıştırılmış). Deneme: scratchpad `sw_dene.cjs` (eski ve yeni derleme).
   - Önbellekteki klasörlerde oyunun okuduğu sürümsüz bir liste dosyası (ses listesi `sounds/manifest.json` gibi) sürüm sorgusuyla
     istenir (`sound.ts` `?v=`, `vite.config.ts` `__SOUNDS_REV__`: listenin özeti). Güncellemeden sonraki ilk açılışta sayfayı hâlâ
     eski worker yönetir ve önbellekten eski listeyi verir: 2026-12-18'de erken'de mağazanın yeni sesleri o oturum boyunca hiç
@@ -2190,8 +2200,32 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
   - Yükleme kartı ana menü gibi koyu (2026-12-07; stil yalnız `index.html` başındaki `#loading` kurallarında, stil dosyası inmeden
     çizilir; `style.css`'te kural yok). Alt satır "Hava savaşı strateji oyunu" (dönem adı yazılmaz). Hata iletisinde ilerleme
     çubuğu gizlenir (`main.ts` `fail`, `span.err`).
-  - Sonra haritayı oyuncunun seçtiği büyüklükte yükler, böylece ilk harekât yeniden üretimsiz başlar. En son oyunu
-    kurar.
+  - **Önce menü** (2026-12-31, telefon; `game.ts` `start`, `buildScene`, `ready`): ana menü 3B sahneyi beklemeden açılır, arkasında
+    açılış resmi durur (`showFlat`). Harita işçilerde üretilirken (cihazda saklıysa okunurken) oyuncu menüyü kullanır; harita gelince
+    sahne arkada dilim dilim kurulup derlenir (`warm.ts`) ve resmin yerinde belirir. Bu sırada harekât başlatılır ya da kayıt açılırsa
+    iş sıraya girer (`waiting`, `withMap`), yükleme ekranı açılır, menünün sahnesi atlanır.
+    - `game.renderer` sahne kurulmadan okunursa hata verir. Sahne isteyen iş `withMap` ile gelir; sahneden önce de çağrılabilecek geri
+      çağrı `this.scene?.` kullanır ve değeri saklar (oda görünümleri `setRoomLooks`: lobi sahneden önce açılabilir, 2026-12-31'de sayfa
+      yenilenince lobi hata veriyordu). Deneme betikleri `game.ready`'yi bekler; yükleme ekranının kalkması artık sahne demek değil.
+    - Harita deposu (`mapWorker.ts`; IndexedDB `warsim-harita`, ipucu `warsim.harita`): üretilen harita cihazda saklanır (en çok 2
+      harita, ~34 MB), sonraki açılışta dilim dilim okunur. Sürümü işçinin dosya adıdır: üretimin kodu değişince eski harita okunmaz.
+      Özeti tutmayan ya da eksik dilimde baştan üretilir. Süren yükleme bırakılabilir (menüde başka harita seçilince).
+    - Uçakların türetilen başarımı derlemede hesaplanıp pakete tablo olarak girer (`derived.ts`, `tools/turetim/vite.ts`; geliştirmede ve
+      Node'da tablo boş, `derive` kendisi hesaplar). `derive`'a yeni bir sonuç alanı eklenince `derived.ts` `KEYS`'e de yazılır. İrtifa
+      eğrileri istenince kurulur (`specs.ts` `perfCurve`; menü açıldıktan sonra `readyCurves`).
+    - Üretilen dokuların pikselleri iki işçide (`pixels.ts`, `pixelWorker.ts`, `pixelLoad.ts`; işçi yoksa aynı işlev o an çalışır).
+      `pixels.ts` ve işçilerin okuduğu modüller three.js ve DOM istemez (sayı yardımcıları `core/pure.ts`).
+    - Menüdeki harita resimleri hazır dosya: `node tools/uretim/harita.mjs` → `src/ui/harita` (`--denetle` kaynakla karşılaştırır).
+      Arazi üretimi ya da `ui/mapColors.ts` değişince yeniden üretilir.
+    - three.js ayrı pakette (`vite.config.ts` `manualChunks`): oyun güncellenince oyuncu onu yeniden indirmez.
+    - Bellek: arazinin düzenlenmemiş ikinci kopyası tutulmaz; her düzleştirme kendi yerinin eski yüksekliklerini saklar, geri alma sondan
+      başa yapılır (`terrain.ts` `edited`, `undoEdits`). Belleği 2 GB'a kadar olan cihazda harita dört işçide üretilir.
+    - Telefon benzetiminde (işlemci 4× yavaş, 20 Mbit/sn; canlı sürümle aynı koşuda): ana menü ilk
+      açılışta 10,1 → 1,5 sn, sonraki açılışlarda 5,1 → 0,8 sn; sahne 10,2 → 7,8 ve 5,1 → 2,3 sn; açılıştaki en uzun donma 2,3 → 0,4 sn;
+      oyunda sayfanın belleği ~300 → ~265 MB; oyundaki kare süresi aynı. Ölçüm scratchpad `tel31/son_olc.cjs`, `tel31/bellek.cjs`,
+      akış denemesi `tel31/akis.cjs`, `akis3.cjs`.
+    - Bilinen kalan: yapı malzemesinin (`arch`) derlenmesi Windows'ta (D3D11) saniyeler sürer; oyuncu menüde birkaç saniye durursa arkada
+      biter. Neden: `fwidth` desenlerin `if` dallarının içinde, derleyici bütün dalları düzleştiriyor.
   - Arazi ve arazi örtüsü işçilerde paralel üretilir (`render/mapLoad.ts`, `render/mapWorker.ts`). Saf hesaplar
     `sim/terrainGen.ts` ve `render/landcoverGen.ts`'tedir; tek seferlik yol da aynı işlevleri kullanır, sonuç bit bit
     aynıdır (eski kayıtlar).
