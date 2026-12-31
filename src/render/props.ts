@@ -255,6 +255,36 @@ export function still(g: THREE.Group): void {
   g.updateMatrixWorld = () => { /* çocukların yeri freeze'de hesaplandı */ };
 }
 
+const plainWorld = THREE.Object3D.prototype.updateMatrixWorld;
+
+/**
+ * Görünmeyen dallar (ekran dışındaki uçak, uzakta gizlenen ayrıntı) her karede hesaplanmaz; yeniden görünürken yeri tazelenir.
+ * three.js görünmeyenleri de gezer: kalabalık savaşta uçak başına ~50 düğüm karenin altıda birini alıyordu (2026-12-31).
+ * Gizli kökün matrixWorld'ü eski kalır: okuyan önce updateWorldMatrix(true, false) çağırır.
+ */
+export function skipHidden(root: THREE.Object3D): void {
+  root.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean): void {
+    if (this.visible) walkShown(this, !!force);
+  };
+}
+
+function walkShown(o: THREE.Object3D, force: boolean): void {
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate) {
+      if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+      else o.matrixWorld.copy(o.matrix);
+    }
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  for (const c of o.children) {
+    if (!c.visible) c.matrixWorldNeedsUpdate ||= force;
+    else if (c.updateMatrixWorld === plainWorld) walkShown(c, force);
+    else c.updateMatrixWorld(force);
+  }
+}
+
 /** Malzeme başına parça biriktirip tek ağa birleştirir. */
 export class Batch {
   private readonly parts = new Map<THREE.Material, THREE.BufferGeometry[]>();

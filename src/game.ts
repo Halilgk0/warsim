@@ -23,7 +23,7 @@ import { NationSwitch } from './ui/nationSwitch';
 import { canSwitch } from './sim/nationSwitch';
 import { BuildBar, buildTabOf } from './ui/build';
 import { Layout } from './ui/layout';
-import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality } from './ui/settings';
+import { FLORA_DIST, MAP_LAYERS, QUALITY, QUALITY_RANK, TOUCH, device, frameGap, markQualityOffered, onSettingsChange, pickQuality, qualityUpOffer, saveSettings, settings, type FloraDist, type GraphicsQuality } from './ui/settings';
 import { FpsMeter } from './ui/fpsMeter';
 import { PerfWatch, silencePerfHint, type PerfHint } from './perfWatch';
 import { aircraftNode, setTechNation } from './sim/tech';
@@ -313,6 +313,8 @@ export class Game {
   /** Teşekkür penceresi bekliyor (toplam süre): pencere ya da öğretici açıkken açılmaz. */
   private thanksDue = 0;
   private drawDebt = 0;
+  /** Son dokunuş, tuş ya da hareket: duran oyun bundan 1,5 sn sonra seyrek çizilir (tick). */
+  private stirAt = 0;
   private last = performance.now();
   private lastErrorLog = 0;
   /** withMap haritayı işçilerde yüklerken (döngü bekler). */
@@ -2641,6 +2643,8 @@ export class Game {
     };
     window.addEventListener('pointerdown', arm, true);
     window.addEventListener('keydown', arm, true);
+    const stir = () => (this.stirAt = performance.now());
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize']) window.addEventListener(t, stir, { capture: true, passive: true });
     window.addEventListener('popstate', () => {
       if (this.leaving) {
         const go = this.leaving;
@@ -2744,8 +2748,8 @@ export class Game {
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop);
     // Kare hızı sınırı (Ayarlar → Grafik): 60'ta 90–144 Hz ekranlarda saniyede ~60 kare (telefon ısınıp yavaşlamaz),
-    // 30'da 60 Hz ekranda her ikinci kare
-    if (now - this.lastDraw < frameGap()) return;
+    // 30'da 60 Hz ekranda her ikinci kare. Telefonda ana menü de 30: arkadaki harita yavaş döner
+    if (now - this.lastDraw < (TOUCH && this.mode === 'menu' ? 30 : frameGap())) return;
     this.lastDraw = now;
     try {
       if (this.waiting || this.mapLoading || this.warming) {
@@ -2986,10 +2990,10 @@ export class Game {
     // Ülkeye geçiş penceresi de simülasyonu durdurur (karar verilirken oyun akmasın)
     // Grafik bağlantısı kopukken de durur (ekran boş: oyuncu göremediği savaşı kaybetmesin)
     // Ana menüde günlük mağaza açıkken arkadaki harita donar: mağazanın kendi 3B sahnesi var, telefon ikisini birden çizmesin
-    // Anket de öyle: ekranı kendi sahnesi kaplar
+    // Anket de öyle: ekranı kendi sahnesi kaplar. Telefonda pencere ekranın çoğunu örter: hepsinde donar
     const flat = this.flatMenu;
     if (flat !== this.flatShown) this.showFlat(flat);
-    const still = this.mode === 'menu' && (this.shop.isOpen || this.poll.isOpen || flat);
+    const still = this.mode === 'menu' && (this.shop.isOpen || this.poll.isOpen || flat || (TOUCH && this.coverOpen));
     // Çok oyunculu oyunda dünya odanın turlarıyla yürür (pencereler, tanıtım ve grafik kopması onu durdurmaz: oyun öbürlerinde sürüyor).
     // Lobide izlenen oyun da (arka plandaysa); oyuna geçilirken (dünya yükleniyor) yerel adım yok
     const room = this.mode === 'play' ? this.session
@@ -3017,9 +3021,13 @@ export class Game {
     // ~110 ms'den ~20 ms'ye iner), buğulu arka planda fark edilmez. Ses de yalnız çizilen karede çalışır: olayları çizim siler,
     // atlanan karenin olayları sonraki karede ikisine birden gider; ne iki kez çalar ne kaybolur.
     const covered = this.mode === 'play' && this.coverOpen;
-    this.drawTurn = covered ? !this.drawTurn : true;
-    const draw = this.drawTurn;
     this.drawDebt += real;
+    // Oyun duruyor, kamera oynamıyor ve hazırlık bitti: resim değişmez, saniyede 8 kez çizilir (2026-12-31: telefon ısınmasın, pil
+    // bitmesin). Pencerenin arkasında her cihazda; açık haritada yalnız telefonda, 1,5 sn dokunulmayınca ve inşa ederken değil
+    const rest = this.mode === 'play' && !room && scale === 0 && this.acc < STEP && !this.renderer.unsettled
+      && (covered || (TOUCH && this.interaction.mode === 'none' && now - this.stirAt > 1500));
+    this.drawTurn = covered ? !this.drawTurn : true;
+    const draw = rest ? this.drawDebt >= 0.12 : this.drawTurn;
     let steps = 0;
     const maxSteps = 80;
     // 8×'te (sandbox) adımlar karede ~12 ms'yi aşmaz: yavaş cihazda kare hızı düşüp her karede daha çok adım birikmesin; yetişemeyen
@@ -3122,7 +3130,7 @@ export class Game {
     // Seçili uçak indi/düştüyse seçim kalksın
     if (this.selectedAircraftId !== null && !this.world.aircraftById(this.selectedAircraftId)) this.selectAircraft(null);
     if (draw) {
-      this.renderer.frame(this.drawDebt, Math.min(this.acc / STEP, 1), covered);
+      this.renderer.frame(this.drawDebt, Math.min(this.acc / STEP, 1), covered || rest);
       this.drawDebt = 0;
     }
     this.hud.update();

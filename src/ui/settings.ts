@@ -129,7 +129,7 @@ export const QUALITY: Record<GraphicsQuality, QualityPreset> = {
 };
 
 /** Dokunmatik cihaz (telefon, tablet). */
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /**
  * Cihazın hızı (gameRenderer.ts yükleme ekranında ölçer): önerilen kalite. null: daha ölçülmedi (Kanyonlar'da ölçülmez).
