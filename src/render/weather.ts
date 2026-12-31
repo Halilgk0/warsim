@@ -20,8 +20,11 @@ const LAYERS = [
   { size: 8200, vx: 17.5, vz: -5.8, k: 0.22 },
 ];
 
-/** Hava değerinden örtüye: açık hava bulutlarının doluluğu, yağmur bulutlarının doluluğu, yağış. */
-export const WX = { fair: [0.27, 0.5], storm: [0.535, 0.635], rain: [0.58, 0.7] } as const;
+/**
+ * Hava değerinden örtüye: açık hava bulutlarının doluluğu, yağmur bulutlarının doluluğu, yağış. Yağışın aralığı geniş: yağmurun çoğu
+ * ince (yağışlı sürenin ~%58'i ince, %27'si orta, %15'i sağanak). 0,58–0,70 iken sağanak %43'tü (kullanıcı: "ince ince yağacak").
+ */
+export const WX = { fair: [0.27, 0.5], storm: [0.535, 0.635], rain: [0.58, 0.8] } as const;
 
 export const fairOf = (w: number): number => smoothstep(WX.fair[0], WX.fair[1], w);
 export const stormOf = (w: number): number => smoothstep(WX.storm[0], WX.storm[1], w);

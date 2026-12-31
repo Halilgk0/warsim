@@ -1060,13 +1060,16 @@ Yerel yönetici anahtarı `.dev.vars` (git dışı).
       değeri oradaki bulutun doluluğunu, boyunu ve koyuluğunu, yağışı (`rainOf`) ve ıslaklığı (`wetAt`: yarım dakikada ıslanır, ~4 dakikada
       kurur) verir; eşikler `WX`. Yağmur bu yüzden hep koyu bulutun altında. Dünya zamanından ve harekâtın kimliğinden hesaplanır: kayda
       yazılmaz, odada herkes aynı havayı görür. Ekran kartı aynı alanı kendisi okur (`WX_PARS`, `CLOUD_STATE`): işlemcideki karşılıklarıyla
-      (`at`, `cloudState`) birlikte değişmeli. Bir yerde zamanın ~%22'si yağmurlu, bir yağış ortanca 11 dk.
+      (`at`, `cloudState`) birlikte değişmeli. Bir yerde zamanın ~%22'si yağmurlu, bir yağış ortanca 11 dk; yağışlı sürenin ~%58'i ince, %27'si
+      orta, %15'i sağanak (yağış aralığı 0,58–0,80; 0,70'te bitince sağanak %43'tü, kullanıcı ince yağmur istedi).
     - Nerede yağar (`game.ts`, `weather.allowed`): harekâtta ve kış görünümü olmayan haritada; mevsim (`xmasSeason`) sürerken yalnız sandbox
       maçında (kullanıcı kararı 12-31: "kış haritalarında yağmur olmasın"; mevsim bitince bütün normal haritalarda). Ana menü, senaryo ve
-      video kaydında yok; deneme için `renderer.bringRain(0.72)` (sağanak; 0,63 çise, 0,57 yağmursuz kapalı).
+      video kaydında yok; deneme için `renderer.bringRain(0.8)` (sağanak; 0,705 normal, 0,66 ince, 0,57 yağmursuz kapalı).
     - Bulutlar `clouds.ts`: dördüncü tür yağmur bulutu (taban 1–1,4 km). Kamera tabanın 900 m üstüne çıkınca yağmur ve kapalı gök kalkar
       (`look`), yağmur bulutları seyrelir: harita okunur kalır. Güneş kameranın üstündeki bulutun boşluğuna göre açılıp kapanır (`lightAt`,
       saniyede on kez). Bulutların yere gölgesi tek dokuda (`cloudShade.ts`, 2,5 sn'de bir çizilir; çizim başına ekran kartında 1–3 ms).
+      Bulut güneşi keserken altındaki gök ışığı artar (`atmosphere.ts` `SHADE_FILL`, `cloudFill`): yoksa yağmursuz kapalı hava sağanaktan
+      karanlık, toprak simsiyah oluyordu. Sıra güneşli > kapalı > sağanak kalmalı; `cloudFill` tam 0 yalnız hava olayları kapalıyken (eski gök).
     - Damlalar `rain.ts`: dünyaya oturmuş iki kutuda ince çizgiler (yakında çarpacak bir şey yoksa çok soluk: kullanıcı kuralı), yüzeyde sıçrayan
       damlacık ve halkalar, saçaktan ve kanat ucundan damlayan su, yalnız Yüksek'te uzaktaki yağmur perdeleri. Hepsi gölgelendiricide; zaman
       gerçek saat (4×'te hızlanmaz).

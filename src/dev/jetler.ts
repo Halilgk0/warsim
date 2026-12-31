@@ -239,8 +239,8 @@ export async function startJets(game: Game): Promise<void> {
   // Hava: değer weather.ts'in hava değeri; kendiliğinden: harekâtın kendi havası
   const sky = document.createElement('select');
   sky.style.cssText = css;
-  sky.append(new Option('Hava: kendiliğinden', ''), new Option('Hava: açık', '0.3'), new Option('Hava: parçalı bulutlu', '0.5'), new Option('Hava: ince yağmur', '0.63'),
-    new Option('Hava: sağanak', '0.72'), new Option('Kış haritası', 'kar'));
+  sky.append(new Option('Hava: kendiliğinden', ''), new Option('Hava: açık', '0.3'), new Option('Hava: parçalı bulutlu', '0.5'), new Option('Hava: kapalı, yağmursuz', '0.57'),
+    new Option('Hava: ince yağmur', '0.66'), new Option('Hava: normal yağmur', '0.705'), new Option('Hava: sağanak', '0.8'), new Option('Kış haritası', 'kar'));
   sky.onchange = () => {
     const season = sky.value === 'kar' ? 'winter' : 'summer';
     w.rules = Object.assign(w.rules ?? {}, { season });

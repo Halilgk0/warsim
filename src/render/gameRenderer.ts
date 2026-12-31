@@ -1074,12 +1074,14 @@ export class GameRenderer {
     const fall = this.snowfall.tick(simDt, snow && settings.graphics.snowfall, recording);
     const overcast = Math.round(Math.max(fall, wx.storm * 0.92) * 250) / 250;
     const gloom = Math.round(wx.storm * 100) / 100;
+    const pour = Math.round(wx.rain * 50) / 50;
     const haze = Math.round((1 + 2.2 * fall * (1 - smoothstep(1500, 9000, this.rig.distance)) + 0.8 * wx.storm + 4.5 * wx.rain) * 100) / 100;
     if (hour !== this.atmosphere.hour || snow !== this.atmosphere.snow || overcast !== this.atmosphere.overcast || haze !== this.atmosphere.haze
-      || gloom !== this.atmosphere.gloom) {
+      || gloom !== this.atmosphere.gloom || pour !== this.atmosphere.pour) {
       this.atmosphere.snow = snow;
       this.atmosphere.overcast = overcast;
       this.atmosphere.gloom = gloom;
+      this.atmosphere.pour = pour;
       this.atmosphere.haze = haze;
       this.atmosphere.setTime(hour);
       this.scenery.setLight(this.atmosphere.skyLight);
@@ -1104,6 +1106,7 @@ export class GameRenderer {
     this.clouds.update(
       this.camera, w.time, this.rig.distance, this.rig.target, this.atmosphere.sunDir, this.atmosphere.skyLight,
       this.atmosphere.cloudGlow, !this.rig.director || this.cinemaClearClouds, this.weather, wx.on ? 1 - wx.under : 0, this.atmosphere.sun,
+      this.atmosphere.shadeFill,
     );
     // Yoğuşma izi ışıksız: gök kararınca o da kararır (gece yalnız ay ışığında soluk görünür). Gün batımında yüksek
     // bulutlar gibi güneşin son ışığını alır: beyazdan turuncu-pembeye döner
