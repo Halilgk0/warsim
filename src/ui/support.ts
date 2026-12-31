@@ -6,6 +6,8 @@
 // kalır, kart bilgisi oyuna ve sunucuya gelmez. Ödeme bitince Polar sunucuya bildirir (worker supportWebhook); pencere kapanır, hesap
 // yenilenir, seviye gelince teşekkür penceresi açılır (yeni sekmede ödenirse sekmeye dönünce). Rozetler sende olmadan gösterilmez:
 // yerlerinde kilitli işaret durur. Abonelikten önce ödeyenlerde ayrıca kurucu destekçi rozeti.
+// Masaüstü uygulamasında ödeme sayfası oyunun üstünde değil bilgisayarın tarayıcısında açılır (2026-12-31, oyuncu bildirimi: bembeyaz
+// ekran): uygulama bütün https isteklerini kendisi taşır (launcher/main.cjs handle), Polar'ın adres yönlendirmesi çerçevede kırılıyor.
 // Google Play uygulamasında (Play kuralı) ve eski adreste gösterilmez (SUPPORT_ON).
 
 import type { Game } from '../game';
@@ -13,7 +15,7 @@ import { L, LANG } from '../i18n';
 import { api, OLD_SITE } from '../net/api';
 import { EARLY_ACCESS_TIER, LEVEL_PRICES, SANDBOX_TIER, earlyAccess, extraSlots, levelCost, slotsFor, testerPrice, type SupportCurrency } from '../net/shared';
 import { accountTier, currentAccount, isFounder, refreshSession, testerUntil } from '../persist';
-import { IN_PLAY_APP } from '../platform';
+import { DESKTOP, IN_PLAY_APP } from '../platform';
 import { EARLY } from '../edition';
 import { legalUrl } from '../yasal/liste';
 import { badgeName, badgeSvg, testerSvg } from './badges';
@@ -99,7 +101,7 @@ export class SupportBox {
   private level = 3;
   private busy = false;
   private error = '';
-  /** Ödeme sayfası açılamadı (açılır pencere engeli): bağlantı gösterilir. */
+  /** Ödeme sayfası tarayıcıda açıldı (masaüstü uygulaması): açılmadıysa diye bağlantısı da gösterilir. */
   private link = '';
   /** Ödeme sayfasının açıldığı an ve o andaki seviye durumu: sekmeye dönünce yeni seviye beklenir. */
   private pendingAt = 0;
@@ -209,7 +211,9 @@ export class SupportBox {
       const cost = levelCost(cents, lv);
       action = `${this.error ? `<p class="login-err">${esc(this.error)}</p>` : ''}
         ${this.link ? `<p><a class="sp-open" href="${esc(this.link)}" target="_blank" rel="noopener">${L('Ödeme sayfasını aç', 'Open the payment page')}</a></p>` : ''}
-        ${this.waiting() ? `<p class="sp-wait">${L('Ödemeyi bitirdiysen seviyen birkaç saniye içinde gelir.', 'If you have finished paying, your level arrives in a few seconds.')}
+        ${this.waiting() ? `<p class="sp-wait">${DESKTOP
+          ? L('Ödeme sayfası bilgisayarının tarayıcısında açıldı. Ödeyip buraya dön: seviyen birkaç saniye içinde gelir.', 'The payment page is open in your web browser. Pay there and come back: your level arrives in a few seconds.')
+          : L('Ödemeyi bitirdiysen seviyen birkaç saniye içinde gelir.', 'If you have finished paying, your level arrives in a few seconds.')}
           <button class="link" data-act="sp" data-v="check">${L('Şimdi bak', 'Check now')}</button></p>` : ''}
         <div class="btn-row"><button class="primary" data-act="sp" data-v="buy" ${this.busy ? 'disabled' : ''}>${this.busy
           ? L('Ödeme sayfası açılıyor…', 'Opening the payment page…')
@@ -295,7 +299,10 @@ export class SupportBox {
       this.pendingAt = Date.now();
       this.before = supportKey();
       this.beforeTier = accountTier();
-      this.embed(r.url);
+      if (DESKTOP) {
+        this.link = r.url;
+        window.open(r.url, '_blank');
+      } else this.embed(r.url);
     } catch (e) {
       this.error = (e as Error).message;
     }
