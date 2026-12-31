@@ -281,6 +281,7 @@ function restore(w: World, d: SaveData): World {
   w.playerTeam = d.playerTeam;
   w.playerName = d.playerName;
   w.setup = d.setup ? { ...d.setup } : null;
+  w.taxi = !!d.setup;
   w.winner = d.winner ?? null;
   w.rules = d.rules ? structuredClone(d.rules) : null;
   w.campaignId = d.campaign ?? '';

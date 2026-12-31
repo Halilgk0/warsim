@@ -6,6 +6,7 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { MissileDef } from '../aircraft/specs';
 import type { World } from '../world';
 import type { Airbase } from '../structures/airbase';
+import type { TaxiRun } from '../structures/taxi';
 import { fly, newCommand, resetCommand, type FlyCommand } from '../aircraft/pilot';
 import { engineRunning, glideRatio, stallSpeed } from '../aircraft/flightModel';
 import { groundLevel } from '../terrain';
@@ -145,6 +146,12 @@ export class Brain {
   /** Gecikme karışımı 1 − e^(−dt/gecikme): adım ve gecikme değişmedikçe aynı (her adımda exp edilmesin). */
   private lagDt = NaN;
   private lagMix = 0;
+
+  beginTaxi(base: Airbase, run: TaxiRun): void {
+    this.ops.mode = 'taxi';
+    this.ops.baseId = base.s.id;
+    this.ops.taxi = run;
+  }
 
   beginTakeoff(base: Airbase): void {
     this.ops.mode = 'takeoff';

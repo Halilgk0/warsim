@@ -480,6 +480,11 @@ export class World implements SimCtx {
 
   /** Yol kuralı (harekât): evler ancak bir yolun yanına kurulur. Senaryolarda kapalı. */
   roadRules = false;
+  /**
+   * Aciliyeti olmayan görevde uçak park yerinden taksiyle gelir (structures/taxi.ts). Harekâtta açık (campaign.ts, save.ts); menü arka
+   * planında, senaryolarda, ölçümlerde ve video çekimlerinde kapalı: uçak eskisi gibi pist başında belirir. Kaydedilmez.
+   */
+  taxi = false;
 
   addTeam(name: string, color: string, initialTech: string[] = [], ai = false): Team {
     const t: Team = {
@@ -1804,7 +1809,11 @@ export class World implements SimCtx {
         this.prepareFlight(fl, base.s.pos, base);
         if (p.type === 'intercept') fl.initTrack(this);
         chunk.forEach((af, slot) =>
-          base.requestTakeoff({ airframe: af, flight: fl, slot, loadoutId: p.loadoutId, loadout: custom, fuelFrac: p.fuelFrac, belt: p.belt, crew }),
+          base.requestTakeoff({
+            airframe: af, flight: fl, slot, loadoutId: p.loadoutId, loadout: custom, fuelFrac: p.fuelFrac, belt: p.belt, crew,
+            // Önleme acildir: pist başından kalkar
+            ...(this.taxi && p.type !== 'intercept' ? { taxi: true } : {}),
+          }),
         );
         this.flights.push(fl);
         out.push(fl);
@@ -2004,10 +2013,48 @@ export class World implements SimCtx {
     return go.length;
   }
 
+  /**
+   * Henüz kalkmamış uçakları geri al (fl: geri çağrılan kol; yoksa üs yıkıldı, taksiyle kalkacakların hepsi): sırada bekleyen ve
+   * taksideki uçak hangar kaydına döner, mürettebatı boşa çıkar, kalkış sayılmaz. Kalkış koşusuna başlayan uçak kalkar.
+   */
+  cancelTakeoffs(ab: Airbase, fl?: FlightGroup): void {
+    const p = this.teams[ab.s.team]?.personnel;
+    const drop = (f: FlightGroup) => {
+      f.expected--;
+      if (f.sortie) f.sortie.size--;
+    };
+    for (let i = ab.takeoffQueue.length - 1; i >= 0; i--) {
+      const r = ab.takeoffQueue[i];
+      if (fl ? r.flight !== fl : !r.taxi) continue;
+      ab.takeoffQueue.splice(i, 1);
+      r.airframe.status = 'ready';
+      if (p && r.crew) p.reserved = Math.max(0, p.reserved - r.crew);
+      drop(r.flight);
+    }
+    for (const run of ab.taxiing.slice()) {
+      const ac = this.aircraftById(run.id);
+      if (!ac?.flight || (fl && ac.flight !== fl)) continue;
+      ab.dropTaxi(ac.id);
+      const af = ac.airframe;
+      if (af) {
+        af.status = 'ready';
+        af.aircraftId = null;
+        af.sorties--;
+        const n = this.teams[ac.team]?.typeStats[af.specId];
+        if (n) n[0]--;
+      }
+      this.releaseCrew(ac, false);
+      ac.status = 'recovered';
+      drop(ac.flight);
+    }
+    ab.clearBays();
+  }
+
   /** Kolu üsse geri çağır (oyuncu emri, commands.ts): görevdeki kol dönüşe, dönüşteki eve yönelir; avcı kolu kimseyi hedef almaz (stats.recalled). */
   recallFlight(fl: FlightGroup): void {
     fl.rtbReason = L('komuta emri', 'ordered back');
     fl.stats.recalled = true;
+    for (const s of this.structures) if (s.airbase) this.cancelTakeoffs(s.airbase, fl);
     if (fl.phase === 'enroute' || fl.phase === 'action' || fl.phase === 'formup') fl.setPhase('egress', this, L('komuta emri', 'ordered back'));
     else if (fl.phase === 'egress') fl.setPhase('rtb', this);
   }
@@ -2133,16 +2180,24 @@ export class World implements SimCtx {
     const ts = this.teams[base.s.team];
     if (ts) (ts.typeStats[af.specId] ??= [0, 0])[0]++;
     ac.onGround = true;
-    ac.groundHeading = base.takeoffHeading();
     ac.speed = 0;
-    base.takeoffStart(lateral, ac.pos);
+    // Taksiyle gelecek uçak park yerinde, motoru duruyor; acil kalkış pist başında
+    const run = req.bay !== undefined ? base.beginTaxi(ac, req.bay, lateral, this.time) : null;
+    if (run) {
+      ac.engine.throttle = ac.engine.spool = 0;
+      ac.groundHeading = base.placeTaxi(run, ac.pos);
+    } else {
+      ac.groundHeading = base.takeoffHeading();
+      base.takeoffStart(lateral, ac.pos);
+    }
     ac.pos.y = groundLevel(ac.pos.x, ac.pos.z) + gearHeight(spec);
     ac.setAttitude((ac.groundHeading * 180) / Math.PI);
     ac.tiltDeg = ac.prevTiltDeg = spec.tailDragger ? groundAngle(spec) : 0;
     ac.flight = fl;
     ac.slot = req.slot;
     ac.homeBaseId = base.s.id;
-    ac.brain.beginTakeoff(base);
+    if (run) ac.brain.beginTaxi(base, run);
+    else ac.brain.beginTakeoff(base);
     fl.members.push(ac);
     fl.members.sort((a, b) => a.slot - b.slot);
     this.register(ac);
@@ -2669,10 +2724,15 @@ export class World implements SimCtx {
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const fl = this.flights[i];
       if (fl.phase === 'done') {
-        if (fl.landed > 0 || fl.members.length > 0) {
-          this.log(L(`${fl.name} kolu görevi bitirdi: ${fl.landed}/${fl.expected} uçak döndü`, `${fl.name} flight finished its mission: ${fl.landed}/${fl.expected} aircraft returned`), fl.team, 'ops');
+        if (fl.expected <= 0) {
+          // Bütün uçakları kalkmadan geri alındı (cancelTakeoffs): görev sayılmaz
+          this.log(L(`${fl.name} kolu kalkmadan geri alındı`, `${fl.name} flight was called off before takeoff`), fl.team, 'ops');
+        } else {
+          if (fl.landed > 0 || fl.members.length > 0) {
+            this.log(L(`${fl.name} kolu görevi bitirdi: ${fl.landed}/${fl.expected} uçak döndü`, `${fl.name} flight finished its mission: ${fl.landed}/${fl.expected} aircraft returned`), fl.team, 'ops');
+          }
+          this.finishMission(fl);
         }
-        this.finishMission(fl);
         this.flights.splice(i, 1);
         const so = fl.sortie;
         if (so && --so.open === 0) this.noteQuest(fl.team, { k: 'sortie', type: so.type, size: so.size, lost: so.lost, success: so.success });
@@ -2705,8 +2765,9 @@ export class World implements SimCtx {
         }
         if (ac.brain.ops.mode !== 'none' || ac.tiltDeg !== 0) stepTilt(ac, this.time, dt);
         // Sandbox ikmali: yakıt bitmez (sızıntı da)
-        if (!this.instant(ac.team, 'supply')) burnFuel(ac, dt);
-        else this.reloadMissiles(ac);
+        // Taksinin yakıtı sayılmaz: planlayıcının en az yakıtı kalkıştan başlar
+        if (this.instant(ac.team, 'supply')) this.reloadMissiles(ac);
+        else if (ac.brain.ops.mode !== 'taxi') burnFuel(ac, dt);
       } else if (ac.status === 'falling') {
         this.stepFalling(ac, dt);
       }
@@ -3131,6 +3192,11 @@ export class World implements SimCtx {
 
   private explodeGround(pos: Vector3, blast: number, damage: number, team: number, source: string, flightId = 0): void {
     this.events.push({ kind: 'groundExplosion', pos: pos.clone(), size: blast });
+    // Taksideki uçak açıkta: yanına düşen bomba onu yok eder
+    for (const a of this.aircraft) {
+      if (a.brain.ops.mode !== 'taxi' || a.status !== 'flying' || a.team === team || this.teams[a.team]?.shield) continue;
+      if (dm.hypot2(a.pos.x - pos.x, a.pos.z - pos.z) < blast * 0.45 + a.spec.length * 0.3) this.crash(a, L('takside bombayla vuruldu', 'was hit by a bomb while taxiing'));
+    }
     for (const s of this.structures) {
       // Korumadaki tarafın üssü: hangardaki uçaklar da yok olmaz
       if (s.team === team || s.destroyed || this.teams[s.team]?.shield) continue;

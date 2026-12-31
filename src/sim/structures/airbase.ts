@@ -12,6 +12,8 @@ import { PILLAR_HM_TOP } from '../pillarShapes';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
 import { nextSimId, reserveSimId, rnd } from '../rng';
+import type { Aircraft } from '../aircraft/aircraft';
+import { BAY_COLS, bayU, newTaxiRun, offApron, taxiPose, taxiSpeed, toGo, type TaxiRun } from './taxi';
 
 export type AirframeStatus = 'ready' | 'servicing' | 'airborne';
 
@@ -52,6 +54,10 @@ export interface TakeoffRequest {
   belt?: BeltId;
   /** Personel havuzundan ayrılan mürettebat. */
   crew?: number;
+  /** Aciliyeti yok: apronun park yerinden taksiyle gelir (taxi.ts); yoksa pist başında belirir. */
+  taxi?: boolean;
+  /** Ayrılan park yeri (apron doluyken yok). */
+  bay?: number;
 }
 
 /** Arazi taramasıyla seçilmiş iniş yaklaşması. */
@@ -83,6 +89,15 @@ export const RUNWAY_HALF_W = 30;
 export const TOUCHDOWN_IN = 250;
 /** Aynı anda yaklaşmada olabilecek uçak sayısı. */
 const MAX_APPROACHING = 2;
+/** Kalkışlar arası (sn): çok motorlu uçağın ardından, tek motorlunun ardından. */
+const TAKEOFF_GAP = [9, 4.5];
+/** Son yaklaşmada bundan yakın uçak varken (m) kalkış yok; bekleme noktasından piste girip hızlanmak ~12 sn daha uzun sürer. */
+const FINAL_CLEAR = 2500;
+const FINAL_CLEAR_TAXI = 3300;
+/** Park yerlerinde uçaklar bu arayla belirir (sn; hepsi aynı karede kurulmasın). */
+const BAY_SPAWN = 0.35;
+/** Bundan geniş uçak apronun iki ucundaki projektör direğinin yanından ancak başka yer yoksa çıkar (kanat açıklığı, m). */
+const WIDE_SPAN = 36;
 
 /** Bir yaklaşma koridorunda süzülüş yolunun araziyi aşma payı (m). Negatif: tepeye çarpar. */
 export function corridorMargin(
@@ -171,6 +186,8 @@ export function bestRunwayHeading(cx: number, cz: number, elev: number, preferre
   return best;
 }
 
+const _pose = { a: 0, v: 0, da: 0, dv: 0 };
+
 export class Airbase {
   readonly inventory: Airframe[] = [];
   readonly upgrades = new Set<BaseUpgrade>();
@@ -187,7 +204,16 @@ export class Airbase {
   /** Otomatik önleme (alarm) kolu. */
   readonly alert = { enabled: false, specId: 'hurricane1', count: 2, radius: 40000, cooldown: 0 };
   lostCount = 0;
+  /** Taksi yapan uçaklar, kalkış sırasıyla. */
+  readonly taxiing: TaxiRun[] = [];
+  /**
+   * Taksi için boşaltılan park yerleri (yer başına bir bit): çizim oraya bekleyen uçak koymaz (render/structures.ts). Aprondan son uçak
+   * çıkınca birlikte boşalır.
+   */
+  taxiBays = 0;
   private nextTakeoff = 0;
+  private nextLineUp = 0;
+  private nextBay = 0;
   private side = 1;
   private clearedAt = new Map<number, number>();
   private lastTakeoffAt = -1e9;
@@ -380,6 +406,108 @@ export class Airbase {
   requestTakeoff(req: TakeoffRequest): void {
     req.airframe.status = 'airborne';
     this.takeoffQueue.push(req);
+    if (req.taxi) this.assignBays();
+  }
+
+  // ------------------------------------------------------------------ taksi (taxi.ts)
+
+  /** Yer bekleyen kalkışlara sırayla park yeri: kalkış başına en yakın sütun, önce ön sıra. */
+  private assignBays(): void {
+    for (const q of this.takeoffQueue) {
+      if (!q.taxi || q.bay !== undefined) continue;
+      const bay = this.freeBay(SPECS[q.airframe.specId].span);
+      // Sonrakiler öne geçmesin
+      if (bay < 0) return;
+      q.bay = bay;
+      this.taxiBays |= (1 << bay) | (1 << (bay % BAY_COLS));
+    }
+  }
+
+  private freeBay(span: number): number {
+    let used = 0;
+    for (const q of this.takeoffQueue) if (q.bay !== undefined) used |= 1 << q.bay;
+    for (const r of this.taxiing) if (!offApron(r)) used |= 1 << r.bay;
+    const busy = (b: number) => ((used >> b) & 1) === 1;
+    const sign = this.departureSign();
+    let spare = -1;
+    // Toprak siperler ön sıranın arkasını kapatır: arka sıradan çıkılmaz
+    for (let row = 0; row < (this.upgrades.has('revetments') ? 1 : 2); row++) {
+      for (let k = 0; k < BAY_COLS; k++) {
+        const col = sign === 1 ? k : BAY_COLS - 1 - k;
+        // Ön sıradaki yer, arkasında henüz çıkmamış uçak varken verilmez (yolunu kapatır)
+        if (busy(row * BAY_COLS + col) || (row === 0 && busy(BAY_COLS + col))) continue;
+        if (span <= WIDE_SPAN || Math.abs(bayU(col)) < bayU(BAY_COLS - 1)) return row * BAY_COLS + col;
+        if (spare < 0) spare = row * BAY_COLS + col;
+      }
+    }
+    return spare;
+  }
+
+  /** Uçak park yerinden taksiye başlar (world.spawnFromAirframe). */
+  beginTaxi(ac: Aircraft, bay: number, lateral: number, now: number): TaxiRun {
+    const sign = this.departureSign();
+    const run = newTaxiRun(ac.spec, ac.id, bay, sign, lateral * sign, now);
+    this.taxiing.push(run);
+    return run;
+  }
+
+  /** Taksideki uçağın yeri (pos) ve yönü (radyan, pusula). */
+  placeTaxi(run: TaxiRun, pos: Vector3): number {
+    taxiPose(run, _pose);
+    this.runwayPoint(-run.sign * _pose.a, _pose.v, pos);
+    const du = -run.sign * _pose.da;
+    const dx = this.dirX;
+    const dz = this.dirZ;
+    return dm.atan2(dx * du - dz * _pose.dv, -(dz * du + dx * _pose.dv));
+  }
+
+  taxiSpeedOf(run: TaxiRun, now: number): number {
+    return taxiSpeed(this.taxiing, this.taxiing.indexOf(run), now, now < this.nextTakeoff);
+  }
+
+  /** Taksi bitti, kalkış koşusu başlıyor: dönen değer koşunun yönü. */
+  endTaxi(run: TaxiRun, big: boolean, now: number): number {
+    this.dropTaxi(run.id);
+    this.lastTakeoffAt = now;
+    this.nextTakeoff = now + TAKEOFF_GAP[big ? 0 : 1];
+    return run.sign === 1 ? this.s.heading : this.s.heading + Math.PI;
+  }
+
+  dropTaxi(acId: number): void {
+    const i = this.taxiing.findIndex((r) => r.id === acId);
+    if (i >= 0) this.taxiing.splice(i, 1);
+  }
+
+  /** Taksinin adımı: aprona yeni uçak, pist izni, boşalan park yerleri. */
+  private stepTaxiing(world: World, t: number): void {
+    for (let i = this.taxiing.length - 1; i >= 0; i--) {
+      const a = world.aircraftById(this.taxiing[i].id);
+      if (!a || a.status !== 'flying' || a.brain.ops.mode !== 'taxi') this.taxiing.splice(i, 1);
+    }
+    if (t >= this.nextBay) {
+      this.assignBays();
+      const k = this.takeoffQueue.findIndex((q) => q.bay !== undefined);
+      if (k >= 0) {
+        const req = this.takeoffQueue.splice(k, 1)[0];
+        const lateral = SPECS[req.airframe.specId].engines > 1 ? 0 : this.side * 11;
+        this.side = -this.side;
+        world.spawnFromAirframe(req, this, lateral);
+        this.nextBay = t + BAY_SPAWN;
+      }
+    }
+    // Pist izni: sıradaki uçak bekleme noktasına yaklaşınca. Acil kalkış bekliyorsa önce o
+    const next = this.taxiing.find((r) => !r.cleared);
+    if (next && toGo(next) - next.hold < 50 && t >= this.nextLineUp && this.usable
+      && !this.takeoffQueue.some((q) => !q.taxi) && !this.runwayBusyForTakeoff(world, FINAL_CLEAR_TAXI)) {
+      next.cleared = true;
+      this.nextLineUp = t + TAKEOFF_GAP[world.aircraftById(next.id)!.spec.engines > 1 ? 0 : 1];
+    }
+    this.clearBays();
+  }
+
+  /** Taksiye çıkacak ve aprondan henüz çıkmamış uçak kalmadıysa ayrılan park yerleri birlikte boşalır. */
+  clearBays(): void {
+    if (this.taxiBays && !this.takeoffQueue.some((q) => q.taxi) && this.taxiing.every(offApron)) this.taxiBays = 0;
   }
 
   /** İniş talebi. 0 = iniş izni var, >0 = beklemede (sıra). */
@@ -486,6 +614,8 @@ export class Airbase {
       const keep = Math.ceil(this.runwayDamage * 30);
       if (this.craters.length > keep) this.craters.splice(0, this.craters.length - keep);
     }
+    // Yıkılan üste kalkış yok: taksidekiler ve sıradakiler hangar kaydına döner
+    if (this.s.destroyed && (this.taxiing.length || this.takeoffQueue.some((q) => q.taxi))) world.cancelTakeoffs(this);
     if (!this.s.active) return;
 
     // İniş sırası: yaklaşmadakiler temizlenir, önceki son yaklaşmanın yarısını geçince sıradaki izin alır. İzin 300 sn'de düşer
@@ -515,17 +645,19 @@ export class Airbase {
       this.clearedAt.set(id, t + Math.max(0, (a?.pos.y ?? 0) - iafAlt) / 8);
     }
 
-    // Kalkış sırası
-    if (this.takeoffQueue.length > 0 && t >= this.nextTakeoff && this.usable && !this.runwayBusyForTakeoff(world)) {
-      const req = this.takeoffQueue.shift()!;
+    // Kalkış sırası: acil kalkışlar pist başında belirir (taksiden gelip piste girmekte olan yoksa); ötekiler taksiyle gelir
+    const urgent = this.takeoffQueue.findIndex((q) => !q.taxi);
+    if (urgent >= 0 && t >= this.nextTakeoff && this.usable && !this.taxiing.some((r) => r.cleared) && !this.runwayBusyForTakeoff(world)) {
+      const req = this.takeoffQueue.splice(urgent, 1)[0];
       const spec = SPECS[req.airframe.specId];
       const big = spec.engines > 1;
       const lateral = big ? 0 : this.side * 11;
       this.side = -this.side;
       world.spawnFromAirframe(req, this, lateral);
       this.lastTakeoffAt = t;
-      this.nextTakeoff = t + (big ? 9 : 4.5);
+      this.nextTakeoff = t + TAKEOFF_GAP[big ? 0 : 1];
     }
+    if (this.taxiing.length || this.taxiBays || this.takeoffQueue.length) this.stepTaxiing(world, t);
   }
 
   private canClearNext(world: World): boolean {
@@ -538,13 +670,13 @@ export class Airbase {
     return (st === 'final' || st === 'flare') && this.alongApproach(last.pos.x, last.pos.z) > -this.approach().finalDist * 0.75;
   }
 
-  private runwayBusyForTakeoff(world: World): boolean {
+  private runwayBusyForTakeoff(world: World, clear = FINAL_CLEAR): boolean {
     for (const id of this.approaching) {
       const c = world.aircraftById(id);
       if (!c) continue;
       if (c.onGround) return true;
       if (c.brain.ops.stage === 'final' || c.brain.ops.stage === 'flare') {
-        if (this.alongApproach(c.pos.x, c.pos.z) > -2500) return true;
+        if (this.alongApproach(c.pos.x, c.pos.z) > -clear) return true;
       }
     }
     return false;

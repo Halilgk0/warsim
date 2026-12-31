@@ -29,6 +29,12 @@ export const PHASE_NAMES: Record<FlightPhase, string> = {
   done: L('Tamamlandı', 'Done'),
 };
 
+/** Kolun ekrandaki aşaması: henüz kimse kalkış koşusuna başlamadıysa "Taksi yapıyor". */
+export function phaseName(f: FlightGroup): string {
+  const a = f.phase === 'ground' ? f.alive : [];
+  return a.length > 0 && a.every((m) => m.brain.ops.mode === 'taxi') ? L('Taksi yapıyor', 'Taxiing') : PHASE_NAMES[f.phase];
+}
+
 export interface FlightContact {
   id: number;
   lastSeen: number;
@@ -335,7 +341,8 @@ export class FlightGroup {
 
     switch (this.phase) {
       case 'ground':
-        if (alive.some((m) => m.airborne)) this.setPhase('formup', world);
+        // Kalkarken geri çağrılan kol toplanmaz, iner (world.recallFlight)
+        if (alive.some((m) => m.airborne)) this.setPhase(this.stats.recalled ? 'rtb' : 'formup', world);
         break;
       case 'formup': {
         const inFormation = alive.filter((m) => !m.brain.detached);

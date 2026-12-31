@@ -240,6 +240,7 @@ function setupIn(w: World, o: CampaignOptions): void {
   const n = clamp(Math.round(o.enemies), 1, MAX_ENEMIES);
   w.playerName = o.playerName;
   w.setup = { enemies: n };
+  w.taxi = !o.demo;
   w.mapId = MAP_ID;
   w.mapSize = MAP_SIZE;
   w.personnelEnabled = true;

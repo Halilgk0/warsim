@@ -10,15 +10,16 @@ import type { Aircraft } from '../aircraft/aircraft';
 import type { Brain } from './brain';
 import type { World } from '../world';
 import { speedHoldGrad, type FlyCommand } from '../aircraft/pilot';
-import { approachSpeed, availableG, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround, wheelsOffAngle } from '../aircraft/flightModel';
+import { approachSpeed, availableG, climbGradient, gearHeight, groundAngle, liftoffAngle, rotateSpeed, stallSpeed, stepGround, stepTaxi, wheelsOffAngle } from '../aircraft/flightModel';
 import { RUNWAY_HALF, TOUCHDOWN_IN, type Airbase } from '../structures/airbase';
+import { toGo, type TaxiRun } from '../structures/taxi';
 import { groundLevel } from '../terrain';
 import { DEG, clamp, mulberry32, smoothstep } from '../../core/math';
 import { headingWithAlt, orbitDir, routeTo } from './nav';
 import { L } from '../../i18n';
 import * as dm from '../dmath';
 
-export type OpsMode = 'none' | 'takeoff' | 'climbout' | 'landing';
+export type OpsMode = 'none' | 'taxi' | 'takeoff' | 'climbout' | 'landing';
 export type LandingStage = 'hold' | 'toIaf' | 'final' | 'flare' | 'rollout' | 'missed';
 
 /** Bir iniş denemesinin tarzı: pilotların aynı işi biraz farklı yapması. */
@@ -153,10 +154,12 @@ export interface OpsState {
   downAt: number;
   /** Uçuş yolunun önceki adımdaki eğimi (derece): düzleştirmede yol ile gövde birlikte dönmesin (stepTilt). */
   pathWas: number;
+  /** Taksi yolu (yalnız kalkıştan önce; structures/taxi.ts). */
+  taxi: TaxiRun | null;
 }
 
 export function newOps(): OpsState {
-  return { mode: 'none', baseId: -1, stage: 'hold', queue: 99, requestTimer: 0, goArounds: 0, iafTime: 0, style: null, takeoff: null, rot: 0, liftY: 0, downAt: -1e9, pathWas: 0 };
+  return { mode: 'none', baseId: -1, stage: 'hold', queue: 99, requestTimer: 0, goArounds: 0, iafTime: 0, style: null, takeoff: null, rot: 0, liftY: 0, downAt: -1e9, pathWas: 0, taxi: null };
 }
 
 const _t = new Vector3();
@@ -169,10 +172,50 @@ const IAF_STUCK_S = 120;
 /** Frenle yavaşlama (m/s²), durma mesafesi denetimi için. */
 const BRAKE_DECEL = 3.5;
 
-/** Yerdeki uçak: kalkış koşusu ya da iniş sonrası frenleme. */
+/** Piste girerken motor yarı güce çıkar (geç hızlanan jet koşunun başında beklemesin): kalan yol bundan azken (m). */
+const RUN_UP = 45;
+
+/** Taksi: park yerinden pist başına (structures/taxi.ts). Yolun sonunda durmadan kalkış koşusuna geçer. */
+function taxiUpdate(ac: Aircraft, brain: Brain, world: World, dt: number): void {
+  const ops = brain.ops;
+  const run = ops.taxi;
+  const base = world.airbaseById(ops.baseId);
+  if (!run || !base) return;
+  const c = ac.controls;
+  const t = world.time;
+  const want = base.taxiSpeedOf(run, t);
+  c.brake = want < ac.speed - 0.15 || (want === 0 && ac.speed < 0.2);
+  c.throttle = run.cleared && toGo(run) < RUN_UP ? 0.5 : want === 0 ? 0.1 : want > ac.speed + 0.3 ? 0.34 : 0.18;
+  c.afterburner = false;
+  stepTaxi(ac, dt, want);
+  run.v = ac.speed;
+  run.s = Math.min(run.len, run.s + ac.speed * dt);
+  const was = ac.groundHeading;
+  ac.groundHeading = base.placeTaxi(run, ac.pos);
+  let turn = ac.groundHeading - was;
+  if (turn > Math.PI) turn -= 2 * Math.PI;
+  else if (turn < -Math.PI) turn += 2 * Math.PI;
+  run.yaw = turn / dt;
+  ac.pos.y = groundLevel(ac.pos.x, ac.pos.z) + gearHeight(ac.spec);
+  ac.setAttitude(ac.groundHeading / DEG, 0);
+  brain.status = t < run.startAt ? L('Motor çalıştırıyor', 'Starting engines')
+    : ac.speed < 0.3 ? (toGo(run) < run.hold + 5 ? L('Pist başında sırasını bekliyor', 'Holding short of the runway') : L('Takside sırasını bekliyor', 'Waiting in the taxi queue'))
+      : `${L('Taksi yapıyor', 'Taxiing')}: ${Math.round(ac.speed * 3.6)} km/${L('sa', 'h')}`;
+  if (run.s >= run.len) {
+    ac.groundHeading = base.endTaxi(run, ac.spec.engines > 1, t);
+    ops.taxi = null;
+    brain.beginTakeoff(base);
+  }
+}
+
+/** Yerdeki uçak: taksi, kalkış koşusu ya da iniş sonrası frenleme. */
 export function groundUpdate(ac: Aircraft, brain: Brain, world: World, dt: number): void {
   const ops = brain.ops;
   const c = ac.controls;
+  if (ops.mode === 'taxi') {
+    taxiUpdate(ac, brain, world, dt);
+    return;
+  }
   if (ops.mode === 'takeoff') {
     c.throttle = 1;
     c.brake = false;
@@ -593,7 +636,9 @@ export function stepTilt(ac: Aircraft, now: number, dt: number): void {
   const path = ac.pitchDeg;
   const rise = (path - ops.pathWas) / dt;
   ops.pathWas = path;
-  if (ops.mode === 'takeoff') {
+  if (ops.mode === 'taxi') {
+    want = s.tailDragger ? groundAngle(s) : 0;
+  } else if (ops.mode === 'takeoff') {
     const st = takeoffStyle(ac, ops);
     const rest = s.tailDragger ? groundAngle(s) + (TAIL_UP - groundAngle(s)) * smoothstep(0.32, 0.68, ac.speed / stallSpeed(ac)) : 0;
     want = rest + (st.angle - rest) * smoothstep(0, 1, ops.rot);

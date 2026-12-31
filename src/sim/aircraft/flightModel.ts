@@ -432,6 +432,14 @@ export function stepGround(ac: Aircraft, dt: number): number {
   return acc;
 }
 
+/** Taksi: hızı pilot gaz ve frenle tutar (itki hesabı yok); uçağın yeri ve yönü taksi yolundan (ops.ts taxiUpdate). */
+export function stepTaxi(ac: Aircraft, dt: number, want: number): void {
+  updateEngine(ac, dt);
+  ac.speed = Math.max(0, ac.speed + clamp(want - ac.speed, -1.7 * dt, 1.15 * dt));
+  ac.n = 1;
+  ac.rollRate = 0;
+}
+
 /** Şu anki yakıt akışı (kg/s), sızıntı hariç. */
 export function currentFuelFlow(ac: Aircraft): number {
   const fx = damageEffects(ac.damage);

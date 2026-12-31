@@ -167,6 +167,15 @@ function structure(s: Structure): void {
     num(ab.runwayDamage);
     int(ab.craters.length);
     int(ab.takeoffQueue.length);
+    if (ab.taxiing.length || ab.taxiBays) {
+      int(ab.taxiBays);
+      for (const r of ab.taxiing) {
+        int(r.id);
+        num(r.s);
+        num(r.v);
+        bool(r.cleared);
+      }
+    }
     int(ab.landingQueue.length);
     bool(ab.alert.enabled);
     num(ab.alert.cooldown);

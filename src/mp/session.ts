@@ -654,7 +654,7 @@ export class RoomSession {
         team.shield = true;
         // Korumadaki taraf saldırmaz: görevdeki kolları üsse döner (tekrarlanan görevleri dönene dek bekler, standing.ts)
         for (const f of w.flights) {
-          if (f.team === seat && (f.phase === 'formup' || f.phase === 'enroute' || f.phase === 'action' || f.phase === 'egress')) w.recallFlight(f);
+          if (f.team === seat && (f.phase === 'ground' || f.phase === 'formup' || f.phase === 'enroute' || f.phase === 'action' || f.phase === 'egress')) w.recallFlight(f);
         }
       }
       const text = guard ? L(`${p.name} oyundan ayrıldı; üsleri ve yapıları 24 saat korumada.`, `${p.name} left the game; their bases and buildings are protected for 24 hours.`)
